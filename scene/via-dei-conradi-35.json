@@ -1,0 +1,93 @@
+{
+ "id": "via-dei-conradi-35",
+ "street": "Via dei Conradi",
+ "lat": 44.332526,
+ "lng": 8.509934,
+ "heading": 71,
+ "photos": [
+  "foto/via-dei-conradi-35/20261210T223706Z-avanti-sbhh.jpg",
+  "foto/via-dei-conradi-35/20261210T223711Z-indietro-4h60.jpg"
+ ],
+ "road_ref": "529951790",
+ "frame": {
+  "x": -79.12,
+  "z": -147.99,
+  "fx": 0.95,
+  "fz": -0.313
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "crossings, kerb islands",
+  "x": [
+   -6
+  ],
+  "L": {
+   "sw": 2.5,
+   "swc": "red",
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     6,
+     "plane"
+    ],
+    [
+     14,
+     "palm"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     4
+    ],
+    [
+     "sign_parking",
+     8
+    ]
+   ],
+   "b": [
+    {
+     "c": "#efe2c8",
+     "f": 5,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 3,
+   "park": "none",
+   "trees": [],
+   "obj": [
+    [
+     "flowerbed",
+     4
+    ]
+   ],
+   "b": [
+    {
+     "c": "#ece0c8",
+     "f": 4,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "palm"
+  ],
+  "props": [
+   "fence",
+   "sign_parking",
+   "flowerbed"
+  ],
+  "cars": 2,
+  "stalls": 3,
+  "buildings": []
+ }
+}

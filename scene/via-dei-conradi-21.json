@@ -1,0 +1,100 @@
+{
+ "id": "via-dei-conradi-21",
+ "street": "Via dei Conradi",
+ "lat": 44.33213,
+ "lng": 8.511055,
+ "heading": 72,
+ "photos": [
+  "foto/via-dei-conradi-21/20261210T224319Z-avanti-vz0u.jpg",
+  "foto/via-dei-conradi-21/20261210T224323Z-indietro-feft.jpg"
+ ],
+ "road_ref": "1040200914",
+ "frame": {
+  "x": 10.1,
+  "z": -104.32,
+  "fx": 0.952,
+  "fz": -0.306
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "STOP sign",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     -10,
+     "pine"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     -2
+    ]
+   ],
+   "b": [
+    {
+     "c": "#efece6",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "awn": "grey"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [
+    [
+     -8,
+     "pine"
+    ],
+    [
+     -14,
+     "pine"
+    ]
+   ],
+   "obj": [
+    [
+     "sign_stop",
+     4
+    ],
+    [
+     "bin",
+     -6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#d98a5a",
+     "f": 5,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "pine",
+   "pine",
+   "pine"
+  ],
+  "props": [
+   "lamp",
+   "sign_stop",
+   "bin"
+  ],
+  "cars": 11,
+  "stalls": 11,
+  "buildings": [
+   "229074_16914"
+  ]
+ }
+}

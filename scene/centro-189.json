@@ -1,0 +1,25 @@
+{
+ "id": "centro-189",
+ "street": "Via Giuseppe Garibaldi",
+ "photos": [
+  "foto/centro-189/20261210T195306Z-ekte.jpg"
+ ],
+ "observations": {
+  "facade": true,
+  "b": {
+   "c": "#ecd9c8",
+   "f": 6,
+   "sh": "green",
+   "bal": true,
+   "arc": true,
+   "shop": true,
+   "shopname": "L'Ancora",
+   "awn": "green"
+  }
+ },
+ "placed": {
+  "buildings": [
+   "229074_16831"
+  ]
+ }
+}

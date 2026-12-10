@@ -1,0 +1,102 @@
+{
+ "id": "via-nino-bixio-5",
+ "street": "Via Nino Bixio",
+ "lat": 44.331416,
+ "lng": 8.510624,
+ "heading": 339,
+ "photos": [
+  "foto/via-nino-bixio-5/20261210T222453Z-avanti-0nk2.jpg",
+  "foto/via-nino-bixio-5/20261210T222502Z-indietro-3u70.jpg"
+ ],
+ "road_ref": "115330644",
+ "frame": {
+  "x": -24.11,
+  "z": -25.11,
+  "fx": -0.347,
+  "fz": -0.938
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "zebra crossing ahead",
+  "x": [
+   6
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "none",
+   "trees": [
+    [
+     14,
+     "plane"
+    ],
+    [
+     18,
+     "linden"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     14
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eedfb0",
+     "f": 6,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 2,
+   "swc": "red",
+   "park": "par",
+   "pc": "white",
+   "trees": [
+    [
+     16,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "sign_oneway",
+     3
+    ],
+    [
+     "hedge",
+     14
+    ]
+   ],
+   "b": [
+    {
+     "c": "#efe8dc",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "garage": "green"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "linden",
+   "plane"
+  ],
+  "props": [
+   "lamp",
+   "sign_oneway",
+   "hedge"
+  ],
+  "cars": 4,
+  "stalls": 4,
+  "buildings": [
+   "229074_16833"
+  ]
+ }
+}

@@ -1,0 +1,82 @@
+{
+ "id": "via-dei-conradi-16",
+ "street": "Via dei Conradi",
+ "lat": 44.33246,
+ "lng": 8.510795,
+ "heading": 339,
+ "photos": [
+  "foto/via-dei-conradi-16/20261210T223149Z-avanti-lol9.jpg",
+  "foto/via-dei-conradi-16/20261210T223157Z-indietro-r6id.jpg"
+ ],
+ "road_ref": "36006681",
+ "frame": {
+  "x": -10.86,
+  "z": -140.4,
+  "fx": -0.357,
+  "fz": -0.934
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "dashed lines",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "park": "ang",
+   "pc": "white",
+   "trees": [],
+   "obj": [],
+   "note": "ambulances of Croce Verde parked",
+   "b": [
+    {
+     "c": "#9e6b52",
+     "f": 4,
+     "sh": "brown",
+     "bal": true,
+     "awn": "green"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     4,
+     "cedar"
+    ],
+    [
+     8,
+     "palm"
+    ],
+    [
+     14,
+     "palm"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     6
+    ]
+   ],
+   "b": []
+  }
+ },
+ "placed": {
+  "trees": [
+   "cedar",
+   "palm",
+   "palm"
+  ],
+  "props": [
+   "lamp"
+  ],
+  "cars": 8,
+  "stalls": 8,
+  "buildings": [
+   "229074_16872"
+  ]
+ }
+}

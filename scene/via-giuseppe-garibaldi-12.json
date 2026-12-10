@@ -1,0 +1,99 @@
+{
+ "id": "via-giuseppe-garibaldi-12",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.331747,
+ "lng": 8.510123,
+ "heading": 340,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-12/20261210T223523Z-avanti-o78y.jpg",
+  "foto/via-giuseppe-garibaldi-12/20261210T223529Z-indietro-24de.jpg"
+ ],
+ "road_ref": "869000842",
+ "frame": {
+  "x": -64.18,
+  "z": -61.64,
+  "fx": -0.336,
+  "fz": -0.942
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": false,
+  "mk": "dashed centre line",
+  "x": [],
+  "L": {
+   "sw": 0,
+   "park": "par",
+   "pc": "white",
+   "trees": [
+    [
+     -10,
+     "plane"
+    ]
+   ],
+   "obj": [],
+   "green": true,
+   "b": [
+    {
+     "c": "#e8dcc8",
+     "f": 3,
+     "sh": "brown"
+    }
+   ]
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "none",
+   "trees": [
+    [
+     2,
+     "pine"
+    ],
+    [
+     8,
+     "pine"
+    ],
+    [
+     -6,
+     "plane"
+    ],
+    [
+     -14,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "hedge",
+     0
+    ],
+    [
+     "arch",
+     6
+    ],
+    [
+     "lamp",
+     -4
+    ]
+   ],
+   "green": true,
+   "b": []
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "pine",
+   "pine",
+   "plane",
+   "plane"
+  ],
+  "props": [
+   "hedge",
+   "arch",
+   "lamp"
+  ],
+  "cars": 2,
+  "stalls": 3,
+  "buildings": []
+ }
+}

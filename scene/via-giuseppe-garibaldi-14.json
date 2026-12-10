@@ -1,0 +1,95 @@
+{
+ "id": "via-giuseppe-garibaldi-14",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.332078,
+ "lng": 8.509954,
+ "heading": 340,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-14/20261210T223548Z-avanti-lyir.jpg",
+  "foto/via-giuseppe-garibaldi-14/20261210T223556Z-indietro-72hk.jpg"
+ ],
+ "road_ref": "869000842",
+ "frame": {
+  "x": -77.54,
+  "z": -98.28,
+  "fx": -0.347,
+  "fz": -0.938
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": false,
+  "mk": "dashed centre line",
+  "x": [],
+  "L": {
+   "sw": 0,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "green": true,
+   "b": [
+    {
+     "c": "#eeeeee",
+     "f": 2,
+     "shop": true,
+     "shopname": "GrosMarket",
+     "stripe": "#d9532c"
+    }
+   ]
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "par",
+   "pc": "white",
+   "trees": [
+    [
+     2,
+     "plane"
+    ],
+    [
+     -6,
+     "pine"
+    ],
+    [
+     -12,
+     "pine"
+    ]
+   ],
+   "obj": [
+    [
+     "hedge",
+     -4
+    ],
+    [
+     "wall",
+     -4
+    ]
+   ],
+   "green": true,
+   "b": [
+    {
+     "c": "#e9dcc4",
+     "f": 5,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "pine",
+   "pine"
+  ],
+  "props": [
+   "hedge",
+   "wall"
+  ],
+  "cars": 4,
+  "stalls": 7,
+  "buildings": [
+   "229074_16871"
+  ]
+ }
+}

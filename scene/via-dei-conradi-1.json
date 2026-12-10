@@ -1,0 +1,92 @@
+{
+ "id": "via-dei-conradi-1",
+ "street": "Via dei Conradi",
+ "lat": 44.330056,
+ "lng": 8.511533,
+ "heading": 1,
+ "photos": [
+  "foto/via-dei-conradi-1/20261210T222834Z-avanti-15mz.jpg",
+  "foto/via-dei-conradi-1/20261210T222840Z-indietro-uzfb.jpg"
+ ],
+ "road_ref": "62021663",
+ "frame": {
+  "x": 48.49,
+  "z": 125.28,
+  "fx": 0.009,
+  "fz": -1.0
+ },
+ "observations": {
+  "w": 5,
+  "oneway": true,
+  "mk": "STOP at junction, blue stalls",
+  "x": [
+   -8
+  ],
+  "L": {
+   "sw": 1.5,
+   "swc": "red",
+   "park": "none",
+   "trees": [],
+   "obj": [
+    [
+     "bench",
+     -10
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e2c27a",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "shop": false
+    }
+   ]
+  },
+  "R": {
+   "sw": 0.8,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     10,
+     "shrub"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     4
+    ],
+    [
+     "lamp",
+     12
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eee5d6",
+     "f": 5,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "shrub"
+  ],
+  "props": [
+   "bench",
+   "fence",
+   "lamp"
+  ],
+  "cars": 3,
+  "stalls": 3,
+  "buildings": [
+   "229074_16827",
+   "229074_16826"
+  ]
+ }
+}

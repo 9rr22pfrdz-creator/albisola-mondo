@@ -1,0 +1,76 @@
+{
+ "id": "via-dei-conradi-11",
+ "street": "Via dei Conradi",
+ "lat": 44.331688,
+ "lng": 8.511171,
+ "heading": 197,
+ "photos": [
+  "foto/via-dei-conradi-11/20261210T223038Z-avanti-qn2e.jpg",
+  "foto/via-dei-conradi-11/20261210T223044Z-indietro-u5jx.jpg"
+ ],
+ "road_ref": "418882479",
+ "frame": {
+  "x": 19.32,
+  "z": -55.2,
+  "fx": -0.286,
+  "fz": 0.958
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "roundabout, crossings",
+  "x": [
+   4
+  ],
+  "roundabout": -8,
+  "L": {
+   "sw": 1.5,
+   "park": "none",
+   "trees": [],
+   "obj": [
+    [
+     "sign_noentry",
+     3
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eee3c9",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "shop": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "moto",
+   "pc": "white",
+   "trees": [
+    [
+     -14,
+     "cedar"
+    ],
+    [
+     -18,
+     "pine"
+    ]
+   ],
+   "obj": [],
+   "b": []
+  }
+ },
+ "placed": {
+  "trees": [
+   "cedar",
+   "pine"
+  ],
+  "props": [
+   "sign_noentry"
+  ],
+  "cars": 0,
+  "stalls": 0,
+  "buildings": []
+ }
+}

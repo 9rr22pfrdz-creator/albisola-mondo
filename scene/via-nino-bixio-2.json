@@ -1,0 +1,84 @@
+{
+ "id": "via-nino-bixio-2",
+ "street": "Via Nino Bixio",
+ "lat": 44.330914,
+ "lng": 8.510885,
+ "heading": 339,
+ "photos": [
+  "foto/via-nino-bixio-2/20261210T222346Z-avanti-cdfg.jpg",
+  "foto/via-nino-bixio-2/20261210T222357Z-indietro-iix3.jpg"
+ ],
+ "road_ref": "115330644",
+ "frame": {
+  "x": -3.2,
+  "z": 30.36,
+  "fx": -0.355,
+  "fz": -0.935
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "dashed edge, blue stalls",
+  "x": [
+   -10
+  ],
+  "L": {
+   "sw": 2.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     6,
+     "shrub"
+    ]
+   ],
+   "obj": [
+    [
+     "umbrella",
+     8
+    ]
+   ],
+   "arcade": true,
+   "b": [
+    {
+     "c": "#e8b98f",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true,
+     "shop": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e9dfcf",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "gf": "slate"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "shrub"
+  ],
+  "props": [
+   "umbrella"
+  ],
+  "cars": 4,
+  "stalls": 8,
+  "buildings": [
+   "229074_16831",
+   "229074_18578"
+  ]
+ }
+}

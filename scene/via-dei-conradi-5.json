@@ -1,0 +1,87 @@
+{
+ "id": "via-dei-conradi-5",
+ "street": "Via dei Conradi",
+ "lat": 44.330744,
+ "lng": 8.511554,
+ "heading": 1,
+ "photos": [
+  "foto/via-dei-conradi-5/20261210T212250Z-avanti-fa2g.jpg",
+  "foto/via-dei-conradi-5/20261210T212313Z-indietro-e4zh.jpg"
+ ],
+ "road_ref": "62021663",
+ "frame": {
+  "x": 50.4,
+  "z": 49.22,
+  "fx": 0.02,
+  "fz": -1.0
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "zebra crossing, red painted corner",
+  "x": [
+   0
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "none",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e9dcc0",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "awn": "green"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "swc": "red",
+   "park": "none",
+   "trees": [
+    [
+     -8,
+     "holm_oak"
+    ]
+   ],
+   "obj": [
+    [
+     "wall",
+     2
+    ],
+    [
+     "sign_crossing",
+     2
+    ],
+    [
+     "hedge",
+     -6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c98272",
+     "f": 6,
+     "sh": "brown",
+     "gf": "stone"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "holm_oak"
+  ],
+  "props": [
+   "wall",
+   "sign_crossing",
+   "hedge"
+  ],
+  "cars": 0,
+  "stalls": 0,
+  "buildings": []
+ }
+}

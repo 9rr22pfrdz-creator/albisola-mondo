@@ -1,0 +1,119 @@
+{
+ "id": "via-giuseppe-garibaldi-10",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.331416,
+ "lng": 8.510292,
+ "heading": 341,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-10/20261210T223451Z-avanti-86dh.jpg",
+  "foto/via-giuseppe-garibaldi-10/20261210T223500Z-indietro-5p62.jpg"
+ ],
+ "road_ref": "952943671",
+ "frame": {
+  "x": -50.81,
+  "z": -25.02,
+  "fx": -0.317,
+  "fz": -0.949
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": false,
+  "mk": "white edge lines, crossing",
+  "x": [
+   -4
+  ],
+  "L": {
+   "sw": 0,
+   "park": "none",
+   "trees": [
+    [
+     10,
+     "plane"
+    ],
+    [
+     18,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "bin",
+     2
+    ],
+    [
+     "fence",
+     0
+    ]
+   ],
+   "green": true,
+   "b": []
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "none",
+   "trees": [
+    [
+     8,
+     "plane"
+    ],
+    [
+     14,
+     "linden"
+    ],
+    [
+     20,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     8
+    ],
+    [
+     "lamp",
+     18
+    ],
+    [
+     "hedge",
+     10
+    ],
+    [
+     "playground",
+     14
+    ]
+   ],
+   "green": true,
+   "b": [
+    {
+     "c": "#e0a58a",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "shop": true,
+     "shopname": "Co-Ber"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "plane",
+   "plane",
+   "linden",
+   "plane"
+  ],
+  "props": [
+   "bin",
+   "fence",
+   "lamp",
+   "lamp",
+   "hedge",
+   "playground"
+  ],
+  "cars": 0,
+  "stalls": 0,
+  "buildings": []
+ }
+}

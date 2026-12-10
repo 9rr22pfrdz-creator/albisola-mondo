@@ -1,0 +1,96 @@
+{
+ "id": "via-dei-sciaccarama-1",
+ "street": "Via dei Sciaccarama",
+ "lat": 44.331451,
+ "lng": 8.5104,
+ "heading": 68,
+ "photos": [
+  "foto/via-dei-sciaccarama-1/20261210T222517Z-avanti-c8e7.jpg",
+  "foto/via-dei-sciaccarama-1/20261210T222525Z-indietro-zcqt.jpg"
+ ],
+ "road_ref": "353004442",
+ "frame": {
+  "x": -41.86,
+  "z": -28.71,
+  "fx": 0.928,
+  "fz": -0.373
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "white edge line, zebra behind",
+  "x": [
+   -8
+  ],
+  "L": {
+   "sw": 3,
+   "park": "none",
+   "trees": [
+    [
+     -4,
+     "plane"
+    ],
+    [
+     4,
+     "palm"
+    ],
+    [
+     12,
+     "plane"
+    ],
+    [
+     18,
+     "pine"
+    ]
+   ],
+   "obj": [
+    [
+     "flowerbed",
+     0
+    ]
+   ],
+   "green": true,
+   "b": []
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "white",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#ece2cc",
+     "f": 5,
+     "sh": "brown",
+     "bal": true,
+     "shop": true,
+     "shopname": "Vernici Utensili"
+    },
+    {
+     "c": "#e2956e",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "shop": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "palm",
+   "plane",
+   "pine"
+  ],
+  "props": [
+   "flowerbed"
+  ],
+  "cars": 3,
+  "stalls": 3,
+  "buildings": [
+   "229074_18731"
+  ]
+ }
+}

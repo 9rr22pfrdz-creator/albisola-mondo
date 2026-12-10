@@ -1,0 +1,96 @@
+{
+ "id": "via-dei-sciaccarama-4",
+ "street": "Via dei Sciaccarama",
+ "lat": 44.331639,
+ "lng": 8.51106,
+ "heading": 68,
+ "photos": [
+  "foto/via-dei-sciaccarama-4/20261210T222714Z-avanti-cgko.jpg",
+  "foto/via-dei-sciaccarama-4/20261210T222720Z-indietro-9ld9.jpg"
+ ],
+ "road_ref": "353004442",
+ "frame": {
+  "x": 10.86,
+  "z": -49.06,
+  "fx": 0.922,
+  "fz": -0.388
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "zebra behind, roundabout ahead",
+  "x": [
+   -6
+  ],
+  "roundabout": 14,
+  "L": {
+   "sw": 3,
+   "park": "none",
+   "trees": [
+    [
+     -8,
+     "plane"
+    ],
+    [
+     4,
+     "linden"
+    ],
+    [
+     14,
+     "cedar"
+    ]
+   ],
+   "obj": [
+    [
+     "arch",
+     -4
+    ],
+    [
+     "sign_crossing",
+     -6
+    ]
+   ],
+   "green": true,
+   "b": []
+  },
+  "R": {
+   "sw": 1.5,
+   "swc": "red",
+   "park": "moto",
+   "pc": "white",
+   "trees": [],
+   "obj": [
+    [
+     "sign_crossing",
+     -4
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e6ddcb",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "gf": "teal"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "linden",
+   "cedar"
+  ],
+  "props": [
+   "arch",
+   "sign_crossing",
+   "sign_crossing"
+  ],
+  "cars": 0,
+  "stalls": 0,
+  "buildings": [
+   "229074_16834"
+  ]
+ }
+}

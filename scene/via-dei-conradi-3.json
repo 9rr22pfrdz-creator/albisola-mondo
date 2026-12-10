@@ -1,0 +1,74 @@
+{
+ "id": "via-dei-conradi-3",
+ "street": "Via dei Conradi",
+ "lat": 44.3304,
+ "lng": 8.511543,
+ "heading": 1,
+ "photos": [
+  "foto/via-dei-conradi-3/20261210T222900Z-avanti-rlv6.jpg",
+  "foto/via-dei-conradi-3/20261210T222907Z-indietro-k9aa.jpg"
+ ],
+ "road_ref": "62021663",
+ "frame": {
+  "x": 49.44,
+  "z": 87.25,
+  "fx": 0.025,
+  "fz": -1.0
+ },
+ "observations": {
+  "w": 5,
+  "oneway": true,
+  "mk": "blue stalls",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "swc": "red",
+   "park": "none",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#f0e8dc",
+     "f": 5,
+     "sh": "brown",
+     "bal": true,
+     "shop": true,
+     "gf": "mosaic",
+     "awn": "blue"
+    }
+   ]
+  },
+  "R": {
+   "sw": 0.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     12,
+     "holm_oak"
+    ]
+   ],
+   "obj": [
+    [
+     "hedge",
+     0
+    ]
+   ],
+   "green": true,
+   "b": []
+  }
+ },
+ "placed": {
+  "trees": [
+   "holm_oak"
+  ],
+  "props": [
+   "hedge"
+  ],
+  "cars": 3,
+  "stalls": 4,
+  "buildings": [
+   "229074_16828"
+  ]
+ }
+}

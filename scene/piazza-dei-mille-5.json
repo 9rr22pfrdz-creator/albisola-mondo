@@ -1,0 +1,85 @@
+{
+ "id": "piazza-dei-mille-5",
+ "street": "Piazza dei Mille",
+ "lat": 44.330746,
+ "lng": 8.511307,
+ "heading": 69,
+ "photos": [
+  "foto/piazza-dei-mille-5/20261210T212425Z-avanti-ylzw.jpg",
+  "foto/piazza-dei-mille-5/20261210T212447Z-indietro-d5p8.jpg"
+ ],
+ "road_ref": "707164654",
+ "frame": {
+  "x": 25.63,
+  "z": 37.42,
+  "fx": 0.928,
+  "fz": -0.372
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "dashed lane, arrows, stop line at end",
+  "x": [],
+  "L": {
+   "sw": 3.5,
+   "park": "none",
+   "trees": [],
+   "obj": [],
+   "arcade": true,
+   "b": [
+    {
+     "c": "#e0d8c8",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true,
+     "shop": true,
+     "shopname": "RI.MA."
+    }
+   ]
+  },
+  "R": {
+   "sw": 0,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [
+    [
+     3,
+     "plane"
+    ],
+    [
+     -8,
+     "plane"
+    ],
+    [
+     13,
+     "plane"
+    ]
+   ],
+   "obj": [],
+   "b": [
+    {
+     "c": "#b8664e",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "shop": false
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "plane",
+   "plane"
+  ],
+  "props": [],
+  "cars": 8,
+  "stalls": 8,
+  "buildings": [
+   "229074_18579",
+   "229074_16830"
+  ]
+ }
+}

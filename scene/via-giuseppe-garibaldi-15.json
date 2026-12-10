@@ -1,0 +1,98 @@
+{
+ "id": "via-giuseppe-garibaldi-15",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.332244,
+ "lng": 8.509869,
+ "heading": 340,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-15/20261210T223603Z-avanti-wlgp.jpg",
+  "foto/via-giuseppe-garibaldi-15/20261210T223609Z-indietro-5g8i.jpg"
+ ],
+ "road_ref": "529951791",
+ "frame": {
+  "x": -83.75,
+  "z": -116.83,
+  "fx": -0.321,
+  "fz": -0.947
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "dashed centre line, crossing ahead, traffic island",
+  "x": [
+   14
+  ],
+  "L": {
+   "sw": 0,
+   "park": "ang",
+   "pc": "blue",
+   "trees": [
+    [
+     -6,
+     "shrub"
+    ]
+   ],
+   "obj": [
+    [
+     "sign_yield",
+     12
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eeeeee",
+     "f": 2,
+     "shop": true,
+     "shopname": "GrosMarket",
+     "stripe": "#d9532c"
+    }
+   ]
+  },
+  "R": {
+   "sw": 2,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [
+    [
+     6,
+     "oak"
+    ],
+    [
+     -8,
+     "oak"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     8
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eadcc2",
+     "f": 5,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "shrub",
+   "oak",
+   "oak"
+  ],
+  "props": [
+   "sign_yield",
+   "lamp"
+  ],
+  "cars": 11,
+  "stalls": 15,
+  "buildings": [
+   "229074_16869",
+   "229074_16872"
+  ]
+ }
+}

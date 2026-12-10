@@ -1,0 +1,89 @@
+{
+ "id": "corso-filippo-ferrari-21",
+ "street": "Corso Filippo Ferrari",
+ "lat": 44.330194,
+ "lng": 8.511237,
+ "heading": 160,
+ "photos": [
+  "foto/corso-filippo-ferrari-21/20261210T224242Z-indietro-lzot.jpg",
+  "foto/corso-filippo-ferrari-21/20261210T224242Z-avanti-4gq1.jpg"
+ ],
+ "road_ref": "36006683",
+ "frame": {
+  "x": 24.51,
+  "z": 110.08,
+  "fx": 0.346,
+  "fz": 0.938
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "zebra ahead",
+  "x": [
+   8
+  ],
+  "L": {
+   "sw": 1.2,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [],
+   "obj": [
+    [
+     "wall",
+     0
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c9b8a0",
+     "f": 2,
+     "gf": "stone"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "none",
+   "trees": [
+    [
+     4,
+     "olive"
+    ],
+    [
+     10,
+     "shrub"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     4
+    ]
+   ],
+   "b": [
+    {
+     "c": "#f2ece2",
+     "f": 3,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "olive",
+   "shrub"
+  ],
+  "props": [
+   "wall",
+   "fence"
+  ],
+  "cars": 6,
+  "stalls": 8,
+  "buildings": [
+   "229074_16827",
+   "229074_16986"
+  ]
+ }
+}

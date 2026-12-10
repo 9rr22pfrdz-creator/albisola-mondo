@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b2a3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Albisola 3D">
+<title>Albisola 3D – test</title>
+<link rel="manifest" href="manifest.webmanifest?v=t10">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css?v=t10">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=t10"}}</script>
+</head>
+<body>
+<div id="loading"><div><b>Albisola 3D</b><span id="loadmsg">Carico la mappa…</span></div></div>
+<div id="hud">
+  <div id="street"></div>
+  <div id="speed"></div>
+  <canvas id="mini" width="150" height="150"></canvas>
+  <div id="flash"></div>
+  <div id="hintE">Premi <b>E</b> per salire</div>
+  <div id="help" class="desk">WASD / frecce: muovi · Shift: corri / turbo · Spazio: freno · E: sali/scendi · C: camera · trascina col mouse: guarda intorno · M: minimappa</div>
+</div>
+<div id="touch">
+  <div id="joy"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="bC">Cam</button>
+    <button id="bRun">Corri</button>
+    <button id="bE">Sali</button>
+  </div>
+</div>
+<div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
+<script type="module" src="js/main.js?v=t10"></script>
+</body>
+</html>

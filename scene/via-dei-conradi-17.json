@@ -1,0 +1,84 @@
+{
+ "id": "via-dei-conradi-17",
+ "street": "Via dei Conradi",
+ "lat": 44.332627,
+ "lng": 8.510705,
+ "heading": 339,
+ "photos": [
+  "foto/via-dei-conradi-17/20261210T223204Z-avanti-nbw4.jpg",
+  "foto/via-dei-conradi-17/20261210T223210Z-indietro-o34r.jpg"
+ ],
+ "road_ref": "36006681",
+ "frame": {
+  "x": -17.94,
+  "z": -158.91,
+  "fx": -0.357,
+  "fz": -0.934
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "zebra, junction",
+  "x": [
+   6
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "ang",
+   "pc": "white",
+   "trees": [],
+   "obj": [
+    [
+     "sign_noentry",
+     6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#9e6b52",
+     "f": 4,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     2,
+     "cedar"
+    ],
+    [
+     8,
+     "palm"
+    ]
+   ],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e7a98f",
+     "f": 6,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "cedar",
+   "palm"
+  ],
+  "props": [
+   "sign_noentry"
+  ],
+  "cars": 7,
+  "stalls": 9,
+  "buildings": [
+   "229074_16870"
+  ]
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "id": "via-giuseppe-garibaldi-3",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.330251,
+ "lng": 8.510857,
+ "heading": 339,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-3/20261210T223318Z-avanti-65f8.jpg",
+  "foto/via-giuseppe-garibaldi-3/20261210T223324Z-indietro-gons.jpg"
+ ],
+ "road_ref": "61985444",
+ "frame": {
+  "x": -5.48,
+  "z": 103.68,
+  "fx": -0.37,
+  "fz": -0.929
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "dashed centre line",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#d8957a",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "shop": false,
+     "gf": "slate"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [
+    [
+     -10,
+     "shrub"
+    ],
+    [
+     -16,
+     "holm_oak"
+    ]
+   ],
+   "obj": [
+    [
+     "gate",
+     -8
+    ],
+    [
+     "wall",
+     -12
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e2a98a",
+     "f": 6,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "shrub",
+   "holm_oak"
+  ],
+  "props": [
+   "gate",
+   "wall"
+  ],
+  "cars": 10,
+  "stalls": 10,
+  "buildings": [
+   "229074_16989"
+  ]
+ }
+}

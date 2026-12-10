@@ -1,0 +1,102 @@
+{
+ "id": "via-dei-sciaccarama-5",
+ "street": "Via dei Sciaccarama",
+ "lat": 44.331726,
+ "lng": 8.51138,
+ "heading": 69,
+ "photos": [
+  "foto/via-dei-sciaccarama-5/20261210T222729Z-avanti-emfe.jpg",
+  "foto/via-dei-sciaccarama-5/20261210T222737Z-indietro-ckje.jpg"
+ ],
+ "road_ref": "36006682",
+ "frame": {
+  "x": 35.97,
+  "z": -59.63,
+  "fx": 0.93,
+  "fz": -0.368
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "crossing, roundabout behind",
+  "x": [
+   6
+  ],
+  "roundabout": -12,
+  "L": {
+   "sw": 1.5,
+   "park": "none",
+   "trees": [
+    [
+     -14,
+     "cedar"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     2
+    ],
+    [
+     "sign_crossing",
+     4
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c8745a",
+     "f": 5,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "none",
+   "trees": [
+    [
+     -10,
+     "cedar"
+    ],
+    [
+     -16,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "sign_parking",
+     6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c06b50",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "shop": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "cedar",
+   "cedar",
+   "plane"
+  ],
+  "props": [
+   "fence",
+   "sign_crossing",
+   "sign_parking"
+  ],
+  "cars": 0,
+  "stalls": 0,
+  "buildings": [
+   "229074_16914",
+   "229074_16818"
+  ]
+ }
+}

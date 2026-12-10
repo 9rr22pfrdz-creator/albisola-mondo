@@ -1,0 +1,93 @@
+{
+ "id": "via-giuseppe-garibaldi-4",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.330415,
+ "lng": 8.510767,
+ "heading": 339,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-4/20261210T223332Z-avanti-s3lg.jpg",
+  "foto/via-giuseppe-garibaldi-4/20261210T223339Z-indietro-fte6.jpg"
+ ],
+ "road_ref": "61985444",
+ "frame": {
+  "x": -12.69,
+  "z": 85.56,
+  "fx": -0.37,
+  "fz": -0.929
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "zebra crossings, yellow kerb",
+  "x": [
+   10
+  ],
+  "L": {
+   "sw": 2,
+   "swc": "red",
+   "park": "none",
+   "trees": [
+    [
+     14,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "bin",
+     10
+    ],
+    [
+     "sign_crossing",
+     8
+    ]
+   ],
+   "b": [
+    {
+     "c": "#dfc9a8",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "shop": false,
+     "gf": "stone"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e0b25e",
+     "f": 6,
+     "sh": "green",
+     "bal": true
+    },
+    {
+     "c": "#e7a98f",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane"
+  ],
+  "props": [
+   "bin",
+   "sign_crossing"
+  ],
+  "cars": 8,
+  "stalls": 8,
+  "buildings": [
+   "229074_16989"
+  ]
+ }
+}

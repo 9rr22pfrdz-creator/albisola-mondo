@@ -1,0 +1,102 @@
+{
+ "id": "via-giuseppe-garibaldi-5",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.330579,
+ "lng": 8.510678,
+ "heading": 339,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-5/20261210T223345Z-avanti-thp8.jpg",
+  "foto/via-giuseppe-garibaldi-5/20261210T223351Z-indietro-xuzk.jpg"
+ ],
+ "road_ref": "61985444",
+ "frame": {
+  "x": -19.91,
+  "z": 67.48,
+  "fx": -0.331,
+  "fz": -0.944
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "zebra crossing behind",
+  "x": [
+   -8
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     -10,
+     "palm"
+    ]
+   ],
+   "obj": [
+    [
+     "railing",
+     -8
+    ],
+    [
+     "bin",
+     -6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#ead8b8",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "shop": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "none",
+   "trees": [],
+   "obj": [
+    [
+     "bike",
+     4
+    ],
+    [
+     "bike",
+     5
+    ],
+    [
+     "bike",
+     6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#d9a58e",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "shop": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "palm"
+  ],
+  "props": [
+   "railing",
+   "bin",
+   "bike",
+   "bike",
+   "bike"
+  ],
+  "cars": 1,
+  "stalls": 2,
+  "buildings": [
+   "229074_16991",
+   "229074_16831"
+  ]
+ }
+}

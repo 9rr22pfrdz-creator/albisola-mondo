@@ -1,0 +1,90 @@
+{
+ "id": "via-giuseppe-garibaldi-13",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.331913,
+ "lng": 8.510038,
+ "heading": 340,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-13/20261210T223535Z-avanti-ilxb.jpg",
+  "foto/via-giuseppe-garibaldi-13/20261210T223541Z-indietro-mxle.jpg"
+ ],
+ "road_ref": "869000842",
+ "frame": {
+  "x": -70.8,
+  "z": -80.06,
+  "fx": -0.347,
+  "fz": -0.938
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": false,
+  "mk": "dashed centre line",
+  "x": [],
+  "L": {
+   "sw": 0,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     -6,
+     "shrub"
+    ]
+   ],
+   "obj": [],
+   "green": true,
+   "b": []
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "none",
+   "trees": [
+    [
+     4,
+     "pine"
+    ],
+    [
+     10,
+     "pine"
+    ],
+    [
+     -8,
+     "pine"
+    ]
+   ],
+   "obj": [
+    [
+     "hedge",
+     0
+    ],
+    [
+     "lamp",
+     -10
+    ]
+   ],
+   "green": true,
+   "b": [
+    {
+     "c": "#e9dcc4",
+     "f": 4,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "shrub",
+   "pine",
+   "pine",
+   "pine"
+  ],
+  "props": [
+   "hedge",
+   "lamp"
+  ],
+  "cars": 2,
+  "stalls": 4,
+  "buildings": []
+ }
+}

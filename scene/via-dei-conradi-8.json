@@ -1,0 +1,73 @@
+{
+ "id": "via-dei-conradi-8",
+ "street": "Via dei Conradi",
+ "lat": 44.331243,
+ "lng": 8.511415,
+ "heading": 341,
+ "photos": [
+  "foto/via-dei-conradi-8/20261210T222955Z-avanti-g3dd.jpg",
+  "foto/via-dei-conradi-8/20261210T223003Z-indietro-77qd.jpg"
+ ],
+ "road_ref": "418882478",
+ "frame": {
+  "x": 38.67,
+  "z": -5.9,
+  "fx": -0.333,
+  "fz": -0.943
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "blue stalls",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#ecd8c0",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "gf": "brick"
+    }
+   ]
+  },
+  "R": {
+   "sw": 2,
+   "swc": "red",
+   "park": "par",
+   "pc": "white",
+   "trees": [],
+   "obj": [
+    [
+     "sign_parking",
+     -4
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e4d0b4",
+     "f": 6,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [],
+  "props": [
+   "sign_parking"
+  ],
+  "cars": 8,
+  "stalls": 8,
+  "buildings": [
+   "229074_18578",
+   "229074_16817"
+  ]
+ }
+}

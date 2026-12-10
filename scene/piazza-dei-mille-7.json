@@ -1,0 +1,84 @@
+{
+ "id": "piazza-dei-mille-7",
+ "street": "Piazza dei Mille",
+ "lat": 44.330861,
+ "lng": 8.511717,
+ "heading": 69,
+ "photos": [
+  "foto/piazza-dei-mille-7/20261210T223907Z-avanti-s0kx.jpg",
+  "foto/piazza-dei-mille-7/20261210T223912Z-indietro-sbby.jpg"
+ ],
+ "road_ref": "367206175",
+ "frame": {
+  "x": 63.07,
+  "z": 36.68,
+  "fx": 0.932,
+  "fz": -0.361
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "red cycle lane, arrows",
+  "x": [],
+  "L": {
+   "sw": 2.5,
+   "park": "none",
+   "trees": [
+    [
+     -10,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "hedge",
+     -6
+    ],
+    [
+     "sign_noentry",
+     -2
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e8dccb",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "shop": true,
+     "gf": "travertine"
+    }
+   ]
+  },
+  "R": {
+   "sw": 2,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e3c09a",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "shop": false
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane"
+  ],
+  "props": [
+   "hedge",
+   "sign_noentry"
+  ],
+  "cars": 7,
+  "stalls": 8,
+  "buildings": [
+   "229074_16817"
+  ]
+ }
+}

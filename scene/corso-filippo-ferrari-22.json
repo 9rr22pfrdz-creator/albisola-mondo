@@ -1,0 +1,68 @@
+{
+ "id": "corso-filippo-ferrari-22",
+ "street": "Corso Filippo Ferrari",
+ "lat": 44.330007,
+ "lng": 8.511331,
+ "heading": 165,
+ "photos": [
+  "foto/corso-filippo-ferrari-22/20261210T224249Z-avanti-uzhk.jpg",
+  "foto/corso-filippo-ferrari-22/20261210T224258Z-indietro-h75v.jpg"
+ ],
+ "road_ref": "36006683",
+ "frame": {
+  "x": 32.11,
+  "z": 130.71,
+  "fx": 0.274,
+  "fz": 0.962
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "zebra, junction with SS1",
+  "x": [
+   2
+  ],
+  "L": {
+   "sw": 2,
+   "swc": "red",
+   "park": "none",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#efe2c4",
+     "f": 5,
+     "sh": "brown",
+     "bal": true,
+     "shop": true,
+     "shopname": "CIS"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "white",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#d9a07a",
+     "f": 5,
+     "sh": "brown",
+     "gf": "stone",
+     "garage": "grey"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [],
+  "props": [],
+  "cars": 4,
+  "stalls": 4,
+  "buildings": [
+   "229074_16839"
+  ]
+ }
+}

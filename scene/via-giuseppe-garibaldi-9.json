@@ -1,0 +1,76 @@
+{
+ "id": "via-giuseppe-garibaldi-9",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.331248,
+ "lng": 8.510368,
+ "heading": 342,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-9/20261210T223437Z-avanti-n4ak.jpg",
+  "foto/via-giuseppe-garibaldi-9/20261210T223444Z-indietro-6cmz.jpg"
+ ],
+ "road_ref": "952943671",
+ "frame": {
+  "x": -44.63,
+  "z": -6.48,
+  "fx": -0.316,
+  "fz": -0.949
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "zebra crossing",
+  "x": [
+   8
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e2a07f",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "shop": true,
+     "gf": "teal"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "ang",
+   "pc": "blue",
+   "trees": [
+    [
+     16,
+     "plane"
+    ]
+   ],
+   "obj": [],
+   "b": [
+    {
+     "c": "#efe4cf",
+     "f": 5,
+     "sh": "brown",
+     "bal": true,
+     "shop": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane"
+  ],
+  "props": [],
+  "cars": 5,
+  "stalls": 6,
+  "buildings": [
+   "229074_16832",
+   "229074_18731"
+  ]
+ }
+}

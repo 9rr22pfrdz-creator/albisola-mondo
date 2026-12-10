@@ -1,0 +1,86 @@
+{
+ "id": "via-dei-sciaccarama-2",
+ "street": "Via dei Sciaccarama",
+ "lat": 44.331514,
+ "lng": 8.51062,
+ "heading": 68,
+ "photos": [
+  "foto/via-dei-sciaccarama-2/20261210T222536Z-avanti-0kj0.jpg",
+  "foto/via-dei-sciaccarama-2/20261210T222546Z-indietro-7thj.jpg"
+ ],
+ "road_ref": "353004442",
+ "frame": {
+  "x": -24.32,
+  "z": -35.54,
+  "fx": 0.948,
+  "fz": -0.317
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "white edge line",
+  "x": [],
+  "L": {
+   "sw": 3,
+   "park": "none",
+   "trees": [
+    [
+     -6,
+     "plane"
+    ],
+    [
+     6,
+     "plane"
+    ],
+    [
+     14,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "flowerbed",
+     0
+    ],
+    [
+     "lamp",
+     8
+    ]
+   ],
+   "green": true,
+   "b": []
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "white",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#dfd6c6",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "garage": "grey"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "plane",
+   "plane"
+  ],
+  "props": [
+   "flowerbed",
+   "lamp"
+  ],
+  "cars": 2,
+  "stalls": 4,
+  "buildings": [
+   "229074_16833"
+  ]
+ }
+}

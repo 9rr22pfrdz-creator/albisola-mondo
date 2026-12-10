@@ -1,0 +1,76 @@
+{
+ "id": "via-dei-conradi-6",
+ "street": "Via dei Conradi",
+ "lat": 44.330916,
+ "lng": 8.511559,
+ "heading": 0,
+ "photos": [
+  "foto/via-dei-conradi-6/20261210T222930Z-avanti-2n0k.jpg",
+  "foto/via-dei-conradi-6/20261210T222935Z-indietro-0nhs.jpg"
+ ],
+ "road_ref": "418882478",
+ "frame": {
+  "x": 50.47,
+  "z": 30.19,
+  "fx": -0.004,
+  "fz": -1.0
+ },
+ "observations": {
+  "w": 7,
+  "oneway": true,
+  "mk": "junction, blue stalls, arrows",
+  "x": [
+   -4
+  ],
+  "L": {
+   "sw": 3,
+   "park": "none",
+   "trees": [],
+   "obj": [
+    [
+     "sign_noentry",
+     4
+    ]
+   ],
+   "arcade": true,
+   "b": [
+    {
+     "c": "#e0d8c8",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true,
+     "shop": true,
+     "shopname": "RI.MA."
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e8dccb",
+     "f": 6,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [],
+  "props": [
+   "sign_noentry"
+  ],
+  "cars": 6,
+  "stalls": 8,
+  "buildings": [
+   "229074_18578",
+   "229074_16823"
+  ]
+ }
+}

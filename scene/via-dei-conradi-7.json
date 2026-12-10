@@ -1,0 +1,68 @@
+{
+ "id": "via-dei-conradi-7",
+ "street": "Via dei Conradi",
+ "lat": 44.33108,
+ "lng": 8.511493,
+ "heading": 341,
+ "photos": [
+  "foto/via-dei-conradi-7/20261210T222943Z-avanti-r5gl.jpg",
+  "foto/via-dei-conradi-7/20261210T222949Z-indietro-jcmt.jpg"
+ ],
+ "road_ref": "418882478",
+ "frame": {
+  "x": 45.02,
+  "z": 12.07,
+  "fx": -0.333,
+  "fz": -0.943
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "blue stalls, yellow hatch",
+  "x": [
+   -10
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e6d6be",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "garage": "grey"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#ece0c8",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "awn": "green"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [],
+  "props": [],
+  "cars": 5,
+  "stalls": 11,
+  "buildings": [
+   "229074_18578",
+   "229074_16817"
+  ]
+ }
+}

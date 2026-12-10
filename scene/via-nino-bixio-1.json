@@ -1,0 +1,101 @@
+{
+ "id": "via-nino-bixio-1",
+ "street": "Via Nino Bixio",
+ "lat": 44.330746,
+ "lng": 8.510969,
+ "heading": 345,
+ "photos": [
+  "foto/via-nino-bixio-1/20261210T222322Z-avanti-ijye.jpg",
+  "foto/via-nino-bixio-1/20261210T222330Z-indietro-qjow.jpg"
+ ],
+ "road_ref": "962902457",
+ "frame": {
+  "x": 3.4,
+  "z": 48.97,
+  "fx": -0.222,
+  "fz": -0.975
+ },
+ "observations": {
+  "w": 6.5,
+  "oneway": true,
+  "mk": "arrows, zebra crossing, blue stalls",
+  "x": [
+   4
+  ],
+  "L": {
+   "sw": 3,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [],
+   "obj": [
+    [
+     "sign_noentry",
+     3
+    ]
+   ],
+   "arcade": true,
+   "b": [
+    {
+     "c": "#ecd9c8",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true,
+     "shop": true,
+     "awn": "green"
+    }
+   ]
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     14,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     -8
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e7d3c0",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true,
+     "shop": true,
+     "awn": "green"
+    },
+    {
+     "c": "#c98272",
+     "f": 6,
+     "sh": "brown",
+     "gf": "stone",
+     "shop": true,
+     "shopname": "Toyo Tires"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane"
+  ],
+  "props": [
+   "sign_noentry",
+   "lamp"
+  ],
+  "cars": 3,
+  "stalls": 4,
+  "buildings": [
+   "229074_16831",
+   "229074_18579"
+  ]
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "id": "via-dei-sciaccarama-6",
+ "street": "Via dei Sciaccarama",
+ "lat": 44.331799,
+ "lng": 8.51164,
+ "heading": 69,
+ "photos": [
+  "foto/via-dei-sciaccarama-6/20261210T222751Z-avanti-awd4.jpg",
+  "foto/via-dei-sciaccarama-6/20261210T222759Z-indietro-67on.jpg"
+ ],
+ "road_ref": "36006682",
+ "frame": {
+  "x": 56.65,
+  "z": -67.78,
+  "fx": 0.93,
+  "fz": -0.367
+ },
+ "observations": {
+  "w": 6,
+  "oneway": true,
+  "mk": "dashed lines",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "swc": "red",
+   "park": "par",
+   "pc": "white",
+   "trees": [
+    [
+     2,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     2
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c97a5e",
+     "f": 4,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "swc": "red",
+   "park": "none",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e8d49a",
+     "f": 5,
+     "sh": "brown",
+     "bal": true,
+     "garage": "grey",
+     "gf": "stone"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane"
+  ],
+  "props": [
+   "fence"
+  ],
+  "cars": 3,
+  "stalls": 3,
+  "buildings": [
+   "229074_16913",
+   "229074_16818"
+  ]
+ }
+}

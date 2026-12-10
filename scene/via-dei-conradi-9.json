@@ -1,0 +1,91 @@
+{
+ "id": "via-dei-conradi-9",
+ "street": "Via dei Conradi",
+ "lat": 44.331406,
+ "lng": 8.511337,
+ "heading": 341,
+ "photos": [
+  "foto/via-dei-conradi-9/20261210T223011Z-avanti-n5r4.jpg",
+  "foto/via-dei-conradi-9/20261210T223016Z-indietro-g2zv.jpg"
+ ],
+ "road_ref": "418882478",
+ "frame": {
+  "x": 32.55,
+  "z": -23.96,
+  "fx": -0.309,
+  "fz": -0.951
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "zebra ahead, moto stalls",
+  "x": [
+   12
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [
+    [
+     16,
+     "plane"
+    ]
+   ],
+   "obj": [],
+   "b": [
+    {
+     "c": "#e6dccb",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "gf": "teal"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "moto",
+   "pc": "white",
+   "trees": [
+    [
+     18,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     6
+    ],
+    [
+     "lamp",
+     10
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c8775a",
+     "f": 6,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "plane"
+  ],
+  "props": [
+   "fence",
+   "lamp"
+  ],
+  "cars": 4,
+  "stalls": 4,
+  "buildings": [
+   "229074_16834"
+  ]
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "id": "via-giuseppe-garibaldi-18",
+ "street": "Via Giuseppe Garibaldi",
+ "lat": 44.332415,
+ "lng": 8.509855,
+ "heading": 6,
+ "photos": [
+  "foto/via-giuseppe-garibaldi-18/20261210T223645Z-avanti-t2wz.jpg",
+  "foto/via-giuseppe-garibaldi-18/20261210T223650Z-indietro-iujl.jpg"
+ ],
+ "road_ref": "1098842849",
+ "frame": {
+  "x": -85.31,
+  "z": -135.55,
+  "fx": 0.125,
+  "fz": -0.992
+ },
+ "observations": {
+  "w": 6.5,
+  "oneway": false,
+  "mk": "zebra crossings, kerb islands",
+  "x": [
+   3,
+   14
+  ],
+  "L": {
+   "sw": 2.5,
+   "swc": "red",
+   "park": "none",
+   "trees": [],
+   "obj": [
+    [
+     "railing",
+     0
+    ],
+    [
+     "lamp",
+     2
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e3a98f",
+     "f": 5,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 2,
+   "swc": "red",
+   "park": "none",
+   "trees": [
+    [
+     -10,
+     "oak"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     -6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eadcc2",
+     "f": 4,
+     "sh": "green",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "oak"
+  ],
+  "props": [
+   "railing",
+   "lamp",
+   "lamp"
+  ],
+  "cars": 0,
+  "stalls": 0,
+  "buildings": [
+   "229074_16869",
+   "229074_16872"
+  ]
+ }
+}

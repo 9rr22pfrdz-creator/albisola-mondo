@@ -1,0 +1,101 @@
+{
+ "id": "piazza-dei-mille-1",
+ "street": "Piazza dei Mille",
+ "lat": 44.330798,
+ "lng": 8.51106,
+ "heading": 69,
+ "photos": [
+  "foto/piazza-dei-mille-1/20261210T220047Z-avanti-01ur.jpg",
+  "foto/piazza-dei-mille-1/20261210T220101Z-indietro-8avz.jpg"
+ ],
+ "road_ref": "119869515",
+ "frame": {
+  "x": 14.74,
+  "z": 54.61,
+  "fx": 0.939,
+  "fz": -0.343
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "edge white, dashed lane line, painted arrows",
+  "x": [
+   -12
+  ],
+  "L": {
+   "sw": 0,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [
+    [
+     -8,
+     "plane"
+    ],
+    [
+     3,
+     "plane"
+    ],
+    [
+     12,
+     "plane"
+    ]
+   ],
+   "obj": [],
+   "note": "median of the square: rows of parked cars under trees",
+   "b": [
+    {
+     "c": "#dba58c",
+     "f": 6,
+     "sh": "green",
+     "bal": true,
+     "arc": true,
+     "shop": false
+    }
+   ]
+  },
+  "R": {
+   "sw": 2.5,
+   "park": "par",
+   "pc": "blue",
+   "trees": [],
+   "obj": [
+    [
+     "sign_oneway",
+     -3
+    ],
+    [
+     "sign_yield",
+     -5
+    ]
+   ],
+   "b": [
+    {
+     "c": "#c99a82",
+     "f": 6,
+     "sh": "brown",
+     "bal": true,
+     "shop": true,
+     "gf": "stone",
+     "shopname": "tyre shop (Dunlop/Goodyear/Fulda)"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "plane",
+   "plane",
+   "plane"
+  ],
+  "props": [
+   "sign_oneway",
+   "sign_yield"
+  ],
+  "cars": 9,
+  "stalls": 12,
+  "buildings": [
+   "229074_18579",
+   "229074_16830"
+  ]
+ }
+}

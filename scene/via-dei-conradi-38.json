@@ -1,0 +1,93 @@
+{
+ "id": "via-dei-conradi-38",
+ "street": "Via dei Conradi",
+ "lat": 44.332684,
+ "lng": 8.510556,
+ "heading": 71,
+ "photos": [
+  "foto/via-dei-conradi-38/20261210T223742Z-avanti-jd9j.jpg",
+  "foto/via-dei-conradi-38/20261210T223822Z-indietro-p7rg.jpg"
+ ],
+ "road_ref": "37119545",
+ "frame": {
+  "x": -29.38,
+  "z": -164.84,
+  "fx": 0.944,
+  "fz": -0.329
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "junction, perpendicular stalls ahead",
+  "x": [
+   -8
+  ],
+  "L": {
+   "sw": 1.5,
+   "park": "par",
+   "pc": "white",
+   "trees": [
+    [
+     14,
+     "cedar"
+    ]
+   ],
+   "obj": [],
+   "b": [
+    {
+     "c": "#d9a17c",
+     "f": 4,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 2,
+   "park": "perp",
+   "pc": "blue",
+   "trees": [
+    [
+     12,
+     "cedar"
+    ],
+    [
+     16,
+     "cedar"
+    ]
+   ],
+   "obj": [
+    [
+     "sign_noentry",
+     -4
+    ]
+   ],
+   "arcade": true,
+   "b": [
+    {
+     "c": "#ece0c8",
+     "f": 4,
+     "sh": "brown",
+     "bal": true,
+     "arc": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "cedar",
+   "cedar",
+   "cedar"
+  ],
+  "props": [
+   "sign_noentry"
+  ],
+  "cars": 11,
+  "stalls": 12,
+  "buildings": [
+   "229074_16904",
+   "229074_16870"
+  ]
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "id": "centro-86",
+ "street": "Piazza dei Mille",
+ "photos": [
+  "foto/centro-86/20261210T195154Z-10re.jpg",
+  "foto/centro-86/20261210T195207Z-mnqh.jpg"
+ ],
+ "observations": {
+  "facade": true,
+  "b": {
+   "c": "#c99a82",
+   "f": 6,
+   "sh": "brown",
+   "bal": true,
+   "shop": true,
+   "gf": "stone",
+   "shopname": "Super Service / Dunlop / Goodyear"
+  }
+ },
+ "placed": {
+  "buildings": [
+   "229074_16830"
+  ]
+ }
+}

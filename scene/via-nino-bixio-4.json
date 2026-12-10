@@ -1,0 +1,72 @@
+{
+ "id": "via-nino-bixio-4",
+ "street": "Via Nino Bixio",
+ "lat": 44.331249,
+ "lng": 8.510711,
+ "heading": 339,
+ "photos": [
+  "foto/via-nino-bixio-4/20261210T222430Z-avanti-v0g5.jpg",
+  "foto/via-nino-bixio-4/20261210T222438Z-indietro-y3g2.jpg"
+ ],
+ "road_ref": "115330644",
+ "frame": {
+  "x": -17.27,
+  "z": -6.6,
+  "fx": -0.347,
+  "fz": -0.938
+ },
+ "observations": {
+  "w": 5.5,
+  "oneway": true,
+  "mk": "white stall lines",
+  "x": [],
+  "L": {
+   "sw": 1.5,
+   "park": "ang",
+   "pc": "white",
+   "trees": [],
+   "obj": [
+    [
+     "fence",
+     -6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#eee0b8",
+     "f": 6,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.2,
+   "park": "par",
+   "pc": "white",
+   "trees": [],
+   "obj": [],
+   "b": [
+    {
+     "c": "#f2efe8",
+     "f": 5,
+     "sh": "green",
+     "bal": true,
+     "garage": "green"
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [],
+  "props": [
+   "fence"
+  ],
+  "cars": 10,
+  "stalls": 11,
+  "buildings": [
+   "229074_18731",
+   "229074_16833"
+  ]
+ }
+}

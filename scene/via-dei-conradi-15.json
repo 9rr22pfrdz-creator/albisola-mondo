@@ -1,0 +1,113 @@
+{
+ "id": "via-dei-conradi-15",
+ "street": "Via dei Conradi",
+ "lat": 44.332293,
+ "lng": 8.510885,
+ "heading": 339,
+ "photos": [
+  "foto/via-dei-conradi-15/20261210T223137Z-avanti-uzda.jpg",
+  "foto/via-dei-conradi-15/20261210T223142Z-indietro-uzh6.jpg"
+ ],
+ "road_ref": "36006681",
+ "frame": {
+  "x": -3.78,
+  "z": -121.9,
+  "fx": -0.357,
+  "fz": -0.934
+ },
+ "observations": {
+  "w": 6,
+  "oneway": false,
+  "mk": "zebra crossing behind",
+  "x": [
+   -6
+  ],
+  "L": {
+   "sw": 2,
+   "park": "par",
+   "pc": "white",
+   "trees": [
+    [
+     -8,
+     "pine"
+    ],
+    [
+     -14,
+     "pine"
+    ],
+    [
+     -18,
+     "plane"
+    ]
+   ],
+   "obj": [
+    [
+     "fence",
+     4
+    ]
+   ],
+   "b": [
+    {
+     "c": "#e6dcc0",
+     "f": 4,
+     "sh": "brown",
+     "bal": true,
+     "awn": "green"
+    }
+   ]
+  },
+  "R": {
+   "sw": 1.5,
+   "park": "ang",
+   "pc": "blue",
+   "trees": [
+    [
+     6,
+     "cedar"
+    ],
+    [
+     12,
+     "palm"
+    ]
+   ],
+   "obj": [
+    [
+     "lamp",
+     8
+    ],
+    [
+     "bin",
+     -6
+    ]
+   ],
+   "b": [
+    {
+     "c": "#b9654c",
+     "f": 5,
+     "sh": "brown",
+     "bal": true
+    }
+   ]
+  }
+ },
+ "placed": {
+  "trees": [
+   "pine",
+   "pine",
+   "plane",
+   "cedar",
+   "palm"
+  ],
+  "props": [
+   "fence",
+   "lamp",
+   "bin"
+  ],
+  "cars": 9,
+  "stalls": 12,
+  "buildings": [
+   "229074_16872",
+   "229074_16912"
+  ]
+ }
+}
