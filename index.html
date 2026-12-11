@@ -3,37 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#1b2a3a">
+<meta name="theme-color" content="#101820">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Albisola 3D">
-<title>Albisola 3D – test</title>
-<link rel="manifest" href="manifest.webmanifest?v=t10">
+<meta name="apple-mobile-web-app-title" content="Albisola GT">
+<title>Albisola GT</title>
+<link rel="manifest" href="manifest.webmanifest?v=gt1">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=t10">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=t10"}}</script>
+<link rel="stylesheet" href="app.css?v=gt1">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt1"}}</script>
 </head>
 <body>
-<div id="loading"><div><b>Albisola 3D</b><span id="loadmsg">Carico la mappa…</span></div></div>
+<div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
+<div id="start" class="hide"><div><b>Albisola GT</b><p>Tutta Albisola Superiore e Albissola Marina, da guidare.</p><button id="go">Tocca per partire</button><small id="startHelp"></small></div></div>
+
 <div id="hud">
   <div id="street"></div>
-  <div id="speed"></div>
-  <canvas id="mini" width="150" height="150"></canvas>
+  <canvas id="mini" width="300" height="300"></canvas>
+  <canvas id="gauge" width="440" height="220"></canvas>
   <div id="flash"></div>
-  <div id="hintE">Premi <b>E</b> per salire</div>
-  <div id="help" class="desk">WASD / frecce: muovi · Shift: corri / turbo · Spazio: freno · E: sali/scendi · C: camera · trascina col mouse: guarda intorno · M: minimappa</div>
+  <div id="stats"></div>
 </div>
+
+<div id="topbtns">
+  <button id="bMenu" title="Menu">☰</button>
+  <button id="bCam" title="Camera">🎥</button>
+  <button id="bReset" title="Rimetti in strada">↺</button>
+  <button id="bFoot" title="Scendi / sali">🚶</button>
+</div>
+
 <div id="touch">
-  <div id="joy"><div id="knob"></div></div>
-  <div id="btns">
-    <button id="bC">Cam</button>
-    <button id="bRun">Corri</button>
-    <button id="bE">Sali</button>
+  <div id="steer"><button id="sL">◀</button><button id="sR">▶</button></div>
+  <div id="joy" class="hide"><div id="knob"></div></div>
+  <div id="pedals">
+    <div id="gears" class="hide"><button id="gUp">+</button><button id="gDn">−</button></div>
+    <button id="hand">FRENO<br>A MANO</button>
+    <button id="brake">FRENO</button>
+    <button id="gas">GAS</button>
+  </div>
+</div>
+
+<div id="menu" class="hide">
+  <div class="panel">
+    <div class="head"><b>Albisola GT</b><button id="mClose">✕</button></div>
+    <h4>Vai a…</h4>
+    <div id="places"></div>
+    <h4>Comandi</h4>
+    <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="buttons">Pulsanti</option><option value="tilt">Inclinazione</option></select></div>
+    <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
+    <div class="row"><span>Aiuti alla guida</span><select id="optAssist"><option value="on">Attivi</option><option value="off">Disattivati</option></select></div>
+    <div class="row"><span>Volume</span><input id="optVol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
+    <div class="row"><span>Qualità grafica</span><select id="optQ"><option value="low">Bassa</option><option value="mid">Media</option><option value="high">Alta</option></select></div>
+    <p class="desk">Tastiera: ↑/W gas · ↓/S freno (da fermo: retro) · ←→/A D sterzo · Spazio freno a mano · Q/E marce (manuale) · C camera · R rimetti in strada · F scendi/sali · H clacson · M minimappa</p>
+    <p class="credits">Dati: edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m) · strade, alberi, negozi © OpenStreetMap contributors (ODbL) · colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private · motore three.js · progetto personale, non commerciale.</p>
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=t10"></script>
+<script type="module" src="js/main.js?v=gt1"></script>
 </body>
 </html>

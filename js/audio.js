@@ -1,0 +1,104 @@
+// Suono sintetizzato con Web Audio (nessun campione registrato): motore 4 cilindri che segue i giri,
+// aspirazione/scarico col gas, scoppiettii in rilascio, cambio marcia, stridio gomme, vento, urti, clacson.
+export class CarAudio {
+  constructor() { this.ctx = null; this.on = false; this.vol = 0.8; }
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = this.ctx = new AC(); this.on = true;
+    const master = this.master = c.createGain(); master.gain.value = this.vol;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; master.connect(comp); comp.connect(c.destination);
+    // rumore bianco riutilizzabile
+    const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    this.noiseBuf = nb;
+    const noise = () => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.start(); return s; };
+    // --- motore: forma d'onda periodica ricca di armoniche (accensioni 4 cilindri) + sub
+    const real = new Float32Array(24), imag = new Float32Array(24);
+    const amps = [0, 1, 0.75, 0.55, 0.62, 0.3, 0.42, 0.18, 0.3, 0.12, 0.2, 0.08, 0.15, 0.06, 0.1, 0.05, 0.08, 0.04, 0.05, 0.03, 0.04, 0.02, 0.03, 0.02];
+    for (let i = 1; i < 24; i++) { imag[i] = amps[i] * (i % 2 ? 1 : -0.8); real[i] = amps[i] * 0.3 * Math.sin(i * 1.7); }
+    const wave = c.createPeriodicWave(real, imag);
+    this.osc = c.createOscillator(); this.osc.setPeriodicWave(wave);
+    this.osc2 = c.createOscillator(); this.osc2.type = 'sawtooth';
+    this.sub = c.createOscillator(); this.sub.type = 'sine';
+    const shaper = c.createWaveShaper(); const curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 2.2); } shaper.curve = curve;
+    this.engF = c.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.Q.value = 2.5;
+    this.engG = c.createGain(); this.engG.gain.value = 0;
+    const g1 = c.createGain(); g1.gain.value = 0.55; const g2 = c.createGain(); g2.gain.value = 0.18; const gs = c.createGain(); gs.gain.value = 0.5;
+    this.osc.connect(g1); this.osc2.connect(g2); this.sub.connect(gs);
+    g1.connect(shaper); g2.connect(shaper); gs.connect(this.engF); shaper.connect(this.engF); this.engF.connect(this.engG); this.engG.connect(master);
+    // ruvidità: modulazione d'ampiezza veloce (irregolarità delle accensioni)
+    this.am = c.createOscillator(); this.am.type = 'triangle'; this.amG = c.createGain(); this.amG.gain.value = 0.12; this.am.connect(this.amG); this.amG.connect(this.engG.gain);
+    // aspirazione / scarico: rumore filtrato
+    this.intake = noise(); this.intF = c.createBiquadFilter(); this.intF.type = 'bandpass'; this.intF.Q.value = 1.2; this.intG = c.createGain(); this.intG.gain.value = 0;
+    this.intake.connect(this.intF); this.intF.connect(this.intG); this.intG.connect(master);
+    // turbo (fischio)
+    this.turbo = c.createOscillator(); this.turbo.type = 'sine'; this.turboG = c.createGain(); this.turboG.gain.value = 0; this.turbo.connect(this.turboG); this.turboG.connect(master);
+    // gomme
+    this.tyre = noise(); this.tyreF = c.createBiquadFilter(); this.tyreF.type = 'bandpass'; this.tyreF.frequency.value = 1400; this.tyreF.Q.value = 6;
+    this.tyreG = c.createGain(); this.tyreG.gain.value = 0; this.tyre.connect(this.tyreF); this.tyreF.connect(this.tyreG); this.tyreG.connect(master);
+    // rotolamento + vento
+    this.road = noise(); this.roadF = c.createBiquadFilter(); this.roadF.type = 'lowpass'; this.roadF.frequency.value = 300; this.roadG = c.createGain(); this.roadG.gain.value = 0;
+    this.road.connect(this.roadF); this.roadF.connect(this.roadG); this.roadG.connect(master);
+    this.wind = noise(); this.windF = c.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.frequency.value = 700; this.windF.Q.value = 0.5; this.windG = c.createGain(); this.windG.gain.value = 0;
+    this.wind.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(master);
+    for (const o of [this.osc, this.osc2, this.sub, this.am, this.turbo]) o.start();
+    this.prevThr = 0; this.boost = 0; this.popT = 0;
+  }
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  stop() { if (this.ctx) this.ctx.suspend(); }
+  pop(level = 1) {   // scoppiettio dallo scarico
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 180 + Math.random() * 300; f.Q.value = 3;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * level, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.12);
+  }
+  thud(v) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime; const lvl = Math.min(1, v / 12);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
+    const g = c.createGain(); g.gain.setValueAtTime(0.9 * lvl, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.4);
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500;
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.5 * lvl, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.3);
+  }
+  shiftSound(up) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = up ? 2400 : 1600; f.Q.value = 2;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(up ? 0.25 : 0.15, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.25);
+    if (up && this.boost > 0.5) { for (let i = 0; i < 2; i++) setTimeout(() => this.pop(0.6), 30 + i * 60); }
+  }
+  horn(on) {
+    const c = this.ctx; if (!c) return;
+    if (on && !this.hornO) {
+      const g = c.createGain(); g.gain.value = 0.25; g.connect(this.master);
+      const a = c.createOscillator(), b = c.createOscillator(); a.type = b.type = 'square'; a.frequency.value = 415; b.frequency.value = 523;
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; a.connect(f); b.connect(f); f.connect(g); a.start(); b.start(); this.hornO = [a, b, g];
+    } else if (!on && this.hornO) { const [a, b, g] = this.hornO; a.stop(); b.stop(); g.disconnect(); this.hornO = null; }
+  }
+  update(dt, car, thr, drivingSound = true) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime; const tc = 0.03;
+    const rpm = car.rpm; const f = rpm / 60 * 2;                 // frequenza di accensione 4 cilindri
+    const on = drivingSound ? 1 : 0;
+    this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
+    this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);
+    const load = Math.max(thr, 0.15);
+    this.engF.frequency.setTargetAtTime(260 + rpm * 0.33 * (0.45 + thr * 0.9), t, tc);
+    this.engG.gain.setTargetAtTime(on * (0.16 + 0.26 * load + rpm / 7200 * 0.12), t, tc);
+    this.intF.frequency.setTargetAtTime(500 + rpm * 0.4, t, tc);
+    this.intG.gain.setTargetAtTime(on * thr * (0.04 + rpm / 7200 * 0.16), t, tc);
+    this.boost += ((thr > 0.5 && rpm > 2800 ? 1 : 0) - this.boost) * Math.min(1, dt * (thr > 0.5 ? 1.5 : 6));
+    this.turbo.frequency.setTargetAtTime(2200 + rpm * 0.6 * this.boost, t, tc);
+    this.turboG.gain.setTargetAtTime(on * this.boost * 0.012, t, tc);
+    // scoppiettii in rilascio dagli alti regimi
+    if (this.prevThr > 0.6 && thr < 0.1 && rpm > 4500) this.popT = 0.6;
+    if (this.popT > 0) { this.popT -= dt; if (Math.random() < dt * 14) this.pop(0.5 + Math.random() * 0.4); }
+    this.prevThr = thr;
+    const sp = car.speed;
+    const slip = Math.max(0, Math.max(car.slipR, car.slipF) - 0.09) * Math.min(1, sp / 6) + car.wheelSpin * 0.5 + (car.hand && sp > 3 ? 0.4 : 0);
+    this.tyreG.gain.setTargetAtTime(car.air ? 0 : Math.min(0.32, slip * 0.9), t, 0.05);
+    this.tyreF.frequency.setTargetAtTime(1100 + Math.min(800, sp * 18), t, 0.1);
+    this.roadG.gain.setTargetAtTime(car.air ? 0 : Math.min(0.22, sp * 0.007), t, 0.1);
+    this.roadF.frequency.setTargetAtTime(160 + sp * 6, t, 0.1);
+    this.windG.gain.setTargetAtTime(Math.min(0.2, sp * sp * 0.00006), t, 0.1);
+  }
+}

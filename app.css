@@ -1,28 +1,56 @@
-html,body{margin:0;height:100%;overflow:hidden;background:#1b2a3a;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#101820;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;color:#fff}
 canvas{display:block}
-#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#1b2a3a;color:#fff;z-index:20;transition:opacity .5s}
-#loading div{display:flex;flex-direction:column;align-items:center;gap:8px}#loading b{font-size:26px}#loading span{opacity:.75}
+.hide{display:none!important}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#22405a,#0c141c);z-index:40;transition:opacity .5s}
+#loading div{display:flex;flex-direction:column;align-items:center;gap:10px}#loading b{font-size:30px;letter-spacing:.5px}#loading span{opacity:.8}
+#bar{display:block;width:220px;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}#bar em{display:block;height:100%;width:0;background:#e3412f;transition:width .2s}
 #loading.done{opacity:0;pointer-events:none}
-#hud{position:fixed;inset:0;pointer-events:none;z-index:5;color:#fff}
-#street{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(20,30,40,.6);padding:6px 14px;border-radius:16px;font-weight:600;font-size:15px;white-space:nowrap}
+#start{position:fixed;inset:0;z-index:35;display:flex;align-items:center;justify-content:center;background:rgba(8,14,20,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#start div{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:20px}
+#start b{font-size:34px}#start p{margin:0 0 10px;opacity:.85}
+#start button{font-size:20px;font-weight:700;padding:14px 34px;border-radius:30px;border:0;background:#e3412f;color:#fff;box-shadow:0 6px 20px rgba(227,65,47,.5)}
+#start small{opacity:.7;max-width:520px;margin-top:10px;line-height:1.4}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#street{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(12,20,28,.62);padding:5px 14px;border-radius:14px;font-weight:600;font-size:14px;white-space:nowrap}
 #street:empty{display:none}
-#speed{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-weight:700;font-size:20px;text-shadow:0 1px 3px #000}
-#mini{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,255,255,.8);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#mini{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:124px;height:124px;border-radius:50%;border:2px solid rgba(255,255,255,.85);box-shadow:0 2px 10px rgba(0,0,0,.45)}
 #mini.hide{display:none}
-#flash{position:absolute;top:30%;left:50%;transform:translateX(-50%);background:rgba(20,30,40,.75);padding:8px 16px;border-radius:12px;opacity:0;transition:opacity .3s}
+#gauge{position:absolute;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:220px;height:110px}
+#flash{position:absolute;top:28%;left:50%;transform:translateX(-50%);background:rgba(12,20,28,.78);padding:8px 18px;border-radius:12px;opacity:0;transition:opacity .3s;font-weight:600}
 #flash.show{opacity:1}
-#hintE{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);background:rgba(200,16,46,.85);padding:6px 14px;border-radius:12px;opacity:0;transition:opacity .2s}
-#hintE.show{opacity:1}
-#help{position:absolute;bottom:10px;left:10px;font-size:12px;opacity:.8;text-shadow:0 1px 2px #000;max-width:60%}
-body.touch #help{display:none}
+#stats{position:absolute;left:8px;top:calc(48px + env(safe-area-inset-top));font:11px monospace;opacity:.7;white-space:pre}
+#topbtns{position:fixed;top:calc(6px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));display:flex;gap:8px;z-index:8}
+#topbtns button{width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(12,20,28,.55);color:#fff;font-size:18px;touch-action:none}
 #touch{display:none}
 body.touch #touch{display:block}
-#joy{position:fixed;left:calc(28px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.45);z-index:6;touch-action:none}
+#steer{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:14px;z-index:6}
+#steer button{width:96px;height:96px;border-radius:24px;border:2px solid rgba(255,255,255,.5);background:rgba(12,20,28,.4);color:#fff;font-size:34px;touch-action:none}
+#steer button.on,#pedals button.on{background:rgba(255,255,255,.35)}
+body.tilt #steer{display:none}
+#pedals{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:flex-end;z-index:6}
+#pedals button{border:2px solid rgba(255,255,255,.5);color:#fff;font-weight:800;touch-action:none;letter-spacing:.5px}
+#gas{width:84px;height:150px;border-radius:18px;background:rgba(40,160,80,.45);font-size:15px}
+#brake{width:96px;height:96px;border-radius:18px;background:rgba(200,40,40,.45);font-size:14px}
+#hand{width:62px;height:62px;border-radius:14px;background:rgba(12,20,28,.5);font-size:9px;line-height:1.2;align-self:flex-start}
+#gears{display:flex;flex-direction:column;gap:8px;align-self:flex-start}
+#gears button{width:54px;height:54px;border-radius:14px;background:rgba(12,20,28,.5);font-size:24px}
+#joy{position:fixed;left:calc(26px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.45);z-index:6;touch-action:none}
 #knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.75)}
-#btns{position:fixed;right:calc(22px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:flex-end;z-index:6}
-#btns button{width:66px;height:66px;border-radius:50%;border:2px solid rgba(255,255,255,.6);background:rgba(20,30,40,.55);color:#fff;font-weight:700;font-size:14px;touch-action:none}
-#btns #bE{width:80px;height:80px;background:rgba(200,16,46,.6)}
-#btns #bE.hint{background:rgba(200,16,46,.95);box-shadow:0 0 12px #ff4060}
-#btns #bRun.on{background:rgba(47,109,181,.9)}
-#rotate{display:none;position:fixed;inset:0;z-index:30;background:#1b2a3a;color:#fff;align-items:center;justify-content:center;font-size:20px;text-align:center;padding:30px}
+body.foot #steer,body.foot #pedals{display:none}
+#menu{position:fixed;inset:0;z-index:30;background:rgba(6,10,14,.6);display:flex;align-items:center;justify-content:center}
+#menu .panel{background:#16222e;border-radius:16px;padding:14px 18px;width:min(640px,92vw);max-height:86vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.5);touch-action:pan-y;-webkit-user-select:none}
+#menu .head{display:flex;justify-content:space-between;align-items:center;font-size:20px}
+#menu .head button{background:none;border:0;color:#fff;font-size:22px}
+#menu h4{margin:12px 0 6px;opacity:.7;font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.6px}
+#places{display:flex;flex-wrap:wrap;gap:6px}
+#places button{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#fff;border-radius:16px;padding:7px 12px;font-size:13px}
+#menu .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+#menu select{background:#0e1720;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:5px}
+#menu p{font-size:12px;opacity:.7;line-height:1.45}
+body.touch #menu .desk{display:none}
+#rotate{display:none;position:fixed;inset:0;z-index:50;background:#101820;color:#fff;align-items:center;justify-content:center;font-size:20px;text-align:center;padding:30px}
 @media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+@media (max-height:420px){#steer button{width:84px;height:84px}#gas{height:130px;width:78px}#brake{width:84px;height:84px}}
+/* telefono: contagiri sopra lo sterzo, così non copre l'auto */
+body.touch #gauge{left:calc(18px + env(safe-area-inset-left));transform:none;bottom:calc(150px + env(safe-area-inset-bottom));width:176px;height:88px}
+body.touch.foot #gauge{display:none}

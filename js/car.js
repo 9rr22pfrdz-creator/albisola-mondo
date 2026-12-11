@@ -1,0 +1,240 @@
+// Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
+// modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
+const G = 9.81;
+export const CAR_SPEC = {
+  m: 1280, Iz: 1750, a: 1.25, b: 1.35, h: 0.5, r: 0.33,
+  idle: 900, redline: 7200, limiter: 7400,
+  gears: [3.45, 2.15, 1.55, 1.2, 0.98, 0.82], rev: 3.3, final: 4.05,
+  brake: 14500, hand: 5200, mu: 1.12, B: 9.5, drag: 0.5, roll: 190,
+  shiftTime: 0.16,
+};
+function torque(rpm) {   // Nm, 4 cilindri turbo "sportivo"
+  const pts = [[0, 0], [800, 150], [1800, 250], [3000, 330], [4800, 345], [6200, 320], [7200, 280], [7600, 0]];
+  for (let i = 1; i < pts.length; i++) if (rpm <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (rpm - x0) / (x1 - x0); }
+  return 0;
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+export class Car {
+  constructor(world, spec = CAR_SPEC) {
+    this.w = world; this.S = spec;
+    this.x = 0; this.z = 0; this.y = 0; this.vy = 0; this.yaw = 0;
+    this.u = 0; this.v = 0; this.r = 0;            // velocità longitudinale, laterale (m/s), imbardata (rad/s)
+    this.rpm = spec.idle; this.gear = 1; this.shiftT = 0; this.auto = true; this.clutch = 1;
+    this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0;
+    this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false;
+    this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
+    this.impact = 0; this.events = []; this.assist = true; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
+  }
+  place(x, z, yaw) {
+    this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0;
+    this.y = this.w.surfaceAt(x, z) + 0.0; this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
+  }
+  get speed() { return Math.hypot(this.u, this.v); }
+  get kmh() { return Math.abs(this.u) * 3.6; }
+  shift(d) {
+    if (this.shiftT > 0) return;
+    const ng = this.gear + d;
+    if (ng < -1 || ng > this.S.gears.length) return;
+    if (ng === -1 && this.u > 1.5) return;
+    if (this.gear === -1 && ng === 0 && this.u < -1.5) return;
+    this.gear = ng === 0 ? (d > 0 ? 1 : -1) : ng;
+    if (this.gear === -1 && this.u > 1.5) { this.gear = 1; return; }
+    this.shiftT = this.S.shiftTime; this.events.push({ t: 'shift', up: d > 0 });
+  }
+  ratio(g = this.gear) { return g === -1 ? -this.S.rev * this.S.final : g === 0 ? 0 : this.S.gears[g - 1] * this.S.final; }
+
+  // input: thr 0..1, brk 0..1, steer -1..1 (destra positiva), hand 0/1
+  update(dt, inp) {
+    const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
+    for (let i = 0; i < n; i++) this.step(h, inp);
+  }
+  step(dt, inp) {
+    const S = this.S, w = this.w;
+    let thr = inp.thr, brk = inp.brk;
+    // --- logica arcade di retromarcia: freno da fermo = retro, gas da fermo = prima
+    if (this.auto) {
+      if (this.gear > 0 && brk > 0.5 && thr < 0.1 && this.u < 0.6) { this.reverseHold += dt; if (this.reverseHold > 0.25) { this.gear = -1; this.reverseHold = 0; this.events.push({ t: 'shift', up: false }); } }
+      else if (this.gear === -1 && thr > 0.3 && this.u > -0.6) { this.gear = 1; this.events.push({ t: 'shift', up: true }); }
+      else this.reverseHold = 0;
+    }
+    if (this.gear === -1 && this.auto) { const t = thr; thr = brk; brk = t; }   // in retro: freno = gas
+    // --- sterzo sensibile alla velocità
+    const sp = Math.abs(this.u);
+    const maxSteer = clamp(0.58 - sp * 0.0105, 0.1, 0.58);
+    const target = -inp.steer * maxSteer;   // angolo positivo = sinistra (convenzione: v e r positivi a sinistra)
+    const rate = (Math.abs(target) > Math.abs(this.steer) ? 2.6 : 4.5) * (inp.analog ? 3 : 1);
+    this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
+    // --- motore e trasmissione
+    if (this.shiftT > 0) { this.shiftT -= dt; }
+    const ratio = this.ratio();
+    const wheelW = this.u / S.r;                      // rad/s ruote
+    let engW = Math.abs(wheelW * ratio) * 60 / (2 * Math.PI);
+    // frizione in partenza: il motore sale di giri anche da fermo
+    const launch = S.idle + thr * 3200;
+    if (this.gear !== 0 && engW < launch && thr > 0.05) { this.clutch = clamp(engW / launch, 0.25, 1); engW = Math.max(engW, launch * (1 - this.clutch) + engW * this.clutch); }
+    else this.clutch = 1;
+    engW = Math.max(S.idle, engW);
+    if (this.gear === 0 || this.shiftT > 0) engW = this.rpm + ((S.idle + thr * 6000) - this.rpm) * Math.min(1, dt * 6);
+    this.rpm += (engW - this.rpm) * Math.min(1, dt * 25);
+    let limiter = false;
+    if (this.rpm > S.redline) { limiter = true; this.limiterT += dt; } else this.limiterT = 0;
+    let Te = thr * torque(this.rpm);
+    if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
+    if (this.rpm > S.limiter) Te = 0;
+    if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
+    Te -= (1 - thr) * (12 + this.rpm * 0.0075);       // freno motore
+    let Fdrive = 0;
+    if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
+    // --- cambio automatico
+    if (this.auto && this.gear > 0 && this.shiftT <= 0) {
+      const up = thr > 0.6 ? 6900 : 4600, down = thr > 0.6 ? 3200 : 2000;
+      if (this.rpm > up && this.gear < S.gears.length) this.shift(1);
+      else if (this.gear > 1) {
+        const rpmLower = Math.abs(wheelW * this.ratio(this.gear - 1)) * 60 / (2 * Math.PI);
+        if (this.rpm < down && rpmLower < 6200) this.shift(-1);
+      }
+    }
+    // --- pendenza e contatto col suolo (4 ruote)
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;   // avanti, destra
+    const yRef = this.y;
+    const hF = w.surfaceAt(this.x + fx * 1.3, this.z + fz * 1.3, yRef), hB = w.surfaceAt(this.x - fx * 1.3, this.z - fz * 1.3, yRef);
+    const hR = w.surfaceAt(this.x + rx * 0.8, this.z + rz * 0.8, yRef), hL = w.surfaceAt(this.x - rx * 0.8, this.z - rz * 0.8, yRef);
+    const ground = (hF + hB + hR + hL) / 4;
+    const pitch = Math.atan2(hF - hB, 2.6), roll = Math.atan2(hR - hL, 1.6);
+    // --- carichi e forze pneumatici
+    const L = S.a + S.b;
+    const ax = this.lastAx || 0;
+    const onGround = !this.air;
+    let Fzf = S.m * G * S.b / L - S.m * ax * S.h / L, Fzr = S.m * G * S.a / L + S.m * ax * S.h / L;
+    Fzf = Math.max(Fzf, 800); Fzr = Math.max(Fzr, 800);
+    if (!onGround) { Fzf = Fzr = 0; }
+    const u = this.u, v = this.v, r = this.r;
+    let Fyf = 0, Fyr = 0;
+    const mu = S.mu * (this.inWater ? 0.3 : 1);
+    if (Math.abs(u) > 1.0) {
+      const af = Math.atan2(v + S.a * r, Math.abs(u)) - this.steer * Math.sign(u);
+      const ar = Math.atan2(v - S.b * r, Math.abs(u));
+      const tire = (alpha, Fz, grip) => -grip * Fz * Math.sin(1.45 * Math.atan(S.B * alpha));
+      const handGrip = this.hand ? 0.42 : 1;
+      // aderenza posteriore ridotta se c'è pattinamento (cerchio di aderenza)
+      const FxR = Fdrive;
+      const lim = mu * Fzr; const used = Math.min(0.95, Math.abs(FxR) / (lim + 1));
+      Fyf = tire(af, Fzf, mu);
+      Fyr = tire(ar, Fzr, mu * handGrip * Math.sqrt(1 - used * used));
+      this.slipF = Math.abs(af); this.slipR = Math.abs(ar);
+    } else { this.slipF = this.slipR = 0; }
+    // forza di trazione limitata dall'aderenza (controllo trazione se assistenze attive)
+    const tractionLim = mu * Fzr * (this.assist ? 0.98 : 1.15);
+    let Fx = clamp(Fdrive, -tractionLim * 1.2, tractionLim);
+    this.wheelSpin = Math.max(0, (Math.abs(Fdrive) - tractionLim) / (tractionLim + 1));
+    if (this.assist) this.wheelSpin = Math.min(this.wheelSpin, 0.12);
+    if (this.inWater) Fx *= 0.25;
+    // freni
+    let Fb = 0;
+    if (brk > 0) Fb += brk * S.brake;
+    if (this.hand) Fb += S.hand;
+    const brakeLim = mu * (Fzf + Fzr) * 1.0;
+    Fb = Math.min(Fb, brakeLim);
+    const brakeDir = Math.abs(u) > 0.05 ? -Math.sign(u) : 0;
+    // resistenze
+    const Fres = -S.drag * u * Math.abs(u) - S.roll * Math.sign(u) * Math.min(1, Math.abs(u)) - (this.inWater ? 1800 * u : 0);
+    const Fgrav = -S.m * G * Math.sin(pitch);
+    // equazioni del moto (sistema solidale all'auto)
+    let du = (Fx + Fres + Fgrav + (onGround ? Fb * brakeDir : 0) - Fyf * Math.sin(this.steer)) / S.m + v * r;
+    if (Math.abs(u) < 0.3 && brakeDir === 0 && Math.abs(Fx + Fgrav) < Fb) du = -u / dt;   // fermo coi freni
+    this.lastAx = du - v * r;
+    if (Math.abs(u) > 1.0 && onGround) {
+      const dv = (Fyf * Math.cos(this.steer) + Fyr) / S.m - u * r;
+      let dr = (S.a * Fyf * Math.cos(this.steer) - S.b * Fyr) / S.Iz;
+      if (this.assist && !this.hand) dr -= r * 1.2 * Math.min(1, Math.abs(u) / 15) * (Math.abs(v) > 1.5 ? 1 : 0.3);   // controllo stabilità
+      this.u += du * dt; this.v += dv * dt; this.r += dr * dt;
+      this.v *= 1 - Math.min(1, dt * 0.6);
+    } else {
+      // bassa velocità: modello cinematico
+      this.u += du * dt;
+      const rk = this.u * Math.tan(this.steer) / L;
+      this.r += (rk - this.r) * Math.min(1, dt * 12);
+      this.v *= 1 - Math.min(1, dt * 8);
+      if (!onGround) { this.r *= 1 - dt * 0.5; }
+    }
+    if (brakeDir !== 0 && Math.sign(this.u) !== Math.sign(u) && Math.abs(Fx) < Fb) this.u = 0;
+    // integrazione posizione
+    const vx = fx * this.u + fz * this.v, vz = fz * this.u - fx * this.v;   // sinistra = (fz, -fx)
+    this.x += vx * dt; this.z += vz * dt; this.yaw += this.r * dt;
+    // verticale: segue il terreno, può staccarsi sui dossi
+    const gnew = w.surfaceAt(this.x, this.z, this.y);
+    if (this.air) {
+      this.vy -= G * dt; this.y += this.vy * dt;
+      if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy }); } this.y = gnew; this.vy = 0; this.air = false; }
+    } else {
+      const want = gnew; const vyTerrain = (want - this.y) / dt;
+      if (want < this.y - 0.25 && this.vy > vyTerrain + 2.5 && Math.abs(this.u) > 12) { this.air = true; }
+      else { this.vy = clamp(vyTerrain, -30, 30); this.y = want; }
+      if (want > this.y + 1.2) { this.y = want; }
+    }
+    this.pitch += (pitch - this.pitch) * Math.min(1, dt * (this.air ? 1 : 10));
+    this.roll += (roll - this.roll) * Math.min(1, dt * 10);
+    // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
+    const lat = -this.u * this.r;   // >0 curva a destra
+    this.bodyPitch += (clamp(-(this.lastAx || 0) * 0.006, -0.06, 0.06) - this.bodyPitch) * Math.min(1, dt * 6);
+    this.bodyRoll += (clamp(lat * 0.006, -0.07, 0.07) - this.bodyRoll) * Math.min(1, dt * 6);
+    this.wheelRot += this.u / S.r * dt * (this.hand && Math.abs(this.u) > 2 ? 0.2 : 1) + (this.wheelSpin > 0.2 ? thr * 40 * dt : 0);
+    // acqua
+    this.inWater = gnew < -0.7 ? Math.min(3, this.inWater + dt) : 0;
+    this.collide();
+  }
+  // urti: auto = 3 cerchi lungo l'asse
+  collide() {
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const circles = [[1.45, 0.92], [0, 0.95], [-1.45, 0.92]];
+    const near = this.w.nearColliders(this.x, this.z, 3.5);
+    let hit = 0;
+    for (const [o, rad] of circles) {
+      let cx = this.x + fx * o, cz = this.z + fz * o;
+      for (const c of near) {
+        let nx = 0, nz = 0, pen = 0;
+        if (c.r) {
+          if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;
+          const res = polyPush(cx, cz, rad, c.r); if (!res) continue; [nx, nz, pen] = res;
+        } else if (c.c) {
+          const dx = cx - c.c[0], dz = cz - c.c[1], d = Math.hypot(dx, dz), m = rad + c.c[2];
+          if (d >= m || d < 1e-4) continue; nx = dx / d; nz = dz / d; pen = m - d;
+        } else if (c.seg) {
+          if (Math.abs(c.y - this.y) > 2.5) continue;
+          const s = c.seg; const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1; let t = ((cx - s[0]) * dx + (cz - s[1]) * dz) / L2; t = clamp(t, 0, 1);
+          const px = s[0] + dx * t, pz = s[1] + dz * t, ddx = cx - px, ddz = cz - pz, d = Math.hypot(ddx, ddz);
+          if (d >= rad * 0.6 || d < 1e-4) continue; nx = ddx / d; nz = ddz / d; pen = rad * 0.6 - d;
+        }
+        if (pen <= 0) continue;
+        this.x += nx * pen; this.z += nz * pen; cx += nx * pen; cz += nz * pen;
+        // risposta in velocità
+        const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw), rxw = fzw, rzw = -fxw;   // r* = sinistra
+        let vx = fxw * this.u + rxw * this.v, vz = fzw * this.u + rzw * this.v;
+        const vn = vx * nx + vz * nz;
+        if (vn < 0) {
+          const e = 0.25; vx -= (1 + e) * vn * nx; vz -= (1 + e) * vn * nz;
+          vx *= 0.9; vz *= 0.9;
+          this.u = vx * fxw + vz * fzw; this.v = vx * rxw + vz * rzw;
+          this.r += (o * (nx * rzw - nz * rxw)) * vn * 0.06;
+          hit = Math.max(hit, -vn);
+        }
+      }
+    }
+    if (hit > 1.5) this.events.push({ t: 'hit', v: hit });
+  }
+}
+// spinge un cerchio fuori da un poligono (anello piatto [x,z,...]); restituisce [nx,nz,pen] o null
+export function polyPush(x, z, r, ring) {
+  const n = ring.length / 2; let best = 1e9, bx = 0, bz = 0; let inside = false;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = ring[i * 2], zi = ring[i * 2 + 1], xj = ring[j * 2], zj = ring[j * 2 + 1];
+    if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / (zj - zi) + xi)) inside = !inside;
+    const dx = xi - xj, dz = zi - zj, L2 = dx * dx + dz * dz || 1; let t = ((x - xj) * dx + (z - zj) * dz) / L2; t = Math.max(0, Math.min(1, t));
+    const px = xj + dx * t, pz = zj + dz * t, d = Math.hypot(x - px, z - pz); if (d < best) { best = d; bx = px; bz = pz; }
+  }
+  if (!inside && best >= r) return null;
+  let nx = x - bx, nz = z - bz; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+  if (inside) { nx = -nx; nz = -nz; return [nx, nz, best + r]; }
+  return [nx, nz, r - best];
+}

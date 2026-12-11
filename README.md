@@ -1,21 +1,27 @@
-# Albisola – mondo 3D (test personale)
+# Albisola GT (test personale)
 
-Piccolo mondo 3D giocabile nel browser (Safari iPhone in orizzontale e Mac) della zona di Albisola Superiore / Albissola Marina attorno a Piazza dei Mille, Via Garibaldi, Via dei Conradi, Via Nino Bixio, Via dei Sciaccarama e Corso Filippo Ferrari.
+Tutta Albisola Superiore e Albissola Marina da guidare nel browser, in stile racing: auto con fisica (acceleratore, freno, freno a mano, 6 marce automatiche o manuali), rumore del motore sintetizzato, minimappa, contagiri. Funziona su iPhone (Safari, in orizzontale) e su computer.
 
 **Gioca:** https://9rr22pfrdz-creator.github.io/albisola-mondo/
 
 ## Comandi
-- **Mac:** WASD / frecce per muoverti · Shift corri (in auto: turbo) · Spazio freno · E sali/scendi dall'auto · C cambia camera · trascina col mouse per guardarti intorno · M minimappa
-- **iPhone (orizzontale):** joystick a sinistra · trascina a destra per girare la camera · pulsanti Cam, Corri, Sali/Scendi
+- **iPhone/iPad:** ◀ ▶ a sinistra per sterzare (o sterzo a inclinazione dal menu ☰), a destra GAS, FRENO e FRENO A MANO. Tieni premuto il freno da fermo per la retromarcia. In alto: ☰ menu e luoghi, 🎥 camera, ↺ rimetti in strada, 🚶 scendi a piedi.
+- **Computer:** frecce o WASD, Spazio freno a mano, E/Q marcia su/giù (cambio manuale, dal menu), C camera, R rimetti in strada, F a piedi, H clacson, M minimappa, Esc menu. Funziona anche con un gamepad.
 
-## Dati
-- Edifici e altezze: Regione Liguria, CTR 1:5000 3D (DB Topografico, WFS M2237:L8178 – quota di gronda)
-- Terreno: Regione Liguria, DTM 5 m ed. 2023 (WCS M2056)
-- Strade, marciapiedi, alberi, parcheggi: © OpenStreetMap contributors (ODbL)
-- Alberi, parcheggi, auto in sosta, arredo e facciate: lettura manuale di foto di riferimento (osservazioni in `notes/`, risultato per punto in `scene/`). Le foto originali non sono pubblicate; sono usati solo 2 ritagli ridotti di facciata (`tex/`).
-- Motore: three.js (MIT)
+## Come è fatto
+- **Edifici:** Regione Liguria, CTR 1:5000 3D (WFS `M2237:L8178`, quota di gronda), integrati con gli edifici OpenStreetMap mancanti.
+- **Terreno:** Regione Liguria, DTM 5 m (WCS `M2056`), raccordato alle strade.
+- **Strade, marciapiedi, parcheggi, negozi, alberi, spiagge, ferrovia:** © OpenStreetMap contributors (ODbL).
+- **Indizi dalle foto:** colori dei palazzi, persiane, negozi e insegne, parcheggi, alberi e marciapiedi sono stati letti a mano da foto di riferimento e scritti come dati (`scene/`, `notes/`). Il mondo usa solo questi dati: **nessuna foto né ritaglio di foto è pubblicato**. Le vie senza foto prendono lo stile della stessa via o uno stile ligure di default.
+- Facciate procedurali (atlante disegnato in codice, `tools/atlas.py`), tetti a padiglione in ardesia o coppi, auto in sosta e arredo generati.
+- Motore grafico: three.js (MIT). Il mondo è diviso in riquadri da 200 m caricati attorno all'auto.
 
-Progetto personale, non commerciale. Le auto parcheggiate sono generate a caso.
+Progetto personale, non commerciale.
 
-## Rigenerare
-`tools/base.py` → `tools/scene.py` → `tools/build.sh <versione>` (richiede i dati sorgente locali, non inclusi).
+## Rigenerare i dati
+Servono i dati sorgente in `data-src/` (non inclusi: DTM, CTR, estratti OSM).
+```
+python3 tools/atlas.py
+python3 tools/build_world.py
+tools/version.sh gt2   # nuova versione per svuotare la cache dei browser
+```
