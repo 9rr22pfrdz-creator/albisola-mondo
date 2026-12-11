@@ -622,6 +622,27 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
         pts = [(x, ha + (hb - ha) * ln.project(Point(x, z)) / max(ln.length, 0.01), z) for x, z in ln.coords]   # (x, y, z)
     # mai sotto il terreno di oltre 0
     BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln))
+# testate: l'impalcato parte alla quota della strada a raso che arriva al nodo (prima scalini fino a 3 m, es. Via San Lorenzo)
+_GRD = [r for r in roads if not r['bridge'] and not r['under'] and 'prof' in r]; _GRT = STRtree([r['line'] for r in _GRD])
+_nbe = 0
+for br in BRIDGES:
+    if br['hw'] == 'rail': continue
+    ln = br['line']; Lb = ln.length
+    for at_end in (0, 1):
+        P_ = Point(ln.coords[-1] if at_end else ln.coords[0])
+        cand = [_GRD[k] for k in _GRT.query(P_.buffer(0.4)) if _GRD[k]['line'].distance(P_) < 0.3]
+        if not cand: continue
+        top_ = max(q['rank'] for q in cand)
+        yg = float(np.mean([np.interp(q['line'].project(P_), q['prof'][0], q['prof'][1]) for q in cand if q['rank'] == top_]))
+        y0_ = br['pts'][-1][1] if at_end else br['pts'][0][1]; off = yg - y0_
+        if abs(off) < 0.2 or abs(off) > 6: continue
+        Lf = max(6.0, min(30.0, 0.45 * Lb))
+        if len(br['pts']) < Lb / 3:   # infittisce l'impalcato perché il raccordo sia graduale
+            ss = [ln.project(Point(x, z)) for x, _, z in br['pts']]; ys_ = [y for _, y, _ in br['pts']]
+            br['pts'] = [(q.x, float(np.interp(v, ss, ys_)), q.y) for v in np.linspace(0, Lb, max(2, int(Lb / 2.5) + 1)) for q in [ln.interpolate(v)]]
+        br['pts'] = [(x, y + off * max(0.0, 1 - (Lb - ln.project(Point(x, z)) if at_end else ln.project(Point(x, z))) / Lf), z) for x, y, z in br['pts']]
+        _nbe += 1
+log('testate dei ponti raccordate alla strada', _nbe)
 BRIDGES += CROSS_BR
 log('ponti', len(BRIDGES), 'di cui cavalcavia ricavati', len(CROSS_BR))
 # gallerie: i tratti OSM consecutivi diventano UNA galleria (prima ogni giunto interno prendeva la quota del monte:
