@@ -8,11 +8,24 @@ Strati:
   ferrovia    M1237:L3157  elemento ferroviario (linee 3D)
   quote       M1237:L3190  punti quotati (al suolo, su strada, su edifici)
   misto       M1237:L3151  viabilità mista secondaria (mulattiere, sentieri, rampe)
+  alberi      M1237:L3203  albero isolato (punti)
+  filari      M1237:L3202  filare di alberi (linee)
+  verde       M1237:L3201  verde urbano (aiuole, giardini, prati)
+  manufatti   M1237:L3166  manufatto edilizio (tettoie, pensiline, scale, portici...)
+  arredo      M1237:L3171  localizzazione di manufatto edilizio / arredo urbano (punti)
+  pali        M1237:L3168  palo (illuminazione, linee)
+  divisori    M1237:L3169  elemento divisorio (recinzioni, ringhiere, siepi)
+  muri        M1237:L3170  muro o divisione in spessore
+  sostegni    M1237:L3175  muro di sostegno
+  servizio    M1237:L3209  area a servizio stradale (parcheggi, aree di servizio)
+  ricreative  M1237:L3213  aree ricreative e servizi (giardini pubblici, campi)
 """
 import json, os, sys, time, urllib.request
 import geo
 
-LAYERS = dict(strade='M1237:L3152', aree_str='M1237:L3150', ponti='M1237:L3173', ferrovia='M1237:L3157', quote='M1237:L3190', misto='M1237:L3151')
+LAYERS = dict(strade='M1237:L3152', aree_str='M1237:L3150', ponti='M1237:L3173', ferrovia='M1237:L3157', quote='M1237:L3190', misto='M1237:L3151',
+              alberi='M1237:L3203', filari='M1237:L3202', verde='M1237:L3201', manufatti='M1237:L3166', arredo='M1237:L3171',
+              pali='M1237:L3168', divisori='M1237:L3169', muri='M1237:L3170', sostegni='M1237:L3175', servizio='M1237:L3209', ricreative='M1237:L3213')
 URL = 'https://geoservizi.regione.liguria.it/geoserver/wfs'
 OUT = os.path.join(os.path.dirname(__file__), '..', 'data-src', 'dbt')
 os.makedirs(OUT, exist_ok=True)

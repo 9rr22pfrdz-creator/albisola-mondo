@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt4';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt5';
 
-const V = 'gt4';
+const V = 'gt5';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -359,6 +359,7 @@ export class World {
     this.buildInstances(t, d, group);
     this.buildBridges(t, d, group);
     this.buildWater(t, d, group);
+    this.buildWalls(t, d, group);
     this.scene.add(group); this.setMask(i, j, true);
   }
   groundAtOr(x, z, def) {
@@ -575,6 +576,53 @@ export class World {
       }
     }
     if (A.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g2.computeVertexNormals(); const m2 = new THREE.Mesh(g2, new THREE.MeshLambertMaterial({ color: '#5b5d61', side: THREE.DoubleSide })); m2.receiveShadow = true; group.add(m2); }
+  }
+
+  // muri di cinta, recinzioni, siepi (DB Topografico) e tettoie
+  buildWalls(t, d, group) {
+    const COLW = [[0.80, 0.76, 0.68], [0.24, 0.26, 0.27], [0.27, 0.40, 0.20]], TH = [0.3, 0.06, 0.7];
+    const P = [], C = [];
+    const quad = (a, b, c, e, col) => { P.push(...a, ...b, ...c, ...a, ...c, ...e); for (let i = 0; i < 6; i++) C.push(...col); };
+    for (const [k, h, pts] of (d.wl || [])) {
+      const col0 = COLW[k], th = TH[k] / 2, n = pts.length / 2;
+      const v = 0.92 + ((pts[0] * 3.1 + pts[1] * 1.7) % 1 + 1) % 1 * 0.16;
+      const col = [col0[0] * v, col0[1] * v, col0[2] * v], top = [col[0] * 1.08, col[1] * 1.08, col[2] * 1.08];
+      for (let q = 0; q + 1 < n; q++) {
+        const ax = pts[q * 2], az = pts[q * 2 + 1], bx = pts[q * 2 + 2], bz = pts[q * 2 + 3];
+        const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
+        const nx = -(bz - az) / L * th, nz = (bx - ax) / L * th;
+        const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz);
+        const A0 = [ax + nx, ga - 0.3, az + nz], A1 = [ax - nx, ga - 0.3, az - nz], B0 = [bx + nx, gb - 0.3, bz + nz], B1 = [bx - nx, gb - 0.3, bz - nz];
+        const A0t = [ax + nx, ga + h, az + nz], A1t = [ax - nx, ga + h, az - nz], B0t = [bx + nx, gb + h, bz + nz], B1t = [bx - nx, gb + h, bz - nz];
+        quad(A0, B0, B0t, A0t, col); quad(B1, A1, A1t, B1t, col); quad(A0t, B0t, B1t, A1t, top);
+        if (q === 0) quad(A1, A0, A0t, A1t, col);
+        if (q === n - 2) quad(B0, B1, B1t, B0t, col);
+        if (k !== 2) t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
+      }
+    }
+    // tettoie: lastra a 2.7 m sul punto più alto del terreno, con quattro montanti sottili agli angoli
+    for (const [y, ring, tri] of (d.cn || [])) {
+      const col = [0.55, 0.56, 0.58], und = [0.42, 0.43, 0.45];
+      for (let q = 0; q + 5 < tri.length; q += 6) {
+        P.push(tri[q], y + 0.12, tri[q + 1], tri[q + 2], y + 0.12, tri[q + 3], tri[q + 4], y + 0.12, tri[q + 5]);
+        P.push(tri[q], y, tri[q + 1], tri[q + 4], y, tri[q + 5], tri[q + 2], y, tri[q + 3]);
+        for (let i = 0; i < 3; i++) C.push(...col); for (let i = 0; i < 3; i++) C.push(...und);
+      }
+      const n = ring.length / 2, cx = ring.reduce((a, v, i) => a + (i % 2 ? 0 : v), 0) / n, cz = ring.reduce((a, v, i) => a + (i % 2 ? v : 0), 0) / n;
+      for (let q = 0; q < n; q++) {
+        const xa = ring[q * 2], za = ring[q * 2 + 1], xb = ring[((q + 1) % n) * 2], zb = ring[((q + 1) % n) * 2 + 1];
+        quad([xa, y, za], [xb, y, zb], [xb, y + 0.12, zb], [xa, y + 0.12, za], col);
+        if (n <= 8) {   // montanti solo per tettoie semplici, leggermente rientrati
+          const px = xa + (cx - xa) * 0.04, pz = za + (cz - za) * 0.04, g = this.groundAt(px, pz), s = 0.06;
+          quad([px - s, g, pz], [px + s, g, pz], [px + s, y, pz], [px - s, y, pz], und);
+          quad([px, g, pz - s], [px, g, pz + s], [px, y, pz + s], [px, y, pz - s], und);
+        }
+      }
+    }
+    if (!P.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, this.M.vcolDS || (this.M.vcolDS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    m.castShadow = true; m.receiveShadow = true; group.add(m);
   }
 
   buildWater(t, d, group) {

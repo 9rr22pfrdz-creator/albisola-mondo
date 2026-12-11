@@ -86,6 +86,19 @@ def dbt_kind(pr):
     if 'ponte' in sede: return 'ponte'
     if 'sottopasso' in liv and not liv.startswith('ne '): return 'sotto'
     return 'raso'
+def dbt_polys(feats):
+    out = []
+    for f_ in feats:
+        g_ = f_['geometry']
+        if not g_: continue
+        rings = [g_['coordinates']] if g_['type'] == 'Polygon' else g_['coordinates'] if g_['type'] == 'MultiPolygon' else []
+        for rg in rings:
+            try:
+                p_ = Polygon([geo.L(q[0], q[1]) for q in rg[0]], [[geo.L(q[0], q[1]) for q in h] for h in rg[1:]])
+                if not p_.is_valid: p_ = p_.buffer(0)
+                if not p_.is_empty: out.append((p_, f_['properties']))
+            except Exception: pass
+    return out
 DSEG = []   # ((x,z,y), (x,z,y), tipo, famiglia)
 for nm_, fam_ in (('strade', 'road'), ('misto', 'road'), ('ferrovia', 'rail')):
     for f_ in dbt_load(nm_):
@@ -489,6 +502,25 @@ for tg, p, w in AREAS:
     elif le in ('park', 'garden', 'pitch', 'playground', 'dog_park', 'golf_course') or lu in ('grass', 'meadow', 'village_green', 'recreation_ground') or am == 'grave_yard':
         if le == 'pitch' and tg.get('surface') in ('asphalt', 'concrete', 'paving_stones', 'tartan', 'clay'): PAVE.append(p)
         else: GREEN.append(p)
+# DB Topografico: marciapiedi/sagrati/piazze, giardini, parcheggi rilevati
+MANUF = dbt_polys(dbt_load('manufatti'))
+asph_t = STRtree([g for g in ASPH if g.is_valid and not g.is_empty])
+def minus_asph(p):
+    near_ = [asph_t.geometries[k] for k in asph_t.query(p)]
+    return p.difference(unary_union(near_)) if near_ else p
+ndp = 0
+for p, pr in MANUF:
+    if 'marciapiede' in (pr.get('definizione') or '').lower():
+        q = minus_asph(p)
+        if not q.is_empty and q.area > 2: PAVE.append(q); ndp += 1
+for p, pr in dbt_polys(dbt_load('verde')): GREEN.append(minus_asph(p))
+osm_park = [p for tg, p, w in AREAS if tg.get('amenity') == 'parking']
+opt_ = STRtree(osm_park) if osm_park else None
+for p, pr in dbt_polys(dbt_load('servizio')):
+    if 'parcheggio' not in (pr.get('definizione') or '').lower() or p.area < 120: continue
+    if opt_ is not None and any(opt_.geometries[k].intersection(p).area > 0.3 * p.area for k in opt_.query(p)): continue
+    ASPH.append(p); AREAS.append(({'amenity': 'parking'}, p, 'dbt' + pr.get('id', '')))
+log('DBT marciapiedi/piazze', ndp)
 # isole delle rotonde: prato con cordolo al posto dell'asfalto
 for cx, cz, ri, nm in ISLANDS:
     disc = Point(cx, cz).buffer(ri, quad_segs=8); inner = Point(cx, cz).buffer(ri - 0.4, quad_segs=8)
@@ -541,8 +573,21 @@ rural = (LC == 9) & land & ~urban_mask
 LC[rural & (noise > 0.42)] = 1
 LC[rural & (noise <= 0.42) & (noise > 0.3)] = 2
 LC[rural & (slope > 1.1)] = 5
-for wk in walks:
-    pass
+# ortofoto 2022 (solo dati derivati, tools/orto_dati.py): dove c'è, la copertura vegetale è misurata, non inventata
+OD = os.path.join(DS, 'orto_dati')
+ORTO_CLS = {}
+for f_ in glob.glob(os.path.join(OD, '*_cls.png')):
+    i_, j_ = (int(v) for v in os.path.basename(f_)[:-8].split('_'))
+    ORTO_CLS[(i_, j_)] = np.asarray(Image.open(f_))
+def orto_cov(x, z): return (int((x - X0) // TILE), int((z - Z0) // TILE)) in ORTO_CLS
+CPT = int(TILE / GS)
+for (i_, j_), C_ in ORTO_CLS.items():
+    can = np.asarray(Image.fromarray((C_ == 2).astype(np.uint8) * 255).resize((CPT, CPT), Image.BOX)) / 255.0
+    sl = (slice(j_ * CPT, (j_ + 1) * CPT), slice(i_ * CPT, (i_ + 1) * CPT))
+    cur = LC[sl]
+    new = np.where(can > 0.45, 1, np.where(can > 0.2, 2, np.where(cur == 5, 5, 9)))
+    LC[sl] = np.where(np.isin(cur, (1, 2, 5, 9)), new, cur)
+log('ortofoto: riquadri con copertura misurata', len(ORTO_CLS))
 LC[SEA] = 4
 log('copertura', np.bincount(LC.ravel(), minlength=10))
 
@@ -760,6 +805,19 @@ for b in BLD:
             if e['gf'] == 1 and not e['sign']: e['sign'] = pick(SIGN, key, k, 'sg')
     nprof += 1
 log('palazzi col profilo della via', nprof)
+# portici: aree DBT "Sottopasso pedonale/portico" -> i lati dei palazzi che corrono lungo il portico hanno gli archi
+ARC = [p for p, pr in dbt_polys(dbt_load('aree_str')) if 'portico' in (pr.get('def_class_funz') or '').lower()]
+narc = 0
+for pa in ARC:
+    pb = pa.buffer(1.2)
+    for bi in bld_tree.query(pb):
+        b = BLD[bi]; ring = list(b['P'].exterior.coords)[:-1]
+        for k, e in enumerate(b['edges']):
+            if e['L'] < 2.0: continue
+            (x1, z1), (x2, z2) = ring[k], ring[(k + 1) % len(ring)]
+            if sum(pb.contains(Point(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t)) for t in (0.15, 0.5, 0.85)) >= 2:
+                e['gf'] = 3; narc += 1
+log('portici DBT', len(ARC), 'lati con archi', narc)
 
 # ------------------------------------------------------------------ tetti (triangoli)
 def tri_poly(p):
@@ -848,6 +906,51 @@ for k_, (lo_, la_, tg) in N.items():
         elif lt == 'needleleaved': t = 'pine'
         TREES.append((x, z, TREE_T[t], 0.8 + hr(k_, 'ts') * 0.5))
 for x, z, kind in HINT_TREES: TREES.append((x, z, TREE_T.get(kind, 0), 0.85 + hr(x, z) * 0.4))
+# alberi rilevati dal DB Topografico (punti) e chiome misurate sull'ortofoto (centro e raggio)
+from scipy.spatial import cKDTree
+TREE_R = {0: 2.6, 1: 3.2, 2: 2.4, 3: 1.1, 4: 2.6, 5: 1.0, 6: 1.6, 7: 1.0}   # raggio della chioma a scala 1 (models.js)
+ndbt = 0
+kd_ = cKDTree([(t[0], t[1]) for t in TREES]) if TREES else None
+for f_ in dbt_load('alberi'):
+    g_ = f_['geometry']
+    if not g_ or g_['type'] != 'Point': continue
+    x, z = geo.L(*g_['coordinates'][:2])
+    if kd_ is not None and kd_.query((x, z), distance_upper_bound=3.0)[0] < 3.0: continue
+    TREES.append((x, z, wpick([(0, 6), (4, 2), (2, 1)], x, z, 'dbt'), 0.85 + hr(x, z, 'ds') * 0.35)); ndbt += 1
+OTREES = []
+for f_ in glob.glob(os.path.join(OD, '*_trees.json')):
+    OTREES += json.load(open(f_))
+nort = nres = 0
+if OTREES:
+    kd_ = cKDTree([(t[0], t[1]) for t in TREES]); seen = set()
+    pave_t_ = STRtree([g for g in PAVE + ASPH if g.is_valid and not g.is_empty])
+    def in_any(t_, lst, pt): return any(lst[k].contains(pt) for k in t_.query(pt))
+    pave_l_ = list(pave_t_.geometries); bld_l_ = [b['P'] for b in BLD]
+    for x, z, r in OTREES:
+        pt_ = Point(x, z)
+        if in_any(bld_tree, bld_l_, pt_): continue          # chioma sopra un tetto: non è un albero a terra
+        if r < 1.3 and in_any(pave_t_, pave_l_, pt_): continue   # macchie scure su marciapiedi e piazze: ombre, non cespugli
+        d_, k_ = kd_.query((x, z), distance_upper_bound=max(2.2, r * 0.9))
+        if d_ < 1e9:
+            if k_ in seen: continue
+            seen.add(k_); t_ = TREES[k_]   # albero già noto: la chioma misurata ne dà la grandezza
+            if t_[2] not in (2, 3): TREES[k_] = (t_[0], t_[1], t_[2], float(np.clip(r / TREE_R[t_[2]], 0.6, 1.7))); nres += 1
+            continue
+        lc_ = LC[min(NZ - 1, max(0, int(round((z - Z0) / GS)))), min(NX - 1, max(0, int(round((x - X0) / GS))))]
+        if r < 1.3:
+            if lc_ != 0: continue           # cespugli fuori città: già nel colore del suolo
+            ty = 5
+        elif lc_ == 0: ty = wpick([(0, 6), (4, 2), (1, 1 if r > 3 else 0), (2, 1 if r < 2.6 else 0), (6, 0.6)], x, z, 'ot')
+        elif lc_ == 1: ty = wpick([(1, 5), (4, 4), (0, 2)], x, z, 'ot')
+        elif lc_ == 2: ty = wpick([(4, 3), (6, 1), (1, 1), (0, 1)], x, z, 'ot')
+        elif lc_ == 3: ty = 6
+        else: ty = wpick([(0, 3), (6, 2), (4, 2), (1, 1)], x, z, 'ot')
+        sc_ = 1.0
+        if lc_ != 0:   # bosco fitto: meno alberi ma più grandi (stessa copertura, metà dei triangoli per l'iPhone)
+            if r < 2.4 or hr(x, z, 'th') > 0.6: continue
+            sc_ = 1.2
+        TREES.append((x, z, ty, float(np.clip(r * sc_ / TREE_R[ty], 0.55, 1.8)))); nort += 1
+log('alberi DBT', ndbt, 'chiome ortofoto nuove', nort, 'misurate su alberi noti', nres)
 HINT_XY = {(round(x, 2), round(z, 2)) for x, z, _ in HINT_TREES}
 def in_island(x, z, m=0.0):
     return any(math.hypot(x - cx, z - cz) < ri + m for cx, cz, ri, _ in ISLANDS)
@@ -885,7 +988,7 @@ for tg, p, w in AREAS:
     while n > 0 and tries < n * 6 + 20:
         tries += 1
         x, z = rng.uniform(x0_, x1_), rng.uniform(z0_, z1_)
-        if p.contains(Point(x, z)) and free(x, z):
+        if p.contains(Point(x, z)) and free(x, z) and not orto_cov(x, z):
             TREES.append((x, z, wpick(mix, x, z), 0.75 + rng.random() * 0.5)); n -= 1
 # colline: griglia 9 m con probabilità per classe di copertura
 gstep = 9.0
@@ -895,6 +998,10 @@ ii_ = np.clip(((GX - X0) / GS).astype(int), 0, NX - 1); jj_ = np.clip(((GZ - Z0)
 lc = LC[jj_, ii_]; dd_ = dist[jj_, ii_] - half[jj_, ii_]
 prob = np.select([lc == 1, lc == 2, lc == 3, lc == 9], [0.85, 0.45, 0.25, 0.18], 0.0)
 prob = np.where(dd_ < 3.0, 0, prob)
+ti_ = ((GX - X0) // TILE).astype(int); tj_ = ((GZ - Z0) // TILE).astype(int)
+cov_ = np.zeros(GX.shape, bool)
+for (i_, j_) in ORTO_CLS: cov_ |= (ti_ == i_) & (tj_ == j_)
+prob = np.where(cov_, 0, prob)   # dove c'è l'ortofoto gli alberi sono quelli misurati
 sel = rng.random(GX.shape) < prob
 cnt = 0
 for x, z, c in zip(GX[sel], GZ[sel], lc[sel]):
@@ -973,12 +1080,40 @@ for tg, p, w in AREAS:
             if hr(w, ri, k) < 0.68: CARS.append((x, z, ang, pick(CARCOL, w, ri, k), int(hr(w, ri, k, 't') * 4)))
 log('auto', len(CARS))
 # segnaletica orizzontale
+import orto_righe
+nmis = [0, 0, 0, 0]
+CROSS_KD = cKDTree([NP[k_] for k_, (lo_, la_, tg) in N.items() if tg.get('highway') == 'crossing' and tg.get('crossing') not in ('unmarked', 'no')] or [(1e9, 1e9)])
 for r in roads:
-    if r['bridge'] or r['dirt']: continue
+    if r['dirt']: continue
     ln = r['line']; hw2 = float(np.median(r['hw2']))
-    if r['marks']['centre'] and not r['oneway']:
+    dk = 1 if r['bridge'] else 0   # sui ponti le righe vanno sull'impalcato
+    res = orto_righe.analyze(ln, hw2) if hw2 >= 1.8 and r['hw'] not in ('track', 'path', 'footway') else None
+    if res and res['cov'] >= 0.6:
+        # righe misurate sull'ortofoto: dove ci sono, con il loro stile e la loro distanza dall'asse; altrove niente righe
+        nmis[0] += 1
+        for s0, s1, o, sty, col in res['lines']:
+            if s1 - s0 < 6: continue
+            o = max(-(hw2 - 0.15), min(hw2 - 0.15, o))
+            g_ = substring(ln, max(0, s0 - 3), min(ln.length, s1 + 3))
+            if abs(o) > 0.05: g_ = g_.offset_curve(o)
+            if g_.is_empty or g_.geom_type != 'LineString' or len(g_.coords) < 2: continue
+            big = r['hw'] in ('motorway', 'trunk') or hw2 >= 4.5
+            dash = (4.5, 7.5) if big else (3.0, 4.5)
+            DECALS.append((LINEC.get(col, 0), 0.15 if big else 0.12, *(dash if sty == 'dash' else (0, 0)), list(g_.coords), dk)); nmis[1] += 1
+        if dk: continue
+        for s in res['zebra']:
+            p = ln.interpolate(s)
+            if any(abs(s - s2) < 6 for s2 in r['zebra']) or CROSS_KD.query((p.x, p.y))[0] < 7: continue
+            r['zebra'].append(s); nmis[2] += 1
+        if r['oneway']:
+            for s in res['stop']:
+                p = ln.interpolate(s); a = ln.interpolate(max(0, s - 1)); b2 = ln.interpolate(min(ln.length, s + 1))
+                tx, tz = b2.x - a.x, b2.y - a.y; tn = math.hypot(tx, tz) or 1; nx_, nz_ = -tz / tn, tx / tn
+                DECALS.append((0, 0.5, 0, 0, [(p.x - nx_ * (hw2 - 0.2), p.y - nz_ * (hw2 - 0.2)), (p.x + nx_ * (hw2 - 0.2), p.y + nz_ * (hw2 - 0.2))])); nmis[3] += 1
+    elif dk: continue
+    elif r['marks']['centre'] and not r['oneway']:
         DECALS.append((0, 0.13, 3.0, 4.5, list(ln.coords)))
-    if r['marks']['edge'] and hw2 > 3:
+    if r['marks']['edge'] and hw2 > 3 and not (res and res['cov'] >= 0.6):
         for sgn in (1, -1):
             o = ln.offset_curve(sgn * (hw2 - 0.35))
             if not o.is_empty and o.geom_type == 'LineString': DECALS.append((0, 0.13, 0, 0, list(o.coords)))
@@ -1003,7 +1138,7 @@ for k_, (lo_, la_, tg) in N.items():
             a = rr['line'].interpolate(max(0, s - 1)); b2 = rr['line'].interpolate(min(rr['line'].length, s + 1))
             ZEBRAS.append((x, z, math.atan2(b2.x - a.x, b2.y - a.y), float(np.median(rr['hw2'])) * 2))
     if tg.get('highway') == 'stop': pass
-log('strisce', len(DECALS), 'pedonali', len(ZEBRAS))
+log('strisce', len(DECALS), 'pedonali', len(ZEBRAS), 'ortofoto: strade misurate', nmis[0], 'righe', nmis[1], 'zebre nuove', nmis[2], 'linee arresto', nmis[3])
 
 # arredo: lampioni lungo le strade urbane, oggetti OSM, oggetti delle foto
 PROPS = []  # x, z, ang, tipo
@@ -1071,14 +1206,52 @@ for w, (nds, tg) in WAYS.items():
         if len(c) < 2: continue
         p = poly_of_way(w) if nds[0] == nds[-1] and len(c) >= 4 else LineString(c).buffer(4.0 if tg['man_made'] != 'pier' else 2.5, cap_style='round')
         if p is not None: PIERS.append((p, tg['man_made']))
+for p, pr in MANUF:   # vasche e piscine del DBT non già in OSM
+    if 'vasca' not in (pr.get('definizione') or '').lower() or p.area < 6: continue
+    if any(w_[0].intersects(p) for w_ in WATER): continue
+    xs, zs = np.array(p.exterior.coords).T if p.geom_type == 'Polygon' else np.array(max(p.geoms, key=lambda q: q.area).exterior.coords).T
+    WATER.append((p, float(Hat(xs, zs).min()) + 0.15, 1))
 log('acqua', len(WATER), 'moli', len(PIERS))
+
+# muri di cinta e recinzioni (DBT divisori), siepi (DBT filari): mai in carreggiata, sui binari o dentro i palazzi
+WALLS = []   # (tipo 0 muro / 1 recinzione / 2 siepe, altezza, [(x,z),...])
+hard_road = unary_union([g.buffer(0.25) for g in ASPH + DIRT if g.is_valid and not g.is_empty] + [rl['line'].buffer(2.2) for rl in rails]
+                        + [r['line'].buffer(max(1.5, float(np.median(r['hw2'])) + 0.2)) for r in roads if not r['bridge']])
+hr_t = STRtree(list(hard_road.geoms) if hasattr(hard_road, 'geoms') else [hard_road])
+def clip_wall(ln):
+    near_ = [hr_t.geometries[k] for k in hr_t.query(ln)]
+    g_ = ln.difference(unary_union(near_)) if near_ else ln
+    parts = [g_] if g_.geom_type == 'LineString' else [q for q in getattr(g_, 'geoms', []) if q.geom_type == 'LineString']
+    return [q for q in parts if q.length >= 1.0]
+for nm_, kind_ in (('divisori', None), ('filari', 2)):
+    for f_ in dbt_load(nm_):
+        g_ = f_['geometry']
+        if not g_: continue
+        cs_ = [g_['coordinates']] if g_['type'] == 'LineString' else g_['coordinates'] if g_['type'] == 'MultiLineString' else []
+        de = (f_['properties'].get('definizione') or '').lower()
+        k_ = kind_ if kind_ is not None else (0 if 'muro' in de else 1)
+        for c_ in cs_:
+            ln_ = LineString([geo.L(q[0], q[1]) for q in c_])
+            if ln_.length < 1.0: continue
+            for q in clip_wall(ln_):
+                h_ = {0: 1.0 + hr(q.coords[0][0], 'wh') * 0.9, 1: 1.3, 2: 1.4}[k_]
+                WALLS.append((k_, h_, list(q.coords)))
+# pensiline e tettoie: tetto leggero su 4 montanti
+CANOPY = []
+for p, pr in MANUF:
+    if 'pensilina' not in (pr.get('definizione') or '').lower() and 'tettoia' not in (pr.get('definizione') or '').lower(): continue
+    if p.area < 4 or p.area > 1500: continue
+    pp = p if p.geom_type == 'Polygon' else max(p.geoms, key=lambda q: q.area)
+    xs, zs = np.array(pp.exterior.coords).T
+    CANOPY.append((pp, float(Hat(xs, zs).max()) + 2.7))
+log('muri/recinzioni/siepi', len(WALLS), 'tettoie', len(CANOPY))
 
 # ------------------------------------------------------------------ uscita
 os.makedirs(os.path.join(OUT, 't'), exist_ok=True)
 for f in glob.glob(os.path.join(OUT, 't', '*')): os.remove(f)
 def tile_of(x, z):
     return int((x - X0) // TILE), int((z - Z0) // TILE)
-TILES = collections.defaultdict(lambda: dict(b=[], trees=[], cars=[], props=[], umb=[], dec=[], zeb=[], bridges=[], water=[], piers=[], roads=[]))
+TILES = collections.defaultdict(lambda: dict(b=[], trees=[], cars=[], props=[], umb=[], dec=[], zeb=[], bridges=[], water=[], piers=[], roads=[], walls=[], canopy=[]))
 for b in BLD:
     i, j = tile_of(b['P'].centroid.x, b['P'].centroid.y); TILES[(i, j)]['b'].append(b)
 # ------------------------------------------------------------------ strade sempre libere
@@ -1185,6 +1358,10 @@ for wq in WATER:
     TILES[tile_of(wq[0].centroid.x, wq[0].centroid.y)]['water'].append(wq)
 for pq in PIERS:
     TILES[tile_of(pq[0].centroid.x, pq[0].centroid.y)]['piers'].append(pq)
+for wl in WALLS:
+    TILES[tile_of(*wl[2][0])]['walls'].append(wl)
+for cn in CANOPY:
+    TILES[tile_of(cn[0].centroid.x, cn[0].centroid.y)]['canopy'].append(cn)
 for r in roads:
     if not r['name'] and r['hw'] in ('service', 'track'): continue
     seen = set()
@@ -1262,6 +1439,12 @@ for tj in range(NTZ):
             tri = []
             for t in tri_poly(pp): tri += [R1(v) for x, z in t for v in (x, z)]
             out['pi'].append([kind, [R1(v) for xz in list(pp.exterior.coords)[:-1] for v in xz], tri])
+        out['wl'] = [[k, R1(h, 1), [R1(v) for xz in pts for v in xz]] for k, h, pts in TD.get('walls', [])]
+        out['cn'] = []
+        for p, y in TD.get('canopy', []):
+            tri = []
+            for t in tri_poly(p): tri += [R1(v) for x, z in t for v in (x, z)]
+            out['cn'].append([R1(y), [R1(v) for xz in list(p.exterior.coords)[:-1] for v in xz], tri])
         out['rd'] = []
         for r in TD['roads']:
             ln = r['line'].intersection(tb.buffer(30))
@@ -1275,6 +1458,11 @@ for tj in range(NTZ):
         # sterrato: nel canale B al 50% se non prato (codifica: B 255 prato, B ~ 110 sterrato)
         g_ = np.array(chans[2]).astype(np.int32); d_ = np.array(dimg).astype(np.int32)
         bch = np.where(g_ > 0, g_, (d_ * 110) // 255).clip(0, 255).astype(np.uint8)
+        if (ti, tj) in ORTO_CLS:   # prati e aiuole misurati sull'ortofoto, fuori da asfalto e marciapiedi
+            C_ = np.asarray(Image.fromarray(ORTO_CLS[(ti, tj)]).resize((TPX, TPX), Image.NEAREST))
+            gm = (C_ == 1) | ndimage.binary_erosion(C_ == 2, iterations=2)
+            gm &= (np.array(chans[0]) < 40) & (np.array(chans[1]) < 40)
+            bch = np.where(gm, np.maximum(bch, 255), bch).astype(np.uint8)
         Image.merge('RGB', (chans[0], chans[1], Image.fromarray(bch))).save(os.path.join(OUT, 't', f'{ti}_{tj}.png'), optimize=True)
         json.dump(out, open(os.path.join(OUT, 't', f'{ti}_{tj}.json'), 'w'), separators=(',', ':'))
         meta_tiles.append([ti, tj, len(bl), 1 if st.all() else 0])
