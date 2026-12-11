@@ -223,15 +223,24 @@ export class Car {
             if (c.b.dead) continue;
             const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw);
             const vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
-            this.w.smash(c.b, vx, vz);
+            this.w.smash(c.b, vx, vz, cx, cz);
             const k = 1 - c.b.mass; this.u *= k; this.v *= k;
             this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.b.mass });
             continue;
           }
         } else if (c.seg) {
           if (Math.abs(c.y - this.y) > 2.5) continue;
+          if (c.w && c.w.dead) continue;
           const s = c.seg; const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1; let t = ((cx - s[0]) * dx + (cz - s[1]) * dz) / L2; t = clamp(t, 0, 1);
           const px = s[0] + dx * t, pz = s[1] + dz * t, ddx = cx - px, ddz = cz - pz, d = Math.hypot(ddx, ddz);
+          if (c.w) {   // muretto/siepe/recinzione: non blocca, si sfascia e rallenta appena
+            if (d >= rad) continue;
+            const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw), vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
+            this.w.smashWall(c, vx, vz);
+            const k = c.w.k === 2 ? 0.985 : 0.95; this.u *= k; this.v *= k;
+            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.w.k === 2 ? 0.01 : 0.05 });
+            continue;
+          }
           if (d >= rad * 0.6 || d < 1e-4) continue; nx = ddx / d; nz = ddz / d; pen = rad * 0.6 - d;
         }
         if (pen <= 0) continue;

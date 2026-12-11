@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt8';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt8';
-import { CarAudio } from './audio.js?v=gt8';
-import { playerCar } from './models.js?v=gt8';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt9';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt9';
+import { CarAudio } from './audio.js?v=gt9';
+import { playerCar } from './models.js?v=gt9';
 
-const V = 'gt8';
+const V = 'gt9';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -183,21 +183,30 @@ function holdBtn(el, key, val = 1) {
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
 }
 holdBtn($('#hand'), 'hand');
-// pedali: stessa zona di tocco di sempre, ma a vista solo due barrette sul bordo. Sono analogici:
-// GAS: più in alto tieni il dito, più acceleri (appoggia in basso e scorri su); FRENO: più in basso, più freni.
-// Più dita insieme; scivolando da un pedale all'altro cambia pedale.
+// pedali: stessa zona di tocco di sempre, ma a vista solo due barrette sul bordo.
+// Appena appoggi il dito il pedale è AL MASSIMO; tenendo premuto puoi scorrere per dosarlo:
+// GAS scorri in giù per dare meno gas, FRENO scorri in su per frenare meno (tornando indietro risale al massimo).
+// Più dita insieme; scivolando da un pedale all'altro cambia pedale (di nuovo al massimo).
 {
   const zones = [[$('#gasZ'), 'gas'], [$('#brakeZ'), 'brake']]; const fingers = new Map();
   const fill = { gas: [$('#gasZ .bb em'), $('#gasZ .br em')], brake: [$('#brakeZ .bb em')] };
   const which = (x, y) => { for (const [el, k] of zones) { const r = el.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom) return [k, r]; } return null; };
-  const amount = (k, r, y) => k === 'gas' ? clamp(0.15 + 0.85 * (r.bottom - y) / (r.height * 0.8), 0.15, 1) : clamp(0.25 + 0.75 * (y - r.top) / (r.height * 0.75), 0.25, 1);
+  const MIN = { gas: 0.15, brake: 0.25 };
   const show = () => {
     const g = touch.gas, b = touch.brake;
     fill.gas[0].style.width = g ? '100%' : '0'; fill.gas[1].style.height = (g * 100).toFixed(0) + '%'; fill.brake[0].style.width = (b * 100).toFixed(0) + '%';
     for (const [el, k] of zones) el.classList.toggle('on', !!touch[k]);
   };
   const sync = () => { touch.gas = touch.brake = 0; for (const f of fingers.values()) if (f) touch[f.k] = Math.max(touch[f.k], f.v); show(); };
-  const put = (id, x, y, keep) => { const w = which(x, y); if (w) fingers.set(id, { k: w[0], v: amount(w[0], w[1], y) }); else if (!keep) fingers.set(id, null); };
+  const put = (id, x, y, keep) => {
+    const w = which(x, y), f = fingers.get(id);
+    if (!w) { if (!keep) fingers.set(id, null); return; }
+    const [k, r] = w;
+    if (!f || f.k !== k) { fingers.set(id, { k, y0: y, v: 1 }); return; }   // appoggio: subito al massimo
+    const span = Math.max(60, r.height * 0.55);
+    if (k === 'gas') { if (y < f.y0) f.y0 = y; f.v = clamp(1 - (y - f.y0) / span, MIN.gas, 1); }
+    else { if (y > f.y0) f.y0 = y; f.v = clamp(1 - (f.y0 - y) / span, MIN.brake, 1); }
+  };
   const start = (e) => { e.preventDefault(); for (const t of e.changedTouches) put(t.identifier, t.clientX, t.clientY, false); sync(); };
   const move = (e) => { let ch = false; for (const t of e.changedTouches) if (fingers.has(t.identifier)) { put(t.identifier, t.clientX, t.clientY, true); ch = true; } if (ch) { e.preventDefault(); sync(); } };
   const end = (e) => { for (const t of e.changedTouches) fingers.delete(t.identifier); sync(); };
@@ -358,7 +367,7 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
 }
-$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): GAS nell\'angolo, più alzi il dito più acceleri; FRENO, più scendi più freni (tienilo da fermo per la retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
+$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti

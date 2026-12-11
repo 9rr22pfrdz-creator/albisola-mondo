@@ -17,7 +17,7 @@ Tutta Albisola Superiore e Albissola Marina da guidare nel browser, in stile rac
 - **Alberi, prati e aiuole, righe a terra:** misurati sull'ortofoto 2022 della Regione Liguria (WMS `M2555:L10401` colori e `M2639:L10400` infrarosso) con `tools/orto_dati.py` e `tools/orto_righe.py`: chiome (centro e raggio) da infrarosso e verde, prati chiari distinti dalle chiome scure, segnaletica orizzontale (righe continue o tratteggiate con la loro distanza dall'asse, zebre, linee d'arresto) dai profili trasversali di ogni strada. Le strade dove l'ortofoto non mostra righe restano senza. **Dall'ortofoto si ricavano solo misure: nessun pixel dell'ortofoto è pubblicato** (sta in `data-src/`, fuori dal repository).
 - **Strade, marciapiedi, parcheggi, negozi, alberi, spiagge, ferrovia:** © OpenStreetMap contributors (ODbL).
 - **Luoghi riconoscibili (catalogo da OpenStreetMap):** distributori con pensilina, colonnine e totem della marca; pista d'atletica con corsie e campi (calcio, tennis, padel, basket…) con le loro righe e il colore del fondo misurato sull'ortofoto; insegne dei negozi col nome vero; sculture e statue; parchi giochi.
-- **Muri e siepi:** tipo e altezza scelti guardando l'ortofoto ai due lati (giardino, aiuola, strada); sul bordo strada muretto con ringhiera; siepi lunghe e strette riconosciute dall'alto.
+- **Muri e siepi:** tipo e altezza scelti guardando l'ortofoto ai due lati (giardino, aiuola, strada); sul bordo strada muretto con ringhiera; siepi lunghe e strette riconosciute dall'alto. Non bloccano l'auto (solo i palazzi la fermano): passandoci attraverso si sfasciano in pietre o foglie.
 - **Segnala (📍):** mentre giri salvi un punto con una nota; dal menu le copi tutte per mandarle e correggerle.
 - **Indizi dalle foto:** colori dei palazzi, persiane, negozi, portici, parcheggi, alberi e marciapiedi sono stati letti a mano dalle foto dei punti e scritti come testo in `tools/indizi_foto.py`; delle foto si usano solo posizione e direzione. **Nessuna foto né ritaglio di foto è pubblicato**. Le vie senza foto prendono lo stile della stessa via o uno stile ligure di default.
 - Facciate procedurali (atlante disegnato in codice, `tools/atlas.py`), tetti a padiglione in ardesia o coppi, auto in sosta e arredo generati.
@@ -33,5 +33,5 @@ python3 tools/fetch_orto.py     # ortofoto 2022 (solo per l'elaborazione, mai pu
 python3 tools/orto_dati.py      # ne ricava chiome, prati e mappa della vernice a terra
 python3 tools/atlas.py
 python3 tools/build_world.py
-tools/version.sh gt8   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt9   # nuova versione per svuotare la cache dei browser
 ```

@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt8';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt9';
 
-const V = 'gt8';
+const V = 'gt9';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -597,28 +597,35 @@ export class World {
     const post = (x, z, s, y0, y1, col) => prism(x - s, z, x + s, z, s, y0, y1, y0, y1, col, col, true, true);
     const shade = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
     const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
-    const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19];
+    const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
     for (const w of (d.wl || [])) {
       const [k, h, pts] = w, wd = w[3] || 0.3, n = pts.length / 2;
       const hv = ((pts[0] * 3.1 + pts[1] * 1.7) % 1 + 1) % 1, v = 0.9 + hv * 0.18;
       const stucco = shade(STUCCO[Math.floor(hv * 5) % 5], v), cap = shade(stucco, 1.1), hedge = shade(HEDGE, 0.85 + hv * 0.3), htop = shade(hedge, 1.15);
       let acc = 0;
       for (let q = 0; q + 1 < n; q++) {
-        const ax = pts[q * 2], az = pts[q * 2 + 1], bx = pts[q * 2 + 2], bz = pts[q * 2 + 3];
-        const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
-        const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz), first = q === 0, last = q === n - 2;
-        if (k === 0) prism(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, first, last);
-        else if (k === 2) prism(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop, first, last);
-        else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, first, last); prism(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop, first, last); }
-        else {   // 1 recinzione (paletti + 3 correnti), 3 muretto con ringhiera
-          const base = k === 3 ? h : 0, top = k === 3 ? h + 0.95 : h, col = k === 3 ? IRON : FENCE;
-          if (k === 3) prism(ax, az, bx, bz, 0.17, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, first, last);
-          for (const f of (k === 3 ? [0.08, 0.92] : [0.12, 0.55, 0.97])) { const y = base + (top - base) * f; prism(ax, az, bx, bz, 0.025, ga + y - 0.03, ga + y + 0.03, gb + y - 0.03, gb + y + 0.03, col, col, false, false); }
-          const step = k === 3 ? 0.13 * 8 : 2.0;   // ringhiera: montanti ogni metro (le sbarre fitte costerebbero troppi triangoli)
-          for (let s = (step - (acc % step)) % step; s <= L; s += step) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; post(x, z, 0.03, this.groundAt(x, z) + base, this.groundAt(x, z) + top, col); }
+        const sx = pts[q * 2], sz = pts[q * 2 + 1], ex = pts[q * 2 + 2], ez = pts[q * 2 + 3];
+        const SL = Math.hypot(ex - sx, ez - sz); if (SL < 0.05) continue;
+        // a pezzi di ~2.5 m: ognuno si sfascia da solo quando l'auto ci passa attraverso
+        const np = Math.max(1, Math.ceil(SL / 2.5));
+        for (let pi = 0; pi < np; pi++) {
+          const ax = sx + (ex - sx) * pi / np, az = sz + (ez - sz) * pi / np, bx = sx + (ex - sx) * (pi + 1) / np, bz = sz + (ez - sz) * (pi + 1) / np, L = SL / np;
+          const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz), v0 = P.length / 3;
+          if (k === 0) prism(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
+          else if (k === 2) prism(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop, true, true);
+          else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, true, true); prism(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop, true, true); }
+          else {   // 1 recinzione (paletti + 3 correnti), 3 muretto con ringhiera
+            const base = k === 3 ? h : 0, top = k === 3 ? h + 0.95 : h, col = k === 3 ? IRON : FENCE;
+            if (k === 3) prism(ax, az, bx, bz, 0.17, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
+            for (const f of (k === 3 ? [0.08, 0.92] : [0.12, 0.55, 0.97])) { const y = base + (top - base) * f; prism(ax, az, bx, bz, 0.025, ga + y - 0.03, ga + y + 0.03, gb + y - 0.03, gb + y + 0.03, col, col, false, false); }
+            const step = k === 3 ? 0.13 * 8 : 2.0;   // ringhiera: montanti ogni metro (le sbarre fitte costerebbero troppi triangoli)
+            for (let s = (step - (acc % step)) % step; s <= L; s += step) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; post(x, z, 0.03, this.groundAt(x, z) + base, this.groundAt(x, z) + top, col); }
+          }
+          acc += L;
+          // niente blocco: solo i palazzi fermano l'auto. Muretti, recinzioni e siepi si sfasciano al passaggio
+          const wb = { k, v0, v1: P.length / 3, h, g: null, dead: false, col: k === 2 ? hedge : k === 1 ? FENCE : stucco, col2: k === 4 ? hedge : k === 3 ? IRON : null };
+          pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), w: wb });
         }
-        acc += L;
-        t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
       }
     }
     // tettoie: lastra a 2.7 m sul punto più alto del terreno, con quattro montanti sottili agli angoli
@@ -654,6 +661,7 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, this.M.vcolDS || (this.M.vcolDS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
     m.castShadow = true; m.receiveShadow = true; group.add(m);
+    for (const wb of pieces) wb.g = g;
   }
 
   // distributori: pensilina con fascia della marca, isole con colonnine, totem; testo disegnato su canvas
@@ -834,22 +842,70 @@ export class World {
 
   // ---------- query
   // ---------- oggetti abbattibili (auto in sosta, pali, cartelli, arredo, alberi)
-  smash(b, vx, vz) {
+  // (cx, cz) = punto dell'auto che urta: l'oggetto vola in alto e di lato, più lento dell'auto, così resta indietro
+  smash(b, vx, vz, cx, cz) {
     if (b.dead || !b.p0) return; b.dead = true;
     const sp = Math.max(3, Math.hypot(vx, vz)), dx = vx / sp || 0, dz = vz / sp || 1;
     const rnd = (a) => (Math.random() * 2 - 1) * a;
     const D = { b, mode: b.mode, t: 0, rest: 0, pos: b.p0.clone(), q: new THREE.Quaternion(), dir: new THREE.Vector3(dx, 0, dz) };
     if (b.mode === 'fly') {
-      const k = b.mass > 0.1 ? 0.75 : 1.15;   // le auto volano meno lontano dei cestini
-      D.pos.y += b.hc; D.vel = new THREE.Vector3(vx * k + rnd(1.5), Math.min(9, 2.5 + sp * (b.mass > 0.1 ? 0.18 : 0.3)), vz * k + rnd(1.5));
-      D.w = new THREE.Vector3(-dz, 0, dx).multiplyScalar(Math.min(9, sp * 0.35)).add(new THREE.Vector3(rnd(2), rnd(3), rnd(2)));
+      const heavy = b.mass > 0.1;
+      let lat = cx === undefined ? (Math.random() < 0.5 ? -1 : 1) : Math.sign((b.p0.x - cx) * -dz + (b.p0.z - cz) * dx) || 1;
+      const kf = heavy ? 0.32 : 0.42, ks = heavy ? 2 + sp * 0.1 : 1.5 + sp * 0.12, up = heavy ? Math.min(13, 5 + sp * 0.2) : Math.min(12, 4 + sp * 0.25);
+      D.pos.y += b.hc;
+      D.vel = new THREE.Vector3(dx * sp * kf - dz * lat * ks + rnd(1), up + rnd(1), dz * sp * kf + dx * lat * ks + rnd(1));
+      D.w = new THREE.Vector3(dx, 0, dz).multiplyScalar(lat * Math.min(6, 1.5 + sp * 0.15)).add(new THREE.Vector3(-dz, 0, dx).multiplyScalar(Math.min(5, sp * 0.12))).add(new THREE.Vector3(rnd(1.5), rnd(2), rnd(1.5)));
     } else {
       D.axis = new THREE.Vector3(dz, 0, -dx);   // asse orizzontale: cade nel verso dell'urto
       D.th = 0; D.om = Math.min(5, 0.6 + sp / Math.max(1.5, b.len) * 1.2); D.vb = new THREE.Vector3(vx * 0.25, 0, vz * 0.25);
     }
     this.debris.push(D); if (this.debris.length > 48) this.debris.shift();
   }
+  // muretti, recinzioni e siepi: il pezzo urtato sparisce e al suo posto volano frammenti (pietre o foglie)
+  smashWall(c, vx, vz) {
+    const wb = c.w; if (wb.dead || !wb.g) return; wb.dead = true;
+    const pa = wb.g.attributes.position, a = pa.array, o = wb.v0 * 3;
+    for (let q = o; q < wb.v1 * 3; q += 3) { a[q] = a[o]; a[q + 1] = a[o + 1] - 3; a[q + 2] = a[o + 2]; }
+    if (pa.addUpdateRange) pa.addUpdateRange(o, (wb.v1 - wb.v0) * 3); pa.needsUpdate = true;
+    const s = c.seg, L = Math.hypot(s[2] - s[0], s[3] - s[1]), leaf = wb.k === 2, n = Math.min(16, Math.round(L * (leaf ? 6 : 4)));
+    const y0 = c.y, rnd = (r) => (Math.random() * 2 - 1) * r;
+    for (let q = 0; q < n; q++) {
+      const t = Math.random(), x = s[0] + (s[2] - s[0]) * t, z = s[1] + (s[3] - s[1]) * t;
+      const col = wb.col2 && Math.random() < 0.45 ? wb.col2 : wb.col, lf = leaf || col === wb.col2 && wb.k === 4;
+      this.chunk(x, y0 + 0.2 + Math.random() * Math.max(0.4, wb.h), z, vx * (lf ? 0.25 : 0.3) + rnd(2.2), (lf ? 2.5 : 3.5) + Math.random() * 4, vz * (lf ? 0.25 : 0.3) + rnd(2.2), lf ? 0.12 + Math.random() * 0.2 : 0.12 + Math.random() * 0.22, col, lf);
+    }
+  }
+  chunk(x, y, z, vx, vy, vz, sz, col, leaf) {
+    if (!this.chunks) {
+      const N = 320, m = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), N);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true;
+      const Z = new THREE.Matrix4().makeScale(0, 0, 0); for (let q = 0; q < N; q++) { m.setMatrixAt(q, Z); m.setColorAt(q, new THREE.Color(1, 1, 1)); }
+      this.scene.add(m); this.chunks = { m, N, i: 0, live: [] };
+    }
+    const C = this.chunks, id = C.i; C.i = (C.i + 1) % C.N;
+    C.live = C.live.filter((p) => p.id !== id);
+    C.m.setColorAt(id, new THREE.Color(col[0], col[1], col[2])); C.m.instanceColor.needsUpdate = true;
+    C.live.push({ id, p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 3, Math.random() * 3, 0)),
+      w: new THREE.Vector3((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12), s: sz, leaf, t: 0 });
+  }
+  updateChunks(dt) {
+    const C = this.chunks; if (!C || !C.live.length) return;
+    const M = new THREE.Matrix4(), S = new THREE.Vector3(), dq = new THREE.Quaternion(), ax = new THREE.Vector3();
+    C.live = C.live.filter((p) => {
+      p.t += dt; const life = p.leaf ? 2.6 : 3.2;
+      p.v.y -= (p.leaf ? 5 : 9.81) * dt; if (p.leaf) p.v.multiplyScalar(Math.max(0, 1 - dt * 1.6));
+      p.p.addScaledVector(p.v, dt);
+      const g = this.groundAt(p.p.x, p.p.z) + p.s * 0.5;
+      if (p.p.y < g) { p.p.y = g; p.v.y = Math.abs(p.v.y) * 0.25; p.v.x *= 0.5; p.v.z *= 0.5; p.w.multiplyScalar(0.5); }
+      const wl = p.w.length(); if (wl > 1e-3) p.q.premultiply(dq.setFromAxisAngle(ax.copy(p.w).multiplyScalar(1 / wl), wl * dt));
+      const k = p.t > life - 0.5 ? Math.max(0, (life - p.t) / 0.5) : 1, sc = p.s * k;
+      S.set(sc, p.leaf ? sc * 0.35 : sc * 0.8, sc); M.compose(p.p, p.q, S); C.m.setMatrixAt(p.id, M);
+      return p.t < life;
+    });
+    C.m.instanceMatrix.needsUpdate = true;
+  }
   updateDebris(dt) {
+    this.updateChunks(dt);
     if (!this.debris.length) return;
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), dQ = new THREE.Quaternion(), off = new THREE.Matrix4();
     const touched = new Set(), AX = new THREE.Vector3();
@@ -860,7 +916,7 @@ export class World {
         D.vel.y -= 9.81 * dt; D.pos.addScaledVector(D.vel, dt);
         const wl = D.w.length(); if (wl > 1e-3) { AX.copy(D.w).multiplyScalar(1 / wl); D.q.premultiply(dQ.setFromAxisAngle(AX, wl * dt)); }
         const g = this.surfaceAt(D.pos.x, D.pos.z, D.pos.y) + b.hc * 0.55;
-        if (D.pos.y < g) { D.pos.y = g; if (D.vel.y < 0) D.vel.y = -D.vel.y * 0.3; D.vel.x *= 0.72; D.vel.z *= 0.72; D.w.multiplyScalar(0.6); if (Math.hypot(D.vel.x, D.vel.y, D.vel.z) < 0.6) D.rest += dt; }
+        if (D.pos.y < g) { D.pos.y = g; if (D.vel.y < 0) D.vel.y = -D.vel.y * 0.3; D.vel.x *= 0.55; D.vel.z *= 0.55; D.w.multiplyScalar(0.6); if (Math.hypot(D.vel.x, D.vel.y, D.vel.z) < 0.6) D.rest += dt; }
         M.compose(D.pos, Q.copy(D.q).multiply(b.q0), b.s0); off.makeTranslation(0, -b.hc / Math.max(1e-3, b.s0.y), 0); M.multiply(off);
       } else {
         const lim = Math.PI / 2 - 0.08;
