@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt5';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt6';
 
-const V = 'gt5';
+const V = 'gt6';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -312,6 +312,7 @@ export class World {
     t.dead = true; this.scene.remove(t.group);
     t.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     t.splat.dispose(); t.tmat.dispose();
+    for (const r of t.own || []) r.dispose();
     this.tiles.delete(k); this.setMask(t.i, t.j, false);
   }
 
@@ -360,6 +361,8 @@ export class World {
     this.buildBridges(t, d, group);
     this.buildWater(t, d, group);
     this.buildWalls(t, d, group);
+    this.buildSports(t, d, group);
+    this.buildShopSigns(t, d, group);
     this.scene.add(group); this.setMask(i, j, true);
   }
   groundAtOr(x, z, def) {
@@ -578,26 +581,44 @@ export class World {
     if (A.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g2.computeVertexNormals(); const m2 = new THREE.Mesh(g2, new THREE.MeshLambertMaterial({ color: '#5b5d61', side: THREE.DoubleSide })); m2.receiveShadow = true; group.add(m2); }
   }
 
-  // muri di cinta, recinzioni, siepi (DB Topografico) e tettoie
+  // muri di cinta, recinzioni, siepi (DB Topografico, OSM, ortofoto) e tettoie
   buildWalls(t, d, group) {
-    const COLW = [[0.80, 0.76, 0.68], [0.24, 0.26, 0.27], [0.27, 0.40, 0.20]], TH = [0.3, 0.06, 0.7];
     const P = [], C = [];
     const quad = (a, b, c, e, col) => { P.push(...a, ...b, ...c, ...a, ...c, ...e); for (let i = 0; i < 6; i++) C.push(...col); };
-    for (const [k, h, pts] of (d.wl || [])) {
-      const col0 = COLW[k], th = TH[k] / 2, n = pts.length / 2;
-      const v = 0.92 + ((pts[0] * 3.1 + pts[1] * 1.7) % 1 + 1) % 1 * 0.16;
-      const col = [col0[0] * v, col0[1] * v, col0[2] * v], top = [col[0] * 1.08, col[1] * 1.08, col[2] * 1.08];
+    // prisma lungo un segmento: semilarghezza hw, quote basso/alto ai due estremi
+    const prism = (ax, az, bx, bz, hw, y0a, y1a, y0b, y1b, col, top, capA, capB) => {
+      const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * hw, nz = (bx - ax) / L * hw;
+      const A0 = [ax + nx, y0a, az + nz], A1 = [ax - nx, y0a, az - nz], B0 = [bx + nx, y0b, bz + nz], B1 = [bx - nx, y0b, bz - nz];
+      const A0t = [ax + nx, y1a, az + nz], A1t = [ax - nx, y1a, az - nz], B0t = [bx + nx, y1b, bz + nz], B1t = [bx - nx, y1b, bz - nz];
+      quad(A0, B0, B0t, A0t, col); quad(B1, A1, A1t, B1t, col); quad(A0t, B0t, B1t, A1t, top);
+      if (capA) quad(A1, A0, A0t, A1t, col);
+      if (capB) quad(B0, B1, B1t, B0t, col);
+    };
+    const post = (x, z, s, y0, y1, col) => prism(x - s, z, x + s, z, s, y0, y1, y0, y1, col, col, true, true);
+    const shade = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
+    const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
+    const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19];
+    for (const w of (d.wl || [])) {
+      const [k, h, pts] = w, wd = w[3] || 0.3, n = pts.length / 2;
+      const hv = ((pts[0] * 3.1 + pts[1] * 1.7) % 1 + 1) % 1, v = 0.9 + hv * 0.18;
+      const stucco = shade(STUCCO[Math.floor(hv * 5) % 5], v), cap = shade(stucco, 1.1), hedge = shade(HEDGE, 0.85 + hv * 0.3), htop = shade(hedge, 1.15);
+      let acc = 0;
       for (let q = 0; q + 1 < n; q++) {
         const ax = pts[q * 2], az = pts[q * 2 + 1], bx = pts[q * 2 + 2], bz = pts[q * 2 + 3];
         const L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue;
-        const nx = -(bz - az) / L * th, nz = (bx - ax) / L * th;
-        const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz);
-        const A0 = [ax + nx, ga - 0.3, az + nz], A1 = [ax - nx, ga - 0.3, az - nz], B0 = [bx + nx, gb - 0.3, bz + nz], B1 = [bx - nx, gb - 0.3, bz - nz];
-        const A0t = [ax + nx, ga + h, az + nz], A1t = [ax - nx, ga + h, az - nz], B0t = [bx + nx, gb + h, bz + nz], B1t = [bx - nx, gb + h, bz - nz];
-        quad(A0, B0, B0t, A0t, col); quad(B1, A1, A1t, B1t, col); quad(A0t, B0t, B1t, A1t, top);
-        if (q === 0) quad(A1, A0, A0t, A1t, col);
-        if (q === n - 2) quad(B0, B1, B1t, B0t, col);
-        if (k !== 2) t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
+        const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz), first = q === 0, last = q === n - 2;
+        if (k === 0) prism(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, first, last);
+        else if (k === 2) prism(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop, first, last);
+        else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, first, last); prism(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop, first, last); }
+        else {   // 1 recinzione (paletti + 3 correnti), 3 muretto con ringhiera
+          const base = k === 3 ? h : 0, top = k === 3 ? h + 0.95 : h, col = k === 3 ? IRON : FENCE;
+          if (k === 3) prism(ax, az, bx, bz, 0.17, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, first, last);
+          for (const f of (k === 3 ? [0.08, 0.92] : [0.12, 0.55, 0.97])) { const y = base + (top - base) * f; prism(ax, az, bx, bz, 0.025, ga + y - 0.03, ga + y + 0.03, gb + y - 0.03, gb + y + 0.03, col, col, false, false); }
+          const step = k === 3 ? 0.13 * 8 : 2.0;   // ringhiera: montanti ogni metro (le sbarre fitte costerebbero troppi triangoli)
+          for (let s = (step - (acc % step)) % step; s <= L; s += step) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; post(x, z, 0.03, this.groundAt(x, z) + base, this.groundAt(x, z) + top, col); }
+        }
+        acc += L;
+        t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
       }
     }
     // tettoie: lastra a 2.7 m sul punto più alto del terreno, con quattro montanti sottili agli angoli
@@ -612,17 +633,183 @@ export class World {
       for (let q = 0; q < n; q++) {
         const xa = ring[q * 2], za = ring[q * 2 + 1], xb = ring[((q + 1) % n) * 2], zb = ring[((q + 1) % n) * 2 + 1];
         quad([xa, y, za], [xb, y, zb], [xb, y + 0.12, zb], [xa, y + 0.12, za], col);
-        if (n <= 8) {   // montanti solo per tettoie semplici, leggermente rientrati
-          const px = xa + (cx - xa) * 0.04, pz = za + (cz - za) * 0.04, g = this.groundAt(px, pz), s = 0.06;
-          quad([px - s, g, pz], [px + s, g, pz], [px + s, y, pz], [px - s, y, pz], und);
-          quad([px, g, pz - s], [px, g, pz + s], [px, y, pz + s], [px, y, pz - s], und);
-        }
+        if (n <= 8) { const px = xa + (cx - xa) * 0.04, pz = za + (cz - za) * 0.04; post(px, pz, 0.06, this.groundAt(px, pz), y, und); }
       }
+    }
+    this.buildFuel(t, d, quad, prism, post, group);
+    // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
+    for (const [x, z, a, ty, c] of (d.ar || [])) {
+      const g = this.groundAt(x, z), col = cl(c), stone = [0.78, 0.76, 0.72];
+      post(x, z, 0.45, g - 0.2, g + 0.9, stone);
+      if (ty === 1) { post(x, z, 0.22, g + 0.9, g + 2.5, [0.86, 0.85, 0.82]); post(x, z, 0.14, g + 2.5, g + 2.85, [0.86, 0.85, 0.82]); }
+      else {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        post(x, z, 0.28, g + 0.9, g + 1.9, col);
+        post(x + ca * 0.25, z + sa * 0.25, 0.18, g + 1.9, g + 2.6, cl(0xf2f2ee));
+        post(x - sa * 0.2, z + ca * 0.2, 0.14, g + 1.6, g + 2.2, cl(0xe8b020));
+      }
+      t.coll.push({ c: [x, z, 0.55] });
     }
     if (!P.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, this.M.vcolDS || (this.M.vcolDS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
     m.castShadow = true; m.receiveShadow = true; group.add(m);
+  }
+
+  // distributori: pensilina con fascia della marca, isole con colonnine, totem; testo disegnato su canvas
+  buildFuel(t, d, quad, prism, post, group) {
+    for (const f of (d.fu || [])) {
+      const [cx, cz, a, L, W, y, c1, c2, txt, isl, tot] = f;
+      const ux = Math.sin(a), uz = Math.cos(a), vx = Math.cos(a), vz = -Math.sin(a);
+      const P0 = (u, v, yy) => [cx + ux * u + vx * v, yy, cz + uz * u + vz * v];
+      const white = [0.93, 0.93, 0.92], col = cl(c1), conc = [0.7, 0.69, 0.66];
+      // lastra: sotto bianca, sopra grigia, fascia colorata alta 0.7 m
+      const hL = L / 2, hW = W / 2;
+      quad(P0(-hL, -hW, y), P0(-hL, hW, y), P0(hL, hW, y), P0(hL, -hW, y), white);
+      quad(P0(-hL, -hW, y + 0.7), P0(hL, -hW, y + 0.7), P0(hL, hW, y + 0.7), P0(-hL, hW, y + 0.7), [0.6, 0.6, 0.6]);
+      const corners = [[-hL, -hW], [hL, -hW], [hL, hW], [-hL, hW]];
+      for (let q = 0; q < 4; q++) { const [u0, v0] = corners[q], [u1, v1] = corners[(q + 1) % 4]; quad(P0(u0, v0, y), P0(u1, v1, y), P0(u1, v1, y + 0.7), P0(u0, v0, y + 0.7), col); }
+      // isole: cordolo, colonnine ai due lati del pilastro, pilastro fino alla pensilina
+      for (let q = 0; q + 2 < isl.length; q += 3) {
+        const ix = isl[q], iz = isl[q + 1], ia = isl[q + 2], ex = Math.sin(ia), ez = Math.cos(ia);
+        const g = this.groundAt(ix, iz), half = Math.min(1.9, hW - 0.8);
+        prism(ix - ex * half, iz - ez * half, ix + ex * half, iz + ez * half, 0.55, g - 0.2, g + 0.18, g - 0.2, g + 0.18, conc, conc, true, true);
+        post(ix, iz, 0.18, g, y, white);
+        for (const s of [-1, 1]) {
+          const px = ix + ex * s * 1.05, pz = iz + ez * s * 1.05;
+          prism(px - ex * 0.25, pz - ez * 0.25, px + ex * 0.25, pz + ez * 0.25, 0.32, g + 0.18, g + 1.85, g + 0.18, g + 1.85, white, col, true, true);
+          prism(px - ex * 0.27, pz - ez * 0.27, px + ex * 0.27, pz + ez * 0.27, 0.34, g + 1.55, g + 1.85, g + 1.55, g + 1.85, col, col, true, true);
+        }
+        t.coll.push({ c: [ix, iz, 0.7] }, { c: [ix + ex * 1.3, iz + ez * 1.3, 0.55] }, { c: [ix - ex * 1.3, iz - ez * 1.3, 0.55] });
+      }
+      // insegna col nome della marca: sulla fascia (lato lungo) e sul totem
+      const tex = this._signTex(txt, c1, c2);
+      const sign = (pts) => { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals(); const m = new THREE.Mesh(gq, tex.mat); group.add(m); };
+      const sw = Math.min(L * 0.5, 7), sh = Math.min(0.6, sw / tex.asp);
+      for (const s of [-1, 1]) {   // due facce lunghe, testo leggibile da fuori
+        const v0 = s * (hW + 0.03), u0 = s * sw / 2, u1 = -s * sw / 2, y0 = y + 0.35 - sh / 2, y1 = y + 0.35 + sh / 2;
+        sign([...P0(u0, v0, y0), ...P0(u1, v0, y0), ...P0(u1, v0, y1), ...P0(u0, v0, y0), ...P0(u1, v0, y1), ...P0(u0, v0, y1)]);
+      }
+      if (tot && tot.length) {
+        const [tx, tz] = tot, g = this.groundAt(tx, tz);
+        prism(tx - ux * 0.8, tz - uz * 0.8, tx + ux * 0.8, tz + uz * 0.8, 0.2, g - 0.2, g + 6.0, g - 0.2, g + 6.0, col, col, true, true);
+        for (const s of [-1, 1]) {
+          const ox = vx * s * 0.22, oz = vz * s * 0.22, a0 = s * 0.75, a1 = -s * 0.75;
+          sign([tx + ux * a0 + ox, g + 4.6, tz + uz * a0 + oz, tx + ux * a1 + ox, g + 4.6, tz + uz * a1 + oz, tx + ux * a1 + ox, g + 5.8, tz + uz * a1 + oz,
+            tx + ux * a0 + ox, g + 4.6, tz + uz * a0 + oz, tx + ux * a1 + ox, g + 5.8, tz + uz * a1 + oz, tx + ux * a0 + ox, g + 5.8, tz + uz * a0 + oz]);
+        }
+        t.coll.push({ c: [tx, tz, 0.8] });
+      }
+    }
+  }
+
+  // insegna testuale (cache per testo e colori): fondo c1, scritta c2
+  _signTex(txt, c1, c2) {
+    this._signs = this._signs || new Map();
+    const key = txt + '|' + c1 + '|' + c2; if (this._signs.has(key)) return this._signs.get(key);
+    const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'); const H = 64;
+    g.font = `bold ${H * 0.62}px Inter, Helvetica, Arial, sans-serif`;
+    const w = Math.min(1024, Math.max(H * 2, Math.ceil(g.measureText(txt).width + H * 0.8)));
+    cv.width = w; cv.height = H;
+    g.fillStyle = hex(c1); g.fillRect(0, 0, w, H);
+    g.fillStyle = hex(c2); g.font = `bold ${H * 0.62}px Inter, Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(txt, w / 2, H * 0.54);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const r = { mat: new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, emissive: 0x222222 }), asp: w / H };
+    this._signs.set(key, r); if (this._signs.size > 400) { const k0 = this._signs.keys().next().value; const o = this._signs.get(k0); o.mat.map.dispose(); o.mat.dispose(); this._signs.delete(k0); }
+    return r;
+  }
+
+  // nomi dei negozi sulle facciate: una targa sopra ogni vetrina, col nome vero (OpenStreetMap)
+  buildShopSigns(t, d, group) {
+    for (const b of d.b) {
+      const r = b.r, n = r.length / 2; if (n < 3 || !b.ed) continue;
+      let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
+      const sgn = area > 0 ? 1 : -1;
+      for (let q = 0; q < n; q++) {
+        const e = b.ed[q]; if (!e || !e[3]) continue;
+        const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1];
+        const dx = xb - xa, dz = zb - za, L = Math.hypot(dx, dz); if (L < 2) continue;
+        const ox = sgn > 0 ? dz / L : -dz / L, oz = sgn > 0 ? -dx / L : dx / L;
+        const ge = Math.max(b.y0, (this.groundAt(xa + ox * 0.6, za + oz * 0.6) + this.groundAt(xb + ox * 0.6, zb + oz * 0.6)) / 2);
+        const shops = e[3];
+        shops.forEach(([name, tt, col], si) => {
+          const cprev = si > 0 ? shops[si - 1][1] * L : -tt * L, cnext = si + 1 < shops.length ? shops[si + 1][1] * L : 2 * L - tt * L;
+          const slot = Math.max(1.2, Math.min(tt * L - cprev, cnext - tt * L));   // spazio fino alle insegne vicine
+          const lum = ((col >> 16) & 255) * 0.3 + ((col >> 8) & 255) * 0.59 + (col & 255) * 0.11;
+          const tex = this._signTex(name, col, lum > 150 ? 0x1c1c1c : 0xffffff);
+          const sh = 0.7, sw = Math.min(slot * 0.92, L - 0.4, Math.max(1.8, sh * tex.asp), 8);
+          const h2 = Math.min(sh, sw / tex.asp * 1.05);
+          let c = Math.max(sw / 2 + 0.1, Math.min(L - sw / 2 - 0.1, tt * L));
+          const cx = xa + dx / L * c + ox * 0.12, cz = za + dz / L * c + oz * 0.12, y0 = ge + Math.min(b.fh, 4.2) * 0.8;
+          // verso del testo: da sinistra a destra guardando la facciata da fuori
+          const rx = oz, rz = -ox, x0 = cx - rx * sw / 2, z0 = cz - rz * sw / 2, x1 = cx + rx * sw / 2, z1 = cz + rz * sw / 2;
+          const pts = [x0, y0, z0, x1, y0, z1, x1, y0 + h2, z1, x0, y0, z0, x1, y0 + h2, z1, x0, y0 + h2, z0];
+          const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals();
+          group.add(new THREE.Mesh(gq, tex.mat));
+        });
+      }
+    }
+  }
+
+  // campi sportivi: superficie col colore misurato e righe del loro sport, disegnate su canvas
+  buildSports(t, d, group) {
+    let rank = 0;
+    for (const [kind, cx, cz, a, L, W, c1, c2, lanes] of (d.sp || [])) {
+      rank++;
+      const ux = Math.sin(a), uz = Math.cos(a), vx = Math.cos(a), vz = -Math.sin(a);
+      const K = Math.min(1024, Math.max(128, Math.round(L * 6))) / L;   // pixel per metro
+      const cw = Math.max(16, Math.round(L * K)), ch = Math.max(16, Math.round(W * K));
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const g = cv.getContext('2d');
+      const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+      g.setTransform(K, 0, 0, K, cw / 2, ch / 2);   // coordinate in metri, origine al centro, x lungo L
+      const lw = Math.max(0.1, 1.5 / K); g.lineWidth = lw; g.strokeStyle = '#f4f4f0';
+      const R = (x, y, w, h) => g.strokeRect(x - w / 2, y - h / 2, w, h);
+      const line = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+      const circ = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); };
+      const stadium = (l, w) => { const r = w / 2, s = Math.max(0, l / 2 - r); g.beginPath(); g.moveTo(-s, -r); g.lineTo(s, -r); g.arc(s, 0, r, -Math.PI / 2, Math.PI / 2); g.lineTo(-s, r); g.arc(-s, 0, r, Math.PI / 2, Math.PI * 1.5); g.closePath(); };
+      const soccer = (l, w) => {
+        R(0, 0, l, w); line(0, -w / 2, 0, w / 2); const k = Math.min(1, w / 68); circ(0, 0, 9.15 * k);
+        for (const s of [-1, 1]) { R(s * (l / 2 - 16.5 * k / 2), 0, 16.5 * k, Math.min(40.3 * k, w)); R(s * (l / 2 - 5.5 * k / 2), 0, 5.5 * k, Math.min(18.3 * k, w)); }
+      };
+      if (kind !== 'ring') { g.fillStyle = hex(c1); g.fillRect(-L / 2, -W / 2, L, W); }
+      const fit = (l, w) => { const k = Math.min(1, (L - 1) / l, (W - 1) / w); return [l * k, w * k]; };
+      if (kind === 'ring') {
+        const rw = Math.min(W * 0.22, (lanes || 6) * 1.22);
+        stadium(L, W); g.fillStyle = hex(c1); g.fill();
+        stadium(L - 2 * rw, W - 2 * rw); g.fillStyle = hex(c2 || 0x4f8f3a); g.fill();
+        for (let i = 0; i <= (lanes || 6); i++) { const o = rw * i / (lanes || 6); stadium(L - 2 * o, W - 2 * o); g.stroke(); }
+        const [sl, swd] = fit(Math.min(105, (L - 2 * W * 0.5) + (W - 2 * rw) * 0.6), Math.min(68, (W - 2 * rw) * 0.88)); soccer(sl, swd);
+        for (const s of [-1, 1]) line(s * (L / 2 - W / 2), -W / 2, s * (L / 2 - W / 2), -W / 2 + rw);   // traguardo
+      } else if (kind === 'soccer') { const [l, w] = fit(Math.max(30, L - 3), Math.max(18, W - 3)); soccer(l, w); }
+      else if (kind === 'tennis') {
+        const [l, w] = fit(23.77, 10.97), k = l / 23.77; R(0, 0, l, w); R(0, 0, l, 8.23 * k);
+        line(-6.4 * k, -4.115 * k, -6.4 * k, 4.115 * k); line(6.4 * k, -4.115 * k, 6.4 * k, 4.115 * k); line(-6.4 * k, 0, 6.4 * k, 0);
+        g.strokeStyle = '#2a2a2a'; g.lineWidth = lw * 2; line(0, -w / 2 - 0.5, 0, w / 2 + 0.5);
+      } else if (kind === 'padel' || kind === 'pickleball') {
+        const [l, w] = kind === 'padel' ? fit(20, 10) : fit(13.4, 6.1), k = l / (kind === 'padel' ? 20 : 13.4), sv = kind === 'padel' ? 6.95 : 2.13;
+        R(0, 0, l, w); line(-sv * k, -w / 2, -sv * k, w / 2); line(sv * k, -w / 2, sv * k, w / 2); line(-sv * k, 0, sv * k, 0);
+        g.strokeStyle = '#2a2a2a'; g.lineWidth = lw * 2; line(0, -w / 2, 0, w / 2);
+        if (kind === 'padel') { g.strokeStyle = 'rgba(200,220,230,0.9)'; g.lineWidth = Math.max(lw, 0.25); R(0, 0, l + 0.3, w + 0.3); }
+      } else if (kind === 'basketball') {
+        const [l, w] = fit(28, 15), k = l / 28; R(0, 0, l, w); line(0, -w / 2, 0, w / 2); circ(0, 0, 1.8 * k);
+        for (const s of [-1, 1]) { R(s * (l / 2 - 2.9 * k), 0, 5.8 * k, 4.9 * k); g.beginPath(); g.arc(s * (l / 2 - 1.575 * k), 0, 6.75 * k, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? Math.PI * 1.5 : Math.PI / 2); g.stroke(); }
+      } else if (kind === 'volleyball') { const [l, w] = fit(18, 9); R(0, 0, l, w); line(0, -w / 2, 0, w / 2); }
+      else if (kind === 'runway') { const n = Math.max(1, Math.floor(W / 1.22)); for (let i = 0; i <= n; i++) { const y = -W / 2 + (W / n) * i; line(-L / 2, y, L / 2, y); } }
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const mat = new THREE.MeshLambertMaterial({ map: tex, transparent: false, alphaTest: kind === 'ring' ? 0.5 : 0, polygonOffset: true, polygonOffsetFactor: -2 - rank, polygonOffsetUnits: -2 - rank });
+      (t.own = t.own || []).push(tex, mat);
+      const nu = Math.max(2, Math.ceil(L / 4) + 1), nv = Math.max(2, Math.ceil(W / 4) + 1), pos = [], uv = [], idx = [];
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const u = i / (nu - 1), v = j / (nv - 1), x = cx + ux * (u - 0.5) * L + vx * (v - 0.5) * W, z = cz + uz * (u - 0.5) * L + vz * (v - 0.5) * W;
+        pos.push(x, this.groundAt(x, z) + 0.05 + rank * 0.005, z); uv.push(u, 1 - v);
+      }
+      for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) { const p = j * nu + i; idx.push(p, p + nu, p + 1, p + 1, p + nu, p + nu + 1); }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gg.setIndex(idx); gg.computeVertexNormals();
+      if (gg.attributes.normal.getY(0) < 0) { gg.setIndex(idx.map((_, q) => idx[q - (q % 3) + [0, 2, 1][q % 3]])); gg.computeVertexNormals(); }
+      const m = new THREE.Mesh(gg, mat); m.receiveShadow = true; group.add(m);
+    }
   }
 
   buildWater(t, d, group) {

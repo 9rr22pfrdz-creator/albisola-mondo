@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt5">
+<link rel="manifest" href="manifest.webmanifest?v=gt6">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt5">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt5"}}</script>
+<link rel="stylesheet" href="app.css?v=gt6">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt6"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -32,7 +32,14 @@
   <button id="bCam" title="Camera">🎥</button>
   <button id="bReset" title="Rimetti in strada">↺</button>
   <button id="bFoot" title="Scendi / sali">🚶</button>
+  <button id="bRep" title="Segnala un errore qui">📍</button>
 </div>
+<div id="rep" class="hide"><div class="panel">
+  <div class="head"><b>Segnala qui</b><button id="rClose">✕</button></div>
+  <p id="rWhere"></p>
+  <textarea id="rText" rows="3" placeholder="Es. qui c'è una siepe · questo muro non esiste · manca il bar Rossi"></textarea>
+  <div class="rbtns"><button id="rSave">Salva segnalazione</button></div>
+</div></div>
 
 <div id="touch">
   <div id="steerZone"><div id="track"><i></i><div id="tknob"></div></div></div>
@@ -47,6 +54,9 @@
     <div class="head"><b>Albisola GT</b><button id="mClose">✕</button></div>
     <h4>Vai a…</h4>
     <div id="places"></div>
+    <h4>Segnalazioni <span id="repN"></span></h4>
+    <div id="repList"></div>
+    <div class="rbtns"><button id="repCopy">Copia tutte</button><button id="repClear">Svuota</button></div>
     <h4>Comandi</h4>
     <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
     <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
@@ -58,6 +68,6 @@
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt5"></script>
+<script type="module" src="js/main.js?v=gt6"></script>
 </body>
 </html>

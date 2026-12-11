@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt5';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt5';
-import { CarAudio } from './audio.js?v=gt5';
-import { playerCar } from './models.js?v=gt5';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt6';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt6';
+import { CarAudio } from './audio.js?v=gt6';
+import { playerCar } from './models.js?v=gt6';
 
-const V = 'gt5';
+const V = 'gt6';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -161,6 +161,7 @@ const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false };
 const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0 };
 addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -210,6 +211,36 @@ holdBtn($('#hand'), 'hand');
 }
 const tapBtn = (id, fn) => { const el = $(id); el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
 tapBtn('#gUp', () => car.shift(1)); tapBtn('#gDn', () => car.shift(-1));
+// segnalazioni: punto preciso + nota, salvate nel telefono; dal menu si copiano tutte per incollarle in chat
+const REPK = 'albisola-segnalazioni';
+const repLoad = () => { try { return JSON.parse(localStorage.getItem(REPK) || '[]'); } catch (e) { return []; } };
+const repSave = (a) => localStorage.setItem(REPK, JSON.stringify(a));
+const repLL = (x, z) => { const la0 = meta.origin.lat, lo0 = meta.origin.lng; const lat = la0 - z / 111132.95; return [lat, lo0 + x / (111319.49 * Math.cos(la0 * Math.PI / 180))]; };
+const repLine = (r) => `${r.lat.toFixed(6)}, ${r.lng.toFixed(6)} (x ${r.x}, z ${r.z}${r.via ? ', ' + r.via : ''}) — ${r.t}`;
+function repRender() {
+  const a = repLoad(); $('#repN').textContent = a.length ? `(${a.length})` : ''; const L = $('#repList'); L.innerHTML = '';
+  if (!a.length) { L.textContent = 'Nessuna. Usa 📍 mentre giri per segnare un punto da correggere.'; return; }
+  a.forEach((r, i) => { const d = document.createElement('div'); const s = document.createElement('span'); s.textContent = `${r.via || '?'}: ${r.t}`; const b = document.createElement('button'); b.textContent = '✕';
+    b.addEventListener('click', (e) => { e.stopPropagation(); const a2 = repLoad(); a2.splice(i, 1); repSave(a2); repRender(); }); d.append(s, b); L.appendChild(d); });
+}
+let repPos = null;
+function repOpen() {
+  const x = ST.mode === 'car' ? car.x : hero.x, z = ST.mode === 'car' ? car.z : hero.z;
+  const r = world.nearestRoad(x, z, 40, true); const [lat, lng] = repLL(x, z);
+  repPos = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '' };
+  $('#rWhere').textContent = `${repPos.via || 'Punto'} · ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+  $('#rText').value = ''; $('#rep').classList.remove('hide'); ST.paused = true; setTimeout(() => $('#rText').focus(), 50);
+}
+function repClose() { $('#rep').classList.add('hide'); $('#rText').blur(); ST.paused = !$('#menu').classList.contains('hide'); }
+tapBtn('#bRep', () => repOpen());
+$('#rClose').addEventListener('click', repClose);
+$('#rSave').addEventListener('click', () => { const t = $('#rText').value.trim(); if (t && repPos) { const a = repLoad(); a.push({ ...repPos, t, d: new Date().toISOString().slice(0, 16) }); repSave(a); flash('Segnalazione salvata 📍'); } repClose(); repRender(); });
+$('#repCopy').addEventListener('click', async () => {
+  const txt = 'Segnalazioni Albisola GT:\n' + repLoad().map((r, i) => `${i + 1}. ${repLine(r)}`).join('\n');
+  try { await navigator.clipboard.writeText(txt); flash('Copiate: incollale in chat'); } catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); flash('Copiate: incollale in chat'); }
+});
+$('#repClear').addEventListener('click', () => { if (confirm('Cancellare tutte le segnalazioni?')) { repSave([]); repRender(); } });
+repRender();
 tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
 // trascinamento per guardarsi intorno (zona libera dello schermo) + joystick a piedi
 const drag = { id: null, x: 0, y: 0 };
