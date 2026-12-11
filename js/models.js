@@ -91,7 +91,43 @@ export function propGeos() {
     for (let k = 0; k < 3; k++) { const a = k * 2.094; const ax = Math.sin(a), az = Math.cos(a);
       parts.push([T(new THREE.BoxGeometry(0.07, 0.07, 0.8).rotateY(a), ax * 0.4, 8.15, az * 0.4), grey], [T(new THREE.BoxGeometry(0.5, 0.12, 0.34).rotateY(a), ax * 0.85, 8.2, az * 0.85), dark], [T(new THREE.BoxGeometry(0.42, 0.03, 0.28).rotateY(a), ax * 0.85, 8.13, az * 0.85), '#fff4c8']); }
     G[30] = [{ geo: merge(parts), colored: false }]; }
+  // cartelli con il simbolo disegnato (atlante 4x4): divieto d'accesso, attraversamento pedonale, limiti di velocità
+  const SM = signAtlasMat();
+  const face = (cell, sq) => { const g = sq ? new THREE.PlaneGeometry(0.6, 0.6) : new THREE.CircleGeometry(0.3, 24); const uv = g.attributes.uv, c = cell % 4, r = Math.floor(cell / 4);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (c + uv.getX(i)) / 4, 1 - (r + 1) / 4 + uv.getY(i) / 4);
+    return T(g, 0, 2.3, 0.024); };
+  const backC = [[cyl(0.035, 0.035, 2.3, 0, 0, -0.06, 5), '#9a9da1'], [T(new THREE.CylinderGeometry(0.31, 0.31, 0.04, 20).rotateX(Math.PI / 2), 0, 2.3, 0), '#b9bcc0']];
+  G[5] = [{ geo: merge([[cyl(0.035, 0.035, 2.3, 0, 0, -0.06, 5), '#9a9da1'], [bx(0.62, 0.62, 0.04, 0, 2.3, 0), '#b9bcc0']]), colored: false }, { geo: face(1, true), colored: false, mat: SM }];
+  G[6] = [{ geo: merge(backC), colored: false }, { geo: face(0), colored: false, mat: SM }];
+  // 31 paletto di margine: bianco, fascia nera in cima, catarifrangente
+  G[31] = [{ geo: merge([[bx(0.11, 0.8, 0.09, 0, 0.4, 0), '#f4f4f0'], [bx(0.115, 0.25, 0.095, 0, 0.92, 0), '#1c1c1c'], [bx(0.05, 0.12, 0.012, 0, 0.93, 0.05), '#ff9a1f']]), colored: false }];
+  SPEED_LIMITS.forEach((v, i) => { G[32 + i] = [{ geo: merge(backC), colored: false }, { geo: face(2 + i), colored: false, mat: SM }]; });
   return G;
+}
+export const SPEED_LIMITS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 110, 130];
+let _sam = null;
+function signAtlasMat() {
+  if (_sam) return _sam;
+  const C = 128, cv = document.createElement('canvas'); cv.width = cv.height = C * 4; const g = cv.getContext('2d');
+  const cell = (i, fn) => { g.save(); g.translate((i % 4) * C, Math.floor(i / 4) * C); fn(); g.restore(); };
+  const disc = (r, col) => { g.beginPath(); g.arc(C / 2, C / 2, r, 0, Math.PI * 2); g.fillStyle = col; g.fill(); };
+  cell(0, () => { disc(C / 2, '#c8102e'); g.fillStyle = '#fff'; g.fillRect(C * 0.17, C * 0.42, C * 0.66, C * 0.16); });
+  cell(1, () => {
+    g.fillStyle = '#1f5fb4'; g.fillRect(0, 0, C, C); g.fillStyle = '#fff'; g.fillRect(4, 4, C - 8, 3); g.fillRect(4, C - 7, C - 8, 3); g.fillRect(4, 4, 3, C - 8); g.fillRect(C - 7, 4, 3, C - 8);
+    g.beginPath(); g.moveTo(C / 2, C * 0.12); g.lineTo(C * 0.9, C * 0.86); g.lineTo(C * 0.1, C * 0.86); g.closePath(); g.fill();
+    g.fillStyle = '#111'; for (let k = 0; k < 4; k++) g.fillRect(C * (0.26 + k * 0.13), C * 0.76, C * 0.07, C * 0.06);
+    g.beginPath(); g.arc(C * 0.53, C * 0.36, C * 0.045, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#111'; g.lineWidth = C * 0.05; g.lineCap = 'round'; g.beginPath();
+    g.moveTo(C * 0.52, C * 0.43); g.lineTo(C * 0.49, C * 0.58); g.lineTo(C * 0.42, C * 0.71); g.moveTo(C * 0.49, C * 0.58); g.lineTo(C * 0.57, C * 0.71);
+    g.moveTo(C * 0.43, C * 0.5); g.lineTo(C * 0.51, C * 0.46); g.lineTo(C * 0.6, C * 0.53); g.stroke();
+  });
+  SPEED_LIMITS.forEach((v, i) => cell(2 + i, () => {
+    disc(C / 2, '#c8102e'); disc(C * 0.38, '#fff'); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold ${v >= 100 ? C * 0.33 : C * 0.42}px Helvetica, Arial, sans-serif`; g.fillText(String(v), C / 2, C * 0.53);
+  }));
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  _sam = new THREE.MeshLambertMaterial({ map: tex, transparent: true, alphaTest: 0.5 });
+  return _sam;
 }
 
 // auto del giocatore: berlina compatta a due volumi (ispirata a una hatchback anni 2010), carrozzeria

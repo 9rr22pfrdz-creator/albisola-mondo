@@ -1836,6 +1836,192 @@ for b in [b_ for b_ in LANDMARK_B if b_['kind'] in ('torre', 'fortezza')]:   # m
     pp_ = b['P'].simplify(0.3, preserve_topology=True)
     if pp_.geom_type == 'Polygon' and pp_.exterior.length > 6: WALLS.append((7, 0.85, list(pp_.exterior.coords), b['eave'], 0, b['col']))
 log('segnalazioni: sbarre', ngate, 'parcheggi privati recintati', npk, 'siepi corrette', nfix)
+# ------------------------------------------------------------------ sicurezza stradale e segnaletica (regole)
+# guardrail (9) e New Jersey (10): in autostrada, sugli svincoli, sulle strade di collina dove a lato c'è un salto;
+# divieti d'accesso all'uscita dei sensi unici, limiti di velocità ai cambi di limite, cartelli degli attraversamenti,
+# cartelli verdi di uscita prima degli svincoli, paletti bianchi a punta nera sulle strade extraurbane
+SPEEDS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 110, 130]
+PROP_T += ['delineator'] + ['spd%d' % v for v in SPEEDS]; PI = {k: i for i, k in enumerate(PROP_T)}
+_wl_prev = STRtree([LineString(w[2]) for w in WALLS]) if WALLS else None
+def _hw2_at(r, s): return float(r['hw2'][min(len(r['hw2']) - 1, max(0, int(s / SAMP)))])
+def _y_at(r, s): return float(np.interp(s, r['prof'][0], r['prof'][1]))
+def _edge_line(r, side, extra, s0=0.0, s1=None, step=2.0):
+    ln = r['line']; s1 = ln.length if s1 is None else s1; pts = []
+    for s in np.arange(s0, s1 + 1e-6, step):
+        q = ln.interpolate(s); tx, tz = tangent(ln, s); o = _hw2_at(r, s) + extra
+        pts.append((q.x - tz * side * o, q.y + tx * side * o))   # side +1 = destra nel verso della via
+    return pts
+def _chunks(pts, maxlen=30.0):
+    """spezza la polilinea in pezzi di ~30 m (ogni pezzo va nel riquadro del suo primo punto)"""
+    out, cur, acc = [], [pts[0]], 0.0
+    for a, b in zip(pts, pts[1:]):
+        cur.append(b); acc += math.hypot(b[0] - a[0], b[1] - a[1])
+        if acc >= maxlen: out.append(cur); cur = [b]; acc = 0.0
+    if len(cur) >= 2: out.append(cur)
+    return out
+GRAIL = []   # linee dei guardrail (per non metterci davanti i paletti)
+def _add_barrier(kind, pts, skip_ids, yroads):
+    """barriera lungo pts; quota di ogni vertice = quota delle strade yroads (media) nel punto più vicino"""
+    if len(pts) < 2: return 0
+    ln_ = LineString(pts)
+    if ln_.length < 4: return 0
+    n_ = 0
+    for pc in free_parts(ln_, skip_ids, gap=0.6):
+        if pc.length < 4: continue
+        if _wl_prev is not None and any(_wl_prev.geometries[k].distance(pc) < 0.8 and _wl_prev.geometries[k].length > 0.3 * pc.length for k in _wl_prev.query(pc.buffer(1.0))): continue
+        c3 = [(x, z, float(np.mean([_y_at(rr, rr['line'].project(Point(x, z))) for rr in yroads]))) for x, z in pc.coords]
+        for ch in _chunks(c3): WALLS.append((kind, 0.75 if kind == 9 else 0.85, ch, 0.2, 1))
+        GRAIL.append(pc); n_ += 1
+    return n_
+_mw = [r for r in roads if r['tags'].get('highway') == 'motorway' and not r['bridge'] and not r['under'] and 'prof' in r]
+_mwt = STRtree([r['line'] for r in _mw]) if _mw else None
+ngr = collections.Counter()
+for r in _mw:   # carreggiate dell'autostrada: guardrail a destra; a sinistra New Jersey in mezzeria se l'altra carreggiata è vicina
+    ngr['dx'] += _add_barrier(9, _edge_line(r, 1, 0.9), (r['id'],), [r])
+    ln = r['line']; runs_j, runs_g, cj, cg = [], [], [], []
+    for s in np.arange(0, ln.length + 1e-6, 2.0):
+        q = ln.interpolate(s); tx, tz = tangent(ln, s); best = None
+        for k in _mwt.query(q.buffer(18)):
+            o = _mw[k]
+            if o is r: continue
+            so = o['line'].project(q); qo = o['line'].interpolate(so); d_ = q.distance(qo)
+            ox, oz = tangent(o['line'], so)
+            if d_ < 18 and tx * ox + tz * oz < -0.7 and (best is None or d_ < best[0]): best = (d_, o, qo)
+        if best and best[0] - _hw2_at(r, s) - _hw2_at(best[1], best[1]['line'].project(q)) < 6:
+            if cg: runs_g.append(cg); cg = []
+            if r['id'] < best[1]['id']: cj.append(((q.x + best[2].x) / 2, (q.y + best[2].y) / 2))
+            elif cj: runs_j.append(cj); cj = []
+        else:
+            if cj: runs_j.append(cj); cj = []
+            o_ = _hw2_at(r, s) + 0.9; cg.append((q.x + tz * o_, q.y - tx * o_))
+    runs_j += [cj] if cj else []; runs_g += [cg] if cg else []
+    for rj in runs_j:
+        prt = [o for o in _mw if o['line'].distance(Point(rj[len(rj) // 2])) < 18]
+        ngr['nj'] += _add_barrier(10, rj, tuple(o['id'] for o in prt) + (r['id'],), prt or [r])
+    for rg in runs_g: ngr['sx'] += _add_barrier(9, rg, (r['id'],), [r])
+for r in roads:   # svincoli e raccordi: guardrail ai due lati
+    if r['tags'].get('highway') != 'motorway_link' or r['bridge'] or r['under'] or 'prof' not in r: continue
+    for side in (1, -1): ngr['svincoli'] += _add_barrier(9, _edge_line(r, side, 0.8), (r['id'],), [r])
+for r in roads:   # strade di collina: guardrail dove accanto alla carreggiata il terreno scende di colpo
+    if r['hw'] in ('motorway', 'service', 'track', 'living_street') or r['bridge'] or r['under'] or 'prof' not in r or r['line'].length < 15: continue
+    ln = r['line']; ss = np.arange(0, ln.length + 1e-6, 2.0); thr = 3.0 if r['urban'] else 2.0
+    for side in (1, -1):
+        ex_ = []
+        for s in ss:
+            q = ln.interpolate(s); tx, tz = tangent(ln, s); o = _hw2_at(r, s)
+            nx_, nz_ = -tz * side, tx * side
+            yr = _y_at(r, s); far = min(Hat1(q.x + nx_ * (o + 3.5), q.y + nz_ * (o + 3.5)), Hat1(q.x + nx_ * (o + 6), q.y + nz_ * (o + 6)))
+            ex_.append(yr - far > thr)
+        m_ = np.array(ex_)
+        m_ = ndimage.binary_closing(m_, np.ones(4, bool)) | m_
+        m_ = ndimage.binary_opening(m_, np.ones(6, bool))
+        m_ = ndimage.binary_dilation(m_, np.ones(3, bool))
+        lab, nl_ = ndimage.label(m_)
+        for k in range(1, nl_ + 1):
+            idx = np.where(lab == k)[0]; s0, s1 = float(ss[idx[0]]), float(ss[idx[-1]])
+            if s1 - s0 < 10: continue
+            ngr['collina'] += _add_barrier(9, _edge_line(r, side, 0.8, s0, s1), (r['id'],), [r])
+log('guardrail e New Jersey:', dict(ngr))
+GR_T = STRtree(GRAIL) if GRAIL else None
+# --- segnali
+_nds_end = collections.defaultdict(list); _nds_start = collections.defaultdict(list)
+for r in roads:
+    if r['bridge'] or 'prof' not in r: continue
+    _nds_end[r['nodes'][-1]].append(r); _nds_start[r['nodes'][0]].append(r)
+def _place(r, s, side, face_back, kind, extra=0.8):
+    """cartello sul lato side (+1 destra nel verso della via) al metro s; face_back: guarda chi arriva in senso opposto"""
+    ln = r['line']; s = min(max(s, 0.5), ln.length - 0.5); q = ln.interpolate(s); tx, tz = tangent(ln, s); o = _hw2_at(r, s) + extra
+    x, z = q.x - tz * side * o, q.y + tx * side * o
+    a = math.atan2(tx, tz) if face_back else math.atan2(-tx, -tz)
+    PROPS.append((x, z, a, PI[kind]))
+nsg = collections.Counter()
+# divieto d'accesso: alla fine di un senso unico, se lì si può entrare da un'altra strada
+for r in roads:
+    if not r['oneway'] or r['hw'] in ('motorway', 'track') or r['tags'].get('junction') == 'roundabout' or r['nodes'][0] == r['nodes'][-1]: continue
+    if r['bridge'] or 'prof' not in r or r['line'].length < 8: continue
+    nd = r['nodes'][-1]
+    if node_use[nd] < 2: continue
+    others = [o for o in _nds_end[nd] + _nds_start[nd] if o is not r]
+    cont = [o for o in others if o['oneway'] and o['nodes'][0] == nd and o['name'] == r['name']]
+    if not others or (len(others) == 1 and cont): continue
+    s = r['line'].length - 3.0
+    _place(r, s, -1, True, 'sign_noentry'); nsg['divieto'] += 1
+    if r['w'] >= 6: _place(r, s, 1, True, 'sign_noentry'); nsg['divieto'] += 1
+# limiti di velocità: limite di ogni via (dal dato OSM o dalle regole italiane); il cartello va dove il limite cambia
+def _spd(r):
+    v = r['tags'].get('maxspeed', '')
+    v = {'IT:urban': '50', 'IT:rural': '90', 'IT:motorway': '130', 'IT:trunk': '110'}.get(v, v)
+    try: v = int(float(v.split()[0]))
+    except Exception: v = None
+    if v is None:
+        hwt = r['tags'].get('highway')
+        v = 130 if hwt == 'motorway' else 40 if hwt == 'motorway_link' else 50 if r['urban'] else 70 if r['hw'] in ('trunk', 'primary', 'secondary') else 50
+    return v if v in SPEEDS else None
+for r in roads:
+    if r['bridge'] or 'prof' not in r or r['hw'] in ('service', 'track', 'living_street') or r['line'].length < 25: continue
+    v = _spd(r)
+    if v is None: continue
+    for start, back in ((True, False), (False, True)):
+        if back and r['oneway']: continue
+        nd = r['nodes'][0] if start else r['nodes'][-1]
+        prev = [o for o in _nds_end[nd] + _nds_start[nd] if o is not r and o['hw'] not in ('service', 'track')]
+        if not prev: continue
+        main = max(prev, key=lambda o: (o['name'] == r['name'], o['rank']))
+        if _spd(main) == v: continue
+        s = 6.0 if start else r['line'].length - 6.0
+        _place(r, s, -1 if back else 1, back, 'spd%d' % v); nsg['limite'] += 1
+for r in _mw:   # in autostrada il limite si ripete ogni ~1.5 km
+    v = _spd(r)
+    if v is None: continue
+    for s in np.arange(700, r['line'].length - 100, 1500.0): _place(r, float(s), 1, False, 'spd%d' % v, 1.6); nsg['limite'] += 1
+# attraversamenti pedonali: il cartello blu ai due lati, per chi arriva da ciascun verso
+for zx, zz, za, zw in ZEBRAS:
+    if zw < 5: continue
+    dx_, dz_ = math.sin(za), math.cos(za); o = zw / 2 + 0.9
+    for sg in (1, -1):   # verso di marcia (dx_, dz_)*sg: cartello alla sua destra, rivolto verso chi arriva
+        ddx, ddz = dx_ * sg, dz_ * sg
+        PROPS.append((zx - ddz * o - ddx * 1.2, zz + ddx * o - ddz * 1.2, math.atan2(-ddx, -ddz), PI['sign_crossing'])); nsg['pedonali'] += 1
+# paletti segnaletici (bianchi a punta nera) sulle strade fuori dai centri, ai due lati, dove non c'è il guardrail
+for r in roads:
+    if r['urban'] or r['hw'] in ('motorway', 'service', 'track', 'living_street') or r['bridge'] or r['under'] or 'prof' not in r: continue
+    if r['dirt'] or r['line'].length < 40: continue
+    ln = r['line']
+    for i, s in enumerate(np.arange(12, ln.length - 6, 25.0)):
+        k = min(r['n'] - 1, int(s / SAMP))
+        if r['near_j'][k]: continue
+        q = ln.interpolate(s); tx, tz = tangent(ln, s)
+        for side in (1, -1):
+            o = _hw2_at(r, s) + 0.9; x, z = q.x - tz * side * o, q.y + tx * side * o
+            if GR_T is not None and len(GR_T.query(Point(x, z).buffer(1.5), predicate='intersects')): continue
+            a = math.atan2(-tx * side, -tz * side)   # il catarifrangente guarda chi arriva lungo quel lato
+            PROPS.append((x, z, a, PI['delineator'])); nsg['paletti'] += 1
+log('segnaletica:', dict(nsg))
+# cartelli verdi di uscita: a 500 e 150 m prima di ogni svincolo, sul lato destro della carreggiata
+EXITS = []
+_mwx = [r for r in roads if r['tags'].get('highway') == 'motorway' and not r['under']]   # anche sui viadotti, per risalire la carreggiata
+_mw_end = collections.defaultdict(list)
+for r in _mwx: _mw_end[r['nodes'][-1]].append(r)
+_tun_t = STRtree([tu['line'] for tu in TUNNELS]) if TUNNELS else None
+for nid, (lo_, la_, tg) in N.items():
+    if not tg or tg.get('highway') != 'motorway_junction' or nid not in NP: continue
+    name = (tg.get('name') or '').strip()
+    if not name: continue
+    if name == 'A6': name = 'A6 Torino'
+    host = [r for r in _mwx if nid in r['nodes']]
+    if not host: continue
+    r = host[0]; s_at = r['line'].project(Point(NP[nid]))
+    for dist_ in (500.0, 150.0):
+        rr, s_ = r, s_at - dist_; guard = 0
+        while s_ < 0 and guard < 12:
+            prv = [o for o in _mw_end.get(rr['nodes'][0], [])]
+            if not prv: break
+            rr = prv[0]; s_ += rr['line'].length; guard += 1
+        if s_ < 0 or rr['bridge'] or 'prof' not in rr: continue
+        q = rr['line'].interpolate(s_); tx, tz = tangent(rr['line'], s_); o = _hw2_at(rr, s_) + 2.6
+        x, z = q.x - tz * o, q.y + tx * o
+        if _tun_t is not None and any(_tun_t.geometries[k].distance(Point(x, z)) < 20 for k in _tun_t.query(Point(x, z).buffer(20))): continue
+        EXITS.append((x, z, math.atan2(-tx, -tz), _y_at(rr, s_), name, '%d m' % dist_))
+log('cartelli di uscita', len(EXITS))
 # pensiline e tettoie: tetto leggero su 4 montanti
 CANOPY = []
 for p, pr in MANUF:
@@ -2070,7 +2256,7 @@ marg, _ = clearance(cc_)   # entrambi i cerchi d'urto dell'auto fuori dalla carr
 CARS = [c for k, c in enumerate(CARS) if min(marg[2 * k], marg[2 * k + 1]) >= 0.85 and not in_island(c[0], c[1], 1.2)]
 orl = on_rail([(c[0], c[1]) for c in CARS], 3.5); CARS = [c for c, o in zip(CARS, orl) if not o]
 # arredo: cartelli, semafori, lampioni sull'asse (nodi OSM) -> al bordo; il resto in carreggiata si toglie
-EDGE_OK = {PI[k] for k in ('lamp', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking', 'traffic_signals', 'meter', 'bus_stop', 'flagpole')}
+EDGE_OK = {PI[k] for k in ('delineator', *['spd%d' % v for v in SPEEDS], 'lamp', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking', 'traffic_signals', 'meter', 'bus_stop', 'flagpole')}
 marg, info = clearance([(q[0], q[1]) for q in PROPS])
 P2 = []
 for q, m, inf in zip(PROPS, marg, info):
@@ -2185,7 +2371,8 @@ for wq in WATER:
 for pq in PIERS:
     TILES[tile_of(pq[0].centroid.x, pq[0].centroid.y)]['piers'].append(pq)
 for wl in WALLS:
-    TILES[tile_of(*wl[2][0])]['walls'].append(wl)
+    TILES[tile_of(wl[2][0][0], wl[2][0][1])]['walls'].append(wl)
+for ex_ in EXITS: TILES[tile_of(ex_[0], ex_[1])].setdefault('ex', []).append(ex_)
 for sp_ in SPORTS: TILES[tile_of(sp_[1], sp_[2])]['sports'].append(sp_)
 for fu_ in FUEL: TILES[tile_of(fu_[0], fu_[1])]['fuel'].append(fu_)
 for tl_ in TOLL: TILES[tile_of(tl_[0], tl_[1])]['toll'].append(tl_)
@@ -2293,6 +2480,7 @@ for tj in range(NTZ):
             for t in tri_poly(pp): tri += [R1(v) for x, z in t for v in (x, z)]
             out['pi'].append([kind, [R1(v) for xz in list(pp.exterior.coords)[:-1] for v in xz], tri])
         out['wl'] = [[k, R1(h, 2), [R1(v) for xz in pts for v in xz], R1(w, 2)] + ([int(f_[0] or 0)] + [int(v) for v in f_[1:]] if f_ else []) for k, h, pts, w, *f_ in TD.get('walls', [])]
+        if TD.get('ex'): out['ex'] = [[R1(x), R1(z), R1(a, 2), R1(y), nm, sub] for x, z, a, y, nm, sub in TD['ex']]
         out['sp'] = [[k, R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), c, c2, n] for k, cx, cz, a, L, W, c, c2, n, ar in sorted(TD.get('sports', []), key=lambda q: -q[9])]
         if TD.get('toll'): out['tl'] = [[R1(t_[0]), R1(t_[1]), R1(t_[2], 4), R1(t_[3]), R1(t_[4]), t_[5], t_[6]] for t_ in TD['toll']]
         out['fu'] = [[R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), R1(y), c, c2, tx, [R1(v, 3) for q in isl for v in q], [R1(v) for v in tot] if tot else []]

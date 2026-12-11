@@ -164,8 +164,9 @@ const BREAKABLE = {
   3: ['topple', 0.15, 0.02, 0, 2.5], 4: ['topple', 0.15, 0.02, 0, 2.5], 5: ['topple', 0.15, 0.02, 0, 2.5], 6: ['topple', 0.15, 0.02, 0, 2.5],
   7: ['topple', 0.15, 0.02, 0, 2.5], 8: ['topple', 0.15, 0.02, 0, 2.5], 9: ['topple', 0.15, 0.02, 0, 2.5], 10: ['fly', 0.15, 0.02, 0.45, 0],
   12: ['topple', 0.2, 0.04, 0, 3.6], 16: ['fly', 0.6, 0.02, 0.5, 0], 17: ['fly', 0.8, 0.05, 0.6, 0], 18: ['fly', 0.4, 0.01, 1.1, 0],
-  21: ['topple', 0.15, 0.02, 0, 1.5], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8], 30: ['topple', 0.25, 0.06, 0, 8.2],
+  21: ['topple', 0.15, 0.02, 0, 1.5], 31: ['fly', 0.12, 0.01, 0.6, 0], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8], 30: ['topple', 0.25, 0.06, 0, 8.2],
 };
+for (let k = 32; k <= 42; k++) BREAKABLE[k] = ['topple', 0.15, 0.02, 0, 2.5];
 const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
 
 export class World {
@@ -751,6 +752,28 @@ export class World {
     const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
     const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
     for (const w of (d.wl || [])) {
+      if (w[0] === 9 || w[0] === 10) {   // guardrail (paletti + nastro a doppia onda) e New Jersey in cemento, alla quota della strada (x, z, y): bloccano
+        const k = w[0], p3 = w[2], n3 = p3.length / 3; let acc = 0;
+        for (let q = 0; q + 1 < n3; q++) {
+          const ax = p3[q * 3], az = p3[q * 3 + 1], ga = p3[q * 3 + 2], bx = p3[q * 3 + 3], bz = p3[q * 3 + 4], gb = p3[q * 3 + 5], L = Math.hypot(bx - ax, bz - az);
+          if (L < 0.05) continue;
+          if (k === 9) {
+            const ST = [0.62, 0.64, 0.66], STt = [0.75, 0.77, 0.79], PO = [0.45, 0.47, 0.49];
+            prism(ax, az, bx, bz, 0.06, ga + 0.42, ga + 0.58, gb + 0.42, gb + 0.58, ST, STt, false, false);
+            prism(ax, az, bx, bz, 0.05, ga + 0.58, ga + 0.74, gb + 0.58, gb + 0.74, STt, STt, false, false);
+            for (let s = (2 - (acc % 2)) % 2; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.06, Math.min(g, this.groundAt(x, z)) - 0.3, g + 0.7, PO); }
+            for (let s = (12 - (acc % 12)) % 12; s <= L; s += 12) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.065, g + 0.62, g + 0.7, [1, 0.62, 0.1]); }
+          } else {
+            const CO = [0.74, 0.73, 0.70], COt = [0.82, 0.81, 0.78];
+            prism(ax, az, bx, bz, 0.3, ga - 0.3, ga + 0.12, gb - 0.3, gb + 0.12, CO, CO, true, true);
+            prism(ax, az, bx, bz, 0.22, ga + 0.12, ga + 0.3, gb + 0.12, gb + 0.3, CO, CO, true, true);
+            prism(ax, az, bx, bz, 0.1, ga + 0.3, ga + 0.82, gb + 0.3, gb + 0.82, CO, COt, true, true);
+          }
+          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
+          acc += L;
+        }
+        continue;
+      }
       const [k, h, pts] = w, wd = w[3] || 0.3, n = pts.length / 2;
       const hv = ((pts[0] * 3.1 + pts[1] * 1.7) % 1 + 1) % 1, v = 0.9 + hv * 0.18;
       const stucco = shade(STUCCO[Math.floor(hv * 5) % 5], v), cap = shade(stucco, 1.1), hedge = shade(HEDGE, 0.85 + hv * 0.3), htop = shade(hedge, 1.15);
@@ -877,6 +900,22 @@ export class World {
 
   // distributori: pensilina con fascia della marca, isole con colonnine, totem; testo disegnato su canvas
   buildFuel(t, d, quad, prism, post, group) {
+    // cartelli verdi di uscita dell'autostrada: pannello su due pali, nome dello svincolo e distanza
+    for (const [ex, ez, ea, ey, name, sub] of (d.ex || [])) {
+      const nx = Math.sin(ea), nz = Math.cos(ea), rx = Math.cos(ea), rz = -Math.sin(ea), W = 4.6, H = 2.5, y0 = ey + 2.8;
+      const GREEN = [0.06, 0.36, 0.16], GREY = [0.55, 0.56, 0.58];
+      prism(ex - rx * W / 2 - nx * 0.06, ez - rz * W / 2 - nz * 0.06, ex + rx * W / 2 - nx * 0.06, ez + rz * W / 2 - nz * 0.06, 0.05, y0, y0 + H, y0, y0 + H, GREY, GREY, true, true);
+      for (const s of [-1.7, 1.7]) { const px = ex + rx * s - nx * 0.2, pz = ez + rz * s - nz * 0.2; post(px, pz, 0.09, Math.min(ey, this.groundAt(px, pz)) - 0.3, y0 + H - 0.1, GREY); t.coll.push({ c: [px, pz, 0.25] }); }
+      const panel = (tex, u0, u1, v0, v1, off = 0.03) => {
+        const P_ = (u, v) => [ex + rx * u + nx * off, y0 + v, ez + rz * u + nz * off];
+        const pts = [...P_(u0, v0), ...P_(u1, v0), ...P_(u1, v1), ...P_(u0, v0), ...P_(u1, v1), ...P_(u0, v1)];
+        const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals();
+        group.add(new THREE.Mesh(gq, tex.mat));
+      };
+      const bg = this._signTex(' ', 0x0f6b2e, 0xffffff); panel(bg, -W / 2, W / 2, 0, H, 0.0);
+      const t1 = this._signTex(name, 0x0f6b2e, 0xffffff), w1 = Math.min(W - 0.4, 1.0 * t1.asp); panel(t1, -w1 / 2, w1 / 2, 1.15, 2.15);
+      const t2 = this._signTex('USCITA ' + sub, 0x0f6b2e, 0xffffff), w2 = Math.min(W - 0.6, 0.62 * t2.asp); panel(t2, -w2 / 2, w2 / 2, 0.3, 0.92);
+    }
     for (const f of (d.fu || [])) {
       const [cx, cz, a, L, W, y, c1, c2, txt, isl, tot] = f;
       const ux = Math.sin(a), uz = Math.cos(a), vx = Math.cos(a), vz = -Math.sin(a);
