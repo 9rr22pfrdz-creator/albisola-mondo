@@ -2,7 +2,7 @@
 // (in media una ogni 25-30 m di strada), tenendo la destra, rallentando dietro ad altre auto o al giocatore.
 // Se le urti volano via come le auto in sosta e poi spariscono; nuove auto compaiono lontano, fuori vista.
 import * as THREE from 'three';
-import { parkedCarGeos } from './models.js?v=gt15';
+import { parkedCarGeos } from './models.js?v=gt16';
 
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
 const CAP = 40;                 // auto al massimo

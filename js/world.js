@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt15';
+import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt16';
 
-const V = 'gt15';
+const V = 'gt16';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -768,6 +768,17 @@ export class World {
             for (let s = (1.3 - (acc % 1.3)) % 1.3; s < L - 0.2; s += 1.3) {
               const s1 = Math.min(L, s + 0.75), x0 = ax + (bx - ax) * s / L, z0 = az + (bz - az) * s / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
               prism(x0, z0, x1, z1, 0.25, wd + 0.45, wd + h, wd + 0.45, wd + h, c1, c2, true, true);
+            }
+            acc += L; continue;
+          }
+          if (k === 8) {   // muraglione di fortezza: scarpa larga in basso, cortina fino alla quota wd, blocca
+            const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz);
+            if (wd - Math.max(ga, gb) > 1) {
+              const mc = new THREE.Color(w[5] || 0x8f5f42).convertSRGBToLinear(), c1 = [mc.r, mc.g, mc.b], c0 = shade(c1, 0.85), c2 = shade(c1, 1.1);
+              const ma = ga + (wd - ga) * 0.35, mb = gb + (wd - gb) * 0.35;
+              prism(ax, az, bx, bz, 1.5, ga - 0.5, ma, gb - 0.5, mb, c0, c0, true, true);
+              prism(ax, az, bx, bz, 0.9, ma - 0.2, wd, mb - 0.2, wd, c1, c2, true, true);
+              t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
             }
             acc += L; continue;
           }

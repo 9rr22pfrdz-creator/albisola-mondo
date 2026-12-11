@@ -1016,7 +1016,7 @@ for b in BLD:
 
 # monumenti segnalati in gioco: Torretta (Torre Leon Pancaldo) più alta e merlata; Fortezza del Priamar in mattoni bruni, merlata
 LANDMARK_B = []
-_pri = [po for tg, po in RELPOLY if tg.get('name') == 'Fortezza del Priamar']
+_pri = [Polygon(g.exterior) for tg, po in RELPOLY if tg.get('name') == 'Fortezza del Priamar' for g in (po.geoms if po.geom_type == 'MultiPolygon' else [po])]   # col pieno: i palazzi sono i buchi del multipoligono
 _tor = poly_of_way(91675869) if 91675869 in WAYS else None
 for b in BLD:
     P = b['P']; key = b['id']
@@ -1802,6 +1802,15 @@ for pts_, gaps_ in HEDGE_FIX:
         for q in free_parts(pc, gap=0.2): WALLS.append((2, 1.25, list(q.coords), 0.9)); nfix += 1
     # le siepi "a pezzi" dagli indizi delle foto lungo quel lato non servono più
     PROPS = [pr for pr in PROPS if not (pr[3] == PI['hedge'] and LineString(pts_).distance(Point(pr[0], pr[1])) < 5)]
+for po in _pri:   # Priamar: muraglione di mattoni lungo il perimetro, sommità merlata, varchi dove entrano le strade
+    x0_, z0_, x1_, z1_ = po.bounds
+    gxs, gzs = np.meshgrid(np.arange(x0_, x1_, 4.0), np.arange(z0_, z1_, 4.0))
+    ins = shapely.contains_xy(po.buffer(-6), gxs, gzs)
+    if ins.sum() < 4: continue
+    top_ = float(np.percentile(Hat(gxs[ins], gzs[ins]), 85)) + 1.2
+    for pc in free_parts(LineString(po.exterior.coords).simplify(0.5), gap=0.8):
+        WALLS.append((8, 0.0, list(pc.coords), top_, 1, hexi('#8f5f42'))); WALLS.append((7, 0.85, list(pc.coords), top_, 0, hexi('#8f5f42')))
+    log('Priamar: muraglione a quota', round(top_, 1))
 for b in [b_ for b_ in LANDMARK_B if b_['kind'] in ('torre', 'fortezza')]:   # merlatura: parapetto e merli sul bordo del tetto (tipo 7, quota assoluta nel 4° campo)
     pp_ = b['P'].simplify(0.3, preserve_topology=True)
     if pp_.geom_type == 'Polygon' and pp_.exterior.length > 6: WALLS.append((7, 0.85, list(pp_.exterior.coords), b['eave'], 0, b['col']))
