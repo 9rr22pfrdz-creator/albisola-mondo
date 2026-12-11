@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt7';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt7';
-import { CarAudio } from './audio.js?v=gt7';
-import { playerCar } from './models.js?v=gt7';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt8';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt8';
+import { CarAudio } from './audio.js?v=gt8';
+import { playerCar } from './models.js?v=gt8';
 
-const V = 'gt7';
+const V = 'gt8';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -153,7 +153,7 @@ const hero = { x: 0, z: 0, y: 0, a: 0, v: 0, ph: 0 };
 
 // ---------------- stato di gioco
 const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, started: false, horn: false };
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookOff = new THREE.Vector3(0, 1, 0);
 { const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 8, car.y + 3.5, car.z - fz * 8); camLook.set(car.x, car.y + 1, car.z); }
 
 // ---------------- input
@@ -423,8 +423,12 @@ function updateCamera(dt) {
     if (car.u < -1) a += 0;   // in retro la camera resta dietro
     const fx = Math.sin(a), fz = Math.cos(a);
     if (ST.cam === 0 || ST.cam === 1) {
-      const d = (ST.cam === 0 ? 6.4 : 10.5) + Math.min(sp, 50) * 0.035, hgt = (ST.cam === 0 ? 2.3 : 4.6) + ST.camPitch * 4;
-      tx = car.x - fx * d; tz = car.z - fz * d; ty = car.y + hgt; lx = car.x + fx * 2; ly = car.y + 1.1; lz = car.z + fz * 2; rate = ST.cam === 0 ? 9 : 6;
+      // camera da gioco di corse anni '90: vicina, bassa, auto grande in basso al centro.
+      // con la velocità si allontana solo un poco (max +0.8 m / +1.3 m)
+      const near = ST.cam === 0, pull = Math.min(Math.max(car.u, 0), 55) / 55;
+      const d = (near ? 5.3 : 7.8) + pull * (near ? 0.8 : 1.3), hgt = (near ? 1.85 : 2.9) + ST.camPitch * 4;
+      tx = car.x - fx * d; tz = car.z - fz * d; ty = car.y + hgt;
+      lx = car.x + fx * 4; ly = car.y + (near ? 0.8 : 0.9); lz = car.z + fz * 4; rate = near ? 7 : 6;
     } else if (ST.cam === 2) {
       tx = car.x + fx * 0.6; tz = car.z + fz * 0.6; ty = car.y + 1.32; lx = car.x + fx * 20; ly = car.y + 1.1 + Math.tan(car.pitch) * 20; lz = car.z + fz * 20; rate = 40;
     } else {
@@ -436,13 +440,24 @@ function updateCamera(dt) {
     }
   }
   const s = 1 - Math.exp(-rate * dt);
-  camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s;
+  if (ST.mode === 'car' && ST.cam !== 2) {
+    // smorza la posizione RELATIVA all'auto: niente ritardo che cresce con la velocità,
+    // resta solo l'effetto di rotazione in curva e un minimo di elasticità
+    const ox = camPos.x - car.x, oz = camPos.z - car.z;
+    let nx = ox + (tx - car.x - ox) * s, nz = oz + (tz - car.z - oz) * s;
+    const dmax = Math.hypot(tx - car.x, tz - car.z) + 0.6, dn = Math.hypot(nx, nz);
+    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; }
+    camPos.x = car.x + nx; camPos.z = car.z + nz; camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);
+  } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
   const gmin = world.surfaceAt(camPos.x, camPos.z, camPos.y) + 0.6; if (camPos.y < gmin) camPos.y = gmin;
-  camLook.x += (lx - camLook.x) * Math.min(1, s * 2); camLook.y += (ly - camLook.y) * Math.min(1, s * 2); camLook.z += (lz - camLook.z) * Math.min(1, s * 2);
+  { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
+    const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero;
+    lookOff.x += (lx - b.x - lookOff.x) * k; lookOff.y += (ly - b.y - lookOff.y) * k; lookOff.z += (lz - b.z - lookOff.z) * k;
+    camLook.set(b.x + lookOff.x, b.y + lookOff.y, b.z + lookOff.z); }
   if (ST.cam === 2 && ST.mode === 'car') { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (window.__dbgCam) { const d = window.__dbgCam; camera.position.set(d[0], d[1], d[2]); camera.lookAt(d[3], d[4], d[5]); }
-  const fov = ST.mode === 'car' ? 58 + Math.min(car.speed, 60) * 0.28 : 60;
+  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60;   // max +7° con la velocità
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 
