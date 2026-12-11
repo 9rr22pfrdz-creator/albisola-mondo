@@ -5,7 +5,8 @@ Tutta Albisola Superiore e Albissola Marina da guidare nel browser, in stile rac
 **Gioca:** https://9rr22pfrdz-creator.github.io/albisola-mondo/
 
 ## Comandi
-- **iPhone/iPad:** ◀ ▶ a sinistra per sterzare (o sterzo a inclinazione dal menu ☰), a destra GAS, FRENO e FRENO A MANO. Tieni premuto il freno da fermo per la retromarcia. In alto: ☰ menu e luoghi, 🎥 camera, ↺ rimetti in strada, 🚶 scendi a piedi.
+- **iPhone/iPad:** a sinistra lo slider dello sterzo (appoggia il pollice e scorri), a destra due zone grandi: FRENO e GAS. Col dito puoi passare dall'una all'altra. In mezzo c'è il FRENO A MANO. Con lo sterzo a inclinazione (menu ☰) il FRENO va a sinistra e il GAS a destra. Tieni premuto il freno da fermo per la retromarcia. In alto: ☰ menu e luoghi, 🎥 camera, ↺ rimetti in strada, 🚶 scendi a piedi.
+- **Urti:** auto in sosta, cartelli, pali, lampioni, panchine, ombrelloni e alberi vengono sbalzati via e si continua a guidare; solo i muri fermano (e di striscio si scivola lungo il muro).
 - **Computer:** frecce o WASD, Spazio freno a mano, E/Q marcia su/giù (cambio manuale, dal menu), C camera, R rimetti in strada, F a piedi, H clacson, M minimappa, Esc menu. Funziona anche con un gamepad.
 
 ## Come è fatto

@@ -101,6 +101,7 @@ DRIVE_W = dict(motorway=10.0, motorway_link=6.0, trunk=8.0, trunk_link=6.0, prim
                tertiary=6.5, tertiary_link=5.5, unclassified=5.0, residential=5.5, living_street=4.5, service=3.6, track=3.0, road=5.0)
 RANK = dict(motorway=10, trunk=9, primary=8, secondary=7, tertiary=6, unclassified=5, residential=5, living_street=4, service=3, track=2, road=4)
 roads, walks, rails = [], [], []
+ISLANDS = []   # isole delle rotonde: (cx, cz, raggio, nome via)
 for w, (nds, tg) in WAYS.items():
     hw = tg.get('highway'); c = wcoords(w)
     if len(c) < 2: continue
@@ -114,9 +115,19 @@ for w, (nds, tg) in WAYS.items():
         lanes = num(tg.get('lanes'))
         if lanes and lanes >= 2 and hw not in ('service', 'track'): wd = max(wd, lanes * 3.0)
         if num(tg.get('width')): wd = min(18, max(2.5, num(tg['width'])))
+        # anelli chiusi piccoli = rotonde: in OSM l'anello è spesso disegnato troppo stretto, lo allargo per far posto all'isola
+        ring = nds[0] == nds[-1] and len(c) >= 6
+        if ring:
+            rcx = sum(q[0] for q in c[:-1]) / (len(c) - 1); rcz = sum(q[1] for q in c[:-1]) / (len(c) - 1)
+            rr = sum(math.hypot(q[0] - rcx, q[1] - rcz) for q in c[:-1]) / (len(c) - 1)
+            if rr < 15:
+                ri = max(3.0, rr - wd / 2 - 0.3); R2 = max(rr, ri + wd / 2 + 0.3)
+                if R2 > rr: c = [(rcx + (q[0] - rcx) * R2 / rr, rcz + (q[1] - rcz) * R2 / rr) for q in c]
+                ISLANDS.append((rcx, rcz, ri, tg.get('name') or ''))
+            else: ring = False
         dirt = hw == 'track' and tg.get('surface') not in ('asphalt', 'paved', 'concrete') or tg.get('surface') in ('unpaved', 'gravel', 'dirt', 'ground', 'compacted', 'grass', 'fine_gravel')
         roads.append(dict(id=w, nodes=nds, name=tg.get('name') or tg.get('ref') or '', hw=base, rank=RANK.get(base, 3), w=wd,
-                          oneway=tg.get('oneway') in ('yes', '1', 'true') or tg.get('junction') == 'roundabout' or base == 'motorway',
+                          oneway=tg.get('oneway') in ('yes', '1', 'true') or tg.get('junction') == 'roundabout' or ring or base == 'motorway',
                           bridge=bridge, dirt=bool(dirt), tags=tg, line=LineString(c)))
     elif hw in ('pedestrian', 'footway', 'path', 'steps', 'cycleway', 'bridleway', 'corridor', 'platform') or (hw in DRIVE_W and tg.get('area') == 'yes'):
         if tunnel or tg.get('indoor') == 'yes' or hw == 'corridor': continue
@@ -390,7 +401,14 @@ for tg, p, w in AREAS:
     elif le in ('park', 'garden', 'pitch', 'playground', 'dog_park', 'golf_course') or lu in ('grass', 'meadow', 'village_green', 'recreation_ground') or am == 'grave_yard':
         if le == 'pitch' and tg.get('surface') in ('asphalt', 'concrete', 'paving_stones', 'tartan', 'clay'): PAVE.append(p)
         else: GREEN.append(p)
-log('poligoni', len(ASPH), len(PAVE), len(GREEN), len(DIRT))
+# isole delle rotonde: prato con cordolo al posto dell'asfalto
+for cx, cz, ri, nm in ISLANDS:
+    disc = Point(cx, cz).buffer(ri, quad_segs=8); inner = Point(cx, cz).buffer(ri - 0.4, quad_segs=8)
+    for L_ in (ASPH, PAVE, DIRT):
+        for i_, g in enumerate(L_):
+            if g.intersects(disc): L_[i_] = g.difference(disc)
+    PAVE.append(disc.difference(inner)); GREEN.append(inner)
+log('poligoni', len(ASPH), len(PAVE), len(GREEN), len(DIRT), 'rotonde', len(ISLANDS))
 
 # ------------------------------------------------------------------ copertura del suolo (griglia 2.5 m) per il colore di base
 log('copertura suolo')
@@ -742,6 +760,19 @@ for k_, (lo_, la_, tg) in N.items():
         elif lt == 'needleleaved': t = 'pine'
         TREES.append((x, z, TREE_T[t], 0.8 + hr(k_, 'ts') * 0.5))
 for x, z, kind in HINT_TREES: TREES.append((x, z, TREE_T.get(kind, 0), 0.85 + hr(x, z) * 0.4))
+def in_island(x, z, m=0.0):
+    return any(math.hypot(x - cx, z - cz) < ri + m for cx, cz, ri, _ in ISLANDS)
+TREES = [t for t in TREES if not in_island(t[0], t[1], 0.2)]
+for cx, cz, ri, nm in ISLANDS:
+    if 'Conradi' in nm:   # rotonde di Via dei Conradi: alberi in mezzo (segnalato da chi ci abita)
+        n = 3 if ri >= 2.8 else 1
+        for k in range(n):
+            a = k * 2.094 + 0.5; d = ri * 0.45 if n > 1 else 0
+            TREES.append((cx + math.cos(a) * d, cz + math.sin(a) * d, 0 if k % 2 == 0 else 4, 0.62 + 0.1 * k))
+    else:                  # altre rotonde: aiuola con arbusti e oleandri
+        for k in range(max(2, int(ri * 1.3))):
+            a = k * 2.4 + hr(cx, k) * 0.6; d = ri * (0.25 + 0.4 * hr(cz, k))
+            TREES.append((cx + math.cos(a) * d, cz + math.sin(a) * d, 7 if k % 2 else 5, 0.8 + 0.3 * hr(k, cx)))
 for w, (nds, tg) in WAYS.items():
     if tg.get('natural') == 'tree_row':
         ln = LineString(wcoords(w)); n = int(ln.length / 8)
@@ -957,6 +988,8 @@ for c in CARS: TILES[tile_of(c[0], c[1])]['cars'].append(c)
 for p in PROPS: TILES[tile_of(p[0], p[1])]['props'].append(p)
 for u in UMB: TILES[tile_of(u[0], u[1])]['umb'].append(u)
 for z_ in ZEBRAS: TILES[tile_of(z_[0], z_[1])]['zeb'].append(z_)
+CARS = [c for c in CARS if not in_island(c[0], c[1], 1.2)]
+PROPS = [q for q in PROPS if not in_island(q[0], q[1], 0.3)]
 for d in DECALS:
     pts = d[4]
     if len(pts) < 2: continue

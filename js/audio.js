@@ -60,6 +60,16 @@ export class CarAudio {
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500;
     const g2 = c.createGain(); g2.gain.setValueAtTime(0.5 * lvl, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.3);
   }
+  smash(v, mass) {   // urto contro un oggetto abbattibile: colpo sordo + lamiera/metallo
+    const c = this.ctx; if (!c) return; const t = c.currentTime; const lvl = Math.min(1, 0.35 + v / 25);
+    this.thud(v * (mass > 0.1 ? 1 : 0.5));
+    for (const [fr, d] of [[mass > 0.1 ? 420 : 900, 0.35], [mass > 0.1 ? 1130 : 2350, 0.22], [mass > 0.1 ? 1870 : 3700, 0.15]]) {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(fr * (0.9 + Math.random() * 0.2), t);
+      const g = c.createGain(); g.gain.setValueAtTime(0.18 * lvl, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.05);
+    }
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = mass > 0.1 ? 900 : 2600; f.Q.value = 0.8;
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.6 * lvl, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + (mass > 0.1 ? 0.6 : 0.3)); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.7);
+  }
   shiftSound(up) {
     const c = this.ctx; if (!c) return; const t = c.currentTime;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = up ? 2400 : 1600; f.Q.value = 2;

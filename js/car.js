@@ -5,7 +5,7 @@ export const CAR_SPEC = {
   m: 1280, Iz: 1750, a: 1.25, b: 1.35, h: 0.5, r: 0.33,
   idle: 900, redline: 7200, limiter: 7400,
   gears: [3.45, 2.15, 1.55, 1.2, 0.98, 0.82], rev: 3.3, final: 4.05,
-  brake: 14500, hand: 5200, mu: 1.12, B: 9.5, drag: 0.5, roll: 190,
+  brake: 15500, hand: 5200, mu: 1.38, B: 8.5, drag: 0.5, roll: 190,
   shiftTime: 0.16,
 };
 function torque(rpm) {   // Nm, 4 cilindri turbo "sportivo"
@@ -85,6 +85,7 @@ export class Car {
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
     Te -= (1 - thr) * (12 + this.rpm * 0.0075);       // freno motore
     let Fdrive = 0;
+    if (this.assist && Math.abs(this.u) > 1) { const beta = Math.abs(Math.atan2(this.v, Math.abs(this.u))); Te *= clamp(1 - (beta - 0.12) * 4, 0.25, 1); }
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
     // --- cambio automatico
     if (this.auto && this.gear > 0 && this.shiftT <= 0) {
@@ -115,13 +116,13 @@ export class Car {
     if (Math.abs(u) > 1.0) {
       const af = Math.atan2(v + S.a * r, Math.abs(u)) - this.steer * Math.sign(u);
       const ar = Math.atan2(v - S.b * r, Math.abs(u));
-      const tire = (alpha, Fz, grip) => -grip * Fz * Math.sin(1.45 * Math.atan(S.B * alpha));
+      const tire = (alpha, Fz, grip) => -grip * Fz * Math.sin(1.2 * Math.atan(S.B * alpha));   // curva morbida: oltre il limite scivola senza crollare
       const handGrip = this.hand ? 0.42 : 1;
       // aderenza posteriore ridotta se c'è pattinamento (cerchio di aderenza)
       const FxR = Fdrive;
-      const lim = mu * Fzr; const used = Math.min(0.95, Math.abs(FxR) / (lim + 1));
+      const lim = mu * Fzr; const used = Math.min(this.assist ? 0.4 : 0.9, Math.abs(FxR) / (lim + 1));
       Fyf = tire(af, Fzf, mu);
-      Fyr = tire(ar, Fzr, mu * handGrip * Math.sqrt(1 - used * used));
+      Fyr = tire(ar, Fzr, mu * 1.08 * handGrip * Math.sqrt(1 - used * used));
       this.slipF = Math.abs(af); this.slipR = Math.abs(ar);
     } else { this.slipF = this.slipR = 0; }
     // forza di trazione limitata dall'aderenza (controllo trazione se assistenze attive)
@@ -147,9 +148,13 @@ export class Car {
     if (Math.abs(u) > 1.0 && onGround) {
       const dv = (Fyf * Math.cos(this.steer) + Fyr) / S.m - u * r;
       let dr = (S.a * Fyf * Math.cos(this.steer) - S.b * Fyr) / S.Iz;
-      if (this.assist && !this.hand) dr -= r * 1.2 * Math.min(1, Math.abs(u) / 15) * (Math.abs(v) > 1.5 ? 1 : 0.3);   // controllo stabilità
+      if (this.assist && !this.hand) {   // controllo stabilità: riporta l'imbardata verso quella "di traiettoria"
+        const rMax = mu * G / Math.max(3, Math.abs(u));
+        const rT = clamp(u * Math.tan(this.steer) / L, -rMax, rMax);
+        if (Math.abs(r) > Math.abs(rT) || Math.sign(r) !== Math.sign(rT)) dr += (rT - r) * 5.5;
+      }
       this.u += du * dt; this.v += dv * dt; this.r += dr * dt;
-      this.v *= 1 - Math.min(1, dt * 0.6);
+      this.v *= 1 - Math.min(1, dt * (this.assist && !this.hand ? 1.6 : 0.6));
     } else {
       // bassa velocità: modello cinematico
       this.u += du * dt;
@@ -200,6 +205,15 @@ export class Car {
         } else if (c.c) {
           const dx = cx - c.c[0], dz = cz - c.c[1], d = Math.hypot(dx, dz), m = rad + c.c[2];
           if (d >= m || d < 1e-4) continue; nx = dx / d; nz = dz / d; pen = m - d;
+          if (c.b) {   // oggetto abbattibile: l'auto è un blocco indistruttibile, lo sbalza via e prosegue
+            if (c.b.dead) continue;
+            const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw);
+            const vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
+            this.w.smash(c.b, vx, vz);
+            const k = 1 - c.b.mass; this.u *= k; this.v *= k;
+            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.b.mass });
+            continue;
+          }
         } else if (c.seg) {
           if (Math.abs(c.y - this.y) > 2.5) continue;
           const s = c.seg; const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1; let t = ((cx - s[0]) * dx + (cz - s[1]) * dz) / L2; t = clamp(t, 0, 1);
@@ -213,10 +227,17 @@ export class Car {
         let vx = fxw * this.u + rxw * this.v, vz = fzw * this.u + rzw * this.v;
         const vn = vx * nx + vz * nz;
         if (vn < 0) {
-          const e = 0.25; vx -= (1 + e) * vn * nx; vz -= (1 + e) * vn * nz;
-          vx *= 0.9; vz *= 0.9;
+          // muro: toglie la componente contro il muro (poco rimbalzo) e lascia scorrere quella lungo il muro
+          const e = 0.15; vx -= (1 + e) * vn * nx; vz -= (1 + e) * vn * nz;
+          const keep = 1 - Math.min(0.25, -vn * 0.02); vx *= keep; vz *= keep;
           this.u = vx * fxw + vz * fzw; this.v = vx * rxw + vz * rzw;
-          this.r += (o * (nx * rzw - nz * rxw)) * vn * 0.06;
+          this.r += (o * (nx * rzw - nz * rxw)) * vn * 0.03;
+          // arcade: il muso si gira lungo il muro così si riparte strisciando invece di restare piantati
+          const sp2 = Math.hypot(vx, vz);
+          if (sp2 > 2 && this.u > 0) {
+            let dyaw = Math.atan2(vx, vz) - this.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+            if (Math.abs(dyaw) < 1.4) this.yaw += dyaw * Math.min(0.6, -vn * 0.08);
+          }
           hit = Math.max(hit, -vn);
         }
       }

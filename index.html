@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt1">
+<link rel="manifest" href="manifest.webmanifest?v=gt2">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt1">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt1"}}</script>
+<link rel="stylesheet" href="app.css?v=gt2">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt2"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -35,23 +35,20 @@
 </div>
 
 <div id="touch">
-  <div id="steer"><button id="sL">◀</button><button id="sR">▶</button></div>
+  <div id="steerZone"><div id="track"><i></i><div id="tknob"></div></div></div>
   <div id="joy" class="hide"><div id="knob"></div></div>
-  <div id="pedals">
-    <div id="gears" class="hide"><button id="gUp">+</button><button id="gDn">−</button></div>
-    <button id="hand">FRENO<br>A MANO</button>
-    <button id="brake">FRENO</button>
-    <button id="gas">GAS</button>
-  </div>
+  <div id="brakeZ" class="pz"><span>FRENO</span></div>
+  <div id="gasZ" class="pz"><span>GAS</span></div>
+  <button id="hand">FRENO<br>A MANO</button>
+  <div id="gears" class="hide"><button id="gUp">+</button><button id="gDn">−</button></div>
 </div>
-
 <div id="menu" class="hide">
   <div class="panel">
     <div class="head"><b>Albisola GT</b><button id="mClose">✕</button></div>
     <h4>Vai a…</h4>
     <div id="places"></div>
     <h4>Comandi</h4>
-    <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="buttons">Pulsanti</option><option value="tilt">Inclinazione</option></select></div>
+    <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
     <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
     <div class="row"><span>Aiuti alla guida</span><select id="optAssist"><option value="on">Attivi</option><option value="off">Disattivati</option></select></div>
     <div class="row"><span>Volume</span><input id="optVol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
@@ -61,6 +58,6 @@
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt1"></script>
+<script type="module" src="js/main.js?v=gt2"></script>
 </body>
 </html>

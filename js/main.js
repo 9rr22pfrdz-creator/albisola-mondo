@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt1';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt1';
-import { CarAudio } from './audio.js?v=gt1';
-import { playerCar } from './models.js?v=gt1';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt2';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt2';
+import { CarAudio } from './audio.js?v=gt2';
+import { playerCar } from './models.js?v=gt2';
 
-const V = 'gt1';
+const V = 'gt2';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -14,7 +14,7 @@ const status = (t, p) => { $('#loadmsg').textContent = t; if (p !== undefined) $
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- impostazioni (salvate)
-const OPT = Object.assign({ steer: 'buttons', gear: 'auto', assist: 'on', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
+const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
@@ -159,7 +159,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 // ---------------- input
 const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false };
-const touch = { gas: 0, brake: 0, left: 0, right: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0 };
+const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0 };
 addEventListener('keydown', (e) => {
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   K[e.code] = true;
@@ -181,7 +181,33 @@ function holdBtn(el, key, val = 1) {
   el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
 }
-holdBtn($('#gas'), 'gas'); holdBtn($('#brake'), 'brake'); holdBtn($('#sL'), 'left'); holdBtn($('#sR'), 'right'); holdBtn($('#hand'), 'hand');
+holdBtn($('#hand'), 'hand');
+// pedali: zone grandi, più dita insieme; scivolando col dito da FRENO a GAS (o viceversa) cambia pedale
+{
+  const zones = [[$('#gasZ'), 'gas'], [$('#brakeZ'), 'brake']]; const fingers = new Map();
+  const which = (x, y) => { for (const [el, k] of zones) { const r = el.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom) return k; } return null; };
+  const sync = () => { touch.gas = touch.brake = 0; for (const k of fingers.values()) if (k) touch[k] = 1; for (const [el, k] of zones) el.classList.toggle('on', !!touch[k]); };
+  const start = (e) => { e.preventDefault(); for (const t of e.changedTouches) fingers.set(t.identifier, which(t.clientX, t.clientY)); sync(); };
+  const move = (e) => { let ch = false; for (const t of e.changedTouches) if (fingers.has(t.identifier)) { const k = which(t.clientX, t.clientY); if (k) { fingers.set(t.identifier, k); ch = true; } } if (ch) { e.preventDefault(); sync(); } };
+  const end = (e) => { for (const t of e.changedTouches) fingers.delete(t.identifier); sync(); };
+  for (const [el, k] of zones) {
+    el.addEventListener('touchstart', start, { passive: false }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
+    el.addEventListener('mousedown', (e) => { touch[k] = 1; el.classList.add('on'); }); el.addEventListener('mouseup', () => { touch[k] = 0; el.classList.remove('on'); }); el.addEventListener('mouseleave', () => { touch[k] = 0; el.classList.remove('on'); });
+  }
+}
+// slider dello sterzo: il punto dove appoggi il dito diventa il centro, scorri a sinistra/destra
+{
+  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0;
+  const half = () => Math.max(60, track.clientWidth / 2 - 24);
+  const set = (x) => { const d = clamp((x - x0) / half(), -1, 1); touch.slide = d; kn.style.transform = `translateX(${d * half()}px)`; };
+  const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
+    track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
+    const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
+  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; set(t.clientX); }, { passive: false });
+  zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX); }, { passive: false });
+  const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
+  zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
+}
 const tapBtn = (id, fn) => { const el = $(id); el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
 tapBtn('#gUp', () => car.shift(1)); tapBtn('#gDn', () => car.shift(-1));
 tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
@@ -213,7 +239,7 @@ async function enableTilt() {
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') throw new Error('no'); }
     addEventListener('deviceorientation', onTilt); tiltOK = true; document.body.classList.add('tilt');
-  } catch (e) { OPT.steer = 'buttons'; saveOpt(); $('#optSteer').value = 'buttons'; flash('Inclinazione non disponibile: uso i pulsanti'); }
+  } catch (e) { OPT.steer = 'slider'; saveOpt(); $('#optSteer').value = 'slider'; document.body.classList.remove('tilt'); flash('Inclinazione non disponibile: uso lo slider'); }
 }
 // gamepad
 function readPad() {
@@ -229,7 +255,7 @@ function readInput(dt) {
   let hand = K.Space ? 1 : 0, analog = false;
   thr = Math.max(thr, touch.gas); brk = Math.max(brk, touch.brake); hand = Math.max(hand, touch.hand);
   if (OPT.steer === 'tilt' && tiltOK && isTouch) { st = touch.tilt; analog = true; }
-  else st += touch.right - touch.left;
+  else if (touch.slide) { st = Math.sign(touch.slide) * Math.pow(Math.abs(touch.slide), 1.25); analog = true; }   // un po' più fine al centro
   const pad = readPad();
   if (pad) {
     thr = Math.max(thr, pad.thr); brk = Math.max(brk, pad.brk); if (pad.steer) { st = pad.steer; analog = true; } hand = Math.max(hand, pad.hand);
@@ -273,6 +299,7 @@ function toggleMenu(force) { const m = $('#menu'); const show = force !== undefi
 $('#mClose').addEventListener('click', () => toggleMenu(false));
 $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggleMenu(false); });
 for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
+if (OPT.steer !== 'tilt') OPT.steer = 'slider';
 $('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
@@ -287,7 +314,7 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
 }
-$('#startHelp').textContent = isTouch ? 'A sinistra sterzi, a destra gas e freno (tieni premuto il freno da fermo per la retromarcia). Menu ☰ per i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
+$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra FRENO e GAS (tieni premuto il freno da fermo per la retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti
@@ -400,7 +427,7 @@ function updateFoot(dt) {
 }
 
 // ---------------- ciclo
-let last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT = 0, miniT = 0;
+let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT = 0, miniT = 0;
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
@@ -413,7 +440,8 @@ function frame(now) {
     if (ST.mode === 'car') {
       car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
-    for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); }
+    for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash' && smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } }
+    smashCD -= dt; world.updateDebris(dt);
     car.events.length = 0;
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, true);
   }

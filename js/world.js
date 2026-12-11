@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt1';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt2';
 
-const V = 'gt1';
+const V = 'gt2';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -156,13 +156,23 @@ const srgb2lin = (x) => Math.pow(x, 2.2);
 const cl = (v) => c3(v).map(srgb2lin);
 
 // ---------------------------------------------------------------- mondo
+// oggetti abbattibili: tipo di arredo -> [modo, raggio urto, rallentamento dell'auto, metà altezza, lunghezza]
+const BREAKABLE = {
+  0: ['topple', 0.2, 0.05, 0, 6.5], 1: ['fly', 0.8, 0.04, 0.4, 0], 2: ['fly', 0.3, 0.02, 0.4, 0],
+  3: ['topple', 0.15, 0.02, 0, 2.5], 4: ['topple', 0.15, 0.02, 0, 2.5], 5: ['topple', 0.15, 0.02, 0, 2.5], 6: ['topple', 0.15, 0.02, 0, 2.5],
+  7: ['topple', 0.15, 0.02, 0, 2.5], 8: ['topple', 0.15, 0.02, 0, 2.5], 9: ['topple', 0.15, 0.02, 0, 2.5], 10: ['fly', 0.15, 0.02, 0.45, 0],
+  12: ['topple', 0.2, 0.04, 0, 3.6], 16: ['fly', 0.6, 0.02, 0.5, 0], 17: ['fly', 0.8, 0.05, 0.6, 0], 18: ['fly', 0.4, 0.01, 1.1, 0],
+  21: ['topple', 0.15, 0.02, 0, 1.5], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8],
+};
+const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
+
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
     this.TILE = meta.tile; this.GS = meta.gs; this.CPT = Math.round(meta.tile / meta.gs);
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = [];
+    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = []; this.debris = [];
     this.nearR = opts.nearR || 420;
     this.tg = treeGeos(); this.pg = propGeos(); this.cg = parkedCarGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
@@ -299,7 +309,7 @@ export class World {
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
-    this.scene.remove(t.group);
+    t.dead = true; this.scene.remove(t.group);
     t.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     t.splat.dispose(); t.tmat.dispose();
     this.tiles.delete(k); this.setMask(t.i, t.j, false);
@@ -469,14 +479,23 @@ export class World {
       if (!items.length) return;
       for (const part of geoList) {
         const m = new THREE.InstancedMesh(part.geo, part.mat || this.M.inst, items.length);
-        items.forEach((it, k) => { place(it, dummy); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); if (part.colored && colorFn) { colorFn(it, col); m.setColorAt(k, col); } });
+        items.forEach((it, k) => {
+          place(it, dummy); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); if (part.colored && colorFn) { colorFn(it, col); m.setColorAt(k, col); }
+          const b = it._b; if (b) { b.parts.push([m, k]); if (b.parts.length === 1) { b.p0 = dummy.position.clone(); b.q0 = dummy.quaternion.clone(); b.s0 = dummy.scale.clone(); } }
+        });
         m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
-        m.castShadow = castShadow; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m);
+        m.castShadow = castShadow; m.receiveShadow = true; m.computeBoundingSphere();
+        if (items[0]._b) m.boundingSphere.radius += 30;   // gli oggetti abbattuti possono volare fuori
+        group.add(m);
       }
     };
     // alberi per tipo
     const byType = new Map();
-    for (const tr of d.trees) { if (!byType.has(tr[2])) byType.set(tr[2], []); byType.get(tr[2]).push(tr); if (tr[2] !== 5 && tr[2] !== 7) t.coll.push({ c: [tr[0], tr[1], 0.35 * tr[3]] }); }
+    const BIGTREE = { 0: 0.1, 1: 0.12, 2: 0.07, 3: 0.06, 4: 0.12, 6: 0.08 };
+    for (const tr of d.trees) {
+      if (!byType.has(tr[2])) byType.set(tr[2], []); byType.get(tr[2]).push(tr);
+      if (tr[2] !== 5 && tr[2] !== 7) { tr._b = brk(t, 'topple', BIGTREE[tr[2]] || 0.08, 0, 6 * tr[3]); t.coll.push({ c: [tr[0], tr[1], 0.35 * tr[3]], b: tr._b }); }
+    }
     for (const [ty, items] of byType) {
       const g = (this.tg[ty] || this.tg[0]).map(pt => ({ ...pt, mat: this.M.tree }));
       inst(g, items, (tr, o) => { o.position.set(tr[0], this.groundAt(tr[0], tr[1]) - 0.1, tr[1]); const s = tr[3]; o.scale.set(s, s * (0.9 + ((tr[0] * 7.3) % 1) * 0.25), s); o.rotation.set(0, (tr[0] * 13.1 + tr[1]) % 6.28, 0); },
@@ -484,18 +503,25 @@ export class World {
     }
     // auto parcheggiate
     const byCar = new Map();
-    for (const c of d.cars) { const k = c[4] % this.cg.length; if (!byCar.has(k)) byCar.set(k, []); byCar.get(k).push(c); const fx = Math.sin(c[2]), fz = Math.cos(c[2]); t.coll.push({ c: [c[0] + fx * 1.1, c[1] + fz * 1.1, 0.95] }, { c: [c[0] - fx * 1.1, c[1] - fz * 1.1, 0.95] }); }
+    for (const c of d.cars) {
+      const k = c[4] % this.cg.length; if (!byCar.has(k)) byCar.set(k, []); byCar.get(k).push(c); const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
+      c._b = brk(t, 'fly', 0.16, 0.75, 0); t.coll.push({ c: [c[0] + fx * 1.1, c[1] + fz * 1.1, 0.95], b: c._b }, { c: [c[0] - fx * 1.1, c[1] - fz * 1.1, 0.95], b: c._b });
+    }
     for (const [k, items] of byCar) {
       inst(this.cg[k], items, (c, o) => { const y = this.surfaceAt(c[0], c[1]); o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); }, true,
         (c, cc) => { cc.setHex(c[3]); cc.convertSRGBToLinear(); });
     }
     // arredo
     const byProp = new Map();
-    for (const p of d.props) { if (!byProp.has(p[3])) byProp.set(p[3], []); byProp.get(p[3]).push(p); if ([0, 3, 4, 5, 6, 7, 8, 9, 10, 12, 21].includes(p[3])) t.coll.push({ c: [p[0], p[1], 0.18] }); }
+    for (const p of d.props) {
+      if (!byProp.has(p[3])) byProp.set(p[3], []); byProp.get(p[3]).push(p);
+      const bk = BREAKABLE[p[3]]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push({ c: [p[0], p[1], bk[1]], b: p._b }); }
+    }
     for (const [k, items] of byProp) {
       const g = this.pg[k]; if (!g) continue;
       inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13);
     }
+    for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });
   }
 
@@ -561,11 +587,54 @@ export class World {
   }
 
   // ---------- query
+  // ---------- oggetti abbattibili (auto in sosta, pali, cartelli, arredo, alberi)
+  smash(b, vx, vz) {
+    if (b.dead || !b.p0) return; b.dead = true;
+    const sp = Math.max(3, Math.hypot(vx, vz)), dx = vx / sp || 0, dz = vz / sp || 1;
+    const rnd = (a) => (Math.random() * 2 - 1) * a;
+    const D = { b, mode: b.mode, t: 0, rest: 0, pos: b.p0.clone(), q: new THREE.Quaternion(), dir: new THREE.Vector3(dx, 0, dz) };
+    if (b.mode === 'fly') {
+      const k = b.mass > 0.1 ? 0.75 : 1.15;   // le auto volano meno lontano dei cestini
+      D.pos.y += b.hc; D.vel = new THREE.Vector3(vx * k + rnd(1.5), Math.min(9, 2.5 + sp * (b.mass > 0.1 ? 0.18 : 0.3)), vz * k + rnd(1.5));
+      D.w = new THREE.Vector3(-dz, 0, dx).multiplyScalar(Math.min(9, sp * 0.35)).add(new THREE.Vector3(rnd(2), rnd(3), rnd(2)));
+    } else {
+      D.axis = new THREE.Vector3(dz, 0, -dx);   // asse orizzontale: cade nel verso dell'urto
+      D.th = 0; D.om = Math.min(5, 0.6 + sp / Math.max(1.5, b.len) * 1.2); D.vb = new THREE.Vector3(vx * 0.25, 0, vz * 0.25);
+    }
+    this.debris.push(D); if (this.debris.length > 48) this.debris.shift();
+  }
+  updateDebris(dt) {
+    if (!this.debris.length) return;
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), dQ = new THREE.Quaternion(), off = new THREE.Matrix4();
+    const touched = new Set(), AX = new THREE.Vector3();
+    this.debris = this.debris.filter((D) => {
+      const b = D.b; if (b.tile.dead) return false;
+      D.t += dt;
+      if (D.mode === 'fly') {
+        D.vel.y -= 9.81 * dt; D.pos.addScaledVector(D.vel, dt);
+        const wl = D.w.length(); if (wl > 1e-3) { AX.copy(D.w).multiplyScalar(1 / wl); D.q.premultiply(dQ.setFromAxisAngle(AX, wl * dt)); }
+        const g = this.surfaceAt(D.pos.x, D.pos.z, D.pos.y) + b.hc * 0.55;
+        if (D.pos.y < g) { D.pos.y = g; if (D.vel.y < 0) D.vel.y = -D.vel.y * 0.3; D.vel.x *= 0.72; D.vel.z *= 0.72; D.w.multiplyScalar(0.6); if (Math.hypot(D.vel.x, D.vel.y, D.vel.z) < 0.6) D.rest += dt; }
+        M.compose(D.pos, Q.copy(D.q).multiply(b.q0), b.s0); off.makeTranslation(0, -b.hc / Math.max(1e-3, b.s0.y), 0); M.multiply(off);
+      } else {
+        const lim = Math.PI / 2 - 0.08;
+        D.om += (9.81 * 1.5 / Math.max(1, b.len)) * Math.sin(D.th + 0.08) * dt; D.th += D.om * dt;
+        if (D.th > lim) { D.th = lim; D.om = -D.om * 0.15; if (Math.abs(D.om) < 0.3) D.rest += 1; }
+        D.vb.multiplyScalar(Math.max(0, 1 - dt * 2.5)); D.pos.addScaledVector(D.vb, dt); D.pos.y = this.groundAt(D.pos.x, D.pos.z) - 0.1;
+        Q.setFromAxisAngle(D.axis, D.th).multiply(b.q0); M.compose(D.pos, Q, b.s0);
+      }
+      for (const [m, i] of b.parts) { m.setMatrixAt(i, M); touched.add(m); }
+      return D.rest < 0.6 && D.t < 8;
+    });
+    for (const m of touched) m.instanceMatrix.needsUpdate = true;
+  }
+
   nearColliders(x, z, r, out = []) {
     const T = this.TILE; const i0 = Math.floor((x - r - this.x0) / T), i1 = Math.floor((x + r - this.x0) / T), j0 = Math.floor((z - r - this.z0) / T), j1 = Math.floor((z + r - this.z0) / T);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const t = this.tiles.get(i + '_' + j); if (!t) continue;
       for (const c of t.coll) {
+        if (c.b && c.b.dead) continue;
         if (c.bb) { if (x + r < c.bb[0] || x - r > c.bb[2] || z + r < c.bb[1] || z - r > c.bb[3]) continue; }
         else if (c.c) { if (Math.abs(c.c[0] - x) > r + c.c[2] || Math.abs(c.c[1] - z) > r + c.c[2]) continue; }
         else if (c.seg) { const s = c.seg; if (Math.min(s[0], s[2]) > x + r || Math.max(s[0], s[2]) < x - r || Math.min(s[1], s[3]) > z + r || Math.max(s[1], s[3]) < z - r) continue; }
