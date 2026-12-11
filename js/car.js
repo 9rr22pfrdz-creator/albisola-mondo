@@ -5,7 +5,7 @@ export const CAR_SPEC = {
   m: 1280, Iz: 1750, a: 1.25, b: 1.35, h: 0.5, r: 0.33,
   idle: 900, redline: 7200, limiter: 7400,
   gears: [3.45, 2.15, 1.55, 1.2, 0.98, 0.82], rev: 3.3, final: 4.05,
-  brake: 15500, hand: 5200, mu: 1.38, B: 8.5, drag: 0.5, roll: 190,
+  brake: 15500, hand: 8000, mu: 1.38, B: 8.5, drag: 0.5, roll: 190,
   shiftTime: 0.13,
 };
 function torque(rpm) {   // Nm, 4 cilindri turbo "sportivo"
@@ -55,6 +55,7 @@ export class Car {
   }
   step(dt, inp) {
     const S = this.S, w = this.w;
+    this.hand = inp.hand ? 1 : 0;   // freno a mano (prima l'ingresso non arrivava mai all'auto)
     let thr = inp.thr, brk = inp.brk;
     // --- logica arcade di retromarcia: freno da fermo = retro, gas da fermo = prima
     if (this.auto) {
@@ -183,13 +184,19 @@ export class Car {
     if (brakeDir !== 0 && Math.sign(this.u) !== Math.sign(u) && Math.abs(Fx) < Fb) this.u = 0;
     // integrazione posizione
     const vx = fx * this.u + fz * this.v, vz = fz * this.u - fx * this.v;   // sinistra = (fz, -fx)
+    const px0 = this.x, pz0 = this.z;
     this.x += vx * dt; this.z += vz * dt; this.yaw += this.r * dt;
     // verticale: segue il terreno, può staccarsi sui dossi
     const gnew = w.surfaceAt(this.x, this.z, this.y);
     if (this.air) {
       this.vy -= G * dt; this.y += this.vy * dt;
       if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy }); } this.y = gnew; this.vy = 0; this.air = false; }
+    } else if (gnew > this.y + 2.5 && (this.wallT = (this.wallT || 0) + dt) < 1.5) {
+      // gradino enorme (il monte sopra una galleria, una scarpata): è un muro, non si viene sbalzati in cima.
+      // Se dopo 1.5 s si è ancora "sotto" (riquadro caricato in ritardo) si sale lo stesso per non restare incastrati
+      this.x = px0; this.z = pz0; this.u *= -0.15; this.v = 0; this.r *= 0.5;
     } else {
+      if (gnew <= this.y + 2.5) this.wallT = 0;
       const want = gnew; const vyTerrain = (want - this.y) / dt;
       if (want < this.y - 0.25 && this.vy > vyTerrain + 2.5 && Math.abs(this.u) > 12) { this.air = true; }
       else { this.vy = clamp(vyTerrain, -30, 30); this.y = want; }

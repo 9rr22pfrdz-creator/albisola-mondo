@@ -1,14 +1,15 @@
 // Suono sintetizzato con Web Audio (nessun campione registrato): motore 4 cilindri che segue i giri,
 // aspirazione/scarico col gas, scoppiettii in rilascio, cambio marcia, stridio gomme, vento, urti, clacson.
 export class CarAudio {
-  constructor() { this.ctx = null; this.on = false; this.vol = 0.8; }
+  constructor() { this.ctx = null; this.on = false; this.vol = 0.8; this.fxMul = 1; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const c = this.ctx = new AC(); this.on = true;
-    const master = this.master = c.createGain(); master.gain.value = this.vol;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; master.connect(comp); comp.connect(c.destination);
+    const master = this.master = c.createGain(); master.gain.value = this.vol * this.fxMul;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; master.connect(comp);
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; comp.connect(lim); lim.connect(c.destination);
     // rumore bianco riutilizzabile
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     this.noiseBuf = nb;
@@ -45,7 +46,9 @@ export class CarAudio {
     for (const o of [this.osc, this.osc2, this.sub, this.am, this.turbo]) o.start();
     this.prevThr = 0; this.boost = 0; this.popT = 0;
   }
-  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
+  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v * this.fxMul; }
+  // bilanciamento con la radio: se la radio non si può abbassare (iPhone, flusso senza CORS) si alzano gli effetti
+  setFxMul(m) { this.fxMul = m; this.setVolume(this.vol); }
   stop() { if (this.ctx) this.ctx.suspend(); }
   pop(level = 1) {   // scoppiettio dallo scarico
     const c = this.ctx; if (!c) return; const t = c.currentTime;

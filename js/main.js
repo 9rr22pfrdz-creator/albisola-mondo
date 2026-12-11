@@ -1,11 +1,12 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt14';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt14';
-import { CarAudio } from './audio.js?v=gt14';
-import { playerCar } from './models.js?v=gt14';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt15';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt15';
+import { CarAudio } from './audio.js?v=gt15';
+import { playerCar } from './models.js?v=gt15';
+import { Traffic } from './traffic.js?v=gt15';
 
-const V = 'gt14';
+const V = 'gt15';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -100,11 +101,14 @@ const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1).rotateX(-
 {
   const g = new THREE.BufferGeometry(); const P = [];
   const cx = meta.x0 + meta.ntx * meta.tile / 2, cz = meta.z0 + meta.ntz * meta.tile / 2;
-  const N = 64, R0 = 3400, R1 = 7600;
+  // ellisse SEMPRE fuori dal mondo (prima era un cerchio fisso che, col mondo allargato, tagliava Celle ed Ellera)
+  const N = 96, ax = meta.ntx * meta.tile / 2, az = meta.ntz * meta.tile / 2, R0 = 1.0, R1 = 1.0;
   for (let i = 0; i < N; i++) {
     const a0 = -Math.PI * 1.05 + i / N * Math.PI * 1.1, a1 = -Math.PI * 1.05 + (i + 1) / N * Math.PI * 1.1;
     const hgt = (a) => 260 + 200 * Math.sin(a * 5.3) ** 2 + 120 * Math.sin(a * 13.1 + 1) ** 2;
-    const p = (a, r, y) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+    const p = (a, r, y) => { const far = r > 0.5 && y > 0; const ex = (ax + (far ? 3600 : 700)) * Math.SQRT2, ez = (az + (far ? 3600 : 700)) * Math.SQRT2;
+      const c = Math.cos(a), s_ = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (ax + (far ? 3600 : 700)), Math.abs(s_) / (az + (far ? 3600 : 700)));
+      return [cx + c * Math.min(k, Math.hypot(ex * c, ez * s_)), y, cz + s_ * Math.min(k, Math.hypot(ex * c, ez * s_))]; };
     P.push(...p(a0, R0, 0), ...p(a1, R0, 0), ...p(a1, R1, hgt(a1)), ...p(a0, R0, 0), ...p(a1, R1, hgt(a1)), ...p(a0, R1, hgt(a0)));
   }
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
@@ -136,6 +140,7 @@ car.place(sp.x, sp.z, sp.a);
 const PC = playerCar('#0b0c0f', renderer);
 PC.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 scene.add(PC.group);
+const traffic = new Traffic(scene, world);   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 
 // ---------------- personaggio (a piedi)
@@ -360,6 +365,8 @@ $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggle
 for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
 if (OPT.steer !== 'tilt') OPT.steer = 'slider';
 $('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
+$('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
+$('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') { for (const c of traffic.cars) c.dead = true; traffic.filled = false; traffic.update(0.001, car, false); } });
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
 $('#optAssist').addEventListener('change', (e) => { OPT.assist = e.target.value; saveOpt(); car.assist = OPT.assist === 'on'; });
@@ -448,21 +455,30 @@ async function radioLoad() {
   if (!RADIO.list.length) RADIO.list = RADIO_FALLBACK.slice();
   RADIO.i = ((RADIO.i % RADIO.list.length) + RADIO.list.length) % RADIO.list.length;
 }
-function radioVol(v) { OPT.radioV = v; saveOpt(); if (RADIO.gain) RADIO.gain.gain.value = v; else if (RADIO.el) RADIO.el.volume = v; }
+// volume della radio rispetto a motore ed effetti (il volume del telefono resta quello dei tasti).
+// Con Web Audio (flussi con CORS) si abbassa la radio; altrimenti su iPhone l'elemento audio ha volume fisso:
+// allora la si silenzia a zero e, per il bilanciamento, si alzano motore ed effetti (con limitatore).
+function radioMix() {
+  const v = OPT.radioV ?? 0.7, el = RADIO.el;
+  if (RADIO.gain) { RADIO.gain.gain.value = v * v; audio.setFxMul(1); if (el) el.muted = false; return; }
+  if (el) { el.volume = v; el.muted = v < 0.03; }
+  audio.setFxMul(RADIO.on && v >= 0.03 ? Math.min(2.6, 1 / Math.max(0.38, v * v)) : 1);
+}
+function radioVol(v) { OPT.radioV = v; saveOpt(); radioMix(); }
 function radioPlay(cors = true, st = RADIO.list[RADIO.i]) {
   if (!st) return;
   if (RADIO.el) { RADIO.el.pause(); RADIO.el.removeAttribute('src'); RADIO.el.load(); }
   const el = RADIO.el = new Audio(); RADIO.gain = null;
   if (cors && audio.ctx) {   // volume tramite Web Audio (su iPhone il volume dell'elemento audio non si può cambiare)
     el.crossOrigin = 'anonymous';
-    try { const src = audio.ctx.createMediaElementSource(el); const g = audio.ctx.createGain(); g.gain.value = OPT.radioV ?? 0.7; src.connect(g); g.connect(audio.ctx.destination); RADIO.gain = g; } catch (e) { RADIO.gain = null; }
-  } else el.volume = OPT.radioV ?? 0.7;
-  el.src = st.url; RADIO.on = true; $('#rName').textContent = '📻 ' + st.name; $('#rPlay').textContent = '⏸';
-  el.play().catch(() => { if (cors) radioPlay(false, st); else { $('#rName').textContent = '📻 ' + st.name + ' (non disponibile)'; } });
+    try { const src = audio.ctx.createMediaElementSource(el); const g = audio.ctx.createGain(); src.connect(g); g.connect(audio.ctx.destination); RADIO.gain = g; } catch (e) { RADIO.gain = null; }
+  }
+  el.src = st.url; RADIO.on = true; radioMix(); $('#rName').textContent = '📻 ' + st.name; $('#rPlay').textContent = '⏸';
+  el.play().catch(() => { if (cors) radioPlay(false, st); else { $('#rName').textContent = '📻 ' + st.name + ' (non disponibile)'; RADIO.on = false; $('#rPlay').textContent = '▶'; radioMix(); } });
   el.onerror = () => { if (cors && RADIO.el === el) radioPlay(false, st); };
   OPT.radioI = RADIO.i; OPT.radioU = st.url; OPT.radioN = st.name; OPT.radioOff = false; saveOpt();
 }
-function radioStop() { if (RADIO.el) RADIO.el.pause(); RADIO.on = false; $('#rPlay').textContent = '▶'; OPT.radioOff = true; saveOpt(); }
+function radioStop() { if (RADIO.el) RADIO.el.pause(); RADIO.on = false; radioMix(); $('#rPlay').textContent = '▶'; OPT.radioOff = true; saveOpt(); }
 // all'avvio la radio parte subito (dentro il tocco su "Guida", come vuole iPhone) sull'ultima stazione ascoltata o su Rai Radio 1;
 // l'elenco completo si carica intanto e la stazione resta quella
 function radioAutostart() {
@@ -531,7 +547,9 @@ function camBlocked(ax, az, bx, bz) {   // accorcia la camera se un palazzo è i
       const t = ((s[0] - ax) * (s[3] - s[1]) - (s[1] - az) * (s[2] - s[0])) / d, u = ((s[0] - ax) * (bz - az) - (s[1] - az) * (bx - ax)) / d;
       if (t > 0 && t < tmin && u >= 0 && u <= 1) tmin = t; continue;
     }
-    if (!c.r) continue; const r = c.r, n = r.length / 2;
+    if (!c.r) continue;
+    if (c.y0 !== undefined && c.y0 > car.y + 2.5) continue;   // palazzi sul monte sopra una galleria: la camera non si accorcia
+    const r = c.r, n = r.length / 2;
     for (let i = 0, j = n - 1; i < n; j = i++) {
       const x1 = r[j * 2], z1 = r[j * 2 + 1], x2 = r[i * 2], z2 = r[i * 2 + 1];
       const d = (bx - ax) * (z2 - z1) - (bz - az) * (x2 - x1); if (Math.abs(d) < 1e-9) continue;
@@ -623,9 +641,29 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO };
+window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic };
+// in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
+// al ritorno riparte da dove era
+function setBackground(bg) {
+  if (ST.bg === bg) return; ST.bg = bg;
+  if (bg) {
+    if (audio.ctx) audio.ctx.suspend();
+    if (RADIO.el && RADIO.on) { RADIO.el.pause(); RADIO.resume = true; }
+  } else {
+    if (audio.ctx && ST.started) audio.ctx.resume();
+    if (RADIO.resume && RADIO.el) {   // flusso in diretta: si ricarica per non sentire audio vecchio
+      RADIO.resume = false; const el = RADIO.el; try { el.load(); } catch (e) {}
+      el.play().catch(() => { RADIO.on = false; $('#rPlay').textContent = '▶'; radioMix(); });
+    }
+  }
+}
+document.addEventListener('visibilitychange', () => setBackground(document.hidden));
+addEventListener('pagehide', () => setBackground(true));
+addEventListener('pageshow', () => setBackground(document.hidden));
+addEventListener('blur', () => { if (document.hidden) setBackground(true); });
 function frame(now) {
   requestAnimationFrame(frame);
+  if (ST.bg) { last = now; return; }
   let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
   if (!ST.paused) {
     readInput(dt); snapAfterTeleport(dt);
@@ -633,7 +671,7 @@ function frame(now) {
       car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash' && smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } }
-    smashCD -= dt; world.updateDebris(dt);
+    smashCD -= dt; world.updateDebris(dt); if (ST.started && OPT.traffic !== 'off') traffic.update(dt, car);
     car.events.length = 0;
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, true);
   }

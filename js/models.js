@@ -43,29 +43,6 @@ export function treeGeos() {
   return G;
 }
 
-export function parkedCarGeos() {
-  // 4 sagome: utilitaria, berlina, monovolume, furgoncino. Parte colorata (carrozzeria) + parte scura.
-  const S = [
-    { L: 3.6, W: 1.62, H: 0.75, cab: [1.9, 0.62, -0.1] },
-    { L: 4.4, W: 1.78, H: 0.72, cab: [2.2, 0.6, -0.2] },
-    { L: 4.2, W: 1.76, H: 0.85, cab: [2.6, 0.72, -0.25] },
-    { L: 4.7, W: 1.9, H: 1.2, cab: [3.6, 0.85, -0.45] },
-  ];
-  return S.map(s => {
-    const body = merge([[bx(s.W, s.H, s.L, 0, 0.3 + s.H / 2, 0), '#ffffff'], [bx(s.W - 0.12, s.cab[1], s.cab[0], 0, 0.3 + s.H + s.cab[1] / 2, s.cab[2]), '#ffffff']]);
-    const dark = merge([
-      [bx(s.W - 0.08, s.cab[1] * 0.78, s.cab[0] + 0.04, 0, 0.3 + s.H + s.cab[1] * 0.45, s.cab[2]), '#22272c'],
-      [T(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10).rotateZ(Math.PI / 2), s.W / 2 - 0.08, 0.31, s.L / 2 - 0.75), '#1a1a1a'],
-      [T(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10).rotateZ(Math.PI / 2), -s.W / 2 + 0.08, 0.31, s.L / 2 - 0.75), '#1a1a1a'],
-      [T(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10).rotateZ(Math.PI / 2), s.W / 2 - 0.08, 0.31, -s.L / 2 + 0.75), '#1a1a1a'],
-      [T(new THREE.CylinderGeometry(0.31, 0.31, 0.22, 10).rotateZ(Math.PI / 2), -s.W / 2 + 0.08, 0.31, -s.L / 2 + 0.75), '#1a1a1a'],
-      [bx(0.34, 0.12, 0.04, 0.55, 0.3 + s.H * 0.7, s.L / 2 + 0.01), '#f4f0e0'], [bx(0.34, 0.12, 0.04, -0.55, 0.3 + s.H * 0.7, s.L / 2 + 0.01), '#f4f0e0'],
-      [bx(0.32, 0.12, 0.04, 0.6, 0.3 + s.H * 0.75, -s.L / 2 - 0.01), '#b0201c'], [bx(0.32, 0.12, 0.04, -0.6, 0.3 + s.H * 0.75, -s.L / 2 - 0.01), '#b0201c'],
-    ]);
-    return [{ geo: body, colored: true }, { geo: dark, colored: false }];
-  });
-}
-
 export function umbrellaGeos() {
   const top = T(new THREE.ConeGeometry(1.25, 0.45, 10, 1, true), 0, 2.2, 0);
   return [{ geo: merge([[top, '#ffffff']]), colored: true, mat: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) },
@@ -193,7 +170,7 @@ const AX_F = 1.25, AX_R = -1.33, WR = 0.315, TRK = 0.765;
 
 export function playerCar(color = '#0b0c0f', renderer = null) {
   const grp = new THREE.Group();
-  const env = carEnv(renderer);
+  const env = carEnv(renderer); if (env) setCarEnv(env);
   // --- carrozzeria
   const SUB = 6, NH = 36, BELT = 20, ROOF = 32; // indici nel mezzo profilo (5*4, 8*4)
   const nS = (ST.length - 1) * SUB + 1, M = NH * 2;
@@ -363,3 +340,197 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   for (const [x, z] of [[TRK, AX_F], [-TRK, AX_F], [TRK, AX_R], [-TRK, AX_R]]) add(new THREE.BoxGeometry(0.05, 0.12, 0.1), new THREE.MeshLambertMaterial({ color: '#2a2a2a' }), x - Math.sign(x) * 0.02, WR + 0.12, z - 0.12);
   return { group: grp, wheels, lights: { tail: tailM, rev: revM, head: headM }, paint };
 }
+
+// ---------------- auto degli altri: stessa tecnica dell'auto del giocatore (scocca "loftata" da sezioni arrotondate,
+// vetri, fari e fanali proiettati sulla carrozzeria, vernice lucida), 8 modelli diversi, ciascuno in due dettagli
+// (vicino / lontano). Parte colorata (vernice: il colore arriva per istanza) + parte dettagli (vetri, luci, gomme).
+// un solo materiale e una sola mesh per modello: l'attributo pm (1 vernice, 0 dettagli) dice dove va il colore dell'istanza
+const CAR_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.3, envMapIntensity: 1.1 });
+CAR_MAT.onBeforeCompile = (sh) => {
+  sh.vertexShader = 'attribute float pm;\n' + sh.vertexShader.replace('#include <color_vertex>',
+    '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz, pm );\n#endif');
+};
+CAR_MAT.customProgramCacheKey = () => 'carpm';
+// L lunghezza, W semilarghezza, hh cofano, hb linea di cintura, hr tetto, dA base parabrezza e dB inizio tetto (dal muso),
+// eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule), fa/ra assali dal muso/dalla coda,
+// wr raggio ruota, y0 altezza dal suolo, nose/tail caduta del muso e della coda, hl stile fari, st stile fanali
+const CAR_MODELS = [
+  { n: 'citycar', L: 3.62, W: 0.8, hh: 0.86, hb: 0.99, hr: 1.52, dA: 0.72, dB: 1.42, eC: 0.32, eD: 0.12, yD: 1.0, fa: 0.66, ra: 0.56, wr: 0.29, y0: 0.19, nose: 0.2, tail: 0.18, hl: 'round', st: 'vert', type: 0 },
+  { n: 'mini', L: 3.66, W: 0.82, hh: 0.83, hb: 0.96, hr: 1.44, dA: 0.86, dB: 1.6, eC: 0.6, eD: 0.12, yD: 0.98, fa: 0.66, ra: 0.58, wr: 0.3, y0: 0.18, nose: 0.24, tail: 0.24, hl: 'oval', st: 'round', type: 0 },
+  { n: 'berlina', L: 4.45, W: 0.89, hh: 0.8, hb: 0.97, hr: 1.43, dA: 1.18, dB: 1.98, eC: 1.5, eD: 0.98, yD: 1.02, fa: 0.85, ra: 1.0, wr: 0.32, y0: 0.17, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide', type: 1 },
+  { n: 'compatta', L: 4.28, W: 0.88, hh: 0.84, hb: 1.0, hr: 1.46, dA: 1.02, dB: 1.82, eC: 0.62, eD: 0.16, yD: 1.02, fa: 0.85, ra: 0.78, wr: 0.32, y0: 0.18, nose: 0.21, tail: 0.2, hl: 'wedge', st: 'wide', type: 1 },
+  { n: 'monovolume', L: 4.25, W: 0.88, hh: 0.92, hb: 1.04, hr: 1.66, dA: 0.74, dB: 1.72, eC: 0.32, eD: 0.12, yD: 1.04, fa: 0.82, ra: 0.75, wr: 0.31, y0: 0.19, nose: 0.22, tail: 0.16, hl: 'wedge', st: 'vert', type: 2 },
+  { n: 'suv', L: 4.34, W: 0.9, hh: 1.02, hb: 1.13, hr: 1.67, dA: 1.02, dB: 1.72, eC: 0.42, eD: 0.12, yD: 1.12, fa: 0.84, ra: 0.82, wr: 0.36, y0: 0.27, nose: 0.2, tail: 0.18, hl: 'slim', st: 'wide', clad: true, type: 2 },
+  { n: 'station', L: 4.7, W: 0.9, hh: 0.83, hb: 0.99, hr: 1.47, dA: 1.2, dB: 2.0, eC: 0.34, eD: 0.12, yD: 1.0, fa: 0.88, ra: 0.98, wr: 0.32, y0: 0.17, nose: 0.2, tail: 0.15, hl: 'slim', st: 'vert', rails: true, type: 3 },
+  { n: 'furgone', L: 4.75, W: 0.93, hh: 1.05, hb: 1.16, hr: 1.96, dA: 0.55, dB: 1.22, eC: 0.08, eD: 0.06, yD: 1.16, fa: 0.75, ra: 0.82, wr: 0.33, y0: 0.2, nose: 0.18, tail: 0.06, hl: 'wedge', st: 'vert', van: true, type: 3 },
+];
+const sst = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+function keyInterp(K, d) { // K: [[d, y]...] crescente; tra due punti raccordo morbido
+  if (d <= K[0][0]) return K[0][1];
+  for (let i = 0; i < K.length - 1; i++) if (d <= K[i + 1][0]) return K[i][1] + (K[i + 1][1] - K[i][1]) * sst((d - K[i][0]) / (K[i + 1][0] - K[i][0]));
+  return K[K.length - 1][1];
+}
+function carStation(P, z) {
+  const F = P.L / 2, d = F - z, e = z + F;
+  const roofE = P.L - P.eC;
+  const K = [[0, P.hh], [P.dA, P.hh + 0.04], [P.dB, P.hr], [(P.dB + roofE) / 2, P.hr + 0.012], [roofE, P.hr - 0.005]];
+  if (P.eD > 0.3) K.push([P.L - P.eD, P.yD], [P.L, P.yD + 0.03]); else K.push([P.L - P.eD, P.yD + 0.06], [P.L, P.yD + 0.02]);
+  let yt = keyInterp(K, d) - P.nose * Math.exp(-d / 0.11) - P.tail * Math.exp(-e / 0.09);
+  const tap = 1 - 0.35 * Math.exp(-Math.min(d, e) / 0.045) - 0.04 * sst(1 - Math.min(d, e) / 0.5);
+  const W = P.W * tap;
+  const belt = P.hb + 0.04 * (1 - d / P.L);
+  const yb = Math.min(belt, yt - 0.02);
+  const y0 = P.y0 + 0.16 * Math.exp(-Math.min(d, e) / 0.05);
+  const ysh = Math.min(yb - 0.08, P.hb - 0.22);
+  const cab = yt - yb > 0.12;
+  const wr = W * (cab ? (P.van ? 0.84 : 0.72) : 0.74);
+  return [z, y0, W, ysh, yb, W * 0.95, yt, wr];
+}
+function profPts(s, us) { // punti del mezzo profilo ai parametri us (0 fondo centro .. 9 tetto centro), come halfProfile
+  const [, y0, wl, ysh, yb, wb, yt0, wr] = s; const yt = Math.max(yt0, yb + 0.02);
+  const c = [[0, y0], [wl * 0.62, y0], [wl - 0.05, y0 + 0.05], [wl, y0 + (ysh - y0) * 0.45], [wl, ysh], [wb, yb],
+    [(wb + wr) / 2 - (yt - yb) * 0.03, (yb + yt) / 2], [wr, Math.max(yt - 0.05, yb + 0.012)], [wr * 0.72, yt], [0, yt + 0.018]];
+  const m = c.length - 1;
+  return us.map((u) => { const i = Math.min(m - 1, Math.floor(u)), t = u - i; const A = c[Math.max(0, i - 1)], B = c[i], C = c[i + 1], D = c[Math.min(m, i + 2)];
+    return [u === 0 || u === m ? 0 : Math.max(0, cr(A[0], B[0], C[0], D[0], t)), cr(A[1], B[1], C[1], D[1], t)]; });
+}
+function carModelGeo(P, hi) {
+  const F = P.L / 2, R = -F;
+  const us = hi ? [0, 1, 2, 3, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9] : [0, 2.5, 4, 5, 6.5, 8, 9];
+  const NH = us.length - 1, M = NH * 2;
+  const ends = hi ? [0, 0.012, 0.04, 0.09, 0.18, 0.32] : [0, 0.1];
+  const step = hi ? 0.36 : 1.1;
+  const zl = new Set(); for (const q of ends) { zl.add(+(F - q).toFixed(4)); zl.add(+(R + q).toFixed(4)); }
+  const lim0 = F - ends[ends.length - 1], lim1 = R + ends[ends.length - 1];
+  const nI = Math.max(1, Math.round((lim0 - lim1) / step)); for (let k = 1; k < nI; k++) zl.add(+(lim0 - (lim0 - lim1) * k / nI).toFixed(4));
+  for (const dd of [P.dA, P.dB, P.L - P.eC, P.L - P.eD]) if (dd > 0.35 && dd < P.L - 0.35) zl.add(+(F - dd).toFixed(4));
+  const AXF = F - P.fa, AXR = R + P.ra, WR = P.wr, RA = WR + 0.09;
+  if (!hi) for (const za of [AXF, AXR]) for (const o of [-RA * 0.92, 0, RA * 0.92]) zl.add(+(za + o).toFixed(4));   // passaruota anche nel modello semplice
+  const zs = [...zl].sort((a, b) => b - a);
+  const pos = [], gh = [], uOf = [];
+  for (const z of zs) {
+    const s = carStation(P, z); gh.push(s[6] - s[4]);
+    const hp = profPts(s, us); const ring = [];
+    for (let k = 0; k <= NH; k++) { ring.push(hp[k]); uOf.push(us[k]); }
+    for (let k = NH - 1; k >= 1; k--) { ring.push([-hp[k][0], hp[k][1]]); uOf.push(us[k]); }
+    for (const [x, y0] of ring) {
+      let y = y0;
+      for (const za of [AXF, AXR]) { const dz = z - za; if (Math.abs(x) > P.W * 0.68 && Math.abs(dz) < RA) { const ya = WR + Math.sqrt(RA * RA - dz * dz) * (Math.abs(x) > P.W * 0.74 ? 1 : 0.6); if (y < ya) y = ya; } }
+      pos.push(x, y, z);
+    }
+  }
+  const nS = zs.length, ri = (k) => (k + M) % M;
+  const sideEnd = R + P.eC + (P.van ? 0.05 : 0.14), bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? 0.18 : 0.42));
+  const idxP = [], idxG = [], idxT = [];
+  for (let j = 0; j < nS - 1; j++) {
+    const zm = (zs[j] + zs[j + 1]) / 2, dm = F - zm, em = zm - R, g = Math.min(gh[j], gh[j + 1]);
+    for (let k = 0; k < M; k++) {
+      const a = j * M + k, b = j * M + ri(k + 1), c = (j + 1) * M + k, d = (j + 1) * M + ri(k + 1);
+      const u0 = Math.min(uOf[k], uOf[ri(k + 1)]), u1 = Math.max(uOf[k], uOf[ri(k + 1)]);
+      let tgt = idxP;
+      if (g > 0.12 && u0 >= 5) {
+        const side = u1 <= 7.5 && dm > P.dA + 0.06 && zm > sideEnd;
+        const wind = dm > P.dA + 0.02 && dm < P.dB - 0.03;
+        const rear = u0 >= 5.5 && em < P.eC - 0.04 && em > P.eD + 0.02;
+        const bp = side && Math.abs(zm - bz) < 0.07;
+        if (bp) tgt = idxT; else if (side || wind || rear) tgt = idxG;
+      }
+      tgt.push(a, c, b, b, c, d);
+    }
+  }
+  const capAt = (j, front) => { let cy = 0, cz = 0; for (let k = 0; k < M; k++) { cy += pos[(j * M + k) * 3 + 1]; cz += pos[(j * M + k) * 3 + 2]; } const ci = pos.length / 3; pos.push(0, cy / M, cz / M + (front ? 0.004 : -0.004));
+    for (let k = 0; k < M; k++) { const a = j * M + k, b = j * M + ri(k + 1); if (front) idxP.push(ci, a, b); else idxP.push(ci, b, a); } };
+  capAt(0, true); capAt(nS - 1, false);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex([...idxP, ...idxG, ...idxT]); bg.computeVertexNormals();
+  const NA = bg.attributes.normal.array;
+  // spezza la scocca in liste non indicizzate (normali morbide della scocca intera), col colore di ciascun gruppo
+  const PA = [], PD = [];   // [pos, nor, col] per parte vernice / dettagli
+  const mk = () => ({ p: [], n: [], c: [] });
+  const paintL = mk(), detL = mk();
+  const emit = (L, idx, hex) => { const c = lin(hex); for (const i of idx) { L.p.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); L.n.push(NA[i * 3], NA[i * 3 + 1], NA[i * 3 + 2]); L.c.push(c.r, c.g, c.b); } };
+  emit(paintL, idxP, '#ffffff'); emit(detL, idxG, '#141a21'); emit(detL, idxT, '#08090b');
+  const addGeo = (L, g, hex) => { const q = g.index ? g.toNonIndexed() : g; if (!q.attributes.normal) q.computeVertexNormals(); const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
+    for (let i = 0; i < p.length; i++) { L.p.push(p[i]); L.n.push(n[i]); } for (let i = 0; i < p.length / 3; i++) L.c.push(c.r, c.g, c.b); };
+  // decalcomanie proiettate sulla scocca
+  const body = new THREE.Mesh(bg, new THREE.MeshBasicMaterial()); body.updateMatrixWorld(true);
+  const RC = new THREE.Raycaster(); const DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0] };
+  const hitP = (dir, u, v) => { const dd = DIRS[dir], o = dir === 'f' ? [u, v, 6] : dir === 'r' ? [u, v, -6] : dir === 'L' ? [4, v, u] : [-4, v, u];
+    RC.set(new THREE.Vector3(...o), new THREE.Vector3(...dd)); const h = RC.intersectObject(body, false)[0]; return h ? h.point : null; };
+  const decal = (L, f, nu, nv, dir, hex, off = 0.008) => {
+    const Pp = [], dd = DIRS[dir]; let last = null; const grid = [];
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+      const [u, v] = f(i / nu, j / nv); let p = hitP(dir, u, v);
+      if (!p) p = last ? (dir === 'f' || dir === 'r' ? new THREE.Vector3(u, v, last.z) : new THREE.Vector3(last.x, v, u)) : null;
+      if (!p) return; last = p; grid.push(new THREE.Vector3(p.x - dd[0] * off, p.y - dd[1] * off, p.z - dd[2] * off));
+    }
+    const out = new THREE.Vector3(-dd[0], -dd[1], -dd[2]), c = lin(hex);
+    const tri = (a, b, cc) => { const A = grid[a], B = grid[b], C = grid[cc]; const n = B.clone().sub(A).cross(C.clone().sub(A)); if (n.lengthSq() < 1e-12) return; if (n.dot(out) < 0) { const t = B; return tri2(A, C, t, n.negate()); } tri2(A, B, C, n); };
+    const tri2 = (A, B, C, n) => { n.normalize(); for (const V of [A, B, C]) { L.p.push(V.x, V.y, V.z); L.n.push(n.x, n.y, n.z); L.c.push(c.r, c.g, c.b); } };
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + 1, cc = a + nv + 1, e = cc + 1; tri(a, cc, b); tri(b, cc, e); }
+  };
+  const quad = (A, B, C, D) => (u, v) => { const x0 = A[0] + (B[0] - A[0]) * u, y0 = A[1] + (B[1] - A[1]) * u, x1 = D[0] + (C[0] - D[0]) * u, y1 = D[1] + (C[1] - D[1]) * u; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v]; };
+  const rect = (x0, y0, x1, y1) => quad([x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+  const circ = (cx, cy, r, ry = r) => (u, v) => [cx + Math.cos(v * Math.PI * 2) * r * u, cy + Math.sin(v * Math.PI * 2) * ry * u];
+  const n1 = hi ? 1 : 0;   // suddivisioni extra vicino
+  const W = P.W, hf = P.hh - P.nose * 0.55;   // quota dei fari (sotto il bordo del cofano)
+  const tt = P.yD - P.tail * 0.5;               // quota dei fanali
+  for (const sx of [1, -1]) {
+    const X = (x) => x * sx, S = sx > 0 ? 'L' : 'R';
+    // fari
+    if (P.hl === 'round') { decal(detL, circ(X(W * 0.64), hf - 0.05, 0.1), 1 + n1, 6 + n1 * 8, 'f', '#c7ced6', 0.008); if (hi) decal(detL, circ(X(W * 0.64), hf - 0.05, 0.05), 1, 12, 'f', '#fffbe8', 0.012); }
+    else if (P.hl === 'oval') { decal(detL, circ(X(W * 0.6), hf - 0.04, 0.13, 0.085), 1 + n1, 6 + n1 * 8, 'f', '#c7ced6', 0.008); if (hi) decal(detL, circ(X(W * 0.6), hf - 0.04, 0.06, 0.045), 1, 12, 'f', '#fffbe8', 0.012); }
+    else { const th = P.hl === 'slim' ? 0.075 : 0.12;
+      decal(detL, quad([X(W * 0.36), hf - th], [X(W * 0.93), hf - th * 0.6], [X(W * 0.93), hf + 0.02], [X(W * 0.38), hf + 0.005]), 3 + n1 * 5, 1 + n1, 'f', '#b9c2cc', 0.008);
+      if (hi) { decal(detL, rect(X(W * 0.42), hf - th + 0.012, X(W * 0.86), hf - th + 0.024), 6, 1, 'f', '#f4f8ff', 0.012); decal(detL, circ(X(W * 0.62), hf - th * 0.45, th * 0.32), 1, 10, 'f', '#fffbe8', 0.012); } }
+    // fanali
+    if (P.st === 'round') { decal(detL, circ(X(W * 0.66), tt - 0.06, 0.085, 0.075), 1 + n1, 6 + n1 * 6, 'r', '#8e0f16', 0.008); if (hi) decal(detL, circ(X(W * 0.66), tt - 0.06, 0.045, 0.04), 1, 10, 'r', '#d8262e', 0.012); }
+    else if (P.st === 'vert') { decal(detL, rect(X(W * 0.74), tt - 0.3, X(W * 0.92), tt + 0.02), 1 + n1, 2 + n1 * 3, 'r', '#8e0f16', 0.008); if (hi) decal(detL, rect(X(W * 0.77), tt - 0.12, X(W * 0.9), tt - 0.02), 1, 2, 'r', '#d8262e', 0.012); }
+    else { decal(detL, quad([X(W * 0.42), tt - 0.13], [X(W * 0.93), tt - 0.12], [X(W * 0.93), tt + 0.02], [X(W * 0.44), tt]), 2 + n1 * 5, 1 + n1, 'r', '#8e0f16', 0.008); if (hi) decal(detL, rect(X(W * 0.5), tt - 0.06, X(W * 0.9), tt - 0.045), 6, 1, 'r', '#d8262e', 0.012); }
+    if (hi) {
+      decal(detL, rect(-P.L / 2 + P.ra + 0.5, P.y0 + 0.07, P.L / 2 - P.fa - 0.5, P.y0 + (P.clad ? 0.2 : 0.13)), 6, 1, S, '#16171a', 0.006);   // sottoporta
+      const d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2, dmid = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? 0.18 : 0.42));
+      for (const z of (P.van ? [d1, dmid] : [d1, dmid, Math.min(d3, dmid - 0.9)])) decal(detL, rect(z - 0.005, P.y0 + 0.12, z + 0.005, P.hb - 0.01), 1, 6, S, '#050506', 0.005);   // portiere
+      decal(detL, rect(dmid + 0.18, P.hb - 0.09, dmid + 0.31, P.hb - 0.065), 1, 1, S, '#c9ced4', 0.008);   // maniglie
+      if (!P.van) decal(detL, rect(dmid - 0.75, P.hb - 0.085, dmid - 0.62, P.hb - 0.06), 1, 1, S, '#c9ced4', 0.008);
+      if (P.clad) for (const za of [AXF, AXR]) decal(detL, (u, v) => { const a = Math.PI * (0.05 + 0.9 * v); const r = RA + 0.02 + 0.05 * u; return [za + Math.cos(a) * r, WR + Math.sin(a) * r]; }, 1, 8, S, '#1b1c1f', 0.006);
+      addGeo(paintL, new THREE.SphereGeometry(0.07, 8, 6).scale(1.3, 0.8, 0.6).translate(sx * (W * 0.92 + 0.05), P.hb + 0.06, F - P.dA - 0.14), '#ffffff');   // specchietto in tinta
+    }
+  }
+  // griglia, presa d'aria, targhe
+  decal(detL, rect(-W * 0.3, hf - 0.12, W * 0.3, hf - 0.01), 2 + n1 * 2, 1, 'f', '#15171a', 0.008);
+  decal(detL, quad([-W * 0.55, P.y0 + 0.12], [W * 0.55, P.y0 + 0.12], [W * 0.5, P.y0 + 0.26], [-W * 0.5, P.y0 + 0.26]), 3 + n1 * 4, 1, 'f', '#121315', 0.007);
+  if (hi) {
+    decal(detL, rect(-0.26, P.y0 + 0.29, 0.26, P.y0 + 0.395), 3, 1, 'f', '#efefec', 0.012);
+    decal(detL, rect(-0.26, P.y0 + 0.29, -0.215, P.y0 + 0.395), 1, 1, 'f', '#1f4aa8', 0.015); decal(detL, rect(0.215, P.y0 + 0.29, 0.26, P.y0 + 0.395), 1, 1, 'f', '#1f4aa8', 0.015);
+    const yp = Math.min(tt - 0.2, P.y0 + 0.62);
+    decal(detL, rect(-0.26, yp - 0.105, 0.26, yp), 3, 1, 'r', '#efefec', 0.012);
+    decal(detL, rect(-0.26, yp - 0.105, -0.215, yp), 1, 1, 'r', '#1f4aa8', 0.015); decal(detL, rect(0.215, yp - 0.105, 0.26, yp), 1, 1, 'r', '#1f4aa8', 0.015);
+    decal(detL, quad([-W * 0.75, P.y0 + 0.1], [W * 0.75, P.y0 + 0.1], [W * 0.7, P.y0 + 0.2], [-W * 0.7, P.y0 + 0.2]), 6, 1, 'r', '#121315', 0.007);   // paraurti
+    if (P.rails) for (const sx of [1, -1]) addGeo(detL, new THREE.BoxGeometry(0.035, 0.035, P.L - P.dB - P.eC - 0.1).translate(sx * W * 0.6, P.hr + 0.03, F - (P.dB + P.L - P.eC) / 2), '#2a2c30');
+  }
+  // ruote: gomma, cerchio a 5 razze (vicino) o disco (lontano)
+  for (const [x, z] of [[1, AXF], [-1, AXF], [1, AXR], [-1, AXR]]) {
+    const X = x * (P.W - 0.13);
+    addGeo(detL, new THREE.CylinderGeometry(WR, WR, 0.2, hi ? 12 : 6).rotateZ(Math.PI / 2).translate(X, WR, z), '#151515');
+    if (hi) addGeo(detL, new THREE.CylinderGeometry(WR * 0.66, WR * 0.66, 0.02, 12).rotateZ(Math.PI / 2).translate(X + x * 0.095, WR, z), hi ? '#3a3d42' : '#8a9096');
+    if (hi) for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; addGeo(detL, new THREE.BoxGeometry(0.02, WR * 0.6, 0.06).translate(0, WR * 0.3, 0).rotateX(a).translate(X + x * 0.105, WR, z), '#b9bec4'); }
+  }
+  // fondo scuro
+  if (hi) addGeo(detL, new THREE.BoxGeometry(P.W * 1.3, 0.12, P.L - 0.7).translate(0, P.y0 + 0.08, 0), '#0c0c0c');
+  const g = new THREE.BufferGeometry(), nP = paintL.p.length / 3, nD = detL.p.length / 3;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...paintL.p, ...detL.p], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([...paintL.n, ...detL.n], 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute([...paintL.c, ...detL.c], 3));
+  const pm = new Float32Array(nP + nD); pm.fill(1, 0, nP); g.setAttribute('pm', new THREE.BufferAttribute(pm, 1)); g.computeBoundingSphere();
+  bg.dispose();
+  return [{ geo: g, colored: true, mat: CAR_MAT }];
+}
+let CAR_CACHE = null;
+// 8 modelli: [i] = parti vicine, .lo = parti lontane, .L/.W ingombro; c[4] (0..3) = classe di ingombro della mappa
+export function parkedCarGeos() {
+  if (CAR_CACHE) return CAR_CACHE;
+  CAR_CACHE = CAR_MODELS.map((P) => { const parts = carModelGeo(P, true); parts.lo = carModelGeo(P, false); parts.L = P.L; parts.W = P.W * 2; parts.type = P.type; parts.name = P.n; return parts; });
+  return CAR_CACHE;
+}
+// modello per un'auto della mappa: classe di ingombro t (0..3) e un numero qualsiasi h per scegliere tra i due modelli della classe
+export const carModelFor = (t, h) => ((t % 4) * 2 + (h & 1)) % CAR_MODELS.length;
+export function setCarEnv(env) { CAR_MAT.envMap = env; CAR_MAT.needsUpdate = true; }

@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt14';
+import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt15';
 
-const V = 'gt14';
+const V = 'gt15';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -261,11 +261,11 @@ export class World {
     const t = this.tiles.get(ti + '_' + tj);
     if (t && t.tunnels.length && y < 1e8) {   // dentro una galleria: conta l'impalcato, non il monte sopra
       for (const tu of t.tunnels) {
-        const p = tu.p, hw = tu.w / 2 + 0.9;
+        const p = tu.p, hw = tu.w / 2 + 1.5;   // oltre le pareti (w/2+1): dentro il tubo si è sempre "in galleria", anche nelle curve
         for (let k = 0; k + 5 < p.length; k += 3) {
           const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
           const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; let u = ((x - ax) * dx + (z - az) * dz) / L2;
-          if (u < -0.02 || u > 1.02) continue; u = Math.max(0, Math.min(1, u));
+          u = Math.max(0, Math.min(1, u));   // niente buchi sul lato esterno delle curve tra un tratto e l'altro
           const px = ax + dx * u, pz = az + dz * u; if ((x - px) ** 2 + (z - pz) ** 2 > hw * hw) continue;
           const deck = ay + (by - ay) * u + 0.03;
           if (y < deck + 3.5 && y > deck - 3) return deck;
@@ -314,6 +314,15 @@ export class World {
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [d, i, j, k] of want) if (!this.tiles.has(k) && !this.loading.has(k) && this.loading.size < 4) this.load(i, j, k);
+    // auto parcheggiate: modello completo entro ~55 m, semplificato oltre (si ricalcola ogni 3 m percorsi)
+    if (!this._lodP || Math.hypot(px - this._lodP[0], pz - this._lodP[1]) > 3) {
+      this._lodP = [px, pz];
+      for (const t of this.tiles.values()) {
+        if (!t.cars) continue;
+        const near = Math.hypot(Math.max(0, Math.abs(px - t.ox - T / 2) - T / 2), Math.max(0, Math.abs(pz - t.oz - T / 2) - T / 2)) < 70;
+        if (near || t.carNear) { this.carLod(t, near ? px : 1e9, near ? pz : 1e9); t.carNear = near; }
+      }
+    }
     for (const [k, t] of this.tiles) {
       const cx = t.ox + T / 2, cz = t.oz + T / 2;
       if (Math.hypot(cx - px, cz - pz) > R + 160) this.unload(k);
@@ -333,6 +342,23 @@ export class World {
     const ip = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = `data/t/${k}.png?v=${V}`; });
     Promise.all([jp, ip]).then(([d, im]) => { if (!ctl.cancelled) this.buildQueue.push({ k, i, j, d, im, ox: d.ox, oz: d.oz }); })
       .catch((e) => { console.warn('tile', k, e); this.loading.delete(k); this.exists.delete(k); });
+  }
+  // riempie le istanze vicine (complete) e lontane (semplici) di ogni modello; le auto abbattute restano dove sono
+  carLod(t, px, pz) {
+    const d = this._lodD || (this._lodD = new THREE.Object3D()), col = this._lodC || (this._lodC = new THREE.Color());
+    for (const S of t.cars) {
+      const cur = new Map();
+      for (const c of S.items) if (c._b && c._b.dead && c._b.parts.length) { const [m, i] = c._b.parts[0]; const mm = new THREE.Matrix4(); m.getMatrixAt(i, mm); cur.set(c, mm); }
+      let nh = 0, nl = 0;
+      for (const c of S.items) {
+        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = c._near ? dd < 62 : dd < 52;
+        const set = near ? S.hi : S.lo, slot = near ? nh++ : nl++;
+        let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(0, c[2], 0); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
+        for (const m of set) { m.setMatrixAt(slot, mm); if (m.instanceColor) { col.setHex(c[3]).convertSRGBToLinear(); m.setColorAt(slot, col); } }
+        if (c._b) c._b.parts = set.map((m) => [m, slot]);
+      }
+      for (const [L, n] of [[S.hi, nh], [S.lo, nl]]) for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    }
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
@@ -462,8 +488,8 @@ export class World {
 
   buildDecals(t, d, group) {
     const P = [], C = [];
-    const COL = [[0.92, 0.92, 0.9], [0.16, 0.36, 0.75], [0.95, 0.78, 0.15], [0.43, 0.40, 0.37], [0.36, 0.30, 0.25], [0.55, 0.53, 0.5]].map(a => a.map(srgb2lin));
-    const YO = [0.035, 0.035, 0.035, 0.03, 0.06, 0.13];   // massicciata, traversine, rotaie un po' più su
+    const COL = [[0.92, 0.92, 0.9], [0.16, 0.36, 0.75], [0.95, 0.78, 0.15], [0.43, 0.40, 0.37], [0.36, 0.30, 0.25], [0.55, 0.53, 0.5], [0.52, 0.40, 0.31], [0.36, 0.27, 0.2]].map(a => a.map(srgb2lin));
+    const YO = [0.035, 0.035, 0.035, 0.03, 0.06, 0.13, 0.022, 0.027];   // 6-7 cubetti e fughe delle strade lastricate   // massicciata, traversine, rotaie un po' più su
     let hf = (x, z) => this.groundAt(x, z);   // a terra; sull'impalcato solo i segni marcati 'dk'
     const strip = (pts, w, col, y0 = 0.035) => {   // striscia drappeggiata sul terreno
       for (let k = 0; k + 3 < pts.length; k += 2) {
@@ -513,7 +539,7 @@ export class World {
     const dummy = new THREE.Object3D(); const col = new THREE.Color();
     const inst = (geoList, items, place, castShadow = true, colorFn = null) => {
       // geoList: [{geo, mat?, colored}] ; items: array
-      if (!items.length) return;
+      if (!items.length) return []; const made = [];
       for (const part of geoList) {
         const m = new THREE.InstancedMesh(part.geo, part.mat || this.M.inst, items.length);
         items.forEach((it, k) => {
@@ -523,8 +549,9 @@ export class World {
         m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
         m.castShadow = castShadow; m.receiveShadow = true; m.computeBoundingSphere();
         if (items[0]._b) m.boundingSphere.radius += 30;   // gli oggetti abbattuti possono volare fuori
-        group.add(m);
+        group.add(m); made.push(m);
       }
+      return made;
     };
     // alberi per tipo
     const byType = new Map();
@@ -541,13 +568,17 @@ export class World {
     // auto parcheggiate
     const byCar = new Map();
     for (const c of d.cars) {
-      const k = c[4] % this.cg.length; if (!byCar.has(k)) byCar.set(k, []); byCar.get(k).push(c); const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
+      const k = carModelFor(c[4], Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17))); if (!byCar.has(k)) byCar.set(k, []); byCar.get(k).push(c); const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
       c._b = brk(t, 'fly', 0.16, 0.75, 0); t.coll.push({ c: [c[0] + fx * 1.1, c[1] + fz * 1.1, 0.95], b: c._b }, { c: [c[0] - fx * 1.1, c[1] - fz * 1.1, 0.95], b: c._b });
     }
+    // due dettagli: modello completo per i riquadri vicini, semplificato per gli altri (si scambiano in update)
+    t.cars = [];
     for (const [k, items] of byCar) {
-      inst(this.cg[k], items, (c, o) => { const y = this.surfaceAt(c[0], c[1]); o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); }, true,
-        (c, cc) => { cc.setHex(c[3]); cc.convertSRGBToLinear(); });
+      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); };
+      const cf = (c, cc) => { cc.setHex(c[3]); cc.convertSRGBToLinear(); };
+      t.cars.push({ hi: inst(this.cg[k], items, pl, true, cf), lo: inst(this.cg[k].lo, items, pl, false, cf), items });
     }
+    this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null;
     // arredo
     const byProp = new Map();
     for (const p of d.props) {
@@ -731,10 +762,28 @@ export class World {
         const np = Math.max(1, Math.ceil(SL / 2.5));
         for (let pi = 0; pi < np; pi++) {
           const ax = sx + (ex - sx) * pi / np, az = sz + (ez - sz) * pi / np, bx = sx + (ex - sx) * (pi + 1) / np, bz = sz + (ez - sz) * (pi + 1) / np, L = SL / np;
+          if (k === 7) {   // merlatura sul tetto (monumenti): parapetto e merli alla quota assoluta wd, nel colore della facciata
+            const mc = new THREE.Color(w[5] || 0x9a6646).convertSRGBToLinear(), c1 = [mc.r, mc.g, mc.b], c2 = shade(c1, 1.12);
+            prism(ax, az, bx, bz, 0.25, wd - 0.15, wd + 0.45, wd - 0.15, wd + 0.45, c1, c2, true, true);
+            for (let s = (1.3 - (acc % 1.3)) % 1.3; s < L - 0.2; s += 1.3) {
+              const s1 = Math.min(L, s + 0.75), x0 = ax + (bx - ax) * s / L, z0 = az + (bz - az) * s / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
+              prism(x0, z0, x1, z1, 0.25, wd + 0.45, wd + h, wd + 0.45, wd + h, c1, c2, true, true);
+            }
+            acc += L; continue;
+          }
           const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz), v0 = P.length / 3;
           if (k === 0) prism(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
           else if (k === 2) prism(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop, true, true);
           else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, true, true); prism(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop, true, true); }
+          else if (k === 6) {   // sbarra abbassata: asta a strisce bianche e rosse su un colonnino con contrappeso
+            if (q === 0 && pi === 0) { post(ax, az, 0.09, ga, ga + 1.1, [0.85, 0.86, 0.84]); prism(ax - (bx - ax) / L * 0.5, az - (bz - az) / L * 0.5, ax, az, 0.12, ga + 0.85, ga + 1.12, ga + 0.85, ga + 1.12, [0.8, 0.1, 0.1], [0.85, 0.12, 0.12], true, true); }
+            for (let s0 = 0; s0 < L - 0.01; s0 += 0.5) {
+              const s1 = Math.min(L, s0 + 0.5), x0 = ax + (bx - ax) * s0 / L, z0 = az + (bz - az) * s0 / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
+              const c = Math.floor((acc + s0) / 0.5 + 1e-3) % 2 ? [0.95, 0.95, 0.93] : [0.82, 0.08, 0.08];
+              prism(x0, z0, x1, z1, 0.04, ga + 0.98, ga + 1.08, ga + 0.98, ga + 1.08, c, c, s0 === 0, s1 >= L);
+            }
+            if (q + 2 === n && pi === np - 1) post(bx, bz, 0.035, gb, gb + 1.0, [0.85, 0.86, 0.84]);   // forcella d'appoggio
+          }
           else {   // 1 recinzione (paletti + 3 correnti), 3 muretto con ringhiera
             const base = k === 3 ? h : 0, top = k === 3 ? h + 0.95 : h, col = k === 3 ? IRON : FENCE;
             if (k === 3) prism(ax, az, bx, bz, 0.17, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
@@ -743,7 +792,9 @@ export class World {
             for (let s = (step - (acc % step)) % step; s <= L; s += step) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; post(x, z, 0.03, this.groundAt(x, z) + base, this.groundAt(x, z) + top, col); }
           }
           acc += L;
-          // niente blocco: solo i palazzi fermano l'auto. Muretti, recinzioni e siepi si sfasciano al passaggio
+          // di solito niente blocco: solo i palazzi fermano l'auto. Muretti, recinzioni e siepi si sfasciano al passaggio;
+          // quelli segnati come bloccanti (sbarre, recinti di aree private) invece fermano come un muro
+          if (w[4]) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) }); continue; }
           const wb = { k, v0, v1: P.length / 3, h, g: null, dead: false, col: k === 2 ? hedge : k === 1 ? FENCE : stucco, col2: k === 4 ? hedge : k === 3 ? IRON : null };
           pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), w: wb });
         }
