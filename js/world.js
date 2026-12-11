@@ -433,7 +433,7 @@ export class World {
           CW.push(...cw); CG.push(...cg); CS.push(...cs); CN.push(...csign);
         }
       }
-      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1 });
+      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0 });
       // tetto
       const rv = b.rv, rc = cl(b.rc);
       for (let q = 0; q + 14 < rv.length + 1; q += 15) {
@@ -573,13 +573,28 @@ export class World {
       const p = tu.p, hw = tu.w / 2 + 1.0, HW = 4.6, HR = 6.2, ch = 1.6;   // semilarghezza, altezza pareti, altezza volta, smusso
       const prof = [[-hw, 0], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, 0]];
       const np = p.length / 3;
+      // normale "a mitra" in ogni vertice: le pareti di due tratti consecutivi si raccordano senza sporgere in carreggiata
+      const segN = [];
+      for (let k = 0; k + 1 < np; k++) { const dx = p[k * 3 + 3] - p[k * 3], dz = p[k * 3 + 5] - p[k * 3 + 2], L = Math.hypot(dx, dz) || 1; segN.push([-dz / L, dx / L]); }
+      const VN = [];
+      for (let k = 0; k < np; k++) {
+        const a = segN[Math.max(0, k - 1)], b = segN[Math.min(segN.length - 1, k)];
+        let mx = a[0] + b[0], mz = a[1] + b[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+        const cs = Math.max(0.5, mx * b[0] + mz * b[1]); VN.push([mx / cs, mz / cs]);
+      }
       for (let k = 0; k + 1 < np; k++) {
         const ax = p[k * 3], ay = p[k * 3 + 1], az = p[k * 3 + 2], bx = p[k * 3 + 3], by = p[k * 3 + 4], bz = p[k * 3 + 5];
         if (!mine((ax + bx) / 2, (az + bz) / 2)) continue;
         const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
         const nx = -dz / L, nz = dx / L;   // sinistra
-        const A = (o, h) => [ax + nx * o, ay + h, az + nz * o], B = (o, h) => [bx + nx * o, by + h, bz + nz * o];
-        for (let q = 0; q + 1 < prof.length; q++) { const [o0, h0] = prof[q], [o1, h1] = prof[q + 1]; push(A(o0, h0), B(o0, h0), B(o1, h1), A(o1, h1), CONC); }
+        const [anx, anz] = VN[k], [bnx, bnz] = VN[k + 1];
+        const A = (o, h) => [ax + anx * o, ay + h, az + anz * o], B = (o, h) => [bx + bnx * o, by + h, bz + bnz * o];
+        // pareti presenti solo dove non cadono su un'altra carreggiata (dato dal build: wl lato +, wr lato -)
+        const wL = !tu.wl || (tu.wl[k] !== '0' && tu.wl[k + 1] !== '0'), wR = !tu.wr || (tu.wr[k] !== '0' && tu.wr[k + 1] !== '0');
+        for (let q = 0; q + 1 < prof.length; q++) {
+          if ((q === 0 || q === 1) && !wR) continue; if ((q === prof.length - 2 || q === prof.length - 3) && !wL) continue;
+          const [o0, h0] = prof[q], [o1, h1] = prof[q + 1]; push(A(o0, h0), B(o0, h0), B(o1, h1), A(o1, h1), CONC);
+        }
         push(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02), ROAD);   // carreggiata
         for (const o of [-tu.w / 2 + 0.2, tu.w / 2 - 0.2]) push(A(o - 0.08, 0.04), A(o + 0.08, 0.04), B(o + 0.08, 0.04), B(o - 0.08, 0.04), LINE);
         const nl = Math.max(1, Math.round(tu.w / 3.5));   // tratteggio tra le corsie
@@ -591,12 +606,21 @@ export class World {
           for (const o of [-hw + ch + 0.6, hw - ch - 0.6]) push(X(o - 0.18, HR - 0.03, f), X(o + 0.18, HR - 0.03, f), X(o + 0.18, HR - 0.03, f1), X(o - 0.18, HR - 0.03, f1), [1, 0.85, 0.55], E, []);
         }
         // pareti: non si esce dal tubo
-        t.coll.push({ seg: [ax + nx * hw, az + nz * hw, bx + nx * hw, bz + nz * hw], y: Math.min(ay, by), tun: true }, { seg: [ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw], y: Math.min(ay, by), tun: true });
+        if (wL) t.coll.push({ seg: [ax + anx * hw, az + anz * hw, bx + bnx * hw, bz + bnz * hw], y: (ay + by) / 2, tun: true });
+        if (wR) t.coll.push({ seg: [ax - anx * hw, az - anz * hw, bx - bnx * hw, bz - bnz * hw], y: (ay + by) / 2, tun: true });
         // portali agli imbocchi
-        for (const [end, ex, ey, ez, sg] of [[k === 0, ax, ay, az, -1], [k === np - 2, bx, by, bz, 1]]) {
+        for (const [end, ex, ey, ez, sg, ci] of [[k === 0, ax, ay, az, -1, 0], [k === np - 2, bx, by, bz, 1, 1]]) {
           if (!end) continue;
           const F = (o, h) => [ex + nx * o + dx / L * sg * 0.3, ey + h, ez + nz * o + dz / L * sg * 0.3], W2 = hw + 2.2, TOP = HR + 1.8;
-          push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT); push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
+          if (tu.cp && tu.cp[ci]) {   // galleria che prosegue fuori dal mondo: muro di fondo che ferma l'auto
+            const F2 = (o, h) => [ex + nx * o - dx / L * sg * 0.2, ey + h, ez + nz * o - dz / L * sg * 0.2];
+            push(F2(-hw, -0.3), F2(hw, -0.3), F2(hw, HW), F2(-hw, HW), [0.55, 0.53, 0.5]); push(F2(-hw, HW), F2(hw, HW), F2(hw - ch, HR), F2(-hw + ch, HR), [0.55, 0.53, 0.5]);
+            for (let q = -1; q <= 1; q += 2) push(F2(q * 1.4 - 0.9, 2.2), F2(q * 1.4 + 0.9, 2.2), F2(q * 1.4 + 0.9, 2.5), F2(q * 1.4 - 0.9, 2.5), [0.95, 0.75, 0.1]);
+            const [x0, , z0] = F2(-hw - 0.5, 0), [x1, , z1] = F2(hw + 0.5, 0); t.coll.push({ seg: [x0, z0, x1, z1], y: ey, tun: true });
+            continue;
+          }
+          if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
+          if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
           push(F(-hw, HR), F(hw, HR), F(hw, TOP), F(-hw, TOP), PORT);
           push(F(-hw, HW), F(-hw + ch, HR), F(-hw + ch, HR), F(-hw, HR), PORT); push(F(hw - ch, HR), F(hw, HW), F(hw, HR), F(hw, HR), PORT);
         }

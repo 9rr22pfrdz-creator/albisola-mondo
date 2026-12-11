@@ -521,22 +521,118 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
     # mai sotto il terreno di oltre 0
     BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln))
 log('ponti', len(BRIDGES))
-# gallerie: quota della carreggiata dagli imbocchi (terreno raccordato) corretta con le quote DBT "in galleria" dove ci sono
+# gallerie: i tratti OSM consecutivi diventano UNA galleria (prima ogni giunto interno prendeva la quota del monte:
+# gobbe e cunette); la carreggiata è una retta in pendenza costante tra le quote delle strade che arrivano agli imbocchi
+from shapely.ops import linemerge
+from scipy.spatial import cKDTree
+def _chain_tunnels(TU):
+    """unisce i tratti che proseguono uno nell'altro (stesso nodo, solo loro due, deviazione < 60°);
+    mai due canne a senso unico affiancate (che si toccano agli estremi tornando indietro)"""
+    if not TU: return []
+    key = lambda c: (round(c[0], 1), round(c[1], 1))
+    inc = {}
+    for i, t in enumerate(TU):
+        cs = list(t['line'].coords); inc.setdefault(key(cs[0]), []).append((i, 0)); inc.setdefault(key(cs[-1]), []).append((i, 1))
+    def outdir(i, end):   # direzione uscendo dal nodo lungo il tratto i
+        cs = list(t_line[i].coords); a_, b_ = (cs[0], cs[1]) if end == 0 else (cs[-1], cs[-2])
+        dx, dz = b_[0] - a_[0], b_[1] - a_[1]; L_ = math.hypot(dx, dz) or 1; return dx / L_, dz / L_
+    t_line = [t['line'] for t in TU]
+    link = {}
+    for k, lst in inc.items():
+        if len(lst) != 2 or lst[0][0] == lst[1][0]: continue
+        (i, ei), (j, ej) = lst; di, dj = outdir(i, ei), outdir(j, ej)
+        if di[0] * dj[0] + di[1] * dj[1] > -0.5: continue   # proseguire = direzioni uscenti quasi opposte
+        link[(i, ei)] = (j, ej); link[(j, ej)] = (i, ei)
+    seen, out = set(), []
+    for s0 in range(len(TU)):
+        if s0 in seen: continue
+        # risale fino a un capo della catena
+        i, e = s0, 0; guard = 0
+        while (i, e) in link and guard < len(TU):
+            j, ej = link[(i, e)]; i, e = j, 1 - ej; guard += 1
+            if i == s0: break
+        # ora (i, e) è il capo libero: percorre la catena
+        coords, mem, cur, ent = [], [], i, e
+        while cur not in seen:
+            seen.add(cur); mem.append(TU[cur]); cs = list(t_line[cur].coords)
+            if ent == 1: cs = cs[::-1]
+            coords += cs if not coords else cs[1:]
+            nxt = link.get((cur, 1 - ent))
+            if not nxt: break
+            cur, ent = nxt
+        big = max(mem, key=lambda t: t['line'].length)
+        out.append(dict(id=big['id'], line=LineString(coords), w=max(t['w'] for t in mem), hw=big['hw'],
+                        name=next((t['name'] for t in sorted(mem, key=lambda t: -t['line'].length) if t['name']), '')))
+    return out
+_n0 = len(TUNNELS); TUNNELS = _chain_tunnels(TUNNELS)
+log('gallerie: tratti OSM', _n0, '-> gallerie intere', len(TUNNELS))
+# quote delle estremità delle strade a raso e dei ponti, per agganciare gli imbocchi
+_EP, _EY = [], []
+for r in roads:
+    if r.get('bridge'): continue
+    s_, y_ = r['prof'][0], r['prof'][1]
+    if len(y_) < 2: continue
+    _EP += [r['line'].coords[0], r['line'].coords[-1]]; _EY += [float(y_[0]), float(y_[-1])]
+for br in BRIDGES:
+    if br['hw'] == 'rail': continue
+    _EP += [(br['pts'][0][0], br['pts'][0][2]), (br['pts'][-1][0], br['pts'][-1][2])]; _EY += [br['pts'][0][1], br['pts'][-1][1]]
+_EKD = cKDTree(np.array(_EP)) if _EP else None
+def portal_y(pt):
+    if _EKD is not None:
+        d, k = _EKD.query(pt, k=4, distance_upper_bound=4.0)
+        ys = [_EY[kk] for dd, kk in zip(np.atleast_1d(d), np.atleast_1d(k)) if np.isfinite(dd)]
+        if ys: return float(np.median(ys)), True
+    return Hat1(*pt), False
+_nconn = 0
 for tu in TUNNELS:
     ln = tu['line']; L = ln.length; n = max(2, int(L / 4.0) + 1); ss = np.linspace(0, L, n)
-    pts_ = [ln.interpolate(v) for v in ss]; ha, hb = Hat1(*ln.coords[0]), Hat1(*ln.coords[-1])
-    lin = ha + (hb - ha) * ss / max(L, 0.01); dz_ = np.full(n, np.nan)
-    for k, q in enumerate(pts_):
-        tx, tz = tangent(ln, ss[k]); r_ = dbt_z(q.x, q.y, tx, tz, 'road', 'galleria', 9.0)
-        if r_ is not None and r_[2] == 'galleria': dz_[k] = r_[1]
-    ok = ~np.isnan(dz_)
-    if ok.sum() >= 2:   # scarto tra DBT e retta degli imbocchi, annullato agli imbocchi
-        res = np.interp(ss, ss[ok], dz_[ok] - lin[ok]); fade = np.minimum(1, np.minimum(ss, L - ss) / 60.0)
-        ys = lin + res * fade
-    else: ys = lin
-    ys = tame(ss, ndimage.gaussian_filter1d(ys, 3.0, mode='nearest'), GMAX.get(tu['hw'].replace('_link', ''), 0.12) * 0.8)
-    ys = ys + (ha - ys[0]) * (1 - ss / max(L, 0.01)) + (hb - ys[-1]) * (ss / max(L, 0.01))   # imbocchi esatti
+    pts_ = [ln.interpolate(v) for v in ss]
+    (ha, ca), (hb, cb) = portal_y(ln.coords[0]), portal_y(ln.coords[-1]); _nconn += ca + cb
+    gmax = GMAX.get(tu['hw'].replace('_link', ''), 0.12)
+    if abs(hb - ha) > 1.5 * gmax * L:   # pendenza impossibile (dati sbagliati a un imbocco): si limita
+        mid = (ha + hb) / 2; half = 1.5 * gmax * L / 2; ha, hb = (mid - half, mid + half) if hb > ha else (mid + half, mid - half)
+    ys = ha + (hb - ha) * ss / max(L, 0.01)
     tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
+log('gallerie: imbocchi agganciati a una strada o a un ponte', _nconn, 'su', 2 * len(TUNNELS))
+# gallerie che escono dal mondo: si tagliano al bordo e lì il tubo è chiuso da un muro di fondo (cp)
+_bx0, _bz0, _bx1, _bz1 = X0 + 6, Z0 + 6, X0 + (NX - 1) * GS - 6, Z0 + (NZ - 1) * GS - 6
+_keep = []
+for tu in TUNNELS:
+    P_ = np.array([(q[0], q[2]) for q in tu['pts']]); m_ = (P_[:, 0] > _bx0) & (P_[:, 0] < _bx1) & (P_[:, 1] > _bz0) & (P_[:, 1] < _bz1)
+    tu['cp'] = [0, 0]
+    if m_.all(): _keep.append(tu); continue
+    idx = np.flatnonzero(m_)
+    if len(idx) < 3: continue
+    i0, i1 = idx[0], idx[-1]
+    tu['cp'] = [int(i0 > 0), int(i1 < len(m_) - 1)]
+    tu['pts'] = tu['pts'][i0:i1 + 1]; tu['ys'] = tu['ys'][i0:i1 + 1]; tu['ss'] = tu['ss'][i0:i1 + 1] - tu['ss'][i0]
+    tu['line'] = LineString([(q[0], q[2]) for q in tu['pts']]); _keep.append(tu)
+log('gallerie tagliate al bordo del mondo', sum(1 for t in _keep if any(t['cp'])), 'tolte', len(TUNNELS) - len(_keep))
+TUNNELS = _keep
+# pareti del tubo: mai dentro un'altra carreggiata alla stessa quota (canne affiancate a senso unico come Corso Svizzera,
+# strade che si staccano agli imbocchi). Dove la parete cadrebbe su un'altra strada si toglie: il tubo resta aperto verso di lei
+_TL = [tu['line'] for tu in TUNNELS]; _TT = STRtree(_TL) if _TL else None
+_GR = [r for r in roads if not r.get('bridge')]; _GT = STRtree([r['line'] for r in _GR]) if _GR else None
+_nwall = _ncut = 0
+for ti_, tu in enumerate(TUNNELS):
+    hwt = tu['w'] / 2 + 1.0; ln = tu['line']; flags = {1: [], -1: []}
+    for q, y, s_ in zip(tu['pts'], tu['ys'], tu['ss']):
+        tx, tz = tangent(ln, min(s_, ln.length - 0.01)); nx, nz = -tz, tx
+        for sg in (1, -1):
+            wx, wz = q[0] + nx * hwt * sg, q[2] + nz * hwt * sg; P_ = Point(wx, wz); blocked = False
+            if _TT is not None:
+                for k in _TT.query(P_.buffer(12)):
+                    k = int(k)
+                    if k == ti_: continue
+                    o = TUNNELS[k]
+                    if o['line'].distance(P_) < o['w'] / 2 + 0.4 and abs(float(np.interp(o['line'].project(P_), o['ss'], o['ys'])) - y) < 3.0: blocked = True; break
+            if not blocked and _GT is not None:
+                for k in _GT.query(P_.buffer(12)):
+                    r = _GR[int(k)]
+                    if r['line'].distance(P_) < r['w'] / 2 + 0.3 and abs(float(np.interp(r['line'].project(P_), r['prof'][0], r['prof'][1])) - y) < 2.5: blocked = True; break
+            flags[sg].append(0 if blocked else 1); _nwall += 1; _ncut += blocked
+    tu['wl'] = ''.join(map(str, flags[1])); tu['wr'] = ''.join(map(str, flags[-1]))
+log('gallerie: punti di parete', _nwall, 'tolti perché su un\'altra carreggiata', _ncut)
 # celle di terreno da aprire: dove il terreno taglierebbe il tubo (imbocchi, gallerie artificiali poco coperte)
 HOLE = np.zeros((NZ, NX), bool)
 for tu in TUNNELS:
@@ -1882,7 +1978,7 @@ for tj in range(NTZ):
         out['dec'] = [[c, w, dl, gl, R1(ph), [R1(v) for xz in pts for v in xz], dk] for c, w, dl, gl, ph, pts, dk in TD['dec']]
         out['zeb'] = [[R1(x), R1(z), R1(a, 3), R1(w, 1)] for x, z, a, w in TD['zeb']]
         if TD.get('tunnels'):
-            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
+            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], wl=tu['wl'], wr=tu['wr'], cp=tu.get('cp', [0, 0]), p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
         hh_ = HOLE[j0:j0 + CPT, i0:i0 + CPT]
         if hh_.any(): out['ho'] = [int(v) for v in np.flatnonzero(hh_.ravel())]
         out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']]) for br in TD['bridges']]

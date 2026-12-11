@@ -449,8 +449,8 @@ async function radioLoad() {
   RADIO.i = ((RADIO.i % RADIO.list.length) + RADIO.list.length) % RADIO.list.length;
 }
 function radioVol(v) { OPT.radioV = v; saveOpt(); if (RADIO.gain) RADIO.gain.gain.value = v; else if (RADIO.el) RADIO.el.volume = v; }
-function radioPlay(cors = true) {
-  const st = RADIO.list[RADIO.i]; if (!st) return;
+function radioPlay(cors = true, st = RADIO.list[RADIO.i]) {
+  if (!st) return;
   if (RADIO.el) { RADIO.el.pause(); RADIO.el.removeAttribute('src'); RADIO.el.load(); }
   const el = RADIO.el = new Audio(); RADIO.gain = null;
   if (cors && audio.ctx) {   // volume tramite Web Audio (su iPhone il volume dell'elemento audio non si può cambiare)
@@ -458,11 +458,19 @@ function radioPlay(cors = true) {
     try { const src = audio.ctx.createMediaElementSource(el); const g = audio.ctx.createGain(); g.gain.value = OPT.radioV ?? 0.7; src.connect(g); g.connect(audio.ctx.destination); RADIO.gain = g; } catch (e) { RADIO.gain = null; }
   } else el.volume = OPT.radioV ?? 0.7;
   el.src = st.url; RADIO.on = true; $('#rName').textContent = '📻 ' + st.name; $('#rPlay').textContent = '⏸';
-  el.play().catch(() => { if (cors) radioPlay(false); else { $('#rName').textContent = '📻 ' + st.name + ' (non disponibile)'; } });
-  el.onerror = () => { if (cors && RADIO.el === el) radioPlay(false); };
-  OPT.radioI = RADIO.i; saveOpt();
+  el.play().catch(() => { if (cors) radioPlay(false, st); else { $('#rName').textContent = '📻 ' + st.name + ' (non disponibile)'; } });
+  el.onerror = () => { if (cors && RADIO.el === el) radioPlay(false, st); };
+  OPT.radioI = RADIO.i; OPT.radioU = st.url; OPT.radioN = st.name; OPT.radioOff = false; saveOpt();
 }
-function radioStop() { if (RADIO.el) RADIO.el.pause(); RADIO.on = false; $('#rPlay').textContent = '▶'; }
+function radioStop() { if (RADIO.el) RADIO.el.pause(); RADIO.on = false; $('#rPlay').textContent = '▶'; OPT.radioOff = true; saveOpt(); }
+// all'avvio la radio parte subito (dentro il tocco su "Guida", come vuole iPhone) sull'ultima stazione ascoltata o su Rai Radio 1;
+// l'elenco completo si carica intanto e la stazione resta quella
+function radioAutostart() {
+  if (OPT.radioOff) return;
+  const st = OPT.radioU ? { name: OPT.radioN || 'Radio', url: OPT.radioU } : RADIO_FALLBACK[0];
+  radioPlay(true, st);
+  radioLoad().then(() => { const k = RADIO.list.findIndex((q) => q.url === st.url); if (k >= 0) RADIO.i = k; });
+}
 tapBtn('#bRadio', async () => { const p = $('#radio'); p.classList.toggle('hide'); if (!p.classList.contains('hide')) { $('#rName').textContent = RADIO.list.length ? '📻 ' + RADIO.list[RADIO.i].name : 'Carico le stazioni…'; await radioLoad(); if (!RADIO.on) $('#rName').textContent = '📻 ' + RADIO.list[RADIO.i].name; } });
 tapBtn('#rPlay', async () => { await radioLoad(); if (RADIO.on) radioStop(); else radioPlay(); });
 tapBtn('#rNext', async () => { await radioLoad(); RADIO.i = (RADIO.i + 1) % RADIO.list.length; radioPlay(); });
@@ -473,6 +481,7 @@ for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev,
 function startGame() {
   if (ST.started) return; ST.started = true; $('#start').classList.add('hide');
   audio.start(); audio.setVolume(OPT.vol);
+  try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
 }
 $('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';

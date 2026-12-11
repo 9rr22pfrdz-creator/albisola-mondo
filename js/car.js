@@ -91,6 +91,8 @@ export class Car {
     let Fdrive = 0;
     if (this.assist && Math.abs(this.u) > 1) { const beta = Math.abs(Math.atan2(this.v, Math.abs(this.u))); Te *= clamp(1 - (beta - 0.12) * 4, 0.25, 1); }
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
+    // a pedale alzato il freno motore si oppone solo al moto: da fermo non spinge mai l'auto (prima la faceva arretrare)
+    if (thr < 0.05) Fdrive = -Math.sign(this.u) * Math.abs(Fdrive) * Math.min(1, Math.abs(this.u) / 2);
     // --- cambio automatico
     if (this.auto && this.gear > 0 && this.shiftT <= 0) {
       // cambio sportivo: col gas giù cerca subito la marcia che tiene il motore in coppia (kickdown anche di più marce),
@@ -149,6 +151,8 @@ export class Car {
     if (brk > 0) Fb += brk * S.brake;
     if (this.hand) Fb += S.hand;
     const brakeLim = mu * (Fzf + Fzr) * 1.0;
+    // hold: senza pedali, sotto il passo d'uomo l'auto si ferma e resta ferma anche in salita o in discesa
+    if (onGround && inp.thr < 0.05 && inp.brk < 0.05 && Math.abs(u) < 1.6) Fb = Math.max(Fb, S.m * G * 0.42 + 1800);
     Fb = Math.min(Fb, brakeLim);
     const brakeDir = Math.abs(u) > 0.05 ? -Math.sign(u) : 0;
     // resistenze
@@ -214,9 +218,12 @@ export class Car {
         let nx = 0, nz = 0, pen = 0;
         if (c.r) {
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;
+          if (c.y0 !== undefined && c.y0 > this.y + 2.5) continue;   // palazzo sul monte sopra una galleria: l'auto passa sotto
           const res = polyPush(cx, cz, rad, c.r); if (!res) continue; [nx, nz, pen] = res;
         } else if (c.c) {
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;   // pilone sotto l'impalcato su cui sto passando
+          if (c.y0 === undefined) c.y0 = this.w.groundAt(c.c[0], c.c[1]);
+          if (c.y0 > this.y + 2.5) continue;                           // albero o palo sul monte sopra una galleria
           const dx = cx - c.c[0], dz = cz - c.c[1], d = Math.hypot(dx, dz), m = rad + c.c[2];
           if (d >= m || d < 1e-4) continue; nx = dx / d; nz = dz / d; pen = m - d;
           if (c.b) {   // oggetto abbattibile: l'auto è un blocco indistruttibile, lo sbalza via e prosegue
