@@ -133,7 +133,7 @@ status('Costruisco i quartieri vicini…', 0.35);
 const car = new Car(world);
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto';
 car.place(sp.x, sp.z, sp.a);
-const PC = playerCar('#c81e24');
+const PC = playerCar('#0b0c0f', renderer);
 PC.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 scene.add(PC.group);
 const audio = new CarAudio(); audio.setVolume(OPT.vol);

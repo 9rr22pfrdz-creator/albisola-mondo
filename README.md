@@ -1,6 +1,6 @@
 # Albisola GT (test personale)
 
-Tutta Albisola Superiore e Albissola Marina da guidare nel browser, in stile racing: auto con fisica (acceleratore, freno, freno a mano, 6 marce automatiche o manuali), rumore del motore sintetizzato, minimappa, contagiri. Funziona su iPhone (Safari, in orizzontale) e su computer.
+Savona, Albisola Superiore, Albissola Marina e Celle Ligure da guidare nel browser, in stile racing: auto con fisica (acceleratore, freno, freno a mano, 6 marce automatiche o manuali), rumore del motore sintetizzato, minimappa, contagiri. Funziona su iPhone (Safari, in orizzontale) e su computer.
 
 **Gioca:** https://9rr22pfrdz-creator.github.io/albisola-mondo/
 
@@ -24,6 +24,7 @@ Tutta Albisola Superiore e Albissola Marina da guidare nel browser, in stile rac
 - **Mappa, radio, auto:** tocca la minimappa per la mappa grande e il teletrasporto; 📻 radio italiane dall'elenco aperto radio-browser.info (in mancanza, i flussi Rai); a piedi il tasto 🚗 fa comparire l'auto dove sei.
 - **Segnala (📍):** mentre giri salvi un punto con una nota; dal menu le copi tutte per mandarle e correggerle.
 - **Indizi dalle foto:** colori dei palazzi, persiane, negozi, portici, parcheggi, alberi e marciapiedi sono stati letti a mano dalle foto dei punti e scritti come testo in `tools/indizi_foto.py`; delle foto si usano solo posizione e direzione. **Nessuna foto né ritaglio di foto è pubblicato**. Le vie senza foto prendono lo stile della stessa via o uno stile ligure di default.
+- **Auto del giocatore:** berlina a due volumi nera modellata in codice per sezioni arrotondate, vernice con trasparente lucido che riflette cielo e orizzonte (mappa d'ambiente generata), fanali a doppio elemento LED, doppio scarico, spoiler sul tetto. Nessun marchio.
 - Facciate procedurali (atlante disegnato in codice, `tools/atlas.py`), tetti a padiglione in ardesia o coppi, auto in sosta e arredo generati.
 - Motore grafico: three.js (MIT). Il mondo è diviso in riquadri da 200 m caricati attorno all'auto.
 
@@ -32,6 +33,7 @@ Progetto personale, non commerciale.
 ## Rigenerare i dati
 Servono i dati sorgente in `data-src/` (non inclusi: DTM, CTR, estratti OSM, DB Topografico, ortofoto).
 ```
+python3 tools/fetch_base.py     # DTM, edifici CTR e OpenStreetMap per tutta l'area (Celle–Savona)
 python3 tools/fetch_dbt.py      # DB Topografico della Regione (strade 3D, ponti, ferrovia, quote)
 python3 tools/fetch_orto.py     # ortofoto 2022 (solo per l'elaborazione, mai pubblicata)
 python3 tools/orto_dati.py      # ne ricava chiome, prati e mappa della vernice a terra

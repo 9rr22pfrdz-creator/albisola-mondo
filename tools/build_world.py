@@ -223,7 +223,10 @@ BLD = []
 for f in ctr['features']:
     pr = f['properties']
     if pr.get('def_sotterr') == 'Sotterraneo': continue
-    ring = f['geometry']['coordinates'][0]
+    gm_ = f['geometry']
+    if not gm_: continue
+    ring = gm_['coordinates'][0] if gm_['type'] == 'Polygon' else max((pp[0] for pp in gm_['coordinates']), key=len) if gm_['type'] == 'MultiPolygon' else None
+    if not ring or len(ring) < 4: continue
     xs, zs = geo.L(np.array([c[0] for c in ring]), np.array([c[1] for c in ring]))
     p = Polygon(list(zip(xs, zs)))
     if not p.is_valid: p = p.buffer(0)
@@ -1955,7 +1958,7 @@ Hf = H[::fk, ::fk]
 far = dict(step=FS, nx=Hf.shape[1], nz=Hf.shape[0], h=[int(round(v * 10)) for v in Hf.ravel()], b=far_b)
 json.dump(far, open(os.path.join(OUT, 'far.json'), 'w'), separators=(',', ':'))
 # mappa colore 2048
-MS = 2048
+MS = 4096   # 11.6 km di mondo: ~0.35 px/m per minimappa e mappa grande
 img = Image.fromarray(LCcol[LC]).resize((MS, MS), Image.BILINEAR)
 # rilievo (ombreggiatura)
 gx, gz = np.gradient(Hs, GS)
@@ -2012,10 +2015,15 @@ CURATED = [('Lungomare degli Artisti', -900, 1250), ('Piazza della Concordia', -
            ('Passeggiata Montale (Albisola Capo)', 300, 860), ('Corso Filippo Ferrari', 204, 710), ('Via Giuseppe Garibaldi', -177, 789),
            ('Via dei Conradi', -105, 568), ('Corso Mazzini', -186, 283), ('Piazza della Libertà (Albisola Sup.)', -228, -220),
            ('Piazza San Nicolò', -357, -280), ('Viale Matteotti', -500, 995), ('Corso Bigliati', -1186, 1678), ('Monte Ellera', -600, -1500)]
+# Savona e Celle Ligure (coordinate geografiche)
+for nm_, lo_, la_ in (('Savona – Piazza Sisto IV', 8.4812, 44.3085), ('Savona – Via Paleocapa', 8.4827, 44.3094), ('Savona – Torretta e Darsena', 8.4836, 44.3063),
+                      ('Savona – Fortezza del Priamar', 8.4768, 44.3047), ('Savona – Corso Italia', 8.4793, 44.3076), ('Savona – Lungomare Matteotti', 8.4735, 44.3033),
+                      ('Celle Ligure – Lungomare', 8.5465, 44.3424), ('Celle Ligure – Centro', 8.5450, 44.3433), ('Celle Ligure – Piani di Celle', 8.5590, 44.3470)):
+    x_, z_ = geo.L(lo_, la_); CURATED.append((nm_, x_, z_))
 for k_, (lo_, la_, tg) in N.items():
     if tg.get('place') in ('village', 'hamlet', 'suburb', 'neighbourhood', 'quarter') and tg.get('name') in ('Luceto', 'Grana', 'Vigo', 'Capo Torre', 'Ellera', 'Valloria', 'Poggio del Sole', 'Olivetta', 'Ravezza'):
         x, z = NP[k_]
-        if -1300 < x < 1500: CURATED.append((tg['name'], x, z))
+        if -1300 < x < 1500 and -2800 < z < 2800: CURATED.append((tg['name'], x, z))
 for nm, rx, rz in CURATED:
     r = nearest_road(rx, rz, 250)
     if r is None: continue
@@ -2023,10 +2031,10 @@ for nm, rx, rz in CURATED:
     a = r['line'].interpolate(max(0, s - 1)); b2 = r['line'].interpolate(min(r['line'].length, s + 1))
     places.append(place(nm, p.x, p.y, math.atan2(b2.x - a.x, b2.y - a.y)))
 for k_, (lo_, la_, tg) in N.items():
-    if tg.get('railway') == 'station' and tg.get('name') == 'Albisola':
+    if tg.get('railway') == 'station' and tg.get('name') in ('Albisola', 'Savona', 'Celle Ligure'):
         x, z = NP[k_]; r = nearest_road(x, z, 80)
         if r:
-            p = r['line'].interpolate(r['line'].project(Point(x, z))); places.append(place('Stazione di Albisola', p.x, p.y, 0))
+            p = r['line'].interpolate(r['line'].project(Point(x, z))); places.append(place('Stazione di ' + tg['name'], p.x, p.y, 0))
 meta = dict(v=1, origin=dict(lat=geo.LAT0, lng=geo.LNG0), tile=TILE, gs=GS, tpx=TPX, x0=X0, z0=Z0, ntx=NTX, ntz=NTZ, tiles=meta_tiles,
             spawn=spawn or place('Centro', 0, 0), places=places,
             hints=[dict(id=h['id'], x=R1(h['x']), z=R1(h['z'])) for h in HINTS if not h['facade']],

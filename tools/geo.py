@@ -6,7 +6,7 @@ from pyproj import Transformer
 from scipy import ndimage
 
 LAT0, LNG0 = 44.3375, 8.513
-BBOX = (8.480, 44.313, 8.546, 44.361)          # lng0, lat0, lng1, lat1 (area del mondo)
+BBOX = (8.430, 44.288, 8.572, 44.361)          # lng0, lat0, lng1, lat1 (area del mondo: Savona, Albisola, Celle Ligure)
 TILE = 200.0                                    # lato riquadro (m)
 GS = 2.5                                        # passo griglia altezze (m)
 TPX = 512                                       # pixel della mappa superfici per riquadro
