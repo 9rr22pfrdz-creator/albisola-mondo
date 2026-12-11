@@ -760,19 +760,20 @@ for k_, (lo_, la_, tg) in N.items():
         elif lt == 'needleleaved': t = 'pine'
         TREES.append((x, z, TREE_T[t], 0.8 + hr(k_, 'ts') * 0.5))
 for x, z, kind in HINT_TREES: TREES.append((x, z, TREE_T.get(kind, 0), 0.85 + hr(x, z) * 0.4))
+HINT_XY = {(round(x, 2), round(z, 2)) for x, z, _ in HINT_TREES}
 def in_island(x, z, m=0.0):
     return any(math.hypot(x - cx, z - cz) < ri + m for cx, cz, ri, _ in ISLANDS)
 TREES = [t for t in TREES if not in_island(t[0], t[1], 0.2)]
+ISLAND_PLANTS = []
 for cx, cz, ri, nm in ISLANDS:
-    if 'Conradi' in nm:   # rotonde di Via dei Conradi: alberi in mezzo (segnalato da chi ci abita)
-        n = 3 if ri >= 2.8 else 1
-        for k in range(n):
-            a = k * 2.094 + 0.5; d = ri * 0.45 if n > 1 else 0
-            TREES.append((cx + math.cos(a) * d, cz + math.sin(a) * d, 0 if k % 2 == 0 else 4, 0.62 + 0.1 * k))
-    else:                  # altre rotonde: aiuola con arbusti e oleandri
+    if 'Conradi' in nm:   # Via dei Conradi: aiuola fiorita senza alberi, palo dei lampioni al centro (dalle foto)
+        for k in range(5):
+            a = k * 1.257 + 0.3; d = ri * 0.55
+            ISLAND_PLANTS.append((cx + math.cos(a) * d, cz + math.sin(a) * d, 7 if k % 2 else 5, 0.45 + 0.1 * hr(cx, k)))
+    else:                  # altre rotonde: aiuola con arbusti e oleandri bassi
         for k in range(max(2, int(ri * 1.3))):
             a = k * 2.4 + hr(cx, k) * 0.6; d = ri * (0.25 + 0.4 * hr(cz, k))
-            TREES.append((cx + math.cos(a) * d, cz + math.sin(a) * d, 7 if k % 2 else 5, 0.8 + 0.3 * hr(k, cx)))
+            ISLAND_PLANTS.append((cx + math.cos(a) * d, cz + math.sin(a) * d, 7 if k % 2 else 5, 0.6 + 0.25 * hr(k, cx)))
 for w, (nds, tg) in WAYS.items():
     if tg.get('natural') == 'tree_row':
         ln = LineString(wcoords(w)); n = int(ln.length / 8)
@@ -910,7 +911,7 @@ log('strisce', len(DECALS), 'pedonali', len(ZEBRAS))
 # arredo: lampioni lungo le strade urbane, oggetti OSM, oggetti delle foto
 PROPS = []  # x, z, ang, tipo
 PROP_T = ['lamp', 'bench', 'bin', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking',
-          'bollard', 'bus_stop', 'traffic_signals', 'hedge', 'fence', 'railing', 'bike', 'moto', 'umbrella', 'flowerbed', 'wall', 'meter', 'playground', 'arch', 'barrier', 'gate', 'hoarding', 'recycling', 'fountain', 'flagpole']
+          'bollard', 'bus_stop', 'traffic_signals', 'hedge', 'fence', 'railing', 'bike', 'moto', 'umbrella', 'flowerbed', 'wall', 'meter', 'playground', 'arch', 'barrier', 'gate', 'hoarding', 'recycling', 'fountain', 'flagpole', 'lamp_tall']
 PI = {k: i for i, k in enumerate(PROP_T)}
 for r in roads:
     if not r['urban'] or r['bridge'] or r['hw'] in ('service', 'track', 'motorway'): continue
@@ -944,6 +945,7 @@ for k_, (lo_, la_, tg) in N.items():
     if k: PROPS.append((x, z, hr(k_) * 6.28, PI[k]))
 for x, z, a, kind in HINT_OBJ:
     if kind in PI: PROPS.append((x, z, a, PI[kind]))
+ISLAND_PROPS = [(cx, cz, 0.0, PI['lamp_tall']) for cx, cz, ri, nm in ISLANDS if 'Conradi' in nm]
 # ombrelloni negli stabilimenti balneari
 UMB = []
 for tg, p, w in AREAS:
@@ -982,14 +984,68 @@ def tile_of(x, z):
 TILES = collections.defaultdict(lambda: dict(b=[], trees=[], cars=[], props=[], umb=[], dec=[], zeb=[], bridges=[], water=[], piers=[], roads=[]))
 for b in BLD:
     i, j = tile_of(b['P'].centroid.x, b['P'].centroid.y); TILES[(i, j)]['b'].append(b)
+# ------------------------------------------------------------------ strade sempre libere
+# regola: mai alberi sull'asfalto (carreggiata e parcheggi); auto in sosta e arredo mai dentro la carreggiata di nessuna strada.
+log('strade libere')
+RT = STRtree([r['line'] for r in roads])
+def clearance(xy, reach=14.0):
+    # margine = distanza dall'asse - mezza carreggiata (min 2 m), sulla strada peggiore; più il punto sull'asse e la strada
+    if not xy: return np.zeros(0), [None] * 0
+    pts = shapely.points(np.array(xy))
+    pi_, ri_ = RT.query(pts, predicate='dwithin', distance=reach)
+    marg = np.full(len(xy), 1e9); info = [None] * len(xy)
+    for a, b in zip(pi_.tolist(), ri_.tolist()):
+        r = roads[b]; ln = r['line']; s = ln.project(pts[a]); d = ln.distance(pts[a])
+        hw = max(float(r['hw2'][min(len(r['hw2']) - 1, int(s / SAMP))]), 2.0)
+        if d - hw < marg[a]: marg[a] = d - hw; info[a] = (r, s, d, hw)
+    return marg, info
+def push_out(x, z, inf, gap):   # sposta il punto al bordo della carreggiata, dal lato in cui si trova
+    r, s, d, hw = inf; ln = r['line']; q = ln.interpolate(s)
+    if d > 0.05: nx, nz = (x - q.x) / d, (z - q.y) / d
+    else:
+        a = ln.interpolate(max(0, s - 0.5)); b = ln.interpolate(min(ln.length, s + 0.5)); tx, tz = b.x - a.x, b.y - a.y; tn = math.hypot(tx, tz) or 1
+        nx, nz = -tz / tn, tx / tn
+    return q.x + nx * (hw + gap), q.y + nz * (hw + gap)
+n0 = (len(TREES), len(CARS), len(PROPS))
+asph = [g for g in ASPH if g.is_valid and not g.is_empty]; AT = STRtree(asph)
+def on_asphalt(xy):
+    if not xy: return np.zeros(0, bool)
+    pi_, _ = AT.query(shapely.points(np.array(xy)), predicate='intersects'); m = np.zeros(len(xy), bool); m[pi_] = True; return m
+# alberi
+marg, info = clearance([(t[0], t[1]) for t in TREES])
+keep = []
+for t, m, inf in zip(TREES, marg, info):
+    if m >= 0.7: keep.append(t); continue
+    if (round(t[0], 2), round(t[1], 2)) in HINT_XY:   # albero visto in foto ai lati della via: lo porto fuori dalla carreggiata
+        x, z = push_out(t[0], t[1], inf, 1.6); keep.append((x, z, t[2], t[3]))
+moved = keep
+m2, _ = clearance([(t[0], t[1]) for t in moved]); oa = on_asphalt([(t[0], t[1]) for t in moved])
+TREES = [t for t, m, a in zip(moved, m2, oa) if m >= 0.7 and not a]
+# auto in sosta
+cc_ = []
+for c in CARS: fx, fz = math.sin(c[2]), math.cos(c[2]); cc_ += [(c[0] + fx * 1.1, c[1] + fz * 1.1), (c[0] - fx * 1.1, c[1] - fz * 1.1)]
+marg, _ = clearance(cc_)   # entrambi i cerchi d'urto dell'auto fuori dalla carreggiata
+CARS = [c for k, c in enumerate(CARS) if min(marg[2 * k], marg[2 * k + 1]) >= 0.85 and not in_island(c[0], c[1], 1.2)]
+# arredo: cartelli, semafori, lampioni sull'asse (nodi OSM) -> al bordo; il resto in carreggiata si toglie
+EDGE_OK = {PI[k] for k in ('lamp', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking', 'traffic_signals', 'meter', 'bus_stop', 'flagpole')}
+marg, info = clearance([(q[0], q[1]) for q in PROPS])
+P2 = []
+for q, m, inf in zip(PROPS, marg, info):
+    if in_island(q[0], q[1], 0.3): continue
+    if m >= 0.25: P2.append(q)
+    elif q[3] in EDGE_OK:
+        x, z = push_out(q[0], q[1], inf, 1.6 if q[3] == PI['bus_stop'] else 0.45); P2.append((x, z, q[2], q[3]))
+PROPS = P2 + ISLAND_PROPS
+TREES += ISLAND_PLANTS
+chk = [(t[0], t[1]) for t in TREES if t[2] not in (5, 7)] + [(c[0], c[1]) for c in CARS]
+mk, _ = clearance(chk); log('verifica: oggetti in carreggiata', int((mk < 0).sum()), '(isole rotonde escluse:', len(ISLAND_PLANTS), ')')
+log('strade libere: alberi', n0[0], '->', len(TREES), 'auto', n0[1], '->', len(CARS), 'arredo', n0[2], '->', len(PROPS))
 for t in TREES:
     TILES[tile_of(t[0], t[1])]['trees'].append(t)
 for c in CARS: TILES[tile_of(c[0], c[1])]['cars'].append(c)
 for p in PROPS: TILES[tile_of(p[0], p[1])]['props'].append(p)
 for u in UMB: TILES[tile_of(u[0], u[1])]['umb'].append(u)
 for z_ in ZEBRAS: TILES[tile_of(z_[0], z_[1])]['zeb'].append(z_)
-CARS = [c for c in CARS if not in_island(c[0], c[1], 1.2)]
-PROPS = [q for q in PROPS if not in_island(q[0], q[1], 0.3)]
 for d in DECALS:
     pts = d[4]
     if len(pts) < 2: continue

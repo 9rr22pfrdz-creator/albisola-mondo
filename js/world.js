@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt2';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt3';
 
-const V = 'gt2';
+const V = 'gt3';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -162,7 +162,7 @@ const BREAKABLE = {
   3: ['topple', 0.15, 0.02, 0, 2.5], 4: ['topple', 0.15, 0.02, 0, 2.5], 5: ['topple', 0.15, 0.02, 0, 2.5], 6: ['topple', 0.15, 0.02, 0, 2.5],
   7: ['topple', 0.15, 0.02, 0, 2.5], 8: ['topple', 0.15, 0.02, 0, 2.5], 9: ['topple', 0.15, 0.02, 0, 2.5], 10: ['fly', 0.15, 0.02, 0.45, 0],
   12: ['topple', 0.2, 0.04, 0, 3.6], 16: ['fly', 0.6, 0.02, 0.5, 0], 17: ['fly', 0.8, 0.05, 0.6, 0], 18: ['fly', 0.4, 0.01, 1.1, 0],
-  21: ['topple', 0.15, 0.02, 0, 1.5], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8],
+  21: ['topple', 0.15, 0.02, 0, 1.5], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8], 30: ['topple', 0.25, 0.06, 0, 8.2],
 };
 const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
 
@@ -519,7 +519,7 @@ export class World {
     }
     for (const [k, items] of byProp) {
       const g = this.pg[k]; if (!g) continue;
-      inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13);
+      inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
     }
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });

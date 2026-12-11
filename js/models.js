@@ -109,6 +109,11 @@ export function propGeos() {
   G[27] = [{ geo: merge([[bx(1.2, 1.4, 1.0, 0, 0.7, 0), '#2f6d4f'], [bx(1.2, 1.4, 1.0, 1.3, 0.7, 0), '#e0b020'], [bx(1.2, 1.4, 1.0, -1.3, 0.7, 0), '#2257a8']]), colored: false }];
   G[28] = [{ geo: merge([[cyl(1.6, 1.8, 0.6, 0, 0, 0, 14), '#c9c1b2'], [cyl(0.25, 0.3, 1.6, 0, 0, 0, 8), '#c9c1b2'], [cyl(1.45, 1.45, 0.05, 0, 0.5, 0, 14), '#4fa3c7']]), colored: false }];
   G[29] = [{ geo: merge([[cyl(0.05, 0.06, 8, 0, 0, 0, 5), '#dddddd'], [bx(0.02, 0.6, 1.0, 0, 7.5, 0.5), '#2f8f4f']]), colored: false }];
+  // 30 palo alto con tre lampade (centro della rotonda di Via dei Conradi)
+  { const parts = [[cyl(0.11, 0.16, 8.2, 0, 0, 0, 8), grey]];
+    for (let k = 0; k < 3; k++) { const a = k * 2.094; const ax = Math.sin(a), az = Math.cos(a);
+      parts.push([T(new THREE.BoxGeometry(0.07, 0.07, 0.8).rotateY(a), ax * 0.4, 8.15, az * 0.4), grey], [T(new THREE.BoxGeometry(0.5, 0.12, 0.34).rotateY(a), ax * 0.85, 8.2, az * 0.85), dark], [T(new THREE.BoxGeometry(0.42, 0.03, 0.28).rotateY(a), ax * 0.85, 8.13, az * 0.85), '#fff4c8']); }
+    G[30] = [{ geo: merge(parts), colored: false }]; }
   return G;
 }
 
