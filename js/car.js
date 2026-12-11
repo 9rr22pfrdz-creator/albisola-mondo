@@ -6,7 +6,7 @@ export const CAR_SPEC = {
   idle: 900, redline: 7200, limiter: 7400,
   gears: [3.45, 2.15, 1.55, 1.2, 0.98, 0.82], rev: 3.3, final: 4.05,
   brake: 15500, hand: 5200, mu: 1.38, B: 8.5, drag: 0.5, roll: 190,
-  shiftTime: 0.16,
+  shiftTime: 0.13,
 };
 function torque(rpm) {   // Nm, 4 cilindri turbo "sportivo"
   const pts = [[0, 0], [800, 150], [1800, 250], [3000, 330], [4800, 345], [6200, 320], [7200, 280], [7600, 0]];
@@ -41,6 +41,10 @@ export class Car {
     this.gear = ng === 0 ? (d > 0 ? 1 : -1) : ng;
     if (this.gear === -1 && this.u > 1.5) { this.gear = 1; return; }
     this.shiftT = this.S.shiftTime; this.events.push({ t: 'shift', up: d > 0 });
+  }
+  shiftTo(g) {   // scalata diretta (kickdown): una sola cambiata anche saltando marce
+    if (this.shiftT > 0 || g === this.gear || g < 1 || g > this.S.gears.length) return;
+    const up = g > this.gear; this.gear = g; this.shiftT = this.S.shiftTime * 0.8; this.shiftCool = 0.35; this.events.push({ t: 'shift', up });
   }
   ratio(g = this.gear) { return g === -1 ? -this.S.rev * this.S.final : g === 0 ? 0 : this.S.gears[g - 1] * this.S.final; }
 
@@ -89,11 +93,20 @@ export class Car {
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
     // --- cambio automatico
     if (this.auto && this.gear > 0 && this.shiftT <= 0) {
-      const up = thr > 0.6 ? 6900 : 4600, down = thr > 0.6 ? 3200 : 2000;
-      if (this.rpm > up && this.gear < S.gears.length) this.shift(1);
-      else if (this.gear > 1) {
-        const rpmLower = Math.abs(wheelW * this.ratio(this.gear - 1)) * 60 / (2 * Math.PI);
-        if (this.rpm < down && rpmLower < 6200) this.shift(-1);
+      // cambio sportivo: col gas giù cerca subito la marcia che tiene il motore in coppia (kickdown anche di più marce),
+      // allunga le marce quanto più premi, scala in frenata per avere freno motore e ripresa pronta
+      const N = S.gears.length, rpmAt = (g) => Math.abs(wheelW * this.ratio(g)) * 60 / (2 * Math.PI);
+      this.shiftCool = Math.max(0, (this.shiftCool || 0) - dt);
+      if (thr > 0.12) {
+        const minR = 1500 + 3300 * thr, up = 4300 + 2500 * thr, top = 6700;
+        let best = 0;
+        for (let g = 1; g <= N; g++) { const r = rpmAt(g); if (r <= top && r >= minR) best = g; }
+        if (!best) { best = N; for (let g = 1; g <= N; g++) if (rpmAt(g) <= top) { best = g; break; } }   // nessuna in coppia: la più bassa sotto il limitatore
+        if (best < this.gear && this.rpm < minR) this.shiftTo(best);
+        else if (this.rpm > up && this.gear < N && (this.shiftCool <= 0 || this.rpm > 7000)) this.shift(1);
+      } else if (this.gear > 1) {
+        const lim = brk > 0.15 ? 2700 : 1700;   // in frenata scala prima (punta-tacco), in rilascio lascia scorrere
+        if (this.rpm < lim && rpmAt(this.gear - 1) < 5600) this.shift(-1);
       }
     }
     // --- pendenza e contatto col suolo (4 ruote)

@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt6';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt6';
-import { CarAudio } from './audio.js?v=gt6';
-import { playerCar } from './models.js?v=gt6';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt7';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt7';
+import { CarAudio } from './audio.js?v=gt7';
+import { playerCar } from './models.js?v=gt7';
 
-const V = 'gt6';
+const V = 'gt7';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -183,17 +183,30 @@ function holdBtn(el, key, val = 1) {
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
 }
 holdBtn($('#hand'), 'hand');
-// pedali: zone grandi, più dita insieme; scivolando col dito da FRENO a GAS (o viceversa) cambia pedale
+// pedali: stessa zona di tocco di sempre, ma a vista solo due barrette sul bordo. Sono analogici:
+// GAS: più in alto tieni il dito, più acceleri (appoggia in basso e scorri su); FRENO: più in basso, più freni.
+// Più dita insieme; scivolando da un pedale all'altro cambia pedale.
 {
   const zones = [[$('#gasZ'), 'gas'], [$('#brakeZ'), 'brake']]; const fingers = new Map();
-  const which = (x, y) => { for (const [el, k] of zones) { const r = el.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom) return k; } return null; };
-  const sync = () => { touch.gas = touch.brake = 0; for (const k of fingers.values()) if (k) touch[k] = 1; for (const [el, k] of zones) el.classList.toggle('on', !!touch[k]); };
-  const start = (e) => { e.preventDefault(); for (const t of e.changedTouches) fingers.set(t.identifier, which(t.clientX, t.clientY)); sync(); };
-  const move = (e) => { let ch = false; for (const t of e.changedTouches) if (fingers.has(t.identifier)) { const k = which(t.clientX, t.clientY); if (k) { fingers.set(t.identifier, k); ch = true; } } if (ch) { e.preventDefault(); sync(); } };
+  const fill = { gas: [$('#gasZ .bb em'), $('#gasZ .br em')], brake: [$('#brakeZ .bb em')] };
+  const which = (x, y) => { for (const [el, k] of zones) { const r = el.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom) return [k, r]; } return null; };
+  const amount = (k, r, y) => k === 'gas' ? clamp(0.15 + 0.85 * (r.bottom - y) / (r.height * 0.8), 0.15, 1) : clamp(0.25 + 0.75 * (y - r.top) / (r.height * 0.75), 0.25, 1);
+  const show = () => {
+    const g = touch.gas, b = touch.brake;
+    fill.gas[0].style.width = g ? '100%' : '0'; fill.gas[1].style.height = (g * 100).toFixed(0) + '%'; fill.brake[0].style.width = (b * 100).toFixed(0) + '%';
+    for (const [el, k] of zones) el.classList.toggle('on', !!touch[k]);
+  };
+  const sync = () => { touch.gas = touch.brake = 0; for (const f of fingers.values()) if (f) touch[f.k] = Math.max(touch[f.k], f.v); show(); };
+  const put = (id, x, y, keep) => { const w = which(x, y); if (w) fingers.set(id, { k: w[0], v: amount(w[0], w[1], y) }); else if (!keep) fingers.set(id, null); };
+  const start = (e) => { e.preventDefault(); for (const t of e.changedTouches) put(t.identifier, t.clientX, t.clientY, false); sync(); };
+  const move = (e) => { let ch = false; for (const t of e.changedTouches) if (fingers.has(t.identifier)) { put(t.identifier, t.clientX, t.clientY, true); ch = true; } if (ch) { e.preventDefault(); sync(); } };
   const end = (e) => { for (const t of e.changedTouches) fingers.delete(t.identifier); sync(); };
+  let mdown = false;
   for (const [el, k] of zones) {
     el.addEventListener('touchstart', start, { passive: false }); el.addEventListener('touchmove', move, { passive: false }); el.addEventListener('touchend', end); el.addEventListener('touchcancel', end);
-    el.addEventListener('mousedown', (e) => { touch[k] = 1; el.classList.add('on'); }); el.addEventListener('mouseup', () => { touch[k] = 0; el.classList.remove('on'); }); el.addEventListener('mouseleave', () => { touch[k] = 0; el.classList.remove('on'); });
+    el.addEventListener('mousedown', (e) => { mdown = true; put('m', e.clientX, e.clientY, false); sync(); });
+    el.addEventListener('mousemove', (e) => { if (mdown) { put('m', e.clientX, e.clientY, true); sync(); } });
+    el.addEventListener('mouseup', () => { mdown = false; fingers.delete('m'); sync(); }); el.addEventListener('mouseleave', () => { mdown = false; fingers.delete('m'); sync(); });
   }
 }
 // slider dello sterzo: il punto dove appoggi il dito diventa il centro, scorri a sinistra/destra
@@ -345,7 +358,7 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
 }
-$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra FRENO e GAS (tieni premuto il freno da fermo per la retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
+$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): GAS nell\'angolo, più alzi il dito più acceleri; FRENO, più scendi più freni (tienilo da fermo per la retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti

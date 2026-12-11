@@ -29,17 +29,27 @@ body.touch #touch{display:block}
 #track i{position:absolute;left:50%;top:12px;bottom:12px;width:2px;margin-left:-1px;background:rgba(255,255,255,.35)}
 #tknob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.35)}
 #steerZone.on #track{background:rgba(12,20,28,.5)}
-.pz{position:fixed;bottom:0;z-index:6;touch-action:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(18px + env(safe-area-inset-bottom));border:2px solid rgba(255,255,255,.35);border-bottom:0;color:#fff;font-weight:800;letter-spacing:1px;font-size:18px;-webkit-user-select:none;user-select:none}
-#brakeZ{left:52%;width:21%;top:38%;border-radius:22px 22px 0 0;background:rgba(200,40,40,.16)}
-#gasZ{left:74%;right:0;top:38%;border-radius:22px 0 0 0;background:rgba(40,160,80,.16);border-right:0;padding-right:env(safe-area-inset-right)}
-.pz.on{filter:brightness(1.6)}#brakeZ.on{background:rgba(220,50,50,.4)}#gasZ.on{background:rgba(50,190,95,.4)}
+.pz{position:fixed;bottom:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none;background:none!important;border:0!important}
+#brakeZ{left:52%;width:21%;top:38%}
+#gasZ{left:74%;right:0;top:38%}
+.pz i{position:absolute;display:block;background:rgba(255,255,255,.26);border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.pz em{position:absolute;display:block;border-radius:6px}
+.pz .bb{left:6px;right:6px;bottom:calc(4px + env(safe-area-inset-bottom));height:9px}
+#gasZ .bb{right:calc(4px + env(safe-area-inset-right))}
+#gasZ .br{right:calc(4px + env(safe-area-inset-right));top:6px;bottom:calc(4px + env(safe-area-inset-bottom));width:9px}
+#gasZ em{background:rgba(70,215,120,.95)}#brakeZ em{background:rgba(235,70,60,.95)}
+.pz .bb em{left:0;top:0;bottom:0;width:0}
+#gasZ .bb em{left:auto;right:0}
+.pz .br em{left:0;right:0;bottom:0;height:0}
+.pz.on i{background:rgba(255,255,255,.4)}
 #hand{position:fixed;left:43%;width:8%;min-width:62px;height:62px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:rgba(12,20,28,.5);color:#fff;font-weight:800;font-size:9px;line-height:1.2;touch-action:none}
 #hand.on{background:rgba(255,255,255,.35)}
 #gears{position:fixed;left:43%;bottom:calc(90px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;z-index:6}
 #gears.hide{display:none}
 #gears button{width:58px;height:54px;border-radius:14px;border:2px solid rgba(255,255,255,.5);background:rgba(12,20,28,.5);color:#fff;font-size:24px}
 body.tilt #steerZone{display:none}
-body.tilt #brakeZ{left:0;width:34%;border-radius:0 22px 0 0;border-left:0;padding-left:env(safe-area-inset-left)}
+body.tilt #brakeZ{left:0;width:34%}
+body.tilt #brakeZ .bb{left:calc(4px + env(safe-area-inset-left))}
 body.tilt #gasZ{left:66%}
 body.tilt #hand{left:calc(50% - 40px);width:80px}
 body.tilt #gears{left:calc(50% - 29px)}
