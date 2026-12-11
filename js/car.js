@@ -203,6 +203,7 @@ export class Car {
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;
           const res = polyPush(cx, cz, rad, c.r); if (!res) continue; [nx, nz, pen] = res;
         } else if (c.c) {
+          if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;   // pilone sotto l'impalcato su cui sto passando
           const dx = cx - c.c[0], dz = cz - c.c[1], d = Math.hypot(dx, dz), m = rad + c.c[2];
           if (d >= m || d < 1e-4) continue; nx = dx / d; nz = dz / d; pen = m - d;
           if (c.b) {   // oggetto abbattibile: l'auto è un blocco indistruttibile, lo sbalza via e prosegue

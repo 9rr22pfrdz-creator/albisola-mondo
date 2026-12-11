@@ -11,18 +11,20 @@ Tutta Albisola Superiore e Albissola Marina da guidare nel browser, in stile rac
 
 ## Come è fatto
 - **Edifici:** Regione Liguria, CTR 1:5000 3D (WFS `M2237:L8178`, quota di gronda), integrati con gli edifici OpenStreetMap mancanti.
-- **Terreno:** Regione Liguria, DTM 5 m (WCS `M2056`), raccordato alle strade.
+- **Terreno:** Regione Liguria, DTM 5 m (WCS `M2056`), georeferenziato con il cambio di datum corretto (Roma40/Monte Mario → WGS84) e tarato sulle quote stradali del DB Topografico.
+- **Quote di strade, ponti, sottopassi e ferrovia:** Regione Liguria, DB Topografico (WFS `M1237`: elementi stradali 3D con sede "a raso / su ponte / in galleria" e livello "in sottopasso", ferrovia 3D, ponti, punti quotati). Così Corso Mazzini passa davvero sotto il ponte della ferrovia e l'A10, e i binari corrono sul loro rilevato.
 - **Strade, marciapiedi, parcheggi, negozi, alberi, spiagge, ferrovia:** © OpenStreetMap contributors (ODbL).
-- **Indizi dalle foto:** colori dei palazzi, persiane, negozi e insegne, parcheggi, alberi e marciapiedi sono stati letti a mano da foto di riferimento e scritti come dati (`scene/`, `notes/`). Il mondo usa solo questi dati: **nessuna foto né ritaglio di foto è pubblicato**. Le vie senza foto prendono lo stile della stessa via o uno stile ligure di default.
+- **Indizi dalle foto:** colori dei palazzi, persiane, negozi, portici, parcheggi, alberi e marciapiedi sono stati letti a mano dalle foto dei punti e scritti come testo in `tools/indizi_foto.py`; delle foto si usano solo posizione e direzione. **Nessuna foto né ritaglio di foto è pubblicato**. Le vie senza foto prendono lo stile della stessa via o uno stile ligure di default.
 - Facciate procedurali (atlante disegnato in codice, `tools/atlas.py`), tetti a padiglione in ardesia o coppi, auto in sosta e arredo generati.
 - Motore grafico: three.js (MIT). Il mondo è diviso in riquadri da 200 m caricati attorno all'auto.
 
 Progetto personale, non commerciale.
 
 ## Rigenerare i dati
-Servono i dati sorgente in `data-src/` (non inclusi: DTM, CTR, estratti OSM).
+Servono i dati sorgente in `data-src/` (non inclusi: DTM, CTR, estratti OSM, DB Topografico).
 ```
+python3 tools/fetch_dbt.py      # DB Topografico della Regione (strade 3D, ponti, ferrovia, quote)
 python3 tools/atlas.py
 python3 tools/build_world.py
-tools/version.sh gt2   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt4   # nuova versione per svuotare la cache dei browser
 ```

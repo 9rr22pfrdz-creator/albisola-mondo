@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt3';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt4';
 
-const V = 'gt3';
+const V = 'gt4';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -429,7 +429,9 @@ export class World {
 
   buildDecals(t, d, group) {
     const P = [], C = [];
-    const COL = [[0.92, 0.92, 0.9], [0.16, 0.36, 0.75], [0.95, 0.78, 0.15]].map(a => a.map(srgb2lin));
+    const COL = [[0.92, 0.92, 0.9], [0.16, 0.36, 0.75], [0.95, 0.78, 0.15], [0.43, 0.40, 0.37], [0.36, 0.30, 0.25], [0.55, 0.53, 0.5]].map(a => a.map(srgb2lin));
+    const YO = [0.035, 0.035, 0.035, 0.03, 0.06, 0.13];   // massicciata, traversine, rotaie un po' più su
+    let hf = (x, z) => this.groundAt(x, z);   // a terra; sull'impalcato solo i segni marcati 'dk'
     const strip = (pts, w, col, y0 = 0.035) => {   // striscia drappeggiata sul terreno
       for (let k = 0; k + 3 < pts.length; k += 2) {
         const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3];
@@ -438,27 +440,29 @@ export class World {
         for (let s = 0; s < ns; s++) {
           const t0 = s / ns, t1 = (s + 1) / ns;
           const x0 = ax + dx * t0, z0 = az + dz * t0, x1 = ax + dx * t1, z1 = az + dz * t1;
-          const h0 = this.surfaceAt(x0, z0) + y0, h1 = this.surfaceAt(x1, z1) + y0;
-          P.push(x0 - nx, h0, z0 - nz, x1 - nx, h1, z1 - nz, x1 + nx, h1, z1 + nz, x0 - nx, h0, z0 - nz, x1 + nx, h1, z1 + nz, x0 + nx, h0, z0 + nz);
+          const h0 = hf(x0, z0) + y0, h1 = hf(x1, z1) + y0;
+          P.push(x0 - nx, h0, z0 - nz, x1 + nx, h1, z1 + nz, x1 - nx, h1, z1 - nz, x0 - nx, h0, z0 - nz, x0 + nx, h0, z0 + nz, x1 + nx, h1, z1 + nz);   // normale in su
           for (let q = 0; q < 6; q++) C.push(...col);
         }
       }
     };
-    for (const [ci, w, dl, gl, ph, pts] of d.dec) {
-      const col = COL[ci] || COL[0];
-      if (!dl) { strip(pts, w, col); continue; }
+    for (const [ci, w, dl, gl, ph, pts, dk] of d.dec) {
+      const col = COL[ci] || COL[0], y0 = YO[ci] || 0.035;
+      hf = dk ? (x, z) => this.surfaceAt(x, z) : (x, z) => this.groundAt(x, z);
+      if (!dl) { strip(pts, w, col, y0); continue; }
       // tratteggio
       let acc = ph; const per = dl + gl;
       for (let k = 0; k + 3 < pts.length; k += 2) {
         const ax = pts[k], az = pts[k + 1], bx = pts[k + 2], bz = pts[k + 3]; const L = Math.hypot(bx - ax, bz - az);
         let s = 0;
         while (s < L) {
-          const ph2 = acc % per; const inDash = ph2 < dl; const rem = inDash ? dl - ph2 : per - ph2; const e = Math.min(L, s + rem);
-          if (inDash && e - s > 0.05) { const t0 = s / L, t1 = e / L; strip([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1], w, col); }
+          const ph2 = acc % per; const inDash = ph2 < dl; const rem = Math.max(1e-3, inDash ? dl - ph2 : per - ph2); const e = Math.min(L, s + rem);
+          if (inDash && e - s > 0.05) { const t0 = s / L, t1 = e / L; strip([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * t1, az + (bz - az) * t1], w, col, y0); }
           acc += e - s; s = e;
         }
       }
     }
+    hf = (x, z) => this.groundAt(x, z);
     for (const [x, z, a, w] of d.zeb) {   // strisce pedonali
       const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx;
       for (let o = -w / 2 + 0.35; o <= w / 2 - 0.3; o += 1.0) {
@@ -545,9 +549,16 @@ export class World {
         box(-hw, -hw + 0.3, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
         box(hw - 0.3, hw, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
         t.coll.push({ seg: [ax + nx * (hw - 0.15), az + nz * (hw - 0.15), bx + nx * (hw - 0.15), bz + nz * (hw - 0.15)], y: Math.min(ay, by) }, { seg: [ax - nx * (hw - 0.15), az - nz * (hw - 0.15), bx - nx * (hw - 0.15), bz - nz * (hw - 0.15)], y: Math.min(ay, by) });
-        // piloni
-        const gm = this.groundAt((ax + bx) / 2, (az + bz) / 2), ym = (ay + by) / 2;
-        if (ym - gm > 4 && L > 6) { const cx = (ax + bx) / 2, cz = (az + bz) / 2, s = 0.8; const q0 = [[cx - s, cz - s], [cx + s, cz - s], [cx + s, cz + s], [cx - s, cz + s]]; for (let e = 0; e < 4; e++) { const [x1, z1] = q0[e], [x2, z2] = q0[(e + 1) % 4]; P.push(x1, gm - 1, z1, x2, gm - 1, z2, x2, ym - 0.9, z2, x1, gm - 1, z1, x2, ym - 0.9, z2, x1, ym - 0.9, z1); } }
+      }
+    }
+    // piloni: posizioni calcolate in costruzione, mai in carreggiata né sui binari
+    for (const br of d.br) {
+      const pl = br.pl || [];
+      for (let k = 0; k + 2 < pl.length; k += 3) {
+        const cx = pl[k], top = pl[k + 1] - 0.9, cz = pl[k + 2], gm = this.groundAt(cx, cz), s = br.hw === 'rail' ? 1.1 : 0.8;
+        const q0 = [[cx - s, cz - s], [cx + s, cz - s], [cx + s, cz + s], [cx - s, cz + s]];
+        for (let e = 0; e < 4; e++) { const [x1, z1] = q0[e], [x2, z2] = q0[(e + 1) % 4]; P.push(x1, gm - 1, z1, x2, gm - 1, z2, x2, top, z2, x1, gm - 1, z1, x2, top, z2, x1, top, z1); }
+        t.coll.push({ c: [cx, cz, s * 1.2], y1: top });
       }
     }
     if (!P.length) return;

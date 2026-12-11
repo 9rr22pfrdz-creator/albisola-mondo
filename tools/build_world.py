@@ -2,8 +2,9 @@
 """Albisola 3D – generatore del mondo.
 
 Unisce i dati aperti (CTR 3D Regione Liguria con quota di gronda, DTM 5 m, OpenStreetMap)
-con gli "indizi" letti dalle foto (scene/*.json: colori dei palazzi, persiane, negozi,
-parcheggi, alberi, marciapiedi per lato di strada) e scrive il mondo a riquadri:
+con gli "indizi" letti dalle foto (tools/indizi_foto.py: colori dei palazzi, persiane, negozi,
+parcheggi, alberi, marciapiedi per lato di strada; delle foto si usano solo posizione e direzione)
+e con il DB Topografico della Regione (quote 3D di strade, ponti e binari). Scrive il mondo a riquadri:
 
   data/meta.json          indice, origine, luoghi, profili delle vie
   data/far.json           terreno lontano (20 m) + volumi semplici degli edifici
@@ -73,6 +74,55 @@ nx_, nz_ = geo.L(lon, lat)
 NP = {int(k): (float(a), float(b)) for k, a, b in zip(nid, nx_, nz_)}
 WORLD = box(X0, Z0, X0 + NTX * TILE, Z0 + NTZ * TILE)
 
+# ------------------------------------------------------------------ DB Topografico Regione Liguria (elementi stradali e ferroviari 3D)
+# Fonte principale per le quote di strade, sottopassi, ponti e ferrovia (tools/fetch_dbt.py). Il DTM resta per il resto del terreno.
+log('DB Topografico')
+def dbt_load(name):
+    pth = os.path.join(DS, 'dbt', name + '.json')
+    return json.load(open(pth))['features'] if os.path.exists(pth) else []
+def dbt_kind(pr):
+    sede = (pr.get('def_sede') or '').lower(); liv = (pr.get('def_livello') or '').lower()
+    if 'galleria' in sede: return 'galleria'
+    if 'ponte' in sede: return 'ponte'
+    if 'sottopasso' in liv and not liv.startswith('ne '): return 'sotto'
+    return 'raso'
+DSEG = []   # ((x,z,y), (x,z,y), tipo, famiglia)
+for nm_, fam_ in (('strade', 'road'), ('misto', 'road'), ('ferrovia', 'rail')):
+    for f_ in dbt_load(nm_):
+        g_ = f_['geometry']
+        if not g_: continue
+        parts_ = [g_['coordinates']] if g_['type'] == 'LineString' else g_['coordinates'] if g_['type'] == 'MultiLineString' else []
+        k_ = dbt_kind(f_['properties'])
+        for cs in parts_:
+            P_ = [(*geo.L(q[0], q[1]), q[2] if len(q) > 2 else 0.0) for q in cs]
+            for a_, b_ in zip(P_, P_[1:]):
+                if a_[2] == 0.0 and b_[2] == 0.0: continue
+                DSEG.append((a_, b_, k_, fam_))
+DTREE = STRtree([LineString([(a_[0], a_[1]), (b_[0], b_[1])]) for a_, b_, _, _ in DSEG]) if DSEG else None
+log('DBT segmenti', len(DSEG))
+def dbt_z(x, z, tx, tz, fam, want, maxd=7.0):
+    # quota dell'elemento DBT più adatto vicino a (x,z), con direzione simile (tx,tz) e livello compatibile
+    if DTREE is None: return None
+    best = None
+    for i_ in DTREE.query(Point(x, z).buffer(maxd)):
+        a_, b_, k_, fm = DSEG[i_]
+        if fm != fam: continue
+        if want == 'ponte' and k_ != 'ponte': continue
+        if want != 'ponte' and k_ == 'ponte': continue
+        if want == 'raso' and k_ == 'galleria': continue
+        dx, dz = b_[0] - a_[0], b_[1] - a_[1]; Ls = math.hypot(dx, dz)
+        if Ls < 0.05: continue
+        if Ls > 3 and abs(dx * tx + dz * tz) / Ls < 0.8: continue
+        t_ = max(0.0, min(1.0, ((x - a_[0]) * dx + (z - a_[1]) * dz) / (Ls * Ls)))
+        d_ = math.hypot(x - a_[0] - dx * t_, z - a_[1] - dz * t_)
+        if d_ > maxd: continue
+        sc = d_ + (0 if k_ == want else 2.5)
+        if best is None or sc < best[0]: best = (sc, a_[2] + (b_[2] - a_[2]) * t_, k_)
+    return best
+def tangent(ln, s):
+    a_ = ln.interpolate(max(0, s - 1)); b_ = ln.interpolate(min(ln.length, s + 1)); tx, tz = b_.x - a_.x, b_.y - a_.y; n_ = math.hypot(tx, tz) or 1
+    return tx / n_, tz / n_
+
 def wcoords(w):
     return [NP[n] for n in WAYS[w][0] if n in NP]
 def num(v, d=None):
@@ -108,7 +158,16 @@ for w, (nds, tg) in WAYS.items():
     tunnel = tg.get('tunnel') in ('yes', 'culvert') or tg.get('covered') == 'yes' and False
     bridge = tg.get('bridge') in ('yes', 'viaduct', 'cantilever', 'movable', 'aqueduct')
     if hw in DRIVE_W and tg.get('area') != 'yes':
-        if tunnel or tg.get('access') == 'no' and hw == 'track': continue
+        if tg.get('access') == 'no' and hw == 'track': continue
+        under = False
+        if tunnel:   # sottopassi brevi a cielo aperto (es. Corso Mazzini sotto ferrovia e A10): sì; gallerie vere: no
+            ln_ = LineString(c)
+            if ln_.length > 250: continue
+            tx_, tz_ = tangent(ln_, ln_.length / 2); m_ = ln_.interpolate(ln_.length / 2)
+            r_ = dbt_z(m_.x, m_.y, tx_, tz_, 'road', 'sotto', 8.0)
+            if r_ is None and ln_.length > 80: continue
+            if r_ is not None and r_[2] == 'galleria': continue
+            under = True
         base = hw.replace('_link', '') if hw.endswith('_link') else hw
         wd = DRIVE_W[hw]
         if hw == 'service': wd = {'parking_aisle': 5.0, 'driveway': 3.0, 'alley': 3.2}.get(tg.get('service'), 3.6)
@@ -128,7 +187,7 @@ for w, (nds, tg) in WAYS.items():
         dirt = hw == 'track' and tg.get('surface') not in ('asphalt', 'paved', 'concrete') or tg.get('surface') in ('unpaved', 'gravel', 'dirt', 'ground', 'compacted', 'grass', 'fine_gravel')
         roads.append(dict(id=w, nodes=nds, name=tg.get('name') or tg.get('ref') or '', hw=base, rank=RANK.get(base, 3), w=wd,
                           oneway=tg.get('oneway') in ('yes', '1', 'true') or tg.get('junction') == 'roundabout' or ring or base == 'motorway',
-                          bridge=bridge, dirt=bool(dirt), tags=tg, line=LineString(c)))
+                          bridge=bridge, under=under, dirt=bool(dirt), tags=tg, line=LineString(c)))
     elif hw in ('pedestrian', 'footway', 'path', 'steps', 'cycleway', 'bridleway', 'corridor', 'platform') or (hw in DRIVE_W and tg.get('area') == 'yes'):
         if tunnel or tg.get('indoor') == 'yes' or hw == 'corridor': continue
         closed = nds[0] == nds[-1] and len(c) >= 4
@@ -173,14 +232,12 @@ log('edifici', len(BLD), 'di cui da OSM', n_osm)
 
 # ------------------------------------------------------------------ indizi dalle foto
 log('indizi')
+import indizi_foto   # indizi testuali letti dalle foto; delle foto solo posizione e direzione
 HINTS = []
-for f in sorted(glob.glob(os.path.join(ROOT, 'scene', '*.json'))):
-    d = json.load(open(f)); o = d.get('observations') or {}
-    if o.get('facade'):
-        HINTS.append(dict(id=d['id'], facade=True, b=o['b'], bids=(d.get('placed') or {}).get('buildings', []), street=d.get('street')))
-    elif 'lat' in d and o:
-        x, z = geo.L(d['lng'], d['lat'])
-        HINTS.append(dict(id=d['id'], facade=False, x=float(x), z=float(z), h=d['heading'], o=o, street=d.get('street'), road_ref=d.get('road_ref')))
+for pid, o in indizi_foto.OBS.items():
+    la_, lo_, hd_ = indizi_foto.PUNTI[pid]
+    x, z = geo.L(lo_, la_)
+    HINTS.append(dict(id=pid, facade=False, x=float(x), z=float(z), h=hd_, o=o, street='', road_ref=None))
 log('punti foto con indizi', len(HINTS))
 
 # ------------------------------------------------------------------ profilo laterale delle strade (campioni ogni 2 m)
@@ -297,25 +354,52 @@ log('profili vie da foto', {k: v['n'] for k, v in STREET_PROFILE.items()})
 
 # ------------------------------------------------------------------ altezza delle strade: terreno raccordato
 log('raccordo strade')
-mask = np.zeros((NZ, NX), bool); hwpx = np.zeros((NZ, NX), np.float32); rk = np.zeros((NZ, NX), np.int16)
-def raster_line(line, half, rank):
+def road_profile(line, fam, want, maxd=7.0):
+    # quote lungo l'asse: elementi 3D della Regione dove ci sono; altrove DTM lisciato corretto con lo scarto dei tratti vicini
+    Lr = line.length; n = max(2, int(Lr / 2.0) + 1); s = np.linspace(0, Lr, n)
+    pts = [line.interpolate(v) for v in s]; xs = np.array([q.x for q in pts]); zs = np.array([q.y for q in pts])
+    ys = np.full(n, np.nan)
+    for k, q in enumerate(pts):
+        tx, tz = tangent(line, s[k]); r_ = dbt_z(q.x, q.y, tx, tz, fam, want, maxd)
+        if r_ is not None: ys[k] = r_[1]
+    base = sample(Hs6, xs, zs); ok = ~np.isnan(ys)
+    if not ok.any(): return s, base, 0.0
+    res = np.interp(s, s[ok], ys[ok] - base[ok])
+    dv = np.min(np.abs(s[:, None] - s[ok][None, :]), axis=1)
+    y = base + res * np.exp(-dv / 40.0)
+    y = ndimage.gaussian_filter1d(y, 1.2, mode='nearest')
+    return s, y, float(ok.mean())
+cov = []
+for r in roads:
+    if r['bridge']: continue
+    r['prof'] = road_profile(r['line'], 'road', 'sotto' if r['under'] else 'raso'); cov.append(r['prof'][2])
+log('quote strade dal DBT: copertura media', round(float(np.mean(cov)) * 100, 1), '%')
+cvr = []
+for rl in rails:   # binari: in Albisola corrono su rilevato (il DTM lo appiattisce) -> quote 3D della Regione
+    if rl['bridge']: continue
+    rl['prof'] = road_profile(rl['line'], 'rail', 'raso', 6.0); cvr.append(rl['prof'][2])
+log('quote binari dal DBT: copertura media', round(float(np.mean(cvr or [0])) * 100, 1), '%')
+mask = np.zeros((NZ, NX), bool); hwpx = np.zeros((NZ, NX), np.float32); rk = np.zeros((NZ, NX), np.int16); hpx = np.zeros((NZ, NX), np.float32)
+def raster_line(line, half, rank, prof=None):
     L = line.length; n = max(2, int(L / 0.8) + 1)
-    pts = [line.interpolate(t * L / (n - 1)) for t in range(n)]
-    for p in pts:
+    for t in range(n):
+        sd = t * L / (n - 1); p = line.interpolate(sd)
         i, j = int(round((p.x - X0) / GS)), int(round((p.y - Z0) / GS))
         if 0 <= i < NX and 0 <= j < NZ and rank >= rk[j, i]:
             mask[j, i] = True; hwpx[j, i] = max(hwpx[j, i] if rank == rk[j, i] else 0, half); rk[j, i] = rank
-for r in roads:
-    if r['bridge']: continue
+            hpx[j, i] = np.interp(sd, prof[0], prof[1]) if prof is not None else Hs6[j, i]
+for rl in rails:   # massicciata (rango 0: le strade la sovrascrivono)
+    if not rl['bridge']: raster_line(rl['line'], 3.2, 0, rl['prof'])
+for r in sorted([r for r in roads if not r['bridge']], key=lambda r: r['rank']):
     sw = max(r['side']['left']['sw'].max(), r['side']['right']['sw'].max())
-    raster_line(r['line'], r['w'] / 2 + sw + 0.5, r['rank'])
+    raster_line(r['line'], r['w'] / 2 + sw + 0.5, r['rank'] + (20 if r['under'] else 0), r['prof'])
 for wk in walks:
     if wk['bridge'] or wk['hw'] in ('path', 'steps', 'footway', 'bridleway'): continue
     if wk['area']: continue
     raster_line(wk['line'], wk['w'] / 2 + 0.3, 1)
 dist, (ji, ii) = ndimage.distance_transform_edt(~mask, return_indices=True)
 dist *= GS
-Hroad = Hs6[ji, ii]
+Hroad = hpx[ji, ii]
 half = hwpx[ji, ii]
 t = np.clip((dist - half) / 5.0, 0, 1); t = t * t * (3 - 2 * t)
 H = np.where(dist < half + 5.0, Hroad * (1 - t) + Hs * t, Hs)
@@ -330,7 +414,11 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
     if not r['bridge']: continue
     ln = r['line']; a, b = ln.coords[0], ln.coords[-1]
     ha, hb = Hat1(*a), Hat1(*b)
-    pts = [(x, ha + (hb - ha) * ln.project(Point(x, z)) / max(ln.length, 0.01), z) for x, z in ln.coords]   # (x, y, z)
+    s_, y_, cv_ = road_profile(ln, 'rail' if r['hw'] == 'rail' else 'road', 'ponte', 9.0)
+    if cv_ >= 0.4:   # impalcato dalle quote della Regione
+        pts = [(x, float(np.interp(ln.project(Point(x, z)), s_, y_)), z) for x, z in ln.coords]
+    else:            # altrimenti interpolato tra gli estremi
+        pts = [(x, ha + (hb - ha) * ln.project(Point(x, z)) / max(ln.length, 0.01), z) for x, z in ln.coords]   # (x, y, z)
     # mai sotto il terreno di oltre 0
     BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln))
 log('ponti', len(BRIDGES))
@@ -820,6 +908,15 @@ log('alberi', len(TREES), 'di collina', cnt)
 # auto parcheggiate e strisce dei parcheggi
 CARS = []   # x, z, ang, colore, tipo
 DECALS = []  # linee: (colore, larghezza, tratteggio, pausa, [(x,z),...])
+for rl in rails:   # binari: massicciata, traversine, rotaie (anche sui ponti)
+    ln = rl['line']
+    if ln.length < 2: continue
+    dk = 1 if rl['bridge'] else 0   # 1 = sull'impalcato, 0 = a terra (anche sotto un altro ponte)
+    DECALS.append((3, 3.0, 0, 0, list(ln.coords), dk))
+    DECALS.append((4, 2.5, 0.26, 0.34, list(ln.coords), dk))
+    for o in (-0.72, 0.72):
+        g_ = ln.offset_curve(o)
+        if g_.geom_type == 'LineString' and len(g_.coords) >= 2: DECALS.append((5, 0.09, 0, 0, list(g_.coords), dk))
 ZEBRAS = []  # x, z, ang, larghezza carreggiata
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xe0642a, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54]
 LINEC = dict(white=0, blue=1, yellow=2)
@@ -1021,11 +1118,17 @@ for t, m, inf in zip(TREES, marg, info):
 moved = keep
 m2, _ = clearance([(t[0], t[1]) for t in moved]); oa = on_asphalt([(t[0], t[1]) for t in moved])
 TREES = [t for t, m, a in zip(moved, m2, oa) if m >= 0.7 and not a]
+RLT = STRtree([rl['line'] for rl in rails]) if rails else None
+def on_rail(xy, d=3.0):
+    if RLT is None or not xy: return np.zeros(len(xy), bool)
+    pi_, _ = RLT.query(shapely.points(np.array(xy)), predicate='dwithin', distance=d); m = np.zeros(len(xy), bool); m[pi_] = True; return m
+orl = on_rail([(t[0], t[1]) for t in TREES]); TREES = [t for t, o in zip(TREES, orl) if not o]
 # auto in sosta
 cc_ = []
 for c in CARS: fx, fz = math.sin(c[2]), math.cos(c[2]); cc_ += [(c[0] + fx * 1.1, c[1] + fz * 1.1), (c[0] - fx * 1.1, c[1] - fz * 1.1)]
 marg, _ = clearance(cc_)   # entrambi i cerchi d'urto dell'auto fuori dalla carreggiata
 CARS = [c for k, c in enumerate(CARS) if min(marg[2 * k], marg[2 * k + 1]) >= 0.85 and not in_island(c[0], c[1], 1.2)]
+orl = on_rail([(c[0], c[1]) for c in CARS], 3.5); CARS = [c for c, o in zip(CARS, orl) if not o]
 # arredo: cartelli, semafori, lampioni sull'asse (nodi OSM) -> al bordo; il resto in carreggiata si toglie
 EDGE_OK = {PI[k] for k in ('lamp', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking', 'traffic_signals', 'meter', 'bus_stop', 'flagpole')}
 marg, info = clearance([(q[0], q[1]) for q in PROPS])
@@ -1055,9 +1158,27 @@ for d in DECALS:
         a, bb = pts[k - 1], pts[k]
         mt = tile_of((a[0] + bb[0]) / 2, (a[1] + bb[1]) / 2)
         if mt != ct and len(cur) >= 2:
-            TILES[ct]['dec'].append((d[0], d[1], d[2], d[3], start_acc, cur)); cur = [a]; start_acc = acc
+            TILES[ct]['dec'].append((d[0], d[1], d[2], d[3], start_acc, cur, d[5] if len(d) > 5 else 0)); cur = [a]; start_acc = acc
         ct = mt; cur.append(bb); acc += math.hypot(bb[0] - a[0], bb[1] - a[1])
-    if len(cur) >= 2: TILES[ct]['dec'].append((d[0], d[1], d[2], d[3], start_acc, cur))
+    if len(cur) >= 2: TILES[ct]['dec'].append((d[0], d[1], d[2], d[3], start_acc, cur, d[5] if len(d) > 5 else 0))
+SURF_T = STRtree([g for g in ASPH + PAVE if g.is_valid and not g.is_empty])
+def free_at(x, z, gap=0.6):   # fuori da carreggiate, parcheggi, marciapiedi (poligoni reali) e binari
+    i, j = int(round((x - X0) / GS)), int(round((z - Z0) / GS))
+    if not (0 <= i < NX and 0 <= j < NZ and dist[j, i] - half[j, i] > gap): return False
+    return len(SURF_T.query(Point(x, z).buffer(1.6), predicate='intersects')) == 0
+npl = 0
+for br in BRIDGES:   # piloni ogni ~22 m dove l'impalcato è alto, spostati lungo il ponte fino a un punto libero
+    ln = br['line']; L = ln.length; ss = [ln.project(Point(x, z)) for x, _, z in br['pts']]; ys = [y for _, y, _ in br['pts']]
+    pl = []; nseg = max(1, int(round(L / 22.0)))
+    for k in range(1, nseg) if L > 14 else []:
+        for off in (0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6, 8, -8, 10, -10):
+            sp = L * k / nseg + off
+            if sp < 4 or sp > L - 4: continue
+            q = ln.interpolate(sp); y = float(np.interp(sp, ss, ys))
+            if y - Hat1(q.x, q.y) < 3.5: break
+            if free_at(q.x, q.y): pl.append((q.x, y, q.y)); break
+    br['pl'] = pl; npl += len(pl)
+log('ponti', len(BRIDGES), 'piloni', npl)
 for br in BRIDGES:
     for t_ in set(tile_of(x, z) for x, _, z in br['pts']): TILES[t_]['bridges'].append(br)
 for wq in WATER:
@@ -1126,9 +1247,9 @@ for tj in range(NTZ):
         out['cars'] = [[R1(x), R1(z), R1(a, 3), c, k] for x, z, a, c, k in TD['cars']]
         out['props'] = [[R1(x), R1(z), R1(a, 2), k] for x, z, a, k in TD['props']]
         out['umb'] = [[R1(x), R1(z), c] for x, z, c in TD['umb']]
-        out['dec'] = [[c, w, dl, gl, R1(ph), [R1(v) for xz in pts for v in xz]] for c, w, dl, gl, ph, pts in TD['dec']]
+        out['dec'] = [[c, w, dl, gl, R1(ph), [R1(v) for xz in pts for v in xz], dk] for c, w, dl, gl, ph, pts, dk in TD['dec']]
         out['zeb'] = [[R1(x), R1(z), R1(a, 3), R1(w, 1)] for x, z, a, w in TD['zeb']]
-        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3]) for br in TD['bridges']]
+        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3]) for br in TD['bridges']]
         out['wa'] = []
         for p, hq, pool in TD['water']:
             tri = []
