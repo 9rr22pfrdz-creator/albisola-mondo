@@ -39,5 +39,5 @@ python3 tools/fetch_orto.py     # ortofoto 2022 (solo per l'elaborazione, mai pu
 python3 tools/orto_dati.py      # ne ricava chiome, prati e mappa della vernice a terra
 python3 tools/atlas.py
 python3 tools/build_world.py
-tools/version.sh gt17   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt18   # nuova versione per svuotare la cache dei browser
 ```
