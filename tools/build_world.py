@@ -164,6 +164,7 @@ DRIVE_W = dict(motorway=10.0, motorway_link=6.0, trunk=8.0, trunk_link=6.0, prim
                tertiary=6.5, tertiary_link=5.5, unclassified=5.0, residential=5.5, living_street=4.5, service=3.6, track=3.0, road=5.0)
 RANK = dict(motorway=10, trunk=9, primary=8, secondary=7, tertiary=6, unclassified=5, residential=5, living_street=4, service=3, track=2, road=4)
 roads, walks, rails = [], [], []
+TUNNELS = []   # gallerie stradali: tubo con pareti e volta, impalcato interpolato tra gli imbocchi
 ISLANDS = []   # isole delle rotonde: (cx, cz, raggio, nome via)
 for w, (nds, tg) in WAYS.items():
     hw = tg.get('highway'); c = wcoords(w)
@@ -173,13 +174,15 @@ for w, (nds, tg) in WAYS.items():
     if hw in DRIVE_W and tg.get('area') != 'yes':
         if tg.get('access') == 'no' and hw == 'track': continue
         under = False
-        if tunnel:   # sottopassi brevi a cielo aperto (es. Corso Mazzini sotto ferrovia e A10): sì; gallerie vere: no
+        if tunnel:   # sottopassi brevi a cielo aperto (es. Corso Mazzini sotto ferrovia e A10): strada normale; gallerie vere: tubo a parte
             ln_ = LineString(c)
-            if ln_.length > 250: continue
             tx_, tz_ = tangent(ln_, ln_.length / 2); m_ = ln_.interpolate(ln_.length / 2)
             r_ = dbt_z(m_.x, m_.y, tx_, tz_, 'road', 'sotto', 8.0)
-            if r_ is None and ln_.length > 80: continue
-            if r_ is not None and r_[2] == 'galleria': continue
+            if ln_.length > 250 or r_ is None and ln_.length > 80 or r_ is not None and r_[2] == 'galleria':
+                wdt = DRIVE_W[hw]; ln_n = num(tg.get('lanes'))
+                if ln_n and ln_n >= 2: wdt = max(wdt, ln_n * 3.0)
+                TUNNELS.append(dict(id=w, line=ln_, w=wdt, name=tg.get('tunnel:name') or tg.get('name') or '', hw=hw))
+                continue
             under = True
         base = hw.replace('_link', '') if hw.endswith('_link') else hw
         wd = DRIVE_W[hw]
@@ -367,7 +370,24 @@ log('profili vie da foto', {k: v['n'] for k, v in STREET_PROFILE.items()})
 
 # ------------------------------------------------------------------ altezza delle strade: terreno raccordato
 log('raccordo strade')
-def road_profile(line, fam, want, maxd=7.0):
+def tame(s, y, gmax=0.2):
+    # l'asfalto non fa mai salti: via picchi e buchi (errori di quota) rispetto alla mediana su ~30 m,
+    # poi pendenza limitata spostando i due lati del tratto troppo ripido l'uno verso l'altro (la media resta)
+    n = len(y)
+    if n < 3: return y
+    ds = max(0.5, float(s[1] - s[0])); w = max(3, int(30.0 / ds) | 1)
+    med = ndimage.median_filter(y, size=w, mode='nearest')
+    bad = np.abs(y - med) > 1.2
+    if bad.any() and (~bad).sum() >= 2: y = np.where(bad, np.interp(s, s[~bad], y[~bad]), y)
+    y = y.astype(np.float64).copy(); lim = gmax * np.diff(s)
+    for _ in range(200):
+        d = np.diff(y); ex = np.abs(d) - lim
+        if ex.max() <= 1e-3: break
+        corr = np.where(ex > 0, np.sign(d) * ex * 0.5, 0.0)
+        y[:-1] += corr; y[1:] -= corr
+    return ndimage.gaussian_filter1d(y, 1.0, mode='nearest')
+GMAX = dict(motorway=0.07, trunk=0.09, primary=0.14, secondary=0.16, tertiary=0.17, unclassified=0.22, residential=0.22, living_street=0.22, road=0.2, service=0.26, track=0.3, rail=0.035)
+def road_profile(line, fam, want, maxd=7.0, gmax=0.2):
     # quote lungo l'asse: elementi 3D della Regione dove ci sono; altrove DTM lisciato corretto con lo scarto dei tratti vicini
     Lr = line.length; n = max(2, int(Lr / 2.0) + 1); s = np.linspace(0, Lr, n)
     pts = [line.interpolate(v) for v in s]; xs = np.array([q.x for q in pts]); zs = np.array([q.y for q in pts])
@@ -376,21 +396,21 @@ def road_profile(line, fam, want, maxd=7.0):
         tx, tz = tangent(line, s[k]); r_ = dbt_z(q.x, q.y, tx, tz, fam, want, maxd)
         if r_ is not None: ys[k] = r_[1]
     base = sample(Hs6, xs, zs); ok = ~np.isnan(ys)
-    if not ok.any(): return s, base, 0.0
+    if not ok.any(): return s, tame(s, base, gmax), 0.0
     res = np.interp(s, s[ok], ys[ok] - base[ok])
     dv = np.min(np.abs(s[:, None] - s[ok][None, :]), axis=1)
     y = base + res * np.exp(-dv / 40.0)
     y = ndimage.gaussian_filter1d(y, 1.2, mode='nearest')
-    return s, y, float(ok.mean())
+    return s, tame(s, y, gmax), float(ok.mean())
 cov = []
 for r in roads:
     if r['bridge']: continue
-    r['prof'] = road_profile(r['line'], 'road', 'sotto' if r['under'] else 'raso'); cov.append(r['prof'][2])
+    r['prof'] = road_profile(r['line'], 'road', 'sotto' if r['under'] else 'raso', gmax=GMAX.get(r['hw'], 0.2)); cov.append(r['prof'][2])
 log('quote strade dal DBT: copertura media', round(float(np.mean(cov)) * 100, 1), '%')
 cvr = []
 for rl in rails:   # binari: in Albisola corrono su rilevato (il DTM lo appiattisce) -> quote 3D della Regione
     if rl['bridge']: continue
-    rl['prof'] = road_profile(rl['line'], 'rail', 'raso', 6.0); cvr.append(rl['prof'][2])
+    rl['prof'] = road_profile(rl['line'], 'rail', 'raso', 6.0, gmax=GMAX['rail']); cvr.append(rl['prof'][2])
 log('quote binari dal DBT: copertura media', round(float(np.mean(cvr or [0])) * 100, 1), '%')
 mask = np.zeros((NZ, NX), bool); hwpx = np.zeros((NZ, NX), np.float32); rk = np.zeros((NZ, NX), np.int16); hpx = np.zeros((NZ, NX), np.float32)
 def raster_line(line, half, rank, prof=None):
@@ -417,6 +437,69 @@ half = hwpx[ji, ii]
 t = np.clip((dist - half) / 5.0, 0, 1); t = t * t * (3 - 2 * t)
 H = np.where(dist < half + 5.0, Hroad * (1 - t) + Hs * t, Hs)
 H = np.where(SEA & (dist > half + 5), Hs, H)
+
+# ------------------------------------------------------------------ fiumi e rii
+# Alvei: OSM (acqua di fiume, riverbank, multipoligoni) + DBT "area bagnata"; rii: linee OSM + mezzerie DBT a cielo aperto.
+# Mai sulla carreggiata a raso. Nei torrenti larghi il letto è scavato e l'acqua scende verso il mare (quota per cella).
+log('fiumi')
+RIV_P = []
+def is_river_area(tg): return tg.get('waterway') == 'riverbank' or tg.get('natural') == 'water' and tg.get('water') in ('river', 'stream', 'canal', 'oxbow', 'stream_pool', 'rapids')
+for w, (nds, tg) in WAYS.items():
+    if is_river_area(tg):
+        p = poly_of_way(w)
+        if p is not None: RIV_P.append(p)
+for tg, p in RELPOLY:
+    if is_river_area(tg): RIV_P.append(p)
+for p, pr in dbt_polys(dbt_load('bagnate')): RIV_P.append(p)
+RIV_L = []   # (linea, larghezza, nome)
+for w, (nds, tg) in WAYS.items():
+    ww = tg.get('waterway')
+    if ww not in ('river', 'stream', 'canal', 'ditch', 'drain'): continue
+    if tg.get('tunnel') in ('yes', 'culvert', 'flooded') or tg.get('covered') == 'yes' or str(tg.get('layer', '0')).startswith('-') or tg.get('location') == 'underground': continue
+    c = wcoords(w)
+    if len(c) < 2: continue
+    wd = num(tg.get('width')) or dict(river=9.0, stream=2.4, canal=3.0, ditch=1.2, drain=1.4)[ww]
+    RIV_L.append((LineString(c), min(wd, 25.0), tg.get('name') or ''))
+_osm_riv = unary_union([l_ for l_, _, _ in RIV_L]) if RIV_L else None
+n_dbt = 0
+for f_ in dbt_load('idrico'):
+    pr = f_['properties']; g_ = f_['geometry']
+    if not g_ or pr.get('def_tipo') != 'Mezzeria' or 'sottopasso' in (pr.get('def_livello') or '').lower() and not (pr.get('def_livello') or '').lower().startswith('n'): continue
+    lines_ = [g_['coordinates']] if g_['type'] == 'LineString' else g_['coordinates'] if g_['type'] == 'MultiLineString' else []
+    for cs in lines_:
+        ln_ = LineString([geo.L(q[0], q[1]) for q in cs])
+        if ln_.length < 3: continue
+        if _osm_riv is not None:
+            ln_ = ln_.difference(_osm_riv.buffer(6.0))
+            if ln_.is_empty: continue
+        for part in (ln_.geoms if hasattr(ln_, 'geoms') else [ln_]):
+            if part.geom_type == 'LineString' and part.length >= 3: RIV_L.append((part, 2.0, pr.get('nome') or '')); n_dbt += 1
+# carreggiate a raso: l'acqua non ci passa mai sopra (lì il rio è tombinato o passa sotto un ponticello)
+_rd_cut = unary_union([r['line'].buffer(r['w'] / 2 + 1.0, cap_style='flat') for r in roads if not r['bridge'] and not r['under']])
+RIVER = unary_union(RIV_P + [l_.buffer(w_ / 2, cap_style='round', quad_segs=3) for l_, w_, _ in RIV_L])
+RIVER = RIVER.difference(_rd_cut).intersection(box(X0, Z0, X0 + NX * GS, Z0 + NZ * GS))
+RIVER_WIDE = unary_union(RIV_P).buffer(0) if RIV_P else Polygon()
+log('fiumi: alvei', len(RIV_P), 'linee', len(RIV_L), '(DBT in più', n_dbt, ') area', int(RIVER.area), 'm2')
+# griglia: celle d'alveo largo -> quota dell'acqua = minimo locale del terreno, lisciata; letto scavato sotto
+gx_, gz_ = np.meshgrid(X0 + np.arange(NX) * GS, Z0 + np.arange(NZ) * GS)   # vertici della griglia delle quote
+RM = np.zeros((NZ, NX), bool)
+if not RIVER_WIDE.is_empty:
+    x0r, z0r, x1r, z1r = RIVER_WIDE.bounds
+    i0, i1 = max(0, int((x0r - X0) / GS) - 1), min(NX, int((x1r - X0) / GS) + 2); j0, j1 = max(0, int((z0r - Z0) / GS) - 1), min(NZ, int((z1r - Z0) / GS) + 2)
+    RM[j0:j1, i0:i1] = shapely.contains_xy(RIVER_WIDE, gx_[j0:j1, i0:i1], gz_[j0:j1, i0:i1])
+RM &= ~SEA
+Hm = ndimage.minimum_filter(np.where(RM, Hs, 1e4), size=7)
+wgt = ndimage.gaussian_filter(RM.astype(np.float32), 2.0); WLg = ndimage.gaussian_filter(np.where(RM, Hm, 0.0), 2.0) / np.maximum(wgt, 1e-3)
+WLg = np.where(RM, np.minimum(WLg, Hm + 0.4), WLg) + 0.2
+WLg = np.maximum(WLg, 0.05)   # mai sotto il livello del mare
+inner = ndimage.binary_erosion(RM, iterations=1) & (dist > half + 1.0)
+H = np.where(inner, np.minimum(H, WLg - 0.6), H)
+RM_ok = ndimage.binary_dilation(RM, iterations=3)
+log('fiumi: celle d alveo', int(RM.sum()), 'scavate', int(inner.sum()))
+def water_y(x, z):
+    x = np.atleast_1d(x); z = np.atleast_1d(z)
+    i = np.clip(((x - X0) / GS).astype(int), 0, NX - 1); j = np.clip(((z - Z0) / GS).astype(int), 0, NZ - 1)
+    return np.where(RM_ok[j, i], sample(WLg, x, z), sample(H, x, z) + 0.09)
 def Hat(x, z): return sample(H, x, z)
 def Hat1(x, z): return float(sample(H, x, z)[0])
 
@@ -427,7 +510,7 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
     if not r['bridge']: continue
     ln = r['line']; a, b = ln.coords[0], ln.coords[-1]
     ha, hb = Hat1(*a), Hat1(*b)
-    s_, y_, cv_ = road_profile(ln, 'rail' if r['hw'] == 'rail' else 'road', 'ponte', 9.0)
+    s_, y_, cv_ = road_profile(ln, 'rail' if r['hw'] == 'rail' else 'road', 'ponte', 9.0, gmax=GMAX.get(r['hw'], 0.2))
     if cv_ >= 0.4:   # impalcato dalle quote della Regione
         pts = [(x, float(np.interp(ln.project(Point(x, z)), s_, y_)), z) for x, z in ln.coords]
     else:            # altrimenti interpolato tra gli estremi
@@ -435,6 +518,37 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
     # mai sotto il terreno di oltre 0
     BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln))
 log('ponti', len(BRIDGES))
+# gallerie: quota della carreggiata dagli imbocchi (terreno raccordato) corretta con le quote DBT "in galleria" dove ci sono
+for tu in TUNNELS:
+    ln = tu['line']; L = ln.length; n = max(2, int(L / 4.0) + 1); ss = np.linspace(0, L, n)
+    pts_ = [ln.interpolate(v) for v in ss]; ha, hb = Hat1(*ln.coords[0]), Hat1(*ln.coords[-1])
+    lin = ha + (hb - ha) * ss / max(L, 0.01); dz_ = np.full(n, np.nan)
+    for k, q in enumerate(pts_):
+        tx, tz = tangent(ln, ss[k]); r_ = dbt_z(q.x, q.y, tx, tz, 'road', 'galleria', 9.0)
+        if r_ is not None and r_[2] == 'galleria': dz_[k] = r_[1]
+    ok = ~np.isnan(dz_)
+    if ok.sum() >= 2:   # scarto tra DBT e retta degli imbocchi, annullato agli imbocchi
+        res = np.interp(ss, ss[ok], dz_[ok] - lin[ok]); fade = np.minimum(1, np.minimum(ss, L - ss) / 60.0)
+        ys = lin + res * fade
+    else: ys = lin
+    ys = tame(ss, ndimage.gaussian_filter1d(ys, 3.0, mode='nearest'), GMAX.get(tu['hw'].replace('_link', ''), 0.12) * 0.8)
+    ys = ys + (ha - ys[0]) * (1 - ss / max(L, 0.01)) + (hb - ys[-1]) * (ss / max(L, 0.01))   # imbocchi esatti
+    tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
+# celle di terreno da aprire: dove il terreno taglierebbe il tubo (imbocchi, gallerie artificiali poco coperte)
+HOLE = np.zeros((NZ, NX), bool)
+for tu in TUNNELS:
+    hwt = tu['w'] / 2 + 1.0; ln = tu['line']
+    x0t, z0t, x1t, z1t = ln.buffer(hwt + GS * 1.5).bounds
+    i0, i1 = max(0, int((x0t - X0) / GS)), min(NX - 1, int((x1t - X0) / GS) + 1); j0, j1 = max(0, int((z0t - Z0) / GS)), min(NZ - 1, int((z1t - Z0) / GS) + 1)
+    for j in range(j0, j1):
+        for i in range(i0, i1):
+            # una cella si apre se uno dei suoi vertici sta sopra il tubo con meno di 8 m di copertura
+            for (vx, vz) in ((X0 + i * GS, Z0 + j * GS), (X0 + (i + 1) * GS, Z0 + j * GS), (X0 + i * GS, Z0 + (j + 1) * GS), (X0 + (i + 1) * GS, Z0 + (j + 1) * GS), (X0 + (i + .5) * GS, Z0 + (j + .5) * GS)):
+                pt = Point(vx, vz); d_ = ln.distance(pt)
+                if d_ > hwt + 0.6: continue
+                yd = float(np.interp(ln.project(pt), tu['ss'], tu['ys']))
+                if H[min(NZ - 1, int(round((vz - Z0) / GS))), min(NX - 1, int(round((vx - X0) / GS)))] < yd + 8.0: HOLE[j, i] = True; break
+log('gallerie', len(TUNNELS), 'celle di terreno aperte agli imbocchi', int(HOLE.sum()))
 
 # ------------------------------------------------------------------ poligoni delle superfici
 log('superfici')
@@ -1208,6 +1322,7 @@ log('arredo', len(PROPS), 'ombrelloni', len(UMB))
 # acqua: piscine, specchi d'acqua, fiumi
 WATER = []  # (poly, quota)
 for tg, p, w in AREAS:
+    if is_river_area(tg): continue   # fiumi: superficie in pendenza, a parte (RIVER)
     if tg.get('leisure') == 'swimming_pool' or tg.get('natural') == 'water' or tg.get('waterway') == 'riverbank' or tg.get('landuse') in ('reservoir', 'basin'):
         if p.area < 4: continue
         xs, zs = np.array(p.exterior.coords).T if p.geom_type == 'Polygon' else np.array(max(p.geoms, key=lambda q: q.area).exterior.coords).T
@@ -1476,6 +1591,26 @@ CANOPY = [c for i, c in enumerate(CANOPY) if i not in used_canopy]
 for cx, cz, a, L, W, *_ in FUEL:   # piazzale asfaltato attorno alla pensilina
     ASPH.append(Polygon([(cx + math.sin(a) * u * (L / 2 + 4) + math.cos(a) * v * (W / 2 + 4), cz + math.cos(a) * u * (L / 2 + 4) - math.sin(a) * v * (W / 2 + 4)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
 log('distributori', len(FUEL), [f[8] for f in FUEL])
+# caselli autostradali: nodi OSM barrier=toll_booth raggruppati; pensilina sopra tutte le corsie, cabine sulle isole tra le corsie
+TOLL = []   # (cx, cz, ang, larghezza, y, nome, corsie)
+tb_ = [(k_, NP[k_], tg) for k_, (lo_, la_, tg) in N.items() if tg and tg.get('barrier') == 'toll_booth' and k_ in NP]
+used_ = set()
+for k_, (x, z), tg in tb_:
+    if k_ in used_: continue
+    grp = [(k2, p2) for k2, p2, _ in tb_ if math.hypot(p2[0] - x, p2[1] - z) < 45]; used_.update(k2 for k2, _ in grp)
+    cx = sum(p2[0] for _, p2 in grp) / len(grp); cz = sum(p2[1] for _, p2 in grp) / len(grp)
+    ids = {k2 for k2, _ in grp}; rs = [r for r in roads if ids & set(r['nodes'])]
+    if not rs: continue
+    r0 = max(rs, key=lambda r: r['w']); tx, tz = tangent(r0['line'], r0['line'].project(Point(cx, cz))); px_, pz_ = tz, -tx
+    lo, hi = 1e9, -1e9
+    for r in rs:
+        q = r['line'].interpolate(r['line'].project(Point(cx, cz))); o = (q.x - cx) * px_ + (q.y - cz) * pz_
+        lo = min(lo, o - r['w'] / 2); hi = max(hi, o + r['w'] / 2)
+    # almeno 3 corsie da 3.6 m (in OSM le rampe del casello sono strette)
+    wd = max(hi - lo, 3 * 3.6); mid = (lo + hi) / 2; cx += px_ * mid; cz += pz_ * mid
+    nl = max(3, int(round(wd / 3.6))); wd = nl * 3.6
+    TOLL.append((cx, cz, math.atan2(tx, tz), wd, Hat1(cx, cz), (tg.get('name') or grp and N[grp[0][0]][2].get('name') or 'Casello').upper(), nl))
+log('caselli', len(TOLL), [t_[5] for t_ in TOLL])
 # sculture e statue (Albissola è piena di ceramiche d'artista), parchi giochi
 ART = []   # x, z, ang, tipo(0 scultura ceramica, 1 statua), colore
 for k_, (lo_, la_, tg) in N.items():
@@ -1505,7 +1640,7 @@ os.makedirs(os.path.join(OUT, 't'), exist_ok=True)
 for f in glob.glob(os.path.join(OUT, 't', '*')): os.remove(f)
 def tile_of(x, z):
     return int((x - X0) // TILE), int((z - Z0) // TILE)
-TILES = collections.defaultdict(lambda: dict(b=[], trees=[], cars=[], props=[], umb=[], dec=[], zeb=[], bridges=[], water=[], piers=[], roads=[], walls=[], canopy=[], sports=[], fuel=[], art=[]))
+TILES = collections.defaultdict(lambda: dict(b=[], trees=[], cars=[], props=[], umb=[], dec=[], zeb=[], bridges=[], water=[], piers=[], roads=[], walls=[], canopy=[], sports=[], fuel=[], art=[], tunnels=[], toll=[]))
 for b in BLD:
     i, j = tile_of(b['P'].centroid.x, b['P'].centroid.y); TILES[(i, j)]['b'].append(b)
 # ------------------------------------------------------------------ strade sempre libere
@@ -1567,6 +1702,21 @@ for q, m, inf in zip(PROPS, marg, info):
         x, z = push_out(q[0], q[1], inf, 1.6 if q[3] == PI['bus_stop'] else 0.45); P2.append((x, z, q[2], q[3]))
 PROPS = P2 + ISLAND_PROPS
 TREES += ISLAND_PLANTS
+HOLE_D = ndimage.binary_dilation(HOLE, iterations=1)
+def in_hole(xy):
+    if not xy: return np.zeros(0, bool)
+    a_ = np.array(xy); i = np.clip(((a_[:, 0] - X0) / GS).astype(int), 0, NX - 1); j = np.clip(((a_[:, 1] - Z0) / GS).astype(int), 0, NZ - 1); return HOLE_D[j, i]
+m_ = in_hole([(t[0], t[1]) for t in TREES]); TREES = [t for t, k in zip(TREES, m_) if not k]
+# niente alberi, auto o arredo dentro l'acqua dei fiumi e dei rii
+shapely.prepare(RIVER)
+def in_river(xy):
+    if not xy: return np.zeros(0, bool)
+    a_ = np.array(xy); return shapely.contains_xy(RIVER, a_[:, 0], a_[:, 1])
+n0r = (len(TREES), len(CARS), len(PROPS))
+m_ = in_river([(t[0], t[1]) for t in TREES]); TREES = [t for t, k in zip(TREES, m_) if not k]
+m_ = in_river([(c[0], c[1]) for c in CARS]); CARS = [c for c, k in zip(CARS, m_) if not k]
+m_ = in_river([(q[0], q[1]) for q in PROPS]); PROPS = [q for q, k in zip(PROPS, m_) if not k]
+log('tolti dall acqua: alberi', n0r[0] - len(TREES), 'auto', n0r[1] - len(CARS), 'arredo', n0r[2] - len(PROPS))
 chk = [(t[0], t[1]) for t in TREES if t[2] not in (5, 7)] + [(c[0], c[1]) for c in CARS]
 mk, _ = clearance(chk); log('verifica: oggetti in carreggiata', int((mk < 0).sum()), '(isole rotonde escluse:', len(ISLAND_PLANTS), ')')
 log('strade libere: alberi', n0[0], '->', len(TREES), 'auto', n0[1], '->', len(CARS), 'arredo', n0[2], '->', len(PROPS))
@@ -1606,8 +1756,52 @@ for br in BRIDGES:   # piloni ogni ~22 m dove l'impalcato è alto, spostati lung
             if free_at(q.x, q.y): pl.append((q.x, y, q.y)); break
     br['pl'] = pl; npl += len(pl)
 log('ponti', len(BRIDGES), 'piloni', npl)
+# parapetti dei ponti: mai sopra un'altra carreggiata alla stessa quota (rampe che si affiancano, raccordi, svincoli).
+# Regola generale: la carreggiata resta sempre libera, quindi il parapetto si interrompe dove c'è asfalto percorribile.
+DECKS = []   # (linea, semilarghezza carreggiata, ascisse, quote, id)
+for r in roads:
+    if r['bridge'] or 'prof' not in r: continue
+    DECKS.append((r['line'], r['w'] / 2, r['prof'][0], r['prof'][1], r['id']))
+for br in BRIDGES:
+    if br['hw'] == 'rail': continue
+    ln = br['line']; DECKS.append((ln, br['w'] / 2 + 0.3, [ln.project(Point(x, z)) for x, _, z in br['pts']], [y for _, y, _ in br['pts']], br['id']))
+DECK_T = STRtree([d_[0] for d_ in DECKS])
+def deck_block(x, z, y, own):
+    for k in DECK_T.query(Point(x, z), predicate='dwithin', distance=12.0):
+        ln, hwc, ss, ys, rid = DECKS[k]
+        if rid == own: continue
+        pt = Point(x, z)
+        if ln.distance(pt) > hwc + 0.25: continue
+        if abs(float(np.interp(ln.project(pt), ss, ys)) - y) < 2.2: return True
+    return False
+ncut = 0
+for br in BRIDGES:
+    hwp = br['w'] / 2 + (0.6 if br['hw'] == 'rail' else 0.8) - 0.15; runs = []
+    P3 = br['pts']
+    for side in (1, -1):
+        cur = []
+        for k in range(len(P3) - 1):
+            ax, ay, az = P3[k]; bx, by, bz = P3[k + 1]; L = math.hypot(bx - ax, bz - az)
+            if L < 0.05: continue
+            nx, nz = -(bz - az) / L * side, (bx - ax) / L * side; n = max(1, int(L / 0.5))
+            for q in range(n + (1 if k == len(P3) - 2 else 0)):
+                t_ = q / n; x = ax + (bx - ax) * t_ + nx * hwp; z = az + (bz - az) * t_ + nz * hwp; y = ay + (by - ay) * t_
+                if br['hw'] != 'rail' and deck_block(x, z, y, br['id']):
+                    ncut += 1
+                    if len(cur) >= 2: runs.append(cur)
+                    cur = []
+                else: cur.append((x, y, z))
+        if len(cur) >= 2: runs.append(cur)
+    br['pa'] = [list(LineString(rr_).simplify(0.05).coords) for rr_ in runs]
+log('parapetti dei ponti: punti tolti perché sopra una carreggiata', ncut)
 for br in BRIDGES:
     for t_ in set(tile_of(x, z) for x, _, z in br['pts']): TILES[t_]['bridges'].append(br)
+for tu in TUNNELS:
+    ln = tu['line']; ts_ = set()
+    for v in np.arange(0, ln.length + 4, 4.0):
+        q = ln.interpolate(min(v, ln.length))
+        for ox_, oz_ in ((0, 0), (12, 0), (-12, 0), (0, 12), (0, -12)): ts_.add(tile_of(q.x + ox_, q.y + oz_))
+    for t_ in ts_: TILES[t_]['tunnels'].append(tu)
 for wq in WATER:
     TILES[tile_of(wq[0].centroid.x, wq[0].centroid.y)]['water'].append(wq)
 for pq in PIERS:
@@ -1616,6 +1810,7 @@ for wl in WALLS:
     TILES[tile_of(*wl[2][0])]['walls'].append(wl)
 for sp_ in SPORTS: TILES[tile_of(sp_[1], sp_[2])]['sports'].append(sp_)
 for fu_ in FUEL: TILES[tile_of(fu_[0], fu_[1])]['fuel'].append(fu_)
+for tl_ in TOLL: TILES[tile_of(tl_[0], tl_[1])]['toll'].append(tl_)
 for ar_ in ART: TILES[tile_of(ar_[0], ar_[1])]['art'].append(ar_)
 for cn in CANOPY:
     TILES[tile_of(cn[0].centroid.x, cn[0].centroid.y)]['canopy'].append(cn)
@@ -1683,8 +1878,31 @@ for tj in range(NTZ):
         out['umb'] = [[R1(x), R1(z), c] for x, z, c in TD['umb']]
         out['dec'] = [[c, w, dl, gl, R1(ph), [R1(v) for xz in pts for v in xz], dk] for c, w, dl, gl, ph, pts, dk in TD['dec']]
         out['zeb'] = [[R1(x), R1(z), R1(a, 3), R1(w, 1)] for x, z, a, w in TD['zeb']]
-        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3]) for br in TD['bridges']]
+        if TD.get('tunnels'):
+            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
+        hh_ = HOLE[j0:j0 + CPT, i0:i0 + CPT]
+        if hh_.any(): out['ho'] = [int(v) for v in np.flatnonzero(hh_.ravel())]
+        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']]) for br in TD['bridges']]
         out['wa'] = []
+        # fiumi: celle di 2.5 m ritagliate sull'alveo, quota per vertice (l'acqua scende verso il mare)
+        tb = box(X0 + ti * TILE, Z0 + tj * TILE, X0 + (ti + 1) * TILE, Z0 + (tj + 1) * TILE)
+        rv_ = RIVER.intersection(tb) if RIVER.intersects(tb) else None
+        rv = []
+        if rv_ is not None and not rv_.is_empty:
+            shapely.prepare(rv_)
+            xs_ = X0 + ti * TILE + np.arange(CPT) * GS; zs_ = Z0 + tj * TILE + np.arange(CPT) * GS
+            cells = [box(x, z, x + GS, z + GS) for z in zs_ for x in xs_]
+            hit = shapely.intersects(rv_, cells)
+            for cb, h_ in zip(cells, hit):
+                if not h_: continue
+                pc = cb if shapely.contains(rv_, cb) else cb.intersection(rv_)
+                if pc.is_empty: continue
+                for pp in (pc.geoms if hasattr(pc, 'geoms') else [pc]):
+                    if pp.geom_type != 'Polygon' or pp.area < 0.05: continue
+                    for tr in tri_poly(pp):
+                        a_ = np.array(tr); ys_ = water_y(a_[:, 0], a_[:, 1])
+                        for (x, z), y in zip(tr, ys_): rv += [R1(x), R1(float(y)), R1(z)]
+        if rv: out['rv'] = rv
         for p, hq, pool in TD['water']:
             tri = []
             for t in tri_poly(p if p.geom_type == 'Polygon' else max(p.geoms, key=lambda q: q.area)):
@@ -1698,6 +1916,7 @@ for tj in range(NTZ):
             out['pi'].append([kind, [R1(v) for xz in list(pp.exterior.coords)[:-1] for v in xz], tri])
         out['wl'] = [[k, R1(h, 2), [R1(v) for xz in pts for v in xz], R1(w, 2)] for k, h, pts, w in TD.get('walls', [])]
         out['sp'] = [[k, R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), c, c2, n] for k, cx, cz, a, L, W, c, c2, n, ar in sorted(TD.get('sports', []), key=lambda q: -q[9])]
+        if TD.get('toll'): out['tl'] = [[R1(t_[0]), R1(t_[1]), R1(t_[2], 4), R1(t_[3]), R1(t_[4]), t_[5], t_[6]] for t_ in TD['toll']]
         out['fu'] = [[R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), R1(y), c, c2, tx, [R1(v, 3) for q in isl for v in q], [R1(v) for v in tot] if tot else []]
                      for cx, cz, a, L, W, y, c, c2, tx, isl, tot in TD.get('fuel', [])]
         out['ar'] = [[R1(x), R1(z), R1(a, 2), t, c] for x, z, a, t, c in TD.get('art', [])]
@@ -1758,6 +1977,7 @@ def dpoly(g, fill):
 for g in GREEN_U: dpoly(g, (96, 130, 64))
 for g in DIRT_U: dpoly(g, (160, 140, 105))
 for g in PAVE_U: dpoly(g, (196, 188, 174))
+dpoly(RIVER, (70, 120, 130))
 for g in ASPH_U: dpoly(g, (92, 94, 98))
 for b in BLD: dpoly(b['P'], tuple(((b['rcol'] >> s) & 255) for s in (16, 8, 0)))
 img.save(os.path.join(OUT, 'world.jpg'), quality=88)
@@ -1767,6 +1987,7 @@ mimg.paste(Image.fromarray((np.array(Image.fromarray(LCcol[LC]).resize((MS, MS))
 dr = ImageDraw.Draw(mimg)
 seam = Image.fromarray((SEA * 255).astype(np.uint8)).resize((MS, MS))
 mimg.paste((30, 62, 92), mask=seam)
+dpoly(RIVER, (40, 92, 130))
 for g in PAVE_U: dpoly(g, (120, 118, 110))
 for g in ASPH_U: dpoly(g, (235, 235, 230))
 for b in BLD: dpoly(b['P'], (150, 140, 128))

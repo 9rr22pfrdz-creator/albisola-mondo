@@ -1,9 +1,9 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt9';
+import { treeGeos, propGeos, parkedCarGeos, umbrellaGeos } from './models.js?v=gt10';
 
-const V = 'gt9';
+const V = 'gt10';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -129,6 +129,8 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.decal = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85 });
+  // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
+  M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6' });
   M.concrete = new THREE.MeshLambertMaterial({ color: '#b5b0a6' });
   M.inst = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -257,6 +259,19 @@ export class World {
     let g = this.groundAt(x, z);
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
     const t = this.tiles.get(ti + '_' + tj);
+    if (t && t.tunnels.length && y < 1e8) {   // dentro una galleria: conta l'impalcato, non il monte sopra
+      for (const tu of t.tunnels) {
+        const p = tu.p, hw = tu.w / 2 + 0.9;
+        for (let k = 0; k + 5 < p.length; k += 3) {
+          const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
+          const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; let u = ((x - ax) * dx + (z - az) * dz) / L2;
+          if (u < -0.02 || u > 1.02) continue; u = Math.max(0, Math.min(1, u));
+          const px = ax + dx * u, pz = az + dz * u; if ((x - px) ** 2 + (z - pz) ** 2 > hw * hw) continue;
+          const deck = ay + (by - ay) * u + 0.03;
+          if (y < deck + 3.5 && y > deck - 3) return deck;
+        }
+      }
+    }
     if (t && t.bridges.length) {
       for (const br of t.bridges) {
         const p = br.p, hw = br.w / 2 + 0.3;
@@ -271,6 +286,18 @@ export class World {
       }
     }
     return g;
+  }
+  tunnelAt(x, z, y) {   // nome della galleria in cui si trova il punto (o null)
+    const t = this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE));
+    if (!t) return null;
+    for (const tu of t.tunnels) {
+      const p = tu.p, hw = tu.w / 2 + 1;
+      for (let k = 0; k + 5 < p.length; k += 3) {
+        const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+        if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && Math.abs(p[k + 1] + (p[k + 4] - p[k + 1]) * u - y) < 3) return tu.n || 'Galleria';
+      }
+    }
+    return null;
   }
   isWater(x, z) { return this.groundAt(x, z) < -0.6; }
 
@@ -322,7 +349,7 @@ export class World {
     const M = this.M, C = this.CPT, n = C + 1, GS = this.GS;
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
-    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, coll: [], roads: d.rd, b: d.b };
+    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b };
     this.tiles.set(k, t);
     // terreno
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
@@ -336,7 +363,8 @@ export class World {
       suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
     }
     const idx = [];
-    for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
+    const hole = d.ho ? new Set(d.ho) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if (hole && hole.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setAttribute('suv', new THREE.BufferAttribute(suv, 2)); tg.setIndex(idx);
     // normali coerenti tra riquadri: differenze centrali con le altezze globali
     const nor = new Float32Array(n * n * 3);
@@ -359,6 +387,7 @@ export class World {
     this.buildDecals(t, d, group);
     this.buildInstances(t, d, group);
     this.buildBridges(t, d, group);
+    if (d.tu) this.buildTunnels(t, d, group);
     this.buildWater(t, d, group);
     this.buildWalls(t, d, group);
     this.buildSports(t, d, group);
@@ -533,6 +562,57 @@ export class World {
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });
   }
 
+  // gallerie: tubo (pareti, volta smussata), carreggiata con le righe, luci in volta, portali agli imbocchi.
+  // Ogni tratto lo disegna il riquadro che ne contiene il punto medio (le gallerie lunghe attraversano più riquadri).
+  buildTunnels(t, d, group) {
+    const P = [], C = [], E = [];
+    const CONC = [0.78, 0.77, 0.73], ROAD = [0.09, 0.095, 0.10], LINE = [0.85, 0.85, 0.82], PORT = [0.70, 0.68, 0.63];
+    const push = (a, b, c, e, col, P_ = P, C_ = C) => { P_.push(...a, ...b, ...c, ...a, ...c, ...e); for (let q = 0; q < 6; q++) C_.push(...col); };
+    const T = this.TILE, mine = (x, z) => Math.floor((x - this.x0) / T) === t.i && Math.floor((z - this.z0) / T) === t.j;
+    for (const tu of d.tu) {
+      const p = tu.p, hw = tu.w / 2 + 1.0, HW = 4.6, HR = 6.2, ch = 1.6;   // semilarghezza, altezza pareti, altezza volta, smusso
+      const prof = [[-hw, 0], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, 0]];
+      const np = p.length / 3;
+      for (let k = 0; k + 1 < np; k++) {
+        const ax = p[k * 3], ay = p[k * 3 + 1], az = p[k * 3 + 2], bx = p[k * 3 + 3], by = p[k * 3 + 4], bz = p[k * 3 + 5];
+        if (!mine((ax + bx) / 2, (az + bz) / 2)) continue;
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
+        const nx = -dz / L, nz = dx / L;   // sinistra
+        const A = (o, h) => [ax + nx * o, ay + h, az + nz * o], B = (o, h) => [bx + nx * o, by + h, bz + nz * o];
+        for (let q = 0; q + 1 < prof.length; q++) { const [o0, h0] = prof[q], [o1, h1] = prof[q + 1]; push(A(o0, h0), B(o0, h0), B(o1, h1), A(o1, h1), CONC); }
+        push(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02), ROAD);   // carreggiata
+        for (const o of [-tu.w / 2 + 0.2, tu.w / 2 - 0.2]) push(A(o - 0.08, 0.04), A(o + 0.08, 0.04), B(o + 0.08, 0.04), B(o - 0.08, 0.04), LINE);
+        const nl = Math.max(1, Math.round(tu.w / 3.5));   // tratteggio tra le corsie
+        for (let l = 1; l < nl; l++) { const o = -tu.w / 2 + tu.w * l / nl;
+          for (let s = 0; s < L; s += 12) { const f0 = s / L, f1 = Math.min(1, (s + 4.5) / L), X = (f, oo, h) => [ax + dx * f + nx * oo, ay + (by - ay) * f + h, az + dz * f + nz * oo];
+            push(X(f0, o - 0.07, 0.04), X(f0, o + 0.07, 0.04), X(f1, o + 0.07, 0.04), X(f1, o - 0.07, 0.04), LINE); } }
+        for (let s = 3; s < L; s += 9) {   // plafoniere in volta
+          const f = s / L, X = (oo, h, ff) => [ax + dx * ff + nx * oo, ay + (by - ay) * ff + h, az + dz * ff + nz * oo], f1 = Math.min(1, (s + 1.6) / L);
+          for (const o of [-hw + ch + 0.6, hw - ch - 0.6]) push(X(o - 0.18, HR - 0.03, f), X(o + 0.18, HR - 0.03, f), X(o + 0.18, HR - 0.03, f1), X(o - 0.18, HR - 0.03, f1), [1, 0.85, 0.55], E, []);
+        }
+        // pareti: non si esce dal tubo
+        t.coll.push({ seg: [ax + nx * hw, az + nz * hw, bx + nx * hw, bz + nz * hw], y: Math.min(ay, by), tun: true }, { seg: [ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw], y: Math.min(ay, by), tun: true });
+        // portali agli imbocchi
+        for (const [end, ex, ey, ez, sg] of [[k === 0, ax, ay, az, -1], [k === np - 2, bx, by, bz, 1]]) {
+          if (!end) continue;
+          const F = (o, h) => [ex + nx * o + dx / L * sg * 0.3, ey + h, ez + nz * o + dz / L * sg * 0.3], W2 = hw + 2.2, TOP = HR + 1.8;
+          push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT); push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
+          push(F(-hw, HR), F(hw, HR), F(hw, TOP), F(-hw, TOP), PORT);
+          push(F(-hw, HW), F(-hw + ch, HR), F(-hw + ch, HR), F(-hw, HR), PORT); push(F(hw - ch, HR), F(hw, HW), F(hw, HR), F(hw, HR), PORT);
+        }
+      }
+    }
+    if (P.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+      const mat = this.M.tunnel || (this.M.tunnel = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }));
+      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; group.add(m);
+    }
+    if (E.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(E, 3));
+      group.add(new THREE.Mesh(g, this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide }))));
+    }
+  }
+
   buildBridges(t, d, group) {
     const P = [];
     for (const br of d.br) {
@@ -550,9 +630,26 @@ export class World {
           f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
         };
         box(-hw, hw, ay - 0.9, ay - 0.02, by - 0.9, by - 0.02);
-        box(-hw, -hw + 0.3, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
-        box(hw - 0.3, hw, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
-        t.coll.push({ seg: [ax + nx * (hw - 0.15), az + nz * (hw - 0.15), bx + nx * (hw - 0.15), bz + nz * (hw - 0.15)], y: Math.min(ay, by) }, { seg: [ax - nx * (hw - 0.15), az - nz * (hw - 0.15), bx - nx * (hw - 0.15), bz - nz * (hw - 0.15)], y: Math.min(ay, by) });
+        if (!br.pa) {   // dati vecchi: parapetti lungo tutto il ponte
+          box(-hw, -hw + 0.3, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
+          box(hw - 0.3, hw, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
+          t.coll.push({ seg: [ax + nx * (hw - 0.15), az + nz * (hw - 0.15), bx + nx * (hw - 0.15), bz + nz * (hw - 0.15)], y: Math.min(ay, by) }, { seg: [ax - nx * (hw - 0.15), az - nz * (hw - 0.15), bx - nx * (hw - 0.15), bz - nz * (hw - 0.15)], y: Math.min(ay, by) });
+        }
+      }
+      // parapetti calcolati in costruzione: interrotti dove c'è un'altra carreggiata alla stessa quota
+      for (const run of br.pa || []) {
+        for (let k = 0; k + 5 < run.length; k += 3) {
+          const ax = run[k], ay = run[k + 1], az = run[k + 2], bx = run[k + 3], by = run[k + 4], bz = run[k + 5];
+          const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.02) continue;
+          const nx = -dz / L * 0.15, nz = dx / L * 0.15;
+          const q = [[ax + nx, az + nz], [ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz]];
+          const v = (i, top) => [q[i][0], (i < 2 ? ay : by) + (top ? 0.95 : -0.02), q[i][1]];
+          const f = (a, b, c, e) => P.push(...a, ...b, ...c, ...a, ...c, ...e);
+          f(v(0, 1), v(3, 1), v(2, 1), v(1, 1)); f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
+          if (k === 0) f(v(1, 0), v(0, 0), v(0, 1), v(1, 1));
+          if (k + 6 >= run.length) f(v(3, 0), v(2, 0), v(2, 1), v(3, 1));
+          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ay, by) });
+        }
       }
     }
     // piloni: posizioni calcolate in costruzione, mai in carreggiata né sui binari
@@ -641,6 +738,34 @@ export class World {
         const xa = ring[q * 2], za = ring[q * 2 + 1], xb = ring[((q + 1) % n) * 2], zb = ring[((q + 1) % n) * 2 + 1];
         quad([xa, y, za], [xb, y, zb], [xb, y + 0.12, zb], [xa, y + 0.12, za], col);
         if (n <= 8) { const px = xa + (cx - xa) * 0.04, pz = za + (cz - za) * 0.04; post(px, pz, 0.06, this.groundAt(px, pz), y, und); }
+      }
+    }
+    // caselli autostradali: pensilina sopra tutte le corsie con il nome, cabine sulle isole (si sfasciano come i muretti)
+    for (const [cx, cz, a, wd, y0, name, nl] of (d.tl || [])) {
+      const fx = Math.sin(a), fz = Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
+      const at = (o, f) => [cx + rx * o + fx * f, cz + rz * o + fz * f];
+      const W2 = wd / 2 + 2.2, top = y0 + 6.4, bot = y0 + 5.6;
+      { const [ax, az] = at(-W2, 0), [bx, bz] = at(W2, 0); prism(ax, az, bx, bz, 7, bot, top, bot, top, [0.92, 0.92, 0.9], [0.8, 0.8, 0.78], true, true); }
+      for (const o of [-wd / 2 - 1.1, wd / 2 + 1.1]) { const [x, z] = at(o, 0); post(x, z, 0.35, this.groundAt(x, z) - 0.3, bot, [0.85, 0.85, 0.83]); t.coll.push({ c: [x, z, 0.5] }); }
+      const WHITE = [0.95, 0.95, 0.93], BLUE = [0.15, 0.32, 0.62], YEL = [0.95, 0.78, 0.12];
+      for (let l = 1; l < nl; l++) {
+        const o = -wd / 2 + wd * l / nl, v0 = P.length / 3;
+        const [ax, az] = at(o, -6), [bx, bz] = at(o, 6), g0 = this.groundAt(ax, az), g1 = this.groundAt(bx, bz);
+        prism(ax, az, bx, bz, 0.65, g0 - 0.2, g0 + 0.25, g1 - 0.2, g1 + 0.25, YEL, [0.85, 0.85, 0.82], true, true);   // isola
+        const [cax, caz] = at(o, -1.4), [cbx, cbz] = at(o, 1.4), gc = this.groundAt(cax, caz);
+        prism(cax, caz, cbx, cbz, 0.55, gc + 0.25, gc + 2.7, gc + 0.25, gc + 2.7, WHITE, BLUE, true, true);   // cabina
+        prism(cax, caz, cbx, cbz, 0.56, gc + 1.2, gc + 2.0, gc + 1.2, gc + 2.0, [0.35, 0.5, 0.6], [0.35, 0.5, 0.6], false, false);   // vetri
+        const [px, pz] = at(o, 4); post(px, pz, 0.22, this.groundAt(px, pz) + 0.25, bot, [0.85, 0.85, 0.83]);
+        const wb = { k: 0, v0, v1: P.length / 3, h: 2.7, g: null, dead: false, col: WHITE, col2: BLUE };
+        pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(g0, g1), w: wb });
+      }
+      // nome del casello sui due lati della pensilina
+      const tex = this._signTex(name, 0x1f6b3a, 0xffffff), sw = Math.min(wd * 0.8, 1.6 * tex.asp * 0.8), sh = sw / tex.asp;
+      for (const s of [1, -1]) {
+        const f = s * 7.02, [x0, z0] = at(-s * sw / 2, f), [x1, z1] = at(s * sw / 2, f), y1 = (bot + top) / 2 - sh / 2, y2 = y1 + sh;
+        const pts = [x0, y1, z0, x1, y1, z1, x1, y2, z1, x0, y1, z0, x1, y2, z1, x0, y2, z0];
+        const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals();
+        group.add(new THREE.Mesh(gq, tex.mat)); (t.own = t.own || []).push(gq);
       }
     }
     this.buildFuel(t, d, quad, prism, post, group);
@@ -821,6 +946,11 @@ export class World {
   }
 
   buildWater(t, d, group) {
+    if (d.rv && d.rv.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.rv, 3)); g.computeVertexNormals();
+      const nn = g.attributes.normal; for (let q = 0; q < nn.count; q++) { if (nn.getY(q) < 0) nn.setXYZ(q, -nn.getX(q), -nn.getY(q), -nn.getZ(q)); }
+      const m = new THREE.Mesh(g, this.M.river); m.receiveShadow = true; group.add(m);
+    }
     for (const [hq, pool, tri] of d.wa) {
       const P = []; for (let k = 0; k + 1 < tri.length; k += 2) P.push(tri[k], hq, tri[k + 1]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();

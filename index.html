@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt9">
+<link rel="manifest" href="manifest.webmanifest?v=gt10">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt9">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt9"}}</script>
+<link rel="stylesheet" href="app.css?v=gt10">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt10"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -33,6 +33,15 @@
   <button id="bReset" title="Rimetti in strada">↺</button>
   <button id="bFoot" title="Scendi / sali">🚶</button>
   <button id="bRep" title="Segnala un errore qui">📍</button>
+  <button id="bRadio" title="Radio">📻</button>
+</div>
+<div id="radio" class="hide">
+  <div id="rName">Radio spenta</div>
+  <div class="rctl"><button id="rPrev">⏮</button><button id="rPlay">▶</button><button id="rNext">⏭</button><input id="rVol" type="range" min="0" max="1" step="0.05" value="0.7"></div>
+</div>
+<div id="map" class="hide">
+  <canvas id="mapC"></canvas>
+  <div id="mapBar"><span id="mapHint">Tocca un punto della mappa</span><button id="mapGo" disabled>Vai qui</button><button id="mapClose">✕</button></div>
 </div>
 <div id="rep" class="hide"><div class="panel">
   <div class="head"><b>Segnala qui</b><button id="rClose">✕</button></div>
@@ -68,6 +77,6 @@
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt9"></script>
+<script type="module" src="js/main.js?v=gt10"></script>
 </body>
 </html>

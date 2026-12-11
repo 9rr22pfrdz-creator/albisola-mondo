@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt9';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt9';
-import { CarAudio } from './audio.js?v=gt9';
-import { playerCar } from './models.js?v=gt9';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt10';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt10';
+import { CarAudio } from './audio.js?v=gt10';
+import { playerCar } from './models.js?v=gt10';
 
-const V = 'gt9';
+const V = 'gt10';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -269,7 +269,7 @@ const drag = { id: null, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-  ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 2.5;
+  ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
 const endDrag = (e) => { if (drag.id === e.pointerId) drag.id = null; };
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
@@ -333,6 +333,7 @@ function resetCar() {
 }
 function teleport(p) {
   car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; PC.group.visible = true; document.body.classList.remove('foot'); $('#joy').classList.add('hide');
+  $('#bFoot').textContent = '🚶';
   const fx = Math.sin(p.a), fz = Math.cos(p.a); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
 }
@@ -342,9 +343,14 @@ function toggleFoot() {
     ST.mode = 'foot'; const rx = -Math.cos(car.yaw), rz = Math.sin(car.yaw);
     hero.x = car.x - rx * 1.6; hero.z = car.z - rz * 1.6; hero.a = car.yaw; hero.y = world.surfaceAt(hero.x, hero.z, car.y + 1);
     HERO.visible = true; document.body.classList.add('foot'); $('#joy').classList.toggle('hide', !isTouch); car.u = car.v = car.r = 0;
+    $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Fai comparire l\'auto qui / sali';
   } else {
-    if (Math.hypot(hero.x - car.x, hero.z - car.z) > 6) { flash('Avvicinati all\'auto (o premi ↺ per chiamarla)'); return; }
+    if (Math.hypot(hero.x - car.x, hero.z - car.z) > 6) {   // auto lontana: la faccio comparire qui
+      car.place(hero.x, hero.z, hero.a); car.u = car.v = car.r = 0; flash('Auto qui'); ST.lookT = 0; ST.camYaw = 0;
+      const fx = Math.sin(hero.a), fz = Math.cos(hero.a); camPos.set(hero.x - fx * 5.3, car.y + 1.85, hero.z - fz * 5.3);
+    }
     ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); $('#joy').classList.add('hide');
+    $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi';
   }
 }
 let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
@@ -361,6 +367,108 @@ $('#optVol').addEventListener('input', (e) => { OPT.vol = +e.target.value; saveO
 $('#optQ').addEventListener('change', (e) => { OPT.q = e.target.value; saveOpt(); flash('Ricarico…'); setTimeout(() => location.reload(), 400); });
 $('#gears').classList.toggle('hide', car.auto);
 $('#mini').classList.toggle('hide', !OPT.mini);
+
+// ---------------- mappa grande: tocca la minimappa, scegli un punto, "Vai qui" (ti mette sulla strada più vicina)
+const MAP = { s: 1, x: 0, z: 0, pin: null, ptrs: new Map(), moved: 0 };
+function mapOpen() {
+  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z;
+  MAP.x = px; MAP.z = pz; MAP.s = 0.5; MAP.pin = null; $('#mapGo').disabled = true; $('#mapHint').textContent = 'Tocca un punto della mappa';
+  $('#map').classList.remove('hide'); ST.paused = true; mapDraw();
+}
+function mapClose() { $('#map').classList.add('hide'); ST.paused = !$('#menu').classList.contains('hide'); }
+function mapDraw() {
+  const cv = $('#mapC'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#1e3e5c'; c.fillRect(0, 0, W, H);
+  const k = miniImg.width / MW;   // pixel immagine per metro
+  c.save(); c.translate(W / 2, H / 2); c.scale(MAP.s, MAP.s); c.translate(-MAP.x, -MAP.z);
+  if (miniImg.complete) c.drawImage(miniImg, meta.x0, meta.z0, miniImg.width / k, miniImg.height / k);
+  c.restore();
+  const scr = (x, z) => [W / 2 + (x - MAP.x) * MAP.s, H / 2 + (z - MAP.z) * MAP.s];
+  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z, pa = ST.mode === 'car' ? car.yaw : hero.a;
+  let [sx, sy] = scr(px, pz); c.save(); c.translate(sx, sy); c.rotate(-pa + Math.PI); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
+  c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
+  if (MAP.pin) { [sx, sy] = scr(MAP.pin[0], MAP.pin[1]); c.fillStyle = '#46d778'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - 18, 10, 0, 7); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(sx - 6, sy - 12); c.lineTo(sx, sy); c.lineTo(sx + 6, sy - 12); c.fill(); }
+  for (const p of meta.places) { [sx, sy] = scr(p.x, p.z); if (sx < -50 || sy < -20 || sx > W + 50 || sy > H + 20) continue; c.fillStyle = 'rgba(255,255,255,.9)'; c.font = '600 11px system-ui'; c.textAlign = 'center'; c.fillText(p.n, sx, sy - 4); }
+}
+{
+  const cv = $('#mapC'); let pinch = null;
+  const pts = () => [...MAP.ptrs.values()];
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]); MAP.moved = 0;
+    if (MAP.ptrs.size === 2) { const [a, b] = pts(); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: MAP.s }; } });
+  cv.addEventListener('pointermove', (e) => {
+    const o = MAP.ptrs.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (MAP.ptrs.size === 2 && pinch) { const [a, b] = pts(); MAP.s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, 0.08, 4); MAP.moved += 99; }
+    else { MAP.x -= dx / MAP.s; MAP.z -= dy / MAP.s; MAP.moved += Math.abs(dx) + Math.abs(dy); }
+    mapDraw();
+  });
+  const up = (e) => {
+    if (!MAP.ptrs.has(e.pointerId)) return; MAP.ptrs.delete(e.pointerId); if (MAP.ptrs.size < 2) pinch = null;
+    if (MAP.ptrs.size === 0 && MAP.moved < 8) { const r = cv.getBoundingClientRect(); MAP.pin = [MAP.x + (e.clientX - r.left - r.width / 2) / MAP.s, MAP.z + (e.clientY - r.top - r.height / 2) / MAP.s];
+      $('#mapGo').disabled = false; $('#mapHint').textContent = 'Punto scelto'; mapDraw(); }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); MAP.s = clamp(MAP.s * Math.exp(-e.deltaY * 0.0015), 0.08, 4); mapDraw(); }, { passive: false });
+  $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
+  $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
+  $('#mapClose').addEventListener('click', mapClose);
+  $('#mapGo').addEventListener('click', () => {
+    if (!MAP.pin) return; const [x, z] = MAP.pin; mapClose();
+    teleport({ x, z, a: ST.mode === 'car' ? car.yaw : hero.a, n: 'Teletrasporto…' }); ST.snapT = 0.8; ST.snapN = 0;
+  });
+  addEventListener('resize', () => { if (!$('#map').classList.contains('hide')) mapDraw(); });
+}
+// dopo il teletrasporto: quando i riquadri sono caricati metto l'auto sulla strada più vicina al punto scelto
+function snapAfterTeleport(dt) {
+  if (!(ST.snapT > 0)) return; car.u = car.v = car.r = 0; ST.snapT -= dt; if (ST.snapT > 0) return;
+  const r = world.nearestRoad(car.x, car.z, 250);
+  if (r) { let a = r.a; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (Math.sin(a) * fx + Math.cos(a) * fz < 0) a += Math.PI;
+    const off = r.oneway ? 0 : Math.min(r.hw * 0.5, 1.6); car.place(r.x - Math.cos(a) * off, r.z + Math.sin(a) * off, a);
+    const f2x = Math.sin(a), f2z = Math.cos(a); camPos.set(car.x - f2x * 5.3, car.y + 1.85, car.z - f2z * 5.3); flash('Eccoti qui'); }
+  else if ((ST.snapN = (ST.snapN || 0) + 1) < 6) ST.snapT = 0.6;   // riquadri non ancora pronti: riprovo
+}
+
+// ---------------- radio: stazioni italiane libere dall'elenco aperto radio-browser.info (fallback: Rai)
+const RADIO = { list: [], i: OPT.radioI || 0, el: null, gain: null, on: false, loaded: false };
+const RADIO_FALLBACK = [
+  { name: 'Rai Radio 1', url: 'https://icestreaming.rai.it/1.mp3' }, { name: 'Rai Radio 2', url: 'https://icestreaming.rai.it/2.mp3' },
+  { name: 'Rai Radio 3', url: 'https://icestreaming.rai.it/3.mp3' }, { name: 'Rai Isoradio', url: 'https://icestreaming.rai.it/6.mp3' }];
+async function radioLoad() {
+  if (RADIO.loaded) return; RADIO.loaded = true;
+  for (const host of ['de1', 'fi1', 'nl1', 'at1']) {
+    try {
+      const r = await fetch(`https://${host}.api.radio-browser.info/json/stations/search?countrycode=IT&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=60`);
+      const a = await r.json(); const seen = new Set();
+      RADIO.list = a.filter((s) => s.url_resolved && s.url_resolved.startsWith('https') && /mp3|aac/i.test(s.codec) && !seen.has(s.name.trim()) && seen.add(s.name.trim()))
+        .slice(0, 40).map((s) => ({ name: s.name.trim(), url: s.url_resolved }));
+      if (RADIO.list.length) break;
+    } catch (e) { /* prossimo server */ }
+  }
+  if (!RADIO.list.length) RADIO.list = RADIO_FALLBACK.slice();
+  RADIO.i = ((RADIO.i % RADIO.list.length) + RADIO.list.length) % RADIO.list.length;
+}
+function radioVol(v) { OPT.radioV = v; saveOpt(); if (RADIO.gain) RADIO.gain.gain.value = v; else if (RADIO.el) RADIO.el.volume = v; }
+function radioPlay(cors = true) {
+  const st = RADIO.list[RADIO.i]; if (!st) return;
+  if (RADIO.el) { RADIO.el.pause(); RADIO.el.removeAttribute('src'); RADIO.el.load(); }
+  const el = RADIO.el = new Audio(); RADIO.gain = null;
+  if (cors && audio.ctx) {   // volume tramite Web Audio (su iPhone il volume dell'elemento audio non si può cambiare)
+    el.crossOrigin = 'anonymous';
+    try { const src = audio.ctx.createMediaElementSource(el); const g = audio.ctx.createGain(); g.gain.value = OPT.radioV ?? 0.7; src.connect(g); g.connect(audio.ctx.destination); RADIO.gain = g; } catch (e) { RADIO.gain = null; }
+  } else el.volume = OPT.radioV ?? 0.7;
+  el.src = st.url; RADIO.on = true; $('#rName').textContent = '📻 ' + st.name; $('#rPlay').textContent = '⏸';
+  el.play().catch(() => { if (cors) radioPlay(false); else { $('#rName').textContent = '📻 ' + st.name + ' (non disponibile)'; } });
+  el.onerror = () => { if (cors && RADIO.el === el) radioPlay(false); };
+  OPT.radioI = RADIO.i; saveOpt();
+}
+function radioStop() { if (RADIO.el) RADIO.el.pause(); RADIO.on = false; $('#rPlay').textContent = '▶'; }
+tapBtn('#bRadio', async () => { const p = $('#radio'); p.classList.toggle('hide'); if (!p.classList.contains('hide')) { $('#rName').textContent = RADIO.list.length ? '📻 ' + RADIO.list[RADIO.i].name : 'Carico le stazioni…'; await radioLoad(); if (!RADIO.on) $('#rName').textContent = '📻 ' + RADIO.list[RADIO.i].name; } });
+tapBtn('#rPlay', async () => { await radioLoad(); if (RADIO.on) radioStop(); else radioPlay(); });
+tapBtn('#rNext', async () => { await radioLoad(); RADIO.i = (RADIO.i + 1) % RADIO.list.length; radioPlay(); });
+tapBtn('#rPrev', async () => { await radioLoad(); RADIO.i = (RADIO.i - 1 + RADIO.list.length) % RADIO.list.length; radioPlay(); });
+$('#rVol').value = OPT.radioV ?? 0.7; $('#rVol').addEventListener('input', (e) => radioVol(+e.target.value));
+for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev, (e) => e.stopPropagation());
 
 function startGame() {
   if (ST.started) return; ST.started = true; $('#start').classList.add('hide');
@@ -409,6 +517,11 @@ const tmpV = new THREE.Vector3();
 function camBlocked(ax, az, bx, bz) {   // accorcia la camera se un palazzo è in mezzo
   let tmin = 1; const near = world.nearColliders((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 2);
   for (const c of near) {
+    if (c.tun && Math.abs(c.y - car.y) < 3) {   // pareti delle gallerie: la camera resta dentro il tubo
+      const s = c.seg, d = (bx - ax) * (s[3] - s[1]) - (bz - az) * (s[2] - s[0]); if (Math.abs(d) < 1e-9) continue;
+      const t = ((s[0] - ax) * (s[3] - s[1]) - (s[1] - az) * (s[2] - s[0])) / d, u = ((s[0] - ax) * (bz - az) - (s[1] - az) * (bx - ax)) / d;
+      if (t > 0 && t < tmin && u >= 0 && u <= 1) tmin = t; continue;
+    }
     if (!c.r) continue; const r = c.r, n = r.length / 2;
     for (let i = 0, j = n - 1; i < n; j = i++) {
       const x1 = r[j * 2], z1 = r[j * 2 + 1], x2 = r[i * 2], z2 = r[i * 2 + 1];
@@ -421,7 +534,9 @@ function camBlocked(ax, az, bx, bz) {   // accorcia la camera se un palazzo è i
 }
 function updateCamera(dt) {
   let tx, ty, tz, lx, ly, lz, rate = 7;
-  if (ST.lookT > 0) ST.lookT -= dt; else { ST.camYaw *= Math.max(0, 1 - dt * 2.5); }
+  // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
+  if (ST.mode === 'car' && ST.lookT > 0.25 && inp.thr > 0.2 && car.speed > 1.5) ST.lookT = 0.25;
+  if (ST.lookT > 0) ST.lookT -= dt; else { const k = Math.max(0, 1 - dt * 3.2); ST.camYaw *= k; ST.camPitch = 0.18 + (ST.camPitch - 0.18) * k; }
   if (ST.mode === 'foot') {
     const a = hero.a + ST.camYaw; const d = 4.2;
     tx = hero.x - Math.sin(a) * d * Math.cos(ST.camPitch * 0.6); tz = hero.z - Math.cos(a) * d * Math.cos(ST.camPitch * 0.6); ty = hero.y + 1.7 + d * Math.sin(ST.camPitch);
@@ -499,12 +614,12 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta };
+window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO };
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
   if (!ST.paused) {
-    readInput(dt);
+    readInput(dt); snapAfterTeleport(dt);
     if (ST.mode === 'car') {
       car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
@@ -533,7 +648,7 @@ function frame(now) {
   seaMat.uniforms.t.value = ST.t; seaMat.uniforms.camPos.value.copy(camera.position);
   sea.position.x = camera.position.x; sea.position.z = camera.position.z;
   // HUD
-  streetT -= dt; if (streetT <= 0) { streetT = 0.4; const r = world.nearestRoad(px, pz, 25, true); $('#street').textContent = r ? r.name : ''; }
+  streetT -= dt; if (streetT <= 0) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); $('#street').textContent = tn ? tn : r ? r.name : ''; }
   miniT -= dt; if (miniT <= 0 && OPT.mini) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge(); else gctx.clearRect(0, 0, 440, 220);
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }

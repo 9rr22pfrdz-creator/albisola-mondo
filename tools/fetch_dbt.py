@@ -19,13 +19,25 @@ Strati:
   sostegni    M1237:L3175  muro di sostegno
   servizio    M1237:L3209  area a servizio stradale (parcheggi, aree di servizio)
   ricreative  M1237:L3213  aree ricreative e servizi (giardini pubblici, campi)
+  alvei       M1237:L3195  alveo dei torrenti (poligoni: greto, sponde)
+  bagnate     M1237:L3181  area bagnata di corso d'acqua (poligoni dell'acqua che scorre)
+  idrico      M1237:L3186  elemento idrico (linee 3D dei corsi d'acqua, anche tombinati)
+  argini      M1237:L3177  argini
+  opere_idr   M1237:L3178  opere idrauliche di regolazione (briglie, soglie)
+  specchi     M1237:L3182  specchio d'acqua (laghetti, vasche)
+  invasi      M1237:L3183  invaso artificiale
+  dighe       M1237:L3176  diga
+  gallerie    M1237:L3174  galleria
+  scarpate    M1237:L3192  scarpata
 """
 import json, os, sys, time, urllib.request
 import geo
 
 LAYERS = dict(strade='M1237:L3152', aree_str='M1237:L3150', ponti='M1237:L3173', ferrovia='M1237:L3157', quote='M1237:L3190', misto='M1237:L3151',
               alberi='M1237:L3203', filari='M1237:L3202', verde='M1237:L3201', manufatti='M1237:L3166', arredo='M1237:L3171',
-              pali='M1237:L3168', divisori='M1237:L3169', muri='M1237:L3170', sostegni='M1237:L3175', servizio='M1237:L3209', ricreative='M1237:L3213')
+              pali='M1237:L3168', divisori='M1237:L3169', muri='M1237:L3170', sostegni='M1237:L3175', servizio='M1237:L3209', ricreative='M1237:L3213',
+              alvei='M1237:L3195', bagnate='M1237:L3181', idrico='M1237:L3186', argini='M1237:L3177', opere_idr='M1237:L3178', specchi='M1237:L3182',
+              invasi='M1237:L3183', dighe='M1237:L3176', gallerie='M1237:L3174', scarpate='M1237:L3192')
 URL = 'https://geoservizi.regione.liguria.it/geoserver/wfs'
 OUT = os.path.join(os.path.dirname(__file__), '..', 'data-src', 'dbt')
 os.makedirs(OUT, exist_ok=True)
