@@ -39,10 +39,12 @@ canvas{display:block}
 body.touch #touch{display:block}
 /* comandi touch. Slider: sterzo a sinistra, FRENO e GAS grandi a destra. Inclinazione: FRENO a sinistra, GAS a destra */
 #steerZone{position:fixed;left:0;top:30%;bottom:0;width:42%;z-index:6;touch-action:none}
-#track{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:min(300px,34vw);height:64px;border-radius:32px;background:rgba(12,20,28,.38);border:2px solid rgba(255,255,255,.45)}
-#track i{position:absolute;left:50%;top:12px;bottom:12px;width:2px;margin-left:-1px;background:rgba(255,255,255,.35)}
-#tknob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.35)}
-#steerZone.on #track{background:rgba(12,20,28,.5)}
+#track{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:min(300px,34vw);height:64px;border-radius:32px;background:none;border:2px solid transparent}
+/* slider sottile: una linea e un pallino (la scatola #track resta della stessa misura, quindi lo sterzo funziona identico) */
+#track::before{content:'';position:absolute;left:24px;right:24px;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.45)}
+#track i{position:absolute;left:50%;top:50%;height:14px;margin-top:-7px;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
+#tknob{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 2px 6px rgba(0,0,0,.45)}
+#steerZone.on #track::before{background:rgba(255,255,255,.75)}
 .pz{position:fixed;bottom:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none;background:none!important;border:0!important}
 #brakeZ{left:52%;width:21%;top:38%}
 #gasZ{left:74%;right:0;top:38%}

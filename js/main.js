@@ -1,11 +1,11 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt13';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt13';
-import { CarAudio } from './audio.js?v=gt13';
-import { playerCar } from './models.js?v=gt13';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt14';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt14';
+import { CarAudio } from './audio.js?v=gt14';
+import { playerCar } from './models.js?v=gt14';
 
-const V = 'gt13';
+const V = 'gt14';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -559,7 +559,7 @@ function updateCamera(dt) {
       // camera da gioco di corse anni '90: vicina, bassa, auto grande in basso al centro.
       // con la velocità si allontana solo un poco (max +0.8 m / +1.3 m)
       const near = ST.cam === 0, pull = Math.min(Math.max(car.u, 0), 55) / 55;
-      const d = (near ? 5.3 : 7.8) + pull * (near ? 0.8 : 1.3), hgt = (near ? 1.85 : 2.9) + ST.camPitch * 4;
+      const d = (near ? 4.75 : 7.2) + pull * (near ? 0.7 : 1.2), hgt = (near ? 1.72 : 2.75) + ST.camPitch * 4;
       tx = car.x - fx * d; tz = car.z - fz * d; ty = car.y + hgt;
       lx = car.x + fx * 4; ly = car.y + (near ? 0.8 : 0.9); lz = car.z + fz * 4; rate = near ? 7 : 6;
     } else if (ST.cam === 2) {
