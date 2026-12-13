@@ -21,11 +21,23 @@ function noise(g, w, h, base, amp, n, seed = 1, sz = 3) {
 }
 export function makeTextures() {
   const T = {};
-  T.asphalt = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#7a7c80', 0.28, 14000, 3, 2); noise; const r = rnd(9); for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + r() * .08})`; g.beginPath(); g.ellipse(r() * w, r() * h, 6 + r() * 30, 3 + r() * 10, r() * 3, 0, 7); g.fill(); } });
+  T.asphalt = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#6f7175', 0.28, 14000, 3, 2); noise; const r = rnd(9); for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + r() * .08})`; g.beginPath(); g.ellipse(r() * w, r() * h, 6 + r() * 30, 3 + r() * 10, r() * 3, 0, 7); g.fill(); } });
   T.pave = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, '#c9bfae', 0.14, 6000, 5);
-    g.strokeStyle = 'rgba(80,70,60,.35)'; g.lineWidth = 2;
+    noise(g, w, h, '#a9aaa7', 0.14, 6000, 5);
+    g.strokeStyle = 'rgba(55,56,58,.35)'; g.lineWidth = 2;
     for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x <= w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
+  });
+  // vecchi marciapiedi liguri: piastrelline quadrate arancioni in gres, rigate
+  T.paveOld = canvasTex(256, 256, (g, w, h) => {
+    noise(g, w, h, '#c4683a', 0.1, 5000, 17);
+    const n = 12, c = w / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = i * c, y = j * c, v = ((i * 7 + j * 13) % 5) * 0.025;
+      g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(x, y, c, c);
+      g.fillStyle = 'rgba(70,30,15,.35)'; for (let k = 1; k < 4; k++) { if ((i + j) % 2) g.fillRect(x + 2, y + k * c / 4 - 0.5, c - 4, 1.2); else g.fillRect(x + k * c / 4 - 0.5, y + 2, 1.2, c - 4); }
+    }
+    g.strokeStyle = 'rgba(60,40,30,.55)'; g.lineWidth = 1.5;
+    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * c, 0); g.lineTo(i * c, h); g.stroke(); g.beginPath(); g.moveTo(0, i * c); g.lineTo(w, i * c); g.stroke(); }
   });
   T.grass = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#ffffff', 0.35, 16000, 7, 2); });
   T.ground = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#ffffff', 0.3, 9000, 13, 4); const r = rnd(4); for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(0,0,0,${r() * .12})`; g.beginPath(); g.arc(r() * w, r() * h, 2 + r() * 8, 0, 7); g.fill(); } });
@@ -69,6 +81,11 @@ export function makeMaterials(T, atlas, atlasTint) {
       diffuseColor.rgb *= c;`);
   };
   M.terrainBase.customProgramCacheKey = () => 'terrain1';
+  // stesso asfalto del terreno (stessa texture e tinta) per impalcati dei ponti; marciapiedi rialzati
+  M.deckAsph = new THREE.MeshLambertMaterial({ map: T.asphalt, color: new THREE.Color(0.92, 0.92, 0.92), side: THREE.DoubleSide });
+  M.swGrey = new THREE.MeshLambertMaterial({ map: T.pave });
+  M.swOld = new THREE.MeshLambertMaterial({ map: T.paveOld });
+  M.kerb = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
   M.facade = new THREE.MeshLambertMaterial({});
@@ -273,6 +290,7 @@ export class World {
         }
       }
     }
+    if (t && t.swGrid) g += this.sidewalkLift(t, x, z);
     if (t && t.bridges.length) {
       for (const br of t.bridges) {
         const p = br.p, hw = br.w / 2 + 0.3;
@@ -412,6 +430,7 @@ export class World {
 
     this.buildBuildings(t, d, group);
     this.buildDecals(t, d, group);
+    this.buildSidewalks(t, d, group);
     this.buildInstances(t, d, group);
     this.buildBridges(t, d, group);
     if (d.tu) this.buildTunnels(t, d, group);
@@ -721,17 +740,18 @@ export class World {
     if (!P.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#8f8c86', side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; group.add(m);
-    // asfalto sull'impalcato
-    const A = [];
+    // asfalto sull'impalcato: stessa texture del terreno, coordinate dal mondo (nessuno stacco salendo sul ponte)
+    const A = [], AU = [];
     for (const br of d.br) {
       if (br.hw === 'rail') continue;
       const p = br.p, hw = br.w / 2;
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], ay = p[k + 1] + 0.03, az = p[k + 2], bx = p[k + 3], by = p[k + 4] + 0.03, bz = p[k + 5]; const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < .05) continue; const nx = -dz / L * hw, nz = dx / L * hw;
         A.push(ax - nx, ay, az - nz, bx + nx, by, bz + nz, bx - nx, by, bz - nz, ax - nx, ay, az - nz, ax + nx, ay, az + nz, bx + nx, by, bz + nz);
+        for (const [ux, uz] of [[ax - nx, az - nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz], [ax + nx, az + nz], [bx + nx, bz + nz]]) AU.push(ux * 0.17, uz * 0.17);
       }
     }
-    if (A.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g2.computeVertexNormals(); const m2 = new THREE.Mesh(g2, new THREE.MeshLambertMaterial({ color: '#5b5d61', side: THREE.DoubleSide })); m2.receiveShadow = true; group.add(m2); }
+    if (A.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(AU, 2)); g2.computeVertexNormals(); const m2 = new THREE.Mesh(g2, this.M.deckAsph); m2.receiveShadow = true; group.add(m2); }
   }
 
   // muri di cinta, recinzioni, siepi (DB Topografico, OSM, ortofoto) e tettoie
@@ -959,6 +979,64 @@ export class World {
         t.coll.push({ c: [tx, tz, 0.8] });
       }
     }
+  }
+
+  // marciapiedi rialzati (13 cm) con cordolo di pietra: piano con la texture (lastre grigie o vecchie piastrelle arancioni),
+  // fascia del cordolo e fronte verso la strada; l'auto ci sale e scende (surfaceAt), senza urto
+  buildSidewalks(t, d, group) {
+    t.swGrid = null; if (!d.sw || !d.sw.length) return;
+    const H = 0.13, KW = 0.15, CELL = 8, grid = new Map(), segs = [];
+    const P = [[], []], U = [[], []], KP = [], KC = [];
+    const KERB = [0.66, 0.66, 0.64], KSIDE = [0.55, 0.55, 0.54];
+    const tri = (k, a, b, c) => { P[k].push(...a, ...b, ...c); for (const v of [a, b, c]) U[k].push(v[0] * 0.42, v[2] * 0.42); };
+    const kq = (a, b, c, e, col) => { KP.push(...a, ...b, ...c, ...a, ...c, ...e); for (let i = 0; i < 6; i++) KC.push(...col); };
+    for (const [kind, w, pts] of d.sw) {
+      const n = pts.length / 2; if (n < 2) continue;
+      const nrm = [];   // normale a destra in ogni vertice (media dei tratti vicini)
+      for (let q = 0; q < n; q++) {
+        let sx = 0, sz = 0;
+        for (const e of [q - 1, q]) { if (e < 0 || e + 1 >= n) continue; const dx = pts[e * 2 + 2] - pts[e * 2], dz = pts[e * 2 + 3] - pts[e * 2 + 1], L = Math.hypot(dx, dz) || 1; sx += -dz / L; sz += dx / L; }
+        const L = Math.hypot(sx, sz) || 1; nrm.push([sx / L, sz / L]);
+      }
+      const V = [];   // per vertice: cordolo basso, cordolo alto, fine fascia, bordo esterno
+      for (let q = 0; q < n; q++) {
+        const x = pts[q * 2], z = pts[q * 2 + 1], [rx, rz] = nrm[q], g0 = this.groundAt(x, z);
+        const xo = x + rx * w, zo = z + rz * w, go = Math.max(g0, this.groundAt(xo, zo));
+        V.push({ lo: [x, g0 - 0.06, z], k0: [x, g0 + H, z], k1: [x + rx * KW, g0 + H + 0.003, z + rz * KW], o: [xo, go + H, zo] });
+      }
+      for (let q = 0; q + 1 < n; q++) {
+        const A = V[q], B = V[q + 1];
+        tri(kind, A.k1, B.o, B.k1); tri(kind, A.k1, A.o, B.o);
+        kq(A.k0, A.k1, B.k1, B.k0, KERB); kq(A.lo, A.k0, B.k0, B.lo, KSIDE);
+        const ax = pts[q * 2], az = pts[q * 2 + 1], bx = pts[q * 2 + 2], bz = pts[q * 2 + 3], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
+        const sg = [ax, az, dx / L, dz / L, -dz / L, dx / L, L, w]; const id = segs.length; segs.push(sg);
+        const x0 = Math.min(ax, bx) - w, x1 = Math.max(ax, bx) + w, z0 = Math.min(az, bz) - w, z1 = Math.max(az, bz) + w;
+        for (let ci = Math.floor((x0 - t.ox) / CELL); ci <= Math.floor((x1 - t.ox) / CELL); ci++) for (let cj = Math.floor((z0 - t.oz) / CELL); cj <= Math.floor((z1 - t.oz) / CELL); cj++) {
+          const key = ci * 1000 + cj; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(id);
+        }
+      }
+      for (const [E, s] of [[V[0], 1], [V[n - 1], -1]]) kq(E.lo, E.o.map((v, i) => i === 1 ? v - H - 0.06 : v), E.o, E.k0, KSIDE);   // testate
+    }
+    t.swGrid = { grid, segs, CELL, H };
+    for (const k of [0, 1]) {
+      if (!P[k].length) continue;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P[k], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U[k], 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, k ? this.M.swOld : this.M.swGrey); m.receiveShadow = true; group.add(m);
+    }
+    if (KP.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(KP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(KC, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, this.M.kerb); m.receiveShadow = true; group.add(m);
+    }
+  }
+  // quanto il marciapiede rialza il punto (0 se fuori)
+  sidewalkLift(t, x, z) {
+    const S = t.swGrid; if (!S) return 0;
+    const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return 0;
+    for (const id of l) {
+      const [ax, az, ux, uz, rx, rz, L, w] = S.segs[id], px = x - ax, pz = z - az, al = px * ux + pz * uz, ac = px * rx + pz * rz;
+      if (al >= -0.05 && al <= L + 0.05 && ac >= 0 && ac <= w) return S.H;
+    }
+    return 0;
   }
 
   // insegna testuale (cache per testo e colori): fondo c1, scritta c2

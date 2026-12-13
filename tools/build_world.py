@@ -800,6 +800,7 @@ log('gallerie', len(TUNNELS), 'celle di terreno aperte agli imbocchi', int(HOLE.
 log('superfici')
 ASPH, PAVE, GREEN, DIRT = [], [], [], []
 SIDEWALK_RED = []
+SW_STRIPS = []   # marciapiedi lungo le strade: (strada, lato, s0, s1, distanza del cordolo dall'asse, larghezza)
 def side_band(line, s0, s1, d0, d1, sgn):
     """fascia parallela alla linea tra le distanze d0 e d1 dal lato sgn (+1 destra della way, -1 sinistra)"""
     if s1 - s0 < 0.5 or d1 - d0 < 0.05: return None
@@ -837,7 +838,7 @@ for r in roads:
                 if g is not None: ASPH.append(g); PARKBANDS.append((r, sname, s0, s1, pk, pc, hv, hv + pv))
             if swv > 0:
                 g = side_band(ln, s0, s1, hv + pv - 0.1, hv + pv + swv, sgn)
-                if g is not None: PAVE.append(g)
+                if g is not None: PAVE.append(g); SW_STRIPS.append((r, sgn, s0, s1, hv + pv, swv))
 for wk in walks:
     if wk['bridge']: continue
     if wk['area'] and wk['poly'] is not None:
@@ -1509,55 +1510,93 @@ for tg, p, w in AREAS:
             DECALS.append((0, 0.1, 0, 0, [(x - ux * 1.25 - vx * 2.4, z - uz * 1.25 - vz * 2.4), (x - ux * 1.25 + vx * 2.4, z - uz * 1.25 + vz * 2.4)]))
             if hr(w, ri, k) < 0.68: CARS.append((x, z, ang, pick(CARCOL, w, ri, k), int(hr(w, ri, k, 't') * 4)))
 log('auto', len(CARS))
-# segnaletica orizzontale
+# segnaletica orizzontale (regole del Codice della strada, uguali dappertutto): mezzeria tratteggiata sulle strade a doppio
+# senso, righe continue di margine, corsie e corsia d'emergenza in autostrada, righe anche sui ponti; le righe si
+# interrompono dove entrano le altre strade. Dall'ortofoto restano solo le strisce pedonali e le linee d'arresto.
 import orto_righe
+_nds_any = collections.defaultdict(list)
+for _r in roads:
+    for _n in (_r['nodes'][0], _r['nodes'][-1]): _nds_any[_n].append(_r)
+    for _n in _r['nodes'][1:-1]: _nds_any[_n].append(_r)
 nmis = [0, 0, 0, 0]
 CROSS_KD = cKDTree([NP[k_] for k_, (lo_, la_, tg) in N.items() if tg.get('highway') == 'crossing' and tg.get('crossing') not in ('unmarked', 'no')] or [(1e9, 1e9)])
+MARK_HW = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential')
+_cut_cache = {}
+def _cut_for(r, min_rank):
+    """carreggiate delle altre strade (tappi piatti) che interrompono le righe di r"""
+    key = (r['id'], min_rank)
+    if key in _cut_cache: return _cut_cache[key]
+    gs = []
+    for k in road_tree.query(r['line'].buffer(r['w'] / 2 + 12)):
+        o = roads[k]
+        if o is r or o['hw'] in ('track',) or o['bridge'] != r['bridge'] or o['under'] != r['under'] or o['rank'] < min_rank: continue
+        if o['hw'] == 'service' and o['tags'].get('service') in ('driveway', 'parking_aisle', None) and min_rank > 3: continue
+        gs.append(o['line'].buffer(o['w'] / 2 + 0.4, cap_style='flat'))
+    u = unary_union(gs) if gs else None
+    _cut_cache[key] = u; return u
+def _emit(r, g_, ci, w, dl, gl, dk, cut):
+    if g_ is None or g_.is_empty: return
+    if cut is not None: g_ = g_.difference(cut)
+    for gg in (getattr(g_, 'geoms', None) or [g_]):
+        if gg.geom_type != 'LineString' or len(gg.coords) < 2 or gg.length < 1.0: continue
+        if r.get('skip') and not dk:   # sulle campate dei cavalcavia ricavati le righe vanno sull'impalcato
+            sp_ = unary_union([substring(r['line'], a_, b_).buffer(r['w'] / 2 + 1.0, cap_style='flat') for a_, b_ in r['skip']])
+            for part, dk_ in ((gg.difference(sp_), 0), (gg.intersection(sp_), 1)):
+                for g2 in (getattr(part, 'geoms', None) or [part]):
+                    if g2.geom_type == 'LineString' and len(g2.coords) >= 2 and g2.length > 0.5: DECALS.append((ci, w, dl, gl, list(g2.coords), dk_))
+        else: DECALS.append((ci, w, dl, gl, list(gg.coords), dk))
+        nmis[1] += 1
+def _off(ln, o):
+    if abs(o) < 0.02: return ln
+    g_ = ln.offset_curve(o, join_style='round')
+    if g_.is_empty: return None
+    if g_.geom_type == 'MultiLineString': g_ = max(g_.geoms, key=lambda q: q.length)
+    return g_ if g_.geom_type == 'LineString' else None
 for r in roads:
     if r['dirt']: continue
     ln = r['line']; hw2 = float(np.median(r['hw2']))
     dk = 1 if r['bridge'] else 0   # sui ponti le righe vanno sull'impalcato
-    res = orto_righe.analyze(ln, hw2) if hw2 >= 1.8 and r['hw'] not in ('track', 'path', 'footway') else None
+    hwt = r['tags'].get('highway', '')
+    res = orto_righe.analyze(ln, hw2) if not dk and hw2 >= 1.8 and r['hw'] not in ('track', 'path', 'footway') else None
     if res and res['cov'] >= 0.6:
-        # righe misurate sull'ortofoto: dove ci sono, con il loro stile e la loro distanza dall'asse; altrove niente righe
         nmis[0] += 1
-        for s0, s1, o, sty, col in res['lines']:
-            if s1 - s0 < 6: continue
-            o = max(-(hw2 - 0.15), min(hw2 - 0.15, o))
-            g_ = substring(ln, max(0, s0 - 3), min(ln.length, s1 + 3))
-            if abs(o) > 0.05: g_ = g_.offset_curve(o)
-            if g_.is_empty or g_.geom_type != 'LineString' or len(g_.coords) < 2: continue
-            big = r['hw'] in ('motorway', 'trunk') or hw2 >= 4.5
-            dash = (4.5, 7.5) if big else (3.0, 4.5)
-            if r.get('skip') and not dk:   # sulle campate dei cavalcavia ricavati le righe vanno sull'impalcato
-                sp_ = unary_union([substring(ln, a_, b_).buffer(r['w'] / 2 + 1.0, cap_style='flat') for a_, b_ in r['skip']])
-                for part, dk_ in ((g_.difference(sp_), 0), (g_.intersection(sp_), 1)):
-                    for gg in (getattr(part, 'geoms', None) or [part]):
-                        if gg.geom_type == 'LineString' and len(gg.coords) >= 2 and gg.length > 0.5:
-                            DECALS.append((LINEC.get(col, 0), 0.15 if big else 0.12, *(dash if sty == 'dash' else (0, 0)), list(gg.coords), dk_))
-                nmis[1] += 1; continue
-            DECALS.append((LINEC.get(col, 0), 0.15 if big else 0.12, *(dash if sty == 'dash' else (0, 0)), list(g_.coords), dk)); nmis[1] += 1
-        if dk: continue
         for s in res['zebra']:
             p = ln.interpolate(s)
             if any(abs(s - s2) < 6 for s2 in r['zebra']) or CROSS_KD.query((p.x, p.y))[0] < 7: continue
             r['zebra'].append(s); nmis[2] += 1
-        if r['oneway']:
-            for s in res['stop']:
-                p = ln.interpolate(s); a = ln.interpolate(max(0, s - 1)); b2 = ln.interpolate(min(ln.length, s + 1))
-                tx, tz = b2.x - a.x, b2.y - a.y; tn = math.hypot(tx, tz) or 1; nx_, nz_ = -tz / tn, tx / tn
-                DECALS.append((0, 0.5, 0, 0, [(p.x - nx_ * (hw2 - 0.2), p.y - nz_ * (hw2 - 0.2)), (p.x + nx_ * (hw2 - 0.2), p.y + nz_ * (hw2 - 0.2))])); nmis[3] += 1
-    elif dk: continue
-    elif r['marks']['centre'] and not r['oneway']:
-        DECALS.append((0, 0.13, 3.0, 4.5, list(ln.coords)))
-    if r['marks']['edge'] and hw2 > 3 and not (res and res['cov'] >= 0.6):
-        for sgn in (1, -1):
-            o = ln.offset_curve(sgn * (hw2 - 0.35))
-            if not o.is_empty and o.geom_type == 'LineString': DECALS.append((0, 0.13, 0, 0, list(o.coords)))
+    minor = r['hw'] in ('residential', 'unclassified') and r['w'] < 6.0   # stradine di campagna e vie strette tra i palazzi: niente righe
+    if r['hw'] in MARK_HW and not minor and hw2 >= 2.4 and r['tags'].get('junction') != 'roundabout':
+        extra = not r['urban'] or r['hw'] in ('motorway', 'trunk')
+        dash = (4.5, 7.5) if extra else (3.0, 4.5)
+        lw = 0.15 if r['hw'] in ('motorway', 'trunk') else 0.12
+        cut_all = _cut_for(r, 4); cut_big = _cut_for(r, r['rank'])
+        if r['hw'] == 'motorway' and hwt == 'motorway':   # carreggiata autostradale: margini, corsie da 3.75 m, emergenza a destra
+            nl = int(num(r['tags'].get('lanes')) or 2); lane = 3.75
+            left = -hw2 + 0.4; right = min(hw2 - 0.3, left + nl * lane)
+            if hw2 * 2 - (right - left) < 2.0: lane = (hw2 * 2 - 0.8) / nl; right = left + nl * lane
+            for o in (left, right): _emit(r, _off(ln, -o), 0, 0.25, 0, 0, dk, cut_all)   # offset_curve: + = sinistra
+            for k in range(1, nl): _emit(r, _off(ln, -(left + k * lane)), 0, 0.15, 4.5, 7.5, dk, cut_all)
+            nmis[3] += 1
+        else:
+            if not r['oneway']: _emit(r, ln, 0, lw, *dash, dk, cut_big)   # mezzeria solo sul doppio senso
+            for sgn in (1, -1): _emit(r, _off(ln, sgn * (hw2 - 0.3)), 0, lw, 0, 0, dk, cut_all)   # righe di margine
     if r['marks']['yellow']:
-        for sgn in (1, -1):
-            o = ln.offset_curve(sgn * (hw2 - 0.2))
-            if not o.is_empty and o.geom_type == 'LineString': DECALS.append((2, 0.12, 0, 0, list(o.coords)))
+        for sgn in (1, -1): _emit(r, _off(ln, sgn * (hw2 - 0.2)), 2, 0.12, 0, 0, dk, None)
+    if dk: continue
+    # dare precedenza: dove una strada minore sbocca su una più importante, triangolini... qui la riga tratteggiata larga
+    for end in (0, -1):
+        nd = r['nodes'][end]
+        if node_use[nd] < 2 or r['hw'] not in MARK_HW or r['hw'] == 'motorway' or hw2 < 2.2 or minor: continue
+        big = [o for o in _nds_any.get(nd, []) if o is not r and o['rank'] > r['rank'] and not o['bridge']]
+        if not big: continue
+        if r['oneway'] and end == 0: continue   # si esce solo dalla fine di un senso unico
+        ob = max(big, key=lambda o: o['rank']); d_ = float(np.median(ob['hw2'])) + 1.2
+        s = d_ if end == 0 else ln.length - d_
+        if s < 2 or s > ln.length - 2: continue
+        p = ln.interpolate(s); tx, tz = tangent(ln, s); nx_, nz_ = -tz, tx   # n = destra nel verso della via
+        e_ = hw2 - 0.3
+        a_, b_ = (-e_, e_) if r['oneway'] else ((-e_, 0.0) if end == 0 else (0.0, e_))   # la corsia di chi arriva all'incrocio
+        DECALS.append((0, 0.4, 0.5, 0.3, [(p.x + nx_ * a_, p.y + nz_ * a_), (p.x + nx_ * b_, p.y + nz_ * b_)], 0))
     for s in r['zebra']:
         p = ln.interpolate(s); a = ln.interpolate(max(0, s - 1)); b2 = ln.interpolate(min(ln.length, s + 1))
         ZEBRAS.append((p.x, p.y, math.atan2(b2.x - a.x, b2.y - a.y), hw2 * 2))
@@ -1575,7 +1614,7 @@ for k_, (lo_, la_, tg) in N.items():
             a = rr['line'].interpolate(max(0, s - 1)); b2 = rr['line'].interpolate(min(rr['line'].length, s + 1))
             ZEBRAS.append((x, z, math.atan2(b2.x - a.x, b2.y - a.y), float(np.median(rr['hw2'])) * 2))
     if tg.get('highway') == 'stop': pass
-log('strisce', len(DECALS), 'pedonali', len(ZEBRAS), 'ortofoto: strade misurate', nmis[0], 'righe', nmis[1], 'zebre nuove', nmis[2], 'linee arresto', nmis[3])
+log('strisce', len(DECALS), 'pedonali', len(ZEBRAS), 'ortofoto: strade misurate', nmis[0], 'righe', nmis[1], 'zebre nuove', nmis[2], 'carreggiate autostradali', nmis[3])
 
 # arredo: lampioni lungo le strade urbane, oggetti OSM, oggetti delle foto
 PROPS = []  # x, z, ang, tipo
@@ -2408,6 +2447,32 @@ def draw_channel(name, tb, ox, oz):
     poly(u)
     return img.resize((TPX, TPX), Image.BOX)
 
+# marciapiedi rialzati: linea del cordolo (il marciapiede sta a destra del verso dei punti), larghezza, tipo
+# (0 lastre grigie, 1 vecchie piastrelle arancioni rigate); si interrompono dove entrano altre strade e sui passi carrai
+SIDEWALKS = []
+for r, sgn, s0, s1, d0, w_ in SW_STRIPS:
+    ln = r['line']; kind = 1 if (r['urban'] and r['hw'] not in ('primary', 'trunk') and hr(r['id'], 'swo') < 0.25) else 0
+    ss = list(np.arange(s0, s1, 2.0)) + [s1]
+    oth = [roads[k] for k in road_tree.query(ln.buffer(d0 + w_ + 8)) if roads[k] is not r and roads[k]['hw'] not in ('track',) and not roads[k]['bridge']]
+    cur = []
+    def flush():
+        global cur
+        if len(cur) >= 2:
+            pts = cur if sgn > 0 else cur[::-1]
+            if LineString(pts).length >= 2.5: SIDEWALKS.append((kind, round(w_ + 0.1, 2), pts))
+        cur = []
+    for s in ss:
+        q = ln.interpolate(s); tx, tz = tangent(ln, s)
+        kx, kz = q.x - tz * sgn * d0, q.y + tx * sgn * d0
+        mx, mz = q.x - tz * sgn * (d0 + w_ / 2), q.y + tx * sgn * (d0 + w_ / 2)
+        pm = Point(mx, mz)
+        if any(o['line'].distance(pm) < o['w'] / 2 + 0.6 for o in oth): flush(); continue
+        cur.append((kx, kz))
+    flush()
+log('marciapiedi rialzati', len(SIDEWALKS), 'di cui piastrelle arancioni', sum(1 for s_ in SIDEWALKS if s_[0] == 1))
+for sw_ in SIDEWALKS:
+    for ch in [sw_[2][i:i + 16] for i in range(0, len(sw_[2]) - 1, 15)]:
+        if len(ch) >= 2: TILES[tile_of(*ch[0])].setdefault('sw', []).append((sw_[0], sw_[1], ch))
 def R1(v, n=2): return round(float(v), n)
 meta_tiles = []
 far_b = []
@@ -2480,6 +2545,7 @@ for tj in range(NTZ):
             for t in tri_poly(pp): tri += [R1(v) for x, z in t for v in (x, z)]
             out['pi'].append([kind, [R1(v) for xz in list(pp.exterior.coords)[:-1] for v in xz], tri])
         out['wl'] = [[k, R1(h, 2), [R1(v) for xz in pts for v in xz], R1(w, 2)] + ([int(f_[0] or 0)] + [int(v) for v in f_[1:]] if f_ else []) for k, h, pts, w, *f_ in TD.get('walls', [])]
+        if TD.get('sw'): out['sw'] = [[k, w, [R1(v) for xz in pts for v in xz]] for k, w, pts in TD['sw']]
         if TD.get('ex'): out['ex'] = [[R1(x), R1(z), R1(a, 2), R1(y), nm, sub] for x, z, a, y, nm, sub in TD['ex']]
         out['sp'] = [[k, R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), c, c2, n] for k, cx, cz, a, L, W, c, c2, n, ar in sorted(TD.get('sports', []), key=lambda q: -q[9])]
         if TD.get('toll'): out['tl'] = [[R1(t_[0]), R1(t_[1]), R1(t_[2], 4), R1(t_[3]), R1(t_[4]), t_[5], t_[6]] for t_ in TD['toll']]
