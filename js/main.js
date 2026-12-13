@@ -1,12 +1,12 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt20';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt20';
-import { CarAudio } from './audio.js?v=gt20';
-import { playerCar } from './models.js?v=gt20';
-import { Traffic } from './traffic.js?v=gt20';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt21';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt21';
+import { CarAudio } from './audio.js?v=gt21';
+import { playerCar } from './models.js?v=gt21';
+import { Traffic } from './traffic.js?v=gt21';
 
-const V = 'gt20';
+const V = 'gt21';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');

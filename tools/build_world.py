@@ -73,6 +73,22 @@ nid = np.array(list(N.keys())); lon = np.array([N[k][0] for k in nid]); lat = np
 nx_, nz_ = geo.L(lon, lat)
 NP = {int(k): (float(a), float(b)) for k, a, b in zip(nid, nx_, nz_)}
 WORLD = box(X0, Z0, X0 + NTX * TILE, Z0 + NTZ * TILE)
+# dati OSM oltre il bordo del mondo (i riquadri scaricati sul margine sporgono): i nodi fuori si tolgono; dove una via
+# esce dal mondo, il nodo appena fuori si sposta sul bordo (la strada arriva fino al bordo invece di fermarsi prima)
+_WI = box(X0 + 3, Z0 + 3, X0 + (NX - 1) * GS - 3, Z0 + (NZ - 1) * GS - 3)
+_wx0, _wz0, _wx1, _wz1 = _WI.bounds
+_ins = lambda q: _wx0 <= q[0] <= _wx1 and _wz0 <= q[1] <= _wz1
+_NP2 = {k: v for k, v in NP.items() if _ins(v)}
+for _w, (_nds, _tg) in WAYS.items():
+    for _a, _b in zip(_nds, _nds[1:]):
+        if _a not in NP or _b not in NP: continue
+        for _i, _o in ((_a, _b), (_b, _a)):
+            if _i in _NP2 and _ins(NP[_i]) and not _ins(NP[_o]) and _o not in _NP2:
+                _X = LineString([NP[_i], NP[_o]]).intersection(_WI.exterior)
+                _pts = [_X] if _X.geom_type == 'Point' else [g for g in getattr(_X, 'geoms', []) if g.geom_type == 'Point']
+                if _pts: _NP2[_o] = (_pts[0].x, _pts[0].y)
+log('OSM: nodi fuori dal mondo tolti', len(NP) - len(_NP2))
+NP = _NP2; N = {k: v for k, v in N.items() if int(k) in NP}
 
 # ------------------------------------------------------------------ DB Topografico Regione Liguria (elementi stradali e ferroviari 3D)
 # Fonte principale per le quote di strade, sottopassi, ponti e ferrovia (tools/fetch_dbt.py). Il DTM resta per il resto del terreno.
@@ -736,6 +752,62 @@ for br in BRIDGES:
     if m_.any():
         sub[m_] = lim[m_]; _ncut_t += int(m_.sum())
 log('celle di terreno abbassate sotto gli impalcati', _ncut_t)
+# (4) sottopassi sotto i ponti (Viale Emanuela Loi sotto l'A10): il DTM lì è il rilevato dell'autostrada, quindi la
+# strada "in galleria" corta saliva sopra invece di passare sotto. Regola: dove una strada sotto (tunnel corto, layer < 0)
+# incrocia un ponte stradale o ferroviario, passa almeno 5.2 m (6 m sotto la ferrovia) sotto l'impalcato; le rampe
+# scendono con la pendenza massima della sua categoria anche sulle strade collegate; il terreno si scava di conseguenza.
+_BL = [LineString([(x, z) for x, _, z in b['pts']]) for b in BRIDGES]; _BT = STRtree(_BL)
+_rby = {r['id']: r for r in roads}
+_nnode = collections.defaultdict(list)
+for r in roads:
+    if r['bridge'] or 'prof' not in r: continue
+    for k in (r['nodes'][0], r['nodes'][-1]): _nnode[k].append(r)
+_nund = 0; _carve = {}
+for r in roads:
+    if not r['under'] or r['bridge'] or 'prof' not in r: continue
+    ln = r['line']; needs = []
+    for k in _BT.query(ln):
+        br = BRIDGES[int(k)]
+        if br['hw'] not in DRIVE_W and br['hw'] != 'rail': continue
+        bl = _BL[int(k)]; X_ = ln.intersection(bl)
+        for q in ([X_] if X_.geom_type == 'Point' else [g for g in getattr(X_, 'geoms', []) if g.geom_type == 'Point']):
+            yr = float(np.interp(ln.project(q), r['prof'][0], r['prof'][1]))
+            bss = [bl.project(Point(x, z)) for x, _, z in br['pts']]; yd = float(np.interp(bl.project(q), bss, [y for _, y, _ in br['pts']]))
+            need = yd - (6.0 if br['hw'] == 'rail' else 5.2)
+            if yr <= need or yr > yd + 1.0: continue
+            tb_ = tangent(bl, bl.project(q)); tr_ = tangent(ln, ln.project(q)); sn = max(0.35, abs(tb_[0] * tr_[1] - tb_[1] * tr_[0]))
+            needs.append((q.x, q.y, need, (br['w'] / 2 + 1.5) / sn))
+    if not needs: continue
+    # la strada sotto e quelle collegate (due passi lungo i nodi)
+    grp = {r['id']: r}; fr = [r]
+    for _ in range(2):
+        nx_ = []
+        for a in fr:
+            for k in (a['nodes'][0], a['nodes'][-1]):
+                for b in _nnode.get(k, []):
+                    if b['id'] not in grp and not b['bridge']: grp[b['id']] = b; nx_.append(b)
+        fr = nx_
+    for b in grp.values():
+        sp_, yp_ = b['prof'][0], np.array(b['prof'][1], float); g_ = GMAX.get(b['hw'], 0.2) * 0.8
+        pts_ = [b['line'].interpolate(v) for v in sp_]; ny = yp_.copy()
+        for qx, qz, need, hs in needs:
+            dd = np.array([math.hypot(p.x - qx, p.y - qz) for p in pts_])
+            ny = np.minimum(ny, need + g_ * np.maximum(0, dd - hs))
+        if (yp_ - ny).max() > 0.05:
+            b['prof'] = (sp_, ny, b['prof'][2]); _carve[b['id']] = b
+    _nund += 1
+for b in _carve.values():   # scavo: sulla carreggiata la nuova quota, ai lati raccordo di 5 m (si abbassa soltanto)
+    ln = b['line']; hw_ = b['w'] / 2 + 1.5; R_ = hw_ + 5.0
+    x0b, z0b, x1b, z1b = ln.bounds
+    i0, i1 = max(0, int((x0b - R_ - X0) / GS)), min(NX - 1, int((x1b + R_ - X0) / GS) + 1)
+    j0, j1 = max(0, int((z0b - R_ - Z0) / GS)), min(NZ - 1, int((z1b + R_ - Z0) / GS) + 1)
+    gx, gz = np.meshgrid(X0 + np.arange(i0, i1 + 1) * GS, Z0 + np.arange(j0, j1 + 1) * GS)
+    pts_ = shapely.points(gx.ravel(), gz.ravel())
+    dd = shapely.distance(ln, pts_).reshape(gx.shape); sp = shapely.line_locate_point(ln, pts_).reshape(gx.shape)
+    yr = np.interp(sp, b['prof'][0], b['prof'][1]); t_ = np.clip((dd - hw_) / 5.0, 0, 1); t_ = t_ * t_ * (3 - 2 * t_)
+    sub = H[j0:j1 + 1, i0:i1 + 1]; tgt = yr * (1 - t_) + sub * t_
+    m_ = (dd < R_) & (tgt < sub); sub[m_] = tgt[m_]
+log('sottopassi abbassati sotto i ponti', _nund, 'strade riprofilate', len(_carve))
 # gallerie: i tratti OSM consecutivi diventano UNA galleria (prima ogni giunto interno prendeva la quota del monte:
 # gobbe e cunette); la carreggiata è una retta in pendenza costante tra le quote delle strade che arrivano agli imbocchi
 from shapely.ops import linemerge
@@ -828,7 +900,7 @@ for tu in TUNNELS:
     (ha, ca), (hb, cb) = portal_y(ln.coords[0]), portal_y(ln.coords[-1]); _nconn += ca + cb
     gmax = GMAX.get(tu['hw'].replace('_link', ''), 0.12)
     if abs(hb - ha) > 1.5 * gmax * L:   # pendenza impossibile (dati sbagliati a un imbocco): si limita
-        mid = (ha + hb) / 2; half = 1.5 * gmax * L / 2; ha, hb = (mid - half, mid + half) if hb > ha else (mid + half, mid - half)
+        mid = (ha + hb) / 2; hspan_ = 1.5 * gmax * L / 2; ha, hb = (mid - hspan_, mid + hspan_) if hb > ha else (mid + hspan_, mid - hspan_)
     ys = ha + (hb - ha) * ss / max(L, 0.01)
     tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
 log('gallerie: imbocchi agganciati a una strada o a un ponte', _nconn, 'su', 2 * len(TUNNELS))
@@ -1796,7 +1868,7 @@ for tg, p, w in AREAS:
     x0_, z0_, x1_, z1_ = p.bounds
     for x in np.arange(x0_ + 2, x1_, 4.5):
         for z in np.arange(z0_ + 2, z1_, 5.0):
-            if p.buffer(-1.5).contains(Point(x, z)) and not SEA[int((z - Z0) / GS), int((x - X0) / GS)]:
+            if p.buffer(-1.5).contains(Point(x, z)) and not SEA[min(NZ - 1, int((z - Z0) / GS)), min(NX - 1, int((x - X0) / GS))]:
                 UMB.append((float(x), float(z), col))
 log('arredo', len(PROPS), 'ombrelloni', len(UMB))
 
