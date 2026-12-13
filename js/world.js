@@ -448,7 +448,7 @@ export class World {
 
   buildBuildings(t, d, group) {
     const P = [], N = [], FU = [], FI = [], CW = [], CG = [], CS = [], CN = [];
-    const RP = [], RC = [], RU = [];
+    const RP = [], RC = [], RU = [], SP = [];
     const UFAM = 7;
     for (const b of d.b) {
       const r = b.r, n = r.length / 2; if (n < 3) continue;
@@ -480,6 +480,10 @@ export class World {
         }
       }
       t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0 });
+      if (b.lf) {   // corpo sospeso sopra un passaggio (portico carrabile): soffitto visto da sotto
+        const ctr = []; for (let q = 0; q < n; q++) ctr.push(new THREE.Vector2(r[q * 2], r[q * 2 + 1]));
+        for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) for (const v of [a, bq, c]) SP.push(ctr[v].x, b.y0 - 0.4, ctr[v].y);
+      }
       // tetto
       const rv = b.rv, rc = cl(b.rc);
       for (let q = 0; q + 14 < rv.length + 1; q += 15) {
@@ -498,6 +502,10 @@ export class World {
       g.setAttribute('csh', new THREE.Float32BufferAttribute(CS, 3)); g.setAttribute('csign', new THREE.Float32BufferAttribute(CN, 3));
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.M.facade); m.castShadow = true; m.receiveShadow = true; group.add(m);
+      if (SP.length) {
+        const gs = new THREE.BufferGeometry(); gs.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); gs.computeVertexNormals();
+        group.add(new THREE.Mesh(gs, this.M.soffit || (this.M.soffit = new THREE.MeshLambertMaterial({ color: '#b8b0a3', side: THREE.DoubleSide }))));
+      }
     }
     if (RP.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(RC, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(RU, 2));
@@ -670,6 +678,10 @@ export class World {
             const [x0, , z0] = F2(-hw - 0.5, 0), [x1, , z1] = F2(hw + 0.5, 0); t.coll.push({ seg: [x0, z0, x1, z1], y: ey, tun: true });
             continue;
           }
+          // soglia: piano scuro appena sotto il terreno davanti all'imbocco. Le celle di terreno aperte per il tubo
+          // sporgono un poco oltre il portale: prima lì si vedeva il cielo attraverso il "pavimento"
+          const G = (o, f) => { const x = ex + nx * o + dx / L * sg * f, z = ez + nz * o + dz / L * sg * f; return [x, Math.min(ey, this.groundAtOr(x, z, ey)) - 0.12, z]; };
+          push(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6), ROAD);
           if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
           if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
           push(F(-hw, HR), F(hw, HR), F(hw, TOP), F(-hw, TOP), PORT);

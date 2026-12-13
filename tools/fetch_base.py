@@ -51,3 +51,20 @@ if 'osm' in want:   # API OSM: riquadri piccoli (Savona è densa)
             ok = curl(f'https://api.openstreetmap.org/api/0.6/map?bbox={a:.5f},{c:.5f},{b:.5f},{d:.5f}', f, 240)
             print(f, ok, os.path.getsize(f) if os.path.exists(f) else 0); time.sleep(1)
     for f in glob.glob(os.path.join(od, 't*_*.xml')): os.remove(f)   # vecchia griglia (solo Albisola)
+    # bordo del mondo: la griglia dei riquadri arrotonda il BBOX per eccesso (fino a 200 m per lato). Senza dati OSM
+    # lì le strade si interrompevano "misteriosamente" (Via Riccardo Poggi): si scaricano anche le strisce di margine
+    x0, z0, ntx, ntz = geo.world_grid()
+    wl = [geo.LL(x, z) for x in (x0, x0 + ntx * geo.TILE) for z in (z0, z0 + ntz * geo.TILE)]
+    W0, W1 = min(q[0] for q in wl) - 0.001, max(q[0] for q in wl) + 0.001; A0, A1 = min(q[1] for q in wl) - 0.001, max(q[1] for q in wl) + 0.001
+    strips = [(W0, A0, W1, la0), (W0, la1, W1, A1), (W0, la0, lo0, la1), (lo1, la0, W1, la1)]   # sud, nord, ovest, est
+    k_ = 0
+    for (a0, b0, a1, b1) in strips:
+        if a1 - a0 < 1e-4 or b1 - b0 < 1e-4: continue
+        nxs, nys = max(1, round((a1 - a0) / 0.0101)), max(1, round((b1 - b0) / 0.0081))
+        for i in range(nxs):
+            for j in range(nys):
+                a = a0 + (a1 - a0) * i / nxs; b = a0 + (a1 - a0) * (i + 1) / nxs; c = b0 + (b1 - b0) * j / nys; d = b0 + (b1 - b0) * (j + 1) / nys
+                f = os.path.join(od, f'm{k_}.xml'); k_ += 1
+                if os.path.exists(f) and os.path.getsize(f) > 100: continue
+                ok = curl(f'https://api.openstreetmap.org/api/0.6/map?bbox={a:.5f},{c:.5f},{b:.5f},{d:.5f}', f, 240)
+                print(f, ok, os.path.getsize(f) if os.path.exists(f) else 0); time.sleep(1)

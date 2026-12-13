@@ -164,6 +164,8 @@ DRIVE_W = dict(motorway=10.0, motorway_link=6.0, trunk=8.0, trunk_link=6.0, prim
                tertiary=6.5, tertiary_link=5.5, unclassified=5.0, residential=5.5, living_street=4.5, service=3.6, track=3.0, road=5.0)
 RANK = dict(motorway=10, trunk=9, primary=8, secondary=7, tertiary=6, unclassified=5, residential=5, living_street=4, service=3, track=2, road=4)
 roads, walks, rails = [], [], []
+import re
+PED_NAME = re.compile(r'(Vico|Vicolo|Vicoletto|Carruggio|Caruggio|Carugio|Borgo|Crosa|Creuza|Crêuza|Scalinata)\b', re.I)
 COVER_T = []
 TUNNELS = []   # gallerie stradali: tubo con pareti e volta, impalcato interpolato tra gli imbocchi
 ISLANDS = []   # isole delle rotonde: (cx, cz, raggio, nome via)
@@ -172,9 +174,12 @@ for w, (nds, tg) in WAYS.items():
     if len(c) < 2: continue
     tunnel = tg.get('tunnel') in ('yes', 'culvert') or tg.get('covered') == 'yes' and False
     bridge = tg.get('bridge') in ('yes', 'viaduct', 'cantilever', 'movable', 'aqueduct')
+    # vicoli liguri segnati in OSM come accessi carrabili (Borgo degli Erchi ad Albisola): sono pedonali, lastricati
+    if hw in ('service', 'living_street', 'track') and PED_NAME.match(tg.get('name') or ''): hw = 'pedestrian'
     if hw in DRIVE_W and tg.get('area') != 'yes':
         if tg.get('access') == 'no' and hw == 'track': continue
         under = False
+        if tunnel and tg.get('access') == 'no': continue   # galleria chiusa (ex ferrovia ad Albisola): niente tubo né buchi nel terreno
         if tunnel:   # sottopassi brevi a cielo aperto (es. Corso Mazzini sotto ferrovia e A10): strada normale; gallerie vere: tubo a parte
             ln_ = LineString(c)
             tx_, tz_ = tangent(ln_, ln_.length / 2); m_ = ln_.interpolate(ln_.length / 2)
@@ -504,10 +509,17 @@ for rl in rails:   # massicciata (rango 0: le strade la sovrascrivono)
 for r in sorted([r for r in roads if not r['bridge']], key=lambda r: r['rank']):
     sw = max(r['side']['left']['sw'].max(), r['side']['right']['sw'].max())
     raster_line(r['line'], r['w'] / 2 + sw + 0.5, r['rank'] + (20 if r['under'] else 0), r['prof'], r.get('skip', ()))
+# ciclabili e vie pedonali: griglia a parte. Prima entravano nella stessa griglia delle strade con la quota del DTM e,
+# dove corrono attaccate alla carreggiata (ciclabile sull'ex ferrovia lungo l'Aurelia), metà asfalto prendeva la loro
+# quota: gobbe. Regola: la carreggiata comanda sempre, il percorso pedonale si adatta solo fuori dall'asfalto.
+WMASK = np.zeros((NZ, NX), bool); WHALF = np.zeros((NZ, NX), np.float32)
 for wk in walks:
     if wk['bridge'] or wk['hw'] in ('path', 'steps', 'footway', 'bridleway'): continue
     if wk['area']: continue
-    raster_line(wk['line'], wk['w'] / 2 + 0.3, 1)
+    L_ = wk['line'].length; hw_ = wk['w'] / 2 + 0.3
+    for v in np.linspace(0, L_, max(2, int(L_ / 0.8) + 1)):
+        p = wk['line'].interpolate(v); i, j = int(round((p.x - X0) / GS)), int(round((p.y - Z0) / GS))
+        if 0 <= i < NX and 0 <= j < NZ: WMASK[j, i] = True; WHALF[j, i] = max(WHALF[j, i], hw_)
 dist, (ji, ii) = ndimage.distance_transform_edt(~mask, return_indices=True)
 dist *= GS
 Hroad = hpx[ji, ii]
@@ -515,6 +527,18 @@ half = hwpx[ji, ii]
 t = np.clip((dist - half) / 5.0, 0, 1); t = t * t * (3 - 2 * t)
 H = np.where(dist < half + 5.0, Hroad * (1 - t) + Hs * t, Hs)
 H = np.where(SEA & (dist > half + 5), Hs, H)
+ROAD_D, ROAD_HALF, ROAD_H = dist, half, Hroad   # solo carreggiate (per gli imbocchi delle gallerie)
+if WMASK.any():
+    dw_, (wj_, wi_) = ndimage.distance_transform_edt(~WMASK, return_indices=True); dw_ *= GS
+    hw_ = WHALF[wj_, wi_]
+    tw_ = np.clip((dw_ - hw_) / 4.0, 0, 1); tw_ = tw_ * tw_ * (3 - 2 * tw_)
+    rw_ = np.clip((dist - half - 0.5) / 3.0, 0, 1)   # 0 sulla carreggiata, 1 da 3.5 m oltre il bordo
+    wg_ = (1 - tw_) * rw_ * ~(SEA & (dw_ > hw_ + 4))
+    H = H * (1 - wg_) + Hs6[wj_, wi_] * wg_
+    # per collocare alberi e oggetti contano anche i percorsi pedonali (come prima)
+    use_ = (dw_ - hw_) < (dist - half)
+    dist = np.where(use_, dw_, dist); half = np.where(use_, hw_, half)
+    del dw_, wj_, wi_, tw_, rw_, wg_, use_
 
 # ------------------------------------------------------------------ fiumi e rii
 # Alvei: OSM (acqua di fiume, riverbank, multipoligoni) + DBT "area bagnata"; rii: linee OSM + mezzerie DBT a cielo aperto.
@@ -645,6 +669,73 @@ for br in BRIDGES:
 log('testate dei ponti raccordate alla strada', _nbe)
 BRIDGES += CROSS_BR
 log('ponti', len(BRIDGES), 'di cui cavalcavia ricavati', len(CROSS_BR))
+from scipy.spatial import cKDTree
+# (1) tratti a raso corti tra due testate di ponte (viadotti Arma e Loria in A10: 30 m "a raso" nel dato, ma il DTM lì è
+# il fondovalle, 7 m sotto -> buco). Se il tratto sta sotto la retta tra le due testate, diventa anch'esso ponte.
+_BEP, _BEY = [], []
+for br in BRIDGES:
+    if br['hw'] == 'rail' or br['hw'] not in DRIVE_W: continue
+    for q in (br['pts'][0], br['pts'][-1]): _BEP.append((q[0], q[2])); _BEY.append(q[1])
+_BKD = cKDTree(np.array(_BEP)) if _BEP else None
+_nlink = 0
+for r in roads:
+    if _BKD is None or r['bridge'] or r['under'] or 'prof' not in r or r['line'].length > 150: continue
+    a_, b_ = r['line'].coords[0], r['line'].coords[-1]
+    da_, ka_ = _BKD.query(a_); db_, kb_ = _BKD.query(b_)
+    if da_ > 0.6 or db_ > 0.6: continue
+    sp_, yp_ = r['prof'][0], r['prof'][1]; L_ = r['line'].length
+    lin_ = _BEY[ka_] + (_BEY[kb_] - _BEY[ka_]) * sp_ / max(L_, 0.01)
+    if float(np.max(lin_ - yp_)) < 2.0: continue
+    r['bridge'] = True; r['prof'] = (sp_, lin_, r['prof'][2])
+    BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], name=r.get('name', ''), line=r['line'],
+                        pts=[(x, float(np.interp(r['line'].project(Point(x, z)), sp_, lin_)), z) for x, z in r['line'].coords]))
+    _nlink += 1
+log('tratti a raso tra due ponti diventati ponte', _nlink)
+# (2) passerelle pedonali sopra una strada: l'impalcato passa almeno 5.2 m sopra la carreggiata (prima scendeva in
+# linea retta verso le scale e chiudeva la strada: Via Matteotti, passerella sopra l'A10 a Albisola). Rampe ripide = scale.
+_GRD2 = [r for r in roads if not r['bridge'] and 'prof' in r]; _GRT2 = STRtree([r['line'] for r in _GRD2])
+_nfb = 0
+for br in BRIDGES:
+    if br['hw'] in DRIVE_W or br['hw'] == 'rail': continue
+    ln = br['line']; Lb = ln.length
+    if Lb < 3: continue
+    ss_ = [ln.project(Point(x, z)) for x, _, z in br['pts']]; ys0_ = [y for _, y, _ in br['pts']]
+    need = []
+    for k in _GRT2.query(ln):
+        rr = _GRD2[int(k)]; X_ = ln.intersection(rr['line'])
+        for q in ([X_] if X_.geom_type == 'Point' else [g for g in getattr(X_, 'geoms', []) if g.geom_type == 'Point']):
+            sb = ln.project(q); yb = float(np.interp(sb, ss_, ys0_)); yr = float(np.interp(rr['line'].project(q), rr['prof'][0], rr['prof'][1]))
+            if yb < yr - 1.0 or yb >= yr + 5.2: continue
+            tb_ = tangent(ln, sb); tr_ = tangent(rr['line'], rr['line'].project(q)); sn = max(0.35, abs(tb_[0] * tr_[1] - tb_[1] * tr_[0]))
+            need.append((sb, yr + 5.2, (rr['w'] / 2 + 1.5) / sn))
+    if not need: continue
+    sv = np.linspace(0, Lb, max(2, int(Lb / 1.0) + 1)); yv = np.interp(sv, ss_, ys0_)
+    for sb, yn, hs in need: yv = np.maximum(yv, yn - 0.9 * np.maximum(0, np.abs(sv - sb) - hs))
+    br['pts'] = [(q.x, float(y), q.y) for v, y in zip(sv, yv) for q in [ln.interpolate(v)]]; _nfb += 1
+log('passerelle alzate sopra le strade', _nfb)
+# (3) il terreno non spunta mai sopra un impalcato (prima: viadotto Rio Sanda in A10, il monte davanti alla galleria
+# saliva sopra il ponte e faceva da trampolino). Sotto l'impalcato il terreno scende a 0.4 m sotto il piano stradale,
+# ai lati una scarpata 1:1 (trincea). Le testate (2 m) restano come sono: lì il terreno è la strada che arriva.
+_ncut_t = 0
+for br in BRIDGES:
+    ln = LineString([(x, z) for x, _, z in br['pts']]) if len(br['pts']) >= 2 else None
+    if ln is None or ln.length < 5: continue
+    Lb = ln.length; ss_ = np.array([ln.project(Point(x, z)) for x, _, z in br['pts']]); ys_ = np.array([y for _, y, _ in br['pts']])
+    hwd = br['w'] / 2 + (0.6 if br['hw'] == 'rail' else 0.8); R_ = hwd + 6.0
+    x0b, z0b, x1b, z1b = ln.bounds
+    i0, i1 = max(0, int((x0b - R_ - X0) / GS)), min(NX - 1, int((x1b + R_ - X0) / GS) + 1)
+    j0, j1 = max(0, int((z0b - R_ - Z0) / GS)), min(NZ - 1, int((z1b + R_ - Z0) / GS) + 1)
+    if i1 <= i0 or j1 <= j0: continue
+    gx, gz = np.meshgrid(X0 + np.arange(i0, i1 + 1) * GS, Z0 + np.arange(j0, j1 + 1) * GS)
+    pts_ = shapely.points(gx.ravel(), gz.ravel())
+    dd = shapely.distance(ln, pts_).reshape(gx.shape); sp = shapely.line_locate_point(ln, pts_).reshape(gx.shape)
+    yd = np.interp(sp, ss_, ys_)
+    sub = H[j0:j1 + 1, i0:i1 + 1]
+    lim = np.where(dd <= hwd + 0.3, yd - 0.4, yd - 0.4 + (dd - hwd - 0.3) * 1.0)
+    m_ = (dd < R_) & (sp > 2.0) & (sp < Lb - 2.0) & (sub > yd + 0.1) & (sub > lim)
+    if m_.any():
+        sub[m_] = lim[m_]; _ncut_t += int(m_.sum())
+log('celle di terreno abbassate sotto gli impalcati', _ncut_t)
 # gallerie: i tratti OSM consecutivi diventano UNA galleria (prima ogni giunto interno prendeva la quota del monte:
 # gobbe e cunette); la carreggiata è una retta in pendenza costante tra le quote delle strade che arrivano agli imbocchi
 from shapely.ops import linemerge
@@ -793,7 +884,9 @@ for tu in TUNNELS:
                 pt = Point(vx, vz); d_ = ln.distance(pt)
                 if d_ > hwt + 0.6: continue
                 yd = float(np.interp(ln.project(pt), tu['ss'], tu['ys']))
-                if H[min(NZ - 1, int(round((vz - Z0) / GS))), min(NX - 1, int(round((vx - X0) / GS)))] < yd + 8.0: HOLE[j, i] = True; break
+                jj_, ii_ = min(NZ - 1, int(round((vz - Z0) / GS))), min(NX - 1, int(round((vx - X0) / GS)))
+                if ROAD_D[jj_, ii_] < ROAD_HALF[jj_, ii_] and ROAD_H[jj_, ii_] > yd + 2.5: continue   # mai un buco in una strada che passa sopra
+                if H[jj_, ii_] < yd + 8.0: HOLE[j, i] = True; break
 log('gallerie', len(TUNNELS), 'celle di terreno aperte agli imbocchi', int(HOLE.sum()))
 
 # ------------------------------------------------------------------ poligoni delle superfici
@@ -970,6 +1063,45 @@ LC[SEA] = 4
 log('copertura', np.bincount(LC.ravel(), minlength=10))
 
 # ------------------------------------------------------------------ edifici: stile, indizi, tetti
+# portici e passaggi carrabili sotto i palazzi (Piazza Mameli, Via Nazario Sauro, Via Niella, Via Montenotte):
+# dove una strada a raso attraversa un palazzo, la parte sopra la carreggiata diventa un corpo sospeso alto 4.5 m sopra
+# la strada (si passa sotto), il resto del palazzo resta com'è. Vale per i passaggi segnati in OSM (tunnel=building_passage,
+# covered, building=bridge) e per ogni strada il cui asse attraversa davvero un palazzo (almeno 4 m dentro).
+_PR = [r for r in roads if not r['bridge'] and 'prof' in r and r['hw'] != 'track']
+_PT = STRtree([r['line'] for r in _PR])
+_npass = _nlift = 0; _newb = []
+for b in BLD:
+    P = b['P']; cors = []; ytop_ = -1e9
+    isbr = (b.get('osmtags') or {}).get('building') == 'bridge'
+    for k in _PT.query(P):
+        r = _PR[int(k)]; seg = r['line'].intersection(P)
+        if seg.is_empty or seg.length < 2.0: continue
+        tg = r['tags']
+        tagged = isbr or tg.get('tunnel') == 'building_passage' or tg.get('covered') in ('yes', 'arcade')
+        if not tagged and seg.length < 4.0: continue
+        cors.append(r['line'].buffer(r['w'] / 2 + 0.6, cap_style='flat'))
+        segs = [seg] if seg.geom_type == 'LineString' else [g for g in getattr(seg, 'geoms', []) if g.geom_type == 'LineString']
+        for g in segs:
+            for v in np.linspace(0, g.length, max(2, int(g.length / 1.0) + 1)):
+                q = g.interpolate(v); ytop_ = max(ytop_, float(np.interp(r['line'].project(q), r['prof'][0], r['prof'][1])))
+    if not cors: continue
+    C_ = unary_union(cors); arch = P.intersection(C_)
+    if arch.is_empty or arch.area < 4: continue
+    lift = ytop_ + 4.5
+    if isbr or P.difference(C_).area < 0.25 * P.area:   # tutto il palazzo sta sopra la strada: si alza tutto
+        b['lift'] = lift; _nlift += 1; continue
+    core = P.difference(C_)
+    cps = [g for g in (core.geoms if hasattr(core, 'geoms') else [core]) if g.geom_type == 'Polygon' and g.area >= 6]
+    aps = [g for g in (arch.geoms if hasattr(arch, 'geoms') else [arch]) if g.geom_type == 'Polygon' and g.area >= 3]
+    if not cps: b['lift'] = lift; _nlift += 1; continue
+    b['P'] = max(cps, key=lambda g: g.area)
+    for n_, g in enumerate([g for g in cps if g is not b['P']] + aps):
+        nb_ = dict(b); nb_['id'] = f"{b['id']}_p{n_}"; nb_['P'] = g
+        if g in aps: nb_['lift'] = lift
+        _newb.append(nb_)
+    _npass += 1
+BLD += _newb
+log('portici/passaggi sotto i palazzi: palazzi tagliati', _npass, 'alzati interi', _nlift, 'pezzi nuovi', len(_newb))
 log('stile edifici')
 PAL = dict(
     storico=['#e0b25e', '#e2a98a', '#d8957a', '#c97a5a', '#e6cf9a', '#efd9a0', '#d68f72', '#e7a98f', '#dca07f', '#c98272', '#e9c27a', '#f0c9a0', '#d9a066', '#c46a4f'],
@@ -992,6 +1124,8 @@ for b in BLD:
     else:
         h = b['h'] + (top_g - base) * 0.6
     b['base'] = round(base, 2); b['eave'] = round(base + h, 2); b['h'] = h
+    if b.get('lift') is not None:   # corpo sospeso sopra un passaggio carrabile
+        b['base'] = round(max(base, b['lift']), 2); b['eave'] = round(max(base + h, b['base'] + 3.0), 2); b['h'] = b['eave'] - b['base']
     nb = len(bld_tree.query(P.buffer(0.8)))
     b['attached'] = nb > 1
     key = b['id']
@@ -2498,6 +2632,7 @@ for tj in range(NTZ):
             rec = dict(id=b['id'], r=[R1(v) for xz in ring for v in xz], y0=b['base'], y1=b['eave'], fh=b['fh'], c=b['col'], g=b['gfc'] if b['gfc'] is not None else b['col'],
                        s=b['sh'], u=b['uf'], k=b['kind'], rc=b['rcol'], rk=rk_, ed=ed, rv=[R1(v) for p3 in rv for v in p3])
             if b.get('hinted'): rec['hint'] = 1
+            if b.get('lift') is not None: rec['lf'] = 1
             if b['street']: rec['st'] = b['street']
             bl.append(rec)
             far_b.append([[R1(v, 1) for xz in ring for v in xz], R1(b['base'], 1), R1(b['eave'] + (0.8 if b['rkind'] == 'hip' else 0), 1), b['col'], b['rcol'], ti, tj])

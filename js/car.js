@@ -243,7 +243,9 @@ export class Car {
             continue;
           }
         } else if (c.seg) {
-          if (Math.abs(c.y - this.y) > 2.5) continue;
+          // parapetto, muro o parete alla quota c.y: l'auto lo urta solo se sta alla stessa quota; sotto un impalcato
+          // (sotto la soletta spessa 0.9 m ci sta l'auto alta 1.45 m) passa, sopra un muro di sostegno anche
+          if (this.y > c.y + 2.5 || this.y < c.y - 2.3) continue;
           if (c.w && c.w.dead) continue;
           const s = c.seg; const dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1; let t = ((cx - s[0]) * dx + (cz - s[1]) * dz) / L2; t = clamp(t, 0, 1);
           const px = s[0] + dx * t, pz = s[1] + dz * t, ddx = cx - px, ddz = cz - pz, d = Math.hypot(ddx, ddz);
