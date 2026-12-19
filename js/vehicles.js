@@ -1,0 +1,350 @@
+// Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
+// Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
+import * as THREE from 'three';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt27';
+import { CAR_SPEC } from './car.js?v=gt27';
+
+// ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
+// tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
+// fa/ra assali dal muso/dalla coda, wr raggio ruota, y0 altezza dal suolo, nose/tail caduta di muso e coda,
+// hl stile fari, st stile fanali, tw larghezza del tetto rispetto ai fianchi, box spigoli vivi (auto vecchie)
+const SHAPES = {
+  citycar: { L: 3.62, W: 0.8, hh: 0.86, hb: 0.99, hr: 1.52, dA: 0.72, dB: 1.42, eC: 0.36, eD: 0.12, yD: 1.0, fa: 0.66, ra: 0.56, wr: 0.29, y0: 0.19, nose: 0.2, tail: 0.18, hl: 'round', st: 'vert' },
+  mini: { L: 3.66, W: 0.82, hh: 0.83, hb: 0.96, hr: 1.44, dA: 0.86, dB: 1.6, eC: 0.62, eD: 0.12, yD: 0.98, fa: 0.66, ra: 0.58, wr: 0.3, y0: 0.18, nose: 0.24, tail: 0.24, hl: 'oval', st: 'round' },
+  scatola: { L: 3.4, W: 0.75, hh: 0.84, hb: 0.93, hr: 1.44, dA: 0.8, dB: 1.22, eC: 0.2, eD: 0.1, yD: 0.95, fa: 0.6, ra: 0.52, wr: 0.27, y0: 0.2, nose: 0.1, tail: 0.08, hl: 'square', st: 'vert', box: true, tw: 0.84, cap: true },
+  micro: { L: 2.98, W: 0.68, hh: 0.74, hb: 0.86, hr: 1.3, dA: 0.6, dB: 1.15, eC: 0.95, eD: 0.42, yD: 0.8, fa: 0.52, ra: 0.5, wr: 0.25, y0: 0.17, nose: 0.3, tail: 0.3, hl: 'round', st: 'round', tw: 0.66, cap: true },
+  compatta: { L: 4.28, W: 0.88, hh: 0.84, hb: 1.0, hr: 1.46, dA: 1.02, dB: 1.82, eC: 0.66, eD: 0.16, yD: 1.02, fa: 0.85, ra: 0.78, wr: 0.32, y0: 0.18, nose: 0.21, tail: 0.2, hl: 'wedge', st: 'wide' },
+  berlina: { L: 4.5, W: 0.89, hh: 0.8, hb: 0.97, hr: 1.43, dA: 1.18, dB: 1.98, eC: 1.5, eD: 0.98, yD: 1.02, fa: 0.85, ra: 1.0, wr: 0.32, y0: 0.17, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide' },
+  vecchia: { L: 4.2, W: 0.82, hh: 0.84, hb: 0.94, hr: 1.38, dA: 1.2, dB: 1.66, eC: 1.42, eD: 1.02, yD: 0.95, fa: 0.72, ra: 0.98, wr: 0.29, y0: 0.2, nose: 0.1, tail: 0.08, hl: 'square', st: 'wide', box: true, tw: 0.8, cap: true },
+  lusso: { L: 5.02, W: 0.94, hh: 0.84, hb: 1.0, hr: 1.45, dA: 1.4, dB: 2.2, eC: 1.62, eD: 1.02, yD: 1.04, fa: 0.92, ra: 1.1, wr: 0.34, y0: 0.16, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide' },
+  coupe: { L: 4.38, W: 0.91, hh: 0.74, hb: 0.92, hr: 1.3, dA: 1.4, dB: 2.2, eC: 1.42, eD: 0.42, yD: 0.98, fa: 0.84, ra: 0.86, wr: 0.33, y0: 0.14, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide', tw: 0.68 },
+  sport: { L: 4.42, W: 0.95, hh: 0.66, hb: 0.86, hr: 1.2, dA: 1.52, dB: 2.4, eC: 1.3, eD: 0.36, yD: 0.92, fa: 0.9, ra: 0.82, wr: 0.34, y0: 0.12, nose: 0.2, tail: 0.1, hl: 'slim', st: 'wide', tw: 0.66 },
+  super: { L: 4.5, W: 1.0, hh: 0.56, hb: 0.8, hr: 1.12, dA: 1.02, dB: 1.98, eC: 1.9, eD: 0.72, yD: 0.9, fa: 0.98, ra: 0.84, wr: 0.35, y0: 0.11, nose: 0.2, tail: 0.08, hl: 'wedge', st: 'wide', tw: 0.62, hc: 0.74 },
+  muscle: { L: 4.78, W: 0.95, hh: 0.84, hb: 0.96, hr: 1.32, dA: 1.72, dB: 2.4, eC: 1.5, eD: 0.6, yD: 1.0, fa: 0.88, ra: 0.98, wr: 0.35, y0: 0.17, nose: 0.1, tail: 0.1, hl: 'square', st: 'wide', box: true, tw: 0.7 },
+  monovolume: { L: 4.3, W: 0.88, hh: 0.92, hb: 1.04, hr: 1.66, dA: 0.74, dB: 1.72, eC: 0.36, eD: 0.12, yD: 1.04, fa: 0.82, ra: 0.75, wr: 0.31, y0: 0.19, nose: 0.22, tail: 0.16, hl: 'wedge', st: 'vert' },
+  suv: { L: 4.34, W: 0.9, hh: 1.02, hb: 1.13, hr: 1.67, dA: 1.02, dB: 1.72, eC: 0.46, eD: 0.12, yD: 1.12, fa: 0.84, ra: 0.82, wr: 0.36, y0: 0.27, nose: 0.2, tail: 0.18, hl: 'slim', st: 'wide', clad: true },
+  suvxl: { L: 4.86, W: 0.96, hh: 1.1, hb: 1.2, hr: 1.78, dA: 1.2, dB: 1.9, eC: 0.4, eD: 0.12, yD: 1.2, fa: 0.92, ra: 0.98, wr: 0.39, y0: 0.29, nose: 0.16, tail: 0.14, hl: 'slim', st: 'vert', clad: true, rails: true, sqr: true },
+  fuoristrada: { L: 3.9, W: 0.84, hh: 1.08, hb: 1.16, hr: 1.8, dA: 1.12, dB: 1.42, eC: 0.14, eD: 0.08, yD: 1.16, fa: 0.66, ra: 0.72, wr: 0.38, y0: 0.33, nose: 0.06, tail: 0.04, hl: 'round', st: 'vert', box: true, tw: 0.9, clad: true, spare: true },
+  station: { L: 4.72, W: 0.9, hh: 0.83, hb: 0.99, hr: 1.47, dA: 1.2, dB: 2.0, eC: 0.4, eD: 0.12, yD: 1.0, fa: 0.88, ra: 0.98, wr: 0.32, y0: 0.17, nose: 0.2, tail: 0.15, hl: 'slim', st: 'vert', rails: true },
+  giardinetta: { L: 4.3, W: 0.82, hh: 0.84, hb: 0.94, hr: 1.4, dA: 1.2, dB: 1.66, eC: 0.24, eD: 0.1, yD: 0.95, fa: 0.72, ra: 0.98, wr: 0.29, y0: 0.2, nose: 0.1, tail: 0.08, hl: 'square', st: 'vert', box: true, tw: 0.8, cap: true },
+  pickup: { L: 5.2, W: 0.93, hh: 1.06, hb: 1.16, hr: 1.76, dA: 1.25, dB: 1.86, eC: 1.78, eD: 1.66, yD: 1.2, fa: 0.9, ra: 1.12, wr: 0.39, y0: 0.31, nose: 0.14, tail: 0.04, hl: 'slim', st: 'vert', bed: 0.46, clad: true, tw: 0.8 },
+  pickup1: { L: 5.0, W: 0.9, hh: 1.0, hb: 1.1, hr: 1.66, dA: 1.2, dB: 1.72, eC: 2.36, eD: 2.24, yD: 1.14, fa: 0.86, ra: 1.1, wr: 0.36, y0: 0.28, nose: 0.1, tail: 0.04, hl: 'square', st: 'vert', bed: 0.44, box: true, tw: 0.82, cap: true },
+  formica: { L: 3.38, W: 0.72, hh: 1.0, hb: 1.06, hr: 1.74, dA: 0.16, dB: 0.56, eC: 2.02, eD: 1.94, yD: 0.98, fa: 0.56, ra: 0.6, wr: 0.26, y0: 0.24, nose: 0.3, tail: 0.03, hl: 'round', st: 'vert', bed: 0.3, box: true, tw: 0.88, cap: true },
+  furgone: { L: 4.9, W: 0.95, hh: 1.05, hb: 1.16, hr: 1.98, dA: 0.55, dB: 1.22, eC: 0.08, eD: 0.06, yD: 1.16, fa: 0.75, ra: 0.86, wr: 0.33, y0: 0.2, nose: 0.18, tail: 0.06, hl: 'wedge', st: 'vert', van: true, panel: true, tw: 0.86, cap: true },
+  pulmino: { L: 4.9, W: 0.95, hh: 1.05, hb: 1.16, hr: 1.98, dA: 0.55, dB: 1.22, eC: 0.1, eD: 0.06, yD: 1.16, fa: 0.75, ra: 0.86, wr: 0.33, y0: 0.2, nose: 0.18, tail: 0.06, hl: 'wedge', st: 'vert', van: true, tw: 0.86 },
+  camion: { L: 7.2, W: 1.14, hh: 1.5, hb: 1.62, hr: 2.56, dA: 0.14, dB: 0.6, eC: 5.3, eD: 5.22, yD: 1.14, fa: 1.2, ra: 1.7, wr: 0.46, y0: 0.42, nose: 0.5, tail: 0.03, hl: 'square', st: 'vert', bed: 0.1, box: true, tw: 0.9, cap: true, cargo: 3.3 },
+  corriera: { L: 10.4, W: 1.24, hh: 1.3, hb: 1.42, hr: 3.02, dA: 0.1, dB: 0.5, eC: 0.1, eD: 0.06, yD: 1.42, fa: 2.3, ra: 2.9, wr: 0.48, y0: 0.34, nose: 0.5, tail: 0.1, hl: 'square', st: 'vert', van: true, box: true, tw: 0.92, cap: true, bus: true },
+};
+const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
+// ---- catalogo. k chiave, n nome, d descrizione, s forma, w rarità in sosta, tw rarità nel traffico, poi le prestazioni:
+// m massa, tq coppia (1 = Maestrale GT), mu tenuta, br freni, h baricentro, fin rapporto finale; col = livrea fissa
+export const VEHICLES = [
+  { k: 'maestrale', n: 'Maestrale GT', d: 'berlina sportiva', hero: true, w: 0, tw: 0, m: 1280, tq: 1, mu: 1.38, val: 38000 },
+  { k: 'pulce', n: 'Pulce', d: 'utilitaria', s: 'citycar', w: 9, tw: 9, m: 950, tq: 0.3, mu: 1.0, br: 0.8, val: 6000 },
+  { k: 'biglia', n: 'Biglia', d: 'utilitaria tonda', s: 'mini', w: 8, tw: 8, m: 1060, tq: 0.38, mu: 1.08, br: 0.85, val: 9000 },
+  { k: 'scatolina', n: 'Scatolina', d: 'vecchia utilitaria', s: 'scatola', w: 5, tw: 4, m: 760, tq: 0.19, mu: 0.88, br: 0.6, old: 0.5, g5: true, val: 900 },
+  { k: 'ranocchia', n: 'Ranocchia', d: 'vecchia microvettura', s: 'micro', w: 1.2, tw: 0.8, m: 560, tq: 0.115, mu: 0.84, br: 0.5, old: 0.25, g5: true, fin: 4.6, val: 3500 },
+  { k: 'libeccio', n: 'Libeccio', d: 'compatta', s: 'compatta', w: 10, tw: 10, m: 1250, tq: 0.5, mu: 1.12, br: 0.9, val: 14000 },
+  { k: 'libeccio_c', n: 'Libeccio Corsa', d: 'compatta sportiva', s: 'compatta', o: { hr: 1.42, y0: 0.14, wr: 0.33, spoiler: 'roof', stripe2: '#111214' }, w: 1.2, tw: 1, m: 1310, tq: 0.92, mu: 1.32, br: 1.05, val: 29000, vivid: true },
+  { k: 'ponente', n: 'Ponente', d: 'berlina', s: 'berlina', w: 7, tw: 7, m: 1400, tq: 0.6, mu: 1.12, br: 0.92, val: 17000 },
+  { k: 'corallo', n: 'Corallo 1300', d: 'vecchia berlina', s: 'vecchia', w: 3, tw: 2.5, m: 990, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, val: 1200 },
+  { k: 'doge', n: 'Doge', d: 'berlina di lusso', s: 'lusso', w: 1, tw: 1, m: 1900, tq: 1.15, mu: 1.2, br: 1.05, val: 62000, sober: true },
+  { k: 'falesia', n: 'Falesia', d: 'coupé', s: 'coupe', w: 1.4, tw: 1.2, m: 1350, tq: 0.85, mu: 1.28, br: 1.0, val: 31000, vivid: true },
+  { k: 'lampo', n: 'Lampo', d: 'sportiva', s: 'sport', o: { spoiler: 'lip' }, w: 0.5, tw: 0.45, m: 1420, tq: 1.4, mu: 1.46, br: 1.2, val: 85000, vivid: true },
+  { k: 'squalo', n: 'Squalo', d: 'supersportiva', s: 'super', o: { spoiler: 'wing' }, w: 0.12, tw: 0.12, m: 1460, tq: 1.95, mu: 1.62, br: 1.4, fin: 3.7, val: 240000, vivid: true },
+  { k: 'cinghiale', n: 'Cinghiale', d: 'coupé muscolosa', s: 'muscle', o: { stripe2: '#f0f0ea' }, w: 0.3, tw: 0.3, m: 1720, tq: 1.6, mu: 1.14, br: 0.95, fin: 3.5, val: 48000, vivid: true },
+  { k: 'nido', n: 'Nido', d: 'monovolume', s: 'monovolume', w: 5, tw: 5, m: 1500, tq: 0.5, mu: 1.02, br: 0.88, h: 0.6, val: 15000 },
+  { k: 'colle', n: 'Colle', d: 'SUV compatto', s: 'suv', w: 8, tw: 8, m: 1550, tq: 0.62, mu: 1.05, br: 0.92, h: 0.62, val: 24000 },
+  { k: 'beigua', n: 'Beigua', d: 'grande SUV', s: 'suvxl', w: 1.6, tw: 1.6, m: 2150, tq: 1.0, mu: 1.06, br: 1.0, h: 0.68, val: 58000, sober: true },
+  { k: 'camoscio', n: 'Camoscio', d: 'vecchio fuoristrada', s: 'fuoristrada', w: 1.6, tw: 1.2, m: 1250, tq: 0.36, mu: 0.98, br: 0.7, h: 0.72, old: 0.35, g5: true, fin: 4.8, val: 5500 },
+  { k: 'ponente_f', n: 'Ponente Familiare', d: 'station wagon', s: 'station', w: 5, tw: 5, m: 1480, tq: 0.6, mu: 1.1, br: 0.92, val: 18500 },
+  { k: 'corallo_g', n: 'Corallo Giardinetta', d: 'vecchia familiare', s: 'giardinetta', w: 1.6, tw: 1.3, m: 1040, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, val: 1100 },
+  { k: 'mulattiera', n: 'Mulattiera', d: 'pick-up', s: 'pickup', w: 2, tw: 2.2, m: 1950, tq: 0.72, mu: 1.0, br: 0.9, h: 0.66, val: 30000 },
+  { k: 'mulattiera_l', n: 'Mulattiera Lavoro', d: 'vecchio pick-up', s: 'pickup1', w: 1.2, tw: 1.4, m: 1600, tq: 0.42, mu: 0.94, br: 0.7, h: 0.64, old: 0.5, g5: true, fin: 4.5, val: 4500 },
+  { k: 'formica', n: 'Formica', d: 'motocarro a quattro ruote', s: 'formica', w: 1.2, tw: 1.4, m: 780, tq: 0.15, mu: 0.88, br: 0.55, h: 0.62, old: 0.3, g5: true, fin: 4.9, val: 2500 },
+  { k: 'mulo', n: 'Mulo', d: 'furgone', s: 'furgone', w: 3.2, tw: 4.5, m: 1900, tq: 0.5, mu: 0.95, br: 0.85, h: 0.8, val: 16000, pale: true },
+  { k: 'mulo_c', n: 'Mulo Combi', d: 'pulmino', s: 'pulmino', w: 1.2, tw: 1.4, m: 2000, tq: 0.52, mu: 0.95, br: 0.85, h: 0.8, val: 19000 },
+  // di servizio: solo nel traffico
+  { k: 'taxi', n: 'Taxi', d: 'berlina da piazza', s: 'berlina', o: { sign: '#f2c23a' }, w: 0, tw: 0.8, m: 1420, tq: 0.62, mu: 1.12, br: 0.92, col: '#f4f4ef', val: 15000 },
+  { k: 'volante', n: 'Volante', d: 'auto della polizia', s: 'berlina', o: { bar: true, stripe: '#1d4fa3', hr: 1.45 }, w: 0, tw: 0.35, m: 1450, tq: 1.0, mu: 1.3, br: 1.1, col: '#f4f6f8', val: 30000, siren: 1 },
+  { k: 'pattuglia', n: 'Pattuglia', d: 'SUV della polizia', s: 'suv', o: { bar: true, stripe: '#1d4fa3' }, w: 0, tw: 0.2, m: 1600, tq: 0.95, mu: 1.14, br: 1.0, h: 0.62, col: '#f4f6f8', val: 32000, siren: 1 },
+  { k: 'ambulanza', n: 'Ambulanza', d: 'soccorso sanitario', s: 'furgone', o: { bar: true, stripe: '#e8641b', L: 5.3, hr: 2.3 }, w: 0, tw: 0.25, m: 2600, tq: 0.8, mu: 0.98, br: 0.95, h: 0.85, col: '#f6f6f2', val: 60000, siren: 2 },
+  { k: 'autopompa', n: 'Autopompa', d: 'camion dei pompieri', s: 'camion', o: { bar: true, stripe: '#f2f2ee', cargoCol: '#b01818', cargo: 2.9, ladder: true }, w: 0, tw: 0.12, m: 9000, tq: 2.6, mu: 0.9, br: 3.2, h: 1.1, fin: 6.2, col: '#b01818', val: 120000, siren: 3, big: true },
+  { k: 'autocarro', n: 'Autocarro', d: 'camion con cassone', s: 'camion', w: 0, tw: 0.9, m: 6000, tq: 1.5, mu: 0.88, br: 2.4, h: 1.15, fin: 6.4, val: 35000, big: true, pale: true },
+  { k: 'corriera', n: 'Corriera', d: 'autobus di linea', s: 'corriera', o: { stripe: '#1c7a5a' }, w: 0, tw: 0.5, m: 11000, tq: 2.4, mu: 0.86, br: 3.6, h: 1.2, fin: 6.6, col: '#eceee8', val: 90000, big: true },
+];
+export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
+for (const [i, v] of VEHICLES.entries()) { v.i = i; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
+
+// prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
+export function specOf(i) {
+  const v = VEHICLES[i]; if (v.spec) return v.spec;
+  if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W });
+  const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
+  return (v.spec = {
+    ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.84 * (v.big ? 1.25 : 1), a, b, h: v.h || 0.5, r: P.wr + 0.02,
+    gears: v.g5 ? GEARS5 : CAR_SPEC.gears, final: v.fin || (v.tq >= 1.3 ? 3.9 : v.tq >= 0.8 ? 4.05 : 4.25),
+    redline: v.old ? 6000 : v.big ? 4200 : v.tq > 1.3 ? 7600 : 6600, limiter: v.old ? 6200 : v.big ? 4400 : v.tq > 1.3 ? 7800 : 6800,
+    brake: 15500 * br * Math.max(0.75, v.m / 1280), hand: 8000 * Math.max(0.75, v.m / 1280), mu: v.mu, tq: v.tq * (v.big ? 1.1 : 1),
+    drag: 0.5 * (P.W * 2 * P.hr) / (1.86 * 1.42) * (v.s === 'sport' || v.s === 'super' ? 0.82 : P.van || P.cargo ? 1.25 : 1), roll: 190 * v.m / 1280,
+    shiftTime: v.old ? 0.3 : v.big ? 0.4 : v.tq > 1.3 ? 0.09 : 0.18, L: v.L, W: v.W,
+  });
+}
+
+// ---- scelta del modello: per le auto in sosta (da un numero qualsiasi h) e per il traffico (casuale), secondo la rarità
+function table(key) { let s = 0; const T = []; for (const v of VEHICLES) if (v[key] > 0) { s += v[key]; T.push([s, v.i]); } T.sum = s; return T; }
+const TAB_P = table('w'), TAB_T = table('tw');
+const pick = (T, u) => { const x = u * T.sum; for (const [s, i] of T) if (x < s) return i; return T[T.length - 1][1]; };
+const hash01 = (h) => { let x = (h | 0) * 0x9E3779B1; x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return ((x >>> 0) % 100003) / 100003; };
+export const vehicleFor = (t, h) => pick(TAB_P, hash01(h * 4 + (t & 3)));
+export const trafficVehicle = (rnd = Math.random(), small = false) => { for (let k = 0; k < 6; k++) { const i = pick(TAB_T, k ? Math.random() : rnd); if (!small || !VEHICLES[i].big) return i; } return VEH.libeccio; };
+// colore: i veicoli con livrea hanno il loro; le vecchie sono spente, le sportive vivaci, le ammiraglie scure
+const VIVID = ['#c41616', '#e8c21a', '#1a56c4', '#e86a12', '#f2f2f2', '#141518', '#1f9a4a', '#c41616'];
+const SOBER = ['#17181b', '#2a2d33', '#c9cbcd', '#1b2a44', '#3b3d42', '#f0f0ee'];
+const PALE = ['#f2f2ee', '#f2f2ee', '#e9e9e4', '#c9cbcd', '#f2f2ee', '#2d4f8a', '#b8b8b0'];
+const _c = new THREE.Color();
+export function vehicleColor(i, hex, h = 0) {   // hex: colore proposto dalla mappa (numero); restituisce un numero
+  const v = VEHICLES[i];
+  if (v.col) return _c.set(v.col).getHex();
+  const u = Math.floor(hash01(h + 77) * 97);
+  if (v.vivid) return _c.set(VIVID[u % VIVID.length]).getHex();
+  if (v.sober) return _c.set(SOBER[u % SOBER.length]).getHex();
+  if (v.pale) return _c.set(PALE[u % PALE.length]).getHex();
+  if (v.old) { _c.setHex(hex); const hsl = {}; _c.getHSL(hsl); _c.setHSL(hsl.h, hsl.s * 0.55, Math.min(0.62, hsl.l * 0.8 + 0.08)); return _c.getHex(); }
+  return hex;
+}
+
+// ---- generatore
+const sst = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+function keyInterp(K, d) { // K: [[d, y, raccordo]...] crescente. raccordo del tratto che finisce nel punto: 0 morbido, 1 ripido all'inizio, 2 ripido alla fine
+  if (d <= K[0][0]) return K[0][1];
+  for (let i = 0; i < K.length - 1; i++) if (d <= K[i + 1][0]) {
+    let t = (d - K[i][0]) / Math.max(1e-6, K[i + 1][0] - K[i][0]); const m = K[i + 1][2];
+    t = m === 1 ? 1 - Math.pow(1 - t, 1.6) : m === 2 ? Math.pow(t, 1.6) : m === 3 ? 1 - Math.pow(1 - t, 1.25) : sst(t);
+    return K[i][1] + (K[i + 1][1] - K[i][1]) * t;
+  }
+  return K[K.length - 1][1];
+}
+const cowl = (P) => P.hc !== undefined ? P.hc : Math.max(P.hh + 0.04, P.hb - 0.035);
+function carStation(P, z) {
+  const F = P.L / 2, d = F - z, e = z + F;
+  const roofE = P.L - P.eC, three = P.eD > 0.3;
+  const K = [[0, P.hh, 0], [P.dA, cowl(P), 3], [P.dB, P.hr, 1], [(P.dB + roofE) / 2, P.hr + (P.box ? 0.004 : 0.012), 0], [roofE, P.hr - 0.005, 0],
+    [P.L - P.eD, three ? P.yD : P.yD + 0.05, 2], [P.L, P.yD + (three ? 0.03 : 0), 0]];
+  const yt = keyInterp(K, d) - P.nose * Math.exp(-d / 0.11) - P.tail * Math.exp(-e / 0.09);
+  const m = Math.min(d, e), sq = P.box || (e < d && (P.van || P.bed || P.sqr)), tap = 1 - (sq ? 0.2 : 0.35) * Math.exp(-m / 0.045) - (sq ? 0.015 : 0.04) * sst(1 - m / 0.5);
+  const W = P.W * tap;
+  const belt = P.hb + 0.04 * (1 - d / P.L);
+  const yb = Math.min(belt, yt - 0.02);
+  const y0 = P.y0 + 0.16 * Math.exp(-m / 0.05);
+  const ysh = Math.min(yb - 0.08, P.hb - 0.22);
+  const cab = yt - yb > 0.12;
+  const bed = P.bed && e <= P.eD - 0.05 + 1e-4 && e >= 0.07 - 1e-4;
+  const wr = W * (bed ? 0.93 : cab ? (P.tw || 0.72) : Math.max(0.74, (P.tw || 0.72)));
+  return [z, y0, W, ysh, yb, W * 0.95, yt, wr, bed ? yt - P.bed : null];
+}
+function profPts(s, us) { // punti del mezzo profilo ai parametri us (0 fondo centro .. 9 tetto centro)
+  const [, y0, wl, ysh, yb, wb, yt0, wr, bedY] = s; const yt = Math.max(yt0, yb + 0.02);
+  const c = [[0, y0], [wl * 0.62, y0], [wl - 0.05, y0 + 0.05], [wl, y0 + (ysh - y0) * 0.45], [wl, ysh], [wb, yb],
+    [(wb + wr) / 2 - (yt - yb) * 0.03, (yb + yt) / 2], [wr, Math.max(yt - 0.05, yb + 0.012)], [wr * 0.72, yt], [0, yt + 0.018]];
+  if (bedY !== null && bedY !== undefined) { c[6] = [wb, yt - 0.03]; c[7] = [wr + 0.02, yt]; c[8] = [wr - 0.04, bedY]; c[9] = [0, bedY]; }
+  const m = c.length - 1, hard = bedY !== null && bedY !== undefined;
+  return us.map((u) => { const i = Math.min(m - 1, Math.floor(u)), t = u - i; const A = c[Math.max(0, i - 1)], B = c[i], C = c[i + 1], D = c[Math.min(m, i + 2)];
+    if (hard && u >= 6) return [B[0] + (C[0] - B[0]) * t, B[1] + (C[1] - B[1]) * t];
+    return [u === 0 || u === m ? 0 : Math.max(0, cr(A[0], B[0], C[0], D[0], t)), cr(A[1], B[1], C[1], D[1], t)]; });
+}
+// hi: modello completo; wheels: ruote incluse nella geometria (false per i veicoli guidabili, che le hanno separate)
+function carModelGeo(P, hi, wheels = true) {
+  const F = P.L / 2, R = -F;
+  const us = hi ? [0, 1, 2, 3, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9] : [0, 2.5, 4, 5, 7, 7.5, 9];
+  const NH = us.length - 1, M = NH * 2;
+  const ends = hi ? [0, 0.012, 0.04, 0.09, 0.18, 0.32] : [0, 0.1];
+  const step = hi ? 0.36 : 1.1;
+  let zl = []; for (const q of ends) { zl.push(F - q, R + q); }
+  const lim0 = F - ends[ends.length - 1], lim1 = R + ends[ends.length - 1];
+  const nI = Math.max(1, Math.round((lim0 - lim1) / step)); for (let k = 1; k < nI; k++) zl.push(lim0 - (lim0 - lim1) * k / nI);
+  const AXF = F - P.fa, AXR = R + P.ra, WR = P.wr, RA = WR + 0.09;
+  if (!hi) for (const za of [AXF, AXR]) for (const o of [-RA * 0.92, 0, RA * 0.92]) zl.push(za + o);   // passaruota anche nel modello semplice
+  // sezioni obbligate: base e cima del parabrezza, fine tetto, base del lunotto, bordi del cassone
+  const keys = [F - P.dA, F - P.dB, R + P.eC, R + P.eD];
+  if (P.bed) keys.push(R + P.eD - 0.05, R + 0.07, R + 0.03);
+  const tol = hi ? 0.05 : 0.12;
+  zl = zl.filter((z) => z > F - 1e-6 || z < R + 1e-6 || !keys.some((k) => Math.abs(k - z) < tol));
+  for (const k of keys) if (!zl.some((z) => Math.abs(z - k) < 0.012)) zl.push(k);
+  const zs = [...new Set(zl.map((z) => +z.toFixed(4)))].sort((a, b) => b - a);
+  const pos = [], gh = [], uOf = [], isBed = [];
+  for (const z of zs) {
+    const s = carStation(P, z); gh.push(s[6] - s[4]); isBed.push(s[8] !== null);
+    const hp = profPts(s, us); const ring = [];
+    for (let k = 0; k <= NH; k++) { ring.push(hp[k]); uOf.push(us[k]); }
+    for (let k = NH - 1; k >= 1; k--) { ring.push([-hp[k][0], hp[k][1]]); uOf.push(us[k]); }
+    for (const [x, y0] of ring) {
+      let y = y0;
+      for (const za of [AXF, AXR]) { const dz = z - za; if (Math.abs(x) > P.W * 0.68 && Math.abs(dz) < RA) { const ya = WR + Math.sqrt(RA * RA - dz * dz) * (Math.abs(x) > P.W * 0.74 ? 1 : 0.6); if (y < ya && y < P.hb) y = Math.min(ya, P.hb + 0.02); } }
+      pos.push(x, y, z);
+    }
+  }
+  const nS = zs.length, ri = (k) => (k + M) % M;
+  const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42));
+  const sideEnd = P.panel ? bz + 0.02 : R + P.eC + (P.van ? 0.08 : P.bed ? 0.06 : 0.14);
+  const idxP = [], idxG = [], idxT = [];
+  for (let j = 0; j < nS - 1; j++) {
+    const zm = (zs[j] + zs[j + 1]) / 2, dm = F - zm, em = zm - R, gmin = Math.min(gh[j], gh[j + 1]), gmax = Math.max(gh[j], gh[j + 1]);
+    const inW = dm > P.dA && dm < P.dB, inR = em > P.eD && em < P.eC, inCab = dm > P.dB && em > P.eC;
+    const bedQ = isBed[j] || isBed[j + 1];
+    for (let k = 0; k < M; k++) {
+      const a = j * M + k, b = j * M + ri(k + 1), c = (j + 1) * M + k, d = (j + 1) * M + ri(k + 1);
+      const u0 = Math.min(uOf[k], uOf[ri(k + 1)]), u1 = Math.max(uOf[k], uOf[ri(k + 1)]);
+      let tgt = idxP;
+      if (bedQ) { if (u0 >= 7) tgt = idxT; }
+      else if (u0 >= 5 && gmax > 0.1) {
+        if (inW) { if (u0 >= 7.5) tgt = idxG; else if (u1 <= 7 && gmin > 0.1) tgt = idxG; }           // parabrezza dalla base, montante in tinta
+        else if (inR) { if (u0 >= 7.5 && !P.panel) tgt = idxG; }                                        // lunotto, montanti in tinta
+        else if (inCab && u1 <= 7 && zm > sideEnd) tgt = Math.abs(zm - bz) < 0.06 && hi ? idxT : idxG;  // finestrini
+      }
+      tgt.push(a, c, b, b, c, d);
+    }
+  }
+  const capAt = (j, front) => { let cy = 0, cz = 0; for (let k = 0; k < M; k++) { cy += pos[(j * M + k) * 3 + 1]; cz += pos[(j * M + k) * 3 + 2]; } const ci = pos.length / 3; pos.push(0, cy / M, cz / M + (front ? 0.004 : -0.004));
+    for (let k = 0; k < M; k++) { const a = j * M + k, b = j * M + ri(k + 1); if (front) idxP.push(ci, a, b); else idxP.push(ci, b, a); } };
+  capAt(0, true); capAt(nS - 1, false);
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex([...idxP, ...idxG, ...idxT]); bg.computeVertexNormals();
+  const NA = bg.attributes.normal.array;
+  // liste non indicizzate: p posizioni, n normali, c colori, m tipo (1 vernice, 0 dettaglio, 2 faro, 3 fanale, 4/5 lampeggiante sx/dx)
+  const L = { p: [], n: [], c: [], m: [] };
+  const emit = (idx, hex, pm) => { const c = lin(hex); for (const i of idx) { L.p.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); L.n.push(NA[i * 3], NA[i * 3 + 1], NA[i * 3 + 2]); L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
+  emit(idxP, '#ffffff', 1); emit(idxG, '#141a21', 0); emit(idxT, '#08090b', 0);
+  const addGeo = (g, hex, pm = 0) => { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
+    for (let i = 0; i < p.length; i++) { L.p.push(p[i]); L.n.push(n[i]); } for (let i = 0; i < p.length / 3; i++) { L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
+  // decalcomanie proiettate sulla scocca
+  const body = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); body.updateMatrixWorld(true);
+  const RC = new THREE.Raycaster(); const DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0], t: [0, -1, 0] };
+  const hitP = (dir, u, v) => { const dd = DIRS[dir], o = dir === 'f' ? [u, v, F + 2] : dir === 'r' ? [u, v, R - 2] : dir === 'L' ? [4, v, u] : dir === 'R' ? [-4, v, u] : [u, 6, v];
+    RC.set(new THREE.Vector3(...o), new THREE.Vector3(...dd)); const h = RC.intersectObject(body, false)[0]; return h ? h.point : null; };
+  const decal = (f, nu, nv, dir, hex, off = 0.008, pm = 0) => {
+    const dd = DIRS[dir]; let last = null; const grid = [];
+    for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
+      const [u, v] = f(i / nu, j / nv); let p = hitP(dir, u, v);
+      if (!p) p = last ? (dir === 'f' || dir === 'r' ? new THREE.Vector3(u, v, last.z) : dir === 't' ? new THREE.Vector3(u, last.y, v) : new THREE.Vector3(last.x, v, u)) : null;
+      if (!p) return; last = p; grid.push(new THREE.Vector3(p.x - dd[0] * off, p.y - dd[1] * off, p.z - dd[2] * off));
+    }
+    const out = new THREE.Vector3(-dd[0], -dd[1], -dd[2]), c = lin(hex);
+    const tri2 = (A, B, C, n) => { n.normalize(); for (const V of [A, B, C]) { L.p.push(V.x, V.y, V.z); L.n.push(n.x, n.y, n.z); L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
+    const tri = (a, b, cc) => { const A = grid[a], B = grid[b], C = grid[cc]; const n = B.clone().sub(A).cross(C.clone().sub(A)); if (n.lengthSq() < 1e-12) return; if (n.dot(out) < 0) return tri2(A, C, B, n.negate()); tri2(A, B, C, n); };
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + 1, cc = a + nv + 1, e = cc + 1; tri(a, cc, b); tri(b, cc, e); }
+  };
+  const quad = (A, B, C, D) => (u, v) => { const x0 = A[0] + (B[0] - A[0]) * u, y0 = A[1] + (B[1] - A[1]) * u, x1 = D[0] + (C[0] - D[0]) * u, y1 = D[1] + (C[1] - D[1]) * u; return [x0 + (x1 - x0) * v, y0 + (y1 - y0) * v]; };
+  const rect = (x0, y0, x1, y1) => quad([x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+  const circ = (cx, cy, r, ry = r) => (u, v) => [cx + Math.cos(v * Math.PI * 2) * r * u, cy + Math.sin(v * Math.PI * 2) * ry * u];
+  const n1 = hi ? 1 : 0;   // suddivisioni extra vicino
+  const W = P.W, hf = P.hh - P.nose * 0.55;   // quota dei fari (sotto il bordo del cofano)
+  const tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);   // quota dei fanali
+  const LENS = '#c7ced6', BULB = '#fffbe8', TAIL = '#8e0f16', TAILB = '#d8262e';
+  for (const sx of [1, -1]) {
+    const X = (x) => x * sx, S = sx > 0 ? 'L' : 'R';
+    // fari (la parte luminosa è di tipo 2: si accende di notte)
+    if (P.hl === 'round') { decal(circ(X(W * 0.64), hf - 0.05, 0.1), 1 + n1, 6 + n1 * 8, 'f', LENS, 0.008, 2); if (hi) decal(circ(X(W * 0.64), hf - 0.05, 0.05), 1, 12, 'f', BULB, 0.012, 2); }
+    else if (P.hl === 'oval') { decal(circ(X(W * 0.6), hf - 0.04, 0.13, 0.085), 1 + n1, 6 + n1 * 8, 'f', LENS, 0.008, 2); if (hi) decal(circ(X(W * 0.6), hf - 0.04, 0.06, 0.045), 1, 12, 'f', BULB, 0.012, 2); }
+    else if (P.hl === 'square') { decal(rect(X(W * 0.5), hf - 0.15, X(W * 0.9), hf - 0.01), 2 + n1 * 2, 1 + n1, 'f', LENS, 0.008, 2); if (hi) decal(circ(X(W * 0.7), hf - 0.08, 0.045), 1, 10, 'f', BULB, 0.012, 2); }
+    else { const th = P.hl === 'slim' ? 0.075 : 0.12;
+      decal(quad([X(W * 0.36), hf - th], [X(W * 0.93), hf - th * 0.6], [X(W * 0.93), hf + 0.02], [X(W * 0.38), hf + 0.005]), 3 + n1 * 5, 1 + n1, 'f', '#b9c2cc', 0.008, 2);
+      if (hi) { decal(rect(X(W * 0.42), hf - th + 0.012, X(W * 0.86), hf - th + 0.024), 6, 1, 'f', '#f4f8ff', 0.012, 2); decal(circ(X(W * 0.62), hf - th * 0.45, th * 0.32), 1, 10, 'f', BULB, 0.012, 2); } }
+    // fanali (tipo 3: si accendono in frenata e di notte)
+    if (P.st === 'round') { decal(circ(X(W * 0.66), tt - 0.06, 0.085, 0.075), 1 + n1, 6 + n1 * 6, 'r', TAIL, 0.008, 3); if (hi) decal(circ(X(W * 0.66), tt - 0.06, 0.045, 0.04), 1, 10, 'r', TAILB, 0.012, 3); }
+    else if (P.st === 'vert') { decal(rect(X(W * 0.66), tt - 0.3, X(W * 0.86), tt + 0.02), 1 + n1, 2 + n1 * 3, 'r', TAIL, 0.008, 3); if (hi) decal(rect(X(W * 0.69), tt - 0.12, X(W * 0.83), tt - 0.02), 1, 2, 'r', TAILB, 0.012, 3); }
+    else { decal(quad([X(W * 0.42), tt - 0.13], [X(W * 0.93), tt - 0.12], [X(W * 0.93), tt + 0.02], [X(W * 0.44), tt]), 2 + n1 * 5, 1 + n1, 'r', TAIL, 0.008, 3); if (hi) decal(rect(X(W * 0.5), tt - 0.06, X(W * 0.9), tt - 0.045), 6, 1, 'r', TAILB, 0.012, 3); }
+    if (hi) {
+      decal(rect(-P.L / 2 + P.ra + 0.5, P.y0 + 0.07, P.L / 2 - P.fa - 0.5, P.y0 + (P.clad ? 0.2 : 0.13)), 6, 1, S, '#16171a', 0.006);   // sottoporta
+      const d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;
+      const doors = P.bus ? [F - P.dB - 0.15, F - P.dB - 1.0, 0.2, -0.7] : P.van || P.bed ? [d1, bz] : [d1, bz, Math.min(d3, bz - 0.9)];
+      for (const z of doors) decal(rect(z - 0.005, P.y0 + 0.12, z + 0.005, P.hb - 0.01), 1, 6, S, '#050506', 0.005);   // portiere
+      if (!P.bus) decal(rect(bz + 0.18, P.hb - 0.09, bz + 0.31, P.hb - 0.065), 1, 1, S, '#c9ced4', 0.008);   // maniglie
+      if (!P.van && !P.bed) decal(rect(bz - 0.75, P.hb - 0.085, bz - 0.62, P.hb - 0.06), 1, 1, S, '#c9ced4', 0.008);
+      if (P.clad) for (const za of [AXF, AXR]) decal((u, v) => { const a = Math.PI * (0.05 + 0.9 * v); const r = RA + 0.02 + 0.05 * u; return [za + Math.cos(a) * r, WR + Math.sin(a) * r]; }, 1, 8, S, '#1b1c1f', 0.006);
+      addGeo(new THREE.SphereGeometry(0.07, 8, 6).scale(1.3, 0.8, 0.6).translate(sx * (W * 0.92 + 0.05), Math.max(cowl(P), P.hb) + 0.07, F - P.dA - 0.16), '#ffffff', 1);   // specchietto in tinta
+    }
+    if (P.stripe) decal(rect(R + 0.5, P.hb - 0.3, F - 0.6, P.hb - 0.12), hi ? 10 : 4, hi ? 3 : 1, S, P.stripe, 0.007);   // fascia della livrea
+  }
+  if (P.stripe2) for (const x of [-0.17, 0.17]) decal(rect(x - 0.09, F - P.dA + 0.02, x + 0.09, F - 0.12), 1, hi ? 6 : 3, 't', P.stripe2, 0.007);   // due bande sul cofano
+  // griglia, presa d'aria, paraurti, targhe
+  decal(rect(-W * 0.3, hf - 0.12, W * 0.3, hf - 0.01), 2 + n1 * 2, 1, 'f', '#15171a', 0.008);
+  if (P.box) { decal(rect(-W * 0.97, P.y0 + 0.2, W * 0.97, P.y0 + 0.36), 4 + n1 * 4, 1, 'f', '#1a1b1e', 0.01); decal(rect(-W * 0.97, P.y0 + 0.2, W * 0.97, P.y0 + 0.36), 4 + n1 * 4, 1, 'r', '#1a1b1e', 0.01); }
+  else decal(quad([-W * 0.55, P.y0 + 0.12], [W * 0.55, P.y0 + 0.12], [W * 0.5, P.y0 + 0.26], [-W * 0.5, P.y0 + 0.26]), 3 + n1 * 4, 1, 'f', '#121315', 0.007);
+  if (hi) {
+    const yf = P.y0 + (P.box ? 0.4 : 0.29);
+    decal(rect(-0.275, yf - 0.014, 0.275, yf + 0.119), 3, 1, 'f', '#1a1b1e', 0.011);
+    decal(rect(-0.26, yf, 0.26, yf + 0.105), 3, 1, 'f', '#efefec', 0.014);
+    decal(rect(-0.26, yf, -0.215, yf + 0.105), 1, 1, 'f', '#1f4aa8', 0.017); decal(rect(0.215, yf, 0.26, yf + 0.105), 1, 1, 'f', '#1f4aa8', 0.017);
+    const yp = Math.max(P.y0 + 0.5, Math.min(tt - 0.2, P.y0 + 0.62));
+    decal(rect(-0.275, yp - 0.119, 0.275, yp + 0.014), 3, 1, 'r', '#1a1b1e', 0.011);
+    decal(rect(-0.26, yp - 0.105, 0.26, yp), 3, 1, 'r', '#efefec', 0.014);
+    decal(rect(-0.26, yp - 0.105, -0.215, yp), 1, 1, 'r', '#1f4aa8', 0.017); decal(rect(0.215, yp - 0.105, 0.26, yp), 1, 1, 'r', '#1f4aa8', 0.017);
+    if (!P.box) decal(quad([-W * 0.75, P.y0 + 0.1], [W * 0.75, P.y0 + 0.1], [W * 0.7, P.y0 + 0.2], [-W * 0.7, P.y0 + 0.2]), 6, 1, 'r', '#121315', 0.007);   // paraurti
+    if (P.rails) for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.035, 0.035, P.L - P.dB - P.eC - 0.1).translate(sx * W * 0.6, P.hr + 0.03, F - (P.dB + P.L - P.eC) / 2), '#2a2c30');
+  }
+  // accessori: alettoni, lampeggianti, insegna del taxi, ruota di scorta, cassone chiuso, scala
+  const roofMid = F - (P.dB + P.L - P.eC) / 2;
+  if (P.spoiler === 'roof') addGeo(new THREE.BoxGeometry(W * 1.2, 0.035, 0.24).rotateX(-0.12).translate(0, P.hr + 0.005, R + P.eC - 0.06), '#ffffff', 1);
+  if (P.spoiler === 'lip') addGeo(new THREE.BoxGeometry(W * 1.7, 0.05, 0.16).rotateX(-0.3).translate(0, P.yD + 0.04, R + 0.12), '#ffffff', 1);
+  if (P.spoiler === 'wing') { addGeo(new THREE.BoxGeometry(W * 1.86, 0.035, 0.3).rotateX(-0.1).translate(0, P.yD + 0.26, R + 0.24), '#101113'); for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.04, 0.26, 0.16).translate(sx * W * 0.62, P.yD + 0.13, R + 0.26), '#101113'); }
+  if (P.bar) { for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(W * 0.52, 0.1, 0.2).translate(sx * W * 0.3, P.hr + 0.075, roofMid + (P.van ? (P.L - P.dB - P.eC) * 0.4 : 0.1)), '#2a59d8', sx > 0 ? 4 : 5);
+    addGeo(new THREE.BoxGeometry(W * 0.12, 0.08, 0.2).translate(0, P.hr + 0.065, roofMid + (P.van ? (P.L - P.dB - P.eC) * 0.4 : 0.1)), '#d9dde2'); }
+  if (P.sign) addGeo(new THREE.BoxGeometry(0.46, 0.13, 0.16).translate(0, P.hr + 0.085, roofMid + 0.1), P.sign, 2);
+  if (P.spare) { addGeo(new THREE.CylinderGeometry(WR * 0.92, WR * 0.92, 0.2, hi ? 12 : 7).rotateX(Math.PI / 2).translate(0.12, P.hb - 0.08, R - 0.1), '#151515'); if (hi) addGeo(new THREE.CylinderGeometry(WR * 0.5, WR * 0.5, 0.04, 10).rotateX(Math.PI / 2).translate(0.12, P.hb - 0.08, R - 0.21), '#8a8e94'); }
+  if (P.cargo) { const z0 = R + 0.06, z1 = R + P.eD - 0.1, yb = P.yD - 0.02;
+    addGeo(new THREE.BoxGeometry(W * 2.06, P.cargo - yb, z1 - z0).translate(0, (P.cargo + yb) / 2, (z0 + z1) / 2), P.cargoCol || '#e4e4de');
+    if (hi) for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.02, 0.05, z1 - z0).translate(sx * W * 1.035, yb + 0.03, (z0 + z1) / 2), '#2a2c30');
+    if (P.ladder) { for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.06, 0.06, z1 - z0 + 0.5).translate(sx * 0.26, P.cargo + 0.12, (z0 + z1) / 2 + 0.2), '#c9ced4'); if (hi) for (let q = 0; q < 9; q++) addGeo(new THREE.BoxGeometry(0.5, 0.035, 0.04).translate(0, P.cargo + 0.12, z0 + 0.2 + q * (z1 - z0) / 9), '#c9ced4'); }
+  }
+  // ruote: gomma, cerchio a 5 razze o coppa (vicino), solo la gomma da lontano
+  if (wheels) for (const [x, z] of [[1, AXF], [-1, AXF], [1, AXR], [-1, AXR]]) {
+    const g = wheelGeo(P, hi, x); const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, X = x * (P.W - 0.13);
+    for (let i = 0; i < p.length; i += 3) { L.p.push(p[i] + X, p[i + 1] + WR, p[i + 2] + z); L.n.push(n[i], n[i + 1], n[i + 2]); L.c.push(c[i], c[i + 1], c[i + 2]); L.m.push(0); }
+  }
+  // fondo scuro
+  if (hi) addGeo(new THREE.BoxGeometry(P.W * 1.3, 0.12, P.L - 0.7).translate(0, P.y0 + 0.08, 0), '#0c0c0c');
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere();
+  bg.dispose(); body.material.dispose();
+  return g;
+}
+// una ruota centrata nell'origine (asse x), lato esterno verso x = side
+const WHEELS = new Map();
+function wheelGeo(P, hi, side) {
+  const key = P.wr + '|' + (hi ? 1 : 0) + '|' + side + '|' + (P.cap ? 1 : 0); let g = WHEELS.get(key); if (g) return g;
+  const WR = P.wr, parts = [], add = (q, hex) => { const nq = q.index ? q.toNonIndexed() : q; nq.computeVertexNormals(); const c = lin(hex), n = nq.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } nq.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(nq); };
+  add(new THREE.CylinderGeometry(WR, WR, 0.2, hi ? 12 : 6).rotateZ(Math.PI / 2), '#151515');
+  if (hi) {
+    if (P.cap) add(new THREE.CylinderGeometry(WR * 0.62, WR * 0.66, 0.025, 12).rotateZ(Math.PI / 2).translate(side * 0.1, 0, 0), '#9a9fa5');
+    else { add(new THREE.CylinderGeometry(WR * 0.66, WR * 0.66, 0.02, 12).rotateZ(Math.PI / 2).translate(side * 0.095, 0, 0), '#3a3d42');
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(new THREE.BoxGeometry(0.02, WR * 0.6, 0.06).translate(0, WR * 0.3, 0).rotateX(a).translate(side * 0.105, 0, 0), '#b9bec4'); } }
+  }
+  let np = 0; for (const q of parts) np += q.attributes.position.count;
+  const p = new Float32Array(np * 3), n = new Float32Array(np * 3), c = new Float32Array(np * 3); let o = 0;
+  for (const q of parts) { p.set(q.attributes.position.array, o); n.set(q.attributes.normal.array, o); c.set(q.attributes.color.array, o); o += q.attributes.position.count * 3; }
+  g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  g.setAttribute('pm', new THREE.BufferAttribute(new Float32Array(np), 1));
+  WHEELS.set(key, g); return g;
+}
+
+// ---- geometrie pronte. Vicino ogni veicolo ha il suo modello; da lontano quelli della stessa forma ne condividono uno.
+const HI = new Map(), LO = new Map();
+export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: carModelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; HI.set(i, g); } return g; }
+export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: carModelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
+export const loKey = (i) => vehLo(i).key;
+
+// ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
+export function driveModel(i, colorHex) {
+  const v = VEHICLES[i], P = v.P, mat = carMaterial();
+  mat.userData.u.uPaint.value.setHex(colorHex).convertSRGBToLinear();
+  let geo = driveModel.cache.get(i); if (!geo) { geo = carModelGeo(P, true, false); driveModel.cache.set(i, geo); }
+  const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, mat); bodyM.castShadow = true; group.add(bodyM);
+  const wheels = [], F = P.L / 2;
+  for (const [x, z, front] of [[1, F - P.fa, true], [-1, F - P.fa, true], [1, -F + P.ra, false], [-1, -F + P.ra, false]]) {
+    const steer = new THREE.Group(), spin = new THREE.Mesh(wheelGeo(P, true, x), mat); spin.castShadow = true;
+    steer.position.set(x * (P.W - 0.13), P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
+  }
+  return { group, wheels, mat, u: mat.userData.u, veh: i };
+}
+driveModel.cache = new Map();

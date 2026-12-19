@@ -2,27 +2,31 @@
 // (in media una ogni 25-30 m di strada), tenendo la destra, rallentando dietro ad altre auto o al giocatore.
 // Se le urti volano via come le auto in sosta e poi spariscono; nuove auto compaiono lontano, fuori vista.
 import * as THREE from 'three';
-import { parkedCarGeos } from './models.js?v=gt26';
+import { VEHICLES, vehHi, trafficVehicle, vehicleColor } from './vehicles.js?v=gt27';
 
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
 const CAP = 40;                 // auto al massimo
+const PER = 14;                 // al massimo per tipo di veicolo
 const R_SPAWN0 = 70, R_SPAWN1 = 210, R_DROP = 260;
 const SPACING = 27;             // metri di strada per auto (in media)
 
 export class Traffic {
   constructor(scene, world) {
     this.world = world; this.cars = []; this.pieces = []; this.ends = new Map(); this.tileKey = ''; this.idxT = 0; this.spawnT = 0;
-    const geos = parkedCarGeos();
-    this.shapes = geos.map((parts, k) => {
-      const meshes = parts.map(({ geo, colored, mat }) => {
-        const m = new THREE.InstancedMesh(geo, mat, CAP);
-        m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        if (colored) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3);
-        scene.add(m); return { m, colored };
-      });
-      return { meshes, free: Array.from({ length: CAP }, (_, i) => CAP - 1 - i), L: parts.L, W: parts.W };
-    });
+    this.scene = scene; this.shapes = []; this.made = [];   // un gruppo di istanze per veicolo del catalogo, creato quando serve
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
+  }
+
+  shape(k) {
+    let sh = this.shapes[k]; if (sh) return sh;
+    const meshes = vehHi(k).map(({ geo, colored, mat }) => {
+      const m = new THREE.InstancedMesh(geo, mat, PER);
+      m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (colored) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 3), 3);
+      this.scene.add(m); return { m, colored };
+    });
+    sh = this.shapes[k] = { meshes, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), L: VEHICLES[k].L, W: VEHICLES[k].W };
+    this.made.push(sh); return sh;
   }
 
   // pezzi di strada dei riquadri caricati, con indice degli estremi per passare da un pezzo all'altro
@@ -63,10 +67,10 @@ export class Traffic {
       if (d < (anywhere ? 25 : R_SPAWN0) || d > R_SPAWN1) continue;
       if (!anywhere && d < 120 && ((x - px) * fx + (z - pz) * fz) / d > 0.3) continue;   // non comparire sotto gli occhi
       if (this.cars.some(c => Math.hypot(c.x - x, c.z - z) < 14)) continue;
-      const k = Math.random() < 0.06 ? 7 : Math.floor(Math.random() * 7), sh = this.shapes[k];   // il furgone più raro if (!sh.free.length) continue;
+      const k = trafficVehicle(Math.random(), pc.rank < 7 || pc.hw < 3), sh = this.shape(k); if (!sh.free.length) continue;
       const dir = pc.oneway ? 1 : (Math.random() < 0.5 ? 1 : -1);
       const vmax = pc.rank >= 9 ? 22 + Math.random() * 6 : pc.rank >= 7 ? 12 + Math.random() * 4 : 8 + Math.random() * 4;
-      const c = { k, slot: sh.free.pop(), pc, s, dir, v: vmax * 0.8, vmax, x, z, y: this.world.surfaceAt(x, z), yaw: 0, fly: null, dead: false, col: COLORS[Math.floor(Math.random() * COLORS.length)], L: sh.L, W: sh.W };
+      const c = { k, slot: sh.free.pop(), pc, s, dir, v: vmax * 0.8, vmax, x, z, y: this.world.surfaceAt(x, z), yaw: 0, fly: null, dead: false, col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)), L: sh.L, W: sh.W };
       this.cars.push(c); this.paint(c); return;
     }
   }
@@ -139,6 +143,7 @@ export class Traffic {
       let gap = 1e9;
       const look = (ox, oz, len, sm = 2.6) => { const ax = ox - c.x, az = oz - c.z, along = ax * hx + az * hz, side = Math.abs(ax * -hz + az * hx); if (along > 0 && along < 30 && side < sm) gap = Math.min(gap, along - len); };
       for (const o of this.cars) if (o !== c && !o.dead && !o.fly) look(o.x, o.z, (o.L + c.L) / 2);
+      if (this.obst) for (const o of this.obst) look(o.x, o.z, (o.L + c.L) / 2);
       if (active) { if (walker) { look(px, pz, (0.9 + c.L) / 2, 1.5); look(pc0.x, pc0.z, (4.2 + c.L) / 2); } else look(px, pz, (4.2 + c.L) / 2); }
       const vt = gap < 3 ? 0 : gap < 16 ? c.vmax * (gap - 3) / 13 : c.vmax;
       c.v += Math.max(-7 * dt, Math.min(2.2 * dt, vt - c.v)); if (c.v < 0) c.v = 0;
@@ -166,15 +171,15 @@ export class Traffic {
     // pulizia e matrici
     for (const c of this.cars) if (c.dead) this.shapes[c.k].free.push(c.slot);
     this.cars = this.cars.filter(c => !c.dead);
-    for (const sh of this.shapes) for (const o of sh.meshes) o.m.count = 0;
+    for (const sh of this.made) for (const o of sh.meshes) o.m.count = 0;
     const counts = this.shapes.map(() => 0);
     for (const c of this.cars) {
       if (c.fly) this._q.copy(c.fly.q); else { this._e.set(0, c.yaw, 0); this._q.setFromEuler(this._e); }
       this._m.compose(this._p.set(c.x, c.y, c.z), this._q, this._s);
       for (const o of this.shapes[c.k].meshes) { o.m.setMatrixAt(c.slot, this._m); o.m.count = Math.max(o.m.count, c.slot + 1); }
     }
-    for (const sh of this.shapes) for (const o of sh.meshes) { o.m.instanceMatrix.needsUpdate = true; o.m.visible = o.m.count > 0; }
+    for (const sh of this.made) for (const o of sh.meshes) { o.m.instanceMatrix.needsUpdate = true; o.m.visible = o.m.count > 0; }
     // slot liberi in mezzo: matrice a zero (invisibili)
-    for (const sh of this.shapes) for (const slot of sh.free) for (const o of sh.meshes) if (slot < o.m.count) { o.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0)); }
+    for (const sh of this.made) for (const slot of sh.free) for (const o of sh.meshes) if (slot < o.m.count) { o.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0)); }
   }
 }

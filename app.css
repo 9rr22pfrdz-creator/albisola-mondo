@@ -135,3 +135,11 @@ body.touch.foot #gauge{display:none}
 #rItems .ri span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rItems .ri small{opacity:.6;margin-left:6px;font-size:11px}
 #radio #rItems button.star{width:30px;height:28px;font-size:15px;border:0;background:none;color:#f2c230}
+
+/* veicoli: clacson (solo col tocco, alla guida) e tasto per salire acceso quando c'è un veicolo a portata */
+#bHorn{display:none;position:fixed;left:calc(43% + 4px);width:7%;min-width:54px;height:40px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:6;border-radius:12px;border:1.5px solid rgba(255,255,255,.35);background:rgba(12,20,28,.25);color:#fff;font-size:18px;touch-action:none}
+#bHorn.on{background:rgba(255,255,255,.35)}
+body.touch #bHorn{display:block}
+body.foot #bHorn{display:none}
+body.tilt #bHorn{left:calc(50% - 32px);width:64px}
+#topbtns #bFoot.can{background:rgba(40,130,235,.8);border-color:#fff}

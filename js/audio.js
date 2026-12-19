@@ -92,11 +92,22 @@ export class CarAudio {
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.25);
     if (up && this.boost > 0.5) { for (let i = 0; i < 2; i++) setTimeout(() => this.pop(0.6), 30 + i * 60); }
   }
-  horn(on) {
+  // sirena bitonale: kind 1 polizia, 2 ambulanza, 3 pompieri (0 spenta)
+  siren(kind) {
+    const c = this.ctx; if (!c) return;
+    if (this.sirO) { const [a, l, g] = this.sirO; a.stop(); l.stop(); g.disconnect(); this.sirO = null; }
+    if (!kind) return;
+    const [f0, f1, rate] = kind === 1 ? [466, 622, 1.9] : kind === 2 ? [392, 660, 1.15] : [370, 494, 0.8];
+    const g = c.createGain(); g.gain.value = 0.2; g.connect(this.master);
+    const a = c.createOscillator(); a.type = 'square'; a.frequency.value = (f0 + f1) / 2;
+    const l = c.createOscillator(); l.type = 'square'; l.frequency.value = rate; const lg = c.createGain(); lg.gain.value = (f1 - f0) / 2; l.connect(lg); lg.connect(a.frequency);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; a.connect(f); f.connect(g); a.start(); l.start(); this.sirO = [a, l, g];
+  }
+  horn(on, pitch = 1) {
     const c = this.ctx; if (!c) return;
     if (on && !this.hornO) {
       const g = c.createGain(); g.gain.value = 0.25; g.connect(this.master);
-      const a = c.createOscillator(), b = c.createOscillator(); a.type = b.type = 'square'; a.frequency.value = 415; b.frequency.value = 523;
+      const a = c.createOscillator(), b = c.createOscillator(); a.type = b.type = 'square'; a.frequency.value = 415 * pitch; b.frequency.value = 523 * pitch;
       const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; a.connect(f); b.connect(f); f.connect(g); a.start(); b.start(); this.hornO = [a, b, g];
     } else if (!on && this.hornO) { const [a, b, g] = this.hornO; a.stop(); b.stop(); g.disconnect(); this.hornO = null; }
   }

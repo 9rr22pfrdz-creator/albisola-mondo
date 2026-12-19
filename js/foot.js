@@ -2,7 +2,7 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt26';
+import { polyPush } from './car.js?v=gt27';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -30,7 +30,7 @@ export class Walker {
           if (c.y0 !== undefined && c.y0 > y + 2.0) continue;            // corpo sospeso: portico, passaggio, palazzo sopra una galleria
           const r = polyPush(nx, nz, R, c.r); if (r) { nx += r[0] * r[2]; nz += r[1] * r[2]; }
         } else if (c.c) {
-          if (c.b && c.b.dead) continue;
+          if (c.veh || (c.b && c.b.dead)) continue;   // i veicoli lasciati in giro sono già tra gli ingombri (boxes)
           if (c.y1 !== undefined && c.y1 < y + 0.3) continue;            // pilone sotto l'impalcato su cui cammino
           if (c.y0 === undefined) c.y0 = this.w.groundAt(c.c[0], c.c[1]);
           if (c.y0 > y + 2.5 || (c.b && y > c.y0 + 1.6)) continue;

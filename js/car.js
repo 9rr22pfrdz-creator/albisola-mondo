@@ -17,7 +17,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Car {
   constructor(world, spec = CAR_SPEC) {
-    this.w = world; this.S = spec;
+    this.w = world; this.setSpec(spec);
     this.x = 0; this.z = 0; this.y = 0; this.vy = 0; this.yaw = 0;
     this.u = 0; this.v = 0; this.r = 0;            // velocità longitudinale, laterale (m/s), imbardata (rad/s)
     this.rpm = spec.idle; this.gear = 1; this.shiftT = 0; this.auto = true; this.clutch = 1;
@@ -25,6 +25,14 @@ export class Car {
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
     this.impact = 0; this.events = []; this.assist = true; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
+  }
+  // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
+  setSpec(spec) {
+    this.S = spec; this.rk = spec.redline / 7200; this.tq = spec.tq || 1;
+    const L = spec.L || 4.45, W = spec.W || 1.86, rad = Math.min(1.3, W / 2 + 0.02), n = Math.max(3, Math.ceil(L / 1.7)), e = Math.max(0.4, L / 2 - rad + 0.14);
+    this.circles = []; for (let i = 0; i < n; i++) this.circles.push([e - 2 * e * i / (n - 1), i === 0 || i === n - 1 ? rad - 0.01 : rad + 0.02]);
+    this.reach = L / 2 + 1.4; this.pw = Math.max(1.0, (spec.a + spec.b) / 2); this.ps = Math.max(0.6, W / 2 - 0.13);
+    if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
   place(x, z, yaw) {
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0;
@@ -76,19 +84,19 @@ export class Car {
     const wheelW = this.u / S.r;                      // rad/s ruote
     let engW = Math.abs(wheelW * ratio) * 60 / (2 * Math.PI);
     // frizione in partenza: il motore sale di giri anche da fermo
-    const launch = S.idle + thr * 3200;
+    const rk = this.rk, launch = S.idle + thr * 3200 * rk;
     if (this.gear !== 0 && engW < launch && thr > 0.05) { this.clutch = clamp(engW / launch, 0.25, 1); engW = Math.max(engW, launch * (1 - this.clutch) + engW * this.clutch); }
     else this.clutch = 1;
     engW = Math.max(S.idle, engW);
-    if (this.gear === 0 || this.shiftT > 0) engW = this.rpm + ((S.idle + thr * 6000) - this.rpm) * Math.min(1, dt * 6);
+    if (this.gear === 0 || this.shiftT > 0) engW = this.rpm + ((S.idle + thr * 6000 * rk) - this.rpm) * Math.min(1, dt * 6);
     this.rpm += (engW - this.rpm) * Math.min(1, dt * 25);
     let limiter = false;
     if (this.rpm > S.redline) { limiter = true; this.limiterT += dt; } else this.limiterT = 0;
-    let Te = thr * torque(this.rpm);
+    let Te = thr * torque(this.rpm / rk) * this.tq;
     if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
     if (this.rpm > S.limiter) Te = 0;
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
-    Te -= (1 - thr) * (12 + this.rpm * 0.0075);       // freno motore
+    Te -= (1 - thr) * (12 + this.rpm / rk * 0.0075) * Math.max(0.45, this.tq);       // freno motore
     let Fdrive = 0;
     if (this.assist && Math.abs(this.u) > 1) { const beta = Math.abs(Math.atan2(this.v, Math.abs(this.u))); Te *= clamp(1 - (beta - 0.12) * 4, 0.25, 1); }
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
@@ -101,24 +109,25 @@ export class Car {
       const N = S.gears.length, rpmAt = (g) => Math.abs(wheelW * this.ratio(g)) * 60 / (2 * Math.PI);
       this.shiftCool = Math.max(0, (this.shiftCool || 0) - dt);
       if (thr > 0.12) {
-        const minR = 1500 + 3300 * thr, up = 4300 + 2500 * thr, top = 6700;
+        const minR = (1500 + 3300 * thr) * rk, up = (4300 + 2500 * thr) * rk, top = 6700 * rk;
         let best = 0;
         for (let g = 1; g <= N; g++) { const r = rpmAt(g); if (r <= top && r >= minR) best = g; }
         if (!best) { best = N; for (let g = 1; g <= N; g++) if (rpmAt(g) <= top) { best = g; break; } }   // nessuna in coppia: la più bassa sotto il limitatore
         if (best < this.gear && this.rpm < minR) this.shiftTo(best);
-        else if (this.rpm > up && this.gear < N && (this.shiftCool <= 0 || this.rpm > 7000)) this.shift(1);
+        else if (this.rpm > up && this.gear < N && (this.shiftCool <= 0 || this.rpm > 7000 * rk)) this.shift(1);
       } else if (this.gear > 1) {
-        const lim = brk > 0.15 ? 2700 : 1700;   // in frenata scala prima (punta-tacco), in rilascio lascia scorrere
-        if (this.rpm < lim && rpmAt(this.gear - 1) < 5600) this.shift(-1);
+        const lim = (brk > 0.15 ? 2700 : 1700) * rk;   // in frenata scala prima (punta-tacco), in rilascio lascia scorrere
+        if (this.rpm < lim && rpmAt(this.gear - 1) < 5600 * rk) this.shift(-1);
       }
     }
     // --- pendenza e contatto col suolo (4 ruote)
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;   // avanti, destra
     const yRef = this.y;
-    const hF = w.surfaceAt(this.x + fx * 1.3, this.z + fz * 1.3, yRef), hB = w.surfaceAt(this.x - fx * 1.3, this.z - fz * 1.3, yRef);
-    const hR = w.surfaceAt(this.x + rx * 0.8, this.z + rz * 0.8, yRef), hL = w.surfaceAt(this.x - rx * 0.8, this.z - rz * 0.8, yRef);
+    const pw = this.pw, ps = this.ps;
+    const hF = w.surfaceAt(this.x + fx * pw, this.z + fz * pw, yRef), hB = w.surfaceAt(this.x - fx * pw, this.z - fz * pw, yRef);
+    const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef);
     const ground = (hF + hB + hR + hL) / 4;
-    const pitch = Math.atan2(hF - hB, 2.6), roll = Math.atan2(hR - hL, 1.6);
+    const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
     // --- carichi e forze pneumatici
     const L = S.a + S.b;
     const ax = this.lastAx || 0;
@@ -216,8 +225,8 @@ export class Car {
   // urti: auto = 3 cerchi lungo l'asse
   collide() {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    const circles = [[1.45, 0.92], [0, 0.95], [-1.45, 0.92]];
-    const near = this.w.nearColliders(this.x, this.z, 3.5);
+    const circles = this.circles;
+    const near = this.w.nearColliders(this.x, this.z, this.reach);
     let hit = 0;
     for (const [o, rad] of circles) {
       let cx = this.x + fx * o, cz = this.z + fz * o;
@@ -238,7 +247,7 @@ export class Car {
             const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw);
             const vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
             this.w.smash(c.b, vx, vz, cx, cz);
-            const k = 1 - c.b.mass; this.u *= k; this.v *= k;
+            const k = 1 - c.b.mass * Math.min(1.6, 1280 / this.S.m); this.u *= k; this.v *= k;
             this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.b.mass });
             continue;
           }

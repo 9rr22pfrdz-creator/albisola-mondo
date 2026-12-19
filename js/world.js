@@ -1,11 +1,12 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt26';
-import { planEdge, ShopBuilder } from './signs.js?v=gt26';
-import { PorticoBuilder } from './portici.js?v=gt26';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt27';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt27';
+import { planEdge, ShopBuilder } from './signs.js?v=gt27';
+import { PorticoBuilder } from './portici.js?v=gt27';
 
-const V = 'gt26';
+const V = 'gt27';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -223,9 +224,9 @@ export class World {
     this.TILE = meta.tile; this.GS = meta.gs; this.CPT = Math.round(meta.tile / meta.gs);
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = []; this.debris = [];
+    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = [];
     this.nearR = opts.nearR || 420;
-    this.tg = treeGeos(); this.pg = propGeos(); this.cg = parkedCarGeos(); this.ug = umbrellaGeos();
+    this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RGBAFormat);
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
@@ -399,16 +400,44 @@ export class World {
     for (const S of t.cars) {
       const cur = new Map();
       for (const c of S.items) if (c._b && c._b.dead && c._b.parts.length) { const [m, i] = c._b.parts[0]; const mm = new THREE.Matrix4(); m.getMatrixAt(i, mm); cur.set(c, mm); }
-      let nh = 0, nl = 0;
+      const nh = new Map(); let nl = 0;
       for (const c of S.items) {
+        if (c._gone) continue;
         const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = c._near ? dd < 62 : dd < 52;
-        const set = near ? S.hi : S.lo, slot = near ? nh++ : nl++;
+        let set, slot;
+        if (near) {
+          set = S.hi.get(c._v);
+          if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
+            const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
+            set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(part.geo, part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
+              if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); S.group.add(m); return m; });
+            S.hi.set(c._v, set);
+          }
+          slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
+        } else { set = S.lo; slot = nl++; }
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(0, c[2], 0); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
-        for (const m of set) { m.setMatrixAt(slot, mm); if (m.instanceColor) { col.setHex(c[3]).convertSRGBToLinear(); m.setColorAt(slot, col); } }
+        for (const m of set) { m.setMatrixAt(slot, mm); col.setHex(c[3]).convertSRGBToLinear(); m.setColorAt(slot, col); }
         if (c._b) c._b.parts = set.map((m) => [m, slot]);
       }
-      for (const [L, n] of [[S.hi, nh], [S.lo, nl]]) for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
+      for (const [v, L] of S.hi) fin(L, nh.get(v) || 0);
+      fin(S.lo, nl);
     }
+  }
+  // auto in sosta entro r da un punto (per salirci): la più vicina non abbattuta, o null
+  parkedNear(x, z, r) {
+    let best = null, bd = r;
+    for (const t of this.tiles.values()) {
+      if (!t.cars || x < t.ox - r || z < t.oz - r || x > t.ox + this.TILE + r || z > t.oz + this.TILE + r) continue;
+      for (const S of t.cars) for (const c of S.items) { if (c._gone || (c._b && c._b.dead)) continue; const dd = Math.hypot(c[0] - x, c[1] - z); if (dd < bd) { bd = dd; best = c; } }
+    }
+    return best;
+  }
+  // toglie un'auto in sosta dal mondo (qualcuno l'ha presa): sparisce il modello e i suoi ingombri
+  takeParked(c) {
+    const t = c._t; c._gone = true; this.taken.add(c._k);
+    if (c._b) { c._b.dead = true; c._b.parts = []; }
+    this.carLod(t, t.carNear ? this._lodP[0] : 1e9, t.carNear ? this._lodP[1] : 1e9);
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
@@ -653,17 +682,21 @@ export class World {
         true, (tr, c) => { const v = 0.85 + (((tr[0] * 3.7 + tr[1] * 1.3) % 1 + 1) % 1) * 0.3; c.setRGB(v, v, v); });
     }
     // auto parcheggiate
-    const byCar = new Map();
-    for (const c of d.cars) {
-      const k = carModelFor(c[4], Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17))); if (!byCar.has(k)) byCar.set(k, []); byCar.get(k).push(c); const fx = Math.sin(c[2]), fz = Math.cos(c[2]);
-      c._b = brk(t, 'fly', 0.16, 0.75, 0); t.coll.push({ c: [c[0] + fx * 1.1, c[1] + fz * 1.1, 0.95], b: c._b }, { c: [c[0] - fx * 1.1, c[1] - fz * 1.1, 0.95], b: c._b });
-    }
-    // due dettagli: modello completo per i riquadri vicini, semplificato per gli altri (si scambiano in update)
+    // ogni auto ha il suo veicolo del catalogo (scelto dalla posizione, secondo la rarità); da lontano i veicoli della
+    // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
+    const byLo = new Map();
+    d.cars.forEach((c, ci) => {
+      if (this.taken.has(t.k + ':' + ci)) return;
+      const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
+      const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
+      const fx = Math.sin(c[2]), fz = Math.cos(c[2]), hl = Math.max(0.55, VEHICLES[v].L / 2 - 1.05);
+      c._b = brk(t, 'fly', 0.16, 0.75, 0); t.coll.push({ c: [c[0] + fx * hl, c[1] + fz * hl, 0.95], b: c._b }, { c: [c[0] - fx * hl, c[1] - fz * hl, 0.95], b: c._b });
+    });
     t.cars = [];
-    for (const [k, items] of byCar) {
+    for (const items of byLo.values()) {
       const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); };
       const cf = (c, cc) => { cc.setHex(c[3]); cc.convertSRGBToLinear(); };
-      t.cars.push({ hi: inst(this.cg[k], items, pl, true, cf), lo: inst(this.cg[k].lo, items, pl, false, cf), items });
+      t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null;
     // arredo
@@ -1324,6 +1357,7 @@ export class World {
         out.push(c);
       }
     }
+    for (const c of this.dyn) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // veicoli lasciati in giro
     return out;
   }
   // via più vicina (nome, asse, larghezza) per HUD e riposizionamento
