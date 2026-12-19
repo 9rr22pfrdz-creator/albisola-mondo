@@ -20,7 +20,7 @@ Savona, Albisola Superiore, Albissola Marina e Celle Ligure da guidare nel brows
 - **Muri e siepi:** tipo e altezza scelti guardando l'ortofoto ai due lati (giardino, aiuola, strada); sul bordo strada muretto con ringhiera; siepi lunghe e strette riconosciute dall'alto. Non bloccano l'auto (solo i palazzi la fermano): passandoci attraverso si sfasciano in pietre o foglie.
 - **Fiumi e rii:** alvei da OpenStreetMap e dal DB Topografico (aree bagnate, mezzerie dei corsi d'acqua a cielo aperto); nei torrenti larghi il letto è scavato e l'acqua scende verso il mare. Mai sopra una carreggiata.
 - **Gallerie e casello:** le gallerie stradali (OSM `tunnel=yes`, quote "in galleria" del DB Topografico) sono tubi guidabili con luci e portali, con il terreno aperto agli imbocchi; il casello di Albisola nasce dai nodi OSM `barrier=toll_booth`.
-- **Strade sempre lisce e libere:** il profilo di ogni strada scarta picchi e buchi delle quote e ha una pendenza massima per tipo di strada; i parapetti dei ponti si interrompono dove c'è un'altra carreggiata.
+- **Strade sempre lisce e libere:** le quote di tutte le strade, dei ponti, delle gallerie e dei sottopassi si calcolano insieme, come una rete (`tools/quote_rete.py`): ogni via segue il rilievo 3D della Regione dove c'è e il DTM dove manca, ma i dati che obbligherebbero a una pendenza o a una gobba irreale vengono scartati (il DTM sbaglia anche di 8 m: rotonda del Priamar), la pendenza ha un massimo per tipo di strada, agli incroci le vie hanno la stessa quota e sotto ponti e ferrovia resta l'altezza libera. La carreggiata è in piano da bordo a bordo (distanza esatta dall'asse, non a scatti di griglia), il terreno vicino segue la strada dove il DTM è sfasato, due carreggiate affiancate a quote diverse si stringono per lasciare posto al muro e dove una via passa sopra un'altra diventa un impalcato. L'asfalto ha il bordo netto: la mappa delle superfici contiene la distanza dal bordo, non la sfumatura. `tools/rough.py` misura i metri di strada con pendenze, gobbe o bordi irreali (dal 10,3 % di gt21 all'1,8 %); i parapetti dei ponti si interrompono dove c'è un'altra carreggiata.
 - **Mappa, radio, auto:** tocca la minimappa per la mappa grande e il teletrasporto; 📻 radio italiane dall'elenco aperto radio-browser.info (in mancanza, i flussi Rai); a piedi il tasto 🚗 fa comparire l'auto dove sei.
 - **Segnala (📍):** mentre giri salvi un punto con una nota; dal menu le copi tutte per mandarle e correggerle.
 - **Indizi dalle foto:** colori dei palazzi, persiane, negozi, portici, parcheggi, alberi e marciapiedi sono stati letti a mano dalle foto dei punti e scritti come testo in `tools/indizi_foto.py`; delle foto si usano solo posizione e direzione. **Nessuna foto né ritaglio di foto è pubblicato**. Le vie senza foto prendono lo stile della stessa via o uno stile ligure di default.
@@ -32,6 +32,7 @@ Progetto personale, non commerciale.
 
 ## Rigenerare i dati
 Servono i dati sorgente in `data-src/` (non inclusi: DTM, CTR, estratti OSM, DB Topografico, ortofoto).
+Librerie Python: `numpy scipy shapely pillow pyproj tifffile opencv-python-headless`.
 ```
 python3 tools/fetch_base.py     # DTM, edifici CTR e OpenStreetMap per tutta l'area (Celle–Savona)
 python3 tools/fetch_dbt.py      # DB Topografico della Regione (strade 3D, ponti, ferrovia, quote)
@@ -39,5 +40,7 @@ python3 tools/fetch_orto.py     # ortofoto 2022 (solo per l'elaborazione, mai pu
 python3 tools/orto_dati.py      # ne ricava chiome, prati e mappa della vernice a terra
 python3 tools/atlas.py
 python3 tools/build_world.py
+# controllo delle strade senza rifare tutto (3 minuti):
+#   GT_DUMP=/tmp/prova GT_STOP=1 python3 tools/build_world.py && python3 tools/rough.py /tmp/prova
 tools/version.sh gt21   # nuova versione per svuotare la cache dei browser
 ```

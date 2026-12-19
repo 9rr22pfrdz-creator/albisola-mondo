@@ -64,23 +64,26 @@ export function makeMaterials(T, atlas, atlasTint) {
       vec3 sp = texture2D(tSplat, vSuv).rgb;
       vec2 w = vWp.xz;
       vec3 base = vColor * (0.82 + 0.36 * texture2D(tGround, w * 0.11).r) * (0.9 + 0.2 * texture2D(tGround, w * 0.013).g);
-      float a = smoothstep(0.3, 0.7, sp.r);
-      float p = smoothstep(0.3, 0.7, sp.g);
-      float gr = smoothstep(0.62, 0.85, sp.b);
-      float di = smoothstep(0.2, 0.38, sp.b) * (1.0 - gr);
+      // asfalto e pavimentazione: distanza con segno dal bordo (0.5 = bordo, 1.2 m per parte). La soglia larga un
+      // pixel dello schermo dà un bordo netto da vicino e pulito da lontano.
+      float fa = clamp(fwidth(sp.r) * 0.75, 0.006, 0.5), fp = clamp(fwidth(sp.g) * 0.75, 0.006, 0.5);
+      float a = smoothstep(0.5 - fa, 0.5 + fa, sp.r);
+      float p = smoothstep(0.5 - fp, 0.5 + fp, sp.g);
+      float gr = smoothstep(0.81, 0.925, sp.b);         // B: 0.5 niente, verso 1 prato, verso 0 sterrato
+      float di = 1.0 - smoothstep(0.06, 0.27, sp.b);
       vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
       vec3 pave = texture2D(tPave, w * 0.42).rgb;
       vec3 grass = vec3(0.34, 0.50, 0.22) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
       vec3 c = base;
       c = mix(c, dirt, di); c = mix(c, grass, gr); c = mix(c, pave, p);
-      float kerb = clamp(sp.g * (1.0 - sp.g) * 4.0, 0.0, 1.0) * (1.0 - a);
+      float kerb = p * (1.0 - smoothstep(0.56, 0.56 + 2.0 * fp, sp.g)) * (1.0 - a);   // cordolo: 15 cm chiari lungo il bordo
       c = mix(c, pave * 1.15, kerb * 0.6);
-      float edge = clamp(sp.r * (1.0 - sp.r) * 4.0, 0.0, 1.0);
-      c = mix(c, asph, a); c *= 1.0 - edge * 0.25;
+      float edge = a * (1.0 - smoothstep(0.5, 0.62 + fa, sp.r));   // sporco lungo il bordo dell'asfalto, 30 cm verso l'interno
+      c = mix(c, asph, a); c *= 1.0 - edge * 0.16;
       diffuseColor.rgb *= c;`);
   };
-  M.terrainBase.customProgramCacheKey = () => 'terrain1';
+  M.terrainBase.customProgramCacheKey = () => 'terrain2';
   // stesso asfalto del terreno (stessa texture e tinta) per impalcati dei ponti; marciapiedi rialzati
   M.deckAsph = new THREE.MeshLambertMaterial({ map: T.asphalt, color: new THREE.Color(0.92, 0.92, 0.92), side: THREE.DoubleSide });
   M.swGrey = new THREE.MeshLambertMaterial({ map: T.pave });
@@ -424,7 +427,7 @@ export class World {
     splat.wrapS = splat.wrapT = THREE.ClampToEdgeWrapping; splat.anisotropy = 4;
     const tmat = M.terrainBase.clone();
     tmat.onBeforeCompile = (sh, r) => { M.terrainBase.onBeforeCompile(sh, r); sh.uniforms.tSplat.value = splat; };
-    tmat.customProgramCacheKey = () => 'terrain1';
+    tmat.customProgramCacheKey = () => 'terrain2';
     t.splat = splat; t.tmat = tmat;
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
 

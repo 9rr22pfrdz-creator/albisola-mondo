@@ -10,7 +10,7 @@ e con il DB Topografico della Regione (quote 3D di strade, ponti e binari). Scri
   data/far.json           terreno lontano (20 m) + volumi semplici degli edifici
   data/world.jpg          mappa colore dell'intera area (terreno lontano + minimappa)
   data/t/<i>_<j>.json     riquadro vicino: altezze 2.5 m, edifici, tetti, strisce, alberi, auto, arredo
-  data/t/<i>_<j>.png      riquadro vicino: mappa superfici (R asfalto, G pavimentazione, B prato)
+  data/t/<i>_<j>.png      riquadro vicino: mappa superfici (R asfalto e G pavimentazione come distanza dal bordo, B prato)
 """
 import json, math, os, sys, glob, hashlib, collections, time
 import numpy as np
@@ -207,7 +207,7 @@ for w, (nds, tg) in WAYS.items():
                 if not (ln_.length > 250 or r_ is None and ln_.length > 80 or r_ is not None and r_[2] == 'galleria'): COVER_T.append((tg.get('name', ''), round(ln_.length), round(cover_, 1)))
                 wdt = DRIVE_W[hw]; ln_n = num(tg.get('lanes'))
                 if ln_n and ln_n >= 2: wdt = max(wdt, ln_n * 3.0)
-                TUNNELS.append(dict(id=w, line=ln_, w=wdt, name=tg.get('tunnel:name') or tg.get('name') or '', hw=hw))
+                TUNNELS.append(dict(id=w, line=ln_, w=wdt, name=tg.get('tunnel:name') or tg.get('name') or '', hw=hw, nodes=nds))
                 continue
             under = True
         base = hw.replace('_link', '') if hw.endswith('_link') else hw
@@ -445,61 +445,172 @@ def road_profile(line, fam, want, maxd=7.0, gmax=0.2):
     y = base + res * np.exp(-dv / 40.0)
     y = ndimage.gaussian_filter1d(y, 1.2, mode='nearest')
     return s, tame(s, y, gmax), float(ok.mean())
-cov = []
-for r in roads:
-    if r['bridge']: continue
-    r['prof'] = road_profile(r['line'], 'road', 'sotto' if r['under'] else 'raso', gmax=GMAX.get(r['hw'], 0.2)); cov.append(r['prof'][2])
-log('quote strade dal DBT: copertura media', round(float(np.mean(cov)) * 100, 1), '%')
+# Strade: quote risolte tutte insieme sulla rete (tools/quote_rete.py). Prima ogni via aveva il suo profilo (rilievo dove
+# c'era, altrimenti DTM) e gli incroci si raccordavano dopo: dove il DTM è sbagliato di metri (rotonda di Corso Mazzini
+# sotto il Priamar: DTM a 10-15 m, strada vera a 6.3 m) nascevano montagne russe. Ora un dato in disaccordo col resto
+# della rete viene scartato, il profilo è liscio anche attraverso i nodi, le rotonde stanno in piano.
 cvr = []
 for rl in rails:   # binari: in Albisola corrono su rilevato (il DTM lo appiattisce) -> quote 3D della Regione
     if rl['bridge']: continue
     rl['prof'] = road_profile(rl['line'], 'rail', 'raso', 6.0, gmax=GMAX['rail']); cvr.append(rl['prof'][2])
 log('quote binari dal DBT: copertura media', round(float(np.mean(cvr or [0])) * 100, 1), '%')
-# incroci: la strada minore si raccorda alla quota della maggiore nel nodo comune (prima: scalini fino a 2-3 m)
-_at = collections.defaultdict(list)
+# impalcati dei ponti ferroviari (servono come tetto alle strade che ci passano sotto)
+_EPR = [(q, float(rl['prof'][1][k])) for rl in rails if not rl['bridge'] and len(rl['prof'][1]) >= 2 for q, k in ((rl['line'].coords[0], 0), (rl['line'].coords[-1], -1))]
+from scipy.spatial import cKDTree
+_EPK = cKDTree(np.array([q for q, _ in _EPR])) if _EPR else None
+for rl in rails:
+    if not rl['bridge']: continue
+    s_, y_, cv_ = road_profile(rl['line'], 'rail', 'ponte', 9.0, gmax=GMAX['rail'])
+    if cv_ >= 0.4: rl['deck'] = (s_, y_); continue
+    if _EPK is None: continue
+    (da_, ka_), (db_, kb_) = _EPK.query(rl['line'].coords[0]), _EPK.query(rl['line'].coords[-1])
+    if da_ < 2.0 and db_ < 2.0: rl['deck'] = (np.array([0.0, rl['line'].length]), np.array([_EPR[ka_][1], _EPR[kb_][1]]))
+import quote_rete
+def _nst(nds, line):
+    ks = [k for k in nds if k in NP]; cs = np.array(line.coords)
+    if len(ks) == len(cs): return list(zip(ks, np.r_[0.0, np.cumsum(np.hypot(*np.diff(cs, axis=0).T))]))
+    return [(k, float(line.project(Point(NP[k])))) for k in ks]
+# Vie collegate. Due vie che si raggiungono in pochi metri di strada sono la stessa superficie: lì non valgono né
+# l'altezza libera né i cavalcavia ricavati né le carreggiate strette. "Collegate" si misura lungo la rete, non solo
+# sul nodo in comune: al ponte dell'Aurelia sul Sansobbia la via che parte 3.5 m prima della testata risultava "sotto il
+# ponte senza nodo comune" e l'altezza libera alzava il ponte di 9 m; al porto di Savona un sottopasso sbuca nella sua
+# via tramite un mozzicone di mezzo metro.
+import heapq
+_G = collections.defaultdict(list)
+for r in roads + TUNNELS:
+    r['nst'] = _nst(r['nodes'], r['line'])
+    for (k0_, s0_), (k1_, s1_) in zip(r['nst'][:-1], r['nst'][1:]):
+        if k0_ != k1_: _G[k0_].append((k1_, abs(s1_ - s0_))); _G[k1_].append((k0_, abs(s1_ - s0_)))
+_nn_cache = {}
+def _netnear(r, R):
+    """nodi raggiungibili entro R metri di strada dai nodi di r: {nodo: distanza}"""
+    key = (r.get('id'), len(r.get('nodes', ())), R)
+    if key in _nn_cache: return _nn_cache[key]
+    dist = {k: 0.0 for k in r.get('nodes', ()) if k in NP}; heap = [(0.0, k) for k in dist]; heapq.heapify(heap)
+    while heap:
+        d_, k = heapq.heappop(heap)
+        if d_ > dist.get(k, 1e9): continue
+        for k2, w_ in _G[k]:
+            nd_ = d_ + w_
+            if nd_ <= R and nd_ < dist.get(k2, 1e9): dist[k2] = nd_; heapq.heappush(heap, (nd_, k2))
+    _nn_cache[key] = dist; return dist
+def _close_st(A, B, R=30.0):
+    """stazioni di A collegate a B entro R metri di rete: [(stazione, raggio che resta)]"""
+    nb = _netnear(B, R)
+    return [(s_, R - nb[k]) for k, s_ in A.get('nst', ()) if k in nb] if nb else []
+_NET = []
+for r in roads + TUNNELS:
+    tun = 'rank' not in r; ln = r['line']; Lr = ln.length
+    hwb = r['hw'].replace('_link', '') if tun else r['hw']
+    kind = 'galleria' if tun else 'ponte' if r['bridge'] else 'sotto' if r['under'] else 'raso'
+    n = max(2, int(Lr / 2.0) + 1); s_ = np.linspace(0, Lr, n)
+    P_ = shapely.line_interpolate_point(ln, s_); xs = shapely.get_x(P_); zs = shapely.get_y(P_)
+    yb = np.full(n, np.nan)
+    if kind != 'galleria':
+        for k in range(n):
+            tx, tz = tangent(ln, s_[k]); r_ = dbt_z(xs[k], zs[k], tx, tz, 'road', kind, 9.0 if kind == 'ponte' else 7.0)
+            if r_ is not None: yb[k] = r_[1]
+    nst = r['nst']
+    _NET.append(dict(ref=r, line=ln, nst=nst, kind=kind, rank=RANK.get(hwb, 3) if tun else r['rank'], gmax=GMAX.get(hwb, 0.2), hwid=r['w'] / 2,
+                     rb=(not tun) and (r['tags'].get('junction') == 'roundabout' or (len(nst) >= 6 and nst[0][0] == nst[-1][0] and Lr < 100)),
+                     closed=len(nst) >= 4 and nst[0][0] == nst[-1][0] and ln.is_closed, s=s_, xs=xs, zs=zs, ydbt=yb, ydtm=sample(Hs6, xs, zs)))
+# Altezza libera: nessuna strada passa a meno di 5.2 m sotto un impalcato stradale (6 m sotto la ferrovia). Vale per ogni
+# via che incrocia in pianta, senza nodo comune, un ponte, e per i sottopassi (tunnel corti, layer < 0) sotto qualsiasi
+# altra via o binario. È un vincolo della rete: la strada scende con le sue pendenze, anche nelle vie collegate.
+# (Prima era una correzione a posteriori misurata in linea d'aria: abbassava anche i tornanti lontani 800 m lungo la via.)
+_CLR = []
+_NT = STRtree([w_['line'] for w_ in _NET])
+_RT = STRtree([rl['line'] for rl in rails]) if rails else None
+def _xpts(a_, b_):
+    X_ = a_.intersection(b_)
+    return [X_] if X_.geom_type == 'Point' else [g for g in getattr(X_, 'geoms', []) if g.geom_type == 'Point']
+for iu, U in enumerate(_NET):
+    if U['kind'] not in ('raso', 'sotto'): continue
+    su_ = np.linspace(0, U['s'][-1], max(2, int(U['s'][-1] / 6.0) + 1)); PU_ = shapely.line_interpolate_point(U['line'], su_)
+    for iv in _NT.query(U['line'], predicate='dwithin', distance=8.0):
+        iv = int(iv); V = _NET[iv]
+        if iv == iu or not (V['kind'] == 'ponte' or (U['kind'] == 'sotto' and V['kind'] == 'raso')): continue
+        ok_ = shapely.distance(V['line'], PU_) < V['hwid'] + 0.5
+        cl_ = _close_st(U['ref'], V['ref'])
+        for sk_, rd_ in cl_: ok_ &= np.abs(su_ - sk_) > rd_
+        for k in np.flatnonzero(ok_): _CLR.append((iu, float(su_[k]), iv, float(V['line'].project(PU_[k])), 0.0, 5.2))
+        for q in _xpts(U['line'], V['line']):
+            sq_ = U['line'].project(q)
+            if not any(abs(sq_ - sk_) <= rd_ for sk_, rd_ in cl_): _CLR.append((iu, sq_, iv, V['line'].project(q), 0.0, 5.2))
+    if _RT is None: continue
+    for ir in _RT.query(U['line'], predicate='intersects'):
+        rl = rails[int(ir)]
+        if not (rl['bridge'] or U['kind'] == 'sotto'): continue
+        pr_ = rl.get('deck') if rl['bridge'] else rl['prof'][:2]
+        if pr_ is None: continue
+        for q in _xpts(U['line'], rl['line']): _CLR.append((iu, U['line'].project(q), None, 0.0, float(np.interp(rl['line'].project(q), pr_[0], pr_[1])), 6.0))
+_YS, _st = quote_rete.solve(_NET, log, clear=_CLR)
+cov = []
+for w_, y_ in zip(_NET, _YS):
+    r = w_['ref']; c_ = float((~np.isnan(w_['ydbt'])).mean())
+    if w_['kind'] == 'galleria': r['prof'] = (w_['s'], y_, c_)
+    elif w_['kind'] == 'ponte': r['bprof'] = (w_['s'], y_, c_)
+    else: r['prof'] = (w_['s'], y_, c_); r['raw'] = np.where(np.isnan(w_['ydbt']), w_['ydtm'], w_['ydbt']); cov.append(c_)
+del _NET, _YS
+log('quote strade: rete risolta', _st, '| copertura media del rilievo', round(float(np.mean(cov)) * 100, 1), '%')
+# tratti a raso corti tra due testate di ponte (viadotti Arma e Loria in A10: 30 m "a raso" nel dato, ma sotto c'è il
+# fondovalle): se i dati grezzi stanno almeno 2 m sotto la retta tra le due testate, il tratto è ponte anche lui
+_BEP, _BEY = [], []
 for r in roads:
-    if r['bridge'] or r['under'] or 'prof' not in r: continue
-    for k in set(r['nodes']):
-        if node_use[k] > 1 and k in NP: _at[k].append(r)
-njs = 0
-for k, rs in _at.items():
-    if len(rs) < 2: continue
-    top = max(q['rank'] for q in rs)
-    ref = [q for q in rs if q['rank'] == top]
-    yt = float(np.mean([np.interp(q['line'].project(Point(NP[k])), q['prof'][0], q['prof'][1]) for q in ref]))
-    for q in rs:
-        sp, yp = q['prof'][0], q['prof'][1]; sn = q['line'].project(Point(NP[k]))
-        off = yt - float(np.interp(sn, sp, yp))
-        if abs(off) < 0.15 or abs(off) > 6.0: continue
-        L_ = max(12.0, min(40.0, abs(off) / (GMAX.get(q['hw'], 0.2) * 0.6)))
-        w_ = np.clip(1 - np.abs(sp - sn) / L_, 0, 1); w_ = w_ * w_ * (3 - 2 * w_)
-        q['prof'] = (sp, yp + off * w_, q['prof'][2]); njs += 1
-log('incroci raccordati in quota', njs)
-# cavalcavia mancanti nei dati: due strade (o strada e ferrovia) che si incrociano SENZA nodo comune e con più di 4 m
-# di dislivello. Quella sopra diventa un ponte per la larghezza di quella sotto (+ margini); sotto il terreno resta basso.
+    if r['bridge'] and 'bprof' in r:
+        _BEP += [r['line'].coords[0], r['line'].coords[-1]]; _BEY += [float(r['bprof'][1][0]), float(r['bprof'][1][-1])]
+from scipy.spatial import cKDTree
+_BKD = cKDTree(np.array(_BEP)) if _BEP else None
+_nlink = 0
+for r in roads:
+    if _BKD is None or r['bridge'] or r['under'] or r['line'].length > 150: continue
+    a_, b_ = r['line'].coords[0], r['line'].coords[-1]
+    da_, ka_ = _BKD.query(a_); db_, kb_ = _BKD.query(b_)
+    if da_ > 0.6 or db_ > 0.6: continue
+    sp_ = r['prof'][0]; lin_ = _BEY[ka_] + (_BEY[kb_] - _BEY[ka_]) * sp_ / max(r['line'].length, 0.01)
+    if float(np.max(lin_ - r['raw'])) < 2.0: continue
+    r['bridge'] = True; r['bprof'] = r['prof']; _nlink += 1
+log('tratti a raso tra due ponti diventati ponte', _nlink)
+# Cavalcavia mancanti nei dati. Regola: dove l'ASSE di una via a raso (o un binario) entra in pianta nella carreggiata
+# di un'altra (a raso o ponte), con almeno 4 m di dislivello e lontano dai nodi comuni, quella sopra è un impalcato per
+# tutto il tratto sovrapposto (+ 3 m per parte) e sotto il terreno resta quello della via bassa. Vale per l'incrocio in
+# un punto (strada sopra un sottopasso) e per i tratti sovrapposti (piazza sopra una strada coperta, via sopra l'imbocco
+# di una galleria). Se l'asse resta fuori dalla carreggiata bassa le due vie sono affiancate con un muro in mezzo:
+# niente impalcato, ci pensa la regola delle carreggiate strette qui sotto.
 CROSS_BR = []
 _GL = [r for r in roads if not r['bridge']] + [dict(rl, w=4.0, hw='rail', nodes=[], name='') for rl in rails if not rl['bridge']]
-_GLT = STRtree([r['line'] for r in _GL])
+_GD = _GL + [dict(r, prof=r['bprof']) for r in roads if r['bridge'] and 'bprof' in r]   # chi può stare sotto: anche i ponti
+_GLT = STRtree([r['line'] for r in _GD])
+def _over(U, D):
+    """tratti di U (stazioni) che passano sopra la carreggiata di D"""
+    Lu = U['line'].length; thr = D['w'] / 2 + 2.5
+    if Lu < 2: return []
+    su = np.linspace(0, Lu, max(2, int(Lu) + 1)); P_ = shapely.line_interpolate_point(U['line'], su)
+    dd = shapely.distance(D['line'], P_); near = dd < thr
+    if not near.any(): return []
+    yu = np.interp(su, U['prof'][0], U['prof'][1]); yd = np.interp(shapely.line_locate_point(D['line'], P_), D['prof'][0], D['prof'][1])
+    hit = near & (yu - yd >= 4.0)
+    for sk_, rd_ in _close_st(U, D): hit &= np.abs(su - sk_) > rd_   # vie collegate lì vicino: stessa superficie
+    out = []; k = 0; n = len(su)
+    while k < n:
+        if not hit[k]: k += 1; continue
+        j = k
+        while j + 1 < n and (hit[j + 1] or (j + 6 < n and hit[j + 1:j + 7].any())): j += 1
+        while not hit[j]: j -= 1
+        if float(dd[k:j + 1].min()) < D['w'] / 2: out.append((max(0.0, su[k] - 3.0), min(Lu, su[j] + 3.0)))
+        k = j + 1
+    return out
 for ia, A in enumerate(_GL):
-    for ib in _GLT.query(A['line']):
+    for ib in _GLT.query(A['line'], predicate='dwithin', distance=max(A['w'], 10.0) / 2 + 2.5):
         ib = int(ib)
-        if ib <= ia: continue
-        B = _GL[ib]
+        if ib == ia: continue
+        B = _GD[ib]
         if A['hw'] == 'rail' and B['hw'] == 'rail': continue
-        if set(A['nodes']) & set(B['nodes']): continue
-        X_ = A['line'].intersection(B['line'])
-        pts_ = [X_] if X_.geom_type == 'Point' else [g for g in getattr(X_, 'geoms', []) if g.geom_type == 'Point']
-        for q in pts_:
-            sa, sb = A['line'].project(q), B['line'].project(q)
-            ya, yb = float(np.interp(sa, A['prof'][0], A['prof'][1])), float(np.interp(sb, B['prof'][0], B['prof'][1]))
-            if abs(ya - yb) < 4.0: continue
-            (U, su, yu), (D, sd_) = ((A, sa, ya), (B, sb)) if ya > yb else ((B, sb, yb), (A, sa))
-            # campata: larghezza della strada sotto vista lungo quella sopra (angolo d'incrocio) + 3 m per lato
-            tu_, tz_ = tangent(U['line'], su); td_, tdz_ = tangent(D['line'], sd_)
-            sn = max(0.35, abs(tu_ * tdz_ - tz_ * td_))
-            half = (D['w'] / 2 + (2.5 if D['hw'] != 'rail' else 1.5)) / sn + 3.0
-            s0, s1 = max(0.0, su - half), min(U['line'].length, su + half)
+        if B['line'].distance(A['line']) > B['w'] / 2 + 2.5: continue
+        U = A; D = B
+        for s0, s1 in _over(U, D):
             if s1 - s0 < 4: continue
+            if any(a_ <= s0 + 1 and b_ >= s1 - 1 for a_, b_ in U.get('skip', ())): continue
             U.setdefault('skip', []).append((s0, s1))
             seg = substring(U['line'], s0, s1)
             n_ = max(2, int((s1 - s0) / 2) + 1)
@@ -509,6 +620,76 @@ _rid = {r['id']: r for r in rails}
 for r in _GL:
     if r['hw'] == 'rail' and r.get('skip'): _rid[r['id']]['skip'] = r['skip']
 log('cavalcavia ricavati dagli incroci senza nodo comune', len(CROSS_BR))
+# Due carreggiate a quote diverse non possono occupare lo stesso suolo (carreggiate sfalsate dell'autostrada, tornanti
+# stretti, rampe affiancate, via sopra un muro di sostegno). Dove i bordi sono più vicini di quanto serve alla griglia
+# per fare il gradino (0.6 m con 1 m di dislivello, fino a 3.6 m da 4 m in su), oltre 10 m dai nodi comuni e fuori dalle
+# campate dei cavalcavia, si stringe prima la via meno importante e poi l'altra (fino al 60 % della larghezza, mai
+# sotto 1.5 m di semilarghezza; a pari rango in proporzione); lì niente sosta né marciapiede. Così l'asfalto non sale sul muro e non cade nella
+# scarpata dell'altra. Sotto i 4 m tra gli assi con più di 4 m di dislivello la griglia di 2.5 m non basta: resta un
+# bordo inclinato (limite noto, due stradine di servizio a Savona).
+_AG = [r for r in roads if not r['bridge']]; _AGT = STRtree([r['line'] for r in _AG]); _nshr = 0
+def _runs(arr):
+    out = []; s0_ = 0
+    for k in range(1, len(arr) + 1):
+        if k == len(arr) or arr[k] != arr[s0_]: out.append((s0_, k - 1, arr[s0_])); s0_ = k
+    return out
+_new_hw = {}
+def _inskip(r, s_):
+    m_ = np.zeros(len(s_), bool)
+    for a_, b_ in r.get('skip', ()): m_ |= (s_ >= a_ - 1.0) & (s_ <= b_ + 1.0)
+    return m_
+for ia, A in enumerate(_AG):
+    PA_ = shapely.line_interpolate_point(A['line'], A['st']); ya_ = np.interp(A['st'], A['prof'][0], A['prof'][1]); hw_ = A['hw2'].copy()
+    ska_ = _inskip(A, A['st'])
+    for ib in _AGT.query(A['line'], predicate='dwithin', distance=float(A['hw2'].max()) + 9.5):
+        ib = int(ib)
+        if ib == ia: continue
+        B = _AG[ib]; dd = shapely.distance(B['line'], PA_); sb_ = shapely.line_locate_point(B['line'], PA_)
+        hb_ = np.interp(sb_, B['st'], B['hw2']); yb_ = np.interp(sb_, B['prof'][0], B['prof'][1])
+        dy_ = np.abs(ya_ - yb_); gap_ = np.clip(0.6 + (dy_ - 1.0), 0.6, 3.6)
+        need_ = A['hw2'] + hb_ + gap_ - dd
+        m_ = (need_ > 0) & (dy_ > 1.0) & ~ska_ & ~_inskip(B, sb_)
+        for sk_, rd_ in _close_st(A, B, 10.0): m_ &= np.abs(A['st'] - sk_) > rd_   # nei primi 10 m di strada dal collegamento: stessa superficie
+        if m_.any():   # dove le due vie si incrociano in pianta una passa sopra l'altra (ponte, sottopasso): lì i muri sono le spalle
+            for q in _xpts(A['line'], B['line']): m_ &= np.abs(A['st'] - A['line'].project(q)) > 25.0
+        if not m_.any(): continue
+        # ognuna può scendere fino al 60 % della sua larghezza (mai sotto 1.5 m di semilarghezza); se nemmeno così le due
+        # carreggiate stanno affiancate (asse dell'una dentro l'altra: quote incoerenti, non un muro) non si tocca niente
+        mna_ = np.minimum(A['hw2'], np.maximum(1.5, 0.6 * A['hw2'])); mnb_ = np.minimum(hb_, np.maximum(1.5, 0.6 * hb_))
+        m_ &= dd >= mna_ + mnb_
+        if not m_.any(): continue
+        # cede prima la via meno importante, poi l'altra; a pari rango in proporzione
+        if A['rank'] < B['rank']: cut_ = np.minimum(need_, A['hw2'] - mna_)
+        elif A['rank'] > B['rank']: cut_ = np.clip(need_ - (hb_ - mnb_), 0.0, A['hw2'] - mna_)
+        else: cut_ = np.minimum(need_ * A['hw2'] / (A['hw2'] + hb_), A['hw2'] - mna_)
+        hw_[m_] = np.minimum(hw_[m_], (A['hw2'] - cut_)[m_])
+    if len(A['st']) > 32:   # la via contro se stessa: i due rami di un tornante
+        C_ = np.c_[shapely.get_x(PA_), shapely.get_y(PA_)]; pr_ = cKDTree(C_).query_pairs(2 * float(A['hw2'].max()) + 3.6, output_type='ndarray')
+        if len(pr_):
+            pr_ = pr_[np.abs(A['st'][pr_[:, 0]] - A['st'][pr_[:, 1]]) > 30.0]
+            pr_ = np.r_[pr_, pr_[:, ::-1]] if len(pr_) else pr_
+        if len(pr_):
+            k_, l_ = pr_[:, 0], pr_[:, 1]; dd = np.hypot(*(C_[k_] - C_[l_]).T); dy_ = np.abs(ya_[k_] - ya_[l_]); gap_ = np.clip(0.6 + (dy_ - 1.0), 0.6, 3.6)
+            mn_ = np.minimum(A['hw2'], np.maximum(1.5, 0.6 * A['hw2']))
+            m_ = (dd < A['hw2'][k_] + A['hw2'][l_] + gap_) & (dy_ > 1.0) & ~ska_[k_] & ~ska_[l_] & (dd >= mn_[k_] + mn_[l_])
+            if m_.any():
+                new_ = np.maximum(mn_[k_], (dd - gap_) * A['hw2'][k_] / (A['hw2'][k_] + A['hw2'][l_]))
+                np.minimum.at(hw_, k_[m_], new_[m_])
+    if (hw_ < A['hw2'] - 0.05).any(): _new_hw[ia] = hw_
+for ia, hw_ in _new_hw.items():
+    A = _AG[ia]; _nshr += int((hw_ < A['hw2'] - 0.05).sum())
+    # il restringimento entra ed esce in modo graduale (0.25 m di semilarghezza ogni 2 m): niente denti nel bordo
+    for _ in range(40):
+        hn_ = np.minimum(hw_, np.minimum(np.r_[hw_[1:], hw_[-1]], np.r_[hw_[0], hw_[:-1]]) + 0.25)
+        if np.allclose(hn_, hw_): break
+        hw_ = hn_
+    ch_ = hw_ < A['hw2'] - 0.05
+    A['hw2'] = np.minimum(A['hw2'], hw_)
+    for sd_ in A['side'].values(): sd_['sw'][ch_] = 0.0; sd_['park'][ch_] = 'none'
+    # dove la carreggiata è stretta di oltre 25 cm niente righe (quelle di margine starebbero fuori dall'asfalto)
+    A['narrow'] = unary_union([substring(A['line'], max(0.0, A['st'][a_] - 1.0), min(A['line'].length, A['st'][b_] + 1.0)).buffer(A['w'] / 2 + 1.5, cap_style='flat')
+                               for a_, b_, v_ in _runs(list(hw_ < A['w'] / 2 - 0.25)) if v_ and A['st'][b_] + 1.0 > A['st'][a_] - 1.0 + 0.5])
+log('carreggiate strette perché affiancate a un\'altra a quota diversa: campioni', _nshr)
 mask = np.zeros((NZ, NX), bool); hwpx = np.zeros((NZ, NX), np.float32); rk = np.zeros((NZ, NX), np.int16); hpx = np.zeros((NZ, NX), np.float32)
 def raster_line(line, half, rank, prof=None, skip=()):
     L = line.length; n = max(2, int(L / 0.8) + 1)
@@ -519,7 +700,6 @@ def raster_line(line, half, rank, prof=None, skip=()):
         i, j = int(round((p.x - X0) / GS)), int(round((p.y - Z0) / GS))
         if 0 <= i < NX and 0 <= j < NZ and rank >= rk[j, i]:
             mask[j, i] = True; hwpx[j, i] = max(hwpx[j, i] if rank == rk[j, i] else 0, half); rk[j, i] = rank
-            hpx[j, i] = np.interp(sd, prof[0], prof[1]) if prof is not None else Hs6[j, i]
 for rl in rails:   # massicciata (rango 0: le strade la sovrascrivono)
     if not rl['bridge']: raster_line(rl['line'], 3.2, 0, rl['prof'], rl.get('skip', ()))
 for r in sorted([r for r in roads if not r['bridge']], key=lambda r: r['rank']):
@@ -538,23 +718,114 @@ for wk in walks:
         if 0 <= i < NX and 0 <= j < NZ: WMASK[j, i] = True; WHALF[j, i] = max(WHALF[j, i], hw_)
 dist, (ji, ii) = ndimage.distance_transform_edt(~mask, return_indices=True)
 dist *= GS
-Hroad = hpx[ji, ii]
 half = hwpx[ji, ii]
-t = np.clip((dist - half) / 5.0, 0, 1); t = t * t * (3 - 2 * t)
-H = np.where(dist < half + 5.0, Hroad * (1 - t) + Hs * t, Hs)
-H = np.where(SEA & (dist > half + 5), Hs, H)
-ROAD_D, ROAD_HALF, ROAD_H = dist, half, Hroad   # solo carreggiate (per gli imbocchi delle gallerie)
+del ji, ii, hpx
+# Carreggiata sul terreno. Prima: quota del pixel d'asse più vicino (griglia di 2.5 m) e fascia piana fino al
+# marciapiede, poi 5 m di raccordo verso il DTM. Difetti: l'asse "a scatti" spostava la fascia piana fino a 1.8 m (asfalto
+# che sale sulla parete o cade nella scarpata), le fasce di sosta restavano fuori dal piano, dove il DTM è sfasato
+# rispetto alla strada nascevano muri di terra accanto all'asfalto.
+# Regola: per ogni vertice della griglia distanza ESATTA dall'asse e quota del profilo nel punto proiettato;
+#  - è in piano ogni vertice dentro carreggiata + sosta + marciapiede + 0.5 m e ogni vertice di una cella toccata
+#    dall'asfalto (così l'asfalto non poggia mai su un triangolo inclinato);
+#  - sull'asfalto comanda la via di rango più alto (le altre vi arrivano già raccordate), nel margine la più vicina;
+#  - lo scarto strada - DTM si propaga al terreno vicino (media pesata entro ~10 m, sfuma a 30 m): se il DTM è sbagliato
+#    di metri tutta la zona segue la strada invece di lasciarla in una trincea o su un argine;
+#  - il raccordo oltre il piano è lungo almeno 5 m e si allunga col dislivello (fino a 14 m).
+log('carreggiate: piano esatto')
+_KEY = np.full((NZ, NX), -1, np.int16); _WS = np.zeros((NZ, NX), np.float32); _HS = np.zeros((NZ, NX), np.float32); _WU = np.zeros((NZ, NX), np.float32)
+_DF = np.full((NZ, NX), 9.0, np.float32); _CA = np.full((NZ - 1, NX - 1), 9.0, np.float32)
+_REACH = 3.6
+def _lay(line, st, Ak, Fk, prof, rank, under, skip, flat=(False, False), rail=False, core=24.0):
+    L = line.length; Am = float(np.max(Ak)); R_ = Am + _REACH; mg = R_ + 1.0
+    if L < 0.05: return
+    nch = max(1, int(math.ceil(L / core)))
+    for c in range(nch):
+        c0, c1 = c * L / nch, (c + 1) * L / nch
+        e0, e1 = max(0.0, c0 - mg), min(L, c1 + mg)
+        ext = substring(line, e0, e1) if (e0 > 0 or e1 < L) else line
+        if ext.geom_type != 'LineString' or ext.length < 1e-6: continue
+        x0b, z0b, x1b, z1b = ext.bounds
+        i0, i1 = max(0, int(math.floor((x0b - R_ - X0) / GS))), min(NX - 1, int(math.ceil((x1b + R_ - X0) / GS)))
+        j0, j1 = max(0, int(math.floor((z0b - R_ - Z0) / GS))), min(NZ - 1, int(math.ceil((z1b + R_ - Z0) / GS)))
+        if i1 - i0 < 1 or j1 - j0 < 1: continue
+        for cen in (0, 1):   # 0: vertici; 1: centri delle celle (solo per sapere quali celle tocca l'asfalto)
+            gi, gj = np.meshgrid(np.arange(i0, i1 + 1 - cen), np.arange(j0, j1 + 1 - cen))
+            gi = gi.ravel(); gj = gj.ravel()
+            pts = shapely.points(X0 + (gi + 0.5 * cen) * GS, Z0 + (gj + 0.5 * cen) * GS)
+            d = shapely.distance(ext, pts); m = d <= (Am + 1.8 if cen else R_)
+            if not m.any(): continue
+            pts = pts[m]; d = d[m]; jj = gj[m]; ii = gi[m]
+            sl = shapely.line_locate_point(ext, pts) + e0
+            keep = np.ones(len(sl), bool)
+            if c > 0: keep &= sl >= c0 - 1e-6
+            if c < nch - 1: keep &= sl < c1 - 1e-6
+            if flat[0]: keep &= sl > 1e-6        # testa di ponte: il piano finisce dove comincia l'impalcato, senza
+            if flat[1]: keep &= sl < L - 1e-6    # la mezzaluna che invadeva la strada che passa lì sotto
+            for a_, b_ in skip:
+                a2_ = a_ + 2.6 if a_ > 0.5 else -1.0; b2_ = b_ - 2.6 if b_ < L - 0.5 else L + 1.0
+                if b2_ - a2_ > 1.8: keep &= ~((sl >= a2_) & (sl <= b2_))
+            if not keep.any(): continue
+            d = d[keep]; jj = jj[keep]; ii = ii[keep]; sl = sl[keep]
+            da = (d - np.interp(sl, st, Ak)).astype(np.float32)
+            if cen:
+                _CA[jj, ii] = np.minimum(_CA[jj, ii], da); continue
+            _DF[jj, ii] = np.minimum(_DF[jj, ii], (d - np.interp(sl, st, Fk)).astype(np.float32))
+            h = np.interp(sl, prof[0], prof[1]).astype(np.float32); on = da <= 0
+            if rail: key = np.where(on, 1, 0).astype(np.int16)   # massicciata: cede a qualsiasi strada, margine compreso
+            else: key = np.where(on, 100 + rank + (20 if under else 0), 2 + np.clip((_REACH - da) * 25.0, 0, 88)).astype(np.int16)   # margine: vince il bordo più vicino
+            w = np.where(on, 0.3 - da, 0.05 + np.maximum(0.0, 1 - da / _REACH)).astype(np.float32)
+            cur = _KEY[jj, ii]; gt = key > cur; eq = key == cur
+            _KEY[jj[gt], ii[gt]] = key[gt]; _WS[jj[gt], ii[gt]] = w[gt]; _HS[jj[gt], ii[gt]] = w[gt] * h[gt]; _WU[jj[gt], ii[gt]] = w[gt] * under
+            _WS[jj[eq], ii[eq]] += w[eq]; _HS[jj[eq], ii[eq]] += w[eq] * h[eq]; _WU[jj[eq], ii[eq]] += w[eq] * under
+_BHK = cKDTree(np.array([c_ for q in roads + rails if q['bridge'] for c_ in (q['line'].coords[0], q['line'].coords[-1])] or [(1e9, 1e9)]))
+def _heads(ln): return (_BHK.query(ln.coords[0])[0] < 0.6, _BHK.query(ln.coords[-1])[0] < 0.6)
+# massicciata: sotto qualsiasi strada, margini compresi. Dove il binario è in trincea, su un muro o esce da una galleria
+# a 10 m di dislivello dalla via accanto (Via Santuario, Celle) si prendeva il bordo della carreggiata.
+for rl in rails:
+    if not rl['bridge']:
+        _lay(rl['line'], np.array([0.0, rl['line'].length]), np.array([2.0, 2.0]), np.array([3.2, 3.2]), rl['prof'], 0, False, rl.get('skip', ()), _heads(rl['line']), True)
+_PKW = dict(par=2.2, perp=5.0, ang=4.6, moto=2.0)
+for r in roads:
+    if r['bridge']: continue
+    pw_ = np.zeros(r['n']); sw_ = np.zeros(r['n'])
+    for sd_ in r['side'].values():
+        pk_ = np.array([_PKW.get(p_, 0.0) for p_ in sd_['park']]); pk_[r['near_j']] = 0.0
+        pw_ = np.maximum(pw_, pk_); sw_ = np.maximum(sw_, sd_['sw'])
+    Ak_ = r['hw2'] + pw_
+    _lay(r['line'], r['st'], Ak_, Ak_ + sw_ + 0.5, r['prof'], r['rank'], r['under'], r.get('skip', ()), _heads(r['line']))
+_touch = _CA <= 1.77
+ROADFLAT = _DF <= 0
+ROADFLAT[:-1, :-1] |= _touch; ROADFLAT[1:, :-1] |= _touch; ROADFLAT[:-1, 1:] |= _touch; ROADFLAT[1:, 1:] |= _touch
+ROADFLAT &= _WS > 0
+_Hflat = np.where(ROADFLAT, _HS / np.maximum(_WS, 1e-9), 0.0).astype(np.float32)
+_dout, (_sj, _si) = ndimage.distance_transform_edt(~ROADFLAT, return_indices=True); _dout = (_dout * GS).astype(np.float32)
+Hroad = _Hflat[_sj, _si]   # quota della carreggiata più vicina
+_src = ROADFLAT & (_WU < 0.5 * _WS)   # i sottopassi scavati non trascinano giù il terreno attorno
+_num = ndimage.gaussian_filter(np.where(_src, _Hflat - Hs, 0.0).astype(np.float32), 10.0 / GS, truncate=4.0)
+_den = ndimage.gaussian_filter(_src.astype(np.float32), 10.0 / GS, truncate=4.0)
+_g = np.clip(_dout / 30.0, 0, 1); _g = 1 - _g * _g * (3 - 2 * _g)
+DTMFIX = np.where(_den > 1e-5, _num / np.maximum(_den, 1e-5), 0.0) * _g   # correzione del DTM vicino alle strade
+del _num, _den, _g, _KEY, _HS, _CA, _DF, _touch
+_T = Hs + DTMFIX
+_B = np.clip(2.0 * np.abs(_T - Hroad), 5.0, 14.0)
+t = np.clip(_dout / _B, 0, 1); t = t * t * (3 - 2 * t)
+H = np.where(ROADFLAT, _Hflat, Hroad * (1 - t) + _T * t)
+H = np.where(SEA & (_dout > 5), Hs, H)
+ROAD_D = np.where(ROADFLAT, 0.0, 1.0).astype(np.float32); ROAD_HALF = np.broadcast_to(np.float32(0.5), (NZ, NX)); ROAD_H = Hroad   # per gli imbocchi delle gallerie
+log('carreggiate: vertici in piano', int(ROADFLAT.sum()), 'correzione DTM media (m) vicino alle strade', round(float(np.abs(DTMFIX[_dout < 15]).mean()), 2))
+del _T, _B, _WS, _WU, _sj, _si
 if WMASK.any():
     dw_, (wj_, wi_) = ndimage.distance_transform_edt(~WMASK, return_indices=True); dw_ *= GS
     hw_ = WHALF[wj_, wi_]
     tw_ = np.clip((dw_ - hw_) / 4.0, 0, 1); tw_ = tw_ * tw_ * (3 - 2 * tw_)
-    rw_ = np.clip((dist - half - 0.5) / 3.0, 0, 1)   # 0 sulla carreggiata, 1 da 3.5 m oltre il bordo
+    rw_ = np.clip((_dout - 0.5) / 3.0, 0, 1)   # 0 sul piano della carreggiata, 1 da 3.5 m oltre
     wg_ = (1 - tw_) * rw_ * ~(SEA & (dw_ > hw_ + 4))
-    H = H * (1 - wg_) + Hs6[wj_, wi_] * wg_
+    H = H * (1 - wg_) + (Hs6[wj_, wi_] + DTMFIX) * wg_
     # per collocare alberi e oggetti contano anche i percorsi pedonali (come prima)
     use_ = (dw_ - hw_) < (dist - half)
     dist = np.where(use_, dw_, dist); half = np.where(use_, hw_, half)
     del dw_, wj_, wi_, tw_, rw_, wg_, use_
+H = H.astype(np.float64)
 
 # ------------------------------------------------------------------ fiumi e rii
 # Alvei: OSM (acqua di fiume, riverbank, multipoligoni) + DBT "area bagnata"; rii: linee OSM + mezzerie DBT a cielo aperto.
@@ -610,7 +881,7 @@ Hm = ndimage.minimum_filter(np.where(RM, Hs, 1e4), size=7)
 wgt = ndimage.gaussian_filter(RM.astype(np.float32), 2.0); WLg = ndimage.gaussian_filter(np.where(RM, Hm, 0.0), 2.0) / np.maximum(wgt, 1e-3)
 WLg = np.where(RM, np.minimum(WLg, Hm + 0.4), WLg) + 0.2
 WLg = np.maximum(WLg, 0.05)   # mai sotto il livello del mare
-inner = ndimage.binary_erosion(RM, iterations=1) & (dist > half + 1.0)
+inner = ndimage.binary_erosion(RM, iterations=1) & ~ROADFLAT
 H = np.where(inner, np.minimum(H, WLg - 0.6), H)
 RM_ok = ndimage.binary_dilation(RM, iterations=3)
 log('fiumi: celle d alveo', int(RM.sum()), 'scavate', int(inner.sum()))
@@ -643,7 +914,7 @@ def flatten_area(poly, src, blend=4.0, maxdz=3.0, maxres=2.2, maxslope=0.08):
     plane = np.clip(plane, Hc - maxdz, Hc + maxdz)
     d = shapely.distance(poly, shapely.points(gx.ravel(), gz.ravel())).reshape(gx.shape)
     t = np.clip(d / blend, 0, 1); t = t * t * (3 - 2 * t)
-    road = dist[j0:j1, i0:i1] < half[j0:j1, i0:i1] + 0.3
+    road = ROADFLAT[j0:j1, i0:i1]
     H[j0:j1, i0:i1] = np.where(road | (d > blend), Hc, plane * (1 - t) + Hc * t)
     return True
 def Hat1(x, z): return float(sample(H, x, z)[0])
@@ -654,6 +925,13 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
          [dict(id=rl['id'], line=rl['line'], w=4.0, bridge=rl['bridge'], hw='rail', name='') for rl in rails]:
     if not r['bridge']: continue
     ln = r['line']; a, b = ln.coords[0], ln.coords[-1]
+    if 'bprof' in r:   # ponte stradale: impalcato dal profilo della rete (prosegue liscio le strade che arrivano alle testate)
+        cs_ = np.array(ln.coords); sv_ = np.r_[0.0, np.cumsum(np.hypot(*np.diff(cs_, axis=0).T))]
+        sv_ = np.unique(np.round(np.r_[sv_, np.linspace(0, ln.length, max(2, int(ln.length / 4.0) + 1))], 3))
+        P_ = shapely.line_interpolate_point(ln, sv_)
+        BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], name=r.get('name', ''), line=ln,
+                            pts=[(float(x), float(y), float(z)) for x, y, z in zip(shapely.get_x(P_), np.interp(sv_, r['bprof'][0], r['bprof'][1]), shapely.get_y(P_))]))
+        continue
     ha, hb = Hat1(*a), Hat1(*b)
     s_, y_, cv_ = road_profile(ln, 'rail' if r['hw'] == 'rail' else 'road', 'ponte', 9.0, gmax=GMAX.get(r['hw'], 0.2))
     if cv_ >= 0.4:   # impalcato dalle quote della Regione
@@ -686,27 +964,6 @@ log('testate dei ponti raccordate alla strada', _nbe)
 BRIDGES += CROSS_BR
 log('ponti', len(BRIDGES), 'di cui cavalcavia ricavati', len(CROSS_BR))
 from scipy.spatial import cKDTree
-# (1) tratti a raso corti tra due testate di ponte (viadotti Arma e Loria in A10: 30 m "a raso" nel dato, ma il DTM lì è
-# il fondovalle, 7 m sotto -> buco). Se il tratto sta sotto la retta tra le due testate, diventa anch'esso ponte.
-_BEP, _BEY = [], []
-for br in BRIDGES:
-    if br['hw'] == 'rail' or br['hw'] not in DRIVE_W: continue
-    for q in (br['pts'][0], br['pts'][-1]): _BEP.append((q[0], q[2])); _BEY.append(q[1])
-_BKD = cKDTree(np.array(_BEP)) if _BEP else None
-_nlink = 0
-for r in roads:
-    if _BKD is None or r['bridge'] or r['under'] or 'prof' not in r or r['line'].length > 150: continue
-    a_, b_ = r['line'].coords[0], r['line'].coords[-1]
-    da_, ka_ = _BKD.query(a_); db_, kb_ = _BKD.query(b_)
-    if da_ > 0.6 or db_ > 0.6: continue
-    sp_, yp_ = r['prof'][0], r['prof'][1]; L_ = r['line'].length
-    lin_ = _BEY[ka_] + (_BEY[kb_] - _BEY[ka_]) * sp_ / max(L_, 0.01)
-    if float(np.max(lin_ - yp_)) < 2.0: continue
-    r['bridge'] = True; r['prof'] = (sp_, lin_, r['prof'][2])
-    BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], name=r.get('name', ''), line=r['line'],
-                        pts=[(x, float(np.interp(r['line'].project(Point(x, z)), sp_, lin_)), z) for x, z in r['line'].coords]))
-    _nlink += 1
-log('tratti a raso tra due ponti diventati ponte', _nlink)
 # (2) passerelle pedonali sopra una strada: l'impalcato passa almeno 5.2 m sopra la carreggiata (prima scendeva in
 # linea retta verso le scale e chiudeva la strada: Via Matteotti, passerella sopra l'A10 a Albisola). Rampe ripide = scale.
 _GRD2 = [r for r in roads if not r['bridge'] and 'prof' in r]; _GRT2 = STRtree([r['line'] for r in _GRD2])
@@ -748,66 +1005,10 @@ for br in BRIDGES:
     yd = np.interp(sp, ss_, ys_)
     sub = H[j0:j1 + 1, i0:i1 + 1]
     lim = np.where(dd <= hwd + 0.3, yd - 0.4, yd - 0.4 + (dd - hwd - 0.3) * 1.0)
-    m_ = (dd < R_) & (sp > 2.0) & (sp < Lb - 2.0) & (sub > yd + 0.1) & (sub > lim)
+    m_ = (dd < R_) & (sp > 2.0) & (sp < Lb - 2.0) & (sub > yd + 0.1) & (sub > lim) & ~(ROADFLAT[j0:j1 + 1, i0:i1 + 1] & (dd > hwd + 0.3))   # la carreggiata a raso accanto al ponte resta com'è
     if m_.any():
         sub[m_] = lim[m_]; _ncut_t += int(m_.sum())
 log('celle di terreno abbassate sotto gli impalcati', _ncut_t)
-# (4) sottopassi sotto i ponti (Viale Emanuela Loi sotto l'A10): il DTM lì è il rilevato dell'autostrada, quindi la
-# strada "in galleria" corta saliva sopra invece di passare sotto. Regola: dove una strada sotto (tunnel corto, layer < 0)
-# incrocia un ponte stradale o ferroviario, passa almeno 5.2 m (6 m sotto la ferrovia) sotto l'impalcato; le rampe
-# scendono con la pendenza massima della sua categoria anche sulle strade collegate; il terreno si scava di conseguenza.
-_BL = [LineString([(x, z) for x, _, z in b['pts']]) for b in BRIDGES]; _BT = STRtree(_BL)
-_rby = {r['id']: r for r in roads}
-_nnode = collections.defaultdict(list)
-for r in roads:
-    if r['bridge'] or 'prof' not in r: continue
-    for k in (r['nodes'][0], r['nodes'][-1]): _nnode[k].append(r)
-_nund = 0; _carve = {}
-for r in roads:
-    if not r['under'] or r['bridge'] or 'prof' not in r: continue
-    ln = r['line']; needs = []
-    for k in _BT.query(ln):
-        br = BRIDGES[int(k)]
-        if br['hw'] not in DRIVE_W and br['hw'] != 'rail': continue
-        bl = _BL[int(k)]; X_ = ln.intersection(bl)
-        for q in ([X_] if X_.geom_type == 'Point' else [g for g in getattr(X_, 'geoms', []) if g.geom_type == 'Point']):
-            yr = float(np.interp(ln.project(q), r['prof'][0], r['prof'][1]))
-            bss = [bl.project(Point(x, z)) for x, _, z in br['pts']]; yd = float(np.interp(bl.project(q), bss, [y for _, y, _ in br['pts']]))
-            need = yd - (6.0 if br['hw'] == 'rail' else 5.2)
-            if yr <= need or yr > yd + 1.0: continue
-            tb_ = tangent(bl, bl.project(q)); tr_ = tangent(ln, ln.project(q)); sn = max(0.35, abs(tb_[0] * tr_[1] - tb_[1] * tr_[0]))
-            needs.append((q.x, q.y, need, (br['w'] / 2 + 1.5) / sn))
-    if not needs: continue
-    # la strada sotto e quelle collegate (due passi lungo i nodi)
-    grp = {r['id']: r}; fr = [r]
-    for _ in range(2):
-        nx_ = []
-        for a in fr:
-            for k in (a['nodes'][0], a['nodes'][-1]):
-                for b in _nnode.get(k, []):
-                    if b['id'] not in grp and not b['bridge']: grp[b['id']] = b; nx_.append(b)
-        fr = nx_
-    for b in grp.values():
-        sp_, yp_ = b['prof'][0], np.array(b['prof'][1], float); g_ = GMAX.get(b['hw'], 0.2) * 0.8
-        pts_ = [b['line'].interpolate(v) for v in sp_]; ny = yp_.copy()
-        for qx, qz, need, hs in needs:
-            dd = np.array([math.hypot(p.x - qx, p.y - qz) for p in pts_])
-            ny = np.minimum(ny, need + g_ * np.maximum(0, dd - hs))
-        if (yp_ - ny).max() > 0.05:
-            b['prof'] = (sp_, ny, b['prof'][2]); _carve[b['id']] = b
-    _nund += 1
-for b in _carve.values():   # scavo: sulla carreggiata la nuova quota, ai lati raccordo di 5 m (si abbassa soltanto)
-    ln = b['line']; hw_ = b['w'] / 2 + 1.5; R_ = hw_ + 5.0
-    x0b, z0b, x1b, z1b = ln.bounds
-    i0, i1 = max(0, int((x0b - R_ - X0) / GS)), min(NX - 1, int((x1b + R_ - X0) / GS) + 1)
-    j0, j1 = max(0, int((z0b - R_ - Z0) / GS)), min(NZ - 1, int((z1b + R_ - Z0) / GS) + 1)
-    gx, gz = np.meshgrid(X0 + np.arange(i0, i1 + 1) * GS, Z0 + np.arange(j0, j1 + 1) * GS)
-    pts_ = shapely.points(gx.ravel(), gz.ravel())
-    dd = shapely.distance(ln, pts_).reshape(gx.shape); sp = shapely.line_locate_point(ln, pts_).reshape(gx.shape)
-    yr = np.interp(sp, b['prof'][0], b['prof'][1]); t_ = np.clip((dd - hw_) / 5.0, 0, 1); t_ = t_ * t_ * (3 - 2 * t_)
-    sub = H[j0:j1 + 1, i0:i1 + 1]; tgt = yr * (1 - t_) + sub * t_
-    m_ = (dd < R_) & (tgt < sub); sub[m_] = tgt[m_]
-log('sottopassi abbassati sotto i ponti', _nund, 'strade riprofilate', len(_carve))
 # gallerie: i tratti OSM consecutivi diventano UNA galleria (prima ogni giunto interno prendeva la quota del monte:
 # gobbe e cunette); la carreggiata è una retta in pendenza costante tra le quote delle strade che arrivano agli imbocchi
 from shapely.ops import linemerge
@@ -980,16 +1181,69 @@ def runs(arr):
         if k == len(arr) or arr[k] != arr[s]: out.append((s, k - 1, arr[s])); s = k
     return out
 PARKBANDS = []   # (road, side, s0, s1, kind, color, d0, d1)
+# L'asfalto si disegna solo dove il terreno è davvero il piano della strada. Ultimo controllo, dopo tutte le regole del
+# terreno: su ogni lato, a ogni campione, si cerca fin dove (dal bordo verso l'asse) il terreno costruito sta entro 0.6 m
+# dal profilo; oltre non si dipinge asfalto (prima saliva per 1-2 m sulla parete o scendeva nella scarpata: due vie a
+# quote diverse troppo vicine per la griglia, un fiume, l'imbocco di una galleria...). Se è l'asse stesso a non essere sul
+# suo piano non è un bordo da rifilare e non si tocca. Lì niente sosta né marciapiede, e niente righe di margine.
+_TRIMF = (1.0, 0.85, 0.7, 0.55)
+_ntrim = 0
+for r in roads:
+    if r['bridge']: continue
+    ln = r['line']; st = r['st']; hw2 = r['hw2']; L_ = ln.length
+    P_ = shapely.line_interpolate_point(ln, st); x_ = shapely.get_x(P_); z_ = shapely.get_y(P_)
+    Pa_ = shapely.line_interpolate_point(ln, np.clip(st - 0.5, 0, L_)); Pb_ = shapely.line_interpolate_point(ln, np.clip(st + 0.5, 0, L_))
+    tx_ = shapely.get_x(Pb_) - shapely.get_x(Pa_); tz_ = shapely.get_y(Pb_) - shapely.get_y(Pa_); tn_ = np.hypot(tx_, tz_) + 1e-9; tx_ /= tn_; tz_ /= tn_
+    yp_ = np.interp(st, r['prof'][0], r['prof'][1])
+    free_ = np.abs(sample(H, x_, z_) - yp_) <= 0.6
+    for a_, b_ in r.get('skip', ()): free_ &= ~((st >= a_ - 3.0) & (st <= b_ + 3.0))
+    r['hws'] = {}
+    for sname, sgn in (('right', 1), ('left', -1)):
+        best_ = np.full(len(st), _TRIMF[-1]); alive_ = np.ones(len(st), bool)
+        for f_ in _TRIMF[::-1]:   # dall'asse verso il bordo, finché il terreno resta sul piano
+            alive_ &= np.abs(sample(H, x_ - tz_ * sgn * hw2 * f_, z_ + tx_ * sgn * hw2 * f_) - yp_) <= 0.6
+            best_ = np.where(alive_, f_, best_)
+        hs_ = np.where(free_, best_, 1.0) * hw2
+        tr_ = hs_ < hw2 - 0.05
+        if tr_.any():
+            hs_ = np.minimum(hs_, np.minimum(np.r_[hs_[1:], hs_[-1]], np.r_[hs_[0], hs_[:-1]]))   # un campione di margine per parte
+            for _ in range(40):   # il rifilo entra ed esce in modo graduale
+                hn_ = np.minimum(hs_, np.minimum(np.r_[hs_[1:], hs_[-1]], np.r_[hs_[0], hs_[:-1]]) + 0.25)
+                if np.allclose(hn_, hs_): break
+                hs_ = hn_
+            tr_ = hs_ < hw2 - 0.05; _ntrim += int(tr_.sum())
+            sd_ = r['side'][sname]; sd_['sw'][tr_] = 0.0; sd_['park'][tr_] = 'none'
+        r['hws'][sname] = hs_
+    cut_ = (r['hws']['right'] < r['w'] / 2 - 0.25) | (r['hws']['left'] < r['w'] / 2 - 0.25)
+    if cut_.any():
+        g_ = unary_union([substring(ln, max(0.0, st[a_] - 1.0), min(L_, st[b_] + 1.0)).buffer(r['w'] / 2 + 1.5, cap_style='flat') for a_, b_, v_ in _runs(list(cut_)) if v_ and st[b_] - st[a_] + 2.0 > 0.5])
+        r['narrow'] = g_ if r.get('narrow') is None else unary_union([r['narrow'], g_])
+log('bordi d\'asfalto rifilati perché il terreno sotto non è la strada: campioni', _ntrim)
 for r in roads:
     ln = r['line']; st = r['st']
     if r['bridge']: continue
-    hw2 = r['hw2']
-    # carreggiata: tratti a larghezza costante
-    for a, b, v in runs(list(np.round(hw2, 1))):
-        s0, s1 = st[a], st[b]
-        seg = substring(ln, max(0, s0 - 1), min(ln.length, s1 + 1)) if b > a else ln.interpolate(s0)
-        g = seg.buffer(v, cap_style='round', join_style='round', quad_segs=4)
-        (DIRT if r['dirt'] else ASPH).append(g)
+    hw2 = r['hw2']; hR_, hL_ = r['hws']['right'], r['hws']['left']
+    if float(np.ptp(hw2)) < 0.05 and float((hw2 - hR_).max()) < 0.05 and float((hw2 - hL_).max()) < 0.05:   # carreggiata a larghezza costante
+        (DIRT if r['dirt'] else ASPH).append(ln.buffer(float(hw2[0]), cap_style='round', join_style='round', quad_segs=4))
+    else:
+        # larghezza variabile (strettoie, bordi rifilati, larghezze lette dalle foto): il bordo si sposta in modo continuo,
+        # un lato per volta. Prima ogni tratto a larghezza costante era un nastro a sé con le teste tonde: gradini e denti.
+        cs_ = np.array(ln.coords); sv_ = np.r_[0.0, np.cumsum(np.hypot(*np.diff(cs_, axis=0).T))]
+        ss_ = np.unique(np.round(np.r_[st, sv_, np.arange(0.0, ln.length, 1.0), ln.length], 3))
+        P_ = shapely.line_interpolate_point(ln, ss_); xs_ = shapely.get_x(P_); zs_ = shapely.get_y(P_)
+        hr_ = np.interp(ss_, st, hR_); hl_ = np.interp(ss_, st, hL_)
+        parts_ = list(shapely.buffer(P_, np.minimum(hr_, hl_), quad_segs=4)); pn_ = None
+        for k in range(len(ss_) - 1):
+            dx_, dz_ = xs_[k + 1] - xs_[k], zs_[k + 1] - zs_[k]; d_ = math.hypot(dx_, dz_)
+            if d_ < 1e-6: continue
+            nx_, nz_ = -dz_ / d_, dx_ / d_   # verso destra
+            parts_.append(Polygon([(xs_[k] + nx_ * hr_[k], zs_[k] + nz_ * hr_[k]), (xs_[k + 1] + nx_ * hr_[k + 1], zs_[k + 1] + nz_ * hr_[k + 1]),
+                                   (xs_[k + 1] - nx_ * hl_[k + 1], zs_[k + 1] - nz_ * hl_[k + 1]), (xs_[k] - nx_ * hl_[k], zs_[k] - nz_ * hl_[k])]))
+            if pn_ is not None and abs(pn_[0] * nx_ + pn_[1] * nz_) < 0.9999:   # spicchi sul lato esterno delle curve
+                for h_, sg_ in ((hr_[k], 1), (hl_[k], -1)):
+                    parts_.append(Polygon([(xs_[k], zs_[k]), (xs_[k] + sg_ * pn_[0] * h_, zs_[k] + sg_ * pn_[1] * h_), (xs_[k] + sg_ * nx_ * h_, zs_[k] + sg_ * nz_ * h_)]))
+            pn_ = (nx_, nz_)
+        (DIRT if r['dirt'] else ASPH).append(unary_union([g_ for g_ in parts_ if g_.is_valid and g_.area > 1e-6]))
     for sname, sgn in (('right', 1), ('left', -1)):
         sd = r['side'][sname]
         park = sd['park'].copy(); park[r['near_j']] = 'none'
@@ -1072,6 +1326,17 @@ for cx, cz, ri, nm in ISLANDS:
             if g.intersects(disc): L_[i_] = g.difference(disc)
     PAVE.append(disc.difference(inner)); GREEN.append(inner)
 log('poligoni', len(ASPH), len(PAVE), len(GREEN), len(DIRT), 'rotonde', len(ISLANDS))
+if os.environ.get('GT_DUMP'):   # controllo delle strade (tools/rough.py): terreno e carreggiate così come escono da qui
+    import pickle
+    np.save(os.environ['GT_DUMP'] + '_H.npy', H.astype(np.float32))
+    pickle.dump(dict(x0=X0, z0=Z0, gs=GS,
+        roads=[dict(id=r['id'], hw=r['hw'], w=r['w'], rank=r['rank'], bridge=r['bridge'], under=r['under'], name=r['name'], xy=list(r['line'].coords),
+                    prof=(np.asarray(r['prof'][0]), np.asarray(r['prof'][1])) if 'prof' in r else None, hw2=np.asarray(r['hw2']), hwR=np.asarray(r['hws']['right']) if 'hws' in r else None, hwL=np.asarray(r['hws']['left']) if 'hws' in r else None, skip=list(r.get('skip', ())),
+                    rb=r['tags'].get('junction') == 'roundabout', dirt=r['dirt']) for r in roads],
+        bridges=[dict(id=b['id'], hw=b['hw'], w=b['w'], pts=list(b['pts'])) for b in BRIDGES],
+        tunnels=[dict(id=t_['id'], w=t_['w'], xy=list(t_['line'].coords)) for t_ in TUNNELS]), open(os.environ['GT_DUMP'] + '_roads.pkl', 'wb'))
+    log('controllo strade: dati scritti in', os.environ['GT_DUMP'])
+    if os.environ.get('GT_STOP'): sys.exit(0)
 
 # ------------------------------------------------------------------ copertura del suolo (griglia 2.5 m) per il colore di base
 log('copertura suolo')
@@ -1743,6 +2008,7 @@ def _cut_for(r, min_rank):
 def _emit(r, g_, ci, w, dl, gl, dk, cut):
     if g_ is None or g_.is_empty: return
     if cut is not None: g_ = g_.difference(cut)
+    if r.get('narrow') is not None and not dk: g_ = g_.difference(r['narrow'])
     for gg in (getattr(g_, 'geoms', None) or [g_]):
         if gg.geom_type != 'LineString' or len(gg.coords) < 2 or gg.length < 1.0: continue
         if r.get('skip') and not dk:   # sulle campate dei cavalcavia ricavati le righe vanno sull'impalcato
@@ -2635,23 +2901,38 @@ ASPH_U = [g for g in ASPH if g.is_valid and not g.is_empty]; PAVE_U = [g for g i
 GREEN_U = [g for g in GREEN if g.is_valid and not g.is_empty]; DIRT_U = [g for g in DIRT if g.is_valid and not g.is_empty]
 trees_s = {n: STRtree(v) for n, v in (('a', ASPH_U), ('p', PAVE_U), ('g', GREEN_U), ('d', DIRT_U))}
 lists_s = {'a': ASPH_U, 'p': PAVE_U, 'g': GREEN_U, 'd': DIRT_U}
-SS = 2  # supercampionamento per l'antialias
-def draw_channel(name, tb, ox, oz):
-    img = Image.new('L', (TPX * SS, TPX * SS), 0); dr = ImageDraw.Draw(img)
-    k = TPX * SS / TILE
+# Mappa delle superfici. Asfalto (R) e pavimentazione (G) sono DISTANZE CON SEGNO dal bordo del poligono (128 = bordo,
+# +/- SDR metri = 255/0), non più la percentuale di copertura del pixel: interpolando una distanza il bordo resta una
+# linea dritta e netta a qualsiasi ingrandimento, mentre la copertura a 0.39 m per pixel dava bordi sfocati e ondulati.
+# Prato e sterrato (B) restano copertura: lì il passaggio morbido è giusto.
+import cv2
+SS = 4        # il poligono si disegna a 0.098 m per pixel, la distanza si misura lì e poi si riduce a 512
+SDR = 1.2     # metri di distanza rappresentati per parte
+SMRG = 2.0    # margine attorno al riquadro: il bordo di una strada appena fuori si sente anche dentro
+def draw_channel(name, tb, ox, oz, sdf=False):
+    ss_ = SS if sdf else 2; k = TPX * ss_ / TILE; m_ = int(round(SMRG * k)) if sdf else 0; n_ = TPX * ss_ + 2 * m_
+    img = Image.new('L', (n_, n_), 0); dr = ImageDraw.Draw(img)
     def poly(g):
         if g.is_empty: return
         if g.geom_type in ('MultiPolygon', 'GeometryCollection'):
             for q in g.geoms: poly(q)
             return
         if g.geom_type != 'Polygon': return
-        dr.polygon([((x - ox) * k, (z - oz) * k) for x, z in g.exterior.coords], fill=255)
-        for it in g.interiors: dr.polygon([((x - ox) * k, (z - oz) * k) for x, z in it.coords], fill=0)
-    geoms = [lists_s[name][q] for q in trees_s[name].query(tb)]
-    if not geoms: return img.resize((TPX, TPX), Image.BOX)
-    u = unary_union(geoms).intersection(tb.buffer(2))
-    poly(u)
-    return img.resize((TPX, TPX), Image.BOX)
+        dr.polygon([((x - ox) * k + m_, (z - oz) * k + m_) for x, z in g.exterior.coords], fill=255)
+        for it in g.interiors: dr.polygon([((x - ox) * k + m_, (z - oz) * k + m_) for x, z in it.coords], fill=0)
+    tq = tb.buffer(SMRG + 0.5) if sdf else tb
+    geoms = [lists_s[name][q] for q in trees_s[name].query(tq)]
+    if not geoms: return Image.new('L', (TPX, TPX), 0)
+    poly(unary_union(geoms).intersection(tb.buffer(SMRG + 0.5 if sdf else 2)))
+    if not sdf: return img.resize((TPX, TPX), Image.BOX)
+    a_ = np.asarray(img) > 127
+    if not a_.any(): return Image.new('L', (TPX, TPX), 0)
+    if a_.all(): return Image.new('L', (TPX, TPX), 255)
+    di_ = cv2.distanceTransform(a_.astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    do_ = cv2.distanceTransform((~a_).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    sd_ = np.where(a_, di_ - 0.5, 0.5 - do_)[m_:n_ - m_, m_:n_ - m_] / k   # metri, positivo dentro
+    sd_ = sd_.reshape(TPX, ss_, TPX, ss_).mean(axis=(1, 3))
+    return Image.fromarray(np.clip(np.round(128.0 + sd_ * (127.0 / SDR)), 0, 255).astype(np.uint8))
 
 # marciapiedi rialzati: linea del cordolo (il marciapiede sta a destra del verso dei punti), larghezza, tipo
 # (0 lastre grigie, 1 vecchie piastrelle arancioni rigate); si interrompono dove entrano altre strade e sui passi carrai
@@ -2772,15 +3053,17 @@ for tj in range(NTZ):
             for g in parts:
                 out['rd'].append([r['name'], r['rank'], R1(float(np.median(r['hw2'])), 1), 1 if r['oneway'] else 0, [R1(v, 1) for xz in g.coords for v in xz]] + ([1] if r['tags'].get('access') in ('private', 'no') else []))
         # mappa superfici
-        chans = [draw_channel(n, tb, ox, oz) for n in ('a', 'p', 'g')]
+        chans = [draw_channel('a', tb, ox, oz, True), draw_channel('p', tb, ox, oz, True), draw_channel('g', tb, ox, oz)]
         dimg = draw_channel('d', tb, ox, oz)
-        # sterrato: nel canale B al 50% se non prato (codifica: B 255 prato, B ~ 110 sterrato)
+        # prato e sterrato nel canale B attorno al neutro: 128 niente, verso 255 prato, verso 0 sterrato. Prima lo sterrato
+        # era "B a metà" e ogni bordo di prato, sfumando da 255 a 0, passava per quel valore: un anello color terra attorno
+        # a ogni aiuola.
         g_ = np.array(chans[2]).astype(np.int32); d_ = np.array(dimg).astype(np.int32)
-        bch = np.where(g_ > 0, g_, (d_ * 110) // 255).clip(0, 255).astype(np.uint8)
+        bch = np.where(g_ > 0, 128 + (g_ * 127) // 255, 128 - (d_ * 128) // 255).clip(0, 255).astype(np.uint8)
         if (ti, tj) in ORTO_CLS:   # prati e aiuole misurati sull'ortofoto, fuori da asfalto e marciapiedi
             C_ = np.asarray(Image.fromarray(ORTO_CLS[(ti, tj)]).resize((TPX, TPX), Image.NEAREST))
             gm = (C_ == 1) | ndimage.binary_erosion(C_ == 2, iterations=2)
-            gm &= (np.array(chans[0]) < 40) & (np.array(chans[1]) < 40)
+            gm &= (np.array(chans[0]) < 96) & (np.array(chans[1]) < 96)   # ad almeno 0.3 m da asfalto e pavimentazione
             bch = np.where(gm, np.maximum(bch, 255), bch).astype(np.uint8)
         Image.merge('RGB', (chans[0], chans[1], Image.fromarray(bch))).save(os.path.join(OUT, 't', f'{ti}_{tj}.png'), optimize=True)
         json.dump(out, open(os.path.join(OUT, 't', f'{ti}_{tj}.json'), 'w'), separators=(',', ':'))
