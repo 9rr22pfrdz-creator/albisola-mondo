@@ -1,14 +1,15 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt25';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt25';
-import { CarAudio } from './audio.js?v=gt25';
-import { playerCar } from './models.js?v=gt25';
-import { Traffic } from './traffic.js?v=gt25';
-import { Walker, makeHero } from './foot.js?v=gt25';
-import { loadSignFonts } from './signs.js?v=gt25';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt26';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt26';
+import { CarAudio } from './audio.js?v=gt26';
+import { playerCar } from './models.js?v=gt26';
+import { Traffic } from './traffic.js?v=gt26';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt26';
+import { Walker, makeHero } from './foot.js?v=gt26';
+import { loadSignFonts } from './signs.js?v=gt26';
 
-const V = 'gt25';
+const V = 'gt26';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -25,6 +26,12 @@ const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5
 // ---------------- dati
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
+// nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
+const ZONES = await fetch('data/zones.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+// partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
+let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
+{ const ok = (p) => Array.isArray(p) && p.length >= 3 && p.every(Number.isFinite) && p[0] > meta.x0 + 50 && p[0] < meta.x0 + meta.ntx * meta.tile - 50 && p[1] > meta.z0 + 50 && p[1] < meta.z0 + meta.ntz * meta.tile - 50;
+  if (!ok(G.car)) G.car = null; if (!ok(G.hero)) G.hero = null; }
 status('Carico il paesaggio…', 0.2);
 const far = await (await fetch('data/far.json?v=' + V)).json();
 
@@ -125,7 +132,7 @@ const M = makeMaterials(T, atlas, atlasTint);
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
 const world = new World(scene, meta, far, M, { nearR: QUAL.near });
-const sp = meta.spawn;
+const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
 {
   let guard = 0;
@@ -141,6 +148,10 @@ status('Costruisco i quartieri vicini…', 0.35);
 const car = new Car(world);
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto';
 car.place(sp.x, sp.z, sp.a);
+if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina, altrimenti sulla strada più vicina
+  if (G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150) car.place(G.car[0], G.car[1], G.car[2]);
+  else { const r = world.nearestRoad(sp.x, sp.z, 250); if (r) car.place(r.x, r.z, r.a); }
+}
 const PC = playerCar('#0b0c0f', renderer);
 PC.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 scene.add(PC.group);
@@ -367,7 +378,7 @@ function toggleFoot() {
   if (ST.mode === 'car') {
     if (car.speed > 3) { flash('Rallenta per scendere'); return; }
     const [x, z] = exitSpot();
-    ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); hero.stamina = Math.max(hero.stamina, 0.5);
+    ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; helpFoot();
     ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
     HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); car.u = car.v = car.r = 0;
     $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali in auto (da vicino) / falla comparire qui';
@@ -378,11 +389,11 @@ function toggleFoot() {
     }
     ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
     const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
-    $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi';
+    $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi'; banner.show(CAR_NAME[0], CAR_NAME[1], 3.5);
   }
 }
 let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
-function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; }
+function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; if (show) { fillStats(); writeSave(); } }
 $('#mClose').addEventListener('click', () => toggleMenu(false));
 $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggleMenu(false); });
 for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
@@ -468,10 +479,10 @@ async function radioLoad() {
   if (RADIO.loaded) return; RADIO.loaded = true;
   for (const host of ['de1', 'fi1', 'nl1', 'at1']) {
     try {
-      const r = await fetch(`https://${host}.api.radio-browser.info/json/stations/search?countrycode=IT&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=60`);
+      const r = await fetch(`https://${host}.api.radio-browser.info/json/stations/search?countrycode=IT&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=400`);
       const a = await r.json(); const seen = new Set();
       RADIO.list = a.filter((s) => s.url_resolved && s.url_resolved.startsWith('https') && /mp3|aac/i.test(s.codec) && !seen.has(s.name.trim()) && seen.add(s.name.trim()))
-        .slice(0, 40).map((s) => ({ name: s.name.trim(), url: s.url_resolved }));
+        .slice(0, 200).map((s) => ({ name: s.name.trim(), url: s.url_resolved, tags: (s.tags || '').split(',').slice(0, 3).join(', ') }));
       if (RADIO.list.length) break;
     } catch (e) { /* prossimo server */ }
   }
@@ -511,6 +522,23 @@ function radioAutostart() {
   radioLoad().then(() => { const k = RADIO.list.findIndex((q) => q.url === st.url); if (k >= 0) RADIO.i = k; });
 }
 tapBtn('#bRadio', async () => { const p = $('#radio'); p.classList.toggle('hide'); if (!p.classList.contains('hide')) { $('#rName').textContent = RADIO.list.length ? '📻 ' + RADIO.list[RADIO.i].name : 'Carico le stazioni…'; await radioLoad(); if (!RADIO.on) $('#rName').textContent = '📻 ' + RADIO.list[RADIO.i].name; } });
+// elenco delle stazioni: preferite in cima, ricerca per nome o genere
+const favs = () => OPT.radioFav || (OPT.radioFav = []);
+function radioList() {
+  const box = $('#rItems'), q = $('#rFind').value.trim().toLowerCase(); box.textContent = '';
+  const f = favs(), rows = RADIO.list.map((s, i) => ({ s, i, fav: f.includes(s.url) })).filter(r => !q || r.s.name.toLowerCase().includes(q) || (r.s.tags || '').toLowerCase().includes(q)).sort((a, b) => (b.fav - a.fav) || (a.i - b.i));
+  for (const r of rows.slice(0, 80)) {
+    const d = document.createElement('div'); d.className = 'ri' + (r.i === RADIO.i && RADIO.on ? ' on' : '');
+    const st = document.createElement('button'); st.textContent = r.fav ? '★' : '☆'; st.className = 'star';
+    st.addEventListener('click', (e) => { e.stopPropagation(); const k = f.indexOf(r.s.url); if (k >= 0) f.splice(k, 1); else f.push(r.s.url); saveOpt(); radioList(); });
+    const n = document.createElement('span'); n.textContent = r.s.name; if (r.s.tags) { const t = document.createElement('small'); t.textContent = r.s.tags; n.appendChild(t); }
+    d.append(st, n); d.addEventListener('click', () => { RADIO.i = r.i; radioPlay(); radioList(); }); box.appendChild(d);
+  }
+  if (!rows.length) box.textContent = 'Nessuna stazione trovata';
+}
+$('#rName').addEventListener('click', async () => { const l = $('#rList'); l.classList.toggle('hide'); if (!l.classList.contains('hide')) { await radioLoad(); radioList(); } });
+$('#rFind').addEventListener('input', radioList);
+for (const ev of ['keydown', 'keyup']) $('#rFind').addEventListener(ev, (e) => e.stopPropagation());
 tapBtn('#rPlay', async () => { await radioLoad(); if (RADIO.on) radioStop(); else radioPlay(); });
 tapBtn('#rNext', async () => { await radioLoad(); RADIO.i = (RADIO.i + 1) % RADIO.list.length; radioPlay(); });
 tapBtn('#rPrev', async () => { await radioLoad(); RADIO.i = (RADIO.i - 1 + RADIO.list.length) % RADIO.list.length; radioPlay(); });
@@ -522,7 +550,13 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
+  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2]); ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); $('#bFoot').textContent = '🚗'; footSnap = 2; }
+  help.tip('start', isTouch ? 'Pollice sinistro per sterzare, a destra GAS e FRENO. 🚶 per scendere dall\'auto, ☰ per il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
+  if (hadSave) flash('Partita ripresa');
 }
+if (hadSave) { $('#go').textContent = 'Riprendi'; $('#newGame').classList.remove('hide'); }
+$('#newGame').addEventListener('click', (e) => { e.stopPropagation(); if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
+$('#mNew').addEventListener('click', () => { if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
 $('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA e SCATTO, trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, trascina col mouse per guardare.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
@@ -536,6 +570,11 @@ function drawMini(x, z, a) {
   c.translate(R, R); c.rotate(a + Math.PI); c.scale(W / span / k, W / span / k);
   if (miniImg.complete) c.drawImage(miniImg, -(x - meta.x0) * k, -(z - meta.z0) * k);
   c.restore();
+  // punti sulla mappa: scostamento nel mondo -> schermo (la mappa è ruotata di a + 180°)
+  const th = a + Math.PI, co = Math.cos(th), si = Math.sin(th), sc = W / span;
+  const blip = (dx, dz, lim) => { let sx = (dx * co - dz * si) * sc, sy = (dx * si + dz * co) * sc; const d = Math.hypot(sx, sy); const edge = d > lim; if (edge) { sx *= lim / d; sy *= lim / d; } return [R + sx, R + sy, edge]; };
+  { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = 'rgba(12,20,28,.8)'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '800 17px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
+  if (ST.mode === 'foot') { const [bx, by, edge] = blip(car.x - x, car.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }
   c.save(); c.translate(R, R); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 12); c.lineTo(0, 6); c.lineTo(-10, 12); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
@@ -690,8 +729,8 @@ function updateFoot(dt) {
   hero.update(dt, { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!(K.ControlLeft || K.AltLeft), jump });
   if (ST.fcam === 3) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
   for (const e of hero.events) {
-    if (e.t === 'land') audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); else if (e.t === 'jump') audio.step(0.5);
-    else if (e.t === 'splash') audio.splash(e.v); else if (e.t === 'tired') flash('Senza fiato');
+    if (e.t === 'land') audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
+    else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o premi ↺'); }
   }
   // passi: un colpetto a ogni appoggio
@@ -702,12 +741,52 @@ function updateFoot(dt) {
   const sb = $('#stam'); sb.classList.toggle('show', hero.stamina < 0.995); sb.classList.toggle('low', hero.tired); sb.firstElementChild.style.width = (hero.stamina * 100).toFixed(0) + '%';
 }
 
+// ---------------- partita: statistiche, zone, aiuti, salvataggio (js/hud.js)
+const help = new Help($('#help'), G), banner = new Banner($('#banner'));
+const CAR_NAME = ['Maestrale GT', 'berlina sportiva'];   // nome di fantasia, nessuna marca
+let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
+function helpFoot() {
+  help.tip('foot', isTouch ? 'A piedi: il pollice sinistro muove il personaggio, a destra SALTA e SCATTO, in mezzo trascini la visuale.' : 'A piedi: WASD per muoverti, Maiusc scatta, Spazio salta, il mouse trascinato gira la visuale.', 8);
+  help.tip('foot2', isTouch ? '🚗 vicino all\'auto ti fa risalire; da lontano la fa arrivare dove sei.' : 'F vicino all\'auto ti fa risalire; da lontano la fa arrivare dove sei.', 7);
+}
+function writeSave() {
+  if (noSave || !ST.started) return;
+  G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)];
+  G.hero = ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;
+  saveGame(G);
+}
+function fillStats() {
+  const el = $('#statList'); el.textContent = '';
+  for (const [k, v] of statRows(G, ZONES.length)) { const r = document.createElement('div'); r.className = 'row'; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('b'); b.textContent = v; r.append(a, b); el.appendChild(r); }
+}
+function addMoney(v, why) { G.money = Math.max(0, G.money + v); if (why) flash((v >= 0 ? '+ ' : '− ') + fmtMoney(Math.abs(v)).slice(2) + ' € ' + why); }
+function updateGame(dt) {
+  G.t += dt;
+  if (ST.mode === 'car') {
+    if (car.speed > 0.3) G.st.car += car.speed * dt; if (car.kmh > G.st.vmax) G.st.vmax = car.kmh;
+    if (car.air) { airT += dt; if (airT > G.st.air) G.st.air = airT; } else airT = 0;
+  } else if (hero.speed > 0.2) { if (hero.swim) G.st.swim += hero.speed * dt; else G.st.foot += hero.speed * dt; }
+  if (footSnap > 0) { footSnap -= dt; if (ST.mode === 'foot' && hero.ground) hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); }   // dopo aver ripreso la partita il terreno arriva un attimo dopo
+  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z;
+  zoneT -= dt;
+  if (zoneT <= 0) {
+    zoneT = 1; const zn = zoneAt(ZONES, px, pz);
+    if (zn && zn.name !== zoneNow) { zoneNow = zn.name; banner.show(zn.name, zn.town); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
+    if (ST.mode === 'foot' && Math.hypot(hero.x - car.x, hero.z - car.z) > 60) help.tip('far', isTouch ? 'Sulla minimappa il pallino blu è la tua auto. Tocca la minimappa per la mappa grande.' : 'Sulla minimappa il pallino blu è la tua auto.', 7);
+  }
+  if (G.money !== moneyShown) { moneyShown = G.money; $('#money').textContent = fmtMoney(G.money); }
+  help.update(dt); banner.update(dt);
+  saveT -= dt; if (saveT <= 0) { saveT = 5; writeSave(); }
+}
+let airT = 0;
+addEventListener('pagehide', writeSave); document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(); });
+
 // ---------------- ciclo
 let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT = 0, miniT = 0;
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -737,7 +816,7 @@ function frame(now) {
       car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     if (ST.mode === 'car') $('#stam').classList.remove('show');
-    for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash' && smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } }
+    for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
     smashCD -= dt; world.updateDebris(dt); if (ST.started && OPT.traffic !== 'off') traffic.update(dt, car, true, ST.mode === 'foot' ? hero : null);
     car.events.length = 0;
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
@@ -766,7 +845,8 @@ function frame(now) {
   miniT -= dt; if (miniT <= 0 && OPT.mini) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge(); else gctx.clearRect(0, 0, 440, 220);
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
-  if (car.inWater > 2.5) { resetCar(); flash('Splash! Ti rimetto in strada'); }
+  if (car.inWater > 2.5) { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
+  if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   renderer.render(scene, camera);
 }

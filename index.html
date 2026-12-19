@@ -9,15 +9,15 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt25">
+<link rel="manifest" href="manifest.webmanifest?v=gt26">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt25">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt25"}}</script>
+<link rel="stylesheet" href="app.css?v=gt26">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt26"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
-<div id="start" class="hide"><div><b>Albisola GT</b><p>Savona, le Albisole e Celle Ligure, da guidare.</p><button id="go">Tocca per partire</button><small id="startHelp"></small></div></div>
+<div id="start" class="hide"><div><b>Albisola GT</b><p>Savona, le Albisole e Celle Ligure, da guidare.</p><button id="go">Tocca per partire</button><button id="newGame" class="hide">Ricomincia da capo</button><small id="startHelp"></small></div></div>
 
 <div id="hud">
   <div id="street"></div>
@@ -25,6 +25,9 @@
   <canvas id="gauge" width="440" height="220"></canvas>
   <div id="flash"></div>
   <div id="stam"><em></em></div>
+  <div id="money"></div>
+  <div id="help"></div>
+  <div id="banner"></div>
   <div id="stats"></div>
 </div>
 
@@ -38,8 +41,9 @@
   <button id="bBack" title="Guarda dietro (tieni premuto)">👀</button>
 </div>
 <div id="radio" class="hide">
-  <div id="rName">Radio spenta</div>
+  <div id="rName" title="Tocca per l'elenco delle stazioni">Radio spenta</div>
   <div class="rctl"><button id="rPrev">⏮</button><button id="rPlay">▶</button><button id="rNext">⏭</button><input id="rVol" type="range" min="0" max="1" step="0.05" value="0.7"></div>
+  <div id="rList" class="hide"><input id="rFind" type="search" placeholder="Cerca per nome o genere"><div id="rItems"></div></div>
 </div>
 <div id="map" class="hide">
   <canvas id="mapC"></canvas>
@@ -70,6 +74,9 @@
     <h4>Segnalazioni <span id="repN"></span></h4>
     <div id="repList"></div>
     <div class="rbtns"><button id="repCopy">Copia tutte</button><button id="repClear">Svuota</button></div>
+    <h4>Statistiche</h4>
+    <div id="statList"></div>
+    <div class="rbtns"><button id="mNew">Ricomincia da capo</button></div>
     <h4>Comandi</h4>
     <div class="row"><span>Traffico</span><select id="optTraffic"><option value="on">Sì</option><option value="off">No</option></select></div>
     <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
@@ -82,6 +89,6 @@
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt25"></script>
+<script type="module" src="js/main.js?v=gt26"></script>
 </body>
 </html>
