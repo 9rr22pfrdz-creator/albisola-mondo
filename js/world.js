@@ -1,12 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt28';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt28';
-import { planEdge, ShopBuilder } from './signs.js?v=gt28';
-import { PorticoBuilder } from './portici.js?v=gt28';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt29';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt29';
+import { planEdge, ShopBuilder } from './signs.js?v=gt29';
+import { PorticoBuilder } from './portici.js?v=gt29';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt29';
 
-const V = 'gt28';
+const V = 'gt29';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -120,17 +121,18 @@ export function makeMaterials(T, atlas, atlasTint) {
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
   M.facade = new THREE.MeshLambertMaterial({});
   M.facade.onBeforeCompile = (sh) => {
-    sh.uniforms.tAtlas = { value: atlas }; sh.uniforms.tTint = { value: atlasTint }; sh.uniforms.tNoise = { value: T.wallNoise };
+    sh.uniforms.tAtlas = { value: atlas }; sh.uniforms.tTint = { value: atlasTint }; sh.uniforms.tNoise = { value: T.wallNoise }; sh.uniforms.uWin = DN.u.uWin; sh.uniforms.uShop = DN.u.uShop;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec2 fuv; attribute vec4 finfo; attribute vec3 cwall; attribute vec3 cgf; attribute vec3 csh; attribute vec3 csign;
       varying vec2 vF; varying vec4 vI; varying vec3 vCw; varying vec3 vCg; varying vec3 vCs; varying vec3 vCn;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vF = fuv; vI = finfo; vCw = cwall; vCg = cgf; vCs = csh; vCn = csign;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tAtlas, tTint, tNoise;
+      uniform sampler2D tAtlas, tTint, tNoise; uniform float uWin, uShop;
       varying vec2 vF; varying vec4 vI; varying vec3 vCw; varying vec3 vCg; varying vec3 vCs; varying vec3 vCn;
       float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
       .replace('#include <color_fragment>', `
+      vec3 nGlow = vec3(0.0);
       vec2 q = vF; float fl = floor(q.y); float bay = floor(q.x);
       float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.02); float gcol = floor(fract(vI.y + 0.02) * 20.0); float vTop = vI.z; float seed = floor(vI.w + 0.5) * 0.173;
       vec3 wall = (q.y < 1.0) ? vCg : vCw;
@@ -167,10 +169,24 @@ export function makeMaterials(T, atlas, atlasTint) {
         vec3 tc = (row > 7.5) ? vCn : vCs;
         vec3 el = mix(t.rgb, tc * (0.35 + 1.1 * t.r), tm);
         col = mix(col, el, t.a);
+        // di sera: i vetri (scuri e azzurrini nell'atlante) si accendono, finestra per finestra; nelle vetrine si vede la merce
+        if (uWin + uShop > 0.001) {
+          float glass = t.a * (1.0 - tm) * (1.0 - smoothstep(0.08, 0.22, dot(t.rgb, vec3(0.3, 0.5, 0.2)))) * smoothstep(0.002, 0.012, t.b - t.r);
+          if (row > 7.5) {
+            float open = step(h21(vec2(bay * 2.3 + seed * 5.0, seed + 1.7)), uShop);
+            float sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
+            nGlow = (vec3(1.0, 0.86, 0.62) * glass * 0.55 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.05, 0.14, sat) * 0.5) * open;
+          } else {
+            float lit = step(h21(vec2(bay * 3.7 + seed * 11.0, fl * 5.3 + seed * 2.0)), uWin);
+            vec3 wc = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.88, h21(vec2(bay + 9.1 + seed, fl * 1.9))));
+            nGlow = wc * glass * lit * (0.55 + 0.5 * h21(vec2(fl + seed, bay * 0.7)));
+          }
+        }
       }
-      diffuseColor.rgb = col;`);
+      diffuseColor.rgb = col;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  M.facade.customProgramCacheKey = () => 'facade2';
+  M.facade.customProgramCacheKey = () => 'facade3';
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
@@ -185,7 +201,7 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.inst = new THREE.MeshLambertMaterial({ vertexColors: true });
   // fogliame: un po' di luce propria (traslucenza) così le chiome in ombra non diventano nere
   M.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
-  M.tree.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.55;'); };
+  glow(M.tree, 0.55, 'level');
   M.tree.customProgramCacheKey = () => 'tree1';
   return M;
 }
@@ -709,8 +725,38 @@ export class World {
       const g = this.pg[k]; if (!g) continue;
       inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
     }
+    if (byProp.has(0) || byProp.has(30)) this.lampLights(group, byProp.get(0) || [], byProp.get(30) || []);
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });
+  }
+
+  // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi) e un alone
+  // attorno alla lampada. Una sola mesh additiva per riquadro, spenta di giorno (js/daynight.js).
+  lampLights(group, arms, talls) {
+    const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42];
+    const one = (hx, hy, hz, gy, R, k) => {
+      // a terra: centro e due anelli da 8, quota presa dal terreno
+      const b = P.length / 3; P.push(hx, gy, hz); U.push(0.5, 0.5); C.push(col[0] * k, col[1] * k, col[2] * k);
+      for (let r = 1; r <= 2; r++) for (let a = 0; a < 8; a++) {
+        const an = a * Math.PI / 4 + (r === 2 ? Math.PI / 8 : 0), rr = R * r / 2, x = hx + Math.cos(an) * rr, z = hz + Math.sin(an) * rr;
+        let y = this.surfaceAt(x, z, gy + 1.2); if (!(Math.abs(y - gy) < 2.5)) y = gy;
+        P.push(x, y + 0.03, z); U.push(0.5 + Math.cos(an) * r / 4, 0.5 + Math.sin(an) * r / 4); C.push(col[0] * k, col[1] * k, col[2] * k);
+      }
+      for (let a = 0; a < 8; a++) { const a1 = (a + 1) % 8; I.push(b, b + 1 + a1, b + 1 + a, b + 1 + a, b + 1 + a1, b + 9 + a, b + 1 + a1, b + 9 + a1, b + 9 + a); }
+      // alone: tre quadrati incrociati attorno alla lampada
+      const s = 1.5;
+      for (const [ax, ay, az, bx, by, bz] of [[s, 0, 0, 0, s, 0], [0, 0, s, 0, s, 0], [s, 0, 0, 0, 0, s]]) {
+        const q = P.length / 3;
+        P.push(hx - ax - bx, hy - ay - by, hz - az - bz, hx + ax - bx, hy + ay - by, hz + az - bz, hx + ax + bx, hy + ay + by, hz + az + bz, hx - ax + bx, hy - ay + by, hz - az + bz);
+        U.push(0, 0, 1, 0, 1, 1, 0, 1); for (let e = 0; e < 4; e++) C.push(col[0] * 1.5, col[1] * 1.5, col[2] * 1.5);
+        I.push(q, q + 1, q + 2, q, q + 2, q + 3);
+      }
+    };
+    for (const p of arms) { const gy = this.surfaceAt(p[0], p[1]), hx = p[0] + Math.sin(p[2]) * 1.3, hz = p[1] + Math.cos(p[2]) * 1.3; one(hx, gy + 6.25, hz, this.surfaceAt(hx, hz, gy + 1.2), 11, 0.8); }
+    for (const p of talls) { const gy = this.surfaceAt(p[0], p[1]); one(p[0], gy + 8.1, p[1], gy, 19, 0.9); }
+    if (!I.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
+    const m = new THREE.Mesh(g, this.M.lampLight || (this.M.lampLight = lightMaterial('#ffffff', 1))); m.renderOrder = 3; m.name = 'luci'; group.add(m);
   }
 
   // gallerie: tubo (pareti, volta smussata), carreggiata con le righe, luci in volta, portali agli imbocchi.
@@ -783,7 +829,7 @@ export class World {
     }
     if (P.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-      const mat = this.M.tunnel || (this.M.tunnel = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }));
+      const mat = this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill'));
       const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
     if (E.length) {
@@ -1156,7 +1202,7 @@ export class World {
     g.fillStyle = hex(c2); g.font = `bold ${H * 0.62}px Inter, Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, w / 2, H * 0.54);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const r = { mat: new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, emissive: 0x222222 }), asp: w / H };
+    const r = { mat: glow(new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, emissive: 0x222222 }), 0.75), asp: w / H };
     this._signs.set(key, r); if (this._signs.size > 400) { const k0 = this._signs.keys().next().value; const o = this._signs.get(k0); o.mat.map.dispose(); o.mat.dispose(); this._signs.delete(k0); }
     return r;
   }

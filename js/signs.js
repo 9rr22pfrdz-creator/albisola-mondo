@@ -4,6 +4,7 @@
 // Le vetrine senza un negozio mappato prendono tende corte, insegne di mestiere, insegne vecchie senza scritta, saracinesche.
 // Tutto è disegnato in codice: nessun logo, solo testo e simboli generici (croce verde, T).
 import * as THREE from 'three';
+import { glow } from './daynight.js?v=gt29';
 
 // ---------------------------------------------------------------- caratteri (liberi, in fonts/)
 export const SIGN_FONTS = [
@@ -536,7 +537,7 @@ export class ShopBuilder {
     for (const r of order) { if (r.y + r.h > Hh) continue; g2.save(); g2.beginPath(); g2.rect(r.x, r.y, r.w, r.h); g2.clip(); r.draw(g2, r.x, r.y, r.w, r.h); g2.restore(); }
     for (const r of this.Q) { const u0 = r.x / W, u1 = (r.x + r.w) / W, v0 = 1 - (r.y + r.h) / Hh, v1 = 1 - r.y / Hh; this.U.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, side: THREE.DoubleSide, emissive: 0x1c1c1c });
+    const mat = glow(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, side: THREE.DoubleSide, emissive: 0x1c1c1c }), 0.85);   // insegne illuminate di sera
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.U, 2));
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'insegne'; m.userData.canvas = cv; group.add(m);
     own.push(tex, mat); return own;

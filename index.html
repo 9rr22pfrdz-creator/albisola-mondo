@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt28">
+<link rel="manifest" href="manifest.webmanifest?v=gt29">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt28">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt28"}}</script>
+<link rel="stylesheet" href="app.css?v=gt29">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt29"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -26,6 +26,7 @@
   <div id="flash"></div>
   <div id="stam"><em></em></div>
   <div id="money"></div>
+  <div id="clock"></div>
   <div id="help"></div>
   <div id="banner"></div>
   <div id="stats"></div>
@@ -79,6 +80,7 @@
     <div id="statList"></div>
     <div class="rbtns"><button id="mCar">Fatti portare la Maestrale GT</button><button id="mNew">Ricomincia da capo</button></div>
     <h4>Comandi</h4>
+    <div class="row"><span>Giorno e notte</span><select id="optTime"><option value="auto">Sì</option><option value="day">Sempre giorno</option><option value="night">Sempre notte</option></select></div>
     <div class="row"><span>Traffico</span><select id="optTraffic"><option value="on">Sì</option><option value="off">No</option></select></div>
     <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
     <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
@@ -90,6 +92,6 @@
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt28"></script>
+<script type="module" src="js/main.js?v=gt29"></script>
 </body>
 </html>

@@ -1,0 +1,90 @@
+// Giorno e notte. Tiene l'ora del gioco e ne ricava tutto quello che cambia con la luce: direzione e colore del sole
+// (o della luna), cielo, nebbia, luce diffusa, e i valori condivisi con cui il resto del mondo accende di sera
+// finestre, vetrine, insegne, lampioni e fari. Nessun caso particolare: chi vuole "accendersi" usa glow() o DN.u.
+import * as THREE from 'three';
+
+const C = (h) => new THREE.Color(h);
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// tre tavolozze: giorno, tramonto (o alba), notte
+const PAL = {
+  top: [C('#3f7fc4'), C('#39508f'), C('#03060f')],
+  hor: [C('#c9dbe8'), C('#eab08a'), C('#0b1322')],
+  sun: [C('#fff1dc'), C('#ff9a55'), C('#9fb6e6')],
+  hs: [C('#dfeeff'), C('#c2abc6'), C('#44558a')],
+  hg: [C('#8a7f6a'), C('#6b5a52'), C('#1b1d27')],
+  sea: [C('#9ec2e0'), C('#d79a7c'), C('#0a1424')],
+};
+const RISE = 6.5, SET = 19.5;   // alba e tramonto (ore)
+
+export const DN = {
+  hour: 10, speed: 1 / 60,       // un'ora di gioco al minuto: il giorno dura 24 minuti
+  mode: 'auto',                  // auto | day | night (dalle impostazioni)
+  day: 1, night: 0, lamps: 0,    // quanto è giorno, quanto è notte, quanto sono accese le luci (0…1)
+  sunDir: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3(0, 1, 0), dir: new THREE.Vector3(0, 1, 0),
+  top: C('#3f7fc4'), hor: C('#c9dbe8'), light: C('#fff1dc'), lightI: 2.6, hemiSky: C('#dfeeff'), hemiGround: C('#8a7f6a'), hemiI: 1.25,
+  seaSky: C('#9ec2e0'), sunGlow: 1, moonGlow: 0, stars: 0, level: 1,
+  // uniformi condivise dagli shader del mondo
+  u: { uWin: { value: 0 }, uShop: { value: 0 }, uGlow: { value: 0 }, uLevel: { value: 1 }, uLampK: { value: 0 } },
+};
+
+const mix3 = (out, P, wd, ws, wn) => out.setRGB(P[0].r * wd + P[1].r * ws + P[2].r * wn, P[0].g * wd + P[1].g * ws + P[2].g * wn, P[0].b * wd + P[1].b * ws + P[2].b * wn);
+
+export function dnUpdate(dt) {
+  if (DN.mode === 'auto') DN.hour = (DN.hour + dt * DN.speed) % 24;
+  const h = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
+  const th = (h - RISE) / (SET - RISE) * Math.PI;
+  DN.sunDir.set(Math.cos(th), Math.sin(th) * 0.95, Math.sin(th) * 0.45 + 0.18).normalize();
+  const e = DN.sunDir.y;
+  // la luna: dalla parte opposta, sempre abbastanza alta da dare ombre leggibili
+  DN.moonDir.set(-DN.sunDir.x, Math.abs(DN.sunDir.y) * 0.7 + 0.3, -DN.sunDir.z * 0.6 + 0.25).normalize();
+  const wd = ss(0.02, 0.3, e), wn = 1 - ss(-0.22, -0.03, e), ws = Math.max(0, 1 - wd - wn);
+  DN.day = wd; DN.night = wn; DN.lamps = ss(0.07, -0.05, e);
+  mix3(DN.top, PAL.top, wd, ws, wn); mix3(DN.hor, PAL.hor, wd, ws, wn); mix3(DN.hemiSky, PAL.hs, wd, ws, wn); mix3(DN.hemiGround, PAL.hg, wd, ws, wn); mix3(DN.seaSky, PAL.sea, wd, ws, wn);
+  DN.hemiI = 1.25 * wd + 0.85 * ws + 0.78 * wn;
+  const sunUp = ss(-0.03, 0.1, e), moonUp = ss(-0.06, -0.2, e);
+  if (e > -0.045) { DN.dir.copy(DN.sunDir); if (DN.dir.y < 0.07) { DN.dir.y = 0.07; DN.dir.normalize(); } DN.lightI = (2.6 * wd + 1.5 * ws) * sunUp; mix3(DN.light, PAL.sun, wd, 1 - wd, 0); }
+  else { DN.dir.copy(DN.moonDir); DN.lightI = 0.5 * moonUp; DN.light.copy(PAL.sun[2]); }
+  DN.sunGlow = ss(-0.12, 0.02, e); DN.moonGlow = moonUp; DN.stars = ss(-0.05, -0.25, e);
+  DN.level = wd + 0.6 * ws + 0.16 * wn;                                  // quanta luce c'è in giro rispetto al giorno pieno
+  // finestre accese: tante la sera, poche a notte fonda, qualcuna prima dell'alba; vetrine fino a tardi; insegne tutta la notte
+  const L = DN.lamps, late = h >= SET - 1 ? Math.max(0, h - 22.5) : h + 1.5;   // ore dopo le 22:30 (0 = sera)
+  DN.u.uWin.value = L * (h < 12 && h > 5 ? 0.22 : Math.max(0.07, 0.5 - late * 0.17));
+  DN.u.uShop.value = L * (h < 12 ? 0.3 : Math.max(0.3, 1 - late * 0.3));
+  DN.u.uGlow.value = L; DN.u.uLampK.value = L; DN.u.uLevel.value = DN.level;
+}
+export function dnClock() { const h = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour; const m = Math.floor(h * 60); return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+
+// Fa "accendere" un materiale di sera: aggiunge al suo colore una luce propria, regolata da una delle uniformi condivise.
+//   glow(mat, 0.9)             insegne, vetrine dipinte: si illuminano con le luci della città (uGlow)
+//   glow(mat, 0.5, 'fill')     gallerie, portici: luce artificiale che compensa il buio (1 - uLevel) * lampioni
+//   glow(mat, 0.55, 'level')   fogliame: traslucenza che segue la luce che c'è (uLevel)
+export function glow(mat, k, kind = 'glow') {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey() : '';
+  const expr = kind === 'fill' ? '( 1.0 - uLevel ) * uLampK' : kind === 'level' ? 'uLevel' : 'uGlow';
+  mat.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    sh.uniforms.uGlow = DN.u.uGlow; sh.uniforms.uLevel = DN.u.uLevel; sh.uniforms.uLampK = DN.u.uLampK;
+    sh.fragmentShader = 'uniform float uGlow, uLevel, uLampK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * ' + k.toFixed(3) + ' * ' + expr + ';');
+  };
+  mat.customProgramCacheKey = () => key + '|glow' + kind + k.toFixed(3);
+  return mat;
+}
+
+// macchia di luce morbida (lampioni, fari): bianca al centro, nera al bordo, da usare con fusione additiva
+let _spot = null;
+export function spotTexture() {
+  if (_spot) return _spot;
+  const n = 64, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, '#9a9a9a'); gr.addColorStop(0.55, '#3a3a3a'); gr.addColorStop(0.8, '#101010'); gr.addColorStop(1, '#000000');
+  g.fillStyle = gr; g.fillRect(0, 0, n, n);
+  _spot = new THREE.CanvasTexture(cv); _spot.colorSpace = THREE.SRGBColorSpace; return _spot;
+}
+// materiale additivo delle macchie di luce: si spegne da solo di giorno (colore = quanto sono accese le luci)
+const _lm = [];
+export function lightMaterial(tint = '#ffffff', k = 1) {
+  const m = new THREE.MeshBasicMaterial({ map: spotTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: true,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
+  m.userData.tint = new THREE.Color(tint); m.userData.k = k; _lm.push(m); m.visible = false; return m;
+}
+export function dnMaterials() { for (const m of _lm) { const v = DN.lamps * m.userData.k; m.visible = v > 0.01; m.color.copy(m.userData.tint).multiplyScalar(v); } }

@@ -1,16 +1,17 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt28';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt28';
-import { CarAudio } from './audio.js?v=gt28';
-import { playerCar } from './models.js?v=gt28';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt28';
-import { Traffic } from './traffic.js?v=gt28';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt28';
-import { Walker, makeHero } from './foot.js?v=gt28';
-import { loadSignFonts } from './signs.js?v=gt28';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt29';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt29';
+import { CarAudio } from './audio.js?v=gt29';
+import { playerCar, setCarLevel } from './models.js?v=gt29';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt29';
+import { Traffic } from './traffic.js?v=gt29';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt29';
+import { Walker, makeHero } from './foot.js?v=gt29';
+import { loadSignFonts } from './signs.js?v=gt29';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt29';
 
-const V = 'gt28';
+const V = 'gt29';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -60,15 +61,25 @@ if (sun.castShadow) {
   Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.09;
 }
 scene.add(sun, sun.target);
-// cielo
+// fari dell'auto del giocatore: un fascio vero (illumina strada, muri, auto); con la qualità bassa solo la macchia a terra
+const beam = OPT.q === 'low' ? null : new THREE.SpotLight('#fff0d2', 0, 85, 0.6, 0.9, 1.5);
+if (beam) scene.add(beam, beam.target);
+const beamPool = new THREE.Mesh(new THREE.PlaneGeometry(9, 17).rotateX(-Math.PI / 2).translate(0, 0.05, 9.5), lightMaterial('#fff0d2', beam ? 0.35 : 0.9));
+beamPool.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); beamPool.frustumCulled = false; beamPool.renderOrder = 3; scene.add(beamPool);
+// cielo: sfumatura, sole con l'alone caldo di alba e tramonto, luna e stelle di notte
 const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { sunDir: { value: SUN_DIR }, top: { value: new THREE.Color('#3f7fc4') }, hor: { value: FOG } },
+  uniforms: { sunDir: { value: DN.sunDir }, moonDir: { value: DN.moonDir }, top: { value: DN.top }, hor: { value: DN.hor }, sunGlow: { value: 1 }, moonGlow: { value: 0 }, stars: { value: 0 } },
   vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }',
-  fragmentShader: `uniform vec3 sunDir, top, hor; varying vec3 vd;
-    void main(){ float h = max(vd.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55));
-      float s = max(dot(vd, sunDir), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.18);
-      if (vd.y < 0.0) c = mix(hor, vec3(0.16,0.32,0.45), clamp(-vd.y*6.0,0.0,1.0));
+  fragmentShader: `uniform vec3 sunDir, moonDir, top, hor; uniform float sunGlow, moonGlow, stars; varying vec3 vd;
+    float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+    void main(){ vec3 d = normalize(vd); float h = max(d.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55));
+      float s = max(dot(d, sunDir), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.18) * sunGlow;
+      c += vec3(1.0, 0.42, 0.12) * pow(s, 3.0) * (1.0 - h) * (1.0 - h) * 0.45 * sunGlow * (1.0 - smoothstep(0.0, 0.4, sunDir.y));
+      float m = max(dot(d, moonDir), 0.0); c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.99962, 0.9998, m) * 1.5 + pow(m, 40.0) * 0.05) * moonGlow;
+      if (stars > 0.0 && d.y > 0.0) { vec3 p = d * 240.0, ip = floor(p); float r = h31(ip); vec3 f = fract(p) - 0.5;
+        c += vec3(0.9, 0.95, 1.0) * step(0.9965, r) * smoothstep(0.4, 0.05, length(f)) * stars * smoothstep(0.0, 0.22, d.y) * (0.35 + 0.65 * fract(r * 71.3)); }
+      if (d.y < 0.0) c = mix(hor, hor * vec3(0.35, 0.5, 0.6), clamp(-d.y*6.0,0.0,1.0));
       gl_FragColor = vec4(c, 1.0);
 #include <colorspace_fragment>
 }`,
@@ -77,13 +88,13 @@ sky.renderOrder = -10; scene.add(sky);
 // mare
 const seaMat = new THREE.ShaderMaterial({
   transparent: true, fog: true,
-  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sunDir: { value: SUN_DIR }, camPos: { value: new THREE.Vector3() } }]),
+  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sunDir: { value: SUN_DIR }, camPos: { value: new THREE.Vector3() }, skyc: { value: DN.seaSky }, lcol: { value: new THREE.Color(1, 0.92, 0.75) }, lvl: { value: 1 } }]),
   vertexShader: `varying vec3 wp;
 #include <fog_pars_vertex>
     void main(){ vec4 w = modelMatrix * vec4(position,1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
-  fragmentShader: `uniform float t; uniform vec3 sunDir, camPos; varying vec3 wp;
+  fragmentShader: `uniform float t, lvl; uniform vec3 sunDir, camPos, skyc, lcol; varying vec3 wp;
 #include <fog_pars_fragment>
     float wv(vec2 p, vec2 d, float f, float s){ return sin(dot(p, d) * f + t * s); }
     void main(){
@@ -95,9 +106,9 @@ const seaMat = new THREE.ShaderMaterial({
       vec3 n = normalize(vec3(-dx, 1.0, -dz));
       vec3 v = normalize(camPos - wp);
       float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-      vec3 deep = vec3(0.03, 0.17, 0.27), shallow = vec3(0.08, 0.36, 0.42), skyc = vec3(0.62, 0.76, 0.88);
+      vec3 deep = vec3(0.03, 0.17, 0.27) * lvl;
       vec3 c = mix(deep, skyc, 0.15 + fr * 0.75);
-      vec3 h = normalize(sunDir + v); c += vec3(1.0, 0.92, 0.75) * pow(max(dot(n, h), 0.0), 220.0) * 2.5;
+      vec3 h = normalize(sunDir + v); c += lcol * pow(max(dot(n, h), 0.0), 220.0) * 2.5;
       float dist = length(camPos.xz - p);
       float a = mix(0.72, 0.96, clamp(dist / 120.0, 0.0, 1.0));
       gl_FragColor = vec4(c, a);
@@ -148,6 +159,7 @@ status('Costruisco i quartieri vicini…', 0.35);
 // ---------------- auto del giocatore
 // Uno alla volta ha la fisica (car); quelli usati e lasciati in giro restano fermi dove sono (LEFT) e ci si può risalire.
 const VSTART = { veh: G.veh && VEH[G.veh[0]] !== undefined ? VEH[G.veh[0]] : VEH.maestrale, color: G.veh && Number.isFinite(G.veh[1]) ? G.veh[1] : 0x0b0c0f };
+if (Number.isFinite(G.hour)) DN.hour = G.hour;
 const car = new Car(world, specOf(VSTART.veh));
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto';
 car.place(sp.x, sp.z, sp.a);
@@ -161,16 +173,17 @@ HEROCAR.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 function vehModel(veh, color) {
   const v = VEHICLES[veh];
   if (v.hero) return { group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color, eye: [0.6, 1.32], siren: () => {},
-    lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); } };
+    lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : HEROCAR.lights.on > 0.5 ? '#c01414' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); },
+    night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = driveModel(veh, color);
-  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, eye: [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
+  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, eye: [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 let NOW = vehModel(VSTART.veh, VSTART.color); scene.add(NOW.group);
 const LEFT = [];   // {M, x, y, z, yaw, L, W, coll}
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
-  M.group.position.set(x, y + 0.02, z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) if (w.front) w.steer.rotation.y = 0; M.lamps(false, false); M.siren(0);
+  M.group.position.set(x, y + 0.02, z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) if (w.front) w.steer.rotation.y = 0; M.night(0); M.lamps(false, false); M.siren(0);
   return { M, x, y, z, yaw, L: v.L, W: v.W, coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true })) };
 }
 function dropLeft(o, keepModel = false) {
@@ -497,6 +510,8 @@ for (const p of meta.places) { const b = document.createElement('button'); b.tex
 if (OPT.steer !== 'tilt') OPT.steer = 'slider';
 $('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
 $('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
+$('#optTime').value = OPT.time || 'auto';
+$('#optTime').addEventListener('change', (e) => { OPT.time = e.target.value; saveOpt(); });
 $('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') traffic.clear(); });
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
@@ -849,6 +864,7 @@ function helpFoot() {
 function writeSave() {
   if (noSave || !ST.started) return;
   G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color];
+  G.hour = +DN.hour.toFixed(2);
   G.hero = ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;
   saveGame(G);
 }
@@ -883,7 +899,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -905,6 +921,24 @@ addEventListener('pageshow', () => setBackground(document.hidden));
 addEventListener('blur', () => { if (document.hidden) setBackground(true); });
 // traffico: gli passo chi sono (veicolo, clacson, sirena) e da dove guardo; lui mi dice chi suona
 const TVIEW = { x: 0, z: 0, dx: 0, dz: 1 }, TX = { horn: false, siren: false, L: 4.3, W: 1.8, m: 1300, view: TVIEW }, _tv = new THREE.Vector3();
+// giorno e notte: l'ora avanza, e sole (o luna), cielo, nebbia, mare e fari la seguono
+let clockShown = '';
+const ENVM = []; HEROCAR.group.traverse((o) => { const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
+function dayNight(dt, fx, fz) {
+  DN.mode = OPT.time || 'auto'; dnUpdate(dt); dnMaterials();
+  SUN_DIR.copy(DN.dir); sun.color.copy(DN.light); sun.intensity = DN.lightI;
+  hemi.color.copy(DN.hemiSky); hemi.groundColor.copy(DN.hemiGround); hemi.intensity = DN.hemiI;
+  scene.fog.color.copy(DN.hor);
+  const su = sky.material.uniforms; su.sunGlow.value = DN.sunGlow; su.moonGlow.value = DN.moonGlow; su.stars.value = DN.stars;
+  const sea = seaMat.uniforms; sea.lvl.value = 0.25 + 0.75 * DN.level; sea.lcol.value.copy(DN.light).multiplyScalar(Math.min(1, DN.lightI / 2.2 + DN.moonGlow * 0.3));
+  const env = 0.12 + 0.88 * DN.level; setCarLevel(env); for (const q of ENVM) q[0].envMapIntensity = q[1] * env;
+  // fari: accesi dal tramonto all'alba quando si guida
+  const on = ST.mode === 'car' ? DN.lamps : 0, v = VEHICLES[NOW.veh], yw = car.yaw, cp = Math.cos(car.pitch || 0);
+  if (beam) { beam.intensity = 190 * on; if (on > 0) { beam.position.set(car.x + fx * 2.2, car.y + 5.5, car.z + fz * 2.2); beam.target.position.set(car.x + fx * 17, car.y - Math.sin(car.pitch || 0) * 17, car.z + fz * 17); } }
+  beamPool.visible = beamPool.material.visible && on > 0.01;
+  if (beamPool.visible) { beamPool.position.set(car.x + fx * v.L * 0.5 * cp, car.y, car.z + fz * v.L * 0.5 * cp); beamPool.rotation.set(0, 0, 0); beamPool.rotateY(yw); beamPool.rotateX(-(car.pitch || 0)); }
+  const ck = dnClock(); if (ck !== clockShown) { clockShown = ck; $('#clock').textContent = ck; }
+}
 function updateTraffic(dt) {
   const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m;
   camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; TVIEW.x = camera.position.x; TVIEW.z = camera.position.z; TVIEW.dx = _tv.x / l; TVIEW.dz = _tv.z / l;
@@ -937,6 +971,7 @@ function frame(now) {
   PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw); PCg.rotateX(-car.pitch - car.bodyPitch); PCg.rotateZ(car.roll * 0 - car.bodyRoll);
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   for (const w of NOW.wheels) { w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer; }
+  NOW.night(ST.mode === 'car' ? DN.lamps : 0);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
@@ -945,6 +980,7 @@ function frame(now) {
   updateCamera(dt);
   // sole e ombre seguono il giocatore
   const py = ST.mode === 'car' ? car.y : hero.y;
+  dayNight(ST.paused ? 0 : dt, fx, fz);
   sun.position.set(px + SUN_DIR.x * 200, py + SUN_DIR.y * 200, pz + SUN_DIR.z * 200); sun.target.position.set(px, py, pz);
   sky.position.copy(camera.position);
   seaMat.uniforms.t.value = ST.t; seaMat.uniforms.camPos.value.copy(camera.position);

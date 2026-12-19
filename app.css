@@ -119,6 +119,7 @@ body.touch.foot #gauge{display:none}
 /* step 3: soldi, aiuti, nome della zona, statistiche, elenco radio */
 #start #newGame{font-size:13px;font-weight:600;padding:7px 16px;margin-top:8px;background:rgba(255,255,255,.14);box-shadow:none}
 #money{position:absolute;top:calc(138px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:124px;text-align:center;font-weight:800;font-size:17px;color:#7fe08f;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
+#clock{position:absolute;top:calc(161px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:124px;text-align:center;font-weight:700;font-size:13px;color:#fff;opacity:.92;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
 #help{position:absolute;top:calc(58px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));max-width:min(300px,42vw);background:rgba(12,20,28,.78);border-left:3px solid #f2c230;padding:7px 11px;border-radius:8px;font-size:13px;line-height:1.35;font-weight:500;opacity:0;transition:opacity .35s}
 #help.show{opacity:1}
 #banner{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(170px + env(safe-area-inset-top));text-align:right;opacity:0;transition:opacity .8s;text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);max-width:46vw}

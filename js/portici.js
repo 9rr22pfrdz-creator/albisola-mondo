@@ -6,6 +6,7 @@
 // grossi, volte, due piani d'altezza), 1 archi ribassati, 2 pilastri e travi, 3 passaggio pedonale sotto un palazzo.
 // Le torri (b.k === 'torre') ricevono la scarpa, il coronamento sporgente su beccatelli e i merli.
 import * as THREE from 'three';
+import { glow } from './daynight.js?v=gt29';
 
 const s2l = (x) => Math.pow(x, 2.2);
 function lin(c) { if (typeof c === 'string') c = parseInt(c.replace('#', ''), 16); return [s2l(((c >> 16) & 255) / 255), s2l(((c >> 8) & 255) / 255), s2l((c & 255) / 255)]; }
@@ -70,11 +71,11 @@ function floorCanvas(kind) {
 }
 export function porticoMaterials(M) {
   if (M.porWall) return;
-  M.porWall = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  M.porWall = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.26, 'fill');   // sotto i portici di sera c'è luce
   M.porFloor = [];
   for (let k = 0; k < 6; k++) {
     const t = new THREE.CanvasTexture(floorCanvas(k)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    M.porFloor.push(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }));
+    M.porFloor.push(glow(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), 0.34, 'fill'));
   }
 }
 
