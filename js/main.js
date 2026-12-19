@@ -1,13 +1,14 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt24';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt24';
-import { CarAudio } from './audio.js?v=gt24';
-import { playerCar } from './models.js?v=gt24';
-import { Traffic } from './traffic.js?v=gt24';
-import { loadSignFonts } from './signs.js?v=gt24';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt25';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt25';
+import { CarAudio } from './audio.js?v=gt25';
+import { playerCar } from './models.js?v=gt25';
+import { Traffic } from './traffic.js?v=gt25';
+import { Walker, makeHero } from './foot.js?v=gt25';
+import { loadSignFonts } from './signs.js?v=gt25';
 
-const V = 'gt24';
+const V = 'gt25';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -146,38 +147,31 @@ scene.add(PC.group);
 const traffic = new Traffic(scene, world);   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 
-// ---------------- personaggio (a piedi)
-const HERO = new THREE.Group(); const limbs = {};
-{
-  const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
-  const skin = mat('#e0b896'), shirt = mat('#2f6db5'), pants = mat('#2b2f3a'), shoe = mat('#f2f2f2'), hair = mat('#3a2a20');
-  const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o; };
-  HERO.add(part(new THREE.BoxGeometry(0.46, 0.6, 0.26), shirt, 0, 1.22, 0), part(new THREE.SphereGeometry(0.15, 12, 10), skin, 0, 1.7, 0), part(new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 1.72, -0.01));
-  const limb = (w, len, m, x, y, foot) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(part(new THREE.BoxGeometry(w, len, w), m, 0, -len / 2, 0)); if (foot) p.add(part(new THREE.BoxGeometry(w + .02, .08, .26), shoe, 0, -len, .05)); HERO.add(p); return p; };
-  limbs.la = limb(0.12, 0.6, skin, -0.31, 1.5); limbs.ra = limb(0.12, 0.6, skin, 0.31, 1.5); limbs.ll = limb(0.16, 0.9, pants, -0.12, 0.92, true); limbs.rl = limb(0.16, 0.9, pants, 0.12, 0.92, true);
-  HERO.visible = false; scene.add(HERO);
-}
-const hero = { x: 0, z: 0, y: 0, a: 0, v: 0, ph: 0 };
+// ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
+const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HERO);
+const hero = new Walker(world);
 
 // ---------------- stato di gioco
-const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, started: false, horn: false };
+const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, started: false, horn: false, fcam: 0, fyaw: 0, fpitch: 0.22, look: 0, lookPrev: 0 };
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookOff = new THREE.Vector3(0, 1, 0);
 { const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 8, car.y + 3.5, car.z - fz * 8); camLook.set(car.x, car.y + 1, car.z); }
 
 // ---------------- input
 const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false };
-const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0 };
+const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0 };
+let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyR') resetCar();
-  if (e.code === 'KeyF') toggleFoot();
+  if (e.code === 'KeyF' || e.code === 'Enter') toggleFoot();
+  if (e.code === 'Space' && ST.mode === 'foot') jumpQ = true;
   if (e.code === 'KeyM') { OPT.mini = !OPT.mini; saveOpt(); $('#mini').classList.toggle('hide', !OPT.mini); }
-  if (e.code === 'KeyE' && !car.auto) car.shift(1);
-  if (e.code === 'KeyQ' && !car.auto) car.shift(-1);
+  if (e.code === 'KeyE' && !car.auto && ST.mode === 'car') car.shift(1);
+  if (e.code === 'KeyQ' && !car.auto && ST.mode === 'car') car.shift(-1);
   if (e.code === 'KeyH') audio.horn(true);
   if (e.code === 'Escape') toggleMenu();
   if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -190,7 +184,8 @@ function holdBtn(el, key, val = 1) {
   el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
 }
-holdBtn($('#hand'), 'hand');
+holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back');
+{ const j = $('#bJump'); const go = (e) => { e.preventDefault(); e.stopPropagation(); touch.jump = 1; }; j.addEventListener('touchstart', go, { passive: false }); j.addEventListener('mousedown', go); }
 // pedali: stessa zona di tocco di sempre, ma a vista solo due barrette sul bordo.
 // Appena appoggi il dito il pedale è AL MASSIMO; tenendo premuto puoi scorrere per dosarlo:
 // GAS scorri in giù per dare meno gas, FRENO scorri in su per frenare meno (tornando indietro risale al massimo).
@@ -277,17 +272,22 @@ const drag = { id: null, x: 0, y: 0 };
 renderer.domElement.addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
   ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
 const endDrag = (e) => { if (drag.id === e.pointerId) drag.id = null; };
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 {
-  const base = $('#joy'), knob = $('#knob'); let jid = null, cx = 0, cy = 0;
-  const mv = (x, y) => { let dx = x - cx, dy = y - cy; const L = Math.hypot(dx, dy), R = 50; if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.joyX = dx / R; touch.joyY = dy / R; };
-  base.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; jid = t.identifier; const r = base.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; mv(t.clientX, t.clientY); }, { passive: false });
-  base.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === jid) mv(t.clientX, t.clientY); }, { passive: false });
-  const end = (e) => { for (const t of e.changedTouches) if (t.identifier === jid) { jid = null; knob.style.transform = ''; touch.joyX = touch.joyY = 0; } };
-  base.addEventListener('touchend', end); base.addEventListener('touchcancel', end);
+  const zone = $('#joyZone'), base = $('#joy'), knob = $('#knob'); let jid = null, cx = 0, cy = 0;
+  const mv = (x, y) => { let dx = x - cx, dy = y - cy; const L = Math.hypot(dx, dy), R = 52; if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.joyX = dx / R; touch.joyY = dy / R; };
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault(); if (jid !== null) return; const t = e.changedTouches[0]; jid = t.identifier; const zr = zone.getBoundingClientRect(), w = base.offsetWidth;
+    base.style.left = clamp(t.clientX - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; base.style.bottom = 'auto'; base.style.top = clamp(t.clientY - zr.top - w / 2, 0, zr.height - w - 4) + 'px';
+    const r = base.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; base.classList.add('on'); mv(t.clientX, t.clientY);
+  }, { passive: false });
+  zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === jid) mv(t.clientX, t.clientY); }, { passive: false });
+  const end = (e) => { for (const t of e.changedTouches) if (t.identifier === jid) { jid = null; knob.style.transform = ''; touch.joyX = touch.joyY = 0; base.style.left = base.style.top = base.style.bottom = ''; base.classList.remove('on'); } };
+  zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
 }
 // sterzo a inclinazione
 let tiltOK = false;
@@ -306,7 +306,8 @@ async function enableTilt() {
 function readPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of pads) { if (!p) continue;
     const b = (i) => p.buttons[i] ? p.buttons[i].value : 0;
-    return { thr: b(7), brk: b(6), steer: Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0, hand: b(0) > 0.5 ? 1 : 0, up: b(5) > 0.5, dn: b(4) > 0.5, cam: b(3) > 0.5 }; }
+    const ax = (i) => Math.abs(p.axes[i] || 0) > 0.12 ? p.axes[i] : 0;
+    return { thr: b(7), brk: b(6), steer: Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0, hand: b(0) > 0.5 ? 1 : 0, up: b(5) > 0.5, dn: b(4) > 0.5, cam: b(3) > 0.5, lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), a: b(0) > 0.5, x: b(2) > 0.5, y: b(3) > 0.5, back: b(1) > 0.5 }; }
   return null;
 }
 let padPrev = {};
@@ -317,8 +318,10 @@ function readInput(dt) {
   thr = Math.max(thr, touch.gas); brk = Math.max(brk, touch.brake); hand = Math.max(hand, touch.hand);
   if (OPT.steer === 'tilt' && tiltOK && isTouch) { st = touch.tilt; analog = true; }
   else if (touch.slide) { st = Math.sign(touch.slide) * Math.pow(Math.abs(touch.slide), 1.25); analog = true; }   // un po' più fine al centro
-  const pad = readPad();
+  const pad = ST.mode === 'car' ? readPad() : null;
+  ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.back)) ? 1 : K.KeyZ ? 2 : K.KeyX ? 3 : 0;
   if (pad) {
+    if (pad.rx || pad.ry) { ST.camYaw -= pad.rx * dt * 2.4; ST.camPitch = clamp(ST.camPitch + pad.ry * dt * 1.4, -0.2, 1.2); ST.lookT = 1.2; }
     thr = Math.max(thr, pad.thr); brk = Math.max(brk, pad.brk); if (pad.steer) { st = pad.steer; analog = true; } hand = Math.max(hand, pad.hand);
     if (pad.up && !padPrev.up && !car.auto) car.shift(1); if (pad.dn && !padPrev.dn && !car.auto) car.shift(-1); if (pad.cam && !padPrev.cam) cycleCam(); padPrev = pad;
   }
@@ -329,8 +332,12 @@ function readInput(dt) {
 }
 
 // ---------------- azioni
-function cycleCam() { ST.cam = (ST.cam + 1) % 4; ST.camYaw = 0; flash(['Camera inseguimento', 'Camera alta', 'Camera cofano', 'Camera cinematica'][ST.cam]); }
+function cycleCam() {
+  if (ST.mode === 'foot') { ST.fcam = (ST.fcam + 1) % 4; HERO.visible = ST.fcam !== 3; ST.fpitch = ST.fcam === 3 ? 0 : 0.22; flash(['Camera vicina', 'Camera lontana', 'Camera dall\'alto', 'Camera in prima persona'][ST.fcam]); return; }
+  ST.cam = (ST.cam + 1) % 4; ST.camYaw = 0; flash(['Camera inseguimento', 'Camera alta', 'Camera cofano', 'Camera cinematica'][ST.cam]);
+}
 function resetCar() {
+  if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a); flash('Rimesso in strada'); } return; }
   const r = world.nearestRoad(car.x, car.z, 400);
   if (r) {
     let a = r.a; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (Math.sin(a) * fx + Math.cos(a) * fz < 0) a += Math.PI;
@@ -340,24 +347,37 @@ function resetCar() {
   flash('Rimesso in strada');
 }
 function teleport(p) {
-  car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; PC.group.visible = true; document.body.classList.remove('foot'); $('#joy').classList.add('hide');
+  car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; PC.group.visible = true; document.body.classList.remove('foot');
   $('#bFoot').textContent = '🚶';
   const fx = Math.sin(p.a), fz = Math.cos(p.a); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
 }
+const CARBOX = { L: 4.45, W: 1.86 };
+// un posto libero accanto all'auto dove mettere i piedi: lato guida, poi passeggero, poi dietro
+function exitSpot() {
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), rx = -fz, rz = fx;
+  hero.y = car.y; hero.boxes = [{ x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: CARBOX.L, W: CARBOX.W }];
+  for (const [s, f] of [[-1.5, 0.1], [1.5, 0.1], [0, -3.0], [-1.5, -1.4], [1.5, -1.4], [0, 3.0]]) {
+    const x = car.x + rx * s + fx * f, z = car.z + rz * s + fz * f, [px, pz] = hero.pushOut(x, z);
+    if (Math.hypot(px - x, pz - z) < 0.25 && Math.abs(world.surfaceAt(px, pz, car.y + 0.4) - car.y) < 0.9) return [px, pz];
+  }
+  return [car.x + rx * -1.5, car.z + rz * -1.5];
+}
 function toggleFoot() {
   if (ST.mode === 'car') {
     if (car.speed > 3) { flash('Rallenta per scendere'); return; }
-    ST.mode = 'foot'; const rx = -Math.cos(car.yaw), rz = Math.sin(car.yaw);
-    hero.x = car.x - rx * 1.6; hero.z = car.z - rz * 1.6; hero.a = car.yaw; hero.y = world.surfaceAt(hero.x, hero.z, car.y + 1);
-    HERO.visible = true; document.body.classList.add('foot'); $('#joy').classList.toggle('hide', !isTouch); car.u = car.v = car.r = 0;
-    $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Fai comparire l\'auto qui / sali';
+    const [x, z] = exitSpot();
+    ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); hero.stamina = Math.max(hero.stamina, 0.5);
+    ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
+    HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); car.u = car.v = car.r = 0;
+    $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali in auto (da vicino) / falla comparire qui';
   } else {
-    if (Math.hypot(hero.x - car.x, hero.z - car.z) > 6) {   // auto lontana: la faccio comparire qui
-      car.place(hero.x, hero.z, hero.a); car.u = car.v = car.r = 0; flash('Auto qui'); ST.lookT = 0; ST.camYaw = 0;
-      const fx = Math.sin(hero.a), fz = Math.cos(hero.a); camPos.set(hero.x - fx * 5.3, car.y + 1.85, hero.z - fz * 5.3);
+    if (Math.hypot(hero.x - car.x, hero.z - car.z) > 3.4 || Math.abs(hero.y - car.y) > 2.5) {   // auto lontana: la faccio comparire qui
+      if (hero.swim || !hero.ground) { flash(hero.swim ? 'Non in acqua' : 'Non ora'); return; }
+      car.place(hero.x, hero.z, hero.a); car.u = car.v = car.r = 0; flash('Auto qui');
     }
-    ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); $('#joy').classList.add('hide');
+    ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
+    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
     $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi';
   }
 }
@@ -503,7 +523,7 @@ function startGame() {
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
 }
-$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, R rimetti in strada, Esc menu.';
+$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA e SCATTO, trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, trascina col mouse per guardare.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti
@@ -542,16 +562,17 @@ function drawGauge() {
 
 // ---------------- camera
 const tmpV = new THREE.Vector3();
-function camBlocked(ax, az, bx, bz) {   // accorcia la camera se un palazzo è in mezzo
+function camBlocked(ax, az, bx, bz, by = car.y) {   // accorcia la camera se un palazzo è in mezzo
   let tmin = 1; const near = world.nearColliders((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 2);
   for (const c of near) {
-    if (c.tun && Math.abs(c.y - car.y) < 3) {   // pareti delle gallerie: la camera resta dentro il tubo
+    if (c.tun && Math.abs(c.y - by) < 3) {   // pareti delle gallerie: la camera resta dentro il tubo
       const s = c.seg, d = (bx - ax) * (s[3] - s[1]) - (bz - az) * (s[2] - s[0]); if (Math.abs(d) < 1e-9) continue;
       const t = ((s[0] - ax) * (s[3] - s[1]) - (s[1] - az) * (s[2] - s[0])) / d, u = ((s[0] - ax) * (bz - az) - (s[1] - az) * (bx - ax)) / d;
       if (t > 0 && t < tmin && u >= 0 && u <= 1) tmin = t; continue;
     }
     if (!c.r) continue;
-    if (c.y0 !== undefined && c.y0 > car.y + 2.5) continue;   // palazzi sul monte sopra una galleria: la camera non si accorcia
+    if (c.y0 !== undefined && c.y0 > by + 2) continue;        // palazzi sul monte sopra una galleria, corpi sospesi dei portici
+    if (c.y1 !== undefined && c.y1 < by + 0.3) continue;
     const r = c.r, n = r.length / 2;
     for (let i = 0, j = n - 1; i < n; j = i++) {
       const x1 = r[j * 2], z1 = r[j * 2 + 1], x2 = r[i * 2], z2 = r[i * 2 + 1];
@@ -579,13 +600,30 @@ function updateCamera(dt) {
   if (ST.mode === 'car' && ST.lookT > 0.25 && inp.thr > 0.2 && car.speed > 1.5) ST.lookT = 0.25;
   if (ST.lookT > 0) ST.lookT -= dt; else { const k = Math.max(0, 1 - dt * 3.2); ST.camYaw *= k; ST.camPitch = 0.18 + (ST.camPitch - 0.18) * k; }
   if (ST.mode === 'foot') {
-    const a = hero.a + ST.camYaw; const d = 4.2;
-    tx = hero.x - Math.sin(a) * d * Math.cos(ST.camPitch * 0.6); tz = hero.z - Math.cos(a) * d * Math.cos(ST.camPitch * 0.6); ty = hero.y + 1.7 + d * Math.sin(ST.camPitch);
-    lx = hero.x; ly = hero.y + 1.5; lz = hero.z; rate = 10;
+    // a piedi la camera resta dove la metti col dito; camminando torna piano alle spalle del personaggio
+    if (ST.fcam !== 3 && ST.lookT <= 0 && hero.speed > 0.6 && !ST.look) {
+      let da = hero.a - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      if (Math.abs(da) < 2.5) ST.fyaw += da * Math.min(1, dt * (0.7 + hero.speed * 0.16));
+      ST.fpitch += ((ST.fcam === 2 ? 1.3 : 0.22) - ST.fpitch) * Math.min(1, dt * 1.2);
+    }
+    const a = ST.fyaw + (ST.look === 1 ? Math.PI : ST.look === 2 ? Math.PI / 2 : ST.look === 3 ? -Math.PI / 2 : 0);
+    const eye = hero.swim ? 0.25 - hero.y : 1.52, sx = Math.sin(a), sz = Math.cos(a);
+    if (ST.fcam === 3) {            // prima persona
+      const cp = Math.cos(ST.fpitch); tx = hero.x + sx * 0.1; tz = hero.z + sz * 0.1; ty = hero.y + (hero.swim ? eye + 0.1 : 1.66);
+      lx = tx + sx * cp * 10; lz = tz + sz * cp * 10; ly = ty - Math.sin(ST.fpitch) * 10; rate = 60;
+    } else {
+      const fc = ST.fcam === 2 && ceilAt(hero.x, hero.z, hero.y) < 1e8 ? 0 : ST.fcam;   // sotto un portico la vista dall'alto non vede nulla: scende
+      const d = fc === 0 ? 3.7 : fc === 1 ? 6.6 : 21, p = fc === 2 ? Math.max(1.05, ST.fpitch) : fc === ST.fcam ? ST.fpitch : 0.22, cp = Math.cos(p);
+      lx = hero.x; ly = hero.y + eye; lz = hero.z;
+      tx = hero.x - sx * d * cp; tz = hero.z - sz * d * cp; ty = hero.y + eye + 0.15 + d * Math.sin(p);
+      if (fc !== 2) { const k = camBlocked(lx, lz, tx, tz, hero.y); if (k < 1) { const kk = Math.max(0.12, k - 0.1); tx = lx + (tx - lx) * kk; tz = lz + (tz - lz) * kk; ty = ly + 0.15 + (ty - ly - 0.15) * Math.max(kk, 0.45); } }
+      // la camera non finisce dentro un'auto ferma: le passa sopra il tetto
+      if (fc !== 2) for (const b of hero.boxes) { if (Math.abs(b.y - hero.y) > 2.5) continue; const s = Math.sin(b.yaw), c = Math.cos(b.yaw), ex = tx - b.x, ez = tz - b.z; if (Math.abs(ex * s + ez * c) < b.L / 2 + 0.45 && Math.abs(ex * c - ez * s) < b.W / 2 + 0.45) ty = Math.max(ty, b.y + 2.0); }
+      rate = 12;
+    }
   } else {
     const sp = car.speed; const vel = Math.atan2(Math.sin(car.yaw) * car.u + Math.cos(car.yaw) * car.v, Math.cos(car.yaw) * car.u - Math.sin(car.yaw) * car.v);
-    let a = car.yaw + ST.camYaw;
-    if (car.u < -1) a += 0;   // in retro la camera resta dietro
+    let a = car.yaw + ST.camYaw + (ST.look === 1 ? Math.PI : ST.look === 2 ? Math.PI / 2 : ST.look === 3 ? -Math.PI / 2 : 0);
     const fx = Math.sin(a), fz = Math.cos(a);
     if (ST.cam === 0 || ST.cam === 1) {
       // camera da gioco di corse anni '90: vicina, bassa, auto grande in basso al centro.
@@ -594,6 +632,7 @@ function updateCamera(dt) {
       const d = (near ? 4.75 : 7.2) + pull * (near ? 0.7 : 1.2), hgt = (near ? 1.72 : 2.75) + ST.camPitch * 4;
       tx = car.x - fx * d; tz = car.z - fz * d; ty = car.y + hgt;
       lx = car.x + fx * 4; ly = car.y + (near ? 0.8 : 0.9); lz = car.z + fz * 4; rate = near ? 7 : 6;
+      if (ST.look) { const k2 = ST.look === 1 ? 0.5 : 0.25; lx = car.x + fx * 4 * k2; lz = car.z + fz * 4 * k2; }
     } else if (ST.cam === 2) {
       tx = car.x + fx * 0.6; tz = car.z + fz * 0.6; ty = car.y + 1.32; lx = car.x + fx * 20; ly = car.y + 1.1 + Math.tan(car.pitch) * 20; lz = car.z + fz * 20; rate = 40;
     } else {
@@ -605,7 +644,8 @@ function updateCamera(dt) {
       if (k < 1) { const kk = Math.max(0.3, k - 0.06); tx = car.x + (tx - car.x) * kk; tz = car.z + (tz - car.z) * kk; }
     }
   }
-  const s = 1 - Math.exp(-rate * dt);
+  let s = 1 - Math.exp(-rate * dt);
+  if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.y : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
   if (ST.mode === 'car' && ST.cam !== 2) {
     // smorza la posizione RELATIVA all'auto: niente ritardo che cresce con la velocità,
     // resta solo l'effetto di rotazione in curva e un minimo di elasticità
@@ -615,47 +655,51 @@ function updateCamera(dt) {
     if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; }
     camPos.x = car.x + nx; camPos.z = car.z + nz; camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
-  const gmin = world.surfaceAt(camPos.x, camPos.z, camPos.y) + 0.6; if (camPos.y < gmin) camPos.y = gmin;
-  if (!(ST.cam === 2 && ST.mode === 'car')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
+  const gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, camPos.y) + 0.6, 0.3); if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
+  if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
     const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero;
     lookOff.x += (lx - b.x - lookOff.x) * k; lookOff.y += (ly - b.y - lookOff.y) * k; lookOff.z += (lz - b.z - lookOff.z) * k;
     camLook.set(b.x + lookOff.x, b.y + lookOff.y, b.z + lookOff.z); }
-  if (ST.cam === 2 && ST.mode === 'car') { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
+  if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3 && Math.hypot(camPos.x - hero.x, camPos.z - hero.z) > 0.85;
   if (window.__dbgCam) { const d = window.__dbgCam; camera.position.set(d[0], d[1], d[2]); camera.lookAt(d[3], d[4], d[5]); }
   const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60;   // max +7° con la velocità
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 
 // ---------------- a piedi
+let stepPh = 0, quayT = -99;
 function updateFoot(dt) {
   let mx = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0) + touch.joyX;
   let mz = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0) - touch.joyY;
-  const L = Math.hypot(mx, mz); const run = K.ShiftLeft || L > 0.95;
-  if (L > 0.1) {
-    const ca = hero.a + ST.camYaw; const fx = Math.sin(ca), fz = Math.cos(ca), rx = -fz, rz = fx;
-    let dx = fx * mz + rx * mx, dz = fz * mz + rz * mx; const n = Math.hypot(dx, dz); dx /= n; dz /= n;
-    const spd = run ? 5.5 : 2.4;
-    hero.x += dx * spd * dt * Math.min(1, L); hero.z += dz * spd * dt * Math.min(1, L);
-    const ta = Math.atan2(dx, dz); let da = ta - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.a += da * Math.min(1, dt * 8);
-    ST.camYaw -= da * Math.min(1, dt * 8);
-    hero.v = spd * Math.min(1, L);
-  } else hero.v *= 0.8;
-  // collisioni con i palazzi
-  for (const c of world.nearColliders(hero.x, hero.z, 1.5)) {
-    if (c.r) {
-      if (c.y0 !== undefined && c.y0 > hero.y + 2.2) continue;   // corpo sospeso (portico, passaggio): ci si cammina sotto
-      const r = polyPushLocal(hero.x, hero.z, 0.3, c.r); if (r) { hero.x += r[0] * r[2]; hero.z += r[1] * r[2]; }
-    } else if (c.c && !c.b && c.y1 === undefined) {              // pilastri
-      const dx = hero.x - c.c[0], dz = hero.z - c.c[1], d = Math.hypot(dx, dz) || 1e-3, m = c.c[2] + 0.3;
-      if (d < m) { hero.x += dx / d * (m - d); hero.z += dz / d * (m - d); }
-    }
+  let sprint = !!(K.ShiftLeft || K.ShiftRight || touch.run), jump = jumpQ || !!touch.jump; jumpQ = false; touch.jump = 0;
+  const pad = readPad();
+  if (pad) {
+    mx += pad.lx; mz -= pad.ly; sprint = sprint || pad.thr > 0.4 || pad.a; if (pad.x && !padPrev.x) jump = true; if (pad.y && !padPrev.y) cycleCam();
+    if (pad.rx || pad.ry) { ST.fyaw -= pad.rx * dt * 2.6; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.5, -0.3, 1.35); ST.lookT = 3; }
+    padPrev = pad;
   }
-  const gy = world.surfaceAt(hero.x, hero.z, hero.y + 0.5); hero.y += (gy - hero.y) * Math.min(1, dt * 15);
-  hero.ph += hero.v * dt * 2.2; const sw = Math.sin(hero.ph) * Math.min(1, hero.v / 2) * 0.6;
-  limbs.la.rotation.x = sw; limbs.ra.rotation.x = -sw; limbs.ll.rotation.x = -sw; limbs.rl.rotation.x = sw;
-  HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.y = hero.a;
+  ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.back)) ? 1 : 0;
+  const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
+  const ca = ST.fyaw, fx = Math.sin(ca), fz = Math.cos(ca), rx = -fz, rz = fx;
+  // i veicoli sono solidi: la mia auto e il traffico
+  const bx = hero.boxes; bx.length = 0; bx.push({ x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: CARBOX.L, W: CARBOX.W });
+  for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.x - hero.x) < 12 && Math.abs(c.z - hero.z) < 12) bx.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W });
+  hero.update(dt, { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!(K.ControlLeft || K.AltLeft), jump });
+  if (ST.fcam === 3) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  for (const e of hero.events) {
+    if (e.t === 'land') audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); else if (e.t === 'jump') audio.step(0.5);
+    else if (e.t === 'splash') audio.splash(e.v); else if (e.t === 'tired') flash('Senza fiato');
+    else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o premi ↺'); }
+  }
+  // passi: un colpetto a ogni appoggio
+  if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
+  else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
+  HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.y = hero.a;
+  // fiato
+  const sb = $('#stam'); sb.classList.toggle('show', hero.stamina < 0.995); sb.classList.toggle('low', hero.tired); sb.firstElementChild.style.width = (hero.stamina * 100).toFixed(0) + '%';
 }
 
 // ---------------- ciclo
@@ -663,7 +707,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic };
+window.__game = { car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -692,10 +736,11 @@ function frame(now) {
     if (ST.mode === 'car') {
       car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
+    if (ST.mode === 'car') $('#stam').classList.remove('show');
     for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash' && smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } }
-    smashCD -= dt; world.updateDebris(dt); if (ST.started && OPT.traffic !== 'off') traffic.update(dt, car);
+    smashCD -= dt; world.updateDebris(dt); if (ST.started && OPT.traffic !== 'off') traffic.update(dt, car, true, ST.mode === 'foot' ? hero : null);
     car.events.length = 0;
-    audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, true);
+    audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
   }
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
@@ -708,7 +753,7 @@ function frame(now) {
   PC.lights.rev.color.set(car.gear === -1 ? '#ffffff' : '#555555');
   // mondo
   const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z;
-  world.update(px + fx * 60 * Math.min(1, car.speed / 25), pz + fz * 60 * Math.min(1, car.speed / 25), 5);
+  { const lead = ST.mode === 'car' ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
   updateCamera(dt);
   // sole e ombre seguono il giocatore
   const py = ST.mode === 'car' ? car.y : hero.y;

@@ -2,7 +2,7 @@
 // (in media una ogni 25-30 m di strada), tenendo la destra, rallentando dietro ad altre auto o al giocatore.
 // Se le urti volano via come le auto in sosta e poi spariscono; nuove auto compaiono lontano, fuori vista.
 import * as THREE from 'three';
-import { parkedCarGeos } from './models.js?v=gt24';
+import { parkedCarGeos } from './models.js?v=gt25';
 
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
 const CAP = 40;                 // auto al massimo
@@ -101,8 +101,9 @@ export class Traffic {
     car.events.push({ t: 'smash', v: sp, m: 0.16 });
   }
 
-  update(dt, car, active = true) {
+  update(dt, car, active = true, walker = null) {
     if (dt <= 0) return;
+    const pc0 = car; if (walker) car = { x: walker.x, z: walker.z, y: walker.y, yaw: walker.a };
     this.idxT -= dt; if (this.idxT <= 0) { this.idxT = 1; this.reindex(); }
     const px = car.x, pz = car.z, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
     if (this.lx !== undefined && Math.hypot(px - this.lx, pz - this.lz) > 150) { for (const c of this.cars) c.dead = true; this.filled = false; this.tileKey = ''; this.idxT = 0; }
@@ -136,9 +137,9 @@ export class Traffic {
       // distanza libera davanti: altre auto nella stessa direzione e il giocatore
       const [, , tdx, tdz] = this.at(c.pc, c.s), hx = tdx * c.dir, hz = tdz * c.dir;
       let gap = 1e9;
-      const look = (ox, oz, len) => { const ax = ox - c.x, az = oz - c.z, along = ax * hx + az * hz, side = Math.abs(ax * -hz + az * hx); if (along > 0 && along < 30 && side < 2.6) gap = Math.min(gap, along - len); };
+      const look = (ox, oz, len, sm = 2.6) => { const ax = ox - c.x, az = oz - c.z, along = ax * hx + az * hz, side = Math.abs(ax * -hz + az * hx); if (along > 0 && along < 30 && side < sm) gap = Math.min(gap, along - len); };
       for (const o of this.cars) if (o !== c && !o.dead && !o.fly) look(o.x, o.z, (o.L + c.L) / 2);
-      if (active) look(px, pz, (4.2 + c.L) / 2);
+      if (active) { if (walker) { look(px, pz, (0.9 + c.L) / 2, 1.5); look(pc0.x, pc0.z, (4.2 + c.L) / 2); } else look(px, pz, (4.2 + c.L) / 2); }
       const vt = gap < 3 ? 0 : gap < 16 ? c.vmax * (gap - 3) / 13 : c.vmax;
       c.v += Math.max(-7 * dt, Math.min(2.2 * dt, vt - c.v)); if (c.v < 0) c.v = 0;
       c.s += c.v * dt * c.dir;
@@ -155,7 +156,7 @@ export class Traffic {
       c.yaw += dy * Math.min(1, dt * 8); c.x = nx; c.z = nz;
       c.y += (this.world.surfaceAt(c.x, c.z, c.y + 1) - c.y) * Math.min(1, dt * 12);
       // urto col giocatore (auto: tre cerchi; traffico: due cerchi)
-      if (active) {
+      if (active && !walker) {
         const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw), r2 = c.W / 2 + 0.95;
         for (const o of [c.L * 0.25, -c.L * 0.25]) for (let k = 0; k < 3; k++) {
           if (!c.fly && Math.abs(car.y - c.y) < 2.5 && Math.hypot(c.x + sx * o - pcx[k], c.z + sz * o - pcz[k]) < r2) this.hit(c, car);

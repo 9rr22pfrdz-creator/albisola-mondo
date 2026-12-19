@@ -63,6 +63,18 @@ export class CarAudio {
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500;
     const g2 = c.createGain(); g2.gain.setValueAtTime(0.5 * lvl, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.3);
   }
+  step(lvl = 1) {   // un passo (o un atterraggio): colpetto sordo
+    const c = this.ctx; if (!c) return; const t = c.currentTime, s = c.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700 + Math.random() * 500; f.Q.value = 0.9;
+    const g = c.createGain(); g.gain.setValueAtTime(0.05 + 0.09 * lvl, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06 + 0.03 * lvl);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.14);
+  }
+  splash(v = 3) {   // tuffo o bracciata
+    const c = this.ctx; if (!c) return; const t = c.currentTime, lvl = Math.min(1, v / 7), s = c.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(3200, t); f.frequency.exponentialRampToValueAtTime(500, t + 0.45);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.1 + 0.45 * lvl, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25 + 0.5 * lvl);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.9);
+  }
   smash(v, mass) {   // urto contro un oggetto abbattibile: colpo sordo + lamiera/metallo
     const c = this.ctx; if (!c) return; const t = c.currentTime; const lvl = Math.min(1, 0.35 + v / 25);
     this.thud(v * (mass > 0.1 ? 1 : 0.5));
@@ -91,7 +103,7 @@ export class CarAudio {
   update(dt, car, thr, drivingSound = true) {
     const c = this.ctx; if (!c) return; const t = c.currentTime; const tc = 0.03;
     const rpm = car.rpm; const f = rpm / 60 * 2;                 // frequenza di accensione 4 cilindri
-    const on = drivingSound ? 1 : 0;
+    const on = typeof drivingSound === 'number' ? drivingSound : drivingSound ? 1 : 0;   // a piedi: il motore si sente meno allontanandosi
     this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
     this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);
     const load = Math.max(thr, 0.15);

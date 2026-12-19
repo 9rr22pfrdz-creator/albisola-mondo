@@ -1,0 +1,216 @@
+// A piedi: il personaggio (modello e animazione) e la sua fisica.
+// Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
+// i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
+import * as THREE from 'three';
+import { polyPush } from './car.js?v=gt25';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const R = 0.3;                     // raggio del corpo
+export const FOOT = { WALK: 1.7, RUN: 4.3, SPRINT: 7.0, SWIM: 1.5, SWIMF: 2.4, JUMP: 5.0, GRAV: 13.5, STEP: 0.55, WATER: -1.15, FLOAT: -1.28 };
+
+export class Walker {
+  constructor(world) {
+    this.w = world; this.x = this.y = this.z = 0; this.vx = this.vz = this.vy = 0; this.a = 0;
+    this.ground = true; this.swim = false; this.stamina = 1; this.tired = false; this.rest = 0; this.stun = 0;
+    this.speed = 0; this.ph = 0; this.airT = 0; this.sprinting = false; this.events = []; this.boxes = []; this.jumpCD = 0;
+  }
+  surf(x, z) { return this.w.surfaceAt(x, z, this.y - 0.6); }
+  place(x, z, a, yHint) {
+    this.x = x; this.z = z; this.a = a; this.vx = this.vz = this.vy = 0; this.speed = 0; this.ground = true; this.swim = false; this.stun = 0;
+    this.y = this.w.surfaceAt(x, z, yHint === undefined ? 1e9 : yHint + 0.4);
+    if (this.y < FOOT.WATER) { this.swim = true; this.ground = false; this.y = FOOT.FLOAT; }
+  }
+  // dove il corpo (cerchio di raggio R) può stare: lo spinge fuori da tutto ciò che è solido
+  pushOut(nx, nz) {
+    const y = this.y, near = this.w.nearColliders(nx, nz, 1.6);
+    for (let it = 0; it < 2; it++) {
+      for (const c of near) {
+        if (c.r) {
+          if (c.y1 !== undefined && c.y1 < y + 0.3) continue;
+          if (c.y0 !== undefined && c.y0 > y + 2.0) continue;            // corpo sospeso: portico, passaggio, palazzo sopra una galleria
+          const r = polyPush(nx, nz, R, c.r); if (r) { nx += r[0] * r[2]; nz += r[1] * r[2]; }
+        } else if (c.c) {
+          if (c.b && c.b.dead) continue;
+          if (c.y1 !== undefined && c.y1 < y + 0.3) continue;            // pilone sotto l'impalcato su cui cammino
+          if (c.y0 === undefined) c.y0 = this.w.groundAt(c.c[0], c.c[1]);
+          if (c.y0 > y + 2.5 || (c.b && y > c.y0 + 1.6)) continue;
+          const dx = nx - c.c[0], dz = nz - c.c[1], d = Math.hypot(dx, dz) || 1e-3, m = R + Math.min(c.c[2], 1.2);
+          if (d < m) { nx += dx / d * (m - d); nz += dz / d * (m - d); }
+        } else if (c.seg) {
+          if (y > c.y + 2.5 || y < c.y - 2.3) continue;
+          if (c.w) { if (c.w.dead) continue; if (y > c.y + (c.w.h || 1) - 0.12) continue; }   // muretto saltato
+          const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = clamp(((nx - s[0]) * dx + (nz - s[1]) * dz) / L2, 0, 1);
+          const px = s[0] + dx * t, pz = s[1] + dz * t, ex = nx - px, ez = nz - pz, d = Math.hypot(ex, ez) || 1e-3, m = R + 0.08;
+          if (d < m) {
+            // resto dal lato da cui arrivo (il muro non si attraversa nemmeno a scatti)
+            const side = (this.x - px) * ex + (this.z - pz) * ez;
+            if (side >= 0) { nx += ex / d * (m - d); nz += ez / d * (m - d); } else { nx -= ex / d * (m + d); nz -= ez / d * (m + d); }
+          }
+        }
+      }
+      for (const b of this.boxes) {                                       // veicoli: scatole orientate
+        if (Math.abs(b.y - y) > 2.2) continue;
+        const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = nx - b.x, dz = nz - b.z, lf = dx * s + dz * c, ls = dx * c - dz * s;
+        const hl = b.L / 2 + R, hw = b.W / 2 + R; if (Math.abs(lf) >= hl || Math.abs(ls) >= hw) continue;
+        const pf = hl - Math.abs(lf), ps = hw - Math.abs(ls);
+        if (pf < ps) { const k = Math.sign(lf || 1) * pf; nx += s * k; nz += c * k; } else { const k = Math.sign(ls || 1) * ps; nx += c * k; nz -= s * k; }
+      }
+    }
+    return [nx, nz];
+  }
+  // prova a spostarsi in (nx, nz): restituisce la quota del suolo lì, o NaN se è una parete o un gradino troppo alto
+  tryMove(nx, nz, lim) {
+    const g = this.surf(nx, nz); if (g - this.y > lim) return NaN;
+    const dx = nx - this.x, dz = nz - this.z, d = Math.hypot(dx, dz);
+    if (this.ground && d > 1e-4) { const k = 0.45 / d, g2 = this.surf(this.x + dx * k, this.z + dz * k); if (g2 - this.y > 0.62 && g2 > g) return NaN; }   // pendio troppo ripido
+    return g;
+  }
+  // inp = { mx, mz: direzione voluta nel mondo (lunghezza 0..1), sprint, walk, jump }
+  update(dt, inp) {
+    this.events.length = 0;
+    let mx = inp.mx || 0, mz = inp.mz || 0, L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; L = 1; }
+    if (this.stun > 0) { this.stun -= dt; L = 0; }
+    if (this.jumpCD > 0) this.jumpCD -= dt;
+    // andatura
+    let vmax = 0; this.sprinting = false;
+    if (L > 0.08) {
+      const wantSprint = inp.sprint && !this.tired && L > 0.6;
+      if (this.swim) { vmax = wantSprint ? FOOT.SWIMF : FOOT.SWIM; this.sprinting = wantSprint; }
+      else if (wantSprint) { vmax = FOOT.SPRINT; this.sprinting = true; }
+      else vmax = (L < 0.62 || inp.walk) ? FOOT.WALK * Math.min(1, L / 0.6) : FOOT.RUN;
+      if (!this.swim && this.ground) {
+        if (this.y < -0.2) { const k = clamp((-this.y - 0.2) / 0.9, 0, 1); vmax *= 1 - 0.55 * k; if (k > 0.4) this.sprinting = false; }   // nell'acqua bassa si arranca
+        const ux = mx / L, uz = mz / L, sl = (this.surf(this.x + ux * 0.45, this.z + uz * 0.45) - this.y) / 0.45;
+        if (sl > 0.3) vmax *= clamp(1.18 - sl * 0.6, 0.4, 1);            // in salita si rallenta
+      }
+    }
+    // fiato
+    if (this.sprinting && (this.speed > 2 || this.swim)) {
+      this.stamina -= dt / (this.swim ? 16 : 11); this.rest = 0.9;
+      if (this.stamina <= 0) { this.stamina = 0; this.tired = true; this.events.push({ t: 'tired' }); }
+    } else { this.rest -= dt; if (this.rest <= 0) this.stamina = Math.min(1, this.stamina + dt / 7); if (this.tired && this.stamina > 0.3) this.tired = false; }
+    // velocità orizzontale
+    const tvx = L > 0.08 ? mx / L * vmax : 0, tvz = L > 0.08 ? mz / L * vmax : 0;
+    const acc = (this.ground ? (L > 0.08 ? 24 : 32) : this.swim ? 5 : 3) * dt;
+    let dvx = tvx - this.vx, dvz = tvz - this.vz; const dl = Math.hypot(dvx, dvz); if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
+    this.vx += dvx; this.vz += dvz;
+    // salto
+    if (inp.jump && this.ground && !this.swim && this.jumpCD <= 0 && this.y > -0.7) { this.vy = FOOT.JUMP; this.ground = false; this.airT = 0; this.jumpCD = 0.35; this.events.push({ t: 'jump' }); }
+    // spostamento a piccoli passi (mai più di 20 cm per volta: niente muri attraversati)
+    const dist = Math.hypot(this.vx, this.vz) * dt, ns = Math.max(1, Math.ceil(dist / 0.2)), h = dt / ns, x0 = this.x, z0 = this.z;
+    for (let k = 0; k < ns; k++) this.step(h);
+    const real = Math.hypot(this.x - x0, this.z - z0) / dt;
+    this.speed += (real - this.speed) * Math.min(1, dt * 14);
+    const want = Math.hypot(this.vx, this.vz);
+    if (want > 0.6 && real < want * 0.5) { const kk = Math.max(0.3, real / want); this.vx *= kk; this.vz *= kk; }   // contro un muro non si accumula velocità
+    // orientamento: verso dove va
+    if (L > 0.08) { let da = Math.atan2(mx, mz) - this.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; this.a += da * Math.min(1, dt * (this.swim ? 4 : 11)); }
+    // passo dell'animazione: avanza con la strada fatta
+    this.ph += this.speed * dt * (this.swim ? 2.6 : this.speed > 5.2 ? 1.75 : this.speed > 2.6 ? 2.05 : 3.3);
+  }
+  step(h) {
+    const F = FOOT;
+    let nx = this.x + this.vx * h, nz = this.z + this.vz * h;
+    [nx, nz] = this.pushOut(nx, nz);
+    if (this.swim) {
+      const g = this.surf(nx, nz);
+      if (g > F.WATER + 0.07) {                                          // tocco il fondo: esco dall'acqua camminando
+        if (g - this.y > 2.2) { nx = this.x; nz = this.z; this.events.push({ t: 'quay' }); }   // scogliera o banchina alta: non si sale
+        else {                                                           // spiaggia, oppure un bordo basso (fino a un metro sull'acqua) su cui ci si issa
+          const climb = g - this.y > 1.35; this.swim = false; this.ground = true; this.y = g; this.vy = 0;
+          if (climb) { this.stun = 0.7; this.vx = this.vz = 0; }
+          this.events.push({ t: 'out', climb });
+        }
+      } else this.y += (F.FLOAT - this.y) * Math.min(1, h * 6);
+      this.x = nx; this.z = nz; return;
+    }
+    if (this.ground) {
+      let g = this.tryMove(nx, nz, F.STEP);
+      if (Number.isNaN(g)) {                                             // bloccato: scivolo lungo l'ostacolo, un asse alla volta
+        const gx = this.tryMove(nx, this.z, F.STEP), gz = this.tryMove(this.x, nz, F.STEP);
+        if (!Number.isNaN(gx) && (Number.isNaN(gz) || Math.abs(nx - this.x) >= Math.abs(nz - this.z))) { nz = this.z; g = gx; this.vz *= 0.5; }
+        else if (!Number.isNaN(gz)) { nx = this.x; g = gz; this.vx *= 0.5; }
+        else { nx = this.x; nz = this.z; g = this.surf(nx, nz); this.vx *= 0.3; this.vz *= 0.3; }
+      }
+      this.x = nx; this.z = nz;
+      if (g < this.y - 0.6) { this.ground = false; this.vy = 0; this.airT = 0; }   // oltre il bordo: si cade
+      else this.y = Math.max(this.y - 9 * h, g);                          // i piccoli dislivelli in discesa si seguono senza scatti
+      if (this.ground && this.y < F.WATER && g < F.WATER) { this.ground = false; this.swim = true; this.events.push({ t: 'splash', v: 1 }); }
+      return;
+    }
+    // in aria
+    this.airT += h; this.vy -= F.GRAV * h; const ny = this.y + this.vy * h;
+    let g = this.surf(nx, nz);
+    if (g - Math.max(ny, this.y) > 0.3) { nx = this.x; nz = this.z; g = this.surf(nx, nz); this.vx *= 0.4; this.vz *= 0.4; }   // contro un bordo più alto dei piedi
+    this.x = nx; this.z = nz;
+    if (ny <= g) {
+      if (g < F.WATER) {                                                  // in acqua
+        if (ny <= F.FLOAT) { this.swim = true; this.y = F.FLOAT - Math.min(0.5, -this.vy * 0.05); this.events.push({ t: 'splash', v: -this.vy }); this.vy = 0; this.vx *= 0.4; this.vz *= 0.4; }
+        else this.y = ny;
+        return;
+      }
+      this.y = g; this.ground = true; const v = -this.vy; this.vy = 0;
+      if (this.airT > 0.12) this.events.push({ t: 'land', v });
+      if (v > 9.5) { this.stun = Math.min(1.1, (v - 9.5) * 0.12 + 0.35); this.vx *= 0.2; this.vz *= 0.2; }    // caduta lunga: ci si ferma un attimo
+    } else {
+      this.y = ny;
+      if (g < F.WATER && ny <= F.FLOAT) { this.swim = true; this.y = F.FLOAT - Math.min(0.5, -this.vy * 0.05); this.events.push({ t: 'splash', v: -this.vy }); this.vy = 0; this.vx *= 0.4; this.vz *= 0.4; }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- modello
+// Figura a blocchi con gomiti e ginocchia; guarda verso +z. pose() la anima da uno stato del Walker.
+export function makeHero(colors = {}) {
+  const C = Object.assign({ skin: '#dcb18e', shirt: '#2f6db5', pants: '#2b3140', shoe: '#eeeeea', hair: '#3a2a20' }, colors);
+  const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+  const M = { skin: mat(C.skin), shirt: mat(C.shirt), pants: mat(C.pants), shoe: mat(C.shoe), hair: mat(C.hair) };
+  const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; return o; };
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
+  const chest = new THREE.Group(); chest.position.y = 0.1; hips.add(chest);
+  hips.add(part(box(0.36, 0.2, 0.21), M.pants, 0, 0.02, 0));
+  chest.add(part(box(0.42, 0.44, 0.23), M.shirt, 0, 0.24, 0));
+  const head = new THREE.Group(); head.position.set(0, 0.5, 0); chest.add(head);
+  head.add(part(new THREE.CylinderGeometry(0.05, 0.055, 0.08, 8), M.skin, 0, 0.02, 0));
+  const skull = part(new THREE.SphereGeometry(0.118, 12, 10), M.skin, 0, 0.17, 0.005); skull.scale.set(0.95, 1.12, 1); head.add(skull);
+  const hair = part(new THREE.SphereGeometry(0.124, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52), M.hair, 0, 0.185, -0.012); hair.scale.set(0.97, 1.1, 1.03); head.add(hair);
+  const limb = (parent, x, y, w1, l1, m1, w2, l2, m2, end) => {
+    const a = new THREE.Group(); a.position.set(x, y, 0); parent.add(a); a.add(part(box(w1, l1, w1), m1, 0, -l1 / 2, 0));
+    const b = new THREE.Group(); b.position.y = -l1; a.add(b); b.add(part(box(w2, l2, w2), m2, 0, -l2 / 2, 0)); end(b, l2);
+    return [a, b];
+  };
+  const hand = (b, l) => b.add(part(box(0.075, 0.1, 0.09), M.skin, 0, -l - 0.04, 0));
+  const shoe = (b, l) => b.add(part(box(0.115, 0.09, 0.27), M.shoe, 0, -l - 0.035, 0.055));
+  const J = { root, hips, chest, head };
+  [J.la, J.lf] = limb(chest, -0.255, 0.43, 0.1, 0.29, M.shirt, 0.085, 0.26, M.skin, hand);
+  [J.ra, J.rf] = limb(chest, 0.255, 0.43, 0.1, 0.29, M.shirt, 0.085, 0.26, M.skin, hand);
+  [J.ll, J.lk] = limb(hips, -0.1, -0.02, 0.15, 0.44, M.pants, 0.125, 0.4, M.pants, shoe);
+  [J.rl, J.rk] = limb(hips, 0.1, -0.02, 0.15, 0.44, M.pants, 0.125, 0.4, M.pants, shoe);
+  const cur = {};   // angoli correnti (si avvicinano a quelli voluti: niente scatti tra un movimento e l'altro)
+  const set = (k, v, r) => { cur[k] = cur[k] === undefined ? v : cur[k] + (v - cur[k]) * r; return cur[k]; };
+  function pose(w, dt) {
+    const r = Math.min(1, dt * 13), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
+    let T;
+    if (w.swim) {
+      const k = Math.min(1, sp / 1.2), q = sp > 0.25 ? p : (w.idleT = (w.idleT || 0) + dt * 1.6);
+      T = { lean: 1.22 - 0.5 * (1 - k), hy: 0.95 + (-0.2 - w.y - 0.95) * 1 + 0.03 * Math.sin(q * 2), head: -0.95 + 0.45 * (1 - k), chestZ: 0.12 * Math.sin(q) * k,
+        la: -1.6 + (-1.55 * Math.cos(q)) * k - 0.2 * Math.sin(q) * (1 - k), ra: -1.6 + (1.55 * Math.cos(q)) * k + 0.2 * Math.sin(q) * (1 - k), lf: -0.35 - 0.35 * Math.max(0, Math.sin(q)) * k, rf: -0.35 - 0.35 * Math.max(0, -Math.sin(q)) * k, az: 0.25 * (1 - k),
+        ll: 0.28 * Math.sin(q * 2.4) * (0.4 + 0.6 * k) + 0.5 * (1 - k), rl: -0.28 * Math.sin(q * 2.4) * (0.4 + 0.6 * k) + 0.5 * (1 - k), lk: 0.25 + 0.5 * (1 - k), rk: 0.25 + 0.5 * (1 - k) };
+    } else if (!w.ground) {
+      const up = w.vy > 0 ? 1 : 0;
+      T = { lean: 0.1, hy: 0.95, head: 0, chestZ: 0, la: -0.6 - 0.9 * up, ra: 0.5 - 1.6 * up, lf: -0.7, rf: -0.5, az: 0.35, ll: -0.75, rl: 0.25, lk: 1.0, rk: 0.7 };
+    } else {
+      const A = (0.36 + 0.4 * run + 0.22 * spr) * mv, s = Math.sin(p), c = Math.cos(p), K = (0.5 + 0.75 * run + 0.3 * spr) * mv, aa = (0.3 + 0.55 * run + 0.25 * spr) * mv, el = -(0.12 + 1.15 * run + 0.25 * spr) * mv - 0.06;
+      const idle = (1 - mv) * Math.sin((w.idleT = (w.idleT || 0) + dt * 1.7)) * 0.015;
+      T = { lean: 0.02 + 0.1 * run + 0.13 * spr + (w.stun > 0 ? 0.5 : 0), hy: 0.95 - (0.012 + 0.03 * run) * Math.abs(c) * mv - (w.stun > 0 ? 0.18 : 0) + idle, head: w.stun > 0 ? 0.3 : -0.05 * run, chestZ: 0.07 * s * mv * (0.4 + run),
+        ll: -A * s, rl: A * s, lk: 0.06 + K * Math.max(0, c) + (w.stun > 0 ? 0.6 : 0), rk: 0.06 + K * Math.max(0, -c) + (w.stun > 0 ? 0.6 : 0),
+        la: aa * s, ra: -aa * s, lf: el - 0.25 * Math.max(0, -s) * run, rf: el - 0.25 * Math.max(0, s) * run, az: 0.06 + 0.05 * run };
+    }
+    hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ, r);
+    J.la.rotation.x = set('la', T.la, r); J.ra.rotation.x = set('ra', T.ra, r); J.lf.rotation.x = set('lf', T.lf, r); J.rf.rotation.x = set('rf', T.rf, r);
+    J.la.rotation.z = -set('az', T.az, r); J.ra.rotation.z = cur.az;
+    J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
+  }
+  return { group: root, pose, J };
+}

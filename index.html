@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt24">
+<link rel="manifest" href="manifest.webmanifest?v=gt25">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt24">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt24"}}</script>
+<link rel="stylesheet" href="app.css?v=gt25">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt25"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -24,6 +24,7 @@
   <canvas id="mini" width="300" height="300"></canvas>
   <canvas id="gauge" width="440" height="220"></canvas>
   <div id="flash"></div>
+  <div id="stam"><em></em></div>
   <div id="stats"></div>
 </div>
 
@@ -34,6 +35,7 @@
   <button id="bFoot" title="Scendi / sali">🚶</button>
   <button id="bRep" title="Segnala un errore qui">📍</button>
   <button id="bRadio" title="Radio">📻</button>
+  <button id="bBack" title="Guarda dietro (tieni premuto)">👀</button>
 </div>
 <div id="radio" class="hide">
   <div id="rName">Radio spenta</div>
@@ -52,7 +54,9 @@
 
 <div id="touch">
   <div id="steerZone"><div id="track"><i></i><div id="tknob"></div></div></div>
-  <div id="joy" class="hide"><div id="knob"></div></div>
+  <div id="joyZone"><div id="joy"><div id="knob"></div></div></div>
+  <button id="bJump" class="fb">SALTA</button>
+  <button id="bRun" class="fb">SCATTO</button>
   <div id="brakeZ" class="pz"><i class="bb"><em></em></i></div>
   <div id="gasZ" class="pz"><i class="bb"><em></em></i><i class="br"><em></em></i></div>
   <button id="hand">FRENO<br>A MANO</button>
@@ -73,11 +77,11 @@
     <div class="row"><span>Aiuti alla guida</span><select id="optAssist"><option value="on">Attivi</option><option value="off">Disattivati</option></select></div>
     <div class="row"><span>Volume</span><input id="optVol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
     <div class="row"><span>Qualità grafica</span><select id="optQ"><option value="low">Bassa</option><option value="mid">Media</option><option value="high">Alta</option></select></div>
-    <p class="desk">Tastiera: ↑/W gas · ↓/S freno (da fermo: retro) · ←→/A D sterzo · Spazio freno a mano · Q/E marce (manuale) · C camera · R rimetti in strada · F scendi/sali · H clacson · M minimappa</p>
+    <p class="desk">Tastiera: ↑/W gas · ↓/S freno (da fermo: retro) · ←→/A D sterzo · Spazio freno a mano · Q/E marce (manuale) · C camera · V guarda dietro · Z/X guarda ai lati · R rimetti in strada · F scendi/sali · H clacson · M minimappa<br>A piedi: WASD muovi · Maiusc scatto · Ctrl cammina piano · Spazio salta · mouse: trascina per guardare</p>
     <p class="credits">Dati: edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m) · strade, alberi, negozi © OpenStreetMap contributors (ODbL) · colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private · motore three.js · progetto personale, non commerciale.</p>
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt24"></script>
+<script type="module" src="js/main.js?v=gt25"></script>
 </body>
 </html>
