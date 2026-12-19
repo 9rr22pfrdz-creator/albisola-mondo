@@ -1590,8 +1590,11 @@ for b in BLD:
         if e['gf'] == 1: e['sign'] = pick(SIGN, key, k, 'sg')
 
 # negozi OSM -> lato del palazzo più vicino
-SHOPKEYS = ('shop', 'amenity', 'office', 'craft')
+SHOPKEYS = ('shop', 'amenity', 'office', 'craft', 'tourism')
 AMEN_SHOP = {'restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream', 'pharmacy', 'bank', 'post_office', 'pizzeria', 'clinic', 'dentist', 'doctors', 'veterinary', 'bureau_de_change', 'betting'}
+# attività con l'insegna ma senza vetrina: il piano terra del palazzo resta com'è
+AMEN_SIGN = {'cinema', 'theatre', 'library', 'driving_school'}
+TOUR_SIGN = {'hotel', 'guest_house', 'hostel', 'museum'}
 nshop = 0
 SHOP_SRC = [(NP[k_], tg) for k_, (lo_, la_, tg) in N.items() if tg]
 for w_, (nds_, tg) in WAYS.items():   # negozi mappati come area o come edificio
@@ -1604,7 +1607,14 @@ def seg_t(x, z, ax, az, bx, bz):
     return t, math.hypot(x - ax - dx * t, z - az - dz * t)
 for (x, z), tg in SHOP_SRC:
     sk = tg.get('shop') or tg.get('office') or tg.get('craft') or (tg.get('amenity') if tg.get('amenity') in AMEN_SHOP else None)
+    only_sign = False
+    if not sk:
+        sk = tg.get('amenity') if tg.get('amenity') in AMEN_SIGN else tg.get('tourism') if tg.get('tourism') in TOUR_SIGN else None
+        only_sign = True
+        if sk and not tg.get('name'): continue
     if not sk or sk in ('vacant', 'no'): continue
+    sk = sk.split(';')[0]
+    if sk == 'restaurant' and 'pizza' in (tg.get('cuisine') or ''): sk = 'pizzeria'
     pt = Point(x, z); best = None
     for bi in bld_tree.query(pt.buffer(16)):
         b = BLD[bi]; ring = list(b['P'].exterior.coords)[:-1]
@@ -1618,14 +1628,16 @@ for (x, z), tg in SHOP_SRC:
     if best:
         _, b, k, t = best; e = b['edges'][k]
         bar = sk in ('restaurant', 'cafe', 'bar', 'pub', 'ice_cream', 'pizzeria', 'fast_food')
-        e['gf'] = 4 if bar else 1
+        if not only_sign: e['gf'] = 4 if bar else 1
         col = {'pharmacy': 0x2e9e48, 'bank': 0x1f4e8c, 'bakery': 0xb8742c, 'hairdresser': 0x9a3c7a, 'supermarket': 0xd9532c, 'tobacco': 0x2b3a67, 'newsagent': 0x2b3a67}.get(sk, pick(SIGN + [0xb3332e, 0x2f7d4f], tg.get('name', ''), sk))
         if bar: col = pick([0x2f6d4f, 0xb3332e, 0x2b5c9e, 0xd9c7a0, 0x8a5a2b, 0xe0e0d8], tg.get('name', ''), 'awn')
-        e['sign'] = col
-        nm = tg.get('name') or tg.get('brand') or {'pharmacy': 'Farmacia', 'tobacco': 'Tabacchi', 'bakery': 'Panificio', 'hairdresser': 'Parrucchiere', 'bank': 'Banca', 'newsagent': 'Edicola', 'cafe': 'Bar', 'bar': 'Bar', 'restaurant': 'Ristorante', 'ice_cream': 'Gelateria', 'pizzeria': 'Pizzeria'}.get(sk, '')
-        if nm and not any(abs(t - t2) * e['L'] < 1.5 for _, t2, _ in e.get('shops', [])):
-            e.setdefault('shops', []).append((nm[:28], t, col))
-        e['shopname'] = nm; nshop += 1
+        if not only_sign: e['sign'] = col
+        # nome vero se c'è; senza nome resta vuoto e l'insegna porta la parola del mestiere (la sceglie il gioco dal tipo)
+        nm = ' '.join((tg.get('name') or tg.get('brand') or '').split())
+        if not any(abs(t - t2) * e['L'] < 1.5 for _, t2, _, _ in e.get('shops', [])):
+            e.setdefault('shops', []).append((nm[:40], t, col, sk + ('!' if only_sign else '')))
+        if not only_sign: e['shopname'] = nm or sk
+        nshop += 1
 log('negozi OSM agganciati', nshop)
 
 # indizi foto -> palazzi
@@ -2961,6 +2973,25 @@ for sw_ in SIDEWALKS:
     for ch in [sw_[2][i:i + 16] for i in range(0, len(sw_[2]) - 1, 15)]:
         if len(ch) >= 2: TILES[tile_of(*ch[0])].setdefault('sw', []).append((sw_[0], sw_[1], ch))
 def R1(v, n=2): return round(float(v), n)
+def front_room(b, k, e):
+    """spazio libero davanti a un lato di palazzo, in decimetri (0..30): fin dove possono sporgere tende e insegne
+    senza finire sulla carreggiata o contro il palazzo di fronte"""
+    ring = list(b['P'].exterior.coords)[:-1]
+    (ax, az), (bx, bz) = ring[k], ring[(k + 1) % len(ring)]
+    nx_, nz_ = e['n']; room = 3.0
+    for t_ in (0.2, 0.5, 0.8):
+        px, pz = ax + (bx - ax) * t_, az + (bz - az) * t_
+        p0 = Point(px + nx_ * 0.3, pz + nz_ * 0.3)
+        for kk in road_tree.query(p0.buffer(12)):
+            rr = roads[kk]
+            if rr['bridge'] or rr.get('tunnel'): continue
+            room = min(room, rr['line'].distance(p0) + 0.3 - rr['w'] / 2)
+        probe = LineString([(px + nx_ * 0.3, pz + nz_ * 0.3), (px + nx_ * 3.2, pz + nz_ * 3.2)])
+        for bi in bld_tree.query(probe):
+            if BLD[bi] is b: continue
+            d_ = BLD[bi]['P'].distance(p0)
+            if d_ < 3.0: room = min(room, d_ + 0.3 - 0.4)
+    return int(round(max(0.0, room) * 10))
 meta_tiles = []
 far_b = []
 log('scrivo i riquadri')
@@ -2981,7 +3012,14 @@ for tj in range(NTZ):
         for b in TD['b']:
             ring = list(b['P'].exterior.coords)[:-1]
             rv, rk_ = roof_mesh(b)
-            ed = [[e['gf'], e['sign'], 1 if (e['road'] is not None or e.get('ped')) else 0] + ([[[n_, R1(t_, 3), c_] for n_, t_, c_ in sorted(e['shops'], key=lambda q: q[1])]] if e.get('shops') else []) for e in b['edges']]
+            ed = []
+            for k_, e in enumerate(b['edges']):
+                rec_e = [e['gf'], e['sign'], 1 if (e['road'] is not None or e.get('ped')) else 0]
+                if e.get('shops') or e['gf'] in (1, 4):
+                    # negozi del lato: [nome, posizione 0..1, colore, tipo OSM (con ! = solo insegna)]; poi lo spazio libero davanti, in decimetri
+                    rec_e.append([[n_, R1(t_, 3), c_, k2_] for n_, t_, c_, k2_ in sorted(e['shops'], key=lambda q: q[1])] if e.get('shops') else 0)
+                    rec_e.append(front_room(b, k_, e))
+                ed.append(rec_e)
             rec = dict(id=b['id'], r=[R1(v) for xz in ring for v in xz], y0=b['base'], y1=b['eave'], fh=b['fh'], c=b['col'], g=b['gfc'] if b['gfc'] is not None else b['col'],
                        s=b['sh'], u=b['uf'], k=b['kind'], rc=b['rcol'], rk=rk_, ed=ed, rv=[R1(v) for p3 in rv for v in p3])
             if b.get('hinted'): rec['hint'] = 1

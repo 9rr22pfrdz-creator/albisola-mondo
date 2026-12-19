@@ -4,7 +4,8 @@ data/atlas.png       RGBA: elementi della facciata (alpha 0 = muro, colorato nel
 data/atlas_tint.png  L: maschera delle parti da tingere (persiane/tapparelle ai piani, insegne/tende al piano terra)
 Griglia 8 colonne x 16 righe, cella = 1 campata (~3.3 m) x 1 piano (~3 m).
 Righe 0-6: piani alti (famiglie: persiane, persiane+balconi, tapparelle, tapparelle+balconi, chiesa, industriale, serra)
-Righe 8-14: piano terra (abitazione, negozi, garage, portici, bar, cieco, industriale)"""
+Righe 8-15: piano terra (abitazione, negozi, garage, portici, bar, cieco, industriale, vetrine particolari)
+Le vetrine non hanno insegna disegnata: insegne e tende sono oggetti veri, costruiti dal gioco (js/signs.js)."""
 import os, random
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -164,23 +165,170 @@ def grate_window(cx, y, shut=None):
     for k in range(cx - 38, cx + 40, 16): rect(k, y + 70, k + 3, y + 164, IRON)
     rect(cx - 40, y + 110, cx + 40, y + 113, IRON)
     rect(cx - 56, y + 168, cx + 56, y + 176, SILL)
-def shop(x, y, variant):
-    # insegna (tinta) in alto, vetrina sotto
-    rect(x + 10, y + 26, x + C - 10, y + 70, (220, 220, 220), tint=True)
-    rect(x + 30, y + 40, x + C - 30, y + 54, (250, 250, 250))
-    for k in range(40, C - 40, 22): rect(x + k, y + 42, x + k + 12, y + 52, (60, 60, 60))
-    if variant == 'shutter':   # saracinesca abbassata
-        rect(x + 14, y + 76, x + C - 14, y + C, (150, 152, 154))
-        for k in range(80, C, 7): rect(x + 14, y + k, x + C - 14, y + k + 2, (118, 120, 122))
-        return
-    rect(x + 14, y + 76, x + C - 14, y + C, (60, 58, 56))
-    rect(x + 20, y + 82, x + C - 20, y + C - 6, (48, 60, 70))
-    rect(x + 26, y + 88, x + 120, y + C - 12, (92, 110, 122))
-    if variant == 'door':
-        rect(x + 150, y + 82, x + 210, y + C, (40, 46, 52)); rect(x + 154, y + 86, x + 206, y + C - 2, (100, 120, 132))
+# ---- vetrine: niente insegna disegnata (insegne e tende sono oggetti veri, js/signs.js); la fascia alta della cella resta muro.
+# I serramenti sono "da tingere": il gioco li colora negozio per negozio. Bordo alto della vetrina a WT, terra a C.
+WT = 60
+def tfr(x0, y0, x1, y1, g=150):            # pezzo di serramento (grigio g, tinto dal gioco)
+    rect(x0, y0, x1, y1, (g, g, g), tint=True)
+def glass(x0, y0, x1, y1, goods=0, seed=0):
+    """vetro scuro con riflesso; goods: 1 merce su ripiani, 2 tavolini, 3 tendina a mezza altezza, 4 veneziana, 5 carta"""
+    rect(x0, y0, x1, y1, (40, 50, 60))
+    h = y1 - y0
+    for k in range(6):                      # sfumatura: più chiaro in alto (cielo riflesso)
+        v = 26 - k * 4
+        rect(x0, y0 + h * k // 12, x1, y0 + h * (k + 1) // 12, (40 + v, 50 + v, 60 + v))
+    rr = random.Random(seed * 31 + 7)
+    if goods == 1:
+        for sy in (0.52, 0.76):
+            yy = int(y0 + h * sy); rect(x0 + 3, yy, x1 - 3, yy + 2, (96, 92, 84))
+            xx = x0 + 6
+            while xx < x1 - 16:
+                w = rr.randint(8, 18); hh = rr.randint(10, 26)
+                col = rr.choice([(196, 170, 120), (170, 80, 66), (88, 120, 150), (210, 200, 180), (120, 150, 100), (200, 150, 60), (150, 110, 140)])
+                rect(xx, yy - hh, xx + w, yy - 1, col); xx += w + rr.randint(3, 8)
+    elif goods == 2:
+        for cx in range(x0 + 22, x1 - 16, 40):
+            rect(cx - 12, y1 - 44, cx + 12, y1 - 41, (150, 132, 104)); rect(cx - 1, y1 - 41, cx + 1, y1 - 14, (70, 66, 60))
+            rect(cx - 18, y1 - 58, cx - 15, y1 - 14, (84, 70, 56)); rect(cx + 15, y1 - 58, cx + 18, y1 - 14, (84, 70, 56))
+        rect(x0 + 2, y0 + 16, x1 - 2, y0 + 20, (190, 160, 96))     # luce calda in alto
+    elif goods == 3:
+        rect(x0, y0 + h // 2, x1, y1, (226, 220, 204)); rect(x0, y0 + h // 2 - 3, x1, y0 + h // 2, (170, 150, 110))
+        for xx in range(x0 + 6, x1 - 2, 10): rect(xx, y0 + h // 2 + 2, xx + 1, y1, (204, 196, 178))
+    elif goods == 4:
+        for yy in range(y0 + 3, y1 - 2, 6): rect(x0, yy, x1, yy + 3, (198, 200, 196))
+    elif goods == 5:
+        rect(x0, y0, x1, y1, (196, 186, 160))
+        for k in range(5):
+            xa, ya = rr.randint(x0, x1 - 30), rr.randint(y0, y1 - 30)
+            rect(xa, ya, min(x1, xa + rr.randint(30, 70)), min(y1, ya + rr.randint(26, 60)), rr.choice([(206, 198, 174), (184, 174, 150), (214, 208, 190)]))
+    if goods != 5 and goods != 4:           # riflesso diagonale
+        w = x1 - x0
+        da.polygon([(x0 + w * 0.12, y0), (x0 + w * 0.30, y0), (x0 + w * 0.10, y0 + h * 0.5), (x0, y0 + h * 0.5), (x0, y0 + h * 0.3)], fill=(72, 86, 98, 255))
+def pane(x0, y0, x1, y1, goods=0, seed=0, t=5, g=150):   # vetro con telaio tinto
+    tfr(x0, y0, x1, y1, g); glass(x0 + t, y0 + t, x1 - t, y1 - t, goods, seed)
+def sdoor(x0, x1, y, seed=0, g=150, top=WT, leaves=1):   # porta a vetri (fino a terra), con sopraluce
+    tfr(x0, y + top, x1, y + C, g)
+    glass(x0 + 5, y + top + 5, x1 - 5, y + top + 30)                       # sopraluce
+    w = (x1 - x0 - 10) // leaves
+    for k in range(leaves):
+        a = x0 + 5 + k * w
+        glass(a + (2 if k else 0), y + top + 36, a + w - (2 if k < leaves - 1 else 0), y + C - 12, 0, seed + k)
+        hx = a + w - 10 if k == 0 else a + 6
+        rect(hx, y + 150, hx + 3, y + 176, (214, 208, 190))
+    tfr(x0 + 5, y + C - 12, x1 - 5, y + C - 2, g - 30)
+def zocc(x0, x1, y, hgt=22, tinted=False, g=120):          # zoccolo sotto la vetrina
+    if tinted: tfr(x0, y + C - hgt, x1, y + C, g)
     else:
-        rect(x + 140, y + 88, x + C - 26, y + C - 12, (80, 96, 108))
-        for k in range(110, C - 20, 26): rect(x + 30 + (k * 7) % 80, y + k, x + 60 + (k * 7) % 80, y + k + 14, (200, 180, 140))
+        rect(x0, y + C - hgt, x1, y + C, (150, 146, 138)); rect(x0, y + C - hgt, x1, y + C - hgt + 3, (176, 172, 162))
+def rshutter(x0, y0, x1, y1, col=(150, 152, 154), mesh=False):
+    if mesh:
+        rect(x0, y0, x1, y1, (52, 58, 64))
+        for k in range(y0, y1, 9): rect(x0, k, x1, k + 2, (132, 134, 136))
+        for k in range(x0 + 4, x1, 12): rect(k, y0, k + 1, y1, (120, 122, 124))
+    else:
+        rect(x0, y0, x1, y1, col)
+        d = tuple(int(v * 0.78) for v in col); l = tuple(min(255, int(v * 1.08)) for v in col)
+        for k in range(y0 + 2, y1, 8): rect(x0, k, x1, k + 2, d); rect(x0, k + 3, x1, k + 3, l)
+    rect(x0 - 4, y0 - 8, x1 + 4, y0, (112, 114, 116))                       # cassonetto
+    rect(x0 - 4, y0, x0, y1, (104, 106, 108)); rect(x1, y0, x1 + 4, y1, (104, 106, 108))   # guide
+def shop(x, y, variant):
+    y0 = y + WT
+    if variant == 'plain':                  # vetrina unica
+        pane(x + 16, y0, x + C - 16, y + C - 22, 1, 1); zocc(x + 16, x + C - 16, y)
+    elif variant == 'doorL':
+        sdoor(x + 18, x + 86, y, 2); pane(x + 92, y0, x + C - 14, y + C - 26, 1, 2); zocc(x + 92, x + C - 14, y, 26)
+    elif variant == 'doorR':
+        pane(x + 14, y0, x + 164, y + C - 26, 1, 3); zocc(x + 14, x + 164, y, 26); sdoor(x + 170, x + C - 18, y, 3)
+    elif variant == 'shutter':
+        rshutter(x + 18, y0 + 6, x + C - 18, y + C)
+    elif variant == 'doorC':                # porta in mezzo a due vetrine
+        pane(x + 10, y0, x + 88, y + C - 24, 1, 4); zocc(x + 10, x + 88, y, 24)
+        sdoor(x + 94, x + 162, y, 4)
+        pane(x + 168, y0, x + C - 10, y + C - 24, 1, 5); zocc(x + 168, x + C - 10, y, 24)
+    elif variant == 'double':               # due specchi e sopraluce continuo
+        tfr(x + 14, y0, x + C - 14, y + C - 20)
+        glass(x + 19, y0 + 5, x + C - 19, y0 + 34)
+        glass(x + 19, y0 + 40, x + 125, y + C - 25, 1, 6); glass(x + 131, y0 + 40, x + C - 19, y + C - 25, 1, 7)
+        zocc(x + 14, x + C - 14, y, 20)
+    elif variant == 'mesh':                 # serranda a maglie abbassata a metà sulla vetrina
+        pane(x + 16, y0, x + C - 16, y + C - 22, 1, 8); zocc(x + 16, x + C - 16, y)
+        rshutter(x + 18, y0 + 6, x + C - 18, y0 + 96, mesh=True)
+def barfront(x, y, variant):
+    y0 = y + WT
+    if variant == 'wide':                   # vetrata con porta centrale a due ante
+        pane(x + 10, y0, x + 84, y + C - 30, 2, 11); zocc(x + 10, x + 84, y, 30, True)
+        sdoor(x + 88, x + 168, y, 11, leaves=2)
+        pane(x + 172, y0, x + C - 10, y + C - 30, 2, 12); zocc(x + 172, x + C - 10, y, 30, True)
+    elif variant == 'sill':                 # porta e finestra col davanzale alto e la tendina
+        sdoor(x + 20, x + 92, y, 13)
+        pane(x + 112, y0 + 10, x + C - 20, y + 178, 3, 13, t=7); rect(x + 106, y + 178, x + C - 14, y + 186, SILL)
+    elif variant == 'fold':                 # vetrata a libro, quattro ante
+        tfr(x + 10, y0, x + C - 10, y + C)
+        for k in range(4):
+            a = x + 15 + k * 57; glass(a, y0 + 5, a + 53, y + C - 14, 2 if k in (1, 2) else 0, 14 + k)
+        tfr(x + 10, y + C - 14, x + C - 10, y + C, 118)
+    elif variant == 'menu':                 # finestra, lavagna del menu, porta
+        pane(x + 14, y0 + 6, x + 120, y + 190, 2, 15, t=6); zocc(x + 14, x + 120, y, 62, True, 128)
+        rect(x + 128, y + 96, x + 162, y + 168, (60, 44, 30)); rect(x + 131, y + 99, x + 159, y + 165, (38, 42, 40))
+        for k in range(104, 160, 9): rect(x + 135, y + k, x + 135 + (k * 7) % 14 + 8, y + k + 2, (214, 212, 200))
+        sdoor(x + 170, x + C - 16, y, 15)
+    elif variant == 'arch':                 # due aperture ad arco
+        for cx in (x + 70, x + 186):
+            da.pieslice([cx - 48, y0 - 2, cx + 48, y0 + 94], 180, 360, fill=(150, 150, 150, 255)); dm.pieslice([cx - 48, y0 - 2, cx + 48, y0 + 94], 180, 360, fill=255)
+            tfr(cx - 48, y0 + 46, cx + 48, y + C)
+            da.pieslice([cx - 42, y0 + 4, cx + 42, y0 + 88], 180, 360, fill=(62, 72, 82, 255)); dm.pieslice([cx - 42, y0 + 4, cx + 42, y0 + 88], 180, 360, fill=0)
+            glass(cx - 42, y0 + 48, cx + 42, y + C - (10 if cx > x + 128 else 34), 2 if cx < x + 128 else 0, 16)
+            tfr(cx - 2, y0 + 4, cx + 2, y + C - 10)
+            if cx < x + 128: zocc(cx - 48, cx + 48, y, 34, True, 124)
+    elif variant == 'two':                  # due finestre col davanzale e le tendine
+        for cx in (x + 72, x + 184):
+            pane(cx - 44, y0 + 12, cx + 44, y + 180, 3, 17, t=7); rect(cx - 50, y + 180, cx + 50, y + 188, SILL)
+    elif variant == 'shutter':
+        rshutter(x + 14, y0 + 6, x + C - 14, y + C, (136, 140, 136))
+def special(x, y, variant):
+    y0 = y + WT
+    if variant == 'wood':                   # bottega di legno a specchiature, porta in mezzo
+        tfr(x + 8, y0 - 8, x + C - 8, y + C, 138)
+        tfr(x + 8, y0 - 8, x + C - 8, y0 + 2, 104)
+        for a, b_ in ((x + 16, x + 92), (x + 164, x + C - 16)):
+            glass(a, y0 + 10, b_, y + 176, 1, 21 + a % 3); tfr(a, y + 186, b_, y + C - 8, 112); tfr(a + 6, y + 192, b_ - 6, y + C - 14, 150)
+        glass(x + 104, y0 + 10, x + 152, y0 + 34)
+        glass(x + 104, y0 + 42, x + 152, y + 190, 0, 22); tfr(x + 104, y + 196, x + 152, y + C - 4, 112)
+        rect(x + 146, y + 150, x + 149, y + 172, (214, 200, 150))
+    elif variant == 'bank':                 # vetrata a fasce e sportello automatico
+        pane(x + 12, y0, x + 150, y + C - 16, 4, 23); zocc(x + 12, x + 150, y, 16)
+        rect(x + 12, y + 150, x + 150, y + 162, (214, 216, 214))
+        rect(x + 166, y + 92, x + C - 18, y + 206, (206, 208, 206)); rect(x + 174, y + 102, x + C - 26, y + 140, (40, 60, 84))
+        rect(x + 180, y + 150, x + C - 32, y + 176, (120, 124, 126))
+        for k in range(3):
+            for j in range(3): rect(x + 184 + k * 12, y + 154 + j * 7, x + 191 + k * 12, y + 158 + j * 7, (220, 220, 216))
+        rect(x + 176, y + 186, x + C - 28, y + 192, (36, 38, 40))
+    elif variant == 'office':               # porta e finestra con la veneziana
+        sdoor(x + 22, x + 94, y, 24)
+        pane(x + 114, y0 + 8, x + C - 18, y + 186, 4, 24, t=6); rect(x + 108, y + 186, x + C - 12, y + 194, SILL)
+        rect(x + 100, y + 128, x + 108, y + 150, (196, 168, 96))   # targa d'ottone accanto alla porta
+    elif variant == 'posters':              # serranda abbassata con vecchi manifesti
+        rshutter(x + 18, y0 + 6, x + C - 18, y + C, (142, 140, 132))
+        for (a, b_, w, h, col) in ((40, 120, 44, 60, (214, 204, 170)), (92, 132, 50, 66, (190, 196, 200)), (156, 110, 40, 54, (206, 170, 150)), (170, 172, 46, 30, (220, 214, 196))):
+            rect(x + a, y + b_, x + a + w, y + b_ + h, col); rect(x + a + 5, y + b_ + 8, x + a + w - 5, y + b_ + 12, tuple(int(v * 0.6) for v in col))
+            rect(x + a + 5, y + b_ + 18, x + a + w - 12, y + b_ + 20, tuple(int(v * 0.72) for v in col))
+    elif variant == 'workshop':             # officina: apertura larga, serranda mezza alzata
+        rect(x + 12, y0 + 4, x + C - 12, y + C, (30, 30, 32))
+        rect(x + 30, y + 170, x + 110, y + C, (46, 48, 52)); rect(x + 150, y + 150, x + 226, y + 200, (60, 56, 50)); rect(x + 160, y + 200, x + 216, y + C, (40, 40, 42))
+        rshutter(x + 12, y0 + 6, x + C - 12, y0 + 62, (124, 130, 136))
+    elif variant == 'super':                # porte scorrevoli e locandine delle offerte
+        tfr(x + 8, y0, x + C - 8, y + C)
+        glass(x + 13, y0 + 5, x + C - 13, y0 + 30)
+        glass(x + 13, y0 + 36, x + 96, y + C - 6, 0, 25); glass(x + 100, y0 + 36, x + 156, y + C - 6, 0, 26); glass(x + 160, y0 + 36, x + C - 13, y + C - 6, 0, 27)
+        for (a, b_, col) in ((20, 110, (226, 196, 60)), (56, 110, (210, 80, 60)), (20, 156, (240, 240, 232)), (200, 112, (226, 196, 60)), (200, 160, (90, 150, 90))):
+            rect(x + a, y + b_, x + a + 30, y + b_ + 38, col); rect(x + a + 5, y + b_ + 8, x + a + 25, y + b_ + 14, (40, 40, 40)); rect(x + a + 5, y + b_ + 22, x + a + 18, y + b_ + 26, (70, 70, 70))
+        rect(x + 126, y + 130, x + 129, y + 200, (220, 220, 216))
+    elif variant == 'papered':              # vetrina di un negozio chiuso da tempo, vetri coperti di carta
+        pane(x + 16, y0, x + 150, y + C - 22, 5, 28); zocc(x + 16, x + 150, y)
+        tfr(x + 158, y0, x + C - 18, y + C); glass(x + 163, y0 + 5, x + C - 23, y + C - 12, 5, 29)
+    elif variant == 'small':                # botteguccia: porticina e finestrella con la cornice di pietra
+        rect(x + 34, y + 84, x + 106, y + C, FRAME); tfr(x + 42, y + 92, x + 98, y + C); glass(x + 47, y + 97, x + 93, y + 190, 0, 30); tfr(x + 47, y + 196, x + 93, y + C - 4, 112)
+        rect(x + 134, y + 96, x + 226, y + 196, FRAME); pane(x + 142, y + 104, x + 218, y + 186, 1, 30, t=5); rect(x + 128, y + 194, x + 232, y + 202, SILL)
 def garage(x, y, kind):
     rect(x + 22, y + 60, x + C - 22, y + C, (200, 196, 186))
     col = [(150, 152, 150), (110, 120, 104), (128, 98, 70), (170, 170, 164)][kind % 4]
@@ -191,12 +339,6 @@ def arcade(x, y):
     rect(x, y, x + 34, y + C, (222, 212, 196)); rect(x + C - 34, y, x + C, y + C, (222, 212, 196))
     poly([(x, y), (x + C, y), (x + C, y + 60), (x + C - 34, y + 60), (x + 128, y + 20), (x + 34, y + 60), (x, y + 60)], (222, 212, 196))
     rect(x + 70, y + 110, x + 186, y + C - 10, (90, 100, 104)); rect(x + 76, y + 116, x + 180, y + C - 14, (130, 140, 140))
-def bar(x, y, k):
-    # tenda da sole (tinta) + vetrina
-    rect(x + 14, y + 96, x + C - 14, y + C, (60, 58, 56)); rect(x + 20, y + 102, x + C - 20, y + C - 6, (60, 74, 84))
-    poly([(x + 4, y + 40), (x + C - 4, y + 40), (x + C - 4, y + 104), (x + 4, y + 104)], (225, 225, 225), tint=True)
-    for s in range(4, C - 4, 36): rect(x + s, y + 40, x + s + 18, y + 104, (250, 250, 250), tint=True)
-    for s in range(4, C - 4, 18): poly([(x + s, y + 104), (x + s + 18, y + 104), (x + s + 9, y + 116)], (210, 210, 210), tint=True)
 for c in range(8):
     x, y = cell(c, 8)          # abitazione
     if c in (0, 3): portone(x + 128, y, col=[(96, 62, 38), (52, 80, 60)][c == 3])
@@ -206,7 +348,7 @@ for c in range(8):
     if c != 4: stone_base(x, y, 30)
     x, y = cell(c, 9)          # negozi
     if c == 6: portone(x + 128, y, col=(96, 62, 38), arch=False); stone_base(x, y, 24)
-    else: shop(x, y, ['plain', 'door', 'plain', 'shutter', 'door', 'plain', None, 'door'][c])
+    else: shop(x, y, ['plain', 'doorL', 'doorR', 'shutter', 'doorC', 'double', None, 'mesh'][c])
     x, y = cell(c, 10)         # garage
     if c in (3, 7): grate_window(x + 128, y); stone_base(x, y, 30)
     else: garage(x, y, c)
@@ -214,9 +356,11 @@ for c in range(8):
     arcade(x, y)
     x, y = cell(c, 12)         # bar
     if c == 7: portone(x + 128, y, arch=False)
-    else: bar(x, y, c)
+    else: barfront(x, y, ['wide', 'sill', 'fold', 'menu', 'arch', 'two', 'shutter'][c])
     x, y = cell(c, 13)         # cieco
     stone_base(x, y, 60 if c % 2 else 36)
+    x, y = cell(c, 15)         # vetrine particolari
+    special(x, y, ['wood', 'bank', 'office', 'posters', 'workshop', 'super', 'papered', 'small'][c])
     x, y = cell(c, 14)         # industriale
     rect(x + 8, y + 40, x + C - 8, y + C, (120, 124, 126))
     for k in range(46, C, 12): rect(x + 8, y + k, x + C - 8, y + k + 4, (96, 100, 102))

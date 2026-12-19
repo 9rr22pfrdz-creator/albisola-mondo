@@ -1,9 +1,10 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt22';
+import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt23';
+import { planEdge, ShopBuilder } from './signs.js?v=gt23';
 
-const V = 'gt22';
+const V = 'gt23';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -105,7 +106,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
       .replace('#include <color_fragment>', `
       vec2 q = vF; float fl = floor(q.y); float bay = floor(q.x);
-      float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.5); float vTop = vI.z; float seed = floor(vI.w + 0.5) * 0.173;
+      float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.02); float gcol = floor(fract(vI.y + 0.02) * 20.0); float vTop = vI.z; float seed = floor(vI.w + 0.5) * 0.173;
       vec3 wall = (q.y < 1.0) ? vCg : vCw;
       float nz = texture2D(tNoise, vec2(q.x * 0.37, q.y * 0.53)).r;
       wall *= 0.9 + 0.2 * nz;
@@ -121,7 +122,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       else if (q.y < 1.0) {
         row = 8.0 + ground;
         float hb2 = h21(vec2(bay * 1.7 + seed, seed * 3.3));
-        cc = floor(hb2 * 8.0);
+        cc = gcol > 0.5 ? gcol - 1.0 : floor(hb2 * 8.0);   // vetrina scelta campata per campata (js/signs.js) oppure a caso
       } else if (vTop - fl > 0.62) {
         row = upper;
         if (upper < 0.5) cc = floor(hb * 7.0);
@@ -143,7 +144,9 @@ export function makeMaterials(T, atlas, atlasTint) {
       }
       diffuseColor.rgb = col;`);
   };
-  M.facade.customProgramCacheKey = () => 'facade1';
+  M.facade.customProgramCacheKey = () => 'facade2';
+  // tende, cassonetti e staffe delle insegne: tinta per vertice
+  M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
   M.roof = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.roofTile });
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -472,14 +475,22 @@ export class World {
         const ufam = L < 2.2 ? UFAM : b.u;
         const vb = (b.y0 - 0.4 - ge) / fh, vt = (ytop - ge) / fh, vTop = (b.y1 - ge) / fh;
         // ordine dei vertici: faccia rivolta verso l'esterno
-        let A = [xa, za], B = [xb, zb], u0 = 0, u1 = nb;
-        if (!(ox * -dz + oz * dx > 0)) { A = [xb, zb]; B = [xa, za]; u0 = nb; u1 = 0; }
-        const quad = [[A, b.y0 - 0.4, u0, vb], [B, b.y0 - 0.4, u1, vb], [B, ytop, u1, vt], [A, b.y0 - 0.4, u0, vb], [B, ytop, u1, vt], [A, ytop, u0, vt]];
-        const csign = cl(e[1] || 0x2b5c9e);
+        const swap = !(ox * -dz + oz * dx > 0);
         const gfam = e[0] | 0;
-        for (const [[x, z], y, u, v] of quad) {
-          P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gfam, vTop, seed + q * 13);
-          CW.push(...cw); CG.push(...cg); CS.push(...cs); CN.push(...csign);
+        // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
+        const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb) : null;
+        if (plan && plan.items.length) (t.shopEdges || (t.shopEdges = [])).push({ plan, G: { xa, za, ux: dx / L, uz: dz / L, ox, oz, ge, L } });
+        for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
+          const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
+          let A = [xa + dx * f0, za + dz * f0], B = [xa + dx * f1, za + dz * f1], u0 = nb * f0, u1 = nb * f1;
+          if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
+          const quad = [[A, b.y0 - 0.4, u0, vb], [B, b.y0 - 0.4, u1, vb], [B, ytop, u1, vt], [A, b.y0 - 0.4, u0, vb], [B, ytop, u1, vt], [A, ytop, u0, vt]];
+          const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
+          const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam;
+          for (const [[x, z], y, u, v] of quad) {
+            P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode, vTop, seed + q * 13);
+            CW.push(...cw); CG.push(...cg); CS.push(...cs); CN.push(...csign);
+          }
         }
       }
       t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0 });
@@ -1072,36 +1083,13 @@ export class World {
     return r;
   }
 
-  // nomi dei negozi sulle facciate: una targa sopra ogni vetrina, col nome vero (OpenStreetMap)
+  // insegne, tende e bandiere dei negozi (js/signs.js): un solo atlante di insegne e due mesh per riquadro
   buildShopSigns(t, d, group) {
-    for (const b of d.b) {
-      const r = b.r, n = r.length / 2; if (n < 3 || !b.ed) continue;
-      let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
-      const sgn = area > 0 ? 1 : -1;
-      for (let q = 0; q < n; q++) {
-        const e = b.ed[q]; if (!e || !e[3]) continue;
-        const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1];
-        const dx = xb - xa, dz = zb - za, L = Math.hypot(dx, dz); if (L < 2) continue;
-        const ox = sgn > 0 ? dz / L : -dz / L, oz = sgn > 0 ? -dx / L : dx / L;
-        const ge = Math.max(b.y0, (this.groundAt(xa + ox * 0.6, za + oz * 0.6) + this.groundAt(xb + ox * 0.6, zb + oz * 0.6)) / 2);
-        const shops = e[3];
-        shops.forEach(([name, tt, col], si) => {
-          const cprev = si > 0 ? shops[si - 1][1] * L : -tt * L, cnext = si + 1 < shops.length ? shops[si + 1][1] * L : 2 * L - tt * L;
-          const slot = Math.max(1.2, Math.min(tt * L - cprev, cnext - tt * L));   // spazio fino alle insegne vicine
-          const lum = ((col >> 16) & 255) * 0.3 + ((col >> 8) & 255) * 0.59 + (col & 255) * 0.11;
-          const tex = this._signTex(name, col, lum > 150 ? 0x1c1c1c : 0xffffff);
-          const sh = 0.7, sw = Math.min(slot * 0.92, L - 0.4, Math.max(1.8, sh * tex.asp), 8);
-          const h2 = Math.min(sh, sw / tex.asp * 1.05);
-          let c = Math.max(sw / 2 + 0.1, Math.min(L - sw / 2 - 0.1, tt * L));
-          const cx = xa + dx / L * c + ox * 0.12, cz = za + dz / L * c + oz * 0.12, y0 = ge + Math.min(b.fh, 4.2) * 0.8;
-          // verso del testo: da sinistra a destra guardando la facciata da fuori
-          const rx = oz, rz = -ox, x0 = cx - rx * sw / 2, z0 = cz - rz * sw / 2, x1 = cx + rx * sw / 2, z1 = cz + rz * sw / 2;
-          const pts = [x0, y0, z0, x1, y0, z1, x1, y0 + h2, z1, x0, y0, z0, x1, y0 + h2, z1, x0, y0 + h2, z0];
-          const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals();
-          group.add(new THREE.Mesh(gq, tex.mat));
-        });
-      }
-    }
+    if (!t.shopEdges) return;
+    const sb = new ShopBuilder(), ground = (x, z) => this.groundAt(x, z);
+    for (const { plan, G } of t.shopEdges) { G.ground = ground; G.wallL = plan.wallL; sb.addEdge(plan, G); }
+    t.shopEdges = null;
+    (t.own || (t.own = [])).push(...sb.finish(group, this.M.shopSolid));
   }
 
   // campi sportivi: superficie col colore misurato e righe del loro sport, disegnate su canvas

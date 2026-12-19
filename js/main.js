@@ -1,12 +1,13 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt22';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt22';
-import { CarAudio } from './audio.js?v=gt22';
-import { playerCar } from './models.js?v=gt22';
-import { Traffic } from './traffic.js?v=gt22';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt23';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt23';
+import { CarAudio } from './audio.js?v=gt23';
+import { playerCar } from './models.js?v=gt23';
+import { Traffic } from './traffic.js?v=gt23';
+import { loadSignFonts } from './signs.js?v=gt23';
 
-const V = 'gt22';
+const V = 'gt23';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -120,6 +121,8 @@ const T = makeTextures();
 const atlas = await new THREE.TextureLoader().loadAsync('data/atlas.png?v=' + V); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true;
 const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png?v=' + V); atlasTint.colorSpace = THREE.NoColorSpace;
 const M = makeMaterials(T, atlas, atlasTint);
+// caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
+await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
 const world = new World(scene, meta, far, M, { nearR: QUAL.near });
 const sp = meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
