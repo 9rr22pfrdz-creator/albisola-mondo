@@ -1,12 +1,12 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt27';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt27';
-import { planEdge, ShopBuilder } from './signs.js?v=gt27';
-import { PorticoBuilder } from './portici.js?v=gt27';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt28';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt28';
+import { planEdge, ShopBuilder } from './signs.js?v=gt28';
+import { PorticoBuilder } from './portici.js?v=gt28';
 
-const V = 'gt27';
+const V = 'gt28';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -224,7 +224,7 @@ export class World {
     this.TILE = meta.tile; this.GS = meta.gs; this.CPT = Math.round(meta.tile / meta.gs);
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = [];
+    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
     this.nearR = opts.nearR || 420;
     this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
@@ -1358,6 +1358,7 @@ export class World {
       }
     }
     for (const c of this.dyn) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // veicoli lasciati in giro
+    for (const c of this.dynT) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // auto del traffico vicine
     return out;
   }
   // via più vicina (nome, asse, larghezza) per HUD e riposizionamento

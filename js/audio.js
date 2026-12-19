@@ -103,6 +103,27 @@ export class CarAudio {
     const l = c.createOscillator(); l.type = 'square'; l.frequency.value = rate; const lg = c.createGain(); lg.gain.value = (f1 - f0) / 2; l.connect(lg); lg.connect(a.frequency);
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; a.connect(f); f.connect(g); a.start(); l.start(); this.sirO = [a, l, g];
   }
+  // colpo di clacson di un'altra auto (volume già attenuato con la distanza)
+  beep(vol, pitch = 1) {
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.28 + Math.random() * 0.3;
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.02); g.gain.setValueAtTime(0.22 * vol, t + d); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.06); g.connect(this.master);
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; f.connect(g);
+    for (const hz of [415, 523]) { const o = c.createOscillator(); o.type = 'square'; o.frequency.value = hz * pitch; o.connect(f); o.start(t); o.stop(t + d + 0.08); }
+  }
+  // sirena di un mezzo di soccorso del traffico, in lontananza (kind 0 = nessuna)
+  sirenFar(kind, vol) {
+    const c = this.ctx; if (!c) return;
+    if (this.farO && this.farK !== kind) { const [a, l, g] = this.farO; a.stop(); l.stop(); g.disconnect(); this.farO = null; }
+    if (!kind) return;
+    if (!this.farO) {
+      const [f0, f1, rate] = kind === 1 ? [466, 622, 1.9] : kind === 2 ? [392, 660, 1.15] : [370, 494, 0.8];
+      const g = c.createGain(); g.gain.value = 0; g.connect(this.master);
+      const a = c.createOscillator(); a.type = 'square'; a.frequency.value = (f0 + f1) / 2;
+      const l = c.createOscillator(); l.type = 'square'; l.frequency.value = rate; const lg = c.createGain(); lg.gain.value = (f1 - f0) / 2; l.connect(lg); lg.connect(a.frequency);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1300; a.connect(f); f.connect(g); a.start(); l.start(); this.farO = [a, l, g]; this.farK = kind;
+    }
+    this.farO[2].gain.setTargetAtTime(vol, c.currentTime, 0.15);
+  }
   horn(on, pitch = 1) {
     const c = this.ctx; if (!c) return;
     if (on && !this.hornO) {

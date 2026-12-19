@@ -384,17 +384,18 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
 // materiale dei veicoli. Attributo pm per vertice: 1 vernice (tinta dal colore dell'istanza o da uPaint), 0 dettagli,
 // 2 fari, 3 fanali, 4/5 lampeggianti sinistro/destro. uLamp = (fari, fanali, fase della sirena 0 = spenta).
 const CAR_MATS = []; let CAR_ENV = null;
-export function carMaterial() {
+export function carMaterial(ilamp = false) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.3, envMapIntensity: 1.1 });
+  if (ilamp) m.defines = { USE_ILAMP: '' };   // traffico: luce per istanza (1 = stop accesi, 2 = lampeggianti in funzione)
   const u = m.userData.u = { uPaint: { value: new THREE.Color(1, 1, 1) }, uLamp: { value: new THREE.Vector3(0, 0, 0) } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp;
-    sh.vertexShader = 'attribute float pm;\nuniform vec3 uPaint;\nvarying float vLamp;\n' + sh.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm;\n#ifdef USE_INSTANCING_COLOR\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz, isP );\n#else\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), uPaint, isP );\n#endif');
-    sh.fragmentShader = 'uniform vec3 uLamp;\nvarying float vLamp;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\ttotalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * uLamp.y + ls * fl * 4.0 ); }');
+    sh.vertexShader = 'attribute float pm;\nuniform vec3 uPaint;\nvarying float vLamp;\n#ifdef USE_ILAMP\nattribute float iLamp;\nvarying float vIL;\n#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm;\n#ifdef USE_ILAMP\n\tvIL = iLamp;\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz, isP );\n#else\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), uPaint, isP );\n#endif');
+    sh.fragmentShader = 'uniform vec3 uLamp;\nvarying float vLamp;\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\ttotalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * lb + ls * fl * 4.0 ); }');
   };
-  m.customProgramCacheKey = () => 'carpm2';
+  m.customProgramCacheKey = () => (ilamp ? 'carpm3i' : 'carpm3');
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }

@@ -1163,6 +1163,10 @@ for tu in TUNNELS:
 log('gallerie', len(TUNNELS), 'celle di terreno aperte agli imbocchi', int(HOLE.sum()))
 
 # ------------------------------------------------------------------ poligoni delle superfici
+# rete stradale per il traffico (data/net.json): stessa geometria delle strade appena sistemate
+import net_export
+net_export.export_net(globals())
+
 log('superfici')
 ASPH, PAVE, GREEN, DIRT = [], [], [], []
 SIDEWALK_RED = []

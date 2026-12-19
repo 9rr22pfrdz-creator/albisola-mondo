@@ -1,16 +1,16 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt27';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt27';
-import { CarAudio } from './audio.js?v=gt27';
-import { playerCar } from './models.js?v=gt27';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt27';
-import { Traffic } from './traffic.js?v=gt27';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt27';
-import { Walker, makeHero } from './foot.js?v=gt27';
-import { loadSignFonts } from './signs.js?v=gt27';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt28';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt28';
+import { CarAudio } from './audio.js?v=gt28';
+import { playerCar } from './models.js?v=gt28';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt28';
+import { Traffic } from './traffic.js?v=gt28';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt28';
+import { Walker, makeHero } from './foot.js?v=gt28';
+import { loadSignFonts } from './signs.js?v=gt28';
 
-const V = 'gt27';
+const V = 'gt28';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -239,11 +239,11 @@ function recallHero() {
 }
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
-  if (ST.mode !== 'car') { audio.horn(false); return; }
-  if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1);
+  if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
+  if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
-function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } NOW.siren(0); audio.horn(false); }
-const traffic = new Traffic(scene, world); traffic.obst = LEFT;   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
+const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.load('data/net.json?v=' + V);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
@@ -497,7 +497,7 @@ for (const p of meta.places) { const b = document.createElement('button'); b.tex
 if (OPT.steer !== 'tilt') OPT.steer = 'slider';
 $('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
 $('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
-$('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') { for (const c of traffic.cars) c.dead = true; traffic.filled = false; traffic.update(0.001, car, false); } });
+$('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') traffic.clear(); });
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
 $('#optAssist').addEventListener('change', (e) => { OPT.assist = e.target.value; saveOpt(); car.assist = OPT.assist === 'on'; });
@@ -903,6 +903,19 @@ document.addEventListener('visibilitychange', () => setBackground(document.hidde
 addEventListener('pagehide', () => setBackground(true));
 addEventListener('pageshow', () => setBackground(document.hidden));
 addEventListener('blur', () => { if (document.hidden) setBackground(true); });
+// traffico: gli passo chi sono (veicolo, clacson, sirena) e da dove guardo; lui mi dice chi suona
+const TVIEW = { x: 0, z: 0, dx: 0, dz: 1 }, TX = { horn: false, siren: false, L: 4.3, W: 1.8, m: 1300, view: TVIEW }, _tv = new THREE.Vector3();
+function updateTraffic(dt) {
+  const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m;
+  camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; TVIEW.x = camera.position.x; TVIEW.z = camera.position.z; TVIEW.dx = _tv.x / l; TVIEW.dz = _tv.z / l;
+  traffic.update(dt, car, true, ST.mode === 'foot' ? hero : null, TX);
+  for (const e of traffic.events) {
+    const d = Math.hypot(e.x - camera.position.x, e.z - camera.position.z), vol = clamp(1 - d / 70, 0, 1) ** 2;
+    if (e.t === 'honk') audio.beep(vol * 0.5, e.p); else if (e.t === 'bump') audio.thud(Math.min(4, 1 + e.v * 0.5) * vol);
+    else if (e.t === 'smash') { G.st.smash++; audio.smash(e.v, 0.16); }
+  }
+  const sn = traffic.sirenNear; audio.sirenFar(sn && sn.d < 160 ? sn.kind : 0, sn ? clamp(1 - sn.d / 160, 0, 1) ** 2 * 0.16 : 0);
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
@@ -914,7 +927,7 @@ function frame(now) {
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
-    smashCD -= dt; world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') traffic.update(dt, car, true, ST.mode === 'foot' ? hero : null);
+    smashCD -= dt; world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt);
     car.events.length = 0;
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
   }
