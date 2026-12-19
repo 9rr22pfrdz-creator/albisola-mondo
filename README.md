@@ -42,5 +42,5 @@ python3 tools/atlas.py
 python3 tools/build_world.py
 # controllo delle strade senza rifare tutto (3 minuti):
 #   GT_DUMP=/tmp/prova GT_STOP=1 python3 tools/build_world.py && python3 tools/rough.py /tmp/prova
-tools/version.sh gt21   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt22   # nuova versione per svuotare la cache dei browser
 ```
