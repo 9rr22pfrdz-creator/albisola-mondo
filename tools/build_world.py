@@ -237,7 +237,7 @@ for w, (nds, tg) in WAYS.items():
         wd = dict(pedestrian=5.0, footway=1.8, path=1.2, steps=2.0, cycleway=2.2, bridleway=2.0, platform=3.0).get(hw, 2.0)
         if num(tg.get('width')): wd = min(15, max(0.8, num(tg['width'])))
         dirt = hw in ('path', 'bridleway') and tg.get('surface') not in ('paved', 'asphalt', 'paving_stones', 'concrete') or tg.get('surface') in ('dirt', 'ground', 'gravel', 'grass', 'unpaved', 'compacted')
-        walks.append(dict(id=w, hw=hw, name=tg.get('name') or '', w=wd, area=area, bridge=bridge, dirt=bool(dirt), line=LineString(c), poly=Polygon(c).buffer(0) if area else None))
+        walks.append(dict(id=w, hw=hw, name=tg.get('name') or '', w=wd, area=area, bridge=bridge, dirt=bool(dirt), line=LineString(c), poly=Polygon(c).buffer(0) if area else None, surf=tg.get('surface') or ''))
     elif tg.get('railway') in ('rail', 'light_rail', 'narrow_gauge') and not tunnel:
         rails.append(dict(id=w, bridge=bridge, line=LineString(c), svc=tg.get('service')))
 log('strade', len(roads), 'pedonali', len(walks), 'binari', len(rails))
@@ -1435,10 +1435,123 @@ for b in BLD:
     for n_, g in enumerate([g for g in cps if g is not b['P']] + aps):
         nb_ = dict(b); nb_['id'] = f"{b['id']}_p{n_}"; nb_['P'] = g
         if g in aps: nb_['lift'] = lift
+        nb_['sub'] = b   # stesso palazzo: stessi colori e stesse persiane del corpo principale
         _newb.append(nb_)
     _npass += 1
 BLD += _newb
 log('portici/passaggi sotto i palazzi: palazzi tagliati', _npass, 'alzati interi', _nlift, 'pezzi nuovi', len(_newb))
+
+# ------------------------------------------------------------------ portici veri
+# Dove la carta segna un portico (aree stradali DBT di classe "portico"; in OSM i percorsi covered=arcade/colonnade e i
+# passaggi pedonali tunnel=building_passage) il piano terra si apre davvero. Il palazzo si divide in un corpo pieno (il muro
+# di fondo, con le vetrine e le insegne) e in un corpo sospeso sopra il portico, che il gioco appoggia su pilastri e archi
+# lungo i lati aperti. La regola è la stessa per ogni palazzo; se la forma non regge (striscia troppo stretta, pezzo chiuso
+# dentro l'isolato) il palazzo resta com'era, con gli archi solo disegnati.
+ARC = [p for p, pr in dbt_polys(dbt_load('aree_str')) if 'portico' in (pr.get('def_class_funz') or '').lower()]
+_pri = [Polygon(g.exterior) for tg, po in RELPOLY if tg.get('name') == 'Fortezza del Priamar' for g in (po.geoms if po.geom_type == 'MultiPolygon' else [po])]   # col pieno: i palazzi sono i buchi del multipoligono
+# torri difensive e civiche segnate in OSM (Torretta, Corsi, Riario...): fusto di pietra bruna, coronamento sporgente, merli
+TOWER_P = []
+for w_, (nds_, tg) in WAYS.items():
+    nm_ = ((tg.get('name') or '') + ' ' + (tg.get('alt_name') or '')).lower()
+    if tg.get('tower:type') == 'bell_tower' or tg.get('historic') == 'archaeological_site' or len(nds_) < 4 or nds_[0] != nds_[-1]: continue
+    if tg.get('tower:type') == 'defensive' or ((tg.get('building') or tg.get('man_made') == 'tower') and any(k_ in nm_.split() for k_ in ('torre', 'torretta', 'turris'))):
+        po_ = poly_of_way(w_)
+        if po_ is not None and 12 < po_.area < 400: TOWER_P.append((po_, w_, tg))
+_towt = STRtree([q[0] for q in TOWER_P]) if TOWER_P else None
+def _polys(g):
+    if g.is_empty: return []
+    if g.geom_type == 'Polygon': return [g]
+    return [q for q in getattr(g, 'geoms', []) if q.geom_type == 'Polygon']
+def _opening(g, d): return g.buffer(-d, join_style='mitre', mitre_limit=3).buffer(d, join_style='mitre', mitre_limit=3)
+def _inrad(g):
+    lo, hi = 0.0, 14.0
+    for _ in range(11):
+        m_ = (lo + hi) / 2
+        if g.buffer(-m_).is_empty: hi = m_
+        else: lo = m_
+    return lo
+POR_REG = [(p, 'a') for p in ARC]   # (poligono, 'a' portico lungo la via | 'p' passaggio pedonale sotto il palazzo)
+for w_, (nds_, tg) in WAYS.items():
+    cov_ = tg.get('covered'); arc_ = cov_ in ('arcade', 'colonnade')
+    if not (arc_ or cov_ == 'yes' or tg.get('tunnel') == 'building_passage'): continue
+    c_ = wcoords(w_)
+    if len(c_) < 2: continue
+    if arc_ and len(c_) >= 4 and c_[0] == c_[-1] and (tg.get('building:part') or tg.get('building')):
+        POR_REG.append((Polygon(c_).buffer(0), 'a')); continue
+    hw_ = tg.get('highway')
+    if hw_ not in ('footway', 'pedestrian', 'path'): continue
+    if (num(tg.get('layer')) or 0) < 0 or tg.get('indoor') == 'yes': continue   # sottopassi interrati e corridoi interni: non sono a livello strada
+    wd_ = num(tg.get('width')) or (3.6 if arc_ else dict(pedestrian=3.4, footway=2.6, path=2.2)[hw_])
+    POR_REG.append((LineString(c_).buffer(max(2.0, min(wd_, 8.0)) / 2, cap_style='flat', join_style='mitre', mitre_limit=2), 'a' if arc_ else 'p'))
+_prt = STRtree([g for g, _ in POR_REG])
+_ncarve = _nwhole = 0; _newb = []; _why = collections.Counter()
+for b in BLD:
+    if b.get('lift') is not None or b.get('sub') is not None: continue
+    if 'Chiesa' in b['tipo'] or 'culto' in b['uso'] or 'Campanile' in b['tipo'] or b['tipo'] in ('church', 'greenhouse', 'shed', 'garage', 'garages', 'hut', 'kiosk', 'service'): continue
+    P = b['P']
+    if any(po.contains(P.centroid) for po in _pri) or (_towt is not None and any(TOWER_P[int(k)][0].intersects(P) for k in _towt.query(P))): continue
+    rs_ = []; ra_ = []
+    for k in _prt.query(P):
+        g, ty = POR_REG[int(k)]; q = g.intersection(P)
+        if q.area < 4: continue
+        rs_.append(q)
+        if ty == 'a': ra_.append(q)
+    if not rs_: continue
+    R_ = _opening(unary_union(rs_), 0.45)
+    if R_.is_empty or R_.area < 6: _why['piccolo'] += 1; continue
+    Ra_ = unary_union(ra_) if ra_ else None
+    core0 = _opening(P.difference(R_), 1.3)            # muri sottili rimasti tra portico e strada: li prende il portico
+    pcs_ = []
+    for g in _polys(_opening(P.difference(core0), 0.6)):   # le schegge lungo il perimetro tornano al palazzo
+        if g.area < 6 or g.intersection(R_).area < 0.5 * g.area: continue
+        g = g.simplify(0.05)
+        if g.geom_type != 'Polygon' or not g.is_valid: continue
+        g = Polygon(g.exterior)
+        if g.exterior.intersection(P.exterior.buffer(0.05)).length < 1.2: _why['chiuso dentro'] += 1; continue   # non arriva a nessuna facciata: non ci si entrerebbe
+        d_ = 2 * _inrad(g)
+        if d_ < 1.7: _why['stretto'] += 1; continue
+        pcs_.append((g, d_, 'a' if Ra_ is not None and g.intersection(Ra_).area > 0.3 * g.area else 'p'))
+    if not pcs_: continue
+    # corpo pieno = impronta meno i portici; l'apertura toglie le schegge sottili che la sottrazione lascia lungo i bordi
+    # dei portici (chiuderebbero le testate con un muro di pochi centimetri)
+    core = _opening(P.difference(unary_union([g for g, _, _ in pcs_])), 0.25)
+    cps_ = sorted([g for g in (h.simplify(0.03) for h in _polys(core)) if g.geom_type == 'Polygon' and g.is_valid and g.area >= 4], key=lambda g: -g.area)
+    if not cps_ or sum(g.area for g in cps_) < 0.12 * P.area:   # il palazzo è tutto portico (loggia, voltone): resta intero, sospeso
+        b['por'] = dict(par=None, typ='a' if Ra_ is not None else 'p', depth=2 * _inrad(P)); _nwhole += 1; continue
+    b['P0'] = P; b['P'] = Polygon(cps_[0].exterior)   # impronta intera: il tetto resta uno solo
+    for n_, g in enumerate(cps_[1:]):
+        nb_ = dict(b); nb_['id'] = f"{b['id']}_q{n_}"; nb_['P'] = Polygon(g.exterior); nb_['sub'] = b; nb_['psub'] = 1; nb_.pop('P0', None); _newb.append(nb_)
+    for n_, (g, d_, ty) in enumerate(pcs_):
+        nb_ = dict(b); nb_['id'] = f"{b['id']}_k{n_}"; nb_['P'] = g; nb_.pop('P0', None); nb_['por'] = dict(par=b, typ=ty, depth=d_); _newb.append(nb_)
+    _ncarve += 1
+BLD += _newb
+# lati di ogni portico: 1 aperto (pilastri e archi), 2 muro di fondo dello stesso palazzo (niente: lo disegna il corpo pieno),
+# 0 cieco (c'è un altro palazzo a meno di un metro), 3 continua nel portico del palazzo accanto
+POR_B = [b for b in BLD if b.get('por')]
+_solb = [b for b in BLD if b.get('lift') is None and not b.get('por')]; _solt = STRtree([b['P'] for b in _solb])
+_piet = STRtree([b['P'] for b in POR_B]) if POR_B else None
+def _root(b): return (b['por']['par'] if b.get('por') else b.get('sub')) or b
+_ecl = collections.Counter()
+for b in POR_B:
+    P = b['P']; ring = list(P.exterior.coords)[:-1]; cl = []; me = _root(b)
+    for k in range(len(ring)):
+        (x1, z1), (x2, z2) = ring[k], ring[(k + 1) % len(ring)]; L = math.hypot(x2 - x1, z2 - z1)
+        if L < 0.05: cl.append(2); continue
+        nxv, nzv = (z2 - z1) / L, -(x2 - x1) / L
+        if P.contains(Point((x1 + x2) / 2 + nxv * 0.2, (z1 + z2) / 2 + nzv * 0.2)): nxv, nzv = -nxv, -nzv
+        vt = collections.Counter()
+        for t in (0.2, 0.5, 0.8):
+            px, pz = x1 + (x2 - x1) * t, z1 + (z2 - z1) * t; res = 1
+            for d_ in (0.3, 1.1):
+                q = Point(px + nxv * d_, pz + nzv * d_); hit = [_solb[int(i)] for i in _solt.query(q) if _solb[int(i)]['P'].contains(q)]
+                if hit:
+                    res = 2 if d_ < 0.5 and any(_root(h) is me for h in hit) else 0 if not any(_root(h) is me for h in hit) or d_ < 0.5 else res
+                    break
+                if d_ < 0.5 and any(POR_B[int(i)] is not b and POR_B[int(i)]['P'].contains(q) for i in _piet.query(q)): res = 3; break
+            vt[res] += 1
+        c_ = vt.most_common(1)[0][0]; cl.append(c_); _ecl[c_] += L
+    b['por']['ecl'] = cl
+log('portici veri: palazzi aperti', _ncarve, 'logge intere', _nwhole, 'corpi sospesi', len(POR_B), '| lati (m) aperti', round(_ecl[1]), 'di fondo', round(_ecl[2]), 'ciechi', round(_ecl[0]), 'di giunzione', round(_ecl[3]), '| scartati', dict(_why))
 log('stile edifici')
 PAL = dict(
     storico=['#e0b25e', '#e2a98a', '#d8957a', '#c97a5a', '#e6cf9a', '#efd9a0', '#d68f72', '#e7a98f', '#dca07f', '#c98272', '#e9c27a', '#f0c9a0', '#d9a066', '#c46a4f'],
@@ -1452,6 +1565,7 @@ SIGN = [0x2b5c9e, 0xb3332e, 0x2f7d4f, 0xd9a520, 0x444444, 0x7a2f8a, 0xe06a1b, 0x
 # famiglie piano terra: 0 abitazione (portone, finestre con inferriate), 1 negozi, 2 garage, 3 portici, 4 bar con tenda, 5 cieco/zoccolo, 6 industriale
 for b in BLD:
     P = b['P']; c = P.centroid
+    A0_ = b['P0'].area if b.get('P0') is not None else P.area   # palazzo con portico: conta l'impronta intera
     xs, zs = np.array(P.exterior.coords).T
     g = Hat(xs, zs); base = float(g.min()); top_g = float(g.max())
     if b['src'] == 'ctr':
@@ -1465,15 +1579,20 @@ for b in BLD:
         b['base'] = round(max(base, b['lift']), 2); b['eave'] = round(max(base + h, b['base'] + 3.0), 2); b['h'] = b['eave'] - b['base']
     nb = len(bld_tree.query(P.buffer(0.8)))
     b['attached'] = nb > 1
+    par_ = (b['por']['par'] if b.get('por') else None) or b.get('sub')
+    if par_ is not None and 'kind' in par_:   # corpo dello stesso palazzo (sopra un portico o un passaggio): stesso stile
+        for k_ in ('kind', 'col', 'gfc', 'sh', 'uf', 'fh', 'rkind', 'rcol'): b[k_] = par_[k_]
+        if b.get('lift') is None: b['eave'] = par_['eave']; b['h'] = b['eave'] - b['base']
+        b['edges'] = None; b['hinted'] = False; b['shop_roads'] = set(); continue
     key = b['id']
     uso, tipo = b['uso'], b['tipo']
     if 'Chiesa' in tipo or 'culto' in uso or tipo == 'church': kind = 'chiesa'
     elif 'Campanile' in tipo: kind = 'campanile'
-    elif 'Industriale' in uso or tipo in ('industrial', 'warehouse') or (P.area > 1500 and h < 12): kind = 'industria'
+    elif 'Industriale' in uso or tipo in ('industrial', 'warehouse') or (A0_ > 1500 and h < 12): kind = 'industria'
     elif tipo in ('greenhouse',): kind = 'serra'
-    elif P.area < 30 and h < 4.5 or tipo in ('shed', 'garage', 'garages', 'hut', 'kiosk', 'service'): kind = 'baracca'
-    elif P.area < 190 and h < 10.5 and not b['attached']: kind = 'villa'
-    elif b['attached'] and P.area < 650 and hr(key, 'arch') < 0.75: kind = 'storico'
+    elif A0_ < 30 and h < 4.5 or tipo in ('shed', 'garage', 'garages', 'hut', 'kiosk', 'service'): kind = 'baracca'
+    elif A0_ < 190 and h < 10.5 and not b['attached']: kind = 'villa'
+    elif b['attached'] and A0_ < 650 and hr(key, 'arch') < 0.75: kind = 'storico'
     else: kind = 'condo'
     b['kind'] = kind
     pal = PAL.get(kind, PAL['condo'])
@@ -1493,7 +1612,7 @@ for b in BLD:
     if kind in ('chiesa', 'campanile', 'industria', 'serra', 'baracca'): nfl = max(1, int(round(h / 4.5)))
     b['fh'] = round(h / nfl, 3) if kind not in ('chiesa', 'campanile') else round(h, 3)
     # tetto
-    if kind == 'industria' or kind == 'serra' or P.area > 1100: rkind = 'flat'
+    if kind == 'industria' or kind == 'serra' or A0_ > 1100: rkind = 'flat'
     elif kind == 'condo': rkind = 'flat' if hr(key, 'rk') < 0.35 else 'hip'
     elif kind == 'baracca': rkind = 'flat' if hr(key, 'rk') < 0.5 else 'hip'
     else: rkind = 'hip'
@@ -1509,13 +1628,18 @@ for b in BLD:
 
 # monumenti segnalati in gioco: Torretta (Torre Leon Pancaldo) più alta e merlata; Fortezza del Priamar in mattoni bruni, merlata
 LANDMARK_B = []
-_pri = [Polygon(g.exterior) for tg, po in RELPOLY if tg.get('name') == 'Fortezza del Priamar' for g in (po.geoms if po.geom_type == 'MultiPolygon' else [po])]   # col pieno: i palazzi sono i buchi del multipoligono
-_tor = poly_of_way(91675869) if 91675869 in WAYS else None
 for b in BLD:
     P = b['P']; key = b['id']
-    if _tor is not None and P.intersection(_tor).area > 0.4 * min(P.area, _tor.area):
-        h = max(b['h'], 23.0); b['eave'] = round(b['base'] + h, 2); b['h'] = h
-        b['kind'] = 'torre'; b['col'] = jitter('#dccfae', key, amt=0.02); b['uf'] = 4; b['rkind'] = 'flat'; b['rcol'] = 0xa9a294; b['fh'] = round(h / 5, 3)
+    tw_ = next((TOWER_P[int(k)] for k in _towt.query(P) if P.intersection(TOWER_P[int(k)][0]).area > 0.4 * min(P.area, TOWER_P[int(k)][0].area)), None) if _towt is not None else None
+    if tw_ is not None:
+        # torre: fusto bruno senza finestre fino al camminamento; coronamento sporgente e merli li aggiunge il gioco.
+        # La Torretta di Savona (23 m in tutto) ha in più il torrino in cima e le due edicole mariane.
+        h = max(b['h'], 12.0); b['tower'] = 1
+        if b['src'] == 'osm' and not num((b.get('osmtags') or {}).get('height')): h = max(h, 20.0)   # torre senza altezza in OSM: non un moncone
+        if tw_[1] == 91675869: h = 19.3; b['tower'] = 2
+        b['eave'] = round(b['base'] + h, 2); b['h'] = h
+        b['kind'] = 'torre'; b['col'] = jitter(pick(['#8f7258', '#967a60', '#866b53'], key, 'tw') if b['tower'] == 1 else '#927458', key, amt=0.02); b['gfc'] = None
+        b['uf'] = 7; b['rkind'] = 'flat'; b['rcol'] = 0x8a7d6c; b['fh'] = round(h / max(1, round(h / 4.5)), 3)
         LANDMARK_B.append(b)
     elif _pri and any(po.contains(P.centroid) or P.intersection(po).area > 0.5 * P.area for po in _pri):
         b['kind'] = 'fortezza'; b['col'] = jitter('#9a6646', key, amt=0.04); b['uf'] = 7; b['rkind'] = 'flat'; b['rcol'] = 0x8c7258
@@ -1703,12 +1827,13 @@ for b in BLD:
     nprof += 1
 log('palazzi col profilo della via', nprof)
 # portici: aree DBT "Sottopasso pedonale/portico" -> i lati dei palazzi che corrono lungo il portico hanno gli archi
-ARC = [p for p, pr in dbt_polys(dbt_load('aree_str')) if 'portico' in (pr.get('def_class_funz') or '').lower()]
 narc = 0
+def _has_por(b): return b.get('P0') is not None or b.get('por') is not None or b.get('sub') is not None   # palazzo col portico vero: niente archi disegnati
 for pa in ARC:
     pb = pa.buffer(1.2)
     for bi in bld_tree.query(pb):
         b = BLD[bi]; ring = list(b['P'].exterior.coords)[:-1]
+        if _has_por(b): continue
         for k, e in enumerate(b['edges']):
             if e['L'] < 2.0: continue
             (x1, z1), (x2, z2) = ring[k], ring[(k + 1) % len(ring)]
@@ -1718,6 +1843,7 @@ log('portici DBT', len(ARC), 'lati con archi', narc)
 # Via Paleocapa (segnalazione): portici su entrambi i lati fino a Piazza Mameli
 npal = 0
 for b in BLD:
+    if _has_por(b): continue
     for e in b['edges'] or []:
         if e['road'] is not None and 'Paleocapa' in (e['road'].get('name') or '') and e['L'] >= 2.0 and e['d'] is not None and e['d'] < 14: e['gf'] = 3; npal += 1
 for b in LANDMARK_B:   # teatro: archi al piano terra sul lato della piazza
@@ -1725,6 +1851,50 @@ for b in LANDMARK_B:   # teatro: archi al piano terra sul lato della piazza
         for e in b['edges'] or []:
             if e['L'] >= 4 and (e['road'] is not None or e.get('ped')): e['gf'] = 3
 log('portici di Via Paleocapa', npal)
+
+_SUBS = collections.defaultdict(list)
+for b in BLD:
+    if b.get('sub') is not None: _SUBS[id(b['sub'])].append(b)
+# portici veri: quota del soffitto, stile, e il muro di fondo con le vetrine.
+# Il soffitto sta a un piano intero (o due) sopra il piede del palazzo, così le file di finestre del corpo sospeso continuano
+# quelle del resto. Due piani dove il portico è profondo e il palazzo alto (i portici ottocenteschi di Via Paleocapa, Piazza
+# Mameli, Corso Tardy e Benech: archi a tutto sesto su pilastri grossi e volte a crociera); un piano negli altri: archi
+# ribassati nei palazzi vecchi, pilastri e travi in quelli moderni. I passaggi pedonali sono corridoi con un arco per imbocco.
+_npor = collections.Counter(); _nback = 0
+for b in BLD:
+    par_ = (b['por']['par'] if b.get('por') else None) or b.get('sub')
+    if par_ is not None:   # dopo indizi e profili di via: i corpi dello stesso palazzo restano uguali
+        for k_ in ('col', 'gfc', 'sh', 'uf', 'fh', 'hinted', 'street', 'kind', 'rkind', 'rcol'): b[k_] = par_[k_]
+        if b.get('lift') is None: b['eave'] = par_['eave']; b['h'] = b['eave'] - b['base']
+for b in POR_B:
+    po = b['por']; ref = po['par'] or b; P = b['P']; fh = ref['fh']
+    ring = list(P.exterior.coords)[:-1]
+    pts_ = [P.exterior.interpolate(v) for v in np.arange(0, P.exterior.length, 1.5)]
+    gref = float(np.mean(Hat(np.array([q.x for q in pts_]), np.array([q.y for q in pts_]))))
+    htot = ref['eave'] - gref
+    k_ = 2 if (po['typ'] == 'a' and po['depth'] >= 4.0 and htot >= 4.4 * fh and 2.8 <= fh <= 3.7) else 1
+    Hc = k_ * fh if fh <= 5.6 else 4.4
+    if htot - Hc < 2.2: Hc = max(2.3, htot - 0.7)   # palazzo basso: sopra il portico resta solo la soletta del tetto
+    po['k'] = k_; po['H'] = Hc; po['g'] = gref
+    po['sty'] = 3 if po['typ'] == 'p' else 0 if k_ == 2 else 1 if (ref['kind'] in ('storico', 'villa', 'teatro') or hr(ref['id'], 'pst') < 0.3) else 2
+    b['base'] = round(gref + Hc, 2); b['eave'] = round(max(ref['eave'], b['base'] + 0.6), 2); b['h'] = b['eave'] - b['base']; b['lift'] = b['base']
+    _npor[po['sty']] += 1
+    if po['par'] is None: continue
+    # muro di fondo: i lati del corpo pieno (e dei suoi pezzi) che corrono lungo questo portico
+    shapely.prepare(P)
+    for bb in [po['par']] + _SUBS.get(id(po['par']), []):
+        if bb.get('lift') is not None or not bb['edges']: continue
+        rg = list(bb['P'].exterior.coords)[:-1]
+        for q_, e in enumerate(bb['edges']):
+            if e['L'] < 0.6: continue
+            (x1, z1), (x2, z2) = rg[q_], rg[(q_ + 1) % len(rg)]; nxv, nzv = e['n']
+            if sum(P.contains(Point(x1 + (x2 - x1) * t + nxv * 0.3, z1 + (z2 - z1) * t + nzv * 0.3)) for t in (0.2, 0.5, 0.8)) < 2: continue
+            e['por'] = b['base']; _nback += 1   # quota assoluta del soffitto
+            if po['typ'] == 'a' and e['L'] >= 2.0:
+                if e['gf'] not in (1, 4): e['gf'] = 1
+                if not e['sign']: e['sign'] = pick(SIGN, bb['id'], q_, 'sg')
+            elif not e.get('shops'): e['gf'] = 5
+log('portici veri: monumentali', _npor[0], 'ad archi bassi', _npor[1], 'a travi', _npor[2], 'passaggi', _npor[3], '| lati di fondo con vetrine', _nback)
 
 # ------------------------------------------------------------------ tetti (triangoli)
 def tri_poly(p):
@@ -1738,8 +1908,9 @@ def tri_poly(p):
         pass
     return out
 def roof_mesh(b):
-    P = b['P'].simplify(0.25, preserve_topology=True)
-    if P.geom_type != 'Polygon' or P.area < 2: P = b['P']
+    P0_ = b['P0'] if b.get('P0') is not None else b['P']   # palazzo col portico: il tetto copre anche il corpo sospeso
+    P = P0_.simplify(0.25, preserve_topology=True)
+    if P.geom_type != 'Polygon' or P.area < 2: P = P0_
     eave = b['eave']; V = []
     if b['rkind'] == 'flat':
         for t in tri_poly(P):
@@ -1931,13 +2102,13 @@ for rl in rails:   # binari: massicciata, traversine, rotaie (anche sui ponti)
     for o in (-0.72, 0.72):
         g_ = ln.offset_curve(o)
         if g_.geom_type == 'LineString' and len(g_.coords) >= 2: DECALS.append((5, 0.09, 0, 0, list(g_.coords), dk))
-# strade lastricate (surface=sett/cobblestone, es. Via Paleocapa): fondo di cubetti bruni con le fughe di traverso
-nsett = 0
-for r in roads:
-    if r['tags'].get('surface') not in ('sett', 'cobblestone', 'unhewn_cobblestone') or r['bridge'] or r['under'] or r['line'].length < 3: continue
-    DECALS.append((6, r['w'] + 0.2, 0, 0, list(r['line'].coords), 0))
-    DECALS.append((7, r['w'] + 0.1, 0.06, 0.52, list(r['line'].coords), 0)); nsett += 1
-log('strade lastricate', nsett)
+# strade lastricate (surface=sett/cobblestone, es. Via Paleocapa): cubetti di porfido su tutta la carreggiata, sosta compresa.
+# Non sono strisce sopra l'asfalto: nella mappa delle superfici il canale B va a zero dove l'asfalto (o la pavimentazione
+# delle vie pedonali) è lastricato, e il terreno lo disegna a cubetti.
+_SETT_S = ('sett', 'cobblestone', 'unhewn_cobblestone')
+SETT = [r['line'].buffer(float(np.max(r['hw2'])) + 3.2, cap_style='flat') for r in roads if r['tags'].get('surface') in _SETT_S and not r['bridge'] and r['line'].length >= 3]
+SETTP = [wk['poly'].buffer(0.6) if wk['area'] and wk['poly'] is not None else wk['line'].buffer(wk['w'] / 2 + 0.8, cap_style='flat') for wk in walks if wk.get('surf') in _SETT_S and not wk['dirt']]
+log('strade lastricate', len(SETT), 'vie pedonali lastricate', len(SETTP))
 ZEBRAS = []  # x, z, ang, larghezza carreggiata
 CARCOL = [0xe8e8e8, 0x2a2c30, 0x9a9da1, 0xc4c8cc, 0x3a6aa0, 0xb02a2a, 0xf4f4ee, 0x6d7d55, 0xd8c49a, 0x4a86c0, 0xe0642a, 0xb4b4b4, 0x7a3a3a, 0xf0f0f0, 0xdedede, 0x8e9296, 0xf2f2f2, 0x4c4f54]
 LINEC = dict(white=0, blue=1, yellow=2)
@@ -2357,7 +2528,7 @@ for po in _pri:   # Priamar: muraglione di mattoni lungo il perimetro, sommità 
     log('Priamar: muraglione a quota', round(top_, 1))
 for b in [b_ for b_ in LANDMARK_B if b_['kind'] in ('torre', 'fortezza')]:   # merlatura: parapetto e merli sul bordo del tetto (tipo 7, quota assoluta nel 4° campo)
     pp_ = b['P'].simplify(0.3, preserve_topology=True)
-    if pp_.geom_type == 'Polygon' and pp_.exterior.length > 6: WALLS.append((7, 0.85, list(pp_.exterior.coords), b['eave'], 0, b['col']))
+    if pp_.geom_type == 'Polygon' and pp_.exterior.length > 6 and b['kind'] != 'torre': WALLS.append((7, 0.85, list(pp_.exterior.coords), b['eave'], 0, b['col']))
 log('segnalazioni: sbarre', ngate, 'parcheggi privati recintati', npk, 'siepi corrette', nfix)
 # ------------------------------------------------------------------ sicurezza stradale e segnaletica (regole)
 # guardrail (9) e New Jersey (10): in autostrada, sugli svincoli, sulle strade di collina dove a lato c'è un salto;
@@ -2804,6 +2975,17 @@ m_ = in_river([(t[0], t[1]) for t in TREES]); TREES = [t for t, k in zip(TREES, 
 m_ = in_river([(c[0], c[1]) for c in CARS]); CARS = [c for c, k in zip(CARS, m_) if not k]
 m_ = in_river([(q[0], q[1]) for q in PROPS]); PROPS = [q for q, k in zip(PROPS, m_) if not k]
 log('tolti dall acqua: alberi', n0r[0] - len(TREES), 'auto', n0r[1] - len(CARS), 'arredo', n0r[2] - len(PROPS))
+if POR_B:   # sotto i portici si cammina: niente alberi, auto in sosta, arredo o ombrelloni
+    _pu = unary_union([b['P'].buffer(0.5) for b in POR_B]); shapely.prepare(_pu)
+    def in_por(xy):
+        if not xy: return np.zeros(0, bool)
+        a_ = np.array(xy); return shapely.contains_xy(_pu, a_[:, 0], a_[:, 1])
+    n0p = (len(TREES), len(CARS), len(PROPS), len(UMB))
+    m_ = in_por([(t[0], t[1]) for t in TREES]); TREES = [t for t, k in zip(TREES, m_) if not k]
+    m_ = in_por([(c[0], c[1]) for c in CARS]); CARS = [c for c, k in zip(CARS, m_) if not k]
+    m_ = in_por([(q[0], q[1]) for q in PROPS]); PROPS = [q for q, k in zip(PROPS, m_) if not k]
+    m_ = in_por([(u[0], u[1]) for u in UMB]); UMB = [u for u, k in zip(UMB, m_) if not k]
+    log('tolti da sotto i portici: alberi', n0p[0] - len(TREES), 'auto', n0p[1] - len(CARS), 'arredo', n0p[2] - len(PROPS), 'ombrelloni', n0p[3] - len(UMB))
 chk = [(t[0], t[1]) for t in TREES if t[2] not in (5, 7)] + [(c[0], c[1]) for c in CARS]
 mk, _ = clearance(chk); log('verifica: oggetti in carreggiata', int((mk < 0).sum()), '(isole rotonde escluse:', len(ISLAND_PLANTS), ')')
 log('strade libere: alberi', n0[0], '->', len(TREES), 'auto', n0[1], '->', len(CARS), 'arredo', n0[2], '->', len(PROPS))
@@ -2911,8 +3093,9 @@ for r in roads:
 
 ASPH_U = [g for g in ASPH if g.is_valid and not g.is_empty]; PAVE_U = [g for g in PAVE if g.is_valid and not g.is_empty]
 GREEN_U = [g for g in GREEN if g.is_valid and not g.is_empty]; DIRT_U = [g for g in DIRT if g.is_valid and not g.is_empty]
-trees_s = {n: STRtree(v) for n, v in (('a', ASPH_U), ('p', PAVE_U), ('g', GREEN_U), ('d', DIRT_U))}
-lists_s = {'a': ASPH_U, 'p': PAVE_U, 'g': GREEN_U, 'd': DIRT_U}
+SETT_U = [g for g in SETT if g.is_valid and not g.is_empty]; SETTP_U = [g for g in SETTP if g.is_valid and not g.is_empty]
+trees_s = {n: STRtree(v) for n, v in (('a', ASPH_U), ('p', PAVE_U), ('g', GREEN_U), ('d', DIRT_U), ('s', SETT_U), ('q', SETTP_U))}
+lists_s = {'a': ASPH_U, 'p': PAVE_U, 'g': GREEN_U, 'd': DIRT_U, 's': SETT_U, 'q': SETTP_U}
 # Mappa delle superfici. Asfalto (R) e pavimentazione (G) sono DISTANZE CON SEGNO dal bordo del poligono (128 = bordo,
 # +/- SDR metri = 255/0), non più la percentuale di copertura del pixel: interpolando una distanza il bordo resta una
 # linea dritta e netta a qualsiasi ingrandimento, mentre la copertura a 0.39 m per pixel dava bordi sfocati e ondulati.
@@ -3011,21 +3194,31 @@ for tj in range(NTZ):
         bl = []
         for b in TD['b']:
             ring = list(b['P'].exterior.coords)[:-1]
-            rv, rk_ = roof_mesh(b)
+            po = b.get('por'); child_ = (po is not None and po['par'] is not None) or bool(b.get('psub'))
+            # un palazzo col portico ha un tetto solo, sul corpo principale; gli altri suoi corpi non ne hanno
+            rv, rk_ = ([], 0 if b['rkind'] == 'flat' else 1) if child_ else roof_mesh(b)
             ed = []
             for k_, e in enumerate(b['edges']):
                 rec_e = [e['gf'], e['sign'], 1 if (e['road'] is not None or e.get('ped')) else 0]
-                if e.get('shops') or e['gf'] in (1, 4):
+                if po is not None or b.get('lift') is not None: ed.append([5, 0, 0]); continue   # corpo sospeso: niente piano terra, niente negozi
+                if e.get('shops') or e['gf'] in (1, 4) or e.get('por'):
                     # negozi del lato: [nome, posizione 0..1, colore, tipo OSM (con ! = solo insegna)]; poi lo spazio libero davanti, in decimetri
                     rec_e.append([[n_, R1(t_, 3), c_, k2_] for n_, t_, c_, k2_ in sorted(e['shops'], key=lambda q: q[1])] if e.get('shops') else 0)
-                    rec_e.append(front_room(b, k_, e))
+                    rec_e.append(0 if e.get('por') else front_room(b, k_, e))
+                    if e.get('por'): rec_e.append(int(round(e['por'] * 10)))   # muro di fondo di un portico: quota del soffitto, in decimetri
                 ed.append(rec_e)
             rec = dict(id=b['id'], r=[R1(v) for xz in ring for v in xz], y0=b['base'], y1=b['eave'], fh=b['fh'], c=b['col'], g=b['gfc'] if b['gfc'] is not None else b['col'],
                        s=b['sh'], u=b['uf'], k=b['kind'], rc=b['rcol'], rk=rk_, ed=ed, rv=[R1(v) for p3 in rv for v in p3])
             if b.get('hinted'): rec['hint'] = 1
             if b.get('lift') is not None: rec['lf'] = 1
+            if po is not None:   # corpo sopra un portico: [stile, quota del piede, classe di ogni lato, piani d'altezza, profondità]
+                rec['pz'] = [po['sty'], R1(po['g']), po['ecl'], po['k'], R1(po['depth'], 1)]
+                if po['par'] is not None: rec['pp'] = po['par']['id']
+            if b.get('tower'): rec['tw'] = b['tower']
             if b['street']: rec['st'] = b['street']
             bl.append(rec)
+            if child_: continue   # da lontano il palazzo è un blocco solo
+            if b.get('P0') is not None: ring = list(b['P0'].exterior.coords)[:-1]
             far_b.append([[R1(v, 1) for xz in ring for v in xz], R1(b['base'], 1), R1(b['eave'] + (0.8 if b['rkind'] == 'hip' else 0), 1), b['col'], b['rcol'], ti, tj])
         out['b'] = bl
         out['trees'] = [[R1(x), R1(z), t, R1(s)] for x, z, t, s in TD['trees']]
@@ -3103,6 +3296,11 @@ for tj in range(NTZ):
             gm = (C_ == 1) | ndimage.binary_erosion(C_ == 2, iterations=2)
             gm &= (np.array(chans[0]) < 96) & (np.array(chans[1]) < 96)   # ad almeno 0.3 m da asfalto e pavimentazione
             bch = np.where(gm, np.maximum(bch, 255), bch).astype(np.uint8)
+        # sotto asfalto e pavimentazione il canale B non serve a prato e sterrato: lì vale 0 = lastricato, altrimenti neutro
+        am_ = np.array(chans[0]) >= 128; pm_ = np.array(chans[1]) >= 128
+        bch = np.where(am_ | pm_, np.maximum(bch, 128), bch).astype(np.uint8)
+        if SETT_U and trees_s['s'].query(tb).size: bch[am_ & (np.array(draw_channel('s', tb, ox, oz)) > 127)] = 0      # carreggiate lastricate
+        if SETTP_U and trees_s['q'].query(tb).size: bch[(am_ | pm_) & (np.array(draw_channel('q', tb, ox, oz)) > 127)] = 0   # vie pedonali lastricate
         Image.merge('RGB', (chans[0], chans[1], Image.fromarray(bch))).save(os.path.join(OUT, 't', f'{ti}_{tj}.png'), optimize=True)
         json.dump(out, open(os.path.join(OUT, 't', f'{ti}_{tj}.json'), 'w'), separators=(',', ':'))
         meta_tiles.append([ti, tj, len(bl), 1 if st.all() else 0])

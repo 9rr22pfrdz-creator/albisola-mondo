@@ -1,13 +1,13 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt23';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt23';
-import { CarAudio } from './audio.js?v=gt23';
-import { playerCar } from './models.js?v=gt23';
-import { Traffic } from './traffic.js?v=gt23';
-import { loadSignFonts } from './signs.js?v=gt23';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt24';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt24';
+import { CarAudio } from './audio.js?v=gt24';
+import { playerCar } from './models.js?v=gt24';
+import { Traffic } from './traffic.js?v=gt24';
+import { loadSignFonts } from './signs.js?v=gt24';
 
-const V = 'gt23';
+const V = 'gt24';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -562,6 +562,17 @@ function camBlocked(ax, az, bx, bz) {   // accorcia la camera se un palazzo è i
   }
   return tmin;
 }
+// quota del soffitto sopra un punto (portici e passaggi sotto i palazzi): la camera ci resta sotto
+function ceilAt(x, z, y) {
+  let top = 1e9;
+  for (const c of world.nearColliders(x, z, 0.4)) {
+    if (!c.r || c.y0 === undefined || c.y0 < y + 2 || c.y0 > y + 12) continue;
+    const r = c.r, n = r.length / 2; let inside = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const x1 = r[i * 2], z1 = r[i * 2 + 1], x2 = r[j * 2], z2 = r[j * 2 + 1]; if ((z1 > z) !== (z2 > z) && x < (x2 - x1) * (z - z1) / (z2 - z1) + x1) inside = !inside; }
+    if (inside && c.y0 < top) top = c.y0;
+  }
+  return top;
+}
 function updateCamera(dt) {
   let tx, ty, tz, lx, ly, lz, rate = 7;
   // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
@@ -589,8 +600,9 @@ function updateCamera(dt) {
       const t = ST.t * 0.12; const d = 12; tx = car.x + Math.sin(t) * d; tz = car.z + Math.cos(t) * d; ty = car.y + 3; lx = car.x; ly = car.y + 0.8; lz = car.z; rate = 4;
     }
     if (ST.cam !== 2) {
-      const k = camBlocked(lx, lz, tx, tz);
-      if (k < 1) { const kk = Math.max(0.15, k - 0.08); tx = lx + (tx - lx) * kk; tz = lz + (tz - lz) * kk; }
+      // il raggio parte dal centro dell'auto: il punto guardato, 4 m più avanti, può già essere dentro un muro
+      const k = camBlocked(car.x, car.z, tx, tz);
+      if (k < 1) { const kk = Math.max(0.3, k - 0.06); tx = car.x + (tx - car.x) * kk; tz = car.z + (tz - car.z) * kk; }
     }
   }
   const s = 1 - Math.exp(-rate * dt);
@@ -604,6 +616,7 @@ function updateCamera(dt) {
     camPos.x = car.x + nx; camPos.z = car.z + nz; camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
   const gmin = world.surfaceAt(camPos.x, camPos.z, camPos.y) + 0.6; if (camPos.y < gmin) camPos.y = gmin;
+  if (!(ST.cam === 2 && ST.mode === 'car')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
     const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero;
     lookOff.x += (lx - b.x - lookOff.x) * k; lookOff.y += (ly - b.y - lookOff.y) * k; lookOff.z += (lz - b.z - lookOff.z) * k;
@@ -631,7 +644,13 @@ function updateFoot(dt) {
   } else hero.v *= 0.8;
   // collisioni con i palazzi
   for (const c of world.nearColliders(hero.x, hero.z, 1.5)) {
-    if (c.r) { const r = polyPushLocal(hero.x, hero.z, 0.3, c.r); if (r) { hero.x += r[0] * r[2]; hero.z += r[1] * r[2]; } }
+    if (c.r) {
+      if (c.y0 !== undefined && c.y0 > hero.y + 2.2) continue;   // corpo sospeso (portico, passaggio): ci si cammina sotto
+      const r = polyPushLocal(hero.x, hero.z, 0.3, c.r); if (r) { hero.x += r[0] * r[2]; hero.z += r[1] * r[2]; }
+    } else if (c.c && !c.b && c.y1 === undefined) {              // pilastri
+      const dx = hero.x - c.c[0], dz = hero.z - c.c[1], d = Math.hypot(dx, dz) || 1e-3, m = c.c[2] + 0.3;
+      if (d < m) { hero.x += dx / d * (m - d); hero.z += dz / d * (m - d); }
+    }
   }
   const gy = world.surfaceAt(hero.x, hero.z, hero.y + 0.5); hero.y += (gy - hero.y) * Math.min(1, dt * 15);
   hero.ph += hero.v * dt * 2.2; const sw = Math.sin(hero.ph) * Math.min(1, hero.v / 2) * 0.6;

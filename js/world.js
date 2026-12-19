@@ -1,10 +1,11 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt23';
-import { planEdge, ShopBuilder } from './signs.js?v=gt23';
+import { treeGeos, propGeos, parkedCarGeos, carModelFor, umbrellaGeos } from './models.js?v=gt24';
+import { planEdge, ShopBuilder } from './signs.js?v=gt24';
+import { PorticoBuilder } from './portici.js?v=gt24';
 
-const V = 'gt23';
+const V = 'gt24';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -40,6 +41,27 @@ export function makeTextures() {
     g.strokeStyle = 'rgba(60,40,30,.55)'; g.lineWidth = 1.5;
     for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * c, 0); g.lineTo(i * c, h); g.stroke(); g.beginPath(); g.moveTo(0, i * c); g.lineTo(w, i * c); g.stroke(); }
   });
+  // lastricato: cubetti di porfido bruno posati ad archi (coda di pavone); 512 px = 2.56 m
+  T.sett = canvasTex(512, 512, (g, w, h) => {
+    const im = g.createImageData(w, h), d = im.data, FW = 128, RH = 64, R = 92, CS = 10.5;
+    const hash = (a, b, c) => { let x = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; x = (x ^ (x >>> 13)) * 1274126177 | 0; return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      // ventagli a squame: vince la fila più bassa il cui cerchio contiene il punto
+      let fi = 0, fj = 0, fr = 0, ft = 0, found = false;
+      for (let j = Math.floor(y / RH) + 2; j >= Math.floor(y / RH) - 1 && !found; j--) {
+        const cy = j * RH + RH, off = (((j % 2) + 2) % 2) * FW / 2, i0 = Math.round((x - off) / FW);
+        for (const i of [i0, i0 - 1, i0 + 1]) { const cx = i * FW + off, dx = x - cx, dy = cy - y, rr = Math.hypot(dx, dy); if (dy >= 0 && rr < R) { fi = i; fj = j; fr = rr; ft = Math.atan2(dx, dy); found = true; break; } }
+      }
+      const ring = Math.floor(fr / CS), rr0 = (ring + .5) * CS, arc = ft * rr0, cube = Math.floor(arc / CS + 100);
+      const er = Math.abs(fr / CS - ring - .5) * 2, ea = Math.abs(arc / CS + 100 - cube - .5) * 2, joint = Math.max(er, ea);
+      const hv = hash(((fi % 4) + 4) % 4 * 31 + ring, ((fj % 8) + 8) % 8 * 17 + cube, 7), h2 = hash(x >> 1, y >> 1, 3);
+      let r = 126 + hv * 46, gg = 92 + hv * 34, b = 76 + hv * 26;                  // bruno rossiccio
+      if (hv > .8) { r -= 22; gg -= 8; b += 6; } else if (hv < .14) { r += 14; gg += 12; b += 10; }   // qualche cubetto viola o grigio
+      const k = joint > .8 ? .5 : joint > .62 ? .8 : 1.02 - joint * .1, n = .92 + h2 * .16, q = (y * w + x) * 4;
+      d[q] = r * k * n; d[q + 1] = gg * k * n; d[q + 2] = b * k * n; d[q + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+  });
   T.grass = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#ffffff', 0.35, 16000, 7, 2); });
   T.ground = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#ffffff', 0.3, 9000, 13, 4); const r = rnd(4); for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(0,0,0,${r() * .12})`; g.beginPath(); g.arc(r() * w, r() * h, 2 + r() * 8, 0, 7); g.fill(); } });
   T.roofTile = canvasTex(128, 128, (g, w, h) => { // coppi / tegole: file parallele alla gronda (v)
@@ -56,11 +78,11 @@ export function makeMaterials(T, atlas, atlasTint) {
   // terreno: colore di base (copertura del suolo) + mappa superfici (asfalto/pavimentazione/prato/sterrato)
   M.terrainBase = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.terrainBase.onBeforeCompile = (sh) => {
-    sh.uniforms.tSplat = { value: null }; sh.uniforms.tAsph = { value: T.asphalt }; sh.uniforms.tPave = { value: T.pave }; sh.uniforms.tGrass = { value: T.grass }; sh.uniforms.tGround = { value: T.ground };
+    sh.uniforms.tSplat = { value: null }; sh.uniforms.tAsph = { value: T.asphalt }; sh.uniforms.tPave = { value: T.pave }; sh.uniforms.tGrass = { value: T.grass }; sh.uniforms.tGround = { value: T.ground }; sh.uniforms.tSett = { value: T.sett };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 suv; varying vec2 vSuv; varying vec3 vWp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuv = suv; vWp = (modelMatrix * vec4(position,1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround; varying vec2 vSuv; varying vec3 vWp;`)
+      uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround, tSett; varying vec2 vSuv; varying vec3 vWp;`)
       .replace('#include <color_fragment>', `
       vec3 sp = texture2D(tSplat, vSuv).rgb;
       vec2 w = vWp.xz;
@@ -82,9 +104,12 @@ export function makeMaterials(T, atlas, atlasTint) {
       c = mix(c, pave * 1.15, kerb * 0.6);
       float edge = a * (1.0 - smoothstep(0.5, 0.62 + fa, sp.r));   // sporco lungo il bordo dell'asfalto, 30 cm verso l'interno
       c = mix(c, asph, a); c *= 1.0 - edge * 0.16;
+      // lastricato: sotto asfalto e pavimentazione il canale B a zero vuol dire cubetti di porfido
+      float st = di * max(a, p);
+      if (st > 0.01) c = mix(c, texture2D(tSett, w * 0.390625).rgb * (1.0 - edge * 0.12), st);
       diffuseColor.rgb *= c;`);
   };
-  M.terrainBase.customProgramCacheKey = () => 'terrain2';
+  M.terrainBase.customProgramCacheKey = () => 'terrain3';
   // stesso asfalto del terreno (stessa texture e tinta) per impalcati dei ponti; marciapiedi rialzati
   M.deckAsph = new THREE.MeshLambertMaterial({ map: T.asphalt, color: new THREE.Color(0.92, 0.92, 0.92), side: THREE.DoubleSide });
   M.swGrey = new THREE.MeshLambertMaterial({ map: T.pave });
@@ -435,6 +460,7 @@ export class World {
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
 
     this.buildBuildings(t, d, group);
+    this.buildPorticoes(t, group);
     this.buildDecals(t, d, group);
     this.buildSidewalks(t, d, group);
     this.buildInstances(t, d, group);
@@ -464,16 +490,24 @@ export class World {
       const ytop = b.y1 + (flat && b.k !== 'serra' ? 0.7 : 0);
       const seed = (parseInt(String(b.id).replace(/\D/g, '').slice(-5)) || 7) % 211;
       const coll = []; let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
+      const pz = b.pz;   // corpo sospeso sopra un portico: pilastri, archi e pavimento li fa PorticoBuilder
+      if (pz) (t.porB || (t.porB = [])).push(b);
+      if (b.k === 'torre') (t.towB || (t.towB = [])).push(b);
       for (let q = 0; q < n; q++) {
         const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1];
         coll.push(xa, za); minx = Math.min(minx, xa); maxx = Math.max(maxx, xa); minz = Math.min(minz, za); maxz = Math.max(maxz, za);
         const dx = xb - xa, dz = zb - za, L = Math.hypot(dx, dz); if (L < 0.05) continue;
         const ox = sgn > 0 ? dz / L : -dz / L, oz = sgn > 0 ? -dx / L : dx / L;   // normale esterna
         const e = b.ed[q] || [0, 0, 0];
-        const ge = Math.max(b.y0, (this.groundAt(xa + ox * 0.6, za + oz * 0.6) + this.groundAt(xb + ox * 0.6, zb + oz * 0.6)) / 2);
+        // portico: 2 = lato verso il corpo pieno (niente muro), 0 = cieco fino a terra, 1 e 3 = aperto sotto, muro dal soffitto in su
+        const pcl = pz ? (pz[2][q] ?? 1) : -1; if (pcl === 2) continue;
+        const gEnds = (this.groundAt(xa + ox * 0.6, za + oz * 0.6) + this.groundAt(xb + ox * 0.6, zb + oz * 0.6)) / 2;
+        const ge = pz ? pz[1] : Math.max(b.y0, gEnds);
         const fh = b.fh; const nb = Math.max(1, Math.round(L / 3.3));
-        const ufam = L < 2.2 ? UFAM : b.u;
-        const vb = (b.y0 - 0.4 - ge) / fh, vt = (ytop - ge) / fh, vTop = (b.y1 - ge) / fh;
+        const ufam = L < 2.2 || pcl === 0 ? UFAM : b.u;
+        const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : b.y0 - 0.4;
+        const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : ytop;   // muro di fondo di un portico: si ferma al soffitto
+        const vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;
         // ordine dei vertici: faccia rivolta verso l'esterno
         const swap = !(ox * -dz + oz * dx > 0);
         const gfam = e[0] | 0;
@@ -484,7 +518,7 @@ export class World {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           let A = [xa + dx * f0, za + dz * f0], B = [xa + dx * f1, za + dz * f1], u0 = nb * f0, u1 = nb * f1;
           if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
-          const quad = [[A, b.y0 - 0.4, u0, vb], [B, b.y0 - 0.4, u1, vb], [B, ytop, u1, vt], [A, b.y0 - 0.4, u0, vb], [B, ytop, u1, vt], [A, ytop, u0, vt]];
+          const quad = [[A, ybot, u0, vb], [B, ybot, u1, vb], [B, yt, u1, vt], [A, ybot, u0, vb], [B, yt, u1, vt], [A, yt, u0, vt]];
           const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
           const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam;
           for (const [[x, z], y, u, v] of quad) {
@@ -494,7 +528,7 @@ export class World {
         }
       }
       t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0 });
-      if (b.lf) {   // corpo sospeso sopra un passaggio (portico carrabile): soffitto visto da sotto
+      if (b.lf && !pz) {   // corpo sospeso sopra un passaggio (portico carrabile): soffitto visto da sotto
         const ctr = []; for (let q = 0; q < n; q++) ctr.push(new THREE.Vector2(r[q * 2], r[q * 2 + 1]));
         for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) for (const v of [a, bq, c]) SP.push(ctr[v].x, b.y0 - 0.4, ctr[v].y);
       }
@@ -526,6 +560,17 @@ export class World {
       g.computeVertexNormals(); g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.M.roof); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
+  }
+
+  // portici veri e torri (js/portici.js): pilastri, archi, volte, pavimenti; i pilastri fermano l'auto
+  buildPorticoes(t, group) {
+    if (!t.porB && !t.towB) return;
+    const pb = new PorticoBuilder((x, z) => this.groundAt(x, z), { x0: this.x0, z0: this.z0, gs: this.GS });
+    for (const b of t.porB || []) pb.add(b);
+    for (const b of t.towB || []) pb.addTower(b);
+    pb.finish(group, this.M);
+    for (const c of pb.coll) t.coll.push(c);
+    t.porB = t.towB = null;
   }
 
   buildDecals(t, d, group) {
