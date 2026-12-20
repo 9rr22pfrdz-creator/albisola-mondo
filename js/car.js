@@ -227,7 +227,7 @@ export class Car {
   collide() {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const circles = this.circles;
-    const near = this.w.nearColliders(this.x, this.z, this.reach);
+    const near = this.w.nearColliders(this.x, this.z, this.reach); if (this.w.carOnly) this.w.carOnly(this.x, this.z, this.reach, near);
     let hit = 0, hO = 0, hN = null, hC = null, hR = 0;
     for (const [o, rad] of circles) {
       let cx = this.x + fx * o, cz = this.z + fz * o;

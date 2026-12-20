@@ -201,6 +201,8 @@ body.aimfp #xhair{display:block}
 .svI{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:16px;font-weight:700;font-family:inherit}
 .svI small{display:block;font-weight:500;font-size:12px;opacity:.78;margin-top:1px}
 .svI b{white-space:nowrap}
+.svI b.plus{color:#7ee28f}
+.svSub{display:block;opacity:.7;font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin:6px 2px 0}
 .svI.sel{background:#e3412f;border-color:#ff8a7a}
 .svI:disabled{opacity:.42}
 #svPal{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:4px 0 8px}

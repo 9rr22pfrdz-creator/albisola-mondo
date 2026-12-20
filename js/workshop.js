@@ -1,15 +1,15 @@
 // Officine (gt42): la stanza dentro il palazzo (ponte sollevatore a due colonne, banco, cassettiera, gomme, neon),
 // il meccanico che aspetta, l'inquadratura da dentro e il menu dei servizi. Dove stanno le stanze lo decide js/garages.js.
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt43';
-import { WT } from './garages.js?v=gt43';
+import { makeHero } from './foot.js?v=gt44';
+import { WT } from './garages.js?v=gt44';
 
 const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 const NEON = new THREE.MeshBasicMaterial({ color: '#f6f9ff' });
 const _c = new THREE.Color(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3();
 
 // geometria a colori per vertice, in coordinate della stanza: x di traverso, y in su dal pavimento, z verso l'interno
-class Geo {
+export class Geo {
   constructor() { this.P = []; this.N = []; this.C = []; }
   quad(p, n, hex) {   // quattro spigoli in giro; il verso si sistema da sé guardando la normale
     _a.set(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]); _b.set(p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]);

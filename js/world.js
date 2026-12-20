@@ -1,15 +1,16 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt43';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt43';
-import { planEdge, ShopBuilder } from './signs.js?v=gt43';
-import { PorticoBuilder } from './portici.js?v=gt43';
-import { findGarages, garLocal, WT as GWT } from './garages.js?v=gt43';
-import { garageRoom } from './workshop.js?v=gt43';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt43';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt44';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt44';
+import { planEdge, ShopBuilder } from './signs.js?v=gt44';
+import { PorticoBuilder } from './portici.js?v=gt44';
+import { findGarages, findGunShops, garLocal, WT as GWT } from './garages.js?v=gt44';
+import { garageRoom } from './workshop.js?v=gt44';
+import { gunRoom, counterColl } from './gunshop.js?v=gt44';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt44';
 
-const V = 'gt43';
+const V = 'gt44';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -236,6 +237,16 @@ const BREAKABLE = {
 for (let k = 32; k <= 42; k++) BREAKABLE[k] = ['topple', 0.15, 0.02, 0, 2.5];
 const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
 
+const NOROOM = [];
+// l'ingombro c (poligono con riquadro, cerchio o segmento) può toccare il cerchio (x, z, r)?
+function collNear(c, x, z, r) {
+  if (c.b && c.b.dead) return false;
+  if (c.bb) return !(x + r < c.bb[0] || x - r > c.bb[2] || z + r < c.bb[1] || z - r > c.bb[3]);
+  if (c.c) return !(Math.abs(c.c[0] - x) > r + c.c[2] || Math.abs(c.c[1] - z) > r + c.c[2]);
+  if (c.seg) { const s = c.seg; return !(Math.min(s[0], s[2]) > x + r || Math.max(s[0], s[2]) < x - r || Math.min(s[1], s[3]) > z + r || Math.max(s[1], s[3]) < z - r); }
+  return true;
+}
+
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
@@ -243,7 +254,10 @@ export class World {
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
     this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
+    this.spC = new Map(); this.spR = new Map(); this._q = 0; this.cdoor = [];   // ingombri e stanze sconfinati nei riquadri vicini (spillOut)
     this.nearR = opts.nearR || 420;
+    // armerie scelte da tools/armerie.mjs (data/armerie.json), per riquadro
+    this.gunT = new Map(); for (const a of opts.guns || []) { if (!this.gunT.has(a.t)) this.gunT.set(a.t, []); this.gunT.get(a.t).push(a); }
     this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RGBAFormat);
@@ -352,8 +366,8 @@ export class World {
   surfaceAt(x, z, y = 1e9) {
     let g = this.groundAt(x, z);
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
-    const t = this.tiles.get(ti + '_' + tj);
-    if (t && t.gar) for (const g of t.gar) {   // dentro un'officina: pavimento in piano, rampa corta sulla soglia
+    const k = ti + '_' + tj, t = this.tiles.get(k);
+    for (const g of this.roomsK(k, t)) {   // dentro un'officina o un'armeria: pavimento in piano, rampa corta sulla soglia
       if (!g.out || y < g.fl - 3) continue; const p = garLocal(g, x, z); if (!p) continue;
       return p[1] < 1.2 ? g.out + (g.fl - g.out) * Math.max(0, p[1]) / 1.2 : g.fl;
     }
@@ -564,6 +578,8 @@ export class World {
     t.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
+    if (this.cdoor.length) this.cdoor = this.cdoor.filter((c) => c.t !== t);
+    for (const [M, key, it] of t.spill || []) { const L = M.get(key); if (!L) continue; const i = L.indexOf(it); if (i >= 0) L.splice(i, 1); if (!L.length) M.delete(key); }
     this.tiles.delete(k); this.setMask(t.i, t.j, false);
   }
 
@@ -611,7 +627,7 @@ export class World {
     this.buildPorticoes(t, group);
     this.buildDecals(t, d, group);
     this.buildSidewalks(t, d, group);
-    if (t.gar) this.buildGarages(t, group);
+    if (t.rooms) this.buildRooms(t, group);
     this.buildInstances(t, d, group);
     this.buildBridges(t, d, group);
     if (d.tu) this.buildTunnels(t, d, group);
@@ -619,6 +635,7 @@ export class World {
     this.buildWalls(t, d, group);
     this.buildSports(t, d, group);
     this.buildShopSigns(t, d, group);
+    this.spillOut(t);
     this.scene.add(group); this.setMask(i, j, true);
   }
   groundAtOr(x, z, def) {
@@ -631,8 +648,10 @@ export class World {
     const P = [], N = [], FU = [], FI = [], CW = [], CG = [], CS = [], CN = [];
     const RP = [], RC = [], RU = [], SP = [];
     const UFAM = 7;
-    // officine e gommisti col portone aperto (js/garages.js): porta nella facciata, stanza dentro, ingombri con la nicchia
-    const GAR = findGarages(d, this.GS), garB = new Map(GAR.map((g) => [g.bi, g])); t.gar = GAR.length ? GAR : null;
+    // officine e gommisti col portone aperto, armerie con la porta a vetri (js/garages.js): porta nella facciata, stanza dentro,
+    // ingombri con la nicchia. Le armerie stanno in palazzi senza officine (tools/armerie.mjs)
+    const GAR = findGarages(d, this.GS), GUN = findGunShops(d, this.GS, this.gunT.get(t.k)), ROOMS = GAR.concat(GUN), garB = new Map(ROOMS.map((g) => [g.bi, g]));
+    t.gar = GAR.length ? GAR : null; t.gun = GUN.length ? GUN : null; t.rooms = ROOMS.length ? ROOMS : null;
     let bi = -1;
     for (const b of d.b) {
       bi++; const gb = garB.get(bi);
@@ -661,12 +680,12 @@ export class World {
         const dx = xb - xa, dz = zb - za, L = Math.hypot(dx, dz); if (L < 0.05) continue;
         const ox = sgn > 0 ? dz / L : -dz / L, oz = sgn > 0 ? -dx / L : dx / L;   // normale esterna
         let e = b.ed[q] || [0, 0, 0];
-        // l'insegna dell'officina va sul muro sopra il portone, senza vetrina né tenda
-        if (gd) { e = e.slice(); e[3] = e[3].map((sh) => (sh === gd.sh ? [sh[0], gd.c / L, sh[2], gd.kind + '!'] : sh)); }
         // portico: 2 = lato verso il corpo pieno (niente muro), 0 = cieco fino a terra, 1 e 3 = aperto sotto, muro dal soffitto in su
         const pcl = pz ? (pz[2][q] ?? 1) : -1; if (pcl === 2) continue;
         const gEnds = (this.groundAt(xa + ox * 0.6, za + oz * 0.6) + this.groundAt(xb + ox * 0.6, zb + oz * 0.6)) / 2;
         const ge = pz ? pz[1] : Math.max(b.y0, gEnds);
+        // l'insegna dell'officina va sul muro sopra il portone, senza vetrina né tenda; quella dell'armeria è larga quanto il negozio
+        if (gd) { e = e.slice(); e[3] = gd.sh ? e[3].map((sh) => (sh === gd.sh ? [sh[0], gd.c / L, sh[2], gd.kind + '!'] : sh)) : [...(e[3] || []), [gd.name, gd.c / L, 0, 'armeria!', gd.RW - 0.8, gd.yTop - ge]]; }
         const fh = b.fh; const nb = Math.max(1, Math.round(L / 3.3));
         const ufam = L < 2.2 || pcl === 0 ? UFAM : b.u;
         const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : b.y0 - 0.4;
@@ -678,9 +697,11 @@ export class World {
         // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
         const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb) : null;
         if (plan && gd) {   // davanti al portone niente tende, targhe o vetrine finte
-          const yr = gd.yTop - ge + 0.05;
+          const yr = gd.yTop - ge + 0.05, mine = !gd.sh && plan.items.find((it) => it.t === 'sign' && it.text === gd.name);
           plan.items = plan.items.filter((it) => {
+            if (it === mine) return true;
             const a = it.s0 ?? it.s - (it.maxW || 0.9) / 2, bq = it.s1 ?? it.s + (it.maxW || 0.9) / 2, ylo = it.yc !== undefined ? it.yc - (it.h || 0.5) / 2 : (it.y ?? 0) - 0.6;
+            if (mine && !(bq < mine.s - mine.maxW / 2 - 0.1 || a > mine.s + mine.maxW / 2 + 0.1)) return false;   // sotto e accanto all'insegna dell'armeria niente altro
             return bq < gd.s0 - 0.25 || a > gd.s1 + 0.25 || ylo > yr;
           });
         }
@@ -745,21 +766,48 @@ export class World {
     }
   }
 
-  // officine: la quota del marciapiede davanti al portone decide il pavimento; poi la stanza arredata (js/workshop.js)
-  buildGarages(t, group) {
-    for (const g of t.gar) {
+  // officine e armerie: la quota del marciapiede davanti alla porta decide il pavimento; poi la stanza arredata
+  // (js/workshop.js, js/gunshop.js); il bancone dell'armeria non si scavalca
+  buildRooms(t, group) {
+    for (const g of t.rooms) {
       const x = g.x + g.ox * 0.8, z = g.z + g.oz * 0.8;
       g.out = this.groundAt(x, z) + this.sidewalkLift(t, x, z); g.fl = Math.max(g.fl, g.out + 0.01); g.t = t;
-      group.add(garageRoom(g));
+      if (g.kind === 'armeria') {
+        group.add(gunRoom(g)); t.coll.push(counterColl(g));
+        // la porta dell'armeria è per chi va a piedi: una soglia che solo i veicoli sentono (scooter e moto ci passerebbero)
+        const r = []; for (const [s, dd] of [[-g.DW / 2 - 0.15, -0.3], [g.DW / 2 + 0.15, -0.3], [g.DW / 2 + 0.15, GWT + 0.1], [-g.DW / 2 - 0.15, GWT + 0.1]]) r.push(g.xa + g.ux * (s + g.c) - g.ox * dd, g.za + g.uz * (s + g.c) - g.oz * dd);
+        this.cdoor.push({ r, bb: [Math.min(r[0], r[2], r[4], r[6]), Math.min(r[1], r[3], r[5], r[7]), Math.max(r[0], r[2], r[4], r[6]), Math.max(r[1], r[3], r[5], r[7])], y1: g.yTop + 1, t });
+      } else group.add(garageRoom(g));
     }
   }
-  // officina in cui sta il punto (x, z, quota y), con le coordinate nella stanza: { g, s, dd } o null
-  garageAt(x, z, y = 0) {
-    const t = this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE));
-    if (!t || !t.gar) return null;
-    for (const g of t.gar) { if (!g.out || Math.abs(y - g.fl) > 2.5) continue; const p = garLocal(g, x, z); if (p) return { g, s: p[0], dd: p[1] }; }
+  // ingombri che contano solo per i veicoli (soglie delle porte delle armerie), da aggiungere a nearColliders
+  carOnly(x, z, r, out) {
+    for (const c of this.cdoor) if (collNear(c, x, z, r)) out.push(c);
+    return out;
+  }
+  // armeria in cui sta il punto (x, z, quota y): { g, s, dd } o null
+  gunAt(x, z, y = 0) { return this.roomAt(x, z, y, true); }
+  // stanza del tipo chiesto (armeria o officina) in cui sta il punto, con le coordinate nella stanza
+  roomAt(x, z, y, gun) {
+    const k = Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE);
+    for (const g of this.roomsK(k, this.tiles.get(k))) {
+      if (!g.out || (g.kind === 'armeria') !== gun || Math.abs(y - g.fl) > 2.5) continue;
+      const p = garLocal(g, x, z); if (p) return { g, s: p[0], dd: p[1] };
+    }
     return null;
   }
+  // stanze che possono stare sul riquadro k: le sue e quelle dei palazzi vicini che ci sconfinano
+  roomsK(k, t) {
+    const a = t && t.rooms, b = this.spR.get(k);
+    return b ? (a ? a.concat(b) : b) : a || NOROOM;
+  }
+  gunsNear(x, z, r, out = []) {
+    out.length = 0;
+    for (const t of this.tiles.values()) if (t.gun) for (const g of t.gun) if (g.out && Math.hypot(g.x - x, g.z - z) < r) out.push(g);
+    return out;
+  }
+  // officina in cui sta il punto (x, z, quota y), con le coordinate nella stanza: { g, s, dd } o null
+  garageAt(x, z, y = 0) { return this.roomAt(x, z, y, false); }
   // officine dei riquadri caricati entro r da (x, z)
   garagesNear(x, z, r, out = []) {
     out.length = 0;
@@ -1564,17 +1612,41 @@ export class World {
       for (let k = 0; k < L.length; k += 5) { const dx = L[k] - x, dz = L[k + 2] - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz); if (d < r) fn(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], d); }
     }
   }
+  // un palazzo sta nel riquadro del suo centro ma può sconfinare di parecchi metri nel vicino: i suoi ingombri e le sue stanze
+  // (officine, armerie) si annotano anche nei riquadri in cui arrivano, così chi sta di là ci sbatte e ci entra lo stesso
+  spillOut(t) {
+    const T = this.TILE, X0 = t.ox, Z0 = t.oz, X1 = X0 + T, Z1 = Z0 + T; t.spill = [];
+    const reg = (M, it, a, b, c, d, wrap) => {
+      if (a >= X0 && c <= X1 && b >= Z0 && d <= Z1) return;
+      const i0 = Math.floor((a - this.x0) / T), i1 = Math.floor((c - this.x0) / T), j0 = Math.floor((b - this.z0) / T), j1 = Math.floor((d - this.z0) / T);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        if (i === t.i && j === t.j) continue;
+        const key = i + '_' + j, e = wrap ? { c: it, i: t.i, j: t.j } : it; let L = M.get(key); if (!L) M.set(key, L = []);
+        L.push(e); t.spill.push([M, key, e]);
+      }
+    };
+    for (const c of t.coll) {
+      if (c.bb) reg(this.spC, c, c.bb[0], c.bb[1], c.bb[2], c.bb[3], true);
+      else if (c.c) reg(this.spC, c, c.c[0] - c.c[2], c.c[1] - c.c[2], c.c[0] + c.c[2], c.c[1] + c.c[2], true);
+      else if (c.seg) { const g = c.seg; reg(this.spC, c, Math.min(g[0], g[2]), Math.min(g[1], g[3]), Math.max(g[0], g[2]), Math.max(g[1], g[3]), true); }
+    }
+    for (const g of t.rooms || []) {   // la stanza: dalla porta in dentro per RD, larga RW
+      let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+      for (const [s, dd] of [[-g.RW / 2, 0], [g.RW / 2, 0], [-g.RW / 2, g.RD], [g.RW / 2, g.RD]]) {
+        const x = g.xa + g.ux * (s + g.c) - g.ox * dd, z = g.za + g.uz * (s + g.c) - g.oz * dd;
+        a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z);
+      }
+      reg(this.spR, g, a - 0.2, b - 0.2, c + 0.2, d + 0.2, false);
+    }
+  }
   nearColliders(x, z, r, out = []) {
     const T = this.TILE; const i0 = Math.floor((x - r - this.x0) / T), i1 = Math.floor((x + r - this.x0) / T), j0 = Math.floor((z - r - this.z0) / T), j1 = Math.floor((z + r - this.z0) / T);
+    const q = ++this._q;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const t = this.tiles.get(i + '_' + j); if (!t) continue;
-      for (const c of t.coll) {
-        if (c.b && c.b.dead) continue;
-        if (c.bb) { if (x + r < c.bb[0] || x - r > c.bb[2] || z + r < c.bb[1] || z - r > c.bb[3]) continue; }
-        else if (c.c) { if (Math.abs(c.c[0] - x) > r + c.c[2] || Math.abs(c.c[1] - z) > r + c.c[2]) continue; }
-        else if (c.seg) { const s = c.seg; if (Math.min(s[0], s[2]) > x + r || Math.max(s[0], s[2]) < x - r || Math.min(s[1], s[3]) > z + r || Math.max(s[1], s[3]) < z - r) continue; }
-        out.push(c);
-      }
+      const k = i + '_' + j, t = this.tiles.get(k);
+      if (t) for (const c of t.coll) if (collNear(c, x, z, r)) out.push(c);
+      const S = this.spC.get(k); if (!S) continue;   // pezzi di palazzi dei riquadri accanto: se il loro riquadro è già nel giro li ha dati lui
+      for (const e of S) if (!(e.i >= i0 && e.i <= i1 && e.j >= j0 && e.j <= j1) && e.c._q !== q && collNear(e.c, x, z, r)) { e.c._q = q; out.push(e.c); }
     }
     for (const c of this.dyn) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // veicoli lasciati in giro
     for (const c of this.dynT) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // auto del traffico vicine

@@ -1,28 +1,29 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt43';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt43';
-import { CarAudio } from './audio.js?v=gt43';
-import { playerCar, setCarLevel } from './models.js?v=gt43';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt43';
-import { Traffic } from './traffic.js?v=gt43';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt43';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt43';
-import { FX } from './fx.js?v=gt43';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt43';
-import { Walker, makeHero } from './foot.js?v=gt43';
-import { Crowd } from './peds.js?v=gt43';
-import { Pickups } from './pickups.js?v=gt43';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt43';
-import { Explosives } from './explosives.js?v=gt43';
-import { loadSignFonts } from './signs.js?v=gt43';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt43';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt43';
-import { garLocal, WT as GWT } from './garages.js?v=gt43';
-import { MapView } from './mapview.js?v=gt43';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt43';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt44';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt44';
+import { CarAudio } from './audio.js?v=gt44';
+import { playerCar, setCarLevel } from './models.js?v=gt44';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt44';
+import { Traffic } from './traffic.js?v=gt44';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt44';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt44';
+import { FX } from './fx.js?v=gt44';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt44';
+import { Walker, makeHero } from './foot.js?v=gt44';
+import { Crowd } from './peds.js?v=gt44';
+import { Pickups } from './pickups.js?v=gt44';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt44';
+import { Explosives } from './explosives.js?v=gt44';
+import { loadSignFonts } from './signs.js?v=gt44';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt44';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt44';
+import { garLocal, WT as GWT } from './garages.js?v=gt44';
+import { Clerk, gunPlan, shopView } from './gunshop.js?v=gt44';
+import { MapView } from './mapview.js?v=gt44';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt44';
 
-const V = 'gt43';
+const V = 'gt44';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -44,6 +45,8 @@ const meta = await (await fetch('data/meta.json?v=' + V)).json();
 const ZONES = await fetch('data/zones.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // officine col portone aperto (tools/garages.mjs): [x, z, 0 officina / 1 gommista, nome] per le icone delle mappe
 const GARS = await fetch('data/garages.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+// armerie inventate (tools/armerie.mjs): dove stanno nei palazzi, nome, punto davanti alla porta per le mappe
+const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
 { const ok = (p) => Array.isArray(p) && p.length >= 3 && p.every(Number.isFinite) && p[0] > meta.x0 + 50 && p[0] < meta.x0 + meta.ntx * meta.tile - 50 && p[1] > meta.z0 + 50 && p[1] < meta.z0 + meta.ntz * meta.tile - 50;
@@ -158,7 +161,7 @@ const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png
 const M = makeMaterials(T, atlas, atlasTint);
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near });
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, guns: GUNS });
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
 {
@@ -683,6 +686,115 @@ function svKey(e) {
   else if (c === 'Enter' || c === 'Space') svPick(SV.sel);
   else if (c === 'Escape' || c === 'Backspace') svClose();
 }
+// ---------------- armerie (gt44): si entra a piedi dalla porta a vetri; al bancone il commesso vende armi, colpi e giubbotti
+// e compra le tue armi usate. Prezzi: l'arma con la sua dotazione di colpi, poi i colpi a pacchi come quelli che si trovano in giro
+const GUNP = { bat: [30, 0], pistol: [200, 40], smg: [500, 100], shotgun: [600, 80], grenade: [250, 250], molotov: [150, 150], rocket: [2000, 600] };
+const GUNSUB = { bat: 'In legno, per chi non spara', pistol: 'Con 48 colpi', smg: 'Con 120 colpi', shotgun: 'Con 18 cartucce', grenade: 'Sei granate', molotov: 'Sei bottiglie', rocket: 'Con 4 razzi' };
+const AMMON = { pistol: 'Colpi per la pistola', smg: 'Colpi per la mitraglietta', shotgun: 'Cartucce per il fucile', grenade: 'Altre granate', molotov: 'Altre molotov', rocket: 'Razzi' };
+const CLERK = new Clerk(scene), GS = { in: null, near: null, nearT: 0, st: '', armed: true, sel: 0, page: 'buy', items: [], snap: false, snapOut: false, talkT: 0 };
+const _gsP = new THREE.Vector3(), _gsL = new THREE.Vector3(), _gg = [];
+const r5 = (v) => Math.max(5, Math.round(v / 5) * 5);
+const vestPrice = () => r5(30 + (100 - hero.armor) * 0.9);
+function sellPrice(k) {   // usato: circa un terzo del nuovo, più i colpi in più
+  const [buy, ammo] = GUNP[k], A = ARMS[k];
+  if (k === 'bat') return 10;
+  if (A.throw) return r5(ARM.inv[k] / A.give * buy * 0.4);
+  return r5(buy * 0.35 + Math.max(0, ARM.inv[k] - A.give) / A.give * ammo * 0.3);
+}
+function gsItems() {
+  if (GS.page === 'sell') {
+    const L = ORDER.filter((k) => k !== 'fist' && ARM.has(k)).map((k) => ({ id: 'sell:' + k, t: ARMS[k].n, p: sellPrice(k), plus: true, sub: k === 'bat' ? 'Usata' : ARMS[k].throw ? `Ne hai ${ARM.inv[k]}` : `Con i tuoi ${ARM.inv[k]} colpi` }));
+    if (!L.length) L.push({ id: 'none', t: 'Non hai armi da vendere', p: 0, sub: 'Le armi si comprano qui o si trovano in giro', off: true });
+    L.push({ id: 'back', t: 'Indietro', p: 0, sub: 'Torna agli acquisti' });
+    return L;
+  }
+  const L = [];
+  for (const k of ['pistol', 'smg', 'shotgun', 'bat', 'grenade', 'molotov', 'rocket']) {
+    const A = ARMS[k], [buy, ammo] = GUNP[k];
+    if (!ARM.has(k)) L.push({ id: 'buy:' + k, t: A.n, p: buy, sub: GUNSUB[k] });
+    else if (k === 'bat') L.push({ id: 'buy:bat', t: A.n, p: 0, sub: 'Ce l\'hai già', off: true });
+    else { const full = !ARM.wants(k); L.push({ id: 'ammo:' + k, t: AMMON[k], p: ammo, sub: full ? 'Ne porti già il massimo' : `+${A.give} · ne hai ${ARM.inv[k]}`, off: full }); }
+  }
+  const vf = hero.armor >= 99.5;
+  L.push({ id: 'vest', t: 'Giubbotto antiproiettile', p: vf ? 0 : vestPrice(), sub: vf ? 'Il tuo è ancora integro' : hero.armor > 0 ? `Nuovo al posto del tuo (${Math.ceil(hero.armor)})` : 'Prende i colpi al posto tuo', off: vf });
+  L.push({ id: 'sell', t: 'Vendi le tue armi', p: 0, sub: 'Il commesso le compra usate' });
+  L.push({ id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
+  return L;
+}
+function gsRender() {
+  GS.items = gsItems(); if (!GS.items[GS.sel] || GS.items[GS.sel].off) GS.sel = Math.max(0, GS.items.findIndex((it) => !it.off));
+  $('#svName').textContent = GS.in.name; $('#svMoney').textContent = fmtMoney(G.money); $('#svPal').classList.add('hide');
+  const L = $('#svList'); L.textContent = '';
+  if (GS.page === 'sell') { const h = document.createElement('small'); h.className = 'svSub'; h.textContent = 'Vendi le tue armi'; L.appendChild(h); }
+  GS.items.forEach((it, i) => {
+    const b = document.createElement('button'); b.className = 'svI' + (i === GS.sel ? ' sel' : ''); b.disabled = !!it.off;
+    const a = document.createElement('span'); a.textContent = it.t; const sm = document.createElement('small'); sm.textContent = it.sub; a.appendChild(sm);
+    const pr = document.createElement('b'); pr.textContent = it.p ? (it.plus ? '+' : '') + it.p + ' €' : ''; if (it.plus) pr.className = 'plus'; b.append(a, pr);
+    b.addEventListener('click', (e) => { e.preventDefault(); GS.sel = i; gsPick(i); }); L.appendChild(b);
+  });
+  $('#svHint').textContent = isTouch ? '' : GS.page === 'sell' ? '↑↓ scegli · Invio vendi · Esc indietro' : '↑↓ scegli · Invio compra · Esc esci';
+  const sel = L.querySelector('.sel'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
+}
+function gsOpen(g, at) {
+  const P = gunPlan(g), v = roomToWorld(g, clamp(at.s, -P.hw + 0.5, P.hw - 0.5), 0, P.buy, _gsP);
+  hero.place(v.x, v.z, g.a, g.fl); hero.a = g.a;   // davanti al bancone, verso il commesso
+  GS.st = 'menu'; GS.page = 'buy'; GS.sel = 0; GS.snap = true; GS.talkT = 1.4;
+  document.body.classList.add('svc'); $('#svc').classList.remove('hide'); $('#svPanel').classList.remove('hide'); $('#svFade').classList.remove('on'); gsRender();
+  help.tip('armeria2', 'Scegli cosa comprare: un\'arma nuova arriva con i suoi colpi, poi i colpi si comprano a pacchi. Il giubbotto si rinnova. Le tue armi le puoi anche vendere.', 9);
+}
+function gsClose() {
+  if (!GS.st) return; GS.st = ''; GS.armed = false; GS.page = 'buy';
+  document.body.classList.remove('svc'); $('#svc').classList.add('hide');
+  if (GS.in) hero.a = GS.in.a + Math.PI;   // si gira verso la porta
+}
+function gsPick(i) {
+  const it = GS.items[i]; if (!it || it.off || GS.st !== 'menu') return;
+  if (it.id === 'exit') { gsClose(); return; }
+  if (it.id === 'sell') { GS.page = 'sell'; GS.sel = 0; gsRender(); return; }
+  if (it.id === 'back') { GS.page = 'buy'; GS.sel = 0; gsRender(); return; }
+  const [op, k] = it.id.split(':');
+  if (op === 'sell') {
+    ARM.inv[k] = 0; if (k in ARM.clip) ARM.clip[k] = 0; if (ARM.cur === k) { ARM.cur = 'fist'; ARM.lock = null; ARM.rl = 0; }
+    addMoney(it.p, 'vendita'); audio.cash(); G.st.sold = (G.st.sold || 0) + 1;
+  } else {
+    if (G.money < it.p) { flash('Non hai abbastanza soldi (' + it.p + ' €)'); return; }
+    if (op === 'vest') { hero.armor = 100; audio.pickup('armor'); }
+    else { ARM.give(k); audio.pickup('arm'); if (op === 'buy') help.tip('armi', 'Q, la rotella o 1-8 cambiano arma; E (o il tasto sinistro) spara. Sul telefono 👊 diventa l\'arma in mano.', 9); }
+    addMoney(-it.p, op === 'ammo' ? 'colpi' : op === 'vest' ? 'giubbotto' : ARMS[k].n.toLowerCase()); G.st.bought = (G.st.bought || 0) + 1;
+  }
+  GS.talkT = 1.2; writeSave(); gsRender();
+}
+function gsKey(e) {
+  const c = e.code; e.preventDefault(); if (e.repeat || GS.st !== 'menu') return;
+  const n = GS.items.length, step = (d) => { for (let k = 1; k <= n; k++) { const i = (GS.sel + d * k + n * 4) % n; if (!GS.items[i].off) { GS.sel = i; break; } } gsRender(); };
+  if (c === 'ArrowUp' || c === 'KeyW') step(-1);
+  else if (c === 'ArrowDown' || c === 'KeyS') step(1);
+  else if (c === 'Enter' || c === 'Space') gsPick(GS.sel);
+  else if (c === 'Escape' || c === 'Backspace') { if (GS.page === 'sell') { GS.page = 'buy'; GS.sel = 0; gsRender(); } else gsClose(); }
+}
+// dentro o fuori? dentro la camera passa nell'angolo; vicino al bancone si apre il menu (di nuovo dopo essersi allontanati)
+function updateGunShop(dt) {
+  const onFoot = ST.mode === 'foot' && ST.started && !LIFE.dead;
+  if ((GS.nearT -= dt) <= 0) {
+    GS.nearT = 0.5; const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z; let bd = 60; GS.near = null;
+    for (const g of world.gunsNear(px, pz, 60, _gg)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; GS.near = g; } }
+    if (GS.near && bd < 30 && ST.started) help.tip('armeria', 'Armeria (il mirino sulla mappa): entra a piedi dalla porta a vetri e avvicinati al bancone per comprare armi, colpi e giubbotto, o per vendere le tue armi.', 10);
+  }
+  const at = onFoot ? world.gunAt(hero.x, hero.z, hero.y) : null;
+  const inside = at && at.dd > (GS.in ? GWT - 0.05 : GWT + 0.15) ? at.g : null;
+  if (inside !== GS.in) {
+    if (inside && !GS.in) GS.snap = true;
+    if (!inside && GS.in) { gsClose(); GS.snapOut = true; ST.fyaw = hero.a; }
+    GS.in = inside;
+  }
+  GS.talkT -= dt;
+  if (GS.in) CLERK.update(dt, GS.in, hero.x, hero.z, GS.talkT > 0); else CLERK.update(dt, GS.near);
+  if (!GS.in) { GS.armed = true; return; }
+  if (GS.st) return;
+  const P = gunPlan(GS.in);
+  if (at.dd < P.cz0 - 1.4) GS.armed = true;
+  if (GS.armed && at.dd > P.cz0 - 0.75 && hero.ground) gsOpen(GS.in, at);
+}
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
   if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
@@ -839,6 +951,7 @@ addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
+  if (GS.st) { gsKey(e); return; }   // al bancone dell'armeria i tasti vanno al menu
   if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -1132,6 +1245,7 @@ function mapZoom(f, mx, my) {
 function poiAll() {
   const L = [];
   for (const q of GARS) L.push({ k: 'officina', x: q[0], z: q[1], n: q[3], t: q[2] ? 'Gommista' : 'Officina' });
+  for (const q of GUNS) L.push({ k: 'armeria', x: q.x, z: q.z, n: q.n, t: 'Armeria' });
   for (const h of HOSP) L.push({ k: 'ps', x: h.x, z: h.z, n: h.n, t: 'Pronto soccorso' });
   for (const [x, z] of MAPV.poi.farmacia) L.push({ k: 'farmacia', x, z, n: 'Farmacia', t: 'Farmacia' });
   for (const [x, z] of MAPV.poi.benzina) L.push({ k: 'benzina', x, z, n: 'Distributore', t: 'Distributore' });
@@ -1159,7 +1273,7 @@ function mapDraw() {
   // punti d'interesse, col nome da vicino
   const ik = s > 0.5 ? 1 : 0.8;
   for (const q of poiAll()) {
-    if (q.k !== 'ps' && q.k !== 'officina' && s < 0.12) continue;
+    if (q.k !== 'ps' && q.k !== 'officina' && q.k !== 'armeria' && s < 0.12) continue;
     const [x, y] = scr(q.x, q.z); if (out(x, y)) continue; poiIcon(c, q.k, x, y, ik);
     if (s > 1.2 && q.k !== 'farmacia' && q.k !== 'benzina') label(q.n, x, y + 21, '700 11px system-ui,sans-serif', '#ffe08a');
   }
@@ -1190,7 +1304,7 @@ function mapListFill() {
   head('Navigatore: dove vuoi andare?');
   const mc = myCar(); if (mc) add('auto', 'La tua auto', mc);
   const L = poiAll(), near = (k) => L.filter((q) => q.k === k).sort((a, b) => dist(a) - dist(b))[0];
-  for (const [k, t] of [['officina', 'Officina più vicina'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia più vicina'], ['benzina', 'Distributore più vicino']]) { const q = near(k); if (q) add(k, t, q); }
+  for (const [k, t] of [['officina', 'Officina più vicina'], ['armeria', 'Armeria più vicina'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia più vicina'], ['benzina', 'Distributore più vicino']]) { const q = near(k); if (q) add(k, t, q); }
   head('Luoghi');
   for (const p of meta.places.slice().sort((a, b) => dist(a) - dist(b))) add('luogo', p.n, { x: p.x, z: p.z, n: p.n });
 }
@@ -1229,7 +1343,7 @@ function navTo(x, z, n) {
   });
   addEventListener('resize', () => { if (MAP.open) mapDraw(); });
   // legenda: le stesse icone della mappa
-  for (const [k, t] of [['officina', 'Officina'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia'], ['benzina', 'Distributore'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
+  for (const [k, t] of [['officina', 'Officina'], ['armeria', 'Armeria'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia'], ['benzina', 'Distributore'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
     const sp = document.createElement('span'), ic = document.createElement('canvas'); ic.width = ic.height = 48; const cx = ic.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 12, 12, 0.8);
     sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
   }
@@ -1410,6 +1524,9 @@ function poiIcon(c, k, x, y, s = 1) {
   if (k === 'officina') {
     disc('#f2c230'); c.rotate(-0.78); c.fillStyle = '#1c2430'; c.fillRect(-1.8, -2.5, 3.6, 9.5); c.beginPath(); c.arc(0, -4, 4.4, 0, 7); c.fill();
     c.fillStyle = '#f2c230'; c.fillRect(-1.5, -10, 3, 5.6);
+  } else if (k === 'armeria') {   // mirino bianco su nero, puntino rosso
+    disc('#1d2024'); c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.beginPath(); c.arc(0, 0, 5.2, 0, 7); c.moveTo(-8, 0); c.lineTo(-2.5, 0); c.moveTo(2.5, 0); c.lineTo(8, 0); c.moveTo(0, -8); c.lineTo(0, -2.5); c.moveTo(0, 2.5); c.lineTo(0, 8); c.stroke();
+    c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(0, 0, 1.6, 0, 7); c.fill();
   } else if (k === 'ps') {
     c.fillStyle = '#e23b3b'; c.beginPath(); c.moveTo(-6, -10); c.arcTo(10, -10, 10, 10, 4); c.arcTo(10, 10, -10, 10, 4); c.arcTo(-10, 10, -10, -10, 4); c.arcTo(-10, -10, 10, -10, 4); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#fff'; c.fillRect(-6, -6.5, 3, 13); c.fillRect(3, -6.5, 3, 13); c.fillRect(-4, -1.5, 8, 3);
@@ -1442,7 +1559,7 @@ function drawMini(x, z, a) {
   { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = 'rgba(12,20,28,.8)'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '800 17px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
   // servizi: officine e pronto soccorso anche da lontano (al bordo), farmacie e distributori solo vicini
   for (const q of poiAll()) {
-    const dx = q.x - x, dz = q.z - z, d2 = dx * dx + dz * dz, far = q.k === 'officina' ? 650 : q.k === 'ps' ? 1e9 : span * 0.7;
+    const dx = q.x - x, dz = q.z - z, d2 = dx * dx + dz * dz, far = q.k === 'officina' || q.k === 'armeria' ? 650 : q.k === 'ps' ? 1e9 : span * 0.7;
     if (d2 > far * far) continue; const [bx, by, edge] = blip(dx, dz, R - 13); if (edge && (q.k === 'farmacia' || q.k === 'benzina')) continue;
     poiIcon(c, q.k, bx, by, edge ? 0.85 : 1.1);
   }
@@ -1513,6 +1630,13 @@ function ceilAt(x, z, y) {
   return top;
 }
 function updateCamera(dt) {
+  if (GS.in && ST.mode === 'foot') {   // armeria: inquadratura dall'angolo davanti, segue il cliente; al bancone guarda il bancone
+    shopView(GS.in, hero.x, hero.y, hero.z, !!GS.st, _gsP, _gsL); const k = GS.snap ? 1 : 1 - Math.exp(-6 * dt); GS.snap = false;
+    camPos.lerp(_gsP, k); camLook.lerp(_gsL, k); lookOff.set(camLook.x - hero.x, camLook.y - hero.y, camLook.z - hero.z);
+    camera.position.copy(camPos); camera.lookAt(camLook); HERO.visible = true;
+    if (Math.abs(camera.fov - 68) > 0.05) { camera.fov = 68; camera.updateProjectionMatrix(); }
+    return;
+  }
   if (SV.st && SV.g) {   // officina: stacco sull'inquadratura da dentro, il veicolo visto davanti di tre quarti
     serviceView(SV.g, car, VEHICLES[NOW.veh].L, _svP, _svL); const k = SV.snap ? 1 : 1 - Math.exp(-5 * dt); SV.snap = false;
     camPos.lerp(_svP, k); camLook.lerp(_svL, k); lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z);
@@ -1570,6 +1694,7 @@ function updateCamera(dt) {
     }
   }
   let s = 1 - Math.exp(-rate * dt);
+  if (GS.snapOut) { GS.snapOut = false; s = 1; }   // uscito dall'armeria: stacco dietro al personaggio
   if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.y : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
   if (ST.mode === 'car' && ST.cam !== 2) {
     // smorza la posizione RELATIVA all'auto: niente ritardo che cresce con la velocità,
@@ -1763,7 +1888,8 @@ function updateFoot(dt) {
   if (clickAtk) { if (gun) ARM.q = 0.45; else atk = true; } clickAtk = false;   // un clic o un tocco veloce: un colpo
   if (gun && mouseFire()) atk = true;
   if (pad && pad.dn && !padPrev.dnA) ARM.next(1); if (pad) padPrev.dnA = pad.dn;
-  if (LIFE.dead) { mx = mz = 0; sprint = jump = atk = false; ARM.q = 0; }
+  if (LIFE.dead || GS.st) { mx = mz = 0; sprint = jump = atk = false; ARM.q = 0; }
+  if (GS.in) { atk = false; ARM.q = 0; }   // in negozio non si spara e non si picchia
   if (hero.atk) { mx *= 0.25; mz *= 0.25; sprint = false; jump = false; }   // mentre si colpisce si sta quasi fermi
   if (gun && (atk || ARM.aim > 0.5)) { mx *= 0.45; mz *= 0.45; sprint = false; }   // mirando si cammina piano
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.back)) ? 1 : 0;
@@ -1849,7 +1975,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, navSet, navClear, MAPV, mapDraw, mapClose, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, navSet, navClear, MAPV, mapDraw, mapClose, GS, GUNS, gsPick, gsKey, gunPlan, CLERK, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -1898,6 +2024,7 @@ function cityLights() {
   camera.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = camera.position.x + _lcd.x / l * 10, cz = camera.position.z + _lcd.z / l * 10;
   // neon delle officine vicine: accesi anche di giorno, contano più dei lampioni (sono vicini e dentro)
   for (const g of world.garagesNear(camera.position.x, camera.position.z, 45, _gn)) for (const p of g.lights) add(p.x, p.y, p.z, 7.5, 0.55 + 0.35 * DN.lamps, NEONC, Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * 0.5, true);
+  for (const g of world.gunsNear(camera.position.x, camera.position.z, 40, _gg)) for (const p of g.lights) add(p.x, p.y, p.z, 6.5, 0.5 + 0.35 * DN.lamps, WARM, Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * 0.5, true);
   if (DN.lamps > 0.01) {
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     if (OPT.traffic !== 'off') for (const c of traffic.cars) {
@@ -2020,7 +2147,7 @@ function frame(now) {
     if (ST.mode === 'car') {
       car.update(dt, ST.started && !SV.st ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
-    updateService(dt); updateNav(dt);
+    updateService(dt); updateGunShop(dt); updateNav(dt);
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
     smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }

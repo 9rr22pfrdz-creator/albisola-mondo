@@ -4,7 +4,7 @@
 // Le vetrine senza un negozio mappato prendono tende corte, insegne di mestiere, insegne vecchie senza scritta, saracinesche.
 // Tutto è disegnato in codice: nessun logo, solo testo e simboli generici (croce verde, T).
 import * as THREE from 'three';
-import { glow } from './daynight.js?v=gt43';
+import { glow } from './daynight.js?v=gt44';
 
 // ---------------------------------------------------------------- caratteri (liberi, in fonts/)
 export const SIGN_FONTS = [
@@ -107,6 +107,9 @@ const FAM = {
   hotel: { fonts: ['Cinzel', 'Playfair Display', 'Cormorant Garamond', 'Montserrat', 'Abril Fatface'],
     pal: [['#1d3557', '#d9b45a'], ['#ffffff', '#1d3557'], ['#5e1f2a', '#e9d8a6'], ['#efe6d0', '#4a2c1a'], ['#141414', '#ffffff']],
     types: [['lettere', 5], ['fascia', 2], ['luce', 1]], awn: .2, cells: [[12, 0], [9, 4]], flag: ['HOTEL', .45], span: .4, glass: 0, frames: WOODS, up: .6 },
+  armi: { fonts: ['Alfa Slab One', 'Oswald', 'Bebas Neue', 'Roboto Condensed'],   // armerie (inventate, gt44): verde caccia, nero e ottone
+    pal: [['#1f2a20', '#e8dcc0'], ['#141414', '#d9b45a'], ['#3b4a2a', '#f2ead6'], ['#5e1f1f', '#f3e9d2'], ['#e8dcc0', '#1f2a20']],
+    types: [['fascia', 5], ['luce', 3]], awn: 0, cells: [[15, 2], [9, 1]], flag: ['', 0], span: .3, glass: .1, frames: ['#33373b', '#2c4a3a', '#1e1e1e'] },
   cult: { fonts: ['Cinzel', 'Playfair Display', 'Cormorant Garamond', 'Bebas Neue', 'Abril Fatface'],
     pal: [['#6e1f26', '#e9d8a6'], ['#141414', '#ffffff'], ['#d9d2c0', '#2a2622'], ['#22384e', '#f1e7cc']],
     types: [['lettere', 5], ['fascia', 2]], awn: 0, cells: SHOPCELLS, flag: ['', 0], span: .3, glass: 0, frames: FRAMES, up: .6 },
@@ -123,9 +126,9 @@ fam('tab', 'tobacco newsagent kiosk e-cigarette ticket lottery betting bureau_de
 fam('uff', 'estate_agent insurance travel_agency funeral_directors money_lender association government surveyor architect tax employment_agency advertising_agency political_party company accountant notary lawyer energy_supplier property_management union ngo foundation research newspaper administrative educational_institution religion engineer harbour_master shipping_agent wedding_planner telecommunication driving_school');
 fam('banca', 'bank post_office'); fam('auto', 'car car_repair motorcycle tyres car_parts fuel boat');
 fam('arte', 'pottery art frame books craft handicraft photo photographer musical_instrument music antiques collector second_hand florist bookbinder stonemason gift');
-fam('hotel', 'hotel guest_house hostel'); fam('cult', 'cinema theatre museum library');
+fam('hotel', 'hotel guest_house hostel'); fam('armi', 'armeria weapons hunting'); fam('cult', 'cinema theatre museum library');
 // parola del mestiere, per i negozi mappati senza nome e per le insegne generiche
-const LABEL = { pharmacy: 'Farmacia', tobacco: 'Tabacchi', bakery: 'Panificio', hairdresser: 'Parrucchiere', bank: 'Banca', newsagent: 'Edicola', kiosk: 'Edicola', cafe: 'Bar', bar: 'Bar', pub: 'Pub',
+const LABEL = { armeria: 'Armeria', pharmacy: 'Farmacia', tobacco: 'Tabacchi', bakery: 'Panificio', hairdresser: 'Parrucchiere', bank: 'Banca', newsagent: 'Edicola', kiosk: 'Edicola', cafe: 'Bar', bar: 'Bar', pub: 'Pub',
   restaurant: 'Ristorante', ice_cream: 'Gelateria', pizzeria: 'Pizzeria', fast_food: 'Tavola calda', clothes: 'Abbigliamento', shoes: 'Calzature', butcher: 'Macelleria', greengrocer: 'Frutta e Verdura',
   seafood: 'Pescheria', florist: 'Fiori', optician: 'Ottica', jewelry: 'Gioielleria', hardware: 'Ferramenta', laundry: 'Lavanderia', dry_cleaning: 'Lavasecco', books: 'Libreria', stationery: 'Cartoleria',
   beauty: 'Estetica', convenience: 'Alimentari', supermarket: 'Supermercato', pastry: 'Pasticceria', wine: 'Enoteca', car_repair: 'Autofficina', car: 'Automobili', estate_agent: 'Immobiliare',
@@ -169,7 +172,7 @@ export function planEdge(b, q, e, L, nb) {
   const C = { key, bw, fh, room, wallL, yWin, y0, y1, bandH, L, gf };
   shops.forEach((sh) => {
     let kind = String(sh[3] || ''); const only = kind.endsWith('!'); if (only) kind = kind.slice(0, -1);
-    const rec = { name: sh[0] || LABEL[kind] || '', t: sh[1], kind, only: only || !canFront || L < 1.6, signOnly: only };
+    const rec = { name: sh[0] || LABEL[kind] || '', t: sh[1], kind, only: only || !canFront || L < 1.6, signOnly: only, w: +sh[4] || 0, top: +sh[5] || 0, sh };
     if (!rec.only) {
       let k = Math.max(0, Math.min(nb - 1, Math.floor(sh[1] * nb)));
       if (occ[k]) { let best = -1; for (let d = 1; d <= 2 && best < 0; d++) for (const kk of [k - d, k + d]) if (kk >= 0 && kk < nb && !occ[kk]) { best = kk; break; } if (best < 0) rec.crowd = true; else k = best; }
@@ -197,13 +200,15 @@ export function planEdge(b, q, e, L, nb) {
     if (un.crowd) { if (un.name) items.push({ t: 'plate', s: Math.max(.3, Math.min(L - .3, un.t * L)), y: Math.min(1.75, fh * .55), text: un.name, st }); continue; }
     if (un.only) {   // solo l'insegna, sul muro com'è: alberghi, cinema, negozi sotto i portici o su muri ciechi
       if (!un.name) continue;
-      const others = shops.filter(s => s !== un).map(s => Math.abs(s[1] - un.t) * L);
-      const slot = Math.min(L - .3, 6, ...others.map(d => Math.max(1.2, d * 1.9)));
-      const up = un.signOnly && (gf === 1 || gf === 4 || gf === 3);
+      const others = shops.filter(s => s !== un.sh).map(s => Math.abs(s[1] - un.t) * L);
+      // l'armeria (stanza inventata dietro una porta) ha un'insegna larga quanto il suo fronte (un.w), sopra la porta (un.top)
+      const gun = un.kind === 'armeria' && un.w > 0;
+      let slot = Math.min(L - .3, 6, ...others.map(d => Math.max(1.2, d * 1.9))); if (gun) slot = Math.min(slot, un.w);
+      const up = un.signOnly && !gun && (gf === 1 || gf === 4 || gf === 3);
       const type = st.type === 'tenda' || st.type === 'targa' || st.type === 'vetro' ? 'lettere' : st.type;
-      const h = gf === 3 ? Math.min(.36, bandH) : Math.min(bandH * st.hgt, .62);
-      const yc = up ? fh + .38 : gf === 3 ? fh * .93 : (y0 + y1) / 2;
-      items.push({ t: 'sign', type, s: Math.max(slot / 2 + .1, Math.min(L - slot / 2 - .1, un.t * L)), maxW: slot, yc, h, text: un.name, st, fit: true });
+      const h = gun ? .55 : gf === 3 ? Math.min(.36, bandH) : Math.min(bandH * st.hgt, .62);
+      const yc = gun ? Math.max((y0 + y1) / 2, un.top + h / 2 + .14) : up ? fh + .38 : gf === 3 ? fh * .93 : (y0 + y1) / 2;
+      items.push({ t: 'sign', type, s: Math.max(slot / 2 + .1, Math.min(L - slot / 2 - .1, un.t * L)), maxW: slot, yc, h, text: un.name, st, fit: !gun || type === 'lettere' });
       if (st.flag && room >= .95) items.push(flagItem(st, C, Math.max(.2, un.t * L - slot / 2 - .1), up ? fh + 1.3 : null));
       continue;
     }
