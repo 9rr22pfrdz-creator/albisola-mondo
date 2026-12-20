@@ -3,9 +3,12 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt33';
+import { VEHICLES } from './vehicles.js?v=gt34';
 
 export const HP = { MAX: 1000, SMOKE: 650, DARK: 400, FIRE: 250 };
+// resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
+// Così i veicoli si accartocciano come prima e reggono molti più urti prima di fumare, bruciare ed esplodere.
+export const TOUGH = 12;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // quanto "regge" un veicolo: i mezzi pesanti incassano di più, le utilitarie leggere meno
 export const robust = (v) => clamp(Math.sqrt(1300 / Math.max(300, v.m || 1300)), 0.38, 1.25);
@@ -125,10 +128,11 @@ export class Dmg {
     this.M.ownGeo = true;
     for (const p of this.parts) { const bb = new THREE.Box3().setFromObject(p.piv), inv2 = new THREE.Matrix4().copy(G.matrixWorld).invert(); p.c = bb.getCenter(new THREE.Vector3()).applyMatrix4(inv2); }
   }
-  // un colpo: (lx, lz) punto d'urto e (dx, dz) direzione verso l'interno, nel sistema del modello; amount = salute tolta
-  hit(lx, lz, dx, dz, amount, ly) {
+  // un colpo: (lx, lz) punto d'urto e (dx, dz) direzione verso l'interno, nel sistema del modello; amount = forza del colpo
+  // (ammaccature e pezzi), loss = salute tolta (di solito amount / TOUGH)
+  hit(lx, lz, dx, dz, amount, ly, loss) {
     if (this.dead || amount <= 0) return;
-    this.hp = Math.max(0, this.hp - amount);
+    this.hp = Math.max(0, this.hp - (loss ?? amount / TOUGH));
     if (amount < 6) return;
     this.prep();
     const L = this.L, depth = Math.min(0.26, 0.012 + amount * 0.00045), R = clamp(0.35 + amount * 0.0012, 0.35, 1.1);
