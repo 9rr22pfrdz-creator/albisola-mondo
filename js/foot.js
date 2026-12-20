@@ -2,7 +2,7 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt37';
+import { polyPush } from './car.js?v=gt38';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -215,7 +215,7 @@ export function makeHero(colors = {}, rig = false) {
   const cur = {};   // angoli correnti (si avvicinano a quelli voluti: niente scatti tra un movimento e l'altro)
   const set = (k, v, r) => { cur[k] = cur[k] === undefined ? v : cur[k] + (v - cur[k]) * r; return cur[k]; };
   function pose(w, dt) {
-    const r = Math.min(1, dt * 13), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
+    const r = Math.min(1, dt * (w.atk ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
     let T;
     if (w.limp) {   // a terra, molle: gambe distese, braccia aperte
       T = { lean: 0, hy: 0.95, head: 0.1, chestZ: 0, la: 0.25, ra: -0.15, lf: -0.3, rf: -0.5, az: 0.7, ll: 0.08, rl: -0.12, lk: 0.15, rk: 0.35 };
@@ -240,7 +240,17 @@ export function makeHero(colors = {}, rig = false) {
         la: aa * s, ra: -aa * s, lf: el - 0.25 * Math.max(0, -s) * run, rf: el - 0.25 * Math.max(0, s) * run, az: 0.06 + 0.05 * run };
       if (st) T.head -= st * 0.9;
       if (tk) { T.ra -= tk * (0.45 + 0.35 * Math.sin(tq)); T.rf -= tk * (1.2 + 0.4 * Math.sin(tq * 1.7)); T.lf -= tk * 0.5 * Math.max(0, Math.sin(tq * 0.6)); T.head += 0.06 * Math.sin(tq * 0.8) * tk; }   // chi chiacchiera gesticola
+      // in guardia (pugni chiusi davanti al mento) e colpi: w.guard 0..1, w.atk = { n: 0 e 1 i due pugni, 2 il calcio, u: 0..1 }
+      const gk = w.atk ? 1 : clamp(w.guard || 0, 0, 1);
+      if (gk > 0) { const m = (a, b) => a + (b - a) * gk; T.la = m(T.la, -0.62); T.ra = m(T.ra, -0.62); T.lf = m(T.lf, -1.95); T.rf = m(T.rf, -1.95); T.az = m(T.az, 0.22); T.lean = m(T.lean, 0.1); T.head = m(T.head, 0.08); }
+      if (w.atk) {
+        const u = w.atk.u, e = u < 0.42 ? Math.sin(u / 0.42 * Math.PI / 2) : Math.max(0, 1 - (u - 0.42) / 0.58);   // allungo, poi si torna in guardia
+        if (w.atk.n === 0) { T.la = -0.62 - 0.95 * e; T.lf = -1.95 + 1.8 * e; T.chestZ = 0.42 * e; }
+        else if (w.atk.n === 1) { T.ra = -0.62 - 0.95 * e; T.rf = -1.95 + 1.8 * e; T.chestZ = -0.48 * e; }
+        else { const c0 = Math.min(1, u * 5); T.rl = -1.45 * e - 0.3 * c0 * (1 - e); T.rk = 0.12 + 1.3 * c0 * (1 - e); T.ll = 0.12 * e; T.lk = 0.08; T.lean = 0.1 - 0.32 * e; T.hy -= 0.03 * e; }
+      }
     }
+    if (w.flinch > 0) { const f = Math.min(1, w.flinch); T.lean -= 0.4 * f; T.head += 0.35 * f; T.la -= 0.5 * f; T.ra -= 0.5 * f; T.lf -= 0.8 * f; T.rf -= 0.8 * f; }   // colpito: busto e testa indietro
     hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ, r);
     J.la.rotation.x = set('la', T.la, r); J.ra.rotation.x = set('ra', T.ra, r); J.lf.rotation.x = set('lf', T.lf, r); J.rf.rotation.x = set('rf', T.rf, r);
     J.la.rotation.z = -set('az', T.az, r); J.ra.rotation.z = cur.az;

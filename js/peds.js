@@ -2,12 +2,13 @@
 // Dove si cammina lo dice la mappa delle superfici di ogni riquadro (pavimentazione e asfalto, con la distanza dal bordo):
 // ognuno tiene la pavimentazione, gira agli incroci, si ferma davanti alle vetrine, chiacchiera in gruppo, attraversa
 // alle strisce quando le auto possono fermarsi (e il traffico si ferma), si scansa se un veicolo gli punta addosso.
+// Preso a pugni scappa, oppure (chi ha carattere) si mette in guardia e risponde a pugni e calci.
 // Il tipo di persone dipende dalla zona (centro, mare, periferia, collina) e dall'ora; quante dipende dalla pavimentazione
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
 // Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt37';
-import { polyPush } from './car.js?v=gt37';
+import { makeHero } from './foot.js?v=gt38';
+import { polyPush } from './car.js?v=gt38';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -140,7 +141,8 @@ export class Crowd {
       stoop: D.stoop, talk: false, v0: D.v, vt: D.v, mode: 'walk', t: 0, steerT: Math.random() * 0.3, cache: [], cx: 1e9, cz: 1e9, ct: 0, pref: 0, prefT: rr(15, 40), zcd: rr(2, 8), scd: rr(3, 10),
       stuck: 0, hop: 0, hv: 0, lead: null, side: 0, back: 0, rig: null, h: D.h, gone: false, tb: null,
       hp: type === 'elderly' ? 70 : type === 'jogger' ? 115 : 100, rag: false, dead: false, limp: false, cower: false, hitCD: 0, hitP: false, rx: 0, by: 0, vx: 0, vz: 0, wr: 0, fx: 0, fz: 0, fv: 4,
-      tough: sex === 'm' && Math.random() < (type === 'worker' || type === 'night' ? 0.55 : type === 'casual' ? 0.15 : 0), cash: Math.round(rr(...(CASH[type] || [5, 35]))) };
+      tough: sex === 'm' && Math.random() < (type === 'worker' || type === 'night' ? 0.55 : type === 'casual' ? 0.15 : 0), cash: Math.round(rr(...(CASH[type] || [5, 35]))),
+      atk: null, atkCD: 0, atkN: 0, guard: 0, flinch: 0, foe: false };
     p.ta = p.a;
     p.rig = this.rigs[i] || (this.rigs[i] = makeHero({}, true));   // ogni posto ha il suo scheletro, riusato
     const J = p.rig.J; J.chestM.scale.set(D.wd, 1, D.belly); J.hipM.scale.set(D.hipW, 1, 1); p.rig.group.scale.setScalar(D.h);
@@ -367,6 +369,8 @@ export class Crowd {
     const W = this.world;
     if (p.ct > 0) p.ct -= dt; p.zcd -= dt; p.scd -= dt; p.idleT += dt;
     if (p.rag) { this.ragStep(p, dt); return; }
+    if (p.flinch > 0) p.flinch = Math.max(0, p.flinch - dt * 3.5);
+    if (p.atk) this.swing(p, dt, C);
     if ((p.prefT -= dt) <= 0) { p.prefT = rr(15, 40); p.pref = Math.random() * Math.PI * 2; }
     this.colliders(p);
     let vt = p.v0, seek = null;
@@ -381,6 +385,15 @@ export class Crowd {
       const [nx, nz] = this.pushOut(p, p.x + p.vx * dt, p.z + p.vz * dt), ny = W.surfaceAt(nx, nz, p.y + 0.6);
       if (Math.abs(ny - p.y) < 0.7) { p.x = nx; p.z = nz; p.y += (ny - p.y) * Math.min(1, dt * 14); } else { p.vx *= 0.3; p.vz *= 0.3; }
       if (p.t <= 0) { p.mode = 'idle'; p.t = rr(1, 2.5); p.ta = p.a; }
+    } else if (p.mode === 'fight') {   // fa a botte col giocatore: gli va incontro, si mette in guardia e colpisce quando è a tiro
+      const h = C.hero, d = h ? Math.hypot(h.x - p.x, h.z - p.z) : 99; p.t -= dt; p.guard = 1;
+      if (!h || p.t <= 0 || d > 24) { p.mode = 'walk'; p.guard = 0; p.atk = null; p.steerT = 0; p.pref = p.a; }
+      else {
+        p.ta = Math.atan2(h.x - p.x, h.z - p.z);
+        if (d > 1.05) { seek = [h.x, h.z]; vt = d > 3 ? p.fv : 1.6; } else vt = 0;
+        if (p.atk) vt *= 0.3;
+        if ((p.atkCD -= dt) <= 0 && !p.atk && d < 1.3 && !C.heroDown && Math.abs(ang(p.ta - p.a)) < 0.5) { p.atk = { n: Math.random() < 0.18 ? 2 : (p.atkN = 1 - p.atkN), u: 0 }; p.atkCD = rr(0.55, 1.2); }
+      }
     } else if (p.mode === 'talk' || p.mode === 'idle') {
       vt = 0; p.t -= dt;
       if (p.t <= 0) { p.mode = p.post ? 'post' : 'walk'; p.talk = false; p.steerT = 0; }
@@ -528,6 +541,7 @@ export class Crowd {
     if (!was) { p.by = p.y + 0.95 * p.h; p.rx = 0; p.rag = true; p.a = (Math.sin(p.a) * vx + Math.cos(p.a) * vz >= 0) ? Math.atan2(vx, vz) : Math.atan2(-vx, -vz); }
     // colpito alle spalle cade all'indietro (gambe spazzate in avanti), di fronte cade in avanti
     p.wr = ((Math.sin(p.a) * vx + Math.cos(p.a) * vz) / hs >= 0 ? -1 : 1) * spin * rr(0.8, 1.2);
+    p.atk = null; p.guard = 0; p.flinch = 0;
     p.vx = vx; p.vz = vz; p.vy = vy; p.mode = 'fly'; p.t = 0; p.limp = true; p.cower = false; p.talk = false; p.speed = 0; p.hop = 0; p.hv = 0; p.stun = 0; p.lead = null; p.Z = null;
     p.fx = p.x; p.fz = p.z;
     for (const q of this.peds) if (q.lead === p) q.lead = null;
@@ -569,7 +583,11 @@ export class Crowd {
     } else if (p.mode === 'getup') {   // si rialza un po' alla volta, poi scappa
       p.rx = Math.sign(p.rx) * Math.max(0, Math.abs(p.rx) - dt * 2.2);
       p.by = p.y + Math.max(0.12, 0.95 * p.h * Math.cos(p.rx));
-      if (p.rx === 0) { p.rag = false; p.mode = 'flee'; p.t = rr(5, 9); p.fv = p.type === 'elderly' ? rr(1.6, 2.2) : rr(3.6, 5); p.steerT = 0; p.speed = 0; }
+      if (p.rx === 0) {
+        p.rag = false; p.steerT = 0; p.speed = 0;
+        if (p.foe && p.hp > 40) { p.mode = 'fight'; p.t = rr(10, 20); p.atkCD = 0.7; }   // chi faceva a botte, se se la sente, ricomincia
+        else { p.mode = 'flee'; p.t = rr(5, 9); p.fv = p.type === 'elderly' ? rr(1.6, 2.2) : rr(3.6, 5); }
+      }
     }
   }
   rest(p, tgt) {
@@ -585,7 +603,7 @@ export class Crowd {
   // ---- paura: chi è vicino scappa (o si rannicchia); x, z da dove viene il pericolo, r raggio, k probabilità
   alarm(x, z, r, k = 1) {
     for (const p of this.peds) {
-      if (p.rag || p.inCar) continue;
+      if (p.rag || p.inCar || p.mode === 'fight') continue;
       const d = Math.hypot(p.x - x, p.z - z); if (d > r) continue;
       if (p.mode === 'flee' || p.mode === 'cower') { p.fx = x; p.fz = z; p.t = Math.max(p.t, 3); continue; }
       if (Math.random() < k * (1 - 0.5 * d / r)) this.scare(p, x, z);
@@ -611,6 +629,45 @@ export class Crowd {
       if (s > best) { best = s; ba = a; }
     }
     p.ta = ba;
+  }
+  // ---- botte
+  // colpo in corso di un pedone: a metà del movimento, se il giocatore è davanti e a tiro, lo prende
+  swing(p, dt, C) {
+    const a = p.atk, u0 = a.u; a.u += dt / (a.n === 2 ? 0.6 : 0.42);
+    if (u0 < 0.42 && a.u >= 0.42) {
+      const h = C.hero, dx = h ? h.x - p.x : 0, dz = h ? h.z - p.z : 0, d = Math.hypot(dx, dz) || 1;
+      if (h && !C.heroDown && d < (a.n === 2 ? 1.45 : 1.25) && Math.abs(h.y - p.y) < 1.2 && (Math.sin(p.a) * dx + Math.cos(p.a) * dz) / d > 0.5)
+        this.events.push({ t: 'punch', dmg: a.n === 2 ? rr(7, 10) : rr(3, 6), kick: a.n === 2, dx: dx / d, dz: dz / d, x: p.x, z: p.z });
+      else this.events.push({ t: 'swing', x: p.x, z: p.z });
+    }
+    if (a.u >= 1) p.atk = null;
+  }
+  // colpito dal giocatore: dmg salute tolta, (dx, dz) direzione del colpo. In piedi sussulta e arretra (un calcio o un colpo
+  // quando è allo stremo lo butta giù); chi ha carattere si mette in guardia e risponde, gli altri scappano. A terra, i colpi lo finiscono.
+  punch(p, h, dmg, kick, dx, dz) {
+    if (p.inCar || p.gone) return null;
+    const was = p.dead;
+    if (p.rag) {
+      if (p.dead) return { dead: true, was };
+      this.hurt(p, dmg);
+      if (p.mode === 'getup') this.knock(p, dx * 1.5, dz * 1.5, 1, 0, 2);       // si stava rialzando: ricade
+      else if (p.mode === 'down') { if (p.dead) this.rest(p, p.rx); else p.downT = Math.max(p.downT, p.t + 1.5); }
+      return { dead: p.dead, was };
+    }
+    this.hurt(p, dmg);
+    p.lead = null; p.Z = null; p.talk = false; p.cower = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
+    if (p.dead || kick || p.hp < 20) this.knock(p, dx * (kick ? 3.2 : 2.2), dz * (kick ? 3.2 : 2.2), kick ? 2 : 1.4, 0, kick ? 4 : 3);
+    else {
+      p.flinch = 1; p.stun = 0.4; p.atk = null;
+      const [nx, nz] = this.pushOut(p, p.x + dx * 0.3, p.z + dz * 0.3); p.x = nx; p.z = nz;
+      if (p.mode === 'fight') p.t = Math.max(p.t, 10);
+      else if (p.tough || (p.sex === 'm' && p.type !== 'elderly' && p.type !== 'lucciola' && Math.random() < 0.3)) {
+        p.mode = 'fight'; p.foe = true; p.t = rr(15, 30); p.atkCD = rr(0.4, 0.8); p.fv = rr(3.8, 4.6); p.post = null;
+      } else this.scare(p, h.x, h.z);
+      if (Math.random() < 0.5) this.scream(p);
+    }
+    this.alarm(h.x, h.z, 12, 0.3);
+    return { dead: p.dead, was };
   }
   // urtato da chi corre: chi è un tipo deciso si gira e spinge, gli altri si fermano o si allontanano
   barged(p, h, dx, dz) {

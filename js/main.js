@@ -1,21 +1,22 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt37';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt37';
-import { CarAudio } from './audio.js?v=gt37';
-import { playerCar, setCarLevel } from './models.js?v=gt37';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt37';
-import { Traffic } from './traffic.js?v=gt37';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt37';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt37';
-import { FX } from './fx.js?v=gt37';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt37';
-import { Walker, makeHero } from './foot.js?v=gt37';
-import { Crowd } from './peds.js?v=gt37';
-import { loadSignFonts } from './signs.js?v=gt37';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt37';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt38';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt38';
+import { CarAudio } from './audio.js?v=gt38';
+import { playerCar, setCarLevel } from './models.js?v=gt38';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt38';
+import { Traffic } from './traffic.js?v=gt38';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt38';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt38';
+import { FX } from './fx.js?v=gt38';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt38';
+import { Walker, makeHero } from './foot.js?v=gt38';
+import { Crowd } from './peds.js?v=gt38';
+import { Pickups } from './pickups.js?v=gt38';
+import { loadSignFonts } from './signs.js?v=gt38';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt38';
 
-const V = 'gt37';
+const V = 'gt38';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -296,6 +297,7 @@ function fallOff(k) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), vx = fx * car.u + fz * car.v, vz = fz * car.u - fx * car.v, s = Math.hypot(vx, vz) || 1;
   ejectHero(true);
   hero.place(car.x + vx / s * 1.2, car.z + vz / s * 1.2, car.yaw, car.y); knockDown(vx / s, vz / s, clamp(k, 0.5, 1)); hero.vx = vx * 0.5; hero.vz = vz * 0.5; hero.a = Math.atan2(-vx, -vz);
+  hurtHero(6 + 30 * clamp(k, 0, 1.2), 'bike');
   NOW.fallen = Math.random() < 0.5 ? 1.42 : -1.42; car.u *= 0.6; car.v *= 0.6; car.r += (Math.random() - 0.5) * 2;
   flash('Sei caduto!'); audio.smash(8, 0.05);
 }
@@ -331,7 +333,7 @@ function hurtTraffic(c, px, pz, nx, nz, amount, cap = 0, loss) {
   const D = hurtModel(M, c.x, c.z, c.yaw, px, pz, nx, nz, amount, cap, 0, 0, loss); if (D) { c.dmg = D; c.hp = D.hp; }
 }
 // l'auto del giocatore contro muri, pali, arredi, atterraggi
-const _ev = new THREE.Vector3();
+const _ev = new THREE.Vector3(), _fv = new THREE.Vector3();
 function carHitDamage(e) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), Xn = e.nx * fz - e.nz * fx, Fn = e.nx * fx + e.nz * fz;
   // punto d'urto sul bordo del cerchio colpito, nel mondo
@@ -360,6 +362,7 @@ function updateDamage(dt) {
     if (D.hp <= HP.FIRE && D.fireT < 0 && !D.dead) { D.fireT = 0; if (b.me && ST.mode === 'car') flash('Il motore è in fiamme: scendi subito!'); }
     if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); } if (D.fireT > 6.5) { explodeVehicle(b); continue; } }
     if (D.dead) D.smolder = (D.smolder || 0) + dt;
+    if (D.fireT >= 0 && !D.dead && ST.mode === 'foot' && !LIFE.dead) { D.engineAt(_fv); if (Math.hypot(_fv.x - hero.x, _fv.z - hero.z) < 1.7 && Math.abs(_fv.y - hero.y) < 2.5) hurtHero(14 * dt, 'fire'); }   // troppo vicino alle fiamme ci si brucia
     if (!see) continue;
     D.em = (D.em || 0) + dt;
     // stadi del fumo: un filo grigio chiaro, poi grigio più scuro e fitto, poi nero denso; sotto la soglia del fuoco le fiamme
@@ -386,8 +389,11 @@ function explodeVehicle(b) {
   const x = b.x, y = b.y, z = b.z;
   if (b.c) { const c = b.c; c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
   if (b.o) { b.o.wreck = true; b.o.mine = false; b.o.vx += (Math.random() - 0.5) * 2; b.o.vz += (Math.random() - 0.5) * 2; b.o.w += (Math.random() - 0.5); }
-  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (ST.mode === 'car') ejectHero(); }
+  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; }
+  // la Maestrale bruciata resta un relitto: dal menu ne arriva una nuova (un modello nuovo, non quello bruciato)
+  if (VEHICLES[b.M.veh].hero) { HEROCAR = playerCar('#0b0c0f', renderer); HEROCAR.group.traverse((o) => { if (o.isMesh) o.castShadow = true; const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); }); }
   explodeAt(x, y, z, b);
+  if (b.me && ST.mode === 'car') { ejectHero(); die('boom'); }   // chi è dentro un veicolo che scoppia non si salva
 }
 function explodeAt(x, y, z, src) {
   const dc = Math.hypot(x - camPos.x, z - camPos.z);
@@ -418,12 +424,12 @@ function explodeAt(x, y, z, src) {
   }
   crowd.blast(x, y, z);   // i passanti vicini volano via, gli altri scappano
   // a piedi: si finisce a terra
-  if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) knockDown(dx, dz, 1 - d / R); }
+  if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) { knockDown(dx, dz, 1 - d / R); hurtHero(130 * (1 - d / R), 'boom'); } }
   // oggetti abbattibili
   for (const q of near) if (q.b && !q.b.dead && !q.b.car && q.c) { const [dx, dz, d] = dir(q.c[0], q.c[1]); if (d < R * 0.75) world.smash(q.b, dx * 12, dz * 12, x, z); }
 }
 const near = [];
-// chi è in un'auto che scoppia viene sbalzato fuori (la salute del personaggio arriva con le armi)
+// fuori dal veicolo di colpo (caduta dalla moto, scoppio): il personaggio finisce accanto
 function ejectHero(quiet = false) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), v = VEHICLES[NOW.veh], s = Math.random() < 0.5 ? 1 : -1;
   const x = car.x + fz * (v.W / 2 + 0.9) * s, z = car.z - fx * (v.W / 2 + 0.9) * s;
@@ -433,9 +439,6 @@ function ejectHero(quiet = false) {
   $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
   if (quiet) return;
   knockDown(fz * s, -fx * s, 0.8);
-  // la Maestrale bruciata non torna: dal menu ne arriva una nuova
-  if (VEHICLES[NOW.veh].hero) { HEROCAR = playerCar('#0b0c0f', renderer); HEROCAR.group.traverse((o) => { if (o.isMesh) o.castShadow = true; const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); }); }
-  flash('Sei stato sbalzato fuori! Dal menu puoi richiamare la Maestrale');
 }
 function knockDown(dx, dz, k) {
   hero.stun = Math.max(hero.stun, 1.6 + 1.2 * k); hero.down = 1.6 + 1.2 * k; hero.downT = hero.down;
@@ -502,6 +505,130 @@ const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false }; 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
 const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HERO);
 const hero = new Walker(world);
+hero.hp = G.hp > 0 ? Math.min(125, G.hp) : 100; hero.armor = clamp(G.armor || 0, 0, 100); hero.atk = null; hero.guard = 0; hero.flinch = 0; hero.combo = 0;
+const PICK = new Pickups(scene, world);   // cuori davanti alle farmacie, giubbotti nascosti (js/pickups.js)
+
+// ---------------- salute, giubbotto, morte e pronto soccorso
+// La salute (fino a 100, 125 con le lucciole) cala con cadute, investimenti, scoppi, fuoco e botte; il giubbotto prende i colpi
+// al suo posto (non le cadute né il fuoco). A zero: rallentatore, «SEI MORTO», buio, e ci si risveglia davanti al pronto soccorso
+// più vicino, senza giubbotto e con 100 € di spese mediche in meno (o quello che si ha).
+const HOSP = [{ n: 'Pronto soccorso', s: 'Ospedale San Paolo, Savona', x: -1738.3, z: 2015.1 }];   // ingresso del pronto soccorso (OpenStreetMap)
+const WHY = { car: 'Investito', fall: 'Caduta', boom: 'Esplosione', fire: 'Ustioni', punch: 'Botte', bike: 'Caduta dalla moto', hit: '' };
+const LIFE = { dead: false, ph: '', t: 0, why: '', H: null, fee: 0, hurtT: 0, beatT: 0, vign: 0, shown: '', carCD: 0, wake: 0 };
+function hurtHero(dmg, kind = 'hit') {
+  if (LIFE.dead || !(dmg > 0) || !ST.started) return;
+  let d = dmg;
+  if (kind !== 'fall' && kind !== 'fire' && hero.armor > 0) { const a = Math.min(hero.armor, d); hero.armor -= a; d -= a; }
+  hero.hp -= d; LIFE.vign = Math.min(1, LIFE.vign + 0.22 + dmg / 45);
+  if (LIFE.hurtT <= 0) { audio.grunt(0.8); LIFE.hurtT = kind === 'fire' ? 0.6 : 0.15; }
+  help.tip('salute', isTouch ? 'Il cuore in alto a destra è la salute: cala con cadute, investimenti, scoppi, fuoco e botte. Davanti alle farmacie gira un cuore che la riporta al massimo.' : 'Il cuore sotto l\'orologio è la salute: cala con cadute, investimenti, scoppi, fuoco e botte. Davanti alle farmacie gira un cuore che la riporta al massimo.', 9);
+  if (hero.hp <= 0) { hero.hp = 0; die(kind); }
+}
+function die(kind) {
+  if (LIFE.dead) return;
+  if (ST.mode === 'car') ejectHero(true);
+  Object.assign(LIFE, { dead: true, ph: 'down', t: 0, why: WHY[kind] || '' });
+  G.st.deaths = (G.st.deaths || 0) + 1; LIFE.fee = Math.min(G.money, 100); G.money -= LIFE.fee;
+  if (HIRE.p) endHire(true);
+  hero.atk = null; hero.guard = 0; hero.flinch = 0;
+  const e0 = hero.down > 0 ? hero.downT - hero.down : 0;
+  if (!(hero.down > 0)) knockDown(-Math.sin(hero.a), -Math.cos(hero.a), 0.25);   // cade all'indietro dove si trova
+  hero.down = 1e9; hero.downT = 1e9 + e0;
+  audio.dead(); $('#deadWhy').textContent = LIFE.why; $('#dead').classList.add('show'); renderer.domElement.classList.add('dying');
+  crowd.alarm(hero.x, hero.z, 14, 0.5);
+}
+// un punto libero sul marciapiede vicino a (x, z), rivolto verso la strada: [x, z, direzione] o null
+function freeSpot(x, z) {
+  for (let r = 0; r <= 36; r += 1.5) {
+    const n = r ? Math.ceil(r * 4) : 1;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r, y = world.surfaceAt(cx, cz);
+      if (y < -0.4 || world.paveAt(cx, cz) < 0.55 || PICK.blocked(cx, cz, y, 0.45)) continue;
+      const rd = world.nearestRoad(cx, cz, 40);
+      return [cx, cz, rd ? Math.atan2(rd.x - cx, rd.z - cz) : Math.atan2(cx - x, cz - z)];
+    }
+  }
+  return null;
+}
+function updateLife(dt) {
+  LIFE.hurtT -= dt; LIFE.carCD -= dt;
+  const low = !LIFE.dead && hero.hp < 25;
+  if (low && ST.started) { if ((LIFE.beatT -= dt) <= 0) { LIFE.beatT = 0.8 + hero.hp / 35; audio.heart(0.9); LIFE.vign = Math.max(LIFE.vign, 0.42); } }
+  LIFE.vign = Math.max(low ? 0.16 : 0, LIFE.vign - dt * 1.5);
+  const v = LIFE.vign.toFixed(2); if (v !== LIFE.vShown) { LIFE.vShown = v; $('#vign').style.opacity = v; }
+  const hs = Math.ceil(hero.hp) + '|' + Math.ceil(hero.armor) + '|' + low;
+  if (hs !== LIFE.shown) { LIFE.shown = hs; $('#hp b').textContent = Math.ceil(hero.hp); $('#ar b').textContent = Math.ceil(hero.armor); $('#ar').classList.toggle('none', hero.armor < 0.5); $('#life').classList.toggle('low', low); }
+  if (LIFE.ph === 'wake') { LIFE.wake -= dt; $('#fade').style.opacity = Math.max(0, LIFE.wake).toFixed(2); if (LIFE.wake <= 0) LIFE.ph = ''; return; }
+  if (!LIFE.dead) return;
+  LIFE.t += dt;
+  if (LIFE.ph === 'down') {   // a terra, al rallentatore; poi buio
+    if (LIFE.t > 3) $('#fade').style.opacity = clamp((LIFE.t - 3) / 0.8, 0, 1).toFixed(2);
+    if (LIFE.t > 3.9) {   // al buio si va al pronto soccorso più vicino e si aspetta che i riquadri arrivino
+      LIFE.H = HOSP.reduce((a, b) => Math.hypot(b.x - hero.x, b.z - hero.z) < Math.hypot(a.x - hero.x, a.z - hero.z) ? b : a);
+      $('#dead').classList.remove('show'); renderer.domElement.classList.remove('dying');
+      hero.place(LIFE.H.x, LIFE.H.z, 0); hero.down = 0; hero.stun = 0; LIFE.ph = 'move'; LIFE.t = 0;
+    }
+  } else if (LIFE.ph === 'move') {
+    const H = LIFE.H; hero.x = H.x; hero.z = H.z; hero.vx = hero.vz = 0;
+    if ((world.tileAt(H.x, H.z) && world.pending() === 0 && LIFE.t > 0.6) || LIFE.t > 15) {
+      const sp = freeSpot(H.x, H.z) || [H.x, H.z, 0];
+      hero.place(sp[0], sp[1], sp[2]); hero.hp = 100; hero.armor = 0; hero.down = 0; hero.stun = 0; hero.atk = null; hero.tired = false; hero.stamina = 1;
+      ST.fyaw = sp[2]; ST.fpitch = 0.22; ST.lookT = 0; footSnap = 2;
+      camPos.set(sp[0] - Math.sin(sp[2]) * 3.7, hero.y + 2.1, sp[1] - Math.cos(sp[2]) * 3.7);
+      Object.assign(LIFE, { dead: false, ph: 'wake', wake: 1.2, t: 0, vign: 0 });
+      banner.show(H.n, H.s, 5); flash(LIFE.fee ? 'Spese mediche: − ' + LIFE.fee + ' €' : 'Dimesso dal pronto soccorso');
+      writeSave();
+    }
+  }
+}
+// a piedi: un veicolo che arriva forte addosso butta a terra e fa male (il traffico di solito frena: chi corre in strada rischia)
+function vehicleHits() {
+  if (LIFE.dead || LIFE.carCD > 0 || hero.swim) return;
+  for (const b of hero.boxes) {
+    const vx = b.vx || 0, vz = b.vz || 0; if (vx * vx + vz * vz < 9 || Math.abs(b.y - hero.y) > 2) continue;
+    const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = hero.x - b.x, dz = hero.z - b.z, lf = dx * s + dz * c, ls = dx * c - dz * s, hl = b.L / 2 + 0.42, hw = b.W / 2 + 0.42;
+    if (Math.abs(lf) > hl || Math.abs(ls) > hw) continue;
+    const front = hl - Math.abs(lf) < hw - Math.abs(ls), nx = front ? s * Math.sign(lf || 1) : c * Math.sign(ls || 1), nz = front ? c * Math.sign(lf || 1) : -s * Math.sign(ls || 1);
+    const vn = vx * nx + vz * nz; if (vn < 3) continue;
+    LIFE.carCD = 0.8; knockDown(nx, nz, clamp(vn / 14, 0.4, 1));
+    hero.vx = vx * 0.6 + nx * 2; hero.vz = vz * 0.6 + nz * 2; hero.vy = 2 + vn * 0.25;
+    audio.thud(Math.min(6, 1.5 + vn * 0.35)); crowd.alarm(hero.x, hero.z, 16, 0.4);
+    hurtHero(0.4 * vn * vn, 'car'); return;
+  }
+}
+// ---- pugni e calci: sinistro, destro, calcio (in combinazione se si tiene premuto); ci si gira verso chi è più vicino davanti
+const MEL = [{ dur: 0.32, dmg: 9, reach: 1.25 }, { dur: 0.36, dmg: 12, reach: 1.25 }, { dur: 0.55, dmg: 17, reach: 1.5 }];
+let clickAtk = false;
+function meleeTarget(R, cosMin) {
+  let best = null, bd = R; const fx = Math.sin(hero.a), fz = Math.cos(hero.a);
+  for (const p of crowd.peds) {
+    if (p.inCar || p.gone || p.mode === 'dead') continue;
+    const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz); if (d > bd || Math.abs(p.y - hero.y) > 1.3) continue;
+    if ((dx * fx + dz * fz) / (d || 1) < cosMin) continue;
+    bd = d; best = p;
+  }
+  return best;
+}
+function updateMelee(dt, want) {
+  hero.guard = Math.max(0, hero.guard - dt * 0.6); if (hero.flinch > 0) hero.flinch = Math.max(0, hero.flinch - dt * 3.5);
+  if (hero.atk) {
+    const a = hero.atk, M = MEL[a.n], u0 = a.u; a.u += dt / M.dur;
+    if (u0 < 0.42 && a.u >= 0.42) {
+      const p = meleeTarget(M.reach + 0.3, 0.45);
+      if (p) {
+        const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, r = crowd.punch(p, hero, M.dmg * (0.85 + Math.random() * 0.3), a.n === 2, dx / d, dz / d);
+        audio.punch(1, a.n === 2); if (r && !r.was) audio.grunt(0.6, p.sex !== 'f');
+        if (r && r.dead && !r.was) G.st.ko = (G.st.ko || 0) + 1;
+      }
+    }
+    if (a.u >= 1) { hero.atk = null; hero.lastAtk = ST.t; }
+  } else if (want && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05) {
+    const n = ST.t - (hero.lastAtk ?? -9) < 0.45 && hero.combo < 2 ? hero.combo + 1 : 0;
+    hero.combo = n; hero.atk = { n, u: 0 }; hero.guard = 1;
+    const tg = meleeTarget(2.6, 0.2); if (tg && ST.fcam !== 3) hero.a = Math.atan2(tg.x - hero.x, tg.z - hero.z);
+    audio.whoosh(0.7);
+  }
+}
 
 // ---------------- stato di gioco
 const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, started: false, horn: false, fcam: 0, fyaw: 0, fpitch: 0.22, look: 0, lookPrev: 0 };
@@ -511,7 +638,7 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookOff = new
 // ---------------- input
 const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false };
-const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0 };
+const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0 };
 let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
@@ -536,7 +663,8 @@ function holdBtn(el, key, val = 1) {
   el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
 }
-holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back');
+holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back'); holdBtn($('#bAtk'), 'atk');
+$('#bAtk').addEventListener('touchstart', () => { clickAtk = true; });   // un tocco veloce dà comunque un pugno
 { const h = $('#bHorn'), on = (e) => { e.preventDefault(); e.stopPropagation(); h.classList.add('on'); hornSet(true); }, off = (e) => { e.preventDefault(); h.classList.remove('on'); hornSet(false); };
   h.addEventListener('touchstart', on, { passive: false }); h.addEventListener('touchend', off); h.addEventListener('touchcancel', off); h.addEventListener('mousedown', on); h.addEventListener('mouseup', off); h.addEventListener('mouseleave', off); }
 { const j = $('#bJump'); const go = (e) => { e.preventDefault(); e.stopPropagation(); touch.jump = 1; }; j.addEventListener('touchstart', go, { passive: false }); j.addEventListener('mousedown', go); }
@@ -622,14 +750,18 @@ $('#repClear').addEventListener('click', () => { if (confirm('Cancellare tutte l
 repRender();
 tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
 // trascinamento per guardarsi intorno (zona libera dello schermo) + joystick a piedi
-const drag = { id: null, x: 0, y: 0 };
-renderer.domElement.addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; renderer.domElement.setPointerCapture(e.pointerId); });
+const drag = { id: null, x: 0, y: 0, x0: 0, y0: 0, t0: 0 };
+renderer.domElement.addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = drag.x0 = e.clientX; drag.y = drag.y0 = e.clientY; drag.t0 = performance.now(); renderer.domElement.setPointerCapture(e.pointerId); });
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
   ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
-const endDrag = (e) => { if (drag.id === e.pointerId) drag.id = null; };
+const endDrag = (e) => {
+  if (drag.id !== e.pointerId) return; drag.id = null;
+  // col mouse, a piedi: un clic senza trascinare è un pugno
+  if (e.type === 'pointerup' && e.pointerType === 'mouse' && e.button === 0 && ST.mode === 'foot' && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6 && performance.now() - drag.t0 < 350) clickAtk = true;
+};
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 {
   const zone = $('#joyZone'), base = $('#joy'), knob = $('#knob'); let jid = null, cx = 0, cy = 0;
@@ -661,7 +793,7 @@ function readPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of pads) { if (!p) continue;
     const b = (i) => p.buttons[i] ? p.buttons[i].value : 0;
     const ax = (i) => Math.abs(p.axes[i] || 0) > 0.12 ? p.axes[i] : 0;
-    return { thr: b(7), brk: b(6), steer: Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0, hand: b(0) > 0.5 ? 1 : 0, up: b(5) > 0.5, dn: b(4) > 0.5, cam: b(3) > 0.5, lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), a: b(0) > 0.5, x: b(2) > 0.5, y: b(3) > 0.5, back: b(1) > 0.5 }; }
+    return { thr: b(7), brk: b(6), steer: Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0, hand: b(0) > 0.5 ? 1 : 0, up: b(5) > 0.5, dn: b(4) > 0.5, rb: b(5) > 0.5, cam: b(3) > 0.5, lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), a: b(0) > 0.5, x: b(2) > 0.5, y: b(3) > 0.5, back: b(1) > 0.5 }; }
   return null;
 }
 let padPrev = {};
@@ -691,6 +823,7 @@ function cycleCam() {
   ST.cam = (ST.cam + 1) % 4; ST.camYaw = 0; flash(['Camera inseguimento', 'Camera alta', VEHICLES[NOW.veh].two ? 'Camera in sella' : 'Camera cofano', 'Camera cinematica'][ST.cam]);
 }
 function resetCar() {
+  if (LIFE.dead) return;
   if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a); flash('Rimesso in strada'); } return; }
   const r = world.nearestRoad(car.x, car.z, 400);
   if (r) {
@@ -701,6 +834,7 @@ function resetCar() {
   flash('Rimesso in strada');
 }
 function teleport(p) {
+  if (LIFE.dead) { toggleMenu(false); return; }
   car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   $('#bFoot').textContent = '🚶';
   const fx = Math.sin(p.a), fz = Math.cos(p.a); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
@@ -711,7 +845,7 @@ const carBox = () => { const v = VEHICLES[NOW.veh]; return { x: car.x, z: car.z,
 function vehBoxes(bx) {
   bx.length = 0; bx.push(carBox());
   for (const o of LEFT) if (Math.abs(o.x - hero.x) < 16 && Math.abs(o.z - hero.z) < 16) bx.push(o);
-  for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.x - hero.x) < 16 && Math.abs(c.z - hero.z) < 16) bx.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W });
+  for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.x - hero.x) < 16 && Math.abs(c.z - hero.z) < 16) bx.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W, vx: (c.free ? c.vx : c.hx * c.v) || 0, vz: (c.free ? c.vz : c.hz * c.v) || 0 });
   return bx;
 }
 // un posto libero accanto all'auto dove mettere i piedi: lato guida, poi passeggero, poi dietro
@@ -726,6 +860,7 @@ function exitSpot() {
   return [car.x + rx * -sd, car.z + rz * -sd];
 }
 function toggleFoot() {
+  if (LIFE.dead) return;
   if (ST.mode === 'car') {
     if (car.speed > 3) { flash('Rallenta per scendere'); return; }
     const [x, z] = exitSpot();
@@ -902,7 +1037,7 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
-  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2]); ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); $('#bFoot').textContent = '🚗'; footSnap = 2; }
+  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); $('#bFoot').textContent = '🚗'; footSnap = 2; }
   help.tip('start', isTouch ? 'Pollice sinistro per sterzare, a destra GAS e FRENO. 🚶 per scendere dall\'auto, ☰ per il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
   if (hadSave) flash('Partita ripresa');
 }
@@ -910,7 +1045,7 @@ if (hadSave) { $('#go').textContent = 'Riprendi'; $('#newGame').classList.remove
 $('#newGame').addEventListener('click', (e) => { e.stopPropagation(); if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
 $('#mCar').addEventListener('click', () => recallHero());
 $('#mNew').addEventListener('click', () => { if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
-$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA e SCATTO, trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, trascina col mouse per guardare.';
+$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA, SCATTO e 👊 pugni, trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, E pugni, trascina col mouse per guardare.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti
@@ -1073,16 +1208,21 @@ function updateFoot(dt) {
     if (pad.rx || pad.ry) { ST.fyaw -= pad.rx * dt * 2.6; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.5, -0.3, 1.35); ST.lookT = 3; }
     padPrev = pad;
   }
+  let atk = !!(K.KeyE || touch.atk || (pad && pad.rb) || clickAtk); clickAtk = false;
+  if (LIFE.dead) { mx = mz = 0; sprint = jump = atk = false; }
+  if (hero.atk) { mx *= 0.25; mz *= 0.25; sprint = false; jump = false; }   // mentre si colpisce si sta quasi fermi
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.back)) ? 1 : 0;
   const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
   const ca = ST.fyaw, fx = Math.sin(ca), fz = Math.cos(ca), rx = -fz, rz = fx;
   // i veicoli sono solidi: la mia auto e il traffico
   vehBoxes(hero.boxes);
   nearCarT -= dt; if (nearCarT <= 0) { nearCarT = 0.25; const t = vehicleNearHero(); $('#bFoot').classList.toggle('can', !!t); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca 🚗. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
-  hero.update(dt, { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!(K.ControlLeft || K.AltLeft), jump });
-  if (ST.fcam === 3) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  vehicleHits();
+  hero.update(dt, { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump });
+  if (ST.fcam === 3 && !LIFE.dead) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  updateMelee(dt, atk);
   for (const e of hero.events) {
-    if (e.t === 'land') audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
+    if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
     else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o premi ↺'); }
   }
@@ -1102,7 +1242,8 @@ function updateFoot(dt) {
 const help = new Help($('#help'), G), banner = new Banner($('#banner'));
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 function helpFoot() {
-  help.tip('foot', isTouch ? 'A piedi: il pollice sinistro muove il personaggio, a destra SALTA e SCATTO, in mezzo trascini la visuale.' : 'A piedi: WASD per muoverti, Maiusc scatta, Spazio salta, il mouse trascinato gira la visuale.', 8);
+  help.tip('foot', isTouch ? 'A piedi: il pollice sinistro muove il personaggio, a destra SALTA, SCATTO e 👊 per i pugni, in mezzo trascini la visuale.' : 'A piedi: WASD per muoverti, Maiusc scatta, Spazio salta, E (o un clic) per i pugni, il mouse trascinato gira la visuale.', 8);
+  help.tip('pugni', isTouch ? 'Con 👊 tiri pugni; tenendolo premuto sinistro, destro e calcio. Chi viene colpito scappa, ma qualcuno risponde.' : 'E tira pugni (tenendolo premuto sinistro, destro e calcio), anche un clic. Chi viene colpito scappa, ma qualcuno risponde.', 8);
   help.tip('foot3', isTouch ? '🚗 vicino a un veicolo ti fa salire. La tua Maestrale GT si può far portare dal menu ☰.' : 'F vicino a un veicolo ti fa salire. La tua Maestrale GT si può far portare dal menu (Esc).', 7);
 }
 function writeSave() {
@@ -1112,6 +1253,8 @@ function writeSave() {
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, 0x0b0c0f];
   G.hour = +DN.hour.toFixed(2);
   G.hero = ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;
+  G.hp = Math.ceil(hero.hp); G.armor = Math.ceil(hero.armor);
+  if (LIFE.dead) { const H = LIFE.H || HOSP[0]; G.hero = [H.x, H.z, 0]; G.hp = 100; G.armor = 0; }   // morto: si riprende davanti al pronto soccorso
   saveGame(G);
 }
 function fillStats() {
@@ -1145,7 +1288,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateDamage(dt); updateCrowd(dt); updateHire(dt); } }, HIRE, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, hurtHero, die, meleeTarget, freeSpot, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -1207,7 +1350,7 @@ function updateCrowd(dt) {
   camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; CC.cam.x = camera.position.x; CC.cam.z = camera.position.z; CC.cam.dx = _tv.x / l; CC.cam.dz = _tv.z / l;
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
-  CC.driving = !foot; CC.hero = foot ? hero : null; CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
+  CC.driving = !foot; CC.hero = foot ? hero : null; CC.heroDown = foot && (hero.down > 0 || LIFE.dead); CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
   CC.hire = !foot && !v.two && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
   crowd.update(dt, CC);
   for (const e of crowd.events) {
@@ -1225,13 +1368,20 @@ function updateCrowd(dt) {
       if (CC.hire && G.money >= 10) { crowd.board(e.p); Object.assign(HIRE, { p: e.p, st: 'ride', t: 0, still: 0, paid: 0, pay: 0, told: false }); flash('Cerca un posto tranquillo e fermati'); }
       else { crowd.refuse(e.p); if (G.money < 10) flash('Servono almeno 10 €'); }
     }
+    else if (e.t === 'punch' && ST.mode === 'foot' && !LIFE.dead) {   // un pedone ti colpisce: sussulto, un passo indietro col calcio
+      audio.punch(1, e.kick); hero.flinch = 1; hero.stun = Math.max(hero.stun, e.kick ? 0.45 : 0.22); hero.atk = null;
+      if (e.kick) { hero.vx = e.dx * 3.2; hero.vz = e.dz * 3.2; }
+      hurtHero(e.dmg, 'punch');
+      help.tip('botte', isTouch ? 'Ti stanno picchiando: rispondi con 👊 (tienilo premuto per sinistro, destro e calcio) o scappa.' : 'Ti stanno picchiando: rispondi con E (tienilo premuto per sinistro, destro e calcio) o scappa.', 7);
+    }
+    else if (e.t === 'swing') audio.whoosh(vol * 0.7);
     else if (e.t === 'shove' && ST.mode === 'foot' && !hero.swim) {   // spintone: si arretra di un paio di passi
       hero.vx = e.dx * 4.2; hero.vz = e.dz * 4.2; hero.vy = 2; hero.ground = false; hero.stun = Math.max(hero.stun, 0.8); audio.thud(2.2);
     }
   }
 }
-// lucciola in auto: si cerca un posto senza nessuno intorno, ci si ferma, l'auto dondola e i soldi scendono (la salute che fa
-// recuperare arriverà con armi e combattimento). Se si riparte si cerca un altro posto; scende a fine giro, senza soldi,
+// lucciola in auto: si cerca un posto senza nessuno intorno, ci si ferma, l'auto dondola, i soldi scendono e la salute sale
+// (5 per ogni 5 €, fino a 125). Se si riparte si cerca un altro posto; scende a fine giro, senza soldi,
 // se si scende dall'auto, o spaventata se il veicolo va a fuoco.
 function endHire(scared) {
   const p = HIRE.p; HIRE.p = null; HIRE.st = '';
@@ -1253,8 +1403,19 @@ function updateHire(dt) {
     }
   } else {
     if (!slow) { HIRE.st = 'ride'; HIRE.t = 0; return; }   // ripartito: si cerca un altro posto
-    if ((HIRE.pay -= dt) <= 0) { if (G.money < 5) { endHire(false); return; } HIRE.pay = 1; addMoney(-5); HIRE.paid += 5; }
+    if ((HIRE.pay -= dt) <= 0) { if (G.money < 5) { endHire(false); return; } HIRE.pay = 1; addMoney(-5); HIRE.paid += 5; hero.hp = Math.min(125, hero.hp + 5); }   // ogni 5 €, 5 di salute (fino a 125)
     if (HIRE.t > 9) endHire(false);
+  }
+}
+// raccolte: si prendono a piedi passandoci sopra, solo se servono (salute non piena, giubbotto non intero)
+const PC = { hero: null, x: 0, z: 0, want: (k) => (k === 'health' ? hero.hp < 100 : hero.armor < 100) };
+function updatePickups(dt) {
+  const foot = ST.mode === 'foot'; PC.hero = foot && !LIFE.dead && ST.started ? hero : null; PC.x = foot ? hero.x : car.x; PC.z = foot ? hero.z : car.z;
+  PICK.update(dt, PC);
+  for (const e of PICK.events) {
+    audio.pickup(e.kind);
+    if (e.kind === 'health') { hero.hp = Math.max(hero.hp, 100); flash('Salute al massimo'); }
+    else { hero.armor = 100; flash('Giubbotto antiproiettile'); help.tip('giubbotto', 'Il giubbotto prende i colpi al posto tuo finché regge (il numero blu); non protegge dalle cadute né dal fuoco. Se ne trovano nascosti, lontano dalle strade.', 9); }
   }
 }
 function carEvents() {
@@ -1265,6 +1426,7 @@ function frame(now) {
   if (ST.bg) { last = now; return; }
   let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
   if (!ST.paused) {
+    const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     readInput(dt); snapAfterTeleport(dt);
     if (ST.mode === 'car') {
       car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
@@ -1272,8 +1434,9 @@ function frame(now) {
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
     smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
-    car.events.length = 0; updateDamage(dt);
+    car.events.length = 0; updateDamage(dt); updatePickups(dt); updateLife(rdt);
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
+    dt = rdt;
   }
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);

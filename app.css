@@ -122,7 +122,7 @@ body.touch.foot #gauge{display:none}
 #clock{position:absolute;top:calc(161px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:124px;text-align:center;font-weight:700;font-size:13px;color:#fff;opacity:.92;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
 #help{position:absolute;top:calc(58px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));max-width:min(300px,42vw);background:rgba(12,20,28,.78);border-left:3px solid #f2c230;padding:7px 11px;border-radius:8px;font-size:13px;line-height:1.35;font-weight:500;opacity:0;transition:opacity .35s}
 #help.show{opacity:1}
-#banner{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(170px + env(safe-area-inset-top));text-align:right;opacity:0;transition:opacity .8s;text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);max-width:46vw}
+#banner{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(206px + env(safe-area-inset-top));text-align:right;opacity:0;transition:opacity .8s;text-shadow:0 2px 6px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);max-width:46vw}
 #banner.show{opacity:1}
 #banner b{display:block;font-size:26px;font-style:italic;font-weight:800;letter-spacing:.3px;line-height:1.1}
 #banner span{display:block;font-size:14px;font-style:italic;font-weight:600;opacity:.85}
@@ -144,3 +144,17 @@ body.touch #bHorn{display:block}
 body.foot #bHorn{display:none}
 body.tilt #bHorn{left:calc(50% - 32px);width:64px}
 #topbtns #bFoot.can{background:rgba(40,130,235,.8);border-color:#fff}
+/* salute e giubbotto (sotto l'orologio), colpi, morte */
+#life{position:absolute;top:calc(180px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:124px;display:flex;justify-content:center;gap:10px;font-weight:800;font-size:16px;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums}
+#life i{font-style:normal;margin-right:3px;font-size:15px}
+#hp{color:#ff7a93}#ar{color:#9cc2ff}#ar.none{display:none}
+#life.low #hp{animation:lowhp .5s infinite alternate}
+@keyframes lowhp{from{opacity:1}to{opacity:.25}}
+#vign{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center,rgba(150,0,0,0) 52%,rgba(165,0,12,.8) 100%)}
+#dead{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:7;opacity:0;transition:opacity .7s}
+#dead.show{opacity:1}
+#dead b{font-size:clamp(42px,9vw,96px);font-weight:900;font-style:italic;color:#ece6d4;letter-spacing:3px;text-shadow:0 0 2px #000,4px 4px 0 #6e0a0a,0 8px 28px rgba(0,0,0,.85)}
+#dead span{font-size:18px;font-weight:700;color:#fff;opacity:.85;margin-top:8px;text-shadow:0 1px 4px #000}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8}
+canvas.dying{filter:saturate(.2) contrast(1.12) brightness(.82)}
+#bAtk{right:calc(214px + env(safe-area-inset-right));bottom:calc(46px + env(safe-area-inset-bottom));width:76px;height:76px;font-size:30px}

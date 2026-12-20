@@ -144,6 +144,53 @@ export class CarAudio {
       o.connect(g); g.connect(this.master); o.start(t + dt); o.stop(t + dt + 0.3);
     });
   }
+  // ---- botte e salute
+  whoosh(vol = 1) {   // colpo a vuoto: fruscio che sale e scende
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, s = c.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(1800, t + 0.08); f.frequency.exponentialRampToValueAtTime(700, t + 0.16);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.2);
+  }
+  punch(vol = 1, kick = false) {   // colpo a segno: tonfo sul corpo e schiocco
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(kick ? 120 : 160, t); o.frequency.exponentialRampToValueAtTime(50, t + 0.12);
+    const g = c.createGain(); g.gain.setValueAtTime(0.7 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.18);
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kick ? 1100 : 1900; f.Q.value = 0.9;
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.55 * vol, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.07); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.09);
+  }
+  grunt(vol = 1, low = true) {   // gemito di chi prende un colpo
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.16 + Math.random() * 0.12, f0 = (low ? 125 : 210) * (0.9 + Math.random() * 0.2);
+    const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * 1.15, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + d);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2 * vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    for (const [fr, q] of [[low ? 520 : 700, 4], [low ? 1150 : 1500, 6]]) { const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; o.connect(b); b.connect(g); }
+    g.connect(this.master); o.start(t); o.stop(t + d + 0.03);
+  }
+  heart(vol = 1) {   // battito (salute bassa): due colpi sordi
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    [[0, 1], [0.17, 0.7]].forEach(([dt, k]) => {
+      const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(62, t + dt); o.frequency.exponentialRampToValueAtTime(38, t + dt + 0.13);
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(0.5 * vol * k, t + dt + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.16);
+      o.connect(g); g.connect(this.master); o.start(t + dt); o.stop(t + dt + 0.2);
+    });
+  }
+  pickup(kind) {   // raccolta: arpeggio che sale (salute) o due note metalliche (giubbotto)
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    const notes = kind === 'armor' ? [[880, 0, 'square'], [1320, 0.09, 'square']] : [[784, 0, 'triangle'], [988, 0.07, 'triangle'], [1175, 0.14, 'triangle'], [1568, 0.21, 'triangle']];
+    for (const [hz, dt, ty] of notes) {
+      const o = c.createOscillator(); o.type = ty; o.frequency.value = hz; const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(ty === 'square' ? 0.07 : 0.14, t + dt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.3);
+      o.connect(g); g.connect(this.master); o.start(t + dt); o.stop(t + dt + 0.32);
+    }
+  }
+  dead() {   // morte: accordo basso che scende
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    for (const hz of [110, 131, 165]) {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(hz * 0.5, t + 2.4);
+      const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+      o.connect(f); f.connect(g); g.connect(this.master); o.start(t); o.stop(t + 2.7);
+    }
+  }
   // colpo di clacson di un'altra auto (volume già attenuato con la distanza)
   beep(vol, pitch = 1) {
     const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.28 + Math.random() * 0.3;
