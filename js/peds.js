@@ -6,8 +6,8 @@
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
 // Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt36';
-import { polyPush } from './car.js?v=gt36';
+import { makeHero } from './foot.js?v=gt37';
+import { polyPush } from './car.js?v=gt37';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -77,8 +77,8 @@ const MIX = {
   collina: { day: { casual: 2, elderly: 2, hiker: 2, worker: 1 }, eve: { casual: 2, elderly: 1, hiker: 0.5 }, night: { casual: 1, night: 0.5 } },
 };
 const DENS = { centro: 0.013, mare: 0.012, periferia: 0.0075, collina: 0.005 };   // persone per m² di pavimentazione
-const band = (h) => (h >= 7 && h < 19.5 ? 'day' : h >= 19.5 && h < 23.5 ? 'eve' : 'night');
-const timeK = (h) => (h < 1 ? 0.3 : h < 5.5 ? 0.1 : h < 7 ? 0.35 : h < 8.5 ? 0.7 : h < 20 ? 1 : h < 22 ? 0.75 : 0.5);
+const band = (h) => (h >= 7 && h < 20.5 ? 'day' : h >= 20.5 && h < 23.5 ? 'eve' : 'night');
+const timeK = (h) => (h < 1 ? 0.3 : h < 5.5 ? 0.1 : h < 7 ? 0.35 : h < 8.5 ? 0.7 : h < 21 ? 1 : h < 22.5 ? 0.75 : 0.5);
 
 // ---------------------------------------------------------------- la folla
 // soldi in tasca (lasciati a terra da chi resta steso)
@@ -347,7 +347,15 @@ export class Crowd {
           const ef = lf - vf * t, es = ls - vs * t;
           if (Math.abs(ef) < b.L / 2 + 0.7 && Math.abs(es) < b.W / 2 + 0.7) {
             // si scansa se fa in tempo (gli anziani meno); altrimenti resta impietrito
-            if (Math.random() < (t < 0.32 ? 0.2 : 0.85) * (p.type === 'elderly' ? 0.6 : 1)) { const sd = Math.sign(ls || (Math.random() - 0.5)); p.mode = 'dodge'; p.t = 0.65; p.dx = c * sd; p.dz = -s * sd; p.hv = 2.6; p.lead = null; p.Z = null; p.cower = false; p.talk = false; }
+            if (Math.random() < (t < 0.32 ? 0.2 : 0.75) * (p.type === 'elderly' ? 0.6 : 1)) {
+              // si scansa, ma con i tempi di una persona: prima se ne accorge (di spalle più tardi), poi accelera di lato
+              // partendo da come stava camminando; niente scatti da fermo a corsa piena
+              const sd = Math.sign(ls || (Math.random() - 0.5)), old = p.type === 'elderly', behind = Math.sin(p.a) * dx + Math.cos(p.a) * dz > 0;
+              p.mode = 'dodge'; p.t = 1.4; p.dx = c * sd; p.dz = -s * sd; p.lead = null; p.Z = null; p.cower = false; p.talk = false;
+              p.react = (old ? rr(0.45, 0.8) : rr(0.25, 0.5)) + (behind ? rr(0.12, 0.28) : 0);
+              p.dvm = old ? rr(1.5, 2) : p.type === 'jogger' ? rr(3.6, 4.2) : rr(2.6, 3.4); p.dacc = old ? 3 : rr(4.5, 6);
+              p.vx = Math.sin(p.a) * p.speed; p.vz = Math.cos(p.a) * p.speed;
+            }
             else p.stun = 0.5;
             break;
           }
@@ -365,7 +373,13 @@ export class Crowd {
     this.cars(p, dt); if (p.rag) return;   // investito
     // comportamento
     if (p.mode === 'dodge') {
-      p.t -= dt; const v = 5.2; p.x += p.dx * v * dt; p.z += p.dz * v * dt; p.a = ang(p.a + ang(Math.atan2(p.dx, p.dz) - p.a) * Math.min(1, dt * 10)); p.speed = v;
+      p.t -= dt;
+      if ((p.react -= dt) > 0) { const k = Math.max(0, 1 - dt * 2); p.vx *= k; p.vz *= k; }   // un attimo per accorgersene (e si rallenta)
+      else { let ex = p.dx * p.dvm - p.vx, ez = p.dz * p.dvm - p.vz; const e = Math.hypot(ex, ez), m = p.dacc * dt; if (e > m) { ex *= m / e; ez *= m / e; } p.vx += ex; p.vz += ez; }
+      p.speed = Math.hypot(p.vx, p.vz);
+      if (p.speed > 0.3) p.a = ang(p.a + ang(Math.atan2(p.vx, p.vz) - p.a) * Math.min(1, dt * 6));
+      const [nx, nz] = this.pushOut(p, p.x + p.vx * dt, p.z + p.vz * dt), ny = W.surfaceAt(nx, nz, p.y + 0.6);
+      if (Math.abs(ny - p.y) < 0.7) { p.x = nx; p.z = nz; p.y += (ny - p.y) * Math.min(1, dt * 14); } else { p.vx *= 0.3; p.vz *= 0.3; }
       if (p.t <= 0) { p.mode = 'idle'; p.t = rr(1, 2.5); p.ta = p.a; }
     } else if (p.mode === 'talk' || p.mode === 'idle') {
       vt = 0; p.t -= dt;
@@ -441,7 +455,7 @@ export class Crowd {
           if (vt > 0.3 && moved < p.speed * 0.3) { if ((p.stuck += dt) > 1.2) { p.stuck = 0; p.ta = p.a + Math.PI + rr(-0.6, 0.6); p.pref = p.ta; p.steerT = 0.6; if (p.mode === 'cross') { p.mode = 'walk'; p.Z = null; p.zcd = 20; } } } else p.stuck = 0;
         }
       }
-    } else { const [nx, nz] = this.pushOut(p, p.x, p.z), ny = W.surfaceAt(nx, nz, p.y + 0.6); if (Math.abs(ny - p.y) < 0.9) { p.x = nx; p.z = nz; p.y = ny; } }
+    }
     // saltello (quando ci si scansa)
     if (p.hv || p.hop > 0) { p.hv -= 13.5 * dt; p.hop = Math.max(0, p.hop + p.hv * dt); if (p.hop <= 0) p.hv = 0; }
     p.ground = p.hop <= 0.02;

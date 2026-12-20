@@ -14,7 +14,7 @@ const PAL = {
   hg: [C('#8a7f6a'), C('#6b5a52'), C('#1b1d27')],
   sea: [C('#9ec2e0'), C('#d79a7c'), C('#07101f')],
 };
-const RISE = 6.5, SET = 19.5;   // alba e tramonto (ore)
+export const RISE = 6.0, SET = 20.75;   // alba e tramonto (ore): giornate lunghe, il sole va giù verso le 20:45
 
 export const DN = {
   hour: 10, speed: 1 / 60,       // un'ora di gioco al minuto: il giorno dura 24 minuti
@@ -32,7 +32,8 @@ const mix3 = (out, P, wd, ws, wn) => out.setRGB(P[0].r * wd + P[1].r * ws + P[2]
 export function dnUpdate(dt) {
   if (DN.mode === 'auto') DN.hour = (DN.hour + dt * DN.speed) % 24;
   const h = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
-  const th = (h - RISE) / (SET - RISE) * Math.PI;
+  // di giorno il sole fa mezzo giro da RISE a SET, di notte l'altra metà fino all'alba (senza salti a mezzanotte)
+  const th = h >= RISE && h <= SET ? (h - RISE) / (SET - RISE) * Math.PI : Math.PI + ((h - SET + 24) % 24) / (24 - SET + RISE) * Math.PI;
   DN.sunDir.set(Math.cos(th), Math.sin(th) * 0.95, Math.sin(th) * 0.45 + 0.18).normalize();
   const e = DN.sunDir.y;
   // la luna: dalla parte opposta, sempre abbastanza alta da dare ombre leggibili

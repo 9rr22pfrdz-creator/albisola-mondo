@@ -2,7 +2,7 @@
 // mesh istanziate (fumo con trasparenza normale, fuoco e scintille additivi), più una luce puntiforme che si sposta sul
 // fuoco o sull'esplosione più vicini (sempre presente nella scena, così aggiungerla non ricompila i materiali).
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt36';
+import { DN } from './daynight.js?v=gt37';
 
 function puffTexture() {   // sbuffo morbido e un po' irregolare
   const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
@@ -88,17 +88,18 @@ export class FX {
     this.lights = [];   // fonti di luce del momento: {x,y,z,i}
   }
   // un filo di fumo (colore grigio 0 bianco … 1 nero), da un motore danneggiato
+  // fumo dal motore; dark da 0 (filo grigio chiaro) a 1 (nero denso): più scuro è, più è fitto, grande e lungo
   smoke(x, y, z, dark, k = 1, vx = 0, vz = 0) {
-    const c = 0.74 - 0.64 * dark;
-    this.smokeP.add({ x: x + rnd(0.15), y, z: z + rnd(0.15), vx: vx * 0.3 + rnd(0.3), vy: 0.9 + Math.random() * 0.6, vz: vz * 0.3 + rnd(0.3), s0: 0.35 * k, s1: (1.6 + dark) * k, life: 2.2 + Math.random() * 1.2 + dark,
-      r: c, g: c, b: c * 1.02, a: 0.32 + 0.33 * dark, rise: 0.6, drag: 0.6, rot: Math.random() * 6.28, spin: rnd(0.6), lit: true });
+    const d = +dark, c = (0.8 - 0.68 * d) ** 2.2;   // tono a schermo da 0.8 (grigio chiaro) a 0.12 (nero), in luce lineare
+    this.smokeP.add({ x: x + rnd(0.15), y, z: z + rnd(0.15), vx: vx * 0.3 + rnd(0.3), vy: 0.9 + Math.random() * 0.6 + 0.5 * d, vz: vz * 0.3 + rnd(0.3), s0: (0.3 + 0.15 * d) * k, s1: (1.3 + 1.6 * d) * k, life: 1.8 + Math.random() * 1.2 + 1.6 * d,
+      r: c, g: c, b: c * 1.02, a: 0.42 + 0.3 * d, rise: 0.6, drag: 0.6, rot: Math.random() * 6.28, spin: rnd(0.6), lit: true });
   }
   // fiamme (k = grandezza): lingue additive e fumo nero sopra
   flame(x, y, z, k = 1, vx = 0, vz = 0) {
     this.fireP.add({ x: x + rnd(0.3 * k), y: y + Math.random() * 0.2, z: z + rnd(0.3 * k), vx: vx * 0.2 + rnd(0.4), vy: 1.6 + Math.random() * 1.6, vz: vz * 0.2 + rnd(0.4), s0: 0.55 * k, s1: 0.15 * k, life: 0.45 + Math.random() * 0.35,
       r: 1.0, g: 0.62, b: 0.22, r1: 0.9, g1: 0.18, b1: 0.03, a: 0.9, rise: 1.5, drag: 1.2, rot: Math.random() * 6.28, spin: rnd(2) });
     if (Math.random() < 0.5) this.smokeP.add({ x: x + rnd(0.3), y: y + 0.9 * k, z: z + rnd(0.3), vx: vx * 0.2 + rnd(0.3), vy: 1.4 + Math.random(), vz: vz * 0.2 + rnd(0.3), s0: 0.5 * k, s1: 2.6 * k, life: 2.6 + Math.random(),
-      r: 0.1, g: 0.09, b: 0.09, r1: 0.22, g1: 0.21, b1: 0.21, a: 0.6, rise: 0.8, drag: 0.5, rot: Math.random() * 6.28, spin: rnd(0.5), lit: true });
+      r: 0.02, g: 0.018, b: 0.018, r1: 0.06, g1: 0.058, b1: 0.056, a: 0.65, rise: 0.8, drag: 0.5, rot: Math.random() * 6.28, spin: rnd(0.5), lit: true });
   }
   sparks(x, y, z, n = 8, vx = 0, vz = 0) {
     for (let i = 0; i < n; i++) this.fireP.add({ x, y, z, vx: vx * 0.3 + rnd(4), vy: 1 + Math.random() * 4, vz: vz * 0.3 + rnd(4), s0: 0.09, s1: 0.03, life: 0.35 + Math.random() * 0.4,

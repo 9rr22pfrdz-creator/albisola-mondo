@@ -3,9 +3,9 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt36';
+import { VEHICLES } from './vehicles.js?v=gt37';
 
-export const HP = { MAX: 1000, SMOKE: 650, DARK: 400, FIRE: 250 };
+export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
 // Così i veicoli si accartocciano come prima e reggono molti più urti prima di fumare, bruciare ed esplodere.
 export const TOUGH = 12;

@@ -1,21 +1,21 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt36';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt36';
-import { CarAudio } from './audio.js?v=gt36';
-import { playerCar, setCarLevel } from './models.js?v=gt36';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt36';
-import { Traffic } from './traffic.js?v=gt36';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt36';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt36';
-import { FX } from './fx.js?v=gt36';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt36';
-import { Walker, makeHero } from './foot.js?v=gt36';
-import { Crowd } from './peds.js?v=gt36';
-import { loadSignFonts } from './signs.js?v=gt36';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt36';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt37';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt37';
+import { CarAudio } from './audio.js?v=gt37';
+import { playerCar, setCarLevel } from './models.js?v=gt37';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt37';
+import { Traffic } from './traffic.js?v=gt37';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt37';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt37';
+import { FX } from './fx.js?v=gt37';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt37';
+import { Walker, makeHero } from './foot.js?v=gt37';
+import { Crowd } from './peds.js?v=gt37';
+import { loadSignFonts } from './signs.js?v=gt37';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt37';
 
-const V = 'gt36';
+const V = 'gt37';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -362,14 +362,16 @@ function updateDamage(dt) {
     if (D.dead) D.smolder = (D.smolder || 0) + dt;
     if (!see) continue;
     D.em = (D.em || 0) + dt;
-    const rate = D.dead ? (D.smolder < 40 ? 5 : D.smolder < 90 ? 2 : 0) : D.fireT >= 0 ? 26 : D.hp < HP.DARK ? 12 : D.hp < HP.SMOKE ? 6 : 0;
+    // stadi del fumo: un filo grigio chiaro, poi grigio più scuro e fitto, poi nero denso; sotto la soglia del fuoco le fiamme
+    const st = D.hp < HP.DARK ? 1 : D.hp < HP.GREY ? 0.5 : 0;
+    const rate = D.dead ? (D.smolder < 40 ? 5 : D.smolder < 90 ? 2 : 0) : D.fireT >= 0 ? 26 : D.hp < HP.DARK ? 16 : D.hp < HP.GREY ? 10 : D.hp < HP.SMOKE ? 6 : 0;
     if (!rate) continue;
     const vx = b.me ? Math.sin(car.yaw) * car.u : 0, vz = b.me ? Math.cos(car.yaw) * car.u : 0;
     while (D.em > 1 / rate) {
       D.em -= 1 / rate; D.engineAt(_ev);
       if (D.dead) FX3.smoke(_ev.x, _ev.y, _ev.z, true, 1.3, 0, 0);
       else if (D.fireT >= 0) { FX3.flame(_ev.x + (Math.random() - 0.5) * 0.6, _ev.y, _ev.z + (Math.random() - 0.5) * 0.6, 1 + Math.min(0.9, D.fireT / 3), vx, vz); if (Math.random() < 0.5) FX3.smoke(_ev.x, _ev.y + 0.6, _ev.z, true, 1.2, vx, vz); }
-      else FX3.smoke(_ev.x, _ev.y, _ev.z, D.hp < HP.DARK, D.hp < HP.DARK ? 1 : 0.7, vx, vz);
+      else FX3.smoke(_ev.x, _ev.y, _ev.z, st, st === 1 ? 1.1 : st ? 0.9 : 0.7, vx, vz);
     }
     if (D.fireT >= 0 && !D.dead) { FX3.fireLight(_ev.x, _ev.y, _ev.z, 0.6); near = Math.max(near, 1 - d / 45); }
     if (D.dead && D.smolder < 20) near = Math.max(near, (1 - d / 35) * 0.4);

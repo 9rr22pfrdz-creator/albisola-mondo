@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt36';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt36';
-import { planEdge, ShopBuilder } from './signs.js?v=gt36';
-import { PorticoBuilder } from './portici.js?v=gt36';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt36';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt37';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt37';
+import { planEdge, ShopBuilder } from './signs.js?v=gt37';
+import { PorticoBuilder } from './portici.js?v=gt37';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt37';
 
-const V = 'gt36';
+const V = 'gt37';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -240,7 +240,7 @@ export class World {
     this.TILE = meta.tile; this.GS = meta.gs; this.CPT = Math.round(meta.tile / meta.gs);
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
+    this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
     this.nearR = opts.nearR || 420;
     this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
@@ -273,30 +273,56 @@ export class World {
     m.customProgramCacheKey = () => 'farTerrain';
     this.farMesh = new THREE.Mesh(g, m); this.farMesh.receiveShadow = false; this.scene.add(this.farMesh);
     // edifici lontani: volumi semplici
-    const P = [], C = [], T = [];
+    const P = [], C = [], T = [], Y = [];
     for (const [ring, y0, y1, wc, rc, ti, tj] of F.b) {
       const n = ring.length / 2; const tile = ti + tj * this.ntx;
       const wcol = cl(wc).map(v => v * 0.9), rcol = cl(rc);
       for (let i = 0; i < n; i++) {
         const xa = ring[i * 2], za = ring[i * 2 + 1], xb = ring[((i + 1) % n) * 2], zb = ring[((i + 1) % n) * 2 + 1];
         P.push(xa, y0, za, xb, y0, zb, xb, y1, zb, xa, y0, za, xb, y1, zb, xa, y1, za);
-        for (let k = 0; k < 6; k++) { C.push(...wcol); T.push(tile); }
+        for (let k = 0; k < 6; k++) { C.push(...wcol); T.push(tile); Y.push(y0, y1); }
       }
       const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(ring[i * 2], ring[i * 2 + 1]));
       const tri = THREE.ShapeUtils.triangulateShape(pts, []);
-      for (const t of tri) for (const k of t) { P.push(pts[k].x, y1, pts[k].y); C.push(...rcol); T.push(tile); }
+      for (const t of tri) for (const k of t) { P.push(pts[k].x, y1, pts[k].y); C.push(...rcol); T.push(tile); Y.push(y0, y1); }
     }
     const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); bg.setAttribute('tileIdx', new THREE.Float32BufferAttribute(T, 1));
+    bg.setAttribute('yb', new THREE.Float32BufferAttribute(Y, 2));
     bg.computeVertexNormals();
+    // finestre disegnate dallo shader (piani di 3 m, campate di 3,2 m): di giorno vetri scuri, di sera accese a caso come
+    // quelle dei palazzi vicini; quando sono più piccole di un pixel si fondono nella loro media (niente sfarfallio)
     const bm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     bm.onBeforeCompile = (sh) => {
-      sh.uniforms.tMask = { value: self.maskTex }; sh.uniforms.nt = { value: new THREE.Vector2(this.ntx, this.ntz) };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tileIdx; uniform sampler2D tMask; uniform vec2 nt;')
+      sh.uniforms.tMask = { value: self.maskTex }; sh.uniforms.nt = { value: new THREE.Vector2(this.ntx, this.ntz) }; sh.uniforms.uWin = DN.u.uWin;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tileIdx; attribute vec2 yb; uniform sampler2D tMask; uniform vec2 nt; varying vec3 vFw; varying vec3 vFn; varying vec2 vYb;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFw = position; vFn = normal; vYb = yb;')
         .replace('#include <project_vertex>', `#include <project_vertex>
           float ti = mod(tileIdx, nt.x), tj = floor(tileIdx / nt.x);
           if (texture2D(tMask, (vec2(ti, tj) + 0.5) / nt).r > 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+          uniform float uWin; varying vec3 vFw; varying vec3 vFn; varying vec2 vYb;
+          float h21f(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 nGlowF = vec3(0.0);
+          if (abs(vFn.y) < 0.5 && vYb.y - vYb.x > 4.0) {
+            vec2 tn = normalize(vec2(-vFn.z, vFn.x) + 1e-5);
+            vec2 q = vec2(dot(vFw.xz, tn) / 3.2, (vFw.y - vYb.x) / 3.0);
+            float wk = 1.0 - smoothstep(0.3, 0.7, max(fwidth(q.x), fwidth(q.y)));           // 1 = finestre distinte, 0 = solo la media
+            float inside = step(1.0, q.y) * step(vFw.y, vYb.y - 0.8);                     // niente al piano terra né sul cornicione
+            vec2 f = fract(q);
+            float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.78) * inside;
+            float avg = 0.18 * inside;
+            diffuseColor.rgb *= 1.0 - 0.4 * mix(avg, win, wk);
+            if (uWin > 0.001) {
+              vec2 cell = floor(q) + vec2(vYb.x * 1.7, vYb.y * 3.1);
+              float lit = step(h21f(cell), uWin) * (0.55 + 0.5 * h21f(cell.yx + 3.7));
+              vec3 wc = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.88, h21f(cell + 9.1)));
+              nGlowF = mix(vec3(1.0, 0.8, 0.55) * avg * uWin * 0.8, wc * win * lit, wk) * 0.6;
+            }
+          }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlowF;');
     };
-    bm.customProgramCacheKey = () => 'farB';
+    bm.customProgramCacheKey = () => 'farB2';
     this.farB = new THREE.Mesh(bg, bm); this.farB.frustumCulled = false; this.scene.add(this.farB);
   }
   setMask(i, j, on) { const k = (j * this.ntx + i) * 4; this.maskData[k] = on ? 255 : 0; this.maskTex.needsUpdate = true; }
@@ -427,7 +453,15 @@ export class World {
       if (d < R) want.push([d, i, j, k]);
     }
     want.sort((a, b) => a[0] - b[0]);
-    for (const [d, i, j, k] of want) if (!this.tiles.has(k) && !this.loading.has(k) && this.loading.size < 4) this.load(i, j, k);
+    const now = performance.now();
+    // un caricamento che non serve più (riquadro lasciato indietro) o che resta appeso (rete che cambia) libera il posto agli altri
+    for (const ctl of this.loading.values()) {
+      const far = Math.hypot(this.x0 + (ctl.i + 0.5) * T - px, this.z0 + (ctl.j + 0.5) * T - pz) > R + 160;
+      if (ctl.ready) { if (far) this.loading.delete(ctl.k); continue; }
+      if (far) this.cancel(ctl);
+      else if (now - ctl.t0 > ctl.tmax) { this.cancel(ctl); this.failed(ctl.k, 'tempo scaduto'); }
+    }
+    for (const [d, i, j, k] of want) { if (this.tiles.has(k) || this.loading.has(k) || this.loading.size >= 4) continue; const f = this.fails.get(k); if (f && now < f.at) continue; this.load(i, j, k); }
     // auto parcheggiate: modello completo entro ~55 m, semplificato oltre (si ricalcola ogni 3 m percorsi)
     if (!this._lodP || Math.hypot(px - this._lodP[0], pz - this._lodP[1]) > 3) {
       this._lodP = [px, pz];
@@ -445,17 +479,33 @@ export class World {
     while (this.buildQueue.length && performance.now() - t0 < budgetMs) {
       this.buildQueue.sort((a, b) => Math.hypot(a.ox - px, a.oz - pz) - Math.hypot(b.ox - px, b.oz - pz));
       const job = this.buildQueue.shift();
-      if (!this.loading.has(job.k)) continue;
-      this.build(job);
+      if (this.loading.get(job.k) !== job.ctl) continue;
+      try { this.build(job); } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
+        console.warn('tile', job.k, 'costruzione', e && e.message); this.loading.delete(job.k);
+        if (this.tiles.has(job.k)) this.unload(job.k);
+        const f = this.fails.get(job.k) || { n: 0, at: 0 }; f.n++; f.at = performance.now() + 5000 * f.n; this.fails.set(job.k, f); if (f.n >= 3) this.exists.delete(job.k);
+      }
     }
   }
   pending() { return this.loading.size; }
   load(i, j, k) {
-    const ctl = { k, cancelled: false }; this.loading.set(k, ctl);
-    const jp = fetch(`data/t/${k}.json?v=${V}`).then(r => r.json());
-    const ip = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = `data/t/${k}.png?v=${V}`; });
-    Promise.all([jp, ip]).then(([d, im]) => { if (!ctl.cancelled) this.buildQueue.push({ k, i, j, d, im, ox: d.ox, oz: d.oz }); })
-      .catch((e) => { console.warn('tile', k, e); this.loading.delete(k); this.exists.delete(k); });
+    // più tentativi falliti, più tempo per finire (rete lenta ma viva)
+    const n = (this.fails.get(k) || { n: 0 }).n, ctl = { k, i, j, cancelled: false, ready: false, t0: performance.now(), tmax: 20000 + 10000 * n, ac: new AbortController(), im: null };
+    this.loading.set(k, ctl);
+    const jp = fetch(`data/t/${k}.json?v=${V}`, { signal: ctl.ac.signal }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+    const ip = new Promise((res, rej) => { const im = ctl.im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('png')); im.src = `data/t/${k}.png?v=${V}`; });
+    Promise.all([jp, ip]).then(([d, im]) => { if (ctl.cancelled) return; ctl.ready = true; this.fails.delete(k); this.buildQueue.push({ k, i, j, d, im, ox: d.ox, oz: d.oz, ctl }); })
+      .catch((e) => { if (ctl.cancelled) return; ctl.cancelled = true; ctl.ac.abort(); if (this.loading.get(k) === ctl) this.loading.delete(k); this.failed(k, e && e.message); });
+  }
+  cancel(ctl) {
+    ctl.cancelled = true; ctl.ac.abort();
+    if (ctl.im && !ctl.im.complete) { ctl.im.onload = ctl.im.onerror = null; ctl.im.src = ''; }
+    if (this.loading.get(ctl.k) === ctl) this.loading.delete(ctl.k);
+  }
+  // rete che singhiozza: si riprova dopo un po' (sempre più a lungo); solo dopo tanti tentativi il riquadro resta quello lontano
+  failed(k, why) {
+    const f = this.fails.get(k) || { n: 0, at: 0 }; f.n++; f.at = performance.now() + Math.min(30000, 1500 * 2 ** (f.n - 1)); this.fails.set(k, f);
+    console.warn('tile', k, 'tentativo', f.n, why); if (f.n >= 8) this.exists.delete(k);
   }
   // riempie le istanze vicine (complete) e lontane (semplici) di ogni modello; le auto abbattute restano dove sono
   carLod(t, px, pz) {
@@ -506,7 +556,7 @@ export class World {
     const t = this.tiles.get(k); if (!t) return;
     t.dead = true; this.scene.remove(t.group);
     t.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    t.splat.dispose(); t.tmat.dispose();
+    if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
     this.tiles.delete(k); this.setMask(t.i, t.j, false);
   }
