@@ -6,6 +6,7 @@ import { CarAudio } from './audio.js?v=gt30';
 import { playerCar, setCarLevel } from './models.js?v=gt30';
 import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt30';
 import { Traffic } from './traffic.js?v=gt30';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt30';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt30';
 import { Walker, makeHero } from './foot.js?v=gt30';
 import { loadSignFonts } from './signs.js?v=gt30';
@@ -180,12 +181,13 @@ function vehModel(veh, color) {
   return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, eye: [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 let NOW = vehModel(VSTART.veh, VSTART.color); scene.add(NOW.group);
-const LEFT = [];   // {M, x, y, z, yaw, L, W, coll}
+const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, vx, vz, w): si possono spingere
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
   M.group.position.set(x, y + 0.02, z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) if (w.front) w.steer.rotation.y = 0; M.night(0); M.lamps(false, false); M.siren(0);
-  return { M, x, y, z, yaw, L: v.L, W: v.W, coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true })) };
+  return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
+    coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
 function dropLeft(o, keepModel = false) {
   const i = LEFT.indexOf(o); if (i >= 0) LEFT.splice(i, 1); world.dyn = world.dyn.filter((c) => !o.coll.includes(c));
@@ -193,7 +195,7 @@ function dropLeft(o, keepModel = false) {
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o);
-  while (LEFT.length > 4) { const old = LEFT.find((q) => !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
+  while (LEFT.filter((q) => q.mine).length > 4) { const old = LEFT.find((q) => q.mine && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
 }
 const boxDist = (px, pz, x, z, yaw, L, W) => { const s = Math.sin(yaw), c = Math.cos(yaw), ex = px - x, ez = pz - z; return Math.hypot(Math.max(0, Math.abs(ex * c - ez * s) - W / 2), Math.max(0, Math.abs(ex * s + ez * c) - L / 2)); };
 // il veicolo su cui il personaggio può salire: il più vicino entro un passo e mezzo (la propria auto, una lasciata, una in sosta, una ferma nel traffico)
@@ -205,6 +207,59 @@ function vehicleNearHero(maxD = 1.7) {
   const pk = world.parkedNear(hero.x, hero.z, 6); if (pk) { const v = VEHICLES[pk._v]; tryIt(boxDist(hero.x, hero.z, pk[0], pk[1], pk[2], v.L, v.W), pk._y, { kind: 'parked', c: pk }); }
   for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.v) < 5) tryIt(boxDist(hero.x, hero.z, c.x, c.z, c.yaw, c.L, c.W), c.y, { kind: 'traffic', c });
   return best;
+}
+// ---- veicoli fermi come corpi rigidi: un'auto in sosta urtata diventa un veicolo libero (tra quelli lasciati in giro),
+// si sposta nella direzione dell'urto e il freno a mano la ferma; le altre auto ferme la sentono come ostacolo
+function looseParked(b) {
+  const it = b.item; if (!it || it._gone) return null;
+  world.takeParked(it);
+  const M = vehModel(it._v, it[3]); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
+  const o = parkAt(M, it[0], it._y, it[1], it[2]); o.mine = false; world.dyn.push(...o.coll); LEFT.push(o);
+  // al massimo 12 auto smosse: via la più lontana
+  const loose = LEFT.filter((q) => !q.mine); if (loose.length > 12) { loose.sort((a, b2) => Math.hypot(b2.x - camPos.x, b2.z - camPos.z) - Math.hypot(a.x - camPos.x, a.z - camPos.z)); dropLeft(loose[0]); }
+  return o;
+}
+car.onParked = looseParked;
+function placeLeft(o) {   // modello e ingombri seguono il corpo
+  const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw); o.y = world.surfaceAt(o.x, o.z, o.y + 1.2);
+  o.M.group.position.set(o.x, o.y + 0.02, o.z); o.M.group.rotation.set(0, o.yaw, 0);
+  for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y; }
+}
+const _pb = {};
+function updateLeft(dt) {
+  for (const o of LEFT) { o.prev.x = o.x; o.prev.z = o.z; o.prev.yaw = o.yaw; }
+  for (const o of LEFT) {
+    if (!o.vx && !o.vz && !o.w) continue;
+    const sp = slide(o, dt, 1); pushOut(o, world, null, looseParked);
+    if (sp < 0.2 && Math.abs(o.w) < 0.05) o.vx = o.vz = o.w = 0;
+    placeLeft(o);
+  }
+  // fra loro (una spinta contro l'altra)
+  for (let i = 0; i < LEFT.length; i++) for (let k = i + 1; k < LEFT.length; k++) {
+    const a = LEFT[i], b = LEFT[k]; if (!a.vx && !a.vz && !a.w && !b.vx && !b.vz && !b.w) continue;
+    if (Math.abs(a.x - b.x) > 8 || Math.abs(a.z - b.z) > 8) continue;
+    const C = contact(a, b, a.prev, b.prev); if (!C) continue;
+    separate(a, b, C); impulse(a, b, C, 0.12, 0.35); placeLeft(a); placeLeft(b);
+  }
+  // la mia auto contro di loro
+  if (ST.mode === 'car') {
+    const PB = carBody(car, _pb); let any = false;
+    for (const o of LEFT) {
+      if (Math.abs(o.y - car.y) > 1.8 || Math.abs(o.x - car.x) > 9 || Math.abs(o.z - car.z) > 9) continue;
+      const C = contact(PB, o, car.prev, o.prev); if (!C) continue;
+      any = true; separate(PB, o, C); const v0x = o.vx, v0z = o.vz, j = impulse(PB, o, C, 0.12, 0.35); placeLeft(o);
+      if (j > 0) crashFx({ t: 'crash', o, j, dvP: j / PB.m, dvC: Math.hypot(o.vx - v0x, o.vz - v0z), px: C.px, pz: C.pz, nx: C.nx, nz: C.nz });
+    }
+    if (any) carWrite(car, PB);
+  }
+  // le auto smosse lontane spariscono (quelle lasciate da me restano)
+  for (let i = LEFT.length - 1; i >= 0; i--) { const o = LEFT[i]; if (!o.mine && Math.hypot(o.x - camPos.x, o.z - camPos.z) > 180) dropLeft(o); }
+}
+// urto fra la mia auto e un altro veicolo: rumore in proporzione al colpo (i danni arrivano col passo dei danni)
+let crashCD = 0;
+function crashFx(e) {
+  const dv = Math.max(e.dvP, e.dvC); if (dv < 1.2) return;
+  if (crashCD <= 0) { audio.thud(Math.min(5, 0.8 + dv * 0.45)); if (dv > 6) audio.smash(dv, 0.16); crashCD = 0.12; }
 }
 // chi guidava un'auto presa nel traffico scende dal suo lato e scappa di corsa
 const FLEE = [], SHIRTS = ['#b5482f', '#3f7a4a', '#d9d4c7', '#7a4a8a', '#c9a227', '#2b2f38', '#b56a8a'], HAIRS = ['#1d1612', '#5a3a22', '#8a6a3a', '#c9c2b8', '#2a2a2e'];
@@ -257,7 +312,7 @@ function hornSet(on) {
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
-const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.load('data/net.json?v=' + V);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
@@ -946,7 +1001,7 @@ function updateTraffic(dt) {
   traffic.update(dt, car, true, ST.mode === 'foot' ? hero : null, TX);
   for (const e of traffic.events) {
     const d = Math.hypot(e.x - camera.position.x, e.z - camera.position.z), vol = clamp(1 - d / 70, 0, 1) ** 2;
-    if (e.t === 'honk') audio.beep(vol * 0.5, e.p); else if (e.t === 'bump') audio.thud(Math.min(4, 1 + e.v * 0.5) * vol);
+    if (e.t === 'honk') audio.beep(vol * 0.5, e.p); else if (e.t === 'bump') audio.thud(Math.min(4, 1 + e.v * 0.5) * vol); else if (e.t === 'crash') crashFx(e);
     else if (e.t === 'smash') { G.st.smash++; audio.smash(e.v, 0.16); }
   }
   const sn = traffic.sirenNear; audio.sirenFar(sn && sn.d < 160 ? sn.kind : 0, sn ? clamp(1 - sn.d / 160, 0, 1) ** 2 * 0.16 : 0);
@@ -962,7 +1017,7 @@ function frame(now) {
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     for (const e of car.events) { if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
-    smashCD -= dt; world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt);
+    smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt);
     car.events.length = 0;
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
   }

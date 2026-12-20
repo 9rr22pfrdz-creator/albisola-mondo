@@ -24,7 +24,7 @@ export class Car {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0;
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
-    this.impact = 0; this.events = []; this.assist = true; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
+    this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
   setSpec(spec) {
@@ -58,6 +58,7 @@ export class Car {
 
   // input: thr 0..1, brk 0..1, steer -1..1 (destra positiva), hand 0/1
   update(dt, inp) {
+    const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
     const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
     for (let i = 0; i < n; i++) this.step(h, inp);
   }
@@ -92,7 +93,7 @@ export class Car {
     this.rpm += (engW - this.rpm) * Math.min(1, dt * 25);
     let limiter = false;
     if (this.rpm > S.redline) { limiter = true; this.limiterT += dt; } else this.limiterT = 0;
-    let Te = thr * torque(this.rpm / rk) * this.tq;
+    let Te = thr * torque(this.rpm / rk) * this.tq * this.power;
     if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
     if (this.rpm > S.limiter) Te = 0;
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
@@ -227,7 +228,7 @@ export class Car {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const circles = this.circles;
     const near = this.w.nearColliders(this.x, this.z, this.reach);
-    let hit = 0;
+    let hit = 0, hO = 0, hN = null, hC = null, hR = 0;
     for (const [o, rad] of circles) {
       let cx = this.x + fx * o, cz = this.z + fz * o;
       for (const c of near) {
@@ -242,13 +243,15 @@ export class Car {
           if (c.y0 > this.y + 2.5) continue;                           // albero o palo sul monte sopra una galleria
           const dx = cx - c.c[0], dz = cz - c.c[1], d = Math.hypot(dx, dz), m = rad + c.c[2];
           if (d >= m || d < 1e-4) continue; nx = dx / d; nz = dz / d; pen = m - d;
+          if (c.veh) continue;   // altri veicoli: urti tra corpi rigidi (bodies.js), non muri
           if (c.b) {   // oggetto abbattibile: l'auto è un blocco indistruttibile, lo sbalza via e prosegue
             if (c.b.dead) continue;
+            if (c.b.car) { if (this.onParked) this.onParked(c.b); continue; }   // auto in sosta: diventa un corpo da spingere
             const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw);
             const vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
             this.w.smash(c.b, vx, vz, cx, cz);
             const k = 1 - c.b.mass * Math.min(1.6, 1280 / this.S.m); this.u *= k; this.v *= k;
-            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.b.mass });
+            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.b.mass, o, nx, nz, rad, car: c.b.car });
             continue;
           }
         } else if (c.seg) {
@@ -263,7 +266,7 @@ export class Car {
             const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw), vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
             this.w.smashWall(c, vx, vz);
             const k = c.w.k === 2 || c.w.k === 6 ? 0.985 : 0.95; this.u *= k; this.v *= k;
-            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.w.k === 2 ? 0.01 : c.w.k === 6 ? 0.02 : 0.05 });
+            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.w.k === 2 ? 0.01 : c.w.k === 6 ? 0.02 : 0.05, o, nx: ddx / (d || 1), nz: ddz / (d || 1), rad });
             continue;
           }
           if (d >= rad * 0.6 || d < 1e-4) continue; nx = ddx / d; nz = ddz / d; pen = rad * 0.6 - d;
@@ -286,11 +289,11 @@ export class Car {
             let dyaw = Math.atan2(vx, vz) - this.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
             if (Math.abs(dyaw) < 1.4) this.yaw += dyaw * Math.min(0.6, -vn * 0.08);
           }
-          hit = Math.max(hit, -vn);
+          if (-vn > hit) { hit = -vn; hO = o; hN = [nx, nz]; hC = c; hR = rad; }
         }
       }
     }
-    if (hit > 1.5) this.events.push({ t: 'hit', v: hit });
+    if (hit > 1.5) this.events.push({ t: 'hit', v: hit, o: hO, nx: hN[0], nz: hN[1], rad: hR, c: hC });
   }
 }
 // spinge un cerchio fuori da un poligono (anello piatto [x,z,...]); restituisce [nx,nz,pen] o null

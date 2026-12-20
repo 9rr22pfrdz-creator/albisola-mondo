@@ -706,7 +706,7 @@ export class World {
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), hl = Math.max(0.55, VEHICLES[v].L / 2 - 1.05);
-      c._b = brk(t, 'fly', 0.16, 0.75, 0); t.coll.push({ c: [c[0] + fx * hl, c[1] + fz * hl, 0.95], b: c._b }, { c: [c[0] - fx * hl, c[1] - fz * hl, 0.95], b: c._b });
+      c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push({ c: [c[0] + fx * hl, c[1] + fz * hl, 0.95], b: c._b }, { c: [c[0] - fx * hl, c[1] - fz * hl, 0.95], b: c._b });
     });
     t.cars = [];
     for (const items of byLo.values()) {

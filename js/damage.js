@@ -1,0 +1,285 @@
+// Danni dei veicoli: salute (1000 = nuovo), ammaccature sulla scocca, pezzi che si allentano e poi si staccano
+// (cofano, portiere, baule o portellone, paraurti), vetri incrinati e fari rotti, prestazioni che calano.
+// Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
+// alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
+import * as THREE from 'three';
+import { VEHICLES } from './vehicles.js?v=gt30';
+
+export const HP = { MAX: 1000, SMOKE: 650, DARK: 400, FIRE: 250 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// quanto "regge" un veicolo: i mezzi pesanti incassano di più, le utilitarie leggere meno
+export const robust = (v) => clamp(Math.sqrt(1300 / Math.max(300, v.m || 1300)), 0.38, 1.25);
+
+// ---- dove stanno i pezzi di ogni veicolo (coordinate del modello: z avanti, x di lato, y in alto)
+const HERO_LAYOUT = { F: 2.115, R: -2.105, W: 0.89, y0: 0.18, hb: 1.0, hr: 1.44, eng: [0, 0.92, 1.45],
+  hood: { z0: 0.97, z1: 2.04, y: 0.78 }, doors: [[-0.13, 0.9], [-1.07, -0.13]], dy: [0.3, 1.36], bf: { z: 1.86, y: 0.64 }, br: { z: -1.86, y: 0.64 },
+  hatch: { z: -1.47, y: 0.66, hy: 1.4 } };
+export function layoutOf(i) {
+  const v = VEHICLES[i]; if (v.hero) return HERO_LAYOUT;
+  if (v.layout) return v.layout;
+  const P = v.P, F = P.L / 2, R = -F, W = P.W, hf = P.hh - P.nose * 0.55, tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);
+  const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;
+  const doors = P.bus || P.two ? [] : P.van || P.bed ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
+  const L = { F, R, W, y0: P.y0, hb: P.hb, hr: P.hr, eng: [0, Math.max(P.hh, P.hb) * 0.95, P.dA > 0.5 ? F - Math.min(1.0, P.dA * 0.55) : F - 0.5],
+    hood: P.dA > 0.45 && !P.two ? { z0: F - P.dA + 0.04, z1: F - 0.06, y: P.hh - 0.14 } : null,
+    doors: doors.filter(([a, b]) => b - a > 0.4), dy: [P.y0 + 0.08, P.hr - 0.08],
+    bf: P.two ? null : { z: F - 0.3, y: hf - 0.05 }, br: P.two ? null : { z: R + 0.3, y: Math.min(tt - 0.16, P.y0 + 0.5) },
+    trunk: !P.two && !P.bed && !P.van && P.eD > 0.3 ? { z0: R + 0.08, z1: R + P.eD - 0.03, y: P.yD - 0.12 } : null };
+  return (v.layout = L);
+}
+// a quale pezzo appartiene un triangolo (centro c, normale n): 0 scocca, 1 cofano, 2-5 portiere, 6 paraurti davanti, 7 dietro, 8 baule
+function partOf(L, cx, cy, cz, nx, ny, nz) {
+  if (L.bf && cz > L.bf.z && cy < L.bf.y) return 6;
+  if (L.br && cz < L.br.z && cy < L.br.y) return 7;
+  if (L.hood && cz > L.hood.z0 && cz < L.hood.z1 && cy > L.hood.y && ny > 0.35 && Math.abs(cx) < L.W * 0.93) return 1;
+  if (L.trunk && cz > L.trunk.z0 && cz < L.trunk.z1 && cy > L.trunk.y && ny > 0.3 && Math.abs(cx) < L.W * 0.93) return 8;
+  if (L.hatch && cz < L.hatch.z && cy > L.hatch.y && cy < L.hatch.hy && Math.abs(cx) < L.W * 0.95) return 8;
+  if (Math.abs(cx) > L.W * 0.5 && Math.abs(nx) > 0.3 && cy > L.dy[0] && cy < L.dy[1])
+    for (let k = 0; k < L.doors.length; k++) { const [a, b] = L.doors[k]; if (cz > a + 0.01 && cz < b - 0.01) return 2 + k * 2 + (cx > 0 ? 0 : 1); }
+  return 0;
+}
+const KIND = [null, 'hood', 'door', 'door', 'door', 'door', 'bump', 'bump', 'trunk'];
+
+// divide una mesh (anche con più materiali) in pezzi: restituisce Map id → geometria (posizioni a riposo, nel sistema del gruppo)
+function splitGeo(geo, L) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const pos = g.attributes.position.array, nT = pos.length / 9;
+  const groups = g.groups.length ? g.groups : [{ start: 0, count: nT * 3, materialIndex: 0 }];
+  const mat = new Uint8Array(nT); for (const gr of groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
+  const pid = new Uint8Array(nT), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < nT; t++) {
+    const o = t * 9; a.set(pos[o], pos[o + 1], pos[o + 2]); b.set(pos[o + 3], pos[o + 4], pos[o + 5]); c.set(pos[o + 6], pos[o + 7], pos[o + 8]);
+    const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
+    b.sub(a); c.sub(a); b.cross(c); const l = b.length() || 1;
+    pid[t] = partOf(L, cx, cy, cz, b.x / l, b.y / l, b.z / l);
+  }
+  const out = new Map();
+  for (const id of new Set(pid)) {
+    const tris = []; for (let t = 0; t < nT; t++) if (pid[t] === id) tris.push(t);
+    tris.sort((p, q) => mat[p] - mat[q]);
+    const ng = new THREE.BufferGeometry();
+    for (const name in g.attributes) {
+      const A = g.attributes[name], s = A.itemSize, src = A.array, dst = new src.constructor(tris.length * 3 * s);
+      tris.forEach((t, k) => dst.set(src.subarray(t * 3 * s, t * 3 * s + 3 * s), k * 3 * s));
+      ng.setAttribute(name, new THREE.BufferAttribute(dst, s));
+    }
+    if (geo.groups.length) { let st = 0; while (st < tris.length) { let e = st; while (e < tris.length && mat[tris[e]] === mat[tris[st]]) e++; ng.addGroup(st * 3, (e - st) * 3, mat[tris[st]]); st = e; } }
+    ng.computeBoundingSphere(); out.set(id, ng);
+  }
+  if (g !== geo) g.dispose();
+  return out;
+}
+// cardine di ogni pezzo (dove ruota quando è allentato) e verso di apertura
+function hingeOf(L, id, side) {
+  if (id === 1) return { p: new THREE.Vector3(0, L.hood.y + 0.12, L.hood.z0), ax: 'x', s: -1, max: 1.1 };
+  if (id === 8) return L.hatch ? { p: new THREE.Vector3(0, L.hatch.hy, L.hatch.z), ax: 'x', s: 1, max: 1.2 } : { p: new THREE.Vector3(0, L.trunk.y + 0.1, L.trunk.z1), ax: 'x', s: 1, max: 1.0 };
+  if (id >= 2 && id <= 5) { const [, z1] = L.doors[(id - 2) >> 1], x = id % 2 === 0 ? L.W : -L.W; return { p: new THREE.Vector3(x * 0.98, 0, z1), ax: 'y', s: x > 0 ? -1 : 1, max: 1.25 }; }
+  const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: 0.5 };
+}
+
+const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
+const BURNT = new THREE.MeshLambertMaterial({ color: '#141312' });
+const INNER = new THREE.MeshLambertMaterial({ color: '#0d0d0e', side: THREE.BackSide });
+const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
+const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+
+// stato dei danni di un modello guidabile (M: { group, wheels, veh, ... } come lo crea main.js o il traffico)
+export class Dmg {
+  constructor(M) {
+    this.M = M; this.v = VEHICLES[M.veh]; this.L = layoutOf(M.veh); this.hp = HP.MAX; this.ready = false;
+    this.dents = []; this.parts = []; this.fireT = -1; this.dead = false; this.t = 0; this.lampF = false; this.lampR = false;
+  }
+  // la prima volta che serve: geometrie proprie, pezzi separati sui loro cardini
+  prep() {
+    if (this.ready) return; this.ready = true;
+    const G = this.M.group, L = this.L, wheelSet = new Set(); for (const w of this.M.wheels || []) w.steer.traverse((o) => wheelSet.add(o));
+    G.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.matrixWorld).invert();
+    const meshes = []; G.traverse((o) => { if (o.isMesh && !wheelSet.has(o)) meshes.push(o); });
+    const pivots = new Map(), side = Math.random() < 0.5 ? 1 : -1;
+    const pivot = (id) => { let p = pivots.get(id); if (!p) { const h = hingeOf(L, id, side); p = new THREE.Group(); p.position.copy(h.p); G.add(p); p.updateMatrixWorld(true);
+      pivots.set(id, p); this.parts.push({ id, kind: KIND[id], piv: p, h, st: 0, hp: 0, ang: 0, av: 0, rest: h.p.clone() }); } return p; };
+    this.def = [];   // mesh deformabili: { m, rest (posizioni a riposo), toG (matrice a riposo mesh → gruppo), toM (inversa) }
+    for (const m of meshes) {
+      const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+      const big = m.geometry.attributes.position.count > 600;
+      if (big) {   // scocca: divisa in pezzi
+        const geo = m.geometry.clone(); geo.applyMatrix4(rel);
+        const parts = splitGeo(geo, L); geo.dispose();
+        for (const [id, pg] of parts) {
+          const mm = new THREE.Mesh(pg, m.material); mm.castShadow = m.castShadow;
+          if (id === 0) { G.add(mm); this.body = mm; } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }
+          mm.updateMatrixWorld(true);
+          const toG = new THREE.Matrix4().multiplyMatrices(inv, mm.matrixWorld);
+          this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null });
+        }
+        m.parent.remove(m); if (this.M.ownGeo) m.geometry.dispose();
+      } else {     // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
+        m.geometry = m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
+        const id = partOf(L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0);
+        if (id) pivot(id).attach(m);
+        m.updateMatrixWorld(true);
+        const toG = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+        this.def.push({ m, rest: m.geometry.attributes.position.array.slice(), toG, toM: toG.clone().invert(), small: true, c: c.clone() });
+      }
+    }
+    this.M.ownGeo = true;
+    for (const p of this.parts) { const bb = new THREE.Box3().setFromObject(p.piv), inv2 = new THREE.Matrix4().copy(G.matrixWorld).invert(); p.c = bb.getCenter(new THREE.Vector3()).applyMatrix4(inv2); }
+  }
+  // un colpo: (lx, lz) punto d'urto e (dx, dz) direzione verso l'interno, nel sistema del modello; amount = salute tolta
+  hit(lx, lz, dx, dz, amount, ly) {
+    if (this.dead || amount <= 0) return;
+    this.hp = Math.max(0, this.hp - amount);
+    if (amount < 6) return;
+    this.prep();
+    const L = this.L, depth = Math.min(0.26, 0.012 + amount * 0.00045), R = clamp(0.35 + amount * 0.0012, 0.35, 1.1);
+    const y = ly ?? clamp((L.y0 + L.hb) * 0.55, 0.35, 1.3);
+    this.dent(lx, y, lz, dx, dz, depth, R); this.dents.push([+lx.toFixed(2), +y.toFixed(2), +lz.toFixed(2), +dx.toFixed(2), +dz.toFixed(2), +depth.toFixed(3), +R.toFixed(2)]);
+    if (this.dents.length > 24) this.dents.shift();
+    // pezzi vicini all'urto: prima si allentano, poi si staccano
+    for (const p of this.parts) {
+      if (p.st === 2) continue;
+      const d = Math.hypot(p.c.x - lx, p.c.z - lz) - (p.kind === 'door' ? 0.45 : p.kind === 'bump' ? 0.8 : 0.5);
+      if (d > R + 0.4) continue;
+      p.hp += amount * (d < R ? 1 : 0.5);
+      const [loose, off] = p.kind === 'bump' ? [70, 190] : p.kind === 'door' ? [110, 300] : [90, 260];
+      if (p.hp > off) this.detach(p, dx, dz, amount); else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = 2 + Math.random() * 3; }
+    }
+    if (lz > L.F - 0.8 && amount > 60) this.lampF = true;
+    if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
+  }
+  dent(lx, ly, lz, dx, dz, depth, R) {
+    const P = _v.set(lx, ly, lz), Dg = _w.set(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7;
+    for (const e of this.def) {
+      const a = e.m.geometry.attributes.position, arr = a.array, rest = e.rest; let touched = false;
+      if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
+      const toM = e.toM, toG = e.toG, col = e.m.geometry.attributes.color;
+      for (let i = 0; i < arr.length; i += 3) {
+        const gx = toG.elements[0] * arr[i] + toG.elements[4] * arr[i + 1] + toG.elements[8] * arr[i + 2] + toG.elements[12];
+        const gy = toG.elements[1] * arr[i] + toG.elements[5] * arr[i + 1] + toG.elements[9] * arr[i + 2] + toG.elements[13];
+        const gz = toG.elements[2] * arr[i] + toG.elements[6] * arr[i + 1] + toG.elements[10] * arr[i + 2] + toG.elements[14];
+        const ex = gx - P.x, ey = (gy - P.y) * (R / RY), ez = gz - P.z, d2 = ex * ex + ey * ey + ez * ez; if (d2 >= R2) continue;
+        const f = (1 - d2 / R2) ** 2, n = hash(gx, gy, gz) - 0.5, k = depth * f * (1 + 0.7 * n);
+        // spinta verso l'interno, un po' schiacciata in basso, con grinze; mai oltre 32 cm dalla forma originale
+        let nx = gx + Dg.x * k, ny = gy - k * 0.25 * (0.5 + n), nz = gz + Dg.z * k;
+        const r0x = toG.elements[0] * rest[i] + toG.elements[4] * rest[i + 1] + toG.elements[8] * rest[i + 2] + toG.elements[12], r0y = toG.elements[1] * rest[i] + toG.elements[5] * rest[i + 1] + toG.elements[9] * rest[i + 2] + toG.elements[13], r0z = toG.elements[2] * rest[i] + toG.elements[6] * rest[i + 1] + toG.elements[10] * rest[i + 2] + toG.elements[14];
+        const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > 0.32) { nx = r0x + ox * 0.32 / ol; ny = r0y + oy * 0.32 / ol; nz = r0z + oz * 0.32 / ol; }
+        arr[i] = toM.elements[0] * nx + toM.elements[4] * ny + toM.elements[8] * nz + toM.elements[12];
+        arr[i + 1] = toM.elements[1] * nx + toM.elements[5] * ny + toM.elements[9] * nz + toM.elements[13];
+        arr[i + 2] = toM.elements[2] * nx + toM.elements[6] * ny + toM.elements[10] * nz + toM.elements[14];
+        // vernice graffiata e vetri incrinati
+        if (col && f > 0.25) { const c = col.array, pm = e.m.geometry.attributes.pm ? e.m.geometry.attributes.pm.array[i / 3] : 1;
+          if (pm === 1) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
+          else if (c[i] < 0.03 && c[i + 1] < 0.04 && c[i + 2] < 0.06 && f > 0.4) { c[i] = 0.32 + 0.2 * n; c[i + 1] = 0.35 + 0.2 * n; c[i + 2] = 0.38 + 0.2 * n; }
+          else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; e.m.geometry.attributes.pm.array[i / 3] = 0; e.m.geometry.attributes.pm.needsUpdate = true; } }
+        touched = true;
+      }
+      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
+    }
+  }
+  // normali piatte nei triangoli toccati: la lamiera accartocciata prende la luce a spigoli
+  creases(g, lx, ly, lz, R, toG) {
+    const p = g.attributes.position.array, n = g.attributes.normal.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
+    const L = new THREE.Vector3(lx, ly, lz).applyMatrix4(new THREE.Matrix4().copy(toG).invert()), R2 = (R * 1.05) ** 2;
+    if (!g.index) for (let o = 0; o < p.length; o += 9) {
+      a.set(p[o], p[o + 1], p[o + 2]); if (a.distanceToSquared(L) > R2 * 2.2) continue;
+      b.set(p[o + 3], p[o + 4], p[o + 5]); c.set(p[o + 6], p[o + 7], p[o + 8]); q.subVectors(c, b).cross(a.clone().sub(b)).normalize().negate();
+      if (!Number.isFinite(q.x)) continue; for (let k = 0; k < 3; k++) { n[o + k * 3] = q.x; n[o + k * 3 + 1] = q.y; n[o + k * 3 + 2] = q.z; }
+    }
+    g.attributes.normal.needsUpdate = true;
+  }
+  breakLamp(m) {
+    const name = m.material && m.material.color ? m.material.color.getHexString() : '';
+    if (m.material && (m.material.isMeshBasicMaterial || /fffbe8|f4f8ff|7a0d0d|c77a1c/.test(name))) m.material = BROKEN_LAMP;
+  }
+  detach(p, dx, dz, amount) {
+    if (p.st === 2) return; p.st = 2;
+    (this.off || (this.off = [])).push({ p, dx, dz, k: Math.min(1.6, 0.6 + amount / 300) });
+    if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
+  }
+  // pezzi staccati da questo fotogramma (li prende chi li fa volare)
+  takeOff() { const o = this.off; this.off = null; return o; }
+  // pezzi allentati che sbattono: portiere che si aprono in frenata e con le curve, cofano sollevato dal vento, paraurti penzoloni
+  update(dt, sp, ax, lat) {
+    if (!this.ready) return; this.t += dt;
+    for (const p of this.parts) {
+      if (p.st !== 1) continue;
+      let acc;
+      if (p.kind === 'door') { const sideK = p.id % 2 === 0 ? 1 : -1; acc = -ax * 1.4 + lat * sideK * 1.1 - sp * sp * 0.012 * Math.sign(p.ang + 0.05) * (p.ang > 0.05 ? 1 : 0) - p.av * 2.2; }
+      else if (p.kind === 'hood') { const tgt = Math.min(0.95, 0.12 + sp * 0.03) + Math.sin(this.t * 14) * 0.04 * Math.min(1, sp / 15); acc = (tgt - p.ang) * 40 - p.av * 6; }
+      else if (p.kind === 'trunk') { acc = (0.55 - p.ang) * 25 - ax * 2 - p.av * 4; }
+      else { acc = (0.2 + Math.sin(this.t * 9) * 0.03 * Math.min(1, sp / 10) - p.ang) * 30 - p.av * 5; }
+      p.av += acc * dt; p.ang += p.av * dt;
+      if (p.ang < 0) { p.ang = 0; p.av = Math.abs(p.av) * 0.3; } if (p.ang > p.h.max) { p.ang = p.h.max; p.av = -Math.abs(p.av) * 0.35; }
+      p.piv.rotation[p.h.ax] = p.ang * p.h.s;
+      if (p.kind === 'door' && sp > 22 && p.ang > 0.9) this.detach(p, 0, -1, 120);   // portiera spalancata a tutta velocità: la strappa il vento
+    }
+  }
+  // fiamme e scoppio: tutto annerito, gomme bruciate
+  char() {
+    this.prep(); this.dead = true; this.hp = 0;
+    for (const e of this.def) {
+      const m = e.m, mats = Array.isArray(m.material) ? m.material : [m.material];
+      if (m.geometry.attributes.color && m.geometry.attributes.pm) { const c = m.geometry.attributes.color.array, pm = m.geometry.attributes.pm.array; for (let i = 0; i < c.length; i++) c[i] *= 0.18; for (let i = 0; i < pm.length; i++) if (pm[i] >= 2) pm[i] = 0; m.geometry.attributes.color.needsUpdate = true; m.geometry.attributes.pm.needsUpdate = true; }
+      else m.material = Array.isArray(m.material) ? mats.map(() => BURNT) : BURNT;
+    }
+    if (this.M.mat) this.M.mat.userData.u.uPaint.value.setRGB(0.05, 0.045, 0.04);
+    for (const w of this.M.wheels || []) w.steer.traverse((o) => { if (o.isMesh) o.material = BURNT; });
+    for (const p of this.parts) if (p.st === 1) { p.ang = p.h.max * 0.7; p.piv.rotation[p.h.ax] = p.ang * p.h.s; }
+  }
+  // per il salvataggio e per rifare gli stessi danni alla ripresa
+  state() { return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0 }; }
+  restore(s) {
+    if (!s) return; this.hp = s.hp ?? HP.MAX; if (!s.d || !s.d.length) return;
+    this.prep(); for (const [x, y, z, dx, dz, dep, R] of s.d) this.dent(x, y, z, dx, dz, dep, R); this.dents = s.d.slice();
+    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); } } else p.st = 1; }
+    this.lampF = !!s.lf; this.lampR = !!s.lr;
+  }
+  // quanto spinge ancora il motore
+  power() { return this.hp > HP.FIRE ? 1 : 0.38; }   // il motore va come nuovo fino all'ultimo: solo quando prende fuoco crolla
+  // punto del motore nel mondo (per fumo e fiamme)
+  engineAt(out) { const e = this.L.eng; return out.set(e[0], e[1], e[2]).applyMatrix4(this.M.group.matrixWorld); }
+  dispose() {
+    for (const e of this.def || []) e.m.geometry.dispose();
+  }
+}
+
+// ---- pezzi staccati: volano, rimbalzano, restano a terra un po' e poi spariscono (quando nessuno guarda)
+export class Parts {
+  constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; }
+  // d: Dmg; vel: velocità del veicolo nel mondo
+  launch(d, vx, vz, yaw) {
+    const offs = d.takeOff(); if (!offs) return;
+    const G = d.M.group; G.updateMatrixWorld(true);
+    const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    for (const { p, dx, dz, k } of offs) {
+      const piv = p.piv; piv.updateMatrixWorld(true);
+      const pos = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); piv.matrixWorld.decompose(pos, q, s);
+      piv.parent.remove(piv); piv.position.copy(pos); piv.quaternion.copy(q); this.scene.add(piv);
+      // verso fuori dal lato dell'urto (opposto a d) e un po' all'indietro rispetto alla corsa
+      const ox = -(dx * fz + dz * fx), oz = -(-dx * fx + dz * fz);
+      const vel = new THREE.Vector3(vx * 0.7 + ox * 2.5 * k + (Math.random() - 0.5) * 2, 2 + Math.random() * 3 * k, vz * 0.7 + oz * 2.5 * k + (Math.random() - 0.5) * 2);
+      const w = new THREE.Vector3((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 8);
+      this.list.push({ o: piv, vel, w, t: 0, rest: 0, r: p.kind === 'bump' ? 0.12 : 0.06 });
+      while (this.list.length > 16) { const old = this.list.shift(); this.drop(old); }
+    }
+  }
+  drop(e) { this.scene.remove(e.o); e.o.traverse((m) => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
+  update(dt, cam) {
+    const dq = new THREE.Quaternion(), ax = new THREE.Vector3();
+    this.list = this.list.filter((e) => {
+      e.t += dt;
+      if (e.rest < 1) {
+        e.vel.y -= 9.81 * dt; e.o.position.addScaledVector(e.vel, dt);
+        const wl = e.w.length(); if (wl > 1e-3) e.o.quaternion.premultiply(dq.setFromAxisAngle(ax.copy(e.w).multiplyScalar(1 / wl), wl * dt));
+        const g = this.world.surfaceAt(e.o.position.x, e.o.position.z, e.o.position.y + 0.5) + e.r;
+        if (e.o.position.y < g) { e.o.position.y = g; e.vel.y = Math.abs(e.vel.y) * 0.25; e.vel.x *= 0.5; e.vel.z *= 0.5; e.w.multiplyScalar(0.45);
+          if (e.vel.length() < 0.8) { e.rest += dt * 4; e.w.multiplyScalar(0.2);
+            // si adagia: tende a stare piatto
+            const up = ax.set(0, 1, 0).applyQuaternion(e.o.quaternion); if (Math.abs(up.y) < 0.85) { const tq = new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(0, Math.sign(up.y) || 1, 0)); e.o.quaternion.premultiply(new THREE.Quaternion().slerp(tq, Math.min(1, dt * 6))); } } }
+      }
+      const far = Math.hypot(e.o.position.x - cam.x, e.o.position.z - cam.z) > 120;
+      if (e.t > 90 || (e.t > 25 && far)) { this.drop(e); return false; }
+      return true;
+    });
+  }
+}

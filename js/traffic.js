@@ -3,9 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehHi, trafficVehicle, vehicleColor } from './vehicles.js?v=gt30';
+import { VEHICLES, vehHi, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt30';
 import { carMaterial } from './models.js?v=gt30';
 import { DN, lightMaterial } from './daynight.js?v=gt30';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt30';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -192,7 +193,7 @@ export class Net {
 // ---------------------------------------------------------------------------------------------------------
 export class Traffic {
   constructor(scene, world) {
-    this.world = world; this.scene = scene; this.net = null; this.cars = []; this.events = []; this.obst = [];
+    this.world = world; this.scene = scene; this.net = null; this.cars = []; this.events = []; this.obst = []; this.obst2 = []; this.owned = 0;
     this.shapes = []; this.made = []; this.t = 0; this.dt = 0; this.spawnT = 0; this.nearT = 0; this.near = []; this.nearW = []; this.want = 0; this.nid = 1;
     this.tA = []; this.tN = []; this.bod = []; this.calls = []; this.filled = false; this.sirenNear = null;
     this.P = { active: false, driving: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vz: 0, vx0: 0, vz0: 0, sp: 0, v: 0, L: 4.3, W: 1.8, m: 1300, horn: false, siren: false, walker: null, car: null, offs: [0], r: 0.9 };
@@ -280,7 +281,7 @@ export class Traffic {
       if (!first && this.inView(o.x, o.z, 160)) continue;   // mai sotto gli occhi
       const w = this.world; if (!w.tiles.get(Math.floor((o.x - w.x0) / w.TILE) + '_' + Math.floor((o.z - w.z0) / w.TILE))) continue;
       let busy = false; for (const q of this.cars) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 17) { busy = true; break; } if (busy) continue;
-      for (const q of this.obst) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 14) { busy = true; break; } if (busy) continue;
+      for (const L of [this.obst, this.obst2]) for (const q of L) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 14) { busy = true; break; } if (busy) continue;
       const k = trafficVehicle(Math.random(), A.rank < 7 || A.hw < 3), V = VEHICLES[k]; if (V.big && (A.rank < 6 || A.hw < 2.7)) continue;
       const sh = this.shape(k); if (!sh.free.length) continue;
       const vf = (0.88 + Math.random() * 0.2) * (V.old ? 0.92 : 1) * (V.big ? 0.9 : 1), call = !!V.siren && Math.random() < 0.3;
@@ -288,9 +289,9 @@ export class Traffic {
         acc: V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.6 : 2.0, vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.94 + Math.random() * 0.12, s0: 1.5 + Math.random() * 0.8, call,
         route: [A], s, turn: null, u: 0, v: 0, x: o.x, z: o.z, y: 0, yaw: Math.atan2(o.tx, o.tz), hx: o.tx, hz: o.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
-        who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false,
+        who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
-      c.y = this.world.surfaceAt(o.x, o.z, A.noY ? 1e9 : o.y + 1.2);
+      c.y = this.world.surfaceAt(o.x, o.z, A.noY ? 1e9 : o.y + 1.2); c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
       c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf) * 0.85;
       this.cars.push(c); A.cars.push(c); this.tA.push(A); this.paint(c); return true;
     }
@@ -484,38 +485,81 @@ export class Traffic {
     return true;
   }
 
-  // urto forte col giocatore: l'auto vola via (come quelle in sosta) e il giocatore rallenta un poco
-  hit(c, car) {
-    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), vx = fx * car.u + fz * car.v, vz = fz * car.u - fx * car.v;
-    const sp = Math.max(3, Math.hypot(vx, vz)), dx = vx / sp, dz = vz / sp, rnd = (a) => (Math.random() * 2 - 1) * a;
-    const lat = Math.sign((c.x - car.x) * -dz + (c.z - car.z) * dx) || 1, k = clamp(1300 / c.m, 0.35, 1.2);
-    c.fly = { vel: new THREE.Vector3((dx * sp * 0.4 - dz * lat * (2 + sp * 0.1)) * k + rnd(1), Math.min(13, 5 + sp * 0.2) * k + rnd(1), (dz * sp * 0.4 + dx * lat * (2 + sp * 0.1)) * k + rnd(1)),
-      w: new THREE.Vector3(dx * lat * Math.min(6, 1.5 + sp * 0.15) * k + rnd(1.5), rnd(2), dz * lat * Math.min(6, 1.5 + sp * 0.15) * k + rnd(1.5)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, c.yaw, 0)), t: 0 };
-    const slow = 1 - 0.16 * clamp(c.m / 1300, 0.6, 2.5) * Math.min(1.4, 1300 / (this.P.m || 1300));
-    c.y += 0.2; car.u *= slow; car.v *= slow;
-    this.events.push({ t: 'smash', v: sp, x: c.x, z: c.z });
+  // ---- urti come corpi rigidi (bodies.js): chi viene urtato lascia la sua corsia e scivola finché le gomme lo fermano
+  // un'auto che segue la corsia diventa un corpo libero, con la velocità che aveva
+  freeze(c) {
+    if (c.free || c.fly || c.dead) return;
+    c.vx = c.hx * c.v + (c.pvx || 0); c.vz = c.hz * c.v + (c.pvz || 0); c.w = 0; c.free = true; c.stillT = 0; c.stall = false; c.brk = 1;
+    c.ox = c.oz = c.pvx = c.pvz = 0; c.ovB = null; c.dodge = 0;
   }
-  // contatto col giocatore: sopra i 30 km/h di differenza l'auto vola, sotto viene spinta e resta un attimo ferma
-  contact(c, dt) {
-    const P = this.P, car = P.car; if (Math.abs(P.y - c.y) > 2.5) return;
-    let best = 1e9, nx = 0, nz = 0;
-    for (let e = 0; e < c.offs.length; e++) {
-      const cx = c.x + Math.sin(c.yaw) * c.offs[e], cz = c.z + Math.cos(c.yaw) * c.offs[e];
-      for (let k = 0; k < P.offs.length; k++) { const dx = cx - (P.x + P.hx * P.offs[k]), dz = cz - (P.z + P.hz * P.offs[k]), d = Math.hypot(dx, dz) || 1e-3, sd = d - c.r - P.r; if (sd < best) { best = sd; nx = dx / d; nz = dz / d; } }
-    }
-    // velocità di avvicinamento: conta anche quella di un attimo fa, prima che l'urto fermasse l'auto del giocatore
-    const cl = Math.max((P.vx - c.hx * c.v) * nx + (P.vz - c.hz * c.v) * nz, (P.vx0 - c.hx * c.v) * nx + (P.vz0 - c.hz * c.v) * nz);
-    if (cl > 8.5 && best < Math.max(0.12, cl * dt * 1.4)) { this.hit(c, car); return; }
-    if (best < 0.12 && cl > 0.8) {
-      // la spinta lungo la sua direzione la fa scattare avanti (o la frena), quella di traverso la sposta di lato
-      const k = P.m / (P.m + c.m) * 1.15, pv = Math.min(7, cl * k), al = nx * c.hx + nz * c.hz;
-      c.v = Math.max(0, c.v + pv * al); c.pvx += (nx - c.hx * al) * pv; c.pvz += (nz - c.hz * al) * pv;
-      const pl = Math.hypot(c.pvx, c.pvz); if (pl > 8) { c.pvx *= 8 / pl; c.pvz *= 8 / pl; }
-      c.stun = Math.max(c.stun, 0.9 + cl * 0.2);
-      if (c.bump <= 0) { c.bump = 0.5; this.events.push({ t: 'bump', v: cl, x: c.x, z: c.z }); if (cl > 2 && c.honk <= 0) { this.honk(c); c.honk = 5; } }
-    }
+  freeStep(c, dt) {
+    const sp = slide(c, dt, 1);   // il guidatore inchioda
+    pushOut(c, this.world, null, this.onParked);
+    c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = Math.max(0, c.vx * c.hx + c.vz * c.hz); c.brk = 1;
+    const ty = this.world.surfaceAt(c.x, c.z, c.y + 1.2); c.y += (ty - c.y) * Math.min(1, dt * 12); c.pitch *= Math.exp(-4 * dt);
+    if (sp < 0.25 && Math.abs(c.w) < 0.08) { c.vx = c.vz = c.w = 0; c.stillT += dt; } else c.stillT = 0;
+    if (c.stall || c.burn) { c.idle += dt; return; }
+    if (c.stillT > 1.3) this.resume(c);
   }
-
+  // fermo dopo l'urto: se è ancora più o meno sulla sua corsia e nel suo verso riparte piano e ci rientra;
+  // altrimenti resta lì (ostacolo per gli altri) e sparisce quando nessuno guarda
+  resume(c) {
+    const net = this.net, o = this._o, R = c.route, pos = () => (c.turn ? net.tpos(c.turn, c.u, c.lat, o) : net.pos(R[0], c.s, R[0].lane + c.lat, o));
+    pos();
+    const along = (c.x - o.x) * o.tx + (c.z - o.z) * o.tz;
+    if (c.turn) c.u = clamp(c.u + along, 0, c.turn.len - 0.01); else c.s = clamp(c.s + along, R[0].c0 || 0, R[0].L - R[0].c1 - 0.01);
+    pos();
+    let dy = Math.atan2(o.tx, o.tz) - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const ox = c.x - o.x, oz = c.z - o.z;
+    if (Math.abs(dy) > 0.75 || Math.hypot(ox, oz) > 3.4) { c.stall = true; return false; }
+    c.free = false; c.ox = ox; c.oz = oz; c.v = 0; c.stun = 0.4; c.idle = 0; c.block = 0; c.wait = 0; c.ghost = 1.5;
+    return true;
+  }
+  // l'auto del giocatore contro il traffico
+  collidePlayer(car) {
+    const PB = this._pb = carBody(car, this._pb), P = this.P;
+    let any = false;
+    for (const c of this.cars) {
+      if (c.dead || c.fly || Math.abs(c.y - car.y) > 1.8) continue;
+      const rr = (c.L + PB.L) / 2 + 0.5; if (Math.abs(c.x - PB.x) > rr || Math.abs(c.z - PB.z) > rr) continue;
+      const C = contact(PB, c, car.prev, c.prev); if (!C) continue;
+      any = true; this.freeze(c);
+      separate(PB, c, C);
+      const v0x = c.vx, v0z = c.vz, j = impulse(PB, c, C, 0.12, 0.35);
+      if (j <= 0) continue;
+      const dvC = Math.hypot(c.vx - v0x, c.vz - v0z), dvP = j / PB.m;
+      if (dvC > 1.2 || dvP > 1.2) {
+        c.stun = Math.max(c.stun, 1 + dvC * 0.2);
+        this.events.push({ t: 'crash', c, j, dvP, dvC, px: C.px, pz: C.pz, nx: C.nx, nz: C.nz, x: c.x, z: c.z, v: Math.max(dvP, dvC) });
+        if (c.honk <= 0 && !c.burn) { this.honk(c); c.honk = 5; }
+      }
+    }
+    if (any) carWrite(car, PB);
+    P.x = car.x; P.z = car.z;
+  }
+  // i corpi liberi fra loro, contro le auto in corsia, contro i veicoli lasciati in giro e (a piedi) contro la mia auto ferma
+  collideFree(own) {
+    const L = this.obst.concat(this.obst2);
+    const OB = own ? (this._ob = carBody(own, this._ob)) : null; let hitOwn = false;
+    for (const c of this.cars) {
+      if (!c.free || c.dead) continue;
+      const one = (q, prev, isCar) => {
+        if (q === c || Math.abs(q.y - c.y) > 1.8) return;
+        const rr = (c.L + q.L) / 2 + 0.5; if (Math.abs(c.x - q.x) > rr || Math.abs(c.z - q.z) > rr) return;
+        const C = contact(c, q, c.prev, prev); if (!C) return;
+        if (isCar) this.freeze(q);
+        if (q.vx === undefined) { q.vx = q.vz = q.w = 0; }
+        if (!q.I) q.I = inertia(q.m || 1300, q.L, q.W); if (!q.m) q.m = 1300;
+        separate(c, q, C); const j = impulse(c, q, C, 0.12, 0.35);
+        if (q === OB) hitOwn = true;
+        if (j / Math.min(c.m, q.m) > 1.5) this.events.push({ t: 'bump', v: j / Math.min(c.m, q.m), x: C.px, z: C.pz, c, q });
+      };
+      for (const q of this.cars) if (!q.dead && !q.fly && (q.free ? q.id > c.id : true)) one(q, q.prev, true);
+      for (const q of L) one(q, q.prev, false);
+      if (OB) one(OB, own.prev, false);
+    }
+    if (hitOwn) carWrite(own, OB);
+  }
   // ---- un passo di un'auto
   step(c, dt) {
     const net = this.net, P = this.P, o = this._o, R = c.route;
@@ -676,7 +720,7 @@ export class Traffic {
     if (c.turn) net.tpos(c.turn, c.u, c.lat, o); else net.pos(R[0], c.s, R[0].lane + c.lat, o);
     c.hx = o.tx; c.hz = o.tz; const px = c.x, pz = c.z; c.x = o.x + c.ox; c.z = o.z + c.oz;
     let dy = Math.atan2(o.tx, o.tz) - clamp(c.latV * 0.9 / Math.max(c.v, 2.5), -0.45, 0.45) - c.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    c.yaw += dy * Math.min(1, dt * 7);
+    c.yaw += dy * Math.min(1, dt * Math.min(7, 1.2 + c.v * 1.5));
     const w = this.world, A = c.turn ? c.turn.B : R[0], y0 = c.y;
     const loaded = w.tiles.get(Math.floor((c.x - w.x0) / w.TILE) + '_' + Math.floor((c.z - w.z0) / w.TILE));
     const ty = loaded ? w.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 1.2) : A.noY ? c.y : o.y;
@@ -708,7 +752,7 @@ export class Traffic {
     const bod = this.bod; bod.length = 0; this.calls.length = 0;
     for (const c of this.cars) {
       if (c.dead || c.fly) continue;
-      if (c.turn) { c.turn.n.inside.push(c); this.tN.push(c.turn.n); } else { c.route[0].cars.push(c); this.tA.push(c.route[0]); }
+      if (!c.free) { if (c.turn) { c.turn.n.inside.push(c); this.tN.push(c.turn.n); } else { c.route[0].cars.push(c); this.tA.push(c.route[0]); } }
       bod.push(c); if (c.call) this.calls.push(c);
     }
     // corpi che non sono traffico: il giocatore (in auto o a piedi), la sua auto ferma, i veicoli lasciati in giro
@@ -716,8 +760,9 @@ export class Traffic {
       bod.push(P);
       if (walker) { const b = this._pc || (this._pc = { v: 0, stat: true }); b.x = car.x; b.y = car.y; b.z = car.z; b.hx = fx; b.hz = fz; b.L = (X && X.L) || 4.3; b.W = (X && X.W) || 1.8; b.r = b.W / 2; b.offs = car.circles.map((q) => q[0]); bod.push(b); }
     }
-    for (const q of this.obst) {
-      let b = q._tb; if (!b) { const e = q.L / 2 - q.W / 2; b = q._tb = { x: q.x, y: q.y, z: q.z, hx: Math.sin(q.yaw), hz: Math.cos(q.yaw), v: 0, L: q.L, W: q.W, r: q.W / 2, offs: [e, 0, -e], stat: true }; }
+    for (const q of this.obst.concat(this.obst2)) {
+      let b = q._tb; if (!b) { const e = q.L / 2 - q.W / 2; b = q._tb = { v: 0, L: q.L, W: q.W, r: q.W / 2, offs: [e, 0, -e], stat: true }; }
+      b.x = q.x; b.y = q.y; b.z = q.z; b.hx = Math.sin(q.yaw); b.hz = Math.cos(q.yaw);   // può essere stato spinto
       bod.push(b);
     }
 
@@ -735,25 +780,30 @@ export class Traffic {
 
     for (const c of this.cars) {
       if (c.dead) continue;
+      const pv = c.prev || (c.prev = {}); pv.x = c.x; pv.z = c.z; pv.yaw = c.yaw;
       if (c.fly) {   // in volo dopo l'urto
         const F = c.fly; F.t += dt; F.vel.y -= 9.8 * dt;
         c.x += F.vel.x * dt; c.y += F.vel.y * dt; c.z += F.vel.z * dt;
         const g = this.world.surfaceAt(c.x, c.z, c.y + 1);
         if (c.y < g) { c.y = g; if (F.vel.y < -2) F.vel.y *= -0.3; else F.vel.y = 0; F.vel.x *= 0.55; F.vel.z *= 0.55; F.w.multiplyScalar(0.5); }
         const ang = F.w.length(); if (ang > 1e-3) { this._q.setFromAxisAngle(this._p.copy(F.w).divideScalar(ang), ang * dt); F.q.premultiply(this._q); }
-        if (F.t > 9) c.dead = true;
+        if (!F.still && c.y <= g + 0.01 && F.vel.lengthSq() < 0.5 && F.t > 0.6) { F.still = true; F.w.set(0, 0, 0); F.vel.set(0, 0, 0); this._p.set(0, 1, 0).applyQuaternion(F.q); c.flip = this._p.y < 0.35; }   // ferma: se è sottosopra prende fuoco
+        if (!c.burn && !c.keep && ((F.t > 9 && !this.inView(c.x, c.z, 140)) || F.t > 40)) c.dead = true;
         continue;
       }
       const d0 = Math.hypot(c.x - P.x, c.z - P.z);
       if (d0 > R_DROP) { c.dead = true; continue; }
       if ((c.idle > 25 && d0 > 35 && !this.inView(c.x, c.z, 200)) || (c.idle > 90 && !this.inView(c.x, c.z, 90))) { c.dead = true; continue; }   // rimasta bloccata: sparisce quando nessuno guarda
+      if (c.free) { this.freeStep(c, dt); continue; }
       this.step(c, dt);
-      if (!c.dead && P.driving && d0 < 14 + P.sp * 0.3) this.contact(c, dt);
     }
+    // urti fra veicoli: corpi rigidi
+    if (P.driving) this.collidePlayer(car); else if (P.active) this._own = car; else this._own = null;
+    this.collideFree(P.driving ? null : this._own);
 
     this.pvx1 = P.driving ? P.vx : 0; this.pvz1 = P.driving ? P.vz : 0;
     // pulizia
-    let dead = false; for (const c of this.cars) if (c.dead) { this.shapes[c.k].free.push(c.slot); dead = true; }
+    let dead = false; for (const c of this.cars) if (c.dead) { this.shapes[c.k].free.push(c.slot); dead = true; if (c.own && !c.keepOwn) this.unpromote(c); }
     if (dead) this.cars = this.cars.filter((c) => !c.dead);
     // ingombri solidi per l'auto del giocatore: le auto vicine
     const dyn = this.world.dynT; let nd = 0;
@@ -775,6 +825,12 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch, c.yaw, 0); this._q.setFromEuler(this._e); }
       this._m.compose(this._p.set(c.x, c.y, c.z), this._q, this._s);
+      if (c.own) {   // ammaccata: ha il suo modello, l'istanza resta vuota
+        const G = c.own.group; G.position.copy(this._p); G.quaternion.copy(this._q); c.wr = (c.wr || 0) + (c.fly ? 0 : c.v) / 0.33 * this.dt;
+        for (const w of c.own.wheels) { w.spin.rotation.x = c.wr; if (w.front) w.steer.rotation.y = 0; }
+        const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; u.z = c.call && lit ? (this.t * 2.2) % 1 + 0.001 : 0;
+        this._m.makeScale(0, 0, 0);
+      }
       for (const m of this.shapes[c.k].meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); m.lamp.array[c.slot] = (c.fly ? 0 : c.brk) + (c.call && !c.fly ? 2 : 0); }
       if (night > 0.01 && !c.fly && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
@@ -785,6 +841,19 @@ export class Traffic {
     }
   }
 
+  // un'auto ammaccata prende il suo modello (le istanze sono tutte uguali); al massimo 10 alla volta
+  promote(c, force = false) {
+    if (c.own || (this.owned >= 10 && !force)) return c.own;
+    const D = driveModel(c.k, c.col); D.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(D.group); c.own = D; this.owned++; return D;
+  }
+  unpromote(c) { const D = c.own; if (!D) return; this.scene.remove(D.group); D.mat.dispose(); if (D.dmg) D.dmg.dispose(); c.own = null; this.owned--; }
+  // spinta da un'esplosione o da un urto: l'auto vola e gira
+  launch(c, vx, vy, vz, spin = 2) {
+    const rnd = (a) => (Math.random() * 2 - 1) * a;
+    if (c.fly) { c.fly.vel.set(c.fly.vel.x + vx, Math.max(c.fly.vel.y, 0) + vy, c.fly.vel.z + vz); c.fly.w.set(rnd(spin), rnd(spin * 0.6), rnd(spin)); c.fly.still = false; c.fly.t = 0; return; }
+    c.fly = { vel: new THREE.Vector3(vx, vy, vz), w: new THREE.Vector3(rnd(spin), rnd(spin * 0.6), rnd(spin)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-c.pitch, c.yaw, 0, 'YXZ')), t: 0 };
+    c.y += 0.15;
+  }
   makeBeams() {
     const g = new THREE.PlaneGeometry(8, 15).rotateX(-Math.PI / 2).translate(0, 0.06, 8.3); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
     const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return m;
