@@ -1,9 +1,9 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt41';
-import { CAR_SPEC } from './car.js?v=gt41';
-import { bikeModelGeo, bikeWheelGeo } from './bikes.js?v=gt41';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt42';
+import { CAR_SPEC } from './car.js?v=gt42';
+import { bikeModelGeo, bikeWheelGeo } from './bikes.js?v=gt42';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -97,8 +97,8 @@ for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.
 // prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
 export function specOf(i) {
   const v = VEHICLES[i]; if (v.spec) return v.spec;
-  if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W });
-  if (v.two) return (v.spec = bikeSpec(v));
+  if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H });
+  if (v.two) return (v.spec = { ...bikeSpec(v), H: v.H + 0.35 });   // con chi guida sopra
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
   return (v.spec = {
     ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.84 * (v.big ? 1.25 : 1), a, b, h: v.h || 0.5, r: P.wr + 0.02,
@@ -106,7 +106,7 @@ export function specOf(i) {
     redline: v.old ? 6000 : v.big ? 4200 : v.tq > 1.3 ? 7600 : 6600, limiter: v.old ? 6200 : v.big ? 4400 : v.tq > 1.3 ? 7800 : 6800,
     brake: 15500 * br * Math.max(0.75, v.m / 1280), hand: 8000 * Math.max(0.75, v.m / 1280), mu: v.mu, tq: v.tq * (v.big ? 1.1 : 1),
     drag: 0.5 * (P.W * 2 * P.hr) / (1.86 * 1.42) * (v.s === 'sport' || v.s === 'super' ? 0.82 : P.van || P.cargo ? 1.25 : 1), roll: 190 * v.m / 1280,
-    shiftTime: v.old ? 0.3 : v.big ? 0.4 : v.tq > 1.3 ? 0.09 : 0.18, L: v.L, W: v.W,
+    shiftTime: v.old ? 0.3 : v.big ? 0.4 : v.tq > 1.3 ? 0.09 : 0.18, L: v.L, W: v.W, H: v.H,
   });
 }
 

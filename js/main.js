@@ -1,24 +1,26 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt41';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt41';
-import { CarAudio } from './audio.js?v=gt41';
-import { playerCar, setCarLevel } from './models.js?v=gt41';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt41';
-import { Traffic } from './traffic.js?v=gt41';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt41';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt41';
-import { FX } from './fx.js?v=gt41';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt41';
-import { Walker, makeHero } from './foot.js?v=gt41';
-import { Crowd } from './peds.js?v=gt41';
-import { Pickups } from './pickups.js?v=gt41';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt41';
-import { Explosives } from './explosives.js?v=gt41';
-import { loadSignFonts } from './signs.js?v=gt41';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt41';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt42';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt42';
+import { CarAudio } from './audio.js?v=gt42';
+import { playerCar, setCarLevel } from './models.js?v=gt42';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt42';
+import { Traffic } from './traffic.js?v=gt42';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt42';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt42';
+import { FX } from './fx.js?v=gt42';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt42';
+import { Walker, makeHero } from './foot.js?v=gt42';
+import { Crowd } from './peds.js?v=gt42';
+import { Pickups } from './pickups.js?v=gt42';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt42';
+import { Explosives } from './explosives.js?v=gt42';
+import { loadSignFonts } from './signs.js?v=gt42';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt42';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt42';
+import { garLocal, WT as GWT } from './garages.js?v=gt42';
 
-const V = 'gt41';
+const V = 'gt42';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -38,6 +40,8 @@ status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
 // nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
 const ZONES = await fetch('data/zones.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+// officine col portone aperto (tools/garages.mjs): [x, z, 0 officina / 1 gommista, nome] per le icone delle mappe
+const GARS = await fetch('data/garages.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
 { const ok = (p) => Array.isArray(p) && p.length >= 3 && p.every(Number.isFinite) && p[0] > meta.x0 + 50 && p[0] < meta.x0 + meta.ntx * meta.tile - 50 && p[1] > meta.z0 + 50 && p[1] < meta.z0 + meta.ntz * meta.tile - 50;
@@ -176,18 +180,29 @@ if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina
   if (G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150) car.place(G.car[0], G.car[1], G.car[2]);
   else { const r = world.nearestRoad(sp.x, sp.z, 250); if (r) car.place(r.x, r.z, r.a); }
 }
-let HEROCAR = playerCar('#0b0c0f', renderer);
+// la Maestrale GT: il suo colore (si può riverniciare in officina) resta nel salvataggio
+const hexStr = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+if (!Number.isFinite(G.heroC)) G.heroC = 0x0b0c0f;
+if (!Array.isArray(G.garage)) G.garage = [];
+let HEROCAR = playerCar(hexStr(G.heroC), renderer); HEROCAR.color = G.heroC;
 HEROCAR.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+// una Maestrale nuova (dopo uno scoppio, o riverniciata): quella vecchia resta a chi la tiene (relitto) o va buttata
+function newHeroCar(c = G.heroC) {
+  const old = HEROCAR; HEROCAR = playerCar(hexStr(c), renderer); HEROCAR.color = c;
+  HEROCAR.group.traverse((o) => { if (o.isMesh) o.castShadow = true; const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
+  return old;
+}
 // modello guidabile di un veicolo del catalogo: la Maestrale ha il suo, gli altri nascono dalla loro forma
 function vehModel(veh, color) {
   const v = VEHICLES[veh];
-  if (v.hero) return { group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color, eye: [0.6, 1.32], siren: () => {},
+  if (v.hero) return { group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color: HEROCAR.color, eye: [0.6, 1.32], siren: () => {},
     lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : HEROCAR.lights.on > 0.5 ? '#c01414' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); },
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = driveModel(veh, color);
   return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, two: !!v.two, eye: v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 let NOW = vehModel(VSTART.veh, VSTART.color); scene.add(NOW.group);
+if (G.veh && G.veh[2] && G.garage.some((e) => e.id === G.veh[2])) NOW.reg = G.veh[2];   // registrato a mio nome (officine)
 if (G.vd && G.vd.hp > HP.FIRE) { NOW.group.position.set(car.x, car.y, car.z); NOW.group.rotation.set(0, car.yaw, 0); dmgOf(NOW).restore(G.vd); }
 const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, vx, vz, w): si possono spingere
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
@@ -198,7 +213,7 @@ function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne 
     coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
 function dropLeft(o, keepModel = false) {
-  const i = LEFT.indexOf(o); if (i >= 0) LEFT.splice(i, 1); world.dyn = world.dyn.filter((c) => !o.coll.includes(c));
+  regSync(o.M); const i = LEFT.indexOf(o); if (i >= 0) LEFT.splice(i, 1); world.dyn = world.dyn.filter((c) => !o.coll.includes(c));
   if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); o.M.mat.dispose(); }
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
@@ -395,7 +410,8 @@ function explodeVehicle(b) {
   if (b.o) { b.o.wreck = true; b.o.mine = false; b.o.vx += (Math.random() - 0.5) * 2; b.o.vz += (Math.random() - 0.5) * 2; b.o.w += (Math.random() - 0.5); }
   if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; }
   // la Maestrale bruciata resta un relitto: dal menu ne arriva una nuova (un modello nuovo, non quello bruciato)
-  if (VEHICLES[b.M.veh].hero) { HEROCAR = playerCar('#0b0c0f', renderer); HEROCAR.group.traverse((o) => { if (o.isMesh) o.castShadow = true; const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); }); }
+  if (VEHICLES[b.M.veh].hero) newHeroCar();
+  regSync(b.M);   // un veicolo registrato che scoppia: dal garage ne arriva uno nuovo
   explodeAt(x, y, z, b);
   if (b.me && ST.mode === 'car') { ejectHero(); die('boom'); }   // chi è dentro un veicolo che scoppia non si salva
 }
@@ -489,24 +505,181 @@ function boardVehicle(t) {
     if (c.dmg && c.dmg.dents.length) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
   NOW = M; car.setSpec(specOf(M.veh)); car.place(x, z, yaw); car.y = y;
 }
-// la Maestrale GT è sempre tua: dal menu la si fa portare sulla strada più vicina
-function recallHero() {
+// i veicoli tuoi (la Maestrale GT e quelli registrati in officina): dal menu li si fa portare sulla strada più vicina.
+// id 'mae' è la Maestrale, un numero un veicolo del garage; uno bruciato o perso torna nuovo (col suo colore)
+function recallVeh(id = 'mae') {
+  const mae = id === 'mae', E = mae ? null : G.garage.find((e) => e.id === id); if (!mae && !E) return;
+  const isIt = (M) => (mae ? !!VEHICLES[M.veh].hero : M.reg === id), name = mae ? 'La Maestrale GT' : VEHICLES[VEH[E.k]].n;
   const onFoot = ST.mode === 'foot', px = onFoot ? hero.x : car.x, pz = onFoot ? hero.z : car.z, a0 = onFoot ? hero.a : car.yaw;
-  if (!onFoot && VEHICLES[NOW.veh].hero) { flash('Ci sei già sopra'); return; }
+  if (!onFoot && isIt(NOW) && !NOW.dead) { flash('Ci sei già sopra'); return; }
   // un punto della strada vicino e libero da altri veicoli: provo più avanti, poi dietro
-  const busy = (x, z) => (!VEHICLES[NOW.veh].hero && Math.hypot(x - car.x, z - car.z) < 6) || LEFT.some((o) => !VEHICLES[o.M.veh].hero && Math.hypot(x - o.x, z - o.z) < 6) || traffic.cars.some((c) => !c.dead && Math.hypot(x - c.x, z - c.z) < 7);
+  const busy = (x, z) => (!isIt(NOW) && Math.hypot(x - car.x, z - car.z) < 6) || LEFT.some((o) => !isIt(o.M) && Math.hypot(x - o.x, z - o.z) < 6) || traffic.cars.some((c) => !c.dead && Math.hypot(x - c.x, z - c.z) < 7);
   let r = null;
   for (const q of [onFoot ? 3 : 10, 16, -8, 24, -16, 34]) { const rr = world.nearestRoad(px + Math.sin(a0) * q, pz + Math.cos(a0) * q, 250); if (rr && !busy(rr.x, rr.z)) { r = rr; break; } r = r || rr; }
   if (!r) { flash('Nessuna strada qui vicino'); return; }
   const off = Math.max(0, r.hw - 1.3), x = r.x - Math.cos(r.a) * off, z = r.z + Math.sin(r.a) * off, y = world.surfaceAt(x, z, (onFoot ? hero.y : car.y) + 1.5);
-  if (NOW.dead) { leaveBehind(); NOW = vehModel(VEH.maestrale, 0x0b0c0f); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x, z, r.a); car.y = y; }
-  else if (VEHICLES[NOW.veh].hero) { car.place(x, z, r.a); car.y = y; }
+  const fresh = () => { const M = mae ? vehModel(VEH.maestrale, G.heroC) : vehModel(VEH[E.k], E.c); if (!mae) { M.reg = id; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); } return M; };
+  if (NOW.dead) { leaveBehind(); NOW = fresh(); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x, z, r.a); car.y = y; }
+  else if (isIt(NOW)) { car.place(x, z, r.a); car.y = y; }
   else {
-    const old = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); let M = old ? old.M : null; if (old) dropLeft(old, true);
-    if (!M) { M = vehModel(VEH.maestrale, 0x0b0c0f); scene.add(M.group); }
-    const o = parkAt(M, x, y, z, r.a); world.dyn.push(...o.coll); LEFT.push(o);
+    const old = LEFT.find((q) => isIt(q.M) && !q.wreck); let M = old ? old.M : null; if (old) dropLeft(old, true);
+    if (!M) { M = fresh(); scene.add(M.group); if (E && E.vd) { M.group.position.set(x, y, z); M.group.rotation.set(0, r.a, 0); dmgOf(M).restore(E.vd); } }
+    const o = parkAt(M, x, y, z, r.a); world.dyn.push(...o.coll); LEFT.push(o); o.call = performance.now() + 120000;   // per due minuti è segnato sulla minimappa
   }
-  toggleMenu(false); flash('La Maestrale GT ti aspetta qui');
+  toggleMenu(false); flash(name + ' ti aspetta qui');
+}
+function recallHero() { recallVeh('mae'); }
+// un veicolo registrato: colore e ammaccature restano scritti nel garage (uno bruciato torna nuovo)
+function regSync(M) {
+  if (!M || !M.reg) return; const e = G.garage.find((q) => q.id === M.reg); if (!e) { M.reg = 0; return; }
+  e.c = M.color; e.vd = M.dead ? null : M.dmg ? M.dmg.state() : null;
+}
+// il garage nel menu di pausa: la Maestrale e i veicoli registrati, ognuno da farsi portare (o da togliere)
+function garFill() {
+  const el = $('#garList'); el.textContent = '';
+  const row = (name, col, sub, call, del) => {
+    const r = document.createElement('div'); r.className = 'row gar';
+    const a = document.createElement('span'); const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = hexStr(col); a.append(sw, document.createTextNode(name)); if (sub) { const sm = document.createElement('small'); sm.textContent = sub; a.appendChild(sm); }
+    const bt = document.createElement('span'); const b1 = document.createElement('button'); b1.textContent = 'Fatti portare'; b1.addEventListener('click', call); bt.appendChild(b1);
+    if (del) { const b2 = document.createElement('button'); b2.textContent = '✕'; b2.title = 'Togli dal garage'; b2.addEventListener('click', () => { if (b2.dataset.sure) { del(); garFill(); } else { b2.dataset.sure = 1; b2.textContent = 'Togli?'; } }); bt.appendChild(b2); }
+    r.append(a, bt); el.appendChild(r);
+  };
+  row('Maestrale GT', G.heroC, '', () => recallVeh('mae'));
+  for (const e of G.garage) { const v = VEHICLES[VEH[e.k]]; if (!v) continue; row(v.n, e.c, v.d, () => recallVeh(e.id), () => { G.garage = G.garage.filter((q) => q !== e); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === e.id) M.reg = 0; writeSave(); }); }
+  const p = document.createElement('p'); p.textContent = G.garage.length ? `Veicoli registrati: ${G.garage.length} su ${GAR_MAX}. Si registrano nelle officine (la chiave inglese sulla mappa).` : 'Nelle officine (la chiave inglese sulla mappa) puoi registrare a tuo nome il veicolo che guidi: poi lo trovi qui.';
+  el.appendChild(p);
+}
+// ---------------- officine (gt42): si entra col veicolo fino al ponte sollevatore e si sceglie il servizio
+const GAR_MAX = 6, PAINT = [0x0b0c0f, 0xf2f2ee, 0xb3b6ba, 0x4b5056, 0xc41616, 0x7a1222, 0x1d4fa3, 0x8fc6e8, 0x1e6b3a, 0xe8b818, 0xe0661c, 0x5a2a6e];
+const MECH = new Mechanic(scene), SV = { g: null, near: null, nearT: 0, st: '', armed: true, t: 0, job: null, sel: 0, pal: -1, items: [], snap: false };
+const _svP = new THREE.Vector3(), _svL = new THREE.Vector3(), _gn = [];
+function repairPrice() {   // a misura del danno: salute persa, ammaccature, pezzi allentati o persi, fari rotti, fuoco
+  const D = NOW.dmg; if (!D) return 0;
+  const parts = D.parts.filter((p) => p.st).length, lamps = D.lampF || D.lampR;
+  if (D.hp >= HP.MAX - 1 && !D.dents.length && !parts && !lamps && D.fireT < 0) return 0;
+  return Math.min(250, Math.round((15 + (HP.MAX - D.hp) * 0.15 + D.dents.length * 2 + parts * 8 + (lamps ? 10 : 0) + (D.fireT >= 0 ? 40 : 0)) / 5) * 5);
+}
+const regPrice = () => { const v = VEHICLES[NOW.veh]; return v.two ? 60 : v.big ? 200 : 120; };
+function svItems() {
+  const v = VEHICLES[NOW.veh], rp = repairPrice(), full = G.garage.length >= GAR_MAX;
+  return [
+    { id: 'repair', t: 'Ripara', p: rp, sub: rp ? 'Carrozzeria, motore e fari come nuovi' : 'Niente da riparare', off: !rp },
+    { id: 'paint', t: 'Rivernicia', p: 40, sub: 'Scegli il colore' },
+    { id: 'reg', t: 'Registra a tuo nome', p: v.hero || NOW.reg ? 0 : regPrice(), sub: v.hero ? 'La Maestrale GT è già tua' : NOW.reg ? 'È già nel tuo garage' : full ? `Garage pieno (${GAR_MAX}): togline uno dal menu` : 'Resta tua: la fai portare dal menu, Il tuo garage', off: !!(v.hero || NOW.reg || full) },
+    { id: 'exit', t: 'Esci', p: 0, sub: 'Riprendi la guida' },
+  ];
+}
+function svRender() {
+  SV.items = svItems(); $('#svName').textContent = SV.g.name; $('#svMoney').textContent = fmtMoney(G.money);
+  const L = $('#svList'); L.textContent = '';
+  SV.items.forEach((it, i) => {
+    const b = document.createElement('button'); b.className = 'svI' + (i === SV.sel && SV.pal < 0 ? ' sel' : ''); b.disabled = !!it.off;
+    const a = document.createElement('span'); a.textContent = it.t; const sm = document.createElement('small'); sm.textContent = it.sub; a.appendChild(sm);
+    const pr = document.createElement('b'); pr.textContent = it.p ? it.p + ' €' : ''; b.append(a, pr);
+    b.addEventListener('click', (e) => { e.preventDefault(); SV.sel = i; svPick(i); }); L.appendChild(b);
+  });
+  const P = $('#svPal'); P.classList.toggle('hide', SV.pal < 0); P.textContent = '';
+  if (SV.pal >= 0) PAINT.forEach((c, k) => { const b = document.createElement('button'); b.style.background = hexStr(c); b.className = k === SV.pal ? 'sel' : ''; b.title = 'Rivernicia'; b.addEventListener('click', (e) => { e.preventDefault(); SV.pal = k; svPaint(k); }); P.appendChild(b); });
+  $('#svHint').textContent = isTouch ? '' : SV.pal >= 0 ? '←→ scegli il colore · Invio vernicia · Esc indietro' : '↑↓ scegli · Invio conferma · Esc esci';
+}
+function svOpen(g) {
+  SV.g = g; SV.st = 'menu'; SV.pal = -1; SV.snap = true; SV.items = svItems(); SV.sel = SV.items.findIndex((it) => !it.off);
+  // il veicolo va dritto sul ponte col muso verso il fondo (lo stacco della camera nasconde lo spostamento)
+  const p = roomToWorld(g, 0, 0, Math.max(roomPlan(g).zc, GWT + 0.4 + VEHICLES[NOW.veh].L / 2), _svP);
+  car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
+  document.body.classList.add('svc'); $('#svc').classList.remove('hide'); $('#svPanel').classList.remove('hide'); svRender();
+  help.tip('officina2', 'Qui puoi riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, Il tuo garage, come la Maestrale.', 9);
+}
+function svClose() {
+  SV.st = ''; SV.armed = false; SV.pal = -1; SV.job = null;
+  document.body.classList.remove('svc'); $('#svc').classList.add('hide'); $('#svFade').classList.remove('on');
+}
+function svPick(i) {
+  const it = SV.items[i]; if (!it || it.off || SV.st !== 'menu') return;
+  if (it.id === 'exit') { svClose(); return; }
+  if (it.id === 'paint') { SV.pal = Math.max(0, PAINT.indexOf(NOW.color)); svRender(); return; }
+  if (G.money < it.p) { flash('Non hai abbastanza soldi (' + it.p + ' €)'); return; }
+  svWork(it.id, it.p);
+}
+function svPaint(k) {
+  if (SV.st !== 'menu') return;
+  if (PAINT[k] === NOW.color) { flash('È già di questo colore'); return; }
+  if (G.money < 40) { flash('Non hai abbastanza soldi (40 €)'); return; }
+  svWork('paint', 40, PAINT[k]);
+}
+function svWork(id, price, arg) {
+  SV.st = 'work'; SV.t = 0; SV.job = { id, price, arg, done: false, ding: 0 }; $('#svPanel').classList.add('hide'); $('#svFade').classList.add('on');
+}
+// rifà il modello del veicolo che guido (nuovo di fabbrica, o solo di un altro colore con le stesse ammaccature)
+function rebuildNow(color, keep) {
+  const old = NOW, st = keep && old.dmg ? old.dmg.state() : null, v = VEHICLES[old.veh];
+  scene.remove(old.group);
+  if (v.hero) {
+    G.heroC = color; const oh = newHeroCar(color), mats = new Set();
+    oh.group.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
+    for (let i = ENVM.length - 1; i >= 0; i--) if (mats.has(ENVM[i][0])) ENVM.splice(i, 1);
+  } else { if (old.mat) old.mat.dispose(); if (old.dmg) old.dmg.dispose(); }
+  const M = vehModel(old.veh, color); M.reg = old.reg; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
+  M.group.position.set(car.x, car.y + 0.02, car.z); M.group.rotation.set(0, car.yaw, 0); M.group.updateMatrixWorld(true);
+  if (st) dmgOf(M).restore(st);
+  NOW = M; regSync(M);
+}
+function svDo(job) {
+  const v = VEHICLES[NOW.veh];
+  if (job.id === 'repair') { rebuildNow(NOW.color, false); addMoney(-job.price, 'riparazione'); G.st.repairs = (G.st.repairs || 0) + 1; }
+  else if (job.id === 'paint') { rebuildNow(job.arg, true); addMoney(-job.price, 'verniciatura'); SV.pal = -1; }
+  else if (job.id === 'reg') {
+    G.garN = (G.garN || 0) + 1; const e = { id: G.garN, k: v.k, c: NOW.color, vd: null }; G.garage.push(e); NOW.reg = e.id; regSync(NOW);
+    addMoney(-job.price, 'registrazione'); help.tip('garage', 'Registrato! Dal menu (☰ o Esc), Il tuo garage, te lo fai portare dove sei, come la Maestrale.', 9);
+  }
+  writeSave();
+}
+function updateService(dt) {
+  const inCar = ST.mode === 'car' && !NOW.dead && !LIFE.dead && ST.started;
+  // il meccanico sta nell'officina più vicina (entro 70 m)
+  if ((SV.nearT -= dt) <= 0) {
+    SV.nearT = 0.5; const px = inCar ? car.x : hero.x, pz = inCar ? car.z : hero.z; let bd = 70; SV.near = null;
+    for (const g of world.garagesNear(px, pz, 70, _gn)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; SV.near = g; } }
+    if (SV.near && bd < 35 && ST.started) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per riparare, riverniciare o registrarlo a tuo nome.', 10);
+  }
+  MECH.update(dt, SV.st ? SV.g : SV.near, SV.st === 'work');
+  const at = inCar ? world.garageAt(car.x, car.z, car.y) : null;
+  if (!at) { SV.armed = true; if (SV.st) svClose(); return; }
+  if (SV.st) {
+    car.u = car.v = car.r = 0;
+    if (SV.st === 'work') {
+      const J = SV.job; SV.t += dt;
+      if (SV.t > 0.35 + J.ding * 0.3 && J.ding < 3) { J.ding++; audio.thud(0.9 + Math.random() * 0.6); }
+      if (!J.done && SV.t > 0.95) { J.done = true; svDo(J); }
+      if (SV.t > 1.15) $('#svFade').classList.remove('on');
+      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; $('#svPanel').classList.remove('hide'); SV.items = svItems(); if (SV.items[SV.sel] && SV.items[SV.sel].off) SV.sel = SV.items.findIndex((it) => !it.off); svRender(); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : 'Ora è tua: la trovi in Il tuo garage'); }
+    }
+    return;
+  }
+  if (!SV.armed || car.speed > 1.0) return;
+  // ci sta? e ci sta tutto, oltre il portone?
+  const v = VEHICLES[NOW.veh], g = at.g;
+  if (v.L > g.RD - GWT - 0.4 || car.H > g.yTop - g.fl) { SV.armed = false; flash('Troppo grande per questa officina'); return; }
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), rx = fz, rz = -fx;
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const p = garLocal(g, car.x + fx * a * v.L / 2 + rx * b * v.W / 2, car.z + fz * a * v.L / 2 + rz * b * v.W / 2); if (!p || p[1] < GWT + 0.25) return; }
+  svOpen(g);
+}
+function svKey(e) {
+  const c = e.code; e.preventDefault(); if (e.repeat || SV.st !== 'menu') return;
+  if (SV.pal >= 0) {
+    if (c === 'ArrowLeft' || c === 'KeyA') { SV.pal = (SV.pal + PAINT.length - 1) % PAINT.length; svRender(); }
+    else if (c === 'ArrowRight' || c === 'KeyD') { SV.pal = (SV.pal + 1) % PAINT.length; svRender(); }
+    else if (c === 'ArrowUp' || c === 'KeyW') { SV.pal = (SV.pal + PAINT.length - 6) % PAINT.length; svRender(); }
+    else if (c === 'ArrowDown' || c === 'KeyS') { SV.pal = (SV.pal + 6) % PAINT.length; svRender(); }
+    else if (c === 'Enter' || c === 'Space') svPaint(SV.pal);
+    else if (c === 'Escape' || c === 'Backspace') { SV.pal = -1; svRender(); }
+    return;
+  }
+  const n = SV.items.length, step = (d) => { for (let k = 1; k <= n; k++) { const i = (SV.sel + d * k + n * 4) % n; if (!SV.items[i].off) { SV.sel = i; break; } } svRender(); };
+  if (c === 'ArrowUp' || c === 'KeyW') step(-1);
+  else if (c === 'ArrowDown' || c === 'KeyS') step(1);
+  else if (c === 'Enter' || c === 'Space') svPick(SV.sel);
+  else if (c === 'Escape' || c === 'Backspace') svClose();
 }
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
@@ -663,6 +836,7 @@ let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
+  if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyR') resetCar();
@@ -901,7 +1075,7 @@ function toggleFoot() {
   }
 }
 let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
-function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; if (show) { fillStats(); writeSave(); } }
+function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; if (show) { fillStats(); writeSave(); if (!$('#garList').classList.contains('hide')) garFill(); } }
 $('#mClose').addEventListener('click', () => toggleMenu(false));
 $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggleMenu(false); });
 for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
@@ -942,6 +1116,10 @@ function mapDraw() {
   if (MAP.pin) { [sx, sy] = scr(MAP.pin[0], MAP.pin[1]); c.fillStyle = '#46d778'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - 18, 10, 0, 7); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(sx - 6, sy - 12); c.lineTo(sx, sy); c.lineTo(sx + 6, sy - 12); c.fill(); }
   for (const p of meta.places) { [sx, sy] = scr(p.x, p.z); if (sx < -50 || sy < -20 || sx > W + 50 || sy > H + 20) continue; c.fillStyle = 'rgba(255,255,255,.9)'; c.font = '600 11px system-ui'; c.textAlign = 'center'; c.fillText(p.n, sx, sy - 4); }
+  for (const q of GARS) {   // officine e gommisti col portone aperto; il nome quando si ingrandisce
+    [sx, sy] = scr(q[0], q[1]); if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue; wrench(c, sx, sy, 0.95);
+    if (MAP.s > 1.2) { c.font = '700 11px system-ui'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(q[3], sx, sy + 22); c.fillStyle = '#ffe08a'; c.fillText(q[3], sx, sy + 22); }
+  }
 }
 {
   const cv = $('#mapC'); let pinch = null;
@@ -1066,7 +1244,7 @@ function startGame() {
 }
 if (hadSave) { $('#go').textContent = 'Riprendi'; $('#newGame').classList.remove('hide'); }
 $('#newGame').addEventListener('click', (e) => { e.stopPropagation(); if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
-$('#mCar').addEventListener('click', () => recallHero());
+$('#mGar').addEventListener('click', () => { const L = $('#garList'), show = L.classList.contains('hide'); L.classList.toggle('hide', !show); if (show) garFill(); });
 $('#mNew').addEventListener('click', () => { if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
 $('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA, SCATTO e 👊 pugni, trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, E pugni, trascina col mouse per guardare.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
@@ -1074,6 +1252,13 @@ $('#go').addEventListener('click', startGame); $('#go').addEventListener('touche
 // ---------------- minimappa e strumenti
 const miniImg = new Image(); miniImg.src = 'data/minimap.jpg?v=' + V;
 const mini = $('#mini').getContext('2d'); const MW = meta.ntx * meta.tile;
+// icona delle officine: chiave inglese scura su un tondo giallo
+function wrench(c, x, y, k = 1) {
+  c.save(); c.translate(x, y); c.scale(k, k);
+  c.fillStyle = '#f2c230'; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fill(); c.stroke();
+  c.rotate(-0.78); c.fillStyle = '#1c2430'; c.fillRect(-1.8, -2.5, 3.6, 9.5); c.beginPath(); c.arc(0, -4, 4.4, 0, 7); c.fill();
+  c.fillStyle = '#f2c230'; c.fillRect(-1.5, -10, 3, 5.6); c.restore();
+}
 function drawMini(x, z, a) {
   const c = mini, W = 300, R = W / 2; c.save(); c.clearRect(0, 0, W, W);
   c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); c.fillStyle = '#1e3e5c'; c.fillRect(0, 0, W, W);
@@ -1085,10 +1270,13 @@ function drawMini(x, z, a) {
   const th = a + Math.PI, co = Math.cos(th), si = Math.sin(th), sc = W / span;
   const blip = (dx, dz, lim) => { let sx = (dx * co - dz * si) * sc, sy = (dx * si + dz * co) * sc; const d = Math.hypot(sx, sy); const edge = d > lim; if (edge) { sx *= lim / d; sy *= lim / d; } return [R + sx, R + sy, edge]; };
   { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = 'rgba(12,20,28,.8)'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '800 17px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
+  for (const q of GARS) { const dx = q[0] - x, dz = q[1] - z; if (dx * dx + dz * dz > 650 * 650) continue; const [bx, by, edge] = blip(dx, dz, R - 13); wrench(c, bx, by, edge ? 0.85 : 1.1); }   // officine
   for (const o of PICK.spots.values()) {   // raccolte entro 150 m: rosso salute, blu giubbotto, giallo armi
     const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue;
     const [bx, by] = blip(dx, dz, R); c.fillStyle = o.kind === 'health' ? '#ff4d5e' : o.kind === 'armor' ? '#5aa0ff' : '#ffcc33'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, 6, 0, 7); c.fill(); c.stroke();
   }
+  const tnow = performance.now();
+  for (const o of LEFT) if (o.call > tnow) { const [bx, by, edge] = blip(o.x - x, o.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }   // il veicolo che ti sei fatto portare
   if (ST.mode === 'foot') { const [bx, by, edge] = blip(car.x - x, car.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }
   c.save(); c.translate(R, R); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 12); c.lineTo(0, 6); c.lineTo(-10, 12); c.closePath(); c.fill(); c.stroke(); c.restore();
@@ -1124,7 +1312,7 @@ function camBlocked(ax, az, bx, bz, by = car.y) {   // accorcia la camera se un 
       const t = ((s[0] - ax) * (s[3] - s[1]) - (s[1] - az) * (s[2] - s[0])) / d, u = ((s[0] - ax) * (bz - az) - (s[1] - az) * (bx - ax)) / d;
       if (t > 0 && t < tmin && u >= 0 && u <= 1) tmin = t; continue;
     }
-    if (!c.r) continue;
+    if (!c.r || c.lin) continue;                               // l'architrave di un portone non ferma la camera
     if (c.y0 !== undefined && c.y0 > by + 2) continue;        // palazzi sul monte sopra una galleria, corpi sospesi dei portici
     if (c.y1 !== undefined && c.y1 < by + 0.3) continue;
     const r = c.r, n = r.length / 2;
@@ -1149,6 +1337,13 @@ function ceilAt(x, z, y) {
   return top;
 }
 function updateCamera(dt) {
+  if (SV.st && SV.g) {   // officina: stacco sull'inquadratura da dentro, il veicolo visto davanti di tre quarti
+    serviceView(SV.g, car, VEHICLES[NOW.veh].L, _svP, _svL); const k = SV.snap ? 1 : 1 - Math.exp(-5 * dt); SV.snap = false;
+    camPos.lerp(_svP, k); camLook.lerp(_svL, k); lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+    if (Math.abs(camera.fov - 64) > 0.05) { camera.fov = 64; camera.updateProjectionMatrix(); }
+    return;
+  }
   let tx, ty, tz, lx, ly, lz, rate = 7;
   // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
   if (ST.mode === 'car' && ST.lookT > 0.25 && inp.thr > 0.2 && car.speed > 1.5) ST.lookT = 0.25;
@@ -1218,8 +1413,7 @@ function updateCamera(dt) {
   if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3 && Math.hypot(camPos.x - hero.x, camPos.z - hero.z) > 0.85;
-  if (window.__dbgCam) { const d = window.__dbgCam; camera.position.set(d[0], d[1], d[2]); camera.lookAt(d[3], d[4], d[5]); }
-  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60;   // max +7° con la velocità
+  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60;   // max +7° con la velocità; in officina più largo
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 
@@ -1438,9 +1632,10 @@ function helpFoot() {
 }
 function writeSave() {
   if (noSave || !ST.started) return;
-  G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color];
+  G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
+  regSync(NOW); for (const o of LEFT) regSync(o.M);
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
-  if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, 0x0b0c0f];
+  if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
   G.hour = +DN.hour.toFixed(2);
   G.hero = ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;
   G.hp = Math.ceil(hero.hp); G.armor = Math.ceil(hero.armor); G.arms = ARM.save();
@@ -1478,7 +1673,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -1520,20 +1715,22 @@ function dayNight(dt, fx, fz) {
 }
 // luci della città che fanno luce davvero (js/daynight.js): i lampioni vicini a dove guarda la camera, il riverbero dei fari
 // davanti ai veicoli del traffico (un po' meno importanti) e ai miei; in ordine di distanza, i primi accesi, gli altri restano macchie e aloni
-const LC = [], LS = [], _lcd = new THREE.Vector3(), WARM = [1.0, 0.8, 0.56], HEAD = [1.0, 0.94, 0.82];
+const LC = [], LS = [], _lcd = new THREE.Vector3(), WARM = [1.0, 0.8, 0.56], HEAD = [1.0, 0.94, 0.82], NEONC = [0.92, 0.97, 1.0];
 function cityLights() {
   LS.length = 0;
+  let n = 0; const add = (x, y, z, R, I, c, k, a = false) => { const o = LC[n] || (LC[n] = {}); n++; o.x = x; o.y = y; o.z = z; o.R = R; o.I = I; o.r = c[0]; o.g = c[1]; o.b = c[2]; o.k = k; o.a = a; LS.push(o); };
+  camera.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = camera.position.x + _lcd.x / l * 10, cz = camera.position.z + _lcd.z / l * 10;
+  // neon delle officine vicine: accesi anche di giorno, contano più dei lampioni (sono vicini e dentro)
+  for (const g of world.garagesNear(camera.position.x, camera.position.z, 45, _gn)) for (const p of g.lights) add(p.x, p.y, p.z, 7.5, 0.55 + 0.35 * DN.lamps, NEONC, Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * 0.5, true);
   if (DN.lamps > 0.01) {
-    let n = 0; const add = (x, y, z, R, I, c, k) => { const o = LC[n] || (LC[n] = {}); n++; o.x = x; o.y = y; o.z = z; o.R = R; o.I = I; o.r = c[0]; o.g = c[1]; o.b = c[2]; o.k = k; LS.push(o); };
-    camera.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = camera.position.x + _lcd.x / l * 10, cz = camera.position.z + _lcd.z / l * 10;
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     if (OPT.traffic !== 'off') for (const c of traffic.cars) {
       if (c.dead || c.fly || c.burn || c.wreck) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
       const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
     }
     if (ST.mode === 'car' && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF)) { const v = VEHICLES[NOW.veh], f = v.L / 2 + 5; add(car.x + Math.sin(car.yaw) * f, car.y + 2.4, car.z + Math.cos(car.yaw) * f, 15, 0.8, HEAD, 0); }
-    LS.sort((a, b) => a.k - b.k);
   }
+  LS.sort((a, b) => a.k - b.k);
   lampUpdate(camera, LS);
 }
 function updateTraffic(dt) {
@@ -1644,8 +1841,9 @@ function frame(now) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     readInput(dt); snapAfterTeleport(dt);
     if (ST.mode === 'car') {
-      car.update(dt, ST.started ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
+      car.update(dt, ST.started && !SV.st ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
+    updateService(dt);
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
     smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }

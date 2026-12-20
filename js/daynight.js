@@ -132,11 +132,11 @@ const RSEL = 95;
 export function lampUpdate(camera, list) {
   const n = LAMPS.n; if (!n) return;
   const P = LAMPS.P, Q = LAMPS.Q, on = DN.lamps; let w = 0;
-  if (on > 0.01 && list.length) {
+  if (list.length) {   // o.a: luce sempre accesa (neon di un interno), le altre seguono l'accensione dei lampioni
     camera.updateMatrixWorld(); const e = camera.matrixWorldInverse.elements;
     const cut = list.length > n ? Math.min(RSEL, list[n].k) : RSEL;
     for (let i = 0; i < list.length && w < n; i++) {
-      const o = list[i], fade = 1 - ss(cut * 0.7, cut, o.k), I = o.I * on * fade; if (I < 0.005) break;
+      const o = list[i], fade = 1 - ss(cut * 0.7, cut, o.k), I = o.I * (o.a ? 1 : on) * fade; if (I < 0.005) continue;
       const j = w * 4; w++;
       P[j] = e[0] * o.x + e[4] * o.y + e[8] * o.z + e[12]; P[j + 1] = e[1] * o.x + e[5] * o.y + e[9] * o.z + e[13]; P[j + 2] = e[2] * o.x + e[6] * o.y + e[10] * o.z + e[14]; P[j + 3] = I;
       Q[j] = o.r; Q[j + 1] = o.g; Q[j + 2] = o.b; Q[j + 3] = o.R;

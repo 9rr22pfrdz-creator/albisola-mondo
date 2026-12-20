@@ -28,7 +28,7 @@ export class Car {
   }
   // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
   setSpec(spec) {
-    this.S = spec; this.rk = spec.redline / 7200; this.tq = spec.tq || 1;
+    this.S = spec; this.rk = spec.redline / 7200; this.tq = spec.tq || 1; this.H = spec.H || 1.5;
     const L = spec.L || 4.45, W = spec.W || 1.86, rad = Math.min(1.3, W / 2 + 0.02), n = Math.max(3, Math.ceil(L / 1.7)), e = Math.max(0.4, L / 2 - rad + 0.14);
     this.circles = []; for (let i = 0; i < n; i++) this.circles.push([e - 2 * e * i / (n - 1), i === 0 || i === n - 1 ? rad - 0.01 : rad + 0.02]);
     this.reach = L / 2 + 1.4; this.pw = Math.max(1.0, (spec.a + spec.b) / 2); this.ps = Math.max(0.6, W / 2 - 0.13);
@@ -235,7 +235,7 @@ export class Car {
         let nx = 0, nz = 0, pen = 0;
         if (c.r) {
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;
-          if (c.y0 !== undefined && c.y0 > this.y + 2.5) continue;   // palazzo sul monte sopra una galleria: l'auto passa sotto
+          if (c.y0 !== undefined && c.y0 > this.y + (c.lin ? this.H : 2.5)) continue;   // palazzo sul monte sopra una galleria: l'auto passa sotto; sotto l'architrave di un portone solo chi ci sta
           const res = polyPush(cx, cz, rad, c.r); if (!res) continue; [nx, nz, pen] = res;
         } else if (c.c) {
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;   // pilone sotto l'impalcato su cui sto passando

@@ -3,7 +3,7 @@
 // direzione dell'urto e gira se il colpo non passa dal baricentro; poi gli pneumatici lo fermano.
 // Corpo: { x, z, y, yaw, L, W, m, I, vx, vz, w } (w = velocità di imbardata, come car.r: yaw += w·dt).
 // Regole generali, valgono per qualunque veicolo del catalogo.
-import { polyPush } from './car.js?v=gt41';
+import { polyPush } from './car.js?v=gt42';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const inertia = (m, L, W) => m * (L * L + W * W) / 12;
@@ -115,7 +115,7 @@ export function pushOut(b, world, onHit, onParked) {
       let nx = 0, nz = 0, pen = 0;
       if (c.veh) continue;
       if (c.r) {
-        if ((c.y1 !== undefined && c.y1 < b.y + 0.3) || (c.y0 !== undefined && c.y0 > b.y + 2.5)) continue;
+        if ((c.y1 !== undefined && c.y1 < b.y + 0.3) || (c.y0 !== undefined && c.y0 > b.y + (c.lin ? 2.05 : 2.5))) continue;
         const res = polyPush(cx, cz, rad, c.r); if (!res) continue; [nx, nz, pen] = res;
       } else if (c.c) {
         if ((c.y1 !== undefined && c.y1 < b.y + 0.3) || (c.y0 !== undefined && c.y0 > b.y + 2.5)) continue;

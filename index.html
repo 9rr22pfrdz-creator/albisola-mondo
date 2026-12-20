@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt41">
+<link rel="manifest" href="manifest.webmanifest?v=gt42">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt41">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt41"}}</script>
+<link rel="stylesheet" href="app.css?v=gt42">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt42"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -85,7 +85,8 @@
     <div class="rbtns"><button id="repCopy">Copia tutte</button><button id="repClear">Svuota</button></div>
     <h4>Statistiche</h4>
     <div id="statList"></div>
-    <div class="rbtns"><button id="mCar">Fatti portare la Maestrale GT</button><button id="mNew">Ricomincia da capo</button></div>
+    <div class="rbtns"><button id="mGar">Il tuo garage</button><button id="mNew">Ricomincia da capo</button></div>
+    <div id="garList" class="hide"></div>
     <h4>Comandi</h4>
     <div class="row"><span>Giorno e notte</span><select id="optTime"><option value="auto">Sì</option><option value="day">Sempre giorno</option><option value="night">Sempre notte</option></select></div>
     <div class="row"><span>Traffico</span><select id="optTraffic"><option value="on">Sì</option><option value="off">No</option></select></div>
@@ -98,7 +99,16 @@
     <p class="credits">Dati: edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m) · strade, alberi, negozi © OpenStreetMap contributors (ODbL) · colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private · motore three.js · progetto personale, non commerciale.</p>
   </div>
 </div>
+<div id="svc" class="hide">
+  <div id="svFade"><b>Lavori in corso…</b></div>
+  <div id="svPanel">
+    <div class="svHead"><b id="svName">Officina</b><span id="svMoney"></span></div>
+    <div id="svList"></div>
+    <div id="svPal" class="hide"></div>
+    <small id="svHint"></small>
+  </div>
+</div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt41"></script>
+<script type="module" src="js/main.js?v=gt42"></script>
 </body>
 </html>
