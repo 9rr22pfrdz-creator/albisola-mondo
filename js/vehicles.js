@@ -1,9 +1,9 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt32';
-import { CAR_SPEC } from './car.js?v=gt32';
-import { bikeModelGeo, bikeWheelGeo } from './bikes.js?v=gt32';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt33';
+import { CAR_SPEC } from './car.js?v=gt33';
+import { bikeModelGeo, bikeWheelGeo } from './bikes.js?v=gt33';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),

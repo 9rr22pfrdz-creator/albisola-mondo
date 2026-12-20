@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt32';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt32';
-import { planEdge, ShopBuilder } from './signs.js?v=gt32';
-import { PorticoBuilder } from './portici.js?v=gt32';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt32';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt33';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt33';
+import { planEdge, ShopBuilder } from './signs.js?v=gt33';
+import { PorticoBuilder } from './portici.js?v=gt33';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt33';
 
-const V = 'gt32';
+const V = 'gt33';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -367,6 +367,53 @@ export class World {
     return null;
   }
   isWater(x, z) { return this.groundAt(x, z) < -0.6; }
+  // ---------- dove si cammina (per i pedoni): la mappa delle superfici del riquadro letta una volta, a metà risoluzione.
+  // G pavimentazione e R asfalto: 0,5 sul bordo, 1 a 1,2 m dentro, 0 a 1,2 m fuori. -1 se il riquadro non c'è.
+  walkGrid(t) {
+    if (t.wg) return t.wg;
+    const N = 256, cv = this._wcv || (this._wcv = Object.assign(document.createElement('canvas'), { width: N, height: N }));
+    const cx = this._wcx || (this._wcx = cv.getContext('2d', { willReadFrequently: true }));
+    cx.clearRect(0, 0, N, N); cx.drawImage(t.im, 0, 0, N, N); const px = cx.getImageData(0, 0, N, N).data;
+    const G = new Uint8Array(N * N), R = new Uint8Array(N * N), B = new Uint8Array(N * N);
+    for (let q = 0; q < N * N; q++) { R[q] = px[q * 4]; G[q] = px[q * 4 + 1]; B[q] = px[q * 4 + 2]; }
+    // sotto i portici è tutto pavimento
+    const cs = this.TILE / N;
+    for (const r of t.porF || []) {
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); }
+      const i0 = Math.max(0, Math.floor((x0 - t.ox) / cs)), i1 = Math.min(N - 1, Math.floor((x1 - t.ox) / cs)), j0 = Math.max(0, Math.floor((z0 - t.oz) / cs)), j1 = Math.min(N - 1, Math.floor((z1 - t.oz) / cs));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = t.ox + (i + 0.5) * cs, z = t.oz + (j + 0.5) * cs; let inside = false;
+        for (let k = 0, m = r.length - 2; k < r.length; m = k, k += 2) { const xa = r[k], za = r[k + 1], xb = r[m], zb = r[m + 1]; if ((za > z) !== (zb > z) && x < (xb - xa) * (z - za) / (zb - za) + xa) inside = !inside; }
+        if (inside) { G[j * N + i] = 255; R[j * N + i] = 0; }
+      }
+    }
+    return (t.wg = { G, R, B, N });
+  }
+  _wq(x, z, ch) {
+    const t = this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE)); if (!t) return -1;
+    const W = this.walkGrid(t), N = W.N, A = W[ch], u = (x - t.ox) / this.TILE * N - 0.5, v = (z - t.oz) / this.TILE * N - 0.5;
+    const i = Math.max(0, Math.min(N - 2, Math.floor(u))), j = Math.max(0, Math.min(N - 2, Math.floor(v))), fu = Math.max(0, Math.min(1, u - i)), fv = Math.max(0, Math.min(1, v - j)), q = j * N + i;
+    return ((A[q] * (1 - fu) + A[q + 1] * fu) * (1 - fv) + (A[q + N] * (1 - fu) + A[q + N + 1] * fu) * fv) / 255;
+  }
+  paveAt(x, z) { return this._wq(x, z, 'G'); }
+  roadAt(x, z) { return this._wq(x, z, 'R'); }
+  tileAt(x, z) { return this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE)) || null; }
+  // che zona è (per i tipi di pedoni): 'mare' vicino alla riva, 'centro' dove ci sono tanti negozi, 'periferia' tra le case, 'collina' altrove
+  zoneAt(x, z) {
+    const t = this.tileAt(x, z); if (!t) return 'collina';
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const r of [40, 80, 130]) if (this.groundAt(x + Math.sin(a) * r, z + Math.cos(a) * r) < -0.5) return 'mare'; }
+    if (t.zk === undefined) {
+      let shops = 0, bld = 0, all = true;
+      for (let j = t.j - 1; j <= t.j + 1; j++) for (let i = t.i - 1; i <= t.i + 1; i++) {
+        const q = this.tiles.get(i + '_' + j);
+        if (q) { shops += (q.shops ? q.shops.length : 0) * (q === t ? 2 : 1); bld += q.b.length * (q === t ? 2 : 1); } else if (this.exists.has(i + '_' + j)) all = false;
+      }
+      const zk = shops >= 190 ? 'centro' : shops >= 50 || bld >= 220 ? 'periferia' : 'collina';
+      if (!all) return zk;   // vicini ancora da caricare: la risposta vale per ora, non la ricordo
+      t.zk = zk;
+    }
+    return t.zk;
+  }
 
   // ---------- streaming
   update(px, pz, budgetMs = 6) {
@@ -470,7 +517,7 @@ export class World {
     const M = this.M, C = this.CPT, n = C + 1, GS = this.GS;
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
-    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b };
+    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [] };
     this.tiles.set(k, t);
     // terreno
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
@@ -559,6 +606,7 @@ export class World {
         // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
         const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb) : null;
         if (plan && plan.items.length) (t.shopEdges || (t.shopEdges = [])).push({ plan, G: { xa, za, ux: dx / L, uz: dz / L, ox, oz, ge, L } });
+        if (plan && plan.items.length && !pz && (e.length > 3 || gfam === 1 || gfam === 4)) (t.shops || (t.shops = [])).push([(xa + xb) / 2 + ox * 0.9, (za + zb) / 2 + oz * 0.9, Math.atan2(-ox, -oz), L]);   // davanti alla vetrina (per chi passeggia)
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           let A = [xa + dx * f0, za + dz * f0], B = [xa + dx * f1, za + dz * f1], u0 = nb * f0, u1 = nb * f1;
@@ -615,6 +663,7 @@ export class World {
     for (const b of t.towB || []) pb.addTower(b);
     pb.finish(group, this.M);
     for (const c of pb.coll) t.coll.push(c);
+    t.porF = (t.porB || []).map((b) => b.r);   // pianta dei portici: sotto si cammina (per i pedoni)
     t.porB = t.towB = null;
   }
 

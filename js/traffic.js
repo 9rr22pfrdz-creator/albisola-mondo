@@ -3,10 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt32';
-import { carMaterial } from './models.js?v=gt32';
-import { DN, lightMaterial } from './daynight.js?v=gt32';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt32';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt33';
+import { carMaterial } from './models.js?v=gt33';
+import { DN, lightMaterial } from './daynight.js?v=gt33';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt33';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -196,6 +196,7 @@ export class Traffic {
     this.world = world; this.scene = scene; this.net = null; this.cars = []; this.events = []; this.obst = []; this.obst2 = []; this.owned = 0;
     this.shapes = []; this.made = []; this.t = 0; this.dt = 0; this.spawnT = 0; this.nearT = 0; this.near = []; this.nearW = []; this.want = 0; this.nid = 1;
     this.tA = []; this.tN = []; this.bod = []; this.calls = []; this.filled = false; this.sirenNear = null;
+    this.crossers = []; this.pedBod = [];   // pedoni sulle strisce e in strada (li riempie la folla, js/peds.js)
     this.P = { active: false, driving: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vz: 0, vx0: 0, vz0: 0, sp: 0, v: 0, L: 4.3, W: 1.8, m: 1300, horn: false, siren: false, walker: null, car: null, offs: [0], r: 0.9 };
     this.view = { x: 0, z: 0, dx: 0, dz: 1 };
     this.mat = carMaterial(true); this.mat.userData.u.uLamp.value.set(0, 0.3, 0.001);
@@ -579,8 +580,10 @@ export class Traffic {
       for (const q of A.ctl) {
         const fq = base + q[0] - s0 - c.L / 2; if (fq < -0.5) continue; if (fq > H) break;
         if (q[1] === 1) { if (!c.call) { const st = net.soloSig(A, this.t); if (st === 0 || (st === 1 && fq > c.v * c.v / 6 + 1.5)) { if (fq - 1.5 < stopD) { stopD = fq - 1.5; red = true; } } } }
-        else if (q[1] === 4 && P.walker && c.idle < 9) {   // strisce: mi fermo se il pedone sta attraversando
-          net.pos(A, q[0], 0, o); if (Math.hypot(P.x - o.x, P.z - o.z) < A.hw + 1.2 && Math.abs(P.y - c.y) < 3) stopD = Math.min(stopD, fq - 2);
+        else if (q[1] === 4 && (P.walker || this.crossers.length) && c.idle < 9) {   // strisce: mi fermo se qualcuno sta attraversando
+          net.pos(A, q[0], 0, o); const r = A.hw + 1.2;
+          if (P.walker && Math.hypot(P.x - o.x, P.z - o.z) < r && Math.abs(P.y - c.y) < 3) stopD = Math.min(stopD, fq - 2);
+          else for (const w of this.crossers) if (Math.abs(w.x - o.x) < r && Math.abs(w.z - o.z) < r && Math.hypot(w.x - o.x, w.z - o.z) < r && Math.abs(w.y - c.y) < 3) { stopD = Math.min(stopD, fq - 2); break; }
         }
       }
       const B = R[i + 1], Dl = base + A.L - A.c1 - s0; if (!B || Dl > H + 10) break;
@@ -765,6 +768,7 @@ export class Traffic {
       b.x = q.x; b.y = q.y; b.z = q.z; b.hx = Math.sin(q.yaw); b.hz = Math.cos(q.yaw);   // può essere stato spinto
       bod.push(b);
     }
+    for (const b of this.pedBod) bod.push(b);
 
     // quante auto: in proporzione alle strade vicine; nuove auto solo lontano e fuori vista
     if (active) {

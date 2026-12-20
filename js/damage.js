@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt32';
+import { VEHICLES } from './vehicles.js?v=gt33';
 
 export const HP = { MAX: 1000, SMOKE: 650, DARK: 400, FIRE: 250 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
