@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt42">
+<link rel="manifest" href="manifest.webmanifest?v=gt43">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt42">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt42"}}</script>
+<link rel="stylesheet" href="app.css?v=gt43">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt43"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -21,6 +21,7 @@
 
 <div id="hud">
   <div id="street"></div>
+  <div id="nav" class="hide"><canvas id="navA" width="96" height="96"></canvas><div><b id="navD"></b><span id="navT"></span><small id="navR"></small></div></div>
   <canvas id="mini" width="300" height="300"></canvas>
   <canvas id="gauge" width="440" height="220"></canvas>
   <div id="flash"></div>
@@ -49,12 +50,16 @@
 </div>
 <div id="radio" class="hide">
   <div id="rName" title="Tocca per l'elenco delle stazioni">Radio spenta</div>
+  <div id="rFoot" class="hide">A piedi non si sente: riparte quando torni alla guida</div>
   <div class="rctl"><button id="rPrev">⏮</button><button id="rPlay">▶</button><button id="rNext">⏭</button><input id="rVol" type="range" min="0" max="1" step="0.05" value="0.7"></div>
   <div id="rList" class="hide"><input id="rFind" type="search" placeholder="Cerca per nome o genere"><div id="rItems"></div></div>
 </div>
 <div id="map" class="hide">
   <canvas id="mapC"></canvas>
-  <div id="mapBar"><span id="mapHint">Tocca un punto della mappa</span><button id="mapGo" disabled>Vai qui</button><button id="mapClose">✕</button></div>
+  <div id="mapTop"><button id="mapDest">🧭 Navigatore</button><div id="mapLeg"></div></div>
+  <div id="mapList" class="hide"></div>
+  <div id="mapZoom"><button id="mapIn" title="Ingrandisci (+)">+</button><button id="mapOut" title="Rimpicciolisci (−)">−</button><button id="mapMe" title="Centra su di te (C)">◎</button></div>
+  <div id="mapBar"><span id="mapHint">Tocca un punto della mappa</span><button id="mapNav" disabled title="Portami qui col navigatore (Invio)">Navigatore</button><button id="mapGo" disabled>Vai qui</button><button id="mapUn" class="hide" title="Togli il percorso (Canc)">Togli percorso</button><button id="mapClose" title="Chiudi (Esc o M)">✕</button></div>
 </div>
 <div id="rep" class="hide"><div class="panel">
   <div class="head"><b>Segnala qui</b><button id="rClose">✕</button></div>
@@ -90,6 +95,7 @@
     <h4>Comandi</h4>
     <div class="row"><span>Giorno e notte</span><select id="optTime"><option value="auto">Sì</option><option value="day">Sempre giorno</option><option value="night">Sempre notte</option></select></div>
     <div class="row"><span>Traffico</span><select id="optTraffic"><option value="on">Sì</option><option value="off">No</option></select></div>
+    <div class="row"><span>Minimappa</span><select id="optMini"><option value="on">Sì</option><option value="off">No</option></select></div>
     <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
     <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
     <div class="row"><span>Aiuti alla guida</span><select id="optAssist"><option value="on">Attivi</option><option value="off">Disattivati</option></select></div>
@@ -109,6 +115,6 @@
   </div>
 </div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt42"></script>
+<script type="module" src="js/main.js?v=gt43"></script>
 </body>
 </html>

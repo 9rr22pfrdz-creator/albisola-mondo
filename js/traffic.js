@@ -3,10 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt42';
-import { carMaterial } from './models.js?v=gt42';
-import { DN, lightMaterial } from './daynight.js?v=gt42';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt42';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt43';
+import { carMaterial } from './models.js?v=gt43';
+import { DN, lightMaterial } from './daynight.js?v=gt43';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt43';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -204,7 +204,7 @@ export class Traffic {
     this._o = {}; this._w = []; this.sx = new Float32Array(48); this.sz = new Float32Array(48); this.stx = new Float32Array(48); this.stz = new Float32Array(48); this.sd = new Float32Array(48);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
   }
-  async load(url) { try { this.net = new Net(await (await fetch(url)).json()); this.lights(); } catch (e) { console.warn('rete stradale non caricata', e); } }
+  async load(url) { try { const j = await (await fetch(url)).json(); this.raw = j; this.net = new Net(j); this.lights(); } catch (e) { console.warn('rete stradale non caricata', e); } }   // raw: la rete com'è nel file, per la mappa e il navigatore
 
   // lanterne dei semafori: una per ogni ramo regolato, a destra della linea d'arresto, con la luce giusta accesa
   lights() {

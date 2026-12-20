@@ -7,8 +7,8 @@
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
 // Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt42';
-import { polyPush } from './car.js?v=gt42';
+import { makeHero } from './foot.js?v=gt43';
+import { polyPush } from './car.js?v=gt43';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];

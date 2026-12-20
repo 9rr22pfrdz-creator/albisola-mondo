@@ -1,26 +1,28 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt42';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt42';
-import { CarAudio } from './audio.js?v=gt42';
-import { playerCar, setCarLevel } from './models.js?v=gt42';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt42';
-import { Traffic } from './traffic.js?v=gt42';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt42';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt42';
-import { FX } from './fx.js?v=gt42';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt42';
-import { Walker, makeHero } from './foot.js?v=gt42';
-import { Crowd } from './peds.js?v=gt42';
-import { Pickups } from './pickups.js?v=gt42';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt42';
-import { Explosives } from './explosives.js?v=gt42';
-import { loadSignFonts } from './signs.js?v=gt42';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt42';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt42';
-import { garLocal, WT as GWT } from './garages.js?v=gt42';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt43';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt43';
+import { CarAudio } from './audio.js?v=gt43';
+import { playerCar, setCarLevel } from './models.js?v=gt43';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt43';
+import { Traffic } from './traffic.js?v=gt43';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt43';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt43';
+import { FX } from './fx.js?v=gt43';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt43';
+import { Walker, makeHero } from './foot.js?v=gt43';
+import { Crowd } from './peds.js?v=gt43';
+import { Pickups } from './pickups.js?v=gt43';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt43';
+import { Explosives } from './explosives.js?v=gt43';
+import { loadSignFonts } from './signs.js?v=gt43';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt43';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt43';
+import { garLocal, WT as GWT } from './garages.js?v=gt43';
+import { MapView } from './mapview.js?v=gt43';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt43';
 
-const V = 'gt42';
+const V = 'gt43';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -687,7 +689,7 @@ function hornSet(on) {
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
-const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
@@ -837,12 +839,13 @@ addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
+  if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
   if (e.code === 'KeyR') resetCar();
   if (e.code === 'KeyF' || e.code === 'Enter') toggleFoot();
   if (e.code === 'Space' && ST.mode === 'foot') jumpQ = true;
-  if (e.code === 'KeyM') { OPT.mini = !OPT.mini; saveOpt(); $('#mini').classList.toggle('hide', !OPT.mini); }
+  if (e.code === 'KeyM' && ST.started && !LIFE.dead && $('#menu').classList.contains('hide')) { mapOpen(); return; }   // M: mappa grande
   if (e.code === 'KeyE' && !car.auto && ST.mode === 'car') car.shift(1);
   if (e.code === 'KeyQ' && !car.auto && ST.mode === 'car') car.shift(-1);
   if (ST.mode === 'foot' && !LIFE.dead) { if (e.code === 'KeyQ') ARM.next(1); const dg = /^Digit([1-8])$/.exec(e.code); if (dg) ARM.select(ORDER[+dg[1] - 1]); }   // a piedi: Q o 1-8 cambiano arma
@@ -1092,61 +1095,199 @@ $('#optVol').addEventListener('input', (e) => { OPT.vol = +e.target.value; saveO
 $('#optQ').addEventListener('change', (e) => { OPT.q = e.target.value; saveOpt(); flash('Ricarico…'); setTimeout(() => location.reload(), 400); });
 $('#gears').classList.toggle('hide', car.auto);
 $('#mini').classList.toggle('hide', !OPT.mini);
+$('#optMini').value = OPT.mini ? 'on' : 'off';
+$('#optMini').addEventListener('change', (e) => { OPT.mini = e.target.value === 'on'; saveOpt(); $('#mini').classList.toggle('hide', !OPT.mini); });
 
-// ---------------- mappa grande: tocca la minimappa, scegli un punto, "Vai qui" (ti mette sulla strada più vicina)
-const MAP = { s: 1, x: 0, z: 0, pin: null, ptrs: new Map(), moved: 0 };
+// ---------------- mappa grande: sfondo ricavato dai riquadri del gioco (tools/mappa.py), strade, nomi delle vie e delle zone,
+// punti d'interesse, percorso del navigatore. Si apre toccando la minimappa o con M; si chiude con Esc, M o ✕. Si trascina,
+// si ingrandisce con due dita, la rotella o + e −. Toccando un punto: «Navigatore» ti ci guida, «Vai qui» ti ci porta subito.
+const MAP = { s: 1, x: 0, z: 0, pin: null, ptrs: new Map(), moved: 0, open: false };
 function mapOpen() {
-  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z;
-  MAP.x = px; MAP.z = pz; MAP.s = 0.5; MAP.pin = null; $('#mapGo').disabled = true; $('#mapHint').textContent = 'Tocca un punto della mappa';
-  $('#map').classList.remove('hide'); ST.paused = true; mapDraw();
+  const [px, pz] = navPos();
+  MAP.x = px; MAP.z = pz; MAP.s = 0.5; MAP.pin = null; MAP.open = true;
+  if (NAV.dest) mapFit(px, pz, NAV.dest.x, NAV.dest.z);
+  $('#map').classList.remove('hide'); $('#mapList').classList.add('hide'); ST.paused = true; mapBar(); mapDraw();
 }
-function mapClose() { $('#map').classList.add('hide'); ST.paused = !$('#menu').classList.contains('hide'); }
+function mapClose() { MAP.open = false; $('#map').classList.add('hide'); ST.paused = !$('#menu').classList.contains('hide'); }
+// inquadra due punti e, se c'è, tutto il percorso, lasciando libere la barra in alto e quella in basso
+function mapFit(ax, az, bx, bz) {
+  const cv = $('#mapC'), W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
+  let x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
+  if (NAV.R) { const P = NAV.R.P; for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); } }
+  const top = 64, bot = 84, side = 70;
+  MAP.s = clamp(Math.min((W - 2 * side) / (x1 - x0 + 1), (H - top - bot) / (z1 - z0 + 1)), 0.06, 1.6);
+  MAP.x = (x0 + x1) / 2; MAP.z = (z0 + z1) / 2 + (bot - top) / 2 / MAP.s;
+}
+function mapBar() {
+  const p = !!MAP.pin; $('#mapNav').disabled = !p; $('#mapGo').disabled = !p; $('#mapUn').classList.toggle('hide', !NAV.dest);
+  $('#mapHint').textContent = p ? 'Punto scelto' : NAV.dest ? '🧭 ' + NAV.dest.n : 'Tocca un punto della mappa';
+}
+// ingrandisce tenendo fermo il punto sotto (mx, my) sullo schermo
+function mapZoom(f, mx, my) {
+  const cv = $('#mapC'), W = cv.clientWidth, H = cv.clientHeight; if (mx === undefined) { mx = W / 2; my = H / 2; }
+  const wx = MAP.x + (mx - W / 2) / MAP.s, wz = MAP.z + (my - H / 2) / MAP.s;
+  MAP.s = clamp(MAP.s * f, 0.05, 4); MAP.x = wx - (mx - W / 2) / MAP.s; MAP.z = wz - (my - H / 2) / MAP.s; mapDraw();
+}
+// punti d'interesse: officine e gommisti, pronto soccorso, farmacie, distributori
+function poiAll() {
+  const L = [];
+  for (const q of GARS) L.push({ k: 'officina', x: q[0], z: q[1], n: q[3], t: q[2] ? 'Gommista' : 'Officina' });
+  for (const h of HOSP) L.push({ k: 'ps', x: h.x, z: h.z, n: h.n, t: 'Pronto soccorso' });
+  for (const [x, z] of MAPV.poi.farmacia) L.push({ k: 'farmacia', x, z, n: 'Farmacia', t: 'Farmacia' });
+  for (const [x, z] of MAPV.poi.benzina) L.push({ k: 'benzina', x, z, n: 'Distributore', t: 'Distributore' });
+  return L;
+}
+// la tua auto quando non ci sei sopra: quella da cui sei sceso, o la Maestrale lasciata in giro
+function myCar() {
+  if (ST.mode === 'foot' && !NOW.dead) return { x: car.x, z: car.z, n: VEHICLES[NOW.veh].n };
+  const o = LEFT.find((q) => !q.wreck && VEHICLES[q.M.veh].hero); return o ? { x: o.x, z: o.z, n: 'Maestrale GT' } : null;
+}
 function mapDraw() {
   const cv = $('#mapC'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#1e3e5c'; c.fillRect(0, 0, W, H);
-  const k = miniImg.width / MW;   // pixel immagine per metro
-  c.save(); c.translate(W / 2, H / 2); c.scale(MAP.s, MAP.s); c.translate(-MAP.x, -MAP.z);
-  if (miniImg.complete) c.drawImage(miniImg, meta.x0, meta.z0, miniImg.width / k, miniImg.height / k);
-  c.restore();
-  const scr = (x, z) => [W / 2 + (x - MAP.x) * MAP.s, H / 2 + (z - MAP.z) * MAP.s];
-  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z, pa = ST.mode === 'car' ? car.yaw : hero.a;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, H);
+  MAPV.draw(c, { cx: MAP.x, cz: MAP.z, s: MAP.s, w: W, h: H, names: true, route: NAV.R, from: NAV.pos, me: navPos() });
+  const s = MAP.s, scr = (x, z) => [W / 2 + (x - MAP.x) * s, H / 2 + (z - MAP.z) * s], out = (x, y, m = 30) => x < -m || y < -m || x > W + m || y > H + m;
+  const label = (t, x, y, font, col = '#fff') => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(8,12,16,.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
+  // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze
+  for (const zn of ZONES) {
+    const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show) continue;
+    const [x, y] = scr(zn.x, zn.z); if (out(x, y, 80)) continue;
+    label(r === 0 ? zn.n.toUpperCase() : zn.n, x, y, r === 0 ? '800 19px system-ui,sans-serif' : r === 1 ? '700 15px system-ui,sans-serif' : 'italic 600 12px system-ui,sans-serif', r === 0 ? '#fff' : '#e6eef5');
+  }
+  if (s >= 1.1) for (const p of meta.places) { const [x, y] = scr(p.x, p.z); if (!out(x, y)) label(p.n, x, y, 'italic 600 11px system-ui,sans-serif', '#ffe9b0'); }
+  // punti d'interesse, col nome da vicino
+  const ik = s > 0.5 ? 1 : 0.8;
+  for (const q of poiAll()) {
+    if (q.k !== 'ps' && q.k !== 'officina' && s < 0.12) continue;
+    const [x, y] = scr(q.x, q.z); if (out(x, y)) continue; poiIcon(c, q.k, x, y, ik);
+    if (s > 1.2 && q.k !== 'farmacia' && q.k !== 'benzina') label(q.n, x, y + 21, '700 11px system-ui,sans-serif', '#ffe08a');
+  }
+  const mc = myCar(); if (mc) { const [x, y] = scr(mc.x, mc.z); poiIcon(c, 'auto', x, y, ik); }
+  for (const o of LEFT) if (o.call > performance.now() && !VEHICLES[o.M.veh].hero) { const [x, y] = scr(o.x, o.z); poiIcon(c, 'auto', x, y, ik * 0.85); }
+  if (NAV.dest) { const [x, y] = scr(NAV.dest.x, NAV.dest.z); poiIcon(c, 'dest', x, y, 1.1); }
+  // tu
+  const [px, pz] = navPos(), pa = ST.mode === 'car' ? car.yaw : hero.a;
   let [sx, sy] = scr(px, pz); c.save(); c.translate(sx, sy); c.rotate(-pa + Math.PI); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
   c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
   if (MAP.pin) { [sx, sy] = scr(MAP.pin[0], MAP.pin[1]); c.fillStyle = '#46d778'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - 18, 10, 0, 7); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(sx - 6, sy - 12); c.lineTo(sx, sy); c.lineTo(sx + 6, sy - 12); c.fill(); }
-  for (const p of meta.places) { [sx, sy] = scr(p.x, p.z); if (sx < -50 || sy < -20 || sx > W + 50 || sy > H + 20) continue; c.fillStyle = 'rgba(255,255,255,.9)'; c.font = '600 11px system-ui'; c.textAlign = 'center'; c.fillText(p.n, sx, sy - 4); }
-  for (const q of GARS) {   // officine e gommisti col portone aperto; il nome quando si ingrandisce
-    [sx, sy] = scr(q[0], q[1]); if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue; wrench(c, sx, sy, 0.95);
-    if (MAP.s > 1.2) { c.font = '700 11px system-ui'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(q[3], sx, sy + 22); c.fillStyle = '#ffe08a'; c.fillText(q[3], sx, sy + 22); }
-  }
+  // scala
+  const m = [20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * s > 70) || 5000, bw = m * s;
+  c.fillStyle = 'rgba(8,12,16,.7)'; c.fillRect(12, H - 92, bw + 16, 26); c.fillStyle = '#fff'; c.fillRect(20, H - 76, bw, 3); c.fillRect(20, H - 82, 2, 9); c.fillRect(20 + bw - 2, H - 82, 2, 9);
+  c.font = '600 11px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 20 + bw / 2, H - 80);
+}
+// elenco delle destinazioni: la tua auto, il servizio più vicino di ogni tipo, poi i luoghi
+function mapListFill() {
+  const el = $('#mapList'); el.textContent = ''; const [px, pz] = navPos();
+  const dist = (q) => Math.hypot(q.x - px, q.z - pz);
+  const head = (t) => { const h = document.createElement('h5'); h.textContent = t; el.appendChild(h); };
+  const add = (k, t, q) => {
+    const b = document.createElement('button'), cv = document.createElement('canvas'); cv.width = cv.height = 56; const cx = cv.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 14, 14, 0.95);
+    const sp = document.createElement('span'); sp.textContent = t; const sm = document.createElement('small'); sm.textContent = fmtDist(dist(q)) + (q.n && q.n !== t ? ' · ' + q.n : '');
+    sp.appendChild(sm); b.append(cv, sp); b.addEventListener('click', () => { navTo(q.x, q.z, q.n || t); $('#mapList').classList.add('hide'); }); el.appendChild(b);
+  };
+  head('Navigatore: dove vuoi andare?');
+  const mc = myCar(); if (mc) add('auto', 'La tua auto', mc);
+  const L = poiAll(), near = (k) => L.filter((q) => q.k === k).sort((a, b) => dist(a) - dist(b))[0];
+  for (const [k, t] of [['officina', 'Officina più vicina'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia più vicina'], ['benzina', 'Distributore più vicino']]) { const q = near(k); if (q) add(k, t, q); }
+  head('Luoghi');
+  for (const p of meta.places.slice().sort((a, b) => dist(a) - dist(b))) add('luogo', p.n, { x: p.x, z: p.z, n: p.n });
+}
+function navTo(x, z, n) {
+  if (!navSet(x, z, n)) return; const [px, pz] = navPos(); mapFit(px, pz, x, z); MAP.pin = null; mapBar(); mapDraw();
 }
 {
   const cv = $('#mapC'); let pinch = null;
   const pts = () => [...MAP.ptrs.values()];
-  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]); MAP.moved = 0;
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]); MAP.moved = 0; $('#mapList').classList.add('hide');
     if (MAP.ptrs.size === 2) { const [a, b] = pts(); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: MAP.s }; } });
   cv.addEventListener('pointermove', (e) => {
     const o = MAP.ptrs.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (MAP.ptrs.size === 2 && pinch) { const [a, b] = pts(); MAP.s = clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, 0.08, 4); MAP.moved += 99; }
-    else { MAP.x -= dx / MAP.s; MAP.z -= dy / MAP.s; MAP.moved += Math.abs(dx) + Math.abs(dy); }
+    if (MAP.ptrs.size === 2 && pinch) { const [a, b] = pts(), r = cv.getBoundingClientRect(); mapZoom(clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, 0.05, 4) / MAP.s, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); MAP.moved += 99; return; }
+    MAP.x -= dx / MAP.s; MAP.z -= dy / MAP.s; MAP.moved += Math.abs(dx) + Math.abs(dy);
     mapDraw();
   });
   const up = (e) => {
     if (!MAP.ptrs.has(e.pointerId)) return; MAP.ptrs.delete(e.pointerId); if (MAP.ptrs.size < 2) pinch = null;
-    if (MAP.ptrs.size === 0 && MAP.moved < 8) { const r = cv.getBoundingClientRect(); MAP.pin = [MAP.x + (e.clientX - r.left - r.width / 2) / MAP.s, MAP.z + (e.clientY - r.top - r.height / 2) / MAP.s];
-      $('#mapGo').disabled = false; $('#mapHint').textContent = 'Punto scelto'; mapDraw(); }
+    if (MAP.ptrs.size === 0 && MAP.moved < 8) { const r = cv.getBoundingClientRect(); MAP.pin = [MAP.x + (e.clientX - r.left - r.width / 2) / MAP.s, MAP.z + (e.clientY - r.top - r.height / 2) / MAP.s]; mapBar(); mapDraw(); }
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); MAP.s = clamp(MAP.s * Math.exp(-e.deltaY * 0.0015), 0.08, 4); mapDraw(); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
   $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
   $('#mapClose').addEventListener('click', mapClose);
+  $('#mapIn').addEventListener('click', () => mapZoom(1.6));
+  $('#mapOut').addEventListener('click', () => mapZoom(1 / 1.6));
+  $('#mapMe').addEventListener('click', () => { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); });
+  $('#mapDest').addEventListener('click', () => { const l = $('#mapList'); if (l.classList.toggle('hide')) return; mapListFill(); });
+  $('#mapNav').addEventListener('click', () => { if (MAP.pin) navTo(MAP.pin[0], MAP.pin[1], 'Punto scelto'); });
+  $('#mapUn').addEventListener('click', () => { navClear(); mapBar(); mapDraw(); });
   $('#mapGo').addEventListener('click', () => {
     if (!MAP.pin) return; const [x, z] = MAP.pin; mapClose();
     teleport({ x, z, a: ST.mode === 'car' ? car.yaw : hero.a, n: 'Teletrasporto…' }); ST.snapT = 0.8; ST.snapN = 0;
   });
-  addEventListener('resize', () => { if (!$('#map').classList.contains('hide')) mapDraw(); });
+  addEventListener('resize', () => { if (MAP.open) mapDraw(); });
+  // legenda: le stesse icone della mappa
+  for (const [k, t] of [['officina', 'Officina'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia'], ['benzina', 'Distributore'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
+    const sp = document.createElement('span'), ic = document.createElement('canvas'); ic.width = ic.height = 48; const cx = ic.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 12, 12, 0.8);
+    sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
+  }
+}
+function mapKey(e) {
+  const c = e.code; e.preventDefault();
+  if (c === 'Escape' || c === 'KeyM') { if (!$('#mapList').classList.contains('hide')) $('#mapList').classList.add('hide'); else mapClose(); return; }
+  if (c === 'Equal' || c === 'NumpadAdd' || c === 'BracketRight') mapZoom(1.4);
+  else if (c === 'Minus' || c === 'NumpadSubtract' || c === 'Slash') mapZoom(1 / 1.4);
+  else if (c === 'ArrowLeft' || c === 'KeyA') { MAP.x -= 90 / MAP.s; mapDraw(); }
+  else if (c === 'ArrowRight' || c === 'KeyD') { MAP.x += 90 / MAP.s; mapDraw(); }
+  else if (c === 'ArrowUp' || c === 'KeyW') { MAP.z -= 90 / MAP.s; mapDraw(); }
+  else if (c === 'ArrowDown' || c === 'KeyS') { MAP.z += 90 / MAP.s; mapDraw(); }
+  else if ((c === 'Enter' || c === 'KeyN') && MAP.pin) navTo(MAP.pin[0], MAP.pin[1], 'Punto scelto');
+  else if (c === 'Backspace' || c === 'Delete') { navClear(); mapBar(); mapDraw(); }
+  else if (c === 'KeyC') { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); }
+}
+// ---------------- navigatore (js/nav.js): percorso sulla rete stradale verso la destinazione, indicazioni in alto
+const NAV = { router: null, R: null, dest: null, pos: 0, off: 0, reT: 0, t: 0, mode: '', m: null };
+const navCtx = $('#navA').getContext('2d');
+function navPos() { return ST.mode === 'car' ? [car.x, car.z, Math.sin(car.yaw), Math.cos(car.yaw)] : [hero.x, hero.z, Math.sin(hero.a), Math.cos(hero.a)]; }
+const navMode = () => (ST.mode === 'car' ? 'car' : 'foot');
+function navRoute() {
+  NAV.reT = 2.5; if (!NAV.router || !NAV.dest) return false;
+  const [x, z, ax, az] = navPos(), m = navMode();
+  NAV.R = NAV.router.route(x, z, NAV.dest.x, NAV.dest.z, m, ax, az); NAV.pos = 0; NAV.off = 0; NAV.mode = m; NAV.m = null;
+  return !!NAV.R;
+}
+function navSet(x, z, n) {
+  NAV.dest = { x, z, n: n || 'Punto scelto' }; G.nav = [Math.round(x), Math.round(z), NAV.dest.n];
+  if (!NAV.router) return true;   // il percorso arriva con la rete stradale
+  if (!navRoute()) { flash('Nessuna strada per arrivarci'); navClear(); return false; }
+  help.tip('nav', 'Segui la linea viola: in alto la prossima svolta e quanto manca. Se sbagli strada il percorso si ricalcola; lo togli dalla mappa.', 9);
+  return true;
+}
+function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').classList.add('hide'); }
+// la rete stradale è arrivata (insieme al traffico): strade sulla mappa e navigatore
+function netReady() {
+  const j = traffic.raw; if (!j) return; traffic.raw = null;
+  MAPV.setNet(j); NAV.router = new Router(j);
+  if (G.nav && Array.isArray(G.nav)) navSet(G.nav[0], G.nav[1], G.nav[2]);
+  if (MAP.open) mapDraw();
+}
+function updateNav(dt) {
+  if (!NAV.dest || !ST.started) return;
+  if ((NAV.t -= dt) > 0) return; NAV.t = 0.2; NAV.reT -= 0.2;
+  const m = navMode();
+  if ((!NAV.R || m !== NAV.mode) && NAV.reT <= 0) navRoute();
+  const R = NAV.R; if (!R) { $('#nav').classList.add('hide'); return; }
+  const [x, z] = navPos(), dd = Math.hypot(x - NAV.dest.x, z - NAV.dest.z);
+  const [s, d] = progress(R, x, z, NAV.pos - 40, NAV.pos + 260);
+  if (d < (m === 'car' ? 28 : 18)) { NAV.pos = s; NAV.off = 0; } else NAV.off += 0.2;
+  if (dd < (m === 'car' ? 20 : 9) || (R.len - NAV.pos < 15 && dd < 120)) { flash('Sei arrivato: ' + NAV.dest.n); audio.pickup('health'); navClear(); return; }
+  if (NAV.off > 1.2 && NAV.reT <= 0) { navRoute(); NAV.t = 0; return; }   // nuovo percorso: indicazioni al prossimo fotogramma
+  const nm = R.man.find((q) => q.s > NAV.pos + 2) || R.man[R.man.length - 1];
+  if (nm !== NAV.m) { NAV.m = nm; drawArrow(navCtx, nm, 96); $('#navT').textContent = nm.type === 'arrive' ? 'Arrivo: ' + NAV.dest.n : say(nm); }
+  $('#navD').textContent = fmtDist(nm.s - NAV.pos); $('#navR').textContent = fmtDist(R.len - NAV.pos) + ' · ' + NAV.dest.n;
+  $('#nav').classList.remove('hide');
 }
 // dopo il teletrasporto: quando i riquadri sono caricati metto l'auto sulla strada più vicina al punto scelto
 function snapAfterTeleport(dt) {
@@ -1181,14 +1322,24 @@ async function radioLoad() {
 // Con Web Audio (flussi con CORS) si abbassa la radio; altrimenti su iPhone l'elemento audio ha volume fisso:
 // allora la si silenzia a zero e, per il bilanciamento, si alzano motore ed effetti (con limitatore).
 function radioMix() {
-  const v = OPT.radioV ?? 0.7, el = RADIO.el;
-  if (RADIO.gain) { RADIO.gain.gain.value = v * v; audio.setFxMul(1); if (el) el.muted = false; return; }
-  if (el) { el.volume = v; el.muted = v < 0.03; }
-  audio.setFxMul(RADIO.on && v >= 0.03 ? Math.min(2.6, 1 / Math.max(0.38, v * v)) : 1);
+  const v = OPT.radioV ?? 0.7, el = RADIO.el, amb = RADIO.amb ?? 1;
+  if (RADIO.gain) { RADIO.gain.gain.value = v * v * amb; audio.setFxMul(1); if (el) el.muted = false; return; }
+  if (el) { el.volume = v * amb; el.muted = v < 0.03 || amb < 0.5; }
+  audio.setFxMul(RADIO.on && v >= 0.03 && amb >= 0.5 ? Math.min(2.6, 1 / Math.max(0.38, v * v)) : 1);
+}
+// la radio si sente solo alla guida: scendendo sfuma, dopo un po' a piedi il flusso si ferma; risalendo riparte in diretta
+function radioAir(dt) {
+  const air = ST.started && ST.mode === 'car' && !NOW.dead && !LIFE.dead, was = RADIO.amb ?? 1;
+  if (air !== RADIO.air) { RADIO.air = air; $('#rFoot').classList.toggle('hide', air || !ST.started); }
+  RADIO.amb = was + ((air ? 1 : 0) - was) * Math.min(1, dt * 3); if (RADIO.amb < 0.01) RADIO.amb = 0; if (RADIO.amb > 0.99) RADIO.amb = 1;
+  if (RADIO.amb !== was) radioMix();
+  if (!RADIO.on || !RADIO.el || ST.bg) return;
+  if (!air) { RADIO.offT = (RADIO.offT || 0) + dt; if (RADIO.offT > 12 && !RADIO.held) { RADIO.el.pause(); RADIO.held = true; } }
+  else { RADIO.offT = 0; if (RADIO.held) { RADIO.held = false; const el = RADIO.el; try { el.load(); } catch (e) {} el.play().catch(() => {}); } }
 }
 function radioVol(v) { OPT.radioV = v; saveOpt(); radioMix(); }
 function radioPlay(cors = true, st = RADIO.list[RADIO.i]) {
-  if (!st) return;
+  if (!st) return; RADIO.held = false; RADIO.offT = 0;
   if (RADIO.el) { RADIO.el.pause(); RADIO.el.removeAttribute('src'); RADIO.el.load(); }
   const el = RADIO.el = new Audio(); RADIO.gain = null;
   if (cors && audio.ctx) {   // volume tramite Web Audio (su iPhone il volume dell'elemento audio non si può cambiare)
@@ -1250,27 +1401,51 @@ $('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra 
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti
-const miniImg = new Image(); miniImg.src = 'data/minimap.jpg?v=' + V;
-const mini = $('#mini').getContext('2d'); const MW = meta.ntx * meta.tile;
-// icona delle officine: chiave inglese scura su un tondo giallo
-function wrench(c, x, y, k = 1) {
-  c.save(); c.translate(x, y); c.scale(k, k);
-  c.fillStyle = '#f2c230'; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fill(); c.stroke();
-  c.rotate(-0.78); c.fillStyle = '#1c2430'; c.fillRect(-1.8, -2.5, 3.6, 9.5); c.beginPath(); c.arc(0, -4, 4.4, 0, 7); c.fill();
-  c.fillStyle = '#f2c230'; c.fillRect(-1.5, -10, 3, 5.6); c.restore();
+const mini = $('#mini').getContext('2d');
+const MAPV = new MapView(meta, V); MAPV.onload = () => { if (MAP.open) mapDraw(); };
+// icone delle mappe: officina (chiave inglese), pronto soccorso, farmacia, distributore, la tua auto, destinazione, luogo
+function poiIcon(c, k, x, y, s = 1) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.75)';
+  const disc = (col, r = 10) => { c.fillStyle = col; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.stroke(); };
+  if (k === 'officina') {
+    disc('#f2c230'); c.rotate(-0.78); c.fillStyle = '#1c2430'; c.fillRect(-1.8, -2.5, 3.6, 9.5); c.beginPath(); c.arc(0, -4, 4.4, 0, 7); c.fill();
+    c.fillStyle = '#f2c230'; c.fillRect(-1.5, -10, 3, 5.6);
+  } else if (k === 'ps') {
+    c.fillStyle = '#e23b3b'; c.beginPath(); c.moveTo(-6, -10); c.arcTo(10, -10, 10, 10, 4); c.arcTo(10, 10, -10, 10, 4); c.arcTo(-10, 10, -10, -10, 4); c.arcTo(-10, -10, 10, -10, 4); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff'; c.fillRect(-6, -6.5, 3, 13); c.fillRect(3, -6.5, 3, 13); c.fillRect(-4, -1.5, 8, 3);
+  } else if (k === 'farmacia') {
+    disc('#1f9d4f'); c.fillStyle = '#fff'; c.fillRect(-2, -6.5, 4, 13); c.fillRect(-6.5, -2, 13, 4);
+  } else if (k === 'benzina') {
+    disc('#2b5fb3'); c.fillStyle = '#fff'; c.fillRect(-5, -6, 7, 12); c.fillStyle = '#2b5fb3'; c.fillRect(-3.5, -4.5, 4, 3.5);
+    c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(2, -3); c.lineTo(5, -1); c.lineTo(5, 4); c.stroke();
+  } else if (k === 'auto') {
+    c.lineWidth = 3; c.strokeStyle = '#fff'; c.fillStyle = '#3d8bff'; c.beginPath(); c.arc(0, 0, 9, 0, 7); c.fill(); c.stroke();
+  } else if (k === 'dest') {
+    disc('#a43ee8', 11); c.fillStyle = '#fff'; c.fillRect(-4, -7, 2, 14); c.beginPath(); c.moveTo(-2, -7); c.lineTo(6, -4); c.lineTo(-2, -1); c.closePath(); c.fill();
+  } else if (k === 'luogo') {
+    disc('#5b6b7a', 8); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 3, 0, 7); c.fill();
+  }
+  c.restore();
 }
+// la minimappa gira col veicolo; più vai veloce, più si allarga
+const MINI = { span: 420 };
 function drawMini(x, z, a) {
   const c = mini, W = 300, R = W / 2; c.save(); c.clearRect(0, 0, W, W);
-  c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); c.fillStyle = '#1e3e5c'; c.fillRect(0, 0, W, W);
-  const span = 420; const k = miniImg.width / MW;
-  c.translate(R, R); c.rotate(a + Math.PI); c.scale(W / span / k, W / span / k);
-  if (miniImg.complete) c.drawImage(miniImg, -(x - meta.x0) * k, -(z - meta.z0) * k);
+  c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, W);
+  const want = ST.mode === 'car' ? 400 + clamp(Math.abs(car.speed) * 10, 0, 450) : 300; MINI.span += (want - MINI.span) * 0.06;
+  const span = MINI.span, sc = W / span;
+  MAPV.draw(c, { cx: x, cz: z, s: sc, rot: a + Math.PI, w: W, h: W, route: NAV.R, from: NAV.pos, me: [x, z] });
   c.restore();
   // punti sulla mappa: scostamento nel mondo -> schermo (la mappa è ruotata di a + 180°)
-  const th = a + Math.PI, co = Math.cos(th), si = Math.sin(th), sc = W / span;
+  const th = a + Math.PI, co = Math.cos(th), si = Math.sin(th);
   const blip = (dx, dz, lim) => { let sx = (dx * co - dz * si) * sc, sy = (dx * si + dz * co) * sc; const d = Math.hypot(sx, sy); const edge = d > lim; if (edge) { sx *= lim / d; sy *= lim / d; } return [R + sx, R + sy, edge]; };
   { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = 'rgba(12,20,28,.8)'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '800 17px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
-  for (const q of GARS) { const dx = q[0] - x, dz = q[1] - z; if (dx * dx + dz * dz > 650 * 650) continue; const [bx, by, edge] = blip(dx, dz, R - 13); wrench(c, bx, by, edge ? 0.85 : 1.1); }   // officine
+  // servizi: officine e pronto soccorso anche da lontano (al bordo), farmacie e distributori solo vicini
+  for (const q of poiAll()) {
+    const dx = q.x - x, dz = q.z - z, d2 = dx * dx + dz * dz, far = q.k === 'officina' ? 650 : q.k === 'ps' ? 1e9 : span * 0.7;
+    if (d2 > far * far) continue; const [bx, by, edge] = blip(dx, dz, R - 13); if (edge && (q.k === 'farmacia' || q.k === 'benzina')) continue;
+    poiIcon(c, q.k, bx, by, edge ? 0.85 : 1.1);
+  }
   for (const o of PICK.spots.values()) {   // raccolte entro 150 m: rosso salute, blu giubbotto, giallo armi
     const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue;
     const [bx, by] = blip(dx, dz, R); c.fillStyle = o.kind === 'health' ? '#ff4d5e' : o.kind === 'armor' ? '#5aa0ff' : '#ffcc33'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, 6, 0, 7); c.fill(); c.stroke();
@@ -1278,6 +1453,7 @@ function drawMini(x, z, a) {
   const tnow = performance.now();
   for (const o of LEFT) if (o.call > tnow) { const [bx, by, edge] = blip(o.x - x, o.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }   // il veicolo che ti sei fatto portare
   if (ST.mode === 'foot') { const [bx, by, edge] = blip(car.x - x, car.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }
+  if (NAV.dest) { const [bx, by, edge] = blip(NAV.dest.x - x, NAV.dest.z - z, R - 15); poiIcon(c, 'dest', bx, by, edge ? 0.95 : 1.15); }
   c.save(); c.translate(R, R); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 12); c.lineTo(0, 6); c.lineTo(-10, 12); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
@@ -1673,14 +1849,14 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, navSet, navClear, MAPV, mapDraw, mapClose, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
   if (ST.bg === bg) return; ST.bg = bg;
   if (bg) {
     if (audio.ctx) audio.ctx.suspend();
-    if (RADIO.el && RADIO.on) { RADIO.el.pause(); RADIO.resume = true; }
+    if (RADIO.el && RADIO.on && !RADIO.held) { RADIO.el.pause(); RADIO.resume = true; }
   } else {
     if (audio.ctx && ST.started) audio.ctx.resume();
     if (RADIO.resume && RADIO.el) {   // flusso in diretta: si ricarica per non sentire audio vecchio
@@ -1837,13 +2013,14 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
   let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
+  radioAir(dt);
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     readInput(dt); snapAfterTeleport(dt);
     if (ST.mode === 'car') {
       car.update(dt, ST.started && !SV.st ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
-    updateService(dt);
+    updateService(dt); updateNav(dt);
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
     smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }

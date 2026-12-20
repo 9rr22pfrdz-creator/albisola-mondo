@@ -8,9 +8,10 @@ e con il DB Topografico della Regione (quote 3D di strade, ponti e binari). Scri
 
   data/meta.json          indice, origine, luoghi, profili delle vie
   data/far.json           terreno lontano (20 m) + volumi semplici degli edifici
-  data/world.jpg          mappa colore dell'intera area (terreno lontano + minimappa)
   data/t/<i>_<j>.json     riquadro vicino: altezze 2.5 m, edifici, tetti, strisce, alberi, auto, arredo
   data/t/<i>_<j>.png      riquadro vicino: mappa superfici (R asfalto e G pavimentazione come distanza dal bordo, B prato)
+
+Poi tools/mappa.py ricava dai riquadri la mappa (data/map/) e la mappa colore del terreno lontano (data/world.jpg).
 """
 import json, math, os, sys, glob, hashlib, collections, time
 import numpy as np
@@ -3316,44 +3317,8 @@ FS = 20.0; fk = int(FS / GS)
 Hf = H[::fk, ::fk]
 far = dict(step=FS, nx=Hf.shape[1], nz=Hf.shape[0], h=[int(round(v * 10)) for v in Hf.ravel()], b=far_b)
 json.dump(far, open(os.path.join(OUT, 'far.json'), 'w'), separators=(',', ':'))
-# mappa colore 2048
-MS = 4096   # 11.6 km di mondo: ~0.35 px/m per minimappa e mappa grande
-img = Image.fromarray(LCcol[LC]).resize((MS, MS), Image.BILINEAR)
-# rilievo (ombreggiatura)
-gx, gz = np.gradient(Hs, GS)
-shade = np.clip(1.0 - (gx * -0.6 + gz * -0.6) * 0.5, 0.65, 1.25)
-shade_img = Image.fromarray((shade / 1.25 * 255).astype(np.uint8)).resize((MS, MS), Image.BILINEAR)
-arr = np.array(img).astype(np.float32) * (np.array(shade_img)[..., None].astype(np.float32) / 255.0 * 1.25)
-seaimg = np.array(Image.fromarray((SEA * 255).astype(np.uint8)).resize((MS, MS), Image.BILINEAR)).astype(np.float32)[..., None] / 255
-arr = arr * (1 - seaimg) + np.array([46, 94, 128], np.float32) * seaimg
-img = Image.fromarray(arr.clip(0, 255).astype(np.uint8))
-dr = ImageDraw.Draw(img)
-k = MS / (NTX * TILE)
-def dpoly(g, fill):
-    if g.is_empty: return
-    if g.geom_type in ('MultiPolygon', 'GeometryCollection'):
-        for q in g.geoms: dpoly(q, fill)
-        return
-    if g.geom_type != 'Polygon': return
-    dr.polygon([((x - X0) * k, (z - Z0) * k) for x, z in g.exterior.coords], fill=fill)
-for g in GREEN_U: dpoly(g, (96, 130, 64))
-for g in DIRT_U: dpoly(g, (160, 140, 105))
-for g in PAVE_U: dpoly(g, (196, 188, 174))
-dpoly(RIVER, (70, 120, 130))
-for g in ASPH_U: dpoly(g, (92, 94, 98))
-for b in BLD: dpoly(b['P'], tuple(((b['rcol'] >> s) & 255) for s in (16, 8, 0)))
-img.save(os.path.join(OUT, 'world.jpg'), quality=88)
-# mappa per la minimappa (più leggibile: strade chiare)
-mimg = Image.new('RGB', (MS, MS), (54, 60, 52)); dr = ImageDraw.Draw(mimg)
-mimg.paste(Image.fromarray((np.array(Image.fromarray(LCcol[LC]).resize((MS, MS))) * 0.45).astype(np.uint8)))
-dr = ImageDraw.Draw(mimg)
-seam = Image.fromarray((SEA * 255).astype(np.uint8)).resize((MS, MS))
-mimg.paste((30, 62, 92), mask=seam)
-dpoly(RIVER, (40, 92, 130))
-for g in PAVE_U: dpoly(g, (120, 118, 110))
-for g in ASPH_U: dpoly(g, (235, 235, 230))
-for b in BLD: dpoly(b['P'], (150, 140, 128))
-mimg.save(os.path.join(OUT, 'minimap.jpg'), quality=85)
+# le immagini della mappa (data/map/) e la mappa colore del terreno lontano (data/world.jpg) si fanno dopo,
+# dai riquadri appena scritti: python3 tools/mappa.py
 
 # ------------------------------------------------------------------ meta
 def place(name, x, z, a=0.0):

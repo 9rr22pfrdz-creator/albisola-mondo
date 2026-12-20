@@ -25,10 +25,35 @@ canvas{display:block}
 #map{position:fixed;inset:0;z-index:20;background:#1e3e5c;touch-action:none}
 #map.hide{display:none}
 #mapC{position:absolute;inset:0;width:100%;height:100%}
-#mapBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center;background:rgba(12,20,28,.8);padding:8px 10px;border-radius:14px;color:#fff;font-weight:600;font-size:14px}
-#mapBar button{height:38px;padding:0 14px;border-radius:10px;border:0;font-weight:800;font-size:15px;background:#46d778;color:#0b1a10}
+#mapBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;display:flex;gap:8px;align-items:center;background:rgba(12,20,28,.8);padding:8px 10px;border-radius:14px;color:#fff;font-weight:600;font-size:14px}
+#mapHint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#mapBar button{flex:none;white-space:nowrap;height:38px;padding:0 14px;border-radius:10px;border:0;font-weight:800;font-size:15px;background:#46d778;color:#0b1a10}
 #mapBar button:disabled{opacity:.4}
-#mapBar #mapClose{background:rgba(255,255,255,.2);color:#fff}
+@media (max-width:620px){#mapBar{gap:5px;padding:6px 7px}#mapBar button{padding:0 9px;font-size:13px;height:34px}#mapHint{font-size:12px}}
+#mapBar #mapClose,#mapBar #mapUn{background:rgba(255,255,255,.2);color:#fff}
+#mapBar #mapNav{background:#c45cff;color:#fff}
+#mapTop{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:80px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+#mapTop>*{pointer-events:auto}
+#mapDest{height:40px;padding:0 14px;border-radius:12px;border:0;background:#c45cff;color:#fff;font-weight:800;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap}
+#mapLeg{display:flex;flex-wrap:wrap;gap:4px 12px;background:rgba(12,20,28,.72);border-radius:12px;padding:6px 10px;font-size:12px;font-weight:600;color:#fff}
+#mapLeg span{display:flex;align-items:center;gap:5px}
+#mapLeg canvas{width:24px;height:24px}
+@media (max-width:760px),(max-height:430px){#mapLeg{display:none}}
+#mapList{position:absolute;top:calc(58px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:min(330px,80vw);max-height:calc(100% - 140px);overflow:auto;background:rgba(14,22,30,.94);border-radius:14px;padding:8px;box-shadow:0 8px 30px rgba(0,0,0,.5);touch-action:pan-y}
+#mapList.hide{display:none}
+#mapList h5{margin:6px 6px 4px;font-size:12px;opacity:.65;text-transform:uppercase;letter-spacing:.5px}
+#mapList button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#fff;padding:7px 6px;border-radius:10px;font-size:14px;font-weight:600}
+#mapList button:hover{background:rgba(255,255,255,.08)}
+#mapList canvas{width:28px;height:28px;flex:none}
+#mapList small{display:block;font-weight:500;font-size:12px;opacity:.65}
+#mapZoom{position:absolute;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+#mapZoom button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(12,20,28,.8);color:#fff;font-size:22px;font-weight:700}
+#nav{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(12,20,28,.84);border-left:4px solid #c45cff;padding:5px 16px 5px 8px;border-radius:12px;max-width:min(560px,64vw);pointer-events:none}
+#nav.hide{display:none}
+#nav canvas{width:46px;height:46px;flex:none}
+#nav b{display:block;font-size:20px;font-weight:800;line-height:1.1}
+#nav span{display:block;font-size:14px;font-weight:600;line-height:1.25}
+#nav small{display:block;font-size:11px;opacity:.7}
 #gauge{position:absolute;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:220px;height:110px}
 #flash{position:absolute;top:28%;left:50%;transform:translateX(-50%);background:rgba(12,20,28,.78);padding:8px 18px;border-radius:12px;opacity:0;transition:opacity .3s;font-weight:600}
 #flash.show{opacity:1}
@@ -127,7 +152,7 @@ body.touch.foot #gauge{display:none}
 #banner b{display:block;font-size:26px;font-style:italic;font-weight:800;letter-spacing:.3px;line-height:1.1}
 #banner span{display:block;font-size:14px;font-style:italic;font-weight:600;opacity:.85}
 #statList .row b{font-weight:700;font-variant-numeric:tabular-nums}
-#rName{cursor:pointer}#rName::after{content:' ▾';opacity:.7}
+#rName{cursor:pointer}#rFoot{font-size:11px;opacity:.75;margin:-2px 0 4px}#rName::after{content:' ▾';opacity:.7}
 #rList{margin-top:6px;width:min(300px,70vw)}
 #rFind{width:100%;box-sizing:border-box;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;padding:0 8px;font-size:13px;-webkit-user-select:text;user-select:text}
 #rItems{max-height:min(46vh,260px);overflow-y:auto;margin-top:5px;touch-action:pan-y;-webkit-overflow-scrolling:touch;font-size:13px}
@@ -185,7 +210,7 @@ body.aimfp #xhair{display:block}
 #svHint:empty{display:none}
 #svFade{position:absolute;inset:0;background:#05080b;opacity:0;transition:opacity .4s;display:flex;align-items:center;justify-content:center;font-size:22px;font-style:italic}
 #svFade.on{opacity:.94}
-body.svc #touch,body.svc #gauge,body.svc #help,body.svc #mini,body.svc #money,body.svc #clock,body.svc #life,body.svc #weap,body.svc #banner,body.svc #street,body.svc #stats,body.svc #stam,body.svc #topbtns{display:none}
+body.svc #touch,body.svc #gauge,body.svc #help,body.svc #mini,body.svc #money,body.svc #clock,body.svc #life,body.svc #weap,body.svc #banner,body.svc #street,body.svc #stats,body.svc #stam,body.svc #topbtns,body.svc #nav{display:none}
 #garList .gar span:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #garList .gar small{flex-basis:100%;opacity:.6;font-size:12px;margin-left:26px}
 #garList .sw{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
