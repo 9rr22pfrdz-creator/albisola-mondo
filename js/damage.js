@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt30';
+import { VEHICLES } from './vehicles.js?v=gt31';
 
 export const HP = { MAX: 1000, SMOKE: 650, DARK: 400, FIRE: 250 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -78,10 +78,9 @@ function hingeOf(L, id, side) {
 }
 
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
-const BURNT = new THREE.MeshLambertMaterial({ color: '#141312' });
+const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
 const INNER = new THREE.MeshLambertMaterial({ color: '#0d0d0e', side: THREE.BackSide });
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
-const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 // stato dei danni di un modello guidabile (M: { group, wheels, veh, ... } come lo crea main.js o il traffico)
 export class Dmg {
@@ -158,7 +157,7 @@ export class Dmg {
         const gy = toG.elements[1] * arr[i] + toG.elements[5] * arr[i + 1] + toG.elements[9] * arr[i + 2] + toG.elements[13];
         const gz = toG.elements[2] * arr[i] + toG.elements[6] * arr[i + 1] + toG.elements[10] * arr[i + 2] + toG.elements[14];
         const ex = gx - P.x, ey = (gy - P.y) * (R / RY), ez = gz - P.z, d2 = ex * ex + ey * ey + ez * ez; if (d2 >= R2) continue;
-        const f = (1 - d2 / R2) ** 2, n = hash(gx, gy, gz) - 0.5, k = depth * f * (1 + 0.7 * n);
+        const f = (1 - d2 / R2) ** 2, n = 0.5 * Math.sin(gx * 6.1 + gz * 2.3) * Math.sin(gy * 7.3 + gz * 4.9 + gx * 1.7), k = depth * f * (1 + 0.7 * n);   // grinze morbide, non punte
         // spinta verso l'interno, un po' schiacciata in basso, con grinze; mai oltre 32 cm dalla forma originale
         let nx = gx + Dg.x * k, ny = gy - k * 0.25 * (0.5 + n), nz = gz + Dg.z * k;
         const r0x = toG.elements[0] * rest[i] + toG.elements[4] * rest[i + 1] + toG.elements[8] * rest[i + 2] + toG.elements[12], r0y = toG.elements[1] * rest[i] + toG.elements[5] * rest[i + 1] + toG.elements[9] * rest[i + 2] + toG.elements[13], r0z = toG.elements[2] * rest[i] + toG.elements[6] * rest[i + 1] + toG.elements[10] * rest[i + 2] + toG.elements[14];
@@ -182,7 +181,7 @@ export class Dmg {
     const L = new THREE.Vector3(lx, ly, lz).applyMatrix4(new THREE.Matrix4().copy(toG).invert()), R2 = (R * 1.05) ** 2;
     if (!g.index) for (let o = 0; o < p.length; o += 9) {
       a.set(p[o], p[o + 1], p[o + 2]); if (a.distanceToSquared(L) > R2 * 2.2) continue;
-      b.set(p[o + 3], p[o + 4], p[o + 5]); c.set(p[o + 6], p[o + 7], p[o + 8]); q.subVectors(c, b).cross(a.clone().sub(b)).normalize().negate();
+      b.set(p[o + 3], p[o + 4], p[o + 5]); c.set(p[o + 6], p[o + 7], p[o + 8]); q.subVectors(c, b).cross(a.clone().sub(b)).normalize();
       if (!Number.isFinite(q.x)) continue; for (let k = 0; k < 3; k++) { n[o + k * 3] = q.x; n[o + k * 3 + 1] = q.y; n[o + k * 3 + 2] = q.z; }
     }
     g.attributes.normal.needsUpdate = true;
@@ -219,7 +218,7 @@ export class Dmg {
     this.prep(); this.dead = true; this.hp = 0;
     for (const e of this.def) {
       const m = e.m, mats = Array.isArray(m.material) ? m.material : [m.material];
-      if (m.geometry.attributes.color && m.geometry.attributes.pm) { const c = m.geometry.attributes.color.array, pm = m.geometry.attributes.pm.array; for (let i = 0; i < c.length; i++) c[i] *= 0.18; for (let i = 0; i < pm.length; i++) if (pm[i] >= 2) pm[i] = 0; m.geometry.attributes.color.needsUpdate = true; m.geometry.attributes.pm.needsUpdate = true; }
+      if (m.geometry.attributes.color && m.geometry.attributes.pm) { const c = m.geometry.attributes.color.array, pm = m.geometry.attributes.pm.array; for (let i = 0; i < c.length; i++) c[i] = c[i] * 0.12 + 0.035; for (let i = 0; i < pm.length; i++) if (pm[i] >= 2) pm[i] = 0; m.geometry.attributes.color.needsUpdate = true; m.geometry.attributes.pm.needsUpdate = true; }
       else m.material = Array.isArray(m.material) ? mats.map(() => BURNT) : BURNT;
     }
     if (this.M.mat) this.M.mat.userData.u.uPaint.value.setRGB(0.05, 0.045, 0.04);

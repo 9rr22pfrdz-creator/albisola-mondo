@@ -3,10 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehHi, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt30';
-import { carMaterial } from './models.js?v=gt30';
-import { DN, lightMaterial } from './daynight.js?v=gt30';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt30';
+import { VEHICLES, vehHi, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt31';
+import { carMaterial } from './models.js?v=gt31';
+import { DN, lightMaterial } from './daynight.js?v=gt31';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt31';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -552,7 +552,7 @@ export class Traffic {
         if (!q.I) q.I = inertia(q.m || 1300, q.L, q.W); if (!q.m) q.m = 1300;
         separate(c, q, C); const j = impulse(c, q, C, 0.12, 0.35);
         if (q === OB) hitOwn = true;
-        if (j / Math.min(c.m, q.m) > 1.5) this.events.push({ t: 'bump', v: j / Math.min(c.m, q.m), x: C.px, z: C.pz, c, q });
+        if (j / Math.min(c.m, q.m) > 1.5 && q !== OB) this.events.push({ t: 'bump', v: j / Math.min(c.m, q.m), x: C.px, z: C.pz, nx: C.nx, nz: C.nz, dvc: j / c.m, dvq: j / q.m, c, q });
       };
       for (const q of this.cars) if (!q.dead && !q.fly && (q.free ? q.id > c.id : true)) one(q, q.prev, true);
       for (const q of L) one(q, q.prev, false);
@@ -787,7 +787,14 @@ export class Traffic {
         const g = this.world.surfaceAt(c.x, c.z, c.y + 1);
         if (c.y < g) { c.y = g; if (F.vel.y < -2) F.vel.y *= -0.3; else F.vel.y = 0; F.vel.x *= 0.55; F.vel.z *= 0.55; F.w.multiplyScalar(0.5); }
         const ang = F.w.length(); if (ang > 1e-3) { this._q.setFromAxisAngle(this._p.copy(F.w).divideScalar(ang), ang * dt); F.q.premultiply(this._q); }
-        if (!F.still && c.y <= g + 0.01 && F.vel.lengthSq() < 0.5 && F.t > 0.6) { F.still = true; F.w.set(0, 0, 0); F.vel.set(0, 0, 0); this._p.set(0, 1, 0).applyQuaternion(F.q); c.flip = this._p.y < 0.35; }   // ferma: se è sottosopra prende fuoco
+        if (!F.still && c.y <= g + 0.01 && F.vel.lengthSq() < 0.5 && F.t > 0.6) {
+          F.still = true; F.w.set(0, 0, 0); F.vel.set(0, 0, 0); this._p.set(0, 1, 0).applyQuaternion(F.q); c.flip = this._p.y < 0.35;   // ferma: se è sottosopra prende fuoco
+          if (!c.flip) {   // ricaduta sulle ruote: torna un corpo solido, fermo (un relitto o un'auto abbandonata)
+            this._p.set(0, 0, 1).applyQuaternion(F.q); c.yaw = Math.atan2(this._p.x, this._p.z); c.pitch = 0; c.fly = null;
+            c.free = true; c.stall = true; c.vx = c.vz = c.w = 0; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = 0; c.stillT = 0;
+            if (c.own) c.own.group.rotation.set(0, c.yaw, 0);
+          }
+        }
         if (!c.burn && !c.keep && ((F.t > 9 && !this.inView(c.x, c.z, 140)) || F.t > 40)) c.dead = true;
         continue;
       }

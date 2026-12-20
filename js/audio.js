@@ -85,6 +85,26 @@ export class CarAudio {
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = mass > 0.1 ? 900 : 2600; f.Q.value = 0.8;
     const g2 = c.createGain(); g2.gain.setValueAtTime(0.6 * lvl, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + (mass > 0.1 ? 0.6 : 0.3)); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.7);
   }
+  // esplosione: botto basso che rimbomba, scoppio di rumore, sfrigolio di pezzi che ricadono (vol: 0..1 con la distanza)
+  boom(vol = 1) {
+    const c = this.ctx; if (!c || vol <= 0.01) return; const t = c.currentTime;
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(24, t + 1.4);
+    const g = c.createGain(); g.gain.setValueAtTime(1.2 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1.7);
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(5000, t); f.frequency.exponentialRampToValueAtTime(180, t + 1.8);
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.0001, t); g2.gain.exponentialRampToValueAtTime(1.0 * vol, t + 0.012); g2.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 2.3);
+    for (let i = 0; i < 6; i++) setTimeout(() => this.smash(4 + Math.random() * 6, Math.random() < 0.5 ? 0.16 : 0.03), 500 + i * 180 + Math.random() * 200);
+  }
+  // fiamme: crepitio continuo (lvl 0 = spento), più forte quanto più è vicino il fuoco
+  fire(lvl) {
+    const c = this.ctx; if (!c) return;
+    if (!this.fireG) {
+      const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.6;
+      const am = c.createGain(); am.gain.value = 0; const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 13; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
+      this.fireG = c.createGain(); this.fireG.gain.value = 0; s.connect(f); f.connect(am); am.connect(this.fireG); this.fireG.connect(this.master); s.start(); lfo.start(); this.fireLfo = lfo;
+    }
+    this.fireG.gain.setTargetAtTime(Math.min(0.5, lvl * 0.5), c.currentTime, 0.15); this.fireLfo.frequency.setTargetAtTime(9 + Math.random() * 9, c.currentTime, 0.05);
+  }
   shiftSound(up) {
     const c = this.ctx; if (!c) return; const t = c.currentTime;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = up ? 2400 : 1600; f.Q.value = 2;

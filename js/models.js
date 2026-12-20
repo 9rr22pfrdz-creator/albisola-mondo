@@ -206,7 +206,7 @@ const AX_F = 1.25, AX_R = -1.33, WR = 0.315, TRK = 0.765;
 
 export function playerCar(color = '#0b0c0f', renderer = null) {
   const grp = new THREE.Group();
-  const env = carEnv(renderer); if (env) setCarEnv(env);
+  const env = CAR_ENV || carEnv(renderer); if (env && env !== CAR_ENV) setCarEnv(env);
   // --- carrozzeria
   const SUB = 6, NH = 36, BELT = 20, ROOF = 32; // indici nel mezzo profilo (5*4, 8*4)
   const nS = (ST.length - 1) * SUB + 1, M = NH * 2;

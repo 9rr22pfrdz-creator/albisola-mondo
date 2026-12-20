@@ -2,7 +2,7 @@
 // mesh istanziate (fumo con trasparenza normale, fuoco e scintille additivi), più una luce puntiforme che si sposta sul
 // fuoco o sull'esplosione più vicini (sempre presente nella scena, così aggiungerla non ricompila i materiali).
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt30';
+import { DN } from './daynight.js?v=gt31';
 
 function puffTexture() {   // sbuffo morbido e un po' irregolare
   const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
@@ -32,7 +32,7 @@ void main(){
 const FS = `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol;
 #include <fog_pars_fragment>
 void main(){
-  float a = texture2D(map, vUv).r * vCol.a; if (a < 0.004) discard;
+  float a = texture2D(map, vUv).a * vCol.a; if (a < 0.004) discard;
   gl_FragColor = vec4(vCol.rgb, a);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -40,7 +40,7 @@ void main(){
 }`;
 const FSADD = `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol;
 void main(){
-  float a = texture2D(map, vUv).r * vCol.a; if (a < 0.004) discard;
+  float a = texture2D(map, vUv).a * vCol.a; if (a < 0.004) discard;
   gl_FragColor = vec4(vCol.rgb * a, 1.0);
 #include <colorspace_fragment>
 }`;
@@ -89,9 +89,9 @@ export class FX {
   }
   // un filo di fumo (colore grigio 0 bianco … 1 nero), da un motore danneggiato
   smoke(x, y, z, dark, k = 1, vx = 0, vz = 0) {
-    const c = 0.82 - 0.72 * dark;
+    const c = 0.74 - 0.64 * dark;
     this.smokeP.add({ x: x + rnd(0.15), y, z: z + rnd(0.15), vx: vx * 0.3 + rnd(0.3), vy: 0.9 + Math.random() * 0.6, vz: vz * 0.3 + rnd(0.3), s0: 0.35 * k, s1: (1.6 + dark) * k, life: 2.2 + Math.random() * 1.2 + dark,
-      r: c, g: c, b: c * 1.02, a: 0.5 + 0.25 * dark, rise: 0.6, drag: 0.6, rot: Math.random() * 6.28, spin: rnd(0.6), lit: true });
+      r: c, g: c, b: c * 1.02, a: 0.32 + 0.33 * dark, rise: 0.6, drag: 0.6, rot: Math.random() * 6.28, spin: rnd(0.6), lit: true });
   }
   // fiamme (k = grandezza): lingue additive e fumo nero sopra
   flame(x, y, z, k = 1, vx = 0, vz = 0) {
