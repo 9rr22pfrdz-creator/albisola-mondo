@@ -12,7 +12,7 @@ const PAL = {
   sun: [C('#fff1dc'), C('#ff9a55'), C('#9fb6e6')],
   hs: [C('#dfeeff'), C('#c2abc6'), C('#44558a')],
   hg: [C('#8a7f6a'), C('#6b5a52'), C('#1b1d27')],
-  sea: [C('#9ec2e0'), C('#d79a7c'), C('#0a1424')],
+  sea: [C('#9ec2e0'), C('#d79a7c'), C('#07101f')],
 };
 const RISE = 6.5, SET = 19.5;   // alba e tramonto (ore)
 

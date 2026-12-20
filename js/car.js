@@ -262,8 +262,8 @@ export class Car {
             if (d >= rad) continue;
             const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw), vx = fxw * this.u + fzw * this.v, vz = fzw * this.u - fxw * this.v;
             this.w.smashWall(c, vx, vz);
-            const k = c.w.k === 2 ? 0.985 : 0.95; this.u *= k; this.v *= k;
-            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.w.k === 2 ? 0.01 : 0.05 });
+            const k = c.w.k === 2 || c.w.k === 6 ? 0.985 : 0.95; this.u *= k; this.v *= k;
+            this.events.push({ t: 'smash', v: Math.hypot(vx, vz), m: c.w.k === 2 ? 0.01 : c.w.k === 6 ? 0.02 : 0.05 });
             continue;
           }
           if (d >= rad * 0.6 || d < 1e-4) continue; nx = ddx / d; nz = ddz / d; pen = rad * 0.6 - d;

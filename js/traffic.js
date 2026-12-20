@@ -3,9 +3,9 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehHi, trafficVehicle, vehicleColor } from './vehicles.js?v=gt29';
-import { carMaterial } from './models.js?v=gt29';
-import { DN, lightMaterial } from './daynight.js?v=gt29';
+import { VEHICLES, vehHi, trafficVehicle, vehicleColor } from './vehicles.js?v=gt30';
+import { carMaterial } from './models.js?v=gt30';
+import { DN, lightMaterial } from './daynight.js?v=gt30';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -287,7 +287,7 @@ export class Traffic {
       const c = { npc: true, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         acc: V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.6 : 2.0, vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.94 + Math.random() * 0.12, s0: 1.5 + Math.random() * 0.8, call,
         route: [A], s, turn: null, u: 0, v: 0, x: o.x, z: o.z, y: 0, yaw: Math.atan2(o.tx, o.tz), hx: o.tx, hz: o.tz, pitch: 0,
-        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0,
+        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false,
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
       c.y = this.world.surfaceAt(o.x, o.z, A.noY ? 1e9 : o.y + 1.2);
@@ -556,19 +556,16 @@ export class Traffic {
       const rx = P.x - c.x, rz = P.z - c.z, d2 = rx * rx + rz * rz;
       if (d2 < 5600 && Math.abs(P.y - c.y) < 3.5) {
         const along = rx * c.hx + rz * c.hz, side = rz * c.hx - rx * c.hz, pv = P.vx * c.hx + P.vz * c.hz;   // side > 0: alla mia destra
-        // mi viene incontro nella mia corsia (o ci sta entrando): mi faccio da parte e rallento
-        const sideP = side + (P.vz * c.hx - P.vx * c.hz) * Math.min(2.5, along / Math.max(1, c.v - pv));
-        if (along > 4 && pv < -4 && P.sp > 5 && Math.min(Math.abs(side), Math.abs(sideP)) < (c.W + P.W) / 2 + 0.7) {
-          c.threat = 1.0; if (c.honk <= 0 && along < 45) { this.honk(c); c.honk = 4 + Math.random() * 3; }
-        }
         if ((P.horn || P.siren) && along < -2 && along > (P.siren ? -70 : -28) && Math.abs(side) < 4 && pv > 0) { c.pull = P.siren ? 2.5 : 2; c.pullS = P.siren; }
         else if (P.siren && along > 0 && pv < -3 && Math.abs(side) < 9) { c.pull = 2; c.pullS = true; }
-        if (P.sp > 2.5 && c.v > 0.6 && !(pv > 1 && along > 0) && d2 < (12 + (P.sp + c.v) * 1.6) ** 2) {
-          for (let t = 0.25; t < 1.7; t += 0.25) {
+        // Nessuna reazione alla guida del giocatore, né da dietro né da davanti, tranne una: il frontale all'ultimo
+        // istante. Allora l'auto sceglie un lato UNA volta, ci resta e inchioda (niente zig-zag).
+        if (c.dodge > 0) hard = true;
+        else if (c.dodgeCD <= 0 && P.sp > 2.5 && c.v > 0.6 && along > 0 && pv < -2 && d2 < (5 + (P.sp + c.v) * 0.5) ** 2) {
+          for (let t = 0.1; t < 0.46; t += 0.1) {
             this.ahead(c, c.v * t, o); const ex = P.x + P.vx * t - o.x, ez = P.z + P.vz * t - o.z, al = ex * o.tx + ez * o.tz, sd = ez * o.tx - ex * o.tz;
             if (Math.abs(sd) < (c.W + P.W) / 2 + 0.5 && Math.abs(al) < (c.L + P.L) / 2 + 0.6) {
-              c.dodge = 0.9; c.dodgeLat = c.lat + (sd > 0.25 ? -1.9 : 1.9);
-              noBrake = along < -1 && pv > c.v; hard = !noBrake;
+              c.dodge = 2.2; c.dodgeCD = 6; c.dodgeLat = c.lat + (sd > 0.25 ? -1.9 : 1.9); hard = true;
               if (c.honk <= 0) { this.honk(c); c.honk = 4 + Math.random() * 3; }
               break;
             }
@@ -576,7 +573,7 @@ export class Traffic {
         }
       }
     }
-    if (c.threat > 0) { c.threat -= dt; pull = true; v0 = Math.min(v0, 5.5); }
+    if (c.dodgeCD > 0) c.dodgeCD -= dt;
     if (c.pull > 0) { c.pull -= dt; pull = true; v0 = Math.min(v0, c.pullS ? 4 : Math.max(5, v0 * 0.7)); }
     // mezzi di soccorso in servizio: ci si accosta
     if (!c.call) for (const q of this.calls) {

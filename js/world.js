@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt29';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt29';
-import { planEdge, ShopBuilder } from './signs.js?v=gt29';
-import { PorticoBuilder } from './portici.js?v=gt29';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt29';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt30';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt30';
+import { planEdge, ShopBuilder } from './signs.js?v=gt30';
+import { PorticoBuilder } from './portici.js?v=gt30';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt30';
 
-const V = 'gt29';
+const V = 'gt30';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -998,8 +998,9 @@ export class World {
           acc += L;
           // di solito niente blocco: solo i palazzi fermano l'auto. Muretti, recinzioni e siepi si sfasciano al passaggio;
           // quelli segnati come bloccanti (sbarre, recinti di aree private) invece fermano come un muro
-          if (w[4]) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) }); continue; }
-          const wb = { k, v0, v1: P.length / 3, h, g: null, dead: false, col: k === 2 ? hedge : k === 1 ? FENCE : stucco, col2: k === 4 ? hedge : k === 3 ? IRON : null };
+          // le sbarre bianche e rosse (tipo 6) no: si sfondano facilmente, come una recinzione leggera
+          if (w[4] && k !== 6) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) }); continue; }
+          const wb = { k, v0, v1: P.length / 3, h: k === 6 ? 1.1 : h, g: null, dead: false, col: k === 6 ? [0.82, 0.08, 0.08] : k === 2 ? hedge : k === 1 ? FENCE : stucco, col2: k === 6 ? [0.95, 0.95, 0.93] : k === 4 ? hedge : k === 3 ? IRON : null };
           pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), w: wb });
         }
       }

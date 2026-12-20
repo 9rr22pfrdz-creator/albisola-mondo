@@ -1,17 +1,17 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt29';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt29';
-import { CarAudio } from './audio.js?v=gt29';
-import { playerCar, setCarLevel } from './models.js?v=gt29';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt29';
-import { Traffic } from './traffic.js?v=gt29';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt29';
-import { Walker, makeHero } from './foot.js?v=gt29';
-import { loadSignFonts } from './signs.js?v=gt29';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt29';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt30';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt30';
+import { CarAudio } from './audio.js?v=gt30';
+import { playerCar, setCarLevel } from './models.js?v=gt30';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt30';
+import { Traffic } from './traffic.js?v=gt30';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt30';
+import { Walker, makeHero } from './foot.js?v=gt30';
+import { loadSignFonts } from './signs.js?v=gt30';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt30';
 
-const V = 'gt29';
+const V = 'gt30';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -117,6 +117,7 @@ const seaMat = new THREE.ShaderMaterial({
       #include <fog_fragment>
     }`,
 });
+seaMat.uniforms.skyc.value = DN.seaSky; seaMat.uniforms.sunDir.value = SUN_DIR;   // merge() copia i valori: qui servono quelli vivi (di notte il mare restava chiaro come di giorno)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1).rotateX(-Math.PI / 2), seaMat); sea.position.y = 0.0; sea.renderOrder = 2; scene.add(sea);
 // colline sullo sfondo oltre i bordi della mappa (nord, est, ovest)
 {
@@ -930,7 +931,7 @@ function dayNight(dt, fx, fz) {
   hemi.color.copy(DN.hemiSky); hemi.groundColor.copy(DN.hemiGround); hemi.intensity = DN.hemiI;
   scene.fog.color.copy(DN.hor);
   const su = sky.material.uniforms; su.sunGlow.value = DN.sunGlow; su.moonGlow.value = DN.moonGlow; su.stars.value = DN.stars;
-  const sea = seaMat.uniforms; sea.lvl.value = 0.25 + 0.75 * DN.level; sea.lcol.value.copy(DN.light).multiplyScalar(Math.min(1, DN.lightI / 2.2 + DN.moonGlow * 0.3));
+  const sea = seaMat.uniforms; sea.lvl.value = 0.1 + 0.9 * DN.level; sea.lcol.value.copy(DN.light).multiplyScalar(Math.min(1, DN.lightI / 2.2 + DN.moonGlow * 0.3));
   const env = 0.12 + 0.88 * DN.level; setCarLevel(env); for (const q of ENVM) q[0].envMapIntensity = q[1] * env;
   // fari: accesi dal tramonto all'alba quando si guida
   const on = ST.mode === 'car' ? DN.lamps : 0, v = VEHICLES[NOW.veh], yw = car.yaw, cp = Math.cos(car.pitch || 0);
