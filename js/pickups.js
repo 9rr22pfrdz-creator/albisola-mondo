@@ -1,13 +1,17 @@
 // Raccolte: oggetti che girano a mezz'aria e si prendono passandoci sopra a piedi (come nei giochi di una volta).
-// Un cuore davanti a ogni farmacia (salute al massimo); un giubbotto antiproiettile in qualche posto nascosto: pavimentazione
-// lontana dalle strade, ma raggiungibile (un tratto dritto e libero fino all'asfalto). Quale riquadro ne ha uno lo decide
-// un numero legato al riquadro: sempre gli stessi posti. Presi, tornano dopo un paio di minuti.
+// Un cuore davanti a ogni farmacia (salute al massimo); un giubbotto antiproiettile e un'arma (mazza, pistola, mitraglietta,
+// fucile a pompa) in qualche posto nascosto: pavimentazione lontana dalle strade, ma raggiungibile (un tratto dritto e libero
+// fino all'asfalto). Quale riquadro ne ha uno, e quale arma, lo decide un numero legato al riquadro: sempre gli stessi posti.
+// Presi, tornano dopo un paio di minuti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt38';
+import { polyPush } from './car.js?v=gt39';
+import { armMesh } from './weapons.js?v=gt39';
 
 const BACK = 150;      // secondi prima che una raccolta torni
 const SEE = 90;        // si vedono entro questa distanza
-const HIDDEN = 0.35;   // quota di riquadri con un posto nascosto
+const HIDDEN = 0.35;   // quota di riquadri con un giubbotto nascosto
+const WEAPON = 0.5;    // quota di riquadri con un'arma nascosta
+const WMIX = [['bat', 0.32], ['pistol', 0.36], ['smg', 0.19], ['shotgun', 0.13]];   // quale arma
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -29,11 +33,12 @@ function vestGeo() {
 
 export class Pickups {
   constructor(scene, world) {
-    this.scene = scene; this.world = world; this.spots = new Map(); this.taken = new Map(); this.t = 0; this.events = []; this.pool = { health: [], armor: [] };
+    this.scene = scene; this.world = world; this.spots = new Map(); this.taken = new Map(); this.t = 0; this.events = []; this.pool = { health: [], armor: [], bat: [], pistol: [], smg: [], shotgun: [] };
     this.K = {
       health: { geo: heartGeo(), mat: new THREE.MeshLambertMaterial({ color: '#ff2a45', emissive: '#c0102a', emissiveIntensity: 0.55 }), glow: '#ff3050' },
       armor: { geo: vestGeo(), mat: new THREE.MeshLambertMaterial({ color: '#4a82d0', emissive: '#1d4fa3', emissiveIntensity: 0.55 }), glow: '#4a90ff' },
     };
+    for (const k of ['bat', 'pistol', 'smg', 'shotgun']) this.K[k] = { make: () => { const g = armMesh(k), o = new THREE.Group(); g.scale.setScalar(k === 'pistol' ? 2.2 : 1.5); g.rotation.z = -0.35; g.position.z = k === 'bat' ? -0.55 : k === 'shotgun' ? -0.4 : -0.15; o.add(g); return o; }, glow: '#ffcc33' };
     this.glowGeo = new THREE.CircleGeometry(0.6, 20).rotateX(-Math.PI / 2);
     for (const k in this.K) this.K[k].gmat = new THREE.MeshBasicMaterial({ color: this.K[k].glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
@@ -47,7 +52,9 @@ export class Pickups {
       for (let k = 0; k < 4 && this.blocked(x, z, W.surfaceAt(x, z)); k++) { x += ox * 0.5; z += oz * 0.5; }
       out.push({ kind: 'health', x, z });
     }
-    const h = this.hidden(t); if (h) out.push({ kind: 'armor', x: h[0], z: h[1] });
+    const h = this.hidden(t, 0x5bd1e995, HIDDEN); if (h) out.push({ kind: 'armor', x: h[0], z: h[1] });
+    const w = this.hidden(t, 0x27d4eb2f, WEAPON, h);
+    if (w) { let u = w[2], kind = 'bat'; for (const [k, q] of WMIX) { if (u < q) { kind = k; break; } u -= q; } out.push({ kind, x: w[0], z: w[1] }); }
     out.forEach((o, n) => { o.k = t.k + ':' + n; o.t = t; o.y = W.surfaceAt(o.x, o.z); this.spots.set(o.k, o); });
   }
   blocked(x, z, y, r = 0.45) {
@@ -60,15 +67,17 @@ export class Pickups {
     return false;
   }
   // un posto nascosto nel riquadro (o nessuno): pavimentazione ad almeno 9 m dalle strade, libera, da cui si arriva all'asfalto in linea retta
-  hidden(t) {
-    const W = this.world, T = W.TILE, rnd = mulberry((t.i * 73856093) ^ (t.j * 19349663) ^ 0x5bd1e995);
-    if (rnd() > HIDDEN) return null;
+  hidden(t, salt, chance, not) {   // not: un posto già preso, da tenere lontano
+    const W = this.world, T = W.TILE, rnd = mulberry((t.i * 73856093) ^ (t.j * 19349663) ^ salt);
+    if (rnd() > chance) return null;
+    const pick = rnd();
     for (let n = 0; n < 40; n++) {
       const x = t.ox + 6 + rnd() * (T - 12), z = t.oz + 6 + rnd() * (T - 12);
+      if (not && Math.hypot(x - not[0], z - not[1]) < 15) continue;
       if (W.paveAt(x, z) < 0.75 || W.roadAt(x, z) > 0.05) continue;
       const y = W.surfaceAt(x, z); if (y < -0.3) continue;
       if (W.nearestRoad(x, z, 9) || this.blocked(x, z, y, 0.6) || !this.reach(x, z, y)) continue;
-      return [x, z];
+      return [x, z, pick];
     }
     return null;
   }
@@ -94,7 +103,7 @@ export class Pickups {
     this.t += dt; this.events.length = 0;
     for (const t of this.world.tiles.values()) if (!t._pk && t.im) { this.scan(t); break; }   // un riquadro nuovo per volta
     for (const [k, o] of this.spots) if (o.t.dead) this.spots.delete(k);
-    const used = { health: 0, armor: 0 }, h = C.hero;
+    const used = {}, h = C.hero; for (const k in this.pool) used[k] = 0;
     for (const o of this.spots.values()) {
       if (this.t - (this.taken.get(o.k) ?? -1e9) < BACK) continue;
       const d = Math.hypot(o.x - C.x, o.z - C.z); if (d > SEE) continue;
@@ -102,7 +111,7 @@ export class Pickups {
         this.taken.set(o.k, this.t); this.events.push({ t: 'take', kind: o.kind, x: o.x, z: o.z }); continue;
       }
       const K = this.K[o.kind], P = this.pool[o.kind]; let m = P[used[o.kind]++];
-      if (!m) { m = { obj: new THREE.Mesh(K.geo, K.mat), glow: new THREE.Mesh(this.glowGeo, K.gmat) }; m.obj.castShadow = true; m.glow.renderOrder = 1; this.scene.add(m.obj, m.glow); P.push(m); }
+      if (!m) { m = { obj: K.make ? K.make() : new THREE.Mesh(K.geo, K.mat), glow: new THREE.Mesh(this.glowGeo, K.gmat) }; m.obj.traverse((q) => { if (q.isMesh) q.castShadow = true; }); m.glow.renderOrder = 1; this.scene.add(m.obj, m.glow); P.push(m); }
       m.obj.visible = m.glow.visible = true;
       const ph = this.t * 2.2 + o.x;
       m.obj.position.set(o.x, o.y + 0.8 + 0.07 * Math.sin(ph), o.z); m.obj.rotation.set(0, this.t * 1.9 + o.z, 0);
@@ -110,6 +119,7 @@ export class Pickups {
     }
     for (const k in this.pool) for (let i = used[k]; i < this.pool[k].length; i++) { const m = this.pool[k][i]; m.obj.visible = m.glow.visible = false; }
   }
+  live(o) { return this.t - (this.taken.get(o.k) ?? -1e9) >= BACK; }
   // il più vicino di un tipo (per gli aiuti)
-  nearest(kind, x, z) { let b = null, bd = 1e9; for (const o of this.spots.values()) if (o.kind === kind && this.t - (this.taken.get(o.k) ?? -1e9) >= BACK) { const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; b = o; } } return b; }
+  nearest(kind, x, z) { let b = null, bd = 1e9; for (const o of this.spots.values()) if ((kind === 'weapon' ? !!this.K[o.kind].make : o.kind === kind) && this.t - (this.taken.get(o.k) ?? -1e9) >= BACK) { const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; b = o; } } return b; }
 }

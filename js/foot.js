@@ -2,10 +2,15 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt38';
+import { polyPush } from './car.js?v=gt39';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
+// armi a due mani: g = impugnatura puntata, c = abbassata (nel busto, senza torsione), s = mano d'appoggio rispetto all'impugnatura, tw = torsione del busto
+const LONG = {
+  smg: { g: [-0.25, 0.3, 0.28], c: [-0.08, -0.02, 0.2], s: [0, -0.01, 0.2], tw: -0.7 },
+  shotgun: { g: [-0.24, 0.28, 0.24], c: [-0.08, -0.02, 0.17], s: [0, 0.04, 0.3], tw: -0.85 },
+};
 export const FOOT = { WALK: 1.7, RUN: 4.3, SPRINT: 7.0, SWIM: 1.5, SWIMF: 2.4, JUMP: 5.0, GRAV: 13.5, STEP: 0.55, WATER: -1.15, FLOAT: -1.28 };
 
 export class Walker {
@@ -191,6 +196,7 @@ export function makeHero(colors = {}, rig = false) {
   const hand = (b, l) => b.add(part(bx(0.075, 0.1, 0.09), 'skin', 0, -l - 0.04, 0));
   const shoe = (b, l) => b.add(part(bx(0.115, 0.09, 0.27), 'shoe', 0, -l - 0.035, 0.055));
   const J = { root, hips, chest, head, hipM, chestM, hair };
+  J.gun = new THREE.Object3D(); chest.add(J.gun);   // armi lunghe (a due mani): la posa le mette davanti al fianco
   // casco (solo in sella)
   const helmet = new THREE.Group(); head.add(helmet); helmet.visible = false;
   if (!rig) {
@@ -199,6 +205,7 @@ export function makeHero(colors = {}, rig = false) {
   }
   [J.la, J.lf] = limb(chest, -0.255, 0.43, 0.1, 0.29, 'sleeve', 0.085, 0.26, 'fore', hand);
   [J.ra, J.rf] = limb(chest, 0.255, 0.43, 0.1, 0.29, 'sleeve', 0.085, 0.26, 'fore', hand);
+  J.hand = new THREE.Object3D(); J.hand.position.y = -0.3; J.lf.add(J.hand);   // pistola e mazza: nel pugno del braccio armato
   [J.ll, J.lk] = limb(hips, -0.1, -0.02, 0.15, 0.44, 'thigh', 0.125, 0.4, 'shin', shoe);
   [J.rl, J.rk] = limb(hips, 0.1, -0.02, 0.15, 0.44, 'thigh', 0.125, 0.4, 'shin', shoe);
   if (rig) {   // pezzi che solo alcuni pedoni hanno (la folla nasconde quelli che non servono)
@@ -212,10 +219,52 @@ export function makeHero(colors = {}, rig = false) {
     };
     head.add(J.x.hairL, J.x.cap, J.x.brim); hips.add(J.x.skirt, J.x.bag); chest.add(J.x.pack);
   }
+  // ---- arma in mano. w.arm = { k: tipo, aim: 0 abbassata … 1 puntata, p: alzo della mira (rad), kick: rinculo 0..1 }
+  // Pistola e mazza nel pugno del braccio armato (J.la); mitraglietta e fucile a pompa a due mani davanti al fianco, il busto
+  // girato di traverso: J.gun li regge e le braccia ci arrivano da sole (cinematica inversa a due ossa).
+  function armPose(T, A, w) {
+    const k = clamp(A.aim, 0, 1), kick = A.kick || 0, p = A.p || 0;
+    if (A.k === 'bat') {
+      if (w.atk && w.atk.n === 3) {   // colpo di mazza: carica dietro la spalla, poi giù di traverso
+        const u = w.atk.u, back = u < 0.38 ? Math.sin(u / 0.38 * Math.PI / 2) : Math.max(0, 1 - (u - 0.38) / 0.14), hit = u < 0.38 ? 0 : u < 0.6 ? (u - 0.38) / 0.22 : Math.max(0, 1 - (u - 0.6) / 0.4);
+        T.la = -0.4 - 2.3 * back - 1.0 * hit; T.lf = -1.6 * back - 0.25 * hit; T.lz = -0.3 * back + 0.35 * hit; T.chestZ = -0.75 * back + 0.7 * hit; T.lean = 0.05 + 0.25 * hit;
+        T.ra = -0.5 * hit; T.rf = -0.6; T.head = 0.05;
+      } else { T.la = -0.35 + T.la * 0.3; T.lf = -1.05; T.lz = -0.12; }
+      return;
+    }
+    if (A.k === 'pistol') {   // un braccio: lungo il lato quando è giù, teso verso il bersaglio quando spara
+      const ca = -0.22 + T.la * 0.3, cf = -0.55;
+      T.la = ca + (-(Math.PI / 2) - p - T.lean - ca - 0.35 * kick) * k; T.lf = cf + (-0.05 - 0.3 * kick - cf) * k;
+      T.chestZ = T.chestZ * (1 - k) + 0.18 * k; T.lz = -0.08 * (1 - k) - 0.2 * k; T.head = T.head * (1 - k) + 0.04 * k;
+      return;
+    }
+    const L = LONG[A.k]; if (!L) return;
+    const tw = L.tw, ct = Math.cos(-tw), st = Math.sin(-tw);
+    // posizione e orientamento dell'arma nel busto (senza torsione), poi riportati nel busto girato
+    const gx = L.c[0] + (L.g[0] - L.c[0]) * k, gy = L.c[1] + (L.g[1] - L.c[1]) * k, gz = L.c[2] + (L.g[2] - L.c[2]) * k - 0.05 * kick;
+    const pitch = 0.6 * (1 - k) - (p + T.lean) * k - 0.12 * kick, yaw = 0.42 * (1 - k);
+    const sp = Math.sin(pitch), cp = Math.cos(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const fwd = (x, y, z) => { const y1 = y * cp - z * sp, z1 = y * sp + z * cp; return [gx + x * cy + z1 * sy, gy + y1, gz - x * sy + z1 * cy]; };   // punto dell'arma nel busto
+    const loc = (v) => [v[0] * ct + v[2] * st, v[1], -v[0] * st + v[2] * ct];
+    const g = loc([gx, gy, gz]); J.gun.position.set(g[0], g[1], g[2]); J.gun.rotation.set(pitch, yaw - tw, 0, 'YXZ');
+    T.chestZ = tw; T.head = T.head * 0.5 - 0.06 * k;
+    const a = ik(-0.255, loc(fwd(0, -0.02, 0))), b = ik(0.255, loc(fwd(L.s[0], L.s[1], L.s[2])));
+    T.la = a[0]; T.lz = a[1]; T.lf = a[2]; T.ra = b[0]; T.rz = b[1]; T.rf = b[2];
+  }
+  // due ossa (braccio 0.29, avambraccio fino al pugno 0.30) dalla spalla (sx, 0.43, 0) al punto t del busto:
+  // [rotazione x della spalla, rotazione z della spalla, gomito]
+  function ik(sx, t) {
+    const A1 = 0.29, B1 = 0.3; let vx = t[0] - sx, vy = t[1] - 0.43, vz = t[2];
+    const L0 = Math.hypot(vx, vy, vz) || 1e-3, d = clamp(L0, 0.1, A1 + B1 - 0.003); vx *= d / L0; vy *= d / L0; vz *= d / L0;
+    const be = -(Math.PI - Math.acos(clamp((A1 * A1 + B1 * B1 - d * d) / (2 * A1 * B1), -1, 1)));
+    const qy = -A1 - B1 * Math.cos(be), qz = -B1 * Math.sin(be);
+    const ph = Math.asin(clamp(-vx / qy, -1, 1)), y1 = qy * Math.cos(ph);
+    return [Math.atan2(vz, vy) - Math.atan2(qz, y1), ph, be];
+  }
   const cur = {};   // angoli correnti (si avvicinano a quelli voluti: niente scatti tra un movimento e l'altro)
   const set = (k, v, r) => { cur[k] = cur[k] === undefined ? v : cur[k] + (v - cur[k]) * r; return cur[k]; };
   function pose(w, dt) {
-    const r = Math.min(1, dt * (w.atk ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
+    const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
     let T;
     if (w.limp) {   // a terra, molle: gambe distese, braccia aperte
       T = { lean: 0, hy: 0.95, head: 0.1, chestZ: 0, la: 0.25, ra: -0.15, lf: -0.3, rf: -0.5, az: 0.7, ll: 0.08, rl: -0.12, lk: 0.15, rk: 0.35 };
@@ -247,13 +296,14 @@ export function makeHero(colors = {}, rig = false) {
         const u = w.atk.u, e = u < 0.42 ? Math.sin(u / 0.42 * Math.PI / 2) : Math.max(0, 1 - (u - 0.42) / 0.58);   // allungo, poi si torna in guardia
         if (w.atk.n === 0) { T.la = -0.62 - 0.95 * e; T.lf = -1.95 + 1.8 * e; T.chestZ = 0.42 * e; }
         else if (w.atk.n === 1) { T.ra = -0.62 - 0.95 * e; T.rf = -1.95 + 1.8 * e; T.chestZ = -0.48 * e; }
-        else { const c0 = Math.min(1, u * 5); T.rl = -1.45 * e - 0.3 * c0 * (1 - e); T.rk = 0.12 + 1.3 * c0 * (1 - e); T.ll = 0.12 * e; T.lk = 0.08; T.lean = 0.1 - 0.32 * e; T.hy -= 0.03 * e; }
+        else if (w.atk.n === 2) { const c0 = Math.min(1, u * 5); T.rl = -1.45 * e - 0.3 * c0 * (1 - e); T.rk = 0.12 + 1.3 * c0 * (1 - e); T.ll = 0.12 * e; T.lk = 0.08; T.lean = 0.1 - 0.32 * e; T.hy -= 0.03 * e; }
       }
+      if (arm) armPose(T, arm, w);
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch); T.lean -= 0.4 * f; T.head += 0.35 * f; T.la -= 0.5 * f; T.ra -= 0.5 * f; T.lf -= 0.8 * f; T.rf -= 0.8 * f; }   // colpito: busto e testa indietro
     hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ, r);
     J.la.rotation.x = set('la', T.la, r); J.ra.rotation.x = set('ra', T.ra, r); J.lf.rotation.x = set('lf', T.lf, r); J.rf.rotation.x = set('rf', T.rf, r);
-    J.la.rotation.z = -set('az', T.az, r); J.ra.rotation.z = cur.az;
+    set('az', T.az, r); J.la.rotation.z = set('lz', T.lz ?? -T.az, r); J.ra.rotation.z = set('rz', T.rz ?? T.az, r);
     J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
   }
   return { group: root, pose, J, parts, helmet: (on) => { helmet.visible = on; hair.visible = !on; } };

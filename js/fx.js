@@ -2,7 +2,7 @@
 // mesh istanziate (fumo con trasparenza normale, fuoco e scintille additivi), più una luce puntiforme che si sposta sul
 // fuoco o sull'esplosione più vicini (sempre presente nella scena, così aggiungerla non ricompila i materiali).
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt38';
+import { DN } from './daynight.js?v=gt39';
 
 function puffTexture() {   // sbuffo morbido e un po' irregolare
   const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
@@ -116,6 +116,16 @@ export class FX {
         r: 0.12, g: 0.11, b: 0.1, r1: 0.3, g1: 0.29, b1: 0.28, a: 0.75, rise: 0.6, drag: 1.2, rot: Math.random() * 6.28, spin: rnd(0.4), lit: true, fade: 1.6 }); }
     this.sparks(x, y + 0.8, z, 30);
     this.lights.push({ x, y: y + 2, z, i: 60, t: 0, life: 0.8 });
+  }
+  // colpi: lampo di luce alla canna; sbuffo di polvere (muri, terreno), schizzo rosso scuro (persone)
+  muzzle(x, y, z, i = 1) { this.lights.push({ x, y, z, i: 14 * i, t: 0, life: 0.07 }); }
+  dust(x, y, z, nx = 0, nz = 0, n = 3) {
+    for (let k = 0; k < n; k++) this.smokeP.add({ x, y, z, vx: nx * (0.6 + Math.random()) + rnd(0.5), vy: 0.3 + Math.random() * 0.6, vz: nz * (0.6 + Math.random()) + rnd(0.5), s0: 0.08, s1: 0.45 + Math.random() * 0.3, life: 0.5 + Math.random() * 0.5,
+      r: 0.5, g: 0.47, b: 0.42, a: 0.55, drag: 2.5, rise: 0.2, rot: Math.random() * 6.28, spin: rnd(1), lit: true });
+  }
+  blood(x, y, z, dx = 0, dz = 0) {
+    for (let k = 0; k < 3; k++) this.smokeP.add({ x, y, z, vx: dx * (0.8 + Math.random()) + rnd(0.4), vy: rnd(0.5), vz: dz * (0.8 + Math.random()) + rnd(0.4), s0: 0.06, s1: 0.22 + Math.random() * 0.12, life: 0.35 + Math.random() * 0.2,
+      r: 0.16, g: 0.01, b: 0.01, a: 0.8, drag: 4, rise: -3, rot: Math.random() * 6.28, spin: 0, lit: true, fade: 2 });
   }
   // luce di un fuoco acceso in questo fotogramma (la più vicina alla camera vince)
   fireLight(x, y, z, i = 1) { this.lights.push({ x, y: y + 1.2, z, i: 6 * i, t: 0, life: 0 }); }

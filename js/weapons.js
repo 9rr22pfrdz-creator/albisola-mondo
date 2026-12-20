@@ -1,0 +1,316 @@
+// Armi: mazza, pistola, mitraglietta, fucile a pompa (nomi generici, nessun modello vero).
+// Si trovano nascoste in giro (js/pickups.js) e si usano con lo stesso tasto dei pugni. La mira è automatica, come nei giochi
+// di una volta: premendo si aggancia il passante più vicino davanti (prima chi ti sta picchiando) e il personaggio si gira
+// verso di lui; senza nessuno a tiro si spara dritto davanti; in prima persona si spara dove si guarda.
+// I colpi sono istantanei (raggi): li fermano persone, veicoli, palazzi, muri, alberi, pali e il terreno. Questo modulo tiene
+// l'inventario, la mira, i caricatori, i traccianti e il lampo; cosa succede a chi viene colpito lo decide main.js.
+import * as THREE from 'three';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// clip: colpi nel caricatore; give: colpi presi con l'arma; max: colpi che si possono portare; rate: secondi tra due colpi;
+// reload: secondi per ricaricare; dmg: salute tolta a una persona (per pallino col fucile); range: portata (m);
+// spread: dispersione (rad); push: quanto sbalza; car: salute tolta a un veicolo; loud: fin dove si sente (m)
+export const ARMS = {
+  fist: { n: 'Pugni' },
+  bat: { n: 'Mazza', melee: true },
+  pistol: { n: 'Pistola', clip: 12, give: 48, max: 240, rate: 0.32, reload: 1.1, dmg: 26, range: 48, spread: 0.014, pellets: 1, push: 0.25, car: 35, loud: 42 },
+  smg: { n: 'Mitraglietta', clip: 30, give: 120, max: 600, rate: 0.09, reload: 1.5, dmg: 15, range: 42, spread: 0.035, pellets: 1, push: 0.2, car: 18, loud: 46, auto: true, long: true },
+  shotgun: { n: 'Fucile a pompa', clip: 6, give: 18, max: 90, rate: 1.0, reload: 2.2, dmg: 15, range: 26, spread: 0.07, pellets: 8, push: 0.9, car: 14, loud: 55, long: true },
+};
+export const ORDER = ['fist', 'bat', 'pistol', 'smg', 'shotgun'];
+
+// icone per l'interfaccia (sagome bianche)
+const svg = (vb, d) => `<svg viewBox="${vb}" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
+export const ICON = {
+  fist: '👊',
+  bat: svg('0 0 64 24', 'M3 13.5h7l46-5.2c3.5-.4 5.5 1.2 5.5 3.7s-2 4.1-5.5 3.7L10 10.5H3z'),
+  pistol: svg('0 0 64 40', 'M8 7h50v4h-2v5H30l-2 3h-3l-3 15H10l5-18H8z M24 19h4l-1 5h-4z'),
+  smg: svg('0 0 64 40', 'M2 12h10v-2h40v3h10v4H52v4H38l-2 15h-6l1-15h-7l-2 9h-6l2-9h-4v-4H6v3H2z'),
+  shotgun: svg('0 0 64 28', 'M1 15l13-4h10v-2h39v4H50v4H36v-3h-9l-3 5h-8L5 22H1z'),
+};
+
+// ---- modelli: canna lungo +Z, sopra +Y, origine nell'impugnatura
+const MATS = {};
+const mat = (c) => MATS[c] || (MATS[c] = new THREE.MeshLambertMaterial({ color: c }));
+const box = (w, h, d, c, x, y, z, rx = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); m.rotation.x = rx; m.castShadow = true; return m; };
+const tube = (r0, r1, l, c, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, l, 10).rotateX(Math.PI / 2), mat(c)); m.position.set(x, y, z); m.castShadow = true; return m; };
+const STEEL = '#2b2d31', BLACK = '#17181a', WOOD = '#6e4526', LIGHT = '#b98a56';
+export function armMesh(k) {
+  const g = new THREE.Group(); let mz;
+  if (k === 'bat') {
+    g.add(tube(0.034, 0.015, 0.8, LIGHT, 0, 0, 0.36), tube(0.022, 0.022, 0.025, LIGHT, 0, 0, -0.05));
+    mz = [0, 0, 0.74];
+  } else if (k === 'pistol') {
+    g.add(box(0.03, 0.036, 0.19, STEEL, 0, 0.05, 0.06), box(0.028, 0.1, 0.044, BLACK, 0, 0.0, -0.005, -0.22), box(0.006, 0.03, 0.04, BLACK, 0, 0.02, 0.04));
+    mz = [0, 0.05, 0.16];
+  } else if (k === 'smg') {
+    g.add(box(0.044, 0.07, 0.29, STEEL, 0, 0.05, 0.07), tube(0.012, 0.012, 0.09, BLACK, 0, 0.055, 0.26), box(0.03, 0.17, 0.042, BLACK, 0, -0.06, 0.13),
+      box(0.034, 0.1, 0.044, BLACK, 0, -0.02, -0.02, -0.2), box(0.016, 0.016, 0.22, BLACK, 0, 0.06, -0.17), box(0.016, 0.07, 0.016, BLACK, 0, 0.03, -0.28));
+    mz = [0, 0.055, 0.31];
+  } else if (k === 'shotgun') {
+    g.add(box(0.05, 0.075, 0.2, STEEL, 0, 0.05, 0.03), tube(0.017, 0.017, 0.6, STEEL, 0, 0.075, 0.43), tube(0.014, 0.014, 0.46, BLACK, 0, 0.04, 0.36),
+      box(0.05, 0.05, 0.17, WOOD, 0, 0.04, 0.31), box(0.044, 0.085, 0.3, WOOD, 0, 0.0, -0.2, 0.14), box(0.036, 0.09, 0.045, WOOD, 0, -0.03, -0.03, -0.25));
+    mz = [0, 0.075, 0.74];
+  }
+  g.userData.mz = new THREE.Vector3(...mz);
+  return g;
+}
+
+// ---- un lampo a stella (sprite additivo)
+function flashTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.25, 'rgba(255,200,90,.85)'); g.addColorStop(1, 'rgba(255,120,20,0)');
+  x.fillStyle = g; x.beginPath();
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? 9 : 31; x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); }
+  x.closePath(); x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+const NT = 40;   // traccianti contemporanei
+const _v = new THREE.Vector3();
+export class Arms {
+  constructor(scene, world, HM) {
+    this.scene = scene; this.W = world; this.HM = HM;
+    this.inv = { fist: 1, bat: 0, pistol: 0, smg: 0, shotgun: 0 }; this.clip = { pistol: 0, smg: 0, shotgun: 0 };
+    this.cur = 'fist'; this.cd = 0; this.rl = 0; this.pump = 0; this.q = 0; this.lock = null; this.lockT = 0; this.losT = 0; this.held = 0; this.aim = 0; this.kick = 0; this.lastShot = -9; this.t = 0;
+    this.yaw = 0; this.pitch = 0; this.events = []; this.cols = [];
+    this.mesh = {};
+    for (const k of ['bat', 'pistol', 'smg', 'shotgun']) {
+      const m = armMesh(k); m.visible = false; this.mesh[k] = m;
+      if (k !== 'bat') m.scale.setScalar(1.2);   // un po' più grandi del vero: si leggono meglio da dietro
+      if (ARMS[k].long) HM.J.gun.add(m); else { HM.J.hand.add(m); m.rotation.x = k === 'pistol' ? Math.PI / 2 : -0.3; }
+    }
+    // traccianti: segmenti additivi che si spengono in un attimo
+    const g = new THREE.BufferGeometry(); this.tp = new Float32Array(NT * 6); this.tc = new Float32Array(NT * 6);
+    g.setAttribute('position', new THREE.BufferAttribute(this.tp, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.tc, 3).setUsage(THREE.DynamicDrawUsage));
+    this.tr = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.tr.frustumCulled = false; this.tr.renderOrder = 7; scene.add(this.tr); this.tl = []; this.tg = g;
+    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.flash.visible = false; this.flashT = 0; scene.add(this.flash);
+    // segno sopra chi è agganciato: una piramide rovesciata che gira, verde → rossa con la sua salute
+    this.mark = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#4cd964', depthTest: false, transparent: true, opacity: 0.9 }));
+    this.mark.renderOrder = 8; this.mark.visible = false; scene.add(this.mark);
+  }
+  // ---- inventario
+  has(k) { return this.inv[k] > 0; }
+  gun() { return !!ARMS[this.cur].clip; }
+  wants(k) { return k === 'bat' ? !this.inv.bat : this.inv[k] < ARMS[k].max; }
+  give(k, n) {
+    if (!this.wants(k)) return false;
+    const fresh = !this.inv[k];
+    if (k === 'bat') this.inv.bat = 1;
+    else { this.inv[k] = Math.min(ARMS[k].max, this.inv[k] + (n ?? ARMS[k].give)); if (!this.clip[k]) this.clip[k] = Math.min(ARMS[k].clip, this.inv[k]); }
+    if (fresh || this.cur === 'fist') this.select(k);
+    return true;
+  }
+  select(k) { if (!this.has(k) || k === this.cur) return; this.cur = k; this.rl = 0; this.cd = Math.max(this.cd, 0.25); this.pump = 0; this.lock = null; this.aim = 0; }
+  next(dir = 1) {
+    const i0 = ORDER.indexOf(this.cur);
+    for (let s = 1; s <= ORDER.length; s++) { const k = ORDER[(i0 + dir * s + ORDER.length * 9) % ORDER.length]; if (this.has(k)) { this.select(k); return k; } }
+    return this.cur;
+  }
+  clear() { for (const k of ORDER) if (k !== 'fist') this.inv[k] = 0; for (const k in this.clip) this.clip[k] = 0; this.cur = 'fist'; this.lock = null; this.rl = 0; this.aim = 0; }
+  save() { return { inv: { ...this.inv }, clip: { ...this.clip }, cur: this.cur }; }
+  load(o) {
+    if (!o || !o.inv) return;
+    for (const k of ORDER) if (k !== 'fist') this.inv[k] = clamp(Math.round(+o.inv[k] || 0), 0, ARMS[k].max || 1);
+    for (const k in this.clip) this.clip[k] = clamp(Math.round(+(o.clip || {})[k] || 0), 0, Math.min(ARMS[k].clip, this.inv[k]));
+    this.cur = this.has(o.cur) ? o.cur : 'fist';
+  }
+  // testo per l'interfaccia: colpi nel caricatore e di riserva
+  ammo() { const k = this.cur; if (!ARMS[k].clip) return ''; return this.rl > 0 ? '…' : this.clip[k] + ' · ' + (this.inv[k] - this.clip[k]); }
+
+  // ---- mira (prima della posa). C: { hero, fire (tasto premuto), can (si può sparare), first (prima persona), cy, cp (direzione della
+  // camera), peds, speed }. Gira il personaggio verso il bersaglio e prepara hero.arm per la posa.
+  aimStep(dt, C) {
+    this.t += dt; this.kick = Math.max(0, this.kick - dt * 8); if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.flash.visible = false;
+    const A = ARMS[this.cur], h = C.hero;
+    for (const k in this.mesh) this.mesh[k].visible = C.show && k === this.cur;
+    if (!A.clip || !C.can) { this.lock = null; this.held = 0; this.aim = Math.max(0, this.aim - dt * 6); h.arm = { k: this.cur, aim: this.aim, p: 0, kick: 0 }; this.mark.visible = false; return; }
+    const press = C.fire && this.held === 0; this.held = C.fire ? this.held + dt : 0;
+    const up = C.fire || this.t - this.lastShot < 0.9 || this.rl > 0; this.aim = clamp(this.aim + (up ? dt * 9 : -dt * 4), 0, 1);
+    if (C.first) { this.lock = null; this.yaw = C.cy; this.pitch = C.cp; }
+    else {
+      if (this.lock && !this.valid(this.lock, h, A)) this.lock = null;
+      if (this.lock && (this.losT -= dt) <= 0) { this.losT = 0.25; if (!this.sees(h, this.lock)) this.lock = null; }
+      if (press || (C.fire && !this.lock)) this.lock = this.pick(h, A, C);
+      if (this.lock && !C.fire && this.t - this.lastShot > 0.9) this.lock = null;
+      if (this.lock) {
+        const P = this.lock, ty = this.aimY(P), dx = P.x - h.x, dz = P.z - h.z;
+        this.yaw = Math.atan2(dx, dz); this.pitch = Math.atan2(ty - (h.y + 1.4), Math.hypot(dx, dz));
+        if (this.aim > 0.05) h.a = this.yaw;
+      } else { this.yaw = h.a; this.pitch = -Math.atan2(1.4, A.range * 0.8); }   // senza bersaglio: dritto davanti, scendendo fino a terra all'80% della gittata
+    }
+    h.arm = { k: this.cur, aim: this.aim, p: this.pitch, kick: this.kick };
+    // segno sul bersaglio
+    const P = this.lock; this.mark.visible = !!P;
+    if (P) { const hp = clamp(P.hp / 100, 0, 1); this.mark.material.color.setRGB(hp < 0.5 ? 1 : 2 * (1 - hp), hp < 0.5 ? 2 * hp : 1, 0.25); this.mark.position.set(P.x, (P.rag ? (P.by ?? P.y) + 0.7 : P.y + 1.95 * (P.h || 1)) + 0.05 * Math.sin(this.t * 5), P.z); this.mark.rotation.y = this.t * 3; }
+  }
+  // in auto o a bordo: armi nascoste, niente mira
+  idle() { for (const k in this.mesh) this.mesh[k].visible = false; this.mark.visible = false; this.lock = null; this.aim = 0; this.held = 0; this.q = 0; }
+  aimY(P) { return P.rag ? (P.by ?? P.y + 0.3) : P.y + 1.2 * (P.h || 1); }
+  valid(P, h, A) { return !P.gone && !P.inCar && !P.dead && Math.hypot(P.x - h.x, P.z - h.z) < A.range && Math.abs(P.y - h.y) < 8; }
+  sees(h, P) {
+    const ox = h.x, oy = h.y + 1.4, oz = h.z, dx = P.x - ox, dy = this.aimY(P) - oy, dz = P.z - oz, L = Math.hypot(dx, dy, dz) || 1;
+    this.cols.length = 0; this.W.nearColliders((ox + P.x) / 2, (oz + P.z) / 2, L / 2 + 1.5, this.cols);
+    return this.wall(ox, oy, oz, dx / L, dy / L, dz / L, L - 0.4).t >= L - 0.4;
+  }
+  // il bersaglio: chi è a tiro davanti (o dove guarda la camera), si vede, ed è vicino; chi fa a botte con te prima di tutti
+  pick(h, A, C) {
+    let best = null, bs = 1e9; const fa = [h.a, C.cy];
+    for (const p of C.peds) {
+      if (p.gone || p.inCar || p.dead) continue;
+      const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz); if (d > A.range * 0.92 || d < 0.3 || Math.abs(p.y - h.y) > 6) continue;
+      let c = -1; for (const a of fa) c = Math.max(c, (Math.sin(a) * dx + Math.cos(a) * dz) / d);
+      if (c < 0.45) continue;
+      const s = d * (1.7 - c) * (p.mode === 'fight' ? 0.35 : 1) * (p.rag ? 1.6 : 1);
+      if (s < bs && this.sees(h, p)) { bs = s; best = p; }
+    }
+    return best;
+  }
+
+  // ---- spari (dopo la posa: serve la canna al suo posto). C: come sopra, più boxes (veicoli: {x,z,y,yaw,L,W,H,ref,kind}).
+  fireStep(dt, C) {
+    this.events.length = 0; this.cd -= dt;
+    const k = this.cur, A = ARMS[k], h = C.hero;
+    if (this.pump > 0 && (this.pump -= dt) <= 0) this.events.push({ t: 'pump' });
+    if (!A.clip) return this.events;
+    if (this.rl > 0) { if ((this.rl -= dt) <= 0) { this.rl = 0; this.clip[k] = Math.min(A.clip, this.inv[k]); this.events.push({ t: 'loaded', k }); } return this.events; }
+    if (!C.can) return this.events;
+    if (C.reload && this.clip[k] < A.clip && this.inv[k] > this.clip[k]) { this.rl = A.reload; this.events.push({ t: 'reload', k }); return this.events; }
+    if (!C.fire || this.cd > 0 || this.aim < 0.7) return this.events;
+    if (this.clip[k] <= 0) {
+      if (this.inv[k] > 0) { this.rl = A.reload; this.events.push({ t: 'reload', k }); }
+      else { this.cd = 0.4; this.events.push({ t: 'dry' }); this.inv[k] = 0; const was = k; this.next(-1); this.events.push({ t: 'out', k: was }); }
+      return this.events;
+    }
+    this.cd = A.rate; this.clip[k]--; this.inv[k]--; this.lastShot = this.t; this.kick = 1; this.q = 0;
+    if (k === 'shotgun') this.pump = 0.32;
+    // da dove parte: la canna (per il tracciante e il lampo) e il petto (per i colpi: la canna può sporgere oltre un muro)
+    const M = this.mesh[k]; M.updateWorldMatrix(true, false); const mz = M.localToWorld(_v.copy(M.userData.mz)), mx = mz.x, my = mz.y, mzz = mz.z;
+    const ox = C.eye ? C.eye.x : h.x, oy = C.eye ? C.eye.y : h.y + 1.4, oz = C.eye ? C.eye.z : h.z;   // in prima persona dall'occhio
+    let bx, by, bz;
+    if (C.first) { bx = Math.sin(C.cy) * Math.cos(C.cp); by = Math.sin(C.cp); bz = Math.cos(C.cy) * Math.cos(C.cp); }
+    else if (this.lock) { const P = this.lock, dx = P.x - ox, dy = this.aimY(P) - oy, dz = P.z - oz, L = Math.hypot(dx, dy, dz) || 1; bx = dx / L; by = dy / L; bz = dz / L; }
+    else { const cp = Math.cos(this.pitch); bx = Math.sin(h.a) * cp; by = Math.sin(this.pitch); bz = Math.cos(h.a) * cp; }
+    this.cols.length = 0; this.W.nearColliders(ox + bx * A.range / 2, oz + bz * A.range / 2, A.range / 2 + 1.5, this.cols);
+    const spread = A.spread * (1 + Math.min(2, (C.speed || 0) * 0.35)), hits = [];
+    for (let n = 0; n < A.pellets; n++) {
+      // un po' di dispersione attorno alla direzione voluta
+      const ux = -bz, uz = bx, r1 = (Math.random() + Math.random() - 1) * spread, r2 = (Math.random() + Math.random() - 1) * spread;
+      let dx = bx + ux * r1, dy = by + r2 * 0.8, dz = bz + uz * r1; const L = Math.hypot(dx, dy, dz); dx /= L; dy /= L; dz /= L;
+      const H = this.cast(ox, oy, oz, dx, dy, dz, A.range, C);
+      const d = H.t, x = ox + dx * d, y = oy + dy * d, z = oz + dz * d;
+      const fall = k === 'shotgun' ? clamp(1.25 - d / A.range, 0.3, 1) : d > A.range * 0.7 ? 0.8 : 1;
+      hits.push({ ...H, x, y, z, dx, dy, dz, dmg: A.dmg * fall, d });
+      this.tracer(mx, my, mzz, x, y, z, k === 'shotgun' ? 0.5 : 1);
+    }
+    this.flash.position.set(mx, my, mzz); this.flash.scale.setScalar(k === 'shotgun' ? 0.55 : k === 'smg' ? 0.38 : 0.32); this.flash.material.rotation = Math.random() * 6.28; this.flash.visible = true; this.flashT = 0.045;
+    this.events.push({ t: 'shot', k, x: mx, y: my, z: mzz, hits });
+    if (!this.clip[k] && this.inv[k] > 0) { this.rl = A.reload; this.events.push({ t: 'reload', k }); }
+    return this.events;
+  }
+  // il primo ostacolo lungo il raggio (direzione unitaria) entro R: { t, kind: 'ped' | 'veh' | 'parked' | 'wall' | 'ground' | null, ref }
+  cast(ox, oy, oz, dx, dy, dz, R, C) {
+    let best = this.wall(ox, oy, oz, dx, dy, dz, R);
+    // persone: in piedi un cilindro, a terra due sfere lungo il corpo
+    for (const p of C.peds) {
+      if (p.gone || p.inCar) continue;
+      if (Math.abs(p.x - ox) > R + 1 || Math.abs(p.z - oz) > R + 1) continue;
+      let t;
+      if (!p.rag) t = cyl(ox, oy, oz, dx, dy, dz, p.x, p.z, 0.27, p.y + 0.1, p.y + 1.75 * (p.h || 1));
+      else { const s = Math.sin(p.a), c = Math.cos(p.a), cy = p.by ?? p.y + 0.3; t = Math.min(sph(ox, oy, oz, dx, dy, dz, p.x + s * 0.4, cy, p.z + c * 0.4, 0.34), sph(ox, oy, oz, dx, dy, dz, p.x - s * 0.4, cy, p.z - c * 0.4, 0.34)); }
+      if (t < best.t) best = { t, kind: 'ped', ref: p };
+    }
+    // veicoli: scatole orientate
+    for (const b of C.boxes) {
+      if (Math.abs(b.x - ox) > R + 6 || Math.abs(b.z - oz) > R + 6) continue;
+      const t = obb(ox, oy, oz, dx, dy, dz, b); if (t < best.t) best = { t, kind: 'veh', ref: b };
+    }
+    return best;
+  }
+  // palazzi, muri, alberi, pali, auto in sosta, terreno
+  wall(ox, oy, oz, dx, dy, dz, R) {
+    let bt = R, kind = null, ref = null; const W = this.W;
+    const x0 = Math.min(ox, ox + dx * R) - 0.5, x1 = Math.max(ox, ox + dx * R) + 0.5, z0 = Math.min(oz, oz + dz * R) - 0.5, z1 = Math.max(oz, oz + dz * R) + 0.5;
+    for (const c of this.cols) {
+      if (c.r) {
+        if (c.bb && (c.bb[2] < x0 || c.bb[0] > x1 || c.bb[3] < z0 || c.bb[1] > z1)) continue;
+        const r = c.r, n = r.length / 2;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const t = seg(ox, oz, dx, dz, r[j * 2], r[j * 2 + 1], r[i * 2], r[i * 2 + 1]); if (t >= bt) continue;
+          const y = oy + dy * t; if ((c.y1 !== undefined && y > c.y1) || (c.y0 !== undefined && y < c.y0)) continue;
+          bt = t; kind = 'wall'; ref = c;
+        }
+      } else if (c.c) {
+        if (c.veh) continue;   // i veicoli sono scatole, a parte
+        const q = c.c; if (q[0] + q[2] < x0 || q[0] - q[2] > x1 || q[1] + q[2] < z0 || q[1] - q[2] > z1) continue;
+        const g = c.y0 ?? W.groundAt(q[0], q[1]), top = c.y1 ?? g + (c.b && c.b.car ? 1.45 : 3.2);
+        const t = cyl(ox, oy, oz, dx, dy, dz, q[0], q[1], Math.min(q[2], 1.2), g - 0.2, top);
+        if (t < bt) { bt = t; kind = c.b && c.b.car ? 'parked' : 'wall'; ref = c; }
+      } else if (c.seg) {
+        if (c.w && c.w.dead) continue;
+        const s = c.seg, t = seg(ox, oz, dx, dz, s[0], s[1], s[2], s[3]); if (t >= bt) continue;
+        const y = oy + dy * t, lo = c.w ? c.y - 0.5 : c.y - 2.3, hi = c.w ? c.y + (c.w.h || 1) : c.y + 2.5;
+        if (y < lo || y > hi) continue;
+        bt = t; kind = 'wall'; ref = c;
+      }
+    }
+    // terreno: a passi lungo il raggio (prima si guarda dove scende sotto il suolo, poi si stringe)
+    const step = 0.7; let prev = 0;
+    for (let t = step; t < bt + step; t += step) {
+      const tt = Math.min(t, bt), x = ox + dx * tt, y = oy + dy * tt, z = oz + dz * tt;
+      if (y < W.surfaceAt(x, z, y + 0.6)) {
+        let a = prev, b = tt; for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (oy + dy * m < W.surfaceAt(ox + dx * m, oz + dz * m, oy + dy * m + 0.6)) b = m; else a = m; }
+        if (b < bt) { bt = b; kind = 'ground'; ref = null; }
+        break;
+      }
+      prev = tt; if (tt >= bt) break;
+    }
+    return { t: bt, kind, ref };
+  }
+  tracer(ax, ay, az, bx, by, bz, k) {   // un trattino che corre lungo il colpo, non tutta la linea
+    const T = this.tl; if (T.length >= NT) T.shift();
+    const L = Math.hypot(bx - ax, by - ay, bz - az) || 1, f0 = L > 3 ? Math.random() * 0.35 : 0, f1 = Math.min(1, f0 + Math.max(0.25, 3 / L));
+    const P = (f) => [ax + (bx - ax) * f, ay + (by - ay) * f, az + (bz - az) * f];
+    T.push({ a: P(f0), b: P(f1), t: 0, k });
+  }
+  draw(dt) {
+    const T = this.tl; let w = 0;
+    for (const q of T) { q.t += dt; if (q.t < 0.07) T[w++] = q; } T.length = w;
+    for (let i = 0; i < w; i++) {
+      const q = T[i], f = (1 - q.t / 0.07) * q.k;
+      this.tp.set(q.a, i * 6); this.tp.set(q.b, i * 6 + 3);
+      this.tc[i * 6] = 0.25 * f; this.tc[i * 6 + 1] = 0.2 * f; this.tc[i * 6 + 2] = 0.1 * f; this.tc[i * 6 + 3] = 1 * f; this.tc[i * 6 + 4] = 0.85 * f; this.tc[i * 6 + 5] = 0.5 * f;
+    }
+    this.tg.setDrawRange(0, w * 2); this.tr.visible = w > 0;
+    if (w) { this.tg.attributes.position.needsUpdate = true; this.tg.attributes.color.needsUpdate = true; }
+  }
+}
+
+// ---- intersezioni (raggio con direzione unitaria; restituiscono la distanza o Infinity)
+function seg(ox, oz, dx, dz, x1, z1, x2, z2) {
+  const ex = x2 - x1, ez = z2 - z1, den = dx * ez - dz * ex; if (Math.abs(den) < 1e-9) return Infinity;
+  const t = ((x1 - ox) * ez - (z1 - oz) * ex) / den, u = ((x1 - ox) * dz - (z1 - oz) * dx) / den;
+  return t > 0.05 && u >= 0 && u <= 1 ? t : Infinity;
+}
+function cyl(ox, oy, oz, dx, dy, dz, cx, cz, r, y0, y1) {   // cilindro verticale
+  const fx = ox - cx, fz = oz - cz, a = dx * dx + dz * dz; if (a < 1e-9) return Infinity;
+  const b = fx * dx + fz * dz, c = fx * fx + fz * fz - r * r, D = b * b - a * c; if (D < 0) return Infinity;
+  const s = Math.sqrt(D); let t = (-b - s) / a; if (t < 0.05) t = (-b + s) / a; if (t < 0.05) return Infinity;
+  const y = oy + dy * t; return y >= y0 && y <= y1 ? t : Infinity;
+}
+function sph(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
+  const fx = ox - cx, fy = oy - cy, fz = oz - cz, b = fx * dx + fy * dy + fz * dz, c = fx * fx + fy * fy + fz * fz - r * r, D = b * b - c; if (D < 0) return Infinity;
+  const t = -b - Math.sqrt(D); return t > 0.05 ? t : Infinity;
+}
+function obb(ox, oy, oz, dx, dy, dz, b) {   // scatola orientata di un veicolo (lunga L, larga W, alta H dal suolo)
+  const s = Math.sin(b.yaw), c = Math.cos(b.yaw), px = ox - b.x, pz = oz - b.z;
+  const o = [px * s + pz * c, oy - b.y, px * c - pz * s], d = [dx * s + dz * c, dy, dx * c - dz * s], lo = [-b.L / 2, 0.15, -b.W / 2], hi = [b.L / 2, b.H, b.W / 2];
+  let t0 = 0.05, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(d[i]) < 1e-9) { if (o[i] < lo[i] || o[i] > hi[i]) return Infinity; continue; }
+    let a = (lo[i] - o[i]) / d[i], e = (hi[i] - o[i]) / d[i]; if (a > e) [a, e] = [e, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, e); if (t0 > t1) return Infinity;
+  }
+  return t0;
+}

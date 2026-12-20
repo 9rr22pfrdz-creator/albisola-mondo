@@ -7,8 +7,8 @@
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
 // Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt38';
-import { polyPush } from './car.js?v=gt38';
+import { makeHero } from './foot.js?v=gt39';
+import { polyPush } from './car.js?v=gt39';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -601,9 +601,10 @@ export class Crowd {
     if (p.cash > 0) { const sd = Math.random() < 0.5 ? 0.6 : -0.6; this.dropCash(p.x + Math.cos(p.a) * sd, p.y, p.z - Math.sin(p.a) * sd, p.cash); }
   }
   // ---- paura: chi è vicino scappa (o si rannicchia); x, z da dove viene il pericolo, r raggio, k probabilità
-  alarm(x, z, r, k = 1) {
+  alarm(x, z, r, k = 1, all = false) {   // all: anche chi fa a botte (spari)
     for (const p of this.peds) {
-      if (p.rag || p.inCar || p.mode === 'fight') continue;
+      if (p.rag || p.inCar || (p.mode === 'fight' && !all)) continue;
+      if (p.mode === 'fight') { p.foe = false; this.scare(p, x, z); continue; }
       const d = Math.hypot(p.x - x, p.z - z); if (d > r) continue;
       if (p.mode === 'flee' || p.mode === 'cower') { p.fx = x; p.fz = z; p.t = Math.max(p.t, 3); continue; }
       if (Math.random() < k * (1 - 0.5 * d / r)) this.scare(p, x, z);
@@ -667,6 +668,23 @@ export class Crowd {
       if (Math.random() < 0.5) this.scream(p);
     }
     this.alarm(h.x, h.z, 12, 0.3);
+    return { dead: p.dead, was };
+  }
+  // colpito da un'arma da fuoco: dmg salute tolta, (dx, dz) direzione del colpo, k quanto sbalza (0.2 pistola … 1 fucile a pompa).
+  // Chi muore o prende un colpo forte cade; gli altri sussultano e scappano (anche chi faceva a botte: davanti a un'arma si scappa)
+  shot(p, h, dmg, dx, dz, k = 0.3) {
+    if (p.inCar || p.gone) return null;
+    const was = p.dead;
+    if (p.rag) {
+      if (!p.dead) this.hurt(p, dmg);
+      if (p.mode === 'down' || p.mode === 'dead') { if (p.dead && p.mode === 'down') this.rest(p, p.rx); else if (!p.dead) p.downT = Math.max(p.downT, p.t + 2); }
+      else if (p.mode === 'getup') this.knock(p, dx * (1 + 3 * k), dz * (1 + 3 * k), 0.8, 0, 2);
+      return { dead: p.dead, was };
+    }
+    this.hurt(p, dmg);
+    p.lead = null; p.Z = null; p.talk = false; p.cower = false; p.foe = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
+    if (p.dead || dmg >= 40 || p.hp < 25 || Math.random() < 0.35 * k) this.knock(p, dx * (1.2 + 4 * k), dz * (1.2 + 4 * k), 0.7 + 1.6 * k, 0, 1.5 + 5 * k);
+    else { p.flinch = 1; p.atk = null; p.guard = 0; this.scare(p, h.x, h.z); p.stun = 0.25; p.mode = 'flee'; p.cower = false; p.t = Math.max(p.t, 6); this.scream(p); }
     return { dead: p.dead, was };
   }
   // urtato da chi corre: chi è un tipo deciso si gira e spinge, gli altri si fermano o si allontanano

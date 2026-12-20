@@ -192,6 +192,32 @@ export class CarAudio {
     }
   }
   // colpo di clacson di un'altra auto (volume già attenuato con la distanza)
+  // sparo: schiocco di rumore filtrato e un colpo basso; la mitraglietta è più secca, il fucile a pompa più pieno e lungo
+  gun(k, vol = 1) {
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    const P = k === 'shotgun' ? { f: 2600, f1: 300, d: 0.5, lo: 85, g: 1.15 } : k === 'smg' ? { f: 4200, f1: 900, d: 0.16, lo: 140, g: 0.6 } : { f: 3400, f1: 600, d: 0.3, lo: 110, g: 0.85 };
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(P.f, t); f.frequency.exponentialRampToValueAtTime(P.f1, t + P.d);
+    const g = c.createGain(); g.gain.setValueAtTime(P.g * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + P.d); s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + P.d + 0.02);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(P.lo, t); o.frequency.exponentialRampToValueAtTime(P.lo * 0.4, t + P.d * 0.5);
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.9 * P.g * vol, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + P.d * 0.6); o.connect(g2); g2.connect(this.master); o.start(t); o.stop(t + P.d * 0.6 + 0.02);
+    // coda: l'eco tra i palazzi
+    const s2 = c.createBufferSource(); s2.buffer = this.noiseBuf; const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 700; f2.Q.value = 0.7;
+    const g3 = c.createGain(); g3.gain.setValueAtTime(0.0001, t + 0.05); g3.gain.exponentialRampToValueAtTime(0.12 * P.g * vol, t + 0.09); g3.gain.exponentialRampToValueAtTime(0.0001, t + 0.09 + P.d * 1.6);
+    s2.connect(f2); f2.connect(g3); g3.connect(this.master); s2.start(t + 0.05, Math.random()); s2.stop(t + 0.1 + P.d * 1.6);
+  }
+  click(vol = 1, hz = 2400) {   // meccanica: grilletto a vuoto, caricatore
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = 3;
+    const g = c.createGain(); g.gain.setValueAtTime(0.45 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.05);
+  }
+  reload(k) { this.click(0.7, 1500); setTimeout(() => this.click(0.8, 2100), k === 'shotgun' ? 700 : 420); if (k === 'shotgun') setTimeout(() => this.click(0.8, 1800), 1400); }
+  pump() { this.click(0.9, 1300); setTimeout(() => this.click(1, 1900), 130); }
+  ping(vol = 1) {   // colpo sulla lamiera
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, hz = 1800 + Math.random() * 1500;
+    const o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(hz * 0.7, t + 0.12);
+    const g = c.createGain(); g.gain.setValueAtTime(0.12 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.15);
+    this.click(0.5 * vol, 3500);
+  }
   beep(vol, pitch = 1) {
     const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.28 + Math.random() * 0.3;
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.02); g.gain.setValueAtTime(0.22 * vol, t + d); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.06); g.connect(this.master);
