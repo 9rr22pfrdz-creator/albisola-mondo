@@ -1,24 +1,24 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt40';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt40';
-import { CarAudio } from './audio.js?v=gt40';
-import { playerCar, setCarLevel } from './models.js?v=gt40';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt40';
-import { Traffic } from './traffic.js?v=gt40';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt40';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt40';
-import { FX } from './fx.js?v=gt40';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt40';
-import { Walker, makeHero } from './foot.js?v=gt40';
-import { Crowd } from './peds.js?v=gt40';
-import { Pickups } from './pickups.js?v=gt40';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt40';
-import { Explosives } from './explosives.js?v=gt40';
-import { loadSignFonts } from './signs.js?v=gt40';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt40';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt41';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt41';
+import { CarAudio } from './audio.js?v=gt41';
+import { playerCar, setCarLevel } from './models.js?v=gt41';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt41';
+import { Traffic } from './traffic.js?v=gt41';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt41';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt41';
+import { FX } from './fx.js?v=gt41';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt41';
+import { Walker, makeHero } from './foot.js?v=gt41';
+import { Crowd } from './peds.js?v=gt41';
+import { Pickups } from './pickups.js?v=gt41';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt41';
+import { Explosives } from './explosives.js?v=gt41';
+import { loadSignFonts } from './signs.js?v=gt41';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt41';
 
-const V = 'gt40';
+const V = 'gt41';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -30,6 +30,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
+lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
 
 // ---------------- dati
@@ -69,7 +70,7 @@ if (sun.castShadow) {
 }
 scene.add(sun, sun.target);
 // fari dell'auto del giocatore: un fascio vero (illumina strada, muri, auto); con la qualità bassa solo la macchia a terra
-const beam = OPT.q === 'low' ? null : new THREE.SpotLight('#fff0d2', 0, 85, 0.6, 0.9, 1.5);
+const beam = OPT.q === 'low' ? null : new THREE.SpotLight('#fff0d2', 0, 85, 0.85, 1, 1.5);   // un fascio largo e morbido
 if (beam) scene.add(beam, beam.target);
 const beamPool = new THREE.Mesh(new THREE.PlaneGeometry(9, 17).rotateX(-Math.PI / 2).translate(0, 0.05, 9.5), lightMaterial('#fff0d2', beam ? 0.35 : 0.9));
 beamPool.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); beamPool.frustumCulled = false; beamPool.renderOrder = 3; scene.add(beamPool);
@@ -1477,7 +1478,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -1516,6 +1517,24 @@ function dayNight(dt, fx, fz) {
   beamPool.visible = beamPool.material.visible && on > 0.01;
   if (beamPool.visible) { beamPool.position.set(car.x + fx * v.L * 0.5 * cp, car.y, car.z + fz * v.L * 0.5 * cp); beamPool.rotation.set(0, 0, 0); beamPool.rotateY(yw); beamPool.rotateX(-(car.pitch || 0)); }
   const ck = dnClock(); if (ck !== clockShown) { clockShown = ck; $('#clock').textContent = ck; }
+}
+// luci della città che fanno luce davvero (js/daynight.js): i lampioni vicini a dove guarda la camera, il riverbero dei fari
+// davanti ai veicoli del traffico (un po' meno importanti) e ai miei; in ordine di distanza, i primi accesi, gli altri restano macchie e aloni
+const LC = [], LS = [], _lcd = new THREE.Vector3(), WARM = [1.0, 0.8, 0.56], HEAD = [1.0, 0.94, 0.82];
+function cityLights() {
+  LS.length = 0;
+  if (DN.lamps > 0.01) {
+    let n = 0; const add = (x, y, z, R, I, c, k) => { const o = LC[n] || (LC[n] = {}); n++; o.x = x; o.y = y; o.z = z; o.R = R; o.I = I; o.r = c[0]; o.g = c[1]; o.b = c[2]; o.k = k; LS.push(o); };
+    camera.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = camera.position.x + _lcd.x / l * 10, cz = camera.position.z + _lcd.z / l * 10;
+    world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
+    if (OPT.traffic !== 'off') for (const c of traffic.cars) {
+      if (c.dead || c.fly || c.burn || c.wreck) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
+      const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
+    }
+    if (ST.mode === 'car' && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF)) { const v = VEHICLES[NOW.veh], f = v.L / 2 + 5; add(car.x + Math.sin(car.yaw) * f, car.y + 2.4, car.z + Math.cos(car.yaw) * f, 15, 0.8, HEAD, 0); }
+    LS.sort((a, b) => a.k - b.k);
+  }
+  lampUpdate(camera, LS);
 }
 function updateTraffic(dt) {
   const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m;
@@ -1670,6 +1689,7 @@ function frame(now) {
   if (car.inWater > 2.5) { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
+  cityLights();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

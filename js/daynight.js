@@ -11,7 +11,7 @@ const PAL = {
   hor: [C('#c9dbe8'), C('#eab08a'), C('#0b1322')],
   sun: [C('#fff1dc'), C('#ff9a55'), C('#9fb6e6')],
   hs: [C('#dfeeff'), C('#c2abc6'), C('#44558a')],
-  hg: [C('#8a7f6a'), C('#6b5a52'), C('#1b1d27')],
+  hg: [C('#8a7f6a'), C('#6b5a52'), C('#2a2a31')],   // di notte da terra sale un po' della luce della città
   sea: [C('#9ec2e0'), C('#d79a7c'), C('#07101f')],
 };
 export const RISE = 6.0, SET = 20.75;   // alba e tramonto (ore): giornate lunghe, il sole va giù verso le 20:45
@@ -41,7 +41,7 @@ export function dnUpdate(dt) {
   const wd = ss(0.02, 0.3, e), wn = 1 - ss(-0.22, -0.03, e), ws = Math.max(0, 1 - wd - wn);
   DN.day = wd; DN.night = wn; DN.lamps = ss(0.07, -0.05, e);
   mix3(DN.top, PAL.top, wd, ws, wn); mix3(DN.hor, PAL.hor, wd, ws, wn); mix3(DN.hemiSky, PAL.hs, wd, ws, wn); mix3(DN.hemiGround, PAL.hg, wd, ws, wn); mix3(DN.seaSky, PAL.sea, wd, ws, wn);
-  DN.hemiI = 1.25 * wd + 0.85 * ws + 0.78 * wn;
+  DN.hemiI = 1.25 * wd + 0.85 * ws + 0.92 * wn;
   const sunUp = ss(-0.03, 0.1, e), moonUp = ss(-0.06, -0.2, e);
   if (e > -0.045) { DN.dir.copy(DN.sunDir); if (DN.dir.y < 0.07) { DN.dir.y = 0.07; DN.dir.normalize(); } DN.lightI = (2.6 * wd + 1.5 * ws) * sunUp; mix3(DN.light, PAL.sun, wd, 1 - wd, 0); }
   else { DN.dir.copy(DN.moonDir); DN.lightI = 0.5 * moonUp; DN.light.copy(PAL.sun[2]); }
@@ -89,3 +89,58 @@ export function lightMaterial(tint = '#ffffff', k = 1) {
   m.userData.tint = new THREE.Color(tint); m.userData.k = k; _lm.push(m); m.visible = false; return m;
 }
 export function dnMaterials() { for (const m of _lm) { const v = DN.lamps * m.userData.k; m.visible = v > 0.01; m.color.copy(m.userData.tint).multiplyScalar(v); } }
+
+// ---- Luci della città. I lampioni (e i fari) più vicini alla camera fanno luce davvero: una luce diffusa e larga che
+// illumina strada, marciapiedi e la parte bassa delle facciate (più forte verso il basso, sopra i lampioni si va nel buio),
+// e anche auto e persone. È una regola sola dentro i pezzi di shader di three.js, uguale per ogni materiale illuminato:
+// nessun materiale va toccato. Quelli più lontani restano con la loro macchia a terra e l'alone (lightMaterial).
+// lampSetup(n) va chiamata prima del primo disegno; lampUpdate(camera, lista) prima di ogni disegno.
+export const LAMPS = { n: 0, P: null, Q: null };
+export function lampSetup(n) {
+  if (LAMPS.n || !(n > 0)) return;
+  LAMPS.n = n; LAMPS.P = new Float32Array(n * 4); LAMPS.Q = new Float32Array(n * 4);
+  // i Float32Array passano per riferimento nella copia delle uniformi di ogni materiale: aggiornarli qui basta per tutti
+  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) { const S = THREE.ShaderLib[k]; if (S) { S.uniforms.uLampP = { value: LAMPS.P }; S.uniforms.uLampQ = { value: LAMPS.Q }; } }
+  const C = THREE.ShaderChunk;
+  C.lights_pars_begin += `
+uniform vec4 uLampP[ ${n} ];   // posizione (spazio della camera), intensità (0 = fine della lista)
+uniform vec4 uLampQ[ ${n} ];   // colore, raggio (negativo: fari, senza preferenza verso il basso)
+`;
+  C.lights_fragment_end += `
+{
+	vec3 lampUp = viewMatrix[ 1 ].xyz, lampSum = vec3( 0.0 );
+	for ( int i = 0; i < ${n}; i ++ ) {
+		vec4 lp = uLampP[ i ];
+		if ( lp.w <= 0.0 ) break;
+		vec4 lq = uLampQ[ i ];
+		vec3 L = lp.xyz - geometryPosition;
+		float d2 = dot( L, L ), R2 = lq.w * lq.w;
+		if ( d2 >= R2 ) continue;
+		L *= inversesqrt( d2 );
+		float down = lq.w > 0.0 ? mix( 0.08, 1.0, smoothstep( -0.1, 0.8, dot( L, lampUp ) ) ) : 1.0;
+		float wrap = clamp( ( dot( geometryNormal, L ) + 0.6 ) / 1.6, 0.0, 1.0 );   // morbida: arriva anche di sbieco
+		float f = 1.0 - d2 / R2;   // cala piano fino al bordo del raggio: una luce aperta, non una pozza
+		lampSum += lq.rgb * ( lp.w * down * wrap * f * f );
+	}
+	reflectedLight.directDiffuse += lampSum * BRDF_Lambert( material.diffuseColor );
+}
+`;
+}
+// list: candidati { x, y, z, R, I, r, g, b, k } in ordine di k (distanza, pesata) crescente. Oltre i primi n si spengono
+// piano piano verso il bordo (niente luci che saltano dentro e fuori); di giorno la lista si chiude subito.
+const RSEL = 95;
+export function lampUpdate(camera, list) {
+  const n = LAMPS.n; if (!n) return;
+  const P = LAMPS.P, Q = LAMPS.Q, on = DN.lamps; let w = 0;
+  if (on > 0.01 && list.length) {
+    camera.updateMatrixWorld(); const e = camera.matrixWorldInverse.elements;
+    const cut = list.length > n ? Math.min(RSEL, list[n].k) : RSEL;
+    for (let i = 0; i < list.length && w < n; i++) {
+      const o = list[i], fade = 1 - ss(cut * 0.7, cut, o.k), I = o.I * on * fade; if (I < 0.005) break;
+      const j = w * 4; w++;
+      P[j] = e[0] * o.x + e[4] * o.y + e[8] * o.z + e[12]; P[j + 1] = e[1] * o.x + e[5] * o.y + e[9] * o.z + e[13]; P[j + 2] = e[2] * o.x + e[6] * o.y + e[10] * o.z + e[14]; P[j + 3] = I;
+      Q[j] = o.r; Q[j + 1] = o.g; Q[j + 2] = o.b; Q[j + 3] = o.R;
+    }
+  }
+  if (w < n) P[w * 4 + 3] = 0;
+}

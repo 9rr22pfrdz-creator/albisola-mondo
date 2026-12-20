@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt40';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt40';
-import { planEdge, ShopBuilder } from './signs.js?v=gt40';
-import { PorticoBuilder } from './portici.js?v=gt40';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt40';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt41';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt41';
+import { planEdge, ShopBuilder } from './signs.js?v=gt41';
+import { PorticoBuilder } from './portici.js?v=gt41';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt41';
 
-const V = 'gt40';
+const V = 'gt41';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -826,16 +826,18 @@ export class World {
       const g = this.pg[k]; if (!g) continue;
       inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
     }
-    if (byProp.has(0) || byProp.has(30)) this.lampLights(group, byProp.get(0) || [], byProp.get(30) || []);
+    if (byProp.has(0) || byProp.has(30)) this.lampLights(t, group, byProp.get(0) || [], byProp.get(30) || []);
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });
   }
 
   // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi) e un alone
-  // attorno alla lampada. Una sola mesh additiva per riquadro, spenta di giorno (js/daynight.js).
-  lampLights(group, arms, talls) {
-    const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42];
+  // attorno alla lampada. Una sola mesh additiva per riquadro, spenta di giorno (js/daynight.js). Le lampade restano
+  // anche in t.lamps (x, y, z, raggio, intensità): quelle vicine alla camera fanno luce davvero (lampsNear, lampUpdate).
+  lampLights(t, group, arms, talls) {
+    const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42], L = t.lamps = [];
     const one = (hx, hy, hz, gy, R, k) => {
+      const lh = hy - gy; L.push(hx, hy, hz, 4.6 * lh, 0.2 * lh);   // più alta la lampada, più larga e forte la luce
       // a terra: centro e due anelli da 8, quota presa dal terreno
       const b = P.length / 3; P.push(hx, gy, hz); U.push(0.5, 0.5); C.push(col[0] * k, col[1] * k, col[2] * k);
       for (let r = 1; r <= 2; r++) for (let a = 0; a < 8; a++) {
@@ -1493,6 +1495,15 @@ export class World {
     for (const m of touched) m.instanceMatrix.needsUpdate = true;
   }
 
+  // lampade accese entro r da (x, z): fn(x, y, z, raggio della luce, intensità, distanza)
+  lampsNear(x, z, r, fn) {
+    const T = this.TILE; const i0 = Math.floor((x - r - this.x0) / T), i1 = Math.floor((x + r - this.x0) / T), j0 = Math.floor((z - r - this.z0) / T), j1 = Math.floor((z + r - this.z0) / T);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const t = this.tiles.get(i + '_' + j); if (!t || !t.lamps) continue;
+      const L = t.lamps;
+      for (let k = 0; k < L.length; k += 5) { const dx = L[k] - x, dz = L[k + 2] - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz); if (d < r) fn(L[k], L[k + 1], L[k + 2], L[k + 3], L[k + 4], d); }
+    }
+  }
   nearColliders(x, z, r, out = []) {
     const T = this.TILE; const i0 = Math.floor((x - r - this.x0) / T), i1 = Math.floor((x + r - this.x0) / T), j0 = Math.floor((z - r - this.z0) / T), j1 = Math.floor((z + r - this.z0) / T);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
