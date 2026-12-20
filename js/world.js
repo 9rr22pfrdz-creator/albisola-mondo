@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt39';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt39';
-import { planEdge, ShopBuilder } from './signs.js?v=gt39';
-import { PorticoBuilder } from './portici.js?v=gt39';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt39';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt40';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt40';
+import { planEdge, ShopBuilder } from './signs.js?v=gt40';
+import { PorticoBuilder } from './portici.js?v=gt40';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt40';
 
-const V = 'gt39';
+const V = 'gt40';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -550,7 +550,7 @@ export class World {
   takeParked(c) {
     const t = c._t; c._gone = true; this.taken.add(c._k);
     if (c._b) { c._b.dead = true; c._b.parts = []; }
-    this.carLod(t, t.carNear ? this._lodP[0] : 1e9, t.carNear ? this._lodP[1] : 1e9);
+    const P = this._lodP; this.carLod(t, t.carNear && P ? P[0] : 1e9, t.carNear && P ? P[1] : 1e9);   // appena caricato un riquadro il punto non c'è: lo rifà il prossimo giro
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;

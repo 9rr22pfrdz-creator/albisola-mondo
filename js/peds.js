@@ -7,8 +7,8 @@
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
 // Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt39';
-import { polyPush } from './car.js?v=gt39';
+import { makeHero } from './foot.js?v=gt40';
+import { polyPush } from './car.js?v=gt40';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -368,6 +368,7 @@ export class Crowd {
   step(p, dt, C) {
     const W = this.world;
     if (p.ct > 0) p.ct -= dt; p.zcd -= dt; p.scd -= dt; p.idleT += dt;
+    if (p.burn > 0) { this.burning(p, dt); if (p.dead && !p.rag) return; }
     if (p.rag) { this.ragStep(p, dt); return; }
     if (p.flinch > 0) p.flinch = Math.max(0, p.flinch - dt * 3.5);
     if (p.atk) this.swing(p, dt, C);
@@ -694,14 +695,39 @@ export class Crowd {
     p.stun = 0.7; p.ta = Math.atan2(dx, dz);
     if (Math.random() < 0.3) { p.mode = 'flee'; p.t = rr(2, 4); p.fx = h.x; p.fz = h.z; p.fv = rr(2.5, 3.5); }
   }
-  // esplosione: chi è vicino vola via, chi è più in là scappa
+  // esplosione: chi è vicino vola via, chi è più in là scappa. Restituisce quanti ne sono morti
   blast(x, y, z, R0 = 8) {
+    let n = 0;
     for (const p of this.peds) {
       if (p.inCar || Math.abs(p.y - y) > 5) continue;
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 0.1;
-      if (d < R0) { const k = 1 - d / R0, v = 4 + 10 * k; this.knock(p, dx / d * v, dz / d * v, 3 + 5 * k, 30 + 170 * k, 4 + 8 * k); }
+      if (d < R0) { const k = 1 - d / R0, v = 4 + 10 * k, was = p.dead; this.knock(p, dx / d * v, dz / d * v, 3 + 5 * k, 30 + 170 * k, 4 + 8 * k); if (p.dead && !was) n++; }
     }
     this.alarm(x, z, 35, 1);
+    return n;
+  }
+  // preso dal fuoco (una molotov): corre a caso urlando e perde salute finché non cade; in mare si spegne
+  ignite(p) {
+    if (p.inCar || p.gone || p.burn > 0 || p.sunk) return false;
+    p.burn = rr(5, 7);
+    if (!p.rag) {
+      p.lead = null; p.Z = null; p.talk = false; p.cower = false; p.atk = null; p.guard = 0; p.foe = false; p.stun = 0;
+      p.mode = 'flee'; p.t = p.burn + 2; p.fv = rr(4.4, 5.6); p.fx = p.x + rr(-2, 2); p.fz = p.z + rr(-2, 2); p.steerT = 0; p.zig = rr(0.4, 0.9);
+      for (const q of this.peds) if (q.lead === p) q.lead = null;
+    }
+    this.scrCD = 0; this.scream(p); this.alarm(p.x, p.z, 16, 0.8);
+    return true;
+  }
+  burning(p, dt) {
+    p.burn -= dt;
+    if (p.y < -0.6 || p.sunk) { p.burn = 0; return; }
+    const was = p.dead; this.hurt(p, 15 * dt);
+    if (p.dead && !was) this.events.push({ t: 'burnt', x: p.x, z: p.z });
+    if (p.rag) return;
+    if (p.dead) { this.knock(p, Math.sin(p.a) * 1.2, Math.cos(p.a) * 1.2, 0.5, 0, 2.5); return; }   // non ce la fa più: cade in avanti
+    if (p.mode !== 'flee') { p.mode = 'flee'; p.cower = false; p.atk = null; p.fv = rr(4.4, 5.6); }
+    p.t = Math.max(p.t, p.burn + 1.5);
+    if ((p.zig -= dt) <= 0) { p.zig = rr(0.5, 1.1); p.fx = p.x + rr(-3, 3); p.fz = p.z + rr(-3, 3); p.steerT = 0; if (Math.random() < 0.5) this.scream(p); }   // a zig zag
   }
   // ---- sangue: macchie piatte sul terreno (inclinate come lui) che si allargano; g = quanto ci mettono
   pool(x, y, z, rm, g) {

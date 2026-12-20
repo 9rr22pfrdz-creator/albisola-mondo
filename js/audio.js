@@ -212,6 +212,29 @@ export class CarAudio {
   }
   reload(k) { this.click(0.7, 1500); setTimeout(() => this.click(0.8, 2100), k === 'shotgun' ? 700 : 420); if (k === 'shotgun') setTimeout(() => this.click(0.8, 1800), 1400); }
   pump() { this.click(0.9, 1300); setTimeout(() => this.click(1, 1900), 130); }
+  // razzo in partenza: soffio forte, un colpo basso e un sibilo che si allontana
+  rocket(vol = 1) {
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.15); f.frequency.exponentialRampToValueAtTime(900, t + 1.2);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.25 * vol, t + 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 1.5);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25);
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.9 * vol, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.3); o.connect(g2); g2.connect(this.master); o.start(t); o.stop(t + 0.32);
+  }
+  glass(vol = 1) {   // vetro che si rompe (molotov): tintinnii acuti
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    for (let i = 0; i < 7; i++) {
+      const t0 = t + i * 0.018 + Math.random() * 0.03, s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3500 + Math.random() * 4000; f.Q.value = 8;
+      const g = c.createGain(); g.gain.setValueAtTime(0.5 * vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08 + Math.random() * 0.1); s.connect(f); f.connect(g); g.connect(this.master); s.start(t0, Math.random()); s.stop(t0 + 0.2);
+    }
+  }
+  ignite(vol = 1) {   // fiammata che si accende: un soffio sordo che si gonfia
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, s = c.createBufferSource(); s.buffer = this.noiseBuf;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1400, t + 0.25); f.frequency.exponentialRampToValueAtTime(400, t + 0.9);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.8 * vol, t + 0.18); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 1.05);
+  }
   ping(vol = 1) {   // colpo sulla lamiera
     const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, hz = 1800 + Math.random() * 1500;
     const o = c.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(hz, t); o.frequency.exponentialRampToValueAtTime(hz * 0.7, t + 0.12);

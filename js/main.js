@@ -1,23 +1,24 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt39';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt39';
-import { CarAudio } from './audio.js?v=gt39';
-import { playerCar, setCarLevel } from './models.js?v=gt39';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt39';
-import { Traffic } from './traffic.js?v=gt39';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt39';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt39';
-import { FX } from './fx.js?v=gt39';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt39';
-import { Walker, makeHero } from './foot.js?v=gt39';
-import { Crowd } from './peds.js?v=gt39';
-import { Pickups } from './pickups.js?v=gt39';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt39';
-import { loadSignFonts } from './signs.js?v=gt39';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt39';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt40';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt40';
+import { CarAudio } from './audio.js?v=gt40';
+import { playerCar, setCarLevel } from './models.js?v=gt40';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt40';
+import { Traffic } from './traffic.js?v=gt40';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt40';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt40';
+import { FX } from './fx.js?v=gt40';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt40';
+import { Walker, makeHero } from './foot.js?v=gt40';
+import { Crowd } from './peds.js?v=gt40';
+import { Pickups } from './pickups.js?v=gt40';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt40';
+import { Explosives } from './explosives.js?v=gt40';
+import { loadSignFonts } from './signs.js?v=gt40';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt40';
 
-const V = 'gt39';
+const V = 'gt40';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -380,6 +381,7 @@ function updateDamage(dt) {
     if (D.fireT >= 0 && !D.dead) { FX3.fireLight(_ev.x, _ev.y, _ev.z, 0.6); near = Math.max(near, 1 - d / 45); }
     if (D.dead && D.smolder < 20) near = Math.max(near, (1 - d / 35) * 0.4);
   }
+  near = Math.max(near, EX.near(camPos.x, camPos.z));
   fireLvl += (Math.max(0, near) - fireLvl) * Math.min(1, dt * 4); audio.fire(fireLvl);
   FX3.update(dt, camera); PARTS.update(dt, camera);
 }
@@ -396,9 +398,10 @@ function explodeVehicle(b) {
   explodeAt(x, y, z, b);
   if (b.me && ST.mode === 'car') { ejectHero(); die('boom'); }   // chi è dentro un veicolo che scoppia non si salva
 }
-function explodeAt(x, y, z, src) {
+// arm: scoppio di una granata o di un razzo ({ k, hit: cosa ha colpito }): i veicoli colpiti in pieno o a due passi saltano subito
+function explodeAt(x, y, z, src, arm) {
   const dc = Math.hypot(x - camPos.x, z - camPos.z);
-  FX3.explode(x, y + 0.7, z, 1); audio.boom(clamp(1.15 - dc / 140, 0, 1)); ST.shake = Math.max(ST.shake || 0, clamp(1.2 - dc / 40, 0, 1));
+  FX3.explode(x, y + (arm ? 0.3 : 0.7), z, arm ? 0.9 : 1); audio.boom(clamp(1.15 - dc / 140, 0, 1)); ST.shake = Math.max(ST.shake || 0, clamp(1.2 - dc / 40, 0, 1));
   const R = 9, dir = (px, pz) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d, d]; };
   // traffico
   for (const c of traffic.cars) {
@@ -423,13 +426,25 @@ function explodeAt(x, y, z, src) {
       const v = VEHICLES[NOW.veh]; hurtMe(car.x - dx * v.W / 2, car.z - dz * v.W / 2, dx, dz, 420 * k, HP.FIRE + 15, 140 * k); if (k > 0.25) fallOff(k);
     }
   }
-  crowd.blast(x, y, z);   // i passanti vicini volano via, gli altri scappano
+  const dead = crowd.blast(x, y, z);   // i passanti vicini volano via, gli altri scappano
+  if (arm) {
+    G.st.downed = (G.st.downed || 0) + dead;
+    const H = arm.hit || {}; let direct = H.kind === 'veh' ? H.ref : null;
+    if (H.kind === 'parked') { const o = looseParked(H.ref.b); if (o) direct = { kind: 'left', ref: o }; }
+    if (direct) setAblaze(direct, x, z, true);
+    for (const b of shotBoxes(_xb, x, z, 14)) if (b !== direct && (!direct || b.ref !== direct.ref) && Math.abs(b.y - y) < 3 && boxGap(b, x, z) < 2.2) setAblaze(b, x, z, true);
+  }
   // a piedi: si finisce a terra
   if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) { knockDown(dx, dz, 1 - d / R); hurtHero(130 * (1 - d / R), 'boom'); } }
   // oggetti abbattibili
   for (const q of near) if (q.b && !q.b.dead && !q.b.car && q.c) { const [dx, dz, d] = dir(q.c[0], q.c[1]); if (d < R * 0.75) world.smash(q.b, dx * 12, dz * 12, x, z); }
 }
-const near = [];
+const near = [], _xb = [];
+// distanza orizzontale di un punto dalla scatola di un veicolo (0 dentro)
+function boxGap(b, x, z) {
+  const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, l = dx * s + dz * c, w = dx * c - dz * s;
+  return Math.hypot(Math.max(0, Math.abs(l) - b.L / 2), Math.max(0, Math.abs(w) - b.W / 2));
+}
 // fuori dal veicolo di colpo (caduta dalla moto, scoppio): il personaggio finisce accanto
 function ejectHero(quiet = false) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), v = VEHICLES[NOW.veh], s = Math.random() < 0.5 ? 1 : -1;
@@ -508,7 +523,8 @@ const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HE
 const hero = new Walker(world);
 hero.hp = G.hp > 0 ? Math.min(125, G.hp) : 100; hero.armor = clamp(G.armor || 0, 0, 100); hero.atk = null; hero.guard = 0; hero.flinch = 0; hero.combo = 0;
 const PICK = new Pickups(scene, world);   // cuori davanti alle farmacie, giubbotti e armi nascosti (js/pickups.js)
-const ARM = new Arms(scene, world, HM); ARM.load(G.arms);   // mazza, pistola, mitraglietta, fucile a pompa (js/weapons.js)
+const ARM = new Arms(scene, world, HM); ARM.load(G.arms);   // mazza, pistola, mitraglietta, fucile a pompa, granate, molotov, lanciarazzi (js/weapons.js)
+const EX = new Explosives(scene, world, ARM, FX3);           // granate, molotov e razzi in volo; fuoco a terra (js/explosives.js)
 
 // ---------------- salute, giubbotto, morte e pronto soccorso
 // La salute (fino a 100, 125 con le lucciole) cala con cadute, investimenti, scoppi, fuoco e botte; il giubbotto prende i colpi
@@ -654,7 +670,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') { OPT.mini = !OPT.mini; saveOpt(); $('#mini').classList.toggle('hide', !OPT.mini); }
   if (e.code === 'KeyE' && !car.auto && ST.mode === 'car') car.shift(1);
   if (e.code === 'KeyQ' && !car.auto && ST.mode === 'car') car.shift(-1);
-  if (ST.mode === 'foot' && !LIFE.dead) { if (e.code === 'KeyQ') ARM.next(1); const dg = /^Digit([1-5])$/.exec(e.code); if (dg) ARM.select(ORDER[+dg[1] - 1]); }   // a piedi: Q o 1-5 cambiano arma
+  if (ST.mode === 'foot' && !LIFE.dead) { if (e.code === 'KeyQ') ARM.next(1); const dg = /^Digit([1-8])$/.exec(e.code); if (dg) ARM.select(ORDER[+dg[1] - 1]); }   // a piedi: Q o 1-8 cambiano arma
   if (e.code === 'KeyH' && !e.repeat) hornSet(true);
   if (e.code === 'Escape') toggleMenu();
   if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -1215,17 +1231,40 @@ function mouseFire() {   // col mouse: tenendo premuto il tasto sinistro senza t
   return drag.id !== null && drag.mouse && performance.now() - drag.t0 > 140 && (ST.fcam === 3 || Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6);
 }
 const vehH = (V) => (V.big ? 3.0 : V.two ? 1.25 : 1.5);
-function shotBoxes() {
-  const B = ARMC.boxes; B.length = 0; const R = 60;
+// i veicoli vicini a (cx, cz) come scatole orientate (la mia auto sempre), in B
+// parked: anche le auto in sosta (bersagli per le armi contro i veicoli; i colpi le trovano già fra gli ingombri del mondo)
+const _pk = [], _pks = new Set();
+function shotBoxes(B = ARMC.boxes, cx = hero.x, cz = hero.z, R = 60, parked = false) {
+  B.length = 0;
+  if (parked) {
+    _pk.length = 0; _pks.clear(); world.nearColliders(cx, cz, Math.min(R, 50), _pk);
+    for (const q of _pk) {
+      const it = q.b && q.b.car && !q.b.dead && q.b.item; if (!it || it._gone || _pks.has(it)) continue; _pks.add(it);
+      const V = VEHICLES[it._v]; B.push({ x: it[0], z: it[1], y: it._y ?? world.surfaceAt(it[0], it[1]), yaw: it[2], L: V.L, W: V.W, H: vehH(V), kind: 'parked', ref: it });
+    }
+  }
   { const v = VEHICLES[NOW.veh]; B.push({ x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: v.L, W: v.W, H: vehH(v), kind: 'mine' }); }
-  for (const o of LEFT) if (Math.abs(o.x - hero.x) < R && Math.abs(o.z - hero.z) < R) B.push({ x: o.x, z: o.z, y: o.y, yaw: o.yaw, L: o.L, W: o.W, H: vehH(VEHICLES[o.M.veh]), kind: 'left', ref: o });
-  for (const c of traffic.cars) if (!c.dead && Math.abs(c.x - hero.x) < R && Math.abs(c.z - hero.z) < R) B.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W, H: vehH(VEHICLES[c.k]), kind: 'traffic', ref: c });
+  for (const o of LEFT) if (Math.abs(o.x - cx) < R && Math.abs(o.z - cz) < R) B.push({ x: o.x, z: o.z, y: o.y, yaw: o.yaw, L: o.L, W: o.W, H: vehH(VEHICLES[o.M.veh]), kind: 'left', ref: o });
+  for (const c of traffic.cars) if (!c.dead && Math.abs(c.x - cx) < R && Math.abs(c.z - cz) < R) B.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W, H: vehH(VEHICLES[c.k]), kind: 'traffic', ref: c });
   return B;
+}
+// danno a un veicolo (b: { kind: 'mine' | 'left' | 'traffic', ref }): amount ammacca (sotto 6 niente ammaccature), loss toglie salute
+function vehicleHurt(b, x, z, nx, nz, amount, loss) {
+  if (b.kind === 'mine') { if (!NOW.dead) hurtMe(x, z, nx, nz, amount, 0, loss); return; }
+  if (b.kind === 'left') { const o = b.ref; if (!o.M.dead) hurtModel(o.M, o.x, o.z, o.yaw, x, z, nx, nz, amount, 0, 0, 0, loss); return; }
+  if (!b.ref.wreck) hurtTraffic(b.ref, x, z, nx, nz, amount, 0, loss);
+}
+const vehOf = (b) => VEHICLES[b.kind === 'mine' ? NOW.veh : b.kind === 'left' ? b.ref.M.veh : b.ref.k];
+// il veicolo prende fuoco; soon: scoppia fra un attimo (colpito in pieno da un razzo o da una granata)
+function setAblaze(b, x, z, soon) {
+  vehicleHurt(b, x, z, 0, 0, 1, 0.01);
+  const D = b.kind === 'mine' ? NOW.dmg : b.kind === 'left' ? b.ref.M.dmg : b.ref.dmg; if (!D || D.dead) return;
+  D.hp = Math.min(D.hp, HP.FIRE - 1); if (b.kind === 'traffic') b.ref.hp = D.hp;
+  if (soon) D.fireT = Math.max(D.fireT, 6.2 - Math.random() * 0.4); else if (D.fireT < 0) D.fireT = 0;
 }
 // un colpo su un veicolo: salute tolta (dmg, i mezzi pesanti reggono di più), niente ammaccature; chi guida un'auto lenta scende e scappa
 function vehicleShot(b, x, z, dx, dz, dmg, amount = 5) {
-  if (b.kind === 'mine') { if (!NOW.dead) hurtMe(x, z, dx, dz, amount, 0, dmg * robust(VEHICLES[NOW.veh])); return; }
-  if (b.kind === 'left') { const o = b.ref; if (!o.M.dead) hurtModel(o.M, o.x, o.z, o.yaw, x, z, dx, dz, amount, 0, 0, 0, dmg * robust(VEHICLES[o.M.veh])); return; }
+  if (b.kind !== 'traffic') { vehicleHurt(b, x, z, dx, dz, amount, dmg * robust(vehOf(b))); return; }
   const c = b.ref; if (c.wreck) return;
   hurtTraffic(c, x, z, dx, dz, amount, 0, dmg * robust(VEHICLES[c.k]));
   if (c.two && !c.fallen) bikeDown(c);
@@ -1247,12 +1286,72 @@ function applyShots(ev) {
         else if (H.kind) { FX3.dust(H.x - H.dx * 0.06, H.y - H.dy * 0.06, H.z - H.dz * 0.06, -nx, -nz, e.k === 'shotgun' ? 1 : 3); if (Math.random() < 0.25) FX3.sparks(H.x, H.y, H.z, 2); }
       }
       if (ping) audio.ping(Math.min(1, 0.5 + ping * 0.15)); if (flesh) audio.punch(0.35);
-      help.tip('mira', isTouch ? 'Tenendo premuto 👊 la mira si aggancia da sola a chi è davanti (il triangolo sopra la testa: verde, poi rosso). Tocca l\'arma sotto la salute per cambiarla.' : 'Tenendo premuto E (o il tasto sinistro del mouse) la mira si aggancia da sola a chi è davanti; in prima persona (C) si spara dove si guarda. Q, la rotella o 1-5 cambiano arma.', 10);
-    } else if (e.t === 'reload') audio.reload(e.k);
+      help.tip('mira', isTouch ? 'Tenendo premuto 👊 la mira si aggancia da sola a chi è davanti (il triangolo sopra la testa: verde, poi rosso). Tocca l\'arma sotto la salute per cambiarla.' : 'Tenendo premuto E (o il tasto sinistro del mouse) la mira si aggancia da sola a chi è davanti; in prima persona (C) si spara dove si guarda. Q, la rotella o 1-8 cambiano arma.', 10);
+    } else if (e.t === 'throw') { EX.throwIt(e.k, e.x, e.y, e.z, e.vx, e.vy, e.vz); audio.whoosh(1.2); G.st.blasts = (G.st.blasts || 0) + 1; }
+    else if (e.t === 'rocket') {
+      EX.rocket(e.x, e.y, e.z, e.dx, e.dy, e.dz, e.sx, e.sy, e.sz); audio.rocket(1); FX3.backblast(e.bx, e.by, e.bz, e.dx, e.dz); FX3.muzzle(e.x, e.y, e.z, 1.8);
+      crowd.alarm(hero.x, hero.z, ARMS.rocket.loud, 0.95, true); G.st.blasts = (G.st.blasts || 0) + 1; ST.shake = Math.max(ST.shake || 0, 0.2);
+    }
+    else if (e.t === 'reload') audio.reload(e.k);
     else if (e.t === 'pump') audio.pump();
     else if (e.t === 'dry') audio.click(1, 2600);
-    else if (e.t === 'out') flash('Colpi finiti: ' + ARMS[e.k].n.toLowerCase());
+    else if (e.t === 'out') flash(ARMS[e.k].out || 'Colpi finiti: ' + ARMS[e.k].n.toLowerCase());
   }
+}
+// ---- esplosivi (js/explosives.js): scoppi, molotov che si rompono, fuoco a terra, chi brucia
+const EXC = { peds: null, boxes: [], cam: null };
+const volAt = (x, z, R = 70) => clamp(1 - Math.hypot(x - camPos.x, z - camPos.z) / R, 0, 1) ** 2;
+function updateExplosives(dt) {
+  EXC.peds = crowd.peds; EXC.cam = camPos; shotBoxes(EXC.boxes, camPos.x, camPos.z, 130);
+  EX.update(dt, EXC);
+  for (const e of EX.events) {
+    if (e.t === 'boom') explodeAt(e.x, e.y, e.z, null, { k: e.k, hit: e.hit });
+    else if (e.t === 'break') molotovAt(e);
+    else if (e.t === 'bounce') audio.click(clamp(e.v / 8, 0.25, 0.9) * volAt(e.x, e.z, 50), 800 + Math.random() * 500);
+  }
+  if (EX.fires.length) updateFires(dt);
+  updateBurning(dt);
+}
+// una molotov si rompe: vetri, fiammata, fuoco a terra; il veicolo o la persona colpiti in pieno prendono fuoco subito
+function molotovAt(e) {
+  const v = volAt(e.x, e.z, 90); audio.glass(v); audio.ignite(v);
+  const H = e.hit || {};
+  if (H.kind === 'veh') setAblaze(H.ref, e.x, e.z, false);
+  else if (H.kind === 'parked') { const o = looseParked(H.ref.b); if (o) setAblaze({ kind: 'left', ref: o }, e.x, e.z, false); }
+  else if (H.kind === 'ped') crowd.ignite(H.ref);
+  EX.fireAt(e.x, e.y, e.z); crowd.alarm(e.x, e.z, 25, 0.9, true);
+}
+// nel fuoco: le persone prendono fuoco, le auto in sosta si smuovono, i veicoli perdono salute e, se ci restano, si incendiano
+function updateFires(dt) {
+  for (const f of EX.fires) {
+    for (const p of crowd.peds) if (!(p.burn > 0) && !p.inCar && !p.gone && Math.abs(p.x - f.x) < f.r + 0.3 && Math.hypot(p.x - f.x, p.z - f.z) < f.r + 0.25 && Math.abs(p.y - f.y) < 1.5) crowd.ignite(p);
+    if (ST.mode === 'foot' && !LIFE.dead && !hero.swim && Math.hypot(hero.x - f.x, hero.z - f.z) < f.r + 0.2 && Math.abs(hero.y - f.y) < 1.5) hero.burn = Math.max(hero.burn || 0, 2);
+    near.length = 0; world.nearColliders(f.x, f.z, f.r + 2.5, near);
+    for (const q of near) if (q.b && !q.b.dead && q.b.car && q.c && Math.hypot(q.c[0] - f.x, q.c[1] - f.z) < f.r + q.c[2]) looseParked(q.b);
+    for (const b of EXC.boxes) {
+      if (Math.abs(b.y - f.y) > 2 || boxGap(b, f.x, f.z) > f.r * 0.9) continue;
+      vehicleHurt(b, f.x, f.z, 0, 0, 1, 110 * dt);
+      const r = b.kind === 'mine' ? car : b.ref; r.heat = (r.heat || 0) + dt; if (r.heat > 1.5) setAblaze(b, f.x, f.z, false);   // fermo nelle fiamme: prende fuoco
+    }
+  }
+}
+// chi brucia: fiamme addosso; io perdo salute finché non mi spengo (in acqua subito)
+function updateBurning(dt) {
+  for (const p of crowd.peds) {
+    if (!(p.burn > 0) || p.gone || Math.abs(p.x - camPos.x) > 90 || Math.abs(p.z - camPos.z) > 90) continue;
+    p.fem = (p.fem || 0) + dt;
+    while (p.fem > 0.035) {
+      p.fem -= 0.035;
+      if (p.rag) FX3.flame(p.x + (Math.random() - 0.5) * 0.9, (p.by ?? p.y + 0.3) - 0.15, p.z + (Math.random() - 0.5) * 0.9, 0.75);
+      else FX3.flame(p.x, p.y + 0.25 + Math.random() * 1.3 * (p.h || 1), p.z, 0.65, Math.sin(p.a) * (p.speed || 0), Math.cos(p.a) * (p.speed || 0));
+    }
+  }
+  if (!(hero.burn > 0)) return;
+  if (ST.mode !== 'foot' || hero.swim || LIFE.dead) { hero.burn = 0; return; }
+  hero.burn -= dt; hurtHero(16 * dt, 'fire');
+  hero.fem = (hero.fem || 0) + dt; while (hero.fem > 0.03) { hero.fem -= 0.03; FX3.flame(hero.x, hero.y + 0.25 + Math.random() * 1.4, hero.z, 0.65, hero.vx, hero.vz); }
+  FX3.fireLight(hero.x, hero.y, hero.z, 0.7);
+  help.tip('brucia', 'Stai bruciando: allontanati dalle fiamme e aspetta che si spengano (in acqua si spengono subito).', 6);
 }
 // la mazza contro un veicolo davanti: un'ammaccatura e un po' di salute
 function batVehicle() {
@@ -1308,7 +1407,7 @@ function updateFoot(dt) {
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
   camera.getWorldDirection(_cd); ARMC.hero = hero; ARMC.fire = atk || ARM.q > 0; ARMC.first = ST.fcam === 3; ARMC.cy = Math.atan2(_cd.x, _cd.z); ARMC.cp = Math.asin(clamp(_cd.y, -1, 1));
   ARMC.can = !LIFE.dead && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05; ARMC.peds = crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
-  ARM.q = Math.max(0, ARM.q - dt); ARM.aimStep(dt, ARMC);
+  ARM.q = Math.max(0, ARM.q - dt); if (gun) shotBoxes(ARMC.boxes, hero.x, hero.z, 60, !!ARMS[ARM.cur].veh); ARM.aimStep(dt, ARMC);
   updateMelee(dt, atk && !gun);
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
@@ -1319,7 +1418,7 @@ function updateFoot(dt) {
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
   else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
   HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0);
-  if (gun) { ARMC.boxes = shotBoxes(); ARMC.eye = ARMC.first ? camera.position : null; HERO.updateMatrixWorld(true); applyShots(ARM.fireStep(dt, ARMC)); } else ARM.fireStep(dt, ARMC);
+  if (gun) { ARMC.eye = ARMC.first ? camera.position : null; HERO.updateMatrixWorld(true); applyShots(ARM.fireStep(dt, ARMC)); } else ARM.fireStep(dt, ARMC);
   if (hero.down > 0) {   // a terra dopo uno scoppio: cade all'indietro, resta giù, si rialza
     hero.down -= dt; const T = hero.downT, e = T - hero.down, k = Math.min(1, e * 5, Math.max(0, hero.down) / 0.5);
     HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
@@ -1378,7 +1477,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, hurtHero, die, meleeTarget, freeSpot, shotBoxes, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -1453,6 +1552,7 @@ function updateCrowd(dt) {
     } else if (e.t === 'land') audio.step(Math.min(1.6, e.v / 5) * vol);
     else if (e.t === 'scream') audio.scream(vol, e.f);
     else if (e.t === 'cash') { addMoney(e.v, 'raccolti'); audio.cash(); }
+    else if (e.t === 'burnt') G.st.downed = (G.st.downed || 0) + 1;
     else if (e.t === 'approach') help.tip('lucciola', 'Di notte, chi aspetta sul bordo della strada sale se ti fermi accanto. Poi cerca un posto tranquillo, senza nessuno intorno, e fermati: costa 5 € al secondo.', 9);
     else if (e.t === 'hire') {
       if (CC.hire && G.money >= 10) { crowd.board(e.p); Object.assign(HIRE, { p: e.p, st: 'ride', t: 0, still: 0, paid: 0, pay: 0, told: false }); flash('Cerca un posto tranquillo e fermati'); }
@@ -1507,8 +1607,9 @@ function updatePickups(dt) {
     audio.pickup(e.kind);
     if (e.kind === 'health') { hero.hp = Math.max(hero.hp, 100); flash('Salute al massimo'); }
     else if (ARMS[e.kind]) {
-      const A = ARMS[e.kind]; ARM.give(e.kind); audio.reload(e.kind); flash(A.n + (A.clip ? ' · ' + A.give + ' colpi' : ''));
-      help.tip('armi', isTouch ? 'Hai un\'arma: 👊 ora la usa (tieni premuto per sparare), la mira si aggancia da sola. Tocca l\'arma sotto la salute per cambiarla, anche per tornare ai pugni.' : 'Hai un\'arma: E (o il tasto sinistro del mouse tenuto) la usa, la mira si aggancia da sola. Q, la rotella o i tasti 1-5 cambiano arma, anche per tornare ai pugni.', 10);
+      const A = ARMS[e.kind]; ARM.give(e.kind); audio.reload(e.kind); flash(A.throw ? A.n + ' · ' + A.give : A.rocket ? A.n + ' · ' + A.give + ' razzi' : A.n + (A.clip ? ' · ' + A.give + ' colpi' : ''));
+      if (A.throw || A.rocket) help.tip('esplosivi', 'Granate e molotov si lanciano verso chi è a tiro (o una quindicina di metri avanti): la granata scoppia dopo due secondi e mezzo, la molotov appena tocca e lascia fuoco. Il lanciarazzi mira anche ai veicoli. Non stare troppo vicino allo scoppio.', 11);
+      help.tip('armi', isTouch ? 'Hai un\'arma: 👊 ora la usa (tieni premuto per sparare), la mira si aggancia da sola. Tocca l\'arma sotto la salute per cambiarla, anche per tornare ai pugni.' : 'Hai un\'arma: E (o il tasto sinistro del mouse tenuto) la usa, la mira si aggancia da sola. Q, la rotella o i tasti 1-8 cambiano arma, anche per tornare ai pugni.', 10);
     }
     else { hero.armor = 100; flash('Giubbotto antiproiettile'); help.tip('giubbotto', 'Il giubbotto prende i colpi al posto tuo finché regge (il numero blu); non protegge dalle cadute né dal fuoco. Se ne trovano nascosti, lontano dalle strade.', 9); }
   }
@@ -1529,7 +1630,7 @@ function frame(now) {
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
     smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
-    car.events.length = 0; updateDamage(dt); updatePickups(dt); updateLife(rdt);
+    car.events.length = 0; if (ST.started) updateExplosives(dt); updateDamage(dt); updatePickups(dt); updateLife(rdt);
     alarmCD -= dt; if (ST.mode !== 'foot') ARM.idle(); ARM.draw(dt); updateArmsHud();
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
     dt = rdt;

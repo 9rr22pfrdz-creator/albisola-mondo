@@ -1,17 +1,17 @@
 // Raccolte: oggetti che girano a mezz'aria e si prendono passandoci sopra a piedi (come nei giochi di una volta).
 // Un cuore davanti a ogni farmacia (salute al massimo); un giubbotto antiproiettile e un'arma (mazza, pistola, mitraglietta,
-// fucile a pompa) in qualche posto nascosto: pavimentazione lontana dalle strade, ma raggiungibile (un tratto dritto e libero
+// fucile a pompa, granate, molotov, lanciarazzi) in qualche posto nascosto: pavimentazione lontana dalle strade, ma raggiungibile (un tratto dritto e libero
 // fino all'asfalto). Quale riquadro ne ha uno, e quale arma, lo decide un numero legato al riquadro: sempre gli stessi posti.
 // Presi, tornano dopo un paio di minuti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt39';
-import { armMesh } from './weapons.js?v=gt39';
+import { polyPush } from './car.js?v=gt40';
+import { armMesh } from './weapons.js?v=gt40';
 
 const BACK = 150;      // secondi prima che una raccolta torni
 const SEE = 90;        // si vedono entro questa distanza
 const HIDDEN = 0.35;   // quota di riquadri con un giubbotto nascosto
 const WEAPON = 0.5;    // quota di riquadri con un'arma nascosta
-const WMIX = [['bat', 0.32], ['pistol', 0.36], ['smg', 0.19], ['shotgun', 0.13]];   // quale arma
+const WMIX = [['bat', 0.27], ['pistol', 0.32], ['smg', 0.14], ['shotgun', 0.09], ['grenade', 0.08], ['molotov', 0.07], ['rocket', 0.03]];   // quale arma
 
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -33,12 +33,13 @@ function vestGeo() {
 
 export class Pickups {
   constructor(scene, world) {
-    this.scene = scene; this.world = world; this.spots = new Map(); this.taken = new Map(); this.t = 0; this.events = []; this.pool = { health: [], armor: [], bat: [], pistol: [], smg: [], shotgun: [] };
+    this.scene = scene; this.world = world; this.spots = new Map(); this.taken = new Map(); this.t = 0; this.events = []; this.pool = { health: [], armor: [] }; for (const [k] of WMIX) this.pool[k] = [];
     this.K = {
       health: { geo: heartGeo(), mat: new THREE.MeshLambertMaterial({ color: '#ff2a45', emissive: '#c0102a', emissiveIntensity: 0.55 }), glow: '#ff3050' },
       armor: { geo: vestGeo(), mat: new THREE.MeshLambertMaterial({ color: '#4a82d0', emissive: '#1d4fa3', emissiveIntensity: 0.55 }), glow: '#4a90ff' },
     };
-    for (const k of ['bat', 'pistol', 'smg', 'shotgun']) this.K[k] = { make: () => { const g = armMesh(k), o = new THREE.Group(); g.scale.setScalar(k === 'pistol' ? 2.2 : 1.5); g.rotation.z = -0.35; g.position.z = k === 'bat' ? -0.55 : k === 'shotgun' ? -0.4 : -0.15; o.add(g); return o; }, glow: '#ffcc33' };
+    const SC = { pistol: 2.2, grenade: 3.4, molotov: 2.6, rocket: 1.1 }, OFF = { bat: -0.55, shotgun: -0.4, rocket: -0.08, grenade: 0, molotov: 0 };
+    for (const [k] of WMIX) this.K[k] = { make: () => { const g = armMesh(k), o = new THREE.Group(); g.scale.setScalar(SC[k] || 1.5); g.rotation.z = -0.35; g.position.z = OFF[k] ?? -0.15; if (k === 'rocket') g.position.y = -0.2; if (k === 'molotov') g.position.y = -0.2; o.add(g); return o; }, glow: '#ffcc33' };
     this.glowGeo = new THREE.CircleGeometry(0.6, 20).rotateX(-Math.PI / 2);
     for (const k in this.K) this.K[k].gmat = new THREE.MeshBasicMaterial({ color: this.K[k].glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }

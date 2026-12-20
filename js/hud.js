@@ -1,7 +1,7 @@
 // Partita e interfaccia: salvataggio, statistiche, soldi, nomi delle zone, messaggi d'aiuto.
 // Tutto resta nel browser (localStorage); niente dati mandati fuori.
 const KEY = 'albgt.save';
-const blank = () => ({ v: 1, money: 0, t: 0, car: null, hero: null, st: { car: 0, foot: 0, swim: 0, vmax: 0, jumps: 0, smash: 0, splash: 0, exits: 0, air: 0, stolen: 0, peds: 0, ko: 0, deaths: 0, shots: 0, downed: 0 }, zones: [], tips: [], hp: 100, armor: 0 });
+const blank = () => ({ v: 1, money: 0, t: 0, car: null, hero: null, st: { car: 0, foot: 0, swim: 0, vmax: 0, jumps: 0, smash: 0, splash: 0, exits: 0, air: 0, stolen: 0, peds: 0, ko: 0, deaths: 0, shots: 0, downed: 0, blasts: 0 }, zones: [], tips: [], hp: 100, armor: 0 });
 export function newGame() { return blank(); }
 export function loadGame() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { const n = blank(); return Object.assign(n, s, { st: Object.assign(n.st, s.st || {}) }); } } catch (e) { /* salvataggio rovinato: partita nuova */ }
@@ -35,7 +35,7 @@ export function statRows(g, nZones) {
     ['Strada in auto', km(s.car)], ['Strada a piedi', km(s.foot)], ['A nuoto', km(s.swim)],
     ['Velocità massima', Math.round(s.vmax) + ' km/h'], ['Volo più lungo in auto', s.air.toFixed(1).replace('.', ',') + ' s'],
     ['Salti', String(s.jumps)], ['Oggetti abbattuti', String(s.smash)], ['Auto finite in mare', String(s.splash)],
-    ['Volte sceso dall\'auto', String(s.exits)], ['Veicoli presi', String(s.stolen || 0)], ['Pedoni investiti', String(s.peds || 0)], ['Pedoni stesi a pugni', String(s.ko || 0)], ['Colpi sparati', String(s.shots || 0)], ['Pedoni abbattuti con le armi', String(s.downed || 0)], ['Ricoveri al pronto soccorso', String(s.deaths || 0)], ['Zone visitate', g.zones.length + (nZones ? ' su ' + nZones : '')],
+    ['Volte sceso dall\'auto', String(s.exits)], ['Veicoli presi', String(s.stolen || 0)], ['Pedoni investiti', String(s.peds || 0)], ['Pedoni stesi a pugni', String(s.ko || 0)], ['Colpi sparati', String(s.shots || 0)], ['Esplosivi lanciati', String(s.blasts || 0)], ['Pedoni abbattuti con le armi', String(s.downed || 0)], ['Ricoveri al pronto soccorso', String(s.deaths || 0)], ['Zone visitate', g.zones.length + (nZones ? ' su ' + nZones : '')],
   ];
 }
 

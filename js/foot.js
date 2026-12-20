@@ -2,7 +2,7 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt39';
+import { polyPush } from './car.js?v=gt40';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -10,6 +10,7 @@ const R = 0.3;                     // raggio del corpo
 const LONG = {
   smg: { g: [-0.25, 0.3, 0.28], c: [-0.08, -0.02, 0.2], s: [0, -0.01, 0.2], tw: -0.7 },
   shotgun: { g: [-0.24, 0.28, 0.24], c: [-0.08, -0.02, 0.17], s: [0, 0.04, 0.3], tw: -0.85 },
+  rocket: { g: [-0.2, 0.34, 0.2], c: [-0.1, -0.02, 0.18], s: [0, -0.02, 0.26], tw: -0.55 },   // in spalla: il tubo poggia sulla spalla destra
 };
 export const FOOT = { WALK: 1.7, RUN: 4.3, SPRINT: 7.0, SWIM: 1.5, SWIMF: 2.4, JUMP: 5.0, GRAV: 13.5, STEP: 0.55, WATER: -1.15, FLOAT: -1.28 };
 
@@ -220,8 +221,9 @@ export function makeHero(colors = {}, rig = false) {
     head.add(J.x.hairL, J.x.cap, J.x.brim); hips.add(J.x.skirt, J.x.bag); chest.add(J.x.pack);
   }
   // ---- arma in mano. w.arm = { k: tipo, aim: 0 abbassata … 1 puntata, p: alzo della mira (rad), kick: rinculo 0..1 }
-  // Pistola e mazza nel pugno del braccio armato (J.la); mitraglietta e fucile a pompa a due mani davanti al fianco, il busto
-  // girato di traverso: J.gun li regge e le braccia ci arrivano da sole (cinematica inversa a due ossa).
+  // Pistola, mazza, granata e molotov nel pugno del braccio armato (J.la); mitraglietta, fucile a pompa e lanciarazzi a due mani,
+  // il busto girato di traverso: J.gun li regge e le braccia ci arrivano da sole (cinematica inversa a due ossa).
+  // A.th: lancio in corso (0..1): carica dietro la testa, poi il braccio va avanti e l'oggetto parte a metà.
   function armPose(T, A, w) {
     const k = clamp(A.aim, 0, 1), kick = A.kick || 0, p = A.p || 0;
     if (A.k === 'bat') {
@@ -230,6 +232,14 @@ export function makeHero(colors = {}, rig = false) {
         T.la = -0.4 - 2.3 * back - 1.0 * hit; T.lf = -1.6 * back - 0.25 * hit; T.lz = -0.3 * back + 0.35 * hit; T.chestZ = -0.75 * back + 0.7 * hit; T.lean = 0.05 + 0.25 * hit;
         T.ra = -0.5 * hit; T.rf = -0.6; T.head = 0.05;
       } else { T.la = -0.35 + T.la * 0.3; T.lf = -1.05; T.lz = -0.12; }
+      return;
+    }
+    if (A.k === 'grenade' || A.k === 'molotov') {
+      const u = A.th || 0;
+      if (!u) { T.la = -0.28 + T.la * 0.3; T.lf = -0.75; T.lz = -0.1; return; }
+      const back = u < 0.4 ? Math.sin(u / 0.4 * Math.PI / 2) : Math.max(0, 1 - (u - 0.4) / 0.14), fw = u < 0.4 ? 0 : u < 0.62 ? (u - 0.4) / 0.22 : Math.max(0, 1 - (u - 0.62) / 0.38);
+      T.la = -0.3 - 3.0 * back - 1.25 * fw; T.lf = -1.75 * back - 0.15 * fw; T.lz = -0.3 * back - 0.1 * fw; T.chestZ = -0.55 * back + 0.5 * fw;
+      T.lean += 0.2 * fw - 0.08 * back; T.ra = -0.7 * back - 0.25 * fw; T.rf = -0.5; T.head = 0.05 - 0.1 * back;
       return;
     }
     if (A.k === 'pistol') {   // un braccio: lungo il lato quando è giù, teso verso il bersaglio quando spara

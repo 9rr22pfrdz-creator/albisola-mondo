@@ -2,7 +2,7 @@
 // mesh istanziate (fumo con trasparenza normale, fuoco e scintille additivi), più una luce puntiforme che si sposta sul
 // fuoco o sull'esplosione più vicini (sempre presente nella scena, così aggiungerla non ricompila i materiali).
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt39';
+import { DN } from './daynight.js?v=gt40';
 
 function puffTexture() {   // sbuffo morbido e un po' irregolare
   const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
@@ -116,6 +116,19 @@ export class FX {
         r: 0.12, g: 0.11, b: 0.1, r1: 0.3, g1: 0.29, b1: 0.28, a: 0.75, rise: 0.6, drag: 1.2, rot: Math.random() * 6.28, spin: rnd(0.4), lit: true, fade: 1.6 }); }
     this.sparks(x, y + 0.8, z, 30);
     this.lights.push({ x, y: y + 2, z, i: 60, t: 0, life: 0.8 });
+  }
+  // scia: una fiammella e uno sbuffo di fumo chiaro (razzo); small: solo la fiammella (lo straccio acceso di una molotov)
+  trail(x, y, z, k = 1, small = false) {
+    this.fireP.add({ x: x + rnd(0.03), y: y + rnd(0.03), z: z + rnd(0.03), vx: rnd(0.3), vy: small ? 0.8 : rnd(0.3), vz: rnd(0.3), s0: 0.34 * k, s1: 0.08 * k, life: small ? 0.25 : 0.12,
+      r: 1, g: 0.8, b: 0.4, r1: 1, g1: 0.3, b1: 0.05, a: 0.95, rot: Math.random() * 6.28, spin: rnd(3) });
+    if (!small) this.smokeP.add({ x, y, z, vx: rnd(0.25), vy: 0.15 + Math.random() * 0.3, vz: rnd(0.25), s0: 0.22, s1: 1.2 + Math.random() * 0.6, life: 1.6 + Math.random() * 1.2,
+      r: 0.62, g: 0.61, b: 0.6, a: 0.45, rise: 0.15, drag: 0.8, rot: Math.random() * 6.28, spin: rnd(0.5), lit: true, fade: 1.4 });
+  }
+  // vampata dietro un lanciarazzi: fumo chiaro che si allarga all'indietro
+  backblast(x, y, z, dx, dz) {
+    for (let i = 0; i < 10; i++) { const v = 2 + Math.random() * 4; this.smokeP.add({ x, y, z, vx: -dx * v + rnd(0.8), vy: rnd(0.6) + 0.3, vz: -dz * v + rnd(0.8), s0: 0.3, s1: 1.6 + Math.random(), life: 1.2 + Math.random(),
+      r: 0.7, g: 0.69, b: 0.67, a: 0.5, rise: 0.2, drag: 2.5, rot: Math.random() * 6.28, spin: rnd(0.6), lit: true, fade: 1.4 }); }
+    this.fireP.add({ x, y, z, vx: -dx * 3, vy: 0, vz: -dz * 3, s0: 0.7, s1: 0.2, life: 0.12, r: 1, g: 0.8, b: 0.45, r1: 1, g1: 0.35, b1: 0.05, a: 0.9, rot: 0, drag: 6 });
   }
   // colpi: lampo di luce alla canna; sbuffo di polvere (muri, terreno), schizzo rosso scuro (persone)
   muzzle(x, y, z, i = 1) { this.lights.push({ x, y, z, i: 14 * i, t: 0, life: 0.07 }); }
