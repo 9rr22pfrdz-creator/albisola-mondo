@@ -2,7 +2,7 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt31';
+import { polyPush } from './car.js?v=gt32';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -183,6 +183,10 @@ export function makeHero(colors = {}) {
   const hand = (b, l) => b.add(part(box(0.075, 0.1, 0.09), M.skin, 0, -l - 0.04, 0));
   const shoe = (b, l) => b.add(part(box(0.115, 0.09, 0.27), M.shoe, 0, -l - 0.035, 0.055));
   const J = { root, hips, chest, head };
+  // casco (solo in sella)
+  const helmet = new THREE.Group(); head.add(helmet); helmet.visible = false;
+  helmet.add(part(new THREE.SphereGeometry(0.15, 12, 10), mat(C.helmet || '#e8e8e4'), 0, 0.17, 0.0));
+  helmet.add(part(box(0.2, 0.07, 0.03), mat('#101215'), 0, 0.17, 0.14));
   [J.la, J.lf] = limb(chest, -0.255, 0.43, 0.1, 0.29, M.shirt, 0.085, 0.26, M.skin, hand);
   [J.ra, J.rf] = limb(chest, 0.255, 0.43, 0.1, 0.29, M.shirt, 0.085, 0.26, M.skin, hand);
   [J.ll, J.lk] = limb(hips, -0.1, -0.02, 0.15, 0.44, M.pants, 0.125, 0.4, M.pants, shoe);
@@ -192,7 +196,9 @@ export function makeHero(colors = {}) {
   function pose(w, dt) {
     const r = Math.min(1, dt * 13), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
     let T;
-    if (w.swim) {
+    if (w.ride) {   // in sella: R = { seat: altezza dell'anca, lean: busto in avanti, arm: braccia verso il manubrio, thigh, knee }
+      const R = w.ride; T = { lean: R.lean, hy: R.seat, head: -R.lean * 0.8, chestZ: 0, la: -R.arm, ra: -R.arm, lf: -R.el, rf: -R.el, az: 0.12, ll: -R.thigh, rl: -R.thigh, lk: R.knee, rk: R.knee };
+    } else if (w.swim) {
       const k = Math.min(1, sp / 1.2), q = sp > 0.25 ? p : (w.idleT = (w.idleT || 0) + dt * 1.6);
       T = { lean: 1.22 - 0.5 * (1 - k), hy: 0.95 + (-0.2 - w.y - 0.95) * 1 + 0.03 * Math.sin(q * 2), head: -0.95 + 0.45 * (1 - k), chestZ: 0.12 * Math.sin(q) * k,
         la: -1.6 + (-1.55 * Math.cos(q)) * k - 0.2 * Math.sin(q) * (1 - k), ra: -1.6 + (1.55 * Math.cos(q)) * k + 0.2 * Math.sin(q) * (1 - k), lf: -0.35 - 0.35 * Math.max(0, Math.sin(q)) * k, rf: -0.35 - 0.35 * Math.max(0, -Math.sin(q)) * k, az: 0.25 * (1 - k),
@@ -212,5 +218,5 @@ export function makeHero(colors = {}) {
     J.la.rotation.z = -set('az', T.az, r); J.ra.rotation.z = cur.az;
     J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
   }
-  return { group: root, pose, J };
+  return { group: root, pose, J, helmet: (on) => { helmet.visible = on; hair.visible = !on; } };
 }

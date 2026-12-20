@@ -3,10 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehHi, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt31';
-import { carMaterial } from './models.js?v=gt31';
-import { DN, lightMaterial } from './daynight.js?v=gt31';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt31';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt32';
+import { carMaterial } from './models.js?v=gt32';
+import { DN, lightMaterial } from './daynight.js?v=gt32';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt32';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -237,7 +237,7 @@ export class Traffic {
 
   shape(k) {
     let sh = this.shapes[k]; if (sh) return sh;
-    const V = VEHICLES[k], meshes = vehHi(k).map(({ geo, colored }) => {
+    const V = VEHICLES[k], meshes = vehTraffic(k).map(({ geo, colored }) => {
       // stessa geometria delle auto in sosta, più una luce per istanza (stop e lampeggianti)
       const g = new THREE.BufferGeometry(); g.index = geo.index; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]);
       const lamp = new THREE.InstancedBufferAttribute(new Float32Array(PER), 1); lamp.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iLamp', lamp);
@@ -285,7 +285,7 @@ export class Traffic {
       const k = trafficVehicle(Math.random(), A.rank < 7 || A.hw < 3), V = VEHICLES[k]; if (V.big && (A.rank < 6 || A.hw < 2.7)) continue;
       const sh = this.shape(k); if (!sh.free.length) continue;
       const vf = (0.88 + Math.random() * 0.2) * (V.old ? 0.92 : 1) * (V.big ? 0.9 : 1), call = !!V.siren && Math.random() < 0.3;
-      const c = { npc: true, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
+      const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         acc: V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.6 : 2.0, vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.94 + Math.random() * 0.12, s0: 1.5 + Math.random() * 0.8, call,
         route: [A], s, turn: null, u: 0, v: 0, x: o.x, z: o.z, y: 0, yaw: Math.atan2(o.tx, o.tz), hx: o.tx, hz: o.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
@@ -830,8 +830,13 @@ export class Traffic {
     const B = this.beams || (this.beams = this.makeBeams()); let nb = 0;
     for (const sh of this.made) for (const m of sh.meshes) m.m.count = 0;
     for (const c of this.cars) {
-      if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch, c.yaw, 0); this._q.setFromEuler(this._e); }
-      this._m.compose(this._p.set(c.x, c.y, c.z), this._q, this._s);
+      if (c.two && !c.fly) {   // scooter e moto si piegano in curva; a terra se sono cadute
+        let yr = c.yaw - (c.prev ? c.prev.yaw : c.yaw); yr = Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(1e-3, this.dt);
+        const want = c.fallen ? c.fallen : clamp(-Math.atan(c.v * yr / 9.81), -0.7, 0.7); c.roll = (c.roll || 0) + (want - (c.roll || 0)) * Math.min(1, this.dt * (c.fallen ? 9 : 5));
+        c.fy = c.fallen ? 0.12 * Math.abs(c.roll) / 1.45 : 0;
+      }
+      if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch, c.yaw, c.roll || 0); this._q.setFromEuler(this._e); }
+      this._m.compose(this._p.set(c.x, c.y + (c.fy || 0), c.z), this._q, this._s);
       if (c.own) {   // ammaccata: ha il suo modello, l'istanza resta vuota
         const G = c.own.group; G.position.copy(this._p); G.quaternion.copy(this._q); c.wr = (c.wr || 0) + (c.fly ? 0 : c.v) / 0.33 * this.dt;
         for (const w of c.own.wheels) { w.spin.rotation.x = c.wr; if (w.front) w.steer.rotation.y = 0; }

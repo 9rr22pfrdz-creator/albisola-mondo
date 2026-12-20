@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt31';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt31';
-import { planEdge, ShopBuilder } from './signs.js?v=gt31';
-import { PorticoBuilder } from './portici.js?v=gt31';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt31';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt32';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt32';
+import { planEdge, ShopBuilder } from './signs.js?v=gt32';
+import { PorticoBuilder } from './portici.js?v=gt32';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt32';
 
-const V = 'gt31';
+const V = 'gt32';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -705,8 +705,8 @@ export class World {
       if (this.taken.has(t.k + ':' + ci)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
-      const fx = Math.sin(c[2]), fz = Math.cos(c[2]), hl = Math.max(0.55, VEHICLES[v].L / 2 - 1.05);
-      c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push({ c: [c[0] + fx * hl, c[1] + fz * hl, 0.95], b: c._b }, { c: [c[0] - fx * hl, c[1] - fz * hl, 0.95], b: c._b });
+      const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
+      c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push({ c: [c[0] + fx * hl, c[1] + fz * hl, cr], b: c._b }, { c: [c[0] - fx * hl, c[1] - fz * hl, cr], b: c._b });
     });
     t.cars = [];
     for (const items of byLo.values()) {

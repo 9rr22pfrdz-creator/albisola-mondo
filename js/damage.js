@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt31';
+import { VEHICLES } from './vehicles.js?v=gt32';
 
 export const HP = { MAX: 1000, SMOKE: 650, DARK: 400, FIRE: 250 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -16,6 +16,7 @@ const HERO_LAYOUT = { F: 2.115, R: -2.105, W: 0.89, y0: 0.18, hb: 1.0, hr: 1.44,
   hatch: { z: -1.47, y: 0.66, hy: 1.4 } };
 export function layoutOf(i) {
   const v = VEHICLES[i]; if (v.hero) return HERO_LAYOUT;
+  if (v.two) { const P = v.P; return (v.layout = v.layout || { F: P.L / 2, R: -P.L / 2, W: P.W, y0: 0.3, hb: 0.9, hr: P.hr, eng: [0, 0.55, 0.1], hood: null, doors: [], dy: [0, 0], bf: null, br: null, trunk: null }); }
   if (v.layout) return v.layout;
   const P = v.P, F = P.L / 2, R = -F, W = P.W, hf = P.hh - P.nose * 0.55, tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);
   const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;

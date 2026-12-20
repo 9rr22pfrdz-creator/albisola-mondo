@@ -154,7 +154,7 @@ export class CarAudio {
   }
   update(dt, car, thr, drivingSound = true) {
     const c = this.ctx; if (!c) return; const t = c.currentTime; const tc = 0.03;
-    const rpm = car.rpm; const f = rpm / 60 * 2;                 // frequenza di accensione 4 cilindri
+    const rpm = car.rpm; const f = rpm / 60 * (car.S.cyl || 4) / 2;   // frequenza di accensione (4 cilindri; le moto ne hanno 1, 2 o 4)
     const on = typeof drivingSound === 'number' ? drivingSound : drivingSound ? 1 : 0;   // a piedi: il motore si sente meno allontanandosi
     this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
     this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);

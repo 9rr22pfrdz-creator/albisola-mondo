@@ -1,8 +1,9 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt31';
-import { CAR_SPEC } from './car.js?v=gt31';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt32';
+import { CAR_SPEC } from './car.js?v=gt32';
+import { bikeModelGeo, bikeWheelGeo } from './bikes.js?v=gt32';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -35,6 +36,16 @@ const SHAPES = {
   camion: { L: 7.2, W: 1.14, hh: 1.5, hb: 1.62, hr: 2.56, dA: 0.14, dB: 0.6, eC: 5.3, eD: 5.22, yD: 1.14, fa: 1.2, ra: 1.7, wr: 0.46, y0: 0.42, nose: 0.5, tail: 0.03, hl: 'square', st: 'vert', bed: 0.1, box: true, tw: 0.9, cap: true, cargo: 3.3 },
   corriera: { L: 10.4, W: 1.24, hh: 1.3, hb: 1.42, hr: 3.02, dA: 0.1, dB: 0.5, eC: 0.1, eD: 0.06, yD: 1.42, fa: 2.3, ra: 2.9, wr: 0.48, y0: 0.34, nose: 0.5, tail: 0.1, hl: 'square', st: 'vert', van: true, box: true, tw: 0.92, cap: true, bus: true },
 };
+// due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)
+const TWO = {
+  scooter50: { k: 'scooter', L: 1.76, W: 0.33, hr: 1.16, wr: 0.22, fa: 0.3, ra: 0.36, two: true },
+  vintage: { k: 'vintage', L: 1.8, W: 0.33, hr: 1.16, wr: 0.22, fa: 0.3, ra: 0.36, two: true },
+  maxi: { k: 'maxi', L: 2.18, W: 0.38, hr: 1.42, wr: 0.3, fa: 0.36, ra: 0.44, two: true },
+  naked: { k: 'naked', L: 2.1, W: 0.38, hr: 1.12, wr: 0.32, fa: 0.36, ra: 0.36, two: true },
+  sport: { k: 'sport', L: 2.06, W: 0.34, hr: 1.1, wr: 0.31, fa: 0.34, ra: 0.33, two: true },
+  enduro: { k: 'enduro', L: 2.2, W: 0.42, hr: 1.26, wr: 0.36, fa: 0.33, ra: 0.36, two: true },
+};
+Object.assign(SHAPES, TWO);
 const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // ---- catalogo. k chiave, n nome, d descrizione, s forma, w rarità in sosta, tw rarità nel traffico, poi le prestazioni:
 // m massa, tq coppia (1 = Maestrale GT), mu tenuta, br freni, h baricentro, fin rapporto finale; col = livrea fissa
@@ -64,6 +75,13 @@ export const VEHICLES = [
   { k: 'formica', n: 'Formica', d: 'motocarro a quattro ruote', s: 'formica', w: 1.2, tw: 1.4, m: 780, tq: 0.15, mu: 0.88, br: 0.55, h: 0.62, old: 0.3, g5: true, fin: 4.9, val: 2500 },
   { k: 'mulo', n: 'Mulo', d: 'furgone', s: 'furgone', w: 3.2, tw: 4.5, m: 1900, tq: 0.5, mu: 0.95, br: 0.85, h: 0.8, val: 16000, pale: true },
   { k: 'mulo_c', n: 'Mulo Combi', d: 'pulmino', s: 'pulmino', w: 1.2, tw: 1.4, m: 2000, tq: 0.52, mu: 0.95, br: 0.85, h: 0.8, val: 19000 },
+  // scooter e moto (massa compreso chi guida; vmax velocità massima in m/s, cvt cambio automatico a variatore)
+  { k: 'zanzara', n: 'Zanzara 50', d: 'scooter cinquantino', s: 'scooter50', w: 4, tw: 4, m: 165, vmax: 13.5, acc: 2.2, cvt: true, mu: 1.0, br: 0.8, val: 1500, cyl: 1, rpm: 8500 },
+  { k: 'cicala', n: 'Cicala 125', d: 'vecchio scooter a marce', s: 'vintage', w: 2, tw: 1.6, m: 180, vmax: 24, acc: 3.6, gears: [2.9, 1.9, 1.35, 1.0], mu: 0.95, br: 0.7, old: 0.4, val: 2500, cyl: 1, rpm: 6500 },
+  { k: 'gabbiano', n: 'Gabbiano 300', d: 'scooterone', s: 'maxi', w: 4, tw: 4.5, m: 255, vmax: 35, acc: 4.2, cvt: true, mu: 1.1, br: 0.95, val: 6500, cyl: 1, rpm: 8000, sober: true },
+  { k: 'falco', n: 'Falco 700', d: 'moto naked', s: 'naked', w: 1.2, tw: 1.2, m: 270, vmax: 58, acc: 8.5, gears: [2.7, 1.95, 1.55, 1.3, 1.13, 1.0], mu: 1.25, br: 1.2, val: 9000, cyl: 2, rpm: 9500, vivid: true },
+  { k: 'saetta', n: 'Saetta R', d: 'moto sportiva', s: 'sport', w: 0.5, tw: 0.5, m: 275, vmax: 79, acc: 9.5, gears: [2.6, 1.95, 1.6, 1.36, 1.2, 1.08], mu: 1.4, br: 1.35, val: 21000, cyl: 4, rpm: 13500, vivid: true },
+  { k: 'stambecco', n: 'Stambecco', d: 'moto da enduro', s: 'enduro', w: 0.8, tw: 0.6, m: 230, vmax: 41, acc: 7, gears: [3.0, 2.15, 1.65, 1.32, 1.12, 1.0], mu: 1.05, br: 1.0, h: 0.6, val: 7000, cyl: 1, rpm: 9000, vivid: true },
   // di servizio: solo nel traffico
   { k: 'taxi', n: 'Taxi', d: 'berlina da piazza', s: 'berlina', o: { sign: '#f2c23a' }, w: 0, tw: 0.8, m: 1420, tq: 0.62, mu: 1.12, br: 0.92, col: '#f4f4ef', val: 15000 },
   { k: 'volante', n: 'Volante', d: 'auto della polizia', s: 'berlina', o: { bar: true, stripe: '#1d4fa3', hr: 1.45 }, w: 0, tw: 0.35, m: 1450, tq: 1.0, mu: 1.3, br: 1.1, col: '#f4f6f8', val: 30000, siren: 1 },
@@ -74,12 +92,13 @@ export const VEHICLES = [
   { k: 'corriera', n: 'Corriera', d: 'autobus di linea', s: 'corriera', o: { stripe: '#1c7a5a' }, w: 0, tw: 0.5, m: 11000, tq: 2.4, mu: 0.86, br: 3.6, h: 1.2, fin: 6.6, col: '#eceee8', val: 90000, big: true },
 ];
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
-for (const [i, v] of VEHICLES.entries()) { v.i = i; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
+for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
 
 // prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
 export function specOf(i) {
   const v = VEHICLES[i]; if (v.spec) return v.spec;
   if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W });
+  if (v.two) return (v.spec = bikeSpec(v));
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
   return (v.spec = {
     ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.84 * (v.big ? 1.25 : 1), a, b, h: v.h || 0.5, r: P.wr + 0.02,
@@ -91,6 +110,17 @@ export function specOf(i) {
   });
 }
 
+// prestazioni di un due ruote: dal regime massimo, dalla velocità massima e dalla ripresa voluta (acc, m/s² in prima)
+// si ricavano rapporto finale e coppia; il freno motore è in proporzione (un cinquantino non inchioda a gas chiuso)
+function bikeSpec(v) {
+  const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.5, b = wb * 0.5, r = P.wr + 0.01, red = v.rpm || 9000;
+  const gears = v.cvt ? [1] : v.gears, top = gears[gears.length - 1];
+  const final = (red * 0.97 * 2 * Math.PI / 60) * r / (v.vmax * top);
+  const tq = v.acc * v.m * r / (gears[0] * final * 0.88 * 330 * (v.cvt ? 0.85 : 1));
+  return { ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.7, a, b, h: v.h || 0.55, r, gears, final, idle: v.cvt ? 1500 : 1200, redline: red, limiter: red + 300,
+    brake: 3200 * (v.br || 1) * v.m / 200, hand: 1400 * v.m / 200, mu: v.mu, tq, eb: tq * 0.5, drag: 0.32 * (P.k === 'sport' ? 0.75 : P.k === 'maxi' ? 1.1 : 1), roll: 25,
+    shiftTime: v.cvt ? 0.01 : 0.08, L: v.L, W: v.W, two: true, cvt: !!v.cvt, cyl: v.cyl || 1 };
+}
 // ---- scelta del modello: per le auto in sosta (da un numero qualsiasi h) e per il traffico (casuale), secondo la rarità
 function table(key) { let s = 0; const T = []; for (const v of VEHICLES) if (v[key] > 0) { s += v[key]; T.push([s, v.i]); } T.sum = s; return T; }
 const TAB_P = table('w'), TAB_T = table('tw');
@@ -330,17 +360,28 @@ function wheelGeo(P, hi, side) {
 
 // ---- geometrie pronte. Vicino ogni veicolo ha il suo modello; da lontano quelli della stessa forma ne condividono uno.
 const HI = new Map(), LO = new Map();
-export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: carModelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; HI.set(i, g); } return g; }
-export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: carModelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
+const modelGeo = (P, hi, wheels = true, rider = null) => (P.two ? bikeModelGeo(P, hi, wheels, rider) : carModelGeo(P, hi, wheels));
+export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; HI.set(i, g); } return g; }
+export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
+// nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
+const RIDER = new Map();
+export function vehTraffic(i) { const v = VEHICLES[i]; if (!v.two) return vehHi(i); let g = RIDER.get(i); if (!g) { g = [{ geo: bikeModelGeo(v.P, true, true, i * 7 + 3), colored: true, mat: CAR_MAT }]; RIDER.set(i, g); } return g; }
 export const loKey = (i) => vehLo(i).key;
 
 // ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
 export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P, mat = carMaterial();
   mat.userData.u.uPaint.value.setHex(colorHex).convertSRGBToLinear();
-  let geo = driveModel.cache.get(i); if (!geo) { geo = carModelGeo(P, true, false); driveModel.cache.set(i, geo); }
+  let geo = driveModel.cache.get(i); if (!geo) { geo = modelGeo(P, true, false); driveModel.cache.set(i, geo); }
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, mat); bodyM.castShadow = true; group.add(bodyM);
   const wheels = [], F = P.L / 2;
+  if (P.two) {   // due ruote in mezzo: davanti sterza
+    for (const [z, front] of [[F - P.fa, true], [-F + P.ra, false]]) {
+      const steer = new THREE.Group(), spin = new THREE.Mesh(bikeWheelGeo(P, true), mat); spin.castShadow = true;
+      steer.position.set(0, P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
+    }
+    return { group, wheels, mat, u: mat.userData.u, veh: i, two: true };
+  }
   for (const [x, z, front] of [[1, F - P.fa, true], [-1, F - P.fa, true], [1, -F + P.ra, false], [-1, -F + P.ra, false]]) {
     const steer = new THREE.Group(), spin = new THREE.Mesh(wheelGeo(P, true, x), mat); spin.castShadow = true;
     steer.position.set(x * (P.W - 0.13), P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
