@@ -1,21 +1,21 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt34';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt34';
-import { CarAudio } from './audio.js?v=gt34';
-import { playerCar, setCarLevel } from './models.js?v=gt34';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt34';
-import { Traffic } from './traffic.js?v=gt34';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt34';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt34';
-import { FX } from './fx.js?v=gt34';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt34';
-import { Walker, makeHero } from './foot.js?v=gt34';
-import { Crowd } from './peds.js?v=gt34';
-import { loadSignFonts } from './signs.js?v=gt34';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt34';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt35';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt35';
+import { CarAudio } from './audio.js?v=gt35';
+import { playerCar, setCarLevel } from './models.js?v=gt35';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt35';
+import { Traffic } from './traffic.js?v=gt35';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt35';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt35';
+import { FX } from './fx.js?v=gt35';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt35';
+import { Walker, makeHero } from './foot.js?v=gt35';
+import { Crowd } from './peds.js?v=gt35';
+import { loadSignFonts } from './signs.js?v=gt35';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt35';
 
-const V = 'gt34';
+const V = 'gt35';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -266,6 +266,7 @@ function crashFx(e) {
   const dv = Math.max(e.dvP, e.dvC); if (dv < 1.2) return;
   if (crashCD <= 0) { audio.thud(Math.min(5, 0.8 + dv * 0.45)); if (dv > 6) audio.smash(dv, 0.16); crashCD = 0.12; }
   if (dv > 7) FX3.sparks(e.px, car.y + 0.6, e.pz, Math.round(dv), car.u * Math.sin(car.yaw) * 0.3, car.u * Math.cos(car.yaw) * 0.3);
+  if (dv > 8) crowd.alarm(e.px, e.pz, 10 + dv, 0.6);   // un botto forte spaventa chi è vicino
   hurtMe(e.px, e.pz, -e.nx, -e.nz, crashHp(e.dvP, NOW.veh));
   if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12);
   if (e.c && e.c.two && e.dvC > 3.5 && !e.c.fallen) bikeDown(e.c);
@@ -357,7 +358,7 @@ function updateDamage(dt) {
     // le auto del traffico che prendono fuoco si fermano e chi guida scappa
     if (b.c && !b.c.burn && D.hp <= HP.FIRE) { const c = b.c; c.burn = true; traffic.freeze(c); c.stall = true; if (!c.fled) { c.fled = true; flee(c); } }
     if (D.hp <= HP.FIRE && D.fireT < 0 && !D.dead) { D.fireT = 0; if (b.me && ST.mode === 'car') flash('Il motore è in fiamme: scendi subito!'); }
-    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if (D.fireT > 6.5) { explodeVehicle(b); continue; } }
+    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); } if (D.fireT > 6.5) { explodeVehicle(b); continue; } }
     if (D.dead) D.smolder = (D.smolder || 0) + dt;
     if (!see) continue;
     D.em = (D.em || 0) + dt;
@@ -413,6 +414,7 @@ function explodeAt(x, y, z, src) {
       const v = VEHICLES[NOW.veh]; hurtMe(car.x - dx * v.W / 2, car.z - dz * v.W / 2, dx, dz, 420 * k, HP.FIRE + 15, 140 * k); if (k > 0.25) fallOff(k);
     }
   }
+  crowd.blast(x, y, z);   // i passanti vicini volano via, gli altri scappano
   // a piedi: si finisce a terra
   if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) knockDown(dx, dz, 1 - d / R); }
   // oggetti abbattibili
@@ -1204,6 +1206,20 @@ function updateCrowd(dt) {
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
   CC.driving = !foot; CC.hero = foot ? hero : null; CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
   crowd.update(dt, CC);
+  for (const e of crowd.events) {
+    const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
+    if (e.t === 'hit' || e.t === 'bump') {
+      audio.thud(Math.min(6, (e.t === 'hit' ? 1.5 + e.v * 0.35 : 1.5)) * Math.max(vol, 0.3));
+      if (e.first) G.st.peds = (G.st.peds || 0) + 1;
+      // chi pesa poco (uno scooter) sente l'urto: si rallenta, e oltre una certa velocità si cade
+      if (e.player && ST.mode === 'car' && e.t === 'hit') { const k = 1 - clamp(70 / car.S.m, 0.02, 0.3); car.u *= k; car.v *= k; if (NOW.two && e.v > 7) fallOff(e.v / 14); }
+    } else if (e.t === 'land') audio.step(Math.min(1.6, e.v / 5) * vol);
+    else if (e.t === 'scream') audio.scream(vol, e.f);
+    else if (e.t === 'cash') { addMoney(e.v, 'raccolti'); audio.cash(); }
+    else if (e.t === 'shove' && ST.mode === 'foot' && !hero.swim) {   // spintone: si arretra di un paio di passi
+      hero.vx = e.dx * 4.2; hero.vz = e.dz * 4.2; hero.vy = 2; hero.ground = false; hero.stun = Math.max(hero.stun, 0.8); audio.thud(2.2);
+    }
+  }
 }
 function carEvents() {
   for (const e of car.events) { if (e.t === 'hit' || e.t === 'smash') carHitDamage(e); if (e.t === 'land' && e.v > 8 && !NOW.dead) dmgOf(NOW).hp -= 4 * (e.v - 8) ** 1.5 / TOUGH; if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }

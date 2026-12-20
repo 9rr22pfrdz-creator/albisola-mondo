@@ -123,6 +123,27 @@ export class CarAudio {
     const l = c.createOscillator(); l.type = 'square'; l.frequency.value = rate; const lg = c.createGain(); lg.gain.value = (f1 - f0) / 2; l.connect(lg); lg.connect(a.frequency);
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1900; a.connect(f); f.connect(g); a.start(); l.start(); this.sirO = [a, l, g];
   }
+  // urlo di un passante (vol già attenuato con la distanza; f = donna): voce a dente di sega con vibrato, filtrata come una vocale
+  scream(vol, f = false) {
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.55 + Math.random() * 0.6, f0 = (f ? 620 : 380) * (0.88 + Math.random() * 0.25);
+    const o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f0 * 0.82, t); o.frequency.exponentialRampToValueAtTime(f0 * 1.12, t + 0.12); o.frequency.exponentialRampToValueAtTime(f0 * (0.7 + Math.random() * 0.2), t + d);
+    const l = c.createOscillator(); l.frequency.value = 5.5 + Math.random() * 3; const lg = c.createGain(); lg.gain.value = f0 * 0.035; l.connect(lg); lg.connect(o.frequency);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * vol, t + 0.04); g.gain.setValueAtTime(0.16 * vol, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    for (const [fr, q, k] of [[f ? 1050 : 750, 5, 1], [f ? 2600 : 2100, 7, 0.55]]) {   // due formanti: una «a» aperta
+      const b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = fr; b.Q.value = q; const bg = c.createGain(); bg.gain.value = k * 2.2; o.connect(b); b.connect(bg); bg.connect(g);
+    }
+    g.connect(this.master); o.start(t); l.start(t); o.stop(t + d + 0.05); l.stop(t + d + 0.05);
+  }
+  // soldi raccolti: due tintinnii
+  cash() {
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    [[1568, 0], [2093, 0.07]].forEach(([hz, dt]) => {
+      const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = hz; const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t + dt); g.gain.exponentialRampToValueAtTime(0.16, t + dt + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dt + 0.25);
+      o.connect(g); g.connect(this.master); o.start(t + dt); o.stop(t + dt + 0.3);
+    });
+  }
   // colpo di clacson di un'altra auto (volume già attenuato con la distanza)
   beep(vol, pitch = 1) {
     const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.28 + Math.random() * 0.3;

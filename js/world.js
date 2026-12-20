@@ -1,13 +1,13 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt34';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt34';
-import { planEdge, ShopBuilder } from './signs.js?v=gt34';
-import { PorticoBuilder } from './portici.js?v=gt34';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt34';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt35';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt35';
+import { planEdge, ShopBuilder } from './signs.js?v=gt35';
+import { PorticoBuilder } from './portici.js?v=gt35';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt35';
 
-const V = 'gt34';
+const V = 'gt35';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
