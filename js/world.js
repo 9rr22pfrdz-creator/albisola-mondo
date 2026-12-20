@@ -1,16 +1,16 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt44';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt44';
-import { planEdge, ShopBuilder } from './signs.js?v=gt44';
-import { PorticoBuilder } from './portici.js?v=gt44';
-import { findGarages, findGunShops, garLocal, WT as GWT } from './garages.js?v=gt44';
-import { garageRoom } from './workshop.js?v=gt44';
-import { gunRoom, counterColl } from './gunshop.js?v=gt44';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt44';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt45';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt45';
+import { planEdge, ShopBuilder } from './signs.js?v=gt45';
+import { PorticoBuilder } from './portici.js?v=gt45';
+import { findGarages, findGunShops, garLocal, WT as GWT } from './garages.js?v=gt45';
+import { garageRoom } from './workshop.js?v=gt45';
+import { gunRoom, counterColl } from './gunshop.js?v=gt45';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt45';
 
-const V = 'gt44';
+const V = 'gt45';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }

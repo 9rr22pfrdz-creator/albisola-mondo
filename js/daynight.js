@@ -6,13 +6,14 @@ import * as THREE from 'three';
 const C = (h) => new THREE.Color(h);
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // tre tavolozze: giorno, tramonto (o alba), notte
+// la notte (gt45) è blu e leggibile anche lontano dai lampioni: cielo blu notte, luce diffusa e luna più forti
 const PAL = {
-  top: [C('#3f7fc4'), C('#39508f'), C('#03060f')],
-  hor: [C('#c9dbe8'), C('#eab08a'), C('#0b1322')],
+  top: [C('#3f7fc4'), C('#39508f'), C('#0b1730')],
+  hor: [C('#c9dbe8'), C('#eab08a'), C('#22324f')],
   sun: [C('#fff1dc'), C('#ff9a55'), C('#9fb6e6')],
-  hs: [C('#dfeeff'), C('#c2abc6'), C('#44558a')],
-  hg: [C('#8a7f6a'), C('#6b5a52'), C('#2a2a31')],   // di notte da terra sale un po' della luce della città
-  sea: [C('#9ec2e0'), C('#d79a7c'), C('#07101f')],
+  hs: [C('#dfeeff'), C('#c2abc6'), C('#7286bd')],
+  hg: [C('#8a7f6a'), C('#6b5a52'), C('#44444f')],   // di notte da terra sale un po' della luce della città
+  sea: [C('#9ec2e0'), C('#d79a7c'), C('#0f1d36')],
 };
 export const RISE = 6.0, SET = 20.75;   // alba e tramonto (ore): giornate lunghe, il sole va giù verso le 20:45
 
@@ -41,12 +42,12 @@ export function dnUpdate(dt) {
   const wd = ss(0.02, 0.3, e), wn = 1 - ss(-0.22, -0.03, e), ws = Math.max(0, 1 - wd - wn);
   DN.day = wd; DN.night = wn; DN.lamps = ss(0.07, -0.05, e);
   mix3(DN.top, PAL.top, wd, ws, wn); mix3(DN.hor, PAL.hor, wd, ws, wn); mix3(DN.hemiSky, PAL.hs, wd, ws, wn); mix3(DN.hemiGround, PAL.hg, wd, ws, wn); mix3(DN.seaSky, PAL.sea, wd, ws, wn);
-  DN.hemiI = 1.25 * wd + 0.85 * ws + 0.92 * wn;
+  DN.hemiI = 1.25 * wd + 0.85 * ws + 1.35 * wn;
   const sunUp = ss(-0.03, 0.1, e), moonUp = ss(-0.06, -0.2, e);
   if (e > -0.045) { DN.dir.copy(DN.sunDir); if (DN.dir.y < 0.07) { DN.dir.y = 0.07; DN.dir.normalize(); } DN.lightI = (2.6 * wd + 1.5 * ws) * sunUp; mix3(DN.light, PAL.sun, wd, 1 - wd, 0); }
-  else { DN.dir.copy(DN.moonDir); DN.lightI = 0.5 * moonUp; DN.light.copy(PAL.sun[2]); }
+  else { DN.dir.copy(DN.moonDir); DN.lightI = 1.0 * moonUp; DN.light.copy(PAL.sun[2]); }
   DN.sunGlow = ss(-0.12, 0.02, e); DN.moonGlow = moonUp; DN.stars = ss(-0.05, -0.25, e);
-  DN.level = wd + 0.6 * ws + 0.16 * wn;                                  // quanta luce c'è in giro rispetto al giorno pieno
+  DN.level = wd + 0.6 * ws + 0.26 * wn;                                  // quanta luce c'è in giro rispetto al giorno pieno
   // finestre accese: tante la sera, poche a notte fonda, qualcuna prima dell'alba; vetrine fino a tardi; insegne tutta la notte
   const L = DN.lamps, late = h >= SET - 1 ? Math.max(0, h - 22.5) : h + 1.5;   // ore dopo le 22:30 (0 = sera)
   DN.u.uWin.value = L * (h < 12 && h > 5 ? 0.22 : Math.max(0.07, 0.5 - late * 0.17));

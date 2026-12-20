@@ -31,10 +31,20 @@ canvas{display:block}
 #mapBar button:disabled{opacity:.4}
 @media (max-width:620px){#mapBar{gap:5px;padding:6px 7px}#mapBar button{padding:0 9px;font-size:13px;height:34px}#mapHint{font-size:12px}}
 #mapBar #mapClose,#mapBar #mapUn{background:rgba(255,255,255,.2);color:#fff}
-#mapBar #mapNav{background:#c45cff;color:#fff}
+#mapBar #mapNav{background:#2f8dff;color:#fff}
+#mapInfo{position:absolute;top:calc(58px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:min(370px,calc(100% - 84px));box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;background:rgba(14,22,30,.94);border-radius:14px;padding:10px 12px;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.5);max-height:calc(100% - 140px);overflow:auto;touch-action:pan-y}
+#mapInfo.hide{display:none}
+#mapInfo canvas{width:44px;height:44px;flex:none}
+#mapInfo>div{min-width:0}
+#mapInfo b{display:block;font-size:16px;font-weight:800}
+#mapInfo small{display:block;font-size:12px;opacity:.7;margin-top:1px}
+#mapInfo ul{margin:6px 0 0;padding-left:16px;font-size:13px;line-height:1.35}
+#mapInfo li{margin:2px 0}
+#mapInfoX{flex:none;background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;width:30px;height:30px;font-size:15px;margin-left:auto}
+@media (max-height:430px){#mapInfo{max-height:calc(100% - 140px);padding:7px 10px}#mapInfo ul{font-size:12px;margin-top:3px}#mapInfo canvas{width:34px;height:34px}}
 #mapTop{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:80px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
 #mapTop>*{pointer-events:auto}
-#mapDest{height:40px;padding:0 14px;border-radius:12px;border:0;background:#c45cff;color:#fff;font-weight:800;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap}
+#mapDest{height:40px;padding:0 14px;border-radius:12px;border:0;background:#2f8dff;color:#fff;font-weight:800;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap}
 #mapLeg{display:flex;flex-wrap:wrap;gap:4px 12px;background:rgba(12,20,28,.72);border-radius:12px;padding:6px 10px;font-size:12px;font-weight:600;color:#fff}
 #mapLeg span{display:flex;align-items:center;gap:5px}
 #mapLeg canvas{width:24px;height:24px}
@@ -48,7 +58,7 @@ canvas{display:block}
 #mapList small{display:block;font-weight:500;font-size:12px;opacity:.65}
 #mapZoom{position:absolute;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
 #mapZoom button{width:44px;height:44px;border-radius:12px;border:0;background:rgba(12,20,28,.8);color:#fff;font-size:22px;font-weight:700}
-#nav{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(12,20,28,.84);border-left:4px solid #c45cff;padding:5px 16px 5px 8px;border-radius:12px;max-width:min(560px,64vw);pointer-events:none}
+#nav{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(12,20,28,.84);border-left:4px solid #2f8dff;padding:5px 16px 5px 8px;border-radius:12px;max-width:min(560px,64vw);pointer-events:none}
 #nav.hide{display:none}
 #nav canvas{width:46px;height:46px;flex:none}
 #nav b{display:block;font-size:20px;font-weight:800;line-height:1.1}

@@ -2,7 +2,7 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt44';
+import { polyPush } from './car.js?v=gt45';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -92,9 +92,9 @@ export class Walker {
     }
     // fiato
     if (this.sprinting && (this.speed > 2 || this.swim)) {
-      this.stamina -= dt / (this.swim ? 16 : 11); this.rest = 0.9;
+      this.stamina -= dt / (this.swim ? 21 : 15); this.rest = 0.7;   // fiato (gt45): 15 s di corsa, 21 di nuoto veloce
       if (this.stamina <= 0) { this.stamina = 0; this.tired = true; this.events.push({ t: 'tired' }); }
-    } else { this.rest -= dt; if (this.rest <= 0) this.stamina = Math.min(1, this.stamina + dt / 7); if (this.tired && this.stamina > 0.3) this.tired = false; }
+    } else { this.rest -= dt; if (this.rest <= 0) this.stamina = Math.min(1, this.stamina + dt / 5.5); if (this.tired && this.stamina > 0.25) this.tired = false; }   // si riprende in 5 s e mezzo
     // velocità orizzontale
     const tvx = L > 0.08 ? mx / L * vmax : 0, tvz = L > 0.08 ? mz / L * vmax : 0;
     const acc = (this.ground ? (L > 0.08 ? 24 : 32) : this.swim ? 5 : 3) * dt;

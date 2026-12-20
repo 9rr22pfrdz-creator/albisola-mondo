@@ -2,10 +2,10 @@
 // scaffali delle munizioni, manichino col giubbotto, bersagli di carta, luci calde), il commesso dietro il bancone e
 // l'inquadratura da dentro. Dove stanno lo decidono tools/armerie.mjs e js/garages.js; il menu è in main.js.
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt44';
-import { WT } from './garages.js?v=gt44';
-import { Geo, roomToWorld } from './workshop.js?v=gt44';
-import { armMesh } from './weapons.js?v=gt44';
+import { makeHero } from './foot.js?v=gt45';
+import { WT } from './garages.js?v=gt45';
+import { Geo, roomToWorld } from './workshop.js?v=gt45';
+import { armMesh } from './weapons.js?v=gt45';
 
 const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 const LAMP = new THREE.MeshBasicMaterial({ color: '#fff1d2' });

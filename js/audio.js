@@ -45,6 +45,40 @@ export class CarAudio {
     this.wind.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(master);
     for (const o of [this.osc, this.osc2, this.sub, this.am, this.turbo]) o.start();
     this.prevThr = 0; this.boost = 0; this.popT = 0;
+    // --- città (gt45): brusio di fondo, rombo del traffico vicino, l'auto che passa, la risacca vicino al mare
+    const bus = this.cityBus = c.createGain(); bus.gain.value = 0; bus.connect(master);
+    const brown = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), bd = brown.getChannelData(0); let lb = 0;   // rumore marrone: più cupo del bianco
+    for (let i = 0; i < bd.length; i++) { lb = (lb + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = lb * 3.5; }
+    const bnoise = () => { const s = c.createBufferSource(); s.buffer = brown; s.loop = true; s.start(); return s; };
+    const chain = (src, type, hz, q, g0 = 0) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; const g = c.createGain(); g.gain.value = g0; src.connect(f); f.connect(g); g.connect(bus); return [f, g]; };
+    [this.humF, this.humG] = chain(bnoise(), 'lowpass', 180, 0.5);
+    [this.roarF, this.roarG] = chain(noise(), 'lowpass', 400, 0.7);
+    [this.seaF, this.seaG] = chain(bnoise(), 'bandpass', 420, 0.6);
+    this.seaL = c.createOscillator(); this.seaL.frequency.value = 0.11; const sl = c.createGain(); sl.gain.value = 0; this.seaL.connect(sl); sl.connect(this.seaG.gain); this.seaLG = sl;   // onde: il volume va e viene
+    // il veicolo più vicino che passa: motore (dente di sega cupo) e gomme, con l'effetto Doppler
+    this.pasO = c.createOscillator(); this.pasO.type = 'sawtooth'; this.pasO.frequency.value = 50;
+    const pf = c.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 320; pf.Q.value = 1.5; this.pasG = c.createGain(); this.pasG.gain.value = 0;
+    this.pasO.connect(pf); pf.connect(this.pasG); this.pasG.connect(bus); this.pasF = pf;
+    [this.pasNF, this.pasNG] = chain(noise(), 'bandpass', 900, 0.8);
+    for (const o of [this.seaL, this.pasO]) o.start();
+  }
+  // suoni della città attorno a chi ascolta: L = { foot, hum 0..1, sea 0..1, roar, pass: { v, d, dop } | null }
+  city(dt, L) {
+    const c = this.ctx; if (!c || !this.cityBus) return; const t = c.currentTime;
+    this.cityBus.gain.setTargetAtTime(L.foot ? 1 : 0.45, t, 0.4);   // alla guida il proprio motore copre quasi tutto
+    this.humG.gain.setTargetAtTime(0.035 + 0.06 * L.hum, t, 0.8);
+    this.roarG.gain.setTargetAtTime(Math.min(0.2, L.roar * 0.11), t, 0.15);
+    this.roarF.frequency.setTargetAtTime(260 + Math.min(900, L.roar * 500), t, 0.2);
+    const sea = L.sea; this.seaG.gain.setTargetAtTime(0.05 * sea, t, 0.8); this.seaLG.gain.setTargetAtTime(0.04 * sea, t, 0.8);
+    const P = L.pass;
+    if (P) {
+      const near = 1 / (1 + (P.d / 7) ** 2), sp = Math.min(1, P.v / 14);
+      this.pasO.frequency.setTargetAtTime((26 + P.v * 2.6) * P.dop, t, 0.08);
+      this.pasF.frequency.setTargetAtTime(200 + 500 * near, t, 0.1);
+      this.pasG.gain.setTargetAtTime(near * (0.05 + 0.1 * sp), t, 0.08);
+      this.pasNF.frequency.setTargetAtTime((600 + P.v * 40) * P.dop, t, 0.08);
+      this.pasNG.gain.setTargetAtTime(near * sp * 0.16, t, 0.08);
+    } else { this.pasG.gain.setTargetAtTime(0, t, 0.3); this.pasNG.gain.setTargetAtTime(0, t, 0.3); }
   }
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v * this.fxMul; }
   // bilanciamento con la radio: se la radio non si può abbassare (iPhone, flusso senza CORS) si alzano gli effetti

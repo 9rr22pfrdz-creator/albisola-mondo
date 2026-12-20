@@ -40,11 +40,12 @@ export class Router {
     this.grid = new Map();
     for (const e of j.edges) {
       const [a, b, ni, rank, hw, ow, kmh, f, , P] = e, n = P.length / 3; if (n < 2) continue;
-      const X = new Float64Array(n), Z = new Float64Array(n), S = new Float64Array(n);
-      for (let i = 0; i < n; i++) { X[i] = P[i * 3]; Z[i] = P[i * 3 + 1]; if (i) S[i] = S[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); }
+      const X = new Float64Array(n), Z = new Float64Array(n), S = new Float64Array(n), Y = new Float32Array(n); let noY = true;
+      for (let i = 0; i < n; i++) { X[i] = P[i * 3]; Z[i] = P[i * 3 + 1]; Y[i] = P[i * 3 + 2]; if (Y[i] !== 0) noY = false; if (i) S[i] = S[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); }
+      if (noY) Y.fill(NaN);   // quota non data (come per il traffico): vale la superficie più alta, ponti compresi
       const L = Math.max(0.5, S[n - 1]);
       const v = Math.min(VR[rank] || 8, Math.max(4, (kmh || 50) / 3.6));
-      const E = { id: this.E.length, a, b, name: j.names[ni] || '', rank, hw, ow: !!ow, f, X, Z, S, L, v };
+      const E = { id: this.E.length, a, b, name: j.names[ni] || '', rank, hw, ow: !!ow, f, X, Z, Y, S, L, v };
       this.E.push(E);
       this.adj[a].push(E); if (b !== a) this.adj[b].push(E);
       this.deg[a]++; this.deg[b]++;
@@ -161,17 +162,17 @@ export class Router {
   }
   // punti del percorso, distanze progressive e indicazioni
   build(steps, from, to, mode, B) {
-    const P = [], C = [], segE = [];   // punti (x, z), distanza progressiva, tratto di ogni punto
-    const add = (x, z, E) => { const n = P.length; if (n && Math.hypot(x - P[n - 2], z - P[n - 1]) < 0.3) return; const d = n ? C[C.length - 1] + Math.hypot(x - P[n - 2], z - P[n - 1]) : 0; P.push(x, z); C.push(d); segE.push(E); };
+    const P = [], C = [], Y = [], segE = [];   // punti (x, z), distanza progressiva, quota della strada (NaN: non data), tratto di ogni punto
+    const add = (x, z, y, E) => { const n = P.length; if (n && Math.hypot(x - P[n - 2], z - P[n - 1]) < 0.3) return; const d = n ? C[C.length - 1] + Math.hypot(x - P[n - 2], z - P[n - 1]) : 0; P.push(x, z); C.push(d); Y.push(y); segE.push(E); };
     const ends = [];   // indice del punto in cui finisce ogni passo
     for (const [E, dir, s0, s1] of steps) {
       const lo = Math.min(s0, s1), hi = Math.max(s0, s1), at = (s) => this.at(E, s);
       const pts = [at(s0)]; const idx = [];
       for (let k = 0; k < E.S.length; k++) if (E.S[k] > lo + 0.01 && E.S[k] < hi - 0.01) idx.push(k);
       if (dir < 0) idx.reverse();
-      for (const k of idx) pts.push([E.X[k], E.Z[k]]);
+      for (const k of idx) pts.push([E.X[k], E.Z[k], E.Y[k]]);
       pts.push(at(s1));
-      for (const [x, z] of pts) add(x, z, E);
+      for (const [x, z, y] of pts) add(x, z, y, E);
       ends.push(P.length / 2 - 1);
     }
     // indicazioni ai nodi fra un passo e l'altro
@@ -193,7 +194,8 @@ export class Router {
           if (outs.length) exit++;
         }
         const out = steps[Math.min(j + 1, steps.length - 1)][0];
-        man.push({ s: C[i], i, type: 'rb', exit: Math.max(1, exit), name: out.name, a: ang(dirAt(i, true), dirAt(ends[Math.min(j, ends.length - 1)], false)) });
+        const io = ends[Math.min(j, ends.length - 1)];   // punto in cui si esce dalla rotonda
+        man.push({ s: C[i], i, io, type: 'rb', exit: Math.max(1, exit), name: out.name, a: ang(dirAt(i, true), dirAt(io, false)) });
         k = j; continue;
       }
       if (E.f & RB) continue;
@@ -211,11 +213,11 @@ export class Router {
     }
     const len = C[C.length - 1] || 0;
     man.push({ s: len, i: P.length / 2 - 1, type: 'arrive', name: '', a: 0 });
-    return { P, C, man, len, to, mode, endRoad: B };
+    return { P, C, Y, man, len, to, mode, endRoad: B };
   }
   at(E, s) {
     const S = E.S; s = Math.max(0, Math.min(E.L, s)); let k = 1; while (k < S.length - 1 && S[k] < s) k++;
-    const u = (s - S[k - 1]) / ((S[k] - S[k - 1]) || 1); return [E.X[k - 1] + (E.X[k] - E.X[k - 1]) * u, E.Z[k - 1] + (E.Z[k] - E.Z[k - 1]) * u];
+    const u = (s - S[k - 1]) / ((S[k] - S[k - 1]) || 1); return [E.X[k - 1] + (E.X[k] - E.X[k - 1]) * u, E.Z[k - 1] + (E.Z[k] - E.Z[k - 1]) * u, E.Y[k - 1] + (E.Y[k] - E.Y[k - 1]) * u];
   }
 }
 

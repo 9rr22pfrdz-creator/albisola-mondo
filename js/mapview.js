@@ -100,10 +100,10 @@ export class MapView {
         if (!started) { started = true; if (C[i] < from && i < C.length - 1) { const u = (from - C[i]) / ((C[i + 1] - C[i]) || 1); c.moveTo(P[i * 2] + (P[i * 2 + 2] - P[i * 2]) * u, P[i * 2 + 1] + (P[i * 2 + 3] - P[i * 2 + 1]) * u); continue; } c.moveTo(P[i * 2], P[i * 2 + 1]); continue; }
         c.lineTo(P[i * 2], P[i * 2 + 1]);
       }
-      c.strokeStyle = 'rgba(20,8,40,.75)'; c.lineWidth = 9 / s; c.stroke();
-      c.strokeStyle = '#c45cff'; c.lineWidth = 5.5 / s; c.stroke();
+      c.strokeStyle = 'rgba(6,22,48,.8)'; c.lineWidth = 9 / s; c.stroke();
+      c.strokeStyle = '#3aa0ff'; c.lineWidth = 5.5 / s; c.stroke();
       // fuori strada: tratteggio da te alla strada e dalla fine della strada al posto
-      const dash = (x0, z0, x1, z1) => { if (Math.hypot(x1 - x0, z1 - z0) < 12) return; c.beginPath(); c.moveTo(x0, z0); c.lineTo(x1, z1); c.setLineDash([7 / s, 6 / s]); c.strokeStyle = '#c45cff'; c.lineWidth = 3 / s; c.stroke(); c.setLineDash([]); };
+      const dash = (x0, z0, x1, z1) => { if (Math.hypot(x1 - x0, z1 - z0) < 12) return; c.beginPath(); c.moveTo(x0, z0); c.lineTo(x1, z1); c.setLineDash([7 / s, 6 / s]); c.strokeStyle = '#3aa0ff'; c.lineWidth = 3 / s; c.stroke(); c.setLineDash([]); };
       if (v.me && from < 1) dash(v.me[0], v.me[1], P[0], P[1]);
       if (R.to) dash(P[P.length - 2], P[P.length - 1], R.to.x, R.to.z);
     }
