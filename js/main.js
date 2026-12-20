@@ -1,21 +1,21 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt35';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt35';
-import { CarAudio } from './audio.js?v=gt35';
-import { playerCar, setCarLevel } from './models.js?v=gt35';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt35';
-import { Traffic } from './traffic.js?v=gt35';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt35';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt35';
-import { FX } from './fx.js?v=gt35';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt35';
-import { Walker, makeHero } from './foot.js?v=gt35';
-import { Crowd } from './peds.js?v=gt35';
-import { loadSignFonts } from './signs.js?v=gt35';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt35';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt36';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt36';
+import { CarAudio } from './audio.js?v=gt36';
+import { playerCar, setCarLevel } from './models.js?v=gt36';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt36';
+import { Traffic } from './traffic.js?v=gt36';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt36';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt36';
+import { FX } from './fx.js?v=gt36';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt36';
+import { Walker, makeHero } from './foot.js?v=gt36';
+import { Crowd } from './peds.js?v=gt36';
+import { loadSignFonts } from './signs.js?v=gt36';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial } from './daynight.js?v=gt36';
 
-const V = 'gt35';
+const V = 'gt36';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -495,6 +495,7 @@ function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.hor
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
+const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
 const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HERO);
@@ -1142,7 +1143,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateDamage(dt); updateCrowd(dt); } }, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateDamage(dt); updateCrowd(dt); updateHire(dt); } }, HIRE, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, hornSet, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -1205,6 +1206,7 @@ function updateCrowd(dt) {
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
   CC.driving = !foot; CC.hero = foot ? hero : null; CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
+  CC.hire = !foot && !v.two && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
   crowd.update(dt, CC);
   for (const e of crowd.events) {
     const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
@@ -1216,9 +1218,41 @@ function updateCrowd(dt) {
     } else if (e.t === 'land') audio.step(Math.min(1.6, e.v / 5) * vol);
     else if (e.t === 'scream') audio.scream(vol, e.f);
     else if (e.t === 'cash') { addMoney(e.v, 'raccolti'); audio.cash(); }
+    else if (e.t === 'approach') help.tip('lucciola', 'Di notte, chi aspetta sul bordo della strada sale se ti fermi accanto. Poi cerca un posto tranquillo, senza nessuno intorno, e fermati: costa 5 € al secondo.', 9);
+    else if (e.t === 'hire') {
+      if (CC.hire && G.money >= 10) { crowd.board(e.p); Object.assign(HIRE, { p: e.p, st: 'ride', t: 0, still: 0, paid: 0, pay: 0, told: false }); flash('Cerca un posto tranquillo e fermati'); }
+      else { crowd.refuse(e.p); if (G.money < 10) flash('Servono almeno 10 €'); }
+    }
     else if (e.t === 'shove' && ST.mode === 'foot' && !hero.swim) {   // spintone: si arretra di un paio di passi
       hero.vx = e.dx * 4.2; hero.vz = e.dz * 4.2; hero.vy = 2; hero.ground = false; hero.stun = Math.max(hero.stun, 0.8); audio.thud(2.2);
     }
+  }
+}
+// lucciola in auto: si cerca un posto senza nessuno intorno, ci si ferma, l'auto dondola e i soldi scendono (la salute che fa
+// recuperare arriverà con armi e combattimento). Se si riparte si cerca un altro posto; scende a fine giro, senza soldi,
+// se si scende dall'auto, o spaventata se il veicolo va a fuoco.
+function endHire(scared) {
+  const p = HIRE.p; HIRE.p = null; HIRE.st = '';
+  if (p && !p.gone) crowd.unboard(p, CC.car, scared);
+  if (HIRE.paid) flash('− ' + HIRE.paid + ' €');
+}
+function updateHire(dt) {
+  if (!HIRE.p) return;
+  if (HIRE.p.gone) { HIRE.p = null; HIRE.st = ''; return; }
+  const v = VEHICLES[NOW.veh], fire = NOW.dmg && NOW.dmg.fireT >= 0;
+  if (ST.mode !== 'car' || NOW.dead || v.two || fire) { endHire(ST.mode === 'car'); return; }
+  HIRE.t += dt; const slow = car.speed < 0.6; HIRE.still = slow ? HIRE.still + dt : 0;
+  if (HIRE.st === 'ride') {
+    if (!slow) HIRE.told = false;
+    else if (HIRE.still > 1.2) {
+      if (crowd.quiet(car.x, car.z, 22) && !(OPT.traffic !== 'off' && traffic.cars.some((c) => !c.dead && !c.wreck && Math.hypot(c.x - car.x, c.z - car.z) < 20))) { HIRE.st = 'busy'; HIRE.t = 0; HIRE.pay = 1; }
+      else if (HIRE.t > 150) endHire(false);
+      else if (!HIRE.told) { HIRE.told = true; flash('Troppa gente qui: cerca un posto più tranquillo'); }
+    }
+  } else {
+    if (!slow) { HIRE.st = 'ride'; HIRE.t = 0; return; }   // ripartito: si cerca un altro posto
+    if ((HIRE.pay -= dt) <= 0) { if (G.money < 5) { endHire(false); return; } HIRE.pay = 1; addMoney(-5); HIRE.paid += 5; }
+    if (HIRE.t > 9) endHire(false);
   }
 }
 function carEvents() {
@@ -1235,7 +1269,7 @@ function frame(now) {
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
-    smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') updateCrowd(dt);
+    smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
     car.events.length = 0; updateDamage(dt);
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
   }
@@ -1247,6 +1281,7 @@ function frame(now) {
     const want = NOW.fallen || (ST.mode === 'car' ? clamp(-Math.atan(car.u * car.r / 9.81), -0.75, 0.75) : 0.18);
     leanNow += (want - leanNow) * Math.min(1, dt * (NOW.fallen ? 8 : 6)); PCg.rotateZ(leanNow); if (NOW.fallen) PCg.position.y += 0.12 * Math.abs(leanNow) / 1.42;
   } else PCg.rotateZ(car.roll * 0 - car.bodyRoll);
+  if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   for (const w of NOW.wheels) { w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt);
