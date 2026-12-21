@@ -187,7 +187,8 @@ export class Body {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
     } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
     else {
-      const mv = clamp(sp / 1.0, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
+      this.mv = clamp(sp / 1.0, (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
+      // (mv: partenze e arresti si sciolgono in un settimo di secondo, i piedi non saltano)
       if (this.airT > 0.25 && !full) this.landT = this.airT > 0.7 || sp < 1.5 ? 0 : 9; this.airT = 0; this.landT += dt;
       sample(clip('idle'), t, A.Q, A.H);
       if (w.talk && still > 0) { sample(clip('talk'), t, C.Q, C.H); mixp(A, A, C, still); }
@@ -203,16 +204,16 @@ export class Body {
       if (w.stoop) { const i = BI.sp2; qmul(A.Q[i], qax(1, 0, 0, w.stoop), A.Q[i].slice()); }
       // guardia e colpi
       const gk = w.atk ? 1 : clamp(w.guard || 0, 0, 1);
-      if (gk > 0 && !arm) { const c = clip('guard'); sample(c, c.d, C.Q, C.H); mixp(A, A, C, gk * (still > 0.3 ? 1 : 0.9), still > 0.3 ? null : this.mU); }
-      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75; sample(c, tt, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 8), still > 0.3 ? null : this.mU); }
+      if (gk > 0 && !arm) { const c = clip('guard'); sample(c, c.d, C.Q, C.H); if (still > 0.3) mixp(A, A, C, gk); else this.upper(A, C, gk * 0.9); }
+      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75; sample(c, tt, C.Q, C.H); if (still > 0.3) mixp(A, A, C, Math.min(1, u * 8)); else this.upper(A, C, Math.min(1, u * 8)); }
       else if (w.atk && w.atk.n === 2) { kU = kD = 1; key = 'k'; }
-      else if (w.atk && w.atk.n === 3) { const c = clip('swing'), u = w.atk.u, tt = u < 0.5 ? 0.18 + u / 0.5 * 0.42 : 0.6 + (u - 0.5) / 0.5 * 0.55; sample(c, tt, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 7) * (1 - sst(0.85, 1, u)), still > 0.3 ? null : this.mU); }
+      else if (w.atk && w.atk.n === 3) { const c = clip('swing'), u = w.atk.u, tt = u < 0.5 ? 0.18 + u / 0.5 * 0.42 : 0.6 + (u - 0.5) / 0.5 * 0.55; sample(c, tt, C.Q, C.H); const q = Math.min(1, u * 7) * (1 - sst(0.85, 1, u)); if (still > 0.3) mixp(A, A, C, q); else this.upper(A, C, q); }
       if (arm && !(w.atk && w.atk.n === 3)) {
         const a = clamp(arm.aim || 0, 0, 1);
         if (arm.k === 'pistol') {   // due mani, tesa verso il bersaglio; alzo dalla mira
-          const p = clamp((arm.p || 0) / 0.75, -1, 1); if (a > 0) { sample(clip('pistolN'), 0.08, C.Q, C.H); if (Math.abs(p) > 0.01) { sample(clip(p > 0 ? 'pistolU' : 'pistolD'), 0.08, S.Q, S.H); mixp(C, C, S, Math.abs(p)); } if (arm.kick > 0) { sample(clip('shoot'), 0.04 + 0.1 * (1 - arm.kick), S.Q, S.H); mixp(C, C, S, arm.kick * 0.7); } mixp(A, A, C, sst(0, 1, a), this.mU); }
+          const p = clamp((arm.p || 0) / 0.75, -1, 1); if (a > 0) { sample(clip('pistolN'), 0.08, C.Q, C.H); if (Math.abs(p) > 0.01) { sample(clip(p > 0 ? 'pistolU' : 'pistolD'), 0.08, S.Q, S.H); mixp(C, C, S, Math.abs(p)); } if (arm.kick > 0) { sample(clip('shoot'), 0.04 + 0.1 * (1 - arm.kick), S.Q, S.H); mixp(C, C, S, arm.kick * 0.7); } this.upper(A, C, sst(0, 1, a)); }
         } else if (arm.k === 'bat') kU = a;
-        else if ((arm.k === 'grenade' || arm.k === 'molotov') && arm.th > 0) { const c = clip('throw'), u = arm.th; sample(c, u < 0.5 ? 0.12 + u / 0.5 * 0.4 : 0.52 + (u - 0.5) / 0.5 * 0.5, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 9) * (1 - sst(0.88, 1, u)), this.mU); }
+        else if ((arm.k === 'grenade' || arm.k === 'molotov') && arm.th > 0) { const c = clip('throw'), u = arm.th; sample(c, u < 0.5 ? 0.12 + u / 0.5 * 0.4 : 0.52 + (u - 0.5) / 0.5 * 0.5, C.Q, C.H); this.upper(A, C, Math.min(1, u * 9) * (1 - sst(0.88, 1, u))); }
         else if (arm.k === 'grenade' || arm.k === 'molotov') kU = a; else kU = 1;   // armi lunghe: il burattino le tiene a due mani
       }
       if (w.push) kU = 1;
@@ -232,9 +233,17 @@ export class Body {
   }
   // solo il busto dal burattino, con le gambe della mossa: l'orientamento del petto è quello del burattino nel mondo, non rispetto alle anche
   torso(A, B, M) {
-    const D = PERSONA.D, i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3, h = A.Q[0], c = this.PQ[i3], k = this.kU, g = (a, b) => qmul([0, 0, 0, 1], a, b), w1 = g(h, A.Q[i1]), w2 = g(w1, A.Q[i2]), w3 = g(w2, A.Q[i3]), n3 = qnl([0, 0, 0, 1], w3, c, k), n1 = qnl([0, 0, 0, 1], h, n3, 0.33), n2 = qnl([0, 0, 0, 1], h, n3, 0.67);
-    const l1 = qnl([0, 0, 0, 1], w1, n1, k), l2 = qnl([0, 0, 0, 1], w2, n2, k); qmul(A.Q[i1], qinv(h), l1); qmul(A.Q[i2], qinv(l1), l2); qmul(A.Q[i3], qinv(l2), n3);
+    this.chestTo(A, this.PQ[BI.sp3], this.kU); const i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3;
     for (let i = 0; i < this.n; i++) if (i !== i1 && i !== i2 && i !== i3 && M[i] > 0) qnl(A.Q[i], A.Q[i], B.Q[i], M[i]);
+  }
+  // il petto verso l'orientamento c (nello spazio dell'eroe), quanto k: la correzione si divide tra le tre vertebre
+  chestTo(A, c, k) {
+    const i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3, h = A.Q[0], g = (a, b) => qmul([0, 0, 0, 1], a, b), w1 = g(h, A.Q[i1]), w2 = g(w1, A.Q[i2]), w3 = g(w2, A.Q[i3]), n3 = qnl([0, 0, 0, 1], w3, c, k), n1 = qnl([0, 0, 0, 1], h, n3, 0.33), n2 = qnl([0, 0, 0, 1], h, n3, 0.67);
+    const l1 = qnl([0, 0, 0, 1], w1, n1, k), l2 = qnl([0, 0, 0, 1], w2, n2, k); qmul(A.Q[i1], qinv(h), l1); qmul(A.Q[i2], qinv(l1), l2); qmul(A.Q[i3], qinv(l2), n3);
+  }
+  // busto e braccia della mossa C sopra le gambe di A: correndo il bacino è inclinato e gira, il petto resta com'è nella mossa C
+  upper(A, C, k) {
+    const g = (a, b) => qmul([0, 0, 0, 1], a, b), c = g(g(g(C.Q[0], C.Q[BI.sp1]), C.Q[BI.sp2]), C.Q[BI.sp3]); mixp(A, A, C, k, this.mU); this.chestTo(A, c, k);
   }
   solve(w, dt, A, ctx, death) {
     const D = PERSONA.D, B = D.bones, WQ = this.WQ, WP = this.WP, legs = 1 - this.kD, on = w.ground && !w.ride && !w.swim && death < 0 && !w.clip;
