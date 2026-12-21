@@ -367,7 +367,7 @@ export function makeHero(colors = {}, rig = false) {
     }
   }
   // la prossima posa si prende subito, senza avvicinarsi piano da quella di prima (chi ricompare già seduto al volante)
-  const snap = () => { for (const k in cur) if (k !== 'free') delete cur[k]; if (body) body.first = true; };
+  const snap = () => { for (const k in cur) if (k !== 'free') delete cur[k]; if (body) body.snap(); };
   // aspetto (js/look.js): i colori di colors, e quello che colors.look aggiunge o cambia (es. { hat: 'visiera', hatC: '#c0272d' })
   const W = rig ? null : dress(J, M, hair); if (W) W.setLook({ skin: C.skin, hairC: C.hair, topC: C.shirt, bottomC: C.pants, shoesC: C.shoe, shoes2C: C.shoe === '#eeeeea' ? C.shoe : '#2a2a2c', ...colors.look });
   // ---- corpo nuovo (js/persona.js): solo per chi lo chiede con persona(true). Le mosse si calcolano una volta per fotogramma, quando

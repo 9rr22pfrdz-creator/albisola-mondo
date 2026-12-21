@@ -179,11 +179,11 @@ export class Board {
       }
       // entra: nel vano della portiera guardando avanti, la gamba di dentro passa la soglia, si china, si siede, tira dentro l'altra
       const lag = k === 'steal' ? 0.18 : 0, Q = (q) => t0 + q + (q > 0.1 ? lag : 0), zp = this.zp = S.zb + 0.36 * Ld, out0 = trk(X, t0), oz0 = trk(Z, t0), ob0 = trk(B, t0);
-      key(Q(0.34), s * (S.W + 0.3), zp, -s * 0.12, 0); key(Q(0.56), s * (S.W + 0.2), zp, -s * 0.16, 0); key(Q(0.98), s * (S.x + 0.08), S.z, -s * 0.06, ry); key(Q(1.24), s * S.x, S.z, 0, ry); key(Q(1.8), s * S.x, S.z, 0, ry);
+      key(Q(0.34), s * (S.W + 0.3), zp, -s * 0.12, 0); key(Q(0.56), s * (S.W + 0.2), zp, -s * 0.16, 0); key(Q(0.72), s * (S.W + 0.08), zp, -s * 0.16, ry * 0.4); key(Q(1.04), s * (S.x + 0.08), S.z, -s * 0.06, ry); key(Q(1.24), s * S.x, S.z, 0, ry); key(Q(1.8), s * S.x, S.z, 0, ry);
       const yF = S.h - 0.15, zF = S.z + Math.min(0.62, 0.7 * Ld + 0.06), i = -s, o = s;   // pavimento e piedi: di dentro e di fuori
       this.F0 = { [i]: [[t0, this.stand(out0, oz0, ob0, i)], [Q(0.02), Q(0.26), [s * (S.W + 0.24), 0.09, zp - 0.1], 0.08], [Q(0.36), Q(0.74), [s * S.x - s * 0.1, yF, zF], 0.34]],
         [o]: [[t0, this.stand(out0, oz0, ob0, o)], [Q(0.2), Q(0.42), [s * (S.W + 0.34), 0.09, zp + 0.08], 0.08], [Q(0.92), Q(1.24), [s * S.x + s * 0.12, yF, zF - 0.05], 0.24]] };
-      this.tl.step = [t0, Q(0.34)]; this.tl.bend = [Q(0.18), Q(0.56)]; this.tl.sit = [Q(0.54), Q(0.98)]; this.tl.legs = [Q(0.78), Q(1.3)]; this.tl.close = [Q(1.24), Q(1.54)]; this.tl.slam = Q(1.54); this.tl.end = Q(1.7);
+      this.tl.step = [t0, Q(0.34)]; this.tl.bend = [Q(0.16), Q(0.6)]; this.tl.sit = [Q(0.46), Q(0.92)]; this.tl.legs = [Q(0.78), Q(1.3)]; this.tl.close = [Q(1.24), Q(1.54)]; this.tl.slam = Q(1.54); this.tl.end = Q(1.7);
     } else if (k === 'out') {
       const Ld = S.zf - S.zb, ry = Math.max(0, S.h - 0.62), P5 = [s * (S.W + 0.72), S.zb - 0.05], zp = this.zp = S.zb + 0.36 * Ld;
       this.ry = ry; this.hip = S.h - ry;
@@ -473,7 +473,7 @@ export class Board {
       T = mix(T, E, seg(t, st[0], st[0] + 0.2)); T = mix(T, { ...Z, ll: T.ll, rl: T.rl, lk: T.lk, rk: T.rk, llz: T.llz || 0, rlz: T.rlz || 0 }, se);
       this.feet(T, t, seg(t, st[0], st[0] + 0.12));
       this.armTo(T, inn, this.wheel(F), seg(t, L.bend[0] + 0.1, si[0] + 0.12) * (1 - se));          // la mano di dentro cerca il volante
-      if (D) this.armTo(T, fr, this.wp(F, this.doorPt(Ld * 0.72, 0.0, S.hb + 0.02)), seg(t, L.bend[0], L.bend[1]) * (1 - seg(t, si[0] + 0.1, si[1])));   // quella di fuori si appoggia alla portiera
+      if (D) this.armTo(T, fr, this.wp(F, this.doorPt(Ld * 0.45, 0.0, S.hb + 0.02)), seg(t, L.bend[0], L.bend[1]) * (1 - se));   // quella di fuori si appoggia alla portiera
       this.hero.roof = this.roof(se);
     }
     // chiude: allunga il braccio di fuori sulla portiera aperta, la tira e la lascia andare
