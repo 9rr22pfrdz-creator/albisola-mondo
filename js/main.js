@@ -1,42 +1,42 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt46';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt46';
-import { CarAudio } from './audio.js?v=gt46';
-import { playerCar, setCarLevel } from './models.js?v=gt46';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt46';
-import { Traffic } from './traffic.js?v=gt46';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt46';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt46';
-import { FX } from './fx.js?v=gt46';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt46';
-import { Walker, makeHero } from './foot.js?v=gt46';
-import { normLook } from './look.js?v=gt46';
-import { Crowd } from './peds.js?v=gt46';
-import { Board } from './board.js?v=gt46';
-import { Occupants, seatOf } from './occupants.js?v=gt46';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt46';
-import { Pickups } from './pickups.js?v=gt46';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt46';
-import { Explosives } from './explosives.js?v=gt46';
-import { loadSignFonts } from './signs.js?v=gt46';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt46';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt46';
-import { garLocal, WT as GWT } from './garages.js?v=gt46';
-import { Interior } from './interior.js?v=gt46';
-import { Heist } from './heist.js?v=gt46';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt46';
-import { ShopMenu } from './shopmenu.js?v=gt46';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt46';
-import { dealDesk, dealerCard } from './dealer.js?v=gt46';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt46';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt46';
-import { MapView } from './mapview.js?v=gt46';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt46';
-import { NavFX } from './navfx.js?v=gt46';
-import { Rescue } from './rescue.js?v=gt46';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt47';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt47';
+import { CarAudio } from './audio.js?v=gt47';
+import { playerCar, setCarLevel } from './models.js?v=gt47';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt47';
+import { Traffic } from './traffic.js?v=gt47';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt47';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt47';
+import { FX } from './fx.js?v=gt47';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt47';
+import { Walker, makeHero } from './foot.js?v=gt47';
+import { normLook } from './look.js?v=gt47';
+import { Crowd } from './peds.js?v=gt47';
+import { Board } from './board.js?v=gt47';
+import { Occupants, seatOf } from './occupants.js?v=gt47';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt47';
+import { Pickups } from './pickups.js?v=gt47';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt47';
+import { Explosives } from './explosives.js?v=gt47';
+import { loadSignFonts } from './signs.js?v=gt47';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt47';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt47';
+import { garLocal, WT as GWT } from './garages.js?v=gt47';
+import { Interior } from './interior.js?v=gt47';
+import { Heist } from './heist.js?v=gt47';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt47';
+import { ShopMenu } from './shopmenu.js?v=gt47';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt47';
+import { dealDesk, dealerCard } from './dealer.js?v=gt47';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt47';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt47';
+import { MapView } from './mapview.js?v=gt47';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt47';
+import { NavFX } from './navfx.js?v=gt47';
+import { Rescue } from './rescue.js?v=gt47';
 
-const V = 'gt46';
+const V = 'gt47';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -562,8 +562,15 @@ function recallVeh(id = 'mae') {
   const busy = (x, z) => (!isIt(NOW) && Math.hypot(x - car.x, z - car.z) < 6) || LEFT.some((o) => !isIt(o.M) && Math.hypot(x - o.x, z - o.z) < 6) || traffic.cars.some((c) => !c.dead && Math.hypot(x - c.x, z - c.z) < 7);
   let r = null;
   for (const q of [onFoot ? 3 : 10, 16, -8, 24, -16, 34]) { const rr = world.nearestRoad(px + Math.sin(a0) * q, pz + Math.cos(a0) * q, 250); if (rr && !busy(rr.x, rr.z)) { r = rr; break; } r = r || rr; }
-  if (!r) { flash('Nessuna strada qui vicino'); return; }
-  const off = Math.max(0, r.hw - 1.3), x = r.x - Math.cos(r.a) * off, z = r.z + Math.sin(r.a) * off, y = world.surfaceAt(x, z, (onFoot ? hero.y : car.y) + 1.5);
+  // a piedi e con la strada lontana (il pronto soccorso, un cortile, una piazza): un posto libero e piano accanto a sé
+  let x, z, y, ya;
+  const VV = mae ? VEHICLES[VEH.maestrale] : VEHICLES[VEH[E.k]], near = onFoot && (!r || Math.hypot(r.x - px, r.z - pz) > 10) ? carSpot(VV, r ? r.a : a0) : null;
+  if (near) [x, z, y, ya] = near;
+  else {
+    if (!r) { flash('Nessuna strada qui vicino'); return; }
+    const off = Math.max(0, r.hw - 1.3); x = r.x - Math.cos(r.a) * off; z = r.z + Math.sin(r.a) * off; y = world.surfaceAt(x, z, (onFoot ? hero.y : car.y) + 1.5); ya = r.a;
+  }
+  r = { a: ya };
   const fresh = () => { const M = mae ? vehModel(VEH.maestrale, G.heroC) : vehModel(VEH[E.k], E.c); if (!mae) { M.reg = id; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); } return M; };
   if (NOW.dead) { leaveBehind(); NOW = fresh(); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x, z, r.a); car.y = y; }
   else if (isIt(NOW)) { car.place(x, z, r.a); car.y = y; }
@@ -575,6 +582,35 @@ function recallVeh(id = 'mae') {
   toggleMenu(false); flash(name + ' ti aspetta qui');
 }
 function recallHero() { recallVeh('mae'); }
+// un posto per un veicolo accanto all'eroe a piedi (gt47): piano, all'asciutto, senza muri, pali, alberi né altri veicoli
+// nell'ingombro, a più di un passo dall'eroe; anelli sempre più larghi partendo da davanti a lui, due orientamenti
+// (quello della strada e di traverso). [x, z, y, direzione] o null
+function carSpot(V, a1) {
+  const h = hero, y0 = h.y, hl = V.L / 2 + 0.25, hw = V.W / 2 + 0.2;
+  vehBoxes(h.boxes);
+  const fits = (x, z, a) => {
+    const y = world.surfaceAt(x, z, y0 + 1.5); if (y < -0.4 || Math.abs(y - y0) > 1.2) return NaN;
+    const s = Math.sin(a), c = Math.cos(a);
+    if (boxDist(h.x, h.z, x, z, a, V.L, V.W) < 1.1) return NaN;
+    for (let f = -hl; f <= hl + 1e-6; f += hl / 3) for (const w of [-hw, 0, hw]) {
+      const qx = x + s * f + c * w, qz = z + c * f - s * w, [ox, oz] = h.pushOut(qx, qz);
+      if (Math.hypot(ox - qx, oz - qz) > 0.04) return NaN;
+      if (Math.abs(f) > hl - 1e-6 && Math.abs(world.surfaceAt(qx, qz, y + 0.8) - y) > 0.35) return NaN;   // in piano
+    }
+    return y;
+  };
+  const save = h.y; h.y = y0;
+  try {
+    for (let r = 3; r <= 16; r += 1) {
+      const n = Math.max(8, Math.ceil(r * 2.5));
+      for (let k = 0; k < n; k++) {
+        const t = (k % 2 ? -1 : 1) * Math.ceil(k / 2) / n * Math.PI * 2, x = h.x + Math.sin(h.a + t) * r, z = h.z + Math.cos(h.a + t) * r;   // da davanti, alternando i lati
+        for (const a of [a1, a1 + Math.PI / 2]) { const y = fits(x, z, a); if (!Number.isNaN(y)) return [x, z, y, a]; }
+      }
+    }
+  } finally { h.y = save; }
+  return null;
+}
 // un veicolo registrato: colore e ammaccature restano scritti nel garage (uno bruciato torna nuovo)
 function regSync(M) {
   if (!M || !M.reg) return; const e = G.garage.find((q) => q.id === M.reg); if (!e) { M.reg = 0; return; }
@@ -2444,7 +2480,7 @@ function frame(now) {
       car.update(dt, ST.started && !SV.st ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     updateService(dt); updateNav(dt);
-    { const [hx, hz] = herePos(); INT.update(dt, ST.mode === 'foot' && ST.started && !LIFE.dead && !(hero.down > 0) && !MENU.open && !SV.st && !MAP.open && !BOARD.on, hx, hz); }   // le porte attorno a dove si è davvero (anche in auto)
+    { const [hx, hz] = herePos(); INT.update(dt, ST.mode === 'foot' && ST.started && !LIFE.dead && !(hero.down > 0) && !MENU.open && !SV.st && !MAP.open && !BOARD.on, hx, hz, ST.mode === 'car' && ST.started && !LIFE.dead && !MAP.open); }   // le porte attorno a dove si è davvero (anche in auto)
     if (INT.shown) {   // appena entrati (la stanza è pronta e l'eroe ci è dentro): fuori si ferma già da questo fotogramma, non si fa sparire la strada
       ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
     } else {

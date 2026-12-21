@@ -7,22 +7,22 @@
 //   'load'   nero pieno: stanza costruita, eroe dentro (almeno MINBLACK)       'in'  il nero si alza
 //   'inside' dentro                      'exit'  nero che scende; poi si smonta tutto e l'eroe è sul marciapiede
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt46';
-import { DOORH } from './garages.js?v=gt46';
-import { Geo } from './workshop.js?v=gt46';
-import { rng } from './rooms.js?v=gt46';
-import { buildArmi } from './gunshop.js?v=gt46';
-import { buildFood } from './bars.js?v=gt46';
-import { buildAuto } from './dealer.js?v=gt46';
-import { buildModa } from './clothes.js?v=gt46';
-import { buildCura } from './salon.js?v=gt46';
+import { DN } from './daynight.js?v=gt47';
+import { DOORH } from './garages.js?v=gt47';
+import { Geo } from './workshop.js?v=gt47';
+import { rng } from './rooms.js?v=gt47';
+import { buildArmi } from './gunshop.js?v=gt47';
+import { buildFood } from './bars.js?v=gt47';
+import { buildAuto } from './dealer.js?v=gt47';
+import { buildModa } from './clothes.js?v=gt47';
+import { buildCura } from './salon.js?v=gt47';
 
 // i costruttori per categoria: aggiungere una categoria = un costruttore qui e un menu in js/menus.js
 // (js/rooms.js buildBasic è la stanza semplice per chi non ce l'ha ancora)
 export const ROOMS = { armi: buildArmi, bar: buildFood, cibo: buildFood, auto: buildAuto, moda: buildModa, cura: buildCura };
 // icona (main.js poiIcon) e colore del segno per categoria; k: icona diversa per qualche tipo (kind OSM) della categoria
 export const CAT = { armi: { icon: 'armeria', col: '#ff4438' }, bar: { icon: 'bar', col: '#ffc93c' }, cibo: { icon: 'cibo', col: '#ff8a3d' }, moda: { icon: 'moda', col: '#d36bff' }, cura: { icon: 'cura', col: '#ff7ac8' }, auto: { icon: 'conc', k: { motorcycle: 'concm' }, col: '#3cc8c0' } };
-const ICONY = DOORH - 0.35, FADE = 0.36, MINBLACK = 0.4, NEAR = 60, MARK = 10, REARM = 2.5;   // NEAR: porte disegnate attorno al giocatore (a piedi o in auto)
+const ICONY = DOORH - 0.35, FADE = 0.36, MINBLACK = 0.4, NEAR = 60, MARK = 10, DRIVE = 48, REARM = 2.5;   // DRIVE: in auto l'icona si vede da qui   // NEAR: porte disegnate attorno al giocatore (a piedi o in auto)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---- pezzi condivisi delle porte fuori
@@ -70,9 +70,10 @@ export class Interior {
   // dove "sta" l'eroe per il resto del gioco mentre è dentro: il marciapiede davanti alla porta, girato verso la strada
   get pos() { const d = this.def; return d ? [d.x, d.z, d.a + Math.PI] : null; }
 
-  update(dt, can, px, pz) {
+  // can: a piedi e libero (si entra); drive: alla guida (si vedono solo le icone, più grandi e da più lontano)
+  update(dt, can, px, pz, drive = false) {
     this.ph += dt; if (this.hold > 0) this.hold -= dt;
-    if (!this.st) { this.doorsNear(dt, px, pz); this.marks(can); if (can) this.tryEnter(); return; }
+    if (!this.st) { this.doorsNear(dt, px, pz); this.marks(can, drive, px, pz); if (can) this.tryEnter(); return; }
     this.t += dt;
     if (this.st === 'out') { if (this.t >= FADE) this.load(); }
     else if (this.st === 'load') { if (this.t >= MINBLACK) { this.st = 'in'; this.t = 0; this.fade.classList.remove('on'); } }
@@ -101,7 +102,7 @@ export class Interior {
     this.pool.forEach((q, i) => {
       const d = this.near[i]; q.d = d || null; q.g.visible = !!d; if (!d) return;
       const s = Math.sin(d.a), c = Math.cos(d.a); q.g.position.set(d.x + s * 1.5, d.y, d.z + c * 1.5); q.g.rotation.y = d.a; q.g.scale.set(d.w / 1.3, 1, 1);
-      const C = CAT[d.c]; q.sp.material.map = this.icon(d.c, d.k); q.pl.material.color.set(C.col); q.sp.scale.x = 0.62 * 1.3 / d.w; q.sp.position.x = (d.w / 2 + 0.5) * 1.3 / d.w;   // l'icona non si allarga con la porta; sta di fianco allo stipite (sopra c'è l'insegna)
+      const C = CAT[d.c]; q.sp.material.map = this.icon(d.c, d.k); q.pl.material.color.set(C.col);    // l'icona (marks) non si allarga con la porta; sta di fianco allo stipite (sopra c'è l'insegna)
     });
   }
   // icona della categoria (disegnata da main.js come sulle mappe), una tela per categoria
@@ -113,16 +114,22 @@ export class Interior {
     if (this.o.icon) this.o.icon(g, ic, 64, 64, 5);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return (this.icons[ic] = t);
   }
-  // il vetro segue l'ora (la sera è acceso: la luce sul marciapiede la mette main.js cityLights); icona e macchia solo a piedi e vicino
-  marks(can) {
+  // il vetro segue l'ora (la sera è acceso: la luce sul marciapiede la mette main.js cityLights). Icona e macchia: a piedi
+  // da vicino; alla guida (gt47) l'icona è grande e alta sopra il marciapiede, si vede da DRIVE m, così chi passa in auto
+  // sa che lì si entra
+  marks(can, drive, px, pz) {
     const n = DN.lamps, lv = DN.level;
     DGLASS.color.setRGB(0.025 + 0.05 * lv, 0.035 + 0.07 * lv, 0.045 + 0.09 * lv).lerp(_warm, n * 0.85);
-    const h = this.hero, pulse = 0.75 + 0.25 * Math.sin(this.ph * 3.2);
+    const h = this.hero, pulse = 0.75 + 0.25 * Math.sin(this.ph * 3.2), car = drive && !can;
     for (const q of this.pool) {
-      if (!q.d) continue;
-      const dd = Math.hypot(h.x - q.d.x, h.z - q.d.z), k = can && q.d !== this.lock ? clamp((MARK - dd) / 3, 0, 1) : 0;
-      q.sp.visible = q.pl.visible = k > 0.01;
-      if (k > 0.01) { q.sp.material.opacity = k; q.sp.position.y = ICONY + Math.sin(this.ph * 2.2) * 0.06; q.pl.material.opacity = k * pulse * 0.8; }
+      const d = q.d; if (!d) continue;
+      const dd = car ? Math.hypot(px - d.x, pz - d.z) : Math.hypot(h.x - d.x, h.z - d.z);
+      const k = d === this.lock ? 0 : can ? clamp((MARK - dd) / 3, 0, 1) : car ? clamp((DRIVE - dd) / 10, 0, 1) : 0;
+      q.sp.visible = q.pl.visible = k > 0.01; if (k <= 0.01) continue;
+      const m = car ? clamp(1.4 + dd / 14, 1.4, 4) : 1, sw = 1.3 / d.w;   // in auto cresce con la distanza: da lontano si legge ancora   // il gruppo è allargato con la porta: l'icona no
+      q.sp.scale.set(0.62 * m * sw, 0.62 * m, 1); q.sp.position.x = (d.w / 2 + 0.5 * m) * sw;
+      q.sp.material.opacity = k; q.sp.position.y = ICONY + (car ? 0.3 * m : 0) + Math.sin(this.ph * 2.2) * 0.06 * m;
+      q.pl.material.opacity = k * pulse * (car ? 0.65 : 0.8);
     }
   }
   // si entra camminando contro la porta: vicino alla facciata, davanti alla porta, e andando verso dentro

@@ -9,8 +9,8 @@
 // la camera passa in terza persona e si porta di tre quarti dietro alla portiera. Muoversi annulla l'avvicinamento, non la clip.
 // Le portiere sono quelle vere dei danni (js/damage.js, door): si aprono, vanno per inerzia, sbattono e rimbalzano un poco.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt46';
-import { seatOf, seatedPose, ridePose } from './occupants.js?v=gt46';
+import { VEHICLES } from './vehicles.js?v=gt47';
+import { seatOf, seatedPose, ridePose } from './occupants.js?v=gt47';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -47,7 +47,7 @@ export class Board {
     if (this.on) return false;
     const F = this.frameOf(t); if (!F) { done(t); return false; }
     const veh = this.vehOf(t), v = VEHICLES[veh];
-    this.t = t; this.done = done; this.veh = veh; this.v = v; this.out = false; this.ev = new Set(); this.time = 0; this.ped = null; this.D = null; this.goT = 0; this.best = 1e9; this.bestT = 0;
+    this.t = t; this.done = done; this.veh = veh; this.v = v; this.out = false; this.ev = new Set(); this.time = 0; this.ped = null; this.D = null; this.goT = 0; this.best = 1e9; this.bestT = 0; this.path = null; this.planT = -9; this.sideSwap = false;
     const hl = this.local(F, this.hero.x, this.hero.z);
     if (v.two) {
       const c = t.kind === 'traffic' ? t.c : null, busy = c && !c.fled && !c.dead && this.OCC.ok();
@@ -242,30 +242,89 @@ export class Board {
     if (t.kind === 'left') return !this.LEFT.includes(t.o) || t.o.wreck || t.o.M.dead || (t.o.M.dmg && t.o.M.dmg.fireT >= 0);
     const c = t.c; return c.dead || c.fly || c.burn || c.wreck || (c.two && c.fallen);
   }
-  // avvicinamento: cammina (girando attorno al veicolo se serve) fino al posto davanti alla portiera
+  // avvicinamento (gt47): di corsa (scatto da lontano, corsa, poi passo per fermarsi giusto) fino al posto davanti alla
+  // portiera. Se la linea dritta è ingombra (altre auto, muri, pali, il veicolo stesso) cerca un percorso su una griglia
+  // di 40 cm attorno (A*), lo accorcia dove si vede dritto e lo ricalcola se resta fermo. Non rinuncia: lo ferma solo
+  // chi gioca muovendosi (o se il veicolo non c'è più); se dal lato scelto non si arriva prova l'altro
   approach(dt, F) {
-    const h = this.hero, [hx, hz] = this.local(F, h.x, h.z), [gx, gz] = this.go, v = this.v;
-    const d = Math.hypot(gx - hx, gz - hz);
+    const h = this.hero, [hx, hz] = this.local(F, h.x, h.z), [gx, gz] = this.go;
+    const d = Math.hypot(gx - hx, gz - hz), G = this.toW(F, gx, 0, gz, _b);
     this.goT += dt; if (d < this.best - 0.05) { this.best = d; this.bestT = this.goT; }
-    if (d < 0.14 || ((this.goT - this.bestT > 1.0 || this.goT > 8) && d < 1.0)) { this.begin(F); return this.foot(0, false); }
-    if (this.goT - this.bestT > 1.6 || this.goT > 9) { this.abort(); return false; }
-    // dritto se la linea non taglia il veicolo; altrimenti verso l'angolo giusto
-    const hw = v.W / 2 + (v.two ? 0.15 : 0.32), hlen = v.L / 2 + 0.32;
-    let tx = gx, tz = gz;
-    if (cuts(hx, hz, gx, gz, hw, hlen)) {
-      const cw = v.W / 2 + 0.75, cl = v.L / 2 + 0.75; let best = null, bd = 1e9;
-      for (const cx of [cw, -cw]) for (const cz of [cl, -cl]) {
-        if (cuts(hx, hz, cx, cz, hw, hlen)) continue;
-        const L = Math.hypot(cx - hx, cz - hz) + Math.hypot(gx - cx, gz - cz) + (cuts(cx, cz, gx, gz, hw, hlen) ? 6 : 0);
-        if (L < bd) { bd = L; best = [cx, cz]; }
+    if (d < 0.14 || (this.goT - this.bestT > 0.8 && d < 0.9)) { this.begin(F); return this.foot(0, false); }
+    if (this.goT > 40) { this.abort(); return false; }   // rete di sicurezza: in pratica non succede
+    const stuck = this.goT - this.bestT > 0.7 && this.goT - (this.planT ?? -9) > 0.7;
+    if (!this.path || stuck || (this.path.length && Math.hypot(this.path[this.path.length - 1][0] - G.x, this.path[this.path.length - 1][1] - G.z) > 0.5)) {
+      this.planT = this.goT;
+      this.path = this.clear(h.x, h.z, G.x, G.z) && !stuck ? [] : this.plan(h.x, h.z, G.x, G.z);
+      if (!this.path) {   // da qui non si arriva: l'altro lato, se c'è posto
+        const o = this.otherSide(F); this.path = o ? null : []; if (o) return false;
       }
-      if (best) { tx = best[0]; tz = best[1]; }
+      this.bestT = this.goT;
     }
-    const W = this.toW(F, tx, 0, tz, _a), dx = W.x - h.x, dz = W.z - h.z, dl = Math.hypot(dx, dz) || 1;
-    const m = d > 3.5 ? 1 : d > 1.2 ? 0.58 : clamp(0.2 + d * 0.35, 0.22, 0.58);
-    this.inp = { mx: dx / dl * m, mz: dz / dl * m, sprint: false, walk: false, jump: false };
+    // il prossimo punto: salta quelli già raggiunti e quelli che si vedono dritti
+    const P = this.path; while (P.length && (Math.hypot(P[0][0] - h.x, P[0][1] - h.z) < 0.45 || (P.length > 1 && this.clear(h.x, h.z, P[1][0], P[1][1])))) P.shift();
+    const tx = P.length ? P[0][0] : G.x, tz = P.length ? P[0][1] : G.z, dx = tx - h.x, dz = tz - h.z, dl = Math.hypot(dx, dz) || 1;
+    let rest = P.length ? dl : 0; for (let i = 1; i < P.length; i++) rest += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (P.length) rest += Math.hypot(G.x - P[P.length - 1][0], G.z - P[P.length - 1][1]); else rest = d;
+    const m = rest > 0.9 ? 1 : clamp(0.25 + rest * 0.4, 0.25, 0.6);
+    this.inp = { mx: dx / dl * m, mz: dz / dl * m, sprint: rest > 3, walk: false, jump: false };
     if (this.k === 'punch' && this.rider && !this.rider.gone) this.rider.clip = this.riderLook(0);
     return false;
+  }
+  // un punto dove il corpo sta (niente muri, auto, pali) e senza gradini alti rispetto a y
+  freeAt(x, z, y) {
+    const [px, pz] = this.hero.pushOut(x, z); if (Math.hypot(px - x, pz - z) > 0.12) return NaN;
+    const g = this.world.surfaceAt(x, z, y + 0.6); return Math.abs(g - y) < 0.6 ? g : NaN;
+  }
+  // la linea dritta è percorribile? (a passi di 30 cm; l'ultimo tratto, sul posto della portiera, si accetta sempre)
+  clear(ax, az, bx, bz) {
+    const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.3); let y = this.hero.y;
+    for (let i = 1; i < n; i++) { const t = i / n; if (L * (1 - t) < 0.35) break; const g = this.freeAt(ax + (bx - ax) * t, az + (bz - az) * t, y); if (Number.isNaN(g)) return false; y = g; }
+    return true;
+  }
+  // A* su una griglia di 40 cm attorno a partenza e arrivo (prima stretta, poi più larga): punti nel mondo, o null
+  plan(sx, sz, gx, gz) {
+    for (const M of [5, 11]) {
+      const C = 0.4, x0 = Math.min(sx, gx) - M, z0 = Math.min(sz, gz) - M, nx = Math.ceil((Math.abs(sx - gx) + 2 * M) / C), nz = Math.ceil((Math.abs(sz - gz) + 2 * M) / C);
+      if (nx * nz > 20000) return null;
+      const N = nx * nz, st = new Int8Array(N), Y = new Float32Array(N), gs = new Float32Array(N).fill(1e9), par = new Int32Array(N).fill(-1), done = new Uint8Array(N);
+      const id = (x, z) => clamp(Math.floor((z - z0) / C), 0, nz - 1) * nx + clamp(Math.floor((x - x0) / C), 0, nx - 1);
+      const cx = (i) => x0 + (i % nx + 0.5) * C, cz = (i) => z0 + (Math.floor(i / nx) + 0.5) * C;
+      const s0 = id(sx, sz), g0 = id(gx, gz); st[s0] = 1; Y[s0] = this.hero.y; st[g0] = 1; Y[g0] = this.world.surfaceAt(gx, gz, this.hero.y + 0.6);
+      const ok = (i, from) => {   // libero e raggiungibile da 'from' (gradino basso)
+        if (!st[i]) { const g = this.freeAt(cx(i), cz(i), Y[from]); st[i] = Number.isNaN(g) ? 2 : 1; Y[i] = Number.isNaN(g) ? 0 : g; }
+        return st[i] === 1 && Math.abs(Y[i] - Y[from]) < 0.6;
+      };
+      const hh = (i) => { const ax = Math.abs(cx(i) - gx), az = Math.abs(cz(i) - gz); return Math.max(ax, az) + 0.414 * Math.min(ax, az); };
+      const heap = [[hh(s0), s0]]; gs[s0] = 0; let found = false, it = 0;
+      const push = (e) => { heap.push(e); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= e[0]) break; heap[k] = heap[p]; k = p; } heap[k] = e; };
+      const pop = () => { const top = heap[0], e = heap.pop(); if (heap.length) { let k = 0; for (;;) { let c = 2 * k + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= e[0]) break; heap[k] = heap[c]; k = c; } heap[k] = e; } return top; };
+      while (heap.length && it++ < 6000) {
+        const [, i] = pop(); if (done[i]) continue; done[i] = 1;
+        if (i === g0) { found = true; break; }
+        const ix = i % nx, iz = Math.floor(i / nx);
+        for (let ddz = -1; ddz <= 1; ddz++) for (let ddx = -1; ddx <= 1; ddx++) {
+          if (!ddx && !ddz) continue; const jx = ix + ddx, jz = iz + ddz; if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+          const j = jz * nx + jx; if (done[j] || !ok(j, i)) continue;
+          if (ddx && ddz && (!ok(iz * nx + jx, i) || !ok(jz * nx + ix, i))) continue;   // niente spigoli tagliati
+          const ng = gs[i] + C * (ddx && ddz ? 1.414 : 1); if (ng < gs[j]) { gs[j] = ng; par[j] = i; push([ng + hh(j), j]); }
+        }
+      }
+      if (!found) continue;
+      const out = []; for (let i = par[g0]; i >= 0 && i !== s0; i = par[i]) out.unshift([cx(i), cz(i)]);
+      out.push([gx, gz]);
+      return out;
+    }
+    return null;
+  }
+  // l'altro lato del veicolo, se il suo posto davanti alla portiera è libero: rifà la clip da lì
+  otherSide(F) {
+    if (this.k === 'bus' || this.sideSwap) return false;
+    const v = this.v, s = -this.s, S = v.two ? null : this.seat();
+    const at = v.two ? [s * (v.W / 2 + 0.34), this.seat().z + 0.1] : [s * (S.W + 0.4), S.zb + 0.25];
+    if (!this.pickSide(F, [s], () => at)) return false;
+    this.s = s; this.sideSwap = true; this.path = null;
+    if (this.D) { const M = this.modelOf(this.t); this.D = M ? this.door(M, s > 0 ? 2 : 3) : null; }
+    this.build(); return true;
   }
   begin(F) {
     this.ph = 'clip'; this.inp = null; this.time = 0; this.camPick(F, this.hero); this.hero.clip = this.clipFn; this.hero.speed = 0; this.ARM.idle();
