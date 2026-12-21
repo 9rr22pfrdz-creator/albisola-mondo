@@ -136,6 +136,13 @@ export class FX {
     for (let k = 0; k < n; k++) this.smokeP.add({ x, y, z, vx: nx * (0.6 + Math.random()) + rnd(0.5), vy: 0.3 + Math.random() * 0.6, vz: nz * (0.6 + Math.random()) + rnd(0.5), s0: 0.08, s1: 0.45 + Math.random() * 0.3, life: 0.5 + Math.random() * 0.5,
       r: 0.5, g: 0.47, b: 0.42, a: 0.55, drag: 2.5, rise: 0.2, rot: Math.random() * 6.28, spin: rnd(1), lit: true });
   }
+  // vetro in pezzi: una manciata di schegge chiare che cadono e un velo di polvere. k quanto è grande il vetro (0..1)
+  shards(x, y, z, dx = 0, dz = 0, k = 0.5) {
+    const w = 0.12 + 0.3 * k;
+    for (let i = 0; i < 8 + 16 * k; i++) { const c = 0.62 + Math.random() * 0.38; this.smokeP.add({ x: x + rnd(w), y: y + rnd(w * 0.7), z: z + rnd(w), vx: dx * (0.4 + Math.random() * 1.6) + rnd(1.1), vy: rnd(1) + 0.5, vz: dz * (0.4 + Math.random() * 1.6) + rnd(1.1),
+      s0: 0.02 + Math.random() * 0.035, s1: 0.015, life: 0.5 + Math.random() * 0.4, r: 0.8 * c, g: 0.92 * c, b: 0.95 * c, a: 0.9, rise: -9, drag: 0.3, rot: Math.random() * 6.28, spin: rnd(12), lit: true, fade: 3 }); }
+    this.smokeP.add({ x, y, z, vx: dx * 0.4, vy: 0.1, vz: dz * 0.4, s0: 0.15, s1: 0.6, life: 0.35, r: 0.8, g: 0.86, b: 0.88, a: 0.25, drag: 2, rot: Math.random() * 6.28, lit: true });
+  }
   blood(x, y, z, dx = 0, dz = 0) {
     for (let k = 0; k < 3; k++) this.smokeP.add({ x, y, z, vx: dx * (0.8 + Math.random()) + rnd(0.4), vy: rnd(0.5), vz: dz * (0.8 + Math.random()) + rnd(0.4), s0: 0.06, s1: 0.22 + Math.random() * 0.12, life: 0.35 + Math.random() * 0.2,
       r: 0.16, g: 0.01, b: 0.01, a: 0.8, drag: 4, rise: -3, rot: Math.random() * 6.28, spin: 0, lit: true, fade: 2 });

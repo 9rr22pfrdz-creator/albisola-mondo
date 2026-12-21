@@ -167,11 +167,11 @@ export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
     for (let i = 0; i < pos.length; i += 9) {
       const q = pm ? pm[i / 3] : 1; if (q > 7) continue;
       const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], ux = pos[i + 3] - ax, uy = pos[i + 4] - ay, uz = pos[i + 5] - az, wx = pos[i + 6] - ax, wy = pos[i + 7] - ay, wz = pos[i + 8] - az;
-      const px = ey * wz - ez * wy, py = ez * wx - ex * wz, pz = ex * wy - ey * wx, det = ux * px + uy * py + uz * pz; if (det < 1e-9) continue;   // di spalle o degenere
+      const px = ey * wz - ez * wy, py = ez * wx - ex * wz, pz = ex * wy - ey * wx, det = ux * px + uy * py + uz * pz; if (Math.abs(det) < 1e-9) continue;
       const tx = x0 - ax, ty = y0 - ay, tz = z0 - az, a = (tx * px + ty * py + tz * pz) / det; if (a < 0 || a > 1) continue;
       const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, b = (ex * qx + ey * qy + ez * qz) / det; if (b < 0 || a + b > 1) continue;
       const t = (wx * qx + wy * qy + wz * qz) / det; if (t < 0 || t > max) continue;
-      const g = isGlass(q); out.push({ t, glass: g, pane: g ? paneOf(q, ax + (ux + wx) / 3 + X0, az + (uz + wz) / 3 + Z0) : null });
+      const g = isGlass(q); out.push({ t, glass: g, back: det < 0, pane: g ? paneOf(q, ax + (ux + wx) / 3 + X0, az + (uz + wz) / 3 + Z0) : null });
     }
   };
   if (D && D.ready) {

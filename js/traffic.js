@@ -806,6 +806,7 @@ export class Traffic {
     if (hard) a = Math.min(a, -7.5);
     if (noBrake) a = Math.max(a, 0.6);
     if (c.stun > 0) { c.stun -= dt; a = -6; }
+    if (c.dying && (!who || gap > 6)) a = -2.6;   // nessuno più ai pedali: si spegne piano
     a = clamp(a, -8.5, Am);
     c.v = Math.max(0, c.v + a * dt);
     if (a < -0.7 || c.v < 0.15) { c.brk = 1; c.bt = 0.25; } else if ((c.bt -= dt) <= 0) c.brk = 0;
@@ -818,8 +819,9 @@ export class Traffic {
     // (per accostare si usa anche il bordo; per schivare, in emergenza, si sale un poco sul marciapiede)
     let latT = c.ovLat || (c.bici ? Math.max(0, rightMax - 0.3) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }   // le bici tengono la destra
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
+    if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
     c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
-    const rate = c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.45, c.v * 0.5) : Math.max(0.1, c.v * 0.25), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
+    const rate = c.dying ? c.v * 0.13 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.45, c.v * 0.5) : Math.max(0.1, c.v * 0.25), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
     c.lat += dl; c.latV += (dl / dt - c.latV) * Math.min(1, dt * 6);
 
     // --- avanti lungo il percorso

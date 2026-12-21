@@ -573,7 +573,7 @@ export class Board {
     if (this.cam0 === 3) { this.ST.fcam = 3; this.ST.fpitch = 0; this.HERO.visible = false; }
     // l'autista non ancora tirato fuori resta dov'era (via il pedone); quello a metà cade
     const p = this.ped; this.ped = null;
-    if (p && !p.gone && p.held) { if (this.time < this.tl.drag[0] + 0.1) this.crowd.remove(p); else { p.held = null; p.clip = null; this.crowd.knock(p, 0, 0, 0.5, 0, 1, 'player', 'melee'); this.t.c.fled = this.t.c.drvOut = true; } }
+    if (p && !p.gone && p.held) { if (this.time < this.tl.drag[0] + 0.1) { if (!(this.OCC.cabs && this.OCC.cabs.back(this.t.c, p))) this.crowd.remove(p); } else { p.held = null; p.clip = null; this.crowd.knock(p, 0, 0, 0.5, 0, 1, 'player', 'melee'); this.t.c.fled = this.t.c.drvOut = true; } }
     if (this.k === 'punch' && this.rider && !this.rider.gone && this.rider.held) this.rider.clip = this.riderLook(0);
     this.release(false);
     for (const d of this.doors) if (d.hand) this.free(d, d.ang > 0.05 ? -1.6 : 0);
