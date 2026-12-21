@@ -7,28 +7,48 @@
 //   'load'   nero pieno: stanza costruita, eroe dentro (almeno MINBLACK)       'in'  il nero si alza
 //   'inside' dentro                      'exit'  nero che scende; poi si smonta tutto e l'eroe è sul marciapiede
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt52';
-import { DOORH } from './garages.js?v=gt52';
-import { Geo } from './workshop.js?v=gt52';
-import { rng } from './rooms.js?v=gt52';
-import { buildArmi } from './gunshop.js?v=gt52';
-import { buildFood } from './bars.js?v=gt52';
-import { buildAuto } from './dealer.js?v=gt52';
-import { buildModa } from './clothes.js?v=gt52';
-import { buildCura } from './salon.js?v=gt52';
+import { DN } from './daynight.js?v=gt53';
+import { DOORH } from './garages.js?v=gt53';
+import { Geo } from './workshop.js?v=gt53';
+import { rng } from './rooms.js?v=gt53';
+import { buildArmi } from './gunshop.js?v=gt53';
+import { buildFood } from './bars.js?v=gt53';
+import { buildAuto } from './dealer.js?v=gt53';
+import { buildModa } from './clothes.js?v=gt53';
+import { buildCura } from './salon.js?v=gt53';
+import { buildCasa } from './home.js?v=gt53';
 
 // i costruttori per categoria: aggiungere una categoria = un costruttore qui e un menu in js/menus.js
 // (js/rooms.js buildBasic è la stanza semplice per chi non ce l'ha ancora)
-export const ROOMS = { armi: buildArmi, bar: buildFood, cibo: buildFood, auto: buildAuto, moda: buildModa, cura: buildCura };
+export const ROOMS = { armi: buildArmi, bar: buildFood, cibo: buildFood, auto: buildAuto, moda: buildModa, cura: buildCura, casa: buildCasa };
 // icona (main.js poiIcon) e colore del segno per categoria; k: icona diversa per qualche tipo (kind OSM) della categoria
-export const CAT = { armi: { icon: 'armeria', col: '#ff4438' }, bar: { icon: 'bar', col: '#ffc93c' }, cibo: { icon: 'cibo', col: '#ff8a3d' }, moda: { icon: 'moda', col: '#d36bff' }, cura: { icon: 'cura', col: '#ff7ac8' }, auto: { icon: 'conc', k: { motorcycle: 'concm' }, col: '#3cc8c0' } };
+export const CAT = { armi: { icon: 'armeria', col: '#ff4438' }, bar: { icon: 'bar', col: '#ffc93c' }, cibo: { icon: 'cibo', col: '#ff8a3d' }, moda: { icon: 'moda', col: '#d36bff' }, cura: { icon: 'cura', col: '#ff7ac8' }, auto: { icon: 'conc', k: { motorcycle: 'concm' }, col: '#3cc8c0' },
+  casa: { icon: 'vendesi', k: { mia: 'casa' }, col: '#5ad07a' } };   // case (gt53, js/home.js): d.k 'mia' quando è tua (main.js)
 const ICONY = DOORH - 0.35, FADE = 0.36, MINBLACK = 0.4, NEAR = 60, MARK = 10, DRIVE = 48, REARM = 2.5;   // DRIVE: in auto l'icona si vede da qui   // NEAR: porte disegnate attorno al giocatore (a piedi o in auto)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---- pezzi condivisi delle porte fuori
 const FRAME = new THREE.MeshLambertMaterial({ vertexColors: true });
 const DGLASS = new THREE.MeshBasicMaterial({ color: '#22303a' });              // vetro: di giorno scuro col riflesso del cielo, la sera acceso
-let DOORGEO = null, GLASSGEO = null, POOLTEX = null;
+let DOORGEO = null, GLASSGEO = null, POOLTEX = null, GATEGEO = null, SIGNM = null;
+// portone delle case (gt53): due ante di legno a riquadri, cornice di pietra, pomolo d'ottone, pulsantiera dei campanelli;
+// il cartello «VENDESI» sta accanto finché la casa non è tua
+function gateGeo() {
+  if (GATEGEO) return;
+  const B = new Geo(), w = 0.65, H = DOORH, W0 = '#5a3a22', W1 = '#6e4a2c', ST = '#cfc6b4';
+  B.box(-w - 0.2, -w, 0, H + 0.2, -0.1, 0, ST); B.box(w, w + 0.2, 0, H + 0.2, -0.1, 0, ST); B.box(-w - 0.2, w + 0.2, H, H + 0.22, -0.12, 0, ST);
+  B.box(-w, w, 0, H, -0.05, 0, W0, '-y'); B.box(-0.012, 0.012, 0, H, -0.065, -0.05, '#3a2414');
+  for (const s of [-1, 1]) for (const [y0, y1] of [[0.18, 1.0], [1.15, H - 0.15]]) { const x0 = s < 0 ? -w + 0.1 : 0.1, x1 = s < 0 ? -0.1 : w - 0.1; B.box(x0, x1, y0, y1, -0.075, -0.05, W1); }
+  B.box(-0.09, -0.04, 1.02, 1.07, -0.12, -0.05, '#c9a84a'); B.box(0.04, 0.09, 1.02, 1.07, -0.12, -0.05, '#c9a84a');
+  B.box(-w, w, 0, 0.03, -0.35, -0.05, '#9c958a', '-y');   // gradino
+  const px = w + 0.42; B.box(px - 0.1, px + 0.1, 1.1, 1.5, -0.03, 0, '#b8a878'); for (let i = 0; i < 6; i++) B.box(px - 0.025, px + 0.025, 1.17 + i * 0.05, 1.2 + i * 0.05, -0.045, -0.03, '#3a3a3a');
+  GATEGEO = B.mesh(FRAME).geometry;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const g = c.getContext('2d');
+  g.fillStyle = '#c8261e'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#fff'; g.fillRect(10, 10, 236, 140); g.fillStyle = '#c8261e';
+  g.font = '900 54px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('VENDESI', 128, 66);
+  g.font = '700 24px system-ui,sans-serif'; g.fillStyle = '#333'; g.fillText('chiedi all\'agente', 128, 116);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; SIGNM = new THREE.MeshLambertMaterial({ map: t });
+}
 function doorGeo() {   // larghezza 1.3 (si scala per le altre): stipiti, traversa, zoccolo, maniglione; tutto fuori dalla facciata (z < 0)
   if (DOORGEO) return;
   const B = new Geo(), w = 0.65, F = '#33363a', z0 = -0.06, z1 = 0;
@@ -61,12 +81,13 @@ export class Interior {
     this.st = ''; this.t = 0; this.def = null; this.scene = null; this.W = null; this.lamps = []; this.npc = []; this.spots = null; this.size = null;
     this.shut = false; this.lock = null; this.menuArm = true; this.talkT = 0; this.camSnap = false; this.cam = { p: new THREE.Vector3(), l: new THREE.Vector3() }; this.shot = null;
     this.near = []; this.nearT = 0; this.pool = []; this.icons = {}; this.ph = 0;
+    this.napT = 0; this.napF = null; this.vk = -1; this.vf = 6;   // sonno (nap) e vista dalle finestre (case: vk la luce, vf la faccia da ridisegnare)
     this.hold = 0;   // comandi fermi ancora per un po' (una stanza che anima l'eroe, per esempio chi si alza da una poltrona)
     this.fade = document.getElementById('ifade'); this.fadeN = document.getElementById('ifadeN');
     this.group = new THREE.Group(); this.group.name = 'porte'; this.S.add(this.group);
   }
   get shown() { return this.st === 'load' || this.st === 'in' || this.st === 'inside' || this.st === 'exit'; }   // si disegna la stanza
-  get busy() { return (!!this.st && this.st !== 'inside') || this.hold > 0; }   // stacco in corso (o la stanza tiene fermo l'eroe): niente comandi
+  get busy() { return (!!this.st && this.st !== 'inside') || this.hold > 0 || this.napT > 0; }   // stacco in corso (o la stanza tiene fermo l'eroe): niente comandi
   // dove "sta" l'eroe per il resto del gioco mentre è dentro: il marciapiede davanti alla porta, girato verso la strada
   get pos() { const d = this.def; return d ? [d.x, d.z, d.a + Math.PI] : null; }
 
@@ -79,8 +100,16 @@ export class Interior {
     else if (this.st === 'load') { if (this.t >= MINBLACK) { this.st = 'in'; this.t = 0; this.fade.classList.remove('on'); } }
     else if (this.st === 'in') { if (this.t >= FADE) { this.st = 'inside'; this.t = 0; } }
     else if (this.st === 'exit') { if (this.t >= FADE) { this.unload(); this.fade.classList.remove('on'); return; } }
+    if (this.napT > 0) {   // a letto: nero, a metà passa il tempo (napF), poi ci si sveglia
+      this.napT -= dt; if (this.napF && this.napT < 1.1) { const f = this.napF; this.napF = null; f(); }
+      if (this.napT <= 0) { this.napT = 0; this.fade.classList.remove('on', 'nap'); }
+    }
     if (this.shown) this.room(dt);
   }
+  // dormire (case): nero col testo t, f a metà (l'ora cambia, la partita si salva)
+  nap(t, f) { if (this.st !== 'inside') return; this.napT = 2.4; this.napF = () => { f(); this.viewAll(); }; this.fadeN.textContent = t; this.fade.classList.add('on', 'nap'); }
+  // la vista dalle finestre: tutto il panorama subito (nel nero), o una faccia per fotogramma quando la luce cambia
+  viewAll() { if (this.B && this.B.windows && this.o.windowView) { this.scene.background = this.o.windowView(this.def, -1); this.vf = 6; this.vk = viewKey(); } }
 
   // ---- fuori: porte entro NEAR m (nei riquadri caricati), coi pezzi del pool
   doorsNear(dt, px, pz) {
@@ -97,12 +126,14 @@ export class Interior {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); sp.scale.set(0.62, 0.62, 1); sp.position.set(0, ICONY, -0.5);
       const pm = new THREE.MeshBasicMaterial({ map: POOLTEX, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), pm); pl.position.set(0, 0.04, -1.0); pl.renderOrder = 3;
-      g.add(fr, gl, sp, pl); this.group.add(g); this.pool.push({ g, sp, pl, d: null });
+      gateGeo(); const po = new THREE.Mesh(GATEGEO, FRAME), sg = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.39).rotateY(Math.PI), SIGNM); sg.position.set(-1.25, 1.7, -0.03);
+      g.add(fr, gl, sp, pl, po, sg); this.group.add(g); this.pool.push({ g, sp, pl, fr, gl, po, sg, d: null });
     }
     this.pool.forEach((q, i) => {
       const d = this.near[i]; q.d = d || null; q.g.visible = !!d; if (!d) return;
       const s = Math.sin(d.a), c = Math.cos(d.a); q.g.position.set(d.x + s * 1.5, d.y, d.z + c * 1.5); q.g.rotation.y = d.a; q.g.scale.set(d.w / 1.3, 1, 1);
-      const C = CAT[d.c]; q.sp.material.map = this.icon(d.c, d.k); q.pl.material.color.set(C.col);    // l'icona (marks) non si allarga con la porta; sta di fianco allo stipite (sopra c'è l'insegna)
+      const C = CAT[d.c], home = d.c === 'casa'; q.sp.material.map = this.icon(d.c, d.k); q.pl.material.color.set(C.col);
+      q.fr.visible = q.gl.visible = !home; q.po.visible = home; q.sg.visible = home && !d.own;    // l'icona (marks) non si allarga con la porta; sta di fianco allo stipite (sopra c'è l'insegna)
     });
   }
   // icona della categoria (disegnata da main.js come sulle mappe), una tela per categoria
@@ -163,6 +194,7 @@ export class Interior {
     this.menuArm = true; this.camSnap = true; this.talkT = 0; this.shot = null;
     const h = this.hero; S.add(this.HERO); h.w = this.W; h.place(B.door.x, 0.95, 0); h.boxes = [];
     this.o.swap(true);
+    if (B.windows) this.viewAll();   // case: dalle finestre il mondo vero, disegnato dal piano giusto (main.js windowView)
     this.o.renderer.compile(S, this.o.camera);
     this.st = 'load'; this.t = 0;
   }
@@ -175,7 +207,7 @@ export class Interior {
     const skip = new Set(); for (const p of this.npc.concat(this.B.keep || [])) p.group.traverse((m) => skip.add(m));   // keep: altri modelli coi pezzi condivisi (manichini)
     this.scene.traverse((m) => { if (m.isMesh && !skip.has(m) && m.geometry && !m.userData.keep) m.geometry.dispose(); });   // keep: geometria condivisa (i veicoli esposti)
     this.ring.material.dispose(); for (const p of this.npc) p.dispose(); for (const q of this.B.own) q.dispose();
-    Object.assign(this, { st: '', t: 0, def: null, scene: null, B: null, ring: null, W: null, lamps: [], npc: [], spots: null, size: null, shot: null, hold: 0 });
+    Object.assign(this, { st: '', t: 0, def: null, scene: null, B: null, ring: null, W: null, lamps: [], npc: [], spots: null, size: null, shot: null, hold: 0, napT: 0, napF: null }); this.fade.classList.remove('nap');
     this.nearT = 0;
   }
   // esce subito, senza stacco (morte, teletrasporto, richiamo, reset); col nero che scendeva fuori, annulla
@@ -191,6 +223,10 @@ export class Interior {
   room(dt) {
     const h = this.hero, B = this.B; this.talkT -= dt;
     if (B.ext) B.ext.update();
+    if (B.windows && this.o.windowView && this.st === 'inside') {   // la luce di fuori è cambiata (alba, tramonto): si ridisegna una faccia alla volta
+      const k = viewKey(); if (k !== this.vk && this.vf >= 6) { this.vk = k; this.vf = 0; }
+      if (this.vf < 6) this.o.windowView(this.def, this.vf++);
+    }
     for (const p of this.npc) if (!p.dead) p.update(dt, h, p.staff && this.talkT > 0);   // chi è a terra resta com'è (js/heist.js)
     if (B.update) B.update(dt, this);   // quello che si muove da sé nella stanza (la pedana dei concessionari, il parrucchiere)
     for (const l of this.lamps) if (l.fl) { l.I0 ??= l.I; l.I = l.I0 * (0.82 + 0.1 * Math.sin(this.ph * 7.3 + l.fl) + 0.08 * Math.sin(this.ph * 17.9)); }   // fuoco: la luce trema
@@ -304,3 +340,4 @@ export class Interior {
   pose(HM, HERO, dt) { if (this.shown && this.B && this.B.pose) this.B.pose(HM, HERO, dt, this); }
 }
 const _warm = new THREE.Color('#ffcf8a');
+const viewKey = () => Math.round(DN.level * 10) + Math.round(DN.lamps * 5) * 16;

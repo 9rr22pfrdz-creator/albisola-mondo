@@ -247,6 +247,7 @@ body.inside.svc #help{display:block}   /* nei negozi il suggerimento del menu si
 #ifade b{font-size:20px;font-style:italic;font-weight:700;opacity:.75}
 #ifade span{font-size:26px;font-weight:800;font-style:italic;color:#f2c230}
 #ifade span:empty{display:none}
+#ifade.nap b{display:none}
 #svX{margin-left:auto;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:50%;width:30px;height:30px;font-size:15px;line-height:30px;padding:0;flex:none}
 .svHead span{margin-left:auto}
 .svHead span+#svX{margin-left:6px}

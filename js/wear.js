@@ -5,7 +5,7 @@
 // Le mesh nascono quando servono la prima volta (geometrie in cache, condivise), poi setLook le mostra, nasconde e ricolora;
 // warm le prepara prima, nei momenti liberi (i menu dei negozi), e bend piega i capelli lunghi quando la testa va all'indietro.
 import * as THREE from 'three';
-import { normLook } from './look.js?v=gt52';
+import { normLook } from './look.js?v=gt53';
 
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PI = Math.PI;

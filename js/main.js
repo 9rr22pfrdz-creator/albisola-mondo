@@ -1,47 +1,48 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt52';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt52';
-import { CarAudio } from './audio.js?v=gt52';
-import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt52';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt52';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt52';
-import { Traffic } from './traffic.js?v=gt52';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt52';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt52';
-import { FX } from './fx.js?v=gt52';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt52';
-import { Walker, makeHero } from './foot.js?v=gt52';
-import { normLook } from './look.js?v=gt52';
-import { Crowd } from './peds.js?v=gt52';
-import { Board } from './board.js?v=gt52';
-import { Occupants, seatOf } from './occupants.js?v=gt52';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt52';
-import { Pickups } from './pickups.js?v=gt52';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt52';
-import { Explosives } from './explosives.js?v=gt52';
-import { loadSignFonts } from './signs.js?v=gt52';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt52';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt52';
-import { garLocal, WT as GWT } from './garages.js?v=gt52';
-import { Interior } from './interior.js?v=gt52';
-import { Heist } from './heist.js?v=gt52';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt52';
-import { ShopMenu } from './shopmenu.js?v=gt52';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt52';
-import { dealDesk, dealerCard } from './dealer.js?v=gt52';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt52';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt52';
-import { MapView } from './mapview.js?v=gt52';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt52';
-import { NavFX } from './navfx.js?v=gt52';
-import { Rescue } from './rescue.js?v=gt52';
-import { Activities } from './activities.js?v=gt52';
-import { Stunts } from './stunts.js?v=gt52';
-import { Ceramics } from './ceramics.js?v=gt52';
-import { keepPrograms } from './progs.js?v=gt52';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt53';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt53';
+import { CarAudio } from './audio.js?v=gt53';
+import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt53';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt53';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt53';
+import { Traffic } from './traffic.js?v=gt53';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt53';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt53';
+import { FX } from './fx.js?v=gt53';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt53';
+import { Walker, makeHero } from './foot.js?v=gt53';
+import { normLook } from './look.js?v=gt53';
+import { Crowd } from './peds.js?v=gt53';
+import { Board } from './board.js?v=gt53';
+import { Occupants, seatOf } from './occupants.js?v=gt53';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt53';
+import { Pickups } from './pickups.js?v=gt53';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt53';
+import { Explosives } from './explosives.js?v=gt53';
+import { loadSignFonts } from './signs.js?v=gt53';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt53';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt53';
+import { garLocal, WT as GWT } from './garages.js?v=gt53';
+import { Interior } from './interior.js?v=gt53';
+import { Heist } from './heist.js?v=gt53';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt53';
+import { ShopMenu } from './shopmenu.js?v=gt53';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt53';
+import { dealDesk, dealerCard } from './dealer.js?v=gt53';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt53';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt53';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt53';
+import { MapView } from './mapview.js?v=gt53';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt53';
+import { NavFX } from './navfx.js?v=gt53';
+import { Rescue } from './rescue.js?v=gt53';
+import { Activities } from './activities.js?v=gt53';
+import { Stunts } from './stunts.js?v=gt53';
+import { Ceramics } from './ceramics.js?v=gt53';
+import { keepPrograms } from './progs.js?v=gt53';
 
-const V = 'gt52';
+const V = 'gt53';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -68,6 +69,9 @@ const GARS = await fetch('data/garages.json?v=' + V).then(r => r.ok ? r.json() :
 const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // negozi con la porta (tools/negozi.mjs): bar, ristoranti, armerie… (categoria, nome, punto sul marciapiede); ci si entra a piedi
 const DOORS = await fetch('data/negozi.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+// case (tools/case.mjs, gt53): appartamenti in vendita e un rifugio per città; il portone si apre come le porte dei negozi
+const HOMES = await fetch('data/case.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+DOORS.push(...HOMES);
 // attività (tools/attivita.mjs): gare, rampe dei salti unici, ceramiche nascoste, il cortile del Ricettatore
 const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // mare (tools/barche.mjs): barche ormeggiate ai moli e gozzi sulle spiagge, l'idrovolante, le rotte al largo, i porti
@@ -218,6 +222,11 @@ if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina
 const hexStr = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
 if (!Number.isFinite(G.heroC)) G.heroC = 0x0b0c0f;
 if (!Array.isArray(G.garage)) G.garage = [];
+// le case tue (gt53): id → { spot: posto auto [x, z, direzione], car: il veicolo lasciato lì }; i rifugi sono tuoi dall'inizio
+if (!G.homes || typeof G.homes !== 'object') G.homes = {};
+for (const d of HOMES) if (d.free && !G.homes[d.id]) G.homes[d.id] = {};
+function homeMark() { for (const d of HOMES) { d.own = !!G.homes[d.id]; d.k = d.own ? 'mia' : 'vendita'; } }
+homeMark();
 G.look = normLook(G.look);   // aspetto dell'eroe (js/look.js): i salvataggi di prima prendono quello di sempre
 G.wardrobe = normWardrobe(G.wardrobe, G.look);   // i capi comprati nei negozi di vestiti (js/clothes.js), con quelli che si hanno addosso
 let HEROCAR = playerCar(hexStr(G.heroC), renderer); HEROCAR.color = G.heroC;
@@ -259,7 +268,7 @@ function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; n
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o);
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
-  while (LEFT.filter((q) => q.mine).length > 4) { const old = LEFT.find((q) => q.mine && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
+  while (LEFT.filter((q) => q.mine && !q.casa).length > 4) { const old = LEFT.find((q) => q.mine && !q.casa && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }   // quelli sul posto auto di casa non contano
 }
 const boxDist = (px, pz, x, z, yaw, L, W) => { const s = Math.sin(yaw), c = Math.cos(yaw), ex = px - x, ez = pz - z; return Math.hypot(Math.max(0, Math.abs(ex * c - ez * s) - W / 2), Math.max(0, Math.abs(ex * s + ez * c) - L / 2)); };
 // il veicolo su cui il personaggio può salire: il più vicino entro un passo e mezzo (la propria auto, una lasciata, una in sosta, una ferma nel traffico)
@@ -878,10 +887,11 @@ const EX = new Explosives(scene, world, ARM, FX3);           // granate, molotov
 // bancone (js/shopmenu.js, uno per tutti; cosa si vende in js/menus.js). Mentre si è dentro, fuori è tutto fermo (frame)
 const MENU = new ShopMenu({ money: () => fmtMoney(G.money), touch: isTouch });
 const SHOPC = { get G() { return G; }, hero, ARM, audio, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), get help() { return help; }, writeSave: () => writeSave(), talk: (t) => INT.talk(t), eat: (k, n) => eatFood(k, n),
-  touch: isTouch, wear: (L) => wearLook(L), preview: (L) => previewLook(L), turn: (a) => { ST.fyaw += a; }, tipArmi: () => TIP_ARMI() };   // vestiti: tieni, prova, gira la camera; aiuto delle armi
+  touch: isTouch, wear: (L) => wearLook(L), preview: (L) => previewLook(L), turn: (a) => { ST.fyaw += a; }, tipArmi: () => TIP_ARMI(),
+  hour: () => DN.hour, home: { own: (d) => !!G.homes[d.id], buy: (d) => homeBuy(d), sell: (d) => homeSell(d), sleep: (d) => homeSleep(d), save: () => { writeSave(); flash('Partita salvata'); } } };   // case (js/home.js)   // vestiti: tieni, prova, gira la camera; aiuto delle armi
 const INT = new Interior({ scene, camera, renderer, world, hero, HERO, doors: DOORS, icon: poiIcon,
   menu: (d, onClose) => { const m = MENUS[d.c](SHOPC, d), own = m.onClose; m.onClose = () => { if (own) own(); onClose(); }; MENU.show(m); if (m.tip) help.tip(m.tip[0], m.tip[1], m.tip[2], { first: true, ok: () => MENU.open && INT.def === d }); },   // il suggerimento del menu vale solo con quel menu aperto
-  menuOpen: () => MENU.open, menuClose: () => MENU.hide(), eating: () => EAT.t > 0, menuView: () => (MENU.d && MENU.d.view ? MENU.d.view() : null), swap: intSwap, snap: (a) => { ST.fyaw = a; ST.lookT = 0; } });
+  menuOpen: () => MENU.open, menuClose: () => MENU.hide(), eating: () => EAT.t > 0, menuView: () => (MENU.d && MENU.d.view ? MENU.d.view() : null), swap: intSwap, snap: (a) => { ST.fyaw = a; ST.lookT = 0; }, windowView: (d, f) => windowView(d, f) });
 // concessionari (js/dealer.js): la camera sul veicolo scelto, la stanza, lo sportello che consegna e ritira i veicoli
 SHOPC.frame = (f) => INT.frame(f); SHOPC.room = () => INT.B;
 SHOPC.deal = dealDesk({ get G() { return G; }, world, scene, car, traffic, LEFT, GAR_MAX, now: () => NOW, vehModel, leaveBehind, dropLeft, audio, get help() { return help; }, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), writeSave: () => writeSave(),
@@ -890,6 +900,113 @@ SHOPC.deal = dealDesk({ get G() { return G; }, world, scene, car, traffic, LEFT,
 const HEIST = new Heist({ IN: INT, hero, cash: (v) => { addMoney(v, 'raccolti'); audio.cash(); }, flash: (t) => flash(t),
   menuClose: () => { if (MENU.open) { INT.keep = true; MENU.hide(); } },
   robbed: () => { G.st.shops = (G.st.shops || 0) + 1; writeSave(); const d = INT.def; help.tip('rapinaNeg', 'Hai rapinato il negozio: raccogli le banconote. Finché non esci e non ti allontani dalla porta, qui non ti serve più nessuno.', 9, { first: true, ok: () => INT.shown && INT.def === d }); } });
+// ---------------- case (gt53, js/home.js): si comprano dall'agente, nella tua si dorme (il tempo passa, la partita si salva)
+function homeBuy(d) {
+  if (G.money < d.p || G.homes[d.id]) return;
+  addMoney(-d.p, 'casa'); audio.cash(); G.homes[d.id] = {}; homeMark(); G.st.homes = (G.st.homes || 0) + 1; writeSave(); flash('La casa è tua!');
+  help.tip('casaMia', 'Casa tua: il cerchio ora è accanto al letto. Dormendo passa il tempo, torni in piena salute e la partita si salva. Davanti al portone hai il posto auto (le righe gialle): il veicolo che lasci lì resta.', 12, { first: true });
+}
+function homeSell(d) {
+  if (!G.homes[d.id] || d.free) return;
+  for (const o of LEFT) if (o.casa === d.id) o.casa = 0;
+  delete G.homes[d.id]; HLIVE.delete(d.id); homeMark(); addMoney(sellPrice(d), 'casa venduta'); audio.cash(); writeSave(); flash('Casa venduta');
+}
+function homeSleep() {
+  INT.nap('Buonanotte…', () => {
+    const w = wakeHour(DN.hour); DN.hour = w; hero.hp = 100; G.st.sleeps = (G.st.sleeps || 0) + 1; writeSave();
+    flash(DN.mode === 'auto' ? `Sveglia alle ${String(w).padStart(2, '0')}:00 · partita salvata` : 'Hai dormito · partita salvata (l\'ora è fissa nelle opzioni)');
+  });
+}
+// la vista dalle finestre: il mondo disegnato in sei facce (cubo) da 0.8 m fuori dalla facciata, all'altezza degli occhi al
+// piano della casa, girato come la stanza (la parete di fondo guarda la strada); è lo sfondo della scena della stanza.
+// face: una faccia sola (la luce cambia piano: una per fotogramma), -1 tutte (nel nero, entrando o al risveglio)
+const VIEW = { rt: null, cc: null };
+function viewRT() {
+  if (!VIEW.rt) {
+    VIEW.rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    VIEW.cc = new THREE.CubeCamera(0.3, QUAL.far + 2000, VIEW.rt);
+  }
+  return VIEW.rt;
+}
+function windowView(d, face = -1) {
+  viewRT(); const cc = VIEW.cc, s = Math.sin(d.a), c = Math.cos(d.a);
+  cc.position.set(d.x + s * 0.7, (d.fy ?? 0) + 1.55, d.z + c * 0.7); cc.rotation.set(0, d.a + Math.PI, 0);
+  if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); }
+  cc.updateMatrixWorld(true);
+  const p = cc.position, skyP = sky.position.clone(), seaP = sea.position.clone(), seaC = seaMat.uniforms.camPos.value.clone(), au = renderer.shadowMap.autoUpdate, rt0 = renderer.getRenderTarget();
+  sky.position.copy(p); sea.position.x = p.x; sea.position.z = p.z; seaMat.uniforms.camPos.value.copy(p);
+  const fl = FX3.light, flp = fl.parent; if (flp !== scene) scene.add(fl);   // la luce degli scoppi sta nella stanza: le luci del mondo devono restare quelle (stessi shader)
+  for (let i = face < 0 ? 0 : face, n = face < 0 ? 6 : face + 1; i < n; i++) {
+    const cam = cc.children[i]; cityLights(cam); renderer.setRenderTarget(VIEW.rt, i); renderer.render(scene, cam); renderer.shadowMap.autoUpdate = false;
+  }
+  renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt0);
+  sky.position.copy(skyP); sea.position.copy(seaP); seaMat.uniforms.camPos.value.copy(seaC); if (flp && flp !== scene) flp.add(fl);
+  return VIEW.rt.texture;
+}
+// il posto auto davanti alle case tue: sul bordo della strada più vicina al portone, dalla parte della casa (righe gialle).
+// Il veicolo lasciato lì (G.homes[id].car) resta: andando via si toglie dal mondo, tornando (o dopo un salvataggio) si rimette.
+// HLIVE: le case il cui veicolo è nel mondo adesso (se sparisce dal posto, è stato portato via)
+const HLIVE = new Set(), HSPOT = { t: 0, deco: [], tex: null };
+const atSpot = (x, z, sp) => Math.hypot(x - sp[0], z - sp[1]) < 3.2;
+function homeSpot(d) {
+  const H = G.homes[d.id]; if (H.spot) return H.spot;
+  const t = world.tileAt(d.x, d.z); if (!t || !t.ready) return null;
+  const r = world.nearestRoad(d.x, d.z, 40); if (!r) return null;
+  const off = Math.max(0, r.hw - 1.3), nx = Math.cos(r.a), nz = -Math.sin(r.a), A = [r.x + nx * off, r.z + nz * off], B = [r.x - nx * off, r.z - nz * off];
+  const P = Math.hypot(A[0] - d.x, A[1] - d.z) < Math.hypot(B[0] - d.x, B[1] - d.z) ? A : B;
+  // di lato al portone, non davanti (si deve poter entrare): lungo la strada, dove non c'è un'altra porta e il terreno è piano
+  const ux = Math.sin(r.a), uz = Math.cos(r.a), y0 = world.groundAt(P[0], P[1]);
+  for (const k of [5, -5, 7.5, -7.5, 10, -10]) {
+    const x = P[0] + ux * k, z = P[1] + uz * k;
+    if (Math.hypot(x - d.x, z - d.z) < 3.6 || DOORS.some((q) => Math.abs(q.x - x) < 4 && Math.abs(q.z - z) < 4 && Math.hypot(q.x - x, q.z - z) < 3.2)) continue;
+    const y = world.surfaceAt(x, z, y0 + 2); if (Math.abs(y - y0) > 1.2 || y < -0.3) continue;
+    return (H.spot = [+x.toFixed(1), +z.toFixed(1), +r.a.toFixed(3)]);
+  }
+  return (H.spot = [+P[0].toFixed(1), +P[1].toFixed(1), +r.a.toFixed(3)]);
+}
+function homeDeco(i, sp) {
+  if (!HSPOT.tex) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'); g.strokeStyle = '#f2c230'; g.lineWidth = 5; g.strokeRect(4, 4, 56, 120);
+    g.fillStyle = '#f2c230'; g.font = '800 30px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('P', 32, 98);
+    HSPOT.tex = new THREE.CanvasTexture(c); HSPOT.tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  let m = HSPOT.deco[i];
+  if (!m) { m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: HSPOT.tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.renderOrder = 2; scene.add(m); HSPOT.deco[i] = m; }
+  m.visible = true; m.position.set(sp[0], world.surfaceAt(sp[0], sp[1], world.groundAt(sp[0], sp[1]) + 2) + 0.04, sp[1]); m.rotation.y = sp[2];
+}
+function homeCar(d, H, sp, dd) {
+  let M = null, o = null;
+  if (!NOW.dead && !NOW.gone && atSpot(car.x, car.z, sp) && (ST.mode === 'foot' || car.speed < 0.5)) M = NOW;
+  else { o = LEFT.find((q) => q.mine && !q.wreck && atSpot(q.x, q.z, sp)); if (o) M = o.M; }
+  if (M && !isSea(M.veh)) {
+    if (o) o.casa = d.id;
+    H.car = { k: VEHICLES[M.veh].k, c: M.color, reg: M.reg || 0, vd: M.dmg && !M.dead ? M.dmg.state() : null, a: +(o ? o.yaw : car.yaw).toFixed(3) };
+    HLIVE.add(d.id); return;
+  }
+  if (HLIVE.has(d.id)) { HLIVE.delete(d.id); H.car = null; return; }   // portato via (o bruciato): il posto è libero
+  if (!H.car || dd > 150) return;
+  const C = H.car, vi = VEH[C.k], V = VEHICLES[vi]; if (vi === undefined) { H.car = null; return; }
+  // la Maestrale è una sola, un veicolo registrato pure: se è già in giro (richiamato dal garage), qui non c'è più
+  if ((V.hero && (VEHICLES[NOW.veh].hero || LEFT.some((q) => VEHICLES[q.M.veh].hero))) || (C.reg && (NOW.reg === C.reg || LEFT.some((q) => q.M.reg === C.reg)))) { H.car = null; return; }
+  const Mn = V.hero ? vehModel(VEH.maestrale, G.heroC) : vehModel(vi, C.c), y = world.surfaceAt(sp[0], sp[1], world.groundAt(sp[0], sp[1]) + 2), a = C.a ?? sp[2];
+  if (!V.hero) Mn.group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  if (C.reg && G.garage.some((e) => e.id === C.reg)) Mn.reg = C.reg;
+  scene.add(Mn.group); if (C.vd) { Mn.group.position.set(sp[0], y, sp[1]); Mn.group.rotation.set(0, a, 0); dmgOf(Mn).restore(C.vd); }
+  const q = parkAt(Mn, sp[0], y, sp[1], a); q.casa = d.id; world.dyn.push(...q.coll); LEFT.push(q); HLIVE.add(d.id);
+}
+function updateHomes(dt) {
+  if ((HSPOT.t -= dt) > 0) return; HSPOT.t = 1;
+  const [px, pz] = herePos(); let k = 0;
+  for (const d of HOMES) {
+    const H = G.homes[d.id]; if (!H) continue;
+    const dd = Math.hypot(d.x - px, d.z - pz);
+    if (dd > 260) { if (HLIVE.has(d.id)) { const o = LEFT.find((q) => q.casa === d.id); if (o) dropLeft(o); HLIVE.delete(d.id); } continue; }   // lontano: il veicolo resta scritto, il modello va via
+    const sp = homeSpot(d); if (!sp) continue;
+    if (dd < 160 && k < 4) homeDeco(k++, sp);
+    homeCar(d, H, sp, dd);
+  }
+  for (; k < HSPOT.deco.length; k++) HSPOT.deco[k].visible = false;
+}
 const EAT = { t: 0, k: '', n: 0, it: null }, EATT = 1.6;
 let intSnap = false;
 // dentro e fuori: camera vicina o lontana, HUD ridotto, eroe girato come la stanza (o verso la strada) e camera alle sue spalle
@@ -1416,7 +1533,7 @@ function mapZoom(f, mx, my) {
 // punti d'interesse: i negozi in cui si entra (data/negozi.json; bar e ristoranti per primi, così le altre icone ci stanno sopra),
 // officine e gommisti, armerie, pronto soccorso, farmacie, distributori. t: il tipo (Pizzeria, Barbiere, Concessionario di moto…);
 // food: il tipo di locale, che dà il listino (js/menus.js, lo stesso del menu al bancone); d: la porta (schede della mappa)
-const SHOPP = DOORS.filter((d) => d.c !== 'armi').sort((a, b) => (b.c === 'bar' || b.c === 'cibo') - (a.c === 'bar' || a.c === 'cibo')).map((d) => {
+const SHOPP = DOORS.filter((d) => d.c !== 'armi' && d.c !== 'casa').sort((a, b) => (b.c === 'bar' || b.c === 'cibo') - (a.c === 'bar' || a.c === 'cibo')).map((d) => {
   const k = d.c === 'auto' ? (d.k === 'motorcycle' ? 'concm' : 'conc') : d.c;
   const t = d.c === 'bar' || d.c === 'cibo' ? KINDN[d.k] || (d.c === 'bar' ? 'Bar' : 'Ristorante') : d.c === 'moda' ? modaType(d) : d.c === 'cura' ? SALONN[salonKind(d)] : d.k === 'motorcycle' ? 'Concessionario di moto' : 'Concessionario di auto';
   return { k, x: d.x, z: d.z, n: d.n || t, t, d, food: d.k };
@@ -1440,6 +1557,8 @@ const POIV = {
   ricettatore: { n: 'Ricettatore', near: 'Il Ricettatore', s: 0, lab: 1.0, far: 650, edge: 1 },
   porto: { n: 'Barche', near: 'Barche più vicine', s: 0, lab: 1.2, far: 650, edge: 1 },
   idro: { n: 'Idrovolante', near: 'L\'idrovolante', s: 0, lab: 1.0, far: 1e9, edge: 1 },
+  casa: { n: 'Casa tua', near: 'Casa tua più vicina', s: 0, lab: 1.2, far: 1e9, edge: 1 },
+  vendesi: { n: 'Casa in vendita', near: 'Casa in vendita più vicina', s: 0.2, lab: 1.5, far: 300 },
 };
 function poiAll() {
   const L = SHOPP.slice();
@@ -1451,6 +1570,7 @@ function poiAll() {
   for (const q of ACT.poi()) L.push(q);   // gare e Ricettatore
   for (const q of (SEAD && SEAD.ports) || []) L.push({ k: 'porto', x: q.x, z: q.z, n: q.zone ? 'Barche · ' + q.zone : 'Barche', t: 'Barche', cnt: q.n });   // dove sono ormeggiate le barche
   if (SEAD && SEAD.plane) L.push({ k: 'idro', x: SEAD.plane.x, z: SEAD.plane.z, n: 'Idrovolante', t: 'Idrovolante' });
+  for (const d of HOMES) L.push(d.own ? { k: 'casa', x: d.x, z: d.z, n: d.free ? 'Il tuo rifugio' : 'Casa tua', t: SIZEN[d.sz], d } : { k: 'vendesi', x: d.x, z: d.z, n: SIZEN[d.sz] + ' in vendita', t: d.p.toLocaleString('it-IT') + ' €', d });
   return L;
 }
 // la tua auto quando non ci sei sopra: quella da cui sei sceso, o la Maestrale lasciata in giro
@@ -1564,6 +1684,7 @@ function poiInfo(q) {
   else if (q.k === 'gara' || q.k === 'ricettatore') L = ACT.info(q);
   else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua.', 'Vai sul molo, accanto a una barca, e ' + (isTouch ? 'tocca il pulsante del veicolo' : 'premi F') + ' per salire. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
   else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Dai gas a fondo in un tratto di mare libero: oltre i 100 km/h si alza. In volo il gas sale, il freno scende, lo sterzo inclina e fa virare.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
+  else if (q.k === 'casa' || q.k === 'vendesi') { ty = SIZEN[q.d.sz] + ' · ' + q.d.fo + ' piano'; L = homeLines(q.d, q.d.own); }
   else if (q.k === 'dest') { ty = 'Destinazione del navigatore'; L = ['Segui la striscia blu sulla strada e le frecce sopra le svolte.', '«Togli percorso» la cancella.']; }
   return { t: q.n || ty, ty, where, L, P };
 }
@@ -1812,6 +1933,8 @@ function warmShaders() {
   for (const m of [cm, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
   try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }
+  // (gt53) gli stessi materiali disegnati nel cubo della vista dalle finestre delle case: un'altra uscita (senza tone mapping), altri shader
+  try { renderer.setRenderTarget(viewRT()); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { /* si faranno entrando */ } finally { renderer.setRenderTarget(null); }
 }
 // (gt52) le scocche dei veicoli si preparano una per volta: di filato con la schermata d'inizio o il gioco in pausa, poi
 // solo nei momenti liberi del browser (la prima auto del traffico che si urta o si ruba non blocca più il gioco)
@@ -1876,6 +1999,9 @@ function poiIcon(c, k, x, y, s = 1) {
     disc('#e0559f'); c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 1.7;
     for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * -1.9, 2.6); c.lineTo(s * 5.4, -7.4); c.lineTo(s * 3.5, -7.9); c.lineTo(s * -0.6, 0.4); c.closePath(); c.fill(); c.beginPath(); c.arc(s * -3.6, 5, 2.4, 0, 7); c.stroke(); }
     c.fillStyle = '#e0559f'; c.beginPath(); c.arc(0, 0.2, 1, 0, 7); c.fill();
+  } else if (k === 'casa' || k === 'vendesi') {   // casetta bianca: verde la tua, rossa in vendita
+    disc(k === 'casa' ? '#2f9e55' : '#d0452b'); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-7.5, -0.5); c.lineTo(0, -7.5); c.lineTo(7.5, -0.5); c.closePath(); c.fill(); c.fillRect(-5, -1, 10, 7.5);
+    c.fillStyle = k === 'casa' ? '#2f9e55' : '#d0452b'; c.fillRect(-1.4, 2, 2.8, 4.5);
   } else if (k === 'ps') {
     c.fillStyle = '#e23b3b'; c.beginPath(); c.moveTo(-6, -10); c.arcTo(10, -10, 10, 10, 4); c.arcTo(10, 10, -10, 10, 4); c.arcTo(-10, 10, -10, -10, 4); c.arcTo(-10, -10, 10, -10, 4); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#fff'; c.fillRect(-6, -6.5, 3, 13); c.fillRect(3, -6.5, 3, 13); c.fillRect(-4, -1.5, 8, 3);
@@ -2426,6 +2552,7 @@ function helpFoot() {
 }
 function writeSave() {
   if (noSave || !ST.started) return;
+  HSPOT.t = 0; updateHomes(0);   // il veicolo sul posto auto di casa
   G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
   if (car.fly || car.sink) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
   regSync(NOW); for (const o of LEFT) regSync(o.M);
@@ -2471,7 +2598,8 @@ status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
 window.__game = { DRIVE, ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
-Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });   // negozi di vestiti (prove)
+Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
+Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
@@ -2515,13 +2643,14 @@ function dayNight(dt, fx, fz) {
 }
 // luci della città che fanno luce davvero (js/daynight.js): i lampioni vicini a dove guarda la camera, il riverbero dei fari
 // davanti ai veicoli del traffico (un po' meno importanti) e ai miei; in ordine di distanza, i primi accesi, gli altri restano macchie e aloni
-const LC = [], LS = [], _lcd = new THREE.Vector3(), WARM = [1.0, 0.8, 0.56], HEAD = [1.0, 0.94, 0.82], NEONC = [0.92, 0.97, 1.0];
-function cityLights() {
+const LC = [], LS = [], _lcd = new THREE.Vector3(), _lcp = new THREE.Vector3(), WARM = [1.0, 0.8, 0.56], HEAD = [1.0, 0.94, 0.82], NEONC = [0.92, 0.97, 1.0];
+function cityLights(cam = camera) {   // cam: anche quelle della vista dalle finestre (windowView)
+  const cp = cam === camera ? camera.position : cam.getWorldPosition(_lcp);
   LS.length = 0;
   let n = 0; const add = (x, y, z, R, I, c, k, a = false) => { const o = LC[n] || (LC[n] = {}); n++; o.x = x; o.y = y; o.z = z; o.R = R; o.I = I; o.r = c[0]; o.g = c[1]; o.b = c[2]; o.k = k; o.a = a; LS.push(o); };
-  camera.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = camera.position.x + _lcd.x / l * 10, cz = camera.position.z + _lcd.z / l * 10;
+  cam.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = cp.x + _lcd.x / l * 10, cz = cp.z + _lcd.z / l * 10;
   // neon delle officine vicine: accesi anche di giorno, contano più dei lampioni (sono vicini e dentro)
-  for (const g of world.garagesNear(camera.position.x, camera.position.z, 45, _gn)) for (const p of g.lights) add(p.x, p.y, p.z, 7.5, 0.55 + 0.35 * DN.lamps, NEONC, Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * 0.5, true);
+  for (const g of world.garagesNear(cp.x, cp.z, 45, _gn)) for (const p of g.lights) add(p.x, p.y, p.z, 7.5, 0.55 + 0.35 * DN.lamps, NEONC, Math.hypot(p.x - cp.x, p.z - cp.z) * 0.5, true);
   if (DN.lamps > 0.01) {
     for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
@@ -2529,11 +2658,11 @@ function cityLights() {
       if (c.dead || c.fly || c.burn || c.wreck) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
       const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
     }
-    RESCUE.lights(add, ST.t, camera.position);
+    RESCUE.lights(add, ST.t, cp);
     if (ST.mode === 'car' && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF)) { const v = VEHICLES[NOW.veh], f = v.L / 2 + 5; add(car.x + Math.sin(car.yaw) * f, car.y + 2.4, car.z + Math.cos(car.yaw) * f, 15, 0.8, HEAD, 0); }
   }
   LS.sort((a, b) => a.k - b.k);
-  lampUpdate(camera, LS);
+  lampUpdate(cam, LS);
 }
 function updateTraffic(dt) {
   const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m;
@@ -2693,6 +2822,7 @@ function doorTips(dt) {
     else if (d.c === 'cura') help.tip('cura', 'Parrucchiere, barbiere o centro estetico (le forbici sulla mappa): entra dalla porta a vetri e siediti sulla poltrona libera. Taglio, colore e barba li vedi subito allo specchio; paghi solo se confermi.', 11, o);
     else if (d.c === 'moda') help.tip('moda', 'Negozio di vestiti (la maglietta sulla mappa): cammina contro la porta a vetri per entrare; davanti allo specchio ti provi i capi prima di comprarli.', 10, o);
     else if (d.c === 'auto') help.tip(d.k === 'motorcycle' ? 'concm' : 'conc', (d.k === 'motorcycle' ? 'Concessionario di moto (la moto bianca sulla mappa)' : 'Concessionario (l\'auto bianca sulla mappa)') + ': entra a piedi dalla porta a vetri; alla scrivania compri un veicolo nuovo, che ti aspetta qui fuori registrato a tuo nome, o vendi il tuo.', 10, o);
+    else if (d.c === 'casa') help.tip(d.own ? 'casaTua' : 'casaVendita', d.own ? 'Casa tua (la casetta verde sulla mappa): entra dal portone; accanto al letto dormi e salvi la partita. Il veicolo lasciato sulle righe gialle qui davanti resta.' : 'Casa in vendita (la casetta rossa sulla mappa, il cartello VENDESI): entra dal portone, l\'agente ti fa vedere l\'appartamento.', 10, o);
     else if (d.c === 'bar' || d.c === 'cibo') help.tip('negozi', 'Nei bar e nei ristoranti si entra a piedi: cammina contro la porta a vetri. Dentro, al bancone, si mangia e si beve per rimettersi in salute.', 10, o);
   }
 }
@@ -2725,7 +2855,7 @@ function frame(now) {
     smashCD -= dt; crashCD -= dt; updateSea(dt); updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
     car.events.length = 0; if (ST.started) updateExplosives(dt); updateDamage(dt); BOARD.tick(dt); updatePickups(dt); updateLife(rdt);
     RACKS.update(dt, camPos); bumpBikes();   // bici in sosta (js/bicycles.js)
-    updateActs(dt);
+    updateActs(dt); updateHomes(dt);
     alarmCD -= dt; if (ST.mode !== 'foot') { ARM.idle(); MS.q = false; } ARM.draw(dt); updateArmsHud();
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
     updateCity(dt);
