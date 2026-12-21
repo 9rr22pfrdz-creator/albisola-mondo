@@ -1,48 +1,48 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt53';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt53';
-import { CarAudio } from './audio.js?v=gt53';
-import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt53';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt53';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt53';
-import { Traffic } from './traffic.js?v=gt53';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt53';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt53';
-import { FX } from './fx.js?v=gt53';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt53';
-import { Walker, makeHero } from './foot.js?v=gt53';
-import { normLook } from './look.js?v=gt53';
-import { Crowd } from './peds.js?v=gt53';
-import { Board } from './board.js?v=gt53';
-import { Occupants, seatOf } from './occupants.js?v=gt53';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt53';
-import { Pickups } from './pickups.js?v=gt53';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt53';
-import { Explosives } from './explosives.js?v=gt53';
-import { loadSignFonts } from './signs.js?v=gt53';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt53';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt53';
-import { garLocal, WT as GWT } from './garages.js?v=gt53';
-import { Interior } from './interior.js?v=gt53';
-import { Heist } from './heist.js?v=gt53';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt53';
-import { ShopMenu } from './shopmenu.js?v=gt53';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt53';
-import { dealDesk, dealerCard } from './dealer.js?v=gt53';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt53';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt53';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt53';
-import { MapView } from './mapview.js?v=gt53';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt53';
-import { NavFX } from './navfx.js?v=gt53';
-import { Rescue } from './rescue.js?v=gt53';
-import { Activities } from './activities.js?v=gt53';
-import { Stunts } from './stunts.js?v=gt53';
-import { Ceramics } from './ceramics.js?v=gt53';
-import { keepPrograms } from './progs.js?v=gt53';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt54';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt54';
+import { CarAudio } from './audio.js?v=gt54';
+import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt54';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt54';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt54';
+import { Traffic } from './traffic.js?v=gt54';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt54';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt54';
+import { FX } from './fx.js?v=gt54';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt54';
+import { Walker, makeHero } from './foot.js?v=gt54';
+import { normLook } from './look.js?v=gt54';
+import { Crowd } from './peds.js?v=gt54';
+import { Board } from './board.js?v=gt54';
+import { Occupants, seatOf } from './occupants.js?v=gt54';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt54';
+import { Pickups } from './pickups.js?v=gt54';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt54';
+import { Explosives } from './explosives.js?v=gt54';
+import { loadSignFonts } from './signs.js?v=gt54';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt54';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt54';
+import { garLocal, WT as GWT } from './garages.js?v=gt54';
+import { Interior } from './interior.js?v=gt54';
+import { Heist } from './heist.js?v=gt54';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt54';
+import { ShopMenu } from './shopmenu.js?v=gt54';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt54';
+import { dealDesk, dealerCard } from './dealer.js?v=gt54';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt54';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt54';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt54';
+import { MapView } from './mapview.js?v=gt54';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt54';
+import { NavFX } from './navfx.js?v=gt54';
+import { Rescue } from './rescue.js?v=gt54';
+import { Activities } from './activities.js?v=gt54';
+import { Stunts } from './stunts.js?v=gt54';
+import { Ceramics } from './ceramics.js?v=gt54';
+import { keepPrograms } from './progs.js?v=gt54';
 
-const V = 'gt53';
+const V = 'gt54';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -314,8 +314,12 @@ function bumpBikes() {
 function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o una moto caduti stanno su un fianco)
   const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
   if (isSea(o.M.veh)) {   // in mare galleggia (o affonda, se è un relitto); in secca resta sul fondo
-    const g = world.groundAt(o.x, o.z), wet = g < -0.35; o.y = wet ? -(o.sinkY || 0) : g + (VEHICLES[o.M.veh].plane ? 0 : specOf(o.M.veh).draft); o.wet = wet;
-    o.M.group.position.set(o.x, o.y, o.z); o.M.group.rotation.set(0, o.yaw, 0);
+    const S = specOf(o.M.veh), dr = S.plane ? 0 : S.draft, l = S.L * 0.45, at = (k) => world.groundAt(o.x + fx * k, o.z + fz * k) + dr;
+    const g = at(0) - dr, wet = g < -0.35; let rest = 0; o.wet = wet;
+    if (wet) o.y = S.boat && !o.sinkY ? Math.max(0, g + dr) : -(o.sinkY || 0);
+    else if (S.plane) o.y = g;
+    else { const b = Math.max(0, at(l)), s = Math.max(0, at(-l)); o.y = Math.max(0, g + dr, (b + s) / 2); rest = Math.atan2(b - s, 2 * l); }   // in secca segue il pendio, come quando la si guida (car.js)
+    o.M.group.position.set(o.x, o.y, o.z); o.M.group.rotation.set(-rest, o.yaw, 0, 'YXZ');
     for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y - 0.5; }
     return;
   }
@@ -1475,7 +1479,7 @@ function carNow(t) {
   ST.mode = 'car'; $('#bFoot').classList.remove('can'); HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi'; { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
-  if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: GAS avanti, FRENO indietro, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Contro la riva e i moli si sbatte; vicino a un molo o a riva 🚶 ti fa scendere.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Contro la riva e i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
+  if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: GAS avanti, FRENO indietro, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare FRENO o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva 🚶 ti fa scendere.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare S o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
   if (VEHICLES[NOW.veh].plane) help.tip('aereo', isTouch ? 'Idrovolante: GAS a fondo in mare aperto e oltre i 100 km/h decolla. In volo GAS sale, FRENO scende, lo sterzo inclina e fa virare. Per posarti scendi piano sull\'acqua con le ali in piano.' : 'Idrovolante: W a fondo in mare aperto e oltre i 100 km/h decolla. In volo W sale, S scende, A e D inclinano e fanno virare. Per posarti scendi piano sull\'acqua con le ali in piano.', 11);
 }
 let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }

@@ -34,6 +34,7 @@ export function seaWave(x, z, t) {
   return [h * 0.25, sx, sz];
 }
 
+const SHORE = 0.9;   // fin dove le barche strisciano sulla terra (m sul mare)
 export class Car {
   constructor(world, spec = CAR_SPEC) {
     this.w = world; this.setSpec(spec);
@@ -60,7 +61,7 @@ export class Car {
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
     this.y = this.w.surfaceAt(x, z) + 0.0; this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
-    if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = g < -0.35 ? 0 : g + (this.S.plane ? 0 : this.S.draft); }
+    if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : g; }
   }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { return Math.abs(this.u) * 3.6; }
@@ -304,55 +305,69 @@ export class Car {
   // ---------- barche (gt50). Spinta del motore (gas avanti, freno indietro), resistenza tarata sulla velocità massima con la
   // "gobba" prima della planata, timone che gira tanto più quanto si va (e un po' col gas anche da fermi), scivolata laterale
   // in curva. Galleggia sulle onde (quota, beccheggio e rollio), alza la prua in planata, s'inclina in curva (dentro le barche
-  // che planano e la moto d'acqua, fuori le barche da dislocamento). Sui bassi fondali si arena, contro la riva, i moli e le
-  // dighe sbatte come contro un muro
+  // che planano e la moto d'acqua, fuori le barche da dislocamento). Bassi fondali (gt54): finché c'è un filo d'acqua si va
+  // come al largo (lo scafo si appoggia e scivola sul fondo); fuori dall'acqua si striscia piano sulla sabbia, avanti,
+  // indietro e girando, uguale per tutte le barche, così non si resta mai bloccati. Più su di SHORE metri sul mare è terra:
+  // ci si appoggia come a un muro inclinato, che respinge verso valle. Contro i moli e le dighe si sbatte
   stepBoat(dt, inp) {
     const S = this.S, w = this.w; this.T = (this.T || 0) + dt; this.hand = 0;
     const thr = this.sink ? 0 : inp.thr, brk = this.sink ? 0 : inp.brk;
     const want = -inp.steer, rate = inp.analog ? 8 : 3.2; this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
     const F = S.thrust, vmax = S.vmax, au = Math.abs(this.u);
     let Fx = thr * F - brk * F * (this.u > 0.5 ? 0.8 : 0.45);
-    if (this.ashore) Fx *= 0.35;
+    const dry = this.ashore || 0;   // quanta parte dello scafo è fuori dall'acqua (0..1), dal passo prima
     const c1 = 0.2 * F / vmax, c2 = 0.8 * F / (vmax * vmax), hump = S.planing ? Math.exp(-(((au - 0.42 * vmax) / (0.16 * vmax)) ** 2)) : 0;
     let Fd = -(c1 * this.u + c2 * this.u * au) * (1 + 0.6 * hump); if (this.u < 0) Fd *= 2.5;
-    this.lastAx = (Fx + Fd) / S.m; this.u += this.lastAx * dt;
-    if (this.ashore > 0.5) this.u *= 1 - Math.min(1, dt * 2.5);
+    this.lastAx = (Fx + Fd) / S.m * (1 - dry) + ((this.sink ? 0 : thr * 3 - brk * 2.6) - this.u) * 2.5 * dry;   // in acqua le forze del mare, in secca si striscia
+    this.u += this.lastAx * dt;
     // timone
-    const auth = clamp(au / 5, 0, 1) * (1 - 0.3 * clamp((au - 0.7 * vmax) / (0.3 * vmax), 0, 1)) + thr * 0.3;
+    const auth = clamp(au / 5, 0, 1) * (1 - 0.3 * clamp((au - 0.7 * vmax) / (0.3 * vmax), 0, 1)) + thr * 0.3 + (thr + brk) * 0.35 * dry;
     const rT = this.steer * S.turn * auth * (this.u < -0.2 ? -1 : 1);
     this.r += (rT - this.r) * Math.min(1, dt * (S.jet ? 4 : 2.5));
-    this.v += (-this.v * (S.planing ? 1.3 : 2.2) - 0.3 * this.u * this.r) * dt;
+    this.v += (-this.v * ((S.planing ? 1.3 : 2.2) + 3 * dry) - 0.3 * this.u * this.r) * dt;
     this.u -= Math.abs(this.r) * this.u * 0.25 * dt;
     // movimento
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;
-    const px0 = this.x, pz0 = this.z, yaw0 = this.yaw;
     this.x += (fx * this.u + fz * this.v) * dt; this.z += (fz * this.u - fx * this.v) * dt; this.yaw += this.r * dt;
-    // fondale sotto prua, centro e poppa: riva (muro), secca (si arena)
-    const L2 = S.L * 0.45, fx2 = Math.sin(this.yaw), fz2 = Math.cos(this.yaw);
+    // fondale sotto prua, centro e poppa
+    const L2 = S.L * 0.45; this.shoreHit(L2, dt);
+    const fx2 = Math.sin(this.yaw), fz2 = Math.cos(this.yaw);
     const gB = w.groundAt(this.x + fx2 * L2, this.z + fz2 * L2), gC = w.groundAt(this.x, this.z), gS = w.groundAt(this.x - fx2 * L2, this.z - fz2 * L2);
-    const lead = this.u >= 0 ? gB : gS;
-    if (lead > 0.25 && !this.sink) {   // terra davanti: si ferma come contro un muro
-      const hit = Math.abs(this.u); this.x = px0; this.z = pz0; this.yaw = yaw0; this.u *= -0.2; this.v *= 0.3; this.r *= 0.3;
-      if (hit > 2) this.events.push({ t: 'hit', v: hit, o: this.u <= 0 ? L2 : -L2, nx: -fx * Math.sign(hit), nz: -fz * Math.sign(hit), rad: S.W / 2, c: null });
-    }
-    const bottom = Math.max(gB, gC, gS) + S.draft;
-    this.ashore = bottom > -0.05 ? Math.min(1, (this.ashore || 0) + dt * 3) : Math.max(0, (this.ashore || 0) - dt * 3);
+    const out = (g) => clamp((g + 0.1) / 0.4, 0, 1), dT = (out(gB) + out(gC) + out(gS)) / 3;
+    this.ashore = Math.abs(dT - dry) < 0.01 ? dT : dry + (dT - dry) * Math.min(1, dt * 8);
     this.pierHit(); this.collide();
     // in acqua: quota, beccheggio e rollio dalle onde; planata; inclinazione in curva
     const [wh, sx, sz] = seaWave(this.x, this.z, this.T);
     const plane = S.planing ? clamp((au - 0.45 * vmax) / (0.25 * vmax), 0, 1) : 0;
     let yT = wh + plane * 0.1 - (this.sink ? Math.min(2.5, this.sink * 0.5) : 0);
     if (this.sink) this.sink += dt;
-    const g0 = Math.max(gC, gB, gS); if (g0 + S.draft > yT) yT = g0 + S.draft;   // appoggiata sul fondo (o in secca)
+    // appoggiata sul fondo o in secca: lo scafo segue il pendio (prua e poppa stanno sull'acqua o sul fondo, il più alto dei due)
+    const sB = Math.max(yT, gB + S.draft), sS = Math.max(yT, gS + S.draft), rest = Math.atan2(sB - sS, 2 * L2);
+    yT = Math.max(yT, gC + S.draft, (sB + sS) / 2);
     this.vy += (40 * (yT - this.y) - 7 * this.vy) * dt; this.y += this.vy * dt; this.air = false;
     const trim = S.planing ? 0.1 * hump + 0.035 * plane * (0.5 + 0.5 * thr) : 0.04 * thr * clamp(au / vmax, 0, 1);
-    const pT = trim + (sx * fx + sz * fz) * 0.7 + (this.sink ? 0.15 : 0), rollW = (sx * rx + sz * rz) * 0.7;
+    const pT = (trim + (sx * fx + sz * fz) * 0.7 + (this.sink ? 0.15 : 0)) * (1 - dry) + rest, rollW = (sx * rx + sz * rz) * 0.7 * (1 - dry);
     const heel = (S.planing || S.jet ? 1 : -0.4) * clamp(this.r * au * 0.045, -0.3, 0.3);
     this.pitch += (pT - this.pitch) * Math.min(1, dt * 4); this.bodyPitch = 0;
     this.bodyRoll += (rollW + heel + (this.sink ? 0.2 : 0) - this.bodyRoll) * Math.min(1, dt * 4);
     this.rpm += (S.idle + (S.redline - S.idle) * clamp(0.3 * thr + 0.7 * au / vmax, 0, 1) - this.rpm) * Math.min(1, dt * 4);
     this.gear = this.u < -0.3 ? -1 : 1; this.slipF = this.slipR = 0; this.wheelSpin = 0; this.inWater = 0; this.lean = 0;
     this.wheelRot += this.rpm / 60 * Math.PI * 2 * dt * 0.25;
+  }
+  // la terra più alta di SHORE sotto prua, centro o poppa respinge verso valle (contro la pendenza): toglie solo la velocità
+  // che va contro, il resto scivola lungo la riva
+  shoreHit(L2, dt) {
+    const w = this.w; let hit = 0, hN = null, hO = 0;
+    for (const o of [L2, 0, -L2]) {
+      const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), px = this.x + fx * o, pz = this.z + fz * o, g = w.groundAt(px, pz); if (g <= SHORE) continue;
+      let nx = w.groundAt(px - 1.5, pz) - w.groundAt(px + 1.5, pz), nz = w.groundAt(px, pz - 1.5) - w.groundAt(px, pz + 1.5); const n = Math.hypot(nx, nz);
+      if (n < 1e-3) { nx = -fx * Math.sign(o); nz = -fz * Math.sign(o); if (!o) continue; } else { nx /= n; nz /= n; }
+      const pen = Math.min((g - SHORE) / Math.max(0.05, n / 3), 4 * dt); this.x += nx * pen; this.z += nz * pen;
+      const vx = fx * this.u + fz * this.v, vz = fz * this.u - fx * this.v, vn = vx * nx + vz * nz; if (vn >= 0) continue;
+      const nvx = vx - 1.1 * vn * nx, nvz = vz - 1.1 * vn * nz; this.u = nvx * fx + nvz * fz; this.v = nvx * fz - nvz * fx; this.r += o * (nx * fz - nz * fx) * vn * 0.03;
+      const v = -vn * clamp(n / 1.8, 0.25, 1); if (v > hit) { hit = v; hN = [nx, nz]; hO = o; }   // la sabbia (poca pendenza) smorza, una banchina no
+    }
+    if (hit > 3) this.events.push({ t: 'hit', v: hit, o: hO, nx: hN[0], nz: hN[1], rad: this.S.W / 2, c: null });
   }
   // moli, dighe e pennelli: per le barche sono muri (cerchi lungo l'asse spinti fuori dagli anelli)
   pierHit() {

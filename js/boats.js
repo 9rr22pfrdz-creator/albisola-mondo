@@ -3,8 +3,8 @@
 // z verso prua, x verso sinistra. Poi: barche ormeggiate ai moli e gozzi in secca sulle spiagge (data/barche.json, da
 // tools/barche.mjs), le barche che girano al largo lungo due rotte parallele alla costa, le scie bianche sull'acqua.
 import * as THREE from 'three';
-import { lin, carMaterial, freeCarMat } from './models.js?v=gt53';
-import { seaWave } from './car.js?v=gt53';
+import { lin, carMaterial, freeCarMat } from './models.js?v=gt54';
+import { seaWave } from './car.js?v=gt54';
 export { seaWave };
 
 const WHITE = '#f1f0ea', DARK = '#17181a', GREY = '#4a4d52', METAL = '#b3b7bc', GLASS = '#26323a', TEAK = '#a8784a', WOOD = '#8a5a30', ANTI = '#6e2019', CUSH = '#e6e0d0';

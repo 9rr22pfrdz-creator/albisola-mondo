@@ -7,10 +7,10 @@
 // Gli autisti delle auto si possono anche colpire attraverso i vetri: feriti o morti (l'auto rallenta e resta ferma con lui dentro).
 // riderTargets (contratto C2 con le armi): un bersaglio per ogni pilota di scooter e moto vicino, con hit() che lo butta giù.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt53';
-import { layoutOf } from './damage.js?v=gt53';
-import { riderLook, biciDims } from './bikes.js?v=gt53';
-import { pedalState, pedalStep, pedalPose } from './bicycles.js?v=gt53';
+import { VEHICLES } from './vehicles.js?v=gt54';
+import { layoutOf } from './damage.js?v=gt54';
+import { riderLook, biciDims } from './bikes.js?v=gt54';
+import { pedalState, pedalStep, pedalPose } from './bicycles.js?v=gt54';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rr = (a, b) => a + Math.random() * (b - a);

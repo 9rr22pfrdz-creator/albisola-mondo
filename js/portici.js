@@ -6,7 +6,7 @@
 // grossi, volte, due piani d'altezza), 1 archi ribassati, 2 pilastri e travi, 3 passaggio pedonale sotto un palazzo.
 // Le torri (b.k === 'torre') ricevono la scarpa, il coronamento sporgente su beccatelli e i merli.
 import * as THREE from 'three';
-import { glow } from './daynight.js?v=gt53';
+import { glow } from './daynight.js?v=gt54';
 
 const s2l = (x) => Math.pow(x, 2.2);
 function lin(c) { if (typeof c === 'string') c = parseInt(c.replace('#', ''), 16); return [s2l(((c >> 16) & 255) / 255), s2l(((c >> 8) & 255) / 255), s2l((c & 255) / 255)]; }
