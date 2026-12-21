@@ -5,10 +5,12 @@
 // Preso a pugni scappa, oppure (chi ha carattere) si mette in guardia e risponde a pugni e calci.
 // Il tipo di persone dipende dalla zona (centro, mare, periferia, collina) e dall'ora; quante dipende dalla pavimentazione
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
-// Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
+// I corpi li disegna js/gente.js: una mesh sola per tutta la folla, con ossa e mosse vere. Finché i suoi file non arrivano (o se non
+// arrivano) restano quelli a blocchi, in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
 import { makeHero } from './foot.js?v=gt55';
 import { polyPush } from './car.js?v=gt55';
+import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt55';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -114,6 +116,17 @@ export class Crowd {
       new THREE.MeshLambertMaterial({ color: '#4a0707', transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 32);
     for (const m of [this.cashM, this.bloodM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); }
     this.bloodM.renderOrder = 1; this.cashM.castShadow = true;
+    this.fo = null; genteReady(() => this.modern());
+  }
+  // arrivano i corpi nuovi: una mesh sola al posto di quelle a blocchi, anche per chi è già in strada
+  modern() {
+    this.fo = new Folla(this.MAX, { lod: this.MAX < 20 ? [8, 22] : this.MAX < 50 ? [11, 28] : [14, 34] }); this.an = this.slots.map(() => new Anima()); this.scene.add(this.fo);
+    for (const m of this.meshes) { m.visible = false; m.count = 0; }
+    for (const p of this.peds) this.body(p);
+  }
+  body(p) {
+    const L = p.look || (p.look = lookPed(p.type, p.sex, p.dress.P, p.dress.X)), A = p.an = this.an[p.i]; this.fo.dress(p.i, L);
+    A.reset(GENTE.D.S[L.s].B[L.b], placeScale(p.sex, p.h), L.s, L.b === 3); p.anT = 0;
   }
   // ---- nascita
   spawnGroup(x, z, zone, hour, fill) {
@@ -156,6 +169,7 @@ export class Crowd {
       this._c.set(c).convertSRGBToLinear(); this.meshes[q].setColorAt(i, this._c); this.meshes[q].instanceColor.needsUpdate = true;
     }
     this.slots[i] = p; this.peds.push(p); this.used = Math.max(this.used, i + 1);
+    p.dress = D; if (this.fo) this.body(p);
     return p;
   }
   // altri vestiti per chi c'è già: P colori per pezzo (come person: shirt, sleeve, fore, pants, thigh, shin, shoe, hair, helmC…),
@@ -165,6 +179,7 @@ export class Crowd {
     for (let q = 0; q < parts.length; q++) { const c = P[parts[q].userData.s]; if (!c) continue; this._c.set(c).convertSRGBToLinear(); this.meshes[q].setColorAt(p.i, this._c); this.meshes[q].instanceColor.needsUpdate = true; }
     for (const k in X) if (this.opt[k] !== undefined) p.mask[this.opt[k]] = X[k] ? 1 : 0;
     if (X.hair !== undefined) p.mask[parts.indexOf(this.tpl.J.hair)] = X.hair ? 1 : 0;
+    if (GENTE.ready) { p.look = lookOutfit(p.look || lookPed(p.type, p.sex, p.dress.P, p.dress.X), P, X); if (this.fo) this.fo.dress(p.i, p.look); }
   }
   // come add, ma se i posti sono pieni libera quello del vivo più lontano (mai chi è tenuto, p.keep)
   addForced(x, z, type, sex, C) {
@@ -173,7 +188,7 @@ export class Crowd {
     if (!far) return null; this.remove(far); return this.add(x, z, type, sex);
   }
   remove(p) {
-    p.gone = true; this.slots[p.i] = null; for (const m of this.meshes) { m.setMatrixAt(p.i, ZERO); m.instanceMatrix.needsUpdate = true; }
+    p.gone = true; this.slots[p.i] = null; if (this.fo) this.fo.slot[p.i].on = false; for (const m of this.meshes) { m.setMatrixAt(p.i, ZERO); m.instanceMatrix.needsUpdate = true; }
     const k = this.peds.indexOf(p); if (k >= 0) this.peds.splice(k, 1);
     for (const q of this.peds) if (q.lead === p) { q.lead = null; q.mode = q.mode === 'talk' ? 'talk' : 'walk'; }
   }
@@ -837,7 +852,29 @@ export class Crowd {
   }
 
   // ---- disegno: posa di ogni corpo e matrici dei pezzi
+  // i corpi nuovi: la radice (dove sta e com'è girato) ogni fotogramma; le ossa ogni fotogramma solo da vicino, poi ogni 2, 3, 4, e quasi
+  // mai per chi è fuori campo. Il burattino a blocchi si muove solo per le pose che decide lui (mani in alto, sella, ginocchio…)
+  drawNew(dt, C) {
+    const F = this.fo, cam = C.cam, ox = Math.round(cam.x / 64) * 64, oz = Math.round(cam.z / 64) * 64; F.position.set(ox, 0, oz);
+    for (const p of this.peds) {
+      const S = F.slot[p.i]; S.hide = !!p.inCar; if (p.inCar) continue;
+      const A = p.an, dx = p.x - cam.x, dz = p.z - cam.z, d2 = dx * dx + dz * dz, s = (A.s = placeScale(p.sex, p.h)); p.anT += dt;
+      const seen = d2 < 16 || dx * cam.dx + dz * cam.dz > 0.3 * Math.sqrt(d2), n = (d2 < 196 ? 1 : d2 < 784 ? 2 : d2 < 2025 ? 3 : 4) * (seen ? 1 : 4);
+      if (A.first || p.held || (p.mode === 'fly' && seen) || (this.frame + p.i) % n === 0) {
+        const q = p.clip || p.cower || p.hands || p.kneel || p.ride || p.push || (p.atk && p.atk.n === 2) || p.held, B = A.B; let k = B.leg / 0.866;
+        if (q && !p.rag) {
+          const r = p.rig, g = r.group; r.pose(p, p.anT);
+          if (p.held) { k = g.scale.x / s; g.position.set(p.x, p.y, p.z); if (p.held.q) g.quaternion.copy(p.held.q); else g.rotation.set(0, p.a, 0); g.updateMatrixWorld(true); }   // chi lo tira giù legge le sue ossa (js/board.js)
+        }
+        A.step(p, p.anT, p.rig.J, k); A.write(F.T, p.i); p.anT = 0;
+      }
+      if (p.held && p.held.q && !p.rag) { const e = p.held.q; F.root(p.i, p.x - ox, p.y, p.z - oz, e.x, e.y, e.z, e.w, s); }
+      else F.root(p.i, p.x - ox, p.y + (p.rag ? 0 : p.hop), p.z - oz, 0, Math.sin(p.a / 2), 0, Math.cos(p.a / 2), s);
+    }
+    F.touch();
+  }
   draw(dt, C) {
+    if (this.fo) return this.drawNew(dt, C);
     const meshes = this.meshes;
     for (const p of this.peds) {
       if (p.inCar) { for (const m of meshes) m.setMatrixAt(p.i, ZERO); continue; }

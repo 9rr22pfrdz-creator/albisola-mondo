@@ -13,6 +13,7 @@ import { FX } from './fx.js?v=gt55';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt55';
 import { Walker, makeHero } from './foot.js?v=gt55';
 import { loadPersona } from './persona.js?v=gt55';
+import { loadGente } from './gente.js?v=gt55';
 import { normLook } from './look.js?v=gt55';
 import { Crowd } from './peds.js?v=gt55';
 import { Board } from './board.js?v=gt55';
@@ -61,6 +62,7 @@ const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5
 
 // ---------------- dati
 const PERSONA_READY = loadPersona('?v=' + V);   // corpo, mosse e trame del protagonista: si scaricano intanto
+loadGente('?v=' + V).catch(() => {});   // corpi e trame della gente (js/gente.js); senza, resta quella a blocchi
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
 // nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
