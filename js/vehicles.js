@@ -1,7 +1,7 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt55';
+import { carMaterial, CAR_MAT, lin, cr, heroStation } from './models.js?v=gt55';
 import { CAR_SPEC } from './car.js?v=gt55';
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt55';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt55';
@@ -212,6 +212,17 @@ function profPts(s, us) { // punti del mezzo profilo ai parametri us (0 fondo ce
   return us.map((u) => { const i = Math.min(m - 1, Math.floor(u)), t = u - i; const A = c[Math.max(0, i - 1)], B = c[i], C = c[i + 1], D = c[Math.min(m, i + 2)];
     if (hard && u >= 6) return [B[0] + (C[0] - B[0]) * t, B[1] + (C[1] - B[1]) * t];
     return [u === 0 || u === m ? 0 : Math.max(0, cr(A[0], B[0], C[0], D[0], t)), cr(A[1], B[1], C[1], D[1], t)]; });
+}
+// il soffitto dell'abitacolo sopra il punto (x, z) del veicolo i, sotto la lamiera e il rivestimento (3 cm). glass: portiera chiusa,
+// contano anche i vetri di lato; se no, fuori dal bordo del tetto il limite sale in fretta (ci si passa sotto con la testa entrando
+// e uscendo: niente scalino). Infinity: niente sopra la testa
+export function headRoom(i, x, z, glass = false) {
+  const v = VEHICLES[i], P = v.P; if (v.two || P.boat || P.plane) return Infinity;
+  const s = v.hero ? heroStation(z) : Math.abs(z) < P.L / 2 ? carStation(P, z) : null; if (!s) return Infinity;
+  const [, , , , yb, wb, yt0, wr] = s, yt = Math.max(yt0, yb + 0.02), a = Math.abs(x), L = (y0, y1, t) => y0 + (y1 - y0) * t, ed = yt - 0.05;
+  let y; if (a <= wr * 0.72) y = L(yt + 0.018, yt, a / (wr * 0.72)); else if (a <= wr) y = L(yt, ed, (a - wr * 0.72) / (wr * 0.28));
+  else if (!glass) y = ed + (a - wr) * 2.6; else { const xm = (wb + wr) / 2 - (yt - yb) * 0.03, ym = (yb + yt) / 2; y = a <= xm ? L(ed, ym, (a - wr) / Math.max(0.01, xm - wr)) : a <= wb ? L(ym, yb, (a - xm) / Math.max(0.01, wb - xm)) : Infinity; }
+  return y - 0.03;
 }
 // hi: modello completo; wheels: ruote incluse nella geometria (false per i veicoli guidabili, che le hanno separate)
 function carModelGeo(P, hi, wheels = true) {

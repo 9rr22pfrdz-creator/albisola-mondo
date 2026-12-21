@@ -295,11 +295,11 @@ export function makeHero(colors = {}, rig = false) {
   const cur = {};   // angoli correnti (si avvicinano a quelli voluti: niente scatti tra un movimento e l'altro)
   const set = (k, v, r) => { cur[k] = cur[k] === undefined ? v : cur[k] + (v - cur[k]) * r; return cur[k]; };
   // clip animata (salire e scendere dai veicoli, strattoni, pugni a chi è in sella): w.clip(w, dt, ik) restituisce la posa
-  // voluta (gli stessi campi di T, più llz/rlz gambe in fuori, hz busto di lato, hdy testa girata, r rapidità); i canali in più
+  // voluta (gli stessi campi di T, più cu schiena curva, llz/rlz gambe in fuori, hz busto di lato, hdy testa girata, r rapidità); i canali in più
   // tornano a zero da soli quando la clip finisce
   function clipPose(w, dt) {
     const T = w.clip(w, dt, ik), r = Math.min(1, dt * (T.r || 24));
-    hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ || 0, r);
+    hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ || 0, r); chest.rotation.x = set('cu', T.cu || 0, r);
     J.la.rotation.x = set('la', T.la, r); J.ra.rotation.x = set('ra', T.ra, r); J.lf.rotation.x = set('lf', T.lf, r); J.rf.rotation.x = set('rf', T.rf, r);
     set('az', T.az ?? 0.08, r); J.la.rotation.z = set('lz', T.lz ?? -(T.az ?? 0.08), r); J.ra.rotation.z = set('rz', T.rz ?? (T.az ?? 0.08), r);
     J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
@@ -362,10 +362,12 @@ export function makeHero(colors = {}, rig = false) {
     set('az', T.az, r); J.la.rotation.z = set('lz', T.lz ?? -T.az, r); J.ra.rotation.z = set('rz', T.rz ?? T.az, r);
     J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
     if (cur.free) {   // dopo una clip: gambe, busto e testa tornano dritti
-      J.ll.rotation.z = set('llz', 0, r); J.rl.rotation.z = set('rlz', 0, r); hips.rotation.z = set('hz', 0, r); head.rotation.y = set('hdy', 0, r);
-      cur.free = Math.abs(cur.llz) + Math.abs(cur.rlz) + Math.abs(cur.hz) + Math.abs(cur.hdy) > 1e-3;
+      J.ll.rotation.z = set('llz', 0, r); J.rl.rotation.z = set('rlz', 0, r); hips.rotation.z = set('hz', 0, r); head.rotation.y = set('hdy', 0, r); chest.rotation.x = set('cu', 0, r);
+      cur.free = Math.abs(cur.llz) + Math.abs(cur.rlz) + Math.abs(cur.hz) + Math.abs(cur.hdy) + Math.abs(cur.cu || 0) > 1e-3;
     }
   }
+  // la prossima posa si prende subito, senza avvicinarsi piano da quella di prima (chi ricompare già seduto al volante)
+  const snap = () => { for (const k in cur) if (k !== 'free') delete cur[k]; if (body) body.first = true; };
   // aspetto (js/look.js): i colori di colors, e quello che colors.look aggiunge o cambia (es. { hat: 'visiera', hatC: '#c0272d' })
   const W = rig ? null : dress(J, M, hair); if (W) W.setLook({ skin: C.skin, hairC: C.hair, topC: C.shirt, bottomC: C.pants, shoesC: C.shoe, shoes2C: C.shoe === '#eeeeea' ? C.shoe : '#2a2a2c', ...colors.look });
   // ---- corpo nuovo (js/persona.js): solo per chi lo chiede con persona(true). Le mosse si calcolano una volta per fotogramma, quando
@@ -380,5 +382,5 @@ export function makeHero(colors = {}, rig = false) {
   // col corpo nuovo il burattino non si disegna: restano cappelli, occhiali, cresta e casco
   function shell() { root.traverse((o) => { if (!o.isMesh || o.userData.persona) return; const base = o.userData.s !== undefined && o.parent !== helmet, k = o.userData.k; if (base || k) o.layers.mask = body && !(k && /^(hat:|gl:|crest)/.test(k)) ? 0 : 1; }); }
   const setLook = W ? (L0) => { const L = W.setLook(L0); if (body) { body.setLook(L); shell(); } return L; } : () => null;
-  return { group: root, pose, J, parts, ik, over, persona, body: () => body, helmet: (on) => { helmet.visible = on; hair.visible = !on; if (body) body.helmet(on); }, setLook, getLook: W ? W.look : () => null, warmLook: W ? W.warm : () => 0 };
+  return { group: root, pose, snap, J, parts, ik, over, persona, body: () => body, helmet: (on) => { helmet.visible = on; hair.visible = !on; if (body) body.helmet(on); }, setLook, getLook: W ? W.look : () => null, warmLook: W ? W.warm : () => 0 };
 }

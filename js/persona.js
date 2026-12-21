@@ -130,7 +130,7 @@ export class Body {
   }
   setLook(L) {
     const f = [L.skin, L.hair, L.hairC, L.beard, L.beardC].join(); if (f !== this.faceK) { this.faceK = f; paintFace(this.cv, L); this.ftex.needsUpdate = true; }
-    const k = JSON.stringify(L); if (k === this.lookK) return; this.lookK = k; const g = buildLook(L); this.mesh.geometry.dispose(); this.mesh.geometry = g; this.helmet(this.helm);
+    this.crownP = null; const k = JSON.stringify(L); if (k === this.lookK) return; this.lookK = k; const g = buildLook(L); this.mesh.geometry.dispose(); this.mesh.geometry = g; this.helmet(this.helm);
   }
   helmet(on) { this.helm = on; const g = this.mesh.geometry, u = g.userData; if (!g.groups.length) return; g.groups[1].count = u.body - (on ? u.hairN : 0); }
   dispose() { this.mesh.geometry.dispose(); this.ftex.dispose(); for (const m of this.mats) m.dispose(); this.skel.dispose(); }
@@ -155,8 +155,9 @@ export class Body {
     const hb = qnl([0, 0, 0, 1], I, hq, 0.85); W[BI.hips] = hb; W[BI.sp3] = cq; W[BI.sp1] = qnl([0, 0, 0, 1], hb, cq, 0.35); W[BI.sp2] = qnl([0, 0, 0, 1], hb, cq, 0.7); W[BI.head] = dq; W[BI.neck] = qnl([0, 0, 0, 1], cq, dq, 0.45);
     // posizioni del busto con queste rotazioni
     const P = this.PP || (this.PP = this.LQ.map(() => [0, 0, 0])), fk = (n) => { const b = B[BI[n]]; P[BI[n]] = add(P[b.p], qrot(W[b.p], b.o)); }; P[BI.hips] = H; fk('sp1'); fk('sp2'); fk('sp3'); const C0 = add(P[BI.sp3], qrot(cq, this.chestK));
+    this.CU = [C0, cq]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else this.dk = 0;
     for (const [a, f, s, sx] of [['la', 'lf', 'R', -1], ['ra', 'rf', 'L', 1]]) {   // braccia: il pugno va dove lo tiene il burattino
-      W[BI['clav' + s]] = cq; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fq = m(uq, e(J[f])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
+      W[BI['clav' + s]] = W[BI.sp3]; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
       const r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, qrot(uq, [1, 0, 0]), -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
     }
     for (const [a, f, s, sx] of [['ll', 'lk', 'R', -1], ['rl', 'rk', 'L', 1]]) {   // gambe: la caviglia va dove la tiene il burattino
@@ -166,6 +167,29 @@ export class Body {
     }
     for (let i = 0; i < this.n; i++) { const b = B[i]; if (/^(fing|tip|thumb)/.test(b.n)) continue; if (b.p < 0) copyq(O.Q[i], W[i]); else qmul(O.Q[i], qinv(W[b.p]), W[i]); }
     O.H[0] = H[0] / this.legL; O.H[1] = (H[1] - this.hipY) / this.legL; O.H[2] = H[2] / this.legL; return O;
+  }
+  // la testa (coi capelli o il cappello) non passa mai il tetto di un veicolo. R (js/occupants.js, roofOver): at(x, z) = quota del
+  // soffitto nello spazio dell'eroe, sit 0..1. In piedi ci si china: bacino e schiena in avanti, mento al petto; da seduti ci si reclina e
+  // ci si infossa nel sedile, con la testa che resta dritta. Si cerca il meno possibile che basta; quello che manca lo mettono le anche
+  duck(R, H, W, fk, P) {
+    const t = clamp(R.sit, 0, 1), ks = ['hips', 'sp1', 'sp2', 'sp3', 'neck', 'head'], W0 = ks.map((k) => W[BI[k]].slice()), H0 = H.slice(), D0 = [0.3, 0.55, 0.8, 1.0, 1.15, 1.2], D1 = [-0.42, -0.4, -0.32, -0.2, 0.05, 0.1], pts = this.crown();
+    const over = (k) => {   // di quanto la testa passa il soffitto, chinandosi di k
+      for (let i = 0; i < 6; i++) W[BI[ks[i]]] = qmul([0, 0, 0, 1], W0[i], qax(1, 0, 0, k * (D0[i] * (1 - t) + D1[i] * t)));
+      H[0] = H0[0]; H[1] = H0[1]; H[2] = H0[2] + 0.1 * k * t; P[BI.hips] = H; for (let i = 1; i < 6; i++) fk(ks[i]);
+      const h = P[BI.head], q = W[BI.head]; let m = -9; for (const p of pts) { const v = add(h, qrot(q, p)), e = v[1] - R.at(v[0], v[2]); if (e > m) m = e; } return m;
+    };
+    let a = 0, b = 1.25, m = over(0); this.dk = 0; if (m <= 0) return;
+    if ((m = over(b)) > 0) a = b; else for (let i = 0; i < 9; i++) { const c = (a + b) / 2; if (over(c) > 0) a = c; else b = c; }
+    m = over(b); this.dk = b; if (m > 0) { H[1] -= m; for (let i = 1; i < 6; i++) fk(ks[i]); }
+  }
+  // i punti più in fuori della testa, capelli o cappello compresi, rispetto all'osso della testa (al più 45)
+  crown() {
+    if (this.crownP) return this.crownP; const g = this.mesh.geometry, p = g.attributes.position, h = headRest(), all = [], u = g.userData, ix = g.index.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, seen = new Uint8Array(p.count);
+    for (let i = 0; i < u.f + u.body; i++) { const k = ix[i]; if (seen[k]) continue; seen[k] = 1; let w = 0; for (let j = 0; j < 4; j++) if (si[k * 4 + j] === BI.head) w += sw[k * 4 + j]; const y = p.getY(k) - h[1]; if (w > 200 && y > 0.05) all.push([p.getX(k) - h[0], y, p.getZ(k) - h[2]]); }
+    const J = this.J.head, sk = PERSONA.D.skull, kx = sk.r[0] / 0.112, ky = sk.r[1] / 0.132, kz = sk.r[2] / 0.118, K = new THREE.Matrix4().makeScale(kx, ky, kz).setPosition(sk.c[0], sk.c[1] - 0.17 * ky, sk.c[2] - 0.005 * kz), v = new THREE.Vector3();
+    J.traverse((o) => { if (!o.isMesh || !o.visible || !/^(hat:|crest)/.test(o.userData.k || '')) return; const M = new THREE.Matrix4(); for (let q = o; q !== J; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } M.premultiply(K); const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(M); all.push([v.x, v.y, v.z]); } });
+    const out = new Set(); for (let r = 0; r < 5; r++) for (let q = 0; q < (r ? 11 : 1); q++) { const th = r * 0.42, ph = q / 11 * PI2, d = [Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)]; let b = null, m = -9; for (const c of all) { const e = dot(c, d); if (e > m) { m = e; b = c; } } if (b) out.add(b); }
+    return (this.crownP = [...out]);
   }
   clip(n) { return PERSONA.D.clips[n]; }
   // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
