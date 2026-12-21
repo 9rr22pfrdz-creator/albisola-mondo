@@ -275,6 +275,13 @@ for f in ctr['features']:
     if p.is_empty or p.area < 5: continue
     BLD.append(dict(id=pr['id'], src='ctr', P=p, gronda=float(np.median([c[2] for c in ring])), uso=pr.get('def_cat_uso') or '', tipo=pr.get('def_tipo_edil') or '',
                     cantiere=pr.get('def_stato') == 'In costruzione'))
+# Il rilievo CTR è vecchio: gli edifici che lì sono ancora «In costruzione» hanno la gronda del cantiere (la torre della
+# darsena di Savona alta 2 m). Se OSM ne ha la pianta finita, vale OSM: il cantiere lascia il posto.
+_osmb = [poly_of_way(w) for w, (nds, tg) in WAYS.items() if 'building' in tg and tg['building'] not in ('roof', 'ruins', 'construction') and not tg.get('layer', '0').startswith('-')]
+_osmb = [p for p in _osmb if p is not None and p.area >= 12]; _osmt = STRtree(_osmb)
+_nc = len(BLD)
+BLD = [b for b in BLD if not (b['cantiere'] and sum(_osmb[k].intersection(b['P']).area for k in _osmt.query(b['P'])) > 0.5 * b['P'].area)]
+log('cantieri sostituiti da OSM', _nc - len(BLD))
 ctr_tree = STRtree([b['P'] for b in BLD])
 n_osm = 0
 for w, (nds, tg) in WAYS.items():
@@ -1612,12 +1619,14 @@ for b in BLD:
     elif kind == 'industria': uf = 5
     elif kind == 'serra': uf = 6
     else: uf = 5
+    # grattacieli recenti (più nuovi del rilievo CTR, oltre 55 m): facciata continua di vetro con le solette a vista
+    if b['src'] == 'osm' and h > 55: kind = b['kind'] = 'vetro'; uf = 8; b['col'] = '#e9e7e1'
     b['uf'] = uf
     nfl = max(1, int(round((h - 0.6) / 3.05)))
     if kind in ('chiesa', 'campanile', 'industria', 'serra', 'baracca'): nfl = max(1, int(round(h / 4.5)))
     b['fh'] = round(h / nfl, 3) if kind not in ('chiesa', 'campanile') else round(h, 3)
     # tetto
-    if kind == 'industria' or kind == 'serra' or A0_ > 1100: rkind = 'flat'
+    if kind in ('industria', 'serra', 'vetro') or A0_ > 1100: rkind = 'flat'
     elif kind == 'condo': rkind = 'flat' if hr(key, 'rk') < 0.35 else 'hip'
     elif kind == 'baracca': rkind = 'flat' if hr(key, 'rk') < 0.5 else 'hip'
     else: rkind = 'hip'

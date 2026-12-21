@@ -161,6 +161,18 @@ export function makeMaterials(T, atlas, atlasTint) {
         else if (upper < 3.5) cc = mod(bay, 3.0) < 2.0 ? floor(hb * 6.0) : 6.0 + floor(hb * 2.0);
         else cc = mod(bay, 2.0) * 1.0;
       }
+      if (upper > 7.5 && q.y >= 0.0 && q.y < vTop - 0.09) {   // facciata continua: lastre di vetro, montanti sottili, soletta chiara a ogni piano
+        vec2 g = vec2(fract(q.x * 3.0), fract(q.y)), aa = fwidth(vec2(q.x * 3.0, q.y)) * 0.75;
+        float pane = h21(vec2(floor(q.x * 3.0) + seed * 3.0, fl * 1.7));
+        vec3 nv = normalize(vNormal), vv = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(nv, vv)), 3.0);
+        vec3 gl = mix(vec3(0.075, 0.15, 0.18), vec3(0.16, 0.27, 0.31), pane * 0.7 + 0.3 * nz);
+        gl = mix(gl, vec3(0.42, 0.56, 0.64), clamp(0.22 + 0.25 * q.y / max(vTop, 1.0) + 0.55 * fr, 0.0, 0.85));   // riflesso del cielo, di più in alto e di sbieco
+        float mull = 1.0 - smoothstep(0.035, 0.035 + aa.x + 0.01, min(g.x, 1.0 - g.x));
+        float slab = 1.0 - smoothstep(0.11, 0.11 + aa.y + 0.01, min(g.y, 1.0 - g.y));
+        mull *= 1.0 - smoothstep(0.3, 1.0, aa.x); col = mix(gl, vec3(0.55, 0.57, 0.58), mull * 0.8); col = mix(col, vCw, slab * (1.0 - smoothstep(0.5, 1.5, aa.y)));
+        nGlow = vec3(1.0, 0.8, 0.52) * step(h21(vec2(floor(q.x) * 3.7 + seed * 11.0, fl * 5.3 + seed)), uWin) * (1.0 - slab) * (1.0 - mull) * 0.42;
+        row = -1.0;
+      }
       if (row >= 0.0) {
         vec2 cu = vec2(fract(q.x), fract(q.y));
         if (row > 7.5) cu.y = clamp(q.y, 0.0, 1.0);
@@ -188,7 +200,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  M.facade.customProgramCacheKey = () => 'facade3';
+  M.facade.customProgramCacheKey = () => 'facade4';
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
@@ -849,7 +861,7 @@ export class World {
         const dq = bdoors ? bdoors.filter((o) => o.q === q) : NODOOR;
         for (const o of dq) if (o.s) { if (e === (b.ed[q] || e)) e = e.slice(); e[3] = [...(e[3] || []), [o.n, o.f, 0, o.k + '!', clampW(L - 1.5, o.w + 0.4, o.c === 'armi' ? 4.6 : 3.2), DOORH + 0.04]]; }
         const fh = b.fh; const nb = Math.max(1, Math.round(L / 3.3));
-        const ufam = L < 2.2 || pcl === 0 ? UFAM : b.u;
+        const ufam = b.u !== 8 && L < 2.2 || pcl === 0 ? UFAM : b.u;
         const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : b.y0 - 0.4;
         const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : ytop;   // muro di fondo di un portico: si ferma al soffitto
         const vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;
