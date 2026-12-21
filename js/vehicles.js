@@ -219,11 +219,12 @@ function profPts(s, us) { // punti del mezzo profilo ai parametri us (0 fondo ce
 export function headRoom(i, x, z, glass = false) {
   const v = VEHICLES[i], P = v.P; if (v.two || P.boat || P.plane) return Infinity;
   const s = v.hero ? heroStation(z) : Math.abs(z) < P.L / 2 ? carStation(P, z) : null; if (!s) return Infinity;
-  const [, , , , yb, wb, yt0, wr] = s, d = P.L / 2 - z; let yt = Math.max(yt0, yb + 0.02); const a = Math.abs(x), L = (y0, y1, t) => y0 + (y1 - y0) * t, lip = wr + 0.2;
+  const [, , , , yb, wb, yt0, wr] = s, d = P.L / 2 - z; let yt = Math.max(yt0, yb + 0.02); const a = Math.abs(x), L = (y0, y1, t) => y0 + (y1 - y0) * t, fr = Math.min(1, Math.max(0, v.hero ? (z - 0.3) / 0.75 : (P.dB - d) / (P.dB - P.dA))), lip = wr + 0.16 + fr * Math.max(0, wb - wr - 0.12);   // fr: 1 alla base del parabrezza
   if (!v.hero && d > P.dA && d < P.dB) yt = Math.min(yt, cowl(P) + (P.hr - cowl(P)) * (d - P.dA) / (P.dB - P.dA) + 0.01);   // parabrezza: la scocca vera è fatta di facce piane, sotto la curva
   const ed = yt - 0.05;
   let y; if (a <= wr * 0.72) y = L(yt + 0.018, yt, a / (wr * 0.72)); else if (a <= wr) y = L(yt, ed, (a - wr * 0.72) / (wr * 0.28));
-  else if (!glass) y = ed + Math.max(0, a - lip) * 4; else { const xm = (wb + wr) / 2 - (yt - yb) * 0.03, ym = (yb + yt) / 2; y = a <= xm ? L(ed, ym, (a - wr) / Math.max(0.01, xm - wr)) : a <= wb ? L(ym, yb, (a - xm) / Math.max(0.01, wb - xm)) : Infinity; }
+  else if (!glass) y = ed - Math.min(0.05, (a - wr) * 1.5) + Math.max(0, a - lip) * (2.2 + 5 * fr);   // davanti al montante c'è solo il cofano
+  else { const xm = (wb + wr) / 2 - (yt - yb) * 0.03, ym = (yb + yt) / 2; y = a <= xm ? L(ed, ym, (a - wr) / Math.max(0.01, xm - wr)) : a <= wb ? L(ym, yb, (a - xm) / Math.max(0.01, wb - xm)) : Infinity; }
   return y - 0.03;
 }
 // hi: modello completo; wheels: ruote incluse nella geometria (false per i veicoli guidabili, che le hanno separate)

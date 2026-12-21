@@ -155,7 +155,7 @@ export class Body {
     const hb = qnl([0, 0, 0, 1], I, hq, 0.85); W[BI.hips] = hb; W[BI.sp3] = cq; W[BI.sp1] = qnl([0, 0, 0, 1], hb, cq, 0.35); W[BI.sp2] = qnl([0, 0, 0, 1], hb, cq, 0.7); W[BI.head] = dq; W[BI.neck] = qnl([0, 0, 0, 1], cq, dq, 0.45);
     // posizioni del busto con queste rotazioni
     const P = this.PP || (this.PP = this.LQ.map(() => [0, 0, 0])), fk = (n) => { const b = B[BI[n]]; P[BI[n]] = add(P[b.p], qrot(W[b.p], b.o)); }; P[BI.hips] = H; fk('sp1'); fk('sp2'); fk('sp3'); const C0 = add(P[BI.sp3], qrot(cq, this.chestK));
-    this.CU = [C0, cq]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else { this.dk = 0; this.roofed = false; }
+    this.CU = [C0, cq]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else this.dk = 0;
     for (const [a, f, s, sx] of [['la', 'lf', 'R', -1], ['ra', 'rf', 'L', 1]]) {   // braccia: il pugno va dove lo tiene il burattino
       W[BI['clav' + s]] = W[BI.sp3]; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
       const r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, qrot(uq, [1, 0, 0]), -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
@@ -180,8 +180,8 @@ export class Body {
     };
     const k0 = this.dk; let a = 0, b = 1.25, m = over(0); if (m <= 0) b = 0; else
     if ((m = over(b)) > 0) a = b; else for (let i = 0; i < 9; i++) { const c = (a + b) / 2; if (over(c) > 0) a = c; else b = c; }
-    if (!this.first && this.roofed) b = clamp(b, k0 - 0.09, k0 + 0.09);   // ci si china con continuità, senza scatti: il resto lo fanno le anche
-    this.roofed = true; this.dk = b; m = over(b); if (m > 0) { H[1] -= m; for (let i = 1; i < 6; i++) fk(ks[i]); }
+    if (!this.first) b = clamp(b, k0 - 0.045, k0 + 0.045);   // ci si china con continuità, senza scatti: il resto lo fanno le anche
+    this.dk = b; m = over(b); if (m > 0) { H[1] -= m; for (let i = 1; i < 6; i++) fk(ks[i]); }
   }
   // i punti più in fuori della testa, capelli o cappello compresi, rispetto all'osso della testa (al più 45)
   crown() {

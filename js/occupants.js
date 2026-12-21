@@ -34,7 +34,7 @@ export function reach(ox, oy, A, B, t, sg) {
   const be = sg * (Math.PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1))), qy = -A - B * Math.cos(be), qz = -B * Math.sin(be), ph = Math.asin(clamp(-x / qy, -1, 1)), y1 = qy * Math.cos(ph);
   return [ang(Math.atan2(z, y) - Math.atan2(qz, y1)), ph, be];
 }
-const ang = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const ang = (a) => { while (a > 1.7) a -= 2 * Math.PI; while (a < 1.7 - 2 * Math.PI) a += 2 * Math.PI; return a; };   // braccia e cosce ruotano in avanti (angoli negativi): il salto di giro sta dietro, dove non arrivano
 const unrot = (v, rx, rz) => { let [x, y, z] = v; const c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c + z * s, -y * s + z * c]; const d = Math.cos(rz), e = Math.sin(rz); return [x * d + y * e, -x * e + y * d, z]; };
 // caviglia (side -1 destra J.ll, +1 sinistra J.rl) nel punto p dello spazio dell'eroe, col bacino della posa T
 export function legTo(T, side, p, w = 1) {
@@ -65,8 +65,9 @@ export function seatedPose(hip, dead = false, veh = -1) {
 }
 // il soffitto del veicolo visto dal personaggio, per w.roof: la radice sta in (x, y, z) girata di b nel sistema del veicolo; sit 0..1 quanto è
 // seduto (in piedi si china in avanti, seduto si reclina e si infossa); glass: portiera chiusa
+// o.gap: metri in più, per farlo scendere piano su chi si avvicina
 export function roofOver(veh, x, y, z, b = 0, sit = 1, glass = true, o = {}) {
-  const c = Math.cos(b), s = Math.sin(b); o.sit = sit; o.at = (px, pz) => headRoom(veh, x + px * c + pz * s, z - px * s + pz * c, glass) - y; return o;
+  const c = Math.cos(b), s = Math.sin(b); o.sit = sit; o.at = (px, pz) => headRoom(veh, x + px * c + pz * s, z - px * s + pz * c, glass) - y + (o.gap || 0); return o;
 }
 export const ridePose = (R) => ({ lean: R.lean, hy: R.seat, head: -R.lean * 0.8, chestZ: 0, la: -R.arm, ra: -R.arm, lf: -R.el, rf: -R.el, az: 0.12, ll: -R.thigh, rl: -R.thigh, lk: R.knee, rk: R.knee, r: 14 });
 
