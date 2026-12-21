@@ -1,42 +1,42 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt47';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt47';
-import { CarAudio } from './audio.js?v=gt47';
-import { playerCar, setCarLevel } from './models.js?v=gt47';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt47';
-import { Traffic } from './traffic.js?v=gt47';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt47';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt47';
-import { FX } from './fx.js?v=gt47';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt47';
-import { Walker, makeHero } from './foot.js?v=gt47';
-import { normLook } from './look.js?v=gt47';
-import { Crowd } from './peds.js?v=gt47';
-import { Board } from './board.js?v=gt47';
-import { Occupants, seatOf } from './occupants.js?v=gt47';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt47';
-import { Pickups } from './pickups.js?v=gt47';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt47';
-import { Explosives } from './explosives.js?v=gt47';
-import { loadSignFonts } from './signs.js?v=gt47';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt47';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt47';
-import { garLocal, WT as GWT } from './garages.js?v=gt47';
-import { Interior } from './interior.js?v=gt47';
-import { Heist } from './heist.js?v=gt47';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt47';
-import { ShopMenu } from './shopmenu.js?v=gt47';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt47';
-import { dealDesk, dealerCard } from './dealer.js?v=gt47';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt47';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt47';
-import { MapView } from './mapview.js?v=gt47';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt47';
-import { NavFX } from './navfx.js?v=gt47';
-import { Rescue } from './rescue.js?v=gt47';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt48';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt48';
+import { CarAudio } from './audio.js?v=gt48';
+import { playerCar, setCarLevel } from './models.js?v=gt48';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt48';
+import { Traffic } from './traffic.js?v=gt48';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt48';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt48';
+import { FX } from './fx.js?v=gt48';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt48';
+import { Walker, makeHero } from './foot.js?v=gt48';
+import { normLook } from './look.js?v=gt48';
+import { Crowd } from './peds.js?v=gt48';
+import { Board } from './board.js?v=gt48';
+import { Occupants, seatOf } from './occupants.js?v=gt48';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt48';
+import { Pickups } from './pickups.js?v=gt48';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt48';
+import { Explosives } from './explosives.js?v=gt48';
+import { loadSignFonts } from './signs.js?v=gt48';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt48';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt48';
+import { garLocal, WT as GWT } from './garages.js?v=gt48';
+import { Interior } from './interior.js?v=gt48';
+import { Heist } from './heist.js?v=gt48';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt48';
+import { ShopMenu } from './shopmenu.js?v=gt48';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt48';
+import { dealDesk, dealerCard } from './dealer.js?v=gt48';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt48';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt48';
+import { MapView } from './mapview.js?v=gt48';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt48';
+import { NavFX } from './navfx.js?v=gt48';
+import { Rescue } from './rescue.js?v=gt48';
 
-const V = 'gt47';
+const V = 'gt48';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -999,17 +999,26 @@ function holdBtn(el, key, val = 1) {
   const off = (e) => { e.preventDefault(); touch[key] = 0; el.classList.remove('on'); };
   el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
+  // rete di sicurezza: un dito alzato che il pulsante non ha sentito (prima l'icona rifatta a ogni colpo lo perdeva, e SPARA
+  // restava premuto fino a svuotare il caricatore): se nessun dito è più sul pulsante, è lasciato
+  const chk = (e) => { if (!touch[key]) return; for (const t of e.touches) if (el.contains(t.target)) return; touch[key] = 0; el.classList.remove('on'); };
+  addEventListener('touchend', chk); addEventListener('touchcancel', chk);
 }
 holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back'); holdBtn($('#bAtk'), 'atk');   // 👊 o l'arma: SPARA (pugni)
 $('#bAtk').addEventListener('touchstart', () => { fireQ = true; });   // un tocco veloce dà comunque un colpo (o un pugno)
 for (const ev of ['click', 'touchend']) $('#weap').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); nextArm(1); });   // tocco sull'arma: la prossima (mirando: il prossimo bersaglio)
 // ⌖ MIRA al tocco: un tocco breve la accende e la lascia accesa (così lo stesso pollice può poi sparare), un altro la spegne;
 // tenuto premuto mira finché non lo si lascia (i tempi sono quelli dei tocchi, non di quando il gioco li legge)
-const TAIM = { on: false, t0: 0, was: false };
+// (gt47b) tenendolo premuto e trascinando il dito si sposta la mira, come negli sparatutto sul telefono: il mirino passa vicino
+// a qualcuno e si aggancia, tirando via si sgancia (js/weapons.js). Un tocco solo aggancia il più vicino e la lascia accesa
+const TAIM = { on: false, t0: 0, was: false, id: null, x: 0, y: 0, moved: 0 };
+const AIMD = { y: 0, p: 0 };   // spostamento della mira chiesto in questo fotogramma (come la camera: y = imbardata, p = beccheggio)
 { const el = $('#bAim');
-  const on = (e) => { e.preventDefault(); e.stopPropagation(); TAIM.was = TAIM.on; TAIM.t0 = e.timeStamp; touch.aim = 1; el.classList.add('on'); };
-  const off = (e) => { e.preventDefault(); if (!touch.aim) return; touch.aim = 0; TAIM.on = e.timeStamp - TAIM.t0 < 300 ? !TAIM.was : false; el.classList.toggle('on', TAIM.on); };
-  el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
+  const on = (e) => { e.preventDefault(); e.stopPropagation(); const t = e.changedTouches ? e.changedTouches[0] : e; TAIM.id = t.identifier ?? 'm'; TAIM.x = t.clientX; TAIM.y = t.clientY; TAIM.moved = 0; TAIM.was = TAIM.on; TAIM.t0 = e.timeStamp; touch.aim = 1; el.classList.add('on'); };
+  const mv = (e) => { if (!touch.aim) return; for (const t of e.changedTouches) if (t.identifier === TAIM.id) { e.preventDefault(); const dx = t.clientX - TAIM.x, dy = t.clientY - TAIM.y; TAIM.x = t.clientX; TAIM.y = t.clientY; TAIM.moved += Math.hypot(dx, dy); AIMD.y -= dx * 0.0065; AIMD.p += dy * 0.0045; } };
+  const off = (e) => { e.preventDefault(); if (!touch.aim) return; if (e.changedTouches && ![...e.changedTouches].some((t) => t.identifier === TAIM.id)) return; touch.aim = 0; TAIM.id = null;
+    TAIM.on = e.timeStamp - TAIM.t0 < 300 && TAIM.moved < 12 ? !TAIM.was : TAIM.was; el.classList.toggle('on', TAIM.on); };   // tocco: accende o spegne; tenuto o trascinato: resta com'era
+  el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchmove', mv, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off); }
 function aimOff() { TAIM.on = false; touch.aim = 0; $('#bAim').classList.remove('on'); }
 // arma successiva; mirando con un'arma da tiro, il bersaglio successivo (dir 1 a destra, -1 a sinistra)
@@ -1123,6 +1132,7 @@ renderer.domElement.addEventListener('wheel', (e) => { if (ST.mode === 'foot' &&
 renderer.domElement.addEventListener('pointermove', (e) => {
   mouseBtns(e);
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+  if (ST.mode === 'foot' && ARM.aiming && ARM.gun() && ST.fcam < 2) { AIMD.y -= dx * 0.006; AIMD.p += dy * 0.004; ST.lookT = 3; return; }   // mirando: sposta la mira (aggancia e sgancia)
   if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
   ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
@@ -1880,7 +1890,7 @@ function updateCamera(dt) {
     // mirando: la camera si avvicina sopra la spalla destra; con un bersaglio agganciato gira dietro al personaggio, verso di lui
     const aimOn = ARM.aiming && ARM.aim > 0.3 && !LIFE.dead;
     ST.aimK += ((aimOn ? 1 : 0) - ST.aimK) * Math.min(1, dt * 7);
-    if (aimOn && ARM.lock && ST.fcam < 2) { let da = ARM.yaw - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; ST.fyaw += da * Math.min(1, dt * 6); ST.fpitch += (0.14 - ST.fpitch) * Math.min(1, dt * 3); }
+    if (aimOn && ARM.lock && ST.fcam < 2) { let da = ARM.yaw + ARM.pullY * 0.6 - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; ST.fyaw += da * Math.min(1, dt * 6); ST.fpitch += (0.14 + ARM.pullP * 0.6 - ST.fpitch) * Math.min(1, dt * 3); }   // agganciato: dietro, verso il bersaglio (tirando via scivola un poco)
     if (ST.fcam !== 3 && ST.lookT <= 0 && hero.speed > 0.6 && !ST.look && !aimOn) {
       let da = hero.a - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       if (Math.abs(da) < 2.5) ST.fyaw += da * Math.min(1, dt * (0.7 + hero.speed * 0.16));
@@ -2118,7 +2128,8 @@ function updateArmsHud() {
   const key = k + '|' + am + '|' + any + '|' + fp + '|' + tp + '|' + ai;
   if (key === armShown) return; armShown = key;
   $('#weap').classList.toggle('none', !any); $('#wIco').innerHTML = ICON[k]; $('#wAmmo').textContent = am; $('#weap').classList.toggle('empty', gun && ARM.clip[k] === 0);
-  $('#bAtk').innerHTML = ICON[k]; $('#bAtk').title = k === 'fist' ? 'Pugni (tieni premuto: sinistro, destro e calcio)' : k === 'bat' ? 'Mazza (tieni premuto per colpire ancora)' : ARMS[k].throw ? 'Lancia (un tocco, un lancio)' : 'Spara (un tocco, un colpo; tieni premuto: alla cadenza dell\'arma)';
+  if ($('#bAtk').dataset.k !== k) { $('#bAtk').dataset.k = k; $('#bAtk').innerHTML = ICON[k]; }   // solo cambiando arma: rifare l'icona sotto un dito premuto ne perde il rilascio
+  $('#bAtk').title = k === 'fist' ? 'Pugni (tieni premuto: sinistro, destro e calcio)' : k === 'bat' ? 'Mazza (tieni premuto per colpire ancora)' : ARMS[k].throw ? 'Lancia (un tocco, un lancio)' : 'Spara (un tocco, un colpo; tieni premuto: alla cadenza dell\'arma)';
   $('#bAim').classList.toggle('none', !ai);
   document.body.classList.toggle('aimfp', fp); document.body.classList.toggle('aimtp', tp);
 }
@@ -2129,7 +2140,8 @@ function updateFoot(dt) {
   const pad = readPad();
   if (pad) {
     mx += pad.lx; mz -= pad.ly; sprint = sprint || pad.a; if (pad.x && !padPrev.x) jump = true; if (pad.y && !padPrev.y) cycleCam();   // lo scatto è su A (RT spara)
-    if ((pad.rx || pad.ry) && !(ARM.aiming && ARM.lock)) { ST.fyaw -= pad.rx * dt * 2.6; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.5, -0.3, 1.35); ST.lookT = 3; }   // agganciato la camera segue il bersaglio
+    if ((pad.rx || pad.ry) && ARM.aiming && ARM.gun() && ST.fcam < 2) { AIMD.y -= pad.rx * dt * 2.4; AIMD.p += pad.ry * dt * 1.4; }   // mirando la levetta destra sposta la mira
+    else if (pad.rx || pad.ry) { ST.fyaw -= pad.rx * dt * 2.6; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.5, -0.3, 1.35); ST.lookT = 3; }
     padPrev = pad;
   }
   // armi e mani. MIRA: tasto destro, Z, LT, ⌖ al tocco. SPARA (o pugni): tasto sinistro, E, RT, il pulsante dell'arma al tocco;
@@ -2142,7 +2154,6 @@ function updateFoot(dt) {
   if (pad) {   // LB arma successiva (mirando: bersaglio successivo), RB ricarica, croce ←→ arma, stick destro di scatto: bersaglio a destra o a sinistra
     if (pad.dn && !FI.lb) nextArm(1); if (pad.rb && !FI.rb && ARM.firearm()) reloadQ = true;
     if (pad.dl && !FI.dl) ARM.next(-1); if (pad.dr && !FI.dr) ARM.next(1);
-    if (Math.abs(pad.rx) < 0.3) FI.fl = false; else if (Math.abs(pad.rx) > 0.65 && !FI.fl) { FI.fl = true; if (ARM.aiming && ARM.lock) nextT = Math.sign(pad.rx); }
     FI.lb = pad.dn; FI.rb = pad.rb; FI.dl = pad.dl; FI.dr = pad.dr;
   }
   if (aim && gun && MENU.open && INT.st === 'inside' && ARM.firearm()) { INT.keep = true; MENU.hide(); }   // al bancone si punta l'arma: il menu si chiude
@@ -2167,6 +2178,13 @@ function updateFoot(dt) {
   if (ST.fcam === 3 && !LIFE.dead) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
   if (press && !gun) meleeQ = 0.35; else meleeQ = Math.max(0, meleeQ - dt);
+  // la mira spostata a mano: agganciati tira via dal bersaglio (lo decide js/weapons.js), liberi gira la camera, che è il mirino
+  ARMC.look = null;
+  if (AIMD.y || AIMD.p) {
+    if (gun && aim && ARM.lock && ST.fcam < 2) ARMC.look = { y: AIMD.y, p: AIMD.p };
+    else if (gun && aim && ST.fcam < 2) { ST.fyaw += AIMD.y; ST.fpitch = clamp(ST.fpitch + AIMD.p, -0.3, 1.35); ST.lookT = 3; }
+    AIMD.y = AIMD.p = 0;
+  }
   camera.getWorldDirection(_cd); ARMC.hero = hero; ARMC.aim = aim; ARMC.fire = fire; ARMC.firePress = press; ARMC.next = nextT; nextT = 0; ARMC.reload = reloadQ; reloadQ = false;
   ARMC.melee = !!hero.atk || (!gun && (fire || meleeQ > 0)); ARMC.first = ST.fcam === 3; ARMC.free = ST.fcam < 2; ARMC.cy = Math.atan2(_cd.x, _cd.z); ARMC.cp = Math.asin(clamp(_cd.y, -1, 1)); ARMC.cam = camera.position;
   ARMC.can = !LIFE.dead && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05 && !INT.busy; ARMC.peds = inside ? NOPEDS : crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
@@ -2264,7 +2282,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, nextArm, updateCamera };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });   // negozi di vestiti (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;

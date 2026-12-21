@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt47';
+import { VEHICLES } from './vehicles.js?v=gt48';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -140,6 +140,7 @@ function hingeOf(L, id, side) {
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
 const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
 const INNER = new THREE.MeshLambertMaterial({ color: '#0d0d0e', side: THREE.BackSide });
+const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.DoubleSide });   // il vano sotto un pezzo staccato
 const LINING = new THREE.MeshLambertMaterial({ color: '#34353a', side: THREE.BackSide });   // pannello interno delle portiere
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
@@ -197,14 +198,17 @@ export class Dmg {
     const y = ly ?? clamp((L.y0 + L.hb) * 0.55, 0.35, 1.3);
     this.dent(lx, y, lz, dx, dz, depth, R); this.dents.push([+lx.toFixed(2), +y.toFixed(2), +lz.toFixed(2), +dx.toFixed(2), +dz.toFixed(2), +depth.toFixed(3), +R.toFixed(2)]);
     if (this.dents.length > 24) this.dents.shift();
-    // pezzi vicini all'urto: prima si allentano, poi si staccano
+    // pezzi vicini all'urto (gt47b): prima solo ammaccature, poi si allentano, poi si staccano. Conta quanto il pezzo è
+    // vicino al punto d'urto (pieno sotto il colpo, poco ai bordi) e la forza: i colpetti (sotto 25) non lo allentano mai.
+    // Un pezzo si stacca solo se era già allentato, salvo un colpo enorme proprio lì (uno scoppio, un frontale lanciati)
     for (const p of this.parts) {
       if (p.st === 2) continue;
-      const d = Math.hypot(p.c.x - lx, p.c.z - lz) - (p.kind === 'door' ? 0.45 : p.kind === 'bump' ? 0.8 : 0.5);
-      if (d > R + 0.4) continue;
-      p.hp += amount * (d < R ? 1 : 0.5);
-      const [loose, off] = p.kind === 'bump' ? [70, 190] : p.kind === 'door' ? [110, 300] : [90, 260];
-      if (p.hp > off) this.detach(p, dx, dz, amount); else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = 2 + Math.random() * 3; }
+      const d = Math.hypot(p.c.x - lx, p.c.z - lz) - (p.kind === 'door' ? 0.45 : p.kind === 'bump' ? 0.8 : 0.5), reach = R + 0.4;
+      if (d > reach) continue;
+      const w = d <= 0 ? 1 : (1 - d / reach) ** 1.5, add = Math.max(0, amount - 25) * w; p.hp += add;
+      const [loose, off] = p.kind === 'bump' ? [160, 380] : p.kind === 'door' ? [220, 520] : [190, 450];
+      if ((p.hp > off && p.st === 1) || add > off * 0.8) this.detach(p, dx, dz, amount);
+      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = 2 + Math.random() * 3; }
     }
     if (lz > L.F - 0.8 && amount > 60) this.lampF = true;
     if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
@@ -257,6 +261,26 @@ export class Dmg {
     if (p.st === 2) return; p.st = 2;
     (this.off || (this.off = [])).push({ p, dx, dz, k: Math.min(1.6, 0.6 + amount / 300) });
     if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
+    this.under(p);
+  }
+  // sotto il pezzo che manca (gt47b): una lamiera scura un po' più dentro, con la forma del pezzo a riposo, così dal buco
+  // si vede il nero del vano e non la strada attraverso l'auto
+  under(p) {
+    if (p.under) return; p.under = true;
+    const G = this.M.group;
+    for (const e of this.def) {
+      if (e.small || e.m.parent !== p.piv) continue;
+      const g = new THREE.BufferGeometry(), pos = new Float32Array(e.rest.length), nrm = e.m.geometry.attributes.normal;
+      const T = e.toG.elements, ins = p.kind === 'bump' ? 0.09 : 0.05;
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = e.rest[i], y = e.rest[i + 1], z = e.rest[i + 2];
+        let gx = T[0] * x + T[4] * y + T[8] * z + T[12], gy = T[1] * x + T[5] * y + T[9] * z + T[13], gz = T[2] * x + T[6] * y + T[10] * z + T[14];
+        if (nrm) { const nx = nrm.array[i], ny = nrm.array[i + 1], nz = nrm.array[i + 2], wx = T[0] * nx + T[4] * ny + T[8] * nz, wy = T[1] * nx + T[5] * ny + T[9] * nz, wz = T[2] * nx + T[6] * ny + T[10] * nz, l = Math.hypot(wx, wy, wz) || 1; gx -= wx / l * ins; gy -= wy / l * ins; gz -= wz / l * ins; }
+        pos[i] = gx; pos[i + 1] = gy; pos[i + 2] = gz;
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, UNDER); G.add(m); (this.unders || (this.unders = [])).push(m);
+    }
   }
   // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
   // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dentro la scocca e dietro la portiera: lamiera scura
@@ -303,7 +327,7 @@ export class Dmg {
   restore(s) {
     if (!s) return; this.hp = s.hp ?? HP.MAX; if (!s.d || !s.d.length) return;
     this.prep(); for (const [x, y, z, dx, dz, dep, R] of s.d) this.dent(x, y, z, dx, dz, dep, R); this.dents = s.d.slice();
-    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); } } else p.st = 1; }
+    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); } this.under(p); } else p.st = 1; }
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore
@@ -312,6 +336,7 @@ export class Dmg {
   engineAt(out) { const e = this.L.eng; return out.set(e[0], e[1], e[2]).applyMatrix4(this.M.group.matrixWorld); }
   dispose() {
     for (const e of this.def || []) e.m.geometry.dispose();
+    for (const m of this.unders || []) m.geometry.dispose();
   }
 }
 

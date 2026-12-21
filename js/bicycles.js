@@ -8,9 +8,9 @@
 // due bici appoggiate al muro accanto alla porta, con una rastrelliera se sono due; solo se il posto è libero (niente pali,
 // panchine, spigoli) e piano. Si disegnano con un pugno di istanze; prenderne una la trasforma in un veicolo vero (main.js).
 import * as THREE from 'three';
-import { VEHICLES, VEH, vehHi } from './vehicles.js?v=gt47';
-import { biciDims, legIK, pedalAt } from './bikes.js?v=gt47';
-import { Walker } from './foot.js?v=gt47';
+import { VEHICLES, VEH, vehHi } from './vehicles.js?v=gt48';
+import { biciDims, legIK, pedalAt } from './bikes.js?v=gt48';
+import { Walker } from './foot.js?v=gt48';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;

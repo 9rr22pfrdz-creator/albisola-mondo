@@ -34,7 +34,8 @@ export const ARMS = {
 export const ORDER = ['fist', 'bat', 'pistol', 'smg', 'shotgun', 'grenade', 'molotov', 'rocket'];
 export const GRAV = 12;   // gravità dei lanci (un po' più forte del vero: parabole più leggibili)
 const REL = 0.5, THROW = 0.62;   // lancio: a metà del movimento l'oggetto parte; durata del movimento (s)
-const HOLD = 1.5, BUF = 0.25;    // secondi in mano dopo l'ultimo uso (poi in fondina); attesa di una pressione fatta durante la cadenza
+const HOLD = 1.5, BUF = 0.25;
+const PULL = 0.2, AUTO = 0.22;   // mira assistita: quanto tirare (rad) per sganciare un bersaglio; SPARA tenuto: dopo quanto parte la raffica    // secondi in mano dopo l'ultimo uso (poi in fondina); attesa di una pressione fatta durante la cadenza
 
 // icone per l'interfaccia (sagome bianche)
 const svg = (vb, d) => `<svg viewBox="${vb}" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
@@ -111,7 +112,7 @@ export class Arms {
     this.yaw = 0; this.pitch = 0; this.events = []; this.cols = [];
     // fondina e mira: drawn = arma in mano (visibile); useT = ultimo uso; aiming = MIRA tenuta con un'arma da tiro; free = mira
     // libera (nessuno agganciato, si mira dove guarda la camera); aimT = da quanto il bersaglio agganciato è sotto mira con l'arma alzata
-    this.drawn = false; this.useT = -9; this.meleeT = -9; this.aimHeld = false; this.aiming = false; this.free = false; this.aimT = 0; this.relock = 0; this.pickT = -9; this.shots = 0;
+    this.drawn = false; this.useT = -9; this.meleeT = -9; this.aimHeld = false; this.aiming = false; this.free = false; this.aimT = 0; this.relock = 0; this.pickT = -9; this.shots = 0; this.pullY = this.pullP = 0; this.ign = null; this.ignT = 0;
     this.pointed = null; this.ptT = 0;   // in prima persona: chi sta nel mirino (non agganciato)
     this.rq = 0; this.rlEnd = -9;         // ricarica chiesta a mano (resta in attesa un attimo, es. a metà salto); quando è finita l'ultima
     this.mesh = {};
@@ -208,12 +209,29 @@ export class Arms {
     }
     else {
       this.pointed = null; this.ptT = 0;   // il mirino della prima persona non conta più (si è appena cambiata camera)
-      if (this.lock && !this.valid(this.lock, h, A, C)) { this.lock = null; if (C.aim) this.relock = 0.35; }   // caduto, morto, troppo lontano o sparito
-      if (this.lock && (this.losT -= dt) <= 0) { this.losT = 0.25; if (!this.sees(h, this.lock)) { this.lock = null; if (C.aim) this.relock = 0.35; } }
+      const assist = C.aim && C.free && C.cam;   // mira assistita (gt47b): la camera è il mirino, si sposta col dito, la levetta o il mouse
+      const relock = assist ? 0 : 0.35;          // con la mira assistita un bersaglio perso non ne aggancia un altro da solo
+      if (this.lock && !this.valid(this.lock, h, A, C)) { this.lock = null; if (C.aim) this.relock = relock; }   // caduto, morto, troppo lontano o sparito
+      if (this.lock && (this.losT -= dt) <= 0) { this.losT = 0.25; if (!this.sees(h, this.lock)) { this.lock = null; if (C.aim) this.relock = relock; } }
+      const ly = (C.look && C.look.y) || 0, lp = (C.look && C.look.p) || 0;
+      if (this.ignT > 0) this.ignT -= dt;
       if (this.th > 0) { /* durante il lancio il bersaglio non cambia */ }
-      else if (aimPress) { this.lock = this.pick(h, A, C); this.relock = 0; }
-      else if (C.aim && C.next) this.lock = this.cycle(h, A, C, C.next);
+      else if (aimPress) { this.lock = this.pick(h, A, C); this.relock = 0; this.pullY = this.pullP = 0; this.ign = null; }
+      else if (C.aim && C.next) { this.lock = this.cycle(h, A, C, C.next); this.pullY = this.pullP = 0; }
       else if (C.aim && !this.lock && this.relock > 0) { if ((this.relock -= dt) <= 0) this.lock = this.pick(h, A, C); }   // perso il bersaglio mirando: il prossimo
+      else if (assist && this.lock) {
+        // agganciato: spostare la mira tira via dal bersaglio, che resiste (il mirino scivola un poco); oltre PULL si sgancia
+        // e quel bersaglio non riaggancia finché il mirino non gli si è allontanato
+        const k = Math.exp(-dt * 1.6); this.pullY = this.pullY * k + ly; this.pullP = this.pullP * k + lp;
+        if (Math.hypot(this.pullY, this.pullP * 1.4) > PULL) { this.ign = this.lock; this.ignT = 2.5; this.lock = null; this.unY = this.pullY; this.unP = this.pullP; this.pullY = this.pullP = 0; }
+      } else if (assist) {
+        // libera: il mirino al centro; passandoci vicino un bersaglio si aggancia (calamita), più largo da vicino
+        this.pullY = this.pullP = 0;
+        if (this.ign && (this.ignT <= 0 || this.offAim(this.ign, C) > this.snapOf(this.ign, C) * 2)) this.ign = null;
+        let best = null, bs = 1e9;
+        this.cands(h, A, C, (P) => { if (this.ign && same(P, this.ign)) return; const o = this.offAim(P, C), sn = this.snapOf(P, C); if (o < sn && o / sn < bs && this.sees(h, P)) { bs = o / sn; best = P; } });
+        if (best) this.lock = best;
+      }
       else if (!C.aim && !this.lock && (press || C.firePress || ((C.fire || this.q > 0) && this.t - this.pickT > 0.25))) { this.lock = this.pick(h, A, C); this.pickT = this.t; }   // spara senza mirare: aggancio rapido
       if (!C.aim) this.relock = 0;
       if (this.lock && !C.aim && !C.fire && this.q <= 0 && this.t - this.lastShot > 0.9 && !(this.th > 0)) this.lock = null;
@@ -245,6 +263,12 @@ export class Arms {
   // bersagli: persone (oggetti della folla) o veicoli ({ veh, ref: veicolo lasciato, del traffico o in sosta, H: altezza }; la posizione è quella del veicolo)
   vlock(b) { const r = b.ref; if (b.kind === 'parked') return { veh: true, ref: r, kind: 'parked', H: b.H, x: b.x, y: b.y, z: b.z }; return { veh: true, ref: r, kind: b.kind, H: b.H, get x() { return r.x; }, get y() { return r.y; }, get z() { return r.z; } }; }
   hpOf(P) { if (!P.veh) return P.hp / 100; const D = P.ref.M ? P.ref.M.dmg : P.ref.dmg; return D ? D.hp / 1000 : 1; }
+  // quanto il bersaglio è lontano dal centro del mirino (angolo dalla camera) e quanto vicino deve passarci per agganciarsi
+  offAim(P, C) {   // in verticale conta la metà: i bersagli stanno quasi tutti a terra e la camera alle spalle guarda un po' giù
+    const e = C.cam, dx = P.x - e.x, dy = this.aimY(P) - e.y, dz = P.z - e.z;
+    return Math.hypot(ang(Math.atan2(dx, dz) - C.cy), (Math.atan2(dy, Math.hypot(dx, dz)) - C.cp) * 0.5);
+  }
+  snapOf(P, C) { const d = Math.hypot(P.x - C.cam.x, P.z - C.cam.z) || 1; return clamp(0.045 + (P.veh ? 1.2 : 0.45) / d, 0.05, 0.2); }
   aimY(P) { return P.veh ? P.y + P.H * 0.5 : P.rag ? (P.by ?? P.y + 0.3) : P.y + 1.2 * (P.h || 1); }
   valid(P, h, A, C) {
     if (P.veh) { const r = P.ref; if (r.dead || r.wreck || (r.M && r.M.dead) || r.gone || r._gone) return false; }
@@ -317,7 +341,8 @@ export class Arms {
     if (!C.can) return this.events;
     if (this.rq > 0 && this.clip[k] < A.clip && this.inv[k] > this.clip[k]) { this.rl = A.reload; this.rq = 0; this.useT = this.t; this.q = 0; this.events.push({ t: 'reload', k }); return this.events; }   // ricarica a mano
     // spara se il tasto è tenuto (alla cadenza dell'arma) o se c'è una pressione in attesa; l'arma dev'essere su e il corpo girato verso il bersaglio
-    if (!(C.fire || this.q > 0) || this.cd > 0 || this.aim < 0.7) return this.events;
+    // tenuto premuto spara alla cadenza solo dopo AUTO s: un tocco è un colpo solo, anche con la mitraglietta
+    if (!((C.fire && this.held > AUTO) || this.q > 0) || this.cd > 0 || this.aim < 0.7) return this.events;
     if (!C.first && (this.lock || this.free) && Math.abs(ang(this.yaw - h.a)) > 0.45) return this.events;
     if (this.clip[k] <= 0) {
       if (this.inv[k] > 0) { this.rl = A.reload; this.q = 0; this.events.push({ t: 'reload', k }); }

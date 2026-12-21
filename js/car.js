@@ -56,6 +56,25 @@ export class Car {
   }
   ratio(g = this.gear) { return g === -1 ? -this.S.rev * this.S.final : g === 0 ? 0 : this.S.gears[g - 1] * this.S.final; }
 
+  // piega e curva di scooter, moto e biciclette. Da tastiera il comando cresce morbido (un terzo di secondo da 0 a tutto,
+  // curva un po' quadratica: un colpetto piega poco), col dito o la levetta segue la posizione. La piega va verso quella
+  // chiesta come una molla smorzata (parte lenta, poi va, si ferma senza rimbalzi); l'imbardata segue la piega che c'è
+  twoTurn(dt, inp, mu) {
+    const S = this.S, sp = Math.abs(this.u), Lb = S.a + S.b, want = clamp(inp.steer || 0, -1, 1);
+    const grow = Math.abs(want) > Math.abs(this.dem) && Math.sign(want) === Math.sign(this.dem || want);
+    const dRate = inp.analog ? 10 : grow ? 3.2 : 5;
+    this.dem += clamp(want - this.dem, -dRate * dt, dRate * dt);
+    const c = Math.sign(this.dem) * Math.abs(this.dem) ** (inp.analog ? 1.15 : 1.3);
+    const aMax = Math.min(mu * G * 0.95, G * Math.tan(0.8)), room = clamp((sp - 1.5) / 6, 0, 1);
+    const leanMax = Math.atan(aMax / G), leanT = -c * leanMax * (0.35 + 0.65 * room);   // positiva = a sinistra
+    const w = 8.5; this.leanV += ((leanT - this.lean) * w * w - this.leanV * 2 * w) * dt; this.lean += this.leanV * dt;
+    const rLean = G * Math.tan(this.lean) / Math.max(2, sp) * Math.sign(this.u || 1);
+    const bar = -c * clamp(0.5 - sp * 0.02, 0.2, 0.5), rBar = this.u * Math.tan(bar) / Lb;   // manubrio, a passo d'uomo
+    const k = clamp((sp - 2) / 4, 0, 1), rT = rLean * k + rBar * (1 - k);
+    this.r += (rT - this.r) * Math.min(1, dt * 14);
+    this.v *= 1 - Math.min(1, dt * 9);   // una moto non scivola di lato
+    this.steer = sp > 0.5 ? clamp(Math.atan(Lb * this.r / Math.max(1, this.u)), -0.5, 0.5) : bar;   // la ruota davanti, solo da vedere
+  }
   // input: thr 0..1, brk 0..1, steer -1..1 (destra positiva), hand 0/1
   update(dt, inp) {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
@@ -78,23 +97,7 @@ export class Car {
     const maxSteer = clamp(0.58 - sp * 0.0105, 0.1, 0.58);
     let target = -inp.steer * maxSteer;   // angolo positivo = sinistra (convenzione: v e r positivi a sinistra)
     let rate = (Math.abs(target) > Math.abs(this.steer) ? 2.6 : 4.5) * (inp.analog ? 3 : 1);
-    if (S.two) {
-      // in sella (gt47), come nei modelli di guida delle moto da corsa arcade: il comando chiede un'accelerazione laterale
-      // (fino a quella che regge la gomma, circa 45° di piega), lo sterzo la ottiene subito (κ = a/v², angolo = atan(passo·κ)),
-      // la piega SEGUE la curva che c'è davvero, piega = atan(v·r/g). Da tastiera il comando cresce piano e poi in fretta
-      // (rampa e curva quadratica: un colpetto corregge senza sdraiare la moto ma la fa girare); la piega è una molla
-      // smorzata del second'ordine, che parte lenta e poi accelera. A passo d'uomo si gira col manubrio
-      const want = inp.steer, up = Math.abs(want) > Math.abs(this.dem || 0) && Math.sign(want || 1) === Math.sign(this.dem || want || 1);
-      const dRate = inp.analog ? 9 : up ? 3.2 : 6;
-      this.dem = (this.dem || 0) + clamp(want - (this.dem || 0), -dRate * dt, dRate * dt);
-      const c = Math.sign(this.dem) * Math.abs(this.dem) ** (inp.analog ? 1.2 : 1.4);
-      const aMax = Math.min(S.mu * G * 0.95, G * Math.tan(0.82)), Lb = S.a + S.b;
-      const byAcc = Math.atan(Lb * c * aMax / Math.max(1, sp * sp)) * 1.12;   // un filo in più per lo scivolamento della gomma
-      target = -clamp(byAcc, -Math.min(0.42, maxSteer), Math.min(0.42, maxSteer)); rate = 9;
-      const leanT = clamp(Math.atan(this.u * this.r / G), -0.85, 0.85);
-      const kL = Math.abs(leanT) < Math.abs(this.lean) - 0.02 ? 120 : 64;   // si rialza più in fretta di quanto si corichi
-      this.leanV += ((leanT - this.lean) * kL - this.leanV * 1.9 * Math.sqrt(kL)) * dt; this.lean += this.leanV * dt;
-    }
+    if (S.two) { target = this.steer; rate = 0; }   // in sella lo sterzo lo decide la piega (più sotto, twoTurn)
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     // --- motore e trasmissione
     if (this.shiftT > 0) { this.shiftT -= dt; }
@@ -195,7 +198,12 @@ export class Car {
     let du = (Fx + Fres + Fgrav + (onGround ? Fb * brakeDir : 0) - Fyf * Math.sin(this.steer)) / S.m + v * r;
     if (Math.abs(u) < 0.3 && brakeDir === 0 && Math.abs(Fx + Fgrav) < Fb) du = -u / dt;   // fermo coi freni
     this.lastAx = du - v * r;
-    if (Math.abs(u) > 1.0 && onGround) {
+    if (S.two && onGround) {
+      // in sella (gt47b): modello arcade delle moto. Il comando chiede una piega, la piega fa la curva (curva coordinata:
+      // r = g·tan(piega)/v, entro la presa delle gomme), da quasi fermi si gira col manubrio. Gas e freno non c'entrano
+      // con lo sterzo (prima, accelerando, il carico passava dietro e la gomma davanti non teneva più)
+      this.u += du * dt; this.twoTurn(dt, inp, mu);
+    } else if (Math.abs(u) > 1.0 && onGround) {
       const dv = (Fyf * Math.cos(this.steer) + Fyr) / S.m - u * r;
       let dr = (S.a * Fyf * Math.cos(this.steer) - S.b * Fyr) / S.Iz;
       if (this.assist && !this.hand) {   // controllo stabilità: riporta l'imbardata verso quella "di traiettoria"

@@ -201,7 +201,7 @@ body.tilt #bHorn{left:calc(50% - 32px);width:64px}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8}
 canvas.dying{filter:saturate(.2) contrast(1.12) brightness(.82)}
 #bAtk{right:calc(214px + env(safe-area-inset-right));bottom:calc(46px + env(safe-area-inset-bottom));width:76px;height:76px;font-size:30px;line-height:1}
-#bAtk svg{width:50px;height:32px;color:#fff;display:block;margin:auto}
+#bAtk svg{width:50px;height:32px;color:#fff;display:block;margin:auto;pointer-events:none}
 #weap{position:absolute;top:calc(203px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:124px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:800;font-size:15px;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);font-variant-numeric:tabular-nums;pointer-events:auto;cursor:pointer}
 #weap.none{display:none}#weap svg{width:40px;height:22px;color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}#weap #wIco{font-size:18px;line-height:1}
 #weap.empty b{color:#ff6b5a}
@@ -210,7 +210,7 @@ canvas.dying{filter:saturate(.2) contrast(1.12) brightness(.82)}
 body.aimfp #xhair,body.aimtp #xhair{display:block}
 body.aimtp #xhair{width:18px;height:18px;margin:-9px 0 0 -9px}
 #bAim{right:calc(198px + env(safe-area-inset-right));bottom:calc(136px + env(safe-area-inset-bottom));width:66px;height:66px;padding:0}
-#bAim svg{width:36px;height:36px;color:#fff;display:block;margin:auto}
+#bAim svg{width:36px;height:36px;color:#fff;display:block;margin:auto;pointer-events:none}
 #bAim.none{display:none}
 #bAim.on{background:rgba(232,72,52,.5);border-color:#ff8a78}
 
