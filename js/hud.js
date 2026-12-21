@@ -28,13 +28,20 @@ export function zoneAt(zones, x, z) {
 const km = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km';
 export function fmtTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`; }
 export function fmtMoney(v) { return '€ ' + Math.round(v).toLocaleString('it-IT'); }
-export function statRows(g, nZones) {
-  const s = g.st;
+export function statRows(g, nZones, X = {}) {
+  const s = g.st, a = g.act || {}, n1 = (v) => (+v || 0).toFixed(1).replace('.', ',');
+  const fmtR = (t) => { const m = Math.floor(t / 60), r = t - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };
+  const races = (X.races || []).map((r) => [r.n, a.best && a.best[r.id] ? fmtR(a.best[r.id]) : '—']);
   return [
     ['Tempo di gioco', fmtTime(g.t)], ['Soldi', fmtMoney(g.money)],
+    ['Gare vinte', (X.races ? Object.keys(a.wins || {}).length + ' su ' + X.races.length : '') + ((a.won || 0) > Object.keys(a.wins || {}).length ? ' · ' + a.won + ' vittorie in tutto' : '')], ...races,
+    ['Salti unici', (a.jumps || []).length + (X.jumps ? ' su ' + X.jumps : '')], ['Ceramiche nascoste', (a.cer ? a.cer.split(',').length : 0) + (X.cer ? ' su ' + X.cer : '')],
+    ['Salto più lungo', n1(s.jumpD) + ' m'], ['Salto più alto', n1(s.jumpH) + ' m'], ['Impennata più lunga', n1(s.whT) + ' s · ' + Math.round(s.whD || 0) + ' m'], ['Derapata più lunga', n1(s.drift) + ' s'],
+    ['Acrobazie pagate', String(s.stunts || 0)], ['Giri in volo', String(s.flips || 0)], ['Guadagni da acrobazie', fmtMoney(s.stuntMoney || 0)], ['Guadagni dalle gare', fmtMoney(a.raceMoney || 0)],
+    ['Veicoli consegnati al Ricettatore', String(a.nOrd || 0) + ' · ' + fmtMoney(a.ordMoney || 0)],
     ['Strada in auto', km(s.car)], ['Strada a piedi', km(s.foot)], ['A nuoto', km(s.swim)],
     ['Velocità massima', Math.round(s.vmax) + ' km/h'], ['Volo più lungo in auto', s.air.toFixed(1).replace('.', ',') + ' s'],
-    ['Salti', String(s.jumps)], ['Oggetti abbattuti', String(s.smash)], ['Auto finite in mare', String(s.splash)],
+    ['Salti a piedi', String(s.jumps)], ['Oggetti abbattuti', String(s.smash)], ['Auto finite in mare', String(s.splash)],
     ['Veicoli comprati dai concessionari', String(s.vbuy || 0)], ['Veicoli venduti ai concessionari', String(s.vsold || 0)],
     ['Volte sceso dall\'auto', String(s.exits)], ['Veicoli presi', String(s.stolen || 0)], ['Pedoni investiti', String(s.peds || 0)], ['Pedoni stesi a pugni', String(s.ko || 0)], ['Colpi sparati', String(s.shots || 0)], ['Esplosivi lanciati', String(s.blasts || 0)], ['Pedoni abbattuti con le armi', String(s.downed || 0)], ['Pedoni uccisi', String(s.killed || 0)], ['Interventi dell\'ambulanza', String(s.rescues || 0)], ['Passanti rapinati', String(s.robbed || 0)], ['Negozi rapinati', String(s.shops || 0)], ['Ricoveri al pronto soccorso', String(s.deaths || 0)], ['Pasti e consumazioni', String(s.meals || 0)], ['Capi di vestiario comprati', String(s.clothes || 0)], ['Zone visitate', g.zones.length + (nZones ? ' su ' + nZones : '')],
   ];

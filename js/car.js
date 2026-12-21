@@ -22,7 +22,7 @@ export class Car {
     this.u = 0; this.v = 0; this.r = 0;            // velocità longitudinale, laterale (m/s), imbardata (rad/s)
     this.rpm = spec.idle; this.gear = 1; this.shiftT = 0; this.auto = true; this.clutch = 1;
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0; this.lean = 0; this.leanV = 0; this.dem = 0;
-    this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false;
+    this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
     this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
@@ -32,10 +32,13 @@ export class Car {
     const L = spec.L || 4.45, W = spec.W || 1.86, rad = Math.min(1.3, W / 2 + 0.02), n = Math.max(3, Math.ceil(L / 1.7)), e = Math.max(0.4, L / 2 - rad + 0.14);
     this.circles = []; for (let i = 0; i < n; i++) this.circles.push([e - 2 * e * i / (n - 1), i === 0 || i === n - 1 ? rad - 0.01 : rad + 0.02]);
     this.reach = L / 2 + 1.4; this.pw = Math.max(1.0, (spec.a + spec.b) / 2); this.ps = Math.max(0.6, W / 2 - 0.13);
+    // impennata: quanto si alza un due ruote, dalla ripresa in prima (un cinquantino poco, una sportiva tanto; la bici a forza di gambe)
+    this.whK = !spec.two ? 0 : spec.pedal ? 0.7 : clamp(0.45 + 345 * (spec.tq || 1) * spec.gears[0] * spec.final * 0.88 / spec.r / spec.m / 14, 0.5, 1.1);
+    this.wh = this.whV = 0;
     if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
   place(x, z, yaw) {
-    this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0;
+    this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
     this.y = this.w.surfaceAt(x, z) + 0.0; this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
   }
   get speed() { return Math.hypot(this.u, this.v); }
@@ -60,7 +63,7 @@ export class Car {
   // curva un po' quadratica: un colpetto piega poco), col dito o la levetta segue la posizione. La piega va verso quella
   // chiesta come una molla smorzata (parte lenta, poi va, si ferma senza rimbalzi); l'imbardata segue la piega che c'è
   twoTurn(dt, inp, mu) {
-    const S = this.S, sp = Math.abs(this.u), Lb = S.a + S.b, want = clamp(inp.steer || 0, -1, 1);
+    const S = this.S, sp = Math.abs(this.u), Lb = S.a + S.b, want = clamp(inp.steer || 0, -1, 1) * clamp(1 - this.wh * 0.9, 0.35, 1);   // in impennata si sterza poco
     const grow = Math.abs(want) > Math.abs(this.dem) && Math.sign(want) === Math.sign(this.dem || want);
     const dRate = inp.analog ? 10 : grow ? 3.2 : 5;
     this.dem += clamp(want - this.dem, -dRate * dt, dRate * dt);
@@ -75,6 +78,21 @@ export class Car {
     this.v *= 1 - Math.min(1, dt * 9);   // una moto non scivola di lato
     this.steer = sp > 0.5 ? clamp(Math.atan(Lb * this.r / Math.max(1, this.u)), -0.5, 0.5) : bar;   // la ruota davanti, solo da vedere
   }
+  // impennata (gt49): tirandosi indietro (inp.wh) col gas la ruota davanti si alza; più gas, più in alto. È una molla poco smorzata
+  // con un po' di scossoni della strada: oscilla e va tenuta col gas. Oltre i 50° circa il peso passa dietro la ruota e la moto
+  // tende a ribaltarsi (oltre i 70° si cade all'indietro: whLoop). Lasciando il gas o frenando la ruota torna giù
+  wheelie(dt, inp, thr, brk) {
+    const sp = this.u, pull = inp.wh && sp > 1.2 && this.gear > 0;
+    let tgt = pull ? (0.1 + 0.62 * thr) * this.whK : 0;
+    if (pull && sp > 22) tgt *= clamp(1 - (sp - 22) / 30, 0.4, 1);   // forte, l'aria la tiene giù
+    let acc = 30 * (tgt - this.wh) - 5 * this.whV;
+    if (this.wh > 0.85) acc += 14 * (this.wh - 0.85);
+    if (!pull && brk > 0.1) acc -= 12 * brk;
+    if (this.wh > 0.05) acc += (Math.random() - 0.5) * 18;
+    this.whV += acc * dt; this.wh += this.whV * dt;
+    if (this.wh <= 0) { if (this.whV < -2.2) this.events.push({ t: 'whland', v: -this.whV }); this.wh = 0; this.whV = Math.max(0, this.whV); }
+    if (this.wh > 1.22) { this.whLoop = true; this.events.push({ t: 'loop' }); this.wh = 0; this.whV = 0; }
+  }
   // input: thr 0..1, brk 0..1, steer -1..1 (destra positiva), hand 0/1
   update(dt, inp) {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
@@ -85,6 +103,7 @@ export class Car {
     const S = this.S, w = this.w;
     this.hand = inp.hand ? 1 : 0;   // freno a mano (prima l'ingresso non arrivava mai all'auto)
     let thr = inp.thr, brk = inp.brk;
+    if (S.two && inp.wh && thr > 0.2) brk = 0;   // gas e freno insieme su un due ruote: non frena, ci si tira indietro per impennare
     // --- logica arcade di retromarcia: freno da fermo = retro, gas da fermo = prima
     if (this.auto) {
       if (this.gear > 0 && brk > 0.5 && thr < 0.1 && this.u < 0.6) { this.reverseHold += dt; if (this.reverseHold > 0.25) { this.gear = -1; this.reverseHold = 0; this.events.push({ t: 'shift', up: false }); } }
@@ -202,7 +221,7 @@ export class Car {
       // in sella (gt47b): modello arcade delle moto. Il comando chiede una piega, la piega fa la curva (curva coordinata:
       // r = g·tan(piega)/v, entro la presa delle gomme), da quasi fermi si gira col manubrio. Gas e freno non c'entrano
       // con lo sterzo (prima, accelerando, il carico passava dietro e la gomma davanti non teneva più)
-      this.u += du * dt; this.twoTurn(dt, inp, mu);
+      this.u += du * dt; this.twoTurn(dt, inp, mu); this.wheelie(dt, inp, thr, brk);
     } else if (Math.abs(u) > 1.0 && onGround) {
       const dv = (Fyf * Math.cos(this.steer) + Fyr) / S.m - u * r;
       let dr = (S.a * Fyf * Math.cos(this.steer) - S.b * Fyr) / S.Iz;

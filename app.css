@@ -257,3 +257,34 @@ body.inside #mini,body.inside #banner,body.inside #street,body.inside #nav,body.
 #garList .gar button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:6px 11px;font-size:13px;margin-left:6px}
 /* parrucchieri (gt46): pallino del colore nelle voci del menu */
 .svDot{display:inline-block;width:14px;height:14px;border-radius:50%;margin:0 7px -2px 0;border:2px solid rgba(255,255,255,.7);vertical-align:baseline}
+
+/* attività (gt49): proposta, tabellone di gara, scritte grandi, esito, acrobazie */
+#actHud{position:absolute;top:calc(106px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(12,20,28,.8);padding:6px 8px 6px 14px;border-radius:12px;pointer-events:auto;max-width:min(560px,70vw);border-bottom:3px solid #f2c230}
+#actHud b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+#actHud span{font-size:12.5px;font-weight:600;opacity:.92;line-height:1.25}
+#actHud.late{border-bottom-color:#ff3b30}#actHud.late b{color:#ff6b5e}
+#actHud button{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;width:30px;height:30px;font-size:15px;flex:none}
+#actHud button.hide{display:none}
+#actBig{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(.8);font-size:88px;font-weight:900;font-style:italic;opacity:0;transition:opacity .25s,transform .25s;text-shadow:0 4px 18px rgba(0,0,0,.7),0 0 3px #000;white-space:nowrap}
+#actBig.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#actBig.count{color:#fff}#actBig.go{color:#46d778}#actBig.ok{color:#f2c230;font-size:64px}#actBig.ko{color:#ff5a4d;font-size:64px}
+#actBox{position:fixed;left:50%;bottom:calc(132px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:9;background:rgba(12,20,28,.88);border:1px solid rgba(255,255,255,.14);border-left:4px solid #f2c230;border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center;max-width:min(460px,86vw)}
+#actBox b{font-size:16px}#actBox span{font-size:13px;opacity:.9;line-height:1.3}
+#actBox button,#actRes button{margin-top:4px;background:#f2c230;color:#1c2430;border:0;border-radius:10px;padding:9px 18px;font-weight:800;font-size:15px}
+#actBox button.hide{display:none}
+#actRes{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:9;background:rgba(12,20,28,.9);border-radius:14px;padding:14px 22px;text-align:center;min-width:240px;border-top:4px solid #ff5a4d}
+#actRes.ok{border-top-color:#f2c230}
+#actRes>b{display:block;font-size:30px;font-style:italic;font-weight:900;margin-bottom:6px}
+#actRes.ok>b{color:#f2c230}#actRes:not(.ok)>b{color:#ff5a4d}
+#actResS div{font-size:14px;line-height:1.5;opacity:.92}
+#actRes .rbtns{display:flex;gap:10px;justify-content:center;margin-top:10px}
+#actRes #actClose{background:rgba(255,255,255,.16);color:#fff}
+#actRes button.hide{display:none}
+#stunt{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .3s;text-shadow:0 2px 8px rgba(0,0,0,.85),0 0 2px #000;white-space:nowrap}
+#stunt.show{opacity:1}
+#stunt b{display:block;font-size:30px;font-weight:900;font-style:italic;color:#ffd23a}
+#stunt span{display:block;font-size:15px;font-weight:700}
+#stunt.gold b{color:#ffcf33;font-size:38px}#stunt.ko b{color:#ff6b5e}#stunt.live b{font-size:24px}
+body.touch #stunt{bottom:calc(200px + env(safe-area-inset-bottom))}
+body.touch #actBox{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
+body.inside #actBox,body.svc #actBox,body.inside #actHud,body.svc #actHud{display:none}

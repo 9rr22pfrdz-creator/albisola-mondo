@@ -1,15 +1,15 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt48';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt48';
-import { planEdge, ShopBuilder } from './signs.js?v=gt48';
-import { PorticoBuilder } from './portici.js?v=gt48';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt48';
-import { garageRoom } from './workshop.js?v=gt48';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt48';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt49';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt49';
+import { planEdge, ShopBuilder } from './signs.js?v=gt49';
+import { PorticoBuilder } from './portici.js?v=gt49';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt49';
+import { garageRoom } from './workshop.js?v=gt49';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt49';
 
-const V = 'gt48';
+const V = 'gt49';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -397,7 +397,23 @@ export class World {
         }
       }
     }
+    const rp = this.ramps && this.ramps.get(k);
+    if (rp) for (const r of rp) {   // rampe dei salti (js/stunts.js): cuneo pieno che sale lungo la sua direzione
+      if (r.y === null) continue; const ex = x - r.x, ez = z - r.z, a = ex * r.dx + ez * r.dz, b = ex * r.dz - ez * r.dx;
+      if (a < 0 || a > r.L || Math.abs(b) > r.W / 2) continue;
+      const top = r.y + r.H * a / r.L; if (top > g && top < y + 1.6) g = top;
+    }
     return g;
+  }
+  // rampa: piede in (x, z) alla quota y (null finché non si sa), lunga L verso a, larga W, alta H in cima; vale in tutti i riquadri che tocca
+  addRamp(r) {
+    r.dx = Math.sin(r.a); r.dz = Math.cos(r.a); if (!this.ramps) this.ramps = new Map();
+    const xs = [r.x, r.x + r.dx * r.L], zs = [r.z, r.z + r.dz * r.L], m = r.W;
+    for (let i = Math.floor((Math.min(...xs) - m - this.x0) / this.TILE); i <= Math.floor((Math.max(...xs) + m - this.x0) / this.TILE); i++)
+      for (let j = Math.floor((Math.min(...zs) - m - this.z0) / this.TILE); j <= Math.floor((Math.max(...zs) + m - this.z0) / this.TILE); j++) {
+        const k = i + '_' + j; if (!this.ramps.has(k)) this.ramps.set(k, []); this.ramps.get(k).push(r);
+      }
+    return r;
   }
   tunnelAt(x, z, y) {   // nome della galleria in cui si trova il punto (o null)
     const t = this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE));

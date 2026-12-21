@@ -4,7 +4,7 @@
 // Le vetrine senza un negozio mappato prendono tende corte, insegne di mestiere, insegne vecchie senza scritta, saracinesche.
 // Tutto è disegnato in codice: nessun logo, solo testo e simboli generici (croce verde, T).
 import * as THREE from 'three';
-import { glow } from './daynight.js?v=gt48';
+import { glow } from './daynight.js?v=gt49';
 
 // ---------------------------------------------------------------- caratteri (liberi, in fonts/)
 export const SIGN_FONTS = [
