@@ -8,8 +8,19 @@ export const CAR_SPEC = {
   brake: 15500, hand: 8000, mu: 1.38, B: 8.5, drag: 0.5, roll: 190,
   shiftTime: 0.13,
 };
-function torque(rpm) {   // Nm, 4 cilindri turbo "sportivo"
-  const pts = [[0, 0], [800, 150], [1800, 250], [3000, 330], [4800, 345], [6200, 320], [7200, 280], [7600, 0]];
+// Due fisiche di guida. 'gt50' è quella di prima (all'utente piaceva molto: è conservata identica e si può rimettere
+// dalle opzioni, «Fisica di guida: classica»). 'gt51' cambia solo: coppia ai bassi giri e moltiplicazione del
+// convertitore di coppia mentre la frizione slitta (partenze in salita), pedale progressivo (a mezzo gas in salita si
+// parte), ruote sterzate da quasi fermi senza attrito di strisciamento (la deriva laterale della cinematica), senza aiuti
+// un retrotreno che tiene di più col gas e un poco di stabilità. Ai regimi alti la coppia è la stessa: stessa velocità
+// massima. lo: coppia a 800, 1800, 3000 giri; conv: moltiplicazione con la frizione che slitta del tutto; ped: esponente
+// del pedale; kin: deriva cinematica; na*: senza aiuti (presa usata dal gas, trazione, stabilità, smorzamento laterale)
+export const DRIVE = {
+  gt50: { lo: [150, 250, 330], conv: 0, ped: 1, kin: 0, naUsed: 0.9, naTrac: 1.15, naYaw: 0, naDamp: 0.6 },
+  gt51: { lo: [215, 305, 345], conv: 0.7, ped: 0.6, kin: 1, naUsed: 0.6, naTrac: 1.05, naYaw: 1.1, naDamp: 0.9 },
+};
+function torque(rpm, lo = DRIVE.gt50.lo) {   // Nm, 4 cilindri turbo "sportivo"
+  const pts = [[0, 0], [800, lo[0]], [1800, lo[1]], [3000, lo[2]], [4800, 345], [6200, 320], [7200, 280], [7600, 0]];
   for (let i = 1; i < pts.length; i++) if (rpm <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (rpm - x0) / (x1 - x0); }
   return 0;
 }
@@ -32,7 +43,7 @@ export class Car {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0; this.lean = 0; this.leanV = 0; this.dem = 0;
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
-    this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
+    this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt51; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
   setSpec(spec) {
@@ -144,7 +155,8 @@ export class Car {
     this.rpm += (engW - this.rpm) * Math.min(1, dt * 25);
     let limiter = false;
     if (this.rpm > S.redline) { limiter = true; this.limiterT += dt; } else this.limiterT = 0;
-    let Te = thr * torque(this.rpm / rk) * this.tq * this.power;
+    const D = S.two ? DRIVE.gt50 : this.drive;   // moto e scooter: la loro guida (gt48) resta com'è
+    let Te = (D.ped === 1 ? thr : Math.pow(thr, D.ped)) * torque(this.rpm / rk, D.lo) * this.tq * this.power * (1 + D.conv * (1 - this.clutch) / 0.75);
     if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
     if (this.rpm > S.limiter) Te = 0;
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
@@ -202,13 +214,13 @@ export class Car {
       const handGrip = this.hand ? 0.42 : 1;
       // aderenza posteriore ridotta se c'è pattinamento (cerchio di aderenza)
       const FxR = Fdrive;
-      const lim = mu * Fzr; const used = Math.min(this.assist ? 0.4 : 0.9, Math.abs(FxR) / (lim + 1));
+      const lim = mu * Fzr; const used = Math.min(this.assist ? 0.4 : D.naUsed, Math.abs(FxR) / (lim + 1));
       Fyf = tire(af, Fzf, mu);
       Fyr = tire(ar, Fzr, mu * 1.08 * handGrip * Math.sqrt(1 - used * used));
       this.slipF = Math.abs(af); this.slipR = Math.abs(ar);
     } else { this.slipF = this.slipR = 0; }
     // forza di trazione limitata dall'aderenza (controllo trazione se assistenze attive)
-    const tractionLim = mu * Fzr * (this.assist ? 0.98 : 1.15);
+    const tractionLim = mu * Fzr * (this.assist ? 0.98 : D.naTrac);
     let Fx = clamp(Fdrive, -tractionLim * 1.2, tractionLim);
     this.wheelSpin = Math.max(0, (Math.abs(Fdrive) - tractionLim) / (tractionLim + 1));
     if (this.assist) this.wheelSpin = Math.min(this.wheelSpin, 0.12);
@@ -241,15 +253,19 @@ export class Car {
         const rMax = mu * G / Math.max(3, Math.abs(u));
         const rT = clamp(u * Math.tan(this.steer) / L, -rMax, rMax);
         if (Math.abs(r) > Math.abs(rT) || Math.sign(r) !== Math.sign(rT)) dr += (rT - r) * 5.5;
+      } else if (D.naYaw && !this.hand) {   // senza aiuti: lascia derapare, frena solo l'imbardata che va oltre di molto la traiettoria
+        const rMax = mu * G / Math.max(3, Math.abs(u)) * 1.2, rT = clamp(u * Math.tan(this.steer) / L, -rMax, rMax);
+        const ex = Math.sign(r) === Math.sign(rT) ? Math.abs(r) - Math.abs(rT) - 0.2 : Math.abs(r) - 0.2;
+        if (ex > 0) dr -= Math.sign(r) * ex * D.naYaw * 4;
       }
       this.u += du * dt; this.v += dv * dt; this.r += dr * dt;
-      this.v *= 1 - Math.min(1, dt * (this.assist && !this.hand ? 1.6 : 0.6));
+      this.v *= 1 - Math.min(1, dt * (this.assist && !this.hand ? 1.6 : this.hand ? 0.6 : D.naDamp));
     } else {
       // bassa velocità: modello cinematico
       this.u += du * dt;
       const rk = this.u * Math.tan(this.steer) / L;
       this.r += (rk - this.r) * Math.min(1, dt * 12);
-      this.v *= 1 - Math.min(1, dt * 8);
+      this.v += (D.kin * S.b * this.r - this.v) * Math.min(1, dt * 8);   // il baricentro gira attorno all'asse posteriore: niente deriva davanti
       if (!onGround) { this.r *= 1 - dt * 0.5; }
     }
     if (brakeDir !== 0 && Math.sign(this.u) !== Math.sign(u) && Math.abs(Fx) < Fb) this.u = 0;
@@ -422,6 +438,7 @@ export class Car {
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;   // pilone sotto l'impalcato su cui sto passando
           if (c.y0 === undefined) c.y0 = this.w.groundAt(c.c[0], c.c[1]);
           if (c.y0 > this.y + 2.5) continue;                           // albero o palo sul monte sopra una galleria
+          if (c.y0 < this.y - 4) continue;                             // albero, palo o auto in sosta a terra sotto il viadotto su cui passo
           const dx = cx - c.c[0], dz = cz - c.c[1], d = Math.hypot(dx, dz), m = rad + c.c[2];
           if (d >= m || d < 1e-4) continue; nx = dx / d; nz = dz / d; pen = m - d;
           if (c.veh) continue;   // altri veicoli: urti tra corpi rigidi (bodies.js), non muri

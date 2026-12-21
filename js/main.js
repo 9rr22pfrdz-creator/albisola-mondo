@@ -1,46 +1,46 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt50';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt50';
-import { CarAudio } from './audio.js?v=gt50';
-import { playerCar, setCarLevel } from './models.js?v=gt50';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH } from './vehicles.js?v=gt50';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt50';
-import { Traffic } from './traffic.js?v=gt50';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt50';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt50';
-import { FX } from './fx.js?v=gt50';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt50';
-import { Walker, makeHero } from './foot.js?v=gt50';
-import { normLook } from './look.js?v=gt50';
-import { Crowd } from './peds.js?v=gt50';
-import { Board } from './board.js?v=gt50';
-import { Occupants, seatOf } from './occupants.js?v=gt50';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt50';
-import { Pickups } from './pickups.js?v=gt50';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt50';
-import { Explosives } from './explosives.js?v=gt50';
-import { loadSignFonts } from './signs.js?v=gt50';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt50';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt50';
-import { garLocal, WT as GWT } from './garages.js?v=gt50';
-import { Interior } from './interior.js?v=gt50';
-import { Heist } from './heist.js?v=gt50';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt50';
-import { ShopMenu } from './shopmenu.js?v=gt50';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt50';
-import { dealDesk, dealerCard } from './dealer.js?v=gt50';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt50';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt50';
-import { MapView } from './mapview.js?v=gt50';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt50';
-import { NavFX } from './navfx.js?v=gt50';
-import { Rescue } from './rescue.js?v=gt50';
-import { Activities } from './activities.js?v=gt50';
-import { Stunts } from './stunts.js?v=gt50';
-import { Ceramics } from './ceramics.js?v=gt50';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt51';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt51';
+import { CarAudio } from './audio.js?v=gt51';
+import { playerCar, setCarLevel } from './models.js?v=gt51';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH } from './vehicles.js?v=gt51';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt51';
+import { Traffic } from './traffic.js?v=gt51';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt51';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt51';
+import { FX } from './fx.js?v=gt51';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt51';
+import { Walker, makeHero } from './foot.js?v=gt51';
+import { normLook } from './look.js?v=gt51';
+import { Crowd } from './peds.js?v=gt51';
+import { Board } from './board.js?v=gt51';
+import { Occupants, seatOf } from './occupants.js?v=gt51';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt51';
+import { Pickups } from './pickups.js?v=gt51';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt51';
+import { Explosives } from './explosives.js?v=gt51';
+import { loadSignFonts } from './signs.js?v=gt51';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt51';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt51';
+import { garLocal, WT as GWT } from './garages.js?v=gt51';
+import { Interior } from './interior.js?v=gt51';
+import { Heist } from './heist.js?v=gt51';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt51';
+import { ShopMenu } from './shopmenu.js?v=gt51';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt51';
+import { dealDesk, dealerCard } from './dealer.js?v=gt51';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt51';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt51';
+import { MapView } from './mapview.js?v=gt51';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt51';
+import { NavFX } from './navfx.js?v=gt51';
+import { Rescue } from './rescue.js?v=gt51';
+import { Activities } from './activities.js?v=gt51';
+import { Stunts } from './stunts.js?v=gt51';
+import { Ceramics } from './ceramics.js?v=gt51';
 
-const V = 'gt50';
+const V = 'gt51';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -50,7 +50,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------- impostazioni (salvate)
-const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
+const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt51', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
@@ -205,7 +205,7 @@ const isSea = (veh) => !!(VEHICLES[veh].boat || VEHICLES[veh].plane);   // barch
 if (G.hero && isSea(VSTART.veh) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca: si riparte con la Maestrale
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
 const car = new Car(world, specOf(VSTART.veh));
-car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto';
+car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt51;
 car.place(sp.x, sp.z, sp.a);
 if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina, altrimenti sulla strada più vicina
   if (G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150) car.place(G.car[0], G.car[1], G.car[2]);
@@ -1364,7 +1364,7 @@ $('#mClose').addEventListener('click', () => toggleMenu(false));
 $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggleMenu(false); });
 for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
 if (OPT.steer !== 'tilt') OPT.steer = 'slider';
-$('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
+$('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optDrive').value = DRIVE[OPT.drive] ? OPT.drive : 'gt51'; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
 $('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
 $('#optTime').value = OPT.time || 'auto';
 $('#optTime').addEventListener('change', (e) => { OPT.time = e.target.value; saveOpt(); });
@@ -1372,6 +1372,7 @@ $('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.valu
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
 $('#optAssist').addEventListener('change', (e) => { OPT.assist = e.target.value; saveOpt(); car.assist = OPT.assist === 'on'; });
+$('#optDrive').addEventListener('change', (e) => { OPT.drive = e.target.value; saveOpt(); car.drive = DRIVE[OPT.drive] || DRIVE.gt51; });
 $('#optVol').addEventListener('input', (e) => { OPT.vol = +e.target.value; saveOpt(); audio.setVolume(OPT.vol); });
 $('#optQ').addEventListener('change', (e) => { OPT.q = e.target.value; saveOpt(); flash('Ricarico…'); setTimeout(() => location.reload(), 400); });
 $('#gears').classList.toggle('hide', car.auto);
@@ -2444,7 +2445,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { DRIVE, ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)

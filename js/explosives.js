@@ -4,7 +4,7 @@
 // Questo modulo li muove, li disegna e dice dove è scoppiato o si è rotto qualcosa (events); i danni li decide main.js, che
 // chiede anche chi sta nel fuoco (fires).
 import * as THREE from 'three';
-import { armMesh, GRAV } from './weapons.js?v=gt50';
+import { armMesh, GRAV } from './weapons.js?v=gt51';
 
 const FUSE = 2.5;        // secondi dal lancio allo scoppio di una granata
 const ROCKET = 42;       // velocità del razzo (m/s)

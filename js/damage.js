@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt50';
+import { VEHICLES } from './vehicles.js?v=gt51';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -140,10 +140,46 @@ function hingeOf(L, id, side) {
 
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
 const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
-const INNER = new THREE.MeshLambertMaterial({ color: '#0d0d0e', side: THREE.BackSide });
+const INNER = new THREE.MeshLambertMaterial({ color: '#1a1b1e', emissive: '#0c0c0e', side: THREE.BackSide });
 const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.DoubleSide });   // il vano sotto un pezzo staccato
 const LINING = new THREE.MeshLambertMaterial({ color: '#34353a', side: THREE.BackSide });   // pannello interno delle portiere
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
+
+// abitacolo (gt51): pavimento, paratia, cruscotto, volante col piantone, sedili davanti e divano dietro, nelle misure del
+// veicolo (L: layoutOf). Compare la prima volta che si apre o si perde una portiera: dal vano si vede l'interno, non la
+// strada dall'altra parte. Una geometria per tipo di veicolo, condivisa
+const CABIN = new Map(), CABIN_M = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#1b1c20' });
+function cabinGeo(i, L) {
+  let g = CABIN.get(i); if (g) return g;
+  const parts = [], col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+  const add = (geo, hex) => { const c = col(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) { a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(geo.index ? geo.toNonIndexed() : geo); };
+  const W = L.W * 0.93, [zb, zf] = L.doors[0], h = clamp(Math.min(L.hb - 0.42, L.hr - 0.98), 0.38, 1.6), zs = zb + 0.3 * (zf - zb), xs = L.W * 0.45;
+  const zr = L.doors.length > 1 ? L.doors[L.doors.length - 1][0] : zb - 0.25, yf = h - 0.24, yd = Math.min(L.hb - 0.04, L.hr - 0.3);
+  const DARK = '#3a3c42', SEAT = '#5b5e66', TRIM = '#1e1f22';
+  add(new THREE.BoxGeometry(W * 2, 0.04, zf + 0.25 - zr).translate(0, yf, (zf + 0.25 + zr) / 2), TRIM);                  // pavimento
+  add(new THREE.BoxGeometry(W * 2, yd - yf, 0.05).translate(0, (yd + yf) / 2, zf + 0.22), TRIM);                         // paratia del motore
+  add(new THREE.BoxGeometry(W * 2, 0.2, 0.46).translate(0, yd - 0.1, zf), DARK);                                         // cruscotto
+  add(new THREE.BoxGeometry(W * 1.2, 0.05, 0.2).rotateX(-0.5).translate(0, yd - 0.02, zf - 0.2), TRIM);                  // palpebra degli strumenti
+  const wz = Math.min(zf - 0.32, zs + 0.5), wy = Math.min(yd - 0.02, h + 0.42);
+  add(new THREE.TorusGeometry(0.17, 0.022, 6, 20).rotateX(-0.42).translate(xs, wy, wz), TRIM);                          // volante
+  add(new THREE.BoxGeometry(0.3, 0.03, 0.03).rotateX(-0.42).translate(xs, wy, wz), TRIM);                                // razze
+  add(new THREE.CylinderGeometry(0.03, 0.035, zf - wz + 0.05, 6).rotateX(Math.PI / 2 - 0.42).translate(xs, wy + 0.05, (wz + zf) / 2 + 0.03), TRIM);   // piantone
+  for (const sx of [1, -1]) {   // sedili davanti
+    add(new THREE.BoxGeometry(0.46, 0.11, 0.5).translate(sx * xs, h - 0.06, zs), SEAT);
+    add(new THREE.BoxGeometry(0.46, 0.6, 0.11).rotateX(-0.22).translate(sx * xs, h + 0.24, zs - 0.33), SEAT);
+    add(new THREE.BoxGeometry(0.26, 0.16, 0.09).translate(sx * xs, h + 0.62, zs - 0.42), SEAT);
+  }
+  if (L.doors.length > 1) {   // divano dietro
+    const zq = L.doors[1][0] + 0.45 * (L.doors[1][1] - L.doors[1][0]);
+    add(new THREE.BoxGeometry(W * 1.7, 0.11, 0.48).translate(0, h - 0.06, zq), SEAT);
+    add(new THREE.BoxGeometry(W * 1.7, 0.56, 0.11).rotateX(-0.2).translate(0, h + 0.22, zq - 0.32), SEAT);
+  }
+  g = new THREE.BufferGeometry();
+  const n = parts.reduce((s, q) => s + q.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
+  let o = 0; for (const q of parts) { P.set(q.attributes.position.array, o * 3); N.set(q.attributes.normal.array, o * 3); C.set(q.attributes.color.array, o * 3); o += q.attributes.position.count; q.dispose(); }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeBoundingSphere();
+  CABIN.set(i, g); return g;
+}
 
 // stato dei danni di un modello guidabile (M: { group, wheels, veh, ... } come lo crea main.js o il traffico)
 export class Dmg {
@@ -261,6 +297,7 @@ export class Dmg {
   detach(p, dx, dz, amount) {
     if (p.st === 2) return; p.st = 2;
     (this.off || (this.off = [])).push({ p, dx, dz, k: Math.min(1.6, 0.6 + amount / 300) });
+    if (p.kind === 'door') this.open();
     if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
     this.under(p);
   }
@@ -289,9 +326,15 @@ export class Dmg {
   door(id) {
     if (!this.L.doors.length || this.dead) return null;
     this.prep(); const p = this.parts.find((q) => q.id === id); if (!p || p.st === 2) return null;
-    if (!p.lining) { p.lining = []; for (const e of this.def) if (!e.small && e.m.parent === p.piv) { const m = new THREE.Mesh(e.m.geometry, LINING); p.piv.add(m); p.lining.push(m); } }
+    this.open(); return p;
+  }
+  // l'abitacolo si vede: lamiera interna su tutte le portiere (anche quelle chiuse dall'altra parte: prima da dentro erano
+  // trasparenti e si vedeva la strada attraverso l'auto), il guscio scuro e gli interni
+  open() {
+    if (this.cab) return; this.cab = true;
+    for (const p of this.parts) if (p.kind === 'door' && !p.lining) { p.lining = []; for (const e of this.def) if (!e.small && e.m.parent === p.piv) { const m = new THREE.Mesh(e.m.geometry, LINING); p.piv.add(m); p.lining.push(m); } }
     if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
-    return p;
+    if (this.L.doors.length && !this.v.two && !this.v.boat && !this.v.plane) { const m = new THREE.Mesh(cabinGeo(this.M.veh, this.L), CABIN_M); this.M.group.add(m); this.cabin = m; }
   }
   // pezzi staccati da questo fotogramma (li prende chi li fa volare)
   takeOff() { const o = this.off; this.off = null; return o; }
@@ -328,7 +371,7 @@ export class Dmg {
   restore(s) {
     if (!s) return; this.hp = s.hp ?? HP.MAX; if (!s.d || !s.d.length) return;
     this.prep(); for (const [x, y, z, dx, dz, dep, R] of s.d) this.dent(x, y, z, dx, dz, dep, R); this.dents = s.d.slice();
-    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); } this.under(p); } else p.st = 1; }
+    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind === 'door') this.open(); if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); } this.under(p); } else p.st = 1; }
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore

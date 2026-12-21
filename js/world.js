@@ -1,15 +1,15 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt50';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt50';
-import { planEdge, ShopBuilder } from './signs.js?v=gt50';
-import { PorticoBuilder } from './portici.js?v=gt50';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt50';
-import { garageRoom } from './workshop.js?v=gt50';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt50';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt51';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt51';
+import { planEdge, ShopBuilder } from './signs.js?v=gt51';
+import { PorticoBuilder } from './portici.js?v=gt51';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt51';
+import { garageRoom } from './workshop.js?v=gt51';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt51';
 
-const V = 'gt50';
+const V = 'gt51';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -244,6 +244,50 @@ function collNear(c, x, z, r) {
   if (c.c) return !(Math.abs(c.c[0] - x) > r + c.c[2] || Math.abs(c.c[1] - z) > r + c.c[2]);
   if (c.seg) { const s = c.seg; return !(Math.min(s[0], s[2]) > x + r || Math.max(s[0], s[2]) < x - r || Math.min(s[1], s[3]) > z + r || Math.max(s[1], s[3]) < z - r); }
   return true;
+}
+
+// ---- terreno attorno agli imbocchi delle gallerie: le celle segnate aperte (d.ho) si ritagliano, tolta l'impronta del tubo
+// (per ogni tratto il quadrilatero tra le pareti, con le stesse normali a mitra delle pareti). Ogni triangolo della cella
+// meno ogni quadrilatero = pezzi convessi (Sutherland-Hodgman); i vertici nuovi prendono posizione, colore e coordinate
+// della mappa dal triangolo (stesso piano), la normale da quella dei due vertici più vicini (k: a, b, peso)
+function tunnelFill(d, hole, C, n, pos, col, suv) {
+  const Q = [];
+  for (const tu of d.tu) {
+    const p = tu.p, np = p.length / 3, hw = tu.w / 2 + 1.0, sn = [];
+    for (let k = 0; k + 1 < np; k++) { const dx = p[k * 3 + 3] - p[k * 3], dz = p[k * 3 + 5] - p[k * 3 + 2], L = Math.hypot(dx, dz) || 1; sn.push([-dz / L, dx / L]); }
+    const VN = [];
+    for (let k = 0; k < np; k++) { const a = sn[Math.max(0, k - 1)], b = sn[Math.min(sn.length - 1, k)]; let mx = a[0] + b[0], mz = a[1] + b[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml; const cs = Math.max(0.5, mx * b[0] + mz * b[1]); VN.push([mx / cs, mz / cs]); }
+    for (let k = 0; k + 1 < np; k++) {
+      const ax = p[k * 3], az = p[k * 3 + 2], bx = p[k * 3 + 3], bz = p[k * 3 + 5]; if (Math.hypot(bx - ax, bz - az) < 0.05) continue;
+      const q = [[ax + VN[k][0] * hw, az + VN[k][1] * hw], [bx + VN[k + 1][0] * hw, bz + VN[k + 1][1] * hw], [bx - VN[k + 1][0] * hw, bz - VN[k + 1][1] * hw], [ax - VN[k][0] * hw, az - VN[k][1] * hw]];
+      // orientato in senso antiorario (area positiva nel piano x-z) per avere i lati con la normale verso fuori
+      let ar = 0; for (let e = 0; e < 4; e++) { const [x1, z1] = q[e], [x2, z2] = q[(e + 1) % 4]; ar += x1 * z2 - x2 * z1; } if (ar < 0) q.reverse();
+      const H = []; for (let e = 0; e < 4; e++) { const [x1, z1] = q[e], [x2, z2] = q[(e + 1) % 4], ex = x2 - x1, ez = z2 - z1; H.push([ez, -ex, -(ez * x1 - ex * z1)]); }   // f > 0 fuori dal lato
+      Q.push({ H, x0: Math.min(...q.map((v) => v[0])), x1: Math.max(...q.map((v) => v[0])), z0: Math.min(...q.map((v) => v[1])), z1: Math.max(...q.map((v) => v[1])) });
+    }
+  }
+  const out = { p: [], c: [], u: [], k: [], n: 0 };
+  const V = (i) => ({ x: pos[i * 3], y: pos[i * 3 + 1], z: pos[i * 3 + 2], r: col[i * 3], g: col[i * 3 + 1], b: col[i * 3 + 2], u: suv[i * 2], v: suv[i * 2 + 1], a: i, bb: i, w: 0 });
+  const lerp = (A, B, t) => { const near = t < 0.5 ? A : B; return { x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t, z: A.z + (B.z - A.z) * t, r: A.r + (B.r - A.r) * t, g: A.g + (B.g - A.g) * t, b: A.b + (B.b - A.b) * t, u: A.u + (B.u - A.u) * t, v: A.v + (B.v - A.v) * t, a: near.a, bb: near.bb, w: near.w }; };
+  const clip = (poly, h, sgn) => {   // tiene la parte con sgn * f >= 0
+    const o = [];
+    for (let i = 0; i < poly.length; i++) {
+      const A = poly[i], B = poly[(i + 1) % poly.length], fa = sgn * (h[0] * A.x + h[1] * A.z + h[2]), fb = sgn * (h[0] * B.x + h[1] * B.z + h[2]);
+      if (fa >= 0) o.push(A); if ((fa >= 0) !== (fb >= 0)) o.push(lerp(A, B, fa / (fa - fb)));
+    }
+    return o;
+  };
+  const sub = (poly, q) => { const res = []; let rest = poly; for (let e = 0; e < 4 && rest.length >= 3; e++) { const piece = clip(rest, q.H[e], 1); if (piece.length >= 3) res.push(piece); rest = clip(rest, q.H[e], -1); } return res; };
+  for (const cell of hole) {
+    const jj = Math.floor(cell / C), ii = cell - jj * C, a = jj * n + ii, b = a + 1, c = a + n, e = c + 1;
+    const cx0 = pos[a * 3], cz0 = pos[a * 3 + 2], cx1 = pos[e * 3], cz1 = pos[e * 3 + 2];
+    for (const tri of [[a, c, b], [b, c, e]]) {
+      let polys = [tri.map(V)];
+      for (const q of Q) { if (q.x1 < cx0 || q.x0 > cx1 || q.z1 < cz0 || q.z0 > cz1) continue; const nx = []; for (const pp of polys) nx.push(...sub(pp, q)); polys = nx; if (!polys.length) break; }
+      for (const pp of polys) for (let t = 1; t + 1 < pp.length; t++) for (const W of [pp[0], pp[t], pp[t + 1]]) { out.p.push(W.x, W.y, W.z); out.c.push(W.r, W.g, W.b); out.u.push(W.u, W.v); out.k.push(W.a, W.bb, W.w); out.n++; }
+    }
+  }
+  return out;
 }
 
 // punto dentro un anello [x0, z0, x1, z1, …]
@@ -624,6 +668,7 @@ export class World {
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [] };
     this.tiles.set(k, t);
+    this.clearWays(d);
     // terreno
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
     for (let jj = 0; jj < n; jj++) for (let ii = 0; ii < n; ii++) {
@@ -638,7 +683,17 @@ export class World {
     const idx = [];
     const hole = d.ho ? new Set(d.ho) : null;   // imbocchi delle gallerie: lì il terreno si apre
     for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if (hole && hole.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
-    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setAttribute('suv', new THREE.BufferAttribute(suv, 2)); tg.setIndex(idx);
+    // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
+    // marciapiedi, tra le pareti e fino al portale (prima tutta la cella restava vuota e dai buchi si vedeva il mare sotto)
+    const fill = hole && d.tu && d.tu.length ? tunnelFill(d, hole, C, n, pos, col, suv) : null;
+    const tg = new THREE.BufferGeometry();
+    if (fill && fill.n) {
+      const N0 = n * n, N = N0 + fill.n, P2 = new Float32Array(N * 3), C2 = new Float32Array(N * 3), U2 = new Float32Array(N * 2);
+      P2.set(pos); C2.set(col); U2.set(suv); P2.set(fill.p, N0 * 3); C2.set(fill.c, N0 * 3); U2.set(fill.u, N0 * 2);
+      for (let q = 0; q < fill.n; q++) idx.push(N0 + q);
+      tg.setAttribute('position', new THREE.BufferAttribute(P2, 3)); tg.setAttribute('color', new THREE.BufferAttribute(C2, 3)); tg.setAttribute('suv', new THREE.BufferAttribute(U2, 2));
+    } else { tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setAttribute('suv', new THREE.BufferAttribute(suv, 2)); }
+    tg.setIndex(idx);
     // normali coerenti tra riquadri: differenze centrali con le altezze globali
     const nor = new Float32Array(n * n * 3);
     for (let jj = 0; jj < n; jj++) for (let ii = 0; ii < n; ii++) {
@@ -647,7 +702,9 @@ export class World {
       const hu = jj > 0 ? h[q - n] : this.groundAtOr(x, z - GS, h[q]), hd = jj < C ? h[q + n] : this.groundAtOr(x, z + GS, h[q]);
       let nx_ = hl - hr, ny_ = 2 * GS, nz_ = hu - hd; const L = Math.hypot(nx_, ny_, nz_); nor[q * 3] = nx_ / L; nor[q * 3 + 1] = ny_ / L; nor[q * 3 + 2] = nz_ / L;
     }
-    tg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); tg.computeBoundingSphere();
+    if (fill && fill.n) { const N2 = new Float32Array((n * n + fill.n) * 3); N2.set(nor); for (let q = 0; q < fill.n; q++) { const a = fill.k[q * 3], b = fill.k[q * 3 + 1], w = fill.k[q * 3 + 2]; for (let e = 0; e < 3; e++) N2[(n * n + q) * 3 + e] = nor[a * 3 + e] * (1 - w) + nor[b * 3 + e] * w; } tg.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); }
+    else tg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    tg.computeBoundingSphere();
     const splat = new THREE.Texture(im); splat.needsUpdate = true; splat.flipY = true; splat.colorSpace = THREE.NoColorSpace;
     splat.wrapS = splat.wrapT = THREE.ClampToEdgeWrapping; splat.anisotropy = 4;
     const tmat = M.terrainBase.clone();
@@ -670,6 +727,72 @@ export class World {
     this.buildShopSigns(t, d, group);
     this.spillOut(t);
     this.scene.add(group); this.setMask(i, j, true);
+  }
+  // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
+  // autostrade (rango 10, più 1.5 m per lato) e dentro le gallerie con 25 m d'imbocco niente alberi, cespugli, arredo,
+  // ombrelloni, auto in sosta, strisce pedonali né muretti. Nelle gallerie resta quel che sta ben sopra il tubo (sul
+  // monte); sotto i viadotti dell'autostrada resta tutto (l'auto passa sopra). Guardrail e New Jersey restano se non
+  // stanno sulla carreggiata.
+  clearWays(d) {
+    const MW = [], MI = [], TU = [], TI = [], BR = [];
+    const seg = (L, ax, az, bx, bz, hw, ya, yb) => { if (Math.hypot(bx - ax, bz - az) > 0.01) L.push([ax, az, bx, bz, hw, ya, yb]); };
+    for (const r of d.rd || []) if (r[1] === 10) { const p = r[4]; for (let q = 0; q + 3 < p.length; q += 2) { seg(MW, p[q], p[q + 1], p[q + 2], p[q + 3], r[2] + 1.5, 0, 0); seg(MI, p[q], p[q + 1], p[q + 2], p[q + 3], r[2] - 0.5, 0, 0); } }
+    for (const tu of d.tu || []) {
+      const p = tu.p, np = p.length / 3; if (np < 2) continue;
+      for (const [L, hw] of [[TU, tu.w / 2 + 1.5], [TI, tu.w / 2 - 0.5]]) {
+        for (let k = 0; k + 1 < np; k++) seg(L, p[k * 3], p[k * 3 + 2], p[k * 3 + 3], p[k * 3 + 5], hw, p[k * 3 + 1], p[k * 3 + 4]);
+        for (const [a, b] of [[0, 1], [np - 1, np - 2]]) {   // imbocchi: 25 m oltre il portale, alla sua quota
+          const x = p[a * 3], z = p[a * 3 + 2], dx = x - p[b * 3], dz = z - p[b * 3 + 2], l = Math.hypot(dx, dz) || 1;
+          seg(L, x, z, x + dx / l * 25, z + dz / l * 25, hw, p[a * 3 + 1], p[a * 3 + 1]);
+        }
+      }
+    }
+    if (!MW.length && !TU.length) return;
+    for (const b of d.br || []) if (b.hw === 'motorway' || b.hw === 'trunk') { const p = b.p; for (let k = 0; k + 1 < p.length / 3; k++) seg(BR, p[k * 3], p[k * 3 + 2], p[k * 3 + 3], p[k * 3 + 5], (b.w || 8) / 2 + 2, 0, 0); }
+    const near = (L, x, z) => {   // quota della strada nel punto più vicino del primo tratto che contiene (x, z), o null
+      for (const s of L) {
+        const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz)));
+        const ex = x - s[0] - dx * t, ez = z - s[1] - dz * t; if (ex * ex + ez * ez < s[4] * s[4]) return s[5] + (s[6] - s[5]) * t;
+      }
+      return null;
+    };
+    const free = (x, z) => { const ty = near(TU, x, z); if (ty !== null) return this.groundAt(x, z) > ty + 7.5; return near(MW, x, z) === null || near(BR, x, z) !== null; };
+    const freeRail = (x, z, y) => { const ty = near(TI, x, z); if (ty !== null) return Math.abs(y - ty) > 3; return near(MI, x, z) === null || near(BR, x, z) !== null; };
+    // edifici attraversati dalla carreggiata alla sua quota (pensiline dei caselli disegnate come palazzi): resta il tetto
+    // in alto, sotto si passa. Non quelli sul monte sopra una galleria né quelli sotto un viadotto
+    for (const b of d.b || []) {
+      if (!b.r || !(b.y1 - b.y0 > 2.2)) continue; let over = false;
+      for (const s of MI) {
+        const m = Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / 2);
+        for (let e = 0; e <= m && !over; e++) {
+          const x = s[0] + (s[2] - s[0]) * e / m, z = s[1] + (s[3] - s[1]) * e / m; if (!inRing(x, z, b.r) || near(BR, x, z) !== null) continue;
+          const ty = near(TI, x, z), ry = ty !== null ? ty : this.groundAt(x, z); if (b.y0 < ry + 4) over = true;
+        }
+        if (over) break;
+      }
+      if (over) { b.y0 = Math.max(b.y0, b.y1 - 1.2); b.roof = 1; }
+    }
+    const keep = (a, f) => { if (!a) return; let j = 0; for (const it of a) if (f(it)) a[j++] = it; a.length = j; };
+    keep(d.trees, (it) => free(it[0], it[1])); keep(d.props, (it) => free(it[0], it[1])); keep(d.umb, (it) => free(it[0], it[1]));
+    keep(d.cars, (it) => free(it[0], it[1])); keep(d.zeb, (it) => free(it[0], it[1]));
+    if (!d.wl) return;
+    const out = [];
+    for (const w of d.wl) {
+      const r3 = w[0] === 9 || w[0] === 10, st = r3 ? 3 : 2, p = w[2], np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
+      let run = [], cut = false;
+      const flush = () => { if (run.length >= st * 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = []; };
+      for (let q = 0; q < np; q++) {
+        if (!ok(q)) { cut = true; flush(); continue; }
+        if (run.length) {   // il tratto dal punto prima: controllato ogni 2 m (un muro lungo può attraversare la carreggiata)
+          const x0 = p[(q - 1) * st], z0 = p[(q - 1) * st + 1], x1 = p[q * st], z1 = p[q * st + 1], y0 = r3 ? p[(q - 1) * 3 + 2] : 0, y1 = r3 ? p[q * 3 + 2] : 0, m = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2);
+          for (let e = 1; e < m; e++) { const f = e / m, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f; if (r3 ? !freeRail(x, z, y0 + (y1 - y0) * f) : !free(x, z)) { cut = true; flush(); break; } }
+        }
+        for (let e = 0; e < st; e++) run.push(p[q * st + e]);
+      }
+      if (!cut) { out.push(w); continue; }
+      flush();
+    }
+    d.wl = out;
   }
   groundAtOr(x, z, def) {
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
@@ -925,11 +1048,11 @@ export class World {
     const BIGTREE = { 0: 0.1, 1: 0.12, 2: 0.07, 3: 0.06, 4: 0.12, 6: 0.08 };
     for (const tr of d.trees) {
       if (!byType.has(tr[2])) byType.set(tr[2], []); byType.get(tr[2]).push(tr);
-      if (tr[2] !== 5 && tr[2] !== 7) { tr._b = brk(t, 'topple', BIGTREE[tr[2]] || 0.08, 0, 6 * tr[3]); t.coll.push({ c: [tr[0], tr[1], 0.35 * tr[3]], b: tr._b }); }
+      if (tr[2] !== 5 && tr[2] !== 7) { tr._b = brk(t, 'topple', BIGTREE[tr[2]] || 0.08, 0, 6 * tr[3]); t.coll.push(tr._c = { c: [tr[0], tr[1], 0.35 * tr[3]], b: tr._b }); }
     }
     for (const [ty, items] of byType) {
       const g = (this.tg[ty] || this.tg[0]).map(pt => ({ ...pt, mat: this.M.tree }));
-      inst(g, items, (tr, o) => { o.position.set(tr[0], this.groundAt(tr[0], tr[1]) - 0.1, tr[1]); const s = tr[3]; o.scale.set(s, s * (0.9 + ((tr[0] * 7.3) % 1) * 0.25), s); o.rotation.set(0, (tr[0] * 13.1 + tr[1]) % 6.28, 0); },
+      inst(g, items, (tr, o) => { o.position.set(tr[0], this.groundAt(tr[0], tr[1]) - 0.1, tr[1]); if (tr._c) tr._c.y0 = o.position.y + 0.1; const s = tr[3]; o.scale.set(s, s * (0.9 + ((tr[0] * 7.3) % 1) * 0.25), s); o.rotation.set(0, (tr[0] * 13.1 + tr[1]) % 6.28, 0); },
         true, (tr, c) => { const v = 0.85 + (((tr[0] * 3.7 + tr[1] * 1.3) % 1 + 1) % 1) * 0.3; c.setRGB(v, v, v); });
     }
     // auto parcheggiate
@@ -941,11 +1064,11 @@ export class World {
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
-      c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push({ c: [c[0] + fx * hl, c[1] + fz * hl, cr], b: c._b }, { c: [c[0] - fx * hl, c[1] - fz * hl, cr], b: c._b });
+      c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push(c._c1 = { c: [c[0] + fx * hl, c[1] + fz * hl, cr], b: c._b }, c._c2 = { c: [c[0] - fx * hl, c[1] - fz * hl, cr], b: c._b });
     });
     t.cars = [];
     for (const items of byLo.values()) {
-      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); };
+      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); c._c1.y0 = c._c2.y0 = y; o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); };
       const cf = (c, cc) => { cc.setHex(c[3]); cc.convertSRGBToLinear(); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
@@ -954,14 +1077,14 @@ export class World {
     const byProp = new Map();
     for (const p of d.props) {
       if (!byProp.has(p[3])) byProp.set(p[3], []); byProp.get(p[3]).push(p);
-      const bk = BREAKABLE[p[3]]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push({ c: [p[0], p[1], bk[1]], b: p._b }); }
+      const bk = BREAKABLE[p[3]]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
     }
     for (const [k, items] of byProp) {
       const g = this.pg[k]; if (!g) continue;
-      inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
+      inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); if (p._c) p._c.y0 = o.position.y; o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
     }
     if (byProp.has(0) || byProp.has(30)) this.lampLights(t, group, byProp.get(0) || [], byProp.get(30) || []);
-    for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b });
+    for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b, y0: Math.max(0, this.groundAt(u[0], u[1])) });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });
   }
 
@@ -999,13 +1122,14 @@ export class World {
   // gallerie: tubo (pareti, volta smussata), carreggiata con le righe, luci in volta, portali agli imbocchi.
   // Ogni tratto lo disegna il riquadro che ne contiene il punto medio (le gallerie lunghe attraversano più riquadri).
   buildTunnels(t, d, group) {
-    const P = [], C = [], E = [];
+    const P = [], C = [], E = [], AS = [], ASU = [];   // AS, ASU: asfalto (stessa texture e coordinate del mondo delle strade e dei ponti)
+    const asph = (a, b, c, e) => { AS.push(...a, ...b, ...c, ...a, ...c, ...e); for (const v of [a, b, c, a, c, e]) ASU.push(v[0] * 0.17, v[2] * 0.17); };
     const CONC = [0.78, 0.77, 0.73], ROAD = [0.09, 0.095, 0.10], LINE = [0.85, 0.85, 0.82], PORT = [0.70, 0.68, 0.63];
     const push = (a, b, c, e, col, P_ = P, C_ = C) => { P_.push(...a, ...b, ...c, ...a, ...c, ...e); for (let q = 0; q < 6; q++) C_.push(...col); };
     const T = this.TILE, mine = (x, z) => Math.floor((x - this.x0) / T) === t.i && Math.floor((z - this.z0) / T) === t.j;
     for (const tu of d.tu) {
       const p = tu.p, hw = tu.w / 2 + 1.0, HW = 4.6, HR = 6.2, ch = 1.6;   // semilarghezza, altezza pareti, altezza volta, smusso
-      const prof = [[-hw, 0], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, 0]];
+      const prof = [[-hw, -3], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, -3]];   // pareti fin sotto la strada: fuori il terreno può essere più basso
       const np = p.length / 3;
       // normale "a mitra" in ogni vertice: le pareti di due tratti consecutivi si raccordano senza sporgere in carreggiata
       const segN = [];
@@ -1029,7 +1153,7 @@ export class World {
           if ((q === 0 || q === 1) && !wR) continue; if ((q === prof.length - 2 || q === prof.length - 3) && !wL) continue;
           const [o0, h0] = prof[q], [o1, h1] = prof[q + 1]; push(A(o0, h0), B(o0, h0), B(o1, h1), A(o1, h1), CONC);
         }
-        push(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02), ROAD);   // carreggiata
+        asph(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02));   // carreggiata
         for (const o of [-tu.w / 2 + 0.2, tu.w / 2 - 0.2]) push(A(o - 0.08, 0.04), A(o + 0.08, 0.04), B(o + 0.08, 0.04), B(o - 0.08, 0.04), LINE);
         const nl = Math.max(1, Math.round(tu.w / 3.5));   // tratteggio tra le corsie
         for (let l = 1; l < nl; l++) { const o = -tu.w / 2 + tu.w * l / nl;
@@ -1056,7 +1180,7 @@ export class World {
           // soglia: piano scuro appena sotto il terreno davanti all'imbocco. Le celle di terreno aperte per il tubo
           // sporgono un poco oltre il portale: prima lì si vedeva il cielo attraverso il "pavimento"
           const G = (o, f) => { const x = ex + nx * o + dx / L * sg * f, z = ez + nz * o + dz / L * sg * f; return [x, Math.min(ey, this.groundAtOr(x, z, ey)) - 0.12, z]; };
-          push(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6), ROAD);
+          asph(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6));
           if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
           if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
           push(F(-hw, HR), F(hw, HR), F(hw, TOP), F(-hw, TOP), PORT);
@@ -1069,6 +1193,7 @@ export class World {
       const mat = this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill'));
       const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
+    if (AS.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(AS, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(ASU, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.M.deckAsph); m.receiveShadow = true; group.add(m); }
     if (E.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(E, 3));
       group.add(new THREE.Mesh(g, this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide }))));

@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Albisola GT">
 <title>Albisola GT</title>
-<link rel="manifest" href="manifest.webmanifest?v=gt50">
+<link rel="manifest" href="manifest.webmanifest?v=gt51">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="app.css?v=gt50">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt50"}}</script>
+<link rel="stylesheet" href="app.css?v=gt51">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt51"}}</script>
 </head>
 <body>
 <div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
@@ -106,6 +106,7 @@
     <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
     <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
     <div class="row"><span>Aiuti alla guida</span><select id="optAssist"><option value="on">Attivi</option><option value="off">Disattivati</option></select></div>
+    <div class="row"><span>Fisica di guida</span><select id="optDrive"><option value="gt51">Nuova (più coppia)</option><option value="gt50">Classica (gt50)</option></select></div>
     <div class="row"><span>Volume</span><input id="optVol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
     <div class="row"><span>Qualità grafica</span><select id="optQ"><option value="low">Bassa</option><option value="mid">Media</option><option value="high">Alta</option></select></div>
     <p class="desk">Tastiera: ↑/W gas · ↓/S freno (da fermo: retro) · ←→/A D sterzo · Spazio freno a mano · Q/E marce (manuale) · C camera · V guarda dietro · Z/X guarda ai lati · R rimetti in strada · F scendi/sali (apre la portiera; da un veicolo occupato tira giù chi guida) · H clacson (in bici campanello) · M minimappa<br>A piedi: WASD muovi · Maiusc scatto · Alt cammina piano · Spazio salta · E o tasto sinistro: pugni, spari, lanci (premi: uno; tieni premuto: combinazione o alla cadenza dell'arma) · Z o tasto destro: mira (aggancia da sola; a mani nude in guardia) · Q, rotella, 1-8: arma (mirando: bersaglio successivo) · R ricarica (se non c'è niente da ricaricare: rimetti in strada) · mouse: trascina per guardare<br>Joypad a piedi: levetta sinistra muovi · destra visuale (mirando, di scatto: bersaglio) · A scatto · X salta · Y camera · B guarda dietro · LT mira · RT spara · RB ricarica · LB arma (mirando: bersaglio)</p>
@@ -123,6 +124,6 @@
 </div>
 <div id="ifade"><b>Caricamento…</b><span id="ifadeN"></span></div>
 <div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
-<script type="module" src="js/main.js?v=gt50"></script>
+<script type="module" src="js/main.js?v=gt51"></script>
 </body>
 </html>
