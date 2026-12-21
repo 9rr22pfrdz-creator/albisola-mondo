@@ -1,15 +1,15 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt49';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt49';
-import { planEdge, ShopBuilder } from './signs.js?v=gt49';
-import { PorticoBuilder } from './portici.js?v=gt49';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt49';
-import { garageRoom } from './workshop.js?v=gt49';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt49';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt50';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt50';
+import { planEdge, ShopBuilder } from './signs.js?v=gt50';
+import { PorticoBuilder } from './portici.js?v=gt50';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt50';
+import { garageRoom } from './workshop.js?v=gt50';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt50';
 
-const V = 'gt49';
+const V = 'gt50';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -246,6 +246,12 @@ function collNear(c, x, z, r) {
   return true;
 }
 
+// punto dentro un anello [x0, z0, x1, z1, …]
+function inRing(x, z, r) {
+  let ins = false; const n = r.length / 2;
+  for (let a = 0, b = n - 1; a < n; b = a++) { const xa = r[a * 2], za = r[a * 2 + 1], xb = r[b * 2], zb = r[b * 2 + 1]; if ((za > z) !== (zb > z) && x < (xb - xa) * (z - za) / (zb - za) + xa) ins = !ins; }
+  return ins;
+}
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
@@ -397,6 +403,9 @@ export class World {
         }
       }
     }
+    // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
+    const pk = this.pierK && this.pierK.get(k);
+    if (pk) for (const p of pk.values()) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + 1.6 && inRing(x, z, p.r)) g = p.top;
     const rp = this.ramps && this.ramps.get(k);
     if (rp) for (const r of rp) {   // rampe dei salti (js/stunts.js): cuneo pieno che sale lungo la sua direzione
       if (r.y === null) continue; const ex = x - r.x, ez = z - r.z, a = ex * r.dx + ez * r.dz, b = ex * r.dz - ez * r.dx;
@@ -428,6 +437,16 @@ export class World {
     return null;
   }
   isWater(x, z) { return this.groundAt(x, z) < -0.6; }
+  // moli, dighe e pennelli entro r (per le barche: sono muri): [{ r: anello, top }]
+  piersNear(x, z, r) {
+    const out = [];
+    for (let i = Math.floor((x - r - this.x0) / this.TILE); i <= Math.floor((x + r - this.x0) / this.TILE); i++)
+      for (let j = Math.floor((z - r - this.z0) / this.TILE); j <= Math.floor((z + r - this.z0) / this.TILE); j++) {
+        const pk = this.pierK && this.pierK.get(i + '_' + j); if (!pk) continue;
+        for (const p of pk.values()) if (x + r > p.x0 && x - r < p.x1 && z + r > p.z0 && z - r < p.z1 && !out.includes(p)) out.push(p);
+      }
+    return out;
+  }
   // ---------- dove si cammina (per i pedoni): la mappa delle superfici del riquadro letta una volta, a metà risoluzione.
   // G pavimentazione e R asfalto: 0,5 sul bordo, 1 a 1,2 m dentro, 0 a 1,2 m fuori. -1 se il riquadro non c'è.
   walkGrid(t) {
@@ -1515,7 +1534,14 @@ export class World {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: kind === 'pier' ? '#b9b2a4' : '#8e877c', side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; group.add(m);
       const coll = []; for (let q = 0; q < n; q++) coll.push(ring[q * 2], ring[q * 2 + 1]);
-      // i moli sono percorribili a piedi ma bloccano l'auto dal mare: nessun collider
+      // i moli sono percorribili a piedi ma bloccano l'auto dal mare: nessun collider. Per le barche sono muri (piersNear)
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let q = 0; q < n; q++) { x0 = Math.min(x0, ring[q * 2]); x1 = Math.max(x1, ring[q * 2]); z0 = Math.min(z0, ring[q * 2 + 1]); z1 = Math.max(z1, ring[q * 2 + 1]); }
+      const pr = { r: ring, top, x0, x1, z0, z1 }; (t.piers || (t.piers = [])).push(pr);
+      // indice per riquadro (anche quelli vicini che il molo tocca): il piano si calpesta anche oltre il bordo del riquadro
+      if (!this.pierK) this.pierK = new Map();
+      for (let i = Math.floor((x0 - this.x0) / this.TILE); i <= Math.floor((x1 - this.x0) / this.TILE); i++) for (let j = Math.floor((z0 - this.z0) / this.TILE); j <= Math.floor((z1 - this.z0) / this.TILE); j++) {
+        const kk = i + '_' + j; if (!this.pierK.has(kk)) this.pierK.set(kk, new Map()); this.pierK.get(kk).set(x0.toFixed(1) + ',' + z0.toFixed(1), pr);
+      }
     }
   }
 

@@ -1,9 +1,10 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt49';
-import { CAR_SPEC } from './car.js?v=gt49';
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt49';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt50';
+import { CAR_SPEC } from './car.js?v=gt50';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt50';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt50';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -50,6 +51,7 @@ const TWO = {
   mtb: { k: 'mtb', L: 1.86, W: 0.36, hr: 1.02, wr: 0.36, fa: 0.36, ra: 0.36, two: true, bici: true },
 };
 Object.assign(SHAPES, TWO);
+for (const [k, P] of Object.entries(BOAT_SHAPES)) SHAPES['b_' + k] = P;   // barche e idrovolante (js/boats.js)
 const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // ---- catalogo. k chiave, n nome, d descrizione, s forma, w rarità in sosta, tw rarità nel traffico, poi le prestazioni:
 // m massa, tq coppia (1 = Maestrale GT), mu tenuta, br freni, h baricentro, fin rapporto finale; col = livrea fissa
@@ -97,6 +99,14 @@ export const VEHICLES = [
   { k: 'ambulanza', n: 'Ambulanza', d: 'soccorso sanitario', s: 'furgone', o: { bar: true, stripe: '#e8641b', L: 5.3, hr: 2.3 }, w: 0, tw: 0, m: 2600, tq: 0.8, mu: 0.98, br: 0.95, h: 0.85, col: '#f6f6f2', val: 60000, siren: 2 },
   { k: 'autopompa', n: 'Autopompa', d: 'camion dei pompieri', s: 'camion', o: { bar: true, stripe: '#f2f2ee', cargoCol: '#b01818', cargo: 2.9, ladder: true }, w: 0, tw: 0.12, m: 9000, tq: 2.6, mu: 0.9, br: 3.2, h: 1.1, fin: 6.2, col: '#b01818', val: 120000, siren: 3, big: true },
   { k: 'autocarro', n: 'Autocarro', d: 'camion con cassone', s: 'camion', w: 0, tw: 0.9, m: 6000, tq: 1.5, mu: 0.88, br: 2.4, h: 1.15, fin: 6.4, val: 35000, big: true, pale: true },
+  // in mare (gt50, js/boats.js): mai in sosta né nel traffico di strada. vmax velocità massima (m/s), acc spunto (m/s²), turn
+  // quanto gira col timone (rad/s), draft pescaggio; l'idrovolante: vr velocità di decollo, vcruise in volo, vstall
+  { k: 'gozzo', n: 'Gozzo', d: 'barca di legno da pesca', s: 'b_gozzo', w: 0, tw: 0, m: 1100, vmax: 7.5, acc: 0.9, turn: 0.55, draft: 0.4, val: 9000, cyl: 1, rpm: 2600, boat: true },
+  { k: 'delfino', n: 'Delfino', d: 'gommone col fuoribordo', s: 'b_gommone', w: 0, tw: 0, m: 700, vmax: 19, acc: 3.2, turn: 0.95, draft: 0.3, val: 22000, cyl: 4, rpm: 5800, boat: true, planing: true },
+  { k: 'ricciola', n: 'Ricciola', d: 'motoscafo', s: 'b_motoscafo', w: 0, tw: 0, m: 1500, vmax: 22, acc: 3.0, turn: 0.8, draft: 0.35, val: 48000, cyl: 8, rpm: 5200, boat: true, planing: true },
+  { k: 'cernia', n: 'Cernia', d: 'cabinato', s: 'b_cabinato', w: 0, tw: 0, m: 4500, vmax: 14, acc: 1.4, turn: 0.45, draft: 0.55, val: 120000, cyl: 6, rpm: 3400, boat: true },
+  { k: 'murena', n: 'Murena', d: 'moto d\'acqua', s: 'b_acquascooter', w: 0, tw: 0, m: 380, vmax: 20, acc: 4.5, turn: 1.4, draft: 0.2, val: 14000, cyl: 3, rpm: 7500, boat: true, planing: true, jet: true },
+  { k: 'albatro', n: 'Albatro', d: 'idrovolante', s: 'b_idrovolante', w: 0, tw: 0, m: 1300, vmax: 34, acc: 3.6, turn: 0.5, draft: 0.25, vr: 27, vcruise: 38, vplus: 20, vstall: 24, val: 180000, cyl: 6, rpm: 2700, plane: true, planing: true },
   { k: 'corriera', n: 'Corriera', d: 'autobus di linea', s: 'corriera', o: { stripe: '#1c7a5a' }, w: 0, tw: 0.5, m: 11000, tq: 2.4, mu: 0.86, br: 3.6, h: 1.2, fin: 6.6, col: '#eceee8', val: 90000, big: true },
 ];
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
@@ -107,6 +117,9 @@ export function specOf(i) {
   const v = VEHICLES[i]; if (v.spec) return v.spec;
   if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H });
   if (v.two) return (v.spec = { ...bikeSpec(v), H: v.H + 0.35 });   // con chi guida sopra
+  if (v.boat || v.plane) return (v.spec = { ...CAR_SPEC, m: v.m, Iz: v.m * v.L * v.L / 12, a: v.L * 0.3, b: v.L * 0.3, h: 0.5, r: 0.3, gears: [1], final: 1, idle: Math.round(v.rpm * 0.25), redline: v.rpm, limiter: v.rpm + 200,
+    L: v.L, W: v.W, H: v.H, boat: !!v.boat, plane: !!v.plane, planing: !!v.planing, jet: !!v.jet, vmax: v.vmax, thrust: v.m * v.acc * 1.25, turn: v.turn, draft: v.draft,
+    vr: v.vr, vcruise: v.vcruise, vplus: v.vplus, vstall: v.vstall, cyl: v.cyl, cvt: true, shiftTime: 0.01, tq: 1, drag: 0.4, roll: 0 });
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
   return (v.spec = {
     ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.84 * (v.big ? 1.25 : 1), a, b, h: v.h || 0.5, r: P.wr + 0.02,
@@ -377,7 +390,7 @@ function wheelGeo(P, hi, side) {
 
 // ---- geometrie pronte. Vicino ogni veicolo ha il suo modello; da lontano quelli della stessa forma ne condividono uno.
 const HI = new Map(), LO = new Map();
-const modelGeo = (P, hi, wheels = true, rider = null) => (P.two ? bikeModelGeo(P, hi, wheels, rider) : carModelGeo(P, hi, wheels));
+const modelGeo = (P, hi, wheels = true, rider = null) => (P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : carModelGeo(P, hi, wheels));
 export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; HI.set(i, g); } return g; }
 export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
@@ -392,6 +405,11 @@ export function driveModel(i, colorHex) {
   let geo = driveModel.cache.get(i); if (!geo) { geo = modelGeo(P, true, false); driveModel.cache.set(i, geo); }
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, mat); bodyM.castShadow = true; group.add(bodyM);
   const wheels = [], F = P.L / 2;
+  if (P.boat || P.plane) {   // in mare: niente ruote; l'idrovolante ha l'elica (gira come una ruota, attorno al suo asse)
+    mat.side = THREE.DoubleSide;
+    if (P.plane) { const steer = new THREE.Group(), spin = new THREE.Mesh(propGeo(), mat); steer.position.set(...PROP_AT); steer.rotation.y = Math.PI / 2; steer.add(spin); group.add(steer); wheels.push({ steer, spin, front: false, prop: true }); }
+    return { group, wheels, mat, u: mat.userData.u, veh: i, boat: !!P.boat, plane: !!P.plane };
+  }
   if (P.two) {   // due ruote in mezzo: davanti sterza
     for (const [z, front] of [[F - P.fa, true], [-F + P.ra, false]]) {
       const steer = new THREE.Group(), spin = new THREE.Mesh(bikeWheelGeo(P, true), mat); spin.castShadow = true;
@@ -408,3 +426,5 @@ export function driveModel(i, colorHex) {
   return { group, wheels, mat, u: mat.userData.u, veh: i };
 }
 driveModel.cache = new Map();
+// barche e idrovolante: il veicolo del catalogo per ogni tipo di barca dei dati del mare (data/barche.json)
+export const BOAT_VEH = { gozzo: 'gozzo', gommone: 'delfino', motoscafo: 'ricciola', cabinato: 'cernia', acquascooter: 'murena', idrovolante: 'albatro' };

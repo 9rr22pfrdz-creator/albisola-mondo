@@ -61,7 +61,7 @@ export class Stunts {
         r.m.position.set(r.x, r.y, r.z); r.m.visible = d < SEE;
       } else if (r.y !== null && d > SEE + 400 && !W.tileAt(r.x, r.z)) { r.y = null; r.m.visible = false; }
     }
-    const inCar = S.mode === 'car' && !S.veh.dead && !S.dead;
+    const inCar = S.mode === 'car' && !S.veh.dead && !S.dead && !S.veh.sea;   // in barca o in idrovolante niente salti né derapate
     if (!inCar) { this.endAir(car, S, true); this.wh = null; this.dr = null; this.slow = 1; return; }
     // sulla rampa?
     this.onT += dt;

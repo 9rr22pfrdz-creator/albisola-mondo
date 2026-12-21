@@ -3,8 +3,8 @@
 // e l'armiere col gilet verde dietro il bancone. Una per negozio di data/negozi.json (c = 'armi'), con le varianti dal seme
 // del negozio: misure, colori, pavimento, lato degli scaffali, isola delle pistole, trofeo. Il menu è in js/menus.js.
 import * as THREE from 'three';
-import { armMesh } from './weapons.js?v=gt49';
-import { Room, Person, vest, board, chair, plant, pick, span, shade } from './rooms.js?v=gt49';
+import { armMesh } from './weapons.js?v=gt50';
+import { Room, Person, vest, board, chair, plant, pick, span, shade } from './rooms.js?v=gt50';
 
 let TARGET = null;   // bersaglio di carta disegnato una volta sola
 function targetMat() {

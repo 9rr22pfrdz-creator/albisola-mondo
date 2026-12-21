@@ -149,6 +149,7 @@ export class Activities {
   }
   vehOk(r, S) {
     const v = S.veh; if (v.dead) return 'Il veicolo è distrutto';
+    if (v.sea) return 'Gara su strada: ci vuole un veicolo con le ruote';
     if (v.bici) return 'In bicicletta no: ci vuole ' + NEED[r.kind];
     if (r.kind === 'moto' && !v.two) return 'Gara per due ruote: ci vuole una moto o uno scooter';
     return '';
