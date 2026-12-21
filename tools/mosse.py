@@ -105,14 +105,81 @@ class Src:
         for i in range(1, n): out[i][(out[i] * out[i - 1]).sum(1) < 0] *= -1
         # altezza minima dei piedi (per appoggiare a terra) e fase del passo: istante in cui la caviglia destra è più avanti
         fr = P[:, s.L.ix[MAP['footR'][s.k]]]; fl = P[:, s.L.ix[MAP['footL'][s.k]]]; return out, hp, d - t0, fr, fl
-ADJ = {'Idle_Loop': (.45, .35), 'Idle_Talking_Loop': (.6, .35), 'Idle_FoldArms_Loop': (1, .35), 'Idle_TalkingPhone_Loop': (.6, .35), 'Walk_Loop': (.55, .8), 'Walk_Formal_Loop': (.55, .8), 'Jog_Fwd_Loop': (.75, .9), 'Sprint_Loop': (.8, .9), 'Pistol_Idle_Loop': (.8, .5), 'Yes': (.6, .35), 'Idle_No_Loop': (.6, .35), 'Interact': (.8, .5), 'Consume': (.8, .5)}
-GROUND = {'Idle_Loop': 1, 'Idle_Talking_Loop': 1, 'Idle_FoldArms_Loop': 1, 'Idle_TalkingPhone_Loop': 1, 'Walk_Loop': 1, 'Walk_Formal_Loop': 1, 'Jog_Fwd_Loop': 0, 'Sprint_Loop': 0, 'Punch_Jab': 1, 'Punch_Cross': 1, 'Punch_Enter': 1, 'Crouch_Idle_Loop': 1, 'Crouch_Fwd_Loop': 1, 'Yes': 1, 'Idle_No_Loop': 1, 'Interact': 1, 'Consume': 1, 'Sword_Attack': 1, 'OverhandThrow': 1, 'Melee_Hook': 1, 'Jump_Land': 1}
+ADJ = {'Idle_Loop': (.45, .35), 'Idle_Talking_Loop': (.6, .35), 'Idle_FoldArms_Loop': (1, .35), 'Idle_TalkingPhone_Loop': (.6, .35), 'Walk_Loop': (.55, .8), 'Walk_Formal_Loop': (.55, .8), 'Pistol_Idle_Loop': (.8, .5), 'Yes': (.6, .35), 'Idle_No_Loop': (.6, .35), 'Interact': (.8, .5), 'Consume': (.8, .5)}
+GROUND = {'Idle_Loop': 1, 'Idle_Talking_Loop': 1, 'Idle_FoldArms_Loop': 1, 'Idle_TalkingPhone_Loop': 1, 'Walk_Loop': 1, 'Walk_Formal_Loop': 1, 'Punch_Jab': 1, 'Punch_Cross': 1, 'Punch_Enter': 1, 'Crouch_Idle_Loop': 1, 'Crouch_Fwd_Loop': 1, 'Yes': 1, 'Idle_No_Loop': 1, 'Interact': 1, 'Consume': 1, 'Sword_Attack': 1, 'OverhandThrow': 1, 'Melee_Hook': 1, 'Jump_Land': 1}
 ix = {b: i for i, b in enumerate(BONES)}; RST = np.zeros((len(BONES), 3))   # posizioni a riposo rispetto alle anche
 for i, x in enumerate(HDR['bones']): RST[i] = 0 if x['p'] < 0 else RST[x['p']] + np.array(x['o'])
 LEG = RST[ix['thighR'], 1] - RST[ix['footR'], 1]
 S1, S2 = Src(F1, 0), Src(F2, 1)
+# ---- corsa e scatto. Le clip della raccolta (Jog_Fwd_Loop, Sprint_Loop) sono da cartone animato: busto e petto piegati di 40-50 gradi,
+# bacino che sale e scende di 23 cm, falcate da salto. Qui il ciclo nasce dalle curve degli angoli di chi corre davvero (biomeccanica
+# della corsa: coscia, ginocchio, piede sul piano del moto), poi il piede a terra si inchioda al suolo che scorre (cinematica
+# inversa: niente scivolamento) e il bacino segue la fisica: in volo cade come un sasso, in appoggio si ammortizza.
+# f = 0: il piede destro tocca terra; angoli in gradi, avanti e verso l'alto positivi; v in m/s, D falcata (due passi) in metri
+RUN = {
+    'jog': dict(v=4.3, D=2.9, to=.25, z0=.26, lean=6.5, pel=9, head=1, py=6, cy=11, lst=3.5, lat=.05,
+        thigh=[(0, 26), (.07, 22), (.14, 10), (.21, -8), (.27, -22), (.34, -28), (.42, -23), (.52, -2), (.62, 25), (.72, 48), (.80, 56), (.90, 43)],
+        knee=[(0, 20), (.06, 32), (.12, 38), (.20, 32), (.27, 18), (.33, 25), (.42, 55), (.53, 90), (.62, 106), (.71, 104), (.79, 83), (.87, 47), (.95, 18)],
+        foot=[(0, 5), (.045, 0), (.12, 0), (.18, -14), (.27, -54), (.34, -78), (.43, -98), (.54, -106), (.65, -84), (.74, -48), (.82, -14), (.92, 11)],
+        arm=(-13, 33), elb=(92, 13), abd=15, rot=(18, 14), clav=5),
+    'sprint': dict(v=7.0, D=4.0, to=.195, z0=.27, lean=12, pel=14, head=1, py=8, cy=14, lst=3, lat=.045,
+        thigh=[(0, 28), (.06, 21), (.13, 5), (.20, -19), (.26, -31), (.33, -31), (.42, -15), (.52, 17), (.62, 52), (.70, 73), (.77, 79), (.88, 60)],
+        knee=[(0, 24), (.05, 32), (.09, 35), (.15, 27), (.21, 17), (.28, 32), (.37, 74), (.47, 112), (.56, 126), (.65, 122), (.74, 99), (.83, 62), (.93, 24)],
+        foot=[(0, -6), (.04, -2), (.09, -6), (.15, -26), (.21, -60), (.29, -88), (.38, -110), (.49, -114), (.60, -84), (.70, -44), (.80, -8), (.91, 4)],
+        arm=(-10, 47), elb=(94, 20), abd=14, rot=(16, 14), clav=7)}
+def per(K, f):   # curva periodica morbida per i punti K [(fase, valore)]
+    x = np.array([k[0] for k in K]); y = np.array([k[1] for k in K], float); x = np.concatenate([x[-2:] - 1, x, x[:3] + 1]); y = np.concatenate([y[-2:], y, y[:3]]); m = np.zeros(len(x))
+    for i in range(1, len(x) - 1): a = x[i] - x[i - 1]; b = x[i + 1] - x[i]; m[i] = ((y[i] - y[i - 1]) / a * b + (y[i + 1] - y[i]) / b * a) / (a + b)
+    f = np.asarray(f) % 1; i = np.clip(np.searchsorted(x, f, side='right') - 1, 1, len(x) - 3); w = x[i + 1] - x[i]; t = (f - x[i]) / w
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * y[i] + (t ** 3 - 2 * t ** 2 + t) * w * m[i] + (3 * t ** 2 - 2 * t ** 3) * y[i + 1] + (t ** 3 - t ** 2) * w * m[i + 1]
+def qx(a, k=0): a = np.radians(np.asarray(a, float)) / 2; q = np.zeros(a.shape + (4,)); q[..., k] = np.sin(a); q[..., 3] = np.cos(a); return q
+def dirq(d, h):   # osso (asse -y) in direzione d, piegamento attorno a h
+    d = d / np.linalg.norm(d); x = h - d * (h @ d); x /= np.linalg.norm(x); return m2q(np.stack([x, -d, np.cross(x, -d)], 1))
+def corsa(k, n=29):
+    R = RUN[k]; D, to, T = R['D'], R['to'], R['D'] / R['v']; f = np.linspace(0, 1, n); c = lambda p: np.cos(2 * np.pi * (f - p)); O = {b: np.array(HDR['bones'][i]['o'], float) for b, i in ix.items()}; W = {}
+    # bacino: in volo parabola, in appoggio mezza onda con la stessa velocita agli estremi (due appoggi per ciclo)
+    tf = (.5 - to) * T; tc = to * T; vz = 9.81 * tf / 2; u = (f % .5) * T; y = np.where(u < tc, -vz * tc / np.pi * np.sin(np.pi * u / tc), vz * (u - tc) - 9.81 * (u - tc) ** 2 / 2)
+    W['hips'] = qm(qx(R['py'] * c(.80), 1), qm(qx(-R['lst'] * c(.12), 2), qx(R['pel'] + 1.5 * np.cos(4 * np.pi * (f - .05)))))
+    W['sp3'] = qm(qx(-R['cy'] * c(.86), 1), qm(qx(R['lst'] * .5 * c(.12), 2), qx(R['lean'] + 1.5 * np.cos(4 * np.pi * (f - .14)))))
+    def nl(a, b, t): b = np.where((a * b).sum(-1, keepdims=True) < 0, -b, b); q = a * (1 - t) + b * t; return q / np.linalg.norm(q, axis=-1, keepdims=True)
+    W['sp1'] = nl(W['hips'], W['sp3'], .35); W['sp2'] = nl(W['hips'], W['sp3'], .7); W['head'] = qm(qx(-R['cy'] * .12 * c(.86), 1), qx(np.full(n, float(R['head'])))); W['neck'] = nl(W['sp3'], W['head'], .5)
+    sway = np.stack([-.012 * c(.14), y, 0 * f], 1); P = {'hips': sway}
+    # gambe: caviglia dalle curve, corretta perche in appoggio segua il suolo; la correzione si scioglie nel volo
+    L1, L2 = -O['shinR'][1], -O['footR'][1]; ank = -RST[ix['footR'], 1]; gy = {}
+    legs = {}
+    for s, ph in (('R', 0), ('L', .5)):
+        g = (f - ph) % 1; fp = per(R['foot'], g); hip = P['hips'] + qr(W['hips'], np.broadcast_to(O['thigh' + s], (n, 3))); legs[s] = (g, fp, hip)
+    hl, ba = np.array([0, -RST[ix['footR'], 1] * 0 - .084, -.045]), np.array([0, O['toeR'][1], O['toeR'][2]])
+    def stance(g, fp, base):   # caviglia in appoggio (rispetto alle anche a riposo: y del suolo = base)
+        z = R['z0'] - D * g; pv = np.where(fp[:, None] > 0, hl, ba); r = pv - qr(qx(-fp), pv); return np.stack([0 * z, base + r[:, 1], z + r[:, 2]], 1)
+    def fkank(g, hip):
+        a = np.radians(per(R['thigh'], g)); b = a - np.radians(per(R['knee'], g)); return np.stack([0 * a, hip[:, 1] - L1 * np.cos(a) - L2 * np.cos(b), hip[:, 2] + L1 * np.sin(a) + L2 * np.sin(b)], 1)
+    # quota del suolo: la gamba piu tesa in appoggio arriva al 99% della sua lunghezza
+    g, fp, hip = legs['R']; st = g <= to; lo, hi = -1.1, -.6
+    for _ in range(40):
+        base = (lo + hi) / 2; A = stance(g, fp, base); A[:, 0] = -R['lat']; m = (np.linalg.norm(A - hip, axis=1)[st]).max(); lo, hi = (base, hi) if m > .99 * (L1 + L2) else (lo, base)
+    H = -base - (-RST[ix['footR'], 1])   # quanto il bacino sta sopra (o sotto) il riposo
+    gg = np.linspace(0, to, 41); hipf = lambda q: np.stack([np.interp(q % 1, f, hip[:, i]) for i in range(3)], 1); de = stance(gg, per(R['foot'], gg), base) - fkank(gg, hipf(gg)); d0, d1 = de[0], de[-1]; s0 = (de[1] - de[0]) / (gg[1] - gg[0]); s1 = (de[-1] - de[-2]) / (gg[1] - gg[0]); sw = 1 - to
+    print(k, 'correzione a contatto e stacco (cm)', (d0 * 100).round(1), (d1 * 100).round(1))
+    for s, sx in (('R', -1), ('L', 1)):
+        g, fp, hip = legs[s]; S = stance(g, fp, base); K = fkank(g, hip); t = ((g - to) / sw)[:, None]; x1 = (g - to)[:, None]; x0 = (g - 1)[:, None]; m = .14; dl = d1 + (d0 - d1) * (3 * t ** 2 - 2 * t ** 3) + s1 * x1 * np.clip(1 - x1 / m, 0, 1) ** 2 + s0 * x0 * np.clip(1 + x0 / m, 0, 1) ** 2
+        A = np.where((g <= to)[:, None], S, K + dl); A[:, 0] = sx * (R['lat'] + .03 * np.sin(np.pi * np.clip((g - to) / sw, 0, 1)) ** 2); ts, ss = [], []
+        for i in range(n):
+            h = np.array([1., 0, sx * -.10]); h /= np.linalg.norm(h); d = A[i] - hip[i]; L = min(np.linalg.norm(d), .995 * (L1 + L2)); d /= np.linalg.norm(d); hx = h - d * (h @ d); hx /= np.linalg.norm(hx)
+            a = np.degrees(np.arccos((L1 * L1 + L * L - L2 * L2) / (2 * L1 * L))); b = np.degrees(np.arccos((L2 * L2 + L * L - L1 * L1) / (2 * L2 * L))); rot = lambda v, w: v * np.cos(np.radians(w)) + np.cross(hx, v) * np.sin(np.radians(w)) + hx * (hx @ v) * (1 - np.cos(np.radians(w)))
+            ts.append(dirq(rot(d, -a), hx)); ss.append(dirq(rot(d, b), hx))
+        W['thigh' + s], W['shin' + s] = np.array(ts), np.array(ss); yaw = qx(np.full(n, sx * 5.), 1); W['foot' + s] = qm(yaw, qx(-fp)); fl = np.where(g <= to, np.minimum(fp, 0), np.minimum(fp, 0) * np.clip(1 - (g - to) / .12, 0, 1)); W['toe' + s] = qm(W['foot' + s], qx(fl)); gy[s] = A
+        # braccia: gomito ad angolo retto, opposte alla gamba dello stesso lato; il gomito si chiude davanti e si apre dietro
+        o = np.cos(2 * np.pi * (g - .36)); o2 = np.cos(2 * np.pi * (g - .41)); al = R['arm'][0] + R['arm'][1] * o; el = R['elb'][0] + R['elb'][1] * o2
+        W['clav' + s] = qm(W['sp3'], qx(-sx * R['clav'] * o, 1)); W['uarm' + s] = qm(W['sp3'], qm(qx(sx * (R['abd'] - 3 * o), 2), qm(qx(-al), qx(-sx * (R['rot'][0] + R['rot'][1] * o), 1)))); W['fore' + s] = qm(W['uarm' + s], qx(-el)); W['hand' + s] = qm(W['fore' + s], qm(qx(-8 - 6 * o2), qx(sx * 4., 2) if 0 else qx(np.zeros(n))))
+        for b in ('fing', 'tip', 'thumb'): W[b + s] = W['hand' + s]
+    out = np.zeros((n, len(BONES), 4))
+    for i, b in enumerate(BONES): out[:, i] = W[b] if PAR[i] < 0 else qm(qi(W[BONES[PAR[i]]]), W[b])
+    hp = sway.copy(); hp[:, 1] += H; out[-1] = out[0] * np.sign((out[-1] * out[0]).sum(1, keepdims=True)); hp[-1] = hp[0]
+    for i in range(1, n): out[i][(out[i] * out[i - 1]).sum(1) < 0] *= -1
+    return out, hp / LEG, T, gy['R'], gy['L']
 CL = [  # nome nel gioco, raccolta, mossa, fotogrammi al secondo, ciclica
-    ('idle', 1, 'Idle_Loop', 10, 1), ('talk', 1, 'Idle_Talking_Loop', 15, 1), ('fold', 2, 'Idle_FoldArms_Loop', 10, 1), ('phone', 2, 'Idle_TalkingPhone_Loop', 12, 1), ('walk', 1, 'Walk_Loop', 24, 1), ('walkf', 1, 'Walk_Formal_Loop', 24, 1), ('jog', 1, 'Jog_Fwd_Loop', 24, 1), ('sprint', 1, 'Sprint_Loop', 24, 1),
+    ('idle', 1, 'Idle_Loop', 10, 1), ('talk', 1, 'Idle_Talking_Loop', 15, 1), ('fold', 2, 'Idle_FoldArms_Loop', 10, 1), ('phone', 2, 'Idle_TalkingPhone_Loop', 12, 1), ('walk', 1, 'Walk_Loop', 24, 1), ('walkf', 1, 'Walk_Formal_Loop', 24, 1), ('jog', 0, 'corsa', 0, 1), ('sprint', 0, 'corsa', 0, 1),
     ('jump0', 1, 'Jump_Start', 24, 0), ('jump1', 1, 'Jump_Loop', 12, 1), ('land', 1, 'Jump_Land', 24, 0), ('swim', 1, 'Swim_Fwd_Loop', 20, 1), ('float', 1, 'Swim_Idle_Loop', 15, 1), ('jab', 1, 'Punch_Jab', 30, 0), ('cross', 1, 'Punch_Cross', 30, 0), ('hook', 2, 'Melee_Hook', 30, 0),
     ('hitC', 1, 'Hit_Chest', 24, 0), ('hitH', 1, 'Hit_Head', 24, 0), ('death', 1, 'Death01', 20, 0), ('getup', 2, 'LayToIdle', 20, 0), ('drive', 1, 'Driving_Loop', 10, 1), ('sit', 1, 'Sitting_Idle_Loop', 10, 1), ('sitTalk', 1, 'Sitting_Talking_Loop', 12, 1), ('crouch', 1, 'Crouch_Idle_Loop', 10, 1), ('crouchW', 1, 'Crouch_Fwd_Loop', 20, 1),
     ('pistolN', 1, 'Pistol_Aim_Neutral', 10, 0), ('pistolU', 1, 'Pistol_Aim_Up', 10, 0), ('pistolD', 1, 'Pistol_Aim_Down', 10, 0), ('pistolI', 1, 'Pistol_Idle_Loop', 10, 1), ('shoot', 1, 'Pistol_Shoot', 30, 0), ('reload', 1, 'Pistol_Reload', 20, 0), ('throw', 2, 'OverhandThrow', 24, 0), ('swing', 1, 'Sword_Attack', 30, 0), ('guard', 1, 'Punch_Enter', 24, 0),
@@ -121,13 +188,14 @@ if __name__ == '__main__':
     buf = bytearray(); hdr = {}
     for nm, lib, src, fps, loop in CL:
         S = (S1, S2)[lib - 1]
-        if src not in S.L.clips: print('manca', src, [c for c in S.L.clips if src[:5] in c]); continue
-        q, h, d, fr, fl = S.bake(src, fps, loop); o = len(buf); buf += np.round(q.clip(-1, 1) * 32767).astype('<i2').tobytes(); buf += np.round(h.clip(-4, 4) * 8191).astype('<i2').tobytes(); buf += b'\0' * ((-len(buf)) % 4)
+        if lib and src not in S.L.clips: print('manca', src, [c for c in S.L.clips if src[:5] in c]); continue
+        q, h, d, fr, fl = S.bake(src, fps, loop) if lib else corsa(nm); o = len(buf); buf += np.round(q.clip(-1, 1) * 32767).astype('<i2').tobytes(); buf += np.round(h.clip(-4, 4) * 8191).astype('<i2').tobytes(); buf += b'\0' * ((-len(buf)) % 4)
         dz = (fr - fl)[:, 2]; ph = float(np.argmax(dz[:-1])) / (len(dz) - 1); v = 0
-        if loop and nm in ('walk', 'walkf', 'jog', 'sprint', 'crouchW', 'carry'):   # velocità del passo: quanto corre indietro il piede a terra
+        if not lib: v = RUN[nm]['D'] / RUN[nm]['v'] and RUN[nm]['v'] / LEG
+        elif loop and nm in ('walk', 'walkf', 'crouchW', 'carry'):   # velocità del passo: quanto corre indietro il piede a terra
             n = len(fr); vs = []
             for f in (fr, fl):
                 y = f[:-1, 1]; vz = np.diff(f[:, 2]) * (n - 1) / d; vs += list(-vz[y < y.min() + .03])
             v = float(np.median(vs)) / S.leg
-        hdr[nm] = {'o': o, 'n': len(q), 'd': round(d, 4), 'l': loop, 'ph': round(ph, 3), 'v': round(v, 3)}; print(nm, src, len(q), round(d, 2), 'fase', round(ph, 2), 'passo', round(v * .91, 2), 'anche y', h[:, 1].min().round(2), h[:, 1].max().round(2))
+        hdr[nm] = {**({'D': RUN[nm]['D']} if not lib else {}), 'o': o, 'n': len(q), 'd': round(d, 4), 'l': loop, 'ph': round(ph, 3), 'v': round(v, 3)}; print(nm, src, len(q), round(d, 2), 'fase', round(ph, 2), 'passo', round(v * .91, 2), 'anche y', h[:, 1].min().round(2), h[:, 1].max().round(2))
     j = json.dumps({'bones': len(BONES), 'clips': hdr}, separators=(',', ':')).encode(); j += b' ' * ((-len(j)) % 4); open(OUT + 'mosse.bin', 'wb').write(b'MOSS' + struct.pack('<I', len(j)) + j + bytes(buf)); print('byte', len(buf))

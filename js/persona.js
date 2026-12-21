@@ -192,7 +192,7 @@ export class Body {
       sample(clip('idle'), t, A.Q, A.H);
       if (w.talk && still > 0) { sample(clip('talk'), t, C.Q, C.H); mixp(A, A, C, still); }
       if (mv > 0) {
-        const str = 1.48 + 1.82 * jg + 1.1 * sr, st2 = sp < 1.7 ? str * (0.66 + 0.34 * sp / 1.7) : str; this.ph += back * sp * dt / st2; const f = this.ph, at = (n) => (f + clip(n).ph) * clip(n).d;
+        const jD = clip('jog').D, str = 1.48 + (jD - 1.48) * jg + (clip('sprint').D - jD) * sr, st2 = sp < 1.7 ? str * (0.66 + 0.34 * sp / 1.7) : str; this.ph += back * sp * dt / st2; const f = this.ph, at = (n) => (f + clip(n).ph) * clip(n).d;
         sample(clip('walk'), at('walk'), C.Q, C.H); if (jg > 0) { sample(clip('jog'), at('jog'), S.Q, S.H); mixp(C, C, S, jg); } if (sr > 0) { sample(clip('sprint'), at('sprint'), S.Q, S.H); mixp(C, C, S, sr); }
         mixp(A, A, C, sst(0, 1, mv)); if (sp > 0.5) w.ph = Math.abs(f) * PI2;
       }
@@ -218,7 +218,7 @@ export class Body {
       if (w.push) kU = 1;
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
-    this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : 0.12); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : 0.12);
+    const fk = 0.12 + 0.5 * sst(2, 4, w.ground ? sp : 0); this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk);   // correndo i pugni sono socchiusi
     // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
     const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
     if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
