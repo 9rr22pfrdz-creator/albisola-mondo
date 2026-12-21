@@ -3,8 +3,8 @@
 // z verso prua, x verso sinistra. Poi: barche ormeggiate ai moli e gozzi in secca sulle spiagge (data/barche.json, da
 // tools/barche.mjs), le barche che girano al largo lungo due rotte parallele alla costa, le scie bianche sull'acqua.
 import * as THREE from 'three';
-import { lin, carMaterial } from './models.js?v=gt51';
-import { seaWave } from './car.js?v=gt51';
+import { lin, carMaterial, freeCarMat } from './models.js?v=gt52';
+import { seaWave } from './car.js?v=gt52';
 export { seaWave };
 
 const WHITE = '#f1f0ea', DARK = '#17181a', GREY = '#4a4d52', METAL = '#b3b7bc', GLASS = '#26323a', TEAK = '#a8784a', WOOD = '#8a5a30', ANTI = '#6e2019', CUSH = '#e6e0d0';
@@ -252,7 +252,7 @@ export class Marina {
     this.mats = new Map(); this.inst = new Map(); this.scanT = 0; this.near = []; this.t = 0;
     for (const k of Object.keys(BOAT_SHAPES)) {
       if (k === 'idrovolante') continue;
-      const mat = carMaterial(), im = new THREE.InstancedMesh(boatGeo(k, true), mat, 160); mat.side = THREE.DoubleSide;
+      const mat = carMaterial(), im = new THREE.InstancedMesh(boatGeo(k, true), mat, 160); mat.side = THREE.DoubleSide; mat.needsUpdate = true;
       im.count = 0; im.castShadow = true; im.frustumCulled = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
     }
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
@@ -349,7 +349,7 @@ export class SeaTraffic {
     const i = clamp(bi + (Math.random() < 0.5 ? -2 : 2) + Math.floor(Math.random() * 3 - 1), 0, P.length - 2), dir = Math.random() < 0.5 ? 1 : -1;
     const k = ['motoscafo', 'cabinato', 'gommone', 'motoscafo', 'gozzo', 'acquascooter', 'cabinato'][Math.floor(Math.random() * 7)];
     const spd = { motoscafo: 15, cabinato: 9, gommone: 13, gozzo: 4.5, acquascooter: 14 }[k] * (0.8 + Math.random() * 0.35);
-    const mat = carMaterial(); mat.side = THREE.DoubleSide; mat.userData.u.uPaint.value.setHex(boatColor(k, Math.floor(Math.random() * 8))).convertSRGBToLinear();
+    const mat = carMaterial(); mat.side = THREE.DoubleSide; mat.needsUpdate = true; mat.userData.u.uPaint.value.setHex(boatColor(k, Math.floor(Math.random() * 8))).convertSRGBToLinear();
     const g = new THREE.Mesh(boatGeo(k, true), mat); g.castShadow = true; this.scene.add(g);
     const off = (Math.random() - 0.5) * 120, [x, z] = P[i];
     this.boats.push({ g, mat, k, lane: li, i: dir > 0 ? i + 1 : i, dir, off, x, z, yaw: 0, spd, u: spd, id: 'sea' + (this.id++), L: BOAT_SHAPES[k].L, W: BOAT_SHAPES[k].W * 2 });
@@ -360,7 +360,7 @@ export class SeaTraffic {
     for (let n = this.boats.length - 1; n >= 0; n--) {
       const b = this.boats[n], P = this.lanes[b.lane];
       const d = Math.hypot(b.x - cam.x, b.z - cam.z);
-      if (d > 1700) { this.scene.remove(b.g); b.mat.dispose(); this.boats.splice(n, 1); continue; }
+      if (d > 1700) { this.scene.remove(b.g); freeCarMat(b.mat); this.boats.splice(n, 1); continue; }
       // bersaglio: il punto della rotta, scostato di lato
       const p = P[b.i], q = P[clamp(b.i - b.dir, 0, P.length - 1)], ex = p[0] - q[0], ez = p[1] - q[1], el = Math.hypot(ex, ez) || 1;
       const tx = p[0] + ez / el * b.off, tz = p[1] - ex / el * b.off;

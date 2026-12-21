@@ -1,10 +1,10 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt51';
-import { CAR_SPEC } from './car.js?v=gt51';
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt51';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt51';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt52';
+import { CAR_SPEC } from './car.js?v=gt52';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt52';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt52';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -406,7 +406,7 @@ export function driveModel(i, colorHex) {
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, mat); bodyM.castShadow = true; group.add(bodyM);
   const wheels = [], F = P.L / 2;
   if (P.boat || P.plane) {   // in mare: niente ruote; l'idrovolante ha l'elica (gira come una ruota, attorno al suo asse)
-    mat.side = THREE.DoubleSide;
+    mat.side = THREE.DoubleSide; mat.needsUpdate = true;
     if (P.plane) { const steer = new THREE.Group(), spin = new THREE.Mesh(propGeo(), mat); steer.position.set(...PROP_AT); steer.rotation.y = Math.PI / 2; steer.add(spin); group.add(steer); wheels.push({ steer, spin, front: false, prop: true }); }
     return { group, wheels, mat, u: mat.userData.u, veh: i, boat: !!P.boat, plane: !!P.plane };
   }
@@ -426,5 +426,17 @@ export function driveModel(i, colorHex) {
   return { group, wheels, mat, u: mat.userData.u, veh: i };
 }
 driveModel.cache = new Map();
+// (gt52) i modelli di ogni tipo (guidabile, traffico, in sosta da lontano) da preparare in anticipo, uno per volta:
+// la prima volta ognuno costa decine di millisecondi, meglio a gioco fermo che alla prima auto urtata o incrociata
+export function warmTasks() {
+  const out = [];
+  const order = VEHICLES.map((v, i) => i).sort((a, b) => (VEHICLES[b].tw || 0) - (VEHICLES[a].tw || 0));   // prima i più comuni nel traffico
+  for (const i of order) {
+    const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
+    out.push(() => { if (!driveModel.cache.has(i)) driveModel.cache.set(i, modelGeo(v.P, true, false)); });
+    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehLo(i));
+  }
+  return out;
+}
 // barche e idrovolante: il veicolo del catalogo per ogni tipo di barca dei dati del mare (data/barche.json)
 export const BOAT_VEH = { gozzo: 'gozzo', gommone: 'delfino', motoscafo: 'ricciola', cabinato: 'cernia', acquascooter: 'murena', idrovolante: 'albatro' };

@@ -384,7 +384,20 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
 // materiale dei veicoli. Attributo pm per vertice: 1 vernice (tinta dal colore dell'istanza o da uPaint), 0 dettagli,
 // 2 fari, 3 fanali, 4/5 lampeggianti sinistro/destro. uLamp = (fari, fanali, fase della sirena 0 = spenta).
 const CAR_MATS = []; let CAR_ENV = null;
+// riserva di vernici (gt52): un veicolo che sparisce rende la sua al posto di buttarla. Buttandola, se era l'ultima di quel
+// tipo, three.js liberava anche lo shader compilato, e al prossimo urto con un'auto del traffico andava ricompilato da
+// capo (sul Mac fino a un secondo di blocco a ogni tamponamento); in più l'elenco delle vernici cresceva senza fine
+const CAR_POOL = [];
+export function freeCarMat(m) {
+  if (!m) return;
+  if (m.defines && m.defines.USE_ILAMP !== undefined) { m.dispose(); return; }
+  const u = m.userData.u; u.uLamp.value.set(0, 0, 0); u.uPaint.value.setRGB(1, 1, 1);
+  if (m.side !== THREE.FrontSide) { m.side = THREE.FrontSide; m.needsUpdate = true; }
+  m.envMapIntensity = 1.1 * CAR_K; if (!CAR_MATS.includes(m)) { m.envMap = CAR_ENV; CAR_MATS.push(m); m.needsUpdate = true; }
+  if (CAR_POOL.length < 48 && !CAR_POOL.includes(m)) CAR_POOL.push(m); else { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); }   // oltre la riserva: lo shader resta vivo con quelle in riserva
+}
 export function carMaterial(ilamp = false) {
+  if (!ilamp && CAR_POOL.length) return CAR_POOL.pop();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.3, envMapIntensity: 1.1 });
   if (ilamp) m.defines = { USE_ILAMP: '' };   // traffico: luce per istanza (1 = stop accesi, 2 = lampeggianti in funzione)
   const u = m.userData.u = { uPaint: { value: new THREE.Color(1, 1, 1) }, uLamp: { value: new THREE.Vector3(0, 0, 0) } };
@@ -401,7 +414,8 @@ export function carMaterial(ilamp = false) {
 }
 export const CAR_MAT = carMaterial();   // condiviso da tutte le auto in sosta
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
-export function setCarLevel(k) { for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; }
+let CAR_K = 1;
+export function setCarLevel(k) { CAR_K = k; for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; }
 export function setCarEnv(env) { CAR_ENV = env; for (const m of CAR_MATS) { m.envMap = env; m.needsUpdate = true; } }
 // una vernice che non segue più il cielo di fuori (veicoli esposti negli interni): la si regola e la si libera da sé
 export function carMatOwn(m) { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); return m; }

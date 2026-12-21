@@ -7,15 +7,15 @@
 //   'load'   nero pieno: stanza costruita, eroe dentro (almeno MINBLACK)       'in'  il nero si alza
 //   'inside' dentro                      'exit'  nero che scende; poi si smonta tutto e l'eroe è sul marciapiede
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt51';
-import { DOORH } from './garages.js?v=gt51';
-import { Geo } from './workshop.js?v=gt51';
-import { rng } from './rooms.js?v=gt51';
-import { buildArmi } from './gunshop.js?v=gt51';
-import { buildFood } from './bars.js?v=gt51';
-import { buildAuto } from './dealer.js?v=gt51';
-import { buildModa } from './clothes.js?v=gt51';
-import { buildCura } from './salon.js?v=gt51';
+import { DN } from './daynight.js?v=gt52';
+import { DOORH } from './garages.js?v=gt52';
+import { Geo } from './workshop.js?v=gt52';
+import { rng } from './rooms.js?v=gt52';
+import { buildArmi } from './gunshop.js?v=gt52';
+import { buildFood } from './bars.js?v=gt52';
+import { buildAuto } from './dealer.js?v=gt52';
+import { buildModa } from './clothes.js?v=gt52';
+import { buildCura } from './salon.js?v=gt52';
 
 // i costruttori per categoria: aggiungere una categoria = un costruttore qui e un menu in js/menus.js
 // (js/rooms.js buildBasic è la stanza semplice per chi non ce l'ha ancora)

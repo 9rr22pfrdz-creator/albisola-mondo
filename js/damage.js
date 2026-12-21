@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt51';
+import { VEHICLES } from './vehicles.js?v=gt52';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -148,7 +148,10 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4
 // abitacolo (gt51): pavimento, paratia, cruscotto, volante col piantone, sedili davanti e divano dietro, nelle misure del
 // veicolo (L: layoutOf). Compare la prima volta che si apre o si perde una portiera: dal vano si vede l'interno, non la
 // strada dall'altra parte. Una geometria per tipo di veicolo, condivisa
+const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliate, per geometria di modello (gt52)
 const CABIN = new Map(), CABIN_M = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#1b1c20' });
+// materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
+export const DMG_MATS = [BROKEN_LAMP, BURNT, INNER, UNDER, LINING, CABIN_M];
 function cabinGeo(i, L) {
   let g = CABIN.get(i); if (g) return g;
   const parts = [], col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
@@ -200,9 +203,15 @@ export class Dmg {
     for (const m of meshes) {
       const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
       const big = m.geometry.attributes.position.count > 600;
-      if (big) {   // scocca: divisa in pezzi
-        const geo = m.geometry.clone(); geo.applyMatrix4(rel);
-        const cg = L.doors.length ? cutGeo(geo, L) : geo, parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
+      if (big) {   // scocca: divisa in pezzi (gt52: il taglio di una scocca al suo posto si fa una volta per modello e poi si copia)
+        const same = rel.equals(I4), memo = same && SPLIT.get(m.geometry);
+        let parts;
+        if (memo) parts = memo.map(([id, pg]) => [id, pg.clone()]);   // (memo è un elenco [id, geometria])
+        else {
+          const geo = m.geometry.clone(); geo.applyMatrix4(rel);
+          const cg = L.doors.length ? cutGeo(geo, L) : geo; parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
+          if (same && !this.M.ownGeo) SPLIT.set(m.geometry, [...parts].map(([id, pg]) => [id, pg.clone()]));
+        }
         for (const [id, pg] of parts) {
           const mm = new THREE.Mesh(pg, m.material); mm.castShadow = m.castShadow;
           if (id === 0) { G.add(mm); this.body = mm; } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }

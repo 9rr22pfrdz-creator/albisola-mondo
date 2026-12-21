@@ -1,46 +1,47 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt51';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt51';
-import { CarAudio } from './audio.js?v=gt51';
-import { playerCar, setCarLevel } from './models.js?v=gt51';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH } from './vehicles.js?v=gt51';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt51';
-import { Traffic } from './traffic.js?v=gt51';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt51';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt51';
-import { FX } from './fx.js?v=gt51';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt51';
-import { Walker, makeHero } from './foot.js?v=gt51';
-import { normLook } from './look.js?v=gt51';
-import { Crowd } from './peds.js?v=gt51';
-import { Board } from './board.js?v=gt51';
-import { Occupants, seatOf } from './occupants.js?v=gt51';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt51';
-import { Pickups } from './pickups.js?v=gt51';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt51';
-import { Explosives } from './explosives.js?v=gt51';
-import { loadSignFonts } from './signs.js?v=gt51';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt51';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt51';
-import { garLocal, WT as GWT } from './garages.js?v=gt51';
-import { Interior } from './interior.js?v=gt51';
-import { Heist } from './heist.js?v=gt51';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt51';
-import { ShopMenu } from './shopmenu.js?v=gt51';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt51';
-import { dealDesk, dealerCard } from './dealer.js?v=gt51';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt51';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt51';
-import { MapView } from './mapview.js?v=gt51';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt51';
-import { NavFX } from './navfx.js?v=gt51';
-import { Rescue } from './rescue.js?v=gt51';
-import { Activities } from './activities.js?v=gt51';
-import { Stunts } from './stunts.js?v=gt51';
-import { Ceramics } from './ceramics.js?v=gt51';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt52';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt52';
+import { CarAudio } from './audio.js?v=gt52';
+import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt52';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt52';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt52';
+import { Traffic } from './traffic.js?v=gt52';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt52';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt52';
+import { FX } from './fx.js?v=gt52';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt52';
+import { Walker, makeHero } from './foot.js?v=gt52';
+import { normLook } from './look.js?v=gt52';
+import { Crowd } from './peds.js?v=gt52';
+import { Board } from './board.js?v=gt52';
+import { Occupants, seatOf } from './occupants.js?v=gt52';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt52';
+import { Pickups } from './pickups.js?v=gt52';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt52';
+import { Explosives } from './explosives.js?v=gt52';
+import { loadSignFonts } from './signs.js?v=gt52';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt52';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt52';
+import { garLocal, WT as GWT } from './garages.js?v=gt52';
+import { Interior } from './interior.js?v=gt52';
+import { Heist } from './heist.js?v=gt52';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt52';
+import { ShopMenu } from './shopmenu.js?v=gt52';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt52';
+import { dealDesk, dealerCard } from './dealer.js?v=gt52';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt52';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt52';
+import { MapView } from './mapview.js?v=gt52';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt52';
+import { NavFX } from './navfx.js?v=gt52';
+import { Rescue } from './rescue.js?v=gt52';
+import { Activities } from './activities.js?v=gt52';
+import { Stunts } from './stunts.js?v=gt52';
+import { Ceramics } from './ceramics.js?v=gt52';
+import { keepPrograms } from './progs.js?v=gt52';
 
-const V = 'gt51';
+const V = 'gt52';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -80,6 +81,8 @@ const far = await (await fetch('data/far.json?v=' + V)).json();
 
 // ---------------- renderer e scena
 const renderer = new THREE.WebGLRenderer({ antialias: OPT.q !== 'low', powerPreference: 'high-performance' });
+keepPrograms(renderer);   // shader che non si ricompilano dopo un teletrasporto o un urto (gt52)
+renderer.debug.checkShaderErrors = /[?&]shader\b/.test(location.search);   // leggere il log di ogni shader ferma il browser finché non è compilato: solo con ?shader (gt52)
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUAL.dpr));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -250,7 +253,7 @@ function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne 
 }
 function dropLeft(o, keepModel = false) {
   regSync(o.M); const i = LEFT.indexOf(o); if (i >= 0) LEFT.splice(i, 1); world.dyn = world.dyn.filter((c) => !o.coll.includes(c));
-  if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); o.M.mat.dispose(); }
+  if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); freeCarMat(o.M.mat); }
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
@@ -572,7 +575,7 @@ function updateFlee(dt) {
     const f = FLEE[i]; f.t -= dt;
     f.w.boxes = hero.boxes; f.w.update(dt, { mx: f.dx, mz: f.dz, sprint: f.t > 4, walk: false, jump: false }); f.w.events.length = 0;
     f.HM.pose(f.w, dt); f.HM.group.position.set(f.w.x, f.w.y, f.w.z); f.HM.group.rotation.y = f.w.a;
-    if (f.t <= 0 || Math.hypot(f.w.x - camPos.x, f.w.z - camPos.z) > 110) { scene.remove(f.HM.group); f.HM.group.traverse((o) => { if (o.isMesh) o.material.dispose(); }); FLEE.splice(i, 1); }
+    if (f.t <= 0 || Math.hypot(f.w.x - camPos.x, f.w.z - camPos.z) > 110) { scene.remove(f.HM.group); FLEE.splice(i, 1); }   // i materiali non si buttano: lo shader resta pronto per il prossimo (gt52)
   }
 }
 // sale sul veicolo indicato da vehicleNearHero: se non è quello attuale, l'attuale resta dov'è
@@ -781,7 +784,7 @@ function rebuildNow(color, keep) {
     G.heroC = color; const oh = newHeroCar(color), mats = new Set();
     oh.group.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
     for (let i = ENVM.length - 1; i >= 0; i--) if (mats.has(ENVM[i][0])) ENVM.splice(i, 1);
-  } else { if (old.mat) old.mat.dispose(); if (old.dmg) old.dmg.dispose(); }
+  } else { if (old.mat) freeCarMat(old.mat); if (old.dmg) old.dmg.dispose(); }
   const M = vehModel(old.veh, color); M.reg = old.reg; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
   M.group.position.set(car.x, car.y + 0.02, car.z); M.group.rotation.set(0, car.yaw, 0); M.group.updateMatrixWorld(true);
   if (st) dmgOf(M).restore(st);
@@ -1801,8 +1804,29 @@ tapBtn('#rPrev', async () => { await radioLoad(); RADIO.i = (RADIO.i - 1 + RADIO
 $('#rVol').value = OPT.radioV ?? 0.7; $('#rVol').addEventListener('input', (e) => radioVol(+e.target.value));
 for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev, (e) => e.stopPropagation());
 
+// shader pronti prima che servano (gt52): tutto quel che c'è nella scena (anche fumo, fuoco, scintille che non si vedono
+// ancora), la vernice delle auto del traffico ammaccate e i materiali dei danni. Compilati in parallelo dal driver dove si
+// può (KHR_parallel_shader_compile), senza fermare il gioco; prima nascevano al primo urto e sul Mac lo bloccavano
+function warmShaders() {
+  const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
+  for (const m of [cm, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
+  const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
+  try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }
+}
+// (gt52) le scocche dei veicoli si preparano una per volta: di filato con la schermata d'inizio o il gioco in pausa, poi
+// solo nei momenti liberi del browser (la prima auto del traffico che si urta o si ruba non blocca più il gioco)
+const PREP = warmTasks();
+function warmDrives(i = 0) {
+  if (i >= PREP.length) return;
+  const run = (ms) => { const t0 = performance.now(); do { try { PREP[i](); } catch (e) { /* si farà quando serve */ } i++; } while (i < PREP.length && performance.now() - t0 < ms); warmDrives(i); };
+  if (!ST.started || ST.paused) setTimeout(() => run(120), 0);   // schermata d'inizio, menu o mappa aperti: il gioco è fermo, si va di filato
+  else if (window.requestIdleCallback) requestIdleCallback((d) => (d.timeRemaining() > 30 ? run(0) : warmDrives(i)), { timeout: 1000 });
+  else setTimeout(() => warmDrives(i), 1000);   // senza momenti liberi (Safari) si aspetta la prossima pausa
+}
+setTimeout(warmDrives, 500);
 function startGame() {
   if (ST.started) return; ST.started = true; $('#start').classList.add('hide');
+  setTimeout(warmShaders, 1200);
   audio.start(); audio.setVolume(OPT.vol);
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();

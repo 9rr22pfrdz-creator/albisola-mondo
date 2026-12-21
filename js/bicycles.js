@@ -8,9 +8,9 @@
 // due bici appoggiate al muro accanto alla porta, con una rastrelliera se sono due; solo se il posto è libero (niente pali,
 // panchine, spigoli) e piano. Si disegnano con un pugno di istanze; prenderne una la trasforma in un veicolo vero (main.js).
 import * as THREE from 'three';
-import { VEHICLES, VEH, vehHi } from './vehicles.js?v=gt51';
-import { biciDims, legIK, pedalAt } from './bikes.js?v=gt51';
-import { Walker } from './foot.js?v=gt51';
+import { VEHICLES, VEH, vehHi } from './vehicles.js?v=gt52';
+import { biciDims, legIK, pedalAt } from './bikes.js?v=gt52';
+import { Walker } from './foot.js?v=gt52';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -127,7 +127,7 @@ export class BikeRacks {
     if ((this.t -= dt) > 0) return; this.t = 0.25;
     const W = this.world, vis = this.vis; vis.length = 0;
     for (const t of W.tiles.values()) {
-      if (t.ox > cam.x + 90 || t.oz > cam.z + 90 || t.ox + W.TILE < cam.x - 90 || t.oz + W.TILE < cam.z - 90) continue;
+      if (!t.ready || t.ox > cam.x + 90 || t.oz > cam.z + 90 || t.ox + W.TILE < cam.x - 90 || t.oz + W.TILE < cam.z - 90) continue;
       for (const b of this.spots(t)) if (!this.taken.has(b.key) && Math.abs(b.x - cam.x) < 90 && Math.abs(b.z - cam.z) < 90) vis.push(b);
     }
     const n = new Map(); let nr = 0; const racks = new Set();

@@ -3,10 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt51';
-import { carMaterial } from './models.js?v=gt51';
-import { DN, lightMaterial } from './daynight.js?v=gt51';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt51';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt52';
+import { carMaterial, freeCarMat } from './models.js?v=gt52';
+import { DN, lightMaterial } from './daynight.js?v=gt52';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt52';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -990,7 +990,7 @@ export class Traffic {
     if (c.own || (this.owned >= 10 && !force)) return c.own;
     const D = driveModel(c.k, c.col); D.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(D.group); c.own = D; this.owned++; return D;
   }
-  unpromote(c) { const D = c.own; if (!D) return; this.scene.remove(D.group); D.mat.dispose(); if (D.dmg) D.dmg.dispose(); c.own = null; this.owned--; }
+  unpromote(c) { const D = c.own; if (!D) return; this.scene.remove(D.group); freeCarMat(D.mat); if (D.dmg) D.dmg.dispose(); c.own = null; this.owned--; }
   // il giocatore se lo prende (rubato): il modello passa a lui così com'è (portiere, ammaccature), l'auto esce dal traffico
   adopt(c) { const D = c.own; if (D) { c.own = null; this.owned--; } c.dead = true; return D; }
   // spinta da un'esplosione o da un urto: l'auto vola e gira

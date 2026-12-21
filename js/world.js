@@ -1,15 +1,15 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt51';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt51';
-import { planEdge, ShopBuilder } from './signs.js?v=gt51';
-import { PorticoBuilder } from './portici.js?v=gt51';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt51';
-import { garageRoom } from './workshop.js?v=gt51';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt51';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt52';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt52';
+import { planEdge, ShopBuilder } from './signs.js?v=gt52';
+import { PorticoBuilder } from './portici.js?v=gt52';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt52';
+import { garageRoom } from './workshop.js?v=gt52';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt52';
 
-const V = 'gt51';
+const V = 'gt52';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -574,18 +574,25 @@ export class World {
       if (Math.hypot(cx - px, cz - pz) > R + 160) this.unload(k);
     }
     const t0 = performance.now();
-    while (this.buildQueue.length && performance.now() - t0 < budgetMs) {
-      this.buildQueue.sort((a, b) => Math.hypot(a.ox - px, a.oz - pz) - Math.hypot(b.ox - px, b.oz - pz));
-      const job = this.buildQueue.shift();
-      if (this.loading.get(job.k) !== job.ctl) continue;
-      try { this.build(job); } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
+    { const h = this.tileAt(px, pz); if (!h || !h.ready) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
+    while ((this._job || this.buildQueue.length) && performance.now() - t0 < budgetMs) {
+      let J = this._job;
+      if (!J) {
+        this.buildQueue.sort((a, b) => Math.hypot(a.ox - px, a.oz - pz) - Math.hypot(b.ox - px, b.oz - pz));
+        const job = this.buildQueue.shift();
+        if (this.loading.get(job.k) !== job.ctl) continue;
+        J = this._job = { job, it: this.buildSteps(job) };
+      }
+      const job = J.job;
+      try { if (J.it.next().done) this._job = null; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
+        this._job = null;
         console.warn('tile', job.k, 'costruzione', e && e.message); this.loading.delete(job.k);
         if (this.tiles.has(job.k)) this.unload(job.k);
         const f = this.fails.get(job.k) || { n: 0, at: 0 }; f.n++; f.at = performance.now() + 5000 * f.n; this.fails.set(job.k, f); if (f.n >= 3) this.exists.delete(job.k);
       }
     }
   }
-  pending() { return this.loading.size; }
+  pending() { return this.loading.size + (this._job ? 1 : 0); }
   load(i, j, k) {
     // più tentativi falliti, più tempo per finire (rete lenta ma viva)
     const n = (this.fails.get(k) || { n: 0 }).n, ctl = { k, i, j, cancelled: false, ready: false, t0: performance.now(), tmax: 20000 + 10000 * n, ac: new AbortController(), im: null };
@@ -661,7 +668,10 @@ export class World {
   }
 
   // ---------- costruzione di un riquadro
-  build(job) {
+  // (gt52) la costruzione va a tappe, così un riquadro pesante si spalma su più fotogrammi invece di bloccarne uno solo:
+  // il riquadro entra subito nella mappa (quote e collisioni), ma va in scena e conta come pronto (t.ready) solo alla fine
+  build(job) { for (const _ of this.buildSteps(job)); }
+  *buildSteps(job) {
     const { d, im, k, i, j } = job; this.loading.delete(k);
     const M = this.M, C = this.CPT, n = C + 1, GS = this.GS;
     const group = new THREE.Group(); group.name = 'tile' + k;
@@ -712,21 +722,13 @@ export class World {
     tmat.customProgramCacheKey = () => 'terrain2';
     t.splat = splat; t.tmat = tmat;
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
-
-    this.buildBuildings(t, d, group);
-    this.buildPorticoes(t, group);
-    this.buildDecals(t, d, group);
-    this.buildSidewalks(t, d, group);
-    if (t.rooms) this.buildRooms(t, group);
-    this.buildInstances(t, d, group);
-    this.buildBridges(t, d, group);
-    if (d.tu) this.buildTunnels(t, d, group);
-    this.buildWater(t, d, group);
-    this.buildWalls(t, d, group);
-    this.buildSports(t, d, group);
-    this.buildShopSigns(t, d, group);
-    this.spillOut(t);
-    this.scene.add(group); this.setMask(i, j, true);
+    const steps = [
+      () => this.buildBuildings(t, d, group), () => this.buildPorticoes(t, group), () => this.buildDecals(t, d, group),
+      () => this.buildSidewalks(t, d, group), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),
+      () => this.buildBridges(t, d, group), () => { if (d.tu) this.buildTunnels(t, d, group); }, () => this.buildWater(t, d, group),
+      () => this.buildWalls(t, d, group), () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t)];
+    for (const f of steps) { yield; if (t.dead) return; f(); }
+    t.ready = true; this.scene.add(group); this.setMask(i, j, true);
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // autostrade (rango 10, più 1.5 m per lato) e dentro le gallerie con 25 m d'imbocco niente alberi, cespugli, arredo,
