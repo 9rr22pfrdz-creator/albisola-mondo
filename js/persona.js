@@ -1,0 +1,270 @@
+// Il corpo nuovo del protagonista: una sola pelle su 28 ossa (tools/personaggio.py, corpo MakeHuman CC0) animata con le mosse delle
+// raccolte Quaternius (tools/mosse.py, CC0). Il vecchio modello di js/foot.js resta come burattino invisibile: le sue pose (portiere,
+// sella, armi lunghe, ginocchio…) si riportano sullo scheletro, e tutto quello che gli è appeso (armi, cibo, cappelli, casco) segue le
+// ossa nuove. Spazio delle ossa: quello del gruppo dell'eroe (guarda verso +z); a riposo, braccia lungo il corpo, rotazioni tutte a zero.
+import * as THREE from 'three';
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI2 = Math.PI * 2, sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+export const PERSONA = { on: true, ready: false, D: null };
+let loading = null;
+const waits = [];
+export function whenReady(f) { if (PERSONA.ready) f(); else waits.push(f); }
+// scarica corpo, mosse e trame una volta sola
+export function loadPersona(v = '') {
+  if (loading) return loading;
+  const bin = (u) => fetch(u + v).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer(); });
+  const img = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(u)); i.src = u + v; });
+  const head = (b) => { const n = new DataView(b).getUint32(4, true); return [JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), 8 + n]; };
+  loading = Promise.all([bin('data/persona.bin'), bin('data/mosse.bin'), img('data/persona.webp'), img('data/volto.webp'), img('data/peli.webp')]).then(([pb, mb, atlas, face, hairs]) => {
+    const [H, po] = head(pb), [C, mo] = head(mb), D = { bones: H.bones, skull: H.skull, height: H.height, thumb: H.thumb, skin: H.skin, P: {}, clips: C.clips, face };
+    for (const [k, p] of Object.entries(H.pieces)) {
+      const n = p.n, q = new Uint16Array(pb, po + p.pos, n * 3), pos = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) pos[i] = H.lo[i % 3] + q[i] / 65535 * H.span[i % 3];
+      D.P[k] = { n, pos, uv: new Uint16Array(pb, po + p.uv, n * 2), nor: new Int8Array(pb, po + p.nor, n * 3), sk: new Uint8Array(pb, po + p.sk, n * 4), sw: new Uint8Array(pb, po + p.sw, n * 4), slot: new Uint8Array(pb, po + p.slot, n), ao: new Uint8Array(pb, po + p.ao, n), idx: new Uint16Array(pb, po + p.idx, p.t * 3), hid: p.hid === undefined ? null : new Uint16Array(pb, po + p.hid, n) };
+    }
+    const nb = C.bones;
+    for (const c of Object.values(D.clips)) { c.q = new Int16Array(mb, mo + c.o, c.n * nb * 4); c.h = new Int16Array(mb, mo + c.o + c.n * nb * 8, c.n * 3); }
+    D.tex = new THREE.Texture(atlas); D.tex.colorSpace = THREE.SRGBColorSpace; D.tex.flipY = false; D.tex.anisotropy = 4; D.tex.needsUpdate = true;
+    // maschere dei peli: rasato, barba di qualche giorno, baffi, pizzetto, barba piena, sopracciglia
+    const cv = document.createElement('canvas'); cv.width = hairs.width; cv.height = hairs.height; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(hairs, 0, 0); D.masks = [];
+    for (let i = 0; i < 6; i++) { const a = g.getImageData(256 * (i % 3), 256 * (i / 3 | 0), 256, 256).data, m = new Uint8Array(65536); for (let k = 0; k < 65536; k++) m[k] = a[k * 4]; D.masks.push(m); }
+    BI = {}; D.bones.forEach((b, i) => { BI[b.n] = i; }); PERSONA.D = D; PERSONA.ready = true; for (const f of waits.splice(0)) f(); return D;
+  });
+  loading.catch((e) => { console.warn('corpo nuovo non disponibile, resta quello vecchio:', e.message); loading = null; });
+  return loading;
+}
+
+// ---------------------------------------------------------------- quaternioni e vettori in array piatti (x, y, z, w)
+let BI = {};
+const qmul = (o, a, b) => { const [ax, ay, az, aw] = a, [bx, by, bz, bw] = b; o[0] = aw * bx + ax * bw + ay * bz - az * by; o[1] = aw * by - ax * bz + ay * bw + az * bx; o[2] = aw * bz + ax * by - ay * bx + az * bw; o[3] = aw * bw - ax * bx - ay * by - az * bz; return o; };
+const qinv = (a) => [-a[0], -a[1], -a[2], a[3]];
+const qnl = (o, a, b, t) => { const s = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3] < 0 ? -t : t, u = 1 - t; let x = a[0] * u + b[0] * s, y = a[1] * u + b[1] * s, z = a[2] * u + b[2] * s, w = a[3] * u + b[3] * s; const l = 1 / (Math.hypot(x, y, z, w) || 1); o[0] = x * l; o[1] = y * l; o[2] = z * l; o[3] = w * l; return o; };
+const qrot = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
+const qax = (x, y, z, a) => { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
+const qarc = (a, b) => nrmq([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]]);   // da a verso b (unitari)
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = (a) => Math.hypot(a[0], a[1], a[2]), nrm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3();
+// osso che punta in direzione d (il suo asse -y) con l'asse del piegamento h (il suo x)
+function qdir(d, h) { let x = nrm(sub(h, d.map((v) => v * dot(h, d)))); const y = [-d[0], -d[1], -d[2]], z = cross(x, y); _m.makeBasis(_X.set(...x), _Y.set(...y), _Z.set(...z)); _q.setFromRotationMatrix(_m); return [_q.x, _q.y, _q.z, _q.w]; }
+// due ossa da A al bersaglio T: [rotazione del primo, rotazione del secondo]; s = +1 ginocchio, -1 gomito (verso del piegamento attorno a h)
+function ik2(A, T, L1, L2, h, s) {
+  let d = sub(T, A), L = len(d); const mx = (L1 + L2) * 0.999, mn = Math.abs(L1 - L2) * 1.02 + 0.02; if (L < 1e-4) { d = [0, -1, 0]; L = 1; } d = nrm(d); L = clamp(L, mn, mx);
+  let hx = sub(h, d.map((v) => v * dot(h, d))); if (len(hx) < 1e-3) hx = cross(d, [0, 0, 1]); hx = nrm(hx);
+  const a = Math.acos(clamp((L1 * L1 + L * L - L2 * L2) / (2 * L1 * L), -1, 1)), b = Math.acos(clamp((L2 * L2 + L * L - L1 * L1) / (2 * L2 * L), -1, 1));
+  return [qdir(qrot(qax(hx[0], hx[1], hx[2], -s * a), d), hx), qdir(qrot(qax(hx[0], hx[1], hx[2], s * b), d), hx)];
+}
+
+// ---------------------------------------------------------------- mosse
+function sample(c, t, Q, H) {   // t in secondi: Q rotazioni locali, H spostamento delle anche (frazioni di gamba)
+  const D = PERSONA.D, nb = D.bones.length; let f = (c.l ? ((t / c.d) % 1 + 1) % 1 : clamp(t / c.d, 0, 1)) * (c.n - 1), i = Math.min(c.n - 2, Math.floor(f)); f -= i; const a = i * nb * 4, b = a + nb * 4, q = c.q, g = (1 - f) / 32767, e = f / 32767;
+  for (let k = 0; k < nb; k++) { const o = Q[k], p = a + k * 4, r = b + k * 4; let x = q[p] * g + q[r] * e, y = q[p + 1] * g + q[r + 1] * e, z = q[p + 2] * g + q[r + 2] * e, w = q[p + 3] * g + q[r + 3] * e; const l = 1 / (Math.hypot(x, y, z, w) || 1); o[0] = x * l; o[1] = y * l; o[2] = z * l; o[3] = w * l; }
+  for (let k = 0; k < 3; k++) H[k] = (c.h[i * 3 + k] * (1 - f) + c.h[(i + 1) * 3 + k] * f) / 8191;
+}
+const pose = () => ({ Q: PERSONA.D.bones.map(() => [0, 0, 0, 1]), H: [0, 0, 0] });
+const mixp = (o, a, b, t, mask) => { for (let i = 0; i < o.Q.length; i++) qnl(o.Q[i], a.Q[i], b.Q[i], mask ? t * mask[i] : t); const h = mask ? t * mask[0] : t; for (let k = 0; k < 3; k++) o.H[k] = a.H[k] * (1 - h) + b.H[k] * h; return o; };
+const copy = (o, a) => { for (let i = 0; i < o.Q.length; i++) { const p = o.Q[i], q = a.Q[i]; p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; p[3] = q[3]; } o.H[0] = a.H[0]; o.H[1] = a.H[1]; o.H[2] = a.H[2]; return o; };
+
+// ---------------------------------------------------------------- aspetto
+const HAIRP = { corti: 'h_corti', spettinati: 'h_spettinati', riga: 'h_riga', ricci: 'h_ricci', lunghi: 'h_lunghi', caschetto: 'h_caschetto', coda: 'h_coda', chignon: 'h_chignon' };
+const TOPS = { maglietta: ['maglietta'], canotta: ['canotta'], polo: ['maglietta', 'collo'], camicia: ['camicia'], felpa: ['felpa', 'cappuccio'], giacca: ['giacca', 'sotto'], pelle: ['giacca', 'sotto'], elegante: ['elegante', 'cravatta'] }, TOPB = ['maglietta', 'canotta', 'polo', 'camicia', 'felpa', 'giacca', 'pelle', 'elegante'];
+const BOTS = { jeans: 'jeans', pantaloni: 'pantaloni', eleganti: 'pantaloni', bermuda: 'bermuda', tuta: 'pantaloni' }, SHOES = { ginnastica: ['ginnastica', 'calze'], eleganti: ['scarpe', 'calze'], stivali: ['scarpe', 'calze'], sandali: ['suola', 'fasce'] };
+const _c = new THREE.Color(), lin = (h) => { _c.set(h); return [_c.r, _c.g, _c.b]; }, s2l = (v) => { v /= 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+const GREY = { t: 1 / s2l(214), d: 1 / s2l(196), h: 1 / s2l(178), l: 1 / s2l(232) }, FLAT = new Set(['camicia', 'elegante', 'sotto', 'pantaloni', 'bermuda', 'collo', 'cravatta', 'suola', 'fasce', 'calze']);
+// pelle, barba, capelli rasati e sopracciglia dipinti sulla trama del volto
+function paintFace(cv, L) {
+  const D = PERSONA.D, g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(D.face, 0, 0, 512, 512); const im = g.getImageData(0, 0, 512, 512), a = im.data, rgb = (h) => { const n = parseInt(h.slice(1), 16), s = parseInt(L.skin.slice(1), 16); return [16, 8, 0].map((b, i) => clamp((n >> b & 255) * D.skin[i] / Math.max(40, s >> b & 255), 0, 255)); };
+  const lay = (m, col, k) => { const c = rgb(col); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const u = x / 2 - 0.25, v = y / 2 - 0.25, x0 = Math.max(0, u | 0), y0 = Math.max(0, v | 0), fx = Math.max(0, u - x0), fy = Math.max(0, v - y0), p = y0 * 256 + x0, r = x0 < 255 ? 1 : 0, d = y0 < 255 ? 256 : 0; const t = ((m[p] * (1 - fx) + m[p + r] * fx) * (1 - fy) + (m[p + d] * (1 - fx) + m[p + d + r] * fx) * fy) / 255 * k; if (t < 0.01) continue; const i = (y * 512 + x) * 4; for (let q = 0; q < 3; q++) a[i + q] += (c[q] - a[i + q]) * t; } };
+  if (L.hair !== 'calvo') lay(D.masks[0], L.hairC, L.hair === 'rasati' || L.hair === 'cresta' ? 0.62 : 0.85);
+  const b = { barbetta: [1, 0.75], baffi: [2, 0.9], pizzetto: [3, 0.9], piena: [4, 0.92] }[L.beard]; if (b) lay(D.masks[b[0]], L.beardC || L.hairC, b[1]); else lay(D.masks[1], '#4a3a34', 0.16);
+  _c.set(L.hairC); const hsl = _c.getHSL({}); _c.setHSL(hsl.h, hsl.s * 0.9, Math.min(hsl.l, 0.42) * 0.8); lay(D.masks[5], '#' + _c.getHexString(), 0.95);
+  g.putImageData(im, 0, 0);
+}
+// geometria di un aspetto: pezzi uniti e colorati; il volto a parte (gruppo 1), i capelli in fondo (così il casco li salta)
+export function buildLook(L) {
+  const D = PERSONA.D, hat = L.hat && L.hat !== 'nessuno', top = TOPS[L.top] || TOPS.maglietta, bot = BOTS[L.bottom] || 'jeans', sh = (SHOES[L.shoes] || SHOES.ginnastica).filter((k) => k !== 'calze' || L.bottom === 'bermuda'), hairK = HAIRP[L.hair];
+  const long = L.hair === 'lunghi' || L.hair === 'caschetto' || L.hair === 'coda' || L.hair === 'ricci', list = ['volto', 'mani', 'corpo', 'occhi', ...top, bot, ...sh]; if (hairK && (!hat || long)) list.push(hairK);
+  const bits = (1 << Math.max(0, TOPB.indexOf(L.top))) | (1 << (L.bottom === 'bermuda' ? 9 : 8)) | (L.shoes === 'sandali' ? 0 : 1 << 10), sk = lin(L.skin), st = sk.map((v, i) => v / s2l(D.skin[i])), sole = lin(L.shoes2C || '#eeeeea');
+  const tint = { 0: st, 9: st, 8: [1, 1, 1], 1: lin(L.topC), 2: lin(L.top2C || '#e9e8e3'), 3: lin(L.tieC || '#5a1e28'), 4: lin(L.bottomC), 5: lin(L.shoesC), 6: sole, 7: lin(L.hairC) };
+  let n = 0, m = 0; for (const k of list) { n += D.P[k].n; m += D.P[k].idx.length; }
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), uv = new Uint16Array(n * 2), col = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(m); let o = 0, q = 0; const G = {}, sc = D.skull, hb = D.bones[BI.head], hc = headRest();
+  for (const k of list) {
+    const p = D.P[k], a = q; pos.set(p.pos, o * 3); nor.set(p.nor, o * 3); uv.set(p.uv, o * 2); si.set(p.sk, o * 4); sw.set(p.sw, o * 4);
+    const g = p.slot[0] === 0 || p.slot[0] >= 8 ? 1 : k === hairK ? GREY.h : k === 'jeans' ? GREY.d : FLAT.has(k) ? GREY.l : GREY.t, dark = L.top === 'pelle' && k === 'giacca' ? 0.85 : 1;
+    for (let i = 0; i < p.n; i++) {
+      const s = p.slot[i], c = k === 'calze' ? (L.shoes === 'stivali' ? tint[5] : L.shoes === 'eleganti' ? [0.02, 0.02, 0.025] : [0.75, 0.75, 0.73]) : tint[s], ao = 0.32 + 0.68 * p.ao[i] / 255, f = (s === 8 && k !== 'calze' ? 1 : s === 0 || s === 9 ? 0.55 + 0.45 * p.ao[i] / 255 : ao * g * dark), j = (o + i) * 3; col[j] = c[0] * f; col[j + 1] = c[1] * f; col[j + 2] = c[2] * f;
+      if (k === hairK && hat) {   // sotto il cappello i capelli stanno schiacciati sulla testa
+        const x = pos[j] - hc[0] - sc.c[0], y = pos[j + 1] - hc[1] - sc.c[1], z = pos[j + 2] - hc[2] - sc.c[2], e = Math.hypot(x / (sc.r[0] * 1.03), y / (sc.r[1] * 1.0), z / (sc.r[2] * 1.02)), w = sst(-0.03, 0.03, y); if (e > 1) { const r = 1 + (1 / e - 1) * w; pos[j] += x * (r - 1); pos[j + 1] += y * (r - 1); pos[j + 2] += z * (r - 1); }
+      }
+    }
+    for (let t = 0; t < p.idx.length; t += 3) { const A = p.idx[t], B = p.idx[t + 1], C = p.idx[t + 2]; if (p.hid && (p.hid[A] & p.hid[B] & p.hid[C] & bits)) continue; idx[q++] = A + o; idx[q++] = B + o; idx[q++] = C + o; }
+    G[k] = [a, q - a]; o += p.n;
+  }
+  const g = new THREE.BufferGeometry(), at = (k, a, s, nm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, nm));
+  at('position', pos, 3); at('normal', nor, 3, true); at('uv', uv, 2, true); at('color', col, 3); at('skinIndex', si, 4); at('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(idx.slice(0, q), 1));
+  const f = G.volto[1]; g.addGroup(0, f, 1); const body = q - f, hairN = hairK && G[hairK] ? G[hairK][1] : 0; g.addGroup(f, body, 0); g.userData = { f, body, hairN }; return g;
+}
+let _hr = null;
+function rest() { if (_hr) return _hr; const D = PERSONA.D; _hr = []; D.bones.forEach((b, i) => { _hr[i] = b.p < 0 ? b.o.slice() : add(_hr[b.p], b.o); }); return _hr; }
+// posizione della testa nella posa in cui il corpo è scritto (braccia a metà): serve solo alla testa e al busto, che lì sono dritti
+function headRest() { return rest()[BI.head]; }
+
+// ---------------------------------------------------------------- il corpo
+const UP = ['sp1', 'sp2', 'sp3', 'neck', 'head', 'clavR', 'uarmR', 'foreR', 'handR', 'fingR', 'tipR', 'thumbR', 'clavL', 'uarmL', 'foreL', 'handL', 'fingL', 'tipL', 'thumbL'];
+const PALM = 0.075;   // dal polso al centro del pugno
+const OLD = { sh: [0.255, 0.43], up: 0.29, fore: 0.3, hip: [0.1, -0.02], th: 0.44, an: 0.4 };   // misure del burattino
+export class Body {
+  // J: gruppi del burattino (js/foot.js); root: il gruppo dell'eroe
+  constructor(J, root) {
+    const D = PERSONA.D; this.J = J; this.root = root; this.n = D.bones.length; this.LQ = D.bones.map(() => [0, 0, 0, 1]); this.WQ = D.bones.map(() => [0, 0, 0, 1]); this.WP = D.bones.map(() => [0, 0, 0]);
+    this.A = pose(); this.B = pose(); this.C = pose(); this.F = pose(); this.S = pose(); this.V = pose(); this.first = true;
+    this.mask = (names) => { const m = new Float32Array(this.n); for (const k of names) m[BI[k]] = 1; return m; };
+    this.mU = this.mask(UP); this.mR = this.mask(['clavR', 'uarmR', 'foreR', 'handR', 'fingR', 'tipR', 'thumbR']); this.mL = this.mask(['clavL', 'uarmL', 'foreL', 'handL', 'fingL', 'tipL', 'thumbL']); this.mArm = this.mask([...UP.slice(5)]); this.mD = new Float32Array(this.n).fill(1); for (const k of UP) this.mD[BI[k]] = 0;
+    this.mU[BI.sp1] = 0.4; this.mU[BI.sp2] = 0.8; this.legL = rest()[BI.thighR][1] - rest()[BI.footR][1]; this.hipY = rest()[BI.hips][1]; this.ankY = this.hipY + D.bones[BI.thighR].o[1] - this.legL;
+    this.l = (k) => len(D.bones[BI[k]].o); this.kU = 0; this.kD = 0; this.kr = 0; this.kl = 0; this.ph = 0; this.t = 0; this.act = null; this.fade = 0; this.fl = 0; this.key = ''; this.yaw = null; this.roll = 0; this.pit = 0; this.sp0 = 0; this.fo = [0, 0]; this.hd = 0; this.airT = 0; this.landT = 9; this.over = { ra: 0, la: 0, all: 0 };
+    // ossa come semplici matrici nello spazio dell'eroe (skinning "staccato": la mesh ci mette la sua matrice del mondo)
+    const bones = D.bones.map(() => ({ matrixWorld: new THREE.Matrix4() })), inv = D.bones.map((b) => new THREE.Matrix4().fromArray(b.inv)); this.bm = bones.map((b) => b.matrixWorld); this.skel = new THREE.Skeleton(bones, inv);
+    this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 512; this.ftex = new THREE.CanvasTexture(this.cv); this.ftex.colorSpace = THREE.SRGBColorSpace; this.ftex.flipY = false; this.ftex.anisotropy = 4;
+    this.mats = [new THREE.MeshLambertMaterial({ map: D.tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: this.ftex, vertexColors: true })];
+    this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.mats); this.mesh.bindMode = 'detached'; this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.castShadow = true; this.mesh.receiveShadow = false; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.8); this.mesh.userData.persona = 1; root.add(this.mesh);
+    this.lookK = ''; this.helm = false; this.sockets();
+  }
+  setLook(L) {
+    const f = [L.skin, L.hair, L.hairC, L.beard, L.beardC].join(); if (f !== this.faceK) { this.faceK = f; paintFace(this.cv, L); this.ftex.needsUpdate = true; }
+    const k = JSON.stringify(L); if (k === this.lookK) return; this.lookK = k; const g = buildLook(L); this.mesh.geometry.dispose(); this.mesh.geometry = g; this.helmet(this.helm);
+  }
+  helmet(on) { this.helm = on; const g = this.mesh.geometry, u = g.userData; if (!g.groups.length) return; g.groups[1].count = u.body - (on ? u.hairN : 0); }
+  dispose() { this.mesh.geometry.dispose(); this.ftex.dispose(); for (const m of this.mats) m.dispose(); this.skel.dispose(); }
+
+  // ---- quello che è appeso al burattino segue le ossa: ogni gruppo di J prende la matrice dell'osso, con uno scarto fisso
+  sockets() {
+    const J = this.J, R = rest(), D = PERSONA.D, T = (x, y, z, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz)), sk = D.skull, root = this.root;
+    const S = (o, bone, K) => { o.updateMatrixWorld = function () { if (this.matrixAutoUpdate) this.updateMatrix(); this.matrixWorld.multiplyMatrices(root.matrixWorld, bone).multiply(K); this.matrixWorldNeedsUpdate = false; for (const c of this.children) c.updateMatrixWorld(true); }; };
+    const sy = R[BI.uarmR][1]; this.chestK = [0, sy - OLD.sh[1] - R[BI.sp3][1], R[BI.uarmR][2] - R[BI.sp3][2] + 0.01];
+    S(J.hips, this.bm[BI.hips], T(0, 0, 0)); S(J.chest, this.bm[BI.sp3], T(...this.chestK));
+    const kx = sk.r[0] / 0.112, ky = sk.r[1] / 0.132, kz = sk.r[2] / 0.118; S(J.head, this.bm[BI.head], T(sk.c[0], sk.c[1] - 0.17 * ky, sk.c[2] - 0.005 * kz, kx, ky, kz));
+    for (const [a, f, s] of [['la', 'lf', 'R'], ['ra', 'rf', 'L']]) { S(J[a], this.bm[BI['uarm' + s]], T(0, 0, 0)); S(J[f], this.bm[BI['hand' + s]], T(0, OLD.fore - PALM, 0.012)); }
+    this.grip = this.grip || new THREE.Matrix4(); S(J.hand, this.grip, T(0, 0, 0));
+    for (const [a, f, s] of [['ll', 'lk', 'R'], ['rl', 'rk', 'L']]) { S(J[a], this.bm[BI['thigh' + s]], T(0, 0, 0)); S(J[f], this.bm[BI['shin' + s]], T(0, 0, 0)); }
+  }
+  unsocket() { for (const k of ['hips', 'chest', 'head', 'la', 'lf', 'ra', 'rf', 'll', 'lk', 'rl', 'rk', 'hand']) delete this.J[k].updateMatrixWorld; }
+
+  // ---- posa del burattino riportata sullo scheletro (this.B: rotazioni locali)
+  puppet(w) {
+    const J = this.J, O = this.B, W = this.PQ || (this.PQ = this.LQ.map(() => [0, 0, 0, 1])), e = (o) => { const q = o.quaternion; return [q.x, q.y, q.z, q.w]; }, m = (a, b) => qmul([0, 0, 0, 1], a, b), D = PERSONA.D, B = D.bones, I = [0, 0, 0, 1];
+    const hq = e(J.hips), cq = m(hq, e(J.chest)), dq = m(w && w.arm && /smg|shotgun|rocket/.test(w.arm.k) && !w.clip ? qnl([0, 0, 0, 1], cq, m(hq, qax(1, 0, 0, J.chest.rotation.x)), 0.9) : cq, e(J.head)), hp = J.hips.position, k = clamp(hp.y / 0.95, 0, 1.2), H = [hp.x, hp.y + (this.hipY - 0.95) * k, hp.z];
+    const hb = qnl([0, 0, 0, 1], I, hq, 0.85); W[BI.hips] = hb; W[BI.sp3] = cq; W[BI.sp1] = qnl([0, 0, 0, 1], hb, cq, 0.35); W[BI.sp2] = qnl([0, 0, 0, 1], hb, cq, 0.7); W[BI.head] = dq; W[BI.neck] = qnl([0, 0, 0, 1], cq, dq, 0.45);
+    // posizioni del busto con queste rotazioni
+    const P = this.PP || (this.PP = this.LQ.map(() => [0, 0, 0])), fk = (n) => { const b = B[BI[n]]; P[BI[n]] = add(P[b.p], qrot(W[b.p], b.o)); }; P[BI.hips] = H; fk('sp1'); fk('sp2'); fk('sp3'); const C0 = add(P[BI.sp3], qrot(cq, this.chestK));
+    for (const [a, f, s, sx] of [['la', 'lf', 'R', -1], ['ra', 'rf', 'L', 1]]) {   // braccia: il pugno va dove lo tiene il burattino
+      W[BI['clav' + s]] = cq; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fq = m(uq, e(J[f])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
+      const r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, qrot(uq, [1, 0, 0]), -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
+    }
+    for (const [a, f, s, sx] of [['ll', 'lk', 'R', -1], ['rl', 'rk', 'L', 1]]) {   // gambe: la caviglia va dove la tiene il burattino
+      const uq = m(hq, e(J[a])), sq = m(uq, e(J[f])), T = add(add(add([hp.x, hp.y, hp.z], qrot(hq, [sx * OLD.hip[0], OLD.hip[1], 0])), qrot(uq, [0, -OLD.th, 0])), qrot(sq, [0, -OLD.an, 0]));
+      fk('thigh' + s); const r = ik2(P[BI['thigh' + s]], T, this.l('shin' + s), this.l('foot' + s), qrot(uq, [1, 0, 0]), 1); W[BI['thigh' + s]] = r[0]; W[BI['shin' + s]] = r[1];
+      const flat = nrmq([0, sq[1], 0, sq[3]]), lv = w && (w.ground || w.ride) ? 0.85 : 0.35; W[BI['foot' + s]] = qnl([0, 0, 0, 1], r[1], flat, lv); W[BI['toe' + s]] = W[BI['foot' + s]];
+    }
+    for (let i = 0; i < this.n; i++) { const b = B[i]; if (/^(fing|tip|thumb)/.test(b.n)) continue; if (b.p < 0) copyq(O.Q[i], W[i]); else qmul(O.Q[i], qinv(W[b.p]), W[i]); }
+    O.H[0] = H[0] / this.legL; O.H[1] = (H[1] - this.hipY) / this.legL; O.H[2] = H[2] / this.legL; return O;
+  }
+  clip(n) { return PERSONA.D.clips[n]; }
+  // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
+  fingers(P, s, k) {
+    const S = s === 'R' ? 1 : -1, d = nrm(PERSONA.D.thumb[s]); copyq(P.Q[BI['fing' + s]], qax(0, 0, S, 0.22 + 1.3 * k)); copyq(P.Q[BI['tip' + s]], qax(0, 0, S, 0.3 + 1.35 * k));
+    const t = nrm([S * (0.12 + 0.2 * k), -0.85, 0.42 - 0.34 * k]); copyq(P.Q[BI['thumb' + s]], qarc(d, t));
+  }
+
+  // ---- un fotogramma: sceglie le mosse dallo stato del Walker, le mescola al burattino, appoggia i piedi, muove le ossa
+  update(w, dt, ctx = {}) {
+    dt = Math.min(dt, 0.1); this.t += dt; const t = this.t, sp = w.speed || 0, A = this.A, C = this.C, S = this.S, ov = this.over, arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, D = PERSONA.D, clip = (n) => D.clips[n];
+    let kU = 0, kD = 0, key = 'g', H0 = null; const still = 1 - Math.min(1, sp / 0.9);
+    const full = w.clip || w.cower || w.hands || w.kneel || w.ride || ov.all; let death = -1;
+    if (w.fallen >= 0) { death = w.fallen; key = w.rise >= 0 ? 'rise' : 'fall'; }
+    else if (full) { kU = kD = 1; key = 'p'; }
+    // ---- base
+    if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
+    else if (w.swim) {
+      key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
+    } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
+    else {
+      const mv = clamp(sp / 1.0, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
+      if (this.airT > 0.25 && !full) this.landT = this.airT > 0.7 || sp < 1.5 ? 0 : 9; this.airT = 0; this.landT += dt;
+      sample(clip('idle'), t, A.Q, A.H);
+      if (w.talk && still > 0) { sample(clip('talk'), t, C.Q, C.H); mixp(A, A, C, still); }
+      if (mv > 0) {
+        const str = 1.48 + 1.82 * jg + 1.1 * sr, st2 = sp < 1.7 ? str * (0.66 + 0.34 * sp / 1.7) : str; this.ph += back * sp * dt / st2; const f = this.ph, at = (n) => (f + clip(n).ph) * clip(n).d;
+        sample(clip('walk'), at('walk'), C.Q, C.H); if (jg > 0) { sample(clip('jog'), at('jog'), S.Q, S.H); mixp(C, C, S, jg); } if (sr > 0) { sample(clip('sprint'), at('sprint'), S.Q, S.H); mixp(C, C, S, sr); }
+        mixp(A, A, C, sst(0, 1, mv)); if (sp > 0.5) w.ph = Math.abs(f) * PI2;
+      }
+      if (this.landT < 0.55 && still > 0.2) { const c = clip('land'); sample(c, 0.02 + this.landT * 1.7, C.Q, C.H); mixp(A, A, C, (1 - sst(0.3, 0.55, this.landT)) * still); }
+      // passo di lato e all'indietro: le gambe girano verso il moto, il busto resta sul bersaglio
+      let sf = w.strafe || 0; if (back < 0) sf = sf > 0 ? sf - Math.PI : sf + Math.PI; sf = clamp(sf, -1.25, 1.25) * mv; this.sf = (this.sf || 0) + (sf - (this.sf || 0)) * Math.min(1, dt * 9);
+      if (Math.abs(this.sf) > 0.01) { qmul(A.Q[0], qax(0, 1, 0, this.sf), A.Q[0].slice()); for (const [b, k] of [['sp1', 0.3], ['sp2', 0.35], ['sp3', 0.35]]) { const i = BI[b]; qmul(A.Q[i], qax(0, 1, 0, -this.sf * k), A.Q[i].slice()); } }
+      if (w.stoop) { const i = BI.sp2; qmul(A.Q[i], qax(1, 0, 0, w.stoop), A.Q[i].slice()); }
+      // guardia e colpi
+      const gk = w.atk ? 1 : clamp(w.guard || 0, 0, 1);
+      if (gk > 0 && !arm) { const c = clip('guard'); sample(c, c.d, C.Q, C.H); mixp(A, A, C, gk * (still > 0.3 ? 1 : 0.9), still > 0.3 ? null : this.mU); }
+      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75; sample(c, tt, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 8), still > 0.3 ? null : this.mU); }
+      else if (w.atk && w.atk.n === 2) { kU = kD = 1; key = 'k'; }
+      else if (w.atk && w.atk.n === 3) { const c = clip('swing'), u = w.atk.u, tt = u < 0.5 ? 0.18 + u / 0.5 * 0.42 : 0.6 + (u - 0.5) / 0.5 * 0.55; sample(c, tt, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 7) * (1 - sst(0.85, 1, u)), still > 0.3 ? null : this.mU); }
+      if (arm && !(w.atk && w.atk.n === 3)) {
+        const a = clamp(arm.aim || 0, 0, 1);
+        if (arm.k === 'pistol') {   // due mani, tesa verso il bersaglio; alzo dalla mira
+          const p = clamp((arm.p || 0) / 0.75, -1, 1); if (a > 0) { sample(clip('pistolN'), 0.08, C.Q, C.H); if (Math.abs(p) > 0.01) { sample(clip(p > 0 ? 'pistolU' : 'pistolD'), 0.08, S.Q, S.H); mixp(C, C, S, Math.abs(p)); } if (arm.kick > 0) { sample(clip('shoot'), 0.04 + 0.1 * (1 - arm.kick), S.Q, S.H); mixp(C, C, S, arm.kick * 0.7); } mixp(A, A, C, sst(0, 1, a), this.mU); }
+        } else if (arm.k === 'bat') kU = a;
+        else if ((arm.k === 'grenade' || arm.k === 'molotov') && arm.th > 0) { const c = clip('throw'), u = arm.th; sample(c, u < 0.5 ? 0.12 + u / 0.5 * 0.4 : 0.52 + (u - 0.5) / 0.5 * 0.5, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 9) * (1 - sst(0.88, 1, u)), this.mU); }
+        else if (arm.k === 'grenade' || arm.k === 'molotov') kU = a; else kU = 1;   // armi lunghe: il burattino le tiene a due mani
+      }
+      if (w.push) kU = 1;
+    }
+    if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
+    this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : 0.12); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : 0.12);
+    // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
+    const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
+    if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
+      const M = this.M || (this.M = new Float32Array(this.n)); for (let i = 0; i < this.n; i++) { const u = this.mU[i]; M[i] = Math.max(u * this.kU, (1 - u) * this.kD, this.mR[i] * (ov.la || 0), this.mL[i] * (ov.ra || 0)); }
+      if (this.kU && !this.kD) this.torso(A, B, M); else mixp(A, A, B, 1, M); }
+    // ---- cambio di stato: dissolvenza dalla posa che si vedeva
+    if (key !== this.key) { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = key === 'fall' ? 0.12 : key === 'air' ? 0.14 : key === 'p' || this.key === 'p' ? 0.2 : 0.25; } this.key = key; }
+    if (H0) { A.H[0] = 0; A.H[2] = 0; A.H[1] = (H0[1] - this.hipY) / this.legL; }
+    if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); }
+    this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, death);
+  }
+  // solo il busto dal burattino, con le gambe della mossa: l'orientamento del petto è quello del burattino nel mondo, non rispetto alle anche
+  torso(A, B, M) {
+    const D = PERSONA.D, i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3, h = A.Q[0], c = this.PQ[i3], k = this.kU, g = (a, b) => qmul([0, 0, 0, 1], a, b), w1 = g(h, A.Q[i1]), w2 = g(w1, A.Q[i2]), w3 = g(w2, A.Q[i3]), n3 = qnl([0, 0, 0, 1], w3, c, k), n1 = qnl([0, 0, 0, 1], h, n3, 0.33), n2 = qnl([0, 0, 0, 1], h, n3, 0.67);
+    const l1 = qnl([0, 0, 0, 1], w1, n1, k), l2 = qnl([0, 0, 0, 1], w2, n2, k); qmul(A.Q[i1], qinv(h), l1); qmul(A.Q[i2], qinv(l1), l2); qmul(A.Q[i3], qinv(l2), n3);
+    for (let i = 0; i < this.n; i++) if (i !== i1 && i !== i2 && i !== i3 && M[i] > 0) qnl(A.Q[i], A.Q[i], B.Q[i], M[i]);
+  }
+  solve(w, dt, A, ctx, death) {
+    const D = PERSONA.D, B = D.bones, WQ = this.WQ, WP = this.WP, legs = 1 - this.kD, on = w.ground && !w.ride && !w.swim && death < 0 && !w.clip;
+    // inclinazione: in curva verso l'interno, avanti quando accelera, indietro quando frena
+    const y = w.a || 0, sp = w.speed || 0; let dy = this.yaw === null ? 0 : y - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw = y; const iv = dt > 0 ? 1 / dt : 0, rt = on ? clamp(-dy * iv * sp * 0.014, -0.2, 0.2) : 0, pt = on ? clamp((sp - this.sp0) * iv * 0.012, -0.14, 0.16) : 0; this.sp0 = sp; const e = Math.min(1, dt * 6); this.roll += (rt - this.roll) * e; this.pit += (pt - this.pit) * e;
+    const til = qmul([0, 0, 0, 1], qax(0, 0, 1, this.roll * legs), qax(1, 0, 0, this.pit * legs)); let H = [A.H[0] * this.legL, this.hipY + A.H[1] * this.legL, A.H[2] * this.legL]; H = qrot(til, H);
+    const fk = (i0 = 0) => { for (let i = i0; i < this.n; i++) { const b = B[i]; if (b.p < 0) { WP[i] = H; qmul(WQ[i], til, A.Q[i]); } else { WP[i] = add(WP[b.p], qrot(WQ[b.p], b.o)); qmul(WQ[i], WQ[b.p], A.Q[i]); } } };
+    fk();
+    // ---- piedi: niente piedi sotto terra, e su gradini e pendii ognuno sul suo suolo
+    const gd = ctx.ground, k = Math.min(1, dt * 11), T = [0, 0]; let drop = 0;
+    if (on && legs > 0.5) {
+      const s = Math.sin(w.a || 0), c = Math.cos(w.a || 0);
+      for (let j = 0; j < 2; j++) { const f = BI[j ? 'footL' : 'footR'], t = BI[j ? 'toeL' : 'toeR'], p = WP[f]; let g = 0; if (gd) { const m = [(p[0] + WP[t][0]) / 2, 0, (p[2] + WP[t][2]) / 2]; g = clamp(gd(w.x + m[0] * c + m[2] * s, w.z - m[0] * s + m[2] * c) - w.y, -0.42, 0.42); if (!(g === g)) g = 0; } this.fo[j] += (g - this.fo[j]) * k; T[j] = this.fo[j]; }
+      drop = Math.min(0, T[0], T[1]) + Math.max(0, Math.min(T[0], T[1])); this.hd += (drop - this.hd) * k;
+    } else { this.fo[0] += (0 - this.fo[0]) * k; this.fo[1] += (0 - this.fo[1]) * k; this.hd += (0 - this.hd) * k; }
+    if (on) {
+      H[1] += this.hd * legs; fk();
+      for (let j = 0; j < 2; j++) {
+        const s = j ? 'L' : 'R', a = BI['thigh' + s], n = BI['shin' + s], f = BI['foot' + s], tt = BI['toe' + s], P = WP[f].slice(), want = P[1] - this.hd * legs + this.fo[j] * legs, low = Math.min(WP[f][1] - this.ankY, WP[tt][1] - (rest()[tt][1])), min = this.fo[j] * legs, y1 = Math.max(want, WP[f][1] + (min - low > 0 ? min - low : 0));
+        if (Math.abs(y1 - P[1]) < 0.002) continue; P[1] = y1; const fq = WQ[f].slice(), tq = WQ[tt].slice(), r = ik2(WP[a], P, this.l('shin' + s), this.l('foot' + s), qrot(WQ[a], [1, 0, 0]), 1);
+        WQ[a] = r[0]; WQ[n] = r[1]; WP[n] = add(WP[a], qrot(r[0], B[n].o)); WP[f] = add(WP[n], qrot(r[1], B[f].o)); WQ[f] = fq; WQ[tt] = tq; WP[tt] = add(WP[f], qrot(fq, B[tt].o));
+      }
+    }
+    for (let i = 0; i < this.n; i++) { const p = WP[i], q = WQ[i]; _q.set(q[0], q[1], q[2], q[3]); this.bm[i].makeRotationFromQuaternion(_q).setPosition(p[0], p[1], p[2]); }
+    // la pistola puntata: la canna guarda dove si mira, qualunque cosa faccia il polso
+    { const i = BI.handR, q = WQ[i], a = w.arm && w.arm.k === 'pistol' && death < 0 && !w.clip ? sst(0, 1, clamp(w.arm.aim || 0, 0, 1)) : 0, g = a > 0 ? qnl([0, 0, 0, 1], q, qax(1, 0, 0, -(Math.PI / 2 + (w.arm.p || 0))), a) : q, p = add(WP[i], qrot(q, [0, -PALM, 0.012])); _q.set(g[0], g[1], g[2], g[3]); this.grip.makeRotationFromQuaternion(_q).setPosition(p[0], p[1], p[2]); }
+    for (const [g, s] of [['la', 'R'], ['ra', 'L']]) if (this.J[g].visible === false) { const z = 1e-4; for (const b of ['uarm', 'fore', 'hand', 'fing', 'tip', 'thumb']) { const m = this.bm[BI[b + s]], p = WP[BI['uarm' + s]]; m.makeScale(z, z, z).setPosition(p[0], p[1], p[2]); } }   // braccia sotto la mantellina
+    this.over.ra = this.over.la = this.over.all = 0;
+  }
+  // posizione di un osso nello spazio dell'eroe (per le prove)
+  at(n) { return this.WP[BI[n]].slice(); }
+}
+const copyq = (o, a) => { o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; o[3] = a[3]; return o; }, nrmq = (q) => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return q.map((v) => v / l); };

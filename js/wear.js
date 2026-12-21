@@ -5,7 +5,7 @@
 // Le mesh nascono quando servono la prima volta (geometrie in cache, condivise), poi setLook le mostra, nasconde e ricolora;
 // warm le prepara prima, nei momenti liberi (i menu dei negozi), e bend piega i capelli lunghi quando la testa va all'indietro.
 import * as THREE from 'three';
-import { normLook } from './look.js?v=gt54';
+import { normLook } from './look.js?v=gt55';
 
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const PI = Math.PI;
@@ -485,7 +485,7 @@ export function dress(J, M, hair) {
   const want = (key, list) => {
     let ms = P.get(key);
     if (!ms) {
-      ms = list().map(([g, m, where]) => { const o = new THREE.Mesh(g, M[m]); o.castShadow = !NOSHADOW.has(m); o.userData.m = m; (where ? J[where] : hair).add(o); if (g.morphAttributes.position) { BENT.push(o); o.morphTargetInfluences[0] = Math.max(0, bk); } return o; });
+      ms = list().map(([g, m, where]) => { const o = new THREE.Mesh(g, M[m]); o.castShadow = !NOSHADOW.has(m); o.userData.m = m; o.userData.k = key; (where ? J[where] : hair).add(o); if (g.morphAttributes.position) { BENT.push(o); o.morphTargetInfluences[0] = Math.max(0, bk); } return o; });
       P.set(key, ms);
     }
     on.add(key);

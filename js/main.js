@@ -1,48 +1,49 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt54';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt54';
-import { CarAudio } from './audio.js?v=gt54';
-import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt54';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt54';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt54';
-import { Traffic } from './traffic.js?v=gt54';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt54';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt54';
-import { FX } from './fx.js?v=gt54';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt54';
-import { Walker, makeHero } from './foot.js?v=gt54';
-import { normLook } from './look.js?v=gt54';
-import { Crowd } from './peds.js?v=gt54';
-import { Board } from './board.js?v=gt54';
-import { Occupants, seatOf } from './occupants.js?v=gt54';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt54';
-import { Pickups } from './pickups.js?v=gt54';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt54';
-import { Explosives } from './explosives.js?v=gt54';
-import { loadSignFonts } from './signs.js?v=gt54';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt54';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt54';
-import { garLocal, WT as GWT } from './garages.js?v=gt54';
-import { Interior } from './interior.js?v=gt54';
-import { Heist } from './heist.js?v=gt54';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt54';
-import { ShopMenu } from './shopmenu.js?v=gt54';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt54';
-import { dealDesk, dealerCard } from './dealer.js?v=gt54';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt54';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt54';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt54';
-import { MapView } from './mapview.js?v=gt54';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt54';
-import { NavFX } from './navfx.js?v=gt54';
-import { Rescue } from './rescue.js?v=gt54';
-import { Activities } from './activities.js?v=gt54';
-import { Stunts } from './stunts.js?v=gt54';
-import { Ceramics } from './ceramics.js?v=gt54';
-import { keepPrograms } from './progs.js?v=gt54';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt55';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt55';
+import { CarAudio } from './audio.js?v=gt55';
+import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt55';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt55';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt55';
+import { Traffic } from './traffic.js?v=gt55';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt55';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS } from './damage.js?v=gt55';
+import { FX } from './fx.js?v=gt55';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt55';
+import { Walker, makeHero } from './foot.js?v=gt55';
+import { loadPersona } from './persona.js?v=gt55';
+import { normLook } from './look.js?v=gt55';
+import { Crowd } from './peds.js?v=gt55';
+import { Board } from './board.js?v=gt55';
+import { Occupants, seatOf } from './occupants.js?v=gt55';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt55';
+import { Pickups } from './pickups.js?v=gt55';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt55';
+import { Explosives } from './explosives.js?v=gt55';
+import { loadSignFonts } from './signs.js?v=gt55';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt55';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt55';
+import { garLocal, WT as GWT } from './garages.js?v=gt55';
+import { Interior } from './interior.js?v=gt55';
+import { Heist } from './heist.js?v=gt55';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt55';
+import { ShopMenu } from './shopmenu.js?v=gt55';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt55';
+import { dealDesk, dealerCard } from './dealer.js?v=gt55';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt55';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt55';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt55';
+import { MapView } from './mapview.js?v=gt55';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt55';
+import { NavFX } from './navfx.js?v=gt55';
+import { Rescue } from './rescue.js?v=gt55';
+import { Activities } from './activities.js?v=gt55';
+import { Stunts } from './stunts.js?v=gt55';
+import { Ceramics } from './ceramics.js?v=gt55';
+import { keepPrograms } from './progs.js?v=gt55';
 
-const V = 'gt54';
+const V = 'gt55';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -52,13 +53,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------- impostazioni (salvate)
-const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt51', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
+const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt51', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
 
 // ---------------- dati
+const PERSONA_READY = loadPersona('?v=' + V);   // corpo, mosse e trame del protagonista: si scaricano intanto
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
 // nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
@@ -877,6 +879,9 @@ const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false }; 
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
 const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HERO); HM.setLook(G.look);
+// il corpo nuovo (js/persona.js) arriva dopo, da file suoi: finché non c'è, o con l'opzione «Classico», si gioca con quello a blocchi
+const heroBody = () => { HM.persona(OPT.hero !== 'old'); };
+PERSONA_READY.then(heroBody, (e) => console.warn('personaggio nuovo non caricato', e));
 // aspetto: wearLook lo cambia per sempre (salvato); previewLook lo prova soltanto (anteprima nei negozi), previewLook() torna a G.look;
 // HM.warmLook(aspetti) prepara in anticipo, nei momenti liberi, i pezzi che un menu appena aperto potrà mostrare
 function wearLook(L) { G.look = normLook(L); HM.setLook(G.look); writeSave(); return { ...G.look }; }
@@ -1488,7 +1493,7 @@ $('#mClose').addEventListener('click', () => toggleMenu(false));
 $('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggleMenu(false); });
 for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
 if (OPT.steer !== 'tilt') OPT.steer = 'slider';
-$('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optDrive').value = DRIVE[OPT.drive] ? OPT.drive : 'gt51'; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
+$('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optDrive').value = DRIVE[OPT.drive] ? OPT.drive : 'gt51'; $('#optHero').value = OPT.hero === 'old' ? 'old' : 'new'; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
 $('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
 $('#optTime').value = OPT.time || 'auto';
 $('#optTime').addEventListener('change', (e) => { OPT.time = e.target.value; saveOpt(); });
@@ -1496,6 +1501,7 @@ $('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.valu
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
 $('#optAssist').addEventListener('change', (e) => { OPT.assist = e.target.value; saveOpt(); car.assist = OPT.assist === 'on'; });
+$('#optHero').addEventListener('change', (e) => { OPT.hero = e.target.value; saveOpt(); heroBody(); });
 $('#optDrive').addEventListener('change', (e) => { OPT.drive = e.target.value; saveOpt(); car.drive = DRIVE[OPT.drive] || DRIVE.gt51; });
 $('#optVol').addEventListener('input', (e) => { OPT.vol = +e.target.value; saveOpt(); audio.setVolume(OPT.vol); });
 $('#optQ').addEventListener('change', (e) => { OPT.q = e.target.value; saveOpt(); flash('Ricarico…'); setTimeout(() => location.reload(), 400); });
@@ -2500,17 +2506,19 @@ function updateFoot(dt) {
   // passi: un colpetto a ogni appoggio
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
   else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
+  // a terra (scoppio, investimento, morte): il corpo nuovo cade all'indietro e poi si rialza con le mosse sue
+  const lying = hero.down > 0 && HM.body() ? hero.downT - hero.down : -1; hero.fallen = lying < 0 ? -1 : lying * 1.5; hero.rise = lying > 1 && hero.down < 1.05 ? 0.35 + (1.05 - hero.down) * 1.1 : -1;
   HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0);
   INT.pose(HM, HERO, dt);   // la stanza può mettere l'eroe in posa (seduto in poltrona dal parrucchiere)
   if (EAT.t > 0) {   // al bancone: il braccio alla bocca con quello che si è preso
-    const u = 1 - (EAT.t -= dt) / EATT, k = smooth(0.04, 0.36, u) * (1 - smooth(0.74, 0.98, u)); sipArm(HM.J, k, EAT.it);
+    const u = 1 - (EAT.t -= dt) / EATT, k = smooth(0.04, 0.36, u) * (1 - smooth(0.74, 0.98, u)); sipArm(HM.J, k, EAT.it); HM.over.ra = k;
     if (EAT.n && u > 0.42) { audio.pickup('health'); flash('Salute +' + Math.round(EAT.n)); EAT.n = 0; }
     if (EAT.t <= 0) eatEnd();
   }
   if (gun) { ARMC.eye = ARMC.first ? camera.position : null; HERO.updateMatrixWorld(true); applyShots(ARM.fireStep(dt, ARMC)); } else ARM.fireStep(dt, ARMC);
   if (hero.down > 0) {   // a terra dopo uno scoppio: cade all'indietro, resta giù, si rialza
     hero.down -= dt; const T = hero.downT, e = T - hero.down, k = Math.min(1, e * 5, Math.max(0, hero.down) / 0.5);
-    HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
+    if (lying < 0) { HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; } hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
   }
   // fiato
   const sb = $('#stam'); sb.classList.toggle('show', hero.stamina < 0.995); sb.classList.toggle('low', hero.tired); sb.firstElementChild.style.width = (hero.stamina * 100).toFixed(0) + '%';

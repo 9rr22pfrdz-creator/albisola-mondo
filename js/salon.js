@@ -8,10 +8,10 @@
 // (o rasoio, o pennello), un attimo di nero, phon, si paga e l'aspetto nuovo è salvato. Uscendo prima si torna com'eri.
 // Agganci con js/interior.js (tutti facoltativi, li usa solo chi li dà): update, menuOpen, menuClosed, view, pose.
 import * as THREE from 'three';
-import { Geo } from './workshop.js?v=gt54';
-import { Room, Person, rng, pick, span, shade, plant, board, apron, vest } from './rooms.js?v=gt54';
-import { HAIR, HAIRC, BEARD, item, normLook, randomLook, withItem, withColor } from './look.js?v=gt54';
-import { Mirror } from './mirror.js?v=gt54';   // lo specchio vero, lo stesso dei negozi di vestiti
+import { Geo } from './workshop.js?v=gt55';
+import { Room, Person, rng, pick, span, shade, plant, board, apron, vest } from './rooms.js?v=gt55';
+import { HAIR, HAIRC, BEARD, item, normLook, randomLook, withItem, withColor } from './look.js?v=gt55';
+import { Mirror } from './mirror.js?v=gt55';   // lo specchio vero, lo stesso dei negozi di vestiti
 
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k;
 const ss = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -607,7 +607,7 @@ class Salon {
       yaw = r.yaw + (a - r.ca) + wrapA(aA - r.yaw - r.d) * ss(0.3, 1.15, t);
       if (t > 1.2) { this.off(); this.chairM.rotation.y = aA; return; }
     }
-    this.chairM.rotation.y = this.ca;
+    this.chairM.rotation.y = this.ca; if (HM.over) HM.over.all = 1;
     const L = (o, ax, v) => { o.rotation[ax] = lerp(o.rotation[ax], v, k); };
     J.hips.position.y = lerp(J.hips.position.y, 0.5, k); L(J.hips, 'x', 0.05);
     L(J.ll, 'x', -1.42); L(J.rl, 'x', -1.42); L(J.lk, 'x', 1.32); L(J.rk, 'x', 1.32); J.ll.rotation.z = -0.07 * k; J.rl.rotation.z = 0.07 * k;

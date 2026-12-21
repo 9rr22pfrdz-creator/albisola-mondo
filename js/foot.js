@@ -2,8 +2,9 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt54';
-import { dress } from './wear.js?v=gt54';
+import { polyPush } from './car.js?v=gt55';
+import { dress } from './wear.js?v=gt55';
+import { PERSONA, Body } from './persona.js?v=gt55';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -305,7 +306,8 @@ export function makeHero(colors = {}, rig = false) {
     J.ll.rotation.z = set('llz', T.llz || 0, r); J.rl.rotation.z = set('rlz', T.rlz || 0, r); hips.rotation.z = set('hz', T.hz || 0, r); head.rotation.y = set('hdy', T.hdy || 0, r);
     cur.free = true;
   }
-  function pose(w, dt) {
+  function pose(w, dt) { puppetPose(w, dt); if (body) { pw = w; pd += dt; } }
+  function puppetPose(w, dt) {
     if (w.clip) return clipPose(w, dt);
     const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
     let T;
@@ -366,5 +368,17 @@ export function makeHero(colors = {}, rig = false) {
   }
   // aspetto (js/look.js): i colori di colors, e quello che colors.look aggiunge o cambia (es. { hat: 'visiera', hatC: '#c0272d' })
   const W = rig ? null : dress(J, M, hair); if (W) W.setLook({ skin: C.skin, hairC: C.hair, topC: C.shirt, bottomC: C.pants, shoesC: C.shoe, shoes2C: C.shoe === '#eeeeea' ? C.shoe : '#2a2a2c', ...colors.look });
-  return { group: root, pose, J, parts, ik, helmet: (on) => { helmet.visible = on; hair.visible = !on; }, setLook: W ? W.setLook : () => null, getLook: W ? W.look : () => null, warmLook: W ? W.warm : () => 0 };
+  // ---- corpo nuovo (js/persona.js): solo per chi lo chiede con persona(true). Le mosse si calcolano una volta per fotogramma, quando
+  // three.js aggiorna le matrici: così contano anche i ritocchi fatti a J dopo pose() (il braccio di chi mangia, la poltrona del salone)
+  let body = null, pw = null, pd = 0; const over = { ra: 0, la: 0, all: 0 };
+  function persona(want) {
+    const on = !!(want && !rig && PERSONA.ready); if (on === !!body) return on;
+    if (on) { body = new Body(J, root); body.over = over; body.setLook(W.look()); body.helmet(helmet.visible); root.updateMatrixWorld = function (f) { if (body && pw) { const w = pw, d = pd; pw = null; pd = 0; body.update(w, d, w.surf ? (w.sfn || (w.sfn = { ground: (x, z) => w.surf(x, z) })) : undefined); } THREE.Group.prototype.updateMatrixWorld.call(this, f); }; }
+    else { root.remove(body.mesh); body.unsocket(); body.dispose(); body = null; pw = null; delete root.updateMatrixWorld; }
+    shell(); return on;
+  }
+  // col corpo nuovo il burattino non si disegna: restano cappelli, occhiali, cresta e casco
+  function shell() { root.traverse((o) => { if (!o.isMesh || o.userData.persona) return; const base = o.userData.s !== undefined && o.parent !== helmet, k = o.userData.k; if (base || k) o.layers.mask = body && !(k && /^(hat:|gl:|crest)/.test(k)) ? 0 : 1; }); }
+  const setLook = W ? (L0) => { const L = W.setLook(L0); if (body) { body.setLook(L); shell(); } return L; } : () => null;
+  return { group: root, pose, J, parts, ik, over, persona, body: () => body, helmet: (on) => { helmet.visible = on; hair.visible = !on; if (body) body.helmet(on); }, setLook, getLook: W ? W.look : () => null, warmLook: W ? W.warm : () => 0 };
 }
