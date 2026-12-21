@@ -1,7 +1,8 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt55';
+import { carMaterial, CAR_MAT, GLASS, GLASS_PM, lin, cr } from './models.js?v=gt55';
+import { cabinGeo } from './cabin.js?v=gt55';
 import { CAR_SPEC } from './car.js?v=gt55';
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt55';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt55';
@@ -110,7 +111,7 @@ export const VEHICLES = [
   { k: 'corriera', n: 'Corriera', d: 'autobus di linea', s: 'corriera', o: { stripe: '#1c7a5a' }, w: 0, tw: 0.5, m: 11000, tq: 2.4, mu: 0.86, br: 3.6, h: 1.2, fin: 6.6, col: '#eceee8', val: 90000, big: true },
 ];
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
-for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
+for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.P.tone = v.sober ? 0 : v.i % 5; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
 
 // prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
 export function specOf(i) {
@@ -228,6 +229,8 @@ function carModelGeo(P, hi, wheels = true) {
   // sezioni obbligate: base e cima del parabrezza, fine tetto, base del lunotto, bordi del cassone
   const keys = [F - P.dA, F - P.dB, R + P.eC, R + P.eD];
   if (P.bed) keys.push(R + P.eD - 0.05, R + 0.07, R + 0.03);
+  const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)); const pil = [bz]; if (hi && P.van && !P.panel) for (let z = Math.floor((bz - 1) / 1.5) * 1.5 + 0.75; z > R + 0.8; z -= 1.5) if (z < bz - 0.7) pil.push(z);
+  if (hi && !P.bed) for (const z of pil) keys.push(z - 0.045, z + 0.045);   // montanti: quello centrale; pulmini e corriere uno ogni metro e mezzo (js/damage.js, paneOf)
   const tol = hi ? 0.05 : 0.12;
   zl = zl.filter((z) => z > F - 1e-6 || z < R + 1e-6 || !keys.some((k) => Math.abs(k - z) < tol));
   for (const k of keys) if (!zl.some((z) => Math.abs(z - k) < 0.012)) zl.push(k);
@@ -245,9 +248,8 @@ function carModelGeo(P, hi, wheels = true) {
     }
   }
   const nS = zs.length, ri = (k) => (k + M) % M;
-  const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42));
   const sideEnd = P.panel ? bz + 0.02 : R + P.eC + (P.van ? 0.08 : P.bed ? 0.06 : 0.14);
-  const idxP = [], idxG = [], idxT = [];
+  const idxP = [], idxT = [], idxW = [], idxR = [], idxS = [], idxQ = [];   // vernice, finiture; vetri: parabrezza, lunotto, finestrini davanti e dietro
   for (let j = 0; j < nS - 1; j++) {
     const zm = (zs[j] + zs[j + 1]) / 2, dm = F - zm, em = zm - R, gmin = Math.min(gh[j], gh[j + 1]), gmax = Math.max(gh[j], gh[j + 1]);
     const inW = dm > P.dA && dm < P.dB, inR = em > P.eD && em < P.eC, inCab = dm > P.dB && em > P.eC;
@@ -258,9 +260,9 @@ function carModelGeo(P, hi, wheels = true) {
       let tgt = idxP;
       if (bedQ) { if (u0 >= 7) tgt = idxT; }
       else if (u0 >= 5 && gmax > 0.1) {
-        if (inW) { if (u0 >= 7.5) tgt = idxG; else if (u1 <= 7 && gmin > 0.1) tgt = idxG; }           // parabrezza dalla base, montante in tinta
-        else if (inR) { if (u0 >= 7.5 && !P.panel) tgt = idxG; }                                        // lunotto, montanti in tinta
-        else if (inCab && u1 <= 7 && zm > sideEnd) tgt = Math.abs(zm - bz) < 0.06 && hi ? idxT : idxG;  // finestrini
+        if (inW) { if (u0 >= 7.5) tgt = idxW; else if (u1 <= 7 && gmin > 0.1) tgt = idxS; }           // parabrezza dalla base, montante in tinta
+        else if (inR) { if (u0 >= 7.5 && !P.panel) tgt = idxR; }                                        // lunotto, montanti in tinta
+        else if (inCab && u1 <= 7 && zm > sideEnd) tgt = hi && pil.some((z) => Math.abs(zm - z) < 0.06) ? idxT : zm > bz ? idxS : idxQ;  // finestrini
       }
       tgt.push(a, c, b, b, c, d);
     }
@@ -268,12 +270,12 @@ function carModelGeo(P, hi, wheels = true) {
   const capAt = (j, front) => { let cy = 0, cz = 0; for (let k = 0; k < M; k++) { cy += pos[(j * M + k) * 3 + 1]; cz += pos[(j * M + k) * 3 + 2]; } const ci = pos.length / 3; pos.push(0, cy / M, cz / M + (front ? 0.004 : -0.004));
     for (let k = 0; k < M; k++) { const a = j * M + k, b = j * M + ri(k + 1); if (front) idxP.push(ci, a, b); else idxP.push(ci, b, a); } };
   capAt(0, true); capAt(nS - 1, false);
-  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex([...idxP, ...idxG, ...idxT]); bg.computeVertexNormals();
+  const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex([...idxP, ...idxW, ...idxR, ...idxS, ...idxQ, ...idxT]); bg.computeVertexNormals();
   const NA = bg.attributes.normal.array;
   // liste non indicizzate: p posizioni, n normali, c colori, m tipo (1 vernice, 0 dettaglio, 2 faro, 3 fanale, 4/5 lampeggiante sx/dx)
   const L = { p: [], n: [], c: [], m: [] };
   const emit = (idx, hex, pm) => { const c = lin(hex); for (const i of idx) { L.p.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); L.n.push(NA[i * 3], NA[i * 3 + 1], NA[i * 3 + 2]); L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
-  emit(idxP, '#ffffff', 1); emit(idxG, '#141a21', 0); emit(idxT, '#08090b', 0);
+  emit(idxP, '#ffffff', 1); emit(idxT, '#08090b', 0);
   const addGeo = (g, hex, pm = 0) => { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
     for (let i = 0; i < p.length; i++) { L.p.push(p[i]); L.n.push(n[i]); } for (let i = 0; i < p.length / 3; i++) { L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
   // decalcomanie proiettate sulla scocca
@@ -363,12 +365,18 @@ function carModelGeo(P, hi, wheels = true) {
   }
   // fondo scuro
   if (hi) addGeo(new THREE.BoxGeometry(P.W * 1.3, 0.12, P.L - 0.7).translate(0, P.y0 + 0.08, 0), '#0c0c0c');
+  // abitacolo (gt56, js/cabin.js) e, per ultimi, i vetri: chi li disegna trasparenti (js/glass.js) ferma la scocca a gStart
+  if (hi) { const C = cabinGeo(P, P.tone || 0); for (const [a, b] of [[L.p, C.pos], [L.n, C.nor], [L.c, C.col]]) for (let i = 0; i < b.length; i++) a.push(b[i]); for (let i = 0; i < C.n; i++) L.m.push(8); }
+  const gStart = L.m.length;
+  emit(idxW, '#141a21', GLASS_PM(TINT.wind)); emit(idxS, '#141a21', GLASS_PM(TINT.side)); emit(idxQ, '#141a21', GLASS_PM(P.van ? TINT.van : TINT.rside)); emit(idxR, '#141a21', GLASS_PM(TINT.rear));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere();
+  g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere(); g.userData.gStart = gStart; g.userData.cStart = gStart;
   bg.dispose(); body.material.dispose();
   return g;
 }
+// quanto sono scuri i vetri: parabrezza chiaro, finestrini davanti un po' meno, dietro e lunotto fumé
+export const TINT = { wind: 0.24, side: 0.36, van: 0.45, rside: 0.5, rear: 0.56 };
 // una ruota centrata nell'origine (asse x), lato esterno verso x = side
 const WHEELS = new Map();
 function wheelGeo(P, hi, side) {
@@ -391,7 +399,7 @@ function wheelGeo(P, hi, side) {
 // ---- geometrie pronte. Vicino ogni veicolo ha il suo modello; da lontano quelli della stessa forma ne condividono uno.
 const HI = new Map(), LO = new Map();
 const modelGeo = (P, hi, wheels = true, rider = null) => (P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : carModelGeo(P, hi, wheels));
-export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; HI.set(i, g); } return g; }
+export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
 export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
 const RIDER = new Map();
@@ -402,11 +410,11 @@ export const loKey = (i) => vehLo(i).key;
 export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P, mat = carMaterial();
   mat.userData.u.uPaint.value.setHex(colorHex).convertSRGBToLinear();
-  let geo = driveModel.cache.get(i); if (!geo) { geo = modelGeo(P, true, false); driveModel.cache.set(i, geo); }
-  const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, mat); bodyM.castShadow = true; group.add(bodyM);
+  const geo = driveGeo(i);
+  const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
   const wheels = [], F = P.L / 2;
   if (P.boat || P.plane) {   // in mare: niente ruote; l'idrovolante ha l'elica (gira come una ruota, attorno al suo asse)
-    mat.side = THREE.DoubleSide; mat.needsUpdate = true;
+    mat.userData.u.uShell.value = 0;   // il rovescio è lo scafo stesso
     if (P.plane) { const steer = new THREE.Group(), spin = new THREE.Mesh(propGeo(), mat); steer.position.set(...PROP_AT); steer.rotation.y = Math.PI / 2; steer.add(spin); group.add(steer); wheels.push({ steer, spin, front: false, prop: true }); }
     return { group, wheels, mat, u: mat.userData.u, veh: i, boat: !!P.boat, plane: !!P.plane };
   }
@@ -426,6 +434,13 @@ export function driveModel(i, colorHex) {
   return { group, wheels, mat, u: mat.userData.u, veh: i };
 }
 driveModel.cache = new Map();
+// geometria della scocca guidabile: due gruppi, la carrozzeria (materiale suo) e i vetri (GLASS, uno per tutte)
+export function driveGeo(i) {
+  let geo = driveModel.cache.get(i); if (geo) return geo;
+  geo = modelGeo(VEHICLES[i].P, true, false); const n = geo.attributes.position.count, s = geo.userData.gStart;
+  if (s !== undefined && s < n) { geo.addGroup(0, s, 0); geo.addGroup(s, n - s, 1); }
+  driveModel.cache.set(i, geo); return geo;
+}
 // (gt52) i modelli di ogni tipo (guidabile, traffico, in sosta da lontano) da preparare in anticipo, uno per volta:
 // la prima volta ognuno costa decine di millisecondi, meglio a gioco fermo che alla prima auto urtata o incrociata
 export function warmTasks() {
@@ -433,7 +448,7 @@ export function warmTasks() {
   const order = VEHICLES.map((v, i) => i).sort((a, b) => (VEHICLES[b].tw || 0) - (VEHICLES[a].tw || 0));   // prima i più comuni nel traffico
   for (const i of order) {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
-    out.push(() => { if (!driveModel.cache.has(i)) driveModel.cache.set(i, modelGeo(v.P, true, false)); });
+    out.push(() => driveGeo(i));
     if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehLo(i));
   }
   return out;
