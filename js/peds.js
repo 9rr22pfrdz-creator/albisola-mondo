@@ -7,8 +7,8 @@
 // intorno, dalla zona e dall'ora. Nascono lontano o fuori vista e spariscono quando nessuno le guarda.
 // Tutti i corpi stanno in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt45';
-import { polyPush } from './car.js?v=gt45';
+import { makeHero } from './foot.js?v=gt46';
+import { polyPush } from './car.js?v=gt46';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -61,9 +61,10 @@ function person(type, sex) {
     case 'lucciola': top(rnd(['#d81b60', '#8e24aa', '#c62828', '#f5f5f5', '#1c1c1e', '#ec407a', '#ffb300'])); P.fore = skin; P.sleeve = Math.random() < 0.6 ? skin : P.shirt;
       skirt(rnd(['#1c1c1e', '#c62828', '#4a148c', '#d81b60', '#f5f5f5']), Math.random() < 0.6 ? '#1c1416' : null); P.shoe = rnd(['#1c1c1e', '#c62828', '#f5f5f5']);
       if (Math.random() < 0.7) X.bag = 1; P.bagC = rnd(['#1c1c1e', '#d81b60', '#f5f5f5', '#ffb300']); v = rr(0.95, 1.15); break;
+    case 'medic': top(rnd(['#ff8a24', '#ff8f2a', '#fd8420'])); P.fore = P.shirt; legs(rnd(['#f2741e', '#ee6f1c'])); P.shoe = '#1c1c1e'; P.hair = rnd(['#1b1512', '#2e1f16', '#4a2f1d', '#6b4527']); v = rr(1.3, 1.45); break;   // soccorritori (js/rescue.js), solo su chiamata
     default: top(rnd(TOPS)); legs(rnd(JEANS)); if (f && Math.random() < 0.3) skirt(rnd(JEANS.concat(TOPS)), Math.random() < 0.3 ? '#2a2426' : null); if (Math.random() < (f ? 0.4 : 0.1)) X.bag = 1; if (!f && Math.random() < 0.15) X.cap = 1;
   }
-  if (f && !old && Math.random() < 0.65) X.hairL = 1; else if (f && old && Math.random() < 0.15) X.hairL = 1;
+  if (f && !old && Math.random() < (type === 'medic' ? 0.2 : 0.65)) X.hairL = 1; else if (f && old && Math.random() < 0.15) X.hairL = 1;
   if (!f && Math.random() < (old ? 0.35 : 0.08)) P.hair = skin;   // calvo
   if (X.cap) X.brim = 1;
   const h = f ? rr(0.91, 1.0) : rr(0.97, 1.07);
@@ -156,6 +157,20 @@ export class Crowd {
     }
     this.slots[i] = p; this.peds.push(p); this.used = Math.max(this.used, i + 1);
     return p;
+  }
+  // altri vestiti per chi c'è già: P colori per pezzo (come person: shirt, sleeve, fore, pants, thigh, shin, shoe, hair, helmC…),
+  // X accessori (1 c'è, 0 no; quelli non nominati restano come sono). Il motociclista che cade dalla moto, per esempio
+  outfit(p, P, X = {}) {
+    const parts = this.tpl.parts;
+    for (let q = 0; q < parts.length; q++) { const c = P[parts[q].userData.s]; if (!c) continue; this._c.set(c).convertSRGBToLinear(); this.meshes[q].setColorAt(p.i, this._c); this.meshes[q].instanceColor.needsUpdate = true; }
+    for (const k in X) if (this.opt[k] !== undefined) p.mask[this.opt[k]] = X[k] ? 1 : 0;
+    if (X.hair !== undefined) p.mask[parts.indexOf(this.tpl.J.hair)] = X.hair ? 1 : 0;
+  }
+  // come add, ma se i posti sono pieni libera quello del vivo più lontano (mai chi è tenuto, p.keep)
+  addForced(x, z, type, sex, C) {
+    let p = this.add(x, z, type, sex); if (p) return p;
+    let far = null, fd = -1; for (const q of this.peds) { if (q.keep || q.inCar) continue; const d = (q.x - x) ** 2 + (q.z - z) ** 2 + (q.dead ? 1e6 : 0) + (C && C.cam && !this.inView(C.cam, q.x, q.z) ? 1e5 : 0); if (d > fd) { fd = d; far = q; } }
+    if (!far) return null; this.remove(far); return this.add(x, z, type, sex);
   }
   remove(p) {
     p.gone = true; this.slots[p.i] = null; for (const m of this.meshes) { m.setMatrixAt(p.i, ZERO); m.instanceMatrix.needsUpdate = true; }
@@ -261,14 +276,14 @@ export class Crowd {
     this.lx = C.x; this.lz = C.z;
     // veicoli: scatole orientate con la loro velocità
     const B = this.boxes; B.length = 0;
-    const box = (x, z, y, yaw, L, W2, vx, vz, player) => { if ((x - C.x) ** 2 + (z - C.z) ** 2 < 120 * 120) B.push({ x, z, y, yaw, L, W: W2, vx, vz, sp: Math.hypot(vx, vz), player }); };
+    const box = (x, z, y, yaw, L, W2, vx, vz, player, by) => { if ((x - C.x) ** 2 + (z - C.z) ** 2 < 120 * 120) B.push({ x, z, y, yaw, L, W: W2, vx, vz, sp: Math.hypot(vx, vz), player, by: by || (player ? 'player' : '') }); };
     const K = C.car; if (K) box(K.x, K.z, K.y, K.yaw, K.L, K.W, K.vx, K.vz, C.driving);
-    if (C.traffic) for (const c of C.traffic.cars) { if (c.dead) continue; const vx = c.free ? c.vx : c.hx * c.v, vz = c.free ? c.vz : c.hz * c.v; box(c.x, c.z, c.y, c.yaw, c.L, c.W, vx || 0, vz || 0, false); }
+    if (C.traffic) for (const c of C.traffic.cars) { if (c.dead) continue; const vx = c.free ? c.vx : c.hx * c.v, vz = c.free ? c.vz : c.hz * c.v; box(c.x, c.z, c.y, c.yaw, c.L, c.W, vx || 0, vz || 0, false, c.free && c.freeBy === 'player' ? 'player' : 'traffic'); }   // un'auto che scivola dopo un urto: la colpa è di chi l'ha urtata (Traffic.freeze)
     if (C.left) for (const o of C.left) box(o.x, o.z, o.y, o.yaw, o.L, o.W, o.vx || 0, o.vz || 0, false);
     // griglia per chi sta vicino a chi
     const G = this.grid; G.clear();
     const put = (q) => { const k = Math.floor(q.x / 4) * 100003 + Math.floor(q.z / 4); let L = G.get(k); if (!L) G.set(k, (L = [])); L.push(q); };
-    for (const p of this.peds) if (!p.inCar) put(p);
+    for (const p of this.peds) if (!p.inCar && !p.held) put(p);
     if (C.hero) put(C.hero);
 
     // quanti: pavimentazione intorno (stimata dai tentativi), zona e ora
@@ -297,16 +312,22 @@ export class Crowd {
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k], d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
       if (p.inCar) { const K = C.car; p.x = K.x; p.z = K.z; p.y = K.y; this.alive++; continue; }   // in auto col giocatore
+      if (p.held) { if (!p.rag) { if (!p.dead) this.alive++; continue; } p.held = null; p.clip = null; }   // tenuto da altri (in sella, al volante, tirato fuori: js/occupants.js, js/board.js); se cade è di nuovo suo
       if (p.dead) {   // i corpi restano a terra per un po', poi spariscono quando nessuno guarda
+        if (!p.told) { p.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: !!p.sunk, killer: p.killer || '', how: p.how || '' }); }   // evento di morte: uno solo, qualunque la causa
         p.dT = (p.dT || 0) + dt;
-        if (d2 > 100 * 100 || p.dT > 120 || p.by < -30 || (p.dT > 20 && d2 > 40 * 40 && !this.inView(C.cam, p.x, p.z)) || (p.sunk && p.dT > 4)) { this.remove(p); continue; }
-      } else if (d2 > 100 * 100 || (d2 > 74 * 74 && !this.inView(C.cam, p.x, p.z))) { this.remove(p); continue; }
+        if (!p.keep && (d2 > 100 * 100 || p.dT > 120 || p.by < -30 || (p.dT > 20 && d2 > 40 * 40 && !this.inView(C.cam, p.x, p.z)) || (p.sunk && p.dT > 4))) { this.remove(p); continue; }
+      } else if (!p.keep && (d2 > 100 * 100 || (d2 > 74 * 74 && !this.inView(C.cam, p.x, p.z)))) { this.remove(p); continue; }
       this.step(p, dt, C);
       if (!p.dead) this.alive++;
+      else if (p.rag && !p.carried && W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5) {   // un corpo in mezzo alla strada: il traffico lo aggira
+        const b = p.tb || (p.tb = { v: 0, L: 0.6, W: 0.6, r: 0.35, offs: [0], stat: true, walker: true, ped: p });
+        b.corpse = true; b.r = 0.45; b.offs = [-0.6, 0, 0.6]; b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.a); b.hz = Math.cos(p.a); this.onRoad.push(b);
+      }
     }
     // nessuno dentro l'altro
     for (const p of this.peds) {
-      if (p.rag || p.inCar) continue;
+      if (p.rag || p.inCar || p.held) continue;
       const ci = Math.floor(p.x / 4), cj = Math.floor(p.z / 4);
       for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
         const L = G.get(i * 100003 + j); if (!L) continue;
@@ -368,6 +389,7 @@ export class Crowd {
   step(p, dt, C) {
     const W = this.world;
     if (p.ct > 0) p.ct -= dt; p.zcd -= dt; p.scd -= dt; p.idleT += dt;
+    if (p.hands && p.mode !== 'hands') { p.hands = 0; p.give = 0; }   // spaventato, colpito o investito mentre aveva le mani in alto
     if (p.burn > 0) { this.burning(p, dt); if (p.dead && !p.rag) return; }
     if (p.rag) { this.ragStep(p, dt); return; }
     if (p.flinch > 0) p.flinch = Math.max(0, p.flinch - dt * 3.5);
@@ -377,7 +399,14 @@ export class Crowd {
     let vt = p.v0, seek = null;
     this.cars(p, dt); if (p.rag) return;   // investito
     // comportamento
-    if (p.mode === 'dodge') {
+    if (p.mode === 'job') {   // guidato da fuori (i soccorritori, js/rescue.js): p.job = { x, z, v velocità, a verso a fine corsa, r tolleranza,
+      // vx, vz: se il punto si muove (la maniglia della barella), a che velocità: lo si insegue e poi gli si cammina accanto }
+      const J = p.job, d = J ? Math.hypot(J.x - p.x, J.z - p.z) : 0, u = J ? Math.hypot(J.vx || 0, J.vz || 0) : 0;
+      if (!J) { p.mode = 'walk'; p.steerT = 0; }
+      else if (d > (J.r || 0.25)) { seek = [J.x + (J.vx || 0) * 0.4, J.z + (J.vz || 0) * 0.4]; vt = Math.min(Math.max(J.v || 1.4, u + 0.4), u + 0.45 + d * 1.5); }
+      else if (u > 0.08) { seek = [p.x + J.vx, p.z + J.vz]; vt = u; const k = Math.min(1, dt * 4); p.x += (J.x - p.x) * k; p.z += (J.z - p.z) * k; }
+      else { vt = 0; p.speed *= Math.max(0, 1 - dt * 8); const k = Math.min(1, dt * 3); p.x += (J.x - p.x) * k; p.z += (J.z - p.z) * k; if (J.a !== undefined) p.ta = J.a; }
+    } else if (p.mode === 'dodge') {
       p.t -= dt;
       if ((p.react -= dt) > 0) { const k = Math.max(0, 1 - dt * 2); p.vx *= k; p.vz *= k; }   // un attimo per accorgersene (e si rallenta)
       else { let ex = p.dx * p.dvm - p.vx, ez = p.dz * p.dvm - p.vz; const e = Math.hypot(ex, ez), m = p.dacc * dt; if (e > m) { ex *= m / e; ez *= m / e; } p.vx += ex; p.vz += ez; }
@@ -385,7 +414,7 @@ export class Crowd {
       if (p.speed > 0.3) p.a = ang(p.a + ang(Math.atan2(p.vx, p.vz) - p.a) * Math.min(1, dt * 6));
       const [nx, nz] = this.pushOut(p, p.x + p.vx * dt, p.z + p.vz * dt), ny = W.surfaceAt(nx, nz, p.y + 0.6);
       if (Math.abs(ny - p.y) < 0.7) { p.x = nx; p.z = nz; p.y += (ny - p.y) * Math.min(1, dt * 14); } else { p.vx *= 0.3; p.vz *= 0.3; }
-      if (p.t <= 0) { p.mode = 'idle'; p.t = rr(1, 2.5); p.ta = p.a; }
+      if (p.t <= 0) { p.mode = p.job ? 'job' : 'idle'; p.t = rr(1, 2.5); p.ta = p.a; }
     } else if (p.mode === 'fight') {   // fa a botte col giocatore: gli va incontro, si mette in guardia e colpisce quando è a tiro
       const h = C.hero, d = h ? Math.hypot(h.x - p.x, h.z - p.z) : 99; p.t -= dt; p.guard = 1;
       if (!h || p.t <= 0 || d > 24) { p.mode = 'walk'; p.guard = 0; p.atk = null; p.steerT = 0; p.pref = p.a; }
@@ -398,6 +427,18 @@ export class Crowd {
     } else if (p.mode === 'talk' || p.mode === 'idle') {
       vt = 0; p.t -= dt;
       if (p.t <= 0) { p.mode = p.post ? 'post' : 'walk'; p.talk = false; p.steerT = 0; }
+    } else if (p.mode === 'hands') {   // mani in alto: si gira verso chi punta l'arma, lascia cadere i soldi davanti a sé, poi scappa
+      vt = 0; p.t -= dt; const h = C.hero, d = h ? Math.hypot(h.x - p.x, h.z - p.z) : 99;
+      if (h) p.ta = Math.atan2(h.x - p.x, h.z - p.z);
+      if (!h || C.heroDown || d > 20) { this.runAway(p, h ? h.x : p.x - Math.sin(p.a), h ? h.z : p.z - Math.cos(p.a)); }   // non c'è più chi minacciava: via
+      else if (!p.paid) {
+        if (p.t < 0.4) p.give = Math.min(1, (p.give || 0) + dt * 4.5);   // la mano scende alla tasca
+        if (p.t <= 0) {
+          const v = p.cash > 0 ? p.cash : Math.round(rr(10, 60)), k = 0.55;
+          this.dropCash(p.x + Math.sin(p.a) * k, p.y, p.z + Math.cos(p.a) * k, v); p.cash = 0; p.paid = true; p.t = rr(0.5, 0.85);
+          this.events.push({ t: 'robbed', v, x: p.x, z: p.z });
+        }
+      } else { p.give = Math.max(0, p.give - dt * 3); if (p.t <= 0) this.runAway(p, h.x, h.z); }
     } else if (p.mode === 'cower') {   // rannicchiato, poi scappa
       vt = 0; p.t -= dt; if (p.t <= 0) { p.cower = false; p.mode = 'flee'; p.t = rr(5, 9); p.steerT = 0; }
     } else if (p.mode === 'flee') {   // via di corsa, anche in mezzo alla strada
@@ -525,33 +566,38 @@ export class Crowd {
     const first = b.player && !p.hitP; if (b.player) p.hitP = true;
     if (lying) {   // a terra: il veicolo ci passa sopra, il corpo sobbalza e finisce di lato (n qui è il lato del veicolo)
       const k = Math.min(1, b.sp / 15);
-      this.knock(p, b.vx * 0.12 + nx * 2.6, b.vz * 0.12 + nz * 2.6, 1.2 + 1.6 * k, 6 + 0.6 * b.sp * b.sp, 2 + 3 * k);
+      this.knock(p, b.vx * 0.12 + nx * 2.6, b.vz * 0.12 + nz * 2.6, 1.2 + 1.6 * k, 6 + 0.6 * b.sp * b.sp, 2 + 3 * k, b.by, 'car');
       this.events.push({ t: 'bump', x: p.x, z: p.z, v: b.sp, player: b.player, first });
       return;
     }
     // in piedi: sbalzato avanti e in alto, a rotoloni; chi viene preso forte resta a terra
     const kf = rr(0.85, 1.05);
-    this.knock(p, b.vx * kf + nx * 1.2, b.vz * kf + nz * 1.2, clamp(0.16 * vn + 0.6, 0.9, 6.5), 1.4 * vn * vn * rr(0.85, 1.15), clamp(0.55 * vn, 2.5, 15));
+    this.knock(p, b.vx * kf + nx * 1.2, b.vz * kf + nz * 1.2, clamp(0.16 * vn + 0.6, 0.9, 6.5), 1.4 * vn * vn * rr(0.85, 1.15), clamp(0.55 * vn, 2.5, 15), b.by, 'car');
     if (vn > 9) this.pool(p.x, p.y, p.z, rr(0.25, 0.4), 0.3);
     this.events.push({ t: 'hit', x: p.x, z: p.z, v: vn, nx, nz, player: b.player, first, dead: p.dead });
     this.alarm(p.x, p.z, 24, 0.85);
   }
-  // spinta su chiunque (veicolo, scoppio): velocità, salto, danno, quanto gira su se stesso
-  knock(p, vx, vz, vy, dmg, spin) {
+  // spinta su chiunque (veicolo, scoppio): velocità, salto, danno, quanto gira su se stesso; by, how: di chi è la colpa e come (vedi hurt)
+  knock(p, vx, vz, vy, dmg, spin, by, how) {
     const was = p.rag, hs = Math.hypot(vx, vz) || 1;
     if (!was) { p.by = p.y + 0.95 * p.h; p.rx = 0; p.rag = true; p.a = (Math.sin(p.a) * vx + Math.cos(p.a) * vz >= 0) ? Math.atan2(vx, vz) : Math.atan2(-vx, -vz); }
     // colpito alle spalle cade all'indietro (gambe spazzate in avanti), di fronte cade in avanti
     p.wr = ((Math.sin(p.a) * vx + Math.cos(p.a) * vz) / hs >= 0 ? -1 : 1) * spin * rr(0.8, 1.2);
     p.atk = null; p.guard = 0; p.flinch = 0;
-    p.vx = vx; p.vz = vz; p.vy = vy; p.mode = 'fly'; p.t = 0; p.limp = true; p.cower = false; p.talk = false; p.speed = 0; p.hop = 0; p.hv = 0; p.stun = 0; p.lead = null; p.Z = null;
+    p.vx = vx; p.vz = vz; p.vy = vy; p.mode = 'fly'; p.t = 0; p.limp = true; p.cower = false; p.hands = 0; p.give = 0; p.talk = false; p.speed = 0; p.hop = 0; p.hv = 0; p.stun = 0; p.lead = null; p.Z = null;
     p.fx = p.x; p.fz = p.z;
     for (const q of this.peds) if (q.lead === p) q.lead = null;
-    this.hurt(p, dmg);
+    this.hurt(p, dmg, by === 'traffic' && was && p.blame === 'player' ? 'player' : by, how);   // già a terra per mano del giocatore e poi travolto: resta colpa sua
     if (!p.dead && Math.random() < 0.75) this.scream(p);
   }
-  hurt(p, dmg) { if (p.dead || !(dmg > 0)) return; p.hp -= dmg; if (p.hp <= 0) { p.dead = true; p.dT = 0; } }
+  // salute tolta. by: di chi è la colpa ('player' il giocatore, 'traffic' un'auto del traffico), how: come ('melee', 'shot', 'blast',
+  // 'fire', 'car'); senza by resta quella del colpo che l'ha messo in volo (una caduta dopo uno spintone è di chi ha spinto).
+  // Chi muore ha p.killer, e la folla manda un solo evento 'dead' (update)
+  hurt(p, dmg, by, how) { if (p.dead) return; if (by && !(by === 'traffic' && p.burn > 0 && p.blame === 'player')) { p.blame = by; p.how = how || ''; }   // in fiamme per mano del giocatore e travolto: colpa sua
+    if (!(dmg > 0)) return; p.hp -= dmg; if (p.hp <= 0) { p.dead = true; p.dT = 0; p.killer = p.blame || ''; } }
   // corpo in volo, a terra, che si rialza
   ragStep(p, dt) {
+    if (p.carried) return;   // sollevato e portato via (js/rescue.js decide dove sta)
     const W = this.world; p.t += dt;
     this.colliders(p); this.cars(p, dt);
     if (p.mode === 'fly') {
@@ -578,7 +624,7 @@ export class Crowd {
           if (hs < 0.3 && Math.abs(tgt - p.rx) < 0.06) this.rest(p, tgt);
         }
       }
-      if (p.y < -0.6 && p.by < 0) { p.sunk = true; if (!p.dead) { p.dead = true; p.dT = 0; } }   // finito in mare
+      if (p.y < -0.6 && p.by < 0) { p.sunk = true; if (!p.dead) { p.dead = true; p.dT = 0; p.killer = p.blame || ''; } }   // finito in mare
     } else if (p.mode === 'down') {
       if (p.t > p.downT) { p.mode = 'getup'; p.t = 0; p.limp = false; }
     } else if (p.mode === 'getup') {   // si rialza un po' alla volta, poi scappa
@@ -604,7 +650,7 @@ export class Crowd {
   // ---- paura: chi è vicino scappa (o si rannicchia); x, z da dove viene il pericolo, r raggio, k probabilità
   alarm(x, z, r, k = 1, all = false) {   // all: anche chi fa a botte (spari)
     for (const p of this.peds) {
-      if (p.rag || p.inCar || (p.mode === 'fight' && !all)) continue;
+      if (p.rag || p.inCar || p.held || p.keep || (p.mode === 'fight' && !all) || (p.mode === 'hands' && !all)) continue;   // chi ha le mani in alto non si muove (a meno di spari); p.keep: chi ha un compito (i soccorritori) non si fa distrarre
       if (p.mode === 'fight') { p.foe = false; this.scare(p, x, z); continue; }
       const d = Math.hypot(p.x - x, p.z - z); if (d > r) continue;
       if (p.mode === 'flee' || p.mode === 'cower') { p.fx = x; p.fz = z; p.t = Math.max(p.t, 3); continue; }
@@ -617,6 +663,29 @@ export class Crowd {
     p.fv = old ? rr(1.7, 2.3) : p.type === 'jogger' ? rr(5, 6) : rr(3.8, 5.4);
     if (Math.random() < (old ? 0.45 : 0.15)) { p.mode = 'cower'; p.cower = true; p.t = rr(1.2, 3); } else { p.mode = 'flee'; p.t = rr(6, 11); }
     if (Math.random() < 0.5) this.scream(p);
+  }
+  // via di corsa da (x, z), senza rannicchiarsi
+  runAway(p, x, z) { p.hands = 0; p.give = 0; this.scare(p, x, z); p.mode = 'flee'; p.cower = false; p.t = Math.max(p.t, rr(6, 10)); }
+  // ---- rapina: il giocatore tiene il pedone sotto mira con un'arma da fuoco (agganciato, da vicino). Alza le mani, si gira, dopo un
+  // secondo lascia cadere i soldi (quelli che ha in tasca, o qualcosa) e scappa. I duri a volte reagiscono a pugni o scappano senza
+  // pagare; chi è già stato rapinato scappa e basta; chi sta già scappando non si ferma. Chi è vicino e vede l'arma si spaventa.
+  // Si può chiamare a ogni fotogramma: decide una volta sola. Restituisce true se ha alzato le mani adesso.
+  rob(p, h) {
+    if (p.rag || p.dead || p.inCar || p.gone || p.mode === 'hands' || p.mode === 'flee' || p.mode === 'dodge' || p.burn > 0) return false;
+    if (p.mode === 'fight') { if (!p.dared) { p.dared = true; if (Math.random() < 0.5) { p.foe = false; p.guard = 0; p.atk = null; this.runAway(p, h.x, h.z); } } return false; }   // chi fa a botte: metà se la dà a gambe
+    p.lead = null; p.Z = null; p.talk = false; p.atk = null; p.guard = 0; p.stun = 0; for (const q of this.peds) if (q.lead === p) q.lead = null;
+    if (p.robbed) { this.runAway(p, h.x, h.z); return false; }
+    p.robbed = true;
+    if (p.tough && Math.random() < 0.6) {
+      if (Math.random() < 0.5) { p.mode = 'fight'; p.foe = true; p.dared = true; p.cower = false; p.post = null; p.t = rr(12, 22); p.atkCD = rr(0.3, 0.6); p.fv = rr(4, 4.8); }   // reagisce
+      else this.runAway(p, h.x, h.z);   // scappa senza pagare
+      this.alarm(h.x, h.z, 10, 0.4); return false;
+    }
+    p.mode = 'hands'; p.hands = 1; p.give = 0; p.paid = false; p.cower = false; p.t = rr(0.9, 1.3);
+    if (Math.random() < 0.6) this.scream(p);
+    this.alarm(h.x, h.z, 10, 0.45);
+    this.events.push({ t: 'hands', x: p.x, z: p.z });
+    return true;
   }
   scream(p) { if (this.scrCD > 0) return; this.scrCD = 0.3; this.events.push({ t: 'scream', x: p.x, z: p.z, f: p.sex === 'f' }); }
   // si scappa lontano dal pericolo: meglio sul marciapiede, ma anche attraverso la strada; mai in mare o contro un muro
@@ -651,12 +720,12 @@ export class Crowd {
     const was = p.dead;
     if (p.rag) {
       if (p.dead) return { dead: true, was };
-      this.hurt(p, dmg);
+      this.hurt(p, dmg, 'player', 'melee');
       if (p.mode === 'getup') this.knock(p, dx * 1.5, dz * 1.5, 1, 0, 2);       // si stava rialzando: ricade
       else if (p.mode === 'down') { if (p.dead) this.rest(p, p.rx); else p.downT = Math.max(p.downT, p.t + 1.5); }
       return { dead: p.dead, was };
     }
-    this.hurt(p, dmg);
+    this.hurt(p, dmg, 'player', 'melee');
     p.lead = null; p.Z = null; p.talk = false; p.cower = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
     if (p.dead || kick || p.hp < 20) this.knock(p, dx * (kick ? 3.2 : 2.2), dz * (kick ? 3.2 : 2.2), kick ? 2 : 1.4, 0, kick ? 4 : 3);
     else {
@@ -677,12 +746,12 @@ export class Crowd {
     if (p.inCar || p.gone) return null;
     const was = p.dead;
     if (p.rag) {
-      if (!p.dead) this.hurt(p, dmg);
+      if (!p.dead) this.hurt(p, dmg, 'player', 'shot');
       if (p.mode === 'down' || p.mode === 'dead') { if (p.dead && p.mode === 'down') this.rest(p, p.rx); else if (!p.dead) p.downT = Math.max(p.downT, p.t + 2); }
       else if (p.mode === 'getup') this.knock(p, dx * (1 + 3 * k), dz * (1 + 3 * k), 0.8, 0, 2);
       return { dead: p.dead, was };
     }
-    this.hurt(p, dmg);
+    this.hurt(p, dmg, 'player', 'shot');
     p.lead = null; p.Z = null; p.talk = false; p.cower = false; p.foe = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
     if (p.dead || dmg >= 40 || p.hp < 25 || Math.random() < 0.35 * k) this.knock(p, dx * (1.2 + 4 * k), dz * (1.2 + 4 * k), 0.7 + 1.6 * k, 0, 1.5 + 5 * k);
     else { p.flinch = 1; p.atk = null; p.guard = 0; this.scare(p, h.x, h.z); p.stun = 0.25; p.mode = 'flee'; p.cower = false; p.t = Math.max(p.t, 6); this.scream(p); }
@@ -690,26 +759,27 @@ export class Crowd {
   }
   // urtato da chi corre: chi è un tipo deciso si gira e spinge, gli altri si fermano o si allontanano
   barged(p, h, dx, dz) {
+    if (p.keep) { p.stun = 0.3; return; }
     p.lead = null; p.Z = null; p.talk = false;
     if (p.tough && Math.random() < 0.6) { p.mode = 'angry'; p.t = 0.45; p.shoved = false; p.stun = 0; p.ta = Math.atan2(h.x - p.x, h.z - p.z); return; }
     p.stun = 0.7; p.ta = Math.atan2(dx, dz);
     if (Math.random() < 0.3) { p.mode = 'flee'; p.t = rr(2, 4); p.fx = h.x; p.fz = h.z; p.fv = rr(2.5, 3.5); }
   }
   // esplosione: chi è vicino vola via, chi è più in là scappa. Restituisce quanti ne sono morti
-  blast(x, y, z, R0 = 8) {
+  blast(x, y, z, R0 = 8, by = 'player') {
     let n = 0;
     for (const p of this.peds) {
       if (p.inCar || Math.abs(p.y - y) > 5) continue;
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 0.1;
-      if (d < R0) { const k = 1 - d / R0, v = 4 + 10 * k, was = p.dead; this.knock(p, dx / d * v, dz / d * v, 3 + 5 * k, 30 + 170 * k, 4 + 8 * k); if (p.dead && !was) n++; }
+      if (d < R0) { const k = 1 - d / R0, v = 4 + 10 * k, was = p.dead; this.knock(p, dx / d * v, dz / d * v, 3 + 5 * k, 30 + 170 * k, 4 + 8 * k, by, 'blast'); if (p.dead && !was) n++; }
     }
     this.alarm(x, z, 35, 1);
     return n;
   }
   // preso dal fuoco (una molotov): corre a caso urlando e perde salute finché non cade; in mare si spegne
-  ignite(p) {
+  ignite(p, by = 'player') {
     if (p.inCar || p.gone || p.burn > 0 || p.sunk) return false;
-    p.burn = rr(5, 7);
+    p.burn = rr(5, 7); if (!p.dead) { p.blame = by; p.how = 'fire'; }
     if (!p.rag) {
       p.lead = null; p.Z = null; p.talk = false; p.cower = false; p.atk = null; p.guard = 0; p.foe = false; p.stun = 0;
       p.mode = 'flee'; p.t = p.burn + 2; p.fv = rr(4.4, 5.6); p.fx = p.x + rr(-2, 2); p.fz = p.z + rr(-2, 2); p.steerT = 0; p.zig = rr(0.4, 0.9);
@@ -777,8 +847,10 @@ export class Crowd {
       r.pose(p, far ? dt * 2 : dt);
       if (p.rag) {   // ruota attorno al bacino (che sta a 0,95 dell'altezza)
         const sn = Math.sin(p.rx), cs = Math.cos(p.rx), hh = 0.95 * p.h;
-        g.rotation.set(0, p.a, 0); g.rotateX(p.rx); g.position.set(p.x - Math.sin(p.a) * sn * hh, p.by - cs * hh, p.z - Math.cos(p.a) * sn * hh);
-      } else { g.position.set(p.x, p.y + p.hop, p.z); g.rotation.set(0, p.a, 0); }
+        g.rotation.set(0, p.a, 0); g.rotateX(p.rx); if (p.roll) g.rotateY(p.roll);   // roll: girato attorno alla schiena (da prono a supino)
+        g.position.set(p.x - Math.sin(p.a) * sn * hh, p.by - cs * hh, p.z - Math.cos(p.a) * sn * hh);
+      } else if (p.held && p.held.q) { g.position.set(p.x, p.y, p.z); g.quaternion.copy(p.held.q); }   // in sella si piega col mezzo
+      else { g.position.set(p.x, p.y + p.hop, p.z); g.rotation.set(0, p.a, 0); }
       g.updateMatrixWorld(true);
       const parts = r.parts;
       for (let q = 0; q < parts.length; q++) meshes[q].setMatrixAt(p.i, p.mask[q] ? parts[q].matrixWorld : ZERO);

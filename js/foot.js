@@ -2,7 +2,8 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt45';
+import { polyPush } from './car.js?v=gt46';
+import { dress } from './wear.js?v=gt46';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -175,11 +176,11 @@ export function makeHero(colors = {}, rig = false) {
   const C = Object.assign({ skin: '#dcb18e', shirt: '#2f6db5', pants: '#2b3140', shoe: '#eeeeea', hair: '#3a2a20' }, colors);
   const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
   const M = rig ? null : { skin: mat(C.skin), shirt: mat(C.shirt), pants: mat(C.pants), shoe: mat(C.shoe), hair: mat(C.hair) };
-  if (M) Object.assign(M, { sleeve: M.shirt, fore: M.skin, thigh: M.pants, shin: M.pants });
+  if (M) Object.assign(M, { sleeve: mat(C.shirt), fore: mat(C.skin), thigh: mat(C.pants), shin: mat(C.pants) });   // separati: l'aspetto (setLook) li colora uno per uno
   const parts = [];
   const part = (geo, m, x, y, z) => {
     if (rig) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.g = geo; o.userData.s = m; parts.push(o); return o; }
-    const o = new THREE.Mesh(geo, typeof m === 'string' ? M[m] : m); o.position.set(x, y, z); o.castShadow = true; return o;
+    const o = new THREE.Mesh(geo, typeof m === 'string' ? M[m] : m); o.position.set(x, y, z); o.castShadow = true; o.userData.s = m; return o;
   };
   const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
   const chest = new THREE.Group(); chest.position.y = 0.1; hips.add(chest);
@@ -188,7 +189,8 @@ export function makeHero(colors = {}, rig = false) {
   const head = new THREE.Group(); head.position.set(0, 0.5, 0); chest.add(head);
   head.add(part(gc('neck', () => new THREE.CylinderGeometry(0.05, 0.055, 0.08, 8)), 'skin', 0, 0.02, 0));
   const skull = part(gc('skull', () => new THREE.SphereGeometry(0.118, 12, 10)), 'skin', 0, 0.17, 0.005); skull.scale.set(0.95, 1.12, 1); head.add(skull);
-  const hair = part(gc('hair', () => new THREE.SphereGeometry(0.124, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52)), 'hair', 0, 0.185, -0.012); hair.scale.set(0.97, 1.1, 1.03); head.add(hair);
+  // capelli: nel rig una calotta; nel modello vero un gruppo con taglio, cappello e occhiali (js/wear.js), che il casco nasconde
+  const hair = rig ? part(gc('hair', () => new THREE.SphereGeometry(0.124, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52)), 'hair', 0, 0.185, -0.012) : new THREE.Group(); if (rig) hair.scale.set(0.97, 1.1, 1.03); head.add(hair);
   const limb = (parent, x, y, w1, l1, m1, w2, l2, m2, end) => {
     const a = new THREE.Group(); a.position.set(x, y, 0); parent.add(a); a.add(part(bx(w1, l1, w1), m1, 0, -l1 / 2, 0));
     const b = new THREE.Group(); b.position.y = -l1; a.add(b); b.add(part(bx(w2, l2, w2), m2, 0, -l2 / 2, 0)); end(b, l2);
@@ -217,8 +219,10 @@ export function makeHero(colors = {}, rig = false) {
       brim: part(bx(0.2, 0.02, 0.12), 'capC', 0, 0.21, 0.13),
       bag: part(bx(0.07, 0.24, 0.3), 'bagC', 0.27, -0.12, 0),                                                    // borsa a tracolla
       pack: part(bx(0.3, 0.36, 0.14), 'bagC', 0, 0.26, -0.18),                                                   // zaino
+      helm: part(gc('helm', () => new THREE.SphereGeometry(0.15, 12, 10)), 'helmC', 0, 0.17, 0),                 // casco (chi scende dallo scooter)
+      visor: part(bx(0.2, 0.07, 0.03), 'visorC', 0, 0.17, 0.14),
     };
-    head.add(J.x.hairL, J.x.cap, J.x.brim); hips.add(J.x.skirt, J.x.bag); chest.add(J.x.pack);
+    head.add(J.x.hairL, J.x.cap, J.x.brim, J.x.helm, J.x.visor); hips.add(J.x.skirt, J.x.bag); chest.add(J.x.pack);
   }
   // ---- arma in mano. w.arm = { k: tipo, aim: 0 abbassata … 1 puntata, p: alzo della mira (rad), kick: rinculo 0..1 }
   // Pistola, mazza, granata e molotov nel pugno del braccio armato (J.la); mitraglietta, fucile a pompa e lanciarazzi a due mani,
@@ -227,6 +231,7 @@ export function makeHero(colors = {}, rig = false) {
   function armPose(T, A, w) {
     const k = clamp(A.aim, 0, 1), kick = A.kick || 0, p = A.p || 0;
     if (A.k === 'bat') {
+      if (!(w.atk && w.atk.n === 3) && k > 0) { T.la = -0.35 + T.la * 0.3 + (-2.2 + 0.35) * k; T.lf = -1.05 - 0.55 * k; T.lz = -0.12 - 0.3 * k; T.chestZ = -0.3 * k; return; }   // mirando: mazza sulla spalla, pronta
       if (w.atk && w.atk.n === 3) {   // colpo di mazza: carica dietro la spalla, poi giù di traverso
         const u = w.atk.u, back = u < 0.38 ? Math.sin(u / 0.38 * Math.PI / 2) : Math.max(0, 1 - (u - 0.38) / 0.14), hit = u < 0.38 ? 0 : u < 0.6 ? (u - 0.38) / 0.22 : Math.max(0, 1 - (u - 0.6) / 0.4);
         T.la = -0.4 - 2.3 * back - 1.0 * hit; T.lf = -1.6 * back - 0.25 * hit; T.lz = -0.3 * back + 0.35 * hit; T.chestZ = -0.75 * back + 0.7 * hit; T.lean = 0.05 + 0.25 * hit;
@@ -236,7 +241,11 @@ export function makeHero(colors = {}, rig = false) {
     }
     if (A.k === 'grenade' || A.k === 'molotov') {
       const u = A.th || 0;
-      if (!u) { T.la = -0.28 + T.la * 0.3; T.lf = -0.75; T.lz = -0.1; return; }
+      if (!u) {   // in mano; mirando, pronta al lancio: il braccio alzato accanto all'orecchio, l'altro teso verso il bersaglio
+        const m = (a, b) => a + (b - a) * k;
+        T.la = m(-0.28 + T.la * 0.3, -2.1 - p * 0.5); T.lf = m(-0.75, -1.7); T.lz = m(-0.1, -0.28); T.chestZ = m(T.chestZ, -0.3);
+        T.ra = m(T.ra, -1.25 - p); T.rf = m(T.rf, -0.25); T.head = m(T.head, 0.02); return;
+      }
       const back = u < 0.4 ? Math.sin(u / 0.4 * Math.PI / 2) : Math.max(0, 1 - (u - 0.4) / 0.14), fw = u < 0.4 ? 0 : u < 0.62 ? (u - 0.4) / 0.22 : Math.max(0, 1 - (u - 0.62) / 0.38);
       T.la = -0.3 - 3.0 * back - 1.25 * fw; T.lf = -1.75 * back - 0.15 * fw; T.lz = -0.3 * back - 0.1 * fw; T.chestZ = -0.55 * back + 0.5 * fw;
       T.lean += 0.2 * fw - 0.08 * back; T.ra = -0.7 * back - 0.25 * fw; T.rf = -0.5; T.head = 0.05 - 0.1 * back;
@@ -271,15 +280,45 @@ export function makeHero(colors = {}, rig = false) {
     const ph = Math.asin(clamp(-vx / qy, -1, 1)), y1 = qy * Math.cos(ph);
     return [Math.atan2(vz, vy) - Math.atan2(qz, y1), ph, be];
   }
+  // in ginocchio (gamba destra a terra, sinistra avanti col piede piatto) o accovacciato; le mani lavorano davanti, in basso
+  function kneelPose(w, dt) {
+    const k = w.kneel, t = (w.kt = (w.kt || 0) + dt);
+    if (k === 3) { const L = 0.62; return { lean: L, hy: 0.5, head: 0.15, chestZ: 0, la: -0.55 - L, ra: -0.55 - L, lf: -0.35, rf: -0.35, az: 0.22, ll: -1.55 - L, rl: -1.45 - L, lk: 2.25, rk: 2.15 }; }
+    const cpr = k === 2 ? Math.max(0, Math.sin(t * 11.3)) : 0, L = k === 2 ? 0.62 + 0.1 * cpr : k === 4 ? 0.5 : 0.42, hy = 0.52 - 0.025 * cpr;
+    const T = { lean: L, hy, head: 0.3 - 0.1 * cpr, chestZ: 0, ll: -1.33 - L, lk: 1.38, rl: 0.22 - L, rk: 1.32, az: 0.12 };
+    if (k === 2) { T.la = T.ra = -0.42 - L; T.lf = T.rf = -0.06; T.az = 0.04; }   // braccia tese, una mano sull'altra
+    else if (k === 4) { T.la = T.ra = -0.55 - L; T.lf = T.rf = -0.5; T.az = 0.3; }   // le mani ai lati della testa
+    else { const g = Math.sin(t * 1.7), h = Math.sin(t * 2.6 + 1); T.la = -0.5 - L + 0.12 * g; T.ra = -0.38 - L + 0.1 * h; T.lf = -0.55 + 0.25 * g; T.rf = -0.75 - 0.2 * h; T.head = 0.38; }   // guarda, tocca, controlla
+    return T;
+  }
   const cur = {};   // angoli correnti (si avvicinano a quelli voluti: niente scatti tra un movimento e l'altro)
   const set = (k, v, r) => { cur[k] = cur[k] === undefined ? v : cur[k] + (v - cur[k]) * r; return cur[k]; };
+  // clip animata (salire e scendere dai veicoli, strattoni, pugni a chi è in sella): w.clip(w, dt, ik) restituisce la posa
+  // voluta (gli stessi campi di T, più llz/rlz gambe in fuori, hz busto di lato, hdy testa girata, r rapidità); i canali in più
+  // tornano a zero da soli quando la clip finisce
+  function clipPose(w, dt) {
+    const T = w.clip(w, dt, ik), r = Math.min(1, dt * (T.r || 24));
+    hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ || 0, r);
+    J.la.rotation.x = set('la', T.la, r); J.ra.rotation.x = set('ra', T.ra, r); J.lf.rotation.x = set('lf', T.lf, r); J.rf.rotation.x = set('rf', T.rf, r);
+    set('az', T.az ?? 0.08, r); J.la.rotation.z = set('lz', T.lz ?? -(T.az ?? 0.08), r); J.ra.rotation.z = set('rz', T.rz ?? (T.az ?? 0.08), r);
+    J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
+    J.ll.rotation.z = set('llz', T.llz || 0, r); J.rl.rotation.z = set('rlz', T.rlz || 0, r); hips.rotation.z = set('hz', T.hz || 0, r); head.rotation.y = set('hdy', T.hdy || 0, r);
+    cur.free = true;
+  }
   function pose(w, dt) {
+    if (w.clip) return clipPose(w, dt);
     const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
     let T;
-    if (w.limp) {   // a terra, molle: gambe distese, braccia aperte
-      T = { lean: 0, hy: 0.95, head: 0.1, chestZ: 0, la: 0.25, ra: -0.15, lf: -0.3, rf: -0.5, az: 0.7, ll: 0.08, rl: -0.12, lk: 0.15, rk: 0.35 };
+    if (w.limp) {   // a terra, molle: gambe distese, braccia aperte (composto, w.laid: braccia lungo il corpo, su una barella)
+      T = w.laid ? { lean: 0, hy: 0.95, head: 0, chestZ: 0, la: 0.04, ra: 0.04, lf: -0.12, rf: -0.12, az: 0.07, ll: 0.02, rl: -0.02, lk: 0.06, rk: 0.06 }
+        : { lean: 0, hy: 0.95, head: 0.1, chestZ: 0, la: 0.25, ra: -0.15, lf: -0.3, rf: -0.5, az: 0.7, ll: 0.08, rl: -0.12, lk: 0.15, rk: 0.35 };
     } else if (w.cower) {   // rannicchiato con le mani sulla testa
       T = { lean: 0.75, hy: 0.62, head: 0.5, chestZ: 0, la: -2.5, ra: -2.5, lf: -1.9, rf: -1.9, az: 0.35, ll: -1.3, rl: -1.1, lk: 1.9, rk: 1.7 };
+    } else if (w.hands) {   // mani in alto davanti a un'arma (tremano un po'); w.give 0..1: una mano scende a lasciare i soldi
+      const g = clamp(w.give || 0, 0, 1), b = Math.sin((w.idleT = (w.idleT || 0) + dt) * 23) * 0.035;
+      T = { lean: -0.05 + 0.12 * g, hy: 0.95 - 0.02 * g, head: -0.1 + 0.4 * g, chestZ: -0.18 * g, la: -2.85 + b, ra: -2.85 + 2.05 * g - b, lf: -0.5, rf: -0.5 + 0.25 * g, az: 0.3, ll: 0.03, rl: -0.05, lk: 0.07, rk: 0.1 };
+    } else if (w.kneel) {   // soccorritori: 1 in ginocchio accanto a qualcuno, 2 massaggio cardiaco, 3 accovacciato per sollevare, 4 in ginocchio alla testa
+      T = kneelPose(w, dt);
     } else if (w.ride) {   // in sella: R = { seat: altezza dell'anca, lean: busto in avanti, arm: braccia verso il manubrio, thigh, knee }
       const R = w.ride; T = { lean: R.lean, hy: R.seat, head: -R.lean * 0.8, chestZ: 0, la: -R.arm, ra: -R.arm, lf: -R.el, rf: -R.el, az: 0.12, ll: -R.thigh, rl: -R.thigh, lk: R.knee, rk: R.knee };
     } else if (w.swim) {
@@ -294,8 +333,10 @@ export function makeHero(colors = {}, rig = false) {
       const A = (0.36 + 0.4 * run + 0.22 * spr) * mv, s = Math.sin(p), c = Math.cos(p), K = (0.5 + 0.75 * run + 0.3 * spr) * mv, aa = (0.3 + 0.55 * run + 0.25 * spr) * mv, el = -(0.12 + 1.15 * run + 0.25 * spr) * mv - 0.06;
       const idle = (1 - mv) * Math.sin((w.idleT = (w.idleT || 0) + dt * 1.7)) * 0.015;
       const st = w.stoop || 0, tk = w.talk ? (1 - mv) : 0, tq = (w.idleT || 0) * 2.3;
+      // mirando si cammina anche all'indietro (il passo va al contrario) e di lato (passi più corti): w.strafe = direzione del moto rispetto al viso
+      const fb = Math.cos(w.strafe || 0), sg = fb < 0 ? -1 : 1, sk = Math.max(0.45, Math.abs(fb)), As = A * sk * sg, Ks = K * sk;
       T = { lean: 0.02 + st + 0.1 * run + 0.13 * spr + (w.stun > 0 ? 0.5 : 0), hy: 0.95 - (0.012 + 0.03 * run) * Math.abs(c) * mv - (w.stun > 0 ? 0.18 : 0) + idle, head: w.stun > 0 ? 0.3 : -0.05 * run, chestZ: 0.07 * s * mv * (0.4 + run),
-        ll: -A * s, rl: A * s, lk: 0.06 + K * Math.max(0, c) + (w.stun > 0 ? 0.6 : 0), rk: 0.06 + K * Math.max(0, -c) + (w.stun > 0 ? 0.6 : 0),
+        ll: -As * s, rl: As * s, lk: 0.06 + Ks * Math.max(0, c) + (w.stun > 0 ? 0.6 : 0), rk: 0.06 + Ks * Math.max(0, -c) + (w.stun > 0 ? 0.6 : 0),
         la: aa * s, ra: -aa * s, lf: el - 0.25 * Math.max(0, -s) * run, rf: el - 0.25 * Math.max(0, s) * run, az: 0.06 + 0.05 * run };
       if (st) T.head -= st * 0.9;
       if (tk) { T.ra -= tk * (0.45 + 0.35 * Math.sin(tq)); T.rf -= tk * (1.2 + 0.4 * Math.sin(tq * 1.7)); T.lf -= tk * 0.5 * Math.max(0, Math.sin(tq * 0.6)); T.head += 0.06 * Math.sin(tq * 0.8) * tk; }   // chi chiacchiera gesticola
@@ -309,12 +350,21 @@ export function makeHero(colors = {}, rig = false) {
         else if (w.atk.n === 2) { const c0 = Math.min(1, u * 5); T.rl = -1.45 * e - 0.3 * c0 * (1 - e); T.rk = 0.12 + 1.3 * c0 * (1 - e); T.ll = 0.12 * e; T.lk = 0.08; T.lean = 0.1 - 0.32 * e; T.hy -= 0.03 * e; }
       }
       if (arm) armPose(T, arm, w);
+      if (w.push === 1) { T.la = T.ra = -0.78 - T.lean; T.lf = T.rf = -0.95; T.az = 0.16; T.lean += 0.06; }   // spinge (la barella dei soccorritori)
+      else if (w.push === 2) { T.ra = 0.42; T.rf = -0.25; T.rz = 0.22; }   // tira dietro di sé con una mano
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch); T.lean -= 0.4 * f; T.head += 0.35 * f; T.la -= 0.5 * f; T.ra -= 0.5 * f; T.lf -= 0.8 * f; T.rf -= 0.8 * f; }   // colpito: busto e testa indietro
     hips.rotation.x = set('lean', T.lean, r); hips.position.y = set('hy', T.hy, r); head.rotation.x = set('head', T.head, r); chest.rotation.y = set('cz', T.chestZ, r);
+    if (W) W.bend(head.rotation.x);   // capelli lunghi piegati quando la testa va all'indietro (js/wear.js)
     J.la.rotation.x = set('la', T.la, r); J.ra.rotation.x = set('ra', T.ra, r); J.lf.rotation.x = set('lf', T.lf, r); J.rf.rotation.x = set('rf', T.rf, r);
     set('az', T.az, r); J.la.rotation.z = set('lz', T.lz ?? -T.az, r); J.ra.rotation.z = set('rz', T.rz ?? T.az, r);
     J.ll.rotation.x = set('ll', T.ll, r); J.rl.rotation.x = set('rl', T.rl, r); J.lk.rotation.x = set('lk', T.lk, r); J.rk.rotation.x = set('rk', T.rk, r);
+    if (cur.free) {   // dopo una clip: gambe, busto e testa tornano dritti
+      J.ll.rotation.z = set('llz', 0, r); J.rl.rotation.z = set('rlz', 0, r); hips.rotation.z = set('hz', 0, r); head.rotation.y = set('hdy', 0, r);
+      cur.free = Math.abs(cur.llz) + Math.abs(cur.rlz) + Math.abs(cur.hz) + Math.abs(cur.hdy) > 1e-3;
+    }
   }
-  return { group: root, pose, J, parts, helmet: (on) => { helmet.visible = on; hair.visible = !on; } };
+  // aspetto (js/look.js): i colori di colors, e quello che colors.look aggiunge o cambia (es. { hat: 'visiera', hatC: '#c0272d' })
+  const W = rig ? null : dress(J, M, hair); if (W) W.setLook({ skin: C.skin, hairC: C.hair, topC: C.shirt, bottomC: C.pants, shoesC: C.shoe, shoes2C: C.shoe === '#eeeeea' ? C.shoe : '#2a2a2c', ...colors.look });
+  return { group: root, pose, J, parts, ik, helmet: (on) => { helmet.visible = on; hair.visible = !on; }, setLook: W ? W.setLook : () => null, getLook: W ? W.look : () => null, warmLook: W ? W.warm : () => 0 };
 }

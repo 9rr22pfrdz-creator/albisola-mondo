@@ -1,7 +1,12 @@
 // Armi: mazza, pistola, mitraglietta, fucile a pompa, granate, molotov, lanciarazzi (nomi generici, nessun modello vero).
-// Si trovano nascoste in giro (js/pickups.js) e si usano con lo stesso tasto dei pugni. La mira è automatica, come nei giochi
-// di una volta: premendo si aggancia il passante più vicino davanti (prima chi ti sta picchiando) e il personaggio si gira
-// verso di lui; senza nessuno a tiro si spara dritto davanti; in prima persona si spara dove si guarda.
+// Si trovano nascoste in giro (js/pickups.js). Stanno nella fondina (invisibili) finché non si usano: si estraggono mirando,
+// sparando, ricaricando o lanciando e tornano via un secondo e mezzo dopo l'ultimo uso. Due comandi separati:
+// MIRA (tenuto) alza l'arma e aggancia da solo il bersaglio migliore davanti (prima chi ti sta picchiando; senza nessuno, si
+// mira dove guarda la camera, col mirino); mirando si cambia bersaglio verso destra o sinistra. SPARA: un colpo a ogni
+// pressione (una pressione durante la cadenza resta in attesa), tenuto premuto colpi alla cadenza massima dell'arma (la
+// mitraglietta a raffica); senza mirare aggancia da solo, come nei giochi di una volta. In prima persona si spara dove si guarda.
+// Granate e molotov: una pressione, un lancio. Chi resta sotto mira agganciata lo decide main.js (rapine, js/peds.js).
+// Oltre alla folla si mirano e si colpiscono i bersagli extra (C.extra: piloti, commessi…) che hanno i loro metodi hit/menace.
 // I colpi sono istantanei (raggi): li fermano persone, veicoli, palazzi, muri, alberi, pali e il terreno. Granate e molotov si
 // lanciano a parabola verso il bersaglio (o una quindicina di metri avanti), i razzi partono dritti: li muove js/explosives.js.
 // Questo modulo tiene l'inventario, la mira, i caricatori, i lanci, i traccianti e il lampo; cosa succede a chi viene colpito
@@ -9,6 +14,8 @@
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ang = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const same = (P, Q) => P === Q || (!!P && !!Q && P.veh && Q.veh && P.ref === Q.ref);   // lo stesso bersaglio (i veicoli sono rifatti a ogni scelta)
 // clip: colpi nel caricatore; give: colpi presi con l'arma; max: colpi che si possono portare; rate: secondi tra due colpi;
 // reload: secondi per ricaricare; dmg: salute tolta a una persona (per pallino col fucile); range: portata (m);
 // spread: dispersione (rad); push: quanto sbalza; car: salute tolta a un veicolo; loud: fin dove si sente (m);
@@ -27,6 +34,7 @@ export const ARMS = {
 export const ORDER = ['fist', 'bat', 'pistol', 'smg', 'shotgun', 'grenade', 'molotov', 'rocket'];
 export const GRAV = 12;   // gravità dei lanci (un po' più forte del vero: parabole più leggibili)
 const REL = 0.5, THROW = 0.62;   // lancio: a metà del movimento l'oggetto parte; durata del movimento (s)
+const HOLD = 1.5, BUF = 0.25;    // secondi in mano dopo l'ultimo uso (poi in fondina); attesa di una pressione fatta durante la cadenza
 
 // icone per l'interfaccia (sagome bianche)
 const svg = (vb, d) => `<svg viewBox="${vb}" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
@@ -101,6 +109,11 @@ export class Arms {
     this.inv = {}; this.clip = {}; for (const k of ORDER) { this.inv[k] = k === 'fist' ? 1 : 0; if (ARMS[k].clip) this.clip[k] = 0; }
     this.cur = 'fist'; this.cd = 0; this.rl = 0; this.pump = 0; this.q = 0; this.lock = null; this.lockT = 0; this.losT = 0; this.held = 0; this.aim = 0; this.kick = 0; this.lastShot = -9; this.t = 0; this.th = 0;
     this.yaw = 0; this.pitch = 0; this.events = []; this.cols = [];
+    // fondina e mira: drawn = arma in mano (visibile); useT = ultimo uso; aiming = MIRA tenuta con un'arma da tiro; free = mira
+    // libera (nessuno agganciato, si mira dove guarda la camera); aimT = da quanto il bersaglio agganciato è sotto mira con l'arma alzata
+    this.drawn = false; this.useT = -9; this.meleeT = -9; this.aimHeld = false; this.aiming = false; this.free = false; this.aimT = 0; this.relock = 0; this.pickT = -9; this.shots = 0;
+    this.pointed = null; this.ptT = 0;   // in prima persona: chi sta nel mirino (non agganciato)
+    this.rq = 0; this.rlEnd = -9;         // ricarica chiesta a mano (resta in attesa un attimo, es. a metà salto); quando è finita l'ultima
     this.mesh = {};
     for (const k of ORDER) {
       if (k === 'fist') continue;
@@ -121,7 +134,15 @@ export class Arms {
   }
   // ---- inventario
   has(k) { return this.inv[k] > 0; }
-  gun() { const A = ARMS[this.cur]; return !!(A.clip || A.throw); }   // arma a distanza: si tiene premuto per mirare e sparare (o lanciare)
+  gun() { const A = ARMS[this.cur]; return !!(A.clip || A.throw); }   // arma a distanza: si mira e si spara (o si lancia)
+  firearm() { return !!ARMS[this.cur].clip; }                          // arma da fuoco (col caricatore): fa alzare le mani, si ricarica
+  get target() { return this.lock || this.pointed; }                   // chi è sotto mira: agganciato o, in prima persona, nel mirino
+  // R ricarica solo se c'è da ricaricare (altrimenti rimette in strada): arma da fuoco, fuori dall'acqua, caricatore non pieno e
+  // colpi di riserva; mentre ricarica e subito dopo il tasto si ignora (chi lo preme due volte non si ritrova spostato)
+  reloadable(h) {
+    const k = this.cur, A = ARMS[k]; if (!A.clip || h.swim) return false;
+    return this.rl > 0 || this.rq > 0 || this.t - this.rlEnd < 1 || (this.clip[k] < A.clip && this.inv[k] > this.clip[k]);
+  }
   wants(k) { return k === 'bat' ? !this.inv.bat : this.inv[k] < ARMS[k].max; }
   give(k, n) {
     if (!this.wants(k)) return false;
@@ -131,13 +152,13 @@ export class Arms {
     if (fresh || this.cur === 'fist') this.select(k);
     return true;
   }
-  select(k) { if (!this.has(k) || k === this.cur || this.th > 0) return; this.cur = k; this.rl = 0; this.cd = Math.max(this.cd, 0.25); this.pump = 0; this.lock = null; this.aim = 0; }
+  select(k) { if (!this.has(k) || k === this.cur || this.th > 0) return; this.cur = k; this.rl = 0; this.cd = Math.max(this.cd, 0.25); this.pump = 0; this.lock = null; this.aim = 0; this.aimT = 0; this.q = 0; this.aimHeld = false; this.pointed = null; this.ptT = 0; this.rq = 0; }   // cambiando arma mirando: si riaggancia
   next(dir = 1) {
     const i0 = ORDER.indexOf(this.cur);
     for (let s = 1; s <= ORDER.length; s++) { const k = ORDER[(i0 + dir * s + ORDER.length * 9) % ORDER.length]; if (this.has(k)) { this.select(k); return k; } }
     return this.cur;
   }
-  clear() { for (const k of ORDER) if (k !== 'fist') this.inv[k] = 0; for (const k in this.clip) this.clip[k] = 0; this.cur = 'fist'; this.lock = null; this.rl = 0; this.aim = 0; this.th = 0; }
+  clear() { for (const k of ORDER) if (k !== 'fist') this.inv[k] = 0; for (const k in this.clip) this.clip[k] = 0; this.cur = 'fist'; this.lock = null; this.rl = 0; this.aim = 0; this.th = 0; this.q = 0; this.aimT = 0; this.useT = -9; this.drawn = false; this.aiming = false; this.free = false; this.pointed = null; this.rq = 0; }
   save() { return { inv: { ...this.inv }, clip: { ...this.clip }, cur: this.cur }; }
   load(o) {
     if (!o || !o.inv) return;
@@ -148,29 +169,68 @@ export class Arms {
   // testo per l'interfaccia: colpi nel caricatore e di riserva
   ammo() { const k = this.cur, A = ARMS[k]; if (A.throw) return String(this.inv[k]); if (!A.clip) return ''; return this.rl > 0 ? '…' : this.clip[k] + ' · ' + (this.inv[k] - this.clip[k]); }
 
-  // ---- mira (prima della posa). C: { hero, fire (tasto premuto), can (si può sparare), first (prima persona), cy, cp (direzione della
-  // camera), peds, boxes (veicoli), speed }. Gira il personaggio verso il bersaglio e prepara hero.arm per la posa.
+  // ---- mira (prima della posa). C: { hero, aim (MIRA tenuta), fire (SPARA tenuto), firePress (SPARA premuto in questo fotogramma),
+  // next (±1: bersaglio successivo a destra o a sinistra, mirando), melee (pugno o colpo di mazza in corso), can (si può sparare),
+  // first (prima persona), free (camera alle spalle: senza bersaglio si mira dove guarda), cy, cp (direzione della camera), cam
+  // (posizione della camera), peds, extra (bersagli extra, contratto C1), boxes (veicoli), show, speed }.
+  // Estrae o rimette l'arma nella fondina, aggancia il bersaglio, gira il personaggio e prepara hero.arm per la posa.
   aimStep(dt, C) {
     this.t += dt; this.kick = Math.max(0, this.kick - dt * 8); if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.flash.visible = false;
-    const A = ARMS[this.cur], h = C.hero, far = A.clip || A.throw;
-    for (const k in this.mesh) this.mesh[k].visible = C.show && k === this.cur && !(A.throw && (this.th >= REL || !this.inv[k]));   // lanciato: la mano resta vuota fino al prossimo
+    const A = ARMS[this.cur], h = C.hero, far = !!(A.clip || A.throw);
+    this.q = Math.max(0, this.q - dt); if (C.firePress && C.can) this.q = BUF;   // pressione durante la cadenza: il colpo parte appena si può
+    const aimPress = !!C.aim && !this.aimHeld; this.aimHeld = !!C.aim;
+    if ((C.can && (C.aim || C.fire || this.q > 0)) || this.rl > 0 || this.th > 0) this.useT = this.t;   // si usa: in mano
     const war = this.mesh.rocket.userData.war; war.visible = this.clip.rocket > 0 && !(this.cur === 'rocket' && this.rl > 0);
-    if (!far || !C.can) { this.lock = null; this.held = 0; this.aim = Math.max(0, this.aim - dt * 6); h.arm = { k: this.cur, aim: this.aim, p: 0, kick: 0, th: this.th }; this.mark.visible = false; return; }
+    if (!far || !C.can) {   // pugni, mazza, o un'arma quando non si può sparare (in aria, a terra, nuotando)
+      this.lock = null; this.pointed = null; this.held = 0; this.aimT = 0; this.free = false; this.aiming = false; this.relock = 0; this.mark.visible = false;
+      this.aimHeld = false;   // tornando a poter sparare con MIRA ancora tenuta si riaggancia come a una pressione nuova
+      let up = false;
+      if (this.cur === 'bat') { if (C.melee || (C.aim && C.can)) this.meleeT = this.t; up = !!C.aim && C.can; }   // la mazza: solo mentre si colpisce o si mira
+      this.aim = clamp(this.aim + (up ? dt * 8 : -dt * 6), 0, 1);
+      this.drawn = !h.swim && (this.cur === 'bat' ? this.t - this.meleeT < 0.45 : far && this.t - this.useT < HOLD);
+      this.showMesh(C, A);
+      h.arm = this.drawn ? { k: this.cur, aim: this.aim, p: 0, kick: 0, th: this.th } : null;
+      return;
+    }
+    this.drawn = this.t - this.useT < HOLD; this.aiming = !!C.aim;
+    this.showMesh(C, A);
     const press = C.fire && this.held === 0; this.held = C.fire ? this.held + dt : 0;
-    const up = C.fire || this.t - this.lastShot < 0.9 || this.rl > 0 || this.th > 0; this.aim = clamp(this.aim + (up ? dt * 9 : -dt * 4), 0, 1);
-    if (C.first) { this.lock = null; this.yaw = C.cy; this.pitch = C.cp; }
+    const up = C.aim || C.fire || this.q > 0 || this.t - this.lastShot < 0.9 || this.rl > 0 || this.th > 0; this.aim = clamp(this.aim + (up ? dt * 11 : -dt * 4), 0, 1);
+    const L0 = this.target; this.free = false;
+    if (C.first) {   // in prima persona non si aggancia: si spara dove si guarda, e sotto mira c'è chi sta nel mirino (entro 14 m)
+      this.lock = null; this.yaw = C.cy; this.pitch = C.cp;
+      if (!C.aim || !C.cam) this.pointed = null;
+      else if ((this.ptT -= dt) <= 0) {
+        this.ptT = 0.1; const e = C.cam, R = 14, cp = Math.cos(C.cp), dx = Math.sin(C.cy) * cp, dy = Math.sin(C.cp), dz = Math.cos(C.cy) * cp;
+        this.cols.length = 0; this.W.nearColliders(e.x + dx * R / 2, e.z + dz * R / 2, R / 2 + 1.5, this.cols);
+        const H = this.cast(e.x, e.y, e.z, dx, dy, dz, R, C); this.pointed = H.kind === 'ped' && !H.ref.dead ? H.ref : null;
+      }
+    }
     else {
-      if (this.lock && !this.valid(this.lock, h, A)) this.lock = null;
-      if (this.lock && (this.losT -= dt) <= 0) { this.losT = 0.25; if (!this.sees(h, this.lock)) this.lock = null; }
-      if ((press || (C.fire && !this.lock)) && !(this.th > 0)) this.lock = this.pick(h, A, C);
-      if (this.lock && !C.fire && this.t - this.lastShot > 0.9 && !(this.th > 0)) this.lock = null;
+      this.pointed = null; this.ptT = 0;   // il mirino della prima persona non conta più (si è appena cambiata camera)
+      if (this.lock && !this.valid(this.lock, h, A, C)) { this.lock = null; if (C.aim) this.relock = 0.35; }   // caduto, morto, troppo lontano o sparito
+      if (this.lock && (this.losT -= dt) <= 0) { this.losT = 0.25; if (!this.sees(h, this.lock)) { this.lock = null; if (C.aim) this.relock = 0.35; } }
+      if (this.th > 0) { /* durante il lancio il bersaglio non cambia */ }
+      else if (aimPress) { this.lock = this.pick(h, A, C); this.relock = 0; }
+      else if (C.aim && C.next) this.lock = this.cycle(h, A, C, C.next);
+      else if (C.aim && !this.lock && this.relock > 0) { if ((this.relock -= dt) <= 0) this.lock = this.pick(h, A, C); }   // perso il bersaglio mirando: il prossimo
+      else if (!C.aim && !this.lock && (press || C.firePress || ((C.fire || this.q > 0) && this.t - this.pickT > 0.25))) { this.lock = this.pick(h, A, C); this.pickT = this.t; }   // spara senza mirare: aggancio rapido
+      if (!C.aim) this.relock = 0;
+      if (this.lock && !C.aim && !C.fire && this.q <= 0 && this.t - this.lastShot > 0.9 && !(this.th > 0)) this.lock = null;
       if (this.lock) {
         const P = this.lock, ty = this.aimY(P), dx = P.x - h.x, dz = P.z - h.z;
         this.yaw = Math.atan2(dx, dz); this.pitch = Math.atan2(ty - (h.y + 1.4), Math.hypot(dx, dz));
-        if (this.aim > 0.05) h.a = this.yaw;
+      } else if (C.aim && C.free && C.cam) {   // mira libera: verso il punto che la camera ha al centro (lontano 30 m), il mirino è lì
+        const e = C.cam, cp = Math.cos(C.cp), dx = Math.sin(C.cy) * cp, dy = Math.sin(C.cp), dz = Math.cos(C.cy) * cp;
+        const t0 = Math.max(0, (h.x - e.x) * dx + (h.y + 1.4 - e.y) * dy + (h.z - e.z) * dz) + 30, px = e.x + dx * t0 - h.x, pz = e.z + dz * t0 - h.z;
+        this.yaw = Math.atan2(px, pz); this.pitch = Math.atan2(e.y + dy * t0 - (h.y + 1.4), Math.hypot(px, pz)); this.free = true;
       } else { this.yaw = h.a; this.pitch = -Math.atan2(1.4, A.range * 0.8); }   // senza bersaglio: dritto davanti, scendendo fino a terra all'80% della gittata
+      if (this.aim > 0.05 && (this.lock || this.free)) h.a += ang(this.yaw - h.a) * Math.min(1, dt * 16);   // ci si gira verso il bersaglio (in un attimo)
     }
-    h.arm = { k: this.cur, aim: this.aim, p: this.pitch, kick: this.kick, th: this.th };
+    // da quanto il bersaglio (agganciato o nel mirino) è sotto mira con l'arma alzata (MIRA tenuta): serve alle rapine
+    const T = this.target; if (!same(T, L0)) this.aimT = 0;
+    this.aimT = T && !T.veh && C.aim && this.aim > 0.7 ? this.aimT + dt : 0;
+    h.arm = this.drawn ? { k: this.cur, aim: this.aim, p: this.pitch, kick: this.kick, th: this.th } : null;
     // segno sul bersaglio
     const P = this.lock; this.mark.visible = !!P;
     if (P) {
@@ -178,15 +238,18 @@ export class Arms {
       this.mark.position.set(P.x, (P.veh ? P.y + P.H + 0.5 : P.rag ? (P.by ?? P.y) + 0.7 : P.y + 1.95 * (P.h || 1)) + 0.05 * Math.sin(this.t * 5), P.z); this.mark.rotation.y = this.t * 3;
     }
   }
+  // l'arma in mano si vede solo fuori dalla fondina (lanciata: la mano resta vuota fino alla prossima)
+  showMesh(C, A) { for (const k in this.mesh) this.mesh[k].visible = C.show && this.drawn && k === this.cur && !(A.throw && (this.th >= REL || !this.inv[k])); }
   // in auto o a bordo: armi nascoste, niente mira
-  idle() { for (const k in this.mesh) this.mesh[k].visible = false; this.mark.visible = false; this.lock = null; this.aim = 0; this.held = 0; this.q = 0; this.th = 0; }
+  idle() { for (const k in this.mesh) this.mesh[k].visible = false; this.mark.visible = false; this.lock = null; this.aim = 0; this.held = 0; this.q = 0; this.th = 0; this.drawn = false; this.useT = -9; this.aiming = false; this.free = false; this.aimT = 0; this.aimHeld = false; this.relock = 0; this.pointed = null; this.rq = 0; }
   // bersagli: persone (oggetti della folla) o veicoli ({ veh, ref: veicolo lasciato, del traffico o in sosta, H: altezza }; la posizione è quella del veicolo)
   vlock(b) { const r = b.ref; if (b.kind === 'parked') return { veh: true, ref: r, kind: 'parked', H: b.H, x: b.x, y: b.y, z: b.z }; return { veh: true, ref: r, kind: b.kind, H: b.H, get x() { return r.x; }, get y() { return r.y; }, get z() { return r.z; } }; }
   hpOf(P) { if (!P.veh) return P.hp / 100; const D = P.ref.M ? P.ref.M.dmg : P.ref.dmg; return D ? D.hp / 1000 : 1; }
   aimY(P) { return P.veh ? P.y + P.H * 0.5 : P.rag ? (P.by ?? P.y + 0.3) : P.y + 1.2 * (P.h || 1); }
-  valid(P, h, A) {
+  valid(P, h, A, C) {
     if (P.veh) { const r = P.ref; if (r.dead || r.wreck || (r.M && r.M.dead) || r.gone || r._gone) return false; }
     else if (P.gone || P.inCar || P.dead) return false;
+    else if (C && C.peds && !C.peds.includes(P) && !(C.extra && C.extra.includes(P))) return false;   // non è più fra i mirabili (un bersaglio extra che il fornitore non dà più)
     return Math.hypot(P.x - h.x, P.z - h.z) < A.range && Math.abs(P.y - h.y) < 8;
   }
   sees(h, P) {
@@ -195,31 +258,50 @@ export class Arms {
     return this.wall(ox, oy, oz, dx / L, dy / L, dz / L, end).t >= end;
   }
   // il bersaglio: chi è a tiro davanti (o dove guarda la camera), si vede, ed è vicino; chi fa a botte con te prima di tutti.
-  // Con le armi che servono contro i veicoli anche quelli (il lanciarazzi li preferisce)
+  // Con le armi che servono contro i veicoli anche quelli (il lanciarazzi li preferisce). Persone: la folla e i bersagli extra
   pick(h, A, C) {
-    let best = null, bs = 1e9; const fa = [h.a, C.cy], R = Math.min(A.range * 0.92, 60);
+    let best = null, bs = 1e9;
+    this.cands(h, A, C, (P, d, c, kind) => {
+      const s = kind === 'veh' ? d * (1.7 - c) * (A.rocket ? 0.5 : 1.3) : d * (1.7 - c) * (P.mode === 'fight' ? 0.35 : 1) * (P.rag ? 1.6 : 1);
+      if (s < bs && this.sees(h, P)) { bs = s; best = P; }
+    });
+    return best;
+  }
+  // il bersaglio successivo verso destra (dir 1) o sinistra (-1) rispetto a quello agganciato, girando; senza nessuno agganciato il migliore
+  cycle(h, A, C, dir) {
+    const P0 = this.lock; if (!P0) return this.pick(h, A, C);
+    const a0 = Math.atan2(P0.x - h.x, P0.z - h.z); let best = P0, bs = 1e9;
+    this.cands(h, A, C, (P) => {
+      if (same(P, P0)) return;
+      let r = -dir * ang(Math.atan2(P.x - h.x, P.z - h.z) - a0); if (r <= 1e-3) r += 2 * Math.PI;   // a destra l'angolo cala
+      if (r < bs && this.sees(h, P)) { bs = r; best = P; }
+    });
+    return best;
+  }
+  // chi può essere agganciato: f(P, distanza, quanto è davanti 0..1, 'ped' | 'veh')
+  cands(h, A, C, f) {
+    const fa = [h.a, C.cy], R = Math.min(A.range * 0.92, 60);
     const cone = (dx, dz, d) => { let c = -1; for (const a of fa) c = Math.max(c, (Math.sin(a) * dx + Math.cos(a) * dz) / d); return c; };
-    for (const p of C.peds) {
+    for (const L of [C.peds, C.extra]) if (L) for (const p of L) {
       if (p.gone || p.inCar || p.dead) continue;
       const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz); if (d > R || d < 0.3 || Math.abs(p.y - h.y) > 6) continue;
       const c = cone(dx, dz, d); if (c < 0.45) continue;
-      const s = d * (1.7 - c) * (p.mode === 'fight' ? 0.35 : 1) * (p.rag ? 1.6 : 1);
-      if (s < bs && this.sees(h, p)) { bs = s; best = p; }
+      f(p, d, c, 'ped');
     }
     if (A.veh) for (const b of C.boxes || []) {
       if (b.kind === 'mine' || !b.ref) continue; const r = b.ref; if (r.dead || r.wreck || (r.M && r.M.dead) || r._gone) continue;
       const dx = b.x - h.x, dz = b.z - h.z, d = Math.hypot(dx, dz); if (d > R || d < 2 || Math.abs(b.y - h.y) > 6) continue;
       const c = cone(dx, dz, d); if (c < (b.kind === 'parked' ? 0.8 : 0.45)) continue;   // le auto in sosta solo se ci si guarda davanti
-      const s = d * (1.7 - c) * (A.rocket ? 0.5 : 1.3), L = this.vlock(b);
-      if (s < bs && this.sees(h, L)) { bs = s; best = L; }
+      f(this.vlock(b), d, c, 'veh');
     }
-    return best;
   }
-  // dove guarda la camera in prima persona: il primo ostacolo lungo lo sguardo (entro R)
-  aimPoint(C, R) {
-    const e = C.eye, dx = Math.sin(C.cy) * Math.cos(C.cp), dy = Math.sin(C.cp), dz = Math.cos(C.cy) * Math.cos(C.cp);
-    this.cols.length = 0; this.W.nearColliders(e.x + dx * R / 2, e.z + dz * R / 2, R / 2 + 1.5, this.cols);
-    const t = Math.min(R, this.cast(e.x, e.y, e.z, dx, dy, dz, R, C).t); return [e.x + dx * t, e.y + dy * t, e.z + dz * t];
+  // dove guarda la camera: il primo ostacolo lungo lo sguardo (entro R). e: l'occhio (in prima persona) o la camera alle spalle;
+  // in terza persona il raggio parte all'altezza del personaggio (niente di quello che sta tra la camera e lui)
+  aimPoint(C, R, e = C.eye) {
+    const dx = Math.sin(C.cy) * Math.cos(C.cp), dy = Math.sin(C.cp), dz = Math.cos(C.cy) * Math.cos(C.cp); let ox = e.x, oy = e.y, oz = e.z;
+    if (!C.first && C.hero) { const h = C.hero, t0 = Math.max(0, (h.x - ox) * dx + (h.y + 1.4 - oy) * dy + (h.z - oz) * dz); ox += dx * t0; oy += dy * t0; oz += dz * t0; }
+    this.cols.length = 0; this.W.nearColliders(ox + dx * R / 2, oz + dz * R / 2, R / 2 + 1.5, this.cols);
+    const t = Math.min(R, this.cast(ox, oy, oz, dx, dy, dz, R, C).t); return [ox + dx * t, oy + dy * t, oz + dz * t];
   }
 
   // ---- spari e lanci (dopo la posa: serve l'arma al suo posto). C: come sopra, più eye (in prima persona).
@@ -229,27 +311,35 @@ export class Arms {
     if (this.pump > 0 && (this.pump -= dt) <= 0) this.events.push({ t: 'pump' });
     if (A.throw) return this.throwStep(dt, C, k, A, h);
     if (!A.clip) return this.events;
-    if (this.rl > 0) { if ((this.rl -= dt) <= 0) { this.rl = 0; this.clip[k] = Math.min(A.clip, this.inv[k]); this.events.push({ t: 'loaded', k }); } return this.events; }
+    // la ricarica chiesta (se c'è da ricaricare) aspetta un attimo che si possa, es. a metà salto; mai una ricarica dopo un colpo per un R premuto prima
+    this.rq = C.reload && this.rl <= 0 && this.clip[k] < A.clip && this.inv[k] > this.clip[k] ? 0.6 : Math.max(0, this.rq - dt);
+    if (this.rl > 0) { if ((this.rl -= dt) <= 0) { this.rl = 0; this.rq = 0; this.rlEnd = this.t; this.clip[k] = Math.min(A.clip, this.inv[k]); this.events.push({ t: 'loaded', k }); } return this.events; }
     if (!C.can) return this.events;
-    if (C.reload && this.clip[k] < A.clip && this.inv[k] > this.clip[k]) { this.rl = A.reload; this.events.push({ t: 'reload', k }); return this.events; }
-    if (!C.fire || this.cd > 0 || this.aim < 0.7) return this.events;
+    if (this.rq > 0 && this.clip[k] < A.clip && this.inv[k] > this.clip[k]) { this.rl = A.reload; this.rq = 0; this.useT = this.t; this.q = 0; this.events.push({ t: 'reload', k }); return this.events; }   // ricarica a mano
+    // spara se il tasto è tenuto (alla cadenza dell'arma) o se c'è una pressione in attesa; l'arma dev'essere su e il corpo girato verso il bersaglio
+    if (!(C.fire || this.q > 0) || this.cd > 0 || this.aim < 0.7) return this.events;
+    if (!C.first && (this.lock || this.free) && Math.abs(ang(this.yaw - h.a)) > 0.45) return this.events;
     if (this.clip[k] <= 0) {
-      if (this.inv[k] > 0) { this.rl = A.reload; this.events.push({ t: 'reload', k }); }
-      else { this.cd = 0.4; this.events.push({ t: 'dry' }); this.inv[k] = 0; const was = k; this.next(-1); this.events.push({ t: 'out', k: was }); }
+      if (this.inv[k] > 0) { this.rl = A.reload; this.q = 0; this.events.push({ t: 'reload', k }); }
+      else { this.cd = 0.4; this.q = 0; this.events.push({ t: 'dry' }); this.inv[k] = 0; const was = k; this.next(-1); this.events.push({ t: 'out', k: was }); }
       return this.events;
     }
-    this.cd = A.rate; this.clip[k]--; this.inv[k]--; this.lastShot = this.t; this.kick = 1; this.q = 0;
+    // la cadenza: tenendo premuto si recupera il pezzetto di fotogramma in più (in media un colpo ogni A.rate esatti)
+    this.cd = (this.cd > -dt * 1.5 ? this.cd : 0) + A.rate; this.clip[k]--; this.inv[k]--; this.lastShot = this.t; this.kick = 1; this.q = 0; this.shots++;
     if (k === 'shotgun') this.pump = 0.32;
     // da dove parte: la canna (per il tracciante e il lampo) e il petto (per i colpi: la canna può sporgere oltre un muro)
     const M = this.mesh[k]; M.updateWorldMatrix(true, false); const mz = M.localToWorld(_v.copy(M.userData.mz)), mx = mz.x, my = mz.y, mzz = mz.z;
     const ox = C.eye ? C.eye.x : h.x, oy = C.eye ? C.eye.y : h.y + 1.4, oz = C.eye ? C.eye.z : h.z;   // in prima persona dall'occhio
     let bx, by, bz;
+    let fp = null;   // mira libera: il punto al centro della camera (il mirino)
     if (C.first) { bx = Math.sin(C.cy) * Math.cos(C.cp); by = Math.sin(C.cp); bz = Math.cos(C.cy) * Math.cos(C.cp); }
     else if (this.lock) { const P = this.lock, dx = P.x - ox, dy = this.aimY(P) - oy, dz = P.z - oz, L = Math.hypot(dx, dy, dz) || 1; bx = dx / L; by = dy / L; bz = dz / L; }
+    else if (this.free && C.cam) { fp = this.aimPoint(C, A.range + 8, C.cam); const dx = fp[0] - ox, dy = fp[1] - oy, dz = fp[2] - oz, L = Math.hypot(dx, dy, dz) || 1; bx = dx / L; by = dy / L; bz = dz / L; }
     else { const cp = Math.cos(this.pitch); bx = Math.sin(h.a) * cp; by = Math.sin(this.pitch); bz = Math.cos(h.a) * cp; }
     if (A.rocket) {   // il razzo parte dalla bocca verso il punto mirato; dietro, la vampata dello scarico
       let tx = ox + bx * A.range, ty = oy + by * A.range, tz = oz + bz * A.range;
       if (C.first) [tx, ty, tz] = this.aimPoint(C, A.range);
+      else if (fp) [tx, ty, tz] = fp;
       else if (this.lock) { tx = this.lock.x; ty = this.aimY(this.lock); tz = this.lock.z; }
       const dx = tx - mx, dy = ty - my, dz = tz - mzz, L = Math.hypot(dx, dy, dz) || 1, bk = M.localToWorld(_v.copy(M.userData.bk));
       this.events.push({ t: 'rocket', k, x: mx, y: my, z: mzz, dx: dx / L, dy: dy / L, dz: dz / L, sx: h.x, sy: h.y + 1.45, sz: h.z, bx: bk.x, by: bk.y, bz: bk.z });
@@ -275,7 +365,7 @@ export class Arms {
     return this.events;
   }
   // lancio di granate e molotov: si carica dietro la testa e a metà movimento l'oggetto parte verso il bersaglio (o 14 m avanti;
-  // in prima persona dove guardi), a parabola: arriva là dopo un tempo che cresce con la distanza
+  // in prima persona dove guardi, mirando senza bersaglio dove sta il mirino), a parabola: arriva là dopo un tempo che cresce con la distanza
   throwStep(dt, C, k, A, h) {
     if (this.th > 0) {
       const t0 = this.th; this.th += dt / THROW;
@@ -284,6 +374,7 @@ export class Arms {
         let tx, ty, tz;
         if (C.first && C.eye) [tx, ty, tz] = this.aimPoint(C, A.range);
         else if (this.lock) { const P = this.lock; tx = P.x; tz = P.z; ty = P.veh ? P.y + P.H * 0.8 : P.y + 0.15; }
+        else if (this.free && C.cam) [tx, ty, tz] = this.aimPoint(C, A.range, C.cam);
         else { tx = h.x + Math.sin(h.a) * 14; tz = h.z + Math.cos(h.a) * 14; ty = h.y; }
         let dx = tx - ox, dz = tz - oz, d = Math.hypot(dx, dz); if (d > A.range) { dx *= A.range / d; dz *= A.range / d; d = A.range; }
         const T = clamp(0.3 + d / 16, 0.35, 1.5);
@@ -293,15 +384,15 @@ export class Arms {
       if (this.th >= 1) { this.th = 0; if (!this.inv[k]) { this.next(-1); this.events.push({ t: 'out', k }); } }
       return this.events;
     }
-    if (!C.can || !C.fire || this.cd > 0 || !this.inv[k]) return this.events;
-    this.th = 1e-4; this.cd = A.rate; this.q = 0; this.events.push({ t: 'windup', k });
+    if (!C.can || !(this.q > 0) || this.cd > 0 || !this.inv[k]) return this.events;   // una pressione, un lancio (tenere premuto non ne fa partire altri)
+    this.th = 1e-4; this.cd = A.rate; this.q = 0; this.useT = this.t; this.events.push({ t: 'windup', k });
     return this.events;
   }
   // il primo ostacolo lungo il raggio (direzione unitaria) entro R: { t, kind: 'ped' | 'veh' | 'parked' | 'wall' | 'ground' | null, ref }
   cast(ox, oy, oz, dx, dy, dz, R, C) {
     let best = this.wall(ox, oy, oz, dx, dy, dz, R);
-    // persone: in piedi un cilindro, a terra due sfere lungo il corpo
-    for (const p of C.peds) {
+    // persone (la folla e i bersagli extra): in piedi un cilindro, a terra due sfere lungo il corpo
+    for (const L of [C.peds, C.extra]) if (L) for (const p of L) {
       if (p.gone || p.inCar) continue;
       if (Math.abs(p.x - ox) > R + 1 || Math.abs(p.z - oz) > R + 1) continue;
       let t;

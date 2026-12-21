@@ -4,7 +4,7 @@
 // Le vetrine senza un negozio mappato prendono tende corte, insegne di mestiere, insegne vecchie senza scritta, saracinesche.
 // Tutto è disegnato in codice: nessun logo, solo testo e simboli generici (croce verde, T).
 import * as THREE from 'three';
-import { glow } from './daynight.js?v=gt45';
+import { glow } from './daynight.js?v=gt46';
 
 // ---------------------------------------------------------------- caratteri (liberi, in fonts/)
 export const SIGN_FONTS = [
@@ -137,7 +137,8 @@ const LABEL = { armeria: 'Armeria', pharmacy: 'Farmacia', tobacco: 'Tabacchi', b
   dairy: 'Latteria', pasta: 'Pasta fresca', tattoo: 'Tattoo', tyres: 'Gommista', motorcycle: 'Moto', variety_store: 'Casalinghi', funeral_directors: 'Onoranze funebri', computer: 'Computer',
   photo: 'Foto', tailor: 'Sartoria', confectionery: 'Dolciumi', kitchen: 'Cucine', bed: 'Materassi', garden_centre: 'Vivaio', sports: 'Sport', pottery: 'Ceramiche', carpenter: 'Falegnameria',
   houseware: 'Casalinghi', doityourself: 'Fai da te', paint: 'Colori', fabric: 'Tessuti', bag: 'Pelletteria', cheese: 'Formaggi', frame: 'Cornici', key_cutter: 'Chiavi', watchmaker: 'Orologiaio',
-  sewing: 'Merceria', haberdashery: 'Merceria', car_parts: 'Ricambi', medical_supply: 'Sanitaria', pet_grooming: 'Toelettatura', copyshop: 'Copisteria', lighting: 'Lampadari', art: 'Galleria' };
+  sewing: 'Merceria', haberdashery: 'Merceria', car_parts: 'Ricambi', medical_supply: 'Sanitaria', pet_grooming: 'Toelettatura', copyshop: 'Copisteria', lighting: 'Lampadari', art: 'Galleria',
+  coffee: 'Torrefazione', tea: 'Sala da tè', boutique: 'Boutique', leather: 'Pelletteria', outdoor: 'Articoli sportivi' };   // tools/negozi.mjs legge questo elenco per i nomi dei negozi
 // mestieri per le vetrine senza negozio mappato (niente farmacie, tabacchi o banche inventate)
 const GENERIC = ['convenience', 'greengrocer', 'bakery', 'butcher', 'hardware', 'stationery', 'laundry', 'florist', 'clothes', 'shoes', 'hairdresser', 'wine', 'deli', 'books', 'tailor', 'variety_store', 'pottery', 'sewing', 'frame', 'pasta'];
 
@@ -201,8 +202,8 @@ export function planEdge(b, q, e, L, nb) {
     if (un.only) {   // solo l'insegna, sul muro com'è: alberghi, cinema, negozi sotto i portici o su muri ciechi
       if (!un.name) continue;
       const others = shops.filter(s => s !== un.sh).map(s => Math.abs(s[1] - un.t) * L);
-      // l'armeria (stanza inventata dietro una porta) ha un'insegna larga quanto il suo fronte (un.w), sopra la porta (un.top)
-      const gun = un.kind === 'armeria' && un.w > 0;
+      // insegna di una porta (armeria inventata, negozio la cui porta sta su un altro lato): larga quanto il suo fronte (un.w), sopra la porta (un.top)
+      const gun = un.w > 0;
       let slot = Math.min(L - .3, 6, ...others.map(d => Math.max(1.2, d * 1.9))); if (gun) slot = Math.min(slot, un.w);
       const up = un.signOnly && !gun && (gf === 1 || gf === 4 || gf === 3);
       const type = st.type === 'tenda' || st.type === 'targa' || st.type === 'vetro' ? 'lettere' : st.type;

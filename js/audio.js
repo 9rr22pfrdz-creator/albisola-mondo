@@ -275,6 +275,49 @@ export class CarAudio {
     const g = c.createGain(); g.gain.setValueAtTime(0.12 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.15);
     this.click(0.5 * vol, 3500);
   }
+  // portiera: 'open' scatto della serratura e guarnizione che si stacca; 'shut' colpo sordo della lamiera che sbatte e
+  // scatto della serratura; 'tap' un tocco leggero (rimbalzo, portiera accostata); big: furgoni e camion, più cupi
+  door(kind, vol = 1, big = false) {
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, k = big ? 0.75 : 1;
+    if (kind === 'open') {
+      this.click(0.8 * vol, 1700 * k); setTimeout(() => this.click(0.5 * vol, 2600 * k), 45);
+      const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(900 * k, t + 0.05); f.frequency.exponentialRampToValueAtTime(400 * k, t + 0.3); f.Q.value = 0.8;
+      const g = c.createGain(); g.gain.setValueAtTime(0.0001, t + 0.04); g.gain.exponentialRampToValueAtTime(0.08 * vol, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.35);
+      return;
+    }
+    const lvl = kind === 'tap' ? 0.25 * vol : vol;
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(95 * k, t); o.frequency.exponentialRampToValueAtTime(38 * k, t + 0.18);
+    const g = c.createGain(); g.gain.setValueAtTime(0.85 * lvl, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.3);
+    const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(2400 * k, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.15);
+    const g2 = c.createGain(); g2.gain.setValueAtTime(0.5 * lvl, t); g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); s.connect(f); f.connect(g2); g2.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.2);
+    if (kind === 'shut') setTimeout(() => this.click(0.6 * vol, 2200 * k), 25);
+  }
+  // bicicletta (gt46): ruota libera che ticchetta quando non si pedala (più fitta con la velocità), fruscio leggero della catena
+  // quando si pedala. on 0..1 volume (0: non si è in bici)
+  pedal(car, thr, on) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    if (!this.fwO) {
+      if (!on) return;
+      this.fwO = c.createOscillator(); this.fwO.type = 'square'; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600; hp.Q.value = 2.5;
+      this.fwG = c.createGain(); this.fwG.gain.value = 0; this.fwO.connect(hp); hp.connect(this.fwG); this.fwG.connect(this.master); this.fwO.start();
+      const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 3;
+      this.chG = c.createGain(); this.chG.gain.value = 0; s.connect(bp); bp.connect(this.chG); this.chG.connect(this.master); s.start();
+    }
+    const sp = Math.abs(car.u), rev = sp / (2 * Math.PI * (car.S.r || 0.34)), coast = thr < 0.05 && sp > 0.6;
+    this.fwO.frequency.setTargetAtTime(Math.max(4, rev * 30), t, 0.05);
+    this.fwG.gain.setTargetAtTime(on * (coast ? 0.022 + Math.min(0.02, sp * 0.002) : 0), t, 0.04);
+    this.chG.gain.setTargetAtTime(on * (thr > 0.05 && sp > 0.4 ? 0.012 + 0.03 * thr * Math.min(1, sp / 7) : 0), t, 0.08);
+  }
+  // campanello della bicicletta: due colpi metallici
+  bell(vol = 1) {
+    const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
+    for (const d of [0, 0.13]) for (const [f, a] of [[2650, 0.16], [4120, 0.07], [6900, 0.03]]) {
+      const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(a * vol, t + d + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.7);
+      o.connect(g); g.connect(this.master); o.start(t + d); o.stop(t + d + 0.75);
+    }
+  }
   beep(vol, pitch = 1) {
     const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime, d = 0.28 + Math.random() * 0.3;
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.02); g.gain.setValueAtTime(0.22 * vol, t + d); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.06); g.connect(this.master);
@@ -306,7 +349,8 @@ export class CarAudio {
   update(dt, car, thr, drivingSound = true) {
     const c = this.ctx; if (!c) return; const t = c.currentTime; const tc = 0.03;
     const rpm = car.rpm; const f = rpm / 60 * (car.S.cyl || 4) / 2;   // frequenza di accensione (4 cilindri; le moto ne hanno 1, 2 o 4)
-    const on = typeof drivingSound === 'number' ? drivingSound : drivingSound ? 1 : 0;   // a piedi: il motore si sente meno allontanandosi
+    let on = typeof drivingSound === 'number' ? drivingSound : drivingSound ? 1 : 0;   // a piedi: il motore si sente meno allontanandosi
+    const ped = !!car.S.pedal; this.pedal(car, thr, ped ? on : 0); if (ped) { on = 0; this.popT = 0; }   // in bici: niente motore, catena e ruota libera
     this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
     this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);
     const load = Math.max(thr, 0.15);
@@ -325,7 +369,7 @@ export class CarAudio {
     const slip = Math.max(0, Math.max(car.slipR, car.slipF) - 0.09) * Math.min(1, sp / 6) + car.wheelSpin * 0.5 + (car.hand && sp > 3 ? 0.4 : 0);
     this.tyreG.gain.setTargetAtTime(car.air ? 0 : Math.min(0.32, slip * 0.9), t, 0.05);
     this.tyreF.frequency.setTargetAtTime(1100 + Math.min(800, sp * 18), t, 0.1);
-    this.roadG.gain.setTargetAtTime(car.air ? 0 : Math.min(0.22, sp * 0.007), t, 0.1);
+    this.roadG.gain.setTargetAtTime(car.air ? 0 : Math.min(0.22, sp * 0.007) * (ped ? 0.35 : 1), t, 0.1);
     this.roadF.frequency.setTargetAtTime(160 + sp * 6, t, 0.1);
     this.windG.gain.setTargetAtTime(Math.min(0.2, sp * sp * 0.00006), t, 0.1);
   }

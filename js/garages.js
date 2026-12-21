@@ -42,10 +42,12 @@ export function findGarages(d, gs) {
 // misure delle stanze: larghezza massima, profondità da provare, porta, altezza massima della porta e del soffitto sul pavimento
 const GAR = { RW: 6.2, RDs: [8.6, 7.6], DW: 3.3, minL: 4.9, top: 3.0, ceil: 4.2, minTop: 2.1 };
 export const GUN = { RW: 5.4, RDs: [6.6, 6.0, 5.4], DW: 1.3, minL: 5.4, top: 2.45, ceil: 3.4, minTop: 2.12 };
+export const DOORH = 2.3;   // altezza delle porte a vetri dei negozi in cui si entra (js/interior.js, facciate in js/world.js)
 
 // Armerie (gt44): non ci sono sulla mappa, le sceglie tools/armerie.mjs tra le vetrine senza negozio (data/armerie.json).
 // gunSpots: per ogni lato di negozio senza attività mappata, una stanza di negozio (porta a vetri da 1,3 m) che ci sta
-// tutta lontano dai negozi veri dello stesso lato; findGunShops rifà la stessa stanza per le armerie scelte.
+// tutta lontano dai negozi veri dello stesso lato. Da gt46 dentro si entra con uno stacco (js/interior.js): della stanza
+// resta solo la porta (tools/negozi.mjs, data/negozi.json)
 export function gunSpots(d, gs) {
   const H = tileHeight(d, gs), out = [], B = d.b || [], bbs = B.map((b) => bbox(b.r)), garB = new Set(findGarages(d, gs).map((g) => g.bi));
   for (let bi = 0; bi < B.length; bi++) {
@@ -66,20 +68,6 @@ export function gunSpots(d, gs) {
   }
   return out;
 }
-// list: [{ b: id del palazzo, q: lato, f: posto lungo il lato (frazione), n: nome }] per questo riquadro
-export function findGunShops(d, gs, list) {
-  if (!list || !list.length) return [];
-  const H = tileHeight(d, gs), out = [], B = d.b || [], bbs = B.map((b) => bbox(b.r));
-  for (const it of list) {
-    const bi = B.findIndex((b) => b.id === it.b); if (bi < 0) continue;
-    const e = B[bi].ed && B[bi].ed[it.q]; const r = B[bi].r, n = r.length / 2, q = it.q;
-    const L = Math.hypot(r[((q + 1) % n) * 2] - r[q * 2], r[((q + 1) % n) * 2 + 1] - r[q * 2 + 1]);
-    const g = fitRoom(B, bbs, bi, q, H, GUN, it.f, ((e && e[3]) || []).map((s) => (+s[1] || 0.5) * L));
-    if (g) { g.kind = 'armeria'; g.name = it.n; g.sh = null; out.push(g); }
-  }
-  return out;
-}
-
 // la stanza o: dietro il lato q del palazzo bi, attorno al posto f (frazione del lato); avoid: posti dei negozi da lasciare liberi
 function fitRoom(B, bbs, bi, q, H, o, f, avoid = []) {
   const b = B[bi], r = b.r, n = r.length / 2;

@@ -403,4 +403,6 @@ export const CAR_MAT = carMaterial();   // condiviso da tutte le auto in sosta
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
 export function setCarLevel(k) { for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; }
 export function setCarEnv(env) { CAR_ENV = env; for (const m of CAR_MATS) { m.envMap = env; m.needsUpdate = true; } }
+// una vernice che non segue più il cielo di fuori (veicoli esposti negli interni): la si regola e la si libera da sé
+export function carMatOwn(m) { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); return m; }
 export { lin, cr };

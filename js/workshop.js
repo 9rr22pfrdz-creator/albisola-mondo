@@ -1,12 +1,13 @@
 // Officine (gt42): la stanza dentro il palazzo (ponte sollevatore a due colonne, banco, cassettiera, gomme, neon),
 // il meccanico che aspetta, l'inquadratura da dentro e il menu dei servizi. Dove stanno le stanze lo decide js/garages.js.
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt45';
-import { WT } from './garages.js?v=gt45';
+import { makeHero } from './foot.js?v=gt46';
+import { WT } from './garages.js?v=gt46';
 
 const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 const NEON = new THREE.MeshBasicMaterial({ color: '#f6f9ff' });
 const _c = new THREE.Color(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _n = new THREE.Vector3();
+const UCYL = new Map();   // cilindri unitari già fatti, per numero di lati e asse (Geo.cyl)
 
 // geometria a colori per vertice, in coordinate della stanza: x di traverso, y in su dal pavimento, z verso l'interno
 export class Geo {
@@ -32,9 +33,16 @@ export class Geo {
     const mx = (a[0] + b[0]) / 2, mz = (a[2] + b[2]) / 2;   // le facce di lato guardano via dal centro della barra
     for (const [p, q] of [[A, B], [B, C], [C, D], [D, A]]) { const nx = (p[0] + q[0]) / 2 - mx, nz = (p[1] + q[1]) / 2 - mz, l = Math.hypot(nx, nz) || 1; this.quad([[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]], [nx / l, 0, nz / l], hex); }
   }
-  // cilindro (gomme, fusto): asse verticale, o lungo z con side = true
-  cyl(x, y, z, r, h, hex, side = false, seg = 14) {
-    const g = new THREE.CylinderGeometry(r, r, h, seg, 1).toNonIndexed(); if (side) g.rotateX(Math.PI / 2); g.translate(x, y, z);
+  // cilindro (gomme, fusto): asse verticale, o lungo z con side = true (lungo x con side = 'x'); r2: raggio in cima (tronco di cono)
+  cyl(x, y, z, r, h, hex, side = false, seg = 14, r2 = r) {
+    if (r2 === r) {   // cilindro dritto: quello di raggio e altezza 1, fatto una volta e scalato (le normali restano quelle); molto più svelto
+      const k = seg + ':' + side; let u = UCYL.get(k);
+      if (!u) { const g = new THREE.CylinderGeometry(1, 1, 1, seg, 1).toNonIndexed(); if (side === 'x') g.rotateZ(Math.PI / 2); else if (side) g.rotateX(Math.PI / 2); u = [g.attributes.position.array.slice(), g.attributes.normal.array.slice()]; g.dispose(); UCYL.set(k, u); }
+      const [p, n] = u, sx = side === 'x' ? h : r, sy = side ? r : h, sz = side === true ? h : r; _c.set(hex);
+      for (let i = 0; i < p.length; i += 3) { this.P.push(p[i] * sx + x, p[i + 1] * sy + y, p[i + 2] * sz + z); this.N.push(n[i], n[i + 1], n[i + 2]); this.C.push(_c.r, _c.g, _c.b); }
+      return;
+    }
+    const g = new THREE.CylinderGeometry(r2, r, h, seg, 1).toNonIndexed(); if (side === 'x') g.rotateZ(Math.PI / 2); else if (side) g.rotateX(Math.PI / 2); g.translate(x, y, z);
     const p = g.attributes.position.array, n = g.attributes.normal.array; _c.set(hex);
     for (let i = 0; i < p.length; i += 3) { this.P.push(p[i], p[i + 1], p[i + 2]); this.N.push(n[i], n[i + 1], n[i + 2]); this.C.push(_c.r, _c.g, _c.b); }
     g.dispose();

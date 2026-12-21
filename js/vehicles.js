@@ -1,9 +1,9 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt45';
-import { CAR_SPEC } from './car.js?v=gt45';
-import { bikeModelGeo, bikeWheelGeo } from './bikes.js?v=gt45';
+import { carMaterial, CAR_MAT, lin, cr } from './models.js?v=gt46';
+import { CAR_SPEC } from './car.js?v=gt46';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt46';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -42,8 +42,12 @@ const TWO = {
   vintage: { k: 'vintage', L: 1.8, W: 0.33, hr: 1.16, wr: 0.22, fa: 0.3, ra: 0.36, two: true },
   maxi: { k: 'maxi', L: 2.18, W: 0.38, hr: 1.42, wr: 0.3, fa: 0.36, ra: 0.44, two: true },
   naked: { k: 'naked', L: 2.1, W: 0.38, hr: 1.12, wr: 0.32, fa: 0.36, ra: 0.36, two: true },
-  sport: { k: 'sport', L: 2.06, W: 0.34, hr: 1.1, wr: 0.31, fa: 0.34, ra: 0.33, two: true },
+  sportm: { k: 'sport', L: 2.06, W: 0.34, hr: 1.1, wr: 0.31, fa: 0.34, ra: 0.33, two: true },   // sportm: col nome 'sport' copriva la forma della Lampo (auto)
   enduro: { k: 'enduro', L: 2.2, W: 0.42, hr: 1.26, wr: 0.36, fa: 0.33, ra: 0.36, two: true },
+  // biciclette (gt46, js/bikes.js): k city, road, mtb
+  citta: { k: 'city', L: 1.8, W: 0.32, hr: 1.1, wr: 0.35, fa: 0.35, ra: 0.35, two: true, bici: true },
+  corsa: { k: 'road', L: 1.68, W: 0.23, hr: 0.98, wr: 0.34, fa: 0.34, ra: 0.34, two: true, bici: true },
+  mtb: { k: 'mtb', L: 1.86, W: 0.36, hr: 1.02, wr: 0.36, fa: 0.36, ra: 0.36, two: true, bici: true },
 };
 Object.assign(SHAPES, TWO);
 const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
@@ -80,13 +84,17 @@ export const VEHICLES = [
   { k: 'cicala', n: 'Cicala 125', d: 'vecchio scooter a marce', s: 'vintage', w: 2, tw: 1.6, m: 180, vmax: 24, acc: 3.6, gears: [2.9, 1.9, 1.35, 1.0], mu: 0.95, br: 0.7, old: 0.4, val: 2500, cyl: 1, rpm: 6500 },
   { k: 'gabbiano', n: 'Gabbiano 300', d: 'scooterone', s: 'maxi', w: 4, tw: 4.5, m: 255, vmax: 35, acc: 4.2, cvt: true, mu: 1.1, br: 0.95, val: 6500, cyl: 1, rpm: 8000, sober: true },
   { k: 'falco', n: 'Falco 700', d: 'moto naked', s: 'naked', w: 1.2, tw: 1.2, m: 270, vmax: 58, acc: 8.5, gears: [2.7, 1.95, 1.55, 1.3, 1.13, 1.0], mu: 1.25, br: 1.2, val: 9000, cyl: 2, rpm: 9500, vivid: true },
-  { k: 'saetta', n: 'Saetta R', d: 'moto sportiva', s: 'sport', w: 0.5, tw: 0.5, m: 275, vmax: 79, acc: 9.5, gears: [2.6, 1.95, 1.6, 1.36, 1.2, 1.08], mu: 1.4, br: 1.35, val: 21000, cyl: 4, rpm: 13500, vivid: true },
+  { k: 'saetta', n: 'Saetta R', d: 'moto sportiva', s: 'sportm', w: 0.5, tw: 0.5, m: 275, vmax: 79, acc: 9.5, gears: [2.6, 1.95, 1.6, 1.36, 1.2, 1.08], mu: 1.4, br: 1.35, val: 21000, cyl: 4, rpm: 13500, vivid: true },
   { k: 'stambecco', n: 'Stambecco', d: 'moto da enduro', s: 'enduro', w: 0.8, tw: 0.6, m: 230, vmax: 41, acc: 7, gears: [3.0, 2.15, 1.65, 1.32, 1.12, 1.0], mu: 1.05, br: 1.0, h: 0.6, val: 7000, cyl: 1, rpm: 9000, vivid: true },
-  // di servizio: solo nel traffico
+  // biciclette (gt46): niente motore, le gambe. watt potenza di chi pedala, fmax spinta massima (N), vmax solo indicativa
+  { k: 'bici', n: 'Bicicletta', d: 'bici da città', s: 'citta', w: 0, tw: 1.6, m: 98, bici: true, watt: 300, fmax: 260, vmax: 9, mu: 1.0, br: 0.75, val: 300, pale: true },
+  { k: 'bici_corsa', n: 'Bici da corsa', d: 'bicicletta da strada', s: 'corsa', w: 0, tw: 0.9, m: 88, bici: true, watt: 420, fmax: 300, vmax: 12.5, mu: 1.05, br: 0.85, val: 1800, vivid: true },
+  { k: 'mtb', n: 'Mountain bike', d: 'bici da montagna', s: 'mtb', w: 0, tw: 0.7, m: 96, bici: true, watt: 360, fmax: 310, vmax: 10, mu: 1.1, br: 0.95, val: 900, vivid: true },
+  // di servizio: solo nel traffico (l'ambulanza mai a caso: arriva solo quando serve, js/rescue.js)
   { k: 'taxi', n: 'Taxi', d: 'berlina da piazza', s: 'berlina', o: { sign: '#f2c23a' }, w: 0, tw: 0.8, m: 1420, tq: 0.62, mu: 1.12, br: 0.92, col: '#f4f4ef', val: 15000 },
   { k: 'volante', n: 'Volante', d: 'auto della polizia', s: 'berlina', o: { bar: true, stripe: '#1d4fa3', hr: 1.45 }, w: 0, tw: 0.35, m: 1450, tq: 1.0, mu: 1.3, br: 1.1, col: '#f4f6f8', val: 30000, siren: 1 },
   { k: 'pattuglia', n: 'Pattuglia', d: 'SUV della polizia', s: 'suv', o: { bar: true, stripe: '#1d4fa3' }, w: 0, tw: 0.2, m: 1600, tq: 0.95, mu: 1.14, br: 1.0, h: 0.62, col: '#f4f6f8', val: 32000, siren: 1 },
-  { k: 'ambulanza', n: 'Ambulanza', d: 'soccorso sanitario', s: 'furgone', o: { bar: true, stripe: '#e8641b', L: 5.3, hr: 2.3 }, w: 0, tw: 0.25, m: 2600, tq: 0.8, mu: 0.98, br: 0.95, h: 0.85, col: '#f6f6f2', val: 60000, siren: 2 },
+  { k: 'ambulanza', n: 'Ambulanza', d: 'soccorso sanitario', s: 'furgone', o: { bar: true, stripe: '#e8641b', L: 5.3, hr: 2.3 }, w: 0, tw: 0, m: 2600, tq: 0.8, mu: 0.98, br: 0.95, h: 0.85, col: '#f6f6f2', val: 60000, siren: 2 },
   { k: 'autopompa', n: 'Autopompa', d: 'camion dei pompieri', s: 'camion', o: { bar: true, stripe: '#f2f2ee', cargoCol: '#b01818', cargo: 2.9, ladder: true }, w: 0, tw: 0.12, m: 9000, tq: 2.6, mu: 0.9, br: 3.2, h: 1.1, fin: 6.2, col: '#b01818', val: 120000, siren: 3, big: true },
   { k: 'autocarro', n: 'Autocarro', d: 'camion con cassone', s: 'camion', w: 0, tw: 0.9, m: 6000, tq: 1.5, mu: 0.88, br: 2.4, h: 1.15, fin: 6.4, val: 35000, big: true, pale: true },
   { k: 'corriera', n: 'Corriera', d: 'autobus di linea', s: 'corriera', o: { stripe: '#1c7a5a' }, w: 0, tw: 0.5, m: 11000, tq: 2.4, mu: 0.86, br: 3.6, h: 1.2, fin: 6.6, col: '#eceee8', val: 90000, big: true },
@@ -113,6 +121,7 @@ export function specOf(i) {
 // prestazioni di un due ruote: dal regime massimo, dalla velocità massima e dalla ripresa voluta (acc, m/s² in prima)
 // si ricavano rapporto finale e coppia; il freno motore è in proporzione (un cinquantino non inchioda a gas chiuso)
 function bikeSpec(v) {
+  if (v.bici) return biciSpec(v);
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.5, b = wb * 0.5, r = P.wr + 0.01, red = v.rpm || 9000;
   const gears = v.cvt ? [1] : v.gears, top = gears[gears.length - 1];
   const final = (red * 0.97 * 2 * Math.PI / 60) * r / (v.vmax * top);
@@ -120,6 +129,14 @@ function bikeSpec(v) {
   return { ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.7, a, b, h: v.h || 0.55, r, gears, final, idle: v.cvt ? 1500 : 1200, redline: red, limiter: red + 300,
     brake: 3200 * (v.br || 1) * v.m / 200, hand: 1400 * v.m / 200, mu: v.mu, tq, eb: tq * 0.5, drag: 0.32 * (P.k === 'sport' ? 0.75 : P.k === 'maxi' ? 1.1 : 1), roll: 25,
     shiftTime: v.cvt ? 0.01 : 0.08, L: v.L, W: v.W, two: true, cvt: !!v.cvt, cyl: v.cyl || 1 };
+}
+// bicicletta: la spinta viene da chi pedala (js/car.js, pedal): potenza costante, spinta massima da fermi; niente freno motore,
+// aria e rotolamento da bici; un solo "rapporto" (il cambio vero è quello della pedalata, js/bicycles.js)
+function biciSpec(v) {
+  const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.45, b = wb * 0.55;
+  return { ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.7, a, b, h: 0.75, r: P.wr, gears: [1], final: 1, idle: 0, redline: 7000, limiter: 7200,
+    brake: 1500 * (v.br || 1), hand: 700, mu: v.mu, tq: 0, eb: 0, drag: P.k === 'road' ? 0.2 : P.k === 'city' ? 0.36 : 0.31, roll: P.k === 'mtb' ? 10 : 6,
+    shiftTime: 0.01, L: v.L, W: v.W, two: true, bici: true, pedal: true, watt: v.watt, fmax: v.fmax, cvt: true, cyl: 1 };
 }
 // ---- scelta del modello: per le auto in sosta (da un numero qualsiasi h) e per il traffico (casuale), secondo la rarità
 function table(key) { let s = 0; const T = []; for (const v of VEHICLES) if (v[key] > 0) { s += v[key]; T.push([s, v.i]); } T.sum = s; return T; }
@@ -380,7 +397,9 @@ export function driveModel(i, colorHex) {
       const steer = new THREE.Group(), spin = new THREE.Mesh(bikeWheelGeo(P, true), mat); spin.castShadow = true;
       steer.position.set(0, P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
     }
-    return { group, wheels, mat, u: mat.userData.u, veh: i, two: true };
+    let crank = null;   // bicicletta: le pedivelle girano a parte (js/bicycles.js)
+    if (P.bici) { const D = biciDims(P); crank = new THREE.Mesh(biciCrankGeo(P, true), mat); crank.castShadow = true; crank.position.set(0, D.yB, D.zB); group.add(crank); }
+    return { group, wheels, mat, u: mat.userData.u, veh: i, two: true, crank };
   }
   for (const [x, z, front] of [[1, F - P.fa, true], [-1, F - P.fa, true], [1, -F + P.ra, false], [-1, -F + P.ra, false]]) {
     const steer = new THREE.Group(), spin = new THREE.Mesh(wheelGeo(P, true, x), mat); spin.castShadow = true;

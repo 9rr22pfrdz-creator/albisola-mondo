@@ -3,10 +3,10 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt45';
-import { carMaterial } from './models.js?v=gt45';
-import { DN, lightMaterial } from './daynight.js?v=gt45';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt45';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt46';
+import { carMaterial } from './models.js?v=gt46';
+import { DN, lightMaterial } from './daynight.js?v=gt46';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt46';
 
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
@@ -82,6 +82,51 @@ export class Net {
     for (const A of arcs) { const seen = new Set(); for (let s = 0; s <= A.L; s += 60) { this.pos(A, s, 0, o); const k = this.cell(o.x, o.z); if (seen.has(k)) continue; seen.add(k); let g = this.grid.get(k); if (!g) this.grid.set(k, g = []); g.push(A); } }
   }
   cell(x, z) { return (Math.floor(x / 120) + 512) * 1024 + Math.floor(z / 120) + 512; }
+
+  // dove accostarsi per fermarsi accanto al punto (x, z) (quota y): il tratto e la distanza s lungo di esso, lontano da incroci
+  // e rotonde, accostati al bordo destro; vince il bordo più vicino (quindi il senso di marcia dal lato giusto).
+  // lat: di quanto il punto sta a destra della mezzeria. null se non c'è una strada entro maxD metri
+  nearestLane(x, z, y, maxD = 70) {
+    const o = this._o, seen = new Set(); let best = null, bd = 1e9;
+    for (let i = Math.floor((x - maxD) / 120); i <= Math.floor((x + maxD) / 120); i++) for (let j = Math.floor((z - maxD) / 120); j <= Math.floor((z + maxD) / 120); j++) {
+      const g = this.grid.get((i + 512) * 1024 + j + 512); if (!g) continue;
+      for (const A of g) {
+        if (seen.has(A.id) || (A.f & RB)) continue; seen.add(A.id);
+        const lo = A.c0 + 5, hi = A.L - A.c1 - 5; if (hi < lo) continue;
+        let bq = 1e18, bs = 0, lat = 0;
+        for (let k = 0; k < A.n - 1; k++) {
+          const ax = A.X[k], az = A.Z[k], dx = A.X[k + 1] - ax, dz = A.Z[k + 1] - az, l2 = dx * dx + dz * dz || 1e-6, t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
+          const px = ax + dx * t, pz = az + dz * t, q = (x - px) ** 2 + (z - pz) ** 2;
+          if (q < bq) { bq = q; bs = A.S[k] + t * (A.S[k + 1] - A.S[k]); lat = ((x - px) * -dz + (z - pz) * dx) / Math.sqrt(l2); }
+        }
+        if (bq > maxD * maxD) continue;
+        const s = clamp(bs, lo, hi); this.pos(A, s, A.hw - 0.3, o);
+        if (!A.noY && y !== undefined && Math.abs(o.y - y) > 3.5) continue;   // un ponte o una galleria sopra o sotto
+        const d = Math.hypot(o.x - x, o.z - z) + (A.rank < 5 ? 8 : 0);
+        if (d < bd) { bd = d; best = { A, s, sb: bs, lat, d }; }
+      }
+    }
+    return best;
+  }
+  // la strada verso il tratto T, all'indietro (Dijkstra sugli archi, senza inversioni a U, fino a maxD metri):
+  // len[id] metri dall'inizio dell'arco all'inizio di T, nx[id] l'arco successivo. Le strade importanti costano meno
+  toward(T, maxD = 900) {
+    const n = this.arcs.length, len = new Float32Array(n).fill(Infinity), cost = new Float64Array(n).fill(Infinity), nx = new Int32Array(n).fill(-1);   // costi in doppia precisione: il confronto con quelli nel mucchio dev'essere esatto
+    const hk = [], hv = [];   // mucchio binario (costo, arco)
+    const push = (k, v) => { let i = hk.length; hk.push(k); hv.push(v); while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+    const pop = () => { const v = hv[0], k = hk.pop(), w = hv.pop(), m = hk.length; if (m) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= m) break; if (c + 1 < m && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = w; } return v; };
+    cost[T.id] = 0; len[T.id] = 0; push(0, T.id);
+    while (hk.length) {
+      const c0 = hk[0], id = pop(); if (c0 > cost[id]) continue; const Y = this.arcs[id];
+      for (const X of this.nodes[Y.a].inn) {
+        if (X === Y.rev || X === T) continue;
+        const l = len[id] + X.L; if (l > maxD) continue;
+        const c = c0 + X.L * (X.rank >= 7 ? 1 : X.rank === 6 ? 1.15 : X.rank === 5 ? 1.5 : 2.6) + 6;
+        if (c < cost[X.id]) { cost[X.id] = c; len[X.id] = l; nx[X.id] = id; push(c, X.id); }
+      }
+    }
+    return { len, nx };
+  }
 
   mk(e, ei, fwd) {
     const [a, b, ni, rank, hw, ow, kmh, f, lanes, P, ctl] = e, n = P.length / 3;
@@ -284,20 +329,91 @@ export class Traffic {
       let busy = false; for (const q of this.cars) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 17) { busy = true; break; } if (busy) continue;
       for (const L of [this.obst, this.obst2]) for (const q of L) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 14) { busy = true; break; } if (busy) continue;
       const k = trafficVehicle(Math.random(), A.rank < 7 || A.hw < 3), V = VEHICLES[k]; if (V.big && (A.rank < 6 || A.hw < 2.7)) continue;
+      if (V.bici && A.rank >= 9) continue;   // biciclette: non sulle strade veloci
       const sh = this.shape(k); if (!sh.free.length) continue;
-      const vf = (0.88 + Math.random() * 0.2) * (V.old ? 0.92 : 1) * (V.big ? 0.9 : 1), call = !!V.siren && Math.random() < 0.3;
-      const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
-        acc: V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.6 : 2.0, vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.94 + Math.random() * 0.12, s0: 1.5 + Math.random() * 0.8, call,
-        route: [A], s, turn: null, u: 0, v: 0, x: o.x, z: o.z, y: 0, yaw: Math.atan2(o.tx, o.tz), hx: o.tx, hz: o.tz, pitch: 0,
-        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
-        who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
-        col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
-      c.y = this.world.surfaceAt(o.x, o.z, A.noY ? 1e9 : o.y + 1.2); c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
-      c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf) * 0.85;
-      this.cars.push(c); A.cars.push(c); this.tA.push(A); this.paint(c); return true;
+      this.make(k, A, s); return true;   // polizia, pompieri e ambulanze girano a sirena spenta: in servizio solo se mandati (dispatch)
     }
     return false;
   }
+  // un'auto nuova del tipo k sul tratto A, a distanza s; o.call: mezzo di soccorso in servizio (sirena, lampeggianti, precedenza)
+  make(k, A, s, o = {}) {
+    const net = this.net, V = VEHICLES[k], sh = this.shape(k); if (!sh.free.length) return null;
+    const p = net.pos(A, s, A.lane, {}), call = !!o.call;
+    {
+      const vf = (0.88 + Math.random() * 0.2) * (V.old ? 0.92 : 1) * (V.big ? 0.9 : 1);
+      const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
+        acc: V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.6 : 2.0, vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.94 + Math.random() * 0.12, s0: 1.5 + Math.random() * 0.8, call,
+        route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
+        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
+        who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
+        col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
+      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 1.2); c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
+      if (V.bici) { c.bici = true; c.vtop = 4.2 + Math.random() * 3.6; c.acc = 1.1; c.s0 = 1.3; }   // ciclisti: 15-28 km/h, partenze lente
+      c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf, c.vtop || 1e9) * 0.85;
+      this.cars.push(c); A.cars.push(c); this.tA.push(A); this.paint(c); return c;
+    }
+  }
+  // un mezzo mandato apposta (js/rescue.js) verso dest = { A, s }: nasce fuori vista sulla rete, a 120-300 m di strada
+  // (se non si trova, più vicino o più lontano), in servizio, e segue la strada più breve fino a lì; poi si ferma accostato
+  // (c.park) con i lampeggianti accesi e la sirena spenta, finché release() non lo rimette nel traffico. null: riprovare dopo
+  dispatch(k, dest) {
+    if (!this.net) return null;
+    const net = this.net, P = this.P, T = net.toward(dest.A, 700), o = this._o, w = this.world;
+    for (const relax of [0, 1, 2]) {
+      const w0 = [120, 70, 40][relax], w1 = [300, 420, 600][relax], cand = [];
+      for (const A of net.arcs) {
+        const L0 = T.len[A.id]; if (!(L0 < Infinity) || (A.f & RB)) continue;
+        const a0 = Math.max(A.c0 + 3, (A === dest.A ? 0 : L0) + dest.s - w1), a1 = Math.min(A.L - A.c1 - 3, (A === dest.A ? 0 : L0) + dest.s - w0); if (a1 < a0) continue;
+        for (let t = 0; t < 3; t++) {
+          const s = a0 + Math.random() * (a1 - a0); net.pos(A, s, A.lane, o);
+          const d = Math.hypot(o.x - P.x, o.z - P.z); if (d < [R0, 55, 40][relax] || (this.inView(o.x, o.z, 160) && (relax < 2 || d < 140))) continue;
+          if (!w.tiles.get(Math.floor((o.x - w.x0) / w.TILE) + '_' + Math.floor((o.z - w.z0) / w.TILE))) continue;
+          let busy = false; for (const q of this.cars) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 17) { busy = true; break; } if (busy) continue;
+          cand.push({ A, s, len: (A === dest.A ? 0 : L0) + dest.s - s }); break;
+        }
+      }
+      if (!cand.length) continue;
+      let b = cand[0], bs = 1e9; for (const q of cand) { const sc = Math.abs(q.len - 200) + Math.random() * 60; if (sc < bs) { bs = sc; b = q; } }
+      const R = [b.A]; for (let id = b.A === dest.A ? -1 : T.nx[b.A.id], n = 0; id >= 0 && n < 200; id = T.nx[id], n++) R.push(net.arcs[id]);
+      if (R[R.length - 1] !== dest.A) continue;
+      const c = this.make(k, b.A, b.s, { call: true }); if (!c) return null;
+      c.route = R; c.dest = dest; c.keep = true; c.len0 = b.len; c.relax = relax; return c;
+    }
+    return null;
+  }
+  // la destinazione non è più sul percorso (sorpassata, o deviati da un urto): si ricalcola da dove si è. false: irraggiungibile
+  reroute(c) {
+    const net = this.net, D = c.dest, R = c.route, base = R.slice(0, c.turn ? 2 : 1), A = base[base.length - 1];
+    if (A === D.A && (c.turn || c.s < D.s - 1)) { c.route = base; return true; }
+    const T = net.toward(D.A, 1500); let best = null, bl = Infinity;
+    for (const B of net.nodes[A.b].out) { if (B === A.rev) continue; const l = B === D.A ? 0 : T.len[B.id]; if (l < bl) { bl = l; best = B; } }
+    if (!best) return false;
+    const N = [best]; for (let id = best === D.A ? -1 : T.nx[best.id], n = 0; id >= 0 && n < 200; id = T.nx[id], n++) N.push(net.arcs[id]);
+    if (N[N.length - 1] !== D.A) return false;
+    c.route = base.concat(N); c.commit = -1; c.cm2 = -1; return true;
+  }
+  // un mezzo in servizio fermo da troppo dietro un intoppo che non si scioglie, quando nessuno guarda: lo si porta avanti
+  // lungo il suo percorso di ds metri (o qualcosa di più, se lì è occupato), mai oltre la meta. false: non si può
+  hop(c, ds) {
+    if (c.turn || c.free || c.fly || c.dead) return false;
+    const R = c.route, net = this.net, o = this._o, P = this.P;
+    for (let t = 0; t < 4; t++) {
+      let i = 0, s = c.s + ds + 5 * t, ok = true;
+      while (s > R[i].L - R[i].c1 - 2) { if (i + 1 >= R.length) { ok = false; break; } s = R[i + 1].c0 + 2 + s - (R[i].L - R[i].c1); i++; }
+      if (!ok) return false;
+      if (c.dest && R[i] === c.dest.A) s = Math.min(s, c.dest.s); if (i === 0 && s < c.s + 3) return false;
+      net.pos(R[i], s, R[i].lane, o);
+      let busy = P.active && Math.abs(P.x - o.x) + Math.abs(P.z - o.z) < 9;
+      for (const q of this.cars) if (q !== c && !q.dead && Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 9) { busy = true; break; }
+      if (busy) continue;
+      R.splice(0, i); c.s = s; c.lat = c.latV = c.ox = c.oz = c.pvx = c.pvz = 0; c.v = 0; c.idle = c.block = c.wait = 0; c.ovB = null;
+      c.commit = c.cm2 = c.stopDone = -1; c.x = o.x; c.z = o.z; c.hx = o.tx; c.hz = o.tz; c.yaw = Math.atan2(o.tx, o.tz);
+      c.y = this.world.surfaceAt(o.x, o.z, (R[0].noY ? c.y : o.y) + 1.2); c.prev = { x: c.x, z: c.z, yaw: c.yaw }; return true;
+    }
+    return false;
+  }
+  // fine del servizio: riparte a sirena e lampeggianti spenti, torna traffico qualunque (e sparisce quando nessuno guarda)
+  release(c) { c.dest = null; c.park = false; c.beacon = false; c.call = false; c.vf = 0.95; c.cf = 0.97; c.keepT = 8; c.idle = 0; c.wait = 0; c.block = 0; c.stun = 0.5; }
 
   // ---- scelta della strada all'incrocio: più volentieri dritto, sulla stessa via, sulle strade importanti
   pick(A, c) {
@@ -488,9 +604,12 @@ export class Traffic {
 
   // ---- urti come corpi rigidi (bodies.js): chi viene urtato lascia la sua corsia e scivola finché le gomme lo fermano
   // un'auto che segue la corsia diventa un corpo libero, con la velocità che aveva
-  freeze(c) {
+  // by: di chi è la colpa se poi investe qualcuno ('player' il giocatore, 'traffic' un urto fra auto del traffico); senza by,
+  // il giocatore se l'auto era in corsia (colpi, scoppi, fuoco), quella di prima se scivolava già
+  freeze(c, by) {
+    if (c.free && by === 'player') c.freeBy = 'player';
     if (c.free || c.fly || c.dead) return;
-    c.vx = c.hx * c.v + (c.pvx || 0); c.vz = c.hz * c.v + (c.pvz || 0); c.w = 0; c.free = true; c.stillT = 0; c.stall = false; c.brk = 1;
+    c.vx = c.hx * c.v + (c.pvx || 0); c.vz = c.hz * c.v + (c.pvz || 0); c.w = 0; c.free = true; c.freeBy = by || 'player'; c.stillT = 0; c.stall = false; c.brk = 1;
     c.ox = c.oz = c.pvx = c.pvz = 0; c.ovB = null; c.dodge = 0;
   }
   freeStep(c, dt) {
@@ -524,7 +643,7 @@ export class Traffic {
       if (c.dead || c.fly || Math.abs(c.y - car.y) > 1.8) continue;
       const rr = (c.L + PB.L) / 2 + 0.5; if (Math.abs(c.x - PB.x) > rr || Math.abs(c.z - PB.z) > rr) continue;
       const C = contact(PB, c, car.prev, c.prev); if (!C) continue;
-      any = true; this.freeze(c);
+      any = true; const ps = Math.hypot(PB.vx, PB.vz); this.freeze(c, ps > 2 && ps > 0.6 * Math.abs(c.v || 0) ? 'player' : 'traffic');   // chi tampona l'auto ferma del giocatore non è colpa sua
       separate(PB, c, C);
       const v0x = c.vx, v0z = c.vz, j = impulse(PB, c, C, 0.12, 0.35);
       if (j <= 0) continue;
@@ -548,7 +667,7 @@ export class Traffic {
         if (q === c || Math.abs(q.y - c.y) > 1.8) return;
         const rr = (c.L + q.L) / 2 + 0.5; if (Math.abs(c.x - q.x) > rr || Math.abs(c.z - q.z) > rr) return;
         const C = contact(c, q, c.prev, prev); if (!C) return;
-        if (isCar) this.freeze(q);
+        if (isCar) this.freeze(q, c.freeBy || 'traffic');
         if (q.vx === undefined) { q.vx = q.vz = q.w = 0; }
         if (!q.I) q.I = inertia(q.m || 1300, q.L, q.W); if (!q.m) q.m = 1300;
         separate(c, q, C); const j = impulse(c, q, C, 0.12, 0.35);
@@ -565,7 +684,7 @@ export class Traffic {
   step(c, dt) {
     const net = this.net, P = this.P, o = this._o, R = c.route;
     // in coda prima di un incrocio, se la via che volevo prendere è bloccata ne scelgo un'altra
-    if (c.idle > 4 && !c.turn && R.length > 1 && (c.rp -= dt) <= 0) { c.rp = 3; if (this.jammed(R[1])) { R.length = 1; c.commit = -1; } }
+    if (c.idle > 4 && !c.turn && R.length > 1 && !c.dest && (c.rp -= dt) <= 0) { c.rp = 3; if (this.jammed(R[1])) { R.length = 1; c.commit = -1; } }
     while (R.length < 5 && this.extend(c)) { /* allungo il percorso */ }
     const T0 = c.turn, A0 = T0 ? T0.B : R[0];
 
@@ -573,7 +692,8 @@ export class Traffic {
     let v0, stopD = 1e9, red = false, i, base, s0;
     if (T0) { v0 = Math.min(T0.v * c.cf, Math.max(T0.A.vmax, T0.B.vmax) * c.vf); i = 1; base = T0.len - c.u; s0 = R[1].c0; }
     else { v0 = Math.min(R[0].vmax * c.vf, net.capAt(R[0], c.s) * c.cf); i = 0; base = 0; s0 = c.s; }
-    const H = c.v * c.v / 4 + 18;
+    if (c.vtop) v0 = Math.min(v0, c.vtop);   // in bici non si va più forte delle gambe
+    const H = c.v * c.v / 4 + 18; if (c.dest) c.dleft = 1e9;
     for (let n = 0; n < 6; n++) {
       const A = R[i]; if (!A) break;
       if (base > 0) v0 = Math.min(v0, Math.sqrt((A.vmax * c.vf) ** 2 + 4 * base));
@@ -586,6 +706,7 @@ export class Traffic {
           else for (const w of this.crossers) if (Math.abs(w.x - o.x) < r && Math.abs(w.z - o.z) < r && Math.hypot(w.x - o.x, w.z - o.z) < r && Math.abs(w.y - c.y) < 3) { stopD = Math.min(stopD, fq - 2); break; }
         }
       }
+      if (c.dest && A === c.dest.A) { const fq = base + c.dest.s - s0; if (fq > -1.5) { stopD = Math.min(stopD, fq); c.dleft = fq; } }   // mandato qui: ci si ferma
       const B = R[i + 1], Dl = base + A.L - A.c1 - s0; if (!B || Dl > H + 10) break;
       const T = net.turn(A, B), vt = Math.min(T.v * c.cf, net.capAt(B, B.c0) * c.cf);
       v0 = Math.min(v0, Math.sqrt(vt * vt + 4 * Math.max(0, Dl - 0.5)));
@@ -599,6 +720,7 @@ export class Traffic {
 
     // --- il giocatore: contromano, clacson e sirena, urto imminente
     let pull = false, hard = false, noBrake = false;
+    if (c.dest && c.dleft < 45) { pull = !c.dest.noPull; v0 = Math.min(v0, Math.max(3.5, c.dleft * 0.45)); }   // quasi arrivato: rallenta e accosta (se lì c'è posto: js/rescue.js)
     if (P.active && P.driving) {
       const rx = P.x - c.x, rz = P.z - c.z, d2 = rx * rx + rz * rz;
       if (d2 < 5600 && Math.abs(P.y - c.y) < 3.5) {
@@ -648,10 +770,11 @@ export class Traffic {
     const gap = this._gap, vl = this._vl, who = this._who; c.who = who;
     // ostacolo fermo (un veicolo lasciato lì, il giocatore fermo, un'auto appena urtata): aspetto, suono, poi lo aggiro se c'è spazio
     const hwA = A0.hw, rightMax = Math.max(0, hwA - c.W / 2 + 0.45 - A0.lane), leftMax = Math.min(0, -(hwA - c.W / 2 - 0.1) - A0.lane);
-    const still = who !== null && gap < 8 && who.v < 0.6 && (!who.npc || who.stun > 0);
-    if (still && c.v < 0.8) c.block += dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
+    const pass = who !== null && who.bici && !c.bici && gap < 9 && c.v < who.v + 1;   // dietro a una bicicletta: la si sorpassa appena c'è posto
+    const still = (who !== null && gap < 8 && who.v < 0.6 && (!who.npc || who.stun > 0 || who.park)) || pass;
+    if (still && (c.v < 0.8 || pass)) c.block += dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
     c.ovT -= dt;
-    if (still && !who.npc && c.block > 3 && c.honk <= 0) { this.honk(c); c.honk = 6 + Math.random() * 6; }
+    if (still && !who.npc && !who.corpse && c.block > 3 && c.honk <= 0) { this.honk(c); c.honk = 6 + Math.random() * 6; }
     if (still && c.block > (who.walker ? 3.5 : 1.6) && !c.ovB && c.ovT <= 0) {
       c.ovT = 1;
       // il passaggio più vicino alla mia linea che sia libero lungo il percorso vero (curve comprese); dal lato dove l'ostacolo sporge meno
@@ -667,7 +790,7 @@ export class Traffic {
     if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > 4) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
     if (c.ovB) {
       const b = c.ovB, rel = (b.x - c.x) * c.hx + (b.z - c.z) * c.hz;
-      if (rel < -(c.L / 2 + b.L / 2 + 0.8) || rel > 45 || b.v > 2.5 || b.dead || b.fly || this.bod.indexOf(b) < 0) { c.ovB = null; c.ovLat = 0; }
+      if (rel < -(c.L / 2 + b.L / 2 + 0.8) || rel > 45 || (b.v > 2.5 && !b.bici) || b.dead || b.fly || this.bod.indexOf(b) < 0) { c.ovB = null; c.ovLat = 0; }
     } else if (A0.ml && !T0) {   // due corsie nello stesso senso: si supera a sinistra chi va piano e poi si rientra
       c.lc -= dt;
       const toEnd = A0.L - A0.c1 - c.s, nearJ = toEnd < 55 && net.nodes[A0.b].junc;   // prima di un incrocio si torna a destra
@@ -693,7 +816,7 @@ export class Traffic {
 
     // --- spostamento laterale: accostare, schivare, aggirare
     // (per accostare si usa anche il bordo; per schivare, in emergenza, si sale un poco sul marciapiede)
-    let latT = c.ovLat, room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }
+    let latT = c.ovLat || (c.bici ? Math.max(0, rightMax - 0.3) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }   // le bici tengono la destra
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
     const rate = c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.45, c.v * 0.5) : Math.max(0.1, c.v * 0.25), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
@@ -803,10 +926,14 @@ export class Traffic {
         continue;
       }
       const d0 = Math.hypot(c.x - P.x, c.z - P.z);
-      if (d0 > R_DROP) { c.dead = true; continue; }
-      if ((c.idle > 25 && d0 > 35 && !this.inView(c.x, c.z, 200)) || (c.idle > 90 && !this.inView(c.x, c.z, 90))) { c.dead = true; continue; }   // rimasta bloccata: sparisce quando nessuno guarda
+      if (c.keepT > 0 && (c.keepT -= dt) <= 0) c.keep = false;
+      if (d0 > R_DROP && !c.keep) { c.dead = true; continue; }
+      if (!c.keep && ((c.idle > 25 && d0 > 35 && !this.inView(c.x, c.z, 200)) || (c.idle > 90 && !this.inView(c.x, c.z, 90)))) { c.dead = true; continue; }   // rimasta bloccata: sparisce quando nessuno guarda
       if (c.free) { this.freeStep(c, dt); continue; }
+      if (c.park) { c.v = 0; c.brk = 0; continue; }   // fermo al lavoro (js/rescue.js)
       this.step(c, dt);
+      if (c.dest && !c.turn && c.route[0] === c.dest.A && c.v < 0.4 && (Math.abs(c.s - c.dest.s) < 3 || (c.idle > 3 && c.s > c.dest.s - 12))) { c.park = true; c.call = false; c.beacon = true; c.v = 0; c.brk = 0; }   // arrivato
+      else if (c.dest && (c.rpT = (c.rpT || 0) - dt) <= 0) { c.rpT = 1.5; const k = c.route.indexOf(c.dest.A); if (k < 0 || (k === 0 && (c.turn || c.s > c.dest.s + 3))) c.lost = !this.reroute(c); }
     }
     // urti fra veicoli: corpi rigidi
     if (P.driving) this.collidePlayer(car); else if (P.active) this._own = car; else this._own = null;
@@ -822,7 +949,7 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.fly) continue;
       const d = Math.hypot(c.x - car.x, c.z - car.z);
-      if (c.call && (!this.sirenNear || d < this.sirenNear.d)) this.sirenNear = { d, kind: VEHICLES[c.k].siren };
+      if (c.call && (!this.sirenNear || d < this.sirenNear.d)) this.sirenNear = { d, kind: VEHICLES[c.k].siren, far: !!c.dest };
       if (d > 26) continue;
       const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
       for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }
@@ -836,7 +963,8 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.two && !c.fly) {   // scooter e moto si piegano in curva; a terra se sono cadute
         let yr = c.yaw - (c.prev ? c.prev.yaw : c.yaw); yr = Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(1e-3, this.dt);
-        const want = c.fallen ? c.fallen : clamp(-Math.atan(c.v * yr / 9.81), -0.7, 0.7); c.roll = (c.roll || 0) + (want - (c.roll || 0)) * Math.min(1, this.dt * (c.fallen ? 9 : 5));
+        const want = c.fallen ? c.fallen : clamp(-Math.atan(c.v * yr / 9.81), -0.7, 0.7) + (c.foot || 0);   // foot: ciclista fermo col piede a terra
+        c.roll = (c.roll || 0) + (want - (c.roll || 0)) * Math.min(1, this.dt * (c.fallen ? 9 : 5));
         c.fy = c.fallen ? 0.12 * Math.abs(c.roll) / 1.45 : 0;
       }
       if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch, c.yaw, c.roll || 0); this._q.setFromEuler(this._e); }
@@ -844,10 +972,10 @@ export class Traffic {
       if (c.own) {   // ammaccata: ha il suo modello, l'istanza resta vuota
         const G = c.own.group; G.position.copy(this._p); G.quaternion.copy(this._q); c.wr = (c.wr || 0) + (c.fly ? 0 : c.v) / 0.33 * this.dt;
         for (const w of c.own.wheels) { w.spin.rotation.x = c.wr; if (w.front) w.steer.rotation.y = 0; }
-        const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; u.z = c.call && lit ? (this.t * 2.2) % 1 + 0.001 : 0;
+        const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; u.z = (c.call || c.beacon) && lit ? (this.t * 2.2) % 1 + 0.001 : 0;
         this._m.makeScale(0, 0, 0);
       }
-      for (const m of this.shapes[c.k].meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); m.lamp.array[c.slot] = (c.fly ? 0 : c.brk) + (c.call && !c.fly ? 2 : 0); }
+      for (const m of this.shapes[c.k].meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); m.lamp.array[c.slot] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); }
       if (night > 0.01 && !c.fly && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
     B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
@@ -863,6 +991,8 @@ export class Traffic {
     const D = driveModel(c.k, c.col); D.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(D.group); c.own = D; this.owned++; return D;
   }
   unpromote(c) { const D = c.own; if (!D) return; this.scene.remove(D.group); D.mat.dispose(); if (D.dmg) D.dmg.dispose(); c.own = null; this.owned--; }
+  // il giocatore se lo prende (rubato): il modello passa a lui così com'è (portiere, ammaccature), l'auto esce dal traffico
+  adopt(c) { const D = c.own; if (D) { c.own = null; this.owned--; } c.dead = true; return D; }
   // spinta da un'esplosione o da un urto: l'auto vola e gira
   launch(c, vx, vy, vz, spin = 2) {
     const rnd = (a) => (Math.random() * 2 - 1) * a;

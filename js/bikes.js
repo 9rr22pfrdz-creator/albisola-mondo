@@ -3,7 +3,7 @@
 // colore e attributo pm (1 vernice, 0 dettagli, 2 faro, 3 fanale), così valgono materiale, istanze, luci e danni.
 // Il pilota (casco, giubbotto, braccia sul manubrio) c'è solo nei mezzi del traffico.
 import * as THREE from 'three';
-import { lin } from './models.js?v=gt45';
+import { lin } from './models.js?v=gt46';
 
 const PAINT = '#ffffff', DARK = '#17181a', GREY = '#4a4d52', METAL = '#a9adb2', GLASS = '#2a343c', SEAT = '#151515', LAMP = '#fffbe8', TAIL = '#c01414';
 const JACKETS = ['#202327', '#3a4250', '#6b2a24', '#2f4a32', '#c9c4b8', '#1d3557'], HELMETS = ['#e8e8e4', '#151618', '#b81d1d', '#1f4fa0', '#d8b21c'];
@@ -41,6 +41,7 @@ function rod(r, a, b, seg = 6) {
 
 // una ruota centrata nell'origine, asse x
 export function bikeWheelGeo(P, hi) {
+  if (P.bici) return biciWheelGeo(P, hi);
   const L = collect(), WR = P.wr, tw = P.k === 'naked' || P.k === 'sport' ? 0.17 : P.k === 'maxi' ? 0.14 : 0.11, seg = hi ? 16 : 8;
   L.add(cyl(WR, WR, tw, seg, 0, 0, 0, 0, Math.PI / 2), '#121212');
   if (hi) {
@@ -54,6 +55,7 @@ export function bikeWheelGeo(P, hi) {
 
 // il veicolo: telaio e carrozzeria; wheels = ruote comprese (modelli fermi e traffico); rider = pilota (traffico)
 export function bikeModelGeo(P, hi, wheels = true, rider = null) {
+  if (P.bici) return biciGeo(P, hi, wheels, rider);
   const L = collect(), F = P.L / 2, zF = F - P.fa, zR = -F + P.ra, WR = P.wr, k = P.k, s = hi ? 12 : 6;
   const A = (g, hex, pm) => L.add(g, hex, pm);
   if (wheels) for (const z of [zF, zR]) L.raw(bikeWheelGeo(P, hi), z, WR);
@@ -112,6 +114,9 @@ export function bikeModelGeo(P, hi, wheels = true, rider = null) {
   return L.geo();
 }
 
+// colori del pilota cotto nei mezzi del traffico (vehTraffic usa h = i * 7 + 3, i = veicolo del catalogo): chi prende il suo
+// posto in carne e ossa (js/occupants.js) si veste uguale
+export function riderLook(i, P) { const h = i * 7 + 3; if (P && P.bici) return cyclistLook(P, h); return { jacket: JACKETS[h % JACKETS.length], helmet: HELMETS[(h >> 3) % HELMETS.length], pants: '#2b3140' }; }
 // il pilota seduto, con casco; colori scelti da un numero (sempre gli stessi per lo stesso veicolo)
 function addRider(L, P, h) {
   const k = P.k, sp = k === 'sport', scoot = k === 'scooter' || k === 'vintage' || k === 'maxi', F = P.L / 2;
@@ -132,5 +137,165 @@ function addRider(L, P, h) {
     const knee = [sx * 0.17, seatY - (scoot ? 0.02 : 0.12), seatZ + (scoot ? 0.42 : 0.36)], foot = [sx * 0.15, scoot ? 0.36 : 0.42, seatZ + (scoot ? 0.5 : 0.16)];
     L.add(rod(0.07, [sx * 0.1, hip.y - 0.04, hip.z], knee, 6), pants); L.add(rod(0.06, knee, foot, 6), pants);
     L.add(box(0.1, 0.08, 0.22, foot[0], foot[1] - 0.02, foot[2] + 0.05), '#1a1a1a');
+  }
+}
+
+// ---------------------------------------------------------------- biciclette (gt46)
+// Bici da città (telaio basso, manubrio all'indietro, parafanghi, portapacchi, cestino), da corsa (telaio sottile, manubrio
+// a corna, ruote strette) e mountain bike (gomme grosse, forcella ammortizzata, manubrio dritto). Telaio a tubi, ruote a raggi,
+// pedivelle a parte (girano con la pedalata). Le misure (biciDims) servono anche a chi pedala: anca, pedali, manopole.
+// Per tipo: movimento centrale (bb quota, cs distanza dall'asse dietro), sella (sa angolo del tubo, ls lunghezza dal movimento),
+// sterzo (ha angolo, off avanzamento della forcella, ht quota in cima, hl lunghezza), lean busto, r raggio dei tubi, tire sezione
+const BK = {
+  city: { bb: 0.28, cs: 0.45, sa: 1.22, ls: 0.62, ha: 1.2, off: 0.05, ht: 0.98, hl: 0.24, lean: 0.18, r: 0.019, tire: 0.021 },
+  road: { bb: 0.27, cs: 0.41, sa: 1.27, ls: 0.64, ha: 1.27, off: 0.045, ht: 0.9, hl: 0.15, lean: 0.7, r: 0.016, tire: 0.013 },
+  mtb: { bb: 0.31, cs: 0.43, sa: 1.27, ls: 0.62, ha: 1.19, off: 0.044, ht: 0.98, hl: 0.13, lean: 0.6, r: 0.022, tire: 0.031 },
+};
+export const CRANK = 0.17;   // lunghezza delle pedivelle
+export function biciDims(P) {
+  if (P._bd) return P._bd;
+  const T = BK[P.k] || BK.city, F = P.L / 2, zF = F - P.fa, zR = -F + P.ra, wr = P.wr;
+  const yB = T.bb, zB = zR + T.cs, sy = yB + T.ls * Math.sin(T.sa), sz = zB - T.ls * Math.cos(T.sa);
+  const hz = zF - T.off - (T.ht - wr) / Math.tan(T.ha), hb = [T.ht - T.hl * Math.sin(T.ha), hz + T.hl * Math.cos(T.ha)];
+  // manubrio: centro (attacco) e manopole
+  const bar = P.k === 'road' ? [T.ht + 0.02, hz + 0.1] : P.k === 'city' ? [T.ht + 0.06, hz + 0.03] : [T.ht + 0.01, hz + 0.07];
+  const grip = P.k === 'road' ? [0.2, bar[0] + 0.02, bar[1] + 0.05] : P.k === 'city' ? [0.27, bar[0] + 0.02, bar[1] - 0.17] : [0.3, bar[0], bar[1] - 0.01];
+  return (P._bd = { T, k: P.k, wr, zF, zR, yB, zB, saddle: [sy, sz], seatZ: sz, hy: sy + 0.095, lean: T.lean, head: [T.ht, hz], hb, bar, grip });
+}
+// gamba di chi pedala, nel piano del fianco: anca (hy, hz) e piede (py, pz) → [coscia dalla verticale (negativa: avanti), ginocchio]
+export function legIK(hy, hz, py, pz) {
+  const a = 0.44, b = 0.46, dy = py - hy, dz = pz - hz, D = Math.max(0.2, Math.min(a + b - 0.012, Math.hypot(dy, dz)));
+  const f = Math.atan2(-dz, -dy), al = Math.acos(Math.max(-1, Math.min(1, (a * a + D * D - b * b) / (2 * a * D))));
+  return [f - al, Math.PI - Math.acos(Math.max(-1, Math.min(1, (a * a + b * b - D * D) / (2 * a * b))))];
+}
+// punto del pedale (y, z) con la pedivella all'angolo q (0 in alto, π/2 avanti); il piede poggia 3 cm sopra l'asse del pedale
+export const pedalAt = (D, q) => [D.yB + CRANK * Math.cos(q) + 0.03, D.zB + CRANK * Math.sin(q)];
+
+function biciWheelGeo(P, hi) {
+  const L = collect(), D = biciDims(P), wr = P.wr, tr = D.T.tire, mtb = P.k === 'mtb';
+  L.add(new THREE.TorusGeometry(wr - tr, tr, hi ? 6 : 4, hi ? 36 : 16).rotateY(Math.PI / 2), '#1b1b1c');                      // copertone
+  if (P.k === 'city') L.add(new THREE.TorusGeometry(wr - tr * 1.25, tr * 0.55, 3, hi ? 36 : 16).rotateY(Math.PI / 2).scale(1.06, 1, 1), '#c9c2b0');   // fianco chiaro
+  const rr = wr - tr * 2 - 0.006;
+  L.add(new THREE.TorusGeometry(rr, P.k === 'road' ? 0.014 : 0.01, 4, hi ? 36 : 16).rotateY(Math.PI / 2).scale(P.k === 'road' ? 0.9 : 1, 1, 1), mtb ? '#26282b' : P.k === 'road' ? '#1e1f22' : '#b9bdc2');   // cerchio
+  L.add(cyl(0.022, 0.022, 0.1, 8, 0, 0, 0, 0, Math.PI / 2), '#8d9197');                                                         // mozzo
+  if (hi) {   // raggi: dal mozzo (le due flange) al cerchio, incrociati
+    const n = P.k === 'road' ? 18 : 24, hub = 0.026;
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, s = k % 2 ? 1 : -1, b = a + s * 0.35;
+      L.add(rod(0.0018, [s * 0.034, Math.sin(a) * hub, Math.cos(a) * hub], [0, Math.sin(b) * (rr - 0.008), Math.cos(b) * (rr - 0.008)], 3), '#c3c6cb');
+    }
+    if (mtb) L.add(cyl(0.075, 0.075, 0.006, 12, -0.05, 0, 0, 0, Math.PI / 2), '#9a9ea4');                                       // disco del freno
+  }
+  return L.geo();
+}
+// pedivelle e pedali, centrati sul movimento centrale; ruotano attorno all'asse x (rotation.x = angolo della pedivella di destra, -x)
+export function biciCrankGeo(P, hi) {
+  const L = collect(), c = P.k === 'mtb' ? '#2a2c30' : '#c6c9ce', pd = '#1a1a1b';
+  L.add(cyl(0.016, 0.016, 0.17, 8, 0, 0, 0, 0, Math.PI / 2), c);
+  L.add(box(0.014, CRANK + 0.03, 0.034, -0.085, CRANK / 2, 0), c); L.add(box(0.014, CRANK + 0.03, 0.034, 0.085, -CRANK / 2, 0), c);
+  L.add(box(0.085, 0.022, 0.07, -0.135, CRANK, 0), pd); L.add(box(0.085, 0.022, 0.07, 0.135, -CRANK, 0), pd);
+  if (hi) { L.add(cyl(0.007, 0.007, 0.05, 6, -0.1, CRANK, 0, 0, Math.PI / 2), c); L.add(cyl(0.007, 0.007, 0.05, 6, 0.1, -CRANK, 0, 0, Math.PI / 2), c); }
+  return L.geo();
+}
+const PH0 = 0.55;   // pedivelle dei modelli fermi e del traffico lontano (il ciclista cotto ha i piedi lì)
+function biciGeo(P, hi, wheels, rider) {
+  const L = collect(), D = biciDims(P), T = D.T, k = P.k, s = hi ? 10 : 5, wr = P.wr, A = (g, hex, pm = 0) => L.add(g, hex, pm);
+  const city = k === 'city', road = k === 'road', mtb = k === 'mtb', r = T.r;
+  if (wheels) for (const z of [D.zF, D.zR]) L.raw(biciWheelGeo(P, hi), z, wr);
+  const BB = [0, D.yB, D.zB], H = [0, D.head[0], D.head[1]], HB = [0, D.hb[0], D.hb[1]];
+  const along = (q) => [0, D.yB + q * (D.saddle[0] - D.yB), D.zB + q * (D.saddle[1] - D.zB)];   // lungo il tubo della sella
+  const ST = along(city ? 0.74 : road ? 0.83 : 0.7), Hs = [0, H[1] - 0.035, H[2] + 0.012], RA = (x) => [x, wr, D.zR];
+  const tube = (a, b, rr = r, c = PAINT, pm = 1) => A(rod(rr, a, b, s), c, pm);
+  // telaio
+  tube(Hs, HB, r * 1.35);                                                                               // sterzo
+  tube(HB, [0, D.yB + 0.03, D.zB + 0.03], mtb ? r * 1.35 : r * 1.15);                                  // obliquo
+  tube(BB, along(city ? 0.86 : road ? 0.86 : 0.78), r * 1.1);                                           // piantone
+  if (city) { const M = [0, D.yB + 0.2, D.zB + 0.2]; tube([0, HB[1] + 0.08, HB[2] - 0.02], M, r); tube(M, [0, D.yB + 0.05, D.zB - 0.02], r); }   // secondo tubo basso (telaio da donna)
+  else tube(Hs, ST, r);                                                                                 // orizzontale
+  for (const x of [-1, 1]) { tube([x * 0.035, D.yB, D.zB - 0.02], RA(x * 0.065), r * 0.7); tube([x * 0.028, ST[1] - 0.01, ST[2] - 0.01], RA(x * 0.065), r * 0.6); }   // foderi
+  // forcella
+  if (mtb) for (const x of [-1, 1]) { A(rod(0.019, [x * 0.055, HB[1] - 0.02, HB[2] + 0.01], [x * 0.055, wr + 0.2, D.zF - 0.035], s), METAL); A(rod(0.026, [x * 0.055, wr + 0.24, D.zF - 0.04], [x * 0.055, wr, D.zF], s), '#1d1e21'); }
+  else for (const x of [-1, 1]) tube([x * 0.03, HB[1] + 0.01, HB[2]], [x * 0.052, wr, D.zF], r * 0.8);
+  if (mtb) A(box(0.13, 0.03, 0.05, 0, HB[1] - 0.02, HB[2] + 0.01), '#1d1e21');
+  // reggisella e sella
+  A(rod(0.013, along(0.8), [0, D.saddle[0] - 0.02, D.saddle[1]], 6), road ? '#1e1f22' : METAL);
+  if (city) A(blob(0.105, 0.04, 0.14, 0, D.saddle[0] - 0.015, D.saddle[1] - 0.01, s), '#5a3a24');
+  else { A(blob(0.07, 0.025, 0.15, 0, D.saddle[0] - 0.012, D.saddle[1] + 0.02, s), '#141415'); A(blob(0.045, 0.02, 0.06, 0, D.saddle[0] - 0.01, D.saddle[1] + 0.13, 8), '#141415'); }
+  // attacco e manubrio
+  const B = D.bar, G = D.grip, by = B[0], bz = B[1];
+  A(rod(0.016, Hs, [0, by, bz], 6), road ? '#1e1f22' : '#2c2e31');
+  if (road) {   // a corna: parte dritta, leve dei freni, curva in giù e indietro (nastro nero)
+    A(rod(0.013, [-0.2, by, bz], [0.2, by, bz], 8), '#1a1a1b');
+    for (const x of [-1, 1]) {
+      const p0 = [x * 0.2, by, bz], p1 = [x * 0.2, by + 0.005, bz + 0.07], p2 = [x * 0.205, by - 0.07, bz + 0.09], p3 = [x * 0.21, by - 0.14, bz + 0.04], p4 = [x * 0.21, by - 0.13, bz - 0.03];
+      for (const [a, b] of [[p0, p1], [p1, p2], [p2, p3], [p3, p4]]) A(rod(0.013, a, b, 6), '#1a1a1b');
+      A(box(0.03, 0.05, 0.05, x * 0.2, by + 0.03, bz + 0.07), '#2a2b2e'); A(box(0.018, 0.1, 0.02, x * 0.2, by - 0.03, bz + 0.1, 0.25), '#9a9ea4');   // leva
+    }
+  } else if (city) {   // all'indietro, manopole di cuoio, campanello
+    for (const x of [-1, 1]) { const m = [x * 0.13, by + 0.01, bz + 0.03]; A(rod(0.011, [0, by, bz], m, 6), METAL); A(rod(0.011, m, [x * (G[0] - 0.05), G[1], G[2] + 0.04], 6), METAL); A(rod(0.017, [x * (G[0] - 0.06), G[1], G[2] + 0.05], [x * (G[0] + 0.04), G[1], G[2] - 0.01], 6), '#6b4a2e'); }
+    A(cyl(0.025, 0.025, 0.02, 10, 0.1, by + 0.035, bz + 0.03), METAL);
+  } else {   // dritto, manopole nere, leve
+    A(rod(0.014, [-G[0] - 0.05, by, bz], [G[0] + 0.05, by, bz], 8), '#2a2c30');
+    for (const x of [-1, 1]) { A(rod(0.02, [x * (G[0] - 0.05), by, bz], [x * (G[0] + 0.06), by, bz], 8), '#111112'); A(box(0.09, 0.01, 0.02, x * (G[0] - 0.1), by + 0.005, bz + 0.05, 0), '#3a3c40'); }
+  }
+  // trasmissione: corona, pignoni, catena (dal lato destro, -x)
+  A(cyl(0.1, 0.1, 0.008, s + 6, -0.075, D.yB, D.zB, 0, Math.PI / 2), mtb ? '#3a3c40' : '#b4b8bd');
+  A(cyl(0.045, 0.045, 0.02, 10, -0.065, wr, D.zR, 0, Math.PI / 2), '#8d9197');
+  const dz = D.zB - D.zR;
+  A(box(0.012, 0.012, dz, -0.072, (D.yB + 0.1 + wr + 0.045) / 2, (D.zB + D.zR) / 2, Math.atan2(D.yB + 0.1 - wr - 0.045, dz) * -1), '#2b2b2c');
+  A(box(0.012, 0.012, dz, -0.072, (D.yB - 0.1 + wr - 0.045) / 2, (D.zB + D.zR) / 2, Math.atan2(D.yB - 0.1 - wr + 0.045, dz) * -1), '#2b2b2c');
+  if (wheels) L.raw(biciCrankGeo(P, hi).rotateX(PH0), D.zB, D.yB);
+  // il resto per tipo
+  if (city) {
+    for (const z of [D.zF, D.zR]) A(new THREE.TorusGeometry(wr + 0.03, 0.022, 3, hi ? 18 : 8, Math.PI * 0.62).scale(1, 1, 1).rotateZ(Math.PI * 0.19).rotateY(Math.PI / 2).translate(0, wr, z), PAINT, 1);   // parafanghi
+    A(box(0.08, 0.1, 0.5, -0.07, D.yB + 0.06, (D.zB + D.zR) / 2 + 0.02), PAINT, 1);                                                 // copricatena
+    const ry = wr + 0.26; A(box(0.15, 0.012, 0.36, 0, ry, D.zR + 0.02), METAL);                                                     // portapacchi
+    for (const x of [-1, 1]) { A(rod(0.007, [x * 0.07, ry, D.zR - 0.1], [x * 0.065, wr, D.zR], 4), METAL); A(rod(0.007, [x * 0.07, ry, D.zR + 0.18], [x * 0.03, ST[1] - 0.04, ST[2] - 0.02], 4), METAL); }
+    A(box(0.06, 0.035, 0.015, 0, ry - 0.02, D.zR - 0.17), TAIL, 3);
+    // cestino di vimini davanti al manubrio, faro sotto
+    A(box(0.32, 0.2, 0.24, 0, by - 0.1, bz + 0.2), '#9a7444'); A(box(0.3, 0.02, 0.22, 0, by + 0.005, bz + 0.2), '#7a5a32');
+    A(blob(0.045, 0.04, 0.035, 0, by - 0.25, bz + 0.12, 8), LAMP, 2);
+    A(rod(0.008, [0.06, D.yB + 0.02, D.zB - 0.04], [0.16, 0.02, D.zB - 0.2], 4), METAL);                                          // cavalletto
+  } else if (road) {   // borraccia sul tubo obliquo
+    const q = 0.45, p = [0, HB[1] + (D.yB - HB[1]) * q + 0.06, HB[2] + (D.zB - HB[2]) * q - 0.01], a = Math.atan2(HB[2] - D.zB, HB[1] - D.yB);
+    A(cyl(0.034, 0.034, 0.19, 8, 0, 0, 0).rotateX(a).translate(p[0], p[1], p[2]), '#e9ebee');
+  } else {
+    A(box(0.05, 0.03, 0.015, 0, D.saddle[0] - 0.12, D.saddle[1] - 0.08), TAIL, 3);
+  }
+  if (rider) addCyclist(L, P, rider);
+  return L.geo();
+}
+// chi pedala nel traffico: colori da un numero (sempre gli stessi per lo stesso tipo di bici)
+const CY = {
+  city: { shirt: ['#e8e4da', '#3a5f8f', '#9b2f2f', '#2f5d46', '#d9a441', '#6d6f73'], pants: ['#2b3140', '#3e4a5c', '#5a4b3a', '#24262a'], helmet: null },
+  road: { shirt: ['#c62828', '#1565c0', '#f2c21b', '#2e7d32', '#f2f2f2', '#212121'], pants: ['#151515'], helmet: ['#f2f2f2', '#1d1d1f', '#c62828'] },
+  mtb: { shirt: ['#e0661a', '#37474f', '#00838f', '#5e2c86'], pants: ['#2b2b2b', '#3a3d33'], helmet: ['#303236', '#e0e0e0', '#2b6b3a'] },
+};
+function cyclistLook(P, h) {
+  const C = CY[P.k] || CY.city;
+  return { jacket: C.shirt[h % C.shirt.length], pants: C.pants[(h >> 2) % C.pants.length], helmet: C.helmet ? C.helmet[(h >> 3) % C.helmet.length] : null, hair: ['#2a1d15', '#4a3426', '#151210', '#7a6a58'][(h >> 1) % 4], skin: '#c99b7b', shoe: P.k === 'road' ? '#f0f0f0' : '#1a1a1a', bici: true };
+}
+// il ciclista cotto: stesse misure e stessa posa del ciclista vivo (js/bicycles.js) con le pedivelle ferme a PH0
+function addCyclist(L, P, h) {
+  const D = biciDims(P), C = cyclistLook(P, h), lean = D.lean, hy = D.hy, hz = D.seatZ, cl = Math.cos(lean), sl = Math.sin(lean);
+  const up = (d, x = 0) => [x, hy + d * cl, hz + d * sl];   // lungo il busto
+  L.add(box(0.34, 0.19, 0.21, 0, hy, hz).rotateX(0), C.pants);
+  L.add(box(0.4, 0.44, 0.23, 0, 0, 0).translate(0, 0.24, 0).rotateX(lean).translate(0, hy + 0.1 * cl, hz + 0.1 * sl), C.jacket);
+  const hd = up(0.6); hd[1] += 0.17; hd[2] += 0.04;
+  L.add(blob(0.11, 0.125, 0.12, hd[0], hd[1], hd[2], 10), C.skin);
+  if (C.helmet) L.add(blob(0.13, 0.09, 0.16, hd[0], hd[1] + 0.07, hd[2] - 0.01, 10), C.helmet);
+  else L.add(blob(0.118, 0.08, 0.125, hd[0], hd[1] + 0.06, hd[2] - 0.02, 10), C.hair);
+  // gambe: anca, ginocchio, piede sul pedale (destra -x a PH0, sinistra +x mezzo giro dopo)
+  for (const [sx, q] of [[-1, PH0], [1, PH0 + Math.PI]]) {
+    const [py, pz] = pedalAt(D, q), [th, kn] = legIK(hy - 0.02, hz, py, pz);
+    const hip = [sx * 0.1, hy - 0.02, hz], knee = [sx * 0.11, hip[1] - 0.44 * Math.cos(th), hz - 0.44 * Math.sin(th)], foot = [sx * 0.12, py, pz];
+    L.add(rod(0.068, hip, knee, 6), C.pants); L.add(rod(0.055, knee, foot, 6), P.k === 'city' ? C.pants : C.pants);
+    L.add(box(0.09, 0.07, 0.2, foot[0], foot[1] - 0.005, foot[2] + 0.04), C.shoe);
+  }
+  // braccia alle manopole (gomito un po' in fuori)
+  const G = D.grip;
+  for (const sx of [-1, 1]) {
+    const sh = up(0.53, sx * 0.22), gr = [sx * G[0], G[1], G[2]], el = [(sh[0] + gr[0]) / 2 + sx * 0.06, (sh[1] + gr[1]) / 2 - 0.05, (sh[2] + gr[2]) / 2 - 0.02];
+    L.add(rod(0.05, sh, el, 6), C.jacket); L.add(rod(0.042, el, gr, 6), P.k === 'road' ? C.skin : C.jacket);
   }
 }

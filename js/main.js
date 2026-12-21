@@ -1,36 +1,49 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt45';
-import { Car, polyPush as polyPushLocal } from './car.js?v=gt45';
-import { CarAudio } from './audio.js?v=gt45';
-import { playerCar, setCarLevel } from './models.js?v=gt45';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt45';
-import { Traffic } from './traffic.js?v=gt45';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt45';
-import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt45';
-import { FX } from './fx.js?v=gt45';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt45';
-import { Walker, makeHero } from './foot.js?v=gt45';
-import { Crowd } from './peds.js?v=gt45';
-import { Pickups } from './pickups.js?v=gt45';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt45';
-import { Explosives } from './explosives.js?v=gt45';
-import { loadSignFonts } from './signs.js?v=gt45';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt45';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt45';
-import { garLocal, WT as GWT } from './garages.js?v=gt45';
-import { Clerk, gunPlan, shopView } from './gunshop.js?v=gt45';
-import { MapView } from './mapview.js?v=gt45';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt45';
-import { NavFX } from './navfx.js?v=gt45';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt46';
+import { Car, polyPush as polyPushLocal } from './car.js?v=gt46';
+import { CarAudio } from './audio.js?v=gt46';
+import { playerCar, setCarLevel } from './models.js?v=gt46';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt46';
+import { Traffic } from './traffic.js?v=gt46';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt46';
+import { Dmg, Parts, HP, robust, TOUGH } from './damage.js?v=gt46';
+import { FX } from './fx.js?v=gt46';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt46';
+import { Walker, makeHero } from './foot.js?v=gt46';
+import { normLook } from './look.js?v=gt46';
+import { Crowd } from './peds.js?v=gt46';
+import { Board } from './board.js?v=gt46';
+import { Occupants, seatOf } from './occupants.js?v=gt46';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt46';
+import { Pickups } from './pickups.js?v=gt46';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt46';
+import { Explosives } from './explosives.js?v=gt46';
+import { loadSignFonts } from './signs.js?v=gt46';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt46';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt46';
+import { garLocal, WT as GWT } from './garages.js?v=gt46';
+import { Interior } from './interior.js?v=gt46';
+import { Heist } from './heist.js?v=gt46';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt46';
+import { ShopMenu } from './shopmenu.js?v=gt46';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt46';
+import { dealDesk, dealerCard } from './dealer.js?v=gt46';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt46';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt46';
+import { MapView } from './mapview.js?v=gt46';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt46';
+import { NavFX } from './navfx.js?v=gt46';
+import { Rescue } from './rescue.js?v=gt46';
 
-const V = 'gt45';
+const V = 'gt46';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
 const $ = (s) => document.querySelector(s);
 const status = (t, p) => { $('#loadmsg').textContent = t; if (p !== undefined) $('#bar em').style.width = Math.round(p * 100) + '%'; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------- impostazioni (salvate)
 const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
@@ -48,6 +61,8 @@ const ZONES = await fetch('data/zones.json?v=' + V).then(r => r.ok ? r.json() : 
 const GARS = await fetch('data/garages.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // armerie inventate (tools/armerie.mjs): dove stanno nei palazzi, nome, punto davanti alla porta per le mappe
 const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+// negozi con la porta (tools/negozi.mjs): bar, ristoranti, armerie… (categoria, nome, punto sul marciapiede); ci si entra a piedi
+const DOORS = await fetch('data/negozi.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
 { const ok = (p) => Array.isArray(p) && p.length >= 3 && p.every(Number.isFinite) && p[0] > meta.x0 + 50 && p[0] < meta.x0 + meta.ntx * meta.tile - 50 && p[1] > meta.z0 + 50 && p[1] < meta.z0 + meta.ntz * meta.tile - 50;
@@ -162,7 +177,7 @@ const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png
 const M = makeMaterials(T, atlas, atlasTint);
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, guns: GUNS });
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS });
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
 {
@@ -190,6 +205,8 @@ if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina
 const hexStr = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
 if (!Number.isFinite(G.heroC)) G.heroC = 0x0b0c0f;
 if (!Array.isArray(G.garage)) G.garage = [];
+G.look = normLook(G.look);   // aspetto dell'eroe (js/look.js): i salvataggi di prima prendono quello di sempre
+G.wardrobe = normWardrobe(G.wardrobe, G.look);   // i capi comprati nei negozi di vestiti (js/clothes.js), con quelli che si hanno addosso
 let HEROCAR = playerCar(hexStr(G.heroC), renderer); HEROCAR.color = G.heroC;
 HEROCAR.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 // una Maestrale nuova (dopo uno scoppio, o riverniciata): quella vecchia resta a chi la tiene (relitto) o va buttata
@@ -199,13 +216,13 @@ function newHeroCar(c = G.heroC) {
   return old;
 }
 // modello guidabile di un veicolo del catalogo: la Maestrale ha il suo, gli altri nascono dalla loro forma
-function vehModel(veh, color) {
+function vehModel(veh, color, D0) {   // D0: un modello già fatto (quello di un'auto rubata al traffico, con portiere e ammaccature)
   const v = VEHICLES[veh];
   if (v.hero) return { group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color: HEROCAR.color, eye: [0.6, 1.32], siren: () => {},
     lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : HEROCAR.lights.on > 0.5 ? '#c01414' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); },
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
-  const D = driveModel(veh, color);
-  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, two: !!v.two, eye: v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
+  const D = D0 || driveModel(veh, color);
+  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, two: !!v.two, crank: D.crank, eye: v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 let NOW = vehModel(VSTART.veh, VSTART.color); scene.add(NOW.group);
 if (G.veh && G.veh[2] && G.garage.some((e) => e.id === G.veh[2])) NOW.reg = G.veh[2];   // registrato a mio nome (officine)
@@ -236,6 +253,7 @@ function vehicleNearHero(maxD = 1.7) {
   for (const o of LEFT) if (!o.wreck && !(o.M.dmg && o.M.dmg.fireT >= 0)) tryIt(boxDist(hero.x, hero.z, o.x, o.z, o.yaw, o.L, o.W), o.y, { kind: 'left', o });
   const pk = world.parkedNear(hero.x, hero.z, 6); if (pk) { const v = VEHICLES[pk._v]; tryIt(boxDist(hero.x, hero.z, pk[0], pk[1], pk[2], v.L, v.W), pk._y, { kind: 'parked', c: pk }); }
   for (const c of traffic.cars) if (!c.dead && !c.fly && !c.burn && Math.abs(c.v) < 5) tryIt(boxDist(hero.x, hero.z, c.x, c.z, c.yaw, c.L, c.W), c.y, { kind: 'traffic', c });
+  const rb = RACKS.near(hero.x, hero.z, 4); if (rb) { const v = VEHICLES[rb.veh]; tryIt(boxDist(hero.x, hero.z, rb.x, rb.z, rb.yaw, v.L, v.W), rb.y, { kind: 'rack', c: rb }); }   // bici in sosta
   return best;
 }
 // ---- veicoli fermi come corpi rigidi: un'auto in sosta urtata diventa un veicolo libero (tra quelli lasciati in giro),
@@ -250,6 +268,22 @@ function looseParked(b) {
   return o;
 }
 car.onParked = looseParked;
+// una bici in sosta (js/bicycles.js) presa o urtata: diventa un veicolo vero lasciato lì (come le auto smosse)
+function looseBike(it) {
+  RACKS.take(it);
+  const M = vehModel(it.veh, it.col); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
+  const o = parkAt(M, it.x, it.y, it.z, it.yaw); o.mine = false; world.dyn.push(...o.coll); LEFT.push(o);
+  return o;
+}
+// un veicolo (il mio) che passa sulle bici in sosta le butta giù
+function bumpBikes() {
+  if (ST.mode !== 'car' || car.speed < 0.8) return;
+  for (const it of RACKS.bump(car.x, car.z, car.yaw, car.S.L, car.S.W, car.y)) {
+    const o = looseBike(it), fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), k = 0.8 + Math.random() * 0.3;
+    o.vx = (fx * car.u + fz * car.v) * k + (it.x - car.x) * 0.8; o.vz = (fz * car.u - fx * car.v) * k + (it.z - car.z) * 0.8; o.w = (Math.random() - 0.5) * 5;
+    o.fallen = Math.random() < 0.5 ? 1.42 : -1.42; placeLeft(o); audio.thud(Math.min(3, 0.8 + car.speed * 0.15));
+  }
+}
 function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o una moto caduti stanno su un fianco)
   const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw); o.y = world.surfaceAt(o.x, o.z, o.y + 1.2);
   o.M.group.position.set(o.x, o.y + 0.02 + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(0, o.yaw, o.fallen || 0, 'YXZ');
@@ -304,16 +338,19 @@ let leanNow = 0;
 const RIDE = { scooter: { seat: 0.86, lean: 0.08, arm: 0.95, el: 0.35, thigh: 1.45, knee: 1.35 }, vintage: { seat: 0.86, lean: 0.1, arm: 0.95, el: 0.35, thigh: 1.45, knee: 1.35 },
   maxi: { seat: 0.86, lean: 0.02, arm: 1.0, el: 0.3, thigh: 1.5, knee: 1.25 }, naked: { seat: 0.93, lean: 0.3, arm: 0.9, el: 0.4, thigh: 1.0, knee: 1.75 },
   sport: { seat: 0.93, lean: 0.75, arm: 1.25, el: 0.2, thigh: 1.05, knee: 2.0 }, enduro: { seat: 0.99, lean: 0.25, arm: 0.85, el: 0.45, thigh: 0.95, knee: 1.6 } };
+for (const k of ['bici', 'bici_corsa', 'mtb']) { const P = VEHICLES[VEH[k]].P; RIDE[P.k] = biciRide(P); }   // biciclette (js/bicycles.js)
 const _rp = new THREE.Vector3();
 function poseRider(dt) {
   const v = VEHICLES[NOW.veh], on = ST.mode === 'car' && !!v.two;
+  if (!on || !v.bici) PEDAL.off();
   if (!on) { if (hero.ride) { hero.ride = null; HM.helmet(false); } return; }
-  if (!hero.ride) { hero.ride = RIDE[v.P.k]; HM.helmet(true); }
+  if (!hero.ride) { hero.ride = RIDE[v.P.k]; HM.helmet(!v.bici); }
+  if (v.bici) { PEDAL.ride(dt, car, inp, v); if (NOW.crank) NOW.crank.rotation.x = PEDAL.st.ph; }   // pedalata: gambe e pedivelle con la velocità e la salita
   HERO.visible = ST.cam !== 2;
   hero.speed = 0; HM.pose(hero, dt);
   // il personaggio sta sulla sella e si piega con il mezzo
   const G = NOW.group; G.updateMatrixWorld(true);
-  HERO.position.copy(_rp.set(0, 0, v.P.k === 'scooter' || v.P.k === 'vintage' || v.P.k === 'maxi' ? -0.28 : -0.25).applyMatrix4(G.matrixWorld)); HERO.quaternion.copy(G.quaternion);
+  HERO.position.copy(_rp.set(0, 0, seatOf(NOW.veh).z).applyMatrix4(G.matrixWorld)); HERO.quaternion.copy(G.quaternion);
 }
 // caduta: chi guida vola avanti e finisce a terra, il mezzo scivola su un fianco e resta lì (ci si risale)
 function fallOff(k) {
@@ -326,9 +363,9 @@ function fallOff(k) {
   flash('Sei caduto!'); audio.smash(8, 0.05);
 }
 // uno scooter o una moto del traffico urtati: cadono, chi guida si rialza e scappa
-function bikeDown(c) {
+function bikeDown(c, hit) {   // hit: colpito (js/occupants.js, contratto C2): { dmg, nx, nz, how, push }
   traffic.freeze(c); c.stall = true; c.fallen = Math.random() < 0.5 ? 1.42 : -1.42; traffic.promote(c, true);
-  if (!c.fled) { c.fled = true; flee(c); const f = FLEE[FLEE.length - 1]; f.w.stun = 1.6; }
+  if (!c.fled && !OCC.fall(c, hit)) { c.fled = true; flee(c); const f = FLEE[FLEE.length - 1]; if (f) f.w.stun = 1.6; }   // il pilota vero cade (o, senza folla, la vecchia figura)
 }
 // ---------------- danni, fumo, fuoco, esplosioni
 const FX3 = new FX(scene), PARTS = new Parts(scene, world);
@@ -486,6 +523,7 @@ function knockDown(dx, dz, k) {
 // chi guidava un'auto presa nel traffico scende dal suo lato e scappa di corsa
 const FLEE = [], SHIRTS = ['#b5482f', '#3f7a4a', '#d9d4c7', '#7a4a8a', '#c9a227', '#2b2f38', '#b56a8a'], HAIRS = ['#1d1612', '#5a3a22', '#8a6a3a', '#c9c2b8', '#2a2a2e'];
 function flee(c) {
+  if (OCC.flee(c, (q) => { const M = q.dead ? null : traffic.promote(q); if (M) { M.group.position.set(q.x, q.y, q.z); M.group.rotation.set(0, q.yaw, 0); BOARD.ajar(M); } }) !== null) return;   // un pedone vero della folla (js/occupants.js), la portiera resta aperta
   const rnd = (a) => a[Math.floor(Math.random() * a.length)];
   const HM2 = makeHero({ shirt: rnd(SHIRTS), hair: rnd(HAIRS), pants: rnd(['#2b3140', '#3a3f4a', '#5a4a3a', '#1e2a44']) }), w = new Walker(world);
   const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = c.x + q * (c.W / 2 + 0.55), z = c.z - s * (c.W / 2 + 0.55);   // lato guida (sinistro)
@@ -505,15 +543,17 @@ function boardVehicle(t) {
   if (t.kind === 'own') { NOW.fallen = 0; return; }
   leaveBehind();
   let M, x, y, z, yaw;
-  if (t.kind === 'left') { const o = t.o; dropLeft(o, true); M = o.M; x = o.x; y = o.y; z = o.z; yaw = o.yaw; M.group.rotation.set(0, yaw, 0); }
+  if (t.kind === 'left') { const o = t.o; dropLeft(o, true); M = o.M; x = o.x; y = o.y; z = o.z; yaw = o.yaw; M.group.rotation.set(0, yaw, 0); if (t.stolen) G.st.stolen++; }
   else if (t.kind === 'parked') { const c = t.c; world.takeParked(c); M = vehModel(c._v, c[3]); scene.add(M.group); x = c[0]; y = c._y; z = c[1]; yaw = c[2]; G.st.stolen++; }
-  else { const c = t.c; M = vehModel(c.k, c.col); scene.add(M.group); x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; audio.thud(2.5);
-    if (c.dmg && c.dmg.dents.length) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
+  else { const c = t.c, D0 = traffic.adopt(c); M = vehModel(c.k, c.col, D0); if (!D0) scene.add(M.group); x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; if (!t.anim) audio.thud(2.5);
+    if (!D0 && c.dmg && c.dmg.dents.length) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
   NOW = M; car.setSpec(specOf(M.veh)); car.place(x, z, yaw); car.y = y;
 }
 // i veicoli tuoi (la Maestrale GT e quelli registrati in officina): dal menu li si fa portare sulla strada più vicina.
 // id 'mae' è la Maestrale, un numero un veicolo del garage; uno bruciato o perso torna nuovo (col suo colore)
 function recallVeh(id = 'mae') {
+  BOARD.abort();
+  INT.leave();   // da dentro un negozio: si esce e il veicolo arriva davanti
   const mae = id === 'mae', E = mae ? null : G.garage.find((e) => e.id === id); if (!mae && !E) return;
   const isIt = (M) => (mae ? !!VEHICLES[M.veh].hero : M.reg === id), name = mae ? 'La Maestrale GT' : VEHICLES[VEH[E.k]].n;
   const onFoot = ST.mode === 'foot', px = onFoot ? hero.x : car.x, pz = onFoot ? hero.z : car.z, a0 = onFoot ? hero.a : car.yaw;
@@ -670,6 +710,8 @@ function updateService(dt) {
   for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const p = garLocal(g, car.x + fx * a * v.L / 2 + rx * b * v.W / 2, car.z + fz * a * v.L / 2 + rz * b * v.W / 2); if (!p || p[1] < GWT + 0.25) return; }
   svOpen(g);
 }
+// ✕ del pannello: chiude il menu del negozio o quello dell'officina
+$('#svX').addEventListener('click', (e) => { e.preventDefault(); if (MENU.open) MENU.hide(); else if (SV.st === 'menu') svClose(); });
 function svKey(e) {
   const c = e.code; e.preventDefault(); if (e.repeat || SV.st !== 'menu') return;
   if (SV.pal >= 0) {
@@ -687,134 +729,70 @@ function svKey(e) {
   else if (c === 'Enter' || c === 'Space') svPick(SV.sel);
   else if (c === 'Escape' || c === 'Backspace') svClose();
 }
-// ---------------- armerie (gt44): si entra a piedi dalla porta a vetri; al bancone il commesso vende armi, colpi e giubbotti
-// e compra le tue armi usate. Prezzi: l'arma con la sua dotazione di colpi, poi i colpi a pacchi come quelli che si trovano in giro
-const GUNP = { bat: [30, 0], pistol: [200, 40], smg: [500, 100], shotgun: [600, 80], grenade: [250, 250], molotov: [150, 150], rocket: [2000, 600] };
-const GUNSUB = { bat: 'In legno, per chi non spara', pistol: 'Con 48 colpi', smg: 'Con 120 colpi', shotgun: 'Con 18 cartucce', grenade: 'Sei granate', molotov: 'Sei bottiglie', rocket: 'Con 4 razzi' };
-const AMMON = { pistol: 'Colpi per la pistola', smg: 'Colpi per la mitraglietta', shotgun: 'Cartucce per il fucile', grenade: 'Altre granate', molotov: 'Altre molotov', rocket: 'Razzi' };
-const CLERK = new Clerk(scene), GS = { in: null, near: null, nearT: 0, st: '', armed: true, sel: 0, page: 'buy', items: [], snap: false, snapOut: false, talkT: 0 };
-const _gsP = new THREE.Vector3(), _gsL = new THREE.Vector3(), _gg = [];
-const r5 = (v) => Math.max(5, Math.round(v / 5) * 5);
-const vestPrice = () => r5(30 + (100 - hero.armor) * 0.9);
-function sellPrice(k) {   // usato: circa un terzo del nuovo, più i colpi in più
-  const [buy, ammo] = GUNP[k], A = ARMS[k];
-  if (k === 'bat') return 10;
-  if (A.throw) return r5(ARM.inv[k] / A.give * buy * 0.4);
-  return r5(buy * 0.35 + Math.max(0, ARM.inv[k] - A.give) / A.give * ammo * 0.3);
-}
-function gsItems() {
-  if (GS.page === 'sell') {
-    const L = ORDER.filter((k) => k !== 'fist' && ARM.has(k)).map((k) => ({ id: 'sell:' + k, t: ARMS[k].n, p: sellPrice(k), plus: true, sub: k === 'bat' ? 'Usata' : ARMS[k].throw ? `Ne hai ${ARM.inv[k]}` : `Con i tuoi ${ARM.inv[k]} colpi` }));
-    if (!L.length) L.push({ id: 'none', t: 'Non hai armi da vendere', p: 0, sub: 'Le armi si comprano qui o si trovano in giro', off: true });
-    L.push({ id: 'back', t: 'Indietro', p: 0, sub: 'Torna agli acquisti' });
-    return L;
-  }
-  const L = [];
-  for (const k of ['pistol', 'smg', 'shotgun', 'bat', 'grenade', 'molotov', 'rocket']) {
-    const A = ARMS[k], [buy, ammo] = GUNP[k];
-    if (!ARM.has(k)) L.push({ id: 'buy:' + k, t: A.n, p: buy, sub: GUNSUB[k] });
-    else if (k === 'bat') L.push({ id: 'buy:bat', t: A.n, p: 0, sub: 'Ce l\'hai già', off: true });
-    else { const full = !ARM.wants(k); L.push({ id: 'ammo:' + k, t: AMMON[k], p: ammo, sub: full ? 'Ne porti già il massimo' : `+${A.give} · ne hai ${ARM.inv[k]}`, off: full }); }
-  }
-  const vf = hero.armor >= 99.5;
-  L.push({ id: 'vest', t: 'Giubbotto antiproiettile', p: vf ? 0 : vestPrice(), sub: vf ? 'Il tuo è ancora integro' : hero.armor > 0 ? `Nuovo al posto del tuo (${Math.ceil(hero.armor)})` : 'Prende i colpi al posto tuo', off: vf });
-  L.push({ id: 'sell', t: 'Vendi le tue armi', p: 0, sub: 'Il commesso le compra usate' });
-  L.push({ id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
-  return L;
-}
-function gsRender() {
-  GS.items = gsItems(); if (!GS.items[GS.sel] || GS.items[GS.sel].off) GS.sel = Math.max(0, GS.items.findIndex((it) => !it.off));
-  $('#svName').textContent = GS.in.name; $('#svMoney').textContent = fmtMoney(G.money); $('#svPal').classList.add('hide');
-  const L = $('#svList'); L.textContent = '';
-  if (GS.page === 'sell') { const h = document.createElement('small'); h.className = 'svSub'; h.textContent = 'Vendi le tue armi'; L.appendChild(h); }
-  GS.items.forEach((it, i) => {
-    const b = document.createElement('button'); b.className = 'svI' + (i === GS.sel ? ' sel' : ''); b.disabled = !!it.off;
-    const a = document.createElement('span'); a.textContent = it.t; const sm = document.createElement('small'); sm.textContent = it.sub; a.appendChild(sm);
-    const pr = document.createElement('b'); pr.textContent = it.p ? (it.plus ? '+' : '') + it.p + ' €' : ''; if (it.plus) pr.className = 'plus'; b.append(a, pr);
-    b.addEventListener('click', (e) => { e.preventDefault(); GS.sel = i; gsPick(i); }); L.appendChild(b);
-  });
-  $('#svHint').textContent = isTouch ? '' : GS.page === 'sell' ? '↑↓ scegli · Invio vendi · Esc indietro' : '↑↓ scegli · Invio compra · Esc esci';
-  const sel = L.querySelector('.sel'); if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
-}
-function gsOpen(g, at) {
-  const P = gunPlan(g), v = roomToWorld(g, clamp(at.s, -P.hw + 0.5, P.hw - 0.5), 0, P.buy, _gsP);
-  hero.place(v.x, v.z, g.a, g.fl); hero.a = g.a;   // davanti al bancone, verso il commesso
-  GS.st = 'menu'; GS.page = 'buy'; GS.sel = 0; GS.snap = true; GS.talkT = 1.4;
-  document.body.classList.add('svc'); $('#svc').classList.remove('hide'); $('#svPanel').classList.remove('hide'); $('#svFade').classList.remove('on'); gsRender();
-  help.tip('armeria2', 'Scegli cosa comprare: un\'arma nuova arriva con i suoi colpi, poi i colpi si comprano a pacchi. Il giubbotto si rinnova. Le tue armi le puoi anche vendere.', 9);
-}
-function gsClose() {
-  if (!GS.st) return; GS.st = ''; GS.armed = false; GS.page = 'buy';
-  document.body.classList.remove('svc'); $('#svc').classList.add('hide');
-  if (GS.in) hero.a = GS.in.a + Math.PI;   // si gira verso la porta
-}
-function gsPick(i) {
-  const it = GS.items[i]; if (!it || it.off || GS.st !== 'menu') return;
-  if (it.id === 'exit') { gsClose(); return; }
-  if (it.id === 'sell') { GS.page = 'sell'; GS.sel = 0; gsRender(); return; }
-  if (it.id === 'back') { GS.page = 'buy'; GS.sel = 0; gsRender(); return; }
-  const [op, k] = it.id.split(':');
-  if (op === 'sell') {
-    ARM.inv[k] = 0; if (k in ARM.clip) ARM.clip[k] = 0; if (ARM.cur === k) { ARM.cur = 'fist'; ARM.lock = null; ARM.rl = 0; }
-    addMoney(it.p, 'vendita'); audio.cash(); G.st.sold = (G.st.sold || 0) + 1;
-  } else {
-    if (G.money < it.p) { flash('Non hai abbastanza soldi (' + it.p + ' €)'); return; }
-    if (op === 'vest') { hero.armor = 100; audio.pickup('armor'); }
-    else { ARM.give(k); audio.pickup('arm'); if (op === 'buy') help.tip('armi', 'Q, la rotella o 1-8 cambiano arma; E (o il tasto sinistro) spara. Sul telefono 👊 diventa l\'arma in mano.', 9); }
-    addMoney(-it.p, op === 'ammo' ? 'colpi' : op === 'vest' ? 'giubbotto' : ARMS[k].n.toLowerCase()); G.st.bought = (G.st.bought || 0) + 1;
-  }
-  GS.talkT = 1.2; writeSave(); gsRender();
-}
-function gsKey(e) {
-  const c = e.code; e.preventDefault(); if (e.repeat || GS.st !== 'menu') return;
-  const n = GS.items.length, step = (d) => { for (let k = 1; k <= n; k++) { const i = (GS.sel + d * k + n * 4) % n; if (!GS.items[i].off) { GS.sel = i; break; } } gsRender(); };
-  if (c === 'ArrowUp' || c === 'KeyW') step(-1);
-  else if (c === 'ArrowDown' || c === 'KeyS') step(1);
-  else if (c === 'Enter' || c === 'Space') gsPick(GS.sel);
-  else if (c === 'Escape' || c === 'Backspace') { if (GS.page === 'sell') { GS.page = 'buy'; GS.sel = 0; gsRender(); } else gsClose(); }
-}
-// dentro o fuori? dentro la camera passa nell'angolo; vicino al bancone si apre il menu (di nuovo dopo essersi allontanati)
-function updateGunShop(dt) {
-  const onFoot = ST.mode === 'foot' && ST.started && !LIFE.dead;
-  if ((GS.nearT -= dt) <= 0) {
-    GS.nearT = 0.5; const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z; let bd = 60; GS.near = null;
-    for (const g of world.gunsNear(px, pz, 60, _gg)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; GS.near = g; } }
-    if (GS.near && bd < 30 && ST.started) help.tip('armeria', 'Armeria (il mirino sulla mappa): entra a piedi dalla porta a vetri e avvicinati al bancone per comprare armi, colpi e giubbotto, o per vendere le tue armi.', 10);
-  }
-  const at = onFoot ? world.gunAt(hero.x, hero.z, hero.y) : null;
-  const inside = at && at.dd > (GS.in ? GWT - 0.05 : GWT + 0.15) ? at.g : null;
-  if (inside !== GS.in) {
-    if (inside && !GS.in) GS.snap = true;
-    if (!inside && GS.in) { gsClose(); GS.snapOut = true; ST.fyaw = hero.a; }
-    GS.in = inside;
-  }
-  GS.talkT -= dt;
-  if (GS.in) CLERK.update(dt, GS.in, hero.x, hero.z, GS.talkT > 0); else CLERK.update(dt, GS.near);
-  if (!GS.in) { GS.armed = true; return; }
-  if (GS.st) return;
-  const P = gunPlan(GS.in);
-  if (at.dd < P.cz0 - 1.4) GS.armed = true;
-  if (GS.armed && at.dd > P.cz0 - 0.75 && hero.ground) gsOpen(GS.in, at);
-}
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
   if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
+  if (v.bici) { if (on && !ST.horn) audio.bell(); ST.horn = on; return; }   // bicicletta: campanello
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
+const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo per chi il giocatore uccide in strada (js/rescue.js)
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
-const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HERO);
+const HM = makeHero(); const HERO = HM.group; HERO.visible = false; scene.add(HERO); HM.setLook(G.look);
+// aspetto: wearLook lo cambia per sempre (salvato); previewLook lo prova soltanto (anteprima nei negozi), previewLook() torna a G.look;
+// HM.warmLook(aspetti) prepara in anticipo, nei momenti liberi, i pezzi che un menu appena aperto potrà mostrare
+function wearLook(L) { G.look = normLook(L); HM.setLook(G.look); writeSave(); return { ...G.look }; }
+function previewLook(L) { return HM.setLook(L || G.look); }
 const hero = new Walker(world);
 hero.hp = G.hp > 0 ? Math.min(125, G.hp) : 100; hero.armor = clamp(G.armor || 0, 0, 100); hero.atk = null; hero.guard = 0; hero.flinch = 0; hero.combo = 0;
 const PICK = new Pickups(scene, world);   // cuori davanti alle farmacie, giubbotti e armi nascosti (js/pickups.js)
 const ARM = new Arms(scene, world, HM); ARM.load(G.arms);   // mazza, pistola, mitraglietta, fucile a pompa, granate, molotov, lanciarazzi (js/weapons.js)
 const EX = new Explosives(scene, world, ARM, FX3);           // granate, molotov e razzi in volo; fuoco a terra (js/explosives.js)
 
+// ---------------- negozi in cui si entra (gt46): porta a vetri, stacco nero, stanza a sé (js/interior.js, js/rooms.js), menu al
+// bancone (js/shopmenu.js, uno per tutti; cosa si vende in js/menus.js). Mentre si è dentro, fuori è tutto fermo (frame)
+const MENU = new ShopMenu({ money: () => fmtMoney(G.money), touch: isTouch });
+const SHOPC = { get G() { return G; }, hero, ARM, audio, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), get help() { return help; }, writeSave: () => writeSave(), talk: (t) => INT.talk(t), eat: (k, n) => eatFood(k, n),
+  touch: isTouch, wear: (L) => wearLook(L), preview: (L) => previewLook(L), turn: (a) => { ST.fyaw += a; }, tipArmi: () => TIP_ARMI() };   // vestiti: tieni, prova, gira la camera; aiuto delle armi
+const INT = new Interior({ scene, camera, renderer, world, hero, HERO, doors: DOORS, icon: poiIcon,
+  menu: (d, onClose) => { const m = MENUS[d.c](SHOPC, d), own = m.onClose; m.onClose = () => { if (own) own(); onClose(); }; MENU.show(m); if (m.tip) help.tip(m.tip[0], m.tip[1], m.tip[2], { first: true, ok: () => MENU.open && INT.def === d }); },   // il suggerimento del menu vale solo con quel menu aperto
+  menuOpen: () => MENU.open, menuClose: () => MENU.hide(), eating: () => EAT.t > 0, menuView: () => (MENU.d && MENU.d.view ? MENU.d.view() : null), swap: intSwap, snap: (a) => { ST.fyaw = a; ST.lookT = 0; } });
+// concessionari (js/dealer.js): la camera sul veicolo scelto, la stanza, lo sportello che consegna e ritira i veicoli
+SHOPC.frame = (f) => INT.frame(f); SHOPC.room = () => INT.B;
+SHOPC.deal = dealDesk({ get G() { return G; }, world, scene, car, traffic, LEFT, GAR_MAX, now: () => NOW, vehModel, leaveBehind, dropLeft, audio, get help() { return help; }, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), writeSave: () => writeSave(),
+  setNow: (M, x, y, z, a) => { NOW = M; NOW.fallen = 0; car.setSpec(specOf(M.veh)); car.place(x, z, a); car.y = y; M.group.position.set(x, y + 0.02, z); M.group.rotation.set(0, a, 0); } });
+// rapine e colpi nei negozi (js/heist.js): chi lavora e i clienti sono bersagli (TGT, più sotto); la cassa si raccoglie da terra
+const HEIST = new Heist({ IN: INT, hero, cash: (v) => { addMoney(v, 'raccolti'); audio.cash(); }, flash: (t) => flash(t),
+  menuClose: () => { if (MENU.open) { INT.keep = true; MENU.hide(); } },
+  robbed: () => { G.st.shops = (G.st.shops || 0) + 1; writeSave(); const d = INT.def; help.tip('rapinaNeg', 'Hai rapinato il negozio: raccogli le banconote. Finché non esci e non ti allontani dalla porta, qui non ti serve più nessuno.', 9, { first: true, ok: () => INT.shown && INT.def === d }); } });
+const EAT = { t: 0, k: '', n: 0, it: null }, EATT = 1.6;
+let intSnap = false;
+// dentro e fuori: camera vicina o lontana, HUD ridotto, eroe girato come la stanza (o verso la strada) e camera alle sue spalle
+function intSwap(inside) {
+  if (inside && BOARD.on) { const x = hero.x, y = hero.y, z = hero.z, a = hero.a; BOARD.abort(); hero.place(x, z, a, y); }   // mai a metà di una clip per salire o scendere
+  document.body.classList.toggle('inside', inside); ST.look = 0; ST.lookT = 0; ST.fpitch = ST.fcam === 3 ? 0 : 0.22; hero.boxes.length = 0; eatEnd();
+  camera.near = inside ? 0.08 : 0.3; camera.far = inside ? 300 : QUAL.far + 2000; camera.updateProjectionMatrix();
+  ST.fyaw = hero.a;
+  // le armi dentro: colpi contro gli ingombri della stanza, scie, lampi, mirino, sangue e fumo disegnati nella scena della stanza
+  ARM.W = inside ? INT.W : world; const S = inside ? INT.scene : scene;
+  for (const o of [ARM.tr, ARM.flash, ARM.mark, FX3.smokeP.mesh, FX3.fireP.mesh, FX3.light]) S.add(o);
+  if (!inside) { const fx = Math.sin(hero.a), fz = Math.cos(hero.a); camPos.set(hero.x - fx * 3.7, hero.y + 2.1, hero.z - fz * 3.7); lookOff.set(0, 1.52, 0); camLook.set(hero.x, hero.y + 1.52, hero.z); intSnap = true; }
+}
+// mangiare o bere al bancone: si paga (la cassa), la cosa arriva in mano (k: js/rooms.js holdItem), il braccio va alla bocca e lì
+// si sente il suono e si legge «Salute +N»; la salute sale subito (mai oltre 100), così niente si perde se si esce di colpo
+function eatFood(k, n) { eatEnd(); hero.hp = Math.min(100, hero.hp + n); audio.cash(); Object.assign(EAT, { t: EATT, k, n, it: holdItem(HM.J, k) }); }
+function eatEnd() { dropItem(EAT.it); EAT.it = null; EAT.t = 0; if (EAT.n) { flash('Salute +' + Math.round(EAT.n)); EAT.n = 0; } HM.J.ra.rotation.y = 0; }
+// dove sono per il resto del gioco (mappe, zone, salvataggio, riquadri): dentro un negozio, sul marciapiede davanti alla porta
+function herePos() { const p = INT.shown && INT.pos; return p || (ST.mode === 'car' ? [car.x, car.z, car.yaw] : [hero.x, hero.z, hero.a]); }
+
+// come si usano le armi (aiuto la prima volta che se ne prende una)
+const TIP_ARMI = () => isTouch ? 'Hai un\'arma: sta nella fondina finché non la usi. ⌖ MIRA e aggancia da solo chi è davanti (un tocco la tiene accesa, un altro la spegne); il pulsante con l\'arma SPARA: un colpo a ogni tocco, tenuto premuto alla cadenza dell\'arma. Tocca l\'arma sotto la salute per cambiarla.'
+  : 'Hai un\'arma: sta nella fondina finché non la usi. Tasto destro (o Z) MIRA e aggancia da solo chi è davanti; tasto sinistro (o E) SPARA: un colpo a ogni pressione, tenuto premuto alla cadenza dell\'arma. R ricarica (a caricatore pieno rimette in strada); Q, la rotella o 1-8 cambiano arma.';
 // ---------------- salute, giubbotto, morte e pronto soccorso
 // La salute (fino a 100, 125 con le lucciole) cala con cadute, investimenti, scoppi, fuoco e botte; il giubbotto prende i colpi
 // al suo posto (non le cadute né il fuoco). A zero: rallentatore, «SEI MORTO», buio, e ci si risveglia davanti al pronto soccorso
@@ -833,6 +811,8 @@ function hurtHero(dmg, kind = 'hit') {
 }
 function die(kind) {
   if (LIFE.dead) return;
+  BOARD.abort();   // a metà di una salita o di una discesa: la clip finisce qui
+  INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
   Object.assign(LIFE, { dead: true, ph: 'down', t: 0, why: WHY[kind] || '' });
   G.st.deaths = (G.st.deaths || 0) + 1; LIFE.fee = Math.min(G.money, 100); G.money -= LIFE.fee;
@@ -906,11 +886,11 @@ function vehicleHits() {
 }
 // ---- pugni e calci: sinistro, destro, calcio (in combinazione se si tiene premuto); ci si gira verso chi è più vicino davanti
 const MEL = [{ dur: 0.32, dmg: 9, reach: 1.25, h: 0.42 }, { dur: 0.36, dmg: 12, reach: 1.25, h: 0.42 }, { dur: 0.55, dmg: 17, reach: 1.5, h: 0.42 }, { dur: 0.62, dmg: 36, reach: 1.75, h: 0.47 }];
-let clickAtk = false;
-function meleeTarget(R, cosMin) {
+let meleeQ = 0;   // un pugno chiesto mentre ne finiva un altro: parte appena si può
+function meleeTarget(R, cosMin) {   // la folla e i bersagli extra (piloti, commessi…: contratto C1)
   let best = null, bd = R; const fx = Math.sin(hero.a), fz = Math.cos(hero.a);
-  for (const p of crowd.peds) {
-    if (p.inCar || p.gone || p.mode === 'dead') continue;
+  for (const L of [ARMC.peds || crowd.peds, ARMC.extra]) for (const p of L) {
+    if (p.inCar || p.gone || p.dead || p.mode === 'dead') continue;
     const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz); if (d > bd || Math.abs(p.y - hero.y) > 1.3) continue;
     if ((dx * fx + dz * fz) / (d || 1) < cosMin) continue;
     bd = d; best = p;
@@ -924,7 +904,8 @@ function updateMelee(dt, want) {
     if (u0 < M.h && a.u >= M.h) {
       const p = meleeTarget(M.reach + 0.3, 0.45);
       if (p) {
-        const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, r = crowd.punch(p, hero, M.dmg * (0.85 + Math.random() * 0.3), a.n >= 2, dx / d, dz / d);
+        const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, dmg = M.dmg * (0.85 + Math.random() * 0.3);
+        const r = p.hit ? p.hit(dmg, dx / d, dz / d, a.n === 3 ? 'bat' : a.n === 2 ? 'kick' : 'punch', a.n === 3 ? 1 : a.n === 2 ? 0.8 : 0.3) : crowd.punch(p, hero, dmg, a.n >= 2, dx / d, dz / d);
         audio.punch(a.n === 3 ? 1.4 : 1, a.n >= 2); if (r && !r.was) audio.grunt(0.6, p.sex !== 'f');
         if (r && r.dead && !r.was) G.st.ko = (G.st.ko || 0) + 1;
       } else if (a.n === 3) batVehicle();   // la mazza ammacca anche le auto
@@ -932,37 +913,45 @@ function updateMelee(dt, want) {
     if (a.u >= 1) { hero.atk = null; hero.lastAtk = ST.t; }
   } else if (want && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05) {
     const bat = ARM.cur === 'bat', n = bat ? 3 : ST.t - (hero.lastAtk ?? -9) < 0.45 && hero.combo < 2 ? hero.combo + 1 : 0;
-    hero.combo = n; hero.atk = { n, u: 0 }; hero.guard = bat ? 0 : 1;
+    hero.combo = n; hero.atk = { n, u: 0 }; hero.guard = bat ? 0 : 1; meleeQ = 0;
     const tg = meleeTarget(2.6, 0.2); if (tg && ST.fcam !== 3) hero.a = Math.atan2(tg.x - hero.x, tg.z - hero.z);
     audio.whoosh(0.7);
   }
 }
 
 // ---------------- stato di gioco
-const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, started: false, horn: false, fcam: 0, fyaw: 0, fpitch: 0.22, look: 0, lookPrev: 0 };
+const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, started: false, horn: false, fcam: 0, fyaw: 0, fpitch: 0.22, look: 0, lookPrev: 0, aimK: 0 };
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookOff = new THREE.Vector3(0, 1, 0);
+// chi guida il traffico in carne e ossa (js/occupants.js) e le clip per salire, scendere e rubare (js/board.js)
+const OCC = new Occupants({ crowd, traffic, world, RIDE, peds: () => OPT.peds !== 'off' && ST.started, bikeDown, hero: () => (ST.mode === 'foot' ? hero : null), cam: () => camPos });
+const PEDAL = new HeroPedal(hero, HM), RACKS = new BikeRacks(scene, world);   // biciclette: pedalata del giocatore, bici in sosta
+const BOARD = new Board({ hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, traffic, ARM, LEFT, placeLeft, dmgOf, NOW: () => NOW, camK: camBlocked, helmet: (on) => HM.helmet(on), vol: (x, z) => volAt(x, z, 45),
+  frameOf: (t) => (t.kind === 'own' ? { x: car.x, y: car.y, z: car.z, yaw: car.yaw } : t.kind === 'left' ? (LEFT.includes(t.o) ? { x: t.o.x, y: t.o.y, z: t.o.z, yaw: t.o.yaw } : null) : t.c.dead ? null : { x: t.c.x, y: t.c.y, z: t.c.z, yaw: t.c.yaw }),
+  modelOf: (t) => { if (t.kind === 'own') return NOW; if (t.kind === 'left') return t.o.M; const c = t.c, M = traffic.promote(c, true); if (M && !M.group.userData.placed) { M.group.position.set(c.x, c.y, c.z); M.group.rotation.set(0, c.yaw, 0); M.group.userData.placed = true; } return M; } });
 { const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 8, car.y + 3.5, car.z - fz * 8); camLook.set(car.x, car.y + 1, car.z); }
 
 // ---------------- input
 const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false };
-const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0 };
+const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0 };
 let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
+  if (e.code === 'KeyZ') K.KeyZ = true;   // MIRA a piedi: vale anche coi menu dei negozi aperti (rapine)
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
-  if (GS.st) { gsKey(e); return; }   // al bancone dell'armeria i tasti vanno al menu
+  if (MENU.open) { MENU.key(e); return; }   // al bancone di un negozio i tasti vanno al menu
   if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
-  if (e.code === 'KeyR') resetCar();
+  if (e.code === 'KeyR') { if (ST.mode === 'foot' && !LIFE.dead && ARM.reloadable(hero)) { if (!ST.paused) reloadQ = true; } else resetCar(); }   // a piedi, se c'è da ricaricare: ricarica
   if (e.code === 'KeyF' || e.code === 'Enter') toggleFoot();
-  if (e.code === 'Space' && ST.mode === 'foot') jumpQ = true;
+  if (e.code === 'Space' && ST.mode === 'foot' && !ST.paused) jumpQ = true;
   if (e.code === 'KeyM' && ST.started && !LIFE.dead && $('#menu').classList.contains('hide')) { mapOpen(); return; }   // M: mappa grande
   if (e.code === 'KeyE' && !car.auto && ST.mode === 'car') car.shift(1);
   if (e.code === 'KeyQ' && !car.auto && ST.mode === 'car') car.shift(-1);
-  if (ST.mode === 'foot' && !LIFE.dead) { if (e.code === 'KeyQ') ARM.next(1); const dg = /^Digit([1-8])$/.exec(e.code); if (dg) ARM.select(ORDER[+dg[1] - 1]); }   // a piedi: Q o 1-8 cambiano arma
+  if (e.code === 'KeyE' && ST.mode === 'foot' && !ST.paused) fireQ = true;   // SPARA anche se il tasto si lascia prima del fotogramma (col menu aperto no)
+  if (ST.mode === 'foot' && !LIFE.dead) { if (e.code === 'KeyQ') nextArm(1); const dg = /^Digit([1-8])$/.exec(e.code); if (dg) ARM.select(ORDER[+dg[1] - 1]); }   // a piedi: Q o 1-8 cambiano arma (mirando Q cambia bersaglio)
   if (e.code === 'KeyH' && !e.repeat) hornSet(true);
   if (e.code === 'Escape') toggleMenu();
   if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -975,9 +964,21 @@ function holdBtn(el, key, val = 1) {
   el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
   el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
 }
-holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back'); holdBtn($('#bAtk'), 'atk');
-for (const ev of ['click', 'touchend']) $('#weap').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); if (ST.mode === 'foot' && !LIFE.dead) ARM.next(1); });   // tocco sull'arma: la prossima
-$('#bAtk').addEventListener('touchstart', () => { clickAtk = true; });   // un tocco veloce dà comunque un pugno
+holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back'); holdBtn($('#bAtk'), 'atk');   // 👊 o l'arma: SPARA (pugni)
+$('#bAtk').addEventListener('touchstart', () => { fireQ = true; });   // un tocco veloce dà comunque un colpo (o un pugno)
+for (const ev of ['click', 'touchend']) $('#weap').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); nextArm(1); });   // tocco sull'arma: la prossima (mirando: il prossimo bersaglio)
+// ⌖ MIRA al tocco: un tocco breve la accende e la lascia accesa (così lo stesso pollice può poi sparare), un altro la spegne;
+// tenuto premuto mira finché non lo si lascia (i tempi sono quelli dei tocchi, non di quando il gioco li legge)
+const TAIM = { on: false, t0: 0, was: false };
+{ const el = $('#bAim');
+  const on = (e) => { e.preventDefault(); e.stopPropagation(); TAIM.was = TAIM.on; TAIM.t0 = e.timeStamp; touch.aim = 1; el.classList.add('on'); };
+  const off = (e) => { e.preventDefault(); if (!touch.aim) return; touch.aim = 0; TAIM.on = e.timeStamp - TAIM.t0 < 300 ? !TAIM.was : false; el.classList.toggle('on', TAIM.on); };
+  el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
+  el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off); }
+function aimOff() { TAIM.on = false; touch.aim = 0; $('#bAim').classList.remove('on'); }
+// arma successiva; mirando con un'arma da tiro, il bersaglio successivo (dir 1 a destra, -1 a sinistra)
+let nextT = 0, reloadQ = false, fireQ = false;   // fireQ: SPARA premuto e già lasciato fra due fotogrammi (un tocco o un tasto velocissimo)
+function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aiming && ARM.gun() && ST.fcam !== 3) nextT = dir; else ARM.next(dir); }   // in prima persona non si aggancia: cambia arma
 { const h = $('#bHorn'), on = (e) => { e.preventDefault(); e.stopPropagation(); h.classList.add('on'); hornSet(true); }, off = (e) => { e.preventDefault(); h.classList.remove('on'); hornSet(false); };
   h.addEventListener('touchstart', on, { passive: false }); h.addEventListener('touchend', off); h.addEventListener('touchcancel', off); h.addEventListener('mousedown', on); h.addEventListener('mouseup', off); h.addEventListener('mouseleave', off); }
 { const j = $('#bJump'); const go = (e) => { e.preventDefault(); e.stopPropagation(); touch.jump = 1; }; j.addEventListener('touchstart', go, { passive: false }); j.addEventListener('mousedown', go); }
@@ -1045,7 +1046,7 @@ function repRender() {
 }
 let repPos = null;
 function repOpen() {
-  const x = ST.mode === 'car' ? car.x : hero.x, z = ST.mode === 'car' ? car.z : hero.z;
+  const [x, z] = herePos();
   const r = world.nearestRoad(x, z, 40, true); const [lat, lng] = repLL(x, z);
   repPos = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '' };
   $('#rWhere').textContent = `${repPos.via || 'Punto'} · ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -1064,17 +1065,34 @@ repRender();
 tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
 // trascinamento per guardarsi intorno (zona libera dello schermo) + joystick a piedi
 const drag = { id: null, x: 0, y: 0, x0: 0, y0: 0, t0: 0 };
-renderer.domElement.addEventListener('pointerdown', (e) => { drag.id = e.pointerId; drag.x = drag.x0 = e.clientX; drag.y = drag.y0 = e.clientY; drag.t0 = performance.now(); drag.mouse = e.pointerType === 'mouse' && e.button === 0; renderer.domElement.setPointerCapture(e.pointerId); });
-renderer.domElement.addEventListener('wheel', (e) => { if (ST.mode === 'foot' && Math.abs(e.deltaY) > 2) ARM.next(e.deltaY > 0 ? 1 : -1); }, { passive: true });   // a piedi la rotella cambia arma
+// mouse a piedi: tasto destro MIRA, sinistro SPARA (alla pressione; tenuto, alla cadenza dell'arma). Trascinare col sinistro gira
+// ancora la visuale senza colpi: il primo colpo aspetta il rilascio o 180 ms fermi (subito se si sta mirando o in prima persona);
+// senza mirare, se dopo si trascina il fuoco smette (si sta guardando in giro); mirando o in prima persona trascinando si continua
+// a sparare (si insegue il bersaglio). I tasti si leggono da e.buttons (premuti insieme non danno un nuovo pointerdown)
+const MS = { l: false, r: false, st: '', t0: 0, x0: 0, y0: 0, q: false };
+function mouseBtns(e) {
+  if (e.pointerType !== 'mouse') return;
+  const foot = ST.mode === 'foot', l = !!(e.buttons & 1) && foot, r = !!(e.buttons & 2) && foot;
+  if (l && !MS.l) { MS.t0 = e.timeStamp; MS.x0 = e.clientX; MS.y0 = e.clientY; MS.st = ST.fcam === 3 || r ? 'fire' : 'wait'; if (MS.st === 'fire') MS.q = true; }
+  if (!l && MS.l) { if (MS.st === 'wait') MS.q = true; MS.st = ''; }   // un clic: un colpo
+  if (l && MS.st === 'wait' && Math.hypot(e.clientX - MS.x0, e.clientY - MS.y0) > 5) MS.st = 'drag';   // trascina: guarda e basta
+  else if (l && MS.st === 'fire' && !r && ST.fcam !== 3 && Math.hypot(e.clientX - MS.x0, e.clientY - MS.y0) > 8) MS.st = 'drag';   // senza mirare: smette e guarda
+  MS.l = l; MS.r = r;
+}
+function mouseIdle() { MS.l = MS.r = false; MS.st = ''; MS.q = false; }
+addEventListener('blur', mouseIdle);
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());   // il tasto destro mira, niente menu
+renderer.domElement.addEventListener('pointerdown', (e) => { mouseBtns(e); drag.id = e.pointerId; drag.x = drag.x0 = e.clientX; drag.y = drag.y0 = e.clientY; drag.t0 = performance.now(); drag.mouse = e.pointerType === 'mouse' && e.button === 0; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('wheel', (e) => { if (ST.mode === 'foot' && Math.abs(e.deltaY) > 2) nextArm(e.deltaY > 0 ? 1 : -1); }, { passive: true });   // a piedi la rotella cambia arma (mirando: bersaglio)
 renderer.domElement.addEventListener('pointermove', (e) => {
+  mouseBtns(e);
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
   ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
 const endDrag = (e) => {
+  if (e.type === 'pointercancel' && e.pointerType === 'mouse') mouseIdle(); else mouseBtns(e);
   if (drag.id !== e.pointerId) return; drag.id = null;
-  // col mouse, a piedi: un clic senza trascinare è un pugno
-  if (e.type === 'pointerup' && e.pointerType === 'mouse' && e.button === 0 && ST.mode === 'foot' && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6 && performance.now() - drag.t0 < 350) clickAtk = true;
 };
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 {
@@ -1107,7 +1125,7 @@ function readPad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of pads) { if (!p) continue;
     const b = (i) => p.buttons[i] ? p.buttons[i].value : 0;
     const ax = (i) => Math.abs(p.axes[i] || 0) > 0.12 ? p.axes[i] : 0;
-    return { thr: b(7), brk: b(6), steer: Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0, hand: b(0) > 0.5 ? 1 : 0, up: b(5) > 0.5, dn: b(4) > 0.5, rb: b(5) > 0.5, cam: b(3) > 0.5, lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), a: b(0) > 0.5, x: b(2) > 0.5, y: b(3) > 0.5, back: b(1) > 0.5 }; }
+    return { thr: b(7), brk: b(6), steer: Math.abs(p.axes[0]) > 0.08 ? p.axes[0] : 0, hand: b(0) > 0.5 ? 1 : 0, up: b(5) > 0.5, dn: b(4) > 0.5, rb: b(5) > 0.5, cam: b(3) > 0.5, lx: ax(0), ly: ax(1), rx: ax(2), ry: ax(3), a: b(0) > 0.5, x: b(2) > 0.5, y: b(3) > 0.5, back: b(1) > 0.5, dl: b(14) > 0.5, dr: b(15) > 0.5 }; }
   return null;
 }
 let padPrev = {};
@@ -1138,6 +1156,8 @@ function cycleCam() {
 }
 function resetCar() {
   if (LIFE.dead) return;
+  BOARD.abort();
+  INT.leave();
   if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a); flash('Rimesso in strada'); } return; }
   const r = world.nearestRoad(car.x, car.z, 400);
   if (r) {
@@ -1149,6 +1169,8 @@ function resetCar() {
 }
 function teleport(p) {
   if (LIFE.dead) { toggleMenu(false); return; }
+  BOARD.abort();
+  INT.leave();
   car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   $('#bFoot').textContent = '🚶';
   const fx = Math.sin(p.a), fz = Math.cos(p.a); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
@@ -1159,6 +1181,7 @@ const carBox = () => { const v = VEHICLES[NOW.veh]; return { x: car.x, z: car.z,
 function vehBoxes(bx) {
   bx.length = 0; bx.push(carBox());
   for (const o of LEFT) if (Math.abs(o.x - hero.x) < 16 && Math.abs(o.z - hero.z) < 16) bx.push(o);
+  RACKS.boxes(hero.x, hero.z, 16, bx);
   for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.x - hero.x) < 16 && Math.abs(c.z - hero.z) < 16) bx.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W, vx: (c.free ? c.vx : c.hx * c.v) || 0, vz: (c.free ? c.vz : c.hz * c.v) || 0 });
   return bx;
 }
@@ -1174,7 +1197,8 @@ function exitSpot() {
   return [car.x + rx * -sd, car.z + rz * -sd];
 }
 function toggleFoot() {
-  if (LIFE.dead) return;
+  if (LIFE.dead || BOARD.on) return;
+  if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
     if (car.speed > 3) { flash('Rallenta per scendere'); return; }
     const [x, z] = exitSpot();
@@ -1182,14 +1206,21 @@ function toggleFoot() {
     ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
     HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); car.u = car.v = car.r = 0;
     $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
+    BOARD.exit(x, z);   // apre la portiera, scende, la richiude (js/board.js); davanti o dietro al veicolo si scende come prima
   } else {
-    const t = vehicleNearHero();
+    let t = vehicleNearHero();
     if (!t) { flash('Avvicinati a un veicolo per salire'); return; }
-    boardVehicle(t);
-    ST.mode = 'car'; $('#bFoot').classList.remove('can'); HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
-    const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
-    $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi'; { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
+    if (t.kind === 'parked') { const o = looseParked({ item: t.c }); if (o) t = { kind: 'left', o, stolen: true }; }   // in sosta: prende il suo modello (portiere)
+    if (t.kind === 'rack') t = { kind: 'left', o: looseBike(t.c), stolen: true };   // bici in sosta
+    ARM.idle(); if (TAIM.on) aimOff();   // l'arma va nella fondina
+    BOARD.enter(t, carNow);   // va alla portiera, la apre (tira giù chi guida), sale e chiude; poi carNow
   }
+}
+function carNow(t) {
+  boardVehicle(t);
+  ST.mode = 'car'; $('#bFoot').classList.remove('can'); HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
+  $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi'; { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
 }
 let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
 function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; if (show) { fillStats(); writeSave(); if (!$('#garList').classList.contains('hide')) garFill(); } }
@@ -1242,9 +1273,32 @@ function mapZoom(f, mx, my) {
   const wx = MAP.x + (mx - W / 2) / MAP.s, wz = MAP.z + (my - H / 2) / MAP.s;
   MAP.s = clamp(MAP.s * f, 0.05, 4); MAP.x = wx - (mx - W / 2) / MAP.s; MAP.z = wz - (my - H / 2) / MAP.s; mapDraw();
 }
-// punti d'interesse: officine e gommisti, pronto soccorso, farmacie, distributori
+// punti d'interesse: i negozi in cui si entra (data/negozi.json; bar e ristoranti per primi, così le altre icone ci stanno sopra),
+// officine e gommisti, armerie, pronto soccorso, farmacie, distributori. t: il tipo (Pizzeria, Barbiere, Concessionario di moto…);
+// food: il tipo di locale, che dà il listino (js/menus.js, lo stesso del menu al bancone); d: la porta (schede della mappa)
+const SHOPP = DOORS.filter((d) => d.c !== 'armi').sort((a, b) => (b.c === 'bar' || b.c === 'cibo') - (a.c === 'bar' || a.c === 'cibo')).map((d) => {
+  const k = d.c === 'auto' ? (d.k === 'motorcycle' ? 'concm' : 'conc') : d.c;
+  const t = d.c === 'bar' || d.c === 'cibo' ? KINDN[d.k] || (d.c === 'bar' ? 'Bar' : 'Ristorante') : d.c === 'moda' ? modaType(d) : d.c === 'cura' ? SALONN[salonKind(d)] : d.k === 'motorcycle' ? 'Concessionario di moto' : 'Concessionario di auto';
+  return { k, x: d.x, z: d.z, n: d.n || t, t, d, food: d.k };
+});
+// per tipo, una sola tabella per mappe, legenda e navigatore: n il nome nella legenda, near la voce del navigatore. Mappa grande:
+// da che ingrandimento si vede (s), da quale ha il nome sotto (lab; con le icone piccole che crescono con lo zoom: sm).
+// Minimappa: entro che distanza (far; 0: quanto la minimappa) e se fuori resta al bordo (edge)
+const POIV = {
+  officina: { n: 'Officina', near: 'Officina più vicina', s: 0, lab: 1.2, far: 650, edge: 1 },
+  armeria: { n: 'Armeria', near: 'Armeria più vicina', s: 0, lab: 1.2, far: 650, edge: 1 },
+  bar: { n: 'Bar', near: 'Bar più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
+  cibo: { n: 'Ristorante', near: 'Ristorante più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
+  moda: { n: 'Vestiti', near: 'Negozio di vestiti più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
+  cura: { n: 'Parrucchiere', near: 'Parrucchiere più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
+  conc: { n: 'Concessionario', near: 'Concessionario più vicino', s: 0.25, lab: 1.5, far: 400 },
+  concm: { n: 'Concessionario di moto', near: 'Concessionario di moto più vicino', s: 0.25, lab: 1.5, far: 400 },
+  ps: { n: 'Pronto soccorso', near: 'Pronto soccorso', s: 0, lab: 1.2, far: 1e9, edge: 1 },
+  farmacia: { n: 'Farmacia', near: 'Farmacia più vicina', s: 0.12, lab: 99, far: 0 },
+  benzina: { n: 'Distributore', near: 'Distributore più vicino', s: 0.12, lab: 99, far: 0 },
+};
 function poiAll() {
-  const L = [];
+  const L = SHOPP.slice();
   for (const q of GARS) L.push({ k: 'officina', x: q[0], z: q[1], n: q[3], t: q[2] ? 'Gommista' : 'Officina' });
   for (const q of GUNS) L.push({ k: 'armeria', x: q.x, z: q.z, n: q.n, t: 'Armeria' });
   for (const h of HOSP) L.push({ k: 'ps', x: h.x, z: h.z, n: h.n, t: 'Pronto soccorso' });
@@ -1278,10 +1332,17 @@ function mapDraw() {
     if (!PICK.live(o)) continue; const [x, y] = scr(o.x, o.z); if (out(x, y)) continue;
     const k = pickIcon(o.kind); put({ k, x: o.x, z: o.z, w: k === 'arma' ? o.kind : '', n: k === 'arma' ? ARMS[o.kind].n : k === 'cuore' ? 'Cuore' : 'Giubbotto antiproiettile' }, x, y, ik * 0.8);
   }
+  const labs = [];
   for (const q of poiAll()) {
-    if (q.k !== 'ps' && q.k !== 'officina' && q.k !== 'armeria' && s < 0.12) continue;
-    const [x, y] = scr(q.x, q.z); if (out(x, y)) continue; put(q, x, y, ik);
-    if (s > 1.2 && q.k !== 'farmacia' && q.k !== 'benzina') label(q.n, x, y + 21, '700 11px system-ui,sans-serif', '#ffe08a');
+    const v = POIV[q.k]; if (s < v.s) continue;
+    const [x, y] = scr(q.x, q.z); if (out(x, y)) continue; const sc = v.sm ? clamp(0.5 + (s - v.s) * 0.45, 0.5, 0.95) : ik; put(q, x, y, sc);
+    if (s > v.lab) labs.push([v.sm ? 1 : 0, q.n, x, y + 11 + 10 * sc]);
+  }
+  // i nomi dopo le icone, prima quelli dei servizi; un nome che coprirebbe uno già scritto si salta (nei centri i locali sono fitti)
+  labs.sort((a, b) => a[0] - b[0]); const took = []; c.font = '700 11px system-ui,sans-serif';
+  for (const [, t, x, y] of labs) {
+    const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14)) continue;
+    took.push([x, y, w]); label(t, x, y, '700 11px system-ui,sans-serif', '#ffe08a');
   }
   const mc = myCar(); if (mc) { const [x, y] = scr(mc.x, mc.z); put({ k: 'auto', ...mc }, x, y, ik); }
   for (const o of LEFT) if (o.call > performance.now() && !VEHICLES[o.M.veh].hero) { const [x, y] = scr(o.x, o.z); put({ k: 'auto', x: o.x, z: o.z, n: VEHICLES[o.M.veh].n, call: true }, x, y, ik * 0.85); }
@@ -1305,13 +1366,16 @@ function mapListFill() {
   const head = (t) => { const h = document.createElement('h5'); h.textContent = t; el.appendChild(h); };
   const add = (k, t, q) => {
     const b = document.createElement('button'), cv = document.createElement('canvas'); cv.width = cv.height = 56; const cx = cv.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 14, 14, 0.95);
-    const sp = document.createElement('span'); sp.textContent = t; const sm = document.createElement('small'); sm.textContent = fmtDist(dist(q)) + (q.n && q.n !== t ? ' · ' + q.n : '');
+    // sotto: la distanza, poi il tipo e il nome se non sono già scritti (Pizzeria · Da Gino; niente «Bar» sotto «Bar più vicino»)
+    const has = (a, b) => a.toLowerCase().includes(b.toLowerCase()), more = [];
+    if (q.t && !has(t, q.t) && !(q.n && has(q.n, q.t))) more.push(q.t); if (q.n && !has(t, q.n)) more.push(q.n);
+    const sp = document.createElement('span'); sp.textContent = t; const sm = document.createElement('small'); sm.textContent = [fmtDist(dist(q)), ...more].join(' · ');
     sp.appendChild(sm); b.append(cv, sp); b.addEventListener('click', () => { navTo(q.x, q.z, q.n || t); $('#mapList').classList.add('hide'); }); el.appendChild(b);
   };
   head('Navigatore: dove vuoi andare?');
   const mc = myCar(); if (mc) add('auto', 'La tua auto', mc);
   const L = poiAll(), near = (k) => L.filter((q) => q.k === k).sort((a, b) => dist(a) - dist(b))[0];
-  for (const [k, t] of [['officina', 'Officina più vicina'], ['armeria', 'Armeria più vicina'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia più vicina'], ['benzina', 'Distributore più vicino']]) { const q = near(k); if (q) add(k, t, q); }
+  for (const [k, v] of Object.entries(POIV)) { const q = near(k); if (q) add(k, v.near, q); }
   head('Luoghi');
   for (const p of meta.places.slice().sort((a, b) => dist(a) - dist(b))) add('luogo', p.n, { x: p.x, z: p.z, n: p.n });
 }
@@ -1327,14 +1391,21 @@ function poiInfo(q) {
   const [px, pz] = navPos(), zn = zoneAt(ZONES, q.x, q.z), BACKT = 'Torna al suo posto due minuti e mezzo dopo la raccolta.';
   const where = fmtDist(Math.hypot(q.x - px, q.z - pz)) + ' da te' + (zn ? ' · ' + zn.name + (zn.town ? ', ' + zn.town : '') : '');
   const foot = 'Si prende a piedi passandoci sopra';
-  let ty = q.t || '', L = [];
+  let ty = q.t || '', L = [], P = null;
   if (q.k === 'officina') L = ['Ci entri col veicolo dal portone aperto e ti fermi sul ponte sollevatore: si apre il menu.',
     'Ripara: il prezzo dipende dal danno (carrozzeria, pezzi, fari, fumo e fuoco).', 'Rivernicia: 40 €, scegli il colore.',
     `Registra a tuo nome: 60 € scooter e moto, 120 € auto, 200 € mezzi grandi. Poi te lo fai portare dal menu, «Il tuo garage» (fino a ${GAR_MAX} veicoli).`];
-  else if (q.k === 'armeria') L = ['Ci entri a piedi: al bancone il commesso ti mostra la merce.',
+  else if (q.k === 'armeria') L = ['Ci entri a piedi dalla porta a vetri: al bancone l\'armiere ti mostra la merce.',
     'Armi: ' + Object.keys(GUNP).map((k) => ARMS[k].n + ' ' + euro(GUNP[k][0])).join(', ') + '.',
     'Munizioni per le armi che hai: ' + Object.keys(GUNP).filter((k) => GUNP[k][1]).map((k) => AMMON[k].toLowerCase() + ' ' + euro(GUNP[k][1])).join(', ') + '.',
     'Giubbotto antiproiettile: fino a 120 €, secondo quanto è consumato il tuo.', 'Ti compra anche le armi che hai, a circa un terzo del prezzo da nuove.'];
+  else if (q.k === 'bar' || q.k === 'cibo') {   // il listino è quello del menu al bancone
+    L = ['Ci entri a piedi dalla porta a vetri: al bancone ordini da mangiare e da bere.', 'Mangiando e bevendo recuperi la salute scritta nel listino, fino al massimo; se sei già in forma non puoi ordinare.'];
+    P = foodList(q.food).map(([t, p, h]) => [t, euro(p), h >= 100 ? 'piena' : '+' + h]);
+  }
+  else if (q.k === 'conc' || q.k === 'concm') L = dealerCard(q.d);
+  else if (q.k === 'moda') ({ ty, L } = modaInfo(q.d));
+  else if (q.k === 'cura') L = salonInfo(q.d);
   else if (q.k === 'ps') { ty = (HOSP.find((h) => h.n === q.n) || HOSP[0]).s; L = ['Se finisci a terra ti risvegli qui, con la salute piena ma senza giubbotto.', 'Le spese mediche sono 100 € (o quello che hai).']; }
   else if (q.k === 'farmacia') L = ['Davanti gira un cuore: passaci sopra a piedi e torni in piena salute.', 'Il cuore ricompare dopo due minuti e mezzo.'];
   else if (q.k === 'benzina') L = ['Distributore di carburante.', 'Per ora i veicoli non consumano, quindi il pieno non serve: è un punto di riferimento sulla strada.'];
@@ -1344,7 +1415,7 @@ function poiInfo(q) {
     L = [GUNSUB[q.w] + '. ' + WDESC[q.w], foot + more + '.', BACKT]; }
   else if (q.k === 'auto') { ty = q.call ? 'Dal tuo garage' : 'Il tuo veicolo'; L = [isTouch ? 'Avvicinati e tocca il pulsante del veicolo per salire.' : 'Avvicinati e premi F per salire.']; }
   else if (q.k === 'dest') { ty = 'Destinazione del navigatore'; L = ['Segui la striscia blu sulla strada e le frecce sopra le svolte.', '«Togli percorso» la cancella.']; }
-  return { t: q.n || ty, ty, where, L };
+  return { t: q.n || ty, ty, where, L, P };
 }
 // scheda ed elenco partono sotto la barra in alto (la legenda può andare a capo)
 const belowTop = (el) => { el.style.top = Math.round($('#mapTop').getBoundingClientRect().bottom - $('#map').getBoundingClientRect().top + 8) + 'px'; };
@@ -1354,6 +1425,8 @@ function mapSel(q) {
   const I = poiInfo(q), cv = $('#mapInfoI'), cx = cv.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.scale(cv.width / 28, cv.width / 28); poiIcon(cx, q.k, 14, 14, 1.05);
   $('#mapInfoT').textContent = I.t; $('#mapInfoS').textContent = (I.ty && I.ty !== I.t ? I.ty + ' · ' : '') + I.where;
   const ul = $('#mapInfoL'); ul.textContent = ''; for (const t of I.L) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+  const tb = $('#mapInfoP'); tb.textContent = ''; tb.classList.toggle('hide', !I.P);   // listino: cosa, prezzo, salute
+  if (I.P) { tb.createCaption().textContent = 'Listino'; for (const r of [['', 'Prezzo', 'Salute'], ...I.P]) { const tr = tb.insertRow(); for (const v of r) tr.insertCell().textContent = v; } tb.rows[0].className = 'h'; }
   el.classList.remove('hide'); $('#mapList').classList.add('hide');
   const cv2 = $('#mapC'), W = cv2.clientWidth, rr = el.getBoundingClientRect(), cr = cv2.getBoundingClientRect(), right = rr.right - cr.left + 24;
   const sx = W / 2 + (q.x - MAP.x) * MAP.s, sy = cv2.clientHeight / 2 + (q.z - MAP.z) * MAP.s;
@@ -1398,7 +1471,7 @@ function mapSel(q) {
   });
   addEventListener('resize', () => { if (MAP.open) mapDraw(); });
   // legenda: le stesse icone della mappa
-  for (const [k, t] of [['officina', 'Officina'], ['armeria', 'Armeria'], ['ps', 'Pronto soccorso'], ['farmacia', 'Farmacia'], ['benzina', 'Distributore'], ['cuore', 'Cuore'], ['giubbotto', 'Giubbotto'], ['arma', 'Arma'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
+  for (const [k, t] of [...Object.entries(POIV).map(([k, v]) => [k, v.n]), ['cuore', 'Cuore'], ['giubbotto', 'Giubbotto'], ['arma', 'Arma'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
     const sp = document.createElement('span'), ic = document.createElement('canvas'); ic.width = ic.height = 48; const cx = ic.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 12, 12, 0.8);
     sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
   }
@@ -1420,7 +1493,7 @@ function mapKey(e) {
 const NAV = { router: null, R: null, dest: null, pos: 0, off: 0, reT: 0, t: 0, mode: '', m: null };
 const navCtx = $('#navA').getContext('2d');
 const NFX = new NavFX(scene, world);   // striscia blu sulla strada e frecce sospese sopra le svolte (js/navfx.js)
-function navPos() { return ST.mode === 'car' ? [car.x, car.z, Math.sin(car.yaw), Math.cos(car.yaw)] : [hero.x, hero.z, Math.sin(hero.a), Math.cos(hero.a)]; }
+function navPos() { const [x, z, a] = herePos(); return [x, z, Math.sin(a), Math.cos(a)]; }
 const navMode = () => (ST.mode === 'car' ? 'car' : 'foot');
 function navRoute() {
   NAV.reT = 2.5; if (!NAV.router || !NAV.dest) return false;
@@ -1448,7 +1521,7 @@ function netReady() {
 const CITY = { seaT: 0, sea: 0, hum: 0, L: { foot: false, hum: 0, sea: 0, roar: 0, pass: null }, P: { v: 0, d: 0, dop: 1 } };
 function updateCity(dt) {
   if (!audio.ctx || !ST.started) return;
-  const foot = ST.mode !== 'car', lx = foot ? hero.x : car.x, lz = foot ? hero.z : car.z, L = CITY.L;
+  const foot = ST.mode !== 'car', [lx, lz] = herePos(), L = CITY.L;
   let roar = 0, best = 0, nT = 0;
   if (OPT.traffic !== 'off') for (const c of traffic.cars) {
     if (c.dead || c.fly) continue;
@@ -1465,7 +1538,7 @@ function updateCity(dt) {
     CITY.seaW = w / n;
   }
   CITY.sea += ((CITY.seaW || 0) - CITY.sea) * Math.min(1, dt * 0.6);
-  const inside = GS.in || SV.st ? 0.45 : 1;   // dentro un negozio o un'officina la strada si sente attutita
+  const inside = INT.shown ? 0.3 : SV.st ? 0.45 : 1;   // dentro un negozio o un'officina la strada si sente attutita
   L.foot = foot; L.hum = CITY.hum * inside; L.sea = CITY.sea * inside; L.roar = roar * inside; L.pass = best > 0.01 ? CITY.P : null;
   if (L.pass && inside < 1) L.pass = null;
   audio.city(dt, L);
@@ -1526,7 +1599,7 @@ function radioMix() {
 }
 // la radio si sente solo alla guida: scendendo sfuma, dopo un po' a piedi il flusso si ferma; risalendo riparte in diretta
 function radioAir(dt) {
-  const air = ST.started && ST.mode === 'car' && !NOW.dead && !LIFE.dead, was = RADIO.amb ?? 1;
+  const air = ST.started && ST.mode === 'car' && !NOW.dead && !LIFE.dead && !VEHICLES[NOW.veh].bici, was = RADIO.amb ?? 1;   // in bici niente radio
   if (air !== RADIO.air) { RADIO.air = air; $('#rFoot').classList.toggle('hide', air || !ST.started); }
   RADIO.amb = air ? was + (1 - was) * Math.min(1, dt * 3) : 0; if (RADIO.amb > 0.99) RADIO.amb = 1;   // scesi: tace subito; risaliti: torna in un attimo
   if (RADIO.amb !== was) radioMix();
@@ -1594,7 +1667,7 @@ if (hadSave) { $('#go').textContent = 'Riprendi'; $('#newGame').classList.remove
 $('#newGame').addEventListener('click', (e) => { e.stopPropagation(); if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
 $('#mGar').addEventListener('click', () => { const L = $('#garList'), show = L.classList.contains('hide'); L.classList.toggle('hide', !show); if (show) garFill(); });
 $('#mNew').addEventListener('click', () => { if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
-$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA, SCATTO e 👊 pugni, trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, E pugni, trascina col mouse per guardare.';
+$('#startHelp').textContent = isTouch ? 'Sterzo: appoggia il pollice a sinistra e scorri. A destra i pedali (barrette rossa e verde sul bordo): appoggia il dito sul GAS (angolo a destra) o sul FRENO per darli al massimo; tenendo premuto, scorri giù sul gas o su sul freno per dosarli (freno tenuto da fermo = retromarcia). Con 🚶 scendi: a sinistra il pollice muove il personaggio (a fondo corsa corre), a destra SALTA, SCATTO e 👊 pugni (con un\'arma: ⌖ mira e il pulsante dell\'arma spara), trascina in mezzo per girare la visuale; 🚗 da vicino risali. Nel menu ☰ i luoghi e lo sterzo a inclinazione.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, E o clic pugni e spari, tasto destro o Z mira, R ricarica (o rimette in strada), trascina col mouse per guardare.';
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti
@@ -1610,6 +1683,28 @@ function poiIcon(c, k, x, y, s = 1) {
   } else if (k === 'armeria') {   // mirino bianco su nero, puntino rosso
     disc('#1d2024'); c.strokeStyle = '#fff'; c.lineWidth = 1.8; c.beginPath(); c.arc(0, 0, 5.2, 0, 7); c.moveTo(-8, 0); c.lineTo(-2.5, 0); c.moveTo(2.5, 0); c.lineTo(8, 0); c.moveTo(0, -8); c.lineTo(0, -2.5); c.moveTo(0, 2.5); c.lineTo(0, 8); c.stroke();
     c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(0, 0, 1.6, 0, 7); c.fill();
+  } else if (k === 'bar') {   // tazzina col piattino su marrone caffè
+    disc('#8d5a3b'); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-6, -2.5); c.lineTo(4, -2.5); c.lineTo(3, 3.5); c.quadraticCurveTo(-1, 6, -5, 3.5); c.closePath(); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 1.6; c.beginPath(); c.arc(4.6, 0, 2.2, -1.4, 1.4); c.stroke(); c.fillRect(-8, 5.2, 14, 1.6);
+    c.lineWidth = 1.2; c.beginPath(); c.moveTo(-3, -4.5); c.quadraticCurveTo(-4.5, -6.5, -2.5, -8.5); c.moveTo(0.5, -4.5); c.quadraticCurveTo(-1, -6.5, 1, -8.5); c.stroke();
+  } else if (k === 'cibo') {   // forchetta e coltello su arancio
+    disc('#e9791f'); c.fillStyle = '#fff';
+    c.fillRect(-5, -1.5, 2.2, 9); c.fillRect(-7.2, -3, 6.6, 1.8); for (const x of [-7.2, -4.95, -2.7]) c.fillRect(x, -8, 1.3, 5.5);
+    c.beginPath(); c.moveTo(3, 7.5); c.lineTo(3, -8); c.quadraticCurveTo(7.5, -4, 5.4, 0.5); c.lineTo(5.2, 7.5); c.closePath(); c.fill();
+  } else if (k === 'conc') {   // concessionari: auto di fianco bianca su verde acqua (moto: la moto)
+    disc('#139a9a'); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-8, 3); c.lineTo(-8, -0.5); c.lineTo(-4.5, -1.5); c.lineTo(-2, -5); c.lineTo(3.5, -5); c.lineTo(6, -1.5); c.lineTo(8, -0.8); c.lineTo(8, 3); c.closePath(); c.fill();
+    c.fillStyle = '#139a9a'; c.fillRect(-1.2, -3.8, 1.4, 2.4); c.fillStyle = '#1c2430'; for (const x of [-4.6, 4.6]) { c.beginPath(); c.arc(x, 3.3, 2.3, 0, 7); c.fill(); }
+  } else if (k === 'concm') {
+    disc('#139a9a'); c.strokeStyle = '#fff'; c.lineWidth = 1.7; for (const x of [-5, 5]) { c.beginPath(); c.arc(x, 3, 3.1, 0, 7); c.stroke(); }
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-5, 3); c.lineTo(-2.5, -2.2); c.lineTo(2.2, -2.2); c.lineTo(5, 3); c.lineTo(3.2, 3); c.lineTo(1.4, -0.4); c.lineTo(-1.2, 3); c.closePath(); c.fill();
+    c.fillRect(-4.8, -3.6, 4.2, 1.6); c.lineWidth = 1.5; c.beginPath(); c.moveTo(2.2, -2.2); c.lineTo(3.6, -5.6); c.lineTo(5.6, -5.6); c.stroke();
+  } else if (k === 'moda') {   // maglietta bianca su viola
+    disc('#9a45d1'); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-2.6, -6.2); c.quadraticCurveTo(0, -4, 2.6, -6.2); c.lineTo(7.4, -3.6); c.lineTo(5.6, 0.2); c.lineTo(3.8, -0.8);
+    c.lineTo(3.8, 6.6); c.lineTo(-3.8, 6.6); c.lineTo(-3.8, -0.8); c.lineTo(-5.6, 0.2); c.lineTo(-7.4, -3.6); c.closePath(); c.fill();
+  } else if (k === 'cura') {   // forbici aperte bianche su rosa
+    disc('#e0559f'); c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 1.7;
+    for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * -1.9, 2.6); c.lineTo(s * 5.4, -7.4); c.lineTo(s * 3.5, -7.9); c.lineTo(s * -0.6, 0.4); c.closePath(); c.fill(); c.beginPath(); c.arc(s * -3.6, 5, 2.4, 0, 7); c.stroke(); }
+    c.fillStyle = '#e0559f'; c.beginPath(); c.arc(0, 0.2, 1, 0, 7); c.fill();
   } else if (k === 'ps') {
     c.fillStyle = '#e23b3b'; c.beginPath(); c.moveTo(-6, -10); c.arcTo(10, -10, 10, 10, 4); c.arcTo(10, 10, -10, 10, 4); c.arcTo(-10, 10, -10, -10, 4); c.arcTo(-10, -10, 10, -10, 4); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = '#fff'; c.fillRect(-6, -6.5, 3, 13); c.fillRect(3, -6.5, 3, 13); c.fillRect(-4, -1.5, 8, 3);
@@ -1648,11 +1743,12 @@ function drawMini(x, z, a) {
   const th = a + Math.PI, co = Math.cos(th), si = Math.sin(th);
   const blip = (dx, dz, lim) => { let sx = (dx * co - dz * si) * sc, sy = (dx * si + dz * co) * sc; const d = Math.hypot(sx, sy); const edge = d > lim; if (edge) { sx *= lim / d; sy *= lim / d; } return [R + sx, R + sy, edge]; };
   { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = 'rgba(12,20,28,.8)'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '800 17px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
-  // servizi: officine e pronto soccorso anche da lontano (al bordo), farmacie e distributori solo vicini
+  // servizi: officine, armerie e pronto soccorso anche da lontano (al bordo), farmacie e distributori solo vicini, bar e ristoranti
+  // entro 120 m (POIV)
   for (const q of poiAll()) {
-    const dx = q.x - x, dz = q.z - z, d2 = dx * dx + dz * dz, far = q.k === 'officina' || q.k === 'armeria' ? 650 : q.k === 'ps' ? 1e9 : span * 0.7;
-    if (d2 > far * far) continue; const [bx, by, edge] = blip(dx, dz, R - 13); if (edge && (q.k === 'farmacia' || q.k === 'benzina')) continue;
-    poiIcon(c, q.k, bx, by, edge ? 0.85 : 1.1);
+    const v = POIV[q.k], dx = q.x - x, dz = q.z - z, far = v.far || span * 0.7;
+    if (dx * dx + dz * dz > far * far) continue; const [bx, by, edge] = blip(dx, dz, R - 13); if (edge && !v.edge) continue;
+    poiIcon(c, q.k, bx, by, edge ? 0.85 : v.sm ? 0.75 : 1.1);
   }
   for (const o of PICK.spots.values()) {   // raccolte entro 150 m: cuore, giubbotto, arma
     const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue;
@@ -1662,6 +1758,7 @@ function drawMini(x, z, a) {
   for (const o of LEFT) if (o.call > tnow) { const [bx, by, edge] = blip(o.x - x, o.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }   // il veicolo che ti sei fatto portare
   if (ST.mode === 'foot') { const [bx, by, edge] = blip(car.x - x, car.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }
   if (NAV.dest) { const [bx, by, edge] = blip(NAV.dest.x - x, NAV.dest.z - z, R - 15); poiIcon(c, 'dest', bx, by, edge ? 0.95 : 1.15); }
+  for (const o of RESCUE.blips()) { const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > span * span * 0.5) continue; const [bx, by] = blip(dx, dz, R - 12), on = (tnow / 260 | 0) % 2; c.fillStyle = on ? '#ff3b30' : '#2f7bff'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.arc(bx, by, 7, 0, 7); c.fill(); c.stroke(); }   // l'ambulanza in servizio
   c.save(); c.translate(R, R); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 3;
   c.beginPath(); c.moveTo(0, -14); c.lineTo(10, 12); c.lineTo(0, 6); c.lineTo(-10, 12); c.closePath(); c.fill(); c.stroke(); c.restore();
 }
@@ -1672,17 +1769,19 @@ function drawGauge() {
   const a0 = Math.PI * 1.08, a1 = Math.PI * 1.92;
   c.lineCap = 'round';
   c.lineWidth = 16; c.strokeStyle = 'rgba(10,16,22,.55)'; c.beginPath(); c.arc(cx, cy, R, a0, a1); c.stroke();
-  const rlim = car.S.limiter + 200, f = clamp(car.rpm / rlim, 0, 1), red = car.S.redline / rlim;
+  const rlim = car.S.limiter + 200, f = car.S.pedal ? clamp(car.kmh / 50, 0, 1) : clamp(car.rpm / rlim, 0, 1), red = car.S.pedal ? 1 : car.S.redline / rlim;   // in bici l'arco è la velocità
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(cx, cy, R, a0, a0 + (a1 - a0) * Math.min(f, red)); c.stroke();
   if (f > red) { c.strokeStyle = '#ff3b30'; c.beginPath(); c.arc(cx, cy, R, a0 + (a1 - a0) * red, a0 + (a1 - a0) * f); c.stroke(); }
   c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.6)';
-  for (let i = 0; i * 1000 <= rlim; i++) { const a = a0 + (a1 - a0) * (i * 1000 / rlim); c.beginPath(); c.moveTo(cx + Math.cos(a) * (R - 16), cy + Math.sin(a) * (R - 16)); c.lineTo(cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26)); c.stroke(); }
+  if (!car.S.pedal) for (let i = 0; i * 1000 <= rlim; i++) { const a = a0 + (a1 - a0) * (i * 1000 / rlim); c.beginPath(); c.moveTo(cx + Math.cos(a) * (R - 16), cy + Math.sin(a) * (R - 16)); c.lineTo(cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26)); c.stroke(); }
   c.fillStyle = '#fff'; c.textAlign = 'center'; c.shadowColor = 'rgba(0,0,0,.6)'; c.shadowBlur = 6;
   c.font = '700 64px -apple-system,system-ui,sans-serif'; c.fillText(Math.round(car.kmh), cx, cy - 34);
   c.font = '600 20px -apple-system,system-ui,sans-serif'; c.fillText('km/h', cx, cy - 8);
   const g = car.gear === -1 ? 'R' : car.gear === 0 ? 'N' : String(car.gear);
-  c.font = '800 34px -apple-system,system-ui,sans-serif'; c.fillStyle = car.shiftT > 0 ? '#ffcc00' : '#fff'; c.fillText(g, cx + 118, cy - 30);
-  c.font = '600 14px -apple-system,system-ui,sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText(car.auto ? 'AUTO' : 'MAN', cx + 118, cy - 8);
+  if (!car.S.pedal) {
+    c.font = '800 34px -apple-system,system-ui,sans-serif'; c.fillStyle = car.shiftT > 0 ? '#ffcc00' : '#fff'; c.fillText(g, cx + 118, cy - 30);
+    c.font = '600 14px -apple-system,system-ui,sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText(car.auto ? 'AUTO' : 'MAN', cx + 118, cy - 8);
+  }
   c.shadowBlur = 0;
 }
 
@@ -1721,13 +1820,6 @@ function ceilAt(x, z, y) {
   return top;
 }
 function updateCamera(dt) {
-  if (GS.in && ST.mode === 'foot') {   // armeria: inquadratura dall'angolo davanti, segue il cliente; al bancone guarda il bancone
-    shopView(GS.in, hero.x, hero.y, hero.z, !!GS.st, _gsP, _gsL); const k = GS.snap ? 1 : 1 - Math.exp(-6 * dt); GS.snap = false;
-    camPos.lerp(_gsP, k); camLook.lerp(_gsL, k); lookOff.set(camLook.x - hero.x, camLook.y - hero.y, camLook.z - hero.z);
-    camera.position.copy(camPos); camera.lookAt(camLook); HERO.visible = true;
-    if (Math.abs(camera.fov - 68) > 0.05) { camera.fov = 68; camera.updateProjectionMatrix(); }
-    return;
-  }
   if (SV.st && SV.g) {   // officina: stacco sull'inquadratura da dentro, il veicolo visto davanti di tre quarti
     serviceView(SV.g, car, VEHICLES[NOW.veh].L, _svP, _svL); const k = SV.snap ? 1 : 1 - Math.exp(-5 * dt); SV.snap = false;
     camPos.lerp(_svP, k); camLook.lerp(_svL, k); lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z);
@@ -1739,9 +1831,21 @@ function updateCamera(dt) {
   // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
   if (ST.mode === 'car' && ST.lookT > 0.25 && inp.thr > 0.2 && car.speed > 1.5) ST.lookT = 0.25;
   if (ST.lookT > 0) ST.lookT -= dt; else { const k = Math.max(0, 1 - dt * 3.2); ST.camYaw *= k; ST.camPitch = 0.18 + (ST.camPitch - 0.18) * k; }
+  if (INT.shown) {   // dentro un negozio: la camera della stanza (js/interior.js), corta e dentro i muri; al bancone un'inquadratura fissa
+    const aimIn = ARM.aiming && ARM.aim > 0.3 && !LIFE.dead && !MENU.open; ST.aimK += ((aimIn ? 1 : 0) - ST.aimK) * Math.min(1, dt * 7);
+    if (aimIn && ARM.lock && ST.fcam < 2) { let da = ARM.yaw - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; ST.fyaw += da * Math.min(1, dt * 6); }   // mirando: alle spalle, verso il bersaglio
+    HERO.visible = INT.view(dt, ST, camPos, camLook); lookOff.set(camLook.x - hero.x, camLook.y - hero.y, camLook.z - hero.z);
+    camera.position.copy(camPos); camera.lookAt(camLook);
+    const fov = MENU.open ? 56 : 64; if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
+    return;
+  }
   if (ST.mode === 'foot') {
     // a piedi la camera resta dove la metti col dito; camminando torna piano alle spalle del personaggio
-    if (ST.fcam !== 3 && ST.lookT <= 0 && hero.speed > 0.6 && !ST.look) {
+    // mirando: la camera si avvicina sopra la spalla destra; con un bersaglio agganciato gira dietro al personaggio, verso di lui
+    const aimOn = ARM.aiming && ARM.aim > 0.3 && !LIFE.dead;
+    ST.aimK += ((aimOn ? 1 : 0) - ST.aimK) * Math.min(1, dt * 7);
+    if (aimOn && ARM.lock && ST.fcam < 2) { let da = ARM.yaw - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; ST.fyaw += da * Math.min(1, dt * 6); ST.fpitch += (0.14 - ST.fpitch) * Math.min(1, dt * 3); }
+    if (ST.fcam !== 3 && ST.lookT <= 0 && hero.speed > 0.6 && !ST.look && !aimOn) {
       let da = hero.a - ST.fyaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
       if (Math.abs(da) < 2.5) ST.fyaw += da * Math.min(1, dt * (0.7 + hero.speed * 0.16));
       ST.fpitch += ((ST.fcam === 2 ? 1.3 : 0.22) - ST.fpitch) * Math.min(1, dt * 1.2);
@@ -1753,9 +1857,13 @@ function updateCamera(dt) {
       lx = tx + sx * cp * 10; lz = tz + sz * cp * 10; ly = ty - Math.sin(ST.fpitch) * 10; rate = 60;
     } else {
       const fc = ST.fcam === 2 && ceilAt(hero.x, hero.z, hero.y) < 1e8 ? 0 : ST.fcam;   // sotto un portico la vista dall'alto non vede nulla: scende
-      const d = fc === 0 ? 3.7 : fc === 1 ? 6.6 : 21, p = fc === 2 ? Math.max(1.05, ST.fpitch) : fc === ST.fcam ? ST.fpitch : 0.22, cp = Math.cos(p);
-      lx = hero.x; ly = hero.y + eye; lz = hero.z;
+      const ak = fc < 2 ? ST.aimK : 0, d0 = fc === 0 ? 3.7 : fc === 1 ? 6.6 : 21, d = d0 + ((fc === 0 ? 2.3 : 3.4) - d0) * ak, p = fc === 2 ? Math.max(1.05, ST.fpitch) : fc === ST.fcam ? ST.fpitch : 0.22, cp = Math.cos(p);
+      lx = hero.x; ly = hero.y + eye + 0.06 * ak; lz = hero.z;
       tx = hero.x - sx * d * cp; tz = hero.z - sz * d * cp; ty = hero.y + eye + 0.15 + d * Math.sin(p);
+      if (ak > 0.002) {   // sopra la spalla destra (meno, se lì accanto c'è un muro)
+        const rx = -sz, rz = sx; let sh = 0.58 * ak; const kb = camBlocked(hero.x, hero.z, hero.x + rx * (sh + 0.35), hero.z + rz * (sh + 0.35), hero.y); if (kb < 1) sh *= Math.max(0, kb - 0.15);
+        lx += rx * sh; lz += rz * sh; tx += rx * sh; tz += rz * sh;
+      }
       if (fc !== 2) { const k = camBlocked(lx, lz, tx, tz, hero.y); if (k < 1) { const kk = Math.max(0.12, k - 0.1); tx = lx + (tx - lx) * kk; tz = lz + (tz - lz) * kk; ty = ly + 0.15 + (ty - ly - 0.15) * Math.max(kk, 0.45); } }
       // la camera non finisce dentro un'auto ferma: le passa sopra il tetto
       if (fc !== 2) for (const b of hero.boxes) { if (Math.abs(b.y - hero.y) > 2.5) continue; const s = Math.sin(b.yaw), c = Math.cos(b.yaw), ex = tx - b.x, ez = tz - b.z; if (Math.abs(ex * s + ez * c) < b.L / 2 + 0.45 && Math.abs(ex * c - ez * s) < b.W / 2 + 0.45) ty = Math.max(ty, b.y + 2.0); }
@@ -1785,7 +1893,7 @@ function updateCamera(dt) {
     }
   }
   let s = 1 - Math.exp(-rate * dt);
-  if (GS.snapOut) { GS.snapOut = false; s = 1; }   // uscito dall'armeria: stacco dietro al personaggio
+  if (intSnap) { intSnap = false; s = 1; }   // uscito da un negozio: stacco dietro al personaggio
   if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.y : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
   if (ST.mode === 'car' && ST.cam !== 2) {
     // smorza la posizione RELATIVA all'auto: niente ritardo che cresce con la velocità,
@@ -1805,18 +1913,24 @@ function updateCamera(dt) {
   if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3 && Math.hypot(camPos.x - hero.x, camPos.z - hero.z) > 0.85;
-  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60;   // max +7° con la velocità; in officina più largo
+  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60 - (ST.fcam === 3 ? 14 : 6) * ST.aimK;   // max +7° con la velocità; mirando a piedi un po' più stretto
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 
 // ---------------- a piedi
 let stepPh = 0, quayT = -99;
 // ---------------- armi (js/weapons.js): bersagli, colpi a segno, interfaccia
-const ARMC = { hero: null, fire: false, can: false, first: false, cy: 0, cp: 0, peds: null, boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();
+const NOPEDS = [], ARMC = { hero: null, aim: false, fire: false, firePress: false, next: 0, reload: false, melee: false, can: false, first: false, free: false, cy: 0, cp: 0, cam: null, peds: null, extra: [], boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();
+// bersagli extra (contratto C1): funzioni (list, hero) => void che a ogni fotogramma aggiungono a ARMC.extra chi si può mirare,
+// colpire e minacciare oltre alla folla (piloti dei mezzi a due ruote, commessi…). Un bersaglio ha x, y, z (piedi), h, a, hp, dead,
+// gone, rag, mode, inCar: false, by, kind e i metodi hit(dmg, nx, nz, how, push) -> { dead, was } (how: 'shot' | 'punch' | 'kick' |
+// 'bat') e, facoltativo, menace(hero, aimT, dt), chiamato a ogni fotogramma mentre lo si tiene sotto mira (agganciato, o nel mirino
+// in prima persona) con un'arma da fuoco alzata; aimT: da quanti secondi. Ogni fornitore dà a ogni fotogramma lo STESSO oggetto per
+// lo stesso bersaglio (la mira tiene il riferimento e ne segue x, y, z); quando sparisce lo segna gone = true o smette di darlo: un
+// bersaglio extra che non è più nella lista viene lasciato (si riaggancia il prossimo)
+const TGT = [(L) => HEIST.targets(L), (L, h) => { if (!INT.st) OCC.riderTargets(L, h); }];   // chi è nel negozio in cui sei (js/heist.js); fuori, i piloti di scooter, moto e bici del traffico (js/occupants.js, C2)
+const FI = { prev: false, lb: false, rb: false, dl: false, dr: false, fl: false };   // stato precedente di SPARA e dei tasti del joypad a piedi
 let alarmCD = 0;
-function mouseFire() {   // col mouse: tenendo premuto il tasto sinistro senza trascinare si spara (in prima persona anche trascinando)
-  return drag.id !== null && drag.mouse && performance.now() - drag.t0 > 140 && (ST.fcam === 3 || Math.hypot(drag.x - drag.x0, drag.y - drag.y0) < 6);
-}
 const vehH = (V) => (V.big ? 3.0 : V.two ? 1.25 : 1.5);
 // i veicoli vicini a (cx, cz) come scatole orientate (la mia auto sempre), in B
 // parked: anche le auto in sosta (bersagli per le armi contro i veicoli; i colpi le trovano già fra gli ingombri del mondo)
@@ -1861,19 +1975,22 @@ function applyShots(ev) {
   for (const e of ev) {
     if (e.t === 'shot') {
       const A = ARMS[e.k]; G.st.shots = (G.st.shots || 0) + 1; audio.gun(e.k, 1); FX3.muzzle(e.x, e.y, e.z, e.k === 'shotgun' ? 1.4 : 1);
-      if (alarmCD <= 0) { crowd.alarm(hero.x, hero.z, A.loud, 0.95, true); alarmCD = 0.3; }
+      if (alarmCD <= 0) { if (INT.shown) HEIST.panic(); else crowd.alarm(hero.x, hero.z, A.loud, 0.95, true); alarmCD = 0.3; }
       let ping = 0, flesh = 0;
       for (const H of e.hits) {
         const hl = Math.hypot(H.dx, H.dz) || 1, nx = H.dx / hl, nz = H.dz / hl;
         if (H.kind === 'ped') {
-          const r = crowd.shot(H.ref, hero, H.dmg, nx, nz, A.push); FX3.blood(H.x, H.y, H.z, nx, nz); flesh++;
+          const r = H.ref.hit ? H.ref.hit(H.dmg, nx, nz, 'shot', A.push) : crowd.shot(H.ref, hero, H.dmg, nx, nz, A.push); FX3.blood(H.x, H.y, H.z, nx, nz); flesh++;
           if (r && r.dead && !r.was) G.st.downed = (G.st.downed || 0) + 1;
-        } else if (H.kind === 'veh') { vehicleShot(H.ref, H.x, H.z, nx, nz, A.car); FX3.sparks(H.x, H.y, H.z, 2); ping++; }
+        } else if (H.kind === 'veh') {
+          const r = H.ref.kind === 'traffic' ? OCC.cabinShot(H.ref.ref, H.x, H.y, H.z, H.dmg) : null;   // attraverso i vetri: l'autista
+          if (r) { FX3.blood(H.x, H.y, H.z, nx, nz); flesh++; if (r === 'dead') G.st.downed = (G.st.downed || 0) + 1; }
+          vehicleShot(H.ref, H.x, H.z, nx, nz, A.car); FX3.sparks(H.x, H.y, H.z, 2); ping++; }
         else if (H.kind === 'parked') { const o = looseParked(H.ref.b); if (o) vehicleShot({ kind: 'left', ref: o }, H.x, H.z, nx, nz, A.car); FX3.sparks(H.x, H.y, H.z, 2); ping++; }
         else if (H.kind) { FX3.dust(H.x - H.dx * 0.06, H.y - H.dy * 0.06, H.z - H.dz * 0.06, -nx, -nz, e.k === 'shotgun' ? 1 : 3); if (Math.random() < 0.25) FX3.sparks(H.x, H.y, H.z, 2); }
       }
       if (ping) audio.ping(Math.min(1, 0.5 + ping * 0.15)); if (flesh) audio.punch(0.35);
-      help.tip('mira', isTouch ? 'Tenendo premuto 👊 la mira si aggancia da sola a chi è davanti (il triangolo sopra la testa: verde, poi rosso). Tocca l\'arma sotto la salute per cambiarla.' : 'Tenendo premuto E (o il tasto sinistro del mouse) la mira si aggancia da sola a chi è davanti; in prima persona (C) si spara dove si guarda. Q, la rotella o 1-8 cambiano arma.', 10);
+      help.tip('mira', isTouch ? 'Chi è agganciato ha il triangolo sopra la testa (verde, poi rosso). Mirando, un tocco sull\'arma sotto la salute passa al bersaglio successivo; senza nessuno agganciato si spara dove sta il mirino.' : 'Chi è agganciato ha il triangolo sopra la testa (verde, poi rosso). Mirando, Q o la rotella passano al bersaglio successivo; senza nessuno agganciato si spara dove sta il mirino. In prima persona (C) si spara dove si guarda.', 10);
     } else if (e.t === 'throw') { EX.throwIt(e.k, e.x, e.y, e.z, e.vx, e.vy, e.vz); audio.whoosh(1.2); G.st.blasts = (G.st.blasts || 0) + 1; }
     else if (e.t === 'rocket') {
       EX.rocket(e.x, e.y, e.z, e.dx, e.dy, e.dz, e.sx, e.sy, e.sz); audio.rocket(1); FX3.backblast(e.bx, e.by, e.bz, e.dx, e.dz); FX3.muzzle(e.x, e.y, e.z, 1.8);
@@ -1956,14 +2073,18 @@ function batVehicle() {
   }
 }
 // riquadro dell'arma (sotto la salute) e icona sul pulsante; mirino in prima persona
+// mirino: in prima persona con un'arma da tiro, e in terza mirando senza nessuno agganciato (mira libera). ⌖ MIRA solo con un'arma da tiro
 let armShown = '';
 function updateArmsHud() {
-  const k = ARM.cur, any = ORDER.some((q) => q !== 'fist' && ARM.has(q)), am = ARM.ammo(), fp = ST.mode === 'foot' && ST.fcam === 3 && ARM.gun() && !LIFE.dead;
-  const key = k + '|' + am + '|' + any + '|' + fp;
+  const k = ARM.cur, any = ORDER.some((q) => q !== 'fist' && ARM.has(q)), am = ARM.ammo(), foot = ST.mode === 'foot' && !LIFE.dead, gun = ARM.gun();
+  const fp = foot && ST.fcam === 3 && gun, tp = foot && !fp && ARM.free && ARM.aim > 0.5, ai = foot && gun;
+  if (!ai && (TAIM.on || touch.aim)) aimOff();   // niente più arma da tiro: la mira al tocco si spegne
+  const key = k + '|' + am + '|' + any + '|' + fp + '|' + tp + '|' + ai;
   if (key === armShown) return; armShown = key;
-  $('#weap').classList.toggle('none', !any); $('#wIco').innerHTML = ICON[k]; $('#wAmmo').textContent = am; $('#weap').classList.toggle('empty', ARM.gun() && ARM.clip[k] === 0);
-  $('#bAtk').innerHTML = ICON[k]; $('#bAtk').title = k === 'fist' ? 'Pugni (tieni premuto)' : ARMS[k].n + (ARM.gun() ? ' (tieni premuto per sparare)' : '');
-  document.body.classList.toggle('aimfp', fp);
+  $('#weap').classList.toggle('none', !any); $('#wIco').innerHTML = ICON[k]; $('#wAmmo').textContent = am; $('#weap').classList.toggle('empty', gun && ARM.clip[k] === 0);
+  $('#bAtk').innerHTML = ICON[k]; $('#bAtk').title = k === 'fist' ? 'Pugni (tieni premuto: sinistro, destro e calcio)' : k === 'bat' ? 'Mazza (tieni premuto per colpire ancora)' : ARMS[k].throw ? 'Lancia (un tocco, un lancio)' : 'Spara (un tocco, un colpo; tieni premuto: alla cadenza dell\'arma)';
+  $('#bAim').classList.toggle('none', !ai);
+  document.body.classList.toggle('aimfp', fp); document.body.classList.toggle('aimtp', tp);
 }
 function updateFoot(dt) {
   let mx = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0) + touch.joyX;
@@ -1971,32 +2092,64 @@ function updateFoot(dt) {
   let sprint = !!(K.ShiftLeft || K.ShiftRight || touch.run), jump = jumpQ || !!touch.jump; jumpQ = false; touch.jump = 0;
   const pad = readPad();
   if (pad) {
-    mx += pad.lx; mz -= pad.ly; sprint = sprint || pad.thr > 0.4 || pad.a; if (pad.x && !padPrev.x) jump = true; if (pad.y && !padPrev.y) cycleCam();
-    if (pad.rx || pad.ry) { ST.fyaw -= pad.rx * dt * 2.6; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.5, -0.3, 1.35); ST.lookT = 3; }
+    mx += pad.lx; mz -= pad.ly; sprint = sprint || pad.a; if (pad.x && !padPrev.x) jump = true; if (pad.y && !padPrev.y) cycleCam();   // lo scatto è su A (RT spara)
+    if ((pad.rx || pad.ry) && !(ARM.aiming && ARM.lock)) { ST.fyaw -= pad.rx * dt * 2.6; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.5, -0.3, 1.35); ST.lookT = 3; }   // agganciato la camera segue il bersaglio
     padPrev = pad;
   }
-  let atk = !!(K.KeyE || touch.atk || (pad && pad.rb)); const gun = ARM.gun();
-  if (clickAtk) { if (gun) ARM.q = 0.45; else atk = true; } clickAtk = false;   // un clic o un tocco veloce: un colpo
-  if (gun && mouseFire()) atk = true;
-  if (pad && pad.dn && !padPrev.dnA) ARM.next(1); if (pad) padPrev.dnA = pad.dn;
-  if (LIFE.dead || GS.st) { mx = mz = 0; sprint = jump = atk = false; ARM.q = 0; }
-  if (GS.in) { atk = false; ARM.q = 0; }   // in negozio non si spara e non si picchia
+  // armi e mani. MIRA: tasto destro, Z, LT, ⌖ al tocco. SPARA (o pugni): tasto sinistro, E, RT, il pulsante dell'arma al tocco;
+  // una pressione = un colpo (o un pugno), tenuto = alla cadenza dell'arma (o la combinazione di pugni)
+  const gun = ARM.gun();
+  let aim = !!(K.KeyZ || MS.r || touch.aim || TAIM.on || (pad && pad.brk > 0.4));
+  if (MS.st === 'wait' && performance.now() - MS.t0 > 180) { MS.st = 'fire'; MS.q = true; }   // tenuto fermo: è un colpo, non un trascinamento
+  const kf = !!(K.KeyE || touch.atk || (pad && pad.thr > 0.4));
+  let fire = kf || (MS.l && MS.st === 'fire'), press = (kf && !FI.prev) || MS.q || fireQ; FI.prev = kf; MS.q = false; fireQ = false;
+  if (pad) {   // LB arma successiva (mirando: bersaglio successivo), RB ricarica, croce ←→ arma, stick destro di scatto: bersaglio a destra o a sinistra
+    if (pad.dn && !FI.lb) nextArm(1); if (pad.rb && !FI.rb && ARM.firearm()) reloadQ = true;
+    if (pad.dl && !FI.dl) ARM.next(-1); if (pad.dr && !FI.dr) ARM.next(1);
+    if (Math.abs(pad.rx) < 0.3) FI.fl = false; else if (Math.abs(pad.rx) > 0.65 && !FI.fl) { FI.fl = true; if (ARM.aiming && ARM.lock) nextT = Math.sign(pad.rx); }
+    FI.lb = pad.dn; FI.rb = pad.rb; FI.dl = pad.dl; FI.dr = pad.dr;
+  }
+  if (aim && gun && MENU.open && INT.st === 'inside' && ARM.firearm()) { INT.keep = true; MENU.hide(); }   // al bancone si punta l'arma: il menu si chiude
+  if (LIFE.dead || MENU.open || INT.busy) { mx = mz = 0; sprint = jump = aim = fire = press = false; nextT = 0; reloadQ = false; }   // al bancone o durante lo stacco si sta fermi
+  const inside = INT.shown;
+  if (inside && (ARMS[ARM.cur].throw || ARMS[ARM.cur].rocket) && (fire || press)) { if (press) flash('Non qui'); fire = press = false; }   // in negozio niente esplosivi
   if (hero.atk) { mx *= 0.25; mz *= 0.25; sprint = false; jump = false; }   // mentre si colpisce si sta quasi fermi
-  if (gun && (atk || ARM.aim > 0.5)) { mx *= 0.45; mz *= 0.45; sprint = false; }   // mirando si cammina piano
+  if (gun && (aim || fire || ARM.aim > 0.5)) { mx *= 0.45; mz *= 0.45; sprint = false; }   // mirando si cammina piano (anche all'indietro e di lato)
+  else if (!gun && aim) { mx *= 0.65; mz *= 0.65; sprint = false; }   // in guardia
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.back)) ? 1 : 0;
   const L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; }
   const ca = ST.fyaw, fx = Math.sin(ca), fz = Math.cos(ca), rx = -fz, rz = fx;
-  // i veicoli sono solidi: la mia auto e il traffico
-  vehBoxes(hero.boxes);
-  nearCarT -= dt; if (nearCarT <= 0) { nearCarT = 0.25; const t = vehicleNearHero(); $('#bFoot').classList.toggle('can', !!t); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca 🚗. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
-  vehicleHits();
-  hero.update(dt, { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump });
+  // i veicoli sono solidi: la mia auto e il traffico (dentro un negozio non ce ne sono)
+  if (inside) hero.boxes.length = 0; else vehBoxes(hero.boxes);
+  if (BOARD.on && BOARD.foot(dt, L > 0.3 || jump || press)) return;   // salire, scendere, rubare (js/board.js): la clip guida il personaggio
+  if (BOARD.on) aim = fire = false;   // andando alla portiera l'arma resta nella fondina (muoversi, saltare o colpire annulla)
+  nearCarT -= dt; if (nearCarT <= 0 && !inside) { nearCarT = 0.25; const t = vehicleNearHero(); $('#bFoot').classList.toggle('can', !!t); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca 🚗. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
+  if (!inside) vehicleHits();
+  const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump };
+  hero.wx = wi.mx; hero.wz = wi.mz;   // dove si vuole andare (le porte dei negozi lo guardano: contro un muro la velocità è zero)
+  hero.update(dt, wi);
   if (ST.fcam === 3 && !LIFE.dead) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
-  camera.getWorldDirection(_cd); ARMC.hero = hero; ARMC.fire = atk || ARM.q > 0; ARMC.first = ST.fcam === 3; ARMC.cy = Math.atan2(_cd.x, _cd.z); ARMC.cp = Math.asin(clamp(_cd.y, -1, 1));
-  ARMC.can = !LIFE.dead && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05; ARMC.peds = crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
-  ARM.q = Math.max(0, ARM.q - dt); if (gun) shotBoxes(ARMC.boxes, hero.x, hero.z, 60, !!ARMS[ARM.cur].veh); ARM.aimStep(dt, ARMC);
-  updateMelee(dt, atk && !gun);
+  if (press && !gun) meleeQ = 0.35; else meleeQ = Math.max(0, meleeQ - dt);
+  camera.getWorldDirection(_cd); ARMC.hero = hero; ARMC.aim = aim; ARMC.fire = fire; ARMC.firePress = press; ARMC.next = nextT; nextT = 0; ARMC.reload = reloadQ; reloadQ = false;
+  ARMC.melee = !!hero.atk || (!gun && (fire || meleeQ > 0)); ARMC.first = ST.fcam === 3; ARMC.free = ST.fcam < 2; ARMC.cy = Math.atan2(_cd.x, _cd.z); ARMC.cp = Math.asin(clamp(_cd.y, -1, 1)); ARMC.cam = camera.position;
+  ARMC.can = !LIFE.dead && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05 && !INT.busy; ARMC.peds = inside ? NOPEDS : crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
+  ARMC.extra.length = 0; for (const f of TGT) f(ARMC.extra, hero);   // bersagli extra (C1)
+  if (!gun && aim && ARMC.can && !hero.atk) {   // MIRA a mani nude o con la mazza: in guardia, girati verso chi è più vicino davanti
+    hero.guard = ARM.cur === 'bat' ? 0 : 1; const tg = ST.fcam !== 3 && meleeTarget(4, 0.2);
+    if (tg) { let da = Math.atan2(tg.x - hero.x, tg.z - hero.z) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.a += da * Math.min(1, dt * 12); }
+  }
+  if (gun) { if (inside) ARMC.boxes.length = 0; else shotBoxes(ARMC.boxes, hero.x, hero.z, 60, !!ARMS[ARM.cur].veh); } ARM.aimStep(dt, ARMC);
+  updateMelee(dt, !gun && (fire || meleeQ > 0));
+  // rapina: un passante tenuto sotto mira con un'arma da fuoco (agganciato, o nel mirino in prima persona, da più di 0,4 s, entro
+  // 12 m) alza le mani, lascia i soldi a terra e scappa (js/peds.js); i bersagli extra (commessi…) decidono da soli con menace()
+  { const P = ARM.target;
+    if (P && !P.veh && ARM.firearm() && ARM.aimT > 0) {
+      if (P.menace) P.menace(hero, ARM.aimT, dt);
+      else if (ARM.aimT > 0.4 && Math.hypot(P.x - hero.x, P.z - hero.z) < 12 && crowd.peds.includes(P)) crowd.rob(P, hero);
+    } }
+  // girato verso il bersaglio (o in guardia) si cammina anche all'indietro e di lato: la posa lo sa dalla direzione del moto
+  if (hero.speed > 0.25 && ((gun && ARM.aim > 0.05 && (ARM.lock || ARM.free)) || (!gun && aim))) { let da = Math.atan2(hero.vx, hero.vz) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.strafe = da; } else hero.strafe = 0;
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
     else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
@@ -2006,6 +2159,12 @@ function updateFoot(dt) {
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
   else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
   HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0);
+  INT.pose(HM, HERO, dt);   // la stanza può mettere l'eroe in posa (seduto in poltrona dal parrucchiere)
+  if (EAT.t > 0) {   // al bancone: il braccio alla bocca con quello che si è preso
+    const u = 1 - (EAT.t -= dt) / EATT, k = smooth(0.04, 0.36, u) * (1 - smooth(0.74, 0.98, u)); sipArm(HM.J, k, EAT.it);
+    if (EAT.n && u > 0.42) { audio.pickup('health'); flash('Salute +' + Math.round(EAT.n)); EAT.n = 0; }
+    if (EAT.t <= 0) eatEnd();
+  }
   if (gun) { ARMC.eye = ARMC.first ? camera.position : null; HERO.updateMatrixWorld(true); applyShots(ARM.fireStep(dt, ARMC)); } else ARM.fireStep(dt, ARMC);
   if (hero.down > 0) {   // a terra dopo uno scoppio: cade all'indietro, resta giù, si rialza
     hero.down -= dt; const T = hero.downT, e = T - hero.down, k = Math.min(1, e * 5, Math.max(0, hero.down) / 0.5);
@@ -2017,11 +2176,14 @@ function updateFoot(dt) {
 
 // ---------------- partita: statistiche, zone, aiuti, salvataggio (js/hud.js)
 const help = new Help($('#help'), G), banner = new Banner($('#banner'));
+// i consigli sulla guida e sulla strada aspettano che si esca dal negozio
+const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
+help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on));   // quello della guida solo alla guida (non a piedi, non durante le clip)
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 function helpFoot() {
   help.tip('foot', isTouch ? 'A piedi: il pollice sinistro muove il personaggio, a destra SALTA, SCATTO e 👊 per i pugni, in mezzo trascini la visuale.' : 'A piedi: WASD per muoverti, Maiusc scatta, Spazio salta, E (o un clic) per i pugni, il mouse trascinato gira la visuale.', 8);
-  help.tip('pugni', isTouch ? 'Con 👊 tiri pugni; tenendolo premuto sinistro, destro e calcio. Chi viene colpito scappa, ma qualcuno risponde.' : 'E tira pugni (tenendolo premuto sinistro, destro e calcio), anche un clic. Chi viene colpito scappa, ma qualcuno risponde.', 8);
-  help.tip('foot3', isTouch ? '🚗 vicino a un veicolo ti fa salire. La tua Maestrale GT si può far portare dal menu ☰.' : 'F vicino a un veicolo ti fa salire. La tua Maestrale GT si può far portare dal menu (Esc).', 7);
+  help.tip('pugni', isTouch ? 'Con 👊 tiri pugni; tenendolo premuto sinistro, destro e calcio. Chi viene colpito scappa, ma qualcuno risponde.' : 'E o il tasto sinistro tirano pugni (tenendo premuto sinistro, destro e calcio); il tasto destro (o Z) ti mette in guardia verso chi hai davanti. Chi viene colpito scappa, ma qualcuno risponde.', 8);
+  help.tip('foot3', isTouch ? '🚗 vicino a un veicolo ti fa salire: apri la portiera e, se c\'è qualcuno, lo tiri giù. Muoverti annulla. La tua Maestrale GT si può far portare dal menu ☰.' : 'F vicino a un veicolo ti fa salire: apri la portiera e, se c\'è qualcuno, lo tiri giù. Muoverti annulla. La tua Maestrale GT si può far portare dal menu (Esc).', 7);
 }
 function writeSave() {
   if (noSave || !ST.started) return;
@@ -2030,7 +2192,7 @@ function writeSave() {
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
   G.hour = +DN.hour.toFixed(2);
-  G.hero = ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;
+  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;   // dentro un negozio: fuori dalla porta
   G.hp = Math.ceil(hero.hp); G.armor = Math.ceil(hero.armor); G.arms = ARM.save();
   if (LIFE.dead) { const H = LIFE.H || HOSP[0]; G.hero = [H.x, H.z, 0]; G.hp = 100; G.armor = 0; }   // morto: si riprende davanti al pronto soccorso
   saveGame(G);
@@ -2046,13 +2208,13 @@ function updateGame(dt) {
     if (car.speed > 0.3) G.st.car += car.speed * dt; if (car.kmh > G.st.vmax) G.st.vmax = car.kmh;
     if (car.air) { airT += dt; if (airT > G.st.air) G.st.air = airT; } else airT = 0;
   } else if (hero.speed > 0.2) { if (hero.swim) G.st.swim += hero.speed * dt; else G.st.foot += hero.speed * dt; }
-  if (footSnap > 0) { footSnap -= dt; if (ST.mode === 'foot' && hero.ground) hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); }   // dopo aver ripreso la partita il terreno arriva un attimo dopo
-  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z;
+  if (footSnap > 0) { footSnap -= dt; if (ST.mode === 'foot' && hero.ground && !INT.st) hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); }   // dopo aver ripreso la partita il terreno arriva un attimo dopo
+  const [px, pz] = herePos();
   zoneT -= dt;
   if (zoneT <= 0) {
     zoneT = 1; const zn = zoneAt(ZONES, px, pz);
     if (zn && zn.name !== zoneNow) { zoneNow = zn.name; banner.show(zn.name, zn.town); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
-    if (ST.mode === 'foot' && Math.hypot(hero.x - car.x, hero.z - car.z) > 60) help.tip('far', isTouch ? 'Sulla minimappa il pallino blu è la tua auto. Tocca la minimappa per la mappa grande.' : 'Sulla minimappa il pallino blu è la tua auto.', 7);
+    if (ST.mode === 'foot' && Math.hypot(px - car.x, pz - car.z) > 60) help.tip('far', isTouch ? 'Sulla minimappa il pallino blu è la tua auto. Tocca la minimappa per la mappa grande.' : 'Sulla minimappa il pallino blu è la tua auto.', 7);
   }
   if (G.money !== moneyShown) { moneyShown = G.money; $('#money').textContent = fmtMoney(G.money); }
   help.update(dt); banner.update(dt);
@@ -2066,7 +2228,9 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GS, GUNS, gsPick, gsKey, gunPlan, CLERK, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); } };
+window.__game = { ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, nextArm, updateCamera };
+Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
+Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });   // negozi di vestiti (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -2115,13 +2279,14 @@ function cityLights() {
   camera.getWorldDirection(_lcd); const l = Math.hypot(_lcd.x, _lcd.z) || 1, cx = camera.position.x + _lcd.x / l * 10, cz = camera.position.z + _lcd.z / l * 10;
   // neon delle officine vicine: accesi anche di giorno, contano più dei lampioni (sono vicini e dentro)
   for (const g of world.garagesNear(camera.position.x, camera.position.z, 45, _gn)) for (const p of g.lights) add(p.x, p.y, p.z, 7.5, 0.55 + 0.35 * DN.lamps, NEONC, Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * 0.5, true);
-  for (const g of world.gunsNear(camera.position.x, camera.position.z, 40, _gg)) for (const p of g.lights) add(p.x, p.y, p.z, 6.5, 0.5 + 0.35 * DN.lamps, WARM, Math.hypot(p.x - camera.position.x, p.z - camera.position.z) * 0.5, true);
   if (DN.lamps > 0.01) {
+    for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     if (OPT.traffic !== 'off') for (const c of traffic.cars) {
       if (c.dead || c.fly || c.burn || c.wreck) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
       const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
     }
+    RESCUE.lights(add, ST.t, camera.position);
     if (ST.mode === 'car' && !NOW.dead && !(NOW.dmg && NOW.dmg.lampF)) { const v = VEHICLES[NOW.veh], f = v.L / 2 + 5; add(car.x + Math.sin(car.yaw) * f, car.y + 2.4, car.z + Math.cos(car.yaw) * f, 15, 0.8, HEAD, 0); }
   }
   LS.sort((a, b) => a.k - b.k);
@@ -2140,7 +2305,9 @@ function updateTraffic(dt) {
     }
     else if (e.t === 'smash') { G.st.smash++; audio.smash(e.v, 0.16); }
   }
-  const sn = traffic.sirenNear; audio.sirenFar(sn && sn.d < 160 ? sn.kind : 0, sn ? clamp(1 - sn.d / 160, 0, 1) ** 2 * 0.16 : 0);
+  const sn = traffic.sirenNear, sr = sn && sn.far ? 260 : 160;   // l'ambulanza mandata sul posto si sente da più lontano
+  audio.sirenFar(sn && sn.d < sr ? sn.kind : 0, sn ? clamp(1 - sn.d / sr, 0, 1) ** (sn.far ? 1.5 : 2) * 0.16 : 0);
+  OCC.update();   // piloti in carne e ossa sui mezzi promossi, auto col morto al volante (js/occupants.js)
 }
 const CC = { cam: { x: 0, z: 0, dx: 0, dz: 1 }, car: { x: 0, z: 0, y: 0, yaw: 0, L: 4.3, W: 1.8, vx: 0, vz: 0 } };
 function updateCrowd(dt) {
@@ -2162,7 +2329,10 @@ function updateCrowd(dt) {
     } else if (e.t === 'land') audio.step(Math.min(1.6, e.v / 5) * vol);
     else if (e.t === 'scream') audio.scream(vol, e.f);
     else if (e.t === 'cash') { addMoney(e.v, 'raccolti'); audio.cash(); }
+    else if (e.t === 'hands') help.tip('rapina', isTouch ? 'Mani in alto! Tienilo sotto mira un attimo: lascia cadere i soldi e scappa. Passaci sopra per prenderli. Qualcuno però reagisce, o scappa senza pagare.' : 'Mani in alto! Tienilo sotto mira un attimo: lascia cadere i soldi e scappa. Passaci sopra per prenderli. Qualcuno però reagisce, o scappa senza pagare.', 9);
+    else if (e.t === 'robbed') G.st.robbed = (G.st.robbed || 0) + 1;
     else if (e.t === 'burnt') G.st.downed = (G.st.downed || 0) + 1;
+    else if (e.t === 'dead') { if (e.killer === 'player') G.st.killed = (G.st.killed || 0) + 1; RESCUE.dead(e, { inside: !!(INT.st || SV.st), traffic: OPT.traffic !== 'off' }); }
     else if (e.t === 'approach') help.tip('lucciola', 'Di notte, chi aspetta sul bordo della strada sale se ti fermi accanto. Poi cerca un posto tranquillo, senza nessuno intorno, e fermati: costa 5 € al secondo.', 9);
     else if (e.t === 'hire') {
       if (CC.hire && G.money >= 10) { crowd.board(e.p); Object.assign(HIRE, { p: e.p, st: 'ride', t: 0, still: 0, paid: 0, pay: 0, told: false }); flash('Cerca un posto tranquillo e fermati'); }
@@ -2172,12 +2342,25 @@ function updateCrowd(dt) {
       audio.punch(1, e.kick); hero.flinch = 1; hero.stun = Math.max(hero.stun, e.kick ? 0.45 : 0.22); hero.atk = null;
       if (e.kick) { hero.vx = e.dx * 3.2; hero.vz = e.dz * 3.2; }
       hurtHero(e.dmg, 'punch');
-      help.tip('botte', isTouch ? 'Ti stanno picchiando: rispondi con 👊 (tienilo premuto per sinistro, destro e calcio) o scappa.' : 'Ti stanno picchiando: rispondi con E (tienilo premuto per sinistro, destro e calcio) o scappa.', 7);
+      help.tip('botte', isTouch ? 'Ti stanno picchiando: rispondi con 👊 (tienilo premuto per sinistro, destro e calcio) o scappa.' : 'Ti stanno picchiando: rispondi con E o il tasto sinistro (tieni premuto per sinistro, destro e calcio) o scappa.', 7);
     }
     else if (e.t === 'swing') audio.whoosh(vol * 0.7);
     else if (e.t === 'shove' && ST.mode === 'foot' && !hero.swim) {   // spintone: si arretra di un paio di passi
       hero.vx = e.dx * 4.2; hero.vz = e.dz * 4.2; hero.vy = 2; hero.ground = false; hero.stun = Math.max(hero.stun, 0.8); audio.thud(2.2);
     }
+  }
+  updateRescue(dt);
+}
+// soccorso: missioni, portelloni, barella, soccorritori; i rumori e le statistiche
+const RC = { x: 0, z: 0, cam: null, t: 0, night: 0, traffic: true };
+function updateRescue(dt) {
+  RC.x = CC.x; RC.z = CC.z; RC.cam = CC.cam; RC.t = ST.t; RC.night = DN.lamps; RC.traffic = OPT.traffic !== 'off';
+  RESCUE.update(dt, RC);
+  for (const e of RESCUE.events) {
+    const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
+    if (e.t === 'door') audio.thud(e.v * Math.max(vol, 0.05));
+    else if (e.t === 'call') help.tip('ambulanza', 'La sirena che senti è l\'ambulanza: arriva solo quando qualcuno muore in strada per mano tua. Due soccorritori lo caricano sulla barella e lo portano via.', 9);
+    else if (e.t === 'arrive') G.st.rescues = (G.st.rescues || 0) + 1;
   }
 }
 // lucciola in auto: si cerca un posto senza nessuno intorno, ci si ferma, l'auto dondola, i soldi scendono e la salute sale
@@ -2219,7 +2402,7 @@ function updatePickups(dt) {
     else if (ARMS[e.kind]) {
       const A = ARMS[e.kind]; ARM.give(e.kind); audio.reload(e.kind); flash(A.throw ? A.n + ' · ' + A.give : A.rocket ? A.n + ' · ' + A.give + ' razzi' : A.n + (A.clip ? ' · ' + A.give + ' colpi' : ''));
       if (A.throw || A.rocket) help.tip('esplosivi', 'Granate e molotov si lanciano verso chi è a tiro (o una quindicina di metri avanti): la granata scoppia dopo due secondi e mezzo, la molotov appena tocca e lascia fuoco. Il lanciarazzi mira anche ai veicoli. Non stare troppo vicino allo scoppio.', 11);
-      help.tip('armi', isTouch ? 'Hai un\'arma: 👊 ora la usa (tieni premuto per sparare), la mira si aggancia da sola. Tocca l\'arma sotto la salute per cambiarla, anche per tornare ai pugni.' : 'Hai un\'arma: E (o il tasto sinistro del mouse tenuto) la usa, la mira si aggancia da sola. Q, la rotella o i tasti 1-8 cambiano arma, anche per tornare ai pugni.', 10);
+      help.tip('armi', TIP_ARMI(), 12);
     }
     else { hero.armor = 100; flash('Giubbotto antiproiettile'); help.tip('giubbotto', 'Il giubbotto prende i colpi al posto tuo finché regge (il numero blu); non protegge dalle cadute né dal fuoco. Se ne trovano nascosti, lontano dalle strade.', 9); }
   }
@@ -2227,26 +2410,56 @@ function updatePickups(dt) {
 function carEvents() {
   for (const e of car.events) { if (e.t === 'hit' || e.t === 'smash') carHitDamage(e); if (e.t === 'land' && e.v > 8 && !NOW.dead) dmgOf(NOW).hp -= 4 * (e.v - 8) ** 1.5 / TOUGH; if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
 }
+// suggerimenti vicino alle porte dei negozi (una volta sola per tipo)
+let doorT = 0;
+// (ognuno vale finché si è fuori e ancora vicino a quella porta: se in coda aspetta troppo, o si entra altrove, non esce più a sproposito)
+function doorTips(dt) {
+  if ((doorT -= dt) > 0 || !ST.started || BOARD.on) return; doorT = 0.6;
+  const [hx, hz] = herePos(), foot = ST.mode === 'foot';
+  for (const d of INT.near) {
+    const dd = Math.hypot(d.x - hx, d.z - hz), R = d.c === 'armi' ? 25 : d.c === 'auto' ? 18 : d.c === 'bar' || d.c === 'cibo' ? 12 : 14;
+    if (dd > R || (!foot && d.c !== 'armi')) continue;   // in auto solo le armerie (come prima)
+    const o = { ok: () => !INT.st && Math.hypot(d.x - herePos()[0], d.z - herePos()[1]) < R + 8 };
+    if (d.c === 'armi') help.tip('armeria', 'Armeria (il mirino sulla mappa): cammina contro la porta a vetri per entrare; al bancone compri armi, colpi e giubbotto, o vendi le tue armi.', 10, o);
+    else if (d.c === 'cura') help.tip('cura', 'Parrucchiere, barbiere o centro estetico (le forbici sulla mappa): entra dalla porta a vetri e siediti sulla poltrona libera. Taglio, colore e barba li vedi subito allo specchio; paghi solo se confermi.', 11, o);
+    else if (d.c === 'moda') help.tip('moda', 'Negozio di vestiti (la maglietta sulla mappa): cammina contro la porta a vetri per entrare; davanti allo specchio ti provi i capi prima di comprarli.', 10, o);
+    else if (d.c === 'auto') help.tip(d.k === 'motorcycle' ? 'concm' : 'conc', (d.k === 'motorcycle' ? 'Concessionario di moto (la moto bianca sulla mappa)' : 'Concessionario (l\'auto bianca sulla mappa)') + ': entra a piedi dalla porta a vetri; alla scrivania compri un veicolo nuovo, che ti aspetta qui fuori registrato a tuo nome, o vendi il tuo.', 10, o);
+    else if (d.c === 'bar' || d.c === 'cibo') help.tip('negozi', 'Nei bar e nei ristoranti si entra a piedi: cammina contro la porta a vetri. Dentro, al bancone, si mangia e si beve per rimettersi in salute.', 10, o);
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
+  if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
   radioAir(dt);
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     readInput(dt); snapAfterTeleport(dt);
+    if (INT.shown) {   // dentro un negozio: fuori è tutto fermo (traffico, pedoni, scoppi, raccolte, navigatore); passa solo il tempo
+      updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);
+      ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
+    } else {
     if (ST.mode === 'car') {
       car.update(dt, ST.started && !SV.st ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
-    updateService(dt); updateGunShop(dt); updateNav(dt);
+    updateService(dt); updateNav(dt);
+    { const [hx, hz] = herePos(); INT.update(dt, ST.mode === 'foot' && ST.started && !LIFE.dead && !(hero.down > 0) && !MENU.open && !SV.st && !MAP.open && !BOARD.on, hx, hz); }   // le porte attorno a dove si è davvero (anche in auto)
+    if (INT.shown) {   // appena entrati (la stanza è pronta e l'eroe ci è dentro): fuori si ferma già da questo fotogramma, non si fa sparire la strada
+      ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
+    } else {
+    doorTips(dt);
     NFX.update(dt, NAV, ST.mode !== 'car', camera.position);
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
     smashCD -= dt; crashCD -= dt; updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
-    car.events.length = 0; if (ST.started) updateExplosives(dt); updateDamage(dt); updatePickups(dt); updateLife(rdt);
-    alarmCD -= dt; if (ST.mode !== 'foot') ARM.idle(); ARM.draw(dt); updateArmsHud();
+    car.events.length = 0; if (ST.started) updateExplosives(dt); updateDamage(dt); BOARD.tick(dt); updatePickups(dt); updateLife(rdt);
+    RACKS.update(dt, camPos); bumpBikes();   // bici in sosta (js/bicycles.js)
+    alarmCD -= dt; if (ST.mode !== 'foot') { ARM.idle(); MS.q = false; } ARM.draw(dt); updateArmsHud();
     audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
     updateCity(dt);
+    }
+    }
     dt = rdt;
   }
   // auto: posa e ruote
@@ -2255,7 +2468,7 @@ function frame(now) {
   PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw); PCg.rotateX(-car.pitch - car.bodyPitch);
   if (NOW.two) {   // piega in curva (verso l'interno, come vuole la velocità), su un fianco se è caduto
     // in marcia la piega è quella della fisica (car.lean, che si costruisce piano), da fermi sul cavalletto
-    const want = NOW.fallen || (ST.mode === 'car' ? clamp(-car.lean, -0.75, 0.75) : 0.18);
+    const want = NOW.fallen || (BOARD.lean ?? (ST.mode === 'car' ? clamp(-car.lean, -0.75, 0.75) + PEDAL.tilt : 0.18));   // PEDAL.tilt: in bici, dondolio sui pedali e piede a terra   // BOARD.lean: salendo o scendendo
     leanNow += (want - leanNow) * Math.min(1, dt * (NOW.fallen ? 8 : ST.mode === 'car' ? 20 : 6)); PCg.rotateZ(leanNow); if (NOW.fallen) PCg.position.y += 0.12 * Math.abs(leanNow) / 1.42;
   } else PCg.rotateZ(car.roll * 0 - car.bodyRoll);
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
@@ -2266,7 +2479,7 @@ function frame(now) {
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
-  const px = ST.mode === 'car' ? car.x : hero.x, pz = ST.mode === 'car' ? car.z : hero.z;
+  const [px, pz] = herePos();
   { const lead = ST.mode === 'car' ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
   updateCamera(dt);
   if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
@@ -2278,14 +2491,14 @@ function frame(now) {
   seaMat.uniforms.t.value = ST.t; seaMat.uniforms.camPos.value.copy(camera.position);
   sea.position.x = camera.position.x; sea.position.z = camera.position.z;
   // HUD
-  streetT -= dt; if (streetT <= 0) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); $('#street').textContent = tn ? tn : r ? r.name : ''; }
-  miniT -= dt; if (miniT <= 0 && OPT.mini) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
+  streetT -= dt; if (streetT <= 0 && !INT.shown) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); $('#street').textContent = tn ? tn : r ? r.name : ''; }
+  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge(); else gctx.clearRect(0, 0, 440, 220);
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
   if (car.inWater > 2.5) { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
-  cityLights();
-  renderer.render(scene, camera);
+  if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
+  else { cityLights(); renderer.render(scene, camera); }
 }
 requestAnimationFrame(frame);

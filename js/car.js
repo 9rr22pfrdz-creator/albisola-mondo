@@ -112,6 +112,11 @@ export class Car {
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
     // a pedale alzato il freno motore si oppone solo al moto: da fermo non spinge mai l'auto (prima la faceva arretrare)
     if (thr < 0.05) Fdrive = -Math.sign(this.u) * Math.abs(Fdrive) * Math.min(1, Math.abs(this.u) / 2);
+    if (S.pedal) {   // bicicletta: niente motore. Chi pedala dà una potenza quasi costante (spinta = potenza / velocità, con un
+      // massimo da fermi); a pedali fermi si va per inerzia; indietro si spinge la bici a mano, piano
+      Fdrive = this.gear === -1 ? -thr * (this.u > -1.4 ? 170 : 0) : thr * Math.min(S.fmax, S.watt / Math.max(0.5, this.u));
+      this.rpm = 0;
+    }
     // --- cambio automatico
     if (this.auto && this.gear > 0 && this.shiftT <= 0) {
       // cambio sportivo: col gas giù cerca subito la marcia che tiene il motore in coppia (kickdown anche di più marce),
@@ -236,7 +241,7 @@ export class Car {
   collide() {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const circles = this.circles;
-    const near = this.w.nearColliders(this.x, this.z, this.reach); if (this.w.carOnly) this.w.carOnly(this.x, this.z, this.reach, near);
+    const near = this.w.nearColliders(this.x, this.z, this.reach);
     let hit = 0, hO = 0, hN = null, hC = null, hR = 0;
     for (const [o, rad] of circles) {
       let cx = this.x + fx * o, cz = this.z + fz * o;

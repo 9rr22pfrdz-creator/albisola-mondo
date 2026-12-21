@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt45';
+import { VEHICLES } from './vehicles.js?v=gt46';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -44,6 +44,62 @@ function partOf(L, cx, cy, cz, nx, ny, nz) {
 }
 const KIND = [null, 'hood', 'door', 'door', 'door', 'door', 'bump', 'bump', 'trunk'];
 
+// tagli netti lungo i bordi delle portiere: i triangoli delle fiancate che stanno a cavallo di un bordo (davanti, dietro, sotto,
+// sopra) vengono tagliati in due lungo quel piano, con tutti gli attributi interpolati. Senza, ogni triangolo va per intero da
+// una parte o dall'altra e la portiera aperta (e il vano che lascia) ha i bordi a dente di sega
+function cutGeo(geo, L) {
+  const g = geo.index ? geo.toNonIndexed() : geo, names = Object.keys(g.attributes), A = names.map((n) => g.attributes[n].array), S = names.map((n) => g.attributes[n].itemSize);
+  const st = S.reduce((a, b) => a + b, 0), pos = g.attributes.position.array, nT = pos.length / 9, pi = names.indexOf('position'), ni = names.indexOf('normal');
+  const off = []; { let o = 0; for (const s of S) { off.push(o); o += s; } }
+  const groups = g.groups.length ? g.groups : [{ start: 0, count: nT * 3, materialIndex: 0 }];
+  const mat = new Uint8Array(nT); for (const gr of groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
+  const z0 = Math.min(...L.doors.map((d) => d[0])), z1 = Math.max(...L.doors.map((d) => d[1]));
+  const planes = [...new Set(L.doors.flat())].map((v) => [2, v]).concat([[1, L.dy[0]], [1, L.dy[1]]]);
+  const vert = (i) => { const v = new Float32Array(st); for (let q = 0; q < A.length; q++) for (let c = 0; c < S[q]; c++) v[off[q] + c] = A[q][i * S[q] + c]; return v; };
+  const P = (v, ax) => v[off[pi] + ax];
+  const lerpV = (a, b, u) => { const v = new Float32Array(st); for (let c = 0; c < st; c++) v[c] = a[c] + (b[c] - a[c]) * u; if (ni >= 0) { const o = off[ni], l = Math.hypot(v[o], v[o + 1], v[o + 2]) || 1; v[o] /= l; v[o + 1] /= l; v[o + 2] /= l; } return v; };
+  // un poligono convesso tagliato da un piano: la parte dal lato sgn (Sutherland-Hodgman)
+  const clip = (poly, ax, val, sgn) => {
+    const out = []; for (let i = 0; i < poly.length; i++) {
+      const a = poly[i], b = poly[(i + 1) % poly.length], da = (P(a, ax) - val) * sgn, db = (P(b, ax) - val) * sgn;
+      if (da >= 0) out.push(a); if ((da >= 0) !== (db >= 0)) out.push(lerpV(a, b, da / (da - db)));
+    }
+    return out.length >= 3 ? out : null;
+  };
+  const out = [];   // [triangolo originale] oppure [materiale, v0, v1, v2] per i pezzi tagliati
+  let cut = 0;
+  for (let t = 0; t < nT; t++) {
+    const o = t * 9, x0 = pos[o], y0 = pos[o + 1], q0 = pos[o + 2], ax = pos[o + 3] - x0, ay = pos[o + 4] - y0, az = pos[o + 5] - q0, bx = pos[o + 6] - x0, by = pos[o + 7] - y0, bz = pos[o + 8] - q0;
+    const nx = ay * bz - az * by, nl = Math.hypot(nx, az * bx - ax * bz, ax * by - ay * bx) || 1;
+    const xm = Math.max(Math.abs(x0), Math.abs(pos[o + 3]), Math.abs(pos[o + 6])), zl = Math.min(q0, pos[o + 5], pos[o + 8]), zh = Math.max(q0, pos[o + 5], pos[o + 8]), yl = Math.min(y0, pos[o + 4], pos[o + 7]), yh = Math.max(y0, pos[o + 4], pos[o + 7]);
+    const side = xm > L.W * 0.45 && Math.abs(nx / nl) > 0.25 && zh > z0 - 0.05 && zl < z1 + 0.05 && yh > L.dy[0] - 0.05 && yl < L.dy[1] + 0.05;
+    if (!side || !planes.some(([a, v]) => (a === 2 ? zl : yl) < v - 1e-4 && (a === 2 ? zh : yh) > v + 1e-4)) { out.push(t); continue; }
+    let polys = [[vert(t * 3), vert(t * 3 + 1), vert(t * 3 + 2)]];
+    for (const [a, val] of planes) {
+      const nxt = []; for (const q of polys) {
+        let lo = 1e9, hi = -1e9; for (const v of q) { const c = P(v, a); if (c < lo) lo = c; if (c > hi) hi = c; }
+        if (lo > val - 1e-4 || hi < val + 1e-4) { nxt.push(q); continue; }
+        const qa = clip(q, a, val, 1), qb = clip(q, a, val, -1); if (qa) nxt.push(qa); if (qb) nxt.push(qb);
+      }
+      polys = nxt;
+    }
+    for (const q of polys) for (let i = 1; i + 1 < q.length; i++) out.push([mat[t], q[0], q[i], q[i + 1]]);
+    cut++;
+  }
+  if (!cut) return g;
+  // geometria nuova, triangoli in ordine di materiale (i gruppi restano contigui)
+  const mOf = (e) => (typeof e === 'number' ? mat[e] : e[0]), order = out.map((e, i) => i).sort((p, q) => mOf(out[p]) - mOf(out[q]) || p - q), n = order.length, ng = new THREE.BufferGeometry();
+  for (let q = 0; q < A.length; q++) {
+    const s = S[q], src = A[q], dst = new src.constructor(n * 3 * s);
+    order.forEach((i, k) => { const e = out[i];
+      if (typeof e === 'number') dst.set(src.subarray(e * 3 * s, e * 3 * s + 3 * s), k * 3 * s);
+      else for (let j = 0; j < 3; j++) for (let c = 0; c < s; c++) dst[(k * 3 + j) * s + c] = e[j + 1][off[q] + c]; });
+    ng.setAttribute(names[q], new THREE.BufferAttribute(dst, s));
+  }
+  if (g.groups.length) { let s = 0; while (s < n) { let e = s; const m0 = mOf(out[order[s]]); while (e < n && mOf(out[order[e]]) === m0) e++; ng.addGroup(s * 3, (e - s) * 3, m0); s = e; } }
+  if (g !== geo) g.dispose();
+  return ng;
+}
 // divide una mesh (anche con più materiali) in pezzi: restituisce Map id → geometria (posizioni a riposo, nel sistema del gruppo)
 function splitGeo(geo, L) {
   const g = geo.index ? geo.toNonIndexed() : geo;
@@ -84,6 +140,7 @@ function hingeOf(L, id, side) {
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
 const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
 const INNER = new THREE.MeshLambertMaterial({ color: '#0d0d0e', side: THREE.BackSide });
+const LINING = new THREE.MeshLambertMaterial({ color: '#34353a', side: THREE.BackSide });   // pannello interno delle portiere
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
 // stato dei danni di un modello guidabile (M: { group, wheels, veh, ... } come lo crea main.js o il traffico)
@@ -107,7 +164,7 @@ export class Dmg {
       const big = m.geometry.attributes.position.count > 600;
       if (big) {   // scocca: divisa in pezzi
         const geo = m.geometry.clone(); geo.applyMatrix4(rel);
-        const parts = splitGeo(geo, L); geo.dispose();
+        const cg = L.doors.length ? cutGeo(geo, L) : geo, parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
         for (const [id, pg] of parts) {
           const mm = new THREE.Mesh(pg, m.material); mm.castShadow = m.castShadow;
           if (id === 0) { G.add(mm); this.body = mm; } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }
@@ -133,6 +190,7 @@ export class Dmg {
   hit(lx, lz, dx, dz, amount, ly, loss) {
     if (this.dead || amount <= 0) return;
     this.hp = Math.max(0, this.hp - (loss ?? amount / TOUGH));
+    if (this.v.bici) { this.hp = Math.max(this.hp, HP.SMOKE + 1); return; }   // una bicicletta non fuma, non brucia e non si ammacca: cade
     if (amount < 6) return;
     this.prep();
     const L = this.L, depth = Math.min(0.26, 0.012 + amount * 0.00045), R = clamp(0.35 + amount * 0.0012, 0.35, 1.1);
@@ -200,13 +258,23 @@ export class Dmg {
     (this.off || (this.off = [])).push({ p, dx, dz, k: Math.min(1.6, 0.6 + amount / 300) });
     if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
   }
+  // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
+  // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dentro la scocca e dietro la portiera: lamiera scura
+  // (senza, il guscio aperto si vedrebbe vuoto da dietro)
+  door(id) {
+    if (!this.L.doors.length || this.dead) return null;
+    this.prep(); const p = this.parts.find((q) => q.id === id); if (!p || p.st === 2) return null;
+    if (!p.lining) { p.lining = []; for (const e of this.def) if (!e.small && e.m.parent === p.piv) { const m = new THREE.Mesh(e.m.geometry, LINING); p.piv.add(m); p.lining.push(m); } }
+    if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
+    return p;
+  }
   // pezzi staccati da questo fotogramma (li prende chi li fa volare)
   takeOff() { const o = this.off; this.off = null; return o; }
   // pezzi allentati che sbattono: portiere che si aprono in frenata e con le curve, cofano sollevato dal vento, paraurti penzoloni
   update(dt, sp, ax, lat) {
     if (!this.ready) return; this.t += dt;
     for (const p of this.parts) {
-      if (p.st !== 1) continue;
+      if (p.st !== 1 || p.hand) continue;   // p.hand: la tiene qualcuno (js/board.js)
       let acc;
       if (p.kind === 'door') { const sideK = p.id % 2 === 0 ? 1 : -1; acc = -ax * 1.4 + lat * sideK * 1.1 - sp * sp * 0.012 * Math.sign(p.ang + 0.05) * (p.ang > 0.05 ? 1 : 0) - p.av * 2.2; }
       else if (p.kind === 'hood') { const tgt = Math.min(0.95, 0.12 + sp * 0.03) + Math.sin(this.t * 14) * 0.04 * Math.min(1, sp / 15); acc = (tgt - p.ang) * 40 - p.av * 6; }

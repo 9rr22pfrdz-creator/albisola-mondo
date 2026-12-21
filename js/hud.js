@@ -1,7 +1,7 @@
 // Partita e interfaccia: salvataggio, statistiche, soldi, nomi delle zone, messaggi d'aiuto.
 // Tutto resta nel browser (localStorage); niente dati mandati fuori.
 const KEY = 'albgt.save';
-const blank = () => ({ v: 1, money: 0, t: 0, car: null, hero: null, st: { car: 0, foot: 0, swim: 0, vmax: 0, jumps: 0, smash: 0, splash: 0, exits: 0, air: 0, stolen: 0, peds: 0, ko: 0, deaths: 0, shots: 0, downed: 0, blasts: 0 }, zones: [], tips: [], hp: 100, armor: 0 });
+const blank = () => ({ v: 1, money: 0, t: 0, car: null, hero: null, st: { car: 0, foot: 0, swim: 0, vmax: 0, jumps: 0, smash: 0, splash: 0, exits: 0, air: 0, stolen: 0, peds: 0, ko: 0, deaths: 0, shots: 0, downed: 0, blasts: 0, meals: 0, robbed: 0, shops: 0, clothes: 0, killed: 0, rescues: 0 }, zones: [], tips: [], hp: 100, armor: 0 });
 export function newGame() { return blank(); }
 export function loadGame() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) { const n = blank(); return Object.assign(n, s, { st: Object.assign(n.st, s.st || {}) }); } } catch (e) { /* salvataggio rovinato: partita nuova */ }
@@ -35,22 +35,37 @@ export function statRows(g, nZones) {
     ['Strada in auto', km(s.car)], ['Strada a piedi', km(s.foot)], ['A nuoto', km(s.swim)],
     ['Velocità massima', Math.round(s.vmax) + ' km/h'], ['Volo più lungo in auto', s.air.toFixed(1).replace('.', ',') + ' s'],
     ['Salti', String(s.jumps)], ['Oggetti abbattuti', String(s.smash)], ['Auto finite in mare', String(s.splash)],
-    ['Volte sceso dall\'auto', String(s.exits)], ['Veicoli presi', String(s.stolen || 0)], ['Pedoni investiti', String(s.peds || 0)], ['Pedoni stesi a pugni', String(s.ko || 0)], ['Colpi sparati', String(s.shots || 0)], ['Esplosivi lanciati', String(s.blasts || 0)], ['Pedoni abbattuti con le armi', String(s.downed || 0)], ['Ricoveri al pronto soccorso', String(s.deaths || 0)], ['Zone visitate', g.zones.length + (nZones ? ' su ' + nZones : '')],
+    ['Veicoli comprati dai concessionari', String(s.vbuy || 0)], ['Veicoli venduti ai concessionari', String(s.vsold || 0)],
+    ['Volte sceso dall\'auto', String(s.exits)], ['Veicoli presi', String(s.stolen || 0)], ['Pedoni investiti', String(s.peds || 0)], ['Pedoni stesi a pugni', String(s.ko || 0)], ['Colpi sparati', String(s.shots || 0)], ['Esplosivi lanciati', String(s.blasts || 0)], ['Pedoni abbattuti con le armi', String(s.downed || 0)], ['Pedoni uccisi', String(s.killed || 0)], ['Interventi dell\'ambulanza', String(s.rescues || 0)], ['Passanti rapinati', String(s.robbed || 0)], ['Negozi rapinati', String(s.shops || 0)], ['Ricoveri al pronto soccorso', String(s.deaths || 0)], ['Pasti e consumazioni', String(s.meals || 0)], ['Capi di vestiario comprati', String(s.clothes || 0)], ['Zone visitate', g.zones.length + (nZones ? ' su ' + nZones : '')],
   ];
 }
 
-// riquadro d'aiuto in alto a sinistra: un messaggio alla volta, in coda; quelli "una volta sola" restano segnati nella partita
+// riquadro d'aiuto in alto a sinistra: un messaggio alla volta, in coda; quelli "una volta sola" restano segnati nella partita.
+// hold(m): un messaggio che ora non va (per esempio quelli sulla guida dentro un negozio) aspetta in coda, e se è già sullo
+// schermo torna in coda. o.ok(): il messaggio vale solo finché è vero (vicino a quella porta, con quel menu aperto, in quel
+// negozio): se smette di valere esce dalla coda o dallo schermo e, se non è rimasto in vista almeno 3 s, non conta come visto (tornerà
+// quando servirà di nuovo).
+// o.first: passa davanti a tutti, anche a quello sullo schermo (quello del menu appena aperto)
 export class Help {
-  constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; }
-  tip(id, text, secs = 7) {
+  constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; this.hold = null; }
+  tip(id, text, secs = 7, o = null) {
     if (id) { if (this.g.tips.includes(id) || this.q.some(m => m.id === id) || (this.cur && this.cur.id === id)) return false; }
-    this.q.push({ id, text, secs }); return true;
+    const m = { id, text, secs, ok: o && o.ok };
+    if (o && o.first) { if (this.cur) { const c = this.cur; this.unseen(c); this.q.unshift(c); this.cur = null; this.t = 0; } this.q.unshift(m); }   // subito: quello sullo schermo torna in coda
+    else this.q.push(m);
+    return true;
   }
   clear() { this.q.length = 0; this.t = 0; this.cur = null; this.el.classList.remove('show'); }
+  unseen(m) { const k = this.g.tips.indexOf(m.id); if (k >= 0) this.g.tips.splice(k, 1); }
   update(dt) {
+    const H = this.hold;
+    for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].ok && !this.q[i].ok()) this.q.splice(i, 1);   // fuori contesto: via
+    if (this.cur && this.cur.ok && !this.cur.ok()) { if (this.cur.secs - this.t < 3) this.unseen(this.cur); this.cur = null; this.el.classList.remove('show'); this.t = -0.3; }
+    if (this.cur && H && H(this.cur)) { const m = this.cur; this.unseen(m); this.q.unshift(m); this.t = 0; }   // torna in coda
     if (this.cur) { this.t -= dt; if (this.t <= 0) { this.cur = null; this.el.classList.remove('show'); this.t = -0.6; } return; }
     if (this.t < 0) { this.t += dt; return; }
-    const m = this.q.shift(); if (!m) return;
+    const i = H ? this.q.findIndex((q) => !H(q)) : 0; if (i < 0) return;
+    const m = this.q.splice(i, 1)[0]; if (!m) return;
     this.cur = m; this.t = m.secs; this.el.textContent = m.text; this.el.classList.add('show');
     if (m.id) this.g.tips.push(m.id);
   }
