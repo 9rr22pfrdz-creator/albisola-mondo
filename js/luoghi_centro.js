@@ -346,18 +346,31 @@ function liberty(F, S, b, o) {
   if (o.fregio) fregio(F, S, Y1 - .42, 1.25, nb, .16); const yc = o.fregio ? Y1 + .83 : Y1 + .1; F.corn(0, L, -.6, 1.0, yc, yc + .62, C); for (let i = 0; i < nb * 2; i++) { const s = pa * (i + .5) / 2; F.box(s - .09, s + .09, .1, .75, yc - .32, yc, C2, { s: 1 }); }
 }
 
-// torretta d'angolo sulla darsena: bovindi sopra il portico, altana a colonnine e cupolino verde
+// palazzo d'angolo sulla darsena: intonaco ocra, bugnato chiaro agli spigoli, balconate, mensole sotto la gronda; sullo spigolo
+// tre bovindi uno sull'altro, altana ad archetti all'altezza dell'ultimo piano e cupolino verde
 function torrettaLiberty(b, S) {
   if (S.t.torrettaLiberty) return; S.t.torrettaLiberty = 1;
-  const { lin } = S, C = lin(0xe6dcc4), C2 = lin(0xcdbf9f), V = lin(0x222a30), VE = lin(0x6f9a72), x = -2253.5, z = 3108.7, Y1 = b.y1, R = 3.1, N = 8, y0 = Y1 - 16, r = R * Math.cos(Math.PI / N);
-  tornio(S, x, z, [[.6, y0 - 1.6], [R - .4, y0 - .3], [R, y0]], N, C2); tornio(S, x, z, [[R, y0], [R, Y1 + .4], [R + .55, Y1 + .5], [R + .55, Y1 + 1], [R - .5, Y1 + 1.02], [R - .5, Y1 + 5.6], [R + .3, Y1 + 5.8], [R + .3, Y1 + 6.3], [R - .3, Y1 + 6.35]], N, C, scuro(C, .95));
-  tornio(S, x, z, [[R - .3, Y1 + 6.3], [R - .45, Y1 + 7.5], [R * .62, Y1 + 8.8], [R * .3, Y1 + 9.5], [.18, Y1 + 9.8], [.12, Y1 + 11.2], [0, Y1 + 12]], N * 2, VE, scuro(VE, .92));
+  const { lin } = S, C = lin(0xe2cf9f), C2 = lin(0xc4ae80), B = lin(0xcdbb98), V = lin(0x2a3036), RO = lin(0x7c4436), VE = lin(0x7fc4ae), FE = lin(0x2b2724), x = -2253.5, z = 3108.7, Y1 = b.y1, R = 2.35, N = 8, f = b.fh, ya = Y1 - 4.4, y0 = ya - 3 * f, r = R * Math.cos(Math.PI / N);
+  tornio(S, x, z, [[.35, y0 - 2.4], [.8, y0 - 1.5], [R - .35, y0 - .5], [R, y0]], N, C2);
+  tornio(S, x, z, [[R, y0], [R, ya - .5], [R + .35, ya - .35], [R + .35, ya], [R - .5, ya + .02]], N, C, scuro(C, .95)); tornio(S, x, z, [[R - .5, ya], [R - .5, Y1 + .1]], N, lin(0x4a4338)); tornio(S, x, z, [[R - .5, Y1 + .1], [R + .1, Y1 + .1], [R + .1, Y1 + .6], [R + .4, Y1 + .75], [R + .4, Y1 + 1], [R - .1, Y1 + 1.05]], N, C, scuro(C, .95));
+  tornio(S, x, z, [[R, Y1 + 1], [R - .1, Y1 + 2], [R * .72, Y1 + 3.1], [R * .36, Y1 + 3.75], [.16, Y1 + 4], [.1, Y1 + 5], [0, Y1 + 5.6]], N * 2, VE, scuro(VE, .92));
   for (let i = 0; i < N; i++) {
     const a = (i + 1) / N * 2 * Math.PI, d = [Math.cos(a), Math.sin(a)], w = R * Math.sin(Math.PI / N), F = asse(S, [x + d[0] * r - d[1] * w, z + d[1] * r + d[0] * w], [x + d[0] * r + d[1] * w, z + d[1] * r - d[0] * w], [x + d[0] * 9, z + d[1] * 9]), L = F.L;
-    for (let k = 0; k < 4; k++) { const y = y0 + .4 + k * 4; F.vano(L / 2, 1.2, y + .9, y + 3, .02, V, C2, k < 3 ? 0 : 'a', .14, .08); F.box(L / 2 - .04, L / 2 + .04, 0, .06, y + .9, y + 3, C); F.box(-.05, L + .05, 0, .2, y - .3, y, C2, { s: 1 }); }
-    const G = asse(S, F.P(.2, -.46, 0).filter((_, k) => k !== 1), F.P(L - .2, -.46, 0).filter((_, k) => k !== 1), F.P(L / 2, 5, 0).filter((_, k) => k !== 1)); G.arco(G.L / 2, 1.05, Y1 + 1.6, Y1 + 5, .03, V, .14, C2, .1, 6); F.balau(0, L, .3, Y1 + 1, .85, C, .3);
+    for (let k = 0; k < 3; k++) { const y = y0 + k * f; F.vano(L / 2, 1.25, y + .95, y + 2.75, .02, V, RO, 0, .1, .07); F.box(L / 2 - .045, L / 2 + .045, 0, .07, y + .95, y + 2.75, RO); F.pan(L / 2 - .62, L / 2 + .62, y + 2.1, y + 2.18, .075, RO); F.pan(.2, L - .2, y + .25, y + .75, .03, C2); F.box(-.05, L + .05, 0, .14, y - .12, y + .1, C2, { s: 1 }); }
+    // altana: archetto aperto fra due colonnine
+    const o = [], n = 6, h0 = ya + 1, h1 = Y1 + .1, ra = L / 2 - .14; for (let k = 0; k <= n; k++) { const q = Math.PI * (1 - k / n); o.push([L / 2 + Math.cos(q) * ra, h1 - 1.2 + Math.sin(q) * ra]); }
+    for (let k = 0; k < n; k++) S.quad(F.P(o[k][0], 0, o[k][1]), F.P(o[k + 1][0], 0, o[k + 1][1]), F.P(o[k + 1][0], 0, h1), F.P(o[k][0], 0, h1), C); for (const [s0, s1] of [[0, .14], [L - .14, L]]) F.pan(s0, s1, h1 - 1.2, h1, 0, C);
+    F.box(-.1, .1, -.1, .1, ya, h1 - 1.2, C2); F.balau(0, L, 0, ya, .9, C, .28); S.tri(F.P(0, 0, h1 - .02), F.P(L, 0, h1 - .02), [x, h1 - .02, z], C2);
+  }
+  // facciate libere del palazzo
+  for (const o of S.d.b) if (o.id.startsWith('229062_14221') && !o.pz) for (let q = 0; q < o.r.length / 2; q++) {
+    const F = lato(S, o, q), L = F.L, y = o.y0, T = o.y1; if (L < 5 || F.n[0] < -.75 || !libero(S, o, q)) continue; const nb = Math.max(1, Math.round(L / 3.3)), w = L / nb;
+    for (const e of [0, L]) for (let k = 0; y + f + k * .8 < T - .8; k++) { const l = k % 2 ? .5 : .75; F.box(e ? L - l : 0, e ? L : l, 0, .07, y + f + k * .8 + .04, y + f + k * .8 + .76, B); }
+    F.box(0, L, 0, .16, y + f * 1 - .15, y + f + .12, B, { s: 1 }); F.box(0, L, 0, .75, T - .3, T + .05, B, { s: 1 }); for (let k = 0; k < nb * 2; k++) { const s = w * (k + .5) / 2; F.box(s - .1, s + .1, 0, .6, T - .75, T - .3, C2, { s: 1 }); }
+    if (nb > 2) for (const k of [3, 5]) { const c0 = w * Math.floor((nb - 2) / 2) + .3, c1 = c0 + 2 * w - .6, yy = y + k * f; if (yy + 2 > T) continue; F.box(c0, c1, 0, .95, yy - .16, yy, B, { s: 1 }); F.box(c0, c1, .9, .94, yy + .92, yy + .97, FE, { d: 1 }); const m = Math.round((c1 - c0) / .14); for (let j = 0; j <= m; j++) { const s = c0 + (c1 - c0) * j / m; F.pan(s - .012, s + .012, yy, yy + .95, .92, FE); } }
   }
 }
+const ocra = { c: 0xdcb988, g: 0xd9c9a4, s: 0x5a2f25, u: 0 };
 
 // ------------------------------------------------------------------ piazza Mameli: monumento ai Caduti (sagoma generica con la campana)
 function mameli(S, x, z) {
@@ -387,7 +400,7 @@ export const CENTRO = {
   '229062_12351': { senza: 'tetto', fai: brandale }, '229062_12351_q0': { senza: 'tetto', fai: brandale }, '229062_12351_k0': { senza: 'tetto', fai: brandale },
   'osm1390233148': torreAntica(0xa0694a, 1), 'osm766143508': torreAntica(0x85796a, 0),   // torri dei Corsi e dei Riario
   '229062_12352': { fai: anziani },
-  '229062_14221': { fai: torrettaLiberty }, '229062_14221_q0': { fai: torrettaLiberty }, '229062_14221_k0': { fai: torrettaLiberty },
+  '229062_14221': { stile: ocra, fai: torrettaLiberty }, '229062_14221_q0': { stile: ocra, fai: torrettaLiberty }, '229062_14221_k0': { stile: ocra, fai: torrettaLiberty }, '229062_14221_k1': { stile: ocra },
   '229062_12053': { fai: stazione },
   '229062_12296': { fai: giustizia }, '229062_12295': { senza: 'tutto', fai: giustiziaBasso },
   // via Paleocapa: il palazzo dei pavoni (sei moduli) e i dirimpettai
