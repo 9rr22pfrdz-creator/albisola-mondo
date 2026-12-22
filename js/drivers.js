@@ -154,6 +154,7 @@ export class Drivers {
     for (let i = this.out.length - 1; i >= 0; i--) {
       const e = this.out[i], { c, p, S } = e; e.t += dt; const u = ss((e.t - 0.12) / 0.5), y = lerp(c.y + e.ry, e.y, ss((e.t - 0.25) / 0.35));
       if (p.gone) { this.out.splice(i, 1); continue; }
+      if (p.dead) { this.out.splice(i, 1); const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = p.x, z = p.z; this.free(c, p); p.x = x; p.z = z; this.crowd.knock(p, q * 1.2, -s * 1.2, 0.3, 0, 1.2); continue; }   // colpito mentre scendeva: cade lì
       const lx = lerp(S.x, e.W, u), sn = Math.sin(c.yaw), cs = Math.cos(c.yaw); p.x = c.x + cs * lx + sn * S.z; p.z = c.z - sn * lx + cs * S.z; p.y = y; p.a = c.yaw + Math.PI / 2 * ss(e.t / 0.4); _e.set(0, p.a, 0); p.held.q.setFromEuler(_e);
       const st = { lean: 0.55, hy: 0.86, head: -0.2, la: -0.7, ra: -0.5, lf: -0.9, rf: -0.9, az: 0.3, ll: -0.9, rl: -0.2, lk: 0.9, rk: 0.7, llz: 0, rlz: 0, chestZ: 0, hdy: 0, hz: 0, lz: -0.3, rz: 0.3 }, T = {}; for (const k in st) T[k] = lerp((e.T0 && e.T0[k]) ?? st[k], st[k], u); T.r = 20; p.clip = () => T;
       if (e.t > 0.62) { this.out.splice(i, 1); this.free(c, p); this.OCC.scatter(c, p); }
