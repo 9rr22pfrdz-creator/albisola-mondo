@@ -220,7 +220,7 @@ export class Sviluppo {
   tasto(k, giu) { if (!this.cam) return false; if (giu && k === 'KeyR') { this.velocita(1); return true; } if (giu && k === 'Enter') { this.vieni(); return true; } if (!/^(Key[WASDEQ]|Arrow|Space|Shift)/.test(k)) return false; this.kd[k] = giu; return true; }
   velocita(d) { const C = this.cam; C.v = this.vel = (C.v + d + VEL.length) % VEL.length; this.info(); }
   vieni() { const C = this.cam; if (!C) return; this.vai({ x: C.x, z: C.z, a: C.yaw, n: 'Qui' }, this.G.ST.mode === 'foot' ? 'piedi' : 'auto'); }
-  info() { const C = this.cam, G = this.G; if (!C || !this.sv) return; const t = VEL[C.v] + ' m/s'; if (this.sv.textContent !== t) this.sv.textContent = t; const i = `x ${C.x.toFixed(0)}  z ${C.z.toFixed(0)}  quota ${C.y.toFixed(0)} m\n${this.dove(C.x, C.z)}` + (G.isTouch ? '' : '\nWASD vola · E Q su e giù · Maiusc veloce · R velocità · Invio vieni qui · Esc menu'); if (this.lbi.textContent !== i) this.lbi.textContent = i; }
+  info() { const C = this.cam, G = this.G; if (!C || !this.sv) return; const t = VEL[C.v] + ' m/s'; if (this.sv.textContent !== t) this.sv.textContent = t; const i = `x ${C.x.toFixed(0)}  z ${C.z.toFixed(0)}  quota ${C.y.toFixed(0)} m\n${this.dove(C.x, C.z)}` + (G.pad() ? '\nLevette per volare e guardare · RT LT su e giù · LB RB velocità · A vieni qui · B torna al gioco' : G.isTouch ? '' : '\nWASD vola · E Q su e giù · Maiusc veloce · R velocità · Invio vieni qui · Esc menu'); if (this.lbi.textContent !== i) this.lbi.textContent = i; }
   sopra() {   // i comandi della camera sopra lo schermo: a sinistra ci si muove, altrove si guarda
     const G = this.G, L = G.$('#libera'); L.classList.remove('hide');
     if (!this.sv) {

@@ -1216,7 +1216,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') K.KeyZ = true;   // MIRA a piedi: vale anche coi menu dei negozi aperti (rapine)
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
   if (MENU.open) { MENU.key(e); return; }   // al bancone di un negozio i tasti vanno al menu
-  if (SVI.cam && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
+  if (SVI.cam && !MAP.open && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
   if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -1425,6 +1425,7 @@ function padTick(dt) {
     if (d && d !== st(q)) inizioSel(inizioI + d); if (hit('a') || hit('start')) { PAD.fermo = true; inizioBtn()[inizioI].click(); } else if (hit('b') && !$('#stConf').classList.contains('hide')) inizioConf(false);
     return;
   }
+  if (document.body.classList.contains('nudo')) { if (Object.keys(p).some((k) => p[k] === true && !q[k])) { PAD.fermo = true; SVI.nudo(false); return; } }   // interfaccia nascosta: un tasto la rimette e non fa altro
   const pausa = !$('#menu').classList.contains('hide'); if (q.l3 && ST.horn && (pausa || MAP.open || SV.st)) hornSet(false);   // col menu aperto il clacson non resta a suonare
   if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }   // prima del menu: può stargli sopra
   if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, q, dt); return; }
@@ -1444,6 +1445,7 @@ function padTick(dt) {
   PAD.k = '';
   if (PAD.fermo) { if (p.a || p.b || p.x || p.y || p.start) return; PAD.fermo = false; }   // il tasto che ha chiuso un menu non fa anche saltare o frenare
   PAD.p = p; if (hit('start')) { toggleMenu(true); PAUSA.usa(1); return; }
+  if (SVI.cam) { if (hit('a')) SVI.vieni(); else if (hit('b')) SVI.camFine(); else if (hit('lb')) SVI.velocita(-1); else if (hit('rb')) SVI.velocita(1); else if (hit('su')) mapOpen(); return; }   // camera libera: levette e grilletti li legge js/sviluppatore.js
   if (hit('y')) toggleFoot(); if (hit('vista')) cycleCam();
   if (hit('su') && !ACT.key() && !LIFE.dead && !INT.st) { mapOpen(); return; }
   if (hit('giu')) resetCar();
@@ -2780,7 +2782,7 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ora: () => dnClock(),
-  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => (JP.n ? readPad() : null),
+  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
   elabora: (max) => {   // js/tuning.js: ogni voce allo stadio più alto (i kit che si regolano restano alla loro posizione); quelle che il veicolo non monta le scarta setTune
