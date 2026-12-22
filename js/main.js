@@ -1211,8 +1211,8 @@ const BOARD = new Board({ hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, tr
 
 // ---------------- input
 const K = {};
-const inp = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false };
-const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0 };
+const inp = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0, analog: false };
+const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0 };
 let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
@@ -1248,7 +1248,7 @@ function holdBtn(el, key, val = 1) {
   const chk = (e) => { if (!touch[key]) return; for (const t of e.touches) if (el.contains(t.target)) return; touch[key] = 0; el.classList.remove('on'); };
   addEventListener('touchend', chk); addEventListener('touchcancel', chk);
 }
-holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back'); holdBtn($('#bAtk'), 'atk');   // 👊 o l'arma: SPARA (pugni)
+holdBtn($('#hand'), 'hand'); holdBtn($('#bRun'), 'run'); holdBtn($('#bBack'), 'back'); holdBtn($('#bAtk'), 'atk'); holdBtn($('#bNos'), 'nos');   // 👊 o l'arma: SPARA (pugni)
 $('#bAtk').addEventListener('touchstart', () => { fireQ = true; });   // un tocco veloce dà comunque un colpo (o un pugno)
 for (const ev of ['click', 'touchend']) $('#weap').addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); nextArm(1); });   // tocco sull'arma: la prossima (mirando: il prossimo bersaglio)
 // ⌖ MIRA al tocco: un tocco breve la accende e la lascia accesa (così lo stesso pollice può poi sparare), un altro la spegne;
@@ -1438,6 +1438,8 @@ function readInput(dt) {
   inp.brk = brk; inp.hand = hand; inp.analog = analog;
   // impennata sui due ruote: gas e freno insieme (anche col dito sulle due zone), o Maiusc col gas
   inp.wh = ST.mode === 'car' && NOW.two && !NOW.fallen && ((thr > 0.4 && brk > 0.3) || ((K.ShiftLeft || K.ShiftRight) && thr > 0.2)) ? 1 : 0;
+  // NOS (gt58): tenuto premuto. N, Maiusc in auto (sui due ruote Maiusc impenna), il pulsante sul telefono, X sul joypad
+  inp.nos = ST.mode === 'car' && (K.KeyN || touch.nos || ((K.ShiftLeft || K.ShiftRight) && !NOW.two) || (pad && pad.x)) ? 1 : 0;
   inp.steer = clamp(st, -1, 1);
 }
 

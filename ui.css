@@ -1,0 +1,20 @@
+/* Stile comune dell'interfaccia (gt58): colori, caratteri e pezzi usati da menu di pausa, comandi, officine e negozi.
+   I colori vengono dalla ceramica di Albisola: blu cobalto su smalto bianco; il giallo segna la scelta, il rosso il pericolo. */
+@font-face{font-family:'GT Titoli';src:url(fonts/oswald.woff2) format('woff2');font-weight:400 900;font-display:swap}
+@font-face{font-family:'GT Cifre';src:url(fonts/robotocondensed.woff2) format('woff2');font-weight:400 900;font-display:swap}
+:root{
+  --notte:#081226;--cobalto:#17419c;--cobalto-2:#2d63d6;--smalto:#f3f1ea;--giallo:#f6c62f;--rosso:#e5412d;--verde:#6fdc8c;--cielo:#8fb9ff;
+  --lastra:rgba(8,18,38,.78);--lastra-2:rgba(8,18,38,.55);--filo:rgba(243,241,234,.16);--filo-2:rgba(243,241,234,.34);--spento:rgba(243,241,234,.66);
+  --titoli:'GT Titoli','Arial Narrow',system-ui,sans-serif;--cifre:'GT Cifre','Arial Narrow',system-ui,sans-serif;--testo:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif;
+  --sT:env(safe-area-inset-top,0px);--sR:env(safe-area-inset-right,0px);--sB:env(safe-area-inset-bottom,0px);--sL:env(safe-area-inset-left,0px);
+}
+.ico{width:1em;height:1em;display:inline-block;vertical-align:-.14em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;flex:none}
+.ico .p{fill:currentColor;stroke:none}
+/* tasto della tastiera o del joypad accanto a un'azione */
+.tasto{display:inline-block;min-width:1.5em;padding:.08em .4em;border-radius:.3em;background:var(--smalto);color:var(--notte);font:700 .82em/1.45 var(--cifre);text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.45)}
+/* bottone pieno: l'azione principale di una schermata (giallo); .b2 le altre */
+.gbtn{font:600 15px/1 var(--titoli);letter-spacing:.02em;color:var(--notte);background:var(--giallo);border:0;border-radius:6px;padding:12px 18px;min-height:44px;cursor:pointer}
+.gbtn.b2{background:rgba(243,241,234,.1);color:var(--smalto);box-shadow:inset 0 0 0 1px var(--filo-2)}
+.gbtn.ko{background:var(--rosso);color:#fff}
+.gbtn:disabled{opacity:.4;cursor:default}
+.gbtn:focus-visible,.riga:focus-visible{outline:3px solid var(--cielo);outline-offset:2px}
