@@ -1,0 +1,57 @@
+// Vetri dei veicoli vicini (gt56). Le auto in sosta e quelle del traffico sono istanze (js/world.js, js/traffic.js): i loro vetri
+// trasparenti stanno tutti in una mesh sola (BatchedMesh), qualunque sia il modello: una chiamata per tutta la strada, ordinata da
+// dietro in avanti. I modelli interi vicini in sosta non disegnano il vetro (js/vehicles.js, vehHi), le istanze del traffico lo ritirano
+// quando sono segnate vicine (attributo iLamp, + 4). Fra 22 e 36 m il vetro diventa opaco da sé (js/models.js, GLASS): oltre, il traffico
+// torna al vetro opaco della sua geometria senza che si noti. I veicoli col modello proprio (guidati, ammaccati, lasciati) hanno i vetri
+// nel loro modello, perché si incrinano e si rompono (js/damage.js).
+import * as THREE from 'three';
+import { VEHICLES, vehHi } from './vehicles.js?v=gt55';
+import { GLASS_B } from './models.js?v=gt55';
+
+const IN = 40, OUT = 44;   // traffico: da qui in qua vetri trasparenti (il vetro è già opaco dai 36 m)
+const MAX = 420, VERTS = 26000;
+export class Glass {
+  constructor(scene) {
+    const m = this.mesh = new THREE.BatchedMesh(MAX, VERTS, 0, GLASS_B); m.frustumCulled = false; m.renderOrder = 4; m.castShadow = false; m.receiveShadow = true; m.name = 'vetri';
+    scene.add(m); this.geo = new Map(); this.free = []; this.n = 0; this.on = new Map(); this.t = 0; this._m = new THREE.Matrix4(); m.visible = false;
+  }
+  // la parte vetrata di un modello, copiata una volta sola nella mesh comune (o -1: niente vetri o posto finito)
+  geoId(i) {
+    let id = this.geo.get(i); if (id !== undefined) return id; id = -1;
+    const v = VEHICLES[i], src = v.hero || v.two || v.boat || v.plane ? null : vehHi(i)[0].geo, s = src ? src.userData.gStart : undefined;
+    if (s !== undefined && src.attributes.position.count > s) {
+      const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['pm', 1]]) g.setAttribute(k, new THREE.BufferAttribute(src.attributes[k].array.slice(s * n), n));
+      try { id = this.mesh.addGeometry(g); } catch (e) { console.warn('vetri: mesh piena', v.k); }
+      g.dispose();
+    }
+    this.geo.set(i, id); return id;
+  }
+  take(gid) {
+    let id = this.free.pop(); if (id === undefined) { if (this.n >= MAX) return -1; id = this.mesh.addInstance(gid); this.n++; } else { this.mesh.setGeometryIdAt(id, gid); this.mesh.setVisibleAt(id, true); }
+    return id;
+  }
+  drop(id) { if (id < 0) return; this.mesh.setVisibleAt(id, false); this.free.push(id); }
+  // un fotogramma, dopo traffico e mondo: cam posizione della camera
+  update(traffic, world, cam) {
+    const t = ++this.t, on = this.on, B = this.mesh;
+    // in sosta: una lista di posti per ogni mesh di istanze; si riscrivono solo se la mesh è cambiata (riordino o auto abbattuta)
+    for (const T of world.tiles.values()) for (const S of T.cars || []) for (const [i, L] of S.hi) {
+      const m = L[0]; if (!m.visible || !m.count) continue;
+      const gid = this.geoId(i); if (gid < 0) continue;
+      let e = on.get(m); if (!e) on.set(m, e = { ids: [], v: -1, t });
+      e.t = t; const v = m.instanceMatrix.version; if (e.v === v && e.ids.length === m.count) continue; e.v = v;
+      while (e.ids.length < m.count) e.ids.push(this.take(gid)); while (e.ids.length > m.count) this.drop(e.ids.pop());
+      for (let k = 0; k < m.count; k++) if (e.ids[k] >= 0) { m.getMatrixAt(k, this._m); B.setMatrixAt(e.ids[k], this._m); }
+    }
+    for (const c of traffic.cars) {
+      if (c.two || c.own || c.dead) continue;
+      let e = on.get(c); const d = Math.hypot(c.x - cam.x, c.z - cam.z); if (d > (e ? OUT : IN)) continue;
+      const gid = this.geoId(c.k); if (gid < 0) continue;
+      if (!e) { const id = this.take(gid); if (id < 0) continue; on.set(c, e = { ids: [id], t }); }
+      e.t = t; const q = traffic.shapes[c.k].meshes[0], a = q.lamp.array; q.m.getMatrixAt(c.slot, this._m); B.setMatrixAt(e.ids[0], this._m);
+      if (a[c.slot] < 4) { a[c.slot] += 4; q.lamp.needsUpdate = true; }
+    }
+    let n = 0; for (const [k, e] of on) { if (e.t === t) { n += e.ids.length; continue; } for (const id of e.ids) this.drop(id); on.delete(k); }
+    B.visible = n > 0;
+  }
+}

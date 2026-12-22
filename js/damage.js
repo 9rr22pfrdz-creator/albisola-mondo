@@ -3,7 +3,7 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt55';
+import { VEHICLES, driveGeo } from './vehicles.js?v=gt55';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -27,7 +27,8 @@ export function layoutOf(i) {
   const doors = P.bus || P.two ? [] : P.van || P.bed ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
   const L = { F, R, W, y0: P.y0, hb: P.hb, hr: P.hr, eng: [0, Math.max(P.hh, P.hb) * 0.95, P.dA > 0.5 ? F - Math.min(1.0, P.dA * 0.55) : F - 0.5],
     hood: P.dA > 0.45 && !P.two ? { z0: F - P.dA + 0.04, z1: F - 0.06, y: P.hh - 0.14 } : null,
-    doors: doors.filter(([a, b]) => b - a > 0.4), dy: [P.y0 + 0.08, P.hr - 0.08],
+    doors: doors.filter(([a, b]) => b - a > 0.4), dy: [P.y0 + (P.clad ? 0.21 : 0.14), P.hr - 0.08],   // sotto la portiera resta il sottoporta (js/vehicles.js)
+   
     bf: P.two ? null : { z: F - 0.3, y: hf - 0.05 }, br: P.two ? null : { z: R + 0.3, y: Math.min(tt - 0.16, P.y0 + 0.5) },
     trunk: !P.two && !P.bed && !P.van && P.eD > 0.3 ? { z0: R + 0.08, z1: R + P.eD - 0.03, y: P.yD - 0.12 } : null };
   return (v.layout = L);
@@ -54,6 +55,7 @@ function cutGeo(geo, L) {
   const off = []; { let o = 0; for (const s of S) { off.push(o); o += s; } }
   const groups = g.groups.length ? g.groups : [{ start: 0, count: nT * 3, materialIndex: 0 }];
   const mat = new Uint8Array(nT); for (const gr of groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
+  const PM = g.attributes.pm && g.attributes.pm.array;   // l'abitacolo (tipo 8) non si taglia e resta con la scocca
   const z0 = Math.min(...L.doors.map((d) => d[0])), z1 = Math.max(...L.doors.map((d) => d[1]));
   const planes = [...new Set(L.doors.flat())].map((v) => [2, v]).concat([[1, L.dy[0]], [1, L.dy[1]]]);
   const vert = (i) => { const v = new Float32Array(st); for (let q = 0; q < A.length; q++) for (let c = 0; c < S[q]; c++) v[off[q] + c] = A[q][i * S[q] + c]; return v; };
@@ -73,7 +75,7 @@ function cutGeo(geo, L) {
     const o = t * 9, x0 = pos[o], y0 = pos[o + 1], q0 = pos[o + 2], ax = pos[o + 3] - x0, ay = pos[o + 4] - y0, az = pos[o + 5] - q0, bx = pos[o + 6] - x0, by = pos[o + 7] - y0, bz = pos[o + 8] - q0;
     const nx = ay * bz - az * by, nl = Math.hypot(nx, az * bx - ax * bz, ax * by - ay * bx) || 1;
     const xm = Math.max(Math.abs(x0), Math.abs(pos[o + 3]), Math.abs(pos[o + 6])), zl = Math.min(q0, pos[o + 5], pos[o + 8]), zh = Math.max(q0, pos[o + 5], pos[o + 8]), yl = Math.min(y0, pos[o + 4], pos[o + 7]), yh = Math.max(y0, pos[o + 4], pos[o + 7]);
-    const side = xm > L.W * 0.45 && Math.abs(nx / nl) > 0.25 && zh > z0 - 0.05 && zl < z1 + 0.05 && yh > L.dy[0] - 0.05 && yl < L.dy[1] + 0.05;
+    const side = !(PM && PM[t * 3] > 7) && xm > L.W * 0.45 && Math.abs(nx / nl) > 0.25 && zh > z0 - 0.05 && zl < z1 + 0.05 && yh > L.dy[0] - 0.05 && yl < L.dy[1] + 0.05;
     if (!side || !planes.some(([a, v]) => (a === 2 ? zl : yl) < v - 1e-4 && (a === 2 ? zh : yh) > v + 1e-4)) { out.push(t); continue; }
     let polys = [[vert(t * 3), vert(t * 3 + 1), vert(t * 3 + 2)]];
     for (const [a, val] of planes) {
@@ -107,12 +109,14 @@ function splitGeo(geo, L) {
   const pos = g.attributes.position.array, nT = pos.length / 9;
   const groups = g.groups.length ? g.groups : [{ start: 0, count: nT * 3, materialIndex: 0 }];
   const mat = new Uint8Array(nT); for (const gr of groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
-  const pid = new Uint8Array(nT), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const PM = g.attributes.pm && g.attributes.pm.array, pid = new Uint8Array(nT), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (let t = 0; t < nT; t++) {
+    if (PM && PM[t * 3] > 7) continue;
     const o = t * 9; a.set(pos[o], pos[o + 1], pos[o + 2]); b.set(pos[o + 3], pos[o + 4], pos[o + 5]); c.set(pos[o + 6], pos[o + 7], pos[o + 8]);
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
     b.sub(a); c.sub(a); b.cross(c); const l = b.length() || 1;
     pid[t] = partOf(L, cx, cy, cz, b.x / l, b.y / l, b.z / l);
+    if (pid[t] > 1 && pid[t] < 6 && PM && !isGlass(PM[t * 3]) && cy > L.hb + 0.04) pid[t] = 0;   // i montanti e la cornice del tetto restano alla scocca: con la portiera va solo il vetro
   }
   const out = new Map();
   for (const id of new Set(pid)) {
@@ -140,55 +144,49 @@ function hingeOf(L, id, side) {
 
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
 const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
-const INNER = new THREE.MeshLambertMaterial({ color: '#1a1b1e', emissive: '#0c0c0e', side: THREE.BackSide });
 const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.DoubleSide });   // il vano sotto un pezzo staccato
-const LINING = new THREE.MeshLambertMaterial({ color: '#34353a', side: THREE.BackSide });   // pannello interno delle portiere
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
-// abitacolo (gt51): pavimento, paratia, cruscotto, volante col piantone, sedili davanti e divano dietro, nelle misure del
-// veicolo (L: layoutOf). Compare la prima volta che si apre o si perde una portiera: dal vano si vede l'interno, non la
-// strada dall'altra parte. Una geometria per tipo di veicolo, condivisa
 const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliate, per geometria di modello (gt52)
-const CABIN = new Map(), CABIN_M = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#1b1c20' });
 // materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
-export const DMG_MATS = [BROKEN_LAMP, BURNT, INNER, UNDER, LINING, CABIN_M];
-function cabinGeo(i, L) {
-  let g = CABIN.get(i); if (g) return g;
-  const parts = [], col = (hex) => new THREE.Color(hex).convertSRGBToLinear();
-  const add = (geo, hex) => { const c = col(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) { a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(geo.index ? geo.toNonIndexed() : geo); };
-  const W = L.W * 0.93, [zb, zf] = L.doors[0], h = clamp(Math.min(L.hb - 0.42, L.hr - 0.98), 0.38, 1.6), zs = zb + 0.3 * (zf - zb), xs = L.W * 0.45;
-  const zr = L.doors.length > 1 ? L.doors[L.doors.length - 1][0] : zb - 0.25, yf = h - 0.24, yd = Math.min(L.hb - 0.04, L.hr - 0.3);
-  const DARK = '#3a3c42', SEAT = '#5b5e66', TRIM = '#1e1f22';
-  add(new THREE.BoxGeometry(W * 2, 0.04, zf + 0.25 - zr).translate(0, yf, (zf + 0.25 + zr) / 2), TRIM);                  // pavimento
-  add(new THREE.BoxGeometry(W * 2, yd - yf, 0.05).translate(0, (yd + yf) / 2, zf + 0.22), TRIM);                         // paratia del motore
-  add(new THREE.BoxGeometry(W * 2, 0.2, 0.46).translate(0, yd - 0.1, zf), DARK);                                         // cruscotto
-  add(new THREE.BoxGeometry(W * 1.2, 0.05, 0.2).rotateX(-0.5).translate(0, yd - 0.02, zf - 0.2), TRIM);                  // palpebra degli strumenti
-  const wz = Math.min(zf - 0.32, zs + 0.5), wy = Math.min(yd - 0.02, h + 0.42);
-  add(new THREE.TorusGeometry(0.17, 0.022, 6, 20).rotateX(-0.42).translate(xs, wy, wz), TRIM);                          // volante
-  add(new THREE.BoxGeometry(0.3, 0.03, 0.03).rotateX(-0.42).translate(xs, wy, wz), TRIM);                                // razze
-  add(new THREE.CylinderGeometry(0.03, 0.035, zf - wz + 0.05, 6).rotateX(Math.PI / 2 - 0.42).translate(xs, wy + 0.05, (wz + zf) / 2 + 0.03), TRIM);   // piantone
-  for (const sx of [1, -1]) {   // sedili davanti
-    add(new THREE.BoxGeometry(0.46, 0.11, 0.5).translate(sx * xs, h - 0.06, zs), SEAT);
-    add(new THREE.BoxGeometry(0.46, 0.6, 0.11).rotateX(-0.22).translate(sx * xs, h + 0.24, zs - 0.33), SEAT);
-    add(new THREE.BoxGeometry(0.26, 0.16, 0.09).translate(sx * xs, h + 0.62, zs - 0.42), SEAT);
-  }
-  if (L.doors.length > 1) {   // divano dietro
-    const zq = L.doors[1][0] + 0.45 * (L.doors[1][1] - L.doors[1][0]);
-    add(new THREE.BoxGeometry(W * 1.7, 0.11, 0.48).translate(0, h - 0.06, zq), SEAT);
-    add(new THREE.BoxGeometry(W * 1.7, 0.56, 0.11).rotateX(-0.2).translate(0, h + 0.22, zq - 0.32), SEAT);
-  }
-  g = new THREE.BufferGeometry();
-  const n = parts.reduce((s, q) => s + q.attributes.position.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3);
-  let o = 0; for (const q of parts) { P.set(q.attributes.position.array, o * 3); N.set(q.attributes.normal.array, o * 3); C.set(q.attributes.color.array, o * 3); o += q.attributes.position.count; q.dispose(); }
-  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.computeBoundingSphere();
-  CABIN.set(i, g); return g;
+export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER];
+
+// ---- vetri (gt56): ogni triangolo di vetro (attributo pm da 6 a 6.98, js/models.js) appartiene a una lastra: W parabrezza, R lunotto,
+// S finestrino davanti, Q finestrini dietro, V quelli di pulmini e corriere (uno ogni metro e mezzo), + lato guida, - l'altro
+const isGlass = (pm) => pm > 5.5 && pm < 7;
+export function paneOf(pm, x, z) {
+  let t = (pm - 6) * 2; if (t >= 1) t -= 1;
+  const k = t < 0.3 ? 'W' : t < 0.41 ? 'S' : t < 0.48 ? 'V' : t < 0.53 ? 'Q' : 'R'; if (k === 'W' || k === 'R') return k;
+  return k + (x > 0 ? '+' : '-') + (k === 'V' ? Math.floor(z / 1.5 + 0.5) : '');
+}
+// cosa incontra un raggio dentro la sagoma di un veicolo: (o, d) nel sistema del modello, D i suoi danni (o null: è come nuovo).
+// Elenco [{ t, glass, pane }] in ordine di distanza: solo le facce verso chi spara (il vetro si passa, la lamiera ferma il colpo)
+export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
+  const out = [], v = VEHICLES[veh];
+  const scan = (pos, pm, T, X0 = 0, Z0 = 0) => {
+    let x0 = ox, y0 = oy, z0 = oz, ex = dx, ey = dy, ez = dz;
+    if (T) { _v.set(ox, oy, oz).applyMatrix4(T); _w.set(dx, dy, dz).transformDirection(T); x0 = _v.x; y0 = _v.y; z0 = _v.z; ex = _w.x; ey = _w.y; ez = _w.z; }
+    for (let i = 0; i < pos.length; i += 9) {
+      const q = pm ? pm[i / 3] : 1; if (q > 7) continue;
+      const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], ux = pos[i + 3] - ax, uy = pos[i + 4] - ay, uz = pos[i + 5] - az, wx = pos[i + 6] - ax, wy = pos[i + 7] - ay, wz = pos[i + 8] - az;
+      const px = ey * wz - ez * wy, py = ez * wx - ex * wz, pz = ex * wy - ey * wx, det = ux * px + uy * py + uz * pz; if (Math.abs(det) < 1e-9) continue;
+      const tx = x0 - ax, ty = y0 - ay, tz = z0 - az, a = (tx * px + ty * py + tz * pz) / det; if (a < 0 || a > 1) continue;
+      const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, b = (ex * qx + ey * qy + ez * qz) / det; if (b < 0 || a + b > 1) continue;
+      const t = (wx * qx + wy * qy + wz * qz) / det; if (t < 0 || t > max) continue;
+      const g = isGlass(q); out.push({ t, glass: g, back: det < 0, pane: g ? paneOf(q, ax + (ux + wx) / 3 + X0, az + (uz + wz) / 3 + Z0) : null });
+    }
+  };
+  if (D && D.ready) {
+    for (const e of D.def) { const g = e.m.geometry; if (g.index || !e.m.visible || !e.m.parent || !e.m.parent.visible) continue; e.m.updateMatrix(); const T = _m.copy(e.m.matrix); if (e.m.parent !== D.M.group) { e.m.parent.updateMatrix(); T.premultiply(e.m.parent.matrix); } scan(g.attributes.position.array, g.attributes.pm && g.attributes.pm.array, T.clone().invert(), e.toG.elements[12], e.toG.elements[14]); }
+  } else if (!v.hero && !v.two && !v.boat && !v.plane) { const g = driveGeo(veh); scan(g.attributes.position.array, g.attributes.pm.array, null); }
+  return out.sort((a, b) => a.t - b.t);
 }
 
 // stato dei danni di un modello guidabile (M: { group, wheels, veh, ... } come lo crea main.js o il traffico)
 export class Dmg {
   constructor(M) {
     this.M = M; this.v = VEHICLES[M.veh]; this.L = layoutOf(M.veh); this.hp = HP.MAX; this.ready = false;
-    this.dents = []; this.parts = []; this.fireT = -1; this.dead = false; this.t = 0; this.lampF = false; this.lampR = false;
+    this.dents = []; this.parts = []; this.fireT = -1; this.dead = false; this.t = 0; this.broken = new Set(); this.cracked = new Set(); this.shatter = []; this.lampF = false; this.lampR = false;
   }
   // la prima volta che serve: geometrie proprie, pezzi separati sui loro cardini
   prep() {
@@ -213,8 +211,8 @@ export class Dmg {
           if (same && !this.M.ownGeo) SPLIT.set(m.geometry, [...parts].map(([id, pg]) => [id, pg.clone()]));
         }
         for (const [id, pg] of parts) {
-          const mm = new THREE.Mesh(pg, m.material); mm.castShadow = m.castShadow;
-          if (id === 0) { G.add(mm); this.body = mm; } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }
+          const mm = new THREE.Mesh(pg, m.material); mm.castShadow = m.castShadow; mm.renderOrder = m.renderOrder;
+          if (id === 0) { G.add(mm); } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }
           mm.updateMatrixWorld(true);
           const toG = new THREE.Matrix4().multiplyMatrices(inv, mm.matrixWorld);
           this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null });
@@ -260,7 +258,7 @@ export class Dmg {
     if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
   }
   dent(lx, ly, lz, dx, dz, depth, R) {
-    const P = _v.set(lx, ly, lz), Dg = _w.set(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7;
+    const P = _v.set(lx, ly, lz), Dg = _w.set(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7, hurt = new Map();
     for (const e of this.def) {
       const a = e.m.geometry.attributes.position, arr = a.array, rest = e.rest; let touched = false;
       if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
@@ -281,12 +279,13 @@ export class Dmg {
         // vernice graffiata e vetri incrinati
         if (col && f > 0.25) { const c = col.array, pm = e.m.geometry.attributes.pm ? e.m.geometry.attributes.pm.array[i / 3] : 1;
           if (pm === 1) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
-          else if (c[i] < 0.03 && c[i + 1] < 0.04 && c[i + 2] < 0.06 && f > 0.4) { c[i] = 0.32 + 0.2 * n; c[i + 1] = 0.35 + 0.2 * n; c[i + 2] = 0.38 + 0.2 * n; }
+          else if (isGlass(pm)) { if (f > 0.3) { const j = Math.floor(i / 9) * 9, k0 = paneOf(pm, (rest[j] + rest[j + 3] + rest[j + 6]) / 3 + toG.elements[12], (rest[j + 2] + rest[j + 5] + rest[j + 8]) / 3 + toG.elements[14]); hurt.set(k0, Math.max(hurt.get(k0) || 0, f)); } }
           else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; e.m.geometry.attributes.pm.array[i / 3] = 0; e.m.geometry.attributes.pm.needsUpdate = true; } }
         touched = true;
       }
       if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
     }
+    for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k);   // vetri: un colpo li incrina, uno forte li manda in pezzi
   }
   // normali piatte nei triangoli toccati: la lamiera accartocciata prende la luce a spigoli
   creases(g, lx, ly, lz, R, toG) {
@@ -306,9 +305,7 @@ export class Dmg {
   detach(p, dx, dz, amount) {
     if (p.st === 2) return; p.st = 2;
     (this.off || (this.off = [])).push({ p, dx, dz, k: Math.min(1.6, 0.6 + amount / 300) });
-    if (p.kind === 'door') this.open();
-    if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
-    this.under(p);
+    if (p.kind !== 'door') this.under(p);   // da una portiera persa si vede l'abitacolo
   }
   // sotto il pezzo che manca (gt47b): una lamiera scura un po' più dentro, con la forma del pezzo a riposo, così dal buco
   // si vede il nero del vano e non la strada attraverso l'auto
@@ -330,21 +327,55 @@ export class Dmg {
     }
   }
   // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
-  // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dentro la scocca e dietro la portiera: lamiera scura
-  // (senza, il guscio aperto si vedrebbe vuoto da dietro)
+  // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dal vano si vede l'abitacolo (js/cabin.js)
   door(id) {
     if (!this.L.doors.length || this.dead) return null;
     this.prep(); const p = this.parts.find((q) => q.id === id); if (!p || p.st === 2) return null;
-    this.open(); return p;
+    return p;
   }
-  // l'abitacolo si vede: lamiera interna su tutte le portiere (anche quelle chiuse dall'altra parte: prima da dentro erano
-  // trasparenti e si vedeva la strada attraverso l'auto), il guscio scuro e gli interni
-  open() {
-    if (this.cab) return; this.cab = true;
-    for (const p of this.parts) if (p.kind === 'door' && !p.lining) { p.lining = []; for (const e of this.def) if (!e.small && e.m.parent === p.piv) { const m = new THREE.Mesh(e.m.geometry, LINING); p.piv.add(m); p.lining.push(m); } }
-    if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); }
-    if (this.L.doors.length && !this.v.two && !this.v.boat && !this.v.plane) { const m = new THREE.Mesh(cabinGeo(this.M.veh, this.L), CABIN_M); this.M.group.add(m); this.cabin = m; }
+  // ---- vetri: triangoli di una lastra [{ e (mesh), tri: [indici] }]
+  pane(key) {
+    const out = [];
+    for (const e of this.def || []) {
+      const g = e.m.geometry, P = g.attributes.pm; if (!P || g.index) continue; const pm = P.array, r = e.rest, tx = e.toG.elements[12], tz = e.toG.elements[14], tri = [];
+      for (let i = 0; i < pm.length; i += 3) if (isGlass(pm[i]) && paneOf(pm[i], (r[i * 3] + r[i * 3 + 3] + r[i * 3 + 6]) / 3 + tx, (r[i * 3 + 2] + r[i * 3 + 5] + r[i * 3 + 8]) / 3 + tz) === key) tri.push(i);
+      if (tri.length) out.push({ e, tri });
+    }
+    return out;
   }
+  crack(key) {
+    if (this.cracked.has(key) || this.broken.has(key)) return; this.prep(); this.cracked.add(key);
+    for (const { e, tri } of this.pane(key)) { const P = e.m.geometry.attributes.pm; for (const i of tri) for (let k = 0; k < 3; k++) if (P.array[i + k] < 6.5) P.array[i + k] += 0.5; P.needsUpdate = true; }
+  }
+  // un vetro in pezzi: lungo la cornice restano schegge, il resto è un buco. (dx, dz): da che parte volano i frammenti
+  smash(key, dx = 0, dz = 0) {
+    if (this.broken.has(key)) return false; this.prep(); const L = this.pane(key); if (!L.length) return false; this.broken.add(key);
+    let seed = key.length * 7 + key.charCodeAt(0); const rnd = () => { seed = (seed * 16807 + 11) % 2147483647; return (seed % 1000) / 1000; };
+    for (const { e, tri } of L) {
+      const g = e.m.geometry, pos = g.attributes.position.array, r = e.rest, edges = new Map(), kv = (i) => `${Math.round(pos[i] * 500)},${Math.round(pos[i + 1] * 500)},${Math.round(pos[i + 2] * 500)}`;
+      let cx = 0, cy = 0, cz = 0;
+      for (const t of tri) for (let k = 0; k < 3; k++) { const a = (t + k) * 3, b = (t + (k + 1) % 3) * 3, c = (t + (k + 2) % 3) * 3, A = kv(a), B = kv(b), id = A < B ? A + '|' + B : B + '|' + A; cx += pos[a]; cy += pos[a + 1]; cz += pos[a + 2]; if (edges.has(id)) edges.set(id, null); else edges.set(id, [a, b, c].map((q) => [pos[q], pos[q + 1], pos[q + 2]])); }
+      const n = tri.length * 3, ctr = [cx / n, cy / n, cz / n], sh = [];
+      // sulle portiere solo dal bordo di sotto: aperte, sopra il vetro non c'è cornice. Schegge strette anche sui lati lunghi
+      const door = e.m.parent !== this.M.group;
+      for (const E of edges.values()) if (E) {
+        const [A, B] = E, D = [0, 1, 2].map((q) => B[q] - A[q]), el = Math.hypot(...D) || 1; if (door && Math.abs(D[1]) > el * 0.8) continue;
+        for (let h = Math.min(4, Math.ceil(el / 0.3)), i = 0; i < h && sh.length < tri.length; i++) {
+          const u = (i + 0.25 + 0.5 * rnd()) / h, m = D.map((d, q) => A[q] + d * u), dl = Math.hypot(ctr[0] - m[0], ctr[1] - m[1], ctr[2] - m[2]) || 1, w = Math.min(0.5 / h, (0.05 + 0.05 * rnd()) / el), len = Math.min(dl * 0.35, 0.02 + 0.11 * rnd() * rnd());
+          if (door && m[1] > ctr[1]) continue;
+          sh.push([D.map((d, q) => A[q] + d * Math.max(0, u - w)), D.map((d, q) => A[q] + d * Math.min(1, u + w)), m.map((v, q) => v + (ctr[q] - v) / dl * len)]);
+        }
+      }
+      tri.forEach((t, k) => { const T = sh[k]; for (let q = 0; q < 3; q++) for (let c = 0; c < 3; c++) { const v = T ? T[q][c] : ctr[c]; pos[(t + q) * 3 + c] = v; r[(t + q) * 3 + c] = v; } });
+      g.attributes.position.needsUpdate = true;
+      this.shatter.push({ m: e.m, c: ctr, k: Math.min(1, tri.length / 60), dx, dz });
+    }
+    return true;
+  }
+  // un proiettile su un vetro: i finestrini vanno in pezzi, il parabrezza (stratificato) prima si incrina
+  shotGlass(key, dx, dz) { this.prep(); if (key === 'W' && !this.cracked.has(key)) { this.crack(key); return 'crack'; } return this.smash(key, dx, dz) ? 'smash' : null; }
+  // vetri andati in pezzi da poco, per chi fa schegge e rumore
+  takeShatter() { if (!this.shatter.length) return null; const o = this.shatter; this.shatter = []; return o; }
   // pezzi staccati da questo fotogramma (li prende chi li fa volare)
   takeOff() { const o = this.off; this.off = null; return o; }
   // pezzi allentati che sbattono: portiere che si aprono in frenata e con le curve, cofano sollevato dal vento, paraurti penzoloni
@@ -363,12 +394,13 @@ export class Dmg {
       if (p.kind === 'door' && sp > 22 && p.ang > 0.9) this.detach(p, 0, -1, 120);   // portiera spalancata a tutta velocità: la strappa il vento
     }
   }
+  smashAll() { const K = new Set(); for (const e of this.def || []) { const P = e.m.geometry.attributes.pm; if (!P || e.m.geometry.index) continue; for (let i = 0; i < P.array.length; i += 3) if (isGlass(P.array[i])) K.add(paneOf(P.array[i], (e.rest[i * 3] + e.rest[i * 3 + 3] + e.rest[i * 3 + 6]) / 3 + e.toG.elements[12], (e.rest[i * 3 + 2] + e.rest[i * 3 + 5] + e.rest[i * 3 + 8]) / 3 + e.toG.elements[14])); } for (const k of K) this.smash(k); }
   // fiamme e scoppio: tutto annerito, gomme bruciate
   char() {
-    this.prep(); this.dead = true; this.hp = 0;
+    this.prep(); this.dead = true; this.hp = 0; this.smashAll();
     for (const e of this.def) {
       const m = e.m, mats = Array.isArray(m.material) ? m.material : [m.material];
-      if (m.geometry.attributes.color && m.geometry.attributes.pm) { const c = m.geometry.attributes.color.array, pm = m.geometry.attributes.pm.array; for (let i = 0; i < c.length; i++) c[i] = c[i] * 0.12 + 0.035; for (let i = 0; i < pm.length; i++) if (pm[i] >= 2) pm[i] = 0; m.geometry.attributes.color.needsUpdate = true; m.geometry.attributes.pm.needsUpdate = true; }
+      if (m.geometry.attributes.color && m.geometry.attributes.pm) { const c = m.geometry.attributes.color.array, pm = m.geometry.attributes.pm.array; for (let i = 0; i < c.length; i++) c[i] = c[i] * 0.12 + 0.035; for (let i = 0; i < pm.length; i++) if (pm[i] >= 2 && pm[i] < 5.5) pm[i] = 0; m.geometry.attributes.color.needsUpdate = true; m.geometry.attributes.pm.needsUpdate = true; }
       else m.material = Array.isArray(m.material) ? mats.map(() => BURNT) : BURNT;
     }
     if (this.M.mat) this.M.mat.userData.u.uPaint.value.setRGB(0.05, 0.045, 0.04);
@@ -376,11 +408,12 @@ export class Dmg {
     for (const p of this.parts) if (p.st === 1) { p.ang = p.h.max * 0.7; p.piv.rotation[p.h.ax] = p.ang * p.h.s; }
   }
   // per il salvataggio e per rifare gli stessi danni alla ripresa
-  state() { return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0 }; }
+  state() { return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked] }; }
   restore(s) {
-    if (!s) return; this.hp = s.hp ?? HP.MAX; if (!s.d || !s.d.length) return;
-    this.prep(); for (const [x, y, z, dx, dz, dep, R] of s.d) this.dent(x, y, z, dx, dz, dep, R); this.dents = s.d.slice();
-    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind === 'door') this.open(); if (!this.inner && this.body) { this.inner = new THREE.Mesh(this.body.geometry, INNER); this.M.group.add(this.inner); } this.under(p); } else p.st = 1; }
+    if (!s) return; this.hp = s.hp ?? HP.MAX; if (!(s.d && s.d.length) && !(s.g && s.g.length) && !(s.c && s.c.length)) return;
+    this.prep(); for (const [x, y, z, dx, dz, dep, R] of s.d || []) this.dent(x, y, z, dx, dz, dep, R); this.dents = (s.d || []).slice();
+    for (const k of s.c || []) this.crack(k); for (const k of s.g || []) this.smash(k); this.shatter = [];
+    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind !== 'door') this.under(p); } else p.st = 1; }
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore

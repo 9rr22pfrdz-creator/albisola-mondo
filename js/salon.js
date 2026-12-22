@@ -274,7 +274,8 @@ class Worker extends Person {
     w.ride = this.seatP; w.talk = (!!talk || this.talkT > 0) && this.g === 'idle' && !this.seatP;
     this.HM.pose(w, dt);
     this.gk = Math.min(1, this.gk + dt * 3); const J = this.HM.J; J.la.rotation.y = 0;
-    gesture(J, this.g, this.gt, this.gk * (this.path.length ? 0 : 1));
+    const gk = this.gk * (this.path.length ? 0 : 1); gesture(J, this.g, this.gt, gk);
+    if (this.fig) { w.mU = this.g === 'idle' ? 0 : gk; w.mg = this.g === 'idle' ? 0 : 0.75; w.rest = !!this.seatP; w.gaze = 0; }
     const on = this.path.length ? [] : TOOL[this.g] || []; for (const k in this.T) this.T[k].visible = on.includes(k);
     if (this.T.scissors.visible) { const o = this.g === 'snip' ? 0.18 + 0.16 * Math.sin(this.gt * 15) : 0.04; this.T.blade[0].rotation.z = o; this.T.blade[1].rotation.z = -o; }
   }
@@ -299,6 +300,7 @@ class Sitter extends Person {
     this.HM.pose(w, dt); this.G.position.set(this.x, this.sy, this.z); this.G.rotation.y = this.yaw;
     const J = this.HM.J; J.la.rotation.y = 0; gesture(J, this.g, this.t, 1);
     J.head.rotation.y = 0.18 * Math.sin(this.t * 0.31) + 0.08 * Math.sin(this.t * 0.83);
+    if (this.fig) { w.rest = true; w.read = this.g === 'read'; if (this.cape || this.g === 'idle') { w.lap = true; w.desk = 0.56; } }
     if (this.cape) { J.head.rotation.x = 0.06 + 0.05 * Math.sin(this.t * 0.4); J.head.rotation.y *= 0.4; }
   }
 }
@@ -439,7 +441,7 @@ export function buildCura(def, R) {
   const chairM = cg.mesh(cmat); chairM.position.set(pvx, 0, Z[free]); chairM.rotation.y = aAisle; room.group.add(chairM); room.round(pvx, Z[free], 0.36);
   const fem = (k) => R() < k;
   const staff = [], npc = room.npc, R2 = rng(def.id + ':gente');
-  const mkWorker = (o) => { const L = staffLook(R2, kind, fem(beauty ? 0.85 : barber ? 0.12 : 0.6)); const p = new Worker(Object.assign({ kind: beauty ? 'estetista' : barber ? 'barbiere' : 'parrucchiere', staff: true, colors: { look: L }, aisle, R: R2, turn: 1.1, extra: barber ? apron(pick(R2, ['#1c1d20', '#3a2a1e', '#2a3346'])) : null }, o)); staff.push(p); npc.push(p); return p; };
+  const mkWorker = (o) => { const fm = fem(beauty ? 0.85 : barber ? 0.12 : 0.6), L = staffLook(R2, kind, fm); const p = new Worker(Object.assign({ kind: beauty ? 'estetista' : barber ? 'barbiere' : 'parrucchiere', staff: true, colors: { look: L }, sex: fm ? 'f' : 'm', aisle, R: R2, turn: 1.1, extra: barber ? apron(pick(R2, ['#1c1d20', '#3a2a1e', '#2a3346'])) : null }, o)); staff.push(p); npc.push(p); return p; };
   if (busyI >= 0) {   // un cliente in poltrona, con la mantellina, e chi gli taglia i capelli (o la barba)
     const z = Z[busyI], cl = new Sitter({ x: pvx - Math.sin(aWall) * 0.06, z, a: aWall, sy: ROOT(chairTop), rp: SITP(), colors: { look: clientLook(R2) }, cape: P.cape, R: R2 });
     npc.push(cl);

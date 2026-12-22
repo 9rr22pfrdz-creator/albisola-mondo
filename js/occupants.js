@@ -1,14 +1,14 @@
 // Chi guida i veicoli del traffico, in carne e ossa.
-// Le auto del traffico hanno i vetri scuri e nessuno dentro; scooter e moto hanno il pilota cotto nella geometria (js/bikes.js).
+// Chi guida le auto e i furgoni sta in js/drivers.js (si vede dai vetri); scooter e moto hanno il pilota cotto nella geometria (js/bikes.js).
 // Quando serve una persona vera — chi scende e scappa, il pilota che cade, l'autista tirato giù da chi ruba l'auto, il pilota di
 // uno scooter ammaccato (che prende il suo modello e perde quello cotto) — nasce un pedone della folla (js/peds.js) vestito come si
 // deve (lo stesso giubbotto e lo stesso casco del pilota cotto), che da lì in poi si colpisce, cade, si rialza e scappa come gli altri.
 // Chi sta in sella o al volante è "tenuto" (p.held): la folla non lo muove, lo mette qui il mezzo su cui sta.
-// Gli autisti delle auto si possono anche colpire attraverso i vetri: feriti o morti (l'auto rallenta e resta ferma con lui dentro).
 // riderTargets (contratto C2 con le armi): un bersaglio per ogni pilota di scooter e moto vicino, con hit() che lo butta giù.
 import * as THREE from 'three';
 import { VEHICLES, headRoom } from './vehicles.js?v=gt55';
 import { layoutOf } from './damage.js?v=gt55';
+import { HERO_P, seatFit } from './cabin.js?v=gt55';
 import { riderLook, biciDims } from './bikes.js?v=gt55';
 import { pedalState, pedalStep, pedalPose } from './bicycles.js?v=gt55';
 
@@ -24,8 +24,8 @@ export function seatOf(veh) {
   if (v.bici) return { x: 0, z: biciDims(v.P).seatZ, two: true, bici: true };
   if (v.two) { const scoot = v.P.k === 'scooter' || v.P.k === 'vintage' || v.P.k === 'maxi'; return { x: 0, z: scoot ? -0.28 : -0.25, two: true }; }
   const d = L.doors[0], zb = d ? d[0] : (L.F || v.L / 2) - v.L * 0.42, zf = d ? d[1] : zb + 1;
-  const h = clamp(Math.min(L.hb - 0.42, L.hr - 0.98), 0.38, 1.6);
-  return { x: L.W * 0.45, z: zb + 0.3 * (zf - zb), h, zb, zf, W: L.W, hb: L.hb, hr: L.hr, door: !!d };
+  const S = seatFit(v.hero ? HERO_P : v.P);   // il sedile che si vede (js/cabin.js)
+  return { x: S.x, z: S.z, h: S.h, zb, zf, W: L.W, hb: L.hb, hr: L.hr, door: !!d };
 }
 // due ossa lunghe A e B da (ox, oy, 0) al punto t, nel sistema del gruppo che le regge (braccia: sg -1, gambe: sg +1):
 // [rotazione x, rotazione z, gomito o ginocchio] dei gruppi del burattino (js/foot.js)
@@ -92,8 +92,8 @@ export class Occupants {
     return p;
   }
   // l'autista di un'auto (vestiti a caso, come i passanti)
-  driver(c, x, z) {
-    const p = this.spawn(x, z, pick(DRIVERS), Math.random() < 0.38 ? 'f' : 'm'); if (!p) return null;
+  driver(c, x, z, type = null, sex = null) {
+    const p = this.spawn(x, z, type || pick(DRIVERS), sex || (Math.random() < 0.38 ? 'f' : 'm')); if (!p) return null;
     if (c.drv) { p.blame = 'player'; p.how = 'shot'; if (c.drv.dead) { p.dead = true; p.hp = 0; p.dT = 0; p.killer = 'player'; } else p.hp = Math.min(p.hp, c.drv.hp); }   // colpito dai vetri: colpa del giocatore (l'ambulanza)
     return p;
   }
@@ -123,8 +123,8 @@ export class Occupants {
   }
   // ---- un fotogramma (dopo il traffico, prima della folla): chi è in sella segue il suo mezzo; chi viene colpito cade
   update() {
-    this.settle(); if (!this.ok()) return;
-    const T = this.traffic, cam = this.cam(), dt = T.dt || 1 / 60;
+    this.settle(); const T = this.traffic, cam = this.cam(), dt = T.dt || 1 / 60;
+    if (this.cabs) this.cabs.update(dt); if (!this.ok()) return;
     this.nearBici();
     for (const c of T.cars) if (c.two && c.own && !c.fled && !c.dead && !c.fly && !this.riders.has(c)) this.riderOf(c);
     for (const [c, p] of this.riders) {
@@ -197,17 +197,22 @@ export class Occupants {
   flee(c, open = null) {
     if (!this.ok()) return null;
     if (c.drv && c.drv.dead) return false;
+    if (this.cabs) { const p = this.cabs.leave(c, open); if (p) return p; }   // c'è già, al volante: scende lui
     const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = c.x + q * (c.W / 2 + 0.55), z = c.z - s * (c.W / 2 + 0.55);
     const p = this.driver(c, x, z); if (!p) return null;
     p.y = this.world.surfaceAt(x, z, c.y + 0.6); p.a = p.ta = Math.atan2(q, -s);
-    const h = this.hero(); if (h && p.tough && Math.hypot(h.x - x, h.z - z) < 8 && Math.random() < 0.5) { p.mode = 'fight'; p.foe = true; p.t = rr(10, 20); p.atkCD = 0.8; }
-    else { this.crowd.scare(p, h ? h.x : c.x - s * 3, h ? h.z : c.z - q * 3); if (p.mode === 'cower') { p.mode = 'flee'; p.cower = false; p.t = rr(6, 10); } }
-    if (open) open(c);
+    this.scatter(c, p); if (open) open(c);
     return p;
+  }
+  // appena sceso: scappa, o se la prende col giocatore
+  scatter(c, p) {
+    const x = p.x, z = p.z, s = Math.sin(c.yaw), q = Math.cos(c.yaw); p.ta = p.a; const h = this.hero(); if (h && p.tough && Math.hypot(h.x - x, h.z - z) < 8 && Math.random() < 0.5) { p.mode = 'fight'; p.foe = true; p.t = rr(10, 20); p.atkCD = 0.8; }
+    else { this.crowd.scare(p, h ? h.x : c.x - s * 3, h ? h.z : c.z - q * 3); if (p.mode === 'cower') { p.mode = 'flee'; p.cower = false; p.t = rr(6, 10); } }
   }
   // il pedone seduto al posto di guida di un'auto del traffico, per chi la ruba (js/board.js lo muove)
   seat(c) {
     if (!this.ok() || c.two) return null;
+    const w = this.cabs && this.cabs.take(c); if (w) return w;
     const p = this.driver(c, c.x, c.z); if (!p) return null;
     p.held = { q: new THREE.Quaternion(), c }; p.h = 1; p.rig.group.scale.setScalar(1);
     return p;
@@ -216,7 +221,7 @@ export class Occupants {
   // Attraverso il finestrino dal lato guida quasi sempre, il parabrezza spesso, il finestrino dall'altro lato a volte.
   // Restituisce 'hit', 'dead' o null (vetri mancati o carrozzeria)
   cabinShot(c, x, y, z, dmg) {
-    if (c.two || c.dead || c.fled || (c.drv && c.drv.dead)) return null;
+    if (c.two || c.dead || c.fled || (c.drv && c.drv.dead) || (this.cabs && this.cabs.set.has(c))) return null;   // l'autista c'è davvero (js/drivers.js): lo si colpisce o lo si manca
     const S = seatOf(c.k), yaw = c.yaw, dx = x - c.x, dz = z - c.z, lx = dx * Math.cos(yaw) - dz * Math.sin(yaw), lz = dx * Math.sin(yaw) + dz * Math.cos(yaw), ly = y - c.y;
     if (ly < S.hb - 0.1 || ly > S.hr + 0.1) return null;
     let k = 0;

@@ -73,7 +73,7 @@ function roomTex() {
 // già tirata (solo i punti dove si gira); los(): si va dritti?
 const CS = 0.5;
 class Walk {
-  constructor(world, c, V, x0, z0, x1, z1) {
+  constructor(world, c, V, x0, z0, x1, z1, extra = []) {
     const pad = 8, n = this.n = Math.min(230, Math.ceil((Math.max(x1 - x0, z1 - z0) + 2 * pad) / CS));
     this.world = world; this.y = c.y; this.x0 = (x0 + x1) / 2 - n * CS / 2; this.z0 = (z0 + z1) / 2 - n * CS / 2;
     const F = this.f = new Uint8Array(n * n).fill(3); this.h = new Float32Array(n * n).fill(NaN);
@@ -103,8 +103,9 @@ class Walk {
       }
     }
     // il furgone (fermo lì per tutto il soccorso)
-    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), hw = V.W / 2, hl = V.L / 2, e = hl + hw + 1;
-    mark(c.x - e, c.z - e, c.x + e, c.z + e, (x, z, r) => { const dx = x - c.x, dz = z - c.z; return Math.abs(dx * fz - dz * fx) < hw + r && Math.abs(dx * fx + dz * fz) < hl + r; });
+    const cars = [[c, V]]; for (const o of extra) cars.push([o, VEHICLES[o.k]]);   // e le auto ferme da cui si tira fuori qualcuno
+    for (const [c, V] of cars) { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), hw = V.W / 2, hl = V.L / 2, e = hl + hw + 1;
+    mark(c.x - e, c.z - e, c.x + e, c.z + e, (x, z, r) => { const dx = x - c.x, dz = z - c.z; return Math.abs(dx * fz - dz * fx) < hw + r && Math.abs(dx * fx + dz * fz) < hl + r; }); }
   }
   cell(x, z) { const i = Math.floor((x - this.x0) / CS), j = Math.floor((z - this.z0) / CS); return i < 0 || j < 0 || i >= this.n || j >= this.n ? -1 : j * this.n + i; }
   ht(k) { let h = this.h[k]; if (h !== h) { const n = this.n; h = this.h[k] = this.world.surfaceAt(this.x0 + (k % n + 0.5) * CS, this.z0 + ((k / n | 0) + 0.5) * CS, this.y + 1.5); } return h; }
@@ -342,7 +343,7 @@ export class Rescue {
   walk(m, x, z) {
     const c = m.c;
     if (m.W && x !== undefined && m.W.cell(x, z) < 0) m.W = null;
-    if (!m.W) { let x0 = c.x, z0 = c.z, x1 = c.x, z1 = c.z; for (const p of m.bodies.concat(x !== undefined ? [{ x, z }] : [])) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); } m.W = new Walk(this.world, c, this.V, x0, z0, x1, z1); }
+    if (!m.W) { let x0 = c.x, z0 = c.z, x1 = c.x, z1 = c.z; for (const p of m.bodies.concat(x !== undefined ? [{ x, z }] : [])) { x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); } m.W = new Walk(this.world, c, this.V, x0, z0, x1, z1, m.bodies.map((p) => p.cabCar).filter((o) => o && !o.own?.dead)); }
     return m.W;
   }
   // la barella verso (tx, tz): dritta se c'è spazio, se no per la strada della griglia larga quanto lei (o, se non c'è, attorno al furgone)
@@ -397,6 +398,7 @@ export class Rescue {
     // il corpo di turno (il primo a terra)
     if (!m.cur || m.cur.gone || (!m.cur.carried && m.bodies.indexOf(m.cur) < 0)) { m.cur = m.bodies[0] || null; m.sd = m.cur ? this.side(m, m.cur) : 1; }
     const body = m.cur;
+    if (m.inCar && (m.inCar !== body || (!body.held && !body.rag) || body.mode === 'dead')) { if (m.inCar === body) m.sd = this.side(m, body); m.inCar = null; if (A) { A.push = 0; A.kt0 = 0; } }   // tirato fuori dall'auto, a terra: adesso si vede da che lato stare
     if (A && B && this.unstick(m, C, dt)) return;
     this.phase(m, C, dt, c, L, R, A, B, S, yaw, body);
     for (const p of m.med) if (p && !p.gone && p.job && this.ok(p)) this.route(m, p, dt);   // attorno al furgone, mai attraverso
@@ -429,7 +431,10 @@ export class Rescue {
         const u = this.local(c, S); const nz = Math.max(z1, u - 0.9 * dt * (this.near(B, 1.2) ? 1 : 0.25));
         this.setLocal(c, S, nz); S.fold = clamp((nz + R + 0.25) / 0.5, 0, 1);
         const [bx, bz] = this.at(c, 0, Math.min(nz - SH - 0.45, -(R + 0.5))); this.job(B, bx, bz, 1.2, yaw, 0.3); B.push = 1;
-        if (nz <= z1 + 1e-3) { B.push = 0; this.go(m, body ? 'push' : 'close'); }
+        if (nz <= z1 + 1e-3) {
+          B.push = 0; if (body && m.inCar === body) { if (m.pt > 25) { body.pull = true; A.push = 0; } break; }   // si aspetta che sia a terra
+          this.go(m, body ? 'push' : 'close');
+        }
         break;
       }
       case 'push': {   // la porta accanto al corpo, parallela, con la testa dal lato della testa
@@ -514,6 +519,11 @@ export class Rescue {
   go(m, ph) { m.ph = ph; m.pt = 0; m.kn = 0; m.rs = false; m.hs = null; }
   // il soccorritore al torace: va, si inginocchia, controlla, poi il massaggio
   tend(m, A, p, dt) {
+    if (p.held && p.held.cab) {   // ancora al volante: prima alla sua portiera, poi lo si tira giù (js/drivers.js)
+      const o = p.held.c, [x, z] = p.door || [p.x, p.z]; m.inCar = p; this.job(A, x, z, 1.9, Math.atan2(o.x - x, o.z - z), 0.3);
+      if (this.near(A, 0.45)) { A.push = 1; if ((A.kt0 = (A.kt0 || 0) + dt) > 0.7) { p.pull = true; A.push = 0; A.kt0 = 0; } } else { A.push = 0; A.kt0 = 0; }
+      return;
+    }
     const F = this.frame(p), s = -(m.sd || 1), h = p.h || 1, tx = F.x + F.hx * 0.32 * h, tz = F.z + F.hz * 0.32 * h;
     const x = tx + F.nx * s * 0.62, z = tz + F.nz * s * 0.62;
     this.job(A, x, z, 1.9, Math.atan2(tx - x, tz - z), 0.2);

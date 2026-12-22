@@ -2,6 +2,8 @@
 // il meccanico che aspetta, l'inquadratura da dentro e il menu dei servizi. Dove stanno le stanze lo decide js/garages.js.
 import * as THREE from 'three';
 import { makeHero } from './foot.js?v=gt55';
+import { figura } from './figura.js?v=gt55';
+import { baseLook, wear, shoes } from './gente.js?v=gt55';
 import { WT } from './garages.js?v=gt55';
 
 const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -153,6 +155,7 @@ export class Mechanic {
     this.HM = makeHero({ shirt: '#2d4f7c', pants: '#2d4f7c', shoe: '#1d1d1f', hair: '#2b211b', skin: '#d4a27e' });
     this.w = { speed: 0, ground: true, ph: 0, stun: 0, y: 0, stoop: 0, talk: false };
     this.g = null; this.HM.group.visible = false; scene.add(this.HM.group);
+    figura(this.HM, () => { const L = baseLook('m', { skin: '#d4a27e', hairC: '#2b211b', b: 2, beard: true, hair: 'corti' }, () => 0.4); wear(L, ['salopette', 'tutamaglia'], { 1: '#3a3f46', 2: '#3a3f46', 4: '#2d4f7c' }); return shoes(L, 'scarpe', '#1d1d1f'); });   // tuta da lavoro
   }
   // posto nella stanza: davanti all'angolo del muso, dal lato del banco; guarda verso il veicolo e la camera
   spot(g, out) { const R = roomPlan(g); return roomToWorld(g, -Math.min(1.7, R.hw - 0.8), 0, Math.min(g.RD - 1.0, R.zc + 2.9), out); }

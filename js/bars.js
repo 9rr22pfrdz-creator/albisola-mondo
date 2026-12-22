@@ -370,7 +370,7 @@ function guest(R, o) {   // un cliente adulto qualunque
   if (woman && R() < 0.75) extra.push(hairLong); if (woman && !o.seat && R() < 0.45) extra.push(skirt(pick(R, SKIRT), R() < 0.5 ? '#2a2422' : null));
   if (!woman && R() < 0.12) C.hair = C.skin;   // calvo
   if (R() < 0.3) extra.push(sleeves(C.shirt));
-  return new Person(Object.assign({ kind: 'cliente', R: rng(R() + ''), colors: C, extra, s: (woman ? 0.94 : 1.0) + (R() - 0.5) * 0.08, turn: 0 }, o));
+  return new Person(Object.assign({ kind: 'cliente', R: rng(R() + ''), colors: C, extra, sex: woman ? 'f' : 'm', s: (woman ? 0.94 : 1.0) + (R() - 0.5) * 0.08, turn: 0 }, o));
 }
 const HOLD = { bar: ['cup', 'cup', 'glass'], pastry: ['cup', 'food'], pub: ['beer', 'beer', 'glass'], rist: ['wine', 'glass'], pizza: ['beer', 'wine', 'glass'], fast: ['glass', 'food'], gelato: ['cone', 'cone', 'cup'] };
 // davanti a chi siede: il piatto col cibo, la tazzina col piattino, il vassoio

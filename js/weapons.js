@@ -108,6 +108,7 @@ export class Arms {
   constructor(scene, world, HM) {
     this.scene = scene; this.W = world; this.HM = HM;
     this.inv = {}; this.clip = {}; for (const k of ORDER) { this.inv[k] = k === 'fist' ? 1 : 0; if (ARMS[k].clip) this.clip[k] = 0; }
+    this.thru = []; this.ray = null; this.C = null;   // ray: le facce vere dei veicoli (js/main.js)
     this.cur = 'fist'; this.cd = 0; this.rl = 0; this.pump = 0; this.q = 0; this.lock = null; this.lockT = 0; this.losT = 0; this.held = 0; this.aim = 0; this.kick = 0; this.lastShot = -9; this.t = 0; this.th = 0;
     this.yaw = 0; this.pitch = 0; this.events = []; this.cols = [];
     // fondina e mira: drawn = arma in mano (visibile); useT = ultimo uso; aiming = MIRA tenuta con un'arma da tiro; free = mira
@@ -176,6 +177,7 @@ export class Arms {
   // (posizione della camera), peds, extra (bersagli extra, contratto C1), boxes (veicoli), show, speed }.
   // Estrae o rimette l'arma nella fondina, aggancia il bersaglio, gira il personaggio e prepara hero.arm per la posa.
   aimStep(dt, C) {
+    this.C = C;
     this.t += dt; this.kick = Math.max(0, this.kick - dt * 8); if (this.flashT > 0 && (this.flashT -= dt) <= 0) this.flash.visible = false;
     const A = ARMS[this.cur], h = C.hero, far = !!(A.clip || A.throw);
     this.q = Math.max(0, this.q - dt); if (C.firePress && C.can) this.q = BUF;   // pressione durante la cadenza: il colpo parte appena si può
@@ -236,7 +238,7 @@ export class Arms {
       if (!C.aim) this.relock = 0;
       if (this.lock && !C.aim && !C.fire && this.q <= 0 && this.t - this.lastShot > 0.9 && !(this.th > 0)) this.lock = null;
       if (this.lock) {
-        const P = this.lock, ty = this.aimY(P), dx = P.x - h.x, dz = P.z - h.z;
+        const S = this.spot(this.lock), ty = S[1], dx = S[0] - h.x, dz = S[2] - h.z;
         this.yaw = Math.atan2(dx, dz); this.pitch = Math.atan2(ty - (h.y + 1.4), Math.hypot(dx, dz));
       } else if (C.aim && C.free && C.cam) {   // mira libera: verso il punto che la camera ha al centro (lontano 30 m), il mirino è lì
         const e = C.cam, cp = Math.cos(C.cp), dx = Math.sin(C.cy) * cp, dy = Math.sin(C.cp), dz = Math.cos(C.cy) * cp;
@@ -253,7 +255,7 @@ export class Arms {
     const P = this.lock; this.mark.visible = !!P;
     if (P) {
       const hp = clamp(this.hpOf(P), 0, 1); this.mark.material.color.setRGB(hp < 0.5 ? 1 : 2 * (1 - hp), hp < 0.5 ? 2 * hp : 1, 0.25);
-      this.mark.position.set(P.x, (P.veh ? P.y + P.H + 0.5 : P.rag ? (P.by ?? P.y) + 0.7 : P.y + 1.95 * (P.h || 1)) + 0.05 * Math.sin(this.t * 5), P.z); this.mark.rotation.y = this.t * 3;
+      this.mark.position.set(P.x, (P.veh ? P.y + P.H + 0.5 : P.rag ? (P.by ?? P.y) + 0.7 : P.at ? P.at[1] + 0.75 : P.y + 1.95 * (P.h || 1)) + 0.05 * Math.sin(this.t * 5), P.z); this.mark.rotation.y = this.t * 3;
     }
   }
   // l'arma in mano si vede solo fuori dalla fondina (lanciata: la mano resta vuota fino alla prossima)
@@ -265,28 +267,32 @@ export class Arms {
   hpOf(P) { if (!P.veh) return P.hp / 100; const D = P.ref.M ? P.ref.M.dmg : P.ref.dmg; return D ? D.hp / 1000 : 1; }
   // quanto il bersaglio è lontano dal centro del mirino (angolo dalla camera) e quanto vicino deve passarci per agganciarsi
   offAim(P, C) {   // in verticale conta la metà: i bersagli stanno quasi tutti a terra e la camera alle spalle guarda un po' giù
-    const e = C.cam, dx = P.x - e.x, dy = this.aimY(P) - e.y, dz = P.z - e.z;
+    const e = C.cam, S = this.spot(P), dx = S[0] - e.x, dy = S[1] - e.y, dz = S[2] - e.z;
     return Math.hypot(ang(Math.atan2(dx, dz) - C.cy), (Math.atan2(dy, Math.hypot(dx, dz)) - C.cp) * 0.5);
   }
   snapOf(P, C) { const d = Math.hypot(P.x - C.cam.x, P.z - C.cam.z) || 1; return clamp(0.045 + (P.veh ? 1.2 : 0.45) / d, 0.05, 0.2); }
   aimY(P) { return P.veh ? P.y + P.H * 0.5 : P.rag ? (P.by ?? P.y + 0.3) : P.y + 1.2 * (P.h || 1); }
+  // dove si mira: al collo di chi sta al volante (p.at, js/drivers.js), al petto degli altri
+  spot(P) { return P.at || [P.x, this.aimY(P), P.z]; }
   valid(P, h, A, C) {
     if (P.veh) { const r = P.ref; if (r.dead || r.wreck || (r.M && r.M.dead) || r.gone || r._gone) return false; }
     else if (P.gone || P.inCar || P.dead) return false;
     else if (C && C.peds && !C.peds.includes(P) && !(C.extra && C.extra.includes(P))) return false;   // non è più fra i mirabili (un bersaglio extra che il fornitore non dà più)
-    return Math.hypot(P.x - h.x, P.z - h.z) < A.range && Math.abs(P.y - h.y) < 8;
+    return Math.hypot(P.x - h.x, P.z - h.z) < (P.at ? Math.min(A.range, P.view + 3) : A.range) && Math.abs(P.y - h.y) < 8;
   }
   sees(h, P) {
-    const ox = h.x, oy = h.y + 1.4, oz = h.z, dx = P.x - ox, dy = this.aimY(P) - oy, dz = P.z - oz, L = Math.hypot(dx, dy, dz) || 1, end = L - (P.veh ? 2.2 : 0.4);
-    this.cols.length = 0; this.W.nearColliders((ox + P.x) / 2, (oz + P.z) / 2, L / 2 + 1.5, this.cols);
-    return this.wall(ox, oy, oz, dx / L, dy / L, dz / L, end).t >= end;
+    if (P.at && this.t - (P.seeT ?? -9) < 0.12) return P.seen;   // al volante: si ricontrolla ogni tanto (i vetri costano di più)
+    const S = this.spot(P), ox = h.x, oy = h.y + 1.4, oz = h.z, dx = S[0] - ox, dy = S[1] - oy, dz = S[2] - oz, L = Math.hypot(dx, dy, dz) || 1, end = L - (P.veh ? 2.2 : P.at ? 0.1 : 0.4);
+    this.cols.length = 0; this.W.nearColliders((ox + S[0]) / 2, (oz + S[2]) / 2, L / 2 + 1.5, this.cols);
+    const ok = this.wall(ox, oy, oz, dx / L, dy / L, dz / L, end).t >= end; if (!P.at) return ok;
+    P.seeT = this.t; return (P.seen = ok && this.cars(ox, oy, oz, dx / L, dy / L, dz / L, end) >= end);   // in mezzo solo vetri: niente lamiera
   }
   // il bersaglio: chi è a tiro davanti (o dove guarda la camera), si vede, ed è vicino; chi fa a botte con te prima di tutti.
   // Con le armi che servono contro i veicoli anche quelli (il lanciarazzi li preferisce). Persone: la folla e i bersagli extra
   pick(h, A, C) {
     let best = null, bs = 1e9;
     this.cands(h, A, C, (P, d, c, kind) => {
-      const s = kind === 'veh' ? d * (1.7 - c) * (A.rocket ? 0.5 : 1.3) : d * (1.7 - c) * (P.mode === 'fight' ? 0.35 : 1) * (P.rag ? 1.6 : 1);
+      const s = kind === 'veh' ? d * (1.7 - c) * (A.rocket ? 0.5 : 1.3) : d * (1.7 - c) * (P.mode === 'fight' ? 0.35 : 1) * (P.rag ? 1.6 : 1) * (P.at ? 1.8 : 1);
       if (s < bs && this.sees(h, P)) { bs = s; best = P; }
     });
     return best;
@@ -307,9 +313,9 @@ export class Arms {
     const fa = [h.a, C.cy], R = Math.min(A.range * 0.92, 60);
     const cone = (dx, dz, d) => { let c = -1; for (const a of fa) c = Math.max(c, (Math.sin(a) * dx + Math.cos(a) * dz) / d); return c; };
     for (const L of [C.peds, C.extra]) if (L) for (const p of L) {
-      if (p.gone || p.inCar || p.dead) continue;
-      const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz); if (d > R || d < 0.3 || Math.abs(p.y - h.y) > 6) continue;
-      const c = cone(dx, dz, d); if (c < 0.45) continue;
+      if (p.gone || p.inCar || p.dead || (p.held && p.held.cab && !p.at)) continue;
+      const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz); if (d > (p.at ? Math.min(R, p.view) : R) || d < 0.3 || Math.abs(p.y - h.y) > 6) continue;
+      const c = cone(dx, dz, d); if (c < (p.at ? 0.8 : 0.45)) continue;   // chi è in auto solo se ci si guarda davanti
       f(p, d, c, 'ped');
     }
     if (A.veh) for (const b of C.boxes || []) {
@@ -358,7 +364,7 @@ export class Arms {
     let bx, by, bz;
     let fp = null;   // mira libera: il punto al centro della camera (il mirino)
     if (C.first) { bx = Math.sin(C.cy) * Math.cos(C.cp); by = Math.sin(C.cp); bz = Math.cos(C.cy) * Math.cos(C.cp); }
-    else if (this.lock) { const P = this.lock, dx = P.x - ox, dy = this.aimY(P) - oy, dz = P.z - oz, L = Math.hypot(dx, dy, dz) || 1; bx = dx / L; by = dy / L; bz = dz / L; }
+    else if (this.lock) { const S = this.spot(this.lock), dx = S[0] - ox, dy = S[1] - oy, dz = S[2] - oz, L = Math.hypot(dx, dy, dz) || 1; bx = dx / L; by = dy / L; bz = dz / L; }
     else if (this.free && C.cam) { fp = this.aimPoint(C, A.range + 8, C.cam); const dx = fp[0] - ox, dy = fp[1] - oy, dz = fp[2] - oz, L = Math.hypot(dx, dy, dz) || 1; bx = dx / L; by = dy / L; bz = dz / L; }
     else { const cp = Math.cos(this.pitch); bx = Math.sin(h.a) * cp; by = Math.sin(this.pitch); bz = Math.cos(h.a) * cp; }
     if (A.rocket) {   // il razzo parte dalla bocca verso il punto mirato; dietro, la vampata dello scarico
@@ -381,7 +387,7 @@ export class Arms {
       const H = this.cast(ox, oy, oz, dx, dy, dz, A.range, C);
       const d = H.t, x = ox + dx * d, y = oy + dy * d, z = oz + dz * d;
       const fall = k === 'shotgun' ? clamp(1.25 - d / A.range, 0.3, 1) : d > A.range * 0.7 ? 0.8 : 1;
-      hits.push({ ...H, x, y, z, dx, dy, dz, dmg: A.dmg * fall, d });
+      hits.push({ ...H, x, y, z, dx, dy, dz, dmg: A.dmg * fall, d, thru: this.thru.length ? this.thru.map((q) => ({ b: q.b, pane: q.pane })) : null });
       this.tracer(mx, my, mzz, x, y, z, k === 'shotgun' ? 0.5 : 1);
     }
     this.flash.position.set(mx, my, mzz); this.flash.scale.setScalar(k === 'shotgun' ? 0.55 : k === 'smg' ? 0.38 : 0.32); this.flash.material.rotation = Math.random() * 6.28; this.flash.visible = true; this.flashT = 0.045;
@@ -414,14 +420,17 @@ export class Arms {
     return this.events;
   }
   // il primo ostacolo lungo il raggio (direzione unitaria) entro R: { t, kind: 'ped' | 'veh' | 'parked' | 'wall' | 'ground' | null, ref }
+  // I vetri dei veicoli non fermano i colpi: quelli attraversati prima del primo ostacolo stanno in this.thru ({ t, b: veicolo, pane })
   cast(ox, oy, oz, dx, dy, dz, R, C) {
-    let best = this.wall(ox, oy, oz, dx, dy, dz, R);
+    const thru = this.thru; thru.length = 0; let best = this.wall(ox, oy, oz, dx, dy, dz, R, thru);
     // persone (la folla e i bersagli extra): in piedi un cilindro, a terra due sfere lungo il corpo
     for (const L of [C.peds, C.extra]) if (L) for (const p of L) {
       if (p.gone || p.inCar) continue;
       if (Math.abs(p.x - ox) > R + 1 || Math.abs(p.z - oz) > R + 1) continue;
       let t;
-      if (!p.rag) t = cyl(ox, oy, oz, dx, dy, dz, p.x, p.z, 0.27, p.y + 0.1, p.y + 1.75 * (p.h || 1));
+      if (p.vol) t = Math.min(...p.vol.map((q) => sph(ox, oy, oz, dx, dy, dz, q[0], q[1], q[2], q[3])));   // seduto al volante
+      else if (p.held && p.held.cab) continue;
+      else if (!p.rag) t = cyl(ox, oy, oz, dx, dy, dz, p.x, p.z, 0.27, p.y + 0.1, p.y + 1.75 * (p.h || 1));
       else { const s = Math.sin(p.a), c = Math.cos(p.a), cy = p.by ?? p.y + 0.3; t = Math.min(sph(ox, oy, oz, dx, dy, dz, p.x + s * 0.4, cy, p.z + c * 0.4, 0.34), sph(ox, oy, oz, dx, dy, dz, p.x - s * 0.4, cy, p.z - c * 0.4, 0.34)); }
       if (t < best.t) best = { t, kind: 'ped', ref: p };
     }
@@ -429,14 +438,27 @@ export class Arms {
     for (const b of C.boxes) {
       if (b.kind === 'parked') continue;   // le auto in sosta sono già fra gli ingombri del mondo
       if (Math.abs(b.x - ox) > R + 6 || Math.abs(b.z - oz) > R + 6) continue;
-      const t = obb(ox, oy, oz, dx, dy, dz, b); if (t < best.t) best = { t, kind: 'veh', ref: b };
+      const t = this.body(b, ox, oy, oz, dx, dy, dz, best.t, thru); if (t < best.t) best = { t, kind: 'veh', ref: b };
     }
+    if (thru.length) { let n = 0; for (const q of thru) if (q.t < best.t) thru[n++] = q; thru.length = n; }
     return best;
   }
+  // dove il raggio incontra la lamiera di un veicolo (Infinity: non la incontra). ray(b, ox, oy, oz, dx, dy, dz, R): le facce vere del
+  // modello (js/damage.js, rayCar), in ordine; null per chi non ha vetri: la scatola. I vetri attraversati vanno in thru
+  body(b, ox, oy, oz, dx, dy, dz, R, thru) {
+    const L = this.ray && this.ray(b, ox, oy, oz, dx, dy, dz, R); if (!L) return obb(ox, oy, oz, dx, dy, dz, b);
+    for (const q of L) { if (!q.glass) return q.t; if (thru) thru.push({ t: q.t, b, pane: q.pane }); }
+    return Infinity;
+  }
+  // la lamiera più vicina fra i veicoli di C.boxes, auto in sosta comprese
+  cars(ox, oy, oz, dx, dy, dz, R) {
+    let t = R; for (const b of (this.C && this.C.boxes) || []) if (Math.abs(b.x - ox) < R + 6 && Math.abs(b.z - oz) < R + 6) t = Math.min(t, this.body(b, ox, oy, oz, dx, dy, dz, t, null));
+    return t;
+  }
   // palazzi, muri, alberi, pali, auto in sosta, terreno
-  wall(ox, oy, oz, dx, dy, dz, R) {
+  wall(ox, oy, oz, dx, dy, dz, R, thru = null) {
     let bt = R, kind = null, ref = null, nx = 0, nz = 0; const W = this.W;   // n: normale orizzontale della superficie colpita
-    const x0 = Math.min(ox, ox + dx * R) - 0.5, x1 = Math.max(ox, ox + dx * R) + 0.5, z0 = Math.min(oz, oz + dz * R) - 0.5, z1 = Math.max(oz, oz + dz * R) + 0.5;
+    seen.clear(); const x0 = Math.min(ox, ox + dx * R) - 0.5, x1 = Math.max(ox, ox + dx * R) + 0.5, z0 = Math.min(oz, oz + dz * R) - 0.5, z1 = Math.max(oz, oz + dz * R) + 0.5;
     for (const c of this.cols) {
       if (c.r) {
         if (c.bb && (c.bb[2] < x0 || c.bb[0] > x1 || c.bb[3] < z0 || c.bb[1] > z1)) continue;
@@ -453,7 +475,9 @@ export class Arms {
         let t, cx = q[0], cz = q[1];
         if (it) {   // auto in sosta: i due cerchi dell'ingombro lasciano un varco nel mezzo, per i colpi una scatola lunga quanto loro
           const hl = Math.hypot(q[0] - it[0], q[1] - it[1]); cx = it[0]; cz = it[1];
-          PB.x = cx; PB.z = cz; PB.y = it._y ?? g; PB.yaw = it[2]; PB.L = 2 * (hl + q[2]); PB.W = 2 * q[2]; PB.H = 1.45; t = obb(ox, oy, oz, dx, dy, dz, PB);
+          PB.x = cx; PB.z = cz; PB.y = it._y ?? g; PB.yaw = it[2]; PB.L = 2 * (hl + q[2]); PB.W = 2 * q[2]; PB.H = 1.45; PB.kind = 'parked'; PB.ref = it; PB.col = c;
+          if (this.ray && thru) { if (seen.has(it)) continue; const n0 = thru.length; t = this.body(PB, ox, oy, oz, dx, dy, dz, bt, thru); if (t < Infinity || thru.length > n0) seen.add(it); for (let q = n0; q < thru.length; q++) thru[q].b = { kind: 'parked', ref: it, col: c }; }
+          else t = obb(ox, oy, oz, dx, dy, dz, PB);
         } else t = cyl(ox, oy, oz, dx, dy, dz, q[0], q[1], Math.min(q[2], 1.2), g - 0.2, c.y1 ?? g + 3.2);
         if (t < bt) { bt = t; kind = it ? 'parked' : 'wall'; ref = c; nx = ox + dx * t - cx; nz = oz + dz * t - cz; }
       } else if (c.seg) {
@@ -513,7 +537,7 @@ function sph(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
   const fx = ox - cx, fy = oy - cy, fz = oz - cz, b = fx * dx + fy * dy + fz * dz, c = fx * fx + fy * fy + fz * fz - r * r, D = b * b - c; if (D < 0) return Infinity;
   const t = -b - Math.sqrt(D); return t > 0.05 ? t : Infinity;
 }
-const PB = { x: 0, z: 0, y: 0, yaw: 0, L: 0, W: 0, H: 0 };
+const PB = { x: 0, z: 0, y: 0, yaw: 0, L: 0, W: 0, H: 0 }, seen = new Set();
 function obb(ox, oy, oz, dx, dy, dz, b) {   // scatola orientata di un veicolo (lunga L, larga W, alta H dal suolo)
   const s = Math.sin(b.yaw), c = Math.cos(b.yaw), px = ox - b.x, pz = oz - b.z;
   const o = [px * s + pz * c, oy - b.y, px * c - pz * s], d = [dx * s + dz * c, dy, dx * c - dz * s], lo = [-b.L / 2, 0.15, -b.W / 2], hi = [b.L / 2, b.H, b.W / 2];

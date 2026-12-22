@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { Room, Person, board, plant, pick, span, shade, rng } from './rooms.js?v=gt55';
 import { makeHero } from './foot.js?v=gt55';
+import { GENTE } from './gente.js?v=gt55';
+import { Figura, lookWear } from './figura.js?v=gt55';
 import { Mirror } from './mirror.js?v=gt55';
 import { LAMPS } from './daynight.js?v=gt55';
 import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt55';
@@ -264,9 +266,10 @@ class Dummy {
     this.HM.pose({ speed: 0, ground: true, ph: 0, stun: 0, y: 0, stoop: 0, talk: false }, 0.016);
     const J = this.HM.J; J.la.rotation.z = -0.2; J.ra.rotation.z = 0.16; J.lf.rotation.x = -0.32; J.rf.rotation.x = -0.12; J.ll.rotation.x = -0.06; J.rl.rotation.x = 0.07; J.lk.rotation.x = 0.12;
     this.G.position.set(x, y, z); this.G.rotation.y = a;
+    if (GENTE.ready) { let h = Math.abs(Math.sin(x * 12.9 + z * 78.2) * 43758.5) % 1; const L = lookWear(look, () => (h = (h * 9301 + 0.49297) % 1)); L.dummy = 1; L.hair = null; L.bald = true; this.fig = new Figura(this.HM, L); this.HM.J.la.rotation.x = -0.08; this.fig.step({ still: 1 }, 0.05); }
   }
   get group() { return this.G; }
-  dispose() { this.G.traverse((o) => { if (o.isMesh && o.material) o.material.dispose(); }); }
+  dispose() { if (this.fig) this.fig.dispose(); this.G.traverse((o) => { if (o.isMesh && o.material) o.material.dispose(); }); }
 }
 const DUMMYSKIN = ['#ebe8e1', '#ebe8e1', '#d9d6cf', '#2a2a2d'];
 // vestito del manichino: un aspetto credibile per il tipo di negozio, senza capelli
