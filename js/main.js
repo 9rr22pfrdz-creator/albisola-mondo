@@ -172,6 +172,7 @@ const T = makeTextures();
 const atlas = await new THREE.TextureLoader().loadAsync('data/atlas.png?v=' + V); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true;
 const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png?v=' + V); atlasTint.colorSpace = THREE.NoColorSpace;
 const M = makeMaterials(T, atlas, atlasTint);
+MARE.wet(M.river); MARE.wet(M.water); MARE.wet(M.pool, 4.2, 0.6);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
 const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS });
@@ -2540,7 +2541,7 @@ function updateFoot(dt) {
   if (hero.speed > 0.25 && ((gun && ARM.aim > 0.05 && (ARM.lock || ARM.free)) || (!gun && aim))) { let da = Math.atan2(hero.vx, hero.vz) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.strafe = da; } else hero.strafe = 0;
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
-    else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
+    else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o premi ↺'); }
   }
   // passi: un colpetto a ogni appoggio
@@ -2832,12 +2833,16 @@ function updatePickups(dt) {
   }
 }
 // ---- mare: barche ferme, barche al largo, scie, urti della mia barca con quelle che girano, l'idrovolante al suo posto
+let sprayT = 0;
 function updateSea(dt) {
   MARINA.update(dt, camPos, world); SEA.update(dt, camPos, world); planeHome(dt);
   const busy = (x, z) => Math.hypot(car.x - x, car.z - z) < 12 || LEFT.some((o) => Math.hypot(o.x - x, o.z - z) < 12);
   MARINA.restore(camPos, busy);
   const S = car.S, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
   if ((S.boat || S.plane) && !car.fly && !car.ashore && !car.sink && car.speed > 1.2) WAKES.add('me', car.x - fx * S.L * 0.45, car.z - fz * S.L * 0.45, car.yaw, S.W * 0.4, clamp(car.speed / 12, 0.2, 1), SEA.t);
+  if ((S.boat || S.plane) && !car.fly && !car.ashore && !car.sink && car.speed > 5 && (sprayT += dt) > 0.05) {   // baffi di prua: spruzzi ai due lati, più larghi più si va forte (gt59)
+    sprayT = 0; const k = clamp((car.speed - 5) / 12, 0.15, 1.2), o = S.L * 0.24, w = S.W * 0.42; for (const s of [-1, 1]) FX3.spray(car.x + fx * o - fz * w * s, car.y + 0.1, car.z + fz * o + fx * w * s, fx * car.speed * 0.25 - fz * s * (1.2 + 2 * k), fz * car.speed * 0.25 + fx * s * (1.2 + 2 * k), k);
+  }
   WAKES.update(SEA.t, 0.15 + 0.85 * DN.level);
   if (ST.mode === 'car' && isSea(NOW.veh) && !car.fly) {   // contro le barche che girano: spinta e botta
     for (const c of SEA.colliders()) {
@@ -2855,7 +2860,7 @@ function updateSea(dt) {
 function carEvents() {
   for (const e of car.events) {
     if (e.t === 'takeoff') { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; audio.thud(0.6); continue; }   // idrovolante (js/car.js)
-    if (e.t === 'splashdown') { flash('Ammarato'); audio.thud(1.6); continue; }
+    if (e.t === 'splashdown') { flash('Ammarato'); audio.thud(1.6); for (let i = 0; i < 14; i++) { const a = i * 0.449; FX3.spray(car.x + Math.cos(a) * 1.6, car.y + 0.1, car.z + Math.sin(a) * 1.6, Math.cos(a) * 3, Math.sin(a) * 3, 1.3); } continue; }
     if (e.t === 'crash') { if (!NOW.dead) { flash('Schianto!'); dmgOf(NOW); explodeVehicle({ M: NOW, x: car.x, y: car.y, z: car.z, me: true }); } continue; }
     if (e.t === 'hit') ST.hitT = 0; else if (e.t === 'loop') fallOff(0.7); else if (e.t === 'whland') audio.thud(Math.min(2, e.v * 0.4));   // impennata: ribaltata all'indietro, o la ruota che torna giù
     if (e.t === 'hit' || e.t === 'smash') carHitDamage(e); if (e.t === 'land' && e.v > 8 && !NOW.dead) dmgOf(NOW).hp -= 4 * (e.v - 8) ** 1.5 / TOUGH; if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }

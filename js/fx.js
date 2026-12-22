@@ -143,6 +143,11 @@ export class FX {
       s0: 0.02 + Math.random() * 0.035, s1: 0.015, life: 0.5 + Math.random() * 0.4, r: 0.8 * c, g: 0.92 * c, b: 0.95 * c, a: 0.9, rise: -9, drag: 0.3, rot: Math.random() * 6.28, spin: rnd(12), lit: true, fade: 3 }); }
     this.smokeP.add({ x, y, z, vx: dx * 0.4, vy: 0.1, vz: dz * 0.4, s0: 0.15, s1: 0.6, life: 0.35, r: 0.8, g: 0.86, b: 0.88, a: 0.25, drag: 2, rot: Math.random() * 6.28, lit: true });
   }
+  // spruzzo d'acqua (gt59): gocce bianche che salgono e ricadono, più un velo che resta un attimo. k forza (0..1,5)
+  spray(x, y, z, vx = 0, vz = 0, k = 1) {
+    for (let i = 0; i < 2 + 2 * k; i++) this.smokeP.add({ x: x + rnd(0.25), y, z: z + rnd(0.25), vx: vx * (0.5 + Math.random() * 0.7) + rnd(0.7), vy: (1 + Math.random() * 1.8) * (0.5 + k * 0.6), vz: vz * (0.5 + Math.random() * 0.7) + rnd(0.7), s0: 0.09, s1: 0.3 + 0.4 * k * Math.random(), life: 0.4 + Math.random() * 0.4,
+      r: 0.86, g: 0.92, b: 0.94, a: 0.6, rise: -7, drag: 0.8, rot: Math.random() * 6.28, spin: rnd(2), lit: true, fade: 1.6 });
+  }
   blood(x, y, z, dx = 0, dz = 0) {
     for (let k = 0; k < 3; k++) this.smokeP.add({ x, y, z, vx: dx * (0.8 + Math.random()) + rnd(0.4), vy: rnd(0.5), vz: dz * (0.8 + Math.random()) + rnd(0.4), s0: 0.06, s1: 0.22 + Math.random() * 0.12, life: 0.35 + Math.random() * 0.2,
       r: 0.16, g: 0.01, b: 0.01, a: 0.8, drag: 4, rise: -3, rot: Math.random() * 6.28, spin: 0, lit: true, fade: 2 });

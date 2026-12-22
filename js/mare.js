@@ -205,7 +205,20 @@ export class Mare {
     if (this.map) { const M = this.map, dx = (O.x - M.o[0]) / M.s, dz = (O.z - M.o[1]) / M.s; U.uMapO.value.set((dx * M.u[0] + dz * M.u[1] + 0.5) / M.w, (-dx * M.u[1] + dz * M.u[0] + 0.5) / M.h); }
     U.uHaze.value = 0.78 + 0.22 * ss(8, 90, p.y);   // dal basso l'orizzonte ha la sua riga, dall'alto sfuma nel cielo
   }
-  update(t, p) { this.t = t; this.u.uT.value = (t * 0.085) % 1; this.u.uSw.value = Math.sin(t * 0.62 % TAU) * 0.75 + Math.sin(t * 0.41 % TAU) * 0.25; this.follow(p); }
+  update(t, p) { this.t = t; this.u.uT.value = (t * 0.085) % 1; this.u.uSw.value = Math.sin(t * 0.62 % TAU) * 0.75 + Math.sin(t * 0.41 % TAU) * 0.25; if (this.uFl) this.uFl.value.set((t * 0.09) % 1, (t * 0.05) % 1); this.follow(p); }
+  // torrenti, laghetti e piscine (materiali Lambert di js/world.js): stesse increspature e stesso riflesso del cielo, con un campionamento solo.
+  // Va chiamata prima del primo disegno. L: lato della piastrella (m), k: quanto riflettono
+  wet(mat, L = 3.3, k = 0.75) {
+    const U = this.u, f = this.uFl || (this.uFl = { value: new THREE.Vector2() }); mat.userData.wet = 1;
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.tRip = U.tRip; sh.uniforms.uHor = U.uHor; sh.uniforms.uTop = U.uTop; sh.uniforms.uFl = f;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec3 vWv; uniform vec2 uFl;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vWq = wq.xz / ${L.toFixed(2)} + uFl; vWv = cameraPosition - wq.xyz; }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec3 vWv; uniform sampler2D tRip; uniform vec3 uHor, uTop;')
+        .replace('#include <opaque_fragment>', `{ vec4 rp = texture2D(tRip, vWq); vec3 wn = normalize(vec3((0.5 - rp.x) * 0.5, 1.0, (0.5 - rp.y) * 0.5)), wv = normalize(vWv); float q = 1.0 - clamp(dot(wn, wv), 0.05, 1.0), F = 0.03 + ${k.toFixed(2)} * q * q * q * q, up = reflect(-wv, wn).y;
+          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * 1.15, F); }\n#include <opaque_fragment>`);
+    };
+    mat.customProgramCacheKey = () => 'acqua' + L + '|' + k;
+  }
   // colori dal cielo del momento (js/daynight.js)
   light(sun) {
     const U = this.u, L = DN.level, k = 0.06 + 0.94 * DN.day + 0.3 * (1 - DN.day) * (1 - DN.night), sunset = clamp(1 - DN.day - DN.night, 0, 1);
