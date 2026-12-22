@@ -4120,7 +4120,7 @@ Hf = H[::fk, ::fk]
 far = dict(step=FS, nx=Hf.shape[1], nz=Hf.shape[0], h=[int(round(v * 10)) for v in Hf.ravel()], b=far_b)
 json.dump(far, open(os.path.join(OUT, 'far.json'), 'w'), separators=(',', ':'))
 # le immagini della mappa (data/map/) e la mappa colore del terreno lontano (data/world.jpg) si fanno dopo,
-# dai riquadri appena scritti: python3 tools/mappa.py
+# dai riquadri appena scritti: python3 tools/spianate.py (campi di volo, gt59) e poi python3 tools/mappa.py
 
 # ------------------------------------------------------------------ meta
 def place(name, x, z, a=0.0):

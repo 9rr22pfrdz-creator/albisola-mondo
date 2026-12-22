@@ -31,6 +31,7 @@ import { Pickups } from './pickups.js?v=gt58';
 import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt58';
 import { Explosives } from './explosives.js?v=gt58';
 import { loadSignFonts } from './signs.js?v=gt58';
+import { Campi } from './campo.js?v=gt58';   // (gt59 campo)
 import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt58';
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt58';
 import { garLocal, WT as GWT } from './garages.js?v=gt58';
@@ -96,6 +97,8 @@ const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() 
 // mare (tools/barche.mjs): barche ormeggiate ai moli e gozzi sulle spiagge, l'idrovolante, le rotte al largo, i porti
 const SCALE = await fetch('data/scale.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 const SEAD = await fetch('data/barche.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
+// (gt59 campo) campi di volo ed eliporti (tools/spianate.py): piste, hangar, posti dei velivoli
+const PISTE = await fetch('data/piste.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
 const PRIMA = await riporta(G, hadSave, { meta, homes: HOMES, act: ACTD, q: '?v=' + V }); G = PRIMA.G;   // una partita di un mondo di prima (gt56, js/vecchi.js): case, gare e raccolte sui posti di adesso
@@ -288,6 +291,7 @@ if (G.vd && G.vd.hp > HP.FIRE) { NOW.group.position.set(car.x, car.y, car.z); NO
 const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, vx, vz, w): si possono spingere
 // ---------------- mare (gt50, js/boats.js): barche ormeggiate e in secca, barche al largo con la scia, l'idrovolante al suo posto
 const MARINA = new Marina(scene, SEAD), WAKES = new Wakes(scene), SEA = new SeaTraffic(scene, SEAD, WAKES);
+const CAMPI = new Campi(scene, world, PISTE);   // (gt59 campo) hangar, torre, manica, luci di pista, piazzole
 const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
@@ -1659,6 +1663,8 @@ const POIV = {
   ricettatore: { n: 'Ricettatore', near: 'Il Ricettatore', s: 0, lab: 1.0, far: 650, edge: 1 },
   porto: { n: 'Barche', near: 'Barche più vicine', s: 0, lab: 1.2, far: 650, edge: 1 },
   idro: { n: 'Idrovolante', near: 'L\'idrovolante', s: 0, lab: 1.0, far: 1e9, edge: 1 },
+  pista: { n: 'Campo di volo', near: 'Campo di volo più vicino', s: 0, lab: 1.0, far: 1e9, edge: 1 },   // (gt59 campo)
+  eliporto: { n: 'Eliporto', near: 'Eliporto più vicino', s: 0, lab: 1.2, far: 900, edge: 1 },
   casa: { n: 'Casa tua', near: 'Casa tua più vicina', s: 0, lab: 1.2, far: 1e9, edge: 1 },
   vendesi: { n: 'Casa in vendita', near: 'Casa in vendita più vicina', s: 0.2, lab: 1.5, far: 300 },
 };
@@ -1672,6 +1678,7 @@ function poiAll() {
   for (const q of ACT.poi()) L.push(q);   // gare e Ricettatore
   for (const q of (SEAD && SEAD.ports) || []) L.push({ k: 'porto', x: q.x, z: q.z, n: q.zone ? 'Barche · ' + q.zone : 'Barche', t: 'Barche', cnt: q.n });   // dove sono ormeggiate le barche
   if (SEAD && SEAD.plane) L.push({ k: 'idro', x: SEAD.plane.x, z: SEAD.plane.z, n: 'Idrovolante', t: 'Idrovolante' });
+  for (const q of CAMPI.poi()) L.push(q);   // (gt59 campo)
   for (const d of HOMES) L.push(d.own ? { k: 'casa', x: d.x, z: d.z, n: d.free ? 'Il tuo rifugio' : 'Casa tua', t: SIZEN[d.sz], d } : { k: 'vendesi', x: d.x, z: d.z, n: SIZEN[d.sz] + ' in vendita', t: d.p.toLocaleString('it-IT') + ' €', d });
   return L;
 }
@@ -1788,6 +1795,7 @@ function poiInfo(q) {
   else if (q.k === 'gara' || q.k === 'ricettatore') L = ACT.info(q);
   else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua.', 'Vai sul molo, accanto a una barca, e ' + (isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
   else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Dai gas a fondo in un tratto di mare libero: oltre i 100 km/h si alza. In volo il gas sale, il freno scende, lo sterzo inclina e fa virare.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
+  else if (q.k === 'pista' || q.k === 'eliporto') L = CAMPI.scheda(q);   // (gt59 campo)
   else if (q.k === 'casa' || q.k === 'vendesi') { ty = SIZEN[q.d.sz] + ' · ' + q.d.fo + ' piano'; L = homeLines(q.d, q.d.own); }
   else if (q.k === 'dest') { ty = 'Destinazione del navigatore'; L = ['Segui la striscia blu sulla strada e le frecce sopra le svolte.', '«Togli percorso» la cancella.']; }
   return { t: q.n || ty, ty, where, L, P };
@@ -2055,6 +2063,7 @@ function warmShaders() {
   warmed = true;
   const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
   for (const m of [cm, GLASS, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
+  for (const m of CAMPI.scorte(box)) W.add(m);   // (gt59 campo)
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
   try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }
   // (gt53) gli stessi materiali disegnati nel cubo della vista dalle finestre delle case: un'altra uscita (senza tone mapping), altri shader
@@ -2157,6 +2166,11 @@ function poiIcon(c, k, x, y, s = 1) {
   } else if (k === 'idro') {   // aereo bianco visto dall'alto su azzurro
     disc('#2aa6d8'); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -7.5); c.lineTo(1.3, -5.5); c.lineTo(1.3, -1.8); c.lineTo(8, 0.4); c.lineTo(8, 2); c.lineTo(1.3, 1.2); c.lineTo(1, 4.8); c.lineTo(3.4, 6.2); c.lineTo(3.4, 7.3);
     c.lineTo(-3.4, 7.3); c.lineTo(-3.4, 6.2); c.lineTo(-1, 4.8); c.lineTo(-1.3, 1.2); c.lineTo(-8, 2); c.lineTo(-8, 0.4); c.lineTo(-1.3, -1.8); c.lineTo(-1.3, -5.5); c.closePath(); c.fill();
+  } else if (k === 'pista') {   // (gt59 campo) pista d'asfalto di sbieco con la mezzeria e un velivolo piccolo sopra, su verde
+    disc('#3d8f58'); c.rotate(0.62); c.fillStyle = '#2b3035'; c.fillRect(-3.6, -8.6, 7.2, 17.2); c.fillStyle = '#fff'; for (const y of [-7.4, 3.6, 6.4]) c.fillRect(-0.6, y, 1.2, 1.9);
+    c.beginPath(); c.moveTo(0, -5.2); c.lineTo(1, -3.4); c.lineTo(1, -1.9); c.lineTo(6.4, 0); c.lineTo(6.4, 1.3); c.lineTo(1, 0.7); c.lineTo(0.7, 2.2); c.lineTo(-0.7, 2.2); c.lineTo(-1, 0.7); c.lineTo(-6.4, 1.3); c.lineTo(-6.4, 0); c.lineTo(-1, -1.9); c.lineTo(-1, -3.4); c.closePath(); c.fill();
+  } else if (k === 'eliporto') {   // (gt59 campo) la H nel cerchio, bianca su grigio scuro col bordo giallo
+    disc('#3b4650'); c.strokeStyle = '#f2c230'; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, 7.6, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.fillRect(-4.1, -4.8, 2.3, 9.6); c.fillRect(1.8, -4.8, 2.3, 9.6); c.fillRect(-2, -1.1, 4, 2.2);
   } else if (k === 'rampa') {   // salto unico: cuneo arancio (pieno se già fatto)
     c.fillStyle = '#ff8a1f'; c.beginPath(); c.moveTo(-8, 5); c.lineTo(8, 5); c.lineTo(8, -5); c.closePath(); c.fill(); c.stroke();
   } else if (k === 'auto') {
@@ -2845,6 +2859,7 @@ Object.assign(window.__game, { CMD, STR, PAD, padTick, updateCmd, FERMO, radioAp
 const padCroce = (p) => ({ ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 });
 window.__game.padMenu = (p, prima, dt) => PAUSA.joypad(padCroce(p), padCroce(prima), dt);
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
+Object.assign(window.__game, { CAMPI, PISTE });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
@@ -2898,6 +2913,7 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
   if (DN.lamps > 0.01) {
     for (const d of INT.near) { const s = Math.sin(d.a), c = Math.cos(d.a), x = d.x + s * 0.9, z = d.z + c * 0.9; add(x, d.y + 2.1, z, 4.5, 0.45, WARM, Math.hypot(x - cx, z - cz) * 0.9); }   // porte dei negozi accese
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
+    CAMPI.lampade(cx, cz, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d * 0.8));   // (gt59 campo)
     if (OPT.traffic !== 'off') for (const c of traffic.cars) {
       if (c.dead || c.fly || c.burn || c.wreck) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
       const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
@@ -3025,6 +3041,7 @@ function updatePickups(dt) {
 }
 // ---- mare: barche ferme, barche al largo, scie, urti della mia barca con quelle che girano, l'idrovolante al suo posto
 function updateSea(dt) {
+  CAMPI.update(dt, camera.position, renderer.domElement.height);   // (gt59 campo)
   MARINA.update(dt, camPos, world); SEA.update(dt, camPos, world); planeHome(dt);
   const busy = (x, z) => Math.hypot(car.x - x, car.z - z) < 12 || LEFT.some((o) => Math.hypot(o.x - x, o.z - z) < 12);
   MARINA.restore(camPos, busy);

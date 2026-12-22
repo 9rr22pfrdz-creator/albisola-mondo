@@ -1,6 +1,7 @@
 // Icone dell'interfaccia (gt58): disegnate in codice, un tratto solo, al posto delle emoji (che cambiano da un telefono all'altro).
 // icona('nome') dà il testo SVG; metti(elemento, 'nome') lo mette dentro un pulsante.
 const I = {
+  pista: '<path d="M8.500 3L4 21M15.500 3L20 21M12 4v2.500M12 10v3M12 16.500V20"/>', eliporto: '<circle cx="12" cy="12" r="9"/><path d="M9 7.500v9M15 7.500v9M9 12h6"/>', manica: '<path d="M4 3v18M4 5l8 .8v6.400L4 13M12 5.800l8 1.700v3l-8 1.700"/>',   // (gt59 campo)
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', chiudi: '<path d="M6 6l12 12M18 6L6 18"/>', indietro: '<path d="M15 5l-7 7 7 7"/>', avanti: '<path d="M9 5l7 7-7 7"/>', su: '<path d="M5 15l7-7 7 7"/>', giu: '<path d="M5 9l7 7 7-7"/>',
   piu: '<path d="M12 5v14M5 12h14"/>', meno: '<path d="M5 12h14"/>', spunta: '<path d="M4 12.5l5.5 5.5L20 7"/>', lucchetto: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
   camera: '<rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 11l6-3v8l-6-3"/>', strada: '<path d="M8 3L4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3"/>', raddrizza: '<path d="M20 12a8 8 0 11-2.6-5.9M20 3v5h-5"/>',
