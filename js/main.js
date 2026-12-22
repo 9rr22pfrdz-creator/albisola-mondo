@@ -595,7 +595,6 @@ function ejectHero(quiet = false) {
   sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); G.st.exits++;
   ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot');
-  $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
   if (quiet) return;
   knockDown(fz * s, -fx * s, 0.8);
 }
@@ -1451,7 +1450,7 @@ function padTick(dt) {
   const q = o || p, hit = (k) => p[k] && !q[k], usato = Object.keys(p).some((k) => (p[k] === true ? true : typeof p[k] === 'number' && Math.abs(p[k]) > 0.3));
   if (usato) CMD.pad = true;
   if (!ST.started) { if (hit('a') || hit('start')) { PAD.fermo = true; startGame(); } return; }
-  const pausa = !$('#menu').classList.contains('hide');
+  const pausa = !$('#menu').classList.contains('hide'); if (q.l3 && ST.horn && (pausa || MAP.open || SV.st)) hornSet(false);   // col menu aperto il clacson non resta a suonare
   if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, hit, dt); else if (hit('start') || hit('b')) toggleMenu(false); return; }   // padMenu: la pausa può gestirselo da sé
   if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }
   const f = SV.st ? svKey : MENU.open ? (e) => MENU.key(e) : MAP.open ? mapKey : null;
@@ -2198,7 +2197,7 @@ const quota = () => { const gr = world.surfaceAt(car.x, car.z, car.y + 3); retur
 function drawGauge() { STR.draw(letture(car, quota)); }
 
 // ---------------- pulsanti e suggerimenti del momento (js/comandi.js), dieci volte al secondo
-const CMD = new Comandi(), FERMO = new Bloccato(), CS = { nos: null }, NOSS = { k: 1, on: false };
+const CMD = new Comandi(), FERMO = new Bloccato(), CS = { nos: null }, NOSS = { k: 1 };
 let NEAR = null, cmdT = 0;   // NEAR: il veicolo su cui si può salire adesso (updateFoot)
 const nearVeh = (t) => VEHICLES[t.kind === 'own' ? NOW.veh : t.kind === 'left' ? t.o.M.veh : t.kind === 'boat' ? VEH[BOAT_VEH[t.it.k]] : t.kind === 'parked' ? t.c._v : t.kind === 'rack' ? t.c.veh : t.c.k];
 function updateCmd(dt) {
@@ -2648,6 +2647,7 @@ function updateFoot(dt) {
 
 // ---------------- partita: statistiche, zone, aiuti, salvataggio (js/hud.js)
 const help = new Help($('#help'), G), banner = new Banner($('#banner'));
+const _scr = $('#grandi').children, scrittaSu = () => { for (const e of _scr) if (e.classList.contains('show')) return true; return false; };
 help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 3.2 : 4)) : 0);   // telefono: quante lettere stanno nella colonna
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
@@ -2721,7 +2721,7 @@ function updateGame(dt) {
   }
   CMD.passa(dt);
   if (G.money !== moneyShown) { if (moneyShown !== null) CMD.soldi(G.money - moneyShown); moneyShown = G.money; $('#money').textContent = fmtMoney(G.money); }
-  help.update(dt); banner.update(dt);
+  if (!isTouch || innerHeight > 500 || !scrittaSu()) help.update(dt); banner.update(dt);   // telefono: finché passa una scritta il consiglio aspetta (comandi.css lo nasconde)
   saveT -= dt; if (saveT <= 0) { saveT = 5; writeSave(); }
 }
 let airT = 0;

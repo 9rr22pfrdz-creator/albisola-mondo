@@ -60,7 +60,7 @@ export function statRows(g, nZones, X = {}) {
 const PER_SEC = 17;   // lettere al secondo, a leggere con calma guidando
 export function pagine(t, max) {
   if (!max || t.length <= max) return [t];
-  const P = [], fr = t.match(/[^.;:!?]+[.;:!?]*\s*/g) || [t]; let c = '';
+  const P = [], fr = t.match(/[^.;!?]+[.;!?]*\s*/g) || [t]; let c = '';
   const metti = (q) => { if (c && (c + q).trim().length > max) { P.push(c.trim()); c = ''; } c += q; };
   for (const f of fr) if (f.trim().length <= max) metti(f); else for (const w of f.split(/(?<=\s)/)) metti(w);   // una frase troppo lunga si divide fra le parole
   if (c.trim()) P.push(c.trim());

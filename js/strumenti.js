@@ -32,13 +32,13 @@ export class Strumenti {
       c.fillStyle = i < n ? (hot ? RED : SM) : hot ? 'rgba(255,80,56,.38)' : OFF; c.fillRect(m + i * gw, base - h, Math.max(1.5, gw - 1.6 * Math.min(u, 1.4)), h);
     }
     // velocità
-    const y1 = y0 + 62 * u, xv = m + (big ? 74 : 65) * u; c.textBaseline = 'alphabetic'; c.fillStyle = SM;
+    const y1 = y0 + 62 * u, xv = m + (big ? 62 : 65) * u; c.textBaseline = 'alphabetic'; c.fillStyle = SM;
     c.textAlign = 'right'; c.font = `700 ${40 * u}px ${F}`; c.fillText(String(s.vel), xv, y1);
-    c.textAlign = 'left'; c.font = `600 ${px(12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, xv + 4 * u, y1);
+    c.textAlign = 'left'; c.font = `600 ${px(big ? 10 : 12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, xv + 4 * u, y1);
     // marcia (o verso, o quota)
     if (s.marcia !== '') {
       c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length + (s.alta ? 2 : 0);
-      c.font = `700 ${(len > 3 ? 22 : 31) * u}px ${F}`; c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
+      c.font = `700 ${(len > 3 ? 21 : 31) * u}px ${F}`; c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
       if (s.sotto) { c.font = `600 ${px(10)}px ${F}`; c.fillStyle = SP; c.fillText(s.sotto, xr, y1 + (big ? 5 : 6) * u); }
     }
     // turbo e NOS, se montati: due barre sotto, ciascuna metà della larghezza (o tutta, se c'è solo una)

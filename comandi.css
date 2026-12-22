@@ -7,11 +7,12 @@
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;color:var(--smalto);font-family:var(--cifre)}
 
 /* ---- stato: minimappa, salute e giubbotto, fiato, soldi e ora, arma, via */
-#stato{position:absolute;left:calc(12px + var(--sL));bottom:calc(16px + var(--sB));display:grid;grid-template-columns:176px auto;column-gap:14px;align-items:end;justify-items:start}
+#stato{position:absolute;left:calc(12px + var(--sL));bottom:calc(16px + var(--sB));display:grid;grid-template-columns:176px auto;grid-template-rows:1fr;column-gap:14px;align-items:end;justify-items:start}
 #mini{grid-column:1;grid-row:1/7;width:176px;height:176px;box-sizing:border-box;border-radius:50%;border:2px solid var(--smalto);box-shadow:0 0 0 3px rgba(8,18,38,.72);pointer-events:auto;cursor:pointer}
 #mini.hide{display:none}
-#mini.hide~*{grid-column:1/3}
+
 #mini~*{grid-column:2}
+#mini.hide~*,body.inside #mini~*{grid-column:1/3}   /* senza minimappa (opzione, o al chiuso) la colonna si accosta al bordo */
 #life{grid-row:4;width:150px;display:flex;gap:4px;margin:5px 0 0}
 #life span{flex:1;display:block;position:relative;height:15px;min-width:0}
 #life i{position:absolute;inset:0;display:block;background:rgba(8,18,38,.7);border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px rgba(243,241,234,.3)}
@@ -173,7 +174,7 @@ body.foot #azA,body.mare #hand{display:none}
 .pz{position:fixed;top:var(--pT);bottom:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none}
 #gasZ{left:calc(100% - var(--gasX));right:0}
 #brakeZ{left:52%;right:calc(var(--gasX) + 8px)}
-.ped{position:absolute;right:16px;bottom:calc(16px + var(--sB));width:92px;height:76px;border-radius:10px;overflow:hidden;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(243,241,234,.13) 0 3px,transparent 3px 13px),rgba(8,18,38,.36);box-shadow:inset 0 0 0 2px var(--orlo)}
+.ped{position:absolute;right:16px;bottom:calc(16px + var(--sB));width:min(92px,calc(100% - 24px));height:76px;border-radius:10px;overflow:hidden;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(243,241,234,.13) 0 3px,transparent 3px 13px),rgba(8,18,38,.36);box-shadow:inset 0 0 0 2px var(--orlo)}
 #gasZ .ped{right:calc(18px + var(--sR));width:74px;height:min(118px,62%)}
 .ped em{position:absolute;left:0;right:0;bottom:0;height:0;background:#d9483a;opacity:.85}
 #gasZ em{background:#3fae62}
@@ -250,7 +251,7 @@ body.touch #weap{height:20px;font-size:14px;gap:5px;pointer-events:none}body.tou
 body.touch #street{font-size:13px;max-width:124px}
 /* strumenti: sopra lo sterzo ma scostati dal bordo, dove il pollice non li copre */
 body.touch #gauge{right:auto;left:calc(144px + var(--sL));bottom:calc(83px + var(--sB));width:142px;height:76px}
-@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}}
+@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}}
 @media (max-height:350px){body.touch #info:has(#actHud:not(.hide)) #nav span{-webkit-line-clamp:1}}
 /* colonna delle informazioni fra la minimappa e i pulsanti */
 body.touch #info{left:calc(144px + var(--sL));right:calc(290px + var(--sR));top:calc(10px + var(--sT));align-items:flex-start;gap:6px;max-height:calc(100dvh - 169px - var(--sT) - var(--sB));flex-wrap:wrap;align-content:flex-start;overflow:hidden}
@@ -279,7 +280,7 @@ body.touch #stunt b{font-size:23px}body.touch #stunt.live b{font-size:20px}body.
 body.touch #banner b{font-size:24px}body.touch #banner span{font-size:13px}
 body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 58px)}
 /* schermo basso: una scritta alla volta (conto alla rovescia, acrobazia, messaggio, zona) */
-@media (max-height:500px){#actBig.show~*,#stunt.show~*,#flash.show~*{display:none!important}}
+@media (max-height:500px){#actBig.show~*,#stunt.show~*,#flash.show~*{display:none!important}body.touch:has(#grandi>.show) #help{display:none}}   /* e il consiglio aspetta (main.js ne ferma anche il tempo) */
 /* servizio e radio */
 body.touch #topbtns{top:calc(8px + var(--sT));right:calc(12px + var(--sR))}
 body.touch #topbtns button{width:44px;height:44px;font-size:23px}
@@ -297,7 +298,7 @@ body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge
   body.touch #stato{width:176px}body.touch #mini{width:160px;height:160px}body.touch #life,body.touch #stam{width:166px}body.touch #street{max-width:176px;font-size:15px}
   body.touch #money{font-size:23px}body.touch #clock{font-size:15px}
   body.touch #gauge{left:calc(26px + var(--sL));bottom:calc(134px + var(--sB));width:220px;height:118px}
-  body.touch #info,body.touch #rList{left:calc(206px + var(--sL))}body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 124px)}body.touch #help{font-size:14px}
+  body.touch #info,body.touch #rList{left:calc(206px + var(--sL))}body.touch #rList{bottom:auto;height:380px;right:auto;width:330px}body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 124px)}body.touch #help{font-size:14px}
   body.touch #grandi{top:max(27%,calc(var(--infoB,0px) + 6px))}
 }
 @media (max-height:700px){body:not(.touch) #mini{width:148px;height:148px}body:not(.touch) #stato{grid-template-columns:148px auto}}

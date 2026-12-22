@@ -18,15 +18,15 @@ export class Comandi {
     this.cls = {}; this.pad = false; this.nosT = 0; this.nosV = null; this.fermo = 0; this.ferma = 0; this.via = 0; this.sug = '';
     metti($('#bMenu'), 'menu'); metti($('#bCam'), 'camera'); metti($('#bRadio'), 'radio'); metti($('#bBack'), 'dietro'); metti($('#bRep'), 'segnale'); metti($('#actQuit'), 'chiudi');
     metti($('#rPrev'), 'prec'); metti($('#rNext'), 'succ'); metti($('#rPlay'), 'gioca');
-    metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira'); metti($('#bArma'), 'scambia', 'ARMA');
+    metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA');
     metti($('#bNos'), 'nos', 'NOS'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
     // le scritte in mezzo stanno sotto la colonna delle informazioni, quanto alta sia: lo si sa quando cambia, senza misurare a ogni fotogramma
-if (window.ResizeObserver) new ResizeObserver(() => this.misura()).observe($('#info'));
+    if (window.ResizeObserver) new ResizeObserver(() => this.misura()).observe($('#info'));
   }
   misura() { const r = $('#info').getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }
   classe(k, on) { on = !!on; if (this.cls[k] !== on) { this.cls[k] = on; document.body.classList.toggle(k, on); } }
   // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola,
-  //      nos (null o { k, on }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto }
+  //      nos (null o { k: quanto ne resta }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto }
   stato(dt, s) {
     const V = s.v, g = s.car && !s.dead, mare = g && (V.boat || V.plane);
     this.classe('mare', mare); this.classe('bici', g && V.bici); this.classe('marce', g && s.manuale); this.classe('morto', s.dead);
