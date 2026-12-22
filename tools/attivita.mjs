@@ -68,7 +68,7 @@ for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   for (const p of d.props || []) disc(p[0], p[1], 0.9, 1);
   for (const c of d.cars || []) disc(c[0], c[1], 2.4, 1);
   for (const u of d.umb || []) disc(u[0], u[1], 1.4, 1);
-  for (const w of d.wl || []) line(w[0] === 9 || w[0] === 10 ? w[2].filter((_, k) => k % 3 < 2) : w[2], 0.5, 2);   // guardrail e New Jersey hanno anche la quota (x, z, y): letti a coppie facevano muri finti per tutta la mappa
+  for (const w of d.wl || []) line(w[0] >= 9 ? w[2].filter((_, k) => k % 3 < 2) : w[2], 0.5, 2);   // guardrail, New Jersey e bordi dell'autostrada (tipi da 9 in su) hanno anche la quota (x, z, y): letti a coppie facevano muri finti per tutta la mappa
   for (const u of d.fu || []) disc(u[0], u[1], Math.max(u[3], u[4]) / 2 + 2, 3);
   for (const a of d.ar || []) arts.push([a[0], a[1]]);   // le opere d'arte (pannelli, statue) non contano come ostacolo: sono piccole e spesso in fila
   for (const p of d.pi || []) piers.push({ k: p[0], r: p[1], top: p[0] === 'pier' ? 1.3 : 0.9 });
