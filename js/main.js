@@ -832,7 +832,7 @@ function updateService(dt) {
   if ((SV.nearT -= dt) <= 0) {
     SV.nearT = 0.5; const px = inCar ? car.x : hero.x, pz = inCar ? car.z : hero.z; let bd = 70; SV.near = null;
     for (const g of world.garagesNear(px, pz, 70, _gn)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; SV.near = g; } }
-    if (SV.near && bd < 35 && ST.started && !isTerra(NOW.veh)) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10, { ok: () => SV.armed && !SV.st });
+    if (SV.near && bd < 35 && ST.started && !(inCar && isTerra(NOW.veh))) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10, { ok: () => SV.armed && !SV.st });
   }
   MECH.update(dt, SV.st ? SV.g : SV.near, SV.st === 'work');
   const at = inCar && !car.S.volo ? world.garageAt(car.x, car.z, car.y) : null;
