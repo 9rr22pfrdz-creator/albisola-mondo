@@ -273,7 +273,29 @@ def _righe(f):
     if not g: return []
     c = g['coordinates']; return [c] if g['type'] == 'LineString' else c if g['type'] == 'MultiLineString' else [c[0]] if g['type'] == 'Polygon' else [q[0] for q in c] if g['type'] == 'MultiPolygon' else [[c]] if g['type'] == 'Point' else []
 
-def linee(dbt_load, Hat1, X0, Z0, NTX, NTZ, TILE, log):
+def _raggio(t, H):
+    """raggio d'ingombro alla base di un sostegno alto H: lo stesso di js/fonti.js"""
+    return min(3.2, 1.2 + H * 0.06) * 1.25 if t == 'T' else 2.0 if t == 'F' else 0.25
+
+def _fuori_strada(S, vie, palazzi, log):
+    """i sostegni del rilievo cadono anche in mezzo alla strada (la fonte dà il centro, le nostre carreggiate hanno una larghezza
+    piena): ognuno va nel punto più vicino dove la sua base sta fuori da ogni carreggiata e da ogni ponte di 30 cm e non entra in
+    un palazzo. vie = [(linea, semilarghezza lungo la linea)]; i cavi seguono perché leggono la posizione del sostegno"""
+    T = STRtree([v[0] for v in vie]); B = STRtree(palazzi) if palazzi else None; n = 0; m = 0.0; no = 0
+    def manca(x, z, R):
+        P = Point(x, z); v = 0.0
+        for k in T.query(P, predicate='dwithin', distance=R + 12.0): v = max(v, float(vie[int(k)][1](vie[int(k)][0].project(P))) + R + 0.3 - vie[int(k)][0].distance(P))
+        return v
+    for s in S:
+        if s['r'] is None or manca(s['x'], s['z'], s['r']) <= 0: continue
+        for q in range(2, 81):
+            d = q * 0.25; giro = [(s['x'] + math.cos(a) * d, s['z'] + math.sin(a) * d) for a in (k * math.pi / 16 for k in range(32))]
+            giro = [c for c in giro if manca(*c, s['r']) <= 0 and not (B is not None and len(B.query(Point(c), predicate='dwithin', distance=s['r'] * 0.8))) and all(o is s or math.hypot(o['x'] - c[0], o['z'] - c[1]) > (o['r'] or 0.3) + s['r'] for o in S)]
+            if giro: s['x'], s['z'] = giro[0]; n += 1; m = max(m, d); break
+        else: no += 1; log('  ATTENZIONE sostegno in carreggiata senza posto vicino', s['t'], round(s['x'], 1), round(s['z'], 1))
+    log('fonti: sostegni spostati fuori dalla carreggiata', n, 'al massimo di', round(m, 2), 'm, rimasti dentro', no)
+
+def linee(dbt_load, Hat1, X0, Z0, NTX, NTZ, TILE, log, vie=(), palazzi=()):
     """-> sostegni [(tipo, x, z, quota piede, quota cima, angolo)], funi [(x0,z0,y0,x1,z1,y1,freccia,n° funi, larghezza)]"""
     x1_, z1_ = X0 + NTX * TILE, Z0 + NTZ * TILE; dentro = lambda x, z: X0 < x < x1_ and Z0 < z < z1_
     from scipy.spatial import cKDTree
@@ -285,7 +307,7 @@ def linee(dbt_load, Hat1, X0, Z0, NTX, NTZ, TILE, log):
                 x, z = geo.L(float(np.mean([q[0] for q in c])), float(np.mean([q[1] for q in c])))
                 if dentro(x, z): S.append(dict(x=x, z=z, t=('F' if 'teleferica' in im else 'T') if nome == 'tralicci' else 'P', top=None, dir=None))
     if not S: log('fonti: niente sostegni'); return [], []
-    K = cKDTree([(s['x'], s['z']) for s in S]); F = []
+    K = cKDTree([(s['x'], s['z']) for s in S]); F = []; camp = []
     for nome, nf, lg in (('linee_el', 3, 3.2), ('teleferica', 2, 2.6)):
         for f in dbt_load(nome):
             for c in _righe(f):
@@ -297,17 +319,22 @@ def linee(dbt_load, Hat1, X0, Z0, NTX, NTZ, TILE, log):
                     if s is not None: x, z = s['x'], s['z']; s['top'] = max(s['top'] or 0, y)
                     if P and math.hypot(P[-1][0] - x, P[-1][1] - z) < 3: continue
                     P.append((x, z, y, s))
-                for (xa, za, ya, sa), (xb, zb, yb, sb) in zip(P, P[1:]):
-                    L = math.hypot(xb - xa, zb - za)
-                    for s in (sa, sb):
-                        if s is not None: s['dir'] = math.atan2(xb - xa, zb - za)
-                    if (dentro(xa, za) or dentro(xb, zb)) and L < 900: F.append((xa, za, ya, xb, zb, yb, min(12.0, L * (0.03 if nf == 3 else 0.02)), nf, lg))
+                camp += [(a, b, nf, lg) for a, b in zip(P, P[1:])]
+    def cima(s): return (s['top'] or Hat1(s['x'], s['z']) + (24.0 if s['t'] == 'T' else 14.0)) + (3.0 if s['t'] == 'T' else 0.6)
+    for s in S: s['r'] = None if s['top'] is None and s['t'] == 'P' else _raggio(s['t'], cima(s) - Hat1(s['x'], s['z']) + 1.0)
+    if vie: _fuori_strada(S, vie, palazzi, log)
+    for (xa, za, ya, sa), (xb, zb, yb, sb), nf, lg in camp:   # le funi partono da dove il sostegno sta adesso
+        if sa is not None: xa, za = sa['x'], sa['z']
+        if sb is not None: xb, zb = sb['x'], sb['z']
+        L = math.hypot(xb - xa, zb - za)
+        for s in (sa, sb):
+            if s is not None: s['dir'] = math.atan2(xb - xa, zb - za)
+        if (dentro(xa, za) or dentro(xb, zb)) and L < 900: F.append((xa, za, ya, xb, zb, yb, min(12.0, L * (0.03 if nf == 3 else 0.02)), nf, lg))
     out = []
     for s in S:
         g = Hat1(s['x'], s['z'])
         if s['top'] is None and s['t'] == 'P': continue   # palo senza linea rilevata: non si sa quanto è alto
-        top = (s['top'] or g + (24.0 if s['t'] == 'T' else 14.0)) + (3.0 if s['t'] == 'T' else 0.6)
-        out.append((s['t'], s['x'], s['z'], g, top, s['dir'] or 0.0))
+        out.append((s['t'], s['x'], s['z'], g, cima(s), s['dir'] or 0.0))
     log('fonti: sostegni', dict(collections.Counter(s[0] for s in out)), 'campate', len(F)); return out, F
 
 def a_riquadri(TILES, tile_of, SOST, FUNI, CIME_, TIMP, R1):
