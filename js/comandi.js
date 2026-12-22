@@ -32,7 +32,7 @@ export class Comandi {
     this.classe('mare', mare); this.classe('bici', g && V.bici); this.classe('marce', g && s.manuale); this.classe('morto', s.dead);
     const sali = !s.car && !s.dead && !s.dentro && !s.sale && s.vicino, str = !s.dead && !s.dentro && !s.sale && s.bloccato && !sali && !s.offerta;
     this.classe('sali', sali); this.classe('offerta', s.offerta); this.classe('ctx', g && (str || s.offerta));
-    $('#bSali').classList.toggle('none', !sali); $('#bReset').classList.toggle('none', !str);
+    $('#bSali').classList.toggle('none', !sali); $('#bReset').classList.toggle('none', !str); if (str) metti($('#bReset'), 'raddrizza', mare ? 'Rimetti<br>in acqua' : 'Rimetti<br>in strada');
     if (sali) scrivi($('#bSali'), 'sali', `${icona(tipoVeh(sali))}<span><b>SALI</b><small>${testo(sali.n)}</small></span>`);
     if (g) {
       metti($('#bFoot'), 'scendi', 'SCENDI');
@@ -70,6 +70,7 @@ export class Comandi {
 // secondi si offre «Rimetti in strada». Si toglie quando si riparte. Col freno a mano o gas e freno insieme (sgommate) non conta.
 export class Bloccato {
   constructor() { this.t = 0; this.on = false; this.g = 0; }
+  via() { this.t = 0; this.on = false; }   // appena rimesso in strada: il pulsante se ne va subito
   passo(dt, car, inp, guida, nuota) {
     if (!guida) { this.t = nuota ? this.t + dt : 0; this.on = this.t > 5; return this.on; }
     const spinge = (inp.thr > 0.4) !== (inp.brk > 0.4) && !inp.hand, v = Math.abs(car.speed);

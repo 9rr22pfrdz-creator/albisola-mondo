@@ -301,6 +301,7 @@ function dropLeft(o, keepModel = false) {
   if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); freeCarMat(o.M.mat); if (o.M.dmg) o.M.dmg.dispose(); }
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
+  if (ST.siren) sirenOff();   // cambiando veicolo dal garage la sirena non resta a suonare (gt58)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o);
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
@@ -1342,6 +1343,14 @@ const tapBtn = (id, fn) => { const el = $(id), su = () => el.classList.remove('o
   el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); setTimeout(su, 160); colpetto(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
 tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1));
 tapBtn('#gUp', () => car.shift(1)); tapBtn('#gDn', () => car.shift(-1));
+// con un altro dito già appoggiato (pedale, sterzo, levetta) il telefono non manda il «click»: «Partecipa», «Riprendi», le stazioni
+// della radio e tutto quello che ascolta il click sembravano morti finché non si alzava anche l'altro. Qui lo si dà al posto suo (gt58)
+{ const T = new Map(), del = (e) => { for (const t of e.changedTouches) T.delete(t.identifier); };
+  addEventListener('touchstart', (e) => { if (e.defaultPrevented) return; for (const t of e.changedTouches) if (t.target.closest && !t.target.closest('canvas,input,textarea')) T.set(t.identifier, [t.target, t.clientX, t.clientY, e.touches.length > 1]); }, { passive: true });
+  addEventListener('touchcancel', del);
+  addEventListener('touchend', (e) => { for (const t of e.changedTouches) { const q = T.get(t.identifier); if (!q) continue; T.delete(t.identifier);
+    if (e.defaultPrevented || !(q[3] || e.touches.length) || Math.hypot(t.clientX - q[1], t.clientY - q[2]) > 12 || !q[0].isConnected) continue;
+    e.preventDefault(); q[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: t.clientX, clientY: t.clientY })); } }); }
 // segnalazioni: punto preciso, nota, categoria e stato del gioco, salvate nel telefono (js/sviluppatore.js); #bRep c'è solo in modalità sviluppatore
 const repLL = (x, z) => { const la0 = meta.origin.lat, lo0 = meta.origin.lng; const lat = la0 - z / 111132.95; return [lat, lo0 + x / (111319.49 * Math.cos(la0 * Math.PI / 180))]; };
 const repAperta = () => !$('#rep').classList.contains('hide');
@@ -1489,7 +1498,7 @@ function roadY(x, z, y) {
 }
 function resetCar() {
   if (LIFE.dead) return;
-  BOARD.abort();
+  FERMO.via(); BOARD.abort();
   INT.leave();
   if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a, roadY(r.x, r.z, hero.y)); flash('Rimesso in strada'); } return; }
   if (isSea(NOW.veh)) { const q = seaSpot(car.x, car.z); if (q) { car.place(q[0], q[1], q[2]); flash('Rimesso in acqua'); return; } landVeh(); }   // incagliati: di nuovo al largo
@@ -2032,6 +2041,10 @@ tapBtn('#rPlay', async () => { await radioLoad(); if (RADIO.on) radioStop(); els
 tapBtn('#rNext', async () => { await radioLoad(); RADIO.i = (RADIO.i + 1) % RADIO.list.length; radioPlay(); });
 tapBtn('#rPrev', async () => { await radioLoad(); RADIO.i = (RADIO.i - 1 + RADIO.list.length) % RADIO.list.length; radioPlay(); });
 $('#rVol').value = OPT.radioV ?? 0.7; $('#rVol').addEventListener('input', (e) => radioVol(+e.target.value));
+// col mouse, un pulsante o il volume appena toccati si tengono la tastiera: Invio li ripremeva e coi tasti non si guidava più finché
+// non si faceva clic altrove (gt58)
+$('#rVol').addEventListener('change', (e) => e.target.blur()); $('#rFind').addEventListener('focus', () => lasciaTutto()); $('#rFind').addEventListener('keydown', (e) => { if (e.key === 'Escape') e.target.blur(); });
+addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('#topbtns button,#radio button,#info button'); if (b) b.blur(); }, true);
 for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev, (e) => { e.stopPropagation(); radioTocco(); });
 
 // shader pronti prima che servano (gt52): tutto quel che c'è nella scena (anche fumo, fuoco, scintille che non si vedono
@@ -2215,7 +2228,7 @@ function updateCmd(dt) {
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
   C.vicino = !alla && NEAR ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.v0 = car.speed;
   C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
-  C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla, hero.swim) && !(alla && ACT.hold());
+  C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
 }
 
@@ -2632,7 +2645,7 @@ function updateFoot(dt) {
   if (hero.speed > 0.25 && ((gun && ARM.aim > 0.05 && (ARM.lock || ARM.free)) || (!gun && aim))) { let da = Math.atan2(hero.vx, hero.vz) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.strafe = da; } else hero.strafe = 0;
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
-    else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
+    else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
   // passi: un colpetto a ogni appoggio
@@ -2662,7 +2675,8 @@ const _scr = $('#grandi').children, scrittaSu = () => { for (const e of _scr) if
 help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 3.2 : 4)) : 0);   // telefono: quante lettere stanno nella colonna
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
-help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on));   // quello della guida solo alla guida (non a piedi, non durante le clip)
+const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
+help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || (BOARD.on && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
