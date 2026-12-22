@@ -177,7 +177,11 @@ const seaMat = new THREE.ShaderMaterial({
     }`,
 });
 seaMat.uniforms.skyc.value = DN.seaSky; seaMat.uniforms.sunDir.value = SUN_DIR;   // merge() copia i valori: qui servono quelli vivi (di notte il mare restava chiaro come di giorno)
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1).rotateX(-Math.PI / 2), seaMat); sea.position.y = 0.0; sea.renderOrder = 2; scene.add(sea);
+// griglia fitta sotto la camera e larga verso l'orizzonte: con due soli triangoli enormi la profondità perdeva precisione e, secondo dove si
+// guardava, l'acqua copriva la barca o lasciava scoperto il fondale
+const seaGeo = new THREE.PlaneGeometry(2, 2, 41, 41).rotateX(-Math.PI / 2), seaR = (QUAL.far + 2000) * 1.1;
+{ const a = seaGeo.attributes.position, k = (u) => (0.008 * u + 0.992 * u ** 5) * seaR; for (let i = 0; i < a.count; i++) a.setXYZ(i, k(a.getX(i)), 0, k(a.getZ(i))); seaGeo.computeBoundingSphere(); }
+const sea = new THREE.Mesh(seaGeo, seaMat); sea.position.y = 0.0; sea.renderOrder = 2; scene.add(sea);
 // colline sullo sfondo oltre i bordi della mappa (nord, est, ovest)
 {
   const g = new THREE.BufferGeometry(); const P = [];

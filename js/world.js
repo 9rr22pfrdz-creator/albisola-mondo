@@ -1147,6 +1147,7 @@ export class World {
       inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); if (p._c) p._c.y0 = o.position.y; o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
     }
     if (byProp.has(0) || byProp.has(30)) this.lampLights(t, group, byProp.get(0) || [], byProp.get(30) || []);
+    t.umb = d.umb = d.umb.filter((u) => this.groundAt(u[0], u[1]) > 0.15);   // ombrelloni e lettini stanno all'asciutto, mai sull'acqua
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b, y0: Math.max(0, this.groundAt(u[0], u[1])) });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); });
   }
