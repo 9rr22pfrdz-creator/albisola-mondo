@@ -441,7 +441,7 @@ export function lookOutfit(L0, P, X) {
   const L = Object.assign({}, L0, { parts: [], c: Object.assign({}, L0.c), v: {}, tights: null, cap: null, straw: null, glasses: null, pack: null });
   const casco = !!X.helm, lunghi = !P.shin || P.shin === P.pants;   // pantaloni fino alla caviglia
   if (!casco && !P.capC) {   // gli stessi vestiti con altri colori (chi guida un mezzo di servizio); niente gonne né borse in sella
-    const q = L0.parts.filter((k) => k !== 'borsa' && !(lunghi && k === 'calze')).map((k) => (/^(gonna|gonnalunga|vestito)$/.test(k) ? 'jeans' : lunghi && /^(bermuda|shorts)$/.test(k) ? 'pantaloni' : k)); if (L0.parts.includes('vestito')) q.push('maglietta');
+    const q = L0.parts.filter((k) => k !== 'borsa' && k !== 'gilet' && !(lunghi && k === 'calze')).map((k) => (/^(gonna|gonnalunga|vestito)$/.test(k) ? 'jeans' : lunghi && /^(bermuda|shorts|salopette)$/.test(k) ? 'pantaloni' : lunghi && k === 'tutamaglia' ? 'camicia' : k)); if (L0.parts.includes('vestito')) q.push('maglietta');   // sopra la divisa niente gilet né salopette
     return Object.assign(L, { parts: q, v: L0.v, cap: L0.cap, c: Object.assign({}, L0.c, { 1: P.shirt || L0.c[1], 4: P.pants || L0.c[4] }) });
   }
   if (casco) { wear(L, ['felpa', 'pantaloni'], { 1: P.shirt, 4: P.pants }); shoes(L, 'scarpe', P.shoe || '#1a1a1a'); L.helm = P.helmC; L.visor = P.visorC; }
