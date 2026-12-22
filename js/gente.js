@@ -149,7 +149,8 @@ function puppet(J, B, k, flatFeet, Q, H) {
   const P0 = PP[0]; P0[0] = hp.x * k; P0[1] = y; P0[2] = hp.z * k; pfk(B, BI.sp1); pfk(B, BI.sp2); pfk(B, BI.sp3); const ps = PP[BI.sp3]; qr(C0, cq, B.chest[0], B.chest[1], B.chest[2]); C0[0] += ps[0]; C0[1] += ps[1]; C0[2] += ps[2];
   for (let j = 0; j < 2; j++) {   // braccia: il pugno va dove lo tiene il burattino
     const s = j ? 'L' : 'R', sx = j ? 1 : -1, a = j ? J.ra : J.la, f = j ? J.rf : J.lf, u = BI['uarm' + s], r = BI['fore' + s], cl = BI['clav' + s];
-    cp(PW[cl], cq); pfk(B, cl); pfk(B, u); jq(T1, a); qm(uq, cq, T1); qr(W1, T1, 0, -OLD.up, 0); qm(T2, T1, jq(T3, f)); qr(W2, T2, 0, -OLD.fore, 0); qr(Tg, cq, (sx * OLD.sh[0] + W1[0] + W2[0]) * k, OLD.sh[1] + (W1[1] + W2[1]) * k, (W1[2] + W2[2]) * k); Tg[0] += C0[0]; Tg[1] += C0[1]; Tg[2] += C0[2];
+    jq(T1, a); qr(W4, T1, 0, -1, 0); qm(PW[cl], cq, qset(T2, 0, 0, 1, sx * 0.55 * clamp(W4[1] + 0.1, 0, 1)));   // braccio in alto: sale anche la spalla
+    pfk(B, cl); pfk(B, u); qm(uq, cq, T1); qr(W1, T1, 0, -OLD.up, 0); qm(T2, T1, jq(T3, f)); qr(W2, T2, 0, -OLD.fore, 0); qr(Tg, cq, (sx * OLD.sh[0] + W1[0] + W2[0]) * k, OLD.sh[1] + (W1[1] + W2[1]) * k, (W1[2] + W2[2]) * k); Tg[0] += C0[0]; Tg[1] += C0[1]; Tg[2] += C0[2];
     qr(W3, uq, 1, 0, 0); ik2(PW[u], PW[r], PP[u], Tg, B.L.fore, B.L.hand + PALM, W3[0], W3[1], W3[2], -1); cp(PW[BI['hand' + s]], PW[r]);
   }
   for (let j = 0; j < 2; j++) {   // gambe: la caviglia va dove la tiene il burattino
@@ -162,6 +163,13 @@ function puppet(J, B, k, flatFeet, Q, H) {
   H[0] = P0[0] / B.leg; H[1] = (P0[1] - B.hipY) / B.leg; H[2] = P0[2] / B.leg;
 }
 const FING = []; { const n = ['hips', 'sp1', 'sp2', 'sp3', 'neck', 'head']; for (let i = 0; i < NB; i++) FING[i] = false; void n; }
+
+// la mano s va al punto T (nella figura) quanto dice k, dopo fk: gira braccio e avambraccio e rimette a posto dita e polso
+function reach(B, Q, s, T, k) {
+  const u = BI['uarm' + s], f = BI['fore' + s], h = BI['hand' + s]; qr(W3, WQ[u], 1, 0, 0); ik2(uq, sq, WP[u], T, B.L.fore, B.L.hand + PALM, W3[0], W3[1], W3[2], -1); qn(WQ[u], WQ[u], uq, k); qn(WQ[f], WQ[f], sq, k);
+  for (let i = u + 1; i <= h + 3; i++) { const p = PAR[i], j = i * 4, o = B.o[i], a = WP[p], b = WP[i]; qr(b, WQ[p], o[0], o[1], o[2]); b[0] += a[0]; b[1] += a[1]; b[2] += a[2]; if (i !== f) { const e = i === h ? 1 - k : 1; T1[0] = Q[j] * e; T1[1] = Q[j + 1] * e; T1[2] = Q[j + 2] * e; T1[3] = Q[j + 3]; if (e < 1) { const l = 1 / Math.sqrt(T1[0] * T1[0] + T1[1] * T1[1] + T1[2] * T1[2] + T1[3] * T1[3]); T1[0] *= l; T1[1] *= l; T1[2] *= l; T1[3] *= l; } qm(WQ[i], WQ[p], T1); } }
+}
+const headPt = (B, x, y, z) => { const h = BI.head, c = B.skull.c; qr(Tg, WQ[h], c[0] + x, c[1] + y, c[2] + z); for (let k = 0; k < 3; k++) Tg[k] += WP[h][k]; return Tg; };
 
 export class Anima {
   // B: corpo; s: scala della figura; f: 'f' o 'm'
@@ -176,7 +184,7 @@ export class Anima {
   step(w, dt, J, k = 1) {
     const D = GENTE.D, C = D.clips, B = this.B, Q = this.Q, H = this.H, sp = w.speed || 0, t = (this.t += dt * this.rate); dt = Math.min(dt, 0.2); let key = 'g', grip = 0, phone = 0, plant = 0, look = 1;
     const full = w.clip || w.cower || w.kneel || w.ride || (w.atk && w.atk.n === 2);
-    if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
+    this.cow = w.cower && !w.rag; if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
     else if (full) { key = 'p'; puppet(J, B, k, w.ride || w.clip ? 0.5 : 0.85, Q, H); grip = w.ride || w.held ? 1 : 0; look = 0; }
     else {
       const mv = clamp(sp / 0.9, 0, 1), jg = sst(1.9, 3.0, sp), sr = sst(4.6, 6.0, sp), still = 1 - mv; plant = jg < 0.5 ? 2 : 1;
@@ -210,8 +218,11 @@ export class Anima {
     const Q = this.Q, H = this.H, B = this.B, G = B.fing[grip > 0.9 ? 2 : grip > 0.5 ? 1 : 0], R = BI.fingR * 4, L = BI.fingL * 4; for (let i = 0; i < 12; i++) { Q[R + i] = G[i]; Q[L + i] = B.fing[phone ? 0 : grip > 0.9 ? 2 : 0][12 + i]; }
     if (key !== this.key) { if (!this.first) { this.F.set(this.V); cp(this.FH, this.VH); this.fl = this.fade = key === 'fall' ? 0.12 : 0.28; } this.key = key; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); if (f > 0) mix(Q, H, this.F, this.FH, f * f * (3 - 2 * f)); }
-    this.first = false; this.V.set(Q); cp(this.VH, H); this.phone = phone;
+    const f0 = this.first; this.first = false; this.V.set(Q); cp(this.VH, H); this.phone = phone;
     let hy = B.hipY + H[1] * B.leg; fk(B, Q, H[0] * B.leg, hy, H[2] * B.leg);
+    const e = f0 ? 1 : Math.min(1, dt * 7), sr = B.skull.r; this.kP = (this.kP || 0) + ((phone ? 1 : 0) - (this.kP || 0)) * e; this.kC = (this.kC || 0) + ((this.cow ? 1 : 0) - (this.kC || 0)) * e;
+    if (this.kP > 0.02) reach(B, Q, 'R', headPt(B, -sr[0] - 0.035, -0.045, 0.03), this.kP);   // il telefono all'orecchio
+    if (this.kC > 0.02) { reach(B, Q, 'R', headPt(B, -sr[0] * 0.55, sr[1] * 0.72, -0.01), this.kC); reach(B, Q, 'L', headPt(B, sr[0] * 0.55, sr[1] * 0.8, 0.02), this.kC); }   // le mani a coprire la testa
     if (plant) {   // piedi a terra: chi cammina ha sempre un piede giù, chi corre non va mai sotto
       const low = Math.min(WP[BI.footR][1] - B.ankY, WP[BI.footL][1] - B.ankY, WP[BI.toeR][1] - B.toeY, WP[BI.toeL][1] - B.toeY), d = plant === 2 ? low : Math.min(0, low); if (d !== 0) for (let i = 0; i < NB; i++) WP[i][1] -= d;
     }
@@ -246,14 +257,14 @@ export class Anima {
       for (let c = 0; c < 4; c++) { const u = I[k + c], v = I[k + 4 + c], n = I[k + 8 + c]; T[o + c] = a0 * u + a1 * v + a2 * n; T[o + 4 + c] = b0 * u + b1 * v + b2 * n; T[o + 8 + c] = c0 * u + c1 * v + c2 * n; }
       T[o + 3] += p[0]; T[o + 7] += p[1]; T[o + 11] += p[2]; o += 12;
     }
-    o += 12; const n = BI.handR;   // telefono nella mano destra (o niente)
+    o += 12; const n = BI.head;   // telefono all'orecchio, tra la mano destra e la guancia (o niente)
     if (this.phone) { const q = WQ[n], p = WP[n]; qr(W1, q, 1, 0, 0); qr(W2, q, 0, 1, 0); qr(W3, q, 0, 0, 1); for (let k = 0; k < 3; k++) { T[o + k * 4] = W1[k]; T[o + k * 4 + 1] = W2[k]; T[o + k * 4 + 2] = W3[k]; T[o + k * 4 + 3] = p[k]; } } else for (let k = 0; k < 12; k++) T[o + k] = 0;
   }
 }
 
 // ---------------------------------------------------------------- la mesh di una folla
 const _fr = new THREE.Frustum(), _pm = new THREE.Matrix4(), _sp = new THREE.Sphere(), _v = new THREE.Vector3();
-const VC = 3000, IC = 9900;   // vertici e indici di una persona (i tre livelli insieme)
+const VC = 3400, IC = 10800;   // vertici e indici di una persona (i tre livelli insieme)
 export class Folla extends THREE.Mesh {
   constructor(n, o = {}) {
     const g = new THREE.BufferGeometry(), dyn = (a, s, nm) => { const b = new THREE.BufferAttribute(a, s, nm); b.setUsage(THREE.DynamicDrawUsage); return b; };
@@ -294,7 +305,7 @@ Folla.prototype.zoom = 1;
 
 // ---------------------------------------------------------------- dall'aspetto alla geometria
 // L: { s sesso, b corpo, f viso, skin, hairC, hair, parts: [pezzi], c: { slot: colore }, v: { pezzo: disegno }, tights, cap, straw, helm, glasses, pack, phone }
-const LEG = new Set(), prims = new Map();
+const LEG = new Set(), prims = new Map(), HIDE = [7, 6, 4], IN = { sotto: [0, 1.6e-4, 2.4e-4], collo: [0, 6e-5, 1.2e-4] };   // campioni coperti che bastano a togliere un triangolo di pelle, per livello; capi di sotto: quanto rientrano
 function buildInto(W, L, l) {
   const D = GENTE.D, S = D.S[L.s], B = S.B[L.b], H = D.H, fa = H.faces[L.f], lo = H.lo, sx = H.span[0] / 65535, sy = H.span[1] / 65535, sz = H.span[2] / 65535, sk = lin(L.skin), st = [0, 1, 2].map((i) => Math.min(2.2, sk[i] / s2l(H.skin[i]))), sf = [0, 1, 2].map((i) => Math.min(1.6, sk[i] / s2l(fa.c[i]))), hc = lin(L.hairC), ti = L.tights ? lin(L.tights) : null;
   if (!LEG.size) for (const k of ['thighR', 'shinR', 'footR', 'toeR', 'thighL', 'shinL', 'footL', 'toeL']) LEG.add(BI[k]);
@@ -302,11 +313,11 @@ function buildInto(W, L, l) {
   const hat = L.cap || L.straw || L.toque, hd = B.R[BI.head], sc = B.skull, list = L.parts; const uw = fa.uv[0] * 65535, vw = fa.uv[1] * 65535, gh = 1 / s2l(150);
   const emit = (k) => {
     const P = S.P[k]; if (!P) return; const p = P.L[l]; if (!p) return; const n = p.n; if (W.v + n > W.ve || W.i + p.idx.length > W.ie) { if (!Folla.full) { Folla.full = true; console.warn('gente: posto pieno', k, l); } return; }
-    const isH = k.charCodeAt(0) === 104 && k[1] === '_', pos = p.pos[L.b], nor = p.nor[L.b], va = L.v && L.v[k] && P.var[L.v[k]], du = k === 'volto' ? uw : va ? va[0] * 65535 : 0, dv = k === 'volto' ? vw : va ? va[1] * 65535 : 0, o = W.v, g = P.g;
+    const isH = k.charCodeAt(0) === 104 && k[1] === '_', pos = p.pos[L.b], nor = p.nor[L.b], va = L.v && L.v[k] && P.var[L.v[k]], du = k === 'volto' ? uw : va ? va[0] * 65535 : 0, dv = k === 'volto' ? vw : va ? va[1] * 65535 : 0, o = W.v, g = P.g, inn = IN[k] ? IN[k][l] : 0;
     for (let i = 0; i < n; i++) {
       const j = o + i, a = i * 3, b = j * 3; let x = lo[0] + pos[a] * sx, y = lo[1] + pos[a + 1] * sy, z = lo[2] + pos[a + 2] * sz;
       if (isH && hat) { const u = x - hd[0] - sc.c[0], v = y - hd[1] - sc.c[1], w = z - hd[2] - sc.c[2], e = Math.hypot(u / (sc.r[0] * 1.03), v / sc.r[1], w / (sc.r[2] * 1.02)), q = sst(-0.03, 0.03, v); if (e > 1) { const r = 1 + (1 / e - 1) * q; x += u * (r - 1); y += v * (r - 1); z += w * (r - 1); } }
-      if (p.hid && p.hid[i] & bits) { x -= nor[a] * 9e-5; y -= nor[a + 1] * 9e-5; z -= nor[a + 2] * 9e-5; }   // sotto la stoffa la pelle rientra di un centimetro: non buca muovendosi
+      const e_ = p.hid ? (p.hid[i] & bits ? SKIN_IN[l] : 0) : inn; if (e_) { x -= nor[a] * e_; y -= nor[a + 1] * e_; z -= nor[a + 2] * e_; }   // sotto la stoffa la pelle rientra di un centimetro: non buca muovendosi
       W.pos[b] = x; W.pos[b + 1] = y; W.pos[b + 2] = z; const c = j * 4, q = i * 4; W.nor[c] = nor[a]; W.nor[c + 1] = nor[a + 1]; W.nor[c + 2] = nor[a + 2]; W.uv[j * 2] = p.uv[i * 2] + du; W.uv[j * 2 + 1] = p.uv[i * 2 + 1] + dv;
       for (let e = 0; e < 4; e++) { W.si[c + e] = p.sk[q + e]; W.sw[c + e] = p.sw[q + e]; }
       const t = p.slot[i], ao = p.ao[i] / 255; let C, f;
@@ -315,7 +326,7 @@ function buildInto(W, L, l) {
       else if (t === 8) { C = WHITE; f = 1; } else if (t === 7) { C = hc; f = (0.32 + 0.68 * ao) * g; } else { C = lin(L.c[t] || L.c[1] || '#888888'); f = (0.34 + 0.66 * ao) * g; }
       W.col[c] = enc(C[0] * f); W.col[c + 1] = enc(C[1] * f); W.col[c + 2] = enc(C[2] * f); W.col[c + 3] = W.s;
     }
-    const X = p.idx, hi = p.hidt; let q = W.i; for (let e = 0; e < X.length; e += 3) { const a = X[e], b = X[e + 1], c = X[e + 2]; if (hi) { let r = e / 3 * 7, m = 0; while (m < 7 && hi[r + m] & bits) m++; if (m === 7) continue; } W.idx[q++] = a + o; W.idx[q++] = b + o; W.idx[q++] = c + o; } W.i = q; W.v += n;
+    const X = p.idx, hi = p.hidt; let q = W.i; for (let e = 0; e < X.length; e += 3) { const a = X[e], b = X[e + 1], c = X[e + 2]; if (hi) { let r = e / 3 * 7, m = 0; for (let z = 0; z < 7; z++) if (hi[r + z] & bits) m++; if (m >= HIDE[l]) continue; } W.idx[q++] = a + o; W.idx[q++] = b + o; W.idx[q++] = c + o; } W.i = q; W.v += n;
   };
   const prim = (G, col, bone, ox, oy, oz) => {   // pezzo semplice (cappello, casco, occhiali, zaino, telefono) attaccato a un osso
     const n = G.pos.length / 3, o = W.v, lz = GENTE.D.H.liscio; if (o + n > W.ve || W.i + G.idx.length > W.ie) return; const g = 1 / s2l(232);
@@ -329,9 +340,9 @@ function buildInto(W, L, l) {
   if (L.straw) prim(G('straw', () => paglia(sc, l)), [L.straw, L.band || '#3a3f4a'], hb, ...hd);
   if (L.glasses && l < 2) prim(G('gl', () => occhiali(sc, l)), [L.glasses], hb, ...hd);
   if (L.pack) prim(G('pack', () => zaino(B, l)), [L.pack], BI.sp3, 0, 0, 0);
-  if (l < 1 && L.phone) prim(G('phone', () => scatola(0.036, 0.075, 0.005, 1)), ['#16171a'], NB + 1, 0.0, -0.1, 0.035);
+  if (l < 1 && L.phone) prim(G('phone', () => telefono(sc)), ['#16171a'], NB + 1, ...sc.c);
 }
-const WHITE = [1, 1, 1], enc = (v) => { v = Math.sqrt(v / KC) * 255; return v > 255 ? 255 : v | 0; };
+const SKIN_IN = [9e-5, 1.5e-4, 2.4e-4], WHITE = [1, 1, 1], enc = (v) => { v = Math.sqrt(v / KC) * 255; return v > 255 ? 255 : v | 0; };
 // ---- pezzi semplici: { pos, nor, idx, k: quale colore, sh: ombra }
 const geo = () => ({ pos: [], nor: [], idx: [], k: [], sh: [] });
 function guscio(g, c, r, t0, t1, nu, nv, k, f) {   // fascia di ellissoide tra le colatitudini t0 e t1
@@ -344,6 +355,7 @@ const paglia = (s, l) => { const g = geo(), n = [16, 10, 7][l], r = s.r.map((v, 
 const quad = (g, P, nx, ny, nz, k = 0) => { const o = g.pos.length / 3; for (const p of P) { g.pos.push(...p); g.nor.push(nx, ny, nz); g.k.push(k); g.sh.push(1); } g.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
 const occhiali = (s) => { const g = geo(), [ex, ey, ez] = s.eye, z = ez + 0.016, h = 0.017, w = 0.024; for (const q of [1, -1]) { const x = q * ex; quad(g, [[x - w, ey - h, z - (q < 0 ? 0.008 : 0)], [x + w, ey - h, z - (q > 0 ? 0.008 : 0)], [x + w, ey + h * 0.9, z - (q > 0 ? 0.008 : 0)], [x - w, ey + h * 0.9, z - (q < 0 ? 0.008 : 0)]], 0, 0, 1); const xe = q * (ex + w), xs = q * (s.r[0] + 0.004); quad(g, [[xe, ey + 0.004, z - 0.008], [xe, ey + 0.011, z - 0.008], [xs, ey + 0.011, s.c[2] + 0.01], [xs, ey + 0.004, s.c[2] + 0.01]], q, 0, 0); } quad(g, [[-ex + w, ey + 0.004, z], [ex - w, ey + 0.004, z], [ex - w, ey + 0.009, z], [-ex + w, ey + 0.009, z]], 0, 0, 1); return g; };
 function scatola(x, y, z, k = 0.86) { const g = geo(), A = [[-x, -y, -z], [x, -y, -z], [x, y, -z], [-x, y, -z], [-x * k, -y * k, z], [x * k, -y * k, z], [x * k, y * k, z], [-x * k, y * k, z]], F = [[0, 3, 2, 1, 0, 0, -1], [4, 5, 6, 7, 0, 0, 1], [0, 1, 5, 4, 0, -1, 0.2], [3, 7, 6, 2, 0, 1, 0.2], [0, 4, 7, 3, -1, 0, 0.2], [1, 2, 6, 5, 1, 0, 0.2]]; for (const f of F) quad(g, f.slice(0, 4).map((i) => A[i]), f[4], f[5], f[6]); return g; }
+function telefono(s) { const g = scatola(0.0045, 0.074, 0.036, 1), a = 0.62, c = Math.cos(a), n = Math.sin(a); for (const k of ['pos', 'nor']) { const A = g[k]; for (let i = 0; i < A.length; i += 3) { const y = A[i + 1], z = A[i + 2]; A[i + 1] = y * c - z * n; A[i + 2] = y * n + z * c; } } for (let i = 0; i < g.pos.length; i += 3) { g.pos[i] -= s.r[0] + 0.004; g.pos[i + 1] -= 0.075; g.pos[i + 2] += 0.045; } return g; }   // dall'orecchio alla bocca
 function zaino(B, l) {   // zaino sulla schiena con gli spallacci
   const g = geo(), sy = B.R[BI.uarmR][1], z = -B.back - 0.055, b = scatola(0.135, 0.19, 0.075, 1); for (let i = 0; i < b.pos.length; i += 3) { const y = b.pos[i + 1], t = b.pos[i + 2] < 0 ? 0.82 : 1; g.pos.push(b.pos[i] * t * (y > 0 ? 0.9 : 1), sy - 0.17 + y * (b.pos[i + 2] < 0 ? 0.9 : 1), z + b.pos[i + 2]); g.nor.push(b.nor[i], b.nor[i + 1], b.nor[i + 2]); g.k.push(0); g.sh.push(1); } g.idx.push(...b.idx);
   if (l < 2) quad(g, [[-0.095, sy - 0.29, z - 0.082], [0.095, sy - 0.29, z - 0.082], [0.09, sy - 0.17, z - 0.08], [-0.09, sy - 0.17, z - 0.08]], 0, 0, -1);
