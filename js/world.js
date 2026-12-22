@@ -1,5 +1,6 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt55';
 import * as THREE from 'three';
 import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt55';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt55';
@@ -247,6 +248,7 @@ const BREAKABLE = {
   21: ['topple', 0.15, 0.02, 0, 1.5], 31: ['fly', 0.12, 0.01, 0.6, 0], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8], 30: ['topple', 0.25, 0.06, 0, 8.2],
 };
 for (let k = 32; k <= 42; k++) BREAKABLE[k] = ['topple', 0.15, 0.02, 0, 2.5];
+fontiUrti(BREAKABLE);
 const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
 
 const NOROOM = [], NODOOR = [], clampW = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1107,6 +1109,7 @@ export class World {
     const byProp = new Map();
     for (const p of d.props) {
       if (!byProp.has(p[3])) byProp.set(p[3], []); byProp.get(p[3]).push(p);
+      const fm = FERMI[p[3] - TIPO0]; if (fm) t.coll.push({ c: [p[0], p[1], fm] });   // edicole, lapidi, fanali: fermano
       const bk = BREAKABLE[p[3]]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
     }
     for (const [k, items] of byProp) {
@@ -1417,6 +1420,7 @@ export class World {
     }
     buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
     this.buildFuel(t, d, quad, prism, post, group);
+    buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
       const g = this.groundAt(x, z), col = cl(c), stone = [0.78, 0.76, 0.72];

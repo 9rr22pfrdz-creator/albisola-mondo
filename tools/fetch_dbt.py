@@ -25,6 +25,9 @@ Strati:
   argini      M1237:L3177  argini
   opere_idr   M1237:L3178  opere idrauliche di regolazione (briglie, soglie)
   specchi     M1237:L3182  specchio d'acqua (laghetti, vasche)
+  tralicci    M1237:L3167  traliccio (linea elettrica, teleferica)
+  linee_el    M1237:L3204  linea elettrica ad alta tensione (linee 3D, quota dei conduttori)
+  teleferica  M1237:L3163  funivia del carbone (linee 3D, quota delle funi)
   invasi      M1237:L3183  invaso artificiale
   dighe       M1237:L3176  diga
   gallerie    M1237:L3174  galleria
@@ -37,7 +40,7 @@ LAYERS = dict(strade='M1237:L3152', aree_str='M1237:L3150', ponti='M1237:L3173',
               alberi='M1237:L3203', filari='M1237:L3202', verde='M1237:L3201', manufatti='M1237:L3166', arredo='M1237:L3171',
               pali='M1237:L3168', divisori='M1237:L3169', muri='M1237:L3170', sostegni='M1237:L3175', servizio='M1237:L3209', ricreative='M1237:L3213',
               alvei='M1237:L3195', bagnate='M1237:L3181', idrico='M1237:L3186', argini='M1237:L3177', opere_idr='M1237:L3178', specchi='M1237:L3182',
-              invasi='M1237:L3183', dighe='M1237:L3176', gallerie='M1237:L3174', scarpate='M1237:L3192')
+              tralicci='M1237:L3167', linee_el='M1237:L3204', teleferica='M1237:L3163', invasi='M1237:L3183', dighe='M1237:L3176', gallerie='M1237:L3174', scarpate='M1237:L3192')
 URL = 'https://geoservizi.regione.liguria.it/geoserver/wfs'
 OUT = os.path.join(os.path.dirname(__file__), '..', 'data-src', 'dbt')
 os.makedirs(OUT, exist_ok=True)

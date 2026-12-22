@@ -21,7 +21,7 @@ from shapely import STRtree
 from shapely.geometry import Point, Polygon, LineString, MultiPolygon, MultiLineString, GeometryCollection, box
 from shapely.ops import unary_union, substring, polygonize, linemerge
 from PIL import Image, ImageDraw, ImageFilter
-import geo, osmload
+import geo, osmload, fonti_extra
 
 T0 = time.time()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -2054,6 +2054,7 @@ for b in POR_B:
     b['por']['ecl'] = cl
 log('portici veri: palazzi aperti', _ncarve, 'logge intere', _nwhole, 'corpi sospesi', len(POR_B), '| lati (m) aperti', round(_ecl[1]), 'di fondo', round(_ecl[2]), 'ciechi', round(_ecl[0]), 'di giunzione', round(_ecl[3]), '| scartati', dict(_why), '| lati ciechi riaperti sul percorso', _nvar)
 log('stile edifici')
+fonti_extra.prepara_edifici(BLD, WAYS, RELPOLY, poly_of_way, Hat, num, log)
 PAL = dict(
     storico=['#e0b25e', '#e2a98a', '#d8957a', '#c97a5a', '#e6cf9a', '#efd9a0', '#d68f72', '#e7a98f', '#dca07f', '#c98272', '#e9c27a', '#f0c9a0', '#d9a066', '#c46a4f'],
     condo=['#ecdcc0', '#e8d8b8', '#e9dcc4', '#efe4cf', '#e0c8a8', '#dfc9a8', '#ead8b8', '#d7c3a5', '#e6e0d4', '#d9d4c8', '#efe0b8', '#e8cfa6', '#cfc6b6', '#f0ead8'],
@@ -2096,9 +2097,9 @@ for b in BLD:
         b['edges'] = None; b['hinted'] = False; b['shop_roads'] = set(); continue
     key = b['id']
     uso, tipo = b['uso'], b['tipo']
-    if 'Chiesa' in tipo or 'culto' in uso or tipo == 'church': kind = 'chiesa'
+    if 'Chiesa' in tipo or 'culto' in uso or tipo == 'church' or b.get('culto') and not b.get('civile'): kind = 'chiesa'
     elif 'Campanile' in tipo: kind = 'campanile'
-    elif 'Industriale' in uso or tipo in ('industrial', 'warehouse') or (A0_ > 1500 and h < 12): kind = 'industria'
+    elif not b.get('civile') and ('Industriale' in uso or tipo in ('industrial', 'warehouse') or (A0_ > 1500 and h < 12)): kind = 'industria'   # l'uso dichiarato in OSM vince sulla forma
     elif tipo in ('greenhouse',): kind = 'serra'
     elif A0_ < 30 and h < 4.5 or tipo in ('shed', 'garage', 'garages', 'hut', 'kiosk', 'service'): kind = 'baracca'
     elif A0_ < 190 and h < 10.5 and not b['attached']: kind = 'villa'
@@ -2164,6 +2165,7 @@ if _tea is not None:
         if b['P'].intersection(_tea).area > 0.4 * min(b['P'].area, _tea.area):
             b['kind'] = 'teatro'; b['col'] = jitter('#e3c58c', b['id'], amt=0.02); b['uf'] = 4; b['rkind'] = 'flat'; b['rcol'] = 0xa9a294; b['fh'] = round(b['h'], 3); LANDMARK_B.append(b)
 log('monumenti ridisegnati', collections.Counter(b['kind'] for b in LANDMARK_B))
+fonti_extra.luoghi(BLD, LANDMARK_B, hexi, log); FT_CIME = fonti_extra.cime(BLD, log)
 
 # collega i palazzi alle strade: per ogni lato del perimetro, la strada su cui affaccia
 log('affacci')
@@ -2364,6 +2366,7 @@ for b in LANDMARK_B:   # teatro: archi al piano terra sul lato della piazza
         for e in b['edges'] or []:
             if e['L'] >= 4 and (e['road'] is not None or e.get('ped')): e['gf'] = 3
 log('portici di Via Paleocapa', npal)
+FT_TIMP = fonti_extra.timpani(LANDMARK_B, WAYS, poly_of_way, log)
 
 _SUBS = collections.defaultdict(list)
 for b in BLD:
@@ -3052,7 +3055,10 @@ log('segnalazioni: sbarre', ngate, 'parcheggi privati recintati', npk, 'siepi co
 # divieti d'accesso all'uscita dei sensi unici, limiti di velocità ai cambi di limite, cartelli degli attraversamenti,
 # cartelli verdi di uscita prima degli svincoli, paletti bianchi a punta nera sulle strade extraurbane
 SPEEDS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 110, 130]
-PROP_T += ['delineator'] + ['spd%d' % v for v in SPEEDS]; PI = {k: i for i, k in enumerate(PROP_T)}
+PROP_T += ['delineator'] + ['spd%d' % v for v in SPEEDS] + fonti_extra.TIPI; PI = {k: i for i, k in enumerate(PROP_T)}
+assert PI['idrante'] == 43   # = TIPO0 in js/fonti.js
+PROPS = fonti_extra.arredo(PROPS, PI, N, NP, WAYS, roads, wcoords, hr, log)
+fonti_extra.sbarre(N, roads, gate_at, log)
 _wl_prev = STRtree([LineString(w[2]) for w in WALLS]) if WALLS else None
 def _hw2_at(r, s): return float(r['hw2'][min(len(r['hw2']) - 1, max(0, int(s / SAMP)))])
 def _y_at(r, s): return float(np.interp(s, r['prof'][0], r['prof'][1]))
@@ -3486,7 +3492,7 @@ marg, _ = clearance(cc_)   # entrambi i cerchi d'urto dell'auto fuori dalla carr
 CARS = [c for k, c in enumerate(CARS) if min(marg[2 * k], marg[2 * k + 1]) >= 0.85 and not in_island(c[0], c[1], 1.2)]
 orl = on_rail([(c[0], c[1]) for c in CARS], 3.5); CARS = [c for c, o in zip(CARS, orl) if not o]
 # arredo: cartelli, semafori, lampioni sull'asse (nodi OSM) -> al bordo; il resto in carreggiata si toglie
-EDGE_OK = {PI[k] for k in ('delineator', *['spd%d' % v for v in SPEEDS], 'lamp', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking', 'traffic_signals', 'meter', 'bus_stop', 'flagpole')}
+EDGE_OK = {PI[k] for k in (*fonti_extra.SUL_BORDO, 'delineator', *['spd%d' % v for v in SPEEDS], 'lamp', 'sign_stop', 'sign_yield', 'sign_crossing', 'sign_noentry', 'sign_parking', 'sign_oneway', 'sign_noparking', 'traffic_signals', 'meter', 'bus_stop', 'flagpole')}
 marg, info = clearance([(q[0], q[1]) for q in PROPS])
 P2 = []
 for q, m, inf in zip(PROPS, marg, info):
@@ -3531,6 +3537,8 @@ for c in CARS: TILES[tile_of(c[0], c[1])]['cars'].append(c)
 for p in PROPS: TILES[tile_of(p[0], p[1])]['props'].append(p)
 for u in UMB: TILES[tile_of(u[0], u[1])]['umb'].append(u)
 for z_ in ZEBRAS: TILES[tile_of(z_[0], z_[1])]['zeb'].append(z_)
+FT_SOST, FT_FUNI = fonti_extra.linee(dbt_load, Hat1, X0, Z0, NTX, NTZ, TILE, log)
+FT = fonti_extra.a_riquadri(TILES, tile_of, FT_SOST, FT_FUNI, FT_CIME, FT_TIMP, lambda v: round(float(v), 2))
 for d in DECALS:
     pts = d[4]
     if len(pts) < 2: continue
@@ -3821,6 +3829,7 @@ for tj in range(NTZ):
         out['fu'] = [[R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), R1(y), c, c2, tx, [R1(v, 3) for q in isl for v in q], [R1(v) for v in tot] if tot else []]
                      for cx, cz, a, L, W, y, c, c2, tx, isl, tot in TD.get('fuel', [])]
         out['ar'] = [[R1(x), R1(z), R1(a, 2), t, c] for x, z, a, t, c in TD.get('art', [])]
+        if FT.get((ti, tj)): out['ft'] = FT[(ti, tj)]   # sostegni, funi, cupole, frontoni (js/fonti.js)
         out['cn'] = []
         for p, y in TD.get('canopy', []):
             tri = []
