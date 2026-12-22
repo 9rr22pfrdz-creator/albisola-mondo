@@ -78,7 +78,7 @@ const COM = [
     ['Mappa grande', 'M', '↑', 'Tocca la minimappa'],
     ['Sposta la mappa', '← ↑ ↓ →|Trascina', 'Levetta sinistra', 'Trascina con un dito'],
     ['Ingrandisci', '+ −|Rotella', 'RB LB', 'Due dita'],
-    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi «Portami qui»'],
+    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi Portami qui'],
     ['Centra su di te', 'C', 'Y', '@mira'],
     ['Cambia sezione del menu', 'Q E|Tab', 'LB RB', 'Tocca il titolo'],
   ]],
