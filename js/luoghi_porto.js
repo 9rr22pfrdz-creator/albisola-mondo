@@ -32,7 +32,7 @@ const vetrine = (st) => (b) => { Object.assign(b, st); b.ed = b.ed.map((e) => (e
 const TA = [-2123.9, 3151.5], TU = [0.9706, -0.2405], TN = [0.2405, 0.9706];
 const TH = 65, TB = 57.1, TP = 4.6, TF = 3.5, TS = 14, TD = 17.85;   // altezze dei due corpi, piano terreno, interpiano, confine tra i corpi, profondità
 const tP = (s, t) => [TA[0] + TU[0] * s + TN[0] * t, TA[1] + TU[1] * s + TN[1] * t];
-const VERDE = 0x5fa6aa, VERDEC = 0x86c2c4, VERDES = 0x9cc6c7, PANNA = 0xe9ebe6, SATIN = 0xe2ebe8, FUGA = 0xdfeceb;
+const VERDE = 0x3fada9, VERDEC = 0x66c6c0, VERDES = 0x4f9c9f, PANNA = 0xe9ebe6, SATIN = 0xb9d3d6, FUGA = 0xb5e2de;
 const FASCE = [14, 9, 4];   // sotto questi piani il telaio fa una fascia
 const quotaP = (k) => TP + TF * k;
 
@@ -51,7 +51,7 @@ const TORRE = {
     ];
   },
   fai(b, S) {
-    const g = b.y0, c = cl, v = c(VERDE), vc = c(VERDEC), vs = c(VERDES), p = c(PANNA), sa = c(SATIN), fu = c(FUGA), tet = c(0xcfc6b8), y = (k) => g + quotaP(k);
+    const g = b.y0, c = cl, v = c(VERDE), vc = c(VERDEC), vs = c(VERDES), p = c(PANNA), sa = c(SATIN), fu = c(FUGA), tet = c(0xcfc6b8), mo = c(0xc9d6d6), y = (k) => g + quotaP(k);
     const F = banco(S, TA, TU, TN);                                               // fronte sud
     const O = banco(S, tP(0, -TD), TN, [-TU[0], -TU[1]]);                        // fianco di ponente, da nord a sud
     const E = banco(S, tP(27.5, 0), [-TN[0], -TN[1]], TU);                       // fianco di levante, da sud a nord
@@ -67,7 +67,6 @@ const TORRE = {
         B.box(a, z, -1.7, 0.06, y0 - 0.3, y0, p, 'fab');                          // soletta
         if (punta && B === F) B.box(-punta, TS - 1.1, 0.05, 0.4, y0 - 0.36, y0 - 0.24, p, 'fsab');   // ogni cinque piani una lama più lunga
         if (fascia) B.box(a, z, -0.25, 0.03, y0 - 0.5, y0 + 1.25, vc, 'fab');
-        else if (B === O && k >= 5) B.box(a, z, -0.18, 0.08, y0 - 0.32, y0 + 1.05, p, 'fab');   // parapetti pieni e chiari verso ponente
         else B.box(a, z, -0.12, -0.04, y0, y0 + 1.02, vs, 'fa');
       }
       const m = B === F ? 3 : 2, se = c(0xb4c0be); for (let i = 1; i < m; i++) { const s = a + (z - a) * i / m; B.box(s - 0.07, s + 0.07, -1.7, B === F ? -0.28 : -0.9, g + TP, cor, se, 'fse'); }   // setti tra gli alloggi
@@ -88,8 +87,8 @@ const TORRE = {
     for (let k = 0; k < 15; k++) {
       F.box(17.3, 27.5, -3.75, -2.95, y(k) - 0.3, y(k) - 0.02, p, 'fsab');
       for (let i = 0; i < 11; i++) {
-        const s = 17.75 + i * 0.88; F.box(s - 0.05, s + 0.05, -3.74, -3.3, y(k), y(k + 1) - 0.3, p, 'fse');
-        if ((i * 7 + k * 5) % 11 < 8 && !(i > 3 && i < 7 && (k + i) % 3 === 0)) F.fronte(s + 0.05, s + 0.8, -3.6, y(k), y(k + 1) - 0.3, i < 3 ? ((i + k) % 2 ? vc : sa) : (i + k) % 4 ? sa : c(0xcfe0dd));
+        const s = 17.75 + i * 0.88; F.box(s - 0.04, s + 0.04, -3.74, -3.4, y(k), y(k + 1) - 0.3, mo, 'fse');
+        if ((i * 7 + k * 5) % 11 < 8 && !(i > 3 && i < 7 && (k + i) % 3 === 0)) F.fronte(s + 0.05, s + 0.8, -3.6, y(k), y(k + 1) - 0.3, i < 3 ? ((i + k) % 2 ? c(0x8fc4c4) : sa) : (i + k) % 4 ? sa : c(0xa3c4ca));
       }
     }
     // terrazze verso il porto: lame a cuneo, più sporgenti dalla parte del mare, sfalsate piano per piano
@@ -192,35 +191,35 @@ CORTE_N.fai = (b, S) => { corteFai(b, S); piastra(S, b.y0); };
 // pergola in cima e l'ultimo piano arretrato; verso la strada muro di pietra chiara con le finestre. Pianta fissa: nei dati il
 // palazzo può essere diviso in più pezzi dai passaggi.
 const CR = [[-2154.8, 3431.8], [-2163.5, 3431.1], [-2167.7, 3431.1], [-2165.8, 3413.3], [-2148.7, 3414.7], [-2132.9, 3414], [-2122.6, 3413], [-2113.7, 3410.7], [-2106.5, 3408.7], [-2095.6, 3404.2], [-2089.7, 3400.5], [-2081.2, 3394.6], [-2074.7, 3389.5], [-2067.3, 3382.3], [-2061.1, 3376.3], [-2056.3, 3370], [-2049.6, 3361.3], [-2045.5, 3353.1], [-2026.1, 3361.4], [-2031.4, 3371.5], [-2041.5, 3385.4], [-2053.1, 3398.4], [-2071.7, 3412.4], [-2086.7, 3420.8], [-2106.3, 3427.6], [-2120.7, 3431], [-2137.6, 3432.4]];
-const CG = 3, CP = 4.3, CI = 3.5, CONCAVI = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];   // terreno, piano terreno, interpiano
+const OCRA = 0xcfae72, CG = 3, CP = 4.3, CI = 3.5, CONCAVI = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];   // terreno, piano terreno, interpiano
 // linea concava spostata verso dentro di t metri, coi giunti a spigolo vivo
 const arco = (t) => { const C = CR.slice(3, 18), n = C.length, N = []; for (let i = 0; i + 1 < n; i++) { const { u } = lungo(C[i], C[i + 1]); N.push([-u[1], u[0]]); }
   return C.map((q, i) => { const a = N[Math.max(0, i - 1)], b = N[Math.min(n - 2, i)], k = 1 + a[0] * b[0] + a[1] * b[1]; return [q[0] + (a[0] + b[0]) * t / k, q[1] + (a[1] + b[1]) * t / k]; }); };
 const CRESCENT = {
-  senza: CP, stile: vetrine({ u: 2, g: 0xc9c0b0, c: 0xe2d8c6, fh: CP }),
+  senza: CP, stile: vetrine({ u: 2, g: 0xc9c0b0, c: OCRA, fh: CP }),
   corpi() {
     const conv = [18, 19, 20, 21, 22, 23, 24, 25, 26, 0, 1, 2], In = arco(3.2), Su = arco(5.6), y = CG + CP, chiudi = (A) => [...A, ...CR.slice(18), ...CR.slice(0, 3)];
     return [
-      { r: CR, y0: y, y1: y + CI * 4 + 0.9, fh: CI, u: 2, c: 0xe2d8c6, s: 0x5c6e70, lati: [...conv, 17], v0: 1, seed: 12, nb: 3.6 },
+      { r: CR, y0: y, y1: y + CI * 4 + 0.9, fh: CI, u: 2, c: OCRA, s: 0x5c6e70, lati: [...conv, 17], v0: 1, seed: 12, nb: 3.6 },
       { r: chiudi(In), y0: y, y1: y + CI * 3, fh: CI, u: 8, c: 0xcfcabd, lati: CONCAVI.map((q) => q - 3), v0: 1, seed: 33, nb: 5 },
       { r: chiudi(Su), y0: y + CI * 3, y1: y + CI * 4 + 0.9, fh: CI + 0.9, u: 8, c: 0xe9ebe6, lati: CONCAVI.map((q) => q - 3), v0: 1, seed: 35, nb: 5 },
     ];
   },
   fai(b, S) {
-    const p = cl(PANNA), so = cl(0xb9b8b0), ve = cl(VERDEC), me = cl(0x8d9698), w = cl(LEGNO), y = (k) => CG + CP + CI * k, Q = (a, h) => [a[0], h, a[1]];
+    const p = cl(OCRA), pa = cl(PANNA), so = cl(0xb79a68), ve = cl(0x5f8f90), me = cl(0x8d9698), w = cl(LEGNO), y = (k) => CG + CP + CI * k, Q = (a, h) => [a[0], h, a[1]];
     const A0 = arco(0), Af = arco(-0.35), A3 = arco(3.2), A5 = arco(5.6), n = A0.length, top = y(4) + 0.9;
     for (let i = 0; i + 1 < n; i++) {
       const j = i + 1, { L, u } = lungo(A0[i], A0[j]), B = banco(S, A0[i], u, [u[1], -u[0]]), m = Math.max(1, Math.round(L / 4.2));
       for (let k = 0; k < 4; k++) {   // lame dei piani: sporgono un poco, sotto e davanti si vedono
-        S.quad(Q(Af[i], y(k) - 0.35), Q(Af[j], y(k) - 0.35), Q(Af[j], y(k)), Q(Af[i], y(k)), p); S.quad(Q(Af[i], y(k) - 0.35), Q(Af[j], y(k) - 0.35), Q(A3[j], y(k) - 0.35), Q(A3[i], y(k) - 0.35), so);
+        S.quad(Q(Af[i], y(k) - 0.35), Q(Af[j], y(k) - 0.35), Q(Af[j], y(k)), Q(Af[i], y(k)), k === 3 ? pa : p); S.quad(Q(Af[i], y(k) - 0.35), Q(Af[j], y(k) - 0.35), Q(A3[j], y(k) - 0.35), Q(A3[i], y(k) - 0.35), so);
         const W = k === 3 ? A5 : A3; S.quad(Q(Af[i], y(k)), Q(Af[j], y(k)), Q(W[j], y(k)), Q(W[i], y(k)), so);
-        S.quad(Q(A0[i], y(k)), Q(A0[j], y(k)), Q(A0[j], y(k) + 1), Q(A0[i], y(k) + 1), ve);
+        S.quad(Q(A0[i], y(k)), Q(A0[j], y(k)), Q(A0[j], y(k) + 1), Q(A0[i], y(k) + 1), k === 3 ? cl(VERDEC) : ve);
       }
       for (let e = 0; e < m; e++) {
-        const s = L * e / m; B.box(s - 0.16, s + 0.16, -0.34, 0.12, CG + CP, y(4) + 0.1, p, 'fsre');                  // pilastri della griglia
+        const s = L * e / m; B.box(s - 0.42, s + 0.42, -0.34, 0.12, CG + CP, y(3), p, 'fsre'); B.box(s - 0.12, s + 0.12, -0.34, 0.05, y(3), y(4) + 0.1, pa, 'fsre');   // pilastri della griglia, sottili all'ultimo piano
         const x = B.xz(s + 0.4, 0.15); if (e % 2 === 0) S.post(x[0], x[1], 0.2, CG - 0.3, CG + CP - 0.3, p);
-        B.box(s + L / m / 2 - 0.05, s + L / m / 2 + 0.05, -3.1, -0.4, y(0), y(3), so, 'f');
-        for (let k = 0; k < 3; k++) if ((i * 3 + e * 5 + k * 7) % 5 === 0) for (let h = 0; h < 6; h++) B.fronte(s + 0.2, s + L / m / 2, -0.15, y(k) + 1.05 + h * 0.36, y(k) + 1.27 + h * 0.36, w);
+        B.box(s + L / m / 2 - 0.16, s + L / m / 2 + 0.16, -0.34, 0, CG + CP, y(3), p, 'fs');
+        for (let k = 0; k < 3; k++) if ((i * 3 + e * 5 + k * 7) % 9 === 0) for (let h = 0; h < 6; h++) B.fronte(s + 0.2, s + L / m / 2, -0.15, y(k) + 1.05 + h * 0.36, y(k) + 1.27 + h * 0.36, w);
       }
       // pergola sull'ultimo piano: due correnti e i listelli di traverso
       for (const T of [arcoC(-0.35), arcoC(2.6)]) S.quad(Q(T[i], y(4) + 0.1), Q(T[j], y(4) + 0.1), Q(T[j], y(4) + 0.38), Q(T[i], y(4) + 0.38), me);
@@ -242,34 +241,41 @@ const TORRETTA = {
   senza: 'tutto', stile: { k: 'luogo' },
   fai(b, S) {
     const V = [[-2232.1, 3077.8], [-2224.9, 3080.8], [-2228.1, 3088], [-2235, 3085.1]], cx = -2230, cz = 3082.9, q0 = { r: V.flat() };
-    const g = Math.max(1, S.ground(cx - 7, cz)), pi = cl(0xb8a98c), pc = cl(0xc6b99f), ps = cl(0x9d917b), scu = cl(0x2c2a28), ma = cl(0xf0ede4), H = 24, h1 = 14.6;
+    const g = Math.max(1, S.ground(cx - 7, cz)), pi = cl(0xb3a78f), pc = cl(0xc3b9a4), ps = cl(0x9b917f), mt = cl(0x94705a), scu = cl(0x2c2a28), ma = cl(0xf0ede4), H = 24, h1 = 14.6;
     for (let q = 0; q < 4; q++) {
       const l = S.lato(q0, q), B = banco(S, l.a, l.u, l.n), L = l.L, P = B.P;
-      S.quad(P(-0.75, 0.75, g - 2.5), P(L + 0.75, 0.75, g - 2.5), P(L, 0, g + 4.2), P(0, 0, g + 4.2), ps);          // scarpa
-      B.fronte(0, L, 0, g + 4.2, g + h1, pi); B.box(-0.06, L + 0.06, 0, 0.07, g + 4.1, g + 4.35, pc, 'fab');
+      S.quad(P(-0.9, 0.9, g - 5), P(L + 0.9, 0.9, g - 5), P(L, 0, g + 3), P(0, 0, g + 3), ps);          // scarpa
+      B.fronte(0, L, 0, g + 3, g + h1, pi); B.box(-0.06, L + 0.06, 0, 0.07, g + 2.9, g + 3.1, pc, 'fab');
       for (let k = 0; k < 6; k++) for (const s of [k % 2 ? 0 : -0.02, L - (k % 2 ? 0.7 : 1.05)]) B.fronte(s, s + (k % 2 ? 0.7 : 1.05), 0.03, g + 5 + k * 1.6, g + 5.8 + k * 1.6, pc);   // cantonali
       for (let k = 0; k < 3; k++) {   // file di archetti pensili, ognuna un poco più in fuori
         const o = 0.17 * (k + 1), y0 = g + h1 + k * 0.95; B.box(-o, L + o, 0, o, y0 + 0.42, y0 + 0.95, pc, 'fab');
         const m = 11; for (let i = 0; i <= m; i++) { const s = -o + (L + 2 * o) * i / m; B.box(s - 0.13, s + 0.13, 0, o, y0, y0 + 0.44, pc, 'fseb'); }
-        B.fronte(-o + 0.1, L + o - 0.1, o - 0.17 + 0.01, y0 - 0.05, y0 + 0.42, ps);
+        B.fronte(-o + 0.1, L + o - 0.1, o - 0.16, y0 - 0.05, y0 + 0.42, mt);
       }
       const o = 0.51, y1 = g + h1 + 2.85; B.fronte(-o, L + o, o, y1, g + H, ps); B.box(-o - 0.12, L + o + 0.12, o - 0.45, o + 0.12, g + H, g + H + 0.28, pc, 'frab');
       for (let i = 0; i < 9; i++) if (i % 4 < 3) { const s = -o + (L + 2 * o) * (i + 0.2) / 9; B.box(s, s + 0.62, o - 0.4, o, g + H + 0.28, g + H + 0.95, ps, 'frsea'); }   // merli a gruppi di tre
-      if (q === 1) {   // verso la darsena: finestra ad arco e nicchia di marmo
-        arcoCieco(B, L / 2 - 0.75, L / 2 + 0.75, 0.04, g + 9.2, g + 11.6, scu); arcoCieco(B, L / 2 - 1.25, L / 2 + 1.25, o + 0.05, y1 + 0.7, y1 + 3.9, ma); arcoCieco(B, L / 2 - 0.85, L / 2 + 0.85, o + 0.08, y1 + 1, y1 + 3.7, cl(0x6d7f8c));
-        B.box(L / 2 - 1.4, L / 2 + 1.4, o, o + 0.45, y1 + 0.5, y1 + 0.72, ma); B.box(L / 2 - 0.36, L / 2 + 0.36, o + 0.1, o + 0.4, y1 + 0.72, y1 + 2.1, ma, 'fse'); B.box(L / 2 - 0.2, L / 2 + 0.2, o + 0.12, o + 0.4, y1 + 2.1, y1 + 2.7, ma);
-        arcoCieco(B, L / 2 - 0.4, L / 2 + 0.4, 0.04, g + 1.3, g + 2.6, scu);
-      } else if (q === 2) {   // verso la città: quadrante e finestrella
-        disco(B, L / 2, 0.05, g + 12.4, 1.15, pc); disco(B, L / 2, 0.08, g + 12.4, 0.95, ma); B.fronte(L / 2 - 0.05, L / 2 + 0.05, 0.1, g + 12.4, g + 13.15, scu); B.fronte(L / 2, L / 2 + 0.5, 0.1, g + 12.35, g + 12.45, scu);
-        B.fronte(L / 2 - 0.4, L / 2 + 0.4, o + 0.03, y1 + 2.2, y1 + 3.2, scu); arcoCieco(B, L / 2 - 0.55, L / 2 + 0.55, 0.78, g - 0.2, g + 2.1, cl(0x4e3a28));
-      } else {   // scudo dipinto: croce rossa su fondo chiaro
-        const s = L / 2, ys = y1 + 1.2, ro = cl(0x9e3a32); S.quad(P(s - 0.9, o + 0.04, ys + 0.7), P(s + 0.9, o + 0.04, ys + 0.7), P(s + 0.9, o + 0.04, ys + 2.6), P(s - 0.9, o + 0.04, ys + 2.6), ma); S.tri(P(s - 0.9, o + 0.04, ys + 0.7), P(s + 0.9, o + 0.04, ys + 0.7), P(s, o + 0.04, ys - 0.3), ma);
-        B.fronte(s - 0.18, s + 0.18, o + 0.07, ys - 0.05, ys + 2.6, ro); B.fronte(s - 0.9, s + 0.9, o + 0.07, ys + 1.35, ys + 1.7, ro); B.fronte(s - 0.3, s + 0.3, 0.03, g + 9.4, g + 10.9, scu);
-      }
+      const m = L / 2;
+      if (q === 1) {   // verso la darsena: nicchia della Madonna tra due lesene, finestra ad arco, scudo dipinto, oculo
+        const lesene = [-o + 0.1, m - 1.75, m + 1.25, L + o - 0.6]; for (const s of lesene) B.box(s, s + 0.5, o, o + 0.14, y1 + 0.1, g + H - 0.6, pc, 'fse');
+        for (const s of [lesene[0] + 0.75, lesene[2] + 0.75]) B.box(s, s + (lesene[1] - lesene[0] - 1), o, o + 0.05, y1 + 1, g + H - 1.6, pc, 'fseab');
+        B.box(-o - 0.05, L + o + 0.05, o, o + 0.22, g + H - 1, g + H - 0.55, pc, 'fseab');
+        arcoCieco(B, m - 1.05, m + 1.05, o + 0.05, y1 + 0.6, y1 + 5, pc); arcoCieco(B, m - 0.8, m + 0.8, o + 0.08, y1 + 0.8, y1 + 4.75, cl(0x6a6257));
+        B.box(m - 1.1, m + 1.1, o, o + 0.42, y1 + 0.45, y1 + 0.72, pc); B.box(m - 0.42, m + 0.42, o + 0.1, o + 0.4, y1 + 0.72, y1 + 1.9, ma, 'fse'); B.box(m - 0.3, m + 0.3, o + 0.1, o + 0.38, y1 + 1.9, y1 + 3, ma, 'fsea'); disco(B, m, o + 0.36, y1 + 3.25, 0.26, ma);
+        ventaglio(B, m, o + 0.1, g + H + 0.28, 1.7, pc, 0, Math.PI, 10); ventaglio(B, m, o + 0.14, g + H + 0.3, 1.2, ps, 0, Math.PI, 10);   // frontoncino curvo in cima
+        arcoCieco(B, m - 1.15, m + 1.15, 0.03, g + 9.6, g + 13, pc); arcoCieco(B, m - 0.72, m + 0.72, 0.06, g + 9.9, g + 12.6, scu);
+        const ro = cl(0xb58a6c), ys = g + 7.4; disco(B, m, 0.03, ys, 1.95, ro); disco(B, m, 0.05, ys, 1.4, cl(0xd4c3a4));
+        S.quad(P(m - 0.8, 0.07, ys - 0.1), P(m + 0.8, 0.07, ys - 0.1), P(m + 0.8, 0.07, ys + 1), P(m - 0.8, 0.07, ys + 1), ma); S.tri(P(m - 0.8, 0.07, ys - 0.1), P(m + 0.8, 0.07, ys - 0.1), P(m, 0.07, ys - 1.15), ma);
+        const cr = cl(0xa8463a); B.fronte(m - 0.14, m + 0.14, 0.1, ys - 0.95, ys + 1, cr); B.fronte(m - 0.8, m + 0.8, 0.1, ys + 0.3, ys + 0.57, cr);
+        disco(B, m, 0.05, g + 4.75, 0.62, pc); disco(B, m, 0.08, g + 4.75, 0.42, scu);
+      } else if (q !== 3) {   // fianchi: quadrante e finestrella
+        disco(B, m, 0.05, g + 11.6, 1.3, scu); disco(B, m, 0.08, g + 11.6, 1.12, cl(0xd9d2c2)); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = m + Math.cos(a) * 0.9, y = g + 11.6 + Math.sin(a) * 0.9; B.fronte(x - 0.07, x + 0.07, 0.11, y - 0.07, y + 0.07, scu); }
+        B.fronte(m - 0.05, m + 0.05, 0.11, g + 11.6, g + 12.4, scu); B.fronte(m, m + 0.55, 0.11, g + 11.55, g + 11.65, scu);
+        B.fronte(m - 0.4, m + 0.4, o + 0.03, y1 + 2, y1 + 3.2, scu); for (const y of [4.8, 8]) B.fronte(m - 0.22, m + 0.22, 0.03, g + y, g + y + 0.8, scu);
+      } else { arcoCieco(B, m - 0.55, m + 0.55, 0.78, g - 0.2, g + 2.1, cl(0x4e3a28)); arcoCieco(B, m - 0.6, m + 0.6, 0.04, g + 10, g + 12.2, scu); B.fronte(m - 0.4, m + 0.4, o + 0.03, y1 + 2, y1 + 3.2, scu); }
     }
     const v = (k, y) => V.map((c) => [cx + (c[0] - cx) * k, y, cz + (c[1] - cz) * k]), T0 = v(1.1, g + H - 0.1), T1 = v(0.46, g + H - 0.1), T2 = v(0.46, g + H + 2.5), T3 = v(0.54, g + H + 2.5);
     S.quad(...T0, ps); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; S.quad(T1[i], T1[j], T2[j], T2[i], pi); S.tri(T3[i], T3[j], [cx, g + H + 3.7, cz], cl(0x8a5a48)); }
-    S.post(cx, cz, 0.05, g + H + 3.6, g + H + 7.4, cl(0xd8d8d4)); S.quad([cx, g + H + 6.2, cz], [cx + 1.6, g + H + 6.1, cz + 0.5], [cx + 1.6, g + H + 7.1, cz + 0.5], [cx, g + H + 7.2, cz], cl(0xe9e6de));
+    S.post(cx, cz, 0.05, g + H + 3.6, g + H + 7.4, cl(0xd8d8d4)); S.quad([cx, g + H + 6.2, cz], [cx + 1.6, g + H + 6.1, cz + 0.5], [cx + 1.6, g + H + 7.1, cz + 0.5], [cx, g + H + 7.2, cz], cl(0xe9e6de)); S.quad([cx, g + H + 6.53, cz + 0.02], [cx + 1.62, g + H + 6.43, cz + 0.53], [cx + 1.62, g + H + 6.76, cz + 0.53], [cx, g + H + 6.86, cz + 0.02], cl(0xb03a3a));
   },
 };
 function arcoCieco(B, s0, s1, t, y0, y1, c) {   // apertura ad arco piena, di colore unico
@@ -281,8 +287,8 @@ function ventaglio(B, s, t, y, r, c, a0, a1, n) { const S = B.S; for (let i = 0;
 // ---------------------------------------------------------------- grattacielo di piazza Leon Pancaldo
 // Blocco razionalista color sabbia: basamento di quattro piani chiuso da una cornice, fronte a cinque campate con le lesene in
 // cima, ali più basse con le balconate curve impilate.
-const SABBIA = 0xc7ae88, SABBIAC = 0xd6c3a2, GF = 3.65;
-const sabbia = { u: 2, c: SABBIA, g: 0xa8997f, s: 0x6d5e4c, fh: GF, rc: 0xb5ab9a };
+const SABBIA = 0xb09a7a, SABBIAC = 0xc9bea9, SERPE = 0x566361, GF = 3.65;
+const sabbia = { u: 2, c: SABBIA, g: SERPE, s: 0x6e4a3a, fh: GF, rc: 0xb5ab9a };
 const GRATTACIELO = {
   stile: sabbia,
   fai(b, S) {
@@ -291,9 +297,15 @@ const GRATTACIELO = {
       const l = S.lato(b, q); if (l.L < 2) continue; const B = banco(S, l.a, l.u, l.n);
       B.box(-0.35, l.L + 0.35, 0, 0.35, g + GF * 5 - 0.35, g + GF * 5, p, 'fsab'); B.box(-0.1, l.L + 0.1, 0, 0.18, g + GF * 2 - 0.25, g + GF * 2, p, 'fab');
       B.box(-0.4, l.L + 0.4, 0, 0.4, top - 0.35, top + 0.1, p, 'fseab');
+      // tra un marcapiano e l'altro i vani centrali sono legati a due a due da cornici e lastre chiare
       if (l.L < 20 || l.L > 27) continue;
-      B.box(-0.1, l.L + 0.1, 0, 0.2, top - 8.4, top - 8.1, p, 'fab'); for (let i = 0; i <= 5; i++) { const s = (l.L - 0.9) * i / 5; B.box(s, s + 0.9, 0, 0.3, top - 8.1, top - 0.35, p, 'fse'); }
-      for (const f of [0.2, 0.4, 0.6, 0.8]) B.box(l.L * f - 0.22, l.L * f + 0.22, 0, 0.14, g + GF * 7, g + GF * 13, p, 'fse');
+      const nb = Math.max(1, Math.round(l.L / 3.3)), pa = l.L / nb, ma = cl(0xdcdad2), c0 = Math.floor(nb / 2) - 1;
+      B.box(-0.1, l.L + 0.1, 0, 0.2, top - 8.4, top - 8.1, p, 'fab'); for (let i = 0; i <= nb; i++) { const s = Math.min(l.L - 0.7, Math.max(0, pa * i - 0.35)); B.box(s, s + 0.7, 0, 0.3, top - 8.1, top - 0.35, p, 'fse'); }
+      for (const k of [5, 8, 11]) B.box(-0.05, l.L + 0.05, 0, 0.12, g + GF * k - 0.12, g + GF * k + 0.06, p, 'fab');
+      for (const k of [2, 6, 9, 11.99]) { const y0 = b.y0 + GF * Math.floor(k); if (y0 + GF * 2 > top - 8.4) continue;
+        for (let i = 0; i <= 3; i++) B.box(pa * (c0 + i) - 0.12, pa * (c0 + i) + 0.12, 0, 0.16, y0 + 0.7, y0 + GF * 2 - 0.5, ma, 'fse');
+        for (let i = 0; i < 3; i++) B.fronte(pa * (c0 + i) + 0.12, pa * (c0 + i + 1) - 0.12, 0.05, y0 + GF * 0.86, y0 + GF * 1.2, ma);
+        B.box(pa * c0 - 0.12, pa * (c0 + 3) + 0.12, 0, 0.2, y0 + GF * 2 - 0.55, y0 + GF * 2 - 0.35, ma, 'fseab'); }
     }
   },
 };
@@ -309,16 +321,6 @@ const ALA = {
     }
   },
 };
-// cupolino di rame sulla torretta d'angolo del palazzo della Calata
-function cupolino(S, x, z, y, r) {
-  const co = cl(0xcdb48c), ra = cl(0x6f9c86), n = 10, a = (i) => i / n * Math.PI * 2, P = (i, k, h) => [x + Math.cos(a(i)) * r * k, y + h, z + Math.sin(a(i)) * r * k];
-  for (let i = 0; i < n; i++) {
-    S.quad(P(i, 1, -4), P(i + 1, 1, -4), P(i + 1, 1, 2.6), P(i, 1, 2.6), co); S.quad(P(i + 0.2, 1.02, 0.4), P(i + 0.8, 1.02, 0.4), P(i + 0.8, 1.02, 2), P(i + 0.2, 1.02, 2), cl(0x3c3a36)); S.quad(P(i, 1.18, 2.6), P(i + 1, 1.18, 2.6), P(i + 1, 1.18, 2.9), P(i, 1.18, 2.9), co);
-    const K = [[1.12, 2.9], [1.02, 3.9], [0.7, 4.8], [0, 5.3]]; for (let k = 0; k < 3; k++) S.quad(P(i, ...K[k]), P(i + 1, ...K[k]), P(i + 1, ...K[k + 1]), P(i, ...K[k + 1]), ra);
-  }
-  S.post(x, z, 0.06, y + 5.2, y + 6.6, ra);
-}
-
 // ---------------------------------------------------------------- stazione marittima
 // Sala di vetro sotto due falde sottili che salgono verso l'esterno come ali di gabbiano, col lucernario nella gronda centrale.
 const PALACROCIERE = {
@@ -334,6 +336,8 @@ const PALACROCIERE = {
       if (i < 3) for (const s of [0, L]) S.quad(q(s, t0, 11.55), q(s, t1, 11.55), q(s, t1, h1 + 0.02), q(s, t0, h0 + 0.02), v);   // timpani di vetro sotto le ali
     }
     for (const t of [0, D]) { B.fronte(0, L, t, y0 - 0.05, g + 16.65, v); const m = Math.round(L / 6); for (let i = 0; i <= m; i++) { const s = L * i / m; B.box(s - 0.12, s + 0.12, t - 0.35, t + 0.35, g, g + 16.6, p, 'frse'); } B.box(0, L, t - 0.2, t + 0.2, y0 - 0.2, y0 + 0.1, p, 'fr'); }
+    for (const t of [-0.16, D + 0.16]) { for (const h of [13.2, 14.9]) B.fronte(0, L, t, g + h, g + h + 0.12, p); const m = Math.round(L / 2); for (let i = 0; i < m; i++) B.fronte(L * i / m, L * i / m + 0.09, t, g + 11.6, g + 16.6, p); }
+    const fv = cl(0x2d3a55), qf = (s, t, h) => B.P(s, t * D, g + h), f0 = l.n[1] < 0 ? 1 : 0; for (let i = 0; i < 4; i++) { const s0 = L * (0.12 + i * 0.17), s1 = s0 + L * 0.15; S.quad(qf(s0, f0 ? 0.68 : 0.32, 13.76), qf(s1, f0 ? 0.68 : 0.32, 13.76), qf(s1, f0 ? 0.82 : 0.18, 15), qf(s0, f0 ? 0.82 : 0.18, 15), fv); }   // pannelli scuri
     const q = (s, t, h) => B.P(s, D / 2 + t, g + h); S.quad(q(0, -2.6, 12.9), q(L, -2.6, 12.9), q(L, 0, 14.1), q(0, 0, 14.1), v); S.quad(q(0, 2.6, 12.9), q(L, 2.6, 12.9), q(L, 0, 14.1), q(0, 0, 14.1), v);   // lucernario
     for (const s of [0, L]) S.tri(q(s, -2.6, 12.9), q(s, 2.6, 12.9), q(s, 0, 14.1), p); for (let i = 0; i <= 12; i++) { const s = L * i / 12; for (const e of [-1, 1]) S.quad(q(s - 0.12, e * 2.62, 12.95), q(s + 0.12, e * 2.62, 12.95), q(s + 0.12, 0, 14.16), q(s - 0.12, 0, 14.16), p); }
   },
@@ -352,7 +356,7 @@ const PIETRA = 0xbfa277, PIETRAC = 0xcbb28a;
 const rocca = (c = PIETRA) => ({ c, g: c, rc: 0xa89a7e });
 // colore della muraglia e delle merlature (muri di tipo 7 e 8 nei riquadri): pietra come i palazzi; 0 = non farla. I corpi alti
 // della fortezza hanno il coronamento liscio
-export const murata = (w) => { const x = w[2][0], z = w[2][1]; if (Math.hypot(x + 2310, z - 3660) > 190) return w[5]; return w[0] === 7 && w[3] > 30 ? 0 : PIETRA; };
+export const murata = (w) => { const x = w[2][0], z = w[2][1]; if (Math.hypot(x + 2310, z - 3660) > 230) return w[5]; return w[0] === 7 && w[3] > 30 ? 0 : PIETRA; };
 const falda = (S, r, i, y, h, c, muro) => {   // tetto a capanna su un rettangolo r (lato lungo da r[i]), muri di timpano compresi
   const a = r[i], b = r[(i + 1) % 4], d = r[(i + 2) % 4], e = r[(i + 3) % 4], Q = (p, k) => [p[0], y + k, p[1]], m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], M = m(b, d), N = m(a, e);
   S.quad(Q(a, 0), Q(b, 0), Q(M, h), Q(N, h), c); S.quad(Q(e, 0), Q(d, 0), Q(M, h), Q(N, h), c); S.tri(Q(b, 0), Q(d, 0), Q(M, h), muro); S.tri(Q(a, 0), Q(e, 0), Q(N, h), muro);
@@ -441,13 +445,13 @@ export const OGGETTI = [   // { x, z, fai(S) }: disegnati nel riquadro in cui ca
 const piatto = (L) => L.flatMap((q) => q);
 export const LONTANI = [
   { p: [-2112, 3140], corpi: [
-    [piatto([tP(0, 0), tP(TS, 0), tP(TS, -TD), tP(0, -TD)]), 1.9, 66.9, 0x5f9f9c, 0xcfc6b8],
-    [piatto([tP(TS, -3.7), tP(30.8, -3.7), tP(30.8, -TD), tP(TS, -TD)]), 1.9, 59.2, 0xa4beb8, 0xcfc6b8],
+    [piatto([tP(0, 0), tP(TS, 0), tP(TS, -TD), tP(0, -TD)]), 1.9, 66.9, 0x4fb0ab, 0xcfc6b8],
+    [piatto([tP(TS, -3.7), tP(30.8, -3.7), tP(30.8, -TD), tP(TS, -TD)]), 1.9, 59.2, 0x93bfc2, 0xcfc6b8],
   ] },
   { p: [-2272, 3051], c: SABBIA, rc: 0xb5ab9a }, { p: [-2256, 3043], c: SABBIA }, { p: [-2270, 3068], c: SABBIA }, { p: [-2270, 3034], c: SABBIA }, { p: [-2285, 3061], c: SABBIA },
   { p: [-2230, 3083], corpi: [[[-2232.1, 3077.8, -2224.9, 3080.8, -2228.1, 3088, -2235, 3085.1], 0, 25.5, 0xb8a98c, 0x9d917b]] },
   { p: [-2070, 3150], y1: 21.6, c: 0xa9bfc0 }, { p: [-2070, 3130], y1: 21.6, c: 0xa9bfc0 }, { p: [-2070, 3195], y1: 21.6, c: 0xa9bfc0 }, { p: [-2106, 3158], y1: 20.9, c: 0xb9c4c0 },
-  { p: [-2106, 3416], y1: 22.2, c: 0xd3cbbb, rc: 0xc9a793 }, { p: [-2050, 3375], y1: 22.2, c: 0xd3cbbb, rc: 0xc9a793 }, { p: [-2145, 3423], y1: 22.2, c: 0xd3cbbb, rc: 0xc9a793 },
+  { p: [-2106, 3416], y1: 22.2, c: OCRA, rc: 0xc9a793 }, { p: [-2050, 3375], y1: 22.2, c: OCRA, rc: 0xc9a793 }, { p: [-2145, 3423], y1: 22.2, c: OCRA, rc: 0xc9a793 },
   { p: [-2020, 3056], c: 0xb9cdd0, rc: 0xeeefeb }, { p: [-1912, 3031], c: 0xb9cdd0, rc: 0xeeefeb },
   ...[[-2272, 3679], [-2290, 3630], [-2240, 3606], [-2306, 3680], [-2236, 3728]].map((p) => ({ p, c: PIETRA, rc: 0xa89a7e })),
   { p: [-2145, 3190], c: 0xead9ae, rc: 0xa9503a },
@@ -462,7 +466,4 @@ export const PORTO = {
   '229062_13264': LUNGA, '229062_14259': LILLA, '229062_14259_k0': LILLA,
   '229062_13293': tinta(0xecd9d2, 0xa9503a, { s: 0x3f4a48 }), '229062_13263': tinta(0xe9dfc9), '229062_14223': tinta(0xe8c597), '229062_14223_q0': tinta(0xe8c597), '229062_14223_k0': tinta(0xe8c597),
   '229062_14160': tinta(0xd98f52), '229062_14220': tinta(0xd9925a), '229062_14222': tinta(0xc9a0b4), '229062_14159': tinta(0xe9c58e),
-  '229062_14221': tinta(0xd2b88c), '229062_14221_k0': tinta(0xd2b88c), '229062_14221_k1': tinta(0xd2b88c),
-  '229062_14221_q0': { stile: { c: 0xd2b88c, g: 0xd9a35e }, fai: (b, S) => cupolino(S, -2252.9, 3106.9, b.y1 + 0.7, 1.75) },
-  '229062_13218': tinta(0xebe3cf), '229062_13218_k0': tinta(0xebe3cf),
 };
