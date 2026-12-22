@@ -136,9 +136,9 @@ void main(){
 #endif
   // schiuma: onde che si frangono verso riva (sulla costa a intervalli, mai una riga unica), orlo della risacca, creste bianche al largo
 #if Q > 0
-  float lf = gust * 1.5 + r1.b * 0.5, lace = r0.a * 0.8 + r1.a * 0.2;
+  float lf = gust * 1.5 + r1.b * 0.5, lace = r0.a * 0.8 + r1.a * 0.2, lb = r1.b;
 #else
-  float lf = gust * 1.5 + r0.b * 0.5, lace = r0.a;
+  float lf = gust * 1.5 + r0.b * 0.5, lace = r0.a, lb = gust * 0.75;
 #endif
   float sw = s + 1.3 * uSw + (lf - 1.0) * 1.5, ph = fract(s * 0.085 + uT + lf * 0.6), tail = 1.0 - ph;
   float cov = E * smoothstep(0.0, 0.05, ph) * tail * tail * tail * smoothstep(22.0, 5.0, s) * smoothstep(0.5, 1.3, lf) * 0.8
@@ -150,7 +150,7 @@ void main(){
   a *= smoothstep(-1.0, 1.8, s);   // sulla sabbia l'acqua finisce sfumando, non lungo i triangoli del terreno
   c = mix(c, uFoam, fo); a = max(a, fo);
   // di notte le luci della costa tremolano sull'acqua
-  c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.1 + F) * 2.6);
+  c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * lb) * (0.03 + F) * 3.4);
   // foschia: verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
   float g = clamp((d - fogNear) / (fogFar * 1.4 - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; float vs = max(-dot(v, uSun), 0.0);
   c = mix(c, uHor * mix(uTint * uTint * uTint, vec3(1.0), g) + uGlow * (vs * vs * vs), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
