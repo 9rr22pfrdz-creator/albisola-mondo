@@ -324,6 +324,7 @@ export class World {
     this.spC = new Map(); this.spR = new Map(); this._q = 0;   // ingombri e stanze sconfinati nei riquadri vicini (spillOut)
     this.nearR = opts.nearR || 420;
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
+    this.porte = (opts.doors || []).map((o) => [o.x + Math.sin(o.a) * 1.5, o.z + Math.cos(o.a) * 1.5]);
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
     this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
@@ -764,6 +765,16 @@ export class World {
     t.ready = true; this.scene.add(group); this.setMask(i, j, true);
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
+  // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
+  // restare fuori dal rettangolo dell'auto con 0,5 m di margine
+  sullaPorta(c) {
+    const s = Math.sin(c[2]), k = Math.cos(c[2]);
+    for (const q of this.porte) {
+      const dx = q[0] - c[0], dz = q[1] - c[1]; if (dx > 5 || dx < -5 || dz > 5 || dz < -5) continue;
+      if (Math.abs(dx * s + dz * k) < 2.75 && Math.abs(dx * k - dz * s) < 1.5) return true;
+    }
+    return false;
+  }
   // autostrade (rango 10, più 1.5 m per lato) e dentro le gallerie con 25 m d'imbocco niente alberi, cespugli, arredo,
   // ombrelloni, auto in sosta, strisce pedonali né muretti. Nelle gallerie resta quel che sta ben sopra il tubo (sul
   // monte); sotto i viadotti dell'autostrada resta tutto (l'auto passa sopra). Guardrail e New Jersey restano se non
@@ -1111,7 +1122,7 @@ export class World {
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
     const byLo = new Map();
     d.cars.forEach((c, ci) => {
-      if (this.taken.has(t.k + ':' + ci)) return;
+      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
