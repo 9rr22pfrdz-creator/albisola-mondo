@@ -22,6 +22,7 @@ const suolo = (F, S, t = 0.6) => { let g = 1e9; for (let i = 0; i <= 6; i++) g =
 const sagrato = (F, S, s) => Math.max(piedi(F, S, s - 1.2, 1.2), piedi(F, S, s + 1.2, 1.2), piedi(F, S, s, 1.8)) + 0.12;
 // muro a filo della carreggiata? Allora lesene e bugne partono sopra l'altezza dei furgoni
 const suStrada = (F, S) => { for (let i = 0; i <= 8; i++) { const p = F.P(F.L * i / 8, 0.2, 0); for (const r of S.d.rd || []) { const w = r[1] / 2, a = r[4]; for (let k = 0; k + 3 < a.length; k += 2) { const u = a[k + 2] - a[k], v = a[k + 3] - a[k + 1], t = Math.max(0, Math.min(1, ((p[0] - a[k]) * u + (p[2] - a[k + 1]) * v) / (u * u + v * v || 1))); if (Math.hypot(p[0] - a[k] - u * t, p[2] - a[k + 1] - v * t) < w) return true; } } } return false; };
+const sopraVia = (F, S) => { let g = -1e9; for (let i = 0; i <= 6; i++) g = Math.max(g, piedi(F, S, F.L * i / 6, 0.4)); return g + 4.6; };
 // il punto cade dentro un palazzo del riquadro?
 const dentro = (r, x, z) => { let d = false; const n = r.length; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) d = !d; return d; };
 const pieno = (S, x, z, b0) => S.d.b.some((o) => o !== b0 && dentro(o.r, x, z));
@@ -82,7 +83,7 @@ const campanile = (o) => ({ senza: o.tetto ? undefined : 'tetto', stile: { c: o.
   const r = Math.sqrt(Math.abs(A)) / 2, h = o.cella || 5.4;
   for (let q = 0; q < n; q++) {
     const F = lato(S, b, q), L = F.L; if (L < 1.6) continue;
-    const y0 = suStrada(F, S) ? b.y0 + 5 : b.y0 - 0.3; F.box(-0.04, 0.55, 0, 0.13, y0, Y1 - 0.8, C); F.box(L - 0.55, L + 0.04, 0, 0.13, y0, Y1 - 0.8, C); for (const e of [0.36, 0.62, 1 - (h + 0.7) / H]) F.box(-0.15, L + 0.15, 0, 0.28, b.y0 + H * e, b.y0 + H * e + 0.42, C, { s: 1 });
+    const y0 = suStrada(F, S) ? sopraVia(F, S) : b.y0 - 0.3; F.box(-0.04, 0.55, 0, 0.13, y0, Y1 - 0.8, C); F.box(L - 0.55, L + 0.04, 0, 0.13, y0, Y1 - 0.8, C); for (const e of [0.36, 0.62, 1 - (h + 0.7) / H]) F.box(-0.15, L + 0.15, 0, 0.28, b.y0 + H * e, b.y0 + H * e + 0.42, C, { s: 1 });
     F.vano(L / 2, 0.55, b.y0 + H * 0.48, b.y0 + H * 0.48 + 1.3, 0.05, V, C, 0, 0.14, 0.06);
     F.arco(L / 2, Math.min(2.2, L * 0.42), Y1 - h + 0.4, Y1 - 1.3, 0.04, V, 0.24, C, 0.18, 8); F.balau(L / 2 - Math.min(1.1, L * 0.21), L / 2 + Math.min(1.1, L * 0.21), 0.14, Y1 - h + 0.4, 0.85, C); F.corn(0, L, 0, 0.5, Y1 - 0.8, Y1 + 0.02, C);
     if (o.orologio) { F.poli(tondo(L / 2, Y1 - h - 1.7, 1.05, 1.05, 14), 0.06, C); F.poli(tondo(L / 2, Y1 - h - 1.7, 0.9, 0.9, 14), 0.09, lin(0xf0ede4)); F.pan(L / 2 - 0.05, L / 2 + 0.05, Y1 - h - 1.7, Y1 - h - 1.0, 0.11, V); F.pan(L / 2, L / 2 + 0.5, Y1 - h - 1.75, Y1 - h - 1.65, 0.11, V); }
@@ -226,7 +227,7 @@ function fontanaSantuario(S, x, z) {   // vasca di marmo della piazza: ottagono 
 }
 const intonaco = (c, g, s, altro) => ({ stile: { c, g: g ?? c, ...(s ? { s } : null), ...altro } });
 // ospizi del Santuario: intonaco chiaro, marcapiani e cornice
-const ospizio = (c, altro = {}) => ({ stile: { c, g: sc3(c, 0.93), s: 0x5d6d5e, u: 0, ...altro }, fai(b, S) { const C = S.lin(0xe9e1cf); for (let q = 0; q < b.r.length / 2; q++) { const F = lato(S, b, q); if (F.L < 7) continue; F.corn(0, F.L, 0, 0.45, b.y1 - 0.6, b.y1, C); const via = suStrada(F, S), k = via && b.fh < 4.4 ? 2 : 1; F.box(0, F.L, 0, 0.12, b.y0 + b.fh * k, b.y0 + b.fh * k + 0.25, C, { s: 1 }); const y0 = via ? b.y0 + Math.max(4.6, b.fh) : b.y0; F.box(0, 0.6, 0, 0.1, y0, b.y1 - 0.6, C); F.box(F.L - 0.6, F.L, 0, 0.1, y0, b.y1 - 0.6, C); } } });
+const ospizio = (c, altro = {}) => ({ stile: { c, g: sc3(c, 0.93), s: 0x5d6d5e, u: 0, ...altro }, fai(b, S) { const C = S.lin(0xe9e1cf); for (let q = 0; q < b.r.length / 2; q++) { const F = lato(S, b, q); if (F.L < 7) continue; const y0 = suStrada(F, S) ? sopraVia(F, S) : b.y0; if (y0 > b.y1 - 1.2) continue; F.corn(0, F.L, 0, 0.45, b.y1 - 0.6, b.y1, C); const k = Math.ceil((y0 - b.y0 + 0.1) / b.fh); F.box(0, F.L, 0, 0.12, b.y0 + b.fh * k, b.y0 + b.fh * k + 0.25, C, { s: 1 }); F.box(0, 0.6, 0, 0.1, y0, b.y1 - 0.6, C); F.box(F.L - 0.6, F.L, 0, 0.1, y0, b.y1 - 0.6, C); } } });
 const sc3 = (v, k) => (Math.min(255, ((v >> 16) & 255) * k) << 16) | (Math.min(255, ((v >> 8) & 255) * k) << 8) | Math.min(255, (v & 255) * k);
 
 // ------------------------------------------------------------------ Villa Gavotti: corpo alto, due bracci bassi a terrazza attorno al giardino, scalinate verso la peschiera
@@ -234,7 +235,7 @@ const GAV = 0xe7cf9f, GAVL = 0xf0e6cf;
 const GAVOTTI = {
   stile: { c: GAV, g: 0xdcc392, s: 0x4f6f57, u: 0, fh: 4.4, rc: 0xa89a83 },
   fai(b, S) {
-    const C = S.lin(GAVL), n = b.r.length / 2; for (let q = 0; q < n; q++) { const F = lato(S, b, q), L = F.L; if (L < 4) continue; F.corn(0, L, 0, 0.7, b.y1 - 0.95, b.y1, C); F.box(-0.06, L + 0.06, 0, 0.2, b.y0 + b.fh, b.y0 + b.fh + 0.35, C, { s: 1 }); const via = suStrada(F, S); for (const s of [0.45, L - 0.45]) { F.box(s - 0.45, s + 0.45, 0, 0.13, via ? b.y0 + b.fh : b.y0, b.y1 - 0.95, C); if (!via) for (let y = b.y0 + 0.3; y < b.y0 + b.fh - 0.6; y += 0.8) F.box(s - 0.52, s + 0.52, 0, 0.18, y, y + 0.66, C); }
+    const C = S.lin(GAVL), n = b.r.length / 2; for (let q = 0; q < n; q++) { const F = lato(S, b, q), L = F.L; if (L < 4) continue; F.corn(0, L, 0, 0.7, b.y1 - 0.95, b.y1, C); F.box(-0.06, L + 0.06, 0, 0.2, b.y0 + b.fh, b.y0 + b.fh + 0.35, C, { s: 1 }); const via = suStrada(F, S); for (const s of [0.45, L - 0.45]) { F.box(s - 0.45, s + 0.45, 0, 0.13, via ? sopraVia(F, S) : b.y0, b.y1 - 0.95, C); if (!via) for (let y = b.y0 + 0.3; y < b.y0 + b.fh - 0.6; y += 0.8) F.box(s - 0.52, s + 0.52, 0, 0.18, y, y + 0.66, C); }
       if (L > 14) { const m = Math.max(1, Math.round(L / 3.3)); cornici(F, S, b.y0, b.fh, m, [[1, 'r'], [2, 'c']], C, 0.9); if (F.n[1] > 0.6) { const s = L / 2; F.pan(s - 1.6, s + 1.6, b.y0 - 0.3, b.y0 + b.fh - 0.1, 0.03, S.lin(0xdcc392)); F.arco(s, 2.3, b.y0 - 0.3, b.y0 + 3.6, 0.06, S.lin(0x4a3422), 0.34, C, 0.25, 8); F.box(s - 2.2, s + 2.2, 0, 1.1, b.y0 + b.fh, b.y0 + b.fh + 0.3, C, { s: 1 }); F.balau(s - 2.1, s + 2.1, 1.0, b.y0 + b.fh + 0.3, 0.95, C, 0.36); } } }
   },
 };
