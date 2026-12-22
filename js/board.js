@@ -446,7 +446,7 @@ export class Board {
         _e.set(0, F.yaw + pb, 0); p.held.q.setFromEuler(_e);
         const sit = seatedPose(this.hip, dead, this.veh), up = { lean: dead ? 0.7 : 0.45, hy: dead ? 0.7 : 0.82, head: dead ? 0.6 : -0.2, chestZ: 0, la: dead ? 0.2 : -1.9, ra: dead ? 0.2 : -1.7, lf: dead ? -0.3 : -1.2, rf: dead ? -0.3 : -1.4, az: 0.5, ll: -0.7, rl: -0.2, lk: 1.1, rk: 0.7, r: 14 };
         const scare = dead ? 0 : seg(t, L.grip, L.grip + 0.3) * (1 - pull);
-        this.PT = mix(sit, up, pull); { const e = bell(t, dg[0] - 0.02, dg[0] + 0.62) * this.low(); this.PT.lean += 0.45 * e; this.PT.cu = (this.PT.cu || 0) + 0.55 * e; this.PT.head += 0.5 * e; }   // tirato fuori con la testa bassa, sotto il montante
+        this.PT = mix(sit, up, pull); { const e = bell(t, dg[0] - 0.02, dg[0] + 0.62) * this.low(); this.PT.lean += 0.08 * e; this.PT.cu = (this.PT.cu || 0) + 0.5 * e; this.PT.head += 0.5 * e; }   // tirato fuori con la testa bassa, sotto il montante
         if (scare) { this.PT.hdy = s * 1.0 * scare; this.PT.la = lerp(this.PT.la, -1.8, scare * 0.7); this.PT.lf = lerp(this.PT.lf, -1.9, scare * 0.7); }
         // le mani del personaggio sulle spalle (sul colletto) dell'autista
         if (gr > 0) {
