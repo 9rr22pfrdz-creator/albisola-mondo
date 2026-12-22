@@ -161,8 +161,8 @@ export class Velivoli {
     if (!(this.t - (this.vuole ?? -9) < 2.5)) { this.vuole = this.t; flash(isTouch ? 'Ancora una volta per lanciarti' : 'Premi ancora per lanciarti'); return; }
     this.vuole = -9; const A = car.A, V = A.V.slice(), v = car.S.volo; scendi();
     hero.x = car.x - A.F[0] * 1.5 + (v.heli ? A.F[2] * 2 : 0); hero.y = car.y + (v.heli ? 0 : 2.2); hero.z = car.z - A.F[2] * 1.5 - (v.heli ? A.F[0] * 2 : 0); this.gira = this.alza = 0;
-    this.para.lancia(hero, V[0] * 0.85, V[1] + (v.jet ? 9 : 2), V[2] * 0.85); abbandona(car); G.st.paraN = (G.st.paraN || 0) + 1; S.audio.whoosh && S.audio.whoosh(1);
-    help.tip('para', isTouch ? 'Paracadute: di lato giri, avanti scendi più in fretta, indietro freni. Tira indietro poco prima di toccare.' : 'Paracadute: A e D girano, W scende più in fretta, S frena. Tieni S poco prima di toccare.', 8);
+    this.para.lancia(hero, V[0] * 0.85, V[1] + (v.jet ? 9 : 2), V[2] * 0.85); abbandona(car); flash('Lancio!'); G.st.paraN = (G.st.paraN || 0) + 1; S.audio.whoosh && S.audio.whoosh(1);
+    help.tip('para', isTouch ? 'Paracadute: di lato giri, avanti scendi più in fretta, indietro freni. Tira indietro poco prima di toccare.' : 'Paracadute: A e D girano, W scende più in fretta, S frena. Tieni S poco prima di toccare.', 8, { first: true, ok: () => this.para.on });
   }
   // ogni fotogramma mentre si scende, al posto di updateFoot. ix, iy levetta (iy + avanti)
   scende(dt, ix, iy, lx, ly) {

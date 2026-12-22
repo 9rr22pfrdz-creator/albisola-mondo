@@ -33,12 +33,13 @@ export class Strumenti {
     }
     // velocità
     const y1 = y0 + 62 * u, xv = m + (big ? 62 : 65) * u; c.textBaseline = 'alphabetic'; c.fillStyle = SM;
-    c.textAlign = 'right'; c.font = `700 ${40 * u}px ${F}`; c.fillText(String(s.vel), xv, y1);
-    c.textAlign = 'left'; c.font = `600 ${px(big ? 10 : 12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, xv + 4 * u, y1);
+    // in volo l'unità sta sotto il numero, come «quota» sotto i metri: accanto non c'è posto per tutti e due (gt59)
+    c.textAlign = 'right'; c.font = `700 ${(s.alta ? 37 : 40) * u}px ${F}`; c.fillText(String(s.vel), xv, y1 - (s.alta ? 5 : 0) * u);
+    c.textAlign = s.alta ? 'right' : 'left'; c.font = `600 ${px(big || s.alta ? 10 : 12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, s.alta ? xv : xv + 4 * u, y1 + (s.alta ? (big ? 5 : 6) * u : 0));
     // marcia (o verso, o quota)
     if (s.marcia !== '') {
-      c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length + (s.alta ? 2 : 0);
-      c.font = `700 ${(len > 3 ? 21 : 31) * u}px ${F}`; c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
+      c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length;
+      c.font = `700 ${(s.alta ? 27 : len > 3 ? 21 : 31) * u}px ${F}`; if (s.alta) { const w = c.measureText(s.marcia).width, p = xr - xv - 7 * u; if (w > p) c.font = `700 ${27 * u * p / w}px ${F}`; } c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
       if (s.sotto) { c.font = `600 ${px(10)}px ${F}`; c.fillStyle = s.male ? RED : SP; c.fillText(s.sotto, xr, y1 + (big ? 5 : 6) * u); }
     }
     // turbo e NOS, se montati: due barre sotto, ciascuna metà della larghezza (o tutta, se c'è solo una)
