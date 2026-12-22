@@ -1440,17 +1440,23 @@ function cycleCam() {
   if (ST.mode === 'foot') { ST.fcam = (ST.fcam + 1) % 4; HERO.visible = ST.fcam !== 3; ST.fpitch = ST.fcam === 3 ? 0 : 0.22; flash(['Camera vicina', 'Camera lontana', 'Camera dall\'alto', 'Camera in prima persona'][ST.fcam]); return; }
   ST.cam = (ST.cam + 1) % 4; ST.camYaw = 0; flash(['Camera inseguimento', 'Camera alta', VEHICLES[NOW.veh].two ? 'Camera in sella' : 'Camera cofano', 'Camera cinematica'][ST.cam]);
 }
+// quota della strada in quel punto (dalla rete stradale): sotto un ponte o un viadotto della ferrovia, o in galleria, si torna sulla
+// strada e non su quello che le sta sopra. Fra più strade una sopra l'altra la più vicina alla quota di prima
+function roadY(x, z, y) {
+  const L = NAV.router ? NAV.router.levels(x, z) : []; if (!L.length) return 1e9;
+  return L.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) + 1;
+}
 function resetCar() {
   if (LIFE.dead) return;
   BOARD.abort();
   INT.leave();
-  if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a); flash('Rimesso in strada'); } return; }
+  if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a, roadY(r.x, r.z, hero.y)); flash('Rimesso in strada'); } return; }
   if (isSea(NOW.veh)) { const q = seaSpot(car.x, car.z); if (q) { car.place(q[0], q[1], q[2]); flash('Rimesso in acqua'); return; } landVeh(); }   // incagliati: di nuovo al largo
   const r = world.nearestRoad(car.x, car.z, 400);
   if (r) {
     let a = r.a; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (Math.sin(a) * fx + Math.cos(a) * fz < 0) a += Math.PI;
     const off = r.oneway ? 0 : Math.min(r.hw * 0.5, 1.6); const rx = -Math.cos(a), rz = Math.sin(a);
-    car.place(r.x + rx * off, r.z + rz * off, a);
+    const y = car.y; car.place(r.x + rx * off, r.z + rz * off, a); car.y = world.surfaceAt(car.x, car.z, roadY(r.x, r.z, y));
   } else car.place(sp.x, sp.z, sp.a);
   flash('Rimesso in strada');
 }
@@ -1872,7 +1878,7 @@ function snapAfterTeleport(dt) {
   if (!(ST.snapT > 0)) return; car.u = car.v = car.r = 0; ST.snapT -= dt; if (ST.snapT > 0) return;
   const r = world.nearestRoad(car.x, car.z, 250);
   if (r) { let a = r.a; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (Math.sin(a) * fx + Math.cos(a) * fz < 0) a += Math.PI;
-    const off = r.oneway ? 0 : Math.min(r.hw * 0.5, 1.6); car.place(r.x - Math.cos(a) * off, r.z + Math.sin(a) * off, a);
+    const off = r.oneway ? 0 : Math.min(r.hw * 0.5, 1.6); car.place(r.x - Math.cos(a) * off, r.z + Math.sin(a) * off, a); car.y = world.surfaceAt(car.x, car.z, roadY(r.x, r.z, world.groundAt(r.x, r.z)));
     const f2x = Math.sin(a), f2z = Math.cos(a); camPos.set(car.x - f2x * 5.3, car.y + 1.85, car.z - f2z * 5.3); flash('Eccoti qui'); }
   else if ((ST.snapN = (ST.snapN || 0) + 1) < 6) ST.snapT = 0.6;   // riquadri non ancora pronti: riprovo
 }
@@ -2273,7 +2279,9 @@ function updateCamera(dt) {
     if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; }
     camPos.x = car.x + nx; camPos.z = car.z + nz; camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
-  const gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, camPos.y) + 0.6, 0.3); if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
+  const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by)) + 0.6, 0.3);
+  if (camPos.y > by + 8) camPos.y = Math.max(ty, gmin);   // rimasta sul monte mentre l'auto è in galleria (rimessa in strada, partita caricata lì): torna subito giù
+  if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
   if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
     const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero;

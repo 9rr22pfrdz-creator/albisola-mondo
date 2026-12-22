@@ -96,6 +96,15 @@ export class Router {
     }
     return [...per.values()].sort((a, b) => a.d - b.d).slice(0, k);
   }
+  // quote delle strade che passano per un punto (più d'una dove si scavalcano)
+  levels(x, z) {
+    const out = [];
+    for (const E of this.grid.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || []) for (let q = 1; q < E.X.length; q++) {
+      const xa = E.X[q - 1], za = E.Z[q - 1], dx = E.X[q] - xa, dz = E.Z[q] - za, u = Math.max(0, Math.min(1, ((x - xa) * dx + (z - za) * dz) / (dx * dx + dz * dz || 1e-9)));
+      if (Math.hypot(x - xa - dx * u, z - za - dz * u) < 1.5) { const y = E.Y[q - 1] + (E.Y[q] - E.Y[q - 1]) * u; if (y === y) out.push(y); }
+    }
+    return out;
+  }
   // percorso da (x, z) verso (tx, tz); (ax, az): direzione di marcia (per non partire contromano).
   // Si parte e si arriva da più tratti vicini insieme (ognuno con un sovrapprezzo per quanto è più lontano del primo):
   // un tratto chiuso (privato, senso unico che entra dal bordo, pezzo staccato) non blocca il percorso.
