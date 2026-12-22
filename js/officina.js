@@ -20,7 +20,7 @@ const ROWS = [
   { k: 't', n: (p) => '0-' + p.goal, f: (p) => (p.t >= 40 ? '—' : n1(p.t) + ' s'), q: (p) => (1.1 - 0.36 * Math.log(p.t * (100 / p.goal) ** 0.7)), low: true },
   { k: 'cv', n: 'Potenza', f: (p) => p.cv + ' cv', q: (p) => Math.sqrt(p.cv / 1250) },
   { k: 'g', n: 'Tenuta', f: (p) => n1(p.g, 2) + ' g', q: (p) => (p.g - 0.5) / 2.0 },
-  { k: 'brk', n: (p) => 'Frenata ' + p.goal + '-0', f: (p) => n1(p.brk) + ' m', q: (p) => (p.goal / 3.6) ** 2 / 2 / p.brk / 26, low: true },
+  { k: 'brk', n: 'Frenata', f: (p) => n1(p.brk) + ' m', q: (p) => (p.goal / 3.6) ** 2 / 2 / p.brk / 26, low: true },
   { k: 'nos', n: 'NOS', f: (p) => (p.nos ? n1(p.nos).replace(',0', '') + ' s' : 'no'), q: (p) => p.nos / 6.6 },
 ];
 
