@@ -371,7 +371,7 @@ function torrettaLiberty(b, S) {
     if (nb > 2) for (const k of [3, 5]) { const c0 = w * Math.floor((nb - 2) / 2) + .3, c1 = c0 + 2 * w - .6, yy = y + k * f; if (yy + 2 > T) continue; F.box(c0, c1, 0, .95, yy - .16, yy, B, { s: 1 }); F.box(c0, c1, .9, .94, yy + .92, yy + .97, FE, { d: 1 }); const m = Math.round((c1 - c0) / .22); for (let j = 0; j <= m; j++) { const s = c0 + (c1 - c0) * j / m; F.pan(s - .012, s + .012, yy, yy + .95, .92, FE); } }
   }
 }
-const ocra = { c: 0xdcb988, g: 0xd9c9a4, s: 0x5a2f25, u: 0 };
+const ocra = { c: 0xdcb988, g: 0xd9c9a4, s: 0x5a2f25, u: 0, rc: 0x8f8c84 };
 
 // ------------------------------------------------------------------ piazza Mameli: monumento ai Caduti (sagoma generica con la campana)
 function mameli(S, x, z) {
@@ -403,6 +403,7 @@ export const CENTRO = {
   'osm1390233148': torreAntica(0xa0694a, 1), 'osm766143508': torreAntica(0x85796a, 0),   // torri dei Corsi e dei Riario
   '229062_12352': { fai: anziani },
   '229062_14221': { stile: ocra, fai: torrettaLiberty }, '229062_14221_q0': { stile: ocra, fai: torrettaLiberty }, '229062_14221_k0': { stile: ocra, fai: torrettaLiberty }, '229062_14221_k1': { stile: ocra },
+  '229062_14220': { stile: { c: 0xdedbc2, g: 0xe6cf9c, s: 0x2f5a45, rc: 0x98958c } },   // il vicino: crema chiaro con persiane verdi
   '229062_12053': { fai: stazione },
   '229062_12296': { fai: giustizia }, '229062_12295': { senza: 'tutto', fai: giustiziaBasso },
   // via Paleocapa: il palazzo dei pavoni (sei moduli) e i dirimpettai
