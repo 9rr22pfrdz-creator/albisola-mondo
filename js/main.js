@@ -2920,7 +2920,7 @@ function updateSea(dt) {
   const busy = (x, z) => Math.hypot(car.x - x, car.z - z) < 12 || LEFT.some((o) => Math.hypot(o.x - x, o.z - z) < 12);
   MARINA.restore(camPos, busy);
   const S = car.S, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-  if ((S.boat || S.plane) && !car.fly && !car.ashore && !car.sink && car.speed > 1.2) WAKES.add('me', car.x - fx * S.L * 0.45, car.z - fz * S.L * 0.45, car.yaw, S.W * 0.4, clamp(car.speed / 12, 0.2, 1), SEA.t);
+  if ((S.boat || S.plane) && !isTerra(NOW.veh) && !car.fly && !car.ashore && !car.sink && car.speed > 1.2) WAKES.add('me', car.x - fx * S.L * 0.45, car.z - fz * S.L * 0.45, car.yaw, S.W * 0.4, clamp(car.speed / 12, 0.2, 1), SEA.t);
   WAKES.update(SEA.t, 0.15 + 0.85 * DN.level);
   if (ST.mode === 'car' && isSea(NOW.veh) && !car.fly) {   // contro le barche che girano: spinta e botta
     for (const c of SEA.colliders()) {
