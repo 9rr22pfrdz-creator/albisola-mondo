@@ -306,7 +306,14 @@ export function makeHero(colors = {}, rig = false) {
     J.ll.rotation.z = set('llz', T.llz || 0, r); J.rl.rotation.z = set('rlz', T.rlz || 0, r); hips.rotation.z = set('hz', T.hz || 0, r); head.rotation.y = set('hdy', T.hdy || 0, r);
     cur.free = true;
   }
-  function pose(w, dt) { puppetPose(w, dt); if (body) { pw = w; pd += dt; } }
+  function pose(w, dt) { puppetPose(w, dt); if (body) { pw = w; pd += dt; } else if (w.roof) under(w.roof); }
+  // corpo classico sotto un tetto (js/occupants.js, roofOver): si abbassa dal bacino quanto basta perché la testa non lo passi
+  const HP = [[0, 0.32, 0], [0.09, 0.27, 0], [-0.09, 0.27, 0], [0, 0.27, 0.1], [0, 0.27, -0.1], [0, 0.15, 0.13]].map((a) => new THREE.Vector3(...a)), _hp = new THREE.Vector3();
+  function under(R) {
+    let m = 0; for (const o of [hips, chest, head]) o.updateMatrix();
+    for (const p of HP) { _hp.copy(p).applyMatrix4(head.matrix).applyMatrix4(chest.matrix).applyMatrix4(hips.matrix); m = Math.max(m, _hp.y - R.at(_hp.x, _hp.z)); }
+    hips.position.y -= m;
+  }
   function puppetPose(w, dt) {
     if (w.clip) return clipPose(w, dt);
     const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
