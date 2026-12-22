@@ -228,6 +228,7 @@ function rovere(b, S) {
 // portali dei palazzi di via Pia, ai numeri civici veri: il lato di palazzo più vicino al punto
 const PORTALI = [[-2432.6, 3177.1], [-2439.1, 3176.6], [-2409.8, 3195.4], [-2404.7, 3203.8], [-2398.5, 3204.8], [-2398.3, 3209.1], [-2392.6, 3209.7], [-2392.6, 3213.9], [-2380, 3220.2], [-2368.5, 3252.4], [-2352.9, 3255.3], [-2329.6, 3314.2], [-2352.2, 3270.1], [-2325.3, 3322], [-2321.4, 3329.3], [-2347.6, 3283.9], [-2315.3, 3338.7], [-2309.6, 3355.2], [-2330, 3322.4]];
 function portaleQui(S, x, z) {
+  const fatti = S.t.portali || (S.t.portali = {}); if (fatti[x + z * 1e4]) return; fatti[x + z * 1e4] = 1;
   let m = 1.2, t = null; const g = S.ground(x, z);
   for (const b of S.d.b) { if (b.pz || b.y0 > g + 1.5) continue; const r = b.r, n = r.length; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, dx = r[j] - r[i], dz = r[j + 1] - r[i + 1], L = Math.hypot(dx, dz); if (L < 2.6) continue; const s = Math.max(1.3, Math.min(L - 1.3, ((x - r[i]) * dx + (z - r[i + 1]) * dz) / L)), d = Math.hypot(r[i] + dx * s / L - x, r[i + 1] + dz * s / L - z); if (d < m) { m = d; t = [b, i / 2, s]; } } }
   if (t) { const F = lato(S, t[0], t[1]), p = F.P(t[2], .6, 0); portale(F, S, t[2], S.ground(p[0], p[2]) + .02, 1.5, 2.7 + (Math.round(x * 3 + z) % 3 + 3) % 3 * .2); }
@@ -342,7 +343,7 @@ function liberty(F, S, b, o) {
   const { lin } = S, C = lin(o.c || 0xe6dcc6), C2 = scuro(C, .82), L = F.L, nb = Math.max(1, Math.round(L / 3.3)), pa = L / nb, y0 = b.y0, Y1 = b.y1, f = b.fh, ge = b.pz ? b.pz[1] : y0, pi = Math.round((Y1 - ge) / f), k0 = Math.ceil((y0 - ge) / f + .2), y = (k) => ge + k * f;
   const m = o.m || 4; for (let i = 0; i <= nb; i += m) { const s = Math.max(.3, Math.min(L - .3, i * pa)); F.box(s - .3, s + .3, 0, .2, y0 + .1, Y1 - .4, C); F.box(s - .42, s + .42, 0, .34, Y1 - 1.7, Y1 - .5, C2, { s: 1 }); }
   F.box(0, L, 0, .22, y0 + .05, y0 + .4, C, { s: 1 });
-  for (const [k, da, a] of o.bal || []) if (k >= k0 && k < pi) for (let i = 0; i + m <= nb + .01; i += m) { const s0 = (i + da) * pa + .15, s1 = (i + a) * pa - .15, yy = y(k) - .02; F.box(s0, s1, 0, 1.0, yy - .22, yy, C, { s: 1 }); for (let s = s0 + .3; s < s1; s += pa) F.box(s - .1, s + .1, 0, .7, yy - .75, yy - .22, C2, { s: 1 }); F.balau(s0, s1, .9, yy, 1.0, C, .3); for (const s of [s0 + .06, s1 - .06]) F.box(s - .08, s + .08, 0, .98, yy, yy + 1.0, C); }
+  for (const [k, da, a] of o.bal || []) if (k >= k0 && k < pi) for (let i = 0; i + m <= nb + .01; i += m) { const s0 = (i + da) * pa + .15, s1 = (i + a) * pa - .15, yy = y(k) - .02; F.box(s0, s1, 0, 1.0, yy - .22, yy, C, { s: 1 }); for (let s = s0 + .3; s < s1; s += pa) F.box(s - .1, s + .1, 0, .7, yy - .75, yy - .22, C2, { s: 1 }); F.balau(s0, s1, .9, yy, 1.0, C, .5); for (const s of [s0 + .06, s1 - .06]) F.box(s - .08, s + .08, 0, .98, yy, yy + 1.0, C); }
   if (o.fregio) fregio(F, S, Y1 - .42, 1.25, nb, .16); const yc = o.fregio ? Y1 + .83 : Y1 + .1; F.corn(0, L, -.6, 1.0, yc, yc + .62, C); for (let i = 0; i < nb * 2; i++) { const s = pa * (i + .5) / 2; F.box(s - .09, s + .09, .1, .75, yc - .32, yc, C2, { s: 1 }); }
 }
 
@@ -350,7 +351,7 @@ function liberty(F, S, b, o) {
 // tre bovindi uno sull'altro, altana ad archetti all'altezza dell'ultimo piano e cupolino verde
 function torrettaLiberty(b, S) {
   if (S.t.torrettaLiberty) return; S.t.torrettaLiberty = 1;
-  const { lin } = S, C = lin(0xe2cf9f), C2 = lin(0xc4ae80), B = lin(0xcdbb98), V = lin(0x2a3036), RO = lin(0x7c4436), VE = lin(0x7fc4ae), FE = lin(0x2b2724), x = -2253.5, z = 3108.7, Y1 = b.y1, R = 2.35, N = 8, f = b.fh, ya = Y1 - 4.4, y0 = ya - 3 * f, r = R * Math.cos(Math.PI / N);
+  const { lin } = S, C = lin(0xe2cf9f), C2 = lin(0xc4ae80), B = lin(0xcdbb98), V = lin(0x2a3036), RO = lin(0x7c4436), VE = lin(0x7fc4ae), FE = lin(0x2b2724), x = -2252, z = 3108.4, Y1 = b.y1, R = 2.35, N = 8, f = b.fh, ya = Y1 - 4.4, y0 = ya - 3 * f, r = R * Math.cos(Math.PI / N);
   tornio(S, x, z, [[.35, y0 - 2.4], [.8, y0 - 1.5], [R - .35, y0 - .5], [R, y0]], N, C2);
   tornio(S, x, z, [[R, y0], [R, ya - .5], [R + .35, ya - .35], [R + .35, ya], [R - .5, ya + .02]], N, C, scuro(C, .95)); tornio(S, x, z, [[R - .5, ya], [R - .5, Y1 + .1]], N, lin(0x4a4338)); tornio(S, x, z, [[R - .5, Y1 + .1], [R + .1, Y1 + .1], [R + .1, Y1 + .6], [R + .4, Y1 + .75], [R + .4, Y1 + 1], [R - .1, Y1 + 1.05]], N, C, scuro(C, .95));
   tornio(S, x, z, [[R, Y1 + 1], [R - .1, Y1 + 2], [R * .72, Y1 + 3.1], [R * .36, Y1 + 3.75], [.16, Y1 + 4], [.1, Y1 + 5], [0, Y1 + 5.6]], N * 2, VE, scuro(VE, .92));
@@ -360,14 +361,14 @@ function torrettaLiberty(b, S) {
     // altana: archetto aperto fra due colonnine
     const o = [], n = 6, h0 = ya + 1, h1 = Y1 + .1, ra = L / 2 - .14; for (let k = 0; k <= n; k++) { const q = Math.PI * (1 - k / n); o.push([L / 2 + Math.cos(q) * ra, h1 - 1.2 + Math.sin(q) * ra]); }
     for (let k = 0; k < n; k++) S.quad(F.P(o[k][0], 0, o[k][1]), F.P(o[k + 1][0], 0, o[k + 1][1]), F.P(o[k + 1][0], 0, h1), F.P(o[k][0], 0, h1), C); for (const [s0, s1] of [[0, .14], [L - .14, L]]) F.pan(s0, s1, h1 - 1.2, h1, 0, C);
-    F.box(-.1, .1, -.1, .1, ya, h1 - 1.2, C2); F.balau(0, L, 0, ya, .9, C, .28); S.tri(F.P(0, 0, h1 - .02), F.P(L, 0, h1 - .02), [x, h1 - .02, z], C2);
+    F.box(-.1, .1, -.1, .1, ya, h1 - 1.2, C2); F.pan(0, L, ya, ya + .25, 0, C); F.pan(0, L, ya + .72, ya + .9, 0, C); for (let k = 0; k < 5; k++) F.pan(L * (k + .5) / 5 - .07, L * (k + .5) / 5 + .07, ya + .25, ya + .72, 0, C); S.tri(F.P(0, 0, h1 - .02), F.P(L, 0, h1 - .02), [x, h1 - .02, z], C2);
   }
   // facciate libere del palazzo
   for (const o of S.d.b) if (o.id.startsWith('229062_14221') && !o.pz) for (let q = 0; q < o.r.length / 2; q++) {
     const F = lato(S, o, q), L = F.L, y = o.y0, T = o.y1; if (L < 5 || F.n[0] < -.75 || !libero(S, o, q)) continue; const nb = Math.max(1, Math.round(L / 3.3)), w = L / nb;
-    for (const e of [0, L]) for (let k = 0; y + f + k * .8 < T - .8; k++) { const l = k % 2 ? .5 : .75; F.box(e ? L - l : 0, e ? L : l, 0, .07, y + f + k * .8 + .04, y + f + k * .8 + .76, B); }
+    for (const e of [0, L]) for (let k = 0; y + f + k * .8 < T - .8; k++) { const l = k % 2 ? .5 : .75; F.pan(e ? L - l : 0, e ? L : l, y + f + k * .8 + .04, y + f + k * .8 + .76, .05, B); }
     F.box(0, L, 0, .16, y + f * 1 - .15, y + f + .12, B, { s: 1 }); F.box(0, L, 0, .75, T - .3, T + .05, B, { s: 1 }); for (let k = 0; k < nb * 2; k++) { const s = w * (k + .5) / 2; F.box(s - .1, s + .1, 0, .6, T - .75, T - .3, C2, { s: 1 }); }
-    if (nb > 2) for (const k of [3, 5]) { const c0 = w * Math.floor((nb - 2) / 2) + .3, c1 = c0 + 2 * w - .6, yy = y + k * f; if (yy + 2 > T) continue; F.box(c0, c1, 0, .95, yy - .16, yy, B, { s: 1 }); F.box(c0, c1, .9, .94, yy + .92, yy + .97, FE, { d: 1 }); const m = Math.round((c1 - c0) / .14); for (let j = 0; j <= m; j++) { const s = c0 + (c1 - c0) * j / m; F.pan(s - .012, s + .012, yy, yy + .95, .92, FE); } }
+    if (nb > 2) for (const k of [3, 5]) { const c0 = w * Math.floor((nb - 2) / 2) + .3, c1 = c0 + 2 * w - .6, yy = y + k * f; if (yy + 2 > T) continue; F.box(c0, c1, 0, .95, yy - .16, yy, B, { s: 1 }); F.box(c0, c1, .9, .94, yy + .92, yy + .97, FE, { d: 1 }); const m = Math.round((c1 - c0) / .22); for (let j = 0; j <= m; j++) { const s = c0 + (c1 - c0) * j / m; F.pan(s - .012, s + .012, yy, yy + .95, .92, FE); } }
   }
 }
 const ocra = { c: 0xdcb988, g: 0xd9c9a4, s: 0x5a2f25, u: 0 };
@@ -385,7 +386,8 @@ function mameli(S, x, z) {
   S.coll.push({ r, bb: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], y0: g - 1, y1: Y(3), yr: Y(3) });
 }
 // oggetti senza palazzo: il riquadro che contiene il punto li disegna
-export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, fai: mameli }, ...PORTALI.map(([x, z]) => ({ x, z, fai: portaleQui }))];
+// (i portali si provano anche dai riquadri vicini: il palazzo sta nell'elenco di uno solo)
+export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, fai: mameli }, ...PORTALI.flatMap(([x, z]) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].map(([a, c]) => ({ x: x + a, z: z + c, fai: (S) => portaleQui(S, x, z) })))];
 
 const chiesa = (extra) => ({ senza: 'tetto', fai(b, S) { tetto(b, S, 0x9a958b); if (extra) extra(b, S); } });
 const portici = (q, o) => ({ fai(b, S) { liberty(lato(S, b, q), S, b, o); } });
@@ -396,7 +398,7 @@ export const CENTRO = {
   '229062_12323': chiesa(),   // Cappella Sistina
   '229062_14281': { fai: teatro }, '229062_14281_p0': { senza: 'tutto' }, '229062_14281_p1': { senza: 'tutto' },
   '229062_14031': { fai: civico },
-  '229062_14186': { fai: rovere }, '229062_14186_q0': { fai: rovere }, '229062_14186_k0': { fai: rovere },
+  '229062_14186': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_q0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_k0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere },
   '229062_12351': { senza: 'tetto', fai: brandale }, '229062_12351_q0': { senza: 'tetto', fai: brandale }, '229062_12351_k0': { senza: 'tetto', fai: brandale },
   'osm1390233148': torreAntica(0xa0694a, 1), 'osm766143508': torreAntica(0x85796a, 0),   // torri dei Corsi e dei Riario
   '229062_12352': { fai: anziani },
@@ -404,7 +406,7 @@ export const CENTRO = {
   '229062_12053': { fai: stazione },
   '229062_12296': { fai: giustizia }, '229062_12295': { senza: 'tutto', fai: giustiziaBasso },
   // via Paleocapa: il palazzo dei pavoni (sei moduli) e i dirimpettai
-  '229062_14158_k0': portici(1, { m: 4, c: 0xe9e2cf, fregio: 1, bal: [[3, 0, 4], [4, 1, 3], [5, 0, 4], [6, 1, 3]] }),
+  '229062_14158_k0': portici(1, { m: 4, c: 0xe9e2cf, fregio: 1, bal: [[3, 0, 4], [5, 1, 3]] }),
   '229062_14169_k0': portici(1, { m: 5, c: 0xe6d6b4, bal: [[3, 1, 4], [5, 1, 4]] }),
   '229062_13218_k0': portici(0, { m: 4, c: 0xe8e2d4, bal: [[3, 0, 4], [5, 1, 3]] }),
   '229062_13231_k0': portici(0, { m: 5, c: 0xead9b8, bal: [[3, 1, 4], [6, 0, 5]] }),
