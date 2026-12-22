@@ -126,7 +126,7 @@ void main(){
   vec3 h = normalize(v + uSun); float c2 = max(dot(n, h), 0.0); c2 *= c2; float m2 = 0.006 + 0.022 * far, fh = 1.0 - max(dot(v, h), 0.0);
   float gl = exp((c2 - 1.0) / (max(c2, 0.05) * m2)) / m2 * (0.02 + 0.98 * fh * fh * fh * fh * fh);
 #if Q > 0
-  gl *= 0.35 + 1.5 * r0.b * (0.5 + r1.b);
+  float sp = r0.b * (0.5 + r1.b); gl *= mix(smoothstep(0.26, 0.7, sp) * 2.6, 0.35 + 1.5 * sp, min(1.0, far * 2.0));   // da vicino punti di luce staccati, da lontano una striscia
 #endif
   vec3 spec = uSunC * min(gl, 14.0);
   c += spec; a = min(1.0, a + spec.r);

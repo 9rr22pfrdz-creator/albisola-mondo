@@ -308,6 +308,7 @@ export class Wakes {
   // un punto della scia di chi (id): posizione, direzione, larghezza (dalla barca) e forza (dalla velocità)
   add(id, x, z, yaw, w, k, t) {
     let L = this.pts.get(id); if (!L) { L = []; this.pts.set(id, L); }
+    L.head = { x, z, yaw, w, k, t };   // l'ultimo tratto arriva sempre fin sotto la poppa
     const last = L[L.length - 1]; if (last && Math.hypot(last.x - x, last.z - z) < 1.6) return;
     if (last && Math.hypot(last.x - x, last.z - z) > 30) L.length = 0;   // un salto (presa un'altra barca): scia nuova
     L.push({ x, z, yaw, w, k, t }); if (L.length > 90) L.shift();
@@ -318,8 +319,8 @@ export class Wakes {
     for (const [id, L] of this.pts) {
       while (L.length && t - L[0].t > 9) L.shift();
       if (!L.length) { this.pts.delete(id); continue; }
-      for (let i = 0; i + 1 < L.length && n < WMAX; i++) {
-        const A = L[i], B = L[i + 1]; if (Math.hypot(A.x - B.x, A.z - B.z) > 12) continue;
+      for (let i = 0; i < L.length && n < WMAX; i++) {
+        const A = L[i], B = L[i + 1] || (L.head && t - L.head.t < 0.4 ? L.head : null); if (!B || Math.hypot(A.x - B.x, A.z - B.z) > 12) continue;
         const ea = (t - A.t), eb = (t - B.t), wa = A.w * (1.1 + ea * 1.1), wb = B.w * (1.1 + eb * 1.1), f = (e) => Math.max(0, 1 - e / 3.2);
         const aa = A.k ** 0.6 * Math.max(0, 1 - ea / 9) ** 1.4, ab = B.k ** 0.6 * Math.max(0, 1 - eb / 9) ** 1.4;
         const ra = [Math.cos(A.yaw), -Math.sin(A.yaw)], rb = [Math.cos(B.yaw), -Math.sin(B.yaw)];
