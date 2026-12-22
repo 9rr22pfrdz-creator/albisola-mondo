@@ -107,7 +107,7 @@ void main(){
   vec4 r1 = texture2D(tRip, vec2(dot(p, uL1.xy), dot(p, uL1.zw)) + uO1);
   vec2 sl = (r0.xy - 0.5) * (0.42 - 0.34 * far) + (r1.xy - 0.5) * (0.46 - 0.38 * far) + vG.xy * (0.5 * far);
 #else
-  vec4 r1 = r0; vec2 sl = (r0.xy - 0.5) * 0.6;
+  vec4 r1 = r0; vec2 sl = (r0.xy - 0.5) * (0.62 - 0.32 * far) + vG.xy * (0.4 * far);
 #endif
 #if Q > 1
   sl += (texture2D(tRip, vec2(dot(p, uL3.xy), dot(p, uL3.zw)) + uO3).xy - 0.5) * 0.34 * max(0.0, 1.0 - d * 0.03);
@@ -140,9 +140,9 @@ void main(){
 #endif
   // schiuma: onde che si frangono verso riva (sulla costa a intervalli, mai una riga unica), orlo della risacca, creste bianche al largo
 #if Q > 0
-  float lf = gust * 1.5 + r1.b * 0.5, lace = r0.a * 0.8 + r1.a * 0.2, lb = r1.b;
+  float lf = gust * 1.5 + r1.b * 0.5, lace = r0.a * 0.8 + r1.a * 0.2, lb = smoothstep(0.1, 0.5, r0.b * r1.b);
 #else
-  float lf = gust * 1.5 + r0.b * 0.5, lace = r0.a, lb = gust * 0.75;
+  float lf = gust * 1.5 + r0.b * 0.5, lace = r0.a, lb = r0.b * r0.b * 0.7;   // con una trama sola i punti di luce verrebbero a scacchiera: resta un tremolio
 #endif
   float sw = s + 1.3 * uSw + (lf - 1.0) * 1.5, ph = fract(s * 0.085 + uT + lf * 0.6), tail = 1.0 - ph;
   float cov = E * smoothstep(0.0, 0.05, ph) * tail * tail * tail * smoothstep(22.0, 5.0, s) * smoothstep(0.5, 1.3, lf) * 0.8
@@ -154,7 +154,7 @@ void main(){
   a *= smoothstep(-1.0, 1.8, s);   // sulla sabbia l'acqua finisce sfumando, non lungo i triangoli del terreno
   c = mix(c, uFoam, fo); a = max(a, fo);
   // di notte le luci della costa tremolano sull'acqua
-  c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * lb) * (0.03 + F) * 3.4);
+  c += uLamp * (m.a * lb * (0.03 + F) * 3.4);
   // foschia (piena prima di dove la camera smette di disegnare, anche quando in volo la nebbia si apre; oltre il bordo ovest della mappa il mare ci si perde):
   // verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
   float g = clamp((d - fogNear) / (min(fogFar * 1.4, FAR) - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; g = max(g, smoothstep(0.0, -0.09, vA.z)); float vs = max(-dot(v, uSun), 0.0);
@@ -172,6 +172,7 @@ export class Mare {
     this.rip = rippleTex(); if (this.q > 1) this.rip.anisotropy = 4;
     const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 },
       uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 } };
+    if (!this.q) LAY[0][0] = 9.3;   // con una trama sola la piastrella è più grande: la ripetizione si nota meno
     LAY.forEach(([L, a], i) => { U['uO' + i] = v2(); U['uL' + i] = v4(); U['uL' + i].value.set(Math.cos(a) / L, Math.sin(a) / L, -Math.sin(a) / L, Math.cos(a) / L); });
     this.mat = new THREE.ShaderMaterial({ defines: { Q: this.q, NEAR: ['310.0', '390.0', '500.0'][this.q], FAR: (o.far * 0.94).toFixed(1) }, uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, toneMapped: false });
     this.mesh = new THREE.Mesh(seaGrid(o.far * 1.05, this.q ? 32 : 24), this.mat); this.mesh.frustumCulled = false;

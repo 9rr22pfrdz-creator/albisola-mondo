@@ -322,7 +322,7 @@ export class Wakes {
       for (let i = 0; i < L.length && n < WMAX; i++) {
         const A = L[i], B = L[i + 1] || (L.head && t - L.head.t < 0.4 ? L.head : null); if (!B || Math.hypot(A.x - B.x, A.z - B.z) > 12) continue;
         const ea = (t - A.t), eb = (t - B.t), wa = A.w * (1.1 + ea * 1.1), wb = B.w * (1.1 + eb * 1.1), f = (e) => Math.max(0, 1 - e / 3.2);
-        const aa = A.k ** 0.6 * Math.max(0, 1 - ea / 9) ** 1.4, ab = B.k ** 0.6 * Math.max(0, 1 - eb / 9) ** 1.4;
+        const g = (e) => Math.min(1, 0.25 + e * 3.5) * Math.max(0, 1 - e / 9) ** 1.4, aa = A.k ** 0.6 * g(ea), ab = B.k ** 0.6 * g(eb);   // nasce sotto la poppa sfumando, non con un taglio dritto
         const ra = [Math.cos(A.yaw), -Math.sin(A.yaw)], rb = [Math.cos(B.yaw), -Math.sin(B.yaw)];
         const pa = (u) => [A.x - ra[0] * wa * u, A.z - ra[1] * wa * u, aa, u, f(ea)], pb = (u) => [B.x - rb[0] * wb * u, B.z - rb[1] * wb * u, ab, u, f(eb)], C = [pa(0), pb(0)];   // due strisce: bordo, centro, bordo
         for (const q of [[pa(-1), C[0], C[1], pb(-1)], [C[0], pa(1), pb(1), C[1]]]) {
