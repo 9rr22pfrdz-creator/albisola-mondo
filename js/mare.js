@@ -12,7 +12,7 @@ import { DN } from './daynight.js?v=gt57';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const CELL = 2, SNAP = 8, NEAR0 = 80, NEAR1 = 135, FINE0 = 34, FINE1 = 60;   // celle della griglia (m), passo con cui segue la camera, dove le onde vere lasciano il posto alla sola trama
 // strati di increspature: lato della piastrella (m), rotazione, velocità (m/s)
-const LAY = [[6.1, 0.35, 0.62], [27.7, -0.42, 1.35], [430, 1.1, 1.9], [1.9, 2.2, 0.3]];
+const LAY = [[6.1, 0.35, 0.62], [27.7, -0.42, 1.35], [430, 1.1, 1.9], [1.9, 2.2, 0.3], [3400, 0.5, 5]];
 
 // ---- trama delle increspature: 256 × 256, si ripete; RG pendenza, B altezza, A merletto di schiuma.
 // Somma di onde con numeri interi di cicli per lato (quindi si ripete senza giunta), per lo più nel verso del vento, poi creste appuntite.
@@ -75,7 +75,7 @@ const f3 = (v) => v.toFixed(5), W = SEAW.F.length;
 // ampiezza delle onde in un punto: piena al largo, smorzata sulla riva, quasi niente in porto e dietro i moli (uguale in calm() qui sotto)
 const AMP = 'float seaAmp(vec4 m){ return (0.05 + 0.95 * m.b) * min(1.0, 0.1 + max(m.g * 64.0 - 6.0, 0.0) * 0.022); }';
 const VERT = `
-uniform sampler2D tMap, tRip; uniform vec4 uMapA, uL2, uPh; uniform vec2 uMapO, uO2; uniform vec3 uEye; uniform float uSw;
+uniform sampler2D tMap, tRip; uniform vec4 uMapA, uL2, uL4, uPh; uniform vec2 uMapO, uO2, uO4; uniform vec3 uEye; uniform float uSw;
 varying highp vec4 vA; varying vec4 vW; varying vec3 vG;
 ${AMP}
 void main(){
@@ -86,7 +86,10 @@ void main(){
   vec4 ph = (dx * p.x + dz * p.y) * f + uPh, c = A * f * cos(ph); float h = dot(A, sin(ph));
   float s = m.g * 64.0 - 6.0;
   // chiazze di vento: grandi e morbide, bastano ai vertici (il livello della trama segue la cella: niente brulichio)
-  vec3 g = textureLod(tRip, vec2(dot(p, uL2.xy), dot(p, uL2.zw)) + uO2, log2(position.y * 1.2)).rgb; vG = vec3(g.xy - 0.5, clamp((g.z - 0.36) * 2.6 + 0.5, 0.0, 1.0));
+  vec3 g = textureLod(tRip, vec2(dot(p, uL2.xy), dot(p, uL2.zw)) + uO2, log2(position.y * 1.2)).rgb; 
+  // da lontano e dall'alto quelle si confondono: restano le grandi, a strisce lunghe centinaia di metri (altrimenti in volo il mare era una tinta unita)
+  float gb = textureLod(tRip, vec2(dot(p, uL4.xy), dot(p, uL4.zw)) + uO4, max(0.0, log2(position.y * 0.1))).b; g.z += (sqrt(gb) - 0.4) * 0.62 * smoothstep(120.0, 900.0, d);
+  vG = vec3(g.xy - 0.5, clamp((g.z - 0.36) * 2.6 + 0.5, 0.0, 1.0));
   vW = vec4(h, dot(c, dx), dot(c, dz), am);
   float y = h + (0.2 + 0.13 * uSw) * m.b * (1.0 - smoothstep(3.0, 14.0, s)) * (1.0 - smoothstep(60.0, ${NEAR1}.0, d));   // risacca: l'acqua sale e scende sulla battigia (un po' più alta, così il bordo lo fa la sfumatura e non lo spigolo del terreno)
   gl_Position = projectionMatrix * viewMatrix * vec4(p.x + modelMatrix[3].x, y, p.y + modelMatrix[3].z, 1.0);
@@ -120,7 +123,8 @@ void main(){
   float t1 = exp(-0.2 * dep - 0.75 * (1.0 - E)), t2 = t1 * t1; t2 *= t2;
   float hh = vW.x * 1.6 + (r1.b - 0.4) * 0.5 * amp * (1.0 - far);
   vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.78 + 0.42 * gust + hh) * (1.0 + far * (0.55 + (gust - 0.5) * 1.3));
-  float see = exp(-dep * 0.85 / (0.3 + v.y)), a = 1.0 - (1.0 - F) * see;
+  // il fondo si vede solo fin dove ci sono i riquadri veri (NEAR): oltre, quello del terreno lontano ha un altro colore e si vedeva la giunta
+  float see = exp(-dep * 0.85 / (0.3 + max(v.y, 0.0))) * smoothstep(NEAR, NEAR * 0.5, d), a = 1.0 - (1.0 - F) * see;
   vec3 c = (sky * F + body * ((1.0 - F) * (1.0 - see))) / max(a, 0.001);
   // sole (o luna): le faccette girate nel verso giusto; più larga lontano, dove le increspature non si distinguono più
   vec3 h = normalize(v + uSun); float c2 = max(dot(n, h), 0.0); c2 *= c2; float m2 = 0.006 + 0.022 * far, fh = 1.0 - max(dot(v, h), 0.0);
@@ -151,8 +155,9 @@ void main(){
   c = mix(c, uFoam, fo); a = max(a, fo);
   // di notte le luci della costa tremolano sull'acqua
   c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * lb) * (0.03 + F) * 3.4);
-  // foschia: verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
-  float g = clamp((d - fogNear) / (fogFar * 1.4 - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; float vs = max(-dot(v, uSun), 0.0);
+  // foschia (piena prima di dove la camera smette di disegnare, anche quando in volo la nebbia si apre; oltre il bordo ovest della mappa il mare ci si perde):
+  // verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
+  float g = clamp((d - fogNear) / (min(fogFar * 1.4, FAR) - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; g = max(g, smoothstep(0.0, -0.09, vA.z)); float vs = max(-dot(v, uSun), 0.0);
   c = mix(c, uHor * mix(uTint * uTint * uTint, vec3(1.0), g) + uGlow * (vs * vs * vs), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
   a = mix(a, 1.0, g);
   gl_FragColor = vec4(c, a);
@@ -168,7 +173,7 @@ export class Mare {
     const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 },
       uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 } };
     LAY.forEach(([L, a], i) => { U['uO' + i] = v2(); U['uL' + i] = v4(); U['uL' + i].value.set(Math.cos(a) / L, Math.sin(a) / L, -Math.sin(a) / L, Math.cos(a) / L); });
-    this.mat = new THREE.ShaderMaterial({ defines: { Q: this.q }, uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, toneMapped: false });
+    this.mat = new THREE.ShaderMaterial({ defines: { Q: this.q, NEAR: ['310.0', '390.0', '500.0'][this.q], FAR: (o.far * 0.94).toFixed(1) }, uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, toneMapped: false });
     this.mesh = new THREE.Mesh(seaGrid(o.far * 1.05, this.q ? 32 : 24), this.mat); this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1; scene.add(this.mesh);   // la prima delle cose trasparenti: vetri, fumo e scie si disegnano sopra
   }

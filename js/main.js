@@ -135,13 +135,12 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.Sha
   vertexShader: 'varying vec3 vd; void main(){ vd = normalize(position); vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position = p.xyww; }',
   fragmentShader: `uniform vec3 sunDir, moonDir, top, hor; uniform float sunGlow, moonGlow, stars; varying vec3 vd;
     float h31(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
-    void main(){ vec3 d = normalize(vd); float h = max(d.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.55));
-      float s = max(dot(d, sunDir), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.18) * sunGlow;
+    void main(){ vec3 d = normalize(vd); float h = max(d.y, 0.0); vec3 c = mix(hor, top, pow(h * h / (h + 0.02), 0.55));   // l'orizzonte sfuma nella foschia di sotto senza riga
+      float s = max(dot(d, sunDir), 0.0); c += vec3(1.0,0.85,0.6) * (pow(s, 600.0) * 4.0 + pow(s, 12.0) * 0.18) * sunGlow * clamp(1.0 + d.y * 16.0, 0.0, 1.0);   // sotto l'orizzonte resta solo foschia, col chiarore del tramonto come sul mare: in volo la tela del mare finisce lì (gt59)
       c += vec3(1.0, 0.42, 0.12) * pow(s, 3.0) * (1.0 - h) * (1.0 - h) * 0.45 * sunGlow * (1.0 - smoothstep(0.0, 0.4, sunDir.y));
       float m = max(dot(d, moonDir), 0.0); c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.99962, 0.9998, m) * 1.5 + pow(m, 40.0) * 0.05) * moonGlow;
       if (stars > 0.0 && d.y > 0.0) { vec3 p = d * 240.0, ip = floor(p); float r = h31(ip); vec3 f = fract(p) - 0.5;
         c += vec3(0.9, 0.95, 1.0) * step(0.9965, r) * smoothstep(0.4, 0.05, length(f)) * stars * smoothstep(0.0, 0.22, d.y) * (0.35 + 0.65 * fract(r * 71.3)); }
-      if (d.y < 0.0) c = mix(hor, hor * vec3(0.35, 0.5, 0.6), clamp(-d.y*6.0-0.75,0.0,1.0));   // appena sotto l'orizzonte resta foschia: dall'alto il mare finisce lì
       gl_FragColor = vec4(c, 1.0);
 #include <colorspace_fragment>
 }`,

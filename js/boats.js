@@ -333,7 +333,8 @@ export class Wakes {
         }
       }
     }
-    this.g.setDrawRange(0, n * 6); this.g.attributes.position.needsUpdate = true; this.g.attributes.a.needsUpdate = true;
+    this.mesh.visible = n > 0; if (!n) return; this.g.setDrawRange(0, n * 6);
+    for (const a of [this.g.attributes.position, this.g.attributes.a]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 18); a.needsUpdate = true; }   // alla scheda solo i tratti che ci sono: senza scie niente
   }
 }
 
