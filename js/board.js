@@ -64,7 +64,7 @@ export class Board {
       if (t.kind === 'own' && this.NOW().fallen) this.NOW().fallen = 0;
       if (t.kind === 'left' && t.o.fallen) { t.o.fallen = 0; this.placeLeft(t.o); }
     } else {
-      const S = seatOf(veh), noDoor = !S.door || v.P.bus;
+      const S = seatOf(veh), noDoor = !S.door;
       this.k = noDoor ? 'bus' : 'car';
       const c = t.kind === 'traffic' ? t.c : null;
       if (c) { this.traffic.freeze(c); c.stall = true; c.hold = true; }   // l'auto si ferma (chi guida inchioda)
@@ -90,7 +90,7 @@ export class Board {
     this.s = Math.sign(hl[0]);
     if (v.two) this.k = 'outBike';
     else {
-      const S = seatOf(veh); this.k = !S.door || v.P.bus ? 'outBus' : 'out';
+      const S = seatOf(veh); this.k = !S.door ? 'outBus' : 'out';
       if (this.k === 'out') {   // fuori dalla portiera e un passo indietro: tutto libero?
         const okP = (lx, lz) => { const W = this.toW(F, lx, 0, lz, _a), [px, pz] = this.hero.pushOut(W.x, W.z); return Math.hypot(px - W.x, pz - W.z) < 0.2; };
         if (!okP(this.s * (S.W + 0.25), S.zb + 0.5 * (S.zf - S.zb)) || !okP(this.s * (S.W + 0.72), S.zb - 0.05)) return false;
@@ -169,7 +169,7 @@ export class Board {
       this.go = k === 'steal' ? [s * (S.W + 0.36), zH + 0.03] : [s * (S.W + 0.4), zH - 0.02];
       let t0;
       if (k === 'car') {
-        key(0, this.go[0], this.go[1], face, 0); key(0.55, this.go[0], this.go[1], face); key(0.95, s * (S.W + 0.66), zH - 0.2, face + s * 0.3);
+        key(0, this.go[0], this.go[1], face, 0); key(0.46, this.go[0], this.go[1], face); key(0.7, s * (S.W + 0.6), zH - 0.36, face + s * 0.2); key(0.95, s * (S.W + 0.68), zH - 0.24, face + s * 0.3);   // si tira indietro mentre la portiera gli passa davanti
         t0 = 0.95;   // da qui si entra
         this.tl = { reach: 0.12, grip: 0.45, pull: [0.5, 0.95], swing: [0.95, 1.2], let: 0.98 };
       } else {

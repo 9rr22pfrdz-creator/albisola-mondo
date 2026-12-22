@@ -332,9 +332,9 @@ function carModelGeo(P, hi, wheels = true) {
     if (hi) {
       decal(rect(-P.L / 2 + P.ra + 0.5, P.y0 + 0.07, P.L / 2 - P.fa - 0.5, P.y0 + (P.clad ? 0.2 : 0.13)), 6, 1, S, '#16171a', 0.006);   // sottoporta
       const d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;
-      const doors = P.bus ? [F - P.dB - 0.15, F - P.dB - 1.0, 0.2, -0.7] : P.van || P.bed ? [d1, bz] : [d1, bz, Math.min(d3, bz - 0.9)];
+      const doors = P.bus ? [d1, bz, 0.2, -0.7] : P.van || P.bed ? [d1, bz] : [d1, bz, Math.min(d3, bz - 0.9)];
       for (const z of doors) decal(rect(z - 0.005, P.y0 + 0.12, z + 0.005, P.hb - 0.01), 1, 6, S, '#050506', 0.005);   // portiere
-      if (!P.bus) decal(rect(bz + 0.18, P.hb - 0.09, bz + 0.31, P.hb - 0.065), 1, 1, S, '#c9ced4', 0.008);   // maniglie
+      decal(rect(bz + 0.18, P.hb - 0.09, bz + 0.31, P.hb - 0.065), 1, 1, S, '#c9ced4', 0.008);   // maniglie
       if (!P.van && !P.bed) decal(rect(bz - 0.75, P.hb - 0.085, bz - 0.62, P.hb - 0.06), 1, 1, S, '#c9ced4', 0.008);
       if (P.clad) for (const za of [AXF, AXR]) decal((u, v) => { const a = Math.PI * (0.05 + 0.9 * v); const r = RA + 0.02 + 0.05 * u; return [za + Math.cos(a) * r, WR + Math.sin(a) * r]; }, 1, 8, S, '#1b1c1f', 0.006);
       addGeo(new THREE.SphereGeometry(0.07, 8, 6).scale(1.3, 0.8, 0.6).translate(sx * (W * 0.92 + 0.05), Math.max(cowl(P), P.hb) + 0.07, F - P.dA - 0.16), '#ffffff', 1);   // specchietto in tinta
