@@ -136,7 +136,7 @@ export class BikeRacks {
       if (!M) { const part = vehHi(b.veh)[0]; M = new THREE.InstancedMesh(part.geo, part.mat, CAP); M.castShadow = true; M.receiveShadow = true; M.count = 0; M.frustumCulled = false; this.scene.add(M); this.mesh.set(b.veh, M); }
       const i = n.get(b.veh) || 0; if (i >= CAP) continue; n.set(b.veh, i + 1);
       _e.set(0, b.yaw, b.lean); _q.setFromEuler(_e); M.setMatrixAt(i, _m.compose(_p.set(b.x, b.y + 0.01, b.z), _q, _s.set(1, 1, 1)));
-      _c.setHex(b.col).convertSRGBToLinear(); M.setColorAt(i, _c);
+      _c.setHex(b.col); M.setColorAt(i, _c);
       if (b.rack && !racks.has(b.rack) && nr < 16) { racks.add(b.rack); const r = b.rack; _e.set(0, r.yaw, 0); _q.setFromEuler(_e); this.rack.setMatrixAt(nr++, _m.compose(_p.set(r.x, r.y, r.z), _q, _s.set(1, 1, r.len))); }
     }
     for (const [v, M] of this.mesh) { M.count = n.get(v) || 0; M.visible = M.count > 0; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; }

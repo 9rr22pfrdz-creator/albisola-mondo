@@ -307,8 +307,9 @@ export class Rescue {
     if (!m.bodies.length) { this.abort(m, 'nobody'); return; }
     // fermo da un pezzo (un ingorgo, un'auto messa di traverso): se il corpo è a poche decine di metri si accosta lì e si va a piedi;
     // altrimenti, appena nessuno lo vede, lo si porta oltre l'intoppo lungo il suo percorso
-    m.still = c.v < 0.3 ? (m.still || 0) + dt : 0;
-    if (m.still > 8 && !c.turn && !c.park && Math.hypot(c.x - m.x, c.z - m.z) < 40) { c.park = true; c.call = false; c.beacon = true; c.v = 0; }
+    // (fermo: non ha fatto un metro e mezzo, anche se ogni tanto prova a muoversi; in mezzo a un incrocio aspetta un po' di più)
+    if (!m.stl || Math.hypot(c.x - m.stl[0], c.z - m.stl[1]) > 1.5) { m.stl = [c.x, c.z]; m.still = 0; } else m.still += dt;
+    if (m.still > (c.turn ? 14 : 8) && !c.park && Math.hypot(c.x - m.x, c.z - m.z) < 40) { c.park = true; c.call = false; c.beacon = true; c.v = 0; }
     else if (m.still > 10 && (m.hopT = (m.hopT || 0) - dt) <= 0 && !this.see(C, c.x, c.z)) { m.hopT = 2; if (this.traffic.hop(c, 14)) m.still = 0; }   // se non si può, si riprova fra un po'
     if (c.park) { m.T += 3 * Math.hypot(c.x - m.x, c.z - m.z); m.st = 'scene'; m.tt = 0; m.ph = 'park'; m.pt = 0; this.st.arrived++; this.events.push({ t: 'arrive', x: c.x, z: c.z }); }
   }

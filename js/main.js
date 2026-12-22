@@ -622,7 +622,7 @@ function boardVehicle(t) {
   }
   else if (t.kind === 'parked') { const c = t.c; world.takeParked(c); M = vehModel(c._v, c[3]); scene.add(M.group); x = c[0]; y = c._y; z = c[1]; yaw = c[2]; G.st.stolen++; }
   else { const c = t.c, D0 = traffic.adopt(c); M = vehModel(c.k, c.col, D0); if (!D0) scene.add(M.group); x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; if (!t.anim) audio.thud(2.5);
-    if (!D0 && c.dmg && c.dmg.dents.length) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
+    if (!D0 && c.dmg) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
   NOW = M; car.setSpec(specOf(M.veh)); car.place(x, z, yaw); if (!isSea(M.veh)) car.y = y;   // in mare la quota la decide il galleggiamento
   if (t.kind === 'left' && t.o.home) { t.o.home = false; G.st.planes = (G.st.planes || 0) + 1; }   // l'idrovolante preso dal suo posto
 }
@@ -2445,19 +2445,25 @@ function updateBurning(dt) {
   FX3.fireLight(hero.x, hero.y, hero.z, 0.7);
   help.tip('brucia', 'Stai bruciando: allontanati dalle fiamme e aspetta che si spengano (in acqua si spengono subito).', 6);
 }
-// la mazza contro un veicolo davanti: un'ammaccatura e un po' di salute
+// la mazza contro un veicolo davanti: ad altezza spalle, se lì c'è un vetro va in pezzi (il parabrezza prima si incrina); se no
+// un'ammaccatura e un po' di salute
+function batHit(b, px, pz, fx, fz) {
+  let glass = false;
+  for (const h of [1.35, 1.18, 1.02]) { const L = ARM.ray(b, hero.x, hero.y + h, hero.z, fx, 0, fz, 1.9), q = L && L.find((e) => !e.back); if (q && q.glass) { shotPane({ b, pane: q.pane }, fx, fz); glass = true; break; } }
+  vehicleShot(b, px, pz, fx, fz, 8, glass ? 5 : 45); audio.smash(glass ? 7 : 4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4);
+}
 function batVehicle() {
   const fx = Math.sin(hero.a), fz = Math.cos(hero.a), px = hero.x + fx * 1.2, pz = hero.z + fz * 1.2;
   for (const b of shotBoxes()) {
     if (Math.abs(b.y - hero.y) > 1.6) continue;
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = px - b.x, dz = pz - b.z;
     if (Math.abs(dx * s + dz * c) > b.L / 2 + 0.35 || Math.abs(dx * c - dz * s) > b.W / 2 + 0.35) continue;
-    vehicleShot(b, px, pz, fx, fz, 8, 45); audio.smash(4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4); return;
+    batHit(b, px, pz, fx, fz); return;
   }
   for (const c of world.nearColliders(px, pz, 2)) {   // un'auto in sosta: la si smuove e diventa un veicolo lasciato
     if (!c.c || !c.b || !c.b.car || c.b.dead || Math.hypot(c.c[0] - px, c.c[1] - pz) > c.c[2] + 0.35) continue;
     const o = looseParked(c.b); if (!o) continue;
-    vehicleShot({ kind: 'left', ref: o }, px, pz, fx, fz, 8, 45); audio.smash(4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4); return;
+    batHit({ kind: 'left', ref: o, x: o.x, z: o.z, y: o.y, yaw: o.yaw }, px, pz, fx, fz); return;
   }
 }
 // riquadro dell'arma (sotto la salute) e icona sul pulsante; mirino in prima persona

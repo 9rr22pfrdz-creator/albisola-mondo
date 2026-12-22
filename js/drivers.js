@@ -58,9 +58,9 @@ export function slumpPose(veh, side = 1) {
   const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04); foot(T, -1, -0.12, hip - 0.16, fz); foot(T, 1, 0.14, hip - 0.16, fz - 0.06);
   hand(T, -1, -0.24, hip + 0.02, 0.2); hand(T, 1, 0.24, hip + 0.02, 0.24); T.r = 6; return T;
 }
-const NOPE = {}, UNI = { shirt: '#22345c', sleeve: '#22345c', fore: '#22345c', pants: '#6b7078', thigh: '#6b7078', shin: '#6b7078', capC: '#1b2540', brimC: '#111624' }, FIRE = { shirt: '#5a4a2a', sleeve: '#5a4a2a', fore: '#5a4a2a', pants: '#2b2c30', thigh: '#2b2c30', shin: '#2b2c30' };
+const NOPE = {}, UNI = { shirt: '#22345c', sleeve: '#22345c', fore: '#22345c', pants: '#6b7078', thigh: '#6b7078', shin: '#6b7078', capC: '#1b2540', brimC: '#111624' }, FIRE = { shirt: '#5a4a2a', sleeve: '#5a4a2a', fore: '#5a4a2a', pants: '#2b2c30', thigh: '#2b2c30', shin: '#2b2c30' }, BUS = { shirt: '#a9c4de', sleeve: '#a9c4de', fore: '#a9c4de', pants: '#25304a', thigh: '#25304a', shin: '#25304a' };
 // chi guida cosa: divise sui mezzi di servizio, chi lavora sui furgoni
-const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], mulo: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], mulattiera_l: ['worker', null] };
+const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], corriera: ['worker', BUS], mulo: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], mulattiera_l: ['worker', null] };
 
 export class Drivers {
   // o: { crowd, traffic, world, OCC, cam: () => posizione della camera, empty: (c) => nell'auto non c'è nessuno (soccorritori scesi) }

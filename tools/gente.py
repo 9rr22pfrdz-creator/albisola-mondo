@@ -62,6 +62,21 @@ def norms(D):
 def push(D, d): E = Piece(); E.__dict__.update(D.__dict__); E.V = D.V + norms(D) * (np.asarray(d)[:, None] if np.ndim(d) else d); return E
 def cc(D): return islands(D.F, len(D.V))
 def fy(D): return np.array([D.V[f].mean(0) for f in D.F])
+def vw(D): return D.WW if hasattr(D, 'WW') else (BW[D.R] * np.abs(D.W)[:, :, None]).sum(1)
+def slice_(name, D, g):   # taglio vero lungo la curva g = 0 (si tiene g > 0): i punti nuovi stanno sulla stoffa; deciso sul corpo di riferimento, uguale per tutti
+    if name not in SEL:
+        G = np.array([g(v) for v in D.V]); ne, nu, F, U, S_ = {}, [], [], [], []; nV, nT = len(D.V), len(D.uv)
+        for i, f in enumerate(D.F):
+            ff, uu = [], []
+            for k in range(len(f)):
+                a, b = f[k], f[(k + 1) % len(f)]; ua, ub = D.U[i][k], D.U[i][(k + 1) % len(f)]
+                if G[a] > 0: ff.append(a); uu.append(ua)
+                if (G[a] > 0) != (G[b] > 0):
+                    e_ = (min(a, b), max(a, b)); t = G[e_[0]] / (G[e_[0]] - G[e_[1]]); ff.append(nV + ne.setdefault(e_, (len(ne), t))[0]); ta = t if a < b else 1 - t; uu.append(nT + len(nu)); nu.append((ua, ub, ta))
+            if len(ff) > 2: F.append(ff); U.append(uu); S_.append(D.S[i])
+        SEL[name] = (np.array([(*e_, t) for e_, (_, t) in ne.items()]).reshape(-1, 3), np.array(nu).reshape(-1, 3), F, U, S_)
+    E_, N_, F, U, S_ = SEL[name]; mix = lambda A_, M: np.concatenate([A_, A_[M[:, 0].astype(int)] * (1 - M[:, 2:]) + A_[M[:, 1].astype(int)] * M[:, 2:]])
+    R = Piece(); R.__dict__.update(D.__dict__); R.WW = mix(vw(D), E_); R.V = mix(np.asarray(D.V), E_); R.uv = mix(np.asarray(D.uv), N_); R.F, R.U, R.S = F, U, S_; return R
 sm = lambda a, b, x: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
 def body(sex, hgt, tg):
     global P, HEAD, RB, bones, thumbdir, TIP
@@ -142,29 +157,26 @@ def body(sex, hgt, tg):
     # ---- gilet, grembiule (dalla vita alle ginocchia, con la pettorina)
     ca = Q['camicia']; cw = fw(ca, armw) if S + 'gilet' not in SEL else None
     # gilet: la camicia senza maniche (scalfo pulito come la canotta) e con lo scollo a V: i vertici oltre i tagli ci si appoggiano
-    def vee(y): return .012 + .5 * max(0, y - (neck - .27))
-    def inn(v): x, y, z = ca.V[v]; return not (z > 0 and abs(x) < vee(y)) and not (y > pit - .01 and abs(x) > arm(y) + .012)
-    gi = K(S + 'gilet', ca, lambda: [i for i in range(len(ca.F)) if cw[i] < .75 and (fce(ca, i)[1] > pit or cw[i] < .3) and fce(ca, i)[1] < neck - .035 + .25 * max(0, abs(fce(ca, i)[0]) - .06) and any(inn(v) for v in ca.F[i])], 11); gi.V = gi.V.copy()
-    for v in {v for f in gi.F for v in f}:
-        x, y, z = gi.V[v]
-        if y > pit - .01 and abs(x) > arm(y) + .012: gi.V[v][0] = math.copysign(arm(y) + .012, x)
-        elif z > 0 and abs(x) < vee(y): gi.V[v][0] = math.copysign(vee(y), x)
-    gi.V[:, 1] -= .012 * np.clip((hipy + .06 - gi.V[:, 1]) / .06, 0, 1); Q['gilet'] = push(gi, .013)
+    def vee(y): return .012 + .27 * max(0, y - (neck - .27))
+    gi = K(S + 'gilet_', ca, lambda: [i for i in range(len(ca.F)) if cw[i] < .75 and (fce(ca, i)[1] > pit or cw[i] < .3) and fce(ca, i)[1] < neck - .035 + .25 * max(0, abs(fce(ca, i)[0]) - .06)], 11)
+    gi = slice_(S + 'gilet1', gi, lambda v: abs(v[0]) - vee(v[1]) if v[2] > 0 else 1); gi = slice_(S + 'gilet2', gi, lambda v: arm(v[1]) - .02 - abs(v[0]) if v[1] > pit - .01 else 1)
+    c_ = (gi.V[:, 2] > 0) & (np.abs(gi.V[:, 0]) < .02) & (gi.V[:, 1] < neck - .26); gi = push(gi, .013); gi.V[c_, 0] = 0   # l'abbottonatura chiusa
+    gh = gi.V[[v for f in gi.F for v in f]][:, 1].min(); k_ = np.clip((gh + .12 - gi.V[:, 1]) / .1, 0, 1); r_ = gi.V[:, [0, 2]] - [0, cz_]; gi.V[:, [0, 2]] += r_ / np.maximum(np.linalg.norm(r_, axis=1, keepdims=True), 1e-6) * k_[:, None] * .016; gi.V[:, 1] -= .022 * k_; Q['gilet'] = gi   # in fondo scende e si allarga sopra la camicia
     g2 = fit('outfit_female_elegantsuit01', P); g2 = push(K(S + 'gonna_', g2, lambda: [i for c in cc(g2) if fy(g2)[c][:, 1].min() < hipy - .22 for i in c]), .03 if sex == 'm' else .02); n2 = norms(g2) if S + 'grem' not in SEL else None
-    # grembiule: un telo steso davanti sulla gonna; pettorina: un rettangolo pulito steso sul petto, con due bretelle fino al collo; i pesi sono quelli della camicia sotto
+    # grembiule: un telo steso davanti sulla gonna, sopra la camicia che esce e sopra i pantaloni; pettorina: un rettangolo pulito steso sul petto, con due bretelle fino al collo; i pesi sono quelli della camicia sotto
     def telo(src, k_):
         D = Piece(); D.V = np.array(V); D.F = F; D.uv = np.array([[.3, .8], [.35, .8], [.35, .85], [.3, .85]]); D.U = [[0, 1, 2, 3]] * len(F); D.S = [11] * len(F)
         if S + k_ not in SEL: SEL[S + k_] = [int(np.argmin(((src.V - v) ** 2).sum(1))) for v in D.V]
         D.R = src.R[SEL[S + k_]]; D.W = src.W[SEL[S + k_]]; return D
-    cb = BVHTree.FromPolygons([tuple(v) for v in g2.V], g2.F); V = []; F = []; yg = g2.V[[v for f in g2.F for v in f]]; yg0, yg1 = yg[:, 1].min(), yg[:, 1].max()
-    def strip(xs, ys, off=.016):
+    cb = BVHTree.FromPolygons([tuple(v) for D in (g2, ca, p) for v in D.V], [[v + o for v in f] for D, o in ((g2, 0), (ca, len(g2.V)), (p, len(g2.V) + len(ca.V))) for f in D.F]); V = []; F = []; yg = g2.V[[v for f in g2.F for v in f]]; yg0, yg1 = yg[:, 1].min(), yg[:, 1].max()
+    def strip(xs, ys, off=.016, fl=0):   # fl: quanto si scosta in basso
         k = len(V); m = len(xs(0))
         for y in ys:
             for x in xs(y):
-                h = [cb.ray_cast(Vector((x + e, y, .6)), Vector((0, 0, -1)))[0] for e in (-.02, 0, .02)]; V.append((x, y, max([q[2] for q in h if q is not None and q[2] > .02] or [.05 - off]) + off))
+                h = [cb.ray_cast(Vector((x + e, y, .6)), Vector((0, 0, -1)))[0] for e in (-.02, 0, .02)]; V.append((x, y, max([q[2] for q in h if q is not None and q[2] > .02] or [.05 - off]) + off + fl * max(0, ys[0] < ys[-1] and (ys[-1] - y) / (ys[-1] - ys[0]))))
         for r_ in range(len(ys) - 1):
             for c in range(m - 1): F.append([k + r_ * m + c, k + r_ * m + c + 1, k + (r_ + 1) * m + c + 1, k + (r_ + 1) * m + c])
-    strip(lambda y: [(.14 + .035 * min(1, (yg1 - y) / .1)) * e for e in (-1, -.7, -.35, 0, .35, .7, 1)], list(np.linspace(max(yg0 + .015, hipy - .4), yg1 - .008, 6)), .004); ap = telo(g2, 'gremI')
+    strip(lambda y: [(.14 + .035 * min(1, (yg1 - y) / .1)) * e for e in (-1, -.7, -.35, 0, .35, .7, 1)], list(np.linspace(max(yg0 + .015, hipy - .4), yg1 - .008, 6)), .009, .045); ap = telo(g2, 'gremI'); hx_ = ap.V[:, 0]; t_ = .97 * sm(hipy + .05, hipy - .12, ap.V[:, 1]); l_ = sm(-.1, .1, hx_); ap.WW = np.zeros((len(ap.V), len(BONES))); ap.WW[:, BI['thighL']] = t_ * l_; ap.WW[:, BI['thighR']] = t_ * (1 - l_); ap.WW[:, BI['hips']] = 1 - t_   # segue le due cosce insieme: l'orlo resta diritto
     cb = BVHTree.FromPolygons([tuple(v) for v in ca.V], ca.F); V = []; F = []; yb, yt = min(yg1 - .03, hipy - .01), neck - .14
     strip(lambda y: [(.135 - .035 * (y - yb) / (yt - yb)) * e for e in (-1, -.5, 0, .5, 1)], list(np.linspace(yb, yt, 7)))
     for sd_ in (-1, 1): strip(lambda y, e=sd_: [e * (.088 - .02 * (y - yt) / .14) - .011, e * (.088 - .02 * (y - yt) / .14) + .011], list(np.linspace(yt - .01, neck - .015, 4)), .011)
@@ -237,7 +249,6 @@ for L in HAIR.values():
     for nm, *_ in L: TRIS[nm] = (340, 96, 28, nm)
 TOPS = ('maglietta', 'canotta', 'felpa', 'camicia', 'giacca', 'elegante', 'vestito', 'tutamaglia', 'salopette', 'jeans', 'pantaloni', 'bermuda', 'gonna', 'gonnalunga', 'shorts', 'ginnastica', 'scarpe')   # capi che coprono la pelle: un bit ciascuno
 def tri(D): return [(f[0], f[k], f[k + 1], i, k) for i, f in enumerate(D.F) for k in range(1, len(f) - 1)]
-def vw(D): return D.WW if hasattr(D, 'WW') else (BW[D.R] * np.abs(D.W)[:, :, None]).sum(1)
 
 rng = np.random.default_rng(3); _d = rng.normal(size=(28, 3)); _d /= np.linalg.norm(_d, axis=1, keepdims=True)
 OUTP = {}; INFO = {}; UVS = {}
@@ -297,6 +308,7 @@ for sex in 'mf':
                 for i, u, v, w, d in ref:
                     a, b, c = T[i][:3]; fn = np.cross(V[b] - V[a], V[c] - V[a]); fn /= max(np.linalg.norm(fn), 1e-12); pp.append(V[a] * u + V[b] * v + V[c] * w + fn * d); x = nn[a] * u + nn[b] * v + nn[c] * w; no.append(x / max(np.linalg.norm(x), 1e-9))
                 PB.append(np.array(pp)); NB.append(np.array(no))
+                if nm in PITS: NB[-1] = pits(PB[-1], NB[-1], WW[:, [BI[b_ + s_] for b_ in ('uarm', 'fore', 'hand') for s_ in 'RL']].sum(1), FACEREF[sex][1])
             occ = ao(PB[1], NB[1], selfb); kd = KDTree(len(D.F)); [kd.insert(D.V[f].mean(0), i) for i, f in enumerate(D.F)]; kd.balance(); slot = [D.S[kd.find(pos[t].mean(0))[1]] for t in tr]
             if nm in ('ginnastica', 'scarpe'): slot = [6 if pos[t][:, 1].max() < .032 else 5 for t in tr]   # suola: solo i triangoli tutti in basso (niente denti sulla punta)
             hid = hidt = None

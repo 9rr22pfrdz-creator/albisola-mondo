@@ -9,9 +9,6 @@ const at = (g, x, y, z) => g.translate(x, y, z);
 const cyl = (r0, r1, h, x, y, z, n = 8) => at(new THREE.CylinderGeometry(r0, r1, h, n), x, y + h / 2, z);
 const bx = (w, h, d, x, y, z) => at(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z);
 
-// merge() di js/models.js converte i colori in lineare due volte (THREE.Color lo fa già da sé): i toni medi escono quasi neri.
-// Qui si parte da un colore schiarito quanto basta perché in scena torni quello scritto.
-const hx = (h) => '#' + [1, 3, 5].map((i) => Math.round(255 * Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 1 / 2.2)).toString(16).padStart(2, '0')).join('');
 export function fontiProps(G, merge) {
   const L = [
     [[cyl(.11, .13, .75, 0, 0, 0), '#b3261e'], [cyl(.05, .13, .12, 0, .75, 0), '#b3261e'], [bx(.38, .1, .1, 0, .48, 0), '#d8d4c8']],                                             // idrante a colonna
@@ -33,7 +30,7 @@ export function fontiProps(G, merge) {
     [[cyl(.04, .04, 2.6, 0, 0, 0, 6), '#55585c'], [bx(.45, .6, .04, 0, 2.0, 0), '#e8b020'], [bx(.36, .5, .05, 0, 1.2, 0), '#e9ebec']],                                                // palina della fermata
   ];
   L[14] = [[cyl(.9, 1.1, .8, 0, 0, 0, 10), '#a7a297'], [cyl(.42, .55, 4.6, 0, .8, 0, 10), '#1f7a45'], [cyl(.62, .62, .1, 0, 5.4, 0, 10), '#1f7a45'], [cyl(.25, .25, .6, 0, 5.5, 0, 8), '#7dffb0'], [cyl(.05, .34, .3, 0, 6.1, 0, 8), '#1f7a45']];   // fanale verde
-  L.forEach((l, i) => { G[TIPO0 + i] = [{ geo: merge(l.map(([g, c]) => [g, hx(c)])), colored: false }]; });
+  L.forEach((l, i) => { G[TIPO0 + i] = [{ geo: merge(l), colored: false }]; });
 }
 // abbattibili: [modo, raggio urto, rallentamento, metà altezza, lunghezza]; edicole, lapidi, croci e fanali invece fermano l'auto
 export function fontiUrti(B) {

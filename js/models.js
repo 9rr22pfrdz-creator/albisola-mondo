@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { fontiProps } from './fonti.js?v=gt55';
 import { cabinMesh, HERO_P } from './cabin.js?v=gt55';
 
-const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]
 export function merge(list) {
   const P = [], N = [], C = [];
@@ -22,9 +22,10 @@ const blob = (r, x, y, z, sx = 1, sy = 1, sz = 1, det = 1) => { const g = new TH
 const cyl = (r0, r1, h, x, y, z, seg = 6) => T(new THREE.CylinderGeometry(r0, r1, h, seg), x, y + h / 2, z);
 const bx = (w, h, d, x, y, z) => T(new THREE.BoxGeometry(w, h, d), x, y, z);
 
+const merge_ = merge;
 export function treeGeos() {
   const trunk = '#6b5440', dark = '#4c3a2b';
-  const G = {};
+  const G = {}, merge = (l) => merge_(l.map(([g, c]) => [g, '#' + lin(c).multiplyScalar(0.62).getHexString()]));   // chiome un po' più scure del colore scritto: sotto il sole pieno restano verdi, non limone
   // 0 latifoglia (platano, tiglio, quercia)
   G[0] = [{ geo: merge([[cyl(0.18, 0.26, 3.2, 0, 0, 0), trunk], [blob(2.3, 0, 4.6, 0, 1, 0.85, 1), '#5f8a3c'], [blob(1.7, 1.1, 5.4, 0.4, 1, 0.9, 1), '#6b9442'], [blob(1.6, -1.0, 5.0, -0.6), '#557f36']]), colored: true }];
   // 1 pino domestico (chioma a ombrello)
