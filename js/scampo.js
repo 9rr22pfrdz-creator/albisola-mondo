@@ -55,9 +55,13 @@ export function scampo(car, A, P, v, bank, x, y, fm, avanza, floor, edge) {
   const k = best.mar < 0 ? 1 : sst(giu ? 0.9 : 2.2, giu ? 0.25 : 0.7, best.mar); if (k < 0.02 && bx === null) return null;
   return { x: bx, su: Math.min(best.su * 1.12 + 0.02, Math.atan(C.gm)), k, gira: bx !== null, gas: !pos && best.mar < 1.2 };
 }
-// l'elicottero: quanto in fretta può andare avanti perché, salendo, passi sopra a quello che ha davanti; e la quota che gli serve
+// l'elicottero: quanto in fretta può andare avanti perché, salendo, passi sopra a quello che ha davanti (sapendo quanto frena), e la quota
+// che gli serve. Si guarda lontano quanto basta a fermarsi, lungo la curva che sta facendo; a salire si comincia per tempo, non prima
 export function scampoEli(car, A, P, vx, vz, vh) {
-  const ux = vx / vh, uz = vz / vh; let vmax = 1e3, su = -99; const y = car.y + Math.min(0, A.V[1]) * 0.5;
-  for (let s = 10; s < Math.max(45, vh * 6); s += 14) { const x = car.x + ux * s, z = car.z + uz * s, g = Math.max(0, car.w.groundAt(x, z)), c = cima(car.w, x, z), top = Math.max(g + 9, c + 4), n = top - y; if (n <= 0) continue; vmax = Math.min(vmax, Math.max(7, (s - 6) / (n / (P.su * 0.8) + 0.8))); if (s < Math.max(45, vh * 4)) su = Math.max(su, n); }
+  const FR = 3; let vmax = 1e3, su = -99, a = Math.atan2(vx, vz), x = car.x, z = car.z, w = clamp(A.W[2], -0.5, 0.5); const y = car.y + Math.min(0, A.V[1]) * 0.8, fine = Math.max(45, vh * 5, vh * vh / (2 * FR) * 1.25 + vh);
+  for (let s = 0, d = 10; s < fine; d = 14) {
+    s += d; x += Math.sin(a) * d; z += Math.cos(a) * d; a += w * d / Math.max(12, vh); w *= 0.93; const g = Math.max(0, car.w.groundAt(x, z)), c = cima(car.w, x, z), n = Math.max(g + 9, c + 4) - y; if (n <= 0) continue;
+    const l = Math.max(0, s - 6), t = n / (P.su * 0.8) + 0.8, tf = Math.sqrt(2 * l / FR); vmax = Math.min(vmax, Math.max(5, tf < t ? tf * FR : l / t + FR * t * 0.35)); if (s < Math.max(45, vh * (t + 3))) su = Math.max(su, n);
+  }
   return { vmax, su };
 }

@@ -340,12 +340,17 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   // spinta orizzontale che serve: verso la velocità chiesta, più la virata (la forza centripeta) e la resistenza dell'aria
   const am = G * Math.tan(P.ti), air = G * Math.tan(P.ti * 0.62) * (vf / P.vmax) * Math.abs(vf / P.vmax);
   if (A.sc && A.sc.vmax && fwd > A.sc.vmax) fwd = A.sc.vmax;   // e se non farebbe in tempo a salire, rallenta
-  let af = clamp((fwd - vf) * P.ac, -am * 0.9, am * 0.8), al = clamp((lat - vl) * P.ac * 1.3, -am * 0.8, am * 0.8) + clamp(A.W[2] * vf, -am * 1.5, am * 1.5);
+  const urge = A.sc && A.sc.vmax ? clamp((vf - A.sc.vmax) / 8, 0, 1) : 0;   // e con decisione
+  let af = clamp((fwd - vf) * P.ac, -am * mix(0.9, 1.4, urge), am * 0.8), al = clamp((lat - vl) * P.ac * 1.3, -am * 0.8, am * 0.8) + clamp(A.W[2] * vf, -am * 1.5, am * 1.5);
   // salire e scendere
   const lift = pw > 0.5 ? 1 : pw > 0 ? 0.45 : 0; let vT = thr * P.su - brk * P.giu; if (car.y > P.cei - 60) vT = Math.min(vT, clamp((P.cei - car.y) * 0.1, -3, P.su));
   if (!lift) vT = -6.5 - (h < 12 ? 0 : 1.5); else if (lift < 1) vT = Math.min(vT, 1.2) - 1.6;   // motore andato: autorotazione; motore zoppo: scende piano
   const gm = -(h * (free ? 1.1 : 0.7) + (lift ? 0.55 : 1.8)); if (vT < gm) vT = gm;   // vicino a terra il cuscino d'aria rallenta la discesa
-  if (!free && !A.solo && vh > 9) { if (!A.sc || !(A.t - (A.scT ?? -9) < 0.1)) { A.scT = A.t; A.sc = scampoEli(car, A, P, V[0], V[2], vh); } const n = A.sc.su; if (n > 0 && lift === 1) vT = Math.max(vT, Math.min(P.su, n * 0.9)); } else A.sc = null;   // passa sopra a quello che ha davanti (js/scampo.js)
+  if (edge && !A.solo && lift === 1 && h < 40) vT = Math.max(vT, 1.5);   // al bordo del mondo gira da sé: intanto non scende
+  if (!free && !A.solo && vh > (edge ? 3 : 9)) { if (!A.sc || !(A.t - (A.scT ?? -9) < 0.1)) { A.scT = A.t; A.sc = scampoEli(car, A, P, V[0], V[2], vh); } const n = A.sc.su; if (n > 0 && lift === 1) vT = Math.max(vT, Math.min(P.su * mix(1, 1.4, urge), n * 0.9)); } else A.sc = null;   // passa sopra a quello che ha davanti (js/scampo.js)
+  // sui pendii ripidi le pale toccherebbero il monte: nel modo facile resta sospeso quel tanto sopra il punto più alto sotto il disco (e
+  // sotto quello dove sarà fra un secondo e mezzo), invece di rovesciarsi. Sul piano non cambia niente: ci si posa
+  if (!free && !A.solo && lift === 1 && h < 25 && !A.roof) { let t = -99; const q = P.ro + 1.5, k = 1.5; for (const [a, b] of [[q, 0], [-q, 0], [0, q], [0, -q], [V[0] * k, V[2] * k], [V[0] * k * 2, V[2] * k * 2]]) t = Math.max(t, w.surfaceAt(car.x + a, car.z + b, car.y + 1)); if (t > floor + 2.2) vT = Math.max(vT, clamp((t - P.hr + 5 - car.y) * 1.1, -5, P.su)); }
   if (A.solo) vT = Math.min(vT, -3.5);
   const az = clamp((vT - V[1]) * 1.7, -6, 6);
   // assetto: il disco si inclina dove deve spingere
