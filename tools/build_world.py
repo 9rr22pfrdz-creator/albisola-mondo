@@ -3522,6 +3522,7 @@ m_ = in_river([(t[0], t[1]) for t in TREES]); TREES = [t for t, k in zip(TREES, 
 m_ = in_river([(c[0], c[1]) for c in CARS]); CARS = [c for c, k in zip(CARS, m_) if not k]
 m_ = in_river([(q[0], q[1]) for q in PROPS]); PROPS = [q for q, k in zip(PROPS, m_) if not k]
 log('tolti dall acqua: alberi', n0r[0] - len(TREES), 'auto', n0r[1] - len(CARS), 'arredo', n0r[2] - len(PROPS))
+TREES = autostrada.senza_piante(TREES, TREE_R)   # niente chiome che spuntano dalle barriere nuove
 if POR_B:   # sotto i portici si cammina: niente alberi, auto in sosta, arredo o ombrelloni
     _pu = unary_union([b['P'].buffer(0.5) for b in POR_B]); shapely.prepare(_pu)
     def in_por(xy):

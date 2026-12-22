@@ -186,6 +186,15 @@ def sgombra(muri, n0):
         out += [(w[0], w[1], list(q.coords), *w[3:]) for q in (getattr(g, 'geoms', None) or [g]) if q.geom_type == 'LineString' and q.length > 1.5]
     return out + muri[n0:]
 
+def senza_piante(piante, raggio):
+    """alberi e cespugli che spunterebbero dalle barriere e dai muri nuovi: via; dietro restano. piante = (x, z, tipo, scala)"""
+    if not E.nuove: return piante
+    T = STRtree(E.nuove); out = []
+    for t in piante:
+        p = Point(t[0], t[1]); r = t[3] * raggio.get(t[2], 2.6); r = r + 0.3 if r < 2.0 else 1.6
+        if not len(T.query(p, predicate='dwithin', distance=r)): out.append(t)
+    return out
+
 def _passi(L, passo=2.0):
     n = max(1, round(L / passo)); return [L * k / n for k in range(n + 1)]
 

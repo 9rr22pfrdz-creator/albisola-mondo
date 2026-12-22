@@ -4,7 +4,7 @@
 // solo la forma. Tutto finisce nella geometria a colori dei muri del riquadro: nessuna draw call e nessun materiale in più.
 const STILI = 'gGnNpcsvtxkbwujramod';   // lo stesso ordine sta in tools/autostrada.py
 const ZINC = [0.50, 0.52, 0.54], ZINCt = [0.66, 0.68, 0.70], PALO = [0.34, 0.36, 0.38], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
-const VERDE = [0.085, 0.19, 0.085], VERDEc = [0.125, 0.25, 0.12], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.52, 0.47, 0.36], SABBIAc = [0.62, 0.57, 0.46], SABBIAp = [0.36, 0.33, 0.26], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
+const VERDE = [0.085, 0.19, 0.085], VERDEc = [0.125, 0.25, 0.12], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.42, 0.33, 0.16], SABBIAc = [0.52, 0.42, 0.22], SABBIAp = [0.40, 0.32, 0.20], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
 const TUBO = [0.17, 0.12, 0.09], BRUNO = [0.22, 0.15, 0.10], VETRO = [0.20, 0.29, 0.27], VETROb = [0.20, 0.15, 0.11], PIETRA = [0.34, 0.31, 0.27], RETE = [0.10, 0.16, 0.13], FOGLIE = [0.055, 0.13, 0.04];
 const tinta = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
 const caso = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
