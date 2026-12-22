@@ -3,18 +3,19 @@
 //   'id': { senza: 'tutto' | 'tetto' | metri | undefined, stile: { c, g, s, u, fh, … }, corpi(b), fai(b, S) }
 // senza = che cosa NON disegnare del palazzo generico (gli ingombri restano sempre quelli della pianta); un numero tiene le
 // pareti generiche solo fino a quell'altezza da terra (piano terreno con vetrine e porte), niente tetto.
-// stile = valori del palazzo cambiati prima di disegnarlo (colori, famiglia di finestre, altezza dei piani).
+// stile = valori del palazzo cambiati prima di disegnarlo (colori, famiglia di finestre, altezza dei piani), o una funzione stile(b).
 // corpi = pareti con finestre su un'altra pianta: [{ r: [[x, z], …], y0, y1, fh, u, c, g, s, nb, seed, lati: [indici dei lati] }],
 // disegnate dallo shader delle facciate insieme alle altre (di sera le finestre si accendono come ovunque).
 // fai disegna i pezzi in più nella mesh dei muri del riquadro (colori lineari nei vertici): nessuna chiamata di disegno e
 // nessuno shader in più. S = { quad(a, b, c, d, col), tri(a, b, c, col), prism, post, ground(x, z), lin(0xrrggbb), coll, t, d,
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
-import { PORTO, LONTANI } from './luoghi_porto.js?v=gt55';
+import { PORTO, LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt55';
 import { CENTRO } from './luoghi_centro.js?v=gt55';
 import { PAESI } from './luoghi_paesi.js?v=gt55';
 
+export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI };
-export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (l.stile) Object.assign(b, l.stile); return l.senza; };
+export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
 export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
 // modello lontano (data/far.json, [pianta, y0, y1, colore, tetto, i, j]): i volumi dei luoghi simbolo al posto della scatola unica.
 // Voce: { p: [x, z] dentro la pianta, c, rc, y1, corpi: [[pianta, y0, y1, colore, tetto], …] }; quel che manca resta com'è
@@ -36,7 +37,8 @@ export function lontani(L) {
 
 export function buildLuoghi(t, d, S) {
   let qui = null; for (const b of d.b) { const l = TUTTI[b.id]; if (l && l.fai) (qui || (qui = [])).push([l, b]); }
-  if (!qui) return;
+  const ogg = OGGETTI.filter((o) => o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200);   // oggetti senza palazzo (gru): nel riquadro del loro punto
+  if (!qui && !ogg.length) return;
   const { quad } = S;
   S.t = t; S.d = d; S.coll = t.coll;
   S.lato = (b, q) => {
@@ -52,5 +54,6 @@ export function buildLuoghi(t, d, S) {
     quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), k(.95)); quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), k(.95));
     quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), col); quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), k(.7));
   };
-  for (const [l, b] of qui) try { l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
+  for (const o of ogg) o.fai(S);
+  for (const [l, b] of qui || []) try { l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
 }
