@@ -198,8 +198,9 @@ function civico(b, S) {
   F.box(-.3, L + .3, .3, 1.45, Y(4.5), Y(4.95), M, { s: 1 }); F.balau(.3, L - .3, 1.3, Y(4.95), .95, M, .5);
   for (let i = 0; i <= n; i++) F.box(sc(i) - w / 2, sc(i) + w / 2, .3, .95, Y(.5), Y(12.3), M);
   F.box(-.35, L + .35, .3, 1.1, Y(12.3), top - .5, M, { s: 1 }); for (let i = 0; i < n; i++) F.pan(sc(i + .06), sc(i + .94), Y(12.7), top - 1, 1.13, M2); F.box(-.7, L + .7, -3.9, 1.5, top - .5, top + .1, M, { s: 1 });
-  // risvolti arretrati ai lati, sempre in marmo
-  for (const q of [1, 5]) { const K = lato(S, b, q); if (K.L < 4) continue; K.box(0, K.L, 0, .18, g - .5, top + .02, MU); const m = Math.round(K.L / 3); for (let i = 0; i < m; i++) for (const [a, d] of [[1.1, 3.6], [5.6, 8.4], [9.3, 11.4]]) K.vano(K.L * (i + .5) / m, 1.35, Y(a), Y(d), .18, V, M2, 0, .15, .07); K.corn(0, K.L, .15, .4, top - .5, top + .05, M); }
+  // risvolti arretrati ai lati, in marmo dal primo piano in su: il piano terra resta quello dei dati, con le sue porte
+  const p1 = b.y0 + (b.fh || 3) + .5;   // sopra le insegne
+  for (const q of [1, 5]) { const K = lato(S, b, q); if (K.L < 4) continue; K.box(0, K.L, 0, .18, p1, top + .02, MU); const m = Math.round(K.L / 3); for (let i = 0; i < m; i++) for (const [a, d] of [[5.6, 8.4], [9.3, 11.4]]) K.vano(K.L * (i + .5) / m, 1.35, Y(a), Y(d), .18, V, M2, 0, .15, .07); K.corn(0, K.L, .15, .4, top - .5, top + .05, M); }
 }
 
 // ------------------------------------------------------------------ via Pia: Palazzo Della Rovere e portali d'ardesia
@@ -228,6 +229,7 @@ function rovere(b, S) {
 // portali dei palazzi di via Pia, ai numeri civici veri: il lato di palazzo più vicino al punto
 const PORTALI = [[-2432.6, 3177.1], [-2439.1, 3176.6], [-2409.8, 3195.4], [-2404.7, 3203.8], [-2398.5, 3204.8], [-2398.3, 3209.1], [-2392.6, 3209.7], [-2392.6, 3213.9], [-2380, 3220.2], [-2368.5, 3252.4], [-2352.9, 3255.3], [-2329.6, 3314.2], [-2352.2, 3270.1], [-2325.3, 3322], [-2321.4, 3329.3], [-2347.6, 3283.9], [-2315.3, 3338.7], [-2309.6, 3355.2], [-2330, 3322.4]];
 function portaleQui(S, x, z) {
+  const fatti = S.t.portali || (S.t.portali = {}); if (fatti[x + z * 1e4]) return; fatti[x + z * 1e4] = 1;
   let m = 1.2, t = null; const g = S.ground(x, z);
   for (const b of S.d.b) { if (b.pz || b.y0 > g + 1.5) continue; const r = b.r, n = r.length; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, dx = r[j] - r[i], dz = r[j + 1] - r[i + 1], L = Math.hypot(dx, dz); if (L < 2.6) continue; const s = Math.max(1.3, Math.min(L - 1.3, ((x - r[i]) * dx + (z - r[i + 1]) * dz) / L)), d = Math.hypot(r[i] + dx * s / L - x, r[i + 1] + dz * s / L - z); if (d < m) { m = d; t = [b, i / 2, s]; } } }
   if (t) { const F = lato(S, t[0], t[1]), p = F.P(t[2], .6, 0); portale(F, S, t[2], S.ground(p[0], p[2]) + .02, 1.5, 2.7 + (Math.round(x * 3 + z) % 3 + 3) % 3 * .2); }
@@ -342,22 +344,35 @@ function liberty(F, S, b, o) {
   const { lin } = S, C = lin(o.c || 0xe6dcc6), C2 = scuro(C, .82), L = F.L, nb = Math.max(1, Math.round(L / 3.3)), pa = L / nb, y0 = b.y0, Y1 = b.y1, f = b.fh, ge = b.pz ? b.pz[1] : y0, pi = Math.round((Y1 - ge) / f), k0 = Math.ceil((y0 - ge) / f + .2), y = (k) => ge + k * f;
   const m = o.m || 4; for (let i = 0; i <= nb; i += m) { const s = Math.max(.3, Math.min(L - .3, i * pa)); F.box(s - .3, s + .3, 0, .2, y0 + .1, Y1 - .4, C); F.box(s - .42, s + .42, 0, .34, Y1 - 1.7, Y1 - .5, C2, { s: 1 }); }
   F.box(0, L, 0, .22, y0 + .05, y0 + .4, C, { s: 1 });
-  for (const [k, da, a] of o.bal || []) if (k >= k0 && k < pi) for (let i = 0; i + m <= nb + .01; i += m) { const s0 = (i + da) * pa + .15, s1 = (i + a) * pa - .15, yy = y(k) - .02; F.box(s0, s1, 0, 1.0, yy - .22, yy, C, { s: 1 }); for (let s = s0 + .3; s < s1; s += pa) F.box(s - .1, s + .1, 0, .7, yy - .75, yy - .22, C2, { s: 1 }); F.balau(s0, s1, .9, yy, 1.0, C, .3); for (const s of [s0 + .06, s1 - .06]) F.box(s - .08, s + .08, 0, .98, yy, yy + 1.0, C); }
+  for (const [k, da, a] of o.bal || []) if (k >= k0 && k < pi) for (let i = 0; i + m <= nb + .01; i += m) { const s0 = (i + da) * pa + .15, s1 = (i + a) * pa - .15, yy = y(k) - .02; F.box(s0, s1, 0, 1.0, yy - .22, yy, C, { s: 1 }); for (let s = s0 + .3; s < s1; s += pa) F.box(s - .1, s + .1, 0, .7, yy - .75, yy - .22, C2, { s: 1 }); F.balau(s0, s1, .9, yy, 1.0, C, .5); for (const s of [s0 + .06, s1 - .06]) F.box(s - .08, s + .08, 0, .98, yy, yy + 1.0, C); }
   if (o.fregio) fregio(F, S, Y1 - .42, 1.25, nb, .16); const yc = o.fregio ? Y1 + .83 : Y1 + .1; F.corn(0, L, -.6, 1.0, yc, yc + .62, C); for (let i = 0; i < nb * 2; i++) { const s = pa * (i + .5) / 2; F.box(s - .09, s + .09, .1, .75, yc - .32, yc, C2, { s: 1 }); }
 }
 
-// torretta d'angolo sulla darsena: bovindi sopra il portico, altana a colonnine e cupolino verde
+// palazzo d'angolo sulla darsena: intonaco ocra, bugnato chiaro agli spigoli, balconate, mensole sotto la gronda; sullo spigolo
+// tre bovindi uno sull'altro, altana ad archetti all'altezza dell'ultimo piano e cupolino verde
 function torrettaLiberty(b, S) {
   if (S.t.torrettaLiberty) return; S.t.torrettaLiberty = 1;
-  const { lin } = S, C = lin(0xe6dcc4), C2 = lin(0xcdbf9f), V = lin(0x222a30), VE = lin(0x6f9a72), x = -2253.5, z = 3108.7, Y1 = b.y1, R = 3.1, N = 8, y0 = Y1 - 16, r = R * Math.cos(Math.PI / N);
-  tornio(S, x, z, [[.6, y0 - 1.6], [R - .4, y0 - .3], [R, y0]], N, C2); tornio(S, x, z, [[R, y0], [R, Y1 + .4], [R + .55, Y1 + .5], [R + .55, Y1 + 1], [R - .5, Y1 + 1.02], [R - .5, Y1 + 5.6], [R + .3, Y1 + 5.8], [R + .3, Y1 + 6.3], [R - .3, Y1 + 6.35]], N, C, scuro(C, .95));
-  tornio(S, x, z, [[R - .3, Y1 + 6.3], [R - .45, Y1 + 7.5], [R * .62, Y1 + 8.8], [R * .3, Y1 + 9.5], [.18, Y1 + 9.8], [.12, Y1 + 11.2], [0, Y1 + 12]], N * 2, VE, scuro(VE, .92));
+  const { lin } = S, C = lin(0xe2cf9f), C2 = lin(0xc4ae80), B = lin(0xcdbb98), V = lin(0x2a3036), RO = lin(0x7c4436), VE = lin(0x7fc4ae), FE = lin(0x2b2724), x = -2252, z = 3108.4, Y1 = b.y1, R = 2.35, N = 8, f = b.fh, ya = Y1 - 4.4, y0 = ya - 3 * f, r = R * Math.cos(Math.PI / N);
+  tornio(S, x, z, [[.35, y0 - 2.4], [.8, y0 - 1.5], [R - .35, y0 - .5], [R, y0]], N, C2);
+  tornio(S, x, z, [[R, y0], [R, ya - .5], [R + .35, ya - .35], [R + .35, ya], [R - .5, ya + .02]], N, C, scuro(C, .95)); tornio(S, x, z, [[R - .5, ya], [R - .5, Y1 + .1]], N, lin(0x4a4338)); tornio(S, x, z, [[R - .5, Y1 + .1], [R + .1, Y1 + .1], [R + .1, Y1 + .6], [R + .4, Y1 + .75], [R + .4, Y1 + 1], [R - .1, Y1 + 1.05]], N, C, scuro(C, .95));
+  tornio(S, x, z, [[R, Y1 + 1], [R - .1, Y1 + 2], [R * .72, Y1 + 3.1], [R * .36, Y1 + 3.75], [.16, Y1 + 4], [.1, Y1 + 5], [0, Y1 + 5.6]], N * 2, VE, scuro(VE, .92));
   for (let i = 0; i < N; i++) {
     const a = (i + 1) / N * 2 * Math.PI, d = [Math.cos(a), Math.sin(a)], w = R * Math.sin(Math.PI / N), F = asse(S, [x + d[0] * r - d[1] * w, z + d[1] * r + d[0] * w], [x + d[0] * r + d[1] * w, z + d[1] * r - d[0] * w], [x + d[0] * 9, z + d[1] * 9]), L = F.L;
-    for (let k = 0; k < 4; k++) { const y = y0 + .4 + k * 4; F.vano(L / 2, 1.2, y + .9, y + 3, .02, V, C2, k < 3 ? 0 : 'a', .14, .08); F.box(L / 2 - .04, L / 2 + .04, 0, .06, y + .9, y + 3, C); F.box(-.05, L + .05, 0, .2, y - .3, y, C2, { s: 1 }); }
-    const G = asse(S, F.P(.2, -.46, 0).filter((_, k) => k !== 1), F.P(L - .2, -.46, 0).filter((_, k) => k !== 1), F.P(L / 2, 5, 0).filter((_, k) => k !== 1)); G.arco(G.L / 2, 1.05, Y1 + 1.6, Y1 + 5, .03, V, .14, C2, .1, 6); F.balau(0, L, .3, Y1 + 1, .85, C, .3);
+    for (let k = 0; k < 3; k++) { const y = y0 + k * f; F.vano(L / 2, 1.25, y + .95, y + 2.75, .02, V, RO, 0, .1, .07); F.box(L / 2 - .045, L / 2 + .045, 0, .07, y + .95, y + 2.75, RO); F.pan(L / 2 - .62, L / 2 + .62, y + 2.1, y + 2.18, .075, RO); F.pan(.2, L - .2, y + .25, y + .75, .03, C2); F.box(-.05, L + .05, 0, .14, y - .12, y + .1, C2, { s: 1 }); }
+    // altana: archetto aperto fra due colonnine
+    const o = [], n = 6, h0 = ya + 1, h1 = Y1 + .1, ra = L / 2 - .14; for (let k = 0; k <= n; k++) { const q = Math.PI * (1 - k / n); o.push([L / 2 + Math.cos(q) * ra, h1 - 1.2 + Math.sin(q) * ra]); }
+    for (let k = 0; k < n; k++) S.quad(F.P(o[k][0], 0, o[k][1]), F.P(o[k + 1][0], 0, o[k + 1][1]), F.P(o[k + 1][0], 0, h1), F.P(o[k][0], 0, h1), C); for (const [s0, s1] of [[0, .14], [L - .14, L]]) F.pan(s0, s1, h1 - 1.2, h1, 0, C);
+    F.box(-.1, .1, -.1, .1, ya, h1 - 1.2, C2); F.pan(0, L, ya, ya + .25, 0, C); F.pan(0, L, ya + .72, ya + .9, 0, C); for (let k = 0; k < 5; k++) F.pan(L * (k + .5) / 5 - .07, L * (k + .5) / 5 + .07, ya + .25, ya + .72, 0, C); S.tri(F.P(0, 0, h1 - .02), F.P(L, 0, h1 - .02), [x, h1 - .02, z], C2);
+  }
+  // facciate libere del palazzo
+  for (const o of S.d.b) if (o.id.startsWith('229062_14221') && !o.pz) for (let q = 0; q < o.r.length / 2; q++) {
+    const F = lato(S, o, q), L = F.L, y = o.y0, T = o.y1; if (L < 5 || F.n[0] < -.75 || !libero(S, o, q)) continue; const nb = Math.max(1, Math.round(L / 3.3)), w = L / nb;
+    for (const e of [0, L]) for (let k = 0; y + f + k * .8 < T - .8; k++) { const l = k % 2 ? .5 : .75; F.pan(e ? L - l : 0, e ? L : l, y + f + k * .8 + .04, y + f + k * .8 + .76, .05, B); }
+    F.box(0, L, 0, .16, y + f * 1 - .15, y + f + .12, B, { s: 1 }); F.box(0, L, 0, .75, T - .3, T + .05, B, { s: 1 }); for (let k = 0; k < nb * 2; k++) { const s = w * (k + .5) / 2; F.box(s - .1, s + .1, 0, .6, T - .75, T - .3, C2, { s: 1 }); }
+    if (nb > 2) for (const k of [3, 5]) { const c0 = w * Math.floor((nb - 2) / 2) + .3, c1 = c0 + 2 * w - .6, yy = y + k * f; if (yy + 2 > T) continue; F.box(c0, c1, 0, .95, yy - .16, yy, B, { s: 1 }); F.box(c0, c1, .9, .94, yy + .92, yy + .97, FE, { d: 1 }); const m = Math.round((c1 - c0) / .22); for (let j = 0; j <= m; j++) { const s = c0 + (c1 - c0) * j / m; F.pan(s - .012, s + .012, yy, yy + .95, .92, FE); } }
   }
 }
+const ocra = { c: 0xdcb988, g: 0xd9c9a4, s: 0x5a2f25, u: 0, rc: 0x8f8c84 };
 
 // ------------------------------------------------------------------ piazza Mameli: monumento ai Caduti (sagoma generica con la campana)
 function mameli(S, x, z) {
@@ -372,7 +387,8 @@ function mameli(S, x, z) {
   S.coll.push({ r, bb: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], y0: g - 1, y1: Y(3), yr: Y(3) });
 }
 // oggetti senza palazzo: il riquadro che contiene il punto li disegna
-export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, fai: mameli }, ...PORTALI.map(([x, z]) => ({ x, z, fai: portaleQui }))];
+// (i portali si provano anche dai riquadri vicini: il palazzo sta nell'elenco di uno solo)
+export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, libero: 6.3, fai: mameli }, ...PORTALI.flatMap(([x, z]) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].map(([a, c]) => ({ x: x + a, z: z + c, fai: (S) => portaleQui(S, x, z) })))];
 
 const chiesa = (extra) => ({ senza: 'tetto', fai(b, S) { tetto(b, S, 0x9a958b); if (extra) extra(b, S); } });
 const portici = (q, o) => ({ fai(b, S) { liberty(lato(S, b, q), S, b, o); } });
@@ -383,15 +399,17 @@ export const CENTRO = {
   '229062_12323': chiesa(),   // Cappella Sistina
   '229062_14281': { fai: teatro }, '229062_14281_p0': { senza: 'tutto' }, '229062_14281_p1': { senza: 'tutto' },
   '229062_14031': { fai: civico },
-  '229062_14186': { fai: rovere }, '229062_14186_q0': { fai: rovere }, '229062_14186_k0': { fai: rovere },
+  // sul fronte (lato 7) niente vetrina dei dati: dalle lesene ne sporgeva la tenda
+  '229062_14186': { stile: (b) => { b.c = 0xc6baa6; b.g = 0xd9d2c2; if (b.ed) b.ed[7] = [0, 0, 0]; }, fai: rovere }, '229062_14186_q0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_k0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere },
   '229062_12351': { senza: 'tetto', fai: brandale }, '229062_12351_q0': { senza: 'tetto', fai: brandale }, '229062_12351_k0': { senza: 'tetto', fai: brandale },
   'osm1390233148': torreAntica(0xa0694a, 1), 'osm766143508': torreAntica(0x85796a, 0),   // torri dei Corsi e dei Riario
   '229062_12352': { fai: anziani },
-  '229062_14221': { fai: torrettaLiberty }, '229062_14221_q0': { fai: torrettaLiberty }, '229062_14221_k0': { fai: torrettaLiberty },
+  '229062_14221': { stile: ocra, fai: torrettaLiberty }, '229062_14221_q0': { stile: ocra, fai: torrettaLiberty }, '229062_14221_k0': { stile: ocra, fai: torrettaLiberty }, '229062_14221_k1': { stile: ocra },
+  '229062_14220': { stile: { c: 0xdedbc2, g: 0xe6cf9c, s: 0x2f5a45, rc: 0x98958c } },   // il vicino: crema chiaro con persiane verdi
   '229062_12053': { fai: stazione },
   '229062_12296': { fai: giustizia }, '229062_12295': { senza: 'tutto', fai: giustiziaBasso },
   // via Paleocapa: il palazzo dei pavoni (sei moduli) e i dirimpettai
-  '229062_14158_k0': portici(1, { m: 4, c: 0xe9e2cf, fregio: 1, bal: [[3, 0, 4], [4, 1, 3], [5, 0, 4], [6, 1, 3]] }),
+  '229062_14158_k0': portici(1, { m: 4, c: 0xe9e2cf, fregio: 1, bal: [[3, 0, 4], [5, 1, 3]] }),
   '229062_14169_k0': portici(1, { m: 5, c: 0xe6d6b4, bal: [[3, 1, 4], [5, 1, 4]] }),
   '229062_13218_k0': portici(0, { m: 4, c: 0xe8e2d4, bal: [[3, 0, 4], [5, 1, 3]] }),
   '229062_13231_k0': portici(0, { m: 5, c: 0xead9b8, bal: [[3, 1, 4], [6, 0, 5]] }),

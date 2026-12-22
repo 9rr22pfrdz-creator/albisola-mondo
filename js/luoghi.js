@@ -15,8 +15,15 @@ import { PAESI } from './luoghi_paesi.js?v=gt55';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI };
-// monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
+// monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto;
+// con libero: metri, attorno al punto non restano alberi né arredi messi dai dati
 const PUNTI = [...OGGETTI, ...CENTRO_PUNTI];
+export function sgombra(d) {
+  for (const o of PUNTI) {
+    if (!o.libero || o.x < d.ox - o.libero || o.x > d.ox + 200 + o.libero || o.z < d.oz - o.libero || o.z > d.oz + 200 + o.libero) continue;
+    for (const k of ['trees', 'props']) if (d[k]) d[k] = d[k].filter((q) => Math.hypot(q[0] - o.x, q[1] - o.z) > o.libero);
+  }
+}
 export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
 export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
 // modello lontano (data/far.json, [pianta, y0, y1, colore, tetto, i, j]): i volumi dei luoghi simbolo al posto della scatola unica.

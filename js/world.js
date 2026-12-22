@@ -9,7 +9,7 @@ import { PorticoBuilder } from './portici.js?v=gt55';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt55';
 import { garageRoom } from './workshop.js?v=gt55';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt55';
-import { senzaDi, corpiDi, lontani, murata, buildLuoghi } from './luoghi.js?v=gt55';
+import { senzaDi, corpiDi, lontani, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt55';
 import { buildCaselli } from './caselli.js?v=gt55';
 
 const V = 'gt55';
@@ -765,6 +765,7 @@ export class World {
   // monte); sotto i viadotti dell'autostrada resta tutto (l'auto passa sopra). Guardrail e New Jersey restano se non
   // stanno sulla carreggiata.
   clearWays(d) {
+    sgombra(d);
     const MW = [], MI = [], TU = [], TI = [], BR = [];
     const seg = (L, ax, az, bx, bz, hw, ya, yb) => { if (Math.hypot(bx - ax, bz - az) > 0.01) L.push([ax, az, bx, bz, hw, ya, yb]); };
     for (const r of d.rd || []) if (r[1] === 10) { const p = r[4]; for (let q = 0; q + 3 < p.length; q += 2) { seg(MW, p[q], p[q + 1], p[q + 2], p[q + 3], r[2] + 1.5, 0, 0); seg(MI, p[q], p[q + 1], p[q + 2], p[q + 3], r[2] - 0.5, 0, 0); } }
