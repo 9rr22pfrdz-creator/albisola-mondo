@@ -2235,7 +2235,7 @@ const nearVeh = (t) => VEHICLES[t.kind === 'own' ? NOW.veh : t.kind === 'left' ?
 function updateCmd(dt) {
   if ((cmdT += dt) < 0.1) return; dt = Math.min(cmdT, 0.3); cmdT = 0;
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
-  C.vicino = !alla && NEAR ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
+  C.vela = VOL.para.on; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
   C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
   C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
@@ -2394,7 +2394,7 @@ function updatePara(dt) {
   const gx = ST.fyaw - (ST.fy0 ?? ST.fyaw), gp = ST.fpitch - (ST.fp0 ?? ST.fpitch); ST.look = K.KeyV || K.KeyB || touch.back ? 1 : 0;
   const f = VOL.scende(dt, x, y, gx, gp); ST.fy0 = ST.fyaw; ST.fp0 = ST.fpitch;
   if (f) { hero.ride = null; ST.fy0 = ST.fp0 = undefined; } else hero.ride = APPESO;
-  jumpQ = false; ARM.idle(); hero.speed = 0; hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
+  jumpQ = fireQ = MS.q = false; ARM.idle(); hero.speed = 0; hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
 }
 // ---------------- armi (js/weapons.js): bersagli, colpi a segno, interfaccia
 const NOPEDS = [], ARMC = { hero: null, aim: false, fire: false, firePress: false, next: 0, reload: false, melee: false, can: false, first: false, free: false, cy: 0, cp: 0, cam: null, peds: null, extra: [], boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();

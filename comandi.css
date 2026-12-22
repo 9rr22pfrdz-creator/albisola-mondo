@@ -168,7 +168,7 @@ body.touch.tilt{--gasX:32vw}
 #bNos::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--cielo) calc(var(--k,1)*360deg),rgba(8,18,38,.75) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
 #bNos.on{background:var(--smalto)}#bNos.on::before{background:conic-gradient(var(--cobalto-2) calc(var(--k,1)*360deg),rgba(8,18,38,.35) 0)}
 #bNos.vuoto{background:var(--premi);color:var(--spento)}
-body.foot #azA,body.mare #hand,body.volo #hand,body.volo #bHorn,body:not(.volo) #bYawL,body:not(.volo) #bYawR{display:none}
+body.foot #azA,body.mare #hand,body.volo #hand,body.volo #bHorn,body:not(.volo) #bYawL,body:not(.volo) #bYawR,body.vela #bAtk,body.vela #bRun,body.vela #bJump,body.vela #bAim,body.vela #bArma{display:none}
 #bYawL,#bYawR{width:58px;height:58px}#bYawL .ico,#bYawR .ico{font-size:22px}#bYawL span,#bYawR span{font-size:11px}   /* timone: per girare l'elicottero da fermo e l'aereo a terra (gt59) */
 
 /* pedali: zona di tocco grande e invisibile (come prima), il pedale disegnato mostra quanto si preme */
@@ -259,7 +259,7 @@ body.touch #weap{height:20px;font-size:14px;gap:5px;pointer-events:none}body.tou
 body.touch #street{font-size:13px;max-width:124px}
 /* strumenti: sopra lo sterzo ma scostati dal bordo, dove il pollice non li copre */
 body.touch #gauge{right:auto;left:calc(144px + var(--sL));bottom:calc(83px + var(--sB));width:142px;height:76px}
-@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}}
+@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}body.touch.volo #stunt{position:relative;left:16px;width:calc(100vw - 568px)}}
 @media (max-height:350px){body.touch #info:has(#actHud:not(.hide)) #nav span{-webkit-line-clamp:1}}
 /* colonna delle informazioni fra la minimappa e i pulsanti */
 body.touch #info{left:calc(144px + var(--sL));right:calc(290px + var(--sR));top:calc(10px + var(--sT));align-items:flex-start;gap:6px;max-height:calc(100dvh - 169px - var(--sT) - var(--sB));flex-wrap:wrap;align-content:flex-start;overflow:hidden}
@@ -299,6 +299,7 @@ body.touch #rList{position:fixed;top:calc(10px + var(--sT));left:calc(144px + va
 body.touch #rList.hide{display:none}
 body.touch #rFind{height:44px;flex:none}body.touch #rItems{max-height:none}body.touch #rItems .ri{min-height:44px}body.touch #rItems button.star{width:44px;height:44px}body.touch #rVol{height:44px}
 body.stazioni #steerZone{top:auto;height:calc(76px + var(--sB))}body.tilt #rList{bottom:calc(12px + var(--sB))}body.tilt.stazioni #brakeZ{width:calc(136px + var(--sL))}
+@media (max-height:599px){body.volo.stazioni #steerZone{height:calc(160px + var(--sB))}body.touch.volo #rList{bottom:calc(168px + var(--sB))}}   /* in volo la levetta è alta: l'elenco delle stazioni le lascia il posto (gt59) */
 body.morto #touch{display:none}
 body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge{display:none}
 
