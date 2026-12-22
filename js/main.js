@@ -3099,7 +3099,7 @@ function frame(now) {
     }
     }
     dt = rdt;
-  }
+  } else audio.nosHiss(0);   // in pausa il sibilo del NOS non resta acceso
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
   const PCg = NOW.group; PCg.position.set(car.x, car.y + 0.02 + (NOW.rideY || 0), car.z);
