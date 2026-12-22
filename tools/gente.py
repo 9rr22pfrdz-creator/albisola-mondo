@@ -138,10 +138,34 @@ def body(sex, hgt, tg):
         if nm in Q: V_ = Q[nm].V = Q[nm].V.copy(); r_ = V_[:, [0, 2]] - [0, cz_]; V_[:, [0, 2]] += r_ / np.maximum(np.linalg.norm(r_, axis=1, keepdims=True), 1e-6) * (np.clip((hipy + .1 - V_[:, 1]) / .12, 0, 1) * np.clip((.24 - np.abs(V_[:, 0])) / .02, 0, 1))[:, None] * (.014 if nm != 'felpa' else .008)
     # ---- gilet, grembiule (dalla vita alle ginocchia, con la pettorina)
     ca = Q['camicia']; cw = fw(ca, armw) if S + 'gilet' not in SEL else None
-    Q['gilet'] = push(K(S + 'gilet', ca, lambda: [i for i in range(len(ca.F)) if cw[i] < .3 and not (fce(ca, i)[2] > 0 and abs(fce(ca, i)[0]) < .012 + .55 * max(0, fce(ca, i)[1] - (neck - .27)))], 11), .008)
+    # gilet: la camicia senza maniche (scalfo pulito come la canotta) e con lo scollo a V: i vertici oltre i tagli ci si appoggiano
+    def vee(y): return .012 + .5 * max(0, y - (neck - .27))
+    def inn(v): x, y, z = ca.V[v]; return not (z > 0 and abs(x) < vee(y)) and not (y > pit - .01 and abs(x) > arm(y) + .012)
+    gi = K(S + 'gilet', ca, lambda: [i for i in range(len(ca.F)) if cw[i] < .75 and (fce(ca, i)[1] > pit or cw[i] < .3) and fce(ca, i)[1] < neck - .035 + .25 * max(0, abs(fce(ca, i)[0]) - .06) and any(inn(v) for v in ca.F[i])], 11); gi.V = gi.V.copy()
+    for v in {v for f in gi.F for v in f}:
+        x, y, z = gi.V[v]
+        if y > pit - .01 and abs(x) > arm(y) + .012: gi.V[v][0] = math.copysign(arm(y) + .012, x)
+        elif z > 0 and abs(x) < vee(y): gi.V[v][0] = math.copysign(vee(y), x)
+    gi.V[:, 1] -= .012 * np.clip((hipy + .06 - gi.V[:, 1]) / .06, 0, 1); Q['gilet'] = push(gi, .013)
     g2 = fit('outfit_female_elegantsuit01', P); g2 = push(K(S + 'gonna_', g2, lambda: [i for c in cc(g2) if fy(g2)[c][:, 1].min() < hipy - .22 for i in c]), .03 if sex == 'm' else .02); n2 = norms(g2) if S + 'grem' not in SEL else None
-    ap = K(S + 'grem', g2, lambda: [i for i in range(len(g2.F)) if fce(g2, i)[2] > HEAD['hips'][2] + .03 and abs(fce(g2, i)[0]) < .2], 11)
-    t2 = push(ca, .02); bib = K(S + 'pett', t2, lambda: [i for i in range(len(t2.F)) if fce(t2, i)[2] > .03 and abs(fce(t2, i)[0]) < .115 and hipy + .02 < fce(t2, i)[1] < neck - .13], 11); Q['grembiule'] = ap; Q['pettorina'] = bib
+    # grembiule: un telo steso davanti sulla gonna; pettorina: un rettangolo pulito steso sul petto, con due bretelle fino al collo; i pesi sono quelli della camicia sotto
+    def telo(src, k_):
+        D = Piece(); D.V = np.array(V); D.F = F; D.uv = np.array([[.3, .8], [.35, .8], [.35, .85], [.3, .85]]); D.U = [[0, 1, 2, 3]] * len(F); D.S = [11] * len(F)
+        if S + k_ not in SEL: SEL[S + k_] = [int(np.argmin(((src.V - v) ** 2).sum(1))) for v in D.V]
+        D.R = src.R[SEL[S + k_]]; D.W = src.W[SEL[S + k_]]; return D
+    cb = BVHTree.FromPolygons([tuple(v) for v in g2.V], g2.F); V = []; F = []; yg = g2.V[[v for f in g2.F for v in f]]; yg0, yg1 = yg[:, 1].min(), yg[:, 1].max()
+    def strip(xs, ys, off=.016):
+        k = len(V); m = len(xs(0))
+        for y in ys:
+            for x in xs(y):
+                h = [cb.ray_cast(Vector((x + e, y, .6)), Vector((0, 0, -1)))[0] for e in (-.02, 0, .02)]; V.append((x, y, max([q[2] for q in h if q is not None and q[2] > .02] or [.05 - off]) + off))
+        for r_ in range(len(ys) - 1):
+            for c in range(m - 1): F.append([k + r_ * m + c, k + r_ * m + c + 1, k + (r_ + 1) * m + c + 1, k + (r_ + 1) * m + c])
+    strip(lambda y: [(.14 + .035 * min(1, (yg1 - y) / .1)) * e for e in (-1, -.7, -.35, 0, .35, .7, 1)], list(np.linspace(max(yg0 + .015, hipy - .4), yg1 - .008, 6)), .004); ap = telo(g2, 'gremI')
+    cb = BVHTree.FromPolygons([tuple(v) for v in ca.V], ca.F); V = []; F = []; yb, yt = min(yg1 - .03, hipy - .01), neck - .14
+    strip(lambda y: [(.135 - .035 * (y - yb) / (yt - yb)) * e for e in (-1, -.5, 0, .5, 1)], list(np.linspace(yb, yt, 7)))
+    for sd_ in (-1, 1): strip(lambda y, e=sd_: [e * (.088 - .02 * (y - yt) / .14) - .011, e * (.088 - .02 * (y - yt) / .14) + .011], list(np.linspace(yt - .01, neck - .015, 4)), .011)
+    bib = telo(ca, 'pettI'); Q['grembiule'] = ap; Q['pettorina'] = bib
     # ---- scarpe
     def shoe(f, sl): D = fit(f, P); return D, lambda: [i for x in cc(D) if len(x) != 126 for i in x]
     s5, k5 = shoe('shoes_shoes05', 5); s4, k4 = shoe('shoes_shoes04', 5); sn = K(S + 'ginnastica', s5, k5, 5); el_ = K(S + 'scarpe', s4, k4, 5)
@@ -205,7 +229,7 @@ HAIR = {'m': [('h_corti', 'hair_short04', lambda k, x: k == 0), ('h_spettinati',
 TRIS = {'volto': (440, 170, 60, 'volto'), 'mani': (150, 22, 8, 'corpo'), 'corpo': (360, 160, 96, 'corpo'), 'occhi': (24, 8, 0, 'occhi'),
         'maglietta': (420, 120, 40, 'maglia'), 'canotta': (260, 80, 30, 'maglia'), 'felpa': (430, 120, 44, 'felpa'), 'camicia': (460, 130, 44, 'camicia'), 'giacca': (520, 140, 46, 'giacca'), 'sotto': (90, 24, 0, 'liscio'), 'elegante': (560, 150, 48, 'elegante'), 'cravatta': (36, 8, 0, 'liscio'), 'collo': (60, 14, 0, 'liscio'),
         'salopette': (460, 130, 40, 'tuta'), 'tutamaglia': (300, 80, 26, 'liscio'), 'vestito': (460, 130, 44, 'vestito'), 'gonna': (170, 50, 20, 'liscio'), 'gonnalunga': (220, 64, 24, 'vestito'), 'shorts': (160, 44, 18, 'liscio'), 'jeans': (360, 100, 36, 'denim'), 'pantaloni': (340, 96, 36, 'liscio'), 'bermuda': (200, 56, 20, 'liscio'),
-        'gilet': (220, 60, 22, 'liscio'), 'grembiule': (90, 30, 10, 'liscio'), 'pettorina': (50, 14, 0, 'liscio'), 'ginnastica': (150, 32, 14, 'sneaker'), 'scarpe': (150, 32, 14, 'cuoio'), 'suola': (40, 10, 0, 'liscio'), 'ballerine': (110, 28, 12, 'liscio'), 'sandali': (90, 20, 0, 'liscio'), 'calze': (60, 16, 0, 'liscio'), 'borsa': (999, 28, 12, 'liscio'), 'bande': (999, 42, 20, 'liscio')}
+        'gilet': (220, 60, 22, 'liscio'), 'grembiule': (999, 30, 10, 'liscio'), 'pettorina': (999, 14, 0, 'liscio'), 'ginnastica': (150, 32, 14, 'sneaker'), 'scarpe': (150, 32, 14, 'cuoio'), 'suola': (40, 10, 0, 'liscio'), 'ballerine': (110, 28, 12, 'liscio'), 'sandali': (90, 20, 0, 'liscio'), 'calze': (60, 16, 0, 'liscio'), 'borsa': (999, 28, 12, 'liscio'), 'bande': (999, 42, 20, 'liscio')}
 for L in HAIR.values():
     for nm, *_ in L: TRIS[nm] = (340, 96, 28, nm)
 TOPS = ('maglietta', 'canotta', 'felpa', 'camicia', 'giacca', 'elegante', 'vestito', 'tutamaglia', 'salopette', 'jeans', 'pantaloni', 'bermuda', 'gonna', 'gonnalunga', 'shorts', 'ginnastica', 'scarpe')   # capi che coprono la pelle: un bit ciascuno

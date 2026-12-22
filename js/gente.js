@@ -12,6 +12,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sst = (a, b, x) => { x =
 const F32 = Float32Array, NB = 28, ROW = (NB + 2) * 3;   // ossa, radice (riga 28), oggetto in mano (riga 29): tre pixel ciascuna
 export const GENTE = { ready: false, D: null, mat: null };
 const waits = []; let loading = null, BI = {}, PAR = null;
+export const BONE = (k) => BI[k];
 export function genteReady(f) { if (GENTE.ready) f(); else waits.push(f); }
 
 // ---------------------------------------------------------------- dati
@@ -110,6 +111,11 @@ function fk(B, Q, hx, hy, hz) {
     if (p < 0) { WP[i][0] = hx; WP[i][1] = hy; WP[i][2] = hz; cp(WQ[i], T1); } else { const o = B.o[i], a = WP[p], b = WP[i]; qr(b, WQ[p], o[0], o[1], o[2]); b[0] += a[0]; b[1] += a[1]; b[2] += a[2]; qm(WQ[i], WQ[p], T1); }
   }
 }
+// matrice (THREE.Matrix4) dell'osso k dell'ultima persona calcolata
+export function boneTo(M, k) {
+  const q = WQ[BI[k]], p = WP[BI[k]], e = M.elements, x = q[0], y = q[1], z = q[2], w = q[3], x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, wx = w * x2, wy = w * y2, wz = w * z2;
+  e[0] = 1 - yy - zz; e[1] = xy + wz; e[2] = xz - wy; e[3] = 0; e[4] = xy - wz; e[5] = 1 - xx - zz; e[6] = yz + wx; e[7] = 0; e[8] = xz + wy; e[9] = yz - wx; e[10] = 1 - xx - yy; e[11] = 0; e[12] = p[0]; e[13] = p[1]; e[14] = p[2]; e[15] = 1;
+}
 // ---------------------------------------------------------------- mosse
 function samp(c, t, Q, H) {
   let f = (c.l ? ((t / c.d) % 1 + 1) % 1 : clamp(t / c.d, 0, 1)) * (c.n - 1), i = Math.min(c.n - 2, f | 0); f -= i; const a = i * NB * 4, b = a + NB * 4, q = c.q, g = (1 - f) / 32767, e = f / 32767;
@@ -169,7 +175,7 @@ function reach(B, Q, s, T, k) {
   const u = BI['uarm' + s], f = BI['fore' + s], h = BI['hand' + s]; qr(W3, WQ[u], 1, 0, 0); ik2(uq, sq, WP[u], T, B.L.fore, B.L.hand + PALM, W3[0], W3[1], W3[2], -1); qn(WQ[u], WQ[u], uq, k); qn(WQ[f], WQ[f], sq, k);
   for (let i = u + 1; i <= h + 3; i++) { const p = PAR[i], j = i * 4, o = B.o[i], a = WP[p], b = WP[i]; qr(b, WQ[p], o[0], o[1], o[2]); b[0] += a[0]; b[1] += a[1]; b[2] += a[2]; if (i !== f) { const e = i === h ? 1 - k : 1; T1[0] = Q[j] * e; T1[1] = Q[j + 1] * e; T1[2] = Q[j + 2] * e; T1[3] = Q[j + 3]; if (e < 1) { const l = 1 / Math.sqrt(T1[0] * T1[0] + T1[1] * T1[1] + T1[2] * T1[2] + T1[3] * T1[3]); T1[0] *= l; T1[1] *= l; T1[2] *= l; T1[3] *= l; } qm(WQ[i], WQ[p], T1); } }
 }
-const headPt = (B, x, y, z) => { const h = BI.head, c = B.skull.c; qr(Tg, WQ[h], c[0] + x, c[1] + y, c[2] + z); for (let k = 0; k < 3; k++) Tg[k] += WP[h][k]; return Tg; };
+const DK = V3(), headPt = (B, x, y, z) => { const h = BI.head, c = B.skull.c; qr(Tg, WQ[h], c[0] + x, c[1] + y, c[2] + z); for (let k = 0; k < 3; k++) Tg[k] += WP[h][k]; return Tg; };
 
 export class Anima {
   // B: corpo; s: scala della figura; f: 'f' o 'm'
@@ -184,12 +190,14 @@ export class Anima {
   step(w, dt, J, k = 1) {
     const D = GENTE.D, C = D.clips, B = this.B, Q = this.Q, H = this.H, sp = w.speed || 0, t = (this.t += dt * this.rate); dt = Math.min(dt, 0.2); let key = 'g', grip = 0, phone = 0, plant = 0, look = 1;
     const full = w.clip || w.cower || w.kneel || w.ride || (w.atk && w.atk.n === 2);
-    this.cow = w.cower && !w.rag; if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
-    else if (full) { key = 'p'; puppet(J, B, k, w.ride || w.clip ? 0.5 : 0.85, Q, H); grip = w.ride || w.held ? 1 : 0; look = 0; }
+    this.st = w; this.cow = (w.cower || w.cover) && !w.rag; if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
+    else if (w.die > 0) { key = 'die'; samp(C.death, w.die * C.death.d, Q, H); look = 0; }   // cade all'indietro da dove sta (js/heist.js)
+    else if (w.still) { key = 's'; puppet(J, B, k, 0, Q, H); look = 0; }
+    else if (full) { key = 'p'; puppet(J, B, k, w.ride || w.clip ? 0.5 : 0.85, Q, H); grip = w.held || (w.ride && !w.rest) ? 1 : 0; look = 0; if (w.sitk > 0) { samp(C.sitTalk, t, Q2, H2); mix(Q, H, Q2, H2, w.sitk, w.sitm ? MAR : MARM); } if (w.ride) { const b = Math.sin(t * 1.5) * 0.012; pre(Q, BI.sp2, qset(T1, 1, 0, 0, b)); pre(Q, BI.head, qset(T1, 1, 0, 0, -b)); } }
     else {
       const mv = clamp(sp / 0.9, 0, 1), jg = sst(1.9, 3.0, sp), sr = sst(4.6, 6.0, sp), still = 1 - mv; plant = jg < 0.5 ? 2 : 1;
       if (still > 0) {   // da fermo: chi parla gesticola o ascolta, chi aspetta guarda il telefono o sta a braccia conserte
-        const tk = w.talk ? 1 : 0; if ((this.actT -= dt) <= 0 || tk !== this.tk) { this.tk = tk; this.actT = 5 + Math.random() * 9; const r = Math.random(); this.act = tk ? (r < 0.62 ? 'talk' : r < 0.82 ? 'idle' : 'fold') : w.busy ? 'idle' : r < 0.45 ? 'idle' : r < 0.78 ? 'phone' : 'fold'; if (this.last !== this.act) { this.last = this.act; key = ''; } }
+        const tk = w.talk ? 1 : 0; if ((this.actT -= dt) <= 0 || tk !== this.tk) { this.tk = tk; this.actT = 5 + Math.random() * 9; const r = Math.random(); this.act = tk ? (r < 0.62 ? 'talk' : r < 0.82 ? 'idle' : 'fold') : w.busy ? 'idle' : w.calm ? (r < 0.7 ? 'idle' : 'fold') : r < 0.45 ? 'idle' : r < 0.78 ? 'phone' : 'fold'; if (this.last !== this.act) { this.last = this.act; key = ''; } }
         if (w.guard > 0 || w.stun > 0 || w.mode === 'fight' || w.mode === 'hands' || w.mode === 'job' || w.push) this.act = 'idle';
         samp(C[this.act] || C.idle, t, Q, H); if (this.act === 'phone' && still > 0.5) { phone = 1; grip = 0.75; look = 0; } if (this.act === 'fold') look = 0.6;
       }
@@ -203,6 +211,7 @@ export class Anima {
       if (w.atk) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = C[n], hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u; samp(c, u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75, Q2, H2); mix(Q, H, Q2, H2, Math.min(1, u * 8), still > 0.3 ? null : MU); }
       const st = (w.stoop || 0) + this.lean; if (Math.abs(st) > 0.005) { pre(Q, BI.sp1, qset(T1, 1, 0, 0, st * 0.35)); pre(Q, BI.sp2, qset(T1, 1, 0, 0, st * 0.65)); pre(Q, BI.neck, qset(T1, 1, 0, 0, -st * 0.55)); }
       const ab = B.wide + this.arm; pre(Q, BI.uarmR, qset(T1, 0, 0, 1, -ab)); pre(Q, BI.uarmL, qset(T1, 0, 0, 1, ab));
+      if (w.mR > 0 || w.mL > 0 || w.mU > 0) { puppet(J, B, k, 0.85, Q2, H2); if (w.mU > 0) mix(Q, H, Q2, H2, w.mU, MU); if (w.mR > 0) mix(Q, H, Q2, H2, w.mR, MAR); if (w.mL > 0) mix(Q, H, Q2, H2, w.mL, MAL); if (w.mU > 0.5) look = 0; grip = Math.max(grip, w.mg || 0); }   // gesti e cose in mano (js/rooms.js, js/salon.js)
       // pezzi di posa dal burattino: mani in alto, spinta della barella
       const want = w.hands || w.push ? 1 : 0; this.kU += (want - this.kU) * Math.min(1, dt * 12); if (this.kU > 0.01 && J) { puppet(J, B, k, 0.85, Q2, H2); mix(Q, H, Q2, H2, this.kU, w.push ? MARM : MU); look = 0; if (w.push) grip = 1; }
       if (w.stun > 0) { this.up += (0.5 - this.up) * Math.min(1, dt * 8); } else this.up *= Math.max(0, 1 - dt * 6); if (this.up > 0.01) { pre(Q, BI.sp1, qset(T1, 1, 0, 0, this.up * 0.5)); pre(Q, BI.sp2, qset(T1, 1, 0, 0, this.up * 0.5)); }
@@ -210,12 +219,12 @@ export class Anima {
     if (w.flinch > 0 && !w.rag) { const f = Math.min(1, w.flinch), c = C.hitC; samp(c, 0.05 + (1 - f) * 0.28, Q2, H2); mix(Q, H, Q2, H2, f, MU); }
     // occhiate intorno
     if ((this.lookT -= dt) <= 0) { this.lookT = 1.5 + Math.random() * 4; this.look = Math.random() < 0.45 ? 0 : (Math.random() - 0.5) * 1.5; }
-    this.hy += ((w.gaze !== undefined ? w.gaze : this.look) * look - this.hy) * Math.min(1, dt * 3); if (Math.abs(this.hy) > 0.01) { pre(Q, BI.neck, qset(T1, 0, 1, 0, this.hy * 0.45)); pre(Q, BI.head, qset(T1, 0, 1, 0, this.hy * 0.45)); }
+    if (w.rest || w.die) this.hy = 0; else this.hy += ((w.gaze !== undefined ? w.gaze : this.look) * look - this.hy) * Math.min(1, dt * 3); if (Math.abs(this.hy) > 0.01) { pre(Q, BI.neck, qset(T1, 0, 1, 0, this.hy * 0.45)); pre(Q, BI.head, qset(T1, 0, 1, 0, this.hy * 0.45)); }
     this.finish(key || 'x', dt, grip, phone, plant);
   }
   // dita, dissolvenza dalla posa di prima, appoggio a terra
   finish(key, dt, grip, phone, plant) {
-    const Q = this.Q, H = this.H, B = this.B, G = B.fing[grip > 0.9 ? 2 : grip > 0.5 ? 1 : 0], R = BI.fingR * 4, L = BI.fingL * 4; for (let i = 0; i < 12; i++) { Q[R + i] = G[i]; Q[L + i] = B.fing[phone ? 0 : grip > 0.9 ? 2 : 0][12 + i]; }
+    const Q = this.Q, H = this.H, B = this.B, G = B.fing[grip > 0.9 ? 2 : grip > 0.5 ? 1 : 0], R = BI.fingR * 4, L = BI.fingL * 4; const GL = B.fing[phone ? 0 : grip > 0.9 ? 2 : this.st && this.st.mg > 0.5 ? 1 : 0]; for (let i = 0; i < 12; i++) { Q[R + i] = G[i]; Q[L + i] = GL[12 + i]; }
     if (key !== this.key) { if (!this.first) { this.F.set(this.V); cp(this.FH, this.VH); this.fl = this.fade = key === 'fall' ? 0.12 : 0.28; } this.key = key; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); if (f > 0) mix(Q, H, this.F, this.FH, f * f * (3 - 2 * f)); }
     const f0 = this.first; this.first = false; this.V.set(Q); cp(this.VH, H); this.phone = phone;
@@ -223,6 +232,11 @@ export class Anima {
     const e = f0 ? 1 : Math.min(1, dt * 7), sr = B.skull.r; this.kP = (this.kP || 0) + ((phone ? 1 : 0) - (this.kP || 0)) * e; this.kC = (this.kC || 0) + ((this.cow ? 1 : 0) - (this.kC || 0)) * e;
     if (this.kP > 0.02) reach(B, Q, 'R', headPt(B, -sr[0] - 0.035, -0.045, 0.03), this.kP);   // il telefono all'orecchio
     if (this.kC > 0.02) { reach(B, Q, 'R', headPt(B, -sr[0] * 0.55, sr[1] * 0.72, -0.01), this.kC); reach(B, Q, 'L', headPt(B, sr[0] * 0.55, sr[1] * 0.8, 0.02), this.kC); }   // le mani a coprire la testa
+    const w = this.st; if (w && (w.desk || w.read) && !w.die && !this.cow && !(this.kU > 0.3)) for (let j = 0; j < 2; j++) {   // seduti: mani sul tavolo (e la tazza alla bocca), o a reggere la rivista
+      const s = j ? 'L' : 'R', x = j ? 1 : -1, z = this.s, sip = j ? w.sip || 0 : 0; let e = 1 - (j && w.sitm ? 0 : w.sitk || 0); if (w.read) { const q = WQ[BI.sp3], p = WP[BI.sp3]; qr(Tg, q, x * 0.2 + B.chest[0], 0.07 + B.chest[1], 0.36 + B.chest[2]); Tg[0] += p[0]; Tg[1] += p[1]; Tg[2] += p[2]; } else { Tg[0] = x * (j ? 0.2 : 0.17) / z; Tg[1] = (w.desk + 0.045) / z; Tg[2] = (j ? 0.44 : 0.4) / z; }
+      if (sip > 0) { DK[0] = Tg[0]; DK[1] = Tg[1]; DK[2] = Tg[2]; headPt(B, 0.035, -0.075, B.skull.r[2] + 0.075); for (let k = 0; k < 3; k++) Tg[k] = DK[k] + (Tg[k] - DK[k]) * sip; }
+      reach(B, Q, s, Tg, e);
+    }
     if (plant) {   // piedi a terra: chi cammina ha sempre un piede giù, chi corre non va mai sotto
       const low = Math.min(WP[BI.footR][1] - B.ankY, WP[BI.footL][1] - B.ankY, WP[BI.toeR][1] - B.toeY, WP[BI.toeL][1] - B.toeY), d = plant === 2 ? low : Math.min(0, low); if (d !== 0) for (let i = 0; i < NB; i++) WP[i][1] -= d;
     }
@@ -321,6 +335,7 @@ function buildInto(W, L, l) {
       W.pos[b] = x; W.pos[b + 1] = y; W.pos[b + 2] = z; const c = j * 4, q = i * 4; W.nor[c] = nor[a]; W.nor[c + 1] = nor[a + 1]; W.nor[c + 2] = nor[a + 2]; W.uv[j * 2] = p.uv[i * 2] + du; W.uv[j * 2 + 1] = p.uv[i * 2 + 1] + dv;
       for (let e = 0; e < 4; e++) { W.si[c + e] = p.sk[q + e]; W.sw[c + e] = p.sw[q + e]; }
       const t = p.slot[i], ao = p.ao[i] / 255; let C, f;
+      if (L.dummy && (t === 9 || t === 0)) { W.uv[j * 2] = (H.liscio[0] + 0.05) * 65535; W.uv[j * 2 + 1] = (H.liscio[1] + 0.05) * 65535; f = (0.6 + 0.4 * ao) / s2l(232); for (let e = 0; e < 3; e++) W.col[c + e] = enc(sk[e] * f); W.col[c + 3] = W.s; continue; }
       if (t === 9) { C = sf; f = 0.55 + 0.45 * ao; const m = p.scalp ? p.scalp[i] / 255 * (L.bald ? 0.12 : 0.9) : 0; for (let e = 0; e < 3; e++) W.col[c + e] = enc((C[e] * (1 - m) + hc[e] * gh * 0.5 * m) * f); W.col[c + 3] = W.s; continue; }
       if (t === 0) { if (ti && LEG.has(p.sk[q])) { C = ti; f = 1.7 * (0.4 + 0.6 * ao); } else { C = st; f = 0.55 + 0.45 * ao; } }
       else if (t === 8) { C = WHITE; f = 1; } else if (t === 7) { C = hc; f = (0.32 + 0.68 * ao) * g; } else { C = lin(L.c[t] || L.c[1] || '#888888'); f = (0.34 + 0.66 * ao) * g; }
@@ -333,7 +348,7 @@ function buildInto(W, L, l) {
     for (let i = 0; i < n; i++) { const j = o + i, b = j * 3, c = j * 4, C = lin(col[G.k ? G.k[i] : 0] || col[0]), f = g * (G.sh ? G.sh[i] : 1); W.pos[b] = G.pos[i * 3] + ox; W.pos[b + 1] = G.pos[i * 3 + 1] + oy; W.pos[b + 2] = G.pos[i * 3 + 2] + oz; for (let e = 0; e < 3; e++) { W.nor[c + e] = G.nor[i * 3 + e] * 127; W.col[c + e] = enc(C[e] * f); } W.col[c + 3] = W.s; W.uv[j * 2] = (lz[0] + 0.02 + 0.08 * (i % 7) / 7) * 65535; W.uv[j * 2 + 1] = (lz[1] + 0.02 + 0.08 * (i % 5) / 5) * 65535; W.si[c] = bone; W.si[c + 1] = W.si[c + 2] = W.si[c + 3] = 0; W.sw[c] = 255; W.sw[c + 1] = W.sw[c + 2] = W.sw[c + 3] = 0; }
     for (let e = 0; e < G.idx.length; e++) W.idx[W.i++] = G.idx[e] + o; W.v += n;
   };
-  emit('volto'); emit('mani'); emit('corpo'); if (!L.helm || l < 1) emit('occhi'); for (const k of list) emit(k); if (L.hair && !L.helm) emit(L.hair);
+  emit('volto'); emit('mani'); emit('corpo'); if (!L.dummy && (!L.helm || l < 1)) emit('occhi'); for (const k of list) emit(k); if (L.hair && !L.helm) emit(L.hair);
   const hb = BI.head, G = (k, f) => { const y = `${k}|${l}|${L.s}${L.b}`; let g = prims.get(y); if (!g) prims.set(y, (g = f())); return g; };
   if (L.helm) prim(G('casco', () => casco(sc, l)), [L.helm, L.visor || '#101215'], hb, ...hd);
   if (L.cap) prim(G('cap', () => berretto(sc, l)), [L.cap], hb, ...hd);
@@ -423,4 +438,5 @@ export function lookOutfit(L0, P, X) {
   wear(L, [bare ? 'maglietta' : 'felpa'], { 1: P.shirt }); wear(L, [bici && L.s === 'm' ? 'bermuda' : bici ? 'shorts' : 'pantaloni'], { 4: P.pants }); if (bici) { shoes(L, 'ginnastica', P.shoe || '#1a1a1a'); L.cap = P.capC; } else { shoes(L, 'scarpe', P.shoe || '#1a1a1a'); L.helm = P.helmC; L.visor = P.visorC; }
   return L;
 }
+export { base as baseLook, wear, shoes, socks, lum };
 export const placeScale = (sex, h) => h * (sex === 'f' ? 1.052 : 0.997);   // dalla statura della folla (1 = uomo medio, 0,95 = donna media) alla scala del corpo
