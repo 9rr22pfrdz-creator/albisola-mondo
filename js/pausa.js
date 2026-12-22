@@ -105,6 +105,7 @@ export class Pausa {
   chiudi() { this.X.chiudi(); }
   // si apre sull'ultima sezione vista (o su quella chiesta), sempre dalla sua prima pagina
   apri(id) {
+    if (this.pila.length) { this.ricorda(); this.pila = []; }   // la voce scelta l'ultima volta vale per la sua sezione, non per quella che si apre adesso
     this.open = true; this.fatte = this.sezioni(); if (id) this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); else if (!this.tieni) this.s = this.mem.partita = 0;
     this.tieni = false; this.s = Math.min(this.s, this.fatte.length - 1); this.$.menu.classList.remove('hide'); this.schede(); this.sezione(this.s, true);
   }
