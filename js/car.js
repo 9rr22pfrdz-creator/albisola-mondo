@@ -426,7 +426,7 @@ export class Car {
     this.bodyRoll = -this.bank; this.air = true;
     this.rpm += (S.idle + (S.redline - S.idle) * (0.55 + 0.45 * thr) - this.rpm) * Math.min(1, dt * 3); this.wheelRot += this.rpm / 60 * Math.PI * 2 * dt * 0.3;
     this.gear = 1; this.slipF = this.slipR = 0; this.wheelSpin = 0; this.inWater = 0;
-    if (this.y < floor + 0.02) {   // contatto: ammaraggio, atterraggio sui galleggianti o schianto
+    if (this.y < floor + 0.02 && !(water && this.vy > 0)) {   // contatto: ammaraggio, atterraggio sui galleggianti o schianto (mentre stacca dall'incavo di un'onda no, gt59)
       const hard = -this.vy, tilt = Math.abs(this.bank), gF = w.groundAt(this.x + fx * 6, this.z + fz * 6);
       if (water && hard < 5 && tilt < 0.45) { this.fly = false; this.air = false; this.y = 0; this.vy = 0; this.bank = 0; this.bodyRoll = 0; this.events.push({ t: 'splashdown', v: this.u }); }
       else if (!water && hard < 3.5 && tilt < 0.35 && this.u < 36 && Math.abs(gF - g) < 2) { this.fly = false; this.air = false; this.y = g; this.vy = 0; this.bank = 0; this.bodyRoll = 0; this.u *= 0.5; this.events.push({ t: 'land', v: 6 }); }
