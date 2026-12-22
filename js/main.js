@@ -4,7 +4,7 @@ import { World, makeTextures, makeMaterials } from './world.js?v=gt55';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt55';
 import { CarAudio } from './audio.js?v=gt55';
 import { playerCar, setCarLevel, freeCarMat, carMaterial } from './models.js?v=gt55';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt55';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks, clearRiders } from './vehicles.js?v=gt55';
 import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt55';
 import { Traffic } from './traffic.js?v=gt55';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt55';
@@ -14,12 +14,13 @@ import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Hel
 import { Walker, makeHero } from './foot.js?v=gt55';
 import { loadPersona } from './persona.js?v=gt55';
 import { loadGente, GENTE, genteReady } from './gente.js?v=gt55';
-import { figura, lookStreet } from './figura.js?v=gt55';
+import { figura, lookStreet, pilota } from './figura.js?v=gt55';
 import { normLook } from './look.js?v=gt55';
 import { Crowd } from './peds.js?v=gt55';
 import { Board } from './board.js?v=gt55';
-import { Occupants, seatOf } from './occupants.js?v=gt55';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt55';
+import { Occupants, seatOf, ridePose } from './occupants.js?v=gt55';
+import { HeroPedal, BikeRacks, biciRide, pedalPose } from './bicycles.js?v=gt55';
+import { PILOTI, PH0, biciDims } from './bikes.js?v=gt55';
 import { Pickups } from './pickups.js?v=gt55';
 import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt55';
 import { Explosives } from './explosives.js?v=gt55';
@@ -390,6 +391,10 @@ const RIDE = { scooter: { seat: 0.86, lean: 0.08, arm: 0.95, el: 0.35, thigh: 1.
   maxi: { seat: 0.86, lean: 0.02, arm: 1.0, el: 0.3, thigh: 1.5, knee: 1.25 }, naked: { seat: 0.93, lean: 0.3, arm: 0.9, el: 0.4, thigh: 1.0, knee: 1.75 },
   sport: { seat: 0.93, lean: 0.75, arm: 1.25, el: 0.2, thigh: 1.05, knee: 2.0 }, enduro: { seat: 0.99, lean: 0.25, arm: 0.85, el: 0.45, thigh: 0.95, knee: 1.6 } };
 for (const k of ['bici', 'bici_corsa', 'mtb']) { const P = VEHICLES[VEH[k]].P; RIDE[P.k] = biciRide(P); }   // biciclette (js/bicycles.js)
+// i piloti cotti nei mezzi del traffico col corpo nuovo (js/figura.js): stessa posa e stessa sella di quelli veri (js/occupants.js)
+genteReady(() => {
+  const H = makeHero({}, true); PILOTI.cotto = (P, C, h) => { const v = VEHICLES.findIndex((q) => q.P === P), D = C.bici ? biciDims(P) : null; H.J.hips.position.z = 0; return pilota(H, D ? pedalPose(D, { ph: PH0, up: 0, down: 0 }, H.ik, null) : ridePose(RIDE[P.k] || RIDE.scooter), C, D ? D.seatZ : seatOf(v).z, h); };
+});
 const _rp = new THREE.Vector3();
 const SEAT = {};
 function poseRider(dt) {
@@ -875,6 +880,7 @@ function hornSet(on) {
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
+genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
