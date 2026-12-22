@@ -5,7 +5,7 @@
 // le scritte, una per l'arredo (solo da vicino), una nuvola di punti per tutte le luci, una striscia per la pista vista
 // da lontano (dove il riquadro vero non è caricato). Gli ingombri restano sempre nel mondo (indice spC), anche senza riquadri.
 import * as THREE from 'three';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt57';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt58';
 
 const VISTA = 3600, VICINO = 320, LUCI = 5200;   // metri: costruzioni, arredo e interni, luci e pista lontana
 const lin = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => Math.pow(v / 255, 2.2));
