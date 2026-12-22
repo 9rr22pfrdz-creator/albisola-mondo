@@ -582,7 +582,7 @@ function boxGap(b, x, z) {
 function ejectHero(quiet = false) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), v = VEHICLES[NOW.veh], s = Math.random() < 0.5 ? 1 : -1;
   const x = car.x + fz * (v.W / 2 + 0.9) * s, z = car.z - fx * (v.W / 2 + 0.9) * s;
-  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); G.st.exits++;
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); G.st.exits++; if (car.S.volo && car.y > hero.y + 3) { hero.y = car.y; hero.ground = hero.swim = false; }   // (gt59) scoppiato in volo: cade da lassù, non compare a terra
   ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot');
   if (quiet) return;

@@ -166,6 +166,7 @@ function groundStep(car, A, P, dt, thr, brk, pw, inp) {
   let a = push(P, A, V, pw) - G * Math.sin(car.pitch - A.nose), stop = roll + (brk > 0 && !back ? P.brk * brk * [1, 0.75, 0.6][soft] : 0) + (A.lev < 0.02 && V > 1 ? 0.25 : 0);
   if (P.chute) { if (A.lev < 0.05 && u > 24 && A.flying > 0 && brk > 0.2 && !A.chute) { A.chute = 0.01; car.events.push({ t: 'paracadute' }); } if (A.chute) { A.chute = Math.min(1, A.chute + dt * 1.6); if (u < 7 || A.lev > 0.1) { A.chute = 0; A.flying = 0; car.events.push({ t: 'sgancio' }); } } }
   a -= drag(P, V) * Math.sign(u) + 0.0016 * A.chute * u * u + 0.0009 * A.air * u * V;
+  if (A.lev > 0.02 && A.lev < 0.45 && u > 0) a = Math.min(a, clamp((A.lev * 45 - u) * 1.2, -1.5, 9));   // rullaggio: con poca manetta si va piano e la velocità resta quella, senza dover frenare di continuo
   if (back) u += clamp(-1.3 - u, -1.2 * dt, 1.2 * dt);
   else { u += a * dt; const s = stop * dt; u = Math.abs(u) <= s && Math.abs(a) < stop ? 0 : u - Math.sign(u) * Math.min(Math.abs(u), s); }
   if (!thr && A.lev < 0.02 && Math.abs(u) < 0.05 && !back) u = 0;
