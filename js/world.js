@@ -336,6 +336,29 @@ function insegnaPorta(plan, o, c, L, fh, cima) {
   const w = 2 * Math.min(c - a, b - c); if (w < 0.8) return;
   plan.items.push({ t: 'sign', type: 'lettere', s: c, maxW: w, yc, h, text: o.n, st: makeStyle(o.k, o.n + '|' + o.id), fit: true, vero: 1 });
 }
+// moli e scogliere (gt59): piano e fianchi, coi fianchi scuri d'alghe a pelo d'acqua; barriere e pennelli sono di massi, uno diverso
+// dall'altro, in due file sfalsate lungo il bordo e sparsi sul piano. Tutto in una geometria sola: un disegno per molo come prima
+function molo(P, C, ring, tri, top, massi, pochi) {
+  let sd = Math.abs(Math.round(ring[0] * 7 + ring[1] * 13)) % 2147483646 + 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const base = massi ? [0.27, 0.245, 0.205] : [0.48, 0.445, 0.37], n = ring.length / 2, v = (x, y, z, k) => { const w = y < 0.4 ? 0.42 : 1; P.push(x, y, z); C.push(base[0] * k * w, base[1] * k * (y < 0.4 ? 0.5 : 1), base[2] * k * w); };
+  const quad = (a, b, c, d, k) => { for (const q of [a, b, c, a, c, d]) v(q[0], q[1], q[2], k); };
+  for (let k = 0; k + 1 < tri.length; k += 2) v(tri[k], top, tri[k + 1], 1);
+  let A = 0; for (let q = 0; q < n; q++) { const r = (q + 1) % n; A += ring[q * 2] * ring[r * 2 + 1] - ring[r * 2] * ring[q * 2 + 1]; }
+  for (let q = 0; q < n; q++) { const xa = ring[q * 2], za = ring[q * 2 + 1], xb = ring[((q + 1) % n) * 2], zb = ring[((q + 1) % n) * 2 + 1];
+    quad([xa, -3, za], [xb, -3, zb], [xb, 0.39, zb], [xa, 0.39, za], 0.9); quad([xa, 0.4, za], [xb, 0.4, zb], [xb, top, zb], [xa, top, za], 0.9); }
+  if (!massi) return;
+  const masso = (x, y, z, r) => { const a = rnd() * 6.3, V = [], k = 0.75 + 0.5 * rnd();
+    for (let i = 0; i < 8; i++) { const t = a + (i & 3) * 1.571 + (rnd() - 0.5) * 0.7, R = r * (i < 4 ? 1 : 0.62) * (0.8 + 0.4 * rnd()); V.push([x + Math.cos(t) * R, i < 4 ? y - r * 0.9 : y + r * (0.25 + 0.35 * rnd()), z + Math.sin(t) * R]); }
+    for (let i = 0; i < 4; i++) quad(V[i], V[i + 4], V[(i + 1 & 3) + 4], V[i + 1 & 3], k * (0.88 + 0.08 * i)); quad(V[4], V[7], V[6], V[5], k * 1.12); };
+  const passo = pochi ? 3.8 : 2.5; let s = passo / 2;
+  for (let q = 0; q < n; q++) { const xa = ring[q * 2], za = ring[q * 2 + 1], dx = ring[((q + 1) % n) * 2] - xa, dz = ring[((q + 1) % n) * 2 + 1] - za, L = Math.hypot(dx, dz), sg = A > 0 ? 1 / L : -1 / L;
+    for (; s < L; s += passo * (0.8 + 0.4 * rnd())) { const x = xa + dx / L * s, z = za + dz / L * s, o = 0.2 + 0.6 * rnd(), i = -0.5 - 0.7 * rnd(), r = pochi ? 1.7 : 1.15;
+      masso(x + dz * sg * o, rnd() * 0.35 - 0.05, z - dx * sg * o, r * (0.85 + 0.5 * rnd())); masso(x + dz * sg * i + dx / L, top - 0.15, z - dx * sg * i + dz / L, r * (0.65 + 0.4 * rnd())); }
+    s -= L; }
+  for (let k = 0; k + 5 < tri.length; k += 6) { const x = tri[k], z = tri[k + 1], ax = tri[k + 2] - x, az = tri[k + 3] - z, bx = tri[k + 4] - x, bz = tri[k + 5] - z;
+    for (let m = Math.abs(ax * bz - az * bx) / 2 / (pochi ? 90 : 34) + rnd() - 0.5; m > 0; m--) { let a = rnd(), b = rnd(); if (a + b > 1) { a = 1 - a; b = 1 - b; } masso(x + ax * a + bx * b, top - 0.2, z + az * a + bz * b, 0.7 + 0.6 * rnd()); } }
+}
+
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
@@ -1773,12 +1796,10 @@ export class World {
       const m = new THREE.Mesh(g, pool ? this.M.pool : this.M.water); m.material.side = THREE.DoubleSide; group.add(m);
     }
     for (const [kind, ring, tri] of d.pi) {
-      const P = []; const top = kind === 'pier' ? 1.3 : 0.9;
-      for (let k = 0; k + 1 < tri.length; k += 2) P.push(tri[k], top, tri[k + 1]);
-      const n = ring.length / 2;
-      for (let q = 0; q < n; q++) { const xa = ring[q * 2], za = ring[q * 2 + 1], xb = ring[((q + 1) % n) * 2], zb = ring[((q + 1) % n) * 2 + 1]; P.push(xa, -3, za, xb, -3, zb, xb, top, zb, xa, -3, za, xb, top, zb, xa, top, za); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: kind === 'pier' ? '#b9b2a4' : '#8e877c', side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; group.add(m);
+      const P = [], C = [], top = kind === 'pier' ? 1.3 : 0.9, n = ring.length / 2;
+      molo(P, C, ring, tri, top, kind !== 'pier', this.opts.bassa);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, this.M.molo || (this.M.molo = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); m.receiveShadow = true; m.castShadow = true; group.add(m);
       const coll = []; for (let q = 0; q < n; q++) coll.push(ring[q * 2], ring[q * 2 + 1]);
       // i moli sono percorribili a piedi ma bloccano l'auto dal mare: nessun collider. Per le barche sono muri (piersNear)
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let q = 0; q < n; q++) { x0 = Math.min(x0, ring[q * 2]); x1 = Math.max(x1, ring[q * 2]); z0 = Math.min(z0, ring[q * 2 + 1]); z1 = Math.max(z1, ring[q * 2 + 1]); }
