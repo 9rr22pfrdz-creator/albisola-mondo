@@ -11,12 +11,12 @@
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
 import { PORTO, LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt55';
 import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt55';
-import { PAESI } from './luoghi_paesi.js?v=gt55';
+import { PAESI, PAESI_PUNTI } from './luoghi_paesi.js?v=gt55';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI };
 // monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
-const PUNTI = [...OGGETTI, ...CENTRO_PUNTI];
+const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI];
 export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
 export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
 // modello lontano (data/far.json, [pianta, y0, y1, colore, tetto, i, j]): i volumi dei luoghi simbolo al posto della scatola unica.
