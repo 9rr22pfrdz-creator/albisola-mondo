@@ -198,8 +198,9 @@ function civico(b, S) {
   F.box(-.3, L + .3, .3, 1.45, Y(4.5), Y(4.95), M, { s: 1 }); F.balau(.3, L - .3, 1.3, Y(4.95), .95, M, .5);
   for (let i = 0; i <= n; i++) F.box(sc(i) - w / 2, sc(i) + w / 2, .3, .95, Y(.5), Y(12.3), M);
   F.box(-.35, L + .35, .3, 1.1, Y(12.3), top - .5, M, { s: 1 }); for (let i = 0; i < n; i++) F.pan(sc(i + .06), sc(i + .94), Y(12.7), top - 1, 1.13, M2); F.box(-.7, L + .7, -3.9, 1.5, top - .5, top + .1, M, { s: 1 });
-  // risvolti arretrati ai lati, sempre in marmo
-  for (const q of [1, 5]) { const K = lato(S, b, q); if (K.L < 4) continue; K.box(0, K.L, 0, .18, g - .5, top + .02, MU); const m = Math.round(K.L / 3); for (let i = 0; i < m; i++) for (const [a, d] of [[1.1, 3.6], [5.6, 8.4], [9.3, 11.4]]) K.vano(K.L * (i + .5) / m, 1.35, Y(a), Y(d), .18, V, M2, 0, .15, .07); K.corn(0, K.L, .15, .4, top - .5, top + .05, M); }
+  // risvolti arretrati ai lati, in marmo dal primo piano in su: il piano terra resta quello dei dati, con le sue porte
+  const p1 = b.y0 + (b.fh || 3) + .5;   // sopra le insegne
+  for (const q of [1, 5]) { const K = lato(S, b, q); if (K.L < 4) continue; K.box(0, K.L, 0, .18, p1, top + .02, MU); const m = Math.round(K.L / 3); for (let i = 0; i < m; i++) for (const [a, d] of [[5.6, 8.4], [9.3, 11.4]]) K.vano(K.L * (i + .5) / m, 1.35, Y(a), Y(d), .18, V, M2, 0, .15, .07); K.corn(0, K.L, .15, .4, top - .5, top + .05, M); }
 }
 
 // ------------------------------------------------------------------ via Pia: Palazzo Della Rovere e portali d'ardesia
@@ -387,7 +388,7 @@ function mameli(S, x, z) {
 }
 // oggetti senza palazzo: il riquadro che contiene il punto li disegna
 // (i portali si provano anche dai riquadri vicini: il palazzo sta nell'elenco di uno solo)
-export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, fai: mameli }, ...PORTALI.flatMap(([x, z]) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].map(([a, c]) => ({ x: x + a, z: z + c, fai: (S) => portaleQui(S, x, z) })))];
+export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, libero: 6.3, fai: mameli }, ...PORTALI.flatMap(([x, z]) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].map(([a, c]) => ({ x: x + a, z: z + c, fai: (S) => portaleQui(S, x, z) })))];
 
 const chiesa = (extra) => ({ senza: 'tetto', fai(b, S) { tetto(b, S, 0x9a958b); if (extra) extra(b, S); } });
 const portici = (q, o) => ({ fai(b, S) { liberty(lato(S, b, q), S, b, o); } });
