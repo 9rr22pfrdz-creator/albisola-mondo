@@ -3920,7 +3920,8 @@ for k_, (lo_, la_, tg) in N.items():
         x, z = NP[k_]; r = nearest_road(x, z, 80)
         if r:
             p = r['line'].interpolate(r['line'].project(Point(x, z))); places.append(place('Stazione di ' + tg['name'], p.x, p.y, 0))
-meta = dict(v=1, origin=dict(lat=geo.LAT0, lng=geo.LNG0), tile=TILE, gs=GS, tpx=TPX, x0=X0, z0=Z0, ntx=NTX, ntz=NTZ, tiles=meta_tiles,
+# mondo: versione della mappa, scritta anche nei salvataggi (js/vecchi.js): da alzare a ogni mondo rigenerato e pubblicato
+meta = dict(v=1, mondo=56, origin=dict(lat=geo.LAT0, lng=geo.LNG0), tile=TILE, gs=GS, tpx=TPX, x0=X0, z0=Z0, ntx=NTX, ntz=NTZ, tiles=meta_tiles,
             spawn=spawn or place('Centro', 0, 0), places=places,
             hints=[dict(id=h['id'], x=R1(h['x']), z=R1(h['z'])) for h in HINTS if not h['facade']],
             profiles={k: dict(n=v['n'], c=v['c'][:12], shop=v['shop'], trees=dict(v['trees']), park=dict(v['park'])) for k, v in STREET_PROFILE.items()},

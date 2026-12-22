@@ -7,7 +7,14 @@
 //    a un sentiero o a una strada; distanza minima tra due ceramiche;
 //  - gare: da una frazione o un quartiere a un'altra zona a 2,5-4,5 km di strada (le più lontane in linea d'aria tra quelle a quella
 //    distanza); le gare con tanta salita e tante curve sono per i due ruote, una gara su sterrato percorre più che può carrarecce e sentieri;
+//    una gara in autostrada: dal casello più a ponente al più lontano, partendo e arrivando su una strada normale fuori dai caselli;
 //  - ricettatore: un cortile libero di 18×18 m in una zona industriale, accanto a una strada, con più negozi attorno.
+// Posti già pubblicati (gt56): lo strumento legge il data/attivita.json che trova, perché i salvataggi ricordano le gare con l'id, i
+// salti e le ceramiche col numero d'ordine. Ciò che vale ancora resta identico, con lo stesso id e lo stesso posto nell'elenco
+// (una gara: tutti i checkpoint sulla strada e lo stesso percorso in mezzo; un salto: passa ancora la prova delle rampe; una
+// ceramica: il posto è libero, all'asciutto e fuori strada). Un salto o una ceramica che non ci sta più lascia il suo numero al posto
+// buono più vicino; le gare nuove vanno in fondo con un id mai usato, quelle perse si scrivono in data/vecchi.json (js/vecchi.js).
+// Per ricominciare da zero (posti tutti nuovi): cancellare prima data/attivita.json.
 // Uso: node tools/attivita.mjs   (scrive data/attivita.json; va rifatto quando cambiano i riquadri o la rete)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +25,9 @@ const meta = JSON.parse(fs.readFileSync(path.join(root, 'data/meta.json')));
 const net = JSON.parse(fs.readFileSync(path.join(root, 'data/net.json')));
 const zones = JSON.parse(fs.readFileSync(path.join(root, 'data/zones.json')));
 const T = meta.tile, GS = meta.gs, C = Math.round(T / GS), X0 = meta.x0, Z0 = meta.z0, NX = meta.ntx * C, NZ = meta.ntz * C;
+const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(root, f))); } catch (e) { return d; } };
+const PUB = readJ('data/attivita.json', { races: [], jumps: [], pieces: [], fence: null });   // ciò che è già pubblicato
+const { Router } = await import(pathToFileURL(path.join(root, 'js/nav.js')).href);
 const R1 = (v) => Math.round(v * 10) / 10;
 
 // ---------- raster globale a 2,5 m: quota, copertura del suolo, ostacoli
@@ -94,15 +104,18 @@ const anyRoad = (s) => s[4] >= 2 && !(s[6] & 2);
 
 // ---------- ricettatore
 let fence = null;
-for (let z = Z0 + 10; z < Z0 + NZ * GS; z += 5) for (let x = X0 + 10; x < X0 + NX * GS; x += 5) {
-  if (lcAt(x, z) !== 6 || hAt(x, z) < 0.5) continue;
+function fenceAt(x, z) {   // negozi attorno se il cortile va bene, sennò -1
+  if (lcAt(x, z) !== 6 || hAt(x, z) < 0.5) return -1;
   let ok = true, hmin = 1e9, hmax = -1e9; for (let a = -9; a <= 9 && ok; a += 2.5) for (let b = -9; b <= 9; b += 2.5) { if (obAt(x + a, z + b) >= 2 || wet(x + a, z + b)) { ok = false; break; } const h = hAt(x + a, z + b); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
-  if (!ok || hmax - hmin > 1.2) continue;
-  const rd = roadDist(x, z, (s) => s[4] >= 4 && s[4] <= 7 && !(s[6] & 2)); if (rd > 16 || rd < 6) continue;
-  const sc = shops.reduce((k, p) => k + (Math.hypot(p[0] - x, p[1] - z) < 700 ? 1 : 0), 0);
-  if (!fence || sc > fence.sc) fence = { x, z, sc };
+  if (!ok || hmax - hmin > 1.2) return -1;
+  const rd = roadDist(x, z, (s) => s[4] >= 4 && s[4] <= 7 && !(s[6] & 2)); if (rd > 16 || rd < 6) return -1;
+  return shops.reduce((k, p) => k + (Math.hypot(p[0] - x, p[1] - z) < 700 ? 1 : 0), 0);
 }
-if (fence) {   // guarda verso la strada più vicina
+if (PUB.fence && fenceAt(PUB.fence.x, PUB.fence.z) >= 0) fence = { ...PUB.fence, y: R1(hAt(PUB.fence.x, PUB.fence.z)) };
+else for (let z = Z0 + 10; z < Z0 + NZ * GS; z += 5) for (let x = X0 + 10; x < X0 + NX * GS; x += 5) {
+  const sc = fenceAt(x, z); if (sc >= 0 && (!fence || sc > fence.sc)) fence = { x, z, sc };
+}
+if (fence && fence.sc !== undefined) {   // guarda verso la strada più vicina
   let ba = 0, bd = 1e9; for (let a = 0; a < 32; a++) { const t = a / 32 * Math.PI * 2, d = roadDist(fence.x + Math.sin(t) * 12, fence.z + Math.cos(t) * 12, (s) => s[4] >= 4); if (d < bd) { bd = d; ba = t; } }
   fence = { x: R1(fence.x), z: R1(fence.z), y: R1(hAt(fence.x, fence.z)), a: +ba.toFixed(3), n: 'Il Ricettatore', zone: (zoneAt(zones, fence.x, fence.z) || {}).name || '' };
 }
@@ -161,20 +174,31 @@ function jumpAt(sx, sz, dx, dz) {
   const lc = lcAt(lx + dx * land, lz + dz * land);
   return { x: R1(sx), z: R1(sz), a: +Math.atan2(dx, dz).toFixed(3), y: R1(hb), score: Math.min(8, drop / 2) + Math.min(4, land / 15) + (lc === 4 ? 3 : 0) + (back < 25 ? 1 : 0) + town(sx, sz) * 8 - (lc === 1 ? 2 : 0) };
 }
-const jc = [];
+const jc = [], wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));   // la direzione si prova già arrotondata, com'è scritta nei dati
 for (let z = Z0 + 2.5; z < Z0 + NZ * GS; z += 5) for (let x = X0 + 2.5; x < X0 + NX * GS; x += 5) {
   if (hAt(x, z) < 0.5 || obAt(x, z)) continue;
   if (roadDist(x, z, traffic) < 1.5) continue;   // fuori dalle carreggiate col traffico (sterrati e parcheggi vanno bene)
   const rd = roadDist(x, z, onRoad); if (rd > 40) continue;   // non lontano da una strada
   let best = null;
-  for (let k = 0; k < 24; k++) { const t = k / 24 * Math.PI * 2, j = jumpAt(x, z, Math.sin(t), Math.cos(t)); if (j && (!best || j.score > best.score)) best = j; }
+  for (let k = 0; k < 24; k++) { const t = +wrapA(k / 24 * Math.PI * 2).toFixed(3), j = jumpAt(x, z, Math.sin(t), Math.cos(t)); if (j && (!best || j.score > best.score)) best = j; }
   if (best) jc.push(best);
 }
 jc.sort((a, b) => b.score - a.score);
 const jumps = [];
 if (fence) for (let k = jc.length - 1; k >= 0; k--) if (Math.hypot(jc[k].x - fence.x, jc[k].z - fence.z) < 120) jc.splice(k, 1);   // non nel cortile del ricettatore
-for (const sp of [800, 500, 300, 180]) for (const j of jc) { if (jumps.length >= 20) break; if (jumps.every((q) => Math.hypot(q.x - j.x, q.z - j.z) >= sp)) jumps.push(j); }
-console.log(jc.length + ' rampe possibili; ' + jumps.length + ' salti unici, punteggio medio ' + (jumps.reduce((k, j) => k + j.score, 0) / jumps.length).toFixed(1));
+const NJ = 20, same = { salti: 0, cer: 0 };
+for (const o of PUB.jumps) {   // quelli già pubblicati, nel loro ordine (null: da rimpiazzare)
+  const j = obAt(o.x, o.z) || roadDist(o.x, o.z, traffic) < 1 ? null : jumpAt(o.x, o.z, Math.sin(o.a), Math.cos(o.a));
+  jumps.push(j ? { ...o, y: j.y, score: j.score } : null); if (j) same.salti++;
+}
+PUB.jumps.forEach((o, i) => {   // il posto buono più vicino, lontano dagli altri salti
+  if (jumps[i]) return; let best = null, bd = 1e9;
+  for (const j of jc) { const d = Math.hypot(j.x - o.x, j.z - o.z) - Math.min(8, j.score) * 5; if (d < bd && jumps.every((q) => !q || Math.hypot(q.x - j.x, q.z - j.z) >= 180)) { bd = d; best = j; } }
+  if (best) { jumps[i] = best; console.log('  salto ' + i + ' spostato di ' + Math.hypot(best.x - o.x, best.z - o.z).toFixed(0) + ' m'); }
+});
+if (jumps.includes(null)) throw new Error('un salto pubblicato non trova posto: i numeri cambierebbero');
+for (const sp of [800, 500, 300, 180]) for (const j of jc) { if (jumps.length >= NJ) break; if (jumps.every((q) => Math.hypot(q.x - j.x, q.z - j.z) >= sp)) jumps.push(j); }
+console.log(jc.length + ' rampe possibili; ' + jumps.length + ' salti unici (' + same.salti + ' dove erano), punteggio medio ' + (jumps.reduce((k, j) => k + j.score, 0) / jumps.length).toFixed(1));
 
 // ---------- ceramiche nascoste
 const inPoly = (x, z, r) => { let ins = false; const n = r.length / 2; for (let a = 0, b = n - 1; a < n; b = a++) { const xa = r[a * 2], za = r[a * 2 + 1], xb = r[b * 2], zb = r[b * 2 + 1]; if ((za > z) !== (zb > z) && x < (xb - xa) * (z - za) / (zb - za) + xa) ins = !ins; } return ins; };
@@ -215,6 +239,19 @@ const QUOTA = { spiaggia: 20, scogli: 14, molo: 10, arte: 12, carruggio: 26, col
 const SPACE = 110, pieces = [];
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 for (const k in cand) cand[k].sort((a, b) => hash(a[0], a[1]) - hash(b[0], b[1]));   // ordine fisso ma sparso
+const KN_ = PUB.kinds || Object.keys(QUOTA);
+const topAt = (x, z) => { for (const p of piers) if (inPoly(x, z, p.r)) return Math.max(p.top, hAt(x, z)); return hAt(x, z); };
+const spotOk = (x, z, y) => free(x, z) && y > 0.25 && !(roadDist(x, z, traffic) < 0 && y < hAt(x, z) + 0.5);
+for (const [x, z, , k] of PUB.pieces) {   // quelle già pubblicate, nel loro ordine (null: da rimpiazzare)
+  const y = topAt(x, z), ok = spotOk(x, z, y);
+  pieces.push(ok ? { k: KN_[k], x, z, y: R1(y) } : null); if (ok) same.cer++;
+}
+PUB.pieces.forEach(([x, z, , k], i) => {   // il posto più vicino dello stesso tipo (entro 400 m), o di qualunque tipo
+  if (pieces[i]) return; let best = null, bd = 1e9;
+  for (const t in cand) for (const p of cand[t]) { const d = Math.hypot(p[0] - x, p[1] - z) + (t === KN_[k] ? 0 : 400); if (d < bd && spotOk(R1(p[0]), R1(p[1]), topAt(R1(p[0]), R1(p[1]))) && pieces.every((q) => !q || Math.hypot(q.x - p[0], q.z - p[1]) >= 40)) { bd = d; best = { k: t, x: R1(p[0]), z: R1(p[1]), y: R1(p[2]) }; } }
+  if (best) { pieces[i] = best; console.log('  ceramica ' + i + ' (' + KN_[k] + ') spostata di ' + Math.hypot(best.x - x, best.z - z).toFixed(0) + ' m, ' + best.k); }
+});
+if (pieces.includes(null)) throw new Error('una ceramica pubblicata non trova posto: i numeri cambierebbero');
 for (const sp of [SPACE, 70, 40]) for (const k in QUOTA) {
   for (const p of cand[k]) {
     if (pieces.filter((q) => q.k === k).length >= QUOTA[k] || pieces.length >= 100) break;
@@ -225,12 +262,12 @@ for (const sp of [SPACE, 70, 40]) for (const k in cand) for (const p of cand[k])
   if (pieces.length >= 100) break;
   if (pieces.every((q) => Math.hypot(q.x - p[0], q.z - p[1]) >= sp)) pieces.push({ k, x: R1(p[0]), z: R1(p[1]), y: R1(p[2]) });
 }
-console.log('ceramiche: ' + Object.entries(cand).map(([k, v]) => k + ' ' + pieces.filter((q) => q.k === k).length + '/' + v.length).join(', ') + ' = ' + pieces.length);
+console.log('ceramiche: ' + Object.entries(cand).map(([k, v]) => k + ' ' + pieces.filter((q) => q.k === k).length + '/' + v.length).join(', ') + ' = ' + pieces.length + ' (' + same.cer + ' dove erano)');
 
 // ---------- gare
 const N = net.nodes.length, adj = Array.from({ length: N }, () => []);
 const segLen = (P) => { let L = 0; for (let i = 3; i < P.length; i += 3) L += Math.hypot(P[i] - P[i - 3], P[i + 1] - P[i - 2]); return L; };
-net.edges.forEach((e, i) => { if (!drivable(e) || e[3] >= 10) return; const L = segLen(e[9]); adj[e[0]].push([e[1], i, L, 0]); adj[e[1]].push([e[0], i, L, 1]); });
+net.edges.forEach((e, i) => { if (!drivable(e) || e[3] >= 10) return; const L = segLen(e[9]); adj[e[0]].push([e[1], i, L, 0]); if (!e[5]) adj[e[1]].push([e[0], i, L, 1]); });   // mai contromano
 function dijkstra(src, cost) {
   const D = new Float64Array(N).fill(Infinity), PR = new Int32Array(N).fill(-1), PE = new Int32Array(N).fill(-1), RL_ = new Float64Array(N);
   D[src] = 0; const heap = [[0, src]];
@@ -284,13 +321,59 @@ for (const [q, n] of starts) {
   const r = mkRace('strada', q, dj, best); r.score = r.twist * 2 + r.climb / 60; roadRaces.push(r);
 }
 roadRaces.sort((a, b) => b.score - a.score);
-const races = [];
+const races = [], WANT = { moto: 3, strada: 5, sterrato: 1, autostrada: 1 };
+const kindOf = (r) => (r.a10 ? 'autostrada' : r.kind), have = (k) => races.filter((q) => kindOf(q) === k).length;
+// una gara già pubblicata vale ancora se tutti i suoi punti stanno su una strada libera e da uno all'altro si arriva per un percorso
+// lungo quanto prima (fra i tratti di allora: niente gallerie, che servono solo alla gara in autostrada)
+const BIG = new Map();   // tratti percorribili in griglia, con la posizione lungo il tratto
+net.edges.forEach((e, i) => { const P = e[9]; let s = 0;
+  if (e[3] < 2) return;
+  for (let k = 3; k < P.length; k += 3) {
+    const g = { i, s, xa: P[k - 3], za: P[k - 2], xb: P[k], zb: P[k + 1] }, l = Math.hypot(g.xb - g.xa, g.zb - g.za); s += l;
+    for (let gi = Math.floor((Math.min(g.xa, g.xb) - 5) / SC); gi <= Math.floor((Math.max(g.xa, g.xb) + 5) / SC); gi++) for (let gj = Math.floor((Math.min(g.za, g.zb) - 5) / SC); gj <= Math.floor((Math.max(g.za, g.zb) + 5) / SC); gj++) { const q = gi + ',' + gj; if (!BIG.has(q)) BIG.set(q, []); BIG.get(q).push(g); }
+  } });
+const LEN = net.edges.map((e) => segLen(e[9])), all = Array.from({ length: N }, () => []);
+net.edges.forEach((e, i) => { if (e[3] >= 2) { all[e[0]].push([e[1], i]); all[e[1]].push([e[0], i]); } });
+function onEdges(x, z, ok) {   // tratti che passano per il punto (entro 5 m): [tratto, distanza dal suo inizio]
+  const m = new Map();
+  for (const g of BIG.get(Math.floor(x / SC) + ',' + Math.floor(z / SC)) || []) {
+    if (!ok(net.edges[g.i])) continue; const dx = g.xb - g.xa, dz = g.zb - g.za, l = Math.hypot(dx, dz) || 1e-6, u = Math.max(0, Math.min(1, ((x - g.xa) * dx + (z - g.za) * dz) / l / l)), d = Math.hypot(x - g.xa - dx * u, z - g.za - dz * u);
+    if (d < 5 && (!m.has(g.i) || d < m.get(g.i)[0])) m.set(g.i, [d, g.s + l * u]);
+  }
+  return [...m].map(([i, [, s]]) => [i, s]);
+}
+function legLen(p, q, ok) {   // la strada più corta fra due punti (Infinity se non c'è o è più di tre volte la linea d'aria più 300 m)
+  const A = onEdges(p[0], p[1], ok), B = onEdges(q[0], q[1], ok), max = Math.hypot(p[0] - q[0], p[1] - q[1]) * 3 + 300; let best = Infinity;
+  for (const [i, s] of A) for (const [j, t] of B) if (i === j) best = Math.min(best, Math.abs(s - t));
+  const D = new Map(), open = []; for (const [i, s] of A) { open.push([s, net.edges[i][0]], [LEN[i] - s, net.edges[i][1]]); }
+  while (open.length) {
+    let m = 0; for (let k = 1; k < open.length; k++) if (open[k][0] < open[m][0]) m = k; const [d, n] = open.splice(m, 1)[0];
+    if (d > max || d >= best) break; if (D.has(n)) continue; D.set(n, d);
+    for (const [j, t] of B) { const e = net.edges[j]; if (e[0] === n) best = Math.min(best, d + t); if (e[1] === n) best = Math.min(best, d + LEN[j] - t); }
+    for (const [v, j] of all[n]) if (!D.has(v) && ok(net.edges[j])) open.push([d + LEN[j], v]);
+  }
+  return best;
+}
+function raceOk(r) {
+  const ok = (e) => r.a10 || (!(e[7] & 2) && e[3] < 10), pts = [[r.x, r.z], ...r.cp]; let L = 0;
+  for (let k = 0; k < pts.length; k++) {
+    const on = onEdges(pts[k][0], pts[k][1], ok); if (!on.length) return 'punto ' + k + ' fuori strada';
+    if (obAt(pts[k][0], pts[k][1]) >= 3 && !on.some(([i]) => net.edges[i][7] & 6)) return 'punto ' + k + ' in un palazzo';
+    if (k) { L += legLen(pts[k - 1], pts[k], ok); if (L === Infinity) return 'strada interrotta prima del punto ' + k; }
+  }
+  return L < r.len * 0.85 || L > r.len * 1.06 ? 'percorso lungo ' + Math.round(L) + ' m invece di ' + r.len : '';
+}
+const VE = readJ('data/vecchi.json', { v: 1 }); let lost = 0;
+for (const r of PUB.races) { const why = raceOk(r); if (!why) races.push(r); else { lost++; VE.gare = VE.gare || {}; VE.gare[r.id] = r.n; console.log('  gara persa: ' + r.id + ' ' + r.n + ' (' + why + ')'); } }
+const nPub = races.length, idN = (k) => +String(k).slice(1) || 0;
+let nextId = Math.max(0, ...PUB.races.map((r) => idN(r.id)), ...Object.keys(VE.gare || {}).map(idN));
+if (lost) fs.writeFileSync(path.join(root, 'data/vecchi.json'), JSON.stringify(VE) + '\n');
 const overlaps = (a, b) => { let k = 0; for (const p of a.cp) if (b.cp.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 60)) k++; return k / a.cp.length; };
 // due ruote: le più tortuose e in salita; auto: le altre (più scorrevoli)
-for (const r of roadRaces) { if (races.filter((q) => q.kind === 'moto').length >= 3) break; if (r.climb < 70) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) { r.kind = 'moto'; races.push(r); } }
-for (const r of [...roadRaces].reverse()) { if (races.filter((q) => q.kind === 'strada').length >= 5) break; if (races.includes(r)) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) races.push(r); }
+for (const r of roadRaces) { if (have('moto') >= WANT.moto) break; if (r.climb < 70) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) { r.kind = 'moto'; races.push(r); } }
+for (const r of [...roadRaces].reverse()) { if (have('strada') >= WANT.strada) break; if (races.includes(r)) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) races.push(r); }
 // sterrato: da una carrareccia, il percorso che resta più a lungo sulle carrarecce
-{
+if (have('sterrato') < WANT.sterrato) {
   const tn = new Set(); net.edges.forEach((e) => { if (e[3] === 2 && !(e[7] & 8)) { tn.add(e[0]); tn.add(e[1]); } });
   let best = null;
   for (const n of tn) {
@@ -299,9 +382,52 @@ for (const r of [...roadRaces].reverse()) { if (races.filter((q) => q.kind === '
   }
   if (best) { const r = mkRace('sterrato', null, best.dj, best.v); races.push(r); }
 }
-const KN = { strada: 'Gara', moto: 'Gara in moto', sterrato: 'Gara su sterrato' };
-races.forEach((r, i) => { r.id = 'g' + (i + 1); r.n = KN[r.kind] + ' ' + (r.from && r.to && r.from !== r.to ? r.from + ' – ' + r.to : r.from || r.to); delete r.score; });
-for (const r of races) console.log(' ', r.n.padEnd(50), r.kind.padEnd(8), r.len + ' m', 'salita ' + r.climb, 'curve ' + r.twist, 'sterrato ' + r.track, r.cp.length + ' cp', r.time + ' s', r.prize + ' €');
+// autostrada: si parte da una strada normale appena fuori dal casello più a ponente e si arriva appena fuori da quello più lontano
+// (di strada), col percorso del navigatore (sensi unici compresi). I checkpoint stanno all'aperto, mai in galleria né dove
+// un'altra strada passa sopra o sotto (la colonna di luce finirebbe su quella)
+if (have('autostrada') < WANT.autostrada && (net.tolls || []).length > 1) {
+  const R = new Router(net), T = [...net.tolls].sort((a, b) => a[0] - b[0]), NEARN = [60, 1200];
+  const via = (q, c) => { for (let k = 0; k < q.P.length; k += 2) if (Math.hypot(q.P[k] - c[0], q.P[k + 1] - c[1]) < 45) return true; return false; };
+  const plain = (e) => isRoad(e) && !(e[7] & (2 | 4 | 8 | 32 | 64)) && e[3] >= 5;
+  const near = (c) => net.nodes.map((n, i) => [Math.hypot(n[0] - c[0], n[1] - c[1]), i]).filter(([d, i]) => d > NEARN[0] && d < NEARN[1] && adj[i].some(([, ei]) => plain(net.edges[ei]))).sort((a, b) => a[0] - b[0]);
+  const A = T[0]; let best = null;
+  for (const B of T.slice(1)) {
+    if (Math.hypot(A[0] - B[0], A[1] - B[1]) < 3000) continue;
+    const at = (i) => net.nodes[i], end = near(B), ref = end.slice(0, 40);
+    // la partenza: il nodo da cui si arriva prima al casello passandoci in mezzo; poi l'arrivo, allo stesso modo
+    let s = null, t = null;
+    for (const [, i] of near(A)) { const q = R.route(at(i)[0], at(i)[1], B[0], B[1], 'car'); if (q && via(q, A) && (!s || q.len < s.len) && Math.hypot(q.P[0] - at(i)[0], q.P[1] - at(i)[1]) < 3) s = { i, len: q.len }; }
+    if (!s) continue;
+    for (const [, i] of ref) { const q = R.route(at(s.i)[0], at(s.i)[1], at(i)[0], at(i)[1], 'car'); if (q && via(q, A) && via(q, B) && (!t || q.len < t.q.len)) t = { i, q }; }
+    if (t && (!best || t.q.len > best.q.len)) best = { q: t.q, s: s.i, t: t.i };
+  }
+  if (best) races.push(mkFast(best.q));
+  else console.log('  nessuna gara in autostrada possibile');
+}
+function mkFast(q) {
+  const n = q.C.length, L = q.len, cp = []; let climb = 0, secs = 0, fast = 0, turn = 0, acc = 0;
+  const at = (s) => { let k = 1; while (k < n - 1 && q.C[k] < s) k++; const u = Math.max(0, Math.min(1, (s - q.C[k - 1]) / (q.C[k] - q.C[k - 1] || 1))); return { x: q.P[k * 2 - 2] + (q.P[k * 2] - q.P[k * 2 - 2]) * u, z: q.P[k * 2 - 1] + (q.P[k * 2 + 1] - q.P[k * 2 - 1]) * u, y: q.Y[k - 1] + (q.Y[k] - q.Y[k - 1]) * u, h: Math.atan2(q.P[k * 2] - q.P[k * 2 - 2], q.P[k * 2 + 1] - q.P[k * 2 - 1]) }; };
+  const edgeAt = (p) => onEdges(p.x, p.z, () => true).map(([i]) => net.edges[i]);
+  // il punto è chiaro: nessuna galleria, nessun'altra strada a un'altra quota entro 16 m
+  const clear = (p) => { if (edgeAt(p).some((e) => e[7] & 2)) return false;
+    for (let a = -16; a <= 16; a += 8) for (let b = -16; b <= 16; b += 8) for (const [i, s] of onEdges(p.x + a, p.z + b, () => true)) { const P = net.edges[i][9]; let t = 0, k = 3; for (; k < P.length - 3; k += 3) { const l = Math.hypot(P[k] - P[k - 3], P[k + 1] - P[k - 2]); if (t + l >= s) break; t += l; } if (Math.min(Math.abs(P[k + 2] - p.y), Math.abs(P[k - 1] - p.y)) > 3.5) return false; }
+    return true; };
+  let h0 = null, y0 = null;
+  for (let s = 5; s < L; s += 10) {
+    const p = at(s), E = edgeAt(p), e = E.find((o) => o[3] === 10) || E[0] || [0, 0, 0, 5, 0, 0, 50], hw = e[3] === 10 && !(e[7] & 32), v = Math.min(e[6], hw ? 110 : 60) / 3.6;
+    secs += 10 / (v * (hw ? 1.3 : 1.15)); if (e[3] === 10) fast += 10; if (y0 !== null) climb += Math.max(0, p.y - y0); y0 = p.y;
+    if (h0 !== null) turn += Math.abs(Math.atan2(Math.sin(p.h - h0), Math.cos(p.h - h0))); h0 = p.h;
+    acc += 10; if (acc >= (hw ? 480 : 220) && s < L - 120 && clear(p)) { cp.push([R1(p.x), R1(p.z)]); acc = 0; }
+  }
+  const p0 = at(0), p1 = at(L); cp.push([R1(p1.x), R1(p1.z)]);
+  const z0 = zoneAt(zones, p0.x, p0.z), z1 = zoneAt(zones, p1.x, p1.z);
+  return { kind: 'strada', a10: 1, from: z0 ? z0.town || z0.name : '', to: z1 ? z1.town || z1.name : '', len: Math.round(L), climb: Math.round(climb), twist: +(turn / L * 1000).toFixed(2), track: 0,
+    x: R1(p0.x), z: R1(p0.z), a: +at(3).h.toFixed(3), cp, time: Math.round(secs * 1.1 + 15), prize: Math.round((150 + L * 0.22 + climb * 0.8) / 50) * 50 };
+}
+const KN = { strada: 'Gara', moto: 'Gara in moto', sterrato: 'Gara su sterrato', autostrada: 'Gara in autostrada' };
+races.forEach((r) => { if (r.id) return; r.id = 'g' + (++nextId); r.n = KN[kindOf(r)] + ' ' + (r.from && r.to && r.from !== r.to ? r.from + ' – ' + r.to : r.from || r.to); delete r.score; });
+console.log(races.length + ' gare: ' + nPub + ' già pubblicate, ' + (races.length - nPub) + ' nuove, ' + lost + ' perse');
+for (const r of races) console.log(' ', r.id.padEnd(4), r.n.padEnd(50), r.kind.padEnd(8), r.len + ' m', 'salita ' + r.climb, 'curve ' + r.twist, 'sterrato ' + r.track, r.cp.length + ' cp', r.time + ' s', r.prize + ' €');
 
 
 const out = { v: 1, races, jumps: jumps.map(({ x, z, a, y }) => ({ x, z, a, y })), ramp: [RL, RW, RH], pieces: pieces.map(({ k, x, z, y }) => [x, z, y, Object.keys(QUOTA).indexOf(k)]), kinds: Object.keys(QUOTA), fence };
