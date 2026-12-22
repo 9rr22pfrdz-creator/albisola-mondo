@@ -16,5 +16,14 @@ export function keepPrograms(renderer) {
     }
     dispose.call(this);
   };
+  // (gt58) compileAsync di three.js guarda ogni 10 ms se i programmi sono pronti, ma se intanto un materiale è stato buttato (un'auto del
+  // traffico che sparisce, un riquadro che si scarica) il suo programma non c'è più: errore, e la promessa non finiva mai. Qui lo si salta
+  renderer.compileAsync = function (scene, camera, target = null) {
+    const M = renderer.compile(scene, camera, target);
+    return new Promise((ok) => {
+      const guarda = () => { for (const m of M) { const P = renderer.properties.get(m).currentProgram; if (!P || !P.program || P.isReady()) M.delete(m); } if (M.size) setTimeout(guarda, 10); else ok(scene); };
+      setTimeout(guarda, 10);
+    });
+  };
   return KEEP;
 }
