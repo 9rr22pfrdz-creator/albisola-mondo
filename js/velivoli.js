@@ -23,7 +23,7 @@ export class Velivoli {
   // C: { scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help, flash, audio, now(), vehModel, parkAt, dropLeft, placeLeft, dmgOf, hurtHero, explode, camBlocked, piste }
   constructor(C) {
     this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
-    w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z);
+    w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z); w.altoLontano = (x, z, r) => this.q.alto(x, z, r);
     w.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = w.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; };
     this.campi = (C.piste && C.piste.campi) || FINTI.campi; this.posti = []; this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
     for (const c of this.campi) for (const p of [...(c.posti || []), ...(c.eliporti || [])]) { const k = p.k && AIR_VEH[p.k]; if (k === undefined || VEH[k] === undefined) continue; this.posti.push({ x: p.x, z: p.z, y: p.y, yaw: p.yaw || 0, veh: VEH[k], c, M: null, o: null, lo: null, taken: false }); }

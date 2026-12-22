@@ -38,10 +38,16 @@ export class Quota {
       for (const o of t.fini) { if (off) { if (o._pv === undefined) { o._pv = o.visible; o.visible = false; } } else if (o._pv !== undefined) { o.visible = o._pv; o._pv = undefined; } }
     }
   }
+  lontani() {   // i palazzi lontani per celle di 80 m, la prima volta che servono
+    const W = this.w; if (!this.edi) { this.edi = new Map(); for (const b of W.far.b) { const r = b[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); } const o = [x0, z0, x1, z1, b[2], r]; for (let i = Math.floor(x0 / 80); i <= Math.floor(x1 / 80); i++) for (let j = Math.floor(z0 / 80); j <= Math.floor(z1 / 80); j++) { const k = i * 4096 + j; let L = this.edi.get(k); if (!L) this.edi.set(k, (L = [])); L.push(o); } } }
+  }
+  // quanto è alto il più alto entro r da (x, z), o -99: per chi guarda avanti (js/scampo.js)
+  alto(x, z, r) {
+    this.lontani(); let y = -99; for (let i = Math.floor((x - r) / 80); i <= Math.floor((x + r) / 80); i++) for (let j = Math.floor((z - r) / 80); j <= Math.floor((z + r) / 80); j++) { const L = this.edi.get(i * 4096 + j); if (L) for (const o of L) if (o[4] > y && x + r > o[0] && x - r < o[2] && z + r > o[1] && z - r < o[3]) y = o[4]; } return y;
+  }
   // un palazzo lontano (riquadro non caricato) nel punto dato: chi vola basso e veloce ci sbatte lo stesso
   farHit(x, y, z) {
-    const W = this.w; if (W.tileAt(x, z)) return false;
-    if (!this.edi) { this.edi = new Map(); for (const b of W.far.b) { const r = b[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); } const o = [x0, z0, x1, z1, b[2], r]; for (let i = Math.floor(x0 / 80); i <= Math.floor(x1 / 80); i++) for (let j = Math.floor(z0 / 80); j <= Math.floor(z1 / 80); j++) { const k = i * 4096 + j; let L = this.edi.get(k); if (!L) this.edi.set(k, (L = [])); L.push(o); } } }
+    const W = this.w; if (W.tileAt(x, z)) return false; this.lontani();
     const L = this.edi.get(Math.floor(x / 80) * 4096 + Math.floor(z / 80)); if (!L) return false;
     for (const o of L) if (x > o[0] && x < o[2] && z > o[1] && z < o[3] && y < o[4] && dentro(x, z, o[5])) return true; return false;
   }

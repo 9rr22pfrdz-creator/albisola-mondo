@@ -14,6 +14,7 @@
 // thr 0..1 (GAS premuto), brk 0..1 (FRENO premuto). La manetta resta dove la si lascia: GAS la alza, FRENO la abbassa (A.lev 0..1), così
 // il pollice destro riposa e resta libero per guardarsi attorno. A manetta a zero il FRENO frena le ruote, e in volo apre gli aerofreni.
 // Sull'elicottero invece GAS sale e FRENO scende finché li si tiene; lasciati tutti e due, tiene la quota.
+import { scampo, scampoEli } from './scampo.js?v=gt58';
 const G = 9.81, clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- le macchine. Velocità in m/s, accelerazioni in m/s², angoli in radianti.
@@ -23,11 +24,11 @@ const G = 9.81, clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a), mix = (a, b,
 // cei quota massima; fl quanto è decisa la richiamata; ta assetto da fermo (ruotino di coda); wb passo del carrello; tr carreggiata;
 // span apertura; up altezza; len lunghezza; ruvido: 0 va dappertutto, 1 l'erba sì ma i campi lo rovinano, 2 solo asfalto
 export const VOLO = {
-  rondine: { vmax: 61, vs: 21, vr: 25, acc: 3.7, tk: 0.65, ki: 0.1, as: 0.27, nm: 3.6, pr: 1.3, ar: 4.5, fi: 0.9, gu: 0.28, gd: 0.34, brk: 4.2, cei: 1500, fl: 0.62, ta: 0.02, wb: 1.7, tr: 1.2, span: 10.4, len: 7.4, up: 2.7, ruvido: 0, eng: 0.25 },
-  saetta: { vmax: 105.6, vs: 27, vr: 33, acc: 5.2, tk: 0.62, ki: 0.13, as: 0.3, nm: 8, pr: 4.4, ar: 9, fi: 1.15, gu: 0.7, gd: 0.75, brk: 4.6, cei: 2500, fl: 0.65, ta: 0.2, wb: 4.2, tr: 1.05, span: 7.6, len: 6.6, up: 2.2, ruvido: 0, eng: 0.18 },
-  gabbiano: { vmax: 116.7, vs: 34, vr: 40, acc: 4.1, tk: 0.62, ki: 0.15, as: 0.26, nm: 3.2, pr: 0.95, ar: 3, fi: 0.85, gu: 0.3, gd: 0.32, brk: 4.6, cei: 2500, fl: 0.7, ta: 0.0, wb: 5.2, tr: 2.5, span: 17, len: 13.6, up: 4.7, ruvido: 1, eng: 0.4, gear: true },
-  falco: { vmax: 264, vs: 55, vr: 65, acc: 7.9, dry: 5.8, tk: 0.25, ki: 0.2, as: 0.36, nm: 8.5, pr: 4, ar: 8, fi: 1.36, gu: 0.95, gd: 0.85, brk: 6.2, cei: 3000, fl: 0.55, ta: 0.0, wb: 5.0, tr: 1.45, span: 9.2, len: 14.6, up: 4.4, ruvido: 2, eng: 0.7, gear: true, chute: true, jet: true },
-  albatro: { vmax: 58.3, vs: 22, vr: 26, acc: 3.6, tk: 0.65, ki: 0.1, as: 0.27, nm: 3.4, pr: 1.1, ar: 3.6, fi: 0.85, gu: 0.26, gd: 0.32, brk: 2, cei: 1500, fl: 0.6, ta: 0.0, wb: 3, tr: 2.2, span: 11, len: 8.6, up: 3.8, ruvido: 0, eng: 0.3, float: true },
+  rondine: { vmax: 60, vs: 21, vr: 25, acc: 5.4, tk: 0.65, ki: 0.1, as: 0.27, nm: 3.6, pr: 1.3, ar: 4.5, fi: 0.9, gu: 0.36, gd: 0.34, brk: 4.2, cei: 1500, fl: 0.62, ta: 0.02, wb: 1.7, tr: 1.2, span: 10.4, len: 7.4, up: 2.7, ruvido: 0, eng: 0.25 },
+  saetta: { vmax: 105.6, vs: 27, vr: 33, acc: 6.8, tk: 0.62, ki: 0.13, as: 0.3, nm: 8, pr: 4.4, ar: 9, fi: 1.15, gu: 0.7, gd: 0.75, brk: 4.6, cei: 2500, fl: 0.65, ta: 0.2, wb: 4.2, tr: 1.05, span: 7.6, len: 6.6, up: 2.2, ruvido: 0, eng: 0.18 },
+  gabbiano: { vmax: 113, vs: 34, vr: 40, acc: 5.8, tk: 0.62, ki: 0.15, as: 0.26, nm: 3.2, pr: 0.95, ar: 3, fi: 0.85, gu: 0.38, gd: 0.32, brk: 4.6, cei: 2500, fl: 0.7, ta: 0.0, wb: 5.2, tr: 2.5, span: 17, len: 13.6, up: 4.7, ruvido: 1, eng: 0.4, gear: true },
+  falco: { vmax: 260, vs: 55, vr: 65, acc: 9.8, dry: 7.4, tk: 0.25, ki: 0.2, as: 0.36, nm: 8.5, pr: 4, ar: 8, fi: 1.36, gu: 0.95, gd: 0.85, brk: 6.2, cei: 3000, fl: 0.55, ta: 0.0, wb: 5.0, tr: 1.45, span: 9.2, len: 14.6, up: 4.4, ruvido: 2, eng: 0.7, gear: true, chute: true, jet: true },
+  albatro: { vmax: 58.3, vs: 22, vr: 26, acc: 5.1, tk: 0.65, ki: 0.1, as: 0.27, nm: 3.4, pr: 1.1, ar: 3.6, fi: 0.85, gu: 0.34, gd: 0.32, brk: 2, cei: 1500, fl: 0.6, ta: 0.0, wb: 3, tr: 2.2, span: 11, len: 8.6, up: 3.8, ruvido: 0, eng: 0.3, float: true },
   // elicotteri: vb, vl velocità indietro e di lato; su, giu velocità verticali; ti inclinazione massima; ya imbardata (rad/s); ro raggio del
   // rotore, hr sua quota; ac quanto è pronto a cambiare velocità; sp secondi per mandare il rotore a regime
   libellula: { heli: true, vmax: 61, vb: 12, vl: 14, su: 9, giu: 8, ti: 0.5, ya: 1.5, ac: 0.75, ar: 5.5, ro: 3.9, hr: 2.55, cei: 1200, wb: 1.9, tr: 1.8, span: 2, len: 8.6, up: 2.7, eng: 0.4, sp: 2.6, ruvido: 0 },
@@ -219,21 +220,26 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     if (edge) x = edge * 0.95;
     // non si chiede più di quanto le ali reggano a questa velocità: è quello che evita lo stallo in virata
     const nav = Math.min(P.nm, 0.86 * q2), fm = Math.min(P.fi, Math.acos(clamp(1 / Math.max(1.02, nav), 0, 1)));
-    let bT = x * fm; if (h < 14) bT *= clamp(h / 14, 0.12, 1);   // rasoterra niente ali giù
+    // davanti a colline, case, alberi e cavi: js/scampo.js dice se bisogna salire o girare (dieci volte al secondo)
+    if (!A.solo && A.flying > 0.8) { if (!(A.t - (A.scT ?? -9) < 0.1)) { A.scT = A.t; A.sc = scampo(car, A, P, v, bank, x, y, fm, P.acc * pw * Math.max(0, 1 - P.tk * v / P.vmax) - drag(P, v) - P.ki * G, floor, edge); } } else A.sc = null;
+    const sc = A.sc; if (sc && sc.gira) x = sc.x; if (sc && sc.gas && pw > 0.5) A.lev = Math.max(A.lev, Math.min(1, A.lev + 1.3 * dt));
+    let bT = x * fm; if (sc) bT = clamp(bT, -mix(1.4, 0.8, sc.k), mix(1.4, 0.8, sc.k)); if (h < 14) bT *= clamp(h / 14, 0.12, 1);   // rasoterra niente ali giù
     const db = near2(bT - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
     let gT = y >= 0 ? y * P.gu : y * P.gd;
-    // appena decollati, a manetta su e levetta ferma: si sale piano da sé fino a cinquanta metri, sopra tetti e viadotti in fondo alla pista
-    if (A.sale) { if (h > 50 || y < -0.15 || A.lev < 0.6) A.sale = 0; else gT = Math.max(gT, P.gu * 0.45); }
+    const pend = h < 30 ? clamp((Math.max(0, w.surfaceAt(car.x + V[0], car.z + V[2], car.y + 1.5)) - floor) / Math.max(8, Math.hypot(V[0], V[2])), -0.07, 0) : 0, lesto = clamp(v / 36, 1, 1.7);   // quanto scende il terreno nel prossimo secondo; chi arriva veloce si posa più svelto, o la pista non basta
+    // appena decollati, a manetta su e levetta ferma: si sale piano da sé fino a settanta metri, sopra tetti e viadotti in fondo alla pista
+    if (A.sale) { if (h > 70 || y < -0.15 || A.lev < 0.6) A.sale = 0; else gT = Math.max(gT, Math.min(0.42, P.gu * 0.8)); }
     const en = sst(1.08, 1.45, v / P.vs); if (gT > 0) gT *= en;   // piano non si sale: prima la velocità
     if (v < P.vs * 1.18 && h > 1) gT = Math.min(gT, -clamp((1.18 - v / P.vs) * 1.6, 0, 0.3));
     if (car.y > P.cei - 150) gT = Math.min(gT, clamp((P.cei - car.y) / 150, -0.2, 1) * P.gu);
     // manetta chiusa, vicino a terra e levetta ferma: si posa da sé, invece di galleggiare in piano finché finisce la pista
-    if (A.lev < 0.12 && h < 30 && !A.solo) gT -= sst(30, 12, h) * Math.max(0, 1 - Math.abs(y) * 1.6) * Math.asin(Math.min(0.9, Math.min(h * P.fl * 0.45 + 0.7, v * 0.07) / v));
-    // richiamata vicino a terra, e davanti a un monte che sale
-    const ax = car.x + V[0] * 2.4, az = car.z + V[2] * 2.4, ga = Math.max(0, w.groundAt(ax, az), w.groundAt((car.x + ax) / 2, (car.z + az) / 2));
-    let vm = -(h * P.fl + 0.75); if (ga - floor > 9) vm = Math.max(vm, (ga + 22 - car.y) / 2.4);
+    if (A.lev < 0.12 && h < 30 && !A.solo) gT -= sst(30, 12, h) * Math.max(0, 1 - Math.abs(y) * 1.6) * Math.asin(clamp((Math.min((h * P.fl * 0.45 + 0.7) * lesto, v * 0.07) - pend * v) / v, 0, 0.9));
+    // richiamata vicino a terra. Con la manetta sopra la metà non si sta atterrando: si resta a pelo, a quattro metri, senza toccare
+    // (rispetto al terreno: su una pista che scende si scende con lei, invece di galleggiarci sopra fino in fondo)
+    let vm = pend * v - (h * P.fl + 0.75 * lesto); if (A.lev > 0.5 && !A.solo && A.flying > 2) vm = (4 - h) * P.fl;
+    if (sc && sc.su > gT) gT += (sc.su - gT) * sc.k * (0.35 + 0.65 * sst(1.12, 1.4, v / P.vs));
     if (v * Math.sin(gT) < vm) gT = Math.asin(clamp(vm / v, -0.95, 0.9));
-    const gd = clamp((gT - gam) * 1.9, -0.8, 1.2) * Math.min(1.3, 34 / v + 0.45), cb = Math.max(0.2, Math.cos(bank));
+    const gd = clamp((gT - gam) * (sc ? 1.9 + 1.4 * sc.k : 1.9), -0.8, sc ? 1.2 + 0.8 * sc.k : 1.2) * Math.min(1.3, 34 / v + 0.45), cb = Math.max(0.2, Math.cos(bank));
     nc = Math.abs(bank) > 1.75 ? 0.3 : clamp((v * gd / G + Math.cos(gam)) / cb, -1, P.nm);
   }
   nc = clamp(nc, -P.nm * 0.45, P.nm);
@@ -245,7 +251,7 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
   let n = clamp(q2 * cl, -P.nm * 0.6, P.nm * 1.08);
   const ge = h < P.span * 0.6 ? 1 + 0.12 * (1 - h / (P.span * 0.6)) : 1;   // effetto suolo
   const ld = [U[0] - Vh[0] * uu, U[1] - Vh[1] * uu, U[2] - Vh[2] * uu]; norm(ld); const nl = n * ge * G;
-  const T = push(P, A, v, pw), side = -G * 2.2 * q2 * clamp(be, -0.5, 0.5) / (1 + q2 * 0.12);
+  const T = push(P, A, v, pw) + (A.sc && A.sc.gas && pw > 0.5 ? A.sc.k * 4 * sst(2.2, 1.5, v / P.vs) : 0), side = -G * 2.2 * q2 * clamp(be, -0.5, 0.5) / (1 + q2 * 0.12);
   const gearD = P.gear ? A.gear * 0.35 * q2 * 0.35 : 0, D = drag(P, v) + P.ki * G * Math.abs(n) ** 1.6 / Math.max(0.3, q2) ** 0.8 + stall * G * 0.45 * Math.min(2, q2) + A.air * Math.min(4.5, 0.55 * q2) + gearD + Math.abs(be) * G * 0.4 * Math.min(4, q2);
   const thin = car.y > P.cei ? (car.y - P.cei) * 0.012 : 0;
   const a = [0, 0, 0]; for (let i = 0; i < 3; i++) a[i] = ld[i] * nl + F[i] * T - Vh[i] * D + R[i] * side; a[1] -= G + Math.max(0, V[1]) * Math.min(1.5, thin);
@@ -325,19 +331,20 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   const edge = edgeOf(car, A, P, Math.max(vh, 1), [V[0] / Math.max(1, vh), 0, V[2] / Math.max(1, vh)]), free = A.free && !edge && !A.solo;
   let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } if (A.solo) { x = 0.5; y = 0.15; z = 0; }
   // velocità chiesta nel sistema del velivolo: avanti, di lato; e imbardata
-  const cur = (q) => Math.sign(q) * Math.abs(q) ** 1.25, fwd = y >= 0 ? cur(y) * P.vmax : cur(y) * P.vb; let lat, yaw;
+  const cur = (q) => Math.sign(q) * Math.abs(q) ** 1.25; let fwd = y >= 0 ? cur(y) * P.vmax : cur(y) * P.vb, lat, yaw;
   const fast = sst(6, 22, Math.abs(vf));
   if (free) { lat = -cur(x) * mix(P.vl, 0, fast * 0.8); yaw = -z * P.ya * mix(1, 0.5, fast) - fast * x * G * Math.tan(P.ti * 1.25) / Math.max(14, vf); }   // libero: la levetta è il ciclico, l'imbardata ha i suoi tasti
   else { lat = -z * P.vl * (1 - fast); yaw = mix(-x * P.ya, -x * Math.min(P.ya, G * Math.tan(P.ti * 1.45) / Math.max(12, Math.abs(vf))) * (vf < -2 ? -1 : 1), fast) - z * fast * 0.25; }
   A.W[2] += (yaw - A.W[2]) * Math.min(1, dt * P.ar * 0.8);
   // spinta orizzontale che serve: verso la velocità chiesta, più la virata (la forza centripeta) e la resistenza dell'aria
   const am = G * Math.tan(P.ti), air = G * Math.tan(P.ti * 0.62) * (vf / P.vmax) * Math.abs(vf / P.vmax);
+  if (A.sc && A.sc.vmax && fwd > A.sc.vmax) fwd = A.sc.vmax;   // e se non farebbe in tempo a salire, rallenta
   let af = clamp((fwd - vf) * P.ac, -am * 0.9, am * 0.8), al = clamp((lat - vl) * P.ac * 1.3, -am * 0.8, am * 0.8) + clamp(A.W[2] * vf, -am * 1.5, am * 1.5);
   // salire e scendere
   const lift = pw > 0.5 ? 1 : pw > 0 ? 0.45 : 0; let vT = thr * P.su - brk * P.giu; if (car.y > P.cei - 60) vT = Math.min(vT, clamp((P.cei - car.y) * 0.1, -3, P.su));
   if (!lift) vT = -6.5 - (h < 12 ? 0 : 1.5); else if (lift < 1) vT = Math.min(vT, 1.2) - 1.6;   // motore andato: autorotazione; motore zoppo: scende piano
   const gm = -(h * (free ? 1.1 : 0.7) + (lift ? 0.55 : 1.8)); if (vT < gm) vT = gm;   // vicino a terra il cuscino d'aria rallenta la discesa
-  if (!free && vf > 14) { const ga = Math.max(0, w.groundAt(car.x + V[0] * 2.6, car.z + V[2] * 2.6), w.groundAt(car.x + V[0] * 1.3, car.z + V[2] * 1.3)); if (ga - floor > 8) vT = Math.max(vT, Math.min(P.su, (ga + 15 - car.y) / 2.6)); }
+  if (!free && !A.solo && vh > 9) { if (!A.sc || !(A.t - (A.scT ?? -9) < 0.1)) { A.scT = A.t; A.sc = scampoEli(car, A, P, V[0], V[2], vh); } const n = A.sc.su; if (n > 0 && lift === 1) vT = Math.max(vT, Math.min(P.su, n * 0.9)); } else A.sc = null;   // passa sopra a quello che ha davanti (js/scampo.js)
   if (A.solo) vT = Math.min(vT, -3.5);
   const az = clamp((vT - V[1]) * 1.7, -6, 6);
   // assetto: il disco si inclina dove deve spingere
