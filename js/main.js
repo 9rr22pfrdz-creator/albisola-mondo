@@ -1546,7 +1546,7 @@ function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0; $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
 }
 function carNow(t) {
-  boardVehicle(t);
+  boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
   ST.mode = 'car'; $('#bFoot').classList.remove('can'); HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi'; { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
