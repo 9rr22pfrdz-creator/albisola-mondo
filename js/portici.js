@@ -188,8 +188,8 @@ export class PorticoBuilder {
       // pilastri
       for (let k = 0; k <= nb; k++) {
         const c = cen[k], s0 = c - S.w / 2, s1 = c + S.w / 2, yg = Math.min(gAt(s0, 0), gAt(s1, 0), gAt(s0, pd), gAt(s1, pd)) - .25;
-        this.box(F, U, T, s0, s1, 0, pd, yg, yTop, pil, 'fblr');
-        if (po) for (let y = yg + .9, h = (yTop - S.top - 1.75 - yg - .9) / 4, i = 0; i < 4 && h > .4; i++) this.box(F, U, T, s0 - .045, s1 + .045, -.045, pd + .045, y + i * h + .05, y + (i + 1) * h - .05, mul(pil, i % 2 ? 1.06 : .96), 'fblrud');   // bugne
+        this.box(F, U, T, s0, s1, 0, pd, yg, yTop, con, 'fblr');
+        if (po) for (let y = yg + .9, h = (yTop - S.top - 1.75 - yg - .9) / 4, i = 0; i < 4 && h > .4; i++) { if (!i) this.box(F, U, T, s0 - .02, s1 + .02, -.02, pd + .02, yg, y + h * 4, mul(pil, .7), 'fblr'); this.box(F, U, T, s0 - .045, s1 + .045, -.045, pd + .045, y + i * h + .05, y + (i + 1) * h - .05, mul(pil, i % 2 ? 1.06 : .96), 'fblrud'); }   // bugne
         if (sty <= 1) this.box(F, U, T, s0 - .05, s1 + .05, -.05, pd + .05, yg, yg + .25 + (sty === 0 ? .6 : .45), STONE, 'fblru');
         const [cx, , cz] = F(c, pd / 2, 0); this.coll.push({ c: [cx, cz, Math.max(S.w, pd) * .5] });
       }

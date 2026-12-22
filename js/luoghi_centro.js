@@ -140,6 +140,8 @@ function duomoFianchi(b, S) {
 function duomoCappelle(b, S) {
   const V = S.lin(0x24282b), G = S.lin(0x9b9284), FE = S.lin(0x55483a), F = lato(S, b, 7), y = b.y0;
   F.box(0, F.L, 0, .4, b.y1 - .5, b.y1 - .15, G, { s: 1 }); for (let i = 0; i < 12; i++) { const s = F.L * (i + .5) / 12; F.box(s - .09, s + .09, 0, .3, b.y1 - .8, b.y1 - .5, G, { s: 1 }); }
+  // frontino bianco d'un piano fra il campanile e il palazzo accanto: due archi, nessuna insegna
+  const B = lato(S, b, 3), M = S.lin(0xe4ded0); B.box(0, B.L, 0, .3, y - .3, y + 4.6, M); B.box(-.05, B.L, 0, .45, y + 4.6, y + 4.85, M, { s: 1 }); for (const e of [.27, .73]) B.arco(B.L * e, 1.25, y + .35, y + 3.1, .31, V, .14, G, .05);
   for (const s of [1.7, 4.7]) { F.vano(s, 1.2, y + 5.2, y + 8.6, .02, V, G, 0, .14, .06); for (let k = 1; k < 5; k++) F.pan(s - .6 + k * .24 - .02, s - .6 + k * .24 + .02, y + 5.2, y + 8.6, .06, FE); for (let k = 1; k < 5; k++) F.pan(s - .6, s + .6, y + 5.2 + k * .68, y + 5.24 + k * .68, .065, FE); }
 }
 function duomoTamburo(b, S) {   // tamburo finestrato: finestre e lesene alternate, cornicione sotto la cupola
@@ -252,6 +254,15 @@ function portale(F, S, s, y, w = 1.5, h = 3, arco = 0) {
   F.pan(s - w / 2, s + w / 2, y, y + h, .1, PO); for (const q of [-1, 1]) for (const [a, d] of [[.08, .3], [.36, .64], [.7, .94]]) F.pan(s + q * w * .25 - w * .18, s + q * w * .25 + w * .18, y + h * a, y + h * d, .125, P2);
   for (const q of [-1, 1]) { F.box(s + q * (w / 2 + .15) - .15, s + q * (w / 2 + .15) + .15, -.05, .2, y, y + h, A); F.box(s + q * (w / 2 + .15) - .19, s + q * (w / 2 + .15) + .19, -.05, .24, y, y + .45, A2); }
   F.box(s - w / 2 - .34, s + w / 2 + .34, -.05, .24, y + h, y + h + .62, A, { s: 1 }); F.pan(s - w / 2 + .1, s + w / 2 - .1, y + h + .12, y + h + .5, .265, A2); F.pan(s - .22, s + .22, y + h + .08, y + h + .54, .28, S.lin(0x6a6f70)); F.box(s - w / 2 - .5, s + w / 2 + .5, -.05, .36, y + h + .62, y + h + .78, A2, { s: 1 });
+}
+
+// facciata a bugnato dipinto (via Pia 5): riquadri a finto rilievo nei maschi fra le aperture, fasce e strisce rosse alle finestre
+function dipinta(b, S, q = 2) {
+  const { lin } = S, O = lin(0x8d6f54), L1 = lin(0xd9bd9b), R = lin(0x9a4f41), F = lato(S, b, q), L = F.L, f = b.fh, n = Math.max(1, Math.round(L / 3.3)), w = L / n, y = Math.max(b.y0, Math.min(S.ground(...F.P(0, .4, 0).filter((_, i) => i !== 1)), S.ground(...F.P(L, .4, 0).filter((_, i) => i !== 1)))), t = .035;   // piani contati dal suolo, come le finestre
+  const bugna = (s0, s1, y0, y1) => { const e = .07; F.pan(s0, s1, y0, y0 + e * 1.6, t, O); F.pan(s1 - e, s1, y0, y1, t, O); F.pan(s0, s1 - e, y1 - e * .6, y1, t, L1); F.pan(s0, s0 + e * .6, y0 + e * 1.6, y1, t, L1); };
+  for (let i = 0; i <= n; i++) { const s0 = Math.max(.08, w * i - .72), s1 = Math.min(L - .08, w * i + .72); for (let k = 0; k < 3; k++) if (i > 0 || s1 > 2.4) { const o = k % 2 ? .72 : 0; if (o) { bugna(s0, (s0 + s1) / 2 - .04, y + .75 + k * .78, y + 1.45 + k * .78); bugna((s0 + s1) / 2 + .04, s1, y + .75 + k * .78, y + 1.45 + k * .78); } else bugna(s0, s1, y + .75 + k * .78, y + 1.45 + k * .78); } }
+  for (const [h, d, c] of [[f + .06, .1, O], [f + .2, .05, L1], [f + .34, .06, O]]) F.pan(0, L, y + h, y + h + d, t, c);
+  const m = Math.round((b.y1 - y) / f); for (let i = 0; i < n; i++) for (let k = 1; k < m; k++) for (const e of [-1, 1]) { const s = w * (i + .5) + e * 1.38; F.pan(s - .06, s + .06, y + k * f + .68, y + (k + 1) * f - .12, t, R); F.pan(s + .12 * e - .02, s + .12 * e + .02, y + k * f + .68, y + (k + 1) * f - .12, t, O); }
 }
 
 // ------------------------------------------------------------------ torre del Brandale: fusto liscio, orologi, cella a pilastrini, tetto basso
@@ -389,7 +400,7 @@ const ocra = { c: 0xdcb988, g: 0xd9c9a4, s: 0x5a2f25, u: 0, rc: 0x8f8c84 };
 // ------------------------------------------------------------------ piazza Mameli: monumento ai Caduti (sagoma generica con la campana)
 // zoccolo scuro a gradoni su un piede chiaro; sopra, due file di figure generiche salgono dai lati e si chinano sulla campana
 function mameli(S, x, z) {
-  const { lin } = S, P = lin(0xc9c3b6), K = lin(0x5b5a55), K2 = lin(0x4c4b47), B = lin(0x35362f), B2 = lin(0x43453b), BZ = lin(0x56533f), a = -15.5 * Math.PI / 180, u = [Math.cos(a), Math.sin(a)], g = Math.max(S.ground(x, z), S.ground(x - 3, z), S.ground(x + 3, z));
+  const { lin } = S, P = lin(0xc9c3b6), K = lin(0x86847b), K2 = lin(0x757369), B = lin(0x5a5d50), B2 = lin(0x6b6e5f), BZ = lin(0x85805f), a = -15.5 * Math.PI / 180, u = [Math.cos(a), Math.sin(a)], g = Math.max(S.ground(x, z), S.ground(x - 3, z), S.ground(x + 3, z));
   const F = asse(S, [x - u[0] * 5, z - u[1] * 5], [x + u[0] * 5, z + u[1] * 5], [x + u[1] * 9, z - u[0] * 9]), m = 5, Y = (h) => g + h;
   F.box(0, 10, -4, 4, g - .5, Y(.2), P, { d: 1 }); F.box(.6, 9.4, -3.4, 3.4, Y(.2), Y(.42), P, { d: 1 });
   F.box(1.4, 8.6, -2.7, 2.7, Y(.42), Y(2), K, { d: 1 }); F.box(1.9, 8.1, -2.3, 2.3, Y(2), Y(2.5), K2, { d: 1 }); F.box(3.1, 6.9, -1.6, 1.6, Y(2.5), Y(3.5), K, { d: 1 }); F.box(3.5, 6.5, -1.3, 1.3, Y(3.5), Y(3.75), K2, { d: 1 });
@@ -429,12 +440,12 @@ function palazzoMameli(b, S) {
 }
 // palazzo delle loggette: bovindi bianchi ai capi, balconcini di pietra a campate alterne, terrazzino continuo all'ultimo piano
 function loggette(b, S) {
-  const { lin } = S, M = lin(0xf0ece2), M2 = lin(0xd5cfc2), V = lin(0x24483c), g = b.pz[1], f = b.fh, k0 = Math.ceil((b.y0 - g) / f + .05), k1 = Math.round((b.y1 - g) / f) - 1;
+  const { lin } = S, M = lin(0xf0ece2), M2 = lin(0xd5cfc2), V = lin(0x3d6456), g = b.pz[1], f = b.fh, k0 = Math.ceil((b.y0 - g) / f + .05), k1 = Math.round((b.y1 - g) / f) - 1;
   for (const q of [1, 2]) {
     const F = lato(S, b, q), L = F.L, nb = Math.max(1, Math.round(L / 3.3)), w = L / nb, y = (k) => g + k * f; F.box(0, L, 0, .25, b.y0 + .05, b.y0 + .4, M, { s: 1 });
     for (const s of [w / 2 + .1, L - w / 2 - .1]) {
       const a = s - 1.5, c = s + 1.5; F.box(a, c, 0, .85, b.y0 + .3, y(k1) - .1, M, { s: 1 }); F.box(a - .15, c + .15, 0, 1.05, y(k1) - .25, y(k1), M, { s: 1 }); F.balau(a, c, .9, y(k1), .95, M, .5);
-      for (let k = k0; k < k1; k++) { F.box(a - .06, c + .06, 0, .95, y(k) - .1, y(k) + .1, M2, { s: 1 }); for (const [s0, s1] of [[a + .2, a + .72], [a + .92, c - .92], [c - .72, c - .2]]) F.pan(s0, s1, y(k) + .85, y(k) + 2.6, .87, V); for (const [e, z] of [[a, -1], [c, 1]]) S.quad(F.P(e + z * .02, .15, y(k) + .85), F.P(e + z * .02, .7, y(k) + .85), F.P(e + z * .02, .7, y(k) + 2.6), F.P(e + z * .02, .15, y(k) + 2.6), V); }
+      for (let k = k0; k < k1; k++) { F.box(a - .06, c + .06, 0, .95, y(k) - .1, y(k) + .1, M2, { s: 1 }); for (const [s0, s1] of [[a + .25, a + .62], [a + .95, c - .95], [c - .62, c - .25]]) F.pan(s0, s1, y(k) + 1, y(k) + 2.45, .87, V); F.pan(a + .2, c - .2, y(k) + .3, y(k) + .8, .87, M2); for (const [e, z] of [[a, -1], [c, 1]]) S.quad(F.P(e + z * .02, .22, y(k) + 1), F.P(e + z * .02, .65, y(k) + 1), F.P(e + z * .02, .65, y(k) + 2.45), F.P(e + z * .02, .22, y(k) + 2.45), V); }
     }
     for (let i = 1; i < nb - 1; i++) { const s = w * (i + .5); for (let k = k0; k < k1; k++) if (i % 2 === 0) { const yy = y(k) - .04; F.box(s - 1.15, s + 1.15, 0, .9, yy - .2, yy, M, { s: 1 }); F.balau(s - 1.15, s + 1.15, .8, yy, .95, M, .5); for (const e of [-.85, .85]) F.box(s + e - .1, s + e + .1, 0, .6, yy - .6, yy - .2, M2, { s: 1 }); for (const e of [-1.1, 1.1]) F.box(s + e - .06, s + e + .06, 0, .8, yy, yy + .95, M); } else F.estr([[s - .95, y(k) + 2.72], [s + .95, y(k) + 2.72], [s, y(k) + 3]], 0, .2, M); }
     const z0 = w + .3, z1 = L - w - .3, yy = y(k1) - .04; F.box(z0, z1, 0, .75, yy - .25, yy, M, { s: 1 }); F.balau(z0, z1, .65, yy, .9, M, .6);
@@ -446,10 +457,10 @@ export const CENTRO_PUNTI = [{ x: -2700, z: 3234.5, libero: 6.3, fai: mameli }, 
 
 const chiesa = (extra, c) => ({ senza: 'tetto', ...(c ? { stile: { c, g: c } } : null), fai(b, S) { tetto(b, S, 0x9a958b); if (extra) extra(b, S); } });
 // via Paleocapa: pilastri di pietra grigia bugnata, archi di conci chiari, volte avorio orlate d'arancio, lastre di pietra per terra
-const PALEO = { p: 0x8f8b82, a: 0xc9c6bd, f: 0xe0954f, v: 0xf3ecd9, pav: 5 };
+const PALEO = { p: 0xaca79c, a: 0xd2ccbe, f: 0xe0954f, v: 0xf3ecd9, pav: 5 };
 const portici = (q, o) => ({ stile: { po: PALEO }, fai(b, S) { liberty(lato(S, b, q), S, b, o); } });
 export const CENTRO = {
-  '229062_14236': chiesa((b, S) => { duomo(b, S); duomoFianchi(b, S); }, 0xcac1b1), '229062_14232': chiesa(navata, 0xc6bdad), '229062_14233': chiesa(navata, 0xc6bdad), '229062_14234': chiesa(null, 0xaaa193), '229062_14235': chiesa(duomoCappelle, 0xb7aea1),
+  '229062_14236': chiesa((b, S) => { duomo(b, S); duomoFianchi(b, S); }, 0xcac1b1), '229062_14232': chiesa(navata, 0xc6bdad), '229062_14233': chiesa(navata, 0xc6bdad), '229062_14234': chiesa(null, 0xaaa193), '229062_14235': { senza: 'tetto', stile: (b) => { b.c = b.g = 0xb7aea1; for (const q of [3, 7]) if (b.ed && b.ed[q]) b.ed[q] = [5, 0, 0]; }, fai(b, S) { tetto(b, S, 0x9a958b); duomoCappelle(b, S); } },
   '229062_12322': chiesa(duomoTamburo, 0xd8d3c6),
   '229062_14294': { senza: 'tetto', stile: { c: 0xa9a092, g: 0xa9a092 }, fai: duomoCampanile },
   '229062_14306': { stile: { c: 0xe9dfdb, g: 0xe4dcd4, s: 0x2f6a50 } }, '229062_12324': { stile: { c: 0xd8ad5e, g: 0xd8ad5e } },   // vicini di via dei Vacciuoli: rosa chiaro e ocra
@@ -458,6 +469,7 @@ export const CENTRO = {
   '229062_14031': { fai: civico },
   // sul fronte (lato 7) niente vetrina dei dati: dalle lesene ne sporgeva la tenda
   '229062_14186': { stile: (b) => { b.c = 0xc6baa6; b.g = 0xd9d2c2; if (b.ed) b.ed[7] = [0, 0, 0]; }, fai: rovere }, '229062_14186_q0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_k0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere },
+  '229062_14302': { stile: (b) => { b.c = 0xcfb08e; b.g = 0xcfb08e; b.s = 0x5e4a38; b.u = 0; if (b.ed && b.ed[2] && b.ed[2][0] === 2) b.ed[2] = [0, 0, 0]; }, fai: (b, S) => dipinta(b, S) },   // via Pia 5
   '229062_12351': { senza: 'tetto', fai: brandale }, '229062_12351_q0': { senza: 'tetto', fai: brandale }, '229062_12351_k0': { senza: 'tetto', fai: brandale },
   'osm1390233148': torreAntica(0xa0694a, 1), 'osm766143508': torreAntica(0x85796a, 0),   // torri dei Corsi e dei Riario
   '229062_12352': { fai: anziani },
