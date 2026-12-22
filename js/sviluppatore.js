@@ -47,7 +47,8 @@ export class Sviluppo {
     if (F.colpi) { const A = G.ARM, k = A.cur, Q = G.ARMS[k]; if (Q && Q.max) { A.inv[k] = Q.max; if (Q.clip) A.clip[k] = Q.clip; } }
     if (F.nos && G.car.S && G.car.S.nos) G.car.nosK = 1;
     if (F.ferro) { const D = G.NOW().dmg; if (D && !D.dead && D.hp <= G.HP.FIRE) { D.hp = G.HP.FIRE + 60; D.fireT = -1; } }
-    const W = this.attesa; if (W && !this.cam) { W.t += dt; const t = G.world.tileAt(W.x, W.z); if ((t && t.ready) || W.t > 20) { this.attesa = null; W.fn(!!t); } }
+    const W = this.attesa; if (W && !this.cam && Math.hypot(G.qui()[0] - W.x, G.qui()[1] - W.z) > 300) this.attesa = null;   // nel frattempo si è altrove (riportati via da altro): niente da aspettare
+    else if (W && !this.cam) { W.t += dt; const t = G.world.tileAt(W.x, W.z); if ((t && t.ready) || W.t > 20) { this.attesa = null; W.fn(!!t); } }
     return dt * this.lento;
   }
   get fermo() { return !!(this.cam || this.attesa); }   // il giocatore sta fermo dov'è: camera in giro, o terreno non ancora arrivato

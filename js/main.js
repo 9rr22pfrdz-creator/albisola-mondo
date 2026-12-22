@@ -2741,6 +2741,7 @@ const RI = { calls: 0, tri: 0 };   // ultimo disegno della scena: draw call e tr
 function devVai(p, come) {
   if (LIFE.dead) return 'Aspetta di tornare in piedi';
   if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
+  if (ACT.busy()) ACT.fail('Ti sei ritirato');   // al via di una gara il veicolo è tenuto sulla linea: il teletrasporto non partirebbe e si resterebbe fermi ad aspettarlo
   toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
   if (come === 'piedi') {
     if (ST.mode === 'car') { car.u = car.v = car.r = 0; toggleFoot(); } BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
