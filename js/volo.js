@@ -351,7 +351,8 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   A.flying += dt;
   const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), floor = under(car, A, car.x, car.z, car.y), h = car.y - floor, vf = V[0] * sy + V[2] * cy, vl = V[0] * cy - V[2] * sy, vh = Math.hypot(V[0], V[2]); A.h = h; A.vsi = V[1];
   const edge = edgeOf(car, A, P, Math.max(vh, 1), [V[0] / Math.max(1, vh), 0, V[2] / Math.max(1, vh)]), free = A.free && !edge && !A.solo;
-  let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } if (A.solo) { x = 0.5; y = 0.15; z = 0; }
+  let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } if (A.solo) { const q = h > 6 ? 1 : 0; x = 0.5 * q; y = 0.15 * q; z = 0; }   // senza pilota: gira largo e scende, vicino a terra si ferma e si posa (prima strisciava sui pattini per sempre, gt59)
+ 
   // velocità chiesta nel sistema del velivolo: avanti, di lato; e imbardata
   const cur = (q) => Math.sign(q) * Math.abs(q) ** 1.25; let fwd = y >= 0 ? cur(y) * P.vmax : cur(y) * P.vb, lat, yaw;
   const fast = sst(6, 22, Math.abs(vf));
@@ -426,7 +427,11 @@ function points(P) {
 }
 function hitWorld(car, A, P, dt) {
   const V = A.V, v = Math.hypot(V[0], V[1], V[2]), L = leftOf(A), F = A.F, U = A.U; A.hitCD = Math.max(0, (A.hitCD || 0) - dt);
-  const crash = (how, x, z) => { car.fly = car.air = false; A.V = [0, 0, 0]; car.u *= 0.1; car.v = 0; A.lev = A.eng = 0; car.events.push({ t: 'crash', v: Math.max(9, v), how, x, z }); return true; };
+  const crash = (how, x, z, q) => {
+    if (P.heli && A.h > 3 && how !== 'mare') { const k = q ? 4 : -0.25; V[0] = (q ? q.nx : V[0]) * k; V[2] = (q ? q.nz : V[2]) * k; V[1] = Math.min(V[1], 0); }   // l'elicottero in quota rimbalza e resta in aria: rotto continua zoppo, scoppiato viene giù (senza, compariva a terra di colpo, gt59)
+    else { car.fly = car.air = false; A.V = [0, 0, 0]; car.u *= 0.1; car.v = 0; A.lev = A.eng = 0; }
+    car.events.push({ t: 'crash', v: Math.max(9, v), how, x, z }); return true;
+  };
   const far = !A.near.length && car.w.farHit && A.h < 90;
   if (!A.near.length && !far && !A.cavi && A.h > 3) return false;
   for (const [f, u, l, r, part] of points(P)) {
@@ -436,14 +441,14 @@ function hitWorld(car, A, P, dt) {
     if (A.cavi) for (const c of A.cavi) if (cavo(c, x, y, z, r + 0.15)) return crash('cavi', x, z);
     let q = touch(car, A, x, y, z, r); if (!q && far && car.w.farHit(x, y - r, z)) return crash('palazzo', x, z); if (!q) continue;
     const vn = -(V[0] * q.nx + V[2] * q.nz);
-    if (part === 'rotore') { if (q.small && q.crown) { if (!A.hitCD) { A.hitCD = 0.35; car.events.push({ t: 'hit', v: 5, o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null, rot: true }); } V[0] += q.nx * 1.2; V[2] += q.nz * 1.2; continue; } if (vn > 13) return crash('palazzo', x, z); if (!A.hitCD) { A.hitCD = 0.4; A.W[2] += (l > 0 ? 1 : -1) * 0.8; car.events.push({ t: 'hit', v: 11, o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null, rot: true }); } if (vn > -3) { V[0] += q.nx * (vn + 3); V[2] += q.nz * (vn + 3); } if (q.c.b && !q.c.b.car) car.w.smash && car.w.smash(q.c.b, V[0], V[2]); continue; }
+    if (part === 'rotore') { if (q.small && q.crown) { if (!A.hitCD) { A.hitCD = 0.35; car.events.push({ t: 'hit', v: 5, o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null, rot: true }); } V[0] += q.nx * 1.2; V[2] += q.nz * 1.2; continue; } if (vn > 13) return crash('palazzo', x, z, q); if (!A.hitCD) { A.hitCD = 0.4; A.W[2] += (l > 0 ? 1 : -1) * 0.8; car.events.push({ t: 'hit', v: 11, o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null, rot: true }); } if (vn > -3) { V[0] += q.nx * (vn + 3); V[2] += q.nz * (vn + 3); } if (q.c.b && !q.c.b.car) car.w.smash && car.w.smash(q.c.b, V[0], V[2]); continue; }
     if (q.small) {   // rami, pali, siepi: si va via col danno, e forte col tronco contro è la fine
       if (!q.crown && v > 30 && part !== 'ala' && q.c.b && q.c.b.mass > 0.055) return crash('albero', x, z);
       if (q.c.b) car.w.smash && car.w.smash(q.c.b, V[0], V[2], car.x, car.z); else if (q.c.w && car.w.smashWall) car.w.smashWall(q.c, V[0], V[2]);
       if (!A.hitCD) { A.hitCD = 0.3; car.events.push({ t: 'hit', v: clamp(v * (q.crown ? 0.2 : 0.4), 3, 16), o: f, nx: q.nx, nz: q.nz, rad: 1, c: null }); }
       const k = q.crown ? 0.94 : 0.85; V[0] *= k; V[2] *= k; if (part === 'ala') { A.W[0] += -Math.sign(l) * 0.7; A.W[2] += -Math.sign(l) * 0.35; } continue;
     }
-    if (vn > (P.heli ? 7 : 5) || (!P.heli && v > 16 && part !== 'ala') || (!P.heli && v > 26)) return crash('palazzo', x, z);
+    if (vn > (P.heli ? 7 : 5) || (!P.heli && v > 16 && part !== 'ala') || (!P.heli && v > 26)) return crash('palazzo', x, z, q);
     // piano contro un muro: respinge
     car.x += q.nx * Math.min(q.pen, 0.6); car.z += q.nz * Math.min(q.pen, 0.6); if (vn > 0) { V[0] += q.nx * vn * 1.3; V[2] += q.nz * vn * 1.3; if (vn > 1.5 && !A.hitCD) { A.hitCD = 0.3; car.events.push({ t: 'hit', v: vn * 1.6, o: f, nx: q.nx, nz: q.nz, rad: 1, c: null }); } }
   }
