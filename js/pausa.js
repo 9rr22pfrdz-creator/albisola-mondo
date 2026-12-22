@@ -268,7 +268,7 @@ export class Pausa {
     const X = this.X, s = X.stato(), R = X.raccolte(), pc = R.reduce((a, r) => a + (r.tot ? r.n / r.tot : 0), 0) / (R.length || 1) * 100;
     const t = el('div', 'pzPc'); t.append(el('b', '', (pc < 10 ? pc.toFixed(1).replace('.', ',') : Math.floor(pc)) + '%'), el('span', '', 'completato')); D.append(t, this.barra(pc / 100));
     const T = el('dl'); const r = (a, b, c) => { if (!b) return; const w = el('div'); w.append(el('dt', '', a)); const d = el('dd', '', b); if (c) d.append(el('small', '', c)); w.append(d); T.append(w); };
-    r('Dove sei', s.via || s.zona, s.via ? s.zona : ''); r(s.piedi ? 'A piedi' : 'Veicolo', s.piedi ? (s.auto || 'Nessun veicolo vicino') : s.auto, s.autoD); r('Tempo di gioco', s.tempo); D.append(T);
+    r('Dove sei', s.via || s.zona, s.via ? s.zona : ''); r(s.piedi ? 'Il tuo veicolo' : 'Veicolo', s.piedi ? (s.auto || 'Nessun veicolo vicino') : s.auto, s.autoD); r('Tempo di gioco', s.tempo); D.append(T);
     const O = X.obiettivi(); if (O.length) { D.append(el('h4', '', 'In corso')); const u = el('dl'); for (const o of O) { const w = el('div'); w.append(el('dt', '', o.t)); const d = el('dd', '', o.s); if (o.d) d.append(el('small', '', o.d)); w.append(d); u.append(w); } D.append(u); }
   }
   barra(u) { const b = el('i', 'pzB'), m = el('em'); m.style.width = clamp(u, 0, 1) * 100 + '%'; b.appendChild(m); return b; }

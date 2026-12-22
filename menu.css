@@ -6,7 +6,7 @@
 #menu::before,#start::before,#loading::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--fascia);background:var(--piastra) right top/22px 22px;box-shadow:inset -3px 0 0 var(--cobalto)}
 #start::before,#loading::before{background-size:44px 44px;width:calc(var(--fascia) + 28px)}
 /* col menu aperto quello che sta sullo schermo di gioco non si vede: resta solo la scena ferma */
-body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pausa #actBox,body.pausa #actRes,body.pausa #xhair{visibility:hidden}
+body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pausa #actBox,body.pausa #actRes,body.pausa #xhair,body.pausa #dead{visibility:hidden}
 
 /* ---------- menu di pausa */
 #menu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:linear-gradient(100deg,rgba(8,18,38,.94) 30%,rgba(11,28,66,.66));padding:calc(var(--sT) + 10px) calc(var(--sR) + 18px) calc(max(var(--sB),10px)) calc(var(--fascia) + 18px);box-sizing:border-box;animation:pzVelo .14s ease-out}
