@@ -15,6 +15,12 @@ export const CAR_SPEC = {
 // un retrotreno che tiene di più col gas e un poco di stabilità. Ai regimi alti la coppia è la stessa: stessa velocità
 // massima. lo: coppia a 800, 1800, 3000 giri; conv: moltiplicazione con la frizione che slitta del tutto; ped: esponente
 // del pedale; kin: deriva cinematica; na*: senza aiuti (presa usata dal gas, trazione, stabilità, smorzamento laterale)
+// Voci in più di un veicolo elaborato (gt58, js/tuning.js applyTune); quando mancano, cioè di serie, i conti sono quelli di prima:
+//   launch giri in più alla partenza · tilt coppia spostata in alto · turbo { k, lo, lag, on } · nos { cap, push, rec } · vlim velocità
+//   dove il motore si arrende (m/s) · awd quota di coppia davanti · trac trazione · used quanto il gas ruba tenuta al retro ·
+//   gF gR presa davanti e dietro · down carico dell'aria (N per (m/s)²) · brkK presa in frenata · steerK prontezza dello sterzo ·
+//   drift 0..1 kit da derapata · rollK rollio e beccheggio · landK botte in atterraggio · wade acqua che si può guadare (m) ·
+//   lean piega massima (rad) e leanW prontezza (due ruote)
 export const DRIVE = {
   gt50: { lo: [150, 250, 330], conv: 0, ped: 1, kin: 0, naUsed: 0.9, naTrac: 1.15, naYaw: 0, naDamp: 0.6 },
   gt51: { lo: [215, 305, 345], conv: 0.7, ped: 0.6, kin: 1, naUsed: 0.6, naTrac: 1.05, naYaw: 1.1, naDamp: 0.9 },
@@ -46,6 +52,8 @@ export class Car {
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
     this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt51; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
+  // il NOS spinge solo col gas giù, in marcia avanti, con le ruote a terra e un po' di velocità (gt58)
+  get nosReady() { return !!this.S.nos && this.nosK > 0.02 && this.gear > 0 && !this.air && this.power > 0.1 && !this.inWater; }
   // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
   setSpec(spec) {
     this.S = spec; this.rk = spec.redline / 7200; this.tq = spec.tq || 1; this.H = spec.H || 1.5;
@@ -55,6 +63,7 @@ export class Car {
     // impennata: quanto si alza un due ruote, dalla ripresa in prima (un cinquantino poco, una sportiva tanto; la bici a forza di gambe)
     this.whK = !spec.two ? 0 : spec.pedal ? 0.7 : clamp(0.45 + 345 * (spec.tq || 1) * spec.gears[0] * spec.final * 0.88 / spec.r / spec.m / 14, 0.5, 1.1);
     this.wh = this.whV = 0;
+    this.boost = 0; this.nosK = spec.nos ? 1 : 0; this.nosOn = false; this.nosF = 0;   // pressione della turbina, bombola piena, spinta del NOS (0..1)
     if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
   place(x, z, yaw) {
@@ -90,9 +99,9 @@ export class Car {
     const dRate = inp.analog ? 10 : grow ? 3.2 : 5;
     this.dem += clamp(want - this.dem, -dRate * dt, dRate * dt);
     const c = Math.sign(this.dem) * Math.abs(this.dem) ** (inp.analog ? 1.15 : 1.3);
-    const aMax = Math.min(mu * G * 0.95, G * Math.tan(0.8)), room = clamp((sp - 1.5) / 6, 0, 1);
+    const aMax = Math.min(mu * G * 0.95, G * Math.tan(S.lean || 0.8)), room = clamp((sp - 1.5) / 6, 0, 1);
     const leanMax = Math.atan(aMax / G), leanT = -c * leanMax * (0.35 + 0.65 * room);   // positiva = a sinistra
-    const w = 8.5; this.leanV += ((leanT - this.lean) * w * w - this.leanV * 2 * w) * dt; this.lean += this.leanV * dt;
+    const w = S.leanW || 8.5; this.leanV += ((leanT - this.lean) * w * w - this.leanV * 2 * w) * dt; this.lean += this.leanV * dt;
     const rLean = G * Math.tan(this.lean) / Math.max(2, sp) * Math.sign(this.u || 1);
     const bar = -c * clamp(0.5 - sp * 0.02, 0.2, 0.5), rBar = this.u * Math.tan(bar) / Lb;   // manubrio, a passo d'uomo
     const k = clamp((sp - 2) / 4, 0, 1), rT = rLean * k + rBar * (1 - k);
@@ -137,9 +146,11 @@ export class Car {
     if (this.gear === -1 && this.auto) { const t = thr; thr = brk; brk = t; }   // in retro: freno = gas
     // --- sterzo sensibile alla velocità
     const sp = Math.abs(this.u);
-    const maxSteer = clamp(0.58 - sp * 0.0105, 0.1, 0.58);
+    let maxSteer = clamp(0.58 - sp * 0.0105, 0.1, 0.58);
+    if (S.drift) maxSteer = clamp(0.58 + 0.2 * S.drift - sp * 0.0095, 0.1 + 0.1 * S.drift, 0.8);   // kit da derapata: più angolo, per controsterzare
     let target = -inp.steer * maxSteer;   // angolo positivo = sinistra (convenzione: v e r positivi a sinistra)
     let rate = (Math.abs(target) > Math.abs(this.steer) ? 2.6 : 4.5) * (inp.analog ? 3 : 1);
+    if (S.steerK) rate *= S.steerK;
     if (S.two) { target = this.steer; rate = 0; }   // in sella lo sterzo lo decide la piega (più sotto, twoTurn)
     this.steer += clamp(target - this.steer, -rate * dt, rate * dt);
     // --- motore e trasmissione
@@ -148,7 +159,7 @@ export class Car {
     const wheelW = this.u / S.r;                      // rad/s ruote
     let engW = Math.abs(wheelW * ratio) * 60 / (2 * Math.PI);
     // frizione in partenza: il motore sale di giri anche da fermo
-    const rk = this.rk, launch = S.idle + thr * 3200 * rk;
+    const rk = this.rk, launch = S.idle + thr * (3200 + (S.launch || 0)) * rk;
     if (this.gear !== 0 && engW < launch && thr > 0.05) { this.clutch = clamp(engW / launch, 0.25, 1); engW = Math.max(engW, launch * (1 - this.clutch) + engW * this.clutch); }
     else this.clutch = 1;
     engW = Math.max(S.idle, engW);
@@ -158,12 +169,20 @@ export class Car {
     if (this.rpm > S.redline) { limiter = true; this.limiterT += dt; } else this.limiterT = 0;
     const D = S.two ? DRIVE.gt50 : this.drive;   // moto e scooter: la loro guida (gt48) resta com'è
     let Te = (D.ped === 1 ? thr : Math.pow(thr, D.ped)) * torque(this.rpm / rk, D.lo) * this.tq * this.power * (1 + D.conv * (1 - this.clutch) / 0.75);
+    if (S.tilt) Te *= 1 + S.tilt * (this.rpm / S.redline - 0.5);
+    if (S.turbo) {   // turbina: sotto un certo regime non soffia; sale col gas giù col suo ritardo, crolla quando si alza il piede o si cambia
+      const T = S.turbo, x = clamp((this.rpm / S.redline - T.on + 0.16) / 0.32, 0, 1), want = this.gear === 0 || this.shiftT > 0 ? 0.35 : thr * x * x * (3 - 2 * x);
+      if (thr < 0.2 && this.boost > 0.45 && !this.bov) { this.bov = true; this.events.push({ t: 'bov', k: this.boost }); } else if (thr > 0.4) this.bov = false;
+      this.boost += (want - this.boost) * Math.min(1, dt / (want > this.boost ? T.lag * (1.2 - 0.5 * x) : 0.12));
+      Te *= 1 - T.lo + (T.lo + T.k) * this.boost;
+    }
+    if (S.vlim) Te *= clamp((S.vlim - this.u) / 4, 0, 1);
     if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
     if (this.rpm > S.limiter) Te = 0;
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
     Te -= (1 - thr) * (12 + this.rpm / rk * 0.0075) * (S.eb ?? Math.max(0.45, this.tq));       // freno motore (sui due ruote in proporzione alla coppia)
     let Fdrive = 0;
-    if (this.assist && Math.abs(this.u) > 1) { const beta = Math.abs(Math.atan2(this.v, Math.abs(this.u))); Te *= clamp(1 - (beta - 0.12) * 4, 0.25, 1); }
+    if (this.assist && Math.abs(this.u) > 1) { const beta = Math.abs(Math.atan2(this.v, Math.abs(this.u))); Te *= S.drift ? clamp(1 - (beta - 0.12 - 0.5 * S.drift) * 4, 0.25, 1) : clamp(1 - (beta - 0.12) * 4, 0.25, 1); }
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
     // a pedale alzato il freno motore si oppone solo al moto: da fermo non spinge mai l'auto (prima la faceva arretrare)
     if (thr < 0.05) Fdrive = -Math.sign(this.u) * Math.abs(Fdrive) * Math.min(1, Math.abs(this.u) / 2);
@@ -171,6 +190,15 @@ export class Car {
       // massimo da fermi); a pedali fermi si va per inerzia; indietro si spinge la bici a mano, piano
       Fdrive = this.gear === -1 ? -thr * (this.u > -1.4 ? 170 : 0) : thr * Math.min(S.fmax, S.watt / Math.max(0.5, this.u));
       this.rpm = 0;
+    }
+    // --- NOS (gt58): spinta che cresce in un terzo di secondo e si aggiunge a quella del motore; senza premerlo la bombola si
+    // ricarica guidando. In derapata spinge meno, vicino alla velocità limite si spegne: è uno scatto, non un razzo
+    let Fnos = 0;
+    if (S.nos) {
+      const N = S.nos, go = !!inp.nos && thr > 0.3 && this.nosReady && (this.nosOn || this.nosK > 0.08);
+      this.nosOn = go; this.nosF += clamp((go ? 1 : 0) - this.nosF, -dt * 6, dt * 3);
+      if (go) this.nosK = Math.max(0, this.nosK - dt / N.cap); else if (!inp.nos && Math.abs(this.u) > 2) this.nosK = Math.min(1, this.nosK + dt / N.rec);
+      if (this.nosF > 0 && this.u > -0.5 && !this.air) Fnos = S.m * N.push * this.nosF * Math.min(1, thr) * this.power * clamp(1.15 - this.slipR * 1.5, 0.35, 1) * clamp(26 / Math.max(1, this.u), 0.5, 1) * (0.55 + 0.45 * clamp(this.u / 10, 0, 1)) * clamp(((S.vlim || 95) - this.u) / 6, 0, 1) * clamp((S.limiter * 1.12 - this.rpm) / (S.limiter * 0.1), 0, 1);
     }
     // --- cambio automatico
     if (this.auto && this.gear > 0 && this.shiftT <= 0) {
@@ -204,33 +232,40 @@ export class Car {
     const onGround = !this.air;
     let Fzf = S.m * G * S.b / L - S.m * ax * S.h / L, Fzr = S.m * G * S.a / L + S.m * ax * S.h / L;
     Fzf = Math.max(Fzf, 800); Fzr = Math.max(Fzr, 800);
+    const aero = S.down ? S.down * this.u * this.u : 0; if (aero) { Fzf += aero * 0.42; Fzr += aero * 0.58; }
     if (!onGround) { Fzf = Fzr = 0; }
     const u = this.u, v = this.v, r = this.r;
     let Fyf = 0, Fyr = 0;
-    const mu = S.mu * (this.inWater ? 0.3 : 1);
+    const mu = S.mu * (this.inWater ? 0.3 : 1), fF = S.awd || 0;
     if (Math.abs(u) > 1.0) {
       const af = Math.atan2(v + S.a * r, Math.abs(u)) - this.steer * Math.sign(u);
       const ar = Math.atan2(v - S.b * r, Math.abs(u));
       const tire = (alpha, Fz, grip) => -grip * Fz * Math.sin(1.2 * Math.atan(S.B * alpha));   // curva morbida: oltre il limite scivola senza crollare
       const handGrip = this.hand ? 0.42 : 1;
       // aderenza posteriore ridotta se c'è pattinamento (cerchio di aderenza)
-      const FxR = Fdrive;
-      const lim = mu * Fzr; const used = Math.min(this.assist ? 0.4 : D.naUsed, Math.abs(FxR) / (lim + 1));
-      Fyf = tire(af, Fzf, mu);
-      Fyr = tire(ar, Fzr, mu * 1.08 * handGrip * Math.sqrt(1 - used * used));
+      const FxR = fF ? Fdrive * (1 - fF) : Fdrive;   // con la trazione integrale una parte della spinta (e della fatica) va davanti
+      const lim = mu * Fzr; const used = Math.min(this.assist ? 0.4 : D.naUsed, Math.abs(FxR) / (lim + 1)) * (S.used || 1);
+      // kit da derapata: col gas giù, quando il retro è già partito, le gomme lasciano scorrere e il traverso si tiene
+      let gD = 1; if (S.drift) { const b = Math.abs(Math.atan2(v, Math.abs(u))); this.dk = this.hand || u < 4 ? 0 : S.drift * clamp((b - 0.12) / 0.16, 0, 1) * clamp((thr - 0.15) * 2.5, 0, 1); gD = 1 - 0.6 * this.dk; }
+      const usedF = fF ? Math.min(0.35, Math.abs(Fdrive) * fF / (mu * Fzf + 1)) : 0;
+      Fyf = tire(af, Fzf, mu * gD * (S.gF || 1) * (fF ? Math.sqrt(1 - usedF * usedF) : 1));
+      Fyr = tire(ar, Fzr, mu * 1.08 * gD * (S.gR || 1) * handGrip * Math.sqrt(1 - used * used));
       this.slipF = Math.abs(af); this.slipR = Math.abs(ar);
     } else { this.slipF = this.slipR = 0; }
     // forza di trazione limitata dall'aderenza (controllo trazione se assistenze attive)
-    const tractionLim = mu * Fzr * (this.assist ? 0.98 : D.naTrac);
+    let tractionLim = mu * Fzr * (this.assist ? 0.98 : D.naTrac);
+    if (fF) tractionLim = Math.min(tractionLim / (1 - fF), mu * (Fzf + Fzr) * 0.8);
+    if (S.trac) tractionLim *= S.trac;
     let Fx = clamp(Fdrive, -tractionLim * 1.2, tractionLim);
     this.wheelSpin = Math.max(0, (Math.abs(Fdrive) - tractionLim) / (tractionLim + 1));
     if (this.assist) this.wheelSpin = Math.min(this.wheelSpin, 0.12);
-    if (this.inWater) Fx *= 0.25;
+    if (Fnos) Fx += Fnos;
+    if (this.inWater) Fx *= fF ? 0.45 : 0.25;
     // freni
     let Fb = 0;
     if (brk > 0) Fb += brk * S.brake;
     if (this.hand) Fb += S.hand;
-    const brakeLim = mu * (Fzf + Fzr) * 1.0;
+    const brakeLim = mu * (Fzf + Fzr) * (S.brkK || 1.0);
     // hold: senza pedali, sotto il passo d'uomo l'auto si ferma e resta ferma anche in salita o in discesa
     if (onGround && inp.thr < 0.05 && inp.brk < 0.05 && Math.abs(u) < 1.6) Fb = Math.max(Fb, S.m * G * 0.42 + 1800);
     Fb = Math.min(Fb, brakeLim);
@@ -250,11 +285,18 @@ export class Car {
     } else if (Math.abs(u) > 1.0 && onGround) {
       const dv = (Fyf * Math.cos(this.steer) + Fyr) / S.m - u * r;
       let dr = (S.a * Fyf * Math.cos(this.steer) - S.b * Fyr) / S.Iz;
-      if (this.assist && !this.hand) {   // controllo stabilità: riporta l'imbardata verso quella "di traiettoria"
-        const rMax = mu * G / Math.max(3, Math.abs(u));
+      const kD = S.drift ? this.dk : 0;
+      if (kD) {   // in traverso l'angolo resta dov'è: lo si apre sterzando verso l'interno, lo si chiude controsterzando; oltre i 40° circa si ferma
+        const b = Math.atan2(v, Math.abs(u)), rT = (Fyf * Math.cos(this.steer) + Fyr) / (S.m * u) + clamp(this.steer, -0.45, 0.45) * 2.2 + b * 0.5 + Math.sign(b) * Math.max(0, Math.abs(b) - 0.62) * 5;
+        dr = dr * (1 - kD) + (rT - r) * 7 * kD;
+      }
+      if (this.assist && !this.hand && kD < 0.05) {   // controllo stabilità: riporta l'imbardata verso quella "di traiettoria"
+        let rMax = mu * G / Math.max(3, Math.abs(u)), kS = 5.5;
+        if (aero) rMax *= 1 + aero / (S.m * G);
+        if (S.drift) { kS = 5.5 - 2.5 * S.drift; rMax *= 1 + 0.35 * S.drift; }   // gli aiuti lasciano andare un po' il retro
         const rT = clamp(u * Math.tan(this.steer) / L, -rMax, rMax);
         if (Math.abs(r) > Math.abs(rT) || Math.sign(r) !== Math.sign(rT)) dr += (rT - r) * 5.5;
-      } else if (D.naYaw && !this.hand) {   // senza aiuti: lascia derapare, frena solo l'imbardata che va oltre di molto la traiettoria
+      } else if (D.naYaw && !this.hand && kD < 0.05) {   // senza aiuti: lascia derapare, frena solo l'imbardata che va oltre di molto la traiettoria
         const rMax = mu * G / Math.max(3, Math.abs(u)) * 1.2, rT = clamp(u * Math.tan(this.steer) / L, -rMax, rMax);
         const ex = Math.sign(r) === Math.sign(rT) ? Math.abs(r) - Math.abs(rT) - 0.2 : Math.abs(r) - 0.2;
         if (ex > 0) dr -= Math.sign(r) * ex * D.naYaw * 4;
@@ -278,7 +320,7 @@ export class Car {
     const gnew = w.surfaceAt(this.x, this.z, this.y);
     if (this.air) {
       this.vy -= G * dt; this.y += this.vy * dt;
-      if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy }); } this.y = gnew; this.vy = 0; this.air = false; }
+      if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy * (S.landK || 1) }); } this.y = gnew; this.vy = 0; this.air = false; }
     } else if (gnew > this.y + 2.5 && (this.wallT = (this.wallT || 0) + dt) < 1.5) {
       // gradino enorme (il monte sopra una galleria, una scarpata): è un muro, non si viene sbalzati in cima.
       // Se dopo 1.5 s si è ancora "sotto" (riquadro caricato in ritardo) si sale lo stesso per non restare incastrati
@@ -294,11 +336,12 @@ export class Car {
     this.roll += (roll - this.roll) * Math.min(1, dt * 10);
     // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
     const lat = -this.u * this.r;   // >0 curva a destra
-    this.bodyPitch += (clamp(-(this.lastAx || 0) * 0.006, -0.06, 0.06) - this.bodyPitch) * Math.min(1, dt * 6);
-    this.bodyRoll += (clamp(lat * 0.006, -0.07, 0.07) - this.bodyRoll) * Math.min(1, dt * 6);
+    const kB = S.rollK || 1;   // molle e barre più rigide: la scocca si muove meno
+    this.bodyPitch += (clamp(-(this.lastAx || 0) * 0.006, -0.06, 0.06) * kB - this.bodyPitch) * Math.min(1, dt * 6);
+    this.bodyRoll += (clamp(lat * 0.006, -0.07, 0.07) * kB - this.bodyRoll) * Math.min(1, dt * 6);
     this.wheelRot += this.u / S.r * dt * (this.hand && Math.abs(this.u) > 2 ? 0.2 : 1) + (this.wheelSpin > 0.2 ? thr * 40 * dt : 0);
     // acqua
-    this.inWater = gnew < -0.7 ? Math.min(3, this.inWater + dt) : 0;
+    this.inWater = gnew < -0.7 - (S.wade || 0) ? Math.min(3, this.inWater + dt) : 0;
     this.collide();
   }
 
