@@ -297,7 +297,7 @@ export class Person {
     if (this.act === 'talk') { const q = this.t * 5.5; J.lf.rotation.x -= k * (0.45 + 0.3 * Math.sin(q)); J.la.rotation.x -= k * 0.22 * (1 + Math.sin(q * 0.7)); J.la.rotation.z -= k * 0.12; J.head.rotation.x += 0.07 * Math.sin(q * 0.8) * k; }
     else if (this.act === 'wipe') { const q = this.t * 5; J.la.rotation.x += (-0.5 + 0.08 * Math.cos(q) - J.la.rotation.x) * k; J.lf.rotation.x += (-0.95 - J.lf.rotation.x) * k; J.la.rotation.y = 0.3 * Math.sin(q) * k; J.hips.rotation.x += 0.14 * k; J.head.rotation.x += 0.3 * k; }
     sipArm(J, this.act === 'sip' ? k : 0, this.cup);
-    if (this.fig) { const w = this.w; w.gaze = this.hy; w.mL = this.rest ? 1 : this.act === 'sip' ? k : 0; w.mU = this.act === 'wipe' ? k : 0; w.sitk = this.seat ? (this.act === 'talk' ? k : 0) : 0; w.mg = this.cup ? 0.75 : 0; w.sip = this.act === 'sip' ? k : 0; this.fig.tilt = this.cup ? -(this.cup.userData.drink ? 0.95 : 0.25) * ss(0.55, 1, w.sip) : 0; }
+    if (this.fig) { const w = this.w; w.gaze = this.hy; w.mL = this.rest ? 1 : this.act === 'sip' ? k : 0; w.mU = this.act === 'wipe' ? k : 0; w.sitk = this.seat ? (this.act === 'talk' ? k : 0) : 0; w.mg = this.cup || this.act === 'wipe' ? 0.75 : 0; w.sip = this.act === 'sip' ? k : 0; this.fig.tilt = this.cup ? -(this.cup.userData.drink ? 0.95 : 0.25) * ss(0.55, 1, w.sip) : 0; }
   }
   // via: tutti i materiali (makeHero li fa apposta), le geometrie dei pezzi in più
   dispose() { if (this.fig) this.fig.dispose(); const ms = new Set(this.mats); this.G.traverse((o) => { if (o.isMesh) ms.add(o.material); }); for (const m of ms) m.dispose(); for (const g of this.geos) g.dispose(); }

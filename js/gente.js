@@ -224,7 +224,7 @@ export class Anima {
   }
   // dita, dissolvenza dalla posa di prima, appoggio a terra
   finish(key, dt, grip, phone, plant) {
-    const Q = this.Q, H = this.H, B = this.B, G = B.fing[grip > 0.9 ? 2 : grip > 0.5 ? 1 : 0], R = BI.fingR * 4, L = BI.fingL * 4; for (let i = 0; i < 12; i++) { Q[R + i] = G[i]; Q[L + i] = B.fing[phone ? 0 : grip > 0.9 ? 2 : 0][12 + i]; }
+    const Q = this.Q, H = this.H, B = this.B, G = B.fing[grip > 0.9 ? 2 : grip > 0.5 ? 1 : 0], R = BI.fingR * 4, L = BI.fingL * 4; const GL = B.fing[phone ? 0 : grip > 0.9 ? 2 : this.st && this.st.mg > 0.5 ? 1 : 0]; for (let i = 0; i < 12; i++) { Q[R + i] = G[i]; Q[L + i] = GL[12 + i]; }
     if (key !== this.key) { if (!this.first) { this.F.set(this.V); cp(this.FH, this.VH); this.fl = this.fade = key === 'fall' ? 0.12 : 0.28; } this.key = key; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); if (f > 0) mix(Q, H, this.F, this.FH, f * f * (3 - 2 * f)); }
     const f0 = this.first; this.first = false; this.V.set(Q); cp(this.VH, H); this.phone = phone;
