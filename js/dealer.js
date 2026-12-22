@@ -14,7 +14,7 @@ import { Geo } from './workshop.js?v=gt57';
 import { Room, Person, rng, pick, span, shade, chair, table, plant, board } from './rooms.js?v=gt57';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const euro = (v) => Math.round(v).toLocaleString('it-IT') + ' €';
+const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 
 // ---- cosa si vende: niente Maestrale (è già tua), niente mezzi di servizio (taxi, polizia, soccorso, camion: solo nel traffico)
 const BUY = VEHICLES.filter((v) => !v.hero && v.w > 0 && (!v.two || v.vmax));   // (un due ruote senza vmax sarebbe una forma sbagliata)

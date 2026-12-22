@@ -34,7 +34,7 @@ export class ShopMenu {
       const b = document.createElement('button'); b.className = 'svI' + (i === this.sel ? ' sel' : ''); b.disabled = !!it.off;
       const a = document.createElement('span'); a.textContent = it.t; const sm = document.createElement('small'); sm.textContent = it.sub || ''; a.appendChild(sm);
       if (it.col) { const dot = document.createElement('i'); dot.className = 'svDot'; dot.style.background = it.col; a.prepend(dot); }
-      const pr = document.createElement('b'); pr.textContent = it.p ? (it.plus ? '+' : '') + it.p.toLocaleString('it-IT') + ' €' : ''; if (it.plus) pr.className = 'plus'; b.append(a, pr);
+      const pr = document.createElement('b'); pr.textContent = it.p ? (it.plus ? '+' : '') + it.p.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' : ''; if (it.plus) pr.className = 'plus'; b.append(a, pr);
       b.addEventListener('click', (e) => { e.preventDefault(); if (it.peek && i !== this.sel && !it.off) { this.sel = i; this.render(); return; } this.sel = i; this.pick(i); }); L.appendChild(b);
     });
     // tavolozza: un bottone tondo per colore (quello scelto con l'anello), al massimo 8 per riga

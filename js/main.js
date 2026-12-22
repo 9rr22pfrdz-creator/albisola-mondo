@@ -925,7 +925,7 @@ const EX = new Explosives(scene, world, ARM, FX3);           // granate, molotov
 
 // ---------------- negozi in cui si entra (gt46): porta a vetri, stacco nero, stanza a sé (js/interior.js, js/rooms.js), menu al
 // bancone (js/shopmenu.js, uno per tutti; cosa si vende in js/menus.js). Mentre si è dentro, fuori è tutto fermo (frame)
-const MENU = new ShopMenu({ money: () => fmtMoney(G.money), touch: isTouch });
+const MENU = new ShopMenu({ money: () => eur(G.money), touch: isTouch });
 const SHOPC = { get G() { return G; }, hero, ARM, audio, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), get help() { return help; }, writeSave: () => writeSave(), talk: (t) => INT.talk(t), eat: (k, n) => eatFood(k, n),
   touch: isTouch, wear: (L) => wearLook(L), preview: (L) => previewLook(L), turn: (a) => { ST.fyaw += a; }, tipArmi: () => TIP_ARMI(),
   hour: () => DN.hour, home: { own: (d) => !!G.homes[d.id], buy: (d) => homeBuy(d), sell: (d) => homeSell(d), sleep: (d) => homeSleep(d), save: () => { writeSave(); flash('Partita salvata'); } } };   // case (js/home.js)   // vestiti: tieni, prova, gira la camera; aiuto delle armi
