@@ -826,10 +826,24 @@ export class World {
     keep(d.trees, (it) => free(it[0], it[1])); keep(d.props, (it) => free(it[0], it[1])); keep(d.umb, (it) => free(it[0], it[1]));
     keep(d.cars, (it) => free(it[0], it[1], 1.6)); keep(d.zeb, (it) => free(it[0], it[1], -9));
     if (!d.wl) return;
+    // muretti e siepi davanti a un portone: punti in più dove il tratto entra nel varco e dove ne esce (ogni 25 cm), così
+    // sotto si toglie solo quel pezzo e non tutto il muro da un vertice all'altro
+    const spezza = (p) => {
+      const o = [p[0], p[1]];
+      for (let q = 2; q < p.length; q += 2) {
+        const x0 = p[q - 2], z0 = p[q - 1], dx = p[q] - x0, dz = p[q + 1] - z0, L = Math.hypot(dx, dz);
+        if (GA.some((g) => { const t = Math.max(0, Math.min(1, ((g[0] - x0) * dx + (g[1] - z0) * dz) / (L * L || 1))); return Math.hypot(x0 + dx * t - g[0], z0 + dz * t - g[1]) < 12; })) {
+          const m = Math.ceil(L / 0.25); let v0 = varco(x0, z0, 0.2);
+          for (let e = 1; e < m; e++) { const v = varco(x0 + dx * e / m, z0 + dz * e / m, 0.2); if (v !== v0) { const f = (v ? e - 1 : e) / m; if (f > 0) o.push(x0 + dx * f, z0 + dz * f); } v0 = v; }
+        }
+        o.push(p[q], p[q + 1]);
+      }
+      return o;
+    };
     const out = [];
     for (const w of d.wl) {
       if (w[0] >= 11 && w[0] <= 13) { out.push(w); continue; }   // bordi, coperture e portali dell'autostrada: già tenuti fuori dalle carreggiate dal costruttore
-      const r3 = w[0] === 9 || w[0] === 10, st = r3 ? 3 : 2, p = w[2], np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
+      const r3 = w[0] === 9 || w[0] === 10, st = r3 ? 3 : 2, p = r3 || !GA.length ? w[2] : spezza(w[2]), np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
       let run = [], cut = false;
       const flush = () => { if (run.length >= st * 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = []; };
       for (let q = 0; q < np; q++) {
@@ -913,12 +927,18 @@ export class World {
         // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
         const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb) : null;
         if (plan && gd) {   // davanti al portone niente tende, targhe o vetrine finte
-          const yr = gd.yTop - ge + 0.05;
+          const yr = gd.yTop - ge + 0.05, suoi = new Set((e[3] || []).map((sh) => sh[0]).filter(Boolean));
           plan.items = plan.items.filter((it) => {
             const a = it.s0 ?? it.s - (it.maxW || 0.9) / 2, bq = it.s1 ?? it.s + (it.maxW || 0.9) / 2, ylo = it.yc !== undefined ? it.yc - (it.h || 0.5) / 2 : (it.y ?? 0) - 0.6;
             if (it.t === 'sign' && it.text === (gd.sh[0] || gd.name)) return true;   // la sua insegna resta sempre, anche se tocca l'architrave
+            if (it.t === 'sign' && it.yc !== undefined && !suoi.has(it.text) && bq > gd.s0 - 0.25 && a < gd.s1 + 0.25) return false;   // sopra il portone niente insegne di negozi inventati
             return bq < gd.s0 - 0.25 || a > gd.s1 + 0.25 || ylo > yr;
           });
+        }
+        // palazzi bassi: l'insegna non supera la cima del muro (più il parapetto dei tetti piani) e resta sopra il portone
+        if (plan) for (const it of plan.items) if (it.t === 'sign' && it.yc !== undefined) {
+          const hh = (it.h || 0.5) / 2, top = ytop - ge - hh - 0.05;
+          if (it.yc > top) it.yc = Math.min(it.yc, Math.max(top, gd ? gd.yTop - ge + hh + 0.05 : 2 + hh));
         }
         if (plan && dq.length) for (const o of dq) {   // davanti alla porta niente targhe o scritte sul vetro; sotto e accanto all'insegna aggiunta niente altro
           const c = o.f * L, mine = o.s && plan.items.find((it) => it.t === 'sign' && it.text === o.n && Math.abs(it.s - c) < it.maxW / 2 + 0.1);
