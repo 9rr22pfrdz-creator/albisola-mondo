@@ -82,17 +82,18 @@ export class Velivoli {
       const v = VEHICLES[M.veh]; if (!v.volo || !M.group || Math.hypot(x - ax, z - az) > 10 + D) return;
       const g = airGeo(v.P.k, false), H = []; if (!g.boundingBox) g.computeBoundingBox(); CM.geometry = g; CM.matrixWorld.copy(M.group.matrixWorld);
       CR.ray.origin.set(ax, ay, az); const tocca = (x, y, z, far) => { H.length = 0; CR.ray.direction.set(x, y, z); CR.far = far; CM.raycast(CR, H); return H.length; };
-      if (tocca(0, 1, 0, 3) && tocca(0, -1, 0, 2)) return;   // la testa è dentro un'ala bassa o un motore (non sono solidi): lì la camera resta dov'era
-      tocca((bx - ax) / D, (by - ay) / D, (bz - az) / D, b);
-      for (const h of H) if (h.distance < b && !(v.heli && CM.worldToLocal(h.point).y > g.boundingBox.max.y - 0.25)) b = h.distance;   // le pale del rotore no: sono sottili e la camera ci salterebbe attorno
+      if (!tocca((bx - ax) / D, (by - ay) / D, (bz - az) / D, b)) return; let t = b;
+      for (const h of H) if (h.distance < t && !(v.heli && CM.worldToLocal(h.point).y > g.boundingBox.max.y - 0.25)) t = h.distance;   // le pale del rotore no: sono sottili e la camera ci salterebbe attorno
+      if (t < b && tocca(0, 1, 0, 3) && tocca(0, -1, 0, 2)) this.immerso = true; b = t;   // testa dentro un'ala bassa o un motore (non sono solidi)
     };
     if (!N.gone) prova(N, this.C.car.x, this.C.car.z); for (const o of this.C.LEFT) prova(o.M, o.x, o.z);
     return b > D + 0.29 ? 1 : Math.max(0.1, (b - 0.3) / D);
   }
   // sposta la camera a piedi: se all'altezza solita c'è di mezzo un'ala si abbassa alle spalle, se no si accosta. p = { x, y, z } da correggere
   camLibera(ax, ay, az, p) {
-    let k = this.camPiedi(ax, ay, az, p.x, p.y, p.z); if (k === 1) return;
-    const y = Math.min(p.y, ay - 0.25), q = k < 0.85 ? this.camPiedi(ax, ay, az, p.x, y, p.z) : 0; if (q > k + 0.05) { k = q; p.y = y; }
+    this.immerso = false; let k = this.camPiedi(ax, ay, az, p.x, p.y, p.z); if (k === 1) return;
+    if (this.immerso) { ay -= 0.75; p.y = ay; k = Math.max(0.3, this.camPiedi(ax, ay, az, p.x, p.y, p.z)); }   // si guarda da sotto l'ala, all'altezza della vita
+    else { const y = Math.min(p.y, ay - 0.25), q = k < 0.85 ? this.camPiedi(ax, ay, az, p.x, y, p.z) : 0; if (q > k + 0.05) { k = q; p.y = y; } }
     p.x = ax + (p.x - ax) * k; p.y = ay + (p.y - ay) * k; p.z = az + (p.z - az) * k;
   }
   fermo(M) { if (M.rig) { M.rig.update(0.001, { rpm: 0, A: null, open: 0 }); M.rig.lights(false, false); } }
