@@ -34,7 +34,7 @@ export class Velivoli {
   }
   // ---------- modello guidabile: quello di main (vehModel) con le luci e le parti mobili del velivolo
   static vesti(M, D) {
-    const H = POSTI[VEHICLES[M.veh].P.k]; return Object.assign(M, { rig: D.rig, eye: [H.z + 0.15, H.seat + 0.72], occhio: { x: H.x, y: H.seat + 0.72, z: H.z + 0.16 }, siren: () => {}, lamps: () => {}, nt: 0, night: (k) => { M.nt = k; } });
+    const H = POSTI[VEHICLES[M.veh].P.k]; return Object.assign(M, { rig: D.rig, eye: [H.z + 0.15, H.seat + 0.72], occhio: { x: H.x, y: H.seat + (H.occ || 0.72), z: H.z + 0.16 }, siren: () => {}, lamps: () => {}, nt: 0, night: (k) => { M.nt = k; } });
   }
   sodo(x, z) {   // 0 asfalto, 1 erba di pista, 2 campo; si ricorda per qualche metro (lo chiede la fisica a ogni passo)
     const s = this.sg; if (Math.abs(x - s.x) + Math.abs(z - s.z) < 3) return s.v; s.x = x; s.z = z;

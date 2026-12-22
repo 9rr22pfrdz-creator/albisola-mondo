@@ -27,7 +27,7 @@ export const AIR_SHAPES = {
 const SIT = (o = {}) => ({ lean: -0.12, arm: 0.85, el: 0.75, thigh: 1.45, knee: 1.25, ...o });
 export const POSTI = {
   a_rondine: { x: 0.27, z: 0.12, seat: 0.98, R: SIT() }, a_saetta: { x: 0, z: -0.72, seat: 1.02, R: SIT({ lean: -0.2, arm: 0.6, el: 0.6, knee: 1.05 }) }, a_gabbiano: { x: 0.42, z: 3.55, seat: 1.72, R: SIT() },
-  a_falco: { x: 0, z: 2.95, seat: 1.78, R: SIT({ lean: -0.28, arm: 0.5, el: 0.6, thigh: 1.5, knee: 1.0 }) }, a_libellula: { x: -0.33, z: 0.3, seat: 1.02, R: SIT({ arm: 0.55 }) }, a_calabrone: { x: -0.48, z: 3.35, seat: 1.62, R: SIT({ arm: 0.55 }) }, a_albatro: { x: 0.28, z: 1.15, seat: 2.02, R: SIT() },
+  a_falco: { x: 0, z: 2.95, seat: 1.78, occ: 0.95, R: SIT({ lean: -0.28, arm: 0.5, el: 0.6, thigh: 1.5, knee: 1.0 }) }, a_libellula: { x: -0.33, z: 0.3, seat: 1.02, R: SIT({ arm: 0.55 }) }, a_calabrone: { x: -0.48, z: 3.35, seat: 1.62, R: SIT({ arm: 0.55 }) }, a_albatro: { x: 0.28, z: 1.15, seat: 2.02, R: SIT() },
 };
 Object.assign(HELM, POSTI);
 
@@ -144,7 +144,7 @@ function falco(k) {
     C.linea(S, [[3.96, -89], [3.96, 89]], 0.05, GR, 0.006, 0, 14); C.linea(Q, [[3.88, -89], [3.88, 89]], 0.05, GR, 0.005, 0, 14); for (const s of [1, -1]) { C.linea(Q, [[3.88, s * 87], [1.5, s * 87]], 0.05, GR, 0.005, 0, 10); C.linea(S, [[4.7, s * 87], [3.96, s * 87]], 0.05, GR, 0.005, 0, 5); }
     F.piano(S, 2, 4.3, 1.52, '#2b2d31', 0.05); for (const s of [1, -1]) { S.add(box(0.03, 0.72, 1.85, s * 0.36, 1.92, 2.9), '#3a3e43', 8, false); S.add(box(0.16, 0.05, 1.3, s * 0.31, 2.16, 3.2), '#2b2d31', 8, false); for (let i = 0; i < 5; i++) S.add(box(0.03, 0.03, 0.05, s * 0.31, 2.2, 2.75 + i * 0.2), i % 2 ? '#c9a227' : '#9aa0a5', 8, false); } S.add(box(0.76, 0.95, 0.04, 0, 1.95, 1.96), '#3a3e43', 8, false);
     sedile(S, 0, 1.72, 2.92, 0.46, '#4a5238', 0.72, 0.3); for (const s of [1, -1]) S.add(box(0.05, 0.9, 0.1, s * 0.23, 2.05, 2.48, -0.3), '#2a2c30', 8, false); S.add(box(0.3, 0.05, 0.05, 0, 2.66, 2.36), '#e0b92c', 8, false);
-    cruscotto(S, 0, 2.2, 3.72, 0.66, 0.36, 3); for (const x of [-0.18, 0.18]) S.add(box(0.2, 0.18, 0.01, x, 2.16, 3.7, 0.12), '#16422f', 8, false); k.V.flat([0.11, 2.42, 3.86], [-0.11, 2.42, 3.86], [-0.11, 2.62, 3.74], [0.11, 2.62, 3.74], [0, 0.5, -0.86], '#26323a', 6.1); cloche(S, -0.3, 2.28, 3.42); S.add(box(0.07, 0.1, 0.14, 0.3, 2.24, 3.3), DARK, 8, false);
+    cruscotto(S, 0, 2.2, 3.72, 0.66, 0.36, 3); for (const x of [-0.18, 0.18]) S.add(box(0.2, 0.18, 0.01, x, 2.16, 3.7, 0.12), '#16422f', 8, false); for (const x of [0.11, -0.11]) S.add(rod(0.006, [x, 2.4, 3.87], [x * 0.9, 2.6, 3.76], 5), GR); S.add(rod(0.006, [0.099, 2.6, 3.76], [-0.099, 2.6, 3.76], 5), GR); cloche(S, -0.3, 2.28, 3.42); S.add(box(0.07, 0.1, 0.14, 0.3, 2.24, 3.3), DARK, 8, false);
     S.add(rod(0.018, [0, 1.93, 7.2], [0, 1.93, 7.75], 6, 0.006), MET); for (const z of [5.7, 5.0, 1.2, -0.6, -2.3, -4.1]) F.giro(S, z, 0.012, GR); for (const s of [1, -1]) { F.linea(S, [[5.0, s * 60], [1.2, s * 60]], 0.01, GR, 0.006, 0, 6); F.linea(S, [[1.2, s * 26], [-5.3, s * 26]], 0.01, GR, 0.006, 0, 8); F.linea(S, [[-0.6, s * 130], [-5.3, s * 130]], 0.01, GR, 0.006, 0, 8); F.chiazza(S, 5.6, 5.3, s * 104, s * 114, '#5a626a'); F.linea(S, [[4.6, s * 91], [3.0, s * 91]], 0.05, '#c8452e', 0.005, 0, 4); }
   }
   // prese d'aria ai lati, con lo stacco dalla fusoliera
