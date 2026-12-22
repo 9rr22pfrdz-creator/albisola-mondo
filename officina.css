@@ -84,7 +84,8 @@
 .soB s{position:absolute;top:0;bottom:0;transition:left .22s ease-out,width .22s ease-out}
 .soB[data-d="1"] s{background:var(--verde)}.soB[data-d="-1"] s{background:var(--rosso)}
 .soB em{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--cobalto-2)}
-#soHint{position:absolute;right:calc(14px + var(--sR));top:calc(16px + var(--sT));font:400 13px/1.6 var(--testo);color:var(--smalto);text-shadow:0 1px 3px #000}
+#soHint{position:absolute;right:calc(14px + var(--sR));top:calc(16px + var(--sT));font:400 13px/1.6 var(--testo);color:var(--smalto);background:rgba(8,18,38,.84);border-radius:5px;padding:5px 12px 5px 2px}
+#soHint:empty{display:none}
 #soHint .tasto{margin-left:10px;font-style:normal}
 #svPanel button:focus-visible,#so button:focus-visible{outline:3px solid var(--cielo);outline-offset:-3px}
 

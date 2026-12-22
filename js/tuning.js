@@ -102,7 +102,7 @@ export function choices(v, t, id) {
     else if (z < 0) L.unshift(mk('Nessuna', 0, undefined, !l, l ? -back : 0, null, !l));
     return L;
   }
-  return [mk('Di serie', 0, undefined, !l, -back, undefined, true), ...q.st.map((n, i) => mk(n, i + 1, undefined, l === i + 1, l === i + 1 ? 0 : priceOf(q, i + 1, v) - back, undefined, l === i + 1))];
+  return [mk('Di serie', 0, undefined, !l, -back, undefined, true), ...q.st.map((n, i) => mk(n, i + 1, undefined, l === i + 1, l === i + 1 ? 0 : Math.min(priceOf(q, i + 1, v) - back, i + 1 < l ? 0 : 1e9), undefined, l === i + 1))];
 }
 // lo stadio montato, in breve: «Turbina grande», «Ribassato», «Di serie»
 export function stageName(v, t, id) {

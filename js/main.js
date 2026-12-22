@@ -786,7 +786,7 @@ function svItems() {   // la prima pagina: i lavori dell'officina
   return [
     { id: 'repair', ico: 'chiave', n: 'Ripara', right: rp ? eur(rp) : '', p: rp, sub: rp ? 'Carrozzeria, vetri, motore e fari come nuovi' : 'Niente da riparare', off: !rp },
     { id: 'paint', ico: 'pennello', n: 'Rivernicia', right: eur(40), p: 40, sub: 'Scegli il colore' },
-    { id: 'reg', ico: 'garage', n: 'Registra a tuo nome', right: done ? '' : eur(regPrice()), p: done ? 0 : regPrice(), sub: v.hero ? 'La Maestrale GT è già tua' : NOW.reg ? 'È già nel tuo garage' : full ? `Garage pieno (${GAR_MAX}): togline uno dal menu` : 'La ritrovi nel garage, con le sue elaborazioni', off: !!(done || full) },
+    { id: 'reg', ico: 'garage', n: 'Registra a tuo nome', right: done ? '' : eur(regPrice()), p: done ? 0 : regPrice(), sub: v.hero ? 'La Maestrale GT è già tua' : NOW.reg ? 'È già nel tuo garage' : full ? `Garage pieno (${GAR_MAX}): togline uno dal menu` : v.bici ? 'La ritrovi nel tuo garage' : 'Lo ritrovi nel garage con le sue elaborazioni', off: !!(done || full) },
     ...(back ? [{ id: 'stock', ico: 'raddrizza', n: 'Torna di serie', right: '+ ' + eur(back), plus: true, p: 0, sub: 'Smonta tutte le elaborazioni' }] : []),
     { id: 'exit', ico: 'strada', n: 'Esci', p: 0, sub: 'Riprendi la guida' },
   ];

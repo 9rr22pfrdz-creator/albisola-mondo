@@ -94,7 +94,7 @@ export class Officina {
     if (o) {
       const short = o.cost - H.money();
       go.disabled = !!(o.on || o.lock || short > 0); go.textContent = o.on ? (this.id === 'paint' ? 'È già di questo colore' : (o.c ? o.n + ' · ' : '') + 'Montato') : o.lock ? 'Prima monta una bombola' : short > 0 ? 'Ti mancano ' + euro(short)
-        : (o.c && o.n ? o.n + ' · ' : '') + (this.id === 'paint' ? 'Vernicia' : o.cost < 0 ? 'Smonta' : 'Monta') + (o.cost < 0 ? ' · + ' + euro(-o.cost) : o.cost ? ' · ' + euro(o.cost) : ' · gratis');
+        : (o.c && o.n ? o.n + ' · ' : '') + (this.id === 'paint' ? 'Vernicia' : o.cost < 0 ? (o.next[this.id] ? 'Cambia' : 'Smonta') : 'Monta') + (o.cost < 0 ? ' · + ' + euro(-o.cost) : o.cost ? ' · ' + euro(o.cost) : ' · gratis');
     }
     if (this.id === 'paint') H.paint(o ? o.hex : null); else { H.paint(null); H.look(this.shown = o && o.next ? o.next : t); } H.view(this.id);
     if (!tunable(v)) { $('#soCmp').classList.add('hide'); return; } $('#soCmp').classList.remove('hide');
