@@ -2870,6 +2870,8 @@ window.__game.padMenu = (p, prima, dt) => PAUSA.joypad(padCroce(p), padCroce(pri
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
 Object.assign(window.__game, { CAMPI, PISTE });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
+// ai comandi di un velivolo parlano solo i consigli di volo: officine, bar, guida e gare aspettano che si scenda (gt59)
+const VOLOTIPS = new Set(['eli', 'aereo', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
 // (gt59 velivoli, prove) n passi di volo senza disegnare; f(car, inp, i): il pilota automatico della prova, true per fermarsi. A gioco in pausa (ST.paused) il disegno segue
 const voloSim = (n, dt = 1 / 60, f) => { for (let i = 0; i < n; i++) { if (f && f(car, inp, i)) return i; if (ST.mode === 'car') car.update(dt, inp); else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); } carEvents(); VOL.update(dt); volaAlto(); updateSea(dt); updateLeft(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateLife(dt); } return n; };
 Object.assign(window.__game, { voloSim, VOL, startAir, isAir, isTerra, carNow, footNow, camLook, frameCam: updateCamera });   // velivoli (prove, gt59)
