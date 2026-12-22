@@ -15,9 +15,9 @@ export const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6
 // ---------------- schema dei comandi: [azione, tastiera, joypad, telefono]; | separa le alternative, + i tasti insieme, @nome un'icona
 const COM = [
   ['In auto', 'auto', [
-    ['Gas', 'W|↑', 'RT', 'GAS, angolo in basso a destra: scorri in giù per darne meno'],
-    ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO, accanto al gas: da fermo va indietro'],
-    ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri (o inclina il telefono)'],
+    ['Gas', 'W|↑', 'RT', 'GAS, in basso a destra. Scorri in giù per dosarlo'],
+    ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO, accanto al gas'],
+    ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],
     ['NOS, se è montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
     ['Marce, col cambio manuale', 'Q E', 'LB RB', '+ e −'],
@@ -41,7 +41,7 @@ const COM = [
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Cambia camera', 'C', 'Y', '@camera'],
   ]],
-  ['A piedi', 'sali', [
+  ['A piedi', 'scendi', [
     ['Muoviti', 'W A S D|← ↑ ↓ →', 'Levetta sinistra', 'Pollice a sinistra: a fondo corsa corri'],
     ['Scatto', 'Maiusc', 'A', '@scatto'],
     ['Cammina piano', 'Alt', 'Levetta sinistra piano', 'Sposta poco il pollice'],
@@ -64,7 +64,7 @@ const COM = [
     ['Cambia camera', 'C', 'Y', '@camera'],
     ['Torna al largo, se incagliato', 'R', '', '@raddrizza'],
   ]],
-  ['In idrovolante', 'ala', [
+  ['In idrovolante', 'vola', [
     ['Decolla: gas a fondo in mare aperto', 'W|↑', 'RT', 'GAS'],
     ['Sali in quota', 'W|↑', 'RT', 'GAS'],
     ['Scendi di quota', 'S|↓', 'LT', 'FRENO'],
@@ -98,6 +98,7 @@ export class Pausa {
     const $ = (s) => document.querySelector(s);
     this.$ = { menu: $('#menu'), dove: $('#pzDove'), ora: $('#pzOra'), soldi: $('#pzSoldi'), tabs: $('#pzTabs'), tit: $('#pzTit'), campo: $('#pzCampo'), voci: $('#pzVoci'), fondo: $('#pzFondo'), det: $('#pzDet'), tasti: $('#pzTasti'), nota: $('#pzNota') };
     metti($('#mClose'), 'chiudi'); $('#mClose').addEventListener('click', () => { this.suono(1); this.chiudi(); });
+    this.$.voci.addEventListener('scroll', () => this.ancora(), { passive: true });
     this.$.menu.addEventListener('pointerdown', (e) => { this.usa(e.pointerType === 'touch' ? 2 : 0); });
   }
   chiudi() { this.X.chiudi(); }
@@ -120,7 +121,7 @@ export class Pausa {
     if (this.X.dev.on()) L.push({ id: 'sviluppatore', t: 'Sviluppatore', ico: 'sviluppatore', pag: () => this.X.dev.pagina(this) });
     return L;
   }
-  rifai(id) { this.fatte = this.sezioni(); this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); this.schede(); this.sezione(this.s, true); }   // compare o sparisce una sezione
+  rifai(id) { this.ricorda(); this.pila = []; this.fatte = this.sezioni(); this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); this.schede(); this.sezione(this.s, true); }   // compare o sparisce una sezione
   schede() {
     const T = this.$.tabs; T.textContent = '';
     this.fatte.forEach((q, i) => { const b = el('button', 'pzT' + (q.id === 'sviluppatore' ? ' dev' : '')); b.innerHTML = icona(q.ico); b.append(el('span', '', q.t)); b.addEventListener('click', () => { this.suono(0); this.sezione(i); }); T.appendChild(b); });
@@ -144,12 +145,12 @@ export class Pausa {
     // titolo con la freccia per tornare indietro: solo nelle pagine interne
     E.tit.textContent = ''; E.tit.classList.toggle('hide', this.pila.length < 2);
     if (this.pila.length > 1) { const b = el('button', 'pzIn'); b.innerHTML = icona('indietro'); b.append(el('span', '', P.t)); b.addEventListener('click', () => { this.suono(1); this.indietro(); }); E.tit.appendChild(b); }
-    this.campo(P); this.elenco(); E.voci.scrollTop = c.st || 0; this.segna(c.sel, true);
+    this.campo(P); this.elenco(); E.voci.scrollTop = c.st || 0; this.segna(c.sel, true); this.ancora();
   }
   campo(P) {
     const E = this.$.campo; if (this._cp === P && P.campo) return; this._cp = P; E.textContent = ''; E.classList.toggle('hide', !P.campo); if (!P.campo) return;
     const i = el('input'); i.type = 'text'; i.placeholder = P.campo.ph; i.value = P.campo.get(); i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('autocapitalize', 'off'); i.enterKeyHint = 'search'; const l = el('label'); l.innerHTML = icona(P.campo.ico || 'segnale'); l.appendChild(i); E.appendChild(l);
-    i.addEventListener('input', () => { P.campo.set(i.value); this.cima.sel = 0; this.cima.st = 0; this.V = P.voci().filter(Boolean); this.vuoto = !this.V.length; this.elenco(); this.segna(0, true); });
+    i.addEventListener('input', () => { P.campo.set(i.value); this.cima.sel = 0; this.cima.st = 0; this.V = P.voci().filter(Boolean); this.vuoto = !this.V.length; this.elenco(); this.segna(0, true); this.ancora(); });
     i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { i.blur(); } else if (e.key === 'ArrowDown') { e.preventDefault(); i.blur(); } else if (e.key === 'Enter') { i.blur(); if (this.V.some((v) => !v.tit)) this.scegli(this.cima.sel); } });
     this.inp = i;
   }
@@ -174,6 +175,7 @@ export class Pausa {
     });
     if (this.vuoto) E.appendChild(el('p', 'vuoto', this.cima.p.vuoto || 'Niente da mostrare'));
   }
+  ancora() { const E = this.$.voci; E.classList.toggle('giu', E.scrollTop + E.clientHeight < E.scrollHeight - 6); E.classList.toggle('su', E.scrollTop > 6); }   // l'elenco sfuma dove continua
   valore(i) {
     const v = this.V[i], r = this.righe[i]; if (!r || !r._t) return;
     if (v.opt) { const q = v.opt.l.find((o) => o[0] === v.opt.get()) || v.opt.l[0]; r._t.textContent = q[1]; } else { const B = v.bar, x = B.get(); r._t.textContent = B.f ? B.f(x) : x; r._m.style.width = clamp((x - B.a) / (B.b - B.a), 0, 1) * 100 + '%'; }
