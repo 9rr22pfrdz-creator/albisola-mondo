@@ -190,12 +190,17 @@ def sgombra(muri, n0):
 
 def posa(muri, suolo, pendio=0.08):
     """spartitraffico bassi fra due carreggiate a quote diverse: la quota media può finire sotto il ciglio di quella più alta. Dove il
-    terreno li coprirebbe salgono fin lì, con rampe dolci prima e dopo; oltre 2.5 m è la collina sopra una galleria, non un ciglio"""
+    terreno li coprirebbe salgono fin lì, con rampe dolci prima e dopo; oltre 2.5 m è la collina sopra una galleria, non un ciglio.
+    Conta anche il terreno appena accanto, dalla parte della carreggiata alta: con la sola mezzeria il New Jersey spuntava di
+    30 cm o restava sepolto, e da lì lo spartitraffico sembrava interrotto. Dalla parte bassa il muro scende da sé fino a terra."""
     bassi = [k for k, w in enumerate(muri) if w[0] == 11 and STILI[w[5]] in 'dnN' and not w[6] & 2]; alza = {}
-    linee = {k: _fitti(w[2], 3.0) for k in bassi for w in (muri[k],)}
-    for q in linee.values():
-        for x, z, y in q:
-            su = suolo(x, z) - y
+    linee = {k: _fitti(w[2], 2.0) for k in bassi for w in (muri[k],)}
+    for k, q in linee.items():
+        o = 0.9
+        for i, (x, z, y) in enumerate(q):
+            a, b = q[max(0, i - 1)], q[min(len(q) - 1, i + 1)]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; nx, nz = (a[1] - b[1]) / l * o, (b[0] - a[0]) / l * o
+            su = suolo(x, z) - y; lati = max(suolo(x + nx, z + nz), suolo(x - nx, z - nz)) - y - 0.05
+            if su < 2.5: su = max(su, min(lati, 1.5))
             if 0.05 < su < 2.5: alza[(x, z)] = su
     if not alza: return 0
     P = list(alza); T = STRtree([Point(p) for p in P]); n_ = 0
