@@ -182,10 +182,13 @@ function concordia(b, S) {
   const F = asse(S, [-859.3, 1080.7], [-835.6, 1076.1], [-846, 1095]), g = sagrato(F, S, 13.5), H = (y) => y - g;
   facciata(S, F, { g, base: suolo(F, S) - 0.5, c0: 8.9, c1: 18.05, ha: [H(16.35) + 1.0, H(16.52) + 1.0], hc: H(b.y1) + 0.6, h1: 7.4, ht: cima(b) - b.y1 + 0.3, muro: 0xd8a795, les: 0xeadfca, zocc: 0xc4b49b, vasi: 1, lunetta: 0x8aa3b0, ph: 4.4, pw: 2.5 });
 }
-// risseu: disegno a ciottoli chiari e scuri steso sul terreno (griglia di m × n maglie, fn(s, t) = tinta; le maglie di confine si dividono in quattro spicchi, così i bordi non fanno la scaletta)
-function tappeto(S, P, W, H, m, n, fn, dy = 0.05, storto = null) {
-  const V = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { let s = i / m, t = j / n; if (storto) [s, t] = storto(s, t, i / m, j / n); const p = P((s - 0.5) * W, (t - 0.5) * H); V.push([p[0], S.ground(p[0], p[1]) + dy, p[1]]); }
-  for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i, q = [V[a], V[a + 1], V[a + m + 2], V[a + m + 1]], c = [[0.5, 0.17], [0.83, 0.5], [0.5, 0.83], [0.17, 0.5]].map(([e, f]) => fn((i + e) / m, (j + f) / n, i, j)); if (c.every((k) => k === c[0])) S.quad(...q, c[0]); else { const o = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4); for (let k = 0; k < 4; k++) S.tri(q[k], q[(k + 1) % 4], o, c[k]); } }
+// disegno steso sul terreno: campo(s, t) è una funzione continua e ogni intervallo fra due interi è una fascia di colore; i
+// triangoli della griglia si tagliano lungo i confini, così le curve sono lisce con poche maglie. P(s, t) -> [x, z]
+function fasce(S, P, W, H, m, n, campo, tinta, dy = 0.05) {
+  const V = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { const s = i / m, t = j / n, p = P((s - 0.5) * W, (t - 0.5) * H); V.push([p[0], S.ground(p[0], p[1]) + dy, p[1], campo(s, t)]); }
+  const taglia = (q, k, e) => { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], da = (a[3] - k) * e, db = (b[3] - k) * e; if (da >= 0) o.push(a); if (da * db < 0) { const f = da / (da - db); o.push(a.map((v, h) => v + (b[h] - v) * f)); } } return o; };
+  const tri = (...q) => { const v = q.map((a) => a[3]), k1 = Math.floor(Math.max(...v) - 1e-9); for (let k = Math.floor(Math.min(...v)); k <= k1; k++) { const o = taglia(taglia(q, k, 1), k + 1, -1); for (let i = 1; i + 1 < o.length; i++) S.tri(o[0].slice(0, 3), o[i].slice(0, 3), o[i + 1].slice(0, 3), tinta(k)); } };
+  for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i; tri(V[a], V[a + 1], V[a + m + 2]); tri(V[a], V[a + m + 2], V[a + m + 1]); }
 }
 function risseu(S, x, z, u, W, H) {   // rosone a stella con cornici concentriche, d'invenzione
   const n = [-u[1], u[0]], B = S.lin(0xd9d6cc), N = S.lin(0x45474a), G = S.lin(0x8d8a82), P = (s, t) => [x + u[0] * s + n[0] * t, z + u[1] * s + n[1] * t], R = Math.min(W, H) / 2 * 0.86, q = 32, Q = (r, i) => { const a = i / q * 2 * PI, p = P(Math.cos(a) * r, Math.sin(a) * r); return [p[0], S.ground(p[0], p[1]) + 0.05, p[1]]; };
@@ -280,21 +283,22 @@ const SERB = { senza: 'tutto', stile: (b) => { b.y1 = Math.max(b.y1, b.y0 + alte
   const p0 = m % 7, N = 14, arc = Math.min(1.6, H * 1.25 / r); for (let i = 0; i < N; i++) { const a0 = p0 + arc * i / N, a1 = p0 + arc * (i + 1) / N, h = b.y0 + H * (i + 0.6) / N, q = (a, d, y) => [x + Math.cos(a) * (r + d), y, z + Math.sin(a) * (r + d)]; S.quad(q(a0, 0, h), q(a1, 0, h), q(a1, 0.8, h), q(a0, 0.8, h), K); S.quad(q(a0, 0.8, h), q(a1, 0.8, h + H / N), q(a1, 0.8, h + H / N + 0.95), q(a0, 0.8, h + 0.95), i % 2 ? R : K); }
 } };
 
-// ------------------------------------------------------------------ Lungomare degli Artisti: una ventina di disegni astratti d'invenzione, uno ogni 40 m
+// ------------------------------------------------------------------ Lungomare degli Artisti: diciannove disegni astratti d'invenzione, uno ogni 40 m
 const LUNGO = [[-1040.7, 1369], [-1016.2, 1325.9], [-1005.9, 1311.8], [-989.3, 1290.3], [-974.6, 1274.2], [-964.5, 1264.5], [-946.7, 1248.3], [-922.2, 1229.2], [-913.3, 1223.4], [-905.1, 1218.3], [-883.7, 1206.3], [-865.7, 1197.4], [-809.7, 1174.5], [-794.3, 1165.9], [-733.3, 1132.9], [-699.1, 1111.6], [-657.2, 1088.5], [-633.3, 1075.2], [-624.2, 1070.6], [-616.4, 1067.7], [-609.5, 1065.9], [-578, 1057.9], [-539.6, 1047], [-514.5, 1037.2], [-445.7, 1010.8], [-414.7, 998.9]];
 const TINTE = [[0xe8e2d2, 0x24506e, 0xc8452f, 0xe0a92e, 0x2b2d30], [0xe9e4d8, 0x2f7d74, 0xd9763a, 0x33373b, 0x9fc0c4], [0xddd6c6, 0x8f2f2b, 0x2d3f66, 0xd8b45a, 0x6f8f5a], [0xece8de, 0x33373b, 0x4f8fb3, 0xc9563c, 0xd9cfa8], [0xe3dccb, 0x5a3f6b, 0xd99a2f, 0x3c7f8c, 0x2b2d30]];
 function disegno(S, x, z, u, k) {
-  const n = [-u[1], u[0]], T = TINTE[k % TINTE.length].map(S.lin), W = 7.6, H = 3.5, P = (s, t) => [x + u[0] * s + n[0] * t, z + u[1] * s + n[1] * t], f = k * 1.7, m = 32, h = 14, bordo = (i, j) => i === 0 || j === 0 || i === m - 1 || j === h - 1;
-  const onda = (a, b) => (s, t, i, j) => [s + (i > 0 && i < 1 ? Math.sin(t * a + f) * 0.022 + Math.sin(s * 9 + t * 5 + f) * 0.012 : 0), t + (j > 0 && j < 1 ? Math.sin(s * b + f * 2) * 0.05 : 0)];
+  const n = [-u[1], u[0]], T = TINTE[k % TINTE.length].map(S.lin), W = 7, H = 3, P = (s, t) => [x + u[0] * s + n[0] * t, z + u[1] * s + n[1] * t], f = k * 1.7, R = (a) => (i) => T[a[((i % a.length) + a.length) % a.length]];
   const tipi = [
-    (s, t) => { const e = Math.floor((t + 0.22 * Math.sin(s * 7 + f)) * 5 + 20) % 5; return T[e]; },                                                                       // onde
-    (s, t) => { const a = Math.hypot((s - 0.3) * 2.2, t - 0.5), b = Math.hypot((s - 0.74) * 2.2, t - 0.45); return a < b ? T[Math.floor(a * 9) % 4] : T[(Math.floor(b * 9) + 2) % 5]; },        // due soli
-    (s, t, i, j) => T[[0, 1, 0, 2, 0, 3, 4][(Math.floor(i / 4) * 5 + Math.floor(j / 4) * 3 + k) % 7]],                                                                      // campi a scacchi storti
-    (s, t) => { const a = Math.atan2(t - 1.15, (s - 0.5) * 2.2); return T[[0, 1, 0, 3, 0, 2][Math.floor((a + 7) * 6) % 6]]; },                                              // ventaglio
-    (s, t) => { const v = Math.sin(s * 8 + f) + Math.sin(t * 7 - f) + Math.sin((s + t) * 6); return v > 1.1 ? T[2] : v > 0.35 ? T[3] : v > -0.6 ? T[0] : v > -1.3 ? T[1] : T[4]; },   // macchie
-    (s, t) => { const v = (s * 2.2 + t * (k % 2 ? 1 : -1) + 3) * 4; return T[[0, 0, 2, 0, 4, 1, 0, 3][Math.floor(v) % 8]]; },                                              // diagonali
+    [(s, t) => 20 + (t + 0.2 * Math.sin(s * 7 + f)) * 5, R([0, 1, 2, 3, 0, 4])],                                                              // onde
+    [(s, t) => Math.min(Math.hypot((s - 0.3) * 2.33, t - 0.5), Math.hypot((s - 0.76) * 2.33, t - 0.42) * 1.25) * 9, R([2, 3, 0, 1, 0, 4, 0])],   // due soli
+    [(s, t) => 20 + (Math.atan2(t - 1.2, (s - 0.5) * 2.33) + 3.2) * 6, R([0, 1, 0, 3, 0, 2])],                                                  // ventaglio
+    [(s, t) => 20 + (Math.sin(s * 8 + f) + Math.sin(t * 7 - f) + Math.sin((s + t) * 6)) / 0.7, R([0, 3, 2, 1, 4])],                              // macchie
+    [(s, t) => 20 + (s * 2.33 + t * (k % 2 ? 1 : -1)) * 3.4 + 0.35 * Math.sin(t * 6 + f), R([0, 0, 2, 0, 4, 1, 0, 3])],                          // diagonali
   ];
-  const fn = tipi[k % tipi.length]; tappeto(S, P, W, H, m, h, (s, t, i, j) => (bordo(i, j) ? T[4] : fn(s, t, i, j)), 0.05, onda(5, 8));
+  const [campo, tinta] = tipi[(k * 3 + Math.floor(k / 5)) % tipi.length]; fasce(S, P, W, H, 20, 8, campo, tinta);
+  // cornice scura attorno, sullo stesso piano (non si sovrappone al disegno)
+  const A = W / 2, B = H / 2, e = 0.22, Q = (s, t) => { const p = P(s, t); return [p[0], S.ground(p[0], p[1]) + 0.05, p[1]]; }, N = 7;
+  for (const g of [-1, 1]) { for (let i = 0; i < N; i++) { const a = -A + W * i / N, b = -A + W * (i + 1) / N; S.quad(Q(a, g * B), Q(b, g * B), Q(b, g * (B + e)), Q(a, g * (B + e)), T[4]); } for (let i = 0; i < 3; i++) { const a = -B - e + (H + 2 * e) * i / 3, b = -B - e + (H + 2 * e) * (i + 1) / 3; S.quad(Q(g * A, a), Q(g * A, b), Q(g * (A + e), b), Q(g * (A + e), a), T[4]); } }
 }
 const DISEGNI = (() => { const o = []; let d = 18, k = 0; for (let i = 0; i + 1 < LUNGO.length; i++) { const a = LUNGO[i], b = LUNGO[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (d < L) { const f = d / L, q = k++; o.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, fai: (S, x, z) => disegno(S, x, z, [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q), vuoti: [-2.4, 0, 2.4].map((e) => [a[0] + (b[0] - a[0]) * (d + e) / L, a[1] + (b[1] - a[1]) * (d + e) / L, 2.1]) }); d += 40; } d -= L; } return o; })();
 
