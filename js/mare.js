@@ -129,7 +129,7 @@ void main(){
   vec2 u1 = vec2(dot(p, uL1.xy), dot(p, uL1.zw)) + uO1; if (w1 > 0.0) r1 += (texture2D(tRip, u1) - ME) * w1;
 #endif
   vec4 r0 = ME; if (vic) r0 += ra; else { gust = clamp(gust + ra.b * 0.55, 0.0, 1.0); }
-  float amp = (0.35 + 0.65 * E) * (0.6 + 0.8 * gust);   // dove passa il vento l'acqua si increspa, altrove resta liscia
+  float amp = (0.35 + 0.65 * E) * (0.6 - 0.35 * far + (0.8 + 0.6 * far) * gust);   // dove passa il vento l'acqua si increspa, altrove resta liscia
 #if Q > 0
   vec2 sl = ra.xy * (vic ? 0.42 : 0.2) + (r1.xy - 0.5) * (0.46 - 0.3 * far);
 #else
@@ -155,7 +155,7 @@ void main(){
 #if Q > 0
   float sp = r0.b * (0.5 + r1.b); gl *= mix(smoothstep(0.26, 0.7, sp) * 2.6, 0.35 + 1.5 * sp, clamp(far * 2.0 + 0.6 - uSun.y, 0.0, 1.0));   // da vicino e col sole alto punti di luce staccati, da lontano o col sole (la luna) basso una striscia
 #endif
-  gl = min(gl, 14.0); }
+  gl = min(gl, 14.0 - 11.0 * far); }
   vec3 spec = mix(uSunC.ggg * vec3(0.55, 1.0, 1.25), uSunC, min(gl * 0.3, 1.0)) * gl, c;   // dove il luccichio è diffuso (dall'alto) schiarisce l'acqua d'argento, non la ingrigisce
   float a = 1.0;
   if (m.g < 0.995 || dep < 14.0) {
@@ -173,8 +173,8 @@ void main(){
 #else
     float lf = gust * 1.5 + r0.b * 0.5, lace = r0.a;
 #endif
-    float sw = s + 1.3 * uSw + (lf - 1.0) * 1.5, ph = fract(s * 0.085 + uT + lf * 0.6), tail = 1.0 - ph;
-    float cov = E * smoothstep(0.0, 0.05, ph) * tail * tail * tail * (1.0 - smoothstep(5.0, 22.0, s)) * smoothstep(0.5, 1.3, lf) * 0.8
+    float sw = s + 1.3 * uSw + (lf - 1.0) * 1.5, ph = fract(s * 0.085 + uT + lf * 0.6), tail = 1.0 - ph, lon = 1.0 - w0;   // lon: da lontano il fronte dell'onda si allarga e cala, se no attorno ai moli resta un anello a denti
+    float cov = E * smoothstep(0.0, 0.05 + 0.4 * lon, ph) * tail * tail * tail * (1.0 - smoothstep(5.0, 22.0, s)) * smoothstep(0.5, 1.3, lf) * (0.8 - 0.35 * lon)
       + (0.15 + 0.85 * E) * (1.0 - smoothstep(0.0, 2.3, sw)) * smoothstep(-3.0, -0.6, sw) * 0.78;
     float fo = mix(cov, smoothstep(1.0 - cov, 1.3 - cov * 0.62, lace), w0) * min(1.0, 0.45 + cov);   // lontano il merletto non si distingue: resta la sua media
     a *= smoothstep(-1.0, 1.8, s);   // sulla sabbia l'acqua finisce sfumando, non lungo i triangoli del terreno
