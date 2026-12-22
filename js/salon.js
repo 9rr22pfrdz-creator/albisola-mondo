@@ -300,7 +300,7 @@ class Sitter extends Person {
     this.HM.pose(w, dt); this.G.position.set(this.x, this.sy, this.z); this.G.rotation.y = this.yaw;
     const J = this.HM.J; J.la.rotation.y = 0; gesture(J, this.g, this.t, 1);
     J.head.rotation.y = 0.18 * Math.sin(this.t * 0.31) + 0.08 * Math.sin(this.t * 0.83);
-    if (this.fig) { w.rest = true; w.read = this.g === 'read'; }
+    if (this.fig) { w.rest = true; w.read = this.g === 'read'; if (this.cape || this.g === 'idle') { w.lap = true; w.desk = 0.56; } }
     if (this.cape) { J.head.rotation.x = 0.06 + 0.05 * Math.sin(this.t * 0.4); J.head.rotation.y *= 0.4; }
   }
 }

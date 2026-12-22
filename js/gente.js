@@ -190,10 +190,10 @@ export class Anima {
   step(w, dt, J, k = 1) {
     const D = GENTE.D, C = D.clips, B = this.B, Q = this.Q, H = this.H, sp = w.speed || 0, t = (this.t += dt * this.rate); dt = Math.min(dt, 0.2); let key = 'g', grip = 0, phone = 0, plant = 0, look = 1;
     const full = w.clip || w.cower || w.kneel || w.ride || (w.atk && w.atk.n === 2);
-    this.st = w; this.cow = (w.cower || w.cover) && !w.rag; if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
+    this.st = w; this.cow = (w.cower || w.cover) && !w.rag && !w.die; if (w.rag) { key = this.fallen(w, Q, H, J); look = 0; }
     else if (w.die > 0) { key = 'die'; samp(C.death, w.die * C.death.d, Q, H); look = 0; }   // cade all'indietro da dove sta (js/heist.js)
     else if (w.still) { key = 's'; puppet(J, B, k, 0, Q, H); look = 0; }
-    else if (full) { key = 'p'; puppet(J, B, k, w.ride || w.clip ? 0.5 : 0.85, Q, H); grip = w.held || (w.ride && !w.rest) ? 1 : 0; look = 0; if (w.sitk > 0) { samp(C.sitTalk, t, Q2, H2); mix(Q, H, Q2, H2, w.sitk, w.sitm ? MAR : MARM); } if (w.ride) { const b = Math.sin(t * 1.5) * 0.012; pre(Q, BI.sp2, qset(T1, 1, 0, 0, b)); pre(Q, BI.head, qset(T1, 1, 0, 0, -b)); } }
+    else if (full) { key = 'p'; puppet(J, B, k, w.ride || w.clip ? 0.5 : 0.85, Q, H); grip = (w.held && !w.dead) || (w.ride && !w.rest) ? 1 : 0; look = 0; if (w.sitk > 0) { samp(C.sitTalk, t, Q2, H2); mix(Q, H, Q2, H2, w.sitk, w.sitm ? MAR : MARM); } if (w.ride) { const b = Math.sin(t * 1.5) * 0.012; pre(Q, BI.sp2, qset(T1, 1, 0, 0, b)); pre(Q, BI.head, qset(T1, 1, 0, 0, -b)); } }
     else {
       const mv = clamp(sp / 0.9, 0, 1), jg = sst(1.9, 3.0, sp), sr = sst(4.6, 6.0, sp), still = 1 - mv; plant = jg < 0.5 ? 2 : 1;
       if (still > 0) {   // da fermo: chi parla gesticola o ascolta, chi aspetta guarda il telefono o sta a braccia conserte
@@ -233,7 +233,7 @@ export class Anima {
     if (this.kP > 0.02) reach(B, Q, 'R', headPt(B, -sr[0] - 0.035, -0.045, 0.03), this.kP);   // il telefono all'orecchio
     if (this.kC > 0.02) { reach(B, Q, 'R', headPt(B, -sr[0] * 0.55, sr[1] * 0.72, -0.01), this.kC); reach(B, Q, 'L', headPt(B, sr[0] * 0.55, sr[1] * 0.8, 0.02), this.kC); }   // le mani a coprire la testa
     const w = this.st; if (w && (w.desk || w.read) && !w.die && !this.cow && !(this.kU > 0.3)) for (let j = 0; j < 2; j++) {   // seduti: mani sul tavolo (e la tazza alla bocca), o a reggere la rivista
-      const s = j ? 'L' : 'R', x = j ? 1 : -1, z = this.s, sip = j ? w.sip || 0 : 0; let e = 1 - (j && w.sitm ? 0 : w.sitk || 0); if (w.read) { const q = WQ[BI.sp3], p = WP[BI.sp3]; qr(Tg, q, x * 0.2 + B.chest[0], 0.07 + B.chest[1], 0.36 + B.chest[2]); Tg[0] += p[0]; Tg[1] += p[1]; Tg[2] += p[2]; } else { Tg[0] = x * (j ? 0.2 : 0.17) / z; Tg[1] = (w.desk + 0.045) / z; Tg[2] = (j ? 0.44 : 0.4) / z; }
+      const s = j ? 'L' : 'R', x = j ? 1 : -1, z = this.s, sip = j ? w.sip || 0 : 0; let e = 1 - (j && w.sitm ? 0 : w.sitk || 0); if (w.read) { const q = WQ[BI.sp3], p = WP[BI.sp3]; qr(Tg, q, x * 0.2 + B.chest[0], 0.07 + B.chest[1], 0.36 + B.chest[2]); Tg[0] += p[0]; Tg[1] += p[1]; Tg[2] += p[2]; } else { Tg[0] = x * (w.lap ? 0.08 : j ? 0.2 : 0.17) / z; Tg[1] = (w.desk + 0.045) / z; Tg[2] = (w.lap ? 0.3 : j ? 0.44 : 0.4) / z; }
       if (sip > 0) { DK[0] = Tg[0]; DK[1] = Tg[1]; DK[2] = Tg[2]; headPt(B, 0.035, -0.075, B.skull.r[2] + 0.075); for (let k = 0; k < 3; k++) Tg[k] = DK[k] + (Tg[k] - DK[k]) * sip; }
       reach(B, Q, s, Tg, e);
     }
@@ -434,8 +434,14 @@ export function lookPed(type, sex, P, X, R = Math.random) {
 // divisa di motociclisti e ciclisti (js/occupants.js, rider): giubbotto, pantaloni e casco del pilota cotto nel mezzo
 export function lookOutfit(L0, P, X) {
   const L = Object.assign({}, L0, { parts: [], c: Object.assign({}, L0.c), v: {}, tights: null, cap: null, straw: null, glasses: null, pack: null });
-  const bici = !X.helm, bare = bici && P.fore && P.fore !== P.shirt; if (bici && !P.capC) { return Object.assign({}, L0, { pack: null, glasses: null, c: Object.assign({}, L0.c, { 1: P.shirt || L0.c[1], 4: P.pants || L0.c[4] }), parts: L0.parts.filter((k) => k !== 'borsa').map((k) => (/^(gonna|gonnalunga|vestito)$/.test(k) ? 'jeans' : k)).concat(L0.parts.includes('vestito') ? ['maglietta'] : []) }); }
-  wear(L, [bare ? 'maglietta' : 'felpa'], { 1: P.shirt }); wear(L, [bici && L.s === 'm' ? 'bermuda' : bici ? 'shorts' : 'pantaloni'], { 4: P.pants }); if (bici) { shoes(L, 'ginnastica', P.shoe || '#1a1a1a'); L.cap = P.capC; } else { shoes(L, 'scarpe', P.shoe || '#1a1a1a'); L.helm = P.helmC; L.visor = P.visorC; }
+  const casco = !!X.helm, lunghi = !P.shin || P.shin === P.pants;   // pantaloni fino alla caviglia
+  if (!casco && !P.capC) {   // gli stessi vestiti con altri colori (chi guida un mezzo di servizio); niente gonne né borse in sella
+    const q = L0.parts.filter((k) => k !== 'borsa' && !(lunghi && k === 'calze')).map((k) => (/^(gonna|gonnalunga|vestito)$/.test(k) ? 'jeans' : lunghi && /^(bermuda|shorts)$/.test(k) ? 'pantaloni' : k)); if (L0.parts.includes('vestito')) q.push('maglietta');
+    return Object.assign(L, { parts: q, v: L0.v, cap: L0.cap, c: Object.assign({}, L0.c, { 1: P.shirt || L0.c[1], 4: P.pants || L0.c[4] }) });
+  }
+  if (casco) { wear(L, ['felpa', 'pantaloni'], { 1: P.shirt, 4: P.pants }); shoes(L, 'scarpe', P.shoe || '#1a1a1a'); L.helm = P.helmC; L.visor = P.visorC; }
+  else if (lunghi) { wear(L, ['camicia', 'pantaloni'], { 1: P.shirt, 4: P.pants }); shoes(L, 'scarpe', '#1a1a1a'); L.cap = P.capC; }   // divisa col berretto
+  else { wear(L, [P.fore && P.fore !== P.shirt ? 'maglietta' : 'felpa', L.s === 'm' ? 'bermuda' : 'shorts'], { 1: P.shirt, 4: P.pants }); shoes(L, 'ginnastica', P.shoe || '#1a1a1a'); L.cap = P.capC; }   // ciclista
   return L;
 }
 export { base as baseLook, wear, shoes, socks, lum };

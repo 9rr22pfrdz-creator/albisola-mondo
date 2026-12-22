@@ -120,11 +120,14 @@ export class Crowd {
   }
   // arrivano i corpi nuovi: una mesh sola al posto di quelle a blocchi, anche per chi è già in strada
   modern() {
-    this.fo = new Folla(this.MAX, { lod: this.MAX < 20 ? [8, 22] : this.MAX < 50 ? [11, 28] : [14, 34] }); this.an = this.slots.map(() => new Anima()); this.scene.add(this.fo);
+    this.fo = new Folla(this.slots.length, { lod: this.MAX < 20 ? [8, 22] : this.MAX < 50 ? [11, 28] : [14, 34] }); this.an = this.slots.map(() => new Anima()); this.scene.add(this.fo);
     for (const m of this.meshes) { m.visible = false; m.count = 0; }
-    for (const p of this.peds) this.body(p);
+    this.wait = []; for (const p of this.peds) this.body(p, true);
   }
-  body(p) {
+  // il corpo di chi nasce si veste un po' per volta (drawNew): chi nasce lontano non pesa tutto su un fotogramma
+  body(p, now = false) {
+    const S = this.fo.slot[p.i]; if (!now) { S.on = false; p.look = null; if (!this.wait.includes(p)) this.wait.push(p); return; }
+    const k = this.wait.indexOf(p); if (k >= 0) this.wait.splice(k, 1);
     const L = p.look || (p.look = lookPed(p.type, p.sex, p.dress.P, p.dress.X)), A = p.an = this.an[p.i]; this.fo.dress(p.i, L);
     A.reset(GENTE.D.S[L.s].B[L.b], placeScale(p.sex, p.h), L.s, L.b === 3); p.anT = 0;
   }
@@ -179,7 +182,7 @@ export class Crowd {
     for (let q = 0; q < parts.length; q++) { const c = P[parts[q].userData.s]; if (!c) continue; this._c.set(c).convertSRGBToLinear(); this.meshes[q].setColorAt(p.i, this._c); this.meshes[q].instanceColor.needsUpdate = true; }
     for (const k in X) if (this.opt[k] !== undefined) p.mask[this.opt[k]] = X[k] ? 1 : 0;
     if (X.hair !== undefined) p.mask[parts.indexOf(this.tpl.J.hair)] = X.hair ? 1 : 0;
-    if (GENTE.ready) { p.look = lookOutfit(p.look || lookPed(p.type, p.sex, p.dress.P, p.dress.X), P, X); if (this.fo) this.fo.dress(p.i, p.look); }
+    if (GENTE.ready) { p.look = lookOutfit(p.look0 = p.look0 || p.look || lookPed(p.type, p.sex, p.dress.P, p.dress.X), P, X); if (this.fo) this.body(p, true); }
   }
   // come add, ma se i posti sono pieni libera quello del vivo più lontano (mai chi è tenuto, p.keep)
   addForced(x, z, type, sex, C) {
@@ -856,11 +859,13 @@ export class Crowd {
   // mai per chi è fuori campo. Il burattino a blocchi si muove solo per le pose che decide lui (mani in alto, sella, ginocchio…)
   drawNew(dt, C) {
     const F = this.fo, cam = C.cam, ox = Math.round(cam.x / 64) * 64, oz = Math.round(cam.z / 64) * 64; F.position.set(ox, 0, oz);
+    // vestizione: subito chi è vicino o tenuto, gli altri uno per fotogramma (più in fretta se sono tanti, dopo un salto altrove)
+    if (this.wait.length) { const t0 = performance.now(), many = this.wait.length > 6; for (let i = this.wait.length - 1; i >= 0; i--) { const p = this.wait[i]; if (p.gone) this.wait.splice(i, 1); else if (p.held || (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < 900) this.body(p, true); } while (this.wait.length) { this.body(this.wait[0], true); if (!many || performance.now() - t0 > 6) break; } }
     for (const p of this.peds) {
-      const S = F.slot[p.i]; S.hide = !!p.inCar; if (p.inCar) continue;
+      const S = F.slot[p.i]; S.hide = !S.on || (p.inCar && !p.held); if (S.hide) continue;
       const A = p.an, dx = p.x - cam.x, dz = p.z - cam.z, d2 = dx * dx + dz * dz, s = (A.s = placeScale(p.sex, p.h)); p.anT += dt;
       const seen = d2 < 16 || dx * cam.dx + dz * cam.dz > 0.3 * Math.sqrt(d2), n = (d2 < 196 ? 1 : d2 < 784 ? 2 : d2 < 2025 ? 3 : 4) * (seen ? 1 : 4);
-      if (A.first || p.held || (p.mode === 'fly' && seen) || (this.frame + p.i) % n === 0) {
+      if (A.first || (p.held && !p.held.cab) || (p.mode === 'fly' && seen) || (this.frame + p.i) % n === 0) {
         const q = p.clip || p.cower || p.hands || p.kneel || p.ride || p.push || (p.atk && p.atk.n === 2) || p.held, B = A.B; let k = B.leg / 0.866;
         if (q && !p.rag) {
           const r = p.rig, g = r.group; r.pose(p, p.anT);
