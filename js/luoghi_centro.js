@@ -181,10 +181,10 @@ function teatro(b, S) {
   // attico: lapide liscia al centro, statue sopra le colonne
   F.box(sc(1) + .8, sc(4) - .8, -.1, .06, Y(16.2), Y(18.9), M2); for (const i of [0, n]) F.box(sc(i) - w / 2, sc(i) + w / 2, -.1, .06, Y(15.1), Y(20), M);
   for (const i of [1, 2, 3, 4]) { F.box(sc(i) - .5, sc(i) + .5, -.1, .85, Y(15.1), Y(15.9), M); F.statua(sc(i), .4, Y(15.9), 2.9, M, i < 2.5 ? -1 : 1); }
-  F.corn(0, L, -.1, .6, top - .1, top + .62, M); F.front(-.4, L + .4, top + .55, 3.3, -.3, 1.05, O, M, .5);
+  F.corn(0, L, -.1, .95, top - .1, top + .62, M); F.front(-.4, L + .4, top + .55, 3.3, -.3, 1.2, O, M, .5);
   // rilievo del timpano: tre figure abbozzate attorno a uno scudo
-  F.poli(Array.from({ length: 8 }, (_, k) => [L / 2 + Math.cos(k * Math.PI / 4) * .75, top + 1.95 + Math.sin(k * Math.PI / 4) * .85]), .8, M);
-  for (const [ds, h] of [[-1.7, 1.7], [1.7, 1.7], [-3.4, 1.15], [3.4, 1.15]]) F.statua(L / 2 + ds, .72, top + .62, h, M2, 0);
+  F.poli(Array.from({ length: 8 }, (_, k) => [L / 2 + Math.cos(k * Math.PI / 4) * .75, top + 1.95 + Math.sin(k * Math.PI / 4) * .85]), .95, M);
+  for (const [ds, h] of [[-1.7, 1.7], [1.7, 1.7], [-3.4, 1.15], [3.4, 1.15]]) F.statua(L / 2 + ds, .87, top + .62, h, M2, 0);
   // cancellata bassa fra le colonne: il portico è chiuso quando non c'è spettacolo
   for (let i = 0; i < n; i++) { const s0 = sc(i) + (i ? .7 : w / 2), s1 = sc(i + 1) - (i < n - 1 ? .7 : w / 2); for (const y of [.62, 1.62]) F.box(s0, s1, -.28, -.22, Y(y), Y(y + .06), V, { d: 1, s: 1 }); const k = Math.round((s1 - s0) / .16); for (let j = 1; j < k; j++) { const s = s0 + (s1 - s0) * j / k; F.pan(s - .015, s + .015, Y(.5), Y(1.75), -.25, V); } }
 }

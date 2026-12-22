@@ -27,7 +27,7 @@ CULTO = {'church', 'cathedral', 'chapel', 'basilica', 'monastery_church'}
 LUOGHI = {
     ('way', 203050553): dict(n='Torre della darsena', h=65.0, kind='vetro', uf=8, piani=17, col='#e9e7e1', piatto=1),
     ('way', 203049874): dict(n='Crescent', h=16.5, kind='condo', uf=3, piani=5, col='#d8cdb8', piatto=1),                 # ~5 piani, pietra e stucco
-    ('way', 203049193): dict(n='Grattacielo Leon Pancaldo', kind='condo', uf=2, piani=16, piatto=1),                      # 16 piani, 1938-41
+    ('way', 203049193): dict(n='Grattacielo Leon Pancaldo', kind='condo', uf=2, piani=16, col='#d9c7a2', piatto=1),       # 16 piani, 1938-41, pietra color sabbia
     ('way', 203050740): dict(n='Villa Faraggiana', kind='condo', uf=0, col='#9c3f35'),                                    # rosso cupo, stucchi chiari
     ('nome', 'Comune di Savona'): dict(n='Palazzo Civico', kind='condo', uf=2, col='#e4ddcc', piatto=1),                             # marmo chiaro
     ('way', 203049951): dict(n='Torre del Brandale', kind='chiesa', uf=4, col='#b7a294', piatto=1),                        # intonaco grigio rosato
