@@ -31,7 +31,7 @@ const COM = [
     ['Accetta una gara o un ordine', 'G', '↑', 'Il pulsante del riquadro'],
   ]],
   ['In moto e in bici', 'gomme', [
-    ['Gas o pedalata', 'W|↑', 'RT', 'GAS'],
+    ['Gas o pedalata', 'W|↑', 'RT', 'GAS o PEDALA'],
     ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO'],
     ['Sterzo e piega', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Impennata', 'Maiusc+W|W+S', 'RT+LT', 'GAS e FRENO insieme'],
@@ -57,8 +57,8 @@ const COM = [
     ['Entra in un negozio', 'Cammina contro la porta', 'Cammina contro la porta', 'Cammina contro la porta'],
   ]],
   ['In barca', 'porto', [
-    ['Avanti', 'W|↑', 'RT', 'GAS'],
-    ['Indietro', 'S|↓', 'LT', 'FRENO'],
+    ['Avanti', 'W|↑', 'RT', 'AVANTI'],
+    ['Indietro', 'S|↓', 'LT', 'INDIETRO'],
     ['Timone', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Scendi sul molo o a riva', 'F|Invio', 'Y', '@scendi'],
     ['Clacson', 'H', 'L3', '@clacson'],
@@ -66,11 +66,11 @@ const COM = [
     ['Torna al largo, se incagliato', 'R', '↓', '@raddrizza'],
   ]],
   ['In idrovolante', 'vola', [
-    ['Decolla: gas a fondo in mare aperto', 'W|↑', 'RT', 'GAS'],
-    ['Sali in quota', 'W|↑', 'RT', 'GAS'],
-    ['Scendi di quota', 'S|↓', 'LT', 'FRENO'],
+    ['Decolla: gas a fondo in mare aperto', 'W|↑', 'RT', 'AVANTI'],
+    ['Sali in quota', 'W|↑', 'RT', 'SU'],
+    ['Scendi di quota', 'S|↓', 'LT', 'GIÙ'],
     ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Posati: piano, con le ali in piano', 'S|↓', 'LT', 'FRENO'],
+    ['Posati: piano, con le ali in piano', 'S|↓', 'LT', 'GIÙ'],
     ['Scendi, da fermo sull\'acqua', 'F|Invio', 'Y', '@scendi'],
   ]],
   ['Mappa e menu', 'mappa', [
