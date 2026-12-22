@@ -119,14 +119,14 @@ void main(){
   // acqua: turchese sul fondo basso, verde azzurra, poi blu (in porto è più scura e verde); quanto si vede il fondo dipende dalla strada che fa la luce
   float t1 = exp(-0.2 * dep - 0.75 * (1.0 - E)), t2 = t1 * t1; t2 *= t2;
   float hh = vW.x * 1.6 + (r1.b - 0.4) * 0.5 * amp * (1.0 - far);
-  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.78 + 0.42 * gust + hh) * (1.0 + (gust - 0.5) * 0.85 * far);
+  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.78 + 0.42 * gust + hh) * (1.0 + far * (0.55 + (gust - 0.5) * 1.3));
   float see = exp(-dep * 0.85 / (0.3 + v.y)), a = 1.0 - (1.0 - F) * see;
   vec3 c = (sky * F + body * ((1.0 - F) * (1.0 - see))) / max(a, 0.001);
   // sole (o luna): le faccette girate nel verso giusto; più larga lontano, dove le increspature non si distinguono più
   vec3 h = normalize(v + uSun); float c2 = max(dot(n, h), 0.0); c2 *= c2; float m2 = 0.006 + 0.022 * far, fh = 1.0 - max(dot(v, h), 0.0);
   float gl = exp((c2 - 1.0) / (max(c2, 0.05) * m2)) / m2 * (0.02 + 0.98 * fh * fh * fh * fh * fh);
 #if Q > 0
-  float sp = r0.b * (0.5 + r1.b); gl *= mix(smoothstep(0.26, 0.7, sp) * 2.6, 0.35 + 1.5 * sp, min(1.0, far * 2.0));   // da vicino punti di luce staccati, da lontano una striscia
+  float sp = r0.b * (0.5 + r1.b); gl *= mix(smoothstep(0.26, 0.7, sp) * 2.6, 0.35 + 1.5 * sp, clamp(far * 2.0 + 0.6 - uSun.y, 0.0, 1.0));   // da vicino e col sole alto punti di luce staccati, da lontano o col sole (la luna) basso una striscia
 #endif
   vec3 spec = uSunC * min(gl, 14.0);
   c += spec; a = min(1.0, a + spec.r);
@@ -153,7 +153,8 @@ void main(){
   c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.1 + F) * 2.6);
   // foschia: verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
   float g = clamp((d - fogNear) / (fogFar * 1.4 - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; float vs = max(-dot(v, uSun), 0.0);
-  c = mix(c, uHor + uGlow * (vs * vs * vs), g); a = mix(a, 1.0, g);
+  c = mix(c, uHor * mix(uTint * uTint * uTint, vec3(1.0), g) + uGlow * (vs * vs * vs), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
+  a = mix(a, 1.0, g);
   gl_FragColor = vec4(c, a);
 #include <colorspace_fragment>
 }`;
