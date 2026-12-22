@@ -1024,7 +1024,23 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
     else:            # altrimenti interpolato tra gli estremi
         pts = [(x, ha + (hb - ha) * ln.project(Point(x, z)) / max(ln.length, 0.01), z) for x, z in ln.coords]   # (x, y, z)
     # mai sotto il terreno di oltre 0
-    BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln))
+    BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln, **({} if cv_ >= 0.4 or r['hw'] != 'rail' else {'stima': 1})))
+# ponti ferroviari senza rilievo: le testate prendono la quota del binario (o del ponte misurato) che prosegue, non quella del
+# terreno sotto (a Savona un viadotto di 860 m correva a 5.3 m e il ponte seguente cominciava a 11.3)
+_noti = list(_EPR) + [((q[0], q[2]), q[1]) for br in BRIDGES if br['hw'] == 'rail' and 'stima' not in br for q in (br['pts'][0], br['pts'][-1])]; _nfs = 0
+for _ in range(4):
+    if not _noti: break
+    kn_ = cKDTree(np.array([q for q, _ in _noti]))
+    for br in BRIDGES:
+        if not br.pop('stima', 0): continue
+        A_, B_ = br['pts'][0], br['pts'][-1]; (da_, ka_), (db_, kb_) = kn_.query((A_[0], A_[2])), kn_.query((B_[0], B_[2]))
+        if da_ > 2 and db_ > 2: br['stima'] = 1; continue
+        ya_ = _noti[ka_][1] if da_ <= 2 else A_[1]; yb_ = _noti[kb_][1] if db_ <= 2 else B_[1]; Lb = max(br['line'].length, 0.01)
+        if da_ > 2: ya_ = max(ya_, yb_ - GMAX['rail'] * Lb)   # il capo ignoto non scende più di quanto può fare un treno
+        if db_ > 2: yb_ = max(yb_, ya_ - GMAX['rail'] * Lb)
+        if abs(ya_ - A_[1]) + abs(yb_ - B_[1]) > 0.3: _nfs += 1
+        br['pts'] = [(x, float(ya_ + (yb_ - ya_) * br['line'].project(Point(x, z)) / Lb), z) for x, _, z in br['pts']]; _noti += [((A_[0], A_[2]), ya_), ((B_[0], B_[2]), yb_)]
+log('ponti ferroviari senza rilievo: testate portate alla quota del binario', _nfs)
 # testate: l'impalcato parte alla quota della strada a raso che arriva al nodo (prima scalini fino a 3 m, es. Via San Lorenzo)
 _GRD = [r for r in roads if not r['bridge'] and not r['under'] and 'prof' in r]; _GRT = STRtree([r['line'] for r in _GRD])
 _nbe = 0
@@ -1406,16 +1422,18 @@ for r in _RASO:
     for k in ks:
         br = BRIDGES[int(k)]; d_ = shapely.distance(br['line'], P_); yb = np.interp(shapely.line_locate_point(br['line'], P_), *_BSS[int(k)]); sotto |= (d_ < br['w'] / 2 + 0.8 + hl_) & (yb - yr > 2.5)
     if not sotto.any(): continue
-    sotto = ndimage.binary_dilation(sotto, iterations=4)
+    sotto = ndimage.binary_dilation(sotto, iterations=4); dosso = _scarto(r, sv).max(axis=0)
+    sotto = ndimage.binary_dilation(sotto & (dosso > 0.15), iterations=4) & sotto   # solo dove il suolo sporge, con 4 m di margine
     for a_, b_, v_ in _runs(list(sotto)):
         if not v_ or b_ == a_: continue
         q = slice(a_, b_ + 1)
-        if float(_scarto(r, sv[q]).max()) < 0.4: continue
+        if float(dosso[q].max()) < 0.4: continue
         sb = substring(r['line'], sv[a_], sv[b_]); R_ = float(hl_[q].max()) + GS * 1.42; x0b, z0b, x1b, z1b = sb.bounds
         i0, i1 = max(0, int((x0b - R_ - X0) / GS)), min(NX - 1, int((x1b + R_ - X0) / GS) + 1); j0, j1 = max(0, int((z0b - R_ - Z0) / GS)), min(NZ - 1, int((z1b + R_ - Z0) / GS) + 1)
         gx, gz = np.meshgrid(X0 + np.arange(i0, i1 + 1) * GS, Z0 + np.arange(j0, j1 + 1) * GS); pt_ = shapely.points(gx, gz)
         dd = shapely.distance(sb, pt_); sl = shapely.line_locate_point(r['line'], pt_); yv = np.interp(sl, r['prof'][0], r['prof'][1]); sub = H[j0:j1 + 1, i0:i1 + 1]; hv = np.interp(sl, sv, hl_)
         m_ = (dd <= hv + GS * 1.42) & (sub > yv + 0.02) & ~(ROADFLAT[j0:j1 + 1, i0:i1 + 1] & (dd > hv + 0.3) & (sub < yv + 1.0))   # la strada accanto quasi alla stessa quota resta com'è
+        m_ &= ~(((sl <= 0.01) | (sl >= Lr - 0.01)) & ROADFLAT[j0:j1 + 1, i0:i1 + 1] & (dd > 0.5) & (sub < yv + 1.5))   # oltre il capo comanda la via che prosegue
         if not m_.any(): continue
         sub[m_] = yv[m_]; ROADFLAT[j0:j1 + 1, i0:i1 + 1] |= m_; _nsc += int(m_.sum()); _scav.append((r, sv[a_], sv[b_], sb.buffer(R_ + GS)))
         k_ = (r['st'] >= sv[a_]) & (r['st'] <= sv[b_]); r['hw2'][k_] = np.maximum(r['hw2'][k_], r['hw2_l'][k_])
@@ -1442,14 +1460,18 @@ def _tratto(r, s0, s1):
 def _pezzo(r, s0, s1):
     global _npz
     _npz += 1; pts = _tratto(r, s0, s1); BRIDGES.append(dict(id=f"{r['id']}x{len(BRIDGES)}", hw=r['hw'], w=r['w'], name=r['name'], pts=pts, line=LineString([(x, z) for x, _, z in pts]))); r.setdefault('skip', []).append((min(s0, s1), max(s0, s1)))
+# anche i binari: senza impalcato massicciata e rotaie scendevano nello scavo e attraversavano la strada di sotto
+_BNR = [dict(id=rl['id'], line=rl['line'], w=4.0, hw='rail', name='', st=np.array([0.0, rl['line'].length]), hw2=np.array([2.0, 2.0]), prof=rl['prof'], skip=rl.setdefault('skip', [])) for rl in rails if not rl['bridge'] and rl['line'].length > 0.5]
+_BNT = STRtree([r['line'] for r in _BNR])
 for br in list(BRIDGES):
-    if br['hw'] not in DRIVE_W: continue
+    if br['hw'] not in DRIVE_W and br['hw'] != 'rail': continue
+    RS_, RT_ = (_BNR, _BNT) if br['hw'] == 'rail' else (_RASO, _RAT)
     for at_end in (0, 1):
         Q = br['pts'] if at_end else br['pts'][::-1]; e_ = Q[-1]; a_ = next((q for q in Q[-2::-1] if math.hypot(q[0] - e_[0], q[2] - e_[2]) > 0.5), None)
         if a_ is None: continue
         d_ = math.hypot(e_[0] - a_[0], e_[2] - a_[2]); ox, oz = (e_[0] - a_[0]) / d_, (e_[2] - a_[2]) / d_; PE = Point(e_[0], e_[2]); arr = []
-        for k in _RAT.query(PE, predicate='dwithin', distance=0.6):
-            r = _RASO[int(k)]; s0 = r['line'].project(PE)
+        for k in RT_.query(PE, predicate='dwithin', distance=0.6):
+            r = RS_[int(k)]; s0 = r['line'].project(PE)
             if abs(float(np.interp(s0, r['prof'][0], r['prof'][1])) - e_[1]) > 0.8: continue
             for sg in (1, -1):
                 q = r['line'].interpolate(min(r['line'].length, max(0.0, s0 + sg * 2.0))); L_ = math.hypot(q.x - e_[0], q.y - e_[2])
@@ -1465,10 +1487,10 @@ for br in list(BRIDGES):
             if n_ == 0 and dot > 0.6 and r['w'] <= br['w'] + 0.6:
                 T_ = _tratto(r, s0, s0 + sg * m)[1:]; br['pts'] = br['pts'] + T_ if at_end else T_[::-1] + br['pts']; br['line'] = LineString([(x, z) for x, _, z in br['pts']]); _nal += 1
                 br.setdefault('ext', [0.0, 0.0])[at_end] = m; r.setdefault('skip', []).append((min(s0, s0 + sg * m), max(s0, s0 + sg * m)))
-            else: _pezzo(r, s0, s0 + sg * m)
+            elif m > 0.9: _pezzo(r, s0, s0 + sg * m)   # sotto i 90 cm basta il prolungamento della testata nel gioco (surfaceAt)
 for _, _, _, g_ in _scav:
-    for k in _RAT.query(g_, predicate='intersects'):
-        r = _RASO[int(k)]; Lr = r['line'].length; sv = np.arange(0.0, Lr, 0.25); v = -_scarto(r, sv, _TR3).min(axis=0) > 0.25
+    for r in [_RASO[int(k)] for k in _RAT.query(g_, predicate='intersects')] + [_BNR[int(k)] for k in _BNT.query(g_, predicate='intersects')]:
+        Lr = r['line'].length; sv = np.arange(0.0, Lr, 0.25); v = -_scarto(r, sv, _TR3).min(axis=0) > 0.25
         v &= shapely.distance(g_, shapely.line_interpolate_point(r['line'], sv)) < 1.0
         for a, b in r.get('skip', ()): v &= ~((sv >= a - 0.3) & (sv <= b + 0.3))
         if v.any(): v = ndimage.binary_closing(np.r_[np.zeros(14, bool), v, np.zeros(14, bool)], iterations=12)[14:-14]   # buchi vicini: un pezzo solo
@@ -2778,14 +2800,23 @@ log('alberi', len(TREES), 'di collina', cnt)
 CARS = []   # x, z, ang, colore, tipo
 DECALS = []  # linee: (colore, larghezza, tratteggio, pausa, [(x,z),...])
 for rl in rails:   # binari: massicciata, traversine, rotaie (anche sui ponti)
-    ln = rl['line']
-    if ln.length < 2: continue
-    dk = 1 if rl['bridge'] else 0   # 1 = sull'impalcato, 0 = a terra (anche sotto un altro ponte)
-    DECALS.append((3, 3.0, 0, 0, list(ln.coords), dk))
-    DECALS.append((4, 2.5, 0.26, 0.34, list(ln.coords), dk))
-    for o in (-0.72, 0.72):
-        g_ = ln.offset_curve(o)
-        if g_.geom_type == 'LineString' and len(g_.coords) >= 2: DECALS.append((5, 0.09, 0, 0, list(g_.coords), dk))
+    if rl['line'].length < 2: continue
+    # 1 = sull'impalcato, 0 = a terra (anche sotto un altro ponte). Il binario a raso che scavalca una strada ha un impalcato
+    # suo in quel tratto (skip): lì massicciata e rotaie stanno sopra, non sulla strada di sotto
+    Lb = rl['line'].length; cp_ = [] if rl['bridge'] else sorted((max(0.0, float(a)), min(Lb, float(b))) for a, b in rl.get('skip', ()) if min(Lb, b) - max(0.0, a) > 0.3)
+    pz_, s_ = [], 0.0
+    for a, b in cp_:
+        if a - s_ > 0.3: pz_.append((s_, a, 0))
+        if b - max(a, s_) > 0.3: pz_.append((max(a, s_), b, 1))
+        s_ = max(s_, b)
+    if Lb - s_ > 0.3: pz_.append((s_, Lb, 1 if rl['bridge'] else 0))
+    for a, b, dk in pz_:
+        ln = substring(rl['line'], a, b)
+        DECALS.append((3, 3.0, 0, 0, list(ln.coords), dk))
+        DECALS.append((4, 2.5, 0.26, 0.34, list(ln.coords), dk))
+        for o in (-0.72, 0.72):
+            g_ = ln.offset_curve(o)
+            if g_.geom_type == 'LineString' and len(g_.coords) >= 2: DECALS.append((5, 0.09, 0, 0, list(g_.coords), dk))
 # strade lastricate (surface=sett/cobblestone, es. Via Paleocapa): cubetti di porfido su tutta la carreggiata, sosta compresa.
 # Non sono strisce sopra l'asfalto: nella mappa delle superfici il canale B va a zero dove l'asfalto (o la pavimentazione
 # delle vie pedonali) è lastricato, e il terreno lo disegna a cubetti.
