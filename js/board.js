@@ -462,13 +462,14 @@ export class Board {
       if (!p.gone && p.held) {
         const g = L.grab, dg = L.drag, gr = seg(t, g[0], g[1]), pull = seg(t, dg[0], dg[1]), dead = p.dead0;
         // l'autista: seduto, poi strattonato fuori; si gira verso chi lo tira, le gambe vengono dietro
-        const px = lerp(s * S.x, s * (S.W + 0.55), seg(t, dg[0], dg[0] + 0.36)) + s * 0.22 * seg(t, dg[0] + 0.32, dg[1]), pz = lerp(S.z, S.z + 0.04, seg(t, dg[0] + 0.15, dg[1]));
-        const py = lerp(this.ry, 0, seg(t, dg[0] + 0.1, dg[0] + 0.4)), pb = lerp(0, s * (Math.PI / 2 + 0.7), seg(t, dg[0], dg[1])) + s * 1.1 * seg(t, dg[1], L.fling);
+        const px = lerp(s * S.x, s * (S.W + 0.55), seg(t, dg[0], dg[0] + 0.36)) + s * 0.22 * seg(t, dg[0] + 0.32, dg[1]), pz = S.z - (0.34 + 0.8 * Math.max(0, 1 - Ld)) * seg(t, dg[0] + 0.1, dg[1] - 0.05);   // appena oltre la soglia va indietro, lontano dal pannello della portiera aperta
+        const py = lerp(this.ry, 0, seg(t, dg[0] + 0.1, dg[0] + 0.4)), pb = s * (1.5 * seg(t, dg[0] - 0.1, dg[0] + 0.2) + 0.77 * seg(t, dg[0] + 0.16, dg[1]) + 1.1 * seg(t, dg[1], L.fling));   // prima si gira verso l'esterno, poi esce
         const W2 = this.toW(F, px, py, pz, _l); p.x = W2.x; p.y = W2.y; p.z = W2.z; p.a = F.yaw + pb;
         _e.set(0, F.yaw + pb, 0); p.held.q.setFromEuler(_e);
         const sit = this.PS || this.pedSit(this.t.c), up = { lean: dead ? 0.7 : 0.45, hy: dead ? 0.7 : 0.82, head: dead ? 0.6 : -0.2, chestZ: 0, la: dead ? 0.2 : -1.9, ra: dead ? 0.2 : -1.7, lf: dead ? -0.3 : -1.2, rf: dead ? -0.3 : -1.4, az: 0.5, ll: -0.7, rl: -0.2, lk: 1.1, rk: 0.7, r: 14 };
         const scare = dead ? 0 : seg(t, L.grip, L.grip + 0.3) * (1 - pull);
-        this.PT = mix(sit, up, pull); { const e = bell(t, dg[0] - 0.02, dg[0] + 0.62) * this.low(); this.PT.lean += 0.08 * e; this.PT.cu = (this.PT.cu || 0) + 0.5 * e; this.PT.head += 0.5 * e; }   // tirato fuori con la testa bassa, sotto il montante
+        this.PT = mix(sit, up, pull); { const m = seg(t, dg[0] - 0.12, dg[0] + 0.16); for (const q of ['la', 'ra', 'lf', 'rf', 'lz', 'rz']) this.PT[q] = lerp(sit[q] ?? (q === 'lz' ? -0.2 : q === 'rz' ? 0.2 : 0), up[q] ?? (q === 'lz' ? -0.35 : 0.35), m); }   // le braccia lasciano subito il volante e coprono il viso
+        { const e = bell(t, dg[0] - 0.02, dg[0] + 0.62) * this.low(); this.PT.lean += 0.08 * e; this.PT.cu = (this.PT.cu || 0) + 0.5 * e; this.PT.head += 0.5 * e; }   // tirato fuori con la testa bassa, sotto il montante
         if (scare) { this.PT.hdy = s * 1.0 * scare; this.PT.la = lerp(this.PT.la, -1.8, scare * 0.7); this.PT.lf = lerp(this.PT.lf, -1.9, scare * 0.7); }
         // le mani del personaggio sulle spalle (sul colletto) dell'autista
         if (gr > 0) {
