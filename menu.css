@@ -157,7 +157,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
 body.dev #bMenu::after{content:'DEV';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);background:var(--cielo);color:var(--notte);font:700 11px/1 var(--cifre);padding:2px 5px;border-radius:3px;pointer-events:none}
 body.dev #bMenu{position:relative}
 #diag{position:fixed;left:50%;top:calc(var(--sT) + 92px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:0 18px;z-index:9;background:rgba(8,18,38,.82);color:var(--smalto);font:500 12px/1.45 var(--cifre);font-variant-numeric:tabular-nums;padding:7px 10px;border-radius:5px;white-space:pre;pointer-events:none}
-#diag.hide,body.pausa #diag{display:none}
+#diag.hide,body.pausa #diag{display:none}@media (max-width:700px){#diag{left:46%;gap:0 12px}}
 #libera{position:fixed;inset:0;z-index:12;touch-action:none;color:var(--smalto);font-family:var(--testo);cursor:grab}
 #libera button{position:absolute;min-width:52px;height:52px;border:0;border-radius:6px;background:var(--lastra);color:var(--smalto);font:600 16px/1 var(--titoli);padding:0 14px;cursor:pointer}#libera button.on{background:var(--smalto);color:var(--notte)}
 #lbJ{position:absolute;left:calc(var(--sL) + 24px);bottom:calc(var(--sB) + 24px);width:120px;height:120px;border-radius:50%;border:2px solid var(--filo-2);background:rgba(8,18,38,.35);box-sizing:border-box}#lbJ i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(243,241,234,.8)}
