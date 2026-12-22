@@ -6,7 +6,7 @@
 #menu::before,#start::before,#loading::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--fascia);background:var(--piastra) right top/22px 22px;box-shadow:inset -3px 0 0 var(--cobalto)}
 #start::before,#loading::before{background-size:44px 44px;width:calc(var(--fascia) + 28px)}
 /* col menu aperto quello che sta sullo schermo di gioco non si vede: resta solo la scena ferma */
-body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pausa #actBox,body.pausa #actRes,body.pausa #xhair{visibility:hidden}
+body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pausa #actBox,body.pausa #actRes,body.pausa #xhair,body.pausa #dead{visibility:hidden}
 
 /* ---------- menu di pausa */
 #menu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:linear-gradient(100deg,rgba(8,18,38,.94) 30%,rgba(11,28,66,.66));padding:calc(var(--sT) + 10px) calc(var(--sR) + 18px) calc(max(var(--sB),10px)) calc(var(--fascia) + 18px);box-sizing:border-box;animation:pzVelo .14s ease-out}
@@ -66,7 +66,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
 #pzDet dl{margin:12px 0 0}#pzDet dl>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--filo);font-size:14px;line-height:1.3}
 #pzDet dt{color:var(--spento);flex:none;max-width:62%}#pzDet dd{margin:0;text-align:right;font:600 16px/1.25 var(--cifre);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#pzDet dd small{display:block;font:400 13px/1.3 var(--testo);color:var(--spento)}
 #pzDet ul{margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.5}
-#pzDet .az{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#pzDet .az .gbtn{flex:1 1 auto;min-width:120px}#pzDet .az .gbtn.on{outline:3px solid var(--cielo);outline-offset:2px}
+#pzDet .pzAz{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#pzDet .pzAz .gbtn{flex:1 1 auto;min-width:120px}#pzDet .pzAz .gbtn.on{outline:3px solid var(--cielo);outline-offset:2px}
 #pzDet table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.3}#pzDet td{padding:7px 0;border-top:1px solid var(--filo)}#pzDet td+td{text-align:right;font:600 16px/1 var(--cifre);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
 #pzDet tr.h td{border:0;color:var(--spento);font:400 13px/1 var(--testo);padding-top:0}#pzDet tr.ok td:last-child{color:var(--verde)}
 .pzPc{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.pzPc b{font:700 46px/1 var(--cifre)}.pzPc span{color:var(--spento);font-size:15px}
@@ -90,7 +90,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
   #pzTabs{margin-bottom:7px;gap:0}.pzT{height:44px;font-size:18px;padding:0 12px}.pzT.on::after{left:12px;right:12px;height:3px}
   #mClose{top:calc(var(--sT) + 12px)}
   #pzCorpo{gap:14px}#pzSin{gap:4px}.pzV{min-height:44px;font-size:17px}.pzV .o{font-size:15px}
-  #pzDet{padding:12px 14px}#pzDet h3{font-size:19px;margin-bottom:5px}#pzDet p{font-size:14px;line-height:1.4}#pzDet dl{margin-top:8px}#pzDet dl>div{padding:5px 0}.pzPc b{font-size:34px}.pzPc{margin-bottom:5px}#pzDet .az{margin-top:10px}
+  #pzDet{padding:12px 14px}#pzDet h3{font-size:19px;margin-bottom:5px}#pzDet p{font-size:14px;line-height:1.4}#pzDet dl{margin-top:8px}#pzDet dl>div{padding:5px 0}.pzPc b{font-size:34px}.pzPc{margin-bottom:5px}#pzDet .pzAz{margin-top:10px}
   #pzTasti{padding-top:6px}
 }
 @media (max-width:760px){#menu{padding-right:calc(var(--sR) + 12px);padding-left:calc(var(--fascia) + 10px)}#pzTop{gap:14px;padding-right:52px}.pzT{padding:0 9px;font-size:17px}.pzT.on::after{left:9px;right:9px}.pzV{gap:9px;padding:4px 9px}.pzV.val{padding:0 0 0 9px}.pzV .ba+b{width:50px}.pzV .fr{width:44px}#pzCorpo{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
@@ -157,7 +157,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
 body.dev #bMenu::after{content:'DEV';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);background:var(--cielo);color:var(--notte);font:700 11px/1 var(--cifre);padding:2px 5px;border-radius:3px;pointer-events:none}
 body.dev #bMenu{position:relative}
 #diag{position:fixed;left:50%;top:calc(var(--sT) + 92px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:0 18px;z-index:9;background:rgba(8,18,38,.82);color:var(--smalto);font:500 12px/1.45 var(--cifre);font-variant-numeric:tabular-nums;padding:7px 10px;border-radius:5px;white-space:pre;pointer-events:none}
-#diag.hide,body.pausa #diag{display:none}
+#diag.hide,body.pausa #diag{display:none}@media (max-width:700px){#diag{left:46%;gap:0 12px}}
 #libera{position:fixed;inset:0;z-index:12;touch-action:none;color:var(--smalto);font-family:var(--testo);cursor:grab}
 #libera button{position:absolute;min-width:52px;height:52px;border:0;border-radius:6px;background:var(--lastra);color:var(--smalto);font:600 16px/1 var(--titoli);padding:0 14px;cursor:pointer}#libera button.on{background:var(--smalto);color:var(--notte)}
 #lbJ{position:absolute;left:calc(var(--sL) + 24px);bottom:calc(var(--sB) + 24px);width:120px;height:120px;border-radius:50%;border:2px solid var(--filo-2);background:rgba(8,18,38,.35);box-sizing:border-box}#lbJ i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(243,241,234,.8)}

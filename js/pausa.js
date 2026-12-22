@@ -31,7 +31,7 @@ const COM = [
     ['Accetta una gara o un ordine', 'G', '↑', 'Il pulsante del riquadro'],
   ]],
   ['In moto e in bici', 'gomme', [
-    ['Gas o pedalata', 'W|↑', 'RT', 'GAS'],
+    ['Gas o pedalata', 'W|↑', 'RT', 'GAS o PEDALA'],
     ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO'],
     ['Sterzo e piega', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Impennata', 'Maiusc+W|W+S', 'RT+LT', 'GAS e FRENO insieme'],
@@ -57,8 +57,8 @@ const COM = [
     ['Entra in un negozio', 'Cammina contro la porta', 'Cammina contro la porta', 'Cammina contro la porta'],
   ]],
   ['In barca', 'porto', [
-    ['Avanti', 'W|↑', 'RT', 'GAS'],
-    ['Indietro', 'S|↓', 'LT', 'FRENO'],
+    ['Avanti', 'W|↑', 'RT', 'AVANTI'],
+    ['Indietro', 'S|↓', 'LT', 'INDIETRO'],
     ['Timone', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Scendi sul molo o a riva', 'F|Invio', 'Y', '@scendi'],
     ['Clacson', 'H', 'L3', '@clacson'],
@@ -66,11 +66,11 @@ const COM = [
     ['Torna al largo, se incagliato', 'R', '↓', '@raddrizza'],
   ]],
   ['In idrovolante', 'vola', [
-    ['Decolla: gas a fondo in mare aperto', 'W|↑', 'RT', 'GAS'],
-    ['Sali in quota', 'W|↑', 'RT', 'GAS'],
-    ['Scendi di quota', 'S|↓', 'LT', 'FRENO'],
+    ['Decolla: gas a fondo in mare aperto', 'W|↑', 'RT', 'AVANTI'],
+    ['Sali in quota', 'W|↑', 'RT', 'SU'],
+    ['Scendi di quota', 'S|↓', 'LT', 'GIÙ'],
     ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Posati: piano, con le ali in piano', 'S|↓', 'LT', 'FRENO'],
+    ['Posati: piano, con le ali in piano', 'S|↓', 'LT', 'GIÙ'],
     ['Scendi, da fermo sull\'acqua', 'F|Invio', 'Y', '@scendi'],
   ]],
   ['Mappa e menu', 'mappa', [
@@ -78,7 +78,7 @@ const COM = [
     ['Mappa grande', 'M', '↑', 'Tocca la minimappa'],
     ['Sposta la mappa', '← ↑ ↓ →|Trascina', 'Levetta sinistra', 'Trascina con un dito'],
     ['Ingrandisci', '+ −|Rotella', 'RB LB', 'Due dita'],
-    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi Navigatore'],
+    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi Portami qui'],
     ['Centra su di te', 'C', 'Y', '@mira'],
     ['Cambia sezione del menu', 'Q E|Tab', 'LB RB', 'Tocca il titolo'],
   ]],
@@ -105,7 +105,8 @@ export class Pausa {
   chiudi() { this.X.chiudi(); }
   // si apre sull'ultima sezione vista (o su quella chiesta), sempre dalla sua prima pagina
   apri(id) {
-    this.open = true; this.fatte = this.sezioni(); if (id) this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); else if (!this.tieni) this.s = 0;
+    if (this.pila.length) { this.ricorda(); this.pila = []; }   // la voce scelta l'ultima volta vale per la sua sezione, non per quella che si apre adesso
+    this.open = true; this.fatte = this.sezioni(); if (id) this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); else if (!this.tieni) this.s = this.mem.partita = 0;
     this.tieni = false; this.s = Math.min(this.s, this.fatte.length - 1); this.$.menu.classList.remove('hide'); this.schede(); this.sezione(this.s, true);
   }
   spento() { this.open = false; this.$.menu.classList.add('hide'); this.chiede = null; if (document.activeElement && this.$.menu.contains(document.activeElement)) document.activeElement.blur(); }
@@ -207,7 +208,7 @@ export class Pausa {
   mira(k) { this.fuoco = this.daz.length ? (k + this.daz.length) % this.daz.length : -1; this.daz.forEach((b, i) => b.classList.toggle('on', i === this.fuoco)); this.$.menu.classList.toggle('indet', this.fuoco >= 0); if (this.fuoco >= 0) this.daz[this.fuoco].scrollIntoView({ block: 'nearest' }); }
   dettaglio() {
     const D = this.$.det, v = this._dv = this.V[this.cima.sel]; D.textContent = ''; D.scrollTop = 0; this.daz = []; this.fuoco = -1; this.$.menu.classList.remove('indet');
-    const az = (L) => { const r = el('div', 'az'); for (const a of L) { if (!a) continue; const b = el('button', 'gbtn' + (a.k ? ' ' + a.k : '')); b.textContent = a.t; b.disabled = !!a.off; b.addEventListener('click', (e) => { e.stopPropagation(); this.suono(1); a.act(this); }); r.appendChild(b); if (!a.off) this.daz.push(b); } D.appendChild(r); };
+    const az = (L) => { const r = el('div', 'pzAz'); for (const a of L) { if (!a) continue; const b = el('button', 'gbtn' + (a.k ? ' ' + a.k : '')); b.textContent = a.t; b.disabled = !!a.off; b.addEventListener('click', (e) => { e.stopPropagation(); this.suono(1); a.act(this); }); r.appendChild(b); if (!a.off) this.daz.push(b); } D.appendChild(r); };
     if (this.chiede) {
       const q = this.chiede; D.append(el('h3', '', q.t), el('p', '', q.d || ''));
       az([{ t: q.si || 'Sì', k: q.k ?? 'ko', act: () => { this.chiede = null; q.act(this); } }, { t: q.no || 'Annulla', k: 'b2', act: () => { this.chiede = null; this.dettaglio(); } }]); return;
@@ -267,7 +268,7 @@ export class Pausa {
     const X = this.X, s = X.stato(), R = X.raccolte(), pc = R.reduce((a, r) => a + (r.tot ? r.n / r.tot : 0), 0) / (R.length || 1) * 100;
     const t = el('div', 'pzPc'); t.append(el('b', '', (pc < 10 ? pc.toFixed(1).replace('.', ',') : Math.floor(pc)) + '%'), el('span', '', 'completato')); D.append(t, this.barra(pc / 100));
     const T = el('dl'); const r = (a, b, c) => { if (!b) return; const w = el('div'); w.append(el('dt', '', a)); const d = el('dd', '', b); if (c) d.append(el('small', '', c)); w.append(d); T.append(w); };
-    r('Dove sei', s.via || s.zona, s.via ? s.zona : ''); r(s.piedi ? 'A piedi' : 'Veicolo', s.piedi ? (s.auto || 'Nessun veicolo vicino') : s.auto, s.autoD); r('Tempo di gioco', s.tempo); D.append(T);
+    r('Dove sei', s.via || s.zona, s.via ? s.zona : ''); r(s.piedi ? 'Il tuo veicolo' : 'Veicolo', s.piedi ? (s.auto || 'Nessun veicolo vicino') : s.auto, s.autoD); r('Tempo di gioco', s.tempo); D.append(T);
     const O = X.obiettivi(); if (O.length) { D.append(el('h4', '', 'In corso')); const u = el('dl'); for (const o of O) { const w = el('div'); w.append(el('dt', '', o.t)); const d = el('dd', '', o.s); if (o.d) d.append(el('small', '', o.d)); w.append(d); u.append(w); } D.append(u); }
   }
   barra(u) { const b = el('i', 'pzB'), m = el('em'); m.style.width = clamp(u, 0, 1) * 100 + '%'; b.appendChild(m); return b; }

@@ -803,7 +803,7 @@ function svOpen(g) {
   const p = roomToWorld(g, 0, 0, Math.max(roomPlan(g).zc, GWT + 0.4 + VEHICLES[NOW.veh].L / 2), _svP);
   car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
   document.body.classList.add('svc'); $('#svc').classList.remove('hide'); if (car.S.nos) car.nosK = 1; OFF.show(g.name);
-  help.tip('officina2', 'In officina puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, Il tuo garage, con le sue elaborazioni.', 9);
+  help.tip('officina2', 'In officina puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, sezione Garage, con le sue elaborazioni.', 9);
 }
 function svClose() {
   if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
@@ -868,7 +868,7 @@ function updateService(dt) {
       if (SV.t > 0.35 + J.ding * 0.3 && J.ding < 3) { J.ding++; audio.thud(0.9 + Math.random() * 0.6); }
       if (!J.done && SV.t > 0.95) { J.done = true; svDo(J); }
       if (SV.t > 1.15) $('#svFade').classList.remove('on');
-      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; OFF.veil(false); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : J.id === 'stock' ? 'Tutto di serie' : 'Ora è tua: la trovi in Il tuo garage'); }
+      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; OFF.veil(false); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : J.id === 'stock' ? 'Tutto di serie' : 'Ora è tua: la trovi nel menu, sezione Garage'); }
     }
     return;
   }
@@ -1216,7 +1216,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') K.KeyZ = true;   // MIRA a piedi: vale anche coi menu dei negozi aperti (rapine)
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
   if (MENU.open) { MENU.key(e); return; }   // al bancone di un negozio i tasti vanno al menu
-  if (SVI.cam && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
+  if (SVI.cam && !MAP.open && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
   if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -1425,9 +1425,10 @@ function padTick(dt) {
     if (d && d !== st(q)) inizioSel(inizioI + d); if (hit('a') || hit('start')) { PAD.fermo = true; inizioBtn()[inizioI].click(); } else if (hit('b') && !$('#stConf').classList.contains('hide')) inizioConf(false);
     return;
   }
+  if (document.body.classList.contains('nudo')) { if (Object.keys(p).some((k) => p[k] === true && !q[k])) { PAD.fermo = true; SVI.nudo(false); return; } }   // interfaccia nascosta: un tasto la rimette e non fa altro
   const pausa = !$('#menu').classList.contains('hide'); if (q.l3 && ST.horn && (pausa || MAP.open || SV.st)) hornSet(false);   // col menu aperto il clacson non resta a suonare
-  if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, hit, dt); return; }
-  if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }
+  if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }   // prima del menu: può stargli sopra
+  if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, q, dt); return; }
   if (MAP.open) {   // la levetta sposta la mappa sotto il mirino al centro, A sceglie il punto e poi ci porta (come Invio)
     PAD.fermo = true; const tasto = (code) => mapKey({ code, preventDefault() {} }); mapMira(true); if (Math.hypot(p.lx, p.ly) > 0.15) { MAP.x += p.lx * dt * 620 / MAP.s; MAP.z += p.ly * dt * 620 / MAP.s; mapVia(); mapDraw(); }
     for (const [k, c] of [['su', 'ArrowUp'], ['giu', 'ArrowDown'], ['sx', 'ArrowLeft'], ['dx', 'ArrowRight'], ['rb', 'Equal'], ['lb', 'Minus'], ['y', 'KeyC'], ['a', 'Enter'], ['b', 'Escape'], ['start', 'Escape']]) if (hit(k)) { tasto(c); if (!MAP.open) break; }
@@ -1444,6 +1445,7 @@ function padTick(dt) {
   PAD.k = '';
   if (PAD.fermo) { if (p.a || p.b || p.x || p.y || p.start) return; PAD.fermo = false; }   // il tasto che ha chiuso un menu non fa anche saltare o frenare
   PAD.p = p; if (hit('start')) { toggleMenu(true); PAUSA.usa(1); return; }
+  if (SVI.cam) { if (hit('a')) SVI.vieni(); else if (hit('b')) SVI.camFine(); else if (hit('lb')) SVI.velocita(-1); else if (hit('rb')) SVI.velocita(1); else if (hit('su')) mapOpen(); return; }   // camera libera: levette e grilletti li legge js/sviluppatore.js
   if (hit('y')) toggleFoot(); if (hit('vista')) cycleCam();
   if (hit('su') && !ACT.key() && !LIFE.dead && !INT.st) { mapOpen(); return; }
   if (hit('giu')) resetCar();
@@ -1555,8 +1557,8 @@ function carNow(t) {
   ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
-  if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: GAS avanti, FRENO indietro, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare FRENO o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva tocca SCENDI.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare S o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
-  if (VEHICLES[NOW.veh].plane) help.tip('aereo', isTouch ? 'Idrovolante: GAS a fondo in mare aperto e oltre i 100 km/h decolla. In volo GAS sale, FRENO scende, lo sterzo inclina e fa virare. Per posarti scendi piano sull\'acqua con le ali in piano.' : 'Idrovolante: W a fondo in mare aperto e oltre i 100 km/h decolla. In volo W sale, S scende, A e D inclinano e fanno virare. Per posarti scendi piano sull\'acqua con le ali in piano.', 11);
+  if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: AVANTI e INDIETRO a destra, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare tocca INDIETRO o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva tocca SCENDI.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare S o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
+  if (VEHICLES[NOW.veh].plane) help.tip('aereo', isTouch ? 'Idrovolante: AVANTI a fondo in mare aperto e oltre i 100 km/h decolla. In volo ci sono SU e GIÙ, lo sterzo inclina e fa virare. Per posarti scendi piano sull\'acqua con le ali in piano.' : 'Idrovolante: W a fondo in mare aperto e oltre i 100 km/h decolla. In volo W sale, S scende, A e D inclinano e fanno virare. Per posarti scendi piano sull\'acqua con le ali in piano.', 11);
 }
 let flashT = 0; function flash(t) { if (PAUSA.open) PAUSA.nota(t); const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
 // menu di pausa (js/pausa.js): Esc, il pulsante del menu o Start. force: true apre, false chiude
@@ -2739,6 +2741,7 @@ const RI = { calls: 0, tri: 0 };   // ultimo disegno della scena: draw call e tr
 function devVai(p, come) {
   if (LIFE.dead) return 'Aspetta di tornare in piedi';
   if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
+  if (ACT.busy()) ACT.fail('Ti sei ritirato');   // al via di una gara il veicolo è tenuto sulla linea: il teletrasporto non partirebbe e si resterebbe fermi ad aspettarlo
   toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
   if (come === 'piedi') {
     if (ST.mode === 'car') { car.u = car.v = car.r = 0; toggleFoot(); } BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
@@ -2780,7 +2783,7 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ora: () => dnClock(),
-  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => (JP.n ? readPad() : null),
+  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
   elabora: (max) => {   // js/tuning.js: ogni voce allo stadio più alto (i kit che si regolano restano alla loro posizione); quelle che il veicolo non monta le scarta setTune
@@ -2810,7 +2813,6 @@ const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click(
   crediti: [['Città e strade', 'Edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m). Strade, alberi e negozi © OpenStreetMap contributors, licenza ODbL. Colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private.'], ['Persone', 'Corpi, vestiti e capelli dalle risorse di MakeHuman (CC0), rielaborati con Blender. Movimenti dalla Universal Animation Library 1 e 2 di Quaternius (CC0).'], ['Radio', 'Elenco delle stazioni da radio-browser.info.'], ['Motore e caratteri', 'Disegnato con three.js (MIT). Caratteri Oswald e Roboto Condensed (SIL Open Font License).'], ['Progetto', `Personale, non commerciale. Versione ${V}.`]],
 });
 if (OPT.dev) SVI.accendi();
-const JP = { prima: {} };   // com'erano croce e levetta un momento fa nel menu di pausa (js/pausa.js)
 
 // ---------------- ciclo
 let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT = 0, miniT = 0;
@@ -2824,8 +2826,10 @@ Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, draw
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
 Object.assign(window.__game, { CMD, STR, PAD, padTick, updateCmd, FERMO, radioApri, radioStazioni, lasciaTutto, toggleMenu, flash });   // schermo e comandi (gt58)
-// il joypad in gioco (padTick) passa di qui quando il menu di pausa o la schermata iniziale sono aperti: p i tasti, hit(k) appena premuto
-window.__game.padMenu = (p, hit, dt) => { const q = { ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 }; PAUSA.joypad(q, JP.prima, dt); JP.prima = q; };
+// il joypad in gioco (padTick) passa di qui quando il menu di pausa è aperto: p i tasti, prima quelli del fotogramma prima (quello
+// vero, non dell'ultima volta nel menu: se no lo Start che lo apre, ancora premuto, lo richiuderebbe subito)
+const padCroce = (p) => ({ ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 });
+window.__game.padMenu = (p, prima, dt) => PAUSA.joypad(padCroce(p), padCroce(prima), dt);
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
@@ -3070,7 +3074,7 @@ function frame(now) {
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     dt *= STUNT.timeK();   // salto unico: rallentatore in volo
-    if (SVI.on) dt = SVI.passo(dt);
+    if (SVI.on || SVI.attesa) dt = SVI.passo(dt);   // attesa: chi spegne la modalità dalla camera libera deve ancora tornare coi piedi per terra
     readInput(dt); snapAfterTeleport(dt);
     if (INT.shown) {   // dentro un negozio: fuori è tutto fermo (traffico, pedoni, scoppi, raccolte, navigatore); passa solo il tempo
       updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);

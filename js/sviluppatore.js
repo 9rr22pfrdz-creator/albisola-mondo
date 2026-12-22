@@ -47,7 +47,8 @@ export class Sviluppo {
     if (F.colpi) { const A = G.ARM, k = A.cur, Q = G.ARMS[k]; if (Q && Q.max) { A.inv[k] = Q.max; if (Q.clip) A.clip[k] = Q.clip; } }
     if (F.nos && G.car.S && G.car.S.nos) G.car.nosK = 1;
     if (F.ferro) { const D = G.NOW().dmg; if (D && !D.dead && D.hp <= G.HP.FIRE) { D.hp = G.HP.FIRE + 60; D.fireT = -1; } }
-    const W = this.attesa; if (W && !this.cam) { W.t += dt; const t = G.world.tileAt(W.x, W.z); if ((t && t.ready) || W.t > 20) { this.attesa = null; W.fn(!!t); } }
+    const W = this.attesa; if (W && !this.cam && Math.hypot(G.qui()[0] - W.x, G.qui()[1] - W.z) > 300) this.attesa = null;   // nel frattempo si è altrove (riportati via da altro): niente da aspettare
+    else if (W && !this.cam) { W.t += dt; const t = G.world.tileAt(W.x, W.z); if ((t && t.ready) || W.t > 20) { this.attesa = null; W.fn(!!t); } }
     return dt * this.lento;
   }
   get fermo() { return !!(this.cam || this.attesa); }   // il giocatore sta fermo dov'è: camera in giro, o terreno non ancora arrivato
@@ -60,9 +61,9 @@ export class Sviluppo {
   dove(x, z) { const q = this.G.zona(x, z); return q ? q.name + (q.town ? ', ' + q.town : '') : ''; }
   dentro(x, z) { const m = this.G.meta; return x > m.x0 + 4 && z > m.z0 + 4 && x < m.x0 + m.ntx * m.tile - 4 && z < m.z0 + m.ntz * m.tile - 4; }
   vai(q, come = this.arrivo) {
-    if (!this.dentro(q.x, q.z)) { this.M.nota('Quel punto è fuori dalla mappa'); return; }
+    if (!this.dentro(q.x, q.z)) { this.G.flash('Quel punto è fuori dalla mappa'); return; }   // flash: si legge col menu aperto e anche dalla mappa o dalla camera
     const [x, z, a] = this.G.qui(), era = this.G.ST.mode === 'foot' ? 'piedi' : 'auto'; if (this.cam) this.camFine(true);
-    const no = this.G.vai({ x: q.x, z: q.z, a: q.a ?? a, n: q.n }, come); if (no) { this.M.nota(no); return; }
+    const no = this.G.vai({ x: q.x, z: q.z, a: q.a ?? a, n: q.n }, come); if (no) { this.G.flash(no); return; }
     this.ult = { x, z, a, n: 'Dove eri prima', come: era };
   }
   voce(q, ico) {   // una destinazione: scelta va subito come dice «Arrivi»; a destra i due modi separati
@@ -188,7 +189,7 @@ export class Sviluppo {
     ] };
   }
   setTempo(v) { const D = this.G.DN; this.tempo = v; D.speed = v === 'fermo' ? 0 : v === 'veloce' ? 0.5 : 1 / 60; }
-  setTraffico(k) { const T = this.G.traffic; this.trafK = k; delete T.scan; if (k !== 1) { const S = this; T.scan = function (x, z) { Object.getPrototypeOf(T).scan.call(T, x, z); T.want = Math.min(40, Math.round(T.want * S.trafK)); }; } if (k === 0) this.G.vuotaTraffico(); }   // solo su questo oggetto: tolta la modifica torna il metodo di sempre
+  setTraffico(k) { const T = this.G.traffic, meno = k < this.trafK; this.trafK = k; T.nearT = 0; delete T.scan; if (k !== 1) { const S = this; T.scan = function (x, z) { Object.getPrototypeOf(T).scan.call(T, x, z); T.want = Math.min(40, Math.round(T.want * S.trafK)); }; } if (meno) this.G.vuotaTraffico(); }   // solo su questo oggetto: tolta la modifica torna il metodo di sempre. nearT: si riconta prima di rimettere auto, se no «Niente» ne rifaceva subito quante prima
   setPedoni(k) { const C = this.G.crowd; if (this.pedMax === undefined) this.pedMax = C.MAX; this.pedK = k; C.MAX = Math.round(this.pedMax * k); if (k < 1 && this.on) C.clear(); }
   pagMondo() {
     const G = this.G, D = G.DN, hm = (h) => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60 + 0.01)).padStart(2, '0'), quanto = (L) => L.map((v) => [v, v === 1 ? 'Normale' : v ? v * 100 + '%' : 'Niente']);
@@ -220,7 +221,7 @@ export class Sviluppo {
   tasto(k, giu) { if (!this.cam) return false; if (giu && k === 'KeyR') { this.velocita(1); return true; } if (giu && k === 'Enter') { this.vieni(); return true; } if (!/^(Key[WASDEQ]|Arrow|Space|Shift)/.test(k)) return false; this.kd[k] = giu; return true; }
   velocita(d) { const C = this.cam; C.v = this.vel = (C.v + d + VEL.length) % VEL.length; this.info(); }
   vieni() { const C = this.cam; if (!C) return; this.vai({ x: C.x, z: C.z, a: C.yaw, n: 'Qui' }, this.G.ST.mode === 'foot' ? 'piedi' : 'auto'); }
-  info() { const C = this.cam, G = this.G; if (!C || !this.sv) return; const t = VEL[C.v] + ' m/s'; if (this.sv.textContent !== t) this.sv.textContent = t; const i = `x ${C.x.toFixed(0)}  z ${C.z.toFixed(0)}  quota ${C.y.toFixed(0)} m\n${this.dove(C.x, C.z)}` + (G.isTouch ? '' : '\nWASD vola · E Q su e giù · Maiusc veloce · R velocità · Invio vieni qui · Esc menu'); if (this.lbi.textContent !== i) this.lbi.textContent = i; }
+  info() { const C = this.cam, G = this.G; if (!C || !this.sv) return; const t = VEL[C.v] + ' m/s'; if (this.sv.textContent !== t) this.sv.textContent = t; const i = `x ${C.x.toFixed(0)}  z ${C.z.toFixed(0)}  quota ${C.y.toFixed(0)} m\n${this.dove(C.x, C.z)}` + (G.pad() ? '\nLevette per volare e guardare · RT LT su e giù · LB RB velocità · A vieni qui · B torna al gioco' : G.isTouch ? '' : '\nWASD vola · E Q su e giù · Maiusc veloce · R velocità · Invio vieni qui · Esc menu'); if (this.lbi.textContent !== i) this.lbi.textContent = i; }
   sopra() {   // i comandi della camera sopra lo schermo: a sinistra ci si muove, altrove si guarda
     const G = this.G, L = G.$('#libera'); L.classList.remove('hide');
     if (!this.sv) {
