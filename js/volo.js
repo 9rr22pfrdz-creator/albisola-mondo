@@ -338,7 +338,8 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   A.flying += dt;
   const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), floor = under(car, A, car.x, car.z, car.y), h = car.y - floor, vf = V[0] * sy + V[2] * cy, vl = V[0] * cy - V[2] * sy, vh = Math.hypot(V[0], V[2]); A.h = h; A.vsi = V[1];
   const edge = edgeOf(car, A, P, Math.max(vh, 1), [V[0] / Math.max(1, vh), 0, V[2] / Math.max(1, vh)]), free = A.free && !edge && !A.solo;
-  let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } if (A.solo) { x = 0.5; y = 0.15; z = 0; }
+  let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } if (A.solo) { const q = h > 6 ? 1 : 0; x = 0.5 * q; y = 0.15 * q; z = 0; }   // senza pilota: gira largo e scende, vicino a terra si ferma e si posa (prima strisciava sui pattini per sempre, gt59)
+ 
   // velocità chiesta nel sistema del velivolo: avanti, di lato; e imbardata
   const cur = (q) => Math.sign(q) * Math.abs(q) ** 1.25; let fwd = y >= 0 ? cur(y) * P.vmax : cur(y) * P.vb, lat, yaw;
   const fast = sst(6, 22, Math.abs(vf));
