@@ -458,8 +458,10 @@ export class World {
         for (let k = 0; k + 5 < p.length; k += 3) {
           const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
           const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; let u = ((x - ax) * dx + (z - az) * dz) / L2;
-          if (u < -0.02 || u > 1.02) continue; u = Math.max(0, Math.min(1, u));
-          const px = ax + dx * u, pz = az + dz * u; if ((x - px) ** 2 + (z - pz) ** 2 > hw * hw) continue;
+          // (gt56) niente fessure: ai nodi interni il giunto è tondo (lato esterno delle curve), alle due estremità il piano
+          // continua di 1,5 m, dove i dati lasciano un vuoto tra un ponte e il seguente o la strada
+          const e = 1.5 / Math.sqrt(L2), v = Math.max(k ? 0 : -e, Math.min(k + 8 < p.length ? 1 : 1 + e, u)); u = Math.max(0, Math.min(1, u));
+          const px = ax + dx * v, pz = az + dz * v; if ((x - px) ** 2 + (z - pz) ** 2 > hw * hw) continue;
           const deck = ay + (by - ay) * u + 0.05;
           if (deck > g && deck < y + 1.6) g = deck;
         }

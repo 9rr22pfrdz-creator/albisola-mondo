@@ -332,7 +332,7 @@ function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o 
     for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y - 0.5; }
     return;
   }
-  o.y = world.surfaceAt(o.x, o.z, o.y + 1.2);
+  o.y = world.surfaceAt(o.x, o.z, o.y + 0.5);   // (gt56) poco margine: una passerella bassa sopra la strada non è la strada
   o.M.group.position.set(o.x, o.y + 0.02 + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(0, o.yaw, o.fallen || 0, 'YXZ');
   for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y; }
 }

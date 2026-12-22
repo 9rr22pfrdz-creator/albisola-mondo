@@ -364,7 +364,7 @@ export class Traffic {
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
-      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 1.2); c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
+      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
       if (V.bici) { c.bici = true; c.vtop = 4.2 + Math.random() * 3.6; c.acc = 1.1; c.s0 = 1.3; }   // ciclisti: 15-28 km/h, partenze lente
       c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf, c.vtop || 1e9) * 0.85;
       this.cars.push(c); A.cars.push(c); this.tA.push(A); this.paint(c); return c;
@@ -425,7 +425,7 @@ export class Traffic {
       if (busy) continue;
       R.splice(0, i); c.s = s; c.lat = c.latV = c.ox = c.oz = c.pvx = c.pvz = 0; c.v = 0; c.idle = c.block = c.wait = 0; c.ovB = null;
       c.commit = c.cm2 = c.stopDone = -1; c.x = o.x; c.z = o.z; c.hx = o.tx; c.hz = o.tz; c.yaw = Math.atan2(o.tx, o.tz);
-      c.y = this.world.surfaceAt(o.x, o.z, (R[0].noY ? c.y : o.y) + 1.2); c.prev = { x: c.x, z: c.z, yaw: c.yaw }; return true;
+      c.y = this.world.surfaceAt(o.x, o.z, (R[0].noY ? c.y : o.y) + 0.5); c.prev = { x: c.x, z: c.z, yaw: c.yaw }; return true;
     }
     return false;
   }
@@ -633,7 +633,7 @@ export class Traffic {
     const sp = slide(c, dt, 1);   // il guidatore inchioda
     pushOut(c, this.world, null, this.onParked);
     c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = Math.max(0, c.vx * c.hx + c.vz * c.hz); c.brk = 1;
-    const ty = this.world.surfaceAt(c.x, c.z, c.y + 1.2); c.y += (ty - c.y) * Math.min(1, dt * 12); c.pitch *= Math.exp(-4 * dt);
+    const ty = this.world.surfaceAt(c.x, c.z, c.y + 0.5); c.y += (ty - c.y) * Math.min(1, dt * 12); c.pitch *= Math.exp(-4 * dt);
     if (sp < 0.25 && Math.abs(c.w) < 0.08) { c.vx = c.vz = c.w = 0; c.stillT += dt; } else c.stillT = 0;
     if (c.stall || c.burn) { c.idle += dt; return; }
     if (c.stillT > 1.3) this.resume(c);
@@ -870,7 +870,7 @@ export class Traffic {
     c.yaw += dy * Math.min(1, dt * Math.min(7, 1.2 + c.v * 1.5));
     const w = this.world, A = c.turn ? c.turn.B : R[0], y0 = c.y;
     const loaded = w.tiles.get(Math.floor((c.x - w.x0) / w.TILE) + '_' + Math.floor((c.z - w.z0) / w.TILE));
-    let ty = loaded ? w.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 1.2) : A.noY ? c.y : o.y;
+    let ty = loaded ? w.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 0.5) : A.noY ? c.y : o.y;
     if (!A.noY && ty < o.y - 2.5) ty = o.y;   // fessura fra impalcato e imbocco di una galleria: non si cade al terreno sotto il viadotto
     c.y += (ty - c.y) * Math.min(1, dt * 12);
     const moved = Math.hypot(c.x - px, c.z - pz); if (moved > 0.02) c.pitch += (Math.atan2(c.y - y0, moved) - c.pitch) * Math.min(1, dt * 5);
