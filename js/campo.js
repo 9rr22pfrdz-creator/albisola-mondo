@@ -135,7 +135,6 @@ export class Campi {
     const r = [...B.xz(a0, c0), ...B.xz(a1, c0), ...B.xz(a1, c1), ...B.xz(a0, c1)], bb = [Math.min(r[0], r[2], r[4], r[6]), Math.min(r[1], r[3], r[5], r[7]), Math.max(r[0], r[2], r[4], r[6]), Math.max(r[1], r[3], r[5], r[7])];
     this.urto({ r, bb, y0, y1 }, ...bb);
   }
-  palo(x, z, r, y0, y1) { this.urto({ c: [x, z, r], y0, y1 }, x - r, z - r, x + r, z + r); }
   piano(k, r, top) {   // piano che si calpesta, nella stessa tabella dei moli
     const W = this.world, X = r.filter((_, i) => i % 2 === 0), Z = r.filter((_, i) => i % 2), pr = { r, top, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; if (!W.pierK) W.pierK = new Map();
     for (let i = Math.floor((pr.x0 - W.x0) / W.TILE); i <= Math.floor((pr.x1 - W.x0) / W.TILE); i++) for (let j = Math.floor((pr.z0 - W.z0) / W.TILE); j <= Math.floor((pr.z1 - W.z0) / W.TILE); j++) { const q = i + '_' + j; if (!W.pierK.has(q)) W.pierK.set(q, new Map()); W.pierK.get(q).set(k + pr.x0 + ',' + pr.z0, pr); }
@@ -152,7 +151,7 @@ export class Campi {
     }
     if (c.torre) { const B = new Banco(G, c.torre.x, c.torre.y, c.torre.z, c.torre.yaw), y = c.torre.y; this.muro(B, -4, 4, -3.4, 3.4, y - 1, y + 3.5); this.muro(B, 0, 4, -3.4, 0.6, y - 1, y + 10.4); }
     if (c.pompa) { const B = this.pompa(c); this.muro(B, -2.4, 2.4, -0.9, 0.9, B.o[1] - 1, B.o[1] + 2.3); }
-    if (c.manica) this.palo(c.manica.x, c.manica.z, 0.3, c.manica.y - 1, c.manica.y + 6.5);
+    // la manica a vento non è un ostacolo: sta accanto alla pista, e un'ala che la sfiorava girandosi ci restava impigliata
     for (const e of c.eliporti || []) if (e.tetto || e.molo) {   // piazzole fuori dai campi: un piano che si calpesta, come i moli
       const R = e.r + (e.tetto ? 1.6 : 0.4), r = []; for (let i = 0; i < 16; i++) r.push(e.x + Math.cos(i * Math.PI / 8) * R, e.z + Math.sin(i * Math.PI / 8) * R);
       this.piano('piazzola', r, e.y); if (e.tetti) this.piano('tetto', e.tetti[1], e.tetti[0]);   // e il tetto attorno: si scende a piedi senza cascarci dentro
