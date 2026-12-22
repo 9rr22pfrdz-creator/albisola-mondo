@@ -705,6 +705,7 @@ export class World {
     const M = this.M, C = this.CPT, n = C + 1, GS = this.GS;
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
+    sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [] };
     this.tiles.set(k, t);
     this.clearWays(d);
@@ -765,7 +766,6 @@ export class World {
   // monte); sotto i viadotti dell'autostrada resta tutto (l'auto passa sopra). Guardrail e New Jersey restano se non
   // stanno sulla carreggiata.
   clearWays(d) {
-    sgombra(d);
     const MW = [], MI = [], TU = [], TI = [], BR = [];
     const seg = (L, ax, az, bx, bz, hw, ya, yb) => { if (Math.hypot(bx - ax, bz - az) > 0.01) L.push([ax, az, bx, bz, hw, ya, yb]); };
     for (const r of d.rd || []) if (r[1] === 10) { const p = r[4]; for (let q = 0; q + 3 < p.length; q += 2) { seg(MW, p[q], p[q + 1], p[q + 2], p[q + 3], r[2] + 1.5, 0, 0); seg(MI, p[q], p[q + 1], p[q + 2], p[q + 3], r[2] - 0.5, 0, 0); } }

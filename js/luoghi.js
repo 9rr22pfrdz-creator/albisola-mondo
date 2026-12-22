@@ -9,20 +9,20 @@
 // fai disegna i pezzi in più nella mesh dei muri del riquadro (colori lineari nei vertici): nessuna chiamata di disegno e
 // nessuno shader in più. S = { quad(a, b, c, d, col), tri(a, b, c, col), prism, post, ground(x, z), lin(0xrrggbb), coll, t, d,
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
-import { PORTO, LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt55';
+import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt55';
 import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt55';
-import { PAESI } from './luoghi_paesi.js?v=gt55';
+import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt55';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI };
-// monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto;
-// con libero: metri, attorno al punto non restano alberi né arredi messi dai dati
-const PUNTI = [...OGGETTI, ...CENTRO_PUNTI];
+// monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
+const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI], LONTANI = [...PORTO_LONTANI, ...PAESI_LONTANI];
+// posti da tenere liberi: niente alberi, arredi, ombrelloni o auto ferme dentro monumenti, vasche, disegni a terra e cabine
+// (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta)
+const VUOTI = PUNTI.flatMap((o) => [...(o.libero ? [[o.x, o.z, o.libero]] : []), ...(o.vuoti || [])]);
 export function sgombra(d) {
-  for (const o of PUNTI) {
-    if (!o.libero || o.x < d.ox - o.libero || o.x > d.ox + 200 + o.libero || o.z < d.oz - o.libero || o.z > d.oz + 200 + o.libero) continue;
-    for (const k of ['trees', 'props']) if (d[k]) d[k] = d[k].filter((q) => Math.hypot(q[0] - o.x, q[1] - o.z) > o.libero);
-  }
+  const V = VUOTI.filter((v) => v[0] > d.ox - v[2] && v[0] < d.ox + 200 + v[2] && v[1] > d.oz - v[2] && v[1] < d.oz + 200 + v[2]); if (!V.length) return;
+  for (const k of ['trees', 'props', 'umb', 'cars']) if (d[k]) d[k] = d[k].filter((o) => !V.some((v) => Math.hypot(o[0] - v[0], o[1] - v[1]) < v[2]));
 }
 export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
 export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
