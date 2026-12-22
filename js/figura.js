@@ -3,7 +3,7 @@
 // niente. Le mosse vere vengono da js/gente.js; quello che è appeso al burattino (tazze, forbici, riviste, mantelline, cappelli da
 // cuoco) segue le ossa. Se i corpi nuovi non ci sono, resta la figura a blocchi.
 import * as THREE from 'three';
-import { GENTE, genteReady, Folla, Anima, boneTo, BONE, placeScale, baseLook, wear, shoes, socks, lum, lookPed } from './gente.js?v=gt55';
+import { GENTE, genteReady, Folla, Anima, boneTo, BONE, placeScale, baseLook, wear, shoes, socks, lum, lookPed, lookOutfit, cuoci } from './gente.js?v=gt55';
 
 const _p = new THREE.Vector3(), _o = new THREE.Vector3(), _z = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 const PALM = 0.075, OLD_SH = 0.43, OLD_FORE = 0.3, HB = ['hips', 'sp3', 'head', 'handR', 'handL', 'foreR', 'foreL'];
@@ -70,4 +70,12 @@ export function lookStaff(C, extra, o) {
 }
 const apron = (L, e) => { L.parts = L.parts.filter((k) => k !== 'gilet'); wear(L, e[2] ? ['grembiule'] : ['grembiule', 'pettorina'], { 11: e[1] }); };
 export const lookStreet = (R = Math.random) => { const f = R() < 0.45, sk = pk(['#f2d0b1', '#e8b996', '#d9a37c', '#c08560'], R); return lookPed('casual', f ? 'f' : 'm', { skin: sk, hair: pk(['#1b1512', '#4a2f1d', '#7a5537', '#9a7044'], R), shirt: pk(['#b5482f', '#3f7a4a', '#d9d4c7', '#7a4a8a', '#c9a227', '#2b2f38'], R), fore: sk, pants: pk(['#2b3140', '#3a3f4a', '#5a4a3a', '#1e2a44'], R), thigh: sk, shin: sk, shoe: pk(['#eeeeea', '#1c1c1e'], R), bagC: '#5a3d28', capC: '#2b2f38' }, {}, R); };
+// il pilota cotto nei mezzi del traffico (js/bikes.js, PILOTI): stesso corpo e stessi vestiti di quello vero che ne prende il posto da vicino.
+// HM un burattino, T la posa da seduto, C i colori (riderLook), z la sella. Le moto si vedono cotte anche da vicino: livello pieno
+export function pilota(HM, T, C, z, seed) {
+  const R = hash(['pilota', seed, C.jacket].join()), f = !C.bici && R() < 0.2, sk = C.skin || pk(['#f2d0b1', '#e8b996', '#d9a37c'], R), J = C.jacket, P = { shirt: J, sleeve: J, fore: C.bici && C.helmet ? sk : J, pants: C.pants, thigh: C.pants, shin: C.pants, shoe: C.shoe || '#1a1a1a', skin: sk, hair: C.hair || '#3a2a20' };
+  if (C.bici) P.capC = C.helmet || undefined; else { P.helmC = C.helmet; P.visorC = '#101215'; }
+  const L = lookOutfit(lookPed('casual', f ? 'f' : 'm', P, {}, R), P, { helm: C.bici ? 0 : 1 }), w = { speed: 0, ground: true, ph: 0, stun: 0, y: 0, a: 0, vy: 0, clip: () => T, held: true }; HM.pose(w, 1);
+  const G = cuoci(L, C.bici ? 1 : 0, w, HM.J, placeScale(L.s, 1)); for (let i = 2; i < G.pos.length; i += 3) G.pos[i] += z; return G;
+}
 void BONE;

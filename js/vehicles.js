@@ -395,6 +395,7 @@ export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEH
 export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
 const RIDER = new Map();
+export const clearRiders = () => RIDER.clear();   // i piloti cambiano corpo (js/main.js)
 export function vehTraffic(i) { const v = VEHICLES[i]; if (!v.two) return vehHi(i); let g = RIDER.get(i); if (!g) { g = [{ geo: bikeModelGeo(v.P, true, true, i * 7 + 3), colored: true, mat: CAR_MAT }]; RIDER.set(i, g); } return g; }
 export const loKey = (i) => vehLo(i).key;
 

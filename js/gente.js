@@ -449,5 +449,20 @@ export function lookOutfit(L0, P, X) {
   else { wear(L, [P.fore && P.fore !== P.shirt ? 'maglietta' : 'felpa', L.s === 'm' ? 'bermuda' : 'shorts'], { 1: P.shirt, 4: P.pants }); shoes(L, 'ginnastica', P.shoe || '#1a1a1a'); L.cap = P.capC; }   // ciclista
   return L;
 }
+// una persona ferma in posa come geometria qualunque (triangoli sciolti, colore lineare nei vertici): i piloti cotti nei mezzi del traffico.
+// L aspetto, l livello, w e J posa (js/foot.js), s scala
+let px = null; const GX = 256;
+export function cuoci(L, l, w, J, s) {
+  if (!px) { const c = document.createElement('canvas'); c.width = c.height = GX; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(GENTE.mat.map.image, 0, 0, GX, GX); px = g.getImageData(0, 0, GX, GX).data; }
+  const W = { pos: new F32(VC * 3), nor: new Int8Array(VC * 4), uv: new Uint16Array(VC * 2), col: new Uint8Array(VC * 4), si: new Uint8Array(VC * 4), sw: new Uint8Array(VC * 4), idx: new Uint32Array(IC), v: 0, i: 0, ve: VC, ie: IC, s: 0 }; buildInto(W, L, l);
+  const A = new Anima(); A.reset(GENTE.D.S[L.s].B[L.b], s, L.s, L.b === 3); A.step(w, 0.05, J, 1 / s); const T = new F32(ROW * 4); A.write(T, 0);
+  const n = W.i, pos = new F32(n * 3), nor = new F32(n * 3), col = new F32(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = W.idx[i], a = v * 3, b = v * 4, o = i * 3, u = Math.min(GX - 1, W.uv[v * 2] / 65535 * GX | 0), q = Math.min(GX - 1, W.uv[v * 2 + 1] / 65535 * GX | 0), h = ((GENTE.mat.map.flipY ? GX - 1 - q : q) * GX + u) * 4;
+    for (let e = 0; e < 4; e++) { const k = W.sw[b + e] / 255, m = W.si[b + e] * 12; if (k > 0) for (let r = 0; r < 3; r++) { const c = m + r * 4; pos[o + r] += k * s * (T[c] * W.pos[a] + T[c + 1] * W.pos[a + 1] + T[c + 2] * W.pos[a + 2] + T[c + 3]); nor[o + r] += k * (T[c] * W.nor[b] + T[c + 1] * W.nor[b + 1] + T[c + 2] * W.nor[b + 2]) / 127; } }
+    for (let e = 0; e < 3; e++) col[o + e] = Math.min(1, (W.col[b + e] / 255) ** 2 * KC * s2l(px[h + e]));
+  }
+  return { n, pos, nor, col };
+}
 export { base as baseLook, wear, shoes, socks, lum };
 export const placeScale = (sex, h) => h * (sex === 'f' ? 1.052 : 0.997);   // dalla statura della folla (1 = uomo medio, 0,95 = donna media) alla scala del corpo
