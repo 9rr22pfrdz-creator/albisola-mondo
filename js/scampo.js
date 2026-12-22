@@ -10,7 +10,7 @@ const LATO = 16, RAG = 17;   // celle della mappa delle cime; raggio in cui si c
 
 // la cosa più alta attorno a (x, z): impalcati, palazzi, alberi, pali, cavi. Quota assoluta, o -99. Si ricorda per cella
 export function cima(w, x, z) {
-  const M = w.cime || (w.cime = new Map()), i = Math.floor(x / LATO), j = Math.floor(z / LATO), k = i * 65536 + j; let e = M.get(k); const pieno = !w.tileAt || !!w.tileAt(x, z);
+  const M = w.cime || (w.cime = new Map()), i = Math.floor(x / LATO), j = Math.floor(z / LATO), k = i * 65536 + j; let e = M.get(k); const q = w.tileAt && w.tileAt(x, z), pieno = !w.tileAt || !!(q && q.ready);   // un riquadro ancora a metà non ha tutti i suoi palazzi
   if (e && (e.p || !pieno)) return e.y; if (M.size > 5000) M.clear();
   const cx = (i + 0.5) * LATO, cz = (j + 0.5) * LATO, g = w.groundAt(cx, cz); let y = -99;
   if (!pieno) { if (w.altoLontano) y = w.altoLontano(cx, cz, RAG); if (g > 1) y = Math.max(y, g + 8); }   // riquadro non ancora costruito: i palazzi lontani, e alberi supposti
