@@ -783,7 +783,7 @@ function svItems() {   // la prima pagina: i lavori dell'officina
 }
 // la schermata (js/officina.js) e i suoi agganci: anteprima sul veicolo vero, acquisti, lavori
 const OFF = new Officina({
-  touch: isTouch, colors: PAINT, paintPrice: 40, veh: () => VEHICLES[NOW.veh], tune: () => NOW.tune, spec0: () => specOf(NOW.veh), color: () => NOW.color, money: () => G.money,
+  touch: isTouch, pad: () => CMD.pad, colors: PAINT, paintPrice: 40, veh: () => VEHICLES[NOW.veh], tune: () => NOW.tune, spec0: () => specOf(NOW.veh), color: () => NOW.color, money: () => G.money,
   services: () => (SV.items = svItems()), service: (id, c) => { if (id === 'paint') svPaint(c); else svPick(id); },
   look: (t) => applyLook(NOW, t || NOW.tune, NOW.H || null), paint: (c) => svColor(c ?? NOW.color), close: () => { if (SV.st === 'menu') svClose(); },
   buy: (t, cost) => { if (cost > G.money) { flash('Non hai abbastanza soldi'); return false; } if (cost) addMoney(-cost, cost > 0 ? 'elaborazione' : 'pezzo reso'); setTune(NOW, t); G.st.tunes = (G.st.tunes || 0) + (cost > 0 ? 1 : 0); audio.wrench(cost > 0); writeSave(); return true; },
