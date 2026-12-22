@@ -260,6 +260,7 @@ const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, 
 // ---------------- mare (gt50, js/boats.js): barche ormeggiate e in secca, barche al largo con la scia, l'idrovolante al suo posto
 const MARINA = new Marina(scene, SEAD), WAKES = new Wakes(scene, MARE), SEA = new SeaTraffic(scene, SEAD, WAKES);
 const CAMPI = new Campi(scene, world, PISTE);   // (gt59 campo) hangar, torre, manica, luci di pista, piazzole
+if (!isSea(NOW.veh)) car.place(car.x, car.z, car.yaw);   // le piazzole su tetti e moli ci sono solo da qui in poi: chi ha salvato lì sopra ripartiva dentro il palazzo o sul fondo (gt59)
 const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
@@ -1495,7 +1496,9 @@ function resetCar() {
     let a = r.a; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (Math.sin(a) * fx + Math.cos(a) * fz < 0) a += Math.PI;
     const off = r.oneway ? 0 : Math.min(r.hw * 0.5, 1.6); const rx = -Math.cos(a), rz = Math.sin(a);
     const y = car.y; car.place(r.x + rx * off, r.z + rz * off, a); car.y = world.surfaceAt(car.x, car.z, roadY(r.x, r.z, y));
-  } else car.place(sp.x, sp.z, sp.a);
+  } else {   // al largo, o lontano da tutto: la strada più vicina della rete, e quando il terreno arriva ci si mette in corsia (gt59: prima il punto di partenza, che poteva essere in mare)
+    const q = (NAV.router && NAV.router.vicina(car.x, car.z)) || sp; car.place(q.x, q.z, q.a); ST.snapT = 0.6; ST.snapN = 0;
+  }
   flash('Rimesso in strada');
 }
 function teleport(p) {
@@ -2700,7 +2703,7 @@ help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
-help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
+help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && (isSea(NOW.veh) || isTerra(NOW.veh))) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
@@ -2738,7 +2741,7 @@ function writeSave() {
   if (noSave || !ST.started) return;
   HSPOT.t = 0; updateHomes(0);   // il veicolo sul posto auto di casa
   G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
-  if (car.fly || car.sink || (car.A && (car.A.roof || NOW.dead))) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
+  if (car.fly || car.sink || (car.A && (car.A.roof || NOW.dead))) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000) || (NAV.router && NAV.router.vicina(car.x, car.z)); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale; dall'alto e al largo i riquadri sotto non ci sono: la strada la dà la rete (gt59)
   regSync(NOW); for (const o of LEFT) regSync(o.M);
   G.vt = NOW.dead || NOW.reg || VEHICLES[NOW.veh].hero || car.fly || car.sink ? undefined : packTune(NOW.tune);   // elaborazioni di un veicolo senza documenti (gt58)
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
@@ -2778,7 +2781,8 @@ const RI = { calls: 0, tri: 0 };   // ultimo disegno della scena: draw call e tr
 // cose della modalità sviluppatore che toccano lo stato del gioco; rispondono con un testo se non si può fare
 function devVai(p, come) {
   if (LIFE.dead) return 'Aspetta di tornare in piedi';
-  if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
+  if (car.fly && come === 'piedi') { if (ST.mode === 'car') footNow(car.x, car.z, car.y); leaveBehind(); car.fly = car.air = false; car.u = car.v = car.r = 0; }   // dal cielo a piedi: il velivolo torna al suo posto (la Maestrale non compare per aria, gt59)
+  else if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
   if (ACT.busy()) ACT.fail('Ti sei ritirato');   // al via di una gara il veicolo è tenuto sulla linea: il teletrasporto non partirebbe e si resterebbe fermi ad aspettarlo
   toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
   if (come === 'piedi') {

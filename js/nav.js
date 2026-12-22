@@ -96,6 +96,19 @@ export class Router {
     }
     return [...per.values()].sort((a, b) => a.d - b.d).slice(0, k);
   }
+  // la strada più vicina ovunque nel mondo (gt59): serve lontano dai riquadri costruiti, in volo o al largo, dove world.nearestRoad non
+  // trova niente. Niente autostrade, gallerie, svincoli né strade private. { x, z, a, hw } o null
+  vicina(x, z) {
+    let b = null, bd = 1e9;
+    for (const E of this.E) {
+      if (!this.usable(E, 'car') || E.rank === 10 || E.f & (TUN | LINK)) continue;
+      for (let q = 1; q < E.X.length; q++) {
+        const xa = E.X[q - 1], za = E.Z[q - 1], dx = E.X[q] - xa, dz = E.Z[q] - za, u = Math.max(0, Math.min(1, ((x - xa) * dx + (z - za) * dz) / (dx * dx + dz * dz || 1e-9))), px = xa + dx * u, pz = za + dz * u, d = Math.hypot(x - px, z - pz);
+        if (d < bd) { bd = d; b = { x: px, z: pz, a: Math.atan2(dx, dz), hw: E.hw }; }
+      }
+    }
+    return b;
+  }
   // quote delle strade che passano per un punto (più d'una dove si scavalcano)
   levels(x, z) {
     const out = [];
