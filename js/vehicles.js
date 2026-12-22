@@ -424,7 +424,7 @@ export const loKey = (i) => vehLo(i).key;
 // ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
 export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P, mat = carMaterial();
-  mat.userData.u.uPaint.value.setHex(colorHex).convertSRGBToLinear();
+  mat.userData.u.uPaint.value.setHex(colorHex);
   const geo = driveGeo(i);
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
   const wheels = [], F = P.L / 2;

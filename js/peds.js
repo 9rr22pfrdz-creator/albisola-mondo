@@ -169,7 +169,7 @@ export class Crowd {
     const parts = this.tpl.parts;
     for (let q = 0; q < parts.length; q++) {
       const s = parts[q].userData.s, c = D.P[s] || D.P.shirt || '#888888';
-      this._c.set(c).convertSRGBToLinear(); this.meshes[q].setColorAt(i, this._c); this.meshes[q].instanceColor.needsUpdate = true;
+      this._c.set(c); this.meshes[q].setColorAt(i, this._c); this.meshes[q].instanceColor.needsUpdate = true;
     }
     this.slots[i] = p; this.peds.push(p); this.used = Math.max(this.used, i + 1);
     p.dress = D; if (this.fo) this.body(p);
@@ -179,7 +179,7 @@ export class Crowd {
   // X accessori (1 c'è, 0 no; quelli non nominati restano come sono). Il motociclista che cade dalla moto, per esempio
   outfit(p, P, X = {}) {
     const parts = this.tpl.parts;
-    for (let q = 0; q < parts.length; q++) { const c = P[parts[q].userData.s]; if (!c) continue; this._c.set(c).convertSRGBToLinear(); this.meshes[q].setColorAt(p.i, this._c); this.meshes[q].instanceColor.needsUpdate = true; }
+    for (let q = 0; q < parts.length; q++) { const c = P[parts[q].userData.s]; if (!c) continue; this._c.set(c); this.meshes[q].setColorAt(p.i, this._c); this.meshes[q].instanceColor.needsUpdate = true; }
     for (const k in X) if (this.opt[k] !== undefined) p.mask[this.opt[k]] = X[k] ? 1 : 0;
     if (X.hair !== undefined) p.mask[parts.indexOf(this.tpl.J.hair)] = X.hair ? 1 : 0;
     if (GENTE.ready) { p.look = lookOutfit(p.look0 = p.look0 || p.look || lookPed(p.type, p.sex, p.dress.P, p.dress.X), P, X); if (this.fo) this.body(p, true); }

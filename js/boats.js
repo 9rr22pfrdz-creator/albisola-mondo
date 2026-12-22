@@ -282,7 +282,7 @@ export class Marina {
       if (it.beach) { if (it.y === null) continue; y = it.y; roll = 0.06; }
       else { const w = seaWave(it.x, it.z, this.t); y = w[0]; const fx = Math.sin(it.yaw), fz = Math.cos(it.yaw); pitch = (w[1] * fx + w[2] * fz) * 0.5; roll = (w[1] * -fz + w[2] * fx) * 0.5; }
       this._e.set(-pitch, it.yaw, roll, 'YXZ'); this._q.setFromEuler(this._e); this._p.set(it.x, y, it.z); this._m.compose(this._p, this._q, this._s);
-      im.setMatrixAt(i, this._m); im.setColorAt(i, this._c.setHex(boatColor(it.k, it.c)).convertSRGBToLinear()); n.set(it.k, i + 1);
+      im.setMatrixAt(i, this._m); im.setColorAt(i, this._c.setHex(boatColor(it.k, it.c))); n.set(it.k, i + 1);
     }
     for (const [k, im] of this.inst) { im.count = n.get(k); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   }
@@ -350,7 +350,7 @@ export class SeaTraffic {
     const i = clamp(bi + (Math.random() < 0.5 ? -2 : 2) + Math.floor(Math.random() * 3 - 1), 0, P.length - 2), dir = Math.random() < 0.5 ? 1 : -1;
     const k = ['motoscafo', 'cabinato', 'gommone', 'motoscafo', 'gozzo', 'acquascooter', 'cabinato'][Math.floor(Math.random() * 7)];
     const spd = { motoscafo: 15, cabinato: 9, gommone: 13, gozzo: 4.5, acquascooter: 14 }[k] * (0.8 + Math.random() * 0.35);
-    const mat = carMaterial(); mat.side = THREE.DoubleSide; mat.needsUpdate = true; mat.userData.u.uPaint.value.setHex(boatColor(k, Math.floor(Math.random() * 8))).convertSRGBToLinear();
+    const mat = carMaterial(); mat.side = THREE.DoubleSide; mat.needsUpdate = true; mat.userData.u.uPaint.value.setHex(boatColor(k, Math.floor(Math.random() * 8)));
     const g = new THREE.Mesh(boatGeo(k, true), mat); g.castShadow = true; this.scene.add(g);
     const off = (Math.random() - 0.5) * 120, [x, z] = P[i];
     this.boats.push({ g, mat, k, lane: li, i: dir > 0 ? i + 1 : i, dir, off, x, z, yaw: 0, spd, u: spd, id: 'sea' + (this.id++), L: BOAT_SHAPES[k].L, W: BOAT_SHAPES[k].W * 2 });

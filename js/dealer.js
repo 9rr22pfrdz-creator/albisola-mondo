@@ -498,8 +498,8 @@ export function buildAuto(def, R) {
       if (!s) { const t = room.show.find((x) => x.tt); dropModel(room, t); Object.assign(t, { q, H: VEHICLES[q.i].H, two: !!VEHICLES[q.i].two }, showModel(room, q.i, q.c, 0.13, false)); tt.add(t.g); t.g.rotation.y = 0.6; s = t; }
       return s.tt ? tshot : s.shot;
     },
-    paint(n, c) { const s = room.show.find((x) => x.q === S.list[n]); if (s) s.M.u.uPaint.value.setHex(c).convertSRGBToLinear(); },
-    reset() { for (const s of room.show) s.M.u.uPaint.value.setHex(s.q.c).convertSRGBToLinear(); },
+    paint(n, c) { const s = room.show.find((x) => x.q === S.list[n]); if (s) s.M.u.uPaint.value.setHex(c); },
+    reset() { for (const s of room.show) s.M.u.uPaint.value.setHex(s.q.c); },
   });
 }
 

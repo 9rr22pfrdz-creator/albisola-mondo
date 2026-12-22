@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lin = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+const lin = (hex) => new THREE.Color(hex);
 const BUST = 0.92;   // dall'anca alla cima dei capelli, col busto dritto
 // posto di guida di una forma P (js/vehicles.js, SHAPES): x di lato (+x lato guida), z dell'anca, h altezza dell'anca, zb/zf vano
 // della portiera, rec quanto è sdraiato lo schienale (nelle auto basse ci si sdraia, se no la testa esce dal tetto), roof tetto utile

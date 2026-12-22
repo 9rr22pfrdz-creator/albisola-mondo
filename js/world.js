@@ -663,7 +663,7 @@ export class World {
           slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
         } else { set = S.lo; slot = nl++; }
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(0, c[2], 0); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
-        for (const m of set) { m.setMatrixAt(slot, mm); col.setHex(c[3]).convertSRGBToLinear(); m.setColorAt(slot, col); }
+        for (const m of set) { m.setMatrixAt(slot, mm); col.setHex(c[3]); m.setColorAt(slot, col); }
         if (c._b) c._b.parts = set.map((m) => [m, slot]);
       }
       const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
@@ -1115,7 +1115,7 @@ export class World {
     t.cars = [];
     for (const items of byLo.values()) {
       const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); c._c1.y0 = c._c2.y0 = y; o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); };
-      const cf = (c, cc) => { cc.setHex(c[3]); cc.convertSRGBToLinear(); };
+      const cf = (c, cc) => { cc.setHex(c[3]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null;
@@ -1132,7 +1132,7 @@ export class World {
     }
     if (byProp.has(0) || byProp.has(30)) this.lampLights(t, group, byProp.get(0) || [], byProp.get(30) || []);
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b, y0: Math.max(0, this.groundAt(u[0], u[1])) });
-    if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); c.convertSRGBToLinear(); });
+    if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); });
   }
 
   // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi) e un alone
@@ -1368,7 +1368,7 @@ export class World {
         for (let pi = 0; pi < np; pi++) {
           const ax = sx + (ex - sx) * pi / np, az = sz + (ez - sz) * pi / np, bx = sx + (ex - sx) * (pi + 1) / np, bz = sz + (ez - sz) * (pi + 1) / np, L = SL / np;
           if (k === 7) {   // merlatura sul tetto (monumenti): parapetto e merli alla quota assoluta wd, nel colore della facciata
-            const mc = new THREE.Color(mur || 0x9a6646).convertSRGBToLinear(), c1 = [mc.r, mc.g, mc.b], c2 = shade(c1, 1.12);
+            const mc = new THREE.Color(mur || 0x9a6646), c1 = [mc.r, mc.g, mc.b], c2 = shade(c1, 1.12);
             prism(ax, az, bx, bz, 0.25, wd - 0.15, wd + 0.45, wd - 0.15, wd + 0.45, c1, c2, true, true);
             for (let s = (1.3 - (acc % 1.3)) % 1.3; s < L - 0.2; s += 1.3) {
               const s1 = Math.min(L, s + 0.75), x0 = ax + (bx - ax) * s / L, z0 = az + (bz - az) * s / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
@@ -1379,7 +1379,7 @@ export class World {
           if (k === 8) {   // muraglione di fortezza: scarpa larga in basso, cortina fino alla quota wd, blocca
             const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz);
             if (wd - Math.max(ga, gb) > 1) {
-              const mc = new THREE.Color(mur || 0x8f5f42).convertSRGBToLinear(), c1 = [mc.r, mc.g, mc.b], c0 = shade(c1, 0.85), c2 = shade(c1, 1.1);
+              const mc = new THREE.Color(mur || 0x8f5f42), c1 = [mc.r, mc.g, mc.b], c0 = shade(c1, 0.85), c2 = shade(c1, 1.1);
               const ma = ga + (wd - ga) * 0.35, mb = gb + (wd - gb) * 0.35;
               prism(ax, az, bx, bz, 1.5, ga - 0.5, ma, gb - 0.5, mb, c0, c0, true, true);
               prism(ax, az, bx, bz, 0.9, ma - 0.2, wd, mb - 0.2, wd, c1, c2, true, true);
