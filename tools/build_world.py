@@ -1440,7 +1440,7 @@ for r in _RASO:
         i0, i1 = max(0, int((x0b - R_ - X0) / GS)), min(NX - 1, int((x1b + R_ - X0) / GS) + 1); j0, j1 = max(0, int((z0b - R_ - Z0) / GS)), min(NZ - 1, int((z1b + R_ - Z0) / GS) + 1)
         gx, gz = np.meshgrid(X0 + np.arange(i0, i1 + 1) * GS, Z0 + np.arange(j0, j1 + 1) * GS); pt_ = shapely.points(gx, gz)
         dd = shapely.distance(sb, pt_); sl = shapely.line_locate_point(r['line'], pt_); yv = np.interp(sl, r['prof'][0], r['prof'][1]); sub = H[j0:j1 + 1, i0:i1 + 1]; hv = np.interp(sl, sv, hl_)
-        m_ = (dd <= hv + GS * 1.42) & (sub > yv + 0.02) & ~(ROADFLAT[j0:j1 + 1, i0:i1 + 1] & (dd > hv + 0.3) & (sub < yv + 1.0))   # la strada accanto quasi alla stessa quota resta com'è
+        m_ = (dd <= hv + GS * 1.42) & (sub > yv + 0.02) & ~(ROADFLAT[j0:j1 + 1, i0:i1 + 1] & (dd > hv + 0.3) & (sub < yv + 2.0))   # la strada accanto che non passa sopra resta com'è
         m_ &= ~(((sl <= 0.01) | (sl >= Lr - 0.01)) & ROADFLAT[j0:j1 + 1, i0:i1 + 1] & (dd > 0.5) & (sub < yv + 1.5))   # oltre il capo comanda la via che prosegue
         if not m_.any(): continue
         sub[m_] = yv[m_]; ROADFLAT[j0:j1 + 1, i0:i1 + 1] |= m_; _nsc += int(m_.sum()); _scav.append((r, sv[a_], sv[b_], sb.buffer(R_ + GS)))
@@ -1496,10 +1496,12 @@ for br in list(BRIDGES):
                 T_ = _tratto(r, s0, s0 + sg * m)[1:]; br['pts'] = br['pts'] + T_ if at_end else T_[::-1] + br['pts']; br['line'] = LineString([(x, z) for x, _, z in br['pts']]); _nal += 1
                 br.setdefault('ext', [0.0, 0.0])[at_end] = m; r.setdefault('skip', []).append((min(s0, s0 + sg * m), max(s0, s0 + sg * m)))
             elif m > 0.9: _pezzo(r, s0, s0 + sg * m)   # sotto i 90 cm basta il prolungamento della testata nel gioco (surfaceAt)
-for _, _, _, g_ in _scav:
+for rs_, _, _, g_ in _scav:
     for r in [_RASO[int(k)] for k in _RAT.query(g_, predicate='intersects')] + [_BNR[int(k)] for k in _BNT.query(g_, predicate='intersects')]:
         Lr = r['line'].length; sv = np.arange(0.0, Lr, 0.25); v = -_scarto(r, sv, _TR3).min(axis=0) > 0.25
-        v &= shapely.distance(g_, shapely.line_interpolate_point(r['line'], sv)) < 1.0
+        P_ = shapely.line_interpolate_point(r['line'], sv); v &= shapely.distance(g_, P_) < 1.0
+        # solo chi sta sopra: per la via che si innesta quasi alla stessa quota l'impalcato farebbe uno scalino in fondo (Via Repusseno, 1 m)
+        v &= np.interp(sv, r['prof'][0], r['prof'][1]) - np.interp(shapely.line_locate_point(rs_['line'], P_), rs_['prof'][0], rs_['prof'][1]) > 2.0
         for a, b in r.get('skip', ()): v &= ~((sv >= a - 0.3) & (sv <= b + 0.3))
         if v.any(): v = ndimage.binary_closing(np.r_[np.zeros(14, bool), v, np.zeros(14, bool)], iterations=12)[14:-14]   # buchi vicini: un pezzo solo
         for a, b, on in _runs(list(v)):
