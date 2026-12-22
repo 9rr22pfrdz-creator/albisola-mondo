@@ -1,11 +1,11 @@
 // Menu dei negozi (gt46): cosa si vende e cosa succede comprando, per categoria. Una funzione per categoria dà la definizione
 // per js/shopmenu.js; C è il contesto del gioco (G, hero, ARM, addMoney, audio, flash, help, writeSave, talk, eat). Gli stessi
 // dati servono alle schede della mappa (main.js poiInfo): una sola fonte.
-import { ARMS, ORDER } from './weapons.js?v=gt57';
-import { dealerMenu } from './dealer.js?v=gt57';
-import { modaMenu } from './clothes.js?v=gt57';
-import { cureMenu } from './salon.js?v=gt57';
-import { homeMenu } from './home.js?v=gt57';
+import { ARMS, ORDER } from './weapons.js?v=gt58';
+import { dealerMenu } from './dealer.js?v=gt58';
+import { modaMenu } from './clothes.js?v=gt58';
+import { cureMenu } from './salon.js?v=gt58';
+import { homeMenu } from './home.js?v=gt58';
 
 // ---- armerie (gt44): l'arma con la sua dotazione di colpi, poi i colpi a pacchi come quelli che si trovano in giro
 export const GUNP = { bat: [30, 0], pistol: [200, 40], smg: [500, 100], shotgun: [600, 80], grenade: [250, 250], molotov: [150, 150], rocket: [2000, 600] };

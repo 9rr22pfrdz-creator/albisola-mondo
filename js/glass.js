@@ -5,8 +5,8 @@
 // torna al vetro opaco della sua geometria senza che si noti. I veicoli col modello proprio (guidati, ammaccati, lasciati) hanno i vetri
 // nel loro modello, perché si incrinano e si rompono (js/damage.js).
 import * as THREE from 'three';
-import { VEHICLES, vehHi } from './vehicles.js?v=gt57';
-import { GLASS_B } from './models.js?v=gt57';
+import { VEHICLES, vehHi } from './vehicles.js?v=gt58';
+import { GLASS_B } from './models.js?v=gt58';
 
 const IN = 40, OUT = 44;   // traffico: da qui in qua vetri trasparenti (il vetro è già opaco dai 36 m)
 const MAX = 420, VERTS = 26000;

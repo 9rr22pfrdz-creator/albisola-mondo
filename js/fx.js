@@ -2,7 +2,7 @@
 // mesh istanziate (fumo con trasparenza normale, fuoco e scintille additivi), più una luce puntiforme che si sposta sul
 // fuoco o sull'esplosione più vicini (sempre presente nella scena, così aggiungerla non ricompila i materiali).
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt57';
+import { DN } from './daynight.js?v=gt58';
 
 function puffTexture() {   // sbuffo morbido e un po' irregolare
   const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d');
