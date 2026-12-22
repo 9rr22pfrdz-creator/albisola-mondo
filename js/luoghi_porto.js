@@ -275,7 +275,7 @@ const TORRETTA = {
     }
     const v = (k, y) => V.map((c) => [cx + (c[0] - cx) * k, y, cz + (c[1] - cz) * k]), T0 = v(1.1, g + H - 0.1), T1 = v(0.46, g + H - 0.1), T2 = v(0.46, g + H + 2.5), T3 = v(0.54, g + H + 2.5);
     S.quad(...T0, ps); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; S.quad(T1[i], T1[j], T2[j], T2[i], pi); S.tri(T3[i], T3[j], [cx, g + H + 3.7, cz], cl(0x8a5a48)); }
-    S.post(cx, cz, 0.05, g + H + 3.6, g + H + 7.4, cl(0xd8d8d4)); S.quad([cx, g + H + 6.2, cz], [cx + 1.6, g + H + 6.1, cz + 0.5], [cx + 1.6, g + H + 7.1, cz + 0.5], [cx, g + H + 7.2, cz], cl(0xe9e6de)); S.quad([cx, g + H + 6.53, cz + 0.02], [cx + 1.62, g + H + 6.43, cz + 0.53], [cx + 1.62, g + H + 6.76, cz + 0.53], [cx, g + H + 6.86, cz + 0.02], cl(0xb03a3a));
+    S.post(cx, cz, 0.12, g + H + 0.5, g + H + 7.4, cl(0xd8d8d4)); S.quad([cx, g + H + 6.2, cz], [cx + 1.6, g + H + 6.1, cz + 0.5], [cx + 1.6, g + H + 7.1, cz + 0.5], [cx, g + H + 7.2, cz], cl(0xe9e6de)); S.quad([cx, g + H + 6.53, cz + 0.02], [cx + 1.62, g + H + 6.43, cz + 0.53], [cx + 1.62, g + H + 6.76, cz + 0.53], [cx, g + H + 6.86, cz + 0.02], cl(0xb03a3a));
   },
 };
 function arcoCieco(B, s0, s1, t, y0, y1, c) {   // apertura ad arco piena, di colore unico
@@ -287,7 +287,7 @@ function ventaglio(B, s, t, y, r, c, a0, a1, n) { const S = B.S; for (let i = 0;
 // ---------------------------------------------------------------- grattacielo di piazza Leon Pancaldo
 // Blocco razionalista color sabbia: basamento di quattro piani chiuso da una cornice, fronte a cinque campate con le lesene in
 // cima, ali più basse con le balconate curve impilate.
-const SABBIA = 0xb09a7a, SABBIAC = 0xc9bea9, SERPE = 0x566361, GF = 3.65;
+const SABBIA = 0xab9c86, SABBIAC = 0xc9bea9, SERPE = 0x566361, GF = 3.65;
 const sabbia = { u: 2, c: SABBIA, g: SERPE, s: 0x6e4a3a, fh: GF, rc: 0xb5ab9a };
 const GRATTACIELO = {
   stile: sabbia,
@@ -336,7 +336,7 @@ const PALACROCIERE = {
       if (i < 3) for (const s of [0, L]) S.quad(q(s, t0, 11.55), q(s, t1, 11.55), q(s, t1, h1 + 0.02), q(s, t0, h0 + 0.02), v);   // timpani di vetro sotto le ali
     }
     for (const t of [0, D]) { B.fronte(0, L, t, y0 - 0.05, g + 16.65, v); const m = Math.round(L / 6); for (let i = 0; i <= m; i++) { const s = L * i / m; B.box(s - 0.12, s + 0.12, t - 0.35, t + 0.35, g, g + 16.6, p, 'frse'); } B.box(0, L, t - 0.2, t + 0.2, y0 - 0.2, y0 + 0.1, p, 'fr'); }
-    for (const t of [-0.16, D + 0.16]) { for (const h of [13.2, 14.9]) B.fronte(0, L, t, g + h, g + h + 0.12, p); const m = Math.round(L / 2); for (let i = 0; i < m; i++) B.fronte(L * i / m, L * i / m + 0.09, t, g + 11.6, g + 16.6, p); }
+    for (const t of [-0.16, D + 0.16]) { B.fronte(0, L, t, g + 14, g + 14.24, p); const m = Math.round(L / 3); for (let i = 0; i < m; i++) B.fronte(L * i / m - 0.1, L * i / m + 0.1, t, g + 11.6, g + 16.6, p); }
     const fv = cl(0x2d3a55), qf = (s, t, h) => B.P(s, t * D, g + h), f0 = l.n[1] < 0 ? 1 : 0; for (let i = 0; i < 4; i++) { const s0 = L * (0.12 + i * 0.17), s1 = s0 + L * 0.15; S.quad(qf(s0, f0 ? 0.68 : 0.32, 13.76), qf(s1, f0 ? 0.68 : 0.32, 13.76), qf(s1, f0 ? 0.82 : 0.18, 15), qf(s0, f0 ? 0.82 : 0.18, 15), fv); }   // pannelli scuri
     const q = (s, t, h) => B.P(s, D / 2 + t, g + h); S.quad(q(0, -2.6, 12.9), q(L, -2.6, 12.9), q(L, 0, 14.1), q(0, 0, 14.1), v); S.quad(q(0, 2.6, 12.9), q(L, 2.6, 12.9), q(L, 0, 14.1), q(0, 0, 14.1), v);   // lucernario
     for (const s of [0, L]) S.tri(q(s, -2.6, 12.9), q(s, 2.6, 12.9), q(s, 0, 14.1), p); for (let i = 0; i <= 12; i++) { const s = L * i / 12; for (const e of [-1, 1]) S.quad(q(s - 0.12, e * 2.62, 12.95), q(s + 0.12, e * 2.62, 12.95), q(s + 0.12, 0, 14.16), q(s - 0.12, 0, 14.16), p); }
@@ -352,7 +352,7 @@ const TERMINAL2 = {
 
 // ---------------------------------------------------------------- fortezza del Priamar
 // Pietra dorata e mattoni slavati; palazzo a quattro file di finestre sul lato della città, tetti veri sopra i corpi alti, garitte.
-const PIETRA = 0xb3a085, PIETRAC = 0xc4b59c;
+const PIETRA = 0xaaa090, PIETRAC = 0xbdb4a4;
 const rocca = (c = PIETRA) => ({ c, g: c, rc: 0xa89a7e });
 // colore della muraglia e delle merlature (muri di tipo 7 e 8 nei riquadri): pietra come i palazzi; 0 = non farla. I corpi alti
 // della fortezza hanno il coronamento liscio
@@ -369,7 +369,7 @@ const ROCCA = {
   osm1575495459: { stile: rocca() },
   '229062_12410': { stile: rocca() }, '229062_12410_q0': { stile: rocca() }, '229062_12410_k0': { stile: rocca() },
   '229062_12408': {   // palazzo degli Ufficiali col torrione ovale
-    stile: rocca(0xc4a87d),
+    stile: rocca(0xb5a995),
     fai(b, S) {
       const n = b.r.length / 2, c = cl(PIETRAC), sc = cl(0x3b342c), y1 = b.y1;
       for (let q = 0; q < n; q++) {
@@ -424,6 +424,26 @@ const LILLA = {   // condominio verso la passeggiata: fronti bianchi con le logg
 
 // ---------------------------------------------------------------- gru del porto (posizioni OSM): oggetti senza palazzo
 // Portale su quattro gambe, sala macchine, braccio a traliccio. a = direzione del braccio, h = altezza del portale
+// casa-torre della Calata: intonaco beige verso la darsena, fianchi di mattoni a vista, merli e cupolino di piombo sulla parte alta
+const CASATORRE = {
+  senza: 'tetto', stile: { c: 0xc9b48e, g: 0xb7a688, s: 0x6b5a48, u: 2 },
+  fai(b, S) {
+    const n = b.r.length / 2, y1 = b.y1, c = cl(0xc4b08c), mt = cl(0x8c5f4c), sc = cl(0x3a332c), alta = y1 - b.y0 > 33;
+    for (let q = 0; q < n; q++) {
+      const l = S.lato(b, q); if (l.L < 2) continue; const B = banco(S, l.a, l.u, l.n), fianco = l.n[1] < -0.6, k = fianco ? mt : c;
+      if (fianco) B.fronte(0, l.L, 0.05, b.y0 + 4, y1, mt);
+      B.box(-0.12, l.L + 0.12, 0, 0.2, y1 - 0.2, y1 + 0.2, k, 'fseab'); B.box(-0.05, l.L + 0.05, -0.35, 0.05, y1 + 0.2, y1 + 0.75, k, 'fra');
+      const m = Math.max(2, Math.round(l.L / 1.7)); for (let i = 0; i <= m; i++) { const s = (l.L - 0.8) * i / m; B.box(s, s + 0.8, -0.35, 0.05, y1 + 0.75, y1 + 1.6, k, 'frsea'); }
+      if (alta) for (let i = 0; i < 2; i++) { const s = l.L * (0.32 + 0.36 * i); arcoCieco(B, s - 0.7, s + 0.7, 0.07, y1 - 4.2, y1 - 1.3, c); arcoCieco(B, s - 0.45, s + 0.45, 0.1, y1 - 3.9, y1 - 1.55, sc); }
+    }
+    tetto(S, giro(b), y1 + 0.2, cl(0xb0a595));
+    if (!alta) return;
+    const P = giro(b), x = P.reduce((a, p) => a + p[0], 0) / n, z = P.reduce((a, p) => a + p[1], 0) / n, pb = cl(0x6f7274), N = 10, r = 2.1, y = y1 + 2.3;
+    const V = (i, k) => { const a = i / N * Math.PI * 2, e = k / 4 * Math.PI / 2; return [x + Math.cos(a) * Math.cos(e) * r, y + Math.sin(e) * r * 1.1, z + Math.sin(a) * Math.cos(e) * r]; };
+    S.post(x, z, r - 0.15, y1 + 0.2, y, c); for (let i = 0; i < N; i++) for (let k = 0; k < 4; k++) S.quad(V(i, k), V(i + 1, k), V(i + 1, k + 1), V(i, k + 1), pb);
+    S.post(x, z, 0.1, y + 2.2, y + 4, pb);
+  },
+};
 function gru(S, x, z, y, a, h, L, col) {
   const u = [Math.sin(a), Math.cos(a)], n = [u[1], -u[0]], B = banco(S, [x, z], u, n), c = cl(col), gr = cl(0x6d7276), W = 5;
   const asta = (p, q, w, k = c) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, e = [-(q[1] - p[1]) / d * w / 2, (q[0] - p[0]) / d * w / 2]; for (const t of [p[2] - w / 2, p[2] + w / 2]) S.quad(B.P(p[0] - e[0], t, p[1] - e[1]), B.P(q[0] - e[0], t + q[2] - p[2], q[1] - e[1]), B.P(q[0] + e[0], t + q[2] - p[2], q[1] + e[1]), B.P(p[0] + e[0], t, p[1] + e[1]), k);
@@ -465,5 +485,6 @@ export const PORTO = {
   '229062_13284': PALACROCIERE, osm368946124: TERMINAL2, ...ROCCA,
   '229062_13264': LUNGA, '229062_14259': LILLA, '229062_14259_k0': LILLA,
   '229062_13293': tinta(0xf4f1ec, 0xb5523a, { s: 0x5b5f63 }), '229062_13270': tinta(0xecc873, 0xb98a62, { s: 0x3b6a50 }), '229062_13271': tinta(0xeba868, 0xb5523a, { s: 0x3b6a50 }), '229062_13263': tinta(0xe9dfc9), '229062_14223': tinta(0xe8c597), '229062_14223_q0': tinta(0xe8c597), '229062_14223_k0': tinta(0xe8c597),
-  '229062_14160': tinta(0xd98f52), '229062_14220': tinta(0xd9925a), '229062_14222': tinta(0xc9a0b4), '229062_14159': tinta(0xe9c58e),
+  '229062_14160': tinta(0xd98f52), '229062_14220': tinta(0xe6dab9, 0x9d9a93, { s: 0x3b6a50 }), '229062_13120': tinta(0xb04c40, 0xa8a196, { s: 0x4a3a36 }),
+  '229062_13121': CASATORRE, '229062_13122': CASATORRE, '229062_14222': tinta(0xc9a0b4), '229062_14159': tinta(0xe9c58e),
 };
