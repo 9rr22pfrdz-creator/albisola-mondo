@@ -2596,7 +2596,7 @@ function updateFoot(dt) {
 }
 
 // ---------------- partita: statistiche, zone, aiuti, salvataggio (js/hud.js)
-const help = new Help($('#help'), G), banner = new Banner($('#banner'));
+const help = new Help($('#help'), G), banner = new Banner($('#banner')); help.over = [$('#nav'), $('#actHud')];
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on));   // quello della guida solo alla guida (non a piedi, non durante le clip)

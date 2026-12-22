@@ -55,7 +55,7 @@ export function statRows(g, nZones, X = {}) {
 // quando servirà di nuovo).
 // o.first: passa davanti a tutti, anche a quello sullo schermo (quello del menu appena aperto)
 export class Help {
-  constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; this.hold = null; }
+  constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; this.hold = null; this.over = []; this.giu = 0; this.chk = 0; }
   tip(id, text, secs = 7, o = null) {
     if (id) { if (this.g.tips.includes(id) || this.q.some(m => m.id === id) || (this.cur && this.cur.id === id)) return false; }
     const m = { id, text, secs, ok: o && o.ok };
@@ -65,8 +65,14 @@ export class Help {
   }
   clear() { this.q.length = 0; this.t = 0; this.cur = null; this.el.classList.remove('show'); }
   unseen(m) { const k = this.g.tips.indexOf(m.id); if (k >= 0) this.g.tips.splice(k, 1); }
+  // sugli schermi stretti il navigatore e il riquadro delle gare arrivano fin sopra il consiglio: allora il consiglio sta sotto di loro
+  scosta() {
+    this.chk = 0.25; const r = this.el.getBoundingClientRect(), top = r.top - this.giu; let y = top;
+    for (const e of this.over) { const q = e.getBoundingClientRect(); if (q.width && q.left < r.right && q.right > r.left && q.top < y + r.height && q.bottom > y) y = q.bottom + 6; }
+    if (Math.abs(y - top - this.giu) > 0.5) { this.giu = y - top; this.el.style.marginTop = this.giu + 'px'; }
+  }
   update(dt) {
-    const H = this.hold;
+    const H = this.hold; if (this.cur && (this.chk -= dt) <= 0) this.scosta();
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].ok && !this.q[i].ok()) this.q.splice(i, 1);   // fuori contesto: via
     if (this.cur && this.cur.ok && !this.cur.ok()) { if (this.cur.secs - this.t < 3) this.unseen(this.cur); this.cur = null; this.el.classList.remove('show'); this.t = -0.3; }
     if (this.cur && H && H(this.cur)) { const m = this.cur; this.unseen(m); this.q.unshift(m); this.t = 0; }   // torna in coda
@@ -74,7 +80,7 @@ export class Help {
     if (this.t < 0) { this.t += dt; return; }
     const i = H ? this.q.findIndex((q) => !H(q)) : 0; if (i < 0) return;
     const m = this.q.splice(i, 1)[0]; if (!m) return;
-    this.cur = m; this.t = m.secs; this.el.textContent = m.text; this.el.classList.add('show');
+    this.cur = m; this.t = m.secs; this.el.textContent = m.text; this.scosta(); this.el.classList.add('show');
     if (m.id) this.g.tips.push(m.id);
   }
 }

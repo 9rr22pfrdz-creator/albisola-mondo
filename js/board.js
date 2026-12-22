@@ -99,7 +99,7 @@ export class Board {
     }
     if (v.two) this.hero.ride = null;   // il casco lo toglie la clip, alla fine
     // parte dalla posa che aveva guidando (volante girato compreso); se deve uscire dal lato del passeggero prima ci scivola sopra i sedili
-    this.P0 = this.hero.clip ? this.hero.clip() : null; this.AW = null; if (this.k === 'out' && this.s < 0) this.time = -SLIDE;
+    this.P0 = this.hero.clip ? this.hero.clip(this.hero, 0, this.HM.ik) : null; this.AW = null; if (this.k === 'out' && this.s < 0) this.time = -SLIDE;
     this.build();
     this.on = true; this.ph = 'clip'; this.cam0 = this.ST.fcam; if (this.ST.fcam === 3) { this.ST.fcam = 0; this.ST.fpitch = 0.22; }
     this.hero.clip = this.clipFn; this.hero.speed = 0; this.ARM.idle();
