@@ -85,6 +85,7 @@ DOORS.push(...HOMES);
 // attività (tools/attivita.mjs): gare, rampe dei salti unici, ceramiche nascoste, il cortile del Ricettatore
 const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // mare (tools/barche.mjs): barche ormeggiate ai moli e gozzi sulle spiagge, l'idrovolante, le rotte al largo, i porti
+const SCALE = await fetch('data/scale.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 const SEAD = await fetch('data/barche.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
@@ -207,7 +208,7 @@ const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png
 const M = makeMaterials(T, atlas, atlasTint);
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS });
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE });
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
 {

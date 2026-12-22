@@ -426,7 +426,7 @@ function mkFast(q) {
   const p0 = at(0), p1 = at(L); cp.push([R1(p1.x), R1(p1.z)]);
   const z0 = zoneAt(zones, p0.x, p0.z), z1 = zoneAt(zones, p1.x, p1.z);
   return { kind: 'strada', a10: 1, from: z0 ? z0.town || z0.name : '', to: z1 ? z1.town || z1.name : '', len: Math.round(L), climb: Math.round(climb), twist: +(turn / L * 1000).toFixed(2), track: 0,
-    x: R1(p0.x), z: R1(p0.z), a: +at(3).h.toFixed(3), cp, time: Math.round(secs * 1.1 + 15), prize: Math.round((150 + L * 0.22 + climb * 0.8) / 50) * 50 };
+    x: R1(p0.x), z: R1(p0.z), a: +at(3).h.toFixed(3), cp, time: Math.round(secs * 1.2 + 20), prize: Math.round((150 + L * 0.22 + climb * 0.8) / 50) * 50 };
 }
 const KN = { strada: 'Gara', moto: 'Gara in moto', sterrato: 'Gara su sterrato', autostrada: 'Gara in autostrada' };
 races.forEach((r) => { if (r.id) return; r.id = 'g' + (++nextId); r.n = KN[kindOf(r)] + ' ' + (r.from && r.to && r.from !== r.to ? r.from + ' – ' + r.to : r.from || r.to); delete r.score; });

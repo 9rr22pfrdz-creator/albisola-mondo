@@ -1,6 +1,7 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt56';
+import { buildScale } from './scale.js?v=gt56';
 import * as THREE from 'three';
 import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt56';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt56';
@@ -1469,6 +1470,7 @@ export class World {
     buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
     this.buildFuel(t, d, quad, prism, post, group);
     buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
+    buildScale((this.opts.scale || {})[t.k], { quad, post, ground: (x, z) => this.groundAt(x, z) });   // scalinate all'aperto
     buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });   // luoghi simbolo
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
