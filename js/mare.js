@@ -6,8 +6,8 @@
 // Precisione (iPhone): tutto in coordinate relative a un'origine vicina alla camera, tempo e origine ridotti al periodo qui in CPU.
 //   new Mare(scene, { q, far }) → .follow(p) camera, .update(t, p) ogni fotogramma, .light(sunDir) dopo dnUpdate, .high(x, z) quota disegnata
 import * as THREE from 'three';
-import { SEAW } from './car.js?v=gt57';
-import { DN } from './daynight.js?v=gt57';
+import { SEAW } from './car.js?v=gt58';
+import { DN } from './daynight.js?v=gt58';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const CELL = 2, SNAP = 8, NEAR0 = 80, NEAR1 = 135, FINE0 = 34, FINE1 = 60;   // celle della griglia (m), passo con cui segue la camera, dove le onde vere lasciano il posto alla sola trama

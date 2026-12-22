@@ -6,11 +6,11 @@
 // menu e la scheda della mappa), il menu Compra / Vendi e lo sportello (dealDesk) che, con gli agganci di main.js, consegna il
 // veicolo comprato sulla strada davanti alla porta, registrato a tuo nome, e fa sparire quello venduto.
 import * as THREE from 'three';
-import { VEHICLES, VEH, specOf, driveModel } from './vehicles.js?v=gt57';
-import { carMatOwn } from './models.js?v=gt57';
-import { Car } from './car.js?v=gt57';
-import { Geo } from './workshop.js?v=gt57';
-import { Room, Person, rng, pick, span, shade, chair, table, plant, board } from './rooms.js?v=gt57';
+import { VEHICLES, VEH, specOf, driveModel } from './vehicles.js?v=gt58';
+import { carMatOwn } from './models.js?v=gt58';
+import { Car } from './car.js?v=gt58';
+import { Geo } from './workshop.js?v=gt58';
+import { Room, Person, rng, pick, span, shade, chair, table, plant, board } from './rooms.js?v=gt58';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const euro = (v) => Math.round(v).toLocaleString('it-IT') + ' €';
