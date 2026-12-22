@@ -24,44 +24,46 @@
 <div id="start" class="hide"><div><b>Albisola GT</b><p>Savona, le Albisole e Celle Ligure, da guidare.</p><button id="go">Tocca per partire</button><button id="newGame" class="hide">Ricomincia da capo</button><small id="startHelp"></small></div></div>
 
 <div id="hud">
-  <div id="street"></div>
-  <div id="nav" class="hide"><canvas id="navA" width="96" height="96"></canvas><div><b id="navD"></b><span id="navT"></span><small id="navR"></small></div></div>
-  <canvas id="mini" width="300" height="300"></canvas>
-  <canvas id="gauge" width="440" height="220"></canvas>
-  <div id="flash"></div>
-  <div id="stam"><em></em></div>
-  <div id="money"></div>
-  <div id="clock"></div>
-  <div id="life"><span id="hp"><i>&#x2665;&#xFE0E;</i><b>100</b></span><span id="ar" class="none"><i>&#x1F6E1;&#xFE0F;</i><b>0</b></span></div>
-  <div id="weap" class="none" title="Cambia arma (Q, rotella o 1-8; mirando: bersaglio successivo)"><span id="wIco"></span><b id="wAmmo"></b></div>
-  <div id="help"></div>
-  <div id="banner"></div>
+  <div id="stato">
+    <canvas id="mini" width="300" height="300" title="Apri la mappa (M)"></canvas>
+    <div id="life"><span id="hp" title="Salute"><i><em></em></i><b>100</b></span><span id="ar" class="none" title="Giubbotto"><i><em></em></i><b>0</b></span></div>
+    <div id="stam" title="Fiato"><em></em></div>
+    <div id="borsa"><span id="money"></span><span id="clock"></span><span id="delta"></span></div>
+    <div id="weap" class="none" title="Cambia arma (Q, rotella o 1-8; mirando: bersaglio successivo)"><span id="wIco"></span><b id="wAmmo"></b></div>
+    <div id="street"></div>
+  </div>
+  <div id="grandi">
+    <div id="actBig"></div>
+    <div id="stunt"></div>
+    <div id="flash"></div>
+    <div id="banner"></div>
+  </div>
+  <canvas id="gauge"></canvas>
+  <div id="sug"></div>
   <div id="stats"></div>
-  <div id="actHud" class="hide"><b id="actTime"></b><span id="actInfo"></span><button id="actQuit" title="Ritirati dalla gara">✕</button></div>
-  <div id="actBig"></div>
-  <div id="stunt"></div>
 </div>
-<div id="actBox" class="hide"><b id="actT"></b><span id="actS"></span><button id="actGo"></button></div>
-<div id="actRes" class="hide"><b id="actResT"></b><div id="actResS"></div><div class="rbtns"><button id="actRetry">Riprova</button><button id="actClose">Chiudi</button></div></div>
+<div id="info">
+  <div id="nav" class="hide"><canvas id="navA" width="96" height="96"></canvas><div><b id="navD"></b><span id="navT"></span><small id="navR"></small></div></div>
+  <div id="actHud" class="hide"><b id="actTime"></b><span id="actInfo"></span><button id="actQuit" title="Ritirati dalla gara"></button></div>
+  <div id="actBox" class="hide"><b id="actT"></b><span id="actS"></span><button id="actGo"></button></div>
+  <div id="actRes" class="hide"><b id="actResT"></b><div id="actResS"></div><div class="rbtns"><button id="actRetry">Riprova</button><button id="actClose">Chiudi</button></div></div>
+  <div id="help"></div>
+</div>
 
 <div id="vign"></div>
 <div id="xhair"></div>
 <div id="dead"><b>SEI MORTO</b><span id="deadWhy"></span></div>
 <div id="fade"></div>
 <div id="topbtns">
-  <button id="bMenu" title="Menu">☰</button>
-  <button id="bCam" title="Camera">🎥</button>
-  <button id="bReset" title="Rimetti in strada">↺</button>
-  <button id="bFoot" title="Scendi / sali">🚶</button>
-  <button id="bRep" title="Segnala un errore qui">📍</button>
-  <button id="bRadio" title="Radio">📻</button>
-  <button id="bBack" title="Guarda dietro (tieni premuto)">👀</button>
+  <button id="bRep" title="Segnala un errore qui"></button>
+  <button id="bRadio" title="Radio"></button>
+  <button id="bCam" title="Camera (C)"></button>
+  <button id="bBack" title="Guarda dietro (tieni premuto)"></button>
+  <button id="bMenu" title="Menu (Esc)"></button>
 </div>
 <div id="radio" class="hide">
-  <div id="rName" title="Tocca per l'elenco delle stazioni">Radio spenta</div>
-  <div id="rFoot" class="hide">A piedi non si sente: riparte quando torni alla guida</div>
-  <div class="rctl"><button id="rPrev">⏮</button><button id="rPlay">▶</button><button id="rNext">⏭</button><input id="rVol" type="range" min="0" max="1" step="0.05" value="0.7"></div>
-  <div id="rList" class="hide"><input id="rFind" type="search" placeholder="Cerca per nome o genere"><div id="rItems"></div></div>
+  <div class="rctl"><button id="rPrev" title="Stazione precedente"></button><button id="rPlay" title="Accendi o spegni"></button><button id="rNext" title="Stazione successiva"></button><button id="rName" title="Elenco delle stazioni"><b>Radio spenta</b><small>Elenco stazioni</small></button></div>
+  <div id="rList" class="hide"><label id="rVolL"><span>Volume</span><input id="rVol" type="range" min="0" max="1" step="0.05" value="0.7"></label><input id="rFind" type="search" placeholder="Nome o genere"><div id="rItems"></div></div>
 </div>
 <div id="map" class="hide">
   <canvas id="mapC"></canvas>
@@ -81,16 +83,23 @@
 <div id="touch">
   <div id="steerZone"><div id="track"><i></i><div id="tknob"></div></div></div>
   <div id="joyZone"><div id="joy"><div id="knob"></div></div></div>
-  <button id="bJump" class="fb">SALTA</button>
-  <button id="bRun" class="fb">SCATTO</button>
-  <button id="bAtk" class="fb" title="Pugni o spari (tieni premuto)">&#x1F44A;</button>
-  <button id="bAim" class="fb none" title="Mira: un tocco la tiene accesa, un altro la spegne (o tienilo premuto)"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="11" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="20" cy="20" r="2.4" fill="currentColor"/><path d="M20 2v9M20 29v9M2 20h9M29 20h9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
-  <div id="brakeZ" class="pz"><i class="bb"><em></em></i></div>
-  <div id="gasZ" class="pz"><i class="bb"><em></em></i><i class="br"><em></em></i></div>
-  <button id="hand">FRENO<br>A MANO</button>
-  <button id="bNos" class="none" title="NOS (tieni premuto)"></button>
-  <button id="bHorn" title="Clacson (o sirena)">📯</button>
-  <div id="gears" class="hide"><button id="gUp">+</button><button id="gDn">−</button></div>
+  <div id="brakeZ" class="pz"><div class="ped"><em></em><b>FRENO</b></div></div>
+  <div id="gasZ" class="pz"><div class="ped"><em></em><b>GAS</b></div></div>
+  <div id="azA" class="az">
+    <button id="bFoot" class="tondo" title="Scendi"></button>
+    <button id="bHorn" class="tondo" title="Clacson (o sirena)"></button>
+    <button id="bNos" class="tondo none" title="NOS (tieni premuto: spinge a tutto gas)"></button>
+    <button id="hand" class="tondo" title="Freno a mano"></button>
+  </div>
+  <div id="azP" class="az">
+    <button id="bAtk" class="tondo" title="Pugni o spari (tieni premuto)"></button>
+    <button id="bRun" class="tondo" title="Scatto (tieni premuto)"></button>
+    <button id="bJump" class="tondo" title="Salta"></button>
+    <button id="bAim" class="tondo none" title="Mira: un tocco la tiene accesa, un altro la spegne (o tienilo premuto)"></button>
+    <button id="bArma" class="tondo none" title="Cambia arma (mirando: bersaglio successivo)"></button>
+  </div>
+  <div id="gears"><button id="gUp" class="tondo" title="Marcia su"></button><button id="gDn" class="tondo" title="Marcia giù"></button></div>
+  <div id="ctx"><button id="bReset" class="none" title="Rimetti in strada"></button><button id="bSali" class="none" title="Sali"></button></div>
 </div>
 <div id="menu" class="hide">
   <div class="panel">

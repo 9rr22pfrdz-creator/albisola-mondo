@@ -3,6 +3,8 @@
 // del Ricettatore. Posti e percorsi vengono da data/attivita.json (tools/attivita.mjs).
 // Niente parte da sola: arrivati al segno compare la proposta («Partecipa alla gara», «Senti cosa cerca») e si sceglie.
 // Il gioco (main.js) passa le sue funzioni in H: così questo modulo non dipende da main.
+import { metti } from './icone.js?v=gt57';
+const cls = (el, k, on) => { if (el.classList.contains(k) !== !!on) el.classList.toggle(k, !!on); }, txt = (el, t) => { if (el.textContent !== t) el.textContent = t; };   // si scrive solo quello che cambia (gt58)
 import * as THREE from 'three';
 
 const NEAR = 11;          // entro quanto dal segno compare la proposta
@@ -143,9 +145,9 @@ export class Activities {
     }
     this.offer = o && (o.btn || o.s) ? o : null;
     const box = $('#actBox');
-    if (!this.offer) { box.classList.add('hide'); return; }
-    box.classList.remove('hide'); $('#actT').textContent = o.t; $('#actS').textContent = o.s;
-    const go = $('#actGo'); go.classList.toggle('hide', !o.btn); go.textContent = o.btn + (this.H.isTouch ? '' : ' (G)');
+    if (!this.offer) { cls(box, 'hide', true); return; }
+    cls(box, 'hide', false); txt($('#actT'), o.t); txt($('#actS'), o.s);
+    const go = $('#actGo'); cls(go, 'hide', !o.btn); txt(go, o.btn + (this.H.isTouch ? '' : ' (G)'));
   }
   vehOk(r, S) {
     const v = S.veh; if (v.dead) return 'Il veicolo è distrutto';
@@ -168,7 +170,7 @@ export class Activities {
     $('#actRes').classList.add('hide'); $('#actBox').classList.add('hide');
     if (!retry) this.navWas = this.H.navGet();
     this.H.placeCar(r.x, r.z, r.a); this.H.navSet(r.cp[0][0], r.cp[0][1], 'Checkpoint 1');
-    this.H.help.tip('gara', 'Gara: passa dentro le colonne gialle una dopo l\'altra (il navigatore ti porta alla prossima) prima che il tempo finisca. Scendere dal veicolo o distruggerlo la fa fallire; ✕ in alto per ritirarti.', 9);
+    this.H.help.tip('gara', 'Gara: passa dentro le colonne gialle una dopo l\'altra (il navigatore ti porta alla prossima) prima che il tempo finisca. Scendere dal veicolo o distruggerlo la fa fallire; la crocetta accanto al tempo per ritirarti.', 9);
   }
   count(dt, S) {
     const r = this.R;
@@ -227,13 +229,13 @@ export class Activities {
   hud(S) {
     const el = $('#actHud');
     if (this.st === 'run' || this.st === 'count') {
-      const r = this.R, left = r.time - this.t; el.classList.remove('hide'); el.classList.toggle('late', this.st === 'run' && left < 15);
-      $('#actTime').textContent = this.st === 'count' ? fmtT(0) : fmtT(this.t); $('#actInfo').textContent = `${r.n} · checkpoint ${Math.min(this.i + 1, r.cp.length)}/${r.cp.length} · resta ${fmtT(this.st === 'count' ? r.time : left)}`;
-      $('#actQuit').classList.remove('hide'); return;
+      const r = this.R, left = r.time - this.t; cls(el, 'hide', false); cls(el, 'late', this.st === 'run' && left < 15);
+      const at = $('#actTime'); if (at.dataset.ico) delete at.dataset.ico; txt(at, this.st === 'count' ? fmtT(0) : fmtT(this.t)); txt($('#actInfo'), `${r.n} · checkpoint ${Math.min(this.i + 1, r.cp.length)}/${r.cp.length} · resta ${fmtT(this.st === 'count' ? r.time : left)}`);
+      cls($('#actQuit'), 'hide', false); return;
     }
     const o = this.A.ord;
-    if (o && this.st !== 'res') { el.classList.remove('hide', 'late'); $('#actTime').textContent = '🚗'; $('#actInfo').textContent = `Ordine: ${o.n} · portala al Ricettatore · ${euro(o.pay)}`; $('#actQuit').classList.add('hide'); return; }
-    el.classList.add('hide');
+    if (o && this.st !== 'res') { cls(el, 'hide', false); cls(el, 'late', false); metti($('#actTime'), 'auto'); txt($('#actInfo'), `Ordine: ${o.n} · portala al Ricettatore · ${euro(o.pay)}`); cls($('#actQuit'), 'hide', true); return; }
+    cls(el, 'hide', true);
   }
   // ---------- auto su commissione
   pickOrder() {

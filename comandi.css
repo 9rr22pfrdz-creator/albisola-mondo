@@ -1,2 +1,313 @@
-/* Schermo di gioco e comandi (gt58): minimappa, salute, soldi, contagiri, pulsanti sul telefono, suggerimenti. */
-#bNos.none{display:none}
+/* Schermo di gioco e comandi (gt58): minimappa, salute, soldi, contagiri, pulsanti sul telefono, suggerimenti.
+   Sul telefono: a sinistra minimappa e stato (in alto) e lo sterzo o la levetta (in basso); accanto alla minimappa la colonna #info
+   (navigatore, gare, consigli); a destra TUTTI i pulsanti: riga di servizio in alto, riga delle azioni, pedali. Sul computer: minimappa
+   e stato in basso a sinistra, consigli in alto a sinistra, navigatore al centro, strumenti e suggerimenti in basso a destra.
+   Le colonne sono in flusso (flex): due riquadri accesi insieme si impilano e non si coprono mai. */
+:root{--omb:0 1px 2px rgba(4,10,22,.9),0 0 3px rgba(4,10,22,.75);--premi:rgba(8,18,38,.5);--orlo:rgba(243,241,234,.62)}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;color:var(--smalto);font-family:var(--cifre)}
+
+/* ---- stato: minimappa, salute e giubbotto, fiato, soldi e ora, arma, via */
+#stato{position:absolute;left:calc(12px + var(--sL));bottom:calc(16px + var(--sB));display:grid;grid-template-columns:176px auto;grid-template-rows:1fr;column-gap:14px;align-items:end;justify-items:start}
+#mini{grid-column:1;grid-row:1/7;width:176px;height:176px;box-sizing:border-box;border-radius:50%;border:2px solid var(--smalto);box-shadow:0 0 0 3px rgba(8,18,38,.72);pointer-events:auto;cursor:pointer}
+#mini.hide{display:none}
+
+#mini~*{grid-column:2}
+#mini.hide~*,body.inside #mini~*{grid-column:1/3}   /* senza minimappa (opzione, o al chiuso) la colonna si accosta al bordo */
+#life{grid-row:4;width:150px;display:flex;gap:4px;margin:5px 0 0}
+#life span{flex:1;display:block;position:relative;height:15px;min-width:0}
+#life i{position:absolute;inset:0;display:block;background:rgba(8,18,38,.7);border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px rgba(243,241,234,.3)}
+#life em{display:block;height:100%;width:100%;background:#d9483a;transition:width .2s}
+#life b{position:absolute;left:6px;top:0;font:700 12px/15px var(--cifre);text-shadow:0 0 2px rgba(4,10,22,.9)}
+#ar em{background:var(--cobalto-2)}
+#ar.none{display:none}
+#life.low #hp em{animation:lowhp .5s infinite alternate}
+@keyframes lowhp{from{background:#ff5a45}to{background:#5a1410}}
+#stam{grid-row:5;width:150px;height:4px;margin-top:3px;border-radius:2px;background:rgba(8,18,38,.7);overflow:hidden;visibility:hidden}
+#stam.show{visibility:visible}#stam em{display:block;height:100%;width:100%;background:var(--smalto)}#stam.low em{background:var(--rosso)}
+body:not(.foot) #stam{visibility:hidden}
+#borsa{grid-row:3;display:flex;align-items:baseline;gap:9px;white-space:nowrap;text-shadow:var(--omb);font-variant-numeric:tabular-nums}
+#money{font:700 24px/1 var(--cifre)}
+#clock{font:600 15px/1 var(--cifre);opacity:.95}
+#delta{display:none;font:700 17px/1 var(--cifre)}
+#borsa.var #delta{display:inline;animation:sale .28s ease-out}#borsa.var #clock{display:none}
+#delta.su{color:var(--verde)}#delta.giu{color:#ff8a78}
+@keyframes sale{from{transform:translateY(7px);opacity:0}to{transform:none;opacity:1}}
+#weap{grid-row:2;display:flex;align-items:center;gap:7px;height:26px;font:700 18px/1 var(--cifre);font-variant-numeric:tabular-nums;text-shadow:var(--omb);pointer-events:auto;cursor:pointer}
+#weap.none{display:none}#weap svg{display:block;width:46px;height:25px;color:var(--smalto);filter:drop-shadow(0 0 2px rgba(4,10,22,.95))}
+#weap #wIco{font-size:18px;line-height:1}
+#weap.empty b{color:#ff8a78}
+#street{grid-row:1;max-width:min(300px,30vw);font:600 15px/1.25 var(--cifre);text-shadow:var(--omb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#street:empty{display:none}
+
+/* ---- strumenti (js/strumenti.js li disegna alla misura vera dello schermo) */
+#gauge{position:absolute;right:calc(20px + var(--sR));bottom:calc(18px + var(--sB));width:264px;height:148px}
+body.foot #gauge{display:none}
+
+/* ---- suggerimenti col tasto, sul computer (e col joypad) */
+#sug{position:absolute;right:calc(20px + var(--sR));bottom:calc(178px + var(--sB));display:flex;flex-direction:column;align-items:flex-end;gap:7px;font:600 16px/1.3 var(--cifre)}
+body.foot #sug{bottom:calc(20px + var(--sB))}
+#sug div{display:flex;align-items:center;gap:9px;background:var(--lastra);padding:6px 12px 6px 8px;border-radius:5px;animation:sale .22s ease-out}
+body.touch #sug{display:none}
+
+/* ---- colonna delle informazioni: navigatore, gara, proposta, esito, consigli */
+#info{position:fixed;z-index:7;pointer-events:none;color:var(--smalto);left:0;right:0;top:calc(14px + var(--sT));display:flex;flex-direction:column;align-items:center;gap:8px}
+#info>*{box-sizing:border-box;flex:none}
+#info button{pointer-events:auto;touch-action:manipulation}
+#nav,#actHud,#actBox{background:var(--lastra);border-radius:6px;max-width:min(560px,calc(100vw - 740px))}
+#nav{display:flex;align-items:center;gap:11px;padding:7px 16px 7px 9px}
+#nav.hide,#actHud.hide,#actBox.hide,#actRes.hide{display:none}
+#nav canvas{width:46px;height:46px;flex:none;border-radius:5px;background:var(--cobalto)}
+#nav>div{min-width:0}
+#nav b{display:block;font:700 24px/1 var(--cifre)}
+#nav span{display:block;font:600 16px/1.2 var(--cifre)}
+#nav small{display:block;font:500 12px/1.3 var(--cifre);color:var(--spento);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#actHud{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 14px}
+#actHud>b{font:700 28px/1 var(--cifre);font-variant-numeric:tabular-nums}
+#actHud>b .ico{font-size:24px}
+#actHud span{font:600 14px/1.25 var(--cifre)}
+#actHud.late>b{color:#ff8a78}
+#actHud button{width:36px;height:36px;border:0;border-radius:5px;background:rgba(243,241,234,.12);color:var(--smalto);font-size:18px;padding:0;flex:none;cursor:pointer}
+#actHud button.hide{display:none}
+#actBox{padding:10px 16px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+#actBox>b{font:600 18px/1.2 var(--titoli)}
+#actBox>span{font:500 14px/1.35 var(--testo);opacity:.92}
+#actGo,#actRes button{font:600 15px/1 var(--titoli);border:0;border-radius:6px;padding:0 18px;min-height:40px;cursor:pointer;background:var(--giallo);color:var(--notte)}
+#actGo{margin-top:4px}
+#actGo.hide,#actRes button.hide{display:none}
+#actRes{background:var(--lastra);border-radius:6px;padding:14px 20px;text-align:center;min-width:250px;border-top:4px solid var(--rosso)}
+#actRes.ok{border-top-color:var(--verde)}
+#actRes>b{display:block;font:700 30px/1.1 var(--titoli)}
+#actRes.ok>b{color:var(--verde)}#actRes:not(.ok)>b{color:#ff8a78}
+#actResS{margin-top:4px}#actResS div{font:600 15px/1.4 var(--cifre)}
+#actRes .rbtns{display:flex;gap:8px;justify-content:center;margin-top:10px}
+#actRes #actClose{background:rgba(243,241,234,.14);color:var(--smalto)}
+#help{position:absolute;left:calc(16px + var(--sL));top:0;width:max-content;max-width:min(340px,26vw);background:var(--lastra);border-left:4px solid var(--cobalto-2);padding:9px 13px;border-radius:0 6px 6px 0;font:500 14px/1.42 var(--testo);opacity:0;transition:opacity .3s}
+#help.show{opacity:1}
+#help small{display:block;margin-top:3px;font:600 11px/1.2 var(--cifre);color:var(--spento)}
+#help .ico{font-size:1.25em;vertical-align:-.24em}
+
+/* ---- scritte in mezzo: conto alla rovescia, messaggi brevi, acrobazie, zona e veicolo */
+#grandi{position:absolute;left:0;right:0;top:27%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#grandi>*{display:none;white-space:nowrap}
+#grandi>.show{display:block;animation:entra .22s ease-out}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#flash{background:var(--lastra);padding:8px 18px;border-radius:5px;font:600 17px/1.25 var(--cifre)}
+#actBig{font:700 84px/1 var(--titoli);text-shadow:0 3px 0 rgba(8,18,38,.75),0 0 4px rgba(8,18,38,.9)}
+#actBig.go{color:var(--verde)}#actBig.ok{color:var(--smalto);font-size:58px}#actBig.ko{color:#ff8a78;font-size:58px}
+#stunt{text-shadow:0 2px 0 rgba(8,18,38,.8),0 0 4px rgba(8,18,38,.9)}
+#stunt b{display:block;font:700 32px/1.05 var(--titoli)}
+#stunt span{display:block;font:700 17px/1.2 var(--cifre)}
+#stunt.gold b{color:var(--giallo)}#stunt.ko b{color:#ff8a78}#stunt.live b{font-size:26px}
+#banner{text-shadow:0 2px 0 rgba(8,18,38,.7),0 0 4px rgba(8,18,38,.9)}
+#banner b{display:block;font:600 34px/1.05 var(--titoli)}
+#banner span{display:block;font:600 16px/1.25 var(--cifre)}
+body.aimfp #grandi,body.aimtp #grandi{top:calc(50% - 124px)}body.aimfp #banner,body.aimtp #banner{display:none}
+#stats{position:absolute;left:8px;top:40%;font:11px monospace;opacity:.7;white-space:pre}
+
+/* ---- mirino, colpi, morte */
+#xhair{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle,#fff 0 1.6px,transparent 2px),linear-gradient(#fff,#fff) center top/2px 7px no-repeat,linear-gradient(#fff,#fff) center bottom/2px 7px no-repeat,linear-gradient(#fff,#fff) left center/7px 2px no-repeat,linear-gradient(#fff,#fff) right center/7px 2px no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+body.aimfp #xhair,body.aimtp #xhair{display:block}
+body.aimtp #xhair{transform:scale(.8)}
+#vign{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center,rgba(140,8,4,0) 50%,rgba(140,8,4,.5) 80%,rgba(92,4,4,.9) 100%)}
+#dead{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:7;opacity:0;transition:opacity .7s;color:var(--smalto);background:linear-gradient(transparent 30%,rgba(8,18,38,.62) 42% 62%,transparent 74%)}
+#dead.show{opacity:1}
+#dead b{font:700 clamp(46px,9vw,92px)/1 var(--titoli);letter-spacing:.06em;color:#f0503c;text-shadow:0 3px 0 rgba(8,18,38,.85)}
+#dead span{font:600 18px/1.3 var(--cifre);margin-top:8px}
+body.morto #info,body.morto #grandi,body.morto #sug,body.morto #radio,body.morto #bCam,body.morto #bBack{display:none}
+
+/* ---- pulsanti di servizio, in alto a destra */
+#topbtns{position:fixed;top:calc(12px + var(--sT));right:calc(16px + var(--sR));display:flex;gap:6px;z-index:8}
+#topbtns button{box-sizing:border-box;width:36px;height:36px;padding:0;border:0;border-radius:6px;background:var(--premi);color:var(--smalto);font-size:20px;box-shadow:inset 0 0 0 1px var(--filo-2);touch-action:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#topbtns button.on,#topbtns button:active{background:var(--smalto);color:var(--notte)}
+#topbtns svg{display:block;margin:auto;filter:drop-shadow(0 0 1px rgba(4,10,22,.8))}
+#topbtns .on svg,#topbtns button:active svg{filter:none}
+#bRep{display:none}body.dev #bRep{display:block}
+body:not(.touch) #bBack,body.foot #bRadio,body.bici #bRadio{display:none}
+
+/* ---- radio: riga sotto i pulsanti di servizio, l'elenco si apre accanto */
+#radio{position:fixed;top:calc(56px + var(--sT));right:calc(16px + var(--sR));width:300px;box-sizing:border-box;z-index:8;background:var(--lastra);border-radius:6px;padding:8px;color:var(--smalto);font-family:var(--cifre)}
+#radio.hide,body.foot #radio,body.bici #radio,#rList.hide{display:none}
+#radio .rctl{display:flex;align-items:center;gap:6px}
+#radio .rctl button{height:40px;width:40px;flex:none;padding:0;border:0;border-radius:5px;background:rgba(243,241,234,.12);color:var(--smalto);font-size:20px;cursor:pointer;touch-action:none}
+#radio .rctl svg{display:block;margin:auto}
+#radio .rctl button.on,#radio .rctl button:active{background:var(--smalto);color:var(--notte)}
+#radio .rctl #rName{flex:1;width:auto;min-width:0;text-align:left;padding:0 9px;background:none;font-family:inherit}
+#radio .rctl #rName.on,#radio .rctl #rName:active{background:rgba(243,241,234,.14);color:var(--smalto)}
+#rName b,#rName small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rName b{font:700 15px/1.2 var(--cifre)}#rName small{font:500 12px/1.2 var(--cifre);color:var(--spento)}
+#rList{margin-top:8px;display:flex;flex-direction:column;gap:7px}
+#rVolL{display:flex;align-items:center;gap:10px;font:600 13px/1 var(--cifre)}#rVol{flex:1;min-width:0;height:30px;accent-color:var(--cobalto-2)}
+#rFind{box-sizing:border-box;width:100%;height:36px;border-radius:5px;border:0;box-shadow:inset 0 0 0 1px var(--filo-2);background:rgba(243,241,234,.08);color:var(--smalto);padding:0 10px;font:500 16px/1 var(--testo);-webkit-user-select:text;user-select:text}
+#rItems{flex:1;min-height:0;max-height:min(46vh,300px);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;font:500 15px/1.2 var(--cifre)}
+#rItems .ri{display:flex;align-items:center;gap:4px;min-height:36px;border-radius:5px;cursor:pointer}
+#rItems .ri.on{background:var(--cobalto)}
+#rItems .ri span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rItems .ri small{opacity:.6;margin-left:6px;font-size:12px}
+#rItems button.star{width:36px;height:36px;flex:none;padding:0;border:0;background:none;color:var(--spento);font-size:18px;cursor:pointer}
+#rItems button.star svg{display:block;margin:auto}#rItems button.star.si{color:var(--giallo)}#rItems button.star.si path{fill:currentColor}
+
+/* ================= telefono e tavoletta ================= */
+#touch{display:none}
+body.touch #touch{display:block}
+/* bersagli dei pedali: --pT è il loro bordo alto (sullo schermo basso subito sotto la riga delle azioni) */
+body.touch{--riga:max(calc(58px + var(--sT)),calc(100dvh - 392px));--pT:max(calc(128px + var(--sT)),calc(100dvh - 322px));--gasX:clamp(152px,22vw,250px)}
+body.touch.tilt{--gasX:32vw}
+.tondo{box-sizing:border-box;position:relative;width:60px;height:60px;padding:0;border:0;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--premi);color:var(--smalto);font:600 11px/1 var(--cifre);letter-spacing:.02em;box-shadow:inset 0 0 0 2px var(--orlo);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;transition:transform .08s}
+.tondo .ico{font-size:25px}
+.tondo span{pointer-events:none;text-shadow:0 0 3px rgba(4,10,22,.9)}
+.tondo.on{background:var(--smalto);color:var(--notte);transform:scale(.93)}
+.tondo.on span{text-shadow:none}
+.tondo.none,#ctx .none{display:none}
+.az{position:fixed;z-index:7;right:calc(12px + var(--sR))}
+
+/* riga delle azioni alla guida: sopra il gas freno a mano e NOS, più in là clacson e SCENDI */
+#azA{top:var(--riga);height:64px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#bHorn{width:52px;height:52px}#bHorn.suona{background:var(--cobalto-2);box-shadow:inset 0 0 0 2px var(--smalto)}
+/* NOS: l'anello è quanto ne resta (--k 0..1), pieno e cobalto quando è pronto */
+#bNos{width:66px;height:66px;background:var(--cobalto);box-shadow:none;font-size:12px;font-weight:700}
+#bNos::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--cielo) calc(var(--k,1)*360deg),rgba(8,18,38,.75) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
+#bNos.on{background:var(--smalto)}#bNos.on::before{background:conic-gradient(var(--cobalto-2) calc(var(--k,1)*360deg),rgba(8,18,38,.35) 0)}
+#bNos.vuoto{background:var(--premi);color:var(--spento)}
+body.foot #azA,body.mare #hand{display:none}
+
+/* pedali: zona di tocco grande e invisibile (come prima), il pedale disegnato mostra quanto si preme */
+.pz{position:fixed;top:var(--pT);bottom:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none}
+#gasZ{left:calc(100% - var(--gasX));right:0}
+#brakeZ{left:52%;right:calc(var(--gasX) + 8px)}
+.ped{position:absolute;right:16px;bottom:calc(16px + var(--sB));width:min(92px,calc(100% - 24px));height:76px;border-radius:10px;overflow:hidden;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(243,241,234,.13) 0 3px,transparent 3px 13px),rgba(8,18,38,.36);box-shadow:inset 0 0 0 2px var(--orlo)}
+#gasZ .ped{right:calc(18px + var(--sR));width:74px;height:min(118px,62%)}
+.ped em{position:absolute;left:0;right:0;bottom:0;height:0;background:#d9483a;opacity:.85}
+#gasZ em{background:#3fae62}
+.ped b{position:absolute;left:0;right:0;bottom:9px;text-align:center;font:700 14px/1 var(--cifre);color:var(--smalto);text-shadow:0 0 3px rgba(4,10,22,.95)}
+.pz.on .ped{box-shadow:inset 0 0 0 3px var(--smalto)}
+body.ctx #brakeZ{top:calc(var(--pT) + 58px)}
+body.marce #brakeZ{left:calc(52% + 62px)}
+body.tilt #brakeZ{left:0;right:auto;width:32%;top:max(calc(130px + var(--sT)),calc(100dvh - 322px))}
+body.tilt #brakeZ .ped{right:auto;left:calc(18px + var(--sL));width:112px;height:min(104px,56%)}
+
+/* marce col cambio manuale: due tasti in colonna a sinistra del freno */
+#gears{display:none;position:fixed;z-index:7;left:52%;bottom:calc(14px + var(--sB));flex-direction:column;gap:8px}
+#gears .tondo{width:54px;height:54px;border-radius:8px}#gears .ico{font-size:28px}
+body.marce #gears{display:flex}
+body.tilt #gears{left:auto;right:calc(var(--gasX) + 10px)}
+body.foot #gears,#gears.hide{display:none}
+
+/* azioni del momento: SALI (a piedi, accanto a un veicolo), rimetti in strada, accetta una proposta */
+#ctx{position:fixed;z-index:7;display:flex;gap:8px;top:calc(var(--pT) + 6px);right:calc(var(--gasX) + 8px)}
+#ctx button,body.touch #actGo{box-sizing:border-box;height:48px;display:flex;align-items:center;gap:8px;padding:0 13px;border:0;border-radius:8px;background:var(--lastra);color:var(--smalto);font:600 13px/1.1 var(--cifre);text-align:left;box-shadow:inset 0 0 0 2px var(--orlo);touch-action:none;-webkit-tap-highlight-color:transparent}
+#ctx .ico{font-size:25px}
+#ctx button.on{background:var(--smalto);color:var(--notte)}
+#bSali{max-width:182px}
+#bSali b{display:block;font:700 18px/1 var(--titoli)}
+#bSali small{display:block;margin-top:3px;font:600 12px/1 var(--cifre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:112px}
+body.foot #ctx{top:calc(var(--riga) + 2px);right:calc(12px + var(--sR))}   /* SALI sta dove alla guida c'è la riga delle azioni con SCENDI */
+body.foot #ctx button{height:58px}
+body.foot #ctx #bSali{background:var(--cobalto);box-shadow:inset 0 0 0 2px var(--smalto)}
+body.foot #ctx #bSali.on{background:var(--smalto);color:var(--notte)}
+body.touch #actGo{position:fixed;z-index:7;top:calc(var(--pT) + 6px);right:calc(var(--gasX) + 8px);margin:0;background:var(--giallo);color:var(--notte);box-shadow:none;font:600 15px/1.05 var(--titoli);max-width:150px}
+body.touch #actRes .rbtns{position:fixed;z-index:7;top:calc(var(--pT) + 6px);right:calc(var(--gasX) + 8px);margin:0}
+body.touch #actRes button{min-height:48px;touch-action:none}body.touch #actRes #actClose{width:52px;padding:0;background:var(--lastra);box-shadow:inset 0 0 0 2px var(--orlo);font-size:0}
+body.touch #actClose::before{content:'';display:block;width:22px;height:22px;margin:auto;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
+body.foot #actRetry{display:none}
+body.touch.foot #actGo,body.touch.foot #actRes .rbtns{top:calc(var(--riga) + 4px);right:calc(12px + var(--sR))}
+body.foot.sali #actGo,body.foot.sali #actRes .rbtns{right:calc(78px + var(--sR))}
+body.foot.offerta #bSali{padding:0 16px}body.foot.offerta #bSali span{display:none}
+
+/* sterzo: linea sottile e pallino; il punto dove si appoggia il dito diventa il centro */
+#steerZone,#joyZone{position:fixed;left:0;top:max(calc(130px + var(--sT)),calc(100dvh - 330px));bottom:0;width:42%;z-index:6;touch-action:none}
+#track{position:absolute;left:calc(18px + var(--sL));bottom:calc(18px + var(--sB));width:min(300px,34vw);height:64px}
+#track::before{content:'';position:absolute;left:24px;right:24px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:rgba(243,241,234,.7);box-shadow:0 0 0 1px rgba(8,18,38,.4)}
+#track i{position:absolute;left:50%;top:50%;height:16px;margin-top:-8px;width:2px;margin-left:-1px;background:rgba(243,241,234,.8);box-shadow:0 0 0 1px rgba(8,18,38,.35)}
+#tknob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--smalto);box-shadow:0 0 0 3px rgba(8,18,38,.5)}
+#steerZone.on #track::before{background:var(--smalto)}
+#joyZone{display:none}
+body.touch.foot #joyZone{display:block}
+#joy{position:absolute;left:calc(14px + var(--sL));bottom:calc(13px + var(--sB));width:124px;height:124px;box-sizing:border-box;border-radius:50%;background:rgba(8,18,38,.32);border:2px solid var(--orlo)}
+#joy.on{border-color:var(--smalto)}
+#knob{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:var(--smalto);opacity:.82;box-shadow:0 0 0 3px rgba(8,18,38,.4)}
+#joy.on #knob{opacity:1}
+body.foot #steerZone,body.foot .pz,body.tilt #steerZone{display:none}
+
+/* a piedi: colpo grande nell'angolo, attorno scatto, salto, mira e cambio arma */
+#azP{right:0;bottom:0;width:0;height:0}
+body:not(.foot) #azP{display:none}
+#azP .tondo{position:absolute;right:calc(var(--x) + var(--sR));bottom:calc(var(--y) + var(--sB))}
+#azP #bAtk{--x:18px;--y:18px;width:86px;height:86px}#bAtk svg{width:54px;height:35px;display:block;pointer-events:none}#bAtk svg.ico{width:42px;height:42px}
+#azP #bRun{--x:112px;--y:14px;width:68px;height:68px}
+#azP #bJump{--x:102px;--y:92px;width:64px;height:64px}
+#azP #bAim{--x:22px;--y:114px;width:66px;height:66px}#bAim .ico{font-size:32px}
+#azP #bArma{--x:176px;--y:82px;width:54px;height:54px}
+#bAim.on{background:var(--rosso);color:#fff}
+
+/* minimappa e stato in colonna, in alto a sinistra */
+body.touch #stato{left:calc(12px + var(--sL));top:calc(10px + var(--sT));bottom:auto;display:block;width:124px}
+body.touch #mini{width:92px;height:92px;margin:0 0 5px 3px;display:block}
+body.touch #mini.hide{display:none}
+body.touch #life,body.touch #stam{width:118px;margin-top:0}
+body.touch #life span,body.touch #life i{height:12px}body.touch #life b{font-size:11px;line-height:12px;left:5px}
+body.touch #stam{height:3px;margin:2px 0 3px}
+body.touch #borsa{gap:7px}body.touch #money{font-size:18px}body.touch #clock{font-size:13px}body.touch #delta{font-size:14px}
+body.touch #weap{height:20px;font-size:14px;gap:5px;pointer-events:none}body.touch #weap svg{width:36px;height:19px}
+body.touch #street{font-size:13px;max-width:124px}
+/* strumenti: sopra lo sterzo ma scostati dal bordo, dove il pollice non li copre */
+body.touch #gauge{right:auto;left:calc(144px + var(--sL));bottom:calc(83px + var(--sB));width:142px;height:76px}
+@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}}
+@media (max-height:350px){body.touch #info:has(#actHud:not(.hide)) #nav span{-webkit-line-clamp:1}}
+/* colonna delle informazioni fra la minimappa e i pulsanti */
+body.touch #info{left:calc(144px + var(--sL));right:calc(290px + var(--sR));top:calc(10px + var(--sT));align-items:flex-start;gap:6px;max-height:calc(100dvh - 169px - var(--sT) - var(--sB));flex-wrap:wrap;align-content:flex-start;overflow:hidden}
+/* quello che non ci sta va in una seconda colonna fuori dal bordo, cioè non si vede (prima navigatore e gara, per ultimi i consigli) */
+body.touch #info::before{content:'';width:100%;height:0;margin-bottom:-6px}
+body.touch.foot #info{right:calc(240px + var(--sR))}
+body.touch.tilt.ctx #info{right:calc(var(--gasX) + 172px)}
+body.touch #info:has(#actBox:not(.hide)) #nav,body.touch.aimfp #help.show,body.touch.aimtp #help.show,body.touch.aimfp #actBox,body.touch.aimtp #actBox{display:none}   /* con una proposta davanti il navigatore aspetta; mirando serve lo schermo */
+body.touch #nav,body.touch #actHud,body.touch #actBox{max-width:min(100%,400px)}
+body.touch #nav{gap:8px;padding:5px 11px 5px 6px}
+body.touch #nav canvas{width:40px;height:40px}
+body.touch #nav>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:baseline}
+body.touch #nav b{font-size:19px}body.touch #nav small{grid-row:1;grid-column:2;font-size:12px;line-height:1.1}body.touch #nav span{grid-column:1/3;font-size:14px;line-height:1.12;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+body.touch #actHud{padding:3px 3px 3px 10px;gap:9px;min-height:36px}body.touch #actHud>b{font-size:21px}body.touch #actHud span{font-size:12px;line-height:1.15}
+body.touch #actHud button{width:44px;height:44px}body.touch:not(.tilt) #actHud{max-width:min(100%,400px,calc(52vw - 152px - var(--sL)))}   /* la crocetta non finisce sopra il freno */
+body.touch #actBox{padding:7px 11px;text-align:left;align-items:flex-start;gap:2px}body.touch #actBox>b{font-size:15px}body.touch #actBox>span{font-size:12.5px;line-height:1.3}
+body.touch #actRes{padding:8px 12px 10px;min-width:0;width:min(100%,300px)}body.touch #actRes>b{font-size:22px}body.touch #actResS div{font-size:13px;line-height:1.3}
+
+body.touch #help{position:static;width:auto;max-width:min(100%,380px);padding:7px 11px;font-size:12.5px;line-height:1.32;border-left-width:3px;display:none}
+body.touch #help.show{display:block}
+/* scritte in mezzo, sotto la riga delle azioni */
+body.touch #grandi{top:max(var(--pT),calc(var(--infoB,0px) + 6px));gap:3px}   /* --infoB: fin dove arriva la colonna delle informazioni (js/comandi.js) */
+body.touch #flash{padding:5px 13px;font-size:14px}
+body.touch #actBig{font-size:54px;line-height:.95}body.touch #actBig.ok,body.touch #actBig.ko{font-size:34px}
+body.touch #stunt b{font-size:23px}body.touch #stunt.live b{font-size:20px}body.touch #stunt span{font-size:13px}
+body.touch #banner b{font-size:24px}body.touch #banner span{font-size:13px}
+body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 58px)}
+/* schermo basso: una scritta alla volta (conto alla rovescia, acrobazia, messaggio, zona) */
+@media (max-height:500px){#actBig.show~*,#stunt.show~*,#flash.show~*{display:none!important}body.touch:has(#grandi>.show) #help{display:none}}   /* e il consiglio aspetta (main.js ne ferma anche il tempo) */
+/* servizio e radio */
+body.touch #topbtns{top:calc(8px + var(--sT));right:calc(12px + var(--sR))}
+body.touch #topbtns button{width:44px;height:44px;font-size:23px}
+body.touch #radio{top:var(--riga);right:calc(12px + var(--sR));width:270px;height:64px;padding:8px}
+body.touch #radio .rctl button{width:44px;height:48px}
+body.touch.radio #azA{display:none}   /* la radio aperta prende il posto della riga delle azioni (si richiude da sola) */
+body.touch #rList{position:fixed;top:calc(10px + var(--sT));left:calc(144px + var(--sL));right:max(calc(48% + 8px),calc(290px + var(--sR)));width:auto;bottom:calc(84px + var(--sB));box-sizing:border-box;margin:0;padding:9px;background:var(--lastra);border-radius:6px}
+body.touch #rList.hide{display:none}
+body.touch #rFind{height:44px;flex:none}body.touch #rItems{max-height:none}body.touch #rItems .ri{min-height:44px}body.touch #rItems button.star{width:44px;height:44px}body.touch #rVol{height:44px}
+body.stazioni #steerZone{top:auto;height:calc(76px + var(--sB))}body.tilt #rList{bottom:calc(12px + var(--sB))}body.tilt.stazioni #brakeZ{width:calc(136px + var(--sL))}
+body.morto #touch{display:none}
+body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge{display:none}
+
+/* tavoletta: tutto un po' più grande */
+@media (min-height:600px){
+  body.touch #stato{width:176px}body.touch #mini{width:160px;height:160px}body.touch #life,body.touch #stam{width:166px}body.touch #street{max-width:176px;font-size:15px}
+  body.touch #money{font-size:23px}body.touch #clock{font-size:15px}
+  body.touch #gauge{left:calc(26px + var(--sL));bottom:calc(134px + var(--sB));width:220px;height:118px}
+  body.touch #info,body.touch #rList{left:calc(206px + var(--sL))}body.touch #rList{bottom:auto;height:380px;right:auto;width:330px}body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 124px)}body.touch #help{font-size:14px}
+  body.touch #grandi{top:max(27%,calc(var(--infoB,0px) + 6px))}
+}
+@media (max-height:700px){body:not(.touch) #mini{width:148px;height:148px}body:not(.touch) #stato{grid-template-columns:148px auto}}
+@media (max-width:1080px){body:not(.touch) #info{align-items:flex-start;left:16px}body:not(.touch) #help{position:static;max-width:340px}body:not(.touch) #nav,body:not(.touch) #actHud,body:not(.touch) #actBox{max-width:340px}}
+
+/* ---- in officina e nei negozi */
+body.svc #touch,body.svc #topbtns,body.svc #stato,body.svc #gauge,body.svc #grandi,body.svc #sug,body.svc #stats,body.svc #radio,body.svc #info>*{display:none}
+body.inside.svc #help,body.touch.inside.svc #help.show{display:block}   /* nei negozi il suggerimento del menu si vede accanto al menu */
+body.touch.inside.svc #info{left:calc(12px + var(--sL));right:calc(372px + var(--sR))}
+body.inside #mini,body.inside #street,body.inside #gauge,body.inside #radio,body.inside #ctx,body.inside #bCam,body.inside #bBack,body.inside #bRadio,body.inside #bRep,body.inside #banner,body.inside #nav,body.inside #actHud,body.inside #actBox{display:none}
+@media (prefers-reduced-motion:reduce){#grandi>.show,#sug div,#borsa.var #delta{animation:none}.tondo{transition:none}.tondo.on{transform:none}}

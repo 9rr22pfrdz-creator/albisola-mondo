@@ -1,0 +1,92 @@
+// Pulsanti, suggerimenti e joypad (gt58). Il gioco (js/main.js) dice ogni decimo di secondo com'è messo chi gioca (stato());
+// qui si decide che cosa si vede: quali pulsanti sul telefono e con che icona e parola, quali suggerimenti col tasto sul computer.
+// Si scrive sul DOM solo quando qualcosa cambia.
+import { icona, metti } from './icone.js?v=gt57';
+const $ = (s) => document.querySelector(s);
+const HTML = {}; const scrivi = (el, k, h) => { if (HTML[k] !== h) { HTML[k] = h; el.innerHTML = h; } };
+const testo = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+// icona del tipo di veicolo
+export const tipoVeh = (v) => (v.plane ? 'aereo' : v.boat ? 'barca' : v.bici ? 'bici' : v.two ? 'moto' : 'auto');
+// un colpetto di vibrazione quando si preme (dove c'è: sull'iPhone Safari non la dà)
+export const colpetto = (ms = 10) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* niente */ } };
+
+// tasto accanto al suggerimento: tastiera o joypad, quello usato per ultimo
+const TASTI = { sali: ['F', 'Y'], nos: ['N', 'X'], strada: ['R', '↓'] };
+
+export class Comandi {
+  constructor() {
+    this.cls = {}; this.pad = false; this.nosT = 0; this.nosV = null; this.fermo = 0; this.ferma = 0; this.via = 0; this.sug = '';
+    metti($('#bMenu'), 'menu'); metti($('#bCam'), 'camera'); metti($('#bRadio'), 'radio'); metti($('#bBack'), 'dietro'); metti($('#bRep'), 'segnale'); metti($('#actQuit'), 'chiudi');
+    metti($('#rPrev'), 'prec'); metti($('#rNext'), 'succ'); metti($('#rPlay'), 'gioca');
+    metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA');
+    metti($('#bNos'), 'nos', 'NOS'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
+    // le scritte in mezzo stanno sotto la colonna delle informazioni, quanto alta sia: lo si sa quando cambia, senza misurare a ogni fotogramma
+    if (window.ResizeObserver) new ResizeObserver(() => this.misura()).observe($('#info'));
+  }
+  misura() { const r = $('#info').getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }
+  classe(k, on) { on = !!on; if (this.cls[k] !== on) { this.cls[k] = on; document.body.classList.toggle(k, on); } }
+  // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola,
+  //      nos (null o { k: quanto ne resta }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto }
+  stato(dt, s) {
+    const V = s.v, g = s.car && !s.dead, mare = g && (V.boat || V.plane);
+    this.classe('mare', mare); this.classe('bici', g && V.bici); this.classe('marce', g && s.manuale); this.classe('morto', s.dead);
+    const sali = !s.car && !s.dead && !s.dentro && !s.sale && s.vicino, str = !s.dead && !s.dentro && !s.sale && s.bloccato && !sali && !s.offerta;
+    this.classe('sali', sali); this.classe('offerta', s.offerta); this.classe('ctx', g && (str || s.offerta));
+    $('#bSali').classList.toggle('none', !sali); $('#bReset').classList.toggle('none', !str);
+    if (sali) scrivi($('#bSali'), 'sali', `${icona(tipoVeh(sali))}<span><b>SALI</b><small>${testo(sali.n)}</small></span>`);
+    if (g) {
+      metti($('#bFoot'), 'scendi', 'SCENDI');
+      metti($('#bHorn'), V.siren ? 'sirena' : V.bici ? 'campanello' : 'clacson'); $('#bHorn').classList.toggle('suona', !!s.sirena);
+      metti($('#hand'), 'freno', V.two ? 'DERAPA' : 'A MANO');
+      const su = V.plane && s.vola; scrivi($('#gasZ b'), 'gas', su ? 'SU' : V.boat || V.plane ? 'AVANTI' : V.bici ? 'PEDALA' : 'GAS'); scrivi($('#brakeZ b'), 'freno', su ? 'GIÙ' : V.boat ? 'INDIETRO' : 'FRENO');
+    }
+    // NOS: il pulsante solo se c'è la bombola; l'anello è quanto ne resta
+    const N = g && s.nos, b = $('#bNos'); b.classList.toggle('none', !N);
+    if (N) { const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.02); } }
+    this.suggerisci(dt, s, g, sali, str, N);
+  }
+  // suggerimenti col tasto (computer e joypad): compaiono quando servono e poi si tolgono da soli
+  suggerisci(dt, s, g, sali, str, N) {
+    this.via += dt; if (s.v !== this.v || g !== this.g) { this.v = s.v; this.g = g; this.via = 0; this.fermo = 0; this.nosT = 0; }
+    this.fermo = g && s.v0 < 0.8 ? this.fermo + dt : 0;
+    if (N && !s.dentro) this.nosT += dt; else this.nosT = 0;
+    const L = [], t = (k) => TASTI[k][this.pad ? 1 : 0];
+    if (sali) L.push([t('sali'), 'Sali su ' + sali.n]);
+    if (g && !s.sale && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
+    if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), 'NOS (tieni premuto)']);
+    if (str) L.push([t('strada'), s.v.boat || s.v.plane ? 'Rimetti in acqua' : 'Rimetti in strada']);
+    const h = s.menu ? '' : L.map(([k, x]) => `<div><span class="tasto">${k}</span>${testo(x)}</div>`).join('');
+    if (h !== this.sug) { this.sug = h; $('#sug').innerHTML = h; }
+  }
+  // soldi che cambiano: per un paio di secondi al posto dell'ora si legge quanto (le variazioni ravvicinate si sommano)
+  soldi(d) {
+    if (!d) return; const el = $('#delta'); this.dv = (this.dT > 0 ? this.dv : 0) + d; this.dT = 2.4; if (!this.dv) return;
+    el.textContent = (this.dv > 0 ? '+' : '−') + Math.abs(Math.round(this.dv)).toLocaleString('it-IT'); el.className = this.dv > 0 ? 'su' : 'giu'; $('#borsa').classList.add('var');
+  }
+  passa(dt) { if (this.dT > 0 && (this.dT -= dt) <= 0) $('#borsa').classList.remove('var'); }
+}
+
+// veicolo che non si muove anche se si prova (contro un muro, su un cordolo), in acqua, o una barca in secca: dopo un paio di
+// secondi si offre «Rimetti in strada». Si toglie quando si riparte. Col freno a mano o gas e freno insieme (sgommate) non conta.
+export class Bloccato {
+  constructor() { this.t = 0; this.on = false; this.g = 0; }
+  passo(dt, car, inp, guida, nuota) {
+    if (!guida) { this.t = nuota ? this.t + dt : 0; this.on = this.t > 5; return this.on; }
+    const spinge = (inp.thr > 0.4) !== (inp.brk > 0.4) && !inp.hand, v = Math.abs(car.speed);
+    if (car.inWater > 0.4) this.t += dt * 3; else if (spinge && v < 0.7) this.t += dt; else if (v > 2.5) this.t = 0; else if (!spinge) this.t = Math.max(0, this.t - dt * 0.4);
+    this.t = Math.min(this.t, 6); if (this.t > 2.4) this.on = true; else if (this.t <= 0) this.on = false;
+    return this.on;
+  }
+}
+
+// ---------------- joypad (disposizione standard)
+const mortoL = (v, z) => (Math.abs(v || 0) > z ? v : 0);
+export function leggiPad() {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const p of pads) {
+    if (!p || !p.connected || p.buttons.length < 8) continue; const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), on = (i) => b(i) > 0.5;
+    return { lt: b(6), rt: b(7), lx: mortoL(p.axes[0], 0.1), ly: mortoL(p.axes[1], 0.12), rx: mortoL(p.axes[2], 0.12), ry: mortoL(p.axes[3], 0.12),
+      a: on(0), b: on(1), x: on(2), y: on(3), lb: on(4), rb: on(5), vista: on(8), start: on(9), l3: on(10), r3: on(11), su: on(12), giu: on(13), sx: on(14), dx: on(15) };
+  }
+  return null;
+}
