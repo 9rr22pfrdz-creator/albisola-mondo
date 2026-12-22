@@ -86,10 +86,10 @@ def segni_pista(a):
         for sg in (1, -1): out.append([0, 1.6, 0, 0, [(e + d * 100, sg * 3.6), (e + d * 116, sg * 3.6)]])        # punto di mira
         # numero della pista: la rotta magnetica in decine di gradi, letta da chi arriva da quel capo
         f = a.u * d; num = int(round((math.degrees(math.atan2(f[0], -f[1])) % 360) / 10)) or 36
-        H, W, sw = 9.0, 3.2, .8
-        for j, ch in enumerate('%02d' % num):
+        H, W, sw = 9.0, 3.0, .8
+        for j, ch in enumerate('%02d' % num):   # l'uno, che ha solo il lato destro, sta in mezzo alla sua casella: se no si attacca alla cifra dopo
             # chi atterra vede la destra nel verso della corsa: con est a destra e z verso sud la destra di (ux, uz) è (-uz, ux) = -n
-            o = (j - .5) * (W + 1.5); X = lambda lx, ly: (e + d * (21 + ly), -d * (o + lx))
+            o = (j - .5) * (W + 2.3) - (W / 2 if ch == '1' else 0); X = lambda lx, ly: (e + d * (21 + ly), -d * (o + lx))
             g = {'a': ((-W/2, H), (W/2, H)), 'g': ((-W/2, H/2), (W/2, H/2)), 'd': ((-W/2, 0), (W/2, 0)), 'f': ((-W/2, H/2), (-W/2, H)), 'b': ((W/2, H/2), (W/2, H)), 'e': ((-W/2, 0), (-W/2, H/2)), 'c': ((W/2, 0), (W/2, H/2))}
             for q in SEG7[ch]:
                 (x0, y0), (x1, y1) = g[q]; dl = math.hypot(x1 - x0, y1 - y0) or 1; ex, ey = (x1 - x0) / dl * sw / 2, (y1 - y0) / dl * sw / 2
@@ -297,6 +297,14 @@ def voce(a):
     if c.get('torre'): v['torre']['yaw'] = a.yaw(c['torre'].get('verso', '-t'))
     if c.get('pompa'): v['pompa']['yaw'] = a.yaw(c['pompa'].get('verso', '-t'))
     if c.get('insegna'): v['insegna']['yaw'] = a.yaw(c['insegna'].get('verso', 't'))
+    # luci blu: lungo il bordo del piazzale e dei raccordi, mezzo metro nell'erba; mai verso la pista, la strada, gli hangar o la torre
+    if c.get('pista') and len(a.asf) > 1:
+        A = unary_union(a.asf[:-1]); fuori = unary_union([a.asf[-1].buffer(4), *([a.road['poly'].buffer(1.5)] if a.road else []), *[Point(a.P(o['s'], o['t'])).buffer(max(o['w'], o['d']) * .62) for o in c.get('hangar', [])], *[Point(a.P(c['torre']['s'], c['torre']['t'])).buffer(6) for _ in (1,) if c.get('torre')]]); v['blu'] = []
+        for g in (A.geoms if hasattr(A, 'geoms') else [A]):
+            r = g.buffer(.5, join_style='mitre').exterior; m = max(1, round(r.length / 14))
+            for k in range(m):
+                q = r.interpolate(r.length * k / m)
+                if not fuori.contains(q): v['blu'].append([R(q.x), R(q.y)])
     v['area'] = [[R(x, 1), R(z, 1)] for x, z in list(a.F.simplify(.5).exterior.coords)[:-1]]
     return v
 
@@ -335,6 +343,8 @@ for p in CFG.get('piazzole', []):   # eliporti fuori dai campi: su un tetto pian
         e['y'] = R(b['y1'] + .5); e['tetto'] = p['tetto']; e['tetti'] = [R(b['y1'] + .06), [R(v) for v in b['r']]]   # il tetto intorno si calpesta: chi scende dall'elicottero non ci casca dentro
     elif p.get('molo'): e['y'] = R(p['molo'] + .15); e['molo'] = 1
     if p.get('k'): e['k'] = p['k']
+    # i velivoli girano indietro prima del bordo del mondo (VMARGIN in js/volo.js, 370 m più lo spazio per frenare): una piazzola lì non si raggiunge
+    assert min(p['x'] - X0, X0 + META['ntx'] * T - p['x'], p['z'] - Z0, Z0 + META['ntz'] * T - p['z']) > 550, p['id'] + ': troppo vicino al bordo del mondo'
     v['eliporti'] = [e]; v['ingresso'] = dict(zip('xz', p['ingresso'])) if p.get('ingresso') else dict(x=p['x'], z=p['z']); VOCI.append(v)
 
 # ------------------------------------------------------------------ uscita

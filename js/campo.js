@@ -258,8 +258,8 @@ export class Campi {
     for (const [e, d] of [[0, 1], [LL, -1]]) for (let k = 0; k < 8; k++) { const t = (k - 3.5) * p.w / 7.4, [x, z] = P(e - d * 1.2, t), [x2, z2] = P(e - d * 0.6, t); L.add(x, y(e) + 0.24, z, L_VERDE, 0, 0); if (k % 2) L.add(x2, y(e) + 0.24, z2, L_ROSSA); L.S.push([x, y(e) + 0.05, z, 2.2, 0.05, 0.5, 0.18]); }
     // indicatore di planata: quattro luci a sinistra di chi atterra, a 100 m dalla soglia (due bianche e due rosse = giusto)
     for (const [e, d] of [[0, 1], [LL, -1]]) for (let k = 0; k < 4; k++) { const t = d * (hw + 1.6 + k * 1.2), [x, z] = P(e + d * 100, t), q = y(e + d * 100); L.add(x, q + 0.45, z, L_BIANCA, 2, (p.planata || [4.6, 4.6])[d > 0 ? 0 : 1] + 1.35 - k * 0.9, -u[0] * d, -u[1] * d); B.box(x - 0.22, x + 0.22, q, q + 0.42, z - 0.22, z + 0.22, ARANCIO, ARANCIO, 'fdsat'); }
-    // raccordi: blu ai bordi, dove il file dice (posti e piazzole danno la zona del piazzale)
-    for (const o of c.posti.filter((q) => !q.dentro)) for (const s of [-1, 1]) { const f = [Math.sin(o.yaw), Math.cos(o.yaw)], x = o.x - f[0] * 8 + f[1] * s * 7, z = o.z - f[1] * 8 - f[0] * s * 7; L.add(x, o.y + 0.2, z, L_BLU); }
+    // piazzale e raccordi: blu lungo i bordi, dove li ha messi tools/spianate.py
+    for (const [x, z] of c.blu || []) { const q = this.quota(c, x, z); L.add(x, q + 0.26, z, L_BLU); B.box(x - 0.07, x + 0.07, q, q + 0.22, z - 0.07, z + 0.07, TINTE[0][1], TINTE[0][1], 'fdsat'); }
   }
   piazzola(c, e, A, V, L) {
     const su = e.tetto || e.molo, B = new Banco(A, e.x, e.y, e.z, c.pista.length ? (c.torre || { yaw: 0 }).yaw : 0), n = 28, r = e.r, slope = (a, k) => (su ? 0 : this.quota(c, ...B.xz(a, k)) - e.y), q = su ? 0.012 : 0.045;
@@ -332,8 +332,8 @@ export class Campi {
   // punti per le mappe: k = 'pista' (campo con pista) o 'eliporto'
   poi() { return this.L.map((c) => { const I = c.ingresso || c.eliporti[0]; return { k: c.pista.length ? 'pista' : 'eliporto', x: I.x, z: I.z, n: c.nome, t: c.pista.length ? 'Campo di volo' : 'Eliporto', campo: c }; }); }
   scheda(q) {   // testo breve della scheda sulla mappa
-    const c = q.campo, L = [c.testo || c.nome], p = c.pista[0]; if (p) L.push(`Pista ${p.nomi.join('/')} in ${p.tipo}, ${Math.round(Math.hypot(p.bx - p.ax, p.bz - p.az) / 10) * 10} metri, con le luci di notte.`, 'Per atterrare guarda le quattro lampade a sinistra della pista: due bianche e due rosse, scendi giusto; tutte rosse, sei basso.');
-    const n = c.posti.length, e = c.eliporti.length; if (n) L.push(`${n} velivoli nei posti e ${e} ${e === 1 ? 'piazzola' : 'piazzole'} per elicotteri.`); return L;
+    const c = q.campo, L = [c.testo || c.nome], p = c.pista[0]; if (p) L.push(`Pista ${p.nomi.join('/')} in ${p.tipo}, ${Math.round(Math.hypot(p.bx - p.ax, p.bz - p.az) / 10) * 10} metri, con le luci di notte.`, 'Per atterrare, le quattro lampade a sinistra: due bianche e due rosse, scendi giusto; tutte rosse, sei basso.');
+    const n = c.posti.length, e = c.eliporti.length; if (n) L.push(`${n} aerei parcheggiati e ${e} ${e === 1 ? 'piazzola' : 'piazzole'} per elicotteri.`); return L;
   }
   // il campo la cui area contiene (x, z), o null
   dentro(x, z) {
