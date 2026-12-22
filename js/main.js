@@ -1309,11 +1309,12 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
   const put = (id, x, y, keep) => {
     const w = which(x, y), f = fingers.get(id);
     if (!w) { if (!keep) fingers.set(id, null); return; }
-    const [k, r] = w;
-    if (k === 'nos') { fingers.set(id, { k, nos: true, v: 1, y0: y }); return; }
-    if (!f || f.k !== k) { fingers.set(id, { k, y0: y, v: 1 }); return; }   // appoggio: subito al massimo
+    const [k, r] = w, g = f ? f.g : k === 'gas' ? y : 0;   // g: dove il pollice si è appoggiato sul gas
+    if (k === 'nos') { fingers.set(id, { k, nos: true, v: 1, y0: y, g }); return; }
+    if (!f || f.k !== k) { fingers.set(id, { k, y0: y, v: 1, g, su: k === 'gas' && f && (f.nos || f.k === 'hand') ? g || r.bottom - 70 : 0 }); return; }   // appoggio: subito al massimo
     if (k === 'hand') return;
     const span = Math.max(60, r.height * 0.55);
+    if (f.su) { if (y < f.su) return; f.y0 = f.su; f.su = 0; }   // torna giù dal NOS o dal freno a mano: a fondo finché non è di nuovo sul pedale, non dosato per strada
     if (k === 'gas') { if (y < f.y0) f.y0 = y; f.v = clamp(1 - (y - f.y0) / span, MIN.gas, 1); }
     else { if (y > f.y0) f.y0 = y; f.v = clamp(1 - (f.y0 - y) / span, MIN.brake, 1); }
   };

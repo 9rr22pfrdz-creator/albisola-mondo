@@ -250,7 +250,7 @@ body.touch #weap{height:20px;font-size:14px;gap:5px;pointer-events:none}body.tou
 body.touch #street{font-size:13px;max-width:124px}
 /* strumenti: sopra lo sterzo ma scostati dal bordo, dove il pollice non li copre */
 body.touch #gauge{right:auto;left:calc(144px + var(--sL));bottom:calc(83px + var(--sB));width:142px;height:76px}
-@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch #stunt{max-width:calc(100vw - 566px);box-sizing:border-box;min-width:130px}}
+@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}}
 @media (max-height:350px){body.touch #info:has(#actHud:not(.hide)) #nav span{-webkit-line-clamp:1}}
 /* colonna delle informazioni fra la minimappa e i pulsanti */
 body.touch #info{left:calc(144px + var(--sL));right:calc(290px + var(--sR));top:calc(10px + var(--sT));align-items:flex-start;gap:6px;max-height:calc(100dvh - 169px - var(--sT) - var(--sB));flex-wrap:wrap;align-content:flex-start;overflow:hidden}
