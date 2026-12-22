@@ -289,6 +289,7 @@ function dropLeft(o, keepModel = false) {
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
+  if (car.S.volo && car.fly) { NOW.gone = NOW.dead = true; scene.remove(NOW.group); freeCarMat(NOW.mat); if (NOW.dmg) NOW.dmg.dispose(); return; }   // (gt59 velivoli) ancora in volo (ci si è lanciati, o si cambia posto): non resta appeso in cielo, torna al suo posto
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (isTerra(NOW.veh) && !car.fly) placeLeft(o);
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
   while (LEFT.filter((q) => q.mine && !q.casa).length > 4) { const old = LEFT.find((q) => q.mine && !q.casa && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }   // quelli sul posto auto di casa non contano
@@ -314,7 +315,7 @@ function looseParked(b) {
   const M = vehModel(it._v, it[3]); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
   const o = parkAt(M, it[0], it._y, it[1], it[2]); o.mine = false; world.dyn.push(...o.coll); LEFT.push(o);
   // al massimo 12 auto smosse: via la più lontana
-  const loose = LEFT.filter((q) => !q.mine); if (loose.length > 12) { loose.sort((a, b2) => Math.hypot(b2.x - camPos.x, b2.z - camPos.z) - Math.hypot(a.x - camPos.x, a.z - camPos.z)); dropLeft(loose[0]); }
+  const loose = LEFT.filter((q) => !q.mine && !q.home); if (loose.length > 12) { loose.sort((a, b2) => Math.hypot(b2.x - camPos.x, b2.z - camPos.z) - Math.hypot(a.x - camPos.x, a.z - camPos.z)); dropLeft(loose[0]); }
   return o;
 }
 car.onParked = looseParked;
@@ -655,9 +656,7 @@ function planeHome(dt) {
 // sulla terraferma: per teletrasporti e ritorni, chi è in barca torna sulla Maestrale (la barca resta dov'è)
 function landVeh() {
   if (!isSea(NOW.veh) && !isTerra(NOW.veh)) return;
-  if (car.S.volo && car.fly) { NOW.gone = true; NOW.dead = true; scene.remove(NOW.group); }   // (gt59 velivoli) in volo non lo si lascia appeso: torna al suo posto
-  if (car.fly) { car.fly = false; car.air = false; }
-  leaveBehind();
+  leaveBehind(); car.fly = car.air = false;
   const old = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); let M;
   if (old) { dropLeft(old, true); M = old.M; } else { M = vehModel(VEH.maestrale, G.heroC); scene.add(M.group); }
   NOW = M; car.setSpec(specOf(M.veh)); hero.ride = null; HM.helmet(false);
@@ -1094,6 +1093,7 @@ function hurtHero(dmg, kind = 'hit') {
 function die(kind) {
   if (LIFE.dead) return;
   BOARD.abort();   // a metà di una salita o di una discesa: la clip finisce qui
+  VOL.para.via();   // (gt59 velivoli) chi muore appeso alla vela cade
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
   Object.assign(LIFE, { dead: true, ph: 'down', t: 0, why: WHY[kind] || '' });
@@ -1486,7 +1486,7 @@ function resetCar() {
 function teleport(p) {
   if (LIFE.dead) { toggleMenu(false); return; }
   BOARD.abort();
-  INT.leave();
+  INT.leave(); VOL.para.via();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
   car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   $('#bFoot').textContent = '🚶';
@@ -2824,7 +2824,7 @@ function updateCrowd(dt) {
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
   CC.driving = !foot; CC.hero = foot ? hero : null; CC.heroDown = foot && (hero.down > 0 || LIFE.dead); CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
-  CC.hire = !foot && !v.two && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
+  CC.hire = !foot && !v.two && !v.plane && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
   crowd.update(dt, CC);
   for (const e of crowd.events) {
     const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
@@ -2882,7 +2882,7 @@ function updateHire(dt) {
   if (!HIRE.p) return;
   if (HIRE.p.gone) { HIRE.p = null; HIRE.st = ''; return; }
   const v = VEHICLES[NOW.veh], fire = NOW.dmg && NOW.dmg.fireT >= 0;
-  if (ST.mode !== 'car' || NOW.dead || v.two || fire) { endHire(ST.mode === 'car'); return; }
+  if (ST.mode !== 'car' || NOW.dead || v.two || v.plane || fire) { endHire(ST.mode === 'car'); return; }
   HIRE.t += dt; const slow = car.speed < 0.6; HIRE.still = slow ? HIRE.still + dt : 0;
   if (HIRE.st === 'ride') {
     if (!slow) HIRE.told = false;

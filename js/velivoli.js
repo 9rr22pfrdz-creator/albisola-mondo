@@ -127,7 +127,7 @@ export class Velivoli {
     else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, FRENO.' : 'Per atterrare: Spazio fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, Spazio frena.', 10);
   }
   benvenuto(veh) {   // appena saliti
-    const v = VEHICLES[veh], { help, isTouch } = this.C; azzeraVolo();
+    const v = VEHICLES[veh], { help, isTouch, car } = this.C; azzeraVolo(); if (car.A) car.A.solo = false;   // uno lasciato in volo e atterrato da sé: di nuovo ai comandi
     if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni GAS, il rotore va a regime e si sale; FRENO scende. La levetta sinistra lo porta avanti, indietro e lo gira.' : 'Elicottero: tieni Maiusc (o W), il rotore va a regime e si sale; Spazio scende. W e S avanti e indietro, A e D girano, Q ed E di lato.', 11);
     else help.tip(v.air ? 'aereo2' : 'aereo', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, tirata giù alza il muso. Dai tutta manetta sulla pista' + (v.air ? '' : ' o in mare aperto') + ' e si stacca da solo.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. Freccia giù (S) alza il muso, su (W) lo abbassa, A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' sulla pista' : ' in mare aperto') + ' e si stacca da solo.', 12);
   }

@@ -102,7 +102,8 @@ export function stepVolo(car, dt, inp) {
   A.t += dt; car.T = (car.T || 0) + dt;
   const I = A.st, k = Math.min(1, dt * 9), ip = A.solo ? 0 : clamp(+inp.pitch || 0, -1, 1), ir = A.solo ? 0 : clamp(+inp.roll || 0, -1, 1), iy = A.solo ? 0 : clamp(+inp.yaw || 0, -1, 1);
   I.p += (ip - I.p) * k; I.r += (ir - I.r) * k; I.y += (iy - I.y) * k;
-  const thr = A.solo ? 0 : clamp(+inp.thr || 0, 0, 1), brk = A.solo ? 0 : clamp(+inp.brk || 0, 0, 1), pw = clamp(car.power ?? 1, 0, 1);
+  const vuoto = inp.pitch === undefined && !car.fly; if (vuoto) { A.lev = 0; A.on = 0; }   // sceso il pilota (gli ingressi del volo non arrivano): motore al minimo e freno tirato, non riparte da solo
+  const thr = A.solo ? 0 : clamp(+inp.thr || 0, 0, 1), brk = vuoto && !P.heli ? 0.5 : A.solo ? 0 : clamp(+inp.brk || 0, 0, 1), pw = clamp(car.power ?? 1, 0, 1);
   // gli ingombri vicini: si rileggono quando ci si è spostati, non a ogni passo
   if (Math.abs(car.x - A.nx) + Math.abs(car.z - A.nz) > 5 || Math.abs(car.y - A.ny) > 12 || A.t - (A.nt || 0) > 0.5) {
     A.nx = car.x; A.nz = car.z; A.ny = car.y; A.nt = A.t; A.near.length = 0; const g = w.groundAt(car.x, car.z);
