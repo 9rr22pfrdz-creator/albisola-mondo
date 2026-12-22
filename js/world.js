@@ -9,7 +9,7 @@ import { PorticoBuilder } from './portici.js?v=gt55';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt55';
 import { garageRoom } from './workshop.js?v=gt55';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt55';
-import { senzaDi, corpiDi, lontani, murata, buildLuoghi } from './luoghi.js?v=gt55';
+import { senzaDi, corpiDi, lontani, murata, buildLuoghi, sgombra } from './luoghi.js?v=gt55';
 import { buildCaselli } from './caselli.js?v=gt55';
 
 const V = 'gt55';
@@ -705,6 +705,7 @@ export class World {
     const M = this.M, C = this.CPT, n = C + 1, GS = this.GS;
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
+    sgombra(d);   // alberi e arredi fuori dai luoghi simbolo
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [] };
     this.tiles.set(k, t);
     this.clearWays(d);

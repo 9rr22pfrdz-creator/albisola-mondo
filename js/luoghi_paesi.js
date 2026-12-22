@@ -20,6 +20,8 @@ const piedi = (F, S, s, t) => { const p = F.P(s, t, 0); return S.ground(p[0], p[
 const suolo = (F, S, t = 0.6) => { let g = 1e9; for (let i = 0; i <= 6; i++) g = Math.min(g, piedi(F, S, F.L * i / 6, t)); return g; };
 // quota del sagrato: davanti al portale, a s metri lungo il muro
 const sagrato = (F, S, s) => Math.max(piedi(F, S, s - 1.2, 1.2), piedi(F, S, s + 1.2, 1.2), piedi(F, S, s, 1.8)) + 0.12;
+// muro a filo della carreggiata? Allora lesene e bugne partono sopra l'altezza dei furgoni
+const suStrada = (F, S) => { for (let i = 0; i <= 8; i++) { const p = F.P(F.L * i / 8, 0.2, 0); for (const r of S.d.rd || []) { const w = r[1] / 2, a = r[4]; for (let k = 0; k + 3 < a.length; k += 2) { const u = a[k + 2] - a[k], v = a[k + 3] - a[k + 1], t = Math.max(0, Math.min(1, ((p[0] - a[k]) * u + (p[2] - a[k + 1]) * v) / (u * u + v * v || 1))); if (Math.hypot(p[0] - a[k] - u * t, p[2] - a[k + 1] - v * t) < w) return true; } } } return false; };
 // il punto cade dentro un palazzo del riquadro?
 const dentro = (r, x, z) => { let d = false; const n = r.length; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) d = !d; return d; };
 const pieno = (S, x, z, b0) => S.d.b.some((o) => o !== b0 && dentro(o.r, x, z));
@@ -80,15 +82,16 @@ const campanile = (o) => ({ senza: o.tetto ? undefined : 'tetto', stile: { c: o.
   const r = Math.sqrt(Math.abs(A)) / 2, h = o.cella || 5.4;
   for (let q = 0; q < n; q++) {
     const F = lato(S, b, q), L = F.L; if (L < 1.6) continue;
-    F.box(-0.04, 0.55, 0, 0.13, b.y0 - 0.3, Y1 - 0.8, C); F.box(L - 0.55, L + 0.04, 0, 0.13, b.y0 - 0.3, Y1 - 0.8, C); for (const e of [0.36, 0.62, 1 - (h + 0.7) / H]) F.box(-0.15, L + 0.15, 0, 0.28, b.y0 + H * e, b.y0 + H * e + 0.42, C, { s: 1 });
-    F.vano(L / 2, 0.55, b.y0 + H * 0.48, b.y0 + H * 0.48 + 1.3, 0.02, V, C, 0, 0.14, 0.06);
+    const y0 = suStrada(F, S) ? b.y0 + 5 : b.y0 - 0.3; F.box(-0.04, 0.55, 0, 0.13, y0, Y1 - 0.8, C); F.box(L - 0.55, L + 0.04, 0, 0.13, y0, Y1 - 0.8, C); for (const e of [0.36, 0.62, 1 - (h + 0.7) / H]) F.box(-0.15, L + 0.15, 0, 0.28, b.y0 + H * e, b.y0 + H * e + 0.42, C, { s: 1 });
+    F.vano(L / 2, 0.55, b.y0 + H * 0.48, b.y0 + H * 0.48 + 1.3, 0.05, V, C, 0, 0.14, 0.06);
     F.arco(L / 2, Math.min(2.2, L * 0.42), Y1 - h + 0.4, Y1 - 1.3, 0.04, V, 0.24, C, 0.18, 8); F.balau(L / 2 - Math.min(1.1, L * 0.21), L / 2 + Math.min(1.1, L * 0.21), 0.14, Y1 - h + 0.4, 0.85, C); F.corn(0, L, 0, 0.5, Y1 - 0.8, Y1 + 0.02, C);
     if (o.orologio) { F.poli(tondo(L / 2, Y1 - h - 1.7, 1.05, 1.05, 14), 0.06, C); F.poli(tondo(L / 2, Y1 - h - 1.7, 0.9, 0.9, 14), 0.09, lin(0xf0ede4)); F.pan(L / 2 - 0.05, L / 2 + 0.05, Y1 - h - 1.7, Y1 - h - 1.0, 0.11, V); F.pan(L / 2, L / 2 + 0.5, Y1 - h - 1.75, Y1 - h - 1.65, 0.11, V); }
   }
   S.quad(...(() => { const F = [0, 1, 2, 3].map((i) => { const e = (i + 0.5) / 4 * n | 0; return [b.r[e * 2], Y1 + 0.01, b.r[e * 2 + 1]]; }); return F; })(), K);
+  if ((S.d.ft || []).some((f) => (f[0] === 'O' || f[0] === 'A') && Math.hypot(f[1] - x, f[2] - z) < 3)) return;   // cupola o cuspide già nei dati (js/fonti.js)
   const F2 = lin(0x4a4d50); let top;
   if (o.cima === 'cupola') { const a = Y1 + 1.5; tornio(S, x, z, [[r * 0.95, Y1], [r * 0.95, a], [r * 1.06, a], [r * 1.06, a + 0.25]], 8, C, sc(C, 0.94)); const p = []; for (let i = 0; i <= 6; i++) { const u = i / 6 * PI / 2; p.push([Math.cos(u) * r, a + 0.25 + Math.sin(u) * r * 0.72]); } tornio(S, x, z, p, 16, lin(o.tetti[0]), lin(o.tetti[1])); top = a + 0.25 + r * 0.72; tornio(S, x, z, [[0.4, top - 0.2], [0.4, top + 0.7], [0, top + 1.2]], 8, C); top += 1.1; }
-  else if (o.cima === 'cuspide') { const w = [0, 1, 2, 3].map((i) => (i + 0.5) / 4 * 2 * PI + PI / 4); for (const e of w) { const px = x + Math.cos(e + PI / 4) * r * 1.2, pz = z + Math.sin(e + PI / 4) * r * 1.2; void px; void pz; } top = Y1 + r * (o.kh || 3.2); tornio(S, x, z, [[r * 1.02, Y1], [r * 1.02, Y1 + 0.5], [r * 0.98, Y1 + 0.5], [0, top]], 8, lin(o.tetti[0]), lin(o.tetti[1])); }
+  else if (o.cima === 'cuspide') { top = Y1 + r * (o.kh || 3.2); tornio(S, x, z, [[r * 1.02, Y1], [r * 1.02, Y1 + 0.5], [r * 0.98, Y1 + 0.5], [0, top]], 8, lin(o.tetti[0]), lin(o.tetti[1])); }
   else { tornio(S, x, z, [[r * 0.72, Y1], [r * 0.72, Y1 + 2.4], [r * 0.86, Y1 + 2.4], [r * 0.86, Y1 + 2.8]], 8, C, sc(C, 0.92)); for (let i = 0; i < 8; i++) { const e = (i + 1) / 8 * 2 * PI, u = [Math.cos(e), Math.sin(e)], R = r * 0.72 * Math.cos(PI / 8) + 0.03, p = [x + u[0] * R, z + u[1] * R], v = [-u[1] * r * 0.15, u[0] * r * 0.15]; S.quad([p[0] - v[0], Y1 + 0.4, p[1] - v[1]], [p[0] + v[0], Y1 + 0.4, p[1] + v[1]], [p[0] + v[0], Y1 + 2, p[1] + v[1]], [p[0] - v[0], Y1 + 2, p[1] - v[1]], V); } top = Y1 + 2.8 + r * 0.9; const p = []; for (let i = 0; i <= 5; i++) { const u = i / 5 * PI / 2; p.push([Math.cos(u) * r * 0.8, Y1 + 2.8 + Math.sin(u) * r * 0.9]); } tornio(S, x, z, p, 12, lin(o.tetti[0]), lin(o.tetti[1])); }
   S.post(x, z, 0.05, top - 0.1, top + 1.9, F2); S.quad([x - 0.45, top + 1.2, z], [x + 0.45, top + 1.2, z], [x + 0.45, top + 1.32, z], [x - 0.45, top + 1.32, z], F2);
 } });
@@ -179,10 +182,10 @@ function concordia(b, S) {
   const F = asse(S, [-859.3, 1080.7], [-835.6, 1076.1], [-846, 1095]), g = sagrato(F, S, 13.5), H = (y) => y - g;
   facciata(S, F, { g, base: suolo(F, S) - 0.5, c0: 8.9, c1: 18.05, ha: [H(16.35) + 1.0, H(16.52) + 1.0], hc: H(b.y1) + 0.6, h1: 7.4, ht: cima(b) - b.y1 + 0.3, muro: 0xd8a795, les: 0xeadfca, zocc: 0xc4b49b, vasi: 1, lunetta: 0x8aa3b0, ph: 4.4, pw: 2.5 });
 }
-// risseu: disegno a ciottoli chiari e scuri steso sul terreno (griglia di m × n maglie, fn(s, t) = tinta)
+// risseu: disegno a ciottoli chiari e scuri steso sul terreno (griglia di m × n maglie, fn(s, t) = tinta; le maglie di confine si dividono in quattro spicchi, così i bordi non fanno la scaletta)
 function tappeto(S, P, W, H, m, n, fn, dy = 0.05, storto = null) {
   const V = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= m; i++) { let s = i / m, t = j / n; if (storto) [s, t] = storto(s, t, i / m, j / n); const p = P((s - 0.5) * W, (t - 0.5) * H); V.push([p[0], S.ground(p[0], p[1]) + dy, p[1]]); }
-  for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const c = fn((i + 0.5) / m, (j + 0.5) / n, i, j); if (!c) continue; const a = j * (m + 1) + i; S.quad(V[a], V[a + 1], V[a + m + 2], V[a + m + 1], c); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = j * (m + 1) + i, q = [V[a], V[a + 1], V[a + m + 2], V[a + m + 1]], c = [[0.5, 0.17], [0.83, 0.5], [0.5, 0.83], [0.17, 0.5]].map(([e, f]) => fn((i + e) / m, (j + f) / n, i, j)); if (c.every((k) => k === c[0])) S.quad(...q, c[0]); else { const o = [0, 1, 2].map((k) => (q[0][k] + q[1][k] + q[2][k] + q[3][k]) / 4); for (let k = 0; k < 4; k++) S.tri(q[k], q[(k + 1) % 4], o, c[k]); } }
 }
 function risseu(S, x, z, u, W, H) {   // rosone a stella con cornici concentriche, d'invenzione
   const n = [-u[1], u[0]], B = S.lin(0xd9d6cc), N = S.lin(0x45474a), G = S.lin(0x8d8a82), P = (s, t) => [x + u[0] * s + n[0] * t, z + u[1] * s + n[1] * t], R = Math.min(W, H) / 2 * 0.86, q = 32, Q = (r, i) => { const a = i / q * 2 * PI, p = P(Math.cos(a) * r, Math.sin(a) * r); return [p[0], S.ground(p[0], p[1]) + 0.05, p[1]]; };
@@ -206,7 +209,7 @@ function michele(b, S) {
 // ------------------------------------------------------------------ N.S. della Consolazione, Celle: facciata a fasce di due colori
 function consolazione(b, S) {
   let F = null; for (let q = 0; q < b.r.length / 2; q++) { const l = lato(S, b, q); if (l.L > 6 && l.n[0] < -0.7) { if (!F || l.L > F.L) F = l; } } if (!F) return;
-  const g = sagrato(F, S, F.L / 2), H = (y) => y - g, L = F.L; facciata(S, F, { g, base: suolo(F, S) - 0.5, c0: 0, c1: L, ha: [1, 1], hc: H(b.y1) + 0.6, h1: Math.max(4.9, H(b.y1) * 0.52), ht: cima(b) - b.y1 + 0.3, muro: 0xe8dcc4, fasce: 0xb9786a, les: 0xefe8d8, zocc: 0x9d978b, occhio: 1, ph: 3, pw: 1.9, lunetta: 0x7f9cb0 });
+  const g = sagrato(F, S, F.L / 2), H = (y) => y - g, L = F.L; facciata(S, F, { g, base: suolo(F, S) - 0.5, c0: 0, c1: L, ha: [1, 1], hc: H(b.y1) + 0.6, h1: Math.max(4.9, H(b.y1) * 0.52), ht: cima(b) - b.y1 + 0.3, muro: 0xe8dcc4, fasce: 0xc79a86, les: 0xefe8d8, zocc: 0x9d978b, occhio: 1, ph: 3, pw: 1.9, lunetta: 0x7f9cb0 });
 }
 
 // ------------------------------------------------------------------ Santuario della Misericordia: pietra rosata del Finale e marmo bianco, tre porte e tre nicchie
@@ -220,7 +223,7 @@ function fontanaSantuario(S, x, z) {   // vasca di marmo della piazza: ottagono 
 }
 const intonaco = (c, g, s, altro) => ({ stile: { c, g: g ?? c, ...(s ? { s } : null), ...altro } });
 // ospizi del Santuario: intonaco chiaro, marcapiani e cornice
-const ospizio = (c, altro = {}) => ({ stile: { c, g: sc3(c, 0.93), s: 0x5d6d5e, u: 0, ...altro }, fai(b, S) { const C = S.lin(0xe9e1cf); for (let q = 0; q < b.r.length / 2; q++) { const F = lato(S, b, q); if (F.L < 7) continue; F.corn(0, F.L, 0, 0.45, b.y1 - 0.6, b.y1, C); F.box(0, F.L, 0, 0.12, b.y0 + b.fh, b.y0 + b.fh + 0.25, C, { s: 1 }); F.box(0, 0.6, 0, 0.1, b.y0, b.y1 - 0.6, C); F.box(F.L - 0.6, F.L, 0, 0.1, b.y0, b.y1 - 0.6, C); } } });
+const ospizio = (c, altro = {}) => ({ stile: { c, g: sc3(c, 0.93), s: 0x5d6d5e, u: 0, ...altro }, fai(b, S) { const C = S.lin(0xe9e1cf); for (let q = 0; q < b.r.length / 2; q++) { const F = lato(S, b, q); if (F.L < 7) continue; F.corn(0, F.L, 0, 0.45, b.y1 - 0.6, b.y1, C); const via = suStrada(F, S), k = via && b.fh < 4.4 ? 2 : 1; F.box(0, F.L, 0, 0.12, b.y0 + b.fh * k, b.y0 + b.fh * k + 0.25, C, { s: 1 }); const y0 = via ? b.y0 + Math.max(4.6, b.fh) : b.y0; F.box(0, 0.6, 0, 0.1, y0, b.y1 - 0.6, C); F.box(F.L - 0.6, F.L, 0, 0.1, y0, b.y1 - 0.6, C); } } });
 const sc3 = (v, k) => (Math.min(255, ((v >> 16) & 255) * k) << 16) | (Math.min(255, ((v >> 8) & 255) * k) << 8) | Math.min(255, (v & 255) * k);
 
 // ------------------------------------------------------------------ Villa Gavotti: corpo alto, due bracci bassi a terrazza attorno al giardino, scalinate verso la peschiera
@@ -228,7 +231,7 @@ const GAV = 0xe7cf9f, GAVL = 0xf0e6cf;
 const GAVOTTI = {
   stile: { c: GAV, g: 0xdcc392, s: 0x4f6f57, u: 0, fh: 4.4, rc: 0xa89a83 },
   fai(b, S) {
-    const C = S.lin(GAVL), n = b.r.length / 2; for (let q = 0; q < n; q++) { const F = lato(S, b, q), L = F.L; if (L < 4) continue; F.corn(0, L, 0, 0.7, b.y1 - 0.95, b.y1, C); F.box(-0.06, L + 0.06, 0, 0.2, b.y0 + b.fh, b.y0 + b.fh + 0.35, C, { s: 1 }); for (const s of [0.45, L - 0.45]) { F.box(s - 0.45, s + 0.45, 0, 0.13, b.y0, b.y1 - 0.95, C); for (let y = b.y0 + 0.3; y < b.y0 + b.fh - 0.6; y += 0.8) F.box(s - 0.52, s + 0.52, 0, 0.18, y, y + 0.66, C); }
+    const C = S.lin(GAVL), n = b.r.length / 2; for (let q = 0; q < n; q++) { const F = lato(S, b, q), L = F.L; if (L < 4) continue; F.corn(0, L, 0, 0.7, b.y1 - 0.95, b.y1, C); F.box(-0.06, L + 0.06, 0, 0.2, b.y0 + b.fh, b.y0 + b.fh + 0.35, C, { s: 1 }); const via = suStrada(F, S); for (const s of [0.45, L - 0.45]) { F.box(s - 0.45, s + 0.45, 0, 0.13, via ? b.y0 + b.fh : b.y0, b.y1 - 0.95, C); if (!via) for (let y = b.y0 + 0.3; y < b.y0 + b.fh - 0.6; y += 0.8) F.box(s - 0.52, s + 0.52, 0, 0.18, y, y + 0.66, C); }
       if (L > 14) { const m = Math.max(1, Math.round(L / 3.3)); cornici(F, S, b.y0, b.fh, m, [[1, 'r'], [2, 'c']], C, 0.9); if (F.n[1] > 0.6) { const s = L / 2; F.pan(s - 1.6, s + 1.6, b.y0 - 0.3, b.y0 + b.fh - 0.1, 0.03, S.lin(0xdcc392)); F.arco(s, 2.3, b.y0 - 0.3, b.y0 + 3.6, 0.06, S.lin(0x4a3422), 0.34, C, 0.25, 8); F.box(s - 2.2, s + 2.2, 0, 1.1, b.y0 + b.fh, b.y0 + b.fh + 0.3, C, { s: 1 }); F.balau(s - 2.1, s + 2.1, 1.0, b.y0 + b.fh + 0.3, 0.95, C, 0.36); } } }
   },
 };
@@ -242,8 +245,8 @@ const GAVC = [-338, 84];   // centro del giardino
 const versoGav = (F) => { const p = F.P(F.L / 2, 0, 0); return (GAVC[0] - p[0]) * F.n[0] + (GAVC[1] - p[2]) * F.n[1] > 0 && F.L > 4; };
 function giardinoGav(S) {
   const u = [0.52, 0.854], n = [-0.854, 0.52];   // il bacino guarda verso ponente, fra le due scalinate
-  peschiera(S, -311.5, 87.5, u, n, { w: 7, d: 3.4, h: 2.6 });
-  for (const [x, z] of [[-369.5, 78.5], [-352.8, 88], [-338.2, 62]]) fontanella(S, x, z, 1.8);
+  peschiera(S, -314, 94.2, u, n, { w: 6, d: 4.6, h: 2.6 });
+  for (const [x, z] of [[-368.3, 78.5], [-351.3, 87.7], [-336.6, 62.3], [-354, 51.5]]) fontanella(S, x, z, 2.35);
   // scalinate curve: due rampe che scendono dalle terrazze dei bracci verso la vasca
   const C = S.lin(0xd8d0bf), C2 = S.lin(GAVL); for (const [x0, z0, x1, z1, y1] of [[-314.6, 71.2, -319.8, 79.2, 4.2], [-326.4, 113.6, -323.4, 103.6, 4.2]]) { const N = 9, dx = (x1 - x0), dz = z1 - z0, L = Math.hypot(dx, dz), U = [dx / L, dz / L], W = 1.7; if (pieno(S, x1, z1)) continue; let g = 1e9; for (const k of [0, 1]) g = Math.min(g, S.ground(x0 + dx * k, z0 + dz * k)); const F = asse(S, [x0 - U[1] * -W, z0 + U[0] * -W], [x1 - U[1] * -W, z1 + U[0] * -W], [x0 - U[1] * -W * 3, z0 + U[0] * -W * 3]); for (let i = 0; i < N; i++) F.box(L * i / N, L * (i + 1) / N, -W * 2, 0, g - 0.4, g + y1 * (1 - i / N), i % 2 ? C : sc(C, 0.95), { d: 1 }); for (const t of [-W * 2, 0]) F.estr([[0, g + y1], [L, g + 0.45], [L, g + 1.3], [0, g + y1 + 0.95]], t - 0.12, t + 0.12, C2, 1); ingombro(S, [F.P(0, 0.1, 0), F.P(L * 0.85, 0.1, 0), F.P(L * 0.85, -W * 2 - 0.1, 0), F.P(0, -W * 2 - 0.1, 0)].map((p) => [p[0], p[2]]), g - 1, g + y1 * 0.6); }
 }
@@ -266,7 +269,7 @@ const VETRO = {
 // ------------------------------------------------------------------ serbatoi di Legino: cilindri bianchi, tetto a cono ribassato, scala a chiocciola e ringhiera
 const altezzaSerb = (b) => { let a = 1e9, c = -1e9; for (let i = 0; i < b.r.length; i += 2) { a = Math.min(a, b.r[i]); c = Math.max(c, b.r[i]); } return c - a > 13 ? 11 : 8.4; };
 const SERB = { senza: 'tutto', stile: (b) => { b.y1 = Math.max(b.y1, b.y0 + altezzaSerb(b)); b.u = 7; }, fai(b, S) {
-  const { lin } = S, n = 24, C = lin(0xdedcd3), C2 = lin(0xcfcdc4), K = lin(0x8d9294), R = lin(0xa9754f); let x = 0, z = 0; const m = b.r.length / 2; for (let i = 0; i < m; i++) { x += b.r[i * 2] / m; z += b.r[i * 2 + 1] / m; }
+  const { lin } = S, n = 24, C = lin(0xdedcd3), C2 = lin(0xd8d6cd), K = lin(0x8d9294), R = lin(0xa9754f); let x = 0, z = 0; const m = b.r.length / 2; for (let i = 0; i < m; i++) { x += b.r[i * 2] / m; z += b.r[i * 2 + 1] / m; }
   let r = 0; for (let i = 0; i < m; i++) r += Math.hypot(b.r[i * 2] - x, b.r[i * 2 + 1] - z) / m; const g = Math.min(b.y0, S.ground(x, z)) - 0.4, Y = b.y1, H = Y - b.y0, V = (i, q, y) => { const a = i / n * 2 * PI; return [x + Math.cos(a) * q, y, z + Math.sin(a) * q]; };
   const fa = 5, ys = [g, ...Array.from({ length: fa }, (_, i) => b.y0 + H * (i + 1) / fa)]; for (let k = 0; k < fa; k++) for (let i = 0; i < n; i++) S.quad(V(i, r, ys[k]), V(i + 1, r, ys[k]), V(i + 1, r, ys[k + 1]), V(i, r, ys[k + 1]), k === 0 && (i * 5) % 7 < 2 ? sc(C2, 0.93) : k % 2 ? C2 : C);
   for (const [y, h] of [[b.y0 + 0.02, 0.22], [Y - 0.3, 0.3]]) for (let i = 0; i < n; i++) { S.quad(V(i, r + 0.12, y), V(i + 1, r + 0.12, y), V(i + 1, r + 0.12, y + h), V(i, r + 0.12, y + h), K); S.quad(V(i, r, y + h), V(i + 1, r, y + h), V(i + 1, r + 0.12, y + h), V(i, r + 0.12, y + h), K); }
@@ -281,25 +284,25 @@ const SERB = { senza: 'tutto', stile: (b) => { b.y1 = Math.max(b.y1, b.y0 + alte
 const LUNGO = [[-1040.7, 1369], [-1016.2, 1325.9], [-1005.9, 1311.8], [-989.3, 1290.3], [-974.6, 1274.2], [-964.5, 1264.5], [-946.7, 1248.3], [-922.2, 1229.2], [-913.3, 1223.4], [-905.1, 1218.3], [-883.7, 1206.3], [-865.7, 1197.4], [-809.7, 1174.5], [-794.3, 1165.9], [-733.3, 1132.9], [-699.1, 1111.6], [-657.2, 1088.5], [-633.3, 1075.2], [-624.2, 1070.6], [-616.4, 1067.7], [-609.5, 1065.9], [-578, 1057.9], [-539.6, 1047], [-514.5, 1037.2], [-445.7, 1010.8], [-414.7, 998.9]];
 const TINTE = [[0xe8e2d2, 0x24506e, 0xc8452f, 0xe0a92e, 0x2b2d30], [0xe9e4d8, 0x2f7d74, 0xd9763a, 0x33373b, 0x9fc0c4], [0xddd6c6, 0x8f2f2b, 0x2d3f66, 0xd8b45a, 0x6f8f5a], [0xece8de, 0x33373b, 0x4f8fb3, 0xc9563c, 0xd9cfa8], [0xe3dccb, 0x5a3f6b, 0xd99a2f, 0x3c7f8c, 0x2b2d30]];
 function disegno(S, x, z, u, k) {
-  const n = [-u[1], u[0]], T = TINTE[k % TINTE.length].map(S.lin), W = 7.6, H = 3.5, P = (s, t) => [x + u[0] * s + n[0] * t, z + u[1] * s + n[1] * t], f = k * 1.7, m = 24, h = 10, bordo = (i, j) => i === 0 || j === 0 || i === m - 1 || j === h - 1;
+  const n = [-u[1], u[0]], T = TINTE[k % TINTE.length].map(S.lin), W = 7.6, H = 3.5, P = (s, t) => [x + u[0] * s + n[0] * t, z + u[1] * s + n[1] * t], f = k * 1.7, m = 32, h = 14, bordo = (i, j) => i === 0 || j === 0 || i === m - 1 || j === h - 1;
   const onda = (a, b) => (s, t, i, j) => [s + (i > 0 && i < 1 ? Math.sin(t * a + f) * 0.022 + Math.sin(s * 9 + t * 5 + f) * 0.012 : 0), t + (j > 0 && j < 1 ? Math.sin(s * b + f * 2) * 0.05 : 0)];
   const tipi = [
     (s, t) => { const e = Math.floor((t + 0.22 * Math.sin(s * 7 + f)) * 5 + 20) % 5; return T[e]; },                                                                       // onde
     (s, t) => { const a = Math.hypot((s - 0.3) * 2.2, t - 0.5), b = Math.hypot((s - 0.74) * 2.2, t - 0.45); return a < b ? T[Math.floor(a * 9) % 4] : T[(Math.floor(b * 9) + 2) % 5]; },        // due soli
-    (s, t, i, j) => T[[0, 1, 0, 2, 0, 3, 4][(Math.floor(i / 3) * 5 + Math.floor(j / 3) * 3 + k) % 7]],                                                                      // campi a scacchi storti
+    (s, t, i, j) => T[[0, 1, 0, 2, 0, 3, 4][(Math.floor(i / 4) * 5 + Math.floor(j / 4) * 3 + k) % 7]],                                                                      // campi a scacchi storti
     (s, t) => { const a = Math.atan2(t - 1.15, (s - 0.5) * 2.2); return T[[0, 1, 0, 3, 0, 2][Math.floor((a + 7) * 6) % 6]]; },                                              // ventaglio
     (s, t) => { const v = Math.sin(s * 8 + f) + Math.sin(t * 7 - f) + Math.sin((s + t) * 6); return v > 1.1 ? T[2] : v > 0.35 ? T[3] : v > -0.6 ? T[0] : v > -1.3 ? T[1] : T[4]; },   // macchie
     (s, t) => { const v = (s * 2.2 + t * (k % 2 ? 1 : -1) + 3) * 4; return T[[0, 0, 2, 0, 4, 1, 0, 3][Math.floor(v) % 8]]; },                                              // diagonali
   ];
   const fn = tipi[k % tipi.length]; tappeto(S, P, W, H, m, h, (s, t, i, j) => (bordo(i, j) ? T[4] : fn(s, t, i, j)), 0.05, onda(5, 8));
 }
-const DISEGNI = (() => { const o = []; let d = 18, k = 0; for (let i = 0; i + 1 < LUNGO.length; i++) { const a = LUNGO[i], b = LUNGO[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (d < L) { const f = d / L, q = k++; o.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, fai: (S, x, z) => disegno(S, x, z, [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q) }); d += 40; } d -= L; } return o; })();
+const DISEGNI = (() => { const o = []; let d = 18, k = 0; for (let i = 0; i + 1 < LUNGO.length; i++) { const a = LUNGO[i], b = LUNGO[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (d < L) { const f = d / L, q = k++; o.push({ x: a[0] + (b[0] - a[0]) * f, z: a[1] + (b[1] - a[1]) * f, fai: (S, x, z) => disegno(S, x, z, [(b[0] - a[0]) / L, (b[1] - a[1]) / L], q), vuoti: [-2.4, 0, 2.4].map((e) => [a[0] + (b[0] - a[0]) * (d + e) / L, a[1] + (b[1] - a[1]) * (d + e) / L, 2.1]) }); d += 40; } d -= L; } return o; })();
 
 // ------------------------------------------------------------------ stabilimenti: file di cabine con le porte colorate lungo il bordo alto della spiaggia
 // voce: [xa, za, xb, zb, tinta della porta, tinta delle pareti]: la fila va da a verso b, le porte guardano il mare (a destra di a→b se lato = 1)
 function cabine(S, a, b, porta, muro, lato) {
   const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), u = [dx / L, dz / L], n = [-u[1] * lato, u[0] * lato], N = Math.floor(L / 1.35), M = S.lin(muro), M2 = sc(M, 0.88), D = S.lin(porta), D2 = sc(D, 0.8), R = S.lin(0xf0eee6);
-  let g = 1e9; for (let i = 0; i <= 4; i++) g = Math.min(g, S.ground(a[0] + dx * i / 4, a[1] + dz * i / 4)); void g;
+  
   const F = asse(S, a, b, [a[0] + n[0], a[1] + n[1]]); let s0 = null; const chiudi = (s1) => { if (s0 === null) return; const y = quota(s0, s1); F.box(s0, s1, -1.5, 0, y - 1.2, y + 0.14, S.lin(0xa58c66)); F.box(s0 - 0.12, s1 + 0.12, -1.65, 0.3, y + 2.42, y + 2.56, R, { d: 1, s: 1 }); F.box(s0, s1, -1.5, -0.02, y + 0.14, y + 2.42, M2, { d: 1 }); ingombro(S, [F.P(s0, 0, 0), F.P(s1, 0, 0), F.P(s1, -1.5, 0), F.P(s0, -1.5, 0)].map((p) => [p[0], p[2]]), y - 1.5, y + 2.5); for (let s = s0, i = 0; s < s1 - 0.5; s += 1.35, i++) { F.pan(s + 0.02, s + 1.33, y + 0.14, y + 2.42, 0.0, M); F.pan(s + 0.28, s + 1.07, y + 0.18, y + 2.08, 0.03, i % 2 ? D : D2); F.pan(s + 0.4, s + 0.95, y + 1.55, y + 1.9, 0.045, M); } s0 = null; };
   const quota = (p, q) => { let y = -1e9; for (let i = 0; i <= 4; i++) { const e = F.P(p + (q - p) * i / 4, 0, 0); y = Math.max(y, S.ground(e[0], e[2])); } return y; };
   for (let i = 0; i < N; i++) { const s = i * 1.35, libero = [[0, 0.4], [1.35, 0.4], [0, -1.9], [1.35, -1.9]].every(([e, t]) => { const p = F.P(s + e, t, 0); return !pieno(S, p[0], p[2]); }); if (!libero) chiudi(s); else if (s0 === null) s0 = s; if (s0 !== null && s + 1.35 - s0 > 13.4) chiudi(s + 1.35); } chiudi(N * 1.35);
@@ -312,14 +315,14 @@ const BIANCO = 0xece7da, CABINE = [   // tinte delle file viste dall'alto: celes
   [-206, 932, -195, 932.4, 0xc55f4a, BIANCO, 1], [-181, 929, -169, 929, 0x3f8f7f, BIANCO, 1], [-108, 925, -80, 922, 0x2f6fb0, BIANCO, 1],
 ];
 
-// monumenti e oggetti senza palazzo di questa zona
+// monumenti e oggetti senza palazzo di questa zona; vuoti = cerchi [x, z, r] da tenere liberi da alberi, arredi e ombrelloni
 export const PAESI_PUNTI = [
-  { x: -862, z: 648, fai: (S) => giardinoFar(S) },
-  { x: -848, z: 1088, fai: (S) => risseu(S, -847.4, 1085.2, [0.982, -0.19], 12, 7.6) },
-  { x: -6282, z: -820.6, fai: fontanaSantuario },
-  { x: -338, z: 84, fai: (S) => giardinoGav(S) },
+  { x: -862, z: 648, fai: (S) => giardinoFar(S), vuoti: [[-855, 644.6, 3], ...[-1, 1].flatMap((e) => [-4.5, 0, 4.5].map((s) => [...farP(e * 36.2 + s, 14.6), 4])), [-875, 699.2, 3.8], [-802.5, 670.8, 3.8]] },
+  { x: -848, z: 1088, fai: (S) => risseu(S, -847.4, 1085.2, [0.982, -0.19], 12, 7.6), vuoti: [[-851, 1086, 4], [-847.4, 1085.2, 4.5], [-844, 1084.5, 4]] },
+  { x: -6282, z: -820.6, fai: fontanaSantuario, vuoti: [[-6282, -820.6, 4.6]] },
+  { x: -338, z: 84, fai: (S) => giardinoGav(S), vuoti: [[-314, 94.2, 7.5], [-368.3, 78.5, 2.8], [-351.3, 87.7, 2.8], [-336.6, 62.3, 2.8], [-354, 51.5, 2.8], [-317.2, 75.2, 4.5], [-324.9, 108.6, 4.5]] },
   ...DISEGNI,
-  ...CABINE.map(([xa, za, xb, zb, p, m, l]) => ({ x: (xa + xb) / 2, z: (za + zb) / 2, fai: (S) => cabine(S, [xa, za], [xb, zb], p, m, l) })),
+  ...CABINE.map(([xa, za, xb, zb, p, m, l]) => ({ x: (xa + xb) / 2, z: (za + zb) / 2, fai: (S) => cabine(S, [xa, za], [xb, zb], p, m, l), vuoti: Array.from({ length: Math.ceil(Math.hypot(xb - xa, zb - za) / 2) + 1 }, (_, i, n = Math.ceil(Math.hypot(xb - xa, zb - za) / 2)) => [xa + (xb - xa) * i / n, za + (zb - za) * i / n, 2]) })),
 ];
 
 const SERBATOI = ['157424984', '157424991', '157424993', '157424997', '157424978', '157424980', '157424981', '157424988', '157425000', '157425002', '157425004', '157425010', '157425011', '157425014', '157425020', '157425021', '157425022', '157425026', '157425027', '419930768', '478639034', '157425017'];
@@ -340,3 +343,11 @@ export const PAESI = {
   '229074_16648': VETRO,
   ...Object.fromEntries(SERBATOI.map((i) => ['osm' + i, SERB])),
 };
+
+// modello lontano: colori giusti anche da un paese all'altro (vedi lontani in js/luoghi.js)
+const LONTANO = (c, rc, ...P) => P.map((p) => ({ p, c, rc }));
+export const PAESI_LONTANI = [
+  ...LONTANO(ROSSO, 0x9d8f7a, [-861, 626], [-900, 637], [-819, 597]), ...LONTANO(GAV, 0xa89a83, [-343, 22]), ...LONTANO(0xb9c9c9, 0x9b9d98, [-685, 851]),
+  ...LONTANO(0xd8a795, CONC.tetto, [-850, 1058]), ...LONTANO(0xe6d6ae, 0xa39a88, [-318, -283]), ...LONTANO(0xe9dfc6, 0xa09a8d, [2456.5, -999]), ...LONTANO(0xd9b7a0, 0x9a9488, [-6304, -872]),
+  ...LONTANO(0xdedcd3, 0xe6e4db, [-4401, 4370], [-4401, 4382], [-4400, 4393], [-4401, 4356], [-4332, 4337], [-4281, 4287], [-4359, 4354], [-4370, 4263], [-4340, 4243], [-4260, 4294], [-4388, 4353], [-4309, 4233], [-4399, 4341], [-4383, 4364], [-4377, 4374], [-4246, 4262], [-4388, 4375], [-4307, 4321], [-4221, 4269], [-4277, 4224], [-4279, 4309], [-4199, 4255]),
+];
