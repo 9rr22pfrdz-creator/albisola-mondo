@@ -2246,6 +2246,7 @@ function updateCmd(dt) {
 
 // ---------------- camera
 const tmpV = new THREE.Vector3();
+const _cl = { x: 0, y: 0, z: 0 };
 function camBlocked(ax, az, bx, bz, by = car.y) {   // accorcia la camera se un palazzo è in mezzo
   let tmin = 1; const near = world.nearColliders((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 2);
   for (const c of near) {
@@ -2335,6 +2336,7 @@ function updateCamera(dt) {
       if (fc !== 2) { const k = camBlocked(lx, lz, tx, tz, hero.y); if (k < 1) { const kk = Math.max(0.12, k - 0.1); tx = lx + (tx - lx) * kk; tz = lz + (tz - lz) * kk; ty = ly + 0.15 + (ty - ly - 0.15) * Math.max(kk, 0.45); } }
       // la camera non finisce dentro un'auto ferma: le passa sopra il tetto
       if (fc !== 2) for (const b of hero.boxes) { if (Math.abs(b.y - hero.y) > 2.5) continue; const s = Math.sin(b.yaw), c = Math.cos(b.yaw), ex = tx - b.x, ez = tz - b.z; if (Math.abs(ex * s + ez * c) < b.L / 2 + 0.45 && Math.abs(ex * c - ez * s) < b.W / 2 + 0.45) ty = Math.max(ty, b.y + 2.0); }
+      if (fc !== 2) { _cl.x = tx; _cl.y = ty; _cl.z = tz; VOL.camLibera(lx, ly, lz, _cl); tx = _cl.x; ty = _cl.y; tz = _cl.z; }   // né dentro l'ala o la fusoliera di un velivolo (gt59)
       rate = 12;
     }
   } else {
