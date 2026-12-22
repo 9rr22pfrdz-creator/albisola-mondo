@@ -25,7 +25,7 @@ export class Velivoli {
     this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
     w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z); w.altoLontano = (x, z, r) => this.q.cimaLontana(x, z, r);
     w.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = w.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; };
-    this.campi = (C.piste && C.piste.campi) || FINTI.campi; this.posti = []; this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
+    this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
     for (const c of this.campi) for (const p of [...(c.posti || []), ...(c.eliporti || [])]) { const k = p.k && AIR_VEH[p.k]; if (k === undefined || VEH[k] === undefined) continue; this.posti.push({ x: p.x, z: p.z, y: p.y, yaw: p.yaw || 0, veh: VEH[k], c, M: null, o: null, lo: null, taken: false }); }
     // stessa macchina in più posti: tinte diverse, sempre le stesse
     const TINTE = [null, 0x2c7a4b, 0xd9822b, 0x7a3b8c], n = {}; for (const p of this.posti) { const v = VEHICLES[p.veh], i = (n[p.veh] = (n[p.veh] ?? -1) + 1); p.col = (i && TINTE[i % 4]) || v.col0; }
@@ -107,6 +107,7 @@ export class Velivoli {
     // in volo: quota, durata, consigli
     if (here && car.fly) {
       const A = car.A, d = Math.hypot(...A.V) * dt; this.voloT += dt; if (A.flying > 1) { G.st.flyKm = (G.st.flyKm || 0) + d / 1000; G.st.flyT = (G.st.flyT || 0) + dt; G.st.flyH = Math.max(G.st.flyH || 0, car.y); G.st.flyV = Math.max(G.st.flyV || 0, car.kmh); }
+      if (A.ik > 0.6) { if (!this.inAsse) { this.inAsse = true; S.flash('In asse con la pista'); } } else if (!A.inv) this.inAsse = false;
       if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > PARA.minH) S.help.tip('paraV', S.isTouch ? 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: tocca due volte LANCIO.' : 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: premi F due volte.', 9, { ok: () => this.vola() && car.fly });
     } else if (!car.fly) this.voloT = 0;
     // affonda: dopo un attimo si è fuori a nuotare, e il velivolo sparisce sul fondo
@@ -121,10 +122,11 @@ export class Velivoli {
   spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
   dritte(v, A) {   // consigli la prima volta, uno per volta
     const { help, isTouch } = this.C, q = { ok: () => this.vola() && this.C.car.fly };
+    const asse = this.C.OPT.volo === 'libero' ? '' : ' Se tieni ferma la levetta, davanti alla pista si mette in asse da sé.';
     if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8, { ...q, first: true });
     if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, FRENO apre il paracadute freno.', 10, q);
     else if (v.heli) help.tip('volo2', isTouch ? 'Lascia SU e GIÙ e l\'elicottero resta alla sua quota. Avanti con la levetta corre, di lato gira; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, A e D girano, Q ed E spostano di lato; si posa quasi ovunque, anche sui tetti piani.', 10, q);
-    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, FRENO.' : 'Per atterrare: Spazio fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, Spazio frena.', 10, q);
+    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, FRENO.' + asse : 'Per atterrare: Spazio fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, Spazio frena.' + asse, 10, q);
   }
   benvenuto(veh) {   // appena saliti
     const v = VEHICLES[veh], { help, isTouch, car } = this.C; azzeraVolo(); this.q.lontani(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo

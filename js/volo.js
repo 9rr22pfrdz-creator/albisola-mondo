@@ -14,7 +14,7 @@
 // thr 0..1 (GAS premuto), brk 0..1 (FRENO premuto). La manetta resta dove la si lascia: GAS la alza, FRENO la abbassa (A.lev 0..1), così
 // il pollice destro riposa e resta libero per guardarsi attorno. A manetta a zero il FRENO frena le ruote, e in volo apre gli aerofreni.
 // Sull'elicottero invece GAS sale e FRENO scende finché li si tiene; lasciati tutti e due, tiene la quota.
-import { scampo, scampoEli } from './scampo.js?v=gt58';
+import { scampo, scampoEli, invito } from './scampo.js?v=gt58';
 const G = 9.81, clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- le macchine. Velocità in m/s, accelerazioni in m/s², angoli in radianti.
@@ -134,7 +134,7 @@ function wingStep(car, A, P, dt, thr, brk, pw, inp) {
   if (A.edge && P.jet) A.lev = Math.min(A.lev, 0.8);
   A.eng += (A.lev - A.eng) * Math.min(1, dt / P.eng);
   A.ab += ((P.dry && A.lev > 0.93 && A.eng > 0.8 && pw > 0.5 ? 1 : 0) - A.ab) * Math.min(1, dt * 3);
-  A.air += ((brk > 0.2 && A.lev < 0.05 ? brk : 0) - A.air) * Math.min(1, dt * 4);
+  A.air += (Math.max(brk > 0.2 && A.lev < 0.05 ? brk : 0, car.fly && A.ik ? A.ik * clamp((Math.hypot(...A.V) / A.vr - 1.06) * 5, 0, 1) : 0) - A.air) * Math.min(1, dt * 4);
   if (car.fly) return flyStep(car, A, P, dt, thr, brk, pw);
   if (P.float && (car.w.groundAt(car.x, car.z) <= ACQUA || car.sink)) return seaStep(car, A, P, dt, thr, brk, pw, inp);
   if (car.sink) return;
@@ -151,12 +151,14 @@ function seaStep(car, A, P, dt, thr, brk, pw, inp) {
 }
 function lift(car, A, P, roll) {
   const p = P.as * 0.8 * Math.min(1, (P.vs / Math.max(1, car.u)) ** 2 * 1.35); setPose(A, car.yaw, car.pitch + Math.max(0, p - A.nose * 0), roll);
-  A.V = [Math.sin(car.yaw) * car.u, Math.max(0.6, car.u * Math.sin(car.pitch - A.nose)), Math.cos(car.yaw) * car.u]; A.W = [0, 0, 0]; car.y += 0.05; car.fly = car.air = true; A.flying = 0; A.sale = 1; A.chute = 0; A.n = 1; car.events.push({ t: 'takeoff' }); pose(car, A);
+  A.V = [Math.sin(car.yaw) * car.u, Math.max(0.6, car.u * Math.sin(car.pitch - A.nose)), Math.cos(car.yaw) * car.u]; A.W = [0, 0, 0]; car.y += 0.05; car.fly = car.air = true; A.flying = 0; A.sale = 1; A.ik = 0; A.chute = 0; A.n = 1; car.events.push({ t: 'takeoff' }); pose(car, A);
 }
 
 // ---- rullaggio, corsa di decollo, frenata
 function groundStep(car, A, P, dt, thr, brk, pw, inp) {
-  const w = car.w, st = A.solo ? 0 : clamp((inp.roll || 0) * 1 + (inp.yaw || 0), -1, 1); let u = car.u;
+  const w = car.w; let u = car.u, st = A.solo ? 0 : clamp((inp.roll || 0) * 1 + (inp.yaw || 0), -1, 1);
+  // modo facile, in corsa su una pista a levetta ferma: tiene la mezzeria; atterrati a manetta chiusa frena piano da sé
+  if (!A.free && !A.solo && u > 9 && Math.abs(st) < 0.12) { const q = invito(car, A, P, u, true); if (q) { st = q.x; if (A.flying > 3 && !thr && A.lev < 0.5) { A.lev = Math.max(0, A.lev - 1.5 * dt); brk = 1; } } }
   A.gear = A.gearT = 1; A.wet = false;
   // sul molle (campi, spiaggia) si rotola peggio; i più pesanti ci si rovinano
   const soft = w.sodo ? w.sodo(car.x, car.z) : 0; A.rgh += (soft - A.rgh) * Math.min(1, dt * 5);
@@ -214,7 +216,7 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
   if (A.solo) { x = A.solo.x; y = A.solo.y; }
   let free = A.free && !A.solo && !edge;
   if (free) {
-    pc = x * P.pr * clamp(v / P.vs / 1.3, 0.25, 1);
+    A.ik = 0; pc = x * P.pr * clamp(v / P.vs / 1.3, 0.25, 1);
     const n0 = clamp(U[1] * Math.sqrt(Math.max(0, 1 - Vh[1] * Vh[1])) + (Vh[1] * dot(Vh, U)), -1, 1);   // il carico che tiene dritta la traiettoria, com'è messo adesso
     nc = y >= 0 ? n0 + y * (P.nm - n0) : n0 + y * (P.nm * 0.45 + n0);
   } else {
@@ -223,6 +225,9 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     const nav = Math.min(P.nm, 0.86 * q2), fm = Math.min(P.fi, Math.acos(clamp(1 / Math.max(1.02, nav), 0, 1)));
     // davanti a colline, case, alberi e cavi: js/scampo.js dice se bisogna salire o girare (dieci volte al secondo)
     if (!A.solo && A.flying > 0.8) { if (!(A.t - (A.scT ?? -9) < 0.1)) { A.scT = A.t; A.sc = scampo(car, A, P, v, bank, x, y, fm, P.acc * pw * Math.max(0, 1 - P.tk * v / P.vmax) - drag(P, v) - P.ki * G, floor, edge); } } else A.sc = null;
+    // tolta manetta davanti a una pista, a levetta ferma: ci si mette da soli in asse e sul sentiero (js/scampo.js)
+    if (!A.solo && !edge && A.lev < 0.5 && h < 600 && A.flying > 6) { if (!(A.t - (A.inT ?? -9) < 0.1)) { A.inT = A.t; A.inv = invito(car, A, P, v, false); } } else A.inv = null;
+    const iv = A.inv, ik = iv ? sst(0.5, 0.15, Math.max(Math.abs(x), Math.abs(y))) : 0; if (ik) x = mix(x, iv.x, ik);
     const sc = A.sc; if (sc && sc.gira) x = sc.x; if (sc && sc.gas && pw > 0.5) A.lev = Math.max(A.lev, Math.min(1, A.lev + 1.3 * dt));
     let bT = x * fm; if (sc) bT = clamp(bT, -mix(1.4, 0.8, sc.k), mix(1.4, 0.8, sc.k)); if (h < 14) bT *= clamp(h / 14, 0.12, 1);   // rasoterra niente ali giù
     const db = near2(bT - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
@@ -234,7 +239,9 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     if (v < P.vs * 1.18 && h > 1) gT = Math.min(gT, -clamp((1.18 - v / P.vs) * 1.6, 0, 0.3));
     if (car.y > P.cei - 150) gT = Math.min(gT, clamp((P.cei - car.y) / 150, -0.2, 1) * P.gu);
     // manetta chiusa, vicino a terra e levetta ferma: si posa da sé, invece di galleggiare in piano finché finisce la pista
-    if (A.lev < 0.12 && h < 30 && !A.solo) gT -= sst(30, 12, h) * Math.max(0, 1 - Math.abs(y) * 1.6) * Math.asin(clamp((Math.min((h * P.fl * 0.45 + 0.7) * lesto, v * 0.07) - pend * v) / v, 0, 0.9));
+    if ((A.lev < 0.12 || (ik > 0.5 && h < 14)) && h < 30 && !A.solo) gT -= sst(30, 12, h) * Math.max(0, 1 - Math.abs(y) * 1.6) * Math.asin(clamp((Math.min((h * P.fl * 0.45 + 0.7) * lesto, v * 0.07) - pend * v) / v, 0, 0.9));
+    if (ik && h > 9) gT = mix(gT, -iv.g, ik);
+    A.ik = ik; if (ik) { A.vr = P.vs * (1.3 + clamp(-iv.s / 3000, 0, 0.5)); if (h < 14 || v > A.vr) A.lev = Math.max(0, A.lev - 0.6 * ik * dt); }   // e alla velocità giusta: manetta e aerofreni
     // richiamata vicino a terra. Con la manetta sopra la metà non si sta atterrando: si resta a pelo, a quattro metri, senza toccare
     // (rispetto al terreno: su una pista che scende si scende con lei, invece di galleggiarci sopra fino in fondo)
     let vm = pend * v - (h * P.fl + 0.75 * lesto); if (A.lev > 0.5 && !A.solo && A.flying > 2) vm = (4 - h) * P.fl;
@@ -252,7 +259,7 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
   let n = clamp(q2 * cl, -P.nm * 0.6, P.nm * 1.08);
   const ge = h < P.span * 0.6 ? 1 + 0.12 * (1 - h / (P.span * 0.6)) : 1;   // effetto suolo
   const ld = [U[0] - Vh[0] * uu, U[1] - Vh[1] * uu, U[2] - Vh[2] * uu]; norm(ld); const nl = n * ge * G;
-  const T = push(P, A, v, pw) + (A.sc && A.sc.gas && pw > 0.5 ? A.sc.k * 4 * sst(2.2, 1.5, v / P.vs) : 0), side = -G * 2.2 * q2 * clamp(be, -0.5, 0.5) / (1 + q2 * 0.12);
+  const T = push(P, A, v, pw) + (A.sc && A.sc.gas && pw > 0.5 ? A.sc.k * 4 * sst(2.2, 1.5, v / P.vs) : 0) + (A.ik && A.lev < 0.5 && pw > 0.5 && h > 6 ? A.ik * 4 * sst(1.04, 0.94, v / A.vr) : 0), side = -G * 2.2 * q2 * clamp(be, -0.5, 0.5) / (1 + q2 * 0.12);
   const gearD = P.gear ? A.gear * 0.35 * q2 * 0.35 : 0, D = drag(P, v) + P.ki * G * Math.abs(n) ** 1.6 / Math.max(0.3, q2) ** 0.8 + stall * G * 0.45 * Math.min(2, q2) + A.air * Math.min(4.5, 0.55 * q2) + gearD + Math.abs(be) * G * 0.4 * Math.min(4, q2);
   const thin = car.y > P.cei ? (car.y - P.cei) * 0.012 : 0;
   const a = [0, 0, 0]; for (let i = 0; i < 3; i++) a[i] = ld[i] * nl + F[i] * T - Vh[i] * D + R[i] * side; a[1] -= G + Math.max(0, V[1]) * Math.min(1.5, thin);

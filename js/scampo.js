@@ -55,6 +55,21 @@ export function scampo(car, A, P, v, bank, x, y, fm, avanza, floor, edge) {
   const k = best.mar < 0 ? 1 : sst(giu ? 0.9 : 2.2, giu ? 0.25 : 0.7, best.mar); if (k < 0.02 && bx === null) return null;
   return { x: bx, su: Math.min(best.su * 1.12 + 0.02, Math.atan(C.gm)), k, gira: bx !== null, gas: !pos && best.mar < 1.2 };
 }
+// L'invito della pista: chi ha tolto manetta e si presenta più o meno davanti a una pista viene messo sull'asse e sul sentiero di discesa,
+// finché tiene ferma la levetta. Vale per tutte le piste (w.piste: ax, az, bx, bz, w) e per tutti e due i versi. Toccata terra tiene la
+// mezzeria. Rende { x: levetta che ci vorrebbe, g: angolo di discesa, s: metri dalla testata (negativi prima), k: 0..1 } o null
+export function invito(car, A, P, v, terra) {
+  if (P.float) return null; let best = null; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+  for (const p of car.w.piste || []) for (const vs of [1, -1]) {
+    const ax = vs > 0 ? p.ax : p.bx, az = vs > 0 ? p.az : p.bz, dx = (p.bx - p.ax) * vs, dz = (p.bz - p.az) * vs, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; if (fx * ux + fz * uz < 0.75) continue;
+    const s = (car.x - ax) * ux + (car.z - az) * uz, off = (car.x - ax) * uz - (car.z - az) * ux, lar = p.w / 2; if (terra ? s < -20 || s > l || Math.abs(off) > lar : s < -1500 - P.vs * 45 || s > l * 0.4 || Math.abs(off) > lar + Math.max(0, -s) * 0.4) continue;
+    if (best && Math.abs(best.s) < Math.abs(s)) continue; let e = Math.atan2(ux, uz) + (terra ? clamp(-off * 0.03, -0.15, 0.15) - car.yaw : clamp(-off / (v * 4), -0.6, 0.6) - Math.atan2(A.V[0], A.V[2])); e = Math.atan2(Math.sin(e), Math.cos(e));
+    if (terra) { best = { x: clamp(-e * 3, -0.6, 0.6), s, k: 1 }; continue; }
+    const d = Math.max(20, l * 0.09 - s), y0 = Math.max(0, car.w.groundAt(ax + ux * 40, az + uz * 40)), g = Math.atan2(car.y - y0 - 1, d); if (g > 0.3 || car.y - y0 > 320 + d * 0.1) continue;   // troppo alto: ci passa sopra
+    best = { x: clamp(-e * 3, -0.9, 0.9), g: clamp(g, 0.015, 0.24), s, k: 1 };
+  }
+  return best;
+}
 // l'elicottero: quanto in fretta può andare avanti perché, salendo, passi sopra a quello che ha davanti (sapendo quanto frena), e la quota
 // che gli serve. Si guarda lontano quanto basta a fermarsi, lungo la curva che sta facendo; a salire si comincia per tempo, non prima
 export function scampoEli(car, A, P, vx, vz, vh) {
