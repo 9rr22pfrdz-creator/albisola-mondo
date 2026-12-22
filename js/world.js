@@ -96,6 +96,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       vec3 sp = texture2D(tSplat, vSuv).rgb;
       vec2 w = vWp.xz;
       vec3 base = vColor * (0.82 + 0.36 * texture2D(tGround, w * 0.11).r) * (0.9 + 0.2 * texture2D(tGround, w * 0.013).g);
+      base *= 1.0 - 0.34 * smoothstep(0.42, 0.1, vWp.y) * smoothstep(-1.6, -0.2, vWp.y);   // bagnasciuga: sabbia bagnata a pelo d'acqua (gt59)
       // asfalto e pavimentazione: distanza con segno dal bordo (0.5 = bordo, 1.2 m per parte). La soglia larga un
       // pixel dello schermo dà un bordo netto da vicino e pulito da lontano.
       float fa = clamp(fwidth(sp.r) * 0.75, 0.006, 0.5), fp = clamp(fwidth(sp.g) * 0.75, 0.006, 0.5);
@@ -742,6 +743,7 @@ export class World {
       pos[q * 3] = d.ox + ii * GS; pos[q * 3 + 1] = y; pos[q * 3 + 2] = d.oz + jj * GS;
       let c = LC_COL[d.lc.charCodeAt(q) - 48];
       let r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+      if (y < 0.45 && d.lc[q] !== '4') { const f = Math.min(1, (0.45 - y) / 0.45) * 0.85; r += (0.66 - r) * f; g += (0.62 - g) * f; b += (0.53 - b) * f; }   // a pelo d'acqua e sotto: ghiaia e sassi, mai prato (gt59)
       if (y < 0) { const f = Math.min(1, -y / 7); r = r * (1 - f) + 0.08 * f; g = g * (1 - f) + 0.25 * f; b = b * (1 - f) + 0.32 * f; }
       col[q * 3] = srgb2lin(r); col[q * 3 + 1] = srgb2lin(g); col[q * 3 + 2] = srgb2lin(b);
       suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;

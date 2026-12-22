@@ -31,13 +31,14 @@ function torque(rpm, lo = DRIVE.gt50.lo) {   // Nm, 4 cilindri turbo "sportivo"
   return 0;
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// il mare che si muove (gt50): le stesse onde dei riflessi del mare (main.js), alte un quarto (il mare disegnato è piatto).
-// [quota, pendenza verso x, pendenza verso z]
-const WD = [[0.8, 0.6], [-0.5, 0.86], [0.2, -0.98], [-0.9, -0.3]], WF = [0.21, 0.37, 0.83, 1.7];
+// il mare che si muove (gt59): le onde lente che si vedono (js/mare.js usa questa stessa tabella nel vertex). D direzione, F 2π/lunghezza,
+// A altezza (m), W velocità di fase (acqua profonda: √(9,81·F)); calm(x, z) quanto valgono lì (riva, porto: la mette js/mare.js).
+// seaWave → [quota, pendenza verso x, pendenza verso z]
+export const SEAW = { D: [[0.64, 0.768], [0.2, 0.98], [0.93, 0.368], [0.31, -0.951]], F: [0.17, 0.29, 0.53, 0.98], A: [0.15, 0.1, 0.05, 0.022], W: [1.291, 1.687, 2.28, 3.1], calm: null };
 export function seaWave(x, z, t) {
-  let h = 0, sx = 0, sz = 0;
-  for (let i = 0; i < 4; i++) { const f = WF[i], a = 0.06 / f, ph = (x * WD[i][0] + z * WD[i][1]) * f + t * (1.2 + f); h += a * Math.sin(ph); const c = a * f * Math.cos(ph); sx += WD[i][0] * c; sz += WD[i][1] * c; }
-  return [h * 0.25, sx, sz];
+  let h = 0, sx = 0, sz = 0; const { D, F, A, W, calm } = SEAW, k = calm ? calm(x, z) : 1;
+  for (let i = 0; i < 4; i++) { const f = F[i], a = A[i] * k, ph = (x * D[i][0] + z * D[i][1]) * f + t * W[i], c = a * f * Math.cos(ph); h += a * Math.sin(ph); sx += D[i][0] * c; sz += D[i][1] * c; }
+  return [h, sx, sz];
 }
 
 const SHORE = 0.9;   // fin dove le barche strisciano sulla terra (m sul mare)
@@ -469,7 +470,7 @@ export class Car {
     this.bodyRoll = -this.bank; this.air = true;
     this.rpm += (S.idle + (S.redline - S.idle) * (0.55 + 0.45 * thr) - this.rpm) * Math.min(1, dt * 3); this.wheelRot += this.rpm / 60 * Math.PI * 2 * dt * 0.3;
     this.gear = 1; this.slipF = this.slipR = 0; this.wheelSpin = 0; this.inWater = 0;
-    if (this.y < floor + 0.02) {   // contatto: ammaraggio, atterraggio sui galleggianti o schianto
+    if (this.y < floor + 0.02 && !(water && this.vy > 0)) {   // contatto: ammaraggio, atterraggio sui galleggianti o schianto (mentre stacca dall'incavo di un'onda no, gt59)
       const hard = -this.vy, tilt = Math.abs(this.bank), gF = w.groundAt(this.x + fx * 6, this.z + fz * 6);
       if (water && hard < 5 && tilt < 0.45) { this.fly = false; this.air = false; this.y = 0; this.vy = 0; this.bank = 0; this.bodyRoll = 0; this.events.push({ t: 'splashdown', v: this.u }); }
       else if (!water && hard < 3.5 && tilt < 0.35 && this.u < 36 && Math.abs(gF - g) < 2) { this.fly = false; this.air = false; this.y = g; this.vy = 0; this.bank = 0; this.bodyRoll = 0; this.u *= 0.5; this.events.push({ t: 'land', v: 6 }); }
