@@ -1,3 +1,4 @@
+import { stepVolo, placeVolo } from './volo.js?v=gt58';   // velivoli (gt59)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81;
@@ -71,10 +72,11 @@ export class Car {
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
     this.y = this.w.surfaceAt(x, z) + 0.0; this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
-    if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : g; }
+    if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : this.w.surfaceAt(x, z); }
+    if (this.S.volo) placeVolo(this); else this.A = null;
   }
   get speed() { return Math.hypot(this.u, this.v); }
-  get kmh() { return Math.abs(this.u) * 3.6; }
+  get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
     if (this.shiftT > 0) return;
     const ng = this.gear + d;
@@ -132,7 +134,7 @@ export class Car {
     for (let i = 0; i < n; i++) this.step(h, inp);
   }
   step(dt, inp) {
-    if (this.S.plane) return this.stepPlane(dt, inp);
+    if (this.S.volo) return stepVolo(this, dt, inp);   // aerei, elicotteri e idrovolante: js/volo.js (gt59)
     if (this.S.boat) return this.stepBoat(dt, inp);
     const S = this.S, w = this.w;
     this.hand = inp.hand ? 1 : 0;   // freno a mano (prima l'ingresso non arrivava mai all'auto)
@@ -429,55 +431,6 @@ export class Car {
       }
     }
     if (hit > 1.5) this.events.push({ t: 'hit', v: hit, o: hO, nx: hN[0], nz: hN[1], rad: this.S.W / 2, c: null });
-  }
-  // ---------- idrovolante (gt50). Sull'acqua va come una barca (col timone); oltre la velocità di decollo, col gas, si alza.
-  // In volo, arcade: il gas fa salire e accelerare, il freno scendere, lo sterzo inclina e l'inclinazione fa virare; senza
-  // comandi vola dritto e in piano. Vicino all'acqua (o a terra) la discesa si addolcisce da sola: si posa se si arriva piano,
-  // con le ali quasi in piano. Arrivare forte, storti o contro il monte (o un palazzo) è uno schianto
-  stepPlane(dt, inp) {
-    const S = this.S, w = this.w; this.T = (this.T || 0) + dt;
-    if (!this.fly) {
-      const g = w.groundAt(this.x, this.z);
-      if (g > -0.35 && !this.sink) {   // a terra sui galleggianti: striscia piano, gira piano, non decolla
-        const want = -inp.steer; this.steer += clamp(want - this.steer, -2 * dt, 2 * dt);
-        this.u += (inp.thr * 1.6 - inp.brk * 2 - this.u * 0.9) * dt; this.r = this.steer * 0.4 * clamp(Math.abs(this.u) / 2, 0, 1);
-        const px0 = this.x, pz0 = this.z, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-        this.x += fx * this.u * dt; this.z += fz * this.u * dt; this.yaw += this.r * dt; this.v = 0;
-        const g2 = w.surfaceAt(this.x, this.z, this.y + 2); if (g2 > this.y + 1.2) { this.x = px0; this.z = pz0; this.u = 0; }
-        this.y = g2 < -0.35 ? 0 : g2; this.vy = 0; this.pitch += (0 - this.pitch) * Math.min(1, dt * 4); this.bodyRoll *= 1 - Math.min(1, dt * 4);
-        this.rpm += (S.idle + (S.redline - S.idle) * inp.thr * 0.6 - this.rpm) * Math.min(1, dt * 3); this.wheelRot += this.rpm / 60 * Math.PI * 2 * dt * 0.3;
-        this.collide(); this.air = false; return;
-      }
-      this.stepBoat(dt, inp);
-      this.wheelRot += this.rpm / 60 * Math.PI * 2 * dt * 0.1;
-      if (this.u > S.vr && inp.thr > 0.5 && !this.ashore && !this.sink) { this.fly = true; this.air = true; this.vy = 1.2; this.bank = 0; this.events.push({ t: 'takeoff' }); }
-      return;
-    }
-    const thr = inp.thr, brk = inp.brk;
-    const Vt = S.vcruise + S.vplus * thr - 7 * brk;
-    this.u += ((Vt - this.u) * 0.45 - this.vy * 0.18) * dt;
-    const bt = clamp(inp.steer, -1, 1) * 0.85; this.bank += clamp(bt - this.bank, -1.3 * dt, 1.3 * dt);
-    this.r = -9.81 * Math.tan(this.bank) / Math.max(15, this.u); this.steer = -inp.steer * 0.3;
-    const g = w.surfaceAt(this.x, this.z, this.y + 3), water = g < -0.35, floor = water ? 0 : g, alt = this.y - floor;
-    let vyT = 9 * thr - 11 * brk - Math.abs(Math.sin(this.bank)) * 1.5;
-    if (vyT < 0) vyT = Math.max(vyT, -(alt * 0.45 + 1.2));   // vicino all'acqua scende piano da sé (si posa)
-    if (this.u < S.vstall) vyT = Math.min(vyT, -(S.vstall - this.u) * 2);
-    if (this.y > 650) vyT = Math.min(vyT, 0);
-    this.vy += (vyT - this.vy) * Math.min(1, dt * 1.2);
-    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-    this.x += fx * this.u * dt; this.z += fz * this.u * dt; this.yaw += this.r * dt; this.y += this.vy * dt; this.v = 0;
-    this.pitch += (Math.atan2(this.vy, Math.max(10, this.u)) + 0.03 - this.pitch) * Math.min(1, dt * 3); this.bodyPitch = 0;
-    this.bodyRoll = -this.bank; this.air = true;
-    this.rpm += (S.idle + (S.redline - S.idle) * (0.55 + 0.45 * thr) - this.rpm) * Math.min(1, dt * 3); this.wheelRot += this.rpm / 60 * Math.PI * 2 * dt * 0.3;
-    this.gear = 1; this.slipF = this.slipR = 0; this.wheelSpin = 0; this.inWater = 0;
-    if (this.y < floor + 0.02 && !(water && this.vy > 0)) {   // contatto: ammaraggio, atterraggio sui galleggianti o schianto (mentre stacca dall'incavo di un'onda no, gt59)
-      const hard = -this.vy, tilt = Math.abs(this.bank), gF = w.groundAt(this.x + fx * 6, this.z + fz * 6);
-      if (water && hard < 5 && tilt < 0.45) { this.fly = false; this.air = false; this.y = 0; this.vy = 0; this.bank = 0; this.bodyRoll = 0; this.events.push({ t: 'splashdown', v: this.u }); }
-      else if (!water && hard < 3.5 && tilt < 0.35 && this.u < 36 && Math.abs(gF - g) < 2) { this.fly = false; this.air = false; this.y = g; this.vy = 0; this.bank = 0; this.bodyRoll = 0; this.u *= 0.5; this.events.push({ t: 'land', v: 6 }); }
-      else { this.events.push({ t: 'crash', v: Math.hypot(this.u, this.vy) }); this.fly = false; this.air = false; this.y = floor; this.vy = 0; this.bank = 0; this.u *= 0.15; }
-    }
-    const ev = this.events.length; this.collide();
-    for (let i = ev; i < this.events.length; i++) if (this.events[i].t === 'hit' && this.fly && this.events[i].v > 6) { this.events.push({ t: 'crash', v: this.events[i].v }); this.fly = false; this.air = false; this.u *= 0.2; break; }
   }
   // urti: auto = 3 cerchi lungo l'asse
   collide() {

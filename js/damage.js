@@ -19,7 +19,7 @@ const HERO_LAYOUT = { F: 2.115, R: -2.105, W: 0.89, y0: 0.18, hb: 1.0, hr: 1.44,
   hatch: { z: -1.47, y: 0.66, hy: 1.4 } };
 export function layoutOf(i) {
   const v = VEHICLES[i]; if (v.hero) return HERO_LAYOUT;
-  if (v.boat || v.plane) { const P = v.P; return (v.layout = v.layout || { F: P.L / 2, R: -P.L / 2, W: P.W, y0: 0, hb: 0.8, hr: P.hr, eng: v.plane ? [0, 2.4, P.L / 2 - 0.6] : [0, 0.6, -P.L / 2 + 0.6], hood: null, doors: [], dy: [0, 0], bf: null, br: null, trunk: null }); }
+  if (v.boat || v.plane) { const P = v.P; return (v.layout = v.layout || { F: P.L / 2, R: -P.L / 2, W: P.W, y0: 0, hb: 0.8, hr: P.hr, eng: P.eng ? P.eng : v.plane ? [0, 2.4, P.L / 2 - 0.6] : [0, 0.6, -P.L / 2 + 0.6], hood: null, doors: [], dy: [0, 0], bf: null, br: null, trunk: null }); }
   if (v.two) { const P = v.P; return (v.layout = v.layout || { F: P.L / 2, R: -P.L / 2, W: P.W, y0: 0.3, hb: 0.9, hr: P.hr, eng: [0, 0.55, 0.1], hood: null, doors: [], dy: [0, 0], bf: null, br: null, trunk: null }); }
   if (v.layout) return v.layout;
   const P = v.P, F = P.L / 2, R = -F, W = P.W, hf = P.hh - P.nose * 0.55, tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);
@@ -423,7 +423,7 @@ export class Dmg {
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore
-  power() { return this.hp > HP.FIRE ? 1 : 0.38; }   // il motore va come nuovo fino all'ultimo: solo quando prende fuoco crolla
+  power() { return this.hp > HP.FIRE ? this.v.volo && this.hp < HP.GREY ? (this.hp < HP.DARK ? 0.66 : 0.84) : 1 : 0.38; }   // il motore va come nuovo fino all'ultimo: solo quando prende fuoco crolla (i velivoli calano a gradi, gt59)
   // punto del motore nel mondo (per fumo e fiamme)
   engineAt(out) { const e = this.L.eng; return out.set(e[0], e[1], e[2]).applyMatrix4(this.M.group.matrixWorld); }
   dispose() {
