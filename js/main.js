@@ -703,13 +703,15 @@ function recallHero() { recallVeh('mae'); }
 // nell'ingombro, a più di un passo dall'eroe; anelli sempre più larghi partendo da davanti a lui, due orientamenti
 // (quello della strada e di traverso). [x, z, y, direzione] o null
 function carSpot(V, a1) {
-  const h = hero, y0 = h.y, hl = V.L / 2 + 0.25, hw = V.W / 2 + 0.2;
+  const ap = V.air ? V.P.span || 0 : 0, W = Math.max(V.W, ap), LW = [];   // (gt59) un velivolo occupa anche le ali, e non le infila sotto quelle di un altro
+  const h = hero, y0 = h.y, hl = V.L / 2 + 0.25, hw = W / 2 + 0.2; for (let k = 0, n = Math.max(2, Math.ceil(hw / 1.5)); k <= n; k++) LW.push(ap ? hw * (k * 2 / n - 1) : hw * (k - 1));
   vehBoxes(h.boxes);
   const fits = (x, z, a) => {
     const y = world.surfaceAt(x, z, y0 + 1.5); if (y < -0.4 || Math.abs(y - y0) > 1.2) return NaN;
     const s = Math.sin(a), c = Math.cos(a);
-    if (boxDist(h.x, h.z, x, z, a, V.L, V.W) < 1.1) return NaN;
-    for (let f = -hl; f <= hl + 1e-6; f += hl / 3) for (const w of [-hw, 0, hw]) {
+    if (boxDist(h.x, h.z, x, z, a, V.L, W) < 1.1) return NaN;
+    if (ap) for (const o of LEFT) { const q = VEHICLES[o.M.veh]; if (q.air && Math.hypot(o.x - x, o.z - z) < (Math.max(V.L, ap) + Math.max(q.L, q.P.span || 0)) / 2) return NaN; }
+    for (let f = -hl; f <= hl + 1e-6; f += hl / 3) for (const w of LW) {
       const qx = x + s * f + c * w, qz = z + c * f - s * w, [ox, oz] = h.pushOut(qx, qz);
       if (Math.hypot(ox - qx, oz - qz) > 0.04) return NaN;
       if (Math.abs(f) > hl - 1e-6 && Math.abs(world.surfaceAt(qx, qz, y + 0.8) - y) > 0.35) return NaN;   // in piano
@@ -718,8 +720,8 @@ function carSpot(V, a1) {
   };
   const save = h.y; h.y = y0;
   try {
-    for (let r = 3; r <= 16; r += 1) {
-      const n = Math.max(8, Math.ceil(r * 2.5));
+    for (let r = 3; r <= (ap ? 45 : 16); r += ap ? 2 : 1) {
+      const n = Math.max(8, Math.ceil(r * (ap ? 1 : 2.5)));
       for (let k = 0; k < n; k++) {
         const t = (k % 2 ? -1 : 1) * Math.ceil(k / 2) / n * Math.PI * 2, x = h.x + Math.sin(h.a + t) * r, z = h.z + Math.cos(h.a + t) * r;   // da davanti, alternando i lati
         for (const a of [a1, a1 + Math.PI / 2]) { const y = fits(x, z, a); if (!Number.isNaN(y)) return [x, z, y, a]; }
@@ -2805,7 +2807,7 @@ function devVeicolo(i, col, sali) {
   else if (foot) { const r = world.nearestRoad(hx, hz, 60), q = carSpot(v, r ? r.a : ha); if (!q) return 'Qui non c\'è posto: spostati'; [x, z, y, a] = q; }
   else if (isSea(NOW.veh)) return 'Scendi a terra, prima';
   else { const d = (v.L + mio.L) / 2 + 3; x = car.x + Math.sin(ha) * d; z = car.z + Math.cos(ha) * d; const r = world.nearestRoad(x, z, 12); if (r) { x = r.x; z = r.z; a = Math.cos(r.a - ha) < 0 ? r.a + Math.PI : r.a; } y = world.surfaceAt(x, z, car.y + 1.5); }
-  const M = vehModel(i, col ?? vehicleColor(i, PAINT[(i * 5 + 3) % PAINT.length], ST.t)); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
+  const M = vehModel(i, col ?? v.col0 ?? vehicleColor(i, PAINT[(i * 5 + 3) % PAINT.length], ST.t)); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
   const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); while (LEFT.filter((q) => q.mine && !q.casa).length > 6) { const old = LEFT.find((q) => q.mine && !q.casa && q !== o && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
   if (sali) carNow({ kind: 'left', o }); return '';
 }
