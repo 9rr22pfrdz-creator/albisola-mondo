@@ -411,7 +411,7 @@ export class Board {
   // il soffitto sopra la testa (js/persona.js, duck): sit quanto è seduto
   roof(sit, gap = 0) { const [x, y, z, b] = this.root, D = this.D; if (!this.RF) this.RF = {}; this.RF.gap = gap; return roofOver(this.veh, x, y, z, b, sit, !!D && D.ang < 0.2 && D.p.st !== 2, this.RF); }
   // dove si sta in piedi nel vano per entrare e uscire: abbastanza indietro perché la testa, chinandosi, stia dietro al montante del parabrezza
-  sill() { const S = this.G, P = this.v.P, top = this.v.hero ? 0.3 : P.L / 2 - P.dB; return clamp(Math.min(S.zb + 0.25 * (S.zf - S.zb), top - 0.32), S.zb - 0.1, S.zf); }
+  sill() { const S = this.G, P = this.v.P, top = this.v.hero ? 0.3 : P.L / 2 - P.dB; return clamp(Math.min(S.zb + 0.25 * (S.zf - S.zb), top - 0.42), S.zb - 0.14, S.zf); }
   // quanto è basso il bordo del tetto rispetto a chi entra: 0.3 (furgoni e camion: appena un cenno) … 1 (sportive: piegato in due)
   low() { const S = this.G, z = this.zp; let e = 0; for (const q of [S.z, z]) e = Math.max(e, headRoom(this.veh, S.W * 0.66, q)); return clamp((1.95 + this.ry - e) / 0.62, 0.3, 1); }
   // pugno di dentro sul volante
