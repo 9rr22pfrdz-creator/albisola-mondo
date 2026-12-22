@@ -1054,7 +1054,7 @@ function hurtHero(dmg, kind = 'hit') {
 function die(kind) {
   if (LIFE.dead || SVI.fx.inv) return;
   BOARD.abort();   // a metà di una salita o di una discesa: la clip finisce qui
-  VOL.para.via();   // (gt59 velivoli) chi muore appeso alla vela cade
+  VOL.smetti();   // (gt59 velivoli) chi muore appeso alla vela cade
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
   Object.assign(LIFE, { dead: true, ph: 'down', t: 0, why: WHY[kind] || '' });
@@ -1305,13 +1305,13 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 }
 // slider dello sterzo: il punto dove appoggi il dito diventa il centro, scorri a sinistra/destra
 {
-  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0;   // y0, slideY: in volo la levetta ha due assi (gt59)
+  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0, rS = 60, rG = 60;   // y0, slideY: in volo la levetta ha due assi; rS, rG: corsa verso sinistra e verso il basso, più corta se il dito è partito vicino al bordo (gt59)
   const half = () => Math.max(60, track.clientWidth / 2 - 24);
-  const set = (x, y) => { const d = clamp((x - x0) / half(), -1, 1); touch.slide = d; const v = car.S.volo ? clamp((y - y0) / 60, -1, 1) : 0; touch.slideY = v; kn.style.transform = `translate(${d * half()}px,${v * 60}px)`; };
+  const set = (x, y) => { const volo = !!car.S.volo, d = clamp((x - x0) / (!volo ? half() : x < x0 ? rS : 60), -1, 1), v = volo ? clamp((y - y0) / (y > y0 ? rG : 60), -1, 1) : 0; touch.slide = d; touch.slideY = v; kn.style.transform = `translate(${d * (volo ? 50 : half())}px,${v * 50}px)`; };
   const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
     track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
     const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
-  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; set(t.clientX, t.clientY); }, { passive: false });
+  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, 60); rG = clamp(innerHeight - y0 - 12, 32, 60); set(t.clientX, t.clientY); }, { passive: false });
   zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX, t.clientY); }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = touch.slideY = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
   zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
@@ -1500,7 +1500,7 @@ function resetCar() {
 function teleport(p) {
   if (LIFE.dead) { toggleMenu(false); return; }
   BOARD.abort();
-  INT.leave(); VOL.para.via();
+  INT.leave(); VOL.smetti();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
   car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
@@ -2235,7 +2235,7 @@ const nearVeh = (t) => VEHICLES[t.kind === 'own' ? NOW.veh : t.kind === 'left' ?
 function updateCmd(dt) {
   if ((cmdT += dt) < 0.1) return; dt = Math.min(cmdT, 0.3); cmdT = 0;
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
-  C.vicino = !alla && NEAR ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.v0 = car.speed;
+  C.vicino = !alla && NEAR ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
   C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
   C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
@@ -2779,9 +2779,10 @@ function devVai(p, come) {
   if (LIFE.dead) return 'Aspetta di tornare in piedi';
   if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
   if (ACT.busy()) ACT.fail('Ti sei ritirato');   // al via di una gara il veicolo è tenuto sulla linea: il teletrasporto non partirebbe e si resterebbe fermi ad aspettarlo
-  toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
+  VOL.smetti(); toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
   if (come === 'piedi') {
-    if (ST.mode === 'car') { car.u = car.v = car.r = 0; toggleFoot(); } BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
+    if (ST.mode === 'car') { car.u = car.v = car.r = 0; if (isTerra(NOW.veh)) footNow(p.x, p.z); else toggleFoot(); }   // da un velivolo a terra si scende dopo un attimo (il tettuccio): qui subito, se no ci si ritroverebbe di nuovo lì accanto (gt59)
+    BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
   } else teleport(p);
   flash(p.n); SVI.attesa = { x: p.x, z: p.z, t: 0, fn: () => {   // il terreno è arrivato: ora si può stare in piedi
     if (come === 'piedi') { hero.place(p.x, p.z, p.a); const q = devTerra(p.x, p.z); if (q) hero.place(q[0], q[1], p.a); ST.fyaw = p.a; ST.fpitch = 0.22; camPos.set(hero.x - Math.sin(p.a) * 4, hero.y + 2, hero.z - Math.cos(p.a) * 4); }
@@ -2796,8 +2797,8 @@ function devTerra(x, z) {
 }
 function devRientra() { if (ST.mode === 'foot') { hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); footSnap = 0.5; } else if (!car.fly) car.y = world.surfaceAt(car.x, car.z, car.y + 1.5); }   // terreno di nuovo sotto i piedi
 function devVeicolo(i, col, sali) {
-  if (LIFE.dead) return 'Aspetta di tornare in piedi'; const v = VEHICLES[i], foot = ST.mode === 'foot', [hx, hz, ha] = herePos(), mio = VEHICLES[NOW.veh]; BOARD.abort(); INT.leave();
-  if (car.fly) return 'In volo non si può'; if (v.hero && !foot && mio.hero && !NOW.dead) return 'Ci sei già sopra';
+  if (LIFE.dead) return 'Aspetta di tornare in piedi'; const v = VEHICLES[i], foot = ST.mode === 'foot', [hx, hz, ha] = herePos(), mio = VEHICLES[NOW.veh]; if ((car.fly && !foot) || VOL.para.on) return 'In volo non si può'; BOARD.abort(); INT.leave(); VOL.smetti();   // (gt59) a piedi vale anche se il velivolo da cui ci si è lanciati plana ancora
+  if (v.hero && !foot && mio.hero && !NOW.dead) return 'Ci sei già sopra';
   if (v.hero) { recallVeh('mae'); const o = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); if (o && sali) carNow({ kind: 'left', o }); return ''; }   // la Maestrale è una sola: arriva lei
   let x, y, z, a = ha;
   if (isSea(i)) { const q = seaSpot(hx, hz); if (!q) return 'Qui vicino non c\'è mare: vai prima a un porto'; [x, z, a] = q; y = 0; }
@@ -2837,6 +2838,7 @@ function garageVoci() {
 const actStat = () => ({ races: (ACTD && ACTD.races) || [], jumps: STUNT.R.length, cer: CER.total });
 const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k]); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.heli ? 5 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
  
+  volo: () => ({ libero: OPT.volo === 'libero', inverti: OPT.volY === 'inv' }), campo: () => ST.mode === 'car' && isTerra(NOW.veh),
   stato: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z), r = world.nearestRoad(x, z, 40, true), v = VEHICLES[NOW.veh], foot = ST.mode === 'foot', mio = foot ? (NOW.gone || NOW.dead ? '' : v.n) : v.n; return { zona: q ? q.name + (q.town ? ', ' + q.town : '') : '', via: r ? r.name : '', ora: dnClock(), soldi: fmtMoney(G.money), piedi: foot, auto: mio, autoD: !mio ? '' : foot ? fmtDist(Math.hypot(car.x - x, car.z - z)) + ' da te' : v.d, tempo: fmtTime(G.t) }; },
   raccolte: () => [{ t: 'Gare vinte', n: Object.keys(G.act.wins || {}).length, tot: actStat().races.length }, { t: 'Salti unici', n: (G.act.jumps || []).length, tot: STUNT.R.length }, { t: 'Ceramiche nascoste', n: CER.n, tot: CER.total }, { t: 'Zone visitate', n: G.zones.length, tot: ZONES.length }, { t: 'Case tue', n: HOMES.filter((d) => d.own).length, tot: HOMES.length }].filter((r) => r.tot),
   obiettivi: () => [ACT.busy() && ACT.R && { t: 'Gara', s: ACT.R.n || 'In corso' }, G.act.ord && { t: 'Ordine', s: G.act.ord.n, d: 'Per il Ricettatore' }, NAV.dest && { t: 'Navigatore', s: NAV.dest.n, d: NAV.R ? fmtDist(NAV.R.len - NAV.pos) : '' }].filter(Boolean),

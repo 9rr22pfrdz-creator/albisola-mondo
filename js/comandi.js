@@ -19,13 +19,13 @@ export class Comandi {
     metti($('#bMenu'), 'menu'); metti($('#bCam'), 'camera'); metti($('#bRadio'), 'radio'); metti($('#bBack'), 'dietro'); metti($('#bRep'), 'segnale'); metti($('#actQuit'), 'chiudi');
     metti($('#rPrev'), 'prec'); metti($('#rNext'), 'succ'); metti($('#rPlay'), 'gioca');
     metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA');
-    metti($('#bNos'), 'nos', 'NOS'); metti($('#bYawL'), 'timSx', 'TIMONE'); metti($('#bYawR'), 'timDx', 'TIMONE'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
+    metti($('#bNos'), 'nos', 'NOS'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
     // le scritte in mezzo stanno sotto la colonna delle informazioni, quanto alta sia: lo si sa quando cambia, senza misurare a ogni fotogramma
     if (window.ResizeObserver) new ResizeObserver(() => this.misura()).observe($('#info'));
   }
   misura() { const r = $('#info').getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }
   classe(k, on) { on = !!on; if (this.cls[k] !== on) { this.cls[k] = on; document.body.classList.toggle(k, on); } }
-  // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola,
+  // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola, libero (modo di volo),
   //      nos (null o { k: quanto ne resta }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto }
   stato(dt, s) {
     const V = s.v, g = s.car && !s.dead, mare = g && (V.boat || (V.plane && !V.air)), volo = g && V.plane;
@@ -38,6 +38,7 @@ export class Comandi {
       metti($('#bFoot'), volo && s.vola ? 'paracadute' : 'scendi', volo && s.vola ? 'LANCIO' : 'SCENDI');
       metti($('#bHorn'), V.siren ? 'sirena' : V.bici ? 'campanello' : 'clacson'); $('#bHorn').classList.toggle('suona', !!s.sirena);
       metti($('#hand'), 'freno', V.two ? 'DERAPA' : 'A MANO');
+      if (volo) { const t = V.heli && !s.libero ? 'DI LATO' : 'TIMONE'; metti($('#bYawL'), 'timSx', t); metti($('#bYawR'), 'timDx', t); }   // in elicottero, nel modo Facile, a girarlo basta la levetta: i due pulsanti lo spostano di lato
       const su = V.heli;   // in aereo i due pedali alzano e abbassano la manetta, in elicottero la quota (gt59)
       scrivi($('#gasZ b'), 'gas', su ? 'SU' : V.boat ? 'AVANTI' : V.bici ? 'PEDALA' : 'GAS'); scrivi($('#brakeZ b'), 'freno', su ? 'GIÙ' : V.boat ? 'INDIETRO' : 'FRENO');
     }
@@ -53,7 +54,7 @@ export class Comandi {
     if (N && !s.dentro) this.nosT += dt; else this.nosT = 0;
     const L = [], t = (k) => TASTI[k][this.pad ? 1 : 0];
     if (sali) L.push([t('sali'), 'Sali su ' + sali.n]);
-    if (g && !s.sale && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
+    if (g && !s.sale && !(s.v.plane && s.vola) && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
     if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), 'NOS (tieni premuto)']);
     if (str) L.push([t('strada'), s.v.boat || (s.v.plane && !s.v.air) ? 'Rimetti in acqua' : s.v.air ? 'Riporta al campo di volo' : 'Rimetti in strada']);
     const h = s.menu ? '' : L.map(([k, x]) => `<div><span class="tasto">${k}</span>${testo(x)}</div>`).join('');

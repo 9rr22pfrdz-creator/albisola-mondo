@@ -25,7 +25,7 @@ export function comandiVolo(dt, inp, C) {
   if (touch.yawL || touch.yawR) y = (touch.yawR ? 1 : 0) - (touch.yawL ? 1 : 0);
   if (pad) {
     if (pad.lx || pad.ly) { r = fine(pad.lx, 1.4); p = fine(pad.ly, 1.4); }
-    thr = Math.max(thr, pad.thr); brk = Math.max(brk, pad.brk); if (pad.up || pad.dn) y = (pad.up ? 1 : 0) - (pad.dn ? 1 : 0);
+    thr = Math.max(thr, pad.rt); brk = Math.max(brk, pad.lt); if (pad.rb || pad.lb) y = (pad.rb ? 1 : 0) - (pad.lb ? 1 : 0);   // i nomi sono quelli di leggiPad (js/comandi.js)
   }
   // l'elicottero va dove si spinge la levetta: «inverti» vale solo per il muso degli aerei
   if (C.inverti && !heli) p = -p;
