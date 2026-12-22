@@ -94,16 +94,16 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export class Crowd {
   constructor(scene, world, q = 'mid') {
     this.scene = scene; this.world = world;
-    this.MAX = q === 'low' ? 18 : q === 'high' ? 60 : 40;
-    this.peds = []; this.slots = new Array(this.MAX).fill(null); this.boxes = []; this.fill = true; this.pf = 0.15; this.spawnT = 0; this.n = 0;
+    this.MAX = q === 'low' ? 18 : q === 'high' ? 60 : 40; this.SEATS = q === 'low' ? 4 : q === 'high' ? 12 : 8; const ALL = this.MAX + this.SEATS;   // SEATS: posti in più per chi guida le auto vicine (js/drivers.js)
+    this.peds = []; this.slots = new Array(ALL).fill(null); this.boxes = []; this.fill = true; this.pf = 0.15; this.spawnT = 0; this.n = 0;
     this.lx = undefined; this.lz = undefined; this.frame = 0; this.grid = new Map(); this.onRoad = []; this.crossers = [];
     // mesh a istanze: una per pezzo del corpo
     const tpl = makeHero({}, true); this.tpl = tpl;
     const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' }), mat2 = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
     this.meshes = tpl.parts.map((p) => {
-      const m = new THREE.InstancedMesh(p.userData.g, p.userData.s === 'skirtC' ? mat2 : mat, this.MAX);
+      const m = new THREE.InstancedMesh(p.userData.g, p.userData.s === 'skirtC' ? mat2 : mat, ALL);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = true; m.frustumCulled = false; m.count = 0;
-      for (let i = 0; i < this.MAX; i++) m.setMatrixAt(i, ZERO);
+      for (let i = 0; i < ALL; i++) m.setMatrixAt(i, ZERO);
       m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m;
     });
     const X = tpl.J.x; this.opt = {}; for (const k in X) this.opt[k] = tpl.parts.indexOf(X[k]);
@@ -335,6 +335,7 @@ export class Crowd {
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k], d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
       if (p.inCar) { const K = C.car; p.x = K.x; p.z = K.z; p.y = K.y; this.alive++; continue; }   // in auto col giocatore
+      if (p.held && p.held.cab) { if (p.dead && !p.told && p.held.still) { p.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: false, killer: p.killer || '', how: p.how || '' }); } continue; }   // al volante (js/drivers.js): non conta fra chi è in giro
       if (p.held) { if (!p.rag) { if (!p.dead) this.alive++; continue; } p.held = null; p.clip = null; }   // tenuto da altri (in sella, al volante, tirato fuori: js/occupants.js, js/board.js); se cade è di nuovo suo
       if (p.dead) {   // i corpi restano a terra per un po', poi spariscono quando nessuno guarda
         if (!p.told) { p.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: !!p.sunk, killer: p.killer || '', how: p.how || '' }); }   // evento di morte: uno solo, qualunque la causa
@@ -569,7 +570,7 @@ export class Crowd {
   refuse(p) { p.mode = 'post'; p.refT = 20; }
   // scende dal suo lato (o dall'altro, se lì c'è un muro) e se ne va; spaventata scappa
   unboard(p, K, scared) {
-    p.inCar = false; this.rider = null;
+    p.inCar = false; this.rider = null; p.held = null; p.clip = null;
     const s = Math.sin(K.yaw), c = Math.cos(K.yaw), W = this.world, s0 = p.side0 || 1;
     let sd = s0, x = 0, z = 0;
     for (const q of [s0, -s0]) {
@@ -602,6 +603,7 @@ export class Crowd {
   }
   // spinta su chiunque (veicolo, scoppio): velocità, salto, danno, quanto gira su se stesso; by, how: di chi è la colpa e come (vedi hurt)
   knock(p, vx, vz, vy, dmg, spin, by, how) {
+    if (p.held && p.held.cab) { this.hurt(p, dmg, by, how); return; }   // seduto in auto: ferito, ma non vola via
     const was = p.rag, hs = Math.hypot(vx, vz) || 1;
     if (!was) { p.by = p.y + 0.95 * p.h; p.rx = 0; p.rag = true; p.a = (Math.sin(p.a) * vx + Math.cos(p.a) * vz >= 0) ? Math.atan2(vx, vz) : Math.atan2(-vx, -vz); }
     // colpito alle spalle cade all'indietro (gambe spazzate in avanti), di fronte cade in avanti
@@ -694,7 +696,7 @@ export class Crowd {
   // pagare; chi è già stato rapinato scappa e basta; chi sta già scappando non si ferma. Chi è vicino e vede l'arma si spaventa.
   // Si può chiamare a ogni fotogramma: decide una volta sola. Restituisce true se ha alzato le mani adesso.
   rob(p, h) {
-    if (p.rag || p.dead || p.inCar || p.gone || p.mode === 'hands' || p.mode === 'flee' || p.mode === 'dodge' || p.burn > 0) return false;
+    if (p.rag || p.dead || p.inCar || p.held || p.gone || p.mode === 'hands' || p.mode === 'flee' || p.mode === 'dodge' || p.burn > 0) return false;
     if (p.mode === 'fight') { if (!p.dared) { p.dared = true; if (Math.random() < 0.5) { p.foe = false; p.guard = 0; p.atk = null; this.runAway(p, h.x, h.z); } } return false; }   // chi fa a botte: metà se la dà a gambe
     p.lead = null; p.Z = null; p.talk = false; p.atk = null; p.guard = 0; p.stun = 0; for (const q of this.peds) if (q.lead === p) q.lead = null;
     if (p.robbed) { this.runAway(p, h.x, h.z); return false; }
@@ -775,7 +777,7 @@ export class Crowd {
       else if (p.mode === 'getup') this.knock(p, dx * (1 + 3 * k), dz * (1 + 3 * k), 0.8, 0, 2);
       return { dead: p.dead, was };
     }
-    this.hurt(p, dmg, 'player', 'shot');
+    this.hurt(p, dmg, 'player', 'shot'); if (p.held && p.held.cab) return { dead: p.dead, was };   // al volante: ci pensa js/drivers.js
     p.lead = null; p.Z = null; p.talk = false; p.cower = false; p.foe = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
     if (p.dead || dmg >= 40 || p.hp < 25 || Math.random() < 0.35 * k) this.knock(p, dx * (1.2 + 4 * k), dz * (1.2 + 4 * k), 0.7 + 1.6 * k, 0, 1.5 + 5 * k);
     else { p.flinch = 1; p.atk = null; p.guard = 0; this.scare(p, h.x, h.z); p.stun = 0.25; p.mode = 'flee'; p.cower = false; p.t = Math.max(p.t, 6); this.scream(p); }
@@ -793,7 +795,7 @@ export class Crowd {
   blast(x, y, z, R0 = 8, by = 'player') {
     let n = 0;
     for (const p of this.peds) {
-      if (p.inCar || Math.abs(p.y - y) > 5) continue;
+      if (p.inCar || (p.held && p.held.cab) || Math.abs(p.y - y) > 5) continue;   // chi è in auto è riparato dalla lamiera
       const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz) || 0.1;
       if (d < R0) { const k = 1 - d / R0, v = 4 + 10 * k, was = p.dead; this.knock(p, dx / d * v, dz / d * v, 3 + 5 * k, 30 + 170 * k, 4 + 8 * k, by, 'blast'); if (p.dead && !was) n++; }
     }
@@ -802,7 +804,7 @@ export class Crowd {
   }
   // preso dal fuoco (una molotov): corre a caso urlando e perde salute finché non cade; in mare si spegne
   ignite(p, by = 'player') {
-    if (p.inCar || p.gone || p.burn > 0 || p.sunk) return false;
+    if (p.inCar || p.gone || p.burn > 0 || p.sunk || (p.held && p.held.cab)) return false;
     p.burn = rr(5, 7); if (!p.dead) { p.blame = by; p.how = 'fire'; }
     if (!p.rag) {
       p.lead = null; p.Z = null; p.talk = false; p.cower = false; p.atk = null; p.guard = 0; p.foe = false; p.stun = 0;
@@ -888,7 +890,7 @@ export class Crowd {
     if (this.fo) return this.drawNew(dt, C);
     const meshes = this.meshes;
     for (const p of this.peds) {
-      if (p.inCar) { for (const m of meshes) m.setMatrixAt(p.i, ZERO); continue; }
+      if (p.inCar && !p.held) { for (const m of meshes) m.setMatrixAt(p.i, ZERO); continue; }
       const far = (p.x - C.cam.x) ** 2 + (p.z - C.cam.z) ** 2 > 45 * 45;
       if (far && p.mode !== 'fly' && (this.frame + p.i) % 2) continue;   // lontano: posa a fotogrammi alterni
       const r = p.rig, g = r.group;
