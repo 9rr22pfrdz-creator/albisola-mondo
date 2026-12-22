@@ -316,7 +316,8 @@ export class Campi {
   update(dt, cam, h) {
     this.t += dt; uT.value = this.t; if (h) uPx.value = h; vento(this.t, this.w);
     const x = cam.x ?? cam[0], z = cam.z ?? cam[2]; if (!this.far) { this.far = this.lontana(); if (this.far) this.scene.add(this.far); }
-    let vicina = false, fatto = false; const alto = (cam.y ?? cam[1]) > 80; if (!this.O) this.O = new Map();
+    let vicina = false, fatto = false; const alto = this.world.keepR || (cam.y ?? cam[1]) > 80;   // si vola (keepR, js/quota.js) o si guarda da una collina
+    if (!this.O) this.O = new Map();
     for (const c of this.L) {
       const q = c.pista[0], cx = q ? (q.ax + q.bx) / 2 : c.eliporti[0].x, cz = q ? (q.az + q.bz) / 2 : c.eliporti[0].z, d = Math.hypot(x - cx, z - cz); if (d < 8000) vicina = true;
       let o = this.O.get(c.id); if (!o) { if (fatto) continue; const t0 = performance.now(); o = this.costruisci(c); o.ms = performance.now() - t0; this.O.set(c.id, o); fatto = true; }   // uno per fotogramma, tutti nei primi fotogrammi (schermata d'inizio): poi niente costruzioni in volo

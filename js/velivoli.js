@@ -55,7 +55,7 @@ export class Velivoli {
     if (p.lo) { const V = VOLO[VEHICLES[p.veh].volo]; p.lo.position.set(p.x, p.gy + 0.02, p.z); p.lo.rotation.set(-(V.ta || 0), p.yaw, 0, 'YXZ'); }
   }
   aiPosti() {
-    const { camPos, world, LEFT, C = this.C } = this.C, S = this.C, vista = camPos.y > 80 ? VISTA : 600;   // da terra, dietro case e alberi, bastano i vicini
+    const { camPos, world, LEFT, C = this.C } = this.C, S = this.C, vista = world.keepR || camPos.y > 80 ? VISTA : 600;   // keepR: si vola. Da terra, dietro case e alberi, bastano i vicini
     for (const p of this.posti) {
       const d = Math.hypot(camPos.x - p.x, camPos.z - p.z), dv = Math.hypot(d, camPos.y - (p.y || 0));
       if (p.taken) {   // preso: ne torna uno quando quello non c'è più, o è lontano da tutto e abbandonato; mai sotto gli occhi
