@@ -120,7 +120,7 @@ export class Campi {
     this.vetri = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 1.15);   // finestre e lampade: di sera si accendono
     const testi = [], riga = (t, bg, fg, k = 9.6) => { let i = testi.findIndex((q) => q[0] === t && q[1] === bg); if (i < 0) { i = testi.length; testi.push([t, bg, fg, k]); } return i; };
     for (const c of this.L) { c.R = { nome: riga(c.nome.toUpperCase(), '#3a7ba6', '#ffffff', 5.4 / 0.62), carb: riga('CARBURANTE AVIO', '#c9372c', '#ffffff', 8), vol: riga('UFFICIO VOLI', '#e9e8e2', '#1f3f59', 8), h: (c.hangar || []).map((h, i) => riga(h.nome, ['#3a7ba6', '#c75a3e', '#55906c'][i % 3], '#ffffff')) }; }
-    this.testi = testi;
+    this.testi = testi; this.testiMat = new Scritte(testi).mat;
     for (const c of this.L) this.ingombri(c);
   }
   // quota del piano del campo in (x, z): la pista è un piano inclinato lungo il suo asse
@@ -136,6 +136,10 @@ export class Campi {
     this.urto({ r, bb, y0, y1 }, ...bb);
   }
   palo(x, z, r, y0, y1) { this.urto({ c: [x, z, r], y0, y1 }, x - r, z - r, x + r, z + r); }
+  piano(k, r, top) {   // piano che si calpesta, nella stessa tabella dei moli
+    const W = this.world, X = r.filter((_, i) => i % 2 === 0), Z = r.filter((_, i) => i % 2), pr = { r, top, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; if (!W.pierK) W.pierK = new Map();
+    for (let i = Math.floor((pr.x0 - W.x0) / W.TILE); i <= Math.floor((pr.x1 - W.x0) / W.TILE); i++) for (let j = Math.floor((pr.z0 - W.z0) / W.TILE); j <= Math.floor((pr.z1 - W.z0) / W.TILE); j++) { const q = i + '_' + j; if (!W.pierK.has(q)) W.pierK.set(q, new Map()); W.pierK.get(q).set(k + pr.x0 + ',' + pr.z0, pr); }
+  }
   ingombri(c) {
     const G = new Pezzi();
     for (const h of c.hangar || []) {
@@ -150,16 +154,15 @@ export class Campi {
     if (c.pompa) { const B = this.pompa(c); this.muro(B, -2.4, 2.4, -0.9, 0.9, B.o[1] - 1, B.o[1] + 2.3); }
     if (c.manica) this.palo(c.manica.x, c.manica.z, 0.3, c.manica.y - 1, c.manica.y + 6.5);
     for (const e of c.eliporti || []) if (e.tetto || e.molo) {   // piazzole fuori dai campi: un piano che si calpesta, come i moli
-      const W = this.world, R = e.r + (e.tetto ? 1.6 : 0.4), r = []; for (let i = 0; i < 16; i++) r.push(e.x + Math.cos(i * Math.PI / 8) * R, e.z + Math.sin(i * Math.PI / 8) * R);
-      const pr = { r, top: e.y, x0: e.x - R, x1: e.x + R, z0: e.z - R, z1: e.z + R, piazzola: true }; if (!W.pierK) W.pierK = new Map();
-      for (let i = Math.floor((pr.x0 - W.x0) / W.TILE); i <= Math.floor((pr.x1 - W.x0) / W.TILE); i++) for (let j = Math.floor((pr.z0 - W.z0) / W.TILE); j <= Math.floor((pr.z1 - W.z0) / W.TILE); j++) { const k = i + '_' + j; if (!W.pierK.has(k)) W.pierK.set(k, new Map()); W.pierK.get(k).set('piazzola' + e.x + ',' + e.z, pr); }
+      const R = e.r + (e.tetto ? 1.6 : 0.4), r = []; for (let i = 0; i < 16; i++) r.push(e.x + Math.cos(i * Math.PI / 8) * R, e.z + Math.sin(i * Math.PI / 8) * R);
+      this.piano('piazzola', r, e.y); if (e.tetti) this.piano('tetto', e.tetti[1], e.tetti[0]);   // e il tetto attorno: si scende a piedi senza cascarci dentro
     }
   }
   pompa(c, G = new Pezzi()) { const o = c.pompa; return new Banco(G, o.x, o.y, o.z, o.yaw); }
 
   // ---------------------------------------------------------------- modello di un campo (una volta sola, quando ci si avvicina)
   costruisci(c) {
-    const S = this.testiMat ? Object.assign(Object.create(Scritte.prototype), { R: this.testi, mat: this.testiMat, P: [], U: [], N: [] }) : new Scritte(this.testi); this.testiMat = S.mat;
+    const S = Object.assign(Object.create(Scritte.prototype), { R: this.testi, mat: this.testiMat, P: [], U: [], N: [] });
     const A = new Pezzi(), V = new Pezzi(), D = new Pezzi(), L = new Luci(), g = new THREE.Group(), lamp = []; g.name = 'campo ' + c.id;
     (c.hangar || []).forEach((h, i) => { this.hangar(c, h, i, A, V, D, S, lamp); });
     if (c.torre) this.torre(c, A, V, S, L);
@@ -307,6 +310,8 @@ export class Campi {
     S.g.attributes.position.needsUpdate = true; S.g.attributes.normal.needsUpdate = true;
   }
 
+  // un oggetto per materiale, per preparare gli shader prima che servano (warmShaders)
+  scorte(geo) { if (!this.L.length) return []; SPOT = SPOT || lightMaterial('#ffffff', 0.55); return [...[this.solido, this.vetri, this.testiMat, SPOT].map((m) => new THREE.Mesh(geo, m)), new THREE.Points(geo, luciMat())]; }
   // cam = { x, y, z } o [x, y, z]; h = altezza dello schermo in pixel veri (per la grandezza delle luci)
   update(dt, cam, h) {
     this.t += dt; uT.value = this.t; if (h) uPx.value = h; vento(this.t, this.w);
@@ -314,7 +319,7 @@ export class Campi {
     let vicina = false, fatto = false; if (!this.O) this.O = new Map();
     for (const c of this.L) {
       const q = c.pista[0], cx = q ? (q.ax + q.bx) / 2 : c.eliporti[0].x, cz = q ? (q.az + q.bz) / 2 : c.eliporti[0].z, d = Math.hypot(x - cx, z - cz); if (d < 8000) vicina = true;
-      let o = this.O.get(c.id); if (!o) { if (d > VISTA || fatto) continue; o = this.costruisci(c); this.O.set(c.id, o); fatto = true; }   // uno per fotogramma al massimo
+      let o = this.O.get(c.id); if (!o) { if (d > VISTA || fatto) continue; const t0 = performance.now(); o = this.costruisci(c); o.ms = performance.now() - t0; this.O.set(c.id, o); fatto = true; }   // uno per fotogramma al massimo
       o.g.visible = d < VISTA; if (o.luci) o.luci.visible = d < LUCI;
       const H = c.hangar && c.hangar[0], dn = H ? Math.hypot(x - H.x, z - H.z) : d; if (o.D) o.D.visible = dn < VICINO; if (o.mac) o.mac.visible = d < 1500;
       if (o.sock && d < 700) this.muoviManica(o.sock);

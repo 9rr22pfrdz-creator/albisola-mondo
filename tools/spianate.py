@@ -330,7 +330,7 @@ for p in CFG.get('piazzole', []):   # eliporti fuori dai campi: su un tetto pian
     if p.get('tetto'):
         b = next(b for q in [r, *[riq(r.i + i, r.j + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]] if q for b in q.d['b'] if b['id'] == p['tetto']); g = Polygon([b['r'][k:k + 2] for k in range(0, len(b['r']), 2)])
         assert b['rk'] == 0 and g.buffer(-p['r'] - 1).contains(Point(p['x'], p['z'])), p['id'] + ': il tetto non basta'
-        e['y'] = R(b['y1'] + .5); e['tetto'] = p['tetto']
+        e['y'] = R(b['y1'] + .5); e['tetto'] = p['tetto']; e['tetti'] = [R(b['y1'] + .06), [R(v) for v in b['r']]]   # il tetto intorno si calpesta: chi scende dall'elicottero non ci casca dentro
     elif p.get('molo'): e['y'] = R(p['molo'] + .15); e['molo'] = 1
     if p.get('k'): e['k'] = p['k']
     v['eliporti'] = [e]; v['ingresso'] = dict(zip('xz', p['ingresso'])) if p.get('ingresso') else dict(x=p['x'], z=p['z']); VOCI.append(v)

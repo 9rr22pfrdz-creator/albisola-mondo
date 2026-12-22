@@ -294,7 +294,7 @@
   {
    "id": "palacrociere",
    "nome": "Eliporto del porto",
-   "testo": "Piazzola sul tetto della stazione marittima di Savona.",
+   "testo": "Piazzola sul tetto della stazione marittima di Savona: ci si arriva solo in volo.",
    "x": -2029,
    "z": 3063,
    "r": 10,
@@ -302,8 +302,8 @@
   },
   {
    "id": "molo",
-   "nome": "Eliporto del molo",
-   "testo": "Piazzola in testa al molo di Albissola Marina.",
+   "nome": "Eliporto dell'isolotto",
+   "testo": "Piazzola sull'isolotto di scogli davanti alla spiaggia di Albissola Marina: ci si arriva in volo o in barca.",
    "x": -566,
    "z": 1186,
    "r": 8.5,
@@ -313,8 +313,8 @@
    "id": "diga",
    "nome": "Eliporto della diga",
    "testo": "Piazzola sulla diga del porto turistico di Celle.",
-   "x": 4625,
-   "z": -1664,
+   "x": 4628.5,
+   "z": -1637,
    "r": 10,
    "molo": 0.9
   }
