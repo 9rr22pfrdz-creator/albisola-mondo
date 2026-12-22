@@ -117,7 +117,7 @@ void main(){
   gl_Position = projectionMatrix * mv; gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999);
 }`;
 const FRAG = `
-uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL2, uL3; uniform vec2 uO0, uO1, uO2, uO3; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform mediump vec3 uTop, uDeep, uMid, uTurq, uSunC, uFoam, uLamp; uniform float uT, uSw, uNear;
+uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL2, uL3; uniform vec2 uO0, uO1, uO2, uO3; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform mediump vec3 uTop, uDeep, uMid, uTurq, uSunC, uFoam, uLamp; uniform float uT, uSw, uNear, uSrgb;
 varying highp vec4 vA; varying vec4 vW; varying mediump vec4 vM, vHz, vK; varying mediump vec3 vG;
 void main(){
   // colori, pesi e letture di trama in mezza precisione (sui telefoni costano meno); posizioni, normale e luccichio restano in precisione piena
@@ -158,7 +158,7 @@ void main(){
 #if Q > 0
   float sp = r0.b * (0.5 + r1.b); gl *= mix(smoothstep(0.26, 0.7, sp) * 2.6, 0.35 + 1.5 * sp, clamp(far * 2.0 + 0.6 - uSun.y, 0.0, 1.0));   // da vicino e col sole alto punti di luce staccati, da lontano o col sole (la luna) basso una striscia
 #endif
-  gl = min(gl, 14.0 - 11.0 * far); }
+  gl = min(gl, 14.0 - 12.3 * far); }
   vec3 spec = mix(uSunC.ggg * vec3(0.55, 1.0, 1.25), uSunC, min(gl * gl * 0.07, 1.0)) * gl, c;   // dove il luccichio è diffuso (dall'alto) schiarisce l'acqua d'argento, non la ingrigisce
   float a = 1.0;
   if (m.g < 0.995 || dep < 14.0) {
@@ -188,8 +188,10 @@ void main(){
 #endif
   // di notte le luci della costa tremolano sull'acqua (sotto i piedi no: lì sarebbero chiazze marroni)
   if (uLamp.r > 0.0) c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.03 + F) * min(4.6, far * 13.0));
-  gl_FragColor = vec4(mix(c, vHz.rgb, vHz.a), mix(a, 1.0, vHz.a));
-#include <colorspace_fragment>
+  c = mix(c, vHz.rgb, vHz.a);
+  // allo schermo in sRGB con due radici al posto delle tre potenze (scarto sotto 1/255, all'orizzonte combacia col cielo); nelle viste dalle finestre resta lineare
+  if (uSrgb > 0.0) { c = min(c, vec3(1.0)); vec3 c1 = sqrt(c); c = max(c1 * 1.04021 + sqrt(c1) * 0.14242 - c * 0.13736 - 0.04826, vec3(0.0)); }
+  gl_FragColor = vec4(c, mix(a, 1.0, vHz.a));
 }`;
 
 export class Mare {
@@ -198,15 +200,16 @@ export class Mare {
     const deep = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat); deep.needsUpdate = true;   // finché la mappa non arriva (o se manca): mare aperto
     const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), co = () => ({ value: new THREE.Color() });
     this.rip = rippleTex();
-    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uSg: { value: 0 },
+    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uSg: { value: 0 }, uSrgb: { value: 1 },
       uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 }, uNear: { value: 300 } };
+    U.uMapA.value.set(0, 0, 0, 0); U.uMapO.value.set(0.5, 0.7);   // senza mappa si legge sempre un punto di mare aperto (il vettore di serie finiva in 1 e mezzo mare era foschia)
     if (!this.q) LAY[0][0] = 9.3;   // con una trama sola la piastrella è più grande: la ripetizione si nota meno
     LAY.forEach(([L, a], i) => { U['uO' + i] = v2(); U['uL' + i] = v4(); U['uL' + i].value.set(Math.cos(a) / L, Math.sin(a) / L, -Math.sin(a) / L, Math.cos(a) / L); });
     this.mat = new THREE.ShaderMaterial({ defines: { Q: this.q, FAR: (o.far * 0.94).toFixed(1), PIX: ['0.0021', '0.0015', '0.001'][this.q], MB: f3(this.rip.userData.mb) }, uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, toneMapped: false });
-    this.mesh = new THREE.Mesh(seaGrid(40000, this.q ? 32 : 24), this.mat); this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -1; scene.add(this.mesh);   // la prima delle cose trasparenti: vetri, fumo e scie si disegnano sopra
+    this.mesh = new THREE.Mesh(seaGrid(40000, this.q > 1 ? 32 : 24), this.mat); this.mesh.frustumCulled = false;
+    this.mesh.onBeforeRender = (R) => { U.uSrgb.value = R.getRenderTarget() ? 0 : 1; }; this.mesh.renderOrder = -1; scene.add(this.mesh);   // la prima delle cose trasparenti: vetri, fumo e scie si disegnano sopra
   }
-  async load(q = '') {
+  async load(q = '', prove = 3) {
     try {
       const [J, im] = await Promise.all([fetch('data/fondale.json' + q).then((r) => r.json()), new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'data/fondale.webp' + q; })]);
       const { w, h } = J, cv = document.createElement('canvas'); cv.width = w; cv.height = h * 4; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
@@ -215,7 +218,7 @@ export class Mare {
       const t = new THREE.DataTexture(D, w, h, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; t.generateMipmaps = true; t.needsUpdate = true;
       this.map = { ...J, D }; this.u.tMap.value = t; const kx = 1 / (J.s * w), kz = 1 / (J.s * h); this.u.uMapA.value.set(J.u[0] * kx, J.u[1] * kx, -J.u[1] * kz, J.u[0] * kz);
       SEAW.calm = (x, z) => this.calm(x, z); this.follow(this.eye);
-    } catch (e) { console.warn('mare: mappa del fondale non caricata', e); }
+    } catch (e) { if (prove > 1) return new Promise((ok) => setTimeout(ok, 4000)).then(() => this.load(q, prove - 1)); console.warn('mare: mappa del fondale non caricata', e); }   // rete che salta un attimo: si riprova
   }
   // ampiezza delle onde (0..1) dalla mappa, come nel vertex (bilineare)
   calm(x, z) {
