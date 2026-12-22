@@ -2340,7 +2340,7 @@ function updatePara(dt) {
   const gx = ST.fyaw - (ST.fy0 ?? ST.fyaw), gp = ST.fpitch - (ST.fp0 ?? ST.fpitch); ST.look = K.KeyV || K.KeyB || touch.back ? 1 : 0;
   const f = VOL.scende(dt, x, y, gx, gp); ST.fy0 = ST.fyaw; ST.fp0 = ST.fpitch;
   if (f) { hero.ride = null; ST.fy0 = ST.fp0 = undefined; } else hero.ride = APPESO;
-  jumpQ = false; ARM.idle(); hero.speed = 0; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
+  jumpQ = false; ARM.idle(); hero.speed = 0; hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
 }
 // ---------------- armi (js/weapons.js): bersagli, colpi a segno, interfaccia
 const NOPEDS = [], ARMC = { hero: null, aim: false, fire: false, firePress: false, next: 0, reload: false, melee: false, can: false, first: false, free: false, cy: 0, cp: 0, cam: null, peds: null, extra: [], boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();

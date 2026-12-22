@@ -26,7 +26,7 @@ export const VOLO = {
   rondine: { vmax: 61, vs: 21, vr: 25, acc: 3.7, tk: 0.65, ki: 0.1, as: 0.27, nm: 3.6, pr: 1.3, ar: 4.5, fi: 0.9, gu: 0.28, gd: 0.34, brk: 4.2, cei: 1500, fl: 0.62, ta: 0.02, wb: 1.7, tr: 1.2, span: 10.4, len: 7.4, up: 2.7, ruvido: 0, eng: 0.25 },
   saetta: { vmax: 105.6, vs: 27, vr: 33, acc: 5.2, tk: 0.62, ki: 0.13, as: 0.3, nm: 8, pr: 4.4, ar: 9, fi: 1.15, gu: 0.7, gd: 0.75, brk: 4.6, cei: 2500, fl: 0.65, ta: 0.2, wb: 4.2, tr: 1.05, span: 7.6, len: 6.6, up: 2.2, ruvido: 0, eng: 0.18 },
   gabbiano: { vmax: 116.7, vs: 34, vr: 40, acc: 4.1, tk: 0.62, ki: 0.15, as: 0.26, nm: 3.2, pr: 0.95, ar: 3, fi: 0.85, gu: 0.3, gd: 0.32, brk: 4.6, cei: 2500, fl: 0.7, ta: 0.0, wb: 5.2, tr: 2.5, span: 17, len: 13.6, up: 4.7, ruvido: 1, eng: 0.4, gear: true },
-  falco: { vmax: 264, vs: 55, vr: 65, acc: 7.9, dry: 5.8, tk: 0.25, ki: 0.2, as: 0.36, nm: 8.5, pr: 4, ar: 8, fi: 1.36, gu: 0.95, gd: 0.85, brk: 6.2, cei: 3000, fl: 0.85, ta: 0.0, wb: 5.0, tr: 1.45, span: 9.2, len: 14.6, up: 4.4, ruvido: 2, eng: 0.7, gear: true, chute: true, jet: true },
+  falco: { vmax: 264, vs: 55, vr: 65, acc: 7.9, dry: 5.8, tk: 0.25, ki: 0.2, as: 0.36, nm: 8.5, pr: 4, ar: 8, fi: 1.36, gu: 0.95, gd: 0.85, brk: 6.2, cei: 3000, fl: 0.55, ta: 0.0, wb: 5.0, tr: 1.45, span: 9.2, len: 14.6, up: 4.4, ruvido: 2, eng: 0.7, gear: true, chute: true, jet: true },
   albatro: { vmax: 58.3, vs: 22, vr: 26, acc: 3.6, tk: 0.65, ki: 0.1, as: 0.27, nm: 3.4, pr: 1.1, ar: 3.6, fi: 0.85, gu: 0.26, gd: 0.32, brk: 2, cei: 1500, fl: 0.6, ta: 0.0, wb: 3, tr: 2.2, span: 11, len: 8.6, up: 3.8, ruvido: 0, eng: 0.3, float: true },
   // elicotteri: vb, vl velocità indietro e di lato; su, giu velocità verticali; ti inclinazione massima; ya imbardata (rad/s); ro raggio del
   // rotore, hr sua quota; ac quanto è pronto a cambiare velocità; sp secondi per mandare il rotore a regime
@@ -224,6 +224,8 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     const en = sst(1.08, 1.45, v / P.vs); if (gT > 0) gT *= en;   // piano non si sale: prima la velocità
     if (v < P.vs * 1.18 && h > 1) gT = Math.min(gT, -clamp((1.18 - v / P.vs) * 1.6, 0, 0.3));
     if (car.y > P.cei - 150) gT = Math.min(gT, clamp((P.cei - car.y) / 150, -0.2, 1) * P.gu);
+    // manetta chiusa, vicino a terra e levetta ferma: si posa da sé, invece di galleggiare in piano finché finisce la pista
+    if (A.lev < 0.12 && h < 30 && !A.solo) gT -= sst(30, 12, h) * Math.max(0, 1 - Math.abs(y) * 1.6) * Math.asin(Math.min(0.9, Math.min(h * P.fl * 0.45 + 0.7, v * 0.07) / v));
     // richiamata vicino a terra, e davanti a un monte che sale
     const ax = car.x + V[0] * 2.4, az = car.z + V[2] * 2.4, ga = Math.max(0, w.groundAt(ax, az), w.groundAt((car.x + ax) / 2, (car.z + az) / 2));
     let vm = -(h * P.fl + 0.75); if (ga - floor > 9) vm = Math.max(vm, (ga + 22 - car.y) / 2.4);
