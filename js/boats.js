@@ -292,13 +292,16 @@ export class Marina {
 // ---- scie: strisce bianche sull'acqua dietro a chi va (la mia barca e quelle che girano), che si allargano e sbiadiscono
 const WMAX = 900;
 export class Wakes {
-  constructor(scene) {
-    this.pts = new Map(); this.g = new THREE.BufferGeometry();
+  constructor(scene, mare) {
+    this.mare = mare; this.pts = new Map(); this.g = new THREE.BufferGeometry();
     this.pos = new Float32Array(WMAX * 6 * 3); this.al = new Float32Array(WMAX * 6);
     this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.g.setAttribute('a', new THREE.BufferAttribute(this.al, 1));
-    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { lvl: { value: 1 } }]),
-      vertexShader: 'attribute float a; varying float va;\n#include <fog_pars_vertex>\nvoid main(){ va = a; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-      fragmentShader: 'uniform float lvl; varying float va;\n#include <fog_pars_fragment>\nvoid main(){ gl_FragColor = vec4(vec3(0.93,0.96,0.97) * lvl, va);\n#include <fog_fragment>\n}' });
+    // la schiuma della scia usa il merletto della trama del mare (js/mare.js) e segue le onde disegnate; a: quanta schiuma c'è (piena sotto poppa, poi si sfilaccia)
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { lvl: { value: 1 }, tRip: { value: null }, uO: { value: new THREE.Vector2() } }]),
+      vertexShader: 'attribute float a; varying float va; varying vec2 vp; uniform vec2 uO;\n#include <fog_pars_vertex>\nvoid main(){ va = a; vp = (position.xz - uO) / 5.0; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+      fragmentShader: 'uniform float lvl; uniform sampler2D tRip; varying float va; varying vec2 vp;\n#include <fog_pars_fragment>\nvoid main(){ float l = texture2D(tRip, vp).a; gl_FragColor = vec4(vec3(0.93,0.96,0.97) * lvl, clamp(va * 0.45 + smoothstep(1.0 - va * 1.25, 1.35 - va, l), 0.0, 1.0) * min(1.0, va * 5.0));\n#include <fog_fragment>\n}' });
+    if (mare) this.mat.uniforms.tRip.value = mare.rip;
     this.mesh = new THREE.Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
   // un punto della scia di chi (id): posizione, direzione, larghezza (dalla barca) e forza (dalla velocità)
@@ -309,7 +312,8 @@ export class Wakes {
     L.push({ x, z, yaw, w, k, t }); if (L.length > 90) L.shift();
   }
   update(t, lvl = 1) {
-    let n = 0; this.mat.uniforms.lvl.value = lvl;
+    let n = 0; const M = this.mare; this.mat.uniforms.lvl.value = lvl; if (M) this.mat.uniforms.uO.value.set(Math.round(M.eye.x / 50) * 50, Math.round(M.eye.z / 50) * 50);
+    const hi = (p) => (M ? M.high(p[0], p[1]) : 0) + 0.04;
     for (const [id, L] of this.pts) {
       while (L.length && t - L[0].t > 9) L.shift();
       if (!L.length) { this.pts.delete(id); continue; }
@@ -317,15 +321,15 @@ export class Wakes {
         const A = L[i], B = L[i + 1]; if (Math.hypot(A.x - B.x, A.z - B.z) > 12) continue;
         const ea = (t - A.t), eb = (t - B.t), wa = A.w * (0.6 + ea * 0.9), wb = B.w * (0.6 + eb * 0.9);
         const aa = A.k * Math.max(0, 1 - ea / 9) ** 1.5 * 0.5, ab = B.k * Math.max(0, 1 - eb / 9) ** 1.5 * 0.5;
-        const ra = [Math.cos(A.yaw), -Math.sin(A.yaw)], rb = [Math.cos(B.yaw), -Math.sin(B.yaw)], y = 0.04;
+        const ra = [Math.cos(A.yaw), -Math.sin(A.yaw)], rb = [Math.cos(B.yaw), -Math.sin(B.yaw)];
         const P = [[A.x + ra[0] * wa, A.z + ra[1] * wa, aa * 0.35], [A.x - ra[0] * wa, A.z - ra[1] * wa, aa * 0.35], [B.x - rb[0] * wb, B.z - rb[1] * wb, ab * 0.35], [B.x + rb[0] * wb, B.z + rb[1] * wb, ab * 0.35]];
         // due bordi più bianchi e il centro più chiaro: due quadrilateri per lato (bordo, centro)
         const C = [[(A.x), (A.z), aa], [(B.x), (B.z), ab]];
         const quads = [[P[0], [C[0][0], C[0][1], aa * 0.55], [C[1][0], C[1][1], ab * 0.55], P[3]], [[C[0][0], C[0][1], aa * 0.55], P[1], P[2], [C[1][0], C[1][1], ab * 0.55]]];
         for (const q of quads) {
           if (n >= WMAX) break;
-          const o = n * 18, ao = n * 6, V = [q[0], q[1], q[2], q[0], q[2], q[3]];
-          for (let v = 0; v < 6; v++) { this.pos[o + v * 3] = V[v][0]; this.pos[o + v * 3 + 1] = y; this.pos[o + v * 3 + 2] = V[v][1]; this.al[ao + v] = V[v][2]; }
+          const o = n * 18, ao = n * 6, V = [q[0], q[1], q[2], q[0], q[2], q[3]]; for (const p of q) if (p.length < 4) p.push(hi(p));
+          for (let v = 0; v < 6; v++) { this.pos[o + v * 3] = V[v][0]; this.pos[o + v * 3 + 1] = V[v][3]; this.pos[o + v * 3 + 2] = V[v][1]; this.al[ao + v] = V[v][2]; }
           n++;
         }
       }

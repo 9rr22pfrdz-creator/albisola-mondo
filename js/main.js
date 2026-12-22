@@ -7,6 +7,7 @@ import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models
 import { Glass } from './glass.js?v=gt57';
 import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt57';
 import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt57';
+import { Mare } from './mare.js?v=gt57';
 import { Traffic } from './traffic.js?v=gt57';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt57';
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt57';
@@ -140,50 +141,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.Sha
       float m = max(dot(d, moonDir), 0.0); c += vec3(0.85, 0.9, 1.0) * (smoothstep(0.99962, 0.9998, m) * 1.5 + pow(m, 40.0) * 0.05) * moonGlow;
       if (stars > 0.0 && d.y > 0.0) { vec3 p = d * 240.0, ip = floor(p); float r = h31(ip); vec3 f = fract(p) - 0.5;
         c += vec3(0.9, 0.95, 1.0) * step(0.9965, r) * smoothstep(0.4, 0.05, length(f)) * stars * smoothstep(0.0, 0.22, d.y) * (0.35 + 0.65 * fract(r * 71.3)); }
-      if (d.y < 0.0) c = mix(hor, hor * vec3(0.35, 0.5, 0.6), clamp(-d.y*6.0,0.0,1.0));
+      if (d.y < 0.0) c = mix(hor, hor * vec3(0.35, 0.5, 0.6), clamp(-d.y*6.0-0.75,0.0,1.0));   // appena sotto l'orizzonte resta foschia: dall'alto il mare finisce lì
       gl_FragColor = vec4(c, 1.0);
 #include <colorspace_fragment>
 }`,
 }));
 sky.renderOrder = -10; scene.add(sky);
-// mare
-const seaMat = new THREE.ShaderMaterial({
-  transparent: true, fog: true,
-  uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { t: { value: 0 }, sunDir: { value: SUN_DIR }, camPos: { value: new THREE.Vector3() }, skyc: { value: DN.seaSky }, lcol: { value: new THREE.Color(1, 0.92, 0.75) }, lvl: { value: 1 } }]),
-  vertexShader: `varying vec3 wp;
-#include <fog_pars_vertex>
-    void main(){ vec4 w = modelMatrix * vec4(position,1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-#include <fog_vertex>
-}`,
-  fragmentShader: `uniform float t, lvl; uniform vec3 sunDir, camPos, skyc, lcol; varying vec3 wp;
-#include <fog_pars_fragment>
-    float wv(vec2 p, vec2 d, float f, float s){ return sin(dot(p, d) * f + t * s); }
-    void main(){
-      vec2 p = wp.xz;
-      float dx = 0.0, dz = 0.0;
-      vec2 D[4]; D[0]=vec2(0.8,0.6); D[1]=vec2(-0.5,0.86); D[2]=vec2(0.2,-0.98); D[3]=vec2(-0.9,-0.3);
-      float F[4]; F[0]=0.21; F[1]=0.37; F[2]=0.83; F[3]=1.7;
-      for (int i=0;i<4;i++){ float a = 0.5 / F[i]; float c = cos(dot(p, D[i]) * F[i] + t * (1.2 + F[i])); dx += D[i].x * c * a * F[i] * 0.12; dz += D[i].y * c * a * F[i] * 0.12; }
-      vec3 n = normalize(vec3(-dx, 1.0, -dz));
-      vec3 v = normalize(camPos - wp);
-      float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-      vec3 deep = vec3(0.03, 0.17, 0.27) * lvl;
-      vec3 c = mix(deep, skyc, 0.15 + fr * 0.75);
-      vec3 h = normalize(sunDir + v); c += lcol * pow(max(dot(n, h), 0.0), 220.0) * 2.5;
-      float dist = length(camPos.xz - p);
-      float a = mix(0.72, 0.96, clamp(dist / 120.0, 0.0, 1.0));
-      gl_FragColor = vec4(c, a);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      #include <fog_fragment>
-    }`,
-});
-seaMat.uniforms.skyc.value = DN.seaSky; seaMat.uniforms.sunDir.value = SUN_DIR;   // merge() copia i valori: qui servono quelli vivi (di notte il mare restava chiaro come di giorno)
-// griglia fitta sotto la camera e larga verso l'orizzonte: con due soli triangoli enormi la profondità perdeva precisione e, secondo dove si
-// guardava, l'acqua copriva la barca o lasciava scoperto il fondale
-const seaGeo = new THREE.PlaneGeometry(2, 2, 41, 41).rotateX(-Math.PI / 2), seaR = (QUAL.far + 2000) * 1.1;
-{ const a = seaGeo.attributes.position, k = (u) => (0.008 * u + 0.992 * u ** 5) * seaR; for (let i = 0; i < a.count; i++) a.setXYZ(i, k(a.getX(i)), 0, k(a.getZ(i))); seaGeo.computeBoundingSphere(); }
-const sea = new THREE.Mesh(seaGeo, seaMat); sea.position.y = 0.0; sea.renderOrder = 2; scene.add(sea);
+// mare (js/mare.js, gt59)
+const MARE = new Mare(scene, { q: OPT.q, far: QUAL.far + 2000 }), MARE_READY = MARE.load('?v=' + V);
 // colline sullo sfondo oltre i bordi della mappa (nord, est, ovest)
 {
   const g = new THREE.BufferGeometry(); const P = [];
@@ -270,7 +235,7 @@ if (G.veh && G.veh[2] && G.garage.some((e) => e.id === G.veh[2])) NOW.reg = G.ve
 if (G.vd && G.vd.hp > HP.FIRE) { NOW.group.position.set(car.x, car.y, car.z); NOW.group.rotation.set(0, car.yaw, 0); dmgOf(NOW).restore(G.vd); }
 const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, vx, vz, w): si possono spingere
 // ---------------- mare (gt50, js/boats.js): barche ormeggiate e in secca, barche al largo con la scia, l'idrovolante al suo posto
-const MARINA = new Marina(scene, SEAD), WAKES = new Wakes(scene), SEA = new SeaTraffic(scene, SEAD, WAKES);
+const MARINA = new Marina(scene, SEAD), WAKES = new Wakes(scene, MARE), SEA = new SeaTraffic(scene, SEAD, WAKES);
 const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
@@ -971,14 +936,14 @@ function windowView(d, face = -1) {
   cc.position.set(d.x + s * 0.7, (d.fy ?? 0) + 1.55, d.z + c * 0.7); cc.rotation.set(0, d.a + Math.PI, 0);
   if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); }
   cc.updateMatrixWorld(true);
-  const p = cc.position, skyP = sky.position.clone(), seaP = sea.position.clone(), seaC = seaMat.uniforms.camPos.value.clone(), au = renderer.shadowMap.autoUpdate, rt0 = renderer.getRenderTarget();
-  sky.position.copy(p); sea.position.x = p.x; sea.position.z = p.z; seaMat.uniforms.camPos.value.copy(p);
+  const p = cc.position, skyP = sky.position.clone(), au = renderer.shadowMap.autoUpdate, rt0 = renderer.getRenderTarget();
+  sky.position.copy(p); MARE.follow(p);
   const fl = FX3.light, flp = fl.parent; if (flp !== scene) scene.add(fl);   // la luce degli scoppi sta nella stanza: le luci del mondo devono restare quelle (stessi shader)
   for (let i = face < 0 ? 0 : face, n = face < 0 ? 6 : face + 1; i < n; i++) {
     const cam = cc.children[i]; cityLights(cam); renderer.setRenderTarget(VIEW.rt, i); renderer.render(scene, cam); renderer.shadowMap.autoUpdate = false;
   }
   renderer.shadowMap.autoUpdate = au; renderer.setRenderTarget(rt0);
-  sky.position.copy(skyP); sea.position.copy(seaP); seaMat.uniforms.camPos.value.copy(seaC); if (flp && flp !== scene) flp.add(fl);
+  sky.position.copy(skyP); MARE.follow(camera.position); if (flp && flp !== scene) flp.add(fl);
   return VIEW.rt.texture;
 }
 // il posto auto davanti alle case tue: sul bordo della strada più vicina al portone, dalla parte della casa (righe gialle).
@@ -2583,7 +2548,7 @@ function updateFoot(dt) {
   else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
   // a terra (scoppio, investimento, morte): il corpo nuovo cade all'indietro e poi si rialza con le mosse sue
   const lying = hero.down > 0 && HM.body() ? hero.downT - hero.down : -1; hero.fallen = lying < 0 ? -1 : lying * 1.5; hero.rise = lying > 1 && hero.down < 1.05 ? 0.35 + (1.05 - hero.down) * 1.1 : -1;
-  HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0);
+  HM.pose(hero, dt); HERO.position.set(hero.x, hero.y + (hero.swim ? seaWave(hero.x, hero.z, SEA.t)[0] : 0), hero.z); HERO.rotation.set(0, hero.a, 0);   // a nuoto segue l'onda
   INT.pose(HM, HERO, dt);   // la stanza può mettere l'eroe in posa (seduto in poltrona dal parrucchiere)
   if (EAT.t > 0) {   // al bancone: il braccio alla bocca con quello che si è preso
     const u = 1 - (EAT.t -= dt) / EATT, k = smooth(0.04, 0.36, u) * (1 - smooth(0.74, 0.98, u)); sipArm(HM.J, k, EAT.it); HM.over.ra = k;
@@ -2688,7 +2653,7 @@ Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
-Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
+Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
 function setBackground(bg) {
@@ -2719,7 +2684,7 @@ function dayNight(dt, fx, fz) {
   hemi.color.copy(DN.hemiSky); hemi.groundColor.copy(DN.hemiGround); hemi.intensity = DN.hemiI;
   scene.fog.color.copy(DN.hor);
   const su = sky.material.uniforms; su.sunGlow.value = DN.sunGlow; su.moonGlow.value = DN.moonGlow; su.stars.value = DN.stars;
-  const sea = seaMat.uniforms; sea.lvl.value = 0.1 + 0.9 * DN.level; sea.lcol.value.copy(DN.light).multiplyScalar(Math.min(1, DN.lightI / 2.2 + DN.moonGlow * 0.3));
+  MARE.light(SUN_DIR);
   const env = 0.12 + 0.88 * DN.level; setCarLevel(env); for (const q of ENVM) q[0].envMapIntensity = q[1] * env;
   // fari: accesi dal tramonto all'alba quando si guida
   const on = ST.mode === 'car' ? DN.lamps : 0, v = VEHICLES[NOW.veh], yw = car.yaw, cp = Math.cos(car.pitch || 0);
@@ -2927,6 +2892,7 @@ function frame(now) {
       updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);
       ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
     } else {
+    car.T = SEA.t;   // un orologio solo per le onde: quello del mare disegnato
     if (ST.mode === 'car') {
       car.update(dt, ST.started && !SV.st && !ACT.hold() ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });   // conto alla rovescia di una gara: fermo
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
@@ -2979,8 +2945,7 @@ function frame(now) {
   dayNight(ST.paused ? 0 : dt, fx, fz);
   sun.position.set(px + SUN_DIR.x * 200, py + SUN_DIR.y * 200, pz + SUN_DIR.z * 200); sun.target.position.set(px, py, pz);
   sky.position.copy(camera.position);
-  seaMat.uniforms.t.value = ST.t; seaMat.uniforms.camPos.value.copy(camera.position);
-  sea.position.x = camera.position.x; sea.position.z = camera.position.z;
+  MARE.update(SEA.t, camera.position);   // stesso orologio delle barche
   // HUD
   streetT -= dt; if (streetT <= 0 && !INT.shown) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); $('#street').textContent = tn ? tn : r ? r.name : ''; }
   miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
