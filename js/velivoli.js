@@ -107,7 +107,7 @@ export class Velivoli {
     // in volo: quota, durata, consigli
     if (here && car.fly) {
       const A = car.A, d = Math.hypot(...A.V) * dt; this.voloT += dt; if (A.flying > 1) { G.st.flyKm = (G.st.flyKm || 0) + d / 1000; G.st.flyT = (G.st.flyT || 0) + dt; G.st.flyH = Math.max(G.st.flyH || 0, car.y); G.st.flyV = Math.max(G.st.flyV || 0, car.kmh); }
-      if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > PARA.minH) S.help.tip('paraV', S.isTouch ? 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: tocca due volte il pulsante per scendere.' : 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: premi F due volte.', 9);
+      if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > PARA.minH) S.help.tip('paraV', S.isTouch ? 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: tocca due volte il pulsante per scendere.' : 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: premi F due volte.', 9, { ok: () => this.vola() && car.fly });
     } else if (!car.fly) this.voloT = 0;
     // affonda: dopo un attimo si è fuori a nuotare, e il velivolo sparisce sul fondo
     if (car.S.volo && car.sink) { if (ST.mode === 'car' && car.sink > 3.2 && !N.dead) S.fuori(); if (car.sink > 10 && !N.gone && ST.mode === 'foot') { N.gone = true; N.dead = true; S.scene.remove(N.group); car.u = car.v = car.r = 0; } }
@@ -120,16 +120,17 @@ export class Velivoli {
   }
   spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
   dritte(v, A) {   // consigli la prima volta, uno per volta
-    const { help, isTouch, OPT } = this.C;
-    if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8);
-    if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, FRENO apre il paracadute freno.', 10);
-    else if (v.heli) help.tip('volo2', isTouch ? 'Lascia GAS e FRENO e l\'elicottero resta alla sua quota. Avanti con la levetta corre, di lato gira; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, A e D girano, Q ed E spostano di lato; si posa quasi ovunque, anche sui tetti piani.', 10);
-    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, FRENO.' : 'Per atterrare: Spazio fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, Spazio frena.', 10);
+    const { help, isTouch } = this.C, q = { ok: () => this.vola() && this.C.car.fly };
+    if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8, { ...q, first: true });
+    if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, FRENO apre il paracadute freno.', 10, q);
+    else if (v.heli) help.tip('volo2', isTouch ? 'Lascia GAS e FRENO e l\'elicottero resta alla sua quota. Avanti con la levetta corre, di lato gira; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, A e D girano, Q ed E spostano di lato; si posa quasi ovunque, anche sui tetti piani.', 10, q);
+    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, FRENO.' : 'Per atterrare: Spazio fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, Spazio frena.', 10, q);
   }
   benvenuto(veh) {   // appena saliti
-    const v = VEHICLES[veh], { help, isTouch, car } = this.C; azzeraVolo(); if (car.A) car.A.solo = false;   // uno lasciato in volo e atterrato da sé: di nuovo ai comandi
-    if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni GAS, il rotore va a regime e si sale; FRENO scende. La levetta sinistra lo porta avanti, indietro e lo gira.' : 'Elicottero: tieni Maiusc (o W), il rotore va a regime e si sale; Spazio scende. W e S avanti e indietro, A e D girano, Q ed E di lato.', 11);
-    else help.tip(v.air ? 'aereo2' : 'aereo', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, tirata giù alza il muso. Dai tutta manetta sulla pista' + (v.air ? '' : ' o in mare aperto') + ' e si stacca da solo.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. Freccia giù (S) alza il muso, su (W) lo abbassa, A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' sulla pista' : ' in mare aperto') + ' e si stacca da solo.', 12);
+    const v = VEHICLES[veh], { help, isTouch, car } = this.C; azzeraVolo(); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
+    if (car.A) car.A.solo = false;   // uno lasciato in volo e atterrato da sé: di nuovo ai comandi
+    if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni GAS, il rotore va a regime e si sale; FRENO scende. La levetta sinistra lo porta avanti, indietro e lo gira.' : 'Elicottero: tieni Maiusc (o W), il rotore va a regime e si sale; Spazio scende. W e S avanti e indietro, A e D girano, Q ed E di lato.', 11, subito);
+    else help.tip(v.air ? 'aereo2' : 'aereo', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, tirata giù alza il muso. Dai tutta manetta sulla pista' + (v.air ? '' : ' o in mare aperto') + ' e si stacca da solo.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. Freccia giù (S) alza il muso, su (W) lo abbassa, A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' sulla pista' : ' in mare aperto') + ' e si stacca da solo.', 12, subito);
   }
   // ---------- eventi del volo (car.events): true se è tutto fatto qui
   evento(e) {

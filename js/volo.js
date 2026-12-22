@@ -150,7 +150,7 @@ function seaStep(car, A, P, dt, thr, brk, pw, inp) {
 }
 function lift(car, A, P, roll) {
   const p = P.as * 0.8 * Math.min(1, (P.vs / Math.max(1, car.u)) ** 2 * 1.35); setPose(A, car.yaw, car.pitch + Math.max(0, p - A.nose * 0), roll);
-  A.V = [Math.sin(car.yaw) * car.u, Math.max(0.6, car.u * Math.sin(car.pitch - A.nose)), Math.cos(car.yaw) * car.u]; A.W = [0, 0, 0]; car.y += 0.05; car.fly = car.air = true; A.flying = 0; A.chute = 0; A.n = 1; car.events.push({ t: 'takeoff' }); pose(car, A);
+  A.V = [Math.sin(car.yaw) * car.u, Math.max(0.6, car.u * Math.sin(car.pitch - A.nose)), Math.cos(car.yaw) * car.u]; A.W = [0, 0, 0]; car.y += 0.05; car.fly = car.air = true; A.flying = 0; A.sale = 1; A.chute = 0; A.n = 1; car.events.push({ t: 'takeoff' }); pose(car, A);
 }
 
 // ---- rullaggio, corsa di decollo, frenata
@@ -222,6 +222,8 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     let bT = x * fm; if (h < 14) bT *= clamp(h / 14, 0.12, 1);   // rasoterra niente ali giù
     const db = near2(bT - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
     let gT = y >= 0 ? y * P.gu : y * P.gd;
+    // appena decollati, a manetta su e levetta ferma: si sale piano da sé fino a cinquanta metri, sopra tetti e viadotti in fondo alla pista
+    if (A.sale) { if (h > 50 || y < -0.15 || A.lev < 0.6) A.sale = 0; else gT = Math.max(gT, P.gu * 0.45); }
     const en = sst(1.08, 1.45, v / P.vs); if (gT > 0) gT *= en;   // piano non si sale: prima la velocità
     if (v < P.vs * 1.18 && h > 1) gT = Math.min(gT, -clamp((1.18 - v / P.vs) * 1.6, 0, 0.3));
     if (car.y > P.cei - 150) gT = Math.min(gT, clamp((P.cei - car.y) / 150, -0.2, 1) * P.gu);
