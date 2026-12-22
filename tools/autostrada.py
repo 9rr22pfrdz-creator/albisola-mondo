@@ -6,7 +6,7 @@ Muri prodotti, sempre alla quota della strada (punti x, z, y) e sempre con la st
   (9 | 10, ...)                                    guardrail e New Jersey di prima
   (11, altezza, punti, 0.2, 1, stile, segni)       stile = posto in STILI; segni: 1 ferma l'auto, 2 sospeso (ponte o sopra un altro pezzo)
   (12, altezza libera, asse, mezza larghezza a destra, 1, tipo, mezza larghezza a sinistra in dm, lati coi sostegni)     copertura
-  (13, altezza, [base, base + verso], 0, 1, tipo, larghezza in dm)      1 colonnina SOS   2 portale segnaletico"""
+  (13, altezza, [base, base + verso], 0, 1, tipo, luce in dm)      1 colonnina SOS   2 portale segnaletico"""
 import math
 from shapely import STRtree
 from shapely.geometry import LineString, Point
@@ -242,7 +242,9 @@ def oggetti(vie, muri, lampione):
         if t: r, v, x, z, tx, tz = t; o = E.hw2_at(r, v) + 1.35; x -= tz * o; z += tx * o; y = E.y_at(r, v); muri.append((13, 1.9, [(x, z, y), (x + tx, z + tz, y)], 0.0, 1, 1, 0)); n_['sos'] += 1
     for c, s in I.PORTALI:
         t = _sulla_via(vie, c, s + I.SCARTO[c])
-        if t: r, v, x, z, tx, tz = t; o = E.hw2_at(r, v) + 1.5; x -= tz * o; z += tx * o; y = E.y_at(r, v); muri.append((13, 5.8, [(x, z, y), (x + tx, z + tz, y)], 0.0, 1, 2, round(o * 10))); n_['portali'] += 1
+        if t:   # un ritto fuori dal bordo destro, l'altro a sinistra: sulla mezzeria se l'altra carreggiata è affiancata, mai sulla sua corsia
+            r, v, x, z, tx, tz = t; o = E.hw2_at(r, v) + 1.5; sx = min(o, ASSI[1 - c].distance(Point(x, z)) / 2); x -= tz * o; z += tx * o; y = E.y_at(r, v)
+            muri.append((13, 5.8, [(x, z, y), (x + tx, z + tz, y)], 0.0, 1, 2, round((o + sx) * 10))); n_['portali'] += 1
     for c, a, b in I.LAMPIONI:
         for s in range(int(a), int(b), 40):
             t = _sulla_via(vie, c, s + I.SCARTO[c])

@@ -131,7 +131,7 @@ function oggetto(world, t, w, { quad, prism, post }) {
     const [c0, e0] = at(-0.2, -0.035), [c1, e1] = at(0.2, -0.035); prism(c0, e0, c1, e1, 0.004, y + 2.42, y + 2.7, y + 2.42, y + 2.7, [0.85, 0.85, 0.85], [0.85, 0.85, 0.85], true, true);
     t.coll.push({ c: [x, z, 0.25] });
   } else {   // portale a messaggio variabile: due ritti, traliccio e pannello scuro spento
-    const W = w[6] / 10 * 2, H = w[1], [bx, bz] = at(W, 0), gb = Math.min(y, world.groundAt(bx, bz)) - 0.4;
+    const W = w[6] / 10, H = w[1], [bx, bz] = at(W, 0), gb = Math.min(y, world.groundAt(bx, bz)) - 0.4;
     post(x, z, 0.2, g, y + H + 1, ZINC); post(bx, bz, 0.2, gb, y + H + 1, ZINC);
     for (const h of [H, H + 0.9]) for (const f of [-0.35, 0.35]) { const [a0, b0] = at(0, f), [a1, b1] = at(W, f); prism(a0, b0, a1, b1, 0.06, y + h, y + h + 0.12, y + h, y + h + 0.12, ZINC, ZINCt, true, true); }
     for (let s = 0; s < W - 0.5; s += 1.2) { const [a0, b0] = at(s, -0.35), [a1, b1] = at(Math.min(W, s + 1.2), -0.35), k = Math.round(s / 1.2) % 2; prism(a0, b0, a1, b1, 0.03, y + H + (k ? 0.05 : 0.85), y + H + (k ? 0.12 : 0.92), y + H + (k ? 0.85 : 0.05), y + H + (k ? 0.92 : 0.12), ZINC, ZINC, false, false); }
