@@ -87,7 +87,7 @@ const AMP = 'float seaAmp(vec4 m){ return (0.05 + 0.95 * m.b) * min(1.0, 0.1 + m
 // leggere: da vicino la piccola (6 m), da lontano e dall'alto, dove quella è ormai una tinta unita, una da 870 m. Sempre due letture
 // in tutto, sempre qualcosa di nitido da vedere, e nel punto di scambio valgono tutte e due la loro media: nessuna giunta (gt59, revisione).
 const VERT = `
-uniform sampler2D tMap, tRip; uniform vec4 uMapA, uL2, uL4, uPh; uniform vec2 uMapO, uO2, uO4; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform float uSw, uHaze, fogNear, fogFar;
+uniform sampler2D tMap, tRip; uniform vec4 uMapA, uL2, uL4, uPh; uniform vec2 uMapO, uO2, uO4; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform float uSw, uHaze, uSg, fogNear, fogFar;
 varying highp vec4 vA; varying vec4 vW, vM, vHz, vK; varying vec3 vG;
 ${AMP}
 void main(){
@@ -109,26 +109,29 @@ void main(){
   float y = h + (0.2 + 0.13 * uSw) * m.b * (1.0 - smoothstep(3.0, 14.0, s)) * (1.0 - smoothstep(60.0, ${NEAR1}.0, d));   // risacca: l'acqua sale e scende sulla battigia (un po' più alta, così il bordo lo fa la sfumatura e non lo spigolo del terreno)
   // foschia: verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea. Il mare va ben oltre
   // la terra che si disegna (40 km): in volo finisce all'orizzonte vero, dritto, non in un cerchio di nebbia. Fuori dalla mappa, dalla parte di terra, solo foschia
-  float g = clamp((d - fogNear) / (min(fogFar * 1.4, FAR * 1.25) - fogNear), 0.0, 1.0); g = g * g * (3.0 - 2.0 * g) * uHaze; g += (1.0 - g) * 0.8 * smoothstep(FAR * 0.7, FAR * 5.0, d);
-  g = max(g, max((1.0 - smoothstep(-0.06, 0.0, vA.w)), smoothstep(0.0, 0.06, max(-vA.z, vA.z - 0.95)) * (1.0 - smoothstep(0.5, 0.62, vA.w)))); float vs = max(-dot(V / d, uSun), 0.0);
-  vHz = vec4(uHor * mix(uTint * uTint * uTint, vec3(1.0), g) + uGlow * (vs * vs * vs), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
-  gl_Position = projectionMatrix * viewMatrix * vec4(p.x + modelMatrix[3].x, y, p.y + modelMatrix[3].z, 1.0); gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999);
+  // La distanza è quella lungo lo sguardo, come nella foschia della terra: la fine del mare resta parallela all'orizzonte, non un arco
+  vec4 mv = viewMatrix * vec4(p.x + modelMatrix[3].x, y, p.y + modelMatrix[3].z, 1.0); float av = -mv.z;
+  float g = clamp((av - fogNear) / (min(fogFar * 1.8, FAR * 1.7) - fogNear), 0.0, 1.0); g = g * g * (3.0 - 2.0 * g) * uHaze; g += (1.0 - g) * 0.85 * smoothstep(FAR * 0.9, FAR * 5.0, av);
+  g = max(g, max((1.0 - smoothstep(-0.06, 0.0, vA.w)), smoothstep(0.0, 0.06, max(-vA.z, vA.z - 0.95)) * (1.0 - smoothstep(0.5, 0.62, vA.w)))); float vs = max(-dot(V / d, uSun), 0.0), v3 = vs * vs * vs, v6 = v3 * v3;
+  vHz = vec4(uHor * mix(uTint * uTint * uTint, vec3(1.0), g) + uGlow * v3 + vec3(0.18, 0.153, 0.108) * (v6 * v6 * uSg * max(0.0, 1.0 - V.y / d * 16.0)), g);   // il velo d'aria sull'acqua è azzurro, solo in fondo è chiaro come il cielo
+  gl_Position = projectionMatrix * mv; gl_Position.z = min(gl_Position.z, gl_Position.w * 0.999999);
 }`;
 const FRAG = `
-uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL2, uL3; uniform vec2 uO0, uO1, uO2, uO3; uniform vec3 uEye, uSun, uHor, uTop, uGlow, uDeep, uMid, uTurq, uSunC, uFoam, uLamp, uTint; uniform float uT, uSw, uNear;
-varying highp vec4 vA; varying vec4 vW, vM, vHz, vK; varying vec3 vG;
+uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL2, uL3; uniform vec2 uO0, uO1, uO2, uO3; uniform vec3 uEye, uSun, uHor, uGlow, uTint; uniform mediump vec3 uTop, uDeep, uMid, uTurq, uSunC, uFoam, uLamp; uniform float uT, uSw, uNear;
+varying highp vec4 vA; varying vec4 vW; varying mediump vec4 vM, vHz, vK; varying mediump vec3 vG;
 void main(){
+  // colori, pesi e letture di trama in mezza precisione (sui telefoni costano meno); posizioni, normale e luccichio restano in precisione piena
   // la mappa si rilegge solo dove le celle sono più grandi dei suoi 4 m e il fondale cambia (vG.z); altrimenti basta quella dei vertici
-  vec4 m = vM; if (vG.z > 0.0) m = texture2D(tMap, vA.zw);
+  mediump vec4 m = vM; if (vG.z > 0.0) m = texture2D(tMap, vA.zw);
   float dep = m.r * m.r * 20.0, s = m.g * 64.0 - 6.0, E = m.b;
-  vec2 p = vA.xy; vec3 V = uEye - vec3(p.x, vW.x, p.y); float d = length(V), gust = vG.x, far = vK.x, w0 = vK.y, w1 = vK.w; vec3 v = V / d;
-  const vec4 ME = vec4(0.5, 0.5, MB, 0.5);
+  vec2 p = vA.xy; vec3 V = uEye - vec3(p.x, vW.x, p.y); float d = length(V); vec3 v = V / d; mediump float gust = vG.x, far = vK.x, w0 = vK.y, w1 = vK.w;
+  const mediump vec4 ME = vec4(0.5, 0.5, MB, 0.5);
   bool vic = w0 > 0.0; vec4 La = vic ? uL0 : uL2;   // si sceglie la coordinata, non la lettura: nessun salto nel livello della trama
-  vec4 ra = (texture2D(tRip, vec2(dot(p, La.xy), dot(p, La.zw)) + (vic ? uO0 : uO2)) - ME) * (vic ? w0 : vK.z), r1 = ME;
+  mediump vec4 ra = (texture2D(tRip, vec2(dot(p, La.xy), dot(p, La.zw)) + (vic ? uO0 : uO2)) - ME) * (vic ? w0 : vK.z), r1 = ME;
 #if Q > 0
   vec2 u1 = vec2(dot(p, uL1.xy), dot(p, uL1.zw)) + uO1; if (w1 > 0.0) r1 += (texture2D(tRip, u1) - ME) * w1;
 #endif
-  vec4 r0 = ME; if (vic) r0 += ra; else { gust = clamp(gust + ra.b * 0.55, 0.0, 1.0); }
+  mediump vec4 r0 = ME; if (vic) r0 += ra; else { gust = clamp(gust + ra.b * 0.55, 0.0, 1.0); }
   float amp = (0.35 + 0.65 * E) * (0.6 - 0.35 * far + (0.8 + 0.6 * far) * gust);   // dove passa il vento l'acqua si increspa, altrove resta liscia
 #if Q > 0
   vec2 sl = ra.xy * (vic ? 0.42 : 0.2) + (r1.xy - 0.5) * (0.46 - 0.3 * far);
@@ -144,11 +147,11 @@ void main(){
   float nv = dot(n, v), ns = dot(n, uSun), vs = dot(v, uSun); nv = max(nv, 0.05);   // faccette girate dall'altra parte: non si vedono, si raddrizzano
   float q = 1.0 - nv, q2 = q * q, F = 0.02 + (0.98 - 0.36 * far) * q2 * q2 * q;
   float ry = min(max(2.0 * nv * n.y - v.y, 0.0) + 0.07 * far, 1.0), rs = max(2.0 * nv * ns - vs, 0.0);
-  vec3 sky = mix(uHor, uTop, sqrt(ry)) * uTint + uGlow * (rs * rs * rs * (1.0 - ry) * (1.0 - ry));
+  mediump vec3 sky = mix(uHor, uTop, sqrt(ry)) * uTint + uGlow * (rs * rs * rs * (1.0 - ry) * (1.0 - ry));
   // acqua: turchese sul fondo basso, verde azzurra, poi blu (in porto è più scura e verde); quanto si vede il fondo dipende dalla strada che fa la luce
   float t1 = exp(-0.2 * dep - 0.75 * (1.0 - E)), t2 = t1 * t1; t2 *= t2;
   float hh = vW.x * 1.6 + (r1.b - MB) * 0.42 * amp * (1.0 - 0.6 * far);
-  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.85 + 0.32 * gust + hh) * (1.0 + far * (0.45 + (gust - 0.5) * 0.9));
+  mediump vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.85 + 0.32 * gust + hh) * (1.0 + far * (0.45 + (gust - 0.5) * 0.68));
   // sole (o luna): le faccette girate nel verso giusto; più larga lontano, dove le increspature non si distinguono più
   float ih = inversesqrt(2.0 + 2.0 * vs), c2 = max((nv + ns) * ih, 0.0); c2 *= c2; float m2 = 0.006 + 0.022 * far, fh = 1.0 - max((1.0 + vs) * ih, 0.0), fh2 = fh * fh, gl = 0.0;
   if (c2 > 0.8) { gl = exp((c2 - 1.0) / (c2 * m2)) / m2 * (0.02 + 0.98 * fh2 * fh2 * fh);
@@ -156,7 +159,7 @@ void main(){
   float sp = r0.b * (0.5 + r1.b); gl *= mix(smoothstep(0.26, 0.7, sp) * 2.6, 0.35 + 1.5 * sp, clamp(far * 2.0 + 0.6 - uSun.y, 0.0, 1.0));   // da vicino e col sole alto punti di luce staccati, da lontano o col sole (la luna) basso una striscia
 #endif
   gl = min(gl, 14.0 - 11.0 * far); }
-  vec3 spec = mix(uSunC.ggg * vec3(0.55, 1.0, 1.25), uSunC, min(gl * 0.3, 1.0)) * gl, c;   // dove il luccichio è diffuso (dall'alto) schiarisce l'acqua d'argento, non la ingrigisce
+  vec3 spec = mix(uSunC.ggg * vec3(0.55, 1.0, 1.25), uSunC, min(gl * gl * 0.07, 1.0)) * gl, c;   // dove il luccichio è diffuso (dall'alto) schiarisce l'acqua d'argento, non la ingrigisce
   float a = 1.0;
   if (m.g < 0.995 || dep < 14.0) {
     // il fondo si vede solo fin dove ci sono i riquadri veri (uNear): oltre, quello del terreno lontano ha un altro colore e si vedeva la giunta
@@ -195,7 +198,7 @@ export class Mare {
     const deep = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat); deep.needsUpdate = true;   // finché la mappa non arriva (o se manca): mare aperto
     const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), co = () => ({ value: new THREE.Color() });
     this.rip = rippleTex();
-    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 },
+    const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 }, uSg: { value: 0 },
       uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 }, uNear: { value: 300 } };
     if (!this.q) LAY[0][0] = 9.3;   // con una trama sola la piastrella è più grande: la ripetizione si nota meno
     LAY.forEach(([L, a], i) => { U['uO' + i] = v2(); U['uL' + i] = v4(); U['uL' + i].value.set(Math.cos(a) / L, Math.sin(a) / L, -Math.sin(a) / L, Math.cos(a) / L); });
@@ -247,8 +250,8 @@ export class Mare {
       sh.uniforms.tRip = U.tRip; sh.uniforms.uHor = U.uHor; sh.uniforms.uTop = U.uTop; sh.uniforms.uFl = f; sh.uniforms.uTint = U.uTint;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform vec2 uFl;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vWq = wq.xz / ${L.toFixed(2)} + uFl; vWv = vec4(cameraPosition - wq.xyz, ${foce ? 'smoothstep(-0.1, 0.5, wq.y)' : '1.0'}); }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform sampler2D tRip; uniform vec3 uHor, uTop, uTint;')
-        .replace('#include <opaque_fragment>', `{ vec4 rp = texture2D(tRip, vWq); vec3 wn = normalize(vec3((0.5 - rp.x) * 0.5, 1.0, (0.5 - rp.y) * 0.5)), wv = normalize(vWv.xyz); float q = 1.0 - clamp(dot(wn, wv), 0.05, 1.0), F = 0.03 + ${k.toFixed(2)} * q * q * q * q, up = reflect(-wv, wn).y;
-          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * uTint, F); diffuseColor.a *= vWv.w; }\n#include <opaque_fragment>`);
+        .replace('#include <opaque_fragment>', `{ vec4 rp = texture2D(tRip, vWq); vec3 wn = normalize(vec3((0.5 - rp.x) * 0.5, 1.0, (0.5 - rp.y) * 0.5)), wv = normalize(vWv.xyz); float q = 1.0 - clamp(dot(wn, wv), 0.05, 1.0), F = 0.03 + ${k.toFixed(2)} * q * q * q * q, up = reflect(-wv, wn).y, lon = smoothstep(60.0, 380.0, length(vWv.xyz)); F *= 1.0 - 0.75 * lon;   // da lontano (in volo) prende il colore del torrente dipinto sul terreno lontano: niente gradino dove finiscono i riquadri veri
+          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * uTint, F); outgoingLight *= mix(vec3(1.0), vec3(0.55, 0.94, 0.9), lon); diffuseColor.a = mix(diffuseColor.a, 1.0, lon * 0.85) * vWv.w; }\n#include <opaque_fragment>`);
     };
     mat.customProgramCacheKey = () => 'acqua' + L + '|' + k + '|' + foce;
   }
@@ -257,6 +260,7 @@ export class Mare {
     const U = this.u, L = DN.level, k = 0.06 + 0.94 * DN.day + 0.3 * (1 - DN.day) * (1 - DN.night), sunset = clamp(1 - DN.day - DN.night, 0, 1);
     U.uSun.value.copy(sun); U.uHor.value.copy(DN.hor); U.uTop.value.copy(DN.top);
     U.uGlow.value.setRGB(1, 0.42, 0.12).multiplyScalar(0.45 * DN.sunGlow * (1 - ss(0, 0.4, DN.sunDir.y)));
+    U.uSg.value = DN.sunGlow;   // l'alone del sole, lo stesso del cielo (js/main.js): all'orizzonte niente gradino
     U.uDeep.value.setRGB(0.013, 0.09, 0.185).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.06, 0.3, 0.28).multiplyScalar(k);
     U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.03 * DN.moonGlow);
     U.uTint.value.setRGB(1 - 0.2 * DN.day, 1 - 0.05 * DN.day, 1);   // di giorno il riflesso prende un filo dell'azzurro dell'acqua: senza, da lontano il mare tira al viola
