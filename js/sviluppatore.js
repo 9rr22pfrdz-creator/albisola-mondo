@@ -29,7 +29,7 @@ async function copia(t) {
 
 export class Sviluppo {
   constructor(G) {
-    this.G = G; this.on = false; this.cam = null; this.attesa = null; this.lento = 1; this.tempo = null; this.ult = null; this.arrivo = 'auto'; this.cerca = ''; this.coord = ''; this.colore = -1; this.sali = false; this.trafK = 1; this.pedK = 1;
+    this.G = G; this.on = false; this.cam = null; this.attesa = null; this.lento = 1; this.fn = this.ft = this.fr = 0; this.tempo = null; this.ult = null; this.arrivo = 'auto'; this.cerca = ''; this.coord = ''; this.colore = -1; this.sali = false; this.trafK = 1; this.pedK = 1;
     this.fx = { inv: false, ferro: false, colpi: false, fiato: false, nos: false }; this.diag = false; this.linee = null; this.kd = {}; this.lt = this.dt = 0;
     this.segna = null;   // la segnalazione che si sta scrivendo
     this.modulo();
@@ -37,7 +37,7 @@ export class Sviluppo {
   accendi() { this.on = true; document.body.classList.add('dev'); }
   // tutto quello che è acceso si spegne e il gioco torna com'era
   spegni() {
-    this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false);
+    this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.fn = this.ft = this.fr = 0; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false);
   }
 
   // ---------------- a ogni fotogramma col gioco in moto: gli effetti accesi, l'arrivo di un teletrasporto; rende il passo di tempo
@@ -52,17 +52,18 @@ export class Sviluppo {
   }
   get fermo() { return !!(this.cam || this.attesa); }   // il giocatore sta fermo dov'è: camera in giro, o terreno non ancora arrivato
   // in fondo al fotogramma (anche col gioco in pausa): riquadro dei dati e linee
-  fine(dt) { if (this.diag && (this.dt -= dt) <= 0) { this.dt = 0.25; this.scriviDiag(); } if (this.linee && (this.lt -= dt) <= 0) { this.lt = 0.25; this.rifaiLinee(); } }
+  fine(dt) { const t = performance.now(); this.fn++; if (t - this.ft > 500) { this.fr = this.ft ? this.fn * 1000 / (t - this.ft) : 0; this.fn = 0; this.ft = t; }   // fotogrammi veri (quelli del gioco hanno il passo limitato)
+    if (this.diag && (this.dt -= dt) <= 0) { this.dt = 0.25; this.scriviDiag(); } if (this.linee && (this.lt -= dt) <= 0) { this.lt = 0.25; this.rifaiLinee(); } }
 
   // ---------------- teletrasporto
   comune(x, z) { const q = this.G.zona(x, z); return q ? q.town || q.name : ''; }
   dove(x, z) { const q = this.G.zona(x, z); return q ? q.name + (q.town ? ', ' + q.town : '') : ''; }
-  dentro(x, z) { const m = this.G.meta; return x > m.x0 + 60 && z > m.z0 + 60 && x < m.x0 + m.ntx * m.tile - 60 && z < m.z0 + m.ntz * m.tile - 60; }
+  dentro(x, z) { const m = this.G.meta; return x > m.x0 + 4 && z > m.z0 + 4 && x < m.x0 + m.ntx * m.tile - 4 && z < m.z0 + m.ntz * m.tile - 4; }
   vai(q, come = this.arrivo) {
     if (!this.dentro(q.x, q.z)) { this.M.nota('Quel punto è fuori dalla mappa'); return; }
-    const [x, z, a] = this.G.qui(); if (this.cam) this.camFine(true);
+    const [x, z, a] = this.G.qui(), era = this.G.ST.mode === 'foot' ? 'piedi' : 'auto'; if (this.cam) this.camFine(true);
     const no = this.G.vai({ x: q.x, z: q.z, a: q.a ?? a, n: q.n }, come); if (no) { this.M.nota(no); return; }
-    this.ult = { x, z, a, n: 'Dove eri prima', come: this.G.ST.mode === 'foot' ? 'piedi' : 'auto' };
+    this.ult = { x, z, a, n: 'Dove eri prima', come: era };
   }
   voce(q, ico) {   // una destinazione: scelta va subito come dice «Arrivi»; a destra i due modi separati
     const [x, z] = this.G.qui(), d = Math.hypot(q.x - x, q.z - z);
@@ -73,18 +74,19 @@ export class Sviluppo {
   luoghi() {
     const G = this.G, D = G.DOORS, per = (f) => D.filter(f), porta = (d) => ({ n: d.n, x: d.x, z: d.z, a: d.a, s: this.dove(d.x, d.z) }), num = (L, n) => L.map((q, i) => ({ ...q, n: n + ' ' + (i + 1) }));
     const S = G.SEAD || {}, spiagge = []; for (const b of S.beach || []) if (!spiagge.some((q) => Math.hypot(q.x - b[0], q.z - b[1]) < 160)) spiagge.push({ n: 'Spiaggia', x: b[0], z: b[1] });
-    for (const q of spiagge) q.n = 'Spiaggia di ' + (this.G.zona(q.x, q.z) || { name: '…' }).name;
+    const quante = {}; for (const q of spiagge) { const n = 'Spiaggia di ' + (this.G.zona(q.x, q.z) || { name: '…' }).name, k = (quante[n] = (quante[n] || 0) + 1); q.n = k > 1 ? n + ' ' + k : n; }
     return this._L || (this._L = {
-      mare: [...(S.ports || []).map((q) => ({ n: 'Porto · ' + q.zone, x: q.x, z: q.z, s: q.n + ' barche ormeggiate', come: 'piedi', mare: 1 })), ...(S.plane ? [{ n: 'Idrovolante', x: S.plane.x, z: S.plane.z, a: S.plane.a, come: 'piedi', s: 'Al suo ormeggio' }] : []), ...spiagge],
+      mare: [...(S.ports || []).map((q) => ({ n: 'Porto · ' + q.zone, x: q.x, z: q.z, s: [this.viaVicina(q.x, q.z), q.n + ' barche'].filter(Boolean).join(' · '), come: 'piedi', mare: 1 })), ...(S.plane ? [{ n: 'Idrovolante', x: S.plane.x, z: S.plane.z, a: S.plane.a, come: 'piedi', mare: 1, s: 'Al suo ormeggio' }] : []), ...spiagge],
       officine: G.GARS.map((q) => ({ n: q[3], x: q[0], z: q[1], a: q[4], s: (q[2] ? 'Gommista' : 'Officina') + ' · ' + this.dove(q[0], q[1]) })),
       conc: per((d) => d.c === 'auto').map((d) => ({ ...porta(d), s: (d.k === 'motorcycle' ? 'Moto' : 'Auto') + ' · ' + this.dove(d.x, d.z) })), armi: G.GUNS.map((q) => ({ n: q.n, x: q.x, z: q.z, a: q.a })),
       bar: per((d) => d.c === 'bar').map(porta), cibo: per((d) => d.c === 'cibo').map(porta), moda: per((d) => d.c === 'moda').map(porta), cura: per((d) => d.c === 'cura').map(porta),
       case: G.HOMES.map((d) => ({ n: (d.free ? 'Rifugio' : d.st || 'Casa') + '', x: d.x, z: d.z, a: d.a, d, s: this.dove(d.x, d.z) })),
-      gare: ((G.ACTD && G.ACTD.races) || []).map((r) => ({ n: r.n, x: r.x, z: r.z, a: r.a })), rampe: num(((G.ACTD && G.ACTD.jumps) || []).map((r) => ({ x: r.x - Math.sin(r.a) * 45, z: r.z - Math.cos(r.a) * 45, a: r.a })), 'Rampa'),
+      gare: ((G.ACTD && G.ACTD.races) || []).map((r) => ({ n: r.n, x: r.x, z: r.z, a: r.a })), rampe: num(((G.ACTD && G.ACTD.jumps) || []).map((r) => { const d = [45, 25, 10].find((d) => this.dentro(r.x - Math.sin(r.a) * d, r.z - Math.cos(r.a) * d)) || 0; return { x: r.x - Math.sin(r.a) * d, z: r.z - Math.cos(r.a) * d, a: r.a }; }), 'Rampa'),
       caselli: G.caselli().map((t) => ({ n: 'Casello di ' + this.comune(t[0], t[1]), x: t[0], z: t[1], a: t[2] })), ps: G.HOSP.map((h) => ({ n: h.n, x: h.x, z: h.z, s: h.s })),
       ric: G.ACTD && G.ACTD.fence ? [{ n: 'Cortile del Ricettatore', x: G.ACTD.fence.x, z: G.ACTD.fence.z, a: G.ACTD.fence.a }] : [],
     });
   }
+  viaVicina(x, z) { let b = null, bd = 400; for (const r of this.G.MAPV.R) if (r.name) for (let i = 0; i < r.X.length; i += 3) { const d = Math.hypot(r.X[i] - x, r.Z[i] - z); if (d < bd) { bd = d; b = r.name; } } return b; }
   vie() {   // le vie col nome, dalla rete stradale già in memoria: una voce per via e per comune, al centro del tratto più lungo
     if (this._vie || !this.G.MAPV.R.length) return this._vie || []; const M = new Map();
     for (const r of this.G.MAPV.R) { if (!r.name || r.tun) continue; const k = r.X.length >> 1, q = { n: r.name, x: r.X[k], z: r.Z[k], a: Math.atan2(r.X[Math.min(k + 1, r.X.length - 1)] - r.X[k - 1 < 0 ? 0 : k - 1], r.Z[Math.min(k + 1, r.X.length - 1)] - r.Z[k - 1 < 0 ? 0 : k - 1]), L: r.L }, c = this.comune(q.x, q.z), id = r.name + '|' + c, o = M.get(id); if (!o || o.L < q.L) { q.s = c; M.set(id, q); } }
@@ -105,7 +107,7 @@ export class Sviluppo {
       this.ult ? { t: 'Torna dov\'eri prima', ico: 'indietro', sub: this.dove(this.ult.x, this.ult.z), act: () => { const u = this.ult; this.vai(u, u.come); } } : null,
       { t: 'I tuoi posti', ico: 'cuore', val: String(leggi(POSTIK, posti).length), pag: () => this.pagPosti() },
       { tit: 'Luoghi' }, ...[...com].sort((a, b) => b[1].length - a[1].length).map(([c, P]) => lista(c, () => P, 'segnale')),
-      { tit: 'Servizi e attività' }, lista('Porti e mare', () => L.mare, 'porto'), lista('Officine e gommisti', () => L.officine, 'chiave'), lista('Concessionari', () => L.conc, 'auto'), lista('Armerie', () => L.armi, 'mira'),
+      { tit: 'Servizi e attività' }, { t: 'Porti e mare', ico: 'porto', val: String(L.mare.length), pag: () => ({ t: 'Porti e mare', voci: () => [{ tit: 'Porti e moli' }, ...this.vicini(L.mare.filter((q) => q.mare)).map((q) => this.voce(q)), { tit: 'Spiagge' }, ...this.vicini(L.mare.filter((q) => !q.mare)).map((q) => this.voce(q))] }) }, lista('Officine e gommisti', () => L.officine, 'chiave'), lista('Concessionari', () => L.conc, 'auto'), lista('Armerie', () => L.armi, 'mira'),
       lista('Bar', () => L.bar), lista('Ristoranti', () => L.cibo), lista('Vestiti', () => L.moda), lista('Parrucchieri', () => L.cura), lista('Case', () => L.case.map((q) => ({ ...q, s: (q.d.own ? 'Tua · ' : 'In vendita · ') + q.s })), 'garage'),
       lista('Gare', () => L.gare, 'orologio'), lista('Rampe dei salti', () => L.rampe, 'su'), lista('Ceramiche da trovare', () => G.CER.P.map((p, i) => ({ n: 'Ceramica ' + (i + 1), x: p[0], z: p[1], come: 'piedi', i })).filter((q) => !G.CER.got.has(q.i))),
       lista('Caselli', () => L.caselli, 'strada'), ...[...L.ps, ...L.ric].map((q) => this.voce(q, 'segnale')),
@@ -135,7 +137,7 @@ export class Sviluppo {
   }
   segnalaApri() {
     const G = this.G, $ = G.$, c = this.cam, [x, z, a] = c ? [c.x, c.z, c.yaw] : G.qui(), r = G.world.nearestRoad(x, z, 40, true), [lat, lng] = G.LL(x, z), v = G.VEHICLES[G.NOW().veh], foot = G.ST.mode === 'foot';
-    this.segna = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '', cat: '', y: +(c ? c.y : foot ? G.hero.y : G.car.y).toFixed(1), dir: verso(G.guarda()), v: G.V, veh: c ? 'camera libera' : foot ? 'a piedi' : v.n, kmh: foot || c ? 0 : Math.round(G.car.kmh || 0), fps: Math.round(G.fps()), ora: G.ora() };
+    this.segna = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '', cat: '', y: +(c ? c.y : foot ? G.hero.y : G.car.y).toFixed(1), dir: verso(G.guarda()), v: G.V, veh: c ? 'camera libera' : foot ? 'a piedi' : v.n, kmh: foot || c ? 0 : Math.round(G.car.kmh || 0), fps: Math.round(this.fr || G.fps()), ora: G.ora() };
     const s = this.segna; $('#rWhere').textContent = `${s.via || 'Punto'} · ${lat.toFixed(5)}, ${lng.toFixed(5)}`; $('#rInfo').textContent = [s.veh + (s.kmh ? ' a ' + s.kmh + ' km/h' : ''), 'guardo a ' + s.dir, `quota ${s.y} m · ore ${s.ora} · ${s.fps} fps · ${s.v}`].join('\n');
     for (const q of $('#rCat').children) q.classList.remove('on'); const cv = $('#rFoto'); G.fotografa(cv); this.foto = cv; $('#rText').value = '';
   }
@@ -182,7 +184,7 @@ export class Sviluppo {
     return { t: 'Personaggio', voci: () => [
       { t: 'Salute e giubbotto pieni', ico: 'cuore', act: (M) => { G.hero.hp = 100; G.hero.armor = 100; M.nota('Salute e giubbotto pieni'); } }, this.si('Invincibile', 'inv', 'Colpi, cadute, fuoco e scoppi non tolgono salute.'), this.si('Fiato infinito', 'fiato', 'Scatti e nuoti senza stancarti.'),
       { tit: 'Armi' }, { t: 'Tutte le armi', ico: 'mira', act: (M) => { for (const k of G.ORDER) { if (k === 'fist') continue; const A = G.ARMS[k]; G.ARM.inv[k] = A.max || 1; if (A.clip) G.ARM.clip[k] = A.clip; } M.nota('Hai tutte le armi, coi colpi al massimo'); } }, this.si('Colpi infiniti', 'colpi', 'L\'arma in mano ha sempre il caricatore pieno.'),
-      { tit: 'Soldi: ' + Math.round(G.partita().money).toLocaleString('it-IT') + ' €' }, ...[1000, 10000].map((v) => ({ t: '+ ' + v.toLocaleString('it-IT') + ' €', ico: 'soldi', act: (M) => { G.soldi(v); M.testa(); M.disegna(); } })), { t: 'Azzera i soldi', ico: 'cestino', ko: 1, conf: { t: 'Azzerare i soldi?', d: 'Restano garage, case e armi.', si: 'Azzera' }, act: (M) => { G.partita().money = 0; M.testa(); M.disegna(); } },
+      { tit: 'Soldi: ' + Math.round(G.partita().money).toLocaleString('it-IT') + ' €' }, ...[1000, 10000].map((v) => ({ t: '+ ' + (v / 1000 + '.000') + ' €', ico: 'soldi', act: (M) => { G.soldi(v); M.testa(); M.disegna(); } })), { t: 'Azzera i soldi', ico: 'cestino', ko: 1, conf: { t: 'Azzerare i soldi?', d: 'Restano garage, case e armi.', si: 'Azzera' }, act: (M) => { G.partita().money = 0; M.testa(); M.disegna(); } },
     ] };
   }
   setTempo(v) { const D = this.G.DN; this.tempo = v; D.speed = v === 'fermo' ? 0 : v === 'veloce' ? 0.5 : 1 / 60; }
@@ -246,7 +248,7 @@ export class Sviluppo {
   setDiag(v) { this.diag = v; this.dt = 0; this.G.$('#diag').classList.toggle('hide', !v); }
   testoPos() { const G = this.G, c = this.cam, [x, z] = c ? [c.x, c.z] : G.qui(), y = c ? c.y : G.ST.mode === 'foot' ? G.hero.y : G.car.y, [la, ln] = G.LL(x, z), r = G.world.nearestRoad(x, z, 40, true); return { x, y, z, la, ln, via: r ? r.name : '', dir: verso(G.guarda()) }; }
   scriviDiag() {
-    const G = this.G, p = this.testoPos(), I = G.renderer.info, W = G.world, v = G.VEHICLES[G.NOW().veh], D = G.NOW().dmg, f = G.fps(), foot = G.ST.mode === 'foot', n = this.G.contati();
+    const G = this.G, p = this.testoPos(), I = G.renderer.info, W = G.world, v = G.VEHICLES[G.NOW().veh], D = G.NOW().dmg, f = this.fr || G.fps(), foot = G.ST.mode === 'foot', n = this.G.contati();
     G.$('#diag').textContent = [`${f.toFixed(0)} fps · ${(1000 / Math.max(1, f)).toFixed(1)} ms · ${G.V}`, `${(n.tri / 1000).toFixed(0)}k triangoli · ${n.calls} draw`, `${I.memory.geometries} geometrie · ${I.memory.textures} trame`, `riquadri ${W.tiles.size} · in arrivo ${W.pending() + W.buildQueue.length}`, `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}  quota ${p.y.toFixed(1)}`, `${p.la.toFixed(6)}, ${p.ln.toFixed(6)}`, p.via || '—', p.dir,
       foot ? `a piedi ${(G.hero.speed * 3.6).toFixed(0)} km/h` : `${v.n} ${(G.car.kmh || 0).toFixed(0)} km/h` + (D ? ` · salute ${Math.round(D.hp)}` : ''), `auto ${G.traffic.cars.length} · pedoni ${G.crowd.peds.length}`].join('\n');
   }

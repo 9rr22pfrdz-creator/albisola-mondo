@@ -2676,10 +2676,15 @@ function devVai(p, come) {
     if (ST.mode === 'car') { car.u = car.v = car.r = 0; toggleFoot(); } BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
   } else teleport(p);
   flash(p.n); SVI.attesa = { x: p.x, z: p.z, t: 0, fn: () => {   // il terreno è arrivato: ora si può stare in piedi
-    if (come === 'piedi') { hero.place(p.x, p.z, p.a); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3) || hero.swim) { const q = freeSpot(p.x, p.z); if (q) hero.place(q[0], q[1], p.a); } ST.fyaw = p.a; ST.fpitch = 0.22; camPos.set(hero.x - Math.sin(p.a) * 4, hero.y + 2, hero.z - Math.cos(p.a) * 4); }
+    if (come === 'piedi') { hero.place(p.x, p.z, p.a); const q = devTerra(p.x, p.z); if (q) hero.place(q[0], q[1], p.a); ST.fyaw = p.a; ST.fpitch = 0.22; camPos.set(hero.x - Math.sin(p.a) * 4, hero.y + 2, hero.z - Math.cos(p.a) * 4); }
     else { ST.snapT = 0.01; ST.snapN = 0; }
   } };
   return '';
+}
+// il punto asciutto e libero più vicino: chi arriva a un porto si ritrova sul molo, non in acqua
+function devTerra(x, z) {
+  for (let R = 0; R <= 160; R += R < 12 ? 1.5 : 5) for (let k = 0, n = R ? Math.min(28, Math.ceil(R * 1.6) + 6) : 1; k < n; k++) { const X = x + Math.cos(k / n * 6.283) * R, Z = z + Math.sin(k / n * 6.283) * R, y = world.surfaceAt(X, Z); if (y > 0.35 && !PICK.blocked(X, Z, y, 0.35)) return [X, Z]; }
+  return null;
 }
 function devRientra() { if (ST.mode === 'foot') { hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); footSnap = 0.5; } else if (!car.fly) car.y = world.surfaceAt(car.x, car.z, car.y + 1.5); }   // terreno di nuovo sotto i piedi
 function devVeicolo(i, col, sali) {
