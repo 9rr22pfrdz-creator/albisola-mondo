@@ -1346,7 +1346,7 @@ export class World {
           const ax = p3[q * 3], az = p3[q * 3 + 1], ga = p3[q * 3 + 2], bx = p3[q * 3 + 3], bz = p3[q * 3 + 4], gb = p3[q * 3 + 5], L = Math.hypot(bx - ax, bz - az);
           if (L < 0.05) continue;
           if (k === 9) {
-            const ST = [0.62, 0.64, 0.66], STt = [0.75, 0.77, 0.79], PO = [0.45, 0.47, 0.49];
+            const ST = [0.38, 0.40, 0.41], STt = [0.48, 0.50, 0.51], PO = [0.27, 0.29, 0.30];   // zinco opaco, come nelle foto
             prism(ax, az, bx, bz, 0.06, ga + 0.42, ga + 0.58, gb + 0.42, gb + 0.58, ST, STt, false, false);
             prism(ax, az, bx, bz, 0.05, ga + 0.58, ga + 0.74, gb + 0.58, gb + 0.74, STt, STt, false, false);
             for (let s = (2 - (acc % 2)) % 2; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.06, Math.min(g, this.groundAt(x, z)) - 0.3, g + 0.7, PO); }

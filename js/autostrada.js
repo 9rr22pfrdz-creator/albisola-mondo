@@ -3,8 +3,8 @@
 // Tipi e posizioni vengono dal costruttore del mondo (tools/autostrada.py, dagli indizi di tools/indizi_a10.py): qui c'è
 // solo la forma. Tutto finisce nella geometria a colori dei muri del riquadro: nessuna draw call e nessun materiale in più.
 const STILI = 'gGnNpcsvtxkbwujramod';   // lo stesso ordine sta in tools/autostrada.py
-const ZINC = [0.50, 0.52, 0.54], ZINCt = [0.66, 0.68, 0.70], PALO = [0.34, 0.36, 0.38], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
-const VERDE = [0.085, 0.19, 0.085], VERDEc = [0.125, 0.25, 0.12], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.42, 0.33, 0.16], SABBIAc = [0.52, 0.42, 0.22], SABBIAp = [0.40, 0.32, 0.20], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
+const ZINC = [0.34, 0.36, 0.37], ZINCt = [0.44, 0.46, 0.47], PALO = [0.24, 0.26, 0.27], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
+const VERDE = [0.12, 0.26, 0.115], VERDEc = [0.17, 0.34, 0.16], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.42, 0.33, 0.16], SABBIAc = [0.52, 0.42, 0.22], SABBIAp = [0.40, 0.32, 0.20], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
 const TUBO = [0.17, 0.12, 0.09], BRUNO = [0.22, 0.15, 0.10], VETRO = [0.20, 0.29, 0.27], VETROb = [0.20, 0.15, 0.11], PIETRA = [0.34, 0.31, 0.27], RETE = [0.10, 0.16, 0.13], FOGLIE = [0.055, 0.13, 0.04];
 const tinta = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
 const caso = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -63,7 +63,7 @@ export function buildAutostrada(world, t, w, { quad, prism, post }) {
     } else if (S === 'm') {   // rete: montanti sottili, fili e telo rado (strisce)
       pali(3, 0.04, H, RETE); for (let h = 0.3; h < H; h += 0.3) trave(0, 0.012, h, h + 0.035, RETE, RETE); trave(0, 0.03, H - 0.05, H, RETE, RETE);
     } else if (S === 'o') {   // oleandri: cespugli in fila, qualche fiore
-      moduli(1.6, (s, e, k) => { const v = 0.75 + 0.6 * caso(k, 1), h = H * (0.75 + 0.35 * caso(k, 2)), c = tinta(FOGLIE, v), ct = tinta(FOGLIE, v * 1.45), r = 0.32 + 0.1 * caso(k, 4);
+      moduli(1.1, (s, e, k) => { const v = 0.75 + 0.6 * caso(k, 1), h = H * (0.7 + 0.4 * caso(k, 2)), c = tinta(FOGLIE, v), ct = tinta(FOGLIE, v * 1.45), r = 0.3 + 0.2 * caso(k, 4);
         trave(0, r * 0.7, -0.1, h * 0.35, tinta(c, 0.7), c, s, e, true); trave((caso(k, 6) - 0.5) * 0.12, r, h * 0.3, h * 0.8, c, ct, s, e, true); trave(0, r * 0.6, h * 0.75, h, ct, tinta(ct, 1.2), s + (e - s) * 0.12, e - (e - s) * 0.12, true);
         if (caso(k, 5) > 0.45) for (let f = 0; f < 3; f++) { const u = s + (e - s) * (0.15 + 0.6 * caso(k, 20 + f)), hh = h * (0.45 + 0.35 * caso(k, 30 + f)); trave(0, r + 0.03, hh, hh + 0.13, f % 2 ? [0.72, 0.25, 0.36] : [0.8, 0.68, 0.7], [0.75, 0.3, 0.4], u, Math.min(e, u + 0.16)); } });
     }
