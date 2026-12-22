@@ -299,8 +299,8 @@ const boxDist = (px, pz, x, z, yaw, L, W) => { const s = Math.sin(yaw), c = Math
 function vehicleNearHero(maxD = 1.7) {
   let best = null, bd = maxD;
   const tryIt = (d, y, t) => { if (d < bd && Math.abs(y - hero.y) < 2.5) { bd = d; best = t; } };
-  const v0 = VEHICLES[NOW.veh]; if (!NOW.dead) tryIt(boxDist(hero.x, hero.z, car.x, car.z, car.yaw, v0.L, v0.W) - (isSea(NOW.veh) ? 0.9 : 0.2), car.y, { kind: 'own' });
-  for (const o of LEFT) if (!o.wreck && !(o.M.dmg && o.M.dmg.fireT >= 0)) tryIt(boxDist(hero.x, hero.z, o.x, o.z, o.yaw, o.L, o.W) - (isSea(o.M.veh) ? 0.7 : 0), o.y, { kind: 'left', o });
+  const v0 = VEHICLES[NOW.veh]; if (!NOW.dead) tryIt(boxDist(hero.x, hero.z, car.x, car.z, car.yaw, v0.L, v0.W) - (isSea(NOW.veh) ? 0.9 : isTerra(NOW.veh) ? 1.6 : 0.2), car.y, { kind: 'own' });
+  for (const o of LEFT) if (!o.wreck && !(o.M.dmg && o.M.dmg.fireT >= 0)) tryIt(boxDist(hero.x, hero.z, o.x, o.z, o.yaw, o.L, o.W) - (isSea(o.M.veh) ? 0.7 : isTerra(o.M.veh) ? 1.6 : 0), o.y, { kind: 'left', o });
   const mb = MARINA.nearest(hero.x, hero.z, 5); if (mb) { const P = BOAT_SHAPES[mb.k]; tryIt(boxDist(hero.x, hero.z, mb.x, mb.z, mb.yaw, P.L, P.W * 2) - 0.7, mb.beach ? (mb.y ?? hero.y) : 0, { kind: 'boat', it: mb }); }   // dal molo, dalla spiaggia o a nuoto
   const pk = world.parkedNear(hero.x, hero.z, 6); if (pk) { const v = VEHICLES[pk._v]; tryIt(boxDist(hero.x, hero.z, pk[0], pk[1], pk[2], v.L, v.W), pk._y, { kind: 'parked', c: pk }); }
   for (const c of traffic.cars) if (!c.dead && !c.fly && !c.burn && Math.abs(c.v) < 5) tryIt(boxDist(hero.x, hero.z, c.x, c.z, c.yaw, c.L, c.W), c.y, { kind: 'traffic', c });
@@ -2642,7 +2642,7 @@ function updateFoot(dt) {
 const help = new Help($('#help'), G), banner = new Banner($('#banner')); help.over = [$('#nav'), $('#actHud')];
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
-help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on));   // quello della guida solo alla guida (non a piedi, non durante le clip)
+help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on || !!car.S.volo));   // quello della guida solo alla guida (non a piedi, non durante le clip)
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
