@@ -246,7 +246,19 @@ function portaleQui(S, x, z) {
   const fatti = S.t.portali || (S.t.portali = {}); if (fatti[x + z * 1e4]) return; fatti[x + z * 1e4] = 1;
   let m = 1.2, t = null; const g = S.ground(x, z);
   for (const b of S.d.b) { if (b.pz || b.y0 > g + 1.5) continue; const r = b.r, n = r.length; for (let i = 0; i < n; i += 2) { const j = (i + 2) % n, dx = r[j] - r[i], dz = r[j + 1] - r[i + 1], L = Math.hypot(dx, dz); if (L < 2.6) continue; const s = Math.max(1.3, Math.min(L - 1.3, ((x - r[i]) * dx + (z - r[i + 1]) * dz) / L)), d = Math.hypot(r[i] + dx * s / L - x, r[i + 1] + dz * s / L - z); if (d < m) { m = d; t = [b, i / 2, s]; } } }
-  if (t) { const F = lato(S, t[0], t[1]), p = F.P(t[2], .6, 0); portale(F, S, t[2], S.ground(p[0], p[2]) + .02, 1.5, 2.7 + (Math.round(x * 3 + z) % 3 + 3) % 3 * .2); }
+  if (!t) return;
+  // il portale si scosta (fino a 3 m) dalle insegne, dalle tende e dalle porte dei negozi veri; se non ci sta non si mette.
+  // Le voci inventate che ci finiscono sotto spariscono
+  const rr = t[0].r, L = Math.hypot(rr[(t[1] * 2 + 2) % rr.length] - rr[t[1] * 2], rr[(t[1] * 2 + 3) % rr.length] - rr[t[1] * 2 + 1]);
+  const E = (S.t.shopEdges || []).find((e) => Math.abs(e.G.xa - rr[t[1] * 2]) + Math.abs(e.G.za - rr[t[1] * 2 + 1]) < .05 && Math.abs(e.G.L - L) < .1);
+  if (E) {
+    const largo = (it) => it.t === 'flag' ? [it.s - .1, it.s + .1] : [it.s0 ?? it.s - (it.maxW || .9) / 2, it.s1 ?? it.s + (it.maxW || .9) / 2];
+    const tocca = (it, s) => { const [a, c] = largo(it); return c > s - 1.12 && a < s + 1.12; };
+    let ok = null; for (let k = 0; k <= 12 && ok === null; k++) for (const v of k ? [-1, 1] : [1]) { const s = t[2] + v * k * .25; if (s < 1.3 || s > L - 1.3) continue; if (E.porte.some((c) => Math.abs(c - s) < 1.9) || E.plan.items.some((it) => it.vero && tocca(it, s))) continue; ok = s; break; }
+    if (ok === null) return;
+    t[2] = ok; E.plan.items = E.plan.items.filter((it) => !tocca(it, ok));
+  }
+  { const F = lato(S, t[0], t[1]), p = F.P(t[2], .6, 0); portale(F, S, t[2], S.ground(p[0], p[2]) + .02, 1.5, 2.7 + (Math.round(x * 3 + z) % 3 + 3) % 3 * .2); }
 }
 // portale: stipiti e architrave scolpito, porta di legno a quadroni
 function portale(F, S, s, y, w = 1.5, h = 3, arco = 0) {

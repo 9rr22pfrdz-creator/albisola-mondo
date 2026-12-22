@@ -142,7 +142,7 @@ const LABEL = { armeria: 'Armeria', pharmacy: 'Farmacia', tobacco: 'Tabacchi', b
 // mestieri per le vetrine senza negozio mappato (niente farmacie, tabacchi o banche inventate)
 const GENERIC = ['convenience', 'greengrocer', 'bakery', 'butcher', 'hardware', 'stationery', 'laundry', 'florist', 'clothes', 'shoes', 'hairdresser', 'wine', 'deli', 'books', 'tailor', 'variety_store', 'pottery', 'sewing', 'frame', 'pasta'];
 
-function makeStyle(kind, key) {
+export function makeStyle(kind, key) {
   const F = FAM[KF[kind]] || FAM.casa, u = (t) => hs(key, t);
   const font = pk(F.fonts, u('f')), fm = FONT[font];
   let [bg, fg] = pk(F.pal, u('p'));
@@ -161,7 +161,8 @@ function makeStyle(kind, key) {
 // ---------------------------------------------------------------- piano del lato: cosa c'è in ogni campata
 // e = [famiglia piano terra, colore, fronte strada, negozi | 0, spazio libero davanti (dm)]; negozio = [nome, posizione 0..1, colore, tipo]
 // Risultato: bays[k] = {row, col, tint} per le campate che diventano vetrina; items = insegne, tende, bandiere (coordinate lungo il lato, quote sopra il piede)
-export function planEdge(b, q, e, L, nb) {
+// porte = posizioni 0..1 delle porte in cui si entra su questo lato: chi ha la porta si tiene la sua campata, si sposta l'altro
+export function planEdge(b, q, e, L, nb, porte = null) {
   const gf = e[0] | 0, shops = e[3] || [];
   if (!shops.length && gf !== 1 && gf !== 4) return null;
   const room = e.length > 4 ? e[4] / 10 : (e[2] ? 1.0 : 0);
@@ -171,11 +172,13 @@ export function planEdge(b, q, e, L, nb) {
   // quote (sopra il piede della facciata): bordo alto della vetrina e fascia dell'insegna
   const yWin = fh * (1 - 60 / 256), y0 = fh * .79, y1 = Math.min(fh * .985, y0 + .72), bandH = y1 - y0;
   const C = { key, bw, fh, room, wallL, yWin, y0, y1, bandH, L, gf };
-  shops.forEach((sh) => {
+  const conPorta = (sh) => porte && porte.some((o) => o.n === (sh[0] || LABEL[String(sh[3] || '')]) && Math.abs(o.f - sh[1]) * L < 6);
+  (porte && porte.length ? [...shops.filter(conPorta), ...shops.filter((sh) => !conPorta(sh))] : shops).forEach((sh) => {
     let kind = String(sh[3] || ''); const only = kind.endsWith('!'); if (only) kind = kind.slice(0, -1);
     const rec = { name: sh[0] || LABEL[kind] || '', t: sh[1], kind, only: only || !canFront || L < 1.6, signOnly: only, w: +sh[4] || 0, top: +sh[5] || 0, sh };
     if (!rec.only) {
-      let k = Math.max(0, Math.min(nb - 1, Math.floor(sh[1] * nb)));
+      const o = porte && porte.find((o) => o.n === rec.name && Math.abs(o.f - sh[1]) * L < 6);   // la porta può stare un po' più in là del negozio
+      let k = Math.max(0, Math.min(nb - 1, Math.floor((o ? o.f : sh[1]) * nb)));
       if (occ[k]) { let best = -1; for (let d = 1; d <= 2 && best < 0; d++) for (const kk of [k - d, k + d]) if (kk >= 0 && kk < nb && !occ[kk]) { best = kk; break; } if (best < 0) rec.crowd = true; else k = best; }
       if (!rec.crowd) { occ[k] = rec; rec.k0 = rec.k1 = k; }
     }
@@ -195,8 +198,9 @@ export function planEdge(b, q, e, L, nb) {
     occ[k] = un; units.push(un);
   }
   const setBay = (k, cell, tint) => { bays[k] = { row: cell[0], col: cell[1], tint: toInt(tint) }; };
+  let fatti = 0; const veri = () => { for (; fatti < items.length; fatti++) items[fatti].vero = 1; };   // le voci dei negozi mappati (le altre sono inventate)
   for (const un of units) {
-    if (un.free) { freeUnit(un, C, items, setBay, e); continue; }
+    if (un.free) { veri(); freeUnit(un, C, items, setBay, e); fatti = items.length; continue; }
     const st = makeStyle(un.kind, un.name + '|' + key);
     if (un.crowd) { if (un.name) items.push({ t: 'plate', s: Math.max(.3, Math.min(L - .3, un.t * L)), y: Math.min(1.75, fh * .55), text: un.name, st }); continue; }
     if (un.only) {   // solo l'insegna, sul muro com'è: alberghi, cinema, negozi sotto i portici o su muri ciechi
@@ -217,6 +221,7 @@ export function planEdge(b, q, e, L, nb) {
     for (let k = un.k0; k <= un.k1; k++) setBay(k, k === un.k0 ? pk(cells, hs(key, un.name, 'c')) : pk(st.F.cells2 || [[9, 0], [9, 5]], hs(key, un.name, 'c2')), st.frame);
     shopItems(un, st, un.name, C, items);
   }
+  veri();
   return { bays, items, wallL };
 }
 // sporgenza possibile: non oltre lo spazio libero davanti e mai con la mantovana sotto i due metri (piani terra bassi: tenda più corta)

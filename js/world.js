@@ -5,7 +5,7 @@ import { buildScale } from './scale.js?v=gt57';
 import * as THREE from 'three';
 import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt57';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt57';
-import { planEdge, ShopBuilder } from './signs.js?v=gt57';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt57';
 import { PorticoBuilder } from './portici.js?v=gt57';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt57';
 import { garageRoom } from './workshop.js?v=gt57';
@@ -313,6 +313,27 @@ function inRing(x, z, r) {
   let ins = false; const n = r.length / 2;
   for (let a = 0, b = n - 1; a < n; b = a++) { const xa = r[a * 2], za = r[a * 2 + 1], xb = r[b * 2], zb = r[b * 2 + 1]; if ((za > z) !== (zb > z) && x < (xb - xa) * (z - za) / (zb - za) + xa) ins = !ins; }
   return ins;
+}
+// insegna a lettere sopra la porta di un negozio rimasto senza nome in vista: sta fra le insegne vicine, che si stringono
+// (dalla loro parte) se passano sopra la porta
+function insegnaPorta(plan, o, c, L, fh, cima) {
+  const h = 0.5, y0 = fh * 0.79, y1 = Math.min(fh * 0.985, y0 + 0.72);
+  let yc = Math.max((y0 + y1) / 2, DOORH + 0.18 + h / 2), a = Math.max(0.1, c - 1.6), b = Math.min(L - 0.1, c + 1.6);
+  if (yc > cima - h / 2 - 0.05) yc = Math.max(DOORH + 0.05 + h / 2, cima - h / 2 - 0.05);
+  const m = o.w / 2 + 0.15;
+  for (const it of plan.items) {
+    if (it.t !== 'sign' || Math.abs(it.yc - yc) > (h + (it.h || 0.5)) / 2) continue;
+    const w = it.maxW || 0.9; let s0 = it.s - w / 2, s1 = it.s + w / 2;
+    if (s1 < a || s0 > b) continue;
+    if (s0 < c + m && s1 > c - m) {   // passa sopra la porta: tiene la parte più larga, se ci sta ancora
+      const sx = c - m - s0, dx = s1 - c - m; if (Math.max(sx, dx) < 0.9) { it.via = 1; continue; }
+      if (sx >= dx) s1 = c - m; else s0 = c + m; it.s = (s0 + s1) / 2; it.maxW = s1 - s0;
+    }
+    if (it.s < c) a = Math.max(a, s1 + 0.1); else b = Math.min(b, s0 - 0.1);
+  }
+  plan.items = plan.items.filter((it) => !it.via);
+  const w = 2 * Math.min(c - a, b - c); if (w < 0.8) return;
+  plan.items.push({ t: 'sign', type: 'lettere', s: c, maxW: w, yc, h, text: o.n, st: makeStyle(o.k, o.n + '|' + o.id), fit: true, vero: 1 });
 }
 export class World {
   constructor(scene, meta, far, M, opts) {
@@ -925,7 +946,7 @@ export class World {
         const swap = !(ox * -dz + oz * dx > 0);
         const gfam = e[0] | 0;
         // lati con negozi: una striscia per campata, ognuna con la sua vetrina e il colore dei suoi serramenti
-        const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb) : null;
+        const plan = (e.length > 3 || gfam === 1 || gfam === 4) && L >= 0.6 ? planEdge(b, q, e, L, nb, dq) : null;
         if (plan && gd) {   // davanti al portone niente tende, targhe o vetrine finte
           const yr = gd.yTop - ge + 0.05, suoi = new Set((e[3] || []).map((sh) => sh[0]).filter(Boolean));
           plan.items = plan.items.filter((it) => {
@@ -948,8 +969,14 @@ export class World {
             if (mine && !(bq < mine.s - mine.maxW / 2 - 0.1 || a > mine.s + mine.maxW / 2 + 0.1)) return false;
             return bq < c - o.w / 2 - 0.2 || a > c + o.w / 2 + 0.2 || ylo > DOORH + 0.05;
           });
+          // chi resta senza nome in vista (era una targa o una scritta sul vetro, o la sua insegna sta su un'altra campata) lo ha
+          // sopra la porta, largo quanto lascia libero il vicino
+          if (o.n && o.c !== 'casa' && !plan.items.some((it) => it.text === o.n && Math.abs((it.s ?? (it.s0 + it.s1) / 2) - c) < Math.max(1, (it.maxW ?? (it.s1 - it.s0 || 0)) / 2 + 0.3))) {
+            if (dq.filter((k) => k.n === o.n).length < 2) plan.items = plan.items.filter((it) => it.text !== o.n || it.t === 'awning');   // non due volte lo stesso nome
+            insegnaPorta(plan, o, c, L, fh, ytop - ge);
+          }
         }
-        if (plan && plan.items.length) (t.shopEdges || (t.shopEdges = [])).push({ plan, G: { xa, za, ux: dx / L, uz: dz / L, ox, oz, ge, L } });
+        if (plan && plan.items.length) (t.shopEdges || (t.shopEdges = [])).push({ plan, porte: dq.map((o) => o.f * L), G: { xa, za, ux: dx / L, uz: dz / L, ox, oz, ge, L } });
         // ogni negozio sul marciapiede davanti alla sua porta, col suo tipo (farmacia, bar, …): per raccolte e servizi
         if (!pz && e[3]) for (const sh of e[3]) { const f = Math.max(0.1, Math.min(0.9, +sh[1] || 0.5)); (t.pois || (t.pois = [])).push([xa + dx * f + ox * 1.4, za + dz * f + oz * 1.4, String(sh[3] || '').replace('!', ''), Math.atan2(ox, oz)]); }
         if (plan && plan.items.length && !pz && (e.length > 3 || gfam === 1 || gfam === 4)) (t.shops || (t.shops = [])).push([(xa + xb) / 2 + ox * 0.9, (za + zb) / 2 + oz * 0.9, Math.atan2(-ox, -oz), L]);   // davanti alla vetrina (per chi passeggia)
