@@ -6,7 +6,7 @@
 #menu::before,#start::before,#loading::before{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--fascia);background:var(--piastra) right top/22px 22px;box-shadow:inset -3px 0 0 var(--cobalto)}
 #start::before,#loading::before{background-size:44px 44px;width:calc(var(--fascia) + 28px)}
 /* col menu aperto quello che sta sullo schermo di gioco non si vede: resta solo la scena ferma */
-body.pausa #hud,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pausa #actBox,body.pausa #actRes,body.pausa #xhair{visibility:hidden}
+body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pausa #actBox,body.pausa #actRes,body.pausa #xhair{visibility:hidden}
 
 /* ---------- menu di pausa */
 #menu{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:linear-gradient(100deg,rgba(8,18,38,.94) 30%,rgba(11,28,66,.66));padding:calc(var(--sT) + 10px) calc(var(--sR) + 18px) calc(max(var(--sB),10px)) calc(var(--fascia) + 18px);box-sizing:border-box;animation:pzVelo .14s ease-out}
@@ -97,7 +97,7 @@ body.pausa #hud,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pau
 @media (prefers-reduced-motion:reduce){#menu,#pzCorpo.entra{animation:none}#pzNota{transition:none}}
 
 /* ---------- caricamento e schermata iniziale */
-#start:not(.hide)~#hud,#start:not(.hide)~#topbtns,#start:not(.hide)~#touch,#start:not(.hide)~#vign{visibility:hidden}
+#start:not(.hide)~#hud,#start:not(.hide)~#info,#start:not(.hide)~#topbtns,#start:not(.hide)~#touch,#start:not(.hide)~#vign{visibility:hidden}
 #loading{position:fixed;inset:0;z-index:40;background:var(--notte);display:flex;align-items:flex-end;padding:0 calc(var(--sR) + 40px) calc(var(--sB) + 34px) calc(var(--fascia) + 62px);transition:opacity .35s}
 #loading>div{width:min(460px,100%)}#loading b,#stTit b{display:block;font:700 clamp(46px,11.5vh,104px)/.98 var(--titoli);letter-spacing:-.01em}#loading b i,#stTit b i{font-style:normal;color:var(--giallo)}
 #bar{display:block;height:6px;border-radius:2px;background:rgba(243,241,234,.18);overflow:hidden;margin:18px 0 10px}#bar em{display:block;height:100%;width:0;background:var(--giallo);transition:width .2s}
@@ -156,8 +156,8 @@ body.pausa #hud,body.pausa #topbtns,body.pausa #touch,body.pausa #radio,body.pau
 /* ---------- modalità sviluppatore: segno DEV, camera libera, riquadro dei dati, interfaccia nascosta */
 body.dev #bMenu::after{content:'DEV';position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);background:var(--cielo);color:var(--notte);font:700 11px/1 var(--cifre);padding:2px 5px;border-radius:3px;pointer-events:none}
 body.dev #bMenu{position:relative}
-#diag{position:fixed;left:calc(var(--sL) + 10px);top:50%;transform:translateY(-50%);z-index:9;background:rgba(8,18,38,.82);color:var(--smalto);font:500 12px/1.45 var(--cifre);font-variant-numeric:tabular-nums;padding:7px 10px;border-radius:5px;white-space:pre;pointer-events:none}
-body.pausa #diag{display:none}
+#diag{position:fixed;left:50%;top:calc(var(--sT) + 92px);transform:translateX(-50%);display:grid;grid-template-columns:auto auto;gap:0 18px;z-index:9;background:rgba(8,18,38,.82);color:var(--smalto);font:500 12px/1.45 var(--cifre);font-variant-numeric:tabular-nums;padding:7px 10px;border-radius:5px;white-space:pre;pointer-events:none}
+#diag.hide,body.pausa #diag{display:none}
 #libera{position:fixed;inset:0;z-index:12;touch-action:none;color:var(--smalto);font-family:var(--testo);cursor:grab}
 #libera button{position:absolute;min-width:52px;height:52px;border:0;border-radius:6px;background:var(--lastra);color:var(--smalto);font:600 16px/1 var(--titoli);padding:0 14px;cursor:pointer}#libera button.on{background:var(--smalto);color:var(--notte)}
 #lbJ{position:absolute;left:calc(var(--sL) + 24px);bottom:calc(var(--sB) + 24px);width:120px;height:120px;border-radius:50%;border:2px solid var(--filo-2);background:rgba(8,18,38,.35);box-sizing:border-box}#lbJ i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:rgba(243,241,234,.8)}
@@ -165,6 +165,6 @@ body.pausa #diag{display:none}
 #lbQui{right:calc(var(--sR) + 14px);top:calc(var(--sT) + 12px);background:var(--giallo)!important;color:var(--notte)!important}#lbVel{right:calc(var(--sR) + 14px);top:calc(var(--sT) + 72px)}#lbEsci{right:calc(var(--sR) + 130px);top:calc(var(--sT) + 12px)}
 #lbInfo{position:absolute;left:calc(var(--sL) + 14px);top:calc(var(--sT) + 12px);background:var(--lastra);border-radius:5px;padding:8px 12px;font:500 13px/1.45 var(--cifre);white-space:pre-line;pointer-events:none;max-width:52vw}
 body:not(.touch) #lbJ,body:not(.touch) #lbSu,body:not(.touch) #lbGiu{display:none}
-body.libera #hud,body.libera #topbtns,body.libera #touch,body.libera #radio,body.libera #actBox,body.libera #actRes,body.libera #xhair,body.libera #vign,
-body.nudo #hud,body.nudo #topbtns,body.nudo #touch,body.nudo #radio,body.nudo #actBox,body.nudo #actRes,body.nudo #xhair,body.nudo #vign,body.nudo #diag,body.nudo #libera>*{visibility:hidden!important}
+body.libera #hud,body.libera #info,body.libera #topbtns,body.libera #touch,body.libera #radio,body.libera #actBox,body.libera #actRes,body.libera #xhair,body.libera #vign,
+body.nudo #hud,body.nudo #info,body.nudo #topbtns,body.nudo #touch,body.nudo #radio,body.nudo #actBox,body.nudo #actRes,body.nudo #xhair,body.nudo #vign,body.nudo #diag,body.nudo #libera>*{visibility:hidden!important}
 @media (hover:hover){#mClose:hover{background:rgba(243,241,234,.12)}.pzT:hover{color:var(--smalto)}.pzV:not(.on):hover{background:rgba(143,185,255,.13)}.pzV .fr:hover{background:rgba(143,185,255,.2)}.pzV.on .fr:hover{background:rgba(8,18,38,.14)}#stVoci button:not(.on):hover{background:rgba(143,185,255,.18)}#mapLato button:hover{background:var(--cobalto)}#mapBar button:not(#mapNav):hover{background:var(--cobalto)}#mapList button:hover{background:rgba(143,185,255,.18)}}

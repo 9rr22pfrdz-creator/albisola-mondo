@@ -322,7 +322,7 @@ export class Pausa {
   comandi() {
     const q = () => this.vediCom ?? this.mezzo;
     return { t: 'Comandi', voci: () => [
-      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'In breve')); this.tabella(D, COM[this.X.piedi() ? 2 : 0][2].slice(0, 6).concat(COM[5][2].slice(0, 2)), q()); } },
+      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, COM[this.X.modo()][2].slice(0, 6).concat(COM[5][2].slice(0, 2)), q()); } },
       ...COM.map(([t, ico, R]) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, R, q()); } })),
     ] };
   }

@@ -249,8 +249,9 @@ export class Sviluppo {
   testoPos() { const G = this.G, c = this.cam, [x, z] = c ? [c.x, c.z] : G.qui(), y = c ? c.y : G.ST.mode === 'foot' ? G.hero.y : G.car.y, [la, ln] = G.LL(x, z), r = G.world.nearestRoad(x, z, 40, true); return { x, y, z, la, ln, via: r ? r.name : '', dir: verso(G.guarda()) }; }
   scriviDiag() {
     const G = this.G, p = this.testoPos(), I = G.renderer.info, W = G.world, v = G.VEHICLES[G.NOW().veh], D = G.NOW().dmg, f = this.fr || G.fps(), foot = G.ST.mode === 'foot', n = this.G.contati();
-    G.$('#diag').textContent = [`${f.toFixed(0)} fps · ${(1000 / Math.max(1, f)).toFixed(1)} ms · ${G.V}`, `${(n.tri / 1000).toFixed(0)}k triangoli · ${n.calls} draw`, `${I.memory.geometries} geometrie · ${I.memory.textures} trame`, `riquadri ${W.tiles.size} · in arrivo ${W.pending() + W.buildQueue.length}`, `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}  quota ${p.y.toFixed(1)}`, `${p.la.toFixed(6)}, ${p.ln.toFixed(6)}`, p.via || '—', p.dir,
-      foot ? `a piedi ${(G.hero.speed * 3.6).toFixed(0)} km/h` : `${v.n} ${(G.car.kmh || 0).toFixed(0)} km/h` + (D ? ` · salute ${Math.round(D.hp)}` : ''), `auto ${G.traffic.cars.length} · pedoni ${G.crowd.peds.length}`].join('\n');
+    const L = [`${f.toFixed(0)} fps · ${(1000 / Math.max(1, f)).toFixed(1)} ms · ${G.V}`, `${(n.tri / 1000).toFixed(0)}k triangoli · ${n.calls} draw`, `${I.memory.geometries} geometrie · ${I.memory.textures} trame`, `riquadri ${W.tiles.size} · in arrivo ${W.pending() + W.buildQueue.length}`, `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}  quota ${p.y.toFixed(1)}`, `${p.la.toFixed(6)}, ${p.ln.toFixed(6)}`, p.via || '—', p.dir,
+      foot ? `a piedi ${(G.hero.speed * 3.6).toFixed(0)} km/h` : `${v.n} ${(G.car.kmh || 0).toFixed(0)} km/h` + (D ? ` · salute ${Math.round(D.hp)}` : ''), `auto ${G.traffic.cars.length} · pedoni ${G.crowd.peds.length}`];
+    const E = G.$('#diag'); while (E.children.length < L.length) E.appendChild(el('span')); L.forEach((t, i) => { if (E.children[i].textContent !== t) E.children[i].textContent = t; });
   }
   setLinee(v) {
     if (!v) { if (this.linee) { this.G.scene.remove(this.linee); this.linee.geometry.dispose(); this.linee.material.dispose(); this.linee = null; } return; } if (this.linee) return;
