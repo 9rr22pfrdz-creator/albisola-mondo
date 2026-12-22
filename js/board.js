@@ -178,14 +178,14 @@ export class Board {
         this.tl = { reach: 0.06, grip: 0.28, pull: [0.3, 0.6], swing: [0.6, 0.75], let: 0.5, grab: [0.85, 1.08], drag: [1.08, 1.65], fling: 1.8 };
       }
       // entra: nel vano della portiera guardando avanti, la gamba di dentro passa la soglia, si china, si siede, tira dentro l'altra
-      const lag = k === 'steal' ? 0.18 : 0, Q = (q) => t0 + q + (q > 0.1 ? lag : 0), zp = this.zp = S.zb + 0.2 * Ld, out0 = trk(X, t0), oz0 = trk(Z, t0), ob0 = trk(B, t0);
+      const lag = k === 'steal' ? 0.18 : 0, Q = (q) => t0 + q + (q > 0.1 ? lag : 0), zp = this.zp = this.sill(), out0 = trk(X, t0), oz0 = trk(Z, t0), ob0 = trk(B, t0);
       key(Q(0.34), s * (S.W + 0.3), zp, -s * 0.12, 0); key(Q(0.56), s * (S.W + 0.2), zp, -s * 0.16, 0); key(Q(0.72), s * (S.W + 0.08), zp, -s * 0.16, ry * 0.4); key(Q(1.08), s * (S.x + 0.1), S.z, s * 0.12, ry); key(Q(1.3), s * S.x, S.z, 0, ry); key(Q(1.8), s * S.x, S.z, 0, ry);
       const yF = S.h - 0.15, zF = S.z + Math.min(0.62, 0.7 * Ld + 0.06), i = -s, o = s;   // pavimento e piedi: di dentro e di fuori
       this.F0 = { [i]: [[t0, this.stand(out0, oz0, ob0, i)], [Q(0.02), Q(0.26), [s * (S.W + 0.24), 0.09, zp - 0.1], 0.08], [Q(0.36), Q(0.74), [s * S.x - s * 0.1, yF, zF], 0.34]],
         [o]: [[t0, this.stand(out0, oz0, ob0, o)], [Q(0.2), Q(0.42), [s * (S.W + 0.34), 0.09, zp + 0.08], 0.08], [Q(0.78), Q(1.18), [s * S.x + s * 0.12, yF, zF - 0.05], 0.22]] };
       this.tl.step = [t0, Q(0.34)]; this.tl.bend = [Q(0.16), Q(0.6)]; this.tl.sit = [Q(0.46), Q(0.92)]; this.tl.legs = [Q(0.8), Q(1.3)]; this.tl.close = [Q(1.24), Q(1.54)]; this.tl.slam = Q(1.54); this.tl.end = Q(1.7);
     } else if (k === 'out') {
-      const Ld = S.zf - S.zb, ry = Math.max(0, S.h - 0.62), P5 = [s * (S.W + 0.72), S.zb - 0.05], zp = this.zp = S.zb + 0.2 * Ld;
+      const Ld = S.zf - S.zb, ry = Math.max(0, S.h - 0.62), P5 = [s * (S.W + 0.72), S.zb - 0.05], zp = this.zp = this.sill();
       this.ry = ry; this.hip = S.h - ry;
       key(0, s * S.x, S.z, 0, ry); key(0.5, s * S.x, S.z, 0, ry); key(0.84, s * (S.x + 0.14), S.z + 0.02, s * 0.35, ry); key(1.2, s * (S.W + 0.12), zp, s * 0.62, 0); key(1.46, s * (S.W + 0.34), zp - 0.02, s * 0.7, 0); key(1.76, P5[0], P5[1], out * 0.4, 0);
       const ex = this.doorPt(Ld * 0.78, -0.05, 0, DOOR_MAX), eb = Math.atan2(ex[0] - P5[0], ex[2] - P5[1]);
@@ -410,6 +410,8 @@ export class Board {
   }
   // il soffitto sopra la testa (js/persona.js, duck): sit quanto è seduto
   roof(sit, gap = 0) { const [x, y, z, b] = this.root, D = this.D; if (!this.RF) this.RF = {}; this.RF.gap = gap; return roofOver(this.veh, x, y, z, b, sit, !!D && D.ang < 0.2 && D.p.st !== 2, this.RF); }
+  // dove si sta in piedi nel vano per entrare e uscire: abbastanza indietro perché la testa, chinandosi, stia dietro al montante del parabrezza
+  sill() { const S = this.G, P = this.v.P, top = this.v.hero ? 0.3 : P.L / 2 - P.dB; return clamp(Math.min(S.zb + 0.25 * (S.zf - S.zb), top - 0.32), S.zb - 0.1, S.zf); }
   // quanto è basso il bordo del tetto rispetto a chi entra: 0.3 (furgoni e camion: appena un cenno) … 1 (sportive: piegato in due)
   low() { const S = this.G, z = this.zp; let e = 0; for (const q of [S.z, z]) e = Math.max(e, headRoom(this.veh, S.W * 0.66, q)); return clamp((1.95 + this.ry - e) / 0.62, 0.3, 1); }
   // pugno di dentro sul volante
