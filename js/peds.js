@@ -646,7 +646,7 @@ export class Crowd {
     } else if (p.mode === 'down') {
       if (p.t > p.downT) { p.mode = 'getup'; p.t = 0; p.limp = false; }
     } else if (p.mode === 'getup') {   // si rialza un po' alla volta, poi scappa
-      p.rx = Math.sign(p.rx) * Math.max(0, Math.abs(p.rx) - dt * 2.2);
+      p.rx = Math.sign(p.rx) * Math.max(0, Math.abs(p.rx) - dt * (this.fo ? 1.4 : 2.2));
       p.by = p.y + Math.max(0.12, 0.95 * p.h * Math.cos(p.rx));
       if (p.rx === 0) {
         p.rag = false; p.steerT = 0; p.speed = 0;
