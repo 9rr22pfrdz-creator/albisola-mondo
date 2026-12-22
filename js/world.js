@@ -9,6 +9,7 @@ import { PorticoBuilder } from './portici.js?v=gt55';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt55';
 import { garageRoom } from './workshop.js?v=gt55';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt55';
+import { senzaDi, buildLuoghi } from './luoghi.js?v=gt55';
 import { buildCaselli } from './caselli.js?v=gt55';
 
 const V = 'gt55';
@@ -841,7 +842,7 @@ export class World {
     let bi = -1;
     for (const b of d.b) {
       bi++; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
-      const r = b.r, n = r.length / 2; if (n < 3) continue;
+      const r = b.r, n = r.length / 2, senza = senzaDi(b.id); if (n < 3) continue;
       let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
       const sgn = area > 0 ? 1 : -1;
       const cw = cl(b.c), cg = cl(b.g), cs = cl(b.s); const flat = b.rk === 0;
@@ -910,6 +911,7 @@ export class World {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
           const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam;
+          if (senza === 'tutto') break;
           const strip = (fa, fb, ya, va) => {   // striscia di facciata da fa a fb (frazioni del lato), da ya alla cima
             let A = [xa + dx * fa, za + dz * fa], B = [xa + dx * fb, za + dz * fb], u0 = nb * fa, u1 = nb * fb;
             if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
@@ -936,7 +938,7 @@ export class World {
         for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) for (const v of [a, bq, c]) SP.push(ctr[v].x, b.y0 - 0.4, ctr[v].y);
       }
       // tetto
-      const rv = b.rv, rc = cl(b.rc);
+      const rv = senza ? NODOOR : b.rv, rc = cl(b.rc);
       for (let q = 0; q + 14 < rv.length + 1; q += 15) {
         const ax = rv[q], ay = rv[q + 1], az = rv[q + 2], bx = rv[q + 5], by = rv[q + 6], bz = rv[q + 7], cx = rv[q + 10], cy = rv[q + 11], cz = rv[q + 12];
         const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
@@ -1421,6 +1423,7 @@ export class World {
     buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
     this.buildFuel(t, d, quad, prism, post, group);
     buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
+    buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });   // luoghi simbolo
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
       const g = this.groundAt(x, z), col = cl(c), stone = [0.78, 0.76, 0.72];
