@@ -399,7 +399,8 @@ export const CENTRO = {
   '229062_12323': chiesa(),   // Cappella Sistina
   '229062_14281': { fai: teatro }, '229062_14281_p0': { senza: 'tutto' }, '229062_14281_p1': { senza: 'tutto' },
   '229062_14031': { fai: civico },
-  '229062_14186': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_q0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_k0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere },
+  // sul fronte (lato 7) niente vetrina dei dati: dalle lesene ne sporgeva la tenda
+  '229062_14186': { stile: (b) => { b.c = 0xc6baa6; b.g = 0xd9d2c2; if (b.ed) b.ed[7] = [0, 0, 0]; }, fai: rovere }, '229062_14186_q0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere }, '229062_14186_k0': { stile: { c: 0xc6baa6, g: 0xd9d2c2 }, fai: rovere },
   '229062_12351': { senza: 'tetto', fai: brandale }, '229062_12351_q0': { senza: 'tetto', fai: brandale }, '229062_12351_k0': { senza: 'tetto', fai: brandale },
   'osm1390233148': torreAntica(0xa0694a, 1), 'osm766143508': torreAntica(0x85796a, 0),   // torri dei Corsi e dei Riario
   '229062_12352': { fai: anziani },
