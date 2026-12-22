@@ -19,7 +19,7 @@ export function seatFit(P) {
 // volante: centro e raggio (sistema del veicolo); lo impugnano le mani di chi guida
 export function wheelAt(P) {
   const S = seatFit(P), yd = dashY(P);
-  return { x: S.x, y: Math.min(yd + (P.bus ? 0.1 : 0), S.h + 0.42), z: Math.min(S.zf - 0.3, S.z + Math.max(0.3, 0.56 - 0.6 * Math.sin(S.rec))), r: P.bus || P.cargo ? 0.23 : 0.175, tilt: P.bus || P.cargo || P.van ? -0.95 : -0.42 };
+  return { x: S.x, y: Math.min(yd + (P.bus ? 0.1 : 0), S.h + 0.42 - 0.2 * Math.max(0, Math.sin(S.rec) - 0.1)), z: Math.min(S.zf - 0.3, S.z + Math.max(0.3, 0.56 - 0.6 * Math.sin(S.rec))), r: P.bus || P.cargo ? 0.23 : 0.175, tilt: P.bus || P.cargo || P.van ? -0.95 : -0.42 };
 }
 const dashY = (P) => Math.min(P.hb - 0.04, (P.hc ?? Math.max(P.hh + 0.04, P.hb - 0.035)) - 0.03, P.hr - 0.3);
 
