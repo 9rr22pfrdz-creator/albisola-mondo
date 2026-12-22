@@ -157,15 +157,15 @@ function lift(car, A, P, roll) {
 // ---- rullaggio, corsa di decollo, frenata
 function groundStep(car, A, P, dt, thr, brk, pw, inp) {
   const w = car.w; let u = car.u, st = A.solo ? 0 : clamp((inp.roll || 0) * 1 + (inp.yaw || 0), -1, 1);
-  // modo facile, in corsa su una pista a levetta ferma: tiene la mezzeria; atterrati a manetta chiusa frena piano da sé
-  if (!A.free && !A.solo && u > 9 && Math.abs(st) < 0.12) { const q = invito(car, A, P, u, true); if (q) { st = q.x; if (A.flying > 3 && !thr && A.lev < 0.5) { A.lev = Math.max(0, A.lev - 1.5 * dt); brk = 1; } } }
+  // modo facile, in corsa su una pista a levetta ferma: tiene la mezzeria; atterrati a manetta chiusa frena da sé, più forte se la pista sta per finire
+  let forte = 1; if (!A.free && !A.solo && u > (A.fre && !thr ? 0.6 : 9) && Math.abs(st) < 0.12) { const q = invito(car, A, P, u, true); if (q) { st = q.x; if (((A.fre && u < 9) || A.flying > 3) && !thr && A.lev < 0.5) { A.fre = 1; A.lev = Math.max(0, A.lev - 1.5 * dt); brk = 1; forte = clamp(u * u / (2 * Math.max(15, q.resta - 35)) / P.brk, 1, 1.7); } else A.fre = 0; } } else A.fre = 0;
   A.gear = A.gearT = 1; A.wet = false;
   // sul molle (campi, spiaggia) si rotola peggio; i più pesanti ci si rovinano
   const soft = w.sodo ? w.sodo(car.x, car.z) : 0; A.rgh += (soft - A.rgh) * Math.min(1, dt * 5);
   const roll = G * [0.018, 0.045, P.ruvido ? 0.16 : 0.08][soft], V = Math.abs(u);
   if (soft > 0 && P.ruvido >= 3 - soft && V > 14) { A.strain += dt * V; if (A.strain > 34) { A.strain = 0; car.events.push({ t: 'duro', v: 3 + V * 0.06, r: 1 }); } }
   const back = brk > 0.5 && A.lev < 0.02 && u < 0.4 && !thr;   // fermo e col freno giù: due uomini lo spingerebbero indietro
-  let a = push(P, A, V, pw) - G * Math.sin(car.pitch - A.nose), stop = roll + (brk > 0 && !back ? P.brk * brk * [1, 0.75, 0.6][soft] : 0) + (A.lev < 0.02 && V > 1 ? 0.25 : 0);
+  let a = push(P, A, V, pw) - G * Math.sin(car.pitch - A.nose), stop = roll + (brk > 0 && !back ? P.brk * brk * forte * [1, 0.75, 0.6][soft] : 0) + (A.lev < 0.02 && V > 1 ? 0.25 : 0);
   if (P.chute) { if (A.lev < 0.05 && u > 24 && A.flying > 0 && brk > 0.2 && !A.chute) { A.chute = 0.01; car.events.push({ t: 'paracadute' }); } if (A.chute) { A.chute = Math.min(1, A.chute + dt * 1.6); if (u < 7 || A.lev > 0.1) { A.chute = 0; A.flying = 0; car.events.push({ t: 'sgancio' }); } } }
   a -= drag(P, V) * Math.sign(u) + 0.0016 * A.chute * u * u + 0.0009 * A.air * u * V;
   if (A.lev > 0.02 && A.lev < 0.45 && u > 0) a = Math.min(a, clamp((A.lev * 45 - u) * 1.2, -1.5, 9));   // rullaggio: con poca manetta si va piano e la velocità resta quella, senza dover frenare di continuo

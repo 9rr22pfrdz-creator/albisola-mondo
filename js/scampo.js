@@ -67,7 +67,7 @@ export function invito(car, A, P, v, terra) {
     const ax = vs > 0 ? p.ax : p.bx, az = vs > 0 ? p.az : p.bz, dx = (p.bx - p.ax) * vs, dz = (p.bz - p.az) * vs, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l; if (fx * ux + fz * uz < 0.75) continue;
     const s = (car.x - ax) * ux + (car.z - az) * uz, off = (car.x - ax) * uz - (car.z - az) * ux, lar = p.w / 2; if (terra ? s < -20 || s > l || Math.abs(off) > lar : s < -1500 - P.vs * 45 || s > l * 0.4 || Math.abs(off) > lar + Math.max(0, -s) * 0.4) continue;
     if (best && Math.abs(best.s) < Math.abs(s)) continue; let e = Math.atan2(ux, uz) + (terra ? clamp(-off * 0.03, -0.15, 0.15) - car.yaw : clamp(-off / (v * 4), -0.6, 0.6) - Math.atan2(A.V[0], A.V[2])); e = Math.atan2(Math.sin(e), Math.cos(e));
-    if (terra) { best = { x: clamp(-e * 3, -0.6, 0.6), s, k: 1 }; continue; }
+    if (terra) { best = { x: clamp(-e * 3, -0.6, 0.6), s, k: 1, resta: l - s }; continue; }
     const d = Math.max(20, l * 0.09 - s), y0 = Math.max(0, car.w.groundAt(ax + ux * 40, az + uz * 40)), g = Math.atan2(car.y - y0 - 1, d); if ((g > 0.3 && car.y - y0 > 45) || car.y - y0 > 320 + d * 0.1) continue;   // troppo alto: ci passa sopra
     best = { x: clamp(-e * 3, -0.9, 0.9), g: clamp(g, 0.015, 0.24), s, k: 1 };
   }
