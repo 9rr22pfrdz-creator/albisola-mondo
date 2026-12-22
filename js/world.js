@@ -743,6 +743,7 @@ export class World {
       pos[q * 3] = d.ox + ii * GS; pos[q * 3 + 1] = y; pos[q * 3 + 2] = d.oz + jj * GS;
       let c = LC_COL[d.lc.charCodeAt(q) - 48];
       let r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+      if (y < 0.45 && d.lc[q] !== '4') { const f = Math.min(1, (0.45 - y) / 0.45) * 0.85; r += (0.66 - r) * f; g += (0.62 - g) * f; b += (0.53 - b) * f; }   // a pelo d'acqua e sotto: ghiaia e sassi, mai prato (gt59)
       if (y < 0) { const f = Math.min(1, -y / 7); r = r * (1 - f) + 0.08 * f; g = g * (1 - f) + 0.25 * f; b = b * (1 - f) + 0.32 * f; }
       col[q * 3] = srgb2lin(r); col[q * 3 + 1] = srgb2lin(g); col[q * 3 + 2] = srgb2lin(b);
       suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
