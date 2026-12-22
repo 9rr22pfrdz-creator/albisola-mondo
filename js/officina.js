@@ -138,13 +138,4 @@ export class Officina {
     else if (c === 'KeyQ') this.goCat(this.cat - 1); else if (c === 'KeyE' || c === 'Tab') this.goCat(this.cat + 1);
     else if (c === 'Enter' || c === 'Space') this.enter(); else if (c === 'Escape' || c === 'Backspace') this.back();
   }
-  // joypad: croce o levetta sinistra, A conferma, B indietro, LB e RB categoria
-  update(dt) {
-    const P = navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p) : null; if (!P) return;
-    const b = (i) => !!(P.buttons[i] && P.buttons[i].value > 0.5), ax = P.axes[0] || 0, ay = P.axes[1] || 0, was = this.pad;
-    const now = { ArrowUp: b(12) || ay < -0.6, ArrowDown: b(13) || ay > 0.6, ArrowLeft: b(14) || ax < -0.6, ArrowRight: b(15) || ax > 0.6, Enter: b(0), Escape: b(1), KeyQ: b(4), KeyE: b(5) }; this.pad = now;
-    if (!was.ok) { now.ok = true; return; } now.ok = true;
-    let held = false; for (const k in now) { if (k === 'ok' || !now[k]) continue; if (!was[k]) { this.rep = 0.4; this.key(k); return; } if (k.startsWith('Arrow')) held = k; }
-    if (held && (this.rep -= dt) <= 0) { this.rep = 0.12; this.key(held); }
-  }
 }

@@ -20,8 +20,11 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt57"}}</script>
 </head>
 <body>
-<div id="loading"><div><b>Albisola GT</b><span id="loadmsg">Carico la mappa…</span><i id="bar"><em></em></i></div></div>
-<div id="start" class="hide"><div><b>Albisola GT</b><p>Savona, le Albisole e Celle Ligure, da guidare.</p><button id="go">Tocca per partire</button><button id="newGame" class="hide">Ricomincia da capo</button><small id="startHelp"></small></div></div>
+<div id="loading"><div><b>Albisola <i>GT</i></b><i id="bar"><em></em></i><span id="loadmsg">Carico la mappa…</span></div></div>
+<div id="start" class="hide"><div id="stTit"><b>Albisola <i>GT</i></b><p>Savona, le Albisole e Celle Ligure, da guidare.</p></div>
+  <div id="stVoci"><button id="go">Gioca</button><button id="newGame" class="hide">Nuova partita</button></div>
+  <div id="stConf" class="hide"><b>Ricominciare da capo?</b><p>Posizione, soldi, garage, case e statistiche si azzerano. Le opzioni restano.</p><div><button id="stSi">Ricomincia</button><button id="stNo">Annulla</button></div></div>
+  <div id="startHelp"></div></div>
 
 <div id="hud">
   <div id="stato">
@@ -67,17 +70,18 @@
 </div>
 <div id="map" class="hide">
   <canvas id="mapC"></canvas>
-  <div id="mapTop"><button id="mapDest">🧭 Navigatore</button><div id="mapLeg"></div></div>
+  <div id="mapTop"><b>Mappa</b><div id="mapLeg"></div></div>
   <div id="mapList" class="hide"></div>
-  <div id="mapZoom"><button id="mapIn" title="Ingrandisci (+)">+</button><button id="mapOut" title="Rimpicciolisci (−)">−</button><button id="mapMe" title="Centra su di te (C)">◎</button></div>
-  <div id="mapInfo" class="hide"><canvas id="mapInfoI" width="88" height="88"></canvas><div><b id="mapInfoT"></b><small id="mapInfoS"></small><ul id="mapInfoL"></ul><table id="mapInfoP" class="hide"></table></div><button id="mapInfoX" title="Chiudi la scheda (Esc)">✕</button></div>
-  <div id="mapBar"><span id="mapHint">Tocca un punto della mappa</span><button id="mapNav" disabled title="Portami qui col navigatore (Invio)">Navigatore</button><button id="mapGo" disabled>Vai qui</button><button id="mapUn" class="hide" title="Togli il percorso (Canc)">Togli percorso</button><button id="mapClose" title="Chiudi (Esc o M)">✕</button></div>
+  <div id="mapLato"><button id="mapClose" title="Chiudi (Esc o M)"></button><button id="mapDest"></button><div id="mapZoom"><button id="mapIn" title="Ingrandisci (+)"></button><button id="mapOut" title="Rimpicciolisci (−)"></button><button id="mapMe" title="Centra su di te (C)"></button></div></div>
+  <div id="mapInfo" class="hide"><canvas id="mapInfoI" width="88" height="88"></canvas><div><b id="mapInfoT"></b><small id="mapInfoS"></small><ul id="mapInfoL"></ul><table id="mapInfoP" class="hide"></table></div><button id="mapInfoX" title="Chiudi la scheda (Esc)"></button></div>
+  <div id="mapBar"><span id="mapHint">Tocca un punto della mappa</span><button id="mapUn" class="hide" title="Togli il percorso (Canc)">Togli percorso</button><button id="mapGo" disabled title="Teletrasporto (modalità sviluppatore)">Vai qui</button><button id="mapNav" disabled title="Portami qui col navigatore (Invio)">Portami qui</button></div>
+  <i id="mapMira" class="hide"></i>
 </div>
-<div id="rep" class="hide"><div class="panel">
-  <div class="head"><b>Segnala qui</b><button id="rClose">✕</button></div>
-  <p id="rWhere"></p>
-  <textarea id="rText" rows="3" placeholder="Es. qui c'è una siepe · questo muro non esiste · manca il bar Rossi"></textarea>
-  <div class="rbtns"><button id="rSave">Salva segnalazione</button></div>
+<div id="rep" class="hide"><div id="repP">
+  <div class="head"><b>Segnala qui</b><p id="rWhere"></p><button id="rClose" aria-label="Annulla"></button></div>
+  <div class="scrivi"><textarea id="rText" rows="2" placeholder="Es. qui c'è una siepe · questo muro non esiste · manca il bar Rossi"></textarea><button id="rSave" class="gbtn">Salva</button></div>
+  <div id="rCat"></div>
+  <div id="rDati"><canvas id="rFoto" width="320" height="180"></canvas><small id="rInfo"></small></div>
 </div></div>
 
 <div id="touch">
@@ -102,31 +106,15 @@
   <div id="ctx"><button id="bReset" class="none" title="Rimetti in strada"></button><button id="bSali" class="none" title="Sali"></button></div>
 </div>
 <div id="menu" class="hide">
-  <div class="panel">
-    <div class="head"><b>Albisola GT</b><button id="mClose">✕</button></div>
-    <h4>Vai a…</h4>
-    <div id="places"></div>
-    <h4>Segnalazioni <span id="repN"></span></h4>
-    <div id="repList"></div>
-    <div class="rbtns"><button id="repCopy">Copia tutte</button><button id="repClear">Svuota</button></div>
-    <h4>Statistiche</h4>
-    <div id="statList"></div>
-    <div class="rbtns"><button id="mGar">Il tuo garage</button><button id="mNew">Ricomincia da capo</button></div>
-    <div id="garList" class="hide"></div>
-    <h4>Comandi</h4>
-    <div class="row"><span>Giorno e notte</span><select id="optTime"><option value="auto">Sì</option><option value="day">Sempre giorno</option><option value="night">Sempre notte</option></select></div>
-    <div class="row"><span>Traffico</span><select id="optTraffic"><option value="on">Sì</option><option value="off">No</option></select></div>
-    <div class="row"><span>Minimappa</span><select id="optMini"><option value="on">Sì</option><option value="off">No</option></select></div>
-    <div class="row"><span>Sterzo (telefono)</span><select id="optSteer"><option value="slider">Slider</option><option value="tilt">Inclinazione</option></select></div>
-    <div class="row"><span>Cambio</span><select id="optGear"><option value="auto">Automatico</option><option value="manual">Manuale</option></select></div>
-    <div class="row"><span>Aiuti alla guida</span><select id="optAssist"><option value="on">Attivi</option><option value="off">Disattivati</option></select></div>
-    <div class="row"><span>Fisica di guida</span><select id="optDrive"><option value="gt51">Nuova (più coppia)</option><option value="gt50">Classica (gt50)</option></select></div>
-    <div class="row"><span>Personaggio</span><select id="optHero"><option value="new">Nuovo</option><option value="old">Classico (a blocchi)</option></select></div>
-    <div class="row"><span>Volume</span><input id="optVol" type="range" min="0" max="1" step="0.05" value="0.8"></div>
-    <div class="row"><span>Qualità grafica</span><select id="optQ"><option value="low">Bassa</option><option value="mid">Media</option><option value="high">Alta</option></select></div>
-    <p class="desk">Tastiera: ↑/W gas · ↓/S freno (da fermo: retro) · ←→/A D sterzo · Spazio freno a mano · Q/E marce (manuale) · C camera · V guarda dietro · Z/X guarda ai lati · R rimetti in strada · F scendi/sali (apre la portiera; da un veicolo occupato tira giù chi guida) · H clacson (in bici campanello) · M minimappa<br>A piedi: WASD muovi · Maiusc scatto · Alt cammina piano · Spazio salta · E o tasto sinistro: pugni, spari, lanci (premi: uno; tieni premuto: combinazione o alla cadenza dell'arma) · Z o tasto destro: mira (aggancia da sola; a mani nude in guardia) · Q, rotella, 1-8: arma (mirando: bersaglio successivo) · R ricarica (se non c'è niente da ricaricare: rimetti in strada) · mouse: trascina per guardare<br>Joypad a piedi: levetta sinistra muovi · destra visuale (mirando, di scatto: bersaglio) · A scatto · X salta · Y camera · B guarda dietro · LT mira · RT spara · RB ricarica · LB arma (mirando: bersaglio)</p>
-    <p class="credits">Dati: edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m) · strade, alberi, negozi © OpenStreetMap contributors (ODbL) · colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private · motore three.js · progetto personale, non commerciale.</p>
+  <div id="pzTop"><b>Albisola GT</b><span id="pzDove"></span><span id="pzOra"></span><span id="pzSoldi"></span></div>
+  <div id="pzTabs"></div>
+  <button id="mClose" title="Riprendi (Esc)" aria-label="Riprendi"></button>
+  <div id="pzCorpo">
+    <div id="pzSin"><div id="pzTit" class="hide"></div><div id="pzCampo" class="hide"></div><div id="pzVoci"></div><div id="pzFondo"></div></div>
+    <div id="pzDet"></div>
   </div>
+  <div id="pzTasti"></div>
+  <div id="pzNota"></div>
 </div>
 <div id="svc" class="hide">
   <div id="svFade"><b>Lavori in corso…</b></div>
@@ -147,7 +135,9 @@
   </div>
 </div>
 <div id="ifade"><b>Caricamento…</b><span id="ifadeN"></span></div>
-<div id="rotate">Gira il telefono in orizzontale 📱↔️</div>
+<div id="rotate"><div><i></i><b>Gira il telefono</b><span>Si gioca in orizzontale</span></div></div>
+<div id="libera" class="hide"></div>
+<div id="diag" class="hide"></div>
 <script type="module" src="js/main.js?v=gt57"></script>
 </body>
 </html>

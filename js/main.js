@@ -5,7 +5,7 @@ import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt57';
 import { CarAudio } from './audio.js?v=gt57';
 import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt57';
 import { Glass } from './glass.js?v=gt57';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt57';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt57';
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt57';
 import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt57';
 import { Officina } from './officina.js?v=gt57';
@@ -14,7 +14,7 @@ import { Traffic } from './traffic.js?v=gt57';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt57';
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt57';
 import { FX, Flames } from './fx.js?v=gt57';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt57';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt57';
 import { riporta, fuori } from './vecchi.js?v=gt57';
 import { Walker, makeHero } from './foot.js?v=gt57';
 import { loadPersona } from './persona.js?v=gt57';
@@ -55,6 +55,8 @@ import { updateCaselli } from './caselli.js?v=gt57';
 import { icona, metti } from './icone.js?v=gt57';
 import { Strumenti, letture } from './strumenti.js?v=gt57';
 import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt57';
+import { Pausa } from './pausa.js?v=gt57';
+import { Sviluppo } from './sviluppatore.js?v=gt57';
 
 const V = 'gt57';
 const Q = new URLSearchParams(location.search);
@@ -469,7 +471,7 @@ function dmgOf(M) { return M.dmg || (M.dmg = new Dmg(M)); }
 // colpo a un modello: punto (px, pz) e direzione verso l'interno (nx, nz) nel mondo; amount = forza (ammaccature),
 // loss = salute tolta (di norma amount / TOUGH), cap = sotto questa salute il colpo non porta
 function hurtModel(M, x, z, yaw, px, pz, nx, nz, amount, cap = 0, vx = 0, vz = 0, loss = amount / TOUGH) {
-  if (amount <= 0 || !M || M.dead) return null;
+  if (amount <= 0 || !M || M.dead || (SVI.fx.ferro && M === NOW)) return null;
   const D = dmgOf(M); if (cap) loss = Math.min(loss, Math.max(0, D.hp - cap));
   const fx = Math.sin(yaw), fz = Math.cos(yaw), dx = px - x, dz = pz - z;
   D.hit(dx * fz - dz * fx, dx * fx + dz * fz, nx * fz - nz * fx, nx * fx + nz * fz, amount, undefined, loss);
@@ -542,6 +544,7 @@ function updateDamage(dt) {
 // scoppio di un veicolo in fiamme: palla di fuoco, onda d'urto che spinge e ammacca tutto attorno (senza catene:
 // chi viene colpito resta sotto la soglia del fuoco), il veicolo diventa un relitto annerito
 function explodeVehicle(b) {
+  if (SVI.fx.ferro && b.me) { b.M.dmg.fireT = -1; return; }   // indistruttibile (modalità sviluppatore)
   const D = b.M.dmg; D.char(); D.fireT = -1; D.smolder = 0; b.M.dead = true;
   const x = b.x, y = b.y, z = b.z;
   if (b.c) { const c = b.c; CABS.eject(c); c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
@@ -755,21 +758,6 @@ function regSync(M) {
   if (!M || !M.reg) return; const e = G.garage.find((q) => q.id === M.reg); if (!e) { M.reg = 0; return; }
   e.t = packTune(M.tune); e.c = M.color; e.vd = M.dead ? null : M.dmg ? M.dmg.state() : null;
 }
-// il garage nel menu di pausa: la Maestrale e i veicoli registrati, ognuno da farsi portare (o da togliere)
-function garFill() {
-  const el = $('#garList'); el.textContent = '';
-  const row = (name, col, sub, call, del) => {
-    const r = document.createElement('div'); r.className = 'row gar';
-    const a = document.createElement('span'); const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = hexStr(col); a.append(sw, document.createTextNode(name)); if (sub) { const sm = document.createElement('small'); sm.textContent = sub; a.appendChild(sm); }
-    const bt = document.createElement('span'); const b1 = document.createElement('button'); b1.textContent = 'Fatti portare'; b1.addEventListener('click', call); bt.appendChild(b1);
-    if (del) { const b2 = document.createElement('button'); b2.textContent = '✕'; b2.title = 'Togli dal garage'; b2.addEventListener('click', () => { if (b2.dataset.sure) { del(); garFill(); } else { b2.dataset.sure = 1; b2.textContent = 'Togli?'; } }); bt.appendChild(b2); }
-    r.append(a, bt); el.appendChild(r);
-  };
-  row('Maestrale GT', G.heroC, '', () => recallVeh('mae'));
-  for (const e of G.garage) { const v = VEHICLES[VEH[e.k]]; if (!v) continue; row(v.n, e.c, v.d, () => recallVeh(e.id), () => { G.garage = G.garage.filter((q) => q !== e); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === e.id) M.reg = 0; writeSave(); }); }
-  const p = document.createElement('p'); p.textContent = G.garage.length ? `Veicoli registrati: ${G.garage.length} su ${GAR_MAX}. Si registrano nelle officine (la chiave inglese sulla mappa).` : 'Nelle officine (la chiave inglese sulla mappa) puoi registrare a tuo nome il veicolo che guidi: poi lo trovi qui.';
-  el.appendChild(p);
-}
 // ---------------- officine (gt42): si entra col veicolo fino al ponte sollevatore e si sceglie il servizio
 const GAR_MAX = 6, PAINT = [0x0b0c0f, 0xf2f2ee, 0xb3b6ba, 0x4b5056, 0xc41616, 0x7a1222, 0x1d4fa3, 0x8fc6e8, 0x1e6b3a, 0xe8b818, 0xe0661c, 0x5a2a6e];
 const MECH = new Mechanic(scene), SV = { g: null, near: null, nearT: 0, st: '', armed: true, t: 0, job: null, items: [], snap: false, turn: 0, fire: false, col: 0 };   // turn: girato di spalle per far vedere scarichi e alettone; fire: prova della fiammata
@@ -874,7 +862,7 @@ function updateService(dt) {
   const at = inCar ? world.garageAt(car.x, car.z, car.y) : null;
   if (!at) { SV.armed = true; if (SV.st) svClose(); return; }
   if (SV.st) {
-    car.u = car.v = car.r = 0; if (SV.st === 'menu' && !ST.paused) OFF.update(dt);
+    car.u = car.v = car.r = 0;
     if (SV.st === 'work') {
       const J = SV.job; SV.t += dt;
       if (SV.t > 0.35 + J.ding * 0.3 && J.ding < 3) { J.ding++; audio.thud(0.9 + Math.random() * 0.6); }
@@ -1080,7 +1068,7 @@ const HOSP = [{ n: 'Pronto soccorso', s: 'Ospedale San Paolo, Savona', x: -1738.
 const WHY = { car: 'Investito', fall: 'Caduta', boom: 'Esplosione', fire: 'Ustioni', punch: 'Botte', bike: 'Caduta dalla moto', shot: 'Colpi d\'arma da fuoco', hit: '' };
 const LIFE = { dead: false, ph: '', t: 0, why: '', H: null, fee: 0, hurtT: 0, beatT: 0, vign: 0, shown: '', carCD: 0, wake: 0 };
 function hurtHero(dmg, kind = 'hit') {
-  if (LIFE.dead || !(dmg > 0) || !ST.started) return;
+  if (LIFE.dead || !(dmg > 0) || !ST.started || SVI.fx.inv) return;
   let d = dmg;
   if (kind !== 'fall' && kind !== 'fire' && hero.armor > 0) { const a = Math.min(hero.armor, d); hero.armor -= a; d -= a; }
   hero.hp -= d; LIFE.vign = Math.min(1, LIFE.vign + 0.22 + dmg / 45);
@@ -1089,7 +1077,7 @@ function hurtHero(dmg, kind = 'hit') {
   if (hero.hp <= 0) { hero.hp = 0; die(kind); }
 }
 function die(kind) {
-  if (LIFE.dead) return;
+  if (LIFE.dead || SVI.fx.inv) return;
   BOARD.abort();   // a metà di una salita o di una discesa: la clip finisce qui
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
@@ -1219,12 +1207,16 @@ const inp = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0, analog: false };
 const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0 };
 let jumpQ = false;
 addEventListener('keydown', (e) => {
-  if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
+  if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) { if (e.code === 'Escape' && repAperta()) repClose(); return; }
+  if (repAperta()) { if (e.code === 'Escape') repClose(); return; }
+  if (PAUSA.open) { PAUSA.key(e); return; }   // menu di pausa: tutti i tasti sono suoi, anche tenuti premuti
+  if (!ST.started) { inizioKey(e); return; }
   if (e.repeat) { if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); return; }
   CMD.pad = false;
   if (e.code === 'KeyZ') K.KeyZ = true;   // MIRA a piedi: vale anche coi menu dei negozi aperti (rapine)
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
   if (MENU.open) { MENU.key(e); return; }   // al bancone di un negozio i tasti vanno al menu
+  if (SVI.cam && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
   if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -1240,9 +1232,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) hornSet(true);
   if (e.code === 'Escape') toggleMenu();
   if (['ArrowUp', 'ArrowDown', 'Space', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
-  if (!ST.started) startGame();
 });
-addEventListener('keyup', (e) => { K[e.code] = false; if (e.code === 'KeyH') hornSet(false); });
+addEventListener('keyup', (e) => { K[e.code] = false; if (SVI.cam) SVI.tasto(e.code, false); if (e.code === 'KeyH') hornSet(false); });
 // tutto quello che è premuto si lascia di colpo quando il gioco perde l'attenzione (altra finestra, notifica, telefono bloccato):
 // il dito o il tasto alzato fuori non arriverebbe più, e gas o spari resterebbero incastrati
 const LASCIA = [];
@@ -1351,36 +1342,14 @@ const tapBtn = (id, fn) => { const el = $(id), su = () => el.classList.remove('o
   el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); setTimeout(su, 160); colpetto(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
 tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1));
 tapBtn('#gUp', () => car.shift(1)); tapBtn('#gDn', () => car.shift(-1));
-// segnalazioni: punto preciso + nota, salvate nel telefono; dal menu si copiano tutte per incollarle in chat
-const REPK = 'albisola-segnalazioni';
-const repLoad = () => { try { return JSON.parse(localStorage.getItem(REPK) || '[]'); } catch (e) { return []; } };
-const repSave = (a) => localStorage.setItem(REPK, JSON.stringify(a));
+// segnalazioni: punto preciso, nota, categoria e stato del gioco, salvate nel telefono (js/sviluppatore.js); #bRep c'è solo in modalità sviluppatore
 const repLL = (x, z) => { const la0 = meta.origin.lat, lo0 = meta.origin.lng; const lat = la0 - z / 111132.95; return [lat, lo0 + x / (111319.49 * Math.cos(la0 * Math.PI / 180))]; };
-const repLine = (r) => `${r.lat.toFixed(6)}, ${r.lng.toFixed(6)} (x ${r.x}, z ${r.z}${r.via ? ', ' + r.via : ''}) — ${r.t}`;
-function repRender() {
-  const a = repLoad(); $('#repN').textContent = a.length ? `(${a.length})` : ''; const L = $('#repList'); L.innerHTML = '';
-  if (!a.length) { L.textContent = 'Nessuna. Usa 📍 mentre giri per segnare un punto da correggere.'; return; }
-  a.forEach((r, i) => { const d = document.createElement('div'); const s = document.createElement('span'); s.textContent = `${r.via || '?'}: ${r.t}`; const b = document.createElement('button'); b.textContent = '✕';
-    b.addEventListener('click', (e) => { e.stopPropagation(); const a2 = repLoad(); a2.splice(i, 1); repSave(a2); repRender(); }); d.append(s, b); L.appendChild(d); });
-}
-let repPos = null;
-function repOpen() {
-  const [x, z] = herePos();
-  const r = world.nearestRoad(x, z, 40, true); const [lat, lng] = repLL(x, z);
-  repPos = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '' };
-  $('#rWhere').textContent = `${repPos.via || 'Punto'} · ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-  $('#rText').value = ''; $('#rep').classList.remove('hide'); ST.paused = true; setTimeout(() => $('#rText').focus(), 50);
-}
-function repClose() { $('#rep').classList.add('hide'); $('#rText').blur(); ST.paused = !$('#menu').classList.contains('hide'); }
-tapBtn('#bRep', () => repOpen());
+const repAperta = () => !$('#rep').classList.contains('hide');
+function repOpen() { SVI.segnalaApri(); $('#rep').classList.remove('hide'); ST.paused = true; setTimeout(() => $('#rText').focus(), 50); }
+function repClose() { $('#rep').classList.add('hide'); $('#rText').blur(); ST.paused = PAUSA.open || MAP.open; if (PAUSA.open) PAUSA.disegna(); }
+tapBtn('#bRep', () => { if (OPT.dev && ST.started) repOpen(); });
 $('#rClose').addEventListener('click', repClose);
-$('#rSave').addEventListener('click', () => { const t = $('#rText').value.trim(); if (t && repPos) { const a = repLoad(); a.push({ ...repPos, t, d: new Date().toISOString().slice(0, 16) }); repSave(a); flash('Segnalazione salvata 📍'); } repClose(); repRender(); });
-$('#repCopy').addEventListener('click', async () => {
-  const txt = 'Segnalazioni Albisola GT:\n' + repLoad().map((r, i) => `${i + 1}. ${repLine(r)}`).join('\n');
-  try { await navigator.clipboard.writeText(txt); flash('Copiate: incollale in chat'); } catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); flash('Copiate: incollale in chat'); }
-});
-$('#repClear').addEventListener('click', () => { if (confirm('Cancellare tutte le segnalazioni?')) { repSave([]); repRender(); } });
-repRender();
+$('#rSave').addEventListener('click', () => { const t = $('#rText').value.trim(); if (!t) { $('#rText').focus(); return; } flash(SVI.segnalaSalva(t) ? 'Segnalazione salvata' : 'Memoria del telefono piena: segnalazione non salvata'); repClose(); });
 tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bSali', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
 // trascinamento per guardarsi intorno (zona libera dello schermo) + joystick a piedi
 const drag = { id: null, x: 0, y: 0, x0: 0, y0: 0, t0: 0 };
@@ -1439,7 +1408,7 @@ async function enableTilt() {
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') throw new Error('no'); }
     addEventListener('deviceorientation', onTilt); tiltOK = true; document.body.classList.add('tilt');
-  } catch (e) { OPT.steer = 'slider'; saveOpt(); $('#optSteer').value = 'slider'; document.body.classList.remove('tilt'); flash('Inclinazione non disponibile: uso lo slider'); }
+  } catch (e) { OPT.steer = 'slider'; saveOpt(); if (PAUSA.open) PAUSA.disegna(); document.body.classList.remove('tilt'); flash('Inclinazione non disponibile: uso lo slider'); }
 }
 // joypad (js/comandi.js). Sempre: Y sali o scendi, B guarda dietro, Vista camera, croce su mappa (o accetta la proposta), croce giù
 // rimetti in strada, Start menu. Alla guida: RT gas, LT freno, A freno a mano, X NOS, LB/RB marce (manuale), levetta sinistra premuta
@@ -1451,21 +1420,30 @@ function padTick(dt) {
   const p = leggiPad(), o = PAD.o; PAD.o = p; PAD.p = null; if (!p) { if (o && ST.horn) hornSet(false); return; }
   const q = o || p, hit = (k) => p[k] && !q[k], usato = Object.keys(p).some((k) => (p[k] === true ? true : typeof p[k] === 'number' && Math.abs(p[k]) > 0.3));
   if (usato) CMD.pad = true;
-  if (!ST.started) { if (hit('a') || hit('start')) { PAD.fermo = true; startGame(); } return; }
+  if (!ST.started) {   // schermata iniziale: si sceglie fra riprendere e ricominciare (gt58)
+    if (!$('#loading').classList.contains('done')) return; const st = (r) => (r.su || r.sx || r.ly < -0.55 || r.lx < -0.55 ? -1 : r.giu || r.dx || r.ly > 0.55 || r.lx > 0.55 ? 1 : 0), d = st(p);
+    if (d && d !== st(q)) inizioSel(inizioI + d); if (hit('a') || hit('start')) { PAD.fermo = true; inizioBtn()[inizioI].click(); } else if (hit('b') && !$('#stConf').classList.contains('hide')) inizioConf(false);
+    return;
+  }
   const pausa = !$('#menu').classList.contains('hide'); if (q.l3 && ST.horn && (pausa || MAP.open || SV.st)) hornSet(false);   // col menu aperto il clacson non resta a suonare
-  if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, hit, dt); else if (hit('start') || hit('b')) toggleMenu(false); return; }   // padMenu: la pausa può gestirselo da sé
+  if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, hit, dt); return; }
   if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }
-  const f = SV.st ? svKey : MENU.open ? (e) => MENU.key(e) : MAP.open ? mapKey : null;
+  if (MAP.open) {   // la levetta sposta la mappa sotto il mirino al centro, A sceglie il punto e poi ci porta (come Invio)
+    PAD.fermo = true; const tasto = (code) => mapKey({ code, preventDefault() {} }); mapMira(true); if (Math.hypot(p.lx, p.ly) > 0.15) { MAP.x += p.lx * dt * 620 / MAP.s; MAP.z += p.ly * dt * 620 / MAP.s; mapVia(); mapDraw(); }
+    for (const [k, c] of [['su', 'ArrowUp'], ['giu', 'ArrowDown'], ['sx', 'ArrowLeft'], ['dx', 'ArrowRight'], ['rb', 'Equal'], ['lb', 'Minus'], ['y', 'KeyC'], ['a', 'Enter'], ['b', 'Escape'], ['start', 'Escape']]) if (hit(k)) { tasto(c); if (!MAP.open) break; }
+    return;
+  }
+  const f = SV.st ? svKey : MENU.open ? (e) => MENU.key(e) : null;
   if (f) {   // un menu del gioco: la croce e la levetta valgono come le frecce (tenute, si ripetono)
     PAD.fermo = true; const dir = p.su || p.ly < -0.5 ? 'ArrowUp' : p.giu || p.ly > 0.5 ? 'ArrowDown' : p.sx || p.lx < -0.5 ? 'ArrowLeft' : p.dx || p.lx > 0.5 ? 'ArrowRight' : '';
     const manda = (code) => f({ code, repeat: false, preventDefault() {} });
     if (dir !== PAD.k) { PAD.k = dir; PAD.kT = 0.38; if (dir) manda(dir); } else if (dir && (PAD.kT -= dt) <= 0) { PAD.kT = 0.12; manda(dir); }
-    if (hit('a')) manda('Enter'); else if (hit('b') || hit('start')) manda('Escape'); else if (MAP.open && hit('rb')) manda('Equal'); else if (MAP.open && hit('lb')) manda('Minus');
+    if (hit('a')) manda('Enter'); else if (hit('b') || hit('start')) manda('Escape'); else if (SV.st && hit('lb')) manda('KeyQ'); else if (SV.st && hit('rb')) manda('KeyE');
     return;
   }
   PAD.k = '';
   if (PAD.fermo) { if (p.a || p.b || p.x || p.y || p.start) return; PAD.fermo = false; }   // il tasto che ha chiuso un menu non fa anche saltare o frenare
-  PAD.p = p; if (hit('start')) { toggleMenu(true); return; }
+  PAD.p = p; if (hit('start')) { toggleMenu(true); PAUSA.usa(1); return; }
   if (hit('y')) toggleFoot(); if (hit('vista')) cycleCam();
   if (hit('su') && !ACT.key() && !LIFE.dead && !INT.st) { mapOpen(); return; }
   if (hit('giu')) resetCar();
@@ -1551,7 +1529,7 @@ function exitSpot() {
   return [car.x + rx * -sd, car.z + rz * -sd];
 }
 function toggleFoot() {
-  if (LIFE.dead || BOARD.on) return;
+  if (LIFE.dead || BOARD.on || SVI.fermo) return;
   if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
     if (car.fly) { flash('In volo non si scende: posati prima sull\'acqua'); return; }
@@ -1580,32 +1558,42 @@ function carNow(t) {
   if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: GAS avanti, FRENO indietro, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare FRENO o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva tocca SCENDI.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare S o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
   if (VEHICLES[NOW.veh].plane) help.tip('aereo', isTouch ? 'Idrovolante: GAS a fondo in mare aperto e oltre i 100 km/h decolla. In volo GAS sale, FRENO scende, lo sterzo inclina e fa virare. Per posarti scendi piano sull\'acqua con le ali in piano.' : 'Idrovolante: W a fondo in mare aperto e oltre i 100 km/h decolla. In volo W sale, S scende, A e D inclinano e fanno virare. Per posarti scendi piano sull\'acqua con le ali in piano.', 11);
 }
-let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
-function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; if (show) { fillStats(); writeSave(); if (!$('#garList').classList.contains('hide')) garFill(); } }
-$('#mClose').addEventListener('click', () => toggleMenu(false));
-$('#menu').addEventListener('click', (e) => { if (e.target.id === 'menu') toggleMenu(false); });
-for (const p of meta.places) { const b = document.createElement('button'); b.textContent = p.n; b.addEventListener('click', () => teleport(p)); $('#places').appendChild(b); }
+let flashT = 0; function flash(t) { if (PAUSA.open) PAUSA.nota(t); const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
+// menu di pausa (js/pausa.js): Esc, il pulsante del menu o Start. force: true apre, false chiude
+function toggleMenu(force) {
+  const show = force !== undefined ? force : !PAUSA.open; if (show && !ST.started) return; if (show === PAUSA.open) { ST.paused = show; return; }
+  document.body.classList.toggle('pausa', show); ST.paused = show; if (show) { writeSave(); hornSet(false); PAUSA.apri(); } else PAUSA.spento();
+}
 if (OPT.steer !== 'tilt') OPT.steer = 'slider';
-$('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist').value = OPT.assist; $('#optDrive').value = DRIVE[OPT.drive] ? OPT.drive : 'gt51'; $('#optHero').value = OPT.hero === 'old' ? 'old' : 'new'; $('#optVol').value = OPT.vol; $('#optQ').value = OPT.q;
-$('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
-$('#optTime').value = OPT.time || 'auto';
-$('#optTime').addEventListener('change', (e) => { OPT.time = e.target.value; saveOpt(); });
-$('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') { traffic.clear(); for (const p of [...CABS.set.values(), ...CABS.out.map((e) => e.p), ...OCC.riders.values()]) if (!p.gone) crowd.remove(p); CABS.clear(); OCC.riders.clear(); } });
-$('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
-$('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
-$('#optAssist').addEventListener('change', (e) => { OPT.assist = e.target.value; saveOpt(); car.assist = OPT.assist === 'on'; });
-$('#optHero').addEventListener('change', (e) => { OPT.hero = e.target.value; saveOpt(); heroBody(); });
-$('#optDrive').addEventListener('change', (e) => { OPT.drive = e.target.value; saveOpt(); car.drive = DRIVE[OPT.drive] || DRIVE.gt51; });
-$('#optVol').addEventListener('input', (e) => { OPT.vol = +e.target.value; saveOpt(); audio.setVolume(OPT.vol); });
-$('#optQ').addEventListener('change', (e) => { OPT.q = e.target.value; saveOpt(); flash('Ricarico…'); setTimeout(() => location.reload(), 400); });
 $('#gears').classList.toggle('hide', car.auto);
 $('#mini').classList.toggle('hide', !OPT.mini);
-$('#optMini').value = OPT.mini ? 'on' : 'off';
-$('#optMini').addEventListener('change', (e) => { OPT.mini = e.target.value === 'on'; saveOpt(); $('#mini').classList.toggle('hide', !OPT.mini); });
+function trafficoVia() { traffic.clear(); for (const p of [...CABS.set.values(), ...CABS.out.map((e) => e.p), ...OCC.riders.values()]) if (!p.gone) crowd.remove(p); CABS.clear(); OCC.riders.clear(); }
+// ogni opzione: cosa succede quando cambia (il valore è già salvato)
+const OPTF = {
+  time: () => {}, traffic: (v) => { if (v === 'off') trafficoVia(); }, steer: (v) => { if (v === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); },
+  gear: (v) => { car.auto = v === 'auto'; $('#gears').classList.toggle('hide', car.auto); }, assist: (v) => { car.assist = v === 'on'; }, hero: () => heroBody(),
+  drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt51; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
+  q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
+};
+const optGet = (k, d) => () => OPT[k] ?? d, optSet = (k) => (v) => { OPT[k] = v; saveOpt(); OPTF[k](v); };
+const opzioni = () => [
+  { g: 'Gioco', t: 'Giorno e notte', d: 'Il giorno dura 24 minuti; oppure resta sempre giorno o sempre notte.', opt: { l: [['auto', 'Si alternano'], ['day', 'Sempre giorno'], ['night', 'Sempre notte']], get: optGet('time', 'auto'), set: optSet('time') } },
+  { g: 'Gioco', t: 'Traffico', opt: { l: [['on', 'Sì'], ['off', 'No']], get: () => (OPT.traffic === 'off' ? 'off' : 'on'), set: optSet('traffic') }, d: 'Auto, moto e autobus nelle strade.' },
+  { g: 'Gioco', t: 'Minimappa', opt: { l: [[true, 'Sì'], [false, 'No']], get: () => !!OPT.mini, set: optSet('mini') } },
+  { g: 'Gioco', t: 'Personaggio', opt: { l: [['new', 'Nuovo'], ['old', 'Classico']], get: () => (OPT.hero === 'old' ? 'old' : 'new'), set: optSet('hero') }, d: 'Classico è quello di prima, a blocchi.' },
+  isTouch && { g: 'Guida', t: 'Sterzo', opt: { l: [['slider', 'Col pollice'], ['tilt', 'Inclinando']], get: optGet('steer'), set: optSet('steer') }, d: 'Col pollice: appoggi il dito a sinistra e scorri. Inclinando: giri il telefono come un volante.' },
+  { g: 'Guida', t: 'Cambio', opt: { l: [['auto', 'Automatico'], ['manual', 'Manuale']], get: optGet('gear'), set: optSet('gear') }, d: 'Col cambio manuale le marce le metti tu.' },
+  { g: 'Guida', t: 'Aiuti', opt: { l: [['on', 'Attivi'], ['off', 'Spenti']], get: optGet('assist'), set: optSet('assist') }, d: 'Tengono l\'auto in strada quando perde aderenza.' },
+  { g: 'Guida', t: 'Risposta', opt: { l: [['gt51', 'Nuova'], ['gt50', 'Classica']], get: () => (DRIVE[OPT.drive] ? OPT.drive : 'gt51'), set: optSet('drive') }, d: 'Nuova: più spinta ai bassi giri. Classica: com\'era prima.' },
+  { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa va più liscia sui telefoni vecchi, Alta ha ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
+  { g: 'Audio', t: 'Volume', bar: { a: 0, b: 1, p: 0.05, get: () => +OPT.vol, set: optSet('vol'), f: (v) => Math.round(v * 100) + '%' }, d: 'Motori, colpi, città.' },
+  { g: 'Audio', t: 'Radio', bar: { a: 0, b: 1, p: 0.05, get: () => OPT.radioV ?? 0.7, set: (v) => { radioVol(v); $('#rVol').value = v; }, f: (v) => Math.round(v * 100) + '%' }, d: 'Il volume della radio in auto.' },
+].filter(Boolean);
+let QSCELTA = OPT.q;
 
 // ---------------- mappa grande: sfondo ricavato dai riquadri del gioco (tools/mappa.py), strade, nomi delle vie e delle zone,
 // punti d'interesse, percorso del navigatore. Si apre toccando la minimappa o con M; si chiude con Esc, M o ✕. Si trascina,
-// si ingrandisce con due dita, la rotella o + e −. Toccando un punto: «Navigatore» ti ci guida, «Vai qui» ti ci porta subito.
+// si ingrandisce con due dita, la rotella o + e −. Toccando un punto: «Portami qui» ti ci guida; in modalità sviluppatore «Vai qui» ti ci porta subito.
 const MAP = { s: 1, x: 0, z: 0, pin: null, sel: null, hits: [], ptrs: new Map(), moved: 0, open: false };
 function mapOpen() {
   const [px, pz] = navPos();
@@ -1613,7 +1601,7 @@ function mapOpen() {
   if (NAV.dest) mapFit(px, pz, NAV.dest.x, NAV.dest.z);
   $('#map').classList.remove('hide'); $('#mapList').classList.add('hide'); ST.paused = true; mapBar(); mapDraw();
 }
-function mapClose() { MAP.open = false; mapSel(null); $('#map').classList.add('hide'); ST.paused = !$('#menu').classList.contains('hide'); }
+function mapClose() { MAP.open = false; mapSel(null); $('#map').classList.add('hide'); $('#mapMira').classList.add('hide'); ST.paused = false; if (MAP.dalMenu) { MAP.dalMenu = false; PAUSA.tieni = true; toggleMenu(true); } }   // aperta dal menu: si torna lì, sulla stessa sezione
 // inquadra due punti e, se c'è, tutto il percorso, lasciando libere la barra in alto e quella in basso
 function mapFit(ax, az, bx, bz) {
   const cv = $('#mapC'), W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
@@ -1624,8 +1612,8 @@ function mapFit(ax, az, bx, bz) {
   MAP.x = (x0 + x1) / 2; MAP.z = (z0 + z1) / 2 + (bot - top) / 2 / MAP.s;
 }
 function mapBar() {
-  const p = !!MAP.pin; $('#mapNav').disabled = !p; $('#mapGo').disabled = !p; $('#mapUn').classList.toggle('hide', !NAV.dest);
-  $('#mapHint').textContent = MAP.sel ? MAP.sel.n : p ? 'Punto scelto' : NAV.dest ? '🧭 ' + NAV.dest.n : 'Tocca un punto della mappa';
+  const p = !!MAP.pin; $('#mapNav').disabled = !p; $('#mapGo').disabled = !p; $('#mapDest').classList.toggle('on', !$('#mapList').classList.contains('hide')); $('#mapUn').classList.toggle('hide', !NAV.dest);
+  $('#mapHint').textContent = MAP.sel ? MAP.sel.n : p ? 'Punto scelto' : NAV.dest ? 'Verso ' + NAV.dest.n : 'Tocca un punto della mappa';
 }
 // ingrandisce tenendo fermo il punto sotto (mx, my) sullo schermo
 function mapZoom(f, mx, my) {
@@ -1681,6 +1669,7 @@ function myCar() {
   if (ST.mode === 'foot' && !NOW.dead) return { x: car.x, z: car.z, n: VEHICLES[NOW.veh].n };
   const o = LEFT.find((q) => !q.wreck && VEHICLES[q.M.veh].hero); return o ? { x: o.x, z: o.z, n: 'Maestrale GT' } : null;
 }
+function tuFreccia(c, x, y, a) { c.save(); c.translate(x, y); c.rotate(-a + Math.PI); c.fillStyle = '#e5412d'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore(); }
 function mapDraw() {
   const cv = $('#mapC'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -1692,9 +1681,9 @@ function mapDraw() {
   for (const zn of ZONES) {
     const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show) continue;
     const [x, y] = scr(zn.x, zn.z); if (out(x, y, 80)) continue;
-    label(r === 0 ? zn.n.toUpperCase() : zn.n, x, y, r === 0 ? '800 19px system-ui,sans-serif' : r === 1 ? '700 15px system-ui,sans-serif' : 'italic 600 12px system-ui,sans-serif', r === 0 ? '#fff' : '#e6eef5');
+    label(r === 0 ? zn.n.toUpperCase() : zn.n, x, y, r === 0 ? '700 22px "GT Titoli",sans-serif' : r === 1 ? '600 16px "GT Titoli",sans-serif' : '500 14px "GT Titoli",sans-serif', r === 0 ? '#fff' : '#e6eef5');
   }
-  if (s >= 1.1) for (const p of meta.places) { const [x, y] = scr(p.x, p.z); if (!out(x, y)) label(p.n, x, y, 'italic 600 11px system-ui,sans-serif', '#ffe9b0'); }
+  if (s >= 1.1) for (const p of meta.places) { const [x, y] = scr(p.x, p.z); if (!out(x, y)) label(p.n, x, y, '500 13px "GT Titoli",sans-serif', '#ffe9b0'); }
   // punti d'interesse, col nome da vicino; ognuno si può toccare per la sua scheda (MAP.hits)
   const ik = s > 0.5 ? 1 : 0.8, hits = MAP.hits = [];
   const put = (q, x, y, sc) => { poiIcon(c, q.k, x, y, sc); hits.push([x, y, q]); };
@@ -1709,10 +1698,10 @@ function mapDraw() {
     if (s > v.lab) labs.push([v.sm ? 1 : 0, q.n, x, y + 11 + 10 * sc]);
   }
   // i nomi dopo le icone, prima quelli dei servizi; un nome che coprirebbe uno già scritto si salta (nei centri i locali sono fitti)
-  labs.sort((a, b) => a[0] - b[0]); const took = []; c.font = '700 11px system-ui,sans-serif';
+  labs.sort((a, b) => a[0] - b[0]); const took = []; c.font = '600 13px "GT Cifre",sans-serif';
   for (const [, t, x, y] of labs) {
     const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14)) continue;
-    took.push([x, y, w]); label(t, x, y, '700 11px system-ui,sans-serif', '#ffe08a');
+    took.push([x, y, w]); label(t, x, y, '600 13px "GT Cifre",sans-serif', '#ffe08a');
   }
   const mc = myCar(); if (mc) { const [x, y] = scr(mc.x, mc.z); put({ k: 'auto', ...mc }, x, y, ik); }
   for (const o of LEFT) if (o.call > performance.now() && !VEHICLES[o.M.veh].hero) { const [x, y] = scr(o.x, o.z); put({ k: 'auto', x: o.x, z: o.z, n: VEHICLES[o.M.veh].n, call: true }, x, y, ik * 0.85); }
@@ -1720,14 +1709,14 @@ function mapDraw() {
   if (MAP.sel) { const [x, y] = scr(MAP.sel.x, MAP.sel.z); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 15, 0, 7); c.stroke(); }
   // tu
   const [px, pz] = navPos(), pa = ST.mode === 'car' ? car.yaw : hero.a;
-  let [sx, sy] = scr(px, pz); c.save(); c.translate(sx, sy); c.rotate(-pa + Math.PI); c.fillStyle = '#e3412f'; c.strokeStyle = '#fff'; c.lineWidth = 2.5;
-  c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
+  let [sx, sy] = scr(px, pz); tuFreccia(c, sx, sy, pa);
   if (MAP.pin && !MAP.sel) { [sx, sy] = scr(MAP.pin[0], MAP.pin[1]); c.fillStyle = '#46d778'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - 18, 10, 0, 7); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(sx - 6, sy - 12); c.lineTo(sx, sy); c.lineTo(sx + 6, sy - 12); c.fill(); }
   // scala
   const m = [20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * s > 70) || 5000, bw = m * s;
-  c.fillStyle = 'rgba(8,12,16,.7)'; c.fillRect(12, H - 92, bw + 16, 26); c.fillStyle = '#fff'; c.fillRect(20, H - 76, bw, 3); c.fillRect(20, H - 82, 2, 9); c.fillRect(20 + bw - 2, H - 82, 2, 9);
-  c.font = '600 11px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 20 + bw / 2, H - 80);
+  const sx0 = Math.round($('#mapBar').offsetLeft), sy0 = $('#mapBar').offsetTop + 24;   // in basso a sinistra, alla stessa altezza dei pulsanti
+  c.fillStyle = 'rgba(8,18,38,.78)'; c.fillRect(sx0, sy0 - 4, bw + 16, 28); c.fillStyle = '#f3f1ea'; c.fillRect(sx0 + 8, sy0 + 15, bw, 3); c.fillRect(sx0 + 8, sy0 + 9, 2, 9); c.fillRect(sx0 + 6 + bw, sy0 + 9, 2, 9);
+  c.font = '600 13px "GT Cifre",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', sx0 + 8 + bw / 2, sy0 + 11);
 }
 // elenco delle destinazioni: la tua auto, il servizio più vicino di ogni tipo, poi i luoghi
 function mapListFill() {
@@ -1740,7 +1729,7 @@ function mapListFill() {
     const has = (a, b) => a.toLowerCase().includes(b.toLowerCase()), more = [];
     if (q.t && !has(t, q.t) && !(q.n && has(q.n, q.t))) more.push(q.t); if (q.n && !has(t, q.n)) more.push(q.n);
     const sp = document.createElement('span'); sp.textContent = t; const sm = document.createElement('small'); sm.textContent = [fmtDist(dist(q)), ...more].join(' · ');
-    sp.appendChild(sm); b.append(cv, sp); b.addEventListener('click', () => { navTo(q.x, q.z, q.n || t); $('#mapList').classList.add('hide'); }); el.appendChild(b);
+    sp.appendChild(sm); b.append(cv, sp); b.addEventListener('click', () => { $('#mapList').classList.add('hide'); navTo(q.x, q.z, q.n || t); }); el.appendChild(b);
   };
   head('Navigatore: dove vuoi andare?');
   const mc = myCar(); if (mc) add('auto', 'La tua auto', mc);
@@ -1765,7 +1754,7 @@ function poiInfo(q) {
   if (q.k === 'officina') L = ['Ci entri col veicolo dal portone aperto e ti fermi sul ponte sollevatore: si apre il menu.',
     'Elabora: motore, turbina, NOS, cambio, assetto, gomme, freni, peso e aspetto. Prezzi secondo il veicolo; tornando di serie ti ridanno metà.',
     'Ripara: il prezzo dipende dal danno (carrozzeria, pezzi, fari, fumo e fuoco).', 'Rivernicia: 40 €, scegli il colore.',
-    `Registra a tuo nome: 60 € scooter e moto, 120 € auto, 200 € mezzi grandi. Poi te lo fai portare dal menu, «Il tuo garage» (fino a ${GAR_MAX} veicoli).`];
+    `Registra a tuo nome: 60 € scooter e moto, 120 € auto, 200 € mezzi grandi. Poi te lo fai portare dal menu, sezione Garage (fino a ${GAR_MAX} veicoli).`];
   else if (q.k === 'armeria') L = ['Ci entri a piedi dalla porta a vetri: al bancone l\'armiere ti mostra la merce.',
     'Armi: ' + Object.keys(GUNP).map((k) => ARMS[k].n + ' ' + euro(GUNP[k][0])).join(', ') + '.',
     'Munizioni per le armi che hai: ' + Object.keys(GUNP).filter((k) => GUNP[k][1]).map((k) => AMMON[k].toLowerCase() + ' ' + euro(GUNP[k][1])).join(', ') + '.',
@@ -1793,7 +1782,7 @@ function poiInfo(q) {
   return { t: q.n || ty, ty, where, L, P };
 }
 // scheda ed elenco partono sotto la barra in alto (la legenda può andare a capo)
-const belowTop = (el) => { el.style.top = Math.round($('#mapTop').getBoundingClientRect().bottom - $('#map').getBoundingClientRect().top + 8) + 'px'; };
+const belowTop = (el) => { el.style.top = innerHeight > 480 && innerWidth > 900 ? Math.round($('#mapTop').getBoundingClientRect().bottom - $('#map').getBoundingClientRect().top + 8) + 'px' : ''; };
 function mapSel(q) {
   MAP.sel = q; const el = $('#mapInfo'); if (!q) { el.classList.add('hide'); return; }
   belowTop(el);
@@ -1810,7 +1799,7 @@ function mapSel(q) {
 {
   const cv = $('#mapC'); let pinch = null;
   const pts = () => [...MAP.ptrs.values()];
-  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]); MAP.moved = 0; $('#mapList').classList.add('hide');
+  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]); MAP.moved = 0; if (!$('#mapList').classList.contains('hide')) { $('#mapList').classList.add('hide'); mapBar(); }
     if (MAP.ptrs.size === 2) { const [a, b] = pts(); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: MAP.s }; } });
   cv.addEventListener('pointermove', (e) => {
     const o = MAP.ptrs.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
@@ -1832,17 +1821,17 @@ function mapSel(q) {
   cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
   $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
-  $('#mapClose').addEventListener('click', mapClose);
+  for (const [q, n] of [['#mapClose', 'chiudi'], ['#mapDest', 'segnale'], ['#mapIn', 'piu'], ['#mapOut', 'meno'], ['#mapMe', 'mira'], ['#mapInfoX', 'chiudi']]) metti($(q), n);
+  $('#mapDest').title = 'Navigatore: scegli una destinazione'; $('#mapClose').addEventListener('click', mapClose);
   $('#mapIn').addEventListener('click', () => mapZoom(1.6));
   $('#mapOut').addEventListener('click', () => mapZoom(1 / 1.6));
   $('#mapMe').addEventListener('click', () => { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); });
-  $('#mapDest').addEventListener('click', () => { const l = $('#mapList'); if (l.classList.toggle('hide')) return; mapSel(null); belowTop(l); mapListFill(); });
+  $('#mapDest').addEventListener('click', () => { const l = $('#mapList'); const via = l.classList.toggle('hide'); if (!via) { mapSel(null); MAP.pin = null; mapListFill(); l.scrollTop = 0; } mapBar(); });
   $('#mapNav').addEventListener('click', () => { if (MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto'); });
   $('#mapInfoX').addEventListener('click', () => { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); });
   $('#mapUn').addEventListener('click', () => { navClear(); mapBar(); mapDraw(); });
   $('#mapGo').addEventListener('click', () => {
-    if (!MAP.pin) return; const [x, z] = MAP.pin; mapClose();
-    teleport({ x, z, a: ST.mode === 'car' ? car.yaw : hero.a, n: 'Teletrasporto…' }); ST.snapT = 0.8; ST.snapN = 0;
+    if (!MAP.pin || !OPT.dev) return; const [x, z] = MAP.pin; MAP.dalMenu = false; mapClose(); SVI.vai({ x, z, n: 'Teletrasporto…' }, ST.mode === 'foot' ? 'piedi' : 'auto');
   });
   addEventListener('resize', () => { if (MAP.open) mapDraw(); });
   // legenda: le stesse icone della mappa
@@ -1851,15 +1840,22 @@ function mapSel(q) {
     sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
   }
 }
+const mapMira = (v) => $('#mapMira').classList.toggle('hide', !v);   // mirino al centro: solo con tastiera e joypad
+function mapVia() { if (MAP.pin) { mapSel(null); MAP.pin = null; mapBar(); } }   // ci si sposta: il punto scelto non vale più
+function mapCentro() {   // sceglie quello che sta sotto il mirino: il simbolo più vicino, o il punto
+  const cv = $('#mapC'), h = MAP.hits.map((o) => [Math.hypot(o[0] - cv.clientWidth / 2, o[1] - cv.clientHeight / 2), o[2]]).sort((m, n) => m[0] - n[0])[0];
+  if (h && h[0] < 22) { MAP.pin = [h[1].x, h[1].z]; mapSel(h[1]); } else MAP.pin = [MAP.x, MAP.z]; mapBar(); mapDraw();
+}
 function mapKey(e) {
-  const c = e.code; e.preventDefault();
-  if (c === 'Escape' || c === 'KeyM') { if (!$('#mapList').classList.contains('hide')) $('#mapList').classList.add('hide'); else if (MAP.sel && c === 'Escape') { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); } else mapClose(); return; }
+  const c = e.code; e.preventDefault(); if (/^Arrow|^Key[WASD]$|^Enter$/.test(c)) { if (c !== 'Enter' && !$('#mapMira').classList.contains('hide')) mapVia(); mapMira(true); }
+  if (c === 'Escape' || c === 'KeyM') { if (!$('#mapList').classList.contains('hide')) { $('#mapList').classList.add('hide'); mapBar(); } else if (MAP.sel && c === 'Escape') { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); } else mapClose(); return; }
   if (c === 'Equal' || c === 'NumpadAdd' || c === 'BracketRight') mapZoom(1.4);
   else if (c === 'Minus' || c === 'NumpadSubtract' || c === 'Slash') mapZoom(1 / 1.4);
   else if (c === 'ArrowLeft' || c === 'KeyA') { MAP.x -= 90 / MAP.s; mapDraw(); }
   else if (c === 'ArrowRight' || c === 'KeyD') { MAP.x += 90 / MAP.s; mapDraw(); }
   else if (c === 'ArrowUp' || c === 'KeyW') { MAP.z -= 90 / MAP.s; mapDraw(); }
   else if (c === 'ArrowDown' || c === 'KeyS') { MAP.z += 90 / MAP.s; mapDraw(); }
+  else if (c === 'Enter' && !MAP.pin) mapCentro();
   else if ((c === 'Enter' || c === 'KeyN') && MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto');
   else if (c === 'Backspace' || c === 'Delete') { navClear(); mapBar(); mapDraw(); }
   else if (c === 'KeyC') { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); }
@@ -1886,7 +1882,7 @@ function navSet(x, z, n) {
 function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').classList.add('hide'); }
 // la rete stradale è arrivata (insieme al traffico): strade sulla mappa e navigatore
 function netReady() {
-  const j = traffic.raw; if (!j) return; traffic.raw = null;
+  const j = traffic.raw; if (!j) return; traffic.raw = null; NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
   MAPV.setNet(j); NAV.router = new Router(j);
   if (G.nav && Array.isArray(G.nav)) navSet(G.nav[0], G.nav[1], G.nav[2]);
   if (MAP.open) mapDraw();
@@ -2070,11 +2066,20 @@ function startGame() {
   help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI. [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
   if (hadSave) flash('Partita ripresa'); if (PRIMA.note) help.tip('', PRIMA.note, 14, { first: true });
 }
+// schermata iniziale: Riprendi (o Gioca), Nuova partita con conferma lì dentro; frecce e Invio, o A sul joypad
+const nuovaPartita = () => { noSave = true; clearGame(); location.reload(); };
 if (hadSave) { $('#go').textContent = 'Riprendi'; $('#newGame').classList.remove('hide'); }
-$('#newGame').addEventListener('click', (e) => { e.stopPropagation(); if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
-$('#mGar').addEventListener('click', () => { const L = $('#garList'), show = L.classList.contains('hide'); L.classList.toggle('hide', !show); if (show) garFill(); });
-$('#mNew').addEventListener('click', () => { if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });
-$('#startHelp').textContent = isTouch ? 'Il pollice sinistro sterza, il destro ha GAS e FRENO: appoggiato danno il massimo, scorrendo si dosano (freno tenuto da fermo: retromarcia). Tutti i pulsanti sono a destra. A piedi il pollice sinistro cammina, trascinando in mezzo si gira la visuale.' : 'Frecce o WASD per guidare, Spazio freno a mano, C camera, V guarda dietro, R rimetti in strada, F scendi/sali, Esc menu. A piedi: WASD, Maiusc scatto, Spazio salto, E o clic pugni e spari, tasto destro o Z mira, R ricarica (o rimette in strada), trascina col mouse per guardare.';
+const inizioBtn = () => ($('#stConf').classList.contains('hide') ? ['#go', ...(hadSave ? ['#newGame'] : [])] : ['#stSi', '#stNo']).map($);
+let inizioI = 0; const inizioSel = (i) => { const B = inizioBtn(); inizioI = clamp(i, 0, B.length - 1); for (const q of document.querySelectorAll('#start button')) q.classList.toggle('on', q === B[inizioI]); };
+function inizioConf(si) { $('#stConf').classList.toggle('hide', !si); $('#stVoci').classList.toggle('hide', si); inizioSel(1); }
+function inizioKey(e) {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !$('#loading').classList.contains('done')) return; const c = e.code, su = /^(ArrowUp|ArrowLeft|KeyW|KeyA)$/.test(c), giu = /^(ArrowDown|ArrowRight|KeyS|KeyD|Tab)$/.test(c);
+  if (su || giu) inizioSel(inizioI + (giu ? 1 : -1)); else if (c === 'Escape') { if (!$('#stConf').classList.contains('hide')) inizioConf(false); } else if (c === 'Enter' || c === 'Space') inizioBtn()[inizioI].click(); else return; e.preventDefault();
+}
+$('#stSi').className = 'gbtn ko'; $('#stNo').className = 'gbtn b2'; inizioSel(0);
+$('#newGame').addEventListener('click', (e) => { e.stopPropagation(); inizioConf(true); }); $('#stNo').addEventListener('click', () => inizioConf(false)); $('#stSi').addEventListener('click', nuovaPartita);
+$('#startHelp').innerHTML = (isTouch ? [['Pollice a sinistra', 'sterzo e passi'], ['Bordo destro', 'gas e freno'], [icona('sali'), 'sali e scendi'], [icona('menu'), 'menu e tutti i comandi']] : [['W A S D', 'guida e cammina'], ['Spazio', 'freno a mano, salto'], ['F', 'sali e scendi'], ['M', 'mappa'], ['Esc', 'menu e tutti i comandi']])
+  .map(([k, t]) => `<span>${isTouch ? `<b>${k}</b>` : k.split(' ').map((q) => `<i class="tasto">${q}</i>`).join('')} ${t}</span>`).join('');
 $('#go').addEventListener('click', startGame); $('#go').addEventListener('touchend', (e) => { e.preventDefault(); startGame(); });
 
 // ---------------- minimappa e strumenti
@@ -2247,6 +2252,7 @@ function ceilAt(x, z, y) {
   return top;
 }
 function updateCamera(dt) {
+  if (SVI.cam) { SVI.camera(ST.paused ? 0 : dt); if (ST.mode === 'foot') HERO.visible = true; return; }   // camera libera (modalità sviluppatore)
   if (SV.st && SV.g) {   // officina: stacco sull'inquadratura da dentro, il veicolo visto davanti di tre quarti
     serviceView(SV.g, car, VEHICLES[NOW.veh].L, _svP, _svL); const k = SV.snap ? 1 : 1 - Math.exp(-5 * dt); SV.snap = false;
     camPos.lerp(_svP, k); camLook.lerp(_svL, k); lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z);
@@ -2703,10 +2709,6 @@ function writeSave() {
   if (LIFE.dead) { const H = LIFE.H || HOSP[0]; G.hero = [H.x, H.z, 0]; G.hp = 100; G.armor = 0; }   // morto: si riprende davanti al pronto soccorso
   saveGame(G);
 }
-function fillStats() {
-  const el = $('#statList'); el.textContent = '';
-  for (const [k, v] of statRows(G, ZONES.length, { races: (ACTD && ACTD.races) || [], jumps: STUNT.R.length, cer: CER.total })) { const r = document.createElement('div'); r.className = 'row'; const a = document.createElement('span'); a.textContent = k; const b = document.createElement('b'); b.textContent = v; r.append(a, b); el.appendChild(r); }
-}
 function addMoney(v, why) { G.money = Math.max(0, G.money + v); if (why) flash((v >= 0 ? '+ ' : '− ') + fmtMoney(Math.abs(v)).slice(2) + ' € ' + why); }
 function updateGame(dt) {
   G.t += dt;
@@ -2731,18 +2733,100 @@ function updateGame(dt) {
 let airT = 0;
 addEventListener('pagehide', writeSave); document.addEventListener('visibilitychange', () => { if (document.hidden) writeSave(); });
 
+// ---------------- menu di pausa e modalità sviluppatore (gt58): qui si passa loro il gioco, la grafica sta in js/pausa.js e js/sviluppatore.js
+const RI = { calls: 0, tri: 0 };   // ultimo disegno della scena: draw call e triangoli
+// cose della modalità sviluppatore che toccano lo stato del gioco; rispondono con un testo se non si può fare
+function devVai(p, come) {
+  if (LIFE.dead) return 'Aspetta di tornare in piedi';
+  if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
+  toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
+  if (come === 'piedi') {
+    if (ST.mode === 'car') { car.u = car.v = car.r = 0; toggleFoot(); } BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
+  } else teleport(p);
+  flash(p.n); SVI.attesa = { x: p.x, z: p.z, t: 0, fn: () => {   // il terreno è arrivato: ora si può stare in piedi
+    if (come === 'piedi') { hero.place(p.x, p.z, p.a); const q = devTerra(p.x, p.z); if (q) hero.place(q[0], q[1], p.a); ST.fyaw = p.a; ST.fpitch = 0.22; camPos.set(hero.x - Math.sin(p.a) * 4, hero.y + 2, hero.z - Math.cos(p.a) * 4); }
+    else { ST.snapT = 0.01; ST.snapN = 0; }
+  } };
+  return '';
+}
+// il punto asciutto e libero più vicino: chi arriva a un porto si ritrova sul molo, non in acqua
+function devTerra(x, z) {
+  for (let R = 0; R <= 160; R += R < 12 ? 1.5 : 5) for (let k = 0, n = R ? Math.min(28, Math.ceil(R * 1.6) + 6) : 1; k < n; k++) { const X = x + Math.cos(k / n * 6.283) * R, Z = z + Math.sin(k / n * 6.283) * R, y = world.surfaceAt(X, Z); if (y > 0.35 && !PICK.blocked(X, Z, y, 0.35)) return [X, Z]; }
+  return null;
+}
+function devRientra() { if (ST.mode === 'foot') { hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); footSnap = 0.5; } else if (!car.fly) car.y = world.surfaceAt(car.x, car.z, car.y + 1.5); }   // terreno di nuovo sotto i piedi
+function devVeicolo(i, col, sali) {
+  if (LIFE.dead) return 'Aspetta di tornare in piedi'; const v = VEHICLES[i], foot = ST.mode === 'foot', [hx, hz, ha] = herePos(), mio = VEHICLES[NOW.veh]; BOARD.abort(); INT.leave();
+  if (car.fly) return 'In volo non si può'; if (v.hero && !foot && mio.hero && !NOW.dead) return 'Ci sei già sopra';
+  if (v.hero) { recallVeh('mae'); const o = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); if (o && sali) carNow({ kind: 'left', o }); return ''; }   // la Maestrale è una sola: arriva lei
+  let x, y, z, a = ha;
+  if (isSea(i)) { const q = seaSpot(hx, hz); if (!q) return 'Qui vicino non c\'è mare: vai prima a un porto'; [x, z, a] = q; y = 0; }
+  else if (foot) { const r = world.nearestRoad(hx, hz, 60), q = carSpot(v, r ? r.a : ha); if (!q) return 'Qui non c\'è posto: spostati'; [x, z, y, a] = q; }
+  else if (isSea(NOW.veh)) return 'Scendi a terra, prima';
+  else { const d = (v.L + mio.L) / 2 + 3; x = car.x + Math.sin(ha) * d; z = car.z + Math.cos(ha) * d; const r = world.nearestRoad(x, z, 12); if (r) { x = r.x; z = r.z; a = Math.cos(r.a - ha) < 0 ? r.a + Math.PI : r.a; } y = world.surfaceAt(x, z, car.y + 1.5); }
+  const M = vehModel(i, col ?? vehicleColor(i, PAINT[(i * 5 + 3) % PAINT.length], ST.t)); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
+  const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); while (LEFT.filter((q) => q.mine && !q.casa).length > 6) { const old = LEFT.find((q) => q.mine && !q.casa && q !== o && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
+  if (sali) carNow({ kind: 'left', o }); return '';
+}
+function devVuota(R) {
+  let n = 0; const [x, z] = SVI.cam ? SVI.cam.p : herePos(); for (const c of traffic.cars) if (!c.dead && Math.hypot(c.x - x, c.z - z) < 300) n++; trafficoVia();
+  for (const o of LEFT.slice()) if (!o.M.reg && !VEHICLES[o.M.veh].hero && !o.casa && !o.home && Math.hypot(o.x - x, o.z - z) < R) { dropLeft(o); n++; }
+  for (let c, k = 0; k < 200 && (c = world.parkedNear(x, z, R)); k++) { world.takeParked(c); n++; } return n;
+}
+function devAmbulanza() {
+  if (OPT.traffic === 'off' || SVI.trafK === 0) return 'Accendi prima il traffico'; if (INT.st) return 'Esci prima in strada'; const [x, z, a] = herePos(), q = freeSpot(x + Math.sin(a) * 9, z + Math.cos(a) * 9); if (!q) return 'Serve un marciapiede qui vicino';
+  const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'C\'è troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true }) ? '' : 'Qui l\'ambulanza non arriva';
+}
+// col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
+function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
+const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ora: () => dnClock(),
+  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => (JP.n ? readPad() : null),
+  vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
+  sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
+  elabora: (max) => {   // js/tuning.js: ogni voce allo stadio più alto (i kit che si regolano restano alla loro posizione); quelle che il veicolo non monta le scarta setTune
+    if (NOW.gone || NOW.dead) return 'Non hai un veicolo'; const W = window.__game, t = {}; if (max) for (const q of W.TUNE || []) if (!['dri', 'vet', 'neo', 'cer'].includes(q.id) && !q.of) t[q.id] = q.st ? q.st.length : 1;
+    const o = W.setTune(NOW, t); writeSave(); return !max ? 'Riportato di serie' : o && Object.keys(o).length ? 'Elaborato al massimo' : 'Questo veicolo non si elabora'; }, dev: (v) => devModo(v) });
+function devModo(v) { OPT.dev = v; if (v) OPT.devVisto = true; saveOpt(); if (v) SVI.accendi(); else SVI.spegni(); }
+const tuneDi = (t) => { const f = window.__game.tuneSummary, r = f && t ? f(t, 20) : ''; return r ? String(r).replace(/^Elaborata: /, '').split(', ').map((q) => q[0].toUpperCase() + q.slice(1)) : []; };   // elaborazioni montate, se le officine le fanno (js/tuning.js)
+const condiz = (vd, dead) => (dead ? 'Distrutto: ne arriva uno nuovo' : !vd || vd.hp > HP.MAX * 0.95 ? 'Come nuovo' : vd.hp > HP.MAX * 0.6 ? 'Ammaccato' : 'Malridotto');
+function garageVoci() {
+  const di = (f) => (f(NOW) ? { M: NOW, qui: true } : LEFT.find((o) => f(o.M) && !o.wreck) || {}), dista = (o) => { const [x, z] = herePos(); return fmtDist(Math.hypot(o.x - x, o.z - z)) + ' da te'; };
+  const una = (id, v, c, vd, t, f) => { const o = di(f), M = o.M, dove = !M ? 'In garage' : o.qui ? (M.dead ? 'Distrutto' : ST.mode === 'car' ? 'Ci sei sopra' : dista(car)) : dista(o); return { id, n: v.n, d: v.d, col: c, stato: dove, sopra: !!o.qui && ST.mode === 'car' && !M.dead, tune: tuneDi((M && M.tune) || t), righe: [['Dov\'è', dove], ['Condizioni', condiz(M && M.dmg ? M.dmg.state() : vd, M && M.dead)]] }; };
+  return [una('mae', VEHICLES[VEH.maestrale], G.heroC, null, G.heroT, (M) => VEHICLES[M.veh].hero), ...G.garage.filter((e) => VEHICLES[VEH[e.k]]).map((e) => una(e.id, VEHICLES[VEH[e.k]], e.c, e.vd, e.t, (M) => M.reg === e.id))];
+}
+const actStat = () => ({ races: (ACTD && ACTD.races) || [], jumps: STUNT.R.length, cer: CER.total });
+const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k]); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
+ 
+  stato: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z), r = world.nearestRoad(x, z, 40, true), v = VEHICLES[NOW.veh], foot = ST.mode === 'foot', mio = foot ? (NOW.gone || NOW.dead ? '' : v.n) : v.n; return { zona: q ? q.name + (q.town ? ', ' + q.town : '') : '', via: r ? r.name : '', ora: dnClock(), soldi: fmtMoney(G.money), piedi: foot, auto: mio, autoD: !mio ? '' : foot ? fmtDist(Math.hypot(car.x - x, car.z - z)) + ' da te' : v.d, tempo: fmtTime(G.t) }; },
+  raccolte: () => [{ t: 'Gare vinte', n: Object.keys(G.act.wins || {}).length, tot: actStat().races.length }, { t: 'Salti unici', n: (G.act.jumps || []).length, tot: STUNT.R.length }, { t: 'Ceramiche nascoste', n: CER.n, tot: CER.total }, { t: 'Zone visitate', n: G.zones.length, tot: ZONES.length }, { t: 'Case tue', n: HOMES.filter((d) => d.own).length, tot: HOMES.length }].filter((r) => r.tot),
+  obiettivi: () => [ACT.busy() && ACT.R && { t: 'Gara', s: ACT.R.n || 'In corso' }, G.act.ord && { t: 'Ordine', s: G.act.ord.n, d: 'Per il Ricettatore' }, NAV.dest && { t: 'Navigatore', s: NAV.dest.n, d: NAV.R ? fmtDist(NAV.R.len - NAV.pos) : '' }].filter(Boolean),
+  statistiche: () => ({ righe: statRows(G, ZONES.length, actStat()), gare: actStat().races.map((r) => ({ n: r.n, r: (statRows(G, 0, { races: [r] }).find((q) => q[0] === r.n) || [0, '—'])[1], vinta: !!(G.act.wins || {})[r.id] })) }),
+  posti: GAR_MAX, garage: garageVoci, porta: (id) => recallVeh(id), togli: (id) => { G.garage = G.garage.filter((q) => q.id !== id); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === id) M.reg = 0; writeSave(); },
+  mappa: () => { PAUSA.ricorda(); toggleMenu(false); mapOpen(); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
+  disegnaMappa: (cv, W, H) => { const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.32; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, H); MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, names: false, route: NAV.R, from: NAV.pos, me: navPos() }); for (const q of poiAll()) if (!POIV[q.k].s) { const X = W / 2 + (q.x - x) * s, Y = H / 2 + (q.z - z) * s; if (X > -10 && Y > -10 && X < W + 10 && Y < H + 10) poiIcon(c, q.k, X, Y, 0.75); } tuFreccia(c, W / 2, H / 2, ST.mode === 'car' ? car.yaw : hero.a); },
+  icona: (cv, k) => { const c = cv.getContext('2d'); c.scale(cv.width / 28, cv.width / 28); poiIcon(c, k, 14, 14, 1.05); }, destinazione: () => (NAV.dest ? NAV.dest.n : ''), togliPercorso: () => navClear(), portami: (q) => navSet(q.x, q.z, q.n),
+  vicini: () => { const [x, z] = herePos(), d = (q) => Math.hypot(q.x - x, q.z - z), L = poiAll(), m = myCar(), R = m ? [{ k: 'auto', t: 'La tua auto', n: m.n, x: m.x, z: m.z, s: fmtDist(d(m)) + ' · ' + m.n }] : []; for (const [k, v] of Object.entries(POIV)) { let b = null; for (const q of L) if (q.k === k && (!b || d(q) < d(b))) b = q; if (b) R.push({ k, t: v.near, n: b.n, x: b.x, z: b.z, s: fmtDist(d(b)) + (b.n && !v.near.toLowerCase().includes(b.n.toLowerCase()) ? ' · ' + b.n : '') }); } return R; },
+  dev: { on: () => !!OPT.dev, visto: () => !!OPT.devVisto, entra: () => devModo(true), pagina: (M) => SVI.pagina(M) },
+  crediti: [['Città e strade', 'Edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m). Strade, alberi e negozi © OpenStreetMap contributors, licenza ODbL. Colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private.'], ['Persone', 'Corpi, vestiti e capelli dalle risorse di MakeHuman (CC0), rielaborati con Blender. Movimenti dalla Universal Animation Library 1 e 2 di Quaternius (CC0).'], ['Radio', 'Elenco delle stazioni da radio-browser.info.'], ['Motore e caratteri', 'Disegnato con three.js (MIT). Caratteri Oswald e Roboto Condensed (SIL Open Font License).'], ['Progetto', `Personale, non commerciale. Versione ${V}.`]],
+});
+if (OPT.dev) SVI.accendi();
+const JP = { prima: {} };   // com'erano croce e levetta un momento fa nel menu di pausa (js/pausa.js)
+
 // ---------------- ciclo
 let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT = 0, miniT = 0;
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
 Object.assign(window.__game, { CMD, STR, PAD, padTick, updateCmd, FERMO, radioApri, radioStazioni, lasciaTutto, toggleMenu, flash });   // schermo e comandi (gt58)
+// il joypad in gioco (padTick) passa di qui quando il menu di pausa o la schermata iniziale sono aperti: p i tasti, hit(k) appena premuto
+window.__game.padMenu = (p, hit, dt) => { const q = { ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 }; PAUSA.joypad(q, JP.prima, dt); JP.prima = q; };
+Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
@@ -2769,7 +2853,7 @@ const TVIEW = { x: 0, z: 0, dx: 0, dz: 1 }, TX = { horn: false, siren: false, L:
 let clockShown = '';
 const ENVM = []; for (const m of LOOK_MATS) ENVM.push([m, 1]); HEROCAR.group.traverse((o) => { const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
 function dayNight(dt, fx, fz) {
-  DN.mode = OPT.time || 'auto'; dnUpdate(dt); dnMaterials();
+  DN.mode = SVI.tempo ? 'auto' : OPT.time || 'auto'; dnUpdate(dt); dnMaterials();
   SUN_DIR.copy(DN.dir); sun.color.copy(DN.light); sun.intensity = DN.lightI;
   hemi.color.copy(DN.hemiSky); hemi.groundColor.copy(DN.hemiGround); hemi.intensity = DN.hemiI;
   scene.fog.color.copy(DN.hor);
@@ -2826,7 +2910,7 @@ function updateTraffic(dt) {
 const CC = { cam: { x: 0, z: 0, dx: 0, dz: 1 }, car: { x: 0, z: 0, y: 0, yaw: 0, L: 4.3, W: 1.8, vx: 0, vz: 0 } };
 function updateCrowd(dt) {
   const v = VEHICLES[NOW.veh], fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), foot = ST.mode === 'foot';
-  CC.x = foot ? hero.x : car.x; CC.z = foot ? hero.z : car.z; CC.y = foot ? hero.y : car.y;
+  CC.x = foot ? hero.x : car.x; CC.z = foot ? hero.z : car.z; CC.y = foot ? hero.y : car.y; if (SVI.cam) { CC.x = SVI.cam.x; CC.z = SVI.cam.z; CC.y = SVI.cam.suolo; }
   camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; CC.cam.x = camera.position.x; CC.cam.z = camera.position.z; CC.cam.dx = _tv.x / l; CC.cam.dz = _tv.z / l;
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
@@ -2986,12 +3070,14 @@ function frame(now) {
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     dt *= STUNT.timeK();   // salto unico: rallentatore in volo
+    if (SVI.on) dt = SVI.passo(dt);
     readInput(dt); snapAfterTeleport(dt);
     if (INT.shown) {   // dentro un negozio: fuori è tutto fermo (traffico, pedoni, scoppi, raccolte, navigatore); passa solo il tempo
       updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);
       ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
     } else {
-    if (ST.mode === 'car') {
+    if (SVI.fermo) car.events.length = 0;   // camera libera o terreno in arrivo: il giocatore resta fermo dov'è
+    else if (ST.mode === 'car') {
       car.update(dt, ST.started && !SV.st && !ACT.hold() ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });   // conto alla rovescia di una gara: fermo
     } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
     updateService(dt); updateNav(dt);
@@ -3034,13 +3120,13 @@ function frame(now) {
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
-  const [px, pz] = herePos();
-  { const lead = ST.mode === 'car' ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
+  const [px, pz] = SVI.cam ? SVI.cam.p : herePos();   // con la camera libera il mondo si carica attorno a lei
+  { const lead = ST.mode === 'car' && !SVI.cam ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
   updateCamera(dt);
   if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   if (car.nosF > 0.02 && ST.mode === 'car' && !ST.paused && !CALM) { const k = 0.022 * car.nosF; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }   // NOS: trema appena
   // sole e ombre seguono il giocatore
-  const py = ST.mode === 'car' ? car.y : hero.y;
+  const py = SVI.cam ? SVI.cam.suolo : ST.mode === 'car' ? car.y : hero.y;
   dayNight(ST.paused ? 0 : dt, fx, fz);
   sun.position.set(px + SUN_DIR.x * 200, py + SUN_DIR.y * 200, pz + SUN_DIR.z * 200); sun.target.position.set(px, py, pz);
   sky.position.copy(camera.position);
@@ -3052,10 +3138,11 @@ function frame(now) {
   miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge();
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
-  if (car.inWater > 2.5) { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
+  if (car.inWater > 2.5 && !SVI.fermo) { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
   else { cityLights(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); }
 }
 requestAnimationFrame(frame);
