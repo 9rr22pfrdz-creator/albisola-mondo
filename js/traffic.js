@@ -1027,5 +1027,5 @@ export class Traffic {
     const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return m;
   }
   // toglie tutte le auto (traffico spento)
-  clear() { for (const c of this.cars) this.shapes[c.k].free.push(c.slot); this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
+  clear() { for (const c of this.cars) { c.dead = true; this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
 }

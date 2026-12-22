@@ -128,8 +128,8 @@ export class Crowd {
   body(p, now = false) {
     const S = this.fo.slot[p.i]; if (!now) { S.on = false; p.look = null; if (!this.wait.includes(p)) this.wait.push(p); return; }
     const k = this.wait.indexOf(p); if (k >= 0) this.wait.splice(k, 1);
-    const L = p.look || (p.look = lookPed(p.type, p.sex, p.dress.P, p.dress.X)), A = p.an = this.an[p.i]; this.fo.dress(p.i, L);
-    A.reset(GENTE.D.S[L.s].B[L.b], placeScale(p.sex, p.h), L.s, L.b === 3); p.anT = 0;
+    const L = p.look || (p.look = p.out ? lookOutfit(p.look0 = lookPed(p.type, p.sex, p.dress.P, p.dress.X), ...p.out) : lookPed(p.type, p.sex, p.dress.P, p.dress.X)), A = p.an = this.an[p.i]; this.fo.dress(p.i, L);
+    A.reset(GENTE.D.S[L.s].B[L.b], placeScale(p.sex, p.h), L.s, L.b === 3); A.tel = !!L.phone; p.anT = 0;
   }
   // ---- nascita
   spawnGroup(x, z, zone, hour, fill) {
@@ -178,7 +178,7 @@ export class Crowd {
   // altri vestiti per chi c'è già: P colori per pezzo (come person: shirt, sleeve, fore, pants, thigh, shin, shoe, hair, helmC…),
   // X accessori (1 c'è, 0 no; quelli non nominati restano come sono). Il motociclista che cade dalla moto, per esempio
   outfit(p, P, X = {}) {
-    const parts = this.tpl.parts;
+    const parts = this.tpl.parts; p.out = [P, X];   // (se i corpi nuovi arrivano dopo, si rivestono così: body)
     for (let q = 0; q < parts.length; q++) { const c = P[parts[q].userData.s]; if (!c) continue; this._c.set(c); this.meshes[q].setColorAt(p.i, this._c); this.meshes[q].instanceColor.needsUpdate = true; }
     for (const k in X) if (this.opt[k] !== undefined) p.mask[this.opt[k]] = X[k] ? 1 : 0;
     if (X.hair !== undefined) p.mask[parts.indexOf(this.tpl.J.hair)] = X.hair ? 1 : 0;
@@ -335,7 +335,7 @@ export class Crowd {
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k], d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
       if (p.inCar) { const K = C.car; p.x = K.x; p.z = K.z; p.y = K.y; this.alive++; continue; }   // in auto col giocatore
-      if (p.held && p.held.cab) { if (p.dead && !p.told && p.held.still) { p.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: false, killer: p.killer || '', how: p.how || '' }); } continue; }   // al volante (js/drivers.js): non conta fra chi è in giro
+      if (p.held && p.held.cab) { if (p.dead && !p.told && p.held.still) { p.told = true; if (p.held.c && p.held.c.drv) p.held.c.drv.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: false, killer: p.killer || '', how: p.how || '' }); } continue; }   // al volante (js/drivers.js): non conta fra chi è in giro
       if (p.held) { if (!p.rag) { if (!p.dead) this.alive++; continue; } p.held = null; p.clip = null; }   // tenuto da altri (in sella, al volante, tirato fuori: js/occupants.js, js/board.js); se cade è di nuovo suo
       if (p.dead) {   // i corpi restano a terra per un po', poi spariscono quando nessuno guarda
         if (!p.told) { p.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: !!p.sunk, killer: p.killer || '', how: p.how || '' }); }   // evento di morte: uno solo, qualunque la causa
@@ -883,6 +883,7 @@ export class Crowd {
       }
       if (p.held && p.held.q && !p.rag) { const e = p.held.q; F.root(p.i, p.x - ox, p.y, p.z - oz, e.x, e.y, e.z, e.w, s); }
       else F.root(p.i, p.x - ox, p.y + (p.rag ? 0 : p.hop), p.z - oz, 0, Math.sin(p.a / 2), 0, Math.cos(p.a / 2), s);
+      if (p.rag) S.y = p.by;   // in volo il corpo è lì, non al suolo sotto
     }
     F.touch();
   }

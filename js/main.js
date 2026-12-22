@@ -271,7 +271,7 @@ function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne 
 }
 function dropLeft(o, keepModel = false) {
   regSync(o.M); const i = LEFT.indexOf(o); if (i >= 0) LEFT.splice(i, 1); world.dyn = world.dyn.filter((c) => !o.coll.includes(c));
-  if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); freeCarMat(o.M.mat); }
+  if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); freeCarMat(o.M.mat); if (o.M.dmg) o.M.dmg.dispose(); }
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
@@ -753,14 +753,15 @@ const _svP = new THREE.Vector3(), _svL = new THREE.Vector3(), _gn = [];
 function repairPrice() {   // a misura del danno: salute persa, ammaccature, pezzi allentati o persi, fari rotti, fuoco
   const D = NOW.dmg; if (!D) return 0;
   const parts = D.parts.filter((p) => p.st).length, lamps = D.lampF || D.lampR;
-  if (D.hp >= HP.MAX - 1 && !D.dents.length && !parts && !lamps && D.fireT < 0) return 0;
-  return Math.min(250, Math.round((15 + (HP.MAX - D.hp) * 0.15 + D.dents.length * 2 + parts * 8 + (lamps ? 10 : 0) + (D.fireT >= 0 ? 40 : 0)) / 5) * 5);
+  const glass = D.broken.size * 2 + D.cracked.size;
+  if (D.hp >= HP.MAX - 1 && !D.dents.length && !parts && !lamps && !glass && D.fireT < 0) return 0;
+  return Math.min(250, Math.round((15 + (HP.MAX - D.hp) * 0.15 + D.dents.length * 2 + parts * 8 + glass * 4 + (lamps ? 10 : 0) + (D.fireT >= 0 ? 40 : 0)) / 5) * 5);
 }
 const regPrice = () => { const v = VEHICLES[NOW.veh]; return v.two ? 60 : v.big ? 200 : 120; };
 function svItems() {
   const v = VEHICLES[NOW.veh], rp = repairPrice(), full = G.garage.length >= GAR_MAX;
   return [
-    { id: 'repair', t: 'Ripara', p: rp, sub: rp ? 'Carrozzeria, motore e fari come nuovi' : 'Niente da riparare', off: !rp },
+    { id: 'repair', t: 'Ripara', p: rp, sub: rp ? 'Carrozzeria, vetri, motore e fari come nuovi' : 'Niente da riparare', off: !rp },
     { id: 'paint', t: 'Rivernicia', p: 40, sub: 'Scegli il colore' },
     { id: 'reg', t: 'Registra a tuo nome', p: v.hero || NOW.reg ? 0 : regPrice(), sub: v.hero ? 'La Maestrale GT è già tua' : NOW.reg ? 'È già nel tuo garage' : full ? `Garage pieno (${GAR_MAX}): togline uno dal menu` : 'Resta tua: la fai portare dal menu, Il tuo garage', off: !!(v.hero || NOW.reg || full) },
     { id: 'exit', t: 'Esci', p: 0, sub: 'Riprendi la guida' },
@@ -1519,7 +1520,7 @@ $('#optSteer').value = OPT.steer; $('#optGear').value = OPT.gear; $('#optAssist'
 $('#optTraffic').value = OPT.traffic === 'off' ? 'off' : 'on';
 $('#optTime').value = OPT.time || 'auto';
 $('#optTime').addEventListener('change', (e) => { OPT.time = e.target.value; saveOpt(); });
-$('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') traffic.clear(); });
+$('#optTraffic').addEventListener('change', (e) => { OPT.traffic = e.target.value; saveOpt(); if (OPT.traffic === 'off') { traffic.clear(); for (const p of [...CABS.set.values(), ...CABS.out.map((e) => e.p), ...OCC.riders.values()]) if (!p.gone) crowd.remove(p); CABS.clear(); OCC.riders.clear(); } });
 $('#optSteer').addEventListener('change', (e) => { OPT.steer = e.target.value; saveOpt(); if (OPT.steer === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); });
 $('#optGear').addEventListener('change', (e) => { OPT.gear = e.target.value; saveOpt(); car.auto = OPT.gear === 'auto'; $('#gears').classList.toggle('hide', car.auto); });
 $('#optAssist').addEventListener('change', (e) => { OPT.assist = e.target.value; saveOpt(); car.assist = OPT.assist === 'on'; });

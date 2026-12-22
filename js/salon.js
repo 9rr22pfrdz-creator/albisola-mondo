@@ -233,7 +233,7 @@ function gesture(J, g, t, k) {
 class Worker extends Person {
   constructor(o) {
     let T = null; const ex = o.extra;
-    super(Object.assign({}, o, { extra: (J, mat, C) => { if (ex) ex(J, mat, C); T = tools(J, mat); } }));
+    super(Object.assign({}, o, { extra: [].concat(ex || [], (J, mat) => { T = tools(J, mat); }) }));
     this.T = T; this.home = { x: o.x, z: o.z, a: o.a ?? 0 }; this.aisle = o.aisle ?? o.x; this.path = []; this.dest = null; this.face = this.a0;
     this.g = 'idle'; this.gk = 0; this.gt = 0; this.loop = o.loop || null; this.seatP = o.sit || null; this.sy = o.sy || 0; this.st = 0; this.out = o.out || null;
     this.sway = null; this.talkT = 0; this.ox = 0; this.R2 = rng(o.x * 13 + ':' + o.z);

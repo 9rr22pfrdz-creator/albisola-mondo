@@ -463,7 +463,8 @@ export class Board {
       if (!p.gone && p.held) {
         const g = L.grab, dg = L.drag, gr = seg(t, g[0], g[1]), pull = seg(t, dg[0], dg[1]), dead = p.dead0;
         // l'autista: seduto, poi strattonato fuori; si gira verso chi lo tira, le gambe vengono dietro
-        const px = lerp(s * S.x, s * (S.W + 0.55), seg(t, dg[0], dg[0] + 0.36)) + s * 0.22 * seg(t, dg[0] + 0.32, dg[1]), pz = S.z - (0.34 + 0.8 * Math.max(0, 1 - Ld)) * seg(t, dg[0] + 0.1, dg[1] - 0.05);   // appena oltre la soglia va indietro, lontano dal pannello della portiera aperta
+        const x0 = lerp(S.x, s * S.x, seg(t, L.grip, dg[0]));   // tirato giù dal lato del passeggero: prima scivola fra i sedili
+        const px = lerp(x0, s * (S.W + 0.55), seg(t, dg[0], dg[0] + 0.36)) + s * 0.22 * seg(t, dg[0] + 0.32, dg[1]), pz = S.z - (0.34 + 0.8 * Math.max(0, 1 - Ld)) * seg(t, dg[0] + 0.1, dg[1] - 0.05);   // appena oltre la soglia va indietro, lontano dal pannello della portiera aperta
         const py = lerp(this.ry, 0, seg(t, dg[0] + 0.1, dg[0] + 0.4)), pb = s * (1.5 * seg(t, dg[0] - 0.1, dg[0] + 0.2) + 0.77 * seg(t, dg[0] + 0.16, dg[1]) + 1.1 * seg(t, dg[1], L.fling));   // prima si gira verso l'esterno, poi esce
         const W2 = this.toW(F, px, py, pz, _l); p.x = W2.x; p.y = W2.y; p.z = W2.z; p.a = F.yaw + pb;
         _e.set(0, F.yaw + pb, 0); p.held.q.setFromEuler(_e);

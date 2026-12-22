@@ -14,7 +14,7 @@ export class Figura {
     // il burattino non si disegna più: restano i pezzi segnati (userData.keep) e quello che gli si attacca dopo
     g.traverse((m) => { if (m.isMesh && !m.userData.keep) m.layers.mask = 0; });
     const F = this.fo = new Folla(1, { lod: [o.near || 9, 99] }); F.dress(0, L); F.root(0, 0, 0, 0, 0, 0, 0, 1, this.s); F.slot[0].r = 1.5; g.add(F);
-    const A = this.an = new Anima(); A.reset(this.B, this.s, L.s, L.b === 3); if (o.seed !== undefined) { A.t = o.seed * 7; A.ph = o.seed % 1; }
+    const A = this.an = new Anima(); A.reset(this.B, this.s, L.s, L.b === 3); A.tel = !!L.phone; if (o.seed !== undefined) { A.t = o.seed * 7; A.ph = o.seed % 1; }
     // ossa a cui si agganciano le cose
     this.bm = {}; for (const k of HB) this.bm[k] = new THREE.Matrix4(); const sc = new THREE.Matrix4().makeScale(this.s, this.s, this.s), T = (x, y, z, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
     const S = (p, b, K) => { const M = this.bm[b]; p.updateMatrixWorld = function () { this.matrixWorld.multiplyMatrices(g.matrixWorld, sc).multiply(M).multiply(K); this.matrixWorldNeedsUpdate = false; for (const c of this.children) c.updateMatrixWorld(true); }; };
@@ -31,7 +31,7 @@ export class Figura {
   step(w = this.w, dt = this.dt) {
     this.w = null; this.dt = 0; const A = this.an; A.step(w, Math.max(dt, 1e-4), this.HM.J, 1 / this.s); A.write(this.fo.T, 0); this.fo.touch(); for (const k of HB) boneTo(this.bm[k], k);
   }
-  dress(L) { this.L = L; this.fo.dress(0, L); }
+  dress(L) { this.L = L; this.an.tel = !!L.phone; this.fo.dress(0, L); }
   dispose() { const g = this.HM.group; delete g.updateMatrixWorld; for (const p of this.soc) delete p.updateMatrixWorld; this.HM.pose = this.pose0; g.remove(this.fo); this.fo.dispose(); }
 }
 // quando i corpi nuovi ci sono (subito, se ci sono già): una Figura per HM con l'aspetto che dà f()
