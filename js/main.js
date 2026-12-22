@@ -832,7 +832,7 @@ function updateService(dt) {
   if ((SV.nearT -= dt) <= 0) {
     SV.nearT = 0.5; const px = inCar ? car.x : hero.x, pz = inCar ? car.z : hero.z; let bd = 70; SV.near = null;
     for (const g of world.garagesNear(px, pz, 70, _gn)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; SV.near = g; } }
-    if (SV.near && bd < 35 && ST.started) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10, { ok: () => SV.armed && !SV.st });
+    if (SV.near && bd < 35 && ST.started && !isTerra(NOW.veh)) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10, { ok: () => SV.armed && !SV.st });
   }
   MECH.update(dt, SV.st ? SV.g : SV.near, SV.st === 'work');
   const at = inCar && !car.S.volo ? world.garageAt(car.x, car.z, car.y) : null;
@@ -861,8 +861,7 @@ $('#svX').addEventListener('click', (e) => { e.preventDefault(); if (MENU.open) 
 function svKey(e) { e.preventDefault(); if (e.repeat || SV.st !== 'menu') return; OFF.key(e.code); }
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
-  if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
-  if (v.volo) { ST.horn = false; return; }   // i velivoli non hanno clacson (gt59)
+  if (ST.mode !== 'car' || car.S.volo) { ST.horn = false; audio.horn(false); return; }   // i velivoli non hanno il clacson (gt59)
   if (v.bici) { if (on && !ST.horn) audio.bell(); ST.horn = on; return; }   // bicicletta: campanello
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
@@ -2703,7 +2702,7 @@ help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
-help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && (isSea(NOW.veh) || isTerra(NOW.veh))) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
+help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
@@ -2781,12 +2780,14 @@ const RI = { calls: 0, tri: 0 };   // ultimo disegno della scena: draw call e tr
 // cose della modalità sviluppatore che toccano lo stato del gioco; rispondono con un testo se non si può fare
 function devVai(p, come) {
   if (LIFE.dead) return 'Aspetta di tornare in piedi';
+  VOL.para.via();
   if (car.fly && come === 'piedi') { if (ST.mode === 'car') footNow(car.x, car.z, car.y); leaveBehind(); car.fly = car.air = false; car.u = car.v = car.r = 0; }   // dal cielo a piedi: il velivolo torna al suo posto (la Maestrale non compare per aria, gt59)
   else if (car.fly || (come === 'auto' && isSea(NOW.veh))) landVeh();   // in volo o in barca: il mezzo resta lì, si prosegue sulla Maestrale
   if (ACT.busy()) ACT.fail('Ti sei ritirato');   // al via di una gara il veicolo è tenuto sulla linea: il teletrasporto non partirebbe e si resterebbe fermi ad aspettarlo
   toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
   if (come === 'piedi') {
-    if (ST.mode === 'car') { car.u = car.v = car.r = 0; if (isTerra(NOW.veh)) footNow(car.x, car.z, car.y); else toggleFoot(); } BOARD.abort(); INT.leave(); VOL.para.via(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;   // (dal velivolo si esce subito, senza aspettare il tettuccio: se no si tornava là, gt59)
+    if (ST.mode === 'car') { car.u = car.v = car.r = 0; if (isTerra(NOW.veh)) footNow(p.x, p.z); else toggleFoot(); }   // da un velivolo a terra si scende dopo un attimo (il tettuccio): qui subito, se no ci si ritroverebbe di nuovo lì accanto (gt59)
+    BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
   } else teleport(p);
   flash(p.n); SVI.attesa = { x: p.x, z: p.z, t: 0, fn: () => {   // il terreno è arrivato: ora si può stare in piedi
     if (come === 'piedi') { hero.place(p.x, p.z, p.a); const q = devTerra(p.x, p.z); if (q) hero.place(q[0], q[1], p.a); ST.fyaw = p.a; ST.fpitch = 0.22; camPos.set(hero.x - Math.sin(p.a) * 4, hero.y + 2, hero.z - Math.cos(p.a) * 4); }
