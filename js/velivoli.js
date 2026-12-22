@@ -122,11 +122,11 @@ export class Velivoli {
   spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
   dritte(v, A) {   // consigli la prima volta, uno per volta
     const { help, isTouch } = this.C, q = { ok: () => this.vola() && this.C.car.fly };
-    const asse = this.C.OPT.volo === 'libero' ? '' : ' Se tieni ferma la levetta, davanti alla pista si mette in asse da sé.';
+    const dove = v.float ? 'mare aperto' : 'l\'inizio della pista', asse = this.C.OPT.volo === 'libero' || v.float ? '' : ' Se tieni ferma la levetta, davanti alla pista si mette in asse da sé.';
     if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8, { ...q, first: true });
     if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, FRENO apre il paracadute freno.', 10, q);
     else if (v.heli) help.tip('volo2', isTouch ? 'Lascia SU e GIÙ e l\'elicottero resta alla sua quota. Avanti con la levetta corre, di lato gira; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, A e D girano, Q ed E spostano di lato; si posa quasi ovunque, anche sui tetti piani.', 10, q);
-    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, FRENO.' + asse : 'Per atterrare: Spazio fin quasi al minimo, muso verso l\'inizio della pista, e lascia che scenda. Vicino a terra si raddrizza da solo; toccato, Spazio frena.' + asse, 10, q);
+    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso ' + dove + ', e lascia che scenda. In fondo si raddrizza da solo; toccato, FRENO.' + asse : 'Per atterrare: Spazio fin quasi al minimo, muso verso ' + dove + ', e lascia che scenda. In fondo si raddrizza da solo; toccato, Spazio frena.' + asse, 10, q);
   }
   benvenuto(veh) {   // appena saliti
     const v = VEHICLES[veh], { help, isTouch, car } = this.C; azzeraVolo(); this.q.lontani(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
