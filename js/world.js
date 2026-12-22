@@ -96,7 +96,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       vec3 sp = texture2D(tSplat, vSuv).rgb;
       vec2 w = vWp.xz;
       vec3 base = vColor * (0.82 + 0.36 * texture2D(tGround, w * 0.11).r) * (0.9 + 0.2 * texture2D(tGround, w * 0.013).g);
-      base *= 1.0 - 0.34 * smoothstep(0.42, 0.1, vWp.y) * smoothstep(-1.6, -0.2, vWp.y);   // bagnasciuga: sabbia bagnata a pelo d'acqua (gt59)
+      base *= 1.0 - 0.34 * (1.0 - smoothstep(0.1, 0.42, vWp.y)) * smoothstep(-1.6, -0.2, vWp.y);   // bagnasciuga: sabbia bagnata a pelo d'acqua (gt59)
       // asfalto e pavimentazione: distanza con segno dal bordo (0.5 = bordo, 1.2 m per parte). La soglia larga un
       // pixel dello schermo dà un bordo netto da vicino e pulito da lontano.
       float fa = clamp(fwidth(sp.r) * 0.75, 0.006, 0.5), fp = clamp(fwidth(sp.g) * 0.75, 0.006, 0.5);
