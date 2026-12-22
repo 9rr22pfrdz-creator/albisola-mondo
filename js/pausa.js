@@ -73,6 +73,7 @@ const COM = [
     ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Timone', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
     ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, da fermo', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Cambia camera', 'C', 'Vista', '@camera'],
@@ -86,6 +87,7 @@ const COM = [
     ['Gira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Spostati di lato', 'Q E', 'LB RB', 'I due pulsanti DI LATO, tenuti premuti'],
     ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, una volta posato', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Cambia camera', 'C', 'Vista', '@camera'],
@@ -241,6 +243,7 @@ export class Pausa {
     if (!v) return;
     if (v.det) v.det(D, this); else { D.append(el('h3', '', v.t)); if (v.d || v.sub) D.append(el('p', '', v.d || v.sub)); if (v.conf && v.conf.d && !v.d) D.append(el('p', '', v.conf.d)); }
     if (v.az) az(typeof v.az === 'function' ? v.az() : v.az);
+    D.scrollTop = 0;   // anche dopo averla riempita: se no il browser può tenere lo scorrimento della scheda di prima (gt59)
   }
 
   // ---------------- comandi: tastiera (da main.js), joypad

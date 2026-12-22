@@ -59,7 +59,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
 #pzCampo label{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border-radius:5px;background:rgba(243,241,234,.94);color:var(--cobalto);font-size:19px}
 #pzCampo input{flex:1;min-width:0;border:0;background:none;outline:0;font:500 16px/1 var(--testo);color:var(--notte);-webkit-user-select:text;user-select:text;height:100%}
 #pzCampo label:focus-within{outline:3px solid var(--cielo)}
-#pzDet{min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;background:rgba(8,18,38,.62);border-radius:6px;padding:18px 20px;scrollbar-width:thin;scrollbar-color:var(--filo-2) transparent;align-self:start;max-height:100%;width:100%}
+#pzDet{min-height:0;overflow-y:auto;overflow-anchor:none;touch-action:pan-y;overscroll-behavior:contain;background:rgba(8,18,38,.62);border-radius:6px;padding:18px 20px;scrollbar-width:thin;scrollbar-color:var(--filo-2) transparent;align-self:start;max-height:100%;width:100%}
 #pzDet:empty{display:none}
 #pzDet h3{margin:0 0 8px;font:600 23px/1.15 var(--titoli)}#pzDet h4{margin:18px 0 4px;font:600 14px/1.3 var(--titoli);color:var(--cielo)}
 #pzDet p{margin:0 0 8px;font-size:15px;line-height:1.5;color:rgba(243,241,234,.86);max-width:60ch;overflow-wrap:anywhere;white-space:pre-line}#pzDet .sel{-webkit-user-select:text;user-select:text}
