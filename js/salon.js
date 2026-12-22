@@ -193,7 +193,7 @@ function staffLook(R, kind, fem) {
   const nat = HAIRC.filter((q) => !q.v); L = withColor(L, 'hairC', (fem && R() < 0.3 ? pick(R, HAIRC) : pick(R, nat)).id);
   if (kind === 'estetica') { L = withItem(L, 'top', 'camicia', 0); L = withItem(L, 'bottom', 'pantaloni', 5); L = withItem(L, 'shoes', 'ginnastica', 0); L = withColor(L, 'bottomC', '#efeee9'); }
   else if (kind === 'barbiere') { L = withItem(L, 'top', 'camicia', pick(R, [0, 1, 4])); L = withItem(L, 'bottom', pick(R, ['pantaloni', 'jeans']), pick(R, [1, 4, 0])); L = withItem(L, 'shoes', pick(R, ['eleganti', 'stivali']), 0); }
-  else { L = withItem(L, 'top', pick(R, ['maglietta', 'camicia', 'polo']), 0); L = withColor(L, 'topC', '#1c1d20'); L = withItem(L, 'bottom', pick(R, ['jeans', 'pantaloni']), pick(R, [3, 4])); L = withColor(L, 'bottomC', '#1d1e22'); L = withItem(L, 'shoes', 'ginnastica', 7); }
+  else { L = withItem(L, 'top', pick(R, ['maglietta', 'camicia', 'polo']), 0); L = withColor(L, 'topC', '#34363d'); L = withItem(L, 'bottom', pick(R, ['jeans', 'pantaloni']), pick(R, [3, 4])); L = withColor(L, 'bottomC', '#2b2d34'); L = withItem(L, 'shoes', 'ginnastica', 7); }
   return L;
 }
 // attrezzi in mano: forbici, phon, rasoio, pennello del colore (mano destra, J.lf); pettine o ciotola (sinistra, J.rf)
