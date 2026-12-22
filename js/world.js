@@ -810,8 +810,8 @@ export class World {
     if (!d.wl) return;
     const out = [];
     for (const w of d.wl) {
-      if (w[0] === 12 || w[0] === 13) { out.push(w); continue; }   // coperture e portali: stanno sopra la carreggiata
-      const r3 = w[0] >= 9 && w[0] <= 11, st = r3 ? 3 : 2, p = w[2], np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
+      if (w[0] >= 11 && w[0] <= 13) { out.push(w); continue; }   // bordi, coperture e portali dell'autostrada: già tenuti fuori dalle carreggiate dal costruttore
+      const r3 = w[0] === 9 || w[0] === 10, st = r3 ? 3 : 2, p = w[2], np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
       let run = [], cut = false;
       const flush = () => { if (run.length >= st * 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = []; };
       for (let q = 0; q < np; q++) {

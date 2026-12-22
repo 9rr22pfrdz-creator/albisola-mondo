@@ -3091,7 +3091,7 @@ def _add_barrier(kind, pts, skip_ids, yroads):
         for ch in _chunks(c3): WALLS.append((kind, 0.75 if kind == 9 else 0.85, ch, 0.2, 1))
         GRAIL.append(pc); n_ += 1
     return n_
-autostrada.prepara(free_parts=free_parts, y_at=_y_at, hw2_at=_hw2_at, chunks=_chunks, tangent=tangent, simp3=simp3, linee=GRAIL, nuove=[]); _nw0 = len(WALLS)
+autostrada.prepara(free_parts=free_parts, y_at=_y_at, hw2_at=_hw2_at, chunks=_chunks, tangent=tangent, simp3=simp3, linee=GRAIL, nuove=[], vie=[r for r in roads if r['tags'].get('highway') == 'motorway']); _nw0 = len(WALLS)
 _mw = [r for r in roads if r['tags'].get('highway') == 'motorway' and not r['bridge'] and 'prof' in r and (not r['under'] or autostrada.coperta(r))]
 _mwa = _mw + [r for r in roads if r['tags'].get('highway') == 'motorway' and r['bridge'] and 'hw2' in r]   # anche l'altra carreggiata su un ponte fa da spartitraffico
 _mwt = STRtree([r['line'] for r in _mwa]) if _mw else None

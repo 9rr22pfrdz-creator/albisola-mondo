@@ -75,7 +75,7 @@ _DX0 = '''
 9690-9722 g+j35|9722-9760 g+w40|9760-9960 g|9960-9990 g+j45|9990-10080 g+w40|10085-10115 g+j40|10120-10190 g+w40
 10708-10908 G|11045-11080 n|11080-11130 s12|11140-11236 g|11425-11633 g|11733-12050 N|12050-12098 c12
 12538-12734 N/r22|12734-12773 n|12862-13230 N/r15|13230-13280 n|13385-13430 n/b25|13430-13515 g+b40|13515-13565 c22/b30
-13570-13610 s10|13610-13910 N|13915-13990 G+j35|13990-14030 s10/b30|14030-14078 c12/b30|14155-14215 c15/b25|14221-14245 s12
+13570-13610 s10|13610-13910 N|13915-13990 G+j35|13990-14026 s10/b30|14155-14215 c15/b25|14221-14245 s12
 14246-14310 g|14310-14350 s12|14350-14410 s28|14410-14460 s10|14465-14645 G|14650-14690 s10|14700-14880 g+v35|14880-14915 c10/m20
 14920-14985 g|14985-15020 c12|15020-15130 s12|15140-15179 g+m25|15179-15305 G+k30|15305-15345 c10/x40|15371-15466 G+k30
 15539-15560 s15|15560-15610 g+t35|15610-15682 g+k30'''
@@ -129,8 +129,10 @@ def _leggi(t, scarto):
     for q in t.replace('\n', '|').split('|'):
         if not q.strip(): continue
         ab, cod = q.split(); a, b = map(float, ab.split('-'))
-        out.append((a + scarto, b + scarto, [[(e[0], int(e[1:]) / 10 if e[1:] else None) for e in st.split('/')] for st in cod.split('+')]))
-    return sorted(out, key=lambda q: q[0])
+        out.append((a, b + scarto, [[(e[0], int(e[1:]) / 10 if e[1:] else None) for e in st.split('/')] for st in cod.split('+')]))
+    out.sort(key=lambda q: q[0])
+    # l'inizio va spostato solo se prima c'è un altro pezzo: dopo una galleria o un buco nelle foto il primo pezzo comincia subito
+    return [(min(a + scarto, max(a, out[k - 1][1])) if k else a, b, st) for k, (a, b, st) in enumerate(out)]
 DESTRA = (_leggi(_DX0, SCARTO[0]), _leggi(_DX1, SCARTO[1]))
 SINISTRA = (_leggi(_SX0, SCARTO[0]), _leggi(_SX1, SCARTO[1]))
 MEZZO = _leggi(_MEZZO, SCARTO[0])

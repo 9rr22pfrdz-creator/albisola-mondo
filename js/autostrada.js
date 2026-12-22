@@ -89,7 +89,7 @@ function barriera(S, H, { trave, pali, moduli, ga, gb, ya, yb, sospeso, L }) {
 
 // copertura della carreggiata: tetto dal bordo destro alla mezzeria, travi reticolari di traverso, sostegni sul bordo destro
 function copertura(world, t, w, { quad, prism, post }) {
-  const H = w[1], p = w[2], R = w[3], tipo = w[5], Lf = w[6] / 10, np = p.length / 3;
+  const H = w[1], p = w[2], R = w[3], tipo = w[5], Lf = w[6] / 10, lati = w[7] ?? 3, np = p.length / 3;
   const FE = tipo === 3 ? [0.44, 0.42, 0.36] : tipo === 2 ? CEM : [0.085, 0.10, 0.095], SOTTO = tipo === 1 ? [0.17, 0.18, 0.175] : tipo === 2 ? [0.40, 0.39, 0.36] : [0.40, 0.38, 0.32], TETTO = [0.30, 0.31, 0.30], LUCE = [0.80, 0.86, 0.88];
   let acc = 0; const N = [];
   for (let k = 0; k < np; k++) { const a = Math.max(0, k - 1), b = Math.min(np - 1, k + 1), dx = p[b * 3] - p[a * 3], dz = p[b * 3 + 1] - p[a * 3 + 1], l = Math.hypot(dx, dz) || 1; N.push([-dz / l, dx / l]); }   // destra
@@ -109,10 +109,14 @@ function copertura(world, t, w, { quad, prism, post }) {
         barra(P(f, -Lf, H + 0.08), P(f, R, H + 0.08), 0.09, FE); barra(P(f, -Lf, h1 - 0.1), P(f, R, h1 - 0.1), 0.08, FE);
         const n = Math.round((R + Lf) / 1.5); for (let i = 0; i < n; i++) barra(P(f, -Lf + (R + Lf) * i / n, i % 2 ? H + 0.08 : h1 - 0.1), P(f, -Lf + (R + Lf) * (i + 1) / n, i % 2 ? h1 - 0.1 : H + 0.08), 0.045, FE);
       }
-      const q = P(f, R, 0), gd = Math.min(q[1], world.groundAt(q[0], q[2])) - 0.4; post(q[0], q[2], tipo === 2 ? 0.35 : 0.16, gd, q[1] + H + 0.1, tipo === 2 ? CEM : FE); t.coll.push({ c: [q[0], q[2], 0.4], y1: q[1] + H });
-      const m = P(f, -Lf, 0); if (Lf > 6.5 && tipo !== 2) post(m[0], m[2], 0.18, m[1] - 0.3, m[1] + H + 0.1, FE);   // sostegno in mezzeria
+      if (lati & 1) { const q = P(f, R, 0), gd = Math.min(q[1], world.groundAt(q[0], q[2])) - 0.4; post(q[0], q[2], tipo === 2 ? 0.35 : 0.16, gd, q[1] + H + 0.1, tipo === 2 ? CEM : FE); t.coll.push({ c: [q[0], q[2], 0.4], y1: q[1] + H }); }
+      if (Lf > 6.4 && lati & 2) { const m = P(f, -Lf, 0); post(m[0], m[2], 0.18, Math.min(m[1], world.groundAt(m[0], m[2])) - 0.4, m[1] + H + 0.1, FE); }   // sostegno in mezzeria
     }
-    if (tipo === 3) for (const [h, c] of [[1.2, SABBIA], [2.6, SABBIAc], [4.0, SABBIA]]) quad(P(0, R - 0.05, h), P(1, R - 0.05, h), P(1, R - 0.05, h + 1.3), P(0, R - 0.05, h + 1.3), c);
+    if (tipo === 3) for (const [o, si] of [[R + 0.18, lati & 1], [-Lf - 0.18, lati & 2]]) if (si) {   // fianchi chiusi: cemento in basso, lamiera ondulata fino al tetto
+      quad(P(0, o, -0.4), P(1, o, -0.4), P(1, o, 1.4), P(0, o, 1.4), CEM);
+      const n = 12, dh = (H - 1.4) / n; for (let i = 0; i < n; i++) { const a = 1.4 + i * dh, u = i % 2 ? 0.05 : -0.05; quad(P(0, o + u, a), P(1, o + u, a), P(1, o - u, a + dh), P(0, o - u, a + dh), i % 2 ? [0.50, 0.46, 0.36] : [0.36, 0.33, 0.26]); }
+      const [ea, eb] = [P(0, o, 0), P(1, o, 0)]; t.coll.push({ seg: [ea[0], ea[2], eb[0], eb[2]], y: Math.min(ea[1], eb[1]) });
+    }
     acc += L;
   }
 }

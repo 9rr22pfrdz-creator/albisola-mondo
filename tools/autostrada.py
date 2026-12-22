@@ -5,7 +5,7 @@ restituisce la regola generale (guardrail a destra, New Jersey in mezzo). Il dis
 Muri prodotti, sempre alla quota della strada (punti x, z, y) e sempre con la strada alla sinistra della linea:
   (9 | 10, ...)                                    guardrail e New Jersey di prima
   (11, altezza, punti, 0.2, 1, stile, segni)       stile = posto in STILI; segni: 1 ferma l'auto, 2 sospeso (ponte o sopra un altro pezzo)
-  (12, altezza libera, asse, mezza larghezza a destra, 1, tipo, mezza larghezza a sinistra in dm)     copertura
+  (12, altezza libera, asse, mezza larghezza a destra, 1, tipo, mezza larghezza a sinistra in dm, lati coi sostegni)     copertura
   (13, altezza, [base, base + verso], 0, 1, tipo, larghezza in dm)      1 colonnina SOS   2 portale segnaletico"""
 import math
 from shapely import STRtree
@@ -17,7 +17,7 @@ STILI = 'gGnNpcsvtxkbwujramod'   # lo stesso ordine sta in js/autostrada.js
 ALT = dict(g=0.75, G=1.3, n=0.85, N=1.2, p=1.8, c=2.0, s=1.5, v=3.0, t=3.5, x=3.5, k=3.5, b=3.0, w=3.5, u=3.5, j=3.5, r=2.0, a=3.5, m=2.5, o=1.8, d=0.75)
 FERMA = set('gGnNpcsd')          # questi fermano l'auto; quello che sta dietro no, tanto non ci si arriva
 ASSI = [LineString(a) for a in I.ASSI]
-E = None                         # strumenti di build_world: free_parts, y_at, hw2_at, chunks, tangent, simp3, linee, nuove
+E = None                         # strumenti di build_world: free_parts, y_at, hw2_at, chunks, tangent, simp3, linee, nuove, vie
 
 
 class Strumenti:
@@ -100,9 +100,10 @@ def bordo(r, pts, lato, regola, muri):
         ln = r['line']; q = ln.interpolate(ln.length); tx, tz = E.tangent(ln, ln.length); o = E.hw2_at(r, ln.length) + 0.9
         if math.hypot(q.x - tz * o - pts[-1][0], q.y + tx * o - pts[-1][1]) < 3: pts = pts + [(q.x - tz * o, q.y + tx * o)]
     n_ = 0; q_ = lambda x, z: E.y_at(r, r['line'].project(Point(x, z)))
+    sue = (r['id'],) + tuple(o['id'] for o in E.vie if o is not r and (o['nodes'][0] == r['nodes'][-1] or o['nodes'][-1] == r['nodes'][0]))   # la stessa carreggiata prima e dopo
     for tr, cod in _gruppi(pts, _codici(pts, I.DESTRA if lato > 0 else I.SINISTRA, lato)):
         if len(tr) < 2: continue
-        n_ += regola(tr) if cod is None else _strati(tr, cod, (r['id'],), q_, muri)
+        n_ += regola(tr) if cod is None else _strati(tr, cod, sue, q_, muri)
     return n_
 
 def mezzo(pts, vicine, regola, muri):
@@ -177,7 +178,7 @@ def _quota3(pts, ln, x, z):
 def sgombra(muri, n0):
     """i muri e le recinzioni di prima (i primi n0) che corrono dove adesso c'è un bordo letto dalle foto: si tolgono, sarebbero doppi"""
     if not E.nuove: return muri
-    zone = [pc.buffer(2.0, cap_style='flat') for pc in E.nuove]; T = STRtree(zone); out = []
+    zone = [pc.buffer(3.0, cap_style='flat') for pc in E.nuove]; T = STRtree(zone); out = []
     for w in muri[:n0]:
         if w[0] in (7, 8, 9, 10): out.append(w); continue
         ln = LineString(w[2]); k = T.query(ln, predicate='intersects')
@@ -203,6 +204,10 @@ def coperta(r):
     m = r['line'].interpolate(0.5, normalized=True); tx, tz = E.tangent(r['line'], r['line'].length / 2); p = posto(m.x, m.y, tx, tz)
     return bool(p) and any(c == p[0] and a - 5 <= p[1] <= b + 5 for c, a, b, *_ in I.COPERTURE)
 
+def _libero(x, z, tx, tz, via):
+    """vero se in (x, z) ci sta un sostegno: niente altre carreggiate per 4 m lungo la strada"""
+    ln = LineString([(x - tx * 2, z - tz * 2), (x + tx * 2, z + tz * 2)]); return sum(p.length for p in E.free_parts(ln, (via,), 0.6)) > 3.9
+
 def _sulla_via(vie, c, s):
     """la via che contiene la progressiva s della carreggiata c: (via, metro, x, z, tx, tz)"""
     p = ASSI[c].interpolate(s); q0, q1 = ASSI[c].interpolate(s - 2), ASSI[c].interpolate(s + 2); l = q0.distance(q1); tx, tz = (q1.x - q0.x) / l, (q1.y - q0.y) / l
@@ -221,11 +226,13 @@ def oggetti(vie, muri, lampione):
             t = _sulla_via(vie, c, s0 + s)
             if t:
                 r, v, x, z, tx, tz = t; d = ASSI[1 - c].distance(Point(x, z)); w = E.hw2_at(r, v)
-                pti.append((x, z, E.y_at(r, v), w + 1.5, d / 2 + 0.05 if d / 2 < w + 4 else w + 1.5))
+                chiuso = [1 if _libero(x - tz * o, z + tx * o, tx, tz, r['id']) else 0 for o in (w + 1.5, -w - 1.5)]
+                pti.append((x, z, E.y_at(r, v), w + 1.5, d / 2 + 0.05 if d / 2 < w + 4 else w + 1.5, chiuso[0] + 2 * chiuso[1]))
         k = 0
-        while k < len(pti) - 1:   # pezzi da 7 passi, col punto di confine in comune
-            q = pti[k:k + 8]; k += 7
-            muri.append((12, h, [p[:3] for p in q], max(p[3] for p in q), 1, tipo, round(sum(p[4] for p in q) / len(q) * 10))); n_['coperture'] += 1
+        while k < len(pti) - 1:   # pezzi di 7 passi al massimo, col punto di confine in comune; lati: 1 destro, 2 sinistro coi sostegni (0 dove passa uno svincolo)
+            q = [pti[k]]; lati = pti[k][5] & pti[k + 1][5]
+            while k < len(pti) - 1 and len(q) < 8 and pti[k][5] & pti[k + 1][5] == lati: k += 1; q.append(pti[k])
+            muri.append((12, h, [p[:3] for p in q], max(p[3] for p in q), 1, tipo, round(sum(p[4] for p in q) / len(q) * 10), lati)); n_['coperture'] += 1
     for c, s in I.SOS:
         t = _sulla_via(vie, c, s + I.SCARTO[c])
         if t: r, v, x, z, tx, tz = t; o = E.hw2_at(r, v) + 1.35; x -= tz * o; z += tx * o; y = E.y_at(r, v); muri.append((13, 1.9, [(x, z, y), (x + tx, z + tz, y)], 0.0, 1, 1, 0)); n_['sos'] += 1
