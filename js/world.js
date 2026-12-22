@@ -1368,7 +1368,7 @@ export class World {
         for (let pi = 0; pi < np; pi++) {
           const ax = sx + (ex - sx) * pi / np, az = sz + (ez - sz) * pi / np, bx = sx + (ex - sx) * (pi + 1) / np, bz = sz + (ez - sz) * (pi + 1) / np, L = SL / np;
           if (k === 7) {   // merlatura sul tetto (monumenti): parapetto e merli alla quota assoluta wd, nel colore della facciata
-            const mc = new THREE.Color(mur || 0x9a6646).convertSRGBToLinear(), c1 = [mc.r, mc.g, mc.b], c2 = shade(c1, 1.12);
+            const c1 = cl(mur || 0x9a6646), c2 = shade(c1, 1.12);
             prism(ax, az, bx, bz, 0.25, wd - 0.15, wd + 0.45, wd - 0.15, wd + 0.45, c1, c2, true, true);
             for (let s = (1.3 - (acc % 1.3)) % 1.3; s < L - 0.2; s += 1.3) {
               const s1 = Math.min(L, s + 0.75), x0 = ax + (bx - ax) * s / L, z0 = az + (bz - az) * s / L, x1 = ax + (bx - ax) * s1 / L, z1 = az + (bz - az) * s1 / L;
@@ -1379,7 +1379,7 @@ export class World {
           if (k === 8) {   // muraglione di fortezza: scarpa larga in basso, cortina fino alla quota wd, blocca
             const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz);
             if (wd - Math.max(ga, gb) > 1) {
-              const mc = new THREE.Color(mur || 0x8f5f42).convertSRGBToLinear(), c1 = [mc.r, mc.g, mc.b], c0 = shade(c1, 0.85), c2 = shade(c1, 1.1);
+              const c1 = cl(mur || 0x8f5f42), c0 = shade(c1, 0.85), c2 = shade(c1, 1.1);
               const ma = ga + (wd - ga) * 0.35, mb = gb + (wd - gb) * 0.35;
               prism(ax, az, bx, bz, 1.5, ga - 0.5, ma, gb - 0.5, mb, c0, c0, true, true);
               prism(ax, az, bx, bz, 0.9, ma - 0.2, wd, mb - 0.2, wd, c1, c2, true, true);
