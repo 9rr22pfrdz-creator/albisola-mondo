@@ -349,6 +349,7 @@ for w, (nds, tg) in WAYS.items():
 log('edifici', len(BLD), 'di cui da OSM', n_osm)
 # caselli autostradali (tools/caselli.py): la pensilina sopra le corsie non è un palazzo
 import caselli
+import autostrada   # bordi, coperture e imbocchi dell'A10 letti dalle foto (tools/indizi_a10.py)
 _roofs = [p for w, (nds, tg) in WAYS.items() if tg.get('building') == 'roof' for p in [poly_of_way(w)] if p is not None]
 _roofs += [p for p, pr in dbt_polys(dbt_load('manufatti')) if any(k_ in (pr.get('definizione') or '').lower() for k_ in ('pensilina', 'tettoia'))]
 TOLL, TROOF = caselli.build(roads, TUNNELS, N, NP, BLD, _roofs, log)
@@ -3090,11 +3091,12 @@ def _add_barrier(kind, pts, skip_ids, yroads):
         for ch in _chunks(c3): WALLS.append((kind, 0.75 if kind == 9 else 0.85, ch, 0.2, 1))
         GRAIL.append(pc); n_ += 1
     return n_
-_mw = [r for r in roads if r['tags'].get('highway') == 'motorway' and not r['bridge'] and not r['under'] and 'prof' in r]
+autostrada.prepara(free_parts=free_parts, y_at=_y_at, hw2_at=_hw2_at, chunks=_chunks, tangent=tangent, simp3=simp3, linee=GRAIL, nuove=[]); _nw0 = len(WALLS)
+_mw = [r for r in roads if r['tags'].get('highway') == 'motorway' and not r['bridge'] and 'prof' in r and (not r['under'] or autostrada.coperta(r))]
 _mwt = STRtree([r['line'] for r in _mw]) if _mw else None
 ngr = collections.Counter()
 for r in _mw:   # carreggiate dell'autostrada: guardrail a destra; a sinistra New Jersey in mezzeria se l'altra carreggiata è vicina
-    ngr['dx'] += _add_barrier(9, _edge_line(r, 1, 0.9), (r['id'],), [r])
+    ngr['dx'] += autostrada.bordo(r, _edge_line(r, 1, 0.9), 1, lambda q, r=r: _add_barrier(9, q, (r['id'],), [r]), WALLS)
     ln = r['line']; runs_j, runs_g, cj, cg = [], [], [], []
     for s in np.arange(0, ln.length + 1e-6, 2.0):
         q = ln.interpolate(s); tx, tz = tangent(ln, s); best = None
@@ -3114,8 +3116,9 @@ for r in _mw:   # carreggiate dell'autostrada: guardrail a destra; a sinistra Ne
     runs_j += [cj] if cj else []; runs_g += [cg] if cg else []
     for rj in runs_j:
         prt = [o for o in _mw if o['line'].distance(Point(rj[len(rj) // 2])) < 18]
-        ngr['nj'] += _add_barrier(10, rj, tuple(o['id'] for o in prt) + (r['id'],), prt or [r])
-    for rg in runs_g: ngr['sx'] += _add_barrier(9, rg, (r['id'],), [r])
+        ngr['nj'] += autostrada.mezzo(rj, prt or [r], lambda q: _add_barrier(10, q, tuple(o['id'] for o in prt) + (r['id'],), prt or [r]), WALLS)
+    for rg in runs_g: ngr['sx'] += autostrada.bordo(r, rg, -1, lambda q, r=r: _add_barrier(9, q, (r['id'],), [r]), WALLS)
+ngr.update(autostrada.oggetti(_mw, WALLS, lambda x, z, a: PROPS.append((x, z, a, PI['lamp']))))
 for r in roads:   # svincoli e raccordi: guardrail ai due lati
     if r['tags'].get('highway') != 'motorway_link' or r['bridge'] or r['under'] or 'prof' not in r: continue
     for side in (1, -1): ngr['svincoli'] += _add_barrier(9, _edge_line(r, side, 0.8), (r['id'],), [r])
@@ -3138,6 +3141,7 @@ for r in roads:   # strade di collina: guardrail dove accanto alla carreggiata i
             idx = np.where(lab == k)[0]; s0, s1 = float(ss[idx[0]]), float(ss[idx[-1]])
             if s1 - s0 < 10: continue
             ngr['collina'] += _add_barrier(9, _edge_line(r, side, 0.8, s0, s1), (r['id'],), [r])
+WALLS = autostrada.sgombra(WALLS, _nw0)
 log('guardrail e New Jersey:', dict(ngr))
 GR_T = STRtree(GRAIL) if GRAIL else None
 # --- segnali
@@ -3613,7 +3617,7 @@ for br in BRIDGES:
                 else: cur.append((x, y, z))
         if len(cur) >= 2: runs.append(cur)
     br['pa'] = [simp3(rr_, 0.05) for rr_ in runs]
-log('parapetti dei ponti: punti tolti perché sopra una carreggiata', ncut)
+log('parapetti dei ponti: punti tolti perché sopra una carreggiata', ncut, 'autostrada', sum(autostrada.viadotto(br, WALLS) for br in BRIDGES if br['hw'] == 'motorway'), autostrada.mezzo_ponti(BRIDGES, WALLS))
 for br in BRIDGES:   # passerelle dove vanno anche i passanti: pedonali, senza carreggiate sotto (la mappa dei passanti è piana)
     if br['hw'] not in ('footway', 'pedestrian', 'path', 'cycleway') or br['line'].length < 8: continue
     mid_ = substring(br['line'], 3.0, br['line'].length - 3.0)
@@ -3785,7 +3789,7 @@ for tj in range(NTZ):
         out['dec'] = [[c, w, dl, gl, R1(ph), [R1(v) for xz in pts for v in xz], dk] for c, w, dl, gl, ph, pts, dk in TD['dec']]
         out['zeb'] = [[R1(x), R1(z), R1(a, 3), R1(w, 1)] for x, z, a, w in TD['zeb']]
         if TD.get('tunnels'):
-            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], wl=tu['wl'], wr=tu['wr'], cp=tu.get('cp', [0, 0]), p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
+            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], wl=tu['wl'], wr=tu['wr'], cp=tu.get('cp', [0, 0]), st=autostrada.imbocco(tu), p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
         hh_ = HOLE[j0:j0 + CPT, i0:i0 + CPT]
         if hh_.any(): out['ho'] = [int(v) for v in np.flatnonzero(hh_.ravel())]
         out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']], **({'sl': br['sl']} if br.get('sl') else {}), **({'cm': 1} if br.get('cm') else {})) for br in TD['bridges']]

@@ -11,6 +11,7 @@ import { garageRoom } from './workshop.js?v=gt55';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt55';
 import { senzaDi, buildLuoghi } from './luoghi.js?v=gt55';
 import { buildCaselli } from './caselli.js?v=gt55';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt55';
 
 const V = 'gt55';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
@@ -809,7 +810,8 @@ export class World {
     if (!d.wl) return;
     const out = [];
     for (const w of d.wl) {
-      const r3 = w[0] === 9 || w[0] === 10, st = r3 ? 3 : 2, p = w[2], np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
+      if (w[0] === 12 || w[0] === 13) { out.push(w); continue; }   // coperture e portali: stanno sopra la carreggiata
+      const r3 = w[0] >= 9 && w[0] <= 11, st = r3 ? 3 : 2, p = w[2], np = p.length / st, ok = (q) => r3 ? freeRail(p[q * 3], p[q * 3 + 1], p[q * 3 + 2]) : free(p[q * 2], p[q * 2 + 1]);
       let run = [], cut = false;
       const flush = () => { if (run.length >= st * 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = []; };
       for (let q = 0; q < np; q++) {
@@ -1216,6 +1218,7 @@ export class World {
           // sporgono un poco oltre il portale: prima lì si vedeva il cielo attraverso il "pavimento"
           const G = (o, f) => { const x = ex + nx * o + dx / L * sg * f, z = ez + nz * o + dz / L * sg * f; return [x, Math.min(ey, this.groundAtOr(x, z, ey)) - 0.12, z]; };
           asph(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6));
+          if (tu.st) { imbocco(tu.st, push, (o, h, f) => [ex + nx * o + dx / L * sg * (0.3 + f), ey + h, ez + nz * o + dz / L * sg * (0.3 + f)], { hw, HW, HR, ch, W2, TOP, wL, wR }); continue; }   // portale in pietra o in cemento (js/autostrada.js)
           if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
           if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
           push(F(-hw, HR), F(hw, HR), F(hw, TOP), F(-hw, TOP), PORT);
@@ -1322,6 +1325,7 @@ export class World {
     const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
     const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
     for (const w of (d.wl || [])) {
+      if (w[0] >= 11 && w[0] <= 13) { buildAutostrada(this, t, w, { quad, prism, post }); continue; }   // bordi dell'autostrada dal vero (js/autostrada.js)
       if (w[0] === 9 || w[0] === 10) {   // guardrail (paletti + nastro a doppia onda) e New Jersey in cemento, alla quota della strada (x, z, y): bloccano
         const k = w[0], p3 = w[2], n3 = p3.length / 3; let acc = 0;
         for (let q = 0; q + 1 < n3; q++) {
