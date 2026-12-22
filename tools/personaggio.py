@@ -111,6 +111,13 @@ def closehands(P):   # la mano di MakeHuman ha le dita a ventaglio: si raccolgon
         for k, amt in ((1, .42), (2, .85), (4, .85), (5, .85)):
             h = J(f'finger{k}-1.{s}____head'); d = J(f'finger{k}-3.{s}____tail') - h; d /= np.linalg.norm(d); t = d * (1 - amt) + mid * amt; R = arcm(d, t); w = np.zeros(len(P)); ids = [i for i, n in enumerate(nm) if n.startswith(f'finger{k}-') and n.endswith('.' + s)]; m = np.isin(BA['wBone'], ids); np.add.at(w, vi[m], BA['wVal'][m]); w = np.clip(w, 0, 1)[:, None]; P = P * (1 - w) + ((P - h) @ R.T + h) * w
     return P
+# sotto l'ascella le normali guardano in giù: a braccio indietro la maglia lì si apre e resterebbe una macchia nera sul fianco. Dalla parte del
+# busto si voltano in fuori (posizioni, normali e peso del braccio con la stessa forma; anche per tools/gente.py)
+PITS = ('maglietta', 'canotta', 'camicia', 'felpa', 'giacca', 'elegante', 'corpo', 'tutamaglia', 'gilet')
+def pits(pos, nor, arm, HEAD):
+    x, y = np.abs(pos[..., 0]), pos[..., 1]; r = np.hypot(x - abs(HEAD['uarmR'][0]) - .02, y - HEAD['uarmR'][1] + .13)
+    k = (np.clip((.13 - r) / .09, 0, 1) * (1 - .7 * np.clip(arm, 0, 1)) * np.clip((.05 - nor[..., 1]) / .3, 0, 1))[..., None]
+    nor = nor * (1 - k * np.array([.35, .92, .35])) + k * np.sign(pos[..., :1]) * np.array([.75, 0, 0]); return nor / np.maximum(np.linalg.norm(nor, axis=-1, keepdims=True), 1e-9)
 P = closehands(shape(TG))
 shoes0 = fit('shoes_shoes05', P)
 low = shoes0.V[:, 1].min(); P[:, 1] -= low; P *= 1.78 / P[:13380, 1].max()   # metri: alto 1,78, suola a terra
@@ -152,7 +159,6 @@ def mesh(D, W=None):
 PIECES = {}
 def bvh(D): return BVHTree.FromPolygons([tuple(v) for v in D.V], D.F)
 rng = np.random.default_rng(3); _d = rng.normal(size=(40, 3)); _d /= np.linalg.norm(_d, axis=1, keepdims=True)
-PITS = ('maglietta', 'canotta', 'camicia', 'felpa', 'giacca', 'elegante', 'corpo')
 def piece(name, D, tris, tile, ao=None, W=None, hide=None, noDec=False, uvkeep=False):
     used = sorted({v for f in D.F for v in f}); mp = {v: i for i, v in enumerate(used)}
     E = Piece(); E.V = D.V[used]; E.F = [[mp[v] for v in f] for f in D.F]; E.U = D.U; E.uv = D.uv; E.S = D.S
@@ -169,10 +175,7 @@ def piece(name, D, tris, tile, ao=None, W=None, hide=None, noDec=False, uvkeep=F
     pos = np.array([v.co[:] for v in me.vertices]); tri = np.array([p.vertices[:] for p in me.polygons]); uv = np.array([l.uv[:] for l in me.uv_layers[0].data]).reshape(-1, 3, 2); nor = np.array([x.vector[:] for x in me.corner_normals]).reshape(-1, 3, 3)
     kd = KDTree(len(E.F)); [kd.insert(E.V[f].mean(0), i) for i, f in enumerate(E.F)]; kd.balance(); slot = np.array([E.S[kd.find(pos[t].mean(0))[1]] for t in tri])
     vn = np.zeros((nv, 3)); np.add.at(vn, tri.flatten(), nor.reshape(-1, 3)); vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-9)
-    if name in PITS:   # sotto l'ascella le normali guardano in giù: a braccio indietro la maglia lì si apre e resterebbe una macchia nera sul fianco. Dalla parte del busto si voltano in fuori
-        arm = WW[:, [BI[b + s] for b in ('uarm', 'fore', 'hand') for s in 'RL']].sum(1); pit = abs(HEAD['uarmR'][0]) + .02, HEAD['uarmR'][1] - .13; r = np.hypot(np.abs(pos[:, 0]) - pit[0], pos[:, 1] - pit[1])
-        k = (np.clip((.13 - r) / .09, 0, 1) * (1 - .7 * np.clip(arm, 0, 1)) * np.clip((vn[:, 1] * -1 + .05) / .3, 0, 1))[tri][..., None]; sd = np.sign(pos[:, 0])[tri][..., None]
-        nor = nor * (1 - k * np.array([.35, .92, .35])) + k * sd * np.array([.75, 0, 0]); nor /= np.maximum(np.linalg.norm(nor, axis=2, keepdims=True), 1e-9)
+    if name in PITS: nor = pits(pos[tri], nor, WW[:, [BI[b + s] for b in ('uarm', 'fore', 'hand') for s in 'RL']].sum(1)[tri], HEAD)
     occ = np.ones(nv)
     if ao:
         for i in range(nv):
