@@ -137,7 +137,7 @@ export class Sviluppo {
   }
   segnalaApri() {
     const G = this.G, $ = G.$, c = this.cam, [x, z, a] = c ? [c.x, c.z, c.yaw] : G.qui(), r = G.world.nearestRoad(x, z, 40, true), [lat, lng] = G.LL(x, z), v = G.VEHICLES[G.NOW().veh], foot = G.ST.mode === 'foot';
-    this.segna = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '', cat: '', y: +(c ? c.y : foot ? G.hero.y : G.car.y).toFixed(1), dir: verso(G.guarda()), v: G.V, veh: c ? 'camera libera' : foot ? 'a piedi' : v.n, kmh: foot || c ? 0 : Math.round(G.car.kmh || 0), fps: Math.round(this.fr || G.fps()), ora: G.ora() };
+    this.segna = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, lat, lng, via: r ? r.name : '', cat: '', y: +(c ? c.y : foot ? G.hero.y : G.car.y).toFixed(1), dir: verso(G.guarda()), a: +G.guarda().toFixed(2), v: G.V, veh: c ? 'camera libera' : foot ? 'a piedi' : v.n, kmh: foot || c ? 0 : Math.round(G.car.kmh || 0), fps: Math.round(this.fr || G.fps()), ora: G.ora() };
     const s = this.segna; $('#rWhere').textContent = `${s.via || 'Punto'} · ${lat.toFixed(5)}, ${lng.toFixed(5)}`; $('#rInfo').textContent = [s.veh + (s.kmh ? ' a ' + s.kmh + ' km/h' : ''), 'guardo a ' + s.dir, `quota ${s.y} m · ore ${s.ora} · ${s.fps} fps · ${s.v}`].join('\n');
     for (const q of $('#rCat').children) q.classList.remove('on'); const cv = $('#rFoto'); G.fotografa(cv); this.foto = cv; $('#rText').value = '';
   }
@@ -155,7 +155,7 @@ export class Sviluppo {
       a.length ? { t: 'Svuota', ico: 'cestino', ko: 1, conf: { t: 'Cancellare tutte le segnalazioni?', d: 'Copiale prima, se ti servono ancora.', si: 'Cancella' }, act: (M) => { scrivi(REPK, []); localStorage.removeItem(FOTOK); M.disegna(); M.nota('Segnalazioni cancellate'); } } : null,
       { tit: a.length ? 'Dalla più recente' : 'Nessuna segnalazione' },
       ...a.map((r, i) => ({ t: r.t, sub: [r.cat, r.via || this.dove(r.x, r.z)].filter(Boolean).join(' · '), det: (D) => { D.append(el('h3', '', r.via || 'Punto')); if (r.id && F[r.id]) { const im = el('img', 'pzF'); im.src = F[r.id]; im.alt = ''; D.append(im); } const p = el('p', 'sel', r.t); D.append(p, el('p', '', [r.d && r.d.replace('T', ' '), `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`, r.dir && 'Guardavi a ' + r.dir, r.veh && r.veh + (r.kmh ? ' a ' + r.kmh + ' km/h' : ''), r.v].filter(Boolean).join('\n'))); },
-        az: [{ t: 'Vai lì', act: () => this.vai({ ...r, n: r.via || 'Segnalazione' }) }, { t: 'Copia', k: 'b2', act: async (M) => M.nota(await copia(riga(r)) ? 'Copiata' : 'Copia non riuscita') }, { t: 'Cancella', k: 'b2', act: (M) => { const b = this.segnalazioni(); b.splice(i, 1); scrivi(REPK, b); if (r.id) { const f = leggi(FOTOK, {}); delete f[r.id]; scrivi(FOTOK, f); } M.disegna(); M.nota('Cancellata'); } }] })).reverse(),
+        az: [{ t: 'Vai lì', act: () => this.vai({ ...r, n: r.via || 'Segnalazione' }, 'piedi') }, { t: 'Col veicolo', k: 'b2', act: () => this.vai({ ...r, n: r.via || 'Segnalazione' }, 'auto') }, { t: 'Copia', k: 'b2', act: async (M) => M.nota(await copia(riga(r)) ? 'Copiata' : 'Copia non riuscita') }, { t: 'Cancella', k: 'b2', act: (M) => { const b = this.segnalazioni(); b.splice(i, 1); scrivi(REPK, b); if (r.id) { const f = leggi(FOTOK, {}); delete f[r.id]; scrivi(FOTOK, f); } M.disegna(); M.nota('Cancellata'); } }] })).reverse(),
     ]; } };
   }
 
