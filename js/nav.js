@@ -38,14 +38,19 @@ export class Router {
     this.adj = Array.from({ length: N }, () => []);
     this.deg = new Uint8Array(N);
     this.grid = new Map();
+    // caselli: per ogni tratto (indice nella rete, verso) la corsia fra le isole, la stessa del traffico (js/traffic.js)
+    this.toll = new Map();
+    for (const [cx, cz, a, L, full, fade] of j.tolls || []) { const T = { cx, cz, rx: Math.cos(a), rz: -Math.sin(a), full, fade }; for (const [e, fw, c] of L) this.toll.set(e * 2 + (fw ? 1 : 0), { T, c }); }
+    let nr = -1;
     for (const e of j.edges) {
+      nr++;
       const [a, b, ni, rank, hw, ow, kmh, f, , P] = e, n = P.length / 3; if (n < 2) continue;
       const X = new Float64Array(n), Z = new Float64Array(n), S = new Float64Array(n), Y = new Float32Array(n); let noY = true;
       for (let i = 0; i < n; i++) { X[i] = P[i * 3]; Z[i] = P[i * 3 + 1]; Y[i] = P[i * 3 + 2]; if (Y[i] !== 0) noY = false; if (i) S[i] = S[i - 1] + Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1]); }
       if (noY) Y.fill(NaN);   // quota non data (come per il traffico): vale la superficie più alta, ponti compresi
       const L = Math.max(0.5, S[n - 1]);
       const v = Math.min(VR[rank] || 8, Math.max(4, (kmh || 50) / 3.6));
-      const E = { id: this.E.length, a, b, name: j.names[ni] || '', rank, hw, ow: !!ow, f, X, Z, Y, S, L, v };
+      const E = { id: this.E.length, nr, a, b, name: j.names[ni] || '', rank, hw, ow: !!ow, f, X, Z, Y, S, L, v };
       this.E.push(E);
       this.adj[a].push(E); if (b !== a) this.adj[b].push(E);
       this.deg[a]++; this.deg[b]++;
@@ -98,7 +103,9 @@ export class Router {
     const As = this.cands(fx, fz, mode, ax, az, false, 5), Bs = this.cands(tx, tz, mode, 0, 0, true, 6);
     if (!As.length || !Bs.length) return null;
     // secondi per metro in più: alla partenza poco (ci si immette dove conviene), all'arrivo molto (si arriva davanti al posto)
-    for (const q of As) q.pen = (q.d - As[0].d) * (mode === 'car' ? 0.5 : 0.75);
+    // (in autostrada o su una sua rampa no: dall'altra parte del guardrail non si passa, si resta sulla carreggiata in cui si è)
+    const hw = mode === 'car' && As[0].E.rank === 10 && As[0].d < As[0].E.hw + 1;
+    for (const q of As) q.pen = (q.d - As[0].d) * (mode !== 'car' ? 0.75 : hw ? 5 : 0.5);
     for (const q of Bs) q.pen = (q.d - Bs[0].d) * 5;
     // se non c'è (sull'autostrada verso il bordo del mondo, in un pezzo staccato) si riprova permettendo,
     // carissimi, i tratti di solito esclusi e il contromano: meglio un'indicazione che nessuna
@@ -173,7 +180,7 @@ export class Router {
       if (dir < 0) idx.reverse();
       for (const k of idx) pts.push([E.X[k], E.Z[k], E.Y[k]]);
       pts.push(at(s1));
-      for (const [x, z, y] of pts) add(x, z, y, E);
+      for (const [x, z, y] of this.lane(E, dir, pts)) add(x, z, y, E);
       ends.push(P.length / 2 - 1);
     }
     // indicazioni ai nodi fra un passo e l'altro
@@ -215,6 +222,20 @@ export class Router {
     const len = C[C.length - 1] || 0;
     man.push({ s: len, i: P.length / 2 - 1, type: 'arrive', name: '', a: 0 });
     return { P, C, Y, man, len, to, mode, endRoad: B };
+  }
+  // al casello il percorso passa in mezzo a una corsia, non sulle isole: si sposta con dolcezza come fa il traffico
+  lane(E, dir, pts) {
+    const q = this.toll.get(E.nr * 2 + (dir > 0 ? 1 : 0)); if (!q) return pts;
+    const { T, c } = q, out = [];
+    const put = (x, z, y) => {
+      const dx = x - T.cx, dz = z - T.cz, u = Math.max(0, Math.min(1, (T.full + T.fade - Math.abs(dz * T.rx - dx * T.rz)) / T.fade)), k = (c - dx * T.rx - dz * T.rz) * u * u * (3 - 2 * u);
+      out.push([x + T.rx * k, z + T.rz * k, y]);
+    };
+    pts.forEach(([x, z, y], i) => {
+      if (i) { const [x0, z0, y0] = pts[i - 1], n = Math.ceil(Math.hypot(x - x0, z - z0) / 4); for (let k = 1; k < n; k++) put(x0 + (x - x0) * k / n, z0 + (z - z0) * k / n, y0 + (y - y0) * k / n); }
+      put(x, z, y);
+    });
+    return out;
   }
   at(E, s) {
     const S = E.S; s = Math.max(0, Math.min(E.L, s)); let k = 1; while (k < S.length - 1 && S[k] < s) k++;
