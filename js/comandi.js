@@ -1,7 +1,7 @@
 // Pulsanti, suggerimenti e joypad (gt58). Il gioco (js/main.js) dice ogni decimo di secondo com'è messo chi gioca (stato());
 // qui si decide che cosa si vede: quali pulsanti sul telefono e con che icona e parola, quali suggerimenti col tasto sul computer.
 // Si scrive sul DOM solo quando qualcosa cambia.
-import { icona, metti } from './icone.js?v=gt58';
+import { icona, metti } from './icone.js?v=gt59';
 const $ = (s) => document.querySelector(s);
 const HTML = {}; const scrivi = (el, k, h) => { if (HTML[k] !== h) { HTML[k] = h; el.innerHTML = h; } };
 const testo = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);

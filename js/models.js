@@ -1,7 +1,7 @@
 // Modelli low-poly costruiti in codice: alberi, arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
 import * as THREE from 'three';
-import { fontiProps } from './fonti.js?v=gt58';
-import { cabinMesh, HERO_P } from './cabin.js?v=gt58';
+import { fontiProps } from './fonti.js?v=gt59';
+import { cabinMesh, HERO_P } from './cabin.js?v=gt59';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]

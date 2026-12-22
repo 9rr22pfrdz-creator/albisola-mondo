@@ -2,15 +2,15 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt58';
-import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt58';
-import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt58';
-import { VOLO, abbandona, startAir } from './volo.js?v=gt58';
-import { CameraVolo } from './volocam.js?v=gt58';
-import { VoloAudio } from './voloaudio.js?v=gt58';
-import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt58';
-import { Quota } from './quota.js?v=gt58';
-import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt58';
+import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt59';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt59';
+import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt59';
+import { VOLO, abbandona, startAir } from './volo.js?v=gt59';
+import { CameraVolo } from './volocam.js?v=gt59';
+import { VoloAudio } from './voloaudio.js?v=gt59';
+import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt59';
+import { Quota } from './quota.js?v=gt59';
+import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt59';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini
@@ -151,7 +151,7 @@ export class Velivoli {
     const { help, isTouch, OPT } = this.C, q = { ok: () => this.vola() && this.C.car.fly };
     const dove = v.float ? 'mare aperto' : 'l\'inizio della pista', asse = OPT.volo === 'libero' || v.float ? '' : ' Se tieni ferma la levetta, davanti alla pista si mette in asse da sé.';
     if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8, { ...q, first: true });
-    if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, FRENO apre il paracadute freno.', 10, q);
+    if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, ' + (isTouch ? 'FRENO' : 'Spazio') + ' apre il paracadute freno.', 10, q);
     else if (v.heli) help.tip('volo2', isTouch ? 'Lascia SU e GIÙ e l\'elicottero resta alla sua quota. Avanti con la levetta corre' + (OPT.volo === 'libero' ? '' : ', di lato gira') + '; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, ' + (OPT.volo === 'libero' ? 'A e D spostano di lato, Q ed E girano' : 'A e D girano, Q ed E spostano di lato') + '; si posa quasi ovunque, anche sui tetti piani.', 10, q);
     else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso ' + dove + ', e lascia che scenda. In fondo si raddrizza da solo; toccato, FRENO.' + asse : 'Per atterrare: Spazio fin quasi al minimo, muso verso ' + dove + ', e lascia che scenda. In fondo si raddrizza da solo; toccato, Spazio frena.' + asse, 10, q);
   }

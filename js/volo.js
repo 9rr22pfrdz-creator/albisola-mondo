@@ -14,7 +14,7 @@
 // thr 0..1 (GAS premuto), brk 0..1 (FRENO premuto). La manetta resta dove la si lascia: GAS la alza, FRENO la abbassa (A.lev 0..1), così
 // il pollice destro riposa e resta libero per guardarsi attorno. A manetta a zero il FRENO frena le ruote, e in volo apre gli aerofreni.
 // Sull'elicottero invece GAS sale e FRENO scende finché li si tiene; lasciati tutti e due, tiene la quota.
-import { scampo, scampoEli, invito } from './scampo.js?v=gt58';
+import { scampo, scampoEli, invito } from './scampo.js?v=gt59';
 const G = 9.81, clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- le macchine. Velocità in m/s, accelerazioni in m/s², angoli in radianti.
