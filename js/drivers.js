@@ -119,7 +119,7 @@ export class Drivers {
     } else {
       const T = p.slump || (p.slump = slumpPose(c.k, w.side)); p.clip = () => T; p.lean += (T.lean - p.lean) * Math.min(1, dt * 6);
       if (!c.dying && !p.held.still && (c.free ? Math.hypot(c.vx, c.vz) : Math.abs(c.v)) < 0.5) p.held.still = true;   // fermo: adesso il soccorso sa dov'è (la folla manda l'evento)
-      if (p.keep && p.held.still) this.medics(c, p);
+      if (p.keep && p.held.still && this.medics(c, p)) return;   // tirato fuori: non sta più qui
     }
     this.place(c, p);
   }
@@ -168,7 +168,8 @@ export class Drivers {
   // i soccorritori arrivati alla portiera la aprono e lo stendono a terra lì accanto: da lì in poi fanno come sempre (js/rescue.js)
   medics(c, p) {
     const w = VEHICLES[c.k].W / 2 + 0.4, s = Math.sin(c.yaw), q = Math.cos(c.yaw), S = seatFit(formOf(c.k)), x = c.x + q * w + s * S.z, z = c.z - s * w + q * S.z;
-    for (const m of this.crowd.peds) if (m.job && m.keep && !m.dead && Math.hypot(m.x - x, m.z - z) < 2.1) { this.set.delete(c); c.drvOut = true; if (this.OCC.ajar) this.OCC.ajar(c); this.free(c, p, true); return; }
+    for (const m of this.crowd.peds) if (m.job && m.keep && !m.dead && Math.hypot(m.x - x, m.z - z) < 2.1) { this.set.delete(c); c.drvOut = true; if (this.OCC.ajar) this.OCC.ajar(c); this.free(c, p, true); return true; }
+    return false;
   }
   // chi ruba l'auto (js/board.js) prende l'autista che c'è già; null se non c'è
   take(c) { const p = this.set.get(c); if (!p || p.gone) return null; this.set.delete(c); p.vol = null; p.at = null; p.slump = null; p.held = { q: p.held.q, c }; return p; }
