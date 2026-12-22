@@ -40,7 +40,7 @@ const nuovo = () => ({
   lev: 0, eng: 0, ab: 0, air: 0, gear: 1, gearT: 1, flap: 0, chute: 0, chT: 0, spool: 0, n: 1, al: 0, stall: 0, buf: 0, h: 0, vsi: 0, edge: 0, free: false, nose: 0,
   st: { p: 0, r: 0, y: 0 }, near: [], nx: 1e9, nz: 1e9, ny: 1e9, drop: 0, strain: 0, t: 0, solo: false, flying: 0, roof: null, rgh: 0,
 });
-export const VMARGIN = 260;   // margine dal bordo del mondo, oltre allo spazio che serve per girarsi
+export const VMARGIN = 330;   // margine dal bordo del mondo, oltre allo spazio che serve per girarsi
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

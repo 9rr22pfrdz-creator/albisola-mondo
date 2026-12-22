@@ -6,6 +6,8 @@ import { cabinGeo } from './cabin.js?v=gt57';
 import { CAR_SPEC } from './car.js?v=gt57';
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt57';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt57';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt57';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt57';
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -53,6 +55,7 @@ const TWO = {
 };
 Object.assign(SHAPES, TWO);
 for (const [k, P] of Object.entries(BOAT_SHAPES)) SHAPES['b_' + k] = P;   // barche e idrovolante (js/boats.js)
+Object.assign(SHAPES, AIR_SHAPES);   // aerei ed elicotteri (gt59, js/aerei.js)
 const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // ---- catalogo. k chiave, n nome, d descrizione, s forma, w rarità in sosta, tw rarità nel traffico, poi le prestazioni:
 // m massa, tq coppia (1 = Maestrale GT), mu tenuta, br freni, h baricentro, fin rapporto finale; col = livrea fissa
@@ -107,9 +110,19 @@ export const VEHICLES = [
   { k: 'ricciola', n: 'Ricciola', d: 'motoscafo', s: 'b_motoscafo', w: 0, tw: 0, m: 1500, vmax: 22, acc: 3.0, turn: 0.8, draft: 0.35, val: 48000, cyl: 8, rpm: 5200, boat: true, planing: true },
   { k: 'cernia', n: 'Cernia', d: 'cabinato', s: 'b_cabinato', w: 0, tw: 0, m: 4500, vmax: 14, acc: 1.4, turn: 0.45, draft: 0.55, val: 120000, cyl: 6, rpm: 3400, boat: true },
   { k: 'murena', n: 'Murena', d: 'moto d\'acqua', s: 'b_acquascooter', w: 0, tw: 0, m: 380, vmax: 20, acc: 4.5, turn: 1.4, draft: 0.2, val: 14000, cyl: 3, rpm: 7500, boat: true, planing: true, jet: true },
-  { k: 'albatro', n: 'Albatro', d: 'idrovolante', s: 'b_idrovolante', w: 0, tw: 0, m: 1300, vmax: 34, acc: 3.6, turn: 0.5, draft: 0.25, vr: 27, vcruise: 38, vplus: 20, vstall: 24, val: 180000, cyl: 6, rpm: 2700, plane: true, planing: true },
+  { k: 'albatro', n: 'Albatro', d: 'idrovolante', s: 'a_albatro', w: 0, tw: 0, m: 1300, vmax: 34, acc: 3.6, turn: 0.5, draft: 0.25, val: 180000, cyl: 9, rpm: 2700, plane: true, planing: true, volo: 'albatro' },
   { k: 'corriera', n: 'Corriera', d: 'autobus di linea', s: 'corriera', o: { stripe: '#1c7a5a' }, w: 0, tw: 0.5, m: 11000, tq: 2.4, mu: 0.86, br: 3.6, h: 1.2, fin: 6.6, col: '#eceee8', val: 90000, big: true },
+  // velivoli (gt59): modelli in js/aerei.js, volo in js/volo.js (volo: la chiave della tabella VOLO). plane: tutto quello che vola
+  // (salita, HUD, camera, suoni), air: sta a terra sulle ruote o sui pattini. Saetta, Gabbiano e Falco hanno la chiave con _a perché
+  // quelle senza sono già di una moto e di due scooter, e i salvataggi le usano (AIR_VEH traduce)
+  { k: 'rondine', n: 'Rondine', d: 'aereo da turismo', s: 'a_rondine', w: 0, tw: 0, m: 1050, val: 145000, cyl: 4, rpm: 2700, plane: true, air: true, volo: 'rondine', col0: 0x1f5fa8 },
+  { k: 'saetta_a', n: 'Saetta', d: 'aereo acrobatico', s: 'a_saetta', w: 0, tw: 0, m: 820, val: 310000, cyl: 6, rpm: 2900, plane: true, air: true, volo: 'saetta', col0: 0xc4281e },
+  { k: 'gabbiano_a', n: 'Gabbiano', d: 'bimotore da trasporto', s: 'a_gabbiano', w: 0, tw: 0, m: 5400, val: 1250000, cyl: 0, rpm: 2200, plane: true, air: true, volo: 'gabbiano', col0: 0x1e6f5c, big: true },
+  { k: 'falco_a', n: 'Falco', d: 'caccia a reazione', s: 'a_falco', w: 0, tw: 0, m: 9200, val: 9800000, cyl: 0, rpm: 12000, plane: true, air: true, volo: 'falco', col0: 0x8d9aa5, big: true },
+  { k: 'libellula', n: 'Libellula', d: 'elicottero leggero', s: 'a_libellula', w: 0, tw: 0, m: 980, val: 420000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'libellula', col0: 0xb52f25 },
+  { k: 'calabrone', n: 'Calabrone', d: 'elicottero da soccorso', s: 'a_calabrone', w: 0, tw: 0, m: 6200, val: 5600000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'calabrone', col0: 0xe0a51c, big: true },
 ];
+export const AIR_VEH = { rondine: 'rondine', saetta: 'saetta_a', gabbiano: 'gabbiano_a', falco: 'falco_a', libellula: 'libellula', calabrone: 'calabrone', albatro: 'albatro' };   // chiave in data/piste.json → chiave in VEHICLES
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
 for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.P.tone = v.sober ? 0 : v.i % 5; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
 
@@ -118,9 +131,9 @@ export function specOf(i) {
   const v = VEHICLES[i]; if (v.spec) return v.spec;
   if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H });
   if (v.two) return (v.spec = { ...bikeSpec(v), H: v.H + 0.35 });   // con chi guida sopra
-  if (v.boat || v.plane) return (v.spec = { ...CAR_SPEC, m: v.m, Iz: v.m * v.L * v.L / 12, a: v.L * 0.3, b: v.L * 0.3, h: 0.5, r: 0.3, gears: [1], final: 1, idle: Math.round(v.rpm * 0.25), redline: v.rpm, limiter: v.rpm + 200,
-    L: v.L, W: v.W, H: v.H, boat: !!v.boat, plane: !!v.plane, planing: !!v.planing, jet: !!v.jet, vmax: v.vmax, thrust: v.m * v.acc * 1.25, turn: v.turn, draft: v.draft, top: v.P.top,
-    vr: v.vr, vcruise: v.vcruise, vplus: v.vplus, vstall: v.vstall, cyl: v.cyl, cvt: true, shiftTime: 0.01, tq: 1, drag: 0.4, roll: 0 });
+  if (v.boat || v.plane) return (v.spec = { ...CAR_SPEC, m: v.m, Iz: v.m * v.L * v.L / 12, a: v.L * 0.3, b: v.L * 0.3, h: 0.5, r: 0.3, gears: [1], final: 1, volo: v.volo && VOLO[v.volo], idle: Math.round(v.rpm * 0.25), redline: v.rpm, limiter: v.rpm + 200,
+    L: v.L, W: v.W, H: v.H, boat: !!v.boat, plane: !!v.plane, planing: !!v.planing, jet: !!v.jet, vmax: v.vmax || 30, thrust: v.m * (v.acc || 3) * 1.25, turn: v.turn, draft: v.draft, top: v.P.top,
+    air: !!v.air, heli: !!v.heli, cyl: v.cyl, cvt: true, shiftTime: 0.01, tq: 1, drag: 0.4, roll: 0 });
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
   return (v.spec = {
     ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.84 * (v.big ? 1.25 : 1), a, b, h: v.h || 0.5, r: P.wr + 0.02,
@@ -412,7 +425,7 @@ function wheelGeo(P, hi, side) {
 
 // ---- geometrie pronte. Vicino ogni veicolo ha il suo modello; da lontano quelli della stessa forma ne condividono uno.
 const HI = new Map(), LO = new Map();
-const modelGeo = (P, hi, wheels = true, rider = null) => (P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : carModelGeo(P, hi, wheels));
+const modelGeo = (P, hi, wheels = true, rider = null) => (P.air ? airGeo(P.k, hi) : P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : carModelGeo(P, hi, wheels));
 export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
 export function vehLo(i) { const v = VEHICLES[i], key = v.o && (v.o.L || v.o.bar || v.o.stripe || v.o.cargoCol) ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
@@ -423,7 +436,8 @@ export const loKey = (i) => vehLo(i).key;
 
 // ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
 export function driveModel(i, colorHex) {
-  const v = VEHICLES[i], P = v.P, mat = carMaterial();
+  const v = VEHICLES[i], P = v.P; if (P.air) return airModel(P, i, colorHex);   // velivoli: le parti mobili le tiene il loro rig (js/aerei.js)
+  const mat = carMaterial();
   mat.userData.u.uPaint.value.setHex(colorHex);
   const geo = driveGeo(i);
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
@@ -463,6 +477,7 @@ export function warmTasks() {
   const order = VEHICLES.map((v, i) => i).sort((a, b) => (VEHICLES[b].tw || 0) - (VEHICLES[a].tw || 0));   // prima i più comuni nel traffico
   for (const i of order) {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
+    if (v.P.air) { out.push(...airWarm(v.P.k)); continue; }
     out.push(() => driveGeo(i));
     if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehLo(i));
   }
