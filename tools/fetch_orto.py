@@ -28,7 +28,15 @@ def tiles():
     for f in glob.glob(os.path.join(ROOT, 'data', 't', '*.json')):
         d = json.load(open(f))
         if len(d['b']) >= MINB: out.append(tuple(int(v) for v in os.path.basename(f)[:-5].split('_')))
-    return sorted(out)
+    # riquadri non ancora generati (mappa allargata): contano gli edifici del rilievo CTR
+    have = {os.path.basename(f)[:-5] for f in glob.glob(os.path.join(ROOT, 'data', 't', '*.json'))}; n = {}
+    for f in json.load(open(os.path.join(ROOT, 'data-src', 'ctr_L8178.json')))['features']:
+        g = f['geometry']; r = g and (g['coordinates'][0] if g['type'] == 'Polygon' else g['coordinates'][0][0])
+        if not r: continue
+        x, z = geo.L(r[0][0], r[0][1]); k = (int((x - X0) // geo.TILE), int((z - Z0) // geo.TILE))
+        if f'{k[0]}_{k[1]}' not in have: n[k] = n.get(k, 0) + 1
+    out += [k for k, c in n.items() if c >= MINB and 0 <= k[0] < NTX and 0 <= k[1] < NTZ]
+    return sorted(set(out))
 
 def getmap(layer, E0, N0, E1, N1, w, h):
     q = (f'{WMS}?service=WMS&version=1.3.0&request=GetMap&layers={layer}&styles=&crs=EPSG:7791'

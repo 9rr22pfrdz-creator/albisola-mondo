@@ -24,13 +24,14 @@ if 'dtm' in want:   # DTM 5 m (EPSG:3003), con 300 m di margine
          f'&coverageId=M2056__L6952&format=image/tiff&subset=X({X0},{X1})&subset=Y({Y0},{Y1})')
     print('dtm', curl(u, os.path.join(DS, 'dtm.tif')), os.path.getsize(os.path.join(DS, 'dtm.tif')))
 
-if 'ctr' in want:   # edifici CTR, a strisce per non superare i limiti del server
+if 'ctr' in want:   # edifici CTR, a strisce per non superare i limiti del server, fino al bordo del mondo
+    c0, d0, c1, d1 = geo.world_bbox()
     feats, seen = [], set(); n = 4
     for k in range(n):
-        a, b = lo0 + (lo1 - lo0) * k / n, lo0 + (lo1 - lo0) * (k + 1) / n
+        a, b = c0 + (c1 - c0) * k / n, c0 + (c1 - c0) * (k + 1) / n
         out = os.path.join(DS, f'_ctr{k}.json')
         u = ('https://geoservizi.regione.liguria.it/geoserver/M2237/wfs?service=WFS&version=2.0.0&request=GetFeature&typeNames=M2237:L8178'
-             f'&outputFormat=application/json&srsName=EPSG:4326&bbox={la0},{a},{la1},{b},urn:ogc:def:crs:EPSG::4326')
+             f'&outputFormat=application/json&srsName=EPSG:4326&bbox={d0},{a},{d1},{b},urn:ogc:def:crs:EPSG::4326')
         if curl(u, out):
             for f in json.load(open(out))['features']:
                 key = f.get('id') or json.dumps(f['geometry'])[:200]

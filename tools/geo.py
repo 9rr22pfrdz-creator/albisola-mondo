@@ -37,6 +37,11 @@ def world_grid():
     x1 = math.ceil(max(xs) / TILE) * TILE; z1 = math.ceil(max(zs) / TILE) * TILE
     return x0, z0, int(round((x1 - x0) / TILE)), int(round((z1 - z0) / TILE))
 
+def world_bbox():
+    """Rettangolo del mondo intero (i riquadri arrotondano BBOX per eccesso), per scaricare edifici e DB Topografico fino al bordo."""
+    x0, z0, ntx, ntz = world_grid(); c = [LL(x, z) for x in (x0, x0 + ntx * TILE) for z in (z0, z0 + ntz * TILE)]
+    return min(q[0] for q in c), min(q[1] for q in c), max(q[0] for q in c), max(q[1] for q in c)
+
 def load_dtm(path, x0, z0, nx, nz, step):
     """Campiona il DTM (EPSG:3003, 5 m, interi) su griglia locale. Restituisce (altezze, maschera mare)."""
     t = tifffile.TiffFile(path); pg = t.pages[0]

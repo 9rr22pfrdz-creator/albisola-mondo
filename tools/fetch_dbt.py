@@ -44,7 +44,7 @@ LAYERS = dict(strade='M1237:L3152', aree_str='M1237:L3150', ponti='M1237:L3173',
 URL = 'https://geoservizi.regione.liguria.it/geoserver/wfs'
 OUT = os.path.join(os.path.dirname(__file__), '..', 'data-src', 'dbt')
 os.makedirs(OUT, exist_ok=True)
-x0, y0, x1, y1 = geo.BBOX
+x0, y0, x1, y1 = geo.world_bbox()
 PAGE = 5000
 
 def get(layer, start):
