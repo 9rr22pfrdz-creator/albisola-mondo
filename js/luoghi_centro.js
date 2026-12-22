@@ -444,11 +444,11 @@ function loggette(b, S) {
   for (const q of [1, 2]) {
     const F = lato(S, b, q), L = F.L, nb = Math.max(1, Math.round(L / 3.3)), w = L / nb, y = (k) => g + k * f; F.box(0, L, 0, .25, b.y0 + .05, b.y0 + .4, M, { s: 1 });
     for (const s of [w / 2 + .1, L - w / 2 - .1]) {
-      const a = s - 1.5, c = s + 1.5; F.box(a, c, 0, .85, b.y0 + .3, y(k1) - .1, M, { s: 1 }); F.box(a - .15, c + .15, 0, 1.05, y(k1) - .25, y(k1), M, { s: 1 }); F.balau(a, c, .9, y(k1), .95, M, .5);
+      const a = s - 1.5, c = s + 1.5; F.box(a, c, 0, .85, b.y0 + .3, y(k1) - .1, M, { s: 1 }); F.box(a - .15, c + .15, 0, 1.05, y(k1) - .25, y(k1), M, { s: 1 }); F.balau(a, c, .9, y(k1), .95, M, .8);
       for (let k = k0; k < k1; k++) { F.box(a - .06, c + .06, 0, .95, y(k) - .1, y(k) + .1, M2, { s: 1 }); for (const [s0, s1] of [[a + .25, a + .62], [a + .95, c - .95], [c - .62, c - .25]]) F.pan(s0, s1, y(k) + 1, y(k) + 2.45, .87, V); F.pan(a + .2, c - .2, y(k) + .3, y(k) + .8, .87, M2); for (const [e, z] of [[a, -1], [c, 1]]) S.quad(F.P(e + z * .02, .22, y(k) + 1), F.P(e + z * .02, .65, y(k) + 1), F.P(e + z * .02, .65, y(k) + 2.45), F.P(e + z * .02, .22, y(k) + 2.45), V); }
     }
-    for (let i = 1; i < nb - 1; i++) { const s = w * (i + .5); for (let k = k0; k < k1; k++) if (i % 2 === 0) { const yy = y(k) - .04; F.box(s - 1.15, s + 1.15, 0, .9, yy - .2, yy, M, { s: 1 }); F.balau(s - 1.15, s + 1.15, .8, yy, .95, M, .5); for (const e of [-.85, .85]) F.box(s + e - .1, s + e + .1, 0, .6, yy - .6, yy - .2, M2, { s: 1 }); for (const e of [-1.1, 1.1]) F.box(s + e - .06, s + e + .06, 0, .8, yy, yy + .95, M); } else F.estr([[s - .95, y(k) + 2.72], [s + .95, y(k) + 2.72], [s, y(k) + 3]], 0, .2, M); }
-    const z0 = w + .3, z1 = L - w - .3, yy = y(k1) - .04; F.box(z0, z1, 0, .75, yy - .25, yy, M, { s: 1 }); F.balau(z0, z1, .65, yy, .9, M, .6);
+    for (let i = 1; i < nb - 1; i++) { const s = w * (i + .5); for (let k = k0; k < k1; k++) if (i % 2 === 0) { const yy = y(k) - .04; F.box(s - 1.15, s + 1.15, 0, .9, yy - .2, yy, M, { s: 1 }); F.balau(s - 1.15, s + 1.15, .8, yy, .95, M, .8); if (L < 40) for (const e of [-.85, .85]) F.box(s + e - .1, s + e + .1, 0, .6, yy - .6, yy - .2, M2, { s: 1 }); for (const e of [-1.1, 1.1]) S.quad(F.P(s + e, 0, yy), F.P(s + e, .8, yy), F.P(s + e, .8, yy + .95), F.P(s + e, 0, yy + .95), M); } else F.estr([[s - .95, y(k) + 2.72], [s + .95, y(k) + 2.72], [s, y(k) + 3]], 0, .2, M); }
+    const z0 = w + .3, z1 = L - w - .3, yy = y(k1) - .04; F.box(z0, z1, 0, .75, yy - .25, yy, M, { s: 1 }); F.balau(z0, z1, .65, yy, .9, M, .9);
   }
 }
 // oggetti senza palazzo: il riquadro che contiene il punto li disegna

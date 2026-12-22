@@ -224,7 +224,7 @@ export class PorticoBuilder {
           if (!inRing(probe[0][0], probe[0][2], pts)) continue;
           if (probe.some(p => cells.some(cl => { const s = (p[0] - cl.xa) * cl.ux + (p[2] - cl.za) * cl.uz, t = (p[0] - cl.xa) * cl.tx + (p[2] - cl.za) * cl.tz; return s > cl.s0 && s < cl.s1 && t > cl.t0 && t < cl.t1; }))) continue;
           cells.push({ xa, za, ux, uz, tx: -ox, tz: -oz, s0: a, s1: c, t0: pd, t1: D });
-          this.vault(F, U, T, a, c, pd, D, yTop - .1, Math.min(1.5, (c - a) / 2), vol, k === nb - 1, S.w * .5, fas, con);
+          this.vault(F, U, T, a, c, pd, D, yTop - .1, Math.min(1.5, (c - a) / 2), vol, k === nb - 1, S.w * .5, fas, po ? con : vol);
           if (k % 2 === 0 && D - pd > 2.2) this.lamp(F, U, T, (a + c) / 2, (pd + D) / 2, yTop - .1);
         }
       } else {
