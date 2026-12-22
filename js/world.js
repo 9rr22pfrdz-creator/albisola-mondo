@@ -9,7 +9,7 @@ import { PorticoBuilder } from './portici.js?v=gt55';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt55';
 import { garageRoom } from './workshop.js?v=gt55';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt55';
-import { senzaDi, buildLuoghi } from './luoghi.js?v=gt55';
+import { senzaDi, corpiDi, lontani, buildLuoghi } from './luoghi.js?v=gt55';
 import { buildCaselli } from './caselli.js?v=gt55';
 
 const V = 'gt55';
@@ -356,7 +356,7 @@ export class World {
     this.farMesh = new THREE.Mesh(g, m); this.farMesh.receiveShadow = false; this.scene.add(this.farMesh);
     // edifici lontani: volumi semplici
     const P = [], C = [], T = [], Y = [];
-    for (const [ring, y0, y1, wc, rc, ti, tj] of F.b) {
+    for (const [ring, y0, y1, wc, rc, ti, tj] of lontani(F.b)) {
       const n = ring.length / 2; const tile = ti + tj * this.ntx;
       const wcol = cl(wc).map(v => v * 0.9), rcol = cl(rc);
       for (let i = 0; i < n; i++) {
@@ -842,7 +842,7 @@ export class World {
     let bi = -1;
     for (const b of d.b) {
       bi++; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
-      const r = b.r, n = r.length / 2, senza = senzaDi(b.id); if (n < 3) continue;
+      const r = b.r, n = r.length / 2, senza = senzaDi(b); if (n < 3) continue;
       let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
       const sgn = area > 0 ? 1 : -1;
       const cw = cl(b.c), cg = cl(b.g), cs = cl(b.s); const flat = b.rk === 0;
@@ -880,7 +880,7 @@ export class World {
         const fh = b.fh; const nb = Math.max(1, Math.round(L / 3.3));
         const ufam = b.u !== 8 && L < 2.2 || pcl === 0 ? UFAM : b.u;
         const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : b.y0 - 0.4;
-        const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : ytop;   // muro di fondo di un portico: si ferma al soffitto
+        const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : senza > 0 ? Math.min(ytop, ge + senza) : ytop;   // muro di fondo di un portico: si ferma al soffitto
         const vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;
         // ordine dei vertici: faccia rivolta verso l'esterno
         const swap = !(ox * -dz + oz * dx > 0);
@@ -927,6 +927,18 @@ export class World {
             if (f0 < da) strip(f0, da, ybot, vb);
             strip(Math.max(f0, da), Math.min(f1, db), gd.yTop, (gd.yTop - ge) / fh);
             if (f1 > db) strip(db, f1, ybot, vb);
+          }
+        }
+      }
+      const CO = corpiDi(b); if (CO) for (const w of CO) {   // luoghi simbolo: pareti con finestre su un'altra pianta (js/luoghi.js)
+        const wr = w.r, m = wr.length, C4 = [w.c, w.g ?? w.c, w.s ?? 0x5b6468].map(cl); let A2 = 0;
+        for (let q = 0; q < m; q++) { const a = wr[q], c = wr[(q + 1) % m]; A2 += a[0] * c[1] - c[0] * a[1]; }
+        for (const q of w.lati || wr.keys()) {
+          let A = wr[q], B = wr[(q + 1) % m]; const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz); if (L < 0.05) continue;
+          const k = A2 > 0 ? 1 : -1, ox = k * dz / L, oz = -k * dx / L, nb = Math.max(1, Math.round(L / (w.nb || 3.3))), vt = (w.y1 - w.y0) / w.fh; if (k < 0) [A, B] = [B, A];
+          for (const [p, y, u, v] of [[A, w.y0, 0, 0], [B, w.y1, nb, vt], [B, w.y0, nb, 0], [A, w.y0, 0, 0], [A, w.y1, 0, vt], [B, w.y1, nb, vt]]) {
+            P.push(p[0], y, p[1]); N.push(ox, 0, oz); FU.push(u, v + (w.v0 || 0)); FI.push(w.u, 0, vt + (w.v0 || 0), (w.seed ?? seed) + q * 13);
+            CW.push(...C4[0]); CG.push(...C4[1]); CS.push(...C4[2]); CN.push(...C4[0]);
           }
         }
       }
