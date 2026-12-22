@@ -860,7 +860,7 @@ $('#svX').addEventListener('click', (e) => { e.preventDefault(); if (MENU.open) 
 function svKey(e) { e.preventDefault(); if (e.repeat || SV.st !== 'menu') return; OFF.key(e.code); }
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
-  if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
+  if (ST.mode !== 'car' || car.S.volo) { ST.horn = false; audio.horn(false); return; }   // i velivoli non hanno il clacson (gt59)
   if (v.bici) { if (on && !ST.horn) audio.bell(); ST.horn = on; return; }   // bicicletta: campanello
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
@@ -1471,7 +1471,7 @@ function readInput(dt) {
 // ---------------- azioni
 function cycleCam() {
   if (ST.mode === 'foot') { ST.fcam = (ST.fcam + 1) % 4; HERO.visible = ST.fcam !== 3; ST.fpitch = ST.fcam === 3 ? 0 : 0.22; flash(['Camera vicina', 'Camera lontana', 'Camera dall\'alto', 'Camera in prima persona'][ST.fcam]); return; }
-  ST.cam = (ST.cam + 1) % 4; ST.camYaw = 0; flash(['Camera inseguimento', 'Camera alta', VEHICLES[NOW.veh].two ? 'Camera in sella' : 'Camera cofano', 'Camera cinematica'][ST.cam]);
+  ST.cam = (ST.cam + 1) % 4; ST.camYaw = 0; flash(['Camera inseguimento', 'Camera alta', VEHICLES[NOW.veh].two ? 'Camera in sella' : car.S.volo ? 'Camera in cabina' : 'Camera cofano', 'Camera cinematica'][ST.cam]);
 }
 // quota della strada in quel punto (dalla rete stradale): sotto un ponte o un viadotto della ferrovia, o in galleria, si torna sulla
 // strada e non su quello che le sta sopra. Fra più strade una sopra l'altra la più vicina alla quota di prima
