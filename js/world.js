@@ -8,6 +8,7 @@ import { PorticoBuilder } from './portici.js?v=gt55';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt55';
 import { garageRoom } from './workshop.js?v=gt55';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt55';
+import { buildCaselli } from './caselli.js?v=gt55';
 
 const V = 'gt55';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
@@ -312,6 +313,7 @@ export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
     this.TILE = meta.tile; this.GS = meta.gs; this.CPT = Math.round(meta.tile / meta.gs);
+    this.tolls = [];   // caselli nei riquadri presenti (js/caselli.js)
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
     this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
@@ -1398,34 +1400,7 @@ export class World {
         if (n <= 8) { const px = xa + (cx - xa) * 0.04, pz = za + (cz - za) * 0.04; post(px, pz, 0.06, this.groundAt(px, pz), y, und); }
       }
     }
-    // caselli autostradali: pensilina sopra tutte le corsie con il nome, cabine sulle isole (si sfasciano come i muretti)
-    for (const [cx, cz, a, wd, y0, name, nl] of (d.tl || [])) {
-      const fx = Math.sin(a), fz = Math.cos(a), rx = Math.cos(a), rz = -Math.sin(a);
-      const at = (o, f) => [cx + rx * o + fx * f, cz + rz * o + fz * f];
-      const W2 = wd / 2 + 2.2, top = y0 + 6.4, bot = y0 + 5.6;
-      { const [ax, az] = at(-W2, 0), [bx, bz] = at(W2, 0); prism(ax, az, bx, bz, 7, bot, top, bot, top, [0.92, 0.92, 0.9], [0.8, 0.8, 0.78], true, true); }
-      for (const o of [-wd / 2 - 1.1, wd / 2 + 1.1]) { const [x, z] = at(o, 0); post(x, z, 0.35, this.groundAt(x, z) - 0.3, bot, [0.85, 0.85, 0.83]); t.coll.push({ c: [x, z, 0.5] }); }
-      const WHITE = [0.95, 0.95, 0.93], BLUE = [0.15, 0.32, 0.62], YEL = [0.95, 0.78, 0.12];
-      for (let l = 1; l < nl; l++) {
-        const o = -wd / 2 + wd * l / nl, v0 = P.length / 3;
-        const [ax, az] = at(o, -6), [bx, bz] = at(o, 6), g0 = this.groundAt(ax, az), g1 = this.groundAt(bx, bz);
-        prism(ax, az, bx, bz, 0.65, g0 - 0.2, g0 + 0.25, g1 - 0.2, g1 + 0.25, YEL, [0.85, 0.85, 0.82], true, true);   // isola
-        const [cax, caz] = at(o, -1.4), [cbx, cbz] = at(o, 1.4), gc = this.groundAt(cax, caz);
-        prism(cax, caz, cbx, cbz, 0.55, gc + 0.25, gc + 2.7, gc + 0.25, gc + 2.7, WHITE, BLUE, true, true);   // cabina
-        prism(cax, caz, cbx, cbz, 0.56, gc + 1.2, gc + 2.0, gc + 1.2, gc + 2.0, [0.35, 0.5, 0.6], [0.35, 0.5, 0.6], false, false);   // vetri
-        const [px, pz] = at(o, 4); post(px, pz, 0.22, this.groundAt(px, pz) + 0.25, bot, [0.85, 0.85, 0.83]);
-        const wb = { k: 0, v0, v1: P.length / 3, h: 2.7, g: null, dead: false, col: WHITE, col2: BLUE };
-        pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(g0, g1), w: wb });
-      }
-      // nome del casello sui due lati della pensilina
-      const tex = this._signTex(name, 0x1f6b3a, 0xffffff), sw = Math.min(wd * 0.8, 1.6 * tex.asp * 0.8), sh = sw / tex.asp;
-      for (const s of [1, -1]) {
-        const f = s * 7.02, [x0, z0] = at(-s * sw / 2, f), [x1, z1] = at(s * sw / 2, f), y1 = (bot + top) / 2 - sh / 2, y2 = y1 + sh;
-        const pts = [x0, y1, z0, x1, y1, z1, x1, y2, z1, x0, y1, z0, x1, y2, z1, x0, y2, z0];
-        const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals();
-        group.add(new THREE.Mesh(gq, tex.mat)); (t.own = t.own || []).push(gq);
-      }
-    }
+    buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
     this.buildFuel(t, d, quad, prism, post, group);
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {

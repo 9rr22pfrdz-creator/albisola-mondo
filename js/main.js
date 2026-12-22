@@ -42,6 +42,7 @@ import { Activities } from './activities.js?v=gt55';
 import { Stunts } from './stunts.js?v=gt55';
 import { Ceramics } from './ceramics.js?v=gt55';
 import { keepPrograms } from './progs.js?v=gt55';
+import { updateCaselli } from './caselli.js?v=gt55';
 
 const V = 'gt55';
 const Q = new URLSearchParams(location.search);
@@ -2864,7 +2865,7 @@ function frame(now) {
     NFX.update(dt, NAV, ST.mode !== 'car', camera.position);
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
-    smashCD -= dt; crashCD -= dt; updateSea(dt); updateLeft(dt); world.updateDebris(dt); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
+    smashCD -= dt; crashCD -= dt; updateSea(dt); updateLeft(dt); world.updateDebris(dt); updateCaselli(world, dt, ST.mode === 'car' ? car.x : hero.x, ST.mode === 'car' ? car.z : hero.z, ST.mode === 'car' ? car.speed : 0, traffic.cars); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
     car.events.length = 0; if (ST.started) updateExplosives(dt); updateDamage(dt); BOARD.tick(dt); updatePickups(dt); updateLife(rdt);
     RACKS.update(dt, camPos); bumpBikes();   // bici in sosta (js/bicycles.js)
     updateActs(dt); updateHomes(dt);

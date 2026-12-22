@@ -39,6 +39,11 @@ export class Net {
     arcs = arcs.filter((A) => A.ok); arcs.forEach((A, i) => { A.id = i; if (A.rev && !A.rev.ok) A.rev = null; });
     for (const n of N) { n.out = n.out.filter((A) => A.ok); n.inn = n.inn.filter((A) => A.ok); const es = new Set(); for (const A of n.out) es.add(A.e); for (const A of n.inn) es.add(A.e); n.junc = es.size >= 3; n.rb = n.out.some((A) => A.f & RB) || n.inn.some((A) => A.f & RB); }
     this.arcs = arcs;
+    // caselli: vicino alla barriera ogni tratto porta nella sua corsia, fra due isole (scarto laterale c nel riferimento del casello)
+    for (const [cx, cz, a, L, full, fade] of j.tolls || []) {
+      const T = { cx, cz, fx: Math.sin(a), fz: Math.cos(a), rx: Math.cos(a), rz: -Math.sin(a), full, fade }, by = new Map(L.map(([e, fw, c]) => [e * 2 + fw, c]));
+      for (const A of arcs) { const c = by.get(A.e * 2 + (A.fw ? 1 : 0)); if (c !== undefined) A.toll = { T, c }; }
+    }
     // arretramento agli incroci: la linea d'arresto sta prima della strada che si incrocia
     const cut = (A, n) => {
       if (!n.junc) return Math.min(0.4 * A.L, 1.5);
@@ -163,7 +168,7 @@ export class Net {
       cl.push([s, t, d]);
     }
     cl.sort((p, q) => p[0] - q[0]);
-    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, f, name: ni, lane, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, c0: 0, c1: 0, pri: 0, yt: 0, cap: null, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
+    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, c0: 0, c1: 0, pri: 0, yt: 0, cap: null, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
   }
 
   // punto della corsia a distanza s lungo l'arco, spostato di off metri a destra
@@ -173,7 +178,14 @@ export class Net {
     const f = (s - S[lo]) / (S[hi] - S[lo] || 1), g = 1 - f;
     const tx = A.TX[lo] * g + A.TX[hi] * f, tz = A.TZ[lo] * g + A.TZ[hi] * f, tl = Math.hypot(tx, tz) || 1;
     o.x = A.X[lo] * g + A.X[hi] * f + (A.NX[lo] * g + A.NX[hi] * f) * off; o.z = A.Z[lo] * g + A.Z[hi] * f + (A.NZ[lo] * g + A.NZ[hi] * f) * off;
-    o.y = A.Y[lo] * g + A.Y[hi] * f; o.tx = tx / tl; o.tz = tz / tl; return o;
+    o.y = A.Y[lo] * g + A.Y[hi] * f; o.tx = tx / tl; o.tz = tz / tl; if (A.toll) this.funnel(A, off, o); return o;
+  }
+  // al casello: la traiettoria si sposta con dolcezza nella corsia libera fra le isole (piena fra le isole, poi sfuma)
+  funnel(A, off, o) {
+    const { T, c } = A.toll, dx = o.x - T.cx, dz = o.z - T.cz, f = dx * T.fx + dz * T.fz, u = clamp((T.full + T.fade - Math.abs(f)) / T.fade, 0, 1); if (u <= 0) return;
+    const w = u * u * (3 - 2 * u), dw = u < 1 ? -6 * u * (1 - u) / T.fade * Math.sign(f) : 0, tf = o.tx * T.fx + o.tz * T.fz, tr = o.tx * T.rx + o.tz * T.rz, d = tf >= 0 ? 1 : -1;
+    const q = c - d * clamp(off - A.lane, -0.6, 0.6) - (dx * T.rx + dz * T.rz), k = q * w; o.x += T.rx * k; o.z += T.rz * k;
+    const r = tr * (1 - w) + q * dw * tf, l = Math.hypot(tf, r) || 1; o.tx = (T.fx * tf + T.rx * r) / l; o.tz = (T.fz * tf + T.rz * r) / l;
   }
 
   // velocità massima in curva lungo l'arco (ogni 4 m), con la frenata anticipata già dentro
@@ -187,6 +199,7 @@ export class Net {
         const ux = mx - ax, uz = mz - az, wx = o.x - mx, wz = o.z - mz, lu = Math.hypot(ux, uz), lw = Math.hypot(wx, wz);
         let v = 99;
         if (lu > 1 && lw > 1) { const th = Math.acos(clamp((ux * wx + uz * wz) / (lu * lw), -1, 1)), k = th / ((lu + lw) / 2); if (k > 0.004) v = Math.max(3, Math.sqrt(2.6 / k)); }
+        if (A.toll) { this.pos(A, s1, 0, o); const T = A.toll.T, f = Math.abs((o.x - T.cx) * T.fx + (o.z - T.cz) * T.fz); v = Math.min(v, Math.sqrt(20 + 3.2 * Math.max(0, f - 9))); }   // al casello si passa piano
         c[i] = v;
       }
       for (let i = n - 2; i >= 0; i--) c[i] = Math.min(c[i], Math.sqrt(c[i + 1] * c[i + 1] + 2 * 1.8 * 4));
@@ -197,7 +210,7 @@ export class Net {
 
   // svolta: raccordo fra la fine della corsia di A e l'inizio di quella di B
   turn(A, B) {
-    const key = A.id * 8192 + B.id; let T = this.turns.get(key); if (T) return T;
+    const key = A.id * 65536 + B.id; let T = this.turns.get(key); if (T) return T;
     const o = this._o; this.pos(A, A.L - A.c1, A.lane, o); const x0 = o.x, z0 = o.z, y0 = o.y, ax = o.tx, az = o.tz;
     this.pos(B, B.c0, B.lane, o); const x1 = o.x, z1 = o.z, y1 = o.y, bx = o.tx, bz = o.tz;
     const d = Math.hypot(x1 - x0, z1 - z0), k = d * 0.38, c1x = x0 + ax * k, c1z = z0 + az * k, c2x = x1 - bx * k, c2z = z1 - bz * k;
@@ -208,8 +221,10 @@ export class Net {
     T = { id: this.nT++, A, B, n: this.nodes[A.b], X, Z, S, TX, TZ, len, y0, y1, v: th < 0.2 ? 99 : clamp(Math.sqrt(2.4 * len / th), 2.4, 15), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0 };
     this.turns.set(key, T); return T;
   }
+  // vicino alla barriera di un casello lo scarto dalla propria corsia si assorbe (0 = lontano, 1 = fra le isole)
+  tollW(A, x, z) { const T = A.toll && A.toll.T; if (!T) return 0; return clamp((T.full + 14 - Math.abs((x - T.cx) * T.fx + (z - T.cz) * T.fz)) / 14, 0, 1); }
   tpos(T, u, off, o) {
-    const S = T.S; u = clamp(u, 0, T.len); let i = 0; while (i < 7 && S[i + 1] < u) i++;
+    const S = T.S; u = clamp(u, 0, T.len); if (T.A.toll && (off > 0.6 || off < -0.6)) off += (clamp(off, -0.6, 0.6) - off) * this.tollW(T.A, T.X[4], T.Z[4]); let i = 0; while (i < 7 && S[i + 1] < u) i++;
     const f = (u - S[i]) / (S[i + 1] - S[i]); let tx = T.TX[i] + (T.TX[i + 1] - T.TX[i]) * f, tz = T.TZ[i] + (T.TZ[i + 1] - T.TZ[i]) * f; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
     o.x = T.X[i] + (T.X[i + 1] - T.X[i]) * f - tz * off; o.z = T.Z[i] + (T.Z[i + 1] - T.Z[i]) * f + tx * off; o.y = T.y0 + (T.y1 - T.y0) * (u / T.len); o.tx = tx; o.tz = tz; return o;
   }
@@ -769,13 +784,15 @@ export class Traffic {
     }
     const gap = this._gap, vl = this._vl, who = this._who; c.who = who;
     // ostacolo fermo (un veicolo lasciato lì, il giocatore fermo, un'auto appena urtata): aspetto, suono, poi lo aggiro se c'è spazio
-    const hwA = A0.hw, rightMax = Math.max(0, hwA - c.W / 2 + 0.45 - A0.lane), leftMax = Math.min(0, -(hwA - c.W / 2 - 0.1) - A0.lane);
+    const hwA = A0.hw, toll = A0.toll !== null && net.tollW(A0, c.x, c.z) > 0;   // in arrivo a un casello: in fila nella propria corsia, senza sorpassi
+    const rightMax = Math.min(toll ? 0.5 : 99, Math.max(0, hwA - c.W / 2 + 0.45 - A0.lane)), leftMax = Math.max(toll ? -0.5 : -99, Math.min(0, -(hwA - c.W / 2 - 0.1) - A0.lane));
+    if (toll && c.ovB) { c.ovB = null; c.ovLat = 0; }
     const pass = who !== null && who.bici && !c.bici && gap < 9 && c.v < who.v + 1;   // dietro a una bicicletta: la si sorpassa appena c'è posto
     const still = (who !== null && gap < 8 && who.v < 0.6 && (!who.npc || who.stun > 0 || who.park)) || pass;
     if (still && (c.v < 0.8 || pass)) c.block += dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
     c.ovT -= dt;
     if (still && !who.npc && !who.corpse && c.block > 3 && c.honk <= 0) { this.honk(c); c.honk = 6 + Math.random() * 6; }
-    if (still && c.block > (who.walker ? 3.5 : 1.6) && !c.ovB && c.ovT <= 0) {
+    if (still && c.block > (who.walker ? 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
       c.ovT = 1;
       // il passaggio più vicino alla mia linea che sia libero lungo il percorso vero (curve comprese); dal lato dove l'ostacolo sporge meno
       const first = (who.z - c.z) * c.hx - (who.x - c.x) * c.hz > 0 ? -1 : 1;
@@ -849,7 +866,8 @@ export class Traffic {
     c.yaw += dy * Math.min(1, dt * Math.min(7, 1.2 + c.v * 1.5));
     const w = this.world, A = c.turn ? c.turn.B : R[0], y0 = c.y;
     const loaded = w.tiles.get(Math.floor((c.x - w.x0) / w.TILE) + '_' + Math.floor((c.z - w.z0) / w.TILE));
-    const ty = loaded ? w.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 1.2) : A.noY ? c.y : o.y;
+    let ty = loaded ? w.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 1.2) : A.noY ? c.y : o.y;
+    if (!A.noY && ty < o.y - 2.5) ty = o.y;   // fessura fra impalcato e imbocco di una galleria: non si cade al terreno sotto il viadotto
     c.y += (ty - c.y) * Math.min(1, dt * 12);
     const moved = Math.hypot(c.x - px, c.z - pz); if (moved > 0.02) c.pitch += (Math.atan2(c.y - y0, moved) - c.pitch) * Math.min(1, dt * 5);
   }

@@ -190,6 +190,7 @@ for w, (nds, tg) in WAYS.items():
     hw = tg.get('highway'); c = wcoords(w)
     if len(c) < 2: continue
     tunnel = tg.get('tunnel') in ('yes', 'culvert') or tg.get('covered') == 'yes' and False
+    if tunnel and hw in DRIVE_W and any(n_ in N and (N[n_][2] or {}).get('barrier') == 'toll_booth' for n_ in nds): tunnel = False   # è la pensilina di un casello, non un sottopasso
     bridge = tg.get('bridge') in ('yes', 'viaduct', 'cantilever', 'movable', 'aqueduct')
     # vicoli liguri segnati in OSM come accessi carrabili (Borgo degli Erchi ad Albisola): sono pedonali, lastricati
     if hw in ('service', 'living_street', 'track') and PED_NAME.match(tg.get('name') or ''): hw = 'pedestrian'
@@ -229,7 +230,7 @@ for w, (nds, tg) in WAYS.items():
             else: ring = False
         dirt = hw == 'track' and tg.get('surface') not in ('asphalt', 'paved', 'concrete') or tg.get('surface') in ('unpaved', 'gravel', 'dirt', 'ground', 'compacted', 'grass', 'fine_gravel')
         roads.append(dict(id=w, nodes=nds, name=tg.get('name') or tg.get('ref') or '', hw=base, rank=RANK.get(base, 3), w=wd,
-                          oneway=tg.get('oneway') in ('yes', '1', 'true') or tg.get('junction') == 'roundabout' or ring or base == 'motorway',
+                          oneway=tg.get('oneway') in ('yes', '1', 'true') or tg.get('junction') == 'roundabout' or ring or hw == 'motorway' or hw == 'motorway_link' and tg.get('oneway') != 'no',   # le rampe possono essere a doppio senso (Albisola, Savona, Celle)
                           bridge=bridge, under=under, dirt=bool(dirt), tags=tg, line=LineString(c)))
     elif hw in ('pedestrian', 'footway', 'path', 'steps', 'cycleway', 'bridleway', 'corridor', 'platform') or (hw in DRIVE_W and tg.get('area') == 'yes'):
         if tunnel or tg.get('indoor') == 'yes' or hw == 'corridor': continue
@@ -346,6 +347,11 @@ for w, (nds, tg) in WAYS.items():
     BLD.append(dict(id=f'osm{w}', src='osm', P=p, h=h, uso=tg['building'], tipo=tg['building'], cantiere=False, osmtags=tg))
     n_osm += 1
 log('edifici', len(BLD), 'di cui da OSM', n_osm)
+# caselli autostradali (tools/caselli.py): la pensilina sopra le corsie non è un palazzo
+import caselli
+_roofs = [p for w, (nds, tg) in WAYS.items() if tg.get('building') == 'roof' for p in [poly_of_way(w)] if p is not None]
+_roofs += [p for p, pr in dbt_polys(dbt_load('manufatti')) if any(k_ in (pr.get('definizione') or '').lower() for k_ in ('pensilina', 'tettoia'))]
+TOLL, TROOF = caselli.build(roads, TUNNELS, N, NP, BLD, _roofs, log)
 
 # ------------------------------------------------------------------ indizi dalle foto
 log('indizi')
@@ -733,6 +739,13 @@ for ia, A in enumerate(_AG):
             if m_.any():
                 new_ = np.maximum(mn_[k_], (dd - gap_) * A['hw2'][k_] / (A['hw2'][k_] + A['hw2'][l_]))
                 np.minimum.at(hw_, k_[m_], new_[m_])
+    # palazzi a filo strada: la carreggiata si ferma a 30 cm dal muro (mai sotto 1.5 m di semilarghezza, 2.6 sulle vie
+    # principali: quel che resta sopra lo taglia caselli.clip_buildings). I passaggi sotto i palazzi non contano.
+    if A['hw'] != 'track' and not A['under']:
+        mn_ = np.minimum(A['hw2'], 1.5 if A['rank'] <= 5 else 2.6)
+        for k in bld_tree.query(A['line'], predicate='dwithin', distance=float(A['hw2'].max()) + 0.3):
+            if caselli.crosses(A, BLD[int(k)]): continue
+            hw_ = np.minimum(hw_, np.maximum(shapely.distance(BLD[int(k)]['P'], PA_) - 0.3, mn_))
     if (hw_ < A['hw2'] - 0.05).any(): _new_hw[ia] = hw_
 for ia, hw_ in _new_hw.items():
     A = _AG[ia]; _nshr += int((hw_ < A['hw2'] - 0.05).sum())
@@ -1169,7 +1182,12 @@ for tu in TUNNELS:
     (ha, ca), (hb, cb) = portal_y(ln.coords[0]), portal_y(ln.coords[-1]); _nconn += ca + cb
     gmax = GMAX.get(tu['hw'].replace('_link', ''), 0.12)
     if abs(hb - ha) > 1.5 * gmax * L:   # pendenza impossibile (dati sbagliati a un imbocco): si limita
-        mid = (ha + hb) / 2; hspan_ = 1.5 * gmax * L / 2; ha, hb = (mid - hspan_, mid + hspan_) if hb > ha else (mid + hspan_, mid - hspan_)
+        mid = (ha + hb) / 2; hspan_ = 1.5 * gmax * L / 2
+        if ca != cb:   # un solo imbocco agganciato a una strada: quello resta dov'è, cede l'altro (di solito fuori dal mondo)
+            up_ = 2 * hspan_ if hb > ha else -2 * hspan_
+            if ca: hb = ha + up_
+            else: ha = hb - up_
+        else: ha, hb = (mid - hspan_, mid + hspan_) if hb > ha else (mid + hspan_, mid - hspan_)
     ys = ha + (hb - ha) * ss / max(L, 0.01)
     tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
 log('gallerie: imbocchi agganciati a una strada o a un ponte', _nconn, 'su', 2 * len(TUNNELS))
@@ -1608,6 +1626,7 @@ for b in BLD:
     _npass += 1
 BLD += _newb
 log('portici/passaggi sotto i palazzi: palazzi tagliati', _npass, 'alzati interi', _nlift, 'pezzi nuovi', len(_newb))
+caselli.clip_buildings(roads, BLD, log)
 
 # ------------------------------------------------------------------ portici veri
 # Dove la carta segna un portico (aree stradali DBT di classe "portico"; in OSM i percorsi covered=arcade/colonnade e i
@@ -2976,8 +2995,13 @@ for p, pr in MANUF:
     if 'pensilina' not in (pr.get('definizione') or '').lower() and 'tettoia' not in (pr.get('definizione') or '').lower(): continue
     if p.area < 4 or p.area > 1500: continue
     pp = p if p.geom_type == 'Polygon' else max(p.geoms, key=lambda q: q.area)
-    xs, zs = np.array(pp.exterior.coords).T
-    CANOPY.append((pp, float(Hat(xs, zs).max()) + 2.7))
+    if TROOF is not None and pp.intersection(TROOF).area > 0.3 * pp.area: continue   # pensilina di un casello: la disegna il casello
+    xs, zs = np.array(pp.exterior.coords).T; cy_ = float(Hat(xs, zs).max()) + 2.7
+    for k in road_tree.query(pp, predicate='dwithin', distance=10.0):   # sopra una carreggiata: almeno 4.8 m liberi
+        r = roads[int(k)]
+        if r['bridge'] or r['hw'] == 'track' or 'prof' not in r or r['line'].distance(pp) > float(r['hw2'].max()) - 0.05: continue
+        cy_ = max(cy_, max(float(np.interp(r['line'].project(Point(q_)), r['prof'][0], r['prof'][1])) for q_ in pp.exterior.coords) + 4.8)   # la via può essere in salita: vale il punto più alto
+    CANOPY.append((pp, cy_))
 log('tettoie', len(CANOPY))
 
 # ------------------------------------------------------------------ luoghi riconoscibili (catalogo da OSM, colori misurati sull'ortofoto)
@@ -3109,26 +3133,34 @@ log('palazzi riappoggiati ai piazzali spianati', _nrb)
 for cx, cz, a, L, W, *_ in FUEL:   # piazzale asfaltato attorno alla pensilina
     ASPH.append(Polygon([(cx + math.sin(a) * u * (L / 2 + 4) + math.cos(a) * v * (W / 2 + 4), cz + math.cos(a) * u * (L / 2 + 4) - math.sin(a) * v * (W / 2 + 4)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]))
 log('distributori', len(FUEL), [f[8] for f in FUEL])
-# caselli autostradali: nodi OSM barrier=toll_booth raggruppati; pensilina sopra tutte le corsie, cabine sulle isole tra le corsie
-TOLL = []   # (cx, cz, ang, larghezza, y, nome, corsie)
-tb_ = [(k_, NP[k_], tg) for k_, (lo_, la_, tg) in N.items() if tg and tg.get('barrier') == 'toll_booth' and k_ in NP]
-used_ = set()
-for k_, (x, z), tg in tb_:
-    if k_ in used_: continue
-    grp = [(k2, p2) for k2, p2, _ in tb_ if math.hypot(p2[0] - x, p2[1] - z) < 45]; used_.update(k2 for k2, _ in grp)
-    cx = sum(p2[0] for _, p2 in grp) / len(grp); cz = sum(p2[1] for _, p2 in grp) / len(grp)
-    ids = {k2 for k2, _ in grp}; rs = [r for r in roads if ids & set(r['nodes'])]
-    if not rs: continue
-    r0 = max(rs, key=lambda r: r['w']); tx, tz = tangent(r0['line'], r0['line'].project(Point(cx, cz))); px_, pz_ = tz, -tx
-    lo, hi = 1e9, -1e9
-    for r in rs:
-        q = r['line'].interpolate(r['line'].project(Point(cx, cz))); o = (q.x - cx) * px_ + (q.y - cz) * pz_
-        lo = min(lo, o - r['w'] / 2); hi = max(hi, o + r['w'] / 2)
-    # almeno 3 corsie da 3.6 m (in OSM le rampe del casello sono strette)
-    wd = max(hi - lo, 3 * 3.6); mid = (lo + hi) / 2; cx += px_ * mid; cz += pz_ * mid
-    nl = max(3, int(round(wd / 3.6))); wd = nl * 3.6
-    TOLL.append((cx, cz, math.atan2(tx, tz), wd, Hat1(cx, cz), (tg.get('name') or grp and N[grp[0][0]][2].get('name') or 'Casello').upper(), nl))
-log('caselli', len(TOLL), [t_[5] for t_ in TOLL])
+# caselli: piazzale in piano e asfaltato, libero da muretti, guardrail, alberi, arredo e righe delle vie; cuspidi bianche davanti alle isole
+_dbas = [p for p, pr in dbt_polys(dbt_load('aree_str')) if 'pedonale' not in (pr.get('def_class_funz') or '').lower() and 'ponte' not in (pr.get('def_sede') or '').lower()] if TOLL else []
+def _keep_out(g, z):
+    g = g.difference(z); return [q for q in (getattr(g, 'geoms', None) or [g]) if q.geom_type == 'LineString' and len(q.coords) >= 2 and q.length > 2.0]
+for T_ in TOLL:
+    pz_ = caselli.plaza(T_, _dbas); flatten_area(pz_, Hroad, blend=5.0, maxdz=4.0, maxres=3.0); ASPH.append(pz_)
+    T_['y'] = max(Hat1(*caselli.at(T_, o_, 0.0)) for o_, _, _ in T_['lanes'])
+    in_ = pz_.buffer(-0.3).union(T_['core']); shapely.prepare(in_)
+    W2_ = []
+    for w in WALLS:
+        ln_ = LineString(w[2])
+        if ln_.intersects(in_): W2_ += [(w[0], w[1], list(g.coords), *w[3:]) for g in _keep_out(ln_, in_)]
+        else: W2_.append(w)
+    WALLS = W2_
+    nl_ = pz_.buffer(-1.0).union(T_['core']); D2_ = []   # sul piazzale restano solo le righe di bordo
+    for d_ in DECALS:
+        ln_ = LineString(d_[4])
+        if ln_.intersects(nl_): D2_ += [(*d_[:4], list(g.coords), *d_[5:]) for g in _keep_out(ln_, nl_)]
+        else: D2_.append(d_)
+    DECALS = D2_
+    TREES = [t for t in TREES if not in_.contains(Point(t[0], t[1]))]; CARS = [c for c in CARS if not in_.contains(Point(c[0], c[1]))]
+    PROPS = [p for p in PROPS if not in_.contains(Point(p[0], p[1]))]
+    NL_ = len(T_['lanes']); iw_ = (T_['m'] - caselli.FREE) / 2
+    for k in range(NL_ + 1):
+        o_ = T_['cen'] + (k - NL_ / 2) * T_['m']
+        for s_ in (1, -1):
+            for e_ in (-1, 1): DECALS.append((0, 0.15, 0, 0, [caselli.at(T_, o_ + e_ * iw_, s_ * (T_['isl'] + 0.2)), caselli.at(T_, o_, s_ * (T_['isl'] + 8.0))]))
+caselli.check(roads, BLD, CANOPY, log)
 # sculture e statue (Albissola è piena di ceramiche d'artista), parchi giochi
 ART = []   # x, z, ang, tipo(0 scultura ceramica, 1 statua), colore
 for k_, (lo_, la_, tg) in N.items():
@@ -3340,7 +3372,7 @@ for wl in WALLS:
 for ex_ in EXITS: TILES[tile_of(ex_[0], ex_[1])].setdefault('ex', []).append(ex_)
 for sp_ in SPORTS: TILES[tile_of(sp_[1], sp_[2])]['sports'].append(sp_)
 for fu_ in FUEL: TILES[tile_of(fu_[0], fu_[1])]['fuel'].append(fu_)
-for tl_ in TOLL: TILES[tile_of(tl_[0], tl_[1])]['toll'].append(tl_)
+for tl_ in TOLL: TILES[tile_of(tl_['cx'], tl_['cz'])]['toll'].append(tl_)
 for ar_ in ART: TILES[tile_of(ar_[0], ar_[1])]['art'].append(ar_)
 for cn in CANOPY:
     TILES[tile_of(cn[0].centroid.x, cn[0].centroid.y)]['canopy'].append(cn)
@@ -3528,7 +3560,8 @@ for tj in range(NTZ):
         if TD.get('sw'): out['sw'] = [[k, w, [R1(v) for xz in pts for v in xz]] for k, w, pts in TD['sw']]
         if TD.get('ex'): out['ex'] = [[R1(x), R1(z), R1(a, 2), R1(y), nm, sub] for x, z, a, y, nm, sub in TD['ex']]
         out['sp'] = [[k, R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), c, c2, n] for k, cx, cz, a, L, W, c, c2, n, ar in sorted(TD.get('sports', []), key=lambda q: -q[9])]
-        if TD.get('toll'): out['tl'] = [[R1(t_[0]), R1(t_[1]), R1(t_[2], 4), R1(t_[3]), R1(t_[4]), t_[5], t_[6]] for t_ in TD['toll']]
+        if TD.get('toll'):   # caselli: centro, verso, larghezza, quota, nome, passo delle corsie, profondità della pensilina (0 = senza), semilunghezza delle isole, centro delle corsie, corsie [scarto, verso, 0 biglietto / 1 carte]
+            out['tl'] = [[R1(t_['cx']), R1(t_['cz']), R1(t_['a'], 4), R1(t_['W']), R1(t_['y']), t_['name'].upper(), R1(t_['m']), R1(t_['D']), R1(t_['isl']), R1(t_['cen']), [list(l_) for l_ in t_['lanes']]] for t_ in TD['toll']]
         out['fu'] = [[R1(cx), R1(cz), R1(a, 4), R1(L), R1(W), R1(y), c, c2, tx, [R1(v, 3) for q in isl for v in q], [R1(v) for v in tot] if tot else []]
                      for cx, cz, a, L, W, y, c, c2, tx, isl, tot in TD.get('fuel', [])]
         out['ar'] = [[R1(x), R1(z), R1(a, 2), t, c] for x, z, a, t, c in TD.get('art', [])]

@@ -73,10 +73,19 @@ def export_net(g, path=None):
     X0, Z0, NX, NZ, GS = g['X0'], g['Z0'], g['NX'], g['NZ'], g['GS']
     path = path or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'net.json')
     items = []
+    decks = collections.defaultdict(list)   # impalcati per via: la quota dei ponti sta lì, non nel profilo della strada
+    for b_ in g.get('BRIDGES', []):
+        if len(b_.get('pts', ())) >= 2: decks[b_['id']].append(b_)
+    def deck_prof(r):
+        if not r['bridge'] or not decks.get(r['id']): return None
+        ln, m_ = r['line'], r['line'].interpolate(0.5, normalized=True); b_ = min(decks[r['id']], key=lambda q: q['line'].distance(m_))
+        sy = sorted((ln.project(g['Point'](x, z)), y) for x, y, z in b_['pts'])
+        return np.array([q[0] for q in sy], float), np.array([q[1] for q in sy], float)
     for r in roads:
         if len(r['line'].coords) < 2 or r['line'].length < 0.5: continue
         tg = r['tags']
         prof = r.get('prof')
+        if prof is None: prof = deck_prof(r)
         items.append(dict(line=r['line'], nst=r.get('nst') or [], tags=tg, hw=r['hw'], rank=r['rank'], name=r['name'],
                           hwid=float(np.median(r['hw2'])) if 'hw2' in r else r['w'] / 2, oneway=bool(r['oneway']), urban=bool(r.get('urban')),
                           ys=(np.asarray(prof[0], float), np.asarray(prof[1], float)) if prof is not None else None,
@@ -164,11 +173,13 @@ def export_net(g, path=None):
         sl = ln.simplify(0.12); pts = []
         for x, z in sl.coords: pts += [round(x, 1), round(z, 1), round(float(np.interp(ln.project(g['Point'](x, z)), ss, ys)), 1)]
         a = near_node(P[0][0], P[0][2], ys[0]); b = near_node(P[-1][0], P[-1][2], ys[-1])
+        for n_, c_ in zip((a, b), t.get('cp', (0, 0))):
+            if c_: nodes[n_][3] |= NFLAG['exit']
         nm = t.get('name') or tg.get('name') or ''
         if nm not in nmi: nmi[nm] = len(names); names.append(nm)
         try: lanes = int(float(tg.get('lanes', 0)))
         except Exception: lanes = 0
-        ow = tg.get('oneway') in ('yes', '1', 'true') or hwb == 'motorway'
+        ow = tg.get('oneway') in ('yes', '1', 'true') or t['hw'] == 'motorway' or t['hw'] == 'motorway_link' and tg.get('oneway') != 'no'   # le rampe possono essere a doppio senso
         edges.append([a, b, nmi[nm], RANK.get(hwb, 3), round(t['w'] / 2, 1), 1 if ow else 0, _speed(tg, hwb, False), FLAG['tunnel'] | (FLAG['link'] if t['hw'].endswith('_link') else 0), lanes, pts, []])
         ntun += 1
     # vicoli ciechi: tratti che portano solo a un capo morto (non al bordo del mondo) — il traffico non ci entra
@@ -195,6 +206,9 @@ def export_net(g, path=None):
     for e in edges: e[0] = remap[e[0]]; e[1] = remap[e[1]]
     nsnap = snap_ends(nodes, edges)
     out = dict(v=1, flags=FLAG, nflags=NFLAG, names=names, nodes=nodes, edges=edges)
+    if g.get('TOLL'):   # caselli: in che corsia passa il traffico di ogni tratto vicino alla barriera
+        import caselli
+        out['tolls'] = caselli.net_tolls(g['TOLL'], nodes, edges)
     json.dump(out, open(path, 'w'), ensure_ascii=False, separators=(',', ':'))
     tot = sum(1 for e in edges)
     print('rete: nodi', len(nodes), 'tratti', tot, 'senza quota', sum(1 for it in items if it['ys'] is None), 'ciechi', sum(1 for a in alive if not a), 'semafori (incroci)', sum(1 for n_ in nodes if n_[3] & 1),
