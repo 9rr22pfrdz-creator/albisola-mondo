@@ -3620,7 +3620,7 @@ for br in BRIDGES:
                 else: cur.append((x, y, z))
         if len(cur) >= 2: runs.append(cur)
     br['pa'] = [simp3(rr_, 0.05) for rr_ in runs]
-log('parapetti dei ponti: punti tolti perché sopra una carreggiata', ncut, 'autostrada', sum(autostrada.viadotto(br, WALLS) for br in BRIDGES if br['hw'] == 'motorway'), autostrada.mezzo_ponti(BRIDGES + TUNNELS, WALLS))
+log('parapetti dei ponti: punti tolti perché sopra una carreggiata', ncut, 'autostrada', sum(autostrada.viadotto(br, WALLS) for br in BRIDGES if br['hw'] == 'motorway'), autostrada.mezzo_ponti(BRIDGES + TUNNELS, WALLS), 'spartitraffico alzati sul ciglio', autostrada.posa(WALLS, Hat1))
 for br in BRIDGES:   # passerelle dove vanno anche i passanti: pedonali, senza carreggiate sotto (la mappa dei passanti è piana)
     if br['hw'] not in ('footway', 'pedestrian', 'path', 'cycleway') or br['line'].length < 8: continue
     mid_ = substring(br['line'], 3.0, br['line'].length - 3.0)

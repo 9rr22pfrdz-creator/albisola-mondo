@@ -188,6 +188,22 @@ def sgombra(muri, n0):
         out += [(w[0], w[1], list(q.coords), *w[3:]) for q in (getattr(g, 'geoms', None) or [g]) if q.geom_type == 'LineString' and q.length > 1.5]
     return out + muri[n0:]
 
+def posa(muri, suolo, pendio=0.08):
+    """spartitraffico bassi fra due carreggiate a quote diverse: la quota media può finire sotto il ciglio di quella più alta. Dove il
+    terreno li coprirebbe salgono fin lì, con rampe dolci prima e dopo; oltre 2.5 m è la collina sopra una galleria, non un ciglio"""
+    bassi = [k for k, w in enumerate(muri) if w[0] == 11 and STILI[w[5]] in 'dnN' and not w[6] & 2]; alza = {}
+    linee = {k: _fitti(w[2], 3.0) for k in bassi for w in (muri[k],)}
+    for q in linee.values():
+        for x, z, y in q:
+            su = suolo(x, z) - y
+            if 0.05 < su < 2.5: alza[(x, z)] = su
+    if not alza: return 0
+    P = list(alza); T = STRtree([Point(p) for p in P]); n_ = 0
+    for k, q in linee.items():
+        out = [(x, z, y + max([0.0] + [alza[P[i]] - pendio * math.hypot(P[i][0] - x, P[i][1] - z) for i in T.query(Point(x, z), predicate='dwithin', distance=2.5 / pendio)])) for x, z, y in q]
+        if any(a[2] > b[2] + 0.03 for a, b in zip(out, q)): w = muri[k]; muri[k] = (*w[:2], E.simp3(out, 0.05), *w[3:]); n_ += 1
+    return n_
+
 def senza_piante(piante, raggio):
     """alberi e cespugli che spunterebbero dalle barriere e dai muri nuovi: via; dietro restano. piante = (x, z, tipo, scala)"""
     if not E.nuove: return piante
