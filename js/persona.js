@@ -130,7 +130,7 @@ export class Body {
   }
   setLook(L) {
     const f = [L.skin, L.hair, L.hairC, L.beard, L.beardC].join(); if (f !== this.faceK) { this.faceK = f; paintFace(this.cv, L); this.ftex.needsUpdate = true; }
-    const k = JSON.stringify(L); if (k === this.lookK) return; this.lookK = k; const g = buildLook(L); this.mesh.geometry.dispose(); this.mesh.geometry = g; this.helmet(this.helm);
+    this.crownP = null; const k = JSON.stringify(L); if (k === this.lookK) return; this.lookK = k; const g = buildLook(L); this.mesh.geometry.dispose(); this.mesh.geometry = g; this.helmet(this.helm);
   }
   helmet(on) { this.helm = on; const g = this.mesh.geometry, u = g.userData; if (!g.groups.length) return; g.groups[1].count = u.body - (on ? u.hairN : 0); }
   dispose() { this.mesh.geometry.dispose(); this.ftex.dispose(); for (const m of this.mats) m.dispose(); this.skel.dispose(); }
@@ -155,8 +155,9 @@ export class Body {
     const hb = qnl([0, 0, 0, 1], I, hq, 0.85); W[BI.hips] = hb; W[BI.sp3] = cq; W[BI.sp1] = qnl([0, 0, 0, 1], hb, cq, 0.35); W[BI.sp2] = qnl([0, 0, 0, 1], hb, cq, 0.7); W[BI.head] = dq; W[BI.neck] = qnl([0, 0, 0, 1], cq, dq, 0.45);
     // posizioni del busto con queste rotazioni
     const P = this.PP || (this.PP = this.LQ.map(() => [0, 0, 0])), fk = (n) => { const b = B[BI[n]]; P[BI[n]] = add(P[b.p], qrot(W[b.p], b.o)); }; P[BI.hips] = H; fk('sp1'); fk('sp2'); fk('sp3'); const C0 = add(P[BI.sp3], qrot(cq, this.chestK));
+    this.CU = [C0, cq]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else this.dk = 0;
     for (const [a, f, s, sx] of [['la', 'lf', 'R', -1], ['ra', 'rf', 'L', 1]]) {   // braccia: il pugno va dove lo tiene il burattino
-      W[BI['clav' + s]] = cq; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fq = m(uq, e(J[f])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
+      W[BI['clav' + s]] = W[BI.sp3]; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
       const r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, qrot(uq, [1, 0, 0]), -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
     }
     for (const [a, f, s, sx] of [['ll', 'lk', 'R', -1], ['rl', 'rk', 'L', 1]]) {   // gambe: la caviglia va dove la tiene il burattino
@@ -167,6 +168,32 @@ export class Body {
     for (let i = 0; i < this.n; i++) { const b = B[i]; if (/^(fing|tip|thumb)/.test(b.n)) continue; if (b.p < 0) copyq(O.Q[i], W[i]); else qmul(O.Q[i], qinv(W[b.p]), W[i]); }
     O.H[0] = H[0] / this.legL; O.H[1] = (H[1] - this.hipY) / this.legL; O.H[2] = H[2] / this.legL; return O;
   }
+  // la testa (coi capelli o il cappello) non passa mai il tetto di un veicolo. R (js/occupants.js, roofOver): at(x, z) = quota del
+  // soffitto nello spazio dell'eroe, sit 0..1. In piedi ci si china: bacino e schiena in avanti, mento al petto; da seduti ci si reclina e
+  // ci si infossa nel sedile, con la testa che resta dritta. Si cerca il meno possibile che basta; quello che manca lo mettono le anche
+  duck(R, H, W, fk, P) {
+    const t = clamp(R.sit, 0, 1), ks = ['hips', 'sp1', 'sp2', 'sp3', 'neck', 'head'], W0 = ks.map((k) => W[BI[k]].slice()), H0 = H.slice(), D0 = [0.3, 0.55, 0.8, 1.0, 1.15, 1.2], D1 = [-0.5, -0.5, -0.42, -0.28, 0, 0.06], pts = this.crown();
+    const over = (k) => {   // di quanto la testa passa il soffitto, chinandosi di k
+      for (let i = 0; i < 6; i++) W[BI[ks[i]]] = qmul([0, 0, 0, 1], W0[i], qax(1, 0, 0, k * (D0[i] * (1 - t) + D1[i] * t)));
+      H[0] = H0[0]; H[1] = H0[1]; H[2] = H0[2] + 0.1 * k * t; P[BI.hips] = H; for (let i = 1; i < 6; i++) fk(ks[i]);
+      const h = P[BI.head], q = W[BI.head]; let m = -9; for (const p of pts) { const v = add(h, qrot(q, p)), e = v[1] - R.at(v[0], v[2]); if (e > m) m = e; } return m;
+    };
+    const k0 = this.dk; let a = 0, b = 1.25, m = over(0); if (m <= 0) b = 0; else
+    if ((m = over(b)) > 0) a = b; else for (let i = 0; i < 9; i++) { const c = (a + b) / 2; if (over(c) > 0) a = c; else b = c; }
+    if (!this.first) b = clamp(b, k0 - 0.045, k0 + 0.045);   // ci si china con continuità, senza scatti: il resto lo fanno le anche
+    this.dk = b; m = over(b); if (m > 0) { H[1] -= m; for (let i = 1; i < 6; i++) fk(ks[i]); }
+  }
+  // i punti più in fuori della testa, capelli o cappello compresi, rispetto all'osso della testa (al più 45)
+  crown() {
+    if (this.crownP) return this.crownP; const g = this.mesh.geometry, p = g.attributes.position, h = headRest(), all = [], u = g.userData, ix = g.index.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, seen = new Uint8Array(p.count);
+    for (let i = 0; i < u.f + u.body; i++) { const k = ix[i]; if (seen[k]) continue; seen[k] = 1; let w = 0; for (let j = 0; j < 4; j++) if (si[k * 4 + j] === BI.head) w += sw[k * 4 + j]; const y = p.getY(k) - h[1]; if (w > 200 && y > 0.05) all.push([p.getX(k) - h[0], y, p.getZ(k) - h[2]]); }
+    const J = this.J.head, sk = PERSONA.D.skull, kx = sk.r[0] / 0.112, ky = sk.r[1] / 0.132, kz = sk.r[2] / 0.118, K = new THREE.Matrix4().makeScale(kx, ky, kz).setPosition(sk.c[0], sk.c[1] - 0.17 * ky, sk.c[2] - 0.005 * kz), v = new THREE.Vector3();
+    J.traverse((o) => { if (!o.isMesh || !o.visible || !/^(hat:|crest)/.test(o.userData.k || '')) return; const M = new THREE.Matrix4(); for (let q = o; q !== J; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } M.premultiply(K); const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(M); all.push([v.x, v.y, v.z]); } });
+    const out = new Set(); for (let r = 0; r < 5; r++) for (let q = 0; q < (r ? 11 : 1); q++) { const th = r * 0.42, ph = q / 11 * PI2, d = [Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)]; let b = null, m = -9; for (const c of all) { const e = dot(c, d); if (e > m) { m = e; b = c; } } if (b) out.add(b); }
+    return (this.crownP = [...out]);
+  }
+  // la prossima posa si prende subito, senza dissolvenza da quella di prima
+  snap() { this.first = true; this.fl = 0; this.landT = 9; this.airT = 0; this.mv = 0; this.roll = this.pit = 0; }
   clip(n) { return PERSONA.D.clips[n]; }
   // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
   fingers(P, s, k) {
@@ -187,12 +214,13 @@ export class Body {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
     } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
     else {
-      const mv = clamp(sp / 1.0, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
+      this.mv = clamp(sp / 1.0, (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
+      // (mv: partenze e arresti si sciolgono in un settimo di secondo, i piedi non saltano)
       if (this.airT > 0.25 && !full) this.landT = this.airT > 0.7 || sp < 1.5 ? 0 : 9; this.airT = 0; this.landT += dt;
       sample(clip('idle'), t, A.Q, A.H);
       if (w.talk && still > 0) { sample(clip('talk'), t, C.Q, C.H); mixp(A, A, C, still); }
       if (mv > 0) {
-        const str = 1.48 + 1.82 * jg + 1.1 * sr, st2 = sp < 1.7 ? str * (0.66 + 0.34 * sp / 1.7) : str; this.ph += back * sp * dt / st2; const f = this.ph, at = (n) => (f + clip(n).ph) * clip(n).d;
+        const jD = clip('jog').D, str = 1.48 + (jD - 1.48) * jg + (clip('sprint').D - jD) * sr, st2 = sp < 1.7 ? str * (0.66 + 0.34 * sp / 1.7) : str; this.ph += back * sp * dt / st2; const f = this.ph, at = (n) => (f + clip(n).ph) * clip(n).d;
         sample(clip('walk'), at('walk'), C.Q, C.H); if (jg > 0) { sample(clip('jog'), at('jog'), S.Q, S.H); mixp(C, C, S, jg); } if (sr > 0) { sample(clip('sprint'), at('sprint'), S.Q, S.H); mixp(C, C, S, sr); }
         mixp(A, A, C, sst(0, 1, mv)); if (sp > 0.5) w.ph = Math.abs(f) * PI2;
       }
@@ -203,22 +231,22 @@ export class Body {
       if (w.stoop) { const i = BI.sp2; qmul(A.Q[i], qax(1, 0, 0, w.stoop), A.Q[i].slice()); }
       // guardia e colpi
       const gk = w.atk ? 1 : clamp(w.guard || 0, 0, 1);
-      if (gk > 0 && !arm) { const c = clip('guard'); sample(c, c.d, C.Q, C.H); mixp(A, A, C, gk * (still > 0.3 ? 1 : 0.9), still > 0.3 ? null : this.mU); }
-      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75; sample(c, tt, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 8), still > 0.3 ? null : this.mU); }
+      if (gk > 0 && !arm) { const c = clip('guard'); sample(c, c.d, C.Q, C.H); if (still > 0.3) mixp(A, A, C, gk); else this.upper(A, C, gk * 0.9); }
+      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75; sample(c, tt, C.Q, C.H); if (still > 0.3) mixp(A, A, C, Math.min(1, u * 8)); else this.upper(A, C, Math.min(1, u * 8)); }
       else if (w.atk && w.atk.n === 2) { kU = kD = 1; key = 'k'; }
-      else if (w.atk && w.atk.n === 3) { const c = clip('swing'), u = w.atk.u, tt = u < 0.5 ? 0.18 + u / 0.5 * 0.42 : 0.6 + (u - 0.5) / 0.5 * 0.55; sample(c, tt, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 7) * (1 - sst(0.85, 1, u)), still > 0.3 ? null : this.mU); }
+      else if (w.atk && w.atk.n === 3) { const c = clip('swing'), u = w.atk.u, tt = u < 0.5 ? 0.18 + u / 0.5 * 0.42 : 0.6 + (u - 0.5) / 0.5 * 0.55; sample(c, tt, C.Q, C.H); const q = Math.min(1, u * 7) * (1 - sst(0.85, 1, u)); if (still > 0.3) mixp(A, A, C, q); else this.upper(A, C, q); }
       if (arm && !(w.atk && w.atk.n === 3)) {
         const a = clamp(arm.aim || 0, 0, 1);
         if (arm.k === 'pistol') {   // due mani, tesa verso il bersaglio; alzo dalla mira
-          const p = clamp((arm.p || 0) / 0.75, -1, 1); if (a > 0) { sample(clip('pistolN'), 0.08, C.Q, C.H); if (Math.abs(p) > 0.01) { sample(clip(p > 0 ? 'pistolU' : 'pistolD'), 0.08, S.Q, S.H); mixp(C, C, S, Math.abs(p)); } if (arm.kick > 0) { sample(clip('shoot'), 0.04 + 0.1 * (1 - arm.kick), S.Q, S.H); mixp(C, C, S, arm.kick * 0.7); } mixp(A, A, C, sst(0, 1, a), this.mU); }
+          const p = clamp((arm.p || 0) / 0.75, -1, 1); if (a > 0) { sample(clip('pistolN'), 0.08, C.Q, C.H); if (Math.abs(p) > 0.01) { sample(clip(p > 0 ? 'pistolU' : 'pistolD'), 0.08, S.Q, S.H); mixp(C, C, S, Math.abs(p)); } if (arm.kick > 0) { sample(clip('shoot'), 0.04 + 0.1 * (1 - arm.kick), S.Q, S.H); mixp(C, C, S, arm.kick * 0.7); } this.upper(A, C, sst(0, 1, a)); }
         } else if (arm.k === 'bat') kU = a;
-        else if ((arm.k === 'grenade' || arm.k === 'molotov') && arm.th > 0) { const c = clip('throw'), u = arm.th; sample(c, u < 0.5 ? 0.12 + u / 0.5 * 0.4 : 0.52 + (u - 0.5) / 0.5 * 0.5, C.Q, C.H); mixp(A, A, C, Math.min(1, u * 9) * (1 - sst(0.88, 1, u)), this.mU); }
+        else if ((arm.k === 'grenade' || arm.k === 'molotov') && arm.th > 0) { const c = clip('throw'), u = arm.th; sample(c, u < 0.5 ? 0.12 + u / 0.5 * 0.4 : 0.52 + (u - 0.5) / 0.5 * 0.5, C.Q, C.H); this.upper(A, C, Math.min(1, u * 9) * (1 - sst(0.88, 1, u))); }
         else if (arm.k === 'grenade' || arm.k === 'molotov') kU = a; else kU = 1;   // armi lunghe: il burattino le tiene a due mani
       }
       if (w.push) kU = 1;
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
-    this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : 0.12); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : 0.12);
+    const fk = 0.12 + 0.5 * sst(2, 4, w.ground ? sp : 0); this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk);   // correndo i pugni sono socchiusi
     // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
     const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
     if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
@@ -232,9 +260,17 @@ export class Body {
   }
   // solo il busto dal burattino, con le gambe della mossa: l'orientamento del petto è quello del burattino nel mondo, non rispetto alle anche
   torso(A, B, M) {
-    const D = PERSONA.D, i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3, h = A.Q[0], c = this.PQ[i3], k = this.kU, g = (a, b) => qmul([0, 0, 0, 1], a, b), w1 = g(h, A.Q[i1]), w2 = g(w1, A.Q[i2]), w3 = g(w2, A.Q[i3]), n3 = qnl([0, 0, 0, 1], w3, c, k), n1 = qnl([0, 0, 0, 1], h, n3, 0.33), n2 = qnl([0, 0, 0, 1], h, n3, 0.67);
-    const l1 = qnl([0, 0, 0, 1], w1, n1, k), l2 = qnl([0, 0, 0, 1], w2, n2, k); qmul(A.Q[i1], qinv(h), l1); qmul(A.Q[i2], qinv(l1), l2); qmul(A.Q[i3], qinv(l2), n3);
+    this.chestTo(A, this.PQ[BI.sp3], this.kU); const i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3;
     for (let i = 0; i < this.n; i++) if (i !== i1 && i !== i2 && i !== i3 && M[i] > 0) qnl(A.Q[i], A.Q[i], B.Q[i], M[i]);
+  }
+  // il petto verso l'orientamento c (nello spazio dell'eroe), quanto k: la correzione si divide tra le tre vertebre
+  chestTo(A, c, k) {
+    const i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3, h = A.Q[0], g = (a, b) => qmul([0, 0, 0, 1], a, b), w1 = g(h, A.Q[i1]), w2 = g(w1, A.Q[i2]), w3 = g(w2, A.Q[i3]), n3 = qnl([0, 0, 0, 1], w3, c, k), n1 = qnl([0, 0, 0, 1], h, n3, 0.33), n2 = qnl([0, 0, 0, 1], h, n3, 0.67);
+    const l1 = qnl([0, 0, 0, 1], w1, n1, k), l2 = qnl([0, 0, 0, 1], w2, n2, k); qmul(A.Q[i1], qinv(h), l1); qmul(A.Q[i2], qinv(l1), l2); qmul(A.Q[i3], qinv(l2), n3);
+  }
+  // busto e braccia della mossa C sopra le gambe di A: correndo il bacino è inclinato e gira, il petto resta com'è nella mossa C
+  upper(A, C, k) {
+    const g = (a, b) => qmul([0, 0, 0, 1], a, b), c = g(g(g(C.Q[0], C.Q[BI.sp1]), C.Q[BI.sp2]), C.Q[BI.sp3]); mixp(A, A, C, k, this.mU); this.chestTo(A, c, k);
   }
   solve(w, dt, A, ctx, death) {
     const D = PERSONA.D, B = D.bones, WQ = this.WQ, WP = this.WP, legs = 1 - this.kD, on = w.ground && !w.ride && !w.swim && death < 0 && !w.clip;

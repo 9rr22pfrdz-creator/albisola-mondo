@@ -7,7 +7,7 @@
 // Gli autisti delle auto si possono anche colpire attraverso i vetri: feriti o morti (l'auto rallenta e resta ferma con lui dentro).
 // riderTargets (contratto C2 con le armi): un bersaglio per ogni pilota di scooter e moto vicino, con hit() che lo butta giù.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt55';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt55';
 import { layoutOf } from './damage.js?v=gt55';
 import { riderLook, biciDims } from './bikes.js?v=gt55';
 import { pedalState, pedalStep, pedalPose } from './bicycles.js?v=gt55';
@@ -27,10 +27,47 @@ export function seatOf(veh) {
   const h = clamp(Math.min(L.hb - 0.42, L.hr - 0.98), 0.38, 1.6);
   return { x: L.W * 0.45, z: zb + 0.3 * (zf - zb), h, zb, zf, W: L.W, hb: L.hb, hr: L.hr, door: !!d };
 }
-// pose da seduto: al volante (mani sul volante, gambe sotto il cruscotto) e in sella (R: riga di RIDE in main.js)
-export function seatedPose(hip, dead = false) {
-  return dead ? { lean: 0.32, hy: hip, head: 0.75, chestZ: 0.1, la: -0.25, ra: -0.15, lf: -0.4, rf: -0.5, az: 0.2, ll: -1.4, rl: -1.35, lk: 1.3, rk: 1.25, hz: 0.12, hdy: 0.3, r: 12 }
-    : { lean: -0.14, hy: hip, head: 0.12, chestZ: 0, la: -0.95, ra: -0.95, lf: -0.85, rf: -0.85, az: 0.18, ll: -1.45, rl: -1.45, lk: 1.4, rk: 1.4, r: 12 };
+// due ossa lunghe A e B da (ox, oy, 0) al punto t, nel sistema del gruppo che le regge (braccia: sg -1, gambe: sg +1):
+// [rotazione x, rotazione z, gomito o ginocchio] dei gruppi del burattino (js/foot.js)
+export function reach(ox, oy, A, B, t, sg) {
+  let x = t[0] - ox, y = t[1] - oy, z = t[2]; const L0 = Math.hypot(x, y, z) || 1e-3, d = clamp(L0, 0.12, A + B - 0.003); x *= d / L0; y *= d / L0; z *= d / L0;
+  const be = sg * (Math.PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1))), qy = -A - B * Math.cos(be), qz = -B * Math.sin(be), ph = Math.asin(clamp(-x / qy, -1, 1)), y1 = qy * Math.cos(ph);
+  return [ang(Math.atan2(z, y) - Math.atan2(qz, y1)), ph, be];
+}
+const ang = (a) => { while (a > 1.7) a -= 2 * Math.PI; while (a < 1.7 - 2 * Math.PI) a += 2 * Math.PI; return a; };   // braccia e cosce ruotano in avanti (angoli negativi): il salto di giro sta dietro, dove non arrivano
+const unrot = (v, rx, rz) => { let [x, y, z] = v; const c = Math.cos(rx), s = Math.sin(rx); [y, z] = [y * c + z * s, -y * s + z * c]; const d = Math.cos(rz), e = Math.sin(rz); return [x * d + y * e, -x * e + y * d, z]; };
+// caviglia (side -1 destra J.ll, +1 sinistra J.rl) nel punto p dello spazio dell'eroe, col bacino della posa T
+export function legTo(T, side, p, w = 1) {
+  if (w <= 0) return; const r = reach(side * 0.1, -0.02, 0.44, 0.4, unrot([p[0], p[1] - T.hy, p[2]], T.lean, T.hz || 0), 1), m = (k, v) => { T[k] = (T[k] || 0) + (v - (T[k] || 0)) * w; };
+  if (side < 0) { m('ll', r[0]); m('llz', r[1]); m('lk', r[2]); } else { m('rl', r[0]); m('rlz', r[1]); m('rk', r[2]); }
+}
+// pugno nel punto p dello spazio dell'eroe, col busto della posa T (bacino, poi schiena curva T.cu)
+export function handTo(T, side, p) {
+  const h = unrot([p[0], p[1] - T.hy, p[2]], T.lean, T.hz || 0), r = reach(side * 0.255, 0.43, 0.29, 0.3, unrot([h[0], h[1] - 0.1, h[2]], T.cu || 0, 0), -1);
+  if (side < 0) { T.la = r[0]; T.lz = r[1]; T.lf = r[2]; } else { T.ra = r[0]; T.rz = r[1]; T.rf = r[2]; }
+}
+// pose da seduto: al volante e in sella (R: riga di RIDE in main.js). hip: altezza dell'anca sopra la radice del personaggio.
+// Alla guida nessuno sta dritto: bacino reclinato sullo schienale, schiena curva in avanti (cu), testa che guarda la strada, ginocchia
+// alte coi piedi sul pavimento, mani sul volante (veh: le misure dell'abitacolo, le stesse di js/damage.js). Se il tetto è basso ci
+// pensa il corpo (js/persona.js, duck) a reclinarsi e infossarsi di più: basta dargli w.roof (roofOver)
+const SIT = new Map();
+export function seatedPose(hip, dead = false, veh = -1) {
+  const key = `${veh}|${hip.toFixed(3)}|${dead ? 1 : 0}`; let T = SIT.get(key);
+  if (!T) {
+    const S = veh >= 0 && !VEHICLES[veh].two ? seatOf(veh) : null, Ld = S ? S.zf - S.zb : 1.05;
+    T = dead ? { lean: -0.12, cu: 0.62, hy: hip, head: 0.55, chestZ: 0.1, la: -0.25, ra: -0.15, lf: -0.4, rf: -0.5, az: 0.2, ll: -1.4, rl: -1.35, lk: 1.3, rk: 1.25, hz: 0.12, hdy: 0.3, r: 12 }
+      : { lean: -0.34, cu: 0.3, hy: hip, head: 0.1, chestZ: 0, la: -0.95, ra: -0.95, lf: -0.85, rf: -0.85, az: 0.18, ll: -1.45, rl: -1.45, lk: 1.4, rk: 1.4, r: 12 };
+    const fz = Math.min(0.62, 0.7 * Ld + 0.06); legTo(T, -1, [-0.11, hip - 0.14, fz]); legTo(T, 1, [0.13, hip - 0.14, fz - 0.05]);
+    if (!dead) { const yd = S ? Math.min(S.hb - 0.04, S.hr - 0.3) - S.h : 0.4, wy = hip + Math.min(yd - 0.02, 0.42) + 0.05, wz = Math.min(0.7 * Ld - 0.32, 0.5) - 0.03; handTo(T, -1, [-0.16, wy, wz]); handTo(T, 1, [0.16, wy, wz]); }
+    SIT.set(key, T);
+  }
+  return { ...T };
+}
+// il soffitto del veicolo visto dal personaggio, per w.roof: la radice sta in (x, y, z) girata di b nel sistema del veicolo; sit 0..1 quanto è
+// seduto (in piedi si china in avanti, seduto si reclina e si infossa); glass: portiera chiusa
+// o.gap: metri in più, per farlo scendere piano su chi si avvicina
+export function roofOver(veh, x, y, z, b = 0, sit = 1, glass = true, o = {}) {
+  const c = Math.cos(b), s = Math.sin(b); o.sit = sit; o.at = (px, pz) => headRoom(veh, x + px * c + pz * s, z - px * s + pz * c, glass) - y + (o.gap || 0); return o;
 }
 export const ridePose = (R) => ({ lean: R.lean, hy: R.seat, head: -R.lean * 0.8, chestZ: 0, la: -R.arm, ra: -R.arm, lf: -R.el, rf: -R.el, az: 0.12, ll: -R.thigh, rl: -R.thigh, lk: R.knee, rk: R.knee, r: 14 });
 

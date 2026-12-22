@@ -204,6 +204,8 @@ function halfProfile(s, N) {
   }
   out[0][0] = 0; out[N][0] = 0; return out;
 }
+// stazione della Maestrale alla quota z (null davanti e dietro): serve a sapere dove sta il tetto
+export function heroStation(z) { let a = 0, b = ST.length - 1; if (z > ST[0][0] || z < ST[b][0]) return null; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (stationAt(m)[0] > z) a = m; else b = m; } return stationAt((a + b) / 2); }
 const AX_F = 1.25, AX_R = -1.33, WR = 0.315, TRK = 0.765;
 
 export function playerCar(color = '#0b0c0f', renderer = null) {
