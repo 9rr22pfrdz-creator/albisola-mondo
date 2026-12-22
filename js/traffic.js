@@ -821,7 +821,7 @@ export class Traffic {
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
     c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
-    const rate = c.dying ? c.v * 0.13 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.45, c.v * 0.5) : Math.max(0.1, c.v * 0.25), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
+    const rate = c.dying ? c.v * 0.1 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.45, c.v * 0.5) : Math.max(0.1, c.v * 0.25), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
     c.lat += dl; c.latV += (dl / dt - c.latV) * Math.min(1, dt * 6);
 
     // --- avanti lungo il percorso

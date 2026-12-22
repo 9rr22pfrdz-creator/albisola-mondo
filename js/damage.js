@@ -27,7 +27,8 @@ export function layoutOf(i) {
   const doors = P.bus || P.two ? [] : P.van || P.bed ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
   const L = { F, R, W, y0: P.y0, hb: P.hb, hr: P.hr, eng: [0, Math.max(P.hh, P.hb) * 0.95, P.dA > 0.5 ? F - Math.min(1.0, P.dA * 0.55) : F - 0.5],
     hood: P.dA > 0.45 && !P.two ? { z0: F - P.dA + 0.04, z1: F - 0.06, y: P.hh - 0.14 } : null,
-    doors: doors.filter(([a, b]) => b - a > 0.4), dy: [P.y0 + 0.08, P.hr - 0.08],
+    doors: doors.filter(([a, b]) => b - a > 0.4), dy: [P.y0 + (P.clad ? 0.21 : 0.14), P.hr - 0.08],   // sotto la portiera resta il sottoporta (js/vehicles.js)
+   
     bf: P.two ? null : { z: F - 0.3, y: hf - 0.05 }, br: P.two ? null : { z: R + 0.3, y: Math.min(tt - 0.16, P.y0 + 0.5) },
     trunk: !P.two && !P.bed && !P.van && P.eD > 0.3 ? { z0: R + 0.08, z1: R + P.eD - 0.03, y: P.yD - 0.12 } : null };
   return (v.layout = L);
@@ -115,6 +116,7 @@ function splitGeo(geo, L) {
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
     b.sub(a); c.sub(a); b.cross(c); const l = b.length() || 1;
     pid[t] = partOf(L, cx, cy, cz, b.x / l, b.y / l, b.z / l);
+    if (pid[t] > 1 && pid[t] < 6 && PM && !isGlass(PM[t * 3]) && cy > L.hb + 0.04) pid[t] = 0;   // i montanti e la cornice del tetto restano alla scocca: con la portiera va solo il vetro
   }
   const out = new Map();
   for (const id of new Set(pid)) {
@@ -354,9 +356,15 @@ export class Dmg {
       let cx = 0, cy = 0, cz = 0;
       for (const t of tri) for (let k = 0; k < 3; k++) { const a = (t + k) * 3, b = (t + (k + 1) % 3) * 3, c = (t + (k + 2) % 3) * 3, A = kv(a), B = kv(b), id = A < B ? A + '|' + B : B + '|' + A; cx += pos[a]; cy += pos[a + 1]; cz += pos[a + 2]; if (edges.has(id)) edges.set(id, null); else edges.set(id, [a, b, c].map((q) => [pos[q], pos[q + 1], pos[q + 2]])); }
       const n = tri.length * 3, ctr = [cx / n, cy / n, cz / n], sh = [];
+      // sulle portiere solo dal bordo di sotto: aperte, sopra il vetro non c'è cornice. Schegge strette anche sui lati lunghi
+      const door = e.m.parent !== this.M.group;
       for (const E of edges.values()) if (E) {
-        const [A, B] = E, u = 0.25 + 0.5 * rnd(), m = [0, 1, 2].map((q) => A[q] + (B[q] - A[q]) * u), dl = Math.hypot(ctr[0] - m[0], ctr[1] - m[1], ctr[2] - m[2]) || 1, len = Math.min(dl * 0.35, 0.02 + 0.13 * rnd() * rnd());
-        sh.push([A, B, m.map((v, q) => v + (ctr[q] - v) / dl * len)]);
+        const [A, B] = E, D = [0, 1, 2].map((q) => B[q] - A[q]), el = Math.hypot(...D) || 1; if (door && Math.abs(D[1]) > el * 0.8) continue;
+        for (let h = Math.min(4, Math.ceil(el / 0.3)), i = 0; i < h && sh.length < tri.length; i++) {
+          const u = (i + 0.25 + 0.5 * rnd()) / h, m = D.map((d, q) => A[q] + d * u), dl = Math.hypot(ctr[0] - m[0], ctr[1] - m[1], ctr[2] - m[2]) || 1, w = Math.min(0.5 / h, (0.05 + 0.05 * rnd()) / el), len = Math.min(dl * 0.35, 0.02 + 0.11 * rnd() * rnd());
+          if (door && m[1] > ctr[1]) continue;
+          sh.push([D.map((d, q) => A[q] + d * Math.max(0, u - w)), D.map((d, q) => A[q] + d * Math.min(1, u + w)), m.map((v, q) => v + (ctr[q] - v) / dl * len)]);
+        }
       }
       tri.forEach((t, k) => { const T = sh[k]; for (let q = 0; q < 3; q++) for (let c = 0; c < 3; c++) { const v = T ? T[q][c] : ctr[c]; pos[(t + q) * 3 + c] = v; r[(t + q) * 3 + c] = v; } });
       g.attributes.position.needsUpdate = true;

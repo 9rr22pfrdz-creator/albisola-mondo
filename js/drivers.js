@@ -96,7 +96,7 @@ export class Drivers {
     for (const [c, p] of set) this.drive(c, p, dt);
   }
   sit(c) {
-    const V = VEHICLES[c.k], W = CREW[V.k], w = c.who || (c.who = { type: W ? W[0] : null, sex: Math.random() < (W ? 0.2 : 0.38) ? 'f' : 'm', side: Math.random() < 0.5 ? 1 : -1, st: 0, look: 0, lt: Math.random() * 4 });
+    const V = VEHICLES[c.k], W = CREW[V.k], w = c.guy || (c.guy = { type: W ? W[0] : null, sex: Math.random() < (W ? 0.2 : 0.38) ? 'f' : 'm', side: Math.random() < 0.5 ? 1 : -1, st: 0, look: 0, lt: Math.random() * 4 });
     const p = this.OCC.driver(c, c.x, c.z, w.type, w.sex); if (!p) return null; w.type = p.type;
     if (W && W[1]) this.crowd.outfit(p, W[1], W[1] === UNI ? { cap: 1, brim: 1 } : NOPE);
     p.h = 1; p.rig.group.scale.setScalar(1); p.tough = p.tough && !W; p.told = p.dead;   // chi era già morto non fa rumore due volte
@@ -105,7 +105,7 @@ export class Drivers {
     this.set.set(c, p); this.drive(c, p, 0); return p;
   }
   drive(c, p, dt) {
-    const w = c.who, D = c.drv;
+    const w = c.guy, D = c.drv;
     if (p.hp < p.hp0) { const dead = p.dead; p.hp0 = p.hp; c.drv = { hp: p.hp, dead }; p.hurtT = 0.7; if (dead) this.killed(c, p); else this.wounded(c, p); if (!p.held) return; }
     else if (D && D.dead && !p.dead) { p.dead = true; p.hp = 0; }
     if (!p.dead) {
@@ -173,7 +173,7 @@ export class Drivers {
   // chi ruba l'auto (js/board.js) prende l'autista che c'è già; null se non c'è
   take(c) { const p = this.set.get(c); if (!p || p.gone) return null; this.set.delete(c); p.vol = null; p.at = null; p.slump = null; p.held = { q: p.held.q, c }; return p; }
   // furto lasciato a metà prima di tirarlo giù: torna al suo posto
-  back(c, p) { if (!this.manned(c) || !c.who) return false; p.held = { q: p.held.q, c, cab: true, still: true }; p.hp0 = p.hp; p.lean = 0; if (!p.dead) p.clip = () => p.pose; this.set.set(c, p); this.drive(c, p, 0); return true; }
+  back(c, p) { if (!this.manned(c) || !c.guy) return false; p.held = { q: p.held.q, c, cab: true, still: true }; p.hp0 = p.hp; p.lean = 0; if (!p.dead) p.clip = () => p.pose; this.set.set(c, p); this.drive(c, p, 0); return true; }
   // ---- chi siede accanto al protagonista (js/peds.js, inCar)
   passenger(p, M) {
     const q = this.mate; if (q && q !== p) { if (q.inCar) { q.held = null; q.clip = null; } this.mate = null; }
