@@ -770,7 +770,7 @@ function garFill() {
 }
 // ---------------- officine (gt42): si entra col veicolo fino al ponte sollevatore e si sceglie il servizio
 const GAR_MAX = 6, PAINT = [0x0b0c0f, 0xf2f2ee, 0xb3b6ba, 0x4b5056, 0xc41616, 0x7a1222, 0x1d4fa3, 0x8fc6e8, 0x1e6b3a, 0xe8b818, 0xe0661c, 0x5a2a6e];
-const MECH = new Mechanic(scene), SV = { g: null, near: null, nearT: 0, st: '', armed: true, t: 0, job: null, sel: 0, pal: -1, items: [], snap: false };
+const MECH = new Mechanic(scene), SV = { g: null, near: null, nearT: 0, st: '', armed: true, t: 0, job: null, items: [], snap: false, turn: 0, fire: false, col: 0 };   // turn: girato di spalle per far vedere scarichi e alettone; fire: prova della fiammata
 const _svP = new THREE.Vector3(), _svL = new THREE.Vector3(), _gn = [];
 function repairPrice() {   // a misura del danno: salute persa, ammaccature, pezzi allentati o persi, fari rotti, fuoco
   const D = NOW.dmg; if (!D) return 0;
@@ -797,6 +797,7 @@ const OFF = new Officina({
   services: () => (SV.items = svItems()), service: (id, c) => { if (id === 'paint') svPaint(c); else svPick(id); },
   look: (t) => applyLook(NOW, t || NOW.tune, NOW.H || null), paint: (c) => svColor(c ?? NOW.color), close: () => { if (SV.st === 'menu') svClose(); },
   buy: (t, cost) => { if (cost > G.money) { flash('Non hai abbastanza soldi'); return false; } if (cost) addMoney(-cost, cost > 0 ? 'elaborazione' : 'pezzo reso'); setTune(NOW, t); G.st.tunes = (G.st.tunes || 0) + (cost > 0 ? 1 : 0); audio.wrench(cost > 0); writeSave(); return true; },
+  view: (id) => { SV.turn = !NOW.two && (id === 'sca' || id === 'ala' || id === 'fia') ? Math.PI : 0; SV.fire = id === 'fia'; },
   click: (k) => audio.tick(k), shift: (x, y) => { if (x || y) camera.setViewOffset(innerWidth, innerHeight, -x * innerWidth / 2, y * innerHeight / 2, innerWidth, innerHeight); else if (camera.view) camera.clearViewOffset(); },
 });
 // monta un'elaborazione: modello, fisica e (Maestrale, registrati) la scheda che la ricorda
@@ -2894,10 +2895,10 @@ function updateSea(dt) {
 // elaborazioni in marcia (gt58): fiamme dagli scarichi col NOS e negli scoppiettii. Chi non le ha non paga niente
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FLAMES = new Flames(); let popSeen = 0;
 function tuneFx(dt) {
-  const S = car.S, k = ST.mode === 'car' ? car.nosF || 0 : 0;
+  const S = car.S, k = SV.st ? (SV.fire && SV.st === 'menu' ? 0.7 : 0) : ST.mode === 'car' ? car.nosF || 0 : 0;
   if (audio.popN !== popSeen) { popSeen = audio.popN; if (S.exh && ST.mode === 'car' && !NOW.dead) FLAMES.burst(0.6 + 0.3 * S.exh); }
   if (k < 0.02 && !FLAMES.on && FLAMES.pop <= 0) return;
-  FLAMES.update(dt, k, flameColor(NOW.tune), exhaustOf(NOW.veh, NOW.tune), NOW.group, NOW.two ? 0.75 : 1);
+  FLAMES.update(dt, k, flameColor(SV.fire ? OFF.shown : NOW.tune), exhaustOf(NOW.veh, NOW.tune), NOW.group, NOW.two ? 0.75 : 1);
 }
 function carEvents() {
   for (const e of car.events) {
@@ -2965,7 +2966,7 @@ function frame(now) {
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
   const PCg = NOW.group; PCg.position.set(car.x, car.y + 0.02 + (NOW.rideY || 0), car.z);
-  PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw); PCg.rotateX(-car.pitch - car.bodyPitch);
+  PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw + SV.turn); PCg.rotateX(-car.pitch - car.bodyPitch);
   if (NOW.two && car.wh > 0.001 && !NOW.fallen) {   // impennata: gira attorno alla ruota dietro (sale e arretra il centro)
     const b = car.S.b, w = car.wh; PCg.position.x -= fx * b * (1 - Math.cos(w)); PCg.position.z -= fz * b * (1 - Math.cos(w)); PCg.position.y += b * Math.sin(w); PCg.rotateX(-w);
   }
@@ -2978,7 +2979,7 @@ function frame(now) {
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   for (const w of NOW.wheels) { w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) tuneFx(dt);
-  NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.9 : 0.3 + 0.7 * DN.lamps);
+  NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo

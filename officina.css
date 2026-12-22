@@ -96,7 +96,7 @@
   .svI,.soR{min-height:46px;padding:4px 12px;font-size:15px}.svI small,.soR small{font-size:12px;margin-top:1px}
   .svHead,#soHead{min-height:44px;padding-left:12px}#svX,#soX{width:46px;height:44px}
   .svHead b,#soHead b{font-size:17px}
-  #soTop div{padding:6px 12px}#soTop b{font-size:15px}#soTop small{font-size:12px;margin-top:1px}
+  #soTop div{padding:6px 12px}#soTop small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#soTop b{font-size:15px}#soTop small{font-size:12px;margin-top:1px}
   #soGo{margin:6px 10px 8px;min-height:44px}
   #soList.grid{padding:9px 12px}
   #soCmp{right:calc(8px + var(--sR));bottom:calc(8px + var(--sB));left:calc(16px + var(--sL) + clamp(326px,40vw,468px));padding:8px 12px 10px}

@@ -28,9 +28,9 @@ const car = (v) => !v.two;
 export const TUNE = [
   { id: 'ecu', cat: 'mot', n: 'Centralina', d: 'Mappa nuova: più coppia a tutti i giri.', st: ['Mappa stradale', 'Mappa sportiva', 'Mappa da gara'], k: [0.06, 0.12, 0.2], due: true },
   { id: 'asp', cat: 'mot', n: 'Aspirazione', d: 'Filtro e condotti: il motore respira meglio.', st: ['Filtro sportivo', 'Condotti da gara'], k: [0.04, 0.09], due: true },
-  { id: 'cam', cat: 'mot', n: 'Testata e alberi a camme', d: 'Più giri e più tiro in alto, un filo meno in basso.', st: ['Camme sportive', 'Testata da gara'], k: [0.1, 0.2], due: true },
+  { id: 'cam', cat: 'mot', n: 'Testata e camme', d: 'Più giri e più tiro in alto, un filo meno in basso.', st: ['Camme sportive', 'Testata da gara'], k: [0.1, 0.2], due: true },
   { id: 'sca', cat: 'mot', n: 'Scarico', d: 'Più cavalli e voce più piena; in rilascio scoppietta e sputa fuoco.', st: ['Terminale sportivo', 'Scarico libero', 'Scarico da gara'], k: [0.04, 0.08, 0.13], due: true },
-  { id: 'tur', cat: 'mot', n: 'Turbina', d: 'Tanta coppia dai medi in su; in basso aspetta che salga la pressione.', st: ['Turbina piccola', 'Turbina grande', 'Doppia turbina'], k: [0.16, 0.28, 0.42] },
+  { id: 'tur', cat: 'mot', n: 'Turbina', d: 'Tanta coppia dai medi in su, dopo un attimo d\'attesa.', st: ['Turbina piccola', 'Turbina grande', 'Doppia turbina'], k: [0.16, 0.28, 0.42] },
   { id: 'vol', cat: 'mot', n: 'Volano e frizione', d: 'Partenze più svelte e cambiate più corte.', st: ['Volano leggero', 'Frizione da gara'], k: [0.04, 0.08], due: true },
 
   { id: 'nos', cat: 'nos', n: 'Bombola', d: 'Uno scatto a comando. Si ricarica da sola guidando.', st: ['Piccola, 3 secondi', 'Media, 4,5 secondi', 'Grande, 6 secondi'], k: [0.08, 0.15, 0.24], due: true },

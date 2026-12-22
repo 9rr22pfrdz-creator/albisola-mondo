@@ -3,6 +3,7 @@
 // secondo tocco o bottone giallo: si monta), col mouse, con la tastiera (frecce, Invio, Esc, Q/E categoria) e col joypad.
 // Chi la apre passa gli agganci al gioco (js/main.js):
 //   { veh() il veicolo di VEHICLES, tune() l'elaborazione montata, spec0() la spec di serie, color(), money(), touch,
+//     view(id) che voce si guarda (il veicolo si gira se il pezzo sta dietro),
 //     services() → righe dell'officina, service(id, colore) fa un lavoro, buy(next, costo) → true se pagato, look(tune | null) anteprima,
 //     paint(colore | null) anteprima della vernice, colors: [esadecimali], paintPrice, close(), click(k) suono, shift(sx, giù) inquadratura }
 import { icona } from './icone.js?v=gt57';
@@ -34,7 +35,7 @@ export class Officina {
     this.bars = ROWS.map((r) => { const d = el('div', 'soB'), a = el('span', 'n'), v = el('b'), t = el('i', 'bar'), b0 = el('u'), b1 = el('s'), m = el('em'); t.append(b0, b1, m); d.append(a, v, t); $('#soBars').appendChild(d); return { r, d, a, v, b0, b1, m, s: '' }; });
   }
   show(name) { this.open = true; this.name = name; this.cat = 0; this.id = null; this.sel = 0; $('#svPanel').classList.add('hide'); $('#so').classList.remove('hide'); this.render(); this.frame(); }
-  hide() { if (!this.open) return; this.open = false; this.H.look(null); this.H.paint(null); $('#so').classList.add('hide'); this.H.shift(0, 0); }
+  hide() { if (!this.open) return; this.open = false; this.H.look(null); this.H.paint(null); this.H.view(null); $('#so').classList.add('hide'); this.H.shift(0, 0); }
   veil(on) { $('#so').classList.toggle('hide', on); if (!on) this.render(); }   // durante i lavori (schermo nero) il menu sparisce, poi torna
   // il veicolo sta nello spazio libero: a destra delle voci e sopra il confronto
   frame() { const a = $('#soMain').getBoundingClientRect(), b = $('#soCmp').getBoundingClientRect(); this.H.shift(a.right / innerWidth, b.height ? (innerHeight - b.top) / innerHeight : 0); }
@@ -95,14 +96,14 @@ export class Officina {
       go.disabled = !!(o.on || o.lock || short > 0); go.textContent = o.on ? (this.id === 'paint' ? 'È già di questo colore' : (o.c ? o.n + ' · ' : '') + 'Montato') : o.lock ? 'Prima monta una bombola' : short > 0 ? 'Ti mancano ' + euro(short)
         : (o.c && o.n ? o.n + ' · ' : '') + (this.id === 'paint' ? 'Vernicia' : o.cost < 0 ? 'Smonta' : 'Monta') + (o.cost < 0 ? ' · + ' + euro(-o.cost) : o.cost ? ' · ' + euro(o.cost) : ' · gratis');
     }
-    if (this.id === 'paint') H.paint(o ? o.hex : null); else { H.paint(null); H.look(o ? o.next : null); }
+    if (this.id === 'paint') H.paint(o ? o.hex : null); else { H.paint(null); H.look(this.shown = o && o.next ? o.next : t); } H.view(this.id);
     if (!tunable(v)) { $('#soCmp').classList.add('hide'); return; } $('#soCmp').classList.remove('hide');
     const S0 = H.spec0(), A = perfTune(S0, t, v), Z = perfTune(S0, {}, v), B = o && o.next && !o.on ? perfTune(S0, o.next, v) : A;
     const ttl = B !== A ? 'Prima e dopo' : isStock(t) ? 'Di serie' : 'Com\'è adesso'; if ($('#soCT').textContent !== ttl) $('#soCT').textContent = ttl;
     for (const u of this.bars) {
       const { r } = u, q = (P) => (r.k === 'nos' && !P.nos ? 0 : clamp(r.q(P), 0.02, 1)), qa = q(A), qb = q(B), qz = q(Z), fa = r.f(A), fb = r.f(B), dir = fa === fb ? 0 : qb > qa ? 1 : -1;
       const s = [fa, fb, qa.toFixed(3), qb.toFixed(3)].join('|'); if (u.s === s) continue; u.s = s;
-      u.a.textContent = typeof r.n === 'function' ? r.n(A) : r.n; u.v.textContent = ''; if (dir) { u.v.append(el('small', '', fa), document.createTextNode(fb)); } else u.v.textContent = fa;
+      u.a.textContent = typeof r.n === 'function' ? r.n(A) : r.n; u.v.textContent = ''; if (dir) { u.v.append(el('small', '', fa.replace(/ .*/, '')), document.createTextNode(fb)); } else u.v.textContent = fa;
       u.d.dataset.d = dir; const lo = Math.min(qa, qb), hi = Math.max(qa, qb);
       u.b0.style.transform = `scaleX(${(dir ? lo : qa).toFixed(4)})`; u.b1.style.left = (dir ? lo * 100 : qa * 100).toFixed(2) + '%'; u.b1.style.width = (dir ? (hi - lo) * 100 : 0).toFixed(2) + '%';
       u.m.style.left = (qz * 100).toFixed(2) + '%'; u.m.style.opacity = Math.abs(qz - qa) > 0.01 ? 1 : 0;

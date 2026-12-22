@@ -30,13 +30,13 @@ const BLACK = '#101113';
 // alettone: sul bordo del tetto delle due volumi, sul baule delle altre; dove ce n'è già uno di serie va più in alto
 function wingGeo(P, st) {
   const W = P.W, R = -P.L / 2, hatch = P.eD < 0.3, L = [];
-  const y = hatch ? P.hr : P.yD, z = hatch ? R + P.eC - 0.02 : R + 0.2, up = P.spoiler === 'wing' ? 0.24 : P.spoiler ? 0.05 : 0;
-  const w = hatch ? W * (st > 1 ? 1.5 : 1.28) : W * (st > 1 ? 1.84 : 1.6), h = up + (st > 1 ? (hatch ? 0.2 : 0.3) : (hatch ? 0.035 : 0.07)), ch = st > 1 ? 0.3 : 0.22, zz = z - (hatch ? (st > 1 ? 0.12 : 0.08) : st > 1 ? 0.04 : 0);
+  const y = hatch ? P.hr : P.yD, z = hatch ? R + P.eC - 0.02 : R + 0.2, up = P.spoiler === 'wing' ? 0.17 : P.spoiler ? 0.05 : 0;
+  const w = hatch ? W * (st > 1 ? 1.5 : 1.28) : W * (st > 1 ? 1.84 : 1.6), h = up + (st > 1 ? (hatch ? 0.11 : 0.28) : (hatch ? 0.035 : 0.07)), ch = st > 1 ? (hatch ? 0.25 : 0.3) : 0.22, zz = z - (hatch ? (st > 1 ? 0.12 : 0.08) : st > 1 ? 0.04 : 0);
   L.push([blade(w, ch, 0.018, 0, y + h, zz, st > 1 ? 0.2 : 0.12), st > 1 ? BLACK : '#ffffff', st > 1 ? 0 : 1]);
   const px = w * (hatch ? 0.32 : 0.3), foot = y - 0.05;
   for (const s of [1, -1]) {
     L.push([box(0.03, y + h - foot, st > 1 ? 0.14 : 0.1, s * px, (y + h + foot) / 2, zz + 0.03), BLACK]);
-    if (st > 1) L.push([box(0.016, 0.17, 0.36, s * w / 2, y + h + 0.01, zz - 0.01, -0.1), '#ffffff', 1]);   // paratie laterali del colore dell'auto
+    if (st > 1) L.push([box(0.016, hatch ? 0.13 : 0.17, hatch ? 0.3 : 0.36, s * w / 2, y + h + 0.01, zz - 0.01, -0.1), '#ffffff', 1]);   // paratie laterali del colore dell'auto
   }
   if (st > 1) L.push([blade(w * 0.98, 0.12, 0.012, 0, y + h + 0.075, zz - 0.14, 0.5), BLACK]);   // secondo profilo
   return merge(L);
@@ -75,7 +75,7 @@ function neonMat(i) {
     }
     g.putImageData(D, 0, 0); GLOW = new THREE.CanvasTexture(c); GLOW.colorSpace = THREE.SRGBColorSpace;
   }
-  m = new THREE.MeshBasicMaterial({ map: GLOW, color: NEON[i][1], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NEONM.set(i, m); return m;
+  m = new THREE.MeshBasicMaterial({ map: GLOW, color: new THREE.Color(NEON[i][1]).multiplyScalar(i === 2 ? 0.6 : 1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NEONM.set(i, m); return m;
 }
 const neonGeo = (P) => once('neo|' + P.L + '|' + P.W, () => new THREE.PlaneGeometry(P.W * 2 * 1.75, P.L * 1.32).rotateX(-Math.PI / 2));
 // quanto si vede (0 spento): di giorno poco, di notte bene. La regola chi guida il veicolo (js/main.js)
