@@ -68,7 +68,7 @@ for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   for (const p of d.props || []) disc(p[0], p[1], 0.9, 1);
   for (const c of d.cars || []) disc(c[0], c[1], 2.4, 1);
   for (const u of d.umb || []) disc(u[0], u[1], 1.4, 1);
-  for (const w of d.wl || []) line(w[2], 0.5, 2);
+  for (const w of d.wl || []) line(w[0] === 9 || w[0] === 10 ? w[2].filter((_, k) => k % 3 < 2) : w[2], 0.5, 2);   // guardrail e New Jersey hanno anche la quota (x, z, y): letti a coppie facevano muri finti per tutta la mappa
   for (const u of d.fu || []) disc(u[0], u[1], Math.max(u[3], u[4]) / 2 + 2, 3);
   for (const a of d.ar || []) arts.push([a[0], a[1]]);   // le opere d'arte (pannelli, statue) non contano come ostacolo: sono piccole e spesso in fila
   for (const p of d.pi || []) piers.push({ k: p[0], r: p[1], top: p[0] === 'pier' ? 1.3 : 0.9 });
@@ -113,12 +113,15 @@ function fenceAt(x, z) {   // negozi attorno se il cortile va bene, sennò -1
 }
 if (PUB.fence && fenceAt(PUB.fence.x, PUB.fence.z) >= 0) fence = { ...PUB.fence, y: R1(hAt(PUB.fence.x, PUB.fence.z)) };
 else for (let z = Z0 + 10; z < Z0 + NZ * GS; z += 5) for (let x = X0 + 10; x < X0 + NX * GS; x += 5) {
-  const sc = fenceAt(x, z); if (sc >= 0 && (!fence || sc > fence.sc)) fence = { x, z, sc };
+  let sc = fenceAt(x, z); if (sc < 0) continue;
+  if (PUB.fence) { const d = Math.hypot(x - PUB.fence.x, z - PUB.fence.z); if (d < 1500) sc += 1e5 - d; }   // se quello pubblicato non va più, il cortile buono più vicino entro 1,5 km
+  if (!fence || sc > fence.sc) fence = { x, z, sc };
 }
 if (fence && fence.sc !== undefined) {   // guarda verso la strada più vicina
   let ba = 0, bd = 1e9; for (let a = 0; a < 32; a++) { const t = a / 32 * Math.PI * 2, d = roadDist(fence.x + Math.sin(t) * 12, fence.z + Math.cos(t) * 12, (s) => s[4] >= 4); if (d < bd) { bd = d; ba = t; } }
   fence = { x: R1(fence.x), z: R1(fence.z), y: R1(hAt(fence.x, fence.z)), a: +ba.toFixed(3), n: 'Il Ricettatore', zone: (zoneAt(zones, fence.x, fence.z) || {}).name || '' };
 }
+if (PUB.fence && fence) console.log('ricettatore: spostato di ' + Math.hypot(fence.x - PUB.fence.x, fence.z - PUB.fence.z).toFixed(0) + ' m');
 console.log('ricettatore', fence);
 
 // ---------- salti unici
@@ -369,8 +372,9 @@ const nPub = races.length, idN = (k) => +String(k).slice(1) || 0;
 let nextId = Math.max(0, ...PUB.races.map((r) => idN(r.id)), ...Object.keys(VE.gare || {}).map(idN));
 if (lost) fs.writeFileSync(path.join(root, 'data/vecchi.json'), JSON.stringify(VE) + '\n');
 const overlaps = (a, b) => { let k = 0; for (const p of a.cp) if (b.cp.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 60)) k++; return k / a.cp.length; };
-// due ruote: le più tortuose e in salita; auto: le altre (più scorrevoli)
-for (const r of roadRaces) { if (have('moto') >= WANT.moto) break; if (r.climb < 70) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) { r.kind = 'moto'; races.push(r); } }
+// due ruote: le più tortuose e in salita (se in salita non bastano, le più tortuose: con le quote più lisce di gt56 molte salite sono
+// scese sotto i 70 m e le gare in moto erano rimaste una sola); auto: le altre (più scorrevoli)
+for (const up of [70, 0]) for (const r of roadRaces) { if (have('moto') >= WANT.moto) break; if (r.climb < up || races.includes(r)) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) { r.kind = 'moto'; races.push(r); } }
 for (const r of [...roadRaces].reverse()) { if (have('strada') >= WANT.strada) break; if (races.includes(r)) continue; if (races.every((q) => Math.hypot(q.x - r.x, q.z - r.z) > 1200 && overlaps(r, q) < 0.3)) races.push(r); }
 // sterrato: da una carrareccia, il percorso che resta più a lungo sulle carrarecce
 if (have('sterrato') < WANT.sterrato) {
