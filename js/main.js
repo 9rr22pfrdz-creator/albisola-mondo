@@ -880,8 +880,8 @@ function hornSet(on) {
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
-genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
 const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo per chi il giocatore uccide in strada (js/rescue.js)
