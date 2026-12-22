@@ -804,6 +804,7 @@ function svOpen(g) {
   const p = roomToWorld(g, 0, 0, Math.max(roomPlan(g).zc, GWT + 0.4 + VEHICLES[NOW.veh].L / 2), _svP);
   car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
   document.body.classList.add('svc'); $('#svc').classList.remove('hide'); if (car.S.nos) car.nosK = 1; OFF.show(g.name);
+  help.tip('officina2', 'In officina puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, Il tuo garage, con le sue elaborazioni.', 9);
 }
 function svClose() {
   if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
@@ -856,7 +857,7 @@ function updateService(dt) {
   if ((SV.nearT -= dt) <= 0) {
     SV.nearT = 0.5; const px = inCar ? car.x : hero.x, pz = inCar ? car.z : hero.z; let bd = 70; SV.near = null;
     for (const g of world.garagesNear(px, pz, 70, _gn)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; SV.near = g; } }
-    if (SV.near && bd < 35 && ST.started && !(inCar && isSea(NOW.veh))) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10);
+    if (SV.near && bd < 35 && ST.started) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10, { ok: () => SV.armed && !SV.st });
   }
   MECH.update(dt, SV.st ? SV.g : SV.near, SV.st === 'work');
   const at = inCar ? world.garageAt(car.x, car.z, car.y) : null;
@@ -2673,7 +2674,7 @@ help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
-help.hold = (m) => !!SV.st || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || (BOARD.on && m.id === 'start') : GUIDATIPS.has(m.id));   // in officina c'è il suo menu: aspettano tutti
+help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || (BOARD.on && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
@@ -2740,7 +2741,7 @@ function updateGame(dt) {
   }
   CMD.passa(dt);
   if (G.money !== moneyShown) { if (moneyShown !== null) CMD.soldi(G.money - moneyShown); moneyShown = G.money; $('#money').textContent = fmtMoney(G.money); }
-  if (!isTouch || innerHeight > 500 || !scrittaSu()) help.update(dt); banner.update(dt);   // telefono: finché passa una scritta il consiglio aspetta (comandi.css lo nasconde)
+  if (!SV.st && (!isTouch || innerHeight > 500 || !scrittaSu())) help.update(dt); banner.update(dt);   // telefono: finché passa una scritta il consiglio aspetta (comandi.css lo nasconde); in officina, dove non si vede, pure
   saveT -= dt; if (saveT <= 0) { saveT = 5; writeSave(); }
 }
 let airT = 0;

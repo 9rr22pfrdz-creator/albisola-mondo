@@ -306,8 +306,7 @@ body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge
 @media (max-width:1080px){body:not(.touch) #info{align-items:flex-start;left:16px}body:not(.touch) #help{position:static;max-width:340px}body:not(.touch) #nav,body:not(.touch) #actHud,body:not(.touch) #actBox{max-width:340px}}
 
 /* ---- in officina e nei negozi */
-body.svc #touch,body.svc #topbtns,body.svc #stato,body.svc #gauge,body.svc #grandi,body.svc #sug,body.svc #stats,body.svc #radio,body.svc #info>*{display:none}
-body.touch.svc:not(.inside) #help.show{display:none}   /* in officina c'è il suo menu */
+body.svc #touch,body.svc #topbtns,body.svc #stato,body.svc #gauge,body.svc #grandi,body.svc #sug,body.svc #stats,body.svc #radio,body.svc #info>*,body.touch.svc #help.show{display:none}
 body.inside.svc #help,body.touch.inside.svc #help.show{display:block}   /* nei negozi il suggerimento del menu si vede accanto al menu */
 body.touch.inside.svc #info{left:calc(12px + var(--sL));right:calc(372px + var(--sR))}
 body.inside #mini,body.inside #street,body.inside #gauge,body.inside #radio,body.inside #ctx,body.inside #bCam,body.inside #bBack,body.inside #bRadio,body.inside #bRep,body.inside #banner,body.inside #nav,body.inside #actHud,body.inside #actBox{display:none}
