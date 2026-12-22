@@ -38,7 +38,6 @@ export class VoloAudio {
     const el = V.el * Math.min(1, gi * 6) * (0.05 + 0.13 * e + 0.03 * gi); set(N.elG.gain, el); set(N.elAM.gain, el * 0.35); set(N.scG.gain, V.el * gi * (0.03 + 0.1 * e)); set(N.scF.frequency, 170 + 260 * gi);
     set(N.fi.frequency, (V.jet ? 900 : 1500) + (V.jet ? 1900 : 1700) * gi); set(N.fi2.frequency, (V.jet ? 1370 : 2210) + 2300 * gi); set(N.fiG.gain, V.tu * Math.min(1, gi * 4) * (0.006 + 0.012 * gi) * (dentro ? 0.5 : 1));
     set(N.soF.frequency, 380 + 900 * e); set(N.soG.gain, V.tu * (V.jet ? 1 : 0.35) * gi * (V.jet ? 0.09 + 0.3 * e : 0.05 + 0.24 * e)); set(N.abG.gain, V.jet ? 0.1 * gi + 0.3 * e + 0.6 * A.ab : 0, 0.15);   // il rombo basso c'è sempre: col solo fischio il reattore sembrava un sibilo lontano
-   
     const chop = V.ro * A.spool * (P.heli ? 1 : 0); set(N.ro.frequency, Math.max(0.1, V.hz * V.pale * (0.25 + 0.75 * A.spool)), 0.2); set(N.roG.gain, chop * (0.8 + 0.55 * e)); set(N.roT.gain, 2.1 + 1.2 * clamp(v / 40, 0, 1)); set(N.roF.frequency, 190 + 130 * e);
     set(N.viF.frequency, 380 + v * 7); set(N.viG.gain, Math.min(0.42, v * v * (P.jet ? 0.000014 : 0.00005) + (A.air || 0) * 0.06 + (A.chute || 0) * 0.1) * (car.fly ? 1 : 0.5), 0.12);
     const st = car.fly && A.stall > 0.35 && !P.heli ? 0.035 * (Math.sin(t * 26) > -0.2 ? 1 : 0) : 0; set(N.stG.gain, st, 0.01);
