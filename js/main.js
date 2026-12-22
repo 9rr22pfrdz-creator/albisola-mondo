@@ -13,6 +13,9 @@ import { FX } from './fx.js?v=gt55';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt55';
 import { Walker, makeHero } from './foot.js?v=gt55';
 import { loadPersona } from './persona.js?v=gt55';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt55';
+import { figura, lookStreet, pilota } from './figura.js?v=gt55';
+import { PILOTI, PH0, biciDims } from './bikes.js?v=gt55'; import { clearRiders } from './vehicles.js?v=gt55'; import { ridePose } from './occupants.js?v=gt55'; import { pedalPose } from './bicycles.js?v=gt55';   // per i piloti cotti
 import { normLook } from './look.js?v=gt55';
 import { Crowd } from './peds.js?v=gt55';
 import { Board } from './board.js?v=gt55';
@@ -62,6 +65,7 @@ const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5
 
 // ---------------- dati
 const PERSONA_READY = loadPersona('?v=' + V);   // corpo, mosse e trame del protagonista: si scaricano intanto
+loadGente('?v=' + V).catch(() => {});   // corpi e trame della gente (js/gente.js); senza, resta quella a blocchi
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
 // nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
@@ -388,6 +392,10 @@ const RIDE = { scooter: { seat: 0.86, lean: 0.08, arm: 0.95, el: 0.35, thigh: 1.
   maxi: { seat: 0.86, lean: 0.02, arm: 1.0, el: 0.3, thigh: 1.5, knee: 1.25 }, naked: { seat: 0.93, lean: 0.3, arm: 0.9, el: 0.4, thigh: 1.0, knee: 1.75 },
   sport: { seat: 0.93, lean: 0.75, arm: 1.25, el: 0.2, thigh: 1.05, knee: 2.0 }, enduro: { seat: 0.99, lean: 0.25, arm: 0.85, el: 0.45, thigh: 0.95, knee: 1.6 } };
 for (const k of ['bici', 'bici_corsa', 'mtb']) { const P = VEHICLES[VEH[k]].P; RIDE[P.k] = biciRide(P); }   // biciclette (js/bicycles.js)
+// i piloti cotti nei mezzi del traffico col corpo nuovo (js/figura.js): stessa posa e stessa sella di quelli veri (js/occupants.js)
+genteReady(() => {
+  const H = makeHero({}, true); PILOTI.cotto = (P, C, h) => { const v = VEHICLES.findIndex((q) => q.P === P), D = C.bici ? biciDims(P) : null; H.J.hips.position.z = 0; return pilota(H, D ? pedalPose(D, { ph: PH0, up: 0, down: 0 }, H.ik, null) : ridePose(RIDE[P.k] || RIDE.scooter), C, D ? D.seatZ : seatOf(v).z, h); };
+});
 const _rp = new THREE.Vector3();
 const SEAT = {};
 function poseRider(dt) {
@@ -584,6 +592,7 @@ function flee(c) {
   const HM2 = makeHero({ shirt: rnd(SHIRTS), hair: rnd(HAIRS), pants: rnd(['#2b3140', '#3a3f4a', '#5a4a3a', '#1e2a44']) }), w = new Walker(world);
   const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = c.x + q * (c.W / 2 + 0.55), z = c.z - s * (c.W / 2 + 0.55);   // lato guida (sinistro)
   w.place(x, z, c.yaw, c.y); let dx = x - hero.x, dz = z - hero.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  if (GENTE.ready) figura(HM2, () => lookStreet());
   scene.add(HM2.group); FLEE.push({ w, HM: HM2, t: 10, dx, dz });
 }
 function updateFlee(dt) {
@@ -591,7 +600,7 @@ function updateFlee(dt) {
     const f = FLEE[i]; f.t -= dt;
     f.w.boxes = hero.boxes; f.w.update(dt, { mx: f.dx, mz: f.dz, sprint: f.t > 4, walk: false, jump: false }); f.w.events.length = 0;
     f.HM.pose(f.w, dt); f.HM.group.position.set(f.w.x, f.w.y, f.w.z); f.HM.group.rotation.y = f.w.a;
-    if (f.t <= 0 || Math.hypot(f.w.x - camPos.x, f.w.z - camPos.z) > 110) { scene.remove(f.HM.group); FLEE.splice(i, 1); }   // i materiali non si buttano: lo shader resta pronto per il prossimo (gt52)
+    if (f.t <= 0 || Math.hypot(f.w.x - camPos.x, f.w.z - camPos.z) > 110) { scene.remove(f.HM.group); if (f.HM.fig) f.HM.fig.dispose(); FLEE.splice(i, 1); }   // i materiali non si buttano: lo shader resta pronto per il prossimo (gt52)
   }
 }
 // sale sul veicolo indicato da vehicleNearHero: se non è quello attuale, l'attuale resta dov'è
@@ -873,6 +882,7 @@ function hornSet(on) {
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
 const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo per chi il giocatore uccide in strada (js/rescue.js)
@@ -1939,7 +1949,9 @@ for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev,
 // shader pronti prima che servano (gt52): tutto quel che c'è nella scena (anche fumo, fuoco, scintille che non si vedono
 // ancora), la vernice delle auto del traffico ammaccate e i materiali dei danni. Compilati in parallelo dal driver dove si
 // può (KHR_parallel_shader_compile), senza fermare il gioco; prima nascevano al primo urto e sul Mac lo bloccavano
+let warmed = false; genteReady(() => { if (warmed) warmShaders(); });   // corpi della gente arrivati dopo: si prepara anche il loro shader
 function warmShaders() {
+  warmed = true;
   const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
   for (const m of [cm, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo

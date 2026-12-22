@@ -311,6 +311,8 @@ export class Traffic {
     sh = this.shapes[k] = { meshes, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), L: V.L, W: V.W, offs };
     this.made.push(sh); return sh;
   }
+  // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
+  reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }
   paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; this._c.set(c.col).convertSRGBToLinear(); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
   honk(c) { const V = VEHICLES[c.k]; this.events.push({ t: 'honk', x: c.x, z: c.z, p: V.big ? 0.62 : V.old ? 1.14 : V.m < 1000 ? 1.26 : 1 }); }
   inView(x, z, maxD) { const vx = x - this.view.x, vz = z - this.view.z, d = Math.hypot(vx, vz); return d < maxD && vx * this.view.dx + vz * this.view.dz > 0.4 * d; }

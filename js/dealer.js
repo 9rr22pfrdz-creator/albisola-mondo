@@ -269,7 +269,7 @@ function shotOf(room, o, H, y0, two, solids, rels = [0.8, -0.8, 2.3, -2.3, 1.45,
 
 // ---- persone: il venditore in giacca (cravatta in auto, giubbotto di pelle in moto) e qualche cliente che guarda
 export function jacket(c, shirt, tie) {
-  return (J, mat) => {
+  const f = (J, mat) => {
     const M = mat(c), box = (p, w, h, d, x, y, z, m = M) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); p.add(o); return o; };
     box(J.chest, 0.452, 0.45, 0.252, 0, 0.235, 0); box(J.hips, 0.4, 0.17, 0.236, 0, 0.0, 0);
     box(J.chest, 0.12, 0.2, 0.012, 0, 0.35, 0.124, mat(shirt));                                    // scollo con la camicia
@@ -277,6 +277,7 @@ export function jacket(c, shirt, tie) {
     if (tie) box(J.chest, 0.034, 0.2, 0.014, 0, 0.33, 0.133, mat(tie));
     for (const [a, f] of [[J.la, J.lf], [J.ra, J.rf]]) { box(a, 0.114, 0.31, 0.114, 0, -0.145, 0); box(f, 0.099, 0.2, 0.099, 0, -0.1, 0); }
   };
+  f.ex = ['jacket', c, shirt, tie]; return f;
 }
 const SHIRTS = ['#f4f6f8', '#dce8f4', '#f2efe8'], SUITS = ['#1f2733', '#2b2d31', '#3d434b', '#2a3a52'], TIES = ['#7a1c22', '#1d3557', '#3a3f46', '#5a2a6e'];
 const HAIRS = ['#2a1d15', '#3a2a20', '#5a4535', '#8a8a86', '#1c1c1c', '#7a5a38'], SKINS = ['#e0b896', '#d6a882', '#c99a74', '#a87858', '#f0c8a8'];

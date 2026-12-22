@@ -93,6 +93,9 @@ export class Heist {
       const p = t.p, w = p.w, J = p.HM.J; t.t += dt;
       if (t.st === 'dead') {   // si accascia: le ginocchia cedono, poi di fianco a terra
         if (t.fall >= 1) continue;
+        if (p.fig) {   // corpo nuovo: cade davvero, lungo il bancone (si gira di lato, così non finisce nel muro)
+          t.fall = Math.min(1, t.fall + dt / 1.5); w.die = Math.max(0.01, t.fall); const k = Math.min(1, t.fall * 2.2), e = k * k * (3 - 2 * k); p.G.rotation.set(0, p.yaw + t.side * e * Math.PI / 2, 0); p.G.position.set(p.x, t.y0 * (1 - e), p.z); p.HM.pose(w, dt); continue;
+        }
         t.fall = Math.min(1, t.fall + dt / 0.65); const k = t.fall * t.fall;
         p.HM.pose(w, dt); J.lk.rotation.x = J.rk.rotation.x = 0.5 * (1 - k) + 0.25; J.la.rotation.x = -0.5; J.ra.rotation.x = 0.25; J.head.rotation.x = 0.25;
         p.G.rotation.set(0, p.yaw, 0); p.G.rotateZ(t.side * k * Math.PI / 2); p.G.position.set(p.x, t.y0 + (0.17 - t.y0) * k, p.z);
@@ -106,7 +109,7 @@ export class Heist {
           if (t.t > THROW_T) { t.pay = false; this.throwCash(t); }
         } else w.give = 0;
       } else if (t.st === 'cower' || (t.st === 'hands' && sit)) {
-        if (sit) { J.la.rotation.x = J.ra.rotation.x = -2.55; J.lf.rotation.x = J.rf.rotation.x = -1.9; J.la.rotation.z = -0.35; J.ra.rotation.z = 0.35; J.head.rotation.x = 0.45; }   // mani in testa
+        if (sit) { J.la.rotation.x = J.ra.rotation.x = -2.55; J.lf.rotation.x = J.rf.rotation.x = -1.9; J.la.rotation.z = -0.35; J.ra.rotation.z = 0.35; J.head.rotation.x = 0.45; w.cover = true; }   // mani in testa
         else { w.cower = true; w.hands = 0; }
       }
     }

@@ -117,8 +117,15 @@ export function bikeModelGeo(P, hi, wheels = true, rider = null) {
 // colori del pilota cotto nei mezzi del traffico (vehTraffic usa h = i * 7 + 3, i = veicolo del catalogo): chi prende il suo
 // posto in carne e ossa (js/occupants.js) si veste uguale
 export function riderLook(i, P) { const h = i * 7 + 3; if (P && P.bici) return cyclistLook(P, h); return { jacket: JACKETS[h % JACKETS.length], helmet: HELMETS[(h >> 3) % HELMETS.length], pants: '#2b3140' }; }
+// PILOTI.cotto(P, C, h) → { n, pos, nor, col } (js/figura.js, pilota): i corpi nuovi, quando ci sono; senza, quelli a blocchi qui sotto
+export const PILOTI = { cotto: null };
+function cotto(L, P, h) {
+  const G = PILOTI.cotto && PILOTI.cotto(P, riderLook((h - 3) / 7, P), h); if (!G) return false;
+  for (let i = 0; i < G.n * 3; i++) { L.p.push(G.pos[i]); L.n.push(G.nor[i]); L.c.push(G.col[i]); } for (let i = 0; i < G.n; i++) L.m.push(0); return true;
+}
 // il pilota seduto, con casco; colori scelti da un numero (sempre gli stessi per lo stesso veicolo)
 function addRider(L, P, h) {
+  if (cotto(L, P, h)) return;
   const k = P.k, sp = k === 'sport', scoot = k === 'scooter' || k === 'vintage' || k === 'maxi', F = P.L / 2;
   const jacket = JACKETS[h % JACKETS.length], helmet = HELMETS[(h >> 3) % HELMETS.length], pants = '#2b3140';
   const seatY = scoot ? 0.86 : P.k === 'enduro' ? 0.98 : 0.92, seatZ = scoot ? -0.25 : -0.22, lean = sp ? 0.75 : scoot ? 0.08 : 0.3;
@@ -197,7 +204,7 @@ export function biciCrankGeo(P, hi) {
   if (hi) { L.add(cyl(0.007, 0.007, 0.05, 6, -0.1, CRANK, 0, 0, Math.PI / 2), c); L.add(cyl(0.007, 0.007, 0.05, 6, 0.1, -CRANK, 0, 0, Math.PI / 2), c); }
   return L.geo();
 }
-const PH0 = 0.55;   // pedivelle dei modelli fermi e del traffico lontano (il ciclista cotto ha i piedi lì)
+export const PH0 = 0.55;   // pedivelle dei modelli fermi e del traffico lontano (il ciclista cotto ha i piedi lì)
 function biciGeo(P, hi, wheels, rider) {
   const L = collect(), D = biciDims(P), T = D.T, k = P.k, s = hi ? 10 : 5, wr = P.wr, A = (g, hex, pm = 0) => L.add(g, hex, pm);
   const city = k === 'city', road = k === 'road', mtb = k === 'mtb', r = T.r;
@@ -277,6 +284,7 @@ function cyclistLook(P, h) {
 }
 // il ciclista cotto: stesse misure e stessa posa del ciclista vivo (js/bicycles.js) con le pedivelle ferme a PH0
 function addCyclist(L, P, h) {
+  if (cotto(L, P, h)) return;
   const D = biciDims(P), C = cyclistLook(P, h), lean = D.lean, hy = D.hy, hz = D.seatZ, cl = Math.cos(lean), sl = Math.sin(lean);
   const up = (d, x = 0) => [x, hy + d * cl, hz + d * sl];   // lungo il busto
   L.add(box(0.34, 0.19, 0.21, 0, hy, hz).rotateX(0), C.pants);
