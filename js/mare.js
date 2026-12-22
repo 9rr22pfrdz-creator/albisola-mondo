@@ -154,7 +154,7 @@ void main(){
   a *= smoothstep(-1.0, 1.8, s);   // sulla sabbia l'acqua finisce sfumando, non lungo i triangoli del terreno
   c = mix(c, uFoam, fo); a = max(a, fo);
   // di notte le luci della costa tremolano sull'acqua
-  c += uLamp * (m.a * lb * (0.03 + F) * 3.4);
+  c += uLamp * (m.a * lb * (0.03 + F) * min(4.6, far * 13.0));   // sotto i piedi no: lì sarebbero chiazze marroni
   // foschia (piena prima di dove la camera smette di disegnare, anche quando in volo la nebbia si apre; oltre il bordo ovest della mappa il mare ci si perde):
   // verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
   float g = clamp((d - fogNear) / (min(fogFar * 1.4, FAR) - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; g = max(g, smoothstep(0.0, -0.09, vA.z)); float vs = max(-dot(v, uSun), 0.0);
@@ -234,6 +234,6 @@ export class Mare {
     U.uDeep.value.setRGB(0.013, 0.09, 0.185).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.05, 0.33, 0.31).multiplyScalar(k);
     U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.03 * DN.moonGlow);
     U.uTint.value.setRGB(1 - 0.2 * DN.day, 1 - 0.05 * DN.day, 1);   // di giorno il riflesso prende un filo dell'azzurro dell'acqua: senza, da lontano il mare tira al viola
-    U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.4).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.62, 0.28).multiplyScalar(0.9 * DN.lamps);
+    U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.4).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.7, 0.4).multiplyScalar(0.9 * DN.lamps);
   }
 }
