@@ -165,7 +165,7 @@ export class Drivers {
   // non è più al suo posto: pedone qualunque, in piedi accanto alla portiera (o a terra, se down)
   free(c, p, down = false) {
     p.held = null; p.clip = null; p.vol = null; p.at = null; p.slump = null; p.steerT = 0; p.cx = 1e9;
-    if (down) { const w = VEHICLES[c.k].W / 2 + 0.5, s = Math.sin(c.yaw), q = Math.cos(c.yaw), z = seatFit(formOf(c.k)).z; p.x = c.x + q * w + s * z; p.z = c.z - s * w + q * z; p.y = this.world.surfaceAt(p.x, p.z, c.y + 0.6); this.crowd.knock(p, q * 0.8, -s * 0.8, 0.2, 0, 1.2); }
+    if (down) { const w = VEHICLES[c.k].W / 2 + 0.75, s = Math.sin(c.yaw), q = Math.cos(c.yaw), z = seatFit(formOf(c.k)).z; p.x = c.x + q * w + s * z; p.z = c.z - s * w + q * z; p.y = this.world.surfaceAt(p.x, p.z, c.y + 0.6); p.a = Math.atan2(q, -s); this.crowd.knock(p, q * 0.8, -s * 0.8, 0.2, 0, -1.2); }   // disteso con la testa verso la strada: i soccorritori gli stanno attorno
   }
   // il soccorritore alla portiera (p.pull, js/rescue.js: tend) la apre e lo stende a terra lì accanto: da lì in poi fanno come sempre
   medics(c, p) {
