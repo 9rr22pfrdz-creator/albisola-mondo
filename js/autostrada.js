@@ -135,7 +135,7 @@ function oggetto(world, t, w, { quad, prism, post }) {
     post(x, z, 0.2, g, y + H + 1, ZINC); post(bx, bz, 0.2, gb, y + H + 1, ZINC);
     for (const h of [H, H + 0.9]) for (const f of [-0.35, 0.35]) { const [a0, b0] = at(0, f), [a1, b1] = at(W, f); prism(a0, b0, a1, b1, 0.06, y + h, y + h + 0.12, y + h, y + h + 0.12, ZINC, ZINCt, true, true); }
     for (let s = 0; s < W - 0.5; s += 1.2) { const [a0, b0] = at(s, -0.35), [a1, b1] = at(Math.min(W, s + 1.2), -0.35), k = Math.round(s / 1.2) % 2; prism(a0, b0, a1, b1, 0.03, y + H + (k ? 0.05 : 0.85), y + H + (k ? 0.12 : 0.92), y + H + (k ? 0.85 : 0.05), y + H + (k ? 0.92 : 0.12), ZINC, ZINC, false, false); }
-    const [a0, b0] = at(W * 0.24, -0.6), [a1, b1] = at(W * 0.76, -0.6); prism(a0, b0, a1, b1, 0.14, y + H - 0.35, y + H + 1.45, y + H - 0.35, y + H + 1.45, [0.03, 0.035, 0.035], PALO, true, true);
+    const [a0, b0] = at(W * 0.12, -0.6), [a1, b1] = at(W * 0.88, -0.6); prism(a0, b0, a1, b1, 0.14, y + H - 0.35, y + H + 1.45, y + H - 0.35, y + H + 1.45, [0.03, 0.035, 0.035], PALO, true, true);
     t.coll.push({ c: [x, z, 0.3], y1: y + H }, { c: [bx, bz, 0.3], y1: y + H });
   }
 }
