@@ -118,7 +118,7 @@ export function specOf(i) {
   if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H });
   if (v.two) return (v.spec = { ...bikeSpec(v), H: v.H + 0.35 });   // con chi guida sopra
   if (v.boat || v.plane) return (v.spec = { ...CAR_SPEC, m: v.m, Iz: v.m * v.L * v.L / 12, a: v.L * 0.3, b: v.L * 0.3, h: 0.5, r: 0.3, gears: [1], final: 1, idle: Math.round(v.rpm * 0.25), redline: v.rpm, limiter: v.rpm + 200,
-    L: v.L, W: v.W, H: v.H, boat: !!v.boat, plane: !!v.plane, planing: !!v.planing, jet: !!v.jet, vmax: v.vmax, thrust: v.m * v.acc * 1.25, turn: v.turn, draft: v.draft,
+    L: v.L, W: v.W, H: v.H, boat: !!v.boat, plane: !!v.plane, planing: !!v.planing, jet: !!v.jet, vmax: v.vmax, thrust: v.m * v.acc * 1.25, turn: v.turn, draft: v.draft, top: v.P.top,
     vr: v.vr, vcruise: v.vcruise, vplus: v.vplus, vstall: v.vstall, cyl: v.cyl, cvt: true, shiftTime: 0.01, tq: 1, drag: 0.4, roll: 0 });
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
   return (v.spec = {

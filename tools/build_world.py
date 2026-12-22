@@ -562,7 +562,7 @@ def _close_st(A, B, R=30.0):
     """stazioni di A collegate a B entro R metri di rete: [(stazione, raggio che resta)]"""
     nb = _netnear(B, R)
     return [(s_, R - nb[k]) for k, s_ in A.get('nst', ()) if k in nb] if nb else []
-_NET = []
+_NET = []; _SEAF = SEA.astype(np.float32)
 for r in roads + TUNNELS:
     tun = 'rank' not in r; ln = r['line']; Lr = ln.length
     hwb = r['hw'].replace('_link', '') if tun else r['hw']
@@ -577,7 +577,8 @@ for r in roads + TUNNELS:
     nst = r['nst']
     _NET.append(dict(ref=r, line=ln, nst=nst, kind=kind, rank=RANK.get(hwb, 3) if tun else r['rank'], gmax=GMAX.get(hwb, 0.2), hwid=r['w'] / 2,
                      rb=(not tun) and (r['tags'].get('junction') == 'roundabout' or (len(nst) >= 6 and nst[0][0] == nst[-1][0] and Lr < 100)),
-                     closed=len(nst) >= 4 and nst[0][0] == nst[-1][0] and ln.is_closed, s=s_, xs=xs, zs=zs, ydbt=yb, ydtm=sample(Hs6, xs, zs)))
+                     closed=len(nst) >= 4 and nst[0][0] == nst[-1][0] and ln.is_closed, s=s_, xs=xs, zs=zs, ydbt=yb,
+                     ydtm=np.where(sample(_SEAF, xs, zs) > 0.02, np.maximum(sample(Hs6, xs, zs), 1.5), sample(Hs6, xs, zs))))
 # Altezza libera: nessuna strada passa a meno di 5.2 m sotto un impalcato stradale (6 m sotto la ferrovia). Vale per ogni
 # via che incrocia in pianta, senza nodo comune, un ponte, e per i sottopassi (tunnel corti, layer < 0) sotto qualsiasi
 # altra via o binario. È un vincolo della rete: la strada scende con le sue pendenze, anche nelle vie collegate.
@@ -607,7 +608,9 @@ for iu, U in enumerate(_NET):
         if not (rl['bridge'] or U['kind'] == 'sotto'): continue
         pr_ = rl.get('deck') if rl['bridge'] else rl['prof'][:2]
         if pr_ is None: continue
-        for q in _xpts(U['line'], rl['line']): _CLR.append((iu, U['line'].project(q), None, 0.0, float(np.interp(rl['line'].project(q), pr_[0], pr_[1])), 6.0))
+        for q in _xpts(U['line'], rl['line']):
+            if float(np.interp(rl['line'].project(q), pr_[0], pr_[1])) - 6.0 < 0.3: continue   # in porto: binario e strada a raso, il sottopasso sarebbe in mare
+            _CLR.append((iu, U['line'].project(q), None, 0.0, float(np.interp(rl['line'].project(q), pr_[0], pr_[1])), 6.0))
 _YS, _st = quote_rete.solve(_NET, log, clear=_CLR)
 cov = []
 for w_, y_ in zip(_NET, _YS):
@@ -1067,6 +1070,246 @@ for br in BRIDGES:
     for sb, yn, hs in need: yv = np.maximum(yv, yn - 0.9 * np.maximum(0, np.abs(sv - sb) - hs))
     br['pts'] = [(q.x, float(y), q.y) for v, y in zip(sv, yv) for q in [ln.interpolate(v)]]; _nfb += 1
 log('passerelle alzate sopra le strade', _nfb)
+# (2b) ponti e passerelle sull'acqua navigabile (gt56). Prima l'impalcato era la retta tra le quote del terreno alle due
+# testate: sull'acqua il "terreno" è il fondale, quindi il Ponte Pertini nella darsena di Savona stava a 0.4-1.0 m e i ponti
+# della Marina di Varazze sott'acqua, e i parapetti facevano da sbarramento per le barche. Regole:
+#  - navigabile = acqua collegata al mare aperto sulla griglia delle quote, moli esclusi;
+#  - le passerelle che si toccano sono una rete sola: quota nota dove arrivano a terra (o sul piano di un molo), in mezzo si
+#    distribuisce lungo la rete invece di leggere il fondale;
+#  - su ogni specchio navigabile che attraversano, nel punto più largo, un canale di NAV_CAN metri con NAV_LUCE sotto la soletta;
+#    ai lati si scende a NAV_P al massimo; se alla testata si è ancora in alto, la rampa prosegue a terra lungo il percorso
+#    pedonale che continua il ponte, finché incontra il suolo.
+NAV_LUCE, NAV_SOL, NAV_P, NAV_CAN = 3.6, 0.4, 0.095, 10.0
+import heapq
+_PIER_P = []   # moli e pennelli con la quota del loro piano (js/world.js, buildWater)
+for w, (nds, tg) in WAYS.items():
+    if tg.get('man_made') not in ('pier', 'groyne', 'breakwater'): continue
+    c = wcoords(w)
+    if len(c) < 2: continue
+    p = poly_of_way(w) if nds[0] == nds[-1] and len(c) >= 4 else LineString(c).buffer(4.0 if tg['man_made'] != 'pier' else 2.5, cap_style='round')
+    if p is not None: _PIER_P.append((p, 1.3 if tg['man_made'] == 'pier' else 0.9))
+# vie e percorsi disegnati sul mare fuori dai moli (banchine nuove che il DTM non ha, Marina di Varazze): banchina sotto
+QUAYS = []
+_pu = STRtree([p for p, _ in _PIER_P]) if _PIER_P else None
+for q in [r for r in roads if not r['bridge'] and not r['under']] + [wk for wk in walks if not wk['bridge']]:
+    if WAYS.get(q['id'], ((), {}))[1].get('leisure') == 'slipway': continue
+    ln = q['line']; n = max(2, int(ln.length / 2.0) + 1); sv = np.linspace(0, ln.length, n); P_ = shapely.line_interpolate_point(ln, sv); xs, zs = shapely.get_x(P_), shapely.get_y(P_)
+    wet_ = (sample(_SEAF, xs, zs) > 0.5) & (sample(H, xs, zs) < 0.0)
+    if not wet_.any(): continue
+    k = 0
+    while k < n:
+        if not wet_[k]: k += 1; continue
+        j = k
+        while j + 1 < n and wet_[j + 1]: j += 1
+        if sv[j] - sv[k] >= 12:
+            g = substring(ln, max(0, sv[k] - 1), min(ln.length, sv[j] + 1)).buffer(q['w'] / 2 + 0.6, cap_style='flat')
+            for c_ in (_pu.query(g) if _pu is not None else []): g = g.difference(_PIER_P[int(c_)][0])
+            for p in (g.geoms if hasattr(g, 'geoms') else [g]):
+                if p.geom_type == 'Polygon' and p.area > 6: QUAYS.append(Polygon(p.exterior))
+        k = j + 1
+_PIER_P += [(p, 1.3) for p in QUAYS]
+log('banchine sotto i percorsi disegnati sul mare', len(QUAYS))
+_PRT = STRtree([p for p, _ in _PIER_P]) if _PIER_P else None
+def _floor(x, z, r=0.3):
+    """suolo che si calpesta: terreno o piano del molo"""
+    y = Hat1(x, z)
+    if _PRT is not None:
+        for k in _PRT.query(Point(x, z), predicate='dwithin', distance=r): y = max(y, _PIER_P[int(k)][1])
+    return y
+_NAVG = (H < -0.3) & (H > -60)
+if _PIER_P:
+    _pim = Image.new('1', (NX, NZ)); _pdr = ImageDraw.Draw(_pim)
+    for p, _ in _PIER_P:
+        for g in (p.geoms if hasattr(p, 'geoms') else [p]): _pdr.polygon([((x - X0) / GS, (z - Z0) / GS) for x, z in g.exterior.coords], fill=1)
+    _NAVG &= ~np.array(_pim)
+_nl, _nn = ndimage.label(_NAVG); _open = np.bincount(_nl[SEA & (dsea > 250)].ravel(), minlength=_nn + 1); _open[0] = 0
+_NAVG = (_nl == int(_open.argmax())) if _open.max() > 0 else np.zeros_like(_NAVG)
+_NAVD = ndimage.distance_transform_edt(_NAVG) * GS
+def _navd(x, z): return float(sample(_NAVD, x, z)[0])
+_FB = [br for br in BRIDGES if br['hw'] not in DRIVE_W and br['hw'] != 'rail' and br['line'].length >= 2 and 'x' not in str(br['id'])]
+_gk = lambda c: (round(c[0], 1), round(c[1], 1))
+_gn, _ga, _gb = {}, [], []   # vertici condivisi, adiacenze, campioni per ponte
+def _gnode(c, new=False):
+    k = _gk(c)
+    if not new and k in _gn: return _gn[k]
+    _ga.append([]); i = len(_ga) - 1
+    if not new: _gn[k] = i
+    return i
+_gp = {}
+for br in _FB:
+    cs = list(br['line'].coords); sm = []; s0 = 0.0
+    for q0, q1 in zip(cs[:-1], cs[1:]):
+        L = math.hypot(q1[0] - q0[0], q1[1] - q0[1]); n = max(1, int(math.ceil(L)))
+        for q in range(n): sm.append((s0 + L * q / n, _gnode(q0) if q == 0 else _gnode(q0, True), q0[0] + (q1[0] - q0[0]) * q / n, q0[1] + (q1[1] - q0[1]) * q / n))
+        s0 += L
+    sm.append((s0, _gnode(cs[-1]), cs[-1][0], cs[-1][1])); _gb.append(sm)
+    for a_, b_ in zip(sm[:-1], sm[1:]):
+        d_ = max(0.01, b_[0] - a_[0]); _ga[a_[1]].append((b_[1], d_)); _ga[b_[1]].append((a_[1], d_)); _gp[a_[1]] = a_[2:]; _gp[b_[1]] = b_[2:]
+_comp = [-1] * len(_ga); _nc = 0
+for i in range(len(_ga)):
+    if _comp[i] >= 0: continue
+    st = [i]; _comp[i] = _nc
+    while st:
+        u = st.pop()
+        for v, _ in _ga[u]:
+            if _comp[v] < 0: _comp[v] = _nc; st.append(v)
+    _nc += 1
+def _nspans(sm):
+    """tratti (indici dei campioni) sull'acqua navigabile, lunghi almeno 5 m"""
+    on = [_navd(x, z) > 0.8 for _, _, x, z in sm]; out = []; k = 0
+    while k < len(sm):
+        if not on[k]: k += 1; continue
+        j = k
+        while j + 1 < len(sm) and on[j + 1]: j += 1
+        if sm[j][0] - sm[k][0] >= 5: out.append((k, j))
+        k = j + 1
+    return out
+_spn = [_nspans(sm) for sm in _gb]
+def _cuts(sm, a, b):
+    """il tratto divide l'acqua? Si toglie dalla griglia il suo corridoio e si guarda se le due sponde restano collegate"""
+    ln = LineString([q[2:] for q in sm[a:b + 1]]); x0, z0, x1, z1 = ln.bounds; M = _NAVG.copy()
+    i0, i1, j0, j1 = int((x0 - 8 - X0) / GS), int((x1 + 8 - X0) / GS) + 2, int((z0 - 8 - Z0) / GS), int((z1 + 8 - Z0) / GS) + 2
+    dd = shapely.distance(ln, shapely.points(gx_[j0:j1, i0:i1].ravel(), gz_[j0:j1, i0:i1].ravel())).reshape(j1 - j0, i1 - i0); M[j0:j1, i0:i1] &= dd > 2.6
+    lb, _ = ndimage.label(M); c = (a + b) // 2; p, q = sm[max(a, c - 1)], sm[min(b, c + 1)]; L = math.hypot(q[2] - p[2], q[3] - p[3]) or 1; nx, nz = -(q[3] - p[3]) / L, (q[2] - p[2]) / L; side = []
+    for sg in (1, -1):
+        v = [lb[int(round((sm[c][3] + nz * sg * d - Z0) / GS)), int(round((sm[c][2] + nx * sg * d - X0) / GS))] for d in (5, 7, 9, 12)]; side.append({int(k) for k in v if k})
+    return bool(side[0] and side[1] and not side[0] & side[1])
+_spc = [[_cuts(sm, a, b) for a, b in sp] for sm, sp in zip(_gb, _spn)]   # quelli da alzare: chiudono una rotta
+_WLK = [wk for wk in walks if not wk['bridge']]; _WLT = STRtree([wk['line'] for wk in _WLK]) if _WLK else None
+_BT = STRtree([b['P'] for b in BLD])
+def _onsea(sm):
+    xs, zs = np.array([q[2] for q in sm]), np.array([q[3] for q in sm]); return int(((sample(_SEAF, xs, zs) > 0.5) & (sample(H, xs, zs) < -0.1)).sum()) >= 3
+_nav_done = {_comp[sm[0][1]] for sm, sp in zip(_gb, _spn) if sp or _onsea(sm)}   # anche fuori rotta: il fondale non è una testata
+def _onward(x, z, hx, hz):
+    """il percorso che continua da (x, z) nella direzione (hx, hz): coordinate, o None"""
+    best = None; P_ = Point(x, z)
+    for k in (_WLT.query(P_, predicate='dwithin', distance=0.5) if _WLT is not None else []):
+        wk = _WLK[int(k)]; ln = wk['line']; s = ln.project(P_)
+        if wk['hw'] == 'steps' or wk['area'] and ln.length > 2000: continue
+        for sg in (1, -1):
+            rem = ln.length - s if sg > 0 else s
+            if rem < 2: continue
+            q = ln.interpolate(s + sg * min(rem, 5)); d = math.hypot(q.x - x, q.y - z)
+            if d < 1: continue
+            c = ((q.x - x) * hx + (q.y - z) * hz) / d
+            if c > 0.8 and (best is None or c > best[0]):
+                sb = substring(ln, s, ln.length) if sg > 0 else substring(ln, 0, s)
+                best = (c, list(sb.coords) if sg > 0 else list(sb.coords)[::-1])
+    return best and best[1]
+def _free_ramp(x, z, hw):
+    P_ = Point(x, z)
+    if len(_BT.query(P_, predicate='dwithin', distance=hw)): return False
+    return not any(_GRD2[int(k)]['line'].distance(P_) < _GRD2[int(k)]['w'] / 2 + 0.8 for k in _GRT2.query(P_, predicate='dwithin', distance=12.0))
+def _ramp(x, z, hx, hz, yT, hw):
+    """rampa a terra dalla testata (x, z) alta yT: punti (x, y, z) fino al suolo. Prova il percorso, poi dritto; la pendenza
+    resta NAV_P, e cresce solo se lo spazio non basta (si sceglie allora il tracciato più lungo)"""
+    trys = []
+    for follow in (True, False):
+        pts = [(x, z)]; cx, cz, dx, dz = x, z, hx, hz; stop = False; Lt = 0.0
+        while Lt < 60 and not stop:
+            ow = _onward(cx, cz, dx, dz) if follow else None
+            seg = ow if ow else [(cx, cz), (cx + dx * 5, cz + dz * 5)]
+            for q0, q1 in zip(seg[:-1], seg[1:]):
+                L = math.hypot(q1[0] - q0[0], q1[1] - q0[1])
+                if L < 0.05: continue
+                n = max(1, int(round(L)))
+                for q in range(1, n + 1):
+                    px, pz = q0[0] + (q1[0] - q0[0]) * q / n, q0[1] + (q1[1] - q0[1]) * q / n
+                    if not _free_ramp(px, pz, hw) or _floor(px, pz) < 0.15: stop = True; break
+                    pts.append((px, pz)); Lt += L / n
+                dx, dz = (q1[0] - q0[0]) / L, (q1[1] - q0[1]) / L; cx, cz = q1
+                if stop or Lt >= 60: break
+        ss = [0.0]
+        for a_, b_ in zip(pts[:-1], pts[1:]): ss.append(ss[-1] + math.hypot(b_[0] - a_[0], b_[1] - a_[1]))
+        fl = [_floor(*p) for p in pts]
+        e = next((k for k in range(1, len(pts)) if yT - NAV_P * ss[k] <= fl[k] + 0.03), None)
+        if e is not None: return [(p[0], max(f, yT - NAV_P * s), p[1]) for p, s, f in zip(pts[:e + 1], ss, fl)], NAV_P
+        trys.append((ss[-1], pts, ss, fl))
+    L, pts, ss, fl = max(trys, key=lambda t: t[0])
+    if L < 1: return [], 9.9
+    g = (yT - fl[-1]) / L
+    return [(p[0], max(f, yT - g * s), p[1]) for p, s, f in zip(pts, ss, fl)], g
+def simp3(P, tol):
+    """come LineString.simplify ma in 3D: quello di shapely guarda solo la pianta e su un ponte dritto butta via le rampe"""
+    P = [tuple(map(float, q)) for q in P]; keep = {0, len(P) - 1}; st = [(0, len(P) - 1)]
+    while st:
+        a, b = st.pop()
+        if b - a < 2: continue
+        A, B = np.array(P[a]), np.array(P[b]); Q = np.array(P[a + 1:b]); d = B - A; t = np.clip((Q - A) @ d / max(float(d @ d), 1e-9), 0, 1)
+        r = np.linalg.norm(Q - A - t[:, None] * d, axis=1); k = int(r.argmax())
+        if r[k] > tol: k += a + 1; keep.add(k); st += [(a, k), (k, b)]
+    return [P[k] for k in sorted(keep)]
+_nnav = 0; _nramp = 0
+for ic in sorted(_nav_done):
+    ib = [k for k, sm in enumerate(_gb) if _comp[sm[0][1]] == ic]; nd = sorted({q[1] for k in ib for q in _gb[k]})
+    # quote note: dove la rete tocca una strada, un percorso non ponte o la fine di un ramo
+    fix = {}
+    for i in nd:
+        x, z = _gp[i]; P_ = Point(x, z)
+        if len(_ga[i]) == 1 or _gk((x, z)) in _gn and _gn[_gk((x, z))] == i and ((_WLT is not None and len(_WLT.query(P_, predicate='dwithin', distance=0.2))) or len(_GRT2.query(P_, predicate='dwithin', distance=0.2))):
+            r_ = [_GRD2[int(k)] for k in _GRT2.query(P_, predicate='dwithin', distance=0.2)]
+            fix[i] = float(np.mean([np.interp(q['line'].project(P_), q['prof'][0], q['prof'][1]) for q in r_])) if r_ else max(_floor(x, z), 0.3)
+    # base: quota distribuita lungo la rete (media pesata dei vicini), poi i canali con le loro discese
+    ix = {i: k for k, i in enumerate(nd)}; A_ = np.zeros((len(nd), len(nd))); b_ = np.zeros(len(nd))
+    for i in nd:
+        k = ix[i]
+        if i in fix: A_[k, k] = 1; b_[k] = fix[i]; continue
+        for v, d in _ga[i]: A_[k, k] += 1 / d; A_[k, ix[v]] -= 1 / d
+    Y = dict(zip(nd, np.linalg.lstsq(A_, b_, rcond=None)[0]))
+    if len(fix) > 1 and max(fix.values()) - min(fix.values()) > 2 and len(nd) > 100:   # passerella sopraelevata: si sale subito (le rampe a chiocciola sono in fondo), poi in piano
+        hp = [(y, i) for i, y in fix.items()]; heapq.heapify(hp); up = {}
+        while hp:
+            y, i = heapq.heappop(hp)
+            if i in up: continue
+            up[i] = y
+            for v, d in _ga[i]:
+                if v not in up: heapq.heappush(hp, (y + NAV_P * d, v))
+        for i in nd: Y[i] = min(max(fix.values()), up[i])
+    top = {}
+    for k in ib:
+        sm = _gb[k]; wins = []
+        for (a, b), cut_ in zip(_spn[k], _spc[k]):
+            if not cut_: continue   # le barche girano attorno
+            m = max(range(a, b + 1), key=lambda q: (round(_navd(sm[q][2], sm[q][3]), 1), -abs(q - (a + b) / 2)))
+            sa, sb = sm[a][0], sm[b][0]; c = min(max(sm[m][0], sa + NAV_CAN / 2), sb - NAV_CAN / 2) if sb - sa > NAV_CAN else (sa + sb) / 2
+            wins.append((max(c - NAV_CAN / 2, 0.0), min(c + NAV_CAN / 2, sm[-1][0])))
+            for q in sm:
+                if wins[-1][0] - 0.6 <= q[0] <= wins[-1][1] + 0.6: top[q[1]] = NAV_LUCE + NAV_SOL
+        _FB[k]['nav'] = wins
+    hp = [(-y, i) for i, y in top.items()]; heapq.heapify(hp); seen = {}
+    while hp:
+        y, i = heapq.heappop(hp)
+        if i in seen: continue
+        seen[i] = -y
+        for v, d in _ga[i]:
+            if v not in seen: heapq.heappush(hp, (y + NAV_P * d, v))
+    for i in nd: Y[i] = max(Y[i], seen.get(i, -99))
+    # impalcati, larghezza e rampe a terra
+    for k in ib:
+        br = _FB[k]; sm = _gb[k]; P3 = [(x, float(Y[i]), z) for _, i, x, z in sm]; off = 0.0
+        if WAYS.get(br['id'], ((), {}))[1].get('bridge') == 'movable': br['w'] = max(br['w'], 3.2)   # ci passa anche un'auto
+        for at_end in (1, 0):
+            i = sm[-1 if at_end else 0][1]
+            if i not in fix or Y[i] - fix[i] < 0.12: continue
+            Q = P3 if at_end else P3[::-1]; a_, e_ = Q[max(0, len(Q) - 4)], Q[-1]; L = math.hypot(e_[0] - a_[0], e_[2] - a_[2]) or 1
+            R3, g = _ramp(e_[0], e_[2], (e_[0] - a_[0]) / L, (e_[2] - a_[2]) / L, float(Y[i]), br['w'] / 2 + 0.6)
+            if g > NAV_P + 1e-6: log('  ATTENZIONE rampa ripida', br['id'], br.get('name') or '', 'pendenza', round(g, 3), 'da', [round(v, 1) for v in e_])
+            if len(R3) < 2: continue
+            _nramp += 1; Lr = sum(math.hypot(q[0] - p[0], q[2] - p[2]) for p, q in zip(R3[:-1], R3[1:]))
+            log('  rampa', br['id'], br.get('name') or '', 'lunga', round(Lr, 1), 'm da quota', round(R3[0][1], 2), 'a', round(R3[-1][1], 2))
+            if at_end: P3 = P3 + R3[1:]
+            else: P3 = R3[:0:-1] + P3; off = Lr
+        br['nav'] = [(a + off, b + off) for a, b in br['nav']]
+        P4 = simp3(P3, 0.02); out = [P4[0]]   # vertici al massimo ogni 4 m: ogni riquadro toccato riceve il ponte
+        for p, q in zip(P4[:-1], P4[1:]):
+            n = max(1, int(math.ceil(math.hypot(q[0] - p[0], q[2] - p[2]) / 4.0))); out += [tuple(p[c] + (q[c] - p[c]) * t / n for c in range(3)) for t in range(1, n + 1)]
+        br['pts'] = out; br['line'] = LineString([(x, z) for x, _, z in out]); br['sl'] = NAV_SOL; _nnav += 1
+        log('  ponte sull\'acqua navigabile', br['id'], br.get('name') or '', 'lungo', round(br['line'].length, 1), 'quota da', round(min(y for _, y, _ in out), 2), 'a', round(max(y for _, y, _ in out), 2), 'canali', len(br['nav']))
+for br in BRIDGES:   # quelli carrabili e ferroviari hanno la quota dalla rete: qui si segnala soltanto
+    if br['hw'] not in DRIVE_W and br['hw'] != 'rail' or 'x' in str(br['id']): continue
+    low = [y for x, y, z in br['pts'] if _navd(x, z) > 2.5 and y - 0.9 < NAV_LUCE]
+    if low: log('  ATTENZIONE ponte', br['hw'], br['id'], br.get('name') or '', 'basso sull\'acqua navigabile: impalcato', round(min(low), 2))
+log('ponti sull\'acqua navigabile: rifatti', _nnav, 'di cui chiudevano una rotta', sum(1 for c_ in _spc if any(c_)), 'rampe a terra', _nramp)
 # (3) il terreno non spunta mai sopra un impalcato (prima: viadotto Rio Sanda in A10, il monte davanti alla galleria
 # saliva sopra il ponte e faceva da trampolino). Sotto l'impalcato il terreno scende a 0.4 m sotto il piano stradale,
 # ai lati una scarpata 1:1 (trincea). Le testate (2 m) restano come sono: lì il terreno è la strada che arriva.
@@ -2616,6 +2859,7 @@ for p, pr in MANUF:   # vasche e piscine del DBT non già in OSM
     if any(w_[0].intersects(p) for w_ in WATER): continue
     xs, zs = np.array(p.exterior.coords).T if p.geom_type == 'Polygon' else np.array(max(p.geoms, key=lambda q: q.area).exterior.coords).T
     WATER.append((p, float(Hat(xs, zs).min()) + 0.15, 1))
+PIERS += [(p, 'pier') for p in QUAYS]
 log('acqua', len(WATER), 'moli', len(PIERS))
 
 # muri di cinta, recinzioni e siepi: DBT (divisori, filari) + OSM (barrier) + siepi viste sull'ortofoto.
@@ -3308,6 +3552,13 @@ npl = 0
 for br in BRIDGES:   # piloni ogni ~22 m dove l'impalcato è alto, spostati lungo il ponte fino a un punto libero
     ln = br['line']; L = ln.length; ss = [ln.project(Point(x, z)) for x, _, z in br['pts']]; ys = [y for _, y, _ in br['pts']]
     pl = []; nseg = max(1, int(round(L / 22.0)))
+    if 'nav' in br:   # sull'acqua navigabile: una pila per lato del canale, le altre ogni 16 m, mai dentro un canale
+        nseg = 0; cand = [v for a, b in br['nav'] for v in (a, b)]; cand += [v + sg * 16.0 * q for a, b in br['nav'] for v, sg in ((a, -1), (b, 1)) for q in range(1, 8)]
+        for sp in cand:
+            if sp < 3 or sp > L - 3 or any(a + 0.1 < sp < b - 0.1 for a, b in br['nav']): continue
+            q = ln.interpolate(sp); y = float(np.interp(sp, ss, ys))
+            if y - _floor(q.x, q.y) < 1.8 or any(math.hypot(q.x - p[0], q.y - p[2]) < 6 for p in pl) or not _free_ramp(q.x, q.y, 1.0): continue
+            pl.append((q.x, y, q.y))
     for k in range(1, nseg) if L > 14 else []:
         for off in (0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6, 8, -8, 10, -10):
             sp = L * k / nseg + off
@@ -3353,8 +3604,13 @@ for br in BRIDGES:
                     cur = []
                 else: cur.append((x, y, z))
         if len(cur) >= 2: runs.append(cur)
-    br['pa'] = [list(LineString(rr_).simplify(0.05).coords) for rr_ in runs]
+    br['pa'] = [simp3(rr_, 0.05) for rr_ in runs]
 log('parapetti dei ponti: punti tolti perché sopra una carreggiata', ncut)
+for br in BRIDGES:   # passerelle dove vanno anche i passanti: pedonali, senza carreggiate sotto (la mappa dei passanti è piana)
+    if br['hw'] not in ('footway', 'pedestrian', 'path', 'cycleway') or br['line'].length < 8: continue
+    mid_ = substring(br['line'], 3.0, br['line'].length - 3.0)
+    if not any(not r['bridge'] and r['line'].distance(mid_) < r['w'] / 2 + 0.5 for r in (roads[k] for k in road_tree.query(mid_.buffer(10)))): br['cm'] = 1
+log('passerelle percorse dai passanti', sum(1 for br in BRIDGES if br.get('cm')))
 for br in BRIDGES:
     for t_ in set(tile_of(x, z) for x, _, z in br['pts']): TILES[t_]['bridges'].append(br)
 for tu in TUNNELS:
@@ -3524,7 +3780,7 @@ for tj in range(NTZ):
             out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], wl=tu['wl'], wr=tu['wr'], cp=tu.get('cp', [0, 0]), p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
         hh_ = HOLE[j0:j0 + CPT, i0:i0 + CPT]
         if hh_.any(): out['ho'] = [int(v) for v in np.flatnonzero(hh_.ravel())]
-        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']]) for br in TD['bridges']]
+        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']], **({'sl': br['sl']} if br.get('sl') else {}), **({'cm': 1} if br.get('cm') else {})) for br in TD['bridges']]
         out['wa'] = []
         # fiumi: celle di 2.5 m ritagliate sull'alveo, quota per vertice (l'acqua scende verso il mare)
         tb = box(X0 + ti * TILE, Z0 + tj * TILE, X0 + (ti + 1) * TILE, Z0 + (tj + 1) * TILE)

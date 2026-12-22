@@ -525,6 +525,18 @@ export class World {
         if (inside) { G[j * N + i] = 255; R[j * N + i] = 0; }
       }
     }
+    // passerelle dove vanno i passanti (br.cm): l'impalcato è pavimento, sfumato sui bordi come nella mappa
+    for (const br of t.bridges) {
+      if (!br.cm) continue; const p = br.p, hw = br.w / 2 + 0.3;
+      for (let k = 0; k + 5 < p.length; k += 3) {
+        const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, m = hw + 1.2;
+        const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - m - t.ox) / cs)), i1 = Math.min(N - 1, Math.floor((Math.max(ax, ax + dx) + m - t.ox) / cs)), j0 = Math.max(0, Math.floor((Math.min(az, az + dz) - m - t.oz) / cs)), j1 = Math.min(N - 1, Math.floor((Math.max(az, az + dz) + m - t.oz) / cs));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const x = t.ox + (i + 0.5) * cs - ax, z = t.oz + (j + 0.5) * cs - az, u = Math.max(0, Math.min(1, (x * dx + z * dz) / L2)), v = 255 * Math.min(1, 0.5 + (hw - Math.hypot(x - dx * u, z - dz * u)) / 2.4);
+          if (v > G[j * N + i]) G[j * N + i] = v;
+        }
+      }
+    }
     return (t.wg = { G, R, B, N });
   }
   _wq(x, z, ch) {
@@ -1234,7 +1246,10 @@ export class World {
           f(v(0, 1), v(3, 1), v(2, 1), v(1, 1)); f(v(0, 0), v(1, 0), v(2, 0), v(3, 0));
           f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
         };
-        box(-hw, hw, ay - 0.9, ay - 0.02, by - 0.9, by - 0.02);
+        const sl = br.sl || 0.9;   // spessore della soletta (passerelle sull'acqua: sottile); la rampa bassa a terra è piena fino al suolo
+        let da = ay - sl, db = by - sl;
+        if (br.sl) { const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz); if (Math.min(ga, gb) > 0.1 && Math.max(ay - ga, by - gb) < 2) { da = Math.min(da, ga - 0.3); db = Math.min(db, gb - 0.3); } }
+        box(-hw, hw, da, ay - 0.02, db, by - 0.02);
         if (!br.pa) {   // dati vecchi: parapetti lungo tutto il ponte
           box(-hw, -hw + 0.3, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
           box(hw - 0.3, hw, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
@@ -1253,7 +1268,7 @@ export class World {
           f(v(0, 1), v(3, 1), v(2, 1), v(1, 1)); f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
           if (k === 0) f(v(1, 0), v(0, 0), v(0, 1), v(1, 1));
           if (k + 6 >= run.length) f(v(3, 0), v(2, 0), v(2, 1), v(3, 1));
-          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ay, by) });
+          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ay, by), sl: br.sl || 0.9 });
         }
       }
     }
@@ -1261,7 +1276,7 @@ export class World {
     for (const br of d.br) {
       const pl = br.pl || [];
       for (let k = 0; k + 2 < pl.length; k += 3) {
-        const cx = pl[k], top = pl[k + 1] - 0.9, cz = pl[k + 2], gm = this.groundAt(cx, cz), s = br.hw === 'rail' ? 1.1 : 0.8;
+        const cx = pl[k], top = pl[k + 1] - (br.sl || 0.9), cz = pl[k + 2], gm = this.groundAt(cx, cz), s = br.sl ? 0.4 : br.hw === 'rail' ? 1.1 : 0.8;
         const q0 = [[cx - s, cz - s], [cx + s, cz - s], [cx + s, cz + s], [cx - s, cz + s]];
         for (let e = 0; e < 4; e++) { const [x1, z1] = q0[e], [x2, z2] = q0[(e + 1) % 4]; P.push(x1, gm - 1, z1, x2, gm - 1, z2, x2, top, z2, x1, gm - 1, z1, x2, top, z2, x1, top, z1); }
         t.coll.push({ c: [cx, cz, s * 1.2], y1: top });

@@ -110,13 +110,14 @@ function console_(L, z, y, w = 0.7, h = 0.85) {
 }
 
 // ---- i tipi. Ognuno restituisce la geometria e, per chi guida, il posto (x, z) e l'altezza dell'anca (seat) con la posa
+// (top: il punto più alto sopra il galleggiamento, antenna o testa di chi guida: decide sotto quali ponti si passa)
 export const BOAT_SHAPES = {
-  gozzo: { k: 'gozzo', L: 6.2, W: 1.1, hr: 1.3, boat: true },
-  gommone: { k: 'gommone', L: 5.8, W: 1.2, hr: 1.5, boat: true },
-  motoscafo: { k: 'motoscafo', L: 6.8, W: 1.2, hr: 1.4, boat: true },
-  cabinato: { k: 'cabinato', L: 9.6, W: 1.6, hr: 2.6, boat: true },
-  acquascooter: { k: 'acquascooter', L: 3.2, W: 0.6, hr: 1.1, boat: true },
-  idrovolante: { k: 'idrovolante', L: 8.6, W: 1.6, hr: 3.2, plane: true, span: 11 },
+  gozzo: { k: 'gozzo', L: 6.2, W: 1.1, hr: 1.3, top: 1.75, boat: true },
+  gommone: { k: 'gommone', L: 5.8, W: 1.2, hr: 1.5, top: 1.9, boat: true },
+  motoscafo: { k: 'motoscafo', L: 6.8, W: 1.2, hr: 1.4, top: 1.8, boat: true },
+  cabinato: { k: 'cabinato', L: 9.6, W: 1.6, hr: 2.6, top: 3.3, boat: true },
+  acquascooter: { k: 'acquascooter', L: 3.2, W: 0.6, hr: 1.1, top: 1.8, boat: true },
+  idrovolante: { k: 'idrovolante', L: 8.6, W: 1.6, hr: 3.2, top: 3.8, plane: true, span: 11 },
 };
 // posto di guida: x (sinistra +), z, seat (anca sopra il galleggiamento), posa (RIDE: lean, arm, el, thigh, knee), occhio
 export const HELM = {

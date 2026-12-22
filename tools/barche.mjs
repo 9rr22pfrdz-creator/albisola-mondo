@@ -79,7 +79,15 @@ for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
 const hAt = (x, z) => { const q = cell(x, z); return q < 0 ? 50 : H[q]; };
 // dentro un molo: test esatto sui contorni (le celle a cavallo del bordo non contano), moli in una griglia di 50 m
 const PG = new Map();
-for (const p of piers) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.r.length; k += 2) { x0 = Math.min(x0, p.r[k]); x1 = Math.max(x1, p.r[k]); z0 = Math.min(z0, p.r[k + 1]); z1 = Math.max(z1, p.r[k + 1]); }
+const decks = [];   // impalcati dei ponti: sotto non si ormeggia e la pista dell'idrovolante non ci passa
+for (const f of fs.readdirSync(path.join(root, 'data/t'))) {
+  if (!f.endsWith('.json')) continue;
+  for (const b of JSON.parse(fs.readFileSync(path.join(root, 'data/t', f))).br || []) for (let k = 0; k + 5 < b.p.length; k += 3) {
+    const [ax, , az, bx, , bz] = b.p.slice(k, k + 6), L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue; const w = b.w / 2 + 1.5, nx = -(bz - az) / L * w, nz = (bx - ax) / L * w;
+    decks.push({ r: [ax + nx, az + nz, bx + nx, bz + nz, bx - nx, bz - nz, ax - nx, az - nz] });
+  }
+}
+for (const p of [...piers, ...decks]) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let k = 0; k < p.r.length; k += 2) { x0 = Math.min(x0, p.r[k]); x1 = Math.max(x1, p.r[k]); z0 = Math.min(z0, p.r[k + 1]); z1 = Math.max(z1, p.r[k + 1]); }
   for (let i = Math.floor(x0 / 50); i <= Math.floor(x1 / 50); i++) for (let j = Math.floor(z0 / 50); j <= Math.floor(z1 / 50); j++) { const k = i + ',' + j; if (!PG.has(k)) PG.set(k, []); PG.get(k).push(p.r); } }
 const inRing = (r, x, z) => { let c = false; const n = r.length / 2; for (let a = 0, b = n - 1; a < n; b = a++) { const xa = r[a * 2], za = r[a * 2 + 1], xb = r[b * 2], zb = r[b * 2 + 1]; if ((za > z) !== (zb > z) && x < (xb - xa) * (z - za) / (zb - za) + xa) c = !c; } return c; };
 const piAt = (x, z) => { const L = PG.get(Math.floor(x / 50) + ',' + Math.floor(z / 50)); return L ? L.some((r) => inRing(r, x, z)) : false; };

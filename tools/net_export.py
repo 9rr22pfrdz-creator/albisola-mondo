@@ -84,7 +84,7 @@ def export_net(g, path=None):
     for r in roads:
         if len(r['line'].coords) < 2 or r['line'].length < 0.5: continue
         tg = r['tags']
-        prof = r.get('prof')
+        prof = r['bprof'] if r['bridge'] and 'bprof' in r else r.get('prof')   # prima i ponti finivano nella rete a quota 0
         if prof is None: prof = deck_prof(r)
         items.append(dict(line=r['line'], nst=r.get('nst') or [], tags=tg, hw=r['hw'], rank=r['rank'], name=r['name'],
                           hwid=float(np.median(r['hw2'])) if 'hw2' in r else r['w'] / 2, oneway=bool(r['oneway']), urban=bool(r.get('urban')),
