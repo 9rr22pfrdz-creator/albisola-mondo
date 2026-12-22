@@ -175,7 +175,7 @@ export class Sviluppo {
     ] };
   }
   pagCatalogo() {
-    const G = this.G, gr = [['Auto', (v) => !v.two && !v.boat && !v.plane && !v.big && !v.siren], ['Furgoni, camion e autobus', (v) => v.big && !v.siren], ['Emergenza', (v) => v.siren], ['Moto e scooter', (v) => v.two && !v.bici], ['Biciclette', (v) => v.bici], ['Barche e idrovolante', (v) => v.boat || (v.plane && !v.air)], ['Aerei', (v) => v.air && !v.heli], ['Elicotteri', (v) => v.heli]];
+    const G = this.G, gr = [['Auto', (v) => !v.two && !v.boat && !v.plane && !v.big && !v.siren], ['Furgoni, camion e autobus', (v) => v.big && !v.siren && !v.plane], ['Emergenza', (v) => v.siren], ['Moto e scooter', (v) => v.two && !v.bici], ['Biciclette', (v) => v.bici], ['Barche e idrovolante', (v) => v.boat || (v.plane && !v.air)], ['Aerei', (v) => v.air && !v.heli], ['Elicotteri', (v) => v.heli]];
     return { t: 'Fai comparire', voci: () => { const L = [
       { t: 'Colore', opt: { l: [[-1, 'Di serie'], ...COLN.map((n, i) => [i, n])], get: () => this.colore, set: (v) => { this.colore = v; } }, d: 'Il colore del prossimo veicolo.' }, { t: 'Come arriva', opt: { l: [[false, 'Davanti a te'], [true, 'Ci sali subito']], get: () => this.sali, set: (v) => { this.sali = v; } }, d: 'Le barche e l\'idrovolante compaiono in acqua, nel mare libero più vicino.' }];
       for (const [t, f] of gr) { const V = G.VEHICLES.map((v, i) => [v, i]).filter(([v]) => f(v)); if (!V.length) continue; L.push({ tit: t }); for (const [v, i] of V) L.push({ t: v.n, sub: v.d, act: (M) => { const no = G.veicolo(i, this.colore < 0 ? null : G.PAINT[this.colore], this.sali); if (no) M.nota(no); else { M.chiudi(); G.flash(v.n + (this.sali ? '' : ' è qui')); } } }); }
