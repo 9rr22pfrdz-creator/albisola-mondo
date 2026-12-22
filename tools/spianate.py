@@ -290,16 +290,39 @@ def voce(a):
     v['posti'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), k=o['k'], **({'dentro': 1} if o.get('dentro') else {})) for o in c.get('posti', [])]
     v['eliporti'] = [dict(xz(o), r=o['r'], **({'k': o['k']} if o.get('k') else {})) for o in c.get('eliporti', [])]
     v['hangar'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), w=o['w'], d=o['d'], h=o['h'], nome=o['nome']) for o in c.get('hangar', [])]
-    for k in ('torre', 'manica', 'ingresso', 'insegna'):
+    for k in ('torre', 'manica', 'ingresso', 'insegna', 'pompa'):
         if c.get(k): v[k] = xz(c[k])
     if c.get('torre'): v['torre']['yaw'] = a.yaw(c['torre'].get('verso', '-t'))
+    if c.get('pompa'): v['pompa']['yaw'] = a.yaw(c['pompa'].get('verso', '-t'))
     if c.get('insegna'): v['insegna']['yaw'] = a.yaw(c['insegna'].get('verso', 't'))
     v['area'] = [[R(x, 1), R(z, 1)] for x, z in list(a.F.simplify(.5).exterior.coords)[:-1]]
     return v
 
 
+def cavi(a):
+    """linee elettriche: i sostegni nell'impronta se ne vanno e così ogni campata che ci passa sopra o che ci finiva (cavo interrato);
+    un sostegno senza più campate sparisce. Una campata = i pezzi in fila fra due sostegni, anche a cavallo di più riquadri"""
+    Z = a.F if a.road is None else a.F.union(a.road['line'].buffer(a.road['hw'] + 2)); RS = list(riquadri(a.F, 700)); pt = lambda x, z: (round(x, 1), round(z, 1))
+    pali = {pt(f[1], f[2]) for r in RS for f in r.d.get('ft', []) if f[0] in 'TPF'}; via = {q for q in pali if Z.buffer(1.5).contains(Point(q))}
+    pezzi = [f for r in RS for f in r.d.get('ft', []) if f[0] == 'C']; P = {}
+    def cima(k):
+        while P.setdefault(k, k) != k: k = P[k]
+        return k
+    for i, f in enumerate(pezzi):
+        for q in (pt(f[1], f[2]), pt(f[4], f[5])):
+            if q not in pali: P[cima(('c', i))] = cima(q)
+    togli = {cima(('c', i)) for i, f in enumerate(pezzi) if pt(f[1], f[2]) in via or pt(f[4], f[5]) in via or LineString([(f[1], f[2]), (f[4], f[5])]).intersects(a.F)}
+    if not togli and not via: return
+    fuori = {id(f) for i, f in enumerate(pezzi) if cima(('c', i)) in togli}; toccati = {q for f in pezzi if id(f) in fuori for q in (pt(f[1], f[2]), pt(f[4], f[5]))}
+    vivi = {q for f in pezzi if id(f) not in fuori for q in (pt(f[1], f[2]), pt(f[4], f[5]))}; via |= {q for q in pali & toccati if q not in vivi}; n = 0
+    for r in RS:
+        L = r.d.get('ft', []); K = [f for f in L if id(f) not in fuori and not (f[0] in 'TPF' and pt(f[1], f[2]) in via)]
+        if len(K) < len(L): r.d['ft'] = K; r.sa.add(a.c['id']); n += len(L) - len(K)
+    print('  linee elettriche: tolte', len(togli), 'campate e', len(via), 'sostegni,', n, 'pezzi')
+
+
 for a in AREE:
-    print(a.c['nome'], f'{a.L:.0f} m'); via_reale(a)
+    print(a.c['nome'], f'{a.L:.0f} m'); via_reale(a); cavi(a)
     pulisci(a); terreno(a); superfici(a); stendi(a)
 VOCI = [voce(a) for a in AREE]
 for p in CFG.get('piazzole', []):   # eliporti fuori dai campi: su un tetto piano (id del palazzo) o su un molo
