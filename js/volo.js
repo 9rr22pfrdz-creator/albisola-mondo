@@ -169,6 +169,9 @@ function groundStep(car, A, P, dt, thr, brk, pw, inp) {
   if (P.chute) { if (A.lev < 0.05 && u > 24 && A.flying > 0 && brk > 0.2 && !A.chute) { A.chute = 0.01; car.events.push({ t: 'paracadute' }); } if (A.chute) { A.chute = Math.min(1, A.chute + dt * 1.6); if (u < 7 || A.lev > 0.1) { A.chute = 0; A.flying = 0; car.events.push({ t: 'sgancio' }); } } }
   a -= drag(P, V) * Math.sign(u) + 0.0016 * A.chute * u * u + 0.0009 * A.air * u * V;
   if (A.lev > 0.02 && A.lev < 0.45 && u > 0) a = Math.min(a, clamp((A.lev * 45 - u) * 1.2, -1.5, 9));   // rullaggio: con poca manetta si va piano e la velocità resta quella, senza dover frenare di continuo
+  // modo facile, accanto a una pista: a manetta tutta avanti si rulla lo stesso piano finché non si è sull'asse con abbastanza pista davanti
+  if (A.free || A.solo || P.float || A.lev < 0.02) A.passo = 0; else if (V < 12) A.passo = passo(car, P, pw);
+  if (A.passo) { a = Math.min(a, clamp((9 - 3 * Math.abs(st) - u) * 1.2, -3, 9)); if (A.lev > 0.45 && A.t - (A.passoT ?? -9) > 7) { A.passoT = A.t; car.events.push({ t: 'passo', corta: A.passo > 1 }); } }
   if (back) u += clamp(-1.3 - u, -1.2 * dt, 1.2 * dt);
   else { u += a * dt; const s = stop * dt; u = Math.abs(u) <= s && Math.abs(a) < stop ? 0 : u - Math.sign(u) * Math.min(Math.abs(u), s); }
   if (!thr && A.lev < 0.02 && Math.abs(u) < 0.05 && !back) u = 0;
@@ -194,6 +197,16 @@ function groundStep(car, A, P, dt, thr, brk, pw, inp) {
   if (car.y > g + 0.6 && u > P.vs * 0.5) { A.V[1] = car.vy; car.fly = car.air = true; car.events.push({ t: 'takeoff', fall: true }); return; }
   // urti a terra: fusoliera come i veicoli di strada, le ali contro i muri
   car.collide(); wingGround(car, A, P);
+}
+// rullaggio (modo facile): 0 via libera, 1 accanto a una pista ma non in asse, 2 in asse ma con meno pista davanti di quella che serve per staccarsi
+function passo(car, P, pw) {
+  let r = 0; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+  for (const p of car.w.piste || []) {
+    const l = Math.hypot(p.bx - p.ax, p.bz - p.az), ux = (p.bx - p.ax) / l, uz = (p.bz - p.az) / l, s = (car.x - p.ax) * ux + (car.z - p.az) * uz, off = Math.abs((car.x - p.ax) * uz - (car.z - p.az) * ux), c = fx * ux + fz * uz;
+    if (s < -150 || s > l + 150 || off > 130) continue; if (off > p.w / 2 + 3 || Math.abs(c) < 0.93) { r = r || 1; continue; }
+    if ((c > 0 ? l - s : s) > 0.7 * (P.vr * P.vr - car.u * car.u) / (P.acc * Math.max(0.3, pw))) return 0; r = 2;
+  }
+  return r;
 }
 // le punte delle ali contro palazzi e muri mentre si rulla: si ferma e si gira via
 function wingGround(car, A, P) {

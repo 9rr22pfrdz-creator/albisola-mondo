@@ -172,6 +172,7 @@ export class Velivoli {
     if (e.t === 'bordo') { if (mio) flash('Confine della zona: si torna indietro'); return true; }
     if (e.t === 'paracadute') { if (mio) flash('Paracadute freno'); audio.whoosh && audio.whoosh(0.8); return true; }
     if (e.t === 'sgancio') return true;
+    if (e.t === 'passo') { if (mio) flash(e.corta ? 'Pista troppo corta da qui: arriva in fondo e girati' : 'Mettiti in asse sulla pista: poi parte a tutta'); return true; }
     if (e.t === 'crash') {
       if (N.dead) return true; const soft = e.soft;
       if (soft && e.how === 'mare') { audio.splash ? audio.splash(8) : audio.thud(3); if (mio) flash('In acqua! Il velivolo affonda'); return true; }
