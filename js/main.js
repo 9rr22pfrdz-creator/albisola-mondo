@@ -1426,8 +1426,8 @@ function padTick(dt) {
     return;
   }
   const pausa = !$('#menu').classList.contains('hide'); if (q.l3 && ST.horn && (pausa || MAP.open || SV.st)) hornSet(false);   // col menu aperto il clacson non resta a suonare
-  if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, hit, dt); return; }
-  if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }
+  if (!$('#rep').classList.contains('hide')) { PAD.fermo = true; if (hit('b') || hit('start')) repClose(); return; }   // prima del menu: può stargli sopra
+  if (pausa) { PAD.fermo = true; if (window.__game.padMenu) window.__game.padMenu(p, q, dt); return; }
   if (MAP.open) {   // la levetta sposta la mappa sotto il mirino al centro, A sceglie il punto e poi ci porta (come Invio)
     PAD.fermo = true; const tasto = (code) => mapKey({ code, preventDefault() {} }); mapMira(true); if (Math.hypot(p.lx, p.ly) > 0.15) { MAP.x += p.lx * dt * 620 / MAP.s; MAP.z += p.ly * dt * 620 / MAP.s; mapVia(); mapDraw(); }
     for (const [k, c] of [['su', 'ArrowUp'], ['giu', 'ArrowDown'], ['sx', 'ArrowLeft'], ['dx', 'ArrowRight'], ['rb', 'Equal'], ['lb', 'Minus'], ['y', 'KeyC'], ['a', 'Enter'], ['b', 'Escape'], ['start', 'Escape']]) if (hit(k)) { tasto(c); if (!MAP.open) break; }
@@ -2810,7 +2810,6 @@ const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click(
   crediti: [['Città e strade', 'Edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m). Strade, alberi e negozi © OpenStreetMap contributors, licenza ODbL. Colori, persiane, negozi e parcheggi delle vie fotografate letti da foto di riferimento private.'], ['Persone', 'Corpi, vestiti e capelli dalle risorse di MakeHuman (CC0), rielaborati con Blender. Movimenti dalla Universal Animation Library 1 e 2 di Quaternius (CC0).'], ['Radio', 'Elenco delle stazioni da radio-browser.info.'], ['Motore e caratteri', 'Disegnato con three.js (MIT). Caratteri Oswald e Roboto Condensed (SIL Open Font License).'], ['Progetto', `Personale, non commerciale. Versione ${V}.`]],
 });
 if (OPT.dev) SVI.accendi();
-const JP = { prima: {} };   // com'erano croce e levetta un momento fa nel menu di pausa (js/pausa.js)
 
 // ---------------- ciclo
 let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT = 0, miniT = 0;
@@ -2824,8 +2823,10 @@ Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, draw
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
 Object.assign(window.__game, { CMD, STR, PAD, padTick, updateCmd, FERMO, radioApri, radioStazioni, lasciaTutto, toggleMenu, flash });   // schermo e comandi (gt58)
-// il joypad in gioco (padTick) passa di qui quando il menu di pausa o la schermata iniziale sono aperti: p i tasti, hit(k) appena premuto
-window.__game.padMenu = (p, hit, dt) => { const q = { ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 }; PAUSA.joypad(q, JP.prima, dt); JP.prima = q; };
+// il joypad in gioco (padTick) passa di qui quando il menu di pausa è aperto: p i tasti, prima quelli del fotogramma prima (quello
+// vero, non dell'ultima volta nel menu: se no lo Start che lo apre, ancora premuto, lo richiuderebbe subito)
+const padCroce = (p) => ({ ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 });
+window.__game.padMenu = (p, prima, dt) => PAUSA.joypad(padCroce(p), padCroce(prima), dt);
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
