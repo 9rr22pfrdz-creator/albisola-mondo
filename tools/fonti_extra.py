@@ -27,9 +27,14 @@ CULTO = {'church', 'cathedral', 'chapel', 'basilica', 'monastery_church'}
 LUOGHI = {
     ('way', 203050553): dict(n='Torre della darsena', h=65.0, kind='vetro', uf=8, piani=17, col='#e9e7e1', piatto=1),
     ('way', 203049874): dict(n='Crescent', h=16.5, kind='condo', uf=3, piani=5, col='#d8cdb8', piatto=1),                 # ~5 piani, pietra e stucco
-    ('way', 203049193): dict(n='Grattacielo Leon Pancaldo', kind='condo', uf=2, piani=16, piatto=1),                      # 16 piani, 1938-41
+    ('way', 203049193): dict(n='Grattacielo Leon Pancaldo', kind='condo', uf=2, piani=16, col='#d9c7a2', piatto=1),       # 16 piani, 1938-41, pietra color sabbia
     ('way', 203050740): dict(n='Villa Faraggiana', kind='condo', uf=0, col='#9c3f35'),                                    # rosso cupo, stucchi chiari
     ('nome', 'Comune di Savona'): dict(n='Palazzo Civico', kind='condo', uf=2, col='#e4ddcc', piatto=1),                             # marmo chiaro
+    ('way', 203049951): dict(n='Torre del Brandale', kind='chiesa', uf=4, col='#b7a294', piatto=1),                        # intonaco grigio rosato
+    ('way', 203048686): dict(n='Palazzo degli Anziani', kind='chiesa', uf=4, col='#cbaa9b'),                              # muro rosa quasi cieco
+    ('way', 27473424): dict(n='Mercato Civico', kind='industria', uf=5, col='#bd6b57', piatto=1),                         # rosso mattone, due piani
+    ('way', 203048951): dict(n='Palazzo di Giustizia', kind='condo', uf=2, col='#cfc6b3', piatto=1),                      # lama di cemento dietro la vetrata
+    ('way', 203048911): dict(n='Palazzo Della Rovere', kind='storico', uf=0, col='#c6baa6', piatto=1),                     # fronte su via Pia
     ('way', 368946124): dict(n='Palacrociere 2', kind='vetro', uf=8, piani=2, col='#dfe3e4', piatto=1),
     ('nome', 'Palacrociere'): dict(n='Palacrociere', kind='vetro', uf=8, piani=3, col='#e8e8e4', piatto=1),               # acciaio e pareti vetrate
 }
@@ -124,8 +129,11 @@ def timpani(LANDMARK_B, WAYS, poly_of_way, log):
         if pz is None or pz.distance(b['P']) > 40: continue
         R = list(b['P'].minimum_rotated_rectangle.exterior.coords); q, c = pz.centroid, b['P'].centroid
         (x0, z0), (x1, z1) = min(zip(R, R[1:]), key=lambda e: math.hypot((e[0][0] + e[1][0]) / 2 - q.x, (e[0][1] + e[1][1]) / 2 - q.y))
-        m = 0.18   # il frontone sta sull'avancorpo centrale
-        xa, za, xb, zb = x0 + (x1 - x0) * m, z0 + (z1 - z0) * m, x1 - (x1 - x0) * m, z1 - (z1 - z0) * m
+        # il frontone sta sull'avancorpo: il tratto di pianta che tocca quel lato (o la parte centrale se la pianta lo tocca quasi tutto)
+        l = math.hypot(x1 - x0, z1 - z0) or 1; ux, uz = (x1 - x0) / l, (z1 - z0) / l
+        sv = [(x - x0) * ux + (z - z0) * uz for x, z in b['P'].exterior.coords if abs((z - z0) * ux - (x - x0) * uz) < 0.8]
+        s0, s1 = (min(sv), max(sv)) if len(sv) > 1 and 0.3 * l < max(sv) - min(sv) < 0.9 * l else (0.18 * l, 0.82 * l)
+        xa, za, xb, zb = x0 + ux * s0, z0 + uz * s0, x0 + ux * s1, z0 + uz * s1
         L = math.hypot(xb - xa, zb - za) or 1; nx, nz = -(zb - za) / L, (xb - xa) / L
         if (c.x - xa) * nx + (c.y - za) * nz < 0: nx, nz = -nx, -nz       # verso l'interno
         out.append(('timpano', xa, za, xb, zb, b['eave'], L * 0.16, nx * 2.5, nz * 2.5, b['col']))

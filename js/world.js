@@ -851,7 +851,7 @@ export class World {
       const coll = []; let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
       const pz = b.pz;   // corpo sospeso sopra un portico: pilastri, archi e pavimento li fa PorticoBuilder
       if (pz) (t.porB || (t.porB = [])).push(b);
-      if (b.k === 'torre') (t.towB || (t.towB = [])).push(b);
+      if (b.k === 'torre' && senza !== 'tutto') (t.towB || (t.towB = [])).push(b);
       for (let q = 0; q < n; q++) {
         const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1];
         coll.push(xa, za); minx = Math.min(minx, xa); maxx = Math.max(maxx, xa); minz = Math.min(minz, za); maxz = Math.max(maxz, za);

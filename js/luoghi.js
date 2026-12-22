@@ -6,15 +6,18 @@
 // nessuno shader in più. S = { quad(a, b, c, d, col), tri(a, b, c, col), prism, post, ground(x, z), lin(0xrrggbb), coll, t, d,
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
 import { PORTO } from './luoghi_porto.js?v=gt55';
-import { CENTRO } from './luoghi_centro.js?v=gt55';
+import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt55';
 import { PAESI } from './luoghi_paesi.js?v=gt55';
 
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI };
+// monumenti e oggetti senza palazzo: { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
+const PUNTI = [...CENTRO_PUNTI];
 export const senzaDi = (id) => { const l = TUTTI[id]; return l ? l.senza : undefined; };
 
 export function buildLuoghi(t, d, S) {
   let qui = null; for (const b of d.b) { const l = TUTTI[b.id]; if (l && l.fai) (qui || (qui = [])).push([l, b]); }
-  if (!qui) return;
+  const T = d.ox === undefined ? null : PUNTI.filter((p) => p.x >= d.ox && p.x < d.ox + 200 && p.z >= d.oz && p.z < d.oz + 200);
+  if (!qui && !(T && T.length)) return;
   const { quad } = S;
   S.t = t; S.d = d; S.coll = t.coll;
   S.lato = (b, q) => {
@@ -30,5 +33,6 @@ export function buildLuoghi(t, d, S) {
     quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), k(.95)); quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), k(.95));
     quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), col); quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), k(.7));
   };
-  for (const [l, b] of qui) try { l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
+  for (const p of T || []) try { p.fai(S, p.x, p.z); } catch (e) { console.warn('luogo', p.x, p.z, e && e.message); }
+  for (const [l, b] of qui || []) try { l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
 }
