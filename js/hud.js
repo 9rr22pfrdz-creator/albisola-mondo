@@ -1,5 +1,6 @@
 // Partita e interfaccia: salvataggio, statistiche, soldi, nomi delle zone, messaggi d'aiuto.
 // Tutto resta nel browser (localStorage); niente dati mandati fuori.
+import { icona, NOMI } from './icone.js?v=gt57';
 const KEY = 'albgt.save';
 const blank = () => ({ v: 1, money: 0, t: 0, car: null, hero: null, st: { car: 0, foot: 0, swim: 0, vmax: 0, jumps: 0, smash: 0, splash: 0, exits: 0, air: 0, stolen: 0, peds: 0, ko: 0, deaths: 0, shots: 0, downed: 0, blasts: 0, meals: 0, robbed: 0, shops: 0, clothes: 0, killed: 0, rescues: 0 }, zones: [], tips: [], hp: 100, armor: 0 });
 export function newGame() { return blank(); }
@@ -48,14 +49,25 @@ export function statRows(g, nZones, X = {}) {
   ];
 }
 
-// riquadro d'aiuto in alto a sinistra: un messaggio alla volta, in coda; quelli "una volta sola" restano segnati nella partita.
+// riquadro dei consigli: un messaggio alla volta, in coda; quelli "una volta sola" restano segnati nella partita.
 // hold(m): un messaggio che ora non va (per esempio quelli sulla guida dentro un negozio) aspetta in coda, e se è già sullo
 // schermo torna in coda. o.ok(): il messaggio vale solo finché è vero (vicino a quella porta, con quel menu aperto, in quel
 // negozio): se smette di valere esce dalla coda o dallo schermo e, se non è rimasto in vista almeno 3 s, non conta come visto (tornerà
 // quando servirà di nuovo).
 // o.first: passa davanti a tutti, anche a quello sullo schermo (quello del menu appena aperto)
+// (gt58) [nome] nel testo diventa l'icona di quel pulsante (js/icone.js). Sul telefono (max: quante lettere ci stanno) un consiglio
+// lungo si divide alle frasi in pagine, una dopo l'altra, così non copre mai la strada né gli altri riquadri
+const PER_SEC = 17;   // lettere al secondo, a leggere con calma guidando
+export function pagine(t, max) {
+  if (!max || t.length <= max) return [t];
+  const P = [], fr = t.match(/[^.;:!?]+[.;:!?]*\s*/g) || [t]; let c = '';
+  const metti = (q) => { if (c && (c + q).trim().length > max) { P.push(c.trim()); c = ''; } c += q; };
+  for (const f of fr) if (f.trim().length <= max) metti(f); else for (const w of f.split(/(?<=\s)/)) metti(w);   // una frase troppo lunga si divide fra le parole
+  if (c.trim()) P.push(c.trim());
+  return P;
+}
 export class Help {
-  constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; this.hold = null; this.over = []; this.giu = 0; this.chk = 0; }
+  constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; this.hold = null; this.max = null; }
   tip(id, text, secs = 7, o = null) {
     if (id) { if (this.g.tips.includes(id) || this.q.some(m => m.id === id) || (this.cur && this.cur.id === id)) return false; }
     const m = { id, text, secs, ok: o && o.ok };
@@ -65,27 +77,30 @@ export class Help {
   }
   clear() { this.q.length = 0; this.t = 0; this.cur = null; this.el.classList.remove('show'); }
   unseen(m) { const k = this.g.tips.indexOf(m.id); if (k >= 0) this.g.tips.splice(k, 1); }
-  // sugli schermi stretti il navigatore e il riquadro delle gare arrivano fin sopra il consiglio: allora il consiglio sta sotto di loro
-  scosta() {
-    this.chk = 0.25; const r = this.el.getBoundingClientRect(), top = r.top - this.giu; let y = top;
-    for (const e of this.over) { const q = e.getBoundingClientRect(); if (q.width && q.left < r.right && q.right > r.left && q.top < y + r.height && q.bottom > y) y = q.bottom + 6; }
-    if (Math.abs(y - top - this.giu) > 0.5) { this.giu = y - top; this.el.style.marginTop = this.giu + 'px'; }
+  pagina(m) {
+    const t = m.pp[m.pg], n = m.pp.length; this.t = n > 1 ? Math.max(4, t.length / PER_SEC, m.secs * t.length / m.text.length) : m.secs;
+    this.el.innerHTML = t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\[([a-z]+)\]/g, (a, k) => (NOMI.includes(k) ? icona(k) : a)) + (n > 1 ? `<small>${m.pg + 1} di ${n}</small>` : '');
+    this.el.classList.add('show');
   }
   update(dt) {
-    const H = this.hold; if (this.cur && (this.chk -= dt) <= 0) this.scosta();
+    const H = this.hold; if (this.cur) this.cur.vt += dt;   // vt: da quanto è in vista
     for (let i = this.q.length - 1; i >= 0; i--) if (this.q[i].ok && !this.q[i].ok()) this.q.splice(i, 1);   // fuori contesto: via
-    if (this.cur && this.cur.ok && !this.cur.ok()) { if (this.cur.secs - this.t < 3) this.unseen(this.cur); this.cur = null; this.el.classList.remove('show'); this.t = -0.3; }
+    if (this.cur && this.cur.ok && !this.cur.ok()) { if (this.cur.vt < 3) this.unseen(this.cur); this.cur = null; this.el.classList.remove('show'); this.t = -0.3; }
     if (this.cur && H && H(this.cur)) { const m = this.cur; this.unseen(m); this.q.unshift(m); this.t = 0; }   // torna in coda
-    if (this.cur) { this.t -= dt; if (this.t <= 0) { this.cur = null; this.el.classList.remove('show'); this.t = -0.6; } return; }
+    if (this.cur) {
+      this.t -= dt; if (this.t > 0) return;
+      if (++this.cur.pg < this.cur.pp.length && !this.q.includes(this.cur)) { this.pagina(this.cur); return; }
+      this.cur = null; this.el.classList.remove('show'); this.t = -0.6; return;
+    }
     if (this.t < 0) { this.t += dt; return; }
     const i = H ? this.q.findIndex((q) => !H(q)) : 0; if (i < 0) return;
     const m = this.q.splice(i, 1)[0]; if (!m) return;
-    this.cur = m; this.t = m.secs; this.el.textContent = m.text; this.scosta(); this.el.classList.add('show');
+    m.pp = pagine(m.text, this.max ? this.max() : 0); m.pg = 0; m.vt = 0; this.cur = m; this.pagina(m);
     if (m.id) this.g.tips.push(m.id);
   }
 }
 
-// scritta grande in basso a destra (zona, veicolo): compare, resta, svanisce
+// scritta grande (zona, veicolo): compare, resta, svanisce
 export class Banner {
   constructor(el) { this.el = el; this.t = 0; }
   show(big, small = '', secs = 4) { this.el.innerHTML = ''; const b = document.createElement('b'); b.textContent = big; this.el.appendChild(b); if (small) { const s = document.createElement('span'); s.textContent = small; this.el.appendChild(s); } this.el.classList.add('show'); this.t = secs; }

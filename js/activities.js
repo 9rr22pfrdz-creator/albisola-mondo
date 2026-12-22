@@ -3,6 +3,7 @@
 // del Ricettatore. Posti e percorsi vengono da data/attivita.json (tools/attivita.mjs).
 // Niente parte da sola: arrivati al segno compare la proposta («Partecipa alla gara», «Senti cosa cerca») e si sceglie.
 // Il gioco (main.js) passa le sue funzioni in H: così questo modulo non dipende da main.
+import { metti } from './icone.js?v=gt57';
 import * as THREE from 'three';
 
 const NEAR = 11;          // entro quanto dal segno compare la proposta
@@ -168,7 +169,7 @@ export class Activities {
     $('#actRes').classList.add('hide'); $('#actBox').classList.add('hide');
     if (!retry) this.navWas = this.H.navGet();
     this.H.placeCar(r.x, r.z, r.a); this.H.navSet(r.cp[0][0], r.cp[0][1], 'Checkpoint 1');
-    this.H.help.tip('gara', 'Gara: passa dentro le colonne gialle una dopo l\'altra (il navigatore ti porta alla prossima) prima che il tempo finisca. Scendere dal veicolo o distruggerlo la fa fallire; ✕ in alto per ritirarti.', 9);
+    this.H.help.tip('gara', 'Gara: passa dentro le colonne gialle una dopo l\'altra (il navigatore ti porta alla prossima) prima che il tempo finisca. Scendere dal veicolo o distruggerlo la fa fallire; la crocetta accanto al tempo per ritirarti.', 9);
   }
   count(dt, S) {
     const r = this.R;
@@ -228,11 +229,11 @@ export class Activities {
     const el = $('#actHud');
     if (this.st === 'run' || this.st === 'count') {
       const r = this.R, left = r.time - this.t; el.classList.remove('hide'); el.classList.toggle('late', this.st === 'run' && left < 15);
-      $('#actTime').textContent = this.st === 'count' ? fmtT(0) : fmtT(this.t); $('#actInfo').textContent = `${r.n} · checkpoint ${Math.min(this.i + 1, r.cp.length)}/${r.cp.length} · resta ${fmtT(this.st === 'count' ? r.time : left)}`;
+      delete $('#actTime').dataset.ico; $('#actTime').textContent = this.st === 'count' ? fmtT(0) : fmtT(this.t); $('#actInfo').textContent = `${r.n} · checkpoint ${Math.min(this.i + 1, r.cp.length)}/${r.cp.length} · resta ${fmtT(this.st === 'count' ? r.time : left)}`;
       $('#actQuit').classList.remove('hide'); return;
     }
     const o = this.A.ord;
-    if (o && this.st !== 'res') { el.classList.remove('hide', 'late'); $('#actTime').textContent = '🚗'; $('#actInfo').textContent = `Ordine: ${o.n} · portala al Ricettatore · ${euro(o.pay)}`; $('#actQuit').classList.add('hide'); return; }
+    if (o && this.st !== 'res') { el.classList.remove('hide', 'late'); metti($('#actTime'), 'auto'); $('#actInfo').textContent = `Ordine: ${o.n} · portala al Ricettatore · ${euro(o.pay)}`; $('#actQuit').classList.add('hide'); return; }
     el.classList.add('hide');
   }
   // ---------- auto su commissione
