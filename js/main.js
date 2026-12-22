@@ -526,7 +526,7 @@ function explodeVehicle(b) {
   const x = b.x, y = b.y, z = b.z;
   if (b.c) { const c = b.c; CABS.eject(c); c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
   if (b.o) { b.o.wreck = true; b.o.mine = false; b.o.vx += (Math.random() - 0.5) * 2; b.o.vz += (Math.random() - 0.5) * 2; b.o.w += (Math.random() - 0.5); }
-  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(car.x, car.z) < -0.35) { car.sink = 0.01; car.fly = false; } if (car.S.volo) VOL.scoppiato(); }   // una barca (o l'idrovolante) che scoppia in mare affonda
+  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(car.x, car.z) < -0.35 && !(car.fly && car.y > 3)) { car.sink = 0.01; car.fly = false; } if (car.S.volo) VOL.scoppiato(); }   // una barca (o l'idrovolante) che scoppia in mare affonda; in volo prima viene giù (js/velivoli.js)
   // la Maestrale bruciata resta un relitto: dal menu ne arriva una nuova (un modello nuovo, non quello bruciato)
   if (VEHICLES[b.M.veh].hero) newHeroCar();
   regSync(b.M);   // un veicolo registrato che scoppia: dal garage ne arriva uno nuovo
@@ -1561,7 +1561,7 @@ function toggleFoot() {
   }
 }
 function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel punto dato
-  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false);
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false); ST.fy0 = ST.fp0 = undefined;   // un lancio interrotto a metà non gira la visuale del successivo
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0;
 }
 function carNow(t) {
@@ -2883,7 +2883,7 @@ Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClo
 Object.assign(window.__game, { CAMPI, PISTE });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // ai comandi di un velivolo parlano solo i consigli di volo: officine, bar, guida e gare aspettano che si scenda (gt59)
-const VOLOTIPS = new Set(['eli', 'aereo', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
+const VOLOTIPS = new Set(['eli', 'idro2', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
 // (gt59 velivoli, prove) n passi di volo senza disegnare; f(car, inp, i): il pilota automatico della prova, true per fermarsi. A gioco in pausa (ST.paused) il disegno segue
 const voloSim = (n, dt = 1 / 60, f) => { for (let i = 0; i < n; i++) { if (f && f(car, inp, i)) return i; if (ST.mode === 'car') car.update(dt, inp); else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); } carEvents(); VOL.update(dt); volaAlto(); updateSea(dt); updateLeft(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateLife(dt); } return n; };
 Object.assign(window.__game, { voloSim, VOL, startAir, isAir, isTerra, carNow, footNow, camLook, frameCam: updateCamera });   // velivoli (prove, gt59)
@@ -3150,7 +3150,7 @@ function frame(now) {
     readInput(dt); snapAfterTeleport(dt);
     if (INT.shown) {   // dentro un negozio: fuori è tutto fermo (traffico, pedoni, scoppi, raccolte, navigatore); passa solo il tempo
       updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);
-      ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
+      ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); VOL.son.update(dt, car, 0); updateCity(dt);
     } else {
     car.T = SEA.t;   // un orologio solo per le onde: quello del mare disegnato
     if (SVI.fermo) car.events.length = 0;   // camera libera o terreno in arrivo: il giocatore resta fermo dov'è
@@ -3160,7 +3160,7 @@ function frame(now) {
     updateService(dt); updateNav(dt);
     { const [hx, hz] = herePos(); INT.update(dt, ST.mode === 'foot' && ST.started && !LIFE.dead && !(hero.down > 0) && !MENU.open && !SV.st && !MAP.open && !BOARD.on, hx, hz, ST.mode === 'car' && ST.started && !LIFE.dead && !MAP.open); }   // le porte attorno a dove si è davvero (anche in auto)
     if (INT.shown) {   // appena entrati (la stanza è pronta e l'eroe ci è dentro): fuori si ferma già da questo fotogramma, non si fa sparire la strada
-      ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); updateCity(dt);
+      ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); VOL.son.update(dt, car, 0); updateCity(dt);
     } else {
     doorTips(dt);
     NFX.update(dt, NAV, ST.mode !== 'car', camera.position);
@@ -3176,7 +3176,7 @@ function frame(now) {
     }
     }
     dt = rdt;
-  } else audio.nosHiss(0);   // in pausa il sibilo del NOS non resta acceso
+  } else { audio.nosHiss(0); VOL.son.update(dt, car, 0); }   // in pausa il sibilo del NOS non resta acceso, e nemmeno elica, rotore e cicalino di stallo (gt59)
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
   const PCg = NOW.group; PCg.position.set(car.x, car.y + 0.02 + (NOW.rideY || 0), car.z);
