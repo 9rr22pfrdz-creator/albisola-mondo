@@ -170,9 +170,9 @@ const TELAIO = {
     tetto(S, r, g + H + 0.02, cl(0xc9beb0));
   },
 };
-// piastra di un piano tra i due corpi della corte: negozi sotto, terrazza col parapetto di vetro sopra (è un ingombro in più)
+// piastra di un piano tra i due corpi della corte (a levante resta il passaggio con le porte): negozi sotto, terrazza col parapetto di vetro sopra (è un ingombro in più)
 function piastra(S, g) {
-  const r = [[-2093.6, 3140.6], [-2055.3, 3134.9], [-2052.3, 3155.6], [-2090.9, 3161.4]], p = cl(PANNA), ve = cl(VERDEC), vs = cl(0x5f8f90), scu = cl(0x3a4a4c), b = { r: r.flat() }, H = 4.4;
+  const r = [[-2093.6, 3140.6], [-2059.4, 3135.5], [-2056.4, 3156.2], [-2090.9, 3161.4]], p = cl(PANNA), ve = cl(VERDEC), vs = cl(0x5f8f90), scu = cl(0x3a4a4c), b = { r: r.flat() }, H = 4.4;
   for (let q = 0; q < 4; q++) {
     const l = S.lato(b, q), B = banco(S, l.a, l.u, l.n), m = Math.round(l.L / 5);
     B.box(-0.6, l.L + 0.6, -0.5, 0.6, g + H - 0.45, g + H, p, 'fseb'); B.fronte(0, l.L, 0.4, g + H, g + H + 1.05, ve); B.box(0, l.L, 0.36, 0.44, g + H + 1.05, g + H + 1.12, p, 'fa');
