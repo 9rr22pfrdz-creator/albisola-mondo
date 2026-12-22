@@ -115,7 +115,7 @@ IMBOCCHI = [(0, 2537, 2635, 2), (0, 2908, 3013, 2), (0, 5305, 5547, 2), (0, 6909
 # oggetti sul bordo destro: colonnine SOS, lampioni (inizio, fine: uno ogni 40 m), portali segnaletici a cavallo della carreggiata
 SOS = [(0, 7405), (0, 10850), (0, 14715), (1, 4600), (1, 11575)]
 LAMPIONI = [(0, 830, 1120), (0, 3350, 3640), (1, 13950, 15400)]
-PORTALI = [(0, 720), (0, 7415)]
+PORTALI = [(0, 720, 3), (0, 7415, 2)]   # 2 a messaggio variabile, 3 verde con le indicazioni di corsia
 # solo descrizione, per ora non disegnati: piazzole di sosta, corsia larga o zebrata a destra, cavalcavia e passerelle (questi ci sono già da OSM)
 PIAZZOLE = [(0, 7300, 7360), (0, 10820, 10880), (0, 14690, 14740), (0, 14985, 15020), (1, 1600, 1640), (1, 1755, 1890), (1, 11540, 11600)]
 BANCHINA_ZEBRATA = [(0, 2440, 2537), (0, 2760, 2908), (1, 3250, 3430), (1, 3640, 3780), (1, 4316, 4420), (1, 5320, 5380), (1, 7571, 7640), (1, 8820, 8930), (1, 13226, 13350)]

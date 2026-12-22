@@ -3,7 +3,7 @@
 // Tipi e posizioni vengono dal costruttore del mondo (tools/autostrada.py, dagli indizi di tools/indizi_a10.py): qui c'è
 // solo la forma. Tutto finisce nella geometria a colori dei muri del riquadro: nessuna draw call e nessun materiale in più.
 const STILI = 'gGnNpcsvtxkbwujramod';   // lo stesso ordine sta in tools/autostrada.py
-const ZINC = [0.34, 0.36, 0.37], ZINCt = [0.44, 0.46, 0.47], PALO = [0.24, 0.26, 0.27], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
+const ZINC = [0.27, 0.285, 0.295], ZINCt = [0.35, 0.37, 0.38], PALO = [0.24, 0.26, 0.27], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
 const VERDE = [0.12, 0.26, 0.115], VERDEc = [0.17, 0.34, 0.16], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.42, 0.33, 0.16], SABBIAc = [0.52, 0.42, 0.22], SABBIAp = [0.40, 0.32, 0.20], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
 const TUBO = [0.17, 0.12, 0.09], BRUNO = [0.22, 0.15, 0.10], VETRO = [0.20, 0.29, 0.27], VETROb = [0.20, 0.15, 0.11], PIETRA = [0.34, 0.31, 0.27], RETE = [0.10, 0.16, 0.13], FOGLIE = [0.055, 0.13, 0.04];
 const tinta = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
@@ -130,12 +130,17 @@ function oggetto(world, t, w, { quad, prism, post }) {
     const [a0, b0] = at(-0.35, 0), [a1, b1] = at(0.35, 0); prism(a0, b0, a1, b1, 0.03, y + 2.2, y + 2.9, y + 2.2, y + 2.9, [0.02, 0.10, 0.36], [0.02, 0.10, 0.36], true, true);
     const [c0, e0] = at(-0.2, -0.035), [c1, e1] = at(0.2, -0.035); prism(c0, e0, c1, e1, 0.004, y + 2.42, y + 2.7, y + 2.42, y + 2.7, [0.85, 0.85, 0.85], [0.85, 0.85, 0.85], true, true);
     t.coll.push({ c: [x, z, 0.25] });
-  } else {   // portale a messaggio variabile: due ritti, traliccio e pannello scuro spento
+  } else {   // portale segnaletico: due ritti, traliccio e pannelli (2 messaggio variabile, 3 verde con le indicazioni di corsia)
     const W = w[6] / 10, H = w[1], [bx, bz] = at(W, 0), gb = Math.min(y, world.groundAt(bx, bz)) - 0.4;
     post(x, z, 0.2, g, y + H + 1, ZINC); post(bx, bz, 0.2, gb, y + H + 1, ZINC);
     for (const h of [H, H + 0.9]) for (const f of [-0.35, 0.35]) { const [a0, b0] = at(0, f), [a1, b1] = at(W, f); prism(a0, b0, a1, b1, 0.06, y + h, y + h + 0.12, y + h, y + h + 0.12, ZINC, ZINCt, true, true); }
     for (let s = 0; s < W - 0.5; s += 1.2) { const [a0, b0] = at(s, -0.35), [a1, b1] = at(Math.min(W, s + 1.2), -0.35), k = Math.round(s / 1.2) % 2; prism(a0, b0, a1, b1, 0.03, y + H + (k ? 0.05 : 0.85), y + H + (k ? 0.12 : 0.92), y + H + (k ? 0.85 : 0.05), y + H + (k ? 0.92 : 0.12), ZINC, ZINC, false, false); }
-    const [a0, b0] = at(W * 0.12, -0.6), [a1, b1] = at(W * 0.88, -0.6); prism(a0, b0, a1, b1, 0.14, y + H - 0.35, y + H + 1.45, y + H - 0.35, y + H + 1.45, [0.03, 0.035, 0.035], PALO, true, true);
+    const tavola = (s0, s1, f, h0, h1, c) => { const [a0, b0] = at(W * s0, f), [a1, b1] = at(W * s1, f); prism(a0, b0, a1, b1, 0.05, y + h0, y + h1, y + h0, y + h1, c, PALO, true, true); };
+    if (w[5] === 2) tavola(0.12, 0.88, -0.6, H - 0.35, H + 1.45, [0.03, 0.035, 0.035]);   // messaggio variabile, spento
+    else for (const [s0, s1] of [[0.12, 0.49], [0.51, 0.88]]) {   // indicazioni di corsia: due pannelli verdi col bordo bianco e la freccia in giù
+      const m = (s0 + s1) / 2, u = 1 / W, B = [0.8, 0.8, 0.78]; tavola(s0, s1, -0.55, H - 0.45, H + 1.55, B); tavola(s0 + 0.08 * u, s1 - 0.08 * u, -0.61, H - 0.37, H + 1.47, [0.015, 0.16, 0.055]);
+      tavola(s0 + 0.5 * u, s1 - 0.5 * u, -0.67, H + 0.95, H + 1.15, B); tavola(m - 0.08 * u, m + 0.08 * u, -0.67, H + 0.05, H + 0.6, B); for (let i = 0; i < 4; i++) tavola(m - (0.32 - i * 0.08) * u, m + (0.32 - i * 0.08) * u, -0.67, H + 0.05 - i * 0.09, H + 0.14 - i * 0.09, B);
+    }
     t.coll.push({ c: [x, z, 0.3], y1: y + H }, { c: [bx, bz, 0.3], y1: y + H });
   }
 }
@@ -150,10 +155,11 @@ export function imbocco(stile, push, Fa, { hw, HR, W2, TOP, wL, wR }) {
   // rivestimento a conci (pietra) o a pannelli (cemento), solo fuori dall'arco e dalla parte dove il muro esiste
   const dh = pietra ? 0.55 : 0.8, dl = pietra ? 1.1 : 3.2, nr = Math.ceil((Y + 0.6) / dh), fuga = pietra ? 0.03 : 0;
   for (let r = 0; r < nr; r++) {
-    const h0 = -0.6 + r * dh, h1 = Math.min(Y, h0 + dh - fuga), m0 = mezza(h0), m1 = mezza(h1);
+    const h0 = -0.6 + r * dh, h1 = Math.min(Y, h0 + dh - fuga), ha = h0 + dh, m0 = mezza(h0) + 0.15, m1 = mezza(h1) + 0.15;   // il bordo resta sotto l'anello
     const X1 = X - (pietra ? Math.floor(Math.max(0, h0 - 4.6) / 1.1) * 0.35 : 0);
     for (let sg = -1; sg <= 1; sg += 2) {
       if (!(sg > 0 ? wL : wR) && h0 < HR) continue;
+      if (pietra) push(Fa(sg * m0, h0, f - 0.04), Fa(sg * X1, h0, f - 0.04), Fa(sg * X1, Math.min(Y, ha), f - 0.04), Fa(sg * m1, Math.min(Y, ha), f - 0.04), tinta(base, 0.45));   // la malta fra i conci
       for (let a = -(r % 2) * dl / 2; a < X1; a += dl) {
         const o1 = Math.min(X1, a + dl - fuga); if (o1 <= Math.min(m0, m1) + 0.02) continue;
         const a0 = Math.min(o1, Math.max(0, a, m0)), a1 = Math.min(o1, Math.max(0, a, m1)), k = Math.round(a / dl * 2);
