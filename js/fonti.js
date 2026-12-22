@@ -61,7 +61,7 @@ export function buildFonti(t, d, { quad, prism, post, tri, ground, lin }) {
       const [, x, z, g, top, a] = f, sx = Math.cos(a), sz = -Math.sin(a);
       post(x, z, .16, g - .4, top, [.60, .59, .56]); asta([x - sx * 1.6, top - .5, z - sz * 1.6], [x + sx * 1.6, top - .5, z + sz * 1.6], .08, ZN); t.coll.push({ c: [x, z, .25] });
     } else if (k === 'C') {         // tratto di funi parallele
-      const [, xa, za, ya, xb, zb, yb, n, nx, nz] = f;
+      const [, xa, za, ya, xb, zb, yb, n, nx, nz] = f; (t.cavi || (t.cavi = [])).push(f);   // (gt59) chi vola ci può finire contro
       for (let i = 0; i < n; i++) { const o = n > 1 ? i / (n - 1) * 2 - 1 : 0; asta([xa + nx * o, ya, za + nz * o], [xb + nx * o, yb, zb + nz * o], .035, CA); }
     } else if (k === 'O') {         // cupola: tamburo basso, calotta e lanternino
       const [, x, z, y, r, h, c] = f, col = lin(c), N = 16, M = 5, wall = [.80, .76, .68];

@@ -85,12 +85,16 @@ export class Corpo {
     for (const [e, z, s] of [[o.capR, this.z0, -1], [o.capF, this.z1, 1]]) if (e) { const c = this.sec(z), O = [c[6], c[0], z + s * (o.bulge || 0)]; for (let j = 0; j + 1 < m; j++) S.tri(O, this.at(z, ring[j]), this.at(z, ring[j + 1]), [0, 0, s], [0, 0, s], [0, 0, s], e); }
     return this;
   }
+  // piani dentro la fusoliera, tagliati sulla sua forma (ins: quanto stanno dentro la pelle): un pavimento alla quota y, una paratia in z
+  largo(z, y) { const [yc, w, t, b, et, eb] = this.sec(z), up = y >= yc, q = Math.min(1, Math.abs(y - yc) / (up ? t : b)), e = up ? et : eb; return w * Math.max(0, 1 - q ** e) ** (1 / e); }
+  piano(S, z0, z1, y, hex, ins = 0.03, n = 6) { const X = (z) => Math.max(0, this.largo(z, y) - ins); for (let i = 0; i < n; i++) { const a = mix(z0, z1, i / n), b = mix(z0, z1, (i + 1) / n), p = X(a), q = X(b); if (p + q > 0.01) S.flat([-p, y, a], [p, y, a], [q, y, b], [-q, y, b], [0, 1, 0], hex, 8); } }
+  paratia(S, z, hex, verso = 1, ins = 0.03, n = 20) { const c = this.sec(z), O = [c[6], c[0], z], P = (i) => { const q = this.at(z, i / n * 360), k = 1 - ins / Math.max(0.1, c[1]); return [O[0] + (q[0] - O[0]) * k, O[1] + (q[1] - O[1]) * k, z]; }, N = [0, 0, verso]; for (let i = 0; i < n; i++) S.tri(O, P(i), P(i + 1), N, N, N, hex, 8); }
   // linea sottile sulla pelle, da (z, gradi) a (z, gradi), larga w (pannelli, portelli, filetti)
-  linea(S, pts, w, hex, off = 0.004, pm = 0, n = 4) {
+  linea(S, pts, w, hex, off = 0.006, pm = 0, n = 4) {
     for (let q = 0; q + 1 < pts.length; q++) { const [z0, a0] = pts[q], [z1, a1] = pts[q + 1]; for (let i = 0; i < n; i++) {
       const A = (t) => [mix(z0, z1, t), mix(a0, a1, t)], p = A(i / n), r = A((i + 1) / n), P = this.at(p[0], p[1], off), R = this.at(r[0], r[1], off), N = this.nor((p[0] + r[0]) / 2, (p[1] + r[1]) / 2), s = mul(norm(cross(N, sub(R, P))), w / 2); S.flat(sub(P, s), add(P, s), add(R, s), sub(R, s), N, hex, pm); } }
   }
-  giro(S, z, w, hex, a0 = 0, a1 = 360, n = 20, off = 0.004, pm = 0) { this.linea(S, [[z, a0], [z, a1]], w, hex, off, pm, n); }
+  giro(S, z, w, hex, a0 = 0, a1 = 360, n = 32, off = 0.006, pm = 0) { this.linea(S, [[z, a0], [z, a1]], w, hex, off, pm, n); }
   chiazza(S, z0, z1, a0, a1, hex, pm = 0, off = 0.006, nz = 3, na = 3) {   // toppa che segue la pelle (fari, prese, scritte, vani)
     for (let i = 0; i < nz; i++) for (let j = 0; j < na; j++) { const Z = (t) => mix(z0, z1, t / nz), A = (t) => mix(a0, a1, t / na), q = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]].map(([u, v]) => [this.at(Z(u), A(v), off), this.nor(Z(u), A(v))]); S.quad(q[0][0], q[1][0], q[2][0], q[3][0], q[0][1], q[1][1], q[2][1], q[3][1], hex, pm); }
   }

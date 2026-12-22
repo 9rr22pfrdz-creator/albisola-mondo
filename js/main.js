@@ -49,6 +49,7 @@ import { Stunts } from './stunts.js?v=gt57';
 import { Ceramics } from './ceramics.js?v=gt57';
 import { keepPrograms } from './progs.js?v=gt57';
 import { updateCaselli } from './caselli.js?v=gt57';
+import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt57';   // (gt59 velivoli)
 
 const V = 'gt57';
 const Q = new URLSearchParams(location.search);
@@ -88,6 +89,8 @@ const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() 
 // mare (tools/barche.mjs): barche ormeggiate ai moli e gozzi sulle spiagge, l'idrovolante, le rotte al largo, i porti
 const SCALE = await fetch('data/scale.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 const SEAD = await fetch('data/barche.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
+// (gt59 velivoli) campi di volo ed eliporti: posti, piste (lo stesso file del filone campo)
+const VPISTE = await fetch('data/piste.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
 const PRIMA = await riporta(G, hadSave, { meta, homes: HOMES, act: ACTD, q: '?v=' + V }); G = PRIMA.G;   // una partita di un mondo di prima (gt56, js/vecchi.js): case, gare e raccolte sui posti di adesso
@@ -227,7 +230,7 @@ if (PRIMA.old) fuori(world, G, sp);   // dove ora c'è un palazzo: in strada lì
 // ---------------- auto del giocatore
 // Uno alla volta ha la fisica (car); quelli usati e lasciati in giro restano fermi dove sono (LEFT) e ci si può risalire.
 const VSTART = { veh: G.veh && VEH[G.veh[0]] !== undefined ? VEH[G.veh[0]] : VEH.maestrale, color: G.veh && Number.isFinite(G.veh[1]) ? G.veh[1] : 0x0b0c0f };
-const isSea = (veh) => !!(VEHICLES[veh].boat || VEHICLES[veh].plane);   // barche e idrovolante
+const isSea = (veh) => !!(VEHICLES[veh].boat || (VEHICLES[veh].plane && !VEHICLES[veh].air));   // barche e idrovolante (i velivoli di terra no: isTerra, gt59)
 if (G.hero && isSea(VSTART.veh) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca: si riparte con la Maestrale
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
 const car = new Car(world, specOf(VSTART.veh));
@@ -263,6 +266,7 @@ function vehModel(veh, color, D0) {   // D0: un modello già fatto (quello di un
     lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : HEROCAR.lights.on > 0.5 ? '#c01414' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); },
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = D0 || driveModel(veh, color);
+  if (v.volo) return Velivoli.vesti({ group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg }, D);   // (gt59 velivoli)
   return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 let NOW = vehModel(VSTART.veh, VSTART.color); scene.add(NOW.group);
@@ -285,7 +289,7 @@ function dropLeft(o, keepModel = false) {
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
-  const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o);
+  const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (isTerra(NOW.veh) && !car.fly) placeLeft(o);
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
   while (LEFT.filter((q) => q.mine && !q.casa).length > 4) { const old = LEFT.find((q) => q.mine && !q.casa && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }   // quelli sul posto auto di casa non contano
 }
@@ -331,6 +335,7 @@ function bumpBikes() {
   }
 }
 function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o una moto caduti stanno su un fianco)
+  if (isTerra(o.M.veh)) { VOL.posa(o); return; }   // (gt59 velivoli)
   const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
   if (isSea(o.M.veh)) {   // in mare galleggia (o affonda, se è un relitto); in secca resta sul fondo
     const S = specOf(o.M.veh), dr = S.plane ? 0 : S.draft, l = S.L * 0.45, at = (k) => world.groundAt(o.x + fx * k, o.z + fz * k) + dr;
@@ -500,8 +505,8 @@ function updateDamage(dt) {
     // le auto del traffico che prendono fuoco si fermano e chi guida scappa
     if (b.c && !b.c.burn && D.hp <= HP.FIRE) { const c = b.c; c.burn = true; traffic.freeze(c); c.stall = true; if (!c.fled) { c.fled = true; flee(c); } }
     { const S = D.takeShatter(); if (S) { audio.glass(volAt(b.x, b.z, 60)); if (see) for (const q of S) { q.m.updateWorldMatrix(true, false); _ev.set(...q.c).applyMatrix4(q.m.matrixWorld); const s = Math.sin(b.M.group.rotation.y), c = Math.cos(b.M.group.rotation.y); FX3.shards(_ev.x, _ev.y, _ev.z, q.dx * c + q.dz * s, q.dz * c - q.dx * s, q.k); } } }   // vetri appena rotti
-    if (D.hp <= HP.FIRE && D.fireT < 0 && !D.dead) { D.fireT = 0; if (b.me && ST.mode === 'car') flash('Il motore è in fiamme: scendi subito!'); }
-    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); } if (D.fireT > 6.5) { explodeVehicle(b); continue; } }
+    if (D.hp <= HP.FIRE && D.fireT < 0 && !D.dead) { D.fireT = 0; if (b.me && ST.mode === 'car') flash(car.fly ? 'Il motore è in fiamme: atterra o lanciati!' : 'Il motore è in fiamme: scendi subito!'); }
+    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); } if (D.fireT > (b.me && car.fly ? 20 : 6.5)) { explodeVehicle(b); continue; } }
     if (D.dead) D.smolder = (D.smolder || 0) + dt;
     if (D.fireT >= 0 && !D.dead && ST.mode === 'foot' && !LIFE.dead) { D.engineAt(_fv); if (Math.hypot(_fv.x - hero.x, _fv.z - hero.z) < 1.7 && Math.abs(_fv.y - hero.y) < 2.5) hurtHero(14 * dt, 'fire'); }   // troppo vicino alle fiamme ci si brucia
     if (!see) continue;
@@ -531,7 +536,7 @@ function explodeVehicle(b) {
   const x = b.x, y = b.y, z = b.z;
   if (b.c) { const c = b.c; CABS.eject(c); c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
   if (b.o) { b.o.wreck = true; b.o.mine = false; b.o.vx += (Math.random() - 0.5) * 2; b.o.vz += (Math.random() - 0.5) * 2; b.o.w += (Math.random() - 0.5); }
-  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(car.x, car.z) < -0.35) { car.sink = 0.01; car.fly = false; } }   // una barca (o l'idrovolante) che scoppia in mare affonda
+  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(car.x, car.z) < -0.35) { car.sink = 0.01; car.fly = false; } if (car.S.volo) VOL.scoppiato(); }   // una barca (o l'idrovolante) che scoppia in mare affonda
   // la Maestrale bruciata resta un relitto: dal menu ne arriva una nuova (un modello nuovo, non quello bruciato)
   if (VEHICLES[b.M.veh].hero) newHeroCar();
   regSync(b.M);   // un veicolo registrato che scoppia: dal garage ne arriva uno nuovo
@@ -634,7 +639,8 @@ function boardVehicle(t) {
   else { const c = t.c, D0 = traffic.adopt(c); M = vehModel(c.k, c.col, D0); if (!D0) scene.add(M.group); x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; if (!t.anim) audio.thud(2.5);
     if (!D0 && c.dmg) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
   NOW = M; car.setSpec(specOf(M.veh)); car.place(x, z, yaw); if (!isSea(M.veh)) car.y = y;   // in mare la quota la decide il galleggiamento
-  if (t.kind === 'left' && t.o.home) { t.o.home = false; G.st.planes = (G.st.planes || 0) + 1; }   // l'idrovolante preso dal suo posto
+  if (t.kind === 'left' && t.o.posto) VOL.preso(t.o);   // (gt59 velivoli) dal suo posto al campo
+  else if (t.kind === 'left' && t.o.home) { t.o.home = false; G.st.planes = (G.st.planes || 0) + 1; }   // l'idrovolante preso dal suo posto
 }
 // l'idrovolante al suo posto (data/barche.json): c'è all'inizio e torna quando quello preso non c'è più (perso, bruciato,
 // affondato o lasciato e poi tolto) e si è lontani dal posto
@@ -648,7 +654,8 @@ function planeHome(dt) {
 }
 // sulla terraferma: per teletrasporti e ritorni, chi è in barca torna sulla Maestrale (la barca resta dov'è)
 function landVeh() {
-  if (!isSea(NOW.veh)) return;
+  if (!isSea(NOW.veh) && !isTerra(NOW.veh)) return;
+  if (car.S.volo && car.fly) { NOW.gone = true; NOW.dead = true; scene.remove(NOW.group); }   // (gt59 velivoli) in volo non lo si lascia appeso: torna al suo posto
   if (car.fly) { car.fly = false; car.air = false; }
   leaveBehind();
   const old = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); let M;
@@ -851,7 +858,7 @@ function updateService(dt) {
     if (SV.near && bd < 35 && ST.started) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per riparare, riverniciare o registrarlo a tuo nome.', 10);
   }
   MECH.update(dt, SV.st ? SV.g : SV.near, SV.st === 'work');
-  const at = inCar ? world.garageAt(car.x, car.z, car.y) : null;
+  const at = inCar && !car.S.volo ? world.garageAt(car.x, car.z, car.y) : null;
   if (!at) { SV.armed = true; if (SV.st) svClose(); return; }
   if (SV.st) {
     car.u = car.v = car.r = 0;
@@ -1212,7 +1219,10 @@ const BOARD = new Board({ hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, tr
 // ---------------- input
 const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0, analog: false };
-const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0 };
+const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0, slideY: 0, yawL: 0, yawR: 0 };   // slideY, yawL, yawR: volo (gt59)
+// (gt59 velivoli) aerei ed elicotteri: tutto in js/velivoli.js, qui solo quello che gli serve del gioco
+const VOL = new Velivoli({ scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help: { tip: (...a) => help.tip(...a) }, flash, audio, piste: VPISTE, camBlocked, now: () => NOW, vehModel, parkAt, dropLeft, placeLeft: (o) => placeLeft(o), dmgOf, hurtHero, explode: explodeVehicle,
+  tilt: () => OPT.steer === 'tilt' && tiltOK && isTouch ? touch.tilt : null, fuori: () => { const e = seaExit(); footNow(e[0], e[1], e[2]); hero.stun = 0.2; } });
 let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) return;
@@ -1308,15 +1318,15 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 }
 // slider dello sterzo: il punto dove appoggi il dito diventa il centro, scorri a sinistra/destra
 {
-  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0;
+  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0;   // y0, slideY: in volo la levetta ha due assi (gt59)
   const half = () => Math.max(60, track.clientWidth / 2 - 24);
-  const set = (x) => { const d = clamp((x - x0) / half(), -1, 1); touch.slide = d; kn.style.transform = `translateX(${d * half()}px)`; };
+  const set = (x, y) => { const d = clamp((x - x0) / half(), -1, 1); touch.slide = d; const v = car.S.volo ? clamp((y - y0) / 62, -1, 1) : 0; touch.slideY = v; kn.style.transform = `translate(${d * half()}px,${v * 62}px)`; };
   const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
     track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
     const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
-  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; set(t.clientX); }, { passive: false });
-  zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX); }, { passive: false });
-  const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
+  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; set(t.clientX, t.clientY); }, { passive: false });
+  zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX, t.clientY); }, { passive: false });
+  const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = touch.slideY = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
   zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
 }
 const tapBtn = (id, fn) => { const el = $(id); el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
@@ -1441,6 +1451,7 @@ function readInput(dt) {
   // NOS (gt58): tenuto premuto. N, Maiusc in auto (sui due ruote Maiusc impenna), il pulsante sul telefono, X sul joypad
   inp.nos = ST.mode === 'car' && (K.KeyN || touch.nos || ((K.ShiftLeft || K.ShiftRight) && !NOW.two) || (pad && pad.x)) ? 1 : 0;
   inp.steer = clamp(st, -1, 1);
+  if (ST.mode === 'car' && car.S.volo) VOL.input(dt, inp, pad);   // (gt59 velivoli)
 }
 
 // ---------------- azioni
@@ -1459,6 +1470,10 @@ function resetCar() {
   BOARD.abort();
   INT.leave();
   if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a, roadY(r.x, r.z, hero.y)); flash('Rimesso in strada'); } return; }
+  if (isTerra(NOW.veh)) {   // (gt59 velivoli) al campo o all'eliporto più vicino, in testa pista
+    const q = VOL.casa(NOW.veh, car.x, car.z); if (q) { if (NOW.dead) { flash('Questo velivolo è andato'); return; } car.place(q[0], q[1], q[2]); if (q[3] !== undefined && !world.tileAt(q[0], q[1])) car.y = q[3]; flash('Riportato al campo di volo'); return; }
+    landVeh();
+  }
   if (isSea(NOW.veh)) { const q = seaSpot(car.x, car.z); if (q) { car.place(q[0], q[1], q[2]); flash('Rimesso in acqua'); return; } landVeh(); }   // incagliati: di nuovo al largo
   const r = world.nearestRoad(car.x, car.z, 400);
   if (r) {
@@ -1502,23 +1517,33 @@ function toggleFoot() {
   if (LIFE.dead || BOARD.on) return;
   if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
-    if (car.fly) { flash('In volo non si scende: posati prima sull\'acqua'); return; }
+    if (VOL.occupato) return;
+    if (car.fly && car.S.volo) { VOL.lancio(() => footNow(car.x, car.z, car.y)); return; }   // (gt59 velivoli) col paracadute
     if (car.speed > 3) { flash('Rallenta per scendere'); return; }
     const sea = isSea(NOW.veh), [x, z, sy] = sea ? seaExit() : [...exitSpot(), car.y];
+    if (isTerra(NOW.veh)) { if (car.sink) { const e = seaExit(); footNow(e[0], e[1], e[2]); } else VOL.passa(NOW, null, () => { if (ST.mode === 'car' && !LIFE.dead) footNow(x, z, sy); }); return; }   // (gt59 velivoli) si apre il tettuccio e si scende
     sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, sy); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; helpFoot();
     ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
     HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); car.u = car.v = car.r = 0;
     $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
     if (!sea) BOARD.exit(x, z);   // apre la portiera, scende, la richiude (js/board.js); davanti o dietro al veicolo si scende come prima
   } else {
+    if (VOL.occupato || VOL.para.on) return;
     let t = vehicleNearHero();
     if (!t) { flash('Avvicinati a un veicolo per salire'); return; }
     if (t.kind === 'parked') { const o = looseParked({ item: t.c }); if (o) t = { kind: 'left', o, stolen: true }; }   // in sosta: prende il suo modello (portiere)
     if (t.kind === 'rack') t = { kind: 'left', o: looseBike(t.c), stolen: true };   // bici in sosta
+    if ((t.kind === 'left' && isTerra(t.o.M.veh)) || (t.kind === 'own' && isTerra(NOW.veh))) {   // (gt59 velivoli) si apre il tettuccio e si sale
+      ARM.idle(); if (TAIM.on) aimOff(); const M = t.kind === 'own' ? NOW : t.o.M; VOL.passa(M, hero, () => { if (ST.mode === 'foot' && !LIFE.dead && !M.dead && (t.kind === 'own' ? NOW === M : LEFT.includes(t.o))) carNow(t); }); return;
+    }
     if (t.kind === 'boat' || (t.kind === 'left' && isSea(t.o.M.veh)) || (t.kind === 'own' && isSea(NOW.veh))) { ARM.idle(); if (TAIM.on) aimOff(); carNow(t); return; }   // in barca si salta su (niente portiere)
     ARM.idle(); if (TAIM.on) aimOff();   // l'arma va nella fondina
     BOARD.enter(t, carNow);   // va alla portiera, la apre (tira giù chi guida), sale e chiude; poi carNow
   }
+}
+function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel punto dato
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false);
+  HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0; $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
 }
 function carNow(t) {
   boardVehicle(t);
@@ -1526,7 +1551,7 @@ function carNow(t) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   $('#bFoot').textContent = '🚶'; $('#bFoot').title = 'Scendi a piedi'; { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
   if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: GAS avanti, FRENO indietro, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare FRENO o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva 🚶 ti fa scendere.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare S o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
-  if (VEHICLES[NOW.veh].plane) help.tip('aereo', isTouch ? 'Idrovolante: GAS a fondo in mare aperto e oltre i 100 km/h decolla. In volo GAS sale, FRENO scende, lo sterzo inclina e fa virare. Per posarti scendi piano sull\'acqua con le ali in piano.' : 'Idrovolante: W a fondo in mare aperto e oltre i 100 km/h decolla. In volo W sale, S scende, A e D inclinano e fanno virare. Per posarti scendi piano sull\'acqua con le ali in piano.', 11);
+  if (isAir(NOW.veh)) VOL.benvenuto(NOW.veh);   // (gt59 velivoli)
 }
 let flashT = 0; function flash(t) { const f = $('#flash'); f.textContent = t; f.classList.add('show'); flashT = 2.0; }
 function toggleMenu(force) { const m = $('#menu'); const show = force !== undefined ? force : m.classList.contains('hide'); m.classList.toggle('hide', !show); ST.paused = show; if (show) { fillStats(); writeSave(); if (!$('#garList').classList.contains('hide')) garFill(); } }
@@ -2139,7 +2164,7 @@ function drawGauge() {
   const a0 = Math.PI * 1.08, a1 = Math.PI * 1.92;
   c.lineCap = 'round';
   c.lineWidth = 16; c.strokeStyle = 'rgba(10,16,22,.55)'; c.beginPath(); c.arc(cx, cy, R, a0, a1); c.stroke();
-  const rlim = car.S.limiter + 200, f = car.S.pedal ? clamp(car.kmh / 50, 0, 1) : clamp(car.rpm / rlim, 0, 1), red = car.S.pedal ? 1 : car.S.redline / rlim;   // in bici l'arco è la velocità
+  const rlim = car.S.limiter + 200, f = car.S.volo ? car.A ? (car.S.volo.heli ? car.A.spool * (0.7 + 0.3 * car.A.lev) : car.A.lev) : 0 : car.S.pedal ? clamp(car.kmh / 50, 0, 1) : clamp(car.rpm / rlim, 0, 1), red = car.S.pedal ? 1 : car.S.redline / rlim;   // in bici l'arco è la velocità
   c.strokeStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(cx, cy, R, a0, a0 + (a1 - a0) * Math.min(f, red)); c.stroke();
   if (f > red) { c.strokeStyle = '#ff3b30'; c.beginPath(); c.arc(cx, cy, R, a0 + (a1 - a0) * red, a0 + (a1 - a0) * f); c.stroke(); }
   c.lineWidth = 3; c.strokeStyle = 'rgba(255,255,255,.6)';
@@ -2152,7 +2177,7 @@ function drawGauge() {
   if (car.S.plane) {   // idrovolante: la quota sopra il mare (o il terreno) al posto della marcia
     const gr = world.surfaceAt(car.x, car.z, car.y + 3), alt = Math.max(0, Math.round(car.y - Math.max(0, gr)));
     c.font = '800 30px -apple-system,system-ui,sans-serif'; c.fillStyle = '#fff'; c.fillText(alt + ' m', cx + 118, cy - 30);
-    c.font = '600 14px -apple-system,system-ui,sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText(car.fly ? 'QUOTA' : 'IN ACQUA', cx + 118, cy - 8);
+    c.font = '600 14px -apple-system,system-ui,sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText(car.fly ? 'QUOTA' : isTerra(NOW.veh) ? 'A TERRA' : 'IN ACQUA', cx + 118, cy - 8);
   } else if (kn) {
     c.font = '800 34px -apple-system,system-ui,sans-serif'; c.fillStyle = '#fff'; c.fillText(car.gear === -1 ? 'R' : 'A', cx + 118, cy - 30);
     c.font = '600 14px -apple-system,system-ui,sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.fillText(car.gear === -1 ? 'INDIETRO' : 'AVANTI', cx + 118, cy - 8);
@@ -2209,6 +2234,9 @@ function updateCamera(dt) {
     lookOff.set(camLook.x - car.x, camLook.y - car.y, camLook.z - car.z); camera.position.copy(camPos); camera.lookAt(camLook);
     if (Math.abs(camera.fov - 50) > 0.05) { camera.fov += (50 - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
     return;
+  }
+  if (VOL.camera(dt)) {   // (gt59 velivoli) in volo (e a terra su un velivolo, e appesi al paracadute) la camera è di js/volocam.js
+    const b = ST.mode === 'car' ? car : hero; lookOff.set(camLook.x - b.x, camLook.y - b.y, camLook.z - b.z); ST.lookPrev = ST.look; if (ST.mode === 'foot') HERO.visible = true; return;
   }
   let tx, ty, tz, lx, ly, lz, rate = 7;
   // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
@@ -2304,6 +2332,16 @@ function updateCamera(dt) {
 
 // ---------------- a piedi
 let stepPh = 0, quayT = -99;
+// (gt59 velivoli) appesi al paracadute: la levetta (o WASD, o il joypad) guida la vela; seduti nell'imbracatura, le mani ai comandi
+const APPESO = { seat: 0.95, lean: 0.06, arm: 2.55, el: 0.55, thigh: 0.62, knee: 0.5 };
+function updatePara(dt) {
+  const pad = readPad(); let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + touch.joyX, y = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - touch.joyY;
+  if (pad) { x += pad.lx; y -= pad.ly; padPrev = pad; }
+  const gx = ST.fyaw - (ST.fy0 ?? ST.fyaw), gp = ST.fpitch - (ST.fp0 ?? ST.fpitch); ST.look = K.KeyV || K.KeyB || touch.back ? 1 : 0;
+  const f = VOL.scende(dt, x, y, gx, gp); ST.fy0 = ST.fyaw; ST.fp0 = ST.fpitch;
+  if (f) { hero.ride = null; ST.fy0 = ST.fp0 = undefined; } else hero.ride = APPESO;
+  jumpQ = false; ARM.idle(); hero.speed = 0; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
+}
 // ---------------- armi (js/weapons.js): bersagli, colpi a segno, interfaccia
 const NOPEDS = [], ARMC = { hero: null, aim: false, fire: false, firePress: false, next: 0, reload: false, melee: false, can: false, first: false, free: false, cy: 0, cp: 0, cam: null, peds: null, extra: [], boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();
 // bersagli extra (contratto C1): funzioni (list, hero) => void che a ogni fotogramma aggiungono a ARMC.extra chi si può mirare,
@@ -2503,6 +2541,7 @@ function updateArmsHud() {
   document.body.classList.toggle('aimfp', fp); document.body.classList.toggle('aimtp', tp);
 }
 function updateFoot(dt) {
+  if (VOL.para.on) { updatePara(dt); return; }   // (gt59 velivoli)
   let mx = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0) + touch.joyX;
   let mz = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0) - touch.joyY;
   let sprint = !!(K.ShiftLeft || K.ShiftRight || touch.run), jump = jumpQ || !!touch.jump; jumpQ = false; touch.jump = 0;
@@ -2606,7 +2645,7 @@ const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'l
 help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on));   // quello della guida solo alla guida (non a piedi, non durante le clip)
 let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
-const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
+const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
 const actState = () => { const [x, z] = herePos(); const car_ = ST.mode === 'car';
   return { mode: ST.mode, x, z, y: car_ ? car.y : hero.y, yaw: car_ ? car.yaw : hero.a, speed: car_ ? car.speed : hero.speed, veh: vehState(), dead: LIFE.dead, hitT: ST.hitT ?? 9,
     can: ST.started && !LIFE.dead && !INT.st && !MENU.open && !SV.st && !MAP.open && !BOARD.on && !HIRE.p }; };
@@ -2641,7 +2680,7 @@ function writeSave() {
   if (noSave || !ST.started) return;
   HSPOT.t = 0; updateHomes(0);   // il veicolo sul posto auto di casa
   G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
-  if (car.fly || car.sink) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
+  if (car.fly || car.sink || (car.A && car.A.roof)) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
   regSync(NOW); for (const o of LEFT) regSync(o.M);
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
@@ -2659,7 +2698,7 @@ function addMoney(v, why) { G.money = Math.max(0, G.money + v); if (why) flash((
 function updateGame(dt) {
   G.t += dt;
   if (ST.mode === 'car') {
-    const sea = isSea(NOW.veh);   // in mare e in volo si contano a parte (updateSea)
+    const sea = isSea(NOW.veh) || isTerra(NOW.veh);   // in mare e in volo si contano a parte (updateSea, js/velivoli.js)
     if (car.speed > 0.3 && !sea) G.st.car += car.speed * dt; if (car.kmh > G.st.vmax && !sea) G.st.vmax = car.kmh;
     if (car.air && !sea) { airT += dt; if (airT > G.st.air) G.st.air = airT; } else airT = 0;
   } else if (hero.speed > 0.2) { if (hero.swim) G.st.swim += hero.speed * dt; else G.st.foot += hero.speed * dt; }
@@ -2688,6 +2727,7 @@ Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
+Object.assign(window.__game, { VOL, startAir, isAir, isTerra, carNow, footNow, camLook, frameCam: updateCamera });   // velivoli (prove, gt59)
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
 // al ritorno riparte da dove era
@@ -2750,6 +2790,12 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
   }
   LS.sort((a, b) => a.k - b.k);
   lampUpdate(cam, LS);
+}
+// (gt59 velivoli) salendo (o correndo forte) traffico e folla si tolgono una volta sola: da lassù sono sotto il pixel, e costano
+const ALTO = { t: false, p: false };
+function volaAlto() {
+  if (VOL.q.alto !== ALTO.t) { ALTO.t = VOL.q.alto; if (ALTO.t) { traffic.clear(); audio.sirenFar(0, 0); } }
+  if (VOL.q.muti !== ALTO.p) { ALTO.p = VOL.q.muti; if (ALTO.p) crowd.clear(); }
 }
 function updateTraffic(dt) {
   const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m;
@@ -2885,10 +2931,11 @@ function updateSea(dt) {
       }
     }
   }
-  if (ST.mode === 'car' && isSea(NOW.veh) && !NOW.dead) { const d = car.speed * dt; if (car.fly) G.st.flyKm = (G.st.flyKm || 0) + d / 1000; else G.st.seaKm = (G.st.seaKm || 0) + d / 1000; }
+  if (ST.mode === 'car' && isSea(NOW.veh) && !NOW.dead) { const d = car.speed * dt; if (!car.fly) G.st.seaKm = (G.st.seaKm || 0) + d / 1000; }
 }
 function carEvents() {
   for (const e of car.events) {
+    if (VOL.evento(e)) continue;   // (gt59 velivoli)
     if (e.t === 'takeoff') { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; audio.thud(0.6); continue; }   // idrovolante (js/car.js)
     if (e.t === 'splashdown') { flash('Ammarato'); audio.thud(1.6); continue; }
     if (e.t === 'crash') { if (!NOW.dead) { flash('Schianto!'); dmgOf(NOW); explodeVehicle({ M: NOW, x: car.x, y: car.y, z: car.z, me: true }); } continue; }
@@ -2939,12 +2986,12 @@ function frame(now) {
     NFX.update(dt, NAV, ST.mode !== 'car', camera.position);
     if (ST.mode === 'car') $('#stam').classList.remove('show');
     carEvents();
-    smashCD -= dt; crashCD -= dt; updateSea(dt); updateLeft(dt); world.updateDebris(dt); updateCaselli(world, dt, ST.mode === 'car' ? car.x : hero.x, ST.mode === 'car' ? car.z : hero.z, ST.mode === 'car' ? car.speed : 0, traffic.cars); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off') updateTraffic(dt); if (ST.started && OPT.peds !== 'off') { updateCrowd(dt); updateHire(dt); }
+    smashCD -= dt; crashCD -= dt; VOL.update(dt); volaAlto(); updateSea(dt); updateLeft(dt); world.updateDebris(dt); updateCaselli(world, dt, ST.mode === 'car' ? car.x : hero.x, ST.mode === 'car' ? car.z : hero.z, ST.mode === 'car' ? car.speed : 0, traffic.cars); if (FLEE.length) updateFlee(dt); if (ST.started && OPT.traffic !== 'off' && !VOL.q.alto) updateTraffic(dt); if (ST.started && OPT.peds !== 'off' && !VOL.q.muti) { updateCrowd(dt); updateHire(dt); }
     car.events.length = 0; if (ST.started) updateExplosives(dt); updateDamage(dt); BOARD.tick(dt); updatePickups(dt); updateLife(rdt);
     RACKS.update(dt, camPos); bumpBikes();   // bici in sosta (js/bicycles.js)
     updateActs(dt); updateHomes(dt);
     alarmCD -= dt; if (ST.mode !== 'foot') { ARM.idle(); MS.q = false; } ARM.draw(dt); updateArmsHud();
-    audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
+    audio.update(dt, car, ST.mode === 'car' ? inp.thr : 0, car.S.volo ? 0 : ST.mode === 'car' ? 1 : 0.75 * clamp(1 - Math.hypot(hero.x - car.x, hero.z - car.z) / 30, 0, 1) ** 2);
     updateCity(dt);
     }
     }
@@ -2971,7 +3018,8 @@ function frame(now) {
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
   const [px, pz] = herePos();
-  { const lead = ST.mode === 'car' ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
+  if (VOL.q.on) { const p = VOL.para.on, V = p ? [VOL.para.vx, 0, VOL.para.vz] : car.A.V; VOL.q.riquadri(px, pz, V[0], V[2]); }   // (gt59 velivoli)
+  else { VOL.q.terra(); const lead = ST.mode === 'car' ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
   updateCamera(dt);
   if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   // sole e ombre seguono il giocatore

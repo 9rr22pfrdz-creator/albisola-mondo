@@ -499,6 +499,8 @@ export class World {
       if (a < 0 || a > r.L || Math.abs(b) > r.W / 2) continue;
       const top = r.y + r.H * a / r.L; if (top > g && top < y + 1.6) g = top;
     }
+    // (gt59) tetti piani su cui si è atterrati (js/para.js, js/velivoli.js): si calpestano; pochi e solo quando ci sono
+    if (this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
     return g;
   }
   // rampa: piede in (x, z) alla quota y (null finché non si sa), lunga L verso a, larga W, alta H in cima; vale in tutti i riquadri che tocca
@@ -596,7 +598,7 @@ export class World {
 
   // ---------- streaming
   update(px, pz, budgetMs = 6) {
-    const R = this.nearR, T = this.TILE;
+    const R = this.nearR, T = this.TILE, tieni = this.keepR || R + 160;   // (gt59) keepR: in volo si tengono i riquadri più a lungo di quanto se ne chiedano (js/quota.js)
     const i0 = Math.floor((px - R - this.x0) / T), i1 = Math.floor((px + R - this.x0) / T);
     const j0 = Math.floor((pz - R - this.z0) / T), j1 = Math.floor((pz + R - this.z0) / T);
     const want = [];
@@ -609,7 +611,7 @@ export class World {
     const now = performance.now();
     // un caricamento che non serve più (riquadro lasciato indietro) o che resta appeso (rete che cambia) libera il posto agli altri
     for (const ctl of this.loading.values()) {
-      const far = Math.hypot(this.x0 + (ctl.i + 0.5) * T - px, this.z0 + (ctl.j + 0.5) * T - pz) > R + 160;
+      const far = Math.hypot(this.x0 + (ctl.i + 0.5) * T - px, this.z0 + (ctl.j + 0.5) * T - pz) > tieni;
       if (ctl.ready) { if (far) this.loading.delete(ctl.k); continue; }
       if (far) this.cancel(ctl);
       else if (now - ctl.t0 > ctl.tmax) { this.cancel(ctl); this.failed(ctl.k, 'tempo scaduto'); }
@@ -626,10 +628,10 @@ export class World {
     }
     for (const [k, t] of this.tiles) {
       const cx = t.ox + T / 2, cz = t.oz + T / 2;
-      if (Math.hypot(cx - px, cz - pz) > R + 160) this.unload(k);
+      if (Math.hypot(cx - px, cz - pz) > tieni) this.unload(k);
     }
     const t0 = performance.now();
-    { const h = this.tileAt(px, pz); if (!h || !h.ready) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
+    { const h = this.tileAt(px, pz); if ((!h || !h.ready) && !this.keepR) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
     while ((this._job || this.buildQueue.length) && performance.now() - t0 < budgetMs) {
       let J = this._job;
       if (!J) {
