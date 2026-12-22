@@ -1,56 +1,56 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt56';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt56';
-import { CarAudio } from './audio.js?v=gt56';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt56';
-import { Glass } from './glass.js?v=gt56';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt56';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt56';
-import { Traffic } from './traffic.js?v=gt56';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt56';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt56';
-import { FX } from './fx.js?v=gt56';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt56';
-import { riporta, fuori } from './vecchi.js?v=gt56';
-import { Walker, makeHero } from './foot.js?v=gt56';
-import { loadPersona } from './persona.js?v=gt56';
-import { loadGente, GENTE, genteReady } from './gente.js?v=gt56';
-import { figura, lookStreet, pilota } from './figura.js?v=gt56';
-import { PILOTI, PH0, biciDims } from './bikes.js?v=gt56'; import { clearRiders } from './vehicles.js?v=gt56'; import { ridePose } from './occupants.js?v=gt56'; import { pedalPose } from './bicycles.js?v=gt56';   // per i piloti cotti
-import { normLook } from './look.js?v=gt56';
-import { Crowd } from './peds.js?v=gt56';
-import { Board } from './board.js?v=gt56';
-import { Occupants, seatOf } from './occupants.js?v=gt56';
-import { Drivers, HeroSeat } from './drivers.js?v=gt56';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt56';
-import { Pickups } from './pickups.js?v=gt56';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt56';
-import { Explosives } from './explosives.js?v=gt56';
-import { loadSignFonts } from './signs.js?v=gt56';
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt56';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt56';
-import { garLocal, WT as GWT } from './garages.js?v=gt56';
-import { Interior } from './interior.js?v=gt56';
-import { Heist } from './heist.js?v=gt56';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt56';
-import { ShopMenu } from './shopmenu.js?v=gt56';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt56';
-import { dealDesk, dealerCard } from './dealer.js?v=gt56';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt56';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt56';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt56';
-import { MapView } from './mapview.js?v=gt56';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt56';
-import { NavFX } from './navfx.js?v=gt56';
-import { Rescue } from './rescue.js?v=gt56';
-import { Activities } from './activities.js?v=gt56';
-import { Stunts } from './stunts.js?v=gt56';
-import { Ceramics } from './ceramics.js?v=gt56';
-import { keepPrograms } from './progs.js?v=gt56';
-import { updateCaselli } from './caselli.js?v=gt56';
+import { World, makeTextures, makeMaterials } from './world.js?v=gt57';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt57';
+import { CarAudio } from './audio.js?v=gt57';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt57';
+import { Glass } from './glass.js?v=gt57';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt57';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt57';
+import { Traffic } from './traffic.js?v=gt57';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt57';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt57';
+import { FX } from './fx.js?v=gt57';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt57';
+import { riporta, fuori } from './vecchi.js?v=gt57';
+import { Walker, makeHero } from './foot.js?v=gt57';
+import { loadPersona } from './persona.js?v=gt57';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt57';
+import { figura, lookStreet, pilota } from './figura.js?v=gt57';
+import { PILOTI, PH0, biciDims } from './bikes.js?v=gt57'; import { clearRiders } from './vehicles.js?v=gt57'; import { ridePose } from './occupants.js?v=gt57'; import { pedalPose } from './bicycles.js?v=gt57';   // per i piloti cotti
+import { normLook } from './look.js?v=gt57';
+import { Crowd } from './peds.js?v=gt57';
+import { Board } from './board.js?v=gt57';
+import { Occupants, seatOf } from './occupants.js?v=gt57';
+import { Drivers, HeroSeat } from './drivers.js?v=gt57';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt57';
+import { Pickups } from './pickups.js?v=gt57';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt57';
+import { Explosives } from './explosives.js?v=gt57';
+import { loadSignFonts } from './signs.js?v=gt57';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt57';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt57';
+import { garLocal, WT as GWT } from './garages.js?v=gt57';
+import { Interior } from './interior.js?v=gt57';
+import { Heist } from './heist.js?v=gt57';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt57';
+import { ShopMenu } from './shopmenu.js?v=gt57';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt57';
+import { dealDesk, dealerCard } from './dealer.js?v=gt57';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt57';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt57';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt57';
+import { MapView } from './mapview.js?v=gt57';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt57';
+import { NavFX } from './navfx.js?v=gt57';
+import { Rescue } from './rescue.js?v=gt57';
+import { Activities } from './activities.js?v=gt57';
+import { Stunts } from './stunts.js?v=gt57';
+import { Ceramics } from './ceramics.js?v=gt57';
+import { keepPrograms } from './progs.js?v=gt57';
+import { updateCaselli } from './caselli.js?v=gt57';
 
-const V = 'gt56';
+const V = 'gt57';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -73,7 +73,8 @@ status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
 // nomi delle zone (tools/build_zones.py); senza il file il gioco va lo stesso
 const ZONES = await fetch('data/zones.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
-// officine col portone aperto (tools/garages.mjs): [x, z, 0 officina / 1 gommista, nome] per le icone delle mappe
+// officine col portone aperto (tools/garages.mjs): [x, z, 0 officina / 1 gommista, nome, direzione verso l'interno] per le icone
+// delle mappe e per tenere sgombro lo spazio davanti (World.clearWays)
 const GARS = await fetch('data/garages.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // armerie inventate (tools/armerie.mjs): dove stanno nei palazzi, nome, punto davanti alla porta per le mappe
 const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
@@ -208,7 +209,7 @@ const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png
 const M = makeMaterials(T, atlas, atlasTint);
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE });
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS });
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
 {

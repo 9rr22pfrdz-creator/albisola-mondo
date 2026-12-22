@@ -11,7 +11,7 @@ const out = [];
 for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   if (!f.endsWith('.json')) continue;
   const d = JSON.parse(fs.readFileSync(path.join(root, 'data/t', f)));
-  for (const g of findGarages(d, meta.gs)) out.push([+(g.x + g.ox * 1.5).toFixed(1), +(g.z + g.oz * 1.5).toFixed(1), g.kind === 'tyres' ? 1 : 0, g.name]);
+  for (const g of findGarages(d, meta.gs)) out.push([+(g.x + g.ox * 1.5).toFixed(1), +(g.z + g.oz * 1.5).toFixed(1), g.kind === 'tyres' ? 1 : 0, g.name, +g.a.toFixed(3)]);
 }
 fs.writeFileSync(path.join(root, 'data/garages.json'), JSON.stringify(out));
 console.log(out.length + ' officine in data/garages.json');

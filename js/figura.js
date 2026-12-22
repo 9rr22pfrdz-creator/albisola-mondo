@@ -3,7 +3,7 @@
 // niente. Le mosse vere vengono da js/gente.js; quello che è appeso al burattino (tazze, forbici, riviste, mantelline, cappelli da
 // cuoco) segue le ossa. Se i corpi nuovi non ci sono, resta la figura a blocchi.
 import * as THREE from 'three';
-import { GENTE, genteReady, Folla, Anima, boneTo, BONE, placeScale, baseLook, wear, shoes, socks, lum, lookPed, lookOutfit, cuoci } from './gente.js?v=gt56';
+import { GENTE, genteReady, Folla, Anima, boneTo, BONE, placeScale, baseLook, wear, shoes, socks, lum, lookPed, lookOutfit, cuoci } from './gente.js?v=gt57';
 
 const _p = new THREE.Vector3(), _o = new THREE.Vector3(), _z = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _x = new THREE.Vector3(1, 0, 0);
 const PALM = 0.075, OLD_SH = 0.43, OLD_FORE = 0.3, HB = ['hips', 'sp3', 'head', 'handR', 'handL', 'foreR', 'foreL'];

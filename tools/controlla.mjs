@@ -1,0 +1,48 @@
+// Confronto fra il mondo appena rigenerato e uno già pubblicato: nessun negozio deve sparire senza che ce ne accorgiamo (in gt56 ne
+// sparirono quasi 300, officine e concessionari compresi, per un indice sfalsato in build_world.py).
+// Uso: node tools/controlla.mjs [commit]   (predefinito origin/main; da lanciare dopo tutti gli altri strumenti, prima di pubblicare)
+// Esce con errore se manca un'officina, un gommista o un concessionario che c'era, se un'officina è rimasta senza portone, se un
+// concessionario è rimasto senza porta, o se è sparito più dell'1% dei negozi. Un negozio si ritrova per nome e tipo entro 60 m.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), ref = process.argv[2] || 'origin/main';
+const { findGarages, GKIND } = await import(pathToFileURL(path.join(root, 'js/garages.js')).href);
+const git = (...a) => execFileSync('git', a, { cwd: root, maxBuffer: 1 << 30 });
+const AUTO = new Set(['car', 'motorcycle', ...Object.keys(GKIND)]);
+function shops(d, t, out) {
+  for (const b of d.b || []) (b.ed || []).forEach((e, q) => {
+    const n = b.r.length / 2, w = ((q + 1) % n) * 2;
+    for (const s of (e && e[3]) || []) out.push({ n: s[0], k: s[3], t, b: b.id, q, x: b.r[q * 2] + (b.r[w] - b.r[q * 2]) * s[1], z: b.r[q * 2 + 1] + (b.r[w + 1] - b.r[q * 2 + 1]) * s[1] });
+  });
+  return out;
+}
+const near = (L, s) => L.some((o) => o.k === s.k && o.n === s.n && Math.hypot(o.x - s.x, o.z - s.z) < 60);
+const js = (s) => `${s.n || '(senza nome)'} · ${s.k} · ${Math.round(s.x)}, ${Math.round(s.z)}`;
+
+const now = [], shut = [], gs = JSON.parse(fs.readFileSync(path.join(root, 'data/meta.json'))).gs; let doors = 0;
+for (const f of fs.readdirSync(path.join(root, 'data/t'))) if (f.endsWith('.json')) {
+  const d = JSON.parse(fs.readFileSync(path.join(root, 'data/t', f))), L = shops(d, f, []), G = d.b ? findGarages(d, gs) : []; now.push(...L); doors += G.length;
+  if (L.filter((s) => GKIND[s.k]).length > G.length) shut.push(`${f}: ${L.filter((s) => GKIND[s.k]).map((s) => s.n || s.k).join(', ')} (portoni ${G.length})`);
+}
+const files = git('ls-tree', '--name-only', ref, 'data/t/').toString().split('\n').filter((f) => f.endsWith('.json')), was = [];
+// un solo processo git per tutti i riquadri
+const buf = execFileSync('git', ['cat-file', '--batch'], { cwd: root, input: files.map((f) => ref + ':' + f).join('\n') + '\n', maxBuffer: 1 << 30 });
+for (let p = 0, i = 0; i < files.length; i++) { const e = buf.indexOf(10, p), n = +buf.toString('utf8', p, e).split(' ')[2]; shops(JSON.parse(buf.toString('utf8', e + 1, e + 1 + n)), files[i], was); p = e + 2 + n; }
+const lost = was.filter((s) => !near(now, s)), bad = [];
+console.log(`negozi: ${was.length} in ${ref}, ${now.length} adesso; spariti ${lost.length}`);
+for (const s of lost.slice(0, 60)) console.log('  -', js(s));
+for (const k of AUTO) console.log(' ', k.padEnd(11), was.filter((s) => s.k === k).length, '→', now.filter((s) => s.k === k).length);
+const neg = JSON.parse(fs.readFileSync(path.join(root, 'data/negozi.json'))), old = JSON.parse(git('show', ref + ':data/negozi.json'));
+for (const c of new Set([...old, ...neg].map((o) => o.c))) console.log('  porte', c.padEnd(5), old.filter((o) => o.c === c).length, '→', neg.filter((o) => o.c === c).length);
+const conc = now.filter((s) => (s.k === 'car' || s.k === 'motorcycle') && !neg.some((o) => o.b === s.b && o.c === 'auto'));
+const gar = JSON.parse(fs.readFileSync(path.join(root, 'data/garages.json')));
+console.log(`  officine e gommisti col portone: ${doors} (in data/garages.json ${gar.length})`);
+if (gar.length !== doors) bad.push('data/garages.json non è aggiornato: node tools/garages.mjs');
+if (shut.length) bad.push('officine senza portone: ' + shut.join('; '));
+if (conc.length) bad.push('concessionari senza porta: ' + conc.map(js).join('; '));
+const la = lost.filter((s) => AUTO.has(s.k)); if (la.length) bad.push('spariti: ' + la.map(js).join('; '));
+if (lost.length > was.length * 0.01) bad.push(`troppi negozi spariti: ${lost.length}`);
+for (const b of bad) console.log('ERRORE', b);
+if (!bad.length) console.log('tutto a posto'); process.exit(bad.length ? 1 : 0);

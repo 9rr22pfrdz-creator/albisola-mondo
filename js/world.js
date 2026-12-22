@@ -1,20 +1,20 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt56';
-import { buildScale } from './scale.js?v=gt56';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt57';
+import { buildScale } from './scale.js?v=gt57';
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt56';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt56';
-import { planEdge, ShopBuilder } from './signs.js?v=gt56';
-import { PorticoBuilder } from './portici.js?v=gt56';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt56';
-import { garageRoom } from './workshop.js?v=gt56';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt56';
-import { senzaDi, corpiDi, lontani, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt56';
-import { buildCaselli } from './caselli.js?v=gt56';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt56';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt57';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt57';
+import { planEdge, ShopBuilder } from './signs.js?v=gt57';
+import { PorticoBuilder } from './portici.js?v=gt57';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt57';
+import { garageRoom } from './workshop.js?v=gt57';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt57';
+import { senzaDi, corpiDi, lontani, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt57';
+import { buildCaselli } from './caselli.js?v=gt57';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt57';
 
-const V = 'gt56';
+const V = 'gt57';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -794,7 +794,10 @@ export class World {
         }
       }
     }
-    if (!MW.length && !TU.length) return;
+    // davanti ai portoni delle officine: 7,5 m sgombri, largo il portone e un poco di più (auto in sosta, piante, arredo, muretti)
+    const GA = (this.opts.gars || []).filter((g) => g.length > 4 && g[0] > d.ox - 12 && g[0] < d.ox + this.TILE + 12 && g[1] > d.oz - 12 && g[1] < d.oz + this.TILE + 12);
+    const varco = (x, z, m) => GA.some((g) => { const ox = -Math.sin(g[4]), oz = -Math.cos(g[4]), ex = x - g[0] + ox * 1.5, ez = z - g[1] + oz * 1.5, dd = ex * ox + ez * oz; return dd > -0.5 && dd < 7.5 + m && Math.abs(ex * oz - ez * ox) < 2 + m; });
+    if (!MW.length && !TU.length && !GA.length) return;
     for (const b of d.br || []) if (b.hw === 'motorway' || b.hw === 'trunk') { const p = b.p; for (let k = 0; k + 1 < p.length / 3; k++) seg(BR, p[k * 3], p[k * 3 + 2], p[k * 3 + 3], p[k * 3 + 5], (b.w || 8) / 2 + 2, 0, 0); }
     const near = (L, x, z) => {   // quota della strada nel punto più vicino del primo tratto che contiene (x, z), o null
       for (const s of L) {
@@ -803,7 +806,7 @@ export class World {
       }
       return null;
     };
-    const free = (x, z) => { const ty = near(TU, x, z); if (ty !== null) return this.groundAt(x, z) > ty + 7.5; return near(MW, x, z) === null || near(BR, x, z) !== null; };
+    const free = (x, z, m = 0.2) => { if (GA.length && varco(x, z, m)) return false; const ty = near(TU, x, z); if (ty !== null) return this.groundAt(x, z) > ty + 7.5; return near(MW, x, z) === null || near(BR, x, z) !== null; };
     const freeRail = (x, z, y) => { const ty = near(TI, x, z); if (ty !== null) return Math.abs(y - ty) > 3; return near(MI, x, z) === null || near(BR, x, z) !== null; };
     // edifici attraversati dalla carreggiata alla sua quota (pensiline dei caselli disegnate come palazzi): resta il tetto
     // in alto, sotto si passa. Non quelli sul monte sopra una galleria né quelli sotto un viadotto
@@ -821,7 +824,7 @@ export class World {
     }
     const keep = (a, f) => { if (!a) return; let j = 0; for (const it of a) if (f(it)) a[j++] = it; a.length = j; };
     keep(d.trees, (it) => free(it[0], it[1])); keep(d.props, (it) => free(it[0], it[1])); keep(d.umb, (it) => free(it[0], it[1]));
-    keep(d.cars, (it) => free(it[0], it[1])); keep(d.zeb, (it) => free(it[0], it[1]));
+    keep(d.cars, (it) => free(it[0], it[1], 1.6)); keep(d.zeb, (it) => free(it[0], it[1], -9));
     if (!d.wl) return;
     const out = [];
     for (const w of d.wl) {
@@ -854,7 +857,8 @@ export class World {
     const UFAM = 7;
     // officine e gommisti col portone aperto (js/garages.js): porta nella facciata, stanza dentro, ingombri con la nicchia.
     // I negozi in cui si entra a piedi (armerie, bar, ristoranti) hanno solo la porta: dentro è un'altra scena (js/interior.js)
-    const GAR = findGarages(d, this.GS), garB = new Map(GAR.map((g) => [g.bi, g])), DB = this.doorT.get(t.k);
+    const GAR = findGarages(d, this.GS), garB = new Map(), DB = this.doorT.get(t.k);
+    for (const g of GAR) garB.has(g.bi) ? garB.get(g.bi).push(g) : garB.set(g.bi, [g]);
     t.gar = GAR.length ? GAR : null; t.rooms = t.gar;
     let bi = -1;
     for (const b of d.b) {
@@ -872,7 +876,7 @@ export class World {
       for (let q = 0; q < n; q++) {
         const xa = r[q * 2], za = r[q * 2 + 1], xb = r[((q + 1) % n) * 2], zb = r[((q + 1) % n) * 2 + 1];
         coll.push(xa, za); minx = Math.min(minx, xa); maxx = Math.max(maxx, xa); minz = Math.min(minz, za); maxz = Math.max(maxz, za);
-        const gd = gb && gb.q === q ? gb : null;
+        const gd = gb && gb.find((g) => g.q === q) || null;
         if (gd) {   // nicchia dell'officina negli ingombri: dal portone si entra nella stanza (il resto del palazzo resta pieno)
           const P = (s, dd) => coll.push(xa + gd.ux * s - gd.ox * dd, za + gd.uz * s - gd.oz * dd), cl = gd.c - gd.RW / 2, cr = gd.c + gd.RW / 2;
           P(gd.s0, 0); P(gd.s0, GWT); P(cl, GWT); P(cl, gd.RD); P(cr, gd.RD); P(cr, GWT); P(gd.s1, GWT); P(gd.s1, 0);
@@ -889,7 +893,11 @@ export class World {
         const gEnds = (this.groundAt(xa + ox * 0.6, za + oz * 0.6) + this.groundAt(xb + ox * 0.6, zb + oz * 0.6)) / 2;
         const ge = pz ? pz[1] : Math.max(b.y0, gEnds);
         // l'insegna dell'officina va sul muro sopra il portone, senza vetrina né tenda
-        if (gd) { e = e.slice(); e[3] = e[3].map((sh) => (sh === gd.sh ? [sh[0], gd.c / L, sh[2], gd.kind + '!'] : sh)); }
+        if (gd) {
+          const own = [gd.sh[0] || gd.name, gd.c / L, gd.sh[2], gd.kind + '!'];
+          e = e.slice(); e[3] = gd.moved ? [...(e[3] || []), own] : e[3].map((sh) => (sh === gd.sh ? own : sh));   // portone su un altro lato: insegna anche lì
+          if (e[4] === undefined) e[4] = 30;
+        }
         // porte dei negozi su questo lato; chi non ha qui la sua insegna (armerie inventate, porte spostate da un muro in comune)
         // ce l'ha sopra la porta, larga quanto il suo fronte (le armerie come prima: 4,6 m dove c'è posto)
         const dq = bdoors ? bdoors.filter((o) => o.q === q) : NODOOR;
@@ -908,6 +916,7 @@ export class World {
           const yr = gd.yTop - ge + 0.05;
           plan.items = plan.items.filter((it) => {
             const a = it.s0 ?? it.s - (it.maxW || 0.9) / 2, bq = it.s1 ?? it.s + (it.maxW || 0.9) / 2, ylo = it.yc !== undefined ? it.yc - (it.h || 0.5) / 2 : (it.y ?? 0) - 0.6;
+            if (it.t === 'sign' && it.text === (gd.sh[0] || gd.name)) return true;   // la sua insegna resta sempre, anche se tocca l'architrave
             return bq < gd.s0 - 0.25 || a > gd.s1 + 0.25 || ylo > yr;
           });
         }

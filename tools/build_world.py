@@ -2192,6 +2192,14 @@ for b in BLD:   # palazzi col cortile: pezzi senza buchi, un tetto solo sull'imp
         nb_ = dict(b); nb_['id'] = f"{b['id']}_h{n_}"; nb_['P'] = g; nb_['sub'] = b; nb_['psub'] = 1; nb_.pop('P0', None); _newb.append(nb_)
 BLD += _newb
 log('palazzi col cortile aperto', _ncort)
+# L'indice spaziale si rifà adesso che l'elenco dei palazzi è definitivo: tagli, pezzi nuovi e palazzi tolti cambiano forme e
+# posizioni in BLD, e con l'indice di prima ogni ricerca trovava il palazzo sbagliato (in gt56 sparirono così quasi 300 negozi).
+# Da qui in poi BLD non si tocca più: _stesso() ferma tutto se succede.
+bld_tree = STRtree([b['P'] for b in BLD]); _BLD_ID = [id(b) for b in BLD]
+def _stesso(dove):
+    if len(BLD) != len(_BLD_ID) or any(id(b) != k for b, k in zip(BLD, _BLD_ID)): raise SystemExit(f'{dove}: elenco dei palazzi cambiato dopo l\'indice spaziale')
+def _corpo(b): return (b['por']['par'] if b.get('por') else None) or b.get('sub') or b   # corpo principale del palazzo a cui appartiene il pezzo
+def _sospeso(b): return b.get('por') is not None or b.get('lift') is not None              # sopra un portico o un passaggio: niente piano terra
 # lati di ogni portico: 1 aperto (pilastri e archi), 2 muro di fondo dello stesso palazzo (niente: lo disegna il corpo pieno),
 # 0 cieco (c'è un altro palazzo a meno di un metro), 3 continua nel portico del palazzo accanto
 POR_B = [b for b in BLD if b.get('por')]
@@ -2284,7 +2292,7 @@ for b in BLD:
     b['base'] = round(base, 2); b['eave'] = round(base + h, 2); b['h'] = h
     if b.get('lift') is not None:   # corpo sospeso sopra un passaggio carrabile: alto come il suo palazzo (prima sporgeva di 3 m)
         b['base'] = round(max(base, b['lift']), 2); b['eave'] = round(max(base + h, b['base'] + 0.8), 2); b['h'] = b['eave'] - b['base']
-    nb = len(bld_tree.query(P.buffer(0.8)))
+    nb = len({id(_corpo(BLD[k_])) for k_ in bld_tree.query(P.buffer(0.8))} | {id(_corpo(b))})
     b['attached'] = nb > 1
     par_ = (b['por']['par'] if b.get('por') else None) or b.get('sub')
     if b.get('lift') is not None and b.get('sub') is not None: b['eave'] = round(max(b['sub']['eave'], b['base'] + 0.8), 2); b['h'] = b['eave'] - b['base']
@@ -2359,7 +2367,7 @@ _tea = poly_of_way(203048551) if 203048551 in WAYS else None   # Teatro Chiabrer
 if _tea is not None:
     for bi in bld_tree.query(_tea):
         b = BLD[bi]
-        if b['P'].intersection(_tea).area > 0.4 * min(b['P'].area, _tea.area):
+        if _corpo(b) is b and b['P'].intersection(_tea).area > 0.4 * min(b['P'].area, _tea.area):
             b['kind'] = 'teatro'; b['col'] = jitter('#e3c58c', b['id'], amt=0.02); b['uf'] = 4; b['rkind'] = 'flat'; b['rcol'] = 0xa9a294; b['fh'] = round(b['h'], 3); LANDMARK_B.append(b)
 log('monumenti ridisegnati', collections.Counter(b['kind'] for b in LANDMARK_B))
 fonti_extra.luoghi(BLD, LANDMARK_B, hexi, log); FT_CIME = fonti_extra.cime(BLD, log)
@@ -2441,6 +2449,15 @@ def seg_t(x, z, ax, az, bx, bz):
     dx, dz = bx - ax, bz - az; L2 = dx * dx + dz * dz or 1
     t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / L2))
     return t, math.hypot(x - ax - dx * t, z - az - dz * t)
+AGG_R, AUTO_R = 16.0, 45.0
+AUTO_K = {'car_repair', 'tyres', 'car', 'motorcycle', 'motorcycle_repair'}
+_corpi_shp = [b['P'] for b in BLD]
+def _vicini(pt, R):
+    return [(float(_corpi_shp[k].distance(pt)), int(k)) for k in bld_tree.query(pt.buffer(R)) if not _sospeso(BLD[k])]
+def _sepolto(b, x, z, e):
+    q = Point(x + e['n'][0] * 0.5, z + e['n'][1] * 0.5)
+    return any(BLD[k] is not b and not _sospeso(BLD[k]) and _corpi_shp[k].contains(q) for k in bld_tree.query(q))
+_stesso('negozi'); PERSI = []
 for (x, z), tg in SHOP_SRC:
     sk = tg.get('shop') or tg.get('office') or tg.get('craft') or (tg.get('amenity') if tg.get('amenity') in AMEN_SHOP else None)
     only_sign = False
@@ -2452,15 +2469,22 @@ for (x, z), tg in SHOP_SRC:
     sk = sk.split(';')[0]
     if sk == 'restaurant' and 'pizza' in (tg.get('cuisine') or ''): sk = 'pizzeria'
     pt = Point(x, z); best = None
-    for bi in bld_tree.query(pt.buffer(16)):
-        b = BLD[bi]; ring = list(b['P'].exterior.coords)[:-1]
-        for k, e in enumerate(b['edges']):
-            if e['L'] < 2.5: continue
-            (ax, az), (bx, bz) = ring[k], ring[(k + 1) % len(ring)]
-            t, d = seg_t(x, z, ax, az, bx, bz)
-            front = e['road'] is not None or e.get('ped')
-            sc = d + (0 if front else 7) + 2.5 * len(e.get('shops', [])) / max(1, e['L'] / 5)
-            if d < 16 and (best is None or sc < best[0]): best = (sc, b, k, t)
+    # di solito il lato più vicino entro 16 m; il negozio in mezzo a un edificio grande (centro commerciale) va sul lato più vicino
+    # di quell'edificio; officine e concessionari segnati in mezzo a un piazzale anche entro 45 m
+    for R_, dentro_ in ((AGG_R, False), (90.0, True), (AUTO_R, False)):
+        if best is not None or R_ == AUTO_R and sk not in AUTO_K: break
+        for bi in bld_tree.query(pt if dentro_ else pt.buffer(R_)):
+            b = BLD[bi]; ring = list(b['P'].exterior.coords)[:-1]
+            if _sospeso(b) or dentro_ and not b['P'].contains(pt): continue   # sopra un portico: il negozio sta sul muro di fondo
+            for k, e in enumerate(b['edges']):
+                if e['L'] < 2.5: continue
+                (ax, az), (bx, bz) = ring[k], ring[(k + 1) % len(ring)]
+                t, d = seg_t(x, z, ax, az, bx, bz)
+                front = e['road'] is not None or e.get('ped')
+                sc = d + (0 if front else 7) + 2.5 * len(e.get('shops', [])) / max(1, e['L'] / 5)
+                if d >= R_ or best is not None and sc >= best[0]: continue
+                if _sepolto(b, ax + (bx - ax) * t, az + (bz - az) * t, e): sc += 12   # muro in comune o dentro un altro palazzo: l'insegna non si vedrebbe
+                if best is None or sc < best[0]: best = (sc, b, k, t)
     if best:
         _, b, k, t = best; e = b['edges'][k]
         bar = sk in ('restaurant', 'cafe', 'bar', 'pub', 'ice_cream', 'pizzeria', 'fast_food')
@@ -2470,11 +2494,18 @@ for (x, z), tg in SHOP_SRC:
         if not only_sign: e['sign'] = col
         # nome vero se c'è; senza nome resta vuoto e l'insegna porta la parola del mestiere (la sceglie il gioco dal tipo)
         nm = ' '.join((tg.get('name') or tg.get('brand') or '').split())
-        if not any(abs(t - t2) * e['L'] < 1.5 for _, t2, _, _ in e.get('shops', [])):
-            e.setdefault('shops', []).append((nm[:40], t, col, sk + ('!' if only_sign else '')))
+        sh_ = e.setdefault('shops', [])
+        if any(q_[0] == nm[:40] and q_[3].rstrip('!') == sk and abs(t - q_[1]) * e['L'] < 25 for q_ in sh_) and nm: continue   # lo stesso negozio mappato due volte (punto e area)
+        # il posto è già di un altro negozio: ci si sposta lungo il lato, a passi di mezzo metro (prima il secondo spariva)
+        t = next((v for o in range(0, 41) for v in (t + o * 0.5 / e['L'], t - o * 0.5 / e['L']) if 0 <= v <= 1 and all(abs(v - q_[1]) * e['L'] >= 1.5 for q_ in sh_)), None)
+        if t is None: PERSI.append((nm or sk, round(x), round(z))); continue
+        sh_.append((nm[:40], t, col, sk + ('!' if only_sign else '')))
         if not only_sign: e['shopname'] = nm or sk
         nshop += 1
-log('negozi OSM agganciati', nshop)
+    elif _vicini(pt, 8.0): PERSI.append((tg.get('name') or sk, round(x), round(z)))
+log('negozi OSM agganciati', nshop, 'con un palazzo accanto ma senza lato', len(PERSI))
+for q_ in PERSI: log('  negozio senza lato:', *q_)
+if len(PERSI) > 0.02 * max(1, nshop): raise SystemExit('troppi negozi persi: qualcosa non va nell\'aggancio ai palazzi')
 
 # indizi foto -> palazzi
 bid_map = {b['id']: b for b in BLD}
@@ -2508,6 +2539,7 @@ for hb in HINT_BLD:
     # candidati: palazzi con un lato su questa strada e su questo lato, entro -12..+26 m nel verso della foto
     for bi in bld_tree.query(r['line'].interpolate(s).buffer(40)):
         b = BLD[bi]
+        if _corpo(b) is not b: continue   # i pezzi prendono i colori dal corpo principale
         for e in b['edges']:
             if e['road'] is r and e['side'] == side:
                 ds = (e['s'] - s) * dirs
@@ -3942,10 +3974,11 @@ def front_room(b, k, e):
             room = min(room, rr['line'].distance(p0) + 0.3 - rr['w'] / 2)
         probe = LineString([(px + nx_ * 0.3, pz + nz_ * 0.3), (px + nx_ * 3.2, pz + nz_ * 3.2)])
         for bi in bld_tree.query(probe):
-            if BLD[bi] is b: continue
+            if BLD[bi] is b or _sospeso(BLD[bi]): continue
             d_ = BLD[bi]['P'].distance(p0)
             if d_ < 3.0: room = min(room, d_ + 0.3 - 0.4)
     return int(round(max(0.0, room) * 10))
+_stesso('scrittura dei riquadri')
 meta_tiles = []
 far_b = []
 log('scrivo i riquadri')
@@ -4129,7 +4162,7 @@ for k_, (lo_, la_, tg) in N.items():
         if r:
             p = r['line'].interpolate(r['line'].project(Point(x, z))); places.append(place('Stazione di ' + tg['name'], p.x, p.y, 0))
 # mondo: versione della mappa, scritta anche nei salvataggi (js/vecchi.js): da alzare a ogni mondo rigenerato e pubblicato
-meta = dict(v=1, mondo=56, origin=dict(lat=geo.LAT0, lng=geo.LNG0), tile=TILE, gs=GS, tpx=TPX, x0=X0, z0=Z0, ntx=NTX, ntz=NTZ, tiles=meta_tiles,
+meta = dict(v=1, mondo=57, origin=dict(lat=geo.LAT0, lng=geo.LNG0), tile=TILE, gs=GS, tpx=TPX, x0=X0, z0=Z0, ntx=NTX, ntz=NTZ, tiles=meta_tiles,
             spawn=spawn or place('Centro', 0, 0), places=places,
             hints=[dict(id=h['id'], x=R1(h['x']), z=R1(h['z'])) for h in HINTS if not h['facade']],
             profiles={k: dict(n=v['n'], c=v['c'][:12], shop=v['shop'], trees=dict(v['trees']), park=dict(v['park'])) for k, v in STREET_PROFILE.items()},

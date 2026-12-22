@@ -23,25 +23,58 @@ export function tileHeight(d, gs) {
   };
 }
 
-// Regola: un'officina (o un gommista) segnata su un lato di un palazzo ha l'ingresso se dietro quel lato ci sta tutta
-// una stanza di almeno 4,2 × 7,6 m (di solito 6 × 8,6), senza altri corpi di fabbrica in mezzo, col pavimento
-// quasi alla quota della strada e il portone (alto almeno 2,1 m) sotto la fascia delle insegne. Una per palazzo.
+// Regola: ogni officina (e ogni gommista) segnata su un palazzo ha il suo ingresso (gt57: prima restava senza chi stava su un
+// lato troppo corto, basso o in pendenza). Si cerca, nell'ordine:
+//  1) sul lato dove sta l'officina, dietro il quale ci sta tutta una stanza di almeno 4,2 × 7,6 m (di solito 6 × 8,6), senza altri
+//     corpi di fabbrica in mezzo, col pavimento quasi alla quota della strada e il portone (alto almeno 2,1 m) sotto l'insegna;
+//  2) sullo stesso lato con misure più strette (portone da 1,95 m, dislivello fino a 60 cm, stanza profonda 6,4 m);
+//  3) su un altro lato dello stesso palazzo entro 45 m, meglio se dà su una via, con lo spazio davanti per entrare;
+//  4) nel palazzo più vicino che abbia un lato su una via, entro 45 m (capannoni sepolti dentro altri edifici).
+// Una officina per lato; nello stesso palazzo ce ne possono stare due se le stanze non si toccano. moved: 1 se il portone non sta
+// sul lato dell'insegna (js/world.js ne mette un'altra sopra il portone).
 export function findGarages(d, gs) {
-  const H = tileHeight(d, gs), out = [], B = d.b || [], bbs = B.map((b) => bbox(b.r));
-  for (let bi = 0; bi < B.length; bi++) {
-    const b = B[bi], n = b.r.length / 2;
-    if (n < 3 || b.pz || b.lf || b.k === 'torre' || !b.ed) continue;
-    for (let q = 0; q < n; q++) {
-      const e = b.ed[q]; if (!e || !e[3] || e[5]) continue;
-      const sh = e[3].find((s) => GKIND[String(s[3] || '')]); if (!sh) continue;
-      const g = fitRoom(B, bbs, bi, q, H, GAR, sh[1]); if (g) { g.sh = sh; g.kind = String(sh[3]); g.name = String(sh[0] || '') || GKIND[g.kind]; out.push(g); break; }
+  const H = tileHeight(d, gs), out = [], B = d.b || [], bbs = B.map((b) => bbox(b.r)), W = [];
+  const ok = (b) => b.r.length >= 6 && !b.pz && !b.lf && b.k !== 'torre' && b.ed;
+  const len = (b, q) => { const n = b.r.length / 2, w = ((q + 1) % n) * 2; return Math.hypot(b.r[w] - b.r[q * 2], b.r[w + 1] - b.r[q * 2 + 1]); };
+  const at = (b, q, f) => { const n = b.r.length / 2, w = ((q + 1) % n) * 2; return [b.r[q * 2] + (b.r[w] - b.r[q * 2]) * f, b.r[q * 2 + 1] + (b.r[w + 1] - b.r[q * 2 + 1]) * f]; };
+  for (let bi = 0; bi < B.length; bi++) { const b = B[bi]; if (ok(b)) b.ed.forEach((e, q) => { if (e && e[3]) for (const sh of e[3]) if (GKIND[String(sh[3] || '')]) W.push({ bi, q, sh, e5: !!e[5] }); }); }
+  // una stanza buona: non tocca quelle già date e, se il lato non è quello dell'officina, davanti c'è posto per arrivarci
+  const take = (w, g) => { if (!g) return false; g.sh = w.sh; g.kind = String(w.sh[3]); g.name = String(w.sh[0] || '') || GKIND[g.kind]; if (g.bi !== w.bi || g.q !== w.q) g.moved = 1; out.push(g); w.ok = 1; return true; };
+  const busy = (g) => out.some((o) => o.bi === g.bi && (o.q === g.q || roomsTouch(o, g)));
+  const open = (g) => [2, 4, 6].every((dd) => [-1.2, 0, 1.2].every((s) => { const x = g.x + g.ux * s + g.ox * dd, z = g.z + g.uz * s + g.oz * dd; return !B.some((b, k) => !b.lf && !b.pz && x >= bbs[k][0] && x <= bbs[k][2] && z >= bbs[k][1] && z <= bbs[k][3] && inPoly(x, z, b.r)); }));
+  const others = (e, L, sh) => (e[3] || []).filter((s) => s !== sh).map((s) => (+s[1] || 0.5) * L);
+  for (const o of [GAR, GARS]) for (const w of W) if (!w.ok && !w.e5) { const g = fitRoom(B, bbs, w.bi, w.q, H, o, w.sh[1]); if (g && !busy(g)) take(w, g); }
+  for (const w of W) {
+    if (w.ok) continue;
+    const [px, pz] = at(B[w.bi], w.q, +w.sh[1] || 0.5), C = [];
+    for (let k = 0; k < B.length; k++) {
+      const b = B[k], bb = bbs[k]; if (!ok(b) || bb[0] > px + 45 || bb[2] < px - 45 || bb[1] > pz + 45 || bb[3] < pz - 45) continue;
+      for (let q = 0; q < b.r.length / 2; q++) {
+        const e = b.ed[q], L = len(b, q); if (!e || e[5] || L < GARS.minL || (k === w.bi && q === w.q) || (k !== w.bi && !e[2])) continue;
+        const [ax, az] = at(b, q, 0), [bx, bz] = at(b, q, 1), f = clamp(((px - ax) * (bx - ax) + (pz - az) * (bz - az)) / (L * L), 0, 1), D = Math.hypot(ax + (bx - ax) * f - px, az + (bz - az) * f - pz);
+        if (D < 45) C.push({ k, q, f: clamp(f, 0.02, 0.98), e, L, sc: D + (k === w.bi ? 0 : 100) + (e[2] ? 0 : 15) });
+      }
+    }
+    C.sort((a, b) => a.sc - b.sc);
+    for (const same of [1, 0]) for (const o of [GAR, GARS]) for (const c of C) {
+      if (w.ok || (c.k === w.bi) !== !!same) continue;
+      const g = fitRoom(B, bbs, c.k, c.q, H, o, c.f, others(c.e, c.L, w.sh)); if (g && !busy(g) && open(g)) take(w, g);
     }
   }
   return out;
 }
+// due stanze dello stesso palazzo che si toccano: campioni di una dentro l'altra (con 30 cm di muro)
+function roomsTouch(a, b) {
+  for (let i = 0; i <= 6; i++) for (let k = 0; k <= 6; k++) {
+    const s = a.c - a.RW / 2 + a.RW * i / 6, dd = a.RD * k / 6, ex = a.xa + a.ux * s - a.ox * dd - b.xa, ez = a.za + a.uz * s - a.oz * dd - b.za;
+    if (Math.abs(ex * b.ux + ez * b.uz - b.c) < b.RW / 2 + 0.3 && Math.abs((ex * b.ox + ez * b.oz) + b.RD / 2) < b.RD / 2 + 0.3) return true;
+  }
+  return false;
+}
 // misure delle stanze: larghezza massima, profondità da provare, porta, altezza massima della porta e del soffitto sul pavimento
-const GAR = { RW: 6.2, RDs: [8.6, 7.6], DW: 3.3, minL: 4.9, top: 3.0, ceil: 4.2, minTop: 2.1 };
-export const GUN = { RW: 5.4, RDs: [6.6, 6.0, 5.4], DW: 1.3, minL: 5.4, top: 2.45, ceil: 3.4, minTop: 2.12 };
+const GAR = { RW: 6.2, RDs: [8.6, 7.6], DW: 3.3, minL: 4.9, top: 3.0, ceil: 4.2, minTop: 2.1, up: 0.4 };
+const GARS = { ...GAR, RDs: [8.6, 7.6, 6.4], minTop: 1.95, up: 0.6 };
+export const GUN = { RW: 5.4, RDs: [6.6, 6.0, 5.4], DW: 1.3, minL: 5.4, top: 2.45, ceil: 3.4, minTop: 2.12, up: 0.4 };
 export const DOORH = 2.3;   // altezza delle porte a vetri dei negozi in cui si entra (js/interior.js, facciate in js/world.js)
 
 // Armerie (gt44): non ci sono sulla mappa, le sceglie tools/armerie.mjs tra le vetrine senza negozio (data/armerie.json).
@@ -107,9 +140,9 @@ function fitRoom(B, bbs, bi, q, H, o, f, avoid = []) {
     if (!ok) continue;
     // 4) pavimento in piano alla quota della strada davanti (una rampa corta se dentro il terreno sale un poco)
     const [qx, qz] = P(c, -0.8), hOut = H(qx, qz), fl = Math.max(hOut + 0.02, hIn + 0.04);
-    if (fl - hOut > 0.4) continue;
+    if (fl - hOut > o.up) continue;
     // 5) porta sotto la fascia delle insegne, soffitto sotto il primo piano
-    const yTop = Math.min(ge + fh * 0.785, fl + o.top), yC = Math.min(ge + fh - 0.12, fl + o.ceil, b.y1 - 0.3);
+    const yC = Math.min(ge + fh - 0.12, fl + o.ceil, b.y1 - 0.3), yTop = Math.min(ge + fh * 0.785, fl + o.top, o === GARS ? yC - 0.25 : 1e9);
     if (yTop - fl < o.minTop || yC < yTop + 0.25) continue;
     return { bi, q, xa, za, ux, uz, ox, oz, L, c, RW, RD, DW, s0: c - DW / 2, s1: c + DW / 2, fl, ge, yTop, yC,
       x: xa + ux * c, z: za + uz * c, a: Math.atan2(-ox, -oz) };

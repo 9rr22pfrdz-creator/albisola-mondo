@@ -6,11 +6,11 @@
 // Chi sta in sella o al volante è "tenuto" (p.held): la folla non lo muove, lo mette qui il mezzo su cui sta.
 // riderTargets (contratto C2 con le armi): un bersaglio per ogni pilota di scooter e moto vicino, con hit() che lo butta giù.
 import * as THREE from 'three';
-import { VEHICLES, headRoom } from './vehicles.js?v=gt56';
-import { layoutOf } from './damage.js?v=gt56';
-import { HERO_P, seatFit } from './cabin.js?v=gt56';
-import { riderLook, biciDims } from './bikes.js?v=gt56';
-import { pedalState, pedalStep, pedalPose } from './bicycles.js?v=gt56';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt57';
+import { layoutOf } from './damage.js?v=gt57';
+import { HERO_P, seatFit } from './cabin.js?v=gt57';
+import { riderLook, biciDims } from './bikes.js?v=gt57';
+import { pedalState, pedalStep, pedalPose } from './bicycles.js?v=gt57';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rr = (a, b) => a + Math.random() * (b - a);

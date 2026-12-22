@@ -14,7 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const { GUN } = await import(pathToFileURL(path.join(root, 'js/garages.js')).href);
+const { GUN, findGarages } = await import(pathToFileURL(path.join(root, 'js/garages.js')).href);
+const GS = JSON.parse(fs.readFileSync(path.join(root, 'data/meta.json'))).gs;
 const guns = JSON.parse(fs.readFileSync(path.join(root, 'data/armerie.json')));
 // la parola del mestiere per i negozi senza nome: la stessa delle insegne (js/signs.js importa three, quindi si legge il testo)
 const LABEL = Function('return ' + fs.readFileSync(path.join(root, 'js/signs.js'), 'utf8').match(/const LABEL = (\{[\s\S]*?\});/)[1])();
@@ -32,11 +33,13 @@ function inPoly(x, z, r) {
 }
 
 // tutti i riquadri: i palazzi, e quelli che toccano terra in una griglia da 20 m per la prova dei punti
+const porte = new Map();   // portoni delle officine per lato di palazzo: lì niente porte di negozi
 const tiles = new Map(), grid = new Map(), CELL = 20, gk = (i, j) => i + ',' + j;
 for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   if (!f.endsWith('.json')) continue;
   const d = JSON.parse(fs.readFileSync(path.join(root, 'data/t', f))), t = f.replace('.json', '');
   tiles.set(t, d.b || []);
+  for (const g of findGarages(d, GS)) { const b = d.b[g.bi], k = b.id + ':' + g.q; if (!porte.has(k)) porte.set(k, []); porte.get(k).push([g.s0 - 0.3, g.s1 + 0.3]); }
   for (const b of d.b || []) {
     if (b.pz || b.lf || b.r.length < 6) continue;
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < b.r.length; i += 2) { x0 = Math.min(x0, b.r[i]); x1 = Math.max(x1, b.r[i]); z0 = Math.min(z0, b.r[i + 1]); z1 = Math.max(z1, b.r[i + 1]); }
@@ -64,6 +67,7 @@ const doors = new Map(), mine = (S) => doors.get(S.b.id + ':' + S.q) || [];
 // la porta più vicina a c0 tra lo e hi, a passi di 25 cm, lontana dalle altre porte del lato e col passaggio libero
 function slide(S, c0, lo, hi, w, avoid = []) {
   const mx = Math.max(c0 - lo, hi - c0), M = mine(S);
+  avoid = [...avoid, ...(porte.get(S.b.id + ':' + S.q) || []).map(([a, b]) => [a - w / 2, b + w / 2])];
   for (let s = 0; s <= mx + 1e-6; s += STEP) for (const sg of s ? [1, -1] : [1]) {
     const cv = c0 + s * sg; if (cv < lo - 1e-6 || cv > hi + 1e-6) continue;
     if (M.some((o) => Math.abs(o - cv) < w + 0.3) || avoid.some(([a, b]) => cv > a && cv < b)) continue;
