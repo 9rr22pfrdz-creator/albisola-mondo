@@ -13,7 +13,7 @@ export function cima(w, x, z) {
   const M = w.cime || (w.cime = new Map()), i = Math.floor(x / LATO), j = Math.floor(z / LATO), k = i * 65536 + j; let e = M.get(k); const q = w.tileAt && w.tileAt(x, z), pieno = !w.tileAt || !!(q && q.ready);   // un riquadro ancora a metà non ha tutti i suoi palazzi
   if (e && (e.p || !pieno)) return e.y; if (M.size > 5000) M.clear();
   const cx = (i + 0.5) * LATO, cz = (j + 0.5) * LATO, g = w.groundAt(cx, cz); let y = -99;
-  if (!pieno) { if (w.altoLontano) y = w.altoLontano(cx, cz, RAG); if (g > 1) y = Math.max(y, g + 8); }   // riquadro non ancora costruito: i palazzi lontani, e alberi supposti
+  if (!pieno) { if (w.altoLontano) y = w.altoLontano(cx, cz, RAG); if (g > 1 && !campo(w, cx, cz)) y = Math.max(y, g + 8); }   // riquadro non ancora costruito: i palazzi lontani, e alberi supposti
   else {
     for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) { const s = w.surfaceAt(cx + a, cz + b, 9999); if (s > w.groundAt(cx + a, cz + b) + 2.5) y = Math.max(y, s + 1); }
     for (const c of w.nearColliders(cx, cz, RAG)) {
@@ -26,6 +26,9 @@ export function cima(w, x, z) {
   }
   M.set(k, { y, p: pieno }); return y;
 }
+
+// sulla pista e davanti alle testate alberi non ce ne sono, anche quando il riquadro non è ancora arrivato
+function campo(w, x, z) { for (const p of w.piste || []) { const dx = p.bx - p.ax, dz = p.bz - p.az, l = Math.hypot(dx, dz), s = ((x - p.ax) * dx + (z - p.az) * dz) / l; if (s > -100 && s < l + 100 && Math.abs((x - p.ax) * dz - (z - p.az) * dx) / l < p.w / 2 + 14) return true; } return false; }
 
 // una strada possibile: inclinazione voluta b. Rende { su: angolo di salita che serve, mar: margine (0 giusto giusto, negativo non ci si fa), t: fra quanto }
 function strada(car, A, P, v, b, bank, pos, floor, C) {
@@ -65,7 +68,7 @@ export function invito(car, A, P, v, terra) {
     const s = (car.x - ax) * ux + (car.z - az) * uz, off = (car.x - ax) * uz - (car.z - az) * ux, lar = p.w / 2; if (terra ? s < -20 || s > l || Math.abs(off) > lar : s < -1500 - P.vs * 45 || s > l * 0.4 || Math.abs(off) > lar + Math.max(0, -s) * 0.4) continue;
     if (best && Math.abs(best.s) < Math.abs(s)) continue; let e = Math.atan2(ux, uz) + (terra ? clamp(-off * 0.03, -0.15, 0.15) - car.yaw : clamp(-off / (v * 4), -0.6, 0.6) - Math.atan2(A.V[0], A.V[2])); e = Math.atan2(Math.sin(e), Math.cos(e));
     if (terra) { best = { x: clamp(-e * 3, -0.6, 0.6), s, k: 1 }; continue; }
-    const d = Math.max(20, l * 0.09 - s), y0 = Math.max(0, car.w.groundAt(ax + ux * 40, az + uz * 40)), g = Math.atan2(car.y - y0 - 1, d); if (g > 0.3 || car.y - y0 > 320 + d * 0.1) continue;   // troppo alto: ci passa sopra
+    const d = Math.max(20, l * 0.09 - s), y0 = Math.max(0, car.w.groundAt(ax + ux * 40, az + uz * 40)), g = Math.atan2(car.y - y0 - 1, d); if ((g > 0.3 && car.y - y0 > 45) || car.y - y0 > 320 + d * 0.1) continue;   // troppo alto: ci passa sopra
     best = { x: clamp(-e * 3, -0.9, 0.9), g: clamp(g, 0.015, 0.24), s, k: 1 };
   }
   return best;

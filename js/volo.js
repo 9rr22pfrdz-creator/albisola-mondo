@@ -227,8 +227,9 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     if (!A.solo && A.flying > 0.8) { if (!(A.t - (A.scT ?? -9) < 0.1)) { A.scT = A.t; A.sc = scampo(car, A, P, v, bank, x, y, fm, P.acc * pw * Math.max(0, 1 - P.tk * v / P.vmax) - drag(P, v) - P.ki * G, floor, edge); } } else A.sc = null;
     // tolta manetta davanti a una pista, a levetta ferma: ci si mette da soli in asse e sul sentiero (js/scampo.js)
     if (!A.solo && !edge && A.lev < 0.5 && h < 600 && A.flying > 6) { if (!(A.t - (A.inT ?? -9) < 0.1)) { A.inT = A.t; A.inv = invito(car, A, P, v, false); } } else A.inv = null;
+    // (già in asse e quasi arrivati non si scarta di lato per un ostacolo: ci si passa sopra)
     const iv = A.inv, ik = iv ? sst(0.5, 0.15, Math.max(Math.abs(x), Math.abs(y))) : 0; if (ik) x = mix(x, iv.x, ik);
-    const sc = A.sc; if (sc && sc.gira) x = sc.x; if (sc && sc.gas && pw > 0.5) A.lev = Math.max(A.lev, Math.min(1, A.lev + 1.3 * dt));
+    const sc = A.sc; if (sc && sc.gira && !(ik > 0.5 && iv.s > -1200 && Math.abs(iv.x) < 0.35)) x = sc.x; if (sc && sc.gas && pw > 0.5) A.lev = Math.max(A.lev, Math.min(1, A.lev + 1.3 * dt));
     let bT = x * fm; if (sc) bT = clamp(bT, -mix(1.4, 0.8, sc.k), mix(1.4, 0.8, sc.k)); if (h < 14) bT *= clamp(h / 14, 0.12, 1);   // rasoterra niente ali giù
     const db = near2(bT - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
     let gT = y >= 0 ? y * P.gu : y * P.gd;
