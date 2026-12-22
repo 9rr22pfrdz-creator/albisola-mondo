@@ -319,7 +319,7 @@ export class Campi {
     let vicina = false, fatto = false; if (!this.O) this.O = new Map();
     for (const c of this.L) {
       const q = c.pista[0], cx = q ? (q.ax + q.bx) / 2 : c.eliporti[0].x, cz = q ? (q.az + q.bz) / 2 : c.eliporti[0].z, d = Math.hypot(x - cx, z - cz); if (d < 8000) vicina = true;
-      let o = this.O.get(c.id); if (!o) { if (d > VISTA || fatto) continue; const t0 = performance.now(); o = this.costruisci(c); o.ms = performance.now() - t0; this.O.set(c.id, o); fatto = true; }   // uno per fotogramma al massimo
+      let o = this.O.get(c.id); if (!o) { if (fatto) continue; const t0 = performance.now(); o = this.costruisci(c); o.ms = performance.now() - t0; this.O.set(c.id, o); fatto = true; }   // uno per fotogramma, tutti nei primi fotogrammi (schermata d'inizio): poi niente costruzioni in volo
       o.g.visible = d < VISTA; if (o.luci) o.luci.visible = d < LUCI;
       const H = c.hangar && c.hangar[0], dn = H ? Math.hypot(x - H.x, z - H.z) : d; if (o.D) o.D.visible = dn < VICINO; if (o.mac) o.mac.visible = d < 1500;
       if (o.sock && d < 700) this.muoviManica(o.sock);
