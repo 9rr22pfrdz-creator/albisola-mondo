@@ -1515,8 +1515,8 @@ function teleport(p) {
   BOARD.abort();
   INT.leave();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
-  car.place(p.x, p.z, p.a); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
-  const fx = Math.sin(p.a), fz = Math.cos(p.a); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
+  car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
+  const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
 }
 const carBox = () => { const v = VEHICLES[NOW.veh]; return { x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: v.L, W: v.W }; };
