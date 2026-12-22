@@ -591,7 +591,7 @@ export class Traffic {
     const tiny = !deep && B.L - B.c0 - B.c1 < c.L + 1 && net.nodes[B.b].junc && (R[i + 2] || (i + 2 === R.length && this.extend(c)));   // tratto cortissimo dopo l'incrocio (spartitraffico, isole, uscita di rotonda attaccata a un'altra strada)
     if (A.f & RB) return tiny ? this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true) : true;   // chi è in rotonda ha la precedenza (ma non esce se poi resterebbe di traverso)
     for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn)) return false;   // chi è già dentro passa
-    if (c.wait <= (c.turn ? 2 : 5 + c.id % 4)) {   // dopo una lunga attesa ci si butta (subito, se fermi si intralcia un altro incrocio): niente stalli
+    if (c.wait <= (c.turn ? 2 : A.rank === 10 && B.rank === 10 ? 1.2 : 5 + c.id % 4)) {   // (in autostrada ci si immette quasi subito, o in fondo alla rampa si forma la coda) dopo una lunga attesa ci si butta (subito, se fermi si intralcia un altro incrocio): niente stalli
       const tme = (D + T.len * 0.7) / Math.max(c.v, 3.5) + 1.1;   // tempo che mi serve per passare, più un margine
       for (const A2 of n.inn) {
         if (A2 === A) continue;

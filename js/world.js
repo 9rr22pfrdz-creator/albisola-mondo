@@ -1194,6 +1194,19 @@ export class World {
       const p = tu.p, hw = tu.w / 2 + 1.0, HW = 4.6, HR = 6.2, ch = 1.6;   // semilarghezza, altezza pareti, altezza volta, smusso
       const prof = [[-hw, -3], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, -3]];   // pareti fin sotto la strada: fuori il terreno può essere più basso
       const np = p.length / 3;
+      // due gallerie una sopra l'altra: la volta di quella sotto si abbassa per non spuntare dall'asfalto di quella sopra, e le
+      // pareti di quella sopra non scendono in quella sotto
+      const PF = [];
+      for (let k = 0; k < np; k++) {
+        const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2]; let top = HR, lo = -3;
+        for (const u of d.tu) {
+          if (u === tu) continue; const q = u.p; let bd = (tu.w + u.w) / 2 + 3, by = null;
+          for (let i = 0; i + 5 < q.length; i += 3) { const dx = q[i + 3] - q[i], dz = q[i + 5] - q[i + 2], f = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 2]) * dz) / (dx * dx + dz * dz || 1))), e = Math.hypot(x - q[i] - dx * f, z - q[i + 2] - dz * f); if (e < bd) { bd = e; by = q[i + 1] + (q[i + 4] - q[i + 1]) * f; } }
+          if (by === null) continue;
+          if (by - y > 3 && by - y < HR + 0.2) top = Math.min(top, by - y - 0.2); else if (y - by > 3 && y - by < HR + 3) lo = -0.1;
+        }
+        PF.push(top === HR && lo === -3 ? prof : [[-hw, lo], [-hw, Math.min(HW, top - 0.4)], [-hw + ch, top], [hw - ch, top], [hw, Math.min(HW, top - 0.4)], [hw, lo]]);
+      }
       // normale "a mitra" in ogni vertice: le pareti di due tratti consecutivi si raccordano senza sporgere in carreggiata
       const segN = [];
       for (let k = 0; k + 1 < np; k++) { const dx = p[k * 3 + 3] - p[k * 3], dz = p[k * 3 + 5] - p[k * 3 + 2], L = Math.hypot(dx, dz) || 1; segN.push([-dz / L, dx / L]); }
@@ -1214,7 +1227,7 @@ export class World {
         const wL = !tu.wl || (tu.wl[k] !== '0' && tu.wl[k + 1] !== '0'), wR = !tu.wr || (tu.wr[k] !== '0' && tu.wr[k + 1] !== '0');
         for (let q = 0; q + 1 < prof.length; q++) {
           if ((q === 0 || q === 1) && !wR) continue; if ((q === prof.length - 2 || q === prof.length - 3) && !wL) continue;
-          const [o0, h0] = prof[q], [o1, h1] = prof[q + 1]; push(A(o0, h0), B(o0, h0), B(o1, h1), A(o1, h1), CONC);
+          const [o0, h0] = PF[k][q], [o1, h1] = PF[k][q + 1]; push(A(o0, h0), B(o0, PF[k + 1][q][1]), B(o1, PF[k + 1][q + 1][1]), A(o1, h1), CONC);
         }
         asph(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02));   // carreggiata
         for (const o of [-tu.w / 2 + 0.2, tu.w / 2 - 0.2]) push(A(o - 0.08, 0.04), A(o + 0.08, 0.04), B(o + 0.08, 0.04), B(o - 0.08, 0.04), LINE);
@@ -1223,7 +1236,7 @@ export class World {
           for (let s = 0; s < L; s += 12) { const f0 = s / L, f1 = Math.min(1, (s + 4.5) / L), X = (f, oo, h) => [ax + dx * f + nx * oo, ay + (by - ay) * f + h, az + dz * f + nz * oo];
             push(X(f0, o - 0.07, 0.04), X(f0, o + 0.07, 0.04), X(f1, o + 0.07, 0.04), X(f1, o - 0.07, 0.04), LINE); } }
         for (let s = 3; s < L; s += 9) {   // plafoniere in volta
-          const f = s / L, X = (oo, h, ff) => [ax + dx * ff + nx * oo, ay + (by - ay) * ff + h, az + dz * ff + nz * oo], f1 = Math.min(1, (s + 1.6) / L);
+          const f = s / L, HR = Math.min(PF[k][2][1], PF[k + 1][2][1]), X = (oo, h, ff) => [ax + dx * ff + nx * oo, ay + (by - ay) * ff + h, az + dz * ff + nz * oo], f1 = Math.min(1, (s + 1.6) / L);
           for (const o of [-hw + ch + 0.6, hw - ch - 0.6]) push(X(o - 0.18, HR - 0.03, f), X(o + 0.18, HR - 0.03, f), X(o + 0.18, HR - 0.03, f1), X(o - 0.18, HR - 0.03, f1), [1, 0.85, 0.55], E, []);
         }
         // pareti: non si esce dal tubo
