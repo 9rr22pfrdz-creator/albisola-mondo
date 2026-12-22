@@ -1,24 +1,38 @@
 // Camera di volo (gt59). La camera sta dietro al velivolo in una terna sua (guarda, su) che insegue quella del velivolo con ritardo
 // morbido: girando si vede il velivolo che si inclina e la camera che lo segue. L'orizzonte accompagna la virata solo in parte;
-// salendo in verticale o a testa in giù la parte cresce fino a tutta, così un looping scorre senza strappi e senza ribaltamenti.
+// un looping lo si segue tutto, senza strappi, in un tonneau gira il velivolo e la camera resta (cielo()).
 // Viste, le stesse dell'auto: 0 vicina, 1 larga, 2 dal posto del pilota, 3 da terra (la camera aspetta il velivolo che passa).
 import * as THREE from 'three';
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const V3 = THREE.Vector3, Y = new V3(0, 1, 0), F = new V3(), U = new V3(), L = new V3(), T = new V3(), P = new V3(), M = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), O = new V3();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const V3 = THREE.Vector3, Y = new V3(0, 1, 0), F = new V3(), U = new V3(), L = new V3(), T = new V3(), P = new V3(), M = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), O = new V3(), YP = new V3();
 
 export class CameraVolo {
   // w: mondo; ostacolo(ax, az, bx, bz, y) 0..1: quanto si può andare indietro prima di un muro (camBlocked di main)
-  constructor(world, camera, ostacolo) { this.w = world; this.cam = camera; this.ost = ostacolo; this.q = new THREE.Quaternion(); this.fov = 60; this.reset(); }
+  constructor(world, camera, ostacolo) { this.w = world; this.cam = camera; this.ost = ostacolo; this.q = new THREE.Quaternion(); this.cu = new V3(0, 1, 0); this.fov = 60; this.reset(); }
   reset() { this.fresh = true; this.k = 1; this.fl = null; this.oy = 0; this.op = 0; this.look = 0; this.sh = 0; this.pt = 0; }
   // terna → quaternione della camera (guarda verso F, su U)
   terna(q, f, u) { L.crossVectors(u, f).normalize(); T.crossVectors(f, L); M.makeBasis(L.negate(), T, O.copy(f).negate()); return q.setFromRotationMatrix(M); }
+  // il «su» della camera in volo. Segue il muso senza rollare con lui (in un looping si capovolge insieme al velivolo, in un tonneau
+  // resta dov'è e si vede il velivolo che gira), e intanto torna piano verso il cielo vero, inclinato di un terzo quanto le ali.
+  // Col velivolo e la camera capovolti insieme, o col muso in verticale, non torna: niente ribaltamenti in cima a un looping. Scrive u
+  cielo(dt, f, u) {
+    const c = this.cu, lat = Math.abs(f.y); YP.copy(Y).addScaledVector(f, -f.y); const a = sst(-0.1, 0.4, u.y);
+    if (this.fresh || !this.f0 || dt <= 0) { this.f0 = (this.f0 || new V3()).copy(f); if (lat > 0.95) c.copy(u); else c.copy(YP.normalize()).lerp(u, 0.32 * a); }
+    else { c.applyQuaternion(Q2.setFromUnitVectors(this.f0, f)); this.f0.copy(f); }
+    c.addScaledVector(f, -c.dot(f)).normalize();
+    if (lat < 0.97) {
+      T.copy(YP.normalize()).lerp(u, 0.32 * a).normalize(); const an = Math.atan2(P.crossVectors(c, T).dot(f), c.dot(T)), s = Math.max(a, sst(0.1, 0.4, c.y)) * sst(0.97, 0.8, lat);
+      c.applyQuaternion(Q2.setFromAxisAngle(f, clamp(an * (1 - Math.exp(-8 * s * dt)), -2.6 * s * dt, 2.6 * s * dt)));
+    }
+    u.copy(c);
+  }
   // st: { cam 0..3, look 0..3, yaw e pitch della visuale girata col dito (pitch a riposo 0,18) }; car col suo stato car.A; pos e lookAt: camPos e camLook di main, riscritti
   update(dt, car, st, pos, lookAt, occhio) {
     const A = car.A, S = car.S.volo, fly = car.fly, v = Math.hypot(...A.V), cam = this.cam, len = Math.max(S.len, S.span * 0.72);
     F.fromArray(A.F); U.fromArray(A.U);
     const fov0 = 58 + 7 * clamp(v / 70, 0, 1) + 9 * sst(110, 270, v) + 3 * (A.ab || 0);
     // visuale girata col dito o coi tasti: angoli attorno al velivolo, che tornano da soli (li riporta main)
-    const lk = st.look === 1 ? Math.PI : st.look === 2 ? Math.PI / 2 : st.look === 3 ? -Math.PI / 2 : 0, cut = st.look !== this.look || st.cam !== this.vista; this.look = st.look; this.vista = st.cam;
+    const lk = st.look === 1 ? Math.PI : st.look === 2 ? Math.PI / 2 : st.look === 3 ? -Math.PI / 2 : 0, cut = st.look !== this.look || st.cam !== this.vista; this.look = st.look; this.vista = st.cam; if (cut || !fly) this.f0 = null;
     const oy = st.yaw + lk, op = clamp(st.pitch - 0.18, -0.6, 1.3);
     if (st.cam === 2) {   // dal posto del pilota: la testa è legata al velivolo, con un filo di elasticità
       L.fromArray(leftOf(A)); P.set(car.x, car.y + 0.02, car.z).addScaledVector(L, occhio.x).addScaledVector(U, occhio.y).addScaledVector(F, occhio.z);
@@ -38,7 +52,7 @@ export class CameraVolo {
     if (!fly || S.heli) { F.set(Math.sin(car.yaw), fly ? clamp(A.V[1] / Math.max(20, v * 1.2), -0.35, 0.3) : Math.sin(car.pitch - A.nose) * 0.8, Math.cos(car.yaw)).normalize(); U.copy(Y).lerp(T.fromArray(A.U), fly ? 0.12 : 0.08).normalize(); }
     else {
       if (v > 10) F.lerp(T.fromArray(A.V).multiplyScalar(1 / v), 0.3).normalize();
-      const kb = mix(0.32, 1, Math.max(sst(0.62, 0.93, Math.abs(F.y)), sst(0.2, -0.45, A.U[1]))); U.lerp(Y, 1 - kb); if (U.lengthSq() < 1e-3) U.fromArray(A.U); U.normalize();
+      this.cielo(dt, F, U);
     }
     this.terna(Q1, F, U);
     const rate = (S.heli ? 3.4 : fly ? 3.8 + 1.4 * sst(60, 200, v) : 5) + (cut ? 999 : 0); if (this.fresh) { this.q.copy(Q1); this.fresh = false; } else this.q.slerp(Q1, 1 - Math.exp(-rate * dt));
