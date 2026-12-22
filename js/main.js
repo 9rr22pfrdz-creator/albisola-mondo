@@ -168,8 +168,9 @@ const MARE = new Mare(scene, { q: OPT.q, far: QUAL.far + 2000 }), MARE_READY = M
   // ellisse SEMPRE fuori dal mondo (prima era un cerchio fisso che, col mondo allargato, tagliava Celle ed Ellera)
   const N = 96, ax = meta.ntx * meta.tile / 2, az = meta.ntz * meta.tile / 2, R0 = 1.0, R1 = 1.0;
   for (let i = 0; i < N; i++) {
-    const a0 = -Math.PI * 1.05 + i / N * Math.PI * 1.1, a1 = -Math.PI * 1.05 + (i + 1) / N * Math.PI * 1.1;
-    const hgt = (a) => 260 + 200 * Math.sin(a * 5.3) ** 2 + 120 * Math.sin(a * 13.1 + 1) ** 2;
+    // solo dietro la terra, dalla costa a ovest a quella a est, e calano verso il mare: prima a est proseguivano in acqua e in volo si vedeva un muro chiaro sul mare (gt59)
+    const A0 = -Math.PI * 1.18, A1 = -0.5, a0 = A0 + i / N * (A1 - A0), a1 = A0 + (i + 1) / N * (A1 - A0);
+    const hgt = (a) => (260 + 200 * Math.sin(a * 5.3) ** 2 + 120 * Math.sin(a * 13.1 + 1) ** 2) * THREE.MathUtils.smoothstep(Math.min(a - A0, A1 - a), 0, 0.35);
     const p = (a, r, y) => { const far = r > 0.5 && y > 0; const ex = (ax + (far ? 3600 : 700)) * Math.SQRT2, ez = (az + (far ? 3600 : 700)) * Math.SQRT2;
       const c = Math.cos(a), s_ = Math.sin(a), k = 1 / Math.max(Math.abs(c) / (ax + (far ? 3600 : 700)), Math.abs(s_) / (az + (far ? 3600 : 700)));
       return [cx + c * Math.min(k, Math.hypot(ex * c, ez * s_)), y, cz + s_ * Math.min(k, Math.hypot(ex * c, ez * s_))]; };

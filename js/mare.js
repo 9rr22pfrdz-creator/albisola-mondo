@@ -184,7 +184,7 @@ void main(){
     c = mix(c, uFoam, fo); a = max(a, fo); }
   } else c = sky * F + body * (1.0 - F) + spec;
 #if Q > 0
-  if (vic) { float cr = E * smoothstep(0.7, 0.95, r1.b * (0.6 + 0.5 * gust) + 0.12 * r0.b) * smoothstep(20.0, 58.0, s) * 0.7 * max(0.0, 1.0 - 2.8 * far); c = mix(c, uFoam, cr * smoothstep(0.2, 0.7, r0.a) * w0); }   // creste bianche al largo
+  if (vic) { float cr = E * smoothstep(0.7, 0.95, r1.b * (0.6 + 0.5 * gust) + 0.12 * r0.b) * smoothstep(20.0, 58.0, s) * 0.7 * max(0.0, 1.0 - 2.8 * far); c = mix(c, uFoam, cr * smoothstep(0.42, 0.72, r0.a) * w0); }   // creste bianche al largo
 #endif
   // di notte le luci della costa tremolano sull'acqua (sotto i piedi no: lì sarebbero chiazze marroni)
   if (uLamp.r > 0.0) c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.03 + F) * min(4.6, far * 13.0));
@@ -267,6 +267,6 @@ export class Mare {
     U.uDeep.value.setRGB(0.013, 0.09, 0.185).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.06, 0.3, 0.28).multiplyScalar(k);
     U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.03 * DN.moonGlow);
     U.uTint.value.setRGB(1 - 0.2 * DN.day, 1 - 0.05 * DN.day, 1);   // di giorno il riflesso prende un filo dell'azzurro dell'acqua: senza, da lontano il mare tira al viola
-    U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.4).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.7, 0.4).multiplyScalar(0.9 * DN.lamps);
+    U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.25).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.7, 0.4).multiplyScalar(0.9 * DN.lamps);
   }
 }
