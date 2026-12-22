@@ -211,7 +211,7 @@ export class Sviluppo {
   camera(dt) {
     const C = this.cam, G = this.G, K = this.kd, s = Math.sin(C.yaw), c = Math.cos(C.yaw), cp = Math.cos(C.pitch), sp = Math.sin(C.pitch);
     const P = G.pad(); if (P && dt) { C.yaw -= P.rx * dt * 2.2; C.pitch = clamp(C.pitch - P.ry * dt * 1.6, -1.5, 1.5); }
-    const av = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0) - this.joy[1] - (P ? P.ly : 0), la = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0) + this.joy[0] + (P ? P.lx : 0), su = ((K.KeyE || K.Space) ? 1 : 0) - (K.KeyQ ? 1 : 0) + this.vert + (P ? P.thr - P.brk : 0), v = VEL[C.v] * (K.ShiftLeft || K.ShiftRight ? 3 : 1) * dt;
+    const av = ((K.KeyW || K.ArrowUp) ? 1 : 0) - ((K.KeyS || K.ArrowDown) ? 1 : 0) - this.joy[1] - (P ? P.ly : 0), la = ((K.KeyD || K.ArrowRight) ? 1 : 0) - ((K.KeyA || K.ArrowLeft) ? 1 : 0) + this.joy[0] + (P ? P.lx : 0), su = ((K.KeyE || K.Space) ? 1 : 0) - (K.KeyQ ? 1 : 0) + this.vert + (P ? (P.rt ?? P.thr) - (P.lt ?? P.brk) : 0), v = VEL[C.v] * (K.ShiftLeft || K.ShiftRight ? 3 : 1) * dt;
     C.x += (s * cp * av - c * la) * v; C.z += (c * cp * av + s * la) * v; C.y += (sp * av + su) * v;
     const m = G.meta; C.x = clamp(C.x, m.x0 + 20, m.x0 + m.ntx * m.tile - 20); C.z = clamp(C.z, m.z0 + 20, m.z0 + m.ntz * m.tile - 20); C.suolo = G.world.groundAt(C.x, C.z); C.y = clamp(C.y, Math.max(0.2, C.suolo + 0.4), 1500);
     C.p[0] = C.x; C.p[1] = C.z; const cam = G.camera; cam.position.set(C.x, C.y, C.z); cam.lookAt(C.x + s * cp, C.y + sp, C.z + c * cp); if (cam.fov !== 60) { cam.fov = 60; cam.updateProjectionMatrix(); }

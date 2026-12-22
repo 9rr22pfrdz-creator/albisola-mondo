@@ -1212,7 +1212,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') K.KeyZ = true;   // MIRA a piedi: vale anche coi menu dei negozi aperti (rapine)
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
   if (MENU.open) { MENU.key(e); return; }   // al bancone di un negozio i tasti vanno al menu
-  if (SVI.cam && SVI.tasto(e.code, true)) { e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
+  if (SVI.cam && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
   if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -1779,8 +1779,14 @@ function mapSel(q) {
     sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
   }
 }
+const mapMira = (v) => $('#mapMira').classList.toggle('hide', !v);   // mirino al centro: solo con tastiera e joypad
+function mapVia() { if (MAP.pin) { mapSel(null); MAP.pin = null; mapBar(); } }   // ci si sposta: il punto scelto non vale più
+function mapCentro() {   // sceglie quello che sta sotto il mirino: il simbolo più vicino, o il punto
+  const cv = $('#mapC'), h = MAP.hits.map((o) => [Math.hypot(o[0] - cv.clientWidth / 2, o[1] - cv.clientHeight / 2), o[2]]).sort((m, n) => m[0] - n[0])[0];
+  if (h && h[0] < 22) { MAP.pin = [h[1].x, h[1].z]; mapSel(h[1]); } else MAP.pin = [MAP.x, MAP.z]; mapBar(); mapDraw();
+}
 function mapKey(e) {
-  const c = e.code; e.preventDefault();
+  const c = e.code; e.preventDefault(); if (/^Arrow|^Key[WASD]$|^Enter$/.test(c)) { if (c !== 'Enter' && !$('#mapMira').classList.contains('hide')) mapVia(); mapMira(true); }
   if (c === 'Escape' || c === 'KeyM') { if (!$('#mapList').classList.contains('hide')) { $('#mapList').classList.add('hide'); mapBar(); } else if (MAP.sel && c === 'Escape') { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); } else mapClose(); return; }
   if (c === 'Equal' || c === 'NumpadAdd' || c === 'BracketRight') mapZoom(1.4);
   else if (c === 'Minus' || c === 'NumpadSubtract' || c === 'Slash') mapZoom(1 / 1.4);
@@ -1788,6 +1794,7 @@ function mapKey(e) {
   else if (c === 'ArrowRight' || c === 'KeyD') { MAP.x += 90 / MAP.s; mapDraw(); }
   else if (c === 'ArrowUp' || c === 'KeyW') { MAP.z -= 90 / MAP.s; mapDraw(); }
   else if (c === 'ArrowDown' || c === 'KeyS') { MAP.z += 90 / MAP.s; mapDraw(); }
+  else if (c === 'Enter' && !MAP.pin) mapCentro();
   else if ((c === 'Enter' || c === 'KeyN') && MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto');
   else if (c === 'Backspace' || c === 'Delete') { navClear(); mapBar(); mapDraw(); }
   else if (c === 'KeyC') { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); }
@@ -2712,12 +2719,14 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ora: () => dnClock(),
-  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => (PAD.n ? readPad() : null),
+  zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => (JP.n ? readPad() : null),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
-  elabora: (max) => { window.__game.setTune(max ? 'max' : null); return max ? 'Elaborato al massimo' : 'Riportato di serie'; }, dev: (v) => devModo(v) });
+  elabora: (max) => {   // js/tuning.js: ogni voce allo stadio più alto (i kit che si regolano restano alla loro posizione); quelle che il veicolo non monta le scarta setTune
+    if (NOW.gone || NOW.dead) return 'Non hai un veicolo'; const W = window.__game, t = {}; if (max) for (const q of W.TUNE || []) if (!['dri', 'vet', 'neo', 'cer'].includes(q.id) && !q.of) t[q.id] = q.st ? q.st.length : 1;
+    const o = W.setTune(NOW, t); writeSave(); return !max ? 'Riportato di serie' : o && Object.keys(o).length ? 'Elaborato al massimo' : 'Questo veicolo non si elabora'; }, dev: (v) => devModo(v) });
 function devModo(v) { OPT.dev = v; if (v) OPT.devVisto = true; saveOpt(); if (v) SVI.accendi(); else SVI.spegni(); }
-const tuneDi = (t) => { const f = window.__game.tuneSummary, r = f && t ? f(t) : null; return !r ? [] : Array.isArray(r) ? r.map(String) : String(r).split(/\n| · /).filter(Boolean); };   // elaborazioni montate, se le officine le fanno (js/tuning.js)
+const tuneDi = (t) => { const f = window.__game.tuneSummary, r = f && t ? f(t, 20) : ''; return r ? String(r).replace(/^Elaborata: /, '').split(', ').map((q) => q[0].toUpperCase() + q.slice(1)) : []; };   // elaborazioni montate, se le officine le fanno (js/tuning.js)
 const condiz = (vd, dead) => (dead ? 'Distrutto: ne arriva uno nuovo' : !vd || vd.hp > HP.MAX * 0.95 ? 'Come nuovo' : vd.hp > HP.MAX * 0.6 ? 'Ammaccato' : 'Malridotto');
 function garageVoci() {
   const di = (f) => (f(NOW) ? { M: NOW, qui: true } : LEFT.find((o) => f(o.M) && !o.wreck) || {}), dista = (o) => { const [x, z] = herePos(); return fmtDist(Math.hypot(o.x - x, o.z - z)) + ' da te'; };
@@ -2740,20 +2749,19 @@ const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click(
 });
 if (OPT.dev) SVI.accendi();
 // joypad fuori dalla guida: Start apre e chiude il menu; nei menu, sulla mappa e sulla schermata iniziale levetta o croce, A, B, LB, RB
-const PAD = { n: 0, prima: {}, }; addEventListener('gamepadconnected', () => { PAD.n++; }); addEventListener('gamepaddisconnected', () => { PAD.n = Math.max(0, PAD.n - 1); });
-function padMenu(dt) {
+const JP = { n: 0, prima: {} }; addEventListener('gamepadconnected', () => { JP.n++; }); addEventListener('gamepaddisconnected', () => { JP.n = Math.max(0, JP.n - 1); });
+function padUI(dt) {
   const q = [...navigator.getGamepads()].find((p) => p && p.connected); if (!q) return; const b = (i) => !!(q.buttons[i] && q.buttons[i].value > 0.5), x = q.axes[0] || 0, y = q.axes[1] || 0;
-  const p = { a: b(0), b: b(1), y: b(3), lb: b(4), rb: b(5), start: b(9), su: b(12) || y < -0.55, giu: b(13) || y > 0.55, sx: b(14) || x < -0.55, dx: b(15) || x > 0.55 }, P = PAD.prima, giu = (k) => p[k] && !P[k]; PAD.prima = p;
+  const p = { a: b(0), b: b(1), y: b(3), lb: b(4), rb: b(5), start: b(9), su: b(12) || y < -0.55, giu: b(13) || y > 0.55, sx: b(14) || x < -0.55, dx: b(15) || x > 0.55 }, P = JP.prima, giu = (k) => p[k] && !P[k]; JP.prima = p;
   if (repAperta()) { if (giu('b')) repClose(); return; }
   if (!ST.started) { if ($('#loading').classList.contains('done')) { if (giu('su') || giu('sx')) inizioSel(inizioI - 1); if (giu('giu') || giu('dx')) inizioSel(inizioI + 1); if (giu('a') || giu('start')) inizioBtn()[inizioI].click(); else if (giu('b') && !$('#stConf').classList.contains('hide')) inizioConf(false); } return; }
   if (PAUSA.open) { PAUSA.joypad(p, P, dt); return; }
-  if (MAP.open) {   // la levetta sposta la mappa sotto il mirino al centro, A sceglie il punto e poi ci porta
-    $('#mapMira').classList.remove('hide'); if (Math.hypot(x, y) > 0.15) { MAP.x += x * dt * 620 / MAP.s; MAP.z += y * dt * 620 / MAP.s; if (MAP.pin) { MAP.pin = null; mapSel(null); mapBar(); } mapDraw(); }
-    if (giu('rb')) mapZoom(1.4); if (giu('lb')) mapZoom(1 / 1.4); if (giu('y')) mapKey({ code: 'KeyC', preventDefault() {} }); if (giu('b')) mapKey({ code: 'Escape', preventDefault() {} });
-    if (giu('a')) { if (MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto'); else { const cv = $('#mapC'), h = MAP.hits.map((o) => [Math.hypot(o[0] - cv.clientWidth / 2, o[1] - cv.clientHeight / 2), o[2]]).sort((m, n) => m[0] - n[0])[0]; if (h && h[0] < 22) { MAP.pin = [h[1].x, h[1].z]; mapSel(h[1]); } else MAP.pin = [MAP.x, MAP.z]; mapBar(); mapDraw(); } }
+  if (MAP.open) {   // la levetta sposta la mappa sotto il mirino al centro, A sceglie il punto e poi ci porta (come Invio)
+    const tasto = (code) => mapKey({ code, preventDefault() {} }); mapMira(true); if (Math.hypot(x, y) > 0.15) { MAP.x += x * dt * 620 / MAP.s; MAP.z += y * dt * 620 / MAP.s; mapVia(); mapDraw(); }
+    if (giu('rb')) tasto('Equal'); if (giu('lb')) tasto('Minus'); if (giu('y')) tasto('KeyC'); if (giu('b')) tasto('Escape'); if (giu('a')) tasto('Enter');
     return;
   }
-  if (giu('start') && !SV.st && !MENU.open) toggleMenu(true);
+  if (giu('start') && !SV.st && !MENU.open) { toggleMenu(true); PAUSA.usa(1); }
 }
 
 // ---------------- ciclo
@@ -2766,6 +2774,8 @@ Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
+// il joypad in gioco (padTick) passa di qui quando il menu di pausa o la schermata iniziale sono aperti: p i tasti, hit(k) appena premuto
+window.__game.padMenu = (p, hit, dt) => { const q = { ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 }; PAUSA.joypad(q, JP.prima, dt); JP.prima = q; };
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
 Object.assign(window.__game, { MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // in background (home, altra scheda, telefono bloccato) il gioco si congela: niente fisica, audio e radio in pausa;
@@ -2997,7 +3007,7 @@ function frame(now) {
   if (ST.bg) { last = now; return; }
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
-  radioAir(dt); if (PAD.n) padMenu(dt);
+  radioAir(dt); if (JP.n && !window.__game.padTick) padUI(dt);
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     dt *= STUNT.timeK();   // salto unico: rallentatore in volo
