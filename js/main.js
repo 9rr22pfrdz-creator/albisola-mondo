@@ -12,6 +12,7 @@ import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite 
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt55';
 import { FX } from './fx.js?v=gt55';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt55';
+import { riporta, fuori } from './vecchi.js?v=gt55';
 import { Walker, makeHero } from './foot.js?v=gt55';
 import { loadPersona } from './persona.js?v=gt55';
 import { loadGente, GENTE, genteReady } from './gente.js?v=gt55';
@@ -87,6 +88,7 @@ const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() 
 const SEAD = await fetch('data/barche.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
 // partita salvata nel browser: posizione, soldi, statistiche, aiuti già visti
 let G = loadGame(); const hadSave = !!G; if (!G) G = newGame();
+const PRIMA = await riporta(G, hadSave, { meta, homes: HOMES, act: ACTD, q: '?v=' + V }); G = PRIMA.G;   // una partita di un mondo di prima (gt56, js/vecchi.js): case, gare e raccolte sui posti di adesso
 { const ok = (p) => Array.isArray(p) && p.length >= 3 && p.every(Number.isFinite) && p[0] > meta.x0 + 50 && p[0] < meta.x0 + meta.ntx * meta.tile - 50 && p[1] > meta.z0 + 50 && p[1] < meta.z0 + meta.ntz * meta.tile - 50;
   if (!ok(G.car)) G.car = null; if (!ok(G.hero)) G.hero = null; }
 status('Carico il paesaggio…', 0.2);
@@ -213,6 +215,8 @@ status('Costruisco i quartieri vicini…', 0.35);
     if (world.tiles.size >= 16 && world.pending() === 0) break;
   }
 }
+
+if (PRIMA.old) fuori(world, G, sp);   // dove ora c'è un palazzo: in strada lì accanto
 
 // ---------------- auto del giocatore
 // Uno alla volta ha la fisica (car); quelli usati e lasciati in giro restano fermi dove sono (LEFT) e ci si può risalire.
@@ -1990,7 +1994,7 @@ function startGame() {
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
   if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); $('#bFoot').textContent = '🚗'; footSnap = 2; }
   help.tip('start', isTouch ? 'Pollice sinistro per sterzare, a destra GAS e FRENO. 🚶 per scendere dall\'auto, ☰ per il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
-  if (hadSave) flash('Partita ripresa');
+  if (hadSave) flash('Partita ripresa'); if (PRIMA.note) help.tip('', PRIMA.note, 14, { first: true });
 }
 if (hadSave) { $('#go').textContent = 'Riprendi'; $('#newGame').classList.remove('hide'); }
 $('#newGame').addEventListener('click', (e) => { e.stopPropagation(); if (confirm('Ricominciare da capo? Posizione, soldi e statistiche si azzerano.')) { noSave = true; clearGame(); location.reload(); } });

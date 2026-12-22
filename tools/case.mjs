@@ -7,6 +7,10 @@
 // Taglia e piano: monolocale al primo o al secondo piano, bilocale a metà, attico all'ultimo piano (palazzi da quattro piani in su).
 // Prezzo: base per taglia, di più sul lungomare (entro 120 m dal mare) e in centro (vicino al centro del paese o con tanti
 // negozi attorno), un poco diverso da casa a casa. Il rifugio (uno per città) è un monolocale che si ha già, gratis.
+// Case già pubblicate (gt56): chi gioca le ha comprate, e il salvataggio le ricorda con l'id. Lo strumento legge il data/case.json
+// che trova e, dove il portone esiste ancora (stesso palazzo, o quello che ora sta nello stesso punto), tiene id, ordine, taglia,
+// nome e prezzo, aggiornando solo lato, punto e quota; le case nuove, se ne mancano, vanno in fondo. Quelle sparite finiscono in
+// data/vecchi.json (js/vecchi.js: rimborso o casa vicina). L'id quindi è solo un nome: lato e posizione veri sono q e f.
 // Uso: node tools/case.mjs   (scrive data/case.json; va rifatto quando cambiano i riquadri o i negozi)
 // Voce: { id 'palazzo:lato:f', t riquadro, b palazzo, q lato, f posizione del portone (0..1), c 'casa', n nome, x z punto
 //   d'ingresso fuori, a direzione verso l'interno, w portone, sz 'mono'|'bilo'|'attico', fl piano, fy quota del pavimento,
@@ -80,14 +84,14 @@ const shopNear = (x, z, R) => shops.reduce((k, p) => k + (Math.abs(p[0] - x) < R
 const towns = zones.filter((q) => q.r === 0);
 const centers = Object.keys(TOWN).map((n) => zones.find((q) => q.n === n));
 
-// candidati: un portone per palazzo, sul lato d'abitazione su strada più lungo
-const cand = [];
-for (const [t, B] of tiles) for (const b of B) {
-  if (b.pz || b.lf || !b.ed || (b.k !== 'condo' && b.k !== 'storico')) continue;
-  const r = b.r, n = r.length / 2; if (n < 3) continue;
-  const floors = Math.round((b.y1 - b.y0) / b.fh); if (floors < 3) continue;
+// i portoni possibili di un palazzo d'abitazione: uno per lato d'abitazione su strada, nella campata libera più vicina al centro.
+// all: tutte le campate libere, non solo la più centrale (serve a ritrovare il portone di una casa già pubblicata)
+const floorsOf = (b) => Math.round((b.y1 - b.y0) / b.fh);
+function doorsOf(b, all = false) {
+  const D = [];
+  if (b.pz || b.lf || !b.ed || (b.k !== 'condo' && b.k !== 'storico')) return D;
+  const r = b.r, n = r.length / 2; if (n < 3 || floorsOf(b) < 3) return D;
   let area = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += r[i * 2] * r[j * 2 + 1] - r[j * 2] * r[i * 2 + 1]; }
-  let best = null;
   for (let q = 0; q < n; q++) {
     const e = b.ed[q]; if (!e || (e[0] | 0) !== 0 || !e[2] || (e[3] && e[3].length)) continue;
     const xa = r[q * 2], za = r[q * 2 + 1], dx = r[((q + 1) % n) * 2] - xa, dz = r[((q + 1) % n) * 2 + 1] - za, L = Math.hypot(dx, dz); if (L < MINL) continue;
@@ -102,11 +106,18 @@ for (const [t, B] of tiles) for (const b of B) {
       const x = px + ox * OUT, z = pz + oz * OUT;
       if (roadDist(px + ox * 3, pz + oz * 3) > 14) continue;
       if (shopsDoors.some((o) => Math.abs(o.x - x) < 6 && Math.abs(o.z - z) < 6 && Math.hypot(o.x - x, o.z - z) < 4)) continue;
-      if (!best || L > best.L) best = { q, f: c / L, x, z, a: Math.atan2(-ox, -oz), L };
-      break;
+      D.push({ q, f: c / L, x, z, a: Math.atan2(-ox, -oz), L });
+      if (!all) break;
     }
   }
+  return D;
+}
+// candidati per le case nuove: un portone per palazzo, sul lato più lungo
+const cand = [];
+for (const [t, B] of tiles) for (const b of B) {
+  let best = null; for (const d of doorsOf(b)) if (!best || d.L > best.L) best = d;
   if (!best) continue;
+  const floors = floorsOf(b);
   let town = null, td = 1e9; for (const q of towns) { const dd = Math.hypot(q.x - best.x, q.z - best.z); if (dd < td) { td = dd; town = q; } }
   if (!town || !TOWN[town.n]) continue;
   const sn = shopNear(best.x, best.z, 150); if (sn < 6) continue;
@@ -117,30 +128,57 @@ for (const [t, B] of tiles) for (const b of B) {
 // scelta: per città, prima il rifugio (monolocale in una via con negozi, non sul lungomare né in pieno centro: casa modesta),
 // poi per ogni taglia alternando lungomare, centro e il resto; sempre ad almeno SPACE m dalle case già prese
 const pick = [];
+// prima le case già pubblicate: lo stesso palazzo (o, se è stato rinumerato, quello che ora ha un portone lì accanto)
+const SAME = 60, RENUM = 12;   // m: quanto può essersi spostato il portone nello stesso palazzo, e in un altro
+const readJ = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(root, f))); } catch (e) { return d; } };
+const oldHomes = readJ('data/case.json', []), gone = [];
+for (const o of oldHomes) {
+  let best = null, bd = 1e9;
+  for (const [t, B] of tiles) for (const b of B) {
+    const same = b.id === o.b, m = same ? SAME : RENUM; if (!same && !(Math.abs(b.r[0] - o.x) < 150 && Math.abs(b.r[1] - o.z) < 150)) continue;
+    if (floorsOf(b) < (o.sz === 'attico' ? 4 : 3)) continue;
+    for (const d of doorsOf(b, true)) { const dd = Math.hypot(d.x - o.x, d.z - o.z) + (same ? 0 : 1); if (dd < m && dd < bd) { bd = dd; best = { t, b, floors: floorsOf(b), ...d }; } }
+  }
+  if (best) pick.push({ ...best, town: o.town, sz: o.sz, free: o.free, sea: o.sea, cen: o.cen, old: o, moved: bd }); else gone.push(o);
+}
+const kept = pick.length;
 const far = (c) => pick.every((p) => Math.hypot(p.x - c.x, p.z - c.z) >= SPACE);
 const sizeOk = (c, sz) => (sz === 'attico' ? c.floors >= 4 : sz === 'bilo' ? c.floors >= 3 : true);
 for (const town of Object.keys(WANT)) {
   const C = cand.filter((c) => c.town === town).sort((p, q) => q.sn - p.sn || (p.b.id < q.b.id ? -1 : 1));
-  const ref = C.find((c) => !c.sea && !c.cen && far(c)) || C.find((c) => far(c));
+  const ref = !pick.some((p) => p.town === town && p.free) && (C.find((c) => !c.sea && !c.cen && far(c)) || C.find((c) => far(c)));
   if (ref) pick.push({ ...ref, sz: 'mono', free: 1 });
   for (const sz of ['attico', 'bilo', 'mono']) {
     const prefs = [(c) => c.sea, (c) => c.cen && !c.sea, (c) => !c.sea && !c.cen];
-    for (let k = 0, got = 0, miss = 0; got < WANT[town][sz] && miss < 3; k++) {
+    for (let k = 0, got = pick.filter((p) => p.old && p.town === town && p.sz === sz && !p.free).length, miss = 0; got < WANT[town][sz] && miss < 3; k++) {
       const pr = prefs[k % 3], c = C.find((q) => pr(q) && sizeOk(q, sz) && far(q));
       if (c) { pick.push({ ...c, sz }); got++; miss = 0; } else miss++;
     }
   }
 }
 const ord = (n) => (n === 1 ? 'primo' : n === 2 ? 'secondo' : n === 3 ? 'terzo' : n === 4 ? 'quarto' : n === 5 ? 'quinto' : n === 6 ? 'sesto' : n === 7 ? 'settimo' : n === 8 ? 'ottavo' : n + '°');
+const VP = 'data/vecchi.json', VE = readJ(VP, { v: 1, case: {} });
+const used = new Set([...Object.keys(VE.case || {}), ...oldHomes.map((o) => o.id)]);
 const out = pick.map((c) => {
+  if (c.old) {   // già pubblicata: resta quella che è, con lato, punto e quota di adesso
+    const o = c.old, fl = c.sz === 'attico' ? c.floors - 1 : Math.min(o.fl, c.floors - 1);
+    return { ...o, t: c.t, b: c.b.id, q: c.q, f: +c.f.toFixed(3), x: +c.x.toFixed(1), z: +c.z.toFixed(1), a: +c.a.toFixed(3), fl, fo: ord(fl), fy: +(c.b.y0 + fl * c.b.fh).toFixed(2), fh: +c.b.fh.toFixed(3) };
+  }
   const fl = c.sz === 'attico' ? c.floors - 1 : c.sz === 'bilo' ? clamp(Math.round(c.floors / 2), 2, c.floors - 1) : 1 + Math.floor(hash(c.b.id) * 2) % Math.max(1, c.floors - 1);
   const k = (c.sea ? 1.6 : 1) * (c.cen ? 1.3 : 1) * (1 + fl * 0.03) * (0.9 + hash(c.b.id + 'p') * 0.2);
   const p = c.free ? 0 : Math.round(BASE[c.sz] * k / 500) * 500;
   const st = String(c.b.st || '');
-  return { id: c.b.id + ':' + c.q + ':' + c.f.toFixed(3), t: c.t, b: c.b.id, q: c.q, f: +c.f.toFixed(3), c: 'casa', n: c.free ? 'Il tuo rifugio' : LABEL[c.sz] + (st ? ' in ' + st : ''),
+  let id = c.b.id + ':' + c.q + ':' + c.f.toFixed(3); while (used.has(id)) id += 'b'; used.add(id);   // mai l'id di un'altra casa, nemmeno di una che non c'è più
+  return { id, t: c.t, b: c.b.id, q: c.q, f: +c.f.toFixed(3), c: 'casa', n: c.free ? 'Il tuo rifugio' : LABEL[c.sz] + (st ? ' in ' + st : ''),
     x: +c.x.toFixed(1), z: +c.z.toFixed(1), a: +c.a.toFixed(3), w: DW, sz: c.sz, fl, fo: ord(fl), fy: +(c.b.y0 + fl * c.b.fh).toFixed(2), fh: +c.b.fh.toFixed(3), p,
     ...(c.free ? { free: 1 } : {}), town: c.town, ...(c.sea ? { sea: 1 } : {}), ...(c.cen ? { cen: 1 } : {}), st };
 });
 fs.writeFileSync(path.join(root, 'data/case.json'), '[\n' + out.map((o) => JSON.stringify(o)).join(',\n') + '\n]\n');
-console.log(cand.length + ' portoni possibili; ' + out.length + ' case in data/case.json');
+if (gone.length) {   // le case che non ci sono più: posto, prezzo, taglia, città (e se era un rifugio)
+  VE.case = VE.case || {}; for (const o of gone) VE.case[o.id] = [o.x, o.z, o.p, o.sz, o.town, o.free || 0];
+  fs.writeFileSync(path.join(root, VP), JSON.stringify(VE) + '\n');
+}
+console.log(cand.length + ' portoni possibili; ' + out.length + ' case in data/case.json: ' + kept + ' già pubblicate, ' + (out.length - kept) + ' nuove, ' + gone.length + ' sparite');
+for (const p of pick) if (p.old && p.moved > 0.2) console.log('  spostata di ' + p.moved.toFixed(1) + ' m:', p.old.id, p.old.b === p.b.id ? '' : '→ ' + p.b.id);
+for (const o of gone) console.log('  sparita:', o.id, o.n, o.x, o.z);
 for (const o of out) console.log(' ', o.town.padEnd(9), (o.free ? 'rifugio' : o.sz).padEnd(8), String(o.fl).padStart(2) + '°', (o.sea ? 'mare ' : '     ') + (o.cen ? 'centro' : '      '), String(o.p).padStart(7), '€ ', o.n, o.x, o.z);

@@ -7,7 +7,7 @@ const RB = 1, TUN = 2, PRIV = 8, LINK = 32, AISLE = 64;
 const CELL = 100;
 
 // velocità tipica in m/s per rango (2 sterrato … 10 autostrada), se il tratto non ha un limite più basso
-const VR = { 2: 4, 3: 6, 4: 6, 5: 9, 6: 11, 7: 13, 8: 14, 10: 30 };
+const VR = { 2: 4, 3: 6, 4: 6, 5: 9, 6: 11, 7: 13, 8: 14, 9: 19, 10: 30 };
 
 class Heap {   // coda di priorità minima su [chiave, valore]
   constructor() { this.k = []; this.v = []; }
@@ -63,7 +63,8 @@ export class Router {
   }
   cost(E, d, mode) { return mode === 'foot' ? d / 1.4 : d / E.v; }
   // il tratto più vicino a un punto, con la posizione lungo il tratto; in auto si preferisce quello nel verso di marcia.
-  // Per l'arrivo (dest) si preferiscono le strade dove ci si ferma: autostrade e gallerie solo se non c'è altro vicino.
+  // Per l'arrivo (dest) si preferiscono le strade dove ci si ferma: autostrade e gallerie solo se non c'è altro vicino, o se il
+  // punto sta proprio sulla loro mezzeria (i checkpoint della gara in autostrada).
   nearest(x, z, mode, ax = 0, az = 0, dest = false) { return this.cands(x, z, mode, ax, az, dest, 1)[0] || null; }
   cands(x, z, mode, ax = 0, az = 0, dest = false, k = 6) {
     const per = new Map();
@@ -81,7 +82,7 @@ export class Router {
             if (mode === 'car') {
               if (ax || az) { const l = Math.sqrt(l2), c = (dx * ax + dz * az) / l; if (E.ow && c < -0.3) d += 12; }   // contromano su un senso unico
             }
-            if (dest) d += (E.rank === 10 ? 80 : 0) + (E.f & TUN ? 40 : 0) + (E.f & LINK ? 20 : 0);
+            if (dest && d > 1) d += (E.rank === 10 ? 80 : 0) + (E.f & TUN ? 40 : 0) + (E.f & LINK ? 20 : 0);
             const o = per.get(E);
             if (!o || d < o.d) per.set(E, { E, s: E.S[q - 1] + Math.sqrt(l2) * u, x: px, z: pz, d, tx: dx / Math.sqrt(l2), tz: dz / Math.sqrt(l2) });
           }
