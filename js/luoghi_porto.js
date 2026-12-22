@@ -249,7 +249,7 @@ const TORRETTA = {
       for (let k = 0; k < 6; k++) for (const s of [k % 2 ? 0 : -0.02, L - (k % 2 ? 0.7 : 1.05)]) B.fronte(s, s + (k % 2 ? 0.7 : 1.05), 0.03, g + 5 + k * 1.6, g + 5.8 + k * 1.6, pc);   // cantonali
       for (let k = 0; k < 3; k++) {   // file di archetti pensili, ognuna un poco più in fuori
         const o = 0.17 * (k + 1), y0 = g + h1 + k * 0.95; B.box(-o, L + o, 0, o, y0 + 0.42, y0 + 0.95, pc, 'fab');
-        const m = 11; for (let i = 0; i <= m; i++) { const s = -o + (L + 2 * o) * i / m; B.box(s - 0.13, s + 0.13, 0, o, y0, y0 + 0.44, pc, 'fseb'); }
+        const m = 11; for (let i = 0; i <= m; i++) { const s = -o + 0.17 + (L + 2 * o - 0.34) * i / m; B.box(s - 0.13, s + 0.13, 0, o, y0, y0 + 0.44, pc, 'fseb'); }
         B.fronte(-o + 0.1, L + o - 0.1, o - 0.16, y0 - 0.05, y0 + 0.42, mt);
       }
       const o = 0.51, y1 = g + h1 + 2.85; B.fronte(-o, L + o, o, y1, g + H, ps); B.box(-o - 0.12, L + o + 0.12, o - 0.45, o + 0.12, g + H, g + H + 0.28, pc, 'frab');
@@ -346,7 +346,7 @@ const TERMINAL2 = {
   senza: 'tetto', stile: { u: 8, c: 0xe2e6e6, g: 0xe2e6e6 },
   fai(b, S) {
     const l = S.lato(b, 0), D = S.lato(b, 1).L, B = banco(S, l.a, l.u, [-l.n[0], -l.n[1]]), y = b.y1 + 0.7, p = cl(0xeeefeb);
-    B.box(-2.5, l.L + 2.5, -4, D + 2.5, y, y + 0.45, p, 'frseab'); for (let i = 0; i <= 8; i++) { const x = B.xz(0.5 + (l.L - 1) * i / 8, -3.4); S.post(x[0], x[1], 0.16, S.ground(x[0], x[1]) - 0.2, y, p); }
+    B.box(-2.5, l.L + 2.5, -4, D + 2.5, y, y + 0.45, p, 'frseab'); for (let i = 0; i <= 8; i++) { const x = B.xz(0.5 + (l.L - 1) * i / 8, -3.4); S.post(x[0], x[1], 0.16, S.ground(x[0], x[1]) - 0.2, y + 0.1, p); }
   },
 };
 
@@ -433,7 +433,7 @@ const CASATORRE = {
       const l = S.lato(b, q); if (l.L < 2) continue; const B = banco(S, l.a, l.u, l.n), fianco = l.n[1] < -0.6, k = fianco ? mt : c;
       if (fianco) B.fronte(0, l.L, 0.05, b.y0 + 4, y1, mt);
       B.box(-0.12, l.L + 0.12, 0, 0.2, y1 - 0.2, y1 + 0.2, k, 'fseab'); B.box(-0.05, l.L + 0.05, -0.35, 0.05, y1 + 0.2, y1 + 0.75, k, 'fra');
-      const m = Math.max(2, Math.round(l.L / 1.7)); for (let i = 0; i <= m; i++) { const s = (l.L - 0.8) * i / m; B.box(s, s + 0.8, -0.35, 0.05, y1 + 0.75, y1 + 1.6, k, 'frsea'); }
+      const m = Math.max(2, Math.round(l.L / 1.7)); for (let i = 0; i <= m; i++) { const s = (l.L - 0.8) * i / m; B.box(s, s + 0.8, -0.35, fianco ? 0.08 : 0.05, y1 + 0.75, y1 + 1.6, k, 'frsea'); }
       if (alta) for (let i = 0; i < 2; i++) { const s = l.L * (0.32 + 0.36 * i); arcoCieco(B, s - 0.7, s + 0.7, 0.07, y1 - 4.2, y1 - 1.3, c); arcoCieco(B, s - 0.45, s + 0.45, 0.1, y1 - 3.9, y1 - 1.55, sc); }
     }
     tetto(S, giro(b), y1 + 0.2, cl(0xb0a595));
@@ -474,6 +474,7 @@ export const LONTANI = [
   { p: [-2106, 3416], y1: 22.2, c: OCRA, rc: 0xc9a793 }, { p: [-2050, 3375], y1: 22.2, c: OCRA, rc: 0xc9a793 }, { p: [-2145, 3423], y1: 22.2, c: OCRA, rc: 0xc9a793 },
   { p: [-2020, 3056], c: 0xb9cdd0, rc: 0xeeefeb }, { p: [-1912, 3031], c: 0xb9cdd0, rc: 0xeeefeb },
   ...[[-2272, 3679], [-2290, 3630], [-2240, 3606], [-2306, 3680], [-2236, 3728]].map((p) => ({ p, c: PIETRA, rc: 0xa89a7e })),
+  { p: [-2310, 3214], c: 0xb89a78 }, { p: [-2302.5, 3214.5], c: 0xb89a78 }, { p: [-2309, 3230], c: 0xb04c40 }, { p: [-2268, 3140], c: 0xe6dab9, rc: 0x9d9a93 },
   { p: [-2145, 3190], c: 0xead9ae, rc: 0xa9503a },
 ];
 
