@@ -459,7 +459,9 @@ function glassMaterial(batched) {
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float pm;\nvarying float vPm;\nvarying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vLoc = position;');
-    sh.fragmentShader = GLSL_CAR + `varying float vPm;
+    sh.uniforms.uIn = uIn;   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
+    sh.fragmentShader = GLSL_CAR + `uniform vec2 uIn;
+varying float vPm;
 varying vec3 vLoc;
 vec2 gCell( vec2 c ) { return fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
 float gWeb( vec2 p ) { vec2 b = floor( p ); float a1 = 9.0, a2 = 9.0;
@@ -471,11 +473,11 @@ float gWeb( vec2 p ) { vec2 b = floor( p ); float a1 = 9.0, a2 = 9.0;
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = G_ROUGH + 0.3 * gW;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
-	float gA = mix( gT, 1.0, max( smoothstep( 22.0, 36.0, length( vViewPosition ) ), 0.6 * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 : 0.0 ) );
+	float gA = mix( gT * ( 1.0 - uIn.y ), 1.0, max( smoothstep( 22.0, 36.0, length( vViewPosition ) ), 0.6 * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 : 0.0 ) );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
   };
-  m.customProgramCacheKey = () => (batched ? 'glass1b' : 'glass1');
+  m.customProgramCacheKey = () => (batched ? 'glass2b' : 'glass2');
   CAR_MATS.push(m); return m;
 }
 export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true);
