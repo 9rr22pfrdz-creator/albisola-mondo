@@ -617,9 +617,9 @@ export function dealDesk(X) {
     },
     // i miei veicoli da vendere: quello che guidavo e quelli lasciati qui fuori (entro 30 m dalla porta), poi quelli del garage
     mine(d) {
-      const L = [], N = X.now(), near = (x, z) => Math.hypot(x - d.x, z - d.z) < 30, seen = new Set(), st = (M) => (M.dmg ? M.dmg.state() : null), fire = (M) => !!(M.dmg && M.dmg.fireT >= 0);
-      if (!N.dead && near(X.car.x, X.car.z)) { L.push({ now: true, i: N.veh, reg: N.reg || 0, s: st(N), t: N.tune, fire: fire(N) }); if (N.reg) seen.add(N.reg); }
-      for (const o of X.LEFT) if (o.mine && !o.wreck && !o.M.dead && near(o.x, o.z)) { L.push({ o, i: o.M.veh, reg: o.M.reg || 0, s: st(o.M), t: o.M.tune, fire: fire(o.M) }); if (o.M.reg) seen.add(o.M.reg); }
+      const L = [], N = X.now(), near = (x, z) => Math.hypot(x - d.x, z - d.z) < 30, seen = new Set(), st = (M) => (M.dmg ? M.dmg.state() : null), fire = (M) => !!(M.dmg && M.dmg.fireT >= 0), vola = (M) => !!VEHICLES[M.veh].volo;   // qui si trattano auto e moto, non aerei (gt59)
+      if (!N.dead && !vola(N) && near(X.car.x, X.car.z)) { L.push({ now: true, i: N.veh, reg: N.reg || 0, s: st(N), t: N.tune, fire: fire(N) }); if (N.reg) seen.add(N.reg); }
+      for (const o of X.LEFT) if (o.mine && !o.wreck && !o.M.dead && !vola(o.M) && near(o.x, o.z)) { L.push({ o, i: o.M.veh, reg: o.M.reg || 0, s: st(o.M), t: o.M.tune, fire: fire(o.M) }); if (o.M.reg) seen.add(o.M.reg); }
       for (const e of X.G.garage) if (!seen.has(e.id) && VEH[e.k] !== undefined) { const M = N.reg === e.id ? N : null; L.push({ e, i: VEH[e.k], reg: e.id, s: M ? st(M) : e.vd, t: M ? M.tune : e.t, far: true }); }
       return L;
     },

@@ -206,7 +206,7 @@ if (PRIMA.old) fuori(world, G, sp);   // dove ora c'è un palazzo: in strada lì
 // Uno alla volta ha la fisica (car); quelli usati e lasciati in giro restano fermi dove sono (LEFT) e ci si può risalire.
 const VSTART = { veh: G.veh && VEH[G.veh[0]] !== undefined ? VEH[G.veh[0]] : VEH.maestrale, color: G.veh && Number.isFinite(G.veh[1]) ? G.veh[1] : 0x0b0c0f };
 const isSea = (veh) => !!(VEHICLES[veh].boat || (VEHICLES[veh].plane && !VEHICLES[veh].air));   // barche e idrovolante (i velivoli di terra no: isTerra, gt59)
-if (G.hero && isSea(VSTART.veh) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca: si riparte con la Maestrale
+if (G.hero && (isSea(VSTART.veh) || isTerra(VSTART.veh)) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca (o dall'aereo, che finirebbe in mezzo a una strada, gt59): si riparte con la Maestrale
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
 const car = new Car(world, specOf(VSTART.veh));
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt51;
@@ -861,6 +861,7 @@ function svKey(e) { e.preventDefault(); if (e.repeat || SV.st !== 'menu') return
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
   if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
+  if (v.volo) { ST.horn = false; return; }   // i velivoli non hanno clacson (gt59)
   if (v.bici) { if (on && !ST.horn) audio.bell(); ST.horn = on; return; }   // bicicletta: campanello
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
@@ -980,16 +981,16 @@ function homeDeco(i, sp) {
   m.visible = true; m.position.set(sp[0], world.surfaceAt(sp[0], sp[1], world.groundAt(sp[0], sp[1]) + 2) + 0.04, sp[1]); m.rotation.y = sp[2];
 }
 function homeCar(d, H, sp, dd) {
-  let M = null, o = null;
-  if (!NOW.dead && !NOW.gone && atSpot(car.x, car.z, sp) && (ST.mode === 'foot' || car.speed < 0.5)) M = NOW;
-  else { o = LEFT.find((q) => q.mine && !q.wreck && atSpot(q.x, q.z, sp)); if (o) M = o.M; }
+  let M = null, o = null; const vola = !NOW.gone && isTerra(NOW.veh) && atSpot(car.x, car.z, sp);   // un elicottero posato lì non è un'auto di casa (gt59)
+  if (!NOW.dead && !NOW.gone && !vola && atSpot(car.x, car.z, sp) && (ST.mode === 'foot' || car.speed < 0.5)) M = NOW;
+  else { o = LEFT.find((q) => q.mine && !q.wreck && !isTerra(q.M.veh) && atSpot(q.x, q.z, sp)); if (o) M = o.M; }
   if (M && !isSea(M.veh)) {
     if (o) o.casa = d.id;
     H.car = { k: VEHICLES[M.veh].k, c: M.color, reg: M.reg || 0, t: packTune(M.tune), vd: M.dmg && !M.dead ? M.dmg.state() : null, a: +(o ? o.yaw : car.yaw).toFixed(3) };
     HLIVE.add(d.id); return;
   }
   if (HLIVE.has(d.id)) { HLIVE.delete(d.id); H.car = null; return; }   // portato via (o bruciato): il posto è libero
-  if (!H.car || dd > 150) return;
+  if (!H.car || dd > 150 || vola) return;
   const C = H.car, vi = VEH[C.k], V = VEHICLES[vi]; if (vi === undefined) { H.car = null; return; }
   // la Maestrale è una sola, un veicolo registrato pure: se è già in giro (richiamato dal garage), qui non c'è più
   if ((V.hero && (VEHICLES[NOW.veh].hero || LEFT.some((q) => VEHICLES[q.M.veh].hero))) || (C.reg && (NOW.reg === C.reg || LEFT.some((q) => q.M.reg === C.reg)))) { H.car = null; return; }
@@ -1534,7 +1535,7 @@ function toggleFoot() {
     if (car.fly && car.S.volo) { VOL.lancio(() => footNow(car.x, car.z, car.y)); return; }   // (gt59 velivoli) col paracadute
     if (car.speed > 3) { flash('Rallenta per scendere'); return; }
     const sea = isSea(NOW.veh), [x, z, sy] = sea ? seaExit() : [...exitSpot(), car.y];
-    if (isTerra(NOW.veh)) { if (car.sink) { const e = seaExit(); footNow(e[0], e[1], e[2]); } else VOL.passa(NOW, null, () => { if (ST.mode === 'car' && !LIFE.dead) footNow(x, z, sy); }); return; }   // (gt59 velivoli) si apre il tettuccio e si scende
+    if (isTerra(NOW.veh)) { if (car.sink) { const e = seaExit(); footNow(e[0], e[1], e[2]); } else { const M = NOW; VOL.passa(M, null, () => { if (ST.mode === 'car' && NOW === M && !LIFE.dead) footNow(x, z, sy); }); } return; }   // (gt59 velivoli) si apre il tettuccio e si scende
     sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, sy); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; helpFoot();
     ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
     HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); car.u = car.v = car.r = 0;
@@ -1559,7 +1560,7 @@ function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0;
 }
 function carNow(t) {
-  boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
+  VOL.para.via(); boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
   ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
@@ -2737,13 +2738,13 @@ function writeSave() {
   if (noSave || !ST.started) return;
   HSPOT.t = 0; updateHomes(0);   // il veicolo sul posto auto di casa
   G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
-  if (car.fly || car.sink || (car.A && car.A.roof)) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
+  if (car.fly || car.sink || (car.A && (car.A.roof || NOW.dead))) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
   regSync(NOW); for (const o of LEFT) regSync(o.M);
   G.vt = NOW.dead || NOW.reg || VEHICLES[NOW.veh].hero || car.fly || car.sink ? undefined : packTune(NOW.tune);   // elaborazioni di un veicolo senza documenti (gt58)
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
   G.hour = +DN.hour.toFixed(2);
-  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;   // dentro un negozio: fuori dalla porta
+  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim && !(VOL.para.on && world.groundAt(hero.x, hero.z) < -0.35) ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;   // dentro un negozio: fuori dalla porta
   G.hp = Math.ceil(hero.hp); G.armor = Math.ceil(hero.armor); G.arms = ARM.save();
   if (LIFE.dead) { const H = LIFE.H || HOSP[0]; G.hero = [H.x, H.z, 0]; G.hp = 100; G.armor = 0; }   // morto: si riprende davanti al pronto soccorso
   saveGame(G);
@@ -2781,7 +2782,7 @@ function devVai(p, come) {
   if (ACT.busy()) ACT.fail('Ti sei ritirato');   // al via di una gara il veicolo è tenuto sulla linea: il teletrasporto non partirebbe e si resterebbe fermi ad aspettarlo
   toggleMenu(false); if (come === 'auto' && (NOW.dead || NOW.gone)) come = 'piedi';
   if (come === 'piedi') {
-    if (ST.mode === 'car') { car.u = car.v = car.r = 0; toggleFoot(); } BOARD.abort(); INT.leave(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;
+    if (ST.mode === 'car') { car.u = car.v = car.r = 0; if (isTerra(NOW.veh)) footNow(car.x, car.z, car.y); else toggleFoot(); } BOARD.abort(); INT.leave(); VOL.para.via(); hero.place(p.x, p.z, p.a); hero.stun = hero.down = 0;   // (dal velivolo si esce subito, senza aspettare il tettuccio: se no si tornava là, gt59)
   } else teleport(p);
   flash(p.n); SVI.attesa = { x: p.x, z: p.z, t: 0, fn: () => {   // il terreno è arrivato: ora si può stare in piedi
     if (come === 'piedi') { hero.place(p.x, p.z, p.a); const q = devTerra(p.x, p.z); if (q) hero.place(q[0], q[1], p.a); ST.fyaw = p.a; ST.fpitch = 0.22; camPos.set(hero.x - Math.sin(p.a) * 4, hero.y + 2, hero.z - Math.cos(p.a) * 4); }
