@@ -104,7 +104,10 @@ def body(sex, hgt, tg):
     for v in {v for f in ca_.F for v in f}:
         x, y, z = ca_.V[v]
         if y > pit - .01 and abs(x) > arm(y): ca_.V[v][0] = math.copysign(arm(y), x)
-    Q['canotta'] = ca_
+    # i vertici spostati prendono i pesi della maglia nel punto dove sono finiti (se no, a braccio alzato, l'orlo segue la manica)
+    ca_.R = np.array(tee.R); ca_.W = np.array(tee.W); mv = np.nonzero(np.abs(ca_.V - tee.V).max(1) > .002)[0]; us_ = np.array(sorted({v for f in tee.F for v in f}))
+    for v in mv: k = us_[np.argmin(((tee.V[us_] - ca_.V[v]) ** 2).sum(1))]; ca_.R[v] = tee.R[k]; ca_.W[v] = tee.W[k]
+    ca_ = push(ca_, .003); Q['canotta'] = ca_
     f = fit(c2, P); fel = two(f, 'felpa', True, 1); Q['felpa'] = push(fel, .003)
     c = fit(c3, P); Q['camicia'] = two(c, 'camicia', True, 1)
     if sex == 'm':

@@ -149,6 +149,7 @@ const jq = (o, g) => { const q = g.quaternion; o[0] = q._x; o[1] = q._y; o[2] = 
 const PW = many(V4, NB), PP = many(V3, NB), hq = V4(), cq = V4(), dq = V4(), uq = V4(), fq = V4(), sq = V4(), tq = V4(), C0 = V3(), Tg = V3();
 const pfk = (B, i) => { const p = PAR[i], o = B.o[i], a = PP[p], b = PP[i]; qr(b, PW[p], o[0], o[1], o[2]); b[0] += a[0]; b[1] += a[1]; b[2] += a[2]; };
 // posa del burattino J riportata sulle ossa di B: rotazioni locali in Q, anche in H (frazioni di gamba). k: scala delle misure del burattino
+const HU = [0, 0, 0];   // mani in alto: quanto, braccio destro e sinistro; tremito
 function puppet(J, B, k, flatFeet, Q, H) {
   jq(hq, J.hips); qm(cq, hq, jq(T1, J.chest)); qm(dq, cq, jq(T1, J.head)); const hp = J.hips.position, hy0 = 0.95 * k, y = hp.y * k + (B.hipY - hy0) * clamp(hp.y / 0.95, 0, 1.2), i0 = BI.sp1;
   qn(PW[0], ID, hq, 0.85); cp(PW[BI.sp3], cq); qn(PW[i0], PW[0], cq, 0.35); qn(PW[BI.sp2], PW[0], cq, 0.7); cp(PW[BI.head], dq); qn(PW[BI.neck], cq, dq, 0.45);
@@ -157,7 +158,11 @@ function puppet(J, B, k, flatFeet, Q, H) {
     const s = j ? 'L' : 'R', sx = j ? 1 : -1, a = j ? J.ra : J.la, f = j ? J.rf : J.lf, u = BI['uarm' + s], r = BI['fore' + s], cl = BI['clav' + s];
     jq(T1, a); qr(W4, T1, 0, -1, 0); qm(PW[cl], cq, qset(T2, 0, 0, 1, sx * 0.55 * clamp(W4[1] + 0.1, 0, 1)));   // braccio in alto: sale anche la spalla
     pfk(B, cl); pfk(B, u); qm(uq, cq, T1); qr(W1, T1, 0, -OLD.up, 0); qm(T2, T1, jq(T3, f)); qr(W2, T2, 0, -OLD.fore, 0); qr(Tg, cq, (sx * OLD.sh[0] + W1[0] + W2[0]) * k, OLD.sh[1] + (W1[1] + W2[1]) * k, (W1[2] + W2[2]) * k); Tg[0] += C0[0]; Tg[1] += C0[1]; Tg[2] += C0[2];
-    qr(W3, uq, 1, 0, 0); ik2(PW[u], PW[r], PP[u], Tg, B.L.fore, B.L.hand + PALM, W3[0], W3[1], W3[2], -1); cp(PW[BI['hand' + s]], PW[r]);
+    qr(W3, uq, 1, 0, 0); ik2(PW[u], PW[r], PP[u], Tg, B.L.fore, B.L.hand + PALM, W3[0], W3[1], W3[2], -1); 
+    const hu = j ? HU[1] : HU[0]; if (hu > 0) {   // mani in alto: gomiti larghi all'altezza delle spalle e avambracci su (coi bracci dritti sopra la testa la spalla si strizza)
+      qn(PW[cl], PW[cl], qm(T1, cq, qset(T2, 0, 0, 1, sx * 0.3)), hu); pfk(B, cl); pfk(B, u); qm(uq, qm(T1, cq, qset(T2, 0, 0, 1, sx * 1.72)), qset(T3, 0, 1, 0, sx * 0.95)); qm(fq, uq, qset(T2, 1, 0, 0, -1.55 + HU[2])); qn(PW[u], PW[u], uq, hu); qn(PW[r], PW[r], fq, hu);
+    }
+    cp(PW[BI['hand' + s]], PW[r]);
   }
   for (let j = 0; j < 2; j++) {   // gambe: la caviglia va dove la tiene il burattino
     const s = j ? 'L' : 'R', sx = j ? 1 : -1, a = j ? J.rl : J.ll, f = j ? J.rk : J.lk, t = BI['thigh' + s], n = BI['shin' + s], ft = BI['foot' + s];
@@ -213,7 +218,7 @@ export class Anima {
       const ab = B.wide + this.arm; pre(Q, BI.uarmR, qset(T1, 0, 0, 1, -ab)); pre(Q, BI.uarmL, qset(T1, 0, 0, 1, ab));
       if (w.mR > 0 || w.mL > 0 || w.mU > 0) { puppet(J, B, k, 0.85, Q2, H2); if (w.mU > 0) mix(Q, H, Q2, H2, w.mU, MU); if (w.mR > 0) mix(Q, H, Q2, H2, w.mR, MAR); if (w.mL > 0) mix(Q, H, Q2, H2, w.mL, MAL); if (w.mU > 0.5) look = 0; grip = Math.max(grip, w.mg || 0); }   // gesti e cose in mano (js/rooms.js, js/salon.js)
       // pezzi di posa dal burattino: mani in alto, spinta della barella
-      const want = w.hands || w.push ? 1 : 0; this.kU += (want - this.kU) * Math.min(1, dt * 12); if (this.kU > 0.01 && J) { puppet(J, B, k, 0.85, Q2, H2); mix(Q, H, Q2, H2, this.kU, w.push ? MARM : MU); look = 0; if (w.push) grip = 1; }
+      const want = w.hands || w.push ? 1 : 0; this.kU += (want - this.kU) * Math.min(1, dt * 12); if (this.kU > 0.01 && J) { if (w.hands) { HU[0] = 1; HU[1] = 1 - clamp(w.give || 0, 0, 1); HU[2] = Math.sin(t * 23) * 0.03; } puppet(J, B, k, 0.85, Q2, H2); HU[0] = HU[1] = 0; mix(Q, H, Q2, H2, this.kU, w.push ? MARM : MU); look = 0; if (w.push) grip = 1; }
       if (w.stun > 0) { this.up += (0.5 - this.up) * Math.min(1, dt * 8); } else this.up *= Math.max(0, 1 - dt * 6); if (this.up > 0.01) { pre(Q, BI.sp1, qset(T1, 1, 0, 0, this.up * 0.5)); pre(Q, BI.sp2, qset(T1, 1, 0, 0, this.up * 0.5)); }
     }
     if (w.flinch > 0 && !w.rag) { const f = Math.min(1, w.flinch), c = C.hitC; samp(c, 0.05 + (1 - f) * 0.28, Q2, H2); mix(Q, H, Q2, H2, f, MU); }
