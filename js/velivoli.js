@@ -27,7 +27,7 @@ export class Velivoli {
     this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
     w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z); w.altoLontano = (x, z, r) => this.q.cimaLontana(x, z, r);
     w.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = w.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; };
-    this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
+    this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.sparsi = new Map(); this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
     for (const c of this.campi) for (const p of [...(c.posti || []), ...(c.eliporti || [])]) { const k = p.k && AIR_VEH[p.k]; if (k === undefined || VEH[k] === undefined) continue; this.posti.push({ x: p.x, z: p.z, y: p.y, yaw: p.yaw || 0, veh: VEH[k], c, M: null, o: null, lo: null, taken: false }); }
     // stessa macchina in più posti: tinte diverse, sempre le stesse
     const TINTE = [null, 0x2c7a4b, 0xd9822b, 0x7a3b8c], n = {}; for (const p of this.posti) { const v = VEHICLES[p.veh], i = (n[p.veh] = (n[p.veh] ?? -1) + 1); p.col = (i && TINTE[i % 4]) || v.col0; }
@@ -55,7 +55,7 @@ export class Velivoli {
     if (p.lo) { const V = VOLO[VEHICLES[p.veh].volo]; p.lo.position.set(p.x, p.gy + 0.02, p.z); p.lo.rotation.set(-(V.ta || 0), p.yaw, 0, 'YXZ'); }
   }
   aiPosti() {
-    const { camPos, world, LEFT, C = this.C } = this.C, S = this.C;
+    const { camPos, world, LEFT, C = this.C } = this.C, S = this.C, vista = camPos.y > 80 ? VISTA : 600;   // da terra, dietro case e alberi, bastano i vicini
     for (const p of this.posti) {
       const d = Math.hypot(camPos.x - p.x, camPos.z - p.z), dv = Math.hypot(d, camPos.y - (p.y || 0));
       if (p.taken) {   // preso: ne torna uno quando quello non c'è più, o è lontano da tutto e abbandonato; mai sotto gli occhi
@@ -63,7 +63,7 @@ export class Velivoli {
         if (this.vivo(p.M) || d < 450 || !this.libero(p)) continue; p.taken = false; p.M = null;
       }
       if (p.o && !LEFT.includes(p.o)) { p.o = null; if (p.M && !this.vivo(p.M)) p.M = null; }
-      if (p.o && (p.o.wreck || Math.hypot(p.o.x - p.x, p.o.z - p.z) > 3)) { p.o.home = false; p.o.posto = null; p.o = null; p.taken = true; continue; }   // scoppiato o spinto via
+      if (p.o && (p.o.wreck || Math.hypot(p.o.x - p.x, p.o.z - p.z) > 3)) { p.o.home = false; p.o.posto = null; p.o.M.group.visible = true; p.o = null; p.taken = true; this.semplice(p, false); continue; }   // scoppiato o spinto via
       const near = d < VICINO && !!world.tileAt(p.x, p.z); p.gy = near || p.y === undefined ? world.surfaceAt(p.x, p.z, (p.y ?? 1e9 - 2) + 1.5) : p.y;
       if (near && !p.o && this.libero(p)) {
         const M = S.vehModel(p.veh, p.col); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); S.scene.add(M.group); const o = S.parkAt(M, p.x, p.gy, p.z, p.yaw); o.mine = false; o.home = true; o.posto = p; world.dyn.push(...o.coll); LEFT.push(o); S.placeLeft(o); p.o = o; p.M = M; this.fermo(M);
@@ -71,8 +71,14 @@ export class Velivoli {
         const h = S.hero; if (S.ST.mode === 'foot' && Math.abs(h.y - p.gy) < 3) for (const c of o.coll) if (Math.hypot(h.x - c.c[0], h.z - c.c[1]) < c.c[2] + 0.4) { const cx = Math.cos(p.yaw), sx = -Math.sin(p.yaw), q = (h.x - p.x) * cx + (h.z - p.z) * sx, k = (q < 0 ? -1 : 1) * (Math.max(...o.coll.map((e) => e.c[2])) + 0.7) - q; h.x += cx * k; h.z += sx * k; break; }
       } else if (!near && d > VICINO + 40 && p.o) { S.dropLeft(p.o); p.o = null; p.M = null; }
       const fine = p.o && dv < (p.fine ? FINO + 12 : FINO); p.fine = !!fine; if (p.o) { p.o.M.group.visible = fine; }
-      this.semplice(p, !fine && dv < VISTA && (p.o || this.libero(p)));
+      this.semplice(p, !fine && dv < vista && (p.o || this.libero(p)));
     }
+    // fuori dai posti (l'Albatro all'ormeggio, uno lasciato in giro) lo stesso scambio: quello vero sono dodici disegni, e si facevano anche a due chilometri
+    for (const o of LEFT) {
+      if (!o.M.rig || o.posto || o.wreck) continue; let p = this.sparsi.get(o); if (!p) this.sparsi.set(o, p = { veh: o.M.veh, col: o.M.color, x: 0, gy: 0, z: 0, yaw: 0 });
+      const q = o.M.group, dv = Math.hypot(camPos.x - o.x, camPos.y - o.y, camPos.z - o.z); q.visible = p.fine = dv < (p.fine === false ? 80 : 95); this.semplice(p, !p.fine && dv < VISTA); if (p.lo) { p.lo.position.copy(q.position); p.lo.quaternion.copy(q.quaternion); }
+    }
+    for (const [o, p] of this.sparsi) if (o.posto || o.wreck || !LEFT.includes(o)) { this.semplice(p, false); o.M.group.visible = true; this.sparsi.delete(o); }
   }
   // la camera a piedi non attraversa i velivoli fermi: di serie sta due metri e mezzo più su dei piedi, cioè dentro l'ala o la fusoliera di chi si ha
   // accanto. Raggio dalla testa alla camera sul modello semplice (poco più di mille triangoli): la parte di strada libera, 0..1 (gt59)
