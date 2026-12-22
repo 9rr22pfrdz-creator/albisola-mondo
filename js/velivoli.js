@@ -65,6 +65,8 @@ export class Velivoli {
       const near = d < VICINO && !!world.tileAt(p.x, p.z); p.gy = near || p.y === undefined ? world.surfaceAt(p.x, p.z, (p.y ?? 1e9 - 2) + 1.5) : p.y;
       if (near && !p.o && this.libero(p)) {
         const M = S.vehModel(p.veh, p.col); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); S.scene.add(M.group); const o = S.parkAt(M, p.x, p.gy, p.z, p.yaw); o.mine = false; o.home = true; o.posto = p; world.dyn.push(...o.coll); LEFT.push(o); S.placeLeft(o); p.o = o; p.M = M; this.fermo(M);
+        // chi era a piedi proprio lì (una partita salvata sul posto, un teletrasporto) si ritrova di fianco, non dentro la fusoliera
+        const h = S.hero; if (S.ST.mode === 'foot' && Math.abs(h.y - p.gy) < 3) for (const c of o.coll) if (Math.hypot(h.x - c.c[0], h.z - c.c[1]) < c.c[2] + 0.4) { const cx = Math.cos(p.yaw), sx = -Math.sin(p.yaw), q = (h.x - p.x) * cx + (h.z - p.z) * sx, k = (q < 0 ? -1 : 1) * (Math.max(...o.coll.map((e) => e.c[2])) + 0.7) - q; h.x += cx * k; h.z += sx * k; break; }
       } else if (!near && d > VICINO + 40 && p.o) { S.dropLeft(p.o); p.o = null; p.M = null; }
       const fine = p.o && dv < (p.fine ? FINO + 12 : FINO); p.fine = !!fine; if (p.o) { p.o.M.group.visible = fine; }
       this.semplice(p, !fine && dv < VISTA && (p.o || this.libero(p)));
