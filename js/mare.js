@@ -88,11 +88,11 @@ void main(){
   // chiazze di vento: grandi e morbide, bastano ai vertici (il livello della trama segue la cella: niente brulichio)
   vec3 g = textureLod(tRip, vec2(dot(p, uL2.xy), dot(p, uL2.zw)) + uO2, log2(position.y * 1.2)).rgb; vG = vec3(g.xy - 0.5, clamp((g.z - 0.36) * 2.6 + 0.5, 0.0, 1.0));
   vW = vec4(h, dot(c, dx), dot(c, dz), am);
-  float y = h + 0.13 * m.b * uSw * (1.0 - smoothstep(3.0, 14.0, s)) * (1.0 - smoothstep(60.0, ${NEAR1}.0, d));   // risacca: l'acqua sale e scende sulla battigia
+  float y = h + (0.2 + 0.13 * uSw) * m.b * (1.0 - smoothstep(3.0, 14.0, s)) * (1.0 - smoothstep(60.0, ${NEAR1}.0, d));   // risacca: l'acqua sale e scende sulla battigia (un po' più alta, così il bordo lo fa la sfumatura e non lo spigolo del terreno)
   gl_Position = projectionMatrix * viewMatrix * vec4(p.x + modelMatrix[3].x, y, p.y + modelMatrix[3].z, 1.0);
 }`;
 const FRAG = `
-uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL3; uniform vec2 uO0, uO1, uO3; uniform vec3 uEye, uSun, uHor, uTop, uGlow, uDeep, uMid, uTurq, uSunC, uFoam, uLamp; uniform float uT, uSw, uHaze, fogNear, fogFar;
+uniform sampler2D tMap, tRip; uniform vec4 uL0, uL1, uL3; uniform vec2 uO0, uO1, uO3; uniform vec3 uEye, uSun, uHor, uTop, uGlow, uDeep, uMid, uTurq, uSunC, uFoam, uLamp, uTint; uniform float uT, uSw, uHaze, fogNear, fogFar;
 varying highp vec4 vA; varying vec4 vW; varying vec3 vG;
 void main(){
   vec4 m = texture2D(tMap, vA.zw); float dep = m.r * m.r * 20.0, s = m.g * 64.0 - 6.0, E = m.b;
@@ -115,11 +115,11 @@ void main(){
   float nv = dot(n, v); if (nv < 0.05) { n += v * (0.05 - nv); nv = 0.05; }   // faccette girate dall'altra parte: non si vedono, si raddrizzano
   float q = 1.0 - nv, q2 = q * q, F = 0.02 + (0.98 - 0.36 * far) * q2 * q2 * q;
   vec3 R = reflect(-v, n); float ry = max(R.y, 0.0) + 0.07 * far; float rs = max(dot(R, uSun), 0.0);
-  vec3 sky = mix(uHor, uTop, sqrt(min(ry, 1.0))) + uGlow * (rs * rs * rs * (1.0 - ry) * (1.0 - ry));
+  vec3 sky = mix(uHor, uTop, sqrt(min(ry, 1.0))) * uTint + uGlow * (rs * rs * rs * (1.0 - ry) * (1.0 - ry));
   // acqua: turchese sul fondo basso, verde azzurra, poi blu (in porto è più scura e verde); quanto si vede il fondo dipende dalla strada che fa la luce
   float t1 = exp(-0.2 * dep - 0.75 * (1.0 - E)), t2 = t1 * t1; t2 *= t2;
   float hh = vW.x * 1.6 + (r1.b - 0.4) * 0.5 * amp * (1.0 - far);
-  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.78 + 0.42 * gust + hh) * (1.0 + (gust - 0.5) * 0.5 * far);
+  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.78 + 0.42 * gust + hh) * (1.0 + (gust - 0.5) * 0.85 * far);
   float see = exp(-dep * 0.85 / (0.3 + v.y)), a = 1.0 - (1.0 - F) * see;
   vec3 c = (sky * F + body * ((1.0 - F) * (1.0 - see))) / max(a, 0.001);
   // sole (o luna): le faccette girate nel verso giusto; più larga lontano, dove le increspature non si distinguono più
@@ -146,13 +146,13 @@ void main(){
 #if Q > 0
   cov += E * smoothstep(0.7, 0.95, r1.b * (0.6 + 0.5 * gust) + 0.12 * r0.b) * smoothstep(20.0, 58.0, s) * 0.7 * (1.0 - 0.6 * far);
 #endif
-  float fo = mix(smoothstep(1.0 - cov, 1.12 - cov * 0.6, lace), cov, smoothstep(50.0, 260.0, d)) * min(1.0, 0.45 + cov);   // lontano il merletto non si distingue: resta la sua media
+  float fo = mix(smoothstep(1.0 - cov, 1.3 - cov * 0.62, lace), cov, smoothstep(50.0, 260.0, d)) * min(1.0, 0.45 + cov);   // lontano il merletto non si distingue: resta la sua media
   a *= smoothstep(-1.0, 1.8, s);   // sulla sabbia l'acqua finisce sfumando, non lungo i triangoli del terreno
   c = mix(c, uFoam, fo); a = max(a, fo);
   // di notte le luci della costa tremolano sull'acqua
   c += uLamp * (m.a * smoothstep(0.1, 0.5, r0.b * r1.b) * (0.1 + F) * 2.6);
   // foschia: verso l'orizzonte il mare prende il colore del cielo (con l'alone del sole), ma da bassa quota resta la sua linea
-  float g = clamp((d - fogNear) / (fogFar * 1.4 - fogNear), 0.0, 1.0); g *= g * g * (4.0 - 3.0 * g) * uHaze; float vs = max(-dot(v, uSun), 0.0);
+  float g = clamp((d - fogNear) / (fogFar * 1.4 - fogNear), 0.0, 1.0); g *= g * (3.0 - 2.0 * g) * uHaze; float vs = max(-dot(v, uSun), 0.0);
   c = mix(c, uHor + uGlow * (vs * vs * vs), g); a = mix(a, 1.0, g);
   gl_FragColor = vec4(c, a);
 #include <colorspace_fragment>
@@ -165,7 +165,7 @@ export class Mare {
     const v2 = () => ({ value: new THREE.Vector2() }), v3 = () => ({ value: new THREE.Vector3() }), v4 = () => ({ value: new THREE.Vector4() }), co = () => ({ value: new THREE.Color() });
     this.rip = rippleTex(); if (this.q > 1) this.rip.anisotropy = 4;
     const U = this.u = { tMap: { value: deep }, tRip: { value: this.rip }, uMapA: v4(), uMapO: v2(), uPh: v4(), uEye: v3(), uSun: v3(), uT: { value: 0 }, uSw: { value: 0 }, uHaze: { value: 0.8 },
-      uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 } };
+      uHor: co(), uTop: co(), uGlow: co(), uDeep: co(), uMid: co(), uTurq: co(), uSunC: co(), uFoam: co(), uLamp: co(), uTint: co(), fogColor: co(), fogNear: { value: 250 }, fogFar: { value: 3000 } };
     LAY.forEach(([L, a], i) => { U['uO' + i] = v2(); U['uL' + i] = v4(); U['uL' + i].value.set(Math.cos(a) / L, Math.sin(a) / L, -Math.sin(a) / L, Math.cos(a) / L); });
     this.mat = new THREE.ShaderMaterial({ defines: { Q: this.q }, uniforms: U, vertexShader: VERT, fragmentShader: FRAG, transparent: true, fog: true, toneMapped: false });
     this.mesh = new THREE.Mesh(seaGrid(o.far * 1.05, this.q ? 32 : 24), this.mat); this.mesh.frustumCulled = false;
@@ -207,25 +207,26 @@ export class Mare {
   }
   update(t, p) { this.t = t; this.u.uT.value = (t * 0.085) % 1; this.u.uSw.value = Math.sin(t * 0.62 % TAU) * 0.75 + Math.sin(t * 0.41 % TAU) * 0.25; if (this.uFl) this.uFl.value.set((t * 0.09) % 1, (t * 0.05) % 1); this.follow(p); }
   // torrenti, laghetti e piscine (materiali Lambert di js/world.js): stesse increspature e stesso riflesso del cielo, con un campionamento solo.
-  // Va chiamata prima del primo disegno. L: lato della piastrella (m), k: quanto riflettono
-  wet(mat, L = 3.3, k = 0.75) {
+  // Va chiamata prima del primo disegno. L: lato della piastrella (m), k: quanto riflettono, foce: sfuma scendendo a livello del mare (niente gradino alla foce)
+  wet(mat, L = 3.3, k = 0.42, foce = 0) {
     const U = this.u, f = this.uFl || (this.uFl = { value: new THREE.Vector2() }); mat.userData.wet = 1;
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.tRip = U.tRip; sh.uniforms.uHor = U.uHor; sh.uniforms.uTop = U.uTop; sh.uniforms.uFl = f;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec3 vWv; uniform vec2 uFl;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vWq = wq.xz / ${L.toFixed(2)} + uFl; vWv = cameraPosition - wq.xyz; }`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec3 vWv; uniform sampler2D tRip; uniform vec3 uHor, uTop;')
-        .replace('#include <opaque_fragment>', `{ vec4 rp = texture2D(tRip, vWq); vec3 wn = normalize(vec3((0.5 - rp.x) * 0.5, 1.0, (0.5 - rp.y) * 0.5)), wv = normalize(vWv); float q = 1.0 - clamp(dot(wn, wv), 0.05, 1.0), F = 0.03 + ${k.toFixed(2)} * q * q * q * q, up = reflect(-wv, wn).y;
-          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * 1.15, F); }\n#include <opaque_fragment>`);
+      sh.uniforms.tRip = U.tRip; sh.uniforms.uHor = U.uHor; sh.uniforms.uTop = U.uTop; sh.uniforms.uFl = f; sh.uniforms.uTint = U.uTint;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform vec2 uFl;').replace('#include <project_vertex>', `#include <project_vertex>\n{ vec4 wq = modelMatrix * vec4(transformed, 1.0); vWq = wq.xz / ${L.toFixed(2)} + uFl; vWv = vec4(cameraPosition - wq.xyz, ${foce ? 'smoothstep(-0.1, 0.5, wq.y)' : '1.0'}); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec2 vWq; varying vec4 vWv; uniform sampler2D tRip; uniform vec3 uHor, uTop, uTint;')
+        .replace('#include <opaque_fragment>', `{ vec4 rp = texture2D(tRip, vWq); vec3 wn = normalize(vec3((0.5 - rp.x) * 0.5, 1.0, (0.5 - rp.y) * 0.5)), wv = normalize(vWv.xyz); float q = 1.0 - clamp(dot(wn, wv), 0.05, 1.0), F = 0.03 + ${k.toFixed(2)} * q * q * q * q, up = reflect(-wv, wn).y;
+          outgoingLight = mix(outgoingLight * (0.82 + 0.45 * rp.z), mix(uHor, uTop, sqrt(clamp(up, 0.0, 1.0))) * uTint, F); diffuseColor.a *= vWv.w; }\n#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'acqua' + L + '|' + k;
+    mat.customProgramCacheKey = () => 'acqua' + L + '|' + k + '|' + foce;
   }
   // colori dal cielo del momento (js/daynight.js)
   light(sun) {
     const U = this.u, L = DN.level, k = 0.06 + 0.94 * DN.day + 0.3 * (1 - DN.day) * (1 - DN.night), sunset = clamp(1 - DN.day - DN.night, 0, 1);
     U.uSun.value.copy(sun); U.uHor.value.copy(DN.hor); U.uTop.value.copy(DN.top);
     U.uGlow.value.setRGB(1, 0.42, 0.12).multiplyScalar(0.45 * DN.sunGlow * (1 - ss(0, 0.4, DN.sunDir.y)));
-    U.uDeep.value.setRGB(0.012, 0.078, 0.165).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.05, 0.33, 0.31).multiplyScalar(k);
+    U.uDeep.value.setRGB(0.013, 0.09, 0.185).multiplyScalar(k); U.uMid.value.setRGB(0.004, 0.115, 0.14).multiplyScalar(k); U.uTurq.value.setRGB(0.05, 0.33, 0.31).multiplyScalar(k);
     U.uSunC.value.copy(DN.light).multiplyScalar(0.16 * Math.min(1, DN.lightI / 2.2 + 0.5 * sunset) + 0.03 * DN.moonGlow);
+    U.uTint.value.setRGB(1 - 0.2 * DN.day, 1 - 0.05 * DN.day, 1);   // di giorno il riflesso prende un filo dell'azzurro dell'acqua: senza, da lontano il mare tira al viola
     U.uFoam.value.copy(DN.hemiSky).lerp(DN.light, 0.4).multiplyScalar(0.1 + 0.8 * L); U.uLamp.value.setRGB(1, 0.62, 0.28).multiplyScalar(0.9 * DN.lamps);
   }
 }

@@ -172,7 +172,7 @@ const T = makeTextures();
 const atlas = await new THREE.TextureLoader().loadAsync('data/atlas.png?v=' + V); atlas.colorSpace = THREE.SRGBColorSpace; atlas.anisotropy = 8; atlas.generateMipmaps = true;
 const atlasTint = await new THREE.TextureLoader().loadAsync('data/atlas_tint.png?v=' + V); atlasTint.colorSpace = THREE.NoColorSpace;
 const M = makeMaterials(T, atlas, atlasTint);
-MARE.wet(M.river); MARE.wet(M.water); MARE.wet(M.pool, 4.2, 0.6);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
+MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
 const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS });

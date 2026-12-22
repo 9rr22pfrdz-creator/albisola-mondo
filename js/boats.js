@@ -294,13 +294,14 @@ const WMAX = 900;
 export class Wakes {
   constructor(scene, mare) {
     this.mare = mare; this.pts = new Map(); this.g = new THREE.BufferGeometry();
-    this.pos = new Float32Array(WMAX * 6 * 3); this.al = new Float32Array(WMAX * 6);
-    this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.g.setAttribute('a', new THREE.BufferAttribute(this.al, 1));
-    // la schiuma della scia usa il merletto della trama del mare (js/mare.js) e segue le onde disegnate; a: quanta schiuma c'è (piena sotto poppa, poi si sfilaccia)
+    this.pos = new Float32Array(WMAX * 6 * 3); this.al = new Float32Array(WMAX * 6 * 3);
+    this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.g.setAttribute('a', new THREE.BufferAttribute(this.al, 3));
+    // la schiuma della scia usa il merletto della trama del mare (js/mare.js) e segue le onde disegnate; a: quanta ce n'è, posto di traverso (-1..1), quanto è fresca:
+    // un ribollio al centro che sparisce presto e due baffi che si allargano e durano, sfumati ai bordi
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { lvl: { value: 1 }, tRip: { value: null }, uO: { value: new THREE.Vector2() } }]),
-      vertexShader: 'attribute float a; varying float va; varying vec2 vp; uniform vec2 uO;\n#include <fog_pars_vertex>\nvoid main(){ va = a; vp = (position.xz - uO) / 5.0; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
-      fragmentShader: 'uniform float lvl; uniform sampler2D tRip; varying float va; varying vec2 vp;\n#include <fog_pars_fragment>\nvoid main(){ float l = texture2D(tRip, vp).a; gl_FragColor = vec4(vec3(0.93,0.96,0.97) * lvl, clamp(va * 0.45 + smoothstep(1.0 - va * 1.25, 1.35 - va, l), 0.0, 1.0) * min(1.0, va * 5.0));\n#include <fog_fragment>\n}' });
+      vertexShader: 'attribute vec3 a; varying vec3 va; varying vec2 vp; uniform vec2 uO;\n#include <fog_pars_vertex>\nvoid main(){ va = a; vp = (position.xz - uO) / 5.0; vec4 mvPosition = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+      fragmentShader: 'uniform float lvl; uniform sampler2D tRip; varying vec3 va; varying vec2 vp;\n#include <fog_pars_fragment>\nvoid main(){ float l = texture2D(tRip, vp).a, q = abs(va.y), c = va.x * (0.85 * smoothstep(0.35, 0.8, q) * (1.0 - smoothstep(0.8, 1.0, q)) + va.z * (1.0 - smoothstep(0.1, 0.75, q))); gl_FragColor = vec4(vec3(0.93,0.96,0.97) * lvl, min(1.0, smoothstep(1.0 - c, 1.3 - c * 0.6, l) * min(1.0, 0.5 + c) + c * 0.14));\n#include <fog_fragment>\n}' });
     if (mare) this.mat.uniforms.tRip.value = mare.rip;
     this.mesh = new THREE.Mesh(this.g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; scene.add(this.mesh);
   }
@@ -319,17 +320,14 @@ export class Wakes {
       if (!L.length) { this.pts.delete(id); continue; }
       for (let i = 0; i + 1 < L.length && n < WMAX; i++) {
         const A = L[i], B = L[i + 1]; if (Math.hypot(A.x - B.x, A.z - B.z) > 12) continue;
-        const ea = (t - A.t), eb = (t - B.t), wa = A.w * (0.6 + ea * 0.9), wb = B.w * (0.6 + eb * 0.9);
-        const aa = A.k * Math.max(0, 1 - ea / 9) ** 1.5 * 0.5, ab = B.k * Math.max(0, 1 - eb / 9) ** 1.5 * 0.5;
+        const ea = (t - A.t), eb = (t - B.t), wa = A.w * (1.1 + ea * 1.1), wb = B.w * (1.1 + eb * 1.1), f = (e) => Math.max(0, 1 - e / 3.2);
+        const aa = A.k ** 0.6 * Math.max(0, 1 - ea / 9) ** 1.4, ab = B.k ** 0.6 * Math.max(0, 1 - eb / 9) ** 1.4;
         const ra = [Math.cos(A.yaw), -Math.sin(A.yaw)], rb = [Math.cos(B.yaw), -Math.sin(B.yaw)];
-        const P = [[A.x + ra[0] * wa, A.z + ra[1] * wa, aa * 0.35], [A.x - ra[0] * wa, A.z - ra[1] * wa, aa * 0.35], [B.x - rb[0] * wb, B.z - rb[1] * wb, ab * 0.35], [B.x + rb[0] * wb, B.z + rb[1] * wb, ab * 0.35]];
-        // due bordi più bianchi e il centro più chiaro: due quadrilateri per lato (bordo, centro)
-        const C = [[(A.x), (A.z), aa], [(B.x), (B.z), ab]];
-        const quads = [[P[0], [C[0][0], C[0][1], aa * 0.55], [C[1][0], C[1][1], ab * 0.55], P[3]], [[C[0][0], C[0][1], aa * 0.55], P[1], P[2], [C[1][0], C[1][1], ab * 0.55]]];
-        for (const q of quads) {
+        const pa = (u) => [A.x - ra[0] * wa * u, A.z - ra[1] * wa * u, aa, u, f(ea)], pb = (u) => [B.x - rb[0] * wb * u, B.z - rb[1] * wb * u, ab, u, f(eb)], C = [pa(0), pb(0)];   // due strisce: bordo, centro, bordo
+        for (const q of [[pa(-1), C[0], C[1], pb(-1)], [C[0], pa(1), pb(1), C[1]]]) {
           if (n >= WMAX) break;
-          const o = n * 18, ao = n * 6, V = [q[0], q[1], q[2], q[0], q[2], q[3]]; for (const p of q) if (p.length < 4) p.push(hi(p));
-          for (let v = 0; v < 6; v++) { this.pos[o + v * 3] = V[v][0]; this.pos[o + v * 3 + 1] = V[v][3]; this.pos[o + v * 3 + 2] = V[v][1]; this.al[ao + v] = V[v][2]; }
+          const o = n * 18, V = [q[0], q[1], q[2], q[0], q[2], q[3]]; for (const p of q) if (p.length < 6) p.push(hi(p));
+          for (let v = 0, w = o; v < 6; v++, w += 3) { const p = V[v]; this.pos[w] = p[0]; this.pos[w + 1] = p[5]; this.pos[w + 2] = p[1]; this.al[w] = p[2]; this.al[w + 1] = p[3]; this.al[w + 2] = p[4]; }
           n++;
         }
       }
