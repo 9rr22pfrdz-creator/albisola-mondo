@@ -301,6 +301,7 @@ function dropLeft(o, keepModel = false) {
   if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); freeCarMat(o.M.mat); if (o.M.dmg) o.M.dmg.dispose(); }
 }
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
+  if (ST.siren) sirenOff();   // cambiando veicolo dal garage la sirena non resta a suonare (gt58)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o);
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
@@ -1342,6 +1343,14 @@ const tapBtn = (id, fn) => { const el = $(id), su = () => el.classList.remove('o
   el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); setTimeout(su, 160); colpetto(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
 tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1));
 tapBtn('#gUp', () => car.shift(1)); tapBtn('#gDn', () => car.shift(-1));
+// con un altro dito già appoggiato (pedale, sterzo, levetta) il telefono non manda il «click»: «Partecipa», «Riprendi», le stazioni
+// della radio e tutto quello che ascolta il click sembravano morti finché non si alzava anche l'altro. Qui lo si dà al posto suo (gt58)
+{ const T = new Map(), del = (e) => { for (const t of e.changedTouches) T.delete(t.identifier); };
+  addEventListener('touchstart', (e) => { if (e.defaultPrevented) return; for (const t of e.changedTouches) if (t.target.closest && !t.target.closest('canvas,input,textarea')) T.set(t.identifier, [t.target, t.clientX, t.clientY, e.touches.length > 1]); }, { passive: true });
+  addEventListener('touchcancel', del);
+  addEventListener('touchend', (e) => { for (const t of e.changedTouches) { const q = T.get(t.identifier); if (!q) continue; T.delete(t.identifier);
+    if (e.defaultPrevented || !(q[3] || e.touches.length) || Math.hypot(t.clientX - q[1], t.clientY - q[2]) > 12 || !q[0].isConnected) continue;
+    e.preventDefault(); q[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: t.clientX, clientY: t.clientY })); } }); }
 // segnalazioni: punto preciso, nota, categoria e stato del gioco, salvate nel telefono (js/sviluppatore.js); #bRep c'è solo in modalità sviluppatore
 const repLL = (x, z) => { const la0 = meta.origin.lat, lo0 = meta.origin.lng; const lat = la0 - z / 111132.95; return [lat, lo0 + x / (111319.49 * Math.cos(la0 * Math.PI / 180))]; };
 const repAperta = () => !$('#rep').classList.contains('hide');
@@ -2630,7 +2639,7 @@ function updateFoot(dt) {
   if (hero.speed > 0.25 && ((gun && ARM.aim > 0.05 && (ARM.lock || ARM.free)) || (!gun && aim))) { let da = Math.atan2(hero.vx, hero.vz) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.strafe = da; } else hero.strafe = 0;
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
-    else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra gialla è il fiato: finito quello non scatti più finché non si ricarica.'); }
+    else if (e.t === 'splash') { audio.splash(e.v); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
   // passi: un colpetto a ogni appoggio
