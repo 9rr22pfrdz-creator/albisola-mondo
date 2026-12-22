@@ -510,7 +510,7 @@ function updateDamage(dt) {
 function explodeVehicle(b) {
   const D = b.M.dmg; D.char(); D.fireT = -1; D.smolder = 0; b.M.dead = true;
   const x = b.x, y = b.y, z = b.z;
-  if (b.c) { const c = b.c; c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
+  if (b.c) { const c = b.c; CABS.eject(c); c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
   if (b.o) { b.o.wreck = true; b.o.mine = false; b.o.vx += (Math.random() - 0.5) * 2; b.o.vz += (Math.random() - 0.5) * 2; b.o.w += (Math.random() - 0.5); }
   if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(car.x, car.z) < -0.35) { car.sink = 0.01; car.fly = false; } }   // una barca (o l'idrovolante) che scoppia in mare affonda
   // la Maestrale bruciata resta un relitto: dal menu ne arriva una nuova (un modello nuovo, non quello bruciato)

@@ -160,6 +160,8 @@ export class Drivers {
     }
   }
   bail(c) { return this.OCC.flee(c, this.OCC.ajar); }
+  // l'auto salta in aria con lui dentro: non è più al riparo, l'onda d'urto lo prende e lo sbalza fuori (js/main.js, explodeVehicle)
+  eject(c) { const p = this.set.get(c); if (!p || !p.held) return; this.set.delete(c); this.free(c, p); c.fled = c.drvOut = true; c.dying = false; }
   // non è più al suo posto: pedone qualunque, in piedi accanto alla portiera (o a terra, se down)
   free(c, p, down = false) {
     p.held = null; p.clip = null; p.vol = null; p.at = null; p.slump = null; p.steerT = 0; p.cx = 1e9;
