@@ -197,7 +197,7 @@ export class HeroSeat {
   ride(dt, M, st, show) {
     const S = seatFit(formOf(M.veh)), { ry } = seatRoot(S), H = this.HERO, G = M.group;
     this.st += (st - this.st) * Math.min(1, dt * 9); this.T = drivePose(M.veh, this.st, this.st * 0.35);
-    if (!this.on) { this.on = true; if (this.HM.snap) this.HM.snap(); } this.hero.clip = this.clip; this.hero.ride = GRIP; this.hero.speed = 0; H.visible = show;
+    if (!this.on) { this.on = true; this.st = 0; this.T = drivePose(M.veh); if (this.HM.snap) this.HM.snap(); } this.hero.clip = this.clip; this.hero.ride = GRIP; this.hero.speed = 0; H.visible = show;
     this.hero.roof = this.RF = roofOver(M.veh, S.x, ry, S.z, 0, 1, true, this.RF || {});   // capelli e cappello sempre sotto il tetto
     if (show) this.HM.pose(this.hero, dt);
     G.updateMatrixWorld(true); H.position.copy(_p.set(S.x, ry, S.z).applyMatrix4(G.matrixWorld)); H.quaternion.copy(G.quaternion);
