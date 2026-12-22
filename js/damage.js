@@ -417,7 +417,7 @@ export class Dmg {
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore
-  power() { return this.hp > HP.FIRE ? 1 : 0.38; }   // il motore va come nuovo fino all'ultimo: solo quando prende fuoco crolla
+  power() { return this.hp > HP.FIRE ? this.v.volo && this.hp < HP.GREY ? (this.hp < HP.DARK ? 0.66 : 0.84) : 1 : 0.38; }   // il motore va come nuovo fino all'ultimo: solo quando prende fuoco crolla (i velivoli calano a gradi, gt59)
   // punto del motore nel mondo (per fumo e fiamme)
   engineAt(out) { const e = this.L.eng; return out.set(e[0], e[1], e[2]).applyMatrix4(this.M.group.matrixWorld); }
   dispose() {

@@ -421,7 +421,7 @@ function poseRider(dt) {
   CABS.passenger(HIRE.p, NOW);
   if (ST.mode === 'car' && !on) { if (hero.ride && !SEATED.on) { hero.ride = null; HM.helmet(false); } if (!NOW.dead) { SEATED.ride(dt, NOW, clamp(-car.steer * 2.2, -1, 1), ST.cam !== 2); return; } }   // al volante di un'auto: si vede dai vetri
   SEATED.off();
-  if (!on) { if (hero.ride) { hero.ride = null; HM.helmet(false); } return; }
+  if (!on) { if (hero.ride && !VOL.para.on) { hero.ride = null; HM.helmet(false); } return; }   // (appesi alla vela la posa è di updatePara)
   if (sea) {   // al timone (o ai comandi): seduto al suo posto, senza casco
     const H = HELM[v.P.k]; hero.ride = SEAT[v.P.k] || (SEAT[v.P.k] = { seat: H.seat, ...H.R }); HM.helmet(false);
     HERO.visible = ST.cam !== 2; hero.speed = 0; HM.pose(hero, dt);
@@ -2333,7 +2333,7 @@ function updateCamera(dt) {
 // ---------------- a piedi
 let stepPh = 0, quayT = -99;
 // (gt59 velivoli) appesi al paracadute: la levetta (o WASD, o il joypad) guida la vela; seduti nell'imbracatura, le mani ai comandi
-const APPESO = { seat: 0.95, lean: 0.06, arm: 2.55, el: 0.55, thigh: 0.62, knee: 0.5 };
+const APPESO = { seat: 0.95, lean: 0.06, arm: 2.75, el: 0.4, thigh: 0.62, knee: 0.5 };
 function updatePara(dt) {
   const pad = readPad(); let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + touch.joyX, y = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - touch.joyY;
   if (pad) { x += pad.lx; y -= pad.ly; padPrev = pad; }

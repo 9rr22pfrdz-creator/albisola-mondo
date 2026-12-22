@@ -138,14 +138,14 @@ export class Velivoli {
     if (e.t === 'takeoff') { if (!e.fall && mio) { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; } return true; }
     if (e.t === 'splashdown') { if (mio) { flash('Ammarato'); G.st.lands = (G.st.lands || 0) + 1; } audio.thud(1.6); return true; }
     if (e.t === 'land') { audio.thud(Math.min(2.5, 0.5 + e.v * 0.5)); if (mio && !e.soft && this.voloT > 3) { G.st.lands = (G.st.lands || 0) + 1; flash(e.v < 0.9 ? 'Atterraggio perfetto' : e.v < 2.2 ? 'Buon atterraggio' : 'Atterrato'); } return true; }
-    if (e.t === 'duro') { audio.thud(3); if (!N.dead) S.dmgOf(N).hp -= 5.5 * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash(e.r ? 'Terreno troppo molle per questo aereo' : 'Atterraggio duro'); } return true; }
+    if (e.t === 'duro') { audio.thud(3); if (!N.dead) S.dmgOf(N).hp -= (e.r ? 22 : 45) * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash(e.r ? 'Terreno troppo molle per questo aereo' : 'Atterraggio duro'); } return true; }
     if (e.t === 'bordo') { if (mio) flash('Confine della zona: si torna indietro'); return true; }
     if (e.t === 'paracadute') { if (mio) flash('Paracadute freno'); audio.whoosh && audio.whoosh(0.8); return true; }
     if (e.t === 'sgancio') return true;
     if (e.t === 'crash') {
       if (N.dead) return true; const soft = e.soft;
       if (soft && e.how === 'mare') { audio.splash ? audio.splash(8) : audio.thud(3); if (mio) flash('In acqua! Il velivolo affonda'); return true; }
-      if (e.v < 13 && e.how !== 'cavi' && mio && e.how !== 'mare') { S.dmgOf(N).hp = Math.min(N.dmg.hp - 45 * 1, N.dmg.hp * 0.45); S.hurtHero(18 + e.v * 1.5, 'fall'); audio.smash(9, 0.2); ST.shake = 0.8; flash('Che botta!'); return true; }
+      if (e.v < 13 && e.how !== 'cavi' && mio && e.how !== 'mare') { { const D = S.dmgOf(N); D.hp = Math.min(D.hp - 420, D.hp * 0.45); } S.hurtHero(18 + e.v * 1.5, 'fall'); audio.smash(9, 0.2); ST.shake = 0.8; flash('Che botta!'); return true; }
       if (mio) flash('Schianto!'); S.dmgOf(N); S.explode({ M: N, x: car.x, y: car.y, z: car.z, me: true }); if (e.how === 'mare') { car.sink = 0.01; car.A.off = true; } return true;
     }
     return false;
