@@ -13,8 +13,8 @@ export function azzeraVolo() { S.p = S.r = S.y = 0; S.su = S.giu = false; }
 export function comandiVolo(dt, inp, C) {
   const { K, touch, pad, car } = C, A = car.A, fly = car.fly, heli = !!car.S.volo.heli, h = A ? A.h : 0;
   const su = !!(K.ArrowUp || K.KeyW), giu = !!(K.ArrowDown || K.KeyS), dx = (K.ArrowRight || K.KeyD ? 1 : 0) - (K.ArrowLeft || K.KeyA ? 1 : 0);
-  // W e S presi a terra restano gas e freno finché non si lasciano (sull'elicottero fino a sei metri, poi W porta avanti)
-  if (!fly) { S.su = su; S.giu = giu; } else { if (!su || (heli && h > 6)) S.su = false; if (!giu) S.giu = false; }
+  // W e S presi a terra restano gas e freno finché non si lasciano; con la manetta su S è già la cloche, per staccare il muso (sull'elicottero fino a sei metri, poi W porta avanti)
+  if (!fly) { S.su = su; S.giu = giu && (S.giu || heli || !A || (A.lev < 0.3 && !(K.ShiftLeft || K.ShiftRight))); } else { if (!su || (heli && h > 6)) S.su = false; if (!giu) S.giu = false; }
   let thr = Math.max(K.ShiftLeft || K.ShiftRight ? 1 : 0, S.su ? 1 : 0, touch.gas || 0), brk = Math.max(K.Space ? 1 : 0, S.giu ? 1 : 0, touch.brake || 0, touch.hand || 0);
   // i tasti non sono una levetta: ci si arriva in un quarto di secondo, così un colpetto è una correzione piccola
   const kp = (giu && !S.giu ? 1 : 0) - (su && !S.su ? 1 : 0), ky = (K.KeyE ? 1 : 0) - (K.KeyQ ? 1 : 0), go = (k, t, up) => { const d = t - S[k], v = (t && Math.sign(t) !== -Math.sign(S[k]) ? up : 7) * dt; S[k] += clamp(d, -v, v); };
