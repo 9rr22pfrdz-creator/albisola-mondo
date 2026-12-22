@@ -56,9 +56,10 @@ export function buildAutostrada(world, t, w, { quad, prism, post }) {
     } else if (S === 'k' || S === 'j') {   // telaio senza pannelli: montanti e tre correnti
       const c = S === 'k' ? VERDEc : SABBIAp; pali(3, 0.06, H, c); for (const f of [0.34, 0.64, 0.985]) trave(-0.05, 0.03, H * f - 0.05, H * f + 0.03, c, c);
     } else if ('vtxbwua'.includes(S)) barriera(S, H, { trave, lastra, pali, moduli, ga, gb, ya, yb, sospeso, L });
-    else if (S === 'r') {   // pannelli ondulati grigi col tubo tondo in cima e qualche finestra bruna
-      moduli(0.5, (s, e, k) => { const m = Math.floor(k / 6), fin = caso(m, 11) > 0.72; trave(k % 2 ? 0.03 : -0.02, 0.035, 0, H - 0.1, fin ? tinta(VETROb, k % 2 ? 1 : 1.25) : tinta(k % 2 ? GRIGIO : GRIGIOc, 0.92 + 0.16 * caso(m, 2)), GRIGIO, s, e); });
-      pali(3, 0.07, H, SABBIAp, 0.06); trave(0, 0.12, H - 0.16, H + 0.08, GRIGIOc, tinta(GRIGIOc, 1.15), 0, L, true);
+    else if (S === 'r') {   // lamiera ondulata per il lungo, montanti sabbia verso la strada e tubo tondo in cima; ogni tanto una finestra bruna
+      const PAN = [0.36, 0.32, 0.24], n = Math.max(3, Math.round(H / 0.3)), dh = (H - 0.1) / n;
+      moduli(3, (s, e, k) => { const fin = caso(k, 11) > 0.86, v = 0.92 + 0.16 * caso(k, 2); for (let i = 0; i < n; i++) trave(i % 2 ? 0.03 : -0.01, 0.03, i * dh, (i + 1) * dh, tinta(fin ? VETROb : PAN, v * (i % 2 ? 0.8 : 1.12)), PAN, s, e); });
+      pali(3, 0.07, H, SABBIAc, -0.08); trave(-0.04, 0.13, H - 0.18, H + 0.1, tinta(SABBIAc, 0.85), SABBIAc, 0, L, true);
     } else if (S === 'm') {   // rete: montanti sottili, fili e telo rado (strisce)
       pali(3, 0.04, H, RETE); for (let h = 0.3; h < H; h += 0.3) trave(0, 0.012, h, h + 0.035, RETE, RETE); trave(0, 0.03, H - 0.05, H, RETE, RETE);
     } else if (S === 'o') {   // oleandri: cespugli in fila, qualche fiore

@@ -227,13 +227,16 @@ def oggetti(vie, muri, lampione):
             t = _sulla_via(vie, c, s0 + s)
             if t:
                 r, v, x, z, tx, tz = t; d = ASSI[1 - c].distance(Point(x, z)); w = E.hw2_at(r, v)
-                chiuso = [1 if _libero(x - tz * o, z + tx * o, tx, tz, r['id']) else 0 for o in (w + 1.5, -w - 1.5)]
-                pti.append((x, z, E.y_at(r, v), w + 1.5, d / 2 + 0.05 if d / 2 < w + 4 else w + 1.5, chiuso[0] + 2 * chiuso[1]))
+                fuori = next((w + 1.5 + k / 2 for k in range(19) if _libero(x - tz * (w + 1.5 + k / 2), z + tx * (w + 1.5 + k / 2), tx, tz, r['id'])), None)   # oltre la corsia d'uscita, se c'è
+                chiuso = [int(fuori is not None), int(_libero(x + tz * (w + 1.5), z - tx * (w + 1.5), tx, tz, r['id']))]
+                pti.append((x, z, E.y_at(r, v), fuori or w + 1.5, d / 2 + 0.05 if d / 2 < w + 4 else w + 1.5, chiuso[0] + 2 * chiuso[1]))
         k = 0
         while k < len(pti) - 1:   # pezzi di 7 passi al massimo, col punto di confine in comune; lati: 1 destro, 2 sinistro coi sostegni (0 dove passa uno svincolo)
             q = [pti[k]]; lati = pti[k][5] & pti[k + 1][5]
             while k < len(pti) - 1 and len(q) < 8 and pti[k][5] & pti[k + 1][5] == lati: k += 1; q.append(pti[k])
-            muri.append((12, h, [p[:3] for p in q], max(p[3] for p in q), 1, tipo, round(sum(p[4] for p in q) / len(q) * 10), lati)); n_['coperture'] += 1
+            R_, L_ = max(p[3] for p in q), sum(p[4] for p in q) / len(q)
+            E.nuove += [LineString(_sposta([p[:2] for p in q], o)) for o in (R_, -L_)]   # niente piante contro i fianchi
+            muri.append((12, h, [p[:3] for p in q], R_, 1, tipo, round(L_ * 10), lati)); n_['coperture'] += 1
     for c, s in I.SOS:
         t = _sulla_via(vie, c, s + I.SCARTO[c])
         if t: r, v, x, z, tx, tz = t; o = E.hw2_at(r, v) + 1.35; x -= tz * o; z += tx * o; y = E.y_at(r, v); muri.append((13, 1.9, [(x, z, y), (x + tx, z + tz, y)], 0.0, 1, 1, 0)); n_['sos'] += 1
