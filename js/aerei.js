@@ -317,5 +317,5 @@ class Rig {
   // luci: di via e di atterraggio di notte, stroboscopica col motore acceso
   lights(night, on) { if (this.al) this.al.visible = night && on; const u = this.mat.userData.u.uLamp.value; u.x = night ? 2.6 : on ? 0.8 : 0.15; u.y = night ? 1.2 : 0.2; u.z = on ? (this.t * 1.1) % 1000 + 0.001 : 0; }
 }
-export function airWarm(k) { return [() => airGeo(k, false), () => airGeo(k, true), () => partiDi(k)]; }
+export function airWarm(k) { return [() => airGeo(k, false), () => partiDi(k)]; }
 export const airDiscMats = () => [discMat(), (fiamma(), FM)];
