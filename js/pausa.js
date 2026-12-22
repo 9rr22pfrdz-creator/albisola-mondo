@@ -73,6 +73,7 @@ const COM = [
     ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Timone', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
     ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, da fermo', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Cambia camera', 'C', 'Vista', '@camera'],
@@ -83,11 +84,14 @@ const COM = [
     ['Scendi di quota', 'Spazio', 'LT', 'GIÙ'],
     ['Resta alla tua quota', 'Lascia i due tasti', 'Lascia i grilletti', 'Lascia SU e GIÙ'],
     ['Avanti e indietro', 'W S|↑ ↓', 'Levetta sinistra', 'Levetta a sinistra'],
-    ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
-    ['Gira su te stesso', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
+    ['Gira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
+    ['Spostati di lato', 'Q E', 'LB RB', 'I due pulsanti DI LATO, tenuti premuti'],
     ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, una volta posato', 'F|Invio', 'Y', '@scendi'],
+    ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Cambia camera', 'C', 'Vista', '@camera'],
+    ['Riporta all\'eliporto', 'R', '↓', '@raddrizza quando compare'],
   ]],
   ['Mappa e menu', 'mappa', [
     ['Menu di pausa', 'Esc', 'Start', '@menu'],
@@ -99,6 +103,13 @@ const COM = [
     ['Cambia sezione del menu', 'Q E|Tab', 'LB RB', 'Tocca il titolo'],
   ]],
 ];
+
+// le righe dei velivoli dipendono dalle opzioni «Volo»: su e giù scambiati, e nel modo Libero la levetta sposta di lato l'elicottero e i due pulsanti lo girano
+const righe = (i, o) => COM[i][2].map((r) => {
+  if (i === 4 && o.inverti && /^(Alza|Abbassa) il muso$/.test(r[0])) return [r[0] === 'Alza il muso' ? 'Abbassa il muso' : 'Alza il muso', ...r.slice(1)];
+  if (i === 5 && o.libero) { if (r[0] === 'Gira') return ['Spostati di lato', ...r.slice(1)]; if (r[0] === 'Spostati di lato') return ['Gira su te stesso', r[1], r[2], 'I due pulsanti TIMONE, tenuti premuti']; }
+  return r;
+});
 
 // voci di statRows (js/hud.js) divise per argomento; quelle che non sono qui finiscono in «Altro», così non se ne perde nessuna
 const GRUPPI = {
@@ -232,6 +243,7 @@ export class Pausa {
     if (!v) return;
     if (v.det) v.det(D, this); else { D.append(el('h3', '', v.t)); if (v.d || v.sub) D.append(el('p', '', v.d || v.sub)); if (v.conf && v.conf.d && !v.d) D.append(el('p', '', v.conf.d)); }
     if (v.az) az(typeof v.az === 'function' ? v.az() : v.az);
+    D.scrollTop = 0;   // anche dopo averla riempita: se no il browser può tenere lo scorrimento della scheda di prima (gt59)
   }
 
   // ---------------- comandi: tastiera (da main.js), joypad
@@ -273,7 +285,7 @@ export class Pausa {
     return { t: 'Partita', voci: () => [
       { t: 'Riprendi', ico: 'gioca', act: () => this.chiudi(), det: riass },
       { t: 'Mappa', ico: 'mappa', act: () => X.mappa(), det: (D) => this.anteprima(D) },
-      { t: 'Rimetti in strada', ico: 'raddrizza', d: 'Riporta te e il veicolo sulla strada più vicina, dritti e fermi.', act: () => X.rimetti() },
+      X.campo() ? { t: 'Riporta al campo di volo', ico: 'raddrizza', d: 'Riporta te e il velivolo al campo più vicino, fermi in testa alla pista. Gli elicotteri tornano su una piazzola libera.', act: () => X.rimetti() } : { t: 'Rimetti in strada', ico: 'raddrizza', d: 'Riporta te e il veicolo sulla strada più vicina, dritti e fermi.', act: () => X.rimetti() },
       { t: 'Salva', ico: 'spunta', d: 'La partita si salva da sola ogni pochi secondi e quando esci. Qui la salvi subito.', act: () => { X.salva(); this.nota('Partita salvata'); } },
       { t: 'Ricomincia da capo', ico: 'cestino', ko: 1, act: () => X.nuova(), conf: { t: 'Ricominciare da capo?', d: 'Posizione, soldi, garage, case e statistiche si azzerano. Le opzioni restano.', si: 'Ricomincia' } },
     ], fondo: () => (X.dev.on() ? null : { t: 'Entra in modalità sviluppatore', ico: 'sviluppatore', act: () => { X.dev.entra(); this.rifai('sviluppatore'); },
@@ -339,8 +351,8 @@ export class Pausa {
   comandi() {
     const q = () => this.vediCom ?? this.mezzo;
     return { t: 'Comandi', voci: () => [
-      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, COM[this.X.modo()][2].slice(0, 6).concat(COM[COM.length - 1][2].slice(0, 2)), q()); } },
-      ...COM.map(([t, ico, R]) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, R, q()); } })),
+      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, righe(this.X.modo(), this.X.volo()).slice(0, 6).concat(COM[COM.length - 1][2].slice(0, 2)), q()); } },
+      ...COM.map(([t, ico], i) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, righe(i, this.X.volo()), q()); } })),
     ] };
   }
   tabella(D, R, k) {
