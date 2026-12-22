@@ -38,7 +38,7 @@ function ogiva(k, name, C, r, z, hex, pm = 0) {   // ogiva dell'elica, gira con 
   const S = k.P[name] || k.part(name, C, [0, 0, 1]); new Corpo([[z, C[1], r, r, r, 2, 2, C[0]], [z + r * 0.8, C[1], r * 0.86, r * 0.86, r * 0.86, 2, 2, C[0]], [z + r * 1.6, C[1], r * 0.45, r * 0.45, r * 0.45, 2, 2, C[0]], [z + r * 1.95, C[1], 0.01, 0.01, 0.01, 2, 2, C[0]]]).pelle(k, { n: k.hi ? 6 : 2, as: k.hi ? [0, 30, 60, 90, 120, 150, 180] : [0, 60, 120, 180] }, () => [hex, pm], S); return S;
 }
 function elica(k, name, C, R, nb, c, hex, spin, sr, sz) { const S = k.part(name, C, [0, 0, 1]); S.r = R; S.pale = nb; for (let i = 0; i < nb; i++) pala(S, C, i / nb * 2 * PI + 0.3, sr * 0.7, R, c, hex, '#d9b32a', 0.95, 0.35, k.hi); ogiva(k, name, C, sr, sz, spin[0], spin[1]); return S; }
-const via = (S, x, y, z, r, hex, pm = 2) => S.add(ball(r, x, y, z, 1, 0.8, 1.6, 6), hex, pm);   // luci di via: rossa a sinistra, verde a destra
+const via = (S, x, y, z, r, hex, pm = 2) => ((S.luci || (S.luci = [])).push([x, y, z, hex]), S).add(ball(r, x, y, z, 1, 0.8, 1.6, 6), hex, pm);   // luci di via: rossa a sinistra, verde a destra
 const LVIA = (m) => (m > 0 ? '#ff2a1c' : '#1cff58');
 // carenatura di una ruota
 function scarpa(k, S, x, y, z, l, w, h, col) { new Corpo([[z - l * 0.62, y + h * 0.1, 0.01, 0.01, 0.01, 2, 2, x], [z - l * 0.3, y + 0.02, w * 0.36, h * 0.36, h * 0.3, 2.2, 2.4, x], [z + l * 0.02, y, w * 0.5, h * 0.5, h * 0.46, 2.4, 3, x], [z + l * 0.26, y, w * 0.44, h * 0.42, h * 0.42, 2.2, 2.8, x], [z + l * 0.38, y, 0.02, 0.02, 0.02, 2, 2, x]]).pelle(k, { n: k.hi ? 8 : 3, as: k.hi ? [0, 40, 75, 105, 140, 180] : [0, 90, 180] }, col, S); }
@@ -249,7 +249,7 @@ export function airGeo(k, hi = true) {
 }
 const PARTI = new Map();
 function partiDi(k) {
-  let p = PARTI.get(k); if (p) return p; const K = new Kit(true); FARE[k](K); p = { body: geometria(K.B, K.V), list: [] };
+  let p = PARTI.get(k); if (p) return p; const K = new Kit(true); FARE[k](K); p = { body: geometria(K.B, K.V), list: [], luci: K.B.luci || [] };
   for (const n in K.P) { const S = K.P[n], V = S.V && S.V.p.length ? S.V : null; if (V) V.o = [0, 0, 0]; const L = nuovoSacco([0, 0, 0]); for (const q of ['p', 'n', 'c', 'm']) L[q] = S[q].slice(); p.list.push({ n, geo: geometria(L, V), pos: S.o, axis: S.axis, su: S.su || 0, r: S.r || 0, pale: S.pale || 0, anf: S.anf }); }
   p.body.userData.shared = true; for (const q of p.list) q.geo.userData.shared = true; PARTI.set(k, p); return p;
 }
@@ -270,6 +270,17 @@ function fiamma() {
   return new THREE.Mesh(FG, FM);
 }
 
+// aloni delle luci di via, di notte: tre o quattro punti in un disegno solo, così da dietro e da lontano si vede da che parte vola
+let AM = null; const ALONI = new Map();
+function aloneMat() {
+  if (AM) return AM; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  return (AM = new THREE.PointsMaterial({ size: 1.5, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+}
+export function aloni(L, key = '') {
+  let g = ALONI.get(key); if (!g) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.flatMap((q) => q.slice(0, 3)), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.flatMap((q) => { const c = new THREE.Color(q[3]); return [c.r, c.g, c.b]; }), 3)); g.computeBoundingSphere(); g.userData.shared = true; ALONI.set(key, g); }
+  const p = new THREE.Points(g, aloneMat()); p.visible = false; p.renderOrder = 7; return p;
+}
+
 // ================================================================ il velivolo che si guida
 // stessa forma degli altri modelli (js/vehicles.js, driveModel): { group, wheels, mat, u, veh, plane }, più rig: le parti mobili
 export function airModel(P, veh, color) {
@@ -279,12 +290,13 @@ export function airModel(P, veh, color) {
   for (const q of D.list) { const m = new THREE.Mesh(q.geo, q.geo.groups.length ? [mat, GLASS] : mat); m.position.set(...q.pos); m.castShadow = q.n !== 'tetto'; m.renderOrder = q.geo.groups.length ? 4 : 0; m.userData.q = q; rig.add(m); M[q.n] = m;
     if (q.r) { const kind = q.n === 'rotore' ? 'rot' : 'el', d = new THREE.Mesh(disco(q.r, q.pale, kind), discMat()); d.position.set(...q.pos); if (q.n === 'rotore') d.rotation.x = -PI / 2; else if (q.n === 'codaR') d.rotation.y = PI / 2; d.renderOrder = 6; d.visible = false; rig.add(d); m.userData.disc = d; } }
   const fl = P.k === 'a_falco' ? fiamma() : null; if (fl) { fl.position.set(0, 2.02, -6.85); fl.visible = false; fl.renderOrder = 6; rig.add(fl); }
+  const al = D.luci && D.luci.length ? aloni(D.luci, P.k) : null; if (al) rig.add(al);
   const wheels = Object.values(M).filter((m) => m.userData.q.r).map((m) => ({ steer: rig, spin: { rotation: {} }, front: false, prop: true, air: true }));   // per chi scorre le ruote: ferme, qui le muove rig.update
-  return { group, wheels, mat, u: mat.userData.u, veh, plane: true, air: true, rig: new Rig(M, rig, fl, P, mat) };
+  return { group, wheels, mat, u: mat.userData.u, veh, plane: true, air: true, rig: new Rig(M, rig, fl, P, mat, al) };
 }
 const _q = new THREE.Quaternion(), _a = new THREE.Vector3();
 class Rig {
-  constructor(M, g, fl, P, mat) { this.M = M; this.g = g; this.fl = fl; this.P = P; this.mat = mat; this.s = { al: 0, eq: 0, ti: 0, fl: 0, te: 0, br: 0 }; this.ph = 0; this.ph2 = 0; this.w = 0; this.open = 0; this.t = 0; }
+  constructor(M, g, fl, P, mat, al) { this.al = al; this.M = M; this.g = g; this.fl = fl; this.P = P; this.mat = mat; this.s = { al: 0, eq: 0, ti: 0, fl: 0, te: 0, br: 0 }; this.ph = 0; this.ph2 = 0; this.w = 0; this.open = 0; this.t = 0; }
   gira(n, a) { const m = this.M[n]; if (!m) return; m.quaternion.setFromAxisAngle(_a.set(...m.userData.q.axis), a); }
   // C: { rpm 0..1 (giri dell'elica o del rotore), A: stato di volo o null, power, open 0..1 (tettuccio), night }
   update(dt, C) {
@@ -303,7 +315,7 @@ class Rig {
     if (this.fl) { const ab = A ? A.ab : 0; this.fl.visible = ab > 0.03; if (ab > 0.03) { const f = 0.85 + Math.random() * 0.3; this.fl.scale.set(1.05 + Math.random() * 0.06, 1.05 + Math.random() * 0.06, (0.8 + 2.6 * ab) * f); } }
   }
   // luci: di via e di atterraggio di notte, stroboscopica col motore acceso
-  lights(night, on) { const u = this.mat.userData.u.uLamp.value; u.x = night ? 2.6 : on ? 0.8 : 0.15; u.y = night ? 1.2 : 0.2; u.z = on ? (this.t * 1.1) % 1000 + 0.001 : 0; }
+  lights(night, on) { if (this.al) this.al.visible = night && on; const u = this.mat.userData.u.uLamp.value; u.x = night ? 2.6 : on ? 0.8 : 0.15; u.y = night ? 1.2 : 0.2; u.z = on ? (this.t * 1.1) % 1000 + 0.001 : 0; }
 }
 export function airWarm(k) { return [() => airGeo(k, false), () => airGeo(k, true), () => partiDi(k)]; }
 export const airDiscMats = () => [discMat(), (fiamma(), FM)];

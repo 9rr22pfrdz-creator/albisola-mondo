@@ -3,7 +3,7 @@
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
 import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt57';
-import { airGeo, airDiscMats, POSTI } from './aerei.js?v=gt57';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt57';
 import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt57';
 import { VOLO, abbandona, startAir } from './volo.js?v=gt57';
 import { CameraVolo } from './volocam.js?v=gt57';
@@ -30,7 +30,7 @@ export class Velivoli {
     // stessa macchina in più posti: tinte diverse, sempre le stesse
     const TINTE = [null, 0x2c7a4b, 0xd9822b, 0x7a3b8c], n = {}; for (const p of this.posti) { const v = VEHICLES[p.veh], i = (n[p.veh] = (n[p.veh] ?? -1) + 1); p.col = (i && TINTE[i % 4]) || v.col0; }
     // materiali che si vedono solo volando (dischi delle eliche, fiamma, vela): in scena da subito, piccoli e trasparenti di fatto, così gli shader sono pronti
-    this.para.prepara(); this.warm = new THREE.Group(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(0), 4)); for (const m of airDiscMats()) { const q = new THREE.Mesh(g, m); q.frustumCulled = false; this.warm.add(q); } C.scene.add(this.warm);
+    this.para.prepara(); this.warm = new THREE.Group(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(new Array(9).fill(0), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(12).fill(0), 4)); for (const m of airDiscMats()) { const q = new THREE.Mesh(g, m); q.frustumCulled = false; this.warm.add(q); } { const q = aloni([[0, -99, 0, '#fff']], 'prova'); q.visible = true; q.frustumCulled = false; this.warm.add(q); } C.scene.add(this.warm);
   }
   // ---------- modello guidabile: quello di main (vehModel) con le luci e le parti mobili del velivolo
   static vesti(M, D) {
@@ -118,7 +118,7 @@ export class Velivoli {
     if (here && car.A.roof && !car.fly) posaSuTetto(world, car.A.roof);
     let ode = 0; if (v && !N.gone && !N.dead) { const dx = Math.hypot(camPos.x - car.x, camPos.y - car.y, camPos.z - car.z); ode = here ? 1 : car.fly || (N.rpm || 0) > 0.05 ? clamp(1 - dx / 700, 0, 1) ** 2 : 0; } this.son.update(dt, car, ST.paused ? 0 : ode, ST.cam === 2 && here);
   }
-  spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
+  spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
   dritte(v, A) {   // consigli la prima volta, uno per volta
     const { help, isTouch, OPT } = this.C;
     if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8);
