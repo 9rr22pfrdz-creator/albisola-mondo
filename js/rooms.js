@@ -8,6 +8,8 @@
 import * as THREE from 'three';
 import { Geo } from './workshop.js?v=gt55';
 import { makeHero } from './foot.js?v=gt55';
+import { GENTE } from './gente.js?v=gt55';
+import { Figura, lookStaff } from './figura.js?v=gt55';
 import { DN } from './daynight.js?v=gt55';
 import { DOORH } from './garages.js?v=gt55';
 
@@ -252,18 +254,21 @@ export class Person {
     this.HM = makeHero(C); this.mats = []; const J = this.HM.J, had = new Set();
     this.HM.group.traverse((m) => had.add(m));
     const mat = (c) => { const m = new THREE.MeshLambertMaterial({ color: c }); this.mats.push(m); return m; };
-    for (const f of [].concat(o.extra || [])) f(J, mat, C);
+    // col corpo nuovo (js/figura.js) divise e capelli sono vestiti veri: a blocchi restano solo i cappelli da cuoco, le cose in mano…
+    const F = GENTE.ready ? lookStaff(C, [].concat(o.extra || []), o) : null; if (F) this.HM.fig = new Figura(this.HM, F.L, { seed: (o.x * 3.7 + o.z * 1.9 + 40) % 9 }); this.fig = this.HM.fig || null;
+    for (const f of F ? F.rest : [].concat(o.extra || [])) f(J, mat, C);
     this.cup = o.hold ? holdItem(J, o.hold, mat) : null;
     // geometrie da buttare all'uscita: i pezzi in più e il casco (fatto apposta da makeHero); quelle del corpo sono condivise
-    this.geos = []; this.HM.group.traverse((m) => { if (m.isMesh && !had.has(m)) this.geos.push(m.geometry); });
+    this.geos = []; this.HM.group.traverse((m) => { if (m.isMesh && !had.has(m) && !m.userData.gente) this.geos.push(m.geometry); });
     const hel = J.head.children.find((c) => c.isGroup && !c.visible); if (hel) hel.traverse((m) => { if (m.isMesh) this.geos.push(m.geometry); });
     this.kind = o.kind || 'cliente'; this.staff = !!o.staff; this.hp = 100; this.state = 'idle'; this.r = 0.3; this.h = 1.85 * s;
     this.x = o.x; this.z = o.z; this.seat = o.seat || null; this.y = this.seat ? this.seat.h + 0.09 - 0.5 * s : 0;
     this.a0 = o.a ?? 0; this.yaw = this.a0; this.turn = o.turn ?? 1.1; this.face = o.face ?? null;
-    this.w = { speed: 0, ground: true, ph: 0, stun: 0, y: 0, stoop: 0, talk: false, ride: this.seat ? this.seat.pose : null, idleT: R() * 5 };
+    this.w = { speed: 0, ground: true, ph: 0, stun: 0, y: 0, stoop: 0, talk: false, ride: this.seat ? this.seat.pose : null, idleT: R() * 5, calm: true, rest: !!this.seat, mR: 0, mL: 0, mU: 0, sitk: 0, sitm: !!o.hold };
     this.rest = o.rest || (this.seat ? [-this.seat.pose.arm, -this.seat.pose.el] : null);   // il braccio che tiene la tazza, appoggiato
     this.acts = o.acts || []; this.act = ''; this.actT = 1 + R() * 6; this.u = 0; this.D = 1; this.t = R() * 10;
     this.lookT = R() * 2; this.look = 0; this.hy = 0; this.talkT = 0;
+    if (this.fig) { if (this.seat) this.w.desk = (this.seat.h + (this.seat.h > 0.6 ? 0.32 : 0.29) - this.y) / s; if (this.cup) this.fig.hold(this.cup); }   // il piano davanti: tavolino o bancone
     this.G = this.HM.group; this.G.scale.setScalar(s); this.G.position.set(o.x, this.y, o.z); this.G.rotation.y = this.yaw;
   }
   get group() { return this.G; }
@@ -292,9 +297,10 @@ export class Person {
     if (this.act === 'talk') { const q = this.t * 5.5; J.lf.rotation.x -= k * (0.45 + 0.3 * Math.sin(q)); J.la.rotation.x -= k * 0.22 * (1 + Math.sin(q * 0.7)); J.la.rotation.z -= k * 0.12; J.head.rotation.x += 0.07 * Math.sin(q * 0.8) * k; }
     else if (this.act === 'wipe') { const q = this.t * 5; J.la.rotation.x += (-0.5 + 0.08 * Math.cos(q) - J.la.rotation.x) * k; J.lf.rotation.x += (-0.95 - J.lf.rotation.x) * k; J.la.rotation.y = 0.3 * Math.sin(q) * k; J.hips.rotation.x += 0.14 * k; J.head.rotation.x += 0.3 * k; }
     sipArm(J, this.act === 'sip' ? k : 0, this.cup);
+    if (this.fig) { const w = this.w; w.gaze = this.hy; w.mL = this.rest ? 1 : this.act === 'sip' ? k : 0; w.mU = this.act === 'wipe' ? k : 0; w.sitk = this.seat ? (this.act === 'talk' ? k : 0) : 0; w.mg = this.cup ? 0.75 : 0; w.sip = this.act === 'sip' ? k : 0; this.fig.tilt = this.cup ? -(this.cup.userData.drink ? 0.95 : 0.25) * ss(0.55, 1, w.sip) : 0; }
   }
   // via: tutti i materiali (makeHero li fa apposta), le geometrie dei pezzi in più
-  dispose() { const ms = new Set(this.mats); this.G.traverse((o) => { if (o.isMesh) ms.add(o.material); }); for (const m of ms) m.dispose(); for (const g of this.geos) g.dispose(); }
+  dispose() { if (this.fig) this.fig.dispose(); const ms = new Set(this.mats); this.G.traverse((o) => { if (o.isMesh) ms.add(o.material); }); for (const m of ms) m.dispose(); for (const g of this.geos) g.dispose(); }
 }
 // il gesto di bere o mangiare (k 0..1, al massimo la mano è alla bocca) col braccio che tiene la cosa (J.ra, quello senza armi);
 // la cosa in mano (cup: il perno di holdItem) resta dritta finché non arriva alla bocca, poi si inclina se si beve.
@@ -328,30 +334,32 @@ export function holdItem(J, kind, mat = (c) => new THREE.MeshLambertMaterial({ c
 export function dropItem(p) { if (!p) return; if (p.parent) p.parent.remove(p); p.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); }
 // divise e altri pezzi (extra di Person): gilet sul busto, grembiule sul davanti (dalla vita alle ginocchia, con la pettorina;
 // corto: solo in vita), maniche lunghe sugli avambracci, papillon, cappelli, capelli lunghi, gonna (gambe col colore delle calze)
-export function vest(c) { return (J, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.445, 0.36, 0.25), mat(c)); m.position.set(0, 0.21, 0); J.chest.add(m); }; }
+const ex = (f, ...a) => { f.ex = a; return f; };   // che pezzo è, per i corpi nuovi (js/figura.js lookStaff); con _ davanti resta anche a blocchi
+export function vest(c) { return ex((J, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.445, 0.36, 0.25), mat(c)); m.position.set(0, 0.21, 0); J.chest.add(m); }, 'vest', c); }
 export function apron(c, short = false) {
-  return (J, mat) => {
+  return ex((J, mat) => {
     const M = mat(c), a = new THREE.Mesh(new THREE.BoxGeometry(0.38, short ? 0.36 : 0.6, 0.014), M); a.position.set(0, short ? -0.08 : -0.2, 0.118); J.hips.add(a);
     if (!short) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.3, 0.014), M); b.position.set(0, 0.17, 0.122); J.chest.add(b); }
-  };
+  }, 'apron', c, short);
 }
-export function sleeves(c) { return (J, mat) => { const M = mat(c); for (const f of [J.lf, J.rf]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.2, 0.096), M); m.position.y = -0.1; f.add(m); } }; }
-export function bowtie(c = '#141416') { return (J, mat) => { const M = mat(c); for (const x of [-0.03, 0.03]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.02), M); m.position.set(x, 0.425, 0.123); m.rotation.z = x * 6; J.chest.add(m); } }; }
+export function sleeves(c) { return ex((J, mat) => { const M = mat(c); for (const f of [J.lf, J.rf]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.2, 0.096), M); m.position.y = -0.1; f.add(m); } }, 'sleeves', c); }
+export function bowtie(c = '#141416') { return ex((J, mat) => { const M = mat(c); for (const x of [-0.03, 0.03]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.045, 0.02), M); m.position.set(x, 0.425, 0.123); m.rotation.z = x * 6; J.chest.add(m); } }, 'bowtie', c); }
 export function hat(kind, c) {
-  return (J, mat) => {
+  return ex((J, mat) => {
     const M = mat(c), add = (g, x, y, z) => { const m = new THREE.Mesh(g, M); m.position.set(x, y, z); J.head.add(m); return m; };
     if (kind === 'toque') { add(new THREE.CylinderGeometry(0.13, 0.125, 0.16, 14), 0, 0.31, -0.01); add(new THREE.SphereGeometry(0.155, 14, 8), 0, 0.41, -0.01).scale.set(1, 0.55, 1); }
     else if (kind === 'cap') { add(new THREE.SphereGeometry(0.132, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 0.2, 0); add(new THREE.BoxGeometry(0.2, 0.018, 0.12), 0, 0.212, 0.13); }
     else if (kind === 'paper') { add(new THREE.BoxGeometry(0.25, 0.075, 0.2), 0, 0.29, -0.005); }
     else add(new THREE.SphereGeometry(0.13, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.4), 0, 0.195, -0.01);   // bandana
-  };
+  }, kind === 'cap' ? 'cap' : '_hat', c);
 }
 export function hairLong(J, mat, C) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.09), mat(C.hair || '#3a2a20')); m.position.set(0, 0.1, -0.1); J.head.add(m); }
+ex(hairLong, 'hair');
 export function skirt(c, legs) {
-  return (J, mat, C) => {
+  return ex((J, mat, C) => {
     const M = mat(c); M.side = THREE.DoubleSide; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.29, 0.4, 10, 1, true), M); m.position.set(0, -0.17, 0); J.hips.add(m);
     const L = mat(legs || C.skin || '#dcb18e'); for (const j of [J.ll, J.rl, J.lk, J.rk]) j.children[0].material = L;
-  };
+  }, 'skirt', c, legs);
 }
 // seduti: SIT su una sedia (cosce in avanti, ginocchia piegate, avambracci sul tavolo), PERCH su uno sgabello alto (piedi
 // sul poggiapiedi, gomiti sul bancone); h è l'altezza della seduta

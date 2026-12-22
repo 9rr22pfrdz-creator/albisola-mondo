@@ -13,7 +13,8 @@ import { FX } from './fx.js?v=gt55';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt55';
 import { Walker, makeHero } from './foot.js?v=gt55';
 import { loadPersona } from './persona.js?v=gt55';
-import { loadGente } from './gente.js?v=gt55';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt55';
+import { figura, lookStreet } from './figura.js?v=gt55';
 import { normLook } from './look.js?v=gt55';
 import { Crowd } from './peds.js?v=gt55';
 import { Board } from './board.js?v=gt55';
@@ -585,6 +586,7 @@ function flee(c) {
   const HM2 = makeHero({ shirt: rnd(SHIRTS), hair: rnd(HAIRS), pants: rnd(['#2b3140', '#3a3f4a', '#5a4a3a', '#1e2a44']) }), w = new Walker(world);
   const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = c.x + q * (c.W / 2 + 0.55), z = c.z - s * (c.W / 2 + 0.55);   // lato guida (sinistro)
   w.place(x, z, c.yaw, c.y); let dx = x - hero.x, dz = z - hero.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  if (GENTE.ready) figura(HM2, () => lookStreet());
   scene.add(HM2.group); FLEE.push({ w, HM: HM2, t: 10, dx, dz });
 }
 function updateFlee(dt) {
@@ -592,7 +594,7 @@ function updateFlee(dt) {
     const f = FLEE[i]; f.t -= dt;
     f.w.boxes = hero.boxes; f.w.update(dt, { mx: f.dx, mz: f.dz, sprint: f.t > 4, walk: false, jump: false }); f.w.events.length = 0;
     f.HM.pose(f.w, dt); f.HM.group.position.set(f.w.x, f.w.y, f.w.z); f.HM.group.rotation.y = f.w.a;
-    if (f.t <= 0 || Math.hypot(f.w.x - camPos.x, f.w.z - camPos.z) > 110) { scene.remove(f.HM.group); FLEE.splice(i, 1); }   // i materiali non si buttano: lo shader resta pronto per il prossimo (gt52)
+    if (f.t <= 0 || Math.hypot(f.w.x - camPos.x, f.w.z - camPos.z) > 110) { scene.remove(f.HM.group); if (f.HM.fig) f.HM.fig.dispose(); FLEE.splice(i, 1); }   // i materiali non si buttano: lo shader resta pronto per il prossimo (gt52)
   }
 }
 // sale sul veicolo indicato da vehicleNearHero: se non è quello attuale, l'attuale resta dov'è
@@ -1940,7 +1942,9 @@ for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev,
 // shader pronti prima che servano (gt52): tutto quel che c'è nella scena (anche fumo, fuoco, scintille che non si vedono
 // ancora), la vernice delle auto del traffico ammaccate e i materiali dei danni. Compilati in parallelo dal driver dove si
 // può (KHR_parallel_shader_compile), senza fermare il gioco; prima nascevano al primo urto e sul Mac lo bloccavano
+let warmed = false; genteReady(() => { if (warmed) warmShaders(); });   // corpi della gente arrivati dopo: si prepara anche il loro shader
 function warmShaders() {
+  warmed = true;
   const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
   for (const m of [cm, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
