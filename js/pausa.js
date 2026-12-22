@@ -233,7 +233,7 @@ export class Pausa {
   riga() { return this.daz.length > 1 && Math.abs(this.daz[0].offsetTop - this.daz[1].offsetTop) < 4; }   // pulsanti affiancati: si scorrono con ← →
   lato(d) {
     if (this.fuoco >= 0) { const k = this.fuoco + d; if (k < 0 && !this.chiede) this.esc(); else if (k >= 0 && k < this.daz.length) { this.suono(0); this.mira(k); } return; }
-    const v = this.V[this.cima.sel]; if (v && (v.opt || v.bar) && !v.off) this.cambia(v, d); else if (d > 0 && this.daz.length) { this.suono(0); this.mira(0); } else if (d > 0 && this.$.det.scrollHeight > this.$.det.clientHeight + 4) this.$.det.scrollTop += 80; else if (d < 0 && this.pila.length > 1) { this.suono(1); this.indietro(); }
+    const v = this.V[this.cima.sel]; if (v && (v.opt || v.bar) && !v.off) this.cambia(v, d); else if (d > 0 && this.daz.length) { this.suono(0); this.mira(0); } else if (d > 0 && this.$.det.scrollHeight > this.$.det.clientHeight + 4) this.$.det.scrollTop += 80; else if (d < 0 && this.$.det.scrollTop > 0) this.$.det.scrollTop -= 80; else if (d < 0 && this.pila.length > 1) { this.suono(1); this.indietro(); }
   }
   ok() { if (this.fuoco >= 0) this.daz[this.fuoco].click(); else this.scegli(this.cima.sel); }
   // joypad: chiamato a ogni fotogramma solo se ce n'è uno collegato. p: tasti già letti da main.js; prima: quelli del fotogramma prima

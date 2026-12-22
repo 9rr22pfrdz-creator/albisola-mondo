@@ -294,7 +294,7 @@ export class Sviluppo {
   pagina(M) {
     this.M = M; const G = this.G;
     return { t: 'Sviluppatore', voci: () => [
-      { t: 'Teletrasporto', ico: 'segnale', d: 'Luoghi, porti, officine, negozi, case, gare, rampe, caselli e ogni via. Sulla mappa grande c\'è anche «Vai qui».', pag: () => this.pagTele() }, { t: 'Segnalazioni', ico: 'spunta', val: String(this.segnalazioni().length), d: 'Segna un errore nel punto in cui sei, rivedi l\'elenco e copialo in chat.', pag: () => this.pagSegnala() },
+      { t: 'Teletrasporto', ico: 'mappa', d: 'Luoghi, porti, officine, negozi, case, gare, rampe, caselli e ogni via. Sulla mappa grande c\'è anche «Vai qui».', pag: () => this.pagTele() }, { t: 'Segnalazioni', ico: 'segnale', val: String(this.segnalazioni().length), d: 'Segna un errore nel punto in cui sei, rivedi l\'elenco e copialo in chat.', pag: () => this.pagSegnala() },
       { t: 'Veicoli', ico: 'auto', d: 'Fai comparire un veicolo, riparalo, rendilo indistruttibile.', pag: () => this.pagVeicoli() }, { t: 'Personaggio', ico: 'cuore', d: 'Salute, armi, fiato, soldi.', pag: () => this.pagPersona() }, { t: 'Mondo', ico: 'orologio', d: 'Ora, tempo, rallentatore, traffico, pedoni, ambulanza, consigli.', pag: () => this.pagMondo() },
       { t: this.cam ? 'Torna al gioco dalla camera' : 'Camera libera', ico: 'camera', d: 'Vola in giro senza veicolo. «Vieni qui» porta il personaggio dov\'è la camera.', act: () => { if (this.cam) this.camFine(); else this.camInizio(); M.chiudi(); } },
       { t: 'Nascondi l\'interfaccia', ico: 'dietro', d: 'Solo la scena, per le schermate. Un tocco o un tasto la rimette.', act: () => { M.chiudi(); this.nudo(true); } },
