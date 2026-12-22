@@ -61,9 +61,9 @@ class Banco {
 class Scritte {
   constructor(testi) {
     this.R = testi; const H = 96, cv = this.cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.max(1, testi.length) * H; const g = cv.getContext('2d');
-    testi.forEach(([t, bg, fg, k], i) => { g.fillStyle = bg; g.fillRect(0, i * H, 1024, H); g.fillStyle = fg; g.font = '800 62px Inter, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 512, i * H + H / 2 + 3, Math.min(990, k * H - 40))   ; /* k = largo / alto del pannello: la scritta ci sta tutta */ });
+    testi.forEach(([t, bg, fg, k], i) => { if (bg) { g.fillStyle = bg; g.fillRect(0, i * H, 1024, H); } g.fillStyle = fg; g.font = '800 62px Inter, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 512, i * H + H / 2 + 3, Math.min(990, k * H - 40))   ; /* k = largo / alto del pannello: la scritta ci sta tutta */ });
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-    this.mat = glow(new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide }), 0.7); this.P = []; this.U = []; this.N = [];
+    this.mat = glow(new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, alphaTest: 0.4 }), 0.7); this.P = []; this.U = []; this.N = [];
   }
   // pannello verticale: centro (a, b, c) nel banco B, largo w, alto h, rivolto avanti; la larghezza taglia la riga al centro
   metti(B, i, a, b, c, w, h, verso = 1) {
@@ -119,7 +119,7 @@ export class Campi {
     this.solido = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.vetri = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 1.15);   // finestre e lampade: di sera si accendono
     const testi = [], riga = (t, bg, fg, k = 9.6) => { let i = testi.findIndex((q) => q[0] === t && q[1] === bg); if (i < 0) { i = testi.length; testi.push([t, bg, fg, k]); } return i; };
-    for (const c of this.L) { c.R = { nome: riga(c.nome.toUpperCase(), '#3a7ba6', '#ffffff', 5.4 / 0.62), carb: riga('CARBURANTE AVIO', '#c9372c', '#ffffff', 8), vol: riga('UFFICIO VOLI', '#e9e8e2', '#1f3f59', 8), h: (c.hangar || []).map((h, i) => riga(h.nome, ['#3a7ba6', '#c75a3e', '#55906c'][i % 3], '#ffffff')) }; }
+    for (const c of this.L) { c.R = { nome: riga(c.nome.toUpperCase(), '#3a7ba6', '#ffffff', 5.4 / 0.62), carb: riga('CARBURANTE AVIO', '#c9372c', '#ffffff', 8), vol: riga('UFFICIO VOLI', '', '#1f5f8a', 8), h: (c.hangar || []).map((h) => riga(h.nome, '', '#ffffff')) }; }
     this.testi = testi; this.testiMat = new Scritte(testi).mat;
     for (const c of this.L) this.ingombri(c);
   }
@@ -247,7 +247,7 @@ export class Campi {
   }
   insegna(c, A, S) {   // tabellone col nome accanto all'ingresso dalla strada
     const I = c.insegna; if (!I) return; const B = new Banco(A, I.x, I.y, I.z, I.yaw);
-    for (const a of [-2.6, 2.6]) B.box(a - 0.07, a + 0.07, -1, 2.6, -0.07, 0.07, ACCS); B.box(-2.8, 2.8, 1.5, 2.62, -0.06, 0.06, TINTE[0][1]); S.metti(B, c.R.nome, 0, 2.06, 0.075, 5.4, 0.62); S.metti(B, c.R.nome, 0, 2.06, -0.075, 5.4, 0.62, -1);
+    for (const a of [-2.6, 2.6]) B.box(a - 0.07, a + 0.07, -1, 3.2, -0.07, 0.07, ACCS); B.box(-2.8, 2.8, 1.96, 3.14, -0.06, 0.06, TINTE[0][1]); S.metti(B, c.R.nome, 0, 2.55, 0.075, 5.4, 0.62); S.metti(B, c.R.nome, 0, 2.55, -0.075, 5.4, 0.62, -1);
   }
   luciPista(c, L, A) {
     const p = c.pista[0], dx = p.bx - p.ax, dz = p.bz - p.az, LL = Math.hypot(dx, dz), u = [dx / LL, dz / LL], n = [u[1], -u[0]], hw = p.w / 2 + 0.7, y = (s) => p.ay + (p.by - p.ay) * s / LL;
@@ -257,7 +257,7 @@ export class Campi {
     // soglie: fila verde per chi arriva, rossa per chi ci corre contro (le lampade vere sono a due facce: qui due luci accostate)
     for (const [e, d] of [[0, 1], [LL, -1]]) for (let k = 0; k < 8; k++) { const t = (k - 3.5) * p.w / 7.4, [x, z] = P(e - d * 1.2, t), [x2, z2] = P(e - d * 0.6, t); L.add(x, y(e) + 0.24, z, L_VERDE, 0, 0); if (k % 2) L.add(x2, y(e) + 0.24, z2, L_ROSSA); L.S.push([x, y(e) + 0.05, z, 2.2, 0.05, 0.5, 0.18]); }
     // indicatore di planata: quattro luci a sinistra di chi atterra, a 100 m dalla soglia (due bianche e due rosse = giusto)
-    for (const [e, d] of [[0, 1], [LL, -1]]) for (let k = 0; k < 4; k++) { const t = d * (hw + 1.6 + k * 1.2), [x, z] = P(e + d * 100, t), q = y(e + d * 100); L.add(x, q + 0.45, z, L_BIANCA, 2, 6 - k * 0.9, -u[0] * d, -u[1] * d); B.box(x - 0.22, x + 0.22, q, q + 0.42, z - 0.22, z + 0.22, ARANCIO, ARANCIO, 'fdsat'); }
+    for (const [e, d] of [[0, 1], [LL, -1]]) for (let k = 0; k < 4; k++) { const t = d * (hw + 1.6 + k * 1.2), [x, z] = P(e + d * 100, t), q = y(e + d * 100); L.add(x, q + 0.45, z, L_BIANCA, 2, (p.planata || [4.6, 4.6])[d > 0 ? 0 : 1] + 1.35 - k * 0.9, -u[0] * d, -u[1] * d); B.box(x - 0.22, x + 0.22, q, q + 0.42, z - 0.22, z + 0.22, ARANCIO, ARANCIO, 'fdsat'); }
     // raccordi: blu ai bordi, dove il file dice (posti e piazzole danno la zona del piazzale)
     for (const o of c.posti.filter((q) => !q.dentro)) for (const s of [-1, 1]) { const f = [Math.sin(o.yaw), Math.cos(o.yaw)], x = o.x - f[0] * 8 + f[1] * s * 7, z = o.z - f[1] * 8 - f[0] * s * 7; L.add(x, o.y + 0.2, z, L_BLU); }
   }

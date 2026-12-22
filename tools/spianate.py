@@ -286,7 +286,7 @@ def voce(a):
     if c.get('testo'): v['testo'] = c['testo']
     v['pista'] = []
     if c.get('pista'):
-        p = c['pista']; (ax, az), (bx, bz) = a.P(p['da'], 0), a.P(p['a'], 0); v['pista'] = [dict(ax=R(ax), az=R(az), bx=R(bx), bz=R(bz), w=p['w'], tipo=p.get('tipo', 'asfalto'), ay=h(p['da'], 0), by=h(p['a'], 0), nomi=nomi_pista(a))]
+        p = c['pista']; (ax, az), (bx, bz) = a.P(p['da'], 0), a.P(p['a'], 0); v['pista'] = [dict(ax=R(ax), az=R(az), bx=R(bx), bz=R(bz), w=p['w'], tipo=p.get('tipo', 'asfalto'), ay=h(p['da'], 0), by=h(p['a'], 0), planata=p.get('planata', [4.6, 4.6]), nomi=nomi_pista(a))]
     v['posti'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), k=o['k'], **({'dentro': 1} if o.get('dentro') else {})) for o in c.get('posti', [])]
     v['eliporti'] = [dict(xz(o), r=o['r'], **({'k': o['k']} if o.get('k') else {})) for o in c.get('eliporti', [])]
     v['hangar'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), w=o['w'], d=o['d'], h=o['h'], nome=o['nome']) for o in c.get('hangar', [])]
