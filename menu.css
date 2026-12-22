@@ -66,7 +66,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
 #pzDet dl{margin:12px 0 0}#pzDet dl>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--filo);font-size:14px;line-height:1.3}
 #pzDet dt{color:var(--spento);flex:none;max-width:62%}#pzDet dd{margin:0;text-align:right;font:600 16px/1.25 var(--cifre);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}#pzDet dd small{display:block;font:400 13px/1.3 var(--testo);color:var(--spento)}
 #pzDet ul{margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.5}
-#pzDet .az{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#pzDet .az .gbtn{flex:1 1 auto;min-width:120px}#pzDet .az .gbtn.on{outline:3px solid var(--cielo);outline-offset:2px}
+#pzDet .pzAz{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}#pzDet .pzAz .gbtn{flex:1 1 auto;min-width:120px}#pzDet .pzAz .gbtn.on{outline:3px solid var(--cielo);outline-offset:2px}
 #pzDet table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.3}#pzDet td{padding:7px 0;border-top:1px solid var(--filo)}#pzDet td+td{text-align:right;font:600 16px/1 var(--cifre);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:12px}
 #pzDet tr.h td{border:0;color:var(--spento);font:400 13px/1 var(--testo);padding-top:0}#pzDet tr.ok td:last-child{color:var(--verde)}
 .pzPc{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.pzPc b{font:700 46px/1 var(--cifre)}.pzPc span{color:var(--spento);font-size:15px}
@@ -90,7 +90,7 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
   #pzTabs{margin-bottom:7px;gap:0}.pzT{height:44px;font-size:18px;padding:0 12px}.pzT.on::after{left:12px;right:12px;height:3px}
   #mClose{top:calc(var(--sT) + 12px)}
   #pzCorpo{gap:14px}#pzSin{gap:4px}.pzV{min-height:44px;font-size:17px}.pzV .o{font-size:15px}
-  #pzDet{padding:12px 14px}#pzDet h3{font-size:19px;margin-bottom:5px}#pzDet p{font-size:14px;line-height:1.4}#pzDet dl{margin-top:8px}#pzDet dl>div{padding:5px 0}.pzPc b{font-size:34px}.pzPc{margin-bottom:5px}#pzDet .az{margin-top:10px}
+  #pzDet{padding:12px 14px}#pzDet h3{font-size:19px;margin-bottom:5px}#pzDet p{font-size:14px;line-height:1.4}#pzDet dl{margin-top:8px}#pzDet dl>div{padding:5px 0}.pzPc b{font-size:34px}.pzPc{margin-bottom:5px}#pzDet .pzAz{margin-top:10px}
   #pzTasti{padding-top:6px}
 }
 @media (max-width:760px){#menu{padding-right:calc(var(--sR) + 12px);padding-left:calc(var(--fascia) + 10px)}#pzTop{gap:14px;padding-right:52px}.pzT{padding:0 9px;font-size:17px}.pzT.on::after{left:9px;right:9px}.pzV{gap:9px;padding:4px 9px}.pzV.val{padding:0 0 0 9px}.pzV .ba+b{width:50px}.pzV .fr{width:44px}#pzCorpo{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}

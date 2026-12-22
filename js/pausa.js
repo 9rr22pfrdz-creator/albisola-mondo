@@ -208,7 +208,7 @@ export class Pausa {
   mira(k) { this.fuoco = this.daz.length ? (k + this.daz.length) % this.daz.length : -1; this.daz.forEach((b, i) => b.classList.toggle('on', i === this.fuoco)); this.$.menu.classList.toggle('indet', this.fuoco >= 0); if (this.fuoco >= 0) this.daz[this.fuoco].scrollIntoView({ block: 'nearest' }); }
   dettaglio() {
     const D = this.$.det, v = this._dv = this.V[this.cima.sel]; D.textContent = ''; D.scrollTop = 0; this.daz = []; this.fuoco = -1; this.$.menu.classList.remove('indet');
-    const az = (L) => { const r = el('div', 'az'); for (const a of L) { if (!a) continue; const b = el('button', 'gbtn' + (a.k ? ' ' + a.k : '')); b.textContent = a.t; b.disabled = !!a.off; b.addEventListener('click', (e) => { e.stopPropagation(); this.suono(1); a.act(this); }); r.appendChild(b); if (!a.off) this.daz.push(b); } D.appendChild(r); };
+    const az = (L) => { const r = el('div', 'pzAz'); for (const a of L) { if (!a) continue; const b = el('button', 'gbtn' + (a.k ? ' ' + a.k : '')); b.textContent = a.t; b.disabled = !!a.off; b.addEventListener('click', (e) => { e.stopPropagation(); this.suono(1); a.act(this); }); r.appendChild(b); if (!a.off) this.daz.push(b); } D.appendChild(r); };
     if (this.chiede) {
       const q = this.chiede; D.append(el('h3', '', q.t), el('p', '', q.d || ''));
       az([{ t: q.si || 'Sì', k: q.k ?? 'ko', act: () => { this.chiede = null; q.act(this); } }, { t: q.no || 'Annulla', k: 'b2', act: () => { this.chiede = null; this.dettaglio(); } }]); return;
