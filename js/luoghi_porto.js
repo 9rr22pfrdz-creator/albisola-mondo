@@ -32,8 +32,8 @@ const vetrine = (st) => (b) => { Object.assign(b, st); b.ed = b.ed.map((e) => (e
 const TA = [-2123.9, 3151.5], TU = [0.9706, -0.2405], TN = [0.2405, 0.9706];
 const TH = 65, TB = 57.1, TP = 4.6, TF = 3.5, TS = 14, TD = 17.85;   // altezze dei due corpi, piano terreno, interpiano, confine tra i corpi, profondità
 const tP = (s, t) => [TA[0] + TU[0] * s + TN[0] * t, TA[1] + TU[1] * s + TN[1] * t];
-const VERDE = 0x3fada9, VERDEC = 0x66c6c0, VERDES = 0x4f9c9f, PANNA = 0xe9ebe6, SATIN = 0xb9d3d6, FUGA = 0xb5e2de;
-const FASCE = [14, 9, 4];   // sotto questi piani il telaio fa una fascia
+const VERDE = 0x3fada9, VERDEC = 0x66c6c0, VERDES = 0x6f9698, PANNA = 0xe9ebe6, SATIN = 0xa9c6cc, FUGA = 0xb5e2de;
+const FASCE = [4, 9, 14];   // sotto questi piani il telaio fa una fascia
 const quotaP = (k) => TP + TF * k;
 
 const TORRE = {
@@ -51,7 +51,7 @@ const TORRE = {
     ];
   },
   fai(b, S) {
-    const g = b.y0, c = cl, v = c(VERDE), vc = c(VERDEC), vs = c(VERDES), p = c(PANNA), sa = c(SATIN), fu = c(FUGA), tet = c(0xcfc6b8), mo = c(0xc9d6d6), y = (k) => g + quotaP(k);
+    const g = b.y0, c = cl, v = c(VERDE), vc = c(VERDEC), vs = c(VERDES), p = c(PANNA), sa = c(SATIN), fu = c(FUGA), tet = c(0xcfc6b8), mo = c(0x9db4b8), y = (k) => g + quotaP(k);
     const F = banco(S, TA, TU, TN);                                               // fronte sud
     const O = banco(S, tP(0, -TD), TN, [-TU[0], -TU[1]]);                        // fianco di ponente, da nord a sud
     const E = banco(S, tP(27.5, 0), [-TN[0], -TN[1]], TU);                       // fianco di levante, da sud a nord
@@ -191,7 +191,7 @@ CORTE_N.fai = (b, S) => { corteFai(b, S); piastra(S, b.y0); };
 // pergola in cima e l'ultimo piano arretrato; verso la strada muro di pietra chiara con le finestre. Pianta fissa: nei dati il
 // palazzo può essere diviso in più pezzi dai passaggi.
 const CR = [[-2154.8, 3431.8], [-2163.5, 3431.1], [-2167.7, 3431.1], [-2165.8, 3413.3], [-2148.7, 3414.7], [-2132.9, 3414], [-2122.6, 3413], [-2113.7, 3410.7], [-2106.5, 3408.7], [-2095.6, 3404.2], [-2089.7, 3400.5], [-2081.2, 3394.6], [-2074.7, 3389.5], [-2067.3, 3382.3], [-2061.1, 3376.3], [-2056.3, 3370], [-2049.6, 3361.3], [-2045.5, 3353.1], [-2026.1, 3361.4], [-2031.4, 3371.5], [-2041.5, 3385.4], [-2053.1, 3398.4], [-2071.7, 3412.4], [-2086.7, 3420.8], [-2106.3, 3427.6], [-2120.7, 3431], [-2137.6, 3432.4]];
-const OCRA = 0xcfae72, CG = 3, CP = 4.3, CI = 3.5, CONCAVI = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];   // terreno, piano terreno, interpiano
+const OCRA = 0xdabd84, CG = 3, CP = 4.3, CI = 3.5, CONCAVI = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];   // terreno, piano terreno, interpiano
 // linea concava spostata verso dentro di t metri, coi giunti a spigolo vivo
 const arco = (t) => { const C = CR.slice(3, 18), n = C.length, N = []; for (let i = 0; i + 1 < n; i++) { const { u } = lungo(C[i], C[i + 1]); N.push([-u[1], u[0]]); }
   return C.map((q, i) => { const a = N[Math.max(0, i - 1)], b = N[Math.min(n - 2, i)], k = 1 + a[0] * b[0] + a[1] * b[1]; return [q[0] + (a[0] + b[0]) * t / k, q[1] + (a[1] + b[1]) * t / k]; }); };
@@ -352,7 +352,7 @@ const TERMINAL2 = {
 
 // ---------------------------------------------------------------- fortezza del Priamar
 // Pietra dorata e mattoni slavati; palazzo a quattro file di finestre sul lato della città, tetti veri sopra i corpi alti, garitte.
-const PIETRA = 0xbfa277, PIETRAC = 0xcbb28a;
+const PIETRA = 0xb3a085, PIETRAC = 0xc4b59c;
 const rocca = (c = PIETRA) => ({ c, g: c, rc: 0xa89a7e });
 // colore della muraglia e delle merlature (muri di tipo 7 e 8 nei riquadri): pietra come i palazzi; 0 = non farla. I corpi alti
 // della fortezza hanno il coronamento liscio
@@ -437,7 +437,7 @@ function gru(S, x, z, y, a, h, L, col) {
   asta(apice, tip, 0.14, gr); asta(tip, [tip[0], y + h * 0.7, 0], 0.1, gr); B.box(tip[0] - 0.7, tip[0] + 0.7, -0.7, 0.7, y + h * 0.7 - 1.8, y + h * 0.7, gr, 'frseab');
 }
 export const OGGETTI = [   // { x, z, fai(S) }: disegnati nel riquadro in cui cade il punto
-  ...[[-1873, 2700], [-1883, 2710], [-1894, 2720], [-1905, 2730]].map(([x, z], i) => ({ x, z, fai: (S) => gru(S, x, z, Math.max(1.6, S.ground(x, z)), -2.38, 11, 15, i % 2 ? 0x8f8a7c : 0x9c8468) })),
+  ...[[-1873, 2700], [-1883, 2710], [-1894, 2720], [-1905, 2730]].map(([x, z], i) => ({ x, z, fai: (S) => gru(S, x, z, Math.max(1.6, S.ground(x, z)), -2.38, 11, 15, i % 2 ? 0xd9a03a : 0xcf9430) })),
   ...[[-1628, 2754], [-1429, 2620], [-1317, 2538], [-1233, 2482], [-1166, 2434], [-1077, 2372]].map(([x, z], i) => ({ x, z, fai: (S) => gru(S, x, z, Math.max(1.6, S.ground(x, z)), -2.52 + (i % 3) * 0.35, 15, 30, [0xc98a2f, 0x4d7ea6, 0xc98a2f][i % 3]) })),
 ];
 
@@ -464,6 +464,6 @@ export const PORTO = {
   '229062_13219': GRATTACIELO, '229062_13220': ALA, '229062_13221': ALA, '229062_13222': ALA, '229062_13223': ALA,
   '229062_13284': PALACROCIERE, osm368946124: TERMINAL2, ...ROCCA,
   '229062_13264': LUNGA, '229062_14259': LILLA, '229062_14259_k0': LILLA,
-  '229062_13293': tinta(0xecd9d2, 0xa9503a, { s: 0x3f4a48 }), '229062_13263': tinta(0xe9dfc9), '229062_14223': tinta(0xe8c597), '229062_14223_q0': tinta(0xe8c597), '229062_14223_k0': tinta(0xe8c597),
+  '229062_13293': tinta(0xf4f1ec, 0xb5523a, { s: 0x5b5f63 }), '229062_13270': tinta(0xecc873, 0xb98a62, { s: 0x3b6a50 }), '229062_13271': tinta(0xeba868, 0xb5523a, { s: 0x3b6a50 }), '229062_13263': tinta(0xe9dfc9), '229062_14223': tinta(0xe8c597), '229062_14223_q0': tinta(0xe8c597), '229062_14223_k0': tinta(0xe8c597),
   '229062_14160': tinta(0xd98f52), '229062_14220': tinta(0xd9925a), '229062_14222': tinta(0xc9a0b4), '229062_14159': tinta(0xe9c58e),
 };
