@@ -52,7 +52,6 @@ export class Strumenti {
       });
     }
   }
-  clear() { if (this.key !== '-') { this.key = '-'; this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.cv.width, this.cv.height); } }
 }
 
 // i valori da mostrare, dal veicolo (js/car.js); alt: quota dell'idrovolante. Turbo e NOS solo se il veicolo li ha montati
