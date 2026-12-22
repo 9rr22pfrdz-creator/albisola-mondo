@@ -521,7 +521,7 @@ export function dealerMenu(C, shop) {
   };
   return {
     title: shop.n,
-    tip: ['conc2', 'Scegli un veicolo: la camera te lo mostra. Con ←→ (o toccando i cerchi) cambi colore; comprato, ti aspetta sulla strada davanti alla porta, registrato a tuo nome.', 10],
+    tip: ['conc2', 'Scegli un veicolo: la camera te lo mostra. ' + (C.touch ? 'Toccando i cerchi' : 'Con ←→') + ' cambi colore; comprato, ti aspetta sulla strada davanti alla porta, registrato a tuo nome.', 10],
     caption: () => (page === 'list' ? (done || S.n + ' · in vendita') : page === 'veh' ? VEHICLES[S.list[cur].i].n + ' · ' + colorName(cols[col]) : page === 'sell' ? 'Vendi un veicolo' : 'Vuoi venderlo?'),
     hint: () => (page === 'veh' ? '←→ colore · Invio compra · Esc indietro' : page === 'list' ? '↑↓ scegli · Invio guarda · Esc esci' : '↑↓ scegli · Invio conferma · Esc indietro'),
     back() { if (page === 'list') return false; if (page === 'sell1') page = 'sell'; else toList(); return true; },
