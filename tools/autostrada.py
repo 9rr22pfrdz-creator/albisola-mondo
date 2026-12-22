@@ -64,10 +64,10 @@ def _strati(pts, strati, skip, quota, muri, sospeso=False, libero=None):
             h = h or ALT[l]
             pezzi = libero(ln) if libero else E.free_parts(LineString(ln), skip, 0.6)
             for pc in pezzi:
-                if pc.length < (1.0 if sospeso else 4.0): continue
+                if pc.length < (1.0 if sospeso else 1.8): continue
                 c3 = E.simp3([(x, z, quota(x, z)) for x, z in pc.coords], 0.05); c3 = [(x, z, y + su) for x, z, y in c3]
                 for ch in E.chunks(_fitti(c3)):
-                    if l in 'gn' and not sospeso: muri.append((9 if l == 'g' else 10, 0.75 if l == 'g' else 0.85, ch, 0.2, 1))
+                    if l == 'g' and not sospeso: muri.append((9, 0.75, ch, 0.2, 1))
                     else: muri.append((11, h, ch, 0.2, 1, STILI.index(l), (1 if l in FERMA and not i and not j else 0) | (2 if sospeso or su else 0)))
                 if not i and not j: E.linee.append(pc)
                 if not sospeso and not j: E.nuove.append(pc)
@@ -96,6 +96,9 @@ def bordo(r, pts, lato, regola, muri):
     """bordo destro (lato 1) o sinistro (-1) della via r; regola(pts) posa la barriera di sempre dove mancano gli indizi"""
     if len(pts) < 2: return 0
     if lato < 0: pts = pts[::-1]
+    else:   # fino all'ultimo metro della via: la prossima (un ponte, una galleria) comincia da lì
+        ln = r['line']; q = ln.interpolate(ln.length); tx, tz = E.tangent(ln, ln.length); o = E.hw2_at(r, ln.length) + 0.9
+        if math.hypot(q.x - tz * o - pts[-1][0], q.y + tx * o - pts[-1][1]) < 3: pts = pts + [(q.x - tz * o, q.y + tx * o)]
     n_ = 0; q_ = lambda x, z: E.y_at(r, r['line'].project(Point(x, z)))
     for tr, cod in _gruppi(pts, _codici(pts, I.DESTRA if lato > 0 else I.SINISTRA, lato)):
         if len(tr) < 2: continue
@@ -145,7 +148,8 @@ def viadotto(br, muri):
     return n_
 
 def mezzo_ponti(ponti, muri):
-    """spartitraffico fra due impalcati affiancati: lì i parapetti interni non ci sono, perché cadrebbero sull'altra carreggiata"""
+    """spartitraffico fra due impalcati affiancati, o fra due gallerie senza parete in mezzo: lì i parapetti interni non ci sono, perché
+    cadrebbero sull'altra carreggiata"""
     vie = [b for b in ponti if b['hw'] == 'motorway']; n_ = 0
     q3 = lambda b, x, z: _quota3(b['pts'], b['line'], x, z)
     for br in vie:
@@ -156,7 +160,7 @@ def mezzo_ponti(ponti, muri):
                 for o in vie:
                     if o is br or o['line'].distance(p) > 16: continue
                     w = o['line'].project(p); q = o['line'].interpolate(w); a, b = E.tangent(o['line'], w)
-                    if a * tx + b * tz < -0.7 and 0.5 < w < o['line'].length - 0.5 and p.distance(q) - (br['w'] + o['w']) / 2 < 1.7: ok = ((p.x + q.x) / 2, (p.y + q.y) / 2, po[1])
+                    if a * tx + b * tz < -0.7 and 0.5 < w < o['line'].length - 0.5 and p.distance(q) - (br['w'] + o['w']) / 2 < (4.0 if '0' in str(br.get('wr', '')) else 1.25): ok = ((p.x + q.x) / 2, (p.y + q.y) / 2, po[1])
             if ok: cur.append(ok)
             elif cur: cur = []; tratti.append(cur)
         for t in tratti:
@@ -226,9 +230,12 @@ def oggetti(vie, muri, lampione):
     return n_
 
 def imbocco(tu):
-    """stile dei portali di una galleria (0 = quello di sempre); tu può riunire più vie in fila"""
+    """stile dei portali di una galleria (0 = quello di sempre); tu può riunire più vie in fila. Una galleria con la soletta su
+    pilastri (coperture di tipo 2) perde la parete di destra: la disegna la copertura"""
     m = tu['line'].interpolate(0.5, normalized=True); a, b = tu['line'].interpolate(0.49, normalized=True), tu['line'].interpolate(0.51, normalized=True); l = a.distance(b) or 1
     p = posto(m.x, m.y, (b.x - a.x) / l, (b.y - a.y) / l)
+    for c, s0, s1, tipo, _ in I.COPERTURE if p else ():
+        if c == p[0] and tipo == 2 and s0 - 10 <= p[1] <= s1 + 10: tu['wl'] = '0' * len(tu['wl'])
     for c, s0, s1, st in I.IMBOCCHI if p else ():
         if c == p[0] and s0 - 10 <= p[1] <= s1 + 10: return st
     return 0

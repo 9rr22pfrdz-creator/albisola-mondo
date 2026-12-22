@@ -4,8 +4,8 @@
 // solo la forma. Tutto finisce nella geometria a colori dei muri del riquadro: nessuna draw call e nessun materiale in più.
 const STILI = 'gGnNpcsvtxkbwujramod';   // lo stesso ordine sta in tools/autostrada.py
 const ZINC = [0.50, 0.52, 0.54], ZINCt = [0.66, 0.68, 0.70], PALO = [0.34, 0.36, 0.38], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
-const VERDE = [0.045, 0.15, 0.085], VERDEc = [0.10, 0.25, 0.15], VERDEp = [0.03, 0.10, 0.06], SABBIA = [0.52, 0.47, 0.36], SABBIAc = [0.62, 0.57, 0.46], SABBIAp = [0.36, 0.33, 0.26], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
-const TUBO = [0.17, 0.12, 0.09], BRUNO = [0.22, 0.15, 0.10], VETRO = [0.42, 0.50, 0.49], VETROb = [0.20, 0.15, 0.11], PIETRA = [0.34, 0.31, 0.27], RETE = [0.10, 0.16, 0.13], FOGLIE = [0.055, 0.13, 0.04];
+const VERDE = [0.085, 0.19, 0.085], VERDEc = [0.125, 0.25, 0.12], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.52, 0.47, 0.36], SABBIAc = [0.62, 0.57, 0.46], SABBIAp = [0.36, 0.33, 0.26], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
+const TUBO = [0.17, 0.12, 0.09], BRUNO = [0.22, 0.15, 0.10], VETRO = [0.20, 0.29, 0.27], VETROb = [0.20, 0.15, 0.11], PIETRA = [0.34, 0.31, 0.27], RETE = [0.10, 0.16, 0.13], FOGLIE = [0.055, 0.13, 0.04];
 const tinta = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
 const caso = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
@@ -39,7 +39,7 @@ export function buildAutostrada(world, t, w, { quad, prism, post }) {
       trave(-0.02, 0.05, H - 0.16, H - 0.04, ZINC, ZINCt); pali(2, 0.065, H, PALO, 0.06);
       if (sospeso) trave(0.02, 0.3, -0.12, 0.14, CEM, CEMt);
     } else if (S === 'n' || S === 'N') {
-      const c = S === 'N' ? NJ : [0.74, 0.73, 0.70], ct = S === 'N' ? NJt : [0.82, 0.81, 0.78];
+      const c = NJ, ct = NJt;
       trave(0, 0.3, -0.3, 0.12, c, c, 0, L, true); trave(0, 0.22, 0.12, 0.3, c, c, 0, L, true); trave(0, 0.1, 0.3, 0.82, c, ct, 0, L, true);
       if (S === 'N') { trave(0, 0.075, H - 0.15, H, TUBO, tinta(TUBO, 1.5)); ogni(2, (s) => { const [x, z] = at(s); post(x, z, 0.05, y(s) + 0.8, y(s) + H - 0.1, TUBO); }); }
     } else if (S === 'p') {   // parapetto di viadotto: cemento alto e fascia scura arrugginita sopra
@@ -110,7 +110,7 @@ function copertura(world, t, w, { quad, prism, post }) {
         const n = Math.round((R + Lf) / 1.5); for (let i = 0; i < n; i++) barra(P(f, -Lf + (R + Lf) * i / n, i % 2 ? H + 0.08 : h1 - 0.1), P(f, -Lf + (R + Lf) * (i + 1) / n, i % 2 ? h1 - 0.1 : H + 0.08), 0.045, FE);
       }
       const q = P(f, R, 0), gd = Math.min(q[1], world.groundAt(q[0], q[2])) - 0.4; post(q[0], q[2], tipo === 2 ? 0.35 : 0.16, gd, q[1] + H + 0.1, tipo === 2 ? CEM : FE); t.coll.push({ c: [q[0], q[2], 0.4], y1: q[1] + H });
-      const m = P(f, -Lf, 0); if (tipo === 2 || Lf > 6.5) post(m[0], m[2], 0.18, m[1] - 0.3, m[1] + H + 0.1, FE);   // sostegno in mezzeria
+      const m = P(f, -Lf, 0); if (Lf > 6.5 && tipo !== 2) post(m[0], m[2], 0.18, m[1] - 0.3, m[1] + H + 0.1, FE);   // sostegno in mezzeria
     }
     if (tipo === 3) for (const [h, c] of [[1.2, SABBIA], [2.6, SABBIAc], [4.0, SABBIA]]) quad(P(0, R - 0.05, h), P(1, R - 0.05, h), P(1, R - 0.05, h + 1.3), P(0, R - 0.05, h + 1.3), c);
     acc += L;
@@ -135,29 +135,33 @@ function oggetto(world, t, w, { quad, prism, post }) {
   }
 }
 
-// faccia dell'imbocco di una galleria. F(o, h) = punto del piano del portale (o lungo la larghezza, h sopra la strada), Fa(o, h, f) lo stesso f metri più fuori.
+// faccia dell'imbocco di una galleria: apertura ad arco (sta tutta dentro la sagoma del tubo) con l'anello in rilievo.
+// Fa(o, h, f) = punto del portale: o lungo la larghezza, h sopra la strada, f metri più fuori della bocca del tubo.
 // stile 1 pietra scura con l'anello chiaro, 2 cemento chiaro, 3 cemento con l'anello bianco
-export function imbocco(stile, push, Fa, { hw, HW, HR, ch, W2, TOP, wL, wR }) {
-  const pietra = stile === 1, base = pietra ? [0.40, 0.36, 0.30] : [0.66, 0.65, 0.61], anello = pietra ? [0.70, 0.68, 0.62] : stile === 3 ? [0.90, 0.90, 0.88] : [0.74, 0.73, 0.69];
-  const X = W2 + 1.6, Y = TOP + 0.5, f = 0.12;
-  const dentro = (o, h) => h < HR && Math.abs(o) < hw && (h < HW || Math.abs(o) < hw - ch * (h - HW) / (HR - HW));
-  // rivestimento a conci (pietra) o a pannelli (cemento), solo fuori dall'apertura e dalla parte dove il muro esiste
-  const dh = pietra ? 0.55 : 1.6, dl = pietra ? 1.1 : 3.2, nr = Math.ceil((Y + 0.6) / dh);
+export function imbocco(stile, push, Fa, { hw, HR, W2, TOP, wL, wR }) {
+  const pietra = stile === 1, base = pietra ? [0.36, 0.32, 0.26] : [0.52, 0.48, 0.40], anello = pietra ? [0.62, 0.60, 0.54] : stile === 3 ? [0.86, 0.86, 0.84] : [0.66, 0.62, 0.54];
+  const X = W2 + 1.6, Y = TOP + 0.5, f = 0.12, SPR = 2.4, R = HR - SPR, rnd = Math.abs(Math.round(Fa(0, 0, 0)[0])) % 97;
+  const mezza = (h) => h <= SPR ? hw : h >= HR ? 0 : hw * Math.sqrt(1 - ((h - SPR) / R) ** 2);   // mezza apertura all'altezza h
+  // rivestimento a conci (pietra) o a pannelli (cemento), solo fuori dall'arco e dalla parte dove il muro esiste
+  const dh = pietra ? 0.55 : 0.8, dl = pietra ? 1.1 : 3.2, nr = Math.ceil((Y + 0.6) / dh), fuga = pietra ? 0.03 : 0;
   for (let r = 0; r < nr; r++) {
-    const h0 = -0.6 + r * dh, h1 = Math.min(Y, h0 + dh - (pietra ? 0.03 : 0.02)), hm = (h0 + h1) / 2, lim = h1 <= HW ? hw : h0 >= HR ? 0 : hw - ch * Math.max(0, h0 - HW) / (HR - HW);   // mezza apertura a questa altezza
+    const h0 = -0.6 + r * dh, h1 = Math.min(Y, h0 + dh - fuga), m0 = mezza(h0), m1 = mezza(h1);
+    const X1 = X - (pietra ? Math.floor(Math.max(0, h0 - 4.6) / 1.1) * 0.35 : 0);
     for (let sg = -1; sg <= 1; sg += 2) {
-      if (sg > 0 ? !wL : !wR) if (h0 < HR) continue;
-      const X1 = X - (pietra ? Math.floor(Math.max(0, h0 - HW) / 1.1) * 0.35 : 0);
-      for (let a = lim - (r % 2) * dl / 2; a < X1; a += dl) {
-        const o0 = Math.max(lim, a), o1 = Math.min(X1, a + dl - (pietra ? 0.03 : 0.02)); if (o1 - o0 < 0.04 || dentro((o0 + o1) / 2, hm)) continue;
-        push(Fa(sg * o0, h0, f), Fa(sg * o1, h0, f), Fa(sg * o1, h1, f), Fa(sg * o0, h1, f), tinta(base, pietra ? 0.72 + 0.5 * caso(r * 17 + sg, Math.round(a / dl * 2) + (Fa(0, 0, 0)[0] | 0) % 97) : 0.92 + 0.12 * caso(r + sg * 3, a | 0)));
+      if (!(sg > 0 ? wL : wR) && h0 < HR) continue;
+      for (let a = -(r % 2) * dl / 2; a < X1; a += dl) {
+        const o1 = Math.min(X1, a + dl - fuga); if (o1 <= Math.min(m0, m1) + 0.02) continue;
+        const a0 = Math.min(o1, Math.max(0, a, m0)), a1 = Math.min(o1, Math.max(0, a, m1)), k = Math.round(a / dl * 2);
+        push(Fa(sg * a0, h0, f), Fa(sg * o1, h0, f), Fa(sg * o1, h1, f), Fa(sg * a1, h1, f), tinta(base, pietra ? 0.72 + 0.5 * caso(r * 17 + sg, k + rnd) : 0.9 + 0.14 * caso((r >> 1) + sg * 3, k)));
       }
     }
   }
-  // anello attorno all'apertura, in rilievo
-  const e = 0.55, IN = [[-hw, -0.4], [-hw, HW], [-hw + ch, HR], [hw - ch, HR], [hw, HW], [hw, -0.4]], OUT = [[-hw - e, -0.4], [-hw - e, HW + e * 0.4], [-hw + ch - e * 0.4, HR + e], [hw - ch + e * 0.4, HR + e], [hw + e, HW + e * 0.4], [hw + e, -0.4]];
-  for (let k = 0; k < 5; k++) {
-    if ((k < 1 && !wR) || (k > 3 && !wL)) continue; const [a, b, c, d] = [IN[k], IN[k + 1], OUT[k + 1], OUT[k]];
+  // anello: ritti e arco a 14 spicchi
+  const e = 0.5, L = [];
+  if (wR) L.push([-hw, -0.4]); const n = 14; for (let k = 0; k <= n; k++) { const t = Math.PI * (1 - k / n); L.push([hw * Math.cos(t), SPR + R * Math.sin(t)]); } if (wL) L.push([hw, -0.4]);
+  const fuori = ([o, h]) => h <= SPR ? [o + Math.sign(o) * e, h] : (() => { const c = o / hw, s = (h - SPR) / R; return [o + c * e, h + s * e]; })();
+  for (let k = 0; k + 1 < L.length; k++) {
+    const a = L[k], b = L[k + 1], c = fuori(b), d = fuori(a); if ((!wR && a[0] < 0 && a[1] < HR - 0.8) || (!wL && b[0] > 0 && b[1] < HR - 0.8)) continue;
     push(Fa(a[0], a[1], f + 0.16), Fa(b[0], b[1], f + 0.16), Fa(c[0], c[1], f + 0.16), Fa(d[0], d[1], f + 0.16), anello);
     push(Fa(d[0], d[1], f), Fa(c[0], c[1], f), Fa(c[0], c[1], f + 0.16), Fa(d[0], d[1], f + 0.16), tinta(anello, 0.8)); push(Fa(a[0], a[1], -0.3), Fa(b[0], b[1], -0.3), Fa(b[0], b[1], f + 0.16), Fa(a[0], a[1], f + 0.16), tinta(anello, 0.7));
   }

@@ -1218,7 +1218,7 @@ export class World {
           // sporgono un poco oltre il portale: prima lì si vedeva il cielo attraverso il "pavimento"
           const G = (o, f) => { const x = ex + nx * o + dx / L * sg * f, z = ez + nz * o + dz / L * sg * f; return [x, Math.min(ey, this.groundAtOr(x, z, ey)) - 0.12, z]; };
           asph(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6));
-          if (tu.st) { imbocco(tu.st, push, (o, h, f) => [ex + nx * o + dx / L * sg * (0.3 + f), ey + h, ez + nz * o + dz / L * sg * (0.3 + f)], { hw, HW, HR, ch, W2, TOP, wL, wR }); continue; }   // portale in pietra o in cemento (js/autostrada.js)
+          if (tu.st) { imbocco(tu.st, push, (o, h, f) => [ex + nx * o + dx / L * sg * (0.3 + f), ey + h, ez + nz * o + dz / L * sg * (0.3 + f)], { hw, HR, W2, TOP, wL, wR }); continue; }   // portale in pietra o in cemento (js/autostrada.js)
           if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
           if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
           push(F(-hw, HR), F(hw, HR), F(hw, TOP), F(-hw, TOP), PORT);
