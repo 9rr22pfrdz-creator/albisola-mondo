@@ -1183,7 +1183,7 @@ const inp = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0, analog: false };
 const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0, slideY: 0, yawL: 0, yawR: 0 };   // slideY, yawL, yawR: volo (gt59)
 // (gt59 velivoli) aerei ed elicotteri: tutto in js/velivoli.js, qui solo quello che gli serve del gioco
 const VOL = new Velivoli({ scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help: { tip: (...a) => help.tip(...a) }, flash, audio, piste: VPISTE, camBlocked, now: () => NOW, vehModel, parkAt, dropLeft, placeLeft: (o) => placeLeft(o), dmgOf, hurtHero, explode: explodeVehicle,
-  tilt: () => OPT.steer === 'tilt' && tiltOK && isTouch ? touch.tilt : null, fuori: () => { const e = seaExit(); footNow(e[0], e[1], e[2]); hero.stun = 0.2; } });
+  tilt: (vola) => { if (isTouch && tiltOK) document.body.classList.toggle('tilt', OPT.steer === 'tilt' && !vola); }, fuori: () => { const e = seaExit(); footNow(e[0], e[1], e[2]); hero.stun = 0.2; } });
 let jumpQ = false;
 addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) { if (e.code === 'Escape' && repAperta()) repClose(); return; }
@@ -1307,7 +1307,7 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 {
   const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0;   // y0, slideY: in volo la levetta ha due assi (gt59)
   const half = () => Math.max(60, track.clientWidth / 2 - 24);
-  const set = (x, y) => { const d = clamp((x - x0) / half(), -1, 1); touch.slide = d; const v = car.S.volo ? clamp((y - y0) / 62, -1, 1) : 0; touch.slideY = v; kn.style.transform = `translate(${d * half()}px,${v * 62}px)`; };
+  const set = (x, y) => { const d = clamp((x - x0) / half(), -1, 1); touch.slide = d; const v = car.S.volo ? clamp((y - y0) / 60, -1, 1) : 0; touch.slideY = v; kn.style.transform = `translate(${d * half()}px,${v * 60}px)`; };
   const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
     track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
     const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
@@ -1320,6 +1320,10 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 const tapBtn = (id, fn) => { const el = $(id), su = () => el.classList.remove('on');
   el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); setTimeout(su, 160); colpetto(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
 tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1));
+for (const [id, k] of [['#bYawL', 'yawL'], ['#bYawR', 'yawR']]) {   // timone, tenuto premuto (gt59)
+  const b = $(id), su = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); colpetto(); touch[k] = 1; }, giu = (e) => { if (e) e.preventDefault(); b.classList.remove('on'); touch[k] = 0; };
+  b.addEventListener('touchstart', su, { passive: false }); b.addEventListener('touchend', giu); b.addEventListener('touchcancel', giu); b.addEventListener('mousedown', su); b.addEventListener('mouseup', giu); b.addEventListener('mouseleave', giu); LASCIA.push(() => giu());
+}
 tapBtn('#gUp', () => car.shift(1)); tapBtn('#gDn', () => car.shift(-1));
 // con un altro dito già appoggiato (pedale, sterzo, levetta) il telefono non manda il «click»: «Partecipa», «Riprendi», le stazioni
 // della radio e tutto quello che ascolta il click sembravano morti finché non si alzava anche l'altro. Qui lo si dà al posto suo (gt58)
@@ -1436,7 +1440,7 @@ function padTick(dt) {
   if (hit('y')) toggleFoot(); if (hit('vista')) cycleCam();
   if (hit('su') && !ACT.key() && !LIFE.dead && !INT.st) { mapOpen(); return; }
   if (hit('giu')) resetCar();
-  if (ST.mode === 'car') { if (p.l3 !== q.l3) hornSet(p.l3); if (RADIO.air) { if (hit('dx')) $('#rNext').click(); if (hit('sx')) $('#rPrev').click(); } }
+  if (ST.mode === 'car') { if (p.l3 !== q.l3 && !car.S.volo) hornSet(p.l3); if (RADIO.air) { if (hit('dx')) $('#rNext').click(); if (hit('sx')) $('#rPrev').click(); } }
 }
 let padPrev = {};
 function readInput(dt) {
@@ -1552,7 +1556,7 @@ function toggleFoot() {
 }
 function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel punto dato
   sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false);
-  HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0; $('#bFoot').textContent = '🚗'; $('#bFoot').title = 'Sali sul veicolo vicino';
+  HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0;
 }
 function carNow(t) {
   boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
@@ -1576,7 +1580,7 @@ function trafficoVia() { traffic.clear(); for (const p of [...CABS.set.values(),
 const OPTF = {
   time: () => {}, traffic: (v) => { if (v === 'off') trafficoVia(); }, steer: (v) => { if (v === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); },
   gear: (v) => { car.auto = v === 'auto'; $('#gears').classList.toggle('hide', car.auto); }, assist: (v) => { car.assist = v === 'on'; }, hero: () => heroBody(),
-  drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt51; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
+  volo: () => {}, volY: () => {}, drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt51; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
   q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
 };
 const optGet = (k, d) => () => OPT[k] ?? d, optSet = (k) => (v) => { OPT[k] = v; saveOpt(); OPTF[k](v); };
@@ -1585,10 +1589,12 @@ const opzioni = () => [
   { g: 'Gioco', t: 'Traffico', opt: { l: [['on', 'Sì'], ['off', 'No']], get: () => (OPT.traffic === 'off' ? 'off' : 'on'), set: optSet('traffic') }, d: 'Auto, moto e autobus nelle strade.' },
   { g: 'Gioco', t: 'Minimappa', opt: { l: [[true, 'Sì'], [false, 'No']], get: () => !!OPT.mini, set: optSet('mini') } },
   { g: 'Gioco', t: 'Personaggio', opt: { l: [['new', 'Nuovo'], ['old', 'Classico']], get: () => (OPT.hero === 'old' ? 'old' : 'new'), set: optSet('hero') }, d: 'Classico è quello di prima, a blocchi.' },
-  isTouch && { g: 'Guida', t: 'Sterzo', opt: { l: [['slider', 'Col pollice'], ['tilt', 'Inclinando']], get: optGet('steer'), set: optSet('steer') }, d: 'Col pollice: appoggi il dito a sinistra e scorri. Inclinando: giri il telefono come un volante.' },
+  isTouch && { g: 'Guida', t: 'Sterzo', opt: { l: [['slider', 'Col pollice'], ['tilt', 'Inclinando']], get: optGet('steer'), set: optSet('steer') }, d: 'Col pollice: appoggi il dito a sinistra e scorri. Inclinando: giri il telefono come un volante. In volo c\'è sempre la levetta.' },
   { g: 'Guida', t: 'Cambio', opt: { l: [['auto', 'Automatico'], ['manual', 'Manuale']], get: optGet('gear'), set: optSet('gear') }, d: 'Col cambio manuale le marce le metti tu.' },
   { g: 'Guida', t: 'Aiuti', opt: { l: [['on', 'Attivi'], ['off', 'Spenti']], get: optGet('assist'), set: optSet('assist') }, d: 'Tengono l\'auto in strada quando perde aderenza.' },
   { g: 'Guida', t: 'Risposta', opt: { l: [['gt51', 'Nuova'], ['gt50', 'Classica']], get: () => (DRIVE[OPT.drive] ? OPT.drive : 'gt51'), set: optSet('drive') }, d: 'Nuova: più spinta ai bassi giri. Classica: com\'era prima.' },
+  { g: 'Volo', t: 'Modo', opt: { l: [['facile', 'Facile'], ['libero', 'Libero']], get: () => (OPT.volo === 'libero' ? 'libero' : 'facile'), set: optSet('volo') }, d: 'Facile: l\'aereo si tiene dritto da sé e non si ribalta. Libero: giri, tonneau e stalli, tutto in mano a te.' },
+  { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei: tirando la levetta verso di te, come sugli aerei veri, o spingendola in su. Vale anche per W e S.' },
   { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa va più liscia sui telefoni vecchi, Alta ha ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
   { g: 'Audio', t: 'Volume', bar: { a: 0, b: 1, p: 0.05, get: () => +OPT.vol, set: optSet('vol'), f: (v) => Math.round(v * 100) + '%' }, d: 'Motori, colpi, città.' },
   { g: 'Audio', t: 'Radio', bar: { a: 0, b: 1, p: 0.05, get: () => OPT.radioV ?? 0.7, set: (v) => { radioVol(v); $('#rVol').value = v; }, f: (v) => Math.round(v * 100) + '%' }, d: 'Il volume della radio in auto.' },
@@ -1783,7 +1789,7 @@ function poiInfo(q) {
   else if (q.k === 'auto') { ty = q.call ? 'Dal tuo garage' : 'Il tuo veicolo'; L = [isTouch ? 'Avvicinati e tocca SALI.' : 'Avvicinati e premi F per salire.']; }
   else if (q.k === 'gara' || q.k === 'ricettatore') L = ACT.info(q);
   else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua.', 'Vai sul molo, accanto a una barca, e ' + (isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
-  else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Dai gas a fondo in un tratto di mare libero: oltre i 100 km/h si alza. In volo il gas sale, il freno scende, lo sterzo inclina e fa virare.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
+  else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Tutta manetta in un tratto di mare libero: oltre i 100 km/h si stacca. In volo si guida come gli aerei del campo di Luceto: la levetta inclina e alza il muso.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
   else if (q.k === 'pista' || q.k === 'eliporto') L = CAMPI.scheda(q);   // (gt59 campo)
   else if (q.k === 'casa' || q.k === 'vendesi') { ty = SIZEN[q.d.sz] + ' · ' + q.d.fo + ' piano'; L = homeLines(q.d, q.d.own); }
   else if (q.k === 'dest') { ty = 'Destinazione del navigatore'; L = ['Segui la striscia blu sulla strada e le frecce sopra le svolte.', '«Togli percorso» la cancella.']; }
@@ -2184,7 +2190,7 @@ const MINI = { span: 420 };
 function drawMini(x, z, a) {
   const c = mini, W = MINIC.W, R = W / 2; c.setTransform(MINIC.k, 0, 0, MINIC.k, 0, 0); c.save(); c.clearRect(0, 0, W, W);
   c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, W);
-  const want = ST.mode === 'car' ? 400 + clamp(Math.abs(car.speed) * 10, 0, 450) : 300; MINI.span += (want - MINI.span) * 0.06;
+  const want = ST.mode === 'car' ? 400 + clamp(Math.abs(car.speed) * 10, 0, 450) + (car.fly && car.S.volo ? clamp(car.speed * 9 + car.y * 1.5, 0, 2200) : 0) : 300; MINI.span += (want - MINI.span) * 0.06;
   const span = MINI.span * (W + 60) / 360, sc = W / span;
   MAPV.draw(c, { cx: x, cz: z, s: sc, rot: a + Math.PI, w: W, h: W, route: NAV.R, from: NAV.pos, me: [x, z] });
   c.restore();
@@ -2813,7 +2819,7 @@ function devAmbulanza() {
 }
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
-const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ora: () => dnClock(),
+const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, PISTE, ora: () => dnClock(),
   zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
@@ -2829,7 +2835,7 @@ function garageVoci() {
   return [una('mae', VEHICLES[VEH.maestrale], G.heroC, null, G.heroT, (M) => VEHICLES[M.veh].hero), ...G.garage.filter((e) => VEHICLES[VEH[e.k]]).map((e) => una(e.id, VEHICLES[VEH[e.k]], e.c, e.vd, e.t, (M) => M.reg === e.id))];
 }
 const actStat = () => ({ races: (ACTD && ACTD.races) || [], jumps: STUNT.R.length, cer: CER.total });
-const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k]); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
+const PAUSA = new Pausa({ isTouch, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k]); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.heli ? 5 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
  
   stato: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z), r = world.nearestRoad(x, z, 40, true), v = VEHICLES[NOW.veh], foot = ST.mode === 'foot', mio = foot ? (NOW.gone || NOW.dead ? '' : v.n) : v.n; return { zona: q ? q.name + (q.town ? ', ' + q.town : '') : '', via: r ? r.name : '', ora: dnClock(), soldi: fmtMoney(G.money), piedi: foot, auto: mio, autoD: !mio ? '' : foot ? fmtDist(Math.hypot(car.x - x, car.z - z)) + ' da te' : v.d, tempo: fmtTime(G.t) }; },
   raccolte: () => [{ t: 'Gare vinte', n: Object.keys(G.act.wins || {}).length, tot: actStat().races.length }, { t: 'Salti unici', n: (G.act.jumps || []).length, tot: STUNT.R.length }, { t: 'Ceramiche nascoste', n: CER.n, tot: CER.total }, { t: 'Zone visitate', n: G.zones.length, tot: ZONES.length }, { t: 'Case tue', n: HOMES.filter((d) => d.own).length, tot: HOMES.length }].filter((r) => r.tot),

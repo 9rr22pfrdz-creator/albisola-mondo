@@ -2,7 +2,7 @@
 // Una lastra sola disegnata su un canvas alla misura vera dello schermo (nitida anche sui telefoni densi) e solo quando qualcosa
 // cambia: i valori si arrotondano a quello che si vede, e se il disegno sarebbe uguale non si rifà.
 // Varianti: bici (barra della velocità, niente giri né marcia), scooter col variatore (niente marcia), barca (nodi, avanti o indietro),
-// idrovolante (quota al posto della marcia).
+// velivoli (gt59: la barra è la manetta o i giri del rotore, la quota sta al posto della marcia, lo stallo in rosso).
 const SM = '#f3f1ea', SP = 'rgba(243,241,234,.7)', OFF = 'rgba(243,241,234,.2)', RED = '#ff5038', CIELO = '#8fb9ff', BLU = '#2d63d6', LAS = 'rgba(8,18,38,.66)';
 const F = "'GT Cifre','Arial Narrow',system-ui,sans-serif", N = 26;   // tacche della barra dei giri
 
@@ -20,7 +20,7 @@ export class Strumenti {
   draw(s) {
     if (!this.w) return;
     const n = Math.round(s.giri * N), tb = s.turbo == null ? -1 : Math.round(s.turbo * 24), nb = s.nos == null ? -1 : Math.round(s.nos * 40);
-    const key = [s.vel, s.uni, n, Math.round(s.rosso * N), s.marcia, s.sotto, s.cambia ? 1 : 0, tb, nb, s.spinge ? 1 : 0].join();
+    const key = [s.vel, s.uni, n, Math.round(s.rosso * N), s.marcia, s.sotto, s.cambia ? 1 : 0, tb, nb, s.spinge ? 1 : 0, s.male ? 1 : 0].join();
     if (key === this.key) return; this.key = key;
     const c = this.c, W = this.w, H = this.h, u = H / 84, big = u > 1.3; c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, W, H);
     const px = (v, min = 11) => Math.max(min, v * u), extra = tb >= 0 || nb >= 0, y0 = extra ? 0 : 12 * u;
@@ -39,7 +39,7 @@ export class Strumenti {
     if (s.marcia !== '') {
       c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length + (s.alta ? 2 : 0);
       c.font = `700 ${(len > 3 ? 21 : 31) * u}px ${F}`; c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
-      if (s.sotto) { c.font = `600 ${px(10)}px ${F}`; c.fillStyle = SP; c.fillText(s.sotto, xr, y1 + (big ? 5 : 6) * u); }
+      if (s.sotto) { c.font = `600 ${px(10)}px ${F}`; c.fillStyle = s.male ? RED : SP; c.fillText(s.sotto, xr, y1 + (big ? 5 : 6) * u); }
     }
     // turbo e NOS, se montati: due barre sotto, ciascuna metà della larghezza (o tutta, se c'è solo una)
     if (extra) {
@@ -61,7 +61,10 @@ export function letture(car, alt) {
   R.bici = !!S.pedal; R.uni = sea ? 'nodi' : 'km/h'; R.vel = Math.round(sea ? Math.abs(car.u) * 1.944 : car.kmh);
   R.giri = S.pedal ? cl(car.kmh / 50) : cl(car.rpm / lim); R.rosso = S.pedal ? 1 : S.redline / lim;
   R.cambia = car.shiftT > 0; R.sotto = ''; R.marcia = '';
-  if (S.plane) { R.alta = true; R.marcia = alt() + ' m'; R.sotto = car.fly ? 'quota' : 'acqua'; }
+  if (S.volo) {   // velivoli: manetta (o giri del rotore), quota; la zona rossa è il postbruciatore del caccia
+    const A = car.A, h = S.volo.heli; R.giri = A ? cl(h ? A.spool * (0.7 + 0.3 * A.lev) : A.lev) : 0; R.rosso = S.volo.jet ? 0.93 : 1; R.cambia = false; R.alta = true; R.marcia = alt() + ' m';
+    R.male = !!A && car.fly && !h && A.stall > 0.5; R.sotto = R.male ? 'stallo' : car.fly ? 'quota' : A && A.wet ? 'acqua' : 'a terra';
+  }
   else if (sea) { R.marcia = car.gear === -1 ? 'R' : 'A'; R.sotto = car.gear === -1 ? 'retro' : 'avanti'; }
   else if (!S.pedal && !S.cvt) { R.marcia = car.gear === -1 ? 'R' : car.gear === 0 ? 'N' : String(car.gear); R.sotto = car.auto ? 'auto' : 'man.'; }
   R.turbo = S.turbo ? cl(car.boost) : null; R.nos = S.nos ? cl(car.nosK ?? 1) : null; R.spinge = !!car.nosOn;

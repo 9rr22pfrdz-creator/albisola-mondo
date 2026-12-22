@@ -116,9 +116,9 @@ export const VEHICLES = [
   // (salita, HUD, camera, suoni), air: sta a terra sulle ruote o sui pattini. Saetta, Gabbiano e Falco hanno la chiave con _a perché
   // quelle senza sono già di una moto e di due scooter, e i salvataggi le usano (AIR_VEH traduce)
   { k: 'rondine', n: 'Rondine', d: 'aereo da turismo', s: 'a_rondine', w: 0, tw: 0, m: 1050, val: 145000, cyl: 4, rpm: 2700, plane: true, air: true, volo: 'rondine', col0: 0x1f5fa8 },
-  { k: 'saetta_a', n: 'Saetta', d: 'aereo acrobatico', s: 'a_saetta', w: 0, tw: 0, m: 820, val: 310000, cyl: 6, rpm: 2900, plane: true, air: true, volo: 'saetta', col0: 0xc4281e },
-  { k: 'gabbiano_a', n: 'Gabbiano', d: 'bimotore da trasporto', s: 'a_gabbiano', w: 0, tw: 0, m: 5400, val: 1250000, cyl: 0, rpm: 2200, plane: true, air: true, volo: 'gabbiano', col0: 0x1e6f5c, big: true },
-  { k: 'falco_a', n: 'Falco', d: 'caccia a reazione', s: 'a_falco', w: 0, tw: 0, m: 9200, val: 9800000, cyl: 0, rpm: 12000, plane: true, air: true, volo: 'falco', col0: 0x8d9aa5, big: true },
+  { k: 'saetta_a', n: 'Piroetta', d: 'aereo acrobatico', s: 'a_saetta', w: 0, tw: 0, m: 820, val: 310000, cyl: 6, rpm: 2900, plane: true, air: true, volo: 'saetta', col0: 0xc4281e },
+  { k: 'gabbiano_a', n: 'Cormorano', d: 'bimotore da trasporto', s: 'a_gabbiano', w: 0, tw: 0, m: 5400, val: 1250000, cyl: 0, rpm: 2200, plane: true, air: true, volo: 'gabbiano', col0: 0x1e6f5c, big: true },
+  { k: 'falco_a', n: 'Fionda', d: 'caccia a reazione', s: 'a_falco', w: 0, tw: 0, m: 9200, val: 9800000, cyl: 0, rpm: 12000, plane: true, air: true, volo: 'falco', col0: 0x8d9aa5, big: true },
   { k: 'libellula', n: 'Libellula', d: 'elicottero leggero', s: 'a_libellula', w: 0, tw: 0, m: 980, val: 420000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'libellula', col0: 0xb52f25 },
   { k: 'calabrone', n: 'Calabrone', d: 'elicottero da soccorso', s: 'a_calabrone', w: 0, tw: 0, m: 6200, val: 5600000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'calabrone', col0: 0xe0a51c, big: true },
 ];

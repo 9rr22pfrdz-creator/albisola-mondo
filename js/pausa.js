@@ -65,13 +65,29 @@ const COM = [
     ['Cambia camera', 'C', 'Vista', '@camera'],
     ['Torna al largo, se incagliato', 'R', '↓', '@raddrizza'],
   ]],
-  ['In idrovolante', 'vola', [
-    ['Decolla: gas a fondo in mare aperto', 'W|↑', 'RT', 'AVANTI'],
-    ['Sali in quota', 'W|↑', 'RT', 'SU'],
-    ['Scendi di quota', 'S|↓', 'LT', 'GIÙ'],
-    ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Posati: piano, con le ali in piano', 'S|↓', 'LT', 'GIÙ'],
-    ['Scendi, da fermo sull\'acqua', 'F|Invio', 'Y', '@scendi'],
+  ['In aereo', 'aereo', [
+    ['Più manetta: si decolla a tutta, si sale', 'Maiusc', 'RT', 'GAS: resta dov\'è quando lo lasci'],
+    ['Meno manetta, e freno a terra', 'Spazio', 'LT', 'FRENO'],
+    ['Alza il muso', 'S|↓', 'Levetta sinistra giù', 'Levetta a sinistra, tirata giù'],
+    ['Abbassa il muso', 'W|↑', 'Levetta sinistra su', 'Levetta spinta in su'],
+    ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
+    ['Timone', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
+    ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Scendi, da fermo', 'F|Invio', 'Y', '@scendi'],
+    ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
+    ['Cambia camera', 'C', 'Vista', '@camera'],
+    ['Riporta al campo di volo', 'R', '↓', '@raddrizza quando compare'],
+  ]],
+  ['In elicottero', 'elicottero', [
+    ['Sali', 'Maiusc', 'RT', 'SU'],
+    ['Scendi di quota', 'Spazio', 'LT', 'GIÙ'],
+    ['Resta alla tua quota', 'Lascia i due tasti', 'Lascia i grilletti', 'Lascia SU e GIÙ'],
+    ['Avanti e indietro', 'W S|↑ ↓', 'Levetta sinistra', 'Levetta a sinistra'],
+    ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
+    ['Gira su te stesso', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
+    ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Scendi, una volta posato', 'F|Invio', 'Y', '@scendi'],
+    ['Cambia camera', 'C', 'Vista', '@camera'],
   ]],
   ['Mappa e menu', 'mappa', [
     ['Menu di pausa', 'Esc', 'Start', '@menu'],
@@ -86,7 +102,7 @@ const COM = [
 
 // voci di statRows (js/hud.js) divise per argomento; quelle che non sono qui finiscono in «Altro», così non se ne perde nessuna
 const GRUPPI = {
-  guida: ['Strada in auto', 'In barca', 'In idrovolante', 'Velocità massima', 'Volo più lungo in auto', 'Salto più lungo', 'Salto più alto', 'Impennata più lunga', 'Derapata più lunga', 'Acrobazie pagate', 'Giri in volo', 'Oggetti abbattuti', 'Auto finite in mare', 'Pedoni investiti', 'Volte sceso dall\'auto', 'Veicoli presi'],
+  guida: ['Strada in auto', 'In barca', 'In volo', 'Quota più alta', 'Velocità in volo', 'Lanci col paracadute', 'Velocità massima', 'Volo più lungo in auto', 'Salto più lungo', 'Salto più alto', 'Impennata più lunga', 'Derapata più lunga', 'Acrobazie pagate', 'Giri in volo', 'Oggetti abbattuti', 'Auto finite in mare', 'Pedoni investiti', 'Volte sceso dall\'auto', 'Veicoli presi'],
   piedi: ['Strada a piedi', 'A nuoto', 'Salti a piedi', 'Pasti e consumazioni', 'Capi di vestiario comprati', 'Notti dormite', 'Pedoni stesi a pugni', 'Colpi sparati', 'Esplosivi lanciati', 'Pedoni abbattuti con le armi', 'Pedoni uccisi', 'Interventi dell\'ambulanza', 'Passanti rapinati', 'Negozi rapinati', 'Ricoveri al pronto soccorso'],
   soldi: ['Soldi', 'Guadagni dalle gare', 'Guadagni da acrobazie', 'Veicoli consegnati al Ricettatore', 'Veicoli comprati dai concessionari', 'Veicoli venduti ai concessionari', 'Case comprate'],
 };
@@ -323,7 +339,7 @@ export class Pausa {
   comandi() {
     const q = () => this.vediCom ?? this.mezzo;
     return { t: 'Comandi', voci: () => [
-      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, COM[this.X.modo()][2].slice(0, 6).concat(COM[5][2].slice(0, 2)), q()); } },
+      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, COM[this.X.modo()][2].slice(0, 6).concat(COM[COM.length - 1][2].slice(0, 2)), q()); } },
       ...COM.map(([t, ico, R]) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, R, q()); } })),
     ] };
   }
@@ -331,7 +347,7 @@ export class Pausa {
     const T = el('div', 'pzK');
     for (const r of R) {
       const v = r[1 + k]; if (!v) continue; const w = el('div'), c = el('span', 'k'); w.append(el('span', 'a', r[0]), c);
-      if (k === 2 || v.length > 24 || /^(Cammina|Dal menu)/.test(v)) { const m = /^@(\S+) ?(.*)$/.exec(v); if (m) { const i = el('i', 'tasto t'); i.innerHTML = icona(m[1]); c.append(i); if (m[2]) c.append(el('em', '', m[2])); } else c.append(el('em', '', v)); }
+      if (k === 2 || v.length > 24 || /^(Cammina|Dal menu|Lascia)/.test(v)) { const m = /^@(\S+) ?(.*)$/.exec(v); if (m) { const i = el('i', 'tasto t'); i.innerHTML = icona(m[1]); c.append(i); if (m[2]) c.append(el('em', '', m[2])); } else c.append(el('em', '', v)); }
       else v.split('|').forEach((g, i) => { if (i) c.append(el('em', '', 'o')); g.split(/\+(?=.)/).forEach((x, j) => { if (j) c.append(el('em', '', '+')); const P = /^(Trascina|Tasto|Levetta|Clic|Rotella)/.test(x) ? [x] : x === '1 … 8' ? ['1-8'] : x.split(' '); for (const y of P) c.append(el('i', 'tasto', y)); }); });
       T.append(w);
     }

@@ -78,6 +78,7 @@ export class Car {
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
+    if (this.S.volo) return;
     if (this.shiftT > 0) return;
     const ng = this.gear + d;
     if (ng < -1 || ng > this.S.gears.length) return;

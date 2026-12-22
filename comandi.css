@@ -168,7 +168,8 @@ body.touch.tilt{--gasX:32vw}
 #bNos::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--cielo) calc(var(--k,1)*360deg),rgba(8,18,38,.75) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
 #bNos.on{background:var(--smalto)}#bNos.on::before{background:conic-gradient(var(--cobalto-2) calc(var(--k,1)*360deg),rgba(8,18,38,.35) 0)}
 #bNos.vuoto{background:var(--premi);color:var(--spento)}
-body.foot #azA,body.mare #hand{display:none}
+body.foot #azA,body.mare #hand,body.volo #hand,body.volo #bHorn,body:not(.volo) #bYawL,body:not(.volo) #bYawR{display:none}
+#bYawL,#bYawR{width:58px;height:58px}#bYawL .ico,#bYawR .ico{font-size:22px}#bYawL span,#bYawR span{font-size:11px}   /* timone: per girare l'elicottero da fermo e l'aereo a terra (gt59) */
 
 /* pedali: zona di tocco grande e invisibile (come prima), il pedale disegnato mostra quanto si preme */
 .pz{position:fixed;top:var(--pT);bottom:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none}
@@ -220,6 +221,13 @@ body.foot.offerta #bSali{padding:0 16px}body.foot.offerta #bSali span{display:no
 #track i{position:absolute;left:50%;top:50%;height:16px;margin-top:-8px;width:2px;margin-left:-1px;background:rgba(243,241,234,.8);box-shadow:0 0 0 1px rgba(8,18,38,.35)}
 #tknob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--smalto);box-shadow:0 0 0 3px rgba(8,18,38,.5)}
 #steerZone.on #track::before{background:var(--smalto)}
+/* in volo la levetta va anche su e giù: un riquadro con la croce al posto della linea (gt59) */
+body.volo #track{width:136px;height:136px;border-radius:30px;box-sizing:border-box;background:rgba(8,18,38,.32);box-shadow:inset 0 0 0 2px var(--orlo)}
+body.volo #track::before{left:20px;right:20px;height:2px;margin-top:-1px;opacity:.55}
+body.volo #track i{top:20px;bottom:20px;height:auto;margin-top:0;opacity:.55}
+body.volo #steerZone.on #track{box-shadow:inset 0 0 0 2px var(--smalto)}
+body.touch.volo #gauge{left:calc(166px + var(--sL));bottom:calc(18px + var(--sB))}
+@media (min-height:600px){body.touch.volo #gauge{left:calc(26px + var(--sL));bottom:calc(172px + var(--sB))}}
 #joyZone{display:none}
 body.touch.foot #joyZone{display:block}
 #joy{position:absolute;left:calc(14px + var(--sL));bottom:calc(13px + var(--sB));width:124px;height:124px;box-sizing:border-box;border-radius:50%;background:rgba(8,18,38,.32);border:2px solid var(--orlo)}
