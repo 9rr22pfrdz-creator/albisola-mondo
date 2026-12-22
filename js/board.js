@@ -191,7 +191,8 @@ export class Board {
     } else if (k === 'out') {
       const Ld = S.zf - S.zb, ry = Math.max(0, S.h - 0.62), P5 = [s * (S.W + 0.72), S.zb - 0.05], zp = this.zp = this.sill();
       this.ry = ry; this.hip = S.h - ry;
-      key(0, s * S.x, S.z, 0, ry); key(0.5, s * S.x, S.z, 0, ry); key(0.84, s * (S.x + 0.14), S.z + 0.02, s * 0.35, ry); key(1.2, s * (S.W + 0.12), zp, s * 0.62, 0); key(1.46, s * (S.W + 0.34), zp - 0.02, s * 0.7, 0); key(1.76, P5[0], P5[1], out * 0.4, 0);
+      key(0, s * S.x, S.z, 0, ry); key(0.5, s * S.x, S.z, 0, ry); key(0.84, s * (S.x + 0.14), S.z - 0.02, s * 0.95, ry); key(1.2, s * (S.W + 0.12), zp - 0.02, s * 1.25, 0); key(1.46, s * (S.W + 0.34), zp - 0.03, s * 1.05, 0);   // prima si gira verso l'esterno, poi si china: la testa esce dal vano e non finisce nella portiera
+      key(1.76, P5[0], P5[1], out * 0.4, 0);
       const ex = this.doorPt(Ld * 0.78, -0.05, 0, DOOR_MAX), eb = Math.atan2(ex[0] - P5[0], ex[2] - P5[1]);
       key(1.94, P5[0], P5[1], eb); key(2.17, P5[0] + s * 0.06, P5[1] + 0.12, eb); key(2.47, P5[0] + s * 0.06, P5[1] + 0.1, eb + s * 0.6);
       const yF = S.h - 0.15, zF = S.z + Math.min(0.62, 0.7 * Ld + 0.06), i = -s, o = s, yS = Math.max(0.09, S.h - 0.6);   // yS: dai mezzi alti si passa dal predellino
@@ -524,6 +525,9 @@ export class Board {
     this.feet(T, t, 1 - seg(t, L.step[1], L.step[1] + 0.12));
     this.armTo(T, inn, this.wheel(F), seg(t, 0.35, 0.6) * (1 - seg(t, L.up[0] - 0.22, L.up[0] + 0.04)));   // si aiuta tenendo il volante
     if (t < L.rise[1]) this.hero.roof = this.roof(1 - bd);
+    // chinato non lascia pendere le mani: quella di dentro si spinge sul sedile, quella di fuori sul bordo della portiera
+    this.armTo(T, inn, this.wp(F, [s * (S.x + 0.1), S.h + 0.03, S.z + 0.12]), seg(t, L.up[0] - 0.2, L.up[0] + 0.02) * (1 - seg(t, L.up[1] - 0.16, L.up[1] + 0.1)));
+    if (D) this.armTo(T, fr, this.wp(F, this.doorPt(Ld * 0.55, -0.2, S.hb - 0.12)), seg(t, L.push[1] + 0.1, L.push[1] + 0.32) * (1 - seg(t, L.up[0] + 0.14, L.up[0] + 0.36)));
     // apre: braccio di fuori alla maniglia interna, spinge
     const wA = seg(t, L.reach[0], L.reach[1]) * (1 - seg(t, L.push[1], L.push[1] + 0.2));
     if (D) {

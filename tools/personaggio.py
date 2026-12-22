@@ -217,17 +217,25 @@ def up(D): return {v for v in D.hide if P[v][1] > waist}
 
 def dn(D): return {v for v in D.hide if P[v][1] <= waist + .08}
 isfoot = set(np.nonzero(BW[:, [BI['footL'], BI['footR'], BI['toeL'], BI['toeR']]].sum(1) > .3)[0].tolist())
-sockY = fit('shoes_shoes05', P).V[:, 1].max() - .012; hemY = teeT.V[[v for f in teeT.F for v in f]][:, 1].min() + .07   # sopra l'orlo della maglia i pantaloni non servono
+sockY = fit('shoes_shoes05', P).V[:, 1].max() - .012; hemY = teeT.V[[v for f in teeT.F for v in f]][:, 1].min() + .05   # sopra l'orlo della maglia i pantaloni non servono
 jeans = keep(jeans, [i for i in range(len(jeans.F)) if fce(jeans, i)[1] < hemY]); trous = keep(trous, [i for i in range(len(trous.F)) if fce(trous, i)[1] < hemY])
 def norms(D): o = mesh(D); o.data.update(); n = np.array([v.normal[:] for v in o.data.vertices]); bpy.data.objects.remove(o); return n
-hem0 = hemY - .07
+hem0 = hemY - .05
 _a = np.array([np.mean([armw[v] for v in teeT.R[i]]) for i in range(len(teeT.V))]); teeT.V = teeT.V + norms(teeT) * (.008 * np.clip((_a - .15) / .4, 0, 1))[:, None]   # manica un po' più larga del braccio
-for D in (jeans, trous): D.V = D.V - norms(D) * (.011 * np.clip((D.V[:, 1] - hem0 + .05) / .05, 0, 1))[:, None]   # in vita stanno sotto la maglia
+for D in (jeans, trous): D.V = D.V - norms(D) * (.018 * np.clip((D.V[:, 1] - hem0 + .04) / .05, 0, 1))[:, None]   # in vita stanno sotto la maglia
 canH = {v for v in up(tee) if armw[v] < .25 and abs(P[v][0]) < .165}
 _tv = teeT.V[[v for f in teeT.F for v in f]]; slx = np.abs(_tv[:, 0]).max()
 def sl(h): return {v for v in h if armw[v] < .5 or abs(P[v][0]) < slx - .055}   # maniche corte: il braccio comincia poco dentro l'orlo
 hnd = BW[:, [BI[b + s] for b in ('hand', 'fing', 'tip', 'thumb') for s in 'RL']].sum(1); slv = {v for v in range(13380) if armw[v] > .5 and hnd[v] < .05 and min(np.linalg.norm(P[v] - HEAD['handR']), np.linalg.norm(P[v] - HEAD['handL'])) > .05}   # maniche lunghe
 HID = [sl(up(tee)), canH, sl(up(tee)), up(shirt) | slv, up(sweat) | slv, up(jack) | slv, up(jack) | slv, up(suit) | slv, dn(tee) | dn(suit) | {v for v in range(13380) if .1 < P[v][1] < waist and armw[v] < .1 and v not in isfoot}, {v for v in range(13380) if knee + .02 < P[v][1] < waist and armw[v] < .1}, isfoot | {v for v in range(13380) if P[v][1] < sockY and armw[v] < .1}]
+# bit 11..15: dove il capo passa davvero sopra la pelle, fino all'orlo (maglietta e polo, camicia, felpa, giacche, elegante): lì non si toglie ma rientra (js/persona.js)
+_bn = np.zeros((len(P), 3))
+for f in BODY.F:
+    c_ = np.cross(BODY.V[f[1]] - BODY.V[f[0]], BODY.V[f[2]] - BODY.V[f[0]])
+    for v in f: _bn[int(BODY.R[v][int(np.argmax(BODY.W[v]))])] += c_
+_bn /= np.maximum(np.linalg.norm(_bn, axis=1, keepdims=True), 1e-9)
+def under(D): b = bvh(D); return {v for v in range(len(P)) if P[v][1] > waist - .1 and _bn[v].any() and b.ray_cast(Vector(P[v] - _bn[v] * .012), Vector(_bn[v]), .06)[0] is not None}
+HID += [under(teeT), under(shirtT), under(sweatT), under(jackT) | under(jackIn), under(suitT)]
 uvb = np.array([BODY.uv[[x for i in c for x in BODY.U[i]]].mean(0) for c in UI]); headI = [k for k, c in enumerate(UI) if np.mean([BW[BODY.R[v][0], [BI['head'], BI['neck']]].sum() for i in c for v in BODY.F[i]]) > .6]
 print('isole UV corpo', [(k, len(UI[k]), np.round(uvb[k], 2).tolist()) for k in range(len(UI))], 'testa', headI)
 headF = [i for k in headI for i in UI[k]]; hs = set(headF); handF = [i for i in range(len(BODY.F)) if i not in hs and np.mean([BW[BODY.R[v][0], [BI[b + s] for b in ('hand', 'fing', 'tip', 'thumb') for s in 'RL']].sum() for v in BODY.F[i]]) > .5]; hh = set(handF)

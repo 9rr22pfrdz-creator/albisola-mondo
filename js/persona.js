@@ -79,11 +79,13 @@ function paintFace(cv, L) {
   _c.set(L.hairC); const hsl = _c.getHSL({}); _c.setHSL(hsl.h, hsl.s * 0.9, Math.min(hsl.l, 0.42) * 0.8); lay(D.masks[5], '#' + _c.getHexString(), 0.95);
   g.putImageData(im, 0, 0);
 }
+const SKIN_IN = 0.013 / 127;
 // geometria di un aspetto: pezzi uniti e colorati; il volto a parte (gruppo 1), i capelli in fondo (così il casco li salta)
 export function buildLook(L) {
   const D = PERSONA.D, hat = L.hat && L.hat !== 'nessuno', top = TOPS[L.top] || TOPS.maglietta, bot = BOTS[L.bottom] || 'jeans', sh = (SHOES[L.shoes] || SHOES.ginnastica).filter((k) => k !== 'calze' || L.bottom === 'bermuda'), hairK = HAIRP[L.hair];
   const long = L.hair === 'lunghi' || L.hair === 'caschetto' || L.hair === 'coda' || L.hair === 'ricci', list = ['volto', 'mani', 'corpo', 'occhi', ...top, bot, ...sh]; if (hairK && (!hat || long)) list.push(hairK);
   const bits = (1 << Math.max(0, TOPB.indexOf(L.top))) | (1 << (L.bottom === 'bermuda' ? 9 : 8)) | (L.shoes === 'sandali' ? 0 : 1 << 10), sk = lin(L.skin), st = sk.map((v, i) => v / s2l(D.skin[i])), sole = lin(L.shoes2C || '#eeeeea');
+  const inn = bits | ({ canotta: 0, camicia: 4096, felpa: 8192, giacca: 16384, pelle: 16384, elegante: 32768 }[L.top] ?? 2048);   // dove la pelle rientra: tutta quella sotto il capo, orli compresi (tools/personaggio.py)
   const tint = { 0: st, 9: st, 8: [1, 1, 1], 1: lin(L.topC), 2: lin(L.top2C || '#e9e8e3'), 3: lin(L.tieC || '#5a1e28'), 4: lin(L.bottomC), 5: lin(L.shoesC), 6: sole, 7: lin(L.hairC) };
   let n = 0, m = 0; for (const k of list) { n += D.P[k].n; m += D.P[k].idx.length; }
   const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), uv = new Uint16Array(n * 2), col = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(m); let o = 0, q = 0; const G = {}, sc = D.skull, hb = D.bones[BI.head], hc = headRest();
@@ -92,6 +94,7 @@ export function buildLook(L) {
     const g = p.slot[0] === 0 || p.slot[0] >= 8 ? 1 : k === hairK ? GREY.h : k === 'jeans' ? GREY.d : FLAT.has(k) ? GREY.l : GREY.t, dark = L.top === 'pelle' && k === 'giacca' ? 0.85 : 1;
     for (let i = 0; i < p.n; i++) {
       const s = p.slot[i], c = k === 'calze' ? (L.shoes === 'stivali' ? tint[5] : L.shoes === 'eleganti' ? [0.02, 0.02, 0.025] : [0.75, 0.75, 0.73]) : tint[s], ao = 0.32 + 0.68 * p.ao[i] / 255, f = (s === 8 && k !== 'calze' ? 1 : s === 0 || s === 9 ? 0.55 + 0.45 * p.ao[i] / 255 : ao * g * dark), j = (o + i) * 3; col[j] = c[0] * f; col[j + 1] = c[1] * f; col[j + 2] = c[2] * f;
+      if (p.hid && (p.hid[i] & inn)) { pos[j] -= p.nor[i * 3] * SKIN_IN; pos[j + 1] -= p.nor[i * 3 + 1] * SKIN_IN; pos[j + 2] -= p.nor[i * 3 + 2] * SKIN_IN; }   // sotto la stoffa la pelle rientra: non buca la manica muovendosi
       if (k === hairK && hat) {   // sotto il cappello i capelli stanno schiacciati sulla testa
         const x = pos[j] - hc[0] - sc.c[0], y = pos[j + 1] - hc[1] - sc.c[1], z = pos[j + 2] - hc[2] - sc.c[2], e = Math.hypot(x / (sc.r[0] * 1.03), y / (sc.r[1] * 1.0), z / (sc.r[2] * 1.02)), w = sst(-0.03, 0.03, y); if (e > 1) { const r = 1 + (1 / e - 1) * w; pos[j] += x * (r - 1); pos[j + 1] += y * (r - 1); pos[j + 2] += z * (r - 1); }
       }

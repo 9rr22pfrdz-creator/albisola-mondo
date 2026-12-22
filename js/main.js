@@ -2445,19 +2445,25 @@ function updateBurning(dt) {
   FX3.fireLight(hero.x, hero.y, hero.z, 0.7);
   help.tip('brucia', 'Stai bruciando: allontanati dalle fiamme e aspetta che si spengano (in acqua si spengono subito).', 6);
 }
-// la mazza contro un veicolo davanti: un'ammaccatura e un po' di salute
+// la mazza contro un veicolo davanti: ad altezza spalle, se lì c'è un vetro va in pezzi (il parabrezza prima si incrina); se no
+// un'ammaccatura e un po' di salute
+function batHit(b, px, pz, fx, fz) {
+  let glass = false;
+  for (const h of [1.35, 1.18, 1.02]) { const L = ARM.ray(b, hero.x, hero.y + h, hero.z, fx, 0, fz, 1.9), q = L && L.find((e) => !e.back); if (q && q.glass) { shotPane({ b, pane: q.pane }, fx, fz); glass = true; break; } }
+  vehicleShot(b, px, pz, fx, fz, 8, glass ? 5 : 45); audio.smash(glass ? 7 : 4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4);
+}
 function batVehicle() {
   const fx = Math.sin(hero.a), fz = Math.cos(hero.a), px = hero.x + fx * 1.2, pz = hero.z + fz * 1.2;
   for (const b of shotBoxes()) {
     if (Math.abs(b.y - hero.y) > 1.6) continue;
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = px - b.x, dz = pz - b.z;
     if (Math.abs(dx * s + dz * c) > b.L / 2 + 0.35 || Math.abs(dx * c - dz * s) > b.W / 2 + 0.35) continue;
-    vehicleShot(b, px, pz, fx, fz, 8, 45); audio.smash(4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4); return;
+    batHit(b, px, pz, fx, fz); return;
   }
   for (const c of world.nearColliders(px, pz, 2)) {   // un'auto in sosta: la si smuove e diventa un veicolo lasciato
     if (!c.c || !c.b || !c.b.car || c.b.dead || Math.hypot(c.c[0] - px, c.c[1] - pz) > c.c[2] + 0.35) continue;
     const o = looseParked(c.b); if (!o) continue;
-    vehicleShot({ kind: 'left', ref: o }, px, pz, fx, fz, 8, 45); audio.smash(4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4); return;
+    batHit({ kind: 'left', ref: o, x: o.x, z: o.z, y: o.y, yaw: o.yaw }, px, pz, fx, fz); return;
   }
 }
 // riquadro dell'arma (sotto la salute) e icona sul pulsante; mirino in prima persona
