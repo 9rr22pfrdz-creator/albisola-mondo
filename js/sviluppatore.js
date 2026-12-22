@@ -188,7 +188,7 @@ export class Sviluppo {
     ] };
   }
   setTempo(v) { const D = this.G.DN; this.tempo = v; D.speed = v === 'fermo' ? 0 : v === 'veloce' ? 0.5 : 1 / 60; }
-  setTraffico(k) { const T = this.G.traffic; this.trafK = k; delete T.scan; if (k !== 1) { const S = this; T.scan = function (x, z) { Object.getPrototypeOf(T).scan.call(T, x, z); T.want = Math.min(40, Math.round(T.want * S.trafK)); }; } if (k === 0) this.G.vuotaTraffico(); }   // solo su questo oggetto: tolta la modifica torna il metodo di sempre
+  setTraffico(k) { const T = this.G.traffic, meno = k < this.trafK; this.trafK = k; T.nearT = 0; delete T.scan; if (k !== 1) { const S = this; T.scan = function (x, z) { Object.getPrototypeOf(T).scan.call(T, x, z); T.want = Math.min(40, Math.round(T.want * S.trafK)); }; } if (meno) this.G.vuotaTraffico(); }   // solo su questo oggetto: tolta la modifica torna il metodo di sempre. nearT: si riconta prima di rimettere auto, se no «Niente» ne rifaceva subito quante prima
   setPedoni(k) { const C = this.G.crowd; if (this.pedMax === undefined) this.pedMax = C.MAX; this.pedK = k; C.MAX = Math.round(this.pedMax * k); if (k < 1 && this.on) C.clear(); }
   pagMondo() {
     const G = this.G, D = G.DN, hm = (h) => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60 + 0.01)).padStart(2, '0'), quanto = (L) => L.map((v) => [v, v === 1 ? 'Normale' : v ? v * 100 + '%' : 'Niente']);
