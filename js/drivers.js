@@ -167,11 +167,11 @@ export class Drivers {
     p.held = null; p.clip = null; p.vol = null; p.at = null; p.slump = null; p.steerT = 0; p.cx = 1e9;
     if (down) { const w = VEHICLES[c.k].W / 2 + 0.5, s = Math.sin(c.yaw), q = Math.cos(c.yaw), z = seatFit(formOf(c.k)).z; p.x = c.x + q * w + s * z; p.z = c.z - s * w + q * z; p.y = this.world.surfaceAt(p.x, p.z, c.y + 0.6); this.crowd.knock(p, q * 0.8, -s * 0.8, 0.2, 0, 1.2); }
   }
-  // i soccorritori arrivati alla portiera la aprono e lo stendono a terra lì accanto: da lì in poi fanno come sempre (js/rescue.js)
+  // il soccorritore alla portiera (p.pull, js/rescue.js: tend) la apre e lo stende a terra lì accanto: da lì in poi fanno come sempre
   medics(c, p) {
-    const w = VEHICLES[c.k].W / 2 + 0.4, s = Math.sin(c.yaw), q = Math.cos(c.yaw), S = seatFit(formOf(c.k)), x = c.x + q * w + s * S.z, z = c.z - s * w + q * S.z;
-    for (const m of this.crowd.peds) if (m.job && m.keep && !m.dead && Math.hypot(m.x - x, m.z - z) < 2.1) { this.set.delete(c); c.drvOut = true; if (this.OCC.ajar) this.OCC.ajar(c); this.free(c, p, true); return true; }
-    return false;
+    const w = VEHICLES[c.k].W / 2 + 0.62, s = Math.sin(c.yaw), q = Math.cos(c.yaw), z = seatFit(formOf(c.k)).z - 0.5; p.cabCar = c; p.door = [c.x + q * w + s * z, c.z - s * w + q * z];
+    if (!p.pull) return false;
+    p.pull = false; this.set.delete(c); c.drvOut = true; if (this.OCC.ajar) this.OCC.ajar(c); this.free(c, p, true); return true;
   }
   // chi ruba l'auto (js/board.js) prende l'autista che c'è già; null se non c'è
   take(c) { const p = this.set.get(c); if (!p || p.gone) return null; this.set.delete(c); p.vol = null; p.at = null; p.slump = null; p.held = { q: p.held.q, c }; return p; }
