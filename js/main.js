@@ -2832,14 +2832,18 @@ function updatePickups(dt) {
   }
 }
 // ---- mare: barche ferme, barche al largo, scie, urti della mia barca con quelle che girano, l'idrovolante al suo posto
-let sprayT = 0;
+let sprayT = 0, volava = false;
 function updateSea(dt) {
   MARINA.update(dt, camPos, world); SEA.update(dt, camPos, world); planeHome(dt);
   const busy = (x, z) => Math.hypot(car.x - x, car.z - z) < 12 || LEFT.some((o) => Math.hypot(o.x - x, o.z - z) < 12);
   MARINA.restore(camPos, busy);
   const S = car.S, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-  if ((S.boat || S.plane) && !car.fly && !car.ashore && !car.sink && car.speed > 1.2) WAKES.add('me', car.x - fx * S.L * 0.45, car.z - fz * S.L * 0.45, car.yaw, S.W * 0.4, clamp(car.speed / 12, 0.2, 1), SEA.t);
-  if ((S.boat || S.plane) && !car.fly && !car.ashore && !car.sink && car.speed > 5 && (sprayT += dt) > 0.05) {   // baffi di prua: spruzzi ai due lati, più larghi più si va forte (gt59)
+  // sull'acqua davvero (un aereo sulla pista no): scia, spruzzi, tonfo quando ci si posa
+  const naviga = (S.boat || S.plane) && !car.fly && !car.ashore && !car.sink && world.groundAt(car.x, car.z) < -0.2;
+  if (volava && naviga && car.speed > 5) for (let i = 0; i < 14; i++) { const a = i * 0.449; FX3.spray(car.x + Math.cos(a) * 1.6, car.y + 0.1, car.z + Math.sin(a) * 1.6, Math.cos(a) * 3 + fx * 4, Math.sin(a) * 3 + fz * 4, 1.3); }
+  volava = !!car.fly;
+  if (naviga && car.speed > 1.2) WAKES.add('me', car.x - fx * S.L * 0.45, car.z - fz * S.L * 0.45, car.yaw, S.W * 0.4, clamp(car.speed / 12, 0.2, 1), SEA.t);
+  if (naviga && car.speed > 5 && (sprayT += dt) > 0.05) {   // baffi di prua: spruzzi ai due lati, più larghi più si va forte (gt59)
     sprayT = 0; const k = clamp((car.speed - 5) / 12, 0.15, 1.2), o = S.L * 0.24, w = S.W * 0.42; for (const s of [-1, 1]) FX3.spray(car.x + fx * o - fz * w * s, car.y + 0.1, car.z + fz * o + fx * w * s, fx * car.speed * 0.25 - fz * s * (1.2 + 2 * k), fz * car.speed * 0.25 + fx * s * (1.2 + 2 * k), k);
   }
   WAKES.update(SEA.t, 0.15 + 0.85 * DN.level);
@@ -2859,7 +2863,7 @@ function updateSea(dt) {
 function carEvents() {
   for (const e of car.events) {
     if (e.t === 'takeoff') { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; audio.thud(0.6); continue; }   // idrovolante (js/car.js)
-    if (e.t === 'splashdown') { flash('Ammarato'); audio.thud(1.6); for (let i = 0; i < 14; i++) { const a = i * 0.449; FX3.spray(car.x + Math.cos(a) * 1.6, car.y + 0.1, car.z + Math.sin(a) * 1.6, Math.cos(a) * 3, Math.sin(a) * 3, 1.3); } continue; }
+    if (e.t === 'splashdown') { flash('Ammarato'); audio.thud(1.6); continue; }
     if (e.t === 'crash') { if (!NOW.dead) { flash('Schianto!'); dmgOf(NOW); explodeVehicle({ M: NOW, x: car.x, y: car.y, z: car.z, me: true }); } continue; }
     if (e.t === 'hit') ST.hitT = 0; else if (e.t === 'loop') fallOff(0.7); else if (e.t === 'whland') audio.thud(Math.min(2, e.v * 0.4));   // impennata: ribaltata all'indietro, o la ruota che torna giù
     if (e.t === 'hit' || e.t === 'smash') carHitDamage(e); if (e.t === 'land' && e.v > 8 && !NOW.dead) dmgOf(NOW).hp -= 4 * (e.v - 8) ** 1.5 / TOUGH; if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
