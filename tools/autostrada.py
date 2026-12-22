@@ -112,12 +112,13 @@ def mezzo(pts, vicine, regola, muri):
     cod = []
     for x, z in pts:
         d = ASSI[0].distance(Point(x, z)); cod.append(I.cerca(I.MEZZO, ASSI[0].project(Point(x, z))) if d < 14 else None)
-    n_ = 0; q_ = lambda x, z: sum(E.y_at(o, o['line'].project(Point(x, z))) for o in vicine) / len(vicine)
+    n_ = 0; tutte = tuple(o['id'] for o in E.vie)   # la mezzeria non sta mai su una carreggiata: solo gli svincoli la tagliano
+    q_ = lambda x, z: sum(E.y_at(o, o['line'].project(Point(x, z))) for o in vicine) / len(vicine)
     for tr, c in _gruppi(pts, cod):
         if len(tr) < 2: continue
         if c is None or not vicine: n_ += regola(tr); continue
-        n_ += _strati(tr, c[:1], tuple(o['id'] for o in vicine), q_, muri)
-        for col in c[1:]: _strati(tr, [col], tuple(o['id'] for o in vicine), q_, muri)   # siepe sulla mezzeria, dentro il guardrail doppio
+        n_ += _strati(tr, c[:1], tutte, q_, muri)
+        for col in c[1:]: _strati(tr, [col], tutte, q_, muri)   # siepe sulla mezzeria, dentro il guardrail doppio
     return n_
 
 def viadotto(br, muri):

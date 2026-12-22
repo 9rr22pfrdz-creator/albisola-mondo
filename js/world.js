@@ -1288,7 +1288,9 @@ export class World {
           f(v(0, 1), v(3, 1), v(2, 1), v(1, 1)); f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
           if (k === 0) f(v(1, 0), v(0, 0), v(0, 1), v(1, 1));
           if (k + 6 >= run.length) f(v(3, 0), v(2, 0), v(2, 1), v(3, 1));
-          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ay, by), sl: br.sl || 0.9 });
+          // su una rampa l'ingombro va a pezzi, ognuno alla sua quota: con uno solo alla quota più bassa la passerella in salita
+          // fermava le auto che ci passano sotto
+          for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(by - ay))); i < n; i++) { const X = (f) => ax + dx * f / n, Z = (f) => az + dz * f / n; t.coll.push({ seg: [X(i), Z(i), X(i + 1), Z(i + 1)], y: Math.min(ay + (by - ay) * i / n, ay + (by - ay) * (i + 1) / n), sl: br.sl || 0.9 }); }
         }
       }
     }
