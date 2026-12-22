@@ -60,9 +60,9 @@ export class Sviluppo {
   dove(x, z) { const q = this.G.zona(x, z); return q ? q.name + (q.town ? ', ' + q.town : '') : ''; }
   dentro(x, z) { const m = this.G.meta; return x > m.x0 + 4 && z > m.z0 + 4 && x < m.x0 + m.ntx * m.tile - 4 && z < m.z0 + m.ntz * m.tile - 4; }
   vai(q, come = this.arrivo) {
-    if (!this.dentro(q.x, q.z)) { this.M.nota('Quel punto è fuori dalla mappa'); return; }
+    if (!this.dentro(q.x, q.z)) { this.G.flash('Quel punto è fuori dalla mappa'); return; }   // flash: si legge col menu aperto e anche dalla mappa o dalla camera
     const [x, z, a] = this.G.qui(), era = this.G.ST.mode === 'foot' ? 'piedi' : 'auto'; if (this.cam) this.camFine(true);
-    const no = this.G.vai({ x: q.x, z: q.z, a: q.a ?? a, n: q.n }, come); if (no) { this.M.nota(no); return; }
+    const no = this.G.vai({ x: q.x, z: q.z, a: q.a ?? a, n: q.n }, come); if (no) { this.G.flash(no); return; }
     this.ult = { x, z, a, n: 'Dove eri prima', come: era };
   }
   voce(q, ico) {   // una destinazione: scelta va subito come dice «Arrivi»; a destra i due modi separati
