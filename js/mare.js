@@ -122,7 +122,7 @@ void main(){
   // acqua: turchese sul fondo basso, verde azzurra, poi blu (in porto è più scura e verde); quanto si vede il fondo dipende dalla strada che fa la luce
   float t1 = exp(-0.2 * dep - 0.75 * (1.0 - E)), t2 = t1 * t1; t2 *= t2;
   float hh = vW.x * 1.6 + (r1.b - 0.4) * 0.5 * amp * (1.0 - far);
-  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.78 + 0.42 * gust + hh) * (1.0 + far * (0.55 + (gust - 0.5) * 1.3));
+  vec3 body = (uDeep + uMid * t1 + uTurq * t2) * (0.85 + 0.32 * gust + hh) * (1.0 + far * (0.55 + (gust - 0.5) * 1.3));
   // il fondo si vede solo fin dove ci sono i riquadri veri (NEAR): oltre, quello del terreno lontano ha un altro colore e si vedeva la giunta
   float see = exp(-dep * 0.85 / (0.3 + max(v.y, 0.0))) * smoothstep(NEAR, NEAR * 0.5, d), a = 1.0 - (1.0 - F) * see;
   vec3 c = (sky * F + body * ((1.0 - F) * (1.0 - see))) / max(a, 0.001);
