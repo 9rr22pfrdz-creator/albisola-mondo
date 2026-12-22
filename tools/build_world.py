@@ -1027,19 +1027,27 @@ for r in roads + [dict(id=w['id'], line=w['line'], w=w['w'], bridge=w['bridge'],
     BRIDGES.append(dict(id=r['id'], hw=r['hw'], w=r['w'], pts=pts, name=r.get('name', ''), line=ln, **({} if cv_ >= 0.4 or r['hw'] != 'rail' else {'stima': 1})))
 # ponti ferroviari senza rilievo: le testate prendono la quota del binario (o del ponte misurato) che prosegue, non quella del
 # terreno sotto (a Savona un viadotto di 860 m correva a 5.3 m e il ponte seguente cominciava a 11.3)
+# Dove si seguono più campate senza rilievo i nodi in mezzo stanno sulla retta fra i due capi noti; un capo cieco resta alla quota
+# del terreno, ma non scende più di quanto può fare un treno
 _noti = list(_EPR) + [((q[0], q[2]), q[1]) for br in BRIDGES if br['hw'] == 'rail' and 'stima' not in br for q in (br['pts'][0], br['pts'][-1])]; _nfs = 0
-for _ in range(4):
-    if not _noti: break
-    kn_ = cKDTree(np.array([q for q, _ in _noti]))
-    for br in BRIDGES:
-        if not br.pop('stima', 0): continue
-        A_, B_ = br['pts'][0], br['pts'][-1]; (da_, ka_), (db_, kb_) = kn_.query((A_[0], A_[2])), kn_.query((B_[0], B_[2]))
-        if da_ > 2 and db_ > 2: br['stima'] = 1; continue
-        ya_ = _noti[ka_][1] if da_ <= 2 else A_[1]; yb_ = _noti[kb_][1] if db_ <= 2 else B_[1]; Lb = max(br['line'].length, 0.01)
-        if da_ > 2: ya_ = max(ya_, yb_ - GMAX['rail'] * Lb)   # il capo ignoto non scende più di quanto può fare un treno
-        if db_ > 2: yb_ = max(yb_, ya_ - GMAX['rail'] * Lb)
+_STI = [br for br in BRIDGES if br.pop('stima', 0)]
+if _noti and _STI:
+    kn_ = cKDTree(np.array([q for q, _ in _noti])); kf_ = lambda q: (round(q[0], 1), round(q[2], 1)); yn_, fisso_, vic_ = {}, set(), collections.defaultdict(list)
+    for br in _STI:
+        A_, B_ = br['pts'][0], br['pts'][-1]; Lb = max(br['line'].length, 0.01); vic_[kf_(A_)].append((kf_(B_), Lb)); vic_[kf_(B_)].append((kf_(A_), Lb))
+        for q in (A_, B_):
+            d_, k_ = kn_.query((q[0], q[2])); yn_[kf_(q)] = _noti[k_][1] if d_ <= 2 else q[1]
+            if d_ <= 2: fisso_.add(kf_(q))
+    legati_ = set(fisso_); terra_ = dict(yn_)
+    for _ in range(len(yn_)):   # solo le catene che toccano almeno una quota nota
+        n0_ = len(legati_); legati_ |= {o for k in legati_ for o, _ in vic_[k]}
+        if len(legati_) == n0_: break
+    for _ in range(300):
+        for k in legati_ - fisso_: yn_[k] = sum(yn_[o] / l for o, l in vic_[k]) / sum(1 / l for _, l in vic_[k]) if len(vic_[k]) > 1 else max(terra_[k], yn_[vic_[k][0][0]] - GMAX['rail'] * vic_[k][0][1])
+    for br in _STI:
+        A_, B_ = br['pts'][0], br['pts'][-1]; ya_, yb_ = yn_[kf_(A_)], yn_[kf_(B_)]; Lb = max(br['line'].length, 0.01)
         if abs(ya_ - A_[1]) + abs(yb_ - B_[1]) > 0.3: _nfs += 1
-        br['pts'] = [(x, float(ya_ + (yb_ - ya_) * br['line'].project(Point(x, z)) / Lb), z) for x, _, z in br['pts']]; _noti += [((A_[0], A_[2]), ya_), ((B_[0], B_[2]), yb_)]
+        br['pts'] = [(x, float(ya_ + (yb_ - ya_) * br['line'].project(Point(x, z)) / Lb), z) for x, _, z in br['pts']]
 log('ponti ferroviari senza rilievo: testate portate alla quota del binario', _nfs)
 # testate: l'impalcato parte alla quota della strada a raso che arriva al nodo (prima scalini fino a 3 m, es. Via San Lorenzo)
 _GRD = [r for r in roads if not r['bridge'] and not r['under'] and 'prof' in r]; _GRT = STRtree([r['line'] for r in _GRD])
