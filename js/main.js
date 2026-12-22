@@ -803,7 +803,7 @@ function svOpen(g) {
   const p = roomToWorld(g, 0, 0, Math.max(roomPlan(g).zc, GWT + 0.4 + VEHICLES[NOW.veh].L / 2), _svP);
   car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
   document.body.classList.add('svc'); $('#svc').classList.remove('hide'); if (car.S.nos) car.nosK = 1; OFF.show(g.name);
-  help.tip('officina2', 'Qui puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, Il tuo garage, con le sue elaborazioni.', 9);
+  help.tip('officina2', 'Qui puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, sezione Garage, con le sue elaborazioni.', 9);
 }
 function svClose() {
   if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
@@ -868,7 +868,7 @@ function updateService(dt) {
       if (SV.t > 0.35 + J.ding * 0.3 && J.ding < 3) { J.ding++; audio.thud(0.9 + Math.random() * 0.6); }
       if (!J.done && SV.t > 0.95) { J.done = true; svDo(J); }
       if (SV.t > 1.15) $('#svFade').classList.remove('on');
-      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; OFF.veil(false); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : J.id === 'stock' ? 'Tutto di serie' : 'Ora è tua: la trovi in Il tuo garage'); }
+      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; OFF.veil(false); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : J.id === 'stock' ? 'Tutto di serie' : 'Ora è tua: la trovi nel menu, sezione Garage'); }
     }
     return;
   }

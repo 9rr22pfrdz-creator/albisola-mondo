@@ -530,7 +530,7 @@ export function dealerMenu(C, shop) {
       const money = G().money;
       if (page === 'veh') {
         const q = S.list[cur], full = D.full(), short = q.p - money;
-        return [{ id: 'buy', t: 'Compra', p: q.p, off: full || short > 0, sub: full ? 'Garage pieno: vendine uno o toglilo dal menu, Il tuo garage' : short > 0 ? 'Ti mancano ' + euro(short) : 'Ti aspetta qui fuori, registrato a tuo nome' },
+        return [{ id: 'buy', t: 'Compra', p: q.p, off: full || short > 0, sub: full ? 'Garage pieno: vendine uno o toglilo dal menu, sezione Garage' : short > 0 ? 'Ti mancano ' + euro(short) : 'Ti aspetta qui fuori, registrato a tuo nome' },
           { id: 'back', t: 'Indietro', p: 0, sub: 'Gli altri veicoli' }];
       }
       if (page === 'sell') {
@@ -612,7 +612,7 @@ export function dealDesk(X) {
       const M = X.vehModel(i, c); M.reg = e.id; own(M); X.scene.add(M.group);
       X.leaveBehind(); X.setNow(M, s.x, s.y, s.z, s.a);
       G.st.vbuy = (G.st.vbuy || 0) + 1; X.writeSave();
-      X.help.tip('conc3', 'Il veicolo nuovo ti aspetta sulla strada davanti alla porta. È registrato a tuo nome: dal menu, Il tuo garage, te lo fai portare dove sei.', 10);
+      X.help.tip('conc3', 'Il veicolo nuovo ti aspetta sulla strada davanti alla porta. È registrato a tuo nome: dal menu, sezione Garage, te lo fai portare dove sei.', 10);
       return v.n;
     },
     // i miei veicoli da vendere: quello che guidavo e quelli lasciati qui fuori (entro 30 m dalla porta), poi quelli del garage

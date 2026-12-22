@@ -78,7 +78,7 @@ const COM = [
     ['Mappa grande', 'M', '↑', 'Tocca la minimappa'],
     ['Sposta la mappa', '← ↑ ↓ →|Trascina', 'Levetta sinistra', 'Trascina con un dito'],
     ['Ingrandisci', '+ −|Rotella', 'RB LB', 'Due dita'],
-    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi Navigatore'],
+    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi Portami qui'],
     ['Centra su di te', 'C', 'Y', '@mira'],
     ['Cambia sezione del menu', 'Q E|Tab', 'LB RB', 'Tocca il titolo'],
   ]],
@@ -105,7 +105,7 @@ export class Pausa {
   chiudi() { this.X.chiudi(); }
   // si apre sull'ultima sezione vista (o su quella chiesta), sempre dalla sua prima pagina
   apri(id) {
-    this.open = true; this.fatte = this.sezioni(); if (id) this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); else if (!this.tieni) this.s = 0;
+    this.open = true; this.fatte = this.sezioni(); if (id) this.s = Math.max(0, this.fatte.findIndex((q) => q.id === id)); else if (!this.tieni) this.s = this.mem.partita = 0;
     this.tieni = false; this.s = Math.min(this.s, this.fatte.length - 1); this.$.menu.classList.remove('hide'); this.schede(); this.sezione(this.s, true);
   }
   spento() { this.open = false; this.$.menu.classList.add('hide'); this.chiede = null; if (document.activeElement && this.$.menu.contains(document.activeElement)) document.activeElement.blur(); }

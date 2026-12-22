@@ -37,10 +37,9 @@ const REL = 0.5, THROW = 0.62;   // lancio: a metà del movimento l'oggetto part
 const HOLD = 1.5, BUF = 0.25;
 const PULL = 0.2, AUTO = 0.22;   // mira assistita: quanto tirare (rad) per sganciare un bersaglio; SPARA tenuto: dopo quanto parte la raffica    // secondi in mano dopo l'ultimo uso (poi in fondina); attesa di una pressione fatta durante la cadenza
 
-// icone per l'interfaccia (sagome bianche)
+// icone per l'interfaccia (sagome bianche); il pugno sta in js/icone.js
 const svg = (vb, d) => `<svg viewBox="${vb}" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`;
 export const ICON = {
-  fist: '👊',
   bat: svg('0 0 64 24', 'M3 13.5h7l46-5.2c3.5-.4 5.5 1.2 5.5 3.7s-2 4.1-5.5 3.7L10 10.5H3z'),
   pistol: svg('0 0 64 40', 'M8 7h50v4h-2v5H30l-2 3h-3l-3 15H10l5-18H8z M24 19h4l-1 5h-4z'),
   smg: svg('0 0 64 40', 'M2 12h10v-2h40v3h10v4H52v4H38l-2 15h-6l1-15h-7l-2 9h-6l2-9h-4v-4H6v3H2z'),
