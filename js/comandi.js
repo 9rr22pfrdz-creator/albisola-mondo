@@ -40,9 +40,9 @@ export class Comandi {
       metti($('#hand'), 'freno', V.two ? 'DERAPA' : 'A MANO');
       const su = V.plane && s.vola; scrivi($('#gasZ b'), 'gas', su ? 'SU' : V.boat || V.plane ? 'AVANTI' : V.bici ? 'PEDALA' : 'GAS'); scrivi($('#brakeZ b'), 'freno', su ? 'GIÙ' : V.boat ? 'INDIETRO' : 'FRENO');
     }
-    // NOS: il pulsante solo se c'è la bombola; l'anello è quanto ne resta
+    // NOS: il pulsante solo se c'è la bombola; l'anello è quanto ne resta (sotto l'8% non riparte: js/car.js)
     const N = g && s.nos, b = $('#bNos'); b.classList.toggle('none', !N);
-    if (N) { const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.02); } }
+    if (N) { const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.08); } }
     this.suggerisci(dt, s, g, sali, str, N);
   }
   // suggerimenti col tasto (computer e joypad): compaiono quando servono e poi si tolgono da soli

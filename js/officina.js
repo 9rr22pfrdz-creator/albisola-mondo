@@ -2,7 +2,7 @@
 // veri (js/tuning.js perfTune), in mezzo il veicolo sul ponte che cambia mentre si sceglie. Si usa col dito (primo tocco: si vede,
 // secondo tocco o bottone giallo: si monta), col mouse, con la tastiera (frecce, Invio, Esc, Q/E categoria) e col joypad.
 // Chi la apre passa gli agganci al gioco (js/main.js):
-//   { veh() il veicolo di VEHICLES, tune() l'elaborazione montata, spec0() la spec di serie, color(), money(), touch,
+//   { veh() il veicolo di VEHICLES, tune() l'elaborazione montata, spec0() la spec di serie, color(), money(), touch, pad() true col joypad,
 //     view(id) che voce si guarda (il veicolo si gira se il pezzo sta dietro),
 //     services() → righe dell'officina, service(id, colore) fa un lavoro, buy(next, costo) → true se pagato, look(tune | null) anteprima,
 //     paint(colore | null) anteprima della vernice, colors: [esadecimali], paintPrice, close(), click(k) suono, shift(sx, giù) inquadratura }
@@ -83,7 +83,9 @@ export class Officina {
       });
       if (!this.opts[this.sel]) this.sel = 0;
     }
-    $('#soHint').innerHTML = H.touch ? '' : this.id ? '<kbd class="tasto">↑↓</kbd> scegli <kbd class="tasto">Invio</kbd> monta <kbd class="tasto">Esc</kbd> indietro' : '<kbd class="tasto">↑↓</kbd> scegli <kbd class="tasto">←→</kbd> categoria <kbd class="tasto">Invio</kbd> apri <kbd class="tasto">Esc</kbd> esci';
+    const hint = (L) => L.map(([k, t]) => `<kbd class="tasto">${k}</kbd> ${t}`).join(' ');   // col joypad i suoi tasti
+    $('#soHint').innerHTML = H.touch && !H.pad() ? '' : H.pad() ? hint(this.id ? [['A', 'monta'], ['B', 'indietro']] : [['LB RB', 'categoria'], ['A', 'apri'], ['B', 'esci']])
+      : hint(this.id ? [['↑↓', 'scegli'], ['Invio', 'monta'], ['Esc', 'indietro']] : [['↑↓', 'scegli'], ['←→', 'categoria'], ['Invio', 'apri'], ['Esc', 'esci']]);
     this.mark();
   }
   // selezione: evidenzia la voce, mostra il pezzo sul veicolo e il confronto (niente si ricostruisce)

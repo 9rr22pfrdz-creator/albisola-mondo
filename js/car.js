@@ -195,7 +195,8 @@ export class Car {
     // ricarica guidando. In derapata spinge meno, vicino alla velocità limite si spegne: è uno scatto, non un razzo
     let Fnos = 0;
     if (S.nos) {
-      const N = S.nos, go = !!inp.nos && thr > 0.3 && this.nosReady && (this.nosOn || this.nosK > 0.08);
+      const N = S.nos, fermo = brk > 0.5 || (this.hand && Math.abs(this.u) < 3);   // coi freni tirati la bombola si svuoterebbe per niente
+      const go = !!inp.nos && thr > 0.3 && !fermo && this.nosReady && (this.nosOn || this.nosK > 0.08);
       this.nosOn = go; this.nosF += clamp((go ? 1 : 0) - this.nosF, -dt * 6, dt * 3);
       if (go) this.nosK = Math.max(0, this.nosK - dt / N.cap); else if (!inp.nos && Math.abs(this.u) > 2) this.nosK = Math.min(1, this.nosK + dt / N.rec);
       if (this.nosF > 0 && this.u > -0.5 && !this.air) Fnos = S.m * N.push * this.nosF * Math.min(1, thr) * this.power * clamp(1.15 - this.slipR * 1.5, 0.35, 1) * clamp(26 / Math.max(1, this.u), 0.5, 1) * (0.55 + 0.45 * clamp(this.u / 10, 0, 1)) * clamp(((S.vlim || 95) - this.u) / 6, 0, 1) * clamp((S.limiter * 1.12 - this.rpm) / (S.limiter * 0.1), 0, 1);
@@ -291,9 +292,9 @@ export class Car {
         dr = dr * (1 - kD) + (rT - r) * 7 * kD;
       }
       if (this.assist && !this.hand && kD < 0.05) {   // controllo stabilità: riporta l'imbardata verso quella "di traiettoria"
-        let rMax = mu * G / Math.max(3, Math.abs(u)), kS = 5.5;
+        let rMax = mu * G / Math.max(3, Math.abs(u));
         if (aero) rMax *= 1 + aero / (S.m * G);
-        if (S.drift) { kS = 5.5 - 2.5 * S.drift; rMax *= 1 + 0.35 * S.drift; }   // gli aiuti lasciano andare un po' il retro
+        if (S.drift) rMax *= 1 + 0.35 * S.drift;   // gli aiuti lasciano andare un po' il retro
         const rT = clamp(u * Math.tan(this.steer) / L, -rMax, rMax);
         if (Math.abs(r) > Math.abs(rT) || Math.sign(r) !== Math.sign(rT)) dr += (rT - r) * 5.5;
       } else if (D.naYaw && !this.hand && kD < 0.05) {   // senza aiuti: lascia derapare, frena solo l'imbardata che va oltre di molto la traiettoria

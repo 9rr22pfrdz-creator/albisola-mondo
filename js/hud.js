@@ -28,7 +28,7 @@ export function zoneAt(zones, x, z) {
 
 const km = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km';
 export function fmtTime(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`; }
-export function fmtMoney(v) { return '€ ' + Math.round(v).toLocaleString('it-IT'); }
+export function fmtMoney(v) { return '€ ' + Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }); }
 export function statRows(g, nZones, X = {}) {
   const s = g.st, a = g.act || {}, n1 = (v) => (+v || 0).toFixed(1).replace('.', ',');
   const fmtR = (t) => { const m = Math.floor(t / 60), r = t - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };
