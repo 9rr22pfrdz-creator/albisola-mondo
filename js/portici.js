@@ -153,6 +153,8 @@ export class PorticoBuilder {
     let area = 0; for (let q = 0; q < n; q++) { const a = pts[q], c = pts[(q + 1) % n]; area += a[0] * c[1] - c[0] * a[1]; }
     const sgn = area > 0 ? 1 : -1, key = String(b.pp || b.id);
     const wallC = lin(b.g ?? b.c), mason = sty === 0 ? mix(wallC, LIGHT, .35) : wallC, plaster = mix(wallC, PLASTER, sty === 2 ? .45 : .7);
+    // b.po (dai luoghi veri, js/luoghi_centro.js): { p: pietra dei pilastri a bugne, a: conci degli archi, f: fascia dipinta sul bordo delle volte, v: volte, pav }
+    const po = b.po, pil = po ? lin(po.p) : mason, con = po ? lin(po.a) : mason, fas = po ? lin(po.f) : null, vol = po ? lin(po.v) : plaster;
     const pd = Math.min(S.d, Math.max(.25, depth * .28));
     const edges = [];
     for (let q = 0; q < n; q++) {
@@ -177,7 +179,7 @@ export class PorticoBuilder {
       const { xa, za, L, ux, uz, ox, oz } = e, U = [ux, 0, uz], T = [-ox, 0, -oz];
       const F = (s, t, y) => [xa + ux * s - ox * t, y, za + uz * s - oz * t];
       const gAt = (s, t) => ground(xa + ux * s - ox * t, za + uz * s - oz * t);
-      let nb = Math.max(1, Math.min(Math.round(L / 3.3), Math.floor((L - S.w) / (S.minOpen + S.w))));
+      let nb = Math.max(1, Math.min(Math.round(L / 3.3), Math.floor((L - S.w) / (S.minOpen + S.w)))); if (b.nc && L > 20) nb = b.nc;   // campate contate sul posto
       // nessun pilastro in mezzo a una via che passa sotto: si prova con una campata in meno, poi il pilastro si salta
       const near = (c) => e.vs.some((s) => Math.abs(s - c) < S.w / 2 + 0.75), row = (m) => { const p = (L - S.w) / m, a = []; for (let k = 0; k <= m; k++) a.push(S.w / 2 + k * p); return a; };
       if (e.vs.length) for (const m of [nb, nb - 1, nb + 1, nb - 2]) if (m >= 1 && (L - S.w) / m > S.w + 1.2 && !row(m).slice(1, -1).some(near)) { nb = m; break; }
@@ -186,7 +188,8 @@ export class PorticoBuilder {
       // pilastri
       for (let k = 0; k <= nb; k++) {
         const c = cen[k], s0 = c - S.w / 2, s1 = c + S.w / 2, yg = Math.min(gAt(s0, 0), gAt(s1, 0), gAt(s0, pd), gAt(s1, pd)) - .25;
-        this.box(F, U, T, s0, s1, 0, pd, yg, yTop, mason, 'fblr');
+        this.box(F, U, T, s0, s1, 0, pd, yg, yTop, pil, 'fblr');
+        if (po) for (let y = yg + .9, h = (yTop - S.top - 1.75 - yg - .9) / 4, i = 0; i < 4 && h > .4; i++) this.box(F, U, T, s0 - .045, s1 + .045, -.045, pd + .045, y + i * h + .05, y + (i + 1) * h - .05, mul(pil, i % 2 ? 1.06 : .96), 'fblrud');   // bugne
         if (sty <= 1) this.box(F, U, T, s0 - .05, s1 + .05, -.05, pd + .05, yg, yg + .25 + (sty === 0 ? .6 : .45), STONE, 'fblru');
         const [cx, , cz] = F(c, pd / 2, 0); this.coll.push({ c: [cx, cz, Math.max(S.w, pd) * .5] });
       }
@@ -201,10 +204,10 @@ export class PorticoBuilder {
         let ps = s0, py = ySpr;
         for (let i = 1; i <= m; i++) {
           const a = i / m, s = s0 + ow * a, xx = (2 * a - 1) * hw, y = ySpr + Math.max(0, Math.sqrt(Math.max(0, Rc * Rc - xx * xx)) - (Rc - rise));
-          this.quad(F(ps, 0, py), F(s, 0, y), F(s, 0, yTop), F(ps, 0, yTop), nOut, mason);
-          this.quad(F(ps, pd, py), F(s, pd, y), F(s, pd, yTop), F(ps, pd, yTop), nIn, mul(mason, .84));
+          this.quad(F(ps, 0, py), F(s, 0, y), F(s, 0, yTop), F(ps, 0, yTop), nOut, con);
+          this.quad(F(ps, pd, py), F(s, pd, y), F(s, pd, yTop), F(ps, pd, yTop), nIn, mul(con, .84));
           const ds = s - ps, dy = y - py, ln = Math.hypot(ds, dy) || 1, nn = [ux * dy / ln, -ds / ln, uz * dy / ln];
-          this.quad(F(ps, 0, py), F(s, 0, y), F(s, pd, y), F(ps, pd, py), nn, und(mason, .78, Math.min(1, -nn[1] * 1.2)));
+          this.quad(F(ps, 0, py), F(s, 0, y), F(s, pd, y), F(ps, pd, py), nn, und(con, .78, Math.min(1, -nn[1] * 1.2)));
           ps = s; py = y;
         }
         if (sty === 0) for (const c of [cen[k], cen[k + 1]]) this.box(F, U, T, c - S.w / 2 - .06, c + S.w / 2 + .06, -.06, pd + .06, ySpr - .2, ySpr, LIGHT, 'fblrud');   // imposta dell'arco
@@ -221,7 +224,7 @@ export class PorticoBuilder {
           if (!inRing(probe[0][0], probe[0][2], pts)) continue;
           if (probe.some(p => cells.some(cl => { const s = (p[0] - cl.xa) * cl.ux + (p[2] - cl.za) * cl.uz, t = (p[0] - cl.xa) * cl.tx + (p[2] - cl.za) * cl.tz; return s > cl.s0 && s < cl.s1 && t > cl.t0 && t < cl.t1; }))) continue;
           cells.push({ xa, za, ux, uz, tx: -ox, tz: -oz, s0: a, s1: c, t0: pd, t1: D });
-          this.vault(F, U, T, a, c, pd, D, yTop - .1, Math.min(1.5, (c - a) / 2), plaster, k === nb - 1, S.w * .5);
+          this.vault(F, U, T, a, c, pd, D, yTop - .1, Math.min(1.5, (c - a) / 2), vol, k === nb - 1, S.w * .5, fas, con);
           if (k % 2 === 0 && D - pd > 2.2) this.lamp(F, U, T, (a + c) / 2, (pd + D) / 2, yTop - .1);
         }
       } else {
@@ -237,12 +240,12 @@ export class PorticoBuilder {
     const ctr = pts.map(p => new THREE.Vector2(p[0], p[1])), sof = und(plaster, .86), dn = [0, -1, 0];
     for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) this.tri([ctr[a].x, yTop - .02, ctr[a].y], [ctr[bq].x, yTop - .02, ctr[bq].y], [ctr[c].x, yTop - .02, ctr[c].y], dn, sof);
     const fe = open[0] || edges.slice().sort((a, c) => c.L - a.L)[0];
-    const pat = sty === 0 ? [0, 1, 2, 3, 4][Math.floor(hsh(key + 'pav') * 5)] : sty === 1 ? [1, 4, 5, 0][Math.floor(hsh(key + 'pav') * 4)] : sty === 2 ? [5, 4][Math.floor(hsh(key + 'pav') * 2)] : 5;
+    const pat = po && po.pav !== undefined ? po.pav : sty === 0 ? [0, 1, 2, 3, 4][Math.floor(hsh(key + 'pav') * 5)] : sty === 1 ? [1, 4, 5, 0][Math.floor(hsh(key + 'pav') * 4)] : sty === 2 ? [5, 4][Math.floor(hsh(key + 'pav') * 2)] : 5;
     if (fe) this.floor(pts, fe, pat);
   }
 
   // volta a crociera su una campata: s in a..c lungo la facciata, t in t0..t1 in profondità; crown = quota in chiave
-  vault(F, U, T, a, c, t0, t1, crown, rise, col, last, rw) {
+  vault(F, U, T, a, c, t0, t1, crown, rise, col, last, rw, fas, con = col) {
     const m = 8, ySpr = crown - rise, E = (x) => Math.sqrt(Math.max(0, 1 - (2 * x - 1) ** 2)), dE = (x) => -2 * (2 * x - 1) / Math.max(.14, E(x));
     const P = (u, v) => F(a + (c - a) * u, t0 + (t1 - t0) * v, ySpr + rise * Math.max(E(u), E(v)));
     const nrm = (u, v, alongU) => {
@@ -252,7 +255,8 @@ export class PorticoBuilder {
     const shade = (u, v) => und(col, .74 + .26 * Math.max(E(u), E(v)));
     const put = (p, q, r3, uv) => {
       const cu = (uv[0][0] + uv[1][0] + uv[2][0]) / 3, cv = (uv[0][1] + uv[1][1] + uv[2][1]) / 3, alongU = E(cu) >= E(cv);
-      const n = uv.map(([u, v]) => nrm(u, v, alongU)), cc = uv.map(([u, v]) => shade(u, v));
+      const orlo = fas && Math.min(cu, 1 - cu, cv, 1 - cv) < 1 / m;
+      const n = uv.map(([u, v]) => nrm(u, v, alongU)), cc = uv.map(([u, v]) => (orlo ? und(fas, .8) : shade(u, v)));
       // facce rivolte in basso
       const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r3[0] - p[0], vy = r3[1] - p[1], vz = r3[2] - p[2];
       const flip = (uz * vx - ux * vz) > 0;
@@ -267,7 +271,7 @@ export class PorticoBuilder {
     }
     // archi trasversali tra pilastro e muro di fondo
     const rib = (s0, s1) => {
-      const rc = mul(col, .9), dn = [0, -1, 0], ru = und(rc);
+      const rc = mul(con, .9), dn = [0, -1, 0], ru = und(rc);
       let pv = 0, py = ySpr - .09;
       for (let j = 1; j <= m; j++) {
         const v = j / m, y = ySpr + rise * E(v) - .09, ta = t0 + (t1 - t0) * pv, tb = t0 + (t1 - t0) * v;
