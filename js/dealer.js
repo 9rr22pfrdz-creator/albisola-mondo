@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { VEHICLES, VEH, specOf, driveModel } from './vehicles.js?v=gt57';
 import { carMatOwn } from './models.js?v=gt57';
 import { Car } from './car.js?v=gt57';
+import { tuneValue, tuneSummary } from './tuning.js?v=gt57';
 import { Geo } from './workshop.js?v=gt57';
 import { Room, Person, rng, pick, span, shade, chair, table, plant, board } from './rooms.js?v=gt57';
 
@@ -71,9 +72,10 @@ export function stock(d) {
 }
 // valore dell'usato: registrato a tuo nome circa metà del valore, senza documenti un quarto; meno i danni (s: stato di js/damage.js).
 // L'usato in vendita parte da 0.62 del valore: comprare e rivendere subito non fa mai guadagnare
-export function usedPrice(i, s, reg) {
+// t: le elaborazioni montate (gt58): contano per un terzo di quanto sono costate (un sesto senza documenti)
+export function usedPrice(i, s, reg, t) {
   const v = VEHICLES[i], hp = s && Number.isFinite(s.hp) ? s.hp / 1000 : 1, dents = s && s.d ? s.d.length : 0, parts = s && s.p ? s.p.length : 0;
-  const k = clamp(0.3 + 0.7 * hp - dents * 0.012 - parts * 0.04, 0.15, 1), x = v.val * (reg ? 0.55 : 0.25) * k;
+  const k = clamp(0.3 + 0.7 * hp - dents * 0.012 - parts * 0.04, 0.15, 1), x = (v.val * (reg ? 0.55 : 0.25) + (t ? tuneValue(t, v) * (reg ? 0.34 : 0.17) : 0)) * k;
   return Math.max(20, x < 1000 ? Math.round(x / 10) * 10 : x < 10000 ? Math.round(x / 50) * 50 : Math.round(x / 100) * 100);
 }
 // dati in breve per il menu e la scheda: «utilitaria · 140 km/h · 4 posti»
@@ -515,7 +517,7 @@ export function dealerMenu(C, shop) {
     const v = VEHICLES[c.i], where = c.far ? 'Nel tuo garage' : 'Qui fuori';
     const no = v.hero ? 'È la tua auto di sempre: non si vende' : v.w === 0 ? (v.siren ? 'Veicolo di servizio: non lo compra nessuno' : v.bici ? 'Le biciclette qui non le trattano' : 'Mezzo da lavoro: qui non lo trattano')
       : !!v.two !== S.moto ? (S.moto ? 'Qui trattano solo moto e scooter' : 'Qui trattano solo auto: le moto al concessionario di moto') : c.fire ? 'Sta bruciando!' : '';
-    return { id: 'sel', c, t: v.n, p: no ? 0 : usedPrice(c.i, c.s, c.reg), plus: !no, off: !!no, sub: no || where + ' · ' + (c.reg ? 'registrato a tuo nome' : 'senza documenti') };
+    return { id: 'sel', c, t: v.n, p: no ? 0 : usedPrice(c.i, c.s, c.reg, c.t), plus: !no, off: !!no, sub: no || where + ' · ' + (c.reg ? 'registrato a tuo nome' : 'senza documenti') + (tuneSummary(c.t || {}) ? ' · elaborato' : '') };
   };
   return {
     title: shop.n,
@@ -616,9 +618,9 @@ export function dealDesk(X) {
     // i miei veicoli da vendere: quello che guidavo e quelli lasciati qui fuori (entro 30 m dalla porta), poi quelli del garage
     mine(d) {
       const L = [], N = X.now(), near = (x, z) => Math.hypot(x - d.x, z - d.z) < 30, seen = new Set(), st = (M) => (M.dmg ? M.dmg.state() : null), fire = (M) => !!(M.dmg && M.dmg.fireT >= 0);
-      if (!N.dead && near(X.car.x, X.car.z)) { L.push({ now: true, i: N.veh, reg: N.reg || 0, s: st(N), fire: fire(N) }); if (N.reg) seen.add(N.reg); }
-      for (const o of X.LEFT) if (o.mine && !o.wreck && !o.M.dead && near(o.x, o.z)) { L.push({ o, i: o.M.veh, reg: o.M.reg || 0, s: st(o.M), fire: fire(o.M) }); if (o.M.reg) seen.add(o.M.reg); }
-      for (const e of X.G.garage) if (!seen.has(e.id) && VEH[e.k] !== undefined) { const M = N.reg === e.id ? N : null; L.push({ e, i: VEH[e.k], reg: e.id, s: M ? st(M) : e.vd, far: true }); }
+      if (!N.dead && near(X.car.x, X.car.z)) { L.push({ now: true, i: N.veh, reg: N.reg || 0, s: st(N), t: N.tune, fire: fire(N) }); if (N.reg) seen.add(N.reg); }
+      for (const o of X.LEFT) if (o.mine && !o.wreck && !o.M.dead && near(o.x, o.z)) { L.push({ o, i: o.M.veh, reg: o.M.reg || 0, s: st(o.M), t: o.M.tune, fire: fire(o.M) }); if (o.M.reg) seen.add(o.M.reg); }
+      for (const e of X.G.garage) if (!seen.has(e.id) && VEH[e.k] !== undefined) { const M = N.reg === e.id ? N : null; L.push({ e, i: VEH[e.k], reg: e.id, s: M ? st(M) : e.vd, t: M ? M.tune : e.t, far: true }); }
       return L;
     },
     // venduto: soldi, via dal garage, via il modello (ovunque sia)

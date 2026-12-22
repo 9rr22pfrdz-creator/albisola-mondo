@@ -14,8 +14,7 @@ export const TUNE_CAT = [
   { id: 'nos', n: 'NOS', ico: 'nos' },
   { id: 'tra', n: 'Trasmissione', ico: 'cambio' },
   { id: 'ass', n: 'Assetto', ico: 'assetto' },
-  { id: 'gom', n: 'Gomme e freni', ico: 'gomme' },
-  { id: 'pes', n: 'Peso e aria', ico: 'peso' },
+  { id: 'gom', n: 'Gomme, freni, peso', ico: 'gomme' },
   { id: 'asp', n: 'Aspetto', ico: 'pennello' },
 ];
 // ---- colori che si possono scegliere
@@ -51,8 +50,8 @@ export const TUNE = [
   { id: 'gom', cat: 'gom', n: 'Gomme', d: 'Più presa in curva, in frenata e in partenza.', st: ['Sportive', 'Semi da pista', 'Da pista'], k: [0.05, 0.1, 0.18], due: true },
   { id: 'fre', cat: 'gom', n: 'Freni', d: 'Dischi e pinze più grandi: ti fermi prima.', st: ['Dischi sportivi', 'Pinze grandi', 'Da gara'], k: [0.05, 0.1, 0.17], due: true },
 
-  { id: 'leg', cat: 'pes', n: 'Alleggerimento', d: 'Meno chili: accelera, frena e curva meglio.', st: ['Interni leggeri', 'Cofano e portiere leggeri', 'Da gara'], k: [0.07, 0.15, 0.26], due: true },
-  { id: 'ala', cat: 'pes', n: 'Alettone', d: 'Schiaccia l\'auto a terra in velocità; toglie un filo di punta.', st: ['Discreto', 'Da gara'], k: [0.05, 0.1], ok: (v) => !v.big && !(v.P && (v.P.bed || v.P.cargo || v.P.cap)) },
+  { id: 'leg', cat: 'gom', n: 'Alleggerimento', d: 'Meno chili: accelera, frena e curva meglio.', st: ['Interni leggeri', 'Cofano e portiere leggeri', 'Da gara'], k: [0.07, 0.15, 0.26], due: true },
+  { id: 'ala', cat: 'ass', n: 'Alettone', d: 'Schiaccia l\'auto a terra in velocità; toglie un filo di punta.', st: ['Discreto', 'Da gara'], k: [0.05, 0.1], ok: (v) => !v.big && !(v.P && (v.P.bed || v.P.cargo || v.P.cap)) },
 
   { id: 'cer', cat: 'asp', n: 'Cerchi', d: 'Verniciati del colore che vuoi.', set: RIMS.map(([n, c], i) => [i, n, c]), def: 1, k: [0.03] },
   { id: 'vet', cat: 'asp', n: 'Vetri scuri', d: 'Pellicola sui vetri: dentro si vede meno.', st: ['Leggeri', 'Scuri', 'Neri'], k: [0.015, 0.02, 0.025] },

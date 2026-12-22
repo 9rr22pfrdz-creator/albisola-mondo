@@ -160,3 +160,34 @@ export class FX {
     this.lights = this.lights.filter((L) => L.life && (L.t += dt) < L.life);
   }
 }
+
+// ---- fiamme dagli scarichi (gt58): il NOS (del colore scelto) e gli scoppiettii in rilascio. Due piani incrociati con una sfumatura
+// disegnata una volta, un nucleo bianco dentro: attaccate al modello, seguono ogni movimento. Spente non si disegnano
+export class Flames {
+  constructor() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d'), D = g.createImageData(128, 32);
+    for (let j = 0; j < 32; j++) for (let i = 0; i < 128; i++) {   // a sinistra la bocca dello scarico, a destra la punta
+      const u = (i + 0.5) / 128, v = Math.abs((j + 0.5) / 16 - 1), w = 0.34 + 0.66 * Math.sqrt(u) * (1 - u) * 2.2, d = v / Math.max(0.02, w * (1 - u ** 3)), a = Math.max(0, 1 - d * d) * (1 - u) ** 0.9 * Math.min(1, u * 14), o = (j * 128 + i) * 4;
+      D.data[o] = D.data[o + 1] = D.data[o + 2] = Math.round(255 * a); D.data[o + 3] = 255;
+    }
+    g.putImageData(D, 0, 0); this.tex = new THREE.CanvasTexture(c); this.tex.colorSpace = THREE.SRGBColorSpace;
+    const plane = (r) => new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateY(Math.PI / 2).rotateZ(r), A = plane(0), B = plane(Math.PI / 2), n = A.attributes.position.count, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4);   // lunga 1 verso -z, larga 1
+    pos.set(A.attributes.position.array); pos.set(B.attributes.position.array, n * 3); uv.set(A.attributes.uv.array); uv.set(B.attributes.uv.array, n * 2);
+    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); this.geo.setIndex([...A.index.array, ...[...B.index.array].map((q) => q + n)]);
+    const mat = () => new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
+    this.out = mat(); this.core = mat(); this.jet = []; this.host = null; this.pop = 0; this.on = false;
+    for (let i = 0; i < 2; i++) { const o = new THREE.Group(), a = new THREE.Mesh(this.geo, this.out), b = new THREE.Mesh(this.geo, this.core); a.renderOrder = b.renderOrder = 7; for (const m of [o, a, b]) { m.userData.fx = true; m.frustumCulled = false; } o.add(a, b); o.visible = false; this.jet.push({ o, a, b }); }
+  }
+  burst(k = 1) { this.pop = Math.max(this.pop, 0.09 * k); }
+  // k: spinta del NOS (0..1), hex: colore, at: bocche degli scarichi [[x, y, z]], G: il modello, big: quanto è grosso il veicolo
+  update(dt, k, hex, at, G, big = 1) {
+    const p = this.pop > 0; if (p) this.pop -= dt;
+    if (k < 0.02 && !p) { if (this.on) { this.on = false; for (const j of this.jet) j.o.visible = false; } return; }
+    this.on = true; if (this.host !== G) { this.host = G; for (const j of this.jet) G.add(j.o); }
+    if (k >= 0.02) { this.out.color.set(hex); this.core.color.set('#dfeaff'); } else { this.out.color.set('#ff7a1e'); this.core.color.set('#ffe2a0'); }
+    this.jet.forEach((j, i) => {
+      const q = at[i]; j.o.visible = !!q; if (!q) return; const f = 0.78 + Math.random() * 0.44, len = (k >= 0.02 ? (0.35 + 0.75 * k) * f : 0.42 * f) * big, w = (k >= 0.02 ? 0.24 + 0.08 * k : 0.22) * (0.9 + Math.random() * 0.2) * big;
+      j.o.position.set(q[0], q[1], q[2]); j.a.scale.set(w, w, len); j.b.scale.set(w * 0.42, w * 0.42, len * 0.55);
+    });
+  }
+}

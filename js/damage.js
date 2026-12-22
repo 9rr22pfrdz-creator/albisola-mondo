@@ -193,7 +193,7 @@ export class Dmg {
     if (this.ready) return; this.ready = true;
     const G = this.M.group, L = this.L, wheelSet = new Set(); for (const w of this.M.wheels || []) w.steer.traverse((o) => wheelSet.add(o));
     G.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.matrixWorld).invert();
-    const meshes = []; G.traverse((o) => { if (o.isMesh && !wheelSet.has(o)) meshes.push(o); });
+    const meshes = []; G.traverse((o) => { if (o.isMesh && !wheelSet.has(o) && !o.userData.fx) meshes.push(o); });   // userData.fx: luci sotto la scocca (js/tunelook.js), non sono lamiera
     const pivots = new Map(), side = Math.random() < 0.5 ? 1 : -1;
     const pivot = (id) => { let p = pivots.get(id); if (!p) { const h = hingeOf(L, id, side); p = new THREE.Group(); p.position.copy(h.p); G.add(p); p.updateMatrixWorld(true);
       pivots.set(id, p); this.parts.push({ id, kind: KIND[id], piv: p, h, st: 0, hp: 0, ang: 0, av: 0, rest: h.p.clone() }); } return p; };
@@ -218,17 +218,23 @@ export class Dmg {
           this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null });
         }
         m.parent.remove(m); if (this.M.ownGeo) m.geometry.dispose();
-      } else {     // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
-        m.geometry = m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
-        const id = partOf(L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0);
-        if (id) pivot(id).attach(m);
-        m.updateMatrixWorld(true);
-        const toG = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
-        this.def.push({ m, rest: m.geometry.attributes.position.array.slice(), toG, toM: toG.clone().invert(), small: true, c: c.clone() });
-      }
+      } else this.small(m, rel, inv, pivot);   // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
     }
     this.M.ownGeo = true;
     for (const p of this.parts) { const bb = new THREE.Box3().setFromObject(p.piv), inv2 = new THREE.Matrix4().copy(G.matrixWorld).invert(); p.c = bb.getCenter(new THREE.Vector3()).applyMatrix4(inv2); }
+  }
+  small(m, rel, inv, pivot) {
+    m.geometry = m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
+    const id = partOf(this.L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0), p = id && pivot(id);
+    if (p) p.attach(m);
+    m.updateMatrixWorld(true);
+    const toG = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+    this.def.push({ m, rest: m.geometry.attributes.position.array.slice(), toG, toM: toG.clone().invert(), small: true, c: c.clone() });
+  }
+  // un pezzo montato dopo (alettone, scarico: js/tunelook.js) su una scocca già divisa
+  adopt(m) {
+    const G = this.M.group; G.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.matrixWorld).invert();
+    this.small(m, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), inv, (id) => { const p = this.parts.find((q) => q.id === id); return p && p.st !== 2 ? p.piv : null; });
   }
   // un colpo: (lx, lz) punto d'urto e (dx, dz) direzione verso l'interno, nel sistema del modello; amount = forza del colpo
   // (ammaccature e pezzi), loss = salute tolta (di solito amount / TOUGH)

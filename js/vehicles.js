@@ -393,14 +393,16 @@ function carModelGeo(P, hi, wheels = true) {
 export const TINT = { wind: 0.24, side: 0.36, van: 0.45, rside: 0.5, rear: 0.56 };
 // una ruota centrata nell'origine (asse x), lato esterno verso x = side
 const WHEELS = new Map();
-function wheelGeo(P, hi, side) {
-  const key = P.wr + '|' + (hi ? 1 : 0) + '|' + side + '|' + (P.cap ? 1 : 0); let g = WHEELS.get(key); if (g) return g;
+// rim: colore dei cerchi verniciati (gt58, js/tunelook.js); senza, quelli di serie
+export function wheelGeo(P, hi, side, rim = null) {
+  const key = P.wr + '|' + (hi ? 1 : 0) + '|' + side + '|' + (P.cap ? 1 : 0) + (rim ? '|' + rim : ''); let g = WHEELS.get(key); if (g) return g;
   const WR = P.wr, parts = [], add = (q, hex) => { const nq = q.index ? q.toNonIndexed() : q; nq.computeVertexNormals(); const c = lin(hex), n = nq.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } nq.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(nq); };
   add(new THREE.CylinderGeometry(WR, WR, 0.2, hi ? 12 : 6).rotateZ(Math.PI / 2), '#151515');
   if (hi) {
-    if (P.cap) add(new THREE.CylinderGeometry(WR * 0.62, WR * 0.66, 0.025, 12).rotateZ(Math.PI / 2).translate(side * 0.1, 0, 0), '#9a9fa5');
-    else { add(new THREE.CylinderGeometry(WR * 0.66, WR * 0.66, 0.02, 12).rotateZ(Math.PI / 2).translate(side * 0.095, 0, 0), '#3a3d42');
-      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(new THREE.BoxGeometry(0.02, WR * 0.6, 0.06).translate(0, WR * 0.3, 0).rotateX(a).translate(side * 0.105, 0, 0), '#b9bec4'); } }
+    if (P.cap) add(new THREE.CylinderGeometry(WR * 0.62, WR * 0.66, 0.025, 12).rotateZ(Math.PI / 2).translate(side * 0.1, 0, 0), rim || '#9a9fa5');
+    else { add(new THREE.CylinderGeometry(WR * 0.66, WR * 0.66, 0.02, 12).rotateZ(Math.PI / 2).translate(side * 0.095, 0, 0), rim ? '#1d1e21' : '#3a3d42');
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(new THREE.BoxGeometry(0.02, WR * 0.6, 0.06).translate(0, WR * 0.3, 0).rotateX(a).translate(side * 0.105, 0, 0), rim || '#b9bec4');
+      if (rim) add(new THREE.TorusGeometry(WR * 0.62, WR * 0.05, 5, 18).rotateY(Math.PI / 2).translate(side * 0.1, 0, 0), rim); } }   // il bordo: da lontano il colore si legge
   }
   let np = 0; for (const q of parts) np += q.attributes.position.count;
   const p = new Float32Array(np * 3), n = new Float32Array(np * 3), c = new Float32Array(np * 3); let o = 0;

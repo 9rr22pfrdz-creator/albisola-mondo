@@ -384,8 +384,9 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
     grp.add(steer); wheels.push({ steer, spin, front: !!front });
   }
   // pinza freno (non gira)
-  for (const [x, z] of [[TRK, AX_F], [-TRK, AX_F], [TRK, AX_R], [-TRK, AX_R]]) add(new THREE.BoxGeometry(0.05, 0.12, 0.1), new THREE.MeshLambertMaterial({ color: '#2a2a2a' }), x - Math.sign(x) * 0.02, WR + 0.12, z - 0.12);
-  return { group: grp, wheels, lights: { tail: tailM, rev: revM, head: headM }, paint };
+  const cal = [], calM = new THREE.MeshLambertMaterial({ color: '#2a2a2a' });
+  for (const [x, z] of [[TRK, AX_F], [-TRK, AX_F], [TRK, AX_R], [-TRK, AX_R]]) cal.push(add(new THREE.BoxGeometry(0.05, 0.12, 0.1), calM, x - Math.sign(x) * 0.02, WR + 0.12, z - 0.12));
+  return { group: grp, wheels, lights: { tail: tailM, rev: revM, head: headM }, paint, rimM, cal, calM };   // rimM, cal, calM: per le elaborazioni (js/tunelook.js)
 }
 
 // ---------------- auto degli altri: stessa tecnica dell'auto del giocatore (scocca "loftata" da sezioni arrotondate,
@@ -459,13 +460,15 @@ export const CAR_MAT = carMaterial();   // condiviso da tutte le auto in sosta
 // 36 m la scurezza sale fino a coprire tutto, e lo scambio non si vede. Non scrivono la profondità e si disegnano dopo mare, strisce e
 // pozze (renderOrder 0-3) e prima di fumo, polvere e traccianti (5-8). Il colore esce già moltiplicato per la copertura: i riflessi del
 // cielo restano pieni anche dove il vetro è chiaro. Incrinato: una ragnatela chiara. batched: per la mesh unica dei vetri vicini
-function glassMaterial(batched) {
+function glassMaterial(batched, dark = 0) {   // dark: pellicola scura in più (gt58, elaborazioni): stesso shader, cambia solo uTint
+  const uTint = { value: dark };
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.06, envMapIntensity: 1.1, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float pm;\nvarying float vPm;\nvarying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vLoc = position;');
-    sh.uniforms.uIn = uIn;   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
+    sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn;   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
     sh.fragmentShader = GLSL_CAR + `uniform vec2 uIn;
+uniform float uTint;
 varying float vPm;
 varying vec3 vLoc;
 vec2 gCell( vec2 c ) { return fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
@@ -473,19 +476,20 @@ float gWeb( vec2 p ) { vec2 b = floor( p ); float a1 = 9.0, a2 = 9.0;
 	for ( int j = - 1; j <= 1; j ++ ) for ( int i = - 1; i <= 1; i ++ ) { vec2 c = b + vec2( float( i ), float( j ) ); float d = distance( p, c + gCell( c ) ); if ( d < a1 ) { a2 = a1; a1 = d; } else if ( d < a2 ) a2 = d; }
 	return 1.0 - smoothstep( 0.02, 0.09, a2 - a1 ); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-	diffuseColor.rgb = G_COL; float gT = ( vPm - 6.0 ) * 2.0; bool gC = gT > 1.0; if ( gC ) gT -= 1.0;
+	diffuseColor.rgb = G_COL; float gT = ( vPm - 6.0 ) * 2.0; bool gC = gT > 1.0; if ( gC ) gT -= 1.0; gT = mix( gT, 0.97, uTint );
 	float gW = 0.0; if ( gC ) { vec2 q = vec2( abs( vLoc.x ) > 0.62 && abs( normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ).x ) > 0.6 ? vLoc.z : vLoc.x, vLoc.y * 1.6 + vLoc.z * 0.4 ); gW = max( gWeb( q * 7.0 ), 0.55 * gWeb( q * 17.0 + 3.7 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.68 ), 0.12 + 0.88 * gW ); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = G_ROUGH + 0.3 * gW;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
-	float gA = mix( gT * ( 1.0 - uIn.y ), 1.0, max( smoothstep( 22.0, 36.0, length( vViewPosition ) ), 0.6 * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 : 0.0 ) );
+	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( smoothstep( 22.0, 36.0, length( vViewPosition ) ), 0.6 * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 : 0.0 ) );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
   };
-  m.customProgramCacheKey = () => (batched ? 'glass2b' : 'glass2');
+  m.customProgramCacheKey = () => (batched ? 'glass3b' : 'glass3');
   CAR_MATS.push(m); return m;
 }
 export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true);
+export const GLASS_T = [0.35, 0.65, 0.92].map((k) => glassMaterial(false, k));   // vetri scurati in officina: leggeri, scuri, neri
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
 let CAR_K = 1;
 export function setCarLevel(k) { CAR_K = k; for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; uIn.value.set(0.3, 0.05 + 0.5 * Math.max(0, 1 - k)); }

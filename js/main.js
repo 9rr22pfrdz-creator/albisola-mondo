@@ -6,11 +6,14 @@ import { CarAudio } from './audio.js?v=gt57';
 import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt57';
 import { Glass } from './glass.js?v=gt57';
 import { VEHICLES, VEH, specOf, driveModel, vehHi, BOAT_VEH, warmTasks } from './vehicles.js?v=gt57';
+import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt57';
+import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt57';
+import { Officina } from './officina.js?v=gt57';
 import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt57';
 import { Traffic } from './traffic.js?v=gt57';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt57';
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt57';
-import { FX } from './fx.js?v=gt57';
+import { FX, Flames } from './fx.js?v=gt57';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, Help, Banner } from './hud.js?v=gt57';
 import { riporta, fuori } from './vecchi.js?v=gt57';
 import { Walker, makeHero } from './foot.js?v=gt57';
@@ -248,6 +251,12 @@ function homeMark() { for (const d of HOMES) { d.own = !!G.homes[d.id]; d.k = d.
 homeMark();
 G.look = normLook(G.look);   // aspetto dell'eroe (js/look.js): i salvataggi di prima prendono quello di sempre
 G.wardrobe = normWardrobe(G.wardrobe, G.look);   // i capi comprati nei negozi di vestiti (js/clothes.js), con quelli che si hanno addosso
+// elaborazioni (gt58, js/tuning.js): quella della Maestrale sta in G.heroT, quelle dei registrati nel garage (e.t), quella di un veicolo
+// guidato senza documenti in G.vt; sul modello vivo è M.tune. Dal salvataggio si tengono solo voci e stadi che esistono
+G.heroT = cleanTune(G.heroT, VEHICLES[VEH.maestrale]);
+for (const e of G.garage) if (e && VEH[e.k] !== undefined) e.t = packTune(cleanTune(e.t, VEHICLES[VEH[e.k]]));
+const specFor = (M) => applyTune(specOf(M.veh), M.tune, VEHICLES[M.veh]);   // la fisica del veicolo com'è elaborato (di serie: proprio specOf)
+const lookOf = (M) => applyLook(M, M.tune, VEHICLES[M.veh].hero ? M.H : null);
 let HEROCAR = playerCar(hexStr(G.heroC), renderer); HEROCAR.color = G.heroC;
 HEROCAR.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
 // una Maestrale nuova (dopo uno scoppio, o riverniciata): quella vecchia resta a chi la tiene (relitto) o va buttata
@@ -257,15 +266,18 @@ function newHeroCar(c = G.heroC) {
   return old;
 }
 // modello guidabile di un veicolo del catalogo: la Maestrale ha il suo, gli altri nascono dalla loro forma
-function vehModel(veh, color, D0) {   // D0: un modello già fatto (quello di un'auto rubata al traffico, con portiere e ammaccature)
+// D0: un modello già fatto (quello di un'auto rubata al traffico, con portiere e ammaccature); tune: la sua elaborazione (la Maestrale ha sempre la sua)
+function vehModel(veh, color, D0, tune) { const M = vehBase(veh, color, D0); M.tune = cleanTune(VEHICLES[veh].hero ? G.heroT : tune, VEHICLES[veh]); lookOf(M); return M; }
+function vehBase(veh, color, D0) {
   const v = VEHICLES[veh];
-  if (v.hero) return { group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color: HEROCAR.color, eye: [0.6, 1.32], siren: () => {},
+  if (v.hero) return { H: HEROCAR, group: HEROCAR.group, wheels: HEROCAR.wheels, veh, color: HEROCAR.color, eye: [0.6, 1.32], siren: () => {},
     lamps: (brk, rev) => { HEROCAR.lights.tail.color.set(brk ? '#ff2a2a' : HEROCAR.lights.on > 0.5 ? '#c01414' : '#7a0d0d'); HEROCAR.lights.rev.color.set(rev ? '#ffffff' : '#555555'); },
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = D0 || driveModel(veh, color);
   return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
-let NOW = vehModel(VSTART.veh, VSTART.color); scene.add(NOW.group);
+const REG0 = G.veh && G.veh[2] ? G.garage.find((e) => e.id === G.veh[2] && e.k === G.veh[0]) : null;
+let NOW = vehModel(VSTART.veh, VSTART.color, null, REG0 ? REG0.t : G.vt); scene.add(NOW.group); car.setSpec(specFor(NOW));
 if (G.veh && G.veh[2] && G.garage.some((e) => e.id === G.veh[2])) NOW.reg = G.veh[2];   // registrato a mio nome (officine)
 if (G.vd && G.vd.hp > HP.FIRE) { NOW.group.position.set(car.x, car.y, car.z); NOW.group.rotation.set(0, car.yaw, 0); dmgOf(NOW).restore(G.vd); }
 const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, vx, vz, w): si possono spingere
@@ -275,7 +287,7 @@ const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
-  M.group.position.set(x, y + 0.02, z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) if (w.front) w.steer.rotation.y = 0; M.night(0); M.lamps(false, false); M.siren(0);
+  M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) if (w.front) w.steer.rotation.y = 0; M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
   return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
     coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
@@ -343,7 +355,7 @@ function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o 
     return;
   }
   o.y = world.surfaceAt(o.x, o.z, o.y + 0.5);   // (gt56) poco margine: una passerella bassa sopra la strada non è la strada
-  o.M.group.position.set(o.x, o.y + 0.02 + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(0, o.yaw, o.fallen || 0, 'YXZ');
+  o.M.group.position.set(o.x, o.y + 0.02 + (o.M.rideY || 0) + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(0, o.yaw, o.fallen || 0, 'YXZ');
   for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y; }
 }
 const _pb = {};
@@ -633,7 +645,7 @@ function boardVehicle(t) {
   else if (t.kind === 'parked') { const c = t.c; world.takeParked(c); M = vehModel(c._v, c[3]); scene.add(M.group); x = c[0]; y = c._y; z = c[1]; yaw = c[2]; G.st.stolen++; }
   else { const c = t.c, D0 = traffic.adopt(c); M = vehModel(c.k, c.col, D0); if (!D0) scene.add(M.group); x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; if (!t.anim) audio.thud(2.5);
     if (!D0 && c.dmg) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
-  NOW = M; car.setSpec(specOf(M.veh)); car.place(x, z, yaw); if (!isSea(M.veh)) car.y = y;   // in mare la quota la decide il galleggiamento
+  NOW = M; car.setSpec(specFor(M)); car.place(x, z, yaw); if (!isSea(M.veh)) car.y = y;   // in mare la quota la decide il galleggiamento
   if (t.kind === 'left' && t.o.home) { t.o.home = false; G.st.planes = (G.st.planes || 0) + 1; }   // l'idrovolante preso dal suo posto
 }
 // l'idrovolante al suo posto (data/barche.json): c'è all'inizio e torna quando quello preso non c'è più (perso, bruciato,
@@ -653,7 +665,7 @@ function landVeh() {
   leaveBehind();
   const old = LEFT.find((q) => VEHICLES[q.M.veh].hero && !q.wreck); let M;
   if (old) { dropLeft(old, true); M = old.M; } else { M = vehModel(VEH.maestrale, G.heroC); scene.add(M.group); }
-  NOW = M; car.setSpec(specOf(M.veh)); hero.ride = null; HM.helmet(false);
+  NOW = M; car.setSpec(specFor(M)); hero.ride = null; HM.helmet(false);
 }
 // un tratto di mare libero vicino (per rimettere in acqua una barca incagliata o l'idrovolante): fondo almeno 2 m, largo
 function seaSpot(x, z) {
@@ -696,8 +708,8 @@ function recallVeh(id = 'mae') {
     const off = Math.max(0, r.hw - 1.3); x = r.x - Math.cos(r.a) * off; z = r.z + Math.sin(r.a) * off; y = world.surfaceAt(x, z, (onFoot ? hero.y : car.y) + 1.5); ya = r.a;
   }
   r = { a: ya };
-  const fresh = () => { const M = mae ? vehModel(VEH.maestrale, G.heroC) : vehModel(VEH[E.k], E.c); if (!mae) { M.reg = id; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); } return M; };
-  if (NOW.dead) { leaveBehind(); NOW = fresh(); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x, z, r.a); car.y = y; }
+  const fresh = () => { const M = mae ? vehModel(VEH.maestrale, G.heroC) : vehModel(VEH[E.k], E.c, null, E.t); if (!mae) { M.reg = id; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); } return M; };
+  if (NOW.dead) { leaveBehind(); NOW = fresh(); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x, z, r.a); car.y = y; }
   else if (isIt(NOW)) { car.place(x, z, r.a); car.y = y; }
   else {
     const old = LEFT.find((q) => isIt(q.M) && !q.wreck); let M = old ? old.M : null; if (old) dropLeft(old, true);
@@ -739,7 +751,7 @@ function carSpot(V, a1) {
 // un veicolo registrato: colore e ammaccature restano scritti nel garage (uno bruciato torna nuovo)
 function regSync(M) {
   if (!M || !M.reg) return; const e = G.garage.find((q) => q.id === M.reg); if (!e) { M.reg = 0; return; }
-  e.c = M.color; e.vd = M.dead ? null : M.dmg ? M.dmg.state() : null;
+  e.t = packTune(M.tune); e.c = M.color; e.vd = M.dead ? null : M.dmg ? M.dmg.state() : null;
 }
 // il garage nel menu di pausa: la Maestrale e i veicoli registrati, ognuno da farsi portare (o da togliere)
 function garFill() {
@@ -768,55 +780,59 @@ function repairPrice() {   // a misura del danno: salute persa, ammaccature, pez
   return Math.min(250, Math.round((15 + (HP.MAX - D.hp) * 0.15 + D.dents.length * 2 + parts * 8 + glass * 4 + (lamps ? 10 : 0) + (D.fireT >= 0 ? 40 : 0)) / 5) * 5);
 }
 const regPrice = () => { const v = VEHICLES[NOW.veh]; return v.two ? 60 : v.big ? 200 : 120; };
-function svItems() {
-  const v = VEHICLES[NOW.veh], rp = repairPrice(), full = G.garage.length >= GAR_MAX;
+const eur = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
+function svItems() {   // la prima pagina: i lavori dell'officina
+  const v = VEHICLES[NOW.veh], rp = repairPrice(), full = G.garage.length >= GAR_MAX, back = resale(NOW.tune, v), done = v.hero || NOW.reg;
   return [
-    { id: 'repair', t: 'Ripara', p: rp, sub: rp ? 'Carrozzeria, vetri, motore e fari come nuovi' : 'Niente da riparare', off: !rp },
-    { id: 'paint', t: 'Rivernicia', p: 40, sub: 'Scegli il colore' },
-    { id: 'reg', t: 'Registra a tuo nome', p: v.hero || NOW.reg ? 0 : regPrice(), sub: v.hero ? 'La Maestrale GT è già tua' : NOW.reg ? 'È già nel tuo garage' : full ? `Garage pieno (${GAR_MAX}): togline uno dal menu` : 'Resta tua: la fai portare dal menu, Il tuo garage', off: !!(v.hero || NOW.reg || full) },
-    { id: 'exit', t: 'Esci', p: 0, sub: 'Riprendi la guida' },
+    { id: 'repair', ico: 'chiave', n: 'Ripara', right: rp ? eur(rp) : '', p: rp, sub: rp ? 'Carrozzeria, vetri, motore e fari come nuovi' : 'Niente da riparare', off: !rp },
+    { id: 'paint', ico: 'pennello', n: 'Rivernicia', right: eur(40), p: 40, sub: 'Scegli il colore' },
+    { id: 'reg', ico: 'garage', n: 'Registra a tuo nome', right: done ? '' : eur(regPrice()), p: done ? 0 : regPrice(), sub: v.hero ? 'La Maestrale GT è già tua' : NOW.reg ? 'È già nel tuo garage' : full ? `Garage pieno (${GAR_MAX}): togline uno dal menu` : 'La ritrovi nel garage, con le sue elaborazioni', off: !!(done || full) },
+    ...(back ? [{ id: 'stock', ico: 'raddrizza', n: 'Torna di serie', right: '+ ' + eur(back), plus: true, p: 0, sub: 'Smonta tutte le elaborazioni' }] : []),
+    { id: 'exit', ico: 'strada', n: 'Esci', p: 0, sub: 'Riprendi la guida' },
   ];
 }
-function svRender() {
-  SV.items = svItems(); $('#svName').textContent = SV.g.name; $('#svMoney').textContent = fmtMoney(G.money);
-  const L = $('#svList'); L.textContent = '';
-  SV.items.forEach((it, i) => {
-    const b = document.createElement('button'); b.className = 'svI' + (i === SV.sel && SV.pal < 0 ? ' sel' : ''); b.disabled = !!it.off;
-    const a = document.createElement('span'); a.textContent = it.t; const sm = document.createElement('small'); sm.textContent = it.sub; a.appendChild(sm);
-    const pr = document.createElement('b'); pr.textContent = it.p ? it.p + ' €' : ''; b.append(a, pr);
-    b.addEventListener('click', (e) => { e.preventDefault(); SV.sel = i; svPick(i); }); L.appendChild(b);
-  });
-  const P = $('#svPal'); P.classList.toggle('hide', SV.pal < 0); P.textContent = '';
-  if (SV.pal >= 0) PAINT.forEach((c, k) => { const b = document.createElement('button'); b.style.background = hexStr(c); b.className = k === SV.pal ? 'sel' : ''; b.title = 'Rivernicia'; b.addEventListener('click', (e) => { e.preventDefault(); SV.pal = k; svPaint(k); }); P.appendChild(b); });
-  $('#svHint').textContent = isTouch ? '' : SV.pal >= 0 ? '←→ scegli il colore · Invio vernicia · Esc indietro' : '↑↓ scegli · Invio conferma · Esc esci';
+// la schermata (js/officina.js) e i suoi agganci: anteprima sul veicolo vero, acquisti, lavori
+const OFF = new Officina({
+  touch: isTouch, colors: PAINT, paintPrice: 40, veh: () => VEHICLES[NOW.veh], tune: () => NOW.tune, spec0: () => specOf(NOW.veh), color: () => NOW.color, money: () => G.money,
+  services: () => (SV.items = svItems()), service: (id, c) => { if (id === 'paint') svPaint(c); else svPick(id); },
+  look: (t) => applyLook(NOW, t || NOW.tune, NOW.H || null), paint: (c) => svColor(c ?? NOW.color), close: () => { if (SV.st === 'menu') svClose(); },
+  buy: (t, cost) => { if (cost > G.money) { flash('Non hai abbastanza soldi'); return false; } if (cost) addMoney(-cost, cost > 0 ? 'elaborazione' : 'pezzo reso'); setTune(NOW, t); G.st.tunes = (G.st.tunes || 0) + (cost > 0 ? 1 : 0); audio.wrench(cost > 0); writeSave(); return true; },
+  click: (k) => audio.tick(k), shift: (x, y) => { if (x || y) camera.setViewOffset(innerWidth, innerHeight, -x * innerWidth / 2, y * innerHeight / 2, innerWidth, innerHeight); else if (camera.view) camera.clearViewOffset(); },
+});
+// monta un'elaborazione: modello, fisica e (Maestrale, registrati) la scheda che la ricorda
+function setTune(M, t) {
+  const v = VEHICLES[M.veh]; M.tune = cleanTune(t, v); lookOf(M); if (v.hero) G.heroT = { ...M.tune }; regSync(M);
+  if (M === NOW) { const k = car.nosK, had = !!car.S.nos; car.setSpec(specFor(M)); if (had && car.S.nos && !SV.st) car.nosK = k; }
+  return M.tune;
 }
+function svColor(c) { if (SV.col === c) return; SV.col = c; if (NOW.mat) NOW.mat.userData.u.uPaint.value.setHex(c); else if (NOW.H) NOW.H.paint.color.setHex(c); }   // colore in anteprima sulla vernice che c'è già
 function svOpen(g) {
-  SV.g = g; SV.st = 'menu'; SV.pal = -1; SV.snap = true; SV.items = svItems(); SV.sel = SV.items.findIndex((it) => !it.off);
+  SV.g = g; SV.st = 'menu'; SV.snap = true; SV.col = NOW.color;
   // il veicolo va dritto sul ponte col muso verso il fondo (lo stacco della camera nasconde lo spostamento)
   const p = roomToWorld(g, 0, 0, Math.max(roomPlan(g).zc, GWT + 0.4 + VEHICLES[NOW.veh].L / 2), _svP);
   car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
-  document.body.classList.add('svc'); $('#svc').classList.remove('hide'); $('#svPanel').classList.remove('hide'); svRender();
-  help.tip('officina2', 'Qui puoi riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, Il tuo garage, come la Maestrale.', 9);
+  document.body.classList.add('svc'); $('#svc').classList.remove('hide'); if (car.S.nos) car.nosK = 1; OFF.show(g.name);
+  help.tip('officina2', 'Qui puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, Il tuo garage, con le sue elaborazioni.', 9);
 }
 function svClose() {
-  SV.st = ''; SV.armed = false; SV.pal = -1; SV.job = null;
+  if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
+  OFF.hide(); SV.st = ''; SV.armed = false; SV.job = null;
   document.body.classList.remove('svc'); $('#svc').classList.add('hide'); $('#svFade').classList.remove('on');
 }
-function svPick(i) {
-  const it = SV.items[i]; if (!it || it.off || SV.st !== 'menu') return;
+function svPick(id) {   // un lavoro della prima pagina, per nome (o per numero di riga)
+  const L = svItems(), it = typeof id === 'number' ? L[id] : L.find((q) => q.id === id); if (!it || it.off || SV.st !== 'menu' || it.id === 'paint') return;
   if (it.id === 'exit') { svClose(); return; }
-  if (it.id === 'paint') { SV.pal = Math.max(0, PAINT.indexOf(NOW.color)); svRender(); return; }
-  if (G.money < it.p) { flash('Non hai abbastanza soldi (' + it.p + ' €)'); return; }
+  if (G.money < it.p) { flash('Non hai abbastanza soldi (' + eur(it.p) + ')'); return; }
   svWork(it.id, it.p);
 }
-function svPaint(k) {
-  if (SV.st !== 'menu') return;
-  if (PAINT[k] === NOW.color) { flash('È già di questo colore'); return; }
+function svPaint(c) {   // c: il colore, o il suo numero nella tavolozza
+  if (c < PAINT.length && !PAINT.includes(c)) c = PAINT[c]; if (SV.st !== 'menu') return;
+  if (c === NOW.color) { flash('È già di questo colore'); return; }
   if (G.money < 40) { flash('Non hai abbastanza soldi (40 €)'); return; }
-  svWork('paint', 40, PAINT[k]);
+  svWork('paint', 40, c);
 }
 function svWork(id, price, arg) {
-  SV.st = 'work'; SV.t = 0; SV.job = { id, price, arg, done: false, ding: 0 }; $('#svPanel').classList.add('hide'); $('#svFade').classList.add('on');
+  SV.st = 'work'; SV.t = 0; SV.job = { id, price, arg, done: false, ding: 0 }; OFF.veil(true); $('#svFade').classList.add('on');
 }
 // rifà il modello del veicolo che guido (nuovo di fabbrica, o solo di un altro colore con le stesse ammaccature)
 function rebuildNow(color, keep) {
@@ -827,17 +843,18 @@ function rebuildNow(color, keep) {
     oh.group.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) mats.add(m); });
     for (let i = ENVM.length - 1; i >= 0; i--) if (mats.has(ENVM[i][0])) ENVM.splice(i, 1);
   } else { if (old.mat) freeCarMat(old.mat); if (old.dmg) old.dmg.dispose(); }
-  const M = vehModel(old.veh, color); M.reg = old.reg; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
-  M.group.position.set(car.x, car.y + 0.02, car.z); M.group.rotation.set(0, car.yaw, 0); M.group.updateMatrixWorld(true);
+  const M = vehModel(old.veh, color, null, old.tune); M.reg = old.reg; M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
+  M.group.position.set(car.x, car.y + 0.02 + (M.rideY || 0), car.z); M.group.rotation.set(0, car.yaw, 0); M.group.updateMatrixWorld(true);
   if (st) dmgOf(M).restore(st);
-  NOW = M; regSync(M);
+  NOW = M; SV.col = color; regSync(M);
 }
 function svDo(job) {
   const v = VEHICLES[NOW.veh];
   if (job.id === 'repair') { rebuildNow(NOW.color, false); addMoney(-job.price, 'riparazione'); G.st.repairs = (G.st.repairs || 0) + 1; }
-  else if (job.id === 'paint') { rebuildNow(job.arg, true); addMoney(-job.price, 'verniciatura'); SV.pal = -1; }
+  else if (job.id === 'paint') { rebuildNow(job.arg, true); addMoney(-job.price, 'verniciatura'); }
+  else if (job.id === 'stock') { const b = resale(NOW.tune, v); setTune(NOW, {}); addMoney(b, 'pezzi resi'); }
   else if (job.id === 'reg') {
-    G.garN = (G.garN || 0) + 1; const e = { id: G.garN, k: v.k, c: NOW.color, vd: null }; G.garage.push(e); NOW.reg = e.id; regSync(NOW);
+    G.garN = (G.garN || 0) + 1; const e = { id: G.garN, k: v.k, c: NOW.color, t: packTune(NOW.tune), vd: null }; G.garage.push(e); NOW.reg = e.id; regSync(NOW);
     addMoney(-job.price, 'registrazione'); help.tip('garage', 'Registrato! Dal menu (☰ o Esc), Il tuo garage, te lo fai portare dove sei, come la Maestrale.', 9);
   }
   writeSave();
@@ -848,19 +865,19 @@ function updateService(dt) {
   if ((SV.nearT -= dt) <= 0) {
     SV.nearT = 0.5; const px = inCar ? car.x : hero.x, pz = inCar ? car.z : hero.z; let bd = 70; SV.near = null;
     for (const g of world.garagesNear(px, pz, 70, _gn)) { const d = Math.hypot(g.x - px, g.z - pz); if (d < bd) { bd = d; SV.near = g; } }
-    if (SV.near && bd < 35 && ST.started) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per riparare, riverniciare o registrarlo a tuo nome.', 10);
+    if (SV.near && bd < 35 && ST.started) help.tip('officina', 'Le officine e i gommisti con la chiave inglese sulla mappa hanno il portone aperto: entra col veicolo fin sul ponte sollevatore per elaborarlo, ripararlo, riverniciarlo o registrarlo a tuo nome.', 10);
   }
   MECH.update(dt, SV.st ? SV.g : SV.near, SV.st === 'work');
   const at = inCar ? world.garageAt(car.x, car.z, car.y) : null;
   if (!at) { SV.armed = true; if (SV.st) svClose(); return; }
   if (SV.st) {
-    car.u = car.v = car.r = 0;
+    car.u = car.v = car.r = 0; if (SV.st === 'menu' && !ST.paused) OFF.update(dt);
     if (SV.st === 'work') {
       const J = SV.job; SV.t += dt;
       if (SV.t > 0.35 + J.ding * 0.3 && J.ding < 3) { J.ding++; audio.thud(0.9 + Math.random() * 0.6); }
       if (!J.done && SV.t > 0.95) { J.done = true; svDo(J); }
       if (SV.t > 1.15) $('#svFade').classList.remove('on');
-      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; $('#svPanel').classList.remove('hide'); SV.items = svItems(); if (SV.items[SV.sel] && SV.items[SV.sel].off) SV.sel = SV.items.findIndex((it) => !it.off); svRender(); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : 'Ora è tua: la trovi in Il tuo garage'); }
+      if (SV.t > 1.7) { SV.st = 'menu'; SV.job = null; OFF.veil(false); flash(J.id === 'repair' ? 'Come nuova' : J.id === 'paint' ? 'Riverniciata' : J.id === 'stock' ? 'Tutto di serie' : 'Ora è tua: la trovi in Il tuo garage'); }
     }
     return;
   }
@@ -874,23 +891,7 @@ function updateService(dt) {
 }
 // ✕ del pannello: chiude il menu del negozio o quello dell'officina
 $('#svX').addEventListener('click', (e) => { e.preventDefault(); if (MENU.open) MENU.hide(); else if (SV.st === 'menu') svClose(); });
-function svKey(e) {
-  const c = e.code; e.preventDefault(); if (e.repeat || SV.st !== 'menu') return;
-  if (SV.pal >= 0) {
-    if (c === 'ArrowLeft' || c === 'KeyA') { SV.pal = (SV.pal + PAINT.length - 1) % PAINT.length; svRender(); }
-    else if (c === 'ArrowRight' || c === 'KeyD') { SV.pal = (SV.pal + 1) % PAINT.length; svRender(); }
-    else if (c === 'ArrowUp' || c === 'KeyW') { SV.pal = (SV.pal + PAINT.length - 6) % PAINT.length; svRender(); }
-    else if (c === 'ArrowDown' || c === 'KeyS') { SV.pal = (SV.pal + 6) % PAINT.length; svRender(); }
-    else if (c === 'Enter' || c === 'Space') svPaint(SV.pal);
-    else if (c === 'Escape' || c === 'Backspace') { SV.pal = -1; svRender(); }
-    return;
-  }
-  const n = SV.items.length, step = (d) => { for (let k = 1; k <= n; k++) { const i = (SV.sel + d * k + n * 4) % n; if (!SV.items[i].off) { SV.sel = i; break; } } svRender(); };
-  if (c === 'ArrowUp' || c === 'KeyW') step(-1);
-  else if (c === 'ArrowDown' || c === 'KeyS') step(1);
-  else if (c === 'Enter' || c === 'Space') svPick(SV.sel);
-  else if (c === 'Escape' || c === 'Backspace') svClose();
-}
+function svKey(e) { e.preventDefault(); if (e.repeat || SV.st !== 'menu') return; OFF.key(e.code); }
 function hornSet(on) {
   const v = VEHICLES[NOW.veh];
   if (ST.mode !== 'car') { ST.horn = false; audio.horn(false); return; }
@@ -933,7 +934,7 @@ const INT = new Interior({ scene, camera, renderer, world, hero, HERO, doors: DO
 // concessionari (js/dealer.js): la camera sul veicolo scelto, la stanza, lo sportello che consegna e ritira i veicoli
 SHOPC.frame = (f) => INT.frame(f); SHOPC.room = () => INT.B;
 SHOPC.deal = dealDesk({ get G() { return G; }, world, scene, car, traffic, LEFT, GAR_MAX, now: () => NOW, vehModel, leaveBehind, dropLeft, audio, get help() { return help; }, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), writeSave: () => writeSave(),
-  setNow: (M, x, y, z, a) => { NOW = M; NOW.fallen = 0; car.setSpec(specOf(M.veh)); car.place(x, z, a); car.y = y; M.group.position.set(x, y + 0.02, z); M.group.rotation.set(0, a, 0); } });
+  setNow: (M, x, y, z, a) => { NOW = M; NOW.fallen = 0; car.setSpec(specFor(M)); car.place(x, z, a); car.y = y; M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, a, 0); } });
 // rapine e colpi nei negozi (js/heist.js): chi lavora e i clienti sono bersagli (TGT, più sotto); la cassa si raccoglie da terra
 const HEIST = new Heist({ IN: INT, hero, cash: (v) => { addMoney(v, 'raccolti'); audio.cash(); }, flash: (t) => flash(t),
   menuClose: () => { if (MENU.open) { INT.keep = true; MENU.hide(); } },
@@ -1018,7 +1019,7 @@ function homeCar(d, H, sp, dd) {
   else { o = LEFT.find((q) => q.mine && !q.wreck && atSpot(q.x, q.z, sp)); if (o) M = o.M; }
   if (M && !isSea(M.veh)) {
     if (o) o.casa = d.id;
-    H.car = { k: VEHICLES[M.veh].k, c: M.color, reg: M.reg || 0, vd: M.dmg && !M.dead ? M.dmg.state() : null, a: +(o ? o.yaw : car.yaw).toFixed(3) };
+    H.car = { k: VEHICLES[M.veh].k, c: M.color, reg: M.reg || 0, t: packTune(M.tune), vd: M.dmg && !M.dead ? M.dmg.state() : null, a: +(o ? o.yaw : car.yaw).toFixed(3) };
     HLIVE.add(d.id); return;
   }
   if (HLIVE.has(d.id)) { HLIVE.delete(d.id); H.car = null; return; }   // portato via (o bruciato): il posto è libero
@@ -1026,7 +1027,7 @@ function homeCar(d, H, sp, dd) {
   const C = H.car, vi = VEH[C.k], V = VEHICLES[vi]; if (vi === undefined) { H.car = null; return; }
   // la Maestrale è una sola, un veicolo registrato pure: se è già in giro (richiamato dal garage), qui non c'è più
   if ((V.hero && (VEHICLES[NOW.veh].hero || LEFT.some((q) => VEHICLES[q.M.veh].hero))) || (C.reg && (NOW.reg === C.reg || LEFT.some((q) => q.M.reg === C.reg)))) { H.car = null; return; }
-  const Mn = V.hero ? vehModel(VEH.maestrale, G.heroC) : vehModel(vi, C.c), y = world.surfaceAt(sp[0], sp[1], world.groundAt(sp[0], sp[1]) + 2), a = C.a ?? sp[2];
+  const Mn = V.hero ? vehModel(VEH.maestrale, G.heroC) : vehModel(vi, C.c, null, C.t), y = world.surfaceAt(sp[0], sp[1], world.groundAt(sp[0], sp[1]) + 2), a = C.a ?? sp[2];
   if (!V.hero) Mn.group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
   if (C.reg && G.garage.some((e) => e.id === C.reg)) Mn.reg = C.reg;
   scene.add(Mn.group); if (C.vd) { Mn.group.position.set(sp[0], y, sp[1]); Mn.group.rotation.set(0, a, 0); dmgOf(Mn).restore(C.vd); }
@@ -1711,6 +1712,7 @@ function poiInfo(q) {
   const foot = 'Si prende a piedi passandoci sopra';
   let ty = q.t || '', L = [], P = null;
   if (q.k === 'officina') L = ['Ci entri col veicolo dal portone aperto e ti fermi sul ponte sollevatore: si apre il menu.',
+    'Elabora: motore, turbina, NOS, cambio, assetto, gomme, freni, peso e aspetto. Prezzi secondo il veicolo; tornando di serie ti ridanno metà.',
     'Ripara: il prezzo dipende dal danno (carrozzeria, pezzi, fari, fumo e fuoco).', 'Rivernicia: 40 €, scegli il colore.',
     `Registra a tuo nome: 60 € scooter e moto, 120 € auto, 200 € mezzi grandi. Poi te lo fai portare dal menu, «Il tuo garage» (fino a ${GAR_MAX} veicoli).`];
   else if (q.k === 'armeria') L = ['Ci entri a piedi dalla porta a vetri: al bancone l\'armiere ti mostra la merce.',
@@ -2298,7 +2300,7 @@ function updateCamera(dt) {
   if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3 && Math.hypot(camPos.x - hero.x, camPos.z - hero.z) > 0.85;
-  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 : 60 - (ST.fcam === 3 ? 14 : 6) * ST.aimK;   // max +7° con la velocità; mirando a piedi un po' più stretto
+  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 + 8 * (car.nosF || 0) : 60 - (ST.fcam === 3 ? 14 : 6) * ST.aimK;   // max +7° con la velocità; mirando a piedi un po' più stretto
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 
@@ -2643,6 +2645,7 @@ function writeSave() {
   G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
   if (car.fly || car.sink) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale
   regSync(NOW); for (const o of LEFT) regSync(o.M);
+  G.vt = NOW.dead || NOW.reg || VEHICLES[NOW.veh].hero || car.fly || car.sink ? undefined : packTune(NOW.tune);   // elaborazioni di un veicolo senza documenti (gt58)
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
   G.hour = +DN.hour.toFixed(2);
@@ -2683,8 +2686,9 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col); scene.add(NOW.group); car.setSpec(specOf(NOW.veh)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, garFill, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
+Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
@@ -2712,7 +2716,7 @@ addEventListener('blur', () => { if (document.hidden) setBackground(true); });
 const TVIEW = { x: 0, z: 0, dx: 0, dz: 1 }, TX = { horn: false, siren: false, L: 4.3, W: 1.8, m: 1300, view: TVIEW }, _tv = new THREE.Vector3();
 // giorno e notte: l'ora avanza, e sole (o luna), cielo, nebbia, mare e fari la seguono
 let clockShown = '';
-const ENVM = []; HEROCAR.group.traverse((o) => { const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
+const ENVM = []; for (const m of LOOK_MATS) ENVM.push([m, 1]); HEROCAR.group.traverse((o) => { const m = o.material; if (m && m.envMap && !ENVM.some((q) => q[0] === m)) ENVM.push([m, m.envMapIntensity]); });
 function dayNight(dt, fx, fz) {
   DN.mode = OPT.time || 'auto'; dnUpdate(dt); dnMaterials();
   SUN_DIR.copy(DN.dir); sun.color.copy(DN.light); sun.intensity = DN.lightI;
@@ -2887,13 +2891,21 @@ function updateSea(dt) {
   }
   if (ST.mode === 'car' && isSea(NOW.veh) && !NOW.dead) { const d = car.speed * dt; if (car.fly) G.st.flyKm = (G.st.flyKm || 0) + d / 1000; else G.st.seaKm = (G.st.seaKm || 0) + d / 1000; }
 }
+// elaborazioni in marcia (gt58): fiamme dagli scarichi col NOS e negli scoppiettii. Chi non le ha non paga niente
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FLAMES = new Flames(); let popSeen = 0;
+function tuneFx(dt) {
+  const S = car.S, k = ST.mode === 'car' ? car.nosF || 0 : 0;
+  if (audio.popN !== popSeen) { popSeen = audio.popN; if (S.exh && ST.mode === 'car' && !NOW.dead) FLAMES.burst(0.6 + 0.3 * S.exh); }
+  if (k < 0.02 && !FLAMES.on && FLAMES.pop <= 0) return;
+  FLAMES.update(dt, k, flameColor(NOW.tune), exhaustOf(NOW.veh, NOW.tune), NOW.group, NOW.two ? 0.75 : 1);
+}
 function carEvents() {
   for (const e of car.events) {
     if (e.t === 'takeoff') { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; audio.thud(0.6); continue; }   // idrovolante (js/car.js)
     if (e.t === 'splashdown') { flash('Ammarato'); audio.thud(1.6); continue; }
     if (e.t === 'crash') { if (!NOW.dead) { flash('Schianto!'); dmgOf(NOW); explodeVehicle({ M: NOW, x: car.x, y: car.y, z: car.z, me: true }); } continue; }
     if (e.t === 'hit') ST.hitT = 0; else if (e.t === 'loop') fallOff(0.7); else if (e.t === 'whland') audio.thud(Math.min(2, e.v * 0.4));   // impennata: ribaltata all'indietro, o la ruota che torna giù
-    if (e.t === 'hit' || e.t === 'smash') carHitDamage(e); if (e.t === 'land' && e.v > 8 && !NOW.dead) dmgOf(NOW).hp -= 4 * (e.v - 8) ** 1.5 / TOUGH; if (e.t === 'shift') audio.shiftSound(e.up); else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
+    if (e.t === 'hit' || e.t === 'smash') carHitDamage(e); if (e.t === 'land' && e.v > 8 && !NOW.dead) dmgOf(NOW).hp -= 4 * (e.v - 8) ** 1.5 / TOUGH; if (e.t === 'shift') audio.shiftSound(e.up, car); else if (e.t === 'bov') { if (ST.mode === 'car') audio.blowoff(e.k * 1.1); } else if (e.t === 'hit') audio.thud(e.v); else if (e.t === 'land') audio.thud(e.v * 0.5); else if (e.t === 'smash') { G.st.smash++; if (smashCD <= 0) { audio.smash(e.v, e.m); smashCD = 0.06; } } }
 }
 // suggerimenti vicino alle porte dei negozi (una volta sola per tipo)
 let doorT = 0;
@@ -2952,7 +2964,7 @@ function frame(now) {
   }
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-  const PCg = NOW.group; PCg.position.set(car.x, car.y + 0.02, car.z);
+  const PCg = NOW.group; PCg.position.set(car.x, car.y + 0.02 + (NOW.rideY || 0), car.z);
   PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw); PCg.rotateX(-car.pitch - car.bodyPitch);
   if (NOW.two && car.wh > 0.001 && !NOW.fallen) {   // impennata: gira attorno alla ruota dietro (sale e arretra il centro)
     const b = car.S.b, w = car.wh; PCg.position.x -= fx * b * (1 - Math.cos(w)); PCg.position.z -= fz * b * (1 - Math.cos(w)); PCg.position.y += b * Math.sin(w); PCg.rotateX(-w);
@@ -2965,8 +2977,8 @@ function frame(now) {
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   for (const w of NOW.wheels) { w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
-  poseRider(dt);
-  NOW.night(ST.mode === 'car' ? DN.lamps : 0);
+  poseRider(dt); if (!ST.paused) tuneFx(dt);
+  NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.9 : 0.3 + 0.7 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
@@ -2974,6 +2986,7 @@ function frame(now) {
   { const lead = ST.mode === 'car' ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
   updateCamera(dt);
   if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
+  if (car.nosF > 0.02 && ST.mode === 'car' && !ST.paused && !CALM) { const k = 0.022 * car.nosF; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }   // NOS: trema appena
   // sole e ombre seguono il giocatore
   const py = ST.mode === 'car' ? car.y : hero.y;
   dayNight(ST.paused ? 0 : dt, fx, fz);

@@ -139,12 +139,30 @@ export class CarAudio {
     }
     this.fireG.gain.setTargetAtTime(Math.min(0.5, lvl * 0.5), c.currentTime, 0.15); this.fireLfo.frequency.setTargetAtTime(9 + Math.random() * 9, c.currentTime, 0.05);
   }
-  shiftSound(up) {
+  // ---- elaborazioni (gt58): soffio della valvola della turbina, sibilo del NOS, rumori dell'officina
+  noiseHit(type, f0, f1, q, g0, dur, at = 0) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime + at, s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(g0, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+  }
+  blowoff(k = 1) { this.noiseHit('bandpass', 4200, 1100, 1.4, 0.3 * k, 0.34); if (k > 0.6) for (let i = 0; i < 3; i++) this.noiseHit('bandpass', 2400 - i * 300, 1500, 3, 0.1 * k, 0.07, 0.2 + i * 0.075); }
+  nosHiss(k) {
+    const c = this.ctx; if (!c || (!this.nosG && k <= 0)) return;   // i nodi nascono la prima volta che si preme
+    if (!this.nosG) { const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3600; const l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 420; const lg = c.createGain(); lg.gain.value = 2.2;
+      this.nosG = c.createGain(); this.nosG.gain.value = 0; s.connect(f); f.connect(this.nosG); s.connect(l); l.connect(lg); lg.connect(this.nosG); this.nosG.connect(this.master); s.start(); this.nosK = 0; }
+    if (k > 0.05 && this.nosK <= 0.05) this.noiseHit('highpass', 6500, 2600, 0.7, 0.22, 0.28);   // l'apertura della bombola
+    if (k !== this.nosK) { this.nosK = k; this.nosG.gain.setTargetAtTime(k * 0.13, c.currentTime, 0.04); }
+  }
+  tick(k = 0) {   // spostarsi (0) o entrare (1) in una voce del menu dell'officina
+    const c = this.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(k ? 880 : 620, t); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.06);
+  }
+  wrench(paid) { for (let i = 0; i < 9; i++) this.noiseHit('bandpass', 2600, 1900, 4, 0.13, 0.035, i * 0.042); this.noiseHit('bandpass', 1500, 500, 3, 0.25, 0.1, 0.42); if (paid) this.cash(); }   // avvitatore, poi il pezzo che va a posto
+  shiftSound(up, car = null) {
     const c = this.ctx; if (!c) return; const t = c.currentTime;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = up ? 2400 : 1600; f.Q.value = 2;
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(up ? 0.25 : 0.15, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.25);
-    if (up && this.boost > 0.5) { for (let i = 0; i < 2; i++) setTimeout(() => this.pop(0.6), 30 + i * 60); }
+    if (up && car && car.S.turbo && this.boost > 0.4) this.blowoff(0.7 * this.boost);
+    if (up && this.boost > 0.5) { if (car && car.S.exh) this.popN = (this.popN || 0) + 1; for (let i = 0; i < 2; i++) setTimeout(() => this.pop(0.6), 30 + i * 60); }
   }
   // sirena bitonale: kind 1 polizia, 2 ambulanza, 3 pompieri (0 spenta)
   siren(kind) {
@@ -353,17 +371,18 @@ export class CarAudio {
     const ped = !!car.S.pedal; this.pedal(car, thr, ped ? on : 0); if (ped) { on = 0; this.popT = 0; }   // in bici: niente motore, catena e ruota libera
     this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
     this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);
-    const load = Math.max(thr, 0.15);
-    this.engF.frequency.setTargetAtTime(260 + rpm * 0.33 * (0.45 + thr * 0.9), t, tc);
-    this.engG.gain.setTargetAtTime(on * (0.16 + 0.26 * load + rpm / 7200 * 0.12), t, tc);
+    const load = Math.max(thr, 0.15), X = car.S.exh || 0, T = car.S.turbo;   // X: stadio dello scarico elaborato, T: turbina (gt58); 0 e niente di serie
+    this.engF.frequency.setTargetAtTime((260 + rpm * 0.33 * (0.45 + thr * 0.9)) * (1 + 0.14 * X), t, tc);
+    this.engG.gain.setTargetAtTime(on * (0.16 + 0.26 * load + rpm / 7200 * 0.12) * (1 + 0.09 * X), t, tc);
     this.intF.frequency.setTargetAtTime(500 + rpm * 0.4, t, tc);
-    this.intG.gain.setTargetAtTime(on * thr * (0.04 + rpm / 7200 * 0.16), t, tc);
-    this.boost += ((thr > 0.5 && rpm > 2800 ? 1 : 0) - this.boost) * Math.min(1, dt * (thr > 0.5 ? 1.5 : 6));
-    this.turbo.frequency.setTargetAtTime(2200 + rpm * 0.6 * this.boost, t, tc);
-    this.turboG.gain.setTargetAtTime(on * this.boost * 0.012, t, tc);
+    this.intG.gain.setTargetAtTime(on * thr * (0.04 + rpm / 7200 * 0.16) * (1 + 0.1 * X + (T ? 0.3 * car.boost : 0)), t, tc);
+    if (T) this.boost = car.boost; else this.boost += ((thr > 0.5 && rpm > 2800 ? 1 : 0) - this.boost) * Math.min(1, dt * (thr > 0.5 ? 1.5 : 6));
+    this.turbo.frequency.setTargetAtTime(T ? 1500 + 5200 * this.boost + rpm * 0.15 : 2200 + rpm * 0.6 * this.boost, t, T ? 0.06 : tc);   // con la turbina vera il fischio sale con la pressione
+    this.turboG.gain.setTargetAtTime(on * this.boost * (T ? 0.02 + 0.03 * T.k : 0.012), t, tc);
+    this.nosHiss(on > 0.9 ? car.nosF || 0 : 0);
     // scoppiettii in rilascio dagli alti regimi
-    if (this.prevThr > 0.6 && thr < 0.1 && rpm > 4500) this.popT = 0.6;
-    if (this.popT > 0) { this.popT -= dt; if (Math.random() < dt * 14) this.pop(0.5 + Math.random() * 0.4); }
+    if (this.prevThr > 0.6 && thr < 0.1 && rpm > (X ? car.S.redline * 0.55 : 4500)) this.popT = 0.6 + 0.2 * X;
+    if (this.popT > 0) { this.popT -= dt; if (Math.random() < dt * (14 + 5 * X)) { this.pop(0.5 + Math.random() * 0.4 + 0.12 * X); this.popN = (this.popN || 0) + 1; } }   // popN: la fiammatella dallo scarico (js/main.js)
     this.prevThr = thr;
     const sp = car.speed;
     const slip = Math.max(0, Math.max(car.slipR, car.slipF) - 0.09) * Math.min(1, sp / 6) + car.wheelSpin * 0.5 + (car.hand && sp > 3 ? 0.4 : 0);

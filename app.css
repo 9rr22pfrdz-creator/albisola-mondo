@@ -214,31 +214,6 @@ body.aimtp #xhair{width:18px;height:18px;margin:-9px 0 0 -9px}
 #bAim.none{display:none}
 #bAim.on{background:rgba(232,72,52,.5);border-color:#ff8a78}
 
-/* officine (gt42): menu dei servizi in basso a sinistra, dissolvenza durante i lavori; garage nel menu di pausa */
-#svc{position:fixed;inset:0;z-index:25;pointer-events:none}
-#svPanel{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:min(340px,86vw);max-height:calc(100vh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;background:rgba(12,20,28,.88);border-radius:14px;padding:12px 14px;pointer-events:auto;box-shadow:0 8px 30px rgba(0,0,0,.5);border-top:3px solid #f2c230}
-#svPanel.hide{display:none}
-.svHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px;flex:none}
-.svHead b{font-size:19px;font-style:italic;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.svHead span{color:#7ee28f;font-weight:800;white-space:nowrap;flex:none}
-/* il titolo, i soldi, la ✕, la tavolozza e i tasti restano sempre in vista: scorre solo la lista */
-#svList{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
-#svPal,#svHint{flex:none}
-.svI{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:10px;padding:9px 12px;margin:6px 0;font-size:16px;font-weight:700;font-family:inherit}
-.svI small{display:block;font-weight:500;font-size:12px;opacity:.78;margin-top:1px}
-.svI b{white-space:nowrap}
-.svI b.plus{color:#7ee28f}
-.svSub{display:block;opacity:.7;font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin:6px 2px 0}
-.svI.sel{background:#e3412f;border-color:#ff8a7a}
-.svI:disabled{opacity:.42}
-#svPal{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:4px 0 8px}
-#svPal button{aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,255,255,.35);padding:0}
-#svPal button.sel{border-color:#fff;box-shadow:0 0 0 3px #e3412f}
-#svHint{display:block;opacity:.6;font-size:12px}
-#svHint:empty{display:none}
-@media (max-height:430px){#svPanel{padding:8px 12px}.svHead b{font-size:16px}.svI{padding:6px 11px;margin:4px 0;font-size:14px}.svI small{font-size:11px}.svSub{margin-top:3px}#svPal{gap:6px;margin:3px 0 4px}}
-#svFade{position:absolute;inset:0;background:#05080b;opacity:0;transition:opacity .4s;display:flex;align-items:center;justify-content:center;font-size:22px;font-style:italic}
-#svFade.on{opacity:.94}
 body.svc #touch,body.svc #gauge,body.svc #help,body.svc #mini,body.svc #money,body.svc #clock,body.svc #life,body.svc #weap,body.svc #banner,body.svc #street,body.svc #stats,body.svc #stam,body.svc #topbtns,body.svc #nav{display:none}
 body.inside.svc #help{display:block}   /* nei negozi il suggerimento del menu si vede accanto al menu */
 /* negozi in cui si entra (gt46): stacco nero col nome, ✕ del menu; dentro resta solo l'HUD che serve (soldi, salute, arma, levetta) */
@@ -248,16 +223,11 @@ body.inside.svc #help{display:block}   /* nei negozi il suggerimento del menu si
 #ifade span{font-size:26px;font-weight:800;font-style:italic;color:#f2c230}
 #ifade span:empty{display:none}
 #ifade.nap b{display:none}
-#svX{margin-left:auto;border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:50%;width:30px;height:30px;font-size:15px;line-height:30px;padding:0;flex:none}
-.svHead span{margin-left:auto}
-.svHead span+#svX{margin-left:6px}
 body.inside #mini,body.inside #banner,body.inside #street,body.inside #nav,body.inside #gauge,body.inside #bCam,body.inside #bReset,body.inside #bFoot,body.inside #bRadio,body.inside #bBack,body.inside #bRep,body.inside #radio{display:none}
 #garList .gar span:first-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #garList .gar small{flex-basis:100%;opacity:.6;font-size:12px;margin-left:26px}
 #garList .sw{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
 #garList .gar button{border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;border-radius:12px;padding:6px 11px;font-size:13px;margin-left:6px}
-/* parrucchieri (gt46): pallino del colore nelle voci del menu */
-.svDot{display:inline-block;width:14px;height:14px;border-radius:50%;margin:0 7px -2px 0;border:2px solid rgba(255,255,255,.7);vertical-align:baseline}
 
 /* attività (gt49): proposta, tabellone di gara, scritte grandi, esito, acrobazie */
 #actHud{position:absolute;top:calc(106px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(12,20,28,.8);padding:6px 8px 6px 14px;border-radius:12px;pointer-events:auto;max-width:min(560px,70vw);border-bottom:3px solid #f2c230}
