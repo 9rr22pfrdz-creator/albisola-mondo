@@ -304,7 +304,13 @@ function cabine(S, a, b, porta, muro, lato) {
   const quota = (p, q) => { let y = -1e9; for (let i = 0; i <= 4; i++) { const e = F.P(p + (q - p) * i / 4, 0, 0); y = Math.max(y, S.ground(e[0], e[2])); } return y; };
   for (let i = 0; i < N; i++) { const s = i * 1.35, libero = [[0, 0.4], [1.35, 0.4], [0, -1.9], [1.35, -1.9]].every(([e, t]) => { const p = F.P(s + e, t, 0); return !pieno(S, p[0], p[2]); }); if (!libero) chiudi(s); else if (s0 === null) s0 = s; if (s0 !== null && s + 1.35 - s0 > 13.4) chiudi(s + 1.35); } chiudi(N * 1.35);
 }
-const CABINE = [];
+const BIANCO = 0xece7da, CABINE = [   // tinte delle file viste dall'alto: celeste, verde, blu, rosso, bianco
+  [2472.4, -330.4, 2495.2, -350, 0x4fa9c9, BIANCO, 1], [2500.2, -353.6, 2517.8, -367.4, 0x3f9a63, BIANCO, 1], [2536.4, -381.8, 2553.6, -395, 0x2f62a8, 0xdfe6ea, 1], [2555, -398.8, 2568.2, -410, 0xb23c3a, BIANCO, 1], [2571.6, -412.8, 2588, -425, 0x8fa3ad, BIANCO, 1],
+  [2637, -465.8, 2668, -486.2, 0xc9a24a, BIANCO, 1], [2676, -488, 2688.6, -497.4, 0xc9a24a, BIANCO, 1], [2714, -508, 2736, -519, 0x3c4f8f, BIANCO, 1],
+  [-959, 1281.5, -926, 1254.5, 0x2f6fb0, BIANCO, 1], [-875, 1219, -853, 1206.5, 0x5a8fb5, BIANCO, 1], [-820.5, 1196, -805.5, 1187, 0x5a8fb5, BIANCO, 1], [-775, 1172, -759.5, 1163.5, 0xc55f4a, BIANCO, 1],
+  [-661, 1100.5, -634, 1088, 0x4f9ac2, 0xdfeaee, 1], [-596, 1069, -559, 1058, 0x4f9ac2, 0xdfeaee, 1], [-536, 1056, -497, 1043, 0xd9a93e, BIANCO, 1],
+  [-206, 932, -195, 932.4, 0xc55f4a, BIANCO, 1], [-181, 929, -169, 929, 0x3f8f7f, BIANCO, 1], [-108, 925, -80, 922, 0x2f6fb0, BIANCO, 1],
+];
 
 // monumenti e oggetti senza palazzo di questa zona
 export const PAESI_PUNTI = [
@@ -315,7 +321,6 @@ export const PAESI_PUNTI = [
   ...DISEGNI,
   ...CABINE.map(([xa, za, xb, zb, p, m, l]) => ({ x: (xa + xb) / 2, z: (za + zb) / 2, fai: (S) => cabine(S, [xa, za], [xb, zb], p, m, l) })),
 ];
-void cabine;
 
 const SERBATOI = ['157424984', '157424991', '157424993', '157424997', '157424978', '157424980', '157424981', '157424988', '157425000', '157425002', '157425004', '157425010', '157425011', '157425014', '157425020', '157425021', '157425022', '157425026', '157425027', '419930768', '478639034', '157425017'];
 export const PAESI = {
