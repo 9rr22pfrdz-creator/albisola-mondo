@@ -202,7 +202,7 @@ export class Anima {
     else {
       const mv = clamp(sp / 0.9, 0, 1), jg = sst(1.9, 3.0, sp), sr = sst(4.6, 6.0, sp), still = 1 - mv; plant = jg < 0.5 ? 2 : 1;
       if (still > 0) {   // da fermo: chi parla gesticola o ascolta, chi aspetta guarda il telefono o sta a braccia conserte
-        const tk = w.talk ? 1 : 0; if ((this.actT -= dt) <= 0 || tk !== this.tk) { this.tk = tk; this.actT = 5 + Math.random() * 9; const r = Math.random(); this.act = tk ? (r < 0.62 ? 'talk' : r < 0.82 ? 'idle' : 'fold') : w.busy ? 'idle' : w.calm ? (r < 0.7 ? 'idle' : 'fold') : r < 0.45 ? 'idle' : r < 0.78 ? 'phone' : 'fold'; if (this.last !== this.act) { this.last = this.act; key = ''; } }
+        const tk = w.talk ? 1 : 0; if ((this.actT -= dt) <= 0 || tk !== this.tk) { this.tk = tk; this.actT = 5 + Math.random() * 9; const r = Math.random(); this.act = tk ? (r < 0.62 ? 'talk' : r < 0.82 ? 'idle' : 'fold') : w.busy ? 'idle' : w.calm ? (r < 0.7 ? 'idle' : 'fold') : r < 0.45 ? 'idle' : r < 0.78 ? (this.tel ? 'phone' : 'idle') : 'fold'; if (this.last !== this.act) { this.last = this.act; key = ''; } }
         if (w.guard > 0 || w.stun > 0 || w.mode === 'fight' || w.mode === 'hands' || w.mode === 'job' || w.push) this.act = 'idle';
         samp(C[this.act] || C.idle, t, Q, H); if (this.act === 'phone' && still > 0.5) { phone = 1; grip = 0.75; look = 0; } if (this.act === 'fold') look = 0.6;
       }

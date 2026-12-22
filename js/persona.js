@@ -220,7 +220,7 @@ export class Body {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
     } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
     else {
-      this.mv = clamp(sp / 1.0, (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
+      this.mv = clamp(Math.min(1, sp), (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(4.9, 6.6, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
       // (mv: partenze e arresti si sciolgono in un settimo di secondo, i piedi non saltano)
       if (this.airT > 0.25 && !full) this.landT = this.airT > 0.7 || sp < 1.5 ? 0 : 9; this.airT = 0; this.landT += dt;
       sample(clip('idle'), t, A.Q, A.H);

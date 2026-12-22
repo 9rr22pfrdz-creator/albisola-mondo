@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { VEHICLES } from './vehicles.js?v=gt55';
 import { HERO_P, seatFit, wheelAt } from './cabin.js?v=gt55';
 import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt55';
+import { placeScale } from './gente.js?v=gt55';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const NEAR = 37, FAR = 41, VIEW = 34;   // si siede, sparisce; fin dove lo si può mirare (dove il vetro lascia ancora vedere)
@@ -76,7 +77,7 @@ export class Drivers {
     for (const [c, p] of set) {
       if (p.gone || !p.held || !p.held.cab || p.held.c !== c) { set.delete(c); continue; }
       const d = Math.hypot(c.x - cam.x, c.z - cam.z);
-      if (!this.OCC.ok() || c.cabT !== t || !this.manned(c) || (d > FAR && !p.keep)) { set.delete(c); if (p.keep) this.free(c, p, true); else C.remove(p); }   // sparisce col suo veicolo (scoppiato, preso, lontano)
+      if (!this.OCC.ok() || c.cabT !== t || !this.manned(c) || (d > FAR && !p.keep && !(p.dead && !p.told))) { set.delete(c); if (p.keep) this.free(c, p, true); else C.remove(p); }   // sparisce col suo veicolo (scoppiato, preso, lontano)
     }
     this.leaving(dt);
     if (!this.OCC.ok()) return;
@@ -99,14 +100,14 @@ export class Drivers {
     const V = VEHICLES[c.k], W = CREW[V.k], w = c.guy || (c.guy = { type: W ? W[0] : null, sex: Math.random() < (W ? 0.2 : 0.38) ? 'f' : 'm', side: Math.random() < 0.5 ? 1 : -1, st: 0, look: 0, lt: Math.random() * 4 });
     const p = this.OCC.driver(c, c.x, c.z, w.type, w.sex); if (!p) return null; w.type = p.type;
     if (W && W[1]) this.crowd.outfit(p, W[1], W[1] === UNI ? { cap: 1, brim: 1 } : NOPE);
-    p.h = 1; p.rig.group.scale.setScalar(1); p.tough = p.tough && !W; p.told = p.dead;   // chi era già morto non fa rumore due volte
+    p.h = 1; p.rig.group.scale.setScalar(1); p.tough = p.tough && !W; p.told = !!(p.dead && c.drv && c.drv.told);   // morto già annunciato: niente rumore due volte (ucciso da lontano, prima che ci fosse lui: si annuncia adesso)
     p.held = { q: new THREE.Quaternion(), c, cab: true, still: false }; p.hp0 = p.hp; p.lean = -seatFit(formOf(c.k)).rec; p.hurtT = 0;
     if (p.dead) { const T = slumpPose(c.k, w.side); p.clip = () => T; p.lean = T.lean; } else p.clip = () => p.pose;
     this.set.set(c, p); this.drive(c, p, 0); return p;
   }
   drive(c, p, dt) {
     const w = c.guy, D = c.drv;
-    if (p.hp < p.hp0) { const dead = p.dead; p.hp0 = p.hp; c.drv = { hp: p.hp, dead }; p.hurtT = 0.7; if (dead) this.killed(c, p); else this.wounded(c, p); if (!p.held) return; }
+    if (p.hp < p.hp0) { const dead = p.dead; p.hp0 = p.hp; c.drv = { hp: p.hp, dead }; p.hurtT = 0.7; if (dead) this.killed(c, p); else this.wounded(c, p); if (this.set.get(c) !== p) return; }
     else if (D && D.dead && !p.dead) { p.dead = true; p.hp = 0; }
     if (!p.dead) {
       // il volante segue la strada, la testa la guarda (e ogni tanto gli specchietti)
@@ -178,13 +179,14 @@ export class Drivers {
   // (c.preso: finché l'auto è sua nessun altro autista nasce a quel posto)
   take(c) { c.preso = true; const p = this.set.get(c); if (!p || p.gone) return null; this.set.delete(c); p.vol = null; p.at = null; p.slump = null; p.held = { q: p.held.q, c }; return p; }
   // furto lasciato a metà prima di tirarlo giù: torna al suo posto
-  back(c, p) { c.preso = false; if (!this.manned(c) || !c.guy) return false; p.held = { q: p.held.q, c, cab: true, still: true }; p.hp0 = p.hp; p.lean = 0; if (!p.dead) p.clip = () => p.pose; this.set.set(c, p); this.drive(c, p, 0); return true; }
+  back(c, p) { c.preso = false; if (!this.manned(c) || !c.guy) return false; p.held = { q: p.held.q, c, cab: true, still: false }; p.hp0 = p.hp; p.lean = 0; if (!p.dead) p.clip = () => p.pose; this.set.set(c, p); this.drive(c, p, 0); return true; }
   // ---- chi siede accanto al protagonista (js/peds.js, inCar)
   passenger(p, M) {
     const q = this.mate; if (q && q !== p) { if (q.inCar) { q.held = null; q.clip = null; } this.mate = null; }
     if (!p || p.gone || !p.inCar) return; const P = formOf(M.veh); if (!P) return;
     const S = seatFit(P), { ry } = seatRoot(S); if (this.mate !== p) { this.mate = p; p.held = { q: new THREE.Quaternion(), cab: true }; p.h = 1; p.rig.group.scale.setScalar(1); const T = ridePassenger(M.veh); p.clip = () => T; }
     M.group.updateMatrix(); M.group.matrix.decompose(_p, p.held.q, _s); _s.set(-S.x, ry, S.z).applyQuaternion(p.held.q); p.x = _p.x + _s.x; p.y = _p.y + _s.y; p.z = _p.z + _s.z; p.a = M.group.rotation.y;
+    const F = this.crowd.fo; if (F) { const e = p.held.q; F.root(p.i, p.x - F.position.x, p.y, p.z - F.position.z, e.x, e.y, e.z, e.w, placeScale(p.sex, p.h)); F.touch(); }   // la folla è già stata disegnata col posto di prima: si corregge la radice
   }
   clear() { this.set.clear(); this.out.length = 0; }
 }

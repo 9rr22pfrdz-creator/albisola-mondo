@@ -85,7 +85,7 @@ export class Occupants {
     const C = this.crowd; let p = C.add(x, z, type, sex);
     if (!p) {
       let best = null, bd = -1;
-      for (const q of C.peds) { if (q.held || q.inCar || q.rag) continue; const d = (q.x - x) ** 2 + (q.z - z) ** 2 + (q.dead ? 1e6 : 0); if (d > bd) { bd = d; best = q; } }
+      for (const q of C.peds) { if (q.held || q.inCar || q.rag || q.keep) continue; const d = (q.x - x) ** 2 + (q.z - z) ** 2 + (q.dead ? 1e6 : 0); if (d > bd) { bd = d; best = q; } }
       if (!best) return null; C.remove(best); p = C.add(x, z, type, sex);
     }
     if (p) { p.mode = 'idle'; p.t = 1; p.lead = null; p.talk = false; }
@@ -197,6 +197,7 @@ export class Occupants {
   flee(c, open = null) {
     if (!this.ok()) return null;
     if (c.drv && c.drv.dead) return false;
+    const q0 = this.cabs && this.cabs.set.get(c); if (q0 && q0.dead) { c.drv = Object.assign(c.drv || {}, { hp: 0, dead: true }); return false; }   // appena ucciso, in questo stesso fotogramma: resta lui, non ne nasce un altro
     if (this.cabs) { const p = this.cabs.leave(c, open); if (p) return p; }   // c'è già, al volante: scende lui
     const s = Math.sin(c.yaw), q = Math.cos(c.yaw), x = c.x + q * (c.W / 2 + 0.55), z = c.z - s * (c.W / 2 + 0.55);
     const p = this.driver(c, x, z); if (!p) return null;
