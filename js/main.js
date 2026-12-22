@@ -584,7 +584,7 @@ function boxGap(b, x, z) {
 function ejectHero(quiet = false) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), v = VEHICLES[NOW.veh], s = Math.random() < 0.5 ? 1 : -1;
   const x = car.x + fz * (v.W / 2 + 0.9) * s, z = car.z - fx * (v.W / 2 + 0.9) * s;
-  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); G.st.exits++;
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, car.y); G.st.exits++; if (car.S.volo && car.y > hero.y + 3) { hero.y = car.y; hero.ground = hero.swim = false; }   // (gt59) scoppiato in volo: cade da lassù, non compare a terra
   ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot');
   if (quiet) return;
@@ -1599,7 +1599,7 @@ const opzioni = () => [
   { g: 'Guida', t: 'Cambio', opt: { l: [['auto', 'Automatico'], ['manual', 'Manuale']], get: optGet('gear'), set: optSet('gear') }, d: 'Col cambio manuale le marce le metti tu.' },
   { g: 'Guida', t: 'Aiuti', opt: { l: [['on', 'Attivi'], ['off', 'Spenti']], get: optGet('assist'), set: optSet('assist') }, d: 'Tengono l\'auto in strada quando perde aderenza.' },
   { g: 'Guida', t: 'Risposta', opt: { l: [['gt51', 'Nuova'], ['gt50', 'Classica']], get: () => (DRIVE[OPT.drive] ? OPT.drive : 'gt51'), set: optSet('drive') }, d: 'Nuova: più spinta ai bassi giri. Classica: com\'era prima.' },
-  { g: 'Volo', t: 'Modo', opt: { l: [['facile', 'Facile'], ['libero', 'Libero']], get: () => (OPT.volo === 'libero' ? 'libero' : 'facile'), set: optSet('volo') }, d: 'Facile: l\'aereo si tiene dritto da sé e non si ribalta. Libero: giri, tonneau e stalli, tutto in mano a te.' },
+  { g: 'Volo', t: 'Modo', opt: { l: [['facile', 'Facile'], ['libero', 'Libero']], get: () => (OPT.volo === 'libero' ? 'libero' : 'facile'), set: optSet('volo') }, d: 'Facile: si tiene dritto da sé, schiva colline e palazzi e davanti alla pista si mette in asse. Libero: giri, tonneau e stalli, tutto in mano a te.' },
   { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei: tirando la levetta verso di te, come sugli aerei veri, o spingendola in su. Vale anche per W e S.' },
   { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa va più liscia sui telefoni vecchi, Alta ha ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
   { g: 'Audio', t: 'Volume', bar: { a: 0, b: 1, p: 0.05, get: () => +OPT.vol, set: optSet('vol'), f: (v) => Math.round(v * 100) + '%' }, d: 'Motori, colpi, città.' },
@@ -2882,6 +2882,8 @@ window.__game.padMenu = (p, prima, dt) => PAUSA.joypad(padCroce(p), padCroce(pri
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
 Object.assign(window.__game, { CAMPI, PISTE });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
+// ai comandi di un velivolo parlano solo i consigli di volo: officine, bar, guida e gare aspettano che si scenda (gt59)
+const VOLOTIPS = new Set(['eli', 'aereo', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
 // (gt59 velivoli, prove) n passi di volo senza disegnare; f(car, inp, i): il pilota automatico della prova, true per fermarsi. A gioco in pausa (ST.paused) il disegno segue
 const voloSim = (n, dt = 1 / 60, f) => { for (let i = 0; i < n; i++) { if (f && f(car, inp, i)) return i; if (ST.mode === 'car') car.update(dt, inp); else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); } carEvents(); VOL.update(dt); volaAlto(); updateSea(dt); updateLeft(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateLife(dt); } return n; };
 Object.assign(window.__game, { voloSim, VOL, startAir, isAir, isTerra, carNow, footNow, camLook, frameCam: updateCamera });   // velivoli (prove, gt59)
