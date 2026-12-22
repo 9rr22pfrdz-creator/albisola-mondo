@@ -2205,7 +2205,7 @@ function updateCmd(dt) {
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
   C.vicino = !alla && NEAR ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.v0 = car.speed;
   C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
-  C.offerta = !!(ACT.offer && ACT.offer.btn && !ACT.st) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla, hero.swim) && !(alla && ACT.hold());
+  C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla, hero.swim) && !(alla && ACT.hold());
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
 }
 
@@ -2647,7 +2647,7 @@ function updateFoot(dt) {
 
 // ---------------- partita: statistiche, zone, aiuti, salvataggio (js/hud.js)
 const help = new Help($('#help'), G), banner = new Banner($('#banner'));
-help.max = () => (isTouch ? Math.max(100, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 4 : 5)) : 0);   // telefono: quante lettere stanno nella colonna
+help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 3.2 : 4)) : 0);   // telefono: quante lettere stanno nella colonna
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 help.hold = (m) => (INT.shown && OUTTIPS.has(m.id)) || (m.id === 'start' && (ST.mode !== 'car' || BOARD.on));   // quello della guida solo alla guida (non a piedi, non durante le clip)

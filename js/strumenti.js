@@ -16,7 +16,7 @@ export class Strumenti {
     if (window.ResizeObserver) new ResizeObserver(mis).observe(cv); addEventListener('resize', mis); mis();
     if (document.fonts) document.fonts.load('700 40px "GT Cifre"').then(() => { this.key = ''; }).catch(() => {});
   }
-  // s: { kmh, vel, uni, giri 0..1, rosso 0..1, marcia, sotto, cambia, turbo (null o 0..1), nos (null o 0..1), spinge, bici }
+  // s: { vel, uni, giri 0..1, rosso 0..1, marcia, sotto, cambia, turbo (null o 0..1), nos (null o 0..1), spinge, bici }
   draw(s) {
     if (!this.w) return;
     const n = Math.round(s.giri * N), tb = s.turbo == null ? -1 : Math.round(s.turbo * 24), nb = s.nos == null ? -1 : Math.round(s.nos * 40);
@@ -32,13 +32,13 @@ export class Strumenti {
       c.fillStyle = i < n ? (hot ? RED : SM) : hot ? 'rgba(255,80,56,.38)' : OFF; c.fillRect(m + i * gw, base - h, Math.max(1.5, gw - 1.6 * Math.min(u, 1.4)), h);
     }
     // velocità
-    const y1 = y0 + 62 * u, xv = m + (big ? 74 : 72) * u; c.textBaseline = 'alphabetic'; c.fillStyle = SM;
+    const y1 = y0 + 62 * u, xv = m + (big ? 74 : 65) * u; c.textBaseline = 'alphabetic'; c.fillStyle = SM;
     c.textAlign = 'right'; c.font = `700 ${40 * u}px ${F}`; c.fillText(String(s.vel), xv, y1);
-    c.textAlign = 'left'; c.font = `600 ${px(12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, xv + 5 * u, y1);
+    c.textAlign = 'left'; c.font = `600 ${px(12.5)}px ${F}`; c.fillStyle = SP; c.fillText(s.uni, xv + 4 * u, y1);
     // marcia (o verso, o quota)
     if (s.marcia !== '') {
-      c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length;
-      c.font = `700 ${(len > 3 ? 21 : 31) * u}px ${F}`; c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
+      c.textAlign = 'right'; const xr = W - m, len = String(s.marcia).length + (s.alta ? 2 : 0);
+      c.font = `700 ${(len > 3 ? 22 : 31) * u}px ${F}`; c.fillStyle = s.cambia ? CIELO : SM; c.fillText(s.marcia, xr, y1 - (s.sotto ? 5 : 0) * u);
       if (s.sotto) { c.font = `600 ${px(10)}px ${F}`; c.fillStyle = SP; c.fillText(s.sotto, xr, y1 + (big ? 5 : 6) * u); }
     }
     // turbo e NOS, se montati: due barre sotto, ciascuna metà della larghezza (o tutta, se c'è solo una)
@@ -62,9 +62,9 @@ export function letture(car, alt) {
   R.bici = !!S.pedal; R.uni = sea ? 'nodi' : 'km/h'; R.vel = Math.round(sea ? Math.abs(car.u) * 1.944 : car.kmh);
   R.giri = S.pedal ? cl(car.kmh / 50) : cl(car.rpm / lim); R.rosso = S.pedal ? 1 : S.redline / lim;
   R.cambia = car.shiftT > 0; R.sotto = ''; R.marcia = '';
-  if (S.plane) { R.marcia = alt() + ' m'; R.sotto = car.fly ? 'quota' : 'in acqua'; }
-  else if (sea) { R.marcia = car.gear === -1 ? 'R' : 'A'; R.sotto = car.gear === -1 ? 'indietro' : 'avanti'; }
-  else if (!S.pedal && !S.cvt) { R.marcia = car.gear === -1 ? 'R' : car.gear === 0 ? 'N' : String(car.gear); R.sotto = car.auto ? 'auto' : 'manuale'; }
+  if (S.plane) { R.alta = true; R.marcia = alt() + ' m'; R.sotto = car.fly ? 'quota' : 'acqua'; }
+  else if (sea) { R.marcia = car.gear === -1 ? 'R' : 'A'; R.sotto = car.gear === -1 ? 'retro' : 'avanti'; }
+  else if (!S.pedal && !S.cvt) { R.marcia = car.gear === -1 ? 'R' : car.gear === 0 ? 'N' : String(car.gear); R.sotto = car.auto ? 'auto' : 'man.'; }
   R.turbo = S.turbo ? cl(car.boost) : null; R.nos = S.nos ? cl(car.nosK ?? 1) : null; R.spinge = !!car.nosOn;
   return R;
 }

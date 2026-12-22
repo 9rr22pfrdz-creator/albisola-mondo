@@ -21,8 +21,9 @@ export class Comandi {
     metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira'); metti($('#bArma'), 'scambia', 'ARMA');
     metti($('#bNos'), 'nos', 'NOS'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
     // le scritte in mezzo stanno sotto la colonna delle informazioni, quanto alta sia: lo si sa quando cambia, senza misurare a ogni fotogramma
-    const inf = $('#info'); if (window.ResizeObserver) new ResizeObserver(() => { const r = inf.getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }).observe(inf);
+if (window.ResizeObserver) new ResizeObserver(() => this.misura()).observe($('#info'));
   }
+  misura() { const r = $('#info').getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }
   classe(k, on) { on = !!on; if (this.cls[k] !== on) { this.cls[k] = on; document.body.classList.toggle(k, on); } }
   // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola,
   //      nos (null o { k, on }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto }
