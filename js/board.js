@@ -475,7 +475,7 @@ export class Board {
       T = mix(T, E, seg(t, st[0], st[0] + 0.2)); T = mix(T, { ...Z, ll: T.ll, rl: T.rl, lk: T.lk, rk: T.rk, llz: T.llz || 0, rlz: T.rlz || 0 }, se);
       this.feet(T, t, seg(t, st[0], st[0] + 0.12));
       this.armTo(T, inn, this.wheel(F), seg(t, L.bend[0] + 0.1, si[0] + 0.12) * (1 - se));          // la mano di dentro cerca il volante
-      if (D) this.armTo(T, fr, this.wp(F, this.doorPt(Ld * 0.45, 0.0, S.hb + 0.02 - 0.3 * dn)), seg(t, L.bend[0], L.bend[1]) * (1 - se));   // quella di fuori si appoggia alla portiera
+      if (D) this.armTo(T, fr, this.wp(F, this.doorPt(Ld * 0.45, -0.16, S.hb + 0.02 - 0.3 * dn)), seg(t, L.bend[0], L.bend[1]) * (1 - se));   // quella di fuori si appoggia alla portiera
       this.hero.roof = this.roof(se, 1 - seg(t, st[0], L.bend[1] - 0.1));
     }
     // chiude: allunga il braccio di fuori sulla portiera aperta, la tira e la lascia andare
