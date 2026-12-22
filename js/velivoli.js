@@ -99,7 +99,7 @@ export class Velivoli {
   update(dt) {
     const S = this.C, { car, ST, G, world, LEFT, hero, camPos } = S, N = S.now(), v = car.S.volo, here = this.vola(); this.t += dt;
     if (this.warm && this.t > 6) { S.scene.remove(this.warm); this.warm = null; }
-    if ((this.lt -= dt) <= 0) { this.lt = 0.5; this.aiPosti(); }
+    if ((this.lt -= dt) <= 0) { this.lt = 0.5; this.aiPosti(); const z = document.getElementById('steerZone'); if (z) z.style.display = here && S.OPT.steer === 'tilt' ? 'block' : ''; }   // chi sterza inclinando il telefono ha comunque bisogno della levetta per il muso
     if (this.sali_) { const q = this.sali_; q.t += dt; if (hero && ST.mode === 'foot') hero.stun = Math.max(hero.stun, 0.12); if (q.t > 0.75) { this.sali_ = null; q.M.aperto = 0; q.fatto(); } }
     // le parti mobili: il mio e quelli lasciati da poco (l'elica si ferma, il tettuccio si chiude)
     if (N.rig) { const A = car.A, P = VOLO[VEHICLES[N.veh].volo], r = A ? (P.heli ? A.spool : clamp((car.rpm - car.S.idle * 0.2) / (car.S.redline - car.S.idle * 0.2), 0, 1)) : 0; N.rpm = N.dead ? 0 : r; N.rig.update(dt, { rpm: N.rpm, A, open: N.aperto || 0, fly: car.fly }); N.rig.lights(N.nt > 0.3 && !N.dead, r > 0.05 && !N.dead); if (N.dead) this.spegni(N); }

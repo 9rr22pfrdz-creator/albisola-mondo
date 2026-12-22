@@ -1466,7 +1466,7 @@ function roadY(x, z, y) {
   return L.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a)) + 1;
 }
 function resetCar() {
-  if (LIFE.dead) return;
+  if (LIFE.dead || VOL.para.on || VOL.occupato) return;
   BOARD.abort();
   INT.leave();
   if (ST.mode === 'foot') { const r = world.nearestRoad(hero.x, hero.z, 400); if (r) { hero.place(r.x, r.z, hero.a, roadY(r.x, r.z, hero.y)); flash('Rimesso in strada'); } return; }
