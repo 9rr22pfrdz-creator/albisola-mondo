@@ -1528,7 +1528,7 @@ export class World {
       const V = [];   // per vertice: cordolo basso, cordolo alto, fine fascia, bordo esterno
       for (let q = 0; q < n; q++) {
         const x = pts[q * 2], z = pts[q * 2 + 1], [rx, rz] = nrm[q], g0 = this.groundAt(x, z);
-        const xo = x + rx * w, zo = z + rz * w, go = Math.max(g0, this.groundAt(xo, zo));
+        const xo = x + rx * w, zo = z + rz * w, go = Math.max(g0 - 0.05, Math.min(g0 + 0.12 * w, this.groundAt(xo, zo)));   // il marciapiede segue il cordolo, mai il versante
         V.push({ lo: [x, g0 - 0.06, z], k0: [x, g0 + H, z], k1: [x + rx * KW, g0 + H + 0.003, z + rz * KW], o: [xo, go + H, zo] });
       }
       for (let q = 0; q + 1 < n; q++) {

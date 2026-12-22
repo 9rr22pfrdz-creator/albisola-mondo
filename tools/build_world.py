@@ -806,6 +806,19 @@ ROADFLAT = _DF <= 0
 ROADFLAT[:-1, :-1] |= _touch; ROADFLAT[1:, :-1] |= _touch; ROADFLAT[:-1, 1:] |= _touch; ROADFLAT[1:, 1:] |= _touch
 ROADFLAT &= _WS > 0
 _Hflat = np.where(ROADFLAT, _HS / np.maximum(_WS, 1e-9), 0.0).astype(np.float32)
+# Marciapiedi (tools/marciapiedi.py): quello di una strada segue la quota della strada, il versante comincia dopo. Vale per i
+# marciapiedi generati, per quelli disegnati a parte in OSM e per quelli del rilievo; l'asfalto e la massicciata comandano.
+import marciapiedi
+for wk in walks:
+    tg_ = WAYS[wk['id']][1]; wk['fw'] = tg_.get('footway'); wk['livello'] = str(tg_.get('layer', '0')) not in ('0', '') or tg_.get('covered') == 'yes'
+MARC = marciapiedi.Marciapiedi(X0, Z0, GS, NX, NZ, roads, walks, {w['id']: WAYS[w['id']][0] for w in walks}, NP, dbt_load, geo.L, log)
+MARC.accosta(lambda x_, z_: sample(Hs, x_, z_))
+_core = (_KEY >= 100) | (_KEY == 1)
+_core[:-1, :-1] |= _touch; _core[1:, :-1] |= _touch; _core[:-1, 1:] |= _touch; _core[1:, 1:] |= _touch
+_swm, _swh, _swu = MARC.piano(_core & ROADFLAT, SEA)
+_Hflat = np.where(_swm, _swh, _Hflat); ROADFLAT |= _swm
+_WS = np.where(_swm, 1.0, _WS).astype(np.float32); _WU = np.where(_swm, _swu, _WU).astype(np.float32)
+del _core, _swm, _swh, _swu
 _dout, (_sj, _si) = ndimage.distance_transform_edt(~ROADFLAT, return_indices=True); _dout = (_dout * GS).astype(np.float32)
 Hroad = _Hflat[_sj, _si]   # quota della carreggiata più vicina
 _src = ROADFLAT & (_WU < 0.5 * _WS)   # i sottopassi scavati non trascinano giù il terreno attorno
@@ -822,17 +835,14 @@ H = np.where(SEA & (_dout > 5), Hs, H)
 ROAD_D = np.where(ROADFLAT, 0.0, 1.0).astype(np.float32); ROAD_HALF = np.broadcast_to(np.float32(0.5), (NZ, NX)); ROAD_H = Hroad   # per gli imbocchi delle gallerie
 log('carreggiate: vertici in piano', int(ROADFLAT.sum()), 'correzione DTM media (m) vicino alle strade', round(float(np.abs(DTMFIX[_dout < 15]).mean()), 2))
 del _T, _B, _WS, _WU, _sj, _si
+H = MARC.liberi(H, ROADFLAT, _dout, sample, DTMFIX)
 if WMASK.any():
     dw_, (wj_, wi_) = ndimage.distance_transform_edt(~WMASK, return_indices=True); dw_ *= GS
     hw_ = WHALF[wj_, wi_]
-    tw_ = np.clip((dw_ - hw_) / 4.0, 0, 1); tw_ = tw_ * tw_ * (3 - 2 * tw_)
-    rw_ = np.clip((_dout - 0.5) / 3.0, 0, 1)   # 0 sul piano della carreggiata, 1 da 3.5 m oltre
-    wg_ = (1 - tw_) * rw_ * ~(SEA & (dw_ > hw_ + 4))
-    H = H * (1 - wg_) + (Hs6[wj_, wi_] + DTMFIX) * wg_
     # per collocare alberi e oggetti contano anche i percorsi pedonali (come prima)
     use_ = (dw_ - hw_) < (dist - half)
     dist = np.where(use_, dw_, dist); half = np.where(use_, hw_, half)
-    del dw_, wj_, wi_, tw_, rw_, wg_, use_
+    del dw_, wj_, wi_, use_
 H = H.astype(np.float64)
 
 # ------------------------------------------------------------------ fiumi e rii
@@ -1231,6 +1241,7 @@ for r in roads:
         g_ = unary_union([substring(ln, max(0.0, st[a_] - 1.0), min(L_, st[b_] + 1.0)).buffer(r['w'] / 2 + 1.5, cap_style='flat') for a_, b_, v_ in _runs(list(cut_)) if v_ and st[b_] - st[a_] + 2.0 > 0.5])
         r['narrow'] = g_ if r.get('narrow') is None else unary_union([r['narrow'], g_])
 log('bordi d\'asfalto rifilati perché il terreno sotto non è la strada: campioni', _ntrim)
+MARC.rifila(lambda x_, z_: sample(H, x_, z_)); _stac = MARC.staccati(lambda x_, z_: sample(H, x_, z_))
 for r in roads:
     ln = r['line']; st = r['st']
     if r['bridge']: continue
@@ -1275,7 +1286,7 @@ for wk in walks:
     if wk['area'] and wk['poly'] is not None:
         (DIRT if wk['dirt'] else PAVE).append(wk['poly'])
     else:
-        (DIRT if wk['dirt'] else PAVE).append(wk['line'].buffer(wk['w'] / 2, cap_style='round', quad_segs=3))
+        g_ = wk['line'].buffer(wk['w'] / 2, cap_style='round', quad_segs=3); (DIRT if wk['dirt'] else PAVE).append(g_.difference(_stac[wk['id']]) if wk['id'] in _stac else g_)
 AREAS = []   # (kind, poly, tags)
 for w, (nds, tg) in WAYS.items():
     if 'building' in tg or 'highway' in tg and tg.get('area') != 'yes': continue
@@ -1330,6 +1341,10 @@ for fx_, fz_, fr_ in [(1158.0, 576.0, 9.0)]:
     lvl = float(np.median(rim)); t_ = np.clip((dd - fr_) / 5.0, 0, 1)
     H[j0_:j1_, i0_:i1_] = np.maximum(Hc, lvl * (1 - t_) + Hc * t_)
     log('buca riempita', fx_, fz_, 'quota', round(lvl, 1))
+_taglia = MARC.ripidi(H); _scale = unary_union([w['line'].buffer(w['w'] / 2 + 0.3) for w in walks if w['hw'] == 'steps'])
+shapely.prepare(_scale); _ap = sum(g.area for g in PAVE)
+PAVE = [g if g.is_empty or _scale.contains(g) else _taglia(g) for g in PAVE]
+log('pavimentazione tolta dalle pareti (m2)', round(_ap - sum(g.area for g in PAVE)))
 # isole delle rotonde: prato con cordolo al posto dell'asfalto
 for cx, cz, ri, nm in ISLANDS:
     disc = Point(cx, cz).buffer(ri, quad_segs=8); inner = Point(cx, cz).buffer(ri - 0.4, quad_segs=8)

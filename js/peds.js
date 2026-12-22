@@ -202,6 +202,10 @@ export class Crowd {
     }
     return false;
   }
+  // pendenza del terreno nella direzione a (dislivello per metro, su un metro e mezzo): sulle pareti non si cammina
+  ripid(p, sx, sz) { const W = this.world, y0 = W.surfaceAt(p.x, p.z, p.y + 0.6), y1 = W.surfaceAt(p.x + sx * 0.75, p.z + sz * 0.75, p.y + 1.2), y2 = W.surfaceAt(p.x + sx * 1.5, p.z + sz * 1.5, p.y + 1.6); return Math.max(Math.abs(y1 - y0), Math.abs(y2 - y1)) / 0.75; }
+  // punto troppo inclinato per starci (nascita)
+  erto(x, z) { const W = this.world, e = 0.6; return Math.hypot(W.groundAt(x + e, z) - W.groundAt(x - e, z), W.groundAt(x, z + e) - W.groundAt(x, z - e)) / (2 * e) > 0.7; }
   pushOut(p, nx, nz) {
     for (const c of p.cache) {
       if (c.r) { const r = polyPush(nx, nz, R, c.r); if (r) { nx += r[0] * r[2]; nz += r[1] * r[2]; } }
@@ -222,6 +226,7 @@ export class Crowd {
       let s = 1.6 * this.pv(p.x + sx * 1.2, p.z + sz * 1.2) + 1.2 * this.pv(p.x + sx * 2.6, p.z + sz * 2.6) + 0.7 * this.pv(p.x + sx * 4.5, p.z + sz * 4.5);
       s += 1.1 * Math.cos(d) + 0.45 * Math.cos(a - p.pref);
       if (this.blocked(p, p.x + sx * 0.9, p.z + sz * 0.9)) s -= 2.2;
+      const g = this.ripid(p, sx, sz); if (g > 0.7) s -= 2 + 2 * Math.min(g - 0.7, 2);   // le scale vere stanno sotto 0,7
       const q = this.near(p.x + sx * 1.1, p.z + sz * 1.1, 0.7, p); if (q && q !== p.lead) s -= 1.2;
       if (s > best) { best = s; ba = a; }
     }
@@ -298,7 +303,7 @@ export class Crowd {
         const g = W.paveAt(x, z); if (g < 0) continue;
         this.pf += ((g > 0.5 ? 1 : 0) - this.pf) * 0.01; if (g < 0.64) continue;
         if (!this.fill && r < 52 && this.inView(C.cam, x, z)) continue;
-        if (Math.abs(W.surfaceAt(x, z) - C.y) > 30) continue;
+        if (Math.abs(W.surfaceAt(x, z) - C.y) > 30 || this.erto(x, z)) continue;
         if (C.hero && (x - C.hero.x) ** 2 + (z - C.hero.z) ** 2 < 36) continue;
         let busy = false; for (const b of B) if ((b.x - x) ** 2 + (b.z - z) ** 2 < 9) { busy = true; break; } if (busy) continue;
         const tmp = { x, z, y: W.surfaceAt(x, z), cache: [], cx: 1e9, cz: 1e9, ct: 0 }; this.colliders(tmp); if (this.blocked(tmp, x, z)) continue;
@@ -696,6 +701,7 @@ export class Crowd {
       let s = 2.2 * Math.cos(a - away) + 0.5 * Math.cos(d) + 0.6 * Math.max(-0.6, this.pv(x1, z1)) + 0.4 * Math.max(-0.6, this.pv(p.x + sx * 3.5, p.z + sz * 3.5));
       if (W.paveAt(x1, z1) < 0 || W.groundAt(x1, z1) < -0.3) s -= 4;
       if (this.blocked(p, p.x + sx * 0.9, p.z + sz * 0.9)) s -= 3;
+      const g = this.ripid(p, sx, sz); if (g > 0.9) s -= 1.5 + Math.min(g - 0.9, 1.5);
       if (this.near(x1, z1, 0.6, p)) s -= 0.6;
       if (s > best) { best = s; ba = a; }
     }
