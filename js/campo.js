@@ -147,7 +147,7 @@ export class Campi {
       this.muro(B, -w - 0.1, -w + 0.3, -d, d, y - 1, y + H.muro + 0.6); this.muro(B, w - 0.3, w + 0.1, -d, d, y - 1, y + H.muro + 0.6); this.muro(B, -w, w, -d - 0.1, -d + 0.3, y - 1, y + H.colmo - 0.5);
       for (const s of [-1, 1]) this.muro(B, Math.min(s * w, s * H.porta), Math.max(s * w, s * H.porta), d - 0.7, d + 0.1, y - 1, y + H.muro + 0.6);
       this.muro(B, -w, w, d - 0.7, d + 0.1, y + H.varco, y + H.colmo - 0.6);   // sopra il portone: ferma solo chi è più alto
-      this.muro(B, -w, w, -d, d, y + H.muro + 0.6, y + H.colmo - 0.2);   // volta: ferma chi ci vola contro
+      this.muro(B, -w, w, -d, d, y + Math.max(H.varco, H.muro + 0.6), y + H.colmo - 0.2);   // volta: ferma chi ci vola contro, mai più bassa del varco
       this.muro(B, -w + 0.4, -w + 1.3, -d + 1, -d + 7, y - 1, y + 1);                                           // banco da lavoro
     }
     if (c.torre) { const B = new Banco(G, c.torre.x, c.torre.y, c.torre.z, c.torre.yaw), y = c.torre.y; this.muro(B, -4, 4, -3.4, 3.4, y - 1, y + 3.5); this.muro(B, 0, 4, -3.4, 0.6, y - 1, y + 10.4); }
@@ -179,8 +179,8 @@ export class Campi {
   }
   hangar(c, h, i, A, V, D, S, lamp) {
     const B = new Banco(A, h.x, h.y, h.z, h.yaw), BV = B.su(V), BD = B.su(D), [M, F, T] = TINTE[i % 3], w = h.w / 2, d = h.d / 2, H = sagoma(h), giu = -0.6, y0 = (a, k) => this.quota(c, ...B.xz(a, k)) - h.y;
-    // pavimento di cemento sul piano del campo, con la grondaia di scolo e una riga gialla al centro
-    const su = (c, q) => q + 0.09 * (d - c) / h.d, Q = (a0, a1, c0, c1, col, q) => B.quad([a0, y0(a0, c1) + su(c1, q), c1], [a1, y0(a1, c1) + su(c1, q), c1], [a1, y0(a1, c0) + su(c0, q), c0], [a0, y0(a0, c0) + su(c0, q), c0], col);
+    // pavimento di cemento a filo del piano del campo (si cammina e si guida sul terreno: più alto, le ruote ci affonderebbero), canaletta di scolo e riga gialla al centro
+    const Q = (a0, a1, c0, c1, col, q) => B.quad([a0, y0(a0, c1) + q, c1], [a1, y0(a1, c1) + q, c1], [a1, y0(a1, c0) + q, c0], [a0, y0(a0, c0) + q, c0], col);
     Q(-w, w, -d, d + 0.6, sc(CEM, 0.8), 0.04); Q(-0.09, 0.09, -d + 3, d + 0.5, GIALLO, 0.055); Q(-w, w, d + 0.02, d + 0.3, NERO, 0.05);
     // volta a botte di lamiera grecata: fasce chiare e scure lungo la profondità, fuori e dentro; ogni quarto una lastra traslucida
     const n = 16, vol = (k, r = 0) => { const an = Math.PI * k / n, a = -Math.cos(an) * (w + r); return [a, H.muro + Math.sin(an) * (H.colmo - H.muro + r)]; }, m = Math.round(h.d / 0.6);
@@ -332,7 +332,7 @@ export class Campi {
   // punti per le mappe: k = 'pista' (campo con pista) o 'eliporto'
   poi() { return this.L.map((c) => { const I = c.ingresso || c.eliporti[0]; return { k: c.pista.length ? 'pista' : 'eliporto', x: I.x, z: I.z, n: c.nome, t: c.pista.length ? 'Campo di volo' : 'Eliporto', campo: c }; }); }
   scheda(q) {   // testo breve della scheda sulla mappa
-    const c = q.campo, L = [c.testo || c.nome], p = c.pista[0]; if (p) L.push(`Pista ${p.nomi.join('/')}, ${Math.round(Math.hypot(p.bx - p.ax, p.bz - p.az) / 10) * 10} metri, ${p.tipo}. Luci accese di notte; le quattro lampade di lato dicono se scendi giusto: due bianche e due rosse.`);
+    const c = q.campo, L = [c.testo || c.nome], p = c.pista[0]; if (p) L.push(`Pista ${p.nomi.join('/')} in ${p.tipo}, ${Math.round(Math.hypot(p.bx - p.ax, p.bz - p.az) / 10) * 10} metri, con le luci di notte.`, 'Per atterrare guarda le quattro lampade a sinistra della pista: due bianche e due rosse, scendi giusto; tutte rosse, sei basso.');
     const n = c.posti.length, e = c.eliporti.length; if (n) L.push(`${n} velivoli nei posti e ${e} ${e === 1 ? 'piazzola' : 'piazzole'} per elicotteri.`); return L;
   }
   // il campo la cui area contiene (x, z), o null

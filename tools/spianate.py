@@ -277,6 +277,8 @@ def stendi(a):
                 q = [ln.interpolate(s0 + (s1 - s0) * (k + e) / m) for e in (0, 1)]; r = tile_of(q[0].x, q[0].y); r.d['wl'].append([1, 1.8, [R(v) for p in q for v in (p.x, p.y)], .05]); r.sa.add(a.c['id'])
     for s, t, k, *v in a.c.get('lampioni', []):
         x, z = a.P(s, t); r = tile_of(x, z); r.d['props'].append([R(x), R(z), a.yaw(v[0]) if v else a.yaw('-t'), k]); r.sa.add(a.c['id'])
+    for s, t, v, col, tipo in a.c.get('auto', []):   # auto in sosta nei posti segnati (chi atterra trova di che proseguire)
+        x, z = a.P(s, t); r = tile_of(x, z); r.d['cars'].append([R(x), R(z), a.yaw(v), col, tipo]); r.sa.add(a.c['id'])
     if a.road:
         c = [R(v, 1) for p in a.road['line'].coords for v in p]
         for r in riquadri(a.road['line']): r.d['rd'].append([a.c['via'], 3, a.road['hw'], 0, c]); r.sa.add(a.c['id'])
@@ -288,7 +290,7 @@ def voce(a):
     if c.get('pista'):
         p = c['pista']; (ax, az), (bx, bz) = a.P(p['da'], 0), a.P(p['a'], 0); v['pista'] = [dict(ax=R(ax), az=R(az), bx=R(bx), bz=R(bz), w=p['w'], tipo=p.get('tipo', 'asfalto'), ay=h(p['da'], 0), by=h(p['a'], 0), planata=p.get('planata', [4.6, 4.6]), nomi=nomi_pista(a))]
     v['posti'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), k=o['k'], **({'dentro': 1} if o.get('dentro') else {})) for o in c.get('posti', [])]
-    v['eliporti'] = [dict(xz(o), r=o['r'], **({'k': o['k']} if o.get('k') else {})) for o in c.get('eliporti', [])]
+    v['eliporti'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), r=o['r'], **({'k': o['k']} if o.get('k') else {})) for o in c.get('eliporti', [])]
     v['hangar'] = [dict(xz(o), yaw=a.yaw(o.get('verso', '-t')), w=o['w'], d=o['d'], h=o['h'], nome=o['nome']) for o in c.get('hangar', [])]
     for k in ('torre', 'manica', 'ingresso', 'insegna', 'pompa'):
         if c.get(k): v[k] = xz(c[k])
