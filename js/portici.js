@@ -135,9 +135,20 @@ export class PorticoBuilder {
     if (faces.includes('u')) this.quad(F(s0, t0, y1), F(s1, t0, y1), F(s1, t1, y1), F(s0, t1, y1), up, mul(col, k[5]));
   }
 
+  vaVicino(va, r, x, z) {   // distanza dal varco più vicino
+    const n = r.length / 2; let m = 1e9;
+    for (const [q, s] of va) { const ax = r[q * 2], az = r[q * 2 + 1], j = (q + 1) % n, L = Math.hypot(r[j * 2] - ax, r[j * 2 + 1] - az) || 1; m = Math.min(m, Math.hypot(x - ax - (r[j * 2] - ax) * s / L, z - az - (r[j * 2 + 1] - az) * s / L)); }
+    return m;
+  }
+  // un lato corto è libero se un varco del lato accanto cade a meno di 70 cm (bocca con lo spigolo in mezzo)
+  nearVa(va, r, xa, za, xb, zb) {
+    const n = r.length / 2;
+    return va.some(([q, s]) => { const ax = r[q * 2], az = r[q * 2 + 1], j = (q + 1) % n, L = Math.hypot(r[j * 2] - ax, r[j * 2 + 1] - az) || 1, x = ax + (r[j * 2] - ax) * s / L, z = az + (r[j * 2 + 1] - az) * s / L;
+      const dx = xb - xa, dz = zb - za, t = Math.max(0, Math.min(1, ((x - xa) * dx + (z - za) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - xa - dx * t, z - za - dz * t) < 0.7; });
+  }
   // ------------------------------------------------------------ un corpo sospeso sopra un portico
   add(b) {
-    const r = b.r, n = r.length / 2, [sty, g0, ecl, , depth] = b.pz, S = STYLE[sty] || STYLE[1], yTop = b.y0, ground = this.ground;
+    const r = b.r, n = r.length / 2, [sty, g0, ecl, , depth, va = []] = b.pz, S = STYLE[sty] || STYLE[1], yTop = b.y0, ground = this.ground;
     const pts = []; for (let q = 0; q < n; q++) pts.push([r[q * 2], r[q * 2 + 1]]);
     let area = 0; for (let q = 0; q < n; q++) { const a = pts[q], c = pts[(q + 1) % n]; area += a[0] * c[1] - c[0] * a[1]; }
     const sgn = area > 0 ? 1 : -1, key = String(b.pp || b.id);
@@ -149,8 +160,15 @@ export class PorticoBuilder {
       const ux = dx / L, uz = dz / L, ox = sgn > 0 ? uz : -uz, oz = sgn > 0 ? -ux : ux;
       let cls = ecl[q] ?? 1;
       if (cls === 3 && !(ox + oz * 1e-3 > 0)) cls = 4;            // giunzione col portico accanto: l'arco lo fa uno solo dei due
-      if ((cls === 1 || cls === 3) && L < S.w + 1.0) cls = 0;     // troppo corto per un'apertura: muro
-      edges.push({ q, xa, za, xb, zb, L, ux, uz, ox, oz, cls });
+      const vs = va.filter((o) => o[0] === q).map((o) => o[1]);   // varchi: dove ci passa una via (metri lungo il lato)
+      if (sty === 3) {   // vicolo coperto diviso per il lungo tra due palazzi: niente fila di pilastri in mezzo, e la bocca è una sola
+        if (cls === 3 && (L >= 4 || !vs.length)) cls = 4;
+        else if (cls === 1 && L < 4 && (ecl[(q + 1) % n] === 3 || ecl[(q + n - 1) % n] === 3)) cls = 5;
+      }
+      if ((cls === 1 || cls === 3) && L < S.w + 1.0) cls = vs.length || this.nearVa(va, r, xa, za, xb, zb) ? 5 : 0;     // troppo corto per un'apertura: muro, o vano libero se ci passa la via
+      // la via passa accosto allo spigolo della bocca: il pilastro d'angolo la chiuderebbe, la bocca resta libera da filo a filo
+      else if ((cls === 1 || cls === 3) && L < 9 && (this.vaVicino(va, r, xa + ux * S.w / 2, za + uz * S.w / 2) < S.w / 2 + .5 || this.vaVicino(va, r, xb - ux * S.w / 2, zb - uz * S.w / 2) < S.w / 2 + .5)) cls = 5;
+      edges.push({ q, xa, za, xb, zb, L, ux, uz, ox, oz, cls, vs });
     }
     const cells = [];   // campate di volta già posate (per non sovrapporle agli angoli)
     const open = edges.filter(e => e.cls === 1 || e.cls === 3).sort((a, c) => c.L - a.L);
@@ -159,8 +177,11 @@ export class PorticoBuilder {
       const { xa, za, L, ux, uz, ox, oz } = e, U = [ux, 0, uz], T = [-ox, 0, -oz];
       const F = (s, t, y) => [xa + ux * s - ox * t, y, za + uz * s - oz * t];
       const gAt = (s, t) => ground(xa + ux * s - ox * t, za + uz * s - oz * t);
-      const nb = Math.max(1, Math.min(Math.round(L / 3.3), Math.floor((L - S.w) / (S.minOpen + S.w)))), pitch = (L - S.w) / nb;
-      const cen = []; for (let k = 0; k <= nb; k++) cen.push(S.w / 2 + k * pitch);
+      let nb = Math.max(1, Math.min(Math.round(L / 3.3), Math.floor((L - S.w) / (S.minOpen + S.w))));
+      // nessun pilastro in mezzo a una via che passa sotto: si prova con una campata in meno, poi il pilastro si salta
+      const near = (c) => e.vs.some((s) => Math.abs(s - c) < S.w / 2 + 0.75), row = (m) => { const p = (L - S.w) / m, a = []; for (let k = 0; k <= m; k++) a.push(S.w / 2 + k * p); return a; };
+      if (e.vs.length) for (const m of [nb, nb - 1, nb + 1, nb - 2]) if (m >= 1 && (L - S.w) / m > S.w + 1.2 && !row(m).slice(1, -1).some(near)) { nb = m; break; }
+      let cen = row(nb); if (e.vs.length) { cen = cen.filter((c, k) => k === 0 || k === nb || !near(c)); nb = cen.length - 1; }
       let gmax = -1e9; for (let k = 0; k <= nb; k++) gmax = Math.max(gmax, gAt(cen[k], pd / 2));
       // pilastri
       for (let k = 0; k <= nb; k++) {

@@ -912,7 +912,9 @@ export class World {
           }
         }
       }
-      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0 });
+      // yr = colmo del tetto: chi arriva a piedi da monte, col terreno alto come la gronda, si ferma contro la falda
+      let yr = b.y1; for (let q = 1; q < b.rv.length; q += 5) if (b.rv[q] > yr) yr = b.rv[q];
+      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0, yr });
       if (b.lf && !pz) {   // corpo sospeso sopra un passaggio (portico carrabile): soffitto visto da sotto
         const ctr = []; for (let q = 0; q < n; q++) ctr.push(new THREE.Vector2(r[q * 2], r[q * 2 + 1]));
         for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) for (const v of [a, bq, c]) SP.push(ctr[v].x, b.y0 - 0.4, ctr[v].y);

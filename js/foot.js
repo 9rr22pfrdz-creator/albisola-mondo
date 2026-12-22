@@ -34,7 +34,8 @@ export class Walker {
     for (let it = 0; it < 2; it++) {
       for (const c of near) {
         if (c.r) {
-          if (c.y1 !== undefined && c.y1 < y + 0.3) continue;
+          // sul terreno vale anche il tetto (falda che spunta a monte); su ponti e viadotti solo la gronda
+          if (c.y1 !== undefined && c.y1 < y + 0.3 && !(c.yr > y + 0.3 && y < this.w.groundAt(nx, nz) + 0.6)) continue;
           if (c.y0 !== undefined && c.y0 > y + 2.0) continue;            // corpo sospeso: portico, passaggio, palazzo sopra una galleria
           const r = polyPush(nx, nz, R, c.r); if (r) { nx += r[0] * r[2]; nz += r[1] * r[2]; }
         } else if (c.c) {
