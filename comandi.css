@@ -113,7 +113,7 @@ body.aimtp #xhair{transform:scale(.8)}
 #dead.show{opacity:1}
 #dead b{font:700 clamp(46px,9vw,92px)/1 var(--titoli);letter-spacing:.06em;color:#f0503c;text-shadow:0 3px 0 rgba(8,18,38,.85)}
 #dead span{font:600 18px/1.3 var(--cifre);margin-top:8px}
-body.morto #touch,body.morto #info,body.morto #grandi,body.morto #sug,body.morto #radio,body.morto #bCam,body.morto #bBack{display:none}
+body.morto #info,body.morto #grandi,body.morto #sug,body.morto #radio,body.morto #bCam,body.morto #bBack{display:none}
 
 /* ---- pulsanti di servizio, in alto a destra */
 #topbtns{position:fixed;top:calc(12px + var(--sT));right:calc(16px + var(--sR));display:flex;gap:6px;z-index:8}
@@ -290,7 +290,8 @@ body.touch.radio #azA{display:none}   /* la radio aperta prende il posto della r
 body.touch #rList{position:fixed;top:calc(10px + var(--sT));left:calc(144px + var(--sL));right:max(calc(48% + 8px),calc(290px + var(--sR)));width:auto;bottom:calc(84px + var(--sB));box-sizing:border-box;margin:0;padding:9px;background:var(--lastra);border-radius:6px}
 body.touch #rList.hide{display:none}
 body.touch #rFind{height:44px;flex:none}body.touch #rItems{max-height:none}body.touch #rItems .ri{min-height:44px}body.touch #rItems button.star{width:44px;height:44px}body.touch #rVol{height:44px}
-body.stazioni #steerZone{top:auto;height:calc(76px + var(--sB))}body.tilt #rList{bottom:calc(146px + var(--sB))}body.tilt.stazioni #brakeZ{top:auto;height:calc(141px + var(--sB))}
+body.stazioni #steerZone{top:auto;height:calc(76px + var(--sB))}body.tilt #rList{bottom:calc(12px + var(--sB))}body.tilt.stazioni #brakeZ{width:calc(136px + var(--sL))}
+body.morto #touch{display:none}
 body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge{display:none}
 
 /* tavoletta: tutto un po' più grande */

@@ -50,6 +50,7 @@ const prova = (touch) => {
       L.push([k, r, el]); if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) err(`${k} esce dallo schermo`);
       if (touch && $('#info').contains(el) && !FUORI.includes(k) && r.bottom > info.bottom + 1) err(`${k} tagliato in basso`); }
     n++;
+    if (s0.dead) for (const [k] of L) if (TASTI.includes(k) && k !== '#bMenu') err(`${k} in vista da morto`);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const [a, ra, ea] = L[i], [b, rb, eb] = L[j]; if (ea.contains(eb) || eb.contains(ea)) continue;
       const ta = TASTI.includes(a) && touch, tb = TASTI.includes(b) && touch;
