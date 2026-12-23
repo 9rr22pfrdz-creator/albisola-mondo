@@ -14,6 +14,7 @@ import { DN, glow, lightMaterial } from './daynight.js?v=gt61';
 import { Lontano } from './lontano.js?v=gt61';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt61';
 import { buildCaselli } from './caselli.js?v=gt61';
+import { matMuri } from './trame.js?v=gt61';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt61';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt61';
 
@@ -235,6 +236,7 @@ export function makeMaterials(T, atlas, atlasTint) {
 
   M.roof = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.roofTile });
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
+  M.vcolDS = matMuri(DN.u.uWin);   // (gt62) muri, luoghi simbolo e caselli: stesso materiale, con le trame di js/trame.js dove servono
   M.decal = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85 });
   // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
@@ -1535,7 +1537,7 @@ export class World {
 
   // muri di cinta, recinzioni, siepi (DB Topografico, OSM, ortofoto) e tettoie
   buildWalls(t, d, group) {
-    const P = [], C = [];
+    const P = [], C = [], TR = [];   // TR: da quale vertice comincia ogni trama (js/trame.js)
     const quad = (a, b, c, e, col) => { P.push(...a, ...b, ...c, ...a, ...c, ...e); for (let i = 0; i < 6; i++) C.push(...col); };
     // prisma lungo un segmento: semilarghezza hw, quote basso/alto ai due estremi
     const prism = (ax, az, bx, bz, hw, y0a, y1a, y0b, y1b, col, top, capA, capB) => {
@@ -1655,7 +1657,8 @@ export class World {
     this.buildFuel(t, d, quad, prism, post, group);
     buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
     buildScale((this.opts.scale || {})[t.k], { quad, post, ground: (x, z) => this.groundAt(x, z) });   // scalinate all'aperto
-    buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });   // luoghi simbolo
+    buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k) });   // luoghi simbolo
+    TR.push(P.length / 3, 0);
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
       const g = this.groundAt(x, z), col = cl(c), stone = [0.78, 0.76, 0.72];
@@ -1671,7 +1674,8 @@ export class World {
     }
     if (!P.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, this.M.vcolDS || (this.M.vcolDS = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    if (TR.length > 2) { const A = new Float32Array(P.length / 3); for (let q = 0; q < TR.length; q += 2) if (TR[q + 1]) A.fill(TR[q + 1], TR[q], TR[q + 2]); g.setAttribute('trama', new THREE.BufferAttribute(A, 1)); }
+    const m = new THREE.Mesh(g, this.M.vcolDS);
     m.castShadow = true; m.receiveShadow = true; group.add(m);
     for (const wb of pieces) wb.g = g;
   }
