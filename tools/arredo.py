@@ -10,6 +10,7 @@ Regole per tutta la mappa (partono dai lampioni e dagli oggetti che ci sono già
 - vicoli e centri storici: lanterne a parete o in ghisa; corsi rifatti: lampioni a cilindro; lungomare: pali alti;
 - tutti gli altri lampioni e cartelli vanno al bordo della strada, mai in mezzo al passaggio; via i pali doppi e quelli senza posto;
 - strisce delle vie principali: segnale appeso al braccio sopra la strada, transenne o archetti accanto;
+- niente resta in carreggiata (strade disegnate e percorse): al bordo dalla stessa parte, o via se non c'è posto;
 - cestini vicino a panchine e fermate, armadietti contro i muri, parcheggio e parchimetro dove si sosta, vasi accanto ai locali.
 Poi gli oggetti letti dalle foto, in tools/arredo.json.
 
@@ -90,7 +91,7 @@ def suolo(x, z): r = RQ.get(tq(x, z)); return r.suolo(x, z) if r else 0.0
 
 
 # ---------------------------------------------------------------- vie, palazzi, porte, auto, alberi, muretti
-VIE, LV, PAL, PB, AUTO, ALB, MURI, ZEB, PONTI = [], [], [], [], [], [], [], [], []
+VIE, LV, PAL, PB, AUTO, ALB, MURI, ZEB, PONTI, IMP = [], [], [], [], [], [], [], [], [], []
 for r in RQ.values():
     d = r.d; ox, oz = d['ox'], d['oz']
     for e in d['rd']:
@@ -104,7 +105,9 @@ for r in RQ.values():
         if w[0] in (9, 10): continue
         if len(w[2]) > 3 and len(w[2]) % 2 == 0 and w[0] < 9: MURI.append(LineString(list(zip(w[2][::2], w[2][1::2]))))
     for br in d['br']:
-        if br.get('hw') != 'rail': p = br['p']; PONTI.append(LineString([(p[q], p[q + 2]) for q in range(0, len(p), 3)]).buffer(br['w'] / 2 + .5)) if len(p) > 5 else None
+        p = br['p']
+        if br.get('hw') == 'rail' or len(p) < 6: continue
+        l = LineString([(p[q], p[q + 2]) for q in range(0, len(p), 3)]); PONTI.append(l.buffer(br['w'] / 2 + .5)); IMP.append((l, ([l.project(Point(p[q], p[q + 2])) for q in range(0, len(p), 3)], p[1::3]), br['w'] / 2))
 SV, SP, SM, SPO = STRtree(LV), STRtree(PAL), STRtree(MURI), STRtree(PONTI)
 class Griglia:   # punti vicini
     def __init__(g, L=(), c=6.0):
@@ -119,7 +122,7 @@ class Griglia:   # punti vicini
                     if math.hypot(p[0] - x, p[1] - z) < rr: yield p
 J = lambda n: json.load(open(os.path.join(D, n))) if os.path.exists(os.path.join(D, n)) else []
 PORTE = [(q['x'], q['z'], q['a'], 1.05, 4.0, q.get('c')) for q in J('negozi.json')] + [(q['x'], q['z'], q['a'], 1.05, 4.0, 'armi') for q in J('armerie.json')] + [(q['x'], q['z'], q['a'], 1.1, 3.0, 'casa') for q in J('case.json')]
-PORTE += [(g[0], g[1], g[4], 2.7, 9.0, 'officina') for g in J('garages.json') if len(g) > 4]
+PORTE += [(g[0], g[1], g[4], 2.7, 12.5, 'officina') for g in J('garages.json') if len(g) > 4]
 def al_muro(q):
     """i posti delle porte stanno un metro e mezzo davanti al muro e guardano dentro: qui servono il punto sul muro e il verso fuori"""
     P = Point(q[0], q[1]); s, c = math.sin(q[2]), math.cos(q[2]); best = None
@@ -185,7 +188,7 @@ def libero(x, z, k, rag=None, muro=.55, dist=None, strada=.3, porte=True, zeb=Tr
     v = via(x, z, 14, 2, 10)
     if v and v[0] < v[1][2] + rag * .7 + .15: return False   # mai nella carreggiata di una via, anche dove la mappa delle superfici non basta
     if porte:
-        for q in GP.vicini(x, z, 10.5):
+        for q in GP.vicini(x, z, 13.5):
             s, c = math.sin(q[2]), math.cos(q[2]); dx, dz = x - q[0], z - q[1]
             if -.6 < dx * s + dz * c < q[4] and abs(dx * c - dz * s) < q[3] + rag: return False
     if auto:
@@ -433,7 +436,7 @@ def tutto(solo):
             if k == 1 and not any(p[2] in (2, K['cestone']) for p in GO.vicini(x, z, 9)): vicino_a(x, z, a, 2, (1.3, -1.3, 1.6, -1.6), strada=.2)
             if k in (11, 59) and not any(p[2] in (2, K['cestone']) for p in GO.vicini(x, z, 9)): v = via(x, z, 12); vicino_a(x, z, a, K['cestone'] if v and v[1][1] >= 7 else 2, (-2.3, 2.7, -2.8) if k == 11 else (-1.1, 1.3, -1.6), strada=.2)
             if k == 11 and via(x, z, 12, 7): vicino_a(x, z, a, K['pannello'], (-4.2, 4.4, -5), muro=1.3)
-    sosta(Q); muri(Q); locali(solo)
+    sosta(Q); muri(Q); locali(solo); sgombera(Q)
     for r in Q:
         d = r.d; keep = [o for i, o in enumerate(r.orig) if i not in r.tolti]; d['props'] = keep + r.new; d.pop('ca', None); d.pop('pa', None)
         if r.new or r.tolti: d['pa'] = [len(r.new), [[i, r.orig[i]] for i in sorted(r.tolti)]]
@@ -561,14 +564,62 @@ def oggetto(q, solo):
     if k == K['palo'] and v: dal_palo(x, z, v)
 
 
+# ---------------------------------------------------------------- niente in carreggiata: né oggetti di prima né nuovi
+_CAR = []
+def carreggiate():
+    """assi, mezze larghezze e quote di tutte le strade del traffico: quelle disegnate nei riquadri e quelle percorse (data/net.json)"""
+    if _CAR: return _CAR[0], _CAR[1]
+    L = [(g, e[2], None) for e, g in zip(VIE, LV) if e[1] >= 4]
+    for e in (J('net.json') or {'edges': []})['edges']:
+        if e[3] < 4 or e[7] & 2 or len(e[9]) < 6: continue
+        p = e[9]
+        for q in range(0, len(p) - 5, 3):
+            if math.hypot(p[q + 3] - p[q], p[q + 4] - p[q + 1]) > .05: L.append((LineString([(p[q], p[q + 1]), (p[q + 3], p[q + 4])]), e[4], (p[q + 2], p[q + 5])))
+    _CAR.extend([STRtree([q[0] for q in L]), L]); return _CAR
+def dentro_strada(x, z):
+    """quanto il punto sta dentro una carreggiata (metri dal bordo, più = dentro), l'asse e la mezza larghezza"""
+    T_, L = carreggiate(); P = Point(x, z); g = t = suolo(x, z); best = (-9, None, 0)
+    for i in SPO.query(P, predicate='intersects'):   # sull'impalcato conta la strada di sopra
+        l, y, w = IMP[int(i)]
+        if l.distance(P) <= w: g = max(g, float(np.interp(l.project(P), *y)))
+    for i in T_.query(P, predicate='dwithin', distance=8):
+        ln, hw, y = L[int(i)]
+        if abs((y[0] + (y[1] - y[0]) * ln.project(P, normalized=True) if y else t) - g) > 2.5: continue
+        m = hw - ln.distance(P)
+        if m > best[0]: best = (m, ln, hw)
+    return best
+def al_margine(x, z, k):
+    """il posto più vicino fuori dalla carreggiata per un oggetto che ci sta dentro, dalla sua parte se si può; None se non c'è"""
+    m, ln, hw = dentro_strada(x, z); P = Point(x, z); s = ln.project(P); a, b, o = ln.interpolate(max(0, s - .5)), ln.interpolate(min(ln.length, s + .5)), ln.interpolate(s); l = math.hypot(b.x - a.x, b.y - a.y) or 1; tx, tz = (b.x - a.x) / l, (b.y - a.y) / l
+    sg = 1 if (x - o.x) * -tz + (z - o.y) * tx >= 0 else -1; rag = min(.45, RAG.get(k, .15))
+    su = [float(np.interp(IMP[int(i)][0].project(P), *IMP[int(i)][1])) for i in SPO.query(P, predicate='intersects') if IMP[int(i)][0].distance(P) <= IMP[int(i)][2]]; alto = su and max(su) > suolo(x, z) + 1
+    for sotto in (.1, -9):   # prima fuori da ogni asfalto, poi almeno fuori dalla carreggiata (slarghi, banchine asfaltate)
+        for v in (sg, -sg):
+            for w in range(9):
+                for u in (0, .8, -.8, 1.6, -1.6, 2.6, -2.6):
+                    d = hw + .2 + rag + w * .25; q = (o.x + tx * u - tz * v * d, o.y + tz * u + tx * v * d)
+                    if dentro_strada(*q)[0] > -.12 - rag: continue
+                    if tq(*q) in RQ and len(SPO.query(Point(q), predicate='intersects')) > 0 if alto or su and w > 3 else libero(*q, k, muro=.25, strada=sotto, zeb=False, dist=.4): return q
+    return None
+def sgombera(Q):
+    for r in Q:
+        for i, o in enumerate(r.orig):
+            if i in r.tolti or o[3] == K['parete'] or dentro_strada(o[0], o[1])[0] < .05: continue
+            q = al_margine(o[0], o[1], o[3]); r.tolti.add(i)
+            if q is None: C['dalla carreggiata: tolti'] += 1; continue
+            metti(q[0], q[1], o[2], o[3]); C['dalla carreggiata: al bordo'] += 1
+        n = len(r.new); r.new = [o for o in r.new if o[3] == K['parete'] or dentro_strada(o[0], o[1])[0] < .05]; C['nuovi in carreggiata: tolti'] += n - len(r.new)
+
+
 def conta():
     """controllo su quello che c'è nei riquadri"""
     n = collections.Counter(); male = collections.defaultdict(list)
     for r in RQ.values():
         for x, z, a, k in r.d['props']:
             n[k] += 1; P = Point(x, z); v = via(x, z, 12, 4, 9)
+            m = dentro_strada(x, z)
+            if m[0] > .05 and k != K['parete']: male['in carreggiata'].append((k, x, z, v[1][0] if v else '', R(m[0])))
             if len(SPO.query(P, predicate='intersects')): continue
-            if v and v[0] < v[1][2] - .05: male['in carreggiata'].append((k, x, z, v[1][0], R(v[0])))
             if k >= 60 and k != K['parete'] and len(SP.query(P, predicate='within')): male['dentro un palazzo'].append((k, x, z))
             for q in GP.vicini(x, z, 10):
                 s, c = math.sin(q[2]), math.cos(q[2]); dx, dz = x - q[0], z - q[1]

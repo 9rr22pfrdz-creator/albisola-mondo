@@ -131,15 +131,15 @@ def vie():
 VIE = vie(); log('vie', len(VIE), 'km', round(sum(v['ln'].length for v in VIE) / 1000, 1))
 VT = STRtree([v['ln'] for v in VIE])
 # corsie percorse (data/net.json, come in tools/liscio.mjs): lì sotto le ruote non deve salire nessun cordolo nuovo
-COR = []
+COR, TRAF = [], []   # TRAF: quelle dove passa il traffico
 for e in json.load(open(os.path.join(D, 'net.json')))['edges']:
     if e[7] & 2 or len(e[9]) < 6: continue
     lar = (0 if e[5] or e[7] & 1 else min(e[4] * .5, 1.7, max(0, e[4] - 1))) + 1.1; P3 = list(zip(e[9][::3], e[9][1::3], e[9][2::3]))
-    if not e[7] & 4: COR.append(LineString([q[:2] for q in P3]).buffer(lar)); continue
+    if not e[7] & 4: COR.append(LineString([q[:2] for q in P3]).buffer(lar)); TRAF += [COR[-1]] if e[3] >= 4 and not e[7] & 72 else []; continue
     for a, b in zip(P3[:-1], P3[1:]):   # dei ponti solo le testate a livello del suolo: il marciapiede che ci passa sotto resta
         n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); c = [[a[q] + (b[q] - a[q]) * u / n for q in (0, 1, 2)] for u in range(n + 1)]
         COR += [LineString([p[:2], q[:2]]).buffer(lar) for p, q in zip(c[:-1], c[1:]) if p[:2] != q[:2] and min(p[2] - quota(*p[:2]), q[2] - quota(*q[:2])) < .8]
-CORT = STRtree(COR)
+CORT, TRAFT = STRtree(COR), STRtree(TRAF)
 def regola(n, x, z, tipo):
     for q in CFG['vie']:
         a = q['box']
@@ -218,7 +218,8 @@ def segno(tipo, x, z, a, w, h):
     k = tk(x, z)
     if k in R: OUT[k]['sg'].append([tipo, *F2(x, z), round(float(a), 3), *F2(w, h)]); conta['segno ' + tipo] += 1
 def auto(x, z, a, tipo, *s):
-    k = tk(x, z)
+    k = tk(x, z); h = .6 if tipo > 9 else 1.2; x, z = float(x), float(z); u = LineString([(x - math.sin(a) * h, z - math.cos(a) * h), (x + math.sin(a) * h, z + math.cos(a) * h)])
+    if TRAFT.query(u, predicate='dwithin', distance=.2 if tipo > 9 else .78).size: conta['posti lasciati liberi: il traffico li toccava'] += 1; return   # chi passa in corsia (largo 1,8 m) non striscia sull'auto ferma
     if k in R: OUT[k]['cars'].append([*F2(x, z), round(a, 3), CARCOL[int(hr(*s, 'c') * len(CARCOL))], tipo]); conta['moto' if tipo > 9 else 'auto'] += 1
 def lungo(ln, L, s):
     p = shapely.line_interpolate_point(ln, s); a = shapely.line_interpolate_point(ln, np.maximum(0, s - .6)); b = shapely.line_interpolate_point(ln, np.minimum(L, s + .6))
