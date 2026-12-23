@@ -75,7 +75,18 @@ def stendi():
         zona = [riq(X0 + (i + .5) * T, Z0 + (j + .5) * T) for i in range(int((x0 - X0) // T), int((x1 - X0) // T) + 1) for j in range(int((z0 - Z0) // T), int((z1 - Z0) // T) + 1) if (i, j) in exist]
 
         # ---- terreno (le strade vere che passano fuori dall'area tengono il loro)
-        VIE = [LineString(list(zip(q[4][::2], q[4][1::2]))).difference(AREA).buffer(q[2] + 1.3) for r in zona for q in r.d['rd'] if len(q[4]) >= 4]; VIE = unary_union(VIE).difference(AREA); shapely.prepare(VIE)
+        VIE = [LineString(list(zip(q[4][::2], q[4][1::2]))).difference(AREA).buffer(q[2] + .15) for r in zona for q in r.d['rd'] if len(q[4]) >= 4]; VIE = unary_union(VIE).difference(AREA); shapely.prepare(VIE)
+        FERMI = {}   # vertici dei triangoli che toccano una strada: non si muovono, se no la strada perde il bordo
+        for r in zona:
+            F = np.zeros((N, N), bool); X, Z_ = r.gx, r.gz; Q = [(X[:-1, :-1], Z_[:-1, :-1]), (X[:-1, 1:], Z_[:-1, 1:]), (X[1:, :-1], Z_[1:, :-1]), (X[1:, 1:], Z_[1:, 1:])]
+            for tr in ((0, 1, 2), (1, 3, 2)):
+                P_ = shapely.polygons(np.stack([np.stack(Q[k], -1) for k in tr], -2)); m = shapely.intersects(VIE, P_)
+                for k in tr: F[k >> 1:N - 1 + (k >> 1), k & 1:N - 1 + (k & 1)] |= m
+            FERMI[id(r)] = F
+        for r in zona:   # i bordi in comune fra riquadri vicini restano uguali
+            for e in zona:
+                if (e.i, e.j) == (r.i + 1, r.j): a = FERMI[id(r)][:, -1] | FERMI[id(e)][:, 0]; FERMI[id(r)][:, -1] = FERMI[id(e)][:, 0] = a
+                if (e.i, e.j) == (r.i, r.j + 1): a = FERMI[id(r)][-1] | FERMI[id(e)][0]; FERMI[id(r)][-1] = FERMI[id(e)][0] = a
         H0 = {id(r): r.H.copy() for r in zona}
         for q in c['quote']:
             if 'linea' in q:
@@ -87,7 +98,7 @@ def stendi():
             sf = q.get('sfuma', 0)
             for r in zona:
                 if not r.box.buffer(sf + 3).intersects(g): continue
-                d = shapely.distance(g, shapely.points(r.gx, r.gz)); m = (d <= sf) & ~shapely.contains(VIE, shapely.points(r.gx, r.gz))
+                d = shapely.distance(g, shapely.points(r.gx, r.gz)); m = (d <= sf) & ~FERMI[id(r)]
                 if not m.any(): continue
                 y = fy(r.gx[m], r.gz[m]); k = np.where(d[m] > 0, d[m] / (sf or 1), 0); k = k * k * (3 - 2 * k); r.H[m] = y * (1 - k) + r.H[m] * k
         # dietro i muri di sostegno il terreno scende con chi sta dentro per 3,6 m: i triangoli da 2,5 m non bucano il muro; lo copre il terrapieno
@@ -96,7 +107,7 @@ def stendi():
             pts = [W(*p) for p in q['p']]; ln = LineString(pts); fs = q['fuori']; giu = []
             for r in zona:
                 if not r.box.buffer(4).intersects(ln): continue
-                P_ = shapely.points(r.gx, r.gz); m = (shapely.distance(ln, P_) < 3.6) & ~shapely.contains(VIE, P_)
+                P_ = shapely.points(r.gx, r.gz); m = (shapely.distance(ln, P_) < 3.6) & ~FERMI[id(r)]
                 for j, i in zip(*np.nonzero(m)):
                     d_ = ln.project(Point(r.gx[j, i], r.gz[j, i])); a, b, o = ln.interpolate(max(0, d_ - .5)), ln.interpolate(d_ + .5), ln.interpolate(d_); L = math.dist((a.x, a.y), (b.x, b.y)); nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
                     giu.append((r, j, i, min(r.H[j, i], *(quota(o.x + nx * fs * v, o.y + nz * fs * v) for v in (2.6, 4.2)))))
@@ -235,7 +246,7 @@ def stendi():
             for k, p in enumerate(P):   # testa del muro: il terreno che sta 4 m fuori, addolcito; piede: dove si cammina, 1 m dentro
                 a, b = P[max(0, k - 1)], P[min(len(P) - 1, k + 1)]; dx, dt = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dt) or 1; nx, nt = -dt / L * f_, dx / L * f_
                 fuo, den = W(p[0] + nx * 4, p[1] + nt * 4), W(p[0] - nx, p[1] - nt); D_ = 7.0
-                while D_ > 1 and VIE.distance(Point(W(p[0] + nx * D_, p[1] + nt * D_))) < .3: D_ -= .5
+                while D_ > 1 and VIE.distance(Point(W(p[0] + nx * D_, p[1] + nt * D_))) < .15: D_ -= .5
                 est = W(p[0] + nx * D_, p[1] + nt * D_); yi = solaio(*den, 17); yi = quota(*den) if yi is None else yi; V.append([W(*p), est, max(quota(*W(p[0] + nx * D_ * f, p[1] + nt * D_ * f), H0) for f in (.15, .35)), yi, quota(*est, H0)])
             for k, (p, fuo, yo, yi, _) in enumerate(V):
                 m = [v[2] for v in V[max(0, k - 1):k + 2]]; V[k][4:] = [max(max(m) + .15, yi + .9), V[k][4]]
