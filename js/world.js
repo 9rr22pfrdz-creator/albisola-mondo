@@ -1044,7 +1044,7 @@ export class World {
       }
       // yr = colmo del tetto: chi arriva a piedi da monte, col terreno alto come la gronda, si ferma contro la falda
       let yr = b.y1; for (let q = 1; q < b.rv.length; q += 5) if (b.rv[q] > yr) yr = b.rv[q];
-      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0, yr });
+      t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0, yr, ed: senza ? null : b, par: ytop - b.y1 });   // ed, par: tetto vero e parapetto, per chi ci sale (js/parkour.js, gt60)
       if (b.lf && !pz) {   // corpo sospeso sopra un passaggio (portico carrabile): soffitto visto da sotto
         const ctr = []; for (let q = 0; q < n; q++) ctr.push(new THREE.Vector2(r[q * 2], r[q * 2 + 1]));
         for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) for (const v of [a, bq, c]) SP.push(ctr[v].x, b.y0 - 0.4, ctr[v].y);
@@ -1223,11 +1223,12 @@ export class World {
     const byProp = new Map();
     for (const p of d.props) {
       if (!byProp.has(p[3])) byProp.set(p[3], []); byProp.get(p[3]).push(p);
-      const fm = FERMI[p[3] - TIPO0]; if (fm) t.coll.push({ c: [p[0], p[1], fm] });   // edicole, lapidi, fanali: fermano
+      const fm = FERMI[p[3] - TIPO0]; if (fm) t.coll.push(p._c = { c: [p[0], p[1], fm] });   // edicole, lapidi, fanali: fermano
       const bk = BREAKABLE[p[3]]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
     }
     for (const [k, items] of byProp) {
       const g = this.pg[k]; if (!g) continue;
+      const mis = this.misure(k, g); for (const p of items) if (p._c) { p._c.o = mis; p._c.a = p[2]; }   // (gt60) misure vere, per scavalcarlo
       inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); if (p._c) p._c.y0 = o.position.y; o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
     }
     if (byProp.has(0) || byProp.has(30)) this.lampLights(t, group, byProp.get(0) || [], byProp.get(30) || []);
@@ -1236,6 +1237,12 @@ export class World {
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); });
   }
 
+  // riquadro di un oggetto dell'arredo ricavato dal disegno: [x0, x1, z0, z1, altezza] attorno al suo centro (js/parkour.js)
+  misure(k, g) {
+    const M = this._mis || (this._mis = new Map()); let m = M.get(k); if (m) return m;
+    m = [1e9, -1e9, 1e9, -1e9, 0]; for (const { geo } of g) { if (!geo.boundingBox) geo.computeBoundingBox(); const a = geo.boundingBox; m = [Math.min(m[0], a.min.x), Math.max(m[1], a.max.x), Math.min(m[2], a.min.z), Math.max(m[3], a.max.z), Math.max(m[4], a.max.y)]; }
+    M.set(k, m); return m;
+  }
   // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi) e un alone
   // attorno alla lampada. Una sola mesh additiva per riquadro, spenta di giorno (js/daynight.js). Le lampade restano
   // anche in t.lamps (x, y, z, raggio, intensità): quelle vicine alla camera fanno luce davvero (lampsNear, lampUpdate).
@@ -1385,7 +1392,7 @@ export class World {
         if (!br.pa) {   // dati vecchi: parapetti lungo tutto il ponte
           box(-hw, -hw + 0.3, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
           box(hw - 0.3, hw, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
-          t.coll.push({ seg: [ax + nx * (hw - 0.15), az + nz * (hw - 0.15), bx + nx * (hw - 0.15), bz + nz * (hw - 0.15)], y: Math.min(ay, by) }, { seg: [ax - nx * (hw - 0.15), az - nz * (hw - 0.15), bx - nx * (hw - 0.15), bz - nz * (hw - 0.15)], y: Math.min(ay, by) });
+          t.coll.push({ seg: [ax + nx * (hw - 0.15), az + nz * (hw - 0.15), bx + nx * (hw - 0.15), bz + nz * (hw - 0.15)], y: Math.min(ay, by), h: 0.95, ya: ay, yb: by }, { seg: [ax - nx * (hw - 0.15), az - nz * (hw - 0.15), bx - nx * (hw - 0.15), bz - nz * (hw - 0.15)], y: Math.min(ay, by), h: 0.95, ya: ay, yb: by });
         }
       }
       // parapetti calcolati in costruzione: interrotti dove c'è un'altra carreggiata alla stessa quota
@@ -1402,7 +1409,7 @@ export class World {
           if (k + 6 >= run.length) f(v(3, 0), v(2, 0), v(2, 1), v(3, 1));
           // su una rampa l'ingombro va a pezzi, ognuno alla sua quota: con uno solo alla quota più bassa la passerella in salita
           // fermava le auto che ci passano sotto
-          for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(by - ay))); i < n; i++) { const X = (f) => ax + dx * f / n, Z = (f) => az + dz * f / n; t.coll.push({ seg: [X(i), Z(i), X(i + 1), Z(i + 1)], y: Math.min(ay + (by - ay) * i / n, ay + (by - ay) * (i + 1) / n), sl: br.sl || 0.9 }); }
+          for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(by - ay))); i < n; i++) { const X = (f) => ax + dx * f / n, Z = (f) => az + dz * f / n, ya = ay + (by - ay) * i / n, yb = ay + (by - ay) * (i + 1) / n; t.coll.push({ seg: [X(i), Z(i), X(i + 1), Z(i + 1)], y: Math.min(ya, yb), sl: br.sl || 0.9, h: 0.95, ya, yb }); }
         }
       }
     }
@@ -1469,7 +1476,7 @@ export class World {
             prism(ax, az, bx, bz, 0.22, ga + 0.12, ga + 0.3, gb + 0.12, gb + 0.3, CO, CO, true, true);
             prism(ax, az, bx, bz, 0.1, ga + 0.3, ga + 0.82, gb + 0.3, gb + 0.82, CO, COt, true, true);
           }
-          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
+          t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), h: k === 9 ? 0.74 : 0.82, ya: ga, yb: gb });   // h, ya, yb: altezza e quote vere, per scavalcarlo (js/parkour.js, gt60)
           acc += L;
         }
         continue;
@@ -1501,7 +1508,7 @@ export class World {
               const ma = ga + (wd - ga) * 0.35, mb = gb + (wd - gb) * 0.35;
               prism(ax, az, bx, bz, 1.5, ga - 0.5, ma, gb - 0.5, mb, c0, c0, true, true);
               prism(ax, az, bx, bz, 0.9, ma - 0.2, wd, mb - 0.2, wd, c1, c2, true, true);
-              t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) });
+              t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), h: 0, ya: wd, yb: wd, hw: 0.9 });
             }
             acc += L; continue;
           }
@@ -1529,9 +1536,10 @@ export class World {
           // di solito niente blocco: solo i palazzi fermano l'auto. Muretti, recinzioni e siepi si sfasciano al passaggio;
           // quelli segnati come bloccanti (sbarre, recinti di aree private) invece fermano come un muro
           // le sbarre bianche e rosse (tipo 6) no: si sfondano facilmente, come una recinzione leggera
-          if (w[4] && k !== 6) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb) }); continue; }
+          const mis = { h: k === 3 ? h + 0.95 : k === 6 ? 1.08 : h, ya: ga, yb: gb, hw: k === 2 || k === 4 ? wd / 2 : k === 1 ? 0.04 : 0.16 };   // misure vere (js/parkour.js, gt60)
+          if (w[4] && k !== 6) { t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), ...mis }); continue; }
           const wb = { k, v0, v1: P.length / 3, h: k === 6 ? 1.1 : h, g: null, dead: false, col: k === 6 ? [0.82, 0.08, 0.08] : k === 2 ? hedge : k === 1 ? FENCE : stucco, col2: k === 6 ? [0.95, 0.95, 0.93] : k === 4 ? hedge : k === 3 ? IRON : null };
-          pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), w: wb });
+          pieces.push(wb); t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ga, gb), w: wb, ...mis });
         }
       }
     }
