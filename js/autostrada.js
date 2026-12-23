@@ -6,6 +6,7 @@ const STILI = 'gGnNpcsvtxkbwujramod';   // lo stesso ordine sta in tools/autostr
 const ZINC = [0.35, 0.37, 0.38], ZINCt = [0.43, 0.45, 0.46], PALO = [0.24, 0.26, 0.27], CEM = [0.46, 0.42, 0.34], CEMt = [0.56, 0.52, 0.44], NJ = [0.52, 0.44, 0.33], NJt = [0.60, 0.52, 0.41];
 const VERDE = [0.12, 0.26, 0.115], VERDEc = [0.17, 0.34, 0.16], VERDEp = [0.05, 0.13, 0.06], SABBIA = [0.42, 0.33, 0.16], SABBIAc = [0.52, 0.42, 0.22], SABBIAp = [0.40, 0.32, 0.20], GRIGIO = [0.42, 0.42, 0.40], GRIGIOc = [0.52, 0.52, 0.49];
 const TUBO = [0.17, 0.12, 0.09], BRUNO = [0.22, 0.15, 0.10], VETRO = [0.20, 0.29, 0.27], VETROb = [0.20, 0.15, 0.11], PIETRA = [0.34, 0.31, 0.27], RETE = [0.10, 0.16, 0.13], FOGLIE = [0.055, 0.13, 0.04];
+const FUORI = [0.46, 0.48, 0.23], FUORIp = [0.56, 0.52, 0.32];   // dal paese le barriere mostrano il rovescio: doghe verde-giallo pallido e montanti crema (foto dal corso, gt62)
 const tinta = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
 const caso = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 
@@ -77,8 +78,9 @@ export function buildAutostrada(world, t, w, { quad, prism, post }) {
 function barriera(S, H, { trave, pali, moduli, ga, gb, ya, yb, sospeso, L }) {
   const verde = 'vtx'.includes(S), A = verde ? VERDE : S === 'a' ? GRIGIO : SABBIA, B = verde ? VERDEc : S === 'a' ? GRIGIOc : SABBIAc, PA = verde ? VERDEp : S === 'a' ? PALO : SABBIAp, V = verde ? VETRO : S === 'w' ? VETROb : VETRO;
   if (!sospeso) trave(0, 0.09, Math.min(ga - ya, gb - yb), 0.25, CEM, CEMt, 0, L, true);   // cordolo di cemento fino al terreno
-  const doghe = (h0, h1, s, e, k) => { const n = Math.max(1, Math.round((h1 - h0) / 0.5)), d = (h1 - h0) / n; for (let i = 0; i < n; i++) trave(i % 2 ? 0.012 : 0, 0.05, h0 + i * d, h0 + (i + 1) * d, tinta(i % 2 ? A : B, 0.88 + 0.24 * caso(k, i)), B, s, e); };
-  const vetro = (h0, h1, s, e) => { trave(0, 0.012, h0 + 0.06, h1 - 0.06, V, V, s, e); trave(0, 0.04, h0 - 0.02, h0 + 0.06, PA, PA, s, e); trave(0, 0.04, h1 - 0.06, h1 + 0.02, PA, PA, s, e); };
+  const doghe = (h0, h1, s, e, k) => { const n = Math.max(1, Math.round((h1 - h0) / 0.5)), d = (h1 - h0) / n; for (let i = 0; i < n; i++) trave(i % 2 ? 0.012 : 0, 0.05, h0 + i * d, h0 + (i + 1) * d, tinta(i % 2 ? A : B, 0.88 + 0.24 * caso(k, i)), B, s, e); if (!verde && S !== 'a') trave(0.075, 0.008, h0, h1, tinta(FUORI, 0.92 + 0.16 * caso(k, 5)), FUORI, s, e); };
+  const vetro = (h0, h1, s, e) => { if (!sospeso) trave(0, 0.012, h0 + 0.06, h1 - 0.06, V, V, s, e);   // sui ponti la lastra è trasparente davvero: resta il telaio, dietro si vede il cielo
+    trave(0, 0.04, h0 - 0.02, h0 + 0.06, PA, PA, s, e); trave(0, 0.04, h1 - 0.06, h1 + 0.02, PA, PA, s, e); };
   const b0 = sospeso ? 0 : 0.2;
   moduli(3, (s, e, k) => {
     if (S === 't') { doghe(b0, H * 0.42, s, e, k); vetro(H * 0.42, H * 0.72, s, e); doghe(H * 0.72, H, s, e, k + 9); }
@@ -86,7 +88,7 @@ function barriera(S, H, { trave, pali, moduli, ga, gb, ya, yb, sospeso, L }) {
     else if (S === 'w') { if (k % 3 === 1) { doghe(b0, H * 0.35, s, e, k); vetro(H * 0.35, H * 0.8, s, e); doghe(H * 0.8, H, s, e, k + 9); } else doghe(b0, H, s, e, k); }
     else doghe(b0, H, s, e, k);
   });
-  pali(3, 0.08, H + 0.05, PA); trave(0, 0.075, H - 0.02, H + 0.08, PA, B, 0, L, true);
+  pali(3, 0.08, H + 0.05, PA); if (!verde && S !== 'a') pali(3, 0.045, H + 0.04, FUORIp, 0.1); trave(0, 0.075, H - 0.02, H + 0.08, PA, B, 0, L, true);
 }
 
 // copertura della carreggiata: tetto dal bordo destro alla mezzeria, travi reticolari di traverso, sostegni sul bordo destro

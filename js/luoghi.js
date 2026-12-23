@@ -21,8 +21,10 @@ const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI],
 // posti da tenere liberi: niente alberi, arredi, ombrelloni o auto ferme dentro monumenti, vasche, disegni a terra e cabine
 // (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta)
 const VUOTI = PUNTI.flatMap((o) => [...(o.libero ? [[o.x, o.z, o.libero]] : []), ...(o.vuoti || [])]);
+const ARREDI = PUNTI.flatMap((o) => o.arredi || []);   // panchine e paletti in più, coi modelli di sempre: [x, z, direzione, tipo]
 const MURI = PUNTI.flatMap((o) => o.muri || []);
 export function sgombra(d) {
+  if (!d.arr) { d.arr = 1; ARREDI.forEach((o) => { if (o[0] >= d.ox && o[0] < d.ox + 200 && o[1] >= d.oz && o[1] < d.oz + 200) (d.props || (d.props = [])).push(o); }); }
   if (d.wl) for (const [mx, mz, mr] of MURI) if (mx > d.ox - mr && mx < d.ox + 200 + mr && mz > d.oz - mr && mz < d.oz + 200 + mr) d.wl = d.wl.flatMap((w) => {   // muretti e siepi generici al posto di quelli rifatti qui: via i tratti col centro nel cerchio (gt62)
     if (w[0] > 5) return [w]; const p = w[2], out = []; let run = [p[0], p[1]], via = 0; for (let q = 2; q < p.length; q += 2) { if (Math.hypot((p[q] + p[q - 2]) / 2 - mx, (p[q + 1] + p[q - 1]) / 2 - mz) < mr) { via = 1; if (run.length > 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = [p[q], p[q + 1]]; } else run.push(p[q], p[q + 1]); }
     if (!via) return [w]; if (run.length > 2) out.push([w[0], w[1], run, ...w.slice(3)]); return out;

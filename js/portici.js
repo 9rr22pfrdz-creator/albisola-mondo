@@ -28,7 +28,7 @@ const und = (a, k = 1, w = 1) => [a[0] * k * (1 + (UF[0] - 1) * w), a[1] * k * (
 
 // ---------------------------------------------------------------- pavimenti
 // Disegni a ripetizione, come le cementine e le graniglie dei portici liguri; 5 = lastre di pietra.
-const FLOOR_SIZE = [1.2, 1.0, 1.3, 1.6, 2.0, 1.8];
+const FLOOR_SIZE = [1.2, 1.0, 1.3, 1.6, 2.0, 1.8, 1.2];   // 6 = mattonelle di cotto (gt62)
 function floorCanvas(kind) {
   const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
   let seed = 977 + kind * 131; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -61,6 +61,8 @@ function floorCanvas(kind) {
     for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) & 1 ? '#d8ccb6' : '#bfb098'; g.fillRect(i * q + 7, j * q + 7, q - 14, q - 14); }
     g.fillStyle = '#5e4a3f'; for (let i = 0; i <= 2; i++) { g.fillRect(i * q - 3, 0, 6, N); g.fillRect(0, i * q - 3, N, 6); }
     for (let i = 0; i < 2600; i++) { g.fillStyle = ['#7a2f25', '#2f2f2f', '#f1ebdd', '#8b8f92'][Math.floor(rnd() * 4)]; g.globalAlpha = .55; g.fillRect(rnd() * N, rnd() * N, 2 + rnd() * 2, 2 + rnd() * 2); } g.globalAlpha = 1;
+  } else if (kind === 6) {   // mattonelle di cotto 15 × 30, a correre
+    g.fillStyle = '#7c4b3b'; g.fillRect(0, 0, N, N); for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) { const v = Math.floor(rnd() * 26) - 13; g.fillStyle = `rgb(${158 + v},${84 + v * .7},${62 + v * .6})`; g.fillRect(i * N / 4 + ((j & 1) ? N / 8 : 0) + 1, j * N / 8 + 1, N / 4 - 2, N / 8 - 2); }
   } else {                    // lastre di pietra grigia, a correre
     g.fillStyle = '#a9a69d'; g.fillRect(0, 0, N, N); const hgt = N / 4;
     for (let j = 0; j < 4; j++) for (let i = -1; i < 3; i++) { const x = i * N / 2 + ((j & 1) ? N / 4 : 0), v = Math.floor(rnd() * 22) - 11; g.fillStyle = `rgb(${169 + v},${166 + v},${157 + v})`; g.fillRect(x + 1.5, j * hgt + 1.5, N / 2 - 3, hgt - 3); }
@@ -73,7 +75,7 @@ export function porticoMaterials(M) {
   if (M.porWall) return;
   M.porWall = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.26, 'fill');   // sotto i portici di sera c'è luce
   M.porFloor = [];
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < FLOOR_SIZE.length; k++) {
     const t = new THREE.CanvasTexture(floorCanvas(k)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     M.porFloor.push(glow(new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 }), 0.34, 'fill'));
   }
@@ -194,6 +196,7 @@ export class PorticoBuilder {
         const yg = Math.min(gAt(s0, 0), gAt(s1, 0), gAt(s0, pd), gAt(s1, pd)) - .25;
         this.box(F, U, T, s0, s1, 0, pd, yg, yTop, con, 'fblr');
         if (po) for (let y = yg + .9, h = (yTop - S.top - 1.75 - yg - .9) / 4, i = 0; i < 4 && h > .4; i++) { if (!i) this.box(F, U, T, s0 - .02, s1 + .02, -.02, pd + .02, yg, y + h * 4, mul(pil, .7), 'fblr'); this.box(F, U, T, s0 - .045, s1 + .045, -.045, pd + .045, y + i * h + .05, y + (i + 1) * h - .05, mul(pil, i % 2 ? 1.06 : .96), 'fblrud'); }   // bugne
+        if (b.zoc) this.box(F, U, T, s0 - .03, s1 + .03, -.03, pd + .03, yg, yg + 1.45, lin(b.zoc), 'fblru');   // piede di pietra del pilastro (luoghi dal vero, gt62)
         if (sty <= 1) this.box(F, U, T, s0 - .05, s1 + .05, -.05, pd + .05, yg, yg + .25 + (sty === 0 ? .6 : .45), STONE, 'fblru');
         this.coll.push({ c: [cx, cz, Math.max(S.w, pd) * .5], pil: 1 });
       }
@@ -245,7 +248,7 @@ export class PorticoBuilder {
     const ctr = pts.map(p => new THREE.Vector2(p[0], p[1])), sof = und(plaster, .86), dn = [0, -1, 0];
     for (const [a, bq, c] of THREE.ShapeUtils.triangulateShape(ctr, [])) this.tri([ctr[a].x, yTop - .02, ctr[a].y], [ctr[bq].x, yTop - .02, ctr[bq].y], [ctr[c].x, yTop - .02, ctr[c].y], dn, sof);
     const fe = open[0] || edges.slice().sort((a, c) => c.L - a.L)[0];
-    const pat = po && po.pav !== undefined ? po.pav : sty === 0 ? [0, 1, 2, 3, 4][Math.floor(hsh(key + 'pav') * 5)] : sty === 1 ? [1, 4, 5, 0][Math.floor(hsh(key + 'pav') * 4)] : sty === 2 ? [5, 4][Math.floor(hsh(key + 'pav') * 2)] : 5;
+    const pat = b.pav !== undefined ? b.pav : po && po.pav !== undefined ? po.pav : sty === 0 ? [0, 1, 2, 3, 4][Math.floor(hsh(key + 'pav') * 5)] : sty === 1 ? [1, 4, 5, 0][Math.floor(hsh(key + 'pav') * 4)] : sty === 2 ? [5, 4][Math.floor(hsh(key + 'pav') * 2)] : 5;
     if (fe) this.floor(pts, fe, pat);
   }
 
