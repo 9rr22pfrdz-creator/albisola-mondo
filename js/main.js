@@ -192,7 +192,7 @@ MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // 
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
 const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q });
-const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
+const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2], y: G.hero[3] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2], y: G.car[3] } : { ...meta.spawn, y: undefined };   // y: la quota, da gt60
 status('Costruisco i quartieri vicini…', 0.35);
 {
   let guard = 0;
@@ -215,9 +215,9 @@ if (G.hero && (isSea(VSTART.veh) || isTerra(VSTART.veh)) && !(G.car && Math.hypo
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
 const car = new Car(world, specOf(VSTART.veh));
 car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt51;
-car.place(sp.x, sp.z, sp.a);
+car.place(sp.x, sp.z, sp.a, sp.y);
 if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina, altrimenti sulla strada più vicina
-  if (G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150) car.place(G.car[0], G.car[1], G.car[2]);
+  if (G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150) car.place(G.car[0], G.car[1], G.car[2], G.car[3]);
   else { const r = world.nearestRoad(sp.x, sp.z, 250); if (r) car.place(r.x, r.z, r.a); }
 }
 // la Maestrale GT: il suo colore (si può riverniciare in officina) resta nel salvataggio
@@ -265,7 +265,7 @@ const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, 
 // ---------------- mare (gt50, js/boats.js): barche ormeggiate e in secca, barche al largo con la scia, l'idrovolante al suo posto
 const MARINA = new Marina(scene, SEAD), WAKES = new Wakes(scene, MARE), SEA = new SeaTraffic(scene, SEAD, WAKES);
 const CAMPI = new Campi(scene, world, PISTE);   // (gt59 campo) hangar, torre, manica, luci di pista, piazzole
-if (!isSea(NOW.veh)) car.place(car.x, car.z, car.yaw);   // le piazzole su tetti e moli ci sono solo da qui in poi: chi ha salvato lì sopra ripartiva dentro il palazzo o sul fondo (gt59)
+if (!isSea(NOW.veh)) car.place(car.x, car.z, car.yaw, G.car && Math.hypot(G.car[0] - car.x, G.car[1] - car.z) < 0.2 ? G.car[3] : undefined);   // le piazzole su tetti e moli ci sono solo da qui in poi: chi ha salvato lì sopra ripartiva dentro il palazzo o sul fondo (gt59)
 const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
@@ -2093,7 +2093,7 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
-  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
+  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2], h[3]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
   help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI. [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
   if (hadSave) flash('Partita ripresa'); if (PRIMA.note) help.tip('', PRIMA.note, 14, { first: true });
 }
@@ -2753,14 +2753,14 @@ function helpFoot() {
 function writeSave() {
   if (noSave || !ST.started) return;
   HSPOT.t = 0; updateHomes(0);   // il veicolo sul posto auto di casa
-  G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
+  G.car = [+car.x.toFixed(1), +car.z.toFixed(1), +car.yaw.toFixed(3), +car.y.toFixed(1)]; G.veh = [VEHICLES[NOW.veh].k, NOW.color, NOW.reg || 0];
   if (car.fly || car.sink || (car.A && (car.A.roof || NOW.dead))) { G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0]; const r = world.nearestRoad(car.x, car.z, 2000) || (NAV.router && NAV.router.vicina(car.x, car.z)); if (r) G.car = [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)]; }   // in volo (o affondando) si salva a terra, sulla Maestrale; dall'alto e al largo i riquadri sotto non ci sono: la strada la dà la rete (gt59)
   regSync(NOW); for (const o of LEFT) regSync(o.M);
   G.vt = NOW.dead || NOW.reg || VEHICLES[NOW.veh].hero || car.fly || car.sink ? undefined : packTune(NOW.tune);   // elaborazioni di un veicolo senza documenti (gt58)
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
   G.hour = +DN.hour.toFixed(2);
-  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim && !(VOL.para.on && world.groundAt(hero.x, hero.z) < -0.35) ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;   // dentro un negozio: fuori dalla porta
+  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim && !(VOL.para.on && world.groundAt(hero.x, hero.z) < -0.35) ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3), +hero.y.toFixed(1)] : null;   // dentro un negozio: fuori dalla porta. Il quarto numero è la quota (gt60): chi salva sotto un ponte, in galleria o in un parcheggio coperto non riparte lì sopra
   G.hp = Math.ceil(hero.hp); G.armor = Math.ceil(hero.armor); G.arms = ARM.save();
   if (LIFE.dead) { const H = LIFE.H || HOSP[0]; G.hero = [H.x, H.z, 0]; G.hp = 100; G.armor = 0; }   // morto: si riprende davanti al pronto soccorso
   saveGame(G);

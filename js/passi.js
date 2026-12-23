@@ -121,7 +121,7 @@ export class Passi {
     if (!this.rete()) return;
     if (this.job && this.job.t.dead) this.job = null;
     if (!this.job && t0 >= (this.giroT || 0)) {   // riquadri da fare: si guarda quattro volte al secondo
-      this.giroT = t0 + 250;
+      this.giroT = t0 + 250; for (let q = 0; q < 64; q++) if (this.CT[q] && this.CT[q].dead) { this.CT[q] = null; this.CN[q] = -1e9; }   // i riquadri scaricati non restano in memoria
       let best = null, bd = 1e9; const i = (x - W.x0) / T, j = (z - W.z0) / T;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const t = W.tiles.get((Math.floor(i) + a) + '_' + (Math.floor(j) + b)); if (!t || !t.ready || t.dead) continue; const S = W.spC.get(t.k), n = S ? S.length : 0; if (t.pg && t.pgS === n) continue; const d = Math.hypot(Math.floor(i) + a + 0.5 - i, Math.floor(j) + b + 0.5 - j) + (t.pg ? 5 : 0); if (d < bd && d < 6.4) { bd = d; best = t; } }
       if (best) { this.job = { t: best, g: this.costruisci(best) }; this.giroT = 0; }

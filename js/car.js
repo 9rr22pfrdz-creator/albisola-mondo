@@ -69,9 +69,9 @@ export class Car {
     this.boost = 0; this.nosK = spec.nos ? 1 : 0; this.nosOn = false; this.nosF = 0;   // pressione della turbina, bombola piena, spinta del NOS (0..1)
     if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
-  place(x, z, yaw) {
+  place(x, z, yaw, yq = 1e9) {   // yq: la quota di prima, per ritrovarsi sotto un ponte e non sopra (salvataggi, gt60)
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
-    this.y = this.w.surfaceAt(x, z) + 0.0; this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
+    this.y = this.w.surfaceAt(x, z, yq + 0.4); this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
     if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : this.w.surfaceAt(x, z); }
     if (this.S.volo) placeVolo(this); else this.A = null;
