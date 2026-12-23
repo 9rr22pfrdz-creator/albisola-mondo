@@ -3178,6 +3178,7 @@ for nm_, kind_ in (('divisori', None), ('filari', 2)):
                 if v_: ln_ = ln_.difference(unary_union(v_)); NTM += ln_.is_empty
             for q_ in getattr(ln_, 'geoms', [ln_]):
                 if q_.length >= 1.5: add_wall(k_, q_, 'dbt')
+log('muri del DBT tolti con l\'edificio', NTM)
 # OSM barrier, se non già nel DBT
 wl_t = STRtree([LineString(w[2]).buffer(1.5) for w in WALLS]) if WALLS else None
 nosm = 0
@@ -3490,19 +3491,20 @@ for nid, (lo_, la_, tg) in N.items():
         EXITS.append((x, z, math.atan2(-tx, -tz), _y_at(rr, s_), name, '%d m' % dist_))
 log('cartelli di uscita', len(EXITS))
 # pensiline e tettoie: tetto leggero su 4 montanti
-CANOPY = []
+CANOPY = []; _ntv = 0
 for p, pr in MANUF:
     if 'pensilina' not in (pr.get('definizione') or '').lower() and 'tettoia' not in (pr.get('definizione') or '').lower(): continue
     if p.area < 4 or p.area > 1500: continue
     pp = p if p.geom_type == 'Polygon' else max(p.geoms, key=lambda q: q.area)
     if TROOF is not None and pp.intersection(TROOF).area > 0.3 * pp.area: continue   # pensilina di un casello: la disegna il casello
+    if fantasmi.tettoia_via(pp, TOLTE): _ntv += 1; continue   # era attaccata a un edificio che non c'è più (gt60)
     xs, zs = np.array(pp.exterior.coords).T; cy_ = float(Hat(xs, zs).max()) + 2.7
     for k in road_tree.query(pp, predicate='dwithin', distance=10.0):   # sopra una carreggiata: almeno 4.8 m liberi
         r = roads[int(k)]
         if r['bridge'] or r['hw'] == 'track' or 'prof' not in r or r['line'].distance(pp) > float(r['hw2'].max()) - 0.05: continue
         cy_ = max(cy_, max(float(np.interp(r['line'].project(Point(q_)), r['prof'][0], r['prof'][1])) for q_ in pp.exterior.coords) + 4.8)   # la via può essere in salita: vale il punto più alto
     CANOPY.append((pp, cy_))
-log('tettoie', len(CANOPY))
+log('tettoie', len(CANOPY), 'tolte con l\'edificio', _ntv)
 
 # ------------------------------------------------------------------ luoghi riconoscibili (catalogo da OSM, colori misurati sull'ortofoto)
 _orgb = {}

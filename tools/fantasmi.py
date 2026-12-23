@@ -194,6 +194,14 @@ def applica(BLD, ways, relpoly, poly_of_way, roads, date, mondo, X=None, log=pri
     return osm, F, TOLTE
 
 
+_MANO = {}
+def tettoia_via(P, TOLTE):
+    """tettoia del DB Topografico appesa a un edificio tolto, o tolta a mano (chiave tettoia<x>_<z> del centro)"""
+    if not _MANO: _MANO.update(json.load(open(FILE)).get('mano', {}) if os.path.exists(FILE) else {}, _=1)
+    c = P.centroid; m = _MANO.get(f'tettoia{round(c.x)}_{round(c.y)}')
+    return m != 'resta' and (m == 'via' or any(P.distance(T) < 2.0 for T in TOLTE))
+
+
 def prepara(F, X, log=print):
     """legge l'ortofoto sotto le piante dubbie e scrive tools/fantasmi.json (le eccezioni «mano» restano)"""
     import orto_tetti

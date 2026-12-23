@@ -2,7 +2,7 @@
 "nota": [
 "Punteggio 0..1 «qui c'è un tetto» letto dall'ortofoto 2022 (tools/orto_tetti.py) per le piante su cui le fonti non vanno d'accordo.",
 "Chiavi: id del rilievo; osm<via>; U+id le piante del rilievo messe insieme, + il pezzo che ha solo OSM, - il pezzo che ha solo il rilievo.",
-"mano: eccezioni decise guardando i ritagli: resta | via per una pianta del rilievo (fantasma: via anche quella di OSM), nuova | rilievo per una pianta OSM."
+"mano: eccezioni decise guardando i ritagli: resta | via per una pianta del rilievo (fantasma: via anche quella di OSM), nuova | rilievo per una pianta OSM; tettoia<x>_<z>: via | resta per una tettoia del DB Topografico."
 ],
 "mano": {
 "229032_2667": "via",
@@ -83,7 +83,10 @@
 "229104_7438": "via",
 "229104_7439": "via",
 "osm202880952": "nuova",
-"osm205213127": "nuova"
+"osm205213127": "nuova",
+"tettoia4504_-2413": "via",
+"tettoia-1838_2003": "via",
+"tettoia-1843_2013": "via"
 },
 "tetti": {
 "+osm1071428904": 0.982,
