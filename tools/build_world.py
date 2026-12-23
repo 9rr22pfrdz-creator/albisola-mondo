@@ -3864,6 +3864,8 @@ for r in roads:
 for br in BRIDGES:
     if br['hw'] == 'rail': continue
     ln = br['line']; DECKS.append((ln, br['w'] / 2 + 0.3, [ln.project(Point(x, z)) for x, _, z in br['pts']], [y for _, y, _ in br['pts']], br['id']))
+for tu in TUNNELS:   # (gt60) nemmeno dentro una galleria: la passerella della darsena chiudeva l'uscita della Galleria dell'Arsenale
+    ln = tu['line']; DECKS.append((ln, tu['w'] / 2, [ln.project(Point(x, z)) for x, _, z in tu['pts']], [y for _, y, _ in tu['pts']], tu['id']))
 DECK_T = STRtree([d_[0] for d_ in DECKS])
 def deck_block(x, z, y, own):
     for k in DECK_T.query(Point(x, z), predicate='dwithin', distance=12.0):
