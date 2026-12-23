@@ -248,7 +248,7 @@ function costruisci(w, R) {
 
 export class Facciate {
   constructor(world, q) {
-    this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.tilesV = ''; this.gen = 0;
+    this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.cap = 0; this.posti = new Map(); this.liberi = []; this.giro = 0;
   }
   raggio() { return U.uBalR.value; }
   // chiamata da buildBuildings per ogni palazzo coi lati da rivestire
@@ -266,24 +266,45 @@ export class Facciate {
     }
     V.sort((a, b) => a[0] - b[0]);
     for (const [d, R] of V) if (!R.g) { if (!subito && performance.now() - now > 1.6) { manca = Math.min(manca, d - 1); break; } R.g = costruisci(w, R); nuovo = true; }
-    // la mesh si rifà quando la camera si è spostata, o quando sono pronti palazzi nuovi
-    const C = this.C, mosso = !C || Math.hypot(x - C[0], z - C[2], y - C[1]) > 14; this.nuovo = this.nuovo || nuovo;
-    if (subito || (mosso && V.length) || (this.nuovo && manca >= this.R && !nuovo)) { this.monta(V, manca < this.R ? manca : RM); this.C = [x, y, z]; this.nuovo = false; this.fino = manca < this.R ? manca : RM; }
+    // quando la camera si è spostata, o sono pronti palazzi nuovi, si aggiungono e si tolgono solo quelli che cambiano
+    const C = this.C, mosso = !C || Math.hypot(x - C[0], z - C[2], y - C[1]) > 14;
+    if (subito || mosso || nuovo || this.resta) { const f = manca < this.R ? manca : RM; this.fino = this.monta(V, f, subito); this.C = [x, y, z]; this.resta = this.fino < f || manca < this.R; }
     const lim = this.C ? Math.min(this.R, this.fino - Math.hypot(x - this.C[0], z - this.C[2], y - this.C[1])) : 0, u = U.uBalR;
     u.value = Math.max(0, subito ? lim : lim < u.value ? lim : Math.min(lim, u.value + 1.5)); if (this.mesh) this.mesh.visible = u.value > 1 && this.n > 0;
   }
-  monta(V, fino) {
-    let nv = 0, ni = 0; const L = []; for (const [d, R] of V) if (R.g && d <= fino) { L.push(R.g); nv += R.g.nv; ni += R.g.i.length; }
-    if (!this.mesh || nv > this.nv || ni > this.ni) {
-      const g = new THREE.BufferGeometry(); this.nv = Math.max(4000, Math.ceil(nv * 1.3)); this.ni = Math.max(6000, Math.ceil(ni * 1.3));
-      for (const [k, A, s, nz] of [['position', Float32Array, 3], ['normal', Int8Array, 4, true], ['uv', Float32Array, 2], ['color', Uint16Array, 4, true]]) { const a = new THREE.BufferAttribute(new A(this.nv * s), s, nz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
-      g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.ni), 1).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-      if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; }
-      else { this.mat = materiale(this.q !== 'low'); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.name = 'balconi'; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.w.scene.add(this.mesh); }
+  // Una mesh sola, tutta di rettangoli (4 vertici, 6 indici): ogni palazzo ha il suo posto e alla scheda grafica vanno solo i pezzi cambiati
+  // (rifarla intera ogni 14 m voleva dire 20 MB al secondo guidando). Al massimo 5000 rettangoli a fotogramma; torna fin dove è completa
+  monta(V, fino, subito) {
+    const g0 = ++this.giro, P = this.posti; let fatti = 0, fin = fino;
+    for (const [, R] of V) { const s = P.get(R); if (s) s[2] = g0; }
+    for (const [R, s] of P) if (s[2] !== g0) { P.delete(R); this.libera(s[0], s[1]); }   // usciti dal raggio, o di un riquadro lasciato
+    for (const [d, R] of V) {
+      if (!R.g || d > fino) break; if (P.has(R)) continue; const n = R.g.nv / 4; if (!n) { P.set(R, [0, 0, g0]); continue; }
+      if (fatti && fatti + n > 5000 && !subito) { fin = d - 0.01; break; } fatti += n;
+      let a = this.posto(n); if (a < 0) { this.allarga(n); a = this.posto(n); } P.set(R, [a, n, g0]); this.scrivi(R.g, a);
     }
-    const g = this.mesh.geometry, A = g.attributes, I = g.index; let v = 0, o = 0;
-    for (const e of L) { A.position.array.set(e.p, v * 3); A.normal.array.set(e.n, v * 4); A.uv.array.set(e.t, v * 2); A.color.array.set(e.c, v * 4); for (let k = 0; k < e.i.length; k++) I.array[o + k] = e.i[k] + v; v += e.nv; o += e.i.length; }
-    for (const [a, n] of [[A.position, v * 3], [A.normal, v * 4], [A.uv, v * 2], [A.color, v * 4], [I, o]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; }
-    g.setDrawRange(0, o); this.n = o;
+    if (this.mesh) { const L = this.liberi, u = L[L.length - 1]; this.n = u && u[0] + u[1] === this.cap ? u[0] : this.cap; this.mesh.geometry.setDrawRange(0, this.n * 6); }
+    return fin;
+  }
+  posto(n) { const L = this.liberi; for (let k = 0; k < L.length; k++) if (L[k][1] >= n) { const a = L[k][0]; L[k][0] += n; if (!(L[k][1] -= n)) L.splice(k, 1); return a; } return -1; }
+  libera(a, n) {
+    if (!n) return; const L = this.liberi, I = this.mesh.geometry.index; I.array.fill(0, a * 6, (a + n) * 6); I.addUpdateRange(a * 6, n * 6); I.needsUpdate = true;   // triangoli nulli
+    let k = 0; while (k < L.length && L[k][0] < a) k++; L.splice(k, 0, [a, n]);
+    if (k + 1 < L.length && a + n === L[k + 1][0]) { L[k][1] += L[k + 1][1]; L.splice(k + 1, 1); } if (k && L[k - 1][0] + L[k - 1][1] === a) { L[k - 1][1] += L[k][1]; L.splice(k, 1); }
+  }
+  scrivi(e, a) {
+    const g = this.mesh.geometry, A = g.attributes, I = g.index, v = a * 4, o = a * 6, n = e.nv;
+    A.position.array.set(e.p, v * 3); A.normal.array.set(e.n, v * 4); A.uv.array.set(e.t, v * 2); A.color.array.set(e.c, v * 4); for (let k = 0; k < e.i.length; k++) I.array[o + k] = e.i[k] + v;
+    for (const [q, s, c] of [[A.position, v * 3, n * 3], [A.normal, v * 4, n * 4], [A.uv, v * 2, n * 2], [A.color, v * 4, n * 4], [I, o, e.i.length]]) { q.addUpdateRange(s, c); q.needsUpdate = true; }
+  }
+  // non ci sta: geometria più grande, coi palazzi già montati rimessi in fila
+  allarga(n) {
+    let tot = n; for (const s of this.posti.values()) tot += s[1]; const cap = this.cap = Math.max(8000, Math.ceil(tot * 1.4)), g = new THREE.BufferGeometry();
+    for (const [k, Z, s, nz] of [['position', Float32Array, 3], ['normal', Int8Array, 4, true], ['uv', Float32Array, 2], ['color', Uint16Array, 4, true]]) { const a = new THREE.BufferAttribute(new Z(cap * 4 * s), s, nz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(cap * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+    if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; }
+    else { this.mat = materiale(this.q !== 'low'); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.name = 'balconi'; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.w.scene.add(this.mesh); }
+    this.liberi = [[0, cap]]; for (const [R, s] of this.posti) if (s[1]) { s[0] = this.posto(s[1]); this.scrivi(R.g, s[0]); }
+    for (const a of [...Object.values(g.attributes), g.index]) a.clearUpdateRanges();   // la prima volta va comunque su intera
   }
 }
