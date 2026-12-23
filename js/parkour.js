@@ -26,15 +26,17 @@ const dentro = (x, z, r) => { let k = false; for (let i = 0, n = r.length, j = n
 const cimaSeg = (c, t) => (c.h === undefined ? INF : c.ya + (c.yb - c.ya) * t + c.h);
 const suSeg = (c, x, z) => { const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1]; return clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); };
 const distSeg = (c, x, z) => { const s = c.seg, t = suSeg(c, x, z); return Math.hypot(x - s[0] - (s[2] - s[0]) * t, z - s[1] - (s[3] - s[1]) * t); };
-// tetto vero di un palazzo nel punto: dai triangoli delle falde; i tetti piani stanno 5 cm sopra y1 (js/world.js)
+// tetto vero di un palazzo nel punto, -Infinity se lì non c'è: dai triangoli delle falde, gronda compresa (sporge dal muro ed è lì
+// che ci si aggrappa); i tetti piani stanno 5 cm sopra y1 (js/world.js)
+const falde = (c) => !!c.ed && c.yr > c.y1 + 0.15;
 function tetto(c, x, z) {
-  const b = c.ed; if (!b || !(c.yr > c.y1 + 0.15)) return c.y1 + (b ? 0.05 : 0); const v = b.rv; let y = -INF;
+  const b = c.ed; if (!falde(c)) return dentro(x, z, b ? b.r : c.r) ? c.y1 + (b ? 0.05 : 0) : -INF; const v = b.rv; let y = -INF;
   for (let q = 0; q + 14 < v.length + 1; q += 15) {
     const ax = v[q], az = v[q + 2], bx = v[q + 5], bz = v[q + 7], cx = v[q + 10], cz = v[q + 12], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-6) continue;
     const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (u < -0.02 || w < -0.02 || u + w > 1.02) continue;
     const h = v[q + 1] * u + v[q + 6] * w + v[q + 11] * (1 - u - w); if (h > y) y = h;
   }
-  return y > -INF ? y : c.y1;
+  return y > -INF ? y : dentro(x, z, b.r) ? c.y1 : -INF;
 }
 // quota della carrozzeria sopra la strada, a lf metri dal centro lungo il veicolo e ls di lato: cofano, parabrezza, tetto, cassone;
 // di lato il tetto finisce prima delle portiere e i vetri scendono fino alla linea di cintura. Tabella 41 x 9, fatta una volta per tipo
@@ -73,7 +75,7 @@ export class Parkour {
   sta(c) { return !!(c.r ? c.y1 !== undefined && !c.lin && c.y1 < this.h.y + 2.5 : c.seg ? c.hw > 0.45 && c.h !== undefined : c.b && c.b.car ? !c.b.dead && !VEHICLES[c.b.item._v].two : oggetto(c) && Math.min(c.o[1] - c.o[0], c.o[3] - c.o[2]) > 0.6); }
   // cima dell'appoggio c nel punto (x, z), -Infinity se non c'è
   cima(c, x, z, e = 0) {
-    if (c.r) return dentro(x, z, c.ed ? c.ed.r : c.r) ? tetto(c, x, z) : -INF;
+    if (c.r) return tetto(c, x, z);
     if (c.seg) return distSeg(c, x, z) < (c.hw || 0.15) + e ? cimaSeg(c, suSeg(c, x, z)) : -INF;
     if (c.b && c.b.car) return this.cimaV(sosta(c), x, z, e);
     if (c.o) { const s = Math.sin(c.a), k = Math.cos(c.a), dx = x - c.c[0], dz = z - c.c[1], lf = dx * s + dz * k, ls = dx * k - dz * s, o = c.o; return ls > o[0] - e && ls < o[1] + e && lf > o[2] - e && lf < o[3] + e ? c.y0 + o[4] : -INF; }
@@ -121,7 +123,8 @@ export class Parkour {
     for (const c of this.Sl) {
       let t = -INF;
       if (c.r) {
-        if (c.bb && (x < c.bb[0] || x > c.bb[2] || z < c.bb[1] || z > c.bb[3])) continue; if (!dentro(x, z, c.r)) continue;
+        const F = falde(c), m = F ? 0.7 : 0; if (c.bb && (x < c.bb[0] - m || x > c.bb[2] + m || z < c.bb[1] - m || z > c.bb[3] + m)) continue;
+        if (!dentro(x, z, c.r)) { if (!F || c.lin) continue; t = tetto(c, x, z); if (t > y + 2.9) { if (t - 0.15 < this.sf) this.sf = t - 0.15; continue; } if (t > g) { g = t; q = c; } continue; }   // sotto la gronda: soffitto, o bordo se le mani ci arrivano
         if (c.y0 !== undefined && c.y0 > y + 1.9) { if (c.y0 < this.sf) this.sf = c.y0; continue; }
         if (c.lin) continue; t = c.y1 === undefined ? INF : c.par > 0.3 && this.orlo(c, x, z) ? c.y1 + c.par : tetto(c, x, z); if (c.ed === null && c.y1 - y < 4 && c.y1 > y) t = INF;   // luoghi simbolo ridisegnati: il corpo che si vede è un altro
       } else if (c.seg) {

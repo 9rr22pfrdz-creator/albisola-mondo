@@ -127,7 +127,7 @@ export class Walker {
   step(h) {
     const F = FOOT;
     const ax = this.x + this.vx * h, az = this.z + this.vz * h; let [nx, nz] = this.pushOut(ax, az);
-    if (this.pk) { const d = Math.hypot(nx - ax, nz - az); if (d > 0.12) { nx = ax + (nx - ax) * 0.12 / d; nz = az + (nz - az) * 0.12 / d; } }   // scendendo di fianco a un'auto o a un muro si scivola fuori, senza scatti (gt60)
+    if (this.pk) { const d = Math.hypot(nx - ax, nz - az), m = 0.12 + Math.hypot(ax - this.x, az - this.z); if (d > m) { nx = ax + (nx - ax) * m / d; nz = az + (nz - az) * m / d; } }   // scendendo di fianco a un'auto o a un muro si scivola fuori, senza scatti (gt60)
     if (this.swim) {
       const g = this.surf(nx, nz);
       if (g > F.WATER + 0.07) {                                          // tocco il fondo: esco dall'acqua camminando
