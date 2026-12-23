@@ -174,6 +174,11 @@ export class Lontano {
       let v = p.w; for (let k = 0; k < nt; k += 2) punto(p, t[k], top, t[k + 1], c, i, j); for (let k = 0; k < nt / 2; k++) p.ti.push(v + k);
       v = p.w; for (let k = 0; k < n; k++) { punto(p, R[k * 2], -3, R[k * 2 + 1], c, i, j); punto(p, R[k * 2], top, R[k * 2 + 1], c, i, j); } for (let k = 0; k < n; k++) { const a = v + k * 2, b = v + (k + 1) % n * 2; p.ti.push(a, b, b + 1, a, b + 1, a + 1); }
     }
+    // complessi su più livelli (js/complesso.js): triangoli già pronti, a tinta unita; asfalto, cemento e lastre prendono la media della loro trama
+    if (S.cxc && S.cxc.length) {
+      const chiaro = [2.1, 2.02, 1.86], am = media(M.deckAsph.map), trame = [null, asf, am.map((v, e) => v * chiaro[e]), media(M.swGrey.map)].map((c) => c && [...byte(c), 255]);
+      for (let q = 0; q * 6 < S.cxc.length; q++) { const c = S.cxc.subarray(q * 6, q * 6 + 6), p = pezzo(c[0], c[1]), col = trame[c[5]] || [c[2], c[3], c[4], 255]; for (let k = 0; k < 3; k++) p.ti.push(punto(p, S.cxp[q * 9 + k * 3], S.cxp[q * 9 + k * 3 + 1], S.cxp[q * 9 + k * 3 + 2], col, c[0], c[1])); }
+    }
     // stesso shader delle facciate vicine, coi dati in forma compatta
     const FA = M.facade, mm = this.materiali(FA, (sh, r) => {
       FA.onBeforeCompile(sh, r);

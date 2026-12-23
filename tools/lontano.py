@@ -119,6 +119,39 @@ ALB, ALBN = [], []
 PIX = (np.arange(512) + 0.5) * T / 512
 
 
+# complessi su più livelli (chiave cx, js/complesso.js): solai, fasce, muri, terrapieni e gradinate diventano triangoli a tinta
+# unita. Tinte in sRGB come COL di js/complesso.js; l'ultimo byte dice se la tinta è la media di una trama (1 asfalto, 2 cemento, 3 lastre)
+CXP, CXC = [], []
+CXT = dict(cemento=0xc2beb4, pietra=0xa69c8a, parapetto=0xbdb9ae, scala=0xb5b0a5, erba=0x6f8a45, tetto=0xb0aca2, fascia=0xcac5b9, terra=0x7c7a55)
+
+
+def complesso(cx, ti, tj):
+    import shapely   # solo qui: chi ha steso il complesso (tools/complessi.py) ce l'ha
+    def tri(a, b, c, col, tr=0): CXP.extend((*a, *b, *c)); CXC.append((ti, tj, col >> 16 & 255, col >> 8 & 255, col & 255, tr))
+    def quad(a, b, c, d, col): tri(a, b, c, col); tri(a, c, d, col)
+    def piano(r, y, col, tr=0):
+        P = shapely.set_precision(shapely.Polygon(list(zip(r[::2], r[1::2]))).buffer(0), 0.05).simplify(0.05)   # via i punti ripetuti
+        for t in (t for g in shapely.get_parts(P) if g.area > 0.5 for t in shapely.constrained_delaunay_triangles(g).geoms):
+            a, b, c = t.exterior.coords[:3]
+            if (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) < 0: b, c = c, b
+            tri(*((q[0], y(*q), q[1]) for q in (a, b, c)), col, tr)
+    ox, oz = X0 + ti * T, Z0 + tj * T
+    for k, _g, _sp, a, b, c, r in cx['p']:
+        if k != 'niente': piano(r, lambda x, z: a * (x - ox) + b * (z - oz) + c, CXT.get(k, CXT['tetto']), dict(asfalto=1, cemento=2, pave=3).get(k, 0))
+    for ax, az, bx, bz, ya, yb, la, lb in cx['e']: quad((ax, la, az), (bx, lb, bz), (bx, yb, bz), (ax, ya, az), CXT['fascia'])
+    for k, ax, az, bx, bz, a0, b0, a1, b1, *_ in cx['w']: quad((ax, a0, az), (bx, b0, bz), (bx, b1, bz), (ax, a1, az), CXT.get(k, CXT['cemento']))
+    for b in cx['b']:
+        if b[0] == 'terrapieno': quad(b[1:4], b[4:7], b[7:10], b[10:13], CXT['terra']); continue
+        _k, x, z, a, ls, lt, y, h, verde, col = b; fx, fz = math.sin(a), math.cos(a); col = int(col)
+        q = [(x + fx * u - fz * v, z + fz * u + fx * v) for u, v in ((-ls / 2, -lt / 2), (ls / 2, -lt / 2), (ls / 2, lt / 2), (-ls / 2, lt / 2))]; h = h + (verde or 0)
+        for e in range(4): (x0, z0), (x1, z1) = q[e], q[(e + 1) % 4]; quad((x0, y, z0), (x1, y, z1), (x1, y + h, z1), (x0, y + h, z0), col)
+        quad(*((u, y + h, v) for u, v in q), CXT['erba'] if verde else col)
+    for ax, az, bx, bz, y0, y1, w, *_ in cx['s']:
+        L = math.hypot(bx - ax, bz - az) or 1; nx, nz = -(bz - az) / L * w / 2, (bx - ax) / L * w / 2
+        quad((ax + nx, y0, az + nz), (bx + nx, y1, bz + nz), (bx - nx, y1, bz - nz), (ax - nx, y0, az - nz), CXT['scala'])
+    for col, y, _da, r, _pali in cx['t']: piano(r, lambda x, z: y, int(col))
+
+
 def ground(h, x, z):
     i = min(C - 1, max(0, int(x // GS))); j = min(C - 1, max(0, int(z // GS))); fi = min(1, max(0, x / GS - i)); fj = min(1, max(0, z / GS - j))
     a, b, c, d = h[j, i], h[j, i + 1], h[j + 1, i], h[j + 1, i + 1]
@@ -216,6 +249,7 @@ for ti, tj, _n, _s in meta['tiles']:
         if m < 2: continue
         BRI.append((ti, tj, m, 0, (1 if rail else 0) | (2 if br.get('cm') else 0), len(br['pl']) // 3, br['w'], sl)); BRP += p; BRP += br['pl']
     for kind, _ring, tri in d.get('pi') or []: PIER.append((ti, tj, 0 if kind == 'pier' else 1, _ring, tri))
+    if d.get('cx'): complesso(d['cx'], ti, tj)
     # lampioni
     for x, z, a, kd in d['props']:
         if kd in KERN:
@@ -259,11 +293,12 @@ sez('bn', np.array(B[11:19], np.int32).T, 'u1')                                 
 sez('ring', RING, 'u1'); sez('edge', EDGE, 'u1'); sez('rv', ROOFV, 'u1'); sez('ri', ROOFI, 'u1')
 sez('brn', [b_[:6] for b_ in BRI], '<u2'); sez('brf', [b_[6:] for b_ in BRI], '<f4'); sez('brp', BRP, '<f4')
 sez('pin', [(p[0], p[1], p[2], len(p[3]), len(p[4]), 0) for p in PIER], '<u2'); sez('pip', [v for p in PIER for v in p[3] + p[4]], '<f4')
+sez('cxp', CXP, '<f4'); sez('cxc', CXC, 'u1')
 sez('lam', LAMP, '<f4')
 H = dict(v=VERS, mondo=meta.get('mondo'), step=F['step'], nx=F['nx'], nz=F['nz'], palazzi=len(BLD), alberi=len(a), sez=SEZ,
          file={f: binascii.crc32(open(os.path.join(D, f), 'rb').read()) for f in FILES[1:]})
 hd = json.dumps(H, separators=(',', ':')).encode(); hd += b' ' * (-(len(hd) + 4) % 4)
 with open(os.path.join(D, 'lontano.bin'), 'wb') as f: f.write(struct.pack('<I', len(hd)) + hd + bytes(buf))
-print('palazzi', len(BLD), 'lati', len(EDGE), 'vertici dei tetti', len(ROOFV), 'triangoli', len(ROOFI) // 3, 'ponti', len(BRI), 'moli', len(PIER), 'lampioni', len(LAMP), 'alberi', len(a))
+print('palazzi', len(BLD), 'lati', len(EDGE), 'vertici dei tetti', len(ROOFV), 'triangoli', len(ROOFI) // 3, 'ponti', len(BRI), 'moli', len(PIER), 'triangoli dei complessi', len(CXC), 'lampioni', len(LAMP), 'alberi', len(a))
 for f in FILES: print(f, round(os.path.getsize(os.path.join(D, f)) / 1e6, 2), 'MB')
 print({k: v[2] for k, v in SEZ.items()}, round(time.time() - t0, 1), 's')
