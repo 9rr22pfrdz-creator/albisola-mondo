@@ -208,7 +208,7 @@ export class Lontano {
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.computeBoundingSphere();
     const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, uPx: { value: 500 }, uLampK: DN.u.uLampK }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `uniform sampler2D tMask; uniform vec4 wBox; uniform float uPx; varying float vK; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float s = 3.0 * uPx / -mv.z; vK = min(1.0, s * s / 6.0); gl_PointSize = clamp(s, 2.45, 64.0); if (texture2D(tMask, (position.xz - wBox.xy) / wBox.zw).r > 0.5 || mv.z > -1.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0); }`,
-      fragmentShader: `uniform float uLampK; varying float vK; void main() { float r = 1.0 - min(1.0, length(gl_PointCoord * 2.0 - 1.0)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * (r * r * vK * uLampK), 1.0); }` });
+      fragmentShader: `uniform float uLampK; varying float vK; void main() { float r = 1.0 - min(1.0, length(gl_PointCoord * 2.0 - 1.0)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * (r * r * vK * uLampK * 1.8), 1.0); }` });   // 1.8: l'alone vero sono tre quadrati incrociati che si sommano
     this.luciP = this.punti(G, m, 'lampioni lontani'); this.luciP.renderOrder = 2; this.luciP.visible = false;
   }
   // gli alberi: ogni tipo prende misure e colore dal modello vero (js/models.js treeGeos)
