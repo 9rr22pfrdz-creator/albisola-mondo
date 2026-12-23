@@ -45,9 +45,19 @@ def rete(NET, c):
     return n
 
 
-def solo_rete():   # python3 tools/complessi.py --rete: rifà solo data/net.json, anche coi riquadri già stesi
-    f = os.path.join(os.environ.get('GT_DATA') or os.path.join(ROOT, 'data'), 'net.json'); NET = json.load(open(f))
-    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG)); json.dump(NET, open(f, 'w'), separators=(',', ':'), ensure_ascii=False)
+def ritocca():   # python3 tools/complessi.py --ritocca: rete e palazzi «togli» sui riquadri già stesi, senza rifare il mondo (poi lontano.py)
+    D = os.environ.get('GT_DATA') or os.path.join(ROOT, 'data'); J = lambda f: json.load(open(os.path.join(D, f))); NET, META, FAR = J('net.json'), J('meta.json'), J('far.json'); T, via = META['tile'], []
+    for c in CFG:
+        O, U = c['o'], c['u']; K = {(int((O[0] + s * U[0] + t * U[1] - META['x0']) // T), int((O[1] + s * U[1] - t * U[0] - META['z0']) // T)) for s, t in c['area']}
+        for m in META['tiles']:
+            if (m[0], m[1]) not in K: continue
+            f = f"t/{m[0]}_{m[1]}.json"; d = J(f); L = [q for q in d['b'] if q['id'].split('_p')[0].split('_k')[0] in c.get('togli', ())]
+            if not L: continue
+            d['b'] = [q for q in d['b'] if q not in L]; m[2] = len(d['b']); via += L; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
+    n = len(FAR['b']); med = lambda r: (sum(r[0::2]) / (len(r) / 2), sum(r[1::2]) / (len(r) / 2)); C = [med(q['r']) for q in via]
+    FAR['b'] = [q for q in FAR['b'] if not any(math.dist(med(q[0]), p) < 4 for p in C)]
+    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG), 'palazzi tolti', [q['id'] for q in via], 'da lontano', n - len(FAR['b']))
+    for o, f in ((NET, 'net.json'), (META, 'meta.json'), (FAR, 'far.json')): json.dump(o, open(os.path.join(D, f), 'w'), separators=(',', ':'), ensure_ascii=False)
 
 
 def stendi():
@@ -364,4 +374,4 @@ def stendi():
     print('complessi: riquadri', sorted(TL))
 
 
-if __name__ == '__main__': solo_rete() if '--rete' in sys.argv else stendi()
+if __name__ == '__main__': ritocca() if '--ritocca' in sys.argv else stendi()
