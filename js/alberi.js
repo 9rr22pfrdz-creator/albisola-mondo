@@ -1,11 +1,10 @@
-// Alberi (gt62): sedici specie in stile col gioco ma con volume vero. Ogni chioma è fatta di ciuffi (solidi, niente fogli trasparenti),
-// più scuri sotto e nelle pieghe, chiari in cima; una trama di foglie disegnata qui ne muove il colore e, solo negli alberi vicini, ne
-// sfrangia il bordo (si buca appena la fascia di sbieco: dentro restano pieni, quindi niente sfoglie che sfarfallano).
-// Costo: tutte le specie hanno lo stesso numero di triangoli e i vertici stanno in una piccola texture, così TUTTI gli alberi di un
-// riquadro sono una sola InstancedMesh (una chiamata, prima una per specie). I riquadri vicini usano la forma ricca, gli altri e le
-// ombre quella leggera: cambia solo il tratto di vertici disegnato (alberiLod).
-// Nei riquadri: trees = [x, z, specie, scala, (1 se messo da tools/alberate.py)]. Raggi e altezze qui sotto valgono a scala 1 e sono gli
-// stessi di tools/alberate.py (SPECIE) e tools/lontano.py (CHIOMA): se cambiano qui, cambiano anche là.
+// Alberi (gt62): sedici specie in stile col gioco ma con volume vero. La chioma ricca è un nocciolo di ciuffi pieni, più scuri sotto e
+// nelle pieghe, coperto di rametti: quadretti piantati di sbieco che l'ombreggiatore ritaglia a foglie con una soglia (niente
+// trasparenze da ordinare). La forma leggera è lo stesso ingombro con pochi triangoli, senza ritagli: alberi lontani e ombre.
+// Costo: tutte le specie hanno lo stesso numero di triangoli e i vertici stanno in una piccola texture, così gli alberi di un quarto di
+// riquadro sono una sola InstancedMesh (una chiamata; prima una per specie). Cambia solo il tratto di vertici disegnato (alberiLod).
+// Nei riquadri: trees = [x, z, specie, scala, (1 o 2: vedi tools/alberate.py)]. Raggi e altezze qui sotto valgono a scala 1 e sono gli
+// stessi di tools/alberate.py (SP) e tools/lontano.py (CHIOMA): se cambiano qui, cambiano anche là.
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt61';
 
@@ -118,7 +117,8 @@ let _D = null;
 function dati() {
   if (_D) return _D; const righe = Math.ceil(NS * (NV + NL) * 9 / RIGA), A = new Float32Array(RIGA * righe * 4), F = [], conta = [];
   for (let s = 0; s < NS; s++) for (const v of [1, 0]) {
-    const f = FARE[s](!!v), n = v ? NV : NL, T = f.T.slice(0, n); conta.push(f.T.length); if (f.T.length > n) console.warn('alberi: troppi triangoli', SPECIE[s][0], v, f.T.length); if (!v) F.push(f.T);
+    const f = FARE[s](!!v), n = v ? NV : NL, T = f.T.slice(0, n); conta.push(f.T.length); if (f.T.length > n) console.warn('alberi: troppi triangoli', SPECIE[s][0], v, f.T.length); for (const t of f.T) if (t.k) for (const c of t.C) { const l = (c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05) * 0.92; for (let i = 0; i < 3; i++) c[i] = mix(l, c[i] * 0.92, 0.84); }   // verdi veri: un po' spenti
+    if (!v) F.push(f.T);
     T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const o = ((s * (NV + NL) + (v ? 0 : NV) + i) * 3 + q) * 12; A.set([...t.P[q], t.k.length ? t.k[q] : t.k], o); A.set([...t.N[q], t.U[q][0]], o + 4); A.set([...t.C[q], t.U[q][1]], o + 8); } });
   }
   const t = new THREE.DataTexture(A, RIGA, righe, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return (_D = { t, F, conta });
@@ -145,11 +145,11 @@ export function materialiAlberi(M) {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + LEGGI + `varying vec3 vFo; varying float vSb; const float FCY[${NS}] = float[${NS}](${cy.join(', ')});`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = fA.w > 0.5 && fA.w != 2.0 ? normalize(fN + 0.55 * normalize(fA.xyz - vec3(0.0, FCY[int(instanceColor.x + 0.5)], 0.0) + 1e-4)) : fN;')
-        .replace('#include <color_vertex>', 'vec4 fA = foTx(0), fB = foTx(1), fC = foTx(2); vec3 fN = fB.xyz; vColor = fC.rgb * instanceColor.y; if (fA.w > 0.5) vColor *= mix(vec3(0.9, 1.0, 1.08), vec3(1.16, 1.0, 0.8), instanceColor.z); vFo = vec3(fB.w, fC.w, fA.w);')
+        .replace('#include <color_vertex>', 'vec4 fA = foTx(0), fB = foTx(1), fC = foTx(2); vec3 fN = fB.xyz; vColor = fC.rgb * instanceColor.y; if (fA.w > 0.5) vColor *= mix(vec3(0.92, 1.0, 1.06), vec3(1.1, 1.0, 0.86), instanceColor.z); vFo = vec3(fB.w, fC.w, fA.w);')
         .replace('#include <begin_vertex>', 'vec3 transformed = fA.xyz;')
         .replace('#include <project_vertex>', '#include <project_vertex>\n { vec3 sN = normalMatrix * mat3(instanceMatrix) * fN; vSb = dot(normalize(sN), normalize(-mvPosition.xyz)); }');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tFoglie; uniform float uLevel; varying vec3 vFo; varying float vSb;')
-        .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor; { bool ra = vFo.z > 4.95; vec4 fo = texture2D(tFoglie, ra ? vFo.xy * 0.3 + fract(vFo.z) * vec2(3.7, 7.3) : vFo.xy);
+        .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor; { bool ra = vFo.z > 4.95; vec4 fo = texture2D(tFoglie, ra ? vFo.xy * (vFo.z > 5.95 ? 0.55 : 0.3) + fract(vFo.z) * vec2(3.7, 7.3) : vFo.xy);
           if (vFo.z < 0.5) diffuseColor.rgb *= 0.55 + 0.9 * fo.b;
           else if (vFo.z > 1.5 && vFo.z < 2.5) { float w = fwidth(vFo.x) * 11.0, f = fract(vFo.x * 11.0 + abs(vFo.y) * 1.6);
             #ifdef SFRANGIA
@@ -161,12 +161,12 @@ export function materialiAlberi(M) {
             if (ra ? length(vFo.xy) + (0.5 - fo.g) * 0.8 > 0.74 : fo.g < (vFo.z > 3.5 ? 0.8 * smoothstep(4.45, 4.95, vFo.z) : 0.9 * (1.0 - smoothstep(0.0, 0.62, vSb)))) discard;
             #endif
             fo.r = mix(fo.r, texture2D(tFoglie, vFo.xy * 0.23 + 0.37).r, 0.4);   // foglie, e sopra le macchie dei rametti
-            diffuseColor.rgb *= 0.36 + 1.28 * fo.r; if (vFo.z > 2.5 && vFo.z < 3.5 || vFo.z > 5.95) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.17, 0.3) * (0.4 + 0.9 * fo.r), smoothstep(0.83, 0.87, fo.g) * smoothstep(0.0, 0.05, vColor.g - 0.06)); } }`)
+            diffuseColor.rgb *= 0.36 + 1.28 * fo.r; if (vFo.z > 2.5 && vFo.z < 3.5 || vFo.z > 5.95) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.2, 0.29) * (0.4 + 0.8 * fo.r), smoothstep(0.87, 0.9, fo.g) * smoothstep(0.0, 0.05, vColor.g - 0.06)); } }`)
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;')   // i rametti hanno la luce della chioma da tutte e due le parti
         // la luce che passa fra le foglie: segue quella che c'è in giro, così in ombra non diventano nere e di notte non brillano
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vFo.z > 0.5 ? 0.5 : 0.18) * uLevel;');
     };
-    m.customProgramCacheKey = () => 'alberi2' + (vicino ? 'v' : ''); return m;
+    m.customProgramCacheKey = () => 'alberi3' + (vicino ? 'v' : ''); return m;
   };
   M.tree = fai(false); M.treeV = fai(true);
   M.treeO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });   // l'ombra: la forma leggera
@@ -181,22 +181,25 @@ function geometria() {
 // ---------------------------------------------------------------- nel riquadro
 const quota = (v) => ((v % 1) + 1) % 1;
 export const chiaro = (x, z) => 0.86 + 0.28 * quota(x * 3.7 + z * 1.3), caldo = (x, z) => quota(x * 0.713 + z * 2.391), alto = (x) => 0.92 + 0.2 * quota(x * 7.3);
-// tutti gli alberi del riquadro in una mesh sola; urti col tronco e abbattimento come sempre (brk di js/world.js)
+// una mesh per quarto di riquadro (o per tutto, se gli alberi sono pochi); urti col tronco e abbattimento come sempre (brk di js/world.js)
 export function piantaAlberi(W, t, d, group, brk) {
-  const L = d.trees; t.alb = null; if (!L.length) return;
-  const m = new THREE.InstancedMesh(geometria(), W.M.tree, L.length), o = new THREE.Object3D(), C = new Float32Array(L.length * 3); m.name = 'alberi'; m.userData.vicino = false;
-  L.forEach((tr, k) => {
-    const [x, z, ty, s] = tr, S = SPECIE[ty] || SPECIE[0], g = W.groundAt(x, z);
-    o.position.set(x, g - 0.1, z); o.scale.set(s, s * alto(x), s); o.rotation.set(0, (x * 13.1 + z) % 6.28, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = SPECIE[ty] ? ty : 0; C[k * 3 + 1] = chiaro(x, z); C[k * 3 + 2] = caldo(x, z);
-    if (S[3]) { const b = tr._b = brk(t, 'topple', S[4], 0, S[1] * 0.72 * s); t.coll.push(tr._c = { c: [x, z, S[3] * s], b, y0: g }); b.parts.push([m, k]); b.p0 = o.position.clone(); b.q0 = o.quaternion.clone(); b.s0 = o.scale.clone(); }
-  });
-  m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 30;   // gli alberi abbattuti possono scivolare fuori
-  m.onBeforeRender = (r, s, c, g) => g.setDrawRange(m.userData.vicino ? 0 : NV * 3, (m.userData.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3);
-  group.add(m); t.alb = m;
+  t.alb = []; if (!d.trees.length) return; const T = W.TILE, Q = d.trees.length > 120 ? [[], [], [], []] : [[]], o = new THREE.Object3D();
+  for (const tr of d.trees) Q[Q.length > 1 ? (tr[0] > t.ox + T / 2 ? 1 : 0) + (tr[1] > t.oz + T / 2 ? 2 : 0) : 0].push(tr);
+  for (const L of Q) {
+    if (!L.length) continue; const m = new THREE.InstancedMesh(geometria(), W.M.tree, L.length), C = new Float32Array(L.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
+    L.forEach((tr, k) => {
+      const [x, z, ty, s] = tr, S = SPECIE[ty] || SPECIE[0], g = W.groundAt(x, z); R[0] = Math.min(R[0], x); R[1] = Math.min(R[1], z); R[2] = Math.max(R[2], x); R[3] = Math.max(R[3], z);
+      o.position.set(x, g - 0.1, z); o.scale.set(s, s * alto(x), s); o.rotation.set(0, (x * 13.1 + z) % 6.28, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = SPECIE[ty] ? ty : 0; C[k * 3 + 1] = chiaro(x, z); C[k * 3 + 2] = caldo(x, z);
+      if (S[3]) { const b = tr._b = brk(t, 'topple', S[4], 0, S[1] * 0.72 * s); t.coll.push(tr._c = { c: [x, z, S[3] * s], b, y0: g }); b.parts.push([m, k]); b.p0 = o.position.clone(); b.q0 = o.quaternion.clone(); b.s0 = o.scale.clone(); }
+    });
+    m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 15;   // gli alberi abbattuti possono scivolare fuori
+    m.onBeforeRender = (r, s, c, g) => g.setDrawRange(u.vicino ? 0 : NV * 3, (u.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3);
+    group.add(m); t.alb.push(m);
+  }
 }
-// forma ricca nei riquadri entro R metri dalla camera, leggera negli altri
+// forma ricca nei gruppi entro R metri dalla camera, leggera negli altri
 export function alberiLod(W, x, z) {
-  const R = W.alberiR, T = W.TILE; for (const t of W.tiles.values()) { const m = t.alb; if (!m) continue; const d = Math.hypot(Math.max(t.ox - x, 0, x - t.ox - T), Math.max(t.oz - z, 0, z - t.oz - T)), v = d < R + (m.userData.vicino ? 12 : 0); if (v !== m.userData.vicino) { m.userData.vicino = v; m.material = v ? W.M.treeV : W.M.tree; } }
+  for (const t of W.tiles.values()) for (const m of t.alb || []) { const u = m.userData, q = u.r, v = Math.hypot(Math.max(q[0] - x, 0, x - q[2]), Math.max(q[1] - z, 0, z - q[3])) < W.alberiR + (u.vicino ? 10 : 0); if (v !== u.vicino) { u.vicino = v; m.material = v ? W.M.treeV : W.M.tree; } }
 }
 
 // ---------------------------------------------------------------- per il mondo lontano (js/lontano.js): ingombro e tinte medie di ogni specie

@@ -133,7 +133,7 @@ def main():
         f = nome(i, j); d = json.load(open(f)); prima = d['trees']; vecchio = d.get('alb') != VERS; h, lc = HL[i, j]; ox, oz = d['ox'], d['oz']
         L = [t for t in prima if not (len(t) > 4 and t[4] == 1)]; out = []
         if L:
-            pts = shapely.points(np.array([t[:2] for t in L], float)); marg, via, dvia, _a = strade(pts); mur = muri(pts); ddb = KN.query([t[:2] for t in L], distance_upper_bound=1.5); vicini = KP.query([t[:2] for t in L], k=6, distance_upper_bound=7.0)
+            pts = shapely.points(np.array([t[:2] for t in L], float)); marg, via, dvia, _a = strade(pts); mur = muri(pts); ddb = KN.query([t[:2] for t in L], distance_upper_bound=1.5)
             sw = [[] for _ in L]; a, b = ST.query(pts, predicate='intersects')
             for q, k in zip(a.tolist(), b.tolist()): sw[q].append(k)
             ar = [None] * len(L); a, b = AT.query(pts, predicate='intersects')
@@ -143,7 +143,7 @@ def main():
             x, z, ty, s = t[:4]; fisso = len(t) > 4 and t[4] == 2
             if any(math.hypot(x - a, z - b) < r_ for a, b, r_ in TOGLI): conta['tolti dal json'] += 1; continue
             r = min(5.6, max(0.4, round(s * (RV if vecchio else R)[ty], 1)))
-            occupato = lambda r_: any(k < len(tutti) and dd < max(1.8 if tutti[k][3] else 2.4, (tutti[k][2] + r_) * 0.62) for dd, k in zip(*(w[q] for w in vicini)))
+            occupato = lambda r_, x_=x, z_=z: any(k < len(tutti) and dd < max(1.8 if tutti[k][3] else 2.4, (tutti[k][2] + r_) * 0.62) for dd, k in zip(*KP.query([x_, z_], k=6, distance_upper_bound=7.0)))
             if occupato(r): conta['al posto di un filare'] += 1; continue
             if fisso: out.append([*t[:4], 2]); continue
             if marg[q] < 0.35: conta['in carreggiata'] += 1; continue
@@ -152,7 +152,10 @@ def main():
             if mur[q] < 0.5: conta['contro un muro'] += 1; continue
             if mur[q] < 6: r = min(r, max(0.7, round(mur[q] / 0.72, 1)))
             if noto:
-                n = noto; k_ = SP[n]; s = min(k_[4], max(k_[3], r / k_[1])); out.append([x, z, k_[0], round(s, 3), 2]); specie[n] += 1; continue
+                n = noto; k_ = SP[n]; s = min(k_[4], max(k_[3], r / k_[1]))
+                if occupato(s * k_[1]): conta['al posto di un filare'] += 1
+                else: out.append([x, z, k_[0], round(s, 3), 2]); specie[n] += 1
+                continue
             sposta = None
             for k in sw[q]:   # in mezzo al marciapiede: accanto al cordolo se ci si passa ancora, se no via
                 w, ax, az, bx, bz, nx, nz = SWW[k]; e = (x - ax) * nx + (z - az) * nz; m2 = strade(shapely.points([(x - nx * e, z - nz * e), (x + nx * (w - e), z + nz * (w - e))]), 12)[0]; e2 = 0.45 if m2[0] <= m2[1] else w - 0.45
@@ -177,9 +180,9 @@ def main():
                 else: M = [('marittimo', .4 + 5 * max(0, c1 - .35)), ('leccio', .5 + 4 * max(0, c2 - .4)), ('quercia', .6 + 4 * max(0, .75 - c1) + (1 if y > 140 else 0)), ('macchia', 1.5), ('latifoglia', .3), ('arbusto', .3)]
                 n = scegli(M, r, u) or scegli(GIARDINO + [('macchia', 1), ('quercia', 1)], r, u) or 'arbusto'
             k_ = SP[n]; s = min(k_[4], max(k_[3], r / k_[1]))
-            if occupato(s * k_[1]): conta['al posto di un filare'] += 1; continue
-            specie[n] += 1
             if sposta: x, z = sposta; conta['accostati al cordolo'] += 1
+            if occupato(s * k_[1], x, z): conta['al posto di un filare'] += 1; continue
+            specie[n] += 1
             out.append([x, z, k_[0], round(s, 3)] + ([2] if sposta else []))
         # cespugli sotto una chioma grande: via (sull'ortofoto erano i suoi rami)
         G = [(t[0], t[1], t[3] * R[t[2]]) for t in out + POSA[i, j] if t[2] not in BASSI and t[3] * R[t[2]] >= 2.2]

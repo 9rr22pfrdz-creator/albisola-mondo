@@ -238,7 +238,7 @@ export class Lontano {
           vec3 v = normalize(cameraPosition - wp.xyz); float se = clamp(abs(v.y), 0.0, 1.0), ce = sqrt(1.0 - se * se), d = distance(cameraPosition, wp.xyz);
           float b = sqrt(f.y * f.y * ce * ce + f.x * f.x * se * se), top = f.z * ce + b, bas = min(0.0, f.z * ce - b), al = max(f.x * 2.0, top - bas);   // la chioma è un ellissoide: visto da sopra diventa tondo
           vec4 mv = viewMatrix * vec4(wp.x, wp.y + 0.0, wp.z, 1.0); mv.y += (top + bas) * 0.5; mv.z += f.x * 0.4;
-          vF = vec4(f.x, b, f.z * ce - (top + bas) * 0.5, f.w); vS = al; vE = se; float t = 0.86 + 0.28 * fract(wp.x * 3.7 + wp.z * 1.3); vC = tinta[ty] * t * mix(vec3(0.9, 1.0, 1.08), vec3(1.16, 1.0, 0.8), fract(wp.x * 0.713 + wp.z * 2.391)); vT = tronco[ty] * t;
+          vF = vec4(f.x, b, f.z * ce - (top + bas) * 0.5, f.w); vS = al; vE = se; float t = 0.86 + 0.28 * fract(wp.x * 3.7 + wp.z * 1.3); vC = tinta[ty] * t * mix(vec3(0.92, 1.0, 1.06), vec3(1.1, 1.0, 0.86), fract(wp.x * 0.713 + wp.z * 2.391)); vT = tronco[ty] * t;
           vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; float px = al * uPx / -mv.z; gl_PointSize = clamp(px, 1.0, 400.0);
           vMk = texture2D(tMask, (wp.xz - wBox.xy) / wBox.zw).r;   // verso uFine si diradano, un albero alla volta e ognuno alla sua distanza, mentre il terreno sotto ne prende la tinta
           if (vMk >= 1.0 || mv.z > -1.0 || smoothstep(uFine * 0.6, uFine, d) > fract(wp.x * 5.13 + wp.z * 8.71)) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
