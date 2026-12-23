@@ -76,6 +76,7 @@ CRC = impronte(meta)
 LC = np.array([[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
                [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]], np.float32) / 255
 def lin(h): return np.array([((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255], np.float32) ** 2.2
+FERRO = lin(0x665c52)   # massicciata e traversine insieme (js/world.js buildDecals)
 ACQUA = lin(0x4f7f86) * np.array([0.55, 0.94, 0.9], np.float32) * np.array([0.6, 0.7, 0.68], np.float32)   # torrente visto da lontano (js/mare.js wet); l'ultimo fattore toglie la grana che lo shader del terreno ci mette sopra (misurato con tools/lontano_colori.cjs)
 
 
@@ -175,6 +176,12 @@ for ti, tj, _n, _s in meta['tiles']:
         w = np.clip(np.asarray(wm.resize((90, 90), Image.BOX), np.float32)[..., None] / 255 * 1.7, 0, 1); c = c * (1 - w) + ACQUA * w
         w = np.asarray(wm.resize((RX, RZ), Image.BOX), np.float32)[..., None] / 255; ACQ = w[..., 0]
         o[..., 2] = np.where(ACQ > 0.15, 0.5, o[..., 2])   # il torrente non finisce sotto il prato
+    fe = [e for e in d.get('dec') or [] if e[0] == 3 and not (len(e) > 6 and e[6])]   # ferrovia: la massicciata si vede anche da lontano
+    if fe:
+        wm = Image.new('L', (400, 400), 0); dw = ImageDraw.Draw(wm)
+        for e in fe: dw.line([((x - ox) * 2, (z - oz) * 2) for x, z in zip(e[5][::2], e[5][1::2])], fill=255, width=max(1, round(e[1] * 2)))
+        im = lambda *n: np.clip(np.asarray(wm.resize(n, Image.BOX), np.float32)[..., None] / 255 * 1.4, 0, 1); w = im(90, 90); c = c * (1 - w) + FERRO * w
+        w = im(RX, RZ); o = np.round((o * (1 - w) + np.array([0, 0, 0.5], np.float32) * w) * 40) / 40
     SU[tj * RZ:(tj + 1) * RZ, ti * RX:(ti + 1) * RX] = (o * 255 + 0.5).astype(np.uint8)
     c = c.reshape(RB, 3, RB, 3, 3).mean((1, 3))
     FO[tj * RB:(tj + 1) * RB, ti * RB:(ti + 1) * RB] = np.clip(srgb(c) * 255 + 0.5, 0, 255).astype(np.uint8)

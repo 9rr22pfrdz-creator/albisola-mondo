@@ -777,6 +777,7 @@ export class World {
     const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry; if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
     for (const o of L) { o._vp = o.visible; o.visible = false; } this.scene.add(group); let w = 0;
     for (const o of L) { o.visible = o._vp; if ((w += peso(o)) > 700000) { w = 0; yield 1; if (t.dead) return; } }
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
     t.ready = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
@@ -1101,14 +1102,14 @@ export class World {
         for (let s = 0; s < ns; s++) {
           const t0 = s / ns, t1 = (s + 1) / ns;
           const x0 = ax + dx * t0, z0 = az + dz * t0, x1 = ax + dx * t1, z1 = az + dz * t1;
-          const h0 = hf(x0, z0) + y0, h1 = hf(x1, z1) + y0;
+          const h0 = hf(x0, z0) + y0, h1 = hf(x1, z1) + y0; if (!t.dkO && !(this.tileAt(x0, z0) && this.tileAt(x1, z1))) (t.fuori || (t.fuori = [])).push([P.length / 3, x0, z0, x1, z1, y0]);   // (gt60) sul riquadro accanto, che non c'è ancora: vedi posa
           P.push(x0 - nx, h0, z0 - nz, x1 + nx, h1, z1 + nz, x1 - nx, h1, z1 - nz, x0 - nx, h0, z0 - nz, x0 + nx, h0, z0 + nz, x1 + nx, h1, z1 + nz);   // normale in su
           for (let q = 0; q < 6; q++) C.push(...col);
         }
       }
     };
     for (const [ci, w, dl, gl, ph, pts, dk] of d.dec) {
-      const col = COL[ci] || COL[0], y0 = YO[ci] || 0.035;
+      const col = COL[ci] || COL[0], y0 = YO[ci] || 0.035; t.dkO = dk;
       hf = dk ? (x, z) => this.surfaceAt(x, z) : (x, z) => this.groundAt(x, z);
       if (!dl) { strip(pts, w, col, y0); continue; }
       // tratteggio
@@ -1123,7 +1124,7 @@ export class World {
         }
       }
     }
-    hf = (x, z) => this.groundAt(x, z);
+    hf = (x, z) => this.groundAt(x, z); t.dkO = 0;
     for (const [x, z, a, w] of d.zeb) {   // strisce pedonali
       const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx;
       for (let o = -w / 2 + 0.35; o <= w / 2 - 0.3; o += 1.0) {
@@ -1134,7 +1135,14 @@ export class World {
     if (!P.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.computeVertexNormals(); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, this.M.decal); m.receiveShadow = true; group.add(m);
+    const m = new THREE.Mesh(g, this.M.decal); m.receiveShadow = true; group.add(m); t.dec = g;
+  }
+  // (gt60) binari, strisce e cubetti che sporgono sul riquadro accanto quando quello non c'era ancora stavano alla quota grossolana del
+  // terreno lontano (fino a metri di scarto: binari interrotti): arrivato il vicino, si posano sul suo terreno
+  posa(t) {
+    if (!t.fuori || !t.dec) return; const A = t.dec.attributes.position, n = t.fuori.length;
+    t.fuori = t.fuori.filter(([v, x0, z0, x1, z1, y0]) => { if (!this.tileAt(x0, z0) || !this.tileAt(x1, z1)) return true; const h0 = this.groundAt(x0, z0) + y0, h1 = this.groundAt(x1, z1) + y0; for (const q of [0, 3, 4]) A.setY(v + q, h0); for (const q of [1, 2, 5]) A.setY(v + q, h1); return false; });
+    if (t.fuori.length !== n) A.needsUpdate = true;
   }
 
   buildInstances(t, d, group) {
