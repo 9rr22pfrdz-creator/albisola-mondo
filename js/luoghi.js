@@ -23,6 +23,7 @@ const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...CAPO_PUNTI], LONT
 // quali muretti e recinzioni dei dati (d.wl) il luogo ridisegna per conto suo: finiscono in d.wlx invece che nei muri generici)
 const VUOTI = PUNTI.flatMap((o) => [...(o.libero ? [[o.x, o.z, o.libero]] : []), ...(o.vuoti || [])]);
 export function sgombra(d) {
+  if (d.h) for (const o of PUNTI) if (o.spiana && o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200) o.spiana(d);   // terrapieni che il modello del terreno ha smussato
   for (const o of PUNTI) if (o.muri && d.wl && Math.abs(o.x - d.ox - 100) < 260 && Math.abs(o.z - d.oz - 100) < 260) d.wl = d.wl.filter((w) => { if (w[0] > 4 || !o.muri(w)) return true; (d.wlx || (d.wlx = [])).push(w); return false; });
   for (const o of PUNTI) if (o.arte && d.ar && Math.abs(o.x - d.ox - 100) < 120 && Math.abs(o.z - d.oz - 100) < 120) d.ar = d.ar.filter((a) => Math.hypot(a[0] - o.x, a[1] - o.z) > o.arte);   // sculture generiche al posto di quelle disegnate
   const V = VUOTI.filter((v) => v[0] > d.ox - v[2] && v[0] < d.ox + 200 + v[2] && v[1] > d.oz - v[2] && v[1] < d.oz + 200 + v[2]); if (!V.length) return;

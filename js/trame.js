@@ -2,10 +2,10 @@
 // doghe e tessere li disegna lo shader nel punto del mondo in cui stanno, a partire dal colore dei vertici: niente texture,
 // niente triangoli e nessuna chiamata di disegno in più. Il numero sta nell'attributo «trama» (chi non ce l'ha vale 0: colore pieno).
 // 1 mattoni, 2 pietra a spacco, 3 opera incerta a conci chiari, 4 coppi, 5 doghe, 6 tessere, 7 vetro (la parte decimale decide
-// quando si accende la sera), 8 ghiaia, 9 prato. Da lontano la trama sfuma nel colore medio, senza sfarfallio.
+// quando si accende la sera), 8 ghiaia, 9 prato, 10 asfalto vecchio. Da lontano la trama sfuma nel colore medio, senza sfarfallio.
 import * as THREE from 'three';
 
-export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9 };
+export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10 };
 
 export function matMuri(uWin) {
   const M = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -15,7 +15,7 @@ export function matMuri(uWin) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTr = trama; vTp = position; vTn = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `
       uniform float uWin; varying float vTr; varying vec3 vTp; varying vec3 vTn;
-      float th(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float th(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float tn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(th(i), th(i + vec2(1, 0)), f.x), mix(th(i + vec2(0, 1)), th(i + vec2(1, 1)), f.x), f.y); }
       // pietre: distanza dal bordo della cella e numero della pietra
       vec3 pietre(vec2 q){ vec2 i = floor(q), f = fract(q); float a = 9.0, b = 9.0; vec2 id = i;
@@ -49,6 +49,10 @@ export function matMuri(uWin) {
           luce = vec3(1.0, 0.76, 0.46) * step(e + 0.02, uWin) * 0.5; return mix(c, vec3(0.40, 0.52, 0.60), clamp(0.10 + 0.12 * tn(p * 1.7) + 0.6 * fr, 0.0, 0.8));
         }
         if (k < 8.5) { vec2 r = p / 0.07, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)); return c * sp * mix(1.0, 0.72 + 0.5 * th(floor(r)), lo); }
+        if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela, rattoppi larghi
+          vec2 r = p / 0.035, q = p / 0.55, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
+          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.8 + 0.4 * th(floor(r)), lo); return c * (1.0 - 0.5 * l2 * step(0.45, tn(p * 0.4 + 3.0)) * (1.0 - smoothstep(0.02, 0.06, v.x)));
+        }
         float g = tn(p * 9.0), lo = 1.0 - smoothstep(0.1, 0.6, fwidth(p.x) * 9.0); return c * (0.72 + 0.4 * tn(p * 1.1)) * mix(1.0, 0.7 + 0.6 * g, lo);   // prato
       }
       void main() {`)
