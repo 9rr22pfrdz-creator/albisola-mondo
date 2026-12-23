@@ -490,7 +490,7 @@ export class Rescue {
         const P = m.P, Q = m.Q, [ax, az] = this.at(c, -(this.V.W / 2 + 0.8), -(R + 0.5)); this.job(Q, ax, az, 1.2, yaw - 0.8, 0.3); Q.push = 0;
         const zi = -(R - SH - 0.3), u = this.local(c, S), stop = -(R + 0.45), pz = u - SH - 0.42;
         const [bx, bz] = this.at(c, 0, Math.min(stop, pz)); this.job(P, bx, bz, 1.0, yaw, 0.25); P.push = 1;
-        const go = this.near(P, 0.55) || pz > stop - 0.05;
+        const go = this.near(P, 0.55) || pz > stop - 0.05 || m.pt > 12;   // chi spinge non ci arriva: la barella va lo stesso (gt60)
         const nz = Math.min(zi, u + (go ? 0.8 : 0) * dt); this.setLocal(c, S, nz); S.yaw = yaw; S.fold = clamp((nz + R + 0.25) / 0.5, 0, 1);
         if (nz >= zi - 1e-3) {
           P.push = 0; S.vis = false; const p = S.body; S.body = null; S.blanket.visible = false;
