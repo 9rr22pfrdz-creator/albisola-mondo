@@ -402,10 +402,10 @@ export class World {
   // ---------- mondo lontano (js/lontano.js): si vede dove non c'è un riquadro pronto, e sfuma quando arriva
   buildFar(F) { this.far = F; this.lon = F.S ? new Lontano(this, F, V, this.opts.q) : { segna() {}, passo() {}, alberi() {} }; }   // senza lontano.bin (prove in Node coi soli dati di far.json) non si disegna
   setMask(i, j, on, secco) { this.lon.segna(i, j, on, secco); }
-  // la balza di bordo di questo riquadro e dei quattro accanto: accesa finché almeno uno dei vicini manca
+  // le balze di bordo di questo riquadro e dei quattro accanto: ognuna accesa finché di là non c'è un riquadro pronto
   orlo(i, j) {
-    const V4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    for (const [a, b] of [[0, 0], ...V4]) { const t = this.tiles.get((i + a) + '_' + (j + b)); if (t && t.balza) t.balza.visible = V4.some(([c, d]) => { const k = (i + a + c) + '_' + (j + b + d), v = this.tiles.get(k); return this.exists.has(k) && !(v && v.ready); }); }
+    const V4 = [[0, -1], [0, 1], [-1, 0], [1, 0]], pronto = (a, b) => { const t = this.tiles.get(a + '_' + b); return !!t && !!t.ready; };
+    for (const [a, b] of [[0, 0], ...V4]) { const t = this.tiles.get((i + a) + '_' + (j + b)); if (t && t.balze) V4.forEach(([c, d], q) => { t.balze[q].visible = !pronto(i + a + c, j + b + d); }); }
   }
 
   // ---------- altezze
@@ -760,12 +760,18 @@ export class World {
     tmat.customProgramCacheKey = () => 'terrain2';
     t.splat = splat; t.tmat = tmat;
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
-    // (gt60) il terreno lontano ha maglie di 20 m e questo di 2,5: dove il vicino di casa è ancora quello lontano, fra i due restava una
-    // fessura da cui si vedeva il cielo. Una balza di 4 m sul bordo la chiude; si vede solo finché manca un vicino (orlo)
-    { const B = [], I = [], P = [], K = [], U = [], N = [], lati = [[0, 1, 0, -1], [n * C, 1, 0, 1], [0, n, -1, 0], [C, n, 1, 0]];
-      lati.forEach(([q0, dq, ex, ez]) => { for (let e = 0; e < C; e++) { const a = q0 + dq * e, b = a + dq, ci = ex ? e * C + (ex > 0 ? C - 1 : 0) : (ez > 0 ? C - 1 : 0) * C + e; if ((hole && hole.has(ci)) || (h[a] < 0 && h[b] < 0)) continue; const v = B.length; B.push(a, b, a, b); I.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); } });
-      B.forEach((q, e) => { P.push(pos[q * 3], h[q] - ((e & 2) ? 4 : 0), pos[q * 3 + 2]); for (let c = 0; c < 3; c++) { K.push(col[q * 3 + c]); N.push(nor[q * 3 + c]); } U.push(suv[q * 2], suv[q * 2 + 1]); });
-      if (I.length) { const g = new THREE.BufferGeometry(); for (const [k, a, m] of [['position', P, 3], ['color', K, 3], ['suv', U, 2], ['normal', N, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, m)); g.setIndex(I.concat(I.map((_, q) => I[q % 3 === 1 ? q + 1 : q % 3 === 2 ? q - 1 : q]))); g.computeBoundingSphere(); const o = new THREE.Mesh(g, tmat); o.name = 'balza'; group.add(o); t.balza = o; } }
+    // (gt60) il terreno lontano ha maglie di 20 m e questo di 2,5: sul bordo scartano anche di metri (in su o in giù) e fra i due restava una
+    // fessura da cui si vedeva il cielo. Una balza per lato va dall'uno all'altro; si vede solo finché di là c'è quello lontano (orlo)
+    t.balze = [[0, 1], [n * C, 1], [0, n], [C, n]].map(([q0, dq]) => {
+      const P = [], K = [], U = [], N = [], I = [];
+      for (let e = 0; e <= C; e++) {
+        const q = q0 + dq * e, x = pos[q * 3], z = pos[q * 3 + 2], F = this.farHeight(x, z), f = F < -0.3 ? F - 0.5 : F - 0.25;   // come lo disegna js/lontano.js suolo
+        for (const y of [f > h[q] ? f + 0.05 : h[q], Math.min(f, h[q]) - 1.5]) { P.push(x, y, z); for (let c = 0; c < 3; c++) { K.push(col[q * 3 + c]); N.push(nor[q * 3 + c]); } U.push(suv[q * 2], suv[q * 2 + 1]); }
+        if (e < C) { const v = e * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3, v, v + 2, v + 1, v + 2, v + 3, v + 1); }   // tutte e due le facce
+      }
+      const g = new THREE.BufferGeometry(); for (const [k, a, m] of [['position', P, 3], ['color', K, 3], ['suv', U, 2], ['normal', N, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, m)); g.setIndex(I); g.computeBoundingSphere();
+      const o = new THREE.Mesh(g, tmat); o.name = 'balza'; o.visible = false; group.add(o); return o;
+    });
     const steps = [
       () => this.buildBuildings(t, d, group), () => this.buildPorticoes(t, group), () => this.buildDecals(t, d, group),
       () => this.buildSidewalks(t, d, group), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),

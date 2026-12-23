@@ -27,7 +27,7 @@ export async function leggiLontano(url) {
   const buf = await r.arrayBuffer(), n = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), S = {};
   for (const k in H.sez) { const [t, off, cnt] = H.sez[k]; S[k] = new TIPI[t](buf, 4 + n + off, cnt); }
   const F = { step: H.step, nx: H.nx, nz: H.nz, S, H, h: S.h }; let b = null;
-  Object.defineProperty(F, 'b', { get: () => b || (b = [...palazzi(F)].filter((p) => !(p.fl & 4)).map((p) => [p.r, p.y0, p.y1 + (p.fl & 1 ? 0.7 : 0.8), p.c, p.rc, p.i, p.j])) });
+  Object.defineProperty(F, 'b', { get: () => b || (b = [...palazzi(F)].map((p) => [p.r, p.y0, p.y1 + (p.fl & 1 ? 0.7 : 0.8), p.c, p.rc, p.i, p.j])) });
   return F;
 }
 function* palazzi(F) {
