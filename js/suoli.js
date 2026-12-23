@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
-  'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato'];
-const LATO = [2.4, 2.4, 2.4, 1.6, 2.0, 2.56, 2.4, 1.2, 3.2, 6.0, 1.6, 3.0, 2.4, 2.4, 13.0, 1.2];   // metri per ripetizione; 14 = crepe e rappezzi dell'asfalto, 15 = pietra dei cordoli
+  'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento'];
+const LATO = [2.4, 2.4, 2.4, 1.6, 2.0, 2.56, 2.4, 1.2, 3.2, 6.0, 1.6, 3.0, 2.4, 2.4, 11.0, 1.2, 1.6, 3.0, 1.6, 2.4];   // metri per ripetizione; 14 = asfalto della carreggiata (rosso macchie larghe, verde rappezzi, alfa crepe), 15 = pietra dei cordoli
 const N_ = LATO.length;
 
 const h2 = (a, b, c = 0) => { let x = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1274126177)) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
@@ -24,41 +24,56 @@ function strati(S, sett) {
   const lastre = (n, w, h, sf, fuga, col, buio) => punti(n, (x, y, c) => {
     const j = Math.floor(y / h), xx = x + (j % 2) * sf * w, nx = Math.round(512 / w), i = mod(Math.floor(xx / w), nx), u = mod(xx, w), v = mod(y, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, n), b = h2(i, j, n + 40); col(t, b, x, y, c);
     const m = e < fuga ? buio : e < fuga * 2.2 ? (1 + buio) / 2 : 1; c[0] *= m; c[1] *= m; c[2] *= m; });
-  lastre(0, 128, 85.334, 0.5, 1.6, (t, b, x, y, c) => { const v = 158 + t * 22 + 5 * Math.sin(x * 0.0736 + y * 0.0491 + b * 6); c[0] = v; c[1] = v; c[2] = v - 5 - b * 5; }, 0.68);
+  lastre(0, 128, 85.334, 0.5, 1.6, (t, b, x, y, c) => { const v = 136 + t * 24 + 5 * Math.sin(x * 0.0736 + y * 0.0491 + b * 6); c[0] = v; c[1] = v; c[2] = v - 5 - b * 5; }, 0.68);
   punti(1, (x, y, c) => {   // piastrelle quadrate di gres, rigate, scolorite
     const w = 512 / 12, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 1), s = mod((i + j) % 2 ? v : u, w / 4), m = (e < 1.4 ? 0.62 : 1) * (s < 1.6 ? 0.84 : 1);
-    c[0] = (146 + t * 24) * m; c[1] = (103 + t * 18) * m; c[2] = (87 + t * 15) * m; });
-  punti(2, (x, y, c) => {   // corso Mazzini: di traverso alla camminata una fascia di pietra chiara (1,55 m) e una di porfido (0,85 m)
-    const X = 330; if (x < X) { const w = X / 3, h = 128, i = Math.floor(x / w), yy = y + (i % 2) * 64, j = mod(Math.floor(yy / h), 4), u = mod(x, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, 2), m = e < 1.5 ? 0.66 : 1; const q = (166 + t * 24) * m; c[0] = q; c[1] = q * 0.985; c[2] = q * 0.94; return; }
-    const w = 182 / 6, h = 42.667, i = Math.floor((x - X) / w), yy = y + (i % 2) * 21, j = mod(Math.floor(yy / h), 12), u = mod(x - X, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, 22), m = e < 1.8 ? 0.58 : 1; c[0] = (106 + t * 30) * m; c[1] = (86 + t * 24) * m; c[2] = (81 + t * 22) * m; });
+    c[0] = (134 + t * 24) * m; c[1] = (103 + t * 19) * m; c[2] = (91 + t * 16) * m; });
+  // corso Mazzini, misurato dal vero: di traverso alla camminata lastre di pietra grigia da 42 cm e una fila di porfido da 18, ogni 60 cm
+  const cubi = (x, y, w, h, n, c) => { const i = Math.floor(x / w), ny = Math.round(512 / h), yy = y + (i % 2) * h * 0.5, j = mod(Math.floor(yy / h), ny), u = mod(x, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, n), b = h2(i, j, n + 9), m = e < 1.5 ? 0.66 : e < 3 ? 0.88 : 1; c[0] = (104 + t * 24 + (b > .85 ? 9 : 0)) * m; c[1] = (92 + t * 22) * m; c[2] = (87 + t * 20) * m; };
+  punti(2, (x, y, c) => {
+    const f = Math.floor(x / 128), u = mod(x, 128); if (u >= 90) { cubi(u - 90 + 38 * (f + 40), y, 38, 42.667, 22, c); return; }
+    const h = 102.4, yy = y + h2(f, 3, 2) * 512, j = mod(Math.floor(yy / h), 5), v = mod(yy, h), e = Math.min(u, 90 - u, v, h - v), t = h2(f, j, 2), m = e < 1.3 ? 0.72 : 1, q = (128 + t * 20 + 4 * Math.sin(y * 0.0368 + x * 0.21 + t * 9) + 3 * Math.sin(y * 0.0859 + t * 40)) * m; c[0] = q * 0.985; c[1] = q; c[2] = q * 0.975; });
   // autobloccanti a spina di pesce, mattoni 10 x 20 cm (32 x 64 pixel)
   const spina = (n, col) => punti(n, (x, y, c) => {
     const B = 32, a = Math.floor(x / B), b = Math.floor(y / B), s = mod(a - b, 4); let i = a, j = b, or = s < 2;   // or: mattone steso lungo x
     if (or) { if (s === 1) i = a - 1; } else if (s === 2) j = b - 1;                                      // cella del capo del mattone
     let u = x - i * B, v = y - j * B, W = or ? 64 : 32, H = or ? 32 : 64; const e = Math.min(u, W - u, v, H - v), t = h2(mod(i, 16), mod(j, 16), n + (or ? 0 : 7)), m = e < 1.5 ? 0.6 : e < 3.4 ? 0.86 : 1; col(t, c); c[0] *= m; c[1] *= m; c[2] *= m; });
-  spina(3, (t, c) => { c[0] = 120 + t * 32; c[1] = 88 + t * 23; c[2] = 79 + t * 19; });
+  spina(3, (t, c) => { c[0] = 122 + t * 28; c[1] = 95 + t * 22; c[2] = 87 + t * 19; });
+  spina(16, (t, c) => { const v = 118 + t * 28; c[0] = v; c[1] = v * 0.985; c[2] = v * 0.95; });
   punti(4, (x, y, c) => {   // piastrelle rosse 25 cm con sei scanalature scure
-    const w = 64, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 4), s = mod(v + 5.3, w / 6), m = (e < 1.3 ? 0.55 : 1) * (s < 2.6 ? 0.66 : 1); c[0] = (122 + t * 22) * m; c[1] = (84 + t * 15) * m; c[2] = (77 + t * 13) * m; });
+    const w = 64, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 4), s = mod(v + 5.3, w / 6), m = (e < 1.3 ? 0.55 : 1) * (s < 2.6 ? 0.66 : 1); c[0] = (124 + t * 20) * m; c[1] = (92 + t * 15) * m; c[2] = (85 + t * 13) * m; });
   tela(5, (g) => { g.drawImage(sett, 0, 0, 512, 512); });
   lastre(6, 128, 85.334, 0.5, 2, (t, b, x, y, c) => { const v = 98 + t * 24 + 6 * Math.sin(y * 0.0982 + b * 6 + x * 0.0245); c[0] = v * 0.97; c[1] = v * 1.02; c[2] = v * 1.08; }, 0.62);
   // ciottoli tondi: la cella più vicina su una griglia mossa
-  const ciottoli = (n, P, col) => punti(n, (x, y, c) => {
-    const G = 512 / P, a = Math.floor(x / G), b = Math.floor(y / G); let d = 9e9, d2 = 9e9, bi = 0, bj = 0; for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) { const p = mod(i, P), q = mod(j, P), cx = (i + 0.22 + 0.56 * h2(p, q, n)) * G - x, cy = (j + 0.22 + 0.56 * h2(p, q, n + 1)) * G - y, r = cx * cx + cy * cy; if (r < d) { d2 = d; d = r; bi = i; bj = j; } else if (r < d2) d2 = r; }
-    const e = (Math.sqrt(d2) - Math.sqrt(d)) / G, m = e < 0.12 ? 0.5 : Math.min(1.06, 0.72 + e * 0.9); col((bi + 0.5) * G, (bj + 0.5) * G, h2(mod(bi, P), mod(bj, P), n + 2), c); c[0] *= m; c[1] *= m; c[2] *= m; });
+  const ciottoli = (n, P, col) => { const G = 512 / P, E = P + 2, X = new Float32Array(E * E), Y = new Float32Array(E * E), V = new Float32Array(E * E);
+    for (let j = 0; j < E; j++) for (let i = 0; i < E; i++) { const p = (i - 1 + P) % P, q = (j - 1 + P) % P, o = j * E + i; X[o] = (i - 1 + 0.22 + 0.56 * h2(p, q, n)) * G; Y[o] = (j - 1 + 0.22 + 0.56 * h2(p, q, n + 1)) * G; V[o] = h2(p, q, n + 2); }
+    punti(n, (x, y, c) => {
+      const a = Math.floor(x / G), b = Math.floor(y / G); let d = 9e9, d2 = 9e9, w = 0; for (let j = b; j < b + 3; j++) for (let i = a; i < a + 3; i++) { const o = j * E + i, cx = X[o] - x, cy = Y[o] - y, r = cx * cx + cy * cy; if (r < d) { d2 = d; d = r; w = o; } else if (r < d2) d2 = r; }
+      const e = (Math.sqrt(d2) - Math.sqrt(d)) / G, m = e < 0.12 ? 0.5 : Math.min(1.06, 0.72 + e * 0.9); col(((w % E) - 0.5) * G, (Math.floor(w / E) - 0.5) * G, V[w], c); c[0] *= m; c[1] *= m; c[2] *= m; }); };
   ciottoli(7, 20, (x, y, t, c) => { const v = 112 + t * 58; c[0] = v; c[1] = v * 0.99; c[2] = v * 0.95; });
-  ciottoli(8, 90, (x, y, t, c) => {   // losanghe allungate bianche e nere, con un anello del colore opposto nel mezzo: disegno nostro
-    const u = x / 128, v = y / 256, a = Math.floor(u + v), b = Math.floor(u - v), fu = (mod(u + v, 1) - 0.5), fv = (mod(u - v, 1) - 0.5), px = (fu + fv) / 2 * 128, py = (fu - fv) / 2 * 256, r = Math.hypot(px, py); let bianco = mod(a + b, 2) === 0;
-    if (r > 17 && r < 25 || r < 8) bianco = !bianco; const q = bianco ? 186 + t * 34 : 50 + t * 26; c[0] = q; c[1] = q * 0.985; c[2] = q * (bianco ? 0.93 : 1); });
+  ciottoli(8, 92, (x, y, t, c) => {   // sagrato: losanghe basse crema e antracite, ogni 3,2 m una fascia con una ruota a petali fra due filetti: disegno nostro
+    let crema; const Y = y - 340;
+    if (Y < 0) { const u = x / 170.667, v = y / 85, a = Math.floor(u + v), b = Math.floor(u - v); crema = mod(a + b, 2) === 0; }
+    else { const cy = Y - 86, cx = mod(x, 256) - 128, r = Math.hypot(cx, cy), g = Math.atan2(cy, cx), qx = mod(x + 128, 256) - 128, d = Math.abs(qx) + Math.abs(cy); crema = !(Y < 8 || Y > 164 || (r > 56 && r < 63) || (r < 51 && r > 12 && Math.cos(g * 8) * 0.9 > (r - 12) / 39 * 1.7 - 0.8) || (d < 30 && d > 13)); }
+    const q = crema ? 172 + t * 34 : 66 + t * 26; c[0] = q; c[1] = q * (crema ? 0.93 : 1); c[2] = q * (crema ? 0.79 : 0.97); });
   const crepa = (g, r, n, L, w, col) => { g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < n; i++) { let x = r() * 512, y = r() * 512, a = r() * 6.28; const P = [[x, y]]; for (let s = 0; s < L; s++) { const b = a + (r() - 0.5) * 1.5; a += (r() - 0.5) * 0.18; x += Math.cos(b) * 7; y += Math.sin(b) * 7; P.push([x, y]); } for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.lineWidth = w * (0.6 + r() * 0.7); g.beginPath(); P.forEach(([p, q], e) => (e ? g.lineTo(p + dx, q + dy) : g.moveTo(p + dx, q + dy))); g.stroke(); } } };
-  const grana = (g, r, n, a) => { for (let i = 0; i < n; i++) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * r()})`; g.fillRect(r() * 512, r() * 512, 2, 2); } };
-  tela(9, (g, r) => { g.fillStyle = '#93928e'; g.fillRect(0, 0, 512, 512); velo(g, r, 26, 0.1); velo(g, r, 16, 0.14, '255,255,250'); grana(g, r, 9000, 0.16); crepa(g, r, 5, 46, 1.5, 'rgba(56,54,52,.6)'); crepa(g, r, 9, 14, 1, 'rgba(66,64,60,.4)'); });
-  lastre(10, 51.2, 32, 0.5, 1.4, (t, b, x, y, c) => { c[0] = 158 + t * 28; c[1] = 122 + t * 24 + b * 10; c[2] = 98 + t * 20 + b * 14; }, 0.6);
-  tela(11, (g, r) => { g.fillStyle = '#85868a'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.09); velo(g, r, 14, 0.09, '255,255,255'); grana(g, r, 14000, 0.2); crepa(g, r, 2, 22, 1.3, 'rgba(45,45,45,.45)'); });
+  const grana = (g, r, n, a) => { n *= 2; for (let i = 0; i < n; i++) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * r()})`; g.fillRect(r() * 512, r() * 512, 1.2, 1.2); } };
+  tela(9, (g, r) => { g.fillStyle = '#8b8984'; g.fillRect(0, 0, 512, 512); velo(g, r, 26, 0.1); velo(g, r, 16, 0.14, '255,255,250'); grana(g, r, 9000, 0.16); crepa(g, r, 5, 46, 1.5, 'rgba(56,54,52,.6)'); crepa(g, r, 9, 14, 1, 'rgba(66,64,60,.4)'); });
+  lastre(10, 51.2, 32, 0.5, 1.4, (t, b, x, y, c) => { c[0] = 148 + t * 24; c[1] = 119 + t * 22 + b * 8; c[2] = 98 + t * 18 + b * 12; }, 0.64);
+  tela(11, (g, r) => { g.fillStyle = '#7f7e7c'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.09); velo(g, r, 14, 0.09, '255,255,255'); grana(g, r, 14000, 0.2); crepa(g, r, 2, 22, 1.3, 'rgba(45,45,45,.45)'); });
   tela(12, (g, r) => { g.fillStyle = '#6b5a42'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.2); for (let i = 0; i < 5200; i++) { const x = r() * 512, y = r() * 512, s = r(); if (Math.sin(x * 0.0245) + Math.sin(y * 0.0368 + 2) + Math.sin((x + y) * 0.01227) < -1.1 + s) continue; g.strokeStyle = `rgb(${70 + s * 46},${98 + s * 40},${44 + s * 22})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 12, y - 4 - r() * 9); g.stroke(); } });
-  lastre(13, 64, 42.667, 0.5, 1.8, (t, b, x, y, c) => { c[0] = 103 + t * 34; c[1] = 82 + t * 26; c[2] = 77 + t * 22 + b * 8; }, 0.55);
-  // asfalto: rappezzi larghi appena più chiari o più scuri, crepe lunghe, un taglio richiuso; la media è il grigio di mezzo
-  tela(14, (g, r) => { g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, 512, 512); velo(g, r, 14, 0.12); velo(g, r, 14, 0.14, '255,255,255'); g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(70, 40, 96, 60); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(310, 330, 64, 130); g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(0, 226, 512, 17); crepa(g, r, 4, 40, 1.5, 'rgba(40,40,42,.55)'); crepa(g, r, 9, 13, 1, 'rgba(50,50,52,.4)'); });
-  tela(15, (g, r) => { g.fillStyle = '#b9b5ab'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.1); grana(g, r, 9000, 0.16); });
+  lastre(13, 64, 42.667, 0.5, 1.8, (t, b, x, y, c) => { c[0] = 102 + t * 28; c[1] = 90 + t * 25; c[2] = 86 + t * 22 + b * 6; }, 0.64);
+  // carreggiata: quattro dati nei canali, li combina lo shader del terreno (js/world.js). La media di rosso e verde è il grigio di mezzo
+  { const pz = 14 * S * S * 4; tela(14, (g, r) => { g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.1); velo(g, r, 16, 0.12, '255,255,255'); });
+    const R = new Uint8Array(S * S); for (let q = 0; q < S * S; q++) R[q] = out[pz + q * 4];
+    tela(14, (g, r) => { g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, 512, 512); const T = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1.2; g.strokeRect(x, y, w, h); }; T(60, 40, 120, 74, 'rgba(0,0,0,.13)'); T(300, 310, 74, 150, 'rgba(255,255,255,.15)'); T(-4, 214, 520, 26, 'rgba(0,0,0,.10)'); T(410, 60, 60, 60, 'rgba(0,0,0,.08)'); });
+    const V = new Uint8Array(S * S); for (let q = 0; q < S * S; q++) V[q] = out[pz + q * 4];
+    tela(14, (g, r) => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); crepa(g, r, 5, 44, 1.1, 'rgba(255,255,255,.85)'); crepa(g, r, 12, 15, 0.8, 'rgba(255,255,255,.6)'); });
+    for (let q = 0; q < S * S; q++) { const o = pz + q * 4, a = out[o]; out[o] = R[q]; out[o + 1] = V[q]; out[o + 2] = 188; out[o + 3] = a; } }
+  tela(15, (g, r) => { g.fillStyle = '#a19f98'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.12); velo(g, r, 10, 0.08, '255,255,255'); grana(g, r, 9000, 0.2); });
+  tela(17, (g, r) => { g.fillStyle = '#765c55'; g.fillRect(0, 0, 512, 512); velo(g, r, 22, 0.12); velo(g, r, 12, 0.08, '255,240,230'); grana(g, r, 13000, 0.2); crepa(g, r, 3, 24, 1.2, 'rgba(40,30,28,.45)'); });
+  ciottoli(18, 74, (x, y, t, c) => { const v = 118 + t * 56; c[0] = v; c[1] = v * 0.96; c[2] = v * 0.88; });
+  lastre(19, 85.334, 85.334, 0, 1.5, (t, b, x, y, c) => { const v = 126 + t * 20 + 4 * Math.sin(x * 0.0491 + b * 6) * Math.sin(y * 0.0368 + 1); c[0] = v; c[1] = v * 0.985; c[2] = v * 0.94; }, 0.66);
   return out;
 }
 
@@ -66,10 +81,11 @@ export const GLSL = `
       uniform highp sampler2DArray tLast;
       const float LATO[${N_}] = float[${N_}](${LATO.map((v) => v.toFixed(3)).join(',')});
       vec3 trama(vec2 p, vec2 dx, vec2 dy, int m){ float s = 1.0 / LATO[m]; return textureGrad(tLast, vec3(p * s, float(m)), dx * s, dy * s).rgb; }
+      vec4 trama4(vec2 p, vec2 dx, vec2 dy, int m){ float s = 1.0 / LATO[m]; return textureGrad(tLast, vec3(p * s, float(m)), dx * s, dy * s); }
       // w punto del mondo (coi suoi gradienti), m materiale, a verso della via in gradi, d metri dal cordolo o dal muro
       vec3 lastrico(vec2 w, vec2 dx, vec2 dy, float mf, float a, float d){
         int m = int(mf + 0.5); a = radians(a); if (m == 6 && d > 0.5) a += 0.7854; float c = cos(a), s = sin(a); mat2 R = mat2(c, -s, s, c); vec2 p = R * w;
-        if (m == 2) { if (d < 0.45) m = 13; } else if (m == 6) { if (d < 0.5) m = 7; } else if (m == 8) { if (d < 0.5) m = 7; }
+        if (m == 2) { if (d < 0.66) m = 13; } else if (m == 6) { if (d < 0.5) m = 7; } else if (m == 8) { if (d < 0.5) m = 7; }
         else if (m == 14) { float l = fract(p.x / 11.0); m = d > 0.15 && d < 1.35 && l < 0.8 ? (d > 0.26 && d < 1.24 && l > 0.01 && l < 0.79 ? 12 : 15) : 3; }
         return trama(p, R * dx, R * dy, m);
       }`;
@@ -85,9 +101,10 @@ export function matMarciapiede(tLast) {
     sh.uniforms.tLast = { value: tLast };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aM; flat varying vec2 vMa; varying float vMd; varying vec3 vWm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMa = aM.xy; vMd = aM.z; vWm = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying vec2 vMa; varying float vMd; varying vec3 vWm;' + GLSL)
-      .replace('#include <color_fragment>', `vec2 wm = vMa.x > 14.5 ? vWm.xz + vWm.y : vWm.xz; diffuseColor.rgb *= lastrico(wm, dFdx(wm), dFdy(wm), vMa.x, vMa.y, vMd);`);
+      .replace('#include <color_fragment>', `bool co = vMa.x > 14.5 && vMa.x < 15.5; vec2 wm = co ? vWm.xz + vWm.y : vWm.xz; diffuseColor.rgb *= lastrico(wm, dFdx(wm), dFdy(wm), vMa.x, vMa.y, vMd);
+        if (co) { float g = fwidth(vMd), f = fract(vMd); diffuseColor.rgb *= mix(1.0, (1.0 - 0.42 * (1.0 - smoothstep(0.008, 0.02 + g, min(f, 1.0 - f)))) * (0.92 + 0.16 * fract(sin(floor(vMd) * 12.9898) * 437.585)), clamp(1.3 - g * 9.0, 0.0, 1.0)); }   // cordoli in pezzi da un metro, che da lontano si fondono`);
   };
-  M.customProgramCacheKey = () => 'marciapiede1'; return M;
+  M.customProgramCacheKey = () => 'marciapiede2'; return M;
 }
 
 // ---------------------------------------------------------------- mappa dei materiali di un riquadro
@@ -123,6 +140,15 @@ export function foglioSegni() {
   g.fillStyle = '#6a6862'; g.fillRect(258, 258, 188, 252); g.fillStyle = '#17181a'; for (let i = 0; i < 9; i++) g.fillRect(274, 274 + i * 26, 156, 13);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
 }
+// vernice consumata: righe e strisce perdono pezzi dove passano le ruote, a macchie; binari e massicciate (colori scuri) restano come sono
+export function consuma(M, tGrana) {
+  M.onBeforeCompile = (sh) => {
+    sh.uniforms.tGrana = { value: tGrana }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWd;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWd = position.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tGrana; varying vec2 vWd;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float ch = smoothstep(0.4, 0.55, max(vColor.r, vColor.b)), z = 0.5 + 0.5 * sin(vWd.x * 0.83 + 2.0 * sin(vWd.y * 0.61)) * sin(vWd.y * 0.97 + 1.6 * sin(vWd.x * 0.47)); float g = texture2D(tGrana, vWd * 0.43).r;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.195, 0.185), ch * smoothstep(0.93, 0.7, g + 0.12 * (1.0 - z)) * (0.35 + 0.5 * z)); }`); };
+  M.customProgramCacheKey = () => 'segni2'; return M;
+}
 // aggiunge i segni alla mesh delle strisce: P posizioni, C colori, U uv (stesso indice), quota(x, z)
 export function posaSegni(sg, P, C, U, quota) {
   while (U.length < P.length / 3 * 2) U.push(0.03, 0.03);
@@ -150,7 +176,7 @@ export function unisci(d) {
 export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
   const X1 = t.ox + 199.99, Z1 = t.oz + 199.99, quota = (x, z) => quota0(Math.max(t.ox, Math.min(X1, x)), Math.max(t.oz, Math.min(Z1, z)));   // mai la quota grossolana di un riquadro che non c'è ancora
   t.swGrid = null; if (!sw || !sw.length) return null; const H = 0.13, KW = 0.18, CELL = 8, grid = new Map(), segs = [], P = [], A = [];
-  const v = (p, m, a, d) => { P.push(p[0], p[1], p[2]); A.push(m, a, d); }, quad = (a, b, c, e, m, g, da = 9, db = 9, dc = db, de = da) => { v(a, m, g, da); v(b, m, g, db); v(c, m, g, dc); v(a, m, g, da); v(c, m, g, dc); v(e, m, g, de); };   // a, e vicino al cordolo; b, c lontano
+  const v = (p, m, a, d) => { P.push(p[0], p[1], p[2]); A.push(m, a, d); }, quad = (a, b, c, e, m, g, da = m === 15 ? 0.5 : 9, db = da, dc = db, de = da) => { v(a, m, g, da); v(b, m, g, db); v(c, m, g, dc); v(a, m, g, da); v(c, m, g, dc); v(e, m, g, de); };   // a, e vicino al cordolo; b, c lontano
   for (const [m, W, p0, an = 0, fl = 0] of sw) {
     const Q = []; for (let q = 0; q * 2 < p0.length; q++) Q.push([p0[q * 2], p0[q * 2 + 1], Array.isArray(W) ? W[q] : W, 1]); if (Q.length < 2) continue;
     // scivoli: l'ultimo metro scende fino a due dita, dove cominciano le strisce o un passo
@@ -158,13 +184,14 @@ export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
     if (m !== 12) { if (fl & 1) scivolo(Q); if (fl & 2) { Q.reverse(); scivolo(Q); Q.reverse(); } }
     const n = Q.length, chiusa = fl & 4, nrm = [], V = [], dir = (e) => { const a = Q[e], b = Q[e + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [-dz / L, dx / L]; };
     for (let q = 0; q < n; q++) { const a = dir(q ? q - 1 : chiusa ? n - 2 : 0), b = dir(q < n - 1 ? q : chiusa ? 0 : n - 2), x = a[0] + b[0], z = a[1] + b[1], L = Math.hypot(x, z) || 1; nrm.push([x / L, z / L]); }
+    const lun = [0.5]; for (let q = 1; q < n; q++) lun.push(lun[q - 1] + Math.hypot(Q[q][0] - Q[q - 1][0], Q[q][1] - Q[q - 1][1]));   // metri lungo il cordolo: i giunti fra i pezzi
     for (let q = 0; q < n; q++) {
       const [x, z, w0, hk] = Q[q], w = Math.abs(w0), [rx, rz] = nrm[q], g0 = quota(x, z), h = H * hk, xo = x + rx * w, zo = z + rz * w, gv = quota(xo, zo), go = Math.max(g0 - 0.05, Math.min(g0 + 0.12 * w, gv));   // segue il cordolo, mai il versante
       V.push({ w, lo: [x, g0 - 0.06, z], k0: [x, g0 + h, z], k1: [x + rx * KW, g0 + h + 0.003, z + rz * KW], o: [xo, w0 < 0 ? gv + 0.012 : go + h, zo], ol: [xo, Math.min(gv, go) - 0.06, zo] });
     }
     for (let q = 0; q + 1 < n; q++) {
       const a = V[q], b = V[q + 1], A0 = Q[q], B0 = Q[q + 1], ax = A0[0], az = A0[1], bx = B0[0], bz = B0[1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.02) continue;
-      quad(a.k1, a.o, b.o, b.k1, m, an, KW, a.w, b.w, KW); quad(a.k0, a.k1, b.k1, b.k0, 15, an); quad(a.lo, a.k0, b.k0, b.lo, 15, an); if (A0[2] > 0 || B0[2] > 0) quad(a.o, a.ol, b.ol, b.o, 15, an);
+      quad(a.k1, a.o, b.o, b.k1, m, an, KW, a.w, b.w, KW); const l0 = lun[q], l1 = lun[q + 1]; quad(a.k0, a.k1, b.k1, b.k0, 15, an, l0, l0, l1, l1); quad(a.lo, a.k0, b.k0, b.lo, 15, an, l0, l0, l1, l1); if (A0[2] > 0 || B0[2] > 0) quad(a.o, a.ol, b.ol, b.o, 15, an);
       const w = Math.max(a.w, b.w);
       if (m === 12) { const D = (p, s, e) => [p[0] + nrm[q][0] * s + e[0], p[1] + 0.02, p[2] + nrm[q][1] * s + e[1]], u = [dx / L * KW, dz / L * KW], O = [0, 0], M = [-u[0], -u[1]];
         quad(D(a.k0, w - KW, O), D(a.k0, w, O), D(b.k0, w, O), D(b.k0, w - KW, O), 15, an); quad(D(a.k0, 0, O), D(a.k0, w, O), D(a.k0, w, u), D(a.k0, 0, u), 15, an); quad(D(b.k0, 0, M), D(b.k0, w, M), D(b.k0, w, O), D(b.k0, 0, O), 15, an); }

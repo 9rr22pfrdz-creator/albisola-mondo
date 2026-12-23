@@ -6,13 +6,14 @@ larghe 1,8 m a qualche metro dall'asse e in mezzo non c'era niente. Qui, sui riq
   sosta     dove fra asfalto e palazzi c'è posto la carreggiata si allarga di 2,1 m con stalli, auto, moto, aiuole col cordolo
   riempi    asfalto-marciapiede, marciapiede-muro e asfalto-muro si toccano; restano libere solo le corti
   materiali ogni pezzo di pavimentazione prende il materiale della via più vicina (tools/suoli.json, poi regole per comune)
+  cortili   gli spiazzi rimasti nudi prendono un fondo credibile (asfalto rappezzato, autobloccanti, quadrotti, ghiaia, prato) per isolato e per palazzo
   cordoli   tutto il bordo fra asfalto e pavimentazione diventa marciapiede rialzato (sostituisce d.sw)
   segni     STOP, BUS, triangoli di precedenza, zebrate, doppie linee, tombini e caditoie
 
 Uso: python3 tools/suoli.py [i_j ...]   dopo build_world, complessi e spianate, prima di alberate, facciate, arredo e mappa.
 Ripetibile: nel json scrive solo la chiave su (il resto non si tocca); nel png tiene l'originale dei pixel cambiati in un blocco
 privato (suOr), da cui riparte a ogni lancio.
-Chiave su: mt [tavolozza [mat, gradi], righe compresse] 256 x 256 (nord in alto), sw [mat, larghezze per punto in decimetri (sotto zero: il bordo lontano sfuma a terra), punti in cm dall'angolo del riquadro (il primo, poi differenze), gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiuso],
+Chiave su: mt [tavolozza [mat, gradi, 1 se cortile: ci si cammina come sulla terra], righe compresse] 256 x 256 (nord in alto), sw [mat, larghezze per punto in decimetri (sotto zero: il bordo lontano sfuma a terra), punti in cm dall'angolo del riquadro (il primo, poi differenze), gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiuso],
 dec e cars in più, sg segni [tipo, x, z, verso, largo, lungo], ai aiuole [x, z, verso, lunga, larga], no {dec: indici, trees: [x, z]} da non disegnare, pr arredi scostati dalla sosta [x, z, x nuovo, z nuovo]
 """
 import collections, hashlib, json, lzma, math, multiprocessing, os, struct, sys, time
@@ -26,7 +27,7 @@ from shapely.ops import linemerge
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(ROOT, 'tools'))
 D = os.environ.get('GT_DATA') or os.path.join(ROOT, 'data')
-CFG = json.load(open(os.path.join(ROOT, 'tools', 'suoli.json'))); REG = CFG['regole']
+CFG = json.load(open(os.path.join(ROOT, 'tools', 'suoli.json'))); REG = CFG['regole']; PRATO = -1
 META = json.load(open(os.path.join(D, 'meta.json'))); X0, Z0, T = META['x0'], META['z0'], META['tile']
 TPX, HP, SDR = 512, 1024, 1.2      # pixel dei riquadri, pixel di lavoro, metri per parte della distanza dal bordo
 MG = 128; PX = T / HP              # margine attorno al riquadro (25 m), metri per pixel di lavoro
@@ -196,7 +197,7 @@ def cls(x, z):
     return o
 
 # ---------------------------------------------------------------- sosta, aiuole e segni lungo le vie
-ZEB = np.array([q[:2] for r in R.values() for q in r.zeb]); ZK = cKDTree(ZEB)
+ZEBD = [q[:4] for r in R.values() for q in r.zeb]; ZEB = np.array([q[:2] for q in ZEBD]); ZK = cKDTree(ZEB)
 FER = [(p[0], p[1]) for r in R.values() for p in r.props if p[3] in FERMATE]; FK = cKDTree(FER)
 ALB = [(q[0], q[1], k) for k, r in R.items() for q in r.trees]; ARR = [(q[0], q[1], k) for k, r in R.items() for q in r.props]; PRK = cKDTree([a[:2] for a in ARR]); SPOST = {}; AK = cKDTree([a[:2] for a in ALB])
 FIL = []
@@ -323,6 +324,33 @@ def togli_mezzeria(g, tol=.35):
                 q = LineString(list(zip(e[5][::2], e[5][1::2])))
                 if g.distance(q.interpolate(.5, normalized=True)) < tol and g.distance(Point(q.coords[0])) < 1.2: OUT[f'{i}_{j}']['no']['dec'].append(n)
 
+def margini():
+    """La riga bianca di margine di build_world.py (30 cm dentro il bordo, su ogni via) in città è un'eccezione: resta sulle vie che ce l'hanno
+    dal vero (regole.margine per rango, o margine nella via) e mai davanti alla sosta. Fuori dall'abitato e sui ponti non si tocca."""
+    at = STRtree(ASF) if ASF else None; mg = REG['margine']
+    for k, r in R.items():
+        for n, e in enumerate(r.dec):
+            if e[0] != 0 or e[2] or abs(e[1] - .12) > .01 or len(e) > 6 and e[6] or len(e[5]) < 4: continue
+            q = LineString(list(zip(e[5][::2], e[5][1::2])))
+            if q.length < 1 or q.length > 1.9 and q.length < 2.1 and len(e[5]) == 4: continue
+            m = q.interpolate(.5, normalized=True); m2 = q.interpolate(.2, normalized=True); v = None
+            for o in VT.query(m.buffer(9)):
+                w = VIE[o]
+                if abs(w['ln'].distance(m) - w['hw'] + .3) < .16 and abs(w['ln'].distance(m2) - w['hw'] + .3) < .22: v = w; break
+            if v is None or r.lc[min(80, int(round((m.y - r.oz) / 2.5)))][min(80, int(round((m.x - r.ox) / 2.5)))] != 0: continue
+            q0 = regola(v['n'], m.x, m.y, '') or {}; tiene = q0['margine'] if 'margine' in q0 else hr(v['n'] or (round(m.x / 80), round(m.y / 80)), 'margine') < mg.get(str(v['rk']), 0)
+            if not tiene: OUT[k]['no']['dec'].append(n); conta['margini tolti'] += 1; continue
+            z = [ASF[w].buffer(.8) for w in at.query(q.buffer(.8), predicate='intersects')] if at is not None else []
+            if not z: continue
+            OUT[k]['no']['dec'].append(n); g = q.difference(shapely.union_all(z)); conta['margini accorciati'] += 1
+            for p in getattr(g, 'geoms', [g]):
+                if p.geom_type == 'LineString' and p.length > 2: dec(0, .12, 0, 0, list(p.coords), k)
+def isolati():   # i pezzi di città chiusi fra le vie: ognuno ha il suo modo di fare i cortili
+    g = shapely.polygonize([shapely.union_all([v['ln'] for v in VIE if v['rk'] >= 4])]); return [q for q in g.geoms if q.area > 60]
+def cortile(iso, p, x, z):   # materiale di un cortile dall'isolato e dal palazzo più vicino
+    c = REG['cortili'][comune(x, z)]; casa = p is not None and hr(round(p[0]), round(p[1]), 'corte') < .4
+    if p is not None and p[2] > 900: return pesca([[11, .5], [9, .5]], hr(round(p[0]), round(p[1]), 'capannone'))   # capannoni e scuole: asfalto
+    return pesca(c, hr(round(p[0]), round(p[1]), 'fondo')) if casa else pesca(c, hr(*iso, 'isolato'))
 def incroci():   # STOP o precedenza dove una via minore sbocca su una maggiore
     for v in VIE:
         if v['rk'] not in (4, 5, 6, 7) or v['hw'] < 2.0 or v['ln'].length < 16: continue
@@ -470,8 +498,23 @@ def riquadro(k):
     ae = [(q, Polygon(q['r'])) for q in CFG['aree']]; ae = [(q, p) for q, p in ae if p.intersects(tm)]
     asf = [p for p in ASF_T.geometries[ASF_T.query(tm)]] if ASF else []
     if asf: m = dis(asf) & ~pal; A |= m; P &= ~m
+    CO = np.zeros((N, N), bool); ST_ = CO.copy()
     for q, p in ae:
         if q.get('suolo') == 'pave': m = dis([p]) & ~A0 & ~pal; P |= m; B = np.where(m, 128, B)
+    # strisce che passano sopra un'isola di pavimentazione: sotto ci va l'asfalto; e una toppa d'asfalto chiusa nei cubetti di porfido diventa porfido
+    for q in ZK.query_ball_point((ox + 100, oz + 100), 175):
+        zx, zz, za, zw = ZEBD[q]; c_, s_ = math.cos(za), math.sin(za); u = np.arange(-zw / 2 + .2, zw / 2 - .1, PX / 2); w = np.arange(-1.75, 1.76, PX / 2); X = zx - c_ * u[:, None] + s_ * w; Z = zz + s_ * u[:, None] + c_ * w   # u lungo l'attraversamento, w lungo la via
+        ix = ((X - ox) / PX + MG).astype(int); iz = ((Z - oz) / PX + MG).astype(int)
+        if ix.min() < 0 or iz.min() < 0 or ix.max() >= N or iz.max() >= N: continue
+        a = A[iz, ix]; dentro = np.logical_or.accumulate(a, 0) & np.logical_or.accumulate(a[::-1], 0)[::-1] & ~a & ~pal[iz, ix]
+        if dentro.mean() > .04: A[iz[dentro], ix[dentro]] = True; P[iz[dentro], ix[dentro]] = False
+    por = (B < 60) & A
+    if por.sum() * PX * PX > 60:
+        cor = dis([VIE[q]['ln'].buffer(VIE[q]['hw'] + .4) for q in VT.query(tm) if VIE[q]['rk'] >= 5 and VIE[q]['n']]); nc, lb, sta, _ = cv2.connectedComponentsWithStats((A & ~por & ~cor).astype(np.uint8), connectivity=4)
+        for q in range(1, nc):
+            if sta[q, 4] * PX * PX > 1200: continue
+            x_, y_, w_, h_ = sta[q, :4]; sl = np.s_[max(0, y_ - 2):y_ + h_ + 2, max(0, x_ - 2):x_ + w_ + 2]; m = lb[sl] == q; bo = (cv2.dilate(m.astype(np.uint8), QU) > 0) & ~m & A[sl]
+            if bo.sum() > 8 and (bo & por[sl]).sum() > .5 * bo.sum(): B = B.copy() if not B.flags.writeable else B; B[sl][m] = 0; ST_[sl][m] = True
     verde = (B > 200) & ~A & ~P; terra = (B < 60) & ~A & ~P
     if U.any() and (A | P).any():
         # macchioline di prato lungo la strada (chiome viste dall'alto): non sono aiuole
@@ -490,12 +533,15 @@ def riquadro(k):
         tocca = np.zeros(nc, bool); tocca[np.unique(lab[cv2.dilate((A | P | pieno).astype(np.uint8), QU) > 0])] = True; pieno |= (chiuse & tocca)[lab]   # non le stanze dei ruderi, chiuse da muri
         pieno &= cv2.morphologyEx((pieno | A | P | ost).astype(np.uint8), cv2.MORPH_OPEN, CR) > 0
         P |= pieno; P |= (cv2.dilate(P.astype(np.uint8), QU, iterations=4) > 0) & pal & U; P |= (cv2.dilate(P.astype(np.uint8), QU, iterations=1) > 0) & mur & U
-        B = np.where(finto & P, 128, B)
+        B = np.where(finto & P, 128, B); CO = (cv2.GaussianBlur(U.astype(np.float32), (0, 0), 10) > .5) & ~A & ~P & ~verde & ~terra & ~pal & ~mur   # il bordo dell'abitato è a scalini di 2,5 m: qui si arrotonda
+        if cx: CO &= ~dis(cx)
+        CO = cv2.morphologyEx(CO.astype(np.uint8), cv2.MORPH_OPEN, QU) > 0
+        CO |= (cv2.dilate(CO.astype(np.uint8), QU, iterations=3) > 0) & (mur | pal) & ~P & ~A
     # materiali: la via più vicina (al bordo, non all'asse)
     n2 = 256 + 64; k2 = 256 / T; lab = np.full((n2, n2), -1, np.int32); PAL2, idx = [], {}
-    def tav(m, a):
-        a = int(round(a / 3) * 3) % 180; q = idx.get((m, a))
-        if q is None: q = idx[(m, a)] = len(PAL2); PAL2.append([m, a])
+    def tav(m, a, corte=0):
+        a = int(round(a / 3) * 3) % 180; q = idx.get((m, a, corte))
+        if q is None: q = idx[(m, a, corte)] = len(PAL2); PAL2.append([m, a, 1] if corte else [m, a])
         return q
     t2 = tb.buffer(25)
     def linea(ln, w, m):
@@ -508,6 +554,9 @@ def riquadro(k):
     ps = [PED[q] for q in PEDT.query(t2)]
     for g, w, m, nuda in ps:
         if nuda: linea(g, w / 2, m)
+    if lab_.any():   # un sentiero senza nome accanto a una via ne prende il materiale: se no il passaggio resta una toppa in mezzo alla pavimentazione
+        vie_ = [VIE[q]['ln'].buffer(VIE[q]['hw'] + 11) for q in VT.query(t2) if VIE[q]['rk'] >= 5 and VIE[q]['n']] + [g.buffer(w + 6) for g, w, m, nuda in ps if not nuda]
+        if vie_: lab_[disegna(vie_, ox, oz, k2, 32, n2, 1) > 0] = 0
     for q in sorted(VT.query(t2), key=lambda q: VIE[q]['rk']):
         v = VIE[q]; c = v['ln'].interpolate(v['ln'].project(tb.centroid)); reg = regola(v['n'], c.x, c.y, '')
         if v['rk'] < 4 and not v['n']: continue
@@ -523,6 +572,41 @@ def riquadro(k):
     m2 = np.array([q[0] == 2 for q in PAL2])[lab_]   # corso Mazzini: gli angoli con le altre vie sono tutti di porfido
     if m2.any() and not m2.all():
         k_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)); g_ = (cv2.dilate(m2.astype(np.uint8), k_) > 0) & (cv2.dilate((~m2).astype(np.uint8), k_) > 0); rm = m2 & ~g_; g_ |= rm & (cv2.morphologyEx(rm.astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8)) == 0) & (cv2.dilate(g_.astype(np.uint8), k_) > 0); a2 = next(q[1] for q in PAL2 if q[0] == 2); lab_[g_] = tav(13, a2)
+    # toppe: pezzi di pavimentazione sotto i 40 m² di un altro materiale passano a quello che li circonda
+    if P.any():
+        pv = cv2.resize(cv2.copyMakeBorder(P.astype(np.uint8), *[max(0, 32 * HP // 256 - MG)] * 4, cv2.BORDER_REPLICATE), None, fx=256 / HP, fy=256 / HP, interpolation=cv2.INTER_AREA); q = (pv.shape[0] - n2) // 2; pv = pv[q:q + n2, q:q + n2] > 0; fisse = np.zeros((n2, n2), bool)
+        for q, p in ae: fisse |= disegna([p.buffer(.5)], ox, oz, k2, 32, n2, 1) > 0
+        for soglia in (15, 65):
+            M_ = np.array([q[0] for q in PAL2])[lab_]; pic = np.zeros((n2, n2), bool)
+            for mm in np.unique(M_[pv]):
+                nc, lb, sta, _ = cv2.connectedComponentsWithStats(((M_ == mm) & pv).astype(np.uint8), connectivity=4); pq = sta[:, 4] < soglia; pq[0] = False; pic |= pq[lb]
+            pic &= ~fisse; buoni = pv & ~pic
+            if not pic.any() or not buoni.any(): break
+            dn, ind = ndimage.distance_transform_edt(~buoni, return_indices=True); v = pic & (dn < 5); lab_[v] = lab_[ind[0][v], ind[1][v]]
+    if CO.any():   # cortili
+        cp = cv2.resize(CO.astype(np.uint8) * 255, None, fx=256 / HP, fy=256 / HP, interpolation=cv2.INTER_AREA); q = (n2 - cp.shape[0]) // 2; cp = cp[-q:-q + n2, -q:-q + n2] if q < 0 else cv2.copyMakeBorder(cp, q, q, q, q, cv2.BORDER_CONSTANT); cp = cp > 100
+        bl = np.zeros((n2, n2), np.int32); qi = PALT.query(t2); f = lambda c: np.round(((np.asarray(c)[:, :2] - (ox, oz)) * k2 + 32 - .5) * 16).astype(np.int32)
+        for n_, q in enumerate(qi):
+            for g in getattr(PAL[q], 'geoms', [PAL[q]]): cv2.fillPoly(bl, [f(g.exterior.coords)], n_ + 1, cv2.LINE_8, 4)
+        if bl.any(): dn, ind = ndimage.distance_transform_edt(bl == 0, return_indices=True); vic = bl[ind[0], ind[1]]
+        else: dn = np.full((n2, n2), 99.); vic = bl
+        vic = np.where(dn * T / 256 > 20, 0, vic); iso = np.zeros((n2, n2), np.int32); qb = ISOT.query(t2)
+        for n_, q in enumerate(qb): cv2.fillPoly(iso, [f(ISO_[q].exterior.coords)], n_ + 1, cv2.LINE_8, 4)
+        fer = [LineString(list(zip(e[5][::2], e[5][1::2]))).buffer(5.5) for e_ in (-1, 0, 1) for f_ in (-1, 0, 1) if f'{i + e_}_{j + f_}' in R for e in R[f'{i + e_}_{j + f_}'].dec if e[0] == 3]
+        fer = disegna(fer, ox, oz, k2, 32, n2, 1) > 0 if fer else np.zeros((n2, n2), bool)
+        PRT = np.zeros((n2, n2), np.uint8)
+        for c_ in np.unique((iso * 4096 + vic)[cp]):
+            b_, v_ = divmod(int(c_), 4096); m = cp & (iso == b_) & (vic == v_); pz = None; a_ = 0
+            if v_:
+                g = PAL[qi[v_ - 1]]; o_ = g.representative_point(); pz = (o_.x, o_.y, g.area); e = np.array(g.minimum_rotated_rectangle.exterior.coords); u = max(range(2), key=lambda q: np.hypot(*(e[q + 1] - e[q]))); a_ = math.degrees(math.atan2(e[u + 1][1] - e[u][1], e[u + 1][0] - e[u][0]))
+            g = ISO_[qb[b_ - 1]].centroid if b_ else None; mt_ = cortile((round(g.x), round(g.y)) if b_ else (round(ox / 200), round(oz / 200), 'fuori'), pz, *(pz[:2] if pz else (ox + 100, oz + 100)))
+            muro = m & (dn * T / 256 < 1.7) if mt_ in (PRATO, 18) else None
+            if mt_ == PRATO: PRT[m] = 255; PRT[muro] = 0
+            else: lab_[m] = tav(mt_, a_, 1)
+            if muro is not None: lab_[muro] = tav(19, a_, 1)   # il giro di quadrotti attorno alla casa
+        m = cp & fer; PRT[m] = 0; lab_[m] = tav(18, 0, 1)
+        PRT = cv2.resize(cv2.GaussianBlur(PRT, (0, 0), 1.0), (int(n2 * HP / 256),) * 2, interpolation=cv2.INTER_LINEAR); q = 32 * HP // 256 - MG; PRT = PRT[q:q + N, q:q + N] if q >= 0 else cv2.copyMakeBorder(PRT, -q, -q, -q, -q, cv2.BORDER_REPLICATE); PRT = CO & (PRT > 127); CO &= ~PRT
+    else: PRT = CO
     MT = lab_[32:-32, 32:-32]; MAT = np.array([q[0] for q in PAL2]); ANG = np.array([q[1] for q in PAL2])
     HM = cv2.resize(MAT[lab_].astype(np.uint8), (int(n2 * HP / 256),) * 2, interpolation=cv2.INTER_NEAREST); q = 32 * HP // 256; HM = cv2.copyMakeBorder(HM, max(0, MG - q), max(0, MG - q), max(0, MG - q), max(0, MG - q), cv2.BORDER_REPLICATE); q = (HM.shape[0] - N) // 2; HM = HM[q:q + N, q:q + N]
     P &= ~(pal & np.isin(HM, (6, 8)))          # ardesia e mosaico: il bordo di ciottoli segue i muri
@@ -538,6 +622,9 @@ def riquadro(k):
         v = cv2.dilate(c.astype(np.uint8), np.ones((13, 13), np.uint8)) > 0; v = v[m0].reshape(TPX, 2, TPX, 2).any((1, 3)); v2 = sdf(b).round().astype(np.uint8); nuovo[..., ch] = np.where(v & (np.abs(v2.astype(int) - nuovo[..., ch]) > 6), v2, nuovo[..., ch])
     b = nuovo[..., 2]; am = (nuovo[..., 0] >= 128) | (nuovo[..., 1] >= 128); vm = (orig(k)[..., 0] >= 128) | (orig(k)[..., 1] >= 128); b[am & ~vm] = 128
     porf = HM[m0][::2, ::2]; b[(nuovo[..., 1] >= 128) & (nuovo[..., 0] < 128) & np.isin(porf, (8, 9)) & (b < 60)] = 128
+    if ST_.any(): b[ST_[m0][::2, ::2] & (nuovo[..., 0] >= 128)] = 0
+    if CO.any(): v = np.minimum(sdf(P | CO), 141).round().astype(np.uint8); v[~cv2.dilate(CO[m0].astype(np.uint8).reshape(TPX, 2, TPX, 2).max((1, 3)), np.ones((5, 5), np.uint8)).astype(bool)] = 0; nuovo[..., 1] = np.maximum(nuovo[..., 1], v); b[(CO[m0].reshape(TPX, 2, TPX, 2).mean((1, 3)) > .5) & (nuovo[..., 0] < 128)] = 128
+    if PRT.any(): v = PRT[m0].reshape(TPX, 2, TPX, 2).mean((1, 3)); b[:] = np.where(v > 0, np.maximum(b, 128 + 127 * v), b).astype(np.uint8)
     # cordoli: il bordo dell'asfalto dove di là c'è pavimentazione
     sw = []; PW = P & ~A & ~pal & ~mur; PV = PW & ~dis([COR[q] for q in CORT.query(tm)])
     if A.any() and PV.any():
@@ -602,7 +689,7 @@ def riquadro(k):
 
 for n_, v_ in enumerate(VIE): sosta(v_, n_)
 incroci(); fermate(); minuti(); zebrate(); pettini()
-stalli_vecchi()
+stalli_vecchi(); margini(); ISO_ = isolati(); ISOT = STRtree(ISO_); log('isolati', len(ISO_))
 for q_ in CFG['aiuole']: AIU.append(tuple(q_))
 for q_ in CFG['segni']: segno(*q_)
 ASF_T = STRtree(ASF) if ASF else None; PEDT = STRtree([p[0] for p in PED]); log('sosta e segni', dict(conta))
