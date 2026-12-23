@@ -25,6 +25,7 @@ const suStrada = (F, S) => { for (let i = 0; i <= 8; i++) { const p = F.P(F.L * 
 const sopraVia = (F, S) => { let g = -1e9; for (let i = 0; i <= 6; i++) g = Math.max(g, piedi(F, S, F.L * i / 6, 0.4)); return g + 4.6; };
 // il punto cade dentro un palazzo del riquadro?
 const dentro = (r, x, z) => { let d = false; const n = r.length; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) d = !d; return d; };
+export { lato, sc, cima, tondo, tornio, vaso, ingombro, piedi, suolo, suStrada, sopraVia, dentro };   // anche per js/luoghi_superiore.js (gt62)
 const pieno = (S, x, z, b0) => S.d.b.some((o) => o !== b0 && dentro(o.r, x, z));
 
 // ------------------------------------------------------------------ facciate di chiesa a tre campate
@@ -200,11 +201,6 @@ function risseu(S, x, z, u, W, H) {   // rosone a stella con cornici concentrich
   for (let i = 0; i < q; i++) for (const [a, b, c] of [[0, 0.45, B], [0.45, 0.62, G], [0.62, 1, i % 2 ? B : N]]) S.quad(bord(a, i), bord(a, i + 1), bord(b, i + 1), bord(b, i), c);
 }
 
-// ------------------------------------------------------------------ S. Nicolò, Albisola Superiore: facciata barocca crema e bianca su un sagrato alto
-function nicolo(b, S) {
-  const F = asse(S, [-343.9, -292.1], [-343.5, -272], [-360, -282]), g = sagrato(F, S, 10.65), H = (y) => y - g, hc = H(b.y1) + 1.2;
-  facciata(S, F, { g, base: suolo(F, S) - 0.5, c0: 6.7, c1: 14.6, ha: [Math.max(6.2, H(29.02) + 0.5), Math.max(6.2, H(28.04) + 0.9)], hc: Math.max(hc, 12.4), h1: Math.min(6.6, hc * 0.52), ht: cima(b) - b.y1, muro: 0xead9ad, les: 0xf0ebdf, zocc: 0xaaa396, vasi: 1, curvo: 1, lunetta: 0x7fa0b4 });
-}
 // ------------------------------------------------------------------ S. Michele, Celle: intonaco bianco avorio, tre portali di marmo coi rosoni
 function michele(b, S) {
   const F = asse(S, [2447.4, -976.4], [2468.1, -976.8], [2457, -960]), g = sagrato(F, S, 10.1), H = (y) => y - g;
@@ -335,8 +331,6 @@ export const PAESI = {
   '229074_16653': FARAGGIANA, '229074_16651': farAla(), '229074_16652': { stile: { c: ROSSO, g: ROSSO, s: PERS, u: 0, rc: 0x9a8f7e } },
   '229074_16774': { stile: { c: CONC.lato, g: CONC.lato, rc: CONC.tetto }, fai: concordia }, '229074_16775': { stile: { c: CONC.lato, g: CONC.lato, rc: CONC.tetto }, fai: (b, S) => fianchi(b, S, 0xeadfca, [4]) }, '229074_16776': { stile: { c: CONC.lato, g: CONC.lato, rc: CONC.tetto }, fai: (b, S) => fianchi(b, S, 0xeadfca, [0]) },
   '229074_16773': campanile({ c: 0xe3cdb4, les: 0xefe6d6, cima: 'lanterna', tetti: [0x7f8b86, 0x74807b] }),
-  '229074_17420': { stile: { c: 0xe6d6ae, g: 0xe6d6ae, rc: 0xa39a88 }, fai: nicolo }, '229074_17421': { stile: { c: 0xe6d6ae, g: 0xe6d6ae, rc: 0xa39a88 }, fai: (b, S) => fianchi(b, S, 0xf0ebdf, [0]) }, '229074_17422': { stile: { c: 0xe6d6ae, g: 0xe6d6ae, rc: 0xa39a88 } },
-  '229074_17423': campanile({ c: 0xe6d6ae, les: 0xf0ebdf, cima: 'cupola', tetti: [0x3f7f78, 0xd9b04a], orologio: 1 }),
   '229071_16306': { stile: { c: 0xe9dfc6, g: 0xe9dfc6, rc: 0xa09a8d }, fai: michele }, '229071_16305': { stile: { c: 0xe9dfc6, g: 0xe9dfc6, rc: 0xa09a8d }, fai: (b, S) => fianchi(b, S, 0xf6f3ea) }, '229071_16307': { stile: { c: 0xe9dfc6, g: 0xe9dfc6, rc: 0xa09a8d } },
   '229071_16308': campanile({ c: 0xd8c5a2, les: 0xe9e1cf, cima: 'cuspide', tetti: [0x8f7d6b, 0x83715f], kh: 3.4 }),
   '229071_15549': { stile: { c: 0xe2d3b8, g: 0xe2d3b8, rc: 0x9a9488 }, fai: consolazione }, '229071_15550': { stile: { c: 0xe2d3b8, g: 0xe2d3b8, rc: 0x9a9488 } }, '229071_15551': { stile: { c: 0xe2d3b8, g: 0xe2d3b8, rc: 0x9a9488 } },
@@ -353,6 +347,6 @@ export const PAESI = {
 const LONTANO = (c, rc, ...P) => P.map((p) => ({ p, c, rc }));
 export const PAESI_LONTANI = [
   ...LONTANO(ROSSO, 0x9d8f7a, [-861, 626], [-900, 637], [-819, 597]), ...LONTANO(GAV, 0xa89a83, [-343, 22]), ...LONTANO(0xb9c9c9, 0x9b9d98, [-685, 851]),
-  ...LONTANO(0xd8a795, CONC.tetto, [-850, 1058]), ...LONTANO(0xe6d6ae, 0xa39a88, [-318, -283]), ...LONTANO(0xe9dfc6, 0xa09a8d, [2456.5, -999]), ...LONTANO(0xd9b7a0, 0x9a9488, [-6304, -872]),
+  ...LONTANO(0xd8a795, CONC.tetto, [-850, 1058]), ...LONTANO(0xe9dfc6, 0xa09a8d, [2456.5, -999]), ...LONTANO(0xd9b7a0, 0x9a9488, [-6304, -872]),
   ...LONTANO(0xdedcd3, 0xe6e4db, [-4401, 4370], [-4401, 4382], [-4400, 4393], [-4401, 4356], [-4332, 4337], [-4281, 4287], [-4359, 4354], [-4370, 4263], [-4340, 4243], [-4260, 4294], [-4388, 4353], [-4309, 4233], [-4399, 4341], [-4383, 4364], [-4377, 4374], [-4246, 4262], [-4388, 4375], [-4307, 4321], [-4221, 4269], [-4277, 4224], [-4279, 4309], [-4199, 4255]),
 ];
