@@ -429,7 +429,7 @@ export class Crowd {
       this.spawnT = 0.12; const n = this.fill ? 14 : this.alive < this.target * 0.7 ? 2 : 1;
       for (let k = 0; k < n && this.alive < Math.round(this.target); k++) this.nasci(C, B);
       if (this.fill && (this.alive >= Math.round(this.target) || this.fillT > 2.5) && PS.classe(C.x, C.z) >= 0) this.fill = false;
-      if (!this.fill && this.alive > this.target + Math.min(2.5, want)) { let far = null, fd = 900; for (const p of this.peds) { if (p.keep || p.held || p.inCar || p.dead || p.post || p.lead) continue; const d = (p.x - C.x) ** 2 + (p.z - C.z) ** 2; if (d > fd && !this.visto(C, p.x, p.z)) { fd = d; far = p; } } if (far) this.remove(far); }   // troppi (è cambiata l'ora o la zona): via uno di quelli che nessuno vede
+      if (!this.fill && this.alive > this.target + Math.min(2.5, want)) { let far = null, fd = want ? 900 : 0; for (const p of this.peds) { if (p.keep || p.held || p.inCar || p.dead || p.post || p.lead) continue; const d = (p.x - C.x) ** 2 + (p.z - C.z) ** 2; if (d > fd && !this.visto(C, p.x, p.z)) { fd = d; far = p; } } if (far) this.remove(far); }   // troppi (è cambiata l'ora o la zona): via uno di quelli che nessuno vede
     }
 
     this.posts(C, dt);
