@@ -266,7 +266,7 @@ const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
-  M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) { w.spin.position.y = 0; if (w.front) w.steer.rotation.y = 0; } M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
+  M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) { if (w.spin.position) w.spin.position.y = 0; if (w.front) w.steer.rotation.y = 0; } M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
   return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
     coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
@@ -3192,8 +3192,8 @@ function frame(now) {
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   // ruote sulla strada, scocca sulle molle (gt60): ogni asse segue il suolo sotto di sé, entro la corsa (sui due ruote la forcella è un pezzo solo)
-  const inS = NOW.two || car.S.volo || car.S.boat || SV.st || car.air ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.dS - inS * l, -0.09, 0.07), wF = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hF, car.pw) : 0, wB = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hB, -car.pw) : 0;
-  for (const w of NOW.wheels) { if (!NOW.two) w.spin.position.y = car.S.volo || car.S.boat ? 0 : w.front ? wF : wB; w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
+  const ferme = NOW.two || car.S.volo || car.S.boat || SV.st || car.air, inS = ferme ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.dS - inS * l, -0.09, 0.07), wF = ferme ? 0 : corsa(car.hF, car.pw), wB = ferme ? 0 : corsa(car.hB, -car.pw);
+  for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = w.front ? wF : wB; w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) tuneFx(dt);
   NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
