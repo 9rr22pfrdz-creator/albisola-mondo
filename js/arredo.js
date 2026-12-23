@@ -87,7 +87,8 @@ export function arredoProps(G, merge) {
   quadro(7, 'P', 0.5, 0.5); quadro(8, 'unico');
   fine(9, [asta, retro(at(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 18).rotateX(Math.PI / 2), 0, 2.3, 0))], [faccia('sosta', 0, 0, 0, 2.3, 0.02, 0, new THREE.CircleGeometry(0.3, 18))]);
   fine(11, [[bx(3.3, 0.07, 1.5, 0, 2.42, -0.05), VE], [bx(3.4, 0.1, 0.06, 0, 2.4, 0.72), '#163528'], ...[[-1.55, -0.7], [1.55, -0.7], [-1.55, 0.35], [1.55, 0.35]].map(([x, z]) => [bx(0.07, 2.42, 0.07, x, 0, z), VE]),
-    ...[-1.03, 0, 1.03].map((x) => [bx(0.98, 1.75, 0.02, x, 0.4, -0.7), '#b9cdd2']), [bx(3.1, 0.05, 0.05, 0, 0.36, -0.7), VE], [bx(0.02, 1.75, 0.85, -1.55, 0.4, -0.2), '#b9cdd2'], [bx(2.0, 0.05, 0.36, -0.3, 0.44, -0.42), LEG], [bx(0.05, 0.44, 0.3, -1.1, 0, -0.42), FE], [bx(0.05, 0.44, 0.3, 0.5, 0, -0.42), FE],
+    ...[0.36, 2.14].map((y) => [bx(3.1, 0.05, 0.05, 0, y, -0.7), VE]), ...[-0.52, 0.52].map((x) => [bx(0.04, 1.75, 0.04, x, 0.4, -0.7), VE]), [bx(3.1, 0.05, 0.012, 0, 1.25, -0.7), '#dfe7e8'], [bx(1.0, 1.72, 0.03, 1.03, 0.41, -0.7), '#cfd6d4'], [bx(0.04, 0.05, 1.05, -1.55, 0.36, -0.18), VE],   // il vetro non si disegna: restano il telaio e la fascia segnavetro
+    [bx(2.0, 0.05, 0.36, -0.3, 0.44, -0.42), LEG], [bx(0.05, 0.44, 0.3, -1.1, 0, -0.42), FE], [bx(0.05, 0.44, 0.3, 0.5, 0, -0.42), FE],
     [palo(0.045, 0.045, 2.9, 2.0, 0, 0.6, 7), '#e2ad12'], [bx(0.5, 0.52, 0.04, 2.0, 2.4, 0.6), '#e2ad12'], [bx(0.36, 0.48, 0.05, 2.0, 1.15, 0.6), '#e2ad12']],
     [faccia('bus', 0.46, 0.46, 2.0, 2.66, 0.625), faccia('bus', 0.46, 0.46, 2.0, 2.66, 0.575, Math.PI), faccia('orari', 0.3, 0.42, 2.0, 1.39, 0.63), faccia('man2', 0.72, 1.3, 1.02, 1.3, -0.68)]);
   fine(TIPO0 + 16, [[palo(0.05, 0.05, 3.1, 0, 0, 0, 8), '#e2ad12'], [cyl(0.075, 0.09, 0.3, 0, 0, 0, 8), '#c4950c'], [bx(0.56, 0.6, 0.05, 0.3, 2.42, 0), '#e2ad12'], [bx(0.4, 0.52, 0.06, 0, 1.1, 0.04), '#c4950c']],
@@ -109,7 +110,7 @@ export function arredoProps(G, merge) {
 
   // ---- nuovi, nell'ordine di TIPI (tools/arredo.py)
   const testa = (z, y = 5.35) => [[cyl(0.27, 0.27, 0.16, 0, y, z, 14), FE], [cyl(0.13, 0.2, 0.05, 0, y + 0.16, z, 10), FE]], vetro = (z, y = 5.345, c = 'luce', r = 0.235) => faccia(c, 0, 0, 0, y, z, 0, new THREE.CircleGeometry(r, 12).rotateX(Math.PI / 2));
-  F.push(() => [[[palo(0.055, 0.07, 5.75, 0, 0, 0, 8), FE], [cyl(0.056, 0.056, 0.03, 0, 5.75, 0, 8), FE], [bx(0.05, 0.05, 0.62, 0, 5.52, 0.3), FE], ...testa(0.68)], [vetro(0.68)]]);   // 60 lampione a cilindro
+  F.push(() => [[[palo(0.06, 0.08, 7.5, 0, 0, 0, 8), FE], [cyl(0.061, 0.061, 0.03, 0, 7.5, 0, 8), FE], [bx(0.05, 0.05, 0.62, 0, 7.27, 0.3), FE], ...testa(0.68, 7.1), [bx(0.04, 0.04, 0.4, 0, 4.6, -0.2), FE], ...testa(-0.5, 4.43)], [vetro(0.68, 7.095), vetro(-0.5, 4.425)]]);   // 60 lampione a cilindro: testa alta sulla strada e una più bassa sul marciapiede
   F.push(() => [[[palo(0.06, 0.075, 5.9, 0, 0, 0, 8), FE], [cyl(0.24, 0.24, 0.5, 0, 0, 0, 12), CEM], [bx(0.05, 0.05, 1.3, 0, 5.52, 0), FE], ...testa(0.66), ...testa(-0.66)], [vetro(0.66), vetro(-0.66)]]);   // 61 lo stesso a due teste, su zoccolo di cemento
   F.push(() => [[[palo(0.07, 0.11, 9, 0, 0, 0, 8), '#a8acb0'], [bx(0.07, 0.07, 0.5, 0, 8.95, 0.22), '#a8acb0'], [at(obl(new THREE.BoxGeometry(0.34, 0.09, 0.8), -0.1), 0, 9.05, 0.75), '#8a8e92']], [at(faccia('luce', 0, 0, 0, 0, 0, 0, new THREE.PlaneGeometry(0.28, 0.6).rotateX(Math.PI / 2).rotateX(-0.1)), 0, 9.0, 0.77)]]);   // 62 alto, da lungomare
   const lant = (x, y, z) => [[[palo(0.17, 0.1, 0.42, x, y, z, 4).rotateY(0), '#e7c072'], [cyl(0.03, 0.22, 0.2, x, y + 0.42, z, 4), GH], [cyl(0.19, 0.19, 0.03, x, y + 0.41, z, 4), GH], [ciuffo(0.045, x, y + 0.66, z, 1, 1, 1, 0), GH], [cyl(0.11, 0.05, 0.05, x, y - 0.04, z, 4), GH], ...[0, 1, 2, 3].map((k) => { const a = k * Math.PI / 2, s = Math.sin(a), c = Math.cos(a); return [tubo([[x + s * 0.1, y, z + c * 0.1], [x + s * 0.175, y + 0.42, z + c * 0.175]], 0.012, 3), GH]; })],
@@ -148,19 +149,21 @@ export function arredoProps(G, merge) {
   F.push(() => [[[palo(0.045, 0.06, 8.2, 0, 0, 0, 7), '#d4d6d8'], [cyl(0.16, 0.18, 0.16, 0, 0, 0, 8), CEM]], [0, Math.PI].map((r) => drappo('ban2', r))]);   // 86 pennone del lungomare
   F.push(() => [[[palo(0.045, 0.06, 8.2, 0, 0, 0, 7), '#d4d6d8'], [cyl(0.16, 0.18, 0.16, 0, 0, 0, 8), CEM]], []]);   // 87 pennone nudo
   F.push(() => [pan([], 1.7).concat([[bx(0.06, 0.24, 0.42, -0.86, 0.42, -0.02), FE], [bx(0.06, 0.24, 0.42, 0.86, 0.42, -0.02), FE]]), []]);   // 88 panchina coi braccioli
+  F.push(() => [[[palo(0.05, 0.065, 4.25, 0, 0, 0, 8), FE], [bx(0.05, 0.05, 0.3, 0, 4.1, 0.14), FE], ...testa(0.32, 3.95)], [vetro(0.32, 3.945)]]);   // 89 lo stesso lampione, basso, per piazzette e aiuole
+  F.push(() => [erba([[bx(0.72, 0.5, 0.72, 0, 0, 0), CEM], [bx(0.8, 0.07, 0.8, 0, 0.44, 0), '#b9b5a8'], [bx(0.62, 0.02, 0.62, 0, 0.5, 0), '#54412f']], 3, 0.4, 0.68, 0.3), []]);   // 90 cassetta quadrata di cemento con la pianta
   F.forEach((f, i) => { const [l, fa] = f(); fine(A0 + i, l, fa); });
 }
 
 // abbattibili: [modo, raggio d'urto, rallentamento, metà altezza, lunghezza]; fioriere, pali dei cavi, pannelli e paletti di pietra fermano
 export function arredoUrti(B) {
   const S = (k, ...v) => { B[A0 + k] = v; };
-  S(0, 'topple', 0.17, 0.05, 0, 5.8); S(1, 'topple', 0.25, 0.06, 0, 5.9); S(2, 'topple', 0.2, 0.06, 0, 9); S(3, 'topple', 0.24, 0.05, 0, 4.1); S(4, 'topple', 0.24, 0.05, 0, 4); S(6, 'topple', 0.17, 0.05, 0, 5.7);
+  S(0, 'topple', 0.17, 0.05, 0, 7.5); S(1, 'topple', 0.25, 0.06, 0, 5.9); S(2, 'topple', 0.2, 0.06, 0, 9); S(3, 'topple', 0.24, 0.05, 0, 4.1); S(4, 'topple', 0.24, 0.05, 0, 4); S(6, 'topple', 0.17, 0.05, 0, 5.7);
   S(8, 'fly', 0.33, 0.03, 0.5, 0); S(10, 'fly', 0.32, 0.03, 0.4, 0); S(12, 'topple', 0.1, 0.01, 0, 1); S(13, 'topple', 0.1, 0.01, 0, 1); S(14, 'topple', 0.34, 0.015, 0, 1); S(15, 'topple', 0.34, 0.015, 0, 1); S(16, 'fly', 0.75, 0.03, 0.5, 0); S(18, 'fly', 0.38, 0.05, 0.6, 0);
-  for (let k = 20; k < 26; k++) S(k, 'topple', 0.12, 0.02, 0, 3.8); S(26, 'topple', 0.13, 0.03, 0, 8); S(27, 'topple', 0.13, 0.03, 0, 8); S(28, 'fly', 0.8, 0.04, 0.4, 0);
+  for (let k = 20; k < 26; k++) S(k, 'topple', 0.12, 0.02, 0, 3.8); S(26, 'topple', 0.13, 0.03, 0, 8); S(27, 'topple', 0.13, 0.03, 0, 8); S(28, 'fly', 0.8, 0.04, 0.4, 0); S(29, 'topple', 0.16, 0.05, 0, 4.2);
 }
-export const ARREDO_FERMI = { 67: 0.17, 69: 0.55, 71: 0.16, 77: 0.45, 79: 0.12 };   // tipo -> raggio
+export const ARREDO_FERMI = { 67: 0.17, 69: 0.55, 71: 0.16, 77: 0.45, 79: 0.12, 90: 0.42 };   // tipo -> raggio
 // lampade di ogni tipo di lampione: [x, y, z nel sistema del palo, raggio della macchia a terra, forza]
-export const LAMPADE = { 0: [[0, 6.25, 1.3, 11, 0.8]], 30: [[0, 8.1, 0, 19, 0.9]], 60: [[0, 5.3, 0.68, 10, 0.75]], 61: [[0, 5.3, 0.66, 9, 0.6], [0, 5.3, -0.66, 9, 0.6]], 62: [[0, 8.95, 0.8, 15, 0.8]], 63: [[0, 3.7, 0, 7.5, 0.65]], 64: [[0, 3.6, 0, 9, 0.75]], 65: [[0, 3.65, 0.62, 7, 0.6]] };
+export const LAMPADE = { 0: [[0, 6.25, 1.3, 11, 0.8]], 30: [[0, 8.1, 0, 19, 0.9]], 60: [[0, 7.05, 0.68, 12, 0.75], [0, 4.4, -0.5, 6, 0.45]], 61: [[0, 5.3, 0.66, 9, 0.6], [0, 5.3, -0.66, 9, 0.6]], 62: [[0, 8.95, 0.8, 15, 0.8]], 63: [[0, 3.7, 0, 7.5, 0.65]], 64: [[0, 3.6, 0, 9, 0.75]], 65: [[0, 3.65, 0.62, 7, 0.6]], 89: [[0, 3.95, 0.32, 7, 0.65]] };
 
 // ---- la mesh unica
 let MAT = null, TIPI = null; const OLD = new Set();

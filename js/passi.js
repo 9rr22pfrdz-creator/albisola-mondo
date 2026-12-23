@@ -112,7 +112,7 @@ export class Passi {
     yield;
     const A = new Float32Array(64), I = []; for (let q = 0; q < N * N; q++) { const k = c[q]; if (k === PAV || k === BORDO) A[(q >> 13) * 8 + ((q & 255) >> 5)] += 1; else if (k === ASF || k === SAB) A[(q >> 13) * 8 + ((q & 255) >> 5)] += 0.12; }
     for (let q = 0; q < 64; q++) { A[q] *= CS * CS; I.push(null); }
-    const P = []; for (const s of t.shops || []) P.push([s[0], s[1], s[2], 'vetrina']); for (const p of t.props || []) if (p[3] === 11) P.push([p[0], p[1], p[2], 'fermata']); else if (p[3] === 1) P.push([p[0], p[1], p[2], 'panchina']);
+    const P = []; for (const s of t.shops || []) P.push([s[0], s[1], s[2], 'vetrina']); for (const p of t.props || []) if (p[3] === 11) P.push([p[0], p[1], p[2], 'fermata']); else if (p[3] === 1 || p[3] === 88) P.push([p[0], p[1], p[2], 'panchina']);
     t.pa = A; t.pm = P; t.pz = new Array(64).fill(null); t.pg = c; this.v++;
   }
   // un po' di lavoro: griglie dei riquadri attorno, poi la ricerca in corso. ms: quanto tempo al massimo

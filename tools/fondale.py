@@ -25,8 +25,8 @@ for i, j, *_ in meta['tiles']:
     for kind, ring, _ in t['pi']:
         r = np.asarray(ring, np.float64).reshape(-1, 2); q = np.round(np.stack(px(r[:, 0], r[:, 1]), -1) * 16).astype(np.int32)
         cv2.fillPoly(PIER, [q], 1, shift=4)
-    for x, z, _, k, *_ in t['props']:   # lampioni
-        if k in (0, 30): a, b = px(x, z); LUCI[min(NZ - 1, int(b)), min(NX - 1, int(a))] += 1.0
+    for x, z in [(p[0], p[1]) for p in t['props'] if p[3] in (0, 30, 60, 61, 62, 63, 64, 65, 89)] + [((c[0] + c[3]) / 2, (c[1] + c[4]) / 2) for c in t.get('ca') or []]:   # lampioni e lampade appese ai cavi
+        a, b = px(x, z); LUCI[min(NZ - 1, int(b)), min(NX - 1, int(a))] += 1.0
     for b in t['b']:   # palazzi: qualche finestra accesa per lato
         r = np.asarray(b['r'], np.float64).reshape(-1, 2); a, c = px(r[:, 0].mean(), r[:, 1].mean())
         if 0 <= a < NX and 0 <= c < NZ: LUCI[int(c), int(a)] += 0.6

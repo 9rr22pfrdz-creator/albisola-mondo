@@ -179,7 +179,9 @@ def kern(R):
     m = 40; q = (np.arange(m) + 0.5) / m * 2 - 1; xx, zz = np.meshgrid(q, q); r = np.hypot(xx, zz)
     v = np.interp(r, [s[0] for s in SP], [s[1] for s in SP]);   # valori dello schermo, come li somma il gioco
     return xx.ravel() * R, zz.ravel() * R, v.ravel() * (2 * R / m) ** 2
-KERN = {0: (kern(11), 0.8, 6.25), 30: (kern(19), 0.9, 8.1)}
+# lampade di ogni tipo di lampione, come LAMPADE in js/arredo.js: raggio, forza, altezza, sbalzo sul davanti; 'ca' = appesa al cavo
+KERN = {k: [(kern(r), f, y, s) for r, f, y, s in v] for k, v in {0: [(11, 0.8, 6.25, 1.3)], 30: [(19, 0.9, 8.1, 0)], 60: [(12, 0.75, 7.05, 0.68), (6, 0.45, 4.4, -0.5)], 61: [(9, 0.6, 5.3, 0.66), (9, 0.6, 5.3, -0.66)], 62: [(15, 0.8, 8.95, 0.8)],
+        63: [(7.5, 0.65, 3.7, 0)], 64: [(9, 0.75, 3.6, 0)], 65: [(7, 0.6, 3.65, 0.62)], 89: [(7, 0.65, 3.95, 0.32)], 'ca': [(12, 0.85, 0, 0)]}.items()}
 
 for ti, tj, _n, _s in meta['tiles']:
     d = json.load(open(os.path.join(D, 't', f'{ti}_{tj}.json'))); ox, oz = d['ox'], d['oz']
@@ -251,9 +253,12 @@ for ti, tj, _n, _s in meta['tiles']:
     for kind, _ring, tri in d.get('pi') or []: PIER.append((ti, tj, 0 if kind == 'pier' else 1, _ring, tri))
     if d.get('cx'): complesso(d['cx'], ti, tj)
     # lampioni
-    for x, z, a, kd in d['props']:
-        if kd in KERN:
-            (kx, kz, kv), kk, hy = KERN[kd]; s = 1.3 if kd == 0 else 0; x, z = x + math.sin(a) * s, z + math.cos(a) * s
+    PL = [p for p in d['props'] if p[3] in KERN]
+    for xa, za, ya, xb, zb, yb, fr, fz in d.get('ca') or []:   # lampade appese ai cavi (tools/arredo.py)
+        for f in fz: x, z = xa + (xb - xa) * f, za + (zb - za) * f; PL.append((x, z, ya + (yb - ya) * f - 4 * fr * f * (1 - f) - 0.5 - float(ground(h, x - ox, z - oz)), 'ca'))
+    for px_, pz_, a, kd in PL:
+        for (kx, kz, kv), kk, hy, s in KERN[kd]:
+            x, z = (px_, pz_) if kd == 'ca' else (px_ + math.sin(a) * s, pz_ + math.cos(a) * s); hy = a if kd == 'ca' else hy
             u = ((x + kx - X0) * RL / T).astype(int); v = ((z + kz - Z0) * RL / T).astype(int); np.add.at(LU, (v.clip(0, LU.shape[0] - 1), u.clip(0, LU.shape[1] - 1)), kv * kk * (RL / T) ** 2)
             LAMP.append((x, float(ground(h, x - ox, z - oz)) + hy, z, 1.0))
     # alberi: riquadro per riquadro, x e z in 255esimi di riquadro, tipo (3 bit) e grandezza (5 bit)

@@ -286,29 +286,35 @@ export class Traffic {
   // lanterne dei semafori: una per ogni ramo regolato, a destra della linea d'arresto, con la luce giusta accesa
   lights() {
     const net = this.net, o = this._o, L = this.sigs = [];
-    const add = (A, s, n) => { net.pos(A, s, A.hw + 0.55, o); L.push({ A, n, x: o.x, z: o.z, y: A.noY ? this.world.groundAt(o.x, o.z) : o.y, hx: o.tx, hz: o.tz, st: -1 }); };
+    const add = (A, s, n) => { net.pos(A, s, A.hw + 0.55, o); const g = { A, n, x: o.x, z: o.z, y: A.noY ? this.world.groundAt(o.x, o.z) : o.y, hx: o.tx, hz: o.tz, st: -1, b: 0 };
+      if (A.rank >= 7) { net.pos(A, s, A.hw * (A.ow ? 0.25 : 0.42), o); g.b = Math.hypot(o.x - g.x, o.z - g.z); g.bx = (o.x - g.x) / g.b; g.bz = (o.z - g.z) / g.b; } L.push(g); };   // vie principali: il semaforo ha anche il braccio con la seconda lanterna sopra la corsia (gt62)
     for (const n of net.nodes) if (n.sig) for (const A of n.inn) add(A, A.L - A.c1 - 0.3, n);
     for (const A of net.arcs) for (const q of A.ctl) if (q[1] === 1) add(A, q[0], null);
-    if (!L.length) return;
+    if (!L.length) return; let nb = 0, nl = 0; for (const g of L) { g.i = nl; g.t = g.b ? 2 : 1; nb += g.b ? 5 : 2; nl += g.t * 3; }
     const dark = new THREE.MeshStandardMaterial({ color: '#23262a', roughness: 0.7, metalness: 0.3 });
-    const body = this.sigBody = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), dark, L.length * 2), lamp = this.sigLamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), L.length * 3);
-    lamp.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(L.length * 9), 3); body.frustumCulled = lamp.frustumCulled = false; body.castShadow = true;
-    const m = this._m, q = this._q, e = this._e, p = this._p, sc = new THREE.Vector3();
-    L.forEach((g, i) => {
-      e.set(0, Math.atan2(g.hx, g.hz), 0); q.setFromEuler(e);
-      body.setMatrixAt(i * 2, m.compose(p.set(g.x, g.y + 1.55, g.z), q, sc.set(0.11, 3.1, 0.11)));
-      body.setMatrixAt(i * 2 + 1, m.compose(p.set(g.x - g.hx * 0.04, g.y + 2.95, g.z - g.hz * 0.04), q, sc.set(0.3, 0.95, 0.24)));
-      for (let k = 0; k < 3; k++) lamp.setMatrixAt(i * 3 + k, m.compose(p.set(g.x - g.hx * 0.14, g.y + 3.25 - k * 0.3, g.z - g.hz * 0.14), q, this._s));
-    });
+    const body = this.sigBody = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), dark, nb), lamp = this.sigLamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), nl);
+    lamp.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(nl * 3), 3); body.frustumCulled = lamp.frustumCulled = false; body.castShadow = true;
+    const m = this._m, q = this._q, e = this._e, p = this._p, sc = new THREE.Vector3(); let ib = 0;
+    const testa = (g, x, y, z, i) => { body.setMatrixAt(ib++, m.compose(p.set(x - g.hx * 0.04, y, z - g.hz * 0.04), q, sc.set(0.3, 0.95, 0.24))); for (let k = 0; k < 3; k++) lamp.setMatrixAt(i + k, m.compose(p.set(x - g.hx * 0.14, y + 0.3 - k * 0.3, z - g.hz * 0.14), q, this._s)); };
+    for (const g of L) {
+      const H = g.b ? 5.9 : 3.1; e.set(0, Math.atan2(g.hx, g.hz), 0); q.setFromEuler(e);
+      body.setMatrixAt(ib++, m.compose(p.set(g.x, g.y + H / 2, g.z), q, sc.set(0.11, H, 0.11))); testa(g, g.x, g.y + 2.95, g.z, g.i);
+      if (!g.b) continue;
+      testa(g, g.x + g.bx * g.b, g.y + 5.55, g.z + g.bz * g.b, g.i + 3);
+      e.set(0, Math.atan2(g.bx, g.bz), 0); q.setFromEuler(e); body.setMatrixAt(ib++, m.compose(p.set(g.x + g.bx * g.b / 2, g.y + 5.86, g.z + g.bz * g.b / 2), q, sc.set(0.08, 0.08, g.b)));
+      e.set(-0.85, Math.atan2(g.bx, g.bz), 0); q.setFromEuler(e); body.setMatrixAt(ib++, m.compose(p.set(g.x + g.bx * 0.35, g.y + 5.46, g.z + g.bz * 0.35), q, sc.set(0.06, 0.06, 1.05)));   // saetta del braccio
+    }
     this.scene.add(body, lamp);
   }
   lightsUpdate() {
     const L = this.sigs; if (!L || !L.length) return; const net = this.net, col = this.sigLamp.instanceColor; let ch = false;
     for (let i = 0; i < L.length; i++) {
       const g = L[i], st = g.n ? net.sigState(g.n, g.A, this.t) : net.soloSig(g.A, this.t); if (st === g.st) continue; g.st = st; ch = true;
-      col.setXYZ(i * 3, st === 0 ? 1 : 0.13, st === 0 ? 0.06 : 0.015, st === 0 ? 0.04 : 0.012);
-      col.setXYZ(i * 3 + 1, st === 1 ? 1 : 0.14, st === 1 ? 0.62 : 0.09, st === 1 ? 0.03 : 0.012);
-      col.setXYZ(i * 3 + 2, st === 2 ? 0.08 : 0.012, st === 2 ? 1 : 0.13, st === 2 ? 0.32 : 0.04);
+      for (let h = 0, j = g.i; h < g.t; h++, j += 3) {
+        col.setXYZ(j, st === 0 ? 1 : 0.13, st === 0 ? 0.06 : 0.015, st === 0 ? 0.04 : 0.012);
+        col.setXYZ(j + 1, st === 1 ? 1 : 0.14, st === 1 ? 0.62 : 0.09, st === 1 ? 0.03 : 0.012);
+        col.setXYZ(j + 2, st === 2 ? 0.08 : 0.012, st === 2 ? 1 : 0.13, st === 2 ? 0.32 : 0.04);
+      }
     }
     if (ch) col.needsUpdate = true;
   }
