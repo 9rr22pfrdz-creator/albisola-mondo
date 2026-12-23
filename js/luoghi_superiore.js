@@ -452,10 +452,10 @@ export const SUPERIORE = {
   '229074_17419': { stile: { c: PIETRA, g: 0x9c917b, rc: 0x857a6c } }, '229074_17418': { stile: { c: PIETRA, g: 0x9c917b, s: 0x4c463c, rc: 0x857a6c } },
   '229074_17430': { senza: 'tutto', stile: { c: 0xe9be6a, g: 0xcb7436, s: 0x5a2c1c, rc: 0x6e655c }, corpi: (b) => [{ r: anello(b), y0: 16.2, y1: b.y1, fh: 4.1, u: 0, c: 0xe9be6a, g: 0xcb7436, s: 0x5a2c1c, lati: [0, 1, 2, 3, 4, 5, 7], v0: -1 }], fai(b, S) { falde(b, S); casaDipinta(b, S); } },
   // borgo pedonale: la casa con l'arco (corpo pieno, spalla e soletta del passaggio) e la casa crema col tetto d'ardesia
-  '229074_18501': { senza: 'tutto', stile: { c: 0xeca68a, g: 0xeca68a, rc: 0x5d5a56 }, fai: borgo }, '229074_18501_q0': { senza: 'tutto', stile: { c: 0xeca68a, g: 0xeca68a } }, '229074_18501_k0': { senza: 'tutto', stile(b) { b.c = b.g = 0xeca68a; b.y0 = 19.95; b.y1 = 24.4; b.pz = [3, 16.3, [5, 2, 5, 2], b.pz[3], b.pz[4], b.pz[5]]; } },
+  '229074_18501': { senza: 'tutto', stile: { c: 0xeca68a, g: 0xeca68a, rc: 0x5d5a56 }, fai: borgo }, '229074_18501_q0': { senza: 'tutto', stile: { c: 0xeca68a, g: 0xeca68a } }, '229074_18501_k0': { senza: 'tutto', stile(b) { b.c = b.g = 0xeca68a; b.y0 = 19.95; b.y1 = 24.4; if (b.pz) b.pz = [3, 16.3, [5, 2, 5, 2], b.pz[3], b.pz[4], b.pz[5]]; } },
   // piazza della Libertà
   '229074_17511': { stile(b) { Object.assign(b, { c: 0xe0b268, g: 0xe0b268, s: 0x2f8055, u: 7, rc: 0xa2563f }); b.ed = b.ed.map(() => [0, 0, 0]); }, fai: comune },
-  '229074_18613': { stile: PORT }, '229074_18613_k0': { stile(b) { Object.assign(b, PORT); b.pz = [2, ...b.pz.slice(1)]; b.zoc = 0x8b8a86; b.pav = 6; }, fai: ballatoi },
+  '229074_18613': { stile: PORT }, '229074_18613_k0': { stile(b) { Object.assign(b, PORT); if (b.pz) b.pz = [2, ...b.pz.slice(1)]; b.zoc = 0x8b8a86; b.pav = 6; }, fai: ballatoi },
   // via Turati e la rotonda
   '229074_17194': { stile(b) { Object.assign(b, { c: 0xd87a42, g: 0xd87a42, s: 0x2f6b4d, rc: 0x9a8b74 }); b.ed = b.ed.map((e) => (e[0] === 1 && !(e[3] && e[3].length) ? [0, 0, 1] : e)); }, fai: casaArancio }, '229074_17193': { stile: { c: 0xd2703c, g: 0xd2703c, s: 0x2f6b4d, rc: 0x9a8b74 } },
   '229074_17195': { stile: { c: 0xf0a694, g: 0xeee4c6, s: 0x2f6b4d }, fai: casaRosa }, '229074_17513': { stile: { c: 0xecd08c, g: 0xecd08c, s: 0x2f6b4d } },
