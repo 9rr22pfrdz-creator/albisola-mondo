@@ -13,17 +13,22 @@ import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto
 import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt61';
 import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt61';
 import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt61';
+import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt61';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
-const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE };
+const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE, ...CAPO };
 // monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
-const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI];
+const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI, ...CAPO_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI, ...CAPO_LONTANI];
 // posti da tenere liberi: niente alberi, arredi, ombrelloni o auto ferme dentro monumenti, vasche, disegni a terra e cabine
-// (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta)
+// (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta; muri: funzione (w) che dice
+// quali muretti e recinzioni dei dati (d.wl) il luogo ridisegna per conto suo: finiscono in d.wlx invece che nei muri generici)
 const VUOTI = PUNTI.flatMap((o) => [...(o.libero ? [[o.x, o.z, o.libero]] : []), ...(o.vuoti || [])]);
 const ARREDI = PUNTI.flatMap((o) => o.arredi || []);   // panchine e paletti in più, coi modelli di sempre: [x, z, direzione, tipo]
-const MURI = PUNTI.flatMap((o) => o.muri || []);
+const MURI = PUNTI.flatMap((o) => Array.isArray(o.muri) ? o.muri : []);   // muri come elenco [x, z, r]: via i tratti generici nel cerchio
 export function sgombra(d) {
+  if (d.h) for (const o of PUNTI) if (o.spiana && o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200) o.spiana(d);   // terrapieni che il modello del terreno ha smussato
+  for (const o of PUNTI) if (typeof o.muri === 'function' && d.wl && Math.abs(o.x - d.ox - 100) < 260 && Math.abs(o.z - d.oz - 100) < 260) d.wl = d.wl.filter((w) => { if (w[0] > 4 || !o.muri(w)) return true; (d.wlx || (d.wlx = [])).push(w); return false; });
+  for (const o of PUNTI) if (o.arte && d.ar && Math.abs(o.x - d.ox - 100) < 120 && Math.abs(o.z - d.oz - 100) < 120) d.ar = d.ar.filter((a) => Math.hypot(a[0] - o.x, a[1] - o.z) > o.arte);   // sculture generiche al posto di quelle disegnate
   if (d.wl) for (const [mx, mz, mr] of MURI) if (mx > d.ox - mr && mx < d.ox + 200 + mr && mz > d.oz - mr && mz < d.oz + 200 + mr) d.wl = d.wl.flatMap((w) => {   // muretti e siepi generici al posto di quelli rifatti qui: via i tratti col centro nel cerchio (gt62)
     if (w[0] > 5) return [w]; const p = w[2], out = []; let run = [p[0], p[1]], via = 0; for (let q = 2; q < p.length; q += 2) { if (Math.hypot((p[q] + p[q - 2]) / 2 - mx, (p[q + 1] + p[q - 1]) / 2 - mz) < mr) { via = 1; if (run.length > 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = [p[q], p[q + 1]]; } else run.push(p[q], p[q + 1]); }
     if (!via) return [w]; if (run.length > 2) out.push([w[0], w[1], run, ...w.slice(3)]); return out;
@@ -72,6 +77,6 @@ export function buildLuoghi(t, d, S) {
     quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), k(.95)); quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), k(.95));
     quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), col); quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), k(.7));
   };
-  for (const o of ogg) try { o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); }
-  for (const [l, b] of qui || []) try { l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
+  for (const o of ogg) try { S.trama(0); o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); }
+  for (const [l, b] of qui || []) try { S.trama(0); l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
 }
