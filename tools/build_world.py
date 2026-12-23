@@ -3970,21 +3970,21 @@ def draw_channel(name, tb, ox, oz, sdf=False):
 SIDEWALKS = []
 for r, sgn, s0, s1, d0, w_ in SW_STRIPS:
     ln = r['line']; kind = 1 if (r['urban'] and r['hw'] not in ('primary', 'trunk') and hr(r['id'], 'swo') < 0.25) else 0
-    ss = list(np.arange(s0, s1, 2.0)) + [s1]
-    oth = [roads[k] for k in road_tree.query(ln.buffer(d0 + w_ + 8)) if roads[k] is not r and roads[k]['hw'] not in ('track',) and not roads[k]['bridge']]
+    ss = list(np.arange(s0, s1, 1.0)) + [s1]
+    oth = [roads[k] for k in road_tree.query(ln.buffer(d0 + w_ + 8)) if roads[k] is not r and not roads[k]['bridge']]
     cur = []
     def flush():
         global cur
         if len(cur) >= 2:
-            pts = cur if sgn > 0 else cur[::-1]
+            pts = list(LineString(cur if sgn > 0 else cur[::-1]).simplify(0.02).coords)
             if LineString(pts).length >= 2.5: SIDEWALKS.append((kind, round(w_ + 0.1, 2), pts))
         cur = []
     for s in ss:
         q = ln.interpolate(s); tx, tz = tangent(ln, s)
         kx, kz = q.x - tz * sgn * d0, q.y + tx * sgn * d0
         mx, mz = q.x - tz * sgn * (d0 + w_ / 2), q.y + tx * sgn * (d0 + w_ / 2)
-        pm = Point(mx, mz)
-        if any(o['line'].distance(pm) < o['w'] / 2 + 0.6 for o in oth): flush(); continue
+        pm = Point(mx, mz); tv_ = LineString([(kx, kz), (2 * mx - kx, 2 * mz - kz)])   # tutta la larghezza, non solo la mezzeria: un angolo di marciapiede restava in mezzo all'incrocio (gt60)
+        if any(o['hw'] != 'track' and o['line'].distance(pm) < o['w'] / 2 + 0.6 or o['line'].distance(tv_) < o['w'] / 2 + 0.15 for o in oth): flush(); continue
         cur.append((kx, kz))
     flush()
 log('marciapiedi rialzati', len(SIDEWALKS), 'di cui piastrelle arancioni', sum(1 for s_ in SIDEWALKS if s_[0] == 1))
