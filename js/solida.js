@@ -3,7 +3,7 @@
 // Stesso disegno con meno di metà della memoria e dei dati da mandare alla scheda grafica quando il riquadro entra in scena.
 import * as THREE from 'three';
 
-const BYTE = new Set(['color', 'cwall', 'cgf', 'csh', 'csign']);   // colori lineari fra 0 e 1
+const BYTE = new Set(['color', 'cwall', 'cgf', 'csh', 'csign']);   // colori lineari fra 0 e 1 (chi sale sopra, come i lampadari dei portici, resta com'è)
 // tre componenti con passo di quattro byte (Metal vuole passi multipli di quattro); itemSize resta 3, così i programmi non cambiano
 const strette = (A) => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(A, 4), 3, 0, true);
 // A: { nome: [lista, componenti] }, «position» per prima; senza «normal» le normali si calcolano. Torna la geometria; in g.userData.dove (con
@@ -35,7 +35,8 @@ export function solida(A, dove = false) {
   g.setAttribute('normal', strette(M));
   for (const k in A) {
     if (k === 'position' || k === 'normal') continue; const [l, s] = A[k];
-    if (BYTE.has(k)) { const o = new Uint8ClampedArray(v * 4); for (let i = 0; i < v; i++) { const a = S[i] * 3; o[i * 4] = l[a] * 255; o[i * 4 + 1] = l[a + 1] * 255; o[i * 4 + 2] = l[a + 2] * 255; } g.setAttribute(k, strette(new Uint8Array(o.buffer))); }   // la lista arrotonda e ferma fra 0 e 255 da sé
+    let alto = 0; if (BYTE.has(k)) for (let i = 0; i < l.length; i++) if (l[i] > alto) alto = l[i];
+    if (BYTE.has(k) && alto < 1.03) { const o = new Uint8ClampedArray(v * 4); for (let i = 0; i < v; i++) { const a = S[i] * 3; o[i * 4] = l[a] * 255; o[i * 4 + 1] = l[a + 1] * 255; o[i * 4 + 2] = l[a + 2] * 255; } g.setAttribute(k, strette(new Uint8Array(o.buffer))); }   // la lista arrotonda e ferma fra 0 e 255 da sé
     else { const o = new Float32Array(v * s); for (let i = 0; i < v; i++) for (let e = 0, a = S[i] * s; e < s; e++) o[i * s + e] = l[a + e]; g.setAttribute(k, new THREE.BufferAttribute(o, s)); }
   }
   if (D) g.userData.dove = D; return g;
