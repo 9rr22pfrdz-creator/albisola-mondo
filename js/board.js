@@ -11,9 +11,9 @@
 // la camera passa in terza persona e si porta di tre quarti dietro alla portiera. Muoversi annulla l'avvicinamento, non la clip.
 // Le portiere sono quelle vere dei danni (js/damage.js, door): si aprono, vanno per inerzia, sbattono e rimbalzano un poco.
 import * as THREE from 'three';
-import { VEHICLES, headRoom } from './vehicles.js?v=gt61';
-import { seatOf, ridePose, legTo, roofOver } from './occupants.js?v=gt61';
-import { drivePose, ridePassenger, slumpPose } from './drivers.js?v=gt61';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt62';
+import { seatOf, ridePose, legTo, roofOver } from './occupants.js?v=gt62';
+import { drivePose, ridePassenger, slumpPose } from './drivers.js?v=gt62';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;

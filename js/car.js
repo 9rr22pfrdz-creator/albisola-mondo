@@ -1,4 +1,4 @@
-import { stepVolo, placeVolo } from './volo.js?v=gt61';   // velivoli (gt59)
+import { stepVolo, placeVolo } from './volo.js?v=gt62';   // velivoli (gt59)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)

@@ -6,9 +6,9 @@
 // L'origine è a terra sotto il baricentro (y = 0 dove toccano le ruote, o la linea di galleggiamento). Ognuno esce in tre versioni:
 // vicino con le parti mobili (airModel), vicino fermo tutto in un pezzo (airGeo hi: velivoli parcheggiati) e lontano (airGeo lo).
 import * as THREE from 'three';
-import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt61';
-import { HELM } from './boats.js?v=gt61';
-import { Kit, Corpo, ala, rigaAla, geometria, box, ball, cylX, cylY, cylZ, rod, strut, sedile, cruscotto, cloche, ruota, pala, v3 } from './aeroforme.js?v=gt61';
+import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt62';
+import { HELM } from './boats.js?v=gt62';
+import { Kit, Corpo, ala, rigaAla, geometria, box, ball, cylX, cylY, cylZ, rod, strut, sedile, cruscotto, cloche, ruota, pala, v3 } from './aeroforme.js?v=gt62';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, PI = Math.PI;
 const W = '#eef0ec', W2 = '#dfe2df', INK = '#24272b', MET = '#9aa0a5', DARK = '#17181a', GOM = '#1c1c1e', SEAM = '#8f9594', LUCE = '#fff3d6', T = ['#ffffff', 1];   // T: tinta del velivolo

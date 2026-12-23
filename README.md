@@ -39,6 +39,12 @@ Savona, Albisola Superiore, Albissola Marina e Celle Ligure da guidare nel brows
 - **Il mondo da lontano è lo stesso (gt60, `js/lontano.js`, `tools/lontano.py`):** quello che si vede in lontananza nasce dagli stessi riquadri, con gli stessi colori, facciate, tetti, boschi, ponti e luci; avvicinandosi il dettaglio entra sfumando in mezzo secondo invece di comparire di colpo.
 - **Auto attaccate alla strada (gt60, `js/ombre.js`):** ogni veicolo ha la sua ombra di contatto sotto la scocca e sotto le gomme, stesa sulla pendenza della strada; con le luci sotto la scocca accese si attenua e lascia vedere il loro colore.
 - **Suolo dei boschi uniforme (gt61, `tools/bosco.py`):** il colore del terreno sotto gli alberi viene da quanto è fitta la chioma, sfumata su più riquadri, e vale lo stesso dove c'è l'ortofoto recente e dove non c'è: dall'alto non si vedono più quadrati chiari e scuri.
+- **Luoghi rifatti dal vero (gt62, `js/luoghi_capo.js`, `js/luoghi_superiore.js`, `tools/piani.py`):** Albissola Capo e Albisola Superiore confrontate da 44 posti a piedi: stazione, San Pietro, area romana, sottopasso, chiesa con la cupola, corso Mazzini, piazza Dante, piazzale Dante, via Colombo, San Nicolò col sagrato e il campanile, Comune, piazza della Libertà, borgo. Le foto servono solo a leggere forme, misure e colori: nel gioco e nel deposito non ce n'è nessuna.
+- **Facciate (gt62, `js/facciate.js`, `tools/facciate.py`, `tools/atlas.py`):** ogni palazzo ha un tipo (condominio, villa, storico) con balconi veri vicino alla camera e disegnati da lontano, attico, cornici, tapparelle o persiane, tinte del posto. Al piano terra la vetrina cambia col mestiere; dove non c'è un negozio ci sono portoni, inferriate, garage e serrande.
+- **Suoli (gt62, `js/suoli.js`, `tools/suoli.py`):** venti pavimentazioni disegnate in codice (lastre, porfido, autobloccanti, ardesia, ciottoli, asfalto da marciapiede…) scelte per via e per comune; cordoli con scivoli, aiuole, posti auto e moto segnati, asfalto con toppe, crepe e vernice consumata. Le auto in sosta stanno nei posti disegnati, mai sulle corsie.
+- **Alberi (gt62, `js/alberi.js`, `tools/alberate.py`):** sedici specie con fronde vere vicino e forma leggera lontano; filari per via, uliveti, giardini, macchia; mai in carreggiata, contro i muri o in mezzo a un marciapiede stretto.
+- **Arredo (gt62, `js/arredo.js`, `tools/arredo.py`):** lampade sospese ai cavi, lanterne, cartelli col retro giusto, transenne, archetti, fioriere, cassonetti, parchimetri; una regola unica toglie doppioni e pali davanti agli occhi (`--conta` controlla tutta la mappa).
+- **Riquadri più leggeri (gt62, `js/solida.js`):** geometrie con indici e colori compatti, costruite a piccole tappe: più dettagli di prima con meno chiamate alla scheda grafica.
 - **Parkour (gt60, `js/parkour.js`):** il protagonista scavalca quasi tutto: vicino a un ostacolo si preme Salto. Fino a 1,15 m volteggia con una mano (o ci sale sopra se è largo), fino a 2,30 m si arrampica con due mani e si butta di là, fino a circa 2,8 m si appende al bordo: avanti si tira su, indietro si lascia, di lato si sposta. Di corsa i muretti bassi li salta da solo, ma non verso un salto nel vuoto. Dalle cadute medie esce in capriola. Si può stare in piedi su tetti, veicoli fermi e arredo. Prova: `node tools/parkour.cjs savona,albisola,celle 10`.
 - **Traffico e pedoni più svegli (gt60, `js/manovre.js`, `js/passi.js`):** la quantità di auto attorno resta costante e adatta alla zona; chi trova la strada bloccata aggira, fa retromarcia o cambia via invece di fare la fila. Quando si spara chi guida scappa, qualcuno resta impietrito, pochi lasciano l'auto e fuggono a piedi. I pedoni non attraversano più le rotonde, non compaiono davanti agli occhi, si spaventano, si voltano a guardare e scappano lontano dal pericolo girando attorno ai muri. Prove: `node tools/traffico.mjs`, `node tools/pedoni.mjs`.
 - **Salvataggi di un mondo di prima (gt56, `js/vecchi.js`):** ogni partita porta la versione della mappa su cui è stata salvata (`G.mondo`, da `data/meta.json`). Se è un'altra, al caricamento si converte una volta sola: case per id o per vicinanza (entro 60 m, sennò rimborso e veicolo nel garage), gare per nome, salti e ceramiche sui posti più vicini tenendo il conto; chi era dove ora c'è un palazzo riparte in strada. Chi salva a piedi porta con sé anche la quota (gt60, quarto numero di `G.hero`, facoltativo): sotto un ponte, in galleria o in un parcheggio coperto si riparte lì e non al piano di sopra. I dati di prima stanno in `data/vecchi.json`, scaricato solo se serve; la scrittura originale resta in `albgt.save.prima`.
@@ -118,20 +124,27 @@ python3 tools/atlas.py
 python3 tools/build_world.py
 python3 tools/complessi.py      # centri commerciali su più livelli (subito dopo build_world.py; non si ripete su riquadri già stesi)
 python3 tools/spianate.py       # campi di volo: spiana, sgombra e scrive data/piste.json (dopo build_world.py; rifà far.json, net.json e meta.json)
+python3 tools/piani.py          # gt62, in quest'ordine: piazze e sagrati in piano (tools/piani.json)
+python3 tools/suoli.py          # marciapiedi, pavimentazioni, segni a terra, posti auto (tools/suoli.json; circa 5 minuti)
+python3 tools/alberate.py       # specie e posto degli alberi (tools/alberate.json)
+python3 tools/facciate.py       # tipo e tinte dei palazzi (tools/facciate.json)
+python3 tools/arredo.py         # lampioni, cartelli, transenne, vasi (tools/arredo.json); --conta controlla
+python3 tools/mappa.py          # mappa (data/map/) dai riquadri
 python3 tools/fondale.py        # mappa del fondale per il mare (data/fondale.webp e .json), dai riquadri
 node tools/garages.mjs          # officine col portone (data/garages.json, per le mappe)
 node tools/armerie.mjs          # armerie inventate nelle vetrine libere (data/armerie.json)
 node tools/barche.mjs          # barche ormeggiate e in secca, idrovolante, rotte al largo, porti (data/barche.json)
 node tools/negozi.mjs           # porte dei negozi in cui si entra: bar, ristoranti, moda, parrucchieri, auto, armerie (data/negozi.json; dopo armerie.mjs)
 node tools/case.mjs             # case in vendita e rifugi dietro i portoni dei palazzi (data/case.json; dopo negozi.mjs)
-python3 tools/mappa.py          # mappa (data/map/) dai riquadri
+node tools/attivita.mjs         # gare, salti, ceramiche, cortile del Ricettatore (data/attivita.json)
 python3 tools/lontano.py        # per ultimo: mondo visto da lontano (terreno, palazzi, alberi, lampioni) dagli stessi riquadri; --prova controlla che sia della stessa generazione
 node tools/controlla.mjs        # confronto col mondo pubblicato: negozi, officine e concessionari spariti, portoni e porte mancanti
+node tools/ostacoli.mjs         # niente di fisso sulle corsie né davanti alle porte
 node tools/liscio.mjs           # strade lisce: gradini e scossoni su tutta la rete; node tools/ponti.mjs prova cavalcavia e sottopassi
 # controllo delle strade senza rifare tutto (3 minuti):
 #   GT_DUMP=/tmp/prova GT_STOP=1 python3 tools/build_world.py && python3 tools/rough.py /tmp/prova
 python tools/personaggio.py <risorse MakeHuman>   # corpo, vestiti e capelli del protagonista (data/persona.*, volto, peli); serve bpy (Blender come modulo Python)
 python tools/gente.py <risorse MakeHuman>        # passanti, commessi e autisti (data/gente.bin e .webp)
 python tools/mosse.py <UAL1.glb> <UAL2.glb> data/persona.bin   # le sue mosse (data/mosse.bin); da rifare se cambia lo scheletro
-tools/version.sh gt61   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt62   # nuova versione per svuotare la cache dei browser
 ```

@@ -3,8 +3,8 @@
 // Tutto l'arredo di un riquadro finisce in UNA mesh sola (Fuso), con un atlante solo: colori, cartelli, pannelli. Prima ogni tipo era
 // una chiamata di disegno a riquadro. Da lontano il minuto non si disegna. Le posizioni le prepara tools/arredo.py.
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt61';
-import { TIPO0 } from './fonti.js?v=gt61';
+import { DN } from './daynight.js?v=gt62';
+import { TIPO0 } from './fonti.js?v=gt62';
 
 export const A0 = 60;   // primo tipo nuovo: stesso ordine di TIPI in tools/arredo.py
 const at = (g, x, y, z) => g.translate(x, y, z);
