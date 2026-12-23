@@ -477,6 +477,12 @@ function spicchi(p, hw, f) {
     u = [nx, nz];
   }
 }
+// due veicoli in sosta uno dentro l'altro, o a meno di 25 cm in fila: a e b [x, z, verso], A e B misure del catalogo (gt62)
+const sopra = (a, A, b, B) => {
+  const dx = b[0] - a[0], dz = b[1] - a[1]; if (dx * dx + dz * dz > 49) return false;
+  const s = Math.sin(a[2]), k = Math.cos(a[2]), S = Math.abs(Math.sin(b[2] - a[2])), K = Math.abs(Math.cos(b[2] - a[2]));
+  return Math.abs(dx * s + dz * k) < (A.L + B.L * K + B.W * S) / 2 + (A.two ? -0.1 : 0.25) && Math.abs(dx * k - dz * s) < (A.W + B.W * K + B.L * S) / 2 - 0.1;
+};
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
@@ -1289,6 +1295,7 @@ export class World {
       if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h);
       if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
+      if (ci >= ci0) for (let q = 0; q < ci; q++) { const o = d.cars[q]; if (o._v !== undefined && sopra(c, VEHICLES[v], o, VEHICLES[o._v])) return; }   // (gt62) dove il posto è già preso da una sosta di prima resta quella
       c._n = ci >= ci0;   // la sosta nuova sta sul terreno, anche sotto un viadotto
       c._v = v; c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
