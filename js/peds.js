@@ -821,7 +821,7 @@ export class Crowd {
   }
   // al riparo o senza più fiato: si torna a camminare, svelti e lontano da lì; qualcuno prima si volta a guardare
   calma(p) {
-    p.frena = 1; p.alt = 0; p.via = null; p.aT = 0; p.pref = p.a; p.solo = false; if (p.post) { p.mode = 'post'; return; }
+    p.giu = false; p.frena = 1; p.alt = 0; p.via = null; p.aT = 0; p.pref = p.a; p.solo = false; if (p.post) { p.mode = 'post'; return; }
     p.steerT = 0; if (p.gen === 0 && p.ansia > 0.5 && Math.random() < 0.3) { p.mode = 'watch'; p.poi = 'walk'; p.t = rr(1.5, 4); } else p.mode = 'walk';
   }
   // chi vede gente che scappa si allontana anche lui (due passaggi al massimo, sennò scappa tutta la città)
@@ -875,7 +875,7 @@ export class Crowd {
     if (!p.solo && !(p.burn > 0)) {
       const c = PS.fuga(p.fx, p.fz, this.now);
       if (c && c.ok) {
-        const o = PS.discesa(c, p.x, p.z, _d); if (o) { ta = Math.atan2(o.x - p.x, o.z - p.z); p.rip = 0; if (o.f > 60 && PS.valore(c, p.x, p.z) > 95 && Math.hypot(p.x - p.fx, p.z - p.fz) < 12 && Math.random() < 0.05) { p.mode = 'cower'; p.cower = true; p.t = rr(3, 6); return; } }   // l'unica uscita è dalla parte di chi spara: ci si butta giù
+        const o = PS.discesa(c, p.x, p.z, _d); if (o) { ta = Math.atan2(o.x - p.x, o.z - p.z); p.rip = 0; if (o.f > 60 && PS.valore(c, p.x, p.z) > 95 && Math.hypot(p.x - p.fx, p.z - p.fz) < 12 && !p.giu && Math.random() < 0.05) { p.giu = true; p.mode = 'cower'; p.cower = true; p.t = rr(3, 6); return; } }   // l'unica uscita è dalla parte di chi spara: ci si butta giù, una volta sola
         else if ((p.rip = (p.rip || 0) + 1) === 1) p.t = Math.min(p.t, rr(2.5, 5.5));   // al riparo: ancora qualche passo di corsa
       }
       if (p.corsa > 0.2 && p.corsa < 2.5 && Math.random() < 0.5) this.contagio(p);
