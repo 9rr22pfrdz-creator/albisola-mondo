@@ -44,5 +44,6 @@ if (shut.length) bad.push('officine senza portone: ' + shut.join('; '));
 if (conc.length) bad.push('concessionari senza porta: ' + conc.map(js).join('; '));
 const la = lost.filter((s) => AUTO.has(s.k)); if (la.length) bad.push('spariti: ' + la.map(js).join('; '));
 if (lost.length > was.length * 0.01) bad.push(`troppi negozi spariti: ${lost.length}`);
+try { execFileSync('python3', ['tools/lontano.py', '--prova'], { cwd: root }); } catch (e) { bad.push('mondo lontano di un\'altra generazione rispetto ai riquadri (gt60): python3 tools/lontano.py'); }
 for (const b of bad) console.log('ERRORE', b);
 if (!bad.length) console.log('tutto a posto'); process.exit(bad.length ? 1 : 0);
