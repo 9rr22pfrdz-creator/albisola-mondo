@@ -216,6 +216,7 @@ for w, (nds, tg) in WAYS.items():
             cover_ = max(_hs(ln_.interpolate(f_, normalized=True).coords[0]) for f_ in (0.3, 0.5, 0.7)) - max(_hs(c[0]), _hs(c[-1]))
             if ln_.length > 250 or r_ is None and ln_.length > 80 or r_ is not None and r_[2] == 'galleria' or ln_.length > 60 and cover_ > 8:
                 if not (ln_.length > 250 or r_ is None and ln_.length > 80 or r_ is not None and r_[2] == 'galleria'): COVER_T.append((tg.get('name', ''), round(ln_.length), round(cover_, 1)))
+                if tg.get('service') == 'parking_aisle': continue   # corsia di un parcheggio coperto, col soffitto basso: non è una galleria (a Celle ne usciva un tubo di cemento alto 5 m, lungo 250, in mezzo al parcheggio) (gt60)
                 wdt = DRIVE_W[hw]; ln_n = num(tg.get('lanes'))
                 if ln_n and ln_n >= 2: wdt = max(wdt, ln_n * 3.0)
                 TUNNELS.append(dict(id=w, line=ln_, w=wdt, name=tg.get('tunnel:name') or tg.get('name') or '', hw=hw, nodes=nds))

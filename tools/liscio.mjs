@@ -20,7 +20,7 @@ registerHooks({ resolve(s, c, n) { return s === 'three' ? { url: pathToFileURL(p
 const finto = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'length' ? 0 : k === Symbol.iterator ? [][Symbol.iterator] : finto(), apply: () => finto(), construct: () => finto(), set: () => true });
 for (const k of ['document', 'window', 'Image', 'localStorage', 'matchMedia', 'location']) if (!(k in globalThis)) globalThis[k] = finto();
 const imp = (f) => import(pathToFileURL(path.join(RAD, 'js', f)).href + '?v=' + (fs.readFileSync(path.join(RAD, 'js/world.js'), 'utf8').match(/const V = '(\w+)'/) || [])[1]);
-const { World } = await imp('world.js'), { Car } = await imp('car.js');
+const { World } = await imp('world.js'), { Car } = await imp('car.js'), { solai } = await imp('complesso.js').catch(() => ({}));   // solai: i piani dei complessi (una versione vecchia non li ha)
 const J2 = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), J = (f) => JSON.parse(fs.readFileSync(path.join(DATI, f), 'utf8'));
 
 // ---------- mondo: solo quello che serve a surfaceAt e agli urti con gallerie e ponti
@@ -36,7 +36,7 @@ const gruppo = { add() {} }, nTile = w.CPT + 1, t0 = Date.now(); let BR = [];
 for (const [i, j] of meta.tiles) {
   const f = path.join(DATI, 't', i + '_' + j + '.json'); if (!fs.existsSync(f)) continue; const d = JSON.parse(fs.readFileSync(f, 'utf8'));
   const h = new Float32Array(nTile * nTile); if (HG) for (let b = 0; b < nTile; b++) for (let a = 0; a < nTile; a++) h[b * nTile + a] = HG.h[Math.min(HG.nz - 1, j * w.CPT + b) * HG.nx + Math.min(HG.nx - 1, i * w.CPT + a)]; else for (let q = 0; q < h.length; q++) h[q] = d.h[q] / 20;
-  const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true, ho: d.ho ? new Set(d.ho) : null, gs: w.GS, cpt: w.CPT }; w.tiles.set(t.k, t);
+  const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true, ho: d.ho ? new Set(d.ho) : null, gs: w.GS, cpt: w.CPT }; if (d.cx && solai) t.piani = solai(t, d.cx); w.tiles.set(t.k, t);
   t.d = { sw: d.sw, tu: d.tu, br: d.br, rv: null, wa: [], pi: d.pi || [], vg: d.vg, ho: d.ho };
 }
 if (opt('vie')) {   // { tutte: true, vie: [...] }: al posto di quelli dei riquadri; [...]: in aggiunta
