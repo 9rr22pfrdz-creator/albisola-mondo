@@ -3163,6 +3163,7 @@ def add_wall(k_, ln_, src):
         elif gl > 0.35 or gr > 0.35: h_ = 1.3 + hr(key, 'wh') * 0.6       # giardino da un lato: muro di cinta
         else: h_ = 0.6 + hr(key, 'wh') * 0.5                               # pavimentato ai due lati: muretto basso
         WALLS.append((0, h_, list(q.coords), 0.3))
+_tl = [p.buffer(1.2) for p in TOLTE]; TOLTE_T = STRtree(_tl) if _tl else None; NTM = 0
 for nm_, kind_ in (('divisori', None), ('filari', 2)):
     for f_ in dbt_load(nm_):
         g_ = f_['geometry']
@@ -3172,7 +3173,11 @@ for nm_, kind_ in (('divisori', None), ('filari', 2)):
         k_ = kind_ if kind_ is not None else (0 if 'muro' in de else 1)
         for c_ in cs_:
             ln_ = LineString([geo.L(q[0], q[1]) for q in c_])
-            if ln_.length >= 1.5: add_wall(k_, ln_, 'dbt')
+            if TOLTE_T is not None:   # muri e recinzioni dell'edificio che non c'è più: se ne vanno con lui (gt60)
+                v_ = [TOLTE_T.geometries[k] for k in TOLTE_T.query(ln_)]
+                if v_: ln_ = ln_.difference(unary_union(v_)); NTM += ln_.is_empty
+            for q_ in getattr(ln_, 'geoms', [ln_]):
+                if q_.length >= 1.5: add_wall(k_, q_, 'dbt')
 # OSM barrier, se non già nel DBT
 wl_t = STRtree([LineString(w[2]).buffer(1.5) for w in WALLS]) if WALLS else None
 nosm = 0

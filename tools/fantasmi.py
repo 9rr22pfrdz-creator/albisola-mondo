@@ -153,9 +153,9 @@ def decidi(F, dati):
         if k in presi and m != 'resta' or m is None and F.ov[k] >= 0.5: continue
         P = b['P']; t = T.get(i); sm, asse = F.smentite(P)
         forti = {n: v for n, v in sm.items() if v >= (0.35 if n == 'strada' else 0.5)}
-        if asse >= 4.0 and P.area / asse < 25: forti['asse di una via'] = asse
+        if asse >= 4.0 and P.area / asse < 25 or asse > 40: forti['asse di una via'] = asse
         if m == 'resta': continue
-        if m == 'via': via[k] = ('guardato', t); continue
+        if m in ('via', 'fantasma'): via[k] = ('guardato', t); continue
         if 'cantiere nuovo' in forti: via[k] = ('OSM: cantiere aperto dopo l\'ortofoto', t); continue
         if t is not None and t >= (0.85 if forti and 'cantiere' not in forti else TETTO): continue
         if forti: via[k] = ('OSM: ' + ', '.join(sorted(forti)), t)
@@ -174,7 +174,7 @@ def applica(BLD, ways, relpoly, poly_of_way, roads, date, mondo, X=None, log=pri
     osm = {}; usati = set(); NUOVE = []
     for j, L in F.S.items():
         if j in nuove or j in agg: continue
-        if all(k in togli for k in L): continue   # il rilievo lì non resta: vale la pianta OSM intera
+        if all(k in togli for k in L) and not all(dati.get('mano', {}).get(BLD[k]['id']) == 'fantasma' for k in L): continue   # il rilievo lì non resta: vale la pianta OSM intera (se non è un fantasma anche quella)
         osm[F.O[j][0]] = None
     for j, L in nuove.items():
         i, tg, Q = F.O[j]; U = F.G[j]['U']; stesso = U.intersection(Q).area > 0.5 * Q.area and U.intersection(Q).area > 0.4 * U.area
@@ -211,6 +211,6 @@ def prepara(F, X, log=print):
     bassi = {b['id']: v for b, v in zip(F.C, S[n:]) if v is not None and v < 0.1 and b['id'] not in tet}
     json.dump(dict(nota=['Punteggio 0..1 «qui c\'è un tetto» letto dall\'ortofoto 2022 (tools/orto_tetti.py) per le piante su cui le fonti non vanno d\'accordo.',
         'Chiavi: id del rilievo; osm<via>; U+id le piante del rilievo messe insieme, + il pezzo che ha solo OSM, - il pezzo che ha solo il rilievo.',
-        'mano: eccezioni decise guardando i ritagli: resta | via per il rilievo, nuova | rilievo per una pianta OSM.'],
+        'mano: eccezioni decise guardando i ritagli: resta | via per una pianta del rilievo (fantasma: via anche quella di OSM), nuova | rilievo per una pianta OSM.'],
         mano=old.get('mano', {}), tetti=dict(sorted(tet.items())), bassi=dict(sorted(bassi.items()))), open(FILE, 'w'), ensure_ascii=False, indent=0)
     log('scritto', FILE, len(tet), 'piante lette,', len(bassi), 'senza tetto benché le fonti concordino')
