@@ -760,7 +760,7 @@ export class World {
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
-    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [] };
+    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [] };   // lc e props: js/passi.js (sabbia, fermate, panchine)
     this.tiles.set(k, t);
     this.clearWays(d);
     // terreno

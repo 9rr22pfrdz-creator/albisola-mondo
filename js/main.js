@@ -1905,7 +1905,7 @@ function navSet(x, z, n) {
 function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').classList.add('hide'); }
 // la rete stradale è arrivata (insieme al traffico): strade sulla mappa e navigatore
 function netReady() {
-  const j = traffic.raw; if (!j) return; traffic.raw = null; NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
+  const j = traffic.raw; if (!j) return; traffic.raw = null; crowd.passi.j = j; NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
   MAPV.setNet(j); NAV.router = new Router(j);
   if (G.nav && Array.isArray(G.nav)) navSet(G.nav[0], G.nav[1], G.nav[2]);
   if (MAP.open) mapDraw();
@@ -2982,11 +2982,12 @@ const CC = { cam: { x: 0, z: 0, dx: 0, dz: 1 }, car: { x: 0, z: 0, y: 0, yaw: 0,
 function updateCrowd(dt) {
   const v = VEHICLES[NOW.veh], fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), foot = ST.mode === 'foot';
   CC.x = foot ? hero.x : car.x; CC.z = foot ? hero.z : car.z; CC.y = foot ? hero.y : car.y; if (SVI.cam) { CC.x = SVI.cam.x; CC.z = SVI.cam.z; CC.y = SVI.cam.suolo; }
-  camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; CC.cam.x = camera.position.x; CC.cam.z = camera.position.z; CC.cam.dx = _tv.x / l; CC.cam.dz = _tv.z / l;
+  camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; CC.cam.x = camera.position.x; CC.cam.y = camera.position.y; CC.cam.z = camera.position.z; CC.cam.dx = _tv.x / l; CC.cam.dz = _tv.z / l;
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
   CC.driving = !foot; CC.hero = foot ? hero : null; CC.heroDown = foot && (hero.down > 0 || LIFE.dead); CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
   CC.hire = !foot && !v.two && !v.plane && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
+  CC.aim = foot && ARM.firearm() && ARM.aim > 0.7;   // arma spianata: chi la vede si spaventa (gt60)
   crowd.update(dt, CC);
   for (const e of crowd.events) {
     const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
