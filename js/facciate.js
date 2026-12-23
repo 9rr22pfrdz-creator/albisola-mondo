@@ -21,7 +21,7 @@ export const seme = (sd, nb, q) => (sd % 256) + 256 * Math.min(nb, 31) + 8192 * 
 export function balcone(u, pat, nb, bay) {
   const m = nb < 31 ? Math.min(bay, nb - 1 - bay) : bay;
   if (u === 3) {
-    if (nb < 2) return false; if (nb === 2) return pat % 2 === 0; if (nb === 3 && pat < 4) return m === 1;
+    if (nb < 2) return pat === 5; if (nb === 2) return pat % 2 === 0; if (nb === 3 && pat < 4) return m === 1;
     return pat === 0 ? m >= 1 : pat === 1 ? m % 3 >= 1 : pat === 2 ? (nb < 6 ? m % 3 >= 1 : m % 4 >= 2) : pat === 3 ? m % 2 === 0 : pat === 4 ? m % 3 < 2 : true;
   }
   if (u === 1) {
@@ -42,7 +42,7 @@ export const GLSL = `
         if (bay < 0.0 || (nb < 30.5 && bay > nb - 0.5)) return false;
         float m = nb < 30.5 ? min(bay, nb - 1.0 - bay) : bay;
         if (u > 2.5) {
-          if (nb < 1.5) return false; if (nb < 2.5) return mod(pat, 2.0) < 0.5; if (nb < 3.5 && pat < 3.5) return m > 0.5;
+          if (nb < 1.5) return pat > 4.5; if (nb < 2.5) return mod(pat, 2.0) < 0.5; if (nb < 3.5 && pat < 3.5) return m > 0.5;
           return pat < 0.5 ? m > 0.5 : pat < 1.5 ? mod(m, 3.0) > 0.5 : pat < 2.5 ? (nb < 5.5 ? mod(m, 3.0) > 0.5 : mod(m, 4.0) > 1.5) : pat < 3.5 ? mod(m, 2.0) < 0.5 : pat < 4.5 ? mod(m, 3.0) < 1.5 : true;
         }
         if (nb < 1.5) return pat > 2.5;
@@ -143,9 +143,17 @@ function materiale(msaa) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBalR;')
       .replace('#include <map_fragment>', `float bd = length(vViewPosition); { vec2 rp = floor(mod(gl_FragCoord.xy, 4.0)); if (bd > uBalR - 6.0 * fract((rp.x * 5.0 + rp.y * 7.0 + 0.5) / 16.0)) discard; }
       vec4 tb = texture2D(map, vMapUv); float lu = tb.r * tb.r; diffuseColor.a = tb.a;`)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(lu) * vec3(0.93, 1.0, 1.0), vColor.rgb * lu * 1.12, tb.g);');
+      .replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(lu) * vec3(0.93, 1.0, 1.0), vColor.rgb * lu * 1.12, tb.g);')
+      // lontano le bacchette sono più sottili di un pixel: invece di sparire (alphaTest) diventano una velatura
+      .replace('#include <alphatest_fragment>', `{ vec2 tx = fwidth(vMapUv) * vec2(256.0, 2048.0); float lod = smoothstep(1.2, 3.0, max(tx.x, tx.y)), al = mix(smoothstep(0.4, 0.4 + fwidth(tb.a) + 0.001, tb.a), min(1.0, tb.a * 1.5), lod);
+        #ifdef ALPHA_TO_COVERAGE
+        diffuseColor.a = al; if (al < 0.02) discard;
+        #else
+        vec2 rq = floor(mod(gl_FragCoord.xy, 4.0)); if (al < mix(0.5, fract((rq.x * 5.0 + rq.y * 7.0 + 0.5) / 16.0), lod)) discard; diffuseColor.a = 1.0;
+        #endif
+      }`);
   };
-  m.customProgramCacheKey = () => 'balconi1'; return m;
+  m.customProgramCacheKey = () => 'balconi2'; return m;
 }
 
 // ---------------------------------------------------------------- costruzione
@@ -240,8 +248,9 @@ function costruisci(w, R) {
 
 export class Facciate {
   constructor(world, q) {
-    this.w = world; this.R = { low: 45, mid: 80, high: 105 }[q] || 80; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.tilesV = ''; this.gen = 0;
+    this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.tilesV = ''; this.gen = 0;
   }
+  raggio() { return U.uBalR.value; }
   // chiamata da buildBuildings per ogni palazzo coi lati da rivestire
   registra(t, R) { if (!R.lati.length) return; (t.fac || (t.fac = [])).push(R); }
   dist(R, x, y, z) { const b = R.bb; return Math.hypot(Math.max(0, b[0] - x, x - b[2]), Math.max(0, z < b[1] ? b[1] - z : z - b[3]), Math.max(0, y - R.y1 - 1)); }

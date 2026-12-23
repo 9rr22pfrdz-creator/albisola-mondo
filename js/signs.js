@@ -51,7 +51,8 @@ const toInt = (c) => { const [r, g, b] = rgb(c); return (r << 16) | (g << 8) | b
 // pal: [fondo, scritta]; types: forme tipiche con peso; awn: quanto spesso c'è la tenda; cells: vetrine dell'atlante [riga, colonna]
 const WOODS = ['#6a4a32', '#2c4a3a', '#5e2328', '#22384e', '#3a2a20'];
 const FRAMES = ['#33373b', '#33373b', '#8d9296', '#8d9296', '#dedbd2', '#6a4a32', '#2c4a3a', '#1e1e1e', '#5e2328'];
-const AWNC = ['#2f6d4f', '#7a2430', '#1d3557', '#e6dcc0', '#c9962e', '#b5502f', '#6b6f73', '#b3332e', '#d9742c', '#3f7f78', '#8a5a2b', '#efe9dc'];
+const AWNC = ['#2f6d4f', '#7a2430', '#1d3557', '#e6dcc0', '#c9962e', '#b5502f', '#6b6f73', '#b3332e', '#d9742c', '#3f7f78', '#8a5a2b', '#efe9dc', '#d98a3c', '#e2b65a', '#2f62a0', '#cfbb94', '#8c2f3a', '#e6dcc4'];
+const SERR = ['#8f9396', '#8f9396', '#b9b4a6', '#3f6b4c', '#2f5a43', '#a8662f', '#c08a4a', '#46708f', '#7a3b34', '#d8cfb8'];   // (gt62) serrande verniciate
 const SHOPCELLS = [[9, 0], [9, 1], [9, 2], [9, 4], [9, 5]];
 const FAM = {
   bar: { fonts: ['Lobster', 'Pacifico', 'Playfair Display', 'Oswald', 'Abril Fatface', 'Bebas Neue', 'Fredoka'],
@@ -268,7 +269,7 @@ function freeUnit(un, C, items, setBay, e) {
   if (C.bw < 2.3) cells = [[15, 7], [9, 1], [9, 3]];
   if (what === 'chiuso') cells = bar ? [[12, 6]] : [[9, 3], [9, 3], [15, 3], [9, 7]];
   if (what === 'vecchia') cells = [[9, 3], [15, 6], [15, 3], [9, 7], [9, 0], [15, 0], [15, 6]];
-  const c0 = pk(cells, u('c'));
+  const c0 = pk(cells, u('c')); if ((c0[0] === 9 || c0[0] === 15) && c0[1] === 3 || c0[0] === 12 && c0[1] === 6) frame = pk(SERR, u('sr'));
   if (c0[0] === 15 && c0[1] === 0) frame = pk(WOODS, u('wd'));
   for (let k = un.k0; k <= un.k1; k++) setBay(k, k === un.k0 ? c0 : pk(cells, hs(key, k, 'c')), frame);
   const lab = what === 'mestiere' && st.type === 'tenda' || what === 'tenda' && bar && u('bt') < .3;   // tenda con la parola del mestiere
