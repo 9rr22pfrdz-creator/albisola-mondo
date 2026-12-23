@@ -2031,15 +2031,17 @@ for b in BLD:
     P = b['P']; st_ = []
     for k in _PFT.query(P, predicate='dwithin', distance=2.9):
         r = _PF[int(k)]
-        if r.get('tun') or r['line'].intersection(P).length >= 4.0: continue
+        if r.get('tun'): continue
+        s_ = r['line'].intersection(P)   # l'asse che entra di poco (piante sfasate di un metro o due) non è un passaggio sotto casa
+        if s_.length >= 4.0 and max(P.exterior.distance(Point(q_)) for g_ in _lines(s_) for q_ in g_.segmentize(0.5).coords) >= 1.6: continue
         t_ = r['tags']
         if t_.get('tunnel') == 'building_passage' or t_.get('covered') in ('yes', 'arcade') or r['id'] in ROAD_IN: continue
         st_.append(r['line'].buffer(min(float(r['w']) / 2 + 0.2, 2.9), cap_style='flat'))
     if not st_: continue
     q = P.difference(unary_union(st_))
-    if P.area - q.area < 0.3 or q.area < 0.75 * P.area: continue
+    if P.area - q.area < 0.3 or q.area < 0.6 * P.area: continue
     ps_ = _polys(q.buffer(-0.25, join_style='mitre').buffer(0.25, join_style='mitre').simplify(0.05))
-    if ps_ and max(p.area for p in ps_) > 0.7 * P.area: b['A0'] = P.area; b['P'] = max(ps_, key=lambda p: p.area); _nfc += 1   # A0: lo stile resta quello dell'impronta intera
+    if ps_ and max(p.area for p in ps_) > 0.55 * P.area: b['A0'] = P.area; b['P'] = max(ps_, key=lambda p: p.area); _nfc += 1   # A0: lo stile resta quello dell'impronta intera
 log('facciate arretrate dalla carreggiata', _nfc)
 _npass = _nlift = 0; _newb = []
 for b in BLD:
@@ -2052,7 +2054,8 @@ for b in BLD:
         if seg.is_empty or seg.length < (0.05 if tagged else 4.0): continue
         segs = _lines(seg)
         if r.get('tun'):   # il palazzo sta sopra il monte che copre la galleria: niente da aprire
-            segs = [g for g in segs if min(float(sample(H, *g.interpolate(f_, normalized=True).coords[0])[0]) - float(np.interp(r['line'].project(g.interpolate(f_, normalized=True)), *r['prof'])) for f_ in (0.0, 0.25, 0.5, 0.75, 1.0)) < 4.5]
+            pie_ = min(float(sample(H, *q_)[0]) for q_ in P.exterior.segmentize(2.5).coords)   # il palazzo sul pendio ha il piede a valle, anche sotto la volta
+            segs = [g for g in segs if pie_ - float(np.interp(r['line'].project(g.centroid), *r['prof'])) < livelli.VOLTA + 0.3 or min(float(sample(H, *g.interpolate(f_, normalized=True).coords[0])[0]) - float(np.interp(r['line'].project(g.interpolate(f_, normalized=True)), *r['prof'])) for f_ in (0.0, 0.25, 0.5, 0.75, 1.0)) < 4.5]
             if not segs: continue
             alt_ = livelli.VOLTA + 0.3
         # il corridoio segue solo il tratto che attraversa (più 3 m oltre ogni bocca), non tutta la via: prima la carreggiata
@@ -3134,14 +3137,17 @@ hard_road = unary_union([g.buffer(0.25) for g in ASPH + DIRT if g.is_valid and n
                         + [r['line'].buffer(max(1.5, float(np.median(r['hw2'])) + 0.2)) for r in roads if not r['bridge']])
 hr_t = STRtree(livelli.a_pezzi(hard_road))   # tutta la rete è un poligono solo: tagliare ogni muro con quello intero costava venti minuti (gt60)
 # impalcati, un pezzo per tratto con la sua quota: un muro che sta a filo del piano (testate, viadotti sul rilevato) lo attraverserebbe (gt60)
-_IMP = [(LineString([(q0_[0], q0_[2]), (q1_[0], q1_[2])]).buffer(br['w'] / 2 - 0.1, cap_style=2), (q0_[1] + q1_[1]) / 2) for br in BRIDGES if br['hw'] != 'rail'
+_IMP = [(LineString([(q0_[0], q0_[2]), (q1_[0], q1_[2])]).buffer(br['w'] / 2 - 0.1, cap_style=2), (q0_[1] + q1_[1]) / 2, br['id']) for br in BRIDGES if br['hw'] != 'rail'
         for q0_, q1_ in zip(br['pts'][:-1], br['pts'][1:]) if math.hypot(q1_[0] - q0_[0], q1_[2] - q0_[2]) > 0.05]
 _IMT = STRtree([q[0] for q in _IMP])
-def clip_wall(ln):
-    near_ = [hr_t.geometries[k] for k in hr_t.query(ln)]
+def _impalcati(ln, salvo=()):
+    out = []
     for k in _IMT.query(ln, predicate='intersects'):
-        g_, y_ = _IMP[int(k)]; m_ = ln.intersection(g_).centroid
-        if float(sample(H, m_.x, m_.y)[0]) > y_ - 1.6: near_.append(g_)
+        g_, y_, i_ = _IMP[int(k)]; m_ = ln.intersection(g_).centroid
+        if i_ not in salvo and float(sample(H, m_.x, m_.y)[0]) > y_ - 1.6: out.append(g_)
+    return out
+def clip_wall(ln):
+    near_ = [hr_t.geometries[k] for k in hr_t.query(ln)] + _impalcati(ln)
     g_ = ln.difference(unary_union(near_)) if near_ else ln
     parts = [g_] if g_.geom_type == 'LineString' else [q for q in getattr(g_, 'geoms', []) if q.geom_type == 'LineString']
     return [q for q in parts if q.length >= 1.0]
@@ -3262,7 +3268,7 @@ log('muri/recinzioni/siepi', len(WALLS), 'per tipo', collections.Counter(w[0] fo
 # Muri "bloccanti" (5° campo = 1): non si sfondano, come i palazzi. Tipo 6 = sbarra bianco-rossa abbassata.
 def free_parts(ln_, skip_ids=(), gap=0.3):
     """pezzi della linea fuori dalle carreggiate (tranne skip_ids) e dai palazzi"""
-    cut = [roads[k]['line'].buffer(roads[k]['w'] / 2 + gap) for k in road_tree.query(ln_.buffer(12)) if roads[k]['id'] not in skip_ids and not roads[k]['bridge']]
+    cut = [roads[k]['line'].buffer(roads[k]['w'] / 2 + gap) for k in road_tree.query(ln_.buffer(12)) if roads[k]['id'] not in skip_ids and not roads[k]['bridge']] + _impalcati(ln_, skip_ids)
     cut += [bld_tree.geometries[k] for k in bld_tree.query(ln_)]
     g_ = ln_.difference(unary_union(cut)) if cut else ln_
     return [q for q in ([g_] if g_.geom_type == 'LineString' else getattr(g_, 'geoms', [])) if q.geom_type == 'LineString' and q.length >= 0.8]
@@ -3865,6 +3871,8 @@ for r in roads:
 for br in BRIDGES:
     if br['hw'] == 'rail': continue
     ln = br['line']; DECKS.append((ln, br['w'] / 2 + 0.3, [ln.project(Point(x, z)) for x, _, z in br['pts']], [y for _, y, _ in br['pts']], br['id']))
+for tu in TUNNELS:   # (gt60) nemmeno dentro una galleria: la passerella della darsena chiudeva l'uscita della Galleria dell'Arsenale
+    ln = tu['line']; DECKS.append((ln, tu['w'] / 2, [ln.project(Point(x, z)) for x, _, z in tu['pts']], [y for _, y, _ in tu['pts']], tu['id']))
 DECK_T = STRtree([d_[0] for d_ in DECKS])
 def deck_block(x, z, y, own):
     for k in DECK_T.query(Point(x, z), predicate='dwithin', distance=12.0):
