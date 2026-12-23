@@ -82,7 +82,7 @@ M.guarda = (x, z, y, yaw) => { const c = g.camera; c.position.set(x - Math.sin(y
       const t = i * dt; passo(i, t); const cx = g_.position.x, cy = g_.position.y, cz = g_.position.z;
       if (Math.hypot(cx - bx, cz - bz) > 20) { B = palazzi(cx, cz, 130); bx = cx; bz = cz; }
       g.updateTraffic(dt); for (const p of C.peds) p._m = [p.mode, p.Z ? (p.Z.zeb ? 'strisce' : 'nudo') + p.Z.ph : '', +p.speed.toFixed(1), p.lead ? 'g' : '', p._m && p._m[0] === 'dodge' ? p._m[4] : p.mode, M.cls(p.x, p.z, p.y)]; const t0 = performance.now(); g.updateCrowd(dt); if (i > 90) O.ms.push(performance.now() - t0);
-      for (const e of C.events) if (e.t === 'hit') { const chi = C.peds.find((p) => Math.hypot(p.x - e.x, p.z - e.z) < 0.01); if (chi && t - (chi._inv ?? -99) < 20) continue; if (chi) chi._inv = t; if (e.player) O.invG++; else { O.inv++; if (DETT) O.es.push(['investito', Math.round(e.x), Math.round(e.z), +(e.v || e.dv || 0).toFixed(1), ...((chi && chi._m) || [])]); } }
+      for (const e of C.events) if (e.t === 'hit') { const chi = C.peds.find((p) => Math.hypot(p.x - e.x, p.z - e.z) < 1.2); if (chi && t - (chi._inv ?? -99) < 20) continue; if (chi) chi._inv = t; if (e.player) O.invG++; else { O.inv++; if (DETT) O.es.push(['investito', Math.round(e.x), Math.round(e.z), +(e.v || e.dv || 0).toFixed(1), ...((chi && chi._m) || [])]); } }
       // nati e spariti: in vista = dentro l'inquadratura, senza palazzi davanti, entro 80 m
       const now = new Map(); for (const p of C.peds) if (vero(p)) now.set(p, [p.x, p.y, p.z, p.dead]);
       if (t > 6) {
@@ -101,7 +101,7 @@ M.guarda = (x, z, y, yaw) => { const c = g.camera; c.position.set(x - Math.sin(y
           let s = mem.get(p); if (!s) mem.set(p, (s = { h: [], g0: -99, a0: -99, f0: -99, m0: 0, v: 0 })); const H = s.h; H.push([p.x, p.z, p.a, p.speed]); if (H.length > 151) H.shift(); const n = H.length;
           s.v += p.speed * 0.2;
           if (n > 5) {   // contro un muro: le gambe vanno e il corpo no
-            const o = H[n - 6]; let leg = 0; for (let e = n - 5; e < n; e++) leg += H[e][3] * 0.2; const mov = Math.hypot(p.x - o[0], p.z - o[1]); if (leg > 0.6 && mov < leg * 0.35) O.muro++;
+            const o = H[n - 6]; let leg = 0; for (let e = n - 5; e < n; e++) leg += H[e][3] * 0.2; const mov = Math.hypot(p.x - o[0], p.z - o[1]); if (leg > 0.6 && mov < leg * 0.35) { O.muro++; if (DETT && O.muro % 20 === 1) O.es.push(['muro', Math.round(p.x), Math.round(p.z), p.mode, p.lead ? 'g' : '', +p.speed.toFixed(1)]); }
             if (p.speed > 2.2) O.cor++;
           }
           if (n > 40 && t - s.g0 > 10) { let r = 0, l = 0; const o = H[n - 41]; for (let e = n - 40; e < n; e++) { r += ang(H[e][2] - H[e - 1][2]); l += Math.hypot(H[e][0] - H[e - 1][0], H[e][1] - H[e - 1][1]); } if (Math.abs(r) > 1.9 * pi && Math.hypot(p.x - o[0], p.z - o[1]) < 5) { O.giri++; s.g0 = t; if (O.es.length < 60) O.es.push(['giro', Math.round(p.x), Math.round(p.z), p.mode]); } }
