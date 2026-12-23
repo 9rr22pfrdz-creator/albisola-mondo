@@ -1509,7 +1509,7 @@ for rs_, _, _, g_ in _scav:
 log('testate: impalcati allungati finché il suolo regge la strada', _nal, 'pezzi nuovi', _npz, 'metri', round(_allm))
 # (6) asfalto liscio (gt60, tools/liscia.py): ultima mano alle quote sotto le ruote; chi sta sopra un'altra via e perde il suolo ha un impalcato
 import liscia
-ROADFLAT |= liscia.vertici(_RASO, H, X0, Z0, GS, log); _nps = _npz; _mps = 0.0
+ROADFLAT |= liscia.vertici(_RASO, H, X0, Z0, GS, log); _nps = _npz; _mps = 0.0; liscia.innesti(_RASO)
 for r in _RASO:
     if r['under'] or r['line'].length < 2: continue
     sv = np.linspace(0, r['line'].length, max(2, int(r['line'].length * 2) + 1))
@@ -3140,7 +3140,8 @@ log('acqua', len(WATER), 'moli', len(PIERS))
 WALLS = []   # (tipo 0 muro / 1 recinzione / 2 siepe / 3 muretto con ringhiera, altezza, [(x,z),...], spessore)
 hard_road = unary_union([g.buffer(0.25) for g in ASPH + DIRT if g.is_valid and not g.is_empty] + [rl['line'].buffer(2.2) for rl in rails]
                         + [r['line'].buffer(max(1.5, float(np.median(r['hw2'])) + 0.2)) for r in roads if not r['bridge']])
-hr_t = STRtree(list(hard_road.geoms) if hasattr(hard_road, 'geoms') else [hard_road])
+from pezzi import a_pezzi
+hr_t = STRtree(a_pezzi(hard_road))   # a pezzi: col poligono intero ogni muro costava 0,2 s e questa fase mezz'ora (gt60)
 def clip_wall(ln):
     near_ = [hr_t.geometries[k] for k in hr_t.query(ln)]
     g_ = ln.difference(unary_union(near_)) if near_ else ln

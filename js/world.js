@@ -394,9 +394,9 @@ function sullaVia(v, K, x, z) {
 // superficie nel punto fra gli impalcati della cella V e il suolo g: { y, tubo }. Più impalcati quasi alla stessa quota fanno
 // una media pesata dalla distanza dal bordo (rampe che si staccano, canne che si toccano): spostandosi non si salta mai
 const _sv = { y: 0, tubo: false };
-function suVia(V, x, z, y, g) {
+function suVia(V, x, z, y, g, su) {
   let top = -1e9, tb = 0, ty = 0;
-  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3; } else if (v.r.y >= y + 1.6) v.on = false; else if (v.r.y > top && v.r.y > g - 0.6) top = v.r.y; }
+  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3; } else if (v.r.y >= y + su) v.on = false; else if (v.r.y > top && v.r.y > g - 0.6) top = v.r.y; }
   if (top > -1e8) {
     let W = 0, S = 0, m = 0; for (const q of V) { const v = q.v; if (!v.on || v.tubo || v.r.y < top - 0.7) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 1.5) + 1e-6; W += w; S += w * v.r.y; if (v.r.w > m) m = v.r.w; }
     const d = S / W - g; if (d > 0) g += d * (m + (1 - m) * Math.min(1, Math.max(0, (d - 0.15) / 0.3)));   // dove il suolo cade via l'impalcato regge da solo
@@ -523,7 +523,7 @@ export class World {
     return d + (c - d) * (1 - fi) + (b - d) * (1 - fj);
   }
   // superficie guidabile: terreno o impalcato di un ponte (il più alto sotto y+tolleranza)
-  surfaceAt(x, z, y = 1e9) {
+  surfaceAt(x, z, y = 1e9, su = 1.6) {   // su: di quanto si sale su un impalcato (l'auto poco: il ciglio della via di sopra non la solleva, gt60)
     let g = this.groundAt(x, z);
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
     const k = ti + '_' + tj, t = this.tiles.get(k);
@@ -534,7 +534,7 @@ export class World {
     if (t && t.swGrid) g += this.sidewalkLift(t, x, z);
     const V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC));
     if (V) {
-      const s = suVia(V, x, z, y, g); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
+      const s = suVia(V, x, z, y, g, su); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
       g = s.y;
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato

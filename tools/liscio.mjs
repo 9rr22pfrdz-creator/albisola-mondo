@@ -8,6 +8,7 @@
 // Uso: node tools/liscio.mjs [--radice DIR] [--dati DIR] [--H prefisso_H.npy] [--vel 1.0] [--solo galleria] [--top 25] [--json f] [--guida] [--passo x,z,raggio]
 //   --radice  cartella con js/ e vendor/ da provare (per il confronto con una versione vecchia); --dati  cartella con net.json, meta.json e t/
 //   --H       griglia delle quote di GT_DUMP al posto di quelle dei riquadri (prima di rigenerare il mondo)
+//   --vie     altri impalcati (json: [{ id, w, p: [x, y, z...] }]) in aggiunta a quelli dei riquadri
 //   --guida   in galleria, invece che sui binari, guida davvero (sterzo che insegue la corsia) a 130, 160 e 200 km/h, con gli urti
 import { registerHooks } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ const finto = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPr
 for (const k of ['document', 'window', 'Image', 'localStorage', 'matchMedia', 'location']) if (!(k in globalThis)) globalThis[k] = finto();
 const imp = (f) => import(pathToFileURL(path.join(RAD, 'js', f)).href + '?v=' + (fs.readFileSync(path.join(RAD, 'js/world.js'), 'utf8').match(/const V = '(\w+)'/) || [])[1]);
 const { World } = await imp('world.js'), { Car } = await imp('car.js');
-const J = (f) => JSON.parse(fs.readFileSync(path.join(DATI, f), 'utf8'));
+const J2 = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), J = (f) => JSON.parse(fs.readFileSync(path.join(DATI, f), 'utf8'));
 
 // ---------- mondo: solo quello che serve a surfaceAt e agli urti con gallerie e ponti
 const meta = J('meta.json'), net = J('net.json'), w = Object.create(World.prototype);
@@ -37,6 +38,7 @@ for (const [i, j] of meta.tiles) {
   const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true }; w.tiles.set(t.k, t);
   t.d = { sw: d.sw, tu: d.tu, br: d.br, rv: null, wa: [], pi: d.pi || [], vg: d.vg, ho: d.ho };
 }
+if (opt('vie')) for (const v of J2(opt('vie'))) for (const t of w.tiles.values()) if (v.p.some((q, k) => k % 3 === 0 && q >= t.ox && q < t.ox + w.TILE && v.p[k + 2] >= t.oz && v.p[k + 2] < t.oz + w.TILE)) { const L = v.tu ? t.tunnels : t.bridges; if (!L.some((o) => o.id === v.id)) L.push({ pl: [], pa: [], ...v }); }
 for (const t of w.tiles.values()) { w.M = new Proxy({}, { get: () => undefined, set: () => true }); if (w.impalca) w.impalca(t); w.buildSidewalks(t, t.d, gruppo); w.buildWater(t, t.d, gruppo); w.buildBridges(t, t.d, gruppo); if (t.d.tu) w.buildTunnels(t, t.d, gruppo); for (const b of t.bridges) BR.push(b); delete t.d; }
 console.log('riquadri', w.tiles.size, 'in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 
@@ -64,7 +66,7 @@ function corsia(F, verso) {
   const giro = (r) => { const x = Float64Array.from(X), z = Float64Array.from(Z); for (let k = 0; k < n; k++) { const m = Math.min(r, k, n - 1 - k); let sx = 0, sz = 0; for (let q = -m; q <= m; q++) { sx += x[k + q]; sz += z[k + q]; } X[k] = sx / (2 * m + 1); Z[k] = sz / (2 * m + 1); } };
   for (let k = 0; k < n; k++) { X[k] = O[k][0]; Z[k] = O[k][1]; } giro(3); giro(3);
   const x = Float64Array.from(X), z = Float64Array.from(Z); let off = null;
-  for (let k = 0; k < n; k++) { const e = O[k][3], a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1), tx = x[b] - x[a], tz = z[b] - z[a], L = Math.hypot(tx, tz) || 1, want = e.one || e.fl & 1 ? 0 : Math.min(e.hw * 0.5, 1.7); off = off === null ? want : off + Math.max(-0.06, Math.min(0.06, want - off)); X[k] -= tz / L * off; Z[k] += tx / L * off; }
+  for (let k = 0; k < n; k++) { const e = O[k][3], a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1), tx = x[b] - x[a], tz = z[b] - z[a], L = Math.hypot(tx, tz) || 1, want = e.one || e.fl & 1 ? 0 : Math.min(e.hw * 0.5, 1.7, Math.max(0, e.hw - 1)); off = off === null ? want : off + Math.max(-0.06, Math.min(0.06, want - off)); X[k] -= tz / L * off; Z[k] += tx / L * off; }
   giro(4); giro(4); return { X, Z, O, n };
 }
 // ---------- classi
@@ -102,7 +104,7 @@ function percorri(c) {
     const rx = -Math.cos(yaw), rz = Math.sin(yaw), tt = 0.75; let lift = 0;
     const nome = O[Math.min(n - 1, k)][3].name;
     for (let q = 0; q < 3; q++) {
-      const o = (q - 1) * tt, sx = x + rx * o, sz = z + rz * o; const T = tr[q], h = w.surfaceAt(sx, sz, car.y); const tl = w.tiles.get(Math.floor((sx - w.x0) / w.TILE) + '_' + Math.floor((sz - w.z0) / w.TILE)); if (tl && w.sidewalkLift(tl, sx, sz)) lift = 1;
+      const o = (q - 1) * tt, sx = x + rx * o, sz = z + rz * o; const T = tr[q], h = w.surfaceAt(sx, sz, car.y, 0.7); const tl = w.tiles.get(Math.floor((sx - w.x0) / w.TILE) + '_' + Math.floor((sz - w.z0) / w.TILE)); if (tl && w.sidewalkLift(tl, sx, sz)) lift = 1;
       if (T) { T.s += v2 * DT; T.b.push([T.s, h]); while (T.b.length > 2 && T.s - T.b[0][0] > 2) T.b.shift(); const B = T.b, a = B[0], z1 = B[B.length - 1]; let i = B.length - 2; while (i > 0 && z1[0] - B[i][0] < 0.1) i--; const ds = z1[0] - B[i][0], sl = i > 2 ? (B[i][1] - a[1]) / Math.max(0.3, B[i][0] - a[0]) : 0, e = z1[1] - B[i][1] - sl * ds; if (i > 2 && Math.abs(e) - 0.12 * Math.max(0, ds - 0.1) > 0.03 && z1[0] > T.no) { T.no = z1[0] + 0.6; const c = classe(x, z, car.y, lift); st[c].grad++; peggio(x, z, Math.abs(e) * 20, KL[c], nome, 'gradino'); if (PASSO && Math.hypot(x - PASSO[0], z - PASSO[1]) < PASSO[2]) console.log('  gradino', e.toFixed(3), 'traccia', q - 1, 'a', x.toFixed(1), z.toFixed(1), KL[c], nome); } } else tr[q] = { s: 0, b: [[0, h]], no: 3 };
     }
     if (car.air && !was) { const c = classe(x, z, car.y, lift); st[c].air++; peggio(x, z, 10, KL[c], nome, 'stacco'); } was = car.air;

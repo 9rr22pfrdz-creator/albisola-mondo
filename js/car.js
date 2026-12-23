@@ -1,7 +1,7 @@
 import { stepVolo, placeVolo } from './volo.js?v=gt59';   // velivoli (gt59)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
-const G = 9.81;
+const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
 export const CAR_SPEC = {
   m: 1280, Iz: 1750, a: 1.25, b: 1.35, h: 0.5, r: 0.33,
   idle: 900, redline: 7200, limiter: 7400,
@@ -245,8 +245,8 @@ export class Car {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;   // avanti, destra
     const yRef = this.y;
     const pw = this.pw, ps = this.ps;
-    const hF = w.surfaceAt(this.x + fx * pw, this.z + fz * pw, yRef), hB = w.surfaceAt(this.x - fx * pw, this.z - fz * pw, yRef);
-    const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef);
+    const hF = w.surfaceAt(this.x + fx * pw, this.z + fz * pw, yRef, SU), hB = w.surfaceAt(this.x - fx * pw, this.z - fz * pw, yRef, SU);
+    const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef, SU), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef, SU);
     const ground = (hF + hB + hR + hL) / 4;
     const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
     // --- carichi e forze pneumatici
@@ -340,7 +340,7 @@ export class Car {
     const px0 = this.x, pz0 = this.z;
     this.x += vx * dt; this.z += vz * dt; this.yaw += this.r * dt;
     // verticale: segue il terreno, può staccarsi sui dossi
-    const gnew = w.surfaceAt(this.x, this.z, this.y);
+    const gnew = w.surfaceAt(this.x, this.z, this.y, SU);
     if (this.air) {
       this.vy -= G * dt; this.y += this.vy * dt;
       if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy * (S.landK || 1) }); } this.y = gnew; this.vy = 0; this.air = false; }
