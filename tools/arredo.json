@@ -34,6 +34,22 @@
    [
     29
    ]
+  ],
+  [
+   -61.4,
+   807.94,
+   0.3,
+   [
+    2
+   ]
+  ],
+  [
+   -61.56,
+   807.37,
+   0.2,
+   [
+    5
+   ]
   ]
  ],
  "oggetti": [
@@ -78,7 +94,7 @@
   ["cassonetti", -229.1, 164.3, {"bordo": 1.2}],
   ["appeso", -136.1, 409.2, {"bordo": 0.4}],
   "corso Ferrari, rotonda e supermercato",
-  ["cestone", -35.1, 785.5],
+  ["cestone", -31.4, 786.5],
   ["cilindro", -20.6, 784.6, {"bordo": 0.7}],
   ["cilindro", -14.3, 771.5, {"bordo": 0.7}],
   ["basso", -47.8, 771.7],
@@ -96,7 +112,7 @@
   ["panchina", -28.2, 777.4, {"a": 23}],
   ["cilindro", -5.5, 797.9, {"bordo": 0.6}],
   ["cilindro", 14.4, 789.3, {"bordo": 0.6}],
-  ["precedenza", -5.3, 797.0, {"bordo": 0.5}],
+  ["precedenza", -5.3, 797.0, {"bordo": 0.5, "a": -50}],
   ["cilindro", -24.6, 805, {"bordo": 0.6}],
   ["cilindro", -54.5, 817.1, {"bordo": 0.6}],
   ["cilindro2", -59.4, 809.1, {"bordo": 0.7}],
