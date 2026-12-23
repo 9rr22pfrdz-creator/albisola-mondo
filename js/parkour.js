@@ -169,7 +169,8 @@ export class Parkour {
   }
   // legge l'ostacolo davanti: dir (dx, dz) unitaria, fino a D metri dal centro del corpo, coi piedi alla quota y. Torna null o la scheda M
   sonda(dx, dz, D, y = this.h.y) {
-    const h = this.h, X = h.x, Z = h.z; this.hint = y + 1.2; this.raccogli(X + dx * 1.6, Z + dz * 1.6, 2.6); const st = 0.07;
+    const h = this.h, st = 0.07; let X = h.x, Z = h.z; this.hint = y + 1.2; this.raccogli(X + dx * 1.6, Z + dz * 1.6, 2.6);
+    if (this.colonna(X, Z, y) > y + 0.45) { X -= dx * 0.45; Z -= dz * 0.45; D += 0.45; }   // già sotto la gronda o a filo di una scarpata: il bordo è appena dietro, si guarda da un passo prima
     let s = this.fronte(X, Z, dx, dz, D, y); if (s < 0) { for (const l of [0.17, -0.17]) { s = this.fronte(X + dz * l, Z - dx * l, dx, dz, D, y); if (s >= 0) { X_ = X + dz * l; Z_ = Z - dx * l; break; } } if (s < 0) return null; } else { X_ = X; Z_ = Z; }
     let px = X_ + dx * (s + 0.01), pz = Z_ + dz * (s + 0.01); this.colonna(px, pz, y); let q = this.q; const [nx, nz] = this.normale(q, px, pz, dx, dz, s, y);
     // si guarda di nuovo, dritto: dal corpo se il bordo c'è anche lì, se no dal punto colpito
@@ -284,7 +285,7 @@ export class Parkour {
   volteggio(M, v, aria) {
     const e = M.e, d0 = Math.max(0.2, M.s0), corsa = clamp((v - 1.5) / 4, 0, 1); let fL = M.fL; const lungo = M.T + lerp(0.44, 0.44 + v * 0.09, corsa);   // di corsa si atterra più in là, se c'è posto alla stessa quota
     for (let f = lungo; f > M.fL + 0.1; f -= 0.15) { const x = M.px + M.nx * f, z = M.pz + M.nz * f, t = this.colonna(x, z, M.y); if (t < M.top + 0.1 && Math.abs(t - M.yL) < 0.35 && (!this.q || this.stabile(this.q)) && this.posto(x, z, t, 0.03)) { fL = f; M.yL = t; break; } }
-    const vv = Math.max(v * 0.93, 2.3), D = clamp((d0 + fL) / vv, 0.34, 0.74); this.inizia('volteggio', M, D);
+    const vv = Math.max(v * 0.93, 2.3), D = clamp((d0 + fL) / vv, 0.34 + Math.max(0, M.T - 0.4) * 0.14, 0.74); this.inizia('volteggio', M, D);
     const m = this.lato = this.sl > 0.12 ? 1 : this.sl < -0.12 ? -1 : -this.lato, g = this.r0, T = M.T, giu = M.yL - M.top, cade = giu < -1.45 - (aria ? 0 : 0.1), gL = cade ? -1.25 : giu, apx = Math.max(0.3, g + 1.0), y0 = g + 0.95; this.cade = cade; this.vf = Math.max(2.2, Math.min(v, (d0 + fL) / this.D)); this.fL = fL; this.yF = M.yL; const c = Math.min(T / 2, 0.16);
     const F = (u) => lerp(-d0, fL, u);
     this.P = [[0, -d0, y0 - 0.03, 0], [0.16, Math.min(F(0.16), Math.max(-d0, -0.42)), y0 - 0.02, 0], [0.44, F(0.46), apx, -m * 0.05], [0.62, F(0.63), apx - 0.04, -m * 0.08], [0.86, F(0.87), Math.max(gL + 0.86, Math.min(apx - 0.12, gL + 1.2)), -m * 0.05], [1, fL, gL + (cade ? 0.95 : 0.87), 0]];
