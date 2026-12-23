@@ -1513,7 +1513,7 @@ ROADFLAT |= liscia.vertici(_RASO, H, X0, Z0, GS, log); _nps = _npz; _mps = 0.0; 
 for r in _RASO:
     if r['under'] or r['line'].length < 2: continue
     sv = np.linspace(0, r['line'].length, max(2, int(r['line'].length * 2) + 1))
-    for a, b in liscia.persi(r, sv, -_scarto(r, sv).min(axis=0), .5): _pezzo(r, a, b, 2 * float(np.interp(np.linspace(a, b, 9), r['st'], r['hw2']).min())); _mps += b - a
+    for a, b in liscia.persi(r, sv, -_scarto(r, sv).min(axis=0), .5): _pezzo(r, a, b, 0.6 + 2 * float(np.interp(np.linspace(a, b, 9), r['st'], r['hw2']).min())); _mps += b - a
 log('vie sopra un\'altra via rimaste senza suolo: impalcati', _npz - _nps, 'metri', round(_mps))
 def controllo_strade(soglia=1.0):
     """scarti oltre la soglia tra il piano su cui si guida (terreno, o impalcato alla stessa quota) e il profilo, sull'asse e ai due
