@@ -71,7 +71,7 @@ function strati(S, sett) {
     tela(14, (g, r) => { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); crepa(g, r, 5, 44, 1.1, 'rgba(255,255,255,.85)'); crepa(g, r, 12, 15, 0.8, 'rgba(255,255,255,.6)'); });
     for (let q = 0; q < S * S; q++) { const o = pz + q * 4, a = out[o]; out[o] = R[q]; out[o + 1] = V[q]; out[o + 2] = 188; out[o + 3] = a; } }
   tela(15, (g, r) => { g.fillStyle = '#a19f98'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.12); velo(g, r, 10, 0.08, '255,255,255'); grana(g, r, 9000, 0.2); });
-  tela(17, (g, r) => { g.fillStyle = '#765c55'; g.fillRect(0, 0, 512, 512); velo(g, r, 22, 0.12); velo(g, r, 12, 0.08, '255,240,230'); grana(g, r, 13000, 0.2); crepa(g, r, 3, 24, 1.2, 'rgba(40,30,28,.45)'); });
+  tela(17, (g, r) => { g.fillStyle = '#705d57'; g.fillRect(0, 0, 512, 512); velo(g, r, 22, 0.12); velo(g, r, 12, 0.08, '255,240,230'); grana(g, r, 13000, 0.2); crepa(g, r, 3, 24, 1.2, 'rgba(40,30,28,.45)'); });
   ciottoli(18, 74, (x, y, t, c) => { const v = 118 + t * 56; c[0] = v; c[1] = v * 0.96; c[2] = v * 0.88; });
   lastre(19, 85.334, 85.334, 0, 1.5, (t, b, x, y, c) => { const v = 126 + t * 20 + 4 * Math.sin(x * 0.0491 + b * 6) * Math.sin(y * 0.0368 + 1); c[0] = v; c[1] = v * 0.985; c[2] = v * 0.94; }, 0.66);
   return out;
