@@ -185,27 +185,33 @@ export function prepara(pg) {
       for (let i = 0; i < p.length; i++) { P.push(p[i]); M.push(m[i]); }
       for (let i = 0; i < p.length / 3; i++) { h = Math.max(h, p[i * 3 + 1]); if (mat === 'arredo') U.push(u.getX(i), u.getY(i)); else if (mat && mat.map) U.push(u.getX(i) / 2, 0.5 + u.getY(i) / 2); else if (c) U.push(...uvCol(colore(c.getX(i), c.getY(i), c.getZ(i)))); else U.push(...uvCol(colore(1, 1, 1))); }
     }
-    TIPI[k] = { p: new Float32Array(P), n: new Float32Array(M), u: new Float32Array(U), lv: h > 2.75 ? 0 : h > 1.25 ? 1 : 2 };   // livello: 0 si vede sempre, 1 fino a 260 m, 2 fino a 140 m
+    TIPI[k] = { ...unici(P, M, U), lv: h > 2.75 ? 0 : h > 1.25 ? 1 : 2 };   // livello: 0 si vede sempre, 1 fino a 260 m, 2 fino a 140 m
   }
   colore(...CAVO); colore(...PLAF); _at = atlante(vecchi);
+}
+// i vertici uguali una volta sola, coi triangoli in un indice: meno di metà della memoria e dei conti
+function unici(P, M, U) {
+  const V = new Map(), p = [], n = [], u = [], I = new Uint16Array(P.length / 3);
+  for (let i = 0; i < I.length; i++) { const a = P.slice(i * 3, i * 3 + 3), b = M.slice(i * 3, i * 3 + 3), c = U.slice(i * 2, i * 2 + 2), k = a.map((q) => Math.round(q * 1e4)) + '|' + b.map((q) => Math.round(q * 100)) + '|' + c; let w = V.get(k); if (w === undefined) { V.set(k, w = p.length / 3); p.push(...a); n.push(...b); u.push(...c); } I[i] = w; }
+  return { p: new Float32Array(p), n: new Float32Array(n), u: new Float32Array(u), i: I };
 }
 const CAVO = [0.018, 0.02, 0.022], PLAF = [0.045, 0.05, 0.055], M3 = new THREE.Matrix3(), VUOTO = { needsUpdate: false };
 
 // oggetti: [x, z, angolo, tipo, ..., _y quota, _b abbattibile]; cavi: tratti già nel mondo { p, n, u }
 export class Fuso {
   constructor(list, extra, box) {
-    const L = list.filter((o) => TIPI[o[3]] && TIPI[o[3]].p.length).sort((a, b) => TIPI[a[3]].lv - TIPI[b[3]].lv); let nv = extra ? extra.p.length / 3 : 0; for (const o of L) nv += TIPI[o[3]].p.length / 3;
-    const P = this.P = new Float32Array(nv * 3), Q = this.Q = new Int8Array(nv * 4), U = new Uint16Array(nv * 2); this.lv = [0, 0, 0]; this.it = [];
-    let v = 0; const uv = (S) => { for (let i = 0; i < S.length; i++) U[v * 2 + i] = Math.round(Math.min(1, Math.max(0, S[i])) * 65535); };
-    if (extra) { P.set(extra.p); for (let i = 0; i < extra.n.length / 3; i++) for (let e = 0; e < 3; e++) Q[i * 4 + e] = Math.round(extra.n[i * 3 + e] * 127); uv(extra.u); v = extra.p.length / 3; this.lv.fill(v); }
+    const L = list.filter((o) => TIPI[o[3]] && TIPI[o[3]].p.length).sort((a, b) => TIPI[a[3]].lv - TIPI[b[3]].lv); let nv = extra ? extra.p.length / 3 : 0, ni = nv; for (const o of L) { nv += TIPI[o[3]].p.length / 3; ni += TIPI[o[3]].i.length; }
+    const P = this.P = new Float32Array(nv * 3), Q = this.Q = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), I = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni); this.lv = [0, 0, 0]; this.it = [];
+    let v = 0, w0 = 0; const uv = (S) => { for (let i = 0; i < S.length; i++) U[v * 2 + i] = Math.round(Math.min(1, Math.max(0, S[i])) * 65535); };
+    if (extra) { P.set(extra.p); for (let i = 0; i < extra.n.length / 3; i++) for (let e = 0; e < 3; e++) Q[i * 4 + e] = Math.round(extra.n[i * 3 + e] * 127); uv(extra.u); v = w0 = extra.p.length / 3; for (let i = 0; i < v; i++) I[i] = i; this.lv.fill(w0); }
     for (const o of L) {
       const T = TIPI[o[3]], s = Math.sin(o[2]), c = Math.cos(o[2]), n = T.p.length / 3; uv(T.u);
       for (let i = 0; i < n; i++) { const x = T.p[i * 3], z = T.p[i * 3 + 2], w = v + i; P[w * 3] = o[0] + x * c + z * s; P[w * 3 + 1] = o._y + T.p[i * 3 + 1]; P[w * 3 + 2] = o[1] - x * s + z * c;
         const a = T.n[i * 3], b = T.n[i * 3 + 2]; Q[w * 4] = Math.round((a * c + b * s) * 127); Q[w * 4 + 1] = Math.round(T.n[i * 3 + 1] * 127); Q[w * 4 + 2] = Math.round((-a * s + b * c) * 127); }
-      const k = this.it.push([T, v]) - 1; v += n; for (let q = T.lv; q < 3; q++) this.lv[q] = v;
+      const k = this.it.push([T, v]) - 1; for (let i = 0; i < T.i.length; i++) I[w0 + i] = v + T.i[i]; v += n; w0 += T.i.length; for (let q = T.lv; q < 3; q++) this.lv[q] = w0;
       const b = o._b; if (b) { b.parts.push([this, k]); b.p0 = new THREE.Vector3(o[0], o._y, o[1]); b.q0 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o[2]); b.s0 = new THREE.Vector3(1, 1, 1); }
     }
-    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.computeBoundingSphere(); g.boundingSphere.radius += 15;
+    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.boundingSphere.radius += 15;
     const m = this.mesh = new THREE.Mesh(g, materiale()), lv = this.lv, D = { p: new THREE.Vector3() }; m.name = 'arredo'; m.castShadow = lv[0] > 0; m.receiveShadow = true; this.instanceMatrix = VUOTO;
     m.onBeforeShadow = () => g.setDrawRange(0, lv[0]);   // l'ombra la fanno solo pali, pensiline e lampade
     m.onBeforeRender = (r, s, cam) => { D.p.setFromMatrixPosition(cam.matrixWorld); const dx = Math.max(box[0] - D.p.x, 0, D.p.x - box[2]), dz = Math.max(box[1] - D.p.z, 0, D.p.z - box[3]), d = Math.hypot(dx, dz, Math.max(0, D.p.y - g.boundingSphere.center.y - 60)); g.setDrawRange(0, lv[d < 140 ? 2 : d < 260 ? 1 : 0]); };

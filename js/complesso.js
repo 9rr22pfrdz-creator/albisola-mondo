@@ -2,6 +2,7 @@
 // I pezzi arrivano già tagliati sul riquadro (chiave cx, tools/complessi.py da tools/complessi.json): qui diventano poche mesh
 // unite, superfici su cui si sta (World.surfaceAt), soffitti e muri per urti e camera, plafoniere, stalli.
 import * as THREE from 'three';
+import { solida } from './solida.js?v=gt61';
 
 const lin = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => Math.pow(x / 255, 2.2));
 const COL = { cemento: lin(0xc2beb4), pietra: lin(0xa69c8a), parapetto: lin(0xbdb9ae), scala: lin(0xb5b0a5), erba: lin(0x6f8a45), tetto: lin(0xb0aca2), sotto: lin(0xb4b1a8), pila: lin(0xc9c5ba), zoccolo: lin(0xd9a53a), ped: lin(0xbab5aa), alz: lin(0x8d887e), palo: lin(0x5d646a), fascia: lin(0xcac5b9), terra: lin(0x7c7a55) };
@@ -92,8 +93,6 @@ export function buildComplesso(W, t, cx, group) {
   M.deckChiaro = M.deckChiaro || new THREE.MeshLambertMaterial({ map: M.deckAsph.map, color: new THREE.Color(2.1, 2.02, 1.86) });
   const tunnel = W.matTunnel(), lampada = W.matLampada();
   for (const [B, m, k] of [[OUT, M.shopSolid, 1], [INT, tunnel, 1], [ASF, M.deckAsph, 1], [CEM, M.deckChiaro, 1], [PAV, M.swGrey, 1], [LUC, lampada, 0], [RIG, M.decal, 0]]) {
-    if (!B.P.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.P, 3));
-    if (B.C) g.setAttribute('color', new THREE.Float32BufferAttribute(B.C, 3)); if (B.U) g.setAttribute('uv', new THREE.Float32BufferAttribute(B.U, 2));
-    g.computeVertexNormals(); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.castShadow = !!k; o.receiveShadow = true; o.name = 'complesso'; group.add(o);
+    if (!B.P.length) continue; const V = { position: [B.P, 3] }; if (B.C) V.color = [B.C, 3]; if (B.U) V.uv = [B.U, 2]; const g = solida(V); const o = new THREE.Mesh(g, m); o.castShadow = !!k; o.receiveShadow = true; o.name = 'complesso'; group.add(o);
   }
 }

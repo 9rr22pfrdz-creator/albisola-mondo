@@ -58,7 +58,7 @@ export function lontani(L) {
   return out;
 }
 
-export function buildLuoghi(t, d, S) {
+export function* buildLuoghi(t, d, S) {   // un luogo per tappa (gt62)
   let qui = null; for (const b of d.b) { const l = TUTTI[b.id]; if (l && l.fai) (qui || (qui = [])).push([l, b]); }
   const ogg = PUNTI.filter((o) => o.x >= d.ox && o.x < d.ox + 200 && o.z >= d.oz && o.z < d.oz + 200);   // oggetti senza palazzo
   if (!qui && !ogg.length) return;
@@ -77,6 +77,6 @@ export function buildLuoghi(t, d, S) {
     quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), k(.95)); quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), k(.95));
     quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), col); quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), k(.7));
   };
-  for (const o of ogg) try { S.trama(0); o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); }
-  for (const [l, b] of qui || []) try { S.trama(0); l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
+  for (const o of ogg) { yield; try { S.trama(0); o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); } }
+  for (const [l, b] of qui || []) { yield; try { S.trama(0); l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); } }
 }
