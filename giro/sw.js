@@ -1,5 +1,5 @@
 // giro/ senza rete (gt62): prima la rete, così un aggiornamento si vede subito; se manca o tarda, la copia sul telefono. Vale solo per questa cartella: il gioco non passa di qui
-const CASSA = 'giro-1', COSE = ['./', 'mappa.json', 'chiara.webp', 'scura.webp'], qui = new URL('./', self.location).href;
+const CASSA = 'giro-1', COSE = ['./', 'mappa.json', 'chiara.webp', 'scura.webp', 'auto.html', 'rilievo.js', 'strade.json'], qui = new URL('./', self.location).href;
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CASSA).then((c) => c.addAll(COSE.map((u) => new Request(u, { cache: 'no-cache' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((K) => Promise.all(K.filter((k) => k.startsWith('giro-') && k !== CASSA).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
