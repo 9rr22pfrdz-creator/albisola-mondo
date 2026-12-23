@@ -186,7 +186,7 @@ KERN = {k: [(kern(r), f, y, s) for r, f, y, s in v] for k, v in {0: [(11, 0.8, 6
         63: [(7.5, 0.65, 3.7, 0)], 64: [(9, 0.75, 3.6, 0)], 65: [(7, 0.6, 3.65, 0.62)], 89: [(7, 0.65, 3.95, 0.32)], 'ca': [(12, 0.85, 0, 0)]}.items()}
 
 # tinte della pavimentazione lontana (js/world.js, PAVL): materiale di js/suoli.js -> 0 porfido ad archi, 0,5 ardesia, 0,625 asfalto e ciottoli, 0,75 pietra grigia, 0,875 piastrelle arancioni e ocra, 1 autobloccanti rossi e porfido
-LIVM = {5: 0, 6: .5, 7: .625, 8: .625, 9: .625, 11: .625, 1: .875, 10: .875, 3: 1, 4: 1, 13: 1, 14: 1}
+LIVM = {5: 0, 6: .5, 7: .625, 8: .625, 9: .625, 11: .625, 1: .875, 10: .875, 3: 1, 4: 1, 13: 1, 14: 1, 17: 1}
 for ti, tj, _n, _s in meta['tiles']:
     d = json.load(open(os.path.join(D, 't', f'{ti}_{tj}.json'))); ox, oz = d['ox'], d['oz']
     h = np.array(d['h'], np.float32).reshape(N, N) / 20; lc = np.frombuffer(d['lc'].encode(), np.uint8).reshape(N, N).astype(int) - 48
