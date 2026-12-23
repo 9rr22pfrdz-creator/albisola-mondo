@@ -145,6 +145,15 @@ def solette(BRIDGES, vie, log):
             if len(d): m = min(m, float(d.min()))
         if m < LIBERA + 0.9: br['sp'] = round(max(0.45, m - LIBERA), 2); n += 1
         if m < 4.5 + 0.45: bassi.append((round(P3[0][0]), round(P3[0][2]), round(m - 0.45, 2)))
+    # due impalcati affiancati alla stessa quota (doppio binario, carreggiate gemelle): stesso spessore, senza un dente in mezzo
+    T = STRtree([br['line'] for br in BRIDGES]); prima = {id(br): br.get('sp') for br in BRIDGES}
+    for br in BRIDGES:
+        if br.get('sl') or br['line'].length < 0.1: continue
+        for k in T.query(br['line'], predicate='dwithin', distance=br['w'] + 1.0):
+            o = BRIDGES[int(k)]; sp = prima[id(o)]
+            if o is br or sp is None or sp >= (br.get('sp') or 0.9): continue
+            q = shapely.shortest_line(o['line'], br['line']).coords; yq = [float(np.interp(b['line'].project(Point(c)), [b['line'].project(Point(x, z)) for x, _, z in b['pts']], [y for _, y, _ in b['pts']])) for b, c in ((o, q[0]), (br, q[-1]))]
+            if abs(yq[0] - yq[1]) < 0.35 and math.hypot(q[0][0] - q[-1][0], q[0][1] - q[-1][1]) < (o['w'] + br['w']) / 2 + 1.2: br['sp'] = sp
     log('solette assottigliate sopra una via', n, '| sotto i 4.5 m liberi comunque', len(bassi), bassi[:12])
 
 

@@ -2039,7 +2039,7 @@ for b in BLD:
     q = P.difference(unary_union(st_))
     if P.area - q.area < 0.3 or q.area < 0.75 * P.area: continue
     ps_ = _polys(q.buffer(-0.25, join_style='mitre').buffer(0.25, join_style='mitre').simplify(0.05))
-    if ps_ and max(p.area for p in ps_) > 0.7 * P.area: b['P'] = max(ps_, key=lambda p: p.area); _nfc += 1
+    if ps_ and max(p.area for p in ps_) > 0.7 * P.area: b['A0'] = P.area; b['P'] = max(ps_, key=lambda p: p.area); _nfc += 1   # A0: lo stile resta quello dell'impronta intera
 log('facciate arretrate dalla carreggiata', _nfc)
 _npass = _nlift = 0; _newb = []
 for b in BLD:
@@ -2294,7 +2294,7 @@ SIGN = [0x2b5c9e, 0xb3332e, 0x2f7d4f, 0xd9a520, 0x444444, 0x7a2f8a, 0xe06a1b, 0x
 _nalz = 0
 for b in BLD:
     P = b['P']; c = P.centroid
-    A0_ = b['P0'].area if b.get('P0') is not None else P.area   # palazzo con portico: conta l'impronta intera
+    A0_ = b['P0'].area if b.get('P0') is not None else b.get('A0') or P.area   # palazzo con portico: conta l'impronta intera
     # terreno lungo tutto il perimetro (ogni 1.5 m, poco fuori dal muro), non solo ai vertici: coi soli vertici la facciata di un
     # palazzo lungo restava sospesa sopra una conca o una strada più bassa e ci si passava sotto
     xs, zs = np.concatenate([np.array(q_.segmentize(1.5).coords) for q_ in (P.exterior, *(o_.exterior for o_ in _polys(P.buffer(0.5, join_style='mitre'))))]).T
