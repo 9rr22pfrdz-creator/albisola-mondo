@@ -353,7 +353,7 @@ nt = 0
 for (i, j), r in sorted(RQ.items()):
     if not r.sa: continue
     nt += 1; ch = np.abs(r.h - r.h0) > 1e-4; r.d.pop('sa', None)
-    r.d['h'] = [int(o) if not c else R(v * 20) for o, c, v in zip(np.round(r.h0 * 20).ravel(), ch.ravel(), r.h.ravel())]   # quote ritoccate con i decimali: niente gradini da 5 cm in pista
+    r.d['h'] = [(int(o) if o == int(o) else float(o)) if not c else R(v * 20) for o, c, v in zip(np.round(r.h0 * 20, 1).ravel(), ch.ravel(), r.h.ravel())]   # quote ritoccate con i decimali: niente gradini da 5 cm in pista
     r.d['sa'] = sorted(r.sa)
     Image.fromarray(r.png).save(os.path.join(ROOT, r.k + '.png'), optimize=True); json.dump(r.d, open(os.path.join(ROOT, r.k + '.json'), 'w'), separators=(',', ':'))
     for m in META['tiles']:
