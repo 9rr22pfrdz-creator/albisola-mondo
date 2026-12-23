@@ -3119,7 +3119,12 @@ log('acqua', len(WATER), 'moli', len(PIERS))
 WALLS = []   # (tipo 0 muro / 1 recinzione / 2 siepe / 3 muretto con ringhiera, altezza, [(x,z),...], spessore)
 hard_road = unary_union([g.buffer(0.25) for g in ASPH + DIRT if g.is_valid and not g.is_empty] + [rl['line'].buffer(2.2) for rl in rails]
                         + [r['line'].buffer(max(1.5, float(np.median(r['hw2'])) + 0.2)) for r in roads if not r['bridge']])
-hr_t = STRtree(livelli.a_pezzi(hard_road))   # tutta la rete è un poligono solo: tagliare ogni muro con quello intero costava venti minuti (gt60)
+_rasop = []   # impalcati a filo del suolo (testate, viadotti sul rilevato): sotto non c'è posto per un muro, che ci finirebbe attraverso (gt60)
+for br in BRIDGES:
+    if br['hw'] == 'rail': continue
+    for q0_, q1_ in zip(br['pts'][:-1], br['pts'][1:]):
+        if abs((q0_[1] + q1_[1]) / 2 - sample(H, (q0_[0] + q1_[0]) / 2, (q0_[2] + q1_[2]) / 2)) < 1.6 and math.hypot(q1_[0] - q0_[0], q1_[2] - q0_[2]) > 0.05: _rasop.append(LineString([(q0_[0], q0_[2]), (q1_[0], q1_[2])]).buffer(br['w'] / 2 - 0.1, cap_style=2))
+hr_t = STRtree(livelli.a_pezzi(hard_road) + _rasop)   # tutta la rete è un poligono solo: tagliare ogni muro con quello intero costava venti minuti (gt60)
 def clip_wall(ln):
     near_ = [hr_t.geometries[k] for k in hr_t.query(ln)]
     g_ = ln.difference(unary_union(near_)) if near_ else ln
