@@ -65,12 +65,12 @@ export class Parkour {
   get attivo() { return !this.spento && this.h.w === this.w; }
 
   // ---------------------------------------------------------------- appoggi: tetti, veicoli, cassonetti su cui si sta in piedi
-  // colonna dei solidi vicini: solo in alto o in aria c'è qualcosa da guardare, a terra la lista è vuota
+  // colonna dei solidi vicini: in alto o in aria; a terra quasi sempre la lista è vuota
   aggiorna(dt) {
     const h = this.h, L = this.alti; if (!this.attivo || h.swim) { L.length = 0; return; }
     this.at -= dt; if (Math.abs(h.x - this.ax) < 0.8 && Math.abs(h.z - this.az) < 0.8 && Math.abs(h.y - this.ay) < 0.5 && this.at > 0) return;
-    this.ax = h.x; this.az = h.z; this.ay = h.y; this.at = 0.2; L.length = 0; if (h.ground && h.y < this.w.surfaceAt(h.x, h.z, h.y - 0.6) + 0.3) return;
-    for (const c of this.w.nearColliders(h.x, h.z, 2.2)) if (this.sta(c)) L.push(c);
+    this.ax = h.x; this.az = h.z; this.ay = h.y; this.at = 0.2; L.length = 0; const terra = h.ground && h.y < this.w.surfaceAt(h.x, h.z, h.y - 0.6) + 0.3;   // a terra contano solo i tetti a filo del pendio (box e cantine interrate): ci si passa sopra, se no scendendo si finiva dentro (gt60)
+    for (const c of this.w.nearColliders(h.x, h.z, 2.2)) if (terra ? c.r && c.y1 < h.y + 0.5 && c.y1 > h.y - 1.5 && this.sta(c) : this.sta(c)) L.push(c);
   }
   sta(c) { return !!(c.r ? c.y1 !== undefined && !c.lin && c.y1 < this.h.y + 2.5 : c.seg ? c.hw > 0.45 && c.h !== undefined : c.b && c.b.car ? !c.b.dead && !VEHICLES[c.b.item._v].two : oggetto(c) && Math.min(c.o[1] - c.o[0], c.o[3] - c.o[2]) > 0.6); }
   // cima dell'appoggio c nel punto (x, z), -Infinity se non c'è
@@ -355,7 +355,7 @@ export class Parkour {
     const u = this.u = Math.min(1, this.t / this.D); for (; this.ev < this.suoni.length && u >= this.suoni[this.ev][0]; this.ev++) h.events.push({ t: 'pk', k: this.k, s: this.suoni[this.ev][1] });
     const x1 = h.x, y1 = h.y, z1 = h.z, P = curva(this.P, u), g = curva(this.G, u)[0], sl = this.sl * (1 - ss(0, 0.45, u)), r = Math.max(g, P[1] - 0.95); P[0] += (this.f0 - this.P[0][1]) * (1 - ss(0, 0.35, u));   // dal punto esatto in cui il corpo si trova, senza scatti
     this.al = ss(0, Math.min(0.3, 0.12 / this.D), u); h.a = this.a0 + this.da * this.al;
-    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + (P[0] < 0 || u < 0.35 ? -0.12 : 0.4)) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8, gr - 0.35)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
+    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + (P[0] < 0 || u < 0.35 ? -0.12 : 0.4)) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 14, gr - 0.5)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
     const v = Math.hypot(h.x - x1, h.z - z1) / Math.max(dt, 1e-3); h.speed = Math.min(v, 9); h.vx = M.nx * this.vf; h.vz = M.nz * this.vf;
     if (u >= 1) this.fine();
   }
