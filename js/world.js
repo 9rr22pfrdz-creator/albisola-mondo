@@ -1372,6 +1372,8 @@ export class World {
           if ((q === 0 || q === 1) && !wR) continue; if ((q === prof.length - 2 || q === prof.length - 3) && !wL) continue;
           const [o0, h0] = PF[k][q], [o1, h1] = PF[k][q + 1]; push(A(o0, h0), B(o0, PF[k + 1][q][1]), B(o1, PF[k + 1][q + 1][1]), A(o1, h1), CONC);
         }
+        // dove la parete manca (due canne affiancate) la volta arriva piana fino al bordo: prima in mezzo restava uno spacco da cui si vedevano cielo e alberi (gt60)
+        for (const [no, o0, o1] of [[wR, -hw, -hw + ch], [wL, hw, hw - ch]]) if (!no) { const h0 = PF[k][2][1], h1 = PF[k + 1][2][1]; push(A(o0, h0), B(o0, h1), B(o1, h1), A(o1, h0), CONC); }
         asph(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02));   // carreggiata
         for (const o of [-tu.w / 2 + 0.2, tu.w / 2 - 0.2]) push(A(o - 0.08, 0.04), A(o + 0.08, 0.04), B(o + 0.08, 0.04), B(o - 0.08, 0.04), LINE);
         const nl = Math.max(1, Math.round(tu.w / 3.5));   // tratteggio tra le corsie
@@ -1400,6 +1402,10 @@ export class World {
           // sporgono un poco oltre il portale: prima lì si vedeva il cielo attraverso il "pavimento"
           const G = (o, f) => { const x = ex + nx * o + dx / L * sg * f, z = ez + nz * o + dz / L * sg * f; return [x, Math.min(ey, this.groundAtOr(x, z, ey)) - 0.12, z]; };
           asph(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6));
+          // fra il portale (30 cm fuori) e la bocca del tubo restava una fessura da cui si vedeva il cielo: raccordo, e fronte dove la volta è più bassa (gt60)
+          { const f = PF[ci ? np - 1 : 0], vn = ci ? VN[k + 1] : VN[k], R = (o, h, d) => [ex + vn[0] * o + dx / L * sg * d, ey + h, ez + vn[1] * o + dz / L * sg * d];
+            for (let q = 0; q < 5; q++) { if (q < 2 ? !wR : q > 2 && !wL) continue; const [o0, h0] = f[q], [o1, h1] = f[q + 1], b0 = Math.max(-0.6, h0), b1 = Math.max(-0.6, h1); push(R(o0, b0, 0), R(o0, b0, 0.32), R(o1, b1, 0.32), R(o1, b1, 0), CONC);
+              if (f !== prof && q > 0 && q < 4) push(R(o0, h0, 0.3), R(o1, h1, 0.3), R(q === 1 ? -hw : hw, HR + 0.1, 0.3), R(q === 3 ? hw : -hw, HR + 0.1, 0.3), PORT); } }
           if (tu.st) { imbocco(tu.st, push, (o, h, f) => [ex + nx * o + dx / L * sg * (0.3 + f), ey + h, ez + nz * o + dz / L * sg * (0.3 + f)], { hw, HR, W2, TOP, wL, wR }); continue; }   // portale in pietra o in cemento (js/autostrada.js)
           if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
           if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
@@ -1526,7 +1532,7 @@ export class World {
             const ST = [0.38, 0.40, 0.41], STt = [0.48, 0.50, 0.51], PO = [0.27, 0.29, 0.30];   // zinco opaco, come nelle foto
             prism(ax, az, bx, bz, 0.06, ga + 0.42, ga + 0.58, gb + 0.42, gb + 0.58, ST, STt, false, false);
             prism(ax, az, bx, bz, 0.05, ga + 0.58, ga + 0.74, gb + 0.58, gb + 0.74, STt, STt, false, false);
-            for (let s = (2 - (acc % 2)) % 2; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.06, Math.min(g, this.groundAt(x, z)) - 0.3, g + 0.7, PO); }
+            for (let s = (2 - (acc % 2)) % 2; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.06, Math.max(g - 0.9, Math.min(g, this.groundAt(x, z)) - 0.3), g + 0.7, PO); }
             for (let s = (12 - (acc % 12)) % 12; s <= L; s += 12) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.065, g + 0.62, g + 0.7, [1, 0.62, 0.1]); }
           } else {
             const CO = [0.74, 0.73, 0.70], COt = [0.82, 0.81, 0.78];
