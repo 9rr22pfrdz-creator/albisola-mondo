@@ -35,7 +35,7 @@ export class Walker {
   // fra il bordo di un impalcato e il suo parapetto può restare una striscia senza piano (fino a 70 cm): il piano arriva fino al
   // parapetto, purché sia dalla parte di chi cammina; se no correndo contro la ringhiera di un viadotto si cadeva di sotto (gt60)
   ciglio(x, z, g) {
-    for (const c of this.w.nearColliders(x, z, 0.8)) {
+    for (const c of this.w.nearColliders(x, z, 0.8, [], true)) {
       if (!c.seg || c.h === undefined || (c.w && c.w.dead)) continue; const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
       const b = c.ya + (c.yb - c.ya) * t, nx = x - s[0] - dx * t, nz = z - s[1] - dz * t, d = Math.hypot(nx, nz); if (d > 0.8 || d < 0.05 || b < g + 0.6 || b > this.y + 0.3 || b < this.y - 1.6) continue;
       const k = 0.85 / d; if (Math.abs(this.w.surfaceAt(x - nx + nx * k, z - nz + nz * k, b - 0.6) - b) < 0.3) return b;
@@ -50,7 +50,7 @@ export class Walker {
   }
   // dove il corpo (cerchio di raggio R) può stare: lo spinge fuori da tutto ciò che è solido
   pushOut(nx, nz) {
-    const y = this.y, near = this.w.nearColliders(nx, nz, 1.6), pk = this.pk && this.pk.attivo ? this.pk : null;
+    const y = this.y, near = this.w.nearColliders(nx, nz, 1.6, [], true), pk = this.pk && this.pk.attivo ? this.pk : null;
     for (let it = 0; it < 2; it++) {
       for (const c of near) {
         if (pk && !c.r && pk.sopra(c, nx, nz, y)) continue;               // i piedi sono già sopra la sua cima vera
@@ -92,7 +92,7 @@ export class Walker {
   // il centro del corpo è dentro un palazzo solido a questa quota? (stesse eccezioni di pushOut)
   murato(x, z) {
     const y = this.y, pk = this.pk && this.pk.attivo ? this.pk : null;
-    for (const c of this.w.nearColliders(x, z, 0.1)) {
+    for (const c of this.w.nearColliders(x, z, 0.1, [], true)) {
       const r = c.r; if (!r || (pk && c.par)) continue;
       if (c.y1 !== undefined && c.y1 < y + 0.3 && !(c.yr > y + 0.3 && y < this.w.groundAt(x, z) + 0.6)) continue;
       if (c.y0 !== undefined && c.y0 > y + 2.0) continue;

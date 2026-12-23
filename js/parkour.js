@@ -70,7 +70,7 @@ export class Parkour {
     const h = this.h, L = this.alti; if (!this.attivo || h.swim) { L.length = 0; return; }
     this.at -= dt; if (Math.abs(h.x - this.ax) < 0.8 && Math.abs(h.z - this.az) < 0.8 && Math.abs(h.y - this.ay) < 0.5 && this.at > 0) return;
     this.ax = h.x; this.az = h.z; this.ay = h.y; this.at = 0.2; L.length = 0; const terra = h.ground && h.y < this.w.surfaceAt(h.x, h.z, h.y - 0.6) + 0.3;   // a terra contano solo i tetti a filo del pendio (box e cantine interrate): ci si passa sopra, se no scendendo si finiva dentro (gt60)
-    for (const c of this.w.nearColliders(h.x, h.z, 2.2)) if (terra ? c.r && c.y1 < h.y + 0.5 && c.y1 > h.y - 1.5 && this.sta(c) : this.sta(c)) L.push(c);
+    for (const c of this.w.nearColliders(h.x, h.z, 2.2, [], true)) if (terra ? c.r && c.y1 < h.y + 0.5 && c.y1 > h.y - 1.5 && this.sta(c) : this.sta(c)) L.push(c);
   }
   sta(c) { return !!(c.r ? c.y1 !== undefined && !c.lin && c.y1 < this.h.y + 2.5 : c.seg ? c.hw > 0.45 && c.h !== undefined : c.b && c.b.car ? !c.b.dead && !VEHICLES[c.b.item._v].two : oggetto(c) && Math.min(c.o[1] - c.o[0], c.o[3] - c.o[2]) > 0.6); }
   // cima dell'appoggio c nel punto (x, z), -Infinity se non c'è
@@ -109,7 +109,7 @@ export class Parkour {
 
   // ---------------------------------------------------------------- sonda
   raccogli(x, z, r) {
-    const C = this.C = this.w.nearColliders(x, z, r), S = this.Sl = [];
+    const C = this.C = this.w.nearColliders(x, z, r, [], true), S = this.Sl = [];
     for (const c of C) {
       if (c.veh || (c.b && c.b.dead) || (c.w && c.w.dead)) continue;
       if (c.seg && c.w === undefined && c.h === undefined && c.tun) { S.push(c); continue; }
@@ -261,7 +261,7 @@ export class Parkour {
   }
   // c'è almeno un muro o un arredo dell'altezza buona lì davanti? Controllo da poco prima di sondare: di corsa si passa di qui spesso
   davanti(dx, dz, D) {
-    const h = this.h, r = D / 2 + 0.2, x = h.x + dx * r, z = h.z + dz * r; for (const c of this.w.nearColliders(x, z, r)) {
+    const h = this.h, r = D / 2 + 0.2, x = h.x + dx * r, z = h.z + dz * r; for (const c of this.w.nearColliders(x, z, r, [], true)) {
       let e; if (c.seg) { if (c.h === undefined || (c.w && c.w.dead) || distSeg(c, x, z) > r + 0.2) continue; e = cimaSeg(c, suSeg(c, x, z)) - h.y; } else if (c.o) e = c.y0 + c.o[4] - h.y; else if (c.r && c.y1 !== undefined) e = c.y1 + (c.par || 0) - h.y; else continue;
       if (e > PK.MIN - 0.1 && e < PK.BASSO + 0.3) return true;
     }

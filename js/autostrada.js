@@ -68,6 +68,7 @@ export function buildAutostrada(world, t, w, { quad, prism, post }) {
         if (caso(k, 5) > 0.45) for (let f = 0; f < 3; f++) { const u = s + (e - s) * (0.15 + 0.6 * caso(k, 20 + f)), hh = h * (0.45 + 0.35 * caso(k, 30 + f)); trave(0, r + 0.03, hh, hh + 0.13, f % 2 ? [0.72, 0.25, 0.36] : [0.8, 0.68, 0.7], [0.75, 0.3, 0.4], u, Math.min(e, u + 0.16)); } });
     }
     if (ferma) t.coll.push({ seg: [ax, az, bx, bz], y: Math.min(ya, yb), h: S === 'g' || S === 'd' ? 0.74 : S === 'n' ? 0.82 : H + ('cst'.includes(S) ? 0.12 : 0), ya, yb, hw: S === 'd' ? 0.47 : 0.15 });   // (gt60) altezza vera
+    else if (S !== 'o') (t.pie = t.pie || []).push({ seg: [ax, az, bx, bz], y: Math.min(ya, yb), h: H, ya, yb, hw: 0.15, pie: true });   // barriere e reti dietro il guardrail: l'auto non ci arriva, chi cammina sì (ci passava attraverso)
     acc += L;
   }
 }
