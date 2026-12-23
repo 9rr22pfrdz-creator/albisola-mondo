@@ -3834,7 +3834,8 @@ for br in BRIDGES:   # piloni ogni ~22 m dove l'impalcato è alto, spostati lung
 log('ponti', len(BRIDGES), 'piloni', npl)
 for tu in TUNNELS: tu['st'] = autostrada.imbocco(tu)
 # parapetti dei ponti: mai sopra un'altra carreggiata alla stessa quota (rampe che si affiancano, raccordi, svincoli).
-# Regola generale: la carreggiata resta sempre libera, quindi il parapetto si interrompe dove c'è asfalto percorribile.
+# Regola generale: la carreggiata resta sempre libera, quindi il parapetto si interrompe dove c'è asfalto percorribile, anche
+# quello dello stesso ponte (nelle curve strette il lato interno di un tratto finiva in mezzo al seguente, gt60).
 DECKS = []   # (linea, semilarghezza carreggiata, ascisse, quote, id)
 for r in roads:
     if r['bridge'] or 'prof' not in r: continue
@@ -3864,7 +3865,7 @@ for br in BRIDGES:
             for q in range(n + (1 if k == len(P3) - 2 else 0)):
                 t_ = q / n; x = ax + (bx - ax) * t_ + nx * hwp; z = az + (bz - az) * t_ + nz * hwp; y = ay + (by - ay) * t_
                 e_ = br['line'].project(Point(x, z)) if br['hw'] == 'motorway' and 'ext' in br else None   # sul prolungamento della testata c'è già il guardrail della strada
-                if br['hw'] != 'rail' and deck_block(x, z, y, br['id']) or e_ is not None and not br['ext'][0] <= e_ <= br['line'].length - br['ext'][1]:
+                if br['line'].distance(Point(x, z)) < hwp - 0.35 or br['hw'] != 'rail' and deck_block(x, z, y, br['id']) or e_ is not None and not br['ext'][0] <= e_ <= br['line'].length - br['ext'][1]:
                     ncut += 1
                     if len(cur) >= 2: runs.append(cur)
                     cur = []
