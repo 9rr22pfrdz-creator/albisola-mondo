@@ -23,9 +23,9 @@ const LF = 320, LG = 176;   // lato della finestra dei percorsi (250 m) e del ca
 export class Passi {
   // j: data/net.json com'è nel file, quando arriva (js/main.js, netReady); se non arriva entro 10 s si fa senza
   constructor(world) {
-    this.W = world; this.j = null; this.t0 = performance.now(); this.R = null; this.job = null; this.fila = []; this.cer = null; this.campi = []; this.v = 0;
+    this.W = world; this.j = null; this.t0 = performance.now(); this.R = null; this.job = null; this.fila = []; this.cer = null; this.campi = []; this.v = 0; this.CT = new Array(64).fill(null); this.CN = new Float64Array(64).fill(-1e9); this.CV = new Int32Array(64);   // gli ultimi riquadri letti
     const n = LF * LF; this.g = new Float32Array(n); this.da = new Uint8Array(n); this.st = new Uint16Array(n); this.giro = 0; this.H = new Mucchio(24000);
-    this.camp = null; this.HF = new Mucchio(30000);
+    this.camp = null; this.HF = new Mucchio(40000);
   }
   // ---- rete: archi per riquadro, anelli delle rotonde
   rete() {
@@ -131,16 +131,29 @@ export class Passi {
     while ((this.cer || this.fila.length) && performance.now() - t0 < ms) this.cerca(220);
   }
   // ---- lettura: classe della casella (gi, gj caselle globali) o del punto; -1 se la griglia non c'è
-  cella(gi, gj) { const i = gi >> 8, j = gj >> 8; if (i !== this.ci || j !== this.cj || this.cv !== this.v || !this.ct || this.ct.dead) { this.ci = i; this.cj = j; this.cv = this.v; this.ct = this.W.tiles.get(i + '_' + j) || null; } const t = this.ct; return t && t.pg ? t.pg[((gj & 255) << 8) | (gi & 255)] : -1; }
+  cella(gi, gj) {
+    const i = gi >> 8, j = gj >> 8, q = (i & 7) << 3 | (j & 7), n = i * 4096 + j; let t = this.CT[q];
+    if (this.CN[q] !== n || this.CV[q] !== this.v || (t && t.dead)) { t = this.W.tiles.get(i + '_' + j); if (!t || !t.pg) t = null; this.CT[q] = t; this.CN[q] = n; this.CV[q] = this.v; }
+    return t ? t.pg[((gj & 255) << 8) | (gi & 255)] : -1;
+  }
   gx(x) { return Math.floor((x - this.W.x0) / CS); }
   gz(z) { return Math.floor((z - this.W.z0) / CS); }
   classe(x, z) { const k = this.cella(this.gx(x), this.gz(z)); return k < 0 ? -1 : k & 15; }
   costo(x, z) { const k = this.cella(this.gx(x), this.gz(z)); return k < 0 ? -1 : COSTO[k & 15] ? COSTO[k & 15] + (k & STRETTO ? 0.8 : 0) : 99; }
   libero(x, z) { const k = this.classe(x, z); return k > 0 && k !== MURO; }
   // si vede da (ax, az) a (bx, bz)? solo i palazzi coprono; m: metri da saltare all'inizio
-  vede(ax, az, bx, bz, m = 0) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.7), dx = (bx - ax) / n, dz = (bz - az) / n; let k = Math.ceil(m / 0.7), v = 0; for (; k < n; k++) { if ((this.cella(this.gx(ax + dx * k), this.gz(az + dz * k)) & 15) === MURO && this.ct) { if (++v > 1) return false; } } return true; }
+  vede(ax, az, bx, bz, m = 0) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.7), dx = (bx - ax) / n, dz = (bz - az) / n; let k = Math.ceil(m / 0.7), v = 0; for (; k < n; k++) { if ((this.cella(this.gx(ax + dx * k), this.gz(az + dz * k)) & 15) === MURO) { if (++v > 1) return false; } } return true; }
   // la retta fra due punti costa quanto (metri pesati)? Infinity se è chiusa
   retta(ax, az, bx, bz, C = COSTO) { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.5)); let s = 0; for (let k = 0; k <= n; k++) { const c = this.cella(this.gx(ax + (bx - ax) * k / n), this.gz(az + (bz - az) * k / n)); if (c < 0) return Infinity; const w = C[c & 15]; if (!w) return Infinity; s += w + (c & STRETTO ? 0.8 : 0); } return s / (n + 1) * L; }
+  // il marciapiede più vicino a chi si trova dove non dovrebbe (in strada, in un'isola, in un'aiuola), arrivandoci dritto; null se non c'è entro una ventina di metri
+  riva(x, z) {
+    const gi = this.gx(x), gj = this.gz(z), W = this.W; let b = 1e9, o = null;
+    for (let r = 1; r < 26 && r * CS < b; r++) for (let e = -r; e <= r; e++) for (const [i, j] of [[e, -r], [e, r], [-r, e], [r, e]]) {
+      if ((this.cella(gi + i, gj + j) & 15) !== PAV) continue; const d = Math.hypot(i, j) * CS; if (d >= b) continue;
+      const X = W.x0 + (gi + i * (1 + 0.6 / r) + 0.5) * CS, Z = W.z0 + (gj + j * (1 + 0.6 / r) + 0.5) * CS; if (this.retta(x, z, X, Z) < 1e6) { b = d; o = { x: X, z: Z }; }
+    }
+    return o;
+  }
   // ---- percorsi: p è di chi lo chiede; m la meta { x, z }; fatto(path) con path = [{ x, z, att }] o null
   chiedi(p, m, fatto) { this.fila.push({ p, m, fatto }); }
   cerca(passi) {
@@ -150,22 +163,22 @@ export class Passi {
       const x = q.p.x, z = q.p.z, i0 = this.gx(x), j0 = this.gz(z), i1 = this.gx(q.m.x), j1 = this.gz(q.m.z), ox = i0 - LF / 2, oz = j0 - LF / 2;
       if (Math.abs(i1 - i0) > LF / 2 - 2 || Math.abs(j1 - j0) > LF / 2 - 2) return void q.fatto(null);
       if (++this.giro > 65000) { this.giro = 1; this.st.fill(0); }
-      const s = (j0 - oz) * LF + i0 - ox, e = (j1 - oz) * LF + i1 - ox; this.H.n = 0; this.g[s] = 0; this.st[s] = this.giro; this.da[s] = 255; this.H.metti(0, s); S = this.cer = { q, ox, oz, s, e, n: 0, i1: i1 - ox, j1: j1 - oz, x, z };
+      const s = (j0 - oz) * LF + i0 - ox, e = (j1 - oz) * LF + i1 - ox; this.H.n = 0; this.g[s] = 0; this.st[s] = this.giro; this.da[s] = 255; this.H.metti(0, s); S = this.cer = { q, ox, oz, s, e, n: 0, i1: i1 - ox, j1: j1 - oz, x, z, max: 2.6 * Math.hypot(i1 - i0, j1 - j0) + 60 };   // max: oltre è un giro assurdo, si rinuncia
     }
     const g = this.g, st = this.st, da = this.da, H = this.H, G = this.giro;
     while (passi-- > 0) {
-      if (!H.n || S.n > 9000) { this.cer = null; return void S.q.fatto(null); }
+      if (!H.n || S.n > 3600) { this.cer = null; return void S.q.fatto(null); }
       const u = H.togli(), ui = u % LF, uj = (u / LF) | 0; S.n++;
       if (u === S.e) { this.cer = null; return void S.q.fatto(S.q.p.gone ? null : this.strada(S)); }
-      const gu = g[u], h0 = Math.hypot(ui - S.i1, uj - S.j1) * 1.25; if (H.k0 > gu + h0 + 0.01) continue;   // voce vecchia
+      const gu = g[u], h0 = Math.hypot(ui - S.i1, uj - S.j1) * 1.5; if (H.k0 > gu + h0 + 0.01) continue;   // voce vecchia
       const cu = this.cella(S.ox + ui, S.oz + uj), ku = cu & 15, wu = cu < 0 ? 0 : COSTO[ku] || 6;
       for (let d = 0; d < 8; d++) {
         const D = D8[d], vi = ui + D[0], vj = uj + D[1]; if (vi < 1 || vj < 1 || vi >= LF - 1 || vj >= LF - 1) continue;
         const cv = this.cella(S.ox + vi, S.oz + vj); if (cv < 0) continue; const kv = cv & 15; let wv = COSTO[kv]; if (!wv) continue;
         if (d > 3) { const a = this.cella(S.ox + vi, S.oz + uj) & 15, b = this.cella(S.ox + ui, S.oz + vj) & 15; if (!COSTO[a] || !COSTO[b]) continue; }
         if (cv & STRETTO) wv += 0.8; if (kv === CARR && ku !== CARR) wv += 14;   // scendere in strada costa: si attraversa una volta sola e dritti
-        const v = vj * LF + vi, ng = gu + (wu + wv) * 0.5 * D[2]; if (st[v] === G && g[v] <= ng) continue;
-        st[v] = G; g[v] = ng; da[v] = d; H.metti(ng + Math.hypot(vi - S.i1, vj - S.j1) * 1.25, v);
+        const v = vj * LF + vi, ng = gu + (wu + wv) * 0.5 * D[2]; if ((st[v] === G && g[v] <= ng) || ng > S.max) continue;
+        st[v] = G; g[v] = ng; da[v] = d; H.metti(ng + Math.hypot(vi - S.i1, vj - S.j1) * 1.5, v);
       }
     }
   }
@@ -198,7 +211,7 @@ export class Passi {
     const H = this.HF; H.n = 0;
     for (let j = 2; j < LG - 2; j++) for (let i = 2; i < LG - 2; i++) {
       const d = Math.hypot(i - m, j - m) * CS; if (d > 60 || d < 13) continue; const k = this.cella(c.ox + i, c.oz + j); if (k < 0 || !FUGA[k & 15] || (k & 15) === VIET || (k & 15) === CARR) continue;
-      const q = j * LG + i; let f = -1; if (d >= 57) f = 0; else if (!c.O[q] && (c.O[q + 1] || c.O[q - 1] || c.O[q + LG] || c.O[q - LG])) f = 4 + (57 - d) * 0.55;   // dietro l'angolo va bene, ma più lontano è meglio
+      const q = j * LG + i; let f = -1; if (d >= 57) f = 0; else if (!c.O[q]) f = 4 + (57 - d) * 0.95;   // coperto va bene, ma più lontano è meglio; dentro l'ombra non si torna verso l'angolo
       if (f >= 0) { c.F[q] = f; H.metti(f, q); }
     }
     return c;

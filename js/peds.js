@@ -102,7 +102,7 @@ export class Crowd {
     this.scene = scene; this.world = world;
     this.MAX = this.MAX0 = q === 'low' ? 18 : q === 'high' ? 60 : 40; this.SEATS = q === 'low' ? 4 : q === 'high' ? 12 : 8; const ALL = this.MAX + this.SEATS;   // SEATS: posti in più per chi guida le auto vicine (js/drivers.js)
     this.peds = []; this.slots = new Array(ALL).fill(null); this.boxes = []; this.fill = true; this.fillT = 0; this.spawnT = 0; this.n = 0; this.now = 0;
-    this.passi = new Passi(world); this.blo = []; this.bloT = 0; this.vuole = 0; this.target = 0; this.vx = this.vz = 0; this.aimT = 0;   // quanta gente ci sta attorno, a blocchi (censo)
+    this.passi = new Passi(world); this.blo = []; this.bloT = 0; this.vuole = 0; this.target = 0; this.vx = this.vz = 0; this.aimT = 0; this.nf = 0;   // quanta gente ci sta attorno, a blocchi (censo)
     this.lx = undefined; this.lz = undefined; this.frame = 0; this.grid = new Map(); this.onRoad = []; this.crossers = [];
     // mesh a istanze: una per pezzo del corpo
     const tpl = makeHero({}, true); this.tpl = tpl;
@@ -116,7 +116,7 @@ export class Crowd {
     const X = tpl.J.x; this.opt = {}; for (const k in X) this.opt[k] = tpl.parts.indexOf(X[k]);
     this._c = new THREE.Color(); this.used = 0; this.rigs = [];
     // eventi per il gioco (urti, urla, soldi raccolti, spintoni), soldi a terra, macchie di sangue
-    this.events = []; this.cash = []; this.blood = []; this.scrCD = 0; this.alive = 0;
+    this.events = []; this.urla = []; this.cash = []; this.blood = []; this.scrCD = 0; this.alive = 0;
     this.MAXL = q === 'low' ? 1 : q === 'high' ? 3 : 2; this.postT = 0; this.rider = null;   // lucciole: quante al massimo, chi è in auto col giocatore
     this.cashM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.06, 0.15), new THREE.MeshLambertMaterial({ color: '#43a047', emissive: '#1b5e20' }), 24);
     this.bloodM = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2),
@@ -299,26 +299,32 @@ export class Crowd {
   }
   // ---- una meta: una vetrina, una fermata, una panchina o un punto più avanti lungo la strada che si sta facendo; mai tornare subito indietro
   scegli(p, C) {
-    const PS = this.passi, T = this.world.tileAt(p.x, p.z), P = T && T.pm, jog = p.type === 'jogger', dir = p.pref; let best = null, bs = -1e9;
+    const PS = this.passi, qui = PS.classe(p.x, p.z);
+    if (qui === CARR || qui === VIET || qui === PRATO || qui === STR) {   // finito dove non si sta: prima cosa, tornare sul marciapiede
+      const r = PS.riva(p.x, p.z); if (r) { p.meta = { x: r.x, z: r.z, k: 'riva' }; p.via = [{ x: p.x, z: p.z, att: null }, { x: r.x, z: r.z, att: null }]; p.vk = 1; p.dp = 1e9; p.dT = 0; p.steerT = 0; return; }
+    }
+    const T = this.world.tileAt(p.x, p.z), P = T && T.pm, jog = p.type === 'jogger', dir = p.pref; let best = null, bs = -1e9;
     for (let n = 0; n < 10; n++) {
       let m = null;
       if (!jog && P && P.length && n < 5 && Math.random() < 0.55) {
-        const q = P[Math.floor(Math.random() * P.length)], d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < 9 || d > 80) continue;
-        if (q[3] === 'vetrina') { if (PS.classe(q[0], q[1]) === PAV) m = { x: q[0], z: q[1], a: q[2], k: q[3] }; }
-        else for (let e = 0; e < 5 && !m; e++) { const a = Math.random() * 6.28, x = q[0] + Math.sin(a) * 1.4, z = q[1] + Math.cos(a) * 1.4; if (PS.classe(x, z) === PAV) m = { x, z, a: q[2], k: q[3] }; }
+        const q = P[Math.floor(Math.random() * P.length)], d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < 9 || d > 80 || q[4] > this.now) continue;
+        if (q[3] === 'vetrina') { if (PS.classe(q[0], q[1]) === PAV) m = { x: q[0], z: q[1], a: q[2], k: q[3], q }; }
+        else for (let e = 0; e < 5 && !m; e++) { const a = Math.random() * 6.28, x = q[0] + Math.sin(a) * 1.4, z = q[1] + Math.cos(a) * 1.4; if (PS.classe(x, z) === PAV) m = { x, z, a: q[2], k: q[3], q }; }
       } else {
         const a = dir + (Math.random() - 0.5) * (n < 6 ? 2 : 5), r = jog ? rr(45, 95) : rr(24, 75), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, k = PS.cella(PS.gx(x), PS.gz(z));
         if (k === PAV || (k === SAB && p.type === 'beach') || ((k === ASF || k === BORDO) && n > 7)) m = { x, z, a, k: 'punto', sosta: !jog && Math.random() < 0.22 };
       }
       if (!m) continue; const to = Math.atan2(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - C.x, m.z - C.z);
       let s = 1.5 * Math.cos(to - dir) + Math.random() * 0.7 - Math.max(0, D - 70) * 0.05; if (p.ansia > 0.2) s += 1.6 * p.ansia * Math.cos(to - Math.atan2(p.x - p.fx, p.z - p.fz));
+      if (s + 0.4 < bs) continue; const rt = PS.retta(p.x, p.z, m.x, m.z); if (rt > 1e6 && p.ko && best) continue; s -= rt < 1e6 ? clamp((rt / Math.hypot(m.x - p.x, m.z - p.z) - 1.3) * 0.5, 0, 1.2) : 1.3;   // meglio dove si va dritti: dietro i palazzi e oltre la strada ogni tanto
       if (s > bs) { bs = s; best = m; }
     }
     if (!best) { p.ko++; p.pref += rr(1, 2.4); p.aT = rr(0.3, 0.8); return; }
     p.chiesto = true; const d = Math.hypot(best.x - p.x, best.z - p.z);
     PS.chiedi(p, best, (v) => {
       p.chiesto = false; if (p.mode !== 'walk' && p.mode !== 'idle' && p.mode !== 'talk') return;
-      if (!v || v.tot > 3.4 * d + 45) { p.ko++; p.aT = rr(0.1, 0.4); p.pref += rr(0.8, 2.2); return; }   // non ci si arriva, o è un giro assurdo: un'altra
+      if (v && p.ansia > 0.3 && p.ko < 3) { const d0 = Math.min(28, Math.hypot(p.x - p.fx, p.z - p.fz) - 2); for (let k = 1; v && k < v.length; k++) { const a = v[k - 1], b = v[k], ex = b.x - a.x, ez = b.z - a.z, u = clamp(((p.fx - a.x) * ex + (p.fz - a.z) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (Math.hypot(a.x + ex * u - p.fx, a.z + ez * u - p.fz) < d0) v = null; } }   // non si ripassa davanti a chi sparava
+      if (!v) { if (best.q) best.q[4] = this.now + 40; p.ko++; p.aT = rr(0.1, 0.4); p.pref += rr(0.8, 2.2); return; }   // non ci si arriva, o è un giro assurdo: un'altra
       p.ko = 0; p.meta = best; p.via = v; p.vk = 1; p.dp = 1e9; p.dT = 0; p.steerT = 0;
     });
   }
@@ -340,6 +346,7 @@ export class Crowd {
       if (w.att) { const l = Math.hypot(w.x - o.x, w.z - o.z) || 1; p.mode = 'cross'; p.Z = { sx: o.x, sz: o.z, ex: w.x, ez: w.z, ux: (w.x - o.x) / l, uz: (w.z - o.z) / l, x: (o.x + w.x) / 2, z: (o.z + w.z) / 2, w: l, zeb: w.att.zeb, ph: 0, wt: 0 }; return vt; }
       const last = p.vk === V.length - 1; let tx = w.x, tz = w.z;
       if (!last && !V[p.vk + 1].att && d > 1.5) { const ex = w.x - o.x, ez = w.z - o.z, el = Math.hypot(ex, ez) || 1, x = w.x - ez / el * p.lato, z = w.z + ex / el * p.lato, k = this.passi.cella(this.passi.gx(x), this.passi.gz(z)); if (k === PAV) { tx = x; tz = z; } }   // ognuno tiene la sua fila
+      if (d > p.dp + 5 && p.dp < 1e8) { p.via = null; p.aT = 0; return 0; }   // portato lontano (schivata, spinta, fuga): percorso nuovo
       if (d < p.dp - 0.12) { p.dp = d; p.dT = 0; } else if ((p.dT += tick) > 3) { this.incastrato(p); return 0; }
       p.ta = this.evita(p, Math.atan2(tx - p.x, tz - p.z));
       if (last && d < 6 && !p.chiesto && p.meta.k === 'punto' && !p.meta.sosta) { p.pref = Math.atan2(w.x - V[0].x, w.z - V[0].z); this.scegli(p, C); }   // la meta dopo si pensa prima di arrivare: non ci si ferma
@@ -348,7 +355,7 @@ export class Crowd {
   }
   arriva(p, C) {
     const m = p.meta, V = p.via, n = V.length - 1; p.pref = Math.atan2(V[n].x - V[0].x, V[n].z - V[0].z); p.via = null; p.aT = 0; if (p.chiesto) return;
-    if (m.k === 'punto' && !m.sosta) return;
+    if (m.k === 'riva' || (m.k === 'punto' && !m.sosta)) return;
     if (m.k === 'vetrina' && !this.peds.some((q) => q.lead === p) && Math.random() < 0.3 && !this.visto(C, p.x, p.z)) { p.via = null; p.perso = true; return; }   // è entrato (nessuno lo guarda)
     p.mode = 'idle'; p.ta = m.k === 'punto' ? p.a + rr(-1, 1) : m.a; p.t = m.k === 'vetrina' ? rr(4, 11) : m.k === 'fermata' ? rr(12, 45) : m.k === 'panchina' ? rr(8, 30) : rr(1.5, 5);
   }
@@ -400,7 +407,7 @@ export class Crowd {
   // ---- un fotogramma
   // C: { x, z, y (giocatore), cam: {x, z, dx, dz}, hour, car: {x,z,y,yaw,L,W,vx,vz}, driving, hero (a piedi) o null, traffic, left }
   update(dt, C) {
-    this.frame++; this.events.length = 0; this.scrCD -= dt;
+    this.frame++; this.events.length = 0; if (this.urla.length) { this.events.push(...this.urla); this.urla.length = 0; } this.scrCD -= dt;
     const W = this.world;
     if (this.lx !== undefined && Math.hypot(C.x - this.lx, C.z - this.lz) > 60) { this.clear(); this.vx = this.vz = 0; }   // teletrasporto
     else if (this.lx !== undefined && dt > 0) { const k = Math.min(1, dt * 2); this.vx += ((C.x - this.lx) / dt - this.vx) * k; this.vz += ((C.z - this.lz) / dt - this.vz) * k; }
@@ -430,8 +437,8 @@ export class Crowd {
     }
 
     this.posts(C, dt);
-    this.onRoad.length = 0; this.crossers.length = 0; this.alive = 0; if (C.aim && C.hero && (this.aimT -= dt) <= 0) { this.aimT = 0.25; this.spianata(C.hero); }
-    const lim2 = (this.svelto ? 48 : 76) ** 2;   // chi resta indietro, fuori vista, lascia il posto a chi sta davanti
+    this.nf = (this.nf + 1) & 1023; this.onRoad.length = 0; this.crossers.length = 0; this.alive = 0; if (C.aim && C.hero && (this.aimT -= dt) <= 0) { this.aimT = 0.25; this.spianata(C.hero); }
+    const dietro = (p) => this.svelto && (p.x - C.x) * this.vx + (p.z - C.z) * this.vz < 0 ? 48 * 48 : 92 * 92;   // chi resta indietro, fuori vista, lascia il posto a chi sta davanti
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k], d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
       if (p.inCar) { const K = C.car; p.x = K.x; p.z = K.z; p.y = K.y; this.alive++; continue; }   // in auto col giocatore
@@ -441,13 +448,11 @@ export class Crowd {
         if (!p.told) { p.told = true; this.events.push({ t: 'dead', p, x: p.x, z: p.z, sunk: !!p.sunk, killer: p.killer || '', how: p.how || '' }); }   // evento di morte: uno solo, qualunque la causa
         p.dT = (p.dT || 0) + dt;
         if (!p.keep && (d2 > 100 * 100 || p.dT > 120 || p.by < -30 || (p.dT > 20 && d2 > 40 * 40 && !this.visto(C, p.x, p.z)) || (p.sunk && p.dT > 4))) { this.remove(p); continue; }
-      } else if (!p.keep && d2 > lim2 && (d2 > 112 * 112 || !this.visto(C, p.x, p.z))) { this.remove(p); continue; }
+      } else if (!p.keep && d2 > dietro(p) && (d2 > 125 * 125 || ((this.nf + p.i) & 7) === 0 && !this.visto(C, p.x, p.z))) { this.remove(p); continue; }
       this.step(p, dt, C);
       if (p.perso || (p.ko > 6 && p.mode === 'walk')) { if (!p.keep && !p.post && !p.dead && !this.visto(C, p.x, p.z)) { this.remove(p); continue; } p.perso = false; }   // entrato in un portone, o bloccato in un posto senza uscita
-      if (!p.dead) {
-        this.alive++;
-        if (!p.rag && !p.keep) { const k = PS.classe(p.x, p.z); if (k === CARR || k === STR || (k === ASF && p.mode !== 'idle')) { const b = p.vb || (p.vb = { v: 0, L: 0.6, W: 0.6, r: 0.4, offs: [0], walker: true, ped: p, vivo: true }); b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.a); b.hz = Math.cos(p.a); this.onRoad.push(b); } }   // uno in mezzo alla strada: chi guida frena
-      } else if (p.rag && !p.carried && W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5) {   // un corpo in mezzo alla strada: il traffico lo aggira
+      if (!p.dead) this.alive++;
+      else if (p.rag && !p.carried && W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5) {   // un corpo in mezzo alla strada: il traffico lo aggira
         const b = p.tb || (p.tb = { v: 0, L: 0.6, W: 0.6, r: 0.35, offs: [0], stat: true, walker: true, ped: p });
         b.corpse = true; b.r = 0.45; b.offs = [-0.6, 0, 0.6]; b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.a); b.hz = Math.cos(p.a); this.onRoad.push(b);
       }
@@ -543,7 +548,7 @@ export class Crowd {
       if (p.speed > 0.3) p.a = ang(p.a + ang(Math.atan2(p.vx, p.vz) - p.a) * Math.min(1, dt * 6));
       const [nx, nz] = this.pushOut(p, p.x + p.vx * dt, p.z + p.vz * dt), ny = W.surfaceAt(nx, nz, p.y + 0.6);
       if (Math.abs(ny - p.y) < 0.7) { p.x = nx; p.z = nz; p.y += (ny - p.y) * Math.min(1, dt * 14); } else { p.vx *= 0.3; p.vz *= 0.3; }
-      if (p.t <= 0) { p.via = null; if (p.dopo === 'flee' && !p.job) { p.mode = 'flee'; p.t = rr(4, 7); p.steerT = 0; } else { p.mode = p.job ? 'job' : 'idle'; p.t = rr(0.8, 2); p.ta = p.a; } }
+      if (p.t <= 0) { p.via = null; if (p.dopo === 'flee' && !p.job) { p.mode = 'flee'; p.t = rr(4, 7); p.steerT = 0; } else if (p.job || this.pv(p.x, p.z) > 0) { p.mode = p.job ? 'job' : 'idle'; p.t = rr(0.8, 2); p.ta = p.a; } else { p.mode = 'walk'; p.aT = 0; p.steerT = 0; } }
     } else if (p.mode === 'fight') {   // fa a botte col giocatore: gli va incontro, si mette in guardia e colpisce quando è a tiro
       const h = C.hero, d = h ? Math.hypot(h.x - p.x, h.z - p.z) : 99; p.t -= dt; p.guard = 1;
       if (!h || p.t <= 0 || d > 24) { p.mode = 'walk'; p.guard = 0; p.atk = null; p.steerT = 0; p.pref = p.a; }
@@ -570,7 +575,7 @@ export class Crowd {
       } else { p.give = Math.max(0, p.give - dt * 3); if (p.t <= 0) this.runAway(p, h.x, h.z); }
     } else if (p.mode === 'startle') {   // sussulto: si ferma, guarda da dove viene, poi decide (p.poi)
       vt = 0; p.t -= dt; const da = ang(Math.atan2(p.fx - p.x, p.fz - p.z) - p.a); p.gaze = clamp(da, -1.3, 1.3); if (Math.abs(da) > 1.1) p.ta = p.a + clamp(da, -0.9, 0.9);
-      if (p.t <= 0) this.decidi(p);
+      if (p.t <= 0) { if (p.urlo) { p.urlo = false; this.scream(p); } this.decidi(p); }
     } else if (p.mode === 'watch') {   // impietrito (da vicino) o fermo a guardare (da lontano)
       vt = 0; p.t -= dt; p.ta = Math.atan2(p.fx - p.x, p.fz - p.z); p.gaze = 0;
       if (p.t <= 0) { p.gaze = undefined; if (p.poi === 'flee') { p.mode = 'flee'; p.t = rr(6, 10); p.steerT = 0; } else { p.mode = 'walk'; p.via = null; p.aT = 0; p.steerT = 0; p.pref = p.ta + Math.PI; p.ansia = 1; } }
@@ -650,8 +655,9 @@ export class Crowd {
     if (p.hv || p.hop > 0) { p.hv -= 13.5 * dt; p.hop = Math.max(0, p.hop + p.hv * dt); if (p.hop <= 0) p.hv = 0; }
     p.ground = p.hop <= 0.02;
     p.ph += p.speed * dt * (p.speed > 5.2 ? 1.75 : p.speed > 2.6 ? 2.05 : 3.3);
-    // in strada: il traffico lo deve vedere
-    if (W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5) {
+    // dove passano le auto: il traffico lo deve vedere
+    const kl = this.passi.classe(p.x, p.z);
+    if (kl < 0 ? W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5 : kl === CARR || kl === STR || kl === VIET || (kl === ASF && p.mode !== 'idle')) {
       const b = p.tb || (p.tb = { v: 0, L: 0.6, W: 0.6, r: 0.35, offs: [0], stat: true, walker: true, ped: p });
       b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.a); b.hz = Math.cos(p.a); this.onRoad.push(b);
     }
@@ -804,7 +810,7 @@ export class Crowd {
     p.fv = (old ? rr(1.7, 2.3) : p.type === 'jogger' ? rr(5, 6) : rr(3.6, 5.2)) * (gen ? 0.8 : 1);
     p.poi = gen ? 'flee' : !vede ? (u < 0.7 ? 'flee' : 'walk') : d > 22 && u < 0.22 ? 'watch' : u < (old ? 0.4 : 0.15) ? 'cower' : u < (old ? 0.5 : 0.22) && d < 22 ? 'gelo' : 'flee';
     p.mode = 'startle'; p.t = rr(0.12, 0.4) + d / 110 + (old ? 0.2 : 0) + (gen ? rr(0.2, 0.7) : 0); if (!gen && vede && d < 25) p.flinch = Math.max(p.flinch, 0.55); if (!gen) this.passi.fuga(x, z, this.now);
-    if (d < 25 && Math.random() < 0.35 * g) this.scream(p);
+    p.urlo = d < 25 && Math.random() < 0.4 * g;
   }
   decidi(p) {
     p.gaze = undefined; p.corsa = 0; p.steerT = 0; const o = p.poi;
@@ -862,7 +868,7 @@ export class Crowd {
     this.events.push({ t: 'hands', x: p.x, z: p.z });
     return true;
   }
-  scream(p) { if (this.scrCD > 0) return; this.scrCD = 0.45; this.events.push({ t: 'scream', x: p.x, z: p.z, f: p.sex === 'f' }); }
+  scream(p) { if (this.scrCD > 0) return; this.scrCD = 0.45; this.urla.push({ t: 'scream', x: p.x, z: p.z, f: p.sex === 'f' }); }   // urla: partono col fotogramma dopo (gli spari arrivano fuori da update, che svuota events)
   // si scappa lungo la discesa del campo di fuga (verso il riparo più vicino, per vie libere); finché non è pronto, o per chi scappa da
   // solo (in fiamme, urtato), via dal pericolo scegliendo il lato libero. In strada ci si butta, ma non davanti a un'auto
   fleeSteer(p) {
@@ -871,7 +877,7 @@ export class Crowd {
       const c = PS.fuga(p.fx, p.fz, this.now);
       if (c && c.ok) {
         const o = PS.discesa(c, p.x, p.z, _d); if (o) { ta = Math.atan2(o.x - p.x, o.z - p.z); p.rip = 0; if (o.f > 60 && PS.valore(c, p.x, p.z) > 95 && Math.hypot(p.x - p.fx, p.z - p.fz) < 12 && Math.random() < 0.05) { p.mode = 'cower'; p.cower = true; p.t = rr(3, 6); return; } }   // l'unica uscita è dalla parte di chi spara: ci si butta giù
-        else if ((p.rip = (p.rip || 0) + 1) === 1) p.t = Math.min(p.t, rr(1.5, 4));   // al riparo: ancora qualche passo di corsa
+        else if ((p.rip = (p.rip || 0) + 1) === 1) p.t = Math.min(p.t, rr(2.5, 5.5));   // al riparo: ancora qualche passo di corsa
       }
       if (p.corsa > 0.2 && p.corsa < 2.5 && Math.random() < 0.5) this.contagio(p);
     }
