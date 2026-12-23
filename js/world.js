@@ -1792,7 +1792,7 @@ export class World {
     const sb = new ShopBuilder(), ground = (x, z) => this.groundAt(x, z);
     let n = 0; for (const { plan, G } of t.shopEdges) { G.ground = ground; G.wallL = plan.wallL; sb.addEdge(plan, G); if (++n % 8 === 0) yield; }
     t.shopEdges = null;
-    (t.own || (t.own = [])).push(...sb.finish(group, this.M.shopSolid));
+    const own = yield* sb.finish(group, this.M.shopSolid); (t.own || (t.own = [])).push(...own);
   }
 
   // campi sportivi: superficie col colore misurato e righe del loro sport, disegnate su canvas

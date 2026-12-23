@@ -549,7 +549,8 @@ export class ShopBuilder {
     this.quad(P(it.s - .025, o1, y0), P(it.s + .025, o1, y0), P(it.s + .025, o1, y1), P(it.s - .025, o1, y1), dk);
   }
   // chiude il riquadro: disegna l'atlante, crea le mesh; restituisce le risorse da liberare
-  finish(group, solidMat) {
+  // (gt62) a tappe: nei riquadri pieni di negozi le insegne si disegnano poche per volta
+  *finish(group, solidMat) {
     const own = [];
     if (this.SP.length) {
       const g = solida({ position: [this.SP, 3], normal: [this.SN, 3], color: [this.SC, 3] });
@@ -565,7 +566,7 @@ export class ShopBuilder {
     for (const r of order) { if (x + r.w + 2 > W) { x = 0; y += rowH; rowH = 0; } r.x = x + 1; r.y = y + 1; x += r.w + 2; rowH = Math.max(rowH, r.h + 2); }
     const Hh = Math.min(4096, Math.max(16, y + rowH));
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const g2 = cv.getContext('2d');
-    for (const r of order) { if (r.y + r.h > Hh) continue; g2.save(); g2.beginPath(); g2.rect(r.x, r.y, r.w, r.h); g2.clip(); r.draw(g2, r.x, r.y, r.w, r.h); g2.restore(); }
+    let px = 0; for (const r of order) { if (r.y + r.h > Hh) continue; if ((px += r.w * r.h) > 9e4) { px = r.w * r.h; yield; } g2.save(); g2.beginPath(); g2.rect(r.x, r.y, r.w, r.h); g2.clip(); r.draw(g2, r.x, r.y, r.w, r.h); g2.restore(); }
     for (const r of this.Q) { const u0 = r.x / W, u1 = (r.x + r.w) / W, v0 = 1 - (r.y + r.h) / Hh, v1 = 1 - r.y / Hh; this.U.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const mat = glow(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, emissive: 0x1c1c1c }), 0.85);   // insegne illuminate di sera; una faccia sola (gt62): da dentro o da dietro non si leggono a rovescio
