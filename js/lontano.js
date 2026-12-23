@@ -219,7 +219,7 @@ export class Lontano {
   // gli alberi: ogni specie prende misure e tinte medie dal modello vero (js/alberi.js)
   chiome() {
     if (this._ch) return this._ch; const forma = [], tinta = [], tronco = [];
-    SPECIE.forEach((_, t) => { const c = chiomaDi(t); forma.push(new THREE.Vector4(c.r * (t === 2 || t === 10 ? 0.75 : 0.92), (c.y1 - c.y0) / 2 * 0.94, c.cy - 0.1, c.rt)); tinta.push(new THREE.Vector3(...c.tinta)); tronco.push(new THREE.Vector3(...c.tronco)); });   // mezza larghezza, mezza altezza, centro della chioma, raggio del tronco
+    SPECIE.forEach((_, t) => { const c = chiomaDi(t); forma.push(new THREE.Vector4(c.r * (t === 2 || t === 10 ? 0.75 : 0.9), (c.y1 - c.y0) / 2 * 0.94, c.cy - 0.1, c.rt)); tinta.push(new THREE.Vector3(...c.tinta)); tronco.push(new THREE.Vector3(...c.tronco)); });   // mezza larghezza, mezza altezza, centro della chioma, raggio del tronco
     return (this._ch = { forma, tinta, tronco });
   }
   async alberi() {

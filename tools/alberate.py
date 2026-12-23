@@ -149,6 +149,7 @@ def main():
             if marg[q] < 0.35: conta['in carreggiata'] += 1; continue
             c = lc[min(N - 1, max(0, int(round((z - oz) / GS)))), min(N - 1, max(0, int(round((x - ox) / GS))))]; y = float(h[min(N - 1, max(0, int((z - oz) / GS))), min(N - 1, max(0, int((x - ox) / GS)))]); u = h01(round(x, 1), round(z, 1)); v = h01(round(x, 1), round(z, 1), 'b')
             noto = NOTI[ddb[1][q]][2] if ddb[0][q] < 1.5 else {3: 'cipresso', 7: 'oleandro'}.get(ty) if vecchio and c == 0 else None
+            if vecchio and c in (1, 2): r = max(r, min(round(3.7 + 1.5 * v, 1), round(r * (1.32 if c == 1 else 1.15), 1)))   # nei boschi le chiome si toccano
             if mur[q] < 0.5: conta['contro un muro'] += 1; continue
             if mur[q] < 6: r = min(r, max(0.7, round(mur[q] / 0.72, 1)))
             if noto:
@@ -178,7 +179,7 @@ def main():
                 elif c == 2: M = [('macchia', 6), ('leccio', 2), ('marittimo', 1.5 * c1), ('olivo', .8), ('quercia', 1), ('arbusto', 1)]
                 elif c == 9: M = [('latifoglia', 1.5), ('olivo', 2), ('quercia', 2), ('leccio', 1), ('macchia', 2), ('cipresso', .4), ('arbusto', 1)]
                 else: M = [('marittimo', .4 + 5 * max(0, c1 - .35)), ('leccio', .5 + 4 * max(0, c2 - .4)), ('quercia', .6 + 4 * max(0, .75 - c1) + (1 if y > 140 else 0)), ('macchia', 1.5), ('latifoglia', .3), ('arbusto', .3)]
-                n = scegli(M, r, u) or scegli(GIARDINO + [('macchia', 1), ('quercia', 1)], r, u) or 'arbusto'
+                n = scegli(M, r, u) or scegli(GIARDINO + [('macchia', 1), ('quercia', 1)], r, u) or ('quercia' if r > 1.5 else 'arbusto')
             k_ = SP[n]; s = min(k_[4], max(k_[3], r / k_[1]))
             if sposta: x, z = sposta; conta['accostati al cordolo'] += 1
             if occupato(s * k_[1], x, z): conta['al posto di un filare'] += 1; continue

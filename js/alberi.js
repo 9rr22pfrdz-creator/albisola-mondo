@@ -117,7 +117,8 @@ let _D = null;
 function dati() {
   if (_D) return _D; const righe = Math.ceil(NS * (NV + NL) * 9 / RIGA), A = new Float32Array(RIGA * righe * 4), F = [], conta = [];
   for (let s = 0; s < NS; s++) for (const v of [1, 0]) {
-    const f = FARE[s](!!v), n = v ? NV : NL, T = f.T.slice(0, n); conta.push(f.T.length); if (f.T.length > n) console.warn('alberi: troppi triangoli', SPECIE[s][0], v, f.T.length); for (const t of f.T) if (t.k) for (const c of t.C) { const l = (c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05) * 0.92; for (let i = 0; i < 3; i++) c[i] = mix(l, c[i] * 0.92, 0.84); }   // verdi veri: un po' spenti
+    const f = FARE[s](!!v); if (!v && s !== PALMA && s !== NANA && s !== CEDRO) { let y0 = 1e9, y1 = -1e9; for (const t of f.T) if (t.k) for (const p of t.P) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const cy = (y0 + y1) / 2; for (const t of f.T) if (t.k) t.P = t.P.map((p) => [p[0] * 1.15, cy + (p[1] - cy) * 1.07, p[2] * 1.15]); }   // la forma leggera non ha i rametti che sporgono: un po' più larga, per riempire lo stesso cielo
+    const n = v ? NV : NL, T = f.T.slice(0, n); conta.push(f.T.length); if (f.T.length > n) console.warn('alberi: troppi triangoli', SPECIE[s][0], v, f.T.length); for (const t of f.T) if (t.k) for (const c of t.C) { const l = (c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05) * 0.92; for (let i = 0; i < 3; i++) c[i] = mix(l, c[i] * 0.92, 0.84); }   // verdi veri: un po' spenti
     if (!v) F.push(f.T);
     T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const o = ((s * (NV + NL) + (v ? 0 : NV) + i) * 3 + q) * 12; A.set([...t.P[q], t.k.length ? t.k[q] : t.k], o); A.set([...t.N[q], t.U[q][0]], o + 4); A.set([...t.C[q], t.U[q][1]], o + 8); } });
   }
