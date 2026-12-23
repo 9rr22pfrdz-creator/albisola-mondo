@@ -29,6 +29,16 @@ def bocche(c):   # dove un ponte del complesso si attacca alla via: lì niente a
     from shapely.geometry import Polygon
     O, U = c['o'], c['u']; return [Polygon([(O[0] + s * U[0] + t * U[1], O[1] + s * U[1] - t * U[0]) for s, t in q['r']]).buffer(1.2) for q in c.get('piani', []) if q['n'].startswith('ponte')]
 
+def spiana_bocche(c, vx, vz, h):
+    """dove un ponte arriva a filo della strada (raso) il ciglio della via non deve spuntare dal solaio: era un gradino di 26 cm"""
+    import numpy as np, shapely
+    O, U = c['o'], c['u']; s, t = (vx - O[0]) * U[0] + (vz - O[1]) * U[1], (vx - O[0]) * U[1] - (vz - O[1]) * U[0]; n = 0
+    for q in c.get('piani', []):
+        if not q.get('raso'): continue
+        a, b, d = np.linalg.solve([[p[0], p[1], 1] for p in q['piano']], [p[2] for p in q['piano']]); y = a * s + b * t + d
+        m = shapely.contains_xy(shapely.Polygon(q['r']).buffer(.8), s, t) & (h > y - .03) & (h < y + 1); h[m] = np.floor((y[m] - .03) * 20) / 20; n += int(m.sum())
+    return n
+
 def taglia(L, BO):   # marciapiedi interrotti davanti alle bocche: erano lastre di sbieco in mezzo all'ingresso
     from shapely.geometry import LineString
     out = []
@@ -85,8 +95,7 @@ def ritocca():   # python3 tools/complessi.py --ritocca: rete e palazzi «togli�
     ng = 0
     for m in META['tiles']:
         f = f"t/{m[0]}_{m[1]}.json"; d = J(f); PP = [([q['p'][k:k + 3] for k in range(0, len(q['p']), 3)], q['w']) for q in d['br'] if q['hw'] not in ('rail', 'footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway') and 'x' not in str(q['id'])]
-        if not PP: continue
-        h = np.array(d['h']) / 20; nn = int(round(len(h) ** .5)); g = T / (nn - 1); r, c = np.divmod(np.arange(len(h)), nn); k = liscia.sotto_ponti(PP, d['ox'] + c * g, d['oz'] + r * g, h)
+        h = np.array(d['h']) / 20; nn = int(round(len(h) ** .5)); g = T / (nn - 1); r, c = np.divmod(np.arange(len(h)), nn); VX, VZ = d['ox'] + c * g, d['oz'] + r * g; k = liscia.sotto_ponti(PP, VX, VZ, h) + sum(spiana_bocche(q, VX, VZ, h) for q in CFG)
         if k: ng += k; d['h'] = [u if abs(v * 20 - u) < .5 else round(float(v * 20), 1) for u, v in zip(d['h'], h)]; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
     # capannoni a cavallo dei binari: resta il tetto (build_world.py li riconosce da sé, livelli.sui_binari); auto fuori dalle bocche dei ponti
     from shapely import delaunay_triangles
@@ -193,6 +202,7 @@ def stendi():
                     d_ = ln.project(Point(r.gx[j, i], r.gz[j, i])); a, b, o = ln.interpolate(max(0, d_ - .5)), ln.interpolate(d_ + .5), ln.interpolate(d_); L = math.dist((a.x, a.y), (b.x, b.y)); nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
                     giu.append((r, j, i, min(r.H[j, i], *(quota(o.x + nx * fs * v, o.y + nz * fs * v) for v in (2.6, 4.2)))))
             for r, j, i, y in giu: r.H[j, i] = y
+        for r in zona: spiana_bocche(c, r.gx.ravel(), r.gz.ravel(), hh := r.H.ravel().copy()); r.H = hh.reshape(r.H.shape)   # anche i vertici fermi sotto la via: lì serve
         for r in zona: r.d['h'] = [int(round(v * 20)) for v in r.H.ravel()]; r.H = np.array(r.d['h'], float).reshape(N, N) / 20
 
         # ---- via quello che c'era
