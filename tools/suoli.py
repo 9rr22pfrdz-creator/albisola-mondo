@@ -296,7 +296,7 @@ def sosta(v, n_):
                     if hr(*vid, sg, round(um), 'moto') < moto:
                         for y in range(int(lst // 1.0)):
                             if hr(*vid, sg, round(um), y, 'm') < .8:
-                                p = pos(u0 + w * lst + .5 + y * (lst - .4) / max(1, lst // 1.0), e + 1.02 + .1 * hr(um, y)); auto(p[0], p[1], math.atan2(-p[3] * sg, p[2] * sg) + math.pi * (hr(um, y, 'v') < .6) + .22 * (hr(um, 'v2') - .2), 10 + int(hr(um, y, 't') * (4 if qq else 2)), um, y)   # fuori dalle vie guardate a mano solo due modelli: meno chiamate di disegno
+                                p = pos(u0 + w * lst + .5 + y * (lst - .4) / max(1, lst // 1.0), e + 1.02 + .1 * hr(um, y)); auto(p[0], p[1], math.atan2(-p[3] * sg, p[2] * sg) + math.pi * (hr(um, y, 'v') < .6) + .22 * (hr(um, 'v2') - .2), 10 + int(hr(um, y, 't') * (4 if qq else 1)), um, y)   # fuori dalle vie guardate a mano un modello solo: meno chiamate di disegno
                                
                         for y in range(1, int(lst // 1.0)): b_, a_ = pos(u0 + w * lst + y * lst / int(lst // 1.0), e + .5), pos(u0 + w * lst + y * lst / int(lst // 1.0), e + AUTO - .1); dec(0, .08, 0, 0, [a_[:2], b_[:2]])
                     elif h_ < piene:
