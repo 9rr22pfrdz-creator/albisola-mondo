@@ -29,6 +29,16 @@ def bocche(c):   # dove un ponte del complesso si attacca alla via: lì niente a
     from shapely.geometry import Polygon
     O, U = c['o'], c['u']; return [Polygon([(O[0] + s * U[0] + t * U[1], O[1] + s * U[1] - t * U[0]) for s, t in q['r']]).buffer(1.2) for q in c.get('piani', []) if q['n'].startswith('ponte')]
 
+def taglia(L, BO):   # marciapiedi interrotti davanti alle bocche: erano lastre di sbieco in mezzo all'ingresso
+    from shapely.geometry import LineString
+    out = []
+    for o in L:
+        ln = LineString(list(zip(o[2][::2], o[2][1::2])))
+        if not any(b.intersects(ln) for b in BO): out.append(o); continue
+        for b in BO: ln = ln.difference(b.buffer(o[1] / 2))
+        out += [[*o[:2], [round(v, 2) for xz in g.coords for v in xz]] for g in getattr(ln, 'geoms', [ln]) if g.length > .6]
+    return out
+
 def togli_vie(WAYS, log=print):
     v = [w for c in CFG for w in c['vie'] if WAYS.pop(w, None)]
     log('complessi: vie e corpi OSM disegnati a parte', len(v))
@@ -84,7 +94,9 @@ def ritocca():   # python3 tools/complessi.py --ritocca: rete e palazzi «togli�
     TET = set(json.load(open(os.path.join(ROOT, 'tools', 'complessi.json'))).get('tettoie', ())); BO = [b for c in CFG for b in bocche(c)]; na = 0; tet = []
     for m in META['tiles']:
         f = f"t/{m[0]}_{m[1]}.json"; d = J(f); L = [q for q in d['b'] if q['id'].split('_p')[0].split('_k')[0] in TET]; AU = [q for q in d.get('cars', ()) if not any(b.contains(Point(q[0], q[1])) for b in BO)]
-        if not L and len(AU) == len(d.get('cars', ())): continue
+        SW = taglia(d.get('sw', []), BO)
+        if not L and len(AU) == len(d.get('cars', ())) and SW == d.get('sw', []): continue
+        if 'sw' in d: d['sw'] = SW
         na += len(d.get('cars', ())) - len(AU); d['cars'] = AU; d['b'] = [q for q in d['b'] if q not in L]; m[2] = len(d['b']); via += L; tet += [q['id'] for q in L]
         for q in L:
             p = pol(q); nn = int(round(len(d['h']) ** .5)); i, j = (int(round((v - o) / (T / (nn - 1)))) for v, o in ((p.centroid.x, d['ox']), (p.centroid.y, d['oz'])))
@@ -195,6 +207,7 @@ def stendi():
             d['b'] = keep
             for k in ('trees', 'cars', 'props', 'umb', 'zeb', 'ex', 'ar'):
                 if k in d: d[k] = [o for o in d[k] if not dentro(o[0], o[1])]
+            if 'sw' in d: d['sw'] = taglia(d['sw'], BO)
             if 'cars' in d: d['cars'] = [o for o in d['cars'] if not any(b.contains(Point(o[0], o[1])) for b in BO)]
             for k in ('sw', 'wl'):
                 if k in d: d[k] = [o for o in d[k] if not LineString(list(zip(o[2][::2], o[2][1::2]))).intersects(AREA.buffer(-.5))]
