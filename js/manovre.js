@@ -24,10 +24,10 @@ export const MANOVRE = {
     const o = this._o, B = M.B; for (let k = 0; k < 3; k++) { this.net.pos(B, M.s, 0, o); M.s = clamp(M.s + (c.x - o.x) * o.tx + (c.z - o.z) * o.tz, 0, B.L); }
     this.net.pos(B, M.s, 0, o); M.ox = o.x; M.oz = o.z; M.tx = o.tx; M.tz = o.tz; M.lat = (c.z - o.z) * o.tx - (c.x - o.x) * o.tz; M.dy = ang(Math.atan2(o.tx, o.tz) - c.yaw);
   },
-  // la posa dopo un passo di ds metri (negativo: indietro) a ruote sterzate: gira attorno all'asse dietro
+  // la posa dopo un passo di ds metri (negativo: indietro) a ruote sterzate: gira attorno all'asse dietro. Quasi dritta, punta alla corsia
   passo(c, M, ds, q) {
-    const rag = Math.max(2.4, c.L * 1.02), k = Math.min(1, Math.abs(M.dy) * 1.6 + 0.05) / rag, b = c.L * 0.3, s = Math.sin(c.yaw), z = Math.cos(c.yaw);
-    q.yaw = c.yaw + Math.abs(ds) * k * M.sg; const m = (c.yaw + q.yaw) / 2; q.x = c.x - s * b + Math.sin(m) * ds + Math.sin(q.yaw) * b; q.z = c.z - z * b + Math.cos(m) * ds + Math.cos(q.yaw) * b; return q;
+    const rag = Math.max(2.4, c.L * 1.02), gi = Math.abs(M.dy) < 1.2 ? M.dy + (ds > 0 ? clamp((M.lat - M.B.lane) * 0.14, -0.55, 0.55) : 0) : 0, sg = gi ? Math.sign(gi) : M.sg, k = Math.min(1, gi ? Math.abs(gi) * 1.6 : 1) / rag, b = c.L * 0.3, s = Math.sin(c.yaw), z = Math.cos(c.yaw);
+    q.yaw = c.yaw + Math.abs(ds) * k * sg; const m = (c.yaw + q.yaw) / 2; q.x = c.x - s * b + Math.sin(m) * ds + Math.sin(q.yaw) * b; q.z = c.z - z * b + Math.cos(m) * ds + Math.cos(q.yaw) * b; return q;
   },
   // c'è posto per andare ancora un po' in quel verso? Dentro la strada (poco oltre il bordo solo se serve), senza toccare niente
   varco(c, M, dir) {
@@ -51,6 +51,7 @@ export const MANOVRE = {
     const ok = this.varco(c, M, M.dir), vt = ok ? M.dir * (M.dir > 0 ? (M.pan ? 4.2 : 2.5) : M.pan ? 3 : 1.7) : 0, a = ok ? (M.pan ? 5 : 2.4) : 9;
     c.v += clamp(vt - c.v, -a * dt, a * dt); c.brk = !ok || M.dir < 0 && c.v > 0 ? 1 : 0;
     if (!ok && Math.abs(c.v) < 0.1 && (M.w = (M.w || 0) + dt) > (M.pan ? 0.15 : 0.4)) { M.no = M.d < 0.3 ? M.no + 1 : 0; M.dir = -M.dir; M.n++; M.d = 0; M.w = 0; c.v = 0; }
+    else if (ok && M.dir < 0 && M.d > (Math.abs(M.dy) < 0.8 ? 2.5 : 7)) { M.dir = 1; M.n++; M.d = 0; }   // indietro solo quel che serve (gt60)
     const q = this.passo(c, M, c.v * dt, this._mq); M.d += Math.abs(c.v * dt); c.x = q.x; c.z = q.z; c.yaw = q.yaw; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw);
     const y = this.world.surfaceAt(c.x, c.z, c.y + 0.6); if (Math.abs(y - c.y) < 2.5) c.y += (y - c.y) * Math.min(1, dt * 12); c.pitch *= Math.exp(-3 * dt);
   },
