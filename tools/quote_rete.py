@@ -27,7 +27,7 @@ LAMC = 650.0                      # rigidezza: lisciatura su ~6 m dove c'è il r
 # centimetri), con una rigidezza che cresce col rango della via (lunghezza ∝ radice quarta: 9 m le residenziali, 24 l'autostrada).
 # Le ondine del rilievo, pochi cm ogni 15-20 m, a 50 km/h erano dossi. Non va messa nella prima passata: lì una via rigida
 # scarta il DTM e in collina se ne va di 10 m (provato)
-WA = 0.5
+WA = 0.35
 RIG = {10: 250.0, 9: 100.0, 8: 40.0, 7: 30.0, 6: 16.0, 5: 5.0, 4: 4.0, 3: 2.5, 2: 1.0}
 WD, WT, WREG = 0.5, 0.03, 5e-5    # pesi per metro: rilievo, DTM, ancoraggio minimo
 WG, WTIE, WLAND, WX, WC = 40.0, 2000.0, 30.0, 10.0, 300.0
