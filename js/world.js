@@ -834,17 +834,22 @@ export class World {
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
   // restare fuori dal rettangolo dell'auto con 0,5 m di margine
-  // (gt60) auto in sosta col centro dentro un palazzo (piante e strisce di sosta non combaciano al metro): non si mettono
-  nelMuro(B, c) {
-    let y = null; for (const b of B) { if (!inRing(c[0], c[1], b.r)) continue; if (y === null) y = c[5] === undefined ? this.groundAt(c[0], c[1]) : c[5]; if (b.y1 > y + 0.4 && !(b.y0 > y + 1.2)) return true; }
-    return false;
-  }
   sullaPorta(c) {
     const s = Math.sin(c[2]), k = Math.cos(c[2]);
     for (const q of this.porte) {
       const dx = q[0] - c[0], dz = q[1] - c[1]; if (dx > 5 || dx < -5 || dz > 5 || dz < -5) continue;
       if (Math.abs(dx * s + dz * k) < 2.75 && Math.abs(dx * k - dz * s) < 1.5) return true;
     }
+    return false;
+  }
+  // (gt60) auto in sosta col centro dentro un palazzo o a cavallo di un muro di sostegno (piante e strisce di sosta non combaciano al metro): non si mettono
+  nelMuro(t, B, c) {
+    if (c[5] === undefined) {
+      const f = Math.sin(c[2]), k = Math.cos(c[2]), D = this.TILE - 0.01, qui = (v, o) => (v < o ? o : v > o + D ? o + D : v); let mi = 1e9, ma = -1e9;   // sul bordo il riquadro accanto può non esserci ancora
+      for (let i = 0; i < 4; i++) { const a = i & 1 ? 1.3 : -1.3, l = i & 2 ? 0.7 : -0.7, h = this.groundAt(qui(c[0] + f * a + k * l, t.ox), qui(c[1] + k * a - f * l, t.oz)); if (h < mi) mi = h; if (h > ma) ma = h; }
+      if (ma - mi > 1.1) return true;
+    }
+    let y = null; for (const b of B) { if (!inRing(c[0], c[1], b.r)) continue; if (y === null) y = c[5] === undefined ? this.groundAt(c[0], c[1]) : c[5]; if (b.y1 > y + 0.4 && !(b.y0 > y + 1.2)) return true; }
     return false;
   }
   // autostrade (rango 10, più 1.5 m per lato) e dentro le gallerie con 25 m d'imbocco niente alberi, cespugli, arredo,
@@ -1236,7 +1241,7 @@ export class World {
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
     const byLo = new Map();
     d.cars.forEach((c, ci) => {
-      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(d.b, c)) return;
+      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
