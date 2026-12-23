@@ -103,7 +103,7 @@ export class Walker {
   }
   // sopra i piedi c'è un piano g più alto di un gradino (impalcato, molo, volta di una galleria): se sotto ce n'è un altro il suolo è
   // quello, a terra e in volo; se no g (il terreno sale davvero: ci si torna sopra)
-  sotto(x, z, g) { const s = this.w.surfaceAt(x, z, this.y - 1.7); return s <= this.y + 0.05 ? s : g; }
+  sotto(x, z, g) { for (const q of [this.y - 1.7, g - 3.1]) { const s = this.w.surfaceAt(x, z, q); if (s <= this.y + 0.05) return s; } return g; }   // 3,1: una galleria si «vede» da tre metri sotto
   // stretto fra due solidi (l'intercapedine fra un palazzo e un muro): si va verso (ax, az), o lungo un solo asse, purché non si finisca
   // più a ridosso di adesso; se no in una fessura più stretta del corpo si restava fermi per sempre (gt60)
   libero(ax, az) {
