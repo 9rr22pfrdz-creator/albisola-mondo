@@ -70,6 +70,8 @@ def sample(A, x, z):
 # ------------------------------------------------------------------ OSM
 log('OSM')
 N, WAYS, RELS = osmload.load(DS)
+import complessi   # (gt60) centri commerciali e simili su più livelli: le vie e i corpi che si disegnano loro (dopo, sui riquadri)
+complessi.togli_vie(WAYS, log)
 nid = np.array(list(N.keys())); lon = np.array([N[k][0] for k in nid]); lat = np.array([N[k][1] for k in nid])
 nx_, nz_ = geo.L(lon, lat)
 NP = {int(k): (float(a), float(b)) for k, a, b in zip(nid, nx_, nz_)}
