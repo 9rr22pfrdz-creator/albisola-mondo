@@ -24,6 +24,7 @@ const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...CAPO_PUNTI], LONT
 const VUOTI = PUNTI.flatMap((o) => [...(o.libero ? [[o.x, o.z, o.libero]] : []), ...(o.vuoti || [])]);
 export function sgombra(d) {
   for (const o of PUNTI) if (o.muri && d.wl && Math.abs(o.x - d.ox - 100) < 260 && Math.abs(o.z - d.oz - 100) < 260) d.wl = d.wl.filter((w) => { if (w[0] > 4 || !o.muri(w)) return true; (d.wlx || (d.wlx = [])).push(w); return false; });
+  for (const o of PUNTI) if (o.arte && d.ar && Math.abs(o.x - d.ox - 100) < 120 && Math.abs(o.z - d.oz - 100) < 120) d.ar = d.ar.filter((a) => Math.hypot(a[0] - o.x, a[1] - o.z) > o.arte);   // sculture generiche al posto di quelle disegnate
   const V = VUOTI.filter((v) => v[0] > d.ox - v[2] && v[0] < d.ox + 200 + v[2] && v[1] > d.oz - v[2] && v[1] < d.oz + 200 + v[2]); if (!V.length) return;
   for (const k of ['trees', 'props', 'umb', 'cars']) if (d[k]) d[k] = d[k].filter((o) => !V.some((v) => Math.hypot(o[0] - v[0], o[1] - v[1]) < v[2]));
 }
