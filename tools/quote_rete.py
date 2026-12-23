@@ -23,6 +23,12 @@ from shapely import STRtree
 from shapely.geometry import Point
 
 LAMC = 650.0                      # rigidezza: lisciatura su ~6 m dove c'è il rilievo, ~12 m dove c'è solo il DTM
+# (gt60) seconda passata, di sola lisciatura: ancorata alle quote già risolte (WA per metro, stretta: il profilo si sposta di
+# centimetri), con una rigidezza che cresce col rango della via (lunghezza ∝ radice quarta: 9 m le residenziali, 24 l'autostrada).
+# Le ondine del rilievo, pochi cm ogni 15-20 m, a 50 km/h erano dossi. Non va messa nella prima passata: lì una via rigida
+# scarta il DTM e in collina se ne va di 10 m (provato)
+WA = 0.35
+RIG = {10: 250.0, 9: 100.0, 8: 40.0, 7: 30.0, 6: 16.0, 5: 5.0, 4: 4.0, 3: 2.5, 2: 1.0}
 WD, WT, WREG = 0.5, 0.03, 5e-5    # pesi per metro: rilievo, DTM, ancoraggio minimo
 WG, WTIE, WLAND, WX, WC = 40.0, 2000.0, 30.0, 10.0, 300.0
 CD, CT = 1.5, 1.0                 # scala (m) oltre la quale un dato perde peso: rilievo, DTM
@@ -55,7 +61,8 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
     hasd = ~np.isnan(ydbt)
 
     R, Cc, V, Wt, Bb = [], [], [], [], []      # righe a peso fisso
-    nrow = [0]
+    nrow = [0]; RF = {}   # righe di rigidezza → moltiplicatore della seconda passata
+    def rig(w): return RIG.get(int(w['rank']), 1.0)
     def row(cols, coefs, w, b=0.0):
         r = nrow[0]; nrow[0] += 1
         for c, v in zip(cols, coefs): R.append(r); Cc.append(c); V.append(v)
@@ -63,13 +70,14 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
 
     # rigidezza dentro ogni via (e attraverso la chiusura degli anelli)
     for i, w in enumerate(ways):
-        s = w['s']; n = len(s); o = int(off[i])
+        s = w['s']; n = len(s); o = int(off[i]); r0 = nrow[0]
         for k in range(1, n - 1):
             h1, h2 = s[k] - s[k - 1], s[k + 1] - s[k]; q = 2.0 / (h1 * h2 * (h1 + h2))
             row([o + k - 1, o + k, o + k + 1], [h2 * q, -(h1 + h2) * q, h1 * q], LAMC * (h1 + h2) / 2)
         if w.get('closed') and n >= 4:
             h1, h2 = s[-1] - s[-2], s[1] - s[0]; q = 2.0 / (h1 * h2 * (h1 + h2))
             row([o + n - 2, o, o + 1], [h2 * q, -(h1 + h2) * q, h1 * q], LAMC * (h1 + h2) / 2)
+        RF.update(dict.fromkeys(range(r0, nrow[0]), rig(w)))
 
     # nodi: incidenze (via, stazione)
     inc = collections.defaultdict(list)
@@ -118,7 +126,7 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
             h1 = abs(sa[1] - sa[0]) if ea == 0 else abs(sa[-1] - sa[-2]); h2 = abs(sb[1] - sb[0]) if eb == 0 else abs(sb[-1] - sb[-2])
             if h1 < 0.2 or h2 < 0.2 or pa == pb: continue
             q = 2.0 / (h1 * h2 * (h1 + h2))
-            row([pa, ca, pb], [h2 * q, -(h1 + h2) * q, h1 * q], LAMC * (h1 + h2) / 2); nthru += 1
+            row([pa, ca, pb], [h2 * q, -(h1 + h2) * q, h1 * q], LAMC * (h1 + h2) / 2); nthru += 1; RF[nrow[0] - 1] = min(rig(ways[wa]), rig(ways[wb]))
         # innesti: la via A resta sulla superficie di B finché le due carreggiate si sovrappongono (prima: finché l'asse
         # di A stava dentro la carreggiata di B; negli innesti ad angolo stretto la via minore correva per 30 m a un
         # metro dall'altra ma 5 m più in alto, e la griglia del terreno non può fare quel gradino)
@@ -223,6 +231,14 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
         sl = AS @ y
         act = (np.abs(sl) > sg) | (act & (np.abs(sl) > 0.9 * sg) & (np.sign(sl) == sgn_))
         sgn_ = np.where(act, np.sign(sl), 0.0)
+    # lisciatura ancorata; dove si allontanerebbe di oltre 25 cm (dossi veri, cambi di pendenza forti) l'ancora si stringe
+    A = sparse.csr_matrix((V, (R, Cc)), shape=(nrow[0], NV)); W = np.array(Wt); b = np.array(Bb)
+    for r, f in RF.items(): W[r] *= f
+    M0 = (A.T @ sparse.diags(W) @ A).tocsr(); b0 = A.T @ (W * b); ws = np.where(act, WG * sh, 0.0); M0 = M0 + AS.T @ sparse.diags(ws) @ AS; b0 = b0 + AS.T @ (ws * sgn_ * sg)
+    if AC is not None: wc = np.where(cact, WC, 0.0); M0 = M0 + AC.T @ sparse.diags(wc) @ AC; b0 = b0 + AC.T @ (wc * cb)
+    wa = WA * hbar; y1 = y
+    for _ in range(4): y = spsolve((M0 + sparse.diags(wa)).tocsc(), b0 + wa * y1); wa = np.where(np.abs(y - y1) > 0.25, wa * 6, wa)
+    stats['lisciatura: scarto 95° e massimo'] = (round(float(np.percentile(np.abs(y - y1), 95)), 3), round(float(np.abs(y - y1).max()), 2))
     sl = np.abs(AS @ y)
     if AC is not None: stats['franchi attivi'] = int(cact.sum()); stats['franchi'] = len(clear)
     stats.update({'incognite': NV, 'nodi legati': ntie, 'proseguimenti': nthru, 'innesti': nland,

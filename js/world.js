@@ -382,6 +382,53 @@ function molo(P, C, ring, tri, top, massi, pochi) {
 }
 
 const _pr = [0, 0];
+// ---- piano di guida su ponti e gallerie (gt60). Prima si prendeva il primo tratto del tubo (o il più alto del ponte) entro la
+// semilarghezza, fermo alla quota del suo capo: con tratti di 4 m la strada in pendenza era una scala, un gradino a ogni tratto
+// (42 cm nella galleria Cantalupo), più 3-5 cm fissi a ogni testata. Ora: il tratto giusto è quello fra i due piani bisettori
+// in cui si sta, la quota è una curva a tangente continua, e alle estremità il piano sfuma nella strada che arriva
+const VIAC = 8, SOPRA = 0.02, IMB = 8, TES = 4;   // cella dell'indice, piano sopra i vertici, quanto prosegue oltre l'imbocco e la testata
+const liscio = (f) => (f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f));
+function viaDi(u, tubo) {
+  const X = [], Y = [], Z = [], p = u.p; for (let k = 0; k + 2 < p.length; k += 3) { const n = X.length; if (n && Math.hypot(p[k] - X[n - 1], p[k + 2] - Z[n - 1]) < 0.05) continue; X.push(p[k]); Y.push(p[k + 1]); Z.push(p[k + 2]); }
+  const n = X.length; if (n < 2) return null; const TX = [], TZ = [], M = [], L = [];
+  for (let k = 0; k + 1 < n; k++) L.push(Math.hypot(X[k + 1] - X[k], Z[k + 1] - Z[k]));
+  for (let k = 0; k < n; k++) {
+    const a = Math.max(0, k - 1), b = Math.min(n - 2, k); let x = (X[a + 1] - X[a]) / L[a] + (X[b + 1] - X[b]) / L[b], z = (Z[a + 1] - Z[a]) / L[a] + (Z[b + 1] - Z[b]) / L[b]; const l = Math.hypot(x, z) || 1; TX.push(x / l); TZ.push(z / l);
+    const ga = (Y[a + 1] - Y[a]) / L[a], gb = (Y[b + 1] - Y[b]) / L[b]; M.push(a === b ? ga : (ga * L[b] + gb * L[a]) / (L[a] + L[b]));   // pendenza nel vertice: parabola per i tre punti
+  }
+  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, r: { d: 0, y: 0, w: 0 } };
+}
+// quota dell'impalcato v in (x, z) → v.r: distanza dall'asse, quota, peso (1 dentro, sfuma a 0 oltre i capi); false se non ci si sta sopra
+function sullaVia(v, K, x, z) {
+  const { X, Y, Z, TX, TZ, M, L, n, E } = v, R = v.r; R.d = 1e9;
+  for (const k of K) {
+    const ax = x - X[k], az = z - Z[k], ux = (X[k + 1] - X[k]) / L[k], uz = (Z[k + 1] - Z[k]) / L[k], d = Math.abs(ax * uz - az * ux); if (d > v.hw || d >= R.d) continue;
+    const a = ax * TX[k] + az * TZ[k], b = (X[k + 1] - x) * TX[k + 1] + (Z[k + 1] - z) * TZ[k + 1]; let y, w = 1;
+    if (a < 0) { if (k || a < -E) continue; y = Y[0] + M[0] * a; w = v.tubo ? 1 - liscio((-a - 3.6) / (E - 3.6)) : 1 - liscio(-a / E); }
+    else if (b < 0) { if (k < n - 2 || b < -E) continue; y = Y[n - 1] - M[n - 1] * b; w = v.tubo ? 1 - liscio((-b - 3.6) / (E - 3.6)) : 1 - liscio(-b / E); }
+    else {
+      const f = a / (a + b || 1), g = 1 - f, l = L[k];
+      y = Y[k] * g * g * (1 + 2 * f) + Y[k + 1] * f * f * (3 - 2 * f) + l * f * g * (M[k] * g - M[k + 1] * f);
+    }
+    R.d = d; R.y = y + SOPRA; R.w = w;
+  }
+  return R.d < 1e8;
+}
+// superficie nel punto fra gli impalcati della cella V e il suolo g: { y, tubo }. Più impalcati quasi alla stessa quota fanno
+// una media pesata dalla distanza dal bordo (rampe che si staccano, canne che si toccano): spostandosi non si salta mai
+const _sv = { y: 0, tubo: false };
+function suVia(V, x, z, y, g, su) {
+  let top = -1e9, tb = 0, ty = 0;
+  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !(su < 1 && v.r.y < y - 0.8 && g < y + 0.4 && g > y - 0.4); }   // le ruote di chi passa sopra la volta stanno sul suolo
+    else if (v.r.y >= y + su) v.on = false; else if (v.r.y > top && v.r.y > g - 0.6) top = v.r.y; }
+  if (top > -1e8) {
+    let W = 0, S = 0, m = 0; for (const q of V) { const v = q.v; if (!v.on || v.tubo || v.r.y < top - 0.7) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 1.5) + 1e-6; W += w; S += w * v.r.y; if (v.r.w > m) m = v.r.w; }
+    const d = S / W - g; if (d > 0) g += d * (m + (1 - m) * Math.min(1, Math.max(0, (d - 0.15) / 0.3)));   // dove il suolo cade via l'impalcato regge da solo
+  }
+  let W = 0, S = 0; for (const q of V) { const v = q.v; if (!v.on || !v.tubo) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 2) + 1e-6, dy = Math.abs(v.r.y - y) + 0.3; W += w / dy; S += w / dy * v.r.y; if (v.r.w > tb) tb = v.r.w; }
+  if (W) { ty = S / W; const d = g - ty; _sv.tubo = tb > 0.999; _sv.y = tb > 0.999 || Math.abs(d) > 0.8 ? ty : ty + d * (1 - tb); if (Math.abs(d) > 0.8) _sv.tubo = true; return _sv; }
+  _sv.y = g; _sv.tubo = false; return _sv;
+}
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
@@ -430,7 +477,7 @@ export class World {
     return d + (c - d) * (1 - fi) + (b - d) * (1 - fj);
   }
   // superficie guidabile: terreno o impalcato di un ponte (il più alto sotto y+tolleranza)
-  surfaceAt(x, z, y = 1e9) {
+  surfaceAt(x, z, y = 1e9, su = 1.6) {   // su: di quanto si sale su un impalcato (l'auto poco: il ciglio della via di sopra non la solleva, gt60)
     let g = this.groundAt(x, z);
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
     const k = ti + '_' + tj, t = this.tiles.get(k);
@@ -438,34 +485,11 @@ export class World {
       if (!g.out || y < g.fl - 3) continue; const p = garLocal(g, x, z); if (!p) continue;
       return p[1] < 1.2 ? g.out + (g.fl - g.out) * Math.max(0, p[1]) / 1.2 : g.fl;
     }
-    if (t && t.tunnels.length && y < 1e8) {   // dentro una galleria: conta l'impalcato, non il monte sopra
-      for (const tu of t.tunnels) {
-        const p = tu.p, hw = tu.w / 2 + 1.5;   // oltre le pareti (w/2+1): dentro il tubo si è sempre "in galleria", anche nelle curve
-        for (let k = 0; k + 5 < p.length; k += 3) {
-          const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
-          const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; let u = ((x - ax) * dx + (z - az) * dz) / L2;
-          u = Math.max(0, Math.min(1, u));   // niente buchi sul lato esterno delle curve tra un tratto e l'altro
-          const px = ax + dx * u, pz = az + dz * u; if ((x - px) ** 2 + (z - pz) ** 2 > hw * hw) continue;
-          const deck = ay + (by - ay) * u + 0.03;
-          if (y < deck + 3.5 && y > deck - 3) return deck;
-        }
-      }
-    }
     if (t && t.swGrid) g += this.sidewalkLift(t, x, z);
-    if (t && t.bridges.length) {
-      for (const br of t.bridges) {
-        const p = br.p, hw = br.w / 2 + 0.3;
-        for (let k = 0; k + 5 < p.length; k += 3) {
-          const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
-          const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1; let u = ((x - ax) * dx + (z - az) * dz) / L2;
-          // (gt56) niente fessure: ai nodi interni il giunto è tondo (lato esterno delle curve), alle due estremità il piano
-          // continua di 1,5 m, dove i dati lasciano un vuoto tra un ponte e il seguente o la strada
-          const e = 1.5 / Math.sqrt(L2), v = Math.max(k ? 0 : -e, Math.min(k + 8 < p.length ? 1 : 1 + e, u)); u = Math.max(0, Math.min(1, u));
-          const px = ax + dx * v, pz = az + dz * v; if ((x - px) ** 2 + (z - pz) ** 2 > hw * hw) continue;
-          const deck = ay + (by - ay) * u + 0.05;
-          if (deck > g && deck < y + 1.6) g = deck;
-        }
-      }
+    const V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC));
+    if (V) {
+      const s = suVia(V, x, z, y, g, su); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
+      g = s.y;
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
     const pk = this.pierK && this.pierK.get(k);
@@ -479,6 +503,20 @@ export class World {
     // (gt59) tetti piani su cui si è atterrati (js/para.js, js/velivoli.js): si calpestano; pochi e solo quando ci sono
     if (this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
     return g;
+  }
+  // ponti e gallerie di un riquadro nell'indice del piano di guida (una volta sola: ogni riquadro toccato li ripete)
+  impalca(t) {
+    const V = this.vie || (this.vie = new Map()), S = this.vieN || (this.vieN = new Set());
+    for (const [L, tubo] of [[t.tunnels, true], [t.bridges, false]]) for (const u of L) {
+      const n = (tubo ? 'g' : 'p') + u.id + '_' + u.p[0] + '_' + u.p[2]; if (S.has(n)) continue; S.add(n);
+      const v = viaDi(u, tubo); if (!v) continue; const m = v.hw + v.E;
+      for (let k = 0; k + 1 < v.n; k++) {
+        const x0 = Math.min(v.X[k], v.X[k + 1]) - m, x1 = Math.max(v.X[k], v.X[k + 1]) + m, z0 = Math.min(v.Z[k], v.Z[k + 1]) - m, z1 = Math.max(v.Z[k], v.Z[k + 1]) + m;
+        for (let i = Math.floor((x0 - this.x0) / VIAC); i <= Math.floor((x1 - this.x0) / VIAC); i++) for (let j = Math.floor((z0 - this.z0) / VIAC); j <= Math.floor((z1 - this.z0) / VIAC); j++) {
+          const c = i * 65536 + j; if (!V.has(c)) V.set(c, []); const A = V.get(c); if (A.length && A[A.length - 1].v === v) A[A.length - 1].k.push(k); else A.push({ v, k: [k] });
+        }
+      }
+    }
   }
   // rampa: piede in (x, z) alla quota y (null finché non si sa), lunga L verso a, larga W, alta H in cima; vale in tutti i riquadri che tocca
   addRamp(r) {
@@ -716,7 +754,7 @@ export class World {
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [] };   // lc e props: js/passi.js (sabbia, fermate, panchine)
-    this.tiles.set(k, t);
+    this.tiles.set(k, t); this.impalca(t);
     this.clearWays(d);
     // terreno
     const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);

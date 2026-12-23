@@ -1,7 +1,7 @@
 import { stepVolo, placeVolo } from './volo.js?v=gt59';   // velivoli (gt59)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
-const G = 9.81;
+const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
 export const CAR_SPEC = {
   m: 1280, Iz: 1750, a: 1.25, b: 1.35, h: 0.5, r: 0.33,
   idle: 900, redline: 7200, limiter: 7400,
@@ -52,6 +52,7 @@ export class Car {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0; this.lean = 0; this.leanV = 0; this.dem = 0;
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
+    this.dS = 0; this.vS = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
     this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt51; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // il NOS spinge solo col gas giù, in marcia avanti, con le ruote a terra e un po' di velocità (gt58)
@@ -74,7 +75,11 @@ export class Car {
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
     if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : this.w.surfaceAt(x, z); }
     if (this.S.volo) placeVolo(this); else this.A = null;
+    this.sosta();
   }
+  // scocca ferma sulle molle alla quota di adesso (messo giù, rimesso in strada, sceso)
+  get yS() { return this.y + this.dS; }   // si ricorda lo scarto, non la quota: chi sposta l'auto cambiando y la scocca se la porta dietro
+  sosta() { this.dS = 0; this.zr = undefined; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = 0; }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
@@ -133,6 +138,19 @@ export class Car {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
     const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
     for (let i = 0; i < n; i++) this.step(h, inp);
+  }
+  // sospensioni (gt60): car.y resta la quota della strada sotto l'auto (la fisica della guida, i salti e gli urti sono quelli di
+  // prima), la scocca (yS) ci sta sopra su molle smorzate e la camera segue la scocca. La strada che sentono le molle è la media
+  // delle quattro ruote; la sua velocità verticale entra già filtrata, così una salita costante non lascia indietro la scocca e
+  // il cambio di pendenza fra due triangoli del terreno non arriva più come una botta. In aria la scocca va con l'auto
+  molla(dt, y0, z, pitch, roll) {
+    let yS = y0 + this.dS; const e = yS - this.y; if (e > 0.6 || e < -0.6 || e !== e) { this.sosta(); return; }
+    const zr = this.air ? this.y : this.y + clamp(z, -0.1, 0.1), v0 = this.zr === undefined || Math.abs(zr - this.zr) > 0.6 ? 0 : clamp((zr - this.zr) / dt, -12, 12); this.zr = zr;
+    this.vR += (v0 - this.vR) * Math.min(1, dt * (this.air ? 60 : 22));
+    this.vS += (90 * (zr - yS) + 15 * (this.vR - this.vS)) * dt; yS += this.vS * dt;
+    let d = yS - this.y; if (d > 0.14) { d = 0.14; if (this.vS > this.vR) this.vS = this.vR; } else if (d < -0.14) { d = -0.14; if (this.vS < this.vR) this.vS = this.vR; }   // fine corsa
+    this.dS = d;
+    const w = this.air ? 1.6 : 15; this.pV += ((pitch - this.pitch) * w * w - 2 * w * this.pV) * dt; this.pitch += this.pV * dt; this.rV += ((roll - this.roll) * w * w - 2 * w * this.rV) * dt; this.roll += this.rV * dt;
   }
   step(dt, inp) {
     if (this.S.volo) return stepVolo(this, dt, inp);   // aerei, elicotteri e idrovolante: js/volo.js (gt59)
@@ -227,8 +245,8 @@ export class Car {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), rx = -fz, rz = fx;   // avanti, destra
     const yRef = this.y;
     const pw = this.pw, ps = this.ps;
-    const hF = w.surfaceAt(this.x + fx * pw, this.z + fz * pw, yRef), hB = w.surfaceAt(this.x - fx * pw, this.z - fz * pw, yRef);
-    const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef);
+    const hF = w.surfaceAt(this.x + fx * pw, this.z + fz * pw, yRef, SU), hB = w.surfaceAt(this.x - fx * pw, this.z - fz * pw, yRef, SU);
+    const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef, SU), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef, SU);
     const ground = (hF + hB + hR + hL) / 4;
     const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
     // --- carichi e forze pneumatici
@@ -322,7 +340,7 @@ export class Car {
     const px0 = this.x, pz0 = this.z;
     this.x += vx * dt; this.z += vz * dt; this.yaw += this.r * dt;
     // verticale: segue il terreno, può staccarsi sui dossi
-    const gnew = w.surfaceAt(this.x, this.z, this.y);
+    const gnew = w.surfaceAt(this.x, this.z, this.y, SU);
     if (this.air) {
       this.vy -= G * dt; this.y += this.vy * dt;
       if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy * (S.landK || 1) }); } this.y = gnew; this.vy = 0; this.air = false; }
@@ -337,8 +355,7 @@ export class Car {
       else { this.vy = clamp(vyTerrain, -30, 30); this.y = want; }
       if (want > this.y + 1.2) { this.y = want; }
     }
-    this.pitch += (pitch - this.pitch) * Math.min(1, dt * (this.air ? 1 : 10));
-    this.roll += (roll - this.roll) * Math.min(1, dt * 10);
+    this.hF = hF - this.y; this.hB = hB - this.y; this.molla(dt, yRef, ground - yRef, pitch, roll);
     // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
     const lat = -this.u * this.r;   // >0 curva a destra
     const kB = S.rollK || 1;   // molle e barre più rigide: la scocca si muove meno

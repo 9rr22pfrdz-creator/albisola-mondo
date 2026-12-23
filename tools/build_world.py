@@ -1068,7 +1068,7 @@ for br in BRIDGES:
         if len(br['pts']) < Lb / 3:   # infittisce l'impalcato perché il raccordo sia graduale
             ss = [ln.project(Point(x, z)) for x, _, z in br['pts']]; ys_ = [y for _, y, _ in br['pts']]
             br['pts'] = [(q.x, float(np.interp(v, ss, ys_)), q.y) for v in np.linspace(0, Lb, max(2, int(Lb / 2.5) + 1)) for q in [ln.interpolate(v)]]
-        br['pts'] = [(x, y + off * max(0.0, 1 - (Lb - ln.project(Point(x, z)) if at_end else ln.project(Point(x, z))) / Lf), z) for x, y, z in br['pts']]
+        br['pts'] = [(x, y + off * (lambda f: f * f * (3 - 2 * f))(max(0.0, 1 - (Lb - ln.project(Point(x, z)) if at_end else ln.project(Point(x, z))) / Lf)), z) for x, y, z in br['pts']]
         _nbe += 1
 log('testate dei ponti raccordate alla strada', _nbe)
 BRIDGES += CROSS_BR
@@ -1466,9 +1466,9 @@ def _regge(r, s0, sg, mx=16.0):
 def _tratto(r, s0, s1):
     """punti (x, y, z) della strada da s0 a s1, ogni 2 m"""
     sv = np.linspace(s0, s1, max(2, int(math.ceil(abs(s1 - s0) / 2.0)) + 1)); x, z = _tracce(r, sv, 0.0); return [(float(a), float(b), float(c)) for a, b, c in zip(x, np.interp(sv, r['prof'][0], r['prof'][1]), z)]
-def _pezzo(r, s0, s1):
+def _pezzo(r, s0, s1, w=None):
     global _npz
-    _npz += 1; pts = _tratto(r, s0, s1); BRIDGES.append(dict(id=f"{r['id']}x{len(BRIDGES)}", hw=r['hw'], w=r['w'], name=r['name'], pts=pts, line=LineString([(x, z) for x, _, z in pts]))); r.setdefault('skip', []).append((min(s0, s1), max(s0, s1)))
+    _npz += 1; pts = _tratto(r, s0, s1); BRIDGES.append(dict(id=f"{r['id']}x{len(BRIDGES)}", hw=r['hw'], w=round(w or r['w'], 2), name=r['name'], pts=pts, line=LineString([(x, z) for x, _, z in pts]))); r.setdefault('skip', []).append((min(s0, s1), max(s0, s1)))
 # anche i binari: senza impalcato massicciata e rotaie scendevano nello scavo e attraversavano la strada di sotto
 _BNR = [dict(id=rl['id'], line=rl['line'], w=4.0, hw='rail', name='', st=np.array([0.0, rl['line'].length]), hw2=np.array([2.0, 2.0]), prof=rl['prof'], skip=rl.setdefault('skip', [])) for rl in rails if not rl['bridge'] and rl['line'].length > 0.5]
 _BNT = STRtree([r['line'] for r in _BNR])
@@ -1508,6 +1508,14 @@ for rs_, _, _, g_ in _scav:
         for a, b, on in _runs(list(v)):
             if on and b > a: _pezzo(r, max(0.0, sv[a] - 0.5), min(Lr, sv[b] + 0.6))
 log('testate: impalcati allungati finché il suolo regge la strada', _nal, 'pezzi nuovi', _npz, 'metri', round(_allm))
+# (6) asfalto liscio (gt60, tools/liscia.py): ultima mano alle quote sotto le ruote; chi sta sopra un'altra via e perde il suolo ha un impalcato
+import liscia
+ROADFLAT |= liscia.vertici(_RASO, H, X0, Z0, GS, log); _nps = _npz; _mps = 0.0; liscia.innesti(_RASO)
+for r in _RASO:
+    if r['under'] or r['line'].length < 2: continue
+    sv = np.linspace(0, r['line'].length, max(2, int(r['line'].length * 2) + 1))
+    for a, b in liscia.persi(r, sv, -_scarto(r, sv).min(axis=0), .5): _pezzo(r, a, b, 0.6 + 2 * float(np.interp(np.linspace(a, b, 9), r['st'], r['hw2']).min())); _mps += b - a
+log('vie sopra un\'altra via rimaste senza suolo: impalcati', _npz - _nps, 'metri', round(_mps))
 def controllo_strade(soglia=1.0):
     """scarti oltre la soglia tra il piano su cui si guida (terreno, o impalcato alla stessa quota) e il profilo, sull'asse e ai due
     lati: dosso = il suolo sporge, vuoto = manca. Nel registro uno per uno quelli entro 8 m da un ponte, gli altri in totale."""
@@ -1615,11 +1623,35 @@ def portal_y(pt):
         ys = [_EY[kk] for dd, kk in zip(np.atleast_1d(d), np.atleast_1d(k)) if np.isfinite(dd)]
         if ys: return float(np.median(ys)), True
     return Hat1(*pt), False
+# (gt60) all'imbocco conta la strada che prosegue nella direzione del tubo: la sua quota e la sua pendenza (prima la mediana
+# dei capi vicini, e un cambio di pendenza secco sulla soglia)
+_ED = []
+def _capo(P3):   # verso e pendenza entrando nella via dal suo capo, sui primi 8 m
+    s_ = 0.0
+    for q0, q1 in zip(P3[:-1], P3[1:]):
+        s_ += math.hypot(q1[0] - q0[0], q1[2] - q0[2])
+        if s_ >= 8: break
+    d_ = math.hypot(q1[0] - P3[0][0], q1[2] - P3[0][2]) or 1.0; return ((q1[0] - P3[0][0]) / d_, (q1[2] - P3[0][2]) / d_, (q1[1] - P3[0][1]) / max(s_, .1))
+for r in roads:
+    if r.get('bridge') or len(r['prof'][1]) < 2: continue
+    P3 = _tratto(r, 0.0, r['line'].length); _ED += [_capo(P3), _capo(P3[::-1])]
+for br in BRIDGES:
+    if br['hw'] != 'rail': _ED += [_capo(br['pts']), _capo(br['pts'][::-1])]
+def imbocco_y(ln, at_end):
+    (ox, oz), pt = _enddir(ln, at_end), ln.coords[-1 if at_end else 0]
+    if _EKD is not None:
+        best = None
+        for d, k in zip(*(np.atleast_1d(v) for v in _EKD.query(pt, k=8, distance_upper_bound=4.0))):
+            if not np.isfinite(d): continue
+            c_ = _ED[k][0] * ox + _ED[k][1] * oz
+            if c_ > 0.7 and (best is None or d - c_ < best[0]): best = (d - c_, k)
+        if best: return _EY[best[1]], True, _ED[best[1]][2] * (1 if at_end else -1)   # pendenza nel verso delle ascisse del tubo
+    return (*portal_y(pt), float('nan'))
 _nconn = 0
 for tu in TUNNELS:
     ln = tu['line']; L = ln.length; n = max(2, int(L / 4.0) + 1); ss = np.linspace(0, L, n)
     pts_ = [ln.interpolate(v) for v in ss]
-    (ha, ca), (hb, cb) = portal_y(ln.coords[0]), portal_y(ln.coords[-1]); _nconn += ca + cb
+    (ha, ca, ga_), (hb, cb, gb_) = imbocco_y(ln, False), imbocco_y(ln, True); _nconn += ca + cb; ha0_, hb0_ = ha, hb
     gmax = GMAX.get(tu['hw'].replace('_link', ''), 0.12)
     if abs(hb - ha) > 1.5 * gmax * L:   # pendenza impossibile (dati sbagliati a un imbocco): si limita
         mid = (ha + hb) / 2; hspan_ = 1.5 * gmax * L / 2
@@ -1628,7 +1660,7 @@ for tu in TUNNELS:
             if ca: hb = ha + up_
             else: ha = hb - up_
         else: ha, hb = (mid - hspan_, mid + hspan_) if hb > ha else (mid + hspan_, mid - hspan_)
-    ys = ha + (hb - ha) * ss / max(L, 0.01)
+    ys = liscia.profilo_galleria(ss, ha, hb, ga_ if ha == ha0_ else float('nan'), gb_ if hb == hb0_ else float('nan'), 33.0 if tu['hw'].startswith(('motorway', 'trunk')) else 20.0)
     tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
 log('gallerie: imbocchi agganciati a una strada o a un ponte', _nconn, 'su', 2 * len(TUNNELS))
 # gallerie che escono dal mondo: si tagliano al bordo e lì il tubo è chiuso da un muro di fondo (cp)
@@ -1864,7 +1896,7 @@ log('poligoni', len(ASPH), len(PAVE), len(GREEN), len(DIRT), 'rotonde', len(ISLA
 controllo_strade()
 if os.environ.get('GT_DUMP'):   # controllo delle strade (tools/rough.py): terreno e carreggiate così come escono da qui
     import pickle
-    np.save(os.environ['GT_DUMP'] + '_H.npy', H.astype(np.float32))
+    np.save(os.environ['GT_DUMP'] + '_H.npy', H.astype(np.float32)); pickle.dump([dict(id=br['id'], hw=br['hw'], w=br['w'], pts=br['pts']) for br in BRIDGES] + [dict(id=t_['id'], tu=1, w=t_['w'], pts=t_['pts'], cp=t_['cp'], n=t_['name']) for t_ in TUNNELS], open(os.environ['GT_DUMP'] + '_vie.pkl', 'wb'))
     pickle.dump(dict(x0=X0, z0=Z0, gs=GS,
         roads=[dict(id=r['id'], hw=r['hw'], w=r['w'], rank=r['rank'], bridge=r['bridge'], under=r['under'], name=r['name'], xy=list(r['line'].coords),
                     prof=(np.asarray(r['prof'][0]), np.asarray(r['prof'][1])) if 'prof' in r else None, hw2=np.asarray(r['hw2']), hwR=np.asarray(r['hws']['right']) if 'hws' in r else None, hwL=np.asarray(r['hws']['left']) if 'hws' in r else None, skip=list(r.get('skip', ())),
@@ -3109,7 +3141,8 @@ log('acqua', len(WATER), 'moli', len(PIERS))
 WALLS = []   # (tipo 0 muro / 1 recinzione / 2 siepe / 3 muretto con ringhiera, altezza, [(x,z),...], spessore)
 hard_road = unary_union([g.buffer(0.25) for g in ASPH + DIRT if g.is_valid and not g.is_empty] + [rl['line'].buffer(2.2) for rl in rails]
                         + [r['line'].buffer(max(1.5, float(np.median(r['hw2'])) + 0.2)) for r in roads if not r['bridge']])
-hr_t = STRtree(list(hard_road.geoms) if hasattr(hard_road, 'geoms') else [hard_road])
+from pezzi import a_pezzi
+hr_t = STRtree(a_pezzi(hard_road))   # a pezzi: col poligono intero ogni muro costava 0,2 s e questa fase mezz'ora (gt60)
 def clip_wall(ln):
     near_ = [hr_t.geometries[k] for k in hr_t.query(ln)]
     g_ = ln.difference(unary_union(near_)) if near_ else ln
@@ -3832,6 +3865,8 @@ for r in roads:
 for br in BRIDGES:
     if br['hw'] == 'rail': continue
     ln = br['line']; DECKS.append((ln, br['w'] / 2 + 0.3, [ln.project(Point(x, z)) for x, _, z in br['pts']], [y for _, y, _ in br['pts']], br['id']))
+for tu in TUNNELS:   # (gt60) nemmeno dentro una galleria: la passerella della darsena chiudeva l'uscita della Galleria dell'Arsenale
+    ln = tu['line']; DECKS.append((ln, tu['w'] / 2, [ln.project(Point(x, z)) for x, _, z in tu['pts']], [y for _, y, _ in tu['pts']], tu['id']))
 DECK_T = STRtree([d_[0] for d_ in DECKS])
 def deck_block(x, z, y, own):
     for k in DECK_T.query(Point(x, z), predicate='dwithin', distance=12.0):
@@ -3938,21 +3973,21 @@ def draw_channel(name, tb, ox, oz, sdf=False):
 SIDEWALKS = []
 for r, sgn, s0, s1, d0, w_ in SW_STRIPS:
     ln = r['line']; kind = 1 if (r['urban'] and r['hw'] not in ('primary', 'trunk') and hr(r['id'], 'swo') < 0.25) else 0
-    ss = list(np.arange(s0, s1, 2.0)) + [s1]
-    oth = [roads[k] for k in road_tree.query(ln.buffer(d0 + w_ + 8)) if roads[k] is not r and roads[k]['hw'] not in ('track',) and not roads[k]['bridge']]
+    ss = list(np.arange(s0, s1, 1.0)) + [s1]
+    oth = [roads[k] for k in road_tree.query(ln.buffer(d0 + w_ + 8)) if roads[k] is not r and not roads[k]['bridge']]
     cur = []
     def flush():
         global cur
         if len(cur) >= 2:
-            pts = cur if sgn > 0 else cur[::-1]
+            pts = list(LineString(cur if sgn > 0 else cur[::-1]).simplify(0.02).coords)
             if LineString(pts).length >= 2.5: SIDEWALKS.append((kind, round(w_ + 0.1, 2), pts))
         cur = []
     for s in ss:
         q = ln.interpolate(s); tx, tz = tangent(ln, s)
         kx, kz = q.x - tz * sgn * d0, q.y + tx * sgn * d0
         mx, mz = q.x - tz * sgn * (d0 + w_ / 2), q.y + tx * sgn * (d0 + w_ / 2)
-        pm = Point(mx, mz)
-        if any(o['line'].distance(pm) < o['w'] / 2 + 0.6 for o in oth): flush(); continue
+        pm = Point(mx, mz); tv_ = LineString([(kx, kz), (2 * mx - kx, 2 * mz - kz)])   # tutta la larghezza, non solo la mezzeria: un angolo di marciapiede restava in mezzo all'incrocio (gt60)
+        if any(o['hw'] != 'track' and o['line'].distance(pm) < o['w'] / 2 + 0.6 or o['line'].distance(tv_) < o['w'] / 2 + 0.15 for o in oth): flush(); continue
         cur.append((kx, kz))
     flush()
 log('marciapiedi rialzati', len(SIDEWALKS), 'di cui piastrelle arancioni', sum(1 for s_ in SIDEWALKS if s_[0] == 1))
@@ -3982,7 +4017,7 @@ def front_room(b, k, e):
 _stesso('scrittura dei riquadri')
 meta_tiles = []
 far_b = []
-log('scrivo i riquadri')
+log('scrivo i riquadri'); HFINE = ndimage.binary_dilation(ROADFLAT, iterations=1)
 LCcol = np.array([[178, 170, 150], [72, 92, 52], [112, 118, 70], [138, 132, 84], [216, 200, 160], [140, 136, 128], [150, 128, 96], [196, 196, 186], [170, 160, 140], [118, 132, 74]], np.uint8)
 for tj in range(NTZ):
     for ti in range(NTX):
@@ -3994,7 +4029,8 @@ for tj in range(NTZ):
         tb = box(ox, oz, ox + TILE, oz + TILE)
         TD = TILES.get((ti, tj)) or dict(b=[], trees=[], cars=[], props=[], umb=[], dec=[], zeb=[], bridges=[], water=[], piers=[], roads=[])
         out = dict(i=ti, j=tj, ox=ox, oz=oz)
-        out['h'] = [int(round(v * 20)) for v in Ht.ravel()]
+        # quote in ventesimi di metro; sotto le strade col decimale (5 mm): arrotondate a 5 cm l'asfalto era zigrinato (gt60)
+        out['h'] = [(lambda q: int(q) if q == int(q) else q)(round(float(v) * 20, 1)) if f else int(round(v * 20)) for v, f in zip(Ht.ravel(), HFINE[j0:j0 + CPT + 1, i0:i0 + CPT + 1].ravel())]
         out['lc'] = ''.join('0123456789'[v] for v in LC[j0:j0 + CPT + 1, i0:i0 + CPT + 1].ravel())
         bl = []
         for b in TD['b']:
@@ -4034,10 +4070,10 @@ for tj in range(NTZ):
         out['dec'] = [[c, w, dl, gl, R1(ph), [R1(v) for xz in pts for v in xz], dk] for c, w, dl, gl, ph, pts, dk in TD['dec']]
         out['zeb'] = [[R1(x), R1(z), R1(a, 3), R1(w, 1)] for x, z, a, w in TD['zeb']]
         if TD.get('tunnels'):
-            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], wl=tu['wl'], wr=tu['wr'], cp=tu.get('cp', [0, 0]), st=tu['st'], p=[R1(v) for p3 in tu['pts'] for v in p3]) for tu in TD['tunnels']]
+            out['tu'] = [dict(id=tu['id'], w=tu['w'], n=tu['name'], wl=tu['wl'], wr=tu['wr'], cp=tu.get('cp', [0, 0]), st=tu['st'], p=[R1(v, 2 + q % 2) for p3 in tu['pts'] for q, v in enumerate(p3)]) for tu in TD['tunnels']]
         hh_ = HOLE[j0:j0 + CPT, i0:i0 + CPT]
         if hh_.any(): out['ho'] = [int(v) for v in np.flatnonzero(hh_.ravel())]
-        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v) for p3 in br['pts'] for v in p3], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']], **({'sl': br['sl']} if br.get('sl') else {}), **({'cm': 1} if br.get('cm') else {})) for br in TD['bridges']]
+        out['br'] = [dict(id=br['id'], hw=br['hw'], w=br['w'], p=[R1(v, 2 + q % 2) for p3 in br['pts'] for q, v in enumerate(p3)], pl=[R1(v) for p3 in br['pl'] for v in p3], pa=[[R1(v) for p3 in run for v in p3] for run in br['pa']], **({'sl': br['sl']} if br.get('sl') else {}), **({'cm': 1} if br.get('cm') else {})) for br in TD['bridges']]
         out['wa'] = []
         # fiumi: celle di 2.5 m ritagliate sull'alveo, quota per vertice (l'acqua scende verso il mare)
         tb = box(X0 + ti * TILE, Z0 + tj * TILE, X0 + (ti + 1) * TILE, Z0 + (tj + 1) * TILE)
