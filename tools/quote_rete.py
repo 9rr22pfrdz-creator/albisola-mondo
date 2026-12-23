@@ -193,7 +193,9 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
             c, f = _interp_cols(ways[wu]['s'], su)
             for k, v in zip(c, f): cr.append(q); cc.append(int(off[wu]) + k); cv.append(v)
             cb.append(gap)
-    AC = sparse.csr_matrix((cv, (cr, cc)), shape=(len(clear), NV)) if clear else None; cb = np.array(cb); cact = np.zeros(len(clear), bool)
+    AC = sparse.csr_matrix((cv, (cr, cc)), shape=(len(clear), NV)) if clear else None; cfr = np.array(cb); cact = np.zeros(len(clear), bool)
+    # un sottopasso senza rilievo non ha altro che dica quanto è fondo: lì il franco vale come quota, una volta acceso resta
+    molle = np.array([ways[c[0]]['kind'] == 'sotto' and np.isnan(np.asarray(ways[c[0]]['ydbt'], float)).all() for c in clear], bool)
 
     def assemble():
         A = sparse.csr_matrix((V, (R, Cc)), shape=(nrow[0], NV)); W = np.array(Wt); b = np.array(Bb)
@@ -211,10 +213,10 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
             M = M + (AS.T @ sparse.diags(ws) @ AS); rhs = rhs + AS.T @ (ws * sgn_ * sg)
         if cact.any():
             wc = np.where(cact, WC, 0.0)
-            M = M + (AC.T @ sparse.diags(wc) @ AC); rhs = rhs + AC.T @ (wc * cb)
+            M = M + (AC.T @ sparse.diags(wc) @ AC); rhs = rhs + AC.T @ (wc * cfr)
         y = spsolve(M.tocsc(), rhs)
         if AC is not None:
-            v = AC @ y - cb; cact = (v < 0) | (cact & (v < 0.05))
+            v = AC @ y - cfr; cact = (v < 0) | cact & molle & (v < 0.05)   # chi è attivo e tirerebbe le due vie una verso l'altra (scarto positivo) si spegne: restava acceso e «almeno 5,3 m» diventava «5,3 m giusti», l'uscita della galleria di Via Tissoni saliva di 2 m (gt60)
         if it == n_huber - 1 and cross:     # incroci senza nodo: stessa quota se già quasi alla stessa quota
             nx = 0
             for wa, sa, wb, sb in cross:
@@ -235,7 +237,7 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
     A = sparse.csr_matrix((V, (R, Cc)), shape=(nrow[0], NV)); W = np.array(Wt); b = np.array(Bb)
     for r, f in RF.items(): W[r] *= f
     M0 = (A.T @ sparse.diags(W) @ A).tocsr(); b0 = A.T @ (W * b); ws = np.where(act, WG * sh, 0.0); M0 = M0 + AS.T @ sparse.diags(ws) @ AS; b0 = b0 + AS.T @ (ws * sgn_ * sg)
-    if AC is not None: wc = np.where(cact, WC, 0.0); M0 = M0 + AC.T @ sparse.diags(wc) @ AC; b0 = b0 + AC.T @ (wc * cb)
+    if AC is not None: wc = np.where(cact, WC, 0.0); M0 = M0 + AC.T @ sparse.diags(wc) @ AC; b0 = b0 + AC.T @ (wc * cfr)
     wa = WA * hbar; y1 = y
     for _ in range(4): y = spsolve((M0 + sparse.diags(wa)).tocsc(), b0 + wa * y1); wa = np.where(np.abs(y - y1) > 0.25, wa * 6, wa)
     stats['lisciatura: scarto 95° e massimo'] = (round(float(np.percentile(np.abs(y - y1), 95)), 3), round(float(np.abs(y - y1).max()), 2))

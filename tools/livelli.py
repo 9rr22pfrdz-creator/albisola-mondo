@@ -106,10 +106,10 @@ def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
     # i capi tengono la pendenza del profilo raccordato: la strada fuori continua così, senza un dosso all'imbocco (gt60)
     for k, sl in ((0, (ys[1] - ys[0]) / h[0]), (n - 2, (ys[-1] - ys[-2]) / h[-1])):
         A0 = A0 + 1e5 * np.outer(D1[k], D1[k]); b0 = b0 + 1e5 * sl * D1[k]
-    for _ in range(40):
+    for _ in range(40):   # un tetto acceso che tirerebbe su il tubo si spegne
         A = A0 + np.diag(np.where(att, 400.0, 0.0)); b = b0 + np.where(att, 400.0 * np.where(np.isfinite(T), T, 0), 0.0)
         if G.any(): A = A + D1.T @ (np.where(G, 60.0 * h, 0.0)[:, None] * D1); b = b + D1.T @ np.where(G, 60.0 * h * sg * g, 0.0)
-        y = np.linalg.solve(A, b); a1 = (y > T) | att & (y > T - 0.05); d = D1 @ y; G1 = np.abs(d) > g; s1 = np.where(G1, np.sign(d), sg); G1 |= G & (np.abs(d) > 0.95 * g)
+        y = np.linalg.solve(A, b); a1 = y > T; d = D1 @ y; G1 = np.abs(d) > g; s1 = np.where(G1, np.sign(d), sg); G1 |= G & (np.abs(d) > 0.95 * g)
         if (a1 == att).all() and (G1 == G).all(): break
         att, G, sg = a1, G1, s1
     return y
