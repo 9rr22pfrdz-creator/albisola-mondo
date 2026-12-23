@@ -78,10 +78,11 @@ class Vie:
     def quota(v, p): return np.interp(shapely.line_locate_point(v[0], p), v[2], v[3])
 
 
-def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
+def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None, capi=(None, None)):
     """profilo della galleria abbassato dove una via la scavalca; None se la retta va già bene. collegate(id) -> stazioni vicine
     a un nodo comune: [(stazione, raggio)]. retta: profilo dritto fra gli imbocchi, è quello che dice se una via passa sopra o sotto
-    (il profilo raccordato fa la gobba, e Via Tissoni risultava sopra Via della Fontanassa)"""
+    (il profilo raccordato fa la gobba, e Via Tissoni risultava sopra Via della Fontanassa). capi: pendenze delle strade agli
+    imbocchi, da raggiungere uscendo (senza, Via Tissoni usciva in salita al 16% su una strada che scende: un trampolino)"""
     yr = ys if retta is None else retta
     ln = tu['line']; L = ln.length; hw = tu['w'] / 2 + 1.0; P = shapely.line_interpolate_point(ln, ss); tetto = np.full(len(ss), np.inf)
     for v in vie.vicine(ln, hw + 9):
@@ -103,6 +104,8 @@ def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
     D1 = np.zeros((n - 1, n)); D1[np.arange(n - 1), np.arange(n - 1)] = -1 / h; D1[np.arange(n - 1), np.arange(1, n)] = 1 / h
     A0 = D2.T @ (w2[:, None] * D2) + np.diag(np.full(n, 0.002)); b0 = 0.002 * ys
     A0[0, 0] += 1e6; A0[-1, -1] += 1e6; b0 = b0.copy(); b0[0] += 1e6 * ys[0]; b0[-1] += 1e6 * ys[-1]
+    for k, p in ((0, capi[0]), (n - 2, capi[1])):
+        if p is not None and np.isfinite(p): p = float(np.clip(p, -g, g)); A0 += 2000.0 * np.outer(D1[k], D1[k]); b0 += 2000.0 * p * D1[k]
     for _ in range(40):
         A = A0 + np.diag(np.where(att, 400.0, 0.0)); b = b0 + np.where(att, 400.0 * np.where(np.isfinite(T), T, 0), 0.0)
         if G.any(): A = A + D1.T @ (np.where(G, 60.0 * h, 0.0)[:, None] * D1); b = b + D1.T @ np.where(G, 60.0 * h * sg * g, 0.0)

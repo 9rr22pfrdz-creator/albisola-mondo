@@ -1659,7 +1659,7 @@ for tu in TUNNELS:
             else: ha = hb - up_
         else: ha, hb = (mid - hspan_, mid + hspan_) if hb > ha else (mid + hspan_, mid - hspan_)
     ys = liscia.profilo_galleria(ss, ha, hb, ga_ if ha == ha0_ else float('nan'), gb_ if hb == hb0_ else float('nan'), 33.0 if tu['hw'].startswith(('motorway', 'trunk')) else 20.0)
-    giu_ = None if tu['hw'] == 'service' else livelli.sotto_le_vie(tu, ss, ys, _VIE, gmax, lambda v, tu=tu: _tcoll(tu, v), retta=ha + (hb - ha) * ss / max(L, 0.01))
+    giu_ = None if tu['hw'] == 'service' else livelli.sotto_le_vie(tu, ss, ys, _VIE, gmax, lambda v, tu=tu: _tcoll(tu, v), retta=ha + (hb - ha) * ss / max(L, 0.01), capi=(ga_ if ha == ha0_ else None, gb_ if hb == hb0_ else None))
     if giu_ is not None: _ngiu.append((tu['name'] or tu['hw'], round(float((giu_ - ys).min()), 1))); ys = giu_
     tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
 log('gallerie: imbocchi agganciati a una strada o a un ponte', _nconn, 'su', 2 * len(TUNNELS), '| abbassate sotto una via', _ngiu)
