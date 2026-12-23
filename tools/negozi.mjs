@@ -9,7 +9,7 @@
 // Uso: node tools/negozi.mjs   (scrive data/negozi.json; va rifatto quando cambiano i riquadri o le armerie)
 // Voce: { id 'palazzo:lato:f', t riquadro del file, b palazzo, q lato, f posizione della porta sul lato (0..1), k tipo OSM,
 //   c categoria, n nome (o la parola del mestiere), x z punto d'ingresso fuori, a direzione verso l'interno (atan2), w porta,
-//   s 1 se sul lato della porta l'insegna del negozio non c'è (armerie inventate, porte spostate su un altro lato): va aggiunta }
+//   y quota della porta nei complessi su più livelli (tools/complessi.py), s 1 se sul lato della porta l'insegna del negozio non c'è (armerie inventate, porte spostate su un altro lato): va aggiunta }
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -47,11 +47,12 @@ for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = gk(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it); }
   }
 }
-const inside = (x, z) => (grid.get(gk(Math.floor(x / CELL), Math.floor(z / CELL))) || []).find((it) => x >= it.bb[0] && x <= it.bb[2] && z >= it.bb[1] && z <= it.bb[3] && inPoly(x, z, it.b.r));
+// (gt60) b è il palazzo del negozio: chi sta tutto sotto o tutto sopra la sua porta (complessi su più livelli) non la chiude
+const inside = (x, z, b) => (grid.get(gk(Math.floor(x / CELL), Math.floor(z / CELL))) || []).find((it) => x >= it.bb[0] && x <= it.bb[2] && z >= it.bb[1] && z <= it.bb[3] && inPoly(x, z, it.b.r) && !(b && it.b !== b && b.k === 'centro' && (it.b.y1 <= b.y0 + 0.5 || it.b.y0 >= b.y0 + 2.5)));
 // il passaggio dalla porta al marciapiede è libero (punti a 0,3, 0,9 e 1,5 m fuori, al centro e ai due stipiti) e dietro
 // la porta c'è il palazzo (mezzo metro dentro; scarta gli anelli che si incrociano su se stessi)
-const free = (x, z, ux, uz, ox, oz, w, r) => [0, -w / 2, w / 2].every((s) => inPoly(x + ux * s - ox * 0.5, z + uz * s - oz * 0.5, r) &&
-  [0.3, 0.9, OUT].every((dd) => !inside(x + ux * s + ox * dd, z + uz * s + oz * dd)));
+const free = (x, z, ux, uz, ox, oz, w, r, b) => [0, -w / 2, w / 2].every((s) => inPoly(x + ux * s - ox * 0.5, z + uz * s - oz * 0.5, r) &&
+  [0.3, 0.9, OUT].every((dd) => !inside(x + ux * s + ox * dd, z + uz * s + oz * dd, b)));
 
 // un lato del palazzo: estremo, direzione, normale esterna (girata se l'anello è al contrario: prova a 0,5 m fuori), campate
 function side(b, q, at) {
@@ -71,7 +72,7 @@ function slide(S, c0, lo, hi, w, avoid = []) {
   for (let s = 0; s <= mx + 1e-6; s += STEP) for (const sg of s ? [1, -1] : [1]) {
     const cv = c0 + s * sg; if (cv < lo - 1e-6 || cv > hi + 1e-6) continue;
     if (M.some((o) => Math.abs(o - cv) < w + 0.3) || avoid.some(([a, b]) => cv > a && cv < b)) continue;
-    if (free(S.xa + S.ux * cv, S.za + S.uz * cv, S.ux, S.uz, S.ox, S.oz, w, S.b.r)) return cv;
+    if (free(S.xa + S.ux * cv, S.za + S.uz * cv, S.ux, S.uz, S.ox, S.oz, w, S.b.r, S.b)) return cv;
   }
   return null;
 }
@@ -80,7 +81,7 @@ function emit(t, S, cc, sh, k, w, moved) {
   const M = mine(S); M.push(cc); doors.set(S.b.id + ':' + S.q, M);
   const f = +(cc / S.L).toFixed(3), x = S.xa + S.ux * cc + S.ox * OUT, z = S.za + S.uz * cc + S.oz * OUT, name = String(sh[0] || '');
   out.push({ id: S.b.id + ':' + S.q + ':' + f, t, b: S.b.id, q: S.q, f, k, c: KC[k], n: name || LABEL[k] || k, x: +x.toFixed(1), z: +z.toFixed(1), a: +Math.atan2(-S.ox, -S.oz).toFixed(3), w: +w.toFixed(2),
-    ...(moved ? { s: 1 } : {}) });
+    ...(moved ? { s: 1 } : {}), ...(S.b.k === 'centro' ? { y: S.b.y0 } : {}) });   // y: quota della porta, se non è quella della strada
 }
 // 1) ogni negozio sul suo lato, nella sua campata
 for (const [t, B] of tiles) for (const b of B) {

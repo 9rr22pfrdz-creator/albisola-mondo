@@ -15,6 +15,7 @@ import { Lontano } from './lontano.js?v=gt59';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt59';
 import { buildCaselli } from './caselli.js?v=gt59';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt59';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt59';
 
 const V = 'gt59';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
@@ -494,6 +495,7 @@ export class World {
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
     const pk = this.pierK && this.pierK.get(k);
     if (pk) for (const p of pk.values()) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + 1.6 && inRing(x, z, p.r)) g = p.top;
+    if (t && t.piani) g = solaioAt(t.piani, x, z, y, g);   // (gt60) piazze pensili, parcheggi sopra e sotto (js/complesso.js)
     const rp = this.ramps && this.ramps.get(k);
     if (rp) for (const r of rp) {   // rampe dei salti (js/stunts.js): cuneo pieno che sale lungo la sua direzione
       if (r.y === null) continue; const ex = x - r.x, ez = z - r.z, a = ex * r.dx + ez * r.dz, b = ex * r.dz - ez * r.dx;
@@ -571,6 +573,7 @@ export class World {
         if (inside) { G[j * N + i] = 255; R[j * N + i] = 0; }
       }
     }
+    if (t.piani) solaiGrid(t, G, R, N, cs);
     // passerelle dove vanno i passanti (br.cm): l'impalcato è pavimento, sfumato sui bordi come nella mappa
     for (const br of t.bridges) {
       if (!br.cm) continue; const p = br.p, hw = br.w / 2 + 0.3;
@@ -754,6 +757,7 @@ export class World {
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [] };   // lc e props: js/passi.js (sabbia, fermate, panchine)
+    if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
     this.tiles.set(k, t); this.impalca(t);
     this.clearWays(d);
     // terreno
@@ -816,7 +820,7 @@ export class World {
       () => this.buildBuildings(t, d, group), () => this.buildPorticoes(t, group), () => this.buildDecals(t, d, group),
       () => this.buildSidewalks(t, d, group), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),
       () => this.buildBridges(t, d, group), () => { if (d.tu) this.buildTunnels(t, d, group); }, () => this.buildWater(t, d, group),
-      () => this.buildWalls(t, d, group), () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t)];
+      () => this.buildWalls(t, d, group), () => { if (d.cx) buildComplesso(this, t, d.cx, group); }, () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t)];
     // (gt60) le tappe lunghe (portici, insegne) si fermano anche in mezzo; poi il riquadro finito entra in scena a pezzi, uno o due per
     // fotogramma: è lì che la scheda grafica riceve geometrie e trame, e tutte insieme facevano uno scatto. Intanto si vede quello lontano
     for (const f of steps) { yield; if (t.dead) return; const g = f(); if (g && g.next) for (const _ of g) { yield; if (t.dead) return; } }
@@ -1023,7 +1027,7 @@ export class World {
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
-          const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam;
+          const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam === 5 && b.k === 'centro' ? 5.05 : gfam;   // complessi: lato cieco, solo muro e zoccolo
           if (senza === 'tutto') break;
           const strip = (fa, fb, ya, va) => {   // striscia di facciata da fa a fb (frazioni del lato), da ya alla cima
             let A = [xa + dx * fa, za + dz * fa], B = [xa + dx * fb, za + dz * fb], u0 = nb * fa, u1 = nb * fb;
@@ -1234,7 +1238,7 @@ export class World {
     });
     t.cars = [];
     for (const items of byLo.values()) {
-      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
+      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] === undefined ? 1e9 : c[5] + 0.3); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
         o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
       const cf = (c, cc) => { cc.setHex(c[3]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
@@ -1380,15 +1384,17 @@ export class World {
     }
     if (P.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-      const mat = this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill'));
-      const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; group.add(m);
+      const m = new THREE.Mesh(g, this.matTunnel()); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
     if (AS.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(AS, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(ASU, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.M.deckAsph); m.receiveShadow = true; group.add(m); }
     if (E.length) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(E, 3));
-      group.add(new THREE.Mesh(g, this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide }))));
+      group.add(new THREE.Mesh(g, this.matLampada()));
     }
   }
+
+  matTunnel() { return this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill')); }
+  matLampada() { return this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide })); }
 
   buildBridges(t, d, group) {
     const P = [];

@@ -114,6 +114,19 @@ def shops_of(b, kind):
     return out
 
 
+# (gt60) un palazzo sta scritto in un solo riquadro ma può sporgere nei vicini: lì si disegna lo stesso, se no la mappa lo taglia sul bordo
+SPORGE = {}
+for ti, tj, _nb, _sea in meta['tiles']:
+    fj = os.path.join(D, 't', f'{ti}_{tj}.json')
+    if not os.path.exists(fj): continue
+    d = json.load(open(fj))
+    for b in d.get('b') or []:
+        r = b['r']; i0, i1 = (int((f(r[::2]) - X0) // T) for f in (min, max)); j0, j1 = (int((f(r[1::2]) - Z0) // T) for f in (min, max))
+        for i in range(i0, i1 + 1):
+            for j in range(j0, j1 + 1):
+                if (i, j) != (ti, tj): SPORGE.setdefault((i, j), []).append(b)
+
+
 for ti, tj, _nb, _sea in meta['tiles']:
     fj = os.path.join(D, 't', f'{ti}_{tj}.json')
     if not os.path.exists(fj): continue
@@ -143,11 +156,16 @@ for ti, tj, _nb, _sea in meta['tiles']:
     pm = Image.new('L', (TP, TP), 0); dp = ImageDraw.Draw(pm)
     for _kind, ring, _tri in d.get('pi') or []:
         if len(ring) >= 6: dp.polygon([P2(ring[q], ring[q + 1]) for q in range(0, len(ring) - 1, 2)], fill=255)
+    if d.get('cx'):   # (gt60) solai dei complessi su più livelli: sulla mappa si vede quello di sopra (piazza o parcheggio), sotto i tetti
+        so = Image.new('L', (TP, TP), 0); ds = ImageDraw.Draw(so)
+        for k_, gente, _sp, _a, _b, _c, r in sorted(d['cx']['p'], key=lambda q: q[5]):
+            ds.polygon([P2(r[q], r[q + 1]) for q in range(0, len(r) - 1, 2)], fill=0 if k_ in ('erba', 'tetto') else 1 if gente else 2)
+        so = np.asarray(so); a = np.where(so == 2, 1, np.where(so == 1, 0, a)); p = np.where(so == 1, 1, np.where(so == 2, 0, p))
     bm = Image.new('L', (TP, TP), 0); db = ImageDraw.Draw(bm)
     bc = Image.new('RGB', (TP, TP), 0); dbc = ImageDraw.Draw(bc)
-    for b in d.get('b') or []:
+    for b in (d.get('b') or []) + SPORGE.get((ti, tj), []):
         r = b['r']
-        if len(r) < 6: continue
+        if len(r) < 6 or b.get('sotto'): continue   # sotto: coperto dal solaio di un complesso
         pts = [P2(r[q], r[q + 1]) for q in range(0, len(r) - 1, 2)]
         db.polygon(pts, fill=255); rc = b.get('rc', 0x8c847a); dbc.polygon(pts, fill=((rc >> 16) & 255, (rc >> 8) & 255, rc & 255))
     wmA = np.asarray(wm, np.float32) / 255; pmA = np.asarray(pm, np.float32) / 255; bmA = np.asarray(bm, np.float32) / 255
