@@ -14,7 +14,7 @@ const POSTI = [
   ['Savona, Corso Italia', -2690, 3318, 'centro'], ['Savona, Via Paleocapa', -2415, 3132, 'centro'], ['Savona, Piazza Sisto IV', -2552, 3170, 'centro'],
   ['Savona, rotonda di Piazza Saffi', -2812, 2965, 'rotonda'], ['Savona, rotonda Largo dei Folconi', -3375, 3590, 'rotonda'], ['Albisola, rotonda Via dei Conradi', -143, 662, 'rotonda'], ['Albisola, rotonda sull\'Aurelia', 2, 797, 'rotonda'],
   ['Corso Ferrari (Aurelia)', 204, 710, 'aurelia'], ['Lungomare degli Artisti', -920, 1218, 'mare'], ['Passeggiata Montale', 295, 837, 'mare'], ['Savona, Lungomare Matteotti', -3157, 3801, 'mare'],
-  ['Albisola Superiore, Piazza della Libertà', -228, -220, 'paese'], ['Celle, centro', 2555, -638, 'paese'], ['Celle, Piani', 3607, -1047, 'mare'], ['Savona, darsena', -2338, 3490, 'porto'], ['Luceto', -922, -865, 'collina'], ['Grana', -1192, -43, 'collina'],
+  ['Albisola Superiore, Piazza della Libertà', -228, -220, 'paese'], ['Celle, centro', 2555, -638, 'paese'], ['Celle, levante', 2700, -500, 'mare'], ['Savona, darsena', -2338, 3490, 'porto'], ['Luceto', -922, -865, 'collina'], ['Grana', -1192, -43, 'collina'],
 ];
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 const modo = /^--/.test(process.argv[2] || '--') ? 'folla' : process.argv[2], quali = arg('posti', 'tutti'), sec = +arg('sec', 180), q = arg('q', 'mid'), ORA = +arg('ora', 11), SEME = +arg('seme', 1), JS = path.resolve(arg('js', path.join(ROOT, 'js'))), DETT = process.argv.includes('--dett'), MAPPA = arg('mappa', '');

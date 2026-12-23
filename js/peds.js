@@ -174,7 +174,7 @@ export class Crowd {
     const L = this.blo, PS = this.passi, W = this.world; let s = 0; for (const b of L) s += Math.max(0.02, b.w - b.n); let r = Math.random() * s, b = L[0]; for (const q of L) { r -= Math.max(0.02, q.w - q.n); if (r <= 0) { b = q; break; } }
     for (let k = 0; k < 6; k++) {
       const x = b.x + Math.random() * 25, z = b.z + Math.random() * 25; if (PS.cella(PS.gx(x), PS.gz(z)) !== PAV) continue;
-      const d = (x - C.x) ** 2 + (z - C.z) ** 2; if (d < (this.fill ? 64 : 324) || (!this.fill && this.visto(C, x, z)) || Math.abs(W.surfaceAt(x, z) - C.y) > 30) continue;
+      const d = (x - C.x) ** 2 + (z - C.z) ** 2; if (d < (this.fill ? 64 : 324) || (!this.svelto && d > 80 * 80) || (!this.fill && this.visto(C, x, z)) || Math.abs(W.surfaceAt(x, z) - C.y) > 30) continue;
       if (this.near(x, z, 1.2, null)) continue; let busy = false; for (const q of B) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 9) { busy = true; break; } if (busy) continue;
       const n = this.spawnGroup(x, z, b.zn, C.hour, this.fill); this.alive += n; b.n += n; return;
     }
@@ -314,7 +314,7 @@ export class Crowd {
         const a = dir + (Math.random() - 0.5) * (n < 6 ? 2 : 5), r = jog ? rr(45, 95) : rr(24, 75), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, k = PS.cella(PS.gx(x), PS.gz(z));
         if (k === PAV || (k === SAB && p.type === 'beach') || ((k === ASF || k === BORDO) && n > 7)) m = { x, z, a, k: 'punto', sosta: !jog && Math.random() < 0.22 };
       }
-      if (!m) continue; const to = Math.atan2(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - C.x, m.z - C.z);
+      if (!m || (p.ansia > 0.3 && p.ko < 2 && Math.hypot(m.x - p.fx, m.z - p.fz) < Math.hypot(p.x - p.fx, p.z - p.fz) - 4)) continue; const to = Math.atan2(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - C.x, m.z - C.z);
       let s = 1.5 * Math.cos(to - dir) + Math.random() * 0.7 - Math.max(0, D - 70) * 0.05; if (p.ansia > 0.2) s += 1.6 * p.ansia * Math.cos(to - Math.atan2(p.x - p.fx, p.z - p.fz));
       if (s + 0.4 < bs) continue; const rt = PS.retta(p.x, p.z, m.x, m.z); if (rt > 1e6 && p.ko && best) continue; s -= rt < 1e6 ? clamp((rt / Math.hypot(m.x - p.x, m.z - p.z) - 1.3) * 0.5, 0, 1.2) : 1.3;   // meglio dove si va dritti: dietro i palazzi e oltre la strada ogni tanto
       if (s > bs) { bs = s; best = m; }
@@ -438,7 +438,7 @@ export class Crowd {
 
     this.posts(C, dt);
     this.nf = (this.nf + 1) & 1023; this.onRoad.length = 0; this.crossers.length = 0; this.alive = 0; if (C.aim && C.hero && (this.aimT -= dt) <= 0) { this.aimT = 0.25; this.spianata(C.hero); }
-    const dietro = (p) => this.svelto && (p.x - C.x) * this.vx + (p.z - C.z) * this.vz < 0 ? 48 * 48 : 92 * 92;   // chi resta indietro, fuori vista, lascia il posto a chi sta davanti
+    const dietro = (p) => this.svelto && (p.x - C.x) * this.vx + (p.z - C.z) * this.vz < 0 ? 48 * 48 : this.svelto ? 100 * 100 : 84 * 84;   // chi resta indietro, fuori vista, lascia il posto a chi sta davanti
     for (let k = this.peds.length - 1; k >= 0; k--) {
       const p = this.peds[k], d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
       if (p.inCar) { const K = C.car; p.x = K.x; p.z = K.z; p.y = K.y; this.alive++; continue; }   // in auto col giocatore
