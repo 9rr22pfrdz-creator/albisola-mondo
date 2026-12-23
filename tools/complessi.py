@@ -10,6 +10,7 @@ Non è ripetibile sugli stessi riquadri (il terreno si raccorda a quello di prim
 
 Chiavi del json: o origine, u verso di s (t sta a sinistra: x = o + s*u + t*(uz, -ux)); vie: way OSM da togliere; area: dove
 cadono via palazzi, auto, alberi, arredo, righe e superfici vecchi; tieni/togli: palazzi da non toccare / da togliere anche fuori.
+ tettoie (in cima al json): edifici del rilievo a cavallo dei binari, serve solo a --ritocca
  rete: tratti [s,t,y] della rete stradale da rimettere sulla corsia (il primo e l'ultimo punto dicono dove attaccarli)
  quote: terreno, in ordine: r (poligono) con y o piano [tre punti s,t,y], oppure linea [s,t,y] larga w; sfuma = raccordo in metri
  suolo: superfici a terra (asfalto, pave, erba)      corpi: palazzi (y0, y1; vetrine = lati con negozi)   negozi: [corpo, nome, tipo, s, t]
@@ -23,6 +24,10 @@ s gradinate, b cassoni, t pensiline.
 import json, math, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = json.load(open(os.path.join(ROOT, 'tools', 'complessi.json')))['complessi']
+
+def bocche(c):   # dove un ponte del complesso si attacca alla via: lì niente auto in sosta di traverso
+    from shapely.geometry import Polygon
+    O, U = c['o'], c['u']; return [Polygon([(O[0] + s * U[0] + t * U[1], O[1] + s * U[1] - t * U[0]) for s, t in q['r']]).buffer(1.2) for q in c.get('piani', []) if q['n'].startswith('ponte')]
 
 def togli_vie(WAYS, log=print):
     v = [w for c in CFG for w in c['vie'] if WAYS.pop(w, None)]
@@ -73,9 +78,22 @@ def ritocca():   # python3 tools/complessi.py --ritocca: rete e palazzi «togli�
         if not PP: continue
         h = np.array(d['h']) / 20; nn = int(round(len(h) ** .5)); g = T / (nn - 1); r, c = np.divmod(np.arange(len(h)), nn); k = liscia.sotto_ponti(PP, d['ox'] + c * g, d['oz'] + r * g, h)
         if k: ng += k; d['h'] = [u if abs(v * 20 - u) < .5 else round(float(v * 20), 1) for u, v in zip(d['h'], h)]; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
+    # capannoni a cavallo dei binari: resta il tetto (build_world.py li riconosce da sé, livelli.sui_binari); auto fuori dalle bocche dei ponti
+    from shapely import delaunay_triangles
+    from shapely.geometry import Point
+    TET = set(json.load(open(os.path.join(ROOT, 'tools', 'complessi.json'))).get('tettoie', ())); BO = [b for c in CFG for b in bocche(c)]; na = 0; tet = []
+    for m in META['tiles']:
+        f = f"t/{m[0]}_{m[1]}.json"; d = J(f); L = [q for q in d['b'] if q['id'].split('_p')[0].split('_k')[0] in TET]; AU = [q for q in d.get('cars', ()) if not any(b.contains(Point(q[0], q[1])) for b in BO)]
+        if not L and len(AU) == len(d.get('cars', ())): continue
+        na += len(d.get('cars', ())) - len(AU); d['cars'] = AU; d['b'] = [q for q in d['b'] if q not in L]; m[2] = len(d['b']); via += L; tet += [q['id'] for q in L]
+        for q in L:
+            p = pol(q); nn = int(round(len(d['h']) ** .5)); i, j = (int(round((v - o) / (T / (nn - 1)))) for v, o in ((p.centroid.x, d['ox']), (p.centroid.y, d['oz'])))
+            tri = [round(v, 2) for t in delaunay_triangles(p).geoms if p.buffer(.05).contains(t) for xz in list(t.exterior.coords)[:3] for v in xz]
+            d['cn'].append([round(d['h'][min(max(j, 0), nn - 1) * nn + min(max(i, 0), nn - 1)] / 20 + 5.2, 2), q['r'], tri])
+        json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
     n = len(FAR['b']); med = lambda r: (sum(r[0::2]) / (len(r) / 2), sum(r[1::2]) / (len(r) / 2)); C = [med(q['r']) for q in via]
     FAR['b'] = [q for q in FAR['b'] if not any(math.dist(med(q[0]), p) < 4 for p in C)]
-    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG), 'palazzi tolti', [q['id'] for q in via], 'da lontano', n - len(FAR['b']), 'vertici sotto gli impalcati', ng)
+    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG), 'palazzi tolti', [q['id'] for q in via], 'da lontano', n - len(FAR['b']), 'vertici sotto gli impalcati', ng, 'tettoie sui binari', tet, 'auto tolte dalle bocche', na)
     for o, f in ((NET, 'net.json'), (META, 'meta.json'), (FAR, 'far.json')): json.dump(o, open(os.path.join(D, f), 'w'), separators=(',', ':'), ensure_ascii=False)
 
 
@@ -167,7 +185,7 @@ def stendi():
 
         # ---- via quello che c'era
         tieni, togli = set(c.get('tieni', ())), tuple(c.get('togli', ())); via = []
-        APREP = unary_union([AREA] + [LineString([W(*p) for p in q['p']]).buffer(3.7) for q in c['muri'] if q['y1'] == 'terra']).difference(VIE); shapely.prepare(APREP); dentro = lambda x, z: APREP.contains(Point(x, z))
+        BO = bocche(c); APREP = unary_union([AREA] + [LineString([W(*p) for p in q['p']]).buffer(3.7) for q in c['muri'] if q['y1'] == 'terra']).difference(VIE); shapely.prepare(APREP); dentro = lambda x, z: APREP.contains(Point(x, z))
         for r in zona:
             d = r.d; keep = []
             for b in d['b']:
@@ -177,6 +195,7 @@ def stendi():
             d['b'] = keep
             for k in ('trees', 'cars', 'props', 'umb', 'zeb', 'ex', 'ar'):
                 if k in d: d[k] = [o for o in d[k] if not dentro(o[0], o[1])]
+            if 'cars' in d: d['cars'] = [o for o in d['cars'] if not any(b.contains(Point(o[0], o[1])) for b in BO)]
             for k in ('sw', 'wl'):
                 if k in d: d[k] = [o for o in d[k] if not LineString(list(zip(o[2][::2], o[2][1::2]))).intersects(AREA.buffer(-.5))]
             dec = []

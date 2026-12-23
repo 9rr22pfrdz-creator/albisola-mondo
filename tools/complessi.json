@@ -1,5 +1,6 @@
 {
  "nota": "Complessi su più livelli (centri commerciali e simili): li stende tools/complessi.py sui riquadri già scritti. Punti in metri [s, t]: s lungo u da o, t a sinistra di u. Quote in metri sul mare. Le chiavi sono spiegate in testa a tools/complessi.py.",
+ "tettoie": ["229062_14267", "229062_14268"],
  "complessi": [
   {
    "id": "officine",
