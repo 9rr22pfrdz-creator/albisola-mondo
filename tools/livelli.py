@@ -245,3 +245,39 @@ def a_livello(rl, a, b, dk, suolo, su=1.2):
         if ok[k] and s[j] - s[k] > 1.5: out.append((float(s[k]), float(s[j]), dk))
         k = j + 1
     return out
+
+
+def vie_sul_tetto(WAYS, NP):
+    """strade di servizio con level >= 1 dentro un parcheggio multipiano (OSM: building=parking o parking=multi-storey): corrono
+    sul tetto o ai piani, a terra tagliavano in due il palazzo e finivano contro il muro. Tolte da WAYS; restituisce gli id"""
+    C = []
+    for nd, tg in WAYS.values():
+        if (tg.get('building') == 'parking' or tg.get('parking') == 'multi-storey') and len(nd) > 3 and nd[0] == nd[-1] and all(int(k) in NP for k in nd):
+            p = shapely.Polygon([NP[int(k)] for k in nd]).buffer(0)
+            if p.area > 50: C.append(p.buffer(1.5))
+    via = []
+    for w, (nd, tg) in list(WAYS.items()):
+        if tg.get('highway') != 'service' or tg.get('bridge') or tg.get('level', '0')[:1] not in '123456789': continue
+        q = [NP[int(k)] for k in nd if int(k) in NP]
+        if len(q) > 1 and any(shapely.LineString(q).intersection(p).length > 0.5 * shapely.LineString(q).length for p in C): via.append(w); WAYS.pop(w)
+    return via
+
+
+def binari_coperti(WAYS, NP, lung=150.0):
+    """binari segnati tunnel=yes che attraversano solo un capannone (non un monte): restano a terra, il tetto sta sopra"""
+    G = {w: shapely.LineString([NP[int(k)] for k in nd if int(k) in NP]) for w, (nd, tg) in WAYS.items() if tg.get('railway') == 'rail' and tg.get('tunnel') == 'yes' and sum(int(k) in NP for k in nd) > 1}
+    G = {w: g for w, g in G.items() if g.length < lung}; via = set()
+    for nd, tg in WAYS.values() if G else []:
+        if not tg.get('building') or len(nd) < 4 or not all(int(k) in NP for k in nd): continue
+        q = [NP[int(k)] for k in nd]
+        for w, g in G.items():
+            if g.distance(Point(q[0])) < 200 and (p := shapely.Polygon(q).buffer(1.0)).is_valid and p.area < 700 and g.intersection(p).length > 0.6 * g.length: via.add(w)
+    return via
+
+
+def sui_binari(b, rails):
+    """edificio stretto (sotto i 600 m2) con un binario a raso dentro per almeno due terzi della sua lunghezza"""
+    P = b['P']
+    if P.area > 600 or b.get('osmtags', {}) and b['osmtags'].get('building') == 'bridge': return False
+    c = list(P.minimum_rotated_rectangle.exterior.coords); lungo = max(math.dist(c[0], c[1]), math.dist(c[1], c[2]))
+    return any(not rl['bridge'] and rl['line'].intersects(P) and rl['line'].intersection(P).length > 0.66 * lungo for rl in rails)

@@ -94,6 +94,7 @@ for _w, (_nds, _tg) in WAYS.items():
                 if _pts: _NP2[_o] = (_pts[0].x, _pts[0].y)
 log('OSM: nodi fuori dal mondo tolti', len(NP) - len(_NP2))
 NP = _NP2; N = {k: v for k, v in N.items() if int(k) in NP}
+_na = livelli.vie_sul_tetto(WAYS, NP); log('vie sul tetto o ai piani di un parcheggio, fuori dalla rete a terra', _na)
 _agn = {}
 for a_ in _agg:   # nodi nuovi, in comune dove due vie aggiunte si toccano
     for q_ in a_['xz']:
@@ -195,11 +196,13 @@ PED_NAME = re.compile(r'(Vico|Vicolo|Vicoletto|Carruggio|Caruggio|Carugio|Borgo|
 COVER_T = []
 TUNNELS = []   # gallerie stradali: tubo con pareti e volta, impalcato interpolato tra gli imbocchi
 ISLANDS = []   # isole delle rotonde: (cx, cz, raggio, nome via)
+_bcop = livelli.binari_coperti(WAYS, NP); log('binari a terra sotto un capannone (in OSM gallerie)', _bcop)
 for w, (nds, tg) in WAYS.items():
     hw = tg.get('highway'); c = wcoords(w)
     if len(c) < 2: continue
     tunnel = tg.get('tunnel') in ('yes', 'culvert') or tg.get('covered') == 'yes' and False
     if tunnel and hw in DRIVE_W and any(n_ in N and (N[n_][2] or {}).get('barrier') == 'toll_booth' for n_ in nds): tunnel = False   # è la pensilina di un casello, non un sottopasso
+    if w in _bcop: tunnel = False
     bridge = tg.get('bridge') in ('yes', 'viaduct', 'cantilever', 'movable', 'aqueduct')
     # vicoli liguri segnati in OSM come accessi carrabili (Borgo degli Erchi ad Albisola): sono pedonali, lastricati
     if hw in ('service', 'living_street', 'track') and PED_NAME.match(tg.get('name') or ''): hw = 'pedestrian'
@@ -2081,6 +2084,9 @@ for b in BLD:
     ps_ = _polys(q.buffer(-0.25, join_style='mitre').buffer(0.25, join_style='mitre').simplify(0.05))
     if ps_ and max(p.area for p in ps_) > 0.55 * P.area: b['A0'] = P.area; b['P'] = max(ps_, key=lambda p: p.area); _nfc += 1   # A0: lo stile resta quello dell'impronta intera
 log('facciate arretrate dalla carreggiata', _nfc)
+# capannoni bassi col binario dentro per tutta la lunghezza (gt60): sono tettoie sopra lo scarico, non palazzi piantati sulla linea
+SU_BINARI = [b for b in BLD if livelli.sui_binari(b, rails)]; _ids = {id(b) for b in SU_BINARI}; BLD = [b for b in BLD if id(b) not in _ids]
+log('edifici sui binari diventati tettoie', [b['id'] for b in SU_BINARI])
 _npass = _nlift = 0; _newb = []
 for b in BLD:
     P = b['P']; cors = []; ytop_ = -1e9; alt_ = 4.5
@@ -3576,6 +3582,7 @@ for p, pr in MANUF:
         if r['bridge'] or r['hw'] == 'track' or 'prof' not in r or r['line'].distance(pp) > float(r['hw2'].max()) - 0.05: continue
         cy_ = max(cy_, max(float(np.interp(r['line'].project(Point(q_)), r['prof'][0], r['prof'][1])) for q_ in pp.exterior.coords) + 4.8)   # la via può essere in salita: vale il punto più alto
     CANOPY.append((pp, cy_))
+CANOPY += [(b['P'], float(sample(H, *b['P'].centroid.coords[0])[0]) + 5.2) for b in SU_BINARI]
 log('tettoie', len(CANOPY), 'tolte con l\'edificio', _ntv)
 
 # ------------------------------------------------------------------ luoghi riconoscibili (catalogo da OSM, colori misurati sull'ortofoto)
