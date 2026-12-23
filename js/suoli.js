@@ -29,10 +29,10 @@ function strati(S, sett) {
     const w = 512 / 12, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 1), s = mod((i + j) % 2 ? v : u, w / 4), m = (e < 1.4 ? 0.62 : 1) * (s < 1.6 ? 0.84 : 1);
     c[0] = (134 + t * 24) * m; c[1] = (103 + t * 19) * m; c[2] = (91 + t * 16) * m; });
   // corso Mazzini, misurato dal vero: di traverso alla camminata lastre di pietra grigia da 42 cm e una fila di porfido da 18, ogni 60 cm
-  const cubi = (x, y, w, h, n, c) => { const i = Math.floor(x / w), ny = Math.round(512 / h), yy = y + (i % 2) * h * 0.5, j = mod(Math.floor(yy / h), ny), u = mod(x, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, n), b = h2(i, j, n + 9), m = e < 1.5 ? 0.66 : e < 3 ? 0.88 : 1; c[0] = (104 + t * 24 + (b > .85 ? 9 : 0)) * m; c[1] = (92 + t * 22) * m; c[2] = (87 + t * 20) * m; };
+  const cubi = (x, y, w, h, n, c) => { const i = Math.floor(x / w), ny = Math.round(512 / h), yy = y + (i % 2) * h * 0.5, j = mod(Math.floor(yy / h), ny), u = mod(x, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, n), b = h2(i, j, n + 9), m = e < 1.5 ? 0.66 : e < 3 ? 0.88 : 1; c[0] = (98 + t * 22 + (b > .85 ? 7 : 0)) * m; c[1] = (90 + t * 21) * m; c[2] = (86 + t * 20) * m; };
   punti(2, (x, y, c) => {
     const f = Math.floor(x / 128), u = mod(x, 128); if (u >= 90) { cubi(u - 90 + 38 * (f + 40), y, 38, 42.667, 22, c); return; }
-    const h = 102.4, yy = y + h2(f, 3, 2) * 512, j = mod(Math.floor(yy / h), 5), v = mod(yy, h), e = Math.min(u, 90 - u, v, h - v), t = h2(f, j, 2), m = e < 1.3 ? 0.72 : 1, q = (128 + t * 20 + 4 * Math.sin(y * 0.0368 + x * 0.21 + t * 9) + 3 * Math.sin(y * 0.0859 + t * 40)) * m; c[0] = q * 0.985; c[1] = q; c[2] = q * 0.975; });
+    const h = 102.4, yy = y + h2(f, 3, 2) * 512, j = mod(Math.floor(yy / h), 5), v = mod(yy, h), e = Math.min(u, 90 - u, v, h - v), t = h2(f, j, 2), m = e < 1.3 ? 0.72 : 1, q = (119 + t * 19 + 4 * Math.sin(y * 0.0368 + x * 0.21 + t * 9) + 3 * Math.sin(y * 0.0859 + t * 40)) * m; c[0] = q * 0.985; c[1] = q; c[2] = q * 0.975; });
   // autobloccanti a spina di pesce, mattoni 10 x 20 cm (32 x 64 pixel)
   const spina = (n, col) => punti(n, (x, y, c) => {
     const B = 32, a = Math.floor(x / B), b = Math.floor(y / B), s = mod(a - b, 4); let i = a, j = b, or = s < 2;   // or: mattone steso lungo x
@@ -62,7 +62,7 @@ function strati(S, sett) {
   lastre(10, 51.2, 32, 0.5, 1.4, (t, b, x, y, c) => { c[0] = 148 + t * 24; c[1] = 119 + t * 22 + b * 8; c[2] = 98 + t * 18 + b * 12; }, 0.64);
   tela(11, (g, r) => { g.fillStyle = '#7f7e7c'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.09); velo(g, r, 14, 0.09, '255,255,255'); grana(g, r, 14000, 0.2); crepa(g, r, 2, 22, 1.3, 'rgba(45,45,45,.45)'); });
   tela(12, (g, r) => { g.fillStyle = '#6b5a42'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.2); for (let i = 0; i < 5200; i++) { const x = r() * 512, y = r() * 512, s = r(); if (Math.sin(x * 0.0245) + Math.sin(y * 0.0368 + 2) + Math.sin((x + y) * 0.01227) < -1.1 + s) continue; g.strokeStyle = `rgb(${70 + s * 46},${98 + s * 40},${44 + s * 22})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 12, y - 4 - r() * 9); g.stroke(); } });
-  lastre(13, 64, 42.667, 0.5, 1.8, (t, b, x, y, c) => { c[0] = 102 + t * 28; c[1] = 90 + t * 25; c[2] = 86 + t * 22 + b * 6; }, 0.64);
+  lastre(13, 64, 42.667, 0.5, 1.8, (t, b, x, y, c) => { c[0] = 97 + t * 25; c[1] = 88 + t * 23; c[2] = 84 + t * 21 + b * 6; }, 0.66);
   // carreggiata: quattro dati nei canali, li combina lo shader del terreno (js/world.js). La media di rosso e verde è il grigio di mezzo
   { const pz = 14 * S * S * 4; tela(14, (g, r) => { g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.1); velo(g, r, 16, 0.12, '255,255,255'); });
     const R = new Uint8Array(S * S); for (let q = 0; q < S * S; q++) R[q] = out[pz + q * 4];
@@ -80,7 +80,8 @@ function strati(S, sett) {
 export const GLSL = `
       uniform highp sampler2DArray tLast;
       const float LATO[${N_}] = float[${N_}](${LATO.map((v) => v.toFixed(3)).join(',')});
-      vec3 trama(vec2 p, vec2 dx, vec2 dy, int m){ float s = 1.0 / LATO[m]; return textureGrad(tLast, vec3(p * s, float(m)), dx * s, dy * s).rgb; }
+      vec3 trama(vec2 p, vec2 dx, vec2 dy, int m){ float s = (1.0 + 0.6 * smoothstep(0.02, 0.09, max(length(dx), length(dy)))) / LATO[m], u = 1.0 / LATO[m];   // da lontano sfuma un po' prima: fasce e fughe non friggono (gt62)
+        return textureGrad(tLast, vec3(p * u, float(m)), dx * s, dy * s).rgb; }
       vec4 trama4(vec2 p, vec2 dx, vec2 dy, int m){ float s = 1.0 / LATO[m]; return textureGrad(tLast, vec3(p * s, float(m)), dx * s, dy * s); }
       // w punto del mondo (coi suoi gradienti), m materiale, a verso della via in gradi, d metri dal cordolo o dal muro
       vec3 lastrico(vec2 w, vec2 dx, vec2 dy, float mf, float a, float d){
@@ -102,7 +103,7 @@ export function matMarciapiede(tLast) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aM; flat varying vec2 vMa; varying float vMd; varying vec3 vWm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMa = aM.xy; vMd = aM.z; vWm = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying vec2 vMa; varying float vMd; varying vec3 vWm;' + GLSL)
       .replace('#include <color_fragment>', `bool co = vMa.x > 14.5 && vMa.x < 15.5; vec2 wm = co ? vWm.xz + vWm.y : vWm.xz; diffuseColor.rgb *= lastrico(wm, dFdx(wm), dFdy(wm), vMa.x, vMa.y, vMd);
-        if (co) { float g = fwidth(vMd), f = fract(vMd); diffuseColor.rgb *= mix(1.0, (1.0 - 0.42 * (1.0 - smoothstep(0.008, 0.02 + g, min(f, 1.0 - f)))) * (0.92 + 0.16 * fract(sin(floor(vMd) * 12.9898) * 437.585)), clamp(1.3 - g * 9.0, 0.0, 1.0)); }   // cordoli in pezzi da un metro, che da lontano si fondono`);
+        { float g = fwidth(vMd), f = fract(vMd); if (co) { diffuseColor.rgb *= mix(1.0, (1.0 - 0.42 * (1.0 - smoothstep(0.008, 0.02 + g, min(f, 1.0 - f)))) * (0.92 + 0.16 * fract(sin(floor(vMd) * 12.9898) * 437.585)), clamp(1.3 - g * 9.0, 0.0, 1.0)); } }   // cordoli in pezzi da un metro, che da lontano si fondono`);
   };
   M.customProgramCacheKey = () => 'marciapiede2'; return M;
 }
@@ -146,7 +147,7 @@ export function consuma(M, tGrana) {
     sh.uniforms.tGrana = { value: tGrana }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWd;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWd = position.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tGrana; varying vec2 vWd;').replace('#include <color_fragment>', `#include <color_fragment>
       { float ch = smoothstep(0.4, 0.55, max(vColor.r, vColor.b)), z = 0.5 + 0.5 * sin(vWd.x * 0.83 + 2.0 * sin(vWd.y * 0.61)) * sin(vWd.y * 0.97 + 1.6 * sin(vWd.x * 0.47)); float g = texture2D(tGrana, vWd * 0.43).r;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.195, 0.185), ch * smoothstep(0.93, 0.7, g + 0.12 * (1.0 - z)) * (0.35 + 0.5 * z)); }`); };
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.195, 0.185), ch * (1.0 - smoothstep(0.7, 0.93, g + 0.12 * (1.0 - z))) * (0.35 + 0.5 * z)); }`); };
   M.customProgramCacheKey = () => 'segni2'; return M;
 }
 // aggiunge i segni alla mesh delle strisce: P posizioni, C colori, U uv (stesso indice), quota(x, z)
@@ -199,7 +200,7 @@ export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
       const id = segs.length; segs.push([ax, az, dx / L, dz / L, -dz / L, dx / L, L, A0[2], B0[2], A0[3], B0[3]]); const x0 = Math.min(ax, bx) - w, x1 = Math.max(ax, bx) + w, z0 = Math.min(az, bz) - w, z1 = Math.max(az, bz) + w;
       for (let ci = Math.floor((x0 - t.ox) / CELL); ci <= Math.floor((x1 - t.ox) / CELL); ci++) for (let cj = Math.floor((z0 - t.oz) / CELL); cj <= Math.floor((z1 - t.oz) / CELL); cj++) { const key = ci * 1000 + cj; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(id); }
     }
-    if (!chiusa) for (const [E, s] of [[V[0], 1], [V[n - 1], 0]]) s ? quad(E.k0, E.lo, E.ol, E.o, 15, an) : quad(E.k0, E.o, E.ol, E.lo, 15, an);   // testate
+    if (!chiusa) for (const [E, s, q] of [[V[0], 1, 0], [V[n - 1], 0, n - 1]]) { const k = Q[q][3] < 0.5 ? m : 15; s ? quad(E.k0, E.lo, E.ol, E.o, k, an) : quad(E.k0, E.o, E.ol, E.lo, k, an); }   // testate: in fondo agli scivoli del colore del marciapiede, se no resta un filo chiaro
   }
   t.swGrid = { grid, segs, CELL, H }; if (!mat) return null;
   const g = new C3.BufferGeometry(); g.setAttribute('position', new C3.Float32BufferAttribute(P, 3)); g.setAttribute('aM', new C3.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); return new C3.Mesh(g, mat);
