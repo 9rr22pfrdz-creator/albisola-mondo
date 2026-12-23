@@ -1,5 +1,5 @@
 // Controllo dei livelli (gt60): ogni incrocio a quote diverse fra strade, autostrada, ferrovia e percorsi pedonali di tutta la
-// mappa, i passaggi carrabili sotto i palazzi e le linee ferroviarie, sul mondo già generato in data/ con le collisioni e la
+// mappa, i passaggi carrabili sotto i palazzi, i percorsi coperti a piedi e le linee ferroviarie, sul mondo già generato in data/ con le collisioni e la
 // fisica vere del gioco (tools/mondo_nodo.mjs). Gli incroci vengono da OSM (data-src/osm): due vie che si tagliano in pianta
 // senza nodo in comune stanno a livelli diversi, e dicono da sole chi sta sopra (layer, bridge, tunnel).
 //   node tools/ponti.mjs [--giu esito.json] [--prima vecchio.json] [--data cartella] [--punto x,z,r] [--tutto]
@@ -45,6 +45,9 @@ const VIE = [], CASE = [], NT = new Map();
       VIE.push(W);
     }
   }
+}
+{ // vie aggiunte a mano (tools/vie_aggiunte.json), come le legge build_world.py
+  const f = path.join(root, 'tools/vie_aggiunte.json'); if (fs.existsSync(f)) for (const a of JSON.parse(fs.readFileSync(f, 'utf8')).vie) { const p = a.xz; VIE.push({ id: String(a.id), k: GUIDA.has(a.tags.highway) ? 'strada' : 'piedi', t: a.tags, hw: a.tags.highway, tun: false, br: false, n: p.map((q) => 'a' + q), p, lv: 0, nome: a.tags.name || '', bb: [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))] }); }
 }
 const inMondo = (x, z, m = 12) => x > meta.x0 + m && z > meta.z0 + m && x < meta.x0 + meta.ntx * meta.tile - m && z < meta.z0 + meta.ntz * meta.tile - m;
 
@@ -104,15 +107,16 @@ function urto(near, x, z, y, r, morbidi = true) {
 /** impalcati sopra (x, z): quota dell'intradosso più bassa fra quelle sopra y + 1 */
 function soffitto(x, z, y) {
   const t = world.tileAt(x, z); let m = 1e9, id = null; if (!t) return [m, id];
-  for (const br of t.bridges) { const p = br.p, hw = br.w / 2 + (br.hw === 'rail' ? 0.6 : 0.8); for (let k = 0; k + 5 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], L2 = dx * dx + dz * dz || 1, u = ((x - p[k]) * dx + (z - p[k + 2]) * dz) / L2; if (u < 0 || u > 1) continue; if (hyp(x - p[k] - dx * u, z - p[k + 2] - dz * u) > hw) continue; const b = p[k + 1] + (p[k + 4] - p[k + 1]) * u - (br.sl || 0.9); if (b > y + 1 && b < m) { m = b; id = 'ponte ' + br.id; } } }
+  for (const br of t.bridges) { const p = br.p, hw = br.w / 2 + (br.hw === 'rail' ? 0.6 : 0.8); for (let k = 0; k + 5 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], L2 = dx * dx + dz * dz || 1, u = ((x - p[k]) * dx + (z - p[k + 2]) * dz) / L2; if (u < 0 || u > 1) continue; if (hyp(x - p[k] - dx * u, z - p[k + 2] - dz * u) > hw) continue; const b = p[k + 1] + (p[k + 4] - p[k + 1]) * u - (br.sl || br.sp || 0.9); if (b > y + 1 && b < m) { m = b; id = 'ponte ' + br.id; } } }
   for (const b of t.b || []) if (b.y0 > y + 1.5 && b.y0 < m && b.r && inR(x, z, b.r)) { m = b.y0; id = 'palazzo ' + b.id; }
   return [m, id];
 }
 const suolo = (x, z, y) => world.surfaceAt(x, z, y - 0.2);   // da y - 0,2: un impalcato fino a 1,4 m sopra tira su l'auto, come nel gioco
 
+const LATO = new Set(['muro duro', 'galleria', 'muro', 'recinzione', 'siepe', 'muretto', 'arredo', 'auto ferma']);   // sul ciglio, nell'ultimo quarto della corsia: guardrail e muretti ci stanno di diritto
 /** prova ferma: lungo il percorso, da -m a +m attorno al centro */
-function ferma(Pc, m, sopra) {
-  const { D, c } = Pc, es = {}; const seg = (k, v, q) => { if (!es[k] || v > es[k].v) es[k] = { v: R1(v, 2), x: R1(q[0]), z: R1(q[1]) }; };
+function ferma(Pc, m, sopra, basso = 4.5) {
+  const { D, c } = Pc, es = {}; const seg = (k, v, q) => { if (v < 0.25 && LATO.has(k)) return; if (!es[k] || v > es[k].v) es[k] = { v: R1(v, 2), x: R1(q[0]), z: R1(q[1]) }; };
   let py = null;
   for (let i = Math.max(0, c - m * 2); i <= Math.min(D.length - 1, c + m * 2); i++) {
     const q = D[i], [x, z, y, hw, tx, tz] = q, near = world.nearColliders(x, z, hw + 2), W = Math.max(0.2, hw - 0.9), N = Math.max(1, Math.round(W / 0.5)); let lib = 0, tot = 0;
@@ -120,7 +124,7 @@ function ferma(Pc, m, sopra) {
       const f = o / N * W, X = x - tz * f, Z = z + tx * f, g = suolo(X, Z, y); tot++;
       const dy = g - y; if (dy > 0.35) seg('suolo alto', dy, [X, Z]); else if (dy < -0.35) seg('suolo basso', -dy, [X, Z]);
       const h = urto(near, X, Z, y, 0.75); if (h) seg(h, 1 - Math.abs(f) / (hw + 0.01), [X, Z]); else lib++;
-      if (!sopra) { const [s, id] = soffitto(X, Z, y); const lm = id && id[1] === 'a' ? 3 : 4.5; if (s < y + lm) { seg('luce', lm - s + y, [X, Z]); es.luce.id = id; es.luce.h = Math.min(es.luce.h ?? 99, R1(s - y, 2)); } }
+      if (!sopra) { const [s, id] = soffitto(X, Z, y); const lm = id && id[1] === 'a' ? 3 : basso; if (s < y + lm - 0.05) { seg('luce', lm - s + y, [X, Z]); es.luce.id = id; es.luce.h = Math.min(es.luce.h ?? 99, R1(s - y, 2)); } }
     }
     const l = lib / tot; if (es.larg === undefined || l < es.larg.v) es.larg = { v: R1(l, 2), x: R1(x), z: R1(z) };
     const g = suolo(x, z, y); if (py !== null && Math.abs(g - py) > 0.25) seg('gradino', Math.abs(g - py), q); py = g;
@@ -170,9 +174,10 @@ for (const I of INC) {
   const aS = S.W.k === 'strada' ? arcoIn(x, z, S.tx, S.tz, 6, 0.6) : null, aG = G.W.k === 'strada' ? arcoIn(x, z, G.tx, G.tz, 6, -0.6) : null;
   const inTubo = (a) => a && (a.A.f & 2);
   if (S.W.tun && S.W.k !== 'strada' || G.W.tun && G.W.k !== 'strada') { ESITI.push({ ...r, salta: 'galleria di ferrovia o pedonale' }); continue; }
-  // quota di chi sta sopra e di chi sta sotto, per il dislivello
+  // quota di chi sta sopra e di chi sta sotto, per il dislivello; il limite d'altezza segnato in OSM vale più della regola dei 4,5 m
+  const mh = [G.W, S.W].map((W) => W.t.maxheight === 'below_default' ? 3.9 : parseFloat(W.t.maxheight)).filter((v) => v > 1.5), basso = mh.length ? Math.min(4.5, ...mh) : 4.5;
   if (aG) {
-    const P = percorso(aG.A, aG.s, 45); P.uno = aG.A.uno; const m = Math.ceil((aS ? aS.A.hw + 1 : semi(S)) / sn + 5), e = ferma(P, m, false); r.ySotto = R1(aG.y);
+    const P = percorso(aG.A, aG.s, 45); P.uno = aG.A.uno; const m = Math.ceil((aS ? aS.A.hw + 1 : semi(S)) / sn + 5), e = ferma(P, m, false, basso); r.ySotto = R1(aG.y);
     r.fs = e; if (aS) { r.ySopra = R1(aS.y); if (aS.y - aG.y < (inTubo(aG) ? 6 : 4)) r.guai.push(`dislivello ${R1(aS.y - aG.y)}`); }
     for (const k of ['suolo alto', 'suolo basso', 'luce', 'palazzo', 'architrave', 'palo', 'muro duro', 'galleria', 'muro', 'recinzione', 'siepe', 'muretto', 'cordolo', 'auto ferma', 'arredo', 'gradino']) if (e[k]) r.guai.push(`sotto: ${k} ${k === 'luce' ? e.luce.h + ' m ' + e.luce.id : e[k].v} a ${e[k].x},${e[k].z}`);
     for (const v of aG.A.uno ? [1] : [1, -1]) { provate++; const g = guida(P, v); if (g) r.guai.push(`guida sotto ${v > 0 ? 'avanti' : 'indietro'}: ${g.t} ${g.v} a ${g.x},${g.z}`); }
@@ -208,6 +213,19 @@ for (const Q of PASS) {
   ESITI.push(r);
 }
 
+// ---------- percorsi coperti a piedi (portici, passaggi sotto i palazzi): c'è sempre un varco largo almeno 1,6 m sul percorso, senza muri né colonne
+for (const W of VIE) {
+  if (W.k !== 'piedi' || W.lv < 0 || W.t.level && W.t.level !== '0' || !(W.t.tunnel === 'building_passage' || ['yes', 'arcade', 'colonnade'].includes(W.t.covered)) || W.hw === 'steps') continue;
+  const r = { x: R1(W.p[0][0]), z: R1(W.p[0][1]), coperto: W.id, sotto: 'piedi ' + nomeV(W), guai: [] }, es = {}; let prova = 0;
+  for (let k = 0; k + 1 < W.p.length; k++) {
+    const [x0, z0] = W.p[k], [x1, z1] = W.p[k + 1], L = hyp(x1 - x0, z1 - z0), tx = (x1 - x0) / (L || 1), tz = (z1 - z0) / (L || 1);
+    for (let s = 0; s <= L; s += 0.5) { const x = x0 + tx * s, z = z0 + tz * s; if (!inMondo(x, z) || !qui(x, z)) continue; prova++; const y = world.groundAt(x, z), near = world.nearColliders(x, z, 3.2), L2 = []; for (let i = -9; i <= 9; i++) L2.push(urto(near, x - tz * i * 0.25, z + tx * i * 0.25, y, 0.3, false));
+      let ok = false; for (let i = 0; i + 4 < L2.length && !ok; i++) ok = !L2.slice(i, i + 5).some(Boolean); if (ok) continue;   // un varco largo 1,6 m entro 1,5 m dall'asse
+      const h = L2[9] || L2.find(Boolean); es[h] = es[h] || { n: 0, x: R1(x), z: R1(z) }; es[h].n++; }
+  }
+  if (!prova) continue; for (const k in es) r.guai.push(`${k} chiude il passaggio per ${R1(es[k].n / 2)} m a ${es[k].x},${es[k].z}`); ESITI.push(r);
+}
+
 // ---------- ferrovie: binari disegnati (dec colore 4), quota lungo la linea, attraversamenti
 const FERRO = []; for (const [k, L] of dec) for (const d of L) if (d[0] === 4) { const P = []; for (let q = 0; q < d[5].length; q += 2) P.push([d[5][q], d[5][q + 1]]); FERRO.push({ P, dk: d[6], L: lung(P) }); }
 const quotaF = (x, z, dk) => { if (!dk) return world.groundAt(x, z); const t = world.tileAt(x, z); let b = null, bd = 6; for (const br of t ? t.bridges : []) { if (br.hw !== 'rail') continue; const p = br.p; for (let k = 0; k + 5 < p.length; k += 3) { const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], u = clamp(((x - p[k]) * dx + (z - p[k + 2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = hyp(x - p[k] - dx * u, z - p[k + 2] - dz * u); if (d < bd) { bd = d; b = p[k + 1] + (p[k + 4] - p[k + 1]) * u; } } } return b; };
@@ -236,9 +254,13 @@ for (let i = 0; i < capi.length; i++) for (let j = i + 1; j < capi.length; j++) 
 { const nodiS = new Map(); for (const W of VIE) if (W.k === 'strada') W.n.forEach((n, i) => nodiS.set(n, W.p[i])); const veri = []; for (const W of VIE) if (W.k === 'ferrovia') W.n.forEach((n, i) => { if (nodiS.has(n) || PL.has(n)) veri.push(W.p[i]); }); FG.raso = FG.raso.map((q) => [...q, veri.some((v) => hyp(v[0] - q[0], v[1] - q[1]) < 14) ? 'in OSM' : 'NON in OSM']); }
 
 // ---------- esito
-const conta = (L) => L.filter((r) => r.guai && r.guai.length).length, inc = ESITI.filter((r) => !r.passaggio), pas = ESITI.filter((r) => r.passaggio);
-const RIS = { incroci: inc.length, incrociGuai: conta(inc), incrociGuida: inc.filter((r) => r.guai.some((g) => g.startsWith('guida'))).length, passaggi: pas.length, passaggiGuai: conta(pas), passaggiGuida: pas.filter((r) => r.guai.some((g) => g.startsWith('guida'))).length, guidate: provate, kmBinari: R1(kmF), ferrovia: Object.fromEntries(Object.entries(FG).map(([k, v]) => [k, v.length])) };
-console.log(JSON.stringify(RIS, null, 1));
+const conta = (L) => L.filter((r) => r.guai && r.guai.length).length, inc = ESITI.filter((r) => r.sopra), pas = ESITI.filter((r) => r.passaggio), cop = ESITI.filter((r) => r.coperto);
+const RIS = { incroci: inc.length, incrociGuai: conta(inc), incrociGuida: inc.filter((r) => r.guai.some((g) => g.startsWith('guida'))).length, passaggi: pas.length, passaggiGuai: conta(pas), passaggiGuida: pas.filter((r) => r.guai.some((g) => g.startsWith('guida'))).length, coperti: cop.length, copertiGuai: conta(cop), guidate: provate, kmBinari: R1(kmF), ferrovia: Object.fromEntries(Object.entries(FG).map(([k, v]) => [k, v.length])) };
+if (arg('prima')) {   // confronto con un esito vecchio (--giu): i numeri fianco a fianco e i guai di guida nuovi
+  const V = JSON.parse(fs.readFileSync(arg('prima'), 'utf8')), ch = (r) => [r.sopra, r.sotto, r.passaggio || r.coperto || ''].join('|'), g = (r) => r.guai.filter((q) => q.startsWith('guida')), M = new Map(V.ESITI.filter((r) => r.guai).map((r) => [ch(r) + (r.sopra ? '' : r.x), r]));
+  for (const k in RIS) if (typeof RIS[k] !== 'object') console.log(`${k}: ${V.RIS[k]} -> ${RIS[k]}`); for (const k in RIS.ferrovia) console.log(`ferrovia, ${k}: ${V.RIS.ferrovia[k]} -> ${RIS.ferrovia[k]}`);
+  for (const r of ESITI) if (r.guai && g(r).length) { const o = M.get(ch(r) + (r.sopra ? '' : r.x)); if (!o || !g(o).length) console.log(`NUOVO ${r.x},${r.z} ${r.sopra || ''} / ${r.sotto}: ${g(r).join('; ')}`); }
+} else console.log(JSON.stringify(RIS, null, 1));
 const PESO = (r) => r.guai.reduce((s, g) => s + (g.startsWith('guida') ? 20 : /palazzo|muro duro|palo|luce|dislivello/.test(g) ? 5 : 1), 0);
-if (ha('tutto') || PUNTO || !arg('giu')) { for (const r of ESITI.filter((q) => q.guai.length).sort((a, b) => PESO(b) - PESO(a)).slice(0, ha('tutto') ? 1e9 : 60)) console.log(`${r.x},${r.z}  ${r.sopra ? r.sopra + ' SOPRA ' + r.sotto : 'passaggio sotto il palazzo ' + r.passaggio + ' ' + r.sotto}${r.pari ? ' (stesso livello in OSM)' : ''} [${r.ySotto ?? ''} / ${r.ySopra ?? ''}]\n    ${r.guai.join('\n    ')}`); console.log(JSON.stringify(FG)); }
+if (ha('tutto') || PUNTO || !arg('giu')) { for (const r of ESITI.filter((q) => q.guai.length).sort((a, b) => PESO(b) - PESO(a)).slice(0, ha('tutto') ? 1e9 : 60)) console.log(`${r.x},${r.z}  ${r.sopra ? r.sopra + ' SOPRA ' + r.sotto : r.coperto ? 'percorso coperto ' + r.sotto : 'passaggio sotto il palazzo ' + r.passaggio + ' ' + r.sotto}${r.pari ? ' (stesso livello in OSM)' : ''} [${r.ySotto ?? ''} / ${r.ySopra ?? ''}]\n    ${r.guai.join('\n    ')}`); console.log(JSON.stringify(FG)); }
 if (arg('giu')) fs.writeFileSync(arg('giu'), JSON.stringify({ RIS, ESITI, FG }));
