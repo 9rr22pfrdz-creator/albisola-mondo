@@ -3,7 +3,8 @@
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt61';
 import { buildScale } from './scale.js?v=gt61';
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt61';
+import { propGeos, umbrellaGeos } from './models.js?v=gt61';
+import { materialiAlberi, piantaAlberi, alberiLod } from './alberi.js?v=gt61';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt61';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt61';
 import { PorticoBuilder } from './portici.js?v=gt61';
@@ -242,10 +243,7 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6' });
   M.concrete = new THREE.MeshLambertMaterial({ color: '#b5b0a6' });
   M.inst = new THREE.MeshLambertMaterial({ vertexColors: true });
-  // fogliame: un po' di luce propria (traslucenza) così le chiome in ombra non diventano nere
-  M.tree = new THREE.MeshLambertMaterial({ vertexColors: true });
-  glow(M.tree, 0.55, 'level');
-  M.tree.customProgramCacheKey = () => 'tree1';
+  materialiAlberi(M);   // M.tree, M.treeV, M.treeO (js/alberi.js)
   return M;
 }
 
@@ -480,7 +478,8 @@ export class World {
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
     this.porte = (opts.doors || []).map((o) => [o.x + Math.sin(o.a) * 1.5, o.z + Math.cos(o.a) * 1.5]);
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
-    this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
+    this.alberiR = { low: 0, mid: 45, high: 90 }[opts.q] ?? 45;   // fin dove i riquadri hanno gli alberi ricchi (js/alberi.js)
+    this.pg = propGeos(); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
@@ -682,6 +681,7 @@ export class World {
       else if (now - ctl.t0 > ctl.tmax) { this.cancel(ctl); this.failed(ctl.k, 'tempo scaduto'); }
     }
     for (const [d, i, j, k] of want) { if (this.tiles.has(k) || this.loading.has(k) || this.loading.size >= 4) continue; const f = this.fails.get(k); if (f && now < f.at) continue; this.load(i, j, k); }
+    alberiLod(this, px, pz);
     // auto parcheggiate: modello completo entro ~55 m, semplificato oltre (si ricalcola ogni 3 m percorsi)
     if (!this._lodP || Math.hypot(px - this._lodP[0], pz - this._lodP[1]) > 3) {
       this._lodP = [px, pz];
@@ -1266,18 +1266,7 @@ export class World {
       }
       return made;
     };
-    // alberi per tipo
-    const byType = new Map();
-    const BIGTREE = { 0: 0.1, 1: 0.12, 2: 0.07, 3: 0.06, 4: 0.12, 6: 0.08 };
-    for (const tr of d.trees) {
-      if (!byType.has(tr[2])) byType.set(tr[2], []); byType.get(tr[2]).push(tr);
-      if (tr[2] !== 5 && tr[2] !== 7) { tr._b = brk(t, 'topple', BIGTREE[tr[2]] || 0.08, 0, 6 * tr[3]); t.coll.push(tr._c = { c: [tr[0], tr[1], 0.35 * tr[3]], b: tr._b }); }
-    }
-    for (const [ty, items] of byType) {
-      const g = (this.tg[ty] || this.tg[0]).map(pt => ({ ...pt, mat: this.M.tree }));
-      inst(g, items, (tr, o) => { o.position.set(tr[0], this.groundAt(tr[0], tr[1]) - 0.1, tr[1]); if (tr._c) tr._c.y0 = o.position.y + 0.1; const s = tr[3]; o.scale.set(s, s * (0.9 + ((tr[0] * 7.3) % 1) * 0.25), s); o.rotation.set(0, (tr[0] * 13.1 + tr[1]) % 6.28, 0); },
-        true, (tr, c) => { const v = 0.85 + (((tr[0] * 3.7 + tr[1] * 1.3) % 1 + 1) % 1) * 0.3; c.setRGB(v, v, v); });
-    }
+    piantaAlberi(this, t, d, group, brk);
     // auto parcheggiate
     // ogni auto ha il suo veicolo del catalogo (scelto dalla posizione, secondo la rarità); da lontano i veicoli della
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
