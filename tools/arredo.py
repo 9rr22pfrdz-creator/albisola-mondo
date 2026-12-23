@@ -15,7 +15,7 @@ Poi gli oggetti letti dalle foto, in tools/arredo.json.
 
 Nel riquadro finiscono in coda a props gli oggetti nuovi, ca i cavi [xa, za, ya, xb, zb, yb, freccia, [frazioni delle lampade]], pa
 [quanti nuovi, [[posto, oggetto vecchio tolto], ...]]: con pa si torna sempre ai dati di prima, quindi il passo si può ripetere."""
-import faulthandler, collections, glob, json, math, os, sys
+import collections, glob, json, math, os, sys
 import numpy as np, shapely
 from PIL import Image
 from scipy import ndimage
@@ -254,12 +254,8 @@ def lampione(r, i):
     if nome in CFG['intatte']: return 'fermo'
     ponte = len(SPO.query(Point(px, pz), predicate='intersects')) > 0
     g = suolo(px, pz); fa, fb = facciata(px, pz, nx, nz, g + 3.6, 15), facciata(px, pz, -nx, -nz, g + 3.6, 15); W = fa[0] + fb[0] if fa and fb else 99
-    if not ponte and nome not in CFG['cilindro'] and rk >= 4 and W >= 8:   # lampade appese
-        if any(True for _ in CAVI.vicini(px, pz, 21)): r.tolti.add(i); return 'via (cavo vicino)'
-        for s in (0, 2.5, -2.5, 5, -5):
-            if (W < 26 or nome in CFG['cavi_su_pali']) and tendi(px + tx * s, pz + tz * s, tx, tz, nome): r.tolti.add(i); return 'cavo'
-    vic = [f for f in (fa, fb) if f]; storico = vic and min(vic, key=lambda f: f[0])[1]['k'] in ('storico', 'chiesa')
-    if W < 9.5 and storico:   # vicoli: lanterna a parete
+    vic = [f for f in (fa, fb) if f]; storico = vic and min(vic, key=lambda f: f[0])[1]['k'] in ('storico', 'chiesa'); tutti = len(vic) == 2 and all(f[1]['k'] in ('storico', 'chiesa', 'palazzo') for f in vic)
+    if storico and not ponte and W < (11.5 if rk <= 5 and tutti else 9.5):   # vicoli: lanterna a parete
         for s in (0, 1.2, -1.2, 2.4, -2.4, 3.6, -3.6):
             for n in ((nx, nz), (-nx, -nz)):
                 f = facciata(px + tx * s, pz + tz * s, n[0], n[1], g + 3.6, 8)
@@ -267,11 +263,16 @@ def lampione(r, i):
                 r.tolti.add(i); qx, qz = px + tx * s + n[0] * (f[0] - .03), pz + tz * s + n[1] * (f[0] - .03)
                 if any(q[2] == K['parete'] for q in GO.vicini(qx, qz, 12)): return 'via (lanterna vicina)'
                 bx, bz = muro(f[2], qx, qz); metti(qx, qz, math.atan2(bx, bz) if bx * -n[0] + bz * -n[1] > .5 else math.atan2(-n[0], -n[1]), K['parete']); return 'parete'
-    k = K['cilindro'] if nome in CFG['cilindro'] else K['alto'] if rk >= 6 and (nome in CFG['lungomare'] or 'ungomare' in nome) and mare(px, pz) else K['ghisa'] if nome in CFG['ghisa'] or (storico and rk <= 4 and W < 16) else 0
+    if not ponte and nome not in CFG['cilindro'] and rk >= 4 and W >= 8:   # lampade appese
+        if any(True for _ in CAVI.vicini(px, pz, 21)): r.tolti.add(i); return 'via (cavo vicino)'
+        for s in (0, 2.5, -2.5, 5, -5):
+            if (W < 26 or nome in CFG['cavi_su_pali']) and tendi(px + tx * s, pz + tz * s, tx, tz, nome): r.tolti.add(i); return 'cavo'
+    k = K['cilindro'] if nome in CFG['cilindro'] else K['alto'] if rk >= 6 and (nome in CFG['lungomare'] or 'ungomare' in nome) and mare(px, pz) else K['ghisa'] if nome in CFG['ghisa'] or (storico and (rk <= 4 and W < 16 or rk <= 5 and tutti and W < 26)) else 0
     if ponte: return 'fermo'
     for a, b, lato in ((nx, nz, 1), (-nx, -nz, 0)):
         q = al_bordo(px, pz, tx, tz, a, b, k, .5, muro=.95) or al_bordo(px, pz, tx, tz, a, b, k, .32, muro=.5)
         if q is None: continue
+        if k == 0 and math.hypot(q[0] - x, q[1] - z) < .35: return 'fermo'   # era già al suo posto
         r.tolti.add(i)
         if any(p[2] in LUCE for p in GO.vicini(q[0], q[1], 13)): return 'via (doppione)'
         metti(q[0], q[1], math.atan2(-a, -b), k); return 'bordo'
@@ -499,6 +500,19 @@ def locali(solo):
             if g and g[0] < .7 and not dav and bordo(qx + math.sin(a) * 1.5, qz + math.cos(a) * 1.5) > .1 and libero(qx, qz, K['vaso'], muro=-.05): metti(qx, qz, a, K['vaso'])
 
 
+def dal_palo(x, z, v):
+    """palo visto nelle foto: il cavo con le lampade va dall'altra parte della via, a un palazzo o a un altro palo"""
+    d, e, px, pz, tx, tz = v; nx, nz = (px - x) / max(d, .1), (pz - z) / max(d, .1); y = suolo(x, z) + 7.72; f = facciata(px, pz, nx, nz, suolo(px, pz) + 7, 17)
+    if any(True for _ in CAVI.vicini(px, pz, 12)): return
+    if f and f[1]['y1'] - suolo(px, pz) > 7.4: b = (px + nx * (f[0] + .02), pz + nz * (f[0] + .02), min(suolo(px, pz) + 8.2, f[1]['y1'] - .7))
+    else:
+        q = al_bordo(px, pz, tx, tz, nx, nz, K['palo'], .6, muro=.5)
+        if q is None: return
+        metti(q[0], q[1], math.atan2(-nx, -nz), K['palo']); b = (q[0], q[1], suolo(q[0], q[1]) + 7.72)
+    L = math.hypot(b[0] - x, b[1] - z); fr = [max(.15, d / L - 2.6 / L), min(.85, d / L + 2.6 / L)] if e[0] in CFG['due_lampade'] else [d / L]
+    RQ[tq((x + b[0]) / 2, (z + b[1]) / 2)].ca.append([R(x), R(z), R(y), R(b[0]), R(b[1]), R(b[2]), R(.25 + L * .022), [R(q, 3) for q in fr]]); CAVI.add((px, pz)); C['cavi'] += 1
+
+
 FAM = [{0, 30, K['cilindro'], K['cilindro2'], K['alto'], K['ghisa'], K['ghisa2'], K['basso']}, {1, K['panca']}, {2, K['cestone']}, {11, 59}, {21}, {16}, {27}, {7}, {9}, {6}, {29, K['bandiera'], K['pennone']}, {5}, {10, K['pietra']}]
 def oggetto(q, solo):
     """riga del json: [tipo, x, z, {a: gradi | verso: [x, z] | niente = guarda la strada, bordo: metri dal cordolo, fila: [[x, z], ...], passo, coda}]"""
@@ -544,6 +558,7 @@ def oggetto(q, solo):
             p = R0.orig[i]
             if p[3] == 0 and math.hypot(p[0] - x, p[1] - z) < 11: R0.tolti.add(i)
     metti(x, z, a, k)
+    if k == K['palo'] and v: dal_palo(x, z, v)
 
 
 def conta():
@@ -563,7 +578,6 @@ def conta():
 
 
 if __name__ == '__main__':
-    faulthandler.dump_traceback_later(70, repeat=True)
     A = sys.argv[1:]
     if '--conta' in A: conta()
     else: tutto({tuple(map(int, a.split('_'))) for a in A if '_' in a}); print({(k if isinstance(k, str) else TIPI[k - 60] if k >= 60 else 'base%d' % k): v for k, v in C.items()})

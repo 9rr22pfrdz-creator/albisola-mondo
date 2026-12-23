@@ -26,6 +26,14 @@
    [
     11
    ]
+  ],
+  [
+   -108.4,
+   921.3,
+   6,
+   [
+    29
+   ]
   ]
  ],
  "oggetti": [
@@ -137,15 +145,15 @@
   ["panca", -109.9, 906.9, {"a": 0, "piazza": 1, "scorri": 0}],
   ["panca", -105.6, 906.5, {"a": 0, "piazza": 1, "scorri": 0}],
   ["panca", -101.0, 906.3, {"a": 0, "piazza": 1, "scorri": 0}],
-  ["fioriera", -118.9, 909.3, {"a": 12, "piazza": 1, "scorri": 0}],
+  ["fioriera", -118.2, 909.0, {"a": 12, "piazza": 1, "scorri": 0}],
   ["fioriera", -107.7, 906.6, {"a": 5, "piazza": 1, "scorri": 0}],
-  ["parcheggio", -119.6, 909.6, {"piazza": 1, "scorri": 0, "a": -45}],
+  ["parcheggio", -121.0, 910.3, {"piazza": 1, "scorri": 0, "a": -45}],
   ["alto", -75.5, 906.8, {"piazza": 1, "a": 180}],
   ["alto", -101, 919.3, {"piazza": 1, "a": 180}],
-  ["bandiera", -95.4, 925.2, {"piazza": 1, "scorri": 0, "sgombra": 3}],
-  ["bandiera", -99.6, 925.3, {"piazza": 1, "scorri": 0, "sgombra": 3}],
-  ["pennone", -104.1, 925.3, {"piazza": 1, "scorri": 0, "sgombra": 3}],
-  ["pennone", -107.9, 925.5, {"piazza": 1, "scorri": 0, "sgombra": 3}],
+  ["bandiera", -97, 921.4, {"piazza": 1, "scorri": 0, "sgombra": 3}],
+  ["bandiera", -100.6, 921.4, {"piazza": 1, "scorri": 0, "sgombra": 3}],
+  ["pennone", -104.2, 921.4, {"piazza": 1, "scorri": 0, "sgombra": 3}],
+  ["pennone", -107.9, 921.4, {"piazza": 1, "scorri": 0, "sgombra": 3}],
   "Albisola Superiore",
   ["parcheggio", -215.7, -231.8],
   ["divieto_sosta", -228.1, -234.6, {"bordo": 0.45}],
