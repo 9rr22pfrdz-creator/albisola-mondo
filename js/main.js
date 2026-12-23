@@ -2094,6 +2094,7 @@ function startGame() {
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
   if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2], h[3]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
+  intSnap = true;   // (gt60) la camera parte già al suo posto: ripresa sotto un solaio restava un attimo sul piano di sopra
   help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI. [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
   if (hadSave) flash('Partita ripresa'); if (PRIMA.note) help.tip('', PRIMA.note, 14, { first: true });
 }
@@ -2274,6 +2275,10 @@ function camBlocked(ax, az, bx, bz, by = car.y) {   // accorcia la camera se un 
       const t = ((x1 - ax) * (z2 - z1) - (z1 - az) * (x2 - x1)) / d, u = ((x1 - ax) * (bz - az) - (z1 - az) * (bx - ax)) / d;
       if (t > 0 && t < tmin && u >= 0 && u <= 1) tmin = t;
     }
+  }
+  if (world.surfaceAt(ax, az) > by + 2.5) {   // (gt60) sotto un solaio o un impalcato: anche la scarpata o il muro di terra dietro fermano la camera, che se no ci saliva sopra e finiva dentro il piano di sopra
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.6);
+    for (let i = 1; i <= n && i / n < tmin + 0.1; i++) if (world.surfaceAt(ax + (bx - ax) * i / n, az + (bz - az) * i / n, by + 3) > by + 1.6) { tmin = Math.min(tmin, (i - 0.5) / n); break; }
   }
   return tmin;
 }
