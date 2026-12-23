@@ -130,12 +130,14 @@ if (opt('guida')) await guida(); else {
 }
 // ---------- gallerie guidate davvero, con gli urti: si entra 120 m prima e si esce 120 m dopo
 async function guida() {
+  const FONDI = []; for (const t of w.tiles.values()) for (const u of t.tunnels) { const m = u.p.length; if (u.cp && u.cp[0]) FONDI.push([u.p[0], u.p[2]]); if (u.cp && u.cp[1]) FONDI.push([u.p[m - 3], u.p[m - 1]]); }
   let tot = 0, ko = 0; const viste = new Set();
   for (const F of FILE) for (const vs of F.one ? [F.one] : [1, -1]) {
     const c = corsia(F, vs); if (!c) continue; const { X, Z, O, n } = c;
     for (let a = 0; a < n; a++) {
       if (!(O[a][3].fl & 2)) continue; let b = a; while (b + 1 < n && (O[b + 1][3].fl & 2)) b++;
-      const e = O[a][3], ia = Math.max(0, a - 240), ib = Math.min(n - 4, b + 240); let r0 = 1e9; for (let k = Math.max(6, ia); k < Math.min(n - 7, ib); k++) { let d = Math.atan2(X[k + 6] - X[k], Z[k + 6] - Z[k]) - Math.atan2(X[k] - X[k - 6], Z[k] - Z[k - 6]); d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); r0 = Math.min(r0, 3 / Math.max(1e-5, d)); }
+      const e = O[a][3]; let ia = Math.max(0, a - 240), ib = Math.min(n - 4, b + 240); const chiuso = (k) => FONDI.some((q) => Math.hypot(q[0] - X[k], q[1] - Z[k]) < 14); for (let k = ia; k < a + 60 && k < b; k++) if (chiuso(k)) ia = k + 1; for (let k = ib; k > b - 60 && k > a; k--) if (chiuso(k)) ib = k - 1;   // il tubo che esce dal mondo ha un muro di fondo
+      let r0 = 1e9; for (let k = Math.max(6, ia); k < Math.min(n - 7, ib); k++) { let d = Math.atan2(X[k + 6] - X[k], Z[k + 6] - Z[k]) - Math.atan2(X[k] - X[k - 6], Z[k] - Z[k - 6]); d = Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); r0 = Math.min(r0, 3 / Math.max(1e-5, d)); }
       const vm = Math.sqrt(7 * r0); const vv = new Set([130, 160, 200].map((q) => Math.min(q / 3.6, Math.max(8, vm))));
       for (const v of vv) {
         const car = new Car(w), yaw = Math.atan2(X[ia + 1] - X[ia], Z[ia + 1] - Z[ia]); car.place(X[ia], Z[ia], yaw); car.y = w.surfaceAt(X[ia], Z[ia], O[ia][2] + 1.5); if (car.sosta) car.sosta(); car.u = v; car.gear = 5;
