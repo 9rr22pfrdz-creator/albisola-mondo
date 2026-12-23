@@ -616,6 +616,17 @@ for w_, y_ in zip(_NET, _YS):
     else: r['prof'] = (w_['s'], y_, c_); r['raw'] = np.where(np.isnan(w_['ydbt']), w_['ydtm'], w_['ydbt']); cov.append(c_)
 del _NET, _YS
 log('quote strade: rete risolta', _st, '| copertura media del rilievo', round(float(np.mean(cov)) * 100, 1), '%')
+# mozziconi "all'aperto" fra due gallerie in fila con la montagna sopra (le gallerie diventano poi un tubo solo): servivano alla rete
+# per legare le quote, non sono una carreggiata. Restavano 13 m di autostrada sul prato e il terreno spianato lì apriva una buca in
+# Via Turiggia (gt60)
+_cg = [Point(q) for t_ in TUNNELS for q in (t_['line'].coords[0], t_['line'].coords[-1])]; _cgt = STRtree(_cg)
+def _fra_gallerie(r):
+    if r['bridge'] or r['line'].length > 45: return False
+    c_ = r['line'].coords; q_ = [Point(c_[0]), Point(c_[-1])]
+    if any(not len(_cgt.query(q, predicate='dwithin', distance=0.6)) for q in q_): return False
+    m_ = r['line'].interpolate(0.5, normalized=True); return float(sample(Hs, m_.x, m_.y)[0]) > min(float(sample(Hs, q.x, q.y)[0]) for q in q_) - 3
+_nfg = len(roads); roads = [r for r in roads if not _fra_gallerie(r)]; road_tree = STRtree([r['line'] for r in roads])
+log('mozziconi fra due gallerie sotto la montagna tolti', _nfg - len(roads))
 # tratti a raso corti tra due testate di ponte (viadotti Arma e Loria in A10: 30 m "a raso" nel dato, ma sotto c'è il
 # fondovalle): se i dati grezzi stanno almeno 2 m sotto la retta tra le due testate, il tratto è ponte anche lui
 _BEP, _BEY = [], []
@@ -804,7 +815,7 @@ del ji, ii, hpx
 log('carreggiate: piano esatto')
 _KEY = np.full((NZ, NX), -1, np.int16); _WS = np.zeros((NZ, NX), np.float32); _HS = np.zeros((NZ, NX), np.float32); _WU = np.zeros((NZ, NX), np.float32)
 _DF = np.full((NZ, NX), 9.0, np.float32); _CA = np.full((NZ - 1, NX - 1), 9.0, np.float32)
-_REACH = 3.6
+_REACH = 3.6; _KBIN = 2 + int((_REACH - 1.8) * 25)
 def _lay(line, st, Ak, Fk, prof, rank, under, skip, flat=(False, False), rail=False, core=24.0):
     L = line.length; Am = float(np.max(Ak)); R_ = Am + _REACH; mg = R_ + 1.0
     if L < 0.05: return
@@ -841,8 +852,8 @@ def _lay(line, st, Ak, Fk, prof, rank, under, skip, flat=(False, False), rail=Fa
                 _CA[jj, ii] = np.minimum(_CA[jj, ii], da); continue
             _DF[jj, ii] = np.minimum(_DF[jj, ii], (d - np.interp(sl, st, Fk)).astype(np.float32))
             h = np.interp(sl, prof[0], prof[1]).astype(np.float32); on = da <= 0
-            if rail: key = np.where(on, 1, 0).astype(np.int16)   # massicciata: cede a qualsiasi strada, margine compreso
-            else: key = np.where(on, 100 + rank + (20 if under else 0), 2 + np.clip((_REACH - da) * 25.0, 0, 88)).astype(np.int16)   # margine: vince il bordo più vicino
+            if rail: key = np.where(on, _KBIN, 0).astype(np.int16)   # massicciata: cede a qualsiasi carreggiata e al margine che le serve (celle toccate dall'asfalto), non al resto del margine: il binario accanto alla via saliva e scendeva sul suo ciglio (gt60)
+            else: key = np.where(on, 100 + rank + (20 if under else 0), (lambda m_: m_ + (m_ >= _KBIN))(2 + np.clip((_REACH - da) * 25.0, 0, 88).astype(np.int16))).astype(np.int16)   # margine: vince il bordo più vicino
             w = np.where(on, 0.3 - da, 0.05 + np.maximum(0.0, 1 - da / _REACH)).astype(np.float32)
             cur = _KEY[jj, ii]; gt = key > cur; eq = key == cur
             _KEY[jj[gt], ii[gt]] = key[gt]; _WS[jj[gt], ii[gt]] = w[gt]; _HS[jj[gt], ii[gt]] = w[gt] * h[gt]; _WU[jj[gt], ii[gt]] = w[gt] * under
@@ -855,6 +866,7 @@ for rl in rails:
     if not rl['bridge']:
         _lay(rl['line'], np.array([0.0, rl['line'].length]), np.array([2.0, 2.0]), np.array([3.2, 3.2]), rl['prof'], 0, False, rl.get('skip', ()), _heads(rl['line']), True)
 _PKW = dict(par=2.2, perp=5.0, ang=4.6, moto=2.0)
+livelli.sosta_ai_binari(roads, rails, _PKW, log)
 for r in roads:
     if r['bridge']: continue
     pw_ = np.zeros(r['n']); sw_ = np.zeros(r['n'])
@@ -875,7 +887,7 @@ for wk in walks:
     tg_ = WAYS[wk['id']][1]; wk['fw'] = tg_.get('footway'); wk['livello'] = str(tg_.get('layer', '0')) not in ('0', '') or tg_.get('covered') == 'yes'
 MARC = marciapiedi.Marciapiedi(X0, Z0, GS, NX, NZ, roads, walks, {w['id']: WAYS[w['id']][0] for w in walks}, NP, dbt_load, geo.L, log)
 MARC.accosta(lambda x_, z_: sample(Hs, x_, z_))
-_core = (_KEY >= 100) | (_KEY == 1)
+_core = (_KEY >= 100) | (_KEY == _KBIN)
 _core[:-1, :-1] |= _touch; _core[1:, :-1] |= _touch; _core[:-1, 1:] |= _touch; _core[1:, 1:] |= _touch
 _swm, _swh, _swu = MARC.piano(_core & ROADFLAT, SEA)
 _Hflat = np.where(_swm, _swh, _Hflat); ROADFLAT |= _swm
@@ -1563,12 +1575,10 @@ for _ in range(10):
             if (gx * da[0] + gz * da[1]) / gl < 0.8 or -(gx * db[0] + gz * db[1]) / gl < 0.8: continue
             top = max(_hs1(ea[0] + gx * f_, ea[1] + gz * f_) for f_ in (0.25, 0.5, 0.75))
             if top < min(_hs1(*ea), _hs1(*sb)) - 3: continue   # in mezzo c'è una valle (viadotto vero): restano due gallerie
-            roads[:] = [r for r in roads if r['bridge'] or r['line'].length > gl + 3 or max(r['line'].distance(Point(ea)), r['line'].distance(Point(sb))) > 0.6]   # il pezzo di mezzo è dentro il tubo: restava una carreggiata d'autostrada sul prato di sopra (gt60)
             A['line'] = LineString(list(A['line'].coords) + list(B['line'].coords)); A['w'] = max(A['w'], B['w'])
             A['name'] = A['name'] or B['name']; TUNNELS.pop(ib); _ngap += 1; done_ = True; break
         if done_: break
     if not done_: break
-if _ngap: road_tree = STRtree([r['line'] for r in roads])
 log('gallerie unite attraverso brevi tratti sotto la montagna', _ngap)
 # quote delle estremità delle strade a raso e dei ponti, per agganciare gli imbocchi
 _EP, _EY = [], []
@@ -2015,16 +2025,16 @@ _PR = [r for r in roads if not r['bridge'] and 'prof' in r and r['hw'] != 'track
 _PR += [dict(id=t_['id'], line=t_['line'], w=t_['w'] + 1.2, prof=(t_['ss'], t_['ys']), tags={'covered': 'yes'}, bridge=False, tun=1) for t_ in TUNNELS]
 _PT = STRtree([r['line'] for r in _PR])
 # facciate che entrano nella carreggiata (gt60): CTR e OSM non combaciano al metro e lo spigolo di una casa finiva nella corsia.
-# La strada conserva almeno 2.3 m dall'asse, la casa cede la striscia; se l'asse la attraversa davvero ci pensano i passaggi qui sotto
-_nfc = 0
+# La strada conserva la sua mezza larghezza (fino a 2.9 m dall'asse), la casa cede la striscia; se l'asse la attraversa davvero ci pensano i passaggi qui sotto
+_nfc = 0; _PF = _PR + [r for r in roads if not r['bridge'] and r['hw'] == 'track']; _PFT = STRtree([r['line'] for r in _PF])
 for b in BLD:
     P = b['P']; st_ = []
-    for k in _PT.query(P, predicate='dwithin', distance=2.3):
-        r = _PR[int(k)]
+    for k in _PFT.query(P, predicate='dwithin', distance=2.9):
+        r = _PF[int(k)]
         if r.get('tun') or r['line'].intersection(P).length >= 4.0: continue
         t_ = r['tags']
         if t_.get('tunnel') == 'building_passage' or t_.get('covered') in ('yes', 'arcade') or r['id'] in ROAD_IN: continue
-        st_.append(r['line'].buffer(min(float(r['w']) / 2, 2.3), cap_style='flat'))
+        st_.append(r['line'].buffer(min(float(r['w']) / 2 + 0.2, 2.9), cap_style='flat'))
     if not st_: continue
     q = P.difference(unary_union(st_))
     if P.area - q.area < 0.3 or q.area < 0.75 * P.area: continue
@@ -2863,6 +2873,9 @@ for rl in rails:   # binari: massicciata, traversine, rotaie (anche sui ponti)
         if b - max(a, s_) > 0.3: pz_.append((max(a, s_), b, 1))
         s_ = max(s_, b)
     if Lb - s_ > 0.3: pz_.append((s_, Lb, 1 if rl['bridge'] else 0))
+    # a terra il binario si vede solo dove il suolo è alla sua quota: l'ultimo tratto prima di una galleria (OSM la fa cominciare
+    # qualche metro dentro il monte) si arrampicava sul versante (gt60)
+    pz_ = [q for p_ in pz_ for q in ([p_] if p_[2] else livelli.a_livello(rl, *p_, lambda x, z: sample(H, x, z)))]
     for a, b, dk in pz_:
         ln = substring(rl['line'], a, b)
         DECALS.append((3, 3.0, 0, 0, list(ln.coords), dk))
@@ -3119,14 +3132,16 @@ log('acqua', len(WATER), 'moli', len(PIERS))
 WALLS = []   # (tipo 0 muro / 1 recinzione / 2 siepe / 3 muretto con ringhiera, altezza, [(x,z),...], spessore)
 hard_road = unary_union([g.buffer(0.25) for g in ASPH + DIRT if g.is_valid and not g.is_empty] + [rl['line'].buffer(2.2) for rl in rails]
                         + [r['line'].buffer(max(1.5, float(np.median(r['hw2'])) + 0.2)) for r in roads if not r['bridge']])
-_rasop = []   # impalcati a filo del suolo (testate, viadotti sul rilevato): sotto non c'è posto per un muro, che ci finirebbe attraverso (gt60)
-for br in BRIDGES:
-    if br['hw'] == 'rail': continue
-    for q0_, q1_ in zip(br['pts'][:-1], br['pts'][1:]):
-        if abs((q0_[1] + q1_[1]) / 2 - sample(H, (q0_[0] + q1_[0]) / 2, (q0_[2] + q1_[2]) / 2)) < 1.6 and math.hypot(q1_[0] - q0_[0], q1_[2] - q0_[2]) > 0.05: _rasop.append(LineString([(q0_[0], q0_[2]), (q1_[0], q1_[2])]).buffer(br['w'] / 2 - 0.1, cap_style=2))
-hr_t = STRtree(livelli.a_pezzi(hard_road) + _rasop)   # tutta la rete è un poligono solo: tagliare ogni muro con quello intero costava venti minuti (gt60)
+hr_t = STRtree(livelli.a_pezzi(hard_road))   # tutta la rete è un poligono solo: tagliare ogni muro con quello intero costava venti minuti (gt60)
+# impalcati, un pezzo per tratto con la sua quota: un muro che sta a filo del piano (testate, viadotti sul rilevato) lo attraverserebbe (gt60)
+_IMP = [(LineString([(q0_[0], q0_[2]), (q1_[0], q1_[2])]).buffer(br['w'] / 2 - 0.1, cap_style=2), (q0_[1] + q1_[1]) / 2) for br in BRIDGES if br['hw'] != 'rail'
+        for q0_, q1_ in zip(br['pts'][:-1], br['pts'][1:]) if math.hypot(q1_[0] - q0_[0], q1_[2] - q0_[2]) > 0.05]
+_IMT = STRtree([q[0] for q in _IMP])
 def clip_wall(ln):
     near_ = [hr_t.geometries[k] for k in hr_t.query(ln)]
+    for k in _IMT.query(ln, predicate='intersects'):
+        g_, y_ = _IMP[int(k)]; m_ = ln.intersection(g_).centroid
+        if float(sample(H, m_.x, m_.y)[0]) > y_ - 1.6: near_.append(g_)
     g_ = ln.difference(unary_union(near_)) if near_ else ln
     parts = [g_] if g_.geom_type == 'LineString' else [q for q in getattr(g_, 'geoms', []) if q.geom_type == 'LineString']
     return [q for q in parts if q.length >= 1.0]

@@ -202,3 +202,35 @@ def rilevati(BRIDGES, feats, L, vie, walks, log):
         if '1' not in pn: continue
         br['pts'] = [(q.x, float(np.interp(v, sb, yb)), q.y) for v in s for q in [ln.interpolate(v)]]; br['pn'] = ''.join(pn); nb += 1; tot += sum(b - a for a, b, c in zip(s, s[1:], pn) if c == '1')
     log('ferrovia su rilevato fra muri di sostegno (OSM la segna ponte): ponti', nb, 'metri', round(tot))
+
+
+def sosta_ai_binari(roads, rails, larg, log):
+    """niente fasce di sosta né marciapiedi generati sopra un binario a raso che corre accanto a un'altra quota: le 5 strisce
+    di parcheggio "a pettine" di una via arrivavano sulla massicciata e il binario ci saliva sopra"""
+    T = STRtree([rl['line'] for rl in rails if not rl['bridge']]); R = [rl for rl in rails if not rl['bridge']]; n = 0
+    for r in roads:
+        if r['bridge']: continue
+        P = shapely.line_interpolate_point(r['line'], r['st']); xy = np.c_[shapely.get_x(P), shapely.get_y(P)]; t = np.gradient(xy, axis=0) if len(xy) > 1 else np.array([[1.0, 0.0]])
+        y = np.interp(r['st'], r['prof'][0], r['prof'][1])
+        for k in T.query(r['line'], predicate='dwithin', distance=float(np.max(r['hw2'])) + 9.0):
+            rl = R[int(k)]; s = shapely.line_locate_point(rl['line'], P); q = shapely.line_interpolate_point(rl['line'], s); d = shapely.distance(q, P)
+            dy = np.abs(np.interp(s, rl['prof'][0], rl['prof'][1]) - y); cr = t[:, 0] * (shapely.get_y(q) - xy[:, 1]) - t[:, 1] * (shapely.get_x(q) - xy[:, 0])
+            for lato, sg in (('right', 1), ('left', -1)):
+                sd = r['side'][lato]; pk = np.array([larg.get(v, 0.0) for v in sd['park']]); f = pk + sd['sw']
+                m = (cr * sg > 0) & (dy > 0.4) & (f > 0) & (d < r['hw2'] + f + 2.5) & (s > 0.5) & (s < rl['line'].length - 0.5)
+                if m.any(): n += int(m.sum()); sd['sw'][m] = 0.0; sd['park'][m] = 'none'
+    log('sosta e marciapiedi tolti accanto ai binari a un\'altra quota: campioni', n)
+
+
+def a_livello(rl, a, b, dk, suolo, su=1.2):
+    """tratti (a, b, dk) del binario a raso dove il terreno non lo copre di oltre `su` metri"""
+    s = np.linspace(a, b, max(2, int(b - a) + 1)); P = shapely.line_interpolate_point(rl['line'], s)
+    ok = suolo(shapely.get_x(P), shapely.get_y(P)) - np.interp(s, rl['prof'][0], rl['prof'][1]) < su
+    if ok.all(): return [(a, b, dk)]
+    out, k = [], 0
+    while k < len(s):
+        j = k
+        while j + 1 < len(s) and ok[j + 1] == ok[k]: j += 1
+        if ok[k] and s[j] - s[k] > 1.5: out.append((float(s[k]), float(s[j]), dk))
+        k = j + 1
+    return out
