@@ -12,6 +12,7 @@ button:focus-visible{outline:3px solid var(--blu);outline-offset:2px}[hidden]{di
 #tasti{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;gap:10px;z-index:1}
 #tasti button{background:var(--bg);box-shadow:0 2px 8px #0004;width:54px;height:54px;padding:0;font-size:25px;display:grid;place-items:center}#tasti button[aria-pressed=true]{background:var(--blu);color:var(--sublu)}#tasti svg{width:26px;height:26px}
 #nota{position:fixed;left:12px;right:80px;top:max(12px,env(safe-area-inset-top));z-index:1;margin:0;background:var(--bg);box-shadow:0 2px 8px #0004;border-radius:14px;padding:12px 14px;font-weight:600}
+#nota button{display:block;margin-top:8px;min-height:44px}
 #sch{position:fixed;left:0;right:0;bottom:0;z-index:2;background:var(--bg);border-radius:22px 22px 0 0;box-shadow:0 -4px 20px #0004;padding:14px 16px max(16px,env(safe-area-inset-bottom))}
 #r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}
 #fr{width:58px;height:58px;border-radius:50%;background:var(--foc);color:var(--subfoc)}#fr svg{display:block;width:58px;height:58px}
@@ -28,9 +29,18 @@ button:focus-visible{outline:3px solid var(--blu);outline-offset:2px}[hidden]{di
 <script>
 {
 const $ = (q) => document.querySelector(q), st = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('giro-' + k)); localStorage.setItem('giro-' + k, JSON.stringify(v)); } catch { return null; } };
-// i punti arrivano nel link (dopo #, quindi non vanno a nessun server) e restano sul telefono: [numero, nome, x est, z sud, 1 = importante, fatto, [direzioni], nome del punto nell'app]; in più ['app', indirizzo dell'app delle foto]
-let P = [], APP = ''; const leggi = () => { try { const h = location.hash.slice(1); if (h) { P = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))); st('punti', P); } else P = st('punti') || []; } catch { P = st('punti') || []; } if (!Array.isArray(P)) P = []; const ap = P.find((p) => Array.isArray(p) && p[0] === 'app'); APP = ap && String(ap[1]).startsWith('https://claude.ai/') ? ap[1] : ''; P = P.filter((p) => Array.isArray(p) && isFinite(p[2]) && isFinite(p[3])).map((p) => ({ n: String(p[0]), t: String(p[1]), x: +p[2], z: +p[3], p: p[4] ? 1 : 0, f: !!p[5], a: (p[6] || []).map(Number), id: /^[a-z0-9]+$/.test(p[7]) ? p[7] : '', k: p[2] + '_' + p[3] })); };
-leggi(); const FAT = new Set(st('fatti') || []), fatto = (p) => p.f || FAT.has(p.k);
+// i punti arrivano nel link (dopo #, quindi non vanno a nessun server) e restano sul telefono: [numero, nome, x est, z sud, 1 = importante, fatto, [direzioni], nome nell'app,
+// e quante foto [fatte, da fare]; in più ['app', indirizzo dell'app delle foto, 1 = ha già letto le foto salvate]. Letto il link lo si toglie
+// dall'indirizzo: ricaricando valgono i punti sul telefono, che un'altra scheda può aver aggiornato
+let P = [], APP = '', FAT, SCAT; const leggi = () => {
+  let L = null; try { const h = location.hash.slice(1); if (h) { L = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))); history.replaceState(null, '', location.pathname + location.search); } } catch { L = null; }
+  if (Array.isArray(L) && L.length) { const a = L.find((p) => Array.isArray(p) && p[0] === 'app'); if (a && a[2] === 1) st('scattate', []); else { const V = new Map((st('punti') || []).map((p) => [p[2] + '_' + p[3], p])); for (const p of L) { const v = Array.isArray(p) && V.get(p[2] + '_' + p[3]); if (v && p[0] !== 'app') { p[5] = v[5]; p[8] = v[8]; } } } st('punti', L); }
+  else L = st('punti') || [];
+  if (!Array.isArray(L)) L = []; const ap = L.find((p) => Array.isArray(p) && p[0] === 'app'); APP = ap && String(ap[1]).startsWith('https://claude.ai/') ? ap[1] : ''; FAT = new Set(st('fatti') || []); SCAT = new Set(st('scattate') || []);
+  P = L.filter((p) => Array.isArray(p) && p[0] !== 'app' && isFinite(p[2]) && isFinite(p[3])).map((p) => ({ n: String(p[0]), t: String(p[1]), x: +p[2], z: +p[3], p: p[4] ? 1 : 0, f: !!p[5], a: (p[6] || []).map(Number), id: /^[a-z0-9]+$/.test(p[7]) ? p[7] : '', q: Array.isArray(p[8]) ? [+p[8][0] || 0, +p[8][1] || 1] : [0, 1], k: p[2] + '_' + p[3] }));
+};
+// fatto: lo dice l'app (foto salvate), l'ha segnato chi usa la mappa, o è appena tornato dalla foto (vale finché l'app non dice com'è andata)
+leggi(); const fatto = (p) => p.f || FAT.has(p.k) || SCAT.has(p.k);
 // lontano dalle Albisole il mondo è in metri, come nel gioco
 const XX = (lo) => (lo - 8.513) * 79738, ZZ = (la) => (44.3375 - la) * 111118;
 const V = { x: -700, z: 1050, k: 0.9 }; let io = null, segue = true, rossi = st('rossi') ?? false, parla = st('voce') ?? true, scelto = null, meta = null, M = null, chiesto = false, W = 0, H = 0, D = 1;
@@ -59,7 +69,7 @@ function fai() {
   if (io && meta) { X.setLineDash([2, 9]); X.lineCap = 'round'; X.lineWidth = 4; X.strokeStyle = c.foc; X.beginPath(); X.moveTo(px(io.x), py(io.z)); X.lineTo(px(meta.x), py(meta.z)); X.stroke(); X.setLineDash([]); }
   for (const p of [...P].sort((a, b) => (a === meta) - (b === meta) || fatto(b) - fatto(a) || b.z - a.z)) { if (rossi && !p.p && p !== meta) continue; const x = px(p.x), y = py(p.z); if (x < -90 || y < -90 || x > W + 90 || y > H + 90) continue; const f = fatto(p), col = f || !p.p ? c.blu : c.foc, R = k < 0.28 ? 8 : p === meta ? 18 : 14;
     if ((k > 0.75 && !f) || p === meta) for (const a of p.a) { const g = (a - 90) * Math.PI / 180; X.beginPath(); X.moveTo(x, y); X.arc(x, y, p === meta ? 54 : 30, g - 0.5, g + 0.5); X.closePath(); X.globalAlpha = 0.4; X.fillStyle = col; X.fill(); X.globalAlpha = 1; }
-    X.globalAlpha = f && p !== meta ? 0.55 : 1; X.beginPath(); X.arc(x, y, R, 0, 7); X.fillStyle = f ? c.blu : p.p ? c.foc : c.bi; X.fill(); X.lineWidth = 2.5; X.strokeStyle = f || !p.p ? c.blu : c.bi; X.stroke(); if (R > 8) { X.font = '800 14px system-ui,sans-serif'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = f ? c.sb : p.p ? c.sf : c.blu; X.fillText(f ? '✓' : p.n, x, y + 0.5); } X.globalAlpha = 1; }
+    X.globalAlpha = f && p !== meta ? 0.85 : 1; X.beginPath(); X.arc(x, y, R, 0, 7); X.fillStyle = f ? c.blu : p.p ? c.foc : c.bi; X.fill(); X.lineWidth = 2.5; X.strokeStyle = f || !p.p ? c.blu : c.bi; X.stroke(); if (!f && p.q[0]) { X.lineWidth = 5; X.strokeStyle = c.blu; X.beginPath(); X.arc(x, y, R + 2, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(0.95, p.q[0] / p.q[1])); X.stroke(); } if (R > 8) { X.font = '800 14px system-ui,sans-serif'; X.textAlign = 'center'; X.textBaseline = 'middle'; X.fillStyle = f ? c.sb : p.p ? c.sf : c.blu; X.fillText(f ? '✓' : p.n, x, y + 0.5); } X.globalAlpha = 1; }
   if (io) { const x = px(io.x), y = py(io.z); X.fillStyle = c.io; X.globalAlpha = 0.15; X.beginPath(); X.arc(x, y, Math.min(400, Math.max(16, io.acc * k)), 0, 7); X.fill(); X.globalAlpha = 1;
     X.save(); X.translate(x, y); X.lineWidth = 3; X.strokeStyle = '#fff'; X.beginPath(); if (io.dir !== null) { X.rotate(io.dir * Math.PI / 180); X.moveTo(0, -20); X.lineTo(14, 16); X.lineTo(0, 9); X.lineTo(-14, 16); X.closePath(); } else X.arc(0, 0, 11, 0, 7); X.fill(); X.stroke(); X.restore(); }
 }
@@ -75,26 +85,33 @@ const ROSA = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest',
 const lato = (p) => { if (io.dir === null) return 'verso ' + ROSA[Math.round(verso(p) / 45) % 8]; const a = ((verso(p) - io.dir + 540) % 360) - 180; return Math.abs(a) < 35 ? 'davanti a te' : Math.abs(a) > 140 ? 'dietro di te' : a > 0 ? 'alla tua destra' : 'alla tua sinistra'; };
 let detto = '';
 function aggiorna() {
-  if (scelto && fatto(scelto)) scelto = null; meta = scelto;
+  if (scelto) scelto = P.find((p) => p.k === scelto.k) || null; if (scelto && fatto(scelto)) scelto = null; meta = scelto;
   if (io && !meta) { let b = 1e9; for (const p of P) { if (fatto(p) || (rossi && !p.p)) continue; const a = io.dir !== null && io.v > 2.5 ? 1 - Math.cos((verso(p) - io.dir) * Math.PI / 180) : 0, q = dist(p) * (1 + 0.7 * a); if (q < b) { b = q; meta = p; } } }
   const s = $('#sch'); s.hidden = !(io && meta); $('#tutti').textContent = rossi ? 'Tutti i punti' : 'Solo i rossi';
-  if (io && meta) { const d = dist(meta); $('#t').textContent = meta.n + '. ' + meta.t; $('#g').textContent = d < 20 ? 'Sei arrivato' + (meta.a.length ? ': guarda verso ' + ROSA[Math.round(meta.a[0] / 45) % 8] : '') : lato(meta)[0].toUpperCase() + lato(meta).slice(1); $('#m').textContent = metri(d); const fo = $('#foto'), u = APP && meta.id ? APP + '#' + meta.id : ''; fo.hidden = !u; if (u && fo.getAttribute('href') !== u) fo.href = u; $('#ago').setAttribute('transform', `rotate(${verso(meta)} 17 17)`);
+  if (io && meta) { const d = dist(meta); $('#t').textContent = meta.n + '. ' + meta.t; $('#g').textContent = d < 20 ? 'Sei arrivato' + (meta.a.length ? ': guarda verso ' + ROSA[Math.round(meta.a[0] / 45) % 8] : '') : lato(meta)[0].toUpperCase() + lato(meta).slice(1); if (meta.q[0]) $('#g').textContent += `. ${meta.q[0]} foto su ${meta.q[1]}`; $('#m').textContent = metri(d); const fo = $('#foto'), u = APP && meta.id ? APP + '#' + meta.id : ''; fo.hidden = !u; if (u && fo.getAttribute('href') !== u) fo.href = u; $('#ago').setAttribute('transform', `rotate(${verso(meta)} 17 17)`);
     const soglia = Math.max(70, io.v * 11); if (d < 22 && detto !== meta.k + 'b') { detto = meta.k + 'b'; dici('Sei al punto ' + meta.n + ', ' + meta.t); } else if (d < soglia && !detto.startsWith(meta.k)) { detto = meta.k + 'a'; dici('Punto ' + meta.n + ' fra ' + Math.round(d / 10) * 10 + ' metri, ' + lato(meta) + '. ' + meta.t); } }
   else if (io && P.length && !P.some((p) => !fatto(p))) nota('Hai fatto tutti i punti.');
   disegna();
 }
 const dici = (t) => { if (!parla || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'it-IT'; speechSynthesis.speak(u); } catch { } };
-let tn; const nota = (t, resta) => { clearTimeout(tn); $('#nota').textContent = t; $('#nota').hidden = !t; if (t && !resta) tn = setTimeout(() => { $('#nota').hidden = true; }, 7000); };
+let tn; const nota = (t, resta, annulla) => { clearTimeout(tn); $('#nota').textContent = t; if (annulla) { const b = document.createElement('button'); b.textContent = 'Non l\'ho fatta'; b.onclick = annulla; $('#nota').append(b); } $('#nota').hidden = !t; if (t && !resta) tn = setTimeout(() => { $('#nota').hidden = true; }, annulla ? 15000 : 7000); };
 // ---- posizione del telefono
 let guarda = null, blocco = null, visto = 0, perso = false; const sveglio = async () => { try { blocco = await navigator.wakeLock?.request('screen'); } catch { } };
 function avvia() {
-  $('#via').hidden = true; dici(' '); sveglio(); if (!navigator.geolocation) { nota('Questo telefono non dà la posizione alle pagine.', 1); return; }
+  $('#via').hidden = true; st('avviata', Date.now()); dici(' '); sveglio(); if (!navigator.geolocation) { nota('Questo telefono non dà la posizione alle pagine.', 1); return; }
   nota('Cerco la posizione…', 1); if (guarda !== null) navigator.geolocation.clearWatch(guarda);
   guarda = navigator.geolocation.watchPosition((g) => { const c = g.coords, x = XX(c.longitude), z = ZZ(c.latitude), v = c.speed > 0 ? c.speed : 0; let dir = c.heading !== null && !isNaN(c.heading) && v > 0.8 ? c.heading : io ? io.dir : null; const primo = !io; io = { x, z, v, dir, acc: c.accuracy || 20 }; visto = Date.now(); if (perso) { perso = false; nota(''); } if (primo) { V.k = 1.4; nota(M && (x < M.box[0] || x > M.box[2] || z < M.box[1] || z > M.box[3]) ? 'Sei fuori dalla mappa: qui sotto vedi quanto manca.' : c.accuracy > 100 ? 'Posizione ancora imprecisa: esci all\'aperto un momento.' : ''); } aggiorna(); },
     (e) => { if (e.code !== 1 && Date.now() - visto < 25000) return; perso = true; nota(e.code === 1 ? 'La posizione è bloccata. Impostazioni, Privacy e sicurezza, Localizzazione, Siti web di Safari: scegli «Mentre usi l\'app» e attiva «Posizione esatta», poi riapri la pagina.' : 'Non trovo ancora il segnale GPS: continuo a cercare.', 1); }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
 $('#go').onclick = avvia; if (!P.length) $('#vt').textContent = 'Apri questa pagina dal pulsante «Dove sono» dell\'app Giro foto, così vedi anche i punti.';
-document.addEventListener('visibilitychange', () => { if (!document.hidden && guarda !== null) sveglio(); }); addEventListener('hashchange', () => { leggi(); aggiorna(); }); buio.addEventListener('change', disegna);
+// tornati qui dall'app delle foto: il punto diventa blu subito. I conti veri arrivano col link dell'app, anche se si apre in un'altra scheda
+let andato = null; $('#foto').addEventListener('click', () => { andato = meta && { k: meta.k, n: meta.n, t: Date.now() }; });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return; if (guarda !== null) sveglio(); leggi(); const a = andato; andato = null;
+  if (a && Date.now() - a.t > 6000) { const p = P.find((q) => q.k === a.k); if (p && !fatto(p)) { SCAT.add(a.k); st('scattate', [...SCAT]); nota('Punto ' + a.n + ' segnato come fatto.', 0, () => { SCAT.delete(a.k); st('scattate', [...SCAT]); nota(''); scelto = P.find((q) => q.k === a.k); aggiorna(); }); } }
+  aggiorna();
+});
+const nuovi = () => { leggi(); aggiorna(); }; addEventListener('hashchange', () => { if (location.hash) nuovi(); }); addEventListener('storage', (e) => { if (/^giro-(punti|fatti|scattate)$/.test(e.key)) nuovi(); }); buio.addEventListener('change', disegna);
 const press = (q, v) => $(q).setAttribute('aria-pressed', v); press('#voce', parla);
 $('#segui').onclick = () => { segue = true; scelto = null; press('#segui', true); aggiorna(); }; $('#voce').onclick = () => { parla = !parla; st('voce', parla); press('#voce', parla); if (parla) dici('Voce accesa'); };
 $('#ok').onclick = () => { if (!meta) return; FAT.add(meta.k); st('fatti', [...FAT]); scelto = null; aggiorna(); }; $('#tutti').onclick = () => { rossi = !rossi; st('rossi', rossi); scelto = null; aggiorna(); };
@@ -109,6 +126,8 @@ C.addEventListener('pointermove', (e) => { if (!dita.has(e.pointerId)) return; c
 const su = (e) => { const p = dita.get(e.pointerId), una = dita.size === 1; dita.delete(e.pointerId); if (!p || !una || mosso > 9 || e.type !== 'pointerup') return; let b = null, m = 32; for (const q of P) { if (rossi && !q.p) continue; const d = Math.hypot(px(q.x) - p[0], py(q.z) - p[1]); if (d < m) { m = d; b = q; } } if (b && !fatto(b)) { scelto = b; aggiorna(); } };
 C.addEventListener('pointerup', su); C.addEventListener('pointercancel', su); C.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY); }, { passive: false });
 if (P.length) { const q = P.filter((p) => !fatto(p)); if (q.length) { V.x = q[0].x; V.z = q[0].z; } } disegna();
-window.__giro = { V, P, get io() { return io; }, get meta() { return meta; } };
+// aperta di nuovo dall'app durante lo stesso giro: riparte da sola. La voce sul telefono vuole un tocco: basta il primo
+if (P.length && Date.now() - (st('avviata') || 0) < 4 * 36e5) { avvia(); addEventListener('pointerdown', () => dici(' '), { once: true }); }
+window.__giro = { V, get P() { return P; }, get io() { return io; }, get meta() { return meta; } };
 }
 </script></body></html>
