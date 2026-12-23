@@ -190,7 +190,7 @@ export class Sviluppo {
     ] };
   }
   setTempo(v) { const D = this.G.DN; this.tempo = v; D.speed = v === 'fermo' ? 0 : v === 'veloce' ? 0.5 : 1 / 60; }
-  setTraffico(k) { const T = this.G.traffic, meno = k < this.trafK; this.trafK = k; T.nearT = 0; delete T.scan; if (k !== 1) { const S = this; T.scan = function (x, z) { Object.getPrototypeOf(T).scan.call(T, x, z); T.want = Math.min(40, Math.round(T.want * S.trafK)); }; } if (meno) this.G.vuotaTraffico(); }   // solo su questo oggetto: tolta la modifica torna il metodo di sempre. nearT: si riconta prima di rimettere auto, se no «Niente» ne rifaceva subito quante prima
+  setTraffico(k) { const T = this.G.traffic, meno = k < this.trafK; this.trafK = k; T.K = k; T.nearT = 0; if (meno) this.G.vuotaTraffico(); }   // T.K moltiplica le auto volute (js/traffic.js, scan). nearT: si riconta prima di rimettere auto, se no «Niente» ne rifaceva subito quante prima
   setPedoni(k) { const C = this.G.crowd; if (this.pedMax === undefined) this.pedMax = C.MAX; this.pedK = k; C.MAX = Math.round(this.pedMax * k); if (k < 1 && this.on) C.clear(); }
   pagMondo() {
     const G = this.G, D = G.DN, hm = (h) => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60 + 0.01)).padStart(2, '0'), quanto = (L) => L.map((v) => [v, v === 1 ? 'Normale' : v ? v * 100 + '%' : 'Niente']);
@@ -198,7 +198,7 @@ export class Sviluppo {
       { t: 'Ora del giorno', bar: { a: 0, b: 23.75, p: 0.25, get: () => D.hour, set: (v) => { D.hour = v; if (!this.tempo) this.setTempo('normale'); G.ST.ridisegna = true; }, f: hm }, d: 'Vale subito, anche col gioco fermo.' },
       { t: 'Scorrere del tempo', opt: { l: [['fermo', 'Fermo'], ['normale', 'Normale'], ['veloce', 'Veloce']], get: () => this.tempo || 'normale', set: (v) => this.setTempo(v) }, d: 'Normale: un\'ora al minuto. Veloce: un\'ora ogni due secondi.' },
       { t: 'Rallentatore', opt: { l: [[1, 'No'], [0.5, 'Metà'], [0.25, 'Un quarto']], get: () => this.lento, set: (v) => { this.lento = v; } }, d: 'Tutto il gioco va più piano: utile per guardare urti e animazioni.' },
-      { t: 'Traffico', opt: { l: quanto([0, 0.5, 1, 1.5, 2]), get: () => this.trafK, set: (v) => this.setTraffico(v) }, d: 'Quante auto in giro (mai più di 40).' }, { t: 'Pedoni', opt: { l: quanto([0, 0.25, 0.5, 1]), get: () => this.pedK, set: (v) => this.setPedoni(v) } },
+      { t: 'Traffico', opt: { l: quanto([0, 0.5, 1, 1.5, 2]), get: () => this.trafK, set: (v) => this.setTraffico(v) }, d: 'Quante auto in giro: al 200% fino a 56.' }, { t: 'Pedoni', opt: { l: quanto([0, 0.25, 0.5, 1]), get: () => this.pedK, set: (v) => this.setPedoni(v) } },
       { t: 'Togli i veicoli vicini', ico: 'cestino', d: 'Traffico, auto in sosta e veicoli abbandonati nel giro di 60 metri. Quelli tuoi restano.', act: (M) => M.nota(G.vuotaVeicoli(60) + ' veicoli tolti') },
       { t: 'Fai arrivare l\'ambulanza', ico: 'sirena', d: 'Mette a terra un passante qui vicino e chiama i soccorsi. Serve il traffico acceso.', act: (M) => { const no = G.ambulanza(); if (no) M.nota(no); else { M.chiudi(); G.flash('L\'ambulanza sta arrivando'); } } },
       { t: 'Rifai vedere i consigli', ico: 'copia', d: 'I consigli già letti tornano a comparire quando servono.', act: (M) => { G.partita().tips.length = 0; M.nota('I consigli torneranno a comparire'); } },

@@ -135,13 +135,14 @@ export class Drivers {
   // morto al volante: nessuno guida più. L'auto scarta un poco, rallenta (js/traffic.js) e si ferma; il clacson sotto il petto
   killed(c, p) {
     c.fled = true; c.dying = true; c.vf = 0; c.veer = (Math.random() < 0.5 ? -1 : 1) * (0.5 + 0.7 * Math.random()); p.lead = null; if (c.stall) c.stall = false;
-    this.traffic.honk(c);
+    this.traffic.honk(c, true);
   }
   // ferito: se è quasi fermo può mollare l'auto e scappare, se no schiaccia
   wounded(c, p) {
     this.crowd.scream(p); if (c.fled || c.call || c.dest) return;
-    if (Math.abs(c.v || 0) < 5 && Math.random() < 0.45) { this.traffic.freeze(c); c.stall = true; c.fled = true; this.bail(c); }
-    else if (!c.free) { c.vf = Math.min(1.7, (c.vf || 1) + 0.45); c.cf = Math.min(1.25, (c.cf || 1) + 0.15); }
+    const h = this.OCC.hero(), x = h ? h.x : c.x - c.hx * 5, z = h ? h.z : c.z - c.hz * 5;
+    if (Math.abs(c.v || 0) < 5 && Math.random() < 0.15) { this.traffic.freeze(c); c.stall = true; c.fled = true; c.fearAt = [x, z]; this.bail(c); }
+    else this.traffic.spavento(c, x, z, true);   // (gt60) la maggior parte scappa con l'auto
   }
   // ---- chi scende di corsa dal suo lato (fiamme, spari, l'auto presa): in mezzo secondo è fuori, poi è un pedone come gli altri
   leave(c, open) {
