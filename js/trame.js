@@ -2,10 +2,10 @@
 // doghe e tessere li disegna lo shader nel punto del mondo in cui stanno, a partire dal colore dei vertici: niente texture,
 // niente triangoli e nessuna chiamata di disegno in più. Il numero sta nell'attributo «trama» (chi non ce l'ha vale 0: colore pieno).
 // 1 mattoni, 2 pietra a spacco, 3 opera incerta a conci chiari, 4 coppi, 5 doghe, 6 tessere, 7 vetro (la parte decimale decide
-// quando si accende la sera), 8 ghiaia, 9 prato, 10 asfalto vecchio. Da lontano la trama sfuma nel colore medio, senza sfarfallio.
+// quando si accende la sera), 8 ghiaia, 9 prato, 10 asfalto vecchio, 11 foglie. Da lontano la trama sfuma nel colore medio, senza sfarfallio.
 import * as THREE from 'three';
 
-export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10 };
+export const TR = { liscio: 0, mattoni: 1, pietra: 2, incerta: 3, coppi: 4, doghe: 5, tessere: 6, vetro: 7, ghiaia: 8, prato: 9, asfalto: 10, foglie: 11 };
 
 export function matMuri(uWin) {
   const M = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -13,7 +13,8 @@ export function matMuri(uWin) {
     sh.uniforms.uWin = uWin;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float trama; varying float vTr; varying vec3 vTp; varying vec3 vTn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTr = trama; vTp = position; vTn = normal;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n  if (trama > 7.99 && normal.y > 0.9) worldPosition.y += 0.18;   // prati e asfalti stesi a terra: niente ombra di sé stessi con la luna bassa\n#endif');
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (trama > 10.5) objectNormal = normalize(objectNormal + vec3(0.0, 1.1, 0.0));   // fogliame: la luce non fa le facce')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n  if (trama > 7.99 && trama < 10.5 && normal.y > 0.9) worldPosition.y += 0.18;   // prati e asfalti stesi a terra: niente ombra di sé stessi con la luna bassa\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `
       uniform float uWin; varying float vTr; varying vec3 vTp; varying vec3 vTn;
       float th(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -50,6 +51,11 @@ export function matMuri(uWin) {
           luce = vec3(1.0, 0.76, 0.46) * step(e + 0.02, uWin) * 0.5; return mix(c, vec3(0.40, 0.52, 0.60), clamp(0.10 + 0.12 * tn(p * 1.7) + 0.6 * fr, 0.0, 0.8));
         }
         if (k < 8.5) { vec2 r = p / 0.07, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)); return c * sp * mix(1.0, 0.72 + 0.5 * th(floor(r)), lo); }
+        if (k > 10.5) {   // foglie fitte: ciuffi in ombra e punte chiare, un solo verde
+          vec3 q = vTp, r = q / 0.05, aa = fwidth(r); float w = max(aa.x, max(aa.y, aa.z)), lo = 1.0 - smoothstep(0.4, 1.3, w), l2 = 1.0 - smoothstep(0.5, 1.6, w * 0.3), g = 0.5 * (tn(q.xy * 7.0) + tn(q.zy * 7.0 + 3.7));
+          r = floor(r + 0.8 * tn(q.xz * 21.0 + q.y * 9.0)); float f = th(r.xz + r.y * vec2(17.0, 31.0));
+          c *= 1.45 * mix(0.92, 0.5 + 0.84 * g, l2) * (0.86 + 0.28 * tn(q.xz * 1.7)); return mix(c, c * (0.6 + 0.8 * f) + vec3(0.010, 0.012, 0.004) * step(0.86, f), lo);
+        }
         if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela, rattoppi larghi
           vec2 r = p / 0.035, q = p / 0.8, aa = fwidth(r); float lo = 1.0 - smoothstep(0.2, 0.8, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
           c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.8 + 0.4 * th(floor(r)), lo); return c * (1.0 - 0.5 * l2 * smoothstep(0.5, 0.75, tn(p * 0.5 + 3.0)) * (1.0 - smoothstep(0.01, 0.035, v.x)));
@@ -60,6 +66,6 @@ export function matMuri(uWin) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
   };
-  M.customProgramCacheKey = () => 'muri2';
+  M.customProgramCacheKey = () => 'muri4';
   return M;
 }
