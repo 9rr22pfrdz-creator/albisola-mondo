@@ -327,21 +327,24 @@ while _ncf:   # uno spostamento che finirebbe addosso a un altro palazzo non si 
     bad_ = [k for k in _move if any(int(j) != k and _pf[int(j)].intersection(_pf[k]).area > 0.1 * min(_pf[k].area, _pf[int(j)].area) and BLD[int(j)]['P'].intersection(BLD[k]['P']).area < 1 for j in _pft.query(_pf[k]))]
     _ncf = len(bad_)
     for k in bad_: del _move[k]
-for k, (dx, dz) in _move.items(): BLD[k]['P'] = translate(BLD[k]['P'], dx, dz)
+for k, (dx, dz) in _move.items(): BLD[k]['prima'] = BLD[k]['P']; BLD[k]['P'] = translate(BLD[k]['P'], dx, dz)   # nell'ortofoto si cercano dov'erano: lì è OSM tutto spostato, strade comprese
 log('edifici doppi CTR/OSM: piante CTR riportate al posto giusto', len(_move), 'di cui per vicinanza', _nmv)
+# Il dato più nuovo vince (gt60, tools/fantasmi.py): via gli edifici che non ci sono più, piante nuove al posto delle vecchie, corpi aggiunti
+import fantasmi
+OSM_B, FONTI, TOLTE = fantasmi.applica(BLD, WAYS, RELPOLY, poly_of_way, roads, osmload.DATE, _WI, [p for p, pr in dbt_polys(dbt_load('manufatti')) if (pr.get('definizione') or '') in ('Baracca', 'Pensilina/tettoia', 'Serra', 'Loggiato', 'Silos', 'Tendone pressurizzato')] if os.environ.get('GT_FANTASMI') else None, log)
 ctr_tree = STRtree([b['P'] for b in BLD])
 n_osm = 0
-for w, (nds, tg) in WAYS.items():
-    if 'building' not in tg or tg.get('building') in ('roof', 'ruins', 'construction') or tg.get('layer', '0').startswith('-'): continue
-    p = poly_of_way(w)
-    if p is None or p.area < 12: continue
-    if p.geom_type == 'MultiPolygon': p = max(p.geoms, key=lambda q: q.area)
+for w, tg, p in FONTI.O:   # vie e multipoligoni; mai tetti, ruderi, cantieri e sotterranei
+    w = w[3:]
+    if 'osm' + w in OSM_B:
+        p = OSM_B['osm' + w]
+        if p is None: continue   # c'è già il rilievo, con la sua gronda
+    if p.area < 12: continue
     ov = sum(BLD[k]['P'].intersection(p).area for k in ctr_tree.query(p))
-    if ov > 0.25 * p.area: continue
     if ov > 0.3:   # tocca un palazzo CTR: tiene solo la parte fuori (niente facciate dentro altre facciate)
-        p = p.difference(unary_union([BLD[k]['P'] for k in ctr_tree.query(p)])).buffer(-0.3, join_style='mitre').buffer(0.3, join_style='mitre')
+        a0_ = p.area; p = p.difference(unary_union([BLD[k]['P'] for k in ctr_tree.query(p)])).buffer(-0.3, join_style='mitre').buffer(0.3, join_style='mitre')
         if p.geom_type == 'MultiPolygon': p = max(p.geoms, key=lambda q: q.area)
-        if p.is_empty or p.area < 12: continue
+        if p.is_empty or p.area < max(12, 0.35 * a0_): continue
     lv = num(tg.get('building:levels'))
     h = num(tg.get('height')) or (lv * 3.0 + 0.5 if lv else (3.0 if tg['building'] in ('shed', 'garage', 'garages', 'greenhouse', 'kiosk', 'hut', 'service') else 6.5))
     BLD.append(dict(id=f'osm{w}', src='osm', P=p, h=h, uso=tg['building'], tipo=tg['building'], cantiere=False, osmtags=tg))
