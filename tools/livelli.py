@@ -78,9 +78,11 @@ class Vie:
     def quota(v, p): return np.interp(shapely.line_locate_point(v[0], p), v[2], v[3])
 
 
-def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None):
+def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
     """profilo della galleria abbassato dove una via la scavalca; None se la retta va già bene. collegate(id) -> stazioni vicine
-    a un nodo comune: [(stazione, raggio)]"""
+    a un nodo comune: [(stazione, raggio)]. retta: profilo dritto fra gli imbocchi, è quello che dice se una via passa sopra o sotto
+    (il profilo raccordato fa la gobba, e Via Tissoni risultava sopra Via della Fontanassa)"""
+    yr = ys if retta is None else retta
     ln = tu['line']; L = ln.length; hw = tu['w'] / 2 + 1.0; P = shapely.line_interpolate_point(ln, ss); tetto = np.full(len(ss), np.inf)
     for v in vie.vicine(ln, hw + 9):
         if v[5] in vie.auto and tu['hw'].startswith('motorway'): continue   # carreggiate della stessa autostrada
@@ -88,7 +90,7 @@ def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None):
         for s0, r in collegate(v): m &= np.abs(ss - s0) > r
         m &= (ss > 20) & (ss < L - 20)   # vicino agli imbocchi ci ha già pensato la rete (franco delle gallerie in quote_rete)
         if not m.any() or float(d[m].min()) > tu['w'] / 2: continue   # di fianco, non sopra
-        y = Vie.quota(v, P); m &= (y - ys > 1.0) | (np.abs(y - ys) <= 1.0) & (np.minimum(ss, L - ss) > 40)   # più in basso di 1 m: è la via che passa sotto
+        y = Vie.quota(v, P); m &= (y - yr > 1.0) | (np.abs(y - yr) <= 1.0) & (np.minimum(ss, L - ss) > 40)   # più in basso di 1 m: è la via che passa sotto
         if visti is not None and m.any() and (y[m] - VOLTA_MIN - SOPRA - 0.1 < ys[m]).any(): visti.append((v[5], round(float(ss[m][0])), round(float(ss[m][-1])), round(float((y[m] - ys[m]).min()), 1)))
         tetto[m] = np.minimum(tetto[m], y[m] - VOLTA_MIN - SOPRA - 0.1)
     if not (tetto < ys).any(): return None
