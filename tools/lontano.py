@@ -185,6 +185,8 @@ def kern(R):
 KERN = {k: [(kern(r), f, y, s) for r, f, y, s in v] for k, v in {0: [(11, 0.8, 6.25, 1.3)], 30: [(19, 0.9, 8.1, 0)], 60: [(12, 0.75, 7.05, 0.68), (6, 0.45, 4.4, -0.5)], 61: [(9, 0.6, 5.3, 0.66), (9, 0.6, 5.3, -0.66)], 62: [(15, 0.8, 8.95, 0.8)],
         63: [(7.5, 0.65, 3.7, 0)], 64: [(9, 0.75, 3.6, 0)], 65: [(7, 0.6, 3.65, 0.62)], 89: [(7, 0.65, 3.95, 0.32)], 'ca': [(12, 0.85, 0, 0)]}.items()}
 
+# tinte della pavimentazione lontana (js/world.js, PAVL): materiale di js/suoli.js -> 0 porfido ad archi, 0,5 ardesia, 0,625 asfalto e ciottoli, 0,75 pietra grigia, 0,875 piastrelle arancioni e ocra, 1 autobloccanti rossi e porfido
+LIVM = {5: 0, 6: .5, 7: .625, 8: .625, 9: .625, 11: .625, 1: .875, 10: .875, 3: 1, 4: 1, 13: 1, 14: 1}
 for ti, tj, _n, _s in meta['tiles']:
     d = json.load(open(os.path.join(D, 't', f'{ti}_{tj}.json'))); ox, oz = d['ox'], d['oz']
     h = np.array(d['h'], np.float32).reshape(N, N) / 20; lc = np.frombuffer(d['lc'].encode(), np.uint8).reshape(N, N).astype(int) - 48
@@ -194,10 +196,11 @@ for ti, tj, _n, _s in meta['tiles']:
     pol = lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((RX, RZ), Image.BOX))
     wr = pol(r_); st = pol(di * r_) / np.maximum(wr, 1e-3); ter = pol((gr - di) * (1 - r_)) / np.maximum(1 - wr, 1e-3)
     B = np.where(wr > 0.5, np.where(st > 0.5, 0, 0.5), 0.5 + 0.5 * ter); P_ = pol(sp[..., 1])
-    su = d.get('su')
-    if su and 'mt' in su:   # (gt62) materiali di tools/suoli.py: rossi e ocra come le piastrelle arancioni, il porfido come i cubetti, gli altri grigi
-        ma = np.array([{1: 1, 3: 1, 4: 1, 10: 1, 14: 1, 5: 0, 13: 0}.get(q[0], .5) for q in su['mt'][0]], np.float32)[np.repeat(su['mt'][1][::2], su['mt'][1][1::2])].reshape(256, 256)
-        pv = np.asarray(Image.fromarray(sp[..., 1]).resize((256, 256), Image.BOX)) > .5; pw = pol(pv.astype(np.float32)); mm = pol(np.where(pv, ma, 0)) / np.maximum(pw, 1e-3); B = np.where((pw > .3) & (wr > .5) & (st <= .5), np.where(mm > .72, 1, np.where(mm < .25, 0, .5)), B)
+    B = np.where((P_ > .3) & (wr > .5) & (st <= .5), .75, B); su = d.get('su')
+    if su and 'mt' in su:   # (gt62) sotto la pavimentazione B dice la tinta (LIVM, la stessa scala di js/world.js): in ogni pixel il materiale di tools/suoli.py che ne copre di più
+        ma = np.array([LIVM.get(q[0], .75) for q in su['mt'][0]], np.float32)[np.repeat(su['mt'][1][::2], su['mt'][1][1::2])].reshape(256, 256)
+        pv = np.asarray(Image.fromarray(sp[..., 1]).resize((256, 256), Image.BOX)) > .5; lv = np.unique(ma[pv]) if pv.any() else np.array([.75])
+        mm = lv[np.argmax([pol((pv & (ma == v)).astype(np.float32)) for v in lv], 0)]; B = np.where((pol(pv.astype(np.float32)) > .3) & (wr > .5) & (st <= .5), mm, B)
         nt = (su.get('no') or {}).get('trees')
         if nt: nt = {(q[0], q[1]) for q in nt}; d['trees'] = [t for t in d['trees'] if (round(t[0], 2), round(t[1], 2)) not in nt]
     elif any(s_[0] == 1 for s_ in d.get('sw') or []):   # marciapiedi vecchi a piastrelle arancioni (js/world.js buildSidewalks): 1 sotto la pavimentazione
@@ -207,7 +210,7 @@ for ti, tj, _n, _s in meta['tiles']:
             for q in range(0, len(pts) - 3, 2):
                 ax, az, bx, bz = pts[q:q + 4]; L = math.hypot(bx - ax, bz - az) or 1; nx, nz = -(bz - az) / L * w_, (bx - ax) / L * w_
                 do.polygon([((x - ox) * 2, (z - oz) * 2) for x, z in ((ax, az), (bx, bz), (bx + nx, bz + nz), (ax + nx, az + nz))], fill=255)
-        om = pol(np.asarray(om, np.float32) / 255); B = np.where(om > 0.3, 1, B); P_ = np.maximum(P_, om)
+        om = pol(np.asarray(om, np.float32) / 255); B = np.where(om > 0.3, .875, B); P_ = np.maximum(P_, om)
     o = np.stack([np.round(pol(sp[..., 0]) * 20) / 20, np.round(P_ * 20) / 20, np.round(B * 8) / 8], -1)
     # colore di base e torrenti
     c = bil(base_col(h, lc), 90, 90); rv = d.get('rv') or []; wa = d.get('wa') or []

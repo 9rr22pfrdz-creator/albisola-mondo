@@ -46,18 +46,6 @@ export function makeTextures() {
     g.strokeStyle = 'rgba(55,56,58,.35)'; g.lineWidth = 2;
     for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x <= w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
   });
-  // vecchi marciapiedi liguri: piastrelline quadrate arancioni in gres, rigate
-  T.paveOld = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, '#a2634c', 0.1, 5000, 17);
-    const n = 12, c = w / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const x = i * c, y = j * c, v = ((i * 7 + j * 13) % 5) * 0.025;
-      g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(x, y, c, c);
-      g.fillStyle = 'rgba(70,30,15,.35)'; for (let k = 1; k < 4; k++) { if ((i + j) % 2) g.fillRect(x + 2, y + k * c / 4 - 0.5, c - 4, 1.2); else g.fillRect(x + k * c / 4 - 0.5, y + 2, 1.2, c - 4); }
-    }
-    g.strokeStyle = 'rgba(60,40,30,.55)'; g.lineWidth = 1.5;
-    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * c, 0); g.lineTo(i * c, h); g.stroke(); g.beginPath(); g.moveTo(0, i * c); g.lineTo(w, i * c); g.stroke(); }
-  });
   // lastricato: cubetti di porfido bruno posati ad archi (coda di pavone); 512 px = 2.56 m
   T.sett = canvasTex(512, 512, (g, w, h) => {
     const im = g.createImageData(w, h), d = im.data, FW = 128, RH = 64, R = 92, CS = 10.5;
@@ -101,7 +89,7 @@ export function makeMaterials(T, atlas, atlasTint) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround, tSett; varying vec2 vSuv; varying vec3 vWp;
       #ifdef LONTANO
-      uniform sampler2D tBase, tPaveOld;
+      uniform sampler2D tBase;
       #else
       ${GSUOLI}${GLSL_MAPPA}
       #endif`)
@@ -130,7 +118,10 @@ export function makeMaterials(T, atlas, atlasTint) {
       #endif
       vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
       #ifdef LONTANO
-      vec3 pave = texture2D(tPave, w * 0.42).rgb;
+      // (gt62) sotto la pavimentazione B dice la tinta media dei materiali (tools/lontano.py, LIVM): ardesia, asfalto, pietra grigia, arancioni, rossi
+      const vec3 PAVL[5] = vec3[5](vec3(0.14, 0.156, 0.176), vec3(0.235, 0.236, 0.245), vec3(0.362, 0.358, 0.325), vec3(0.295, 0.145, 0.1), vec3(0.212, 0.106, 0.083));
+      float lp = clamp((sp.b - 0.5) * 8.0, 0.0, 3.999); int il = int(lp); vec3 pave = mix(PAVL[il], PAVL[il + 1], fract(lp)) * texture2D(tPave, w * 0.42).g * 2.63;
+      gr *= 1.0 - smoothstep(0.2, 0.5, sp.g);
       #else   // (gt62) il materiale di quel pezzo di marciapiede o di piazza; nell'asfalto rappezzi e crepe larghi, che da lontano spariscono
       vec2 wdx = dFdx(w), wdy = dFdy(w), mt = matAt(vSuv); vec3 pave = lastrico(w, wdx, wdy, mt.x, mt.y, sp.g > 0.998 ? 9.0 : (sp.g - 0.5) * 2.4);
       asph *= 0.42 + 1.16 * trama(w, wdx, wdy, 14).r * (0.96 + 0.08 * texture2D(tGround, w * 0.019).r);
@@ -138,9 +129,6 @@ export function makeMaterials(T, atlas, atlasTint) {
       vec3 grass = vec3(0.29, 0.43, 0.185) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
       vec3 c = base;
-      #ifdef LONTANO   // qui B alto sotto la pavimentazione vuol dire piastrelle arancioni
-      pave = mix(pave, texture2D(tPaveOld, w * 0.42).rgb, smoothstep(0.7, 0.8, sp.b) * smoothstep(0.35, 0.5, sp.g));
-      #endif
       c = mix(c, dirt, di); c = mix(c, grass, gr); c = mix(c, pave, p);
       float kerb = p * (1.0 - smoothstep(0.56, 0.56 + 2.0 * fp, sp.g)) * (1.0 - a);   // cordolo: 15 cm chiari lungo il bordo
       c = mix(c, pave * 1.15, kerb * 0.6);
@@ -158,7 +146,6 @@ export function makeMaterials(T, atlas, atlasTint) {
   // stesso asfalto del terreno (stessa texture e tinta) per impalcati dei ponti; marciapiedi rialzati
   M.deckAsph = new THREE.MeshLambertMaterial({ map: T.asphalt, color: new THREE.Color(0.92, 0.92, 0.92), side: THREE.DoubleSide });
   M.swGrey = new THREE.MeshLambertMaterial({ map: T.pave });
-  M.swOld = new THREE.MeshLambertMaterial({ map: T.paveOld });
   M.marciapiede = matMarciapiede(M.tLast);
 
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
