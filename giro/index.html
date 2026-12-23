@@ -91,7 +91,7 @@ function fai() {
     X.setTransform(D * k, 0, 0, D * k, D * (mezzo() - V.x * k), D * (cy - V.z * k)); X.lineJoin = X.lineCap = 'round'; const vie = M.vie.filter(v);
     X.fillStyle = X.strokeStyle = c.pe; if (k > 0.35) for (const r of M.ped) if (v(r)) if (r.area) X.fill(r.p); else { X.lineWidth = Math.max(r.w, 1.5 / k); X.stroke(r.p); }
     X.strokeStyle = c.vb; for (const r of vie) { X.lineWidth = Math.max(r.w, 1.6 / k) + 1.6 / k; X.stroke(r.p); } X.strokeStyle = c.v; for (const r of vie) { X.lineWidth = Math.max(r.w, 1.6 / k); X.stroke(r.p); }
-    X.fillStyle = c.p; X.strokeStyle = c.b; X.lineWidth = 0.8 / k; for (const g of M.G) if (g.x + 260 > x0 && g.x - 60 < x1 && g.z + 260 > z0 && g.z - 60 < z1) { X.fill(g.p); if (k > 0.6) X.stroke(g.p); }
+    X.fillStyle = c.p; X.strokeStyle = c.b; X.lineWidth = 0.8 / k; if (k > 0.15) for (const g of M.G) if (g.x + 260 > x0 && g.x - 60 < x1 && g.z + 260 > z0 && g.z - 60 < z1) { X.fill(g.p); if (k > 0.6) X.stroke(g.p); }
     X.setTransform(D, 0, 0, D, 0, 0); if (k > 0.45) nomi(c, v);
   }
   if (io && meta) { X.setLineDash([2, 9]); X.lineCap = 'round'; X.lineWidth = 4; X.strokeStyle = c.foc; X.beginPath(); X.moveTo(px(io.x), py(io.z)); X.lineTo(px(meta.x), py(meta.z)); X.stroke(); X.setLineDash([]); }
