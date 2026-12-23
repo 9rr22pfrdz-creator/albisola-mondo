@@ -220,7 +220,7 @@ export class Body {
     else if (full) { kU = kD = 1; key = w.clip && w.mani ? 'pk' : 'p'; }
     else if (w.capriola >= 0) key = 'cap';
     // ---- base
-    if (key === 'cap') { const c = clip('roll'); sample(c, (0.06 + 0.86 * w.capriola) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; }
+    if (key === 'cap') { const c = clip('roll'); sample(c, (0.2 + 0.74 * w.capriola) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; }
     else if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
     else if (w.swim) {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;

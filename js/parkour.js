@@ -279,7 +279,7 @@ export class Parkour {
     const a = TA / D, b = (x) => a + (1 - a) * x, g = this.r0, m = this.lato = -this.lato, T = Math.max(0.1, M.T); let gL, fL;
     if (sopra) { fL = M.su.f; gL = M.su.y - M.top; this.yF = M.su.y; this.cade = false; this.vf = Math.min(v * 0.5, 2.4); }
     else { fL = M.fL; gL = M.yL - M.top; this.yF = M.yL; this.cade = gL < -0.95; if (this.cade) { fL = Math.min(fL, T + 0.46); gL = -0.72; } this.vf = clamp(v * 0.45, 2.2, 3.4); } this.fL = fL;
-    const pa = -0.29, tm = a * (app ? 0.02 : clamp(0.42 - alza * 0.12, 0.2, 0.45));   // tm: le mani sono al bordo
+    const pa = -0.32, tm = a * (app ? 0.02 : clamp(0.42 - alza * 0.12, 0.2, 0.45));   // tm: le mani sono al bordo
     this.P = [[0, -d0, y0, 0]]; if (!app && !aria) this.P.push([a * 0.18, lerp(-d0, pa - 0.06, 0.3), y0 - 0.09, 0]);
     this.P.push([a * 0.55, pa - 0.05, lerp(y0, 0.1, 0.5), 0], [a, pa + 0.02, 0.16, 0]);
     this.G = [[0, g], [a, Math.max(g, -0.79)]]; const fm = sopra ? fL * 0.55 : Math.min(T * 0.5, 0.22);
@@ -287,11 +287,11 @@ export class Parkour {
     else { this.P.push([b(0.36), -0.1, 0.36, m * 0.06], [b(0.66), T * 0.5 + 0.08, 0.4, m * 0.08], [1, fL, gL + 0.9, 0]); this.G.push([b(0.6), Math.max(gL, -0.62)], [1, gL]); }
     this.K = [[0, app ? -0.02 : 0.1, 0, 0, app ? -0.35 : -0.2, 0], [a * 0.5, 0.06, 0, 0, -0.45, 0], [a, 0.42, 0.18, 0, -0.35, 0], [b(0.35), 0.72, 0.25, -m * 0.16, -0.5, 0], [b(0.7), sopra ? 0.6 : 0.5, 0.15, sopra ? 0 : -m * 0.2, -0.3, 0], [1, sopra ? 0.05 : 0.16, 0, 0, 0, 0]];
     // gambe distese contro il muro, un piede che spinge; poi quella esterna (-m) sale di lato, poggia sul bordo, e l'altra la segue
-    const L = 0.84, py = (u) => curva(this.P, u)[1], giuP = (u, f, s) => [u, f, Math.max(g + 0.09, py(u) - L), s];
+    const L = 0.86, py = (u) => curva(this.P, u)[1], giuP = (u, f, s) => [u, f, Math.max(g + 0.09, py(u) - L), s];
     const su1 = sopra ? [[b(0.3), -0.2, -0.04, -m * 0.5], [b(0.46), 0.12, 0.13, -m * 0.36], [b(0.6), fL * 0.75, gL + 0.1, -m * 0.16], [1, fL - 0.05, gL + 0.09, -m * 0.1]] : [[b(0.3), -0.18, -0.02, -m * 0.5], [b(0.46), fm, 0.12, -m * 0.4], [b(0.66), T + 0.16, 0.02, -m * 0.3], [b(0.84), T + 0.3, -0.35, -m * 0.16], [1, fL + 0.08, gL + 0.1, -m * 0.12]];
-    const su2 = sopra ? [giuP(b(0.35), -0.3, m * 0.1), [b(0.56), -0.24, -0.2, m * 0.16], [b(0.72), -0.05, 0.22, m * 0.18], [b(0.9), fL + 0.1, gL + 0.11, m * 0.11], [1, fL + 0.1, gL + 0.09, m * 0.1]] : [giuP(b(0.35), -0.3, m * 0.08), [b(0.56), -0.22, -0.15, -m * 0.05], [b(0.7), -0.06, 0.2, -m * 0.12], [b(0.84), T + 0.12, 0.16, 0], [1, fL - 0.12, gL + 0.2, m * 0.1]];
-    const da = (sd) => (app || aria ? [giuP(0, app ? -0.2 : -d0 + 0.05, sd * 0.1)] : [[0, -d0 + (sd === m ? 0.08 : -0.12), g + 0.09, sd * 0.1], [a * 0.2, -d0 + (sd === m ? 0.12 : 0), g + 0.1, sd * 0.11]]);
-    this.A = { [-m]: [...da(-m), [a * 0.62, -0.2, Math.max(g + 0.12, py(a * 0.62) - 0.66), -m * 0.17], giuP(a, -0.27, -m * 0.12), ...su1], [m]: [...da(m), giuP(a * 0.62, -0.26, m * 0.11), [a, -0.22, Math.max(g + 0.12, py(a) - 0.7), m * 0.14], ...su2] };
+    const su2 = sopra ? [giuP(b(0.35), -0.38, m * 0.1), [b(0.56), -0.24, -0.2, m * 0.16], [b(0.72), -0.05, 0.22, m * 0.18], [b(0.9), fL + 0.1, gL + 0.11, m * 0.11], [1, fL + 0.1, gL + 0.09, m * 0.1]] : [giuP(b(0.35), -0.38, m * 0.08), [b(0.56), -0.22, -0.15, -m * 0.05], [b(0.7), -0.06, 0.2, -m * 0.12], [b(0.84), T + 0.12, 0.16, 0], [1, fL - 0.12, gL + 0.2, m * 0.1]];
+    const da = (sd) => (app || aria ? [giuP(0, app ? -0.38 : -d0 + 0.05, sd * 0.1)] : [[0, -d0 + (sd === m ? 0.08 : -0.12), g + 0.09, sd * 0.1], [a * 0.2, -d0 + (sd === m ? 0.12 : 0), g + 0.1, sd * 0.11]]);
+    this.A = { [-m]: [...da(-m), [a * 0.62, -0.2, Math.max(g + 0.12, py(a * 0.62) - 0.66), -m * 0.17], giuP(a, -0.4, -m * 0.12), ...su1], [m]: [...da(m), giuP(a * 0.62, -0.36, m * 0.11), [a, -0.22, Math.max(g + 0.12, py(a) - 0.7), m * 0.14], ...su2] };
     const hh = (sd, via) => [[0, app ? 0.02 : -d0 + 0.3, app ? 0.03 : Math.min(y0 + 0.75, 0), sd * 0.26, app ? 1 : 0.2], [tm, 0.05, 0.035, sd * 0.25, 1], [b(via), 0.07, 0.035, sd * 0.25, 1], [b(via) + (1 - a) * 0.2, 0.15, 0.3, sd * 0.36, 0]];
     this.H = { [m]: hh(m, sopra ? 0.55 : 0.6), [-m]: hh(-m, sopra ? 0.36 : 0.4) }; this.presa = [[0, app ? 1 : 0.6], [a * 0.5, 0.7], [a, 0], [1, 0]];
     this.B = { la: [[0, -2.4], [a, -1], [b(0.75), -0.7], [1, sopra ? 0 : -0.5]], az: [[0, 0.1], [b(0.6), 0.5], [1, sopra ? 0.1 : 0.45]], lf: [[0, -0.5], [1, sopra ? -0.25 : -0.7]] }; this.stile = 'bordo'; this.suoni = [[tm, 'mano'], [a * 0.62, 'piede'], [b(0.3), 'fruscio'], [b(sopra ? 0.6 : 0.46), 'piede']];
@@ -353,7 +353,7 @@ export class Parkour {
   loc(f, Y, s) { const M = this.M, h = this.h, x = M.px + M.nx * f + M.nz * s - h.x, z = M.pz + M.nz * f - M.nx * s - h.z, sn = Math.sin(h.a), c = Math.cos(h.a); return [x * c - z * sn, M.top + Y - h.y, x * sn + z * c]; }
   dir(f, Y, s) { const M = this.M, h = this.h, x = M.nx * f + M.nz * s, z = M.nz * f - M.nx * s, sn = Math.sin(h.a), c = Math.cos(h.a), l = Math.hypot(f, Y, s) || 1; return [(x * c - z * sn) / l, Y / l, (x * sn + z * c) / l]; }
   posa(w, dt) {
-    const h = this.h, T = { lean: 0, cu: 0, hz: 0, hy: 0.95, head: 0, chestZ: 0, la: 0, ra: 0, lf: -0.3, rf: -0.3, az: 0.1, ll: 0, rl: 0, lk: 0.05, rk: 0.05, llz: 0, rlz: 0, r: 90 }; if (!this.M) return T;
+    const h = this.h, T = { lean: 0, cu: 0, hz: 0, hy: 0.95, head: 0, chestZ: 0, la: 0, ra: 0, lf: -0.3, rf: -0.3, az: 0.1, lz: -0.1, rz: 0.1, ll: 0, rl: 0, lk: 0.05, rk: 0.05, llz: 0, rlz: 0, r: 90 }; if (!this.M) return T;
     const mani = h.mani = {}, feet = h.feet = { w: 1 };
     if (this.k === 'appeso') return this.posaAppeso(T, mani, feet, dt);
     const u = this.u, K = curva(this.K, u), P = this.pel || curva(this.P, u); T.lean = K[0]; T.cu = K[1]; T.hz = K[2]; T.head = K[3]; T.hy = clamp(this.M.top + P[1] - h.y, 0.2, 1.1);
@@ -373,7 +373,7 @@ export class Parkour {
     for (const sd of [-1, 1]) {
       const muove = Math.abs(lm) > 0.15 && (sd === pari * Math.sign(lm)); const su = muove ? Math.sin(c * Math.PI) : 0, dx = Math.abs(lm) > 0.15 ? Math.sign(lm) * (muove ? c - 0.5 : 0.5 - c) * 0.3 : 0;
       this.mano(T, mani, sd, [0.03 - 0.06 * su, 0.03 + 0.07 * su, sd * 0.25 + dx], k * (1 - 0.0 * su), 1);
-      const q = this.loc(-0.17 - sw * 0.8 - (sd > 0 ? 0.03 : 0), -PK.APPESO + (sd > 0 ? 0.2 : 0.1) + 0.02 * Math.sin(t * 1.3 + sd) + 0.08 * su, sd * 0.11 + dx * 0.5); feet[sd] = q; legTo(T, sd, q);
+      const q = this.loc(-0.36 - sw * 0.8 - (sd > 0 ? 0.06 : 0), -PK.APPESO + (sd > 0 ? 0.13 : 0.08) + 0.02 * Math.sin(t * 1.3 + sd) + 0.08 * su, sd * 0.11 + dx * 0.5); feet[sd] = q; legTo(T, sd, q);
     }
     h.presa = 0.75; return T;
   }
