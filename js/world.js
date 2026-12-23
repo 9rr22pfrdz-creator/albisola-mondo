@@ -834,6 +834,11 @@ export class World {
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
   // restare fuori dal rettangolo dell'auto con 0,5 m di margine
+  // (gt60) auto in sosta col centro dentro un palazzo (piante e strisce di sosta non combaciano al metro): non si mettono
+  nelMuro(B, c) {
+    let y = null; for (const b of B) { if (!inRing(c[0], c[1], b.r)) continue; if (y === null) y = c[5] === undefined ? this.groundAt(c[0], c[1]) : c[5]; if (b.y1 > y + 0.4 && !(b.y0 > y + 1.2)) return true; }
+    return false;
+  }
   sullaPorta(c) {
     const s = Math.sin(c[2]), k = Math.cos(c[2]);
     for (const q of this.porte) {
@@ -1231,7 +1236,7 @@ export class World {
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
     const byLo = new Map();
     d.cars.forEach((c, ci) => {
-      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c)) return;
+      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(d.b, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
