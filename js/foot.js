@@ -16,6 +16,7 @@ const LONG = {
 };
 // (gt60) corsa e scatto più svelti del vero: i posti sono a grandezza naturale e a piedi ci si deve divertire (prima 4.3 e 7.0)
 export const FOOT = { WALK: 1.8, RUN: 5.5, SPRINT: 9.3, SWIM: 1.7, SWIMF: 2.9, JUMP: 5.0, GRAV: 13.5, STEP: 0.55, WATER: -1.15, FLOAT: -1.28 };
+const F_SU = FOOT.STEP + 0.05;
 
 export class Walker {
   constructor(world) {
@@ -27,6 +28,7 @@ export class Walker {
   surf(x, z) {
     let g = this.w.surfaceAt(x, z, this.y - 0.6); if (!this.pk) return g;
     if (g < this.y - 0.5 && !this.swim) { const t = this.w.groundAt(x, z); if (t - g > 2.6 && this.y > t - 0.5) g = t; }   // sul prato sopra una galleria poco profonda: si sta sul terreno, non si sprofonda fino all'asfalto di sotto
+    else if (g > this.y + 1.05) { const s = this.w.surfaceAt(x, z, g - 3.1); if (s < this.y + F_SU) g = s; }   // di fianco a una galleria che corre più in alto del terreno: il suo impalcato non è il suolo di chi sta sotto
     return this.pk.piano(x, z, g);
   }
   place(x, z, a, yHint) {
@@ -88,6 +90,16 @@ export class Walker {
     }
     return false;
   }
+  // sopra i piedi c'è un piano g più alto di un gradino (impalcato, molo, volta di una galleria): se sotto ce n'è un altro il suolo è
+  // quello, a terra e in volo; se no g (il terreno sale davvero: ci si torna sopra)
+  sotto(x, z, g) { const s = this.w.surfaceAt(x, z, this.y - 1.7); return s <= this.y + 0.05 ? s : g; }
+  // stretto fra due solidi (l'intercapedine fra un palazzo e un muro): si va verso (ax, az), o lungo un solo asse, purché non si finisca
+  // più a ridosso di adesso; se no in una fessura più stretta del corpo si restava fermi per sempre (gt60)
+  libero(ax, az) {
+    const x = this.x, z = this.z, stretto = (a, b) => { const p = this.pushOut(a, b); return Math.hypot(p[0] - a, p[1] - b); }, m = Math.max(0.02, stretto(x, z));
+    for (const [a, b] of Math.abs(ax - x) > Math.abs(az - z) ? [[ax, az], [ax, z], [x, az]] : [[ax, az], [x, az], [ax, z]]) if ((a !== x || b !== z) && !this.murato(a, b) && stretto(a, b) <= m) return [a, b];
+    return null;
+  }
   // prova a spostarsi in (nx, nz): restituisce la quota del suolo lì, o NaN se è una parete o un gradino troppo alto
   tryMove(nx, nz, lim) {
     const g = this.surf(nx, nz); if (g - this.y > lim) return NaN;
@@ -145,7 +157,9 @@ export class Walker {
     const ax = this.x + this.vx * h, az = this.z + this.vz * h; let [nx, nz] = this.pushOut(ax, az);
     if (this.pk) { const d = Math.hypot(nx - ax, nz - az), m = 0.12 + Math.hypot(ax - this.x, az - this.z); if (d > m) { nx = ax + (nx - ax) * m / d; nz = az + (nz - az) * m / d; } }   // scendendo di fianco a un'auto o a un muro si scivola fuori, senza scatti (gt60)
     // negli angoli fra due palazzi la spinta dell'uno porta dentro l'altro: lì ci si ferma, dentro non si entra (gt60)
-    if ((nx !== ax || nz !== az) && this.murato(nx, nz) && !this.murato(this.x, this.z)) { nx = this.x; nz = this.z; this.vx *= 0.3; this.vz *= 0.3; }
+    if ((nx !== ax || nz !== az) && this.murato(nx, nz) && !this.murato(this.x, this.z)) {
+      const p = this.libero(ax, az); if (p) [nx, nz] = p; else { nx = this.x; nz = this.z; } this.vx *= 0.3; this.vz *= 0.3;
+    }
     if (this.swim) {
       const g = this.surf(nx, nz);
       if (g > F.WATER + 0.07) {                                          // tocco il fondo: esco dall'acqua camminando
@@ -164,7 +178,7 @@ export class Walker {
         const gx = this.tryMove(nx, this.z, F.STEP), gz = this.tryMove(this.x, nz, F.STEP);
         if (!Number.isNaN(gx) && (Number.isNaN(gz) || Math.abs(nx - this.x) >= Math.abs(nz - this.z))) { nz = this.z; g = gx; this.vz *= 0.5; }
         else if (!Number.isNaN(gz)) { nx = this.x; g = gz; this.vx *= 0.5; }
-        else { nx = this.x; nz = this.z; g = this.surf(nx, nz); this.vx *= 0.3; this.vz *= 0.3; }
+        else { nx = this.x; nz = this.z; g = this.surf(nx, nz); if (g - this.y > F_SU) g = this.sotto(nx, nz, g); this.vx *= 0.3; this.vz *= 0.3; }
       }
       this.x = nx; this.z = nz;
       if (g < this.y - 0.6) { this.ground = false; this.vy = 0; this.airT = 0; }   // oltre il bordo: si cade
@@ -173,9 +187,10 @@ export class Walker {
       return;
     }
     // in aria
-    this.airT += h; this.vy -= F.GRAV * h; const ny = this.y + this.vy * h;
+    this.airT += h; this.vy -= F.GRAV * h; let ny = this.y + this.vy * h;
     let g = this.surf(nx, nz);
     if (g - Math.max(ny, this.y) > 0.3) { nx = this.x; nz = this.z; g = this.surf(nx, nz); this.vx *= 0.4; this.vz *= 0.4; }   // contro un bordo più alto dei piedi
+    if (g - this.y > 0.45) { const s = this.sotto(nx, nz, g); if (s < g) { g = s; ny = Math.min(ny, this.y); this.vy = Math.min(this.vy, 0); } }   // testata: non ci si ritrova di sopra (gt60)
     this.x = nx; this.z = nz;
     if (ny <= g) {
       if (g < F.WATER) {                                                  // in acqua

@@ -342,7 +342,7 @@ export class Parkour {
     const u = this.u = Math.min(1, this.t / this.D); for (; this.ev < this.suoni.length && u >= this.suoni[this.ev][0]; this.ev++) h.events.push({ t: 'pk', k: this.k, s: this.suoni[this.ev][1] });
     const x1 = h.x, y1 = h.y, z1 = h.z, P = curva(this.P, u), g = curva(this.G, u)[0], sl = this.sl * (1 - ss(0, 0.45, u)), r = Math.max(g, P[1] - 0.95); P[0] += (this.f0 - this.P[0][1]) * (1 - ss(0, 0.35, u));   // dal punto esatto in cui il corpo si trova, senza scatti
     this.al = ss(0, Math.min(0.3, 0.12 / this.D), u); h.a = this.a0 + this.da * this.al;
-    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + 0.4) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
+    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + (P[0] < 0 || u < 0.35 ? -0.12 : 0.4)) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
     const v = Math.hypot(h.x - x1, h.z - z1) / Math.max(dt, 1e-3); h.speed = Math.min(v, 9); h.vx = M.nx * this.vf; h.vz = M.nz * this.vf;
     if (u >= 1) this.fine();
   }
@@ -350,7 +350,7 @@ export class Parkour {
   fine() {
     const h = this.h, M = this.M, cade = this.cade; this.on = false; this.k = ''; this.M = null; h.clip = null; h.mani = h.feet = null; h.a = this.a0 + this.da; this.cool = cade ? 0.25 : 0.06; this.ax = 1e9; h.vx = M.nx * this.vf; h.vz = M.nz * this.vf; h.airT = 0;
     if (cade) { h.ground = false; h.vy = -1; } else if (h.y > this.yF + 0.3) { h.ground = false; h.vy = -0.5; }   // una scarpata l'ha tenuto più su: scende da sé
-    else { h.ground = true; h.vy = 0; h.y = this.yF; this.aggiorna(0); const g = h.surf(h.x, h.z); if (Math.abs(g - h.y) < 0.6) h.y = g; h.speed = this.vf; }
+    else { h.ground = true; h.vy = 0; h.y = this.yF; this.aggiorna(0); const g = h.surf(h.x, h.z); if (g > h.y && g < h.y + 0.6) h.y = g; h.speed = this.vf; }   // più basso: ci scende il passo, senza scatti
     h.passo0 = true;
   }
   // interrotta (scoppio, spostamento, morte): il corpo torna alla fisica fuori dai muri
