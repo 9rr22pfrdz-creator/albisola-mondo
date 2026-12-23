@@ -1,0 +1,11 @@
+{
+ "_": "Arredo letto dalle foto del posto (gt62): vedi tools/arredo.py. Coordinate del mondo (x est, z sud, metri), angoli in gradi (0 = verso +z)",
+ "cilindro": ["Corso Filippo Ferrari"],
+ "ghisa": ["Via Cristoforo Colombo", "Piazza San Nicolò"],
+ "lungomare": [],
+ "cavi_su_pali": ["Corso Giuseppe Mazzini"],
+ "due_lampade": [],
+ "intatte": [],
+ "via": [],
+ "oggetti": []
+}

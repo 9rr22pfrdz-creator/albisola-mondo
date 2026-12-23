@@ -1,6 +1,7 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt61';
+import { arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt61';
 import { buildScale } from './scale.js?v=gt61';
 import * as THREE from 'three';
 import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt61';
@@ -275,7 +276,7 @@ const BREAKABLE = {
   21: ['topple', 0.15, 0.02, 0, 1.5], 31: ['fly', 0.12, 0.01, 0.6, 0], 24: ['fly', 1.0, 0.03, 0.5, 0], 27: ['fly', 0.9, 0.05, 0.7, 0], 29: ['topple', 0.15, 0.03, 0, 8], 30: ['topple', 0.25, 0.06, 0, 8.2],
 };
 for (let k = 32; k <= 42; k++) BREAKABLE[k] = ['topple', 0.15, 0.02, 0, 2.5];
-fontiUrti(BREAKABLE);
+fontiUrti(BREAKABLE); arredoUrti(BREAKABLE);
 const brk = (tile, mode, mass, hc, len) => ({ tile, mode, mass, hc, len, parts: [], dead: false });
 
 const NOROOM = [], NODOOR = [], clampW = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -480,7 +481,7 @@ export class World {
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
     this.porte = (opts.doors || []).map((o) => [o.x + Math.sin(o.a) * 1.5, o.z + Math.cos(o.a) * 1.5]);
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
-    this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
+    this.tg = treeGeos(); this.pg = propGeos(); prepara(this.pg); this.ug = umbrellaGeos();
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
@@ -1297,19 +1298,18 @@ export class World {
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null;
-    // arredo
-    const byProp = new Map();
+    // arredo: un oggetto solo per tutto il riquadro (gt62, js/arredo.js), coi cavi tesi e le loro lampade
+    const luci = [], tesi = cavi(d.ca, luci, (x, z) => this.surfaceAt(x, z));
+    for (const c of d.ca || []) (t.cavi || (t.cavi = [])).push(['C', c[0], c[1], c[2] - c[6] / 2, c[3], c[4], c[5] - c[6] / 2, 1, 0, 0]);   // chi vola ci può finire contro
     for (const p of d.props) {
-      if (!byProp.has(p[3])) byProp.set(p[3], []); byProp.get(p[3]).push(p);
-      const fm = FERMI[p[3] - TIPO0]; if (fm) t.coll.push(p._c = { c: [p[0], p[1], fm] });   // edicole, lapidi, fanali: fermano
-      const bk = BREAKABLE[p[3]]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
+      const k = p[3], g = this.pg[k]; if (!g) continue; p._y = this.surfaceAt(p[0], p[1]);
+      const fm = k >= 60 ? ARREDO_FERMI[k] : FERMI[k - TIPO0]; if (fm) t.coll.push(p._c = { c: [p[0], p[1], fm] });   // edicole, lapidi, fanali, fioriere: fermano
+      const bk = BREAKABLE[k]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
+      if (p._c) { p._c.o = this.misure(k, g); p._c.a = p[2]; p._c.y0 = p._y; }   // (gt60) misure vere, per scavalcarlo
+      if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z, R, f] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; luci.push([hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2), R, f]); } }
     }
-    for (const [k, items] of byProp) {
-      const g = this.pg[k]; if (!g) continue;
-      const mis = this.misure(k, g); for (const p of items) if (p._c) { p._c.o = mis; p._c.a = p[2]; }   // (gt60) misure vere, per scavalcarlo
-      inst(g, items, (p, o) => { o.position.set(p[0], this.surfaceAt(p[0], p[1]), p[1]); if (p._c) p._c.y0 = o.position.y; o.rotation.set(0, p[2], 0); o.scale.set(1, 1, 1); }, k === 0 || k === 11 || k === 13 || k === 30);
-    }
-    if (byProp.has(0) || byProp.has(30)) this.lampLights(t, group, byProp.get(0) || [], byProp.get(30) || []);
+    if (d.props.length || tesi) group.add(new Fuso(d.props, tesi, [t.ox, t.oz, t.ox + this.TILE, t.oz + this.TILE]).mesh);
+    if (luci.length) this.lampLights(t, group, luci);
     t.umb = d.umb = d.umb.filter((u) => this.groundAt(u[0], u[1]) > 0.15);   // ombrelloni e lettini stanno all'asciutto, mai sull'acqua
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b, y0: Math.max(0, this.groundAt(u[0], u[1])) });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); });
@@ -1324,7 +1324,7 @@ export class World {
   // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi) e un alone
   // attorno alla lampada. Una sola mesh additiva per riquadro, spenta di giorno (js/daynight.js). Le lampade restano
   // anche in t.lamps (x, y, z, raggio, intensità): quelle vicine alla camera fanno luce davvero (lampsNear, lampUpdate).
-  lampLights(t, group, arms, talls) {
+  lampLights(t, group, lampade) {   // [x, y, z, quota a terra, raggio della macchia, forza]
     const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42], L = t.lamps = [];
     const one = (hx, hy, hz, gy, R, k) => {
       const lh = hy - gy; L.push(hx, hy, hz, 4.6 * lh, 0.2 * lh);   // più alta la lampada, più larga e forte la luce
@@ -1345,8 +1345,7 @@ export class World {
         I.push(q, q + 1, q + 2, q, q + 2, q + 3);
       }
     };
-    for (const p of arms) { const gy = this.surfaceAt(p[0], p[1]), hx = p[0] + Math.sin(p[2]) * 1.3, hz = p[1] + Math.cos(p[2]) * 1.3; one(hx, gy + 6.25, hz, this.surfaceAt(hx, hz, gy + 1.2), 11, 0.8); }
-    for (const p of talls) { const gy = this.surfaceAt(p[0], p[1]); one(p[0], gy + 8.1, p[1], gy, 19, 0.9); }
+    for (const l of lampade) one(...l);
     if (!I.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
     const m = new THREE.Mesh(g, this.M.lampLight || (this.M.lampLight = lightMaterial('#ffffff', 1))); m.renderOrder = 3; m.name = 'luci'; group.add(m);
