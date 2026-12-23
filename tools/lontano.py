@@ -196,7 +196,7 @@ for ti, tj, _n, _s in meta['tiles']:
     B = np.where(wr > 0.5, np.where(st > 0.5, 0, 0.5), 0.5 + 0.5 * ter); P_ = pol(sp[..., 1])
     su = d.get('su')
     if su and 'mt' in su:   # (gt62) materiali di tools/suoli.py: rossi e ocra come le piastrelle arancioni, il porfido come i cubetti, gli altri grigi
-        ma = np.array([{1: 1, 3: 1, 4: 1, 10: 1, 14: 1, 5: 0, 13: 0}.get(q[0], .5) for q in su['mt'][0]], np.float32)[np.repeat(su['mt'][1][::2], su['mt'][1][1::2])].reshape(256, 256)
+        ma = np.array([{1: 1, 3: 1, 4: 1, 10: 1, 14: 1, 17: 1, 5: 0, 13: 0}.get(q[0], .5) for q in su['mt'][0]], np.float32)[np.repeat(su['mt'][1][::2], su['mt'][1][1::2])].reshape(256, 256)
         pv = np.asarray(Image.fromarray(sp[..., 1]).resize((256, 256), Image.BOX)) > .5; pw = pol(pv.astype(np.float32)); mm = pol(np.where(pv, ma, 0)) / np.maximum(pw, 1e-3); B = np.where((pw > .3) & (wr > .5) & (st <= .5), np.where(mm > .72, 1, np.where(mm < .25, 0, .5)), B)
         nt = (su.get('no') or {}).get('trees')
         if nt: nt = {(q[0], q[1]) for q in nt}; d['trees'] = [t for t in d['trees'] if (round(t[0], 2), round(t[1], 2)) not in nt]

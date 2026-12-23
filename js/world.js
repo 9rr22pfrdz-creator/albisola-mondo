@@ -19,7 +19,7 @@ import { buildCaselli } from './caselli.js?v=gt61';
 import { matMuri } from './trame.js?v=gt61';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt61';
 import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt61';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, unisci, marciapiedi, rialzo } from './suoli.js?v=gt61';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt61';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt61';
 
 const V = 'gt61';
@@ -40,15 +40,25 @@ function noise(g, w, h, base, amp, n, seed = 1, sz = 3) {
 }
 export function makeTextures() {
   const T = {};
-  T.asphalt = canvasTex(256, 256, (g, w, h) => { noise(g, w, h, '#6f7175', 0.28, 14000, 3, 2); noise; const r = rnd(9); for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + r() * .08})`; g.beginPath(); g.ellipse(r() * w, r() * h, 6 + r() * 30, 3 + r() * 10, r() * 3, 0, 7); g.fill(); } });
+  // asfalto (gt62): 5,9 m per ripetizione a 6 mm per pixel: grana fine e nitida, sassolini chiari e scuri, niente macchie che si ripetono (quelle larghe le mette il terreno)
+  { const n = (new URLSearchParams(location.search).get('q') || 'mid') === 'low' ? 512 : 1024;
+    T.asphalt = canvasTex(n, n, (g) => {
+      const im = g.createImageData(n, n), D = new Uint32Array(im.data.buffer), r = rnd(3), K = new Float32Array(n * n);
+      const onda = (P, a) => { const L = new Float32Array(P * P); for (let q = 0; q < P * P; q++) L[q] = (r() - 0.5) * a; const k = P / n; for (let y = 0; y < n; y++) { const v = y * k, j = v | 0, f = v - j, fy = f * f * (3 - 2 * f), A = j * P, B = ((j + 1) % P) * P; for (let x = 0; x < n; x++) { const u = x * k, i = u | 0, e = u - i, fx = e * e * (3 - 2 * e), i1 = (i + 1) % P; K[y * n + x] += (L[A + i] * (1 - fx) + L[A + i1] * fx) * (1 - fy) + (L[B + i] * (1 - fx) + L[B + i1] * fx) * fy; } } };
+      onda(9, 7); onda(34, 6); onda(n >> 2, 9);
+      for (let q = 0; q < n * n; q++) K[q] += (r() - 0.5) * 30;
+      for (let e = n * n >> 5; e--;) { const x = r() * n | 0, y = r() * n | 0, v = r() < 0.55 ? 20 + r() * 26 : -14 - r() * 18; K[y * n + x] += v; K[y * n + ((x + 1) % n)] += v * 0.7; if (r() < 0.6) K[((y + 1) % n) * n + x] += v * 0.7; }
+      for (let q = 0; q < n * n; q++) { const v = Math.max(0, Math.min(255, 122 + K[q])); D[q] = 0xff000000 | (v * 0.955 | 0) << 16 | (v * 0.985 | 0) << 8 | (v | 0); }
+      g.putImageData(im, 0, 0); });
+    T.asphalt.anisotropy = 8; }
   T.pave = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, '#a9aaa7', 0.14, 6000, 5);
+    noise(g, w, h, '#999893', 0.14, 6000, 5);
     g.strokeStyle = 'rgba(55,56,58,.35)'; g.lineWidth = 2;
     for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x <= w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
   });
   // vecchi marciapiedi liguri: piastrelline quadrate arancioni in gres, rigate
   T.paveOld = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, '#a2634c', 0.1, 5000, 17);
+    noise(g, w, h, '#92705f', 0.1, 5000, 17);
     const n = 12, c = w / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = i * c, y = j * c, v = ((i * 7 + j * 13) % 5) * 0.025;
@@ -72,7 +82,7 @@ export function makeTextures() {
       const ring = Math.floor(fr / CS), rr0 = (ring + .5) * CS, arc = ft * rr0, cube = Math.floor(arc / CS + 100);
       const er = Math.abs(fr / CS - ring - .5) * 2, ea = Math.abs(arc / CS + 100 - cube - .5) * 2, joint = Math.max(er, ea);
       const hv = hash(((fi % 4) + 4) % 4 * 31 + ring, ((fj % 8) + 8) % 8 * 17 + cube, 7), h2 = hash(x >> 1, y >> 1, 3);
-      let r = 126 + hv * 46, gg = 92 + hv * 34, b = 76 + hv * 26;                  // bruno rossiccio
+      let r = 112 + hv * 42, gg = 93 + hv * 34, b = 80 + hv * 28;                  // bruno (gt62: meno rosso, come in piazza della stazione)
       if (hv > .8) { r -= 22; gg -= 8; b += 6; } else if (hv < .14) { r += 14; gg += 12; b += 10; }   // qualche cubetto viola o grigio
       const k = joint > .8 ? .5 : joint > .62 ? .8 : 1.02 - joint * .1, n = .92 + h2 * .16, q = (y * w + x) * 4;
       d[q] = r * k * n; d[q + 1] = gg * k * n; d[q + 2] = b * k * n; d[q + 3] = 255;
@@ -133,7 +143,8 @@ export function makeMaterials(T, atlas, atlasTint) {
       vec3 pave = texture2D(tPave, w * 0.42).rgb;
       #else   // (gt62) il materiale di quel pezzo di marciapiede o di piazza; nell'asfalto rappezzi e crepe larghi, che da lontano spariscono
       vec2 wdx = dFdx(w), wdy = dFdy(w), mt = matAt(vSuv); vec3 pave = lastrico(w, wdx, wdy, mt.x, mt.y, sp.g > 0.998 ? 9.0 : (sp.g - 0.5) * 2.4);
-      asph *= 0.42 + 1.16 * trama(w, wdx, wdy, 14).r * (0.96 + 0.08 * texture2D(tGround, w * 0.019).r);
+      vec4 q14 = trama4(w, wdx, wdy, 14); vec2 on = sin(w * vec2(0.041, 0.037) + 1.7 * sin(w.yx * vec2(0.029, 0.023)));   // dove il fondo è rappezzato e dove è crepato: a zone, senza ripetersi
+      asph *= (0.42 + 1.16 * q14.r) * (1.0 + 0.035 * on.x * on.y + 0.03 * sin(w.x * 0.21 + 2.0 * sin(w.y * 0.17))) * mix(1.0, 0.42 + 1.16 * q14.g, smoothstep(0.0, 0.25, on.x)) * (1.0 - 0.5 * q14.a * smoothstep(-0.1, 0.5, on.y));
       #endif
       vec3 grass = vec3(0.29, 0.43, 0.185) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
@@ -248,7 +259,7 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.roof = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.roofTile });
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.vcolDS = matMuri(DN.u.uWin);   // (gt62) muri, luoghi simbolo e caselli: stesso materiale, con le trame di js/trame.js dove servono
-  M.decal = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: foglioSegni(), alphaTest: 0.4 });   // la mappa: segni a terra (gt62); le righe usano la casella bianca
+  M.decal = consuma(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: foglioSegni(), alphaTest: 0.4 }), T.grass);   // la mappa: segni a terra (gt62); le righe usano la casella bianca
   M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85 });
   // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
   M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -618,6 +629,7 @@ export class World {
     cx.clearRect(0, 0, N, N); cx.drawImage(t.im, 0, 0, N, N); const px = cx.getImageData(0, 0, N, N).data;
     const G = new Uint8Array(N * N), R = new Uint8Array(N * N), B = new Uint8Array(N * N);
     for (let q = 0; q < N * N; q++) { R[q] = px[q * 4]; G[q] = px[q * 4 + 1]; B[q] = px[q * 4 + 2]; }
+    if (t.cor) { const [pal, r] = t.cor; let q = 0; for (let e = 0; e < r.length; e += 2) { const n = r[e + 1]; if (pal[r[e]][2]) for (let k = q; k < q + n; k++) if (G[k] < 150) G[k] = 0; q += n; } }   // (gt62) cortili e spiazzi: il fondo è pavimentato ma per chi cammina restano terra
     // sotto i portici è tutto pavimento
     const cs = this.TILE / N;
     for (const r of t.porF || []) {
@@ -856,7 +868,7 @@ export class World {
     const splat = new THREE.Texture(im); splat.needsUpdate = true; splat.flipY = true; splat.colorSpace = THREE.NoColorSpace;
     splat.wrapS = splat.wrapT = THREE.ClampToEdgeWrapping; splat.anisotropy = 4;
     const tmat = M.terrainBase.clone();
-    const tMat = mappaMateriali(d); tmat.onBeforeCompile = (sh, r) => { M.terrainBase.onBeforeCompile(sh, r); sh.uniforms.tSplat.value = splat; sh.uniforms.tMat.value = tMat; }; if (d.su && d.su.mt) (t.own || (t.own = [])).push(tMat);
+    const tMat = mappaMateriali(d); t.cor = d.su && d.su.mt; tmat.onBeforeCompile = (sh, r) => { M.terrainBase.onBeforeCompile(sh, r); sh.uniforms.tSplat.value = splat; sh.uniforms.tMat.value = tMat; }; if (d.su && d.su.mt) (t.own || (t.own = [])).push(tMat);
     tmat.customProgramCacheKey = () => 'terrain4';
     t.splat = splat; t.tmat = tmat;
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
@@ -1213,7 +1225,7 @@ export class World {
 
   buildDecals(t, d, group) {
     const P = [], C = [];
-    const COL = [[0.92, 0.92, 0.9], [0.16, 0.36, 0.75], [0.95, 0.78, 0.15], [0.43, 0.40, 0.37], [0.36, 0.30, 0.25], [0.55, 0.53, 0.5], [0.52, 0.40, 0.31], [0.36, 0.27, 0.2]].map(a => a.map(srgb2lin));
+    const COL = [[0.88, 0.88, 0.86], [0.2, 0.37, 0.7], [0.88, 0.71, 0.2], [0.43, 0.40, 0.37], [0.36, 0.30, 0.25], [0.55, 0.53, 0.5], [0.52, 0.40, 0.31], [0.36, 0.27, 0.2]].map(a => a.map(srgb2lin));
     const YO = [0.035, 0.035, 0.035, 0.03, 0.06, 0.13, 0.022, 0.027];   // 6-7 cubetti e fughe delle strade lastricate   // massicciata, traversine, rotaie un po' più su
     let hf = (x, z) => this.groundAt(x, z);   // a terra; sull'impalcato solo i segni marcati 'dk'
     const strip = (pts, w, col, y0 = 0.035) => {   // striscia drappeggiata sul terreno
