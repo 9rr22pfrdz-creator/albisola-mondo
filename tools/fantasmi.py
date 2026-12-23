@@ -75,6 +75,7 @@ class Fonti:
         for i, w, tg, p in pol:
             if p is None or p.is_empty: continue
             b = tg.get('building')
+            if w is None and tg.get('castle_type') == 'fortress': continue   # fortezza disegnata come multipoligono: sono i terrapieni attorno ai cortili (la quota è già nel terreno, il muraglione in build_world.py); da palazzo pieno murava tutto
             if b:
                 if _n(tg.get('layer')) < 0 or tg.get('location') == 'underground': continue
                 if b in ('roof', 'construction'): roof.append(p)

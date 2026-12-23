@@ -34,11 +34,12 @@ function inPoly(x, z, r) {
 
 // tutti i riquadri: i palazzi, e quelli che toccano terra in una griglia da 20 m per la prova dei punti
 const porte = new Map();   // portoni delle officine per lato di palazzo: lì niente porte di negozi
+const TS = 200, alt = new Map();   // riquadri con le quote del terreno
 const tiles = new Map(), grid = new Map(), CELL = 20, gk = (i, j) => i + ',' + j;
 for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   if (!f.endsWith('.json')) continue;
   const d = JSON.parse(fs.readFileSync(path.join(root, 'data/t', f))), t = f.replace('.json', '');
-  tiles.set(t, d.b || []);
+  tiles.set(t, d.b || []); alt.set(Math.floor(d.ox / TS) + ',' + Math.floor(d.oz / TS), d);
   for (const g of findGarages(d, GS)) { const b = d.b[g.bi], k = b.id + ':' + g.q; if (!porte.has(k)) porte.set(k, []); porte.get(k).push([g.s0 - 0.3, g.s1 + 0.3]); }
   for (const b of d.b || []) {
     if (b.pz || b.lf || b.r.length < 6) continue;
@@ -64,6 +65,8 @@ function side(b, q, at) {
   const gf = e[0] | 0, nb = Math.max(1, Math.round(L / 3.3));
   return { b, q, e, xa, za, ux, uz, ox, oz, L, gf, nb, bw: L / nb, front: gf === 0 || gf === 1 || gf === 2 || gf === 4, road: !!e[2] };
 }
+// (gt60) davanti a questa porta c'è il mare? Se il palazzo ha un lato all'asciutto la porta va lì; sui moli, tutti in acqua, resta dov'è
+const bagnata = (S, cc) => { const x = S.xa + S.ux * cc + S.ox * OUT, z = S.za + S.uz * cc + S.oz * OUT, d = alt.get(Math.floor(x / TS) + ',' + Math.floor(z / TS)); if (!d) return false; const n = Math.round(Math.sqrt(d.h.length)); return d.h[Math.min(n - 1, Math.round((z - d.oz) / GS)) * n + Math.min(n - 1, Math.round((x - d.ox) / GS))] / 20 < -0.4; };
 const doors = new Map(), mine = (S) => doors.get(S.b.id + ':' + S.q) || [];
 // la porta più vicina a c0 tra lo e hi, a passi di 25 cm, lontana dalle altre porte del lato e col passaggio libero
 function slide(S, c0, lo, hi, w, avoid = []) {
@@ -96,7 +99,7 @@ for (const [t, B] of tiles) for (const b of B) {
       let lo = w / 2 + JAMB, hi = S.L - w / 2 - JAMB;
       if (S.front) { const kb = clamp(Math.floor(raw * S.nb), 0, S.nb - 1), blo = kb * S.bw + w / 2 + BAYM, bhi = (kb + 1) * S.bw - w / 2 - BAYM; if (blo <= bhi) { lo = Math.max(lo, blo); hi = Math.min(hi, bhi); } }
       const c0 = clamp(clamp(raw, 0.1, 0.9) * S.L, lo, hi), cc = slide(S, c0, lo, hi, w);
-      if (cc === null) { shut.push({ t, S, sh, k, w, c0 }); continue; }
+      if (cc === null || bagnata(S, cc)) { shut.push({ t, S, sh, k, w, c0, cc }); continue; }
       if (Math.abs(cc - c0) > 1e-6) stat.spostati++;
       emit(t, S, cc, sh, k, w, 0);
     }
@@ -104,7 +107,7 @@ for (const [t, B] of tiles) for (const b of B) {
 }
 // 2) lato chiuso da un altro palazzo (il negozio è stato agganciato a un muro in comune): la porta va sul lato libero
 // dello stesso palazzo più vicino al negozio, entro 30 m, meglio se dà su una via, mai sulla vetrina di un altro negozio
-for (const { t, S, sh, k, w, c0 } of shut) {
+for (const { t, S, sh, k, w, c0, cc: c1 } of shut) {
   const b = S.b, n = b.r.length / 2, px = S.xa + S.ux * c0, pz = S.za + S.uz * c0; let best = null;
   for (let q = 0; q < n; q++) {
     if (q === S.q) continue;
@@ -112,9 +115,10 @@ for (const { t, S, sh, k, w, c0 } of shut) {
     const ww = Math.min(DW, R.L - 0.7), lo = ww / 2 + JAMB, hi = R.L - ww / 2 - JAMB; if (lo > hi) continue;
     const avoid = R.front ? (R.e[3] || []).map((s) => { const kb = clamp(Math.floor((+s[1] || 0.5) * R.nb), 0, R.nb - 1); return [kb * R.bw - ww / 2, (kb + 1) * R.bw + ww / 2]; }) : [];
     const cp = clamp((px - R.xa) * R.ux + (pz - R.za) * R.uz, lo, hi), cc = slide(R, cp, lo, hi, ww, avoid); if (cc === null) continue;
-    const d = Math.hypot(R.xa + R.ux * cc - px, R.za + R.uz * cc - pz), sc = d + (R.road ? 0 : 10);
+    const d = Math.hypot(R.xa + R.ux * cc - px, R.za + R.uz * cc - pz), sc = d + (R.road ? 0 : 10) + (bagnata(R, cc) ? 1000 : 0);
     if (d <= NEAR && (!best || sc < best.sc)) best = { R, cc, ww, sc };
   }
+  if (c1 !== null && (!best || best.sc > 999)) { emit(t, S, c1, sh, k, w, 0); continue; }
   if (!best) { drop.push(['chiuso', k, sh[0] || LABEL[k], t, b.id, S.q]); continue; }
   stat.girati++; emit(t, best.R, best.cc, sh, k, best.ww, 1);
 }

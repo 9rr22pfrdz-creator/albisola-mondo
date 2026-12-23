@@ -89,7 +89,7 @@ export class Interior {
   get shown() { return this.st === 'load' || this.st === 'in' || this.st === 'inside' || this.st === 'exit'; }   // si disegna la stanza
   get busy() { return (!!this.st && this.st !== 'inside') || this.hold > 0 || this.napT > 0; }   // stacco in corso (o la stanza tiene fermo l'eroe): niente comandi
   // dove "sta" l'eroe per il resto del gioco mentre è dentro: il marciapiede davanti alla porta, girato verso la strada
-  get pos() { const d = this.def; return d ? [d.x, d.z, d.a + Math.PI] : null; }
+  get pos() { const d = this.def; return d ? [d.x, d.z, d.a + Math.PI, d.y ?? 0] : null; }
 
   // can: a piedi e libero (si entra); drive: alla guida (si vedono solo le icone, più grandi e da più lontano)
   update(dt, can, px, pz, drive = false) {

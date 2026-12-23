@@ -129,5 +129,5 @@ export function fuori(world, G, sp) {
     return [+r.x.toFixed(1), +r.z.toFixed(1), +r.a.toFixed(3)];
   };
   G.hero = via(G.hero, 0.35, true); G.car = via(G.car, 1.1, false);
-  const p = G.hero || G.car; if (p) { sp.x = p[0]; sp.z = p[1]; sp.a = p[2]; }
+  const p = G.hero || G.car; if (p) { sp.x = p[0]; sp.z = p[1]; sp.a = p[2]; sp.y = p[3]; }
 }
