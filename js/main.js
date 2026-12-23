@@ -1058,7 +1058,7 @@ function hurtHero(dmg, kind = 'hit') {
 }
 function die(kind) {
   if (LIFE.dead || SVI.fx.inv) return;
-  BOARD.abort();   // a metà di una salita o di una discesa: la clip finisce qui
+  BOARD.abort(); hero.pk.stop();   // a metà di una salita, di una discesa o di uno scavalco: la clip finisce qui
   VOL.smetti();   // (gt59 velivoli) chi muore appeso alla vela cade
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
@@ -2677,7 +2677,7 @@ function updateFoot(dt) {
   // girato verso il bersaglio (o in guardia) si cammina anche all'indietro e di lato: la posa lo sa dalla direzione del moto
   if (hero.speed > 0.25 && ((gun && ARM.aim > 0.05 && (ARM.lock || ARM.free)) || (!gun && aim))) { let da = Math.atan2(hero.vx, hero.vz) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.strafe = da; } else hero.strafe = 0;
   for (const e of hero.events) {
-    if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
+    if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; help.tip('parkour', 'Salta contro un muro per scavalcarlo; se è alto ti appendi al bordo: avanti ti tiri su, indietro ti lasci. I muretti, di corsa, li salti da solo.', 7); }
     else if (e.t === 'pk') { if (e.s === 'fruscio') audio.whoosh(e.k === 'capriola' ? 0.35 : 0.22); else audio.step(e.s === 'mano' ? 0.8 : 1.1); }   // parkour: mani e piedi sull'ostacolo, stoffa
     else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }

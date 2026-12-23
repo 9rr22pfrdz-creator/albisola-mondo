@@ -17,7 +17,7 @@ export const PK = {
   PRESA: 1.88, APPESO: 1.97, MOLLE: 1.3,     // in aria: quanto sopra i piedi arrivano le mani; piedi sotto il bordo da appesi; sotto questa altezza ci si tira su senza appendersi
   SOTTILE: 0.95, LUNGO: 2.4,                 // spessore fino a cui si passa di là; di slancio, se sopra non ci si sta (moto prese di muso, siepi)
   VUOTO: 3, CORSA: 4.4,                      // il volteggio parte da solo solo correndo e se di là il salto è più basso di così
-  ROTOLA: 6.4, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si va, atterraggio molle se fermi; oltre c'è lo stordimento
+  ROTOLA: 7.2, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si va, atterraggio molle se fermi; oltre c'è lo stordimento
 };
 
 // ---------------------------------------------------------------- solidi: gli ingombri del mondo con la loro cima vera
@@ -224,7 +224,7 @@ export class Parkour {
         const M = this.sonda(dx, dz, 0.95 + v * 0.15); if (M && M.dot > 0.5 && this.scegli(M, v, false)) { inp.jump = false; return true; } return false;
       }
       if (v > PK.CORSA && L > 0.62 && !inp.walk && (this.n ^= 1)) {   // di corsa, dritto contro un ostacolo basso e sottile: parte da sola
-        const w = (h.vx * dx + h.vz * dz) / v; if (w < 0.9) return false; const M = this.sonda(dx, dz, 0.55 + v * 0.13);
+        const w = (h.vx * dx + h.vz * dz) / v; if (w < 0.9 || !this.davanti(dx, dz, 0.55 + v * 0.13)) return false; const M = this.sonda(dx, dz, 0.55 + v * 0.13);
         if (M && M.dot > 0.87 && M.e >= PK.MIN - 0.08 && M.e <= PK.BASSO + 0.03 && !M.veh && !M.terra && M.oltre && !M.acqua && M.yL > h.y - PK.VUOTO && this.scegli(M, v, true)) return true;
       }
       return false;
@@ -237,6 +237,14 @@ export class Parkour {
         if (M.top - M.suolo > PK.APPESO + 0.08) { this.appendi(M); return true; } if (av > 0.4 && h.vy < 2 && this.scegli(M, v, false, true)) return true;   // per appendersi i piedi devono poter penzolare
       }
       if (M.e > 0.14 && M.e <= PK.MOLLE && av > 0.4 && h.vy < 2 && this.scegli(M, v, false, true)) return true;
+    }
+    return false;
+  }
+  // c'è almeno un muro o un arredo dell'altezza buona lì davanti? Controllo da poco prima di sondare: di corsa si passa di qui spesso
+  davanti(dx, dz, D) {
+    const h = this.h, r = D / 2 + 0.2, x = h.x + dx * r, z = h.z + dz * r; for (const c of this.w.nearColliders(x, z, r)) {
+      let e; if (c.seg) { if (c.h === undefined || (c.w && c.w.dead) || distSeg(c, x, z) > r + 0.2) continue; e = cimaSeg(c, suSeg(c, x, z)) - h.y; } else if (c.o) e = c.y0 + c.o[4] - h.y; else if (c.r && c.y1 !== undefined) e = c.y1 + (c.par || 0) - h.y; else continue;
+      if (e > PK.MIN - 0.1 && e < PK.BASSO + 0.3) return true;
     }
     return false;
   }
@@ -287,7 +295,7 @@ export class Parkour {
     const h = this.h, d0 = app ? 0.3 : Math.max(0.2, M.s0), g0 = h.y - M.top, y0 = g0 + 0.95, alza = Math.max(0, 0.14 - y0), TA = clamp(0.17 + 0.2 * alza + (d0 - 0.35) * 0.08 + (app ? 0.12 : 0), 0.24, 0.66), TB = sopra ? 0.5 : 0.44, D = TA + TB; this.inizia(app ? 'su' : 'sali', M, D);
     const a = TA / D, b = (x) => a + (1 - a) * x, g = this.r0, m = this.lato = -this.lato, T = Math.max(0.1, M.T); let gL, fL;
     if (sopra) { fL = M.su.f; gL = M.su.y - M.top; this.yF = M.su.y; this.cade = false; this.vf = Math.min(v * 0.5, 2.4); }
-    else { fL = M.fL; gL = M.yL - M.top; this.yF = M.yL; this.cade = gL < -0.95; if (this.cade) { fL = Math.min(fL, T + 0.46); gL = -0.72; } this.vf = clamp(v * 0.45, 2.2, 3.4); } this.fL = fL;
+    else { fL = M.fL; gL = M.yL - M.top; this.yF = M.yL; this.cade = gL < -0.95; if (this.cade) gL = -0.72; this.vf = clamp(v * 0.45, 2.2, 3.4); } this.fL = fL;
     const pa = -0.32, tm = a * (app ? 0.02 : clamp(0.42 - alza * 0.12, 0.2, 0.45));   // tm: le mani sono al bordo
     this.P = [[0, -d0, y0, 0]]; if (!app && !aria) this.P.push([a * 0.18, lerp(-d0, pa - 0.06, 0.3), y0 - 0.09, 0]);
     this.P.push([a * 0.55, pa - 0.05, lerp(y0, 0.1, 0.5), 0], [a, pa + 0.02, 0.16, 0]);
@@ -313,7 +321,8 @@ export class Parkour {
     const h = this.h, M = this.M; this.t += dt; h.jumpCD = 0.15; if (this.k === 'appeso') return this.appeso(dt, inp);
     const u = this.u = Math.min(1, this.t / this.D); for (; this.ev < this.suoni.length && u >= this.suoni[this.ev][0]; this.ev++) h.events.push({ t: 'pk', k: this.k, s: this.suoni[this.ev][1] });
     const x1 = h.x, z1 = h.z, P = curva(this.P, u), g = curva(this.G, u)[0], sl = this.sl * (1 - ss(0, 0.4, u)), r = Math.max(g, P[1] - 0.95); this.al = ss(0, Math.min(0.3, 0.12 / this.D), u); h.a = this.a0 + this.da * this.al;
-    this.metti(P[0], P[2] + sl, r); this.pel = P; const v = Math.hypot(h.x - x1, h.z - z1) / Math.max(dt, 1e-3); h.speed = Math.min(v, 9); h.vx = M.nx * this.vf; h.vz = M.nz * this.vf;
+    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + 0.4) h.y = gr; this.pel = P;   // mai sotto una scarpata che sale prima del bordo
+    const v = Math.hypot(h.x - x1, h.z - z1) / Math.max(dt, 1e-3); h.speed = Math.min(v, 9); h.vx = M.nx * this.vf; h.vz = M.nz * this.vf;
     if (u >= 1) this.fine();
   }
   metti(f, s, Y) { const M = this.M, h = this.h; h.x = M.px + M.nx * f + M.nz * s; h.z = M.pz + M.nz * f - M.nx * s; h.y = M.top + Y; }
