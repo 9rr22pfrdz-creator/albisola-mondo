@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt59';
 import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt59';
 
+// le ombre del sole arrivano a 70 m: negli ultimi 10 si spengono piano invece di finire su una riga netta che corre davanti all'auto
+{ const C = THREE.ShaderChunk, r = 'return mix( 1.0, shadow, shadowIntensity );'; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(r, 'vec2 orlo = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.14, min( orlo.x, orlo.y ) ) );'); }
 const SFUMA = 450, PX = 10, PZ = 9, AP = 5;   // ms di passaggio; riquadri per pezzo (terreno e palazzi, alberi)
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
 const esa = (r, g, b) => (r << 16) | (g << 8) | b;
@@ -237,7 +239,8 @@ export class Lontano {
           vec4 mv = viewMatrix * vec4(wp.x, wp.y + 0.0, wp.z, 1.0); mv.y += (top + bas) * 0.5; mv.z += f.x * 0.4;
           vF = vec4(f.x, b, f.z * ce - (top + bas) * 0.5, f.w); vS = al; vE = se; float t = 0.85 + 0.3 * fract(wp.x * 3.7 + wp.z * 1.3); vC = tinta[ty] * t; vT = tronco[ty] * t;
           vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; float px = al * uPx / -mv.z; gl_PointSize = clamp(px, 1.0, 400.0);
-          vMk = max(texture2D(tMask, (wp.xz - wBox.xy) / wBox.zw).r, smoothstep(uFine * 0.6, uFine, d)); if (vMk >= 1.0 || mv.z > -1.0) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
+          vMk = texture2D(tMask, (wp.xz - wBox.xy) / wBox.zw).r;   // verso uFine si diradano, un albero alla volta e ognuno alla sua distanza, mentre il terreno sotto ne prende la tinta
+          if (vMk >= 1.0 || mv.z > -1.0 || smoothstep(uFine * 0.6, uFine, d) > fract(wp.x * 5.13 + wp.z * 8.71)) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
           #include <fog_vertex>
         }`,
       fragmentShader: `uniform vec3 uSole, uCielo, uTerra, uDir; uniform float uLevel; varying vec4 vF; varying vec3 vC, vT; varying float vS, vMk, vE;

@@ -6,8 +6,6 @@ Scrive:
   data/map/c_I_J.jpg   pezzi da 1600 m (800 px, 2 m per pixel) per la minimappa e la mappa grande da vicino
   data/map/all.jpg     tutta l'area a 8 m per pixel, per la mappa grande da lontano e mentre i pezzi arrivano
   data/map/map.json    misure dei pezzi e punti d'interesse (farmacie, distributori)
-  data/world.jpg       colori del terreno lontano (stessi colori del gioco), stirata sul quadrato 4096 come vuole
-                       la UV del terreno lontano (js/world.js)
 
 Ogni riquadro (200 m) è disegnato a 1 m per pixel e poi ridotto a 2 m: terreno colorato con il rilievo, mare
 per profondità, prati, sterrati, pavimentazioni e asfalto dalla mappa delle superfici (data/t/I_J.png),
@@ -29,14 +27,12 @@ TP = PX * SS                   # pixel per riquadro nel disegno (200)
 CH = 8                         # riquadri per lato di un pezzo (1600 m)
 W, H = NTX * PX, NTZ * PX
 
-# tavolozze: mappa (scura e leggibile) e terreno lontano (i colori del gioco)
+# tavolozza della mappa, scura e leggibile (il mondo lontano ha i suoi colori veri: tools/lontano.py, gt60)
 LC_GAME = np.array([[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
                     [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]], np.float32)
 PAL = {
     'map': dict(lc=LC_GAME * 0.42, sea=(26, 58, 88), shallow=(44, 86, 116), grass=(38, 54, 30), dirt=(78, 70, 56),
                 pave=(124, 122, 114), asph=(198, 198, 192), water=(42, 96, 134), bld=(150, 140, 127), bldE=(104, 97, 88)),
-    'game': dict(lc=LC_GAME, sea=(36, 78, 108), shallow=(46, 94, 128), grass=(96, 130, 64), dirt=(160, 140, 105),
-                 pave=(196, 188, 174), asph=(92, 94, 98), water=(70, 120, 130), bld=None, bldE=None),
 }
 
 
@@ -188,8 +184,6 @@ for cj in range(NCZ):
         blk[:part.shape[0], :part.shape[1]] = part
         Image.fromarray(blk).save(os.path.join(D, 'map', f'c_{ci}_{cj}.jpg'), quality=84, optimize=True, progressive=True)
 Image.fromarray(M).resize((W // 4, H // 4), Image.BOX).save(os.path.join(D, 'map', 'all.jpg'), quality=86, optimize=True)
-G = OUT['game']
-Image.fromarray(G).resize((4096, 4096), Image.BILINEAR).save(os.path.join(D, 'world.jpg'), quality=88)
 json.dump(dict(mpp=MPP, chunk=CH * T, ncx=NCX, ncz=NCZ, all=4 * MPP, poi=POI), open(os.path.join(D, 'map', 'map.json'), 'w'), separators=(',', ':'))
 print('farmacie', len(POI['farmacia']), 'distributori', len(POI['benzina']))
 print('fatto', NCX, 'x', NCZ, 'pezzi', round(time.time() - t0, 1), 's')

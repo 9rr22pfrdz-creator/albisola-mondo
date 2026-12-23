@@ -76,7 +76,7 @@ CRC = impronte(meta)
 LC = np.array([[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
                [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]], np.float32) / 255
 def lin(h): return np.array([((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255], np.float32) ** 2.2
-ACQUA = lin(0x4f7f86) * np.array([0.55, 0.94, 0.9], np.float32)   # torrente visto da lontano (js/mare.js wet)
+ACQUA = lin(0x4f7f86) * np.array([0.55, 0.94, 0.9], np.float32) * np.array([0.6, 0.7, 0.68], np.float32)   # torrente visto da lontano (js/mare.js wet); l'ultimo fattore toglie la grana che lo shader del terreno ci mette sopra (misurato con tools/lontano_colori.cjs)
 
 
 def base_col(h, lc):
@@ -172,9 +172,9 @@ for ti, tj, _n, _s in meta['tiles']:
         for q in range(0, len(rv) - 8, 9): dw.polygon([((rv[q + e] - ox) * k, (rv[q + e + 2] - oz) * k) for e in (0, 3, 6)], fill=255)
         for _hq, _p, tri in wa:
             for q in range(0, len(tri) - 5, 6): dw.polygon([((tri[q + e] - ox) * k, (tri[q + e + 1] - oz) * k) for e in (0, 2, 4)], fill=255)
-        w = np.asarray(wm.resize((90, 90), Image.BOX), np.float32)[..., None] / 255; c = c * (1 - w) + ACQUA * w
+        w = np.clip(np.asarray(wm.resize((90, 90), Image.BOX), np.float32)[..., None] / 255 * 1.7, 0, 1); c = c * (1 - w) + ACQUA * w
         w = np.asarray(wm.resize((RX, RZ), Image.BOX), np.float32)[..., None] / 255; ACQ = w[..., 0]
-        o[..., 2] = np.where(ACQ > 0.3, 0.5, o[..., 2])   # il torrente non finisce sotto il prato
+        o[..., 2] = np.where(ACQ > 0.15, 0.5, o[..., 2])   # il torrente non finisce sotto il prato
     SU[tj * RZ:(tj + 1) * RZ, ti * RX:(ti + 1) * RX] = (o * 255 + 0.5).astype(np.uint8)
     c = c.reshape(RB, 3, RB, 3, 3).mean((1, 3))
     FO[tj * RB:(tj + 1) * RB, ti * RB:(ti + 1) * RB] = np.clip(srgb(c) * 255 + 0.5, 0, 255).astype(np.uint8)
