@@ -24,7 +24,7 @@ def vertici(roads, H, X0, Z0, GS, log=print):
         if not len(sv): continue
         P = shapely.line_interpolate_point(ln, sv); a = shapely.line_interpolate_point(ln, np.maximum(sv - .5, 0)); b = shapely.line_interpolate_point(ln, np.minimum(sv + .5, L))
         tx, tz = shapely.get_x(b) - shapely.get_x(a), shapely.get_y(b) - shapely.get_y(a); n = np.hypot(tx, tz) + 1e-9; tx /= n; tz /= n
-        o = np.array([-.97, -.65, -.32, 0, .32, .65, .97])[:, None] * np.interp(sv, st, hw)
+        o = np.array([-1, -.68, -.34, 0, .34, .68, 1])[:, None] * (np.interp(sv, st, hw) + .35)   # un palmo di banchina: la ruota sul ciglio non deve trovare la parete
         x, z = (shapely.get_x(P) - tz * o).ravel(), (shapely.get_y(P) + tx * o).ravel()
         u, v = np.clip((x - X0) / GS, 0, NX - 1.001), np.clip((z - Z0) / GS, 0, NZ - 1.001); i, j = u.astype(int), v.astype(int); su = (u - i) + (v - j) <= 1
         k = np.unique(np.r_[j * NX + i + 1, (j + 1) * NX + i, np.where(su, j * NX + i, (j + 1) * NX + i + 1)])   # il triangolo della mesh (diagonale b-c)
