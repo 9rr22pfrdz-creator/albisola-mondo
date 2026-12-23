@@ -1337,12 +1337,12 @@ export class World {
     const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42], L = t.lamps = [];
     const one = (hx, hy, hz, gy, R, k) => {
       const lh = hy - gy; L.push(hx, hy, hz, 4.6 * lh, 0.2 * lh);   // più alta la lampada, più larga e forte la luce
-      // a terra: centro e due anelli da 8, quota presa dal terreno
-      const b = P.length / 3; P.push(hx, gy, hz); U.push(0.5, 0.5); C.push(col[0] * k, col[1] * k, col[2] * k);
+      // a terra: centro e due anelli da 8, quota presa dal terreno; (gt62) sopra di un gradino, se no cordoli e aiuole la tagliano a triangoli
+      const b = P.length / 3; P.push(hx, gy + 0.16, hz); U.push(0.5, 0.5); C.push(col[0] * k, col[1] * k, col[2] * k);
       for (let r = 1; r <= 2; r++) for (let a = 0; a < 8; a++) {
         const an = a * Math.PI / 4 + (r === 2 ? Math.PI / 8 : 0), rr = R * r / 2, x = hx + Math.cos(an) * rr, z = hz + Math.sin(an) * rr;
         let y = this.surfaceAt(x, z, gy + 1.2); if (!(Math.abs(y - gy) < 2.5)) y = gy;
-        P.push(x, y + 0.03, z); U.push(0.5 + Math.cos(an) * r / 4, 0.5 + Math.sin(an) * r / 4); C.push(col[0] * k, col[1] * k, col[2] * k);
+        P.push(x, y + 0.16, z); U.push(0.5 + Math.cos(an) * r / 4, 0.5 + Math.sin(an) * r / 4); C.push(col[0] * k, col[1] * k, col[2] * k);
       }
       for (let a = 0; a < 8; a++) { const a1 = (a + 1) % 8; I.push(b, b + 1 + a1, b + 1 + a, b + 1 + a, b + 1 + a1, b + 9 + a, b + 1 + a1, b + 9 + a1, b + 9 + a); }
       // alone: tre quadrati incrociati attorno alla lampada, più piccolo attorno alle lanterne basse
