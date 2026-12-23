@@ -415,21 +415,21 @@ function viaDi(u, tubo) {
     const a = Math.max(0, k - 1), b = Math.min(n - 2, k); let x = (X[a + 1] - X[a]) / L[a] + (X[b + 1] - X[b]) / L[b], z = (Z[a + 1] - Z[a]) / L[a] + (Z[b + 1] - Z[b]) / L[b]; const l = Math.hypot(x, z) || 1; TX.push(x / l); TZ.push(z / l);
     const ga = (Y[a + 1] - Y[a]) / L[a], gb = (Y[b + 1] - Y[b]) / L[b]; M.push(a === b ? ga : (ga * L[b] + gb * L[a]) / (L[a] + L[b]));   // pendenza nel vertice: parabola per i tre punti
   }
-  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, r: { d: 0, y: 0, w: 0 } };
+  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, r: { d: 0, y: 0, w: 0, e: 0 } };
 }
 // quota dell'impalcato v in (x, z) → v.r: distanza dall'asse, quota, peso (1 dentro, sfuma a 0 oltre i capi); false se non ci si sta sopra
 function sullaVia(v, K, x, z) {
   const { X, Y, Z, TX, TZ, M, L, n, E } = v, R = v.r; R.d = 1e9;
   for (const k of K) {
-    const ax = x - X[k], az = z - Z[k], ux = (X[k + 1] - X[k]) / L[k], uz = (Z[k + 1] - Z[k]) / L[k], d = Math.abs(ax * uz - az * ux); if (d > v.hw || d >= R.d) continue;
+    const ax = x - X[k], az = z - Z[k], ux = (X[k + 1] - X[k]) / L[k], uz = (Z[k + 1] - Z[k]) / L[k], d = Math.abs(ax * uz - az * ux); if (d > v.hw || d >= R.d) continue; let e = 0;
     const a = ax * TX[k] + az * TZ[k], b = (X[k + 1] - x) * TX[k + 1] + (Z[k + 1] - z) * TZ[k + 1]; let y, w = 1;
-    if (a < 0) { if (k || a < -E) continue; y = Y[0] + M[0] * a; w = v.tubo ? 1 - liscio((-a - 3.6) / (E - 3.6)) : 1 - liscio(-a / E); }
-    else if (b < 0) { if (k < n - 2 || b < -E) continue; y = Y[n - 1] - M[n - 1] * b; w = v.tubo ? 1 - liscio((-b - 3.6) / (E - 3.6)) : 1 - liscio(-b / E); }
+    if (a < 0) { if (k || a < -E) continue; e = -a; y = Y[0] + M[0] * a; w = v.tubo ? 1 - liscio((-a - 3.6) / (E - 3.6)) : 1 - liscio(-a / E); }
+    else if (b < 0) { if (k < n - 2 || b < -E) continue; e = -b; y = Y[n - 1] - M[n - 1] * b; w = v.tubo ? 1 - liscio((-b - 3.6) / (E - 3.6)) : 1 - liscio(-b / E); }
     else {
       const f = a / (a + b || 1), g = 1 - f, l = L[k];
       y = Y[k] * g * g * (1 + 2 * f) + Y[k + 1] * f * f * (3 - 2 * f) + l * f * g * (M[k] * g - M[k + 1] * f);
     }
-    R.d = d; R.y = y + SOPRA; R.w = w;
+    R.d = d; R.y = y + SOPRA; R.w = w; R.e = e;
   }
   return R.d < 1e8;
 }
@@ -452,7 +452,8 @@ function suVia(V, x, z, y, g, su, t) {
     let W = 0, S = 0, m = 0; for (const q of V) { const v = q.v; if (!v.on || v.tubo || v.r.y < top - 0.7) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 1.5) + 1e-6; W += w; S += w * v.r.y; if (v.r.w > m) m = v.r.w; }
     const d = S / W - g; if (d > 0) g += d * (m + (1 - m) * Math.min(1, Math.max(0, (d - 0.15) / 0.3)));   // dove il suolo cade via l'impalcato regge da solo
   }
-  let W = 0, S = 0; for (const q of V) { const v = q.v; if (!v.on || !v.tubo) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 2) + 1e-6, dy = Math.abs(v.r.y - y) + 0.3; W += w / dy; S += w / dy * v.r.y; if (v.r.w > tb) tb = v.r.w; }
+  let W = 0, S = 0; for (const q of V) { const v = q.v; if (!v.on || !v.tubo) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 2) + 1e-6, yv = v.r.e > 0 && g < v.r.y ? v.r.y + (g - v.r.y) * liscio(v.r.e / 3) : v.r.y,   // uscita in cima a una salita: fuori dal tubo il piano non continua a salire in aria, scende con la strada (in Via Tissoni si cadeva da 2 m)
+    dy = Math.abs(yv - y) + 0.3; W += w / dy; S += w / dy * yv; if (v.r.w > tb) tb = v.r.w; }
   if (W) { ty = S / W; const d = g - ty; _sv.tubo = tb > 0.999; _sv.y = tb > 0.999 || Math.abs(d) > 0.8 ? ty : ty + d * (1 - tb); if (Math.abs(d) > 0.8) _sv.tubo = true; return _sv; }
   _sv.y = g; _sv.tubo = false; return _sv;
 }

@@ -114,7 +114,7 @@ function percorri(c) {
     }
     if (car.air && !was) { const c = classe(x, z, car.y, lift); st[c].air++; peggio(x, z, 10, KL[c], nome, 'stacco'); } was = car.air;
     if (++fr % 2) continue; const D = 1 / 60, fx = Math.sin(yaw), fz = Math.cos(yaw), s = 1 - Math.exp(-7 * D), ty = yS() + 2.44, dd = 4.75 + 0.7 * Math.min(1, v / 55);
-    cy += (ty - cy) * Math.min(1, s * 1.5); const ox = cx - car.x, oz = cz - car.z; cx = car.x + ox + (-fx * dd - ox) * s; cz = car.z + oz + (-fz * dd - oz) * s; const gm = w.surfaceAt(cx, cz, Math.min(cy, car.y + 3)) + 0.6; if (cy < gm) cy = gm;
+    cy += (ty - cy) * Math.min(1, s * 1.5); const ox = cx - car.x, oz = cz - car.z; cx = car.x + ox + (-fx * dd - ox) * s; cz = car.z + oz + (-fz * dd - oz) * s; const gm = w.surfaceAt(cx, cz, Math.min(cy, car.y + 1), 1.61) + 0.6; if (cy < gm) cy = gm;
     const mira = Math.atan2(yS() + 0.8 - cy, dd + 4), pt = car.pitch; if (++quad < 4) { y2 = y1; y1 = yS(); p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira; continue; }
     const c = classe(x, z, car.y, lift), q = 1 / (D * D), aY = (yS() - 2 * y1 + y2) * q / 9.81, aP = (pt - 2 * p1 + p2) * q, aC = (cy - 2 * c1 + c2) * q / 9.81, aM = (mira - 2 * m1 + m2) * q; y2 = y1; y1 = yS(); p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira;
     st[c].n++; st[c].m += v2 * D; segna(c, 'acc', aY, 0); segna(c, 'becc', aP, 1); segna(c, 'cam', aC, 2); segna(c, 'mira', aM, 3); if (Math.abs(aY) > 0.3) peggio(x, z, Math.min(3, Math.abs(aY)), KL[c], nome, 'scossone');
