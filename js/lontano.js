@@ -67,7 +67,7 @@ export class Lontano {
     const tS = this.img('suolo.webp', false), tB = this.img('fondo.jpg', true), tL = this.img('luci.png', false, { anisotropy: 1 }), uFine = this.uFine = { value: { low: 900, mid: 1300, high: 1700 }[this.q] || 1300 };
     const acqua = {}; if (W.M.river && W.M.river.userData.wet) { const f = { uniforms: {}, vertexShader: '', fragmentShader: '' }; W.M.river.onBeforeCompile(f); for (const k of ['uHor', 'uTop', 'uTint']) acqua[k] = f.uniforms[k]; }   // i colori del cielo di js/mare.js
     m.onBeforeCompile = (sh, r) => {
-      B.onBeforeCompile(sh, r); Object.assign(sh.uniforms, u, acqua, { tBase: { value: tB }, tLuci: { value: tL }, tPaveOld: { value: W.M.swOld.map }, uLampK: DN.u.uLampK, uLevel: DN.u.uLevel, uFine }); sh.uniforms.tSplat.value = tS;
+      B.onBeforeCompile(sh, r); Object.assign(sh.uniforms, u, acqua, { tBase: { value: tB }, tLuci: { value: tL }, uLampK: DN.u.uLampK, uLevel: DN.u.uLevel, uFine }); sh.uniforms.tSplat.value = tS;
       const tn = this.chiome().tinta, f3 = (v) => [v.x, v.y, v.z].map((q) => q.toFixed(4)).join(', ');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMask, tLuci; uniform vec4 wBox; uniform float uLampK, uLevel, uFine;' + (acqua.uHor ? '\nuniform vec3 uHor, uTop, uTint;' : '') + RETINO)
         .replace('void main() {', 'void main() {\n float mk = texture2D(tMask, (vWp.xz - wBox.xy) / wBox.zw).r; if (mk > 0.0 && mk > retino(gl_FragCoord.xy)) discard;').replace(/^/, `#define BOSCO_A ${f3(tn[4])}\n#define BOSCO_B ${f3(tn[6])}\n`)

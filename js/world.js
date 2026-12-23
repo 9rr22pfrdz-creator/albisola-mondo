@@ -16,7 +16,7 @@ import { DN, glow, lightMaterial } from './daynight.js?v=gt61';
 import { Lontano } from './lontano.js?v=gt61';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt61';
 import { buildCaselli } from './caselli.js?v=gt61';
-import { matMuri } from './trame.js?v=gt61';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt61';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt61';
 import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt61';
 import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt61';
@@ -55,18 +55,6 @@ export function makeTextures() {
     noise(g, w, h, '#999893', 0.14, 6000, 5);
     g.strokeStyle = 'rgba(55,56,58,.35)'; g.lineWidth = 2;
     for (let y = 0; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (y / 32) % 2 ? 0 : 32; x <= w; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } }
-  });
-  // vecchi marciapiedi liguri: piastrelline quadrate arancioni in gres, rigate
-  T.paveOld = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, '#92705f', 0.1, 5000, 17);
-    const n = 12, c = w / n;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      const x = i * c, y = j * c, v = ((i * 7 + j * 13) % 5) * 0.025;
-      g.fillStyle = `rgba(0,0,0,${v})`; g.fillRect(x, y, c, c);
-      g.fillStyle = 'rgba(70,30,15,.35)'; for (let k = 1; k < 4; k++) { if ((i + j) % 2) g.fillRect(x + 2, y + k * c / 4 - 0.5, c - 4, 1.2); else g.fillRect(x + k * c / 4 - 0.5, y + 2, 1.2, c - 4); }
-    }
-    g.strokeStyle = 'rgba(60,40,30,.55)'; g.lineWidth = 1.5;
-    for (let i = 0; i <= n; i++) { g.beginPath(); g.moveTo(i * c, 0); g.lineTo(i * c, h); g.stroke(); g.beginPath(); g.moveTo(0, i * c); g.lineTo(w, i * c); g.stroke(); }
   });
   // lastricato: cubetti di porfido bruno posati ad archi (coda di pavone); 512 px = 2.56 m
   T.sett = canvasTex(512, 512, (g, w, h) => {
@@ -111,7 +99,7 @@ export function makeMaterials(T, atlas, atlasTint) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround, tSett; varying vec2 vSuv; varying vec3 vWp;
       #ifdef LONTANO
-      uniform sampler2D tBase, tPaveOld;
+      uniform sampler2D tBase;
       #else
       ${GSUOLI}${GLSL_MAPPA}
       #endif`)
@@ -140,18 +128,18 @@ export function makeMaterials(T, atlas, atlasTint) {
       #endif
       vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
       #ifdef LONTANO
-      vec3 pave = texture2D(tPave, w * 0.42).rgb;
+      // (gt62) sotto la pavimentazione B dice la tinta media dei materiali (tools/lontano.py, LIVM): ardesia, asfalto, pietra grigia, arancioni, rossi
+      const vec3 PAVL[5] = vec3[5](vec3(0.14, 0.156, 0.176), vec3(0.235, 0.236, 0.245), vec3(0.362, 0.358, 0.325), vec3(0.295, 0.145, 0.1), vec3(0.212, 0.106, 0.083));
+      float lp = clamp((sp.b - 0.5) * 8.0, 0.0, 3.999); int il = int(lp); vec3 pave = mix(PAVL[il], PAVL[il + 1], fract(lp)) * texture2D(tPave, w * 0.42).g * 2.63;
+      gr *= 1.0 - smoothstep(0.2, 0.5, sp.g);
       #else   // (gt62) il materiale di quel pezzo di marciapiede o di piazza; nell'asfalto rappezzi e crepe larghi, che da lontano spariscono
       vec2 wdx = dFdx(w), wdy = dFdy(w), mt = matAt(vSuv); vec3 pave = lastrico(w, wdx, wdy, mt.x, mt.y, sp.g > 0.998 ? 9.0 : (sp.g - 0.5) * 2.4);
       vec4 q14 = trama4(w, wdx, wdy, 14); vec2 on = sin(w * vec2(0.041, 0.037) + 1.7 * sin(w.yx * vec2(0.029, 0.023)));   // dove il fondo è rappezzato e dove è crepato: a zone, senza ripetersi
       asph *= (0.42 + 1.16 * q14.r) * (1.0 + 0.035 * on.x * on.y + 0.03 * sin(w.x * 0.21 + 2.0 * sin(w.y * 0.17))) * mix(1.0, 0.42 + 1.16 * q14.g, smoothstep(0.0, 0.25, on.x)) * (1.0 - 0.5 * q14.a * smoothstep(-0.1, 0.5, on.y));
       #endif
-      vec3 grass = vec3(0.29, 0.43, 0.185) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
+      vec3 grass = vec3(0.2, 0.285, 0.105) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);   // (gt62) verde prato: prima era un menta chiaro che faceva chiazze stagliate sui campi
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
       vec3 c = base;
-      #ifdef LONTANO   // qui B alto sotto la pavimentazione vuol dire piastrelle arancioni
-      pave = mix(pave, texture2D(tPaveOld, w * 0.42).rgb, smoothstep(0.7, 0.8, sp.b) * smoothstep(0.35, 0.5, sp.g));
-      #endif
       c = mix(c, dirt, di); c = mix(c, grass, gr); c = mix(c, pave, p);
       float kerb = p * (1.0 - smoothstep(0.56, 0.56 + 2.0 * fp, sp.g)) * (1.0 - a);   // cordolo: 15 cm chiari lungo il bordo
       c = mix(c, pave * 1.15, kerb * 0.6);
@@ -169,7 +157,6 @@ export function makeMaterials(T, atlas, atlasTint) {
   // stesso asfalto del terreno (stessa texture e tinta) per impalcati dei ponti; marciapiedi rialzati
   M.deckAsph = new THREE.MeshLambertMaterial({ map: T.asphalt, color: new THREE.Color(0.92, 0.92, 0.92), side: THREE.DoubleSide });
   M.swGrey = new THREE.MeshLambertMaterial({ map: T.pave });
-  M.swOld = new THREE.MeshLambertMaterial({ map: T.paveOld });
   M.marciapiede = matMarciapiede(M.tLast);
 
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
@@ -237,10 +224,10 @@ export function makeMaterials(T, atlas, atlasTint) {
         // di sera: i vetri (scuri e azzurrini nell'atlante) si accendono, finestra per finestra; nelle vetrine si vede la merce
         if (uWin + uShop > 0.001) {
           float glass = t.a * (1.0 - tm) * (1.0 - smoothstep(0.08, 0.22, dot(t.rgb, vec3(0.3, 0.5, 0.2)))) * smoothstep(0.002, 0.012, t.b - t.r);
-          if (row > 7.5) {
-            float open = step(h21(vec2(bay * 2.3 + seed * 5.0, seed + 1.7)), uShop);
+          if (row > 8.5) {   // (gt62) solo i negozi: finestre e portoni delle case al piano terra fanno come ai piani, garage spenti; cornici, soglie e zoccoli chiari non brillano più
+            float open = step(h21(vec2(bay * 2.3 + seed * 5.0, seed + 1.7)), uShop) * step(0.5, abs(row - 10.0));
             float sat = max(t.r, max(t.g, t.b)) - min(t.r, min(t.g, t.b));
-            nGlow = (vec3(1.0, 0.86, 0.62) * glass * 0.55 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.05, 0.14, sat) * 0.5) * open;
+            nGlow = (vec3(1.0, 0.86, 0.62) * glass * 0.55 + t.rgb * t.a * (1.0 - tm) * smoothstep(0.19, 0.32, sat) * 0.5) * open;
           } else {
             float lit = step(h21(vec2(bay * 3.7 + seed * 11.0, fl * 5.3 + seed * 2.0)), uWin);
             vec3 wc = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.88, h21(vec2(bay + 9.1 + seed, fl * 1.9))));
@@ -1487,7 +1474,7 @@ export class World {
           const q = [[ax + nx * o0, az + nz * o0], [ax + nx * o1, az + nz * o1], [bx + nx * o1, bz + nz * o1], [bx + nx * o0, bz + nz * o0]];
           const ya = [y0a, y1a], yb = [y0b, y1b];
           const v = (i, top) => [q[i][0], (i < 2 ? (top ? ya[1] : ya[0]) : (top ? yb[1] : yb[0])), q[i][1]];
-          const f = (a, b, c, e) => P.push(...a, ...b, ...c, ...a, ...c, ...e);
+          const f = (a, b, c, e) => P.push(...a, ...c, ...b, ...a, ...e, ...c);   // (gt62) facce rivolte in fuori: al rovescio finivano nella propria ombra, quasi nere anche al sole
           f(v(0, 1), v(3, 1), v(2, 1), v(1, 1)); f(v(0, 0), v(1, 0), v(2, 0), v(3, 0));
           f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
         };
@@ -1531,7 +1518,7 @@ export class World {
       for (let k = 0; k + 2 < pl.length; k += 3) {
         const cx = pl[k], top = pl[k + 1] - (br.sl || br.sp || 0.9), cz = pl[k + 2], gm = this.groundAt(cx, cz), s = br.sl ? 0.4 : br.hw === 'rail' ? 1.1 : 0.8;
         const q0 = [[cx - s, cz - s], [cx + s, cz - s], [cx + s, cz + s], [cx - s, cz + s]];
-        for (let e = 0; e < 4; e++) { const [x1, z1] = q0[e], [x2, z2] = q0[(e + 1) % 4]; P.push(x1, gm - 1, z1, x2, gm - 1, z2, x2, top, z2, x1, gm - 1, z1, x2, top, z2, x1, top, z1); }
+        for (let e = 0; e < 4; e++) { const [x1, z1] = q0[e], [x2, z2] = q0[(e + 1) % 4]; P.push(x1, gm - 1, z1, x2, top, z2, x2, gm - 1, z2, x1, gm - 1, z1, x1, top, z1, x2, top, z2); }
         t.coll.push({ c: [cx, cz, s * 1.2], y1: top });
       }
     }
@@ -1567,6 +1554,7 @@ export class World {
       if (capB) quad(B0, B1, B1t, B0t, col);
     };
     const post = (x, z, s, y0, y1, col) => prism(x - s, z, x + s, z, s, y0, y1, y0, y1, col, col, true, true);
+    const siepe = (...a) => { TR.push(P.length / 3, TRAMA.foglie ?? TRAMA.prato); prism(...a, true, true); TR.push(P.length / 3, 0); };   // (gt62) le siepi hanno il fogliame, non più scatole lisce
     const shade = (c, v) => [c[0] * v, c[1] * v, c[2] * v];
     const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
     const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
@@ -1627,8 +1615,8 @@ export class World {
           }
           const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz), v0 = P.length / 3;
           if (k === 0) prism(ax, az, bx, bz, 0.15, ga - 0.3, ga + h, gb - 0.3, gb + h, stucco, cap, true, true);
-          else if (k === 2) prism(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop, true, true);
-          else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, true, true); prism(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop, true, true); }
+          else if (k === 2) siepe(ax, az, bx, bz, wd / 2, ga - 0.2, ga + h, gb - 0.2, gb + h, hedge, htop);
+          else if (k === 4) { prism(ax, az, bx, bz, 0.16, ga - 0.3, ga + 0.8, gb - 0.3, gb + 0.8, stucco, cap, true, true); siepe(ax, az, bx, bz, wd / 2, ga + 0.8, ga + h, gb + 0.8, gb + h, hedge, htop); }
           else if (k === 6) {   // sbarra abbassata: asta a strisce bianche e rosse su un colonnino con contrappeso
             if (q === 0 && pi === 0) { post(ax, az, 0.09, ga, ga + 1.1, [0.85, 0.86, 0.84]); prism(ax - (bx - ax) / L * 0.5, az - (bz - az) / L * 0.5, ax, az, 0.12, ga + 0.85, ga + 1.12, ga + 0.85, ga + 1.12, [0.8, 0.1, 0.1], [0.85, 0.12, 0.12], true, true); }
             for (let s0 = 0; s0 < L - 0.01; s0 += 0.5) {
@@ -1853,6 +1841,12 @@ export class World {
 
   buildWater(t, d, group) {
     if (d.rv && d.rv.length) {
+      // (gt62) dove l'alveo del terreno è quasi alla quota della strada l'acqua copriva i ponti bassi (Letimbro, Sansobbia): lì il pelo scende
+      // mezzo metro sotto l'impalcato, senza andare sotto il fondo, e risale piano allontanandosi
+      const R = d.rv; for (const b of d.br || []) for (let p = b.p, k = 0; k + 5 < p.length; k += 3) {
+        const [ax, ay, az, bx, by, bz] = p.slice(k, k + 6), dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, m = b.w / 2 + 16, x0 = Math.min(ax, bx) - m, x1 = Math.max(ax, bx) + m, z0 = Math.min(az, bz) - m, z1 = Math.max(az, bz) + m;
+        for (let q = 0; q < R.length; q += 3) { const x = R[q], z = R[q + 2]; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), y = ay + (by - ay) * f - 0.5 + 0.06 * Math.max(0, Math.hypot(x - ax - dx * f, z - az - dz * f) - b.w / 2); if (R[q + 1] > y) { const gr = this.groundAt(x, z), sp = gr > ay + (by - ay) * f - 0.3; R[q + 1] = Math.min(R[q + 1], sp ? y : Math.max(y, gr + 0.04)); } }   // alle spalle il terreno è già la strada: l'acqua ci passa sotto
+      }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.rv, 3)); g.computeVertexNormals();
       const nn = g.attributes.normal; for (let q = 0; q < nn.count; q++) { if (nn.getY(q) < 0) nn.setXYZ(q, -nn.getX(q), -nn.getY(q), -nn.getZ(q)); }
       const m = new THREE.Mesh(g, this.M.river); m.receiveShadow = true; group.add(m);
