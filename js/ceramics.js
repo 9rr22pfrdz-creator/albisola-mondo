@@ -46,7 +46,8 @@ export class Ceramics {
     const p = this.P[i], g = new THREE.Group(), m = new THREE.Mesh(this.geo, [this.rim, this.mats[i % 6], this.mats[i % 6]]); m.castShadow = true; g.add(m);
     const s = new THREE.Sprite(this.glow); s.scale.setScalar(1.8); g.add(s);
     const y = this.world.tileAt(p[0], p[1]) ? Math.max(p[2], this.world.surfaceAt(p[0], p[1], p[2] + 3)) : p[2];
-    g.position.set(p[0], y + 1.0, p[1]); g.userData = { i, y: y + 1.0, m }; this.scene.add(g); return g;
+    let x = p[0], z = p[1]; for (const c of this.world.nearColliders(x, z, 0.3)) if (c.c && !c.b && c.c[2] > 0.5) { const dx = x - c.c[0], dz = z - c.c[1], l = Math.hypot(dx, dz), k = c.c[2] + 0.9; if (l < k) { const a = l > 0.05 ? Math.atan2(dx, dz) : i; x = c.c[0] + Math.sin(a) * k; z = c.c[1] + Math.cos(a) * k; } }   // (gt62) mai chiusa dentro un piede di traliccio o una fioriera: si sposta accanto
+    g.position.set(x, y + 1.0, z); g.userData = { i, y: y + 1.0, m }; this.scene.add(g); return g;
   }
   update(dt, S) {
     // S: { x, z, y, mode, can }

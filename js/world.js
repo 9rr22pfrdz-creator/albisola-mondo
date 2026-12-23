@@ -1828,6 +1828,12 @@ export class World {
 
   buildWater(t, d, group) {
     if (d.rv && d.rv.length) {
+      // (gt62) dove l'alveo del terreno è quasi alla quota della strada l'acqua copriva i ponti bassi (Letimbro, Sansobbia): lì il pelo scende
+      // mezzo metro sotto l'impalcato, senza andare sotto il fondo, e risale piano allontanandosi
+      const R = d.rv; for (const b of d.br || []) for (let p = b.p, k = 0; k + 5 < p.length; k += 3) {
+        const [ax, ay, az, bx, by, bz] = p.slice(k, k + 6), dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, m = b.w / 2 + 16, x0 = Math.min(ax, bx) - m, x1 = Math.max(ax, bx) + m, z0 = Math.min(az, bz) - m, z1 = Math.max(az, bz) + m;
+        for (let q = 0; q < R.length; q += 3) { const x = R[q], z = R[q + 2]; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), y = ay + (by - ay) * f - 0.5 + 0.06 * Math.max(0, Math.hypot(x - ax - dx * f, z - az - dz * f) - b.w / 2); if (R[q + 1] > y) R[q + 1] = Math.min(R[q + 1], Math.max(y, this.groundAt(x, z) + 0.04)); }
+      }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.rv, 3)); g.computeVertexNormals();
       const nn = g.attributes.normal; for (let q = 0; q < nn.count; q++) { if (nn.getY(q) < 0) nn.setXYZ(q, -nn.getX(q), -nn.getY(q), -nn.getZ(q)); }
       const m = new THREE.Mesh(g, this.M.river); m.receiveShadow = true; group.add(m);
