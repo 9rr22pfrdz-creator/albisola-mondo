@@ -3,6 +3,7 @@
 // nel verso della via, così fra piano e rialzo il disegno continua. Quale materiale c'è in ogni punto lo dice una mappa di 256 x 256 per
 // riquadro. STOP, BUS, triangoli, tombini e caditoie stanno in un foglio unico sul materiale delle strisce: nessuna chiamata di disegno in più.
 import * as THREE from 'three';
+import { solida } from './solida.js?v=gt61';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
   'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento'];
@@ -173,7 +174,7 @@ export function unisci(d) {
 
 // ---------------------------------------------------------------- marciapiedi rialzati: H alto 13 cm, cordolo di pietra di 18, aiuole col bordo tutt'attorno
 // strisce [materiale, larghezze, punti, verso in gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiusa]; larghezza sotto zero = lì il bordo
-// lontano scende a terra (di là la piazza continua). Torna la mesh (o null) e riempie t.swGrid
+// lontano scende a terra (di là la piazza continua). Riempie t.swGrid e torna la funzione che fa la mesh (o null)
 export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
   const X1 = t.ox + 199.99, Z1 = t.oz + 199.99, quota = (x, z) => quota0(Math.max(t.ox, Math.min(X1, x)), Math.max(t.oz, Math.min(Z1, z)));   // mai la quota grossolana di un riquadro che non c'è ancora
   t.swGrid = null; if (!sw || !sw.length) return null; const H = 0.13, KW = 0.18, CELL = 8, grid = new Map(), segs = [], P = [], A = [];
@@ -203,7 +204,7 @@ export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
     if (!chiusa) for (const [E, s, q] of [[V[0], 1, 0], [V[n - 1], 0, n - 1]]) { const k = Q[q][3] < 0.5 ? m : 15; s ? quad(E.k0, E.lo, E.ol, E.o, k, an) : quad(E.k0, E.o, E.ol, E.lo, k, an); }   // testate: in fondo agli scivoli del colore del marciapiede, se no resta un filo chiaro
   }
   t.swGrid = { grid, segs, CELL, H }; if (!mat) return null;
-  const g = new C3.BufferGeometry(); g.setAttribute('position', new C3.Float32BufferAttribute(P, 3)); g.setAttribute('aM', new C3.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); return new C3.Mesh(g, mat);
+  return () => new C3.Mesh(solida({ position: [P, 3], aM: [A, 3] }), mat);
 }
 // quanto il marciapiede rialza il punto (0 se fuori)
 export function rialzo(t, x, z) {

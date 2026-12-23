@@ -4,6 +4,7 @@ import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt61';
 import { arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt61';
 import { buildScale } from './scale.js?v=gt61';
 import * as THREE from 'three';
+import { solida } from './solida.js?v=gt61';
 import { propGeos, umbrellaGeos } from './models.js?v=gt61';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt61';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt61';
@@ -271,6 +272,7 @@ function geo(pos, nor, col, idx, extra) {
 }
 const c3 = (v) => [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 const srgb2lin = (x) => Math.pow(x, 2.2);
+for (const c of LC_COL) for (let e = 0; e < 3; e++) c.push(srgb2lin(c[e] / 255));   // lineari, pronti per il terreno
 const cl = (v) => c3(v).map(srgb2lin);
 
 // ---------------------------------------------------------------- mondo
@@ -756,7 +758,7 @@ export class World {
       const nh = new Map(); let nl = 0;
       for (const c of S.items) {
         if (c._gone) continue;
-        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = c._near ? dd < 62 : dd < 52;
+        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = dd < (c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m
         let set, slot;
         if (near) {
           set = S.hi.get(c._v);
@@ -795,7 +797,7 @@ export class World {
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
     t.dead = true; this.scene.remove(t.group);
-    t.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    t.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
     for (const [M, key, it] of t.spill || []) { const L = M.get(key); if (!L) continue; const i = L.indexOf(it); if (i >= 0) L.splice(i, 1); if (!L.length) M.delete(key); }
@@ -822,11 +824,12 @@ export class World {
       const q = jj * n + ii; const y = h[q];
       pos[q * 3] = d.ox + ii * GS; pos[q * 3 + 1] = y; pos[q * 3 + 2] = d.oz + jj * GS;
       let c = LC_COL[d.lc.charCodeAt(q) - 48];
+      suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
+      if (y >= 0.45 || y >= 0 && d.lc[q] === '4') { col[q * 3] = c[3]; col[q * 3 + 1] = c[4]; col[q * 3 + 2] = c[5]; continue; }   // quasi tutto: il colore è già pronto
       let r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
       if (y < 0.45 && d.lc[q] !== '4') { const f = Math.min(1, (0.45 - y) / 0.45) * 0.85; r += (0.66 - r) * f; g += (0.62 - g) * f; b += (0.53 - b) * f; }   // a pelo d'acqua e sotto: ghiaia e sassi, mai prato (gt59)
       if (y < 0) { const f = Math.min(1, -y / 7); r = r * (1 - f) + 0.08 * f; g = g * (1 - f) + 0.25 * f; b = b * (1 - f) + 0.32 * f; }
       col[q * 3] = srgb2lin(r); col[q * 3 + 1] = srgb2lin(g); col[q * 3 + 2] = srgb2lin(b);
-      suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
     }
     const idx = [];
     const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
@@ -873,7 +876,7 @@ export class World {
     });
     const steps = [
       () => this.buildBuildings(t, d, group), () => this.buildPorticoes(t, group), () => this.buildDecals(t, d, group),
-      () => this.buildSidewalks(t, d, group), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),
+      () => this.buildSidewalks(t, d, group, true), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),
       () => this.buildBridges(t, d, group), () => { if (d.tu) this.buildTunnels(t, d, group); }, () => this.buildWater(t, d, group),
       () => this.buildWalls(t, d, group), () => { if (d.cx) buildComplesso(this, t, d.cx, group); }, () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t)];
     // (gt60) le tappe lunghe (portici, insegne) si fermano anche in mezzo; poi il riquadro finito entra in scena a pezzi, uno o due per
@@ -995,7 +998,7 @@ export class World {
     return this.groundAt(x, z);
   }
 
-  buildBuildings(t, d, group) {
+  *buildBuildings(t, d, group) {
     const P = [], N = [], FU = [], FI = [], CW = [], CG = [], CS = [], CN = [];
     const RP = [], RC = [], RU = [], SP = [];
     const UFAM = 7;
@@ -1006,7 +1009,7 @@ export class World {
     t.gar = GAR.length ? GAR : null; t.rooms = t.gar;
     let bi = -1;
     for (const b of d.b) {
-      bi++; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
+      if (++bi % 30 === 29) yield; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
       const r = b.r, n = r.length / 2, senza = senzaDi(b); if (n < 3) continue;
       let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
       const sgn = area > 0 ? 1 : -1;
@@ -1147,22 +1150,16 @@ export class World {
         for (const s of vs) { const o = q + s * 5; RP.push(rv[o], rv[o + 1] + yo, rv[o + 2]); RC.push(...rc); RU.push(rv[o + 3] / 2.2, rv[o + 4] / 1.6); }
       }
     }
-    if (P.length) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-      g.setAttribute('fuv', new THREE.Float32BufferAttribute(FU, 2)); g.setAttribute('finfo', new THREE.Float32BufferAttribute(FI, 4));
-      g.setAttribute('cwall', new THREE.Float32BufferAttribute(CW, 3)); g.setAttribute('cgf', new THREE.Float32BufferAttribute(CG, 3));
-      g.setAttribute('csh', new THREE.Float32BufferAttribute(CS, 3)); g.setAttribute('csign', new THREE.Float32BufferAttribute(CN, 3));
-      g.computeBoundingSphere();
+    yield; if (P.length) {
+      const g = solida({ position: [P, 3], normal: [N, 3], fuv: [FU, 2], finfo: [FI, 4], cwall: [CW, 3], cgf: [CG, 3], csh: [CS, 3], csign: [CN, 3] });
       const m = new THREE.Mesh(g, this.M.facade); m.castShadow = true; m.receiveShadow = true; group.add(m);
       if (SP.length) {
         const gs = new THREE.BufferGeometry(); gs.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); gs.computeVertexNormals();
         group.add(new THREE.Mesh(gs, this.M.soffit || (this.M.soffit = new THREE.MeshLambertMaterial({ color: '#b8b0a3', side: THREE.DoubleSide }))));
       }
     }
-    if (RP.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(RP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(RC, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(RU, 2));
-      g.computeVertexNormals(); g.computeBoundingSphere();
+    if (RP.length) { yield;
+      const g = solida({ position: [RP, 3], color: [RC, 3], uv: [RU, 2] });
       const m = new THREE.Mesh(g, this.M.roof); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
   }
@@ -1203,8 +1200,8 @@ export class World {
     if (!t.porB && !t.towB) return;
     const pb = new PorticoBuilder((x, z) => this.groundAt(x, z), { x0: this.x0, z0: this.z0, gs: this.GS });
     for (const b of t.porB || []) { pb.add(b); yield; }
-    for (const b of t.towB || []) pb.addTower(b);
-    pb.finish(group, this.M);
+    for (const b of t.towB || []) { pb.addTower(b); yield; }
+    yield* pb.finish(group, this.M);
     for (const c of pb.coll) t.coll.push(c);
     t.porF = (t.porB || []).map((b) => b.r);   // pianta dei portici: sotto si cammina (per i pedoni)
     t.porB = t.towB = null;
@@ -1254,19 +1251,18 @@ export class World {
       }
     }
     const UV = []; posaSegni(d.su && d.su.sg, P, C, UV, (x, z) => this.groundAt(x, z)); if (!P.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
-    g.computeVertexNormals(); g.computeBoundingSphere();
+    const g = solida({ position: [P, 3], color: [C, 3], uv: [UV, 2] }, !!t.fuori);
     const m = new THREE.Mesh(g, this.M.decal); m.receiveShadow = true; group.add(m); t.dec = g;
   }
   // (gt60) binari, strisce e cubetti che sporgono sul riquadro accanto quando quello non c'era ancora stavano alla quota grossolana del
   // terreno lontano (fino a metri di scarto: binari interrotti): arrivato il vicino, si posano sul suo terreno
   posa(t) {
-    if (!t.fuori || !t.dec) return; const A = t.dec.attributes.position, n = t.fuori.length;
-    t.fuori = t.fuori.filter(([v, x0, z0, x1, z1, y0]) => { if (!this.tileAt(x0, z0) || !this.tileAt(x1, z1)) return true; const h0 = this.groundAt(x0, z0) + y0, h1 = this.groundAt(x1, z1) + y0; for (const q of [0, 3, 4]) A.setY(v + q, h0); for (const q of [1, 2, 5]) A.setY(v + q, h1); return false; });
+    if (!t.fuori || !t.dec) return; const A = t.dec.attributes.position, K = t.dec.userData.dove, n = t.fuori.length;
+    t.fuori = t.fuori.filter(([v, x0, z0, x1, z1, y0]) => { if (!this.tileAt(x0, z0) || !this.tileAt(x1, z1)) return true; const h0 = this.groundAt(x0, z0) + y0, h1 = this.groundAt(x1, z1) + y0; for (const q of [0, 3, 4]) A.setY(K[v + q], h0); for (const q of [1, 2, 5]) A.setY(K[v + q], h1); return false; });
     if (t.fuori.length !== n) A.needsUpdate = true;
   }
 
-  buildInstances(t, d, group) {
+  *buildInstances(t, d, group) {
     const dummy = new THREE.Object3D(); const col = new THREE.Color();
     const inst = (geoList, items, place, castShadow = true, colorFn = null) => {
       // geoList: [{geo, mat?, colored}] ; items: array
@@ -1284,7 +1280,7 @@ export class World {
       }
       return made;
     };
-    piantaAlberi(this, t, d, group, brk);
+    piantaAlberi(this, t, d, group, brk); yield;
     // auto parcheggiate
     // ogni auto ha il suo veicolo del catalogo (scelto dalla posizione, secondo la rarità); da lontano i veicoli della
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
@@ -1306,7 +1302,7 @@ export class World {
       const cf = (c, cc) => { cc.setHex(c[3]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
-    this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null;
+    this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null; yield;
     // arredo: un oggetto solo per tutto il riquadro (gt62, js/arredo.js), coi cavi tesi e le loro lampade
     const luci = [], tesi = cavi(d.ca, luci, (x, z) => this.surfaceAt(x, z));
     for (const c of d.ca || []) (t.cavi || (t.cavi = [])).push(['C', c[0], c[1], c[2] - c[6] / 2, c[3], c[4], c[5] - c[6] / 2, 1, 0, 0]);   // chi vola ci può finire contro
@@ -1321,8 +1317,8 @@ export class World {
       }
       if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z, R, f] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; luci.push([hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2), R, f]); } }
     }
-    if (d.props.length || tesi) group.add(new Fuso(d.props, tesi, [t.ox, t.oz, t.ox + this.TILE, t.oz + this.TILE]).mesh);
-    if (luci.length) this.lampLights(t, group, luci);
+    yield; if (d.props.length || tesi) group.add(new Fuso(d.props, tesi, [t.ox, t.oz, t.ox + this.TILE, t.oz + this.TILE]).mesh);
+    yield; if (luci.length) this.lampLights(t, group, luci);
     t.umb = d.umb = d.umb.filter((u) => this.groundAt(u[0], u[1]) > 0.15);   // ombrelloni e lettini stanno all'asciutto, mai sull'acqua
     for (const u of d.umb) u._b = brk(t, 'fly', 0.02, 1.1, 0), t.coll.push({ c: [u[0], u[1], 0.35], b: u._b, y0: Math.max(0, this.groundAt(u[0], u[1])) });
     if (d.umb.length) inst(this.ug, d.umb, (u, o) => { o.position.set(u[0], Math.max(0, this.groundAt(u[0], u[1])), u[1]); o.rotation.set(0, u[0] % 6.28, 0); o.scale.set(1, 1, 1); }, true, (u, c) => { c.setHex(u[2]); });
@@ -1546,9 +1542,9 @@ export class World {
   }
 
   // muri di cinta, recinzioni, siepi (DB Topografico, OSM, ortofoto) e tettoie
-  buildWalls(t, d, group) {
+  *buildWalls(t, d, group) {
     const P = [], C = [], TR = [];   // TR: da quale vertice comincia ogni trama (js/trame.js)
-    const quad = (a, b, c, e, col) => { P.push(...a, ...b, ...c, ...a, ...c, ...e); for (let i = 0; i < 6; i++) C.push(...col); };
+    let fatti = 0; const quad = (a, b, c, e, col) => { P.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[0], a[1], a[2], c[0], c[1], c[2], e[0], e[1], e[2]); const [r, g, z] = col; C.push(r, g, z, r, g, z, r, g, z, r, g, z, r, g, z, r, g, z); };
     // prisma lungo un segmento: semilarghezza hw, quote basso/alto ai due estremi
     const prism = (ax, az, bx, bz, hw, y0a, y1a, y0b, y1b, col, top, capA, capB) => {
       const L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * hw, nz = (bx - ax) / L * hw;
@@ -1564,6 +1560,7 @@ export class World {
     const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
     const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
     for (const w of (d.wl || [])) {
+      if (P.length - fatti > 60000) { fatti = P.length; yield; }   // (gt62) una tappa ogni qualche migliaio di facce
       if (w[0] >= 11 && w[0] <= 13) { buildAutostrada(this, t, w, { quad, prism, post }); continue; }   // bordi dell'autostrada dal vero (js/autostrada.js)
       if (w[0] === 9 || w[0] === 10) {   // guardrail (paletti + nastro a doppia onda) e New Jersey in cemento, alla quota della strada (x, z, y): bloccano
         const k = w[0], p3 = w[2], n3 = p3.length / 3; let acc = 0;
@@ -1664,12 +1661,12 @@ export class World {
         if (n <= 8) { const px = xa + (cx - xa) * 0.04, pz = za + (cz - za) * 0.04; post(px, pz, 0.06, this.groundAt(px, pz), y, und); }
       }
     }
-    buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
+    yield; buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
     this.buildFuel(t, d, quad, prism, post, group);
     buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
     buildScale((this.opts.scale || {})[t.k], { quad, post, ground: (x, z) => this.groundAt(x, z) });   // scalinate all'aperto
-    const verde = buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k) });   // luoghi simbolo
-    piantaVerde(this, t, verde, group);
+    const verde = yield* buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k) });   // luoghi simbolo
+    piantaVerde(this, t, verde, group); yield;
     TR.push(P.length / 3, 0);
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
@@ -1685,11 +1682,12 @@ export class World {
       t.coll.push({ c: [x, z, 0.55] });
     }
     if (!P.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-    if (TR.length > 2) { const A = new Float32Array(P.length / 3); for (let q = 0; q < TR.length; q += 2) if (TR[q + 1]) A.fill(TR[q + 1], TR[q], TR[q + 2]); g.setAttribute('trama', new THREE.BufferAttribute(A, 1)); }
+    yield; const V = { position: [P, 3], color: [C, 3] };
+    if (TR.length > 2) { const A = new Float32Array(P.length / 3); for (let q = 0; q < TR.length; q += 2) if (TR[q + 1]) A.fill(TR[q + 1], TR[q], TR[q + 2]); V.trama = [A, 1]; }
+    const g = solida(V, true), K = g.userData.dove; g.userData.dove = null;
     const m = new THREE.Mesh(g, this.M.vcolDS);
     m.castShadow = true; m.receiveShadow = true; group.add(m);
-    for (const wb of pieces) wb.g = g;
+    for (const wb of pieces) { wb.g = g; wb.v0 = K[wb.v0]; wb.v1 = K[wb.v1]; }
   }
 
   // distributori: pensilina con fascia della marca, isole con colonnine, totem; testo disegnato su canvas
@@ -1756,7 +1754,10 @@ export class World {
   }
 
   // marciapiedi rialzati di 13 cm col cordolo di pietra (js/suoli.js): l'auto ci sale e scende (surfaceAt), senza urto
-  buildSidewalks(t, d, group) { const m = marciapiedi(t, d.sw, (x, z) => this.groundAt(x, z), this.M.marciapiede); if (m) { m.receiveShadow = true; group.add(m); } }
+  buildSidewalks(t, d, group, tappe = false) {
+    const f = marciapiedi(t, d.sw, (x, z) => this.groundAt(x, z), this.M.marciapiede), fine = () => { const m = f(); m.receiveShadow = true; group.add(m); };
+    if (f) { if (tappe) return (function* () { yield; fine(); })(); fine(); }
+  }
   sidewalkLift(t, x, z) { return rialzo(t, x, z); }
 
   // insegna testuale (cache per testo e colori): fondo c1, scritta c2
