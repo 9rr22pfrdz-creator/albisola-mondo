@@ -150,6 +150,7 @@ export class Car {
     this.vS += (90 * (zr - yS) + 15 * (this.vR - this.vS)) * dt; yS += this.vS * dt;
     let d = yS - this.y; if (d > 0.14) { d = 0.14; if (this.vS > this.vR) this.vS = this.vR; } else if (d < -0.14) { d = -0.14; if (this.vS < this.vR) this.vS = this.vR; }   // fine corsa
     this.dS = d;
+    if (this.air && !this.volava) { this.pV = clamp(this.pV, -0.3, 0.3); this.rV = clamp(this.rV, -0.3, 0.3); } this.volava = this.air;   // al ciglio di una rampa il muso ha già il vuoto sotto: staccando non si porta dietro quella frustata (l'auto si tuffava di 60 gradi)
     const w = this.air ? 1.6 : 15; this.pV += ((pitch - this.pitch) * w * w - 2 * w * this.pV) * dt; this.pitch += this.pV * dt; this.rV += ((roll - this.roll) * w * w - 2 * w * this.rV) * dt; this.roll += this.rV * dt;
   }
   step(dt, inp) {

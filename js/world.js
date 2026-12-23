@@ -418,9 +418,16 @@ function sullaVia(v, K, x, z) {
 // superficie nel punto fra gli impalcati della cella V e il suolo g: { y, tubo }. Più impalcati quasi alla stessa quota fanno
 // una media pesata dalla distanza dal bordo (rampe che si staccano, canne che si toccano): spostandosi non si salta mai
 const _sv = { y: 0, tubo: false };
-function suVia(V, x, z, y, g, su) {
+// chi sta sul suolo sopra una galleria poco profonda, o ci salta, non cade nel tubo (gt60): l'auto dà la quota vera delle ruote, gli
+// altri una quota con un margine (da -0,6 a +0,6 m). Dove il terreno è aperto (imbocco) la volta non c'è e vale il tubo
+function sullaVolta(ty, x, z, y, g, su, t) {
+  if (su < 1 && ty < y - 0.8 && g < y + 0.4 && g > y - 0.4) return true;
+  if (g < ty + 1.2 || y < g - 0.65 || (su < 1 && y < g)) return false;
+  return !(t && t.ho && t.ho.has(Math.floor((z - t.oz) / t.gs) * t.cpt + Math.floor((x - t.ox) / t.gs)));
+}
+function suVia(V, x, z, y, g, su, t) {
   let top = -1e9, tb = 0, ty = 0;
-  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !(su < 1 && v.r.y < y - 0.8 && g < y + 0.4 && g > y - 0.4); }   // le ruote di chi passa sopra la volta stanno sul suolo
+  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !sullaVolta(v.r.y, x, z, y, g, su, t); }
     else if (v.r.y >= y + su) v.on = false; else if (v.r.y > top && v.r.y > g - 0.6) top = v.r.y; }
   if (top > -1e8) {
     let W = 0, S = 0, m = 0; for (const q of V) { const v = q.v; if (!v.on || v.tubo || v.r.y < top - 0.7) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 1.5) + 1e-6; W += w; S += w * v.r.y; if (v.r.w > m) m = v.r.w; }
@@ -489,7 +496,7 @@ export class World {
     if (t && t.swGrid) g += this.sidewalkLift(t, x, z);
     const V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC));
     if (V) {
-      const s = suVia(V, x, z, y, g, su); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
+      const s = suVia(V, x, z, y, g, su, t); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
       g = s.y;
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
@@ -537,7 +544,7 @@ export class World {
       const p = tu.p, hw = tu.w / 2 + 1;
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-        if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && Math.abs(p[k + 1] + (p[k + 4] - p[k + 1]) * u - y) < 3) return tu.n || 'Galleria';
+        if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && y - p[k + 1] - (p[k + 4] - p[k + 1]) * u < 1.6 && p[k + 1] + (p[k + 4] - p[k + 1]) * u - y < 3) return tu.n || 'Galleria';
       }
     }
     return null;
@@ -756,7 +763,7 @@ export class World {
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
-    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [] };   // lc e props: js/passi.js (sabbia, fermate, panchine)
+    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [], ho: d.ho ? new Set(d.ho) : null, gs: GS, cpt: C };   // lc e props: js/passi.js (sabbia, fermate, panchine)
     if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
     this.tiles.set(k, t); this.impalca(t);
     this.clearWays(d);
@@ -773,7 +780,7 @@ export class World {
       suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
     }
     const idx = [];
-    const hole = d.ho ? new Set(d.ho) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    const hole = t.ho;   // imbocchi delle gallerie: lì il terreno si apre
     for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if (hole && hole.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
     // marciapiedi, tra le pareti e fino al portale (prima tutta la cella restava vuota e dai buchi si vedeva il mare sotto)

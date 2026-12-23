@@ -36,7 +36,7 @@ const gruppo = { add() {} }, nTile = w.CPT + 1, t0 = Date.now(); let BR = [];
 for (const [i, j] of meta.tiles) {
   const f = path.join(DATI, 't', i + '_' + j + '.json'); if (!fs.existsSync(f)) continue; const d = JSON.parse(fs.readFileSync(f, 'utf8'));
   const h = new Float32Array(nTile * nTile); if (HG) for (let b = 0; b < nTile; b++) for (let a = 0; a < nTile; a++) h[b * nTile + a] = HG.h[Math.min(HG.nz - 1, j * w.CPT + b) * HG.nx + Math.min(HG.nx - 1, i * w.CPT + a)]; else for (let q = 0; q < h.length; q++) h[q] = d.h[q] / 20;
-  const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true }; w.tiles.set(t.k, t);
+  const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true, ho: d.ho ? new Set(d.ho) : null, gs: w.GS, cpt: w.CPT }; w.tiles.set(t.k, t);
   t.d = { sw: d.sw, tu: d.tu, br: d.br, rv: null, wa: [], pi: d.pi || [], vg: d.vg, ho: d.ho };
 }
 if (opt('vie')) {   // { tutte: true, vie: [...] }: al posto di quelli dei riquadri; [...]: in aggiunta
