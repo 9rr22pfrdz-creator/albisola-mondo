@@ -265,7 +265,8 @@ export class Rescue {
     m.bodies = m.bodies.filter((p) => !p.gone && !p.sunk); if (!m.bodies.length) { this.end(m); return; }
     if (m.tt < m.wait) return;
     m.wait = m.tt + 2; if (++m.tries > 15) { this.abort(m, 'nocar'); return; }
-    const p = m.bodies[0], net = this.traffic.net, D = net.nearestLane(p.x, p.z, p.y, 110);   // anche in una zona pedonale (una passeggiata): poi si va a piedi if (!D) { this.abort(m, 'noroad'); return; }
+    const p = m.bodies[0], net = this.traffic.net, D = net.nearestLane(p.x, p.z, p.y, 110);   // anche in una zona pedonale (una passeggiata): poi si va a piedi
+    if (!D) { this.abort(m, 'noroad'); return; }
     // dove fermarsi: col portellone a un paio di metri dal corpo; se il corpo è proprio nella corsia, poco prima di lui
     const A = D.A, L = this.V.L, inLane = Math.abs(D.lat - A.lane) < 1.6 && Math.abs(D.lat) < A.hw + 0.3;
     const s0 = clamp(inLane ? D.sb - L / 2 - 3 : D.sb + L / 2 + 2.2, A.c0 + 4.5, A.L - A.c1 - 4.5), dest = m.dest || (m.dest = this.spot(A, s0));
