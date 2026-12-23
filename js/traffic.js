@@ -404,7 +404,7 @@ export class Traffic {
       const ind = call ? 0.9 : Math.random(), vf = (0.88 + 0.2 * ind) * (V.old ? 0.93 : 1) * (V.big ? 0.92 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
-        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
+        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
@@ -736,11 +736,12 @@ export class Traffic {
     const R = c.route, A = c.turn ? (c.u > c.turn.len / 2 ? c.turn.B : c.turn.A) : R[0], K = [A, A.rev, R[1], R[1] && R[1].rev, R[0]]; let best = null, bd = 1e9; const M = {};
     for (const B of K) { if (!B || B.f & RB && B !== A) continue; let q = 1e9; for (let k = 0; k < B.n; k++) { const d = (B.X[k] - c.x) ** 2 + (B.Z[k] - c.z) ** 2; if (d < q) { q = d; M.s = B.S[k]; } } M.B = B; this.sulla(c, M); if (M.s < B.c0 || M.s > B.L - B.c1) continue; const d = Math.abs(M.dy) + 0.15 * Math.abs(M.lat - B.lane); if (Math.abs(M.lat) < B.hw + 5 && d < bd) { bd = d; best = B; } }
     const T0 = c.turn; c.turn = null; if (best && this.gira(c, best, !!c.fear)) return true;
-    c.turn = T0; c.storta = (c.volte = (c.volte || 0) + 1) > 6 ? 0 : 3 + Math.random() * 3; return false;
+    c.turn = T0; c.volte = (c.volte || 0) + 1; if (c.volte > 3 && this.resume(c, true)) return true;   // incastrata: si rimette in corsia pian piano, non resta lì per sempre
+    c.storta = 3 + Math.random() * 3; return false;
   }
   // fermo dopo l'urto: se è ancora più o meno sulla sua corsia e nel suo verso riparte piano e ci rientra;
   // altrimenti resta lì (ostacolo per gli altri) e sparisce quando nessuno guarda
-  resume(c) {
+  resume(c, forza = false) {
     const net = this.net, o = this._o, R = c.route, pos = () => (c.turn ? net.tpos(c.turn, c.u, c.lat, o) : net.pos(R[0], c.s, R[0].lane + c.lat, o));
     pos();
     const along = (c.x - o.x) * o.tx + (c.z - o.z) * o.tz;
@@ -748,9 +749,9 @@ export class Traffic {
     pos();
     let dy = Math.atan2(o.tx, o.tz) - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const ox = c.x - o.x, oz = c.z - o.z;
-    if (Math.abs(dy) > 0.6 || Math.hypot(ox, oz) > 3.4) { c.stall = true; return false; }
+    if (Math.abs(dy) > (forza ? 2 : 0.6) || Math.hypot(ox, oz) > (forza ? 5 : 3.4)) { c.stall = true; return false; }
     // lo scarto di lato si riassorbe guidando (c.lat), quello che resta per lungo è quasi niente
-    const sd = oz * o.tx - ox * o.tz; c.lat += sd; c.free = false; c.ox = ox + o.tz * sd; c.oz = oz - o.tx * sd; c.v = 0; c.stun = 0.4; c.idle = 0; c.block = 0; c.wait = 0; c.ghost = 1.5;
+    const sd = oz * o.tx - ox * o.tz; c.lat += sd; c.free = c.stall = false; c.ox = ox + o.tz * sd; c.oz = oz - o.tx * sd; c.v = 0; c.stun = 0.4; c.idle = 0; c.block = 0; c.wait = 0; c.ghost = 1.5;
     return true;
   }
   // l'auto del giocatore contro il traffico
@@ -785,6 +786,7 @@ export class Traffic {
         if (q === c || Math.abs(q.y - c.y) > 1.8) return;
         const rr = (c.L + q.L) / 2 + 0.5; if (Math.abs(c.x - q.x) > rr || Math.abs(c.z - q.z) > rr) return;
         const C = contact(c, q, c.prev, prev); if (!C) return;
+        if (isCar && !q.free && Math.abs(q.v) < 1.8 && Math.hypot(c.vx, c.vz) < 1) { separate(c, q, C); return; }   // si sfiorano ripartendo: si scostano e basta, se no si fermano a vicenda per sempre (gt60)
         if (isCar) this.freeze(q, c.freeBy || 'traffic');
         if (q.vx === undefined) { q.vx = q.vz = q.w = 0; }
         if (!q.I) q.I = inertia(q.m || 1300, q.L, q.W); if (!q.m) q.m = 1300;
@@ -926,23 +928,29 @@ export class Traffic {
     if (still && who === P && c.block < 0.1 && this.rosso(P)) still = false;   // il giocatore è in coda come tutti: si aspetta
     if (still && (c.v < 0.8 || pass)) c.block += pan ? dt * 2.5 : dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
     c.ovT -= dt;
+    // chi mi sta davanti deve arretrare per girare attorno a qualcosa e non ha posto: arretro io, e così via lungo la fila (gt60)
+    if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); if (!(c.back > 0)) c.back = 5.5 - gap; }
     if (still && !who.npc && !who.corpse && c.block > 4.5 && c.honk <= 0) { this.honk(c); c.honk = 14 + Math.random() * 14; }
     if (still && c.block > (who.walker && !pan ? 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
       c.ovT = pan ? 0.4 : 1;
       // il passaggio più vicino alla mia linea che sia libero lungo il percorso vero (curve comprese); dal lato dove l'ostacolo sporge meno
       const first = (who.z - c.z) * c.hx - (who.x - c.x) * c.hz > 0 ? -1 : 1;
       // se proprio non si passa: dopo un po' con due ruote sul bordo, poi anche sul marciapiede, se non ci sono muri o pali
-      const edge = c.block > 15 ? 2.4 : c.block > 7 ? 0.9 : 0;
-      find: for (let k = 1; k <= 9; k++) for (let e = 0; e < 2; e++) {
+      const edge = c.block > 17 ? 3.8 : c.block > 11 ? 2.4 : c.block > 6 ? 0.9 : 0;   // in fondo in fondo si passa sul marciapiede, se è libero (gt60)
+      find: for (let k = 1; k <= (edge > 3 ? 14 : 9); k++) for (let e = 0; e < 2; e++) {
         const lat = c.lat + (e ? -first : first) * k * 0.45; if (lat < leftMax - edge || lat > rightMax + edge) continue;
         const wrong = !A0.ow && A0.lane + lat - c.W / 2 < 0;   // invado l'altra corsia: solo se non arriva nessuno
         if (this.free(c, lat, c.L / 2 + Math.min(1.2, gap * 0.5), c.L / 2 + gap + (who.L || 1) + 3, wrong ? (pan ? 32 : 70) : 0, lat < leftMax - 0.9 || lat > rightMax + 0.9)) {
           c.ovB = who; c.ovLat = lat; c.ovS = 0;
-          const serve = Math.abs(lat - c.lat) * 1.5 + 1.1; if (gap < serve && !c.turn && (c.rv = (c.rv || 0) + 1) < 4) c.back = Math.min(5, serve - gap + 0.3);   // troppo sotto per sterzare: prima un po' di retromarcia
           break find;
         }
       }
     }
+    // troppo sotto per sterzare: prima un po' di retromarcia. Finché dietro non c'è posto lo si chiede (vuoi) e non ci si infila di più
+    if (c.ovB && who === c.ovB && c.v < 0.3 && !(c.back > 0) && !T0) {
+      const serve = Math.abs(c.ovLat - c.lat) * 1.5 + 1.1; if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
+    }
+    if (c.vuoi > 0 && !c.ovB) stopD = Math.min(stopD, 0.1);
     if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > 4) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
     if (c.ovB) {
       const b = c.ovB, rel = (b.x - c.x) * c.hx + (b.z - c.z) * c.hz;
