@@ -76,6 +76,18 @@ export class Walker {
     }
     return [nx, nz];
   }
+  // il centro del corpo è dentro un palazzo solido a questa quota? (stesse eccezioni di pushOut)
+  murato(x, z) {
+    const y = this.y, pk = this.pk && this.pk.attivo ? this.pk : null;
+    for (const c of this.w.nearColliders(x, z, 0.1)) {
+      const r = c.r; if (!r || (pk && c.par)) continue;
+      if (c.y1 !== undefined && c.y1 < y + 0.3 && !(c.yr > y + 0.3 && y < this.w.groundAt(x, z) + 0.6)) continue;
+      if (c.y0 !== undefined && c.y0 > y + 2.0) continue;
+      let k = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k;
+      if (k) return true;
+    }
+    return false;
+  }
   // prova a spostarsi in (nx, nz): restituisce la quota del suolo lì, o NaN se è una parete o un gradino troppo alto
   tryMove(nx, nz, lim) {
     const g = this.surf(nx, nz); if (g - this.y > lim) return NaN;
@@ -132,6 +144,8 @@ export class Walker {
     const F = FOOT;
     const ax = this.x + this.vx * h, az = this.z + this.vz * h; let [nx, nz] = this.pushOut(ax, az);
     if (this.pk) { const d = Math.hypot(nx - ax, nz - az), m = 0.12 + Math.hypot(ax - this.x, az - this.z); if (d > m) { nx = ax + (nx - ax) * m / d; nz = az + (nz - az) * m / d; } }   // scendendo di fianco a un'auto o a un muro si scivola fuori, senza scatti (gt60)
+    // negli angoli fra due palazzi la spinta dell'uno porta dentro l'altro: lì ci si ferma, dentro non si entra (gt60)
+    if ((nx !== ax || nz !== az) && this.murato(nx, nz) && !this.murato(this.x, this.z)) { nx = this.x; nz = this.z; this.vx *= 0.3; this.vz *= 0.3; }
     if (this.swim) {
       const g = this.surf(nx, nz);
       if (g > F.WATER + 0.07) {                                          // tocco il fondo: esco dall'acqua camminando
