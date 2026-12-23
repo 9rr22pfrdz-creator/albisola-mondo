@@ -41,7 +41,7 @@ export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined;
 senzaDi.ids = Object.keys(TUTTI);   // chi disegna il mondo lontano (js/lontano.js) li ritrova da qui
 export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
 // modello lontano (data/far.json, [pianta, y0, y1, colore, tetto, i, j]): i volumi dei luoghi simbolo al posto della scatola unica.
-// Voce: { p: [x, z] dentro la pianta, c, rc, y1, corpi: [[pianta, y0, y1, colore, tetto], …] }; quel che manca resta com'è
+// Voce: { p: [x, z] dentro la pianta, c, rc, y1, corpi: [[pianta, y0, y1, colore, tetto, tipo di finestre (7 = nessuna)], …] }; quel che manca resta com'è
 export function lontani(L) {
   const out = [];
   for (const e of L) {
@@ -52,7 +52,7 @@ export function lontani(L) {
       if (dentro) { l = q; break; }
     }
     if (!l) { out.push(e); continue; }
-    if (l.corpi) for (const c of l.corpi) out.push([c[0], c[1], c[2], c[3], c[4], e[5], e[6]]);
+    if (l.corpi) for (const c of l.corpi) out.push([c[0], c[1], c[2], c[3], c[4], e[5], e[6], c[5]]);
     else out.push([r, e[1], l.y1 ?? e[2], l.c ?? e[3], l.rc ?? e[4], e[5], e[6]]);
   }
   return out;

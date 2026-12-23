@@ -147,7 +147,7 @@ function paracarro(S, x, z, k = 1) { const g = S.ground(x, z), C = S.lin(0xcfcdc
 function sagratoNicolo(S) {
   const { lin } = S, OC = lin(0xd8a45e), GR = lin(0x948f84), SA = lin(0xdb9d7f), B = lin(BIANCO), FE = lin(0x53585a), ROSA = lin(0xe6c0a6), COT = lin(0xc2553a);
   // paracarri sul bordo della strada e sul lato del piazzale, sopra il cordolo di marmo
-  const x0 = -354.25, zs = -272.3, M = sc(lin(MARMO), 1.02); for (let i = 0; i <= 9; i++) paracarro(S, x0, -291.2 + (zs + 291.2) * i / 9); for (let i = 1; i <= 4; i++) paracarro(S, x0 + i * 1.75, zs);
+  const x0 = -353.7, zs = -272.3, M = sc(lin(MARMO), 1.02); for (let i = 0; i <= 9; i++) paracarro(S, x0, -291.2 + (zs + 291.2) * i / 9); for (let i = 1; i <= 4; i++) paracarro(S, x0 + i * 1.75, zs);
   for (const [a, b, n] of [[[x0, -292.6], [x0, zs], 8], [[x0, zs], [x0 + 7.4, zs], 3]]) for (let i = 0; i < n; i++) { const p = (k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], u = p(i), v = p(i + 1), gu = S.ground(...u), gv = S.ground(...v); S.prism(u[0], u[1], v[0], v[1], 0.2, gu - 0.3, gu + 0.07, gv - 0.3, gv + 0.07, sc(M, 0.9), M, true, true); }
   // muro ocra dei riquadri: dal cancello allo spigolo della chiesa, la cima sale verso la chiesa
   const F = asse(S, [-355.75, -292.8], [-343.8, -292.8], [-350, -280]), L = F.L, y0 = 19.6, T1 = 23.5, T2 = 25.35, K = 6;
@@ -177,10 +177,10 @@ function sagratoNicolo(S) {
   { const a = 1.11, d = 4.89, m = 3, n = 22, FG = lin(0x4d5a58); for (let i = 0; i <= n; i++) { const s = a + (d - a) * i / n, h = 2.55 + 0.75 * Math.sin(PI * i / n); G.pan(s - 0.016, s + 0.016, gy + 0.08, gy + h, 0, FG); if (i % 2) G.poli(tondo(s, gy + h + 0.06, 0.07, 0.09, 6), 0.005, FG); } for (const y of [0.1, 1.25, 2.35]) G.box(a, d, -0.025, 0.025, gy + y, gy + y + 0.06, FG); G.box(m - 0.045, m + 0.045, -0.04, 0.04, gy, gy + 3.35, FG);
     for (let i = 0; i < 9; i++) { const s = a + 0.24 + i * 0.42, r = 0.15; G.estr(tondo(s, gy + 1.72, r, r, 9), 0.012, 0.02, FG); G.poli(tondo(s, gy + 1.72, r * 0.72, r * 0.72, 9), 0.024, sc(FG, 0.55)); } G.estr(tondo(m, gy + 3.55, 0.32, 0.24, 9), -0.02, 0.03, sc(B, 0.8)); ferma(S, [-360.8, -295.7], [-357.1, -295.7], gy, gy + 3.2, 0.06); }
   // casa bassa rosa accanto alla rampa: muro lungo la strada con la finestra a inferriata, la croce di legno e la fioriera in cima
-  const R = asse(S, [-362.45, -282.6], [-362.45, -296.2], [-350, -290]); R.box(0, R.L, -0.45, 0, 19.4, 24.6, ROSA, { d: 1 }); R.box(-0.05, R.L, -0.52, 0.08, 24.6, 24.75, sc(ROSA, 0.72), { d: 1 }); R.box(0, R.L, 0, 0.05, 19.4, 20.95, sc(ROSA, 0.86)); R.box(9.2, R.L, -0.45, 0, 24.7, 26.6, lin(0xa99f8d), { d: 1 }); R.box(9.1, R.L, -0.5, 0.06, 26.6, 26.75, sc(GR, 1.1), { d: 1 });
+  const R = asse(S, [-362.45, -283.8], [-362.45, -296.2], [-350, -290]); R.box(0, R.L, -0.45, 0, 19.4, 24.6, ROSA, { d: 1 }); R.box(-0.05, R.L, -0.52, 0.08, 24.6, 24.75, sc(ROSA, 0.72), { d: 1 }); R.box(0, R.L, 0, 0.05, 19.4, 20.95, sc(ROSA, 0.86)); R.box(9.2, R.L, -0.45, 0, 24.7, 26.6, lin(0xa99f8d), { d: 1 }); R.box(9.1, R.L, -0.5, 0.06, 26.6, 26.75, sc(GR, 1.1), { d: 1 });
   R.arco(3.3, 1.5, 21.9, 24.15, 0.01, lin(0x23272a), 0.14, lin(0xa8593f), 0.04, 6); grata(R, 2.6, 4.0, 21.95, 23.8, 0.08, FE, 0.2); { const s = 7.8, LE = lin(0x4a3322); R.box(s - 0.06, s + 0.06, 0.02, 0.12, 22.2, 24.3, LE); R.box(s - 0.5, s + 0.5, 0.02, 0.12, 23.6, 23.72, LE); R.box(s - 0.22, s + 0.22, 0, 0.06, 21.4, 21.95, B); }
   for (let i = 0; i < 3; i++) { const p = R.P(5.4 + i * 0.7, -0.2, 0); tornio(S, p[0], p[2], [[0.16, 24.75], [0.22, 25.05], [0, 25.05]], 6, lin(0xb0613f)); tornio(S, p[0], p[2], [[0.26, 25.05], [0.34, 25.25], [0, 25.5]], 6, lin(i % 2 ? 0x5c7a35 : 0xb84a45)); }
-  ferma(S, [-362.65, -282.6], [-362.65, -300], 19.4, 24.7);
+  ferma(S, [-362.65, -283.8], [-362.65, -300], 19.4, 24.7);
   for (const s of [0, 1]) paracarro(S, -361.2 + s * 3.7, -290.2, 0.95);
 }
 
@@ -484,5 +484,8 @@ export const SUPERIORE_PUNTI = [
 const LONTANO = (c, rc, ...P) => P.map((p) => ({ p, c, rc }));
 export const SUPERIORE_LONTANI = [
   { p: [-1004, -338], c: 0xeca68a, rc: 0x5d5a56, y1: 25.5 }, ...LONTANO(0xe8dcae, 0x69645d, [-989, -325]),
-  ...LONTANO(0xe4c09c, 0x7d7266, [-318, -283], [-335, -275], [-338, -289]), ...LONTANO(PIETRA, 0x857a6c, [-315, -297], [-303, -297]), { p: [-320.2, -288], c: 0xe9d3b4, rc: 0x4a3f3a, y1: 49 },
+  ...LONTANO(0xe4c09c, 0x7d7266, [-318, -283], [-335, -275], [-338, -289]), ...LONTANO(PIETRA, 0x857a6c, [-315, -297], [-303, -297]), ...((x, z) => {   // campanile: canna rosa e crema, fascia dell'orologio, cella scura fra le lesene, lanterna e cupolino
+    const Q = (h) => [x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h], O = (r) => Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * PI / 4) * r, z + Math.sin(i * PI / 4) * r]).flat(), B = 0xf0e3c8, R = 0xe5b9a0, C = 0x4a3f3a;
+    return [{ p: [x, z], corpi: [[Q(2.35), 21.7, 35.2, R, B, 7], [Q(2.65), 35.2, 35.6, B, B, 7], [Q(2.35), 35.6, 38.7, 0xeccbb2, B, 7], [Q(2.65), 38.7, 39.2, B, B, 7], [Q(2.3), 39.2, 44.4, 0x9f9282, B, 7], [Q(2.85), 44.4, 46.4, B, B, 7], [O(1.8), 46.4, 49, 0xb9a893, B, 7], [O(2.2), 49, 49.5, C, C, 7], [O(1.7), 49.5, 50, C, C, 7], [O(1), 50, 50.5, C, C, 7], [O(.4), 50.5, 51, C, C, 7]] }];
+  })(-320.2, -287.7),
 ];

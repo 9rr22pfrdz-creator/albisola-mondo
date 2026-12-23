@@ -142,7 +142,7 @@ export class Lontano {
     for (const b of palazzi(F)) {
       const { i, j } = b, p = pezzo(i, j), e0 = [b.r, b.y0, b.y1 + (b.fl & 1 ? 0.7 : 0.8), b.c, b.rc, i, j], lo = lontani([e0]);
       if (lo.length !== 1 || lo[0] !== e0) {   // luogo simbolo coi volumi suoi (js/luoghi.js)
-        for (const [r, y0, y1, c, rc] of lo) if (lo.length > 1 || r !== b.r) { strisce(p, r, y0, y1, y0, { c, g: c, s: 0x5b6468, u: 1, fh: 3.2, seed: b.seed }, i, j); piano(p, r, y1, rl(rc), i, j); }
+        for (const [r, y0, y1, c, rc, , , u = 1] of lo) if (lo.length > 1 || r !== b.r) { strisce(p, r, y0, y1, y0, { c, g: c, s: 0x5b6468, u, fh: 3.2, seed: b.seed }, i, j); piano(p, r, y1, rl(rc), i, j); }
           else { b.c = b.g = c; b.rc = rc; b.y1 = y1 - (b.fl & 1 ? 0.7 : 0.8); }
         if (lo.length > 1 || lo[0][0] !== b.r) continue;
       }

@@ -551,4 +551,4 @@ export const CAPO_PUNTI = [
 ];
 // la cupola vista da lontano: dischi via via più stretti sopra il tamburo
 const giroTondo = (r) => ellisse(CUP[0], CUP[1], r, r, 0, 12).flat();
-export const CAPO_LONTANI = [{ p: CUP, c: 0xe3d3ab, rc: 0x9cc79c, y1: 41.8, corpi: [[giroTondo(7.3), 17, 29.6, 0xe3d3ab], ...[[7.35, 29.6, 31.6], [6.7, 31.6, 33.4], [5.5, 33.4, 35], [3.9, 35, 36.3], [2, 36.3, 37.3], [0.6, 37.3, 41.6]].map(([r, a, d]) => [giroTondo(r), a, d, d > 40 ? 0xb9b09a : 0x9cc79c])] }];
+export const CAPO_LONTANI = [{ p: CUP, c: 0xe3d3ab, rc: 0x9cc79c, y1: 41.8, corpi: [[giroTondo(7.3), 17, 29.6, 0xe3d3ab, 0xe3d3ab, 7], ...[[7.35, 29.6, 31.6], [6.7, 31.6, 33.4], [5.5, 33.4, 35], [3.9, 35, 36.3], [2, 36.3, 37.3], [0.6, 37.3, 41.6]].map(([r, a, d]) => [giroTondo(r), a, d, d > 40 ? 0xb9b09a : 0x9cc79c, d > 40 ? 0xb9b09a : 0x9cc79c, 7])] }];

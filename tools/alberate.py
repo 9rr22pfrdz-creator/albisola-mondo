@@ -149,6 +149,9 @@ def main():
     from scipy.spatial import cKDTree
     KP = cKDTree([q[:2] for q in tutti] or [(1e9, 1e9)]); KN = cKDTree([q[:2] for q in NOTI] or [(1e9, 1e9)]); PR = [Point(q[:2]) for q in tutti]
 
+    SALTI = [(q['x'], q['z'], math.sin(q['a']), math.cos(q['a'])) for q in json.load(open(os.path.join(D, 'attivita.json')))['jumps']]
+    salto = lambda x, z: any(-40 < (x - a) * s_ + (z - b) * c_ < 55 and abs((x - a) * c_ - (z - b) * s_) < 2.6 for a, b, s_, c_ in SALTI if abs(x - a) < 60 and abs(z - b) < 60)
+
     # ---- riquadro per riquadro
     for i, j, *_ in meta['tiles']:
         f = nome(i, j); d = json.load(open(f)); prima = d['trees']; vecchio = d.get('alb') != VERS; h, lc = HL[i, j]; ox, oz = d['ox'], d['oz']
@@ -218,6 +221,9 @@ def main():
         if G:
             K = cKDTree([g[:2] for g in G]); n0 = len(out); fuori = lambda t: t[3] * R[t[2]] >= 1.65 or not any(k < len(G) and dd < G[k][2] * 0.95 for dd, k in zip(*K.query(t[:2], k=4, distance_upper_bound=6.0)))
             out = [t for t in out if len(t) > 4 or fuori(t)]; conta['sotto una chioma'] += n0 - len(out)
+        if out:   # ultimo controllo sul posto definitivo: niente tronchi in carreggiata né sulla corsia dei salti unici
+            m = strade(shapely.points(np.array([t[:2] for t in out], float))); n0 = len(out)
+            out = [t for t, g, k in zip(out, m[0], m[3]) if not (g < .2 and k is not None and 4 <= RS[k][1] <= 8) and not salto(t[0], t[1])]; conta['in carreggiata o sui salti'] += n0 - len(out)
         out += POSA[i, j]
         for t in POSA[i, j]: specie[next(k for k, v in ID.items() if v == t[2])] += 1
         if vecchio or out != prima: d['trees'] = out; d['alb'] = VERS; json.dump(d, open(f, 'w'), separators=(',', ':')); conta['riquadri scritti'] += 1

@@ -686,7 +686,7 @@ def sgombera(Q):
             q = al_margine(o[0], o[1], o[3]); r.tolti.add(i)
             if q is None: C['dalla carreggiata: tolti'] += 1; continue
             metti(q[0], q[1], o[2], o[3]); C['dalla carreggiata: al bordo'] += 1
-        n = len(r.new); r.new = [o for o in r.new if o[3] == K['parete'] or dentro_strada(o[0], o[1])[0] < .05]; C['nuovi in carreggiata: tolti'] += n - len(r.new)
+        n = len(r.new); r.new = [o for o in r.new if o[3] == K['parete'] or dentro_strada(o[0], o[1])[0] < .05 and not len(SP.query(Point(o[0], o[1]), predicate='within'))]; C['nuovi in carreggiata o dentro un palazzo: tolti'] += n - len(r.new)
 
 
 def conta():
