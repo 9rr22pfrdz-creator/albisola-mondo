@@ -1292,7 +1292,9 @@ export class World {
     const byLo = new Map();
     d.cars.forEach((c, ci) => {
       if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
-      const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), v = c._v = vehicleFor(c[4], h); c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
+      const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h);
+      if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
+      c._v = v; c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
       c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push(c._c1 = { c: [c[0] + fx * hl, c[1] + fz * hl, cr], b: c._b }, c._c2 = { c: [c[0] - fx * hl, c[1] - fz * hl, cr], b: c._b });

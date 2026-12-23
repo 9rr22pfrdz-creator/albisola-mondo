@@ -73,7 +73,7 @@ Hf = np.array(F['h'], np.int16)
 CRC = impronte(meta)
 
 # ---------------------------------------------------------------- colore di base: lo stesso conto di js/world.js (buildSteps)
-LC = np.array([[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
+LC = np.array([[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
                [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]], np.float32) / 255
 def lin(h): return np.array([((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255], np.float32) ** 2.2
 FERRO = lin(0x665c52)   # massicciata e traversine insieme (js/world.js buildDecals)
@@ -190,7 +190,13 @@ for ti, tj, _n, _s in meta['tiles']:
     pol = lambda a: np.asarray(Image.fromarray(a.astype(np.float32)).resize((RX, RZ), Image.BOX))
     wr = pol(r_); st = pol(di * r_) / np.maximum(wr, 1e-3); ter = pol((gr - di) * (1 - r_)) / np.maximum(1 - wr, 1e-3)
     B = np.where(wr > 0.5, np.where(st > 0.5, 0, 0.5), 0.5 + 0.5 * ter); P_ = pol(sp[..., 1])
-    if any(s_[0] == 1 for s_ in d.get('sw') or []):   # marciapiedi vecchi a piastrelle arancioni (js/world.js buildSidewalks): 1 sotto la pavimentazione
+    su = d.get('su')
+    if su and 'mt' in su:   # (gt62) materiali di tools/suoli.py: rossi e ocra come le piastrelle arancioni, il porfido come i cubetti, gli altri grigi
+        ma = np.array([{1: 1, 3: 1, 4: 1, 10: 1, 14: 1, 5: 0, 13: 0}.get(q[0], .5) for q in su['mt'][0]], np.float32)[np.repeat(su['mt'][1][::2], su['mt'][1][1::2])].reshape(256, 256)
+        pv = np.asarray(Image.fromarray(sp[..., 1]).resize((256, 256), Image.BOX)) > .5; pw = pol(pv.astype(np.float32)); mm = pol(np.where(pv, ma, 0)) / np.maximum(pw, 1e-3); B = np.where((pw > .3) & (wr > .5) & (st <= .5), np.where(mm > .72, 1, np.where(mm < .25, 0, .5)), B)
+        nt = (su.get('no') or {}).get('trees')
+        if nt: nt = {(q[0], q[1]) for q in nt}; d['trees'] = [t for t in d['trees'] if (round(t[0], 2), round(t[1], 2)) not in nt]
+    elif any(s_[0] == 1 for s_ in d.get('sw') or []):   # marciapiedi vecchi a piastrelle arancioni (js/world.js buildSidewalks): 1 sotto la pavimentazione
         om = Image.new('L', (400, 400), 0); do = ImageDraw.Draw(om)
         for kd, w_, pts in d['sw']:
             if kd != 1: continue

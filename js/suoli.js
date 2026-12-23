@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
-  'asfalto chiaro screpolato', 'autobloccanti ocra', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato'];
-const LATO = [2.4, 2.4, 2.4, 1.6, 2.0, 2.56, 2.4, 1.2, 3.2, 6.0, 1.6, 3.0, 2.4, 2.4, 19.0, 1.2];   // metri per ripetizione; 14 = crepe e rappezzi dell'asfalto, 15 = pietra dei cordoli
+  'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato'];
+const LATO = [2.4, 2.4, 2.4, 1.6, 2.0, 2.56, 2.4, 1.2, 3.2, 6.0, 1.6, 3.0, 2.4, 2.4, 13.0, 1.2];   // metri per ripetizione; 14 = crepe e rappezzi dell'asfalto, 15 = pietra dei cordoli
 const N_ = LATO.length;
 
 const h2 = (a, b, c = 0) => { let x = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1274126177)) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
@@ -27,20 +27,20 @@ function strati(S, sett) {
   lastre(0, 128, 85.334, 0.5, 1.6, (t, b, x, y, c) => { const v = 158 + t * 22 + 5 * Math.sin(x * 0.0736 + y * 0.0491 + b * 6); c[0] = v; c[1] = v; c[2] = v - 5 - b * 5; }, 0.68);
   punti(1, (x, y, c) => {   // piastrelle quadrate di gres, rigate, scolorite
     const w = 512 / 12, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 1), s = mod((i + j) % 2 ? v : u, w / 4), m = (e < 1.4 ? 0.62 : 1) * (s < 1.6 ? 0.84 : 1);
-    c[0] = (150 + t * 26) * m; c[1] = (92 + t * 18) * m; c[2] = (72 + t * 14) * m; });
+    c[0] = (146 + t * 24) * m; c[1] = (103 + t * 18) * m; c[2] = (87 + t * 15) * m; });
   punti(2, (x, y, c) => {   // corso Mazzini: di traverso alla camminata una fascia di pietra chiara (1,55 m) e una di porfido (0,85 m)
     const X = 330; if (x < X) { const w = X / 3, h = 128, i = Math.floor(x / w), yy = y + (i % 2) * 64, j = mod(Math.floor(yy / h), 4), u = mod(x, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, 2), m = e < 1.5 ? 0.66 : 1; const q = (166 + t * 24) * m; c[0] = q; c[1] = q * 0.985; c[2] = q * 0.94; return; }
-    const w = 182 / 6, h = 42.667, i = Math.floor((x - X) / w), yy = y + (i % 2) * 21, j = mod(Math.floor(yy / h), 12), u = mod(x - X, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, 22), m = e < 1.8 ? 0.58 : 1; c[0] = (108 + t * 38) * m; c[1] = (82 + t * 26) * m; c[2] = (76 + t * 24) * m; });
+    const w = 182 / 6, h = 42.667, i = Math.floor((x - X) / w), yy = y + (i % 2) * 21, j = mod(Math.floor(yy / h), 12), u = mod(x - X, w), v = mod(yy, h), e = Math.min(u, w - u, v, h - v), t = h2(i, j, 22), m = e < 1.8 ? 0.58 : 1; c[0] = (106 + t * 30) * m; c[1] = (86 + t * 24) * m; c[2] = (81 + t * 22) * m; });
   // autobloccanti a spina di pesce, mattoni 10 x 20 cm (32 x 64 pixel)
   const spina = (n, col) => punti(n, (x, y, c) => {
     const B = 32, a = Math.floor(x / B), b = Math.floor(y / B), s = mod(a - b, 4); let i = a, j = b, or = s < 2;   // or: mattone steso lungo x
     if (or) { if (s === 1) i = a - 1; } else if (s === 2) j = b - 1;                                      // cella del capo del mattone
     let u = x - i * B, v = y - j * B, W = or ? 64 : 32, H = or ? 32 : 64; const e = Math.min(u, W - u, v, H - v), t = h2(mod(i, 16), mod(j, 16), n + (or ? 0 : 7)), m = e < 1.5 ? 0.6 : e < 3.4 ? 0.86 : 1; col(t, c); c[0] *= m; c[1] *= m; c[2] *= m; });
-  spina(3, (t, c) => { c[0] = 128 + t * 38; c[1] = 74 + t * 24; c[2] = 62 + t * 18; });
+  spina(3, (t, c) => { c[0] = 120 + t * 32; c[1] = 88 + t * 23; c[2] = 79 + t * 19; });
   punti(4, (x, y, c) => {   // piastrelle rosse 25 cm con sei scanalature scure
-    const w = 64, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 4), s = mod(v + 5.3, w / 6), m = (e < 1.3 ? 0.55 : 1) * (s < 2.6 ? 0.66 : 1); c[0] = (128 + t * 24) * m; c[1] = (66 + t * 15) * m; c[2] = (58 + t * 12) * m; });
+    const w = 64, i = Math.floor(x / w), j = Math.floor(y / w), u = mod(x, w), v = mod(y, w), e = Math.min(u, w - u, v, w - v), t = h2(i, j, 4), s = mod(v + 5.3, w / 6), m = (e < 1.3 ? 0.55 : 1) * (s < 2.6 ? 0.66 : 1); c[0] = (122 + t * 22) * m; c[1] = (84 + t * 15) * m; c[2] = (77 + t * 13) * m; });
   tela(5, (g) => { g.drawImage(sett, 0, 0, 512, 512); });
-  lastre(6, 128, 85.334, 0.5, 2, (t, b, x, y, c) => { const v = 88 + t * 30 + 6 * Math.sin(y * 0.0982 + b * 6 + x * 0.0245); c[0] = v * 0.97; c[1] = v * 1.02; c[2] = v * 1.1; }, 0.58);
+  lastre(6, 128, 85.334, 0.5, 2, (t, b, x, y, c) => { const v = 98 + t * 24 + 6 * Math.sin(y * 0.0982 + b * 6 + x * 0.0245); c[0] = v * 0.97; c[1] = v * 1.02; c[2] = v * 1.08; }, 0.62);
   // ciottoli tondi: la cella più vicina su una griglia mossa
   const ciottoli = (n, P, col) => punti(n, (x, y, c) => {
     const G = 512 / P, a = Math.floor(x / G), b = Math.floor(y / G); let d = 9e9, d2 = 9e9, bi = 0, bj = 0; for (let j = b - 1; j <= b + 1; j++) for (let i = a - 1; i <= a + 1; i++) { const p = mod(i, P), q = mod(j, P), cx = (i + 0.22 + 0.56 * h2(p, q, n)) * G - x, cy = (j + 0.22 + 0.56 * h2(p, q, n + 1)) * G - y, r = cx * cx + cy * cy; if (r < d) { d2 = d; d = r; bi = i; bj = j; } else if (r < d2) d2 = r; }
@@ -49,13 +49,13 @@ function strati(S, sett) {
   ciottoli(8, 90, (x, y, t, c) => {   // losanghe allungate bianche e nere, con un anello del colore opposto nel mezzo: disegno nostro
     const u = x / 128, v = y / 256, a = Math.floor(u + v), b = Math.floor(u - v), fu = (mod(u + v, 1) - 0.5), fv = (mod(u - v, 1) - 0.5), px = (fu + fv) / 2 * 128, py = (fu - fv) / 2 * 256, r = Math.hypot(px, py); let bianco = mod(a + b, 2) === 0;
     if (r > 17 && r < 25 || r < 8) bianco = !bianco; const q = bianco ? 186 + t * 34 : 50 + t * 26; c[0] = q; c[1] = q * 0.985; c[2] = q * (bianco ? 0.93 : 1); });
-  const crepa = (g, r, n, L, w, col) => { g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < n; i++) { let x = r() * 512, y = r() * 512, a = r() * 6.28; const P = [[x, y]]; for (let s = 0; s < L; s++) { a += (r() - 0.5) * 0.9; x += Math.cos(a) * 9; y += Math.sin(a) * 9; P.push([x, y]); } for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.lineWidth = w * (0.6 + r() * 0.7); g.beginPath(); P.forEach(([p, q], e) => (e ? g.lineTo(p + dx, q + dy) : g.moveTo(p + dx, q + dy))); g.stroke(); } } };
+  const crepa = (g, r, n, L, w, col) => { g.strokeStyle = col; g.lineCap = 'round'; for (let i = 0; i < n; i++) { let x = r() * 512, y = r() * 512, a = r() * 6.28; const P = [[x, y]]; for (let s = 0; s < L; s++) { const b = a + (r() - 0.5) * 1.5; a += (r() - 0.5) * 0.18; x += Math.cos(b) * 7; y += Math.sin(b) * 7; P.push([x, y]); } for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.lineWidth = w * (0.6 + r() * 0.7); g.beginPath(); P.forEach(([p, q], e) => (e ? g.lineTo(p + dx, q + dy) : g.moveTo(p + dx, q + dy))); g.stroke(); } } };
   const grana = (g, r, n, a) => { for (let i = 0; i < n; i++) { const v = r() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${a * r()})`; g.fillRect(r() * 512, r() * 512, 2, 2); } };
-  tela(9, (g, r) => { g.fillStyle = '#a3a29d'; g.fillRect(0, 0, 512, 512); velo(g, r, 26, 0.1); velo(g, r, 16, 0.14, '255,255,250'); grana(g, r, 9000, 0.16); crepa(g, r, 7, 34, 1.6, 'rgba(62,60,56,.75)'); crepa(g, r, 12, 12, 1, 'rgba(70,68,64,.5)'); });
-  spina(10, (t, c) => { c[0] = 146 + t * 30; c[1] = 112 + t * 24; c[2] = 82 + t * 18; });
+  tela(9, (g, r) => { g.fillStyle = '#93928e'; g.fillRect(0, 0, 512, 512); velo(g, r, 26, 0.1); velo(g, r, 16, 0.14, '255,255,250'); grana(g, r, 9000, 0.16); crepa(g, r, 5, 46, 1.5, 'rgba(56,54,52,.6)'); crepa(g, r, 9, 14, 1, 'rgba(66,64,60,.4)'); });
+  lastre(10, 51.2, 32, 0.5, 1.4, (t, b, x, y, c) => { c[0] = 158 + t * 28; c[1] = 122 + t * 24 + b * 10; c[2] = 98 + t * 20 + b * 14; }, 0.6);
   tela(11, (g, r) => { g.fillStyle = '#85868a'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.09); velo(g, r, 14, 0.09, '255,255,255'); grana(g, r, 14000, 0.2); crepa(g, r, 2, 22, 1.3, 'rgba(45,45,45,.45)'); });
   tela(12, (g, r) => { g.fillStyle = '#6b5a42'; g.fillRect(0, 0, 512, 512); velo(g, r, 20, 0.2); for (let i = 0; i < 5200; i++) { const x = r() * 512, y = r() * 512, s = r(); if (Math.sin(x * 0.0245) + Math.sin(y * 0.0368 + 2) + Math.sin((x + y) * 0.01227) < -1.1 + s) continue; g.strokeStyle = `rgb(${70 + s * 46},${98 + s * 40},${44 + s * 22})`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 12, y - 4 - r() * 9); g.stroke(); } });
-  lastre(13, 64, 42.667, 0.5, 1.8, (t, b, x, y, c) => { c[0] = 104 + t * 42; c[1] = 76 + t * 28; c[2] = 70 + t * 24 + b * 8; }, 0.55);
+  lastre(13, 64, 42.667, 0.5, 1.8, (t, b, x, y, c) => { c[0] = 103 + t * 34; c[1] = 82 + t * 26; c[2] = 77 + t * 22 + b * 8; }, 0.55);
   // asfalto: rappezzi larghi appena più chiari o più scuri, crepe lunghe, un taglio richiuso; la media è il grigio di mezzo
   tela(14, (g, r) => { g.fillStyle = '#bcbcbc'; g.fillRect(0, 0, 512, 512); velo(g, r, 14, 0.12); velo(g, r, 14, 0.14, '255,255,255'); g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(70, 40, 96, 60); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(310, 330, 64, 130); g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(0, 226, 512, 17); crepa(g, r, 4, 40, 1.5, 'rgba(40,40,42,.55)'); crepa(g, r, 9, 13, 1, 'rgba(50,50,52,.4)'); });
   tela(15, (g, r) => { g.fillStyle = '#b9b5ab'; g.fillRect(0, 0, 512, 512); velo(g, r, 16, 0.1); grana(g, r, 9000, 0.16); });
@@ -136,35 +136,43 @@ export function posaSegni(sg, P, C, U, quota) {
 // ---------------------------------------------------------------- i dati nuovi dentro quelli del riquadro (una volta sola)
 export function unisci(d) {
   const s = d.su; if (!s || s.ok) return d; s.ok = 1; const no = s.no || {}, vicino = (L, x, z, r) => L.some((q) => Math.abs(q[0] - x) < r && Math.abs(q[1] - z) < r);
-  d.sw = s.sw || []; if (no.dec) { const Z = new Set(no.dec); d.dec = d.dec.filter((_, i) => !Z.has(i)); }
+  d.sw = (s.sw || []).map(([m, w, p, a, f]) => { let x = d.ox, z = d.oz; const o = []; for (let i = 0; i < p.length; i += 2) o.push(x += p[i] / 100, z += p[i + 1] / 100); return [m, w.map((v) => v / 10), o, a, f]; }); if (no.dec) { const Z = new Set(no.dec); d.dec = d.dec.filter((_, i) => !Z.has(i)); }
   if (s.dec) d.dec = d.dec.concat(s.dec);
   if (no.trees || s.cars) d.trees = (d.trees || []).filter((t) => !(no.trees && vicino(no.trees, t[0], t[1], 0.3)) && !(s.cars && vicino(s.cars, t[0], t[1], 1.1) && !(s.ai && vicino(s.ai, t[0], t[1], 1.3))));
-  if (s.cars) d.cars = d.cars.concat(s.cars);   // in coda: i numeri di quelle di prima (auto già prese) restano gli stessi
+  d.nc = d.cars.length; if (s.cars) d.cars = d.cars.concat(s.cars);   // in coda: i numeri di quelle di prima (auto già prese) restano gli stessi
   if (s.pr) for (const p of d.props || []) for (const q of s.pr) if (Math.abs(p[0] - q[0]) < 0.06 && Math.abs(p[1] - q[1]) < 0.06) { p[0] = q[2]; p[1] = q[3]; break; }
   return d;
 }
 
 // ---------------------------------------------------------------- marciapiedi rialzati: H alto 13 cm, cordolo di pietra di 18, aiuole col bordo tutt'attorno
-// strisce [materiale, larghezza, punti, verso in gradi, 1 = il bordo lontano scende a terra]; torna la mesh (o null) e riempie t.swGrid
-export function marciapiedi(t, sw, quota, mat, C3 = THREE) {
+// strisce [materiale, larghezze, punti, verso in gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiusa]; larghezza sotto zero = lì il bordo
+// lontano scende a terra (di là la piazza continua). Torna la mesh (o null) e riempie t.swGrid
+export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
+  const X1 = t.ox + 199.99, Z1 = t.oz + 199.99, quota = (x, z) => quota0(Math.max(t.ox, Math.min(X1, x)), Math.max(t.oz, Math.min(Z1, z)));   // mai la quota grossolana di un riquadro che non c'è ancora
   t.swGrid = null; if (!sw || !sw.length) return null; const H = 0.13, KW = 0.18, CELL = 8, grid = new Map(), segs = [], P = [], A = [];
-  const v = (p, m, a, d) => { P.push(p[0], p[1], p[2]); A.push(m, a, d); }, quad = (a, b, c, e, m, g, da = 9, db = 9) => { v(a, m, g, da); v(b, m, g, db); v(c, m, g, db); v(a, m, g, da); v(c, m, g, db); v(e, m, g, da); };   // a, e vicino al cordolo; b, c lontano
-  for (const [m, w, pts, an = 0, sf = 0] of sw) {
-    const n = pts.length / 2; if (n < 2) continue; const nrm = [], V = [];
-    for (let q = 0; q < n; q++) { let sx = 0, sz = 0; for (const e of [q - 1, q]) { if (e < 0 || e + 1 >= n) continue; const dx = pts[e * 2 + 2] - pts[e * 2], dz = pts[e * 2 + 3] - pts[e * 2 + 1], L = Math.hypot(dx, dz) || 1; sx += -dz / L; sz += dx / L; } const L = Math.hypot(sx, sz) || 1; nrm.push([sx / L, sz / L]); }
+  const v = (p, m, a, d) => { P.push(p[0], p[1], p[2]); A.push(m, a, d); }, quad = (a, b, c, e, m, g, da = 9, db = 9, dc = db, de = da) => { v(a, m, g, da); v(b, m, g, db); v(c, m, g, dc); v(a, m, g, da); v(c, m, g, dc); v(e, m, g, de); };   // a, e vicino al cordolo; b, c lontano
+  for (const [m, W, p0, an = 0, fl = 0] of sw) {
+    const Q = []; for (let q = 0; q * 2 < p0.length; q++) Q.push([p0[q * 2], p0[q * 2 + 1], Array.isArray(W) ? W[q] : W, 1]); if (Q.length < 2) continue;
+    // scivoli: l'ultimo metro scende fino a due dita, dove cominciano le strisce o un passo
+    const scivolo = (L) => { L[0][3] = 0.12; let r = 0.95; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > r + 0.1) { const k = r / l; L.splice(i, 0, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] < 0 || b[2] < 0 ? -(Math.abs(a[2]) * (1 - k) + Math.abs(b[2]) * k) : a[2] * (1 - k) + b[2] * k, 1]); return; } r -= l; if (r < 0.1) return; b[3] = Math.min(1, 0.12 + 0.88 * (1 - r / 0.95)); } };
+    if (m !== 12) { if (fl & 1) scivolo(Q); if (fl & 2) { Q.reverse(); scivolo(Q); Q.reverse(); } }
+    const n = Q.length, chiusa = fl & 4, nrm = [], V = [], dir = (e) => { const a = Q[e], b = Q[e + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [-dz / L, dx / L]; };
+    for (let q = 0; q < n; q++) { const a = dir(q ? q - 1 : chiusa ? n - 2 : 0), b = dir(q < n - 1 ? q : chiusa ? 0 : n - 2), x = a[0] + b[0], z = a[1] + b[1], L = Math.hypot(x, z) || 1; nrm.push([x / L, z / L]); }
     for (let q = 0; q < n; q++) {
-      const x = pts[q * 2], z = pts[q * 2 + 1], [rx, rz] = nrm[q], g0 = quota(x, z), xo = x + rx * w, zo = z + rz * w, gv = quota(xo, zo), go = Math.max(g0 - 0.05, Math.min(g0 + 0.12 * w, gv));   // segue il cordolo, mai il versante
-      V.push({ lo: [x, g0 - 0.06, z], k0: [x, g0 + H, z], k1: [x + rx * KW, g0 + H + 0.003, z + rz * KW], o: [xo, sf ? gv + 0.012 : go + H, zo], ol: [xo, Math.min(gv, go) - 0.06, zo] });
+      const [x, z, w0, hk] = Q[q], w = Math.abs(w0), [rx, rz] = nrm[q], g0 = quota(x, z), h = H * hk, xo = x + rx * w, zo = z + rz * w, gv = quota(xo, zo), go = Math.max(g0 - 0.05, Math.min(g0 + 0.12 * w, gv));   // segue il cordolo, mai il versante
+      V.push({ w, lo: [x, g0 - 0.06, z], k0: [x, g0 + h, z], k1: [x + rx * KW, g0 + h + 0.003, z + rz * KW], o: [xo, w0 < 0 ? gv + 0.012 : go + h, zo], ol: [xo, Math.min(gv, go) - 0.06, zo] });
     }
     for (let q = 0; q + 1 < n; q++) {
-      const a = V[q], b = V[q + 1]; quad(a.k1, a.o, b.o, b.k1, m, an, KW, w); quad(a.k0, a.k1, b.k1, b.k0, 15, an); quad(a.lo, a.k0, b.k0, b.lo, 15, an); if (!sf) quad(a.o, a.ol, b.ol, b.o, 15, an);
-      if (m === 12) { const D = (p, s, e) => [p[0] + nrm[q][0] * s + e[0], p[1] + 0.02, p[2] + nrm[q][1] * s + e[1]], L = Math.hypot(b.k0[0] - a.k0[0], b.k0[2] - a.k0[2]), u = [(b.k0[0] - a.k0[0]) / L * KW, (b.k0[2] - a.k0[2]) / L * KW], O = [0, 0], M = [-u[0], -u[1]];
+      const a = V[q], b = V[q + 1], A0 = Q[q], B0 = Q[q + 1], ax = A0[0], az = A0[1], bx = B0[0], bz = B0[1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.02) continue;
+      quad(a.k1, a.o, b.o, b.k1, m, an, KW, a.w, b.w, KW); quad(a.k0, a.k1, b.k1, b.k0, 15, an); quad(a.lo, a.k0, b.k0, b.lo, 15, an); if (A0[2] > 0 || B0[2] > 0) quad(a.o, a.ol, b.ol, b.o, 15, an);
+      const w = Math.max(a.w, b.w);
+      if (m === 12) { const D = (p, s, e) => [p[0] + nrm[q][0] * s + e[0], p[1] + 0.02, p[2] + nrm[q][1] * s + e[1]], u = [dx / L * KW, dz / L * KW], O = [0, 0], M = [-u[0], -u[1]];
         quad(D(a.k0, w - KW, O), D(a.k0, w, O), D(b.k0, w, O), D(b.k0, w - KW, O), 15, an); quad(D(a.k0, 0, O), D(a.k0, w, O), D(a.k0, w, u), D(a.k0, 0, u), 15, an); quad(D(b.k0, 0, M), D(b.k0, w, M), D(b.k0, w, O), D(b.k0, 0, O), 15, an); }
-      const ax = pts[q * 2], az = pts[q * 2 + 1], bx = pts[q * 2 + 2], bz = pts[q * 2 + 3], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
-      const id = segs.length; segs.push([ax, az, dx / L, dz / L, -dz / L, dx / L, L, w, sf]); const x0 = Math.min(ax, bx) - w, x1 = Math.max(ax, bx) + w, z0 = Math.min(az, bz) - w, z1 = Math.max(az, bz) + w;
+      if (L < 0.05) continue;
+      const id = segs.length; segs.push([ax, az, dx / L, dz / L, -dz / L, dx / L, L, A0[2], B0[2], A0[3], B0[3]]); const x0 = Math.min(ax, bx) - w, x1 = Math.max(ax, bx) + w, z0 = Math.min(az, bz) - w, z1 = Math.max(az, bz) + w;
       for (let ci = Math.floor((x0 - t.ox) / CELL); ci <= Math.floor((x1 - t.ox) / CELL); ci++) for (let cj = Math.floor((z0 - t.oz) / CELL); cj <= Math.floor((z1 - t.oz) / CELL); cj++) { const key = ci * 1000 + cj; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(id); }
     }
-    for (const [E, s] of [[V[0], 1], [V[n - 1], 0]]) s ? quad(E.k0, E.lo, E.ol, E.o, 15, an) : quad(E.k0, E.o, E.ol, E.lo, 15, an);   // testate
+    if (!chiusa) for (const [E, s] of [[V[0], 1], [V[n - 1], 0]]) s ? quad(E.k0, E.lo, E.ol, E.o, 15, an) : quad(E.k0, E.o, E.ol, E.lo, 15, an);   // testate
   }
   t.swGrid = { grid, segs, CELL, H }; if (!mat) return null;
   const g = new C3.BufferGeometry(); g.setAttribute('position', new C3.Float32BufferAttribute(P, 3)); g.setAttribute('aM', new C3.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); return new C3.Mesh(g, mat);
@@ -172,6 +180,10 @@ export function marciapiedi(t, sw, quota, mat, C3 = THREE) {
 // quanto il marciapiede rialza il punto (0 se fuori)
 export function rialzo(t, x, z) {
   const S = t.swGrid; if (!S) return 0; const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return 0; let h = 0;
-  for (const id of l) { const [ax, az, ux, uz, rx, rz, L, w, sf] = S.segs[id], px = x - ax, pz = z - az, al = px * ux + pz * uz, ac = px * rx + pz * rz; if (al >= -0.05 && al <= L + 0.05 && ac >= 0 && ac <= w) { const v = sf ? S.H * (1 - ac / w) : S.H; if (v > h) { h = v; if (!sf) break; } } }
+  for (const id of l) {
+    const [ax, az, ux, uz, rx, rz, L, wa, wb, ha, hb] = S.segs[id], px = x - ax, pz = z - az, al = px * ux + pz * uz, ac = px * rx + pz * rz; if (al < -0.05 || al > L + 0.05 || ac < 0) continue;
+    const k = Math.max(0, Math.min(1, al / L)), w = Math.abs(wa) * (1 - k) + Math.abs(wb) * k; if (ac > w) continue;
+    const f = ac / w, v = S.H * (ha + (hb - ha) * k) * (1 - f * ((wa < 0 ? 1 - k : 0) + (wb < 0 ? k : 0))); if (v > h) h = v;
+  }
   return h;
 }

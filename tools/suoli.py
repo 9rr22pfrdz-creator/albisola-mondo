@@ -12,10 +12,10 @@ larghe 1,8 m a qualche metro dall'asse e in mezzo non c'era niente. Qui, sui riq
 Uso: python3 tools/suoli.py [i_j ...]   dopo build_world, complessi e spianate, prima di alberate, facciate, arredo e mappa.
 Ripetibile: nel json scrive solo la chiave su (il resto non si tocca); nel png tiene l'originale dei pixel cambiati in un blocco
 privato (suOr), da cui riparte a ogni lancio.
-Chiave su: mt [tavolozza [mat, gradi], righe compresse] 256 x 256 (nord in alto), sw [mat, larghezza, punti, gradi, 1 = sfuma a terra],
+Chiave su: mt [tavolozza [mat, gradi], righe compresse] 256 x 256 (nord in alto), sw [mat, larghezze per punto in decimetri (sotto zero: il bordo lontano sfuma a terra), punti in cm dall'angolo del riquadro (il primo, poi differenze), gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiuso],
 dec e cars in più, sg segni [tipo, x, z, verso, largo, lungo], ai aiuole [x, z, verso, lunga, larga], no {dec: indici, trees: [x, z]} da non disegnare, pr arredi scostati dalla sosta [x, z, x nuovo, z nuovo]
 """
-import collections, hashlib, json, math, multiprocessing, os, struct, sys, time, zlib
+import collections, hashlib, json, lzma, math, multiprocessing, os, struct, sys, time
 import cv2, numpy as np, shapely
 from PIL import Image, PngImagePlugin
 from scipy import ndimage
@@ -53,14 +53,17 @@ def leggi_png(k):
     while p < len(raw):
         n, = struct.unpack('>I', raw[p:p + 4]); c = raw[p + 4:p + 8]
         if c == b'suOr':
-            z = zlib.decompress(raw[p + 8:p + 8 + n]); nb = TPX * TPX // 8; m = np.unpackbits(np.frombuffer(z[:nb], np.uint8)).astype(bool).reshape(TPX, TPX)
-            a[m] = np.frombuffer(z[nb:], np.uint8).reshape(-1, 3); break
+            z = lzma.decompress(raw[p + 8:p + 8 + n]); nb = TPX * TPX // 8; q = 3 * nb
+            for c in range(3):
+                m = np.unpackbits(np.frombuffer(z[c * nb:c * nb + nb], np.uint8)).astype(bool).reshape(TPX, TPX); k_ = int(m.sum()); a[..., c][m] = np.cumsum(np.frombuffer(z[q:q + k_], np.uint8), dtype=np.uint8); q += k_
+            break
         p += 12 + n
     return a
 def scrivi_png(k, orig, new):
     m = (orig != new).any(-1); f = os.path.join(D, 't', k + '.png'); info = PngImagePlugin.PngInfo()
-    if m.any(): info.add(b'suOr', zlib.compress(np.packbits(m).tobytes() + orig[m].tobytes(), 9))
-    Image.fromarray(new).save(f, optimize=True, pnginfo=info); return int(m.sum())
+    if m.any():
+        M3 = [orig[..., c] != new[..., c] for c in range(3)]; info.add(b'suOr', lzma.compress(b''.join(np.packbits(q).tobytes() for q in M3) + b''.join(np.diff(orig[..., c][M3[c]], prepend=np.uint8(0)).tobytes() for c in range(3)), preset=6))
+    Image.fromarray(new).save(f + '.tmp', 'PNG', optimize=True, pnginfo=info); os.replace(f + '.tmp', f); return int(m.sum())
 
 # ---------------------------------------------------------------- lettura
 class Riq: pass
@@ -283,7 +286,8 @@ def sosta(v, n_):
                     if hr(*vid, sg, round(um), 'moto') < moto:
                         for y in range(int(lst // 1.0)):
                             if hr(*vid, sg, round(um), y, 'm') < .8:
-                                p = pos(u0 + w * lst + .5 + y * (lst - .4) / max(1, lst // 1.0), e + 1.02 + .1 * hr(um, y)); auto(p[0], p[1], math.atan2(-p[3] * sg, p[2] * sg) + math.pi * (hr(um, y, 'v') < .6) + .22 * (hr(um, 'v2') - .2), 10 + int(hr(um, y, 't') * 4), um, y)
+                                p = pos(u0 + w * lst + .5 + y * (lst - .4) / max(1, lst // 1.0), e + 1.02 + .1 * hr(um, y)); auto(p[0], p[1], math.atan2(-p[3] * sg, p[2] * sg) + math.pi * (hr(um, y, 'v') < .6) + .22 * (hr(um, 'v2') - .2), 10 + int(hr(um, y, 't') * (4 if qq else 2)), um, y)   # fuori dalle vie guardate a mano solo due modelli: meno chiamate di disegno
+                               
                         for y in range(1, int(lst // 1.0)): b_, a_ = pos(u0 + w * lst + y * lst / int(lst // 1.0), e + .5), pos(u0 + w * lst + y * lst / int(lst // 1.0), e + AUTO - .1); dec(0, .08, 0, 0, [a_[:2], b_[:2]])
                     elif h_ < piene:
                         p = pos(um + (hr(um, 'd') - .5) * max(0, lst - 4.9), e + 1.02 + .08 * (hr(um, 'e') - .5)); a_ = math.atan2(p[2], p[3]) + (math.pi if sg < 0 and not v['ow'] else 0) + (math.pi if hr(um, 'gira') < .08 else 0) + .03 * (hr(um, 's') - .5); auto(p[0], p[1], a_, int(hr(um, 't') * 4), *vid, um)
@@ -360,11 +364,28 @@ def minuti():   # tombini in corsia, caditoie lungo il cordolo
 def zebrate():
     for q in CFG['zebrate']:
         ln = LineString(q['p']); w = q['w'] / 2; L = ln.length
-        for o in (w, -w): dec(0, .12, 0, 0, list(ln.offset_curve(o).coords))
+        strisce = [Point(ZEB[e]).buffer(2.3) for e in ZK.query_ball_point(ln.centroid.coords[0], L) if ln.distance(Point(ZEB[e])) < 9]; via_ = shapely.union_all([box(-1, -1, 1, 1)] if not strisce else strisce)
+        for e in range(len(ZEB)):   # le strisce pedonali la interrompono per tutta la loro larghezza
+            if strisce and Point(ZEB[e]).distance(ln) < 9: b_ = next(z for r_ in R.values() for z in r_.zeb if z[0] == ZEB[e][0] and z[1] == ZEB[e][1]); c_, s_ = math.cos(b_[2]), math.sin(b_[2]); via_ = via_.union(LineString([(b_[0] - c_ * b_[3] / 2, b_[1] + s_ * b_[3] / 2), (b_[0] + c_ * b_[3] / 2, b_[1] - s_ * b_[3] / 2)]).buffer(2.1, cap_style='flat'))
+        for o in (w, -w):
+            g = ln.offset_curve(o).difference(via_)
+            for p in getattr(g, 'geoms', [g]):
+                if p.length > 1: dec(0, .12, 0, 0, list(p.coords))
         for s in np.arange(1.2, L - 1, 2.6):
-            a, b = [ln.interpolate(min(L, max(0, u))) for u in (s - .45, s + .45)]; tx, tz = (b.x - a.x) / .9, (b.y - a.y) / .9
-            dec(0, .42, 0, 0, [(a.x - tz * -w, a.y + tx * -w), (b.x - tz * w, b.y + tx * w)])
+            a, b = [ln.interpolate(min(L, max(0, u))) for u in (s - .45, s + .45)]; tx, tz = (b.x - a.x) / .9, (b.y - a.y) / .9; g = LineString([(a.x + tz * w, a.y - tx * w), (b.x - tz * w, b.y + tx * w)])
+            if not g.intersects(via_): dec(0, .42, 0, 0, list(g.coords))
         togli_mezzeria(ln, 1.0)
+
+def pettini():   # posti in fila uno accanto all'altro, dalla linea p in là (lato: 1 a destra di chi la percorre): auto o moto
+    for n, q in enumerate(CFG['pettini']):
+        (ax, az), (bx, bz) = q['p']; L = math.hypot(bx - ax, bz - az); ux, uz = (bx - ax) / L, (bz - az) / L; rx, rz = -uz * q.get('lato', 1), ux * q.get('lato', 1); mo = q.get('tipo') == 'moto'; w = q.get('w', .95 if mo else 2.4); lu = q.get('lung', 2.2 if mo else 4.7); N_ = int(L // w)
+        if q.get('asfalto'): ASF.append(Polygon([(ax - rx * .1, az - rz * .1), (bx - rx * .1, bz - rz * .1), (bx + rx * lu, bz + rz * lu), (ax + rx * lu, az + rz * lu)]).buffer(0))
+        for e in range(N_ + 1):
+            if mo and e % 4 and e < N_: continue
+            x, z = ax + ux * e * w, az + uz * e * w; dec(q.get('col', 0), .1, 0, 0, [(x + rx * .1, z + rz * .1), (x + rx * lu, z + rz * lu)])
+        dec(q.get('col', 0), .1, 0, 0, [(ax + rx * lu, az + rz * lu), (ax + ux * N_ * w + rx * lu, az + uz * N_ * w + rz * lu)])
+        for e in range(N_):
+            if hr(n, e, 'pettine') < q.get('piene', .8): auto(ax + ux * (e + .5) * w + rx * lu * .5, az + uz * (e + .5) * w + rz * lu * .5, math.atan2(rx, rz) + math.pi * (hr(n, e, 'v') < .5) + (.16 * (hr(n, e, 'g') - .3) if mo else 0), (10 if mo else 0) + int(hr(n, e, 't') * 4), n, e)
 
 # ---------------------------------------------------------------- un riquadro: riempimento, materiali, cordoli
 CR = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3)); QU = np.ones((3, 3), np.uint8)
@@ -388,6 +409,21 @@ def sdf(m):
     if m.all(): return np.full((TPX, TPX), 255, np.float32)
     u = m.astype(np.uint8); d = np.where(m, cv2.distanceTransform(u, cv2.DIST_L2, 5) - .5, .5 - cv2.distanceTransform(1 - u, cv2.DIST_L2, 5))[MG:-MG, MG:-MG] * PX
     return np.clip(128 + d.reshape(TPX, 2, TPX, 2).mean((1, 3)) * 127 / SDR, 0, 255)
+def liscia(m, giro):   # i cambi di materiale durano almeno 1,5 m lungo il cordolo
+    m = m.copy(); n = len(m); c = np.nonzero(m != np.roll(m, 1))[0]
+    for a, b in zip(c, np.r_[c[1:], c[:1] + n]):
+        if b - a < 3: m[np.arange(a, b) % n] = m[a - 1]
+    return m
+def compatta(c, ox, oz):   # centimetri dall'angolo del riquadro, poi differenze
+    q = np.round((np.asarray(c, float)[:, :2] - (ox, oz)) * 100).astype(int); return np.r_[q[:1], np.diff(q, axis=0)].ravel().tolist()
+def tieni(c, tol):   # Douglas-Peucker su x, z e larghezza: quali punti restano
+    k = np.zeros(len(c), bool); k[[0, -1]] = True; S = [(0, len(c) - 1)]
+    while S:
+        a, b = S.pop()
+        if b - a < 2: continue
+        d = c[b] - c[a]; L = d @ d; p = c[a + 1:b] - c[a]; u = np.clip(p @ d / L, 0, 1)[:, None] if L > 1e-9 else 0; e = np.linalg.norm(p - u * d, axis=1); i = int(e.argmax())
+        if e[i] > tol: i += a + 1; k[i] = True; S += [(a, i), (i, b)]
+    return k
 def rle(a):
     v = a.ravel(); c = np.r_[0, np.nonzero(np.diff(v))[0] + 1, len(v)]; return [int(q) for a_, b_ in zip(c[:-1], c[1:]) for q in (v[a_], b_ - a_)]
 
@@ -457,15 +493,22 @@ def riquadro(k):
         a = q.get('ang')
         if a is None: c = np.array(p.minimum_rotated_rectangle.exterior.coords); e = max(range(2), key=lambda e: np.hypot(*(c[e + 1] - c[e]))); a = math.degrees(math.atan2(c[e + 1][1] - c[e][1], c[e + 1][0] - c[e][0]))
         m = disegna([p.buffer(.5)], ox, oz, k2, 32, n2, 1) > 0; lab_[m] = tav(q['mat'], a)
+    m2 = np.array([q[0] == 2 for q in PAL2])[lab_]   # corso Mazzini: gli angoli con le altre vie sono tutti di porfido
+    if m2.any() and not m2.all():
+        k_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)); g_ = (cv2.dilate(m2.astype(np.uint8), k_) > 0) & (cv2.dilate((~m2).astype(np.uint8), k_) > 0); rm = m2 & ~g_; g_ |= rm & (cv2.morphologyEx(rm.astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8)) == 0) & (cv2.dilate(g_.astype(np.uint8), k_) > 0); a2 = next(q[1] for q in PAL2 if q[0] == 2); lab_[g_] = tav(13, a2)
     MT = lab_[32:-32, 32:-32]; MAT = np.array([q[0] for q in PAL2]); ANG = np.array([q[1] for q in PAL2])
     HM = cv2.resize(MAT[lab_].astype(np.uint8), (int(n2 * HP / 256),) * 2, interpolation=cv2.INTER_NEAREST); q = 32 * HP // 256; HM = cv2.copyMakeBorder(HM, max(0, MG - q), max(0, MG - q), max(0, MG - q), max(0, MG - q), cv2.BORDER_REPLICATE); q = (HM.shape[0] - N) // 2; HM = HM[q:q + N, q:q + N]
     P &= ~(pal & np.isin(HM, (6, 8)))          # ardesia e mosaico: il bordo di ciottoli segue i muri
+    # angoli arrotondati anche nella mappa delle superfici, come i cordoli che ci passano sopra: se no la pavimentazione spunta in strada
+    if P.any():
+        m = cv2.GaussianBlur(A.astype(np.float32), (0, 0), 3.0) > .5; m &= ~pal; d_ = cv2.morphologyEx((m != A).astype(np.uint8), cv2.MORPH_OPEN, CR) > 0; d_ &= (cv2.dilate(P.astype(np.uint8), QU, iterations=3) > 0) & U & ~pal & ~mur
+        A = np.where(d_, m, A); P = np.where(d_, ~m, P)
     # superfici nuove: dove non cambia niente i pixel restano quelli di prima
     nuovo = orig(k).copy(); m0 = np.s_[MG:-MG, MG:-MG]
     for ch, a, b in ((0, A0, A), (1, P0, P)):
         c = a != b
         if not c.any(): continue
-        v = cv2.dilate(c.astype(np.uint8), np.ones((13, 13), np.uint8)) > 0; v = v[m0].reshape(TPX, 2, TPX, 2).any((1, 3)); nuovo[..., ch] = np.where(v, sdf(b), nuovo[..., ch])
+        v = cv2.dilate(c.astype(np.uint8), np.ones((13, 13), np.uint8)) > 0; v = v[m0].reshape(TPX, 2, TPX, 2).any((1, 3)); v2 = sdf(b).round().astype(np.uint8); nuovo[..., ch] = np.where(v & (np.abs(v2.astype(int) - nuovo[..., ch]) > 6), v2, nuovo[..., ch])
     b = nuovo[..., 2]; am = (nuovo[..., 0] >= 128) | (nuovo[..., 1] >= 128); vm = (orig(k)[..., 0] >= 128) | (orig(k)[..., 1] >= 128); b[am & ~vm] = 128
     porf = HM[m0][::2, ::2]; b[(nuovo[..., 1] >= 128) & (nuovo[..., 0] < 128) & np.isin(porf, (8, 9)) & (b < 60)] = 128
     # cordoli: il bordo dell'asfalto dove di là c'è pavimentazione
@@ -478,7 +521,7 @@ def riquadro(k):
         for c in cc:
             c = c[:, 0, :].astype(np.float32); n = len(c)
             if n < 24: continue
-            s = ndimage.gaussian_filter1d(c, 3.0, axis=0, mode='wrap'); s = s[::3]; n = len(s); t_ = np.roll(s, -1, 0) - np.roll(s, 1, 0); t_ /= np.hypot(*t_.T)[:, None] + 1e-6; nn = np.c_[-t_[:, 1], t_[:, 0]]
+            s = ndimage.gaussian_filter1d(c, 1.8, axis=0, mode='wrap'); s = s[::3]; n = len(s); t_ = np.roll(s, -1, 0) - np.roll(s, 1, 0); t_ /= np.hypot(*t_.T)[:, None] + 1e-6; nn = np.c_[-t_[:, 1], t_[:, 0]]
             g = lambda M, p: M[np.clip(np.round(p[:, 1]).astype(int), 0, N - 1), np.clip(np.round(p[:, 0]).astype(int), 0, N - 1)]
             if g(A, s + nn * 3).mean() > .5: nn = -nn; destra = False
             else: destra = True
@@ -486,8 +529,8 @@ def riquadro(k):
             for d in np.arange(.5, 3.6, .25):
                 p = s + nn * d * K; vivo &= g(PV, p) & (g(dAs, p) >= d * .86 - .12);   # oltre la metà di un'isola tocca al cordolo di fronte
                 W[vivo] = d
-            oltre = vivo & g(PV, s + nn * 4.2 * K); W = np.minimum(W + .12, 3.0)
-            wx, wz = ox + (s[:, 0] - MG + .5) * PX, oz + (s[:, 1] - MG + .5) * PX; nella = (wx >= ox) & (wx < ox + T) & (wz >= oz) & (wz < oz + T); ok = (W >= .85) & nella
+            W = np.minimum(W + .12, 3.0)
+            wx, wz = ox + (s[:, 0] - MG + .5) * PX, oz + (s[:, 1] - MG + .5) * PX; nella = (wx >= ox) & (wx < ox + T) & (wz >= oz) & (wz < oz + T); nella |= np.roll(nella, 1) | np.roll(nella, -1); ok = (W >= .5) & nella
             if not ok.any(): continue
             if zk is not None: ok &= zk.query(np.c_[wx, wz])[0] > 0; dz_, iz = zk.query(np.c_[wx, wz], k=min(3, zk.n)); dz_ = np.atleast_2d(dz_.T).T; iz = np.atleast_2d(iz.T).T
             for q in r.zeb + [q for e in (-1, 0, 1) for f in (-1, 0, 1) if e or f for q in (R[f'{i + e}_{j + f}'].zeb if f'{i + e}_{j + f}' in R else [])]:   # davanti alle strisce il marciapiede scende
@@ -495,26 +538,34 @@ def riquadro(k):
             if tun is not None: ok &= tun.query(np.c_[wx, wz])[0] > 12
             for e in np.nonzero(ok)[0]:   # niente gradini: il piano di là deve essere quello della strada
                 q = quota(wx[e], wz[e])
-                while W[e] >= .85 and max(abs(quota(wx[e] + nn[e, 0] * W[e] * w, wz[e] + nn[e, 1] * W[e] * w) - q) - .1 * W[e] * w for w in (.5, 1)) > .1: W[e] -= .5; oltre[e] = True
-                if W[e] < .85: ok[e] = False
-            W = ndimage.minimum_filter1d(W, 5, mode='wrap'); Q = np.round(np.maximum(.85, np.floor(W * 2.5) / 2.5), 2); mt = lab_[np.clip(((wz - oz) * k2 + 32).astype(int), 0, n2 - 1), np.clip(((wx - ox) * k2 + 32).astype(int), 0, n2 - 1)]
-            if ok.all(): st = [(0, n)]; dup = 1
-            else: z0 = int(np.nonzero(~ok)[0][0]); ok, W, Q, mt, oltre, wx, wz, nn = (np.roll(q, -z0, 0) for q in (ok, W, Q, mt, oltre, wx, wz, nn)); dup = 0
+                while W[e] >= .5 and max(abs(quota(wx[e] + nn[e, 0] * W[e] * w, wz[e] + nn[e, 1] * W[e] * w) - q) - .1 * W[e] * w for w in (.5, 1)) > .1: W[e] -= .3
+                if W[e] < .5: ok[e] = False
+            giro = bool(ok.all()); W = ndimage.gaussian_filter1d(ndimage.minimum_filter1d(np.where(ok, W, 9), 5, mode='wrap'), 1.2, mode='wrap'); W = np.minimum(W, 3.0); oltre = g(PV, s + nn * (W + .25)[:, None] * K) | g(PV, s + nn * (W + .6)[:, None] * K) | g(PV, s + nn * (W + 1)[:, None] * K)
+            mt = lab_[np.clip(((wz - oz) * k2 + 32).astype(int), 0, n2 - 1), np.clip(((wx - ox) * k2 + 32).astype(int), 0, n2 - 1)]; mt = liscia(mt, giro)
+            z0 = int(np.nonzero(~ok)[0][0]) if not giro else next((q for q in range(n) if mt[q] != mt[q - 1]), 0); ok, W, mt, oltre, wx, wz, nella = (np.roll(q, -z0, 0) for q in (ok, W, mt, oltre, wx, wz, nella)); uno = giro and (mt == mt[0]).all()
             for a, b in tratti(ok):
+                Lt = np.hypot(np.diff(wx[a:b + 1]), np.diff(wz[a:b + 1])).sum()
+                if Lt < 1.6 or np.median(W[a:b + 1]) < .7: continue
                 e = a
                 while e <= b:
                     f = e
-                    while f < b and Q[f + 1] >= Q[e] - .01 and Q[f + 1] <= Q[e] + .45 and mt[f + 1] == mt[e]: f += 1
-                    f2 = min(b, f + 1) if f < b else f; L = LineString(np.c_[wx[e:f2 + 1], wz[e:f2 + 1]]) if f2 > e else None
-                    if L is not None and L.length > (1.2 if f < b or e > a else 2.2):
-                        c = np.array(L.simplify(.05).coords); c = c if destra else c[::-1]; w = float(Q[e:f + 1].min()); sf = 1 if oltre[e:f + 1].mean() > .5 else 0
-                        for h in range(0, len(c) - 1, 15): sw.append([int(MAT[mt[e]]), round(w, 2), [q for p in c[h:h + 16] for q in F2(*p)], int(ANG[mt[e]]), sf])
-                    e = f + 1 if f2 == f or f2 == e else f2
+                    while f < b and mt[f + 1] == mt[e]: f += 1
+                    v = np.arange(e, min(b, f + 1) + 1)
+                    if uno: v = np.r_[v, 0]
+                    elif giro and f == b: v = np.r_[v, 0]
+                    if len(v) > 1:
+                        c = np.c_[wx[v], wz[v], W[v] * .35]; t = tieni(c, .06); w = np.where(oltre[v], -1, 1) * np.round(W[v], 2); cambia = np.nonzero(np.diff(oltre[v]))[0]; t[cambia] = True; t[np.minimum(cambia + 1, len(v) - 1)] = True
+                        fl = (4 if uno else 0) + (1 if e == a and not giro and nella[a - 1] else 0) + (2 if f == b and not giro and nella[(b + 1) % n] else 0); c, w = c[t], w[t]
+                        if not destra: c, w = c[::-1], w[::-1]; fl = fl & 4 | (fl & 1) << 1 | (fl & 2) >> 1
+                        sw.append([int(MAT[mt[e]]), [int(round(q * 10)) or 1 for q in w.tolist()], compatta(c, ox, oz), int(ANG[mt[e]]), fl])
+                    e = f + 1
     for x, z, a, l, w in AIU:
         if not (ox <= x < ox + T and oz <= z < oz + T): continue
         fx, fz = math.sin(a), math.cos(a); rx, rz = -fz, fx   # la striscia ha il cordolo a sinistra e la terra a destra
-        sw.append([12, round(w, 2), F2(x - fx * l / 2 - rx * w / 2, z - fz * l / 2 - rz * w / 2, x + fx * l / 2 - rx * w / 2, z + fz * l / 2 - rz * w / 2), int(round(math.degrees(math.atan2(fz, fx)))) % 180, 0]); o['ai'].append([*F2(x, z), round(a, 3), l, round(w, 2)])
-    d = json.load(open(os.path.join(D, 't', k + '.json'))); usa = np.unique(MT); mappa = {int(q): e for e, q in enumerate(usa)}; mtc = np.vectorize(mappa.get)(MT)
+        sw.append([12, [round(w * 10)] * 2, compatta([(x - fx * l / 2 - rx * w / 2, z - fz * l / 2 - rz * w / 2), (x + fx * l / 2 - rx * w / 2, z + fz * l / 2 - rz * w / 2)], ox, oz), int(round(math.degrees(math.atan2(fz, fx)))) % 180, 0]); o['ai'].append([*F2(x, z), round(a, 3), l, round(w, 2)])
+    d = json.load(open(os.path.join(D, 't', k + '.json'))); usa = np.unique(MT); mappa = {int(q): e for e, q in enumerate(usa)}; mtc = np.vectorize(mappa.get)(MT).ravel()
+    vede = cv2.dilate(((nuovo[..., 1] > 60)).astype(np.uint8).reshape(256, 2, 256, 2).max((1, 3)), np.ones((5, 5), np.uint8)).ravel() > 0   # dove non c'è pavimentazione vale quello di prima: file più corto
+    if vede.any(): mtc = mtc[np.maximum.accumulate(np.where(vede, np.arange(65536), np.argmax(vede)))]
     su = dict(mt=[[PAL2[q] for q in usa], rle(mtc)], sw=sw, dec=o['dec'], cars=o['cars'], sg=o['sg'], ai=o['ai'], pr=o['pr'], no={a: sorted(set(map(lambda q: tuple(q) if isinstance(q, list) else q, b))) for a, b in o['no'].items() if b})
     # auto di prima finite sul marciapiede nuovo o dentro un'aiuola
     if not (P0 | A0).any(): su = None
@@ -523,7 +574,7 @@ def riquadro(k):
     json.dump(d, open(os.path.join(D, 't', k + '.json'), 'w'), separators=(',', ':')); return k, scrivi_png(k, orig(k), nuovo), len(sw)
 
 for n_, v_ in enumerate(VIE): sosta(v_, n_)
-incroci(); fermate(); minuti(); zebrate()
+incroci(); fermate(); minuti(); zebrate(); pettini()
 for q_ in CFG['aiuole']: AIU.append(tuple(q_))
 for q_ in CFG['segni']: segno(*q_)
 ASF_T = STRtree(ASF) if ASF else None; PEDT = STRtree([p[0] for p in PED]); log('sosta e segni', dict(conta))
