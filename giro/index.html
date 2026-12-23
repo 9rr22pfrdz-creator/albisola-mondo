@@ -39,7 +39,7 @@ button:focus-visible{outline:3px solid var(--blu);outline-offset:2px}[hidden]{di
 <section id="pun" class="gran" hidden><div class="cap"><div><h2 id="pt"></h2><p id="pd"></p></div><button class="x" data-x aria-label="Chiudi">✕</button></div><div class="corpo" id="pc"></div></section>
 <section id="inv" class="gran" hidden><div class="cap"><div><h2>Manda le foto</h2><p id="ic"></p></div><button class="x" data-x aria-label="Chiudi">✕</button></div><div class="corpo lista" id="ip"></div></section>
 <input id="cam" type="file" accept="image/*" capture="environment" tabindex="-1" aria-label="Fotocamera"><input id="lib" type="file" accept="image/*" tabindex="-1" aria-label="Libreria">
-<div id="via"><h1>Dove sono</h1><p id="vt">Ti fa vedere dove sei sulla mappa e ti avvisa a voce quando un punto è vicino. Le foto le fai qui, anche senza campo. Posizione e foto restano sul telefono finché non le mandi tu.</p><button id="go" class="pri">Avvia</button><p style="font-size:14px">Mappa: dati © OpenStreetMap contributors e Regione Liguria.</p></div>
+<div id="via"><h1>Dove sono</h1><p id="vt">Ti fa vedere dove sei sulla mappa e ti avvisa a voce quando un punto è vicino. Le foto le fai qui, anche senza campo. Posizione e foto restano sul telefono finché non le mandi tu.</p><button id="go" class="pri">Avvia</button><a class="lnk" href="auto.html">Strade in auto con la camera 360</a><p style="font-size:14px">Mappa: dati © OpenStreetMap contributors e Regione Liguria.</p></div>
 <script>
 {
 const $ = (q) => document.querySelector(q), st = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('giro-' + k)); localStorage.setItem('giro-' + k, JSON.stringify(v)); } catch { return null; } };
