@@ -24,7 +24,11 @@ export class Walker {
     this.speed = 0; this.ph = 0; this.airT = 0; this.sprinting = false; this.events = []; this.boxes = []; this.jumpCD = 0;
   }
   // pk (gt60, js/parkour.js, solo il protagonista): si sta in piedi anche su tetti, veicoli, cassonetti, e si scavalca
-  surf(x, z) { const g = this.w.surfaceAt(x, z, this.y - 0.6); return this.pk ? this.pk.piano(x, z, g) : g; }
+  surf(x, z) {
+    let g = this.w.surfaceAt(x, z, this.y - 0.6); if (!this.pk) return g;
+    if (g < this.y - 0.5 && !this.swim) { const t = this.w.groundAt(x, z); if (t - g > 2.6 && this.y > t - 0.5) g = t; }   // sul prato sopra una galleria poco profonda: si sta sul terreno, non si sprofonda fino all'asfalto di sotto
+    return this.pk.piano(x, z, g);
+  }
   place(x, z, a, yHint) {
     if (this.pk) this.pk.stop();
     this.x = x; this.z = z; this.a = a; this.vx = this.vz = this.vy = 0; this.speed = 0; this.ground = true; this.swim = false; this.stun = 0;
@@ -54,7 +58,7 @@ export class Walker {
           const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = clamp(((nx - s[0]) * dx + (nz - s[1]) * dz) / L2, 0, 1), yc = pk && c.h !== undefined ? c.ya + (c.yb - c.ya) * t : c.y;   // yc: il piede del muro lì accanto, non quello del capo più basso (in salita ci si passava attraverso, gt60)
           if (y > yc + Math.max(2.5, pk ? c.h || 0 : 0) || y < yc - 2.3) continue;
           if (c.w) { if (c.w.dead) continue; if (y > yc + (c.h || c.w.h || 1) - 0.12) continue; }   // muretto saltato
-          const px = s[0] + dx * t, pz = s[1] + dz * t, ex = nx - px, ez = nz - pz, d = Math.hypot(ex, ez) || 1e-3, m = R + (pk ? clamp(c.hw || 0, 0.08, 0.45) : 0.08);   // siepi e muri spessi: il corpo resta fuori dalla loro faccia (gt60)
+          const px = s[0] + dx * t, pz = s[1] + dz * t, ex = nx - px, ez = nz - pz, d = Math.hypot(ex, ez) || 1e-3, m = R + (pk ? clamp((c.hw || 0) - 0.08, 0.08, 0.4) : 0.08);   // siepi e muri spessi: il corpo resta fuori dalla loro faccia (gt60)
           if (d < m) {
             // resto dal lato da cui arrivo (il muro non si attraversa nemmeno a scatti)
             const side = (this.x - px) * ex + (this.z - pz) * ez;

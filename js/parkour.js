@@ -58,7 +58,7 @@ const oggetto = (c) => c.o && c.y0 !== undefined && !(c.b && c.b.dead) && (c.o[4
 
 export class Parkour {
   constructor(hero) {
-    this.h = hero; this.w = hero.w; hero.pk = this; this.on = false; this.k = ''; this.cool = 0; this.alti = []; this.ax = 1e9; this.az = 1e9; this.ay = 0; this.at = 0; this.cap = -1; this.n = 0; this.spento = false; this.lato = 1; this.M = null; this.fiato = 0;
+    this.h = hero; this.w = hero.w; hero.pk = this; this.on = false; this.k = ''; this.cool = 0; this.alti = []; this.ax = 1e9; this.az = 1e9; this.ay = 0; this.at = 0; this.cap = -1; this.n = 0; this.spento = false; this.lato = 1; this.M = null; this.pre = 0;
     this.clipFn = (w, dt) => this.posa(w, dt);
   }
   // fuori dal suo mondo (negozi, casa) o spento da chi chiama: niente parkour
@@ -84,7 +84,7 @@ export class Parkour {
   cimaV(b, x, z, e = 0) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, lf = dx * s + dz * k, ls = dx * k - dz * s; return Math.abs(lf) < b.L / 2 + e && Math.abs(ls) < b.W / 2 + e ? b.y + altoVeic(tipoV(b), lf, ls) : -INF; }
   // suolo più appoggi (Walker.surf): contano solo le cime che i piedi hanno già raggiunto
   piano(x, z, g) {
-    const y = this.h.y; for (const c of this.alti) { if (c.b && c.b.dead) continue; const t = this.cima(c, x, z); if (t > g && t < y + (c.r ? 0.45 : 0.3)) g = t; }
+    if (!this.attivo) return g; const y = this.h.y; for (const c of this.alti) { if (c.b && c.b.dead) continue; const t = this.cima(c, x, z); if (t > g && t < y + (c.r ? 0.45 : 0.3)) g = t; }
     if (y > g + 0.3) for (const b of this.h.boxes) { if (Math.abs(b.x - x) > 7 || Math.abs(b.z - z) > 7) continue; const v = VEHICLES[tipoV(b)]; if (!v || v.two) continue; const t = this.cimaV(b, x, z); if (t > g && t < y + 0.45) g = t; }
     return g;
   }
@@ -214,6 +214,8 @@ export class Parkour {
   update(dt, inp) {
     const h = this.h; if (this.cool > 0) this.cool -= dt;
     if (!this.attivo) { if (this.on) this.stop(); this.cap = -1; h.capriola = -1; this.alti.length = 0; return false; }
+    // salto premuto un attimo prima del tempo (a fine mossa, appena prima di toccare terra): vale appena si può, così le mosse si legano
+    if (inp.pk) { if (inp.jump && this.k !== 'appeso' && (this.on || !h.ground || h.jumpCD > 0)) this.pre = 0.2; else if (this.pre > 0) { this.pre -= dt; if (!this.on && h.ground && h.jumpCD <= 0 && this.cap < 0) { inp.jump = true; this.pre = 0; } } }
     if (this.on) { if (h.down > 0 || h.swim || h.stun > 0.3) this.stop(); else { this.passo(dt, inp); return true; } }
     this.aggiorna(dt); if (h.molle > 0) h.molle = Math.max(0, h.molle - dt * 2.6);
     if (this.cap >= 0) {   // capriola: si va avanti da soli, il salto la chiude
@@ -267,6 +269,7 @@ export class Parkour {
     const h = this.h; this.on = true; this.k = k; this.M = M; this.t = 0; this.D = D; this.ev = 0; this.a0 = h.a; this.a1 = Math.atan2(M.nx, M.nz); let da = this.a1 - this.a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; this.da = da;
     this.r0 = h.y - M.top; this.f0 = -M.s0; const lx = h.x - M.ox, lz = h.z - M.oz; this.sl = lx * M.nz - lz * M.nx; this.f0 += lx * M.nx + lz * M.nz; this.x0 = h.x; this.z0 = h.z;
     h.ground = false; h.vy = 0; h.airT = 0; h.clip = this.clipFn; h.strafe = 0; h.guard = 0; this.u = 0; h.mani = h.feet = null; this.cap = -1; h.capriola = -1;
+    if (k !== 'appeso') this.D = Math.max(D, Math.min(0.85, 3.4 * Math.abs(this.sl) / Math.max(4, Math.hypot(h.vx, h.vz))));   // preso di sbieco vicino a uno spigolo: il tempo di spostarsi di lato senza schizzare
     const c = h.tired ? 0.5 : 1; h.stamina = Math.max(0, h.stamina - { volteggio: 0.015, monta: 0.02, sali: 0.05, appeso: 0.02, su: 0.05 }[k] * c); h.rest = 0.4; if (h.tired) this.D *= 1.2;
     h.events.push({ t: 'pk', k, s: 'via' });
   }
@@ -336,9 +339,9 @@ export class Parkour {
   passo(dt, inp) {
     const h = this.h, M = this.M; this.t += dt; h.jumpCD = 0.15; if (this.k === 'appeso') return this.appeso(dt, inp);
     const u = this.u = Math.min(1, this.t / this.D); for (; this.ev < this.suoni.length && u >= this.suoni[this.ev][0]; this.ev++) h.events.push({ t: 'pk', k: this.k, s: this.suoni[this.ev][1] });
-    const x1 = h.x, y1 = h.y, z1 = h.z, P = curva(this.P, u), g = curva(this.G, u)[0], sl = this.sl * (1 - ss(0, 0.4, u)), r = Math.max(g, P[1] - 0.95); P[0] += (this.f0 - this.P[0][1]) * (1 - ss(0, 0.35, u));   // dal punto esatto in cui il corpo si trova, senza scatti
+    const x1 = h.x, y1 = h.y, z1 = h.z, P = curva(this.P, u), g = curva(this.G, u)[0], sl = this.sl * (1 - ss(0, 0.45, u)), r = Math.max(g, P[1] - 0.95); P[0] += (this.f0 - this.P[0][1]) * (1 - ss(0, 0.35, u));   // dal punto esatto in cui il corpo si trova, senza scatti
     this.al = ss(0, Math.min(0.3, 0.12 / this.D), u); h.a = this.a0 + this.da * this.al;
-    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + 0.4) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8)); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
+    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + 0.4) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
     const v = Math.hypot(h.x - x1, h.z - z1) / Math.max(dt, 1e-3); h.speed = Math.min(v, 9); h.vx = M.nx * this.vf; h.vz = M.nz * this.vf;
     if (u >= 1) this.fine();
   }
@@ -351,6 +354,7 @@ export class Parkour {
   }
   // interrotta (scoppio, spostamento, morte): il corpo torna alla fisica fuori dai muri
   stop() {
+    this.pre = 0;
     if (!this.on) { this.cap = -1; this.h.capriola = -1; return; } const h = this.h, M = this.M, f = (h.x - M.px) * M.nx + (h.z - M.pz) * M.nz; this.on = false; this.k = ''; this.M = null; if (h.clip === this.clipFn) h.clip = null; h.mani = h.feet = null; this.cool = 0.4;
     if (M.su && f > 0.12 && h.y > M.top - 0.35) h.y = Math.max(h.y, M.top); else if (f > -0.45 && (f < M.T * 0.5 || M.T < 0)) this.indietro(M); this.ax = 1e9;
   }
@@ -393,7 +397,7 @@ export class Parkour {
     const mani = h.mani = {}, feet = h.feet = { w: 1, polo: 1 };
     if (this.k === 'appeso') return this.posaAppeso(T, mani, feet, dt);
     const u = this.u, K = curva(this.K, u), P = this.pel || curva(this.P, u); T.lean = K[0]; T.cu = K[1]; T.hz = K[2]; T.head = K[3]; T.hy = clamp(this.M.top + P[1] - h.y, 0.2, 1.1);
-    const B = this.B, la = curva(B.la, u)[0], az = curva(B.az, u)[0], lf = curva(B.lf, u)[0], pz = this.presa ? curva(this.presa, u)[0] : 0; T.la = T.ra = la - T.lean * 0.5; T.az = az; T.lz = -az; T.rz = az; T.lf = T.rf = lf; const sl = this.sl * (1 - ss(0, 0.4, u));
+    const B = this.B, la = curva(B.la, u)[0], az = curva(B.az, u)[0], lf = curva(B.lf, u)[0], pz = this.presa ? curva(this.presa, u)[0] : 0; T.la = T.ra = la - T.lean * 0.5; T.az = az; T.lz = -az; T.rz = az; T.lf = T.rf = lf; const sl = this.sl * (1 - ss(0, 0.45, u));
     for (const sd of [-1, 1]) { const q = curva(this.A[sd], u), p = this.loc(q[0], q[1], q[2] + sl); feet[sd] = p; legTo(T, sd, p); }
     for (const sd of [-1, 1]) { const q = this.H[sd] && curva(this.H[sd], u); if (!q || q[3] < 0.01) continue; this.mano(T, mani, sd, [q[0], q[1], q[2] + sl], clamp(q[3], 0, 1), pz); }
     h.presa = pz * 0.6; return T;
