@@ -91,13 +91,13 @@ function percorri(c) {
   if (PASSO && !O.some((o) => Math.hypot(o[0] - PASSO[0], o[1] - PASSO[1]) < PASSO[2])) return;
   let k = 0, f = 0; const pos = () => { const j = Math.min(n - 2, k); return [X[j] + (X[j + 1] - X[j]) * f, Z[j] + (Z[j + 1] - Z[j]) * f, Math.atan2(X[j + 1] - X[Math.max(0, j - 1)], Z[j + 1] - Z[Math.max(0, j - 1)]), O[j][2] + (O[j + 1][2] - O[j][2]) * f]; };
   let [x, z, yaw, y] = pos(); car.place(x, z, yaw); car.y = w.surfaceAt(x, z, y + 1.5); if (car.sosta) car.sosta();
-  let cy = car.y + 2.44, y1 = car.y, y2 = car.y, p1 = 0, p2 = 0, c1 = cy, c2 = cy, m1 = 0, m2 = 0, fr = 0, was = false, cx = x - Math.sin(yaw) * 5, cz = z - Math.cos(yaw) * 5; const tr = [null, null, null]; let quad = 0;
+  const yS = () => car.yS ?? car.y; let cy = car.y + 2.44, y1 = car.y, y2 = car.y, p1 = 0, p2 = 0, c1 = cy, c2 = cy, m1 = 0, m2 = 0, fr = 0, was = false, cx = x - Math.sin(yaw) * 5, cz = z - Math.cos(yaw) * 5; const tr = [null, null, null]; let quad = 0;
   while (k < n - 2) {
     const v = V[Math.min(n - 1, k)] || 3; let adv = Math.max(2, v) * DT; km += adv / 1000;
     for (;;) { const j = Math.min(n - 2, k), L = Math.hypot(X[j + 1] - X[j], Z[j + 1] - Z[j]) || 1e-6; if (f + adv / L < 1 || k >= n - 2) { f += adv / L; break; } adv -= (1 - f) * L; f = 0; k++; }
     [x, z, yaw, y] = pos(); const v2 = Math.max(2, v), x0 = x - Math.sin(yaw) * v2 * DT, z0 = z - Math.cos(yaw) * v2 * DT;
     car.x = x0; car.z = z0; car.yaw = yaw; car.u = v2; car.v = car.r = 0; car.lastAx = 0; car.gear = 3; const T = performance.now(); car.step(DT, FERMO); tFis += performance.now() - T; passi++; car.x = x; car.z = z; car.yaw = yaw; car.events.length = 0;
-    if (Math.abs(car.y - y) > 4) { car.y = w.surfaceAt(x, z, y + 1.5); if (car.sosta) car.sosta(); y1 = y2 = car.y; quad = 0; }   // rete e mondo non si parlano: si riparte
+    if (Math.abs(car.y - y) > 4 || !w.tileAt(x, z)) { car.y = w.surfaceAt(x, z, y + 1.5); if (car.sosta) car.sosta(); cy = car.y + 2.44; cx = x - Math.sin(yaw) * 5; cz = z - Math.cos(yaw) * 5; quad = 0; if (!w.tileAt(x, z)) continue; }   // fuori dal mondo, o rete e mondo a quote diverse: si riparte
     // gradini sulle tre tracce: scarto dalla pendenza media, in 10 cm
     const rx = -Math.cos(yaw), rz = Math.sin(yaw), tt = 0.75; let lift = 0;
     const nome = O[Math.min(n - 1, k)][3].name;
@@ -106,12 +106,12 @@ function percorri(c) {
       if (T) { T.s += v2 * DT; T.b.push([T.s, h]); while (T.b.length > 2 && T.s - T.b[0][0] > 2) T.b.shift(); const B = T.b, a = B[0], z1 = B[B.length - 1]; let i = B.length - 2; while (i > 0 && z1[0] - B[i][0] < 0.1) i--; const ds = z1[0] - B[i][0], sl = i > 2 ? (B[i][1] - a[1]) / Math.max(0.3, B[i][0] - a[0]) : 0, e = z1[1] - B[i][1] - sl * ds; if (i > 2 && Math.abs(e) - 0.12 * Math.max(0, ds - 0.1) > 0.03 && z1[0] > T.no) { T.no = z1[0] + 0.6; const c = classe(x, z, car.y, lift); st[c].grad++; peggio(x, z, Math.abs(e) * 20, KL[c], nome, 'gradino'); if (PASSO && Math.hypot(x - PASSO[0], z - PASSO[1]) < PASSO[2]) console.log('  gradino', e.toFixed(3), 'traccia', q - 1, 'a', x.toFixed(1), z.toFixed(1), KL[c], nome); } } else tr[q] = { s: 0, b: [[0, h]], no: 3 };
     }
     if (car.air && !was) { const c = classe(x, z, car.y, lift); st[c].air++; peggio(x, z, 10, KL[c], nome, 'stacco'); } was = car.air;
-    if (++fr % 2) continue; const D = 1 / 60, fx = Math.sin(yaw), fz = Math.cos(yaw), s = 1 - Math.exp(-7 * D), ty = car.y + 2.44, dd = 4.75 + 0.7 * Math.min(1, v / 55);
+    if (++fr % 2) continue; const D = 1 / 60, fx = Math.sin(yaw), fz = Math.cos(yaw), s = 1 - Math.exp(-7 * D), ty = yS() + 2.44, dd = 4.75 + 0.7 * Math.min(1, v / 55);
     cy += (ty - cy) * Math.min(1, s * 1.5); const ox = cx - car.x, oz = cz - car.z; cx = car.x + ox + (-fx * dd - ox) * s; cz = car.z + oz + (-fz * dd - oz) * s; const gm = w.surfaceAt(cx, cz, Math.min(cy, car.y + 3)) + 0.6; if (cy < gm) cy = gm;
-    const mira = Math.atan2((car.yS ?? car.y) + 0.8 - cy, dd + 4), pt = car.pitch; if (++quad < 4) { y2 = y1; y1 = car.y; p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira; continue; }
-    const c = classe(x, z, car.y, lift), q = 1 / (D * D), aY = (car.y - 2 * y1 + y2) * q / 9.81, aP = (pt - 2 * p1 + p2) * q, aC = (cy - 2 * c1 + c2) * q / 9.81, aM = (mira - 2 * m1 + m2) * q; y2 = y1; y1 = car.y; p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira;
+    const mira = Math.atan2(yS() + 0.8 - cy, dd + 4), pt = car.pitch; if (++quad < 4) { y2 = y1; y1 = yS(); p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira; continue; }
+    const c = classe(x, z, car.y, lift), q = 1 / (D * D), aY = (yS() - 2 * y1 + y2) * q / 9.81, aP = (pt - 2 * p1 + p2) * q, aC = (cy - 2 * c1 + c2) * q / 9.81, aM = (mira - 2 * m1 + m2) * q; y2 = y1; y1 = yS(); p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira;
     st[c].n++; st[c].m += v2 * D; segna(c, 'acc', aY, 0); segna(c, 'becc', aP, 1); segna(c, 'cam', aC, 2); segna(c, 'mira', aM, 3); if (Math.abs(aY) > 0.3) peggio(x, z, Math.min(3, Math.abs(aY)), KL[c], nome, 'scossone');
-    if (PASSO && Math.hypot(x - PASSO[0], z - PASSO[1]) < PASSO[2]) console.log(KL[c].padEnd(9), x.toFixed(1), z.toFixed(1), 'v', v.toFixed(1), 'y', car.y.toFixed(3), 'rete', y.toFixed(1), 'suolo', w.groundAt(x, z).toFixed(3), 'sup', w.surfaceAt(x, z, car.y).toFixed(3), 'a', aY.toFixed(2), 'becc', pt.toFixed(3), car.air ? 'ARIA' : '', lift ? 'marc' : '');
+    if (PASSO && Math.hypot(x - PASSO[0], z - PASSO[1]) < PASSO[2]) console.log(KL[c].padEnd(9), x.toFixed(1), z.toFixed(1), 'v', v.toFixed(1), 'y', car.y.toFixed(3), 'scocca', (yS() - car.y).toFixed(3), 'rete', y.toFixed(1), 'suolo', w.groundAt(x, z).toFixed(3), 'sup', w.surfaceAt(x, z, car.y).toFixed(3), 'a', aY.toFixed(2), 'becc', pt.toFixed(3), car.air ? 'ARIA' : '', lift ? 'marc' : '');
   }
 }
 if (opt('guida')) await guida(); else {
@@ -139,7 +139,7 @@ async function guida() {
           let bd = 1e9; for (let q = k; q < Math.min(n, k + 30); q++) { const d = Math.hypot(X[q] - car.x, Z[q] - car.z); if (d < bd) { bd = d; k = q; } }
           const la = Math.min(n - 1, k + Math.round((4 + Math.abs(car.u) * 0.35) / 0.5)); let da = Math.atan2(X[la] - car.x, Z[la] - car.z) - car.yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
           const sp = Math.abs(car.u), mx = Math.max(0.1, Math.min(0.58, 0.58 - sp * 0.0105)); const st_ = Math.atan(2 * 2.6 * Math.sin(da) / Math.max(4, Math.hypot(X[la] - car.x, Z[la] - car.z))); car.update(1 / 60, { thr: car.u < v ? 1 : 0, brk: car.u > v + 1 ? 0.3 : 0, steer: Math.max(-1, Math.min(1, -st_ / mx)), hand: 0, analog: 1 });
-          if (car.air) aria++; for (const ev of car.events) if (ev.t === 'hit') { urti++; if (!dove) dove = 'urto ' + ev.v.toFixed(1) + ' a ' + car.x.toFixed(0) + ',' + car.z.toFixed(0); } car.events.length = 0; if (fr++ > 3) amax = Math.max(amax, Math.abs(car.y - 2 * y1 + y2) * 3600 / 9.81); y2 = y1; y1 = car.y; dev = Math.max(dev, bd);
+          if (car.air) aria++; for (const ev of car.events) if (ev.t === 'hit') { urti++; if (!dove) dove = 'urto ' + ev.v.toFixed(1) + ' a ' + car.x.toFixed(0) + ',' + car.z.toFixed(0); } car.events.length = 0; if (fr++ > 3) amax = Math.max(amax, Math.abs((car.yS ?? car.y) - 2 * y1 + y2) * 3600 / 9.81); y2 = y1; y1 = car.yS ?? car.y; dev = Math.max(dev, bd);
         }
         tot++; const fine = k >= ib - 1, male = urti || aria || dev > 2 || !fine; if (male) ko++; if (male || opt('tutte')) console.log(male ? 'KO' : 'ok', (e.name || 'galleria').padEnd(28), 'da', X[a].toFixed(0), Z[a].toFixed(0), 'a', (v * 3.6).toFixed(0), 'km/h | urti', urti, '| fotogrammi in aria', aria, '| fuori corsia max', dev.toFixed(1), 'm | acc max', amax.toFixed(2), 'g', fine ? '' : '| NON ARRIVA (x ' + car.x.toFixed(0) + ' z ' + car.z.toFixed(0) + ')', dove);
         viste.add(e.i);

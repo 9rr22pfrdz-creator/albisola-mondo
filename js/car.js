@@ -52,6 +52,7 @@ export class Car {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0; this.lean = 0; this.leanV = 0; this.dem = 0;
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
+    this.yS = 0; this.vS = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
     this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt51; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // il NOS spinge solo col gas giù, in marcia avanti, con le ruote a terra e un po' di velocità (gt58)
@@ -74,7 +75,10 @@ export class Car {
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
     if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : this.w.surfaceAt(x, z); }
     if (this.S.volo) placeVolo(this); else this.A = null;
+    this.sosta();
   }
+  // scocca ferma sulle molle alla quota di adesso (messo giù, rimesso in strada, sceso)
+  sosta() { this.yS = this.y; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = this.y; }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
@@ -133,6 +137,19 @@ export class Car {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
     const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
     for (let i = 0; i < n; i++) this.step(h, inp);
+    if (this.S.volo || this.S.boat) { this.yS = this.y; this.vS = 0; }
+  }
+  // sospensioni (gt60): car.y resta la quota della strada sotto l'auto (la fisica della guida, i salti e gli urti sono quelli di
+  // prima), la scocca (yS) ci sta sopra su molle smorzate e la camera segue la scocca. La strada che sentono le molle è la media
+  // delle quattro ruote; la sua velocità verticale entra già filtrata, così una salita costante non lascia indietro la scocca e
+  // il cambio di pendenza fra due triangoli del terreno non arriva più come una botta. In aria la scocca va con l'auto
+  molla(dt, z, pitch, roll) {
+    const e = this.yS - this.y; if (e > 0.6 || e < -0.6 || e !== e) { this.sosta(); return; }
+    const zr = this.air ? this.y : this.y + clamp(z, -0.1, 0.1), v0 = this.zr === undefined || Math.abs(zr - this.zr) > 0.6 ? 0 : clamp((zr - this.zr) / dt, -12, 12); this.zr = zr;
+    this.vR += (v0 - this.vR) * Math.min(1, dt * (this.air ? 60 : 22));
+    this.vS += (90 * (zr - this.yS) + 15 * (this.vR - this.vS)) * dt; this.yS += this.vS * dt;
+    const d = this.yS - this.y; if (d > 0.14) { this.yS = this.y + 0.14; if (this.vS > this.vR) this.vS = this.vR; } else if (d < -0.14) { this.yS = this.y - 0.14; if (this.vS < this.vR) this.vS = this.vR; }   // fine corsa
+    const w = this.air ? 1.6 : 15; this.pV += ((pitch - this.pitch) * w * w - 2 * w * this.pV) * dt; this.pitch += this.pV * dt; this.rV += ((roll - this.roll) * w * w - 2 * w * this.rV) * dt; this.roll += this.rV * dt;
   }
   step(dt, inp) {
     if (this.S.volo) return stepVolo(this, dt, inp);   // aerei, elicotteri e idrovolante: js/volo.js (gt59)
@@ -337,8 +354,7 @@ export class Car {
       else { this.vy = clamp(vyTerrain, -30, 30); this.y = want; }
       if (want > this.y + 1.2) { this.y = want; }
     }
-    this.pitch += (pitch - this.pitch) * Math.min(1, dt * (this.air ? 1 : 10));
-    this.roll += (roll - this.roll) * Math.min(1, dt * 10);
+    this.hF = hF; this.hB = hB; this.molla(dt, ground - yRef, pitch, roll);
     // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
     const lat = -this.u * this.r;   // >0 curva a destra
     const kB = S.rollK || 1;   // molle e barre più rigide: la scocca si muove meno

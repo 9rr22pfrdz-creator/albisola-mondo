@@ -266,7 +266,7 @@ const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
 const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf(veh)); return o.circles; };
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
-  M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) if (w.front) w.steer.rotation.y = 0; M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
+  M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) { w.spin.position.y = 0; if (w.front) w.steer.rotation.y = 0; } M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
   return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
     coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
@@ -2351,13 +2351,13 @@ function updateCamera(dt) {
       // con la velocità si allontana solo un poco (max +0.8 m / +1.3 m)
       const near = ST.cam === 0, pull = Math.min(Math.max(car.u, 0), 55) / 55, vv = VEHICLES[NOW.veh], ck = clamp(vv.L / 4.45, 0.92, 2.4), hk = Math.max(0, vv.H - 1.5);
       const d = ((near ? 4.75 : 7.2) + pull * (near ? 0.7 : 1.2)) * ck + hk * 1.3, hgt = (near ? 1.72 : 2.75) + ST.camPitch * 4 + hk * 1.05;
-      tx = car.x - fx * d; tz = car.z - fz * d; ty = car.y + hgt;
-      lx = car.x + fx * 4; ly = car.y + (near ? 0.8 : 0.9); lz = car.z + fz * 4; rate = near ? 7 : 6;
+      tx = car.x - fx * d; tz = car.z - fz * d; ty = car.yS + hgt;
+      lx = car.x + fx * 4; ly = car.yS + (near ? 0.8 : 0.9); lz = car.z + fz * 4; rate = near ? 7 : 6;
       if (ST.look) { const k2 = ST.look === 1 ? 0.5 : 0.25; lx = car.x + fx * 4 * k2; lz = car.z + fz * 4 * k2; }
     } else if (ST.cam === 2) {
-      const [ez, ey] = NOW.eye; tx = car.x + fx * ez; tz = car.z + fz * ez; ty = car.y + ey; lx = car.x + fx * 20; ly = car.y + ey - 0.22 + Math.tan(car.pitch) * 20; lz = car.z + fz * 20; rate = 40;
+      const [ez, ey] = NOW.eye; tx = car.x + fx * ez; tz = car.z + fz * ez; ty = car.yS + ey; lx = car.x + fx * 20; ly = car.yS + ey - 0.22 + Math.tan(car.pitch) * 20; lz = car.z + fz * 20; rate = 40;
     } else {
-      const t = ST.t * 0.12; const d = 12 * clamp(VEHICLES[NOW.veh].L / 4.45, 1, 2.2); tx = car.x + Math.sin(t) * d; tz = car.z + Math.cos(t) * d; ty = car.y + 3; lx = car.x; ly = car.y + 0.8; lz = car.z; rate = 4;
+      const t = ST.t * 0.12; const d = 12 * clamp(VEHICLES[NOW.veh].L / 4.45, 1, 2.2); tx = car.x + Math.sin(t) * d; tz = car.z + Math.cos(t) * d; ty = car.yS + 3; lx = car.x; ly = car.yS + 0.8; lz = car.z; rate = 4;
     }
     if (ST.cam !== 2) {
       // il raggio parte dal centro dell'auto: il punto guardato, 4 m più avanti, può già essere dentro un muro
@@ -2367,7 +2367,7 @@ function updateCamera(dt) {
   }
   let s = 1 - Math.exp(-rate * dt);
   if (intSnap) { intSnap = false; s = 1; }   // uscito da un negozio: stacco dietro al personaggio
-  if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.y : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
+  if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.yS : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
   if (ST.mode === 'car' && ST.cam !== 2) {
     // smorza la posizione RELATIVA all'auto: niente ritardo che cresce con la velocità,
     // resta solo l'effetto di rotazione in curva e un minimo di elasticità
@@ -2382,9 +2382,9 @@ function updateCamera(dt) {
   if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
   if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
-    const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero;
-    lookOff.x += (lx - b.x - lookOff.x) * k; lookOff.y += (ly - b.y - lookOff.y) * k; lookOff.z += (lz - b.z - lookOff.z) * k;
-    camLook.set(b.x + lookOff.x, b.y + lookOff.y, b.z + lookOff.z); }
+    const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero, by_ = ST.mode === 'car' ? car.yS : hero.y;   // in auto segue la scocca sulle molle, non la strada (gt60)
+    lookOff.x += (lx - b.x - lookOff.x) * k; lookOff.y += (ly - by_ - lookOff.y) * k; lookOff.z += (lz - b.z - lookOff.z) * k;
+    camLook.set(b.x + lookOff.x, by_ + lookOff.y, b.z + lookOff.z); }
   if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3 && Math.hypot(camPos.x - hero.x, camPos.z - hero.z) > 0.85;
@@ -3179,7 +3179,7 @@ function frame(now) {
   } else { audio.nosHiss(0); VOL.son.update(dt, car, 0); }   // in pausa il sibilo del NOS non resta acceso, e nemmeno elica, rotore e cicalino di stallo (gt59)
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-  const PCg = NOW.group; PCg.position.set(car.x, car.y + 0.02 + (NOW.rideY || 0), car.z);
+  const PCg = NOW.group; PCg.position.set(car.x, car.yS + 0.02 + (NOW.rideY || 0), car.z);
   PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw + SV.turn); PCg.rotateX(-car.pitch - car.bodyPitch);
   if (NOW.two && car.wh > 0.001 && !NOW.fallen) {   // impennata: gira attorno alla ruota dietro (sale e arretra il centro)
     const b = car.S.b, w = car.wh; PCg.position.x -= fx * b * (1 - Math.cos(w)); PCg.position.z -= fz * b * (1 - Math.cos(w)); PCg.position.y += b * Math.sin(w); PCg.rotateX(-w);
@@ -3191,7 +3191,9 @@ function frame(now) {
   } else PCg.rotateZ(car.roll * 0 - car.bodyRoll);
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
-  for (const w of NOW.wheels) { w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
+  // ruote sulla strada, scocca sulle molle (gt60): ogni asse segue il suolo sotto di sé, entro la corsa (sui due ruote la forcella è un pezzo solo)
+  const inS = NOW.two || car.S.volo || car.S.boat || SV.st || car.air ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.yS - inS * l, -0.09, 0.07), wF = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hF, car.pw) : 0, wB = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hB, -car.pw) : 0;
+  for (const w of NOW.wheels) { if (!NOW.two) w.spin.position.y = car.S.volo || car.S.boat ? 0 : w.front ? wF : wB; w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) tuneFx(dt);
   NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
