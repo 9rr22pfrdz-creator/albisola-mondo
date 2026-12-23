@@ -139,8 +139,6 @@ export class Passi {
   gx(x) { return Math.floor((x - this.W.x0) / CS); }
   gz(z) { return Math.floor((z - this.W.z0) / CS); }
   classe(x, z) { const k = this.cella(this.gx(x), this.gz(z)); return k < 0 ? -1 : k & 15; }
-  costo(x, z) { const k = this.cella(this.gx(x), this.gz(z)); return k < 0 ? -1 : COSTO[k & 15] ? COSTO[k & 15] + (k & STRETTO ? 0.8 : 0) : 99; }
-  libero(x, z) { const k = this.classe(x, z); return k > 0 && k !== MURO; }
   // si vede da (ax, az) a (bx, bz)? solo i palazzi coprono; m: metri da saltare all'inizio
   vede(ax, az, bx, bz, m = 0) { const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.7), dx = (bx - ax) / n, dz = (bz - az) / n; let k = Math.ceil(m / 0.7), v = 0; for (; k < n; k++) { if ((this.cella(this.gx(ax + dx * k), this.gz(az + dz * k)) & 15) === MURO) { if (++v > 1) return false; } } return true; }
   // la retta fra due punti costa quanto (metri pesati)? Infinity se è chiusa

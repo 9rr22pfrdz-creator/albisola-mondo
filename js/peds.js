@@ -250,10 +250,6 @@ export class Crowd {
     }
     return false;
   }
-  // pendenza del terreno nella direzione a (dislivello per metro, su un metro e mezzo): sulle pareti non si cammina
-  ripid(p, sx, sz) { const W = this.world, y0 = W.surfaceAt(p.x, p.z, p.y + 0.6), y1 = W.surfaceAt(p.x + sx * 0.75, p.z + sz * 0.75, p.y + 1.2), y2 = W.surfaceAt(p.x + sx * 1.5, p.z + sz * 1.5, p.y + 1.6); return Math.max(Math.abs(y1 - y0), Math.abs(y2 - y1)) / 0.75; }
-  // punto troppo inclinato per starci (nascita)
-  erto(x, z) { const W = this.world, e = 0.6; return Math.hypot(W.groundAt(x + e, z) - W.groundAt(x - e, z), W.groundAt(x, z + e) - W.groundAt(x, z - e)) / (2 * e) > 0.7; }
   pushOut(p, nx, nz) {
     for (const c of p.cache) {
       if (c.r) { const r = polyPush(nx, nz, R, c.r); if (r) { nx += r[0] * r[2]; nz += r[1] * r[2]; } }
