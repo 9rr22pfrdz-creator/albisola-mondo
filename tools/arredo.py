@@ -3,7 +3,8 @@
 facciate e prima di mappa, fondale e lontano. Modelli, urti e luci stanno in js/arredo.js.
 
   python3 tools/arredo.py            tutto il mondo          python3 tools/arredo.py 33_17 33_16   solo quei riquadri
-  python3 tools/arredo.py --conta    controlla quello che c'è (niente in carreggiata, davanti a porte o dentro i palazzi)
+  python3 tools/arredo.py --conta    controlla quello che c'è: niente in carreggiata, davanti a porte, dentro i palazzi o in mezzo al
+                                     marciapiede, niente doppioni entro 3 m, pali appiccicati, catene senza paletto, transenne contro un palo
 
 Regole per tutta la mappa (partono dai lampioni e dagli oggetti che ci sono già, uno ogni 30 m circa):
 - vie fra due file di palazzi alti: lampade appese a un cavo teso da una facciata all'altra, via i pali dal marciapiede;
@@ -11,7 +12,7 @@ Regole per tutta la mappa (partono dai lampioni e dagli oggetti che ci sono già
 - tutti gli altri lampioni e cartelli vanno al bordo della strada, mai in mezzo al passaggio; via i pali doppi e quelli senza posto;
 - strisce delle vie principali: segnale appeso al braccio sopra la strada, transenne o archetti accanto;
 - cestini vicino a panchine e fermate, armadietti contro i muri, parcheggio e parchimetro dove si sosta, vasi accanto ai locali.
-Poi gli oggetti letti dalle foto, in tools/arredo.json.
+Poi gli oggetti letti dalle foto, in tools/arredo.json, che comandano; alla fine riordina() toglie doppioni e pali appiccicati.
 
 Nel riquadro finiscono in coda a props gli oggetti nuovi, ca i cavi [xa, za, ya, xb, zb, yb, freccia, [frazioni delle lampade]], pa
 [quanti nuovi, [[posto, oggetto vecchio tolto], ...]]: con pa si torna sempre ai dati di prima, quindi il passo si può ripetere."""
@@ -33,6 +34,9 @@ K.update(lampione=0, panchina=1, cestino=2, strisce=5, parcheggio=7, fermata=11,
 LUCE = {0, 30, K['cilindro'], K['cilindro2'], K['alto'], K['ghisa'], K['ghisa2'], K['parete'], K['basso']}
 CARTELLI = {3, 4, 5, 6, 7, 8, 9, 10, 21, 46, 49, 50, 45, *range(32, 43)}   # stanno al bordo della strada
 RAG = {K['fioriera']: .8, K['transenna']: .9, K['pannello']: .6, 11: 1.2, 27: 1.7, K['panca']: .8, 1: .75, 16: .7, K['armadietto']: .4, K['cestone']: .33, K['vaso']: .33, K['archetto']: .4, K['arco']: .4, K['cassetta']: .42}
+PALI = {*LUCE, *CARTELLI, 11, 12, 29, 43, 59, K['palo'], K['appeso'], K['bandiera'], K['pennone'], *range(K['savona'], K['spiagge'] + 1)} - {K['parete'], 10}   # stanno in piedi su un palo: mai due appiccicati
+FRECCE = set(range(K['savona'], K['spiagge'] + 1)); LUNGHI = {K['transenna']: 1.02, K['archetto']: .4, K['arco']: .4, K['pannello']: .68}
+FILE = {K[k] for k in ('catena', 'paletto', 'archetto', 'arco', 'transenna', 'pietra', 'pilomat', 'panca', 'panchina', 'cassetta', 'fioriera', 'vaso')} | {10, 31}   # vanno in fila: vicini fra loro va bene
 R = lambda v, n=2: round(float(v), n)
 tq = lambda x, z: (int((x - X0) // T), int((z - Z0) // T))
 
@@ -42,7 +46,9 @@ class Riq:
         r.f = f; r.d = d = json.load(open(f)); r.k = (d['i'], d['j']); r.h = None; r.m = None
         P = d['props']; n, via = d.get('pa') or [0, []]; P = P[:len(P) - n] if n else P[:]
         for i, o in via: P.insert(i, o)
-        r.orig, r.tolti, r.new, r.ca = P, set(), [], []
+        # suoli.py scosta certi arredi dalla sosta (su.pr, applicato al disegno): qui si ragiona su dove stanno davvero, nel file resta il posto di prima
+        pr = (d.get('su') or {}).get('pr') or []; dove = lambda o: next(([q[2], q[3], *o[2:]] for q in pr if abs(o[0] - q[0]) < .06 and abs(o[1] - q[1]) < .06), o) if pr else o
+        r.grezzi, r.orig, r.tolti, r.new, r.ca = P, [dove(o) for o in P], set(), [], []
 
     def suolo(r, x, z):
         if r.h is None: r.h = np.array(r.d['h'], float).reshape(81, 81) / 20
@@ -198,7 +204,11 @@ def libero(x, z, k, rag=None, muro=.55, dist=None, strada=.3, porte=True, zeb=Tr
             s, c = math.sin(q[2]), math.cos(q[2]); dx, dz = x - q[0], z - q[1]
             if abs(dx * s + dz * c) < 1.75 + rag and abs(dx * c - dz * s) < q[3] / 2 + 2.2: return False
     for q in GO.vicini(x, z, 3.2):
-        if math.hypot(q[0] - x, q[1] - z) < (dist if dist is not None else RAG.get(q[2], .15) + rag + .25): return False
+        if q[2] in FRECCE and k in FRECCE: continue
+        d_ = dist if dist is not None else RAG.get(q[2], .15) + rag + .25
+        if k in PALI and q[2] in PALI: d_ = max(d_, .95)
+        elif k != q[2] and (k == K['transenna'] or q[2] == K['transenna']): d_ = max(d_, 1.35)
+        if math.hypot(q[0] - x, q[1] - z) < d_: return False
     return True
 
 
@@ -299,7 +309,7 @@ def fila(x, z, tx, tz, nx, nz, k, n, passo, off, coda=None, **kw):
         px, pz = x + tx * passo * i, z + tz * passo * i; c = cordolo(px, pz, nx, nz)
         if c is None or (P and abs(c - P[-1][2]) > .3): break
         P.append((px + nx * (c + off), pz + nz * (c + off), c))
-    return stendi(P, k, n, coda, (nx, nz), **kw)
+    return stendi(P, k, n + (1 if coda else 0), coda, (nx, nz), **kw)   # la catena finisce sempre in un paletto
 
 
 def stendi(P, k, n, coda=None, faccia=None, **kw):
@@ -360,6 +370,7 @@ def strisce(q):
         for sy in (1, -1):
             h = hr(x, z, sx * 2 + sy); nx, nz = -tz * sx, tx * sx; ux, uz = tx * sy, tz * sy; f = facciata(px + ux * 4, pz + uz * 4, nx, nz, suolo(px, pz) + 1, 14); c = cordolo(px + ux * 4, pz + uz * 4, nx, nz)
             if c is None or (f and f[0] - c < 1.9): continue
+            if h < .17 and any(p[2] in (K['transenna'], K['pannello']) for p in GO.vicini(px, pz, 75)): h += .17   # i pannelli ripetuti a ogni incrocio stancano
             if h < .17: fila(px + ux * 3.4, pz + uz * 3.4, ux, uz, nx, nz, K['transenna'], 2, 2.1, .38, muro=1.2, strada=.1)
             elif h < .34: fila(px + ux * 2.9, pz + uz * 2.9, ux, uz, nx, nz, K['archetto'], 3, 1.25, .34, muro=1.2, strada=.1)
             elif h < .44: fila(px + ux * 2.4, pz + uz * 2.4, ux, uz, nx, nz, K['catena'], 4, 1.5, .34, K['paletto'], muro=1.2, strada=.1)
@@ -409,6 +420,7 @@ def tutto(solo):
                 if math.hypot(o[0] - q[0], o[1] - q[1]) < q[2] and (len(q) < 4 or o[3] in q[3]) and i not in r.tolti: r.tolti.add(i); C['tolti a mano'] += 1; [GO.togli(p) for p in list(GO.vicini(o[0], o[1], .01)) if len(p) > 3 and p[4] == i]
     for q in CFG['oggetti']:   # le righe di solo testo sono titoli
         if not isinstance(q, str): oggetto(q, solo)
+    FOTO.update((R(o[0]), R(o[1]), o[3]) for r in Q for o in r.new)
     # 2) lampioni
     for r in Q:
         for i, o in enumerate(r.orig):
@@ -432,14 +444,61 @@ def tutto(solo):
             x, z, a, k = o
             if k == 1 and not any(p[2] in (2, K['cestone']) for p in GO.vicini(x, z, 9)): vicino_a(x, z, a, 2, (1.3, -1.3, 1.6, -1.6), strada=.2)
             if k in (11, 59) and not any(p[2] in (2, K['cestone']) for p in GO.vicini(x, z, 9)): v = via(x, z, 12); vicino_a(x, z, a, K['cestone'] if v and v[1][1] >= 7 else 2, (-2.3, 2.7, -2.8) if k == 11 else (-1.1, 1.3, -1.6), strada=.2)
-            if k == 11 and via(x, z, 12, 7): vicino_a(x, z, a, K['pannello'], (-4.2, 4.4, -5), muro=1.3)
-    sosta(Q); muri(Q); locali(solo)
+            if k == 11 and via(x, z, 12, 7) and not any(p[2] == K['pannello'] for p in GO.vicini(x, z, 130)): vicino_a(x, z, a, K['pannello'], (-4.2, 4.4, -5), muro=1.3)
+    sosta(Q); muri(Q); locali(solo); riordina(Q)
     for r in Q:
-        d = r.d; keep = [o for i, o in enumerate(r.orig) if i not in r.tolti]; d['props'] = keep + r.new; d.pop('ca', None); d.pop('pa', None)
-        if r.new or r.tolti: d['pa'] = [len(r.new), [[i, r.orig[i]] for i in sorted(r.tolti)]]
+        d = r.d; keep = [o for i, o in enumerate(r.grezzi) if i not in r.tolti]; d['props'] = keep + r.new; d.pop('ca', None); d.pop('pa', None)
+        if r.new or r.tolti: d['pa'] = [len(r.new), [[i, r.grezzi[i]] for i in sorted(r.tolti)]]
         if r.ca: d['ca'] = r.ca
         s = json.dumps(d, separators=(',', ':'))
         if s != open(r.f).read(): open(r.f, 'w').write(s); C['riquadri scritti'] += 1
+
+
+FOTO = set()   # messi dal json: non si toccano
+def guai(L, mezzo=True):
+    """difetti fra gli oggetti L = [(x, z, a, tipo, riquadro, indice o -1), ...]: (che cosa, quale è di troppo, l'altro)"""
+    G = Griglia(L, 4.0); grado = lambda o: ((R(o[0]), R(o[1]), o[3]) in FOTO, o[3] in LUCE or o[3] in (K['palo'], K['appeso'], 11), o[5] < 0); fam = lambda k: next((i for i, f in enumerate(FAM) if k in f), 100 + k); out = []; visti = set()
+    for o in L:
+        x, z, a, k = o[:4]
+        if k == K['catena']:
+            ex, ez = x + math.cos(a) * 1.5, z - math.sin(a) * 1.5
+            if not any(q[3] in (K['catena'], K['paletto']) for q in G.vicini(ex, ez, .45)): out.append(('catena senza paletto', o, None))
+        if k in LUNGHI and k != K['pannello']:
+            for q in G.vicini(x, z, LUNGHI[k] + .6):
+                if q[3] in PALI and abs((q[0] - x) * math.cos(a) - (q[1] - z) * math.sin(a)) < LUNGHI[k] + .12 and abs((q[0] - x) * math.sin(a) + (q[1] - z) * math.cos(a)) < .3: out.append(('transenna contro un palo', o, q)); break
+        for q in G.vicini(x, z, 9.0 if k in (5, K['appeso']) else 3.0):
+            if q is o or (id(q), id(o)) in visti: continue
+            visti.add((id(o), id(q))); D_ = math.hypot(q[0] - x, q[1] - z); p, s = sorted((o, q), key=grado)
+            if {k, q[3]} == {5, K['appeso']}:
+                if (o if k == 5 else q)[:2] and (R((o if k == 5 else q)[0]), R((o if k == 5 else q)[1]), 5) not in FOTO: out.append(('cartello sotto il segnale appeso', o if k == 5 else q, q if k == 5 else o))
+            elif D_ >= 3 or k in FRECCE and q[3] in FRECCE: continue
+            elif fam(k) == fam(q[3]) and k not in FILE and q[3] not in FILE and k != K['parete'] and not (k in (29, K['bandiera'], K['pennone'])): out.append(('doppione', p, s))
+            elif k in PALI and q[3] in PALI and D_ < .9: out.append(('pali appiccicati', p, s))
+        if mezzo and k in CARTELLI | {0, 43, 45, 59} and k != 10:
+            m = bordo(x, z)
+            if 1.05 < m < 6 and pavim(x, z) and not len(SP.query(Point(x, z), predicate='dwithin', distance=.75)) and not len(SM.query(Point(x, z), predicate='dwithin', distance=.6)):
+                v = via(x, z, 12, 4)
+                if v and v[0] < v[1][2] + 4.5: out.append(('in mezzo al marciapiede', o, None))
+    return out
+def riordina(Q):
+    """ultimo giro: cartelli e pali di troppo si spostano lungo il cordolo se c'è posto, se no spariscono (meglio uno di meno che un palo in faccia)"""
+    dentro = {r.k for r in Q}; tutti = lambda: [(o[0], o[1], o[2], o[3], r, i) for r in RQ.values() for i, o in enumerate(r.orig) if i not in r.tolti and o[3] in INT] + [(o[0], o[1], o[2], o[3], r, -1) for r in Q for o in r.new if o[3] in INT]
+    INT = PALI | set(LUNGHI) | {K['catena'], K['paletto'], 2, K['cestone'], 21, 45}
+    for giro in range(4):
+        fatti = set(); n = 0
+        for che, o, altro in guai(tutti()):
+            if id(o) in fatti or (altro and id(altro) in fatti) or o[4].k not in dentro or (R(o[0]), R(o[1]), o[3]) in FOTO: continue
+            fatti.add(id(o)); x, z, a, k, r, i = o; n += 1
+            for p in list(GO.vicini(x, z, .02)):
+                if p[2] == k: GO.togli(p); break
+            if i >= 0: r.tolti.add(i)
+            else: r.new.remove(next(q for q in r.new if q[0] == x and q[1] == z and q[3] == k))
+            q = None; v = via(x, z, 12, 4)
+            if giro < 3 and che in ('pali appiccicati', 'in mezzo al marciapiede') and k in CARTELLI | {0, 43, 45, 59} and v:
+                _d, e, px, pz, tx, tz = v; sg = 1 if (x - px) * -tz + (z - pz) * tx >= 0 else -1; q = al_bordo(px, pz, tx, tz, -tz * sg, tx * sg, k, .42, (0, .8, -.8, 1.4, -1.4, 2, -2, 2.8, -2.8, 3.6, -3.6), muro=.35, zeb=False)
+            if q and tq(q[0], q[1]) in dentro: metti(q[0], q[1], a, k); C['riordino: ' + che + ', spostati'] += 1
+            else: C['riordino: ' + che + ', tolti'] += 1
+        if not n: break
 
 
 def sosta(Q):
@@ -565,7 +624,8 @@ def conta():
     """controllo su quello che c'è nei riquadri"""
     n = collections.Counter(); male = collections.defaultdict(list)
     for r in RQ.values():
-        for x, z, a, k in r.d['props']:
+        r.orig = [next(([q[2], q[3], *o[2:]] for q in (r.d.get('su') or {}).get('pr') or [] if abs(o[0] - q[0]) < .06 and abs(o[1] - q[1]) < .06), o) for o in r.d['props']]
+        for x, z, a, k in r.orig:
             n[k] += 1; P = Point(x, z); v = via(x, z, 12, 4, 9)
             if len(SPO.query(P, predicate='intersects')): continue
             if v and v[0] < v[1][2] - .05: male['in carreggiata'].append((k, x, z, v[1][0], R(v[0])))
@@ -573,6 +633,8 @@ def conta():
             for q in GP.vicini(x, z, 10):
                 s, c = math.sin(q[2]), math.cos(q[2]); dx, dz = x - q[0], z - q[1]
                 if -.3 < dx * s + dz * c < min(3, q[4]) and abs(dx * c - dz * s) < q[3] - .25 and k != K['parete']: male['davanti a una porta'].append((k, x, z, q[5]))
+    FOTO.update((R(o[0]), R(o[1]), o[3]) for o in ())
+    for che, o, q in guai([(o[0], o[1], o[2], o[3], r, i) for r in RQ.values() for i, o in enumerate(r.orig)]): male[che].append((o[3], R(o[0]), R(o[1])) + ((q[3],) if q else ()))
     print('oggetti', sum(n.values()), {(TIPI[k - 60] if k >= 60 else 'base%d' % k): v for k, v in sorted(n.items())}, 'cavi', sum(len(r.d.get('ca') or []) for r in RQ.values()))
     for k, L in male.items(): print(k, len(L), 'dei tipi nuovi', sum(1 for q in L if q[0] >= 60), L[:12])
 
