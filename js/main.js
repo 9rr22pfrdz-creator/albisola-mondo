@@ -949,6 +949,7 @@ function windowView(d, face = -1) {
   cc.position.set(d.x + s * 0.7, (d.fy ?? 0) + 1.55, d.z + c * 0.7); cc.rotation.set(0, d.a + Math.PI, 0);
   if (cc.coordinateSystem !== renderer.coordinateSystem) { cc.coordinateSystem = renderer.coordinateSystem; cc.updateCoordinateSystem(); }
   cc.updateMatrixWorld(true);
+  if (face < 0) world.fac.passo(cc.position.x, cc.position.y, cc.position.z, true);   // (gt62) i balconi veri dei palazzi di fronte
   const p = cc.position, skyP = sky.position.clone(), au = renderer.shadowMap.autoUpdate, rt0 = renderer.getRenderTarget();
   sky.position.copy(p); MARE.follow(p);
   const fl = FX3.light, flp = fl.parent; if (flp !== scene) scene.add(fl);   // la luce degli scoppi sta nella stanza: le luci del mondo devono restare quelle (stessi shader)
@@ -3231,7 +3232,7 @@ function frame(now) {
   const py = SVI.cam ? SVI.cam.suolo : ST.mode === 'car' ? car.y : hero.y;
   dayNight(ST.paused ? 0 : dt, fx, fz);
   sun.position.set(px + SUN_DIR.x * 200, py + SUN_DIR.y * 200, pz + SUN_DIR.z * 200); sun.target.position.set(px, py, pz);
-  sky.position.copy(camera.position); world.fac.passo(camera.position.x, camera.position.y, camera.position.z);   // (gt62) balconi veri vicino alla camera
+  sky.position.copy(camera.position); if (!INT.shown) world.fac.passo(camera.position.x, camera.position.y, camera.position.z);   // (gt62) balconi veri vicino alla camera; dentro casa restano quelli davanti alla finestra (windowView)
   MARE.update(SEA.t, camera.position);   // stesso orologio delle barche
   // HUD
   if (ST.started) updateCmd(dt);
