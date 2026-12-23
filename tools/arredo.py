@@ -33,6 +33,7 @@ K = {k: 60 + i for i, k in enumerate(TIPI)}
 K.update(lampione=0, panchina=1, cestino=2, strisce=5, parcheggio=7, fermata=11, semaforo=12, rastrelliera=16, divieto=6, divieto_sosta=9, precedenza=4, parchimetro=21, cassonetti=27, tricolore=29, palina=59)
 LUCE = {0, 30, K['cilindro'], K['cilindro2'], K['alto'], K['ghisa'], K['ghisa2'], K['parete'], K['basso']}
 CARTELLI = {3, 4, 5, 6, 7, 8, 9, 10, 21, 46, 49, 50, 45, *range(32, 43)}   # stanno al bordo della strada
+REGGE, DAPPESO = {0, K['cilindro'], K['cilindro2'], K['alto'], K['palo'], 30}, {3, 4, 5, 6, 7, 8, 9, *range(32, 43)}   # pali che reggono, cartelli che ci si montano
 RAG = {K['fioriera']: .8, K['transenna']: .9, K['pannello']: .6, 11: 1.2, 27: 1.7, K['panca']: .8, 1: .75, 16: .7, K['armadietto']: .4, K['cestone']: .33, K['vaso']: .33, K['archetto']: .4, K['arco']: .4, K['cassetta']: .42}
 PALI = {*LUCE, *CARTELLI, 11, 12, 29, 43, 59, K['palo'], K['appeso'], K['bandiera'], K['pennone'], *range(K['savona'], K['spiagge'] + 1)} - {K['parete'], 10}   # stanno in piedi su un palo: mai due appiccicati
 FRECCE = set(range(K['savona'], K['spiagge'] + 1)); LUNGHI = {K['transenna']: 1.02, K['archetto']: .4, K['arco']: .4, K['pannello']: .68}
@@ -471,10 +472,10 @@ def guai(L, mezzo=True):
             visti.add((id(o), id(q))); D_ = math.hypot(q[0] - x, q[1] - z); p, s = sorted((o, q), key=grado)
             if {k, q[3]} == {5, K['appeso']}:
                 if (o if k == 5 else q)[:2] and (R((o if k == 5 else q)[0]), R((o if k == 5 else q)[1]), 5) not in FOTO: out.append(('cartello sotto il segnale appeso', o if k == 5 else q, q if k == 5 else o))
-            elif D_ >= 3 or k in FRECCE and q[3] in FRECCE: continue
+            elif D_ >= 3 or k in FRECCE and q[3] in FRECCE or D_ < .2 and {k, q[3]} & REGGE and {k, q[3]} & DAPPESO: continue
             elif fam(k) == fam(q[3]) and k not in FILE and q[3] not in FILE and k != K['parete'] and not (k in (29, K['bandiera'], K['pennone'])): out.append(('doppione', p, s))
             elif k in PALI and q[3] in PALI and D_ < .9: out.append(('pali appiccicati', p, s))
-        if mezzo and k in CARTELLI | {0, 43, 45, 59} and k != 10:
+        if mezzo and k in CARTELLI | {0, 43, 45, 59} and k != 10 and not any(q[3] in REGGE for q in G.vicini(x, z, .2) if q is not o):
             m = bordo(x, z)
             if 1.05 < m < 6 and pavim(x, z) and not len(SP.query(Point(x, z), predicate='dwithin', distance=.75)) and not len(SM.query(Point(x, z), predicate='dwithin', distance=.6)):
                 v = via(x, z, 12, 4)
@@ -499,6 +500,24 @@ def riordina(Q):
             if q and tq(q[0], q[1]) in dentro: metti(q[0], q[1], a, k); C['riordino: ' + che + ', spostati'] += 1
             else: C['riordino: ' + che + ', tolti'] += 1
         if not n: break
+    monta(Q, tutti())
+
+
+def monta(Q, L):
+    """un cartello a due passi da un palo vero (lampione, palo della luce) non ha il palo suo: si appende a quello, rivolto come prima"""
+    G = Griglia([o for o in L if o[3] in REGGE], 4.0); usati = set(); dentro = {r.k for r in Q}
+    for o in L:
+        x, z, a, k, r, i = o
+        if k not in DAPPESO or r.k not in dentro: continue
+        c = sorted((math.hypot(q[0] - x, q[1] - z), q[0], q[1]) for q in G.vicini(x, z, 1.6) if (q[0], q[1]) not in usati)
+        if not c or c[0][0] < .2 or tq(c[0][1], c[0][2]) not in dentro: continue
+        for p in list(GO.vicini(x, z, .02)):
+            if p[2] == k: GO.togli(p); break
+        if i >= 0: r.tolti.add(i)
+        else: r.new.remove(next(q for q in r.new if q[0] == x and q[1] == z and q[3] == k))
+        px, pz = c[0][1:]; usati.add((px, pz)); nx, nz = px + math.sin(a) * .1, pz + math.cos(a) * .1
+        if (R(x), R(z), k) in FOTO: FOTO.add((R(nx), R(nz), k))
+        metti(nx, nz, a, k); C['cartelli appesi a un palo vicino'] += 1
 
 
 def sosta(Q):
