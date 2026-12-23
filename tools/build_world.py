@@ -1503,6 +1503,8 @@ log('testate: impalcati allungati finché il suolo regge la strada', _nal, 'pezz
 # (6) asfalto liscio (gt60, tools/liscia.py): ultima mano alle quote sotto le ruote; chi sta sopra un'altra via e perde il suolo ha un impalcato
 import liscia
 ROADFLAT |= liscia.vertici(_RASO, H, X0, Z0, GS, log); _nps = _npz; _mps = 0.0; liscia.innesti(_RASO)
+_vr, _vc = np.divmod(np.arange(NX * NZ), NX); _hr = H.ravel().copy()   # i soli ponti della mappa: sui pezzi ricavati (id con la x) il suolo accanto è un'altra via alla stessa quota
+log('suolo che spuntava da un impalcato: vertici abbassati', liscia.sotto_ponti([(br['pts'], br['w']) for br in BRIDGES if br['hw'] in DRIVE_W and 'x' not in str(br['id'])], X0 + _vc * GS, Z0 + _vr * GS, _hr)); H[:] = _hr.reshape(NZ, NX); del _vr, _vc, _hr
 for r in _RASO:
     if r['under'] or r['line'].length < 2: continue
     sv = np.linspace(0, r['line'].length, max(2, int(r['line'].length * 2) + 1))

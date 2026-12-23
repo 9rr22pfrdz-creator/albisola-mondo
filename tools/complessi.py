@@ -65,9 +65,17 @@ def ritocca():   # python3 tools/complessi.py --ritocca: rete e palazzi Â«togliÂ
             p = pol(q)
             if any(LN[k].distance(p) < EV[k][4] - .5 for k in TV.query(p.buffer(5))) and any(o is not q and pol(o).distance(p) < .3 for o in d['b']): L.append(q)
         if L: d['b'] = [q for q in d['b'] if q not in L]; m[2] = len(d['b']); via += L; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
+    # suolo che spunta dagli impalcati (tools/liscia.py, sotto_ponti)
+    import numpy as np, liscia
+    ng = 0
+    for m in META['tiles']:
+        f = f"t/{m[0]}_{m[1]}.json"; d = J(f); PP = [([q['p'][k:k + 3] for k in range(0, len(q['p']), 3)], q['w']) for q in d['br'] if q['hw'] not in ('rail', 'footway', 'path', 'steps', 'cycleway', 'pedestrian', 'bridleway') and 'x' not in str(q['id'])]
+        if not PP: continue
+        h = np.array(d['h']) / 20; nn = int(round(len(h) ** .5)); g = T / (nn - 1); r, c = np.divmod(np.arange(len(h)), nn); k = liscia.sotto_ponti(PP, d['ox'] + c * g, d['oz'] + r * g, h)
+        if k: ng += k; d['h'] = [u if abs(v * 20 - u) < .5 else round(float(v * 20), 1) for u, v in zip(d['h'], h)]; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
     n = len(FAR['b']); med = lambda r: (sum(r[0::2]) / (len(r) / 2), sum(r[1::2]) / (len(r) / 2)); C = [med(q['r']) for q in via]
     FAR['b'] = [q for q in FAR['b'] if not any(math.dist(med(q[0]), p) < 4 for p in C)]
-    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG), 'palazzi tolti', [q['id'] for q in via], 'da lontano', n - len(FAR['b']))
+    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG), 'palazzi tolti', [q['id'] for q in via], 'da lontano', n - len(FAR['b']), 'vertici sotto gli impalcati', ng)
     for o, f in ((NET, 'net.json'), (META, 'meta.json'), (FAR, 'far.json')): json.dump(o, open(os.path.join(D, f), 'w'), separators=(',', ':'), ensure_ascii=False)
 
 
