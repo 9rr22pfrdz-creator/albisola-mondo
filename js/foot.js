@@ -29,7 +29,18 @@ export class Walker {
     let g = this.w.surfaceAt(x, z, this.y - 0.6); if (!this.pk) return g;
     if (g < this.y - 0.5 && !this.swim) { const t = this.w.groundAt(x, z); if (t - g > 2.6 && this.y > t - 0.5) g = t; }   // sul prato sopra una galleria poco profonda: si sta sul terreno, non si sprofonda fino all'asfalto di sotto
     else if (g > this.y + 1.05) { const s = this.w.surfaceAt(x, z, g - 3.1); if (s < this.y + F_SU) g = s; }   // di fianco a una galleria che corre più in alto del terreno: il suo impalcato non è il suolo di chi sta sotto
+    if (g < this.y - 0.6 && !this.swim) g = this.ciglio(x, z, g);
     return this.pk.piano(x, z, g);
+  }
+  // fra il bordo di un impalcato e il suo parapetto può restare una striscia senza piano (fino a 70 cm): il piano arriva fino al
+  // parapetto, purché sia dalla parte di chi cammina; se no correndo contro la ringhiera di un viadotto si cadeva di sotto (gt60)
+  ciglio(x, z, g) {
+    for (const c of this.w.nearColliders(x, z, 0.8)) {
+      if (!c.seg || c.h === undefined || (c.w && c.w.dead)) continue; const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      const b = c.ya + (c.yb - c.ya) * t, nx = x - s[0] - dx * t, nz = z - s[1] - dz * t, d = Math.hypot(nx, nz); if (d > 0.8 || d < 0.05 || b < g + 0.6 || b > this.y + 0.3 || b < this.y - 1.6) continue;
+      const k = 0.85 / d; if (Math.abs(this.w.surfaceAt(x - nx + nx * k, z - nz + nz * k, b - 0.6) - b) < 0.3) return b;
+    }
+    return g;
   }
   place(x, z, a, yHint) {
     if (this.pk) this.pk.stop();
