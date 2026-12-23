@@ -161,9 +161,12 @@ export class Walker {
       const p = this.libero(ax, az); if (p) [nx, nz] = p; else { nx = this.x; nz = this.z; } this.vx *= 0.3; this.vz *= 0.3;
     }
     if (this.swim) {
+      for (const p of this.w.piersNear(nx, nz, R)) {                     // banchine e moli sono pieni anche sott'acqua: ci si ferma contro, non si nuota lì sotto (gt60)
+        if (p.top < this.y + 1) continue; const r = polyPush(nx, nz, R, p.r); if (r && r[2] < 0.8) { nx += r[0] * r[2]; nz += r[1] * r[2]; this.events.push({ t: 'quay', h: p.top - this.y }); }
+      }
       const g = this.surf(nx, nz);
       if (g > F.WATER + 0.07) {                                          // tocco il fondo: esco dall'acqua camminando
-        if (g - this.y > 2.2) { nx = this.x; nz = this.z; this.events.push({ t: 'quay' }); }   // scogliera o banchina alta: non si sale
+        if (g - this.y > 2.2) { nx = this.x; nz = this.z; this.events.push({ t: 'quay', h: g - this.y }); }   // scogliera o banchina alta: non si sale
         else {                                                           // spiaggia, oppure un bordo basso (fino a un metro sull'acqua) su cui ci si issa
           const climb = g - this.y > 1.35; this.swim = false; this.ground = true; this.y = g; this.vy = 0;
           if (climb) { this.stun = 0.7; this.vx = this.vz = 0; }

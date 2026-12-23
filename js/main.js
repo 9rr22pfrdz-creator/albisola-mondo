@@ -2093,7 +2093,7 @@ function startGame() {
   audio.start(); audio.setVolume(OPT.vol);
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
-  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
+  if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2], h[3]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
   help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI. [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
   if (hadSave) flash('Partita ripresa'); if (PRIMA.note) help.tip('', PRIMA.note, 14, { first: true });
 }
@@ -2686,7 +2686,7 @@ function updateFoot(dt) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; help.tip('parkour', 'Salta contro un muro per scavalcarlo; se è alto ti appendi al bordo: avanti ti tiri su, indietro ti lasci. I muretti, di corsa, li salti da solo.', 7); }
     else if (e.t === 'pk') { if (e.s === 'fruscio') audio.whoosh(e.k === 'capriola' ? 0.35 : 0.22); else audio.step(e.s === 'mano' ? 0.8 : 1.1); }   // parkour: mani e piedi sull'ostacolo, stoffa
     else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
-    else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
+    else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash(e.h < 2.85 ? 'Salta per aggrapparti al bordo' : 'Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
   // passi: un colpetto a ogni appoggio
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
@@ -2760,7 +2760,7 @@ function writeSave() {
   G.vd = NOW.dead ? null : NOW.dmg ? NOW.dmg.state() : null;   // ammaccature della mia auto (una bruciata non si salva: si riparte con una nuova)
   if (NOW.dead) G.veh = [VEHICLES[VEH.maestrale].k, G.heroC, 0];
   G.hour = +DN.hour.toFixed(2);
-  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim && !(VOL.para.on && world.groundAt(hero.x, hero.z) < -0.35) ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3)] : null;   // dentro un negozio: fuori dalla porta
+  G.hero = INT.shown ? INT.pos.map((v, i) => +v.toFixed(i < 2 ? 1 : 3)) : ST.mode === 'foot' && !hero.swim && !(VOL.para.on && world.groundAt(hero.x, hero.z) < -0.35) ? [+hero.x.toFixed(1), +hero.z.toFixed(1), +hero.a.toFixed(3), +hero.y.toFixed(1)] : null;   // dentro un negozio: fuori dalla porta; la quota (gt60): in galleria, sotto un impalcato o in un parcheggio coperto non ci si ritrova al piano di sopra
   G.hp = Math.ceil(hero.hp); G.armor = Math.ceil(hero.armor); G.arms = ARM.save();
   if (LIFE.dead) { const H = LIFE.H || HOSP[0]; G.hero = [H.x, H.z, 0]; G.hp = 100; G.armor = 0; }   // morto: si riprende davanti al pronto soccorso
   saveGame(G);

@@ -14,7 +14,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + 
 const INF = Infinity, R = 0.3;
 export const PK = {
   MIN: 0.5, BASSO: 1.15, ALTO: 2.3,          // altezze delle fasce (sui piedi, da terra)
-  PRESA: 1.93, APPESO: 1.97, MOLLE: 1.3,     // in aria: quanto sopra i piedi arrivano le mani; piedi sotto il bordo da appesi; sotto questa altezza ci si tira su senza appendersi
+  PRESA: 1.93, APPESO: 1.97, MOLLE: 1.3, ACQUA: 2.9,     // in aria: quanto sopra i piedi arrivano le mani; piedi sotto il bordo da appesi; sotto questa altezza ci si tira su senza appendersi; fin dove si arriva nuotando (i piedi stanno 1,3 m sott'acqua)
   SOTTILE: 0.95, LUNGO: 2.4,                 // spessore fino a cui si passa di là; di slancio, se sopra non ci si sta (moto prese di muso, siepi)
   VUOTO: 1.7, CORSA: 4.4,                    // il volteggio parte da solo solo correndo e se di là, per tre metri, il salto è più basso di così
   ROTOLA: 7.2, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si va, atterraggio molle se fermi; oltre c'è lo stordimento
@@ -189,6 +189,15 @@ export class Parkour {
     M.veh = !!q && (q.yaw !== undefined || !!(q.b && q.b.car)); M.mobile = !!q && q.yaw !== undefined; M.terra = !q; M.due = M.veh && VEHICLES[q.yaw !== undefined ? tipoV(q) : q.b.item._v]?.two;
     this.arrivo(M); return M;
   }
+  // dritto non si passa (di là un tronco, un palo, un vaso): si prova un po' più a destra o a sinistra lungo lo stesso bordo
+  scosta(M) {
+    if (M.oltre || M.su || !(M.e >= PK.MIN && M.e <= PK.ALTO) || M.due) return M;
+    for (const l of [0.32, -0.32, 0.62, -0.62]) {
+      const ax = M.nz * l, az = -M.nx * l, N = { ...M, px: M.px + ax, pz: M.pz + az, ox: M.ox + ax, oz: M.oz + az }, C = (f) => this.colonna(N.px + M.nx * f, N.pz + M.nz * f, M.y);
+      if (Math.abs(C(0.06) - M.top) > 0.15 || C(-0.3) > M.y + 0.45 || (M.T > 0 && C(M.T + 0.12) > M.top - 0.3)) continue; this.arrivo(N); if (N.oltre || N.su) return N;
+    }
+    return M;
+  }
   soffitto(x, z, y) { this.colonna(x, z, y); return this.sf; }
   // dove si finisce: di là (M.fL, M.yL) se è sottile, sopra (M.su) se è spesso o se di là non c'è posto
   arrivo(M) {
@@ -202,8 +211,8 @@ export class Parkour {
       }
     }
     // sopra: un appoggio vero, col posto per il corpo e la testa libera
-    if (sta) for (const f of [0.45, 0.36, 0.28]) {
-      if ((M.T > 0 && f > M.T - 0.16) || f > M.muro - 0.34) continue; const t = C(f), q = this.q; if (t === INF || Math.abs(t - top) > 0.62 || this.sf < t + 1.8) continue; const x = px + nx * f, z = pz + nz * f; if (!this.posto(x, z, t, 0.05)) continue; M.su = { f, y: t }; break;
+    for (const f of sta ? [0.45, 0.36, 0.28] : [0.75, 0.55]) {   // un muretto con subito dietro il tetto di un'auto: si sta su quello
+      if ((M.T > 0 && f > M.T - 0.16) || f > M.muro - 0.34) continue; const t = C(f), q = this.q; if (!sta && q && !this.stabile(q)) continue; if (t === INF || Math.abs(t - top) > 0.62 || this.sf < t + 1.8) continue; const x = px + nx * f, z = pz + nz * f; if (!this.posto(x, z, t, 0.05)) continue; M.su = { f, y: t }; break;
     }
     if (M.su && !(q2(M.q)) && M.T > 0 && M.T < 0.5) M.su = null;
   }
@@ -223,11 +232,15 @@ export class Parkour {
       this.cap += dt; h.capriola = this.cap / 0.72; if (h.capriola >= 1 || !h.ground || h.down > 0 || h.swim || h.surf(h.x + this.cx * 0.7, h.z + this.cz * 0.7) < h.y - 1.2) { this.cap = -1; h.capriola = -1; } else { inp.mx = this.cx; inp.mz = this.cz; inp.sprint = false; inp.walk = false; if (h.capriola < 0.75) inp.jump = false; }
       return false;
     }
+    if (h.swim && inp.pk && inp.jump && !(h.stun > 0.05) && !(this.cool > 0)) {   // dall'acqua, sotto una banchina o un molo: salto e ci si aggrappa al bordo (gt60)
+      const L = Math.hypot(inp.mx, inp.mz), M = this.sonda(L > 0.3 ? inp.mx / L : Math.sin(h.a), L > 0.3 ? inp.mz / L : Math.cos(h.a), 1);
+      if (M && M.dot > 0.5 && M.e > PK.MOLLE && M.e <= PK.ACQUA && !M.due && !M.mobile && M.sf > M.top + 0.3) { h.swim = false; this.appendi(M); return true; }
+    }
     if (!inp.pk || h.swim || h.stun > 0.05 || h.down > 0 || h.atk || h.ride || h.clip || this.cool > 0) return false;
     const L = Math.hypot(inp.mx, inp.mz), v = Math.hypot(h.vx, h.vz); let dx = Math.sin(h.a), dz = Math.cos(h.a); if (L > 0.3) { dx = inp.mx / L; dz = inp.mz / L; }
     if (h.ground) {
       if (inp.jump && h.jumpCD <= 0 && h.y > -0.7) {   // salto davanti a un ostacolo: la mossa giusta; se no il salto di sempre
-        const M = this.sonda(dx, dz, 0.95 + v * 0.15); if (M && M.dot > 0.5 && this.scegli(M, v, false)) { inp.jump = false; return true; } return false;
+        const M = this.sonda(dx, dz, 0.95 + v * 0.15); if (M && M.dot > 0.5 && this.scegli(this.scosta(M), v, false)) { inp.jump = false; return true; } return false;
       }
       if (v > PK.CORSA && L > 0.62 && !inp.walk && (this.n ^= 1)) {   // di corsa, dritto contro un ostacolo basso e sottile: parte da sola
         const w = (h.vx * dx + h.vz * dz) / v; if (w < 0.9 || !this.davanti(dx, dz, 0.55 + v * 0.13)) return false; const M = this.sonda(dx, dz, 0.55 + v * 0.13);
@@ -342,7 +355,7 @@ export class Parkour {
     const u = this.u = Math.min(1, this.t / this.D); for (; this.ev < this.suoni.length && u >= this.suoni[this.ev][0]; this.ev++) h.events.push({ t: 'pk', k: this.k, s: this.suoni[this.ev][1] });
     const x1 = h.x, y1 = h.y, z1 = h.z, P = curva(this.P, u), g = curva(this.G, u)[0], sl = this.sl * (1 - ss(0, 0.45, u)), r = Math.max(g, P[1] - 0.95); P[0] += (this.f0 - this.P[0][1]) * (1 - ss(0, 0.35, u));   // dal punto esatto in cui il corpo si trova, senza scatti
     this.al = ss(0, Math.min(0.3, 0.12 / this.D), u); h.a = this.a0 + this.da * this.al;
-    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + (P[0] < 0 || u < 0.35 ? -0.12 : 0.4)) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
+    this.metti(P[0], P[2] + sl, r); const gr = this.w.surfaceAt(h.x, h.z, h.y + 0.5); if (gr > h.y && gr < M.top + (P[0] < 0 || u < 0.35 ? -0.12 : 0.4)) h.y = Math.min(gr, Math.max(h.y, y1 + dt * 8, gr - 0.35)); else h.y = Math.max(h.y, y1 - dt * 10); this.pel = P;   // mai sotto una scarpata che sale prima del bordo, ma senza balzi
     const v = Math.hypot(h.x - x1, h.z - z1) / Math.max(dt, 1e-3); h.speed = Math.min(v, 9); h.vx = M.nx * this.vf; h.vz = M.nz * this.vf;
     if (u >= 1) this.fine();
   }
