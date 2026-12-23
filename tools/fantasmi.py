@@ -139,11 +139,12 @@ def decidi(F, dati):
     T, mano = dati.get('tetti', {}), dati.get('mano', {}); via, nuove, agg = {}, {}, {}
     for j, g in F.G.items():
         i, tg, Q = F.O[j]; L = [k for k in F.S[j]]
-        if g['piu'] is None and g['meno'] is None and g['iou'] > 0.6 or not F.M.contains(Q): continue
+        if g['piu'] is None and g['meno'] is None and g['iou'] > 0.6 or not F.M.contains(Q) and dati.get('mano', {}).get(i) != 'nuova': continue   # al bordo del mondo le piante OSM sono tagliate: solo se guardate una per una
         tU, tO, tp, tm = T.get('U' + i), T.get(i), T.get('+' + i), T.get('-' + i); m = mano.get(i)
-        if m == 'rilievo' or m is None and len(L) and _spostata(g['U'], Q) > 0.8: continue
+        if m == 'rilievo' or m is None and len(L) and _spostata(g['U'], Q) > 0.78: continue
         if g['iou'] < 0.6 and tU is not None and tO is not None and tU > tO + 0.25 and tU > TETTO and m is None and g['meno'] is not None: continue   # OSM l'ha disegnato storto: il tetto è dove dice il rilievo
-        piu = g['piu'] is not None and (tp is None or tp > 0.35) and not g['piu'].buffer(-2.0).is_empty; meno = g['meno'] is not None and (tm is None or tm < 0.65)
+        nuovo = g['iou'] < 0.3   # la pianta è proprio un'altra: vale OSM anche se l'ortofoto non vede un tetto (un palazzo alto in ombra)
+        piu = g['piu'] is not None and (tp is None or tp > 0.35 or nuovo) and not g['piu'].buffer(-2.0).is_empty; meno = g['meno'] is not None and (tm is None or tm < 0.65)
         if m == 'nuova' or meno and (g['iou'] < 0.8 or tm is not None and tm < 0.3) or piu and g['iou'] < 0.5: nuove[j] = L
         elif piu: agg[j] = L
     presi = {k for L in nuove.values() for k in L}
