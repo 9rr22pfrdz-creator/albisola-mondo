@@ -53,7 +53,7 @@ const toInt = (c) => { const [r, g, b] = rgb(c); return (r << 16) | (g << 8) | b
 const WOODS = ['#6a4a32', '#2c4a3a', '#5e2328', '#22384e', '#3a2a20'];
 const FRAMES = ['#33373b', '#33373b', '#8d9296', '#8d9296', '#dedbd2', '#6a4a32', '#2c4a3a', '#1e1e1e', '#5e2328'];
 const AWNC = ['#2f6d4f', '#7a2430', '#1d3557', '#e6dcc0', '#c9962e', '#b5502f', '#6b6f73', '#b3332e', '#d9742c', '#3f7f78', '#8a5a2b', '#efe9dc', '#d98a3c', '#e2b65a', '#2f62a0', '#cfbb94', '#8c2f3a', '#e6dcc4'];
-const SERR = ['#8f9396', '#8f9396', '#b9b4a6', '#3f6b4c', '#2f5a43', '#a8662f', '#c08a4a', '#46708f', '#7a3b34', '#d8cfb8'];   // (gt62) serrande verniciate
+const SERR = ['#8f9396', '#8f9396', '#b9b4a6', '#3f6b4c', '#2f5a43', '#8a7458', '#b3a184', '#5f7788', '#74504a', '#d8cfb8', '#a3a5a4'];   // (gt62) serrande verniciate
 const SHOPCELLS = [[9, 0], [9, 1], [9, 2], [9, 4]];
 // vetrine dell'atlante per mestiere (tools/atlas.py): la prima è la campata della porta; chi non c'è prende quelle della famiglia
 const ABITI = [[13, 2]], SCARPE = [[13, 6]], FRUTTA = [[13, 3]], PANE = [[13, 4]], CARNE = [[11, 7]], CAPELLI = [[13, 5]], FARMA = [[13, 7]], FOGLI = [[14, 1]], VASI = [[14, 2], [15, 0]], ATTREZZI = [[14, 3], [9, 5]], FIORI = [[14, 4]], LIBRI = [[14, 5]], OBLO = [[14, 7]], STUDIO = [[15, 2], [11, 6]];
@@ -269,7 +269,7 @@ function freeUnit(un, C, items, setBay, e) {
   const kind = bar ? pk(['bar', 'restaurant', 'cafe', 'pizzeria'], u('k')) : pk(GENERIC, u('k'));
   const st = makeStyle(kind, key);
   let what = bar ? wpk([['tenda', C.via ? 14 : 40], ['mestiere', C.via ? 6 : 16], ['chiuso', 26], ['casa', 54]], u('w'))
-    : wpk([['tenda', C.via ? 9 : 4], ['mestiere', C.via ? 7 : 3], ['vecchia', 7], ['chiuso', 30], ['casa', 52]], u('w'));
+    : wpk([['tenda', C.via ? 9 : 4], ['mestiere', C.via ? 7 : 3], ['vecchia', 7], ['chiuso', 20], ['casa', 62]], u('w'));
   const yb = (C.y0 + C.y1) / 2;
   if (C.L < 1.8) { setBay(un.k0, [13, 0], '#808080'); return; }   // lato troppo corto per una vetrina: zoccolo e muro
   const tinta = pk(SERR, hs(C.key, 'sr'));

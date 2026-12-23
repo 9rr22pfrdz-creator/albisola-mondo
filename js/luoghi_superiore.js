@@ -215,7 +215,7 @@ const falde = (b, S, c = b.rc, alza = 0) => { const C = S.lin(c), v = b.rv; for 
 
 // siepe viva: sezione a cuscino appena mossa, un verde solo e foglie della trama 11 (js/trame.js); y(x, z) = quota del piede
 function siepe(S, p, w, h, y, c = 0x3f5230, seme = 1) {
-  const C = S.lin(c); S.trama(11); let R = null, k = 0; for (let i = 0; i + 1 < p.length; i++) {
+  const C = sc(S.lin(c), 1.8); S.trama(11); let R = null, k = 0; for (let i = 0; i + 1 < p.length; i++) {
     const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]], m = Math.max(1, Math.round(L / 0.8));
     for (let j = i ? 1 : 0; j <= m; j++, k++) {
       const x = a[0] + u[0] * L * j / m, z = a[1] + u[1] * L * j / m, g = y(x, z), q = [[-0.5, 0], [-0.56, 0.5], [-0.42, 0.95], [0, 1.02], [0.42, 0.95], [0.56, 0.5], [0.5, 0]].map(([t, v], e) => { const d = v ? (caso(k, e + seme) - 0.5) * 0.15 : 0; return [x + n[0] * (t * w + d) + u[0] * d, g + v * h + d * 0.7 - (v ? 0 : 0.4), z + n[1] * (t * w + d) + u[1] * d]; });
@@ -225,7 +225,7 @@ function siepe(S, p, w, h, y, c = 0x3f5230, seme = 1) {
   }
   S.trama(0);
 }
-const cespuglio = (S, x, z, y, r, h, c, seme = 1) => { S.trama(11); const C = S.lin(c), N = 10, V = (i, j) => { const a = (i % N) / N * 2 * PI + j * 0.35, k = [0.62, 1, 0.95, 0.5, 0][j] * r * (0.88 + caso(i % N + j * 9, seme) * 0.24); return [x + Math.cos(a) * k, y + h * [0, 0.3, 0.66, 0.92, 1][j] + (j < 4 ? (caso(i % N, seme + j) - 0.5) * 0.2 * h : 0), z + Math.sin(a) * k]; }; for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) { const f = sc(C, [0.78, 0.94, 1.04, 1.1][j]); S.tri(V(i, j), V(i + 1, j), V(i + 1, j + 1), f); if (j < 3) S.tri(V(i, j), V(i + 1, j + 1), V(i, j + 1), f); } S.trama(0); };
+const cespuglio = (S, x, z, y, r, h, c, seme = 1) => { S.trama(11); const C = sc(S.lin(c), 1.6), N = 15, V = (i, j) => { const a = (i % N) / N * 2 * PI + j * 0.35, k = [0.72, 1, 0.97, 0.68, 0][j] * r * (0.93 + caso(i % N + j * 9, seme) * 0.14); return [x + Math.cos(a) * k, y + h * [0, 0.3, 0.64, 0.88, 1][j] + (j < 4 ? (caso(i % N, seme + j) - 0.5) * 0.09 * h : 0), z + Math.sin(a) * k]; }; for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) { const f = sc(C, [0.78, 0.94, 1.04, 1.1][j]); S.tri(V(i, j), V(i + 1, j), V(i + 1, j + 1), f); if (j < 3) S.tri(V(i, j), V(i + 1, j + 1), V(i, j + 1), f); } S.trama(0); };
 // muro di pietre a vista: conci irregolari su un fondo scuro, copertina di lastre; quote ai due capi (piede e cima)
 function muroPietre(S, a, b, y0, y1, z0, z1, c = 0x7d7468, coperta = 0x9b968c, hw = 0.2) {
   const C = S.lin(c), F = asse(S, a, b, [a[0] - (b[1] - a[1]), a[1] + (b[0] - a[0])]), L = F.L, B = (s) => y0 + (z0 - y0) * s / L, T = (s) => y1 + (z1 - y1) * s / L;
@@ -273,7 +273,7 @@ function vialetto(S, meta) {
   const D = (f, o = 0.3) => { const p = lungo(BDX, f); return [p[0] + 0.73 * o, p[1] - 0.68 * o]; }, M = (f0, f1, h0, h1) => { const a = D(f0), b = D(f1); muroPietre(S, a, b, borY(...a) - 0.1, borY(...a) + h0, borY(...b) - 0.1, borY(...b) + h1); };
   M(0, 0.22, 1.35, 1.35); M(0.22, 0.4, 1.35, 1.35); M(0.445, 0.68, 1.3, 1.25); M(0.68, 0.93, 1.25, 1.2);
   { const a = D(0.4), b = D(0.445), F = asse(S, a, b, [a[0] - 3, a[1] + 3]), y = borY(...a), K = lin(0x33363a); for (let i = 0; i <= 9; i++) F.pan(F.L * i / 9 - 0.012, F.L * i / 9 + 0.012, y + 0.08, y + 1.25, 0, K); for (const h of [0.12, 1.15]) F.box(0, F.L, -0.02, 0.02, y + h, y + h + 0.04, K); ferma(S, a, b, y, y + 1.2, 0.05); }
-  for (const [f, o, r, h, c] of [[0.02, 1.4, 1.25, 2.4, 0x3d5a2c], [0.1, 1.3, 1.0, 1.9, 0x46602f], [0.5, 1.3, 1.1, 2.5, 0x6f7a5c], [0.6, 1.5, 1.35, 2.9, 0x76805f], [0.7, 1.4, 1.2, 2.6, 0x6c775a], [0.8, 1.0, 0.8, 1.3, 0x8a5a38], [0.36, 1.1, 0.7, 1.2, 0x8f6a3c]]) { const p = D(f, o); const g = Math.min(borY(...p), S.ground(...p)) - 0.15; cespuglio(S, p[0], p[1], g, r, borY(...p) + 0.3 + h - g, c, f * 100); }
+  for (const [f, o, r, h, c] of [[0.02, 1.4, 1.25, 2.4, 0x56663f], [0.1, 1.3, 1.0, 1.9, 0x46602f], [0.5, 1.3, 1.1, 2.5, 0x6f7a5c], [0.6, 1.5, 1.35, 2.9, 0x76805f], [0.7, 1.4, 1.2, 2.6, 0x6c775a], [0.8, 1.0, 0.8, 1.3, 0x8a5a38], [0.36, 1.1, 0.7, 1.2, 0x8f6a3c]]) { const p = D(f, o); const g = Math.min(borY(...p), S.ground(...p)) - 0.15; cespuglio(S, p[0], p[1], g, r, borY(...p) + 0.3 + h - g, c, f * 100); }
   // dissuasore: la colonnina gialla col cartello di divieto; accanto due paletti che si abbattono (arredi, tipo 31), le auto del traffico non ci vengono
   { const x = -990.9, z = -309.1, y = borY(x, z), F = asse(S, [x - 0.1, z - 0.12], [x + 0.3, z - 0.42], [x + 5, z + 5]); F.box(0.02, 0.48, -0.12, 0.12, y - 0.2, y + 0.42, lin(0xd9ab2e), { d: 1 }); F.box(-0.08, 0.58, -0.05, 0.05, y + 0.42, y + 1.5, lin(0xb9bcba), { d: 1 }); F.poli(tondo(0.25, y + 1.18, 0.24, 0.24, 16), 0.056, lin(0xb5282c)); F.poli(tondo(0.25, y + 1.18, 0.165, 0.165, 16), 0.06, lin(0xf0efea)); F.pan(0.02, 0.48, y + 0.58, y + 0.64, 0.056, lin(0x5b5e60)); F.pan(0.02, 0.4, y + 0.72, y + 0.77, 0.056, lin(0x5b5e60)); S.coll.push({ c: [x + 0.1, z - 0.25, 0.32], y0: y, y1: y + 1.5 }); }
 }
@@ -310,7 +310,7 @@ function tapparella(F, s, w, y0, y1, c, giu = 1, sp = 0, cg = 0xd9cfb4) {
   righe(yk, 0.05, y1, 0.05); if (sp) { righe(yb, 0.05 + sp, yk, 0.05); const K = lin(0x3a4a40); for (const z of [-1, 1]) F.poli([[s + z * (w / 2 - 0.02), yb], [s + z * (w / 2 - 0.05), yb], [s + z * (w / 2 - 0.05), yk], [s + z * (w / 2 - 0.02), yk]], 0.045, K); }
 }
 function comune(b, S) {
-  const { lin } = S, MU = lin(0xe5c48c), OM = sc(MU, 0.86), VE = 0x2f8055, V = lin(0x23282b), FE = lin(0x3d4246), g = 10.95, Y = (h) => g + h, H = b.y1 - g, PI2 = lin(0xb7b0a2);
+  const { lin } = S, MU = lin(0xe5c48c), OM = sc(MU, 0.86), VE = 0x3b6f58, V = lin(0x23282b), FE = lin(0x3d4246), g = 10.95, Y = (h) => g + h, H = b.y1 - g, PI2 = lin(0xb7b0a2);
   for (let q = 0; q < 4; q++) {
     const F = lato(S, b, q), L = F.L, n = L > 17 ? 6 : 4, P = (i) => L * (n === 4 ? [0.2, 0.42, 0.63, 0.83][i] : (i + 0.6) / 6.2);
     F.box(-0.03, L + 0.03, 0, 0.05, Y(-0.6), Y(0.5), sc(MU, 0.7)); F.box(-0.3, L + 0.3, 0, 0.32, Y(H - 0.34), Y(H - 0.2), OM, { s: 1 }); F.box(-0.5, L + 0.5, 0, 0.55, Y(H - 0.2), Y(H - 0.02), lin(0x9d9486), { s: 1 }); F.box(-0.04, L + 0.04, 0, 0.03, Y(6.3), Y(6.42), OM);

@@ -226,7 +226,7 @@ function condominio(F, y0, y1, tp, col, muro, scuro) {
   }
 }
 const colonne = (L, s0, passo, wf, wb, dopo) => { const o = []; for (let s = s0; s < L + 3; s += passo) { if (s - wf / 2 > 0.1 && s + wf / 2 < L - 0.1) o.push(['f', s, wf]); const b = s + dopo; if (b - wb / 2 > 0.15 && b + wb / 2 < L - 0.15) o.push(['b', b, wb]); } return o; };
-const TPV = [9.5, 12.65, 16.1, 19.25], VERDE = 0xd9dec6, VSC = 0xc6d1b0, ACQ = 0xc6e2dd, ASC = 0xb9d0ac, SAL = 0xe6cdc2;   // verde acqua pallido: anche il fondo dei balconi; SAL: la testata rosa sul corso
+const TPV = [9.5, 12.65, 16.1, 19.25], VERDE = 0xd9dec6, VSC = 0xc6d1b0, ACQ = 0xc6e2dd, ASC = 0xbfdccb, SAL = 0xe6cdc2;   // verde acqua pallido: anche il fondo dei balconi; SAL: la testata rosa sul corso
 // bordo del tetto a terrazza: soletta, ringhiera
 function terrazza(S, p, y, spo, c, cr, salta = [], h = 1) { const o = allarga(p, spo); soletta(S, o, y - 0.28, y, c, S.lin(0x9b8f82)); const e = allarga(p, spo - 0.12); e.forEach((a, i) => { if (salta.includes(i)) return; const b = e[(i + 1) % e.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.4) return; const F = asse(S, a, b, [a[0] + 1e3, a[1]]); ring(F, 0, F.L, 0, 0, y, h, cr, 0.4); F.box(0, F.L, -0.03, 0.03, y + h * 0.5, y + h * 0.5 + 0.03, cr, { d: 1 }); }); }
 function verde(b, S) {
