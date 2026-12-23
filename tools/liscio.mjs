@@ -38,7 +38,10 @@ for (const [i, j] of meta.tiles) {
   const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true }; w.tiles.set(t.k, t);
   t.d = { sw: d.sw, tu: d.tu, br: d.br, rv: null, wa: [], pi: d.pi || [], vg: d.vg, ho: d.ho };
 }
-if (opt('vie')) for (const v of J2(opt('vie'))) for (const t of w.tiles.values()) if (v.p.some((q, k) => k % 3 === 0 && q >= t.ox && q < t.ox + w.TILE && v.p[k + 2] >= t.oz && v.p[k + 2] < t.oz + w.TILE)) { const L = v.tu ? t.tunnels : t.bridges; if (!L.some((o) => o.id === v.id)) L.push({ pl: [], pa: [], ...v }); }
+if (opt('vie')) {   // { tutte: true, vie: [...] }: al posto di quelli dei riquadri; [...]: in aggiunta
+  const F = J2(opt('vie')), VV = F.vie || F, vec = new Map(); for (const t of w.tiles.values()) for (const u of t.tunnels) vec.set(u.id, u); if (F.tutte) for (const t of w.tiles.values()) { t.bridges = []; t.tunnels = []; t.d.br = t.bridges; t.d.tu = t.tunnels; }
+  for (const v of VV) { const K = new Set(); for (let k = 0; k < v.p.length; k += 3) K.add(Math.floor((v.p[k] - w.x0) / w.TILE) + '_' + Math.floor((v.p[k + 2] - w.z0) / w.TILE)); for (const k of K) { const t = w.tiles.get(k); if (t) (v.tu ? t.tunnels : t.bridges).push({ pl: [], pa: [], wl: [], wr: [], st: [0, 0], ...(v.tu && vec.get(v.id)), ...v }); } }
+}
 for (const t of w.tiles.values()) { w.M = new Proxy({}, { get: () => undefined, set: () => true }); if (w.impalca) w.impalca(t); w.buildSidewalks(t, t.d, gruppo); w.buildWater(t, t.d, gruppo); w.buildBridges(t, t.d, gruppo); if (t.d.tu) w.buildTunnels(t, t.d, gruppo); for (const b of t.bridges) BR.push(b); delete t.d; }
 console.log('riquadri', w.tiles.size, 'in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 
