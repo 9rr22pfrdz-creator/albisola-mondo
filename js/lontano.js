@@ -14,7 +14,6 @@ import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt59';
 { const C = THREE.ShaderChunk, r = 'return mix( 1.0, shadow, shadowIntensity );'; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(r, 'vec2 orlo = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.14, min( orlo.x, orlo.y ) ) );'); }
 const SFUMA = 450, PX = 10, PZ = 9, AP = 5;   // ms di passaggio; riquadri per pezzo (terreno e palazzi, alberi)
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
-const esa = (r, g, b) => (r << 16) | (g << 8) | b;
 const TIPI = { '<u4': Uint32Array, '<i2': Int16Array, '<u2': Uint16Array, '<f4': Float32Array, u1: Uint8Array };
 // retino 4x4 (soglie 1/32 … 31/32): m = quanto è già sparito il lontano
 const RETINO = `
