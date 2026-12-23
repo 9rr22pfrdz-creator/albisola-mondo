@@ -1563,10 +1563,12 @@ for _ in range(10):
             if (gx * da[0] + gz * da[1]) / gl < 0.8 or -(gx * db[0] + gz * db[1]) / gl < 0.8: continue
             top = max(_hs1(ea[0] + gx * f_, ea[1] + gz * f_) for f_ in (0.25, 0.5, 0.75))
             if top < min(_hs1(*ea), _hs1(*sb)) - 3: continue   # in mezzo c'è una valle (viadotto vero): restano due gallerie
+            roads[:] = [r for r in roads if r['bridge'] or r['line'].length > gl + 3 or max(r['line'].distance(Point(ea)), r['line'].distance(Point(sb))) > 0.6]   # il pezzo di mezzo è dentro il tubo: restava una carreggiata d'autostrada sul prato di sopra (gt60)
             A['line'] = LineString(list(A['line'].coords) + list(B['line'].coords)); A['w'] = max(A['w'], B['w'])
             A['name'] = A['name'] or B['name']; TUNNELS.pop(ib); _ngap += 1; done_ = True; break
         if done_: break
     if not done_: break
+if _ngap: road_tree = STRtree([r['line'] for r in roads])
 log('gallerie unite attraverso brevi tratti sotto la montagna', _ngap)
 # quote delle estremità delle strade a raso e dei ponti, per agganciare gli imbocchi
 _EP, _EY = [], []
