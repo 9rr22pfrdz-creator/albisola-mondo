@@ -565,6 +565,8 @@ def riquadro(k):
         if not nuda: linea(g, w / 2, m)
     if lab_.any(): _, ind = ndimage.distance_transform_edt(lab_ == 0, return_indices=True); lab_ = lab_[ind[0], ind[1]] - 1
     else: lab_[:] = tav(pesca(REG[comune(ox + 100, oz + 100)]['vie'], .1), 0)
+    u_ = np.unique(lab_)   # i confini fra due pavimentazioni sono linee pulite, non serpentine
+    if len(u_) > 1: lab_ = u_[np.argmax([cv2.GaussianBlur((lab_ == q).astype(np.float32), (0, 0), 3.2) for q in u_], 0)].astype(lab_.dtype)
     for q, p in ae:
         a = q.get('ang')
         if a is None: c = np.array(p.minimum_rotated_rectangle.exterior.coords); e = max(range(2), key=lambda e: np.hypot(*(c[e + 1] - c[e]))); a = math.degrees(math.atan2(c[e + 1][1] - c[e][1], c[e + 1][0] - c[e][0]))
@@ -572,17 +574,18 @@ def riquadro(k):
     m2 = np.array([q[0] == 2 for q in PAL2])[lab_]   # corso Mazzini: gli angoli con le altre vie sono tutti di porfido
     if m2.any() and not m2.all():
         k_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7)); g_ = (cv2.dilate(m2.astype(np.uint8), k_) > 0) & (cv2.dilate((~m2).astype(np.uint8), k_) > 0); rm = m2 & ~g_; g_ |= rm & (cv2.morphologyEx(rm.astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8)) == 0) & (cv2.dilate(g_.astype(np.uint8), k_) > 0); a2 = next(q[1] for q in PAL2 if q[0] == 2); lab_[g_] = tav(13, a2)
-    # toppe: pezzi di pavimentazione sotto i 40 m² di un altro materiale passano a quello che li circonda
+    # toppe: pezzi di pavimentazione sotto i 100 m² di un altro materiale passano a quello che li circonda
     if P.any():
         pv = cv2.resize(cv2.copyMakeBorder(P.astype(np.uint8), *[max(0, 32 * HP // 256 - MG)] * 4, cv2.BORDER_REPLICATE), None, fx=256 / HP, fy=256 / HP, interpolation=cv2.INTER_AREA); q = (pv.shape[0] - n2) // 2; pv = pv[q:q + n2, q:q + n2] > 0; fisse = np.zeros((n2, n2), bool)
         for q, p in ae: fisse |= disegna([p.buffer(.5)], ox, oz, k2, 32, n2, 1) > 0
-        for soglia in (15, 65):
+        if m2.any(): fisse |= np.array([q[0] == 13 for q in PAL2])[lab_]   # gli angoli di porfido di corso Mazzini restano
+        for soglia in (15, 65, 160):
             M_ = np.array([q[0] for q in PAL2])[lab_]; pic = np.zeros((n2, n2), bool)
             for mm in np.unique(M_[pv]):
                 nc, lb, sta, _ = cv2.connectedComponentsWithStats(((M_ == mm) & pv).astype(np.uint8), connectivity=4); pq = sta[:, 4] < soglia; pq[0] = False; pic |= pq[lb]
             pic &= ~fisse; buoni = pv & ~pic
             if not pic.any() or not buoni.any(): break
-            dn, ind = ndimage.distance_transform_edt(~buoni, return_indices=True); v = pic & (dn < 5); lab_[v] = lab_[ind[0][v], ind[1][v]]
+            dn, ind = ndimage.distance_transform_edt(~buoni, return_indices=True); v = pic & (dn < 5 + soglia // 16); lab_[v] = lab_[ind[0][v], ind[1][v]]
     if CO.any():   # cortili
         cp = cv2.resize(CO.astype(np.uint8) * 255, None, fx=256 / HP, fy=256 / HP, interpolation=cv2.INTER_AREA); q = (n2 - cp.shape[0]) // 2; cp = cp[-q:-q + n2, -q:-q + n2] if q < 0 else cv2.copyMakeBorder(cp, q, q, q, q, cv2.BORDER_CONSTANT); cp = cp > 100
         bl = np.zeros((n2, n2), np.int32); qi = PALT.query(t2); f = lambda c: np.round(((np.asarray(c)[:, :2] - (ox, oz)) * k2 + 32 - .5) * 16).astype(np.int32)
