@@ -139,14 +139,14 @@ export class Crowd {
     A.reset(GENTE.D.S[L.s].B[L.b], placeScale(p.sex, p.h), L.s, L.b === 3); A.tel = !!L.phone; p.anT = 0;
   }
   // ---- nascita
-  spawnGroup(x, z, zone, hour, fill) {
+  spawnGroup(x, z, zone, hour, fill, C = null) {
     const W = this.world, mix = MIX[zone][band(hour)];
     const type = wpick(mix), n = type === 'jogger' ? 1 : Math.random() < 0.55 ? 1 : Math.random() < 0.7 ? 2 : 3;
     const talk = n > 1 && Math.random() < 0.22, a0 = Math.random() * Math.PI * 2, pref = Math.random() * Math.PI * 2;
     let lead = null; const made = [];
     for (let k = 0; k < n; k++) {
       let px = x, pz = z;
-      if (k) { const aa = a0 + k * 2.1; px = x + Math.sin(aa) * 0.75; pz = z + Math.cos(aa) * 0.75; if (this.passi.classe(px, pz) !== PAV) continue; }
+      if (k) { const aa = a0 + k * 2.1; px = x + Math.sin(aa) * 0.75; pz = z + Math.cos(aa) * 0.75; if (this.passi.classe(px, pz) !== PAV || (C && !fill && this.visto(C, px, pz))) continue; }   // neanche il compagno spunta da dietro l'angolo (gt60)
       const p = this.add(px, pz, k && Math.random() < 0.75 ? type : wpick(mix), Math.random() < (type === 'worker' ? 0.15 : 0.5) ? 'f' : 'm');
       if (!p) break;
       p.pref = pref; made.push(p);
@@ -176,7 +176,7 @@ export class Crowd {
       const x = b.x + Math.random() * 25, z = b.z + Math.random() * 25; if (PS.cella(PS.gx(x), PS.gz(z)) !== PAV) continue;
       const d = (x - C.x) ** 2 + (z - C.z) ** 2; if (d < (this.fill ? 64 : 324) || (!this.svelto && d > 80 * 80) || (!this.fill && this.visto(C, x, z)) || Math.abs(W.suolo(x, z) - C.y) > 30) continue;
       if (this.near(x, z, 1.2, null)) continue; let busy = false; for (const q of B) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 9) { busy = true; break; } if (busy) continue;
-      const n = this.spawnGroup(x, z, b.zn, C.hour, this.fill); this.alive += n; b.n += n; return;
+      const n = this.spawnGroup(x, z, b.zn, C.hour, this.fill, C); this.alive += n; b.n += n; return;
     }
   }
   add(x, z, type, sex) {
