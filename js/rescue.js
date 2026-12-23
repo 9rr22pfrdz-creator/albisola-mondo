@@ -265,7 +265,8 @@ export class Rescue {
     m.bodies = m.bodies.filter((p) => !p.gone && !p.sunk); if (!m.bodies.length) { this.end(m); return; }
     if (m.tt < m.wait) return;
     m.wait = m.tt + 2; if (++m.tries > 15) { this.abort(m, 'nocar'); return; }
-    const p = m.bodies[0], net = this.traffic.net, D = net.nearestLane(p.x, p.z, p.y, 110);   // anche in una zona pedonale (una passeggiata): poi si va a piedi if (!D) { this.abort(m, 'noroad'); return; }
+    const p = m.bodies[0], net = this.traffic.net, D = net.nearestLane(p.x, p.z, p.y, 110);   // anche in una zona pedonale (una passeggiata): poi si va a piedi
+    if (!D) { this.abort(m, 'noroad'); return; }
     // dove fermarsi: col portellone a un paio di metri dal corpo; se il corpo è proprio nella corsia, poco prima di lui
     const A = D.A, L = this.V.L, inLane = Math.abs(D.lat - A.lane) < 1.6 && Math.abs(D.lat) < A.hw + 0.3;
     const s0 = clamp(inLane ? D.sb - L / 2 - 3 : D.sb + L / 2 + 2.2, A.c0 + 4.5, A.L - A.c1 - 4.5), dest = m.dest || (m.dest = this.spot(A, s0));
@@ -310,7 +311,7 @@ export class Rescue {
     c.zitta = m.still > 3;   // piantata nel traffico: restano i lampeggianti, la sirena no; oltre i 25 s rinuncia e torna un'ambulanza qualunque
     if (m.still > (c.turn ? 14 : 8) && !c.park && Math.hypot(c.x - m.x, c.z - m.z) < 40) { c.park = true; c.call = false; c.beacon = true; c.v = 0; }
     else if (m.still > 10 && (m.hopT = (m.hopT || 0) - dt) <= 0 && !this.see(C, c.x, c.z)) { m.hopT = 2; if (this.traffic.hop(c, 14)) m.still = 0; }   // se non si può, si riprova fra un po'
-    if (c.park) { m.T += 3 * Math.hypot(c.x - m.x, c.z - m.z); m.st = 'scene'; m.tt = 0; m.ph = 'park'; m.pt = 0; this.st.arrived++; this.events.push({ t: 'arrive', x: c.x, z: c.z }); }
+    if (c.park) { for (const q of m.bodies) m.T += 3 * Math.hypot(c.x - q.x, c.z - q.z); m.st = 'scene'; m.tt = 0; m.ph = 'park'; m.pt = 0; this.st.arrived++; this.events.push({ t: 'arrive', x: c.x, z: c.z }); }
   }
 
   // ---------------------------------------------------------------- sul posto
@@ -489,7 +490,7 @@ export class Rescue {
         const P = m.P, Q = m.Q, [ax, az] = this.at(c, -(this.V.W / 2 + 0.8), -(R + 0.5)); this.job(Q, ax, az, 1.2, yaw - 0.8, 0.3); Q.push = 0;
         const zi = -(R - SH - 0.3), u = this.local(c, S), stop = -(R + 0.45), pz = u - SH - 0.42;
         const [bx, bz] = this.at(c, 0, Math.min(stop, pz)); this.job(P, bx, bz, 1.0, yaw, 0.25); P.push = 1;
-        const go = this.near(P, 0.55) || pz > stop - 0.05;
+        const go = this.near(P, 0.55) || pz > stop - 0.05 || m.pt > 12;   // chi spinge non ci arriva: la barella va lo stesso (gt60)
         const nz = Math.min(zi, u + (go ? 0.8 : 0) * dt); this.setLocal(c, S, nz); S.yaw = yaw; S.fold = clamp((nz + R + 0.25) / 0.5, 0, 1);
         if (nz >= zi - 1e-3) {
           P.push = 0; S.vis = false; const p = S.body; S.body = null; S.blanket.visible = false;
@@ -533,6 +534,7 @@ export class Rescue {
   // all'altro): quello che la fa girare meno, tra adesso, la strada e come deve stare all'arrivo (ya). Chi è più vicino al
   // capo che andrà avanti tira (Q), l'altro spinge (P); da solo, si mette dove già è
   rollStart(m, S, tx, tz, ya, A, B) {
+    m.rT = Math.max(30, 14 + 1.5 * Math.hypot(tx - S.x, tz - S.z));   // quanto può durare il tratto: un corpo a 40 m non si raggiunge in 30 s (gt60)
     const [wx, wz] = this.way(m, S, tx, tz, 0), dir = Math.hypot(wx - S.x, wz - S.z) > 0.05 ? Math.atan2(wx - S.x, wz - S.z) : ya;
     const turn = (h) => Math.abs(ang(h - S.yaw)) + Math.abs(ang(ya - h));
     S.e = turn(dir) <= turn(dir + Math.PI) ? 1 : -1;
@@ -565,7 +567,7 @@ export class Rescue {
       J.vx = (S.x - x0 + re * (Math.sin(S.yaw) - Math.sin(y0))) / dt; J.vz = (S.z - z0 + re * (Math.cos(S.yaw) - Math.cos(y0))) / dt;
       if (Math.hypot(J.vx, J.vz) > 2.5) J.vx = J.vz = 0;
     }
-    if (m.pt > 30) { S.x = tx; S.z = tz; S.yaw = ya; return true; }   // proprio non ci si arriva: ci si accontenta (mai una missione ferma)
+    if (m.pt > (m.rT || 30)) { S.x = tx; S.z = tz; S.yaw = ya; return true; }   // proprio non ci si arriva: ci si accontenta (mai una missione ferma)
     return D < 0.04 && Math.abs(ang(ya - S.yaw)) < 0.04;
   }
   // per andare da (x, z) a (tx, tz) senza passare dentro il furgone (allargato di mg): se il tratto lo taglia, il primo angolo

@@ -574,8 +574,8 @@ export class Traffic {
   // corsia libera a uno spostamento laterale dato, da 'from' a 'to' metri; oltre, fino a 'far', conta solo chi mi viene incontro.
   // off = true: il passaggio esce dalla strada, quindi non deve toccare muri, palazzi, alberi o arredi
   free(c, lat, from, to, far = 0, off = false) {
-    const o = this._o;
-    for (let d = from; d < Math.max(to, far); d += d < to ? 0.75 : 3) {
+    const o = this._o, muri = off ? to + c.L + 2 : 0;   // i muri si guardano anche un po' oltre l'ostacolo: per rientrare serve strada
+    for (let d = from; d < Math.max(to, far, muri); d += d < Math.max(to, muri) ? 0.75 : 3) {
       this.ahead(c, Math.max(0, d), o, lat); if (d < 0) { o.x += o.tx * d; o.z += o.tz * d; }
       for (const b of this.bod) {
         if (b === c || Math.abs(b.y - c.y) > 3) continue;
@@ -583,13 +583,13 @@ export class Traffic {
         const thr = c.W / 2 + b.r + 0.4;
         for (let e = 0; e < b.offs.length; e++) { const ax = b.x + b.hx * b.offs[e] - o.x, az = b.z + b.hz * b.offs[e] - o.z; if (ax * ax + az * az < thr * thr) return false; }
       }
-      if (off && d < to && this.solid(o.x, o.z, c.y, c.W / 2 + 0.1)) return false;
+      if (d < muri && (this.solid(o.x, o.z, o.y, c.W / 2 + 0.1) || Math.abs(this.world.surfaceAt(o.x, o.z, o.y + 0.5) - o.y) > 1)) return false;   // né una scarpata o un monte accanto alla strada
     }
     return true;
   }
   // c'è qualcosa di solido (palazzo, muro, albero, palo) entro r metri dal punto?
-  solid(x, z, y, r) {
-    const near = this._nc || (this._nc = []); near.length = 0; this.world.nearColliders(x, z, r + 0.2, near);
+  solid(x, z, y, r, near = null) {
+    if (!near) { near = this._nc || (this._nc = []); near.length = 0; this.world.nearColliders(x, z, r + 0.2, near); }
     for (const q of near) {
       if (q.veh || (q.y1 !== undefined && q.y1 < y + 0.3) || (q.y0 !== undefined && q.y0 > y + 2.5)) continue;
       if (q.c) { if (q.b && q.b.dead) continue; if (Math.hypot(x - q.c[0], z - q.c[1]) < q.c[2] + r) return true; }
@@ -609,6 +609,17 @@ export class Traffic {
       }
     }
     return false;
+  }
+
+  // quanto ci si può scostare a destra a s metri lungo A prima di toccare un muro, un palazzo, un palo (gt60): si misura una volta sola
+  // ogni 3 m di corsia, quando qualcuno ci passa e i riquadri ci sono (chi si incrocia, accosta o va in bici non striscia sui muri)
+  margine(A, s, w) {
+    const k = Math.max(0, Math.round(s / 3)), M = A.mg || (A.mg = new Float32Array(Math.round(A.L / 3) + 1).fill(-1)); if (k >= M.length) return 9; let m = M[k];
+    if (m < 0) {
+      const o = this._om || (this._om = {}), W = this.world; this.net.pos(A, k * 3, A.lane, o); if (!W.tiles.get(Math.floor((o.x - W.x0) / W.TILE) + '_' + Math.floor((o.z - W.z0) / W.TILE))) return 9;
+      const near = this._nc || (this._nc = []); near.length = 0; W.nearColliders(o.x, o.z, 4.6, near); m = 0; while (m < 4.2 && !this.solid(o.x - o.tz * m, o.z + o.tx * m, o.y, 0.2, near)) m += 0.3; M[k] = m = Math.max(0, m - 0.35);
+    }
+    return m - w / 2;
   }
 
   // ---- il primo che sta arrivando a un incrocio da un ramo (guardando anche il tratto prima, se il ramo è corto)
@@ -940,7 +951,7 @@ export class Traffic {
       find: for (let k = 1; k <= (edge > 3 ? 14 : 9); k++) for (let e = 0; e < 2; e++) {
         const lat = c.lat + (e ? -first : first) * k * 0.45; if (lat < leftMax - edge || lat > rightMax + edge) continue;
         const wrong = !A0.ow && A0.lane + lat - c.W / 2 < 0;   // invado l'altra corsia: solo se non arriva nessuno
-        if (this.free(c, lat, c.L / 2 + Math.min(1.2, gap * 0.5), c.L / 2 + gap + (who.L || 1) + 3, wrong ? (pan ? 32 : 70) : 0, lat < leftMax - 0.9 || lat > rightMax + 0.9)) {
+        if (this.free(c, lat, c.L / 2 + Math.min(1.2, gap * 0.5), c.L / 2 + gap + (who.L || 1) + 3, wrong ? (pan ? 32 : 70) : 0, lat < leftMax - 0.05 || lat > rightMax + 0.05)) {
           c.ovB = who; c.ovLat = lat; c.ovS = 0;
           break find;
         }
@@ -988,8 +999,10 @@ export class Traffic {
     if (!c.ovB && c.v > 0.5 && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
+    const sM = T0 ? A0.c0 : c.s; if (!c.ovB && latT > 0.1) latT = Math.min(latT, Math.max(0, this.margine(A0, sM, c.W)), Math.max(0, this.margine(A0, sM + 3 + c.v * 0.6, c.W)));
+    const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
     c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
-    const rate = c.dying ? c.v * 0.1 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.05, c.v * 0.5) : Math.max(0.03, c.v * (pan || c.lg > 0 ? 0.4 : 0.22)), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
+    const rate = c.dying ? c.v * 0.1 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.05, c.v * 0.5) : Math.max(0.03, c.v * (fuori ? 0.5 : pan || c.lg > 0 ? 0.4 : 0.22)), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
     c.lat += dl; c.latV += (dl / dt - c.latV) * Math.min(1, dt * 6);
 
     // --- avanti lungo il percorso
@@ -1133,7 +1146,7 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.fly) continue;
       const d = Math.hypot(c.x - car.x, c.z - car.z);
-      if (c.call && !c.zitta && (!this.sirenNear || d < this.sirenNear.d)) this.sirenNear = { d, kind: VEHICLES[c.k].siren };
+      if (c.call && !c.zitta) { const ds = Math.hypot(c.x - P.x, c.z - P.z); if (!this.sirenNear || ds < this.sirenNear.d) this.sirenNear = { d: ds, kind: VEHICLES[c.k].siren }; }   // da chi ascolta (gt60): a piedi non dall'auto lasciata lontano
       if (d > 26) continue;
       const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
       for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }

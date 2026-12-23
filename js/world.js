@@ -397,7 +397,7 @@ function viaDi(u, tubo) {
     const a = Math.max(0, k - 1), b = Math.min(n - 2, k); let x = (X[a + 1] - X[a]) / L[a] + (X[b + 1] - X[b]) / L[b], z = (Z[a + 1] - Z[a]) / L[a] + (Z[b + 1] - Z[b]) / L[b]; const l = Math.hypot(x, z) || 1; TX.push(x / l); TZ.push(z / l);
     const ga = (Y[a + 1] - Y[a]) / L[a], gb = (Y[b + 1] - Y[b]) / L[b]; M.push(a === b ? ga : (ga * L[b] + gb * L[a]) / (L[a] + L[b]));   // pendenza nel vertice: parabola per i tre punti
   }
-  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, r: { d: 0, y: 0, w: 0 } };
+  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0 } };
 }
 // quota dell'impalcato v in (x, z) → v.r: distanza dall'asse, quota, peso (1 dentro, sfuma a 0 oltre i capi); false se non ci si sta sopra
 function sullaVia(v, K, x, z) {
@@ -505,6 +505,13 @@ export class World {
     // (gt59) tetti piani su cui si è atterrati (js/para.js, js/velivoli.js): si calpestano; pochi e solo quando ci sono
     if (this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
     return g;
+  }
+  // dove sta chi va a piedi in (x, z) senza sapere altro (gt60): la superficie più alta, ma mai sui binari né in autostrada: sotto quei
+  // ponti si passa, sopra no
+  suolo(x, z) {
+    const y = this.surfaceAt(x, z), V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC)); let b = 1e9;
+    if (V) for (const q of V) if (q.v.proibito && sullaVia(q.v, q.k, x, z) && q.v.r.y > y - 1 && q.v.r.y < b) b = q.v.r.y;
+    return b < 1e9 ? this.surfaceAt(x, z, b - 1.7) : y;
   }
   // ponti e gallerie di un riquadro nell'indice del piano di guida (una volta sola: ogni riquadro toccato li ripete)
   impalca(t) {
