@@ -62,8 +62,21 @@ export const MANOVRE = {
   },
   // ---- retromarcia lungo la propria corsia (c.back: metri che mancano). false: finita o impossibile
   indietro(c, dt, pan) {
-    const A = c.route[0], v = pan ? 4.5 : 1.6; if (c.turn || c.s < A.c0 + 1.2 || !this.free(c, c.lat, -(c.L / 2 + 0.6 + v * 0.8), -(c.L / 2) + 0.3)) { c.back = 0; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
-    c.v += clamp(-v - c.v, -(pan ? 4 : 2) * dt, 6 * dt); if (c.back < c.v * c.v / 4) c.v = Math.min(-0.3, c.v + 4 * dt); c.back += c.v * dt; c.s += c.v * dt; c.latT = c.lat; c.latV *= 0.8; c.brk = 0; if (c.back <= 0.02) { c.back = 0; c.v = 0; } return true;
+    const T = c.turn, A = T ? T.A : c.route[0], v = pan ? 4.5 : 1.6; if (!T && c.s < A.c0 + 1.2 || !this.free(c, c.lat, -(c.L / 2 + 0.6 + v * 0.8), -(c.L / 2) + 0.3)) { c.back = 0; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
+    c.v += clamp(-v - c.v, -(pan ? 4 : 2) * dt, 6 * dt); if (c.back < c.v * c.v / 4) c.v = Math.min(-0.3, c.v + 4 * dt); c.back += c.v * dt; c.latT = c.lat; c.latV *= 0.8; c.brk = 0;
+    if (T) {   // rientro dalla svolta: di nuovo prima della linea, e quell'uscita la si evita
+      c.u += c.v * dt; if (c.u <= 0) { const n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.evita = T.B; c.route.length = 0; c.route.push(A); c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; c.back = Math.min(c.back, 0.6); A.cars.push(c); this.tA.push(A); }
+    } else c.s += c.v * dt;
+    if (c.back <= 0.02) { c.back = 0; c.v = 0; } return true;
+  },
+  // la svolta T è sbarrata da qualcosa che non se ne andrà da solo?
+  sbarrata(c, T) {
+    const x = T.X[4], z = T.Z[4], o = this._o; for (const b of this.fissi) {
+      if (b === c || Math.abs(b.x - x) + Math.abs(b.z - z) > T.len + 14 || Math.abs(b.y - c.y) > 3) continue; const t = c.W / 2 + b.r + 0.15;
+      for (let k = 0; k < 9; k++) for (const e of b.offs) if ((b.x + b.hx * e - T.X[k]) ** 2 + (b.z + b.hz * e - T.Z[k]) ** 2 < t * t) return true;
+      for (let d = 1; d < c.L + 2.5; d += 1) { this.net.pos(T.B, T.B.c0 + d, T.B.lane, o); for (const e of b.offs) if ((b.x + b.hx * e - o.x) ** 2 + (b.z + b.hz * e - o.z) ** 2 < t * t) return true; }   // o subito dopo, dove non c'è posto per aggirarla
+    }
+    return false;
   },
   // dietrofront appena la strada è libera dietro e dall'altra parte
   dietrofront(c, pan) {
@@ -73,7 +86,7 @@ export const MANOVRE = {
   },
   // chi c'è in testa alla fila in cui sono fermo? true: qualcosa che non si muoverà (un'auto lasciata, un relitto, un corpo)
   chiusa(c) {
-    let q = c; for (let k = 0; k < 25; k++) { const w = q.who; if (!w) return q.fuori > 25; if (!w.npc) return w !== this.P || !this.rosso(w); if (w.free || w.park || w.fled || w.stall) return true; if (w.v > 0.6 || w === c) return false; q = w; }
+    let q = c; for (let k = 0; k < 25; k++) { const w = q.who; if (!w) return q.fuori > 25 || q.sba > 4; if (!w.npc) return w !== this.P || !this.rosso(w); if (w.free || w.park || w.fled || w.stall) return true; if (w.v > 0.6 || w === c) return false; q = w; }
     return true;
   },
   // il giocatore fermo è in coda come tutti (un rosso poco più avanti, o altri fermi davanti a lui)?

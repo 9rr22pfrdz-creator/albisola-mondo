@@ -270,7 +270,7 @@ export class Traffic {
   constructor(scene, world) {
     this.world = world; this.scene = scene; this.net = null; this.cars = []; this.events = []; this.obst = []; this.obst2 = []; this.owned = 0;
     this.shapes = []; this.made = []; this.t = 0; this.dt = 0; this.spawnT = 0; this.nearT = 0; this.near = []; this.nearW = []; this.want = 0; this.nid = 1;
-    this.tA = []; this.tN = []; this.bod = []; this.calls = []; this.filled = false; this.K = 1; this.nf = 0; this.honkT = 0; this.vie = new Map(); this.onBail = null; this.sirenNear = null;
+    this.tA = []; this.tN = []; this.bod = []; this.fissi = []; this.calls = []; this.filled = false; this.K = 1; this.nf = 0; this.honkT = 0; this.vie = new Map(); this.onBail = null; this.sirenNear = null;
     this.crossers = []; this.pedBod = [];   // pedoni sulle strisce e in strada (li riempie la folla, js/peds.js)
     this.P = { active: false, driving: false, x: 0, y: 0, z: 0, hx: 0, hz: 1, vx: 0, vz: 0, vx0: 0, vz0: 0, sp: 0, v: 0, L: 4.3, W: 1.8, m: 1300, horn: false, siren: false, walker: null, car: null, offs: [0], r: 0.9 };
     this.view = { x: 0, z: 0, dx: 0, dz: 1 };
@@ -404,7 +404,7 @@ export class Traffic {
       const ind = call ? 0.9 : Math.random(), vf = (0.88 + 0.2 * ind) * (V.old ? 0.93 : 1) * (V.big ? 0.92 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
-        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
+        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
@@ -671,6 +671,7 @@ export class Traffic {
     for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !this.aspettaMe(q, c)) return false;   // chi è già dentro passa
     for (let k = 0; k < n.book.length; k += 2) if (n.book[k] !== c && n.book[k + 1].A !== A && net.conflict(T, n.book[k + 1]) && !this.aspettaMe(n.book[k], c)) return false;   // e chi ha già deciso di entrare pure: uno per volta
     if (!this.spazio(c, i)) return false;   // non si occupa l'incrocio se l'uscita è piena
+    if (this.fissi.length && c.sba < 45 && this.sbarrata(c, T)) { c.ostr = 1; return false; }   // né se in mezzo c'è un'auto piantata: si cambia strada
     const corsa = A.rank === 10 && B.rank === 10;   // in autostrada ci si immette quasi subito, o in fondo alla rampa si forma la coda
     if (!(g && g.c === c) && !(corsa && c.wait > 1.2 && this.liberoDietro(c, n, A))) {
       const pz = Math.min(1, c.wait / 7), tme = (D + T.len * 0.7) / Math.max(c.v, 3.5) + (pan ? 0.35 : 1.35 - 0.35 * c.ind - 0.75 * pz);   // tempo che mi serve per passare, più un margine: con l'attesa ci si accontenta di meno
@@ -818,9 +819,12 @@ export class Traffic {
     const f = c.fear, vF = f ? this.pauraStep(c, f, dt) : -1; if (c.free || c.man) return; const pan = f !== null && c.fear !== null && f.st === 'via';
     if (c.back > 0) { if (this.indietro(c, dt, pan)) { this.posa(c, dt); return; } } else if (c.v < 0) c.v = Math.min(0, c.v + 6 * dt);
     // in coda prima di un incrocio, se la via che volevo prendere è bloccata ne scelgo un'altra
-    if (c.idle > 4 && !c.turn && R.length > 1 && !c.dest && c.commit !== R[0].id && (c.rp -= dt) <= 0) { c.rp = 3; if (this.jammed(R[1]) || (c.idle > 9 && c.fuori > 6)) { c.evita = R[1]; R.length = 1; c.commit = -1; c.res.length = 0; } }
+    if (c.idle > 4 && !c.turn && R.length > 1 && !c.dest && c.commit !== R[0].id && (c.rp -= dt) <= 0) { c.rp = 3; if (this.jammed(R[1]) || c.ostr || (c.idle > 9 && c.fuori > 6)) { c.evita = R[1]; R.length = 1; c.commit = -1; c.res.length = 0; } }
     // fermo da troppo dietro qualcosa che non si muoverà: chi può fa dietrofront e cambia strada, uno per volta dalla fine della fila (gt60)
     if (c.idle > c.paz && !c.turn && !c.dest && !c.call && !c.bici && (c.rit -= dt) <= 0) { c.rit = 1.5 + Math.random() * 2; if (this.chiusa(c) && this.dietrofront(c, pan)) return; }
+    // piantato in mezzo all'incrocio per lo stesso motivo: indietro fino alla linea, poi si sceglie un'altra uscita (gt60)
+    if (c.turn && c.idle > c.paz && !c.dest && !c.call && !c.bici && (c.rit -= dt) <= 0) { c.rit = 1; if (this.chiusa(c) && this.free(c, c.lat, -(c.L / 2 + 2.6), -(c.L / 2) + 0.3)) c.back = c.u + 0.6; }
+    if (c.ostr) { c.sba += dt; if (c.v > 2) c.sba = 0; } c.ostr = 0;
     while (R.length < 5 && this.extend(c)) { /* allungo il percorso */ }
     const T0 = c.turn, A0 = T0 ? T0.B : R[0];
 
@@ -1054,6 +1058,9 @@ export class Traffic {
       b.x = q.x; b.y = q.y; b.z = q.z; b.hx = Math.sin(q.yaw); b.hz = Math.cos(q.yaw);   // può essere stato spinto
       bod.push(b);
     }
+    // quelli che non se ne andranno da soli: veicoli lasciati, relitti, il giocatore piantato lì da un po' (js/manovre.js, sbarrata)
+    P.fermoT = P.driving && P.sp < 0.4 ? (P.fermoT || 0) + dt : 0; const fissi = this.fissi; fissi.length = 0;
+    for (const b of bod) if (b.npc ? (b.free && b.stall || b.fled) && Math.abs(b.v) < 0.3 : b !== P ? true : P.fermoT > 4 && !this.rosso(P)) fissi.push(b);
     for (const b of this.pedBod) bod.push(b);
 
     // quante auto: in proporzione alle strade vicine; nuove auto solo lontano e fuori vista
