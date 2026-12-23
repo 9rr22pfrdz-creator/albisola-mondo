@@ -64,15 +64,19 @@ export class Lontano {
     const W = this.w, { nx, nz, h, step: s } = F, u = this.u, B = W.M.terrainBase, g = {};
     const m = B.clone(); m.vertexColors = false; m.defines = { LONTANO: 1 };
     const tS = this.img('suolo.png', false), tB = this.img('fondo.jpg', true), tL = this.img('luci.png', false, { anisotropy: 1 }), uFine = this.uFine = { value: { low: 900, mid: 1300, high: 1700 }[this.q] || 1300 };
+    const acqua = {}; if (W.M.river && W.M.river.userData.wet) { const f = { uniforms: {}, vertexShader: '', fragmentShader: '' }; W.M.river.onBeforeCompile(f); for (const k of ['uHor', 'uTop', 'uTint']) acqua[k] = f.uniforms[k]; }   // i colori del cielo di js/mare.js
     m.onBeforeCompile = (sh, r) => {
-      B.onBeforeCompile(sh, r); Object.assign(sh.uniforms, u, { tBase: { value: tB }, tLuci: { value: tL }, tPaveOld: { value: W.M.swOld.map }, uLampK: DN.u.uLampK, uLevel: DN.u.uLevel, uFine }); sh.uniforms.tSplat.value = tS;
+      B.onBeforeCompile(sh, r); Object.assign(sh.uniforms, u, acqua, { tBase: { value: tB }, tLuci: { value: tL }, tPaveOld: { value: W.M.swOld.map }, uLampK: DN.u.uLampK, uLevel: DN.u.uLevel, uFine }); sh.uniforms.tSplat.value = tS;
       const tn = this.chiome().tinta, f3 = (v) => [v.x, v.y, v.z].map((q) => q.toFixed(4)).join(', ');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMask, tLuci; uniform vec4 wBox; uniform float uLampK, uLevel, uFine;' + RETINO)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMask, tLuci; uniform vec4 wBox; uniform float uLampK, uLevel, uFine;' + (acqua.uHor ? '\nuniform vec3 uHor, uTop, uTint;' : '') + RETINO)
         .replace('void main() {', 'void main() {\n float mk = texture2D(tMask, (vWp.xz - wBox.xy) / wBox.zw).r; if (mk > 0.0 && mk > retino(gl_FragCoord.xy)) discard;').replace(/^/, `#define BOSCO_A ${f3(tn[4])}\n#define BOSCO_B ${f3(tn[6])}\n`)
         // oltre uFine gli alberi non sono più punti ma una tinta: quanto coprono dipende da quanto di sbieco si guarda (G quanto sono fitti, B dal pino all'olivo)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           vec3 lu = texture2D(tLuci, vSuv).rgb; { vec3 oc = cameraPosition - vWp; float d = length(oc), f = smoothstep(uFine * 0.6, uFine, d);
             if (f > 0.0 && lu.g > 0.0) { float cop = (1.0 - exp(-lu.g * 2.0 / max(0.12, dot(normal, normalize(vViewPosition))))) * f; vec3 al = mix(vec3(BOSCO_A), vec3(BOSCO_B), lu.b); diffuseColor.rgb = mix(diffuseColor.rgb, al, cop); totalEmissiveRadiance += al * (0.55 * uLevel * cop); } }`)
+        // torrenti (si riconoscono dal fondo: blu senza rosso): lo stesso specchio di cielo e la stessa tinta che cambia con la distanza dell'acqua vera (js/mare.js wet), se no a metà fiume c'era un gradino
+        .replace('#include <opaque_fragment>', acqua.uHor ? `{ float ac = (1.0 - smoothstep(0.25, 0.5, vColor.r / max(vColor.b, 1e-3))) * smoothstep(-0.3, 0.1, vWp.y); if (ac > 0.0) { vec3 wv = cameraPosition - vWp; float lon = smoothstep(60.0, 380.0, length(wv)), up = clamp(normalize(wv).y, 0.05, 1.0), q = 1.0 - up, F = (0.03 + 0.42 * q * q * q * q) * (1.0 - 0.75 * lon); const vec3 TT = vec3(0.55, 0.94, 0.9);
+          outgoingLight = mix(outgoingLight, mix(outgoingLight / TT, mix(uHor, uTop, sqrt(up)) * uTint, F) * mix(vec3(1.0), TT, lon), ac); } }\n#include <opaque_fragment>` : '#include <opaque_fragment>')
         .replace('#include <colorspace_fragment>', '#include <colorspace_fragment>\n gl_FragColor.rgb += vec3(0.86, 0.72, 0.52) * (lu.r * uLampK);');   // le macchie dei lampioni, sommate dopo come quelle vere
     };
     m.customProgramCacheKey = () => 'suoloLontano';
