@@ -1014,7 +1014,7 @@ export class World {
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
-          const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam;
+          const gcode = bay ? bay.row - 8 + (bay.col + 1) / 20 : gfam === 5 && b.k === 'centro' ? 5.05 : gfam;   // complessi: lato cieco, solo muro e zoccolo
           if (senza === 'tutto') break;
           const strip = (fa, fb, ya, va) => {   // striscia di facciata da fa a fb (frazioni del lato), da ya alla cima
             let A = [xa + dx * fa, za + dz * fa], B = [xa + dx * fb, za + dz * fb], u0 = nb * fa, u1 = nb * fb;

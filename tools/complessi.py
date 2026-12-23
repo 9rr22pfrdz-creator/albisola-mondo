@@ -105,7 +105,7 @@ def stendi():
 
         # ---- via quello che c'era
         tieni, togli = set(c.get('tieni', ())), tuple(c.get('togli', ())); via = []
-        APREP = AREA.buffer(0); shapely.prepare(APREP); dentro = lambda x, z: APREP.contains(Point(x, z))
+        APREP = unary_union([AREA] + [LineString([W(*p) for p in q['p']]).buffer(3.7) for q in c['muri'] if q['y1'] == 'terra']).difference(VIE); shapely.prepare(APREP); dentro = lambda x, z: APREP.contains(Point(x, z))
         for r in zona:
             d = r.d; keep = []
             for b in d['b']:
@@ -192,7 +192,7 @@ def stendi():
 
         # ---- palazzi e negozi
         for q in c['corpi']:
-            P = [W(*p) for p in q['r']]; col = int(q['c'].lstrip('#'), 16); ed = [[1, SIGNS[int(hr(q['id'], k) * 6)], 1, [], 30] if k in q['vetrine'] else [5, 0, 0] for k in range(len(P))]
+            P = [W(*p) for p in q['r']]; col = int(q['c'].lstrip('#'), 16); ed = [[1, SIGNS[int(hr(q['id'], k) * 6)], 1, [], 30] if k in q['vetrine'] else [5, 0x8c867a, 0] for k in range(len(P))]
             for cid, nome, tipo, s, t in c['negozi']:
                 if cid != q['id']: continue
                 w = Point(W(s, t)); best = None
