@@ -12,15 +12,21 @@
 import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt61';
 import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt61';
 import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt61';
+import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt61';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
-const TUTTI = { ...PORTO, ...CENTRO, ...PAESI };
+const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE };
 // monumenti e oggetti senza palazzo (gru, statue): { x, z, fai(S, x, z) }, disegnati dal riquadro che contiene il punto
-const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI], LONTANI = [...PORTO_LONTANI, ...PAESI_LONTANI];
+const PUNTI = [...OGGETTI, ...CENTRO_PUNTI, ...PAESI_PUNTI, ...SUPERIORE_PUNTI], LONTANI = [...SUPERIORE_LONTANI, ...PORTO_LONTANI, ...PAESI_LONTANI];
 // posti da tenere liberi: niente alberi, arredi, ombrelloni o auto ferme dentro monumenti, vasche, disegni a terra e cabine
 // (libero: metri attorno al punto; vuoti: [[x, z, r], …] quando il cerchio attorno al punto non basta)
 const VUOTI = PUNTI.flatMap((o) => [...(o.libero ? [[o.x, o.z, o.libero]] : []), ...(o.vuoti || [])]);
+const MURI = PUNTI.flatMap((o) => o.muri || []);
 export function sgombra(d) {
+  if (d.wl) for (const [mx, mz, mr] of MURI) if (mx > d.ox - mr && mx < d.ox + 200 + mr && mz > d.oz - mr && mz < d.oz + 200 + mr) d.wl = d.wl.flatMap((w) => {   // muretti e siepi generici al posto di quelli rifatti qui: via i tratti col centro nel cerchio (gt62)
+    if (w[0] > 5) return [w]; const p = w[2], out = []; let run = [p[0], p[1]], via = 0; for (let q = 2; q < p.length; q += 2) { if (Math.hypot((p[q] + p[q - 2]) / 2 - mx, (p[q + 1] + p[q - 1]) / 2 - mz) < mr) { via = 1; if (run.length > 2) out.push([w[0], w[1], run, ...w.slice(3)]); run = [p[q], p[q + 1]]; } else run.push(p[q], p[q + 1]); }
+    if (!via) return [w]; if (run.length > 2) out.push([w[0], w[1], run, ...w.slice(3)]); return out;
+  });
   const V = VUOTI.filter((v) => v[0] > d.ox - v[2] && v[0] < d.ox + 200 + v[2] && v[1] > d.oz - v[2] && v[1] < d.oz + 200 + v[2]); if (!V.length) return;
   for (const k of ['trees', 'props', 'umb', 'cars']) if (d[k]) d[k] = d[k].filter((o) => !V.some((v) => Math.hypot(o[0] - v[0], o[1] - v[1]) < v[2]));
 }
