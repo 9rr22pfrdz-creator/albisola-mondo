@@ -28,6 +28,54 @@ def togli_vie(WAYS, log=print):
     log('complessi: vie e corpi OSM disegnati a parte', len(v))
 
 
+def rete_sui_solai(NET, solai, yrete, Z, dentro=2.4, vicino=4.0):
+    """le vie della rete dentro il complesso stanno sul solaio o sul terreno nuovi. OSM le traccia a occhio dall'ortofoto: quella del
+    parcheggio di sopra correva un paio di metri fuori dal bordo, sospesa nel vuoto (traffico, navigatore e strisce comprese). Un punto
+    a meno di «vicino» metri da un solaio alla sua quota si sposta sul solaio, «dentro» metri oltre il bordo"""
+    from shapely.geometry import Point
+    from shapely.ops import nearest_points, unary_union
+    LIV = {}
+    for g, y in solai:
+        q = g.representative_point(); a = [y(*p) for p in list(g.exterior.coords)[:-1]] if g.geom_type == 'Polygon' else [y(q.x, q.y)]
+        if max(a) - min(a) < .05: LIV.setdefault(round(a[0] * 5), []).append(g)
+    LIV = [(k / 5, unary_union([g.buffer(.3) for g in v]).buffer(-.3)) for k, v in LIV.items()]; LIV = [(y, g, g.buffer(-dentro)) for y, g in LIV if g.area > 1500]
+    x0, z0, x1, z1 = Z.bounds; R = lambda v, n=1: round(float(v), n); ns = nq = 0
+    def posto(x, z, y):   # y: quota della via lì accanto
+        for yl, g, gi in LIV:
+            if abs(yl - y) < 1.2 and 0 < gi.distance(Point(x, z)) < vicino + dentro and not (g.distance(Point(x, z)) > vicino): p = nearest_points(gi, Point(x, z))[0]; return R(p.x), R(p.y), True
+        return x, z, False
+    tocca = lambda x, z: x0 - 12 < x < x1 + 12 and z0 - 12 < z < z1 + 12 and (Z.contains(Point(x, z)) or any(g.distance(Point(x, z)) < vicino for _, g, _ in LIV))
+    nodi = {}
+    for i, q in enumerate(NET['nodes']):
+        if tocca(q[0], q[1]):
+            x, z, m = posto(q[0], q[1], q[2]); ns += m; nodi[i] = (x, z); q[0], q[1], q[2] = x, z, R(yrete(x, z))
+    for e in NET['edges']:
+        p = e[9]
+        if e[7] & 6 or not any(x0 - 12 < p[k] < x1 + 12 and z0 - 12 < p[k + 1] < z1 + 12 for k in range(0, len(p), 3)): continue
+        P = [p[k:k + 3] for k in range(0, len(p), 3)]; alto = any(abs(yl - q[2]) < 1.2 and g.distance(Point(q[0], q[1])) < vicino for yl, g, _ in LIV for q in P)
+        if alto:   # punti fitti: anche i tratti dritti fra due punti buoni possono uscire dal bordo
+            F = [P[0]]
+            for a, b in zip(P, P[1:]):
+                n = max(1, int(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** .5 / 6)); F += [[a[t] + (b[t] - a[t]) * k / n for t in range(3)] if k < n else b for k in range(1, n + 1)]
+            P = F
+        O = []; yv = P[0][2]
+        for k, q in enumerate(P):
+            cap = 0 if k == 0 else 1 if k == len(P) - 1 else None
+            if cap is not None and e[cap] in nodi: x, z = nodi[e[cap]]; y = R(yrete(x, z)); m = False
+            elif cap is None and tocca(q[0], q[1]): x, z, m = posto(q[0], q[1], yv if alto else q[2]); y = R(yrete(x, z))
+            else: x, z, y = q; m = False
+            ns += m; nq += y != q[2]; yv = y; r = [R(x), R(z), R(y)]
+            if not O or r[:2] != O[-1][:2] or k == len(P) - 1: O.append(r)
+        # via i punti in fila che non dicono niente di nuovo
+        k = 1
+        while k < len(O) - 1:
+            a, b, c = O[k - 1:k + 2]; L = ((c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2) ** .5 or 1; t = ((b[0] - a[0]) * (c[0] - a[0]) + (b[1] - a[1]) * (c[1] - a[1])) / L ** 2
+            if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / L < .15 and abs(a[2] + (c[2] - a[2]) * t - b[2]) < .06 and L < 40: O.pop(k)
+            else: k += 1
+        e[9][:] = [v for q in O for v in q]
+    return nq, ns
+
+
 def stendi():
     import numpy as np, shapely, cv2
     from shapely.geometry import Polygon, LineString, Point, box
@@ -315,16 +363,10 @@ def stendi():
         for q in c['righe']:
             for a, b in zip(q['p'], q['p'][1:]): A_, B_ = W(*a), W(*b); riq(*A_).cx['r'].append([*map(R, (*A_, *B_, q['y'], q['y'], q['w']))])
         # ---- rete stradale: le vie che restano nell'area stanno sul solaio o sul terreno nuovi
-        nq = 0; Z = tutto.buffer(-6); x0, z0, x1, z1 = Z.bounds
+        Z = tutto.buffer(-6); x0, z0, x1, z1 = Z.bounds
         def yrete(x, z): y = solaio(x, z, 17); return quota(x, z) if y is None else y
-        for q in NET['nodes']:
-            if x0 < q[0] < x1 and Z.contains(Point(q[0], q[1])): q[2] = R(yrete(q[0], q[1]), 1)
-        for e in NET['edges']:
-            p = e[9]
-            if e[7] & 6: continue
-            for k in range(0, len(p), 3):
-                if x0 < p[k] < x1 and z0 < p[k + 1] < z1 and Z.contains(Point(p[k], p[k + 1])): y = R(yrete(p[k], p[k + 1]), 1); nq += y != p[k + 2]; p[k + 2] = y
-        print(c['id'], 'stalli', nst, 'auto', nauto, 'quote della rete rifatte', nq, 'solai', sum(len(r.cx['p']) for r in zona), 'muri', sum(len(r.cx['w']) for r in zona))
+        nq, nsp = rete_sui_solai(NET, [(o['g'], lambda x, z, P=o['P']: yp(P, x, z)) for o in PIANI if o['q']['k'] in ('asfalto', 'cemento', 'pave')], yrete, Z)
+        print(c['id'], 'stalli', nst, 'auto', nauto, 'quote della rete rifatte', nq, 'punti riportati sul solaio', nsp, 'solai', sum(len(r.cx['p']) for r in zona), 'muri', sum(len(r.cx['w']) for r in zona))
         for r in zona:
             st = int(FAR['step'] / GS)
             for j in range(0, CPT, st):

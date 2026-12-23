@@ -600,9 +600,13 @@ for iu, U in enumerate(_NET):
         ok_ = shapely.distance(V['line'], PU_) < V['hwid'] + 0.5
         cl_ = _close_st(U['ref'], V['ref'])
         for sk_, rd_ in cl_: ok_ &= np.abs(su_ - sk_) > rd_
+        # galleria: la rete lega le quote solo vicino agli imbocchi; più dentro il tubo si abbassa da solo (livelli.sotto_le_vie). Legata
+        # tutta, la strada fuori dall'imbocco di Via Tissoni si alzava di 2 m per compensare e l'auto usciva saltando (gt60)
+        if gal_: ok_ &= np.minimum(su_, su_[-1] - su_) < 26.0
         for k in np.flatnonzero(ok_): _CLR.append((iu, float(su_[k]), iv, float(V['line'].project(PU_[k])), 0.0, fr_))
         for q in _xpts(U['line'], V['line']):
             sq_ = U['line'].project(q)
+            if gal_ and min(sq_, U['s'][-1] - sq_) >= 26.0: continue
             if not any(abs(sq_ - sk_) <= rd_ for sk_, rd_ in cl_): _CLR.append((iu, sq_, iv, V['line'].project(q), 0.0, fr_))
     if _RT is None: continue
     for ir in _RT.query(U['line'], predicate='intersects'):
@@ -1657,6 +1661,7 @@ for tu in TUNNELS:
         else: ha, hb = (mid - hspan_, mid + hspan_) if hb > ha else (mid + hspan_, mid - hspan_)
     ys = liscia.profilo_galleria(ss, ha, hb, ga_ if ha == ha0_ else float('nan'), gb_ if hb == hb0_ else float('nan'), 33.0 if tu['hw'].startswith(('motorway', 'trunk')) else 20.0)
     giu_ = None if tu['hw'] == 'service' else livelli.sotto_le_vie(tu, ss, ys, _VIE, gmax, lambda v, tu=tu: _tcoll(tu, v), retta=ha + (hb - ha) * ss / max(L, 0.01))
+    if giu_ is not None and os.environ.get('GT_GALL'): print(tu['name'], [(round(q.x), round(q.y), round(float(a), 1), round(float(b), 1)) for q, a, b in zip(pts_, ys, giu_)], flush=True)
     if giu_ is not None: _ngiu.append((tu['name'] or tu['hw'], round(float((giu_ - ys).min()), 1))); ys = giu_
     tu['pts'] = [(q.x, float(y), q.y) for q, y in zip(pts_, ys)]; tu['ss'] = ss; tu['ys'] = ys
 log('gallerie: imbocchi agganciati a una strada o a un ponte', _nconn, 'su', 2 * len(TUNNELS), '| abbassate sotto una via', _ngiu)

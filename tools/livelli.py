@@ -103,6 +103,9 @@ def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
     D1 = np.zeros((n - 1, n)); D1[np.arange(n - 1), np.arange(n - 1)] = -1 / h; D1[np.arange(n - 1), np.arange(1, n)] = 1 / h
     A0 = D2.T @ (w2[:, None] * D2) + np.diag(np.full(n, 0.002)); b0 = 0.002 * ys
     A0[0, 0] += 1e6; A0[-1, -1] += 1e6; b0 = b0.copy(); b0[0] += 1e6 * ys[0]; b0[-1] += 1e6 * ys[-1]
+    # i capi tengono la pendenza del profilo raccordato: la strada fuori continua così, senza un dosso all'imbocco (gt60)
+    for k, sl in ((0, (ys[1] - ys[0]) / h[0]), (n - 2, (ys[-1] - ys[-2]) / h[-1])):
+        A0 = A0 + 1e5 * np.outer(D1[k], D1[k]); b0 = b0 + 1e5 * sl * D1[k]
     for _ in range(40):
         A = A0 + np.diag(np.where(att, 400.0, 0.0)); b = b0 + np.where(att, 400.0 * np.where(np.isfinite(T), T, 0), 0.0)
         if G.any(): A = A + D1.T @ (np.where(G, 60.0 * h, 0.0)[:, None] * D1); b = b + D1.T @ np.where(G, 60.0 * h * sg * g, 0.0)
