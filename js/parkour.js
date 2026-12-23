@@ -15,7 +15,7 @@ const INF = Infinity, R = 0.3;
 export const PK = {
   MIN: 0.5, BASSO: 1.15, ALTO: 2.3,          // altezze delle fasce (sui piedi, da terra)
   PRESA: 1.88, APPESO: 1.97, MOLLE: 1.3,     // in aria: quanto sopra i piedi arrivano le mani; piedi sotto il bordo da appesi; sotto questa altezza ci si tira su senza appendersi
-  SOTTILE: 0.95,                             // spessore fino a cui si passa di là
+  SOTTILE: 0.95, LUNGO: 2.4,                 // spessore fino a cui si passa di là; di slancio, se sopra non ci si sta (moto prese di muso, siepi)
   VUOTO: 3, CORSA: 4.4,                      // il volteggio parte da solo solo correndo e se di là il salto è più basso di così
   ROTOLA: 6.4, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si va, atterraggio molle se fermi; oltre c'è lo stordimento
 };
@@ -36,12 +36,16 @@ function tetto(c, x, z) {
   }
   return y > -INF ? y : c.y1;
 }
-// quota della carrozzeria sopra la strada, a lf metri dal centro lungo il veicolo: cofano, parabrezza, tetto, cassone
-const PROF = new Map();
-export function altoVeic(vt, lf) {
-  const v = VEHICLES[vt]; if (!v) return 1.5; const P = v.P; if (P && (P.boat || P.plane)) return INF; if (v.two) return v.bici ? 0.95 : 0.98;
-  let T = PROF.get(vt); if (!T) { T = []; const h = v.L / 2, n = 40; for (let i = 0; i <= n; i++) { const z = clamp((i / n * 2 - 1) * h, -h + 0.04, h - 0.04); let y = headRoom(vt, 0, z) + 0.045; if (!(y < 9)) y = 0.8; if (P && P.cargo && z < -h + P.eD) y = P.cargo; T.push(y); } PROF.set(vt, T); }
-  const f = clamp((lf / v.L + 0.5) * 40, 0, 39.999), i = f | 0; return T[i] + (T[i + 1] - T[i]) * (f - i);
+// quota della carrozzeria sopra la strada, a lf metri dal centro lungo il veicolo e ls di lato: cofano, parabrezza, tetto, cassone;
+// di lato il tetto finisce prima delle portiere e i vetri scendono fino alla linea di cintura. Tabella 41 x 9, fatta una volta per tipo
+const PROF = new Map(), NL = 8;
+export function altoVeic(vt, lf, ls = 0) {
+  const v = VEHICLES[vt]; if (!v) return INF; const P = v.P; if (P && (P.boat || P.plane)) return INF; if (v.two) return v.bici ? 0.95 : 0.98;
+  let T = PROF.get(vt); if (!T) {
+    T = []; const h = v.L / 2, W = v.W / 2; for (let i = 0; i <= 40; i++) { const z = clamp((i / 20 - 1) * h, -h + 0.04, h - 0.04), R = []; let p = 0.8; for (let k = 0; k <= NL; k++) { let y = headRoom(vt, k / NL * W, z, true) + 0.045; if (!(y < 9)) y = p; if (P && P.cargo && z < -h + P.eD) y = P.cargo; R.push(p = y); } T.push(R); }
+    PROF.set(vt, T);
+  }
+  const f = clamp((lf / v.L + 0.5) * 40, 0, 39.999), i = f | 0, g = clamp(Math.abs(ls) / v.W * 2 * NL, 0, NL - 0.001), k = g | 0, u = f - i, w = g - k, a = T[i], b = T[i + 1]; return (a[k] * (1 - u) + b[k] * u) * (1 - w) + (a[k + 1] * (1 - u) + b[k + 1] * u) * w;
 }
 const tipoV = (b) => b.vt ?? (b.M ? b.M.veh : undefined);
 const AUTO = {};
@@ -75,7 +79,7 @@ export class Parkour {
     if (c.o) { const s = Math.sin(c.a), k = Math.cos(c.a), dx = x - c.c[0], dz = z - c.c[1], lf = dx * s + dz * k, ls = dx * k - dz * s, o = c.o; return ls > o[0] - e && ls < o[1] + e && lf > o[2] - e && lf < o[3] + e ? c.y0 + o[4] : -INF; }
     return -INF;
   }
-  cimaV(b, x, z, e = 0) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, lf = dx * s + dz * k, ls = dx * k - dz * s; return Math.abs(lf) < b.L / 2 + e && Math.abs(ls) < b.W / 2 + e ? b.y + altoVeic(tipoV(b), lf) : -INF; }
+  cimaV(b, x, z, e = 0) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, lf = dx * s + dz * k, ls = dx * k - dz * s; return Math.abs(lf) < b.L / 2 + e && Math.abs(ls) < b.W / 2 + e ? b.y + altoVeic(tipoV(b), lf, ls) : -INF; }
   // suolo più appoggi (Walker.surf): contano solo le cime che i piedi hanno già raggiunto
   piano(x, z, g) {
     const y = this.h.y; for (const c of this.alti) { if (c.b && c.b.dead) continue; const t = this.cima(c, x, z); if (t > g && t < y + (c.r ? 0.45 : 0.3)) g = t; }
@@ -85,11 +89,11 @@ export class Parkour {
   // l'ingombro c non ferma chi sta già sopra la sua cima (Walker.pushOut)
   sopra(c, x, z, y) {
     if (c.seg) return c.h !== undefined && y > cimaSeg(c, suSeg(c, x, z)) - 0.12;
-    if (c.b && c.b.car) { const b = sosta(c); return y > b.y + 0.45 && y > b.y + this.vicinoV(b, x, z) - 0.4; }
+    if (c.b && c.b.car) { const b = sosta(c); return y > b.y + 0.45 && y > b.y + this.vicinoV(b, x, z) - (VEHICLES[b.vt].two ? 0.05 : 0.4); }
     return !!c.o && oggetto(c) && y > c.y0 + c.o[4] - 0.12;
   }
-  sopraV(b, x, z, y) { const v = VEHICLES[tipoV(b)]; return !!v && !(v.P && (v.P.boat || v.P.plane)) && y > b.y + 0.45 && y > b.y + this.vicinoV(b, x, z) - 0.4; }
-  vicinoV(b, x, z) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw); return altoVeic(tipoV(b), clamp((x - b.x) * s + (z - b.z) * k, -b.L / 2, b.L / 2)); }
+  sopraV(b, x, z, y) { const v = VEHICLES[tipoV(b)]; return !!v && !(v.P && (v.P.boat || v.P.plane)) && y > b.y + 0.45 && y > b.y + this.vicinoV(b, x, z) - (v.two ? 0.05 : 0.4); }   // sulle moto non si sta in piedi
+  vicinoV(b, x, z) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z; return altoVeic(tipoV(b), clamp(dx * s + dz * k, -b.L / 2, b.L / 2), dx * k - dz * s); }
   // parapetto dei tetti piani: da sopra si resta dentro, si esce solo scavalcandolo (o saltandoci sopra)
   parapetto(c, nx, nz) {
     const h = this.h, y = h.y; if (!(c.par > 0.3) || y < c.y1 - 0.3 || y > c.y1 + c.par - 0.1) return null; const r = c.ed ? c.ed.r : c.r, n = r.length; if (!dentro(h.x, h.z, r) && !dentro(nx, nz, r)) return null;
@@ -171,11 +175,13 @@ export class Parkour {
     let top = -INF, T = 0, muro = INF, libero = 0;
     for (let giro = 0; giro < 4; giro++) {   // un gradino e subito dietro qualcosa di più alto: conta quello dietro
       top = -INF; for (const f of [0.015, 0.06, 0.11]) { const t = col(s0 + f); if (t > top) { top = t; q = this.q; } } if (top === INF) return { ...M, top, e: INF, s0, T: 0, q, ox, oz };
-      T = -1; muro = INF; let p = top, alto = 0; for (let f = 0.14; f < 3.2; f += st) { const t = col(s0 + f); if (this.sf < M.sf) M.sf = this.sf; if (t > p + 0.3 && t > top + 0.25) { muro = f; break; } if (t < p - 0.3) { T = f - st / 2; break; } p = t; if (f < 0.6) alto = Math.max(alto, t); }
-      if (muro < 0.62) { s0 += muro - 0.02; continue; } M.alto = alto; break;
+      T = -1; muro = INF; let p = top, alto = 0; for (let f = 0.14; f < 3.2; f += st) { const t = col(s0 + f); if (this.sf < M.sf) M.sf = this.sf; if (t > p + 0.3 && t > top + 0.25) { muro = f; break; } if (t < p - 0.3) { T = f - st / 2; break; } p = t; if (f < 0.6 && t < INF) alto = Math.max(alto, t); }
+      if (muro < 0.62) { s0 += muro - 0.02; continue; }
+      if (giro < 2 && q && (q.yaw !== undefined || (q.b && q.b.car)) && alto > top + 0.25) { let f = 0; while (f < 0.6 && col(s0 + f) < alto - 0.1) f += 0.03; s0 += f; continue; }   // di fianco a un'auto: il bordo è quello del tetto, non la cintura
+      break;
     }
     if (muro < 0.62) return null;
-    M.ox = ox; M.oz = oz; M.s0 = s0; M.top = top; M.e = top - y; M.T = T; M.muro = muro; M.q = q; M.px = ox + nx * s0; M.pz = oz + nz * s0; M.sf = Math.min(M.sf, this.soffitto(ox + nx * (s0 - 0.25), oz + nz * (s0 - 0.25), y));
+    M.ox = ox; M.oz = oz; M.s0 = s0; M.top = top; M.e = top - y; M.T = T; M.muro = muro; M.q = q; M.px = ox + nx * s0; M.pz = oz + nz * s0; M.sf = Math.min(M.sf, this.soffitto(ox + nx * (s0 - 0.25), oz + nz * (s0 - 0.25), y)); M.suolo = this.w.surfaceAt(ox + nx * (s0 - 0.32), oz + nz * (s0 - 0.32), this.hint);
     M.veh = !!q && (q.yaw !== undefined || !!(q.b && q.b.car)); M.mobile = !!q && q.yaw !== undefined; M.terra = !q; M.due = M.veh && VEHICLES[q.yaw !== undefined ? tipoV(q) : q.b.item._v]?.two;
     this.arrivo(M); return M;
   }
@@ -183,7 +189,7 @@ export class Parkour {
   // dove si finisce: di là (M.fL, M.yL) se è sottile, sopra (M.su) se è spesso o se di là non c'è posto
   arrivo(M) {
     const { nx, nz, px, pz, top, y } = M, C = (f, l = 0) => this.colonna(px + nx * f + nz * l, pz + nz * f - nx * l, y); M.oltre = false; M.su = null;
-    if (M.T > 0 && M.T <= PK.SOTTILE && M.sf > top + 0.95) {
+    const sta = !M.q || this.stabile(M.q), Tm = sta ? PK.SOTTILE : PK.LUNGO; if (M.T > 0 && M.T <= Tm && M.sf > top + 0.95) {
       for (let f = M.T + 0.44; f < M.T + 1.5; f += 0.12) {
         const t = C(f), q = this.q; if (t > top + 0.12 || t === INF) break; if (q && !this.stabile(q)) continue;
         const x = px + nx * f, z = pz + nz * f; if (!this.posto(x, z, t, 0.03)) continue;
@@ -192,7 +198,7 @@ export class Parkour {
       }
     }
     // sopra: un appoggio vero, col posto per il corpo e la testa libera
-    if (M.q ? this.stabile(M.q) : true) for (const f of [0.45, 0.36, 0.28]) {
+    if (sta) for (const f of [0.45, 0.36, 0.28]) {
       if ((M.T > 0 && f > M.T - 0.16) || f > M.muro - 0.34) continue; const t = C(f), q = this.q; if (t === INF || Math.abs(t - top) > 0.62 || this.sf < t + 1.8) continue; const x = px + nx * f, z = pz + nz * f; if (!this.posto(x, z, t, 0.05)) continue; M.su = { f, y: t }; break;
     }
     if (M.su && !(q2(M.q)) && M.T > 0 && M.T < 0.5) M.su = null;
@@ -227,13 +233,16 @@ export class Parkour {
     if (h.airT > 0.04 && h.vy < 3.2 && h.vy > -13) {
       const M = this.sonda(dx, dz, 0.72 + v * dt * 2); if (!M || M.dot < 0.6 || M.e === INF) return false;
       const av = L > 0.3 ? (inp.mx * M.nx + inp.mz * M.nz) / L : 0;
-      if (M.e > PK.MOLLE && M.e <= PK.PRESA && (L < 0.3 || av > -0.2) && M.sf > M.top + 0.3) { this.appendi(M); return true; }
+      if (M.e > PK.MOLLE && M.e <= PK.PRESA && (L < 0.3 || av > -0.2) && M.sf > M.top + 0.3) {
+        if (M.top - M.suolo > PK.APPESO + 0.08) { this.appendi(M); return true; } if (av > 0.4 && h.vy < 2 && this.scegli(M, v, false, true)) return true;   // per appendersi i piedi devono poter penzolare
+      }
       if (M.e > 0.14 && M.e <= PK.MOLLE && av > 0.4 && h.vy < 2 && this.scegli(M, v, false, true)) return true;
     }
     return false;
   }
   scegli(M, v, auto, aria = false) {
     const e = M.e; if (!(e <= PK.ALTO) || (!aria && e < PK.MIN - 0.08)) return false; if (M.mobile && M.q && M.q.y === undefined) return false;
+    if (M.oltre && M.T > PK.SOTTILE && (v < 3 || e > PK.BASSO + 0.03)) M.oltre = false;
     if (M.oltre && e <= PK.BASSO + 0.03 && (!aria || e < 0.9)) { this.volteggio(M, v, aria); return true; }
     if (auto) return false;
     if (M.oltre && !(M.su && M.T > 0.6)) { this.sali(M, v, false, aria); return true; }
@@ -335,7 +344,7 @@ export class Parkour {
   // il bordo c'è ancora d metri più a sinistra? la sua quota, o null
   bordo(d) {
     const M = this.M, h = this.h, y = M.top - 1.5, x = M.px + M.nz * d, z = M.pz - M.nx * d; this.hint = M.top - 1.2; this.raccogli(x, z, 1); let t = -INF; for (const f of [0.02, 0.07, 0.12]) t = Math.max(t, this.colonna(x + M.nx * f, z + M.nz * f, y)); if (!(Math.abs(t - M.top) < 0.2)) return null;
-    for (const f of [-0.15, -0.4]) if (this.colonna(x + M.nx * f, z + M.nz * f, y) > M.top - 1.2) return null; return t;
+    for (const f of [-0.15, -0.4]) if (this.colonna(x + M.nx * f, z + M.nz * f, y) > M.top - PK.APPESO - 0.03) return null; return t;
   }
   tiraSu() {
     const h = this.h, M0 = this.M, y = M0.top - 1.5; const x = h.x, z = h.z; h.x = M0.px - M0.nx * 0.4; h.z = M0.pz - M0.nz * 0.4; const M = this.sonda(M0.nx, M0.nz, 0.8, y); h.x = x; h.z = z;
