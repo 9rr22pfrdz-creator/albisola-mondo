@@ -250,16 +250,16 @@ function shopItems(un, st, text, C, items) {
   if (p) items.push({ t: 'awning', s0: s0 + .12, s1: s1 - .12, y: ya, val, proj: p, shape: uw < 4.2 && C.fh >= 3 && !named ? st.awnShape : 'flat', pat: st.awnPat, c1: st.awnCol, c2: st.awnCol2,
     text: type === 'tenda' ? text : '', st, cass: lum(st.frame) > 150 ? '#e4e1d8' : '#3a3d40' });
   if (!text) return;
-  const maxW = uw - .24;
+  const maxW = uw - .24, due = un.k1 > un.k0, sv = due ? s0 + C.bw / 2 : sc, uv = due ? C.bw : uw;   // due campate: in mezzo c'è il pilastrino, le scritte sul vetro stanno nella prima (gt62)
   if (type === 'targa') {
     items.push({ t: 'plate', s: s0 + .02, y: Math.min(1.75, C.fh * .56), text, st });
     if (u('tl') < .5) items.push({ t: 'sign', type: 'lettere', s: sc, maxW, yc: (C.y0 + C.y1) / 2, h: C.bandH * .62, text, st, fit: true });
   } else if (type === 'vetro') {
-    items.push({ t: 'glass', s: sc, maxW: Math.min(maxW * .7, 2.2), yc: C.fh * .5, h: .3, text, st });
+    items.push({ t: 'glass', s: sv, maxW: Math.min((uv - .24) * .7, 2.2), yc: C.fh * .5, h: .3, text, st });
   } else if (type !== 'tenda') {
     items.push({ t: 'sign', type, s: sc, maxW, yc: (C.y0 + C.y1) / 2, h: C.bandH * (type === 'lettere' ? .92 : st.hgt), text, st, fit: !(st.full && type !== 'lettere' && type !== 'pill') });
   }
-  if (st.glass && type !== 'vetro' && uw > 2.4) items.push({ t: 'glass', s: sc, maxW: Math.min(maxW * .55, 1.8), yc: C.fh * .5, h: .22, text, st });
+  if (st.glass && type !== 'vetro' && uw > 2.4) items.push({ t: 'glass', s: sv, maxW: Math.min((uv - .24) * .55, 1.8), yc: C.fh * .5, h: .22, text, st });
   if (st.flag && C.room >= .95) items.push(flagItem(st, C, u('fs') < .5 ? s0 + .06 : s1 - .06));
 }
 // campata senza negozio mappato (gt62): serranda, portone, finestra con l'inferriata, garage, vetri satinati, muro; fra i negozi veri
@@ -309,7 +309,7 @@ function freeUnit(un, C, items, setBay, e) {
     if (p && u('va') < .25) awn('');
   } else if (what === 'chiuso') {
     if (u('ca') < .3) items.push({ t: 'sign', type: 'blank', s: sc, maxW: uw - .3, yc: yb, h: C.bandH * st.hgt, st, seed: u('bs') });
-    if (u('af') < .35) items.push({ t: 'card', s: sc + (u('cx') - .5) * Math.min(1.2, uw * .3), y: 1.35 + u('cy') * .3, text: u('av') < .7 ? 'AFFITTASI' : 'CEDESI ATTIVITÀ', seed: u('cs') });
+    if (u('af') < .35) items.push({ t: 'card', s: s0 + C.bw / 2 + (u('cx') - .5) * Math.min(1.2, C.bw * .3), y: 1.35 + u('cy') * .3, text: u('av') < .7 ? 'AFFITTASI' : 'CEDESI ATTIVITÀ', seed: u('cs') });
   }
 }
 
@@ -568,7 +568,7 @@ export class ShopBuilder {
     for (const r of order) { if (r.y + r.h > Hh) continue; g2.save(); g2.beginPath(); g2.rect(r.x, r.y, r.w, r.h); g2.clip(); r.draw(g2, r.x, r.y, r.w, r.h); g2.restore(); }
     for (const r of this.Q) { const u0 = r.x / W, u1 = (r.x + r.w) / W, v0 = 1 - (r.y + r.h) / Hh, v1 = 1 - r.y / Hh; this.U.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = glow(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, side: THREE.DoubleSide, emissive: 0x1c1c1c }), 0.85);   // insegne illuminate di sera
+    const mat = glow(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, emissive: 0x1c1c1c }), 0.85);   // insegne illuminate di sera; una faccia sola (gt62): da dentro o da dietro non si leggono a rovescio
     const g = solida({ position: [this.P, 3], normal: [this.N, 3], uv: [this.U, 2] });
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'insegne'; m.userData.canvas = cv; group.add(m);
     own.push(tex, mat); return own;

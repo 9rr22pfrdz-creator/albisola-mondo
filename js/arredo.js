@@ -189,6 +189,15 @@ export function arredoUrti(B) {
   for (let k = 20; k < 26; k++) S(k, 'topple', 0.12, 0.02, 0, 3.8); S(26, 'topple', 0.13, 0.03, 0, 8); S(27, 'topple', 0.13, 0.03, 0, 8); S(28, 'fly', 0.8, 0.04, 0.4, 0); S(29, 'topple', 0.16, 0.05, 0, 4.2);
 }
 export const ARREDO_FERMI = { 67: 0.17, 69: 0.55, 71: 0.16, 77: 0.45, 79: 0.12, 90: 0.42 };   // tipo -> raggio
+// cartelli appesi a un palo vero (tools/arredo.py li mette a 10 cm dal suo asse): fuori di quanto è grosso il palo lassù, se no gli passa davanti
+const GROSSO = { 0: 0.092, 30: 0.15, 60: 0.075, 61: 0.072, 62: 0.1, 67: 0.138 }, APPESI = new Set([3, 4, 5, 6, 7, 8, 9, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]);
+export function appendi(L) {
+  const pali = L.filter((o) => GROSSO[o[3]]); if (!pali.length) return;
+  for (const o of L) if (APPESI.has(o[3])) for (const q of pali) {
+    const f = (o[0] - q[0]) * Math.sin(o[2]) + (o[1] - q[1]) * Math.cos(o[2]), d = GROSSO[q[3]] + 0.012 - f;
+    if (Math.abs(f - 0.1) < 0.012 && Math.abs(Math.hypot(o[0] - q[0], o[1] - q[1]) - 0.1) < 0.012) { if (d > 0) { o[0] += Math.sin(o[2]) * d; o[1] += Math.cos(o[2]) * d; } break; }
+  }
+}
 // lampade di ogni tipo di lampione: [x, y, z nel sistema del palo, raggio della macchia a terra, forza]
 export const LAMPADE = { 0: [[0, 6.25, 1.3, 11, 0.8]], 30: [[0, 8.1, 0, 19, 0.9]], 60: [[0, 7.05, 0.68, 12, 0.75], [0, 4.4, -0.5, 6, 0.45]], 61: [[0, 5.3, 0.66, 9, 0.6], [0, 5.3, -0.66, 9, 0.6]], 62: [[0, 8.95, 0.8, 15, 0.8]], 63: [[0, 3.7, 0, 7.5, 0.65]], 64: [[0, 3.6, 0, 9, 0.75]], 65: [[0, 3.65, 0.62, 7, 0.6]], 89: [[0, 3.95, 0.32, 7, 0.65]] };
 
