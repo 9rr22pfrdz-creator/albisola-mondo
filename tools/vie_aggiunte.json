@@ -1,0 +1,9 @@
+{
+ "_": "Vie e passaggi che esistono dal vero ma mancano in OpenStreetMap, scritti come vie OSM (coordinate del gioco, x est, z sud). build_world.py li aggiunge ai dati letti, poi valgono per loro le stesse regole di tutte le altre vie. fonte: chi lo dice.",
+ "vie": [
+  { "id": -601, "fonte": "segnalazione di chi gioca, 23/12/2026: porticato sotto il corpo centrale del palazzo di Via dei Conradi, collega il cortile davanti a quello dietro",
+    "tags": { "highway": "footway", "covered": "arcade", "width": "8" }, "xz": [[-213.5, 561.5], [-208.7, 574.0]] },
+  { "id": -602, "fonte": "come sopra: tratto all'aperto fino al marciapiede", "tags": { "highway": "footway", "width": "2.4" }, "xz": [[-217.4, 551.4], [-213.5, 561.5]] },
+  { "id": -603, "fonte": "come sopra: uscita nel cortile dietro", "tags": { "highway": "footway", "width": "2.4" }, "xz": [[-208.7, 574.0], [-205.1, 583.4]] }
+ ]
+}

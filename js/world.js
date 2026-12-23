@@ -1315,7 +1315,7 @@ export class World {
       // pareti di quella sopra non scendono in quella sotto
       const PF = [];
       for (let k = 0; k < np; k++) {
-        const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2]; let top = HR, lo = -3;
+        const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2]; let top = tu.vh ? Math.min(HR, tu.vh[k]) : HR, lo = -3;   // vh (gt60): volta più bassa dove sopra passa una via o il terreno è vicino
         for (const u of d.tu) {
           if (u === tu) continue; const q = u.p; let bd = (tu.w + u.w) / 2 + 3, by = null;
           for (let i = 0; i + 5 < q.length; i += 3) { const dx = q[i + 3] - q[i], dz = q[i + 5] - q[i + 2], f = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 2]) * dz) / (dx * dx + dz * dz || 1))), e = Math.hypot(x - q[i] - dx * f, z - q[i + 2] - dz * f); if (e < bd) { bd = e; by = q[i + 1] + (q[i + 4] - q[i + 1]) * f; } }
@@ -1412,9 +1412,14 @@ export class World {
           f(v(0, 1), v(3, 1), v(2, 1), v(1, 1)); f(v(0, 0), v(1, 0), v(2, 0), v(3, 0));
           f(v(0, 0), v(3, 0), v(3, 1), v(0, 1)); f(v(1, 0), v(1, 1), v(2, 1), v(2, 0));
         };
-        const sl = br.sl || 0.9;   // spessore della soletta (passerelle sull'acqua: sottile); la rampa bassa a terra è piena fino al suolo
+        const pieno = br.pn && br.pn[k / 3] === '1', sl = br.sl || br.sp || 0.9;   // spessore della soletta (passerelle sull'acqua: sottile); la rampa bassa a terra è piena fino al suolo
         let da = ay - sl, db = by - sl;
         if (br.sl) { const ga = this.groundAt(ax, az), gb = this.groundAt(bx, bz); if (Math.min(ga, gb) > 0.1 && Math.max(ay - ga, by - gb) < 2) { da = Math.min(da, ga - 0.3); db = Math.min(db, gb - 0.3); } }
+        if (pieno) {   // rilevato fra due muri di sostegno (gt60): pieno fino a terra
+          const f = [[-hw, 1], [hw, 1], [0, 1], [-hw, 0], [hw, 0], [0, 0]].map(([o, e]) => this.groundAt((e ? bx : ax) + nx * o, (e ? bz : az) + nz * o)), g0 = Math.min(...f); da = Math.min(da, g0 - 0.5); db = Math.min(db, g0 - 0.5);
+          const r = [ax + nx * hw, az + nz * hw, ax - nx * hw, az - nz * hw, bx - nx * hw, bz - nz * hw, bx + nx * hw, bz + nz * hw], X = [r[0], r[2], r[4], r[6]], Z = [r[1], r[3], r[5], r[7]];
+          t.coll.push({ r, bb: [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)], y0: g0 - 0.5, y1: Math.min(ay, by) - 0.3 });
+        }
         box(-hw, hw, da, ay - 0.02, db, by - 0.02);
         if (!br.pa) {   // dati vecchi: parapetti lungo tutto il ponte
           box(-hw, -hw + 0.3, ay - 0.02, ay + 0.95, by - 0.02, by + 0.95);
@@ -1436,7 +1441,7 @@ export class World {
           if (k + 6 >= run.length) f(v(3, 0), v(2, 0), v(2, 1), v(3, 1));
           // su una rampa l'ingombro va a pezzi, ognuno alla sua quota: con uno solo alla quota più bassa la passerella in salita
           // fermava le auto che ci passano sotto
-          for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(by - ay))); i < n; i++) { const X = (f) => ax + dx * f / n, Z = (f) => az + dz * f / n, ya = ay + (by - ay) * i / n, yb = ay + (by - ay) * (i + 1) / n; t.coll.push({ seg: [X(i), Z(i), X(i + 1), Z(i + 1)], y: Math.min(ya, yb), sl: br.sl || 0.9, h: 0.95, ya, yb }); }
+          for (let i = 0, n = Math.max(1, Math.ceil(Math.abs(by - ay))); i < n; i++) { const X = (f) => ax + dx * f / n, Z = (f) => az + dz * f / n, ya = ay + (by - ay) * i / n, yb = ay + (by - ay) * (i + 1) / n; t.coll.push({ seg: [X(i), Z(i), X(i + 1), Z(i + 1)], y: Math.min(ya, yb), sl: br.sl || br.sp || 0.9, h: 0.95, ya, yb }); }
         }
       }
     }
@@ -1444,7 +1449,7 @@ export class World {
     for (const br of d.br) {
       const pl = br.pl || [];
       for (let k = 0; k + 2 < pl.length; k += 3) {
-        const cx = pl[k], top = pl[k + 1] - (br.sl || 0.9), cz = pl[k + 2], gm = this.groundAt(cx, cz), s = br.sl ? 0.4 : br.hw === 'rail' ? 1.1 : 0.8;
+        const cx = pl[k], top = pl[k + 1] - (br.sl || br.sp || 0.9), cz = pl[k + 2], gm = this.groundAt(cx, cz), s = br.sl ? 0.4 : br.hw === 'rail' ? 1.1 : 0.8;
         const q0 = [[cx - s, cz - s], [cx + s, cz - s], [cx + s, cz + s], [cx - s, cz + s]];
         for (let e = 0; e < 4; e++) { const [x1, z1] = q0[e], [x2, z2] = q0[(e + 1) % 4]; P.push(x1, gm - 1, z1, x2, gm - 1, z2, x2, top, z2, x1, gm - 1, z1, x2, top, z2, x1, top, z1); }
         t.coll.push({ c: [cx, cz, s * 1.2], y1: top });

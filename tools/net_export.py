@@ -68,6 +68,27 @@ def snap_ends(nodes, edges):
     return moved
 
 
+def con_le_quote(cs, cum, yat, tol=0.25):
+    """punti (x, z, y) dell'arco: ai vertici della pianta semplificata si aggiungono quelli che servono al profilo. Un rettilineo
+    di 150 m aveva solo i due capi e in mezzo la quota sbagliava di quasi 3 m: chi la usa per scegliere il livello sbagliava ponte (gt60)"""
+    out = []
+    def giu(s0, p0, y0, s1, p1, y1):
+        n = int((s1 - s0) / 2.0)
+        if n < 2: return
+        m, bs = tol, None
+        for i in range(1, n):
+            t = i / n; d = abs(yat(s0 + (s1 - s0) * t) - (y0 + (y1 - y0) * t))
+            if d > m: m, bs = d, t
+        if bs is None: return
+        sm = s0 + (s1 - s0) * bs; pm = (p0[0] + (p1[0] - p0[0]) * bs, p0[1] + (p1[1] - p0[1]) * bs); ym = yat(sm)
+        giu(s0, p0, y0, sm, pm, ym); out.append((pm[0], pm[1], ym)); giu(sm, pm, ym, s1, p1, y1)
+    for i, (p, c) in enumerate(zip(cs, cum)):
+        y = yat(c)
+        if i: giu(cum[i - 1], cs[i - 1], yat(cum[i - 1]), c, p, y)
+        out.append((p[0], p[1], y))
+    return [v for x, z, y in out for v in (round(x, 1), round(z, 1), round(y, 1))]
+
+
 def export_net(g, path=None):
     roads, TUNNELS, WAYS, N = g['roads'], g['TUNNELS'], g['WAYS'], g['N']
     X0, Z0, NX, NZ, GS = g['X0'], g['Z0'], g['NX'], g['NZ'], g['GS']
@@ -134,8 +155,7 @@ def export_net(g, path=None):
             seg = seg.simplify(0.12)
             cs = list(seg.coords); cum = [0.0]
             for (x0, z0), (x1, z1) in zip(cs[:-1], cs[1:]): cum.append(cum[-1] + math.hypot(x1 - x0, z1 - z0))
-            pts = []
-            for (x, z), c in zip(cs, cum): pts += [round(x, 1), round(z, 1), round(yat(sa + c), 1)]
+            pts = con_le_quote(cs, cum, lambda c: yat(sa + c))
             a = node_of(ka, cs[0][0], cs[0][1], yat(sa)); b = node_of(kb, cs[-1][0], cs[-1][1], yat(sb))
             # punti di controllo sui nodi intermedi del tratto
             ctl = []
@@ -170,8 +190,7 @@ def export_net(g, path=None):
         ln = LineString([(q[0], q[2]) for q in P]); ss = [0.0]
         for q0, q1 in zip(P[:-1], P[1:]): ss.append(ss[-1] + math.hypot(q1[0] - q0[0], q1[2] - q0[2]))
         ys = [float(q[1]) for q in P]
-        sl = ln.simplify(0.12); pts = []
-        for x, z in sl.coords: pts += [round(x, 1), round(z, 1), round(float(np.interp(ln.project(g['Point'](x, z)), ss, ys)), 1)]
+        cs = list(ln.simplify(0.12).coords); pts = con_le_quote(cs, [ln.project(g['Point'](x, z)) for x, z in cs], lambda c: float(np.interp(c, ss, ys)))
         a = near_node(P[0][0], P[0][2], ys[0]); b = near_node(P[-1][0], P[-1][2], ys[-1])
         for n_, c_ in zip((a, b), t.get('cp', (0, 0))):
             if c_: nodes[n_][3] |= NFLAG['exit']

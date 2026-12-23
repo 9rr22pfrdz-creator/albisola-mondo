@@ -245,7 +245,7 @@ for ti, tj, _n, _s in meta['tiles']:
         BLD.append((x0, z0, W, b['y0'], b['y1'], b['fh'], binascii.crc32(str(b['id']).encode()), b['c'], b['g'], b['s'], b['rc'], ti, tj, n, len(V), len(I) // 3, b['u'], fl, seed % 211))
     # ponti: impalcati e piloni; moli
     for br in d['br']:
-        p = br['p']; m = len(p) // 3; sl = br.get('sl') or 0.9; rail = br['hw'] == 'rail'
+        p = br['p']; m = len(p) // 3; sl = br.get('sl') or br.get('sp') or 0.9; rail = br['hw'] == 'rail'
         if m < 2: continue
         BRI.append((ti, tj, m, 0, (1 if rail else 0) | (2 if br.get('cm') else 0), len(br['pl']) // 3, br['w'], sl)); BRP += p; BRP += br['pl']
     for kind, _ring, tri in d.get('pi') or []: PIER.append((ti, tj, 0 if kind == 'pier' else 1, _ring, tri))
