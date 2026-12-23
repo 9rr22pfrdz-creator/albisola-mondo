@@ -236,7 +236,7 @@ export class Parkour {
     if (h.airT > 0.04 && h.vy < 3.2 && h.vy > -13) {
       const M = this.sonda(dx, dz, 0.72 + v * dt * 2); if (!M || M.dot < 0.6 || M.e === INF) return false;
       const av = L > 0.3 ? (inp.mx * M.nx + inp.mz * M.nz) / L : 0;
-      if (M.e > PK.MOLLE && M.e <= PK.PRESA && (L < 0.3 || av > -0.2) && M.sf > M.top + 0.3) {
+      if (M.e > PK.MOLLE && M.e <= PK.PRESA && !M.due && (L < 0.3 || av > -0.2) && M.sf > M.top + 0.3) {
         if (M.top - M.suolo > PK.APPESO + 0.08) { this.appendi(M); return true; } if (av > 0.4 && h.vy < 2 && this.scegli(M, v, false, true)) return true;   // per appendersi i piedi devono poter penzolare
       }
       if (M.e > 0.14 && M.e <= PK.MOLLE && av > 0.4 && h.vy < 2 && this.scegli(M, v, false, true)) return true;
