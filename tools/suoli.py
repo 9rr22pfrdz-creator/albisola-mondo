@@ -129,6 +129,16 @@ def vie():
     return out
 VIE = vie(); log('vie', len(VIE), 'km', round(sum(v['ln'].length for v in VIE) / 1000, 1))
 VT = STRtree([v['ln'] for v in VIE])
+# corsie percorse (data/net.json, come in tools/liscio.mjs): lì sotto le ruote non deve salire nessun cordolo nuovo
+COR = []
+for e in json.load(open(os.path.join(D, 'net.json')))['edges']:
+    if e[7] & 2 or len(e[9]) < 6: continue
+    lar = (0 if e[5] or e[7] & 1 else min(e[4] * .5, 1.7, max(0, e[4] - 1))) + 1.1; P3 = list(zip(e[9][::3], e[9][1::3], e[9][2::3]))
+    if not e[7] & 4: COR.append(LineString([q[:2] for q in P3]).buffer(lar)); continue
+    for a, b in zip(P3[:-1], P3[1:]):   # dei ponti solo le testate a livello del suolo: il marciapiede che ci passa sotto resta
+        n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); c = [[a[q] + (b[q] - a[q]) * u / n for q in (0, 1, 2)] for u in range(n + 1)]
+        COR += [LineString([p[:2], q[:2]]).buffer(lar) for p, q in zip(c[:-1], c[1:]) if p[:2] != q[:2] and min(p[2] - quota(*p[:2]), q[2] - quota(*q[:2])) < .8]
+CORT = STRtree(COR)
 def regola(n, x, z, tipo):
     for q in CFG['vie']:
         a = q['box']
@@ -286,7 +296,7 @@ def sosta(v, n_):
                     if hr(*vid, sg, round(um), 'moto') < moto:
                         for y in range(int(lst // 1.0)):
                             if hr(*vid, sg, round(um), y, 'm') < .8:
-                                p = pos(u0 + w * lst + .5 + y * (lst - .4) / max(1, lst // 1.0), e + 1.02 + .1 * hr(um, y)); auto(p[0], p[1], math.atan2(-p[3] * sg, p[2] * sg) + math.pi * (hr(um, y, 'v') < .6) + .22 * (hr(um, 'v2') - .2), 10 + int(hr(um, y, 't') * (4 if qq else 2)), um, y)   # fuori dalle vie guardate a mano solo due modelli: meno chiamate di disegno
+                                p = pos(u0 + w * lst + .5 + y * (lst - .4) / max(1, lst // 1.0), e + 1.02 + .1 * hr(um, y)); auto(p[0], p[1], math.atan2(-p[3] * sg, p[2] * sg) + math.pi * (hr(um, y, 'v') < .6) + .22 * (hr(um, 'v2') - .2), 10 + int(hr(um, y, 't') * (4 if qq else 1)), um, y)   # fuori dalle vie guardate a mano un modello solo: meno chiamate di disegno
                                
                         for y in range(1, int(lst // 1.0)): b_, a_ = pos(u0 + w * lst + y * lst / int(lst // 1.0), e + .5), pos(u0 + w * lst + y * lst / int(lst // 1.0), e + AUTO - .1); dec(0, .08, 0, 0, [a_[:2], b_[:2]])
                     elif h_ < piene:
@@ -360,6 +370,23 @@ def minuti():   # tombini in corsia, caditoie lungo il cordolo
             for sg in (1, -1):
                 if hr(L, n, sg) < .75: segno('CAD', p[0] - p[3] * sg * (v['hw'] - .32), p[1] + p[2] * sg * (v['hw'] - .32), al, .42, .75)
             if hr(L, n, 'tom') < .55: o = (hr(L, n, 'l') - .5) * v['hw'] * 1.1; segno('TOM', p[0] - p[3] * o, p[1] + p[2] * o, al + hr(L, n), .72, .72)
+
+def stalli_vecchi():
+    """La sosta in fila di build_world.py (trattini da 2 m ogni 5,6): dov'era finita sul marciapiede o sulla fascia vuota, sotto ci va l'asfalto."""
+    L = []
+    for k, r in R.items():
+        via = set(OUT[k]['no']['dec']) if k in OUT else ()
+        for n, q in enumerate(r.dec):
+            p = q[5]
+            if len(p) == 4 and not q[2] and abs(q[1] - .12) < .02 and n not in via and 1.8 < math.hypot(p[2] - p[0], p[3] - p[1]) < 2.2: L.append(p)
+    if not L: return
+    L = np.array(L, float); L = L[np.unique(np.round(L, 1), axis=0, return_index=True)[1]]; u = L[:, 2:] - L[:, :2]; u /= np.hypot(*u.T)[:, None]
+    for a, b in sorted(cKDTree(L[:, :2]).query_pairs(6.2)):
+        d = L[b, :2] - L[a, :2]; l = np.hypot(*d)
+        if l < 5 or u[a] @ u[b] < .96 or abs(d @ u[a]) > 1.0 or abs(d @ u[b]) > 1.0: continue
+        t = d / l; dentro = [L[a, :2] - u[a] * .45 - t * .1, L[b, :2] - u[b] * .45 + t * .1, L[b, :2] + u[b] * 2.12 + t * .1, L[a, :2] + u[a] * 2.12 - t * .1]
+        g = Polygon(dentro).buffer(0)
+        if g.area > 8: ASF.append(g); conta['stalli vecchi sull\'asfalto'] += 1
 
 def zebrate():
     for q in CFG['zebrate']:
@@ -512,7 +539,7 @@ def riquadro(k):
     b = nuovo[..., 2]; am = (nuovo[..., 0] >= 128) | (nuovo[..., 1] >= 128); vm = (orig(k)[..., 0] >= 128) | (orig(k)[..., 1] >= 128); b[am & ~vm] = 128
     porf = HM[m0][::2, ::2]; b[(nuovo[..., 1] >= 128) & (nuovo[..., 0] < 128) & np.isin(porf, (8, 9)) & (b < 60)] = 128
     # cordoli: il bordo dell'asfalto dove di là c'è pavimentazione
-    sw = []; PV = P & ~A & ~pal & ~mur
+    sw = []; PW = P & ~A & ~pal & ~mur; PV = PW & ~dis([COR[q] for q in CORT.query(tm)])
     if A.any() and PV.any():
         cc, _ = cv2.findContours(A.astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
         zk = [ZEB[q] for q in ZK.query_ball_point((ox + 100, oz + 100), 160)] if len(ZEB) else []; zk = cKDTree(zk) if len(zk) else None
@@ -540,7 +567,7 @@ def riquadro(k):
                 q = quota(wx[e], wz[e])
                 while W[e] >= .5 and max(abs(quota(wx[e] + nn[e, 0] * W[e] * w, wz[e] + nn[e, 1] * W[e] * w) - q) - .1 * W[e] * w for w in (.5, 1)) > .1: W[e] -= .3
                 if W[e] < .5: ok[e] = False
-            giro = bool(ok.all()); W = ndimage.gaussian_filter1d(ndimage.minimum_filter1d(np.where(ok, W, 9), 5, mode='wrap'), 1.2, mode='wrap'); W = np.minimum(W, 3.0); oltre = g(PV, s + nn * (W + .25)[:, None] * K) | g(PV, s + nn * (W + .6)[:, None] * K) | g(PV, s + nn * (W + 1)[:, None] * K)
+            giro = bool(ok.all()); W = ndimage.gaussian_filter1d(ndimage.minimum_filter1d(np.where(ok, W, 9), 5, mode='wrap'), 1.2, mode='wrap'); W = np.minimum(W, 3.0); oltre = g(PW, s + nn * (W + .25)[:, None] * K) | g(PW, s + nn * (W + .6)[:, None] * K) | g(PW, s + nn * (W + 1)[:, None] * K)
             mt = lab_[np.clip(((wz - oz) * k2 + 32).astype(int), 0, n2 - 1), np.clip(((wx - ox) * k2 + 32).astype(int), 0, n2 - 1)]; mt = liscia(mt, giro)
             z0 = int(np.nonzero(~ok)[0][0]) if not giro else next((q for q in range(n) if mt[q] != mt[q - 1]), 0); ok, W, mt, oltre, wx, wz, nella = (np.roll(q, -z0, 0) for q in (ok, W, mt, oltre, wx, wz, nella)); uno = giro and (mt == mt[0]).all()
             for a, b in tratti(ok):
@@ -575,6 +602,7 @@ def riquadro(k):
 
 for n_, v_ in enumerate(VIE): sosta(v_, n_)
 incroci(); fermate(); minuti(); zebrate(); pettini()
+stalli_vecchi()
 for q_ in CFG['aiuole']: AIU.append(tuple(q_))
 for q_ in CFG['segni']: segno(*q_)
 ASF_T = STRtree(ASF) if ASF else None; PEDT = STRtree([p[0] for p in PED]); log('sosta e segni', dict(conta))
