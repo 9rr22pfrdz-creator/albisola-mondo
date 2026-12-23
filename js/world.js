@@ -291,9 +291,11 @@ function collNear(c, x, z, r) {
 // ---- terreno attorno agli imbocchi delle gallerie: le celle segnate aperte (d.ho) si ritagliano, tolta l'impronta del tubo
 // (per ogni tratto il quadrilatero tra le pareti, con le stesse normali a mitra delle pareti). Ogni triangolo della cella
 // meno ogni quadrilatero = pezzi convessi (Sutherland-Hodgman); i vertici nuovi prendono posizione, colore e coordinate
-// della mappa dal triangolo (stesso piano), la normale da quella dei due vertici più vicini (k: a, b, peso)
-function tunnelFill(d, hole, C, n, pos, col, suv) {
-  const Q = [];
+// della mappa dal triangolo (stesso piano), la normale da quella dei due vertici più vicini (k: a, b, peso).
+// (gt60) Le celle non segnate in cui il terreno passa fra la carreggiata e la volta (un telo verde di traverso nella bocca) finiscono in
+// "velo": si toglie solo la parte dentro il tubo, quel che sta sopra la volta resta
+function tunnelFill(d, hole, velo, C, n, pos, col, suv) {
+  const Q = [], GS = pos[3] - pos[0];
   for (const tu of d.tu) {
     const p = tu.p, np = p.length / 3, hw = tu.w / 2 + 1.0, sn = [];
     for (let k = 0; k + 1 < np; k++) { const dx = p[k * 3 + 3] - p[k * 3], dz = p[k * 3 + 5] - p[k * 3 + 2], L = Math.hypot(dx, dz) || 1; sn.push([-dz / L, dx / L]); }
@@ -305,7 +307,14 @@ function tunnelFill(d, hole, C, n, pos, col, suv) {
       // orientato in senso antiorario (area positiva nel piano x-z) per avere i lati con la normale verso fuori
       let ar = 0; for (let e = 0; e < 4; e++) { const [x1, z1] = q[e], [x2, z2] = q[(e + 1) % 4]; ar += x1 * z2 - x2 * z1; } if (ar < 0) q.reverse();
       const H = []; for (let e = 0; e < 4; e++) { const [x1, z1] = q[e], [x2, z2] = q[(e + 1) % 4], ex = x2 - x1, ez = z2 - z1; H.push([ez, -ex, -(ez * x1 - ex * z1)]); }   // f > 0 fuori dal lato
-      Q.push({ H, x0: Math.min(...q.map((v) => v[0])), x1: Math.max(...q.map((v) => v[0])), z0: Math.min(...q.map((v) => v[1])), z1: Math.max(...q.map((v) => v[1])) });
+      const u = { H, x0: Math.min(...q.map((v) => v[0])), x1: Math.max(...q.map((v) => v[0])), z0: Math.min(...q.map((v) => v[1])), z1: Math.max(...q.map((v) => v[1])) }; Q.push(u);
+      const l2 = (bx - ax) ** 2 + (bz - az) ** 2, pia = (ya, yb) => { const g = (yb - ya) / l2, gx = g * (bx - ax), gz = g * (bz - az); return [gx, gz, ya - gx * ax - gz * az]; };   // piano y = gx·x + gz·z + c lungo il tratto
+      const ya = p[k * 3 + 1], yb = p[k * 3 + 4], ta = ya + (tu.vh ? Math.min(6.2, tu.vh[k]) : 6.2), tb = yb + (tu.vh ? Math.min(6.2, tu.vh[k + 1]) : 6.2); u.F = pia(ya, yb); u.T = pia(ta, tb);
+      const f = (v) => Math.floor((v) / GS), i0 = Math.max(0, f(u.x0 - pos[0])), i1 = Math.min(C - 1, f(u.x1 - pos[0])), j0 = Math.max(0, f(u.z0 - pos[2])), j1 = Math.min(C - 1, f(u.z1 - pos[2]));
+      for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
+        const c = jj * C + ii; if (hole && hole.has(c)) continue; const a = (jj * n + ii) * 3, m = n * 3, h = [pos[a + 1], pos[a + 4], pos[a + m + 1], pos[a + m + 4]];
+        if (Math.max(...h) > Math.min(ya, yb) + 0.1 && Math.min(...h) < Math.max(ta, tb)) velo.add(c);
+      }
     }
   }
   const out = { p: [], c: [], u: [], k: [], n: 0 };
@@ -319,14 +328,23 @@ function tunnelFill(d, hole, C, n, pos, col, suv) {
     }
     return o;
   };
-  const sub = (poly, q) => { const res = []; let rest = poly; for (let e = 0; e < 4 && rest.length >= 3; e++) { const piece = clip(rest, q.H[e], 1); if (piece.length >= 3) res.push(piece); rest = clip(rest, q.H[e], -1); } return res; };
-  for (const cell of hole) {
+  const taglia = (poly, P, sgn) => {   // come clip, sopra (sgn 1) o sotto un piano
+    const o = [], f = (V) => sgn * (V.y - P[0] * V.x - P[1] * V.z - P[2]);
+    for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length], fa = f(A), fb = f(B); if (fa >= 0) o.push(A); if ((fa >= 0) !== (fb >= 0)) o.push(lerp(A, B, fa / (fa - fb))); }
+    return o;
+  };
+  const sub = (poly, q, v) => { const res = []; let rest = poly; for (let e = 0; e < 4 && rest.length >= 3; e++) { const piece = clip(rest, q.H[e], 1); if (piece.length >= 3) res.push(piece); rest = clip(rest, q.H[e], -1); }
+    if (v && rest.length >= 3) for (const pc of [taglia(rest, q.T, 1), taglia(rest, q.F, -1)]) if (pc.length >= 3) res.push(pc); return res; };
+  for (const S of [hole || [], velo]) for (const cell of S) {
     const jj = Math.floor(cell / C), ii = cell - jj * C, a = jj * n + ii, b = a + 1, c = a + n, e = c + 1;
     const cx0 = pos[a * 3], cz0 = pos[a * 3 + 2], cx1 = pos[e * 3], cz1 = pos[e * 3 + 2];
     for (const tri of [[a, c, b], [b, c, e]]) {
       let polys = [tri.map(V)];
-      for (const q of Q) { if (q.x1 < cx0 || q.x0 > cx1 || q.z1 < cz0 || q.z0 > cz1) continue; const nx = []; for (const pp of polys) nx.push(...sub(pp, q)); polys = nx; if (!polys.length) break; }
-      for (const pp of polys) for (let t = 1; t + 1 < pp.length; t++) for (const W of [pp[0], pp[t], pp[t + 1]]) { out.p.push(W.x, W.y, W.z); out.c.push(W.r, W.g, W.b); out.u.push(W.u, W.v); out.k.push(W.a, W.bb, W.w); out.n++; }
+      for (const q of Q) { if (q.x1 < cx0 || q.x0 > cx1 || q.z1 < cz0 || q.z0 > cz1) continue; const nx = []; for (const pp of polys) nx.push(...sub(pp, q, S === velo)); polys = nx; if (!polys.length) break; }
+      for (const pp of polys) for (let t = 1; t + 1 < pp.length; t++) {
+        const A = pp[0], B = pp[t], D = pp[t + 1]; if (Math.abs((B.x - A.x) * (D.z - A.z) - (B.z - A.z) * (D.x - A.x)) < 1e-3) continue;   // schegge senza area
+        for (const W of [A, B, D]) { out.p.push(W.x, W.y, W.z); out.c.push(W.r, W.g, W.b); out.u.push(W.u, W.v); out.k.push(W.a, W.bb, W.w); out.n++; }
+      }
     }
   }
   return out;
@@ -781,11 +799,10 @@ export class World {
       suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
     }
     const idx = [];
-    const hole = t.ho;   // imbocchi delle gallerie: lì il terreno si apre
-    for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if (hole && hole.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
+    const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if ((hole && hole.has(jj * C + ii)) || velo.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
     // marciapiedi, tra le pareti e fino al portale (prima tutta la cella restava vuota e dai buchi si vedeva il mare sotto)
-    const fill = hole && d.tu && d.tu.length ? tunnelFill(d, hole, C, n, pos, col, suv) : null;
     const tg = new THREE.BufferGeometry();
     if (fill && fill.n) {
       const N0 = n * n, N = N0 + fill.n, P2 = new Float32Array(N * 3), C2 = new Float32Array(N * 3), U2 = new Float32Array(N * 2);
