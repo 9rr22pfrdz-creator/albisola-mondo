@@ -312,17 +312,18 @@ export class Crowd {
       }
       if (!m || (p.ansia > 0.3 && p.ko < 2 && Math.hypot(m.x - p.fx, m.z - p.fz) < Math.hypot(p.x - p.fx, p.z - p.fz) - 4)) continue; const to = Math.atan2(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - C.x, m.z - C.z);
       let s = 1.5 * Math.cos(to - dir) + Math.random() * 0.7 - Math.max(0, D - 70) * 0.05; if (p.ansia > 0.2) s += 1.6 * p.ansia * Math.cos(to - Math.atan2(p.x - p.fx, p.z - p.fz));
-      if (s + 0.4 < bs) continue; const rt = PS.retta(p.x, p.z, m.x, m.z); if (rt > 1e6 && p.ko && best) continue; s -= rt < 1e6 ? clamp((rt / Math.hypot(m.x - p.x, m.z - p.z) - 1.3) * 0.5, 0, 1.2) : 1.3;   // meglio dove si va dritti: dietro i palazzi e oltre la strada ogni tanto
+      if (s + 0.4 < bs) continue; const rt = PS.retta(p.x, p.z, m.x, m.z); m.rt = rt; if (rt > 1e6 && (p.ko || this.svelto) && best) continue; s -= rt < 1e6 ? clamp((rt / Math.hypot(m.x - p.x, m.z - p.z) - 1.3) * 0.5, 0, 1.2) * (this.svelto ? 3 : 1) : 1.3;   // meglio dove si va dritti: dietro i palazzi e oltre la strada ogni tanto
       if (s > bs) { bs = s; best = m; }
     }
     if (!best) { p.ko++; p.pref += rr(1, 2.4); p.aT = rr(0.3, 0.8); return; }
-    p.chiesto = true; const d = Math.hypot(best.x - p.x, best.z - p.z);
-    PS.chiedi(p, best, (v) => {
+    p.chiesto = true; const d = Math.hypot(best.x - p.x, best.z - p.z), d2C = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
+    const fatto = (v) => {
       p.chiesto = false; if (p.mode !== 'walk' && p.mode !== 'idle' && p.mode !== 'talk') return;
       if (v && p.ansia > 0.3 && p.ko < 3) { const d0 = Math.min(28, Math.hypot(p.x - p.fx, p.z - p.fz) - 2); for (let k = 1; v && k < v.length; k++) { const a = v[k - 1], b = v[k], ex = b.x - a.x, ez = b.z - a.z, u = clamp(((p.fx - a.x) * ex + (p.fz - a.z) * ez) / (ex * ex + ez * ez || 1), 0, 1); if (Math.hypot(a.x + ex * u - p.fx, a.z + ez * u - p.fz) < d0) v = null; } }   // non si ripassa davanti a chi sparava
       if (!v) { if (best.q) best.q[4] = this.now + 40; p.ko++; p.aT = rr(0.1, 0.4); p.pref += rr(0.8, 2.2); return; }   // non ci si arriva, o è un giro assurdo: un'altra
       p.ko = 0; p.meta = best; p.via = v; p.vk = 1; p.dp = 1e9; p.dT = 0; p.steerT = 0;
-    });
+    };
+    if (best.rt < 1.3 * d + 1) fatto([{ x: p.x, z: p.z, att: null }, { x: best.x, z: best.z, att: null }]); else if (this.svelto && p.ko < 2 && d2C > 900) { p.chiesto = false; p.ko++; p.aT = rr(0.4, 1); p.pref += rr(1, 2.4); } else PS.chiedi(p, best, fatto);   // la via è dritta e libera: niente ricerca; alla guida la gente si vede per pochi secondi e si accontenta di mete dritte
   }
   // un passo lungo il percorso; torna la velocità voluta
   spasso(p, dt, C) {
