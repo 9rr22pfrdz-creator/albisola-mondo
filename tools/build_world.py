@@ -585,7 +585,7 @@ def _xpts(a_, b_):
     return [X_] if X_.geom_type == 'Point' else [g for g in getattr(X_, 'geoms', []) if g.geom_type == 'Point']
 for iu, U in enumerate(_NET):
     gal_ = U['kind'] == 'galleria'   # anche le gallerie sotto le vie a cielo aperto (gt60); non quelle di servizio dentro porti e complessi, dove il livello non è un dato certo
-    if U['kind'] not in ('raso', 'sotto', 'galleria') or gal_ and U['ref']['hw'] == 'service': continue
+    if U['kind'] not in ('raso', 'sotto', 'galleria') or gal_ and (U['ref']['hw'] == 'service' or U['ref']['hw'].startswith('motorway')): continue   # e non in autostrada: lì è solo il tubo a passare più sotto (livelli.sotto_le_vie), le carreggiate all'aperto non si toccano
     fr_ = livelli.VOLTA_MIN + livelli.SOPRA + 0.1 if gal_ else 5.2
     su_ = np.linspace(0, U['s'][-1], max(2, int(U['s'][-1] / 6.0) + 1)); PU_ = shapely.line_interpolate_point(U['line'], su_)
     for iv in _NT.query(U['line'], predicate='dwithin', distance=8.0):
