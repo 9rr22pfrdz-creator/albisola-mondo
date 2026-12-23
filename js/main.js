@@ -2835,7 +2835,7 @@ function devVuota(R) {
 }
 function devAmbulanza() {
   if (OPT.traffic === 'off' || SVI.trafK === 0) return 'Accendi prima il traffico'; if (INT.st) return 'Esci prima in strada'; const [x, z, a] = herePos(), q = freeSpot(x + Math.sin(a) * 9, z + Math.cos(a) * 9); if (!q) return 'Serve un marciapiede qui vicino';
-  const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'C\'è troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true, subito: true }) ? '' : 'Qui l\'ambulanza non arriva';
+  const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'C\'è troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); crowd.knock(p, Math.sin(p.a), Math.cos(p.a), 0.7, 0, 2); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true, subito: true }) ? '' : 'Qui l\'ambulanza non arriva';
 }
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }

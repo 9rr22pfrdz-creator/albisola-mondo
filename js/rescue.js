@@ -311,7 +311,7 @@ export class Rescue {
     c.zitta = m.still > 3;   // piantata nel traffico: restano i lampeggianti, la sirena no; oltre i 25 s rinuncia e torna un'ambulanza qualunque
     if (m.still > (c.turn ? 14 : 8) && !c.park && Math.hypot(c.x - m.x, c.z - m.z) < 40) { c.park = true; c.call = false; c.beacon = true; c.v = 0; }
     else if (m.still > 10 && (m.hopT = (m.hopT || 0) - dt) <= 0 && !this.see(C, c.x, c.z)) { m.hopT = 2; if (this.traffic.hop(c, 14)) m.still = 0; }   // se non si può, si riprova fra un po'
-    if (c.park) { m.T += 3 * Math.hypot(c.x - m.x, c.z - m.z); m.st = 'scene'; m.tt = 0; m.ph = 'park'; m.pt = 0; this.st.arrived++; this.events.push({ t: 'arrive', x: c.x, z: c.z }); }
+    if (c.park) { for (const q of m.bodies) m.T += 3 * Math.hypot(c.x - q.x, c.z - q.z); m.st = 'scene'; m.tt = 0; m.ph = 'park'; m.pt = 0; this.st.arrived++; this.events.push({ t: 'arrive', x: c.x, z: c.z }); }
   }
 
   // ---------------------------------------------------------------- sul posto
@@ -534,6 +534,7 @@ export class Rescue {
   // all'altro): quello che la fa girare meno, tra adesso, la strada e come deve stare all'arrivo (ya). Chi è più vicino al
   // capo che andrà avanti tira (Q), l'altro spinge (P); da solo, si mette dove già è
   rollStart(m, S, tx, tz, ya, A, B) {
+    m.rT = Math.max(30, 14 + 1.5 * Math.hypot(tx - S.x, tz - S.z));   // quanto può durare il tratto: un corpo a 40 m non si raggiunge in 30 s (gt60)
     const [wx, wz] = this.way(m, S, tx, tz, 0), dir = Math.hypot(wx - S.x, wz - S.z) > 0.05 ? Math.atan2(wx - S.x, wz - S.z) : ya;
     const turn = (h) => Math.abs(ang(h - S.yaw)) + Math.abs(ang(ya - h));
     S.e = turn(dir) <= turn(dir + Math.PI) ? 1 : -1;
@@ -566,7 +567,7 @@ export class Rescue {
       J.vx = (S.x - x0 + re * (Math.sin(S.yaw) - Math.sin(y0))) / dt; J.vz = (S.z - z0 + re * (Math.cos(S.yaw) - Math.cos(y0))) / dt;
       if (Math.hypot(J.vx, J.vz) > 2.5) J.vx = J.vz = 0;
     }
-    if (m.pt > 30) { S.x = tx; S.z = tz; S.yaw = ya; return true; }   // proprio non ci si arriva: ci si accontenta (mai una missione ferma)
+    if (m.pt > (m.rT || 30)) { S.x = tx; S.z = tz; S.yaw = ya; return true; }   // proprio non ci si arriva: ci si accontenta (mai una missione ferma)
     return D < 0.04 && Math.abs(ang(ya - S.yaw)) < 0.04;
   }
   // per andare da (x, z) a (tx, tz) senza passare dentro il furgone (allargato di mg): se il tratto lo taglia, il primo angolo
