@@ -197,7 +197,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       else if (q.y < 1.0) {
         row = 8.0 + ground;
         float hb2 = h21(vec2(bay * 1.7 + seed, seed * 3.3));
-        cc = gcol > 0.5 ? gcol - 1.0 : floor(hb2 * 8.0);   // vetrina scelta campata per campata (js/signs.js) oppure a caso
+        cc = gcol > 0.5 ? gcol - 1.0 : ground > 5.5 && ground < 6.5 || ground > 2.5 && ground < 3.5 ? 0.0 : ground > 4.5 && ground < 5.5 ? floor(hb2 * 2.0) : floor(hb2 * 8.0);   // vetrina scelta campata per campata (js/signs.js) oppure a caso, fra quelle della sua riga
       } else if (vTop - fl > 0.62) {
         ${GLSL_CELLA}
       }
@@ -221,7 +221,7 @@ export function makeMaterials(T, atlas, atlasTint) {
         vec4 t = textureGrad(tAtlas, auv, dx, dy);
         float tm = textureGrad(tTint, auv, dx, dy).r;
         vec3 tc = (row > 7.5) ? vCn : vCs;
-        vec3 el = mix(t.rgb, tc * (0.35 + 1.1 * t.r), tm);
+        vec3 el = mix(t.rgb, tc * (row > 7.5 ? 0.35 + 1.1 * t.r : 0.5 + 1.25 * t.r), tm);   // persiane e tapparelle più chiare delle fessure: al sole non sono buchi neri (gt62)
         col = mix(col, el, t.a);
         // di sera: i vetri (scuri e azzurrini nell'atlante) si accendono, finestra per finestra; nelle vetrine si vede la merce
         if (uWin + uShop > 0.001) {
@@ -241,7 +241,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  M.facade.customProgramCacheKey = () => 'facade5';
+  M.facade.customProgramCacheKey = () => 'facade6';
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
@@ -1049,7 +1049,7 @@ export class World {
         const dq = bdoors ? bdoors.filter((o) => o.q === q) : NODOOR;
         for (const o of dq) if (o.s) { if (e === (b.ed[q] || e)) e = e.slice(); e[3] = [...(e[3] || []), [o.n, o.f, 0, o.k + '!', clampW(L - 1.5, o.w + 0.4, o.c === 'armi' ? 4.6 : 3.2), DOORH + 0.04]]; }
         const fh = b.fh; const nb = Math.max(1, Math.round(L / 3.3));
-        const ufam = b.u !== 8 && L < 2.2 || pcl === 0 ? UFAM : b.u;
+        const ufam = b.u !== 8 && L < 2.2 || pcl === 0 ? UFAM : e.u ?? b.u;   // e.u: un lato di un'altra famiglia (js/luoghi_capo.js)
         const ybot = pz ? (pcl === 0 ? Math.min(pz[1], gEnds) - 0.4 : b.y0) : b.y0 - 0.4;
         const yt = e[5] ? Math.min(ytop, e[5] / 10 + 0.06) : senza > 0 ? Math.min(ytop, ge + senza) : ytop;   // muro di fondo di un portico: si ferma al soffitto
         const vb = (ybot - ge) / fh, vt = (yt - ge) / fh, vTop = (b.y1 - ge) / fh;

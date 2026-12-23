@@ -1,7 +1,8 @@
 // Insegne, tende e vetrine dei negozi.
 // Ogni negozio con un nome (OpenStreetMap) ha la sua insegna: il tipo di attività decide la "famiglia" (caratteri, colori,
 // forme tipiche), il singolo negozio varia dentro la famiglia con scelte casuali ma fisse (stesso negozio, stessa insegna).
-// Le vetrine senza un negozio mappato prendono tende corte, insegne di mestiere, insegne vecchie senza scritta, saracinesche.
+// Dove il negozio non c'è (gt62) stanno serrande, portoni, finestre con l'inferriata, garage e muro rivestito; qualche bottega senza
+// nome solo fra altri negozi. La merce in vetrina dipende dal mestiere (CELLE).
 // Tutto è disegnato in codice: nessun logo, solo testo e simboli generici (croce verde, T).
 import * as THREE from 'three';
 import { glow } from './daynight.js?v=gt61';
@@ -53,7 +54,14 @@ const WOODS = ['#6a4a32', '#2c4a3a', '#5e2328', '#22384e', '#3a2a20'];
 const FRAMES = ['#33373b', '#33373b', '#8d9296', '#8d9296', '#dedbd2', '#6a4a32', '#2c4a3a', '#1e1e1e', '#5e2328'];
 const AWNC = ['#2f6d4f', '#7a2430', '#1d3557', '#e6dcc0', '#c9962e', '#b5502f', '#6b6f73', '#b3332e', '#d9742c', '#3f7f78', '#8a5a2b', '#efe9dc', '#d98a3c', '#e2b65a', '#2f62a0', '#cfbb94', '#8c2f3a', '#e6dcc4'];
 const SERR = ['#8f9396', '#8f9396', '#b9b4a6', '#3f6b4c', '#2f5a43', '#a8662f', '#c08a4a', '#46708f', '#7a3b34', '#d8cfb8'];   // (gt62) serrande verniciate
-const SHOPCELLS = [[9, 0], [9, 1], [9, 2], [9, 4], [9, 5]];
+const SHOPCELLS = [[9, 0], [9, 1], [9, 2], [9, 4]];
+// vetrine dell'atlante per mestiere (tools/atlas.py): la prima è la campata della porta; chi non c'è prende quelle della famiglia
+const ABITI = [[13, 2]], SCARPE = [[13, 6]], FRUTTA = [[13, 3]], PANE = [[13, 4]], CARNE = [[11, 7]], CAPELLI = [[13, 5]], FARMA = [[13, 7]], FOGLI = [[14, 1]], VASI = [[14, 2], [15, 0]], ATTREZZI = [[14, 3], [9, 5]], FIORI = [[14, 4]], LIBRI = [[14, 5]], OBLO = [[14, 7]], STUDIO = [[15, 2], [11, 6]];
+const CELLE = { clothes: ABITI, boutique: ABITI, fabric: ABITI, tailor: ABITI, sewing: ABITI, baby_goods: ABITI, sports: ABITI, outdoor: ABITI, shoes: SCARPE, bag: SCARPE, leather: SCARPE, jewelry: SCARPE, optician: SCARPE, watchmaker: SCARPE, watches: SCARPE, fashion_accessories: SCARPE, perfumery: FARMA,
+  greengrocer: FRUTTA, farm: FRUTTA, bakery: PANE, pastry: PANE, pasta: PANE, confectionery: PANE, chocolate: PANE, butcher: CARNE, deli: CARNE, cheese: CARNE, dairy: CARNE, seafood: CARNE, convenience: [[13, 3], [13, 4], [13, 6]], wine: [[14, 2]], alcohol: [[14, 2]], beverages: [[14, 2]], coffee: PANE, coffee_roasting: PANE, tea: PANE, spices: PANE, health_food: FARMA,
+  hairdresser: CAPELLI, beauty: [[13, 5], [11, 6]], tattoo: [[11, 6], [13, 5]], massage: [[11, 6]], cosmetics: FARMA, pet_grooming: CAPELLI, chemist: FARMA, pharmacy: FARMA, medical_supply: FARMA, estate_agent: FOGLI, travel_agency: FOGLI, employment_agency: FOGLI,
+  books: LIBRI, stationery: LIBRI, newsagent: LIBRI, copyshop: LIBRI, library: LIBRI, art: VASI, pottery: VASI, antiques: VASI, gift: VASI, frame: VASI, craft: VASI, handicraft: VASI, houseware: VASI, florist: FIORI, garden_centre: FIORI, hardware: ATTREZZI, doityourself: ATTREZZI, paint: ATTREZZI, bicycle: ATTREZZI, car_parts: ATTREZZI, key_cutter: ATTREZZI, electrical: ATTREZZI, variety_store: [[9, 0], [9, 4], [14, 3]],
+  laundry: OBLO, dry_cleaning: OBLO, clinic: STUDIO, dentist: STUDIO, doctors: STUDIO, veterinary: STUDIO, tobacco: [[9, 1], [14, 5]] };
 const FAM = {
   bar: { fonts: ['Lobster', 'Pacifico', 'Playfair Display', 'Oswald', 'Abril Fatface', 'Bebas Neue', 'Fredoka'],
     pal: [['#efe6d0', '#4a2c1a'], ['#1f4d3a', '#f1e7cc'], ['#6e1f26', '#f3e9d2'], ['#1b1b1b', '#d9b45a'], ['#1d3557', '#ffffff'], ['#b5502f', '#f6ecd6'], ['#ffffff', '#b3261e'], ['#3a2a20', '#e9d8a6']],
@@ -71,46 +79,46 @@ const FAM = {
     types: [['fascia', 4], ['luce', 3], ['tenda', 2], ['lettere', 1]], awn: .45, cells: [[12, 0], [12, 3], [9, 4], [9, 1], [12, 1]], cells2: [[12, 2]], flag: ['PIZZA', .22], span: .25, glass: .15, frames: FRAMES },
   cibo: { fonts: ['Oswald', 'Alfa Slab One', 'Montserrat', 'Lobster', 'Bebas Neue', 'Fredoka', 'Playfair Display'],
     pal: [['#ffffff', '#b3261e'], ['#b3261e', '#ffffff'], ['#2f7d4f', '#ffffff'], ['#e8c13a', '#7a1f1f'], ['#f1ead6', '#2f6d4f'], ['#d9742c', '#ffffff'], ['#6b4226', '#f3e3c0'], ['#f6efe0', '#6b4226']],
-    types: [['fascia', 5], ['luce', 2], ['tenda', 2], ['lettere', 1], ['legno', 1]], awn: .45, cells: [[9, 0], [9, 1], [9, 2], [9, 4], [9, 5], [15, 0]], flag: ['', 0], span: .2, glass: .1, frames: FRAMES },
+    types: [['fascia', 5], ['luce', 2], ['tenda', 2], ['lettere', 1], ['legno', 1]], awn: .45, cells: [[13, 4], [13, 3], [11, 7]], flag: ['', 0], span: .2, glass: .1, frames: FRAMES },
   super: { fonts: ['Montserrat', 'Oswald', 'Alfa Slab One', 'Bebas Neue', 'Roboto Condensed'],
     pal: [['#c8102e', '#ffffff'], ['#ffffff', '#c8102e'], ['#1f5fa8', '#ffffff'], ['#f2c400', '#1b1b1b'], ['#2f8f3a', '#ffffff'], ['#e2571a', '#ffffff']],
-    types: [['luce', 5], ['fascia', 3]], awn: .05, cells: [[15, 5], [9, 5]], cells2: [[15, 5], [9, 5], [9, 0]], flag: ['', 0], span: .9, glass: 0, frames: ['#8d9296', '#33373b', '#dedbd2'], full: .8 },
+    types: [['luce', 5], ['fascia', 3]], awn: .05, cells: [[15, 5]], cells2: [[15, 5], [13, 3]], flag: ['', 0], span: .9, glass: 0, frames: ['#8d9296', '#33373b', '#dedbd2'], full: .8 },
   moda: { fonts: ['Cormorant Garamond', 'Cinzel', 'Montserrat', 'Playfair Display', 'Bebas Neue', 'Dancing Script'],
     pal: [['#141414', '#ffffff'], ['#ffffff', '#141414'], ['#141414', '#c9a857'], ['#b9ada0', '#ffffff'], ['#e7d3cf', '#3a2a2a'], ['#1d2a44', '#ffffff'], ['#f2ecdf', '#1b1b1b'], ['#5a1f2e', '#f0e2c8']],
-    types: [['lettere', 4], ['nero', 2], ['fascia', 3], ['luce', 1], ['vetro', 1]], awn: .22, cells: [[9, 0], [9, 5], [9, 1], [9, 2], [9, 4]], flag: ['', 0], span: .3, glass: .2, frames: ['#1e1e1e', '#33373b', '#dedbd2', '#8d9296', '#6a4a32'], space: 1 },
+    types: [['lettere', 4], ['nero', 2], ['fascia', 3], ['luce', 1], ['vetro', 1]], awn: .22, cells: [[13, 2], [13, 6]], flag: ['', 0], span: .3, glass: .2, frames: ['#1e1e1e', '#33373b', '#dedbd2', '#8d9296', '#6a4a32'], space: 1 },
   cura: { fonts: ['Dancing Script', 'Pacifico', 'Montserrat', 'Cormorant Garamond', 'Fredoka', 'Bebas Neue'],
     pal: [['#141414', '#f2a7c0'], ['#ffffff', '#7a2f8a'], ['#b0306a', '#ffffff'], ['#1f8a9e', '#ffffff'], ['#d9cdea', '#4a2a6a'], ['#141414', '#c9a857'], ['#f6e8ee', '#8a2f5a'], ['#2a2a2a', '#ffffff']],
-    types: [['fascia', 4], ['lettere', 3], ['luce', 2], ['vetro', 1], ['pill', 1]], awn: .15, cells: [[9, 1], [9, 2], [9, 0], [9, 4]], flag: ['', 0], span: .1, glass: .3, frames: ['#33373b', '#dedbd2', '#8d9296', '#1e1e1e'] },
+    types: [['fascia', 4], ['lettere', 3], ['luce', 2], ['vetro', 1], ['pill', 1]], awn: .15, cells: [[13, 5]], flag: ['', 0], span: .1, glass: .3, frames: ['#33373b', '#dedbd2', '#8d9296', '#1e1e1e'] },
   farm: { fonts: ['Montserrat', 'Roboto Condensed', 'Oswald', 'Fredoka'],
     pal: [['#ffffff', '#1f8f4a'], ['#1f8f4a', '#ffffff'], ['#eef6ef', '#17703a'], ['#17703a', '#ffffff']],
-    types: [['luce', 4], ['fascia', 3], ['lettere', 2]], awn: .12, cells: [[9, 4], [9, 1], [9, 2], [9, 5]], flag: ['+', .95], span: .45, glass: 0, frames: ['#8d9296', '#dedbd2', '#33373b', '#1f6f3a'], up: .8 },
+    types: [['luce', 4], ['fascia', 3], ['lettere', 2]], awn: .12, cells: [[13, 7]], flag: ['+', .95], span: .45, glass: 0, frames: ['#8d9296', '#dedbd2', '#33373b', '#1f6f3a'], up: .8 },
   salute: { fonts: ['Montserrat', 'Roboto Condensed', 'Oswald', 'Cormorant Garamond'],
     pal: [['#ffffff', '#1f5fa8'], ['#dbe9f4', '#1d3557'], ['#1f5fa8', '#ffffff'], ['#ffffff', '#1f8f6a'], ['#e9eef0', '#33373b']],
-    types: [['fascia', 3], ['targa', 3], ['lettere', 2], ['luce', 1], ['metal', 1]], awn: .03, cells: [[15, 2], [9, 1], [9, 2]], flag: ['', 0], span: .15, glass: .1, frames: ['#8d9296', '#dedbd2', '#33373b'] },
+    types: [['fascia', 3], ['targa', 3], ['lettere', 2], ['luce', 1], ['metal', 1]], awn: .03, cells: [[15, 2], [11, 6]], flag: ['', 0], span: .15, glass: .1, frames: ['#8d9296', '#dedbd2', '#33373b'] },
   tab: { fonts: ['Roboto Condensed', 'Oswald', 'Bebas Neue', 'Montserrat'],
     pal: [['#1b2a4a', '#ffffff'], ['#141414', '#ffffff'], ['#16305a', '#f0d24a'], ['#ffffff', '#1b2a4a'], ['#7a1f1f', '#ffffff']],
-    types: [['fascia', 5], ['luce', 2], ['tenda', 1]], awn: .25, cells: [[9, 1], [9, 2], [9, 0], [15, 7]], flag: ['T', .9], span: .05, glass: 0, frames: FRAMES, up: .7 },
+    types: [['fascia', 5], ['luce', 2], ['tenda', 1]], awn: .25, cells: [[9, 1], [14, 5], [15, 7]], flag: ['T', .9], span: .05, glass: 0, frames: FRAMES, up: .7 },
   uff: { fonts: ['Roboto Condensed', 'Montserrat', 'Cinzel', 'Cormorant Garamond', 'Oswald', 'Playfair Display'],
     pal: [['#1d3557', '#ffffff'], ['#ffffff', '#1d3557'], ['#5a6066', '#ffffff'], ['#c9ccd0', '#22262a'], ['#1f4d3a', '#ffffff'], ['#5e1f2a', '#ffffff'], ['#f4f4f0', '#5a6066'], ['#22262a', '#d9d9d9']],
-    types: [['fascia', 4], ['lettere', 2], ['metal', 2], ['targa', 3], ['luce', 1]], awn: .02, cells: [[15, 2], [9, 1], [9, 2], [9, 0]], flag: ['', 0], span: .2, glass: .15, frames: ['#8d9296', '#33373b', '#dedbd2'] },
+    types: [['fascia', 4], ['lettere', 2], ['metal', 2], ['targa', 3], ['luce', 1]], awn: .02, cells: [[15, 2], [14, 1], [11, 6]], flag: ['', 0], span: .2, glass: .15, frames: ['#8d9296', '#33373b', '#dedbd2'] },
   banca: { fonts: ['Montserrat', 'Roboto Condensed', 'Cinzel', 'Oswald'],
     pal: [['#1d3557', '#ffffff'], ['#ffffff', '#1d3557'], ['#0f5e4a', '#ffffff'], ['#7a1f2a', '#ffffff'], ['#22262a', '#ffffff'], ['#f2c400', '#1d3557'], ['#ffffff', '#c8102e']],
-    types: [['luce', 3], ['lettere', 3], ['fascia', 3], ['metal', 1]], awn: 0, cells: [[15, 1]], cells2: [[9, 5], [9, 0]], flag: ['', 0], span: .6, glass: 0, frames: ['#8d9296', '#33373b'] },
+    types: [['luce', 3], ['lettere', 3], ['fascia', 3], ['metal', 1]], awn: 0, cells: [[15, 1]], cells2: [[11, 6], [15, 2]], flag: ['', 0], span: .6, glass: 0, frames: ['#8d9296', '#33373b'] },
   casa: { fonts: ['Oswald', 'Roboto Condensed', 'Alfa Slab One', 'Bebas Neue', 'Montserrat', 'Fredoka', 'Playfair Display'],
     pal: [['#2b5c9e', '#ffffff'], ['#b3261e', '#ffffff'], ['#f2c400', '#1b1b1b'], ['#ffffff', '#2b5c9e'], ['#2f7d4f', '#ffffff'], ['#d9742c', '#ffffff'], ['#5a6066', '#ffffff'], ['#ffffff', '#b3261e'], ['#f1ead6', '#33373b'], ['#3f7f78', '#ffffff']],
     types: [['fascia', 5], ['luce', 2], ['lettere', 2], ['tenda', 1]], awn: .22, cells: SHOPCELLS, flag: ['', 0], span: .25, glass: .1, frames: FRAMES },
   arte: { fonts: ['Cormorant Garamond', 'Playfair Display', 'Cinzel', 'Dancing Script', 'Abril Fatface'],
     pal: [['#f1ead6', '#22384e'], ['#22384e', '#f1ead6'], ['#b5502f', '#f6ecd6'], ['#3a2a20', '#e9d8a6'], ['#ffffff', '#1d6fa8'], ['#1d6fa8', '#ffffff'], ['#2c4a3a', '#f1e7cc']],
-    types: [['fascia', 3], ['lettere', 3], ['legno', 2], ['targa', 1]], awn: .18, cells: [[9, 0], [15, 0], [15, 7], [9, 1], [9, 5]], flag: ['', 0], span: .2, glass: .2, frames: WOODS },
+    types: [['fascia', 3], ['lettere', 3], ['legno', 2], ['targa', 1]], awn: .18, cells: [[14, 2], [15, 0], [15, 7], [9, 1]], flag: ['', 0], span: .2, glass: .2, frames: WOODS },
   auto: { fonts: ['Bebas Neue', 'Oswald', 'Alfa Slab One', 'Roboto Condensed', 'Montserrat'],
     pal: [['#c8102e', '#ffffff'], ['#1f5fa8', '#ffffff'], ['#f2c400', '#1b1b1b'], ['#141414', '#f2c400'], ['#ffffff', '#c8102e'], ['#5a6066', '#ffffff'], ['#ffffff', '#1f5fa8']],
-    types: [['fascia', 5], ['luce', 3]], awn: 0, cells: [[15, 4], [9, 5], [9, 0]], cells2: [[9, 5], [9, 0], [15, 4]], flag: ['', 0], span: .7, glass: 0, frames: ['#8d9296', '#33373b'], full: .7, up: .7 },
+    types: [['fascia', 5], ['luce', 3]], awn: 0, cells: [[15, 4], [14, 3]], cells2: [[9, 5], [15, 4]], flag: ['', 0], span: .7, glass: 0, frames: ['#8d9296', '#33373b'], full: .7, up: .7 },
   hotel: { fonts: ['Cinzel', 'Playfair Display', 'Cormorant Garamond', 'Montserrat', 'Abril Fatface'],
     pal: [['#1d3557', '#d9b45a'], ['#ffffff', '#1d3557'], ['#5e1f2a', '#e9d8a6'], ['#efe6d0', '#4a2c1a'], ['#141414', '#ffffff']],
     types: [['lettere', 5], ['fascia', 2], ['luce', 1]], awn: .2, cells: [[12, 0], [9, 4]], flag: ['HOTEL', .45], span: .4, glass: 0, frames: WOODS, up: .6 },
   armi: { fonts: ['Alfa Slab One', 'Oswald', 'Bebas Neue', 'Roboto Condensed'],   // armerie (inventate, gt44): verde caccia, nero e ottone
     pal: [['#1f2a20', '#e8dcc0'], ['#141414', '#d9b45a'], ['#3b4a2a', '#f2ead6'], ['#5e1f1f', '#f3e9d2'], ['#e8dcc0', '#1f2a20']],
-    types: [['fascia', 5], ['luce', 3]], awn: 0, cells: [[15, 2], [9, 1]], flag: ['', 0], span: .3, glass: .1, frames: ['#33373b', '#2c4a3a', '#1e1e1e'] },
+    types: [['fascia', 5], ['luce', 3]], awn: 0, cells: [[15, 2], [11, 6]], flag: ['', 0], span: .3, glass: .1, frames: ['#33373b', '#2c4a3a', '#1e1e1e'] },
   cult: { fonts: ['Cinzel', 'Playfair Display', 'Cormorant Garamond', 'Bebas Neue', 'Abril Fatface'],
     pal: [['#6e1f26', '#e9d8a6'], ['#141414', '#ffffff'], ['#d9d2c0', '#2a2622'], ['#22384e', '#f1e7cc']],
     types: [['lettere', 5], ['fascia', 2]], awn: 0, cells: SHOPCELLS, flag: ['', 0], span: .3, glass: 0, frames: FRAMES, up: .6 },
@@ -172,7 +180,7 @@ export function planEdge(b, q, e, L, nb, porte = null) {
   const canFront = gf === 0 || gf === 1 || gf === 2 || gf === 4;
   // quote (sopra il piede della facciata): bordo alto della vetrina e fascia dell'insegna
   const yWin = fh * (1 - 60 / 256), y0 = fh * .79, y1 = Math.min(fh * .985, y0 + .72), bandH = y1 - y0;
-  const C = { key, bw, fh, room, wallL, yWin, y0, y1, bandH, L, gf };
+  const C = { key, bw, fh, room, wallL, yWin, y0, y1, bandH, L, gf, via: shops.length > 0, storico: b.k === 'storico' || b.k === 'centro' };
   const conPorta = (sh) => porte && porte.some((o) => o.n === (sh[0] || LABEL[String(sh[3] || '')]) && Math.abs(o.f - sh[1]) * L < 6);
   (porte && porte.length ? [...shops.filter(conPorta), ...shops.filter((sh) => !conPorta(sh))] : shops).forEach((sh) => {
     let kind = String(sh[3] || ''); const only = kind.endsWith('!'); if (only) kind = kind.slice(0, -1);
@@ -218,8 +226,8 @@ export function planEdge(b, q, e, L, nb, porte = null) {
       if (st.flag && room >= .95) items.push(flagItem(st, C, Math.max(.2, un.t * L - slot / 2 - .1), up ? fh + 1.3 : null));
       continue;
     }
-    const cells = bw < 2.3 ? [[15, 7], [9, 1]] : st.F.cells;
-    for (let k = un.k0; k <= un.k1; k++) setBay(k, k === un.k0 ? pk(cells, hs(key, un.name, 'c')) : pk(st.F.cells2 || [[9, 0], [9, 5]], hs(key, un.name, 'c2')), st.frame);
+    const suo = CELLE[un.kind], cells = bw < 2.3 ? suo && bw > 1.7 ? suo : [[15, 7], [9, 1]] : suo || st.F.cells;
+    for (let k = un.k0; k <= un.k1; k++) setBay(k, k === un.k0 ? pk(cells, hs(key, un.name, 'c')) : pk(suo || st.F.cells2 || st.F.cells, hs(key, un.name, 'c2')), st.frame);
     shopItems(un, st, un.name, C, items);
   }
   veri();
@@ -253,25 +261,35 @@ function shopItems(un, st, text, C, items) {
   if (st.glass && type !== 'vetro' && uw > 2.4) items.push({ t: 'glass', s: sc, maxW: Math.min(maxW * .55, 1.8), yc: C.fh * .5, h: .22, text, st });
   if (st.flag && C.room >= .95) items.push(flagItem(st, C, u('fs') < .5 ? s0 + .06 : s1 - .06));
 }
-// vetrina senza negozio mappato: tenda corta, insegna di mestiere, insegna vecchia senza scritta, saracinesca, portone
+// campata senza negozio mappato (gt62): serranda, portone, finestra con l'inferriata, garage, vetri satinati, muro; fra i negozi veri
+// anche una bottega senza nome. In un lato le serrande e le tapparelle hanno la stessa tinta.
 function freeUnit(un, C, items, setBay, e) {
   const key = C.key + ':' + un.k0, u = (t) => hs(key, t);
   const s0 = un.k0 * C.bw, s1 = (un.k1 + 1) * C.bw, sc = (s0 + s1) / 2, uw = s1 - s0, bar = C.gf === 4;
   const kind = bar ? pk(['bar', 'restaurant', 'cafe', 'pizzeria'], u('k')) : pk(GENERIC, u('k'));
   const st = makeStyle(kind, key);
-  const what = bar ? wpk([['tenda', 62], ['vuota', 12], ['mestiere', 18], ['chiuso', 8]], u('w'))
-    : wpk([['vuota', 25], ['tenda', 30], ['mestiere', 16], ['vecchia', 10], ['chiuso', 9], ['portone', 10]], u('w'));
+  let what = bar ? wpk([['tenda', C.via ? 14 : 40], ['mestiere', C.via ? 6 : 16], ['chiuso', 26], ['casa', 54]], u('w'))
+    : wpk([['tenda', C.via ? 9 : 4], ['mestiere', C.via ? 7 : 3], ['vecchia', 7], ['chiuso', 30], ['casa', 52]], u('w'));
   const yb = (C.y0 + C.y1) / 2;
   if (C.L < 1.8) { setBay(un.k0, [13, 0], '#808080'); return; }   // lato troppo corto per una vetrina: zoccolo e muro
-  if (what === 'portone' && un.k1 === un.k0) { setBay(un.k0, [bar ? 12 : 9, bar ? 7 : 6], '#808080'); return; }
-  let cells = bar ? [[12, 0], [12, 1], [12, 2], [12, 3], [12, 4], [12, 5]] : [[9, 0], [9, 1], [9, 2], [9, 4], [9, 5], [9, 0], [9, 1], [9, 2], [15, 0], [15, 7]];
+  const tinta = pk(SERR, hs(C.key, 'sr'));
+  if (what === 'casa') {
+    for (let k = un.k0; k <= un.k1; k++) {
+      const v = (t) => hs(key, k, t), c = C.bw < 2.3 ? wpk([[[11, 1], 4], [[13, 0], 3], [[11, 3], 3]], v('c')) : C.storico
+        ? wpk([[[9, 6], 16], [[8, 0], 8], [[8, 3], 6], [[8, 1], 24], [[11, 2], 10], [[11, 3], 10], [[13, 1], 12], [[11, 5], 14]], v('c'))
+        : wpk([[[14, 6], 20], [[11, 1], 16], [[11, 2], 14], [[11, 3], 10], [[11, 4], 13], [[11, 6], 9], [[13, 1], 10], [[11, 5], 8]], v('c'));
+      setBay(k, c, c[0] === 14 || c[1] === 6 && c[0] === 11 ? pk(['#8d9296', '#6a4a32', '#33373b', '#b08a5a'], hs(C.key, 'at')) : c[0] === 11 && c[1] === 3 ? pk(['#7f8a86', '#6a4a32', '#4f6b58', '#9a9b98'], v('p')) : tinta);
+    }
+    return;
+  }
+  const suo = CELLE[kind]; let cells = bar ? [[12, 0], [12, 1], [12, 2], [12, 3], [12, 4], [12, 5]] : suo || SHOPCELLS;
   let frame = pk(bar ? FAM.bar.frames : FRAMES, u('fr'));
-  if (C.bw < 2.3) cells = [[15, 7], [9, 1], [9, 3]];
-  if (what === 'chiuso') cells = bar ? [[12, 6]] : [[9, 3], [9, 3], [15, 3], [9, 7]];
-  if (what === 'vecchia') cells = [[9, 3], [15, 6], [15, 3], [9, 7], [9, 0], [15, 0], [15, 6]];
-  const c0 = pk(cells, u('c')); if ((c0[0] === 9 || c0[0] === 15) && c0[1] === 3 || c0[0] === 12 && c0[1] === 6) frame = pk(SERR, u('sr'));
+  if (C.bw < 2.3) cells = [[15, 7], [9, 3]];
+  if (what === 'chiuso') cells = bar ? [[12, 6]] : [[9, 3], [9, 3], [9, 3], [11, 5], [15, 3]];
+  if (what === 'vecchia') cells = [[9, 3], [15, 6], [15, 3], [9, 7]];
+  const c0 = pk(cells, u('c')), serra = (c) => (c[0] === 9 || c[0] === 15) && c[1] === 3 || c[0] === 12 && c[1] === 6 || c[0] === 11 && c[1] === 5;
   if (c0[0] === 15 && c0[1] === 0) frame = pk(WOODS, u('wd'));
-  for (let k = un.k0; k <= un.k1; k++) setBay(k, k === un.k0 ? c0 : pk(cells, hs(key, k, 'c')), frame);
+  for (let k = un.k0; k <= un.k1; k++) { const c = k === un.k0 ? c0 : pk(cells, hs(key, k, 'c')); setBay(k, c, serra(c) ? tinta : frame); }
   const lab = what === 'mestiere' && st.type === 'tenda' || what === 'tenda' && bar && u('bt') < .3;   // tenda con la parola del mestiere
   const sign = what === 'vecchia' || what === 'mestiere' && !lab;                                         // sopra c'è una fascia
   const ya = C.yWin + (lab ? .2 : sign ? .03 : .14), val = lab ? .27 : .15;

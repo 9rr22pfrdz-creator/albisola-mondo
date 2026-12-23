@@ -19,9 +19,9 @@ SALTA -= set(SCHEDE)
 H = lambda s: int(s, 16)
 P = lambda txt: [(H(a), int(w)) for a, w in (v.split(':') for v in txt.split())]
 MURI = {
-    'condo': P('f0e2bc:11 efd9c0:9 f2d79a:10 e8c06c:7 dcae56:5 edbe93:8 e6a676:5 e6ab8a:7 e7b5a2:6 f0cfc0:6 cfe0cf:4 c9d3ac:4 beaf92:5 dcd3d3:5 f0eadb:8 d9c5a1:8 d8916c:2'),
-    'storico': P('eecb7a:12 dda953:9 e9b09c:9 e39c7c:8 df8c72:5 ebb98e:11 f0ddb2:12 e4c5a9:9 d0d3b2:3 f2d6c4:7 cf8058:3 c2584a:1 e6dcc6:6 d9b98a:5'),
-    'villa': P('f0e2bc:12 f2d79a:10 eecb7a:7 edbe93:9 e9b09c:7 f0cfc0:7 f3ecdc:9 e6ab8a:6 d9c5a1:6 cfdcc4:3 dda953:4 d98f6b:3'),
+    'condo': P('f0e2bc:11 efd9c0:9 f2d79a:10 ecca86:7 e2bc74:4 edbe93:8 e6a676:5 e6ab8a:7 e7b5a2:6 f0cfc0:6 cfe0cf:4 c9d3ac:4 beaf92:5 dcd3d3:5 f0eadb:8 d9c5a1:8 d8916c:2'),
+    'storico': P('efd08a:12 e2b769:7 e9b09c:9 e39c7c:8 df8c72:5 ebb98e:11 f0ddb2:12 e4c5a9:9 d0d3b2:3 f2d6c4:7 cf8058:3 c2584a:1 e6dcc6:6 d9b98a:5'),
+    'villa': P('f0e2bc:12 f2d79a:10 efd08a:7 edbe93:9 e9b09c:7 f0cfc0:7 f3ecdc:9 e6ab8a:6 d9c5a1:6 cfdcc4:3 e2b769:3 d98f6b:3'),
 }
 PERSIANE = P('3f6b46:46 2f5a43:18 55735a:9 6e4b35:12 7d8387:6 4f6f78:4 8a5a3c:5')
 TAPPARELLE = P('d9cdb4:20 c9b28e:14 b98a5a:10 8c5a38:9 cf8d50:7 4d7a52:9 6b8ba0:6 e4e0d6:12 9a9b98:6 5a4636:7')
@@ -43,8 +43,14 @@ def lontane(a, b): a, b = SRGB(a), SRGB(b); return math.sqrt(2 * (a[0] - b[0]) *
 
 
 def intonaco(c):
-    """tinta letta in fotografia -> tinta del materiale: il gioco scalda e scurisce (ACES), l'intonaco vero è più chiaro e polveroso"""
-    return sum(round(v + (w - v) * 0.16) << s for v, w, s in zip(SRGB(c), (252, 247, 238), (16, 8, 0)))
+    """tinta letta in fotografia -> tinta del materiale. Il gioco satura: un giallo efd58a al sole esce b49d5d (blu/rosso 0,52), in
+    fotografia è fddc9d (0,62). Si va verso un bianco caldo, di più per le tinte chiare (i rossi mattone restano rossi)"""
+    k = 0.16 + 0.24 * min(1, max(0, (sum(a * b for a, b in zip(SRGB(c), (0.3, 0.59, 0.11))) - 105) / 85))
+    return sum(round(v + (w - v) * k) << s for v, w, s in zip(SRGB(c), (252, 242, 228), (16, 8, 0)))
+def serramento(c):
+    """legno e tapparelle scuri letti in ombra: al sole sono più chiari"""
+    l = sum(a * b for a, b in zip(SRGB(c), (0.3, 0.59, 0.11))); k = 0.3 * min(1, max(0, (120 - l) / 60))
+    return sum(round(v + (w - v) * k) << s for v, w, s in zip(SRGB(c), (196, 178, 150), (16, 8, 0)))
 
 
 D, V = {}, []   # riquadri; palazzi in un elenco solo
@@ -103,6 +109,7 @@ for i in sorted(G, key=lambda i: caso(i, 'giro')):
     g = scala(c, 0.94) if not gm else pesca(PIETRE[gm], caso(i, 'gc'))
     if s:
         gm = s.get('gm', gm); g, sh, u = intonaco(H(s['g'])) if 'g' in s else scala(c, 0.94) if not gm else pesca(PIETRE[gm], caso(i, 'gc')), H(s['s']) if 's' in s else sh, s.get('u', u); disp, ring, tinta = s.get('disp', disp), s.get('ring', ring), s.get('tinta', tinta)
+    sh = serramento(sh)
     for o in L:
         b = o[0]; b.update(c=c, g=c if portico and b.get('pz') else g, s=sh, sd=disp + 6 * ring + 36 * tinta)
         if b['u'] < 4: b['u'] = u
