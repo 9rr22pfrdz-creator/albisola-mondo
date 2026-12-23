@@ -37,7 +37,7 @@ for (const [i, j] of meta.tiles) {
   const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true }; w.tiles.set(t.k, t);
   t.d = { sw: d.sw, tu: d.tu, br: d.br, rv: null, wa: [], pi: d.pi || [], vg: d.vg, ho: d.ho };
 }
-for (const t of w.tiles.values()) { w.M = new Proxy({}, { get: () => undefined, set: () => true }); if (w.preparaVia) w.preparaVia(t, t.d); w.buildSidewalks(t, t.d, gruppo); w.buildWater(t, t.d, gruppo); w.buildBridges(t, t.d, gruppo); if (t.d.tu) w.buildTunnels(t, t.d, gruppo); for (const b of t.bridges) BR.push(b); delete t.d; }
+for (const t of w.tiles.values()) { w.M = new Proxy({}, { get: () => undefined, set: () => true }); if (w.impalca) w.impalca(t); w.buildSidewalks(t, t.d, gruppo); w.buildWater(t, t.d, gruppo); w.buildBridges(t, t.d, gruppo); if (t.d.tu) w.buildTunnels(t, t.d, gruppo); for (const b of t.bridges) BR.push(b); delete t.d; }
 console.log('riquadri', w.tiles.size, 'in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 
 // ---------- percorsi: i tratti della rete messi in fila attraverso gli incroci, ognuno nel verso o nei versi in cui si percorre
