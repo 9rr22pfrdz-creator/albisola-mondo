@@ -179,7 +179,8 @@ const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix = (a, b, t) => [a[0] +
 const CHIARO = cl(0xece5d4), VERDE = [0x4f7a3a, 0x6b8f45, 0x5a7d4f].map(cl), COTTO = cl(0xb5673f), PANNI = [0xd9dde2, 0x5f86a8, 0xc77b6a, 0xe6d9a8, 0x8a9a7c].map(cl), NC = cl(0xe4e4df);
 
 // Un palazzo: R = { b, sd, y1, flat, wall, cg, lati: [{ a: [x, z], u, n, L, nb, ge, fh, yt, fam, chiuse, vetrine, gm, basso }] }
-function costruisci(w, R) {
+// a tappe: una fila di balconi per volta (un condominio intero voleva 20 ms)
+function* costruisci(w, R) {
   const G = new Pezzi(), { b, sd } = R, pat = sd % 6, ring = Math.floor(sd / 6) % 6, tin = Math.floor(sd / 36) % 6, sol = SOLETTA[tin], fer = ring === 4 ? cl(0xf0ede4) : ring === 2 ? sol : FERRO[tin];
   const storico = b.k === 'storico' || b.k === 'chiesa' || b.k === 'centro', bb = R.bb, rr = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2 + 2;
   const col = w.nearColliders((bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2, rr).filter((c) => c.r && !c.lin && c.y1 - c.y0 > 2.5);
@@ -225,7 +226,7 @@ function costruisci(w, R) {
           if (L.fam === 3 && j < e && (j - k) % 2 === 1) G.q(P((j + 1) * dl, 0, ys), P((j + 1) * dl, din, ys), P((j + 1) * dl, din, yr + 0.55), P((j + 1) * dl, 0, yr + 0.55), nd, FERRO[tin], 3, 0, TM, 0, 1);   // divisorio di vetro retinato fra due alloggi
         }
       }
-      k = e;
+      k = e; yield;
     }
     // ---- condizionatori sotto qualche finestra dei condomini
     if (!storico && L.fam < 4 && L.L > 5) for (let fl = 1; fl <= piani; fl++) for (let k = 0; k < nb; k++) if ((k * 11 + fl * 19 + sd * 5) % 41 === 3 && !((L.fam & 1) && balcone(L.fam, pat, nb, k)) && ge + (fl + 0.3) * fh < yt) {
@@ -242,6 +243,7 @@ function costruisci(w, R) {
       const s = Math.max(0.17, Math.min(L.L - 0.17, k * dl)); if (!lib(s) || !libero(L, s - 0.2, s + 0.2, 0.2, ge + 1)) continue;
       trave(s - 0.17, s + 0.17, 0, 0.09, ge - 0.5, ge + fh * 0.76, mul(R.cg, 1.08), 7);
     }
+    yield;
   }
   return G.fine();
 }
@@ -260,12 +262,15 @@ export class Facciate {
     const V = []; let nuovo = false;
     for (const t of w.tiles.values()) {
       if (!t.fac || !t.ready) continue; const lontano = Math.hypot(Math.max(0, Math.abs(x - t.ox - T / 2) - T / 2), Math.max(0, Math.abs(z - t.oz - T / 2) - T / 2)) > RM + 40;
-      if (lontano) { if (t.facV) { for (const R of t.fac) R.g = null; t.facV = false; } continue; }
+      if (lontano) { if (t.facV) { for (const R of t.fac) R.g = R.it = null; t.facV = false; } continue; }
       t.facV = true;
       for (const R of t.fac) { const d = this.dist(R, x, y, z); if (d < RM) V.push([d, R]); }
     }
     V.sort((a, b) => a[0] - b[0]);
-    for (const [d, R] of V) if (!R.g) { if (!subito && performance.now() - now > 1.6) { manca = Math.min(manca, d - 1); break; } R.g = costruisci(w, R); nuovo = true; }
+    for (const [d, R] of V) if (!R.g) {
+      const it = R.it || (R.it = costruisci(w, R)); let o = null; while ((subito || performance.now() - now < 1.6) && !(o = it.next()).done);
+      if (!o || !o.done) { manca = Math.min(manca, d - 1); break; } R.g = o.value; R.it = null; nuovo = true;
+    }
     // quando la camera si è spostata, o sono pronti palazzi nuovi, si aggiungono e si tolgono solo quelli che cambiano
     const C = this.C, mosso = !C || Math.hypot(x - C[0], z - C[2], y - C[1]) > 14;
     if (subito || mosso || nuovo || this.resta) { const f = manca < this.R ? manca : RM; this.fino = this.monta(V, f, subito); this.C = [x, y, z]; this.resta = this.fino < f || manca < this.R; }
