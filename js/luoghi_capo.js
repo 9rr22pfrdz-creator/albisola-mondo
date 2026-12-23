@@ -407,6 +407,33 @@ function casaBifore(b, S) {
     const u = -3.2, y = terra(S, F, u, t); S.trama(TR.mattoni); F.box(u - 0.27, u + 0.27, t - 0.27, t + 0.27, y - 0.3, y + 2.35, M, { d: 1 }); F.box(u - 0.34, u + 0.34, t - 0.34, t + 0.34, y + 2.35, y + 2.5, sc(M, 0.85), { s: 1, d: 1 }); F.box(u - 0.2, u + 0.2, t - 0.2, t + 0.2, y + 2.5, y + 2.68, sc(M, 0.85), { d: 1 }); S.trama(0); urto(S, F, s0, s1, t - 0.2, t + 0.2, y - 1, y + 1.8); }
 }
 
+// ------------------------------------------------------------------ sottopasso della ferrovia: muri di sostegno in pietra, spalle e travi di cemento
+const INC = 0xdcc49c, CEM = 0xc9c0a8;
+// muro di sostegno in pietra a opera incerta fino a y1, con la fila d'archetti e il cordolo in cima (chi guarda sta dalla parte di fuori)
+function sostegno(S, p, y1, fuori, arch = 1) {
+  const l = S.lin, P = l(INC), K = l(0xd9cfb8), H = l(0x5a5246); for (let i = 0; i + 1 < p.length; i++) { const F = asse(S, p[i], p[i + 1], fuori), g = Math.min(terra(S, F, 0, 0.3), terra(S, F, F.L, 0.3)), ya = arch ? y1 - 0.95 : y1 - 0.2; S.trama(TR.incerta); F.pan(0, F.L, g - 0.8, ya, 0, P); S.trama(0);
+    F.box(-0.04, F.L + 0.04, -0.5, 0.1, y1 - 0.2, y1, K, { s: 1, d: 1 }); if (arch) { F.pan(0, F.L, ya, y1 - 0.2, 0.04, K); F.S.quad(F.P(0, 0, ya), F.P(F.L, 0, ya), F.P(F.L, 0.04, ya), F.P(0, 0.04, ya), H); F.pan(0, F.L, y1 - 1.4, y1, -0.5, K); S.trama(TR.ghiaia); S.quad(F.P(-0.3, -0.5, y1 - 0.95), F.P(F.L + 0.3, -0.5, y1 - 0.95), F.P(F.L + 0.3, -5.4, y1 - 0.98), F.P(-0.3, -5.4, y1 - 0.98), l(0x8f8a78)); S.trama(0); const n = Math.max(1, Math.round(F.L / 0.95)), k = F.L / n; for (let j = 0; j < n; j++) F.poli(F.curva((j + 0.5) * k, k * 0.62, ya + 0.02, y1 - 0.32, 6), 0.05, H); }
+    S.coll.push({ seg: [...p[i], ...p[i + 1]], y: g - 0.8, h: y1 - g + 0.8, ya: y1, yb: y1, hw: 0.12 }); urto(S, F, 0, F.L, -5.2, -0.1, g - 0.8, arch ? y1 - 0.95 : y1); }
+}
+// tracciati dei muri (punti, da che parte si guarda): il terreno, che nei dati sale a scarpata, si ferma dietro la pietra
+const SOT = { E: [[[-156, 338.2], [-163.3, 319.3]], [-170, 330]], W: [[[-174.6, 344.6], [-183.7, 321.3]], [-168, 330]], s1: [[[-156, 338.2], [-144.5, 337.9], [-138.6, 335.5], [-120.8, 333], [-116, 330.6], [-98, 328.2]], [-130, 380]], s2: [[[-174.6, 344.6], [-184, 349.7], [-200, 350.4]], [-185, 380]], n1: [[[-163.3, 319.3], [-158.6, 316.6]], [-165, 300]], n2: [[[-183.7, 321.3], [-190, 319.6]], [-185, 300]], o: [[[-200, 350.4], [-201.6, 353.2], [-213, 353.6], [-216.5, 355.8], [-226, 356.2], [-231.5, 358.8], [-241, 359.4]], [-205, 390]] };
+function spianaSotto(d) {
+  const h0 = d.h.slice(), al = (x, z) => h0[Math.max(0, Math.min(80, Math.round((z - d.oz) / 2.5))) * 81 + Math.max(0, Math.min(80, Math.round((x - d.ox) / 2.5)))];
+  for (const [p, f] of Object.values(SOT)) for (let i = 0; i + 1 < p.length; i++) { const F = asse({}, p[i], p[i + 1], f); for (let j = 0; j <= 80; j++) for (let k = 0; k <= 80; k++) { const x = d.ox + k * 2.5, z = d.oz + j * 2.5, dx = x - p[i][0], dz = z - p[i][1], s = dx * F.u[0] + dz * F.u[1], t = dx * F.n[0] + dz * F.n[1]; if (s < -1.3 || s > F.L + 1.3 || t < -2.6 || t > 4.5) continue; const b = al(x + F.n[0] * (6 - t), z + F.n[1] * (6 - t)), q = j * 81 + k; if (d.h[q] - b > 8) d.h[q] = b; } }
+}
+function sottopasso(S) {
+  const l = S.lin, C = l(CEM), D = l(0x6d685d), T = l(0x8f8a78);
+  // spalle: riempiono fra il marciapiede e il rilevato; quelle vere hanno anche un pilastro in mezzo, che qui starebbe in carreggiata
+  const [E] = SOT.E, [W] = SOT.W; sostegno(S, E, 10.95, [-170, 330], 0); sostegno(S, W, 10.95, [-168, 330], 0); piano(S, [E[0], E[1], [-158, 316.5], [-152, 317], [-151, 338]], 10.9, T); piano(S, [W[0], W[1], [-190, 321], [-190, 349.8], [-184, 349.8]], 10.9, T);
+  // fronte sud verso la stazione e verso il paese, fronte nord
+  sostegno(S, SOT.s1[0], 12.9, SOT.s1[1]); sostegno(S, SOT.s2[0], 12.9, SOT.s2[1]);
+  sostegno(S, SOT.n1[0], 11.2, SOT.n1[1], 0); sostegno(S, SOT.n2[0], 11.2, SOT.n2[1], 0);
+  // travi di bordo e soffitto sotto i due impalcati dei binari
+  for (const [a, b, f] of [[[-154.44, 323.04], [-188.04, 331.6], 0], [[-152.09, 332.17], [-185.46, 339.98], 1]]) { const F = asse(S, a, b, [a[0], a[1] + 50]), s1 = F.L; for (const e of [-1, 1]) { const t0 = e > 0 ? 2.62 : -2.98; F.box(0, s1, t0, t0 + 0.36, 9.3, 12.02, C, { s: 1, d: 1 }); F.box(0, s1, e > 0 ? 2.62 : -3.12, e > 0 ? 3.12 : -2.62, 11.75, 12.06, sc(C, 1.06), { s: 1, d: 1 }); } S.quad(F.P(0, -2.62, 9.75), F.P(s1, -2.62, 9.75), F.P(s1, 2.62, 9.75), F.P(0, 2.62, 9.75), D); for (const t of [-1.6, -0.5, 0.6, 1.7]) F.box(0, s1, t - 0.16, t + 0.16, 9.45, 9.75, sc(D, 1.15), { s: 1, d: 1 });
+    if (f) { for (let s = 5; s < s1 - 2; s += 1.45) F.pan(s - 0.02, s + 0.02, 9.35, 11.7, 2.985, sc(C, 0.8)); const a = 8, y = 12.1; F.box(a, a + 15, 3.0, 3.1, y, y + 1.15, l(0xe6d84a), { s: 1, d: 1 }); F.pan(a + 0.1, a + 7.3, y + 0.1, y + 1.05, 3.11, l(0x5d7d52)); for (let i = 0; i < 5; i++) F.poli(tondo(a + 0.9 + i * 1.4, y + 0.57, 0.36, 0.36, 10), 3.12, l([0xe6d84a, 0xefe9d6, 0xd9813f][i % 3])); F.estr([[a + 8.2, y + 0.2], [a + 14, y + 0.2], [a + 13.2, y + 0.9], [a + 9, y + 0.9]], 3.1, 3.12, l(0xb3c24a)); } }
+}
+const sottopassoO = (S) => sostegno(S, SOT.o[0], 12.9, SOT.o[1]);
+
 // ------------------------------------------------------------------ elenco
 const zero = (b, ...q) => { for (const k of q) if (b.ed && b.ed[k]) b.ed[k] = [5, 0, 0]; };
 export const CAPO = {
@@ -433,5 +460,6 @@ export const CAPO_PUNTI = [
   { x: -25.3, z: 781, libero: 3, vuoti: [[-28, 787.5, 1.6], [-21.8, 778.5, 1.6]], muri: (w) => w[0] === 3 && w[2][0] === -21.76, fai: giardinetto },
   { x: 1.75, z: 779.55, libero: 5.6, arte: 5, fai: isola },
   { x: -100, z: 912, vuoti: [[-108.3, 920.9, 3.6], [-114, 917, 3.4], [-113, 905.6, 4], [-104, 905.6, 5], [-95, 905.6, 4]], spiana: piazzaleMare, fai: lungomare },
+  { x: -165, z: 332, spiana: spianaSotto, fai: sottopasso }, { x: -205, z: 352, spiana: spianaSotto, fai: sottopassoO },
 ];
 export const CAPO_LONTANI = [];
