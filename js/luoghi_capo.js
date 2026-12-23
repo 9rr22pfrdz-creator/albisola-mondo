@@ -535,7 +535,7 @@ export const CAPO = {
   // un corpo disegna tutt'e due; il piano terra coi negozi resta quello dei dati
   '229074_16944': { senza: 3, stile: (b) => { Object.assign(b, BRUNA); b.muro = { r: BRP.flat() }; }, fai: bruna }, '229074_16943': { senza: 3, stile: BRUNA },
   // palazzo lungo color crema: il lato sulla via dei garage è tutto a vetri (famiglia 8), gli altri coi balconi gialli
-  '229074_18586': { stile: (b) => { Object.assign(b, { c: 0xf3dcb4, g: 0xb09a80, s: 0xa8ad98, u: 3, gm: 1, sd: 110 }); if (b.ed[0]) b.ed[0].u = 8; } },
+  '229074_18586': { stile: (b) => { Object.assign(b, { c: 0xf2d29a, g: 0xb09a80, s: 0xa8ad98, u: 3, gm: 1, sd: 110 }); if (b.ed[0]) b.ed[0].u = 8; } },
   '229074_16843': { senza: 3.4, stile: { c: 0xebc98c, g: 0xdadada }, fai: mercato }, '229074_18584': { stile: { c: 0xb7a08a, g: 0xb7a893, y1: 6.4 } }, '229074_18584_k0': { senza: 'tutto', stile: { c: DIR, g: 0xb7a893 }, fai: dirimpetto }, '229074_18583': { stile: { c: 0xdcc6b0, g: 0xc4ae98, s: PDIR } },
   'osm398156808': { senza: 'tutto', stile: { y1: 11.9 }, fai: cabina },
   '229074_17913': { senza: 3.3, stile: { c: LOG, g: 0xdcbd84 }, fai: casaLoggia }, '229074_17915': { stile: { c: 0xe4bd84, g: 0xd6ae78, s: 0x5d7d4a } }, '229074_17912': { stile: { c: 0xeef1f4, g: 0xeef1f4 }, fai: casetta }, '229074_17897': { stile: { c: 0xcf6b4a, g: 0xc5603f } }, '229074_17900': { stile: { c: 0xd68a66, g: 0xc87a58 } }, '229074_17908': { stile: { c: 0xd98a68, g: 0xc97a5a } }, '229074_17909': { stile: { c: 0xecd8b6, g: 0xdcc6a4 } }, '229074_18730': { stile: { c: 0xdccfae, g: 0xcdbf9d } },

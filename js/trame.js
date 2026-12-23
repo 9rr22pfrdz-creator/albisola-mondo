@@ -54,7 +54,7 @@ export function matMuri(uWin) {
         if (k > 10.5) {   // foglie fitte: ciuffi in ombra e punte chiare, un solo verde
           vec3 q = vTp, r = q / 0.05, aa = fwidth(r); float w = max(aa.x, max(aa.y, aa.z)), lo = 1.0 - smoothstep(0.4, 1.3, w), l2 = 1.0 - smoothstep(0.5, 1.6, w * 0.3), g = 0.5 * (tn(q.xy * 7.0) + tn(q.zy * 7.0 + 3.7));
           r = floor(r + 0.8 * tn(q.xz * 21.0 + q.y * 9.0)); float f = th(r.xz + r.y * vec2(17.0, 31.0));
-          c *= mix(0.92, 0.5 + 0.84 * g, l2) * (0.86 + 0.28 * tn(q.xz * 1.7)); return mix(c, c * (0.6 + 0.8 * f) + vec3(0.010, 0.012, 0.004) * step(0.86, f), lo);
+          c *= 1.45 * mix(0.92, 0.5 + 0.84 * g, l2) * (0.86 + 0.28 * tn(q.xz * 1.7)); return mix(c, c * (0.6 + 0.8 * f) + vec3(0.010, 0.012, 0.004) * step(0.86, f), lo);
         }
         if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela, rattoppi larghi
           vec2 r = p / 0.035, q = p / 0.8, aa = fwidth(r); float lo = 1.0 - smoothstep(0.2, 0.8, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));

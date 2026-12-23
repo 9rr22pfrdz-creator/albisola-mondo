@@ -187,13 +187,13 @@ export function makeMaterials(T, atlas, atlasTint) {
       if (gm > 0.5 && q.y < 1.0 && q.y > -0.5) { wall = facLastre(wall, gm, q, tNoise); if (ground > 0.5 && ground < 4.5) { float pi = abs(fract(q.x) - 0.5); wall *= 1.0 + 0.1 * smoothstep(0.445, 0.45, pi) - 0.35 * smoothstep(0.43, 0.445, pi) * (1.0 - smoothstep(0.445, 0.45, pi)); } }
       wall *= mix(0.8, 1.0, smoothstep(-0.6, 0.9, q.y));
       wall *= mix(1.0, 0.8, smoothstep(vTop - 0.3, vTop, q.y));
-      vec3 col = wall;
+      vec3 col = wall; bool terra8 = q.y < 1.0 && ground > 0.5 && ground < 4.5;   // sotto una facciata a vetri i negozi e i garage restano (gt62)
       float row = -1.0; float cc = 0.0;
       float hb = h21(vec2(bay + seed * 7.0, fl * 3.1 + seed));
       if (q.y < 0.0) { col = vec3(0.62, 0.59, 0.53) * (0.85 + 0.25 * nz); }
       else if (q.y > vTop + 0.001) { col = mix(wall, vec3(0.9, 0.87, 0.8), 0.25); }
       else if (q.y > vTop - 0.09) { col = mix(wall, vec3(0.93, 0.9, 0.84), 0.75); }
-      else if (upper > 6.5) { }
+      else if (upper > 6.5 && !(upper > 7.5 && terra8)) { }
       else if (q.y < 1.0) {
         row = 8.0 + ground;
         float hb2 = h21(vec2(bay * 1.7 + seed, seed * 3.3));
@@ -201,7 +201,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       } else if (vTop - fl > 0.62) {
         ${GLSL_CELLA}
       }
-      if (upper > 7.5 && q.y >= 0.0 && q.y < vTop - 0.09) {   // facciata continua: lastre di vetro, montanti sottili, soletta chiara a ogni piano
+      if (upper > 7.5 && !terra8 && q.y >= 0.0 && q.y < vTop - 0.09) {   // facciata continua: lastre di vetro, montanti sottili, soletta chiara a ogni piano
         vec2 g = vec2(fract(q.x * 3.0), fract(q.y)), aa = fwidth(vec2(q.x * 3.0, q.y)) * 0.75;
         float pane = h21(vec2(floor(q.x * 3.0) + seed * 3.0, fl * 1.7));
         vec3 nv = normalize(vNormal), vv = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(nv, vv)), 3.0);
@@ -241,7 +241,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  M.facade.customProgramCacheKey = () => 'facade6';
+  M.facade.customProgramCacheKey = () => 'facade7';
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 

@@ -262,7 +262,8 @@ const BSX = [[-991.0, -309.8], [-999.6, -318.7], [-1005.4, -324.8], [-1008.2, -3
 const lungo = (p, f) => { let L = 0; const l = p.slice(1).map((q, i) => { const d = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]); L += d; return d; }); f *= L; for (let i = 0; i < l.length; i++) { if (f <= l[i] || i === l.length - 1) { const k = Math.min(1, f / l[i]); return [p[i][0] + (p[i + 1][0] - p[i][0]) * k, p[i][1] + (p[i + 1][1] - p[i][1]) * k]; } f -= l[i]; } };
 function vialetto(S, meta) {
   const { lin } = S, C = lin(0x7f7a70), RO = lin(0x9a7a66), N = 46;
-  const riga = (A, B, A1, B1, i) => { if ((A[0] + B[0]) / 2 > -1000 === meta > 0) return; const m = 6; for (let j = 0; j < m; j++) { const o = i % 2 ? 0.09 : -0.02, u = j ? (j + o) / m : 0, v = j < m - 1 ? (j + 1 + o) / m : 1, P = (a, b, k) => { const x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k; return [x, S.ground(x, z) + 0.05, z]; }; S.quad(P(A, B, u), P(A, B, v), P(A1, B1, v), P(A1, B1, u), sc(caso(i, j) > 0.8 ? RO : C, 0.78 + caso(i * 3, j) * 0.4)); } };
+  // il vialetto sta a cavallo di due riquadri: se quello accanto non è ancora caricato la quota lì è sbagliata, e vale quella del piano
+  const riga = (A, B, A1, B1, i) => { if ((A[0] + B[0]) / 2 > -1000 === meta > 0) return; const m = 6; for (let j = 0; j < m; j++) { const o = i % 2 ? 0.09 : -0.02, u = j ? (j + o) / m : 0, v = j < m - 1 ? (j + 1 + o) / m : 1, P = (a, b, k) => { const x = a[0] + (b[0] - a[0]) * k, z = a[1] + (b[1] - a[1]) * k; const y = S.ground(x, z), w = borY(x, z); return [x, (Math.abs(y - w) < 0.35 ? y : w) + 0.05, z]; }; S.quad(P(A, B, u), P(A, B, v), P(A1, B1, v), P(A1, B1, u), sc(caso(i, j) > 0.8 ? RO : C, 0.78 + caso(i * 3, j) * 0.4)); } };
   for (let i = 0; i < N; i++) riga(lungo(BSX, i / N), lungo(BDX, i / N), lungo(BSX, (i + 1) / N), lungo(BDX, (i + 1) / N), i);
   { const a = BSX[3], b = BDX[3], e = [-1014.9, -338.0], f = [-1012.9, -339.7], q = (p, r, k) => [p[0] + (r[0] - p[0]) * k, p[1] + (r[1] - p[1]) * k]; for (let i = 0; i < 18; i++) riga(q(a, e, i / 18), q(b, f, i / 18), q(a, e, (i + 1) / 18), q(b, f, (i + 1) / 18), i + N); }
   if (meta) return;
@@ -304,7 +305,7 @@ function ballatoio(S, P, z, y, t, o = {}) {
 }
 // finestra con la tapparella: vano in ombra, davanzale, telo calato per la frazione giù; sp = sporge in fuori dal basso
 function tapparella(F, s, w, y0, y1, c, giu = 1, sp = 0, cg = 0xd9cfb4) {
-  const { lin, quad } = F.S, C = lin(c), G = lin(cg), H = y1 - y0, yb = y1 - H * giu; F.box(s - w / 2 - 0.12, s + w / 2 + 0.12, 0, 0.12, y0 - 0.1, y0, G, { s: 1 }); F.pan(s - w / 2, s + w / 2, y0, y1, 0.02, lin(0x2a3036)); if (giu < 0.98) { F.pan(s - 0.03, s + 0.03, y0, y1, 0.03, G); for (const z of [-1, 1]) F.pan(s + z * (w / 2 - 0.04) - 0.04, s + z * (w / 2 - 0.04) + 0.04, y0, y1, 0.03, G); }
+  const { lin, quad } = F.S, C = lin(c), G = lin(cg), H = y1 - y0, yb = y1 - H * giu; F.box(s - w / 2 - 0.12, s + w / 2 + 0.12, 0, 0.12, y0 - 0.1, y0, G, { s: 1 }); F.S.trama(7.06 + 0.9 * caso(s * 3.7, y0 + F.P(0, 0, 0)[0])); F.pan(s - w / 2, s + w / 2, y0, y1, 0.02, lin(0x2a3036)); F.S.trama(0); if (giu < 0.98) { F.pan(s - 0.03, s + 0.03, y0, y1, 0.03, G); for (const z of [-1, 1]) F.pan(s + z * (w / 2 - 0.04) - 0.04, s + z * (w / 2 - 0.04) + 0.04, y0, y1, 0.03, G); }
   const yk = sp ? y1 - H * 0.42 : yb, n = 5; const righe = (a, ta, b, tb) => { for (let i = 0; i < n; i++) { const p = i / n, q = (i + 1) / n, y = (k) => a + (b - a) * k, t = (k) => ta + (tb - ta) * k; quad(F.P(s - w / 2, t(p), y(p)), F.P(s + w / 2, t(p), y(p)), F.P(s + w / 2, t(q), y(q)), F.P(s - w / 2, t(q), y(q)), sc(C, i % 2 ? 0.86 : 1.04)); } };
   righe(yk, 0.05, y1, 0.05); if (sp) { righe(yb, 0.05 + sp, yk, 0.05); const K = lin(0x3a4a40); for (const z of [-1, 1]) F.poli([[s + z * (w / 2 - 0.02), yb], [s + z * (w / 2 - 0.05), yb], [s + z * (w / 2 - 0.05), yk], [s + z * (w / 2 - 0.02), yk]], 0.045, K); }
 }
@@ -314,8 +315,8 @@ function comune(b, S) {
     const F = lato(S, b, q), L = F.L, n = L > 17 ? 6 : 4, P = (i) => L * (n === 4 ? [0.2, 0.42, 0.63, 0.83][i] : (i + 0.6) / 6.2);
     F.box(-0.03, L + 0.03, 0, 0.05, Y(-0.6), Y(0.5), sc(MU, 0.7)); F.box(-0.3, L + 0.3, 0, 0.32, Y(H - 0.34), Y(H - 0.2), OM, { s: 1 }); F.box(-0.5, L + 0.5, 0, 0.55, Y(H - 0.2), Y(H - 0.02), lin(0x9d9486), { s: 1 }); F.box(-0.04, L + 0.04, 0, 0.03, Y(6.3), Y(6.42), OM);
     for (let i = 0; i < n; i++) { const s = P(i);
-      for (const [y, r] of [[7.15, 0], [11.55, 1]]) { const k = caso(i * 7 + r, q + 3); tapparella(F, s, 1.25, Y(y), Y(y + 2.15), VE, k > 0.78 ? 0.97 : 0.9, k > 0.4 && k < 0.78 ? 0.55 : k > 0.78 ? 0 : 0.32); }
-      if (q === 0 && (i === 2 || i === 3)) continue; F.box(s - 0.68, s + 0.68, 0, 0.1, Y(0.62), Y(0.72), PI2); F.pan(s - 0.58, s + 0.58, Y(0.72), Y(3.35), 0.02, V); grata(F, s - 0.58, s + 0.58, Y(0.72), Y(3.35), 0.07, FE, 0.14); }
+      for (const [y, r] of [[7.15, 0], [11.55, 1]]) { const k = caso(i * 7 + r, q + 3); tapparella(F, s, 1.25, Y(y), Y(y + 2.15), VE, k > 0.78 ? 0.97 : k < 0.45 ? 0.45 : 0.86, k > 0.4 && k < 0.78 ? 0.55 : k > 0.78 ? 0 : 0.32); }
+      if (q === 0 && (i === 2 || i === 3)) continue; F.box(s - 0.68, s + 0.68, 0, 0.1, Y(0.62), Y(0.72), PI2); S.trama(7.1 + 0.85 * caso(i, q + 11)); F.pan(s - 0.58, s + 0.58, Y(0.72), Y(3.35), 0.02, V); S.trama(0); grata(F, s - 0.58, s + 0.58, Y(0.72), Y(3.35), 0.07, FE, 0.14); }
     for (const s of [0.12, L - 0.12]) F.box(s - 0.05, s + 0.05, 0.02, 0.13, Y(-0.3), Y(H - 0.3), lin(0x8b7a5c));
   }
   // lato della piazzetta: portone con la cornice di pietra e due gradini, targa, bandiere su due aste
