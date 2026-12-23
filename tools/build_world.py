@@ -328,21 +328,24 @@ while _ncf:   # uno spostamento che finirebbe addosso a un altro palazzo non si 
     bad_ = [k for k in _move if any(int(j) != k and _pf[int(j)].intersection(_pf[k]).area > 0.1 * min(_pf[k].area, _pf[int(j)].area) and BLD[int(j)]['P'].intersection(BLD[k]['P']).area < 1 for j in _pft.query(_pf[k]))]
     _ncf = len(bad_)
     for k in bad_: del _move[k]
-for k, (dx, dz) in _move.items(): BLD[k]['P'] = translate(BLD[k]['P'], dx, dz)
+for k, (dx, dz) in _move.items(): BLD[k]['prima'] = BLD[k]['P']; BLD[k]['P'] = translate(BLD[k]['P'], dx, dz)   # nell'ortofoto si cercano dov'erano: lì è OSM tutto spostato, strade comprese
 log('edifici doppi CTR/OSM: piante CTR riportate al posto giusto', len(_move), 'di cui per vicinanza', _nmv)
+# Il dato più nuovo vince (gt60, tools/fantasmi.py): via gli edifici che non ci sono più, piante nuove al posto delle vecchie, corpi aggiunti
+import fantasmi
+OSM_B, FONTI, TOLTE = fantasmi.applica(BLD, WAYS, RELPOLY, poly_of_way, roads, osmload.DATE, _WI, [p for p, pr in dbt_polys(dbt_load('manufatti')) if (pr.get('definizione') or '') in ('Baracca', 'Pensilina/tettoia', 'Serra', 'Loggiato', 'Silos', 'Tendone pressurizzato')] if os.environ.get('GT_FANTASMI') else None, log)
 ctr_tree = STRtree([b['P'] for b in BLD])
 n_osm = 0
-for w, (nds, tg) in WAYS.items():
-    if 'building' not in tg or tg.get('building') in ('roof', 'ruins', 'construction') or tg.get('layer', '0').startswith('-'): continue
-    p = poly_of_way(w)
-    if p is None or p.area < 12: continue
-    if p.geom_type == 'MultiPolygon': p = max(p.geoms, key=lambda q: q.area)
+for w, tg, p in FONTI.O:   # vie e multipoligoni; mai tetti, ruderi, cantieri e sotterranei
+    w = w[3:]
+    if 'osm' + w in OSM_B:
+        p = OSM_B['osm' + w]
+        if p is None: continue   # c'è già il rilievo, con la sua gronda
+    if p.area < 12: continue
     ov = sum(BLD[k]['P'].intersection(p).area for k in ctr_tree.query(p))
-    if ov > 0.25 * p.area: continue
     if ov > 0.3:   # tocca un palazzo CTR: tiene solo la parte fuori (niente facciate dentro altre facciate)
-        p = p.difference(unary_union([BLD[k]['P'] for k in ctr_tree.query(p)])).buffer(-0.3, join_style='mitre').buffer(0.3, join_style='mitre')
+        a0_ = p.area; p = p.difference(unary_union([BLD[k]['P'] for k in ctr_tree.query(p)])).buffer(-0.3, join_style='mitre').buffer(0.3, join_style='mitre')
         if p.geom_type == 'MultiPolygon': p = max(p.geoms, key=lambda q: q.area)
-        if p.is_empty or p.area < 12: continue
+        if p.is_empty or p.area < max(12, 0.35 * a0_): continue
     lv = num(tg.get('building:levels'))
     h = num(tg.get('height')) or (lv * 3.0 + 0.5 if lv else (3.0 if tg['building'] in ('shed', 'garage', 'garages', 'greenhouse', 'kiosk', 'hut', 'service') else 6.5))
     BLD.append(dict(id=f'osm{w}', src='osm', P=p, h=h, uso=tg['building'], tipo=tg['building'], cantiere=False, osmtags=tg))
@@ -3194,6 +3197,7 @@ def add_wall(k_, ln_, src):
         elif gl > 0.35 or gr > 0.35: h_ = 1.3 + hr(key, 'wh') * 0.6       # giardino da un lato: muro di cinta
         else: h_ = 0.6 + hr(key, 'wh') * 0.5                               # pavimentato ai due lati: muretto basso
         WALLS.append((0, h_, list(q.coords), 0.3))
+_tl = [p.buffer(1.2) for p in TOLTE]; TOLTE_T = STRtree(_tl) if _tl else None; NTM = 0
 for nm_, kind_ in (('divisori', None), ('filari', 2)):
     for f_ in dbt_load(nm_):
         g_ = f_['geometry']
@@ -3203,7 +3207,12 @@ for nm_, kind_ in (('divisori', None), ('filari', 2)):
         k_ = kind_ if kind_ is not None else (0 if 'muro' in de else 1)
         for c_ in cs_:
             ln_ = LineString([geo.L(q[0], q[1]) for q in c_])
-            if ln_.length >= 1.5: add_wall(k_, ln_, 'dbt')
+            if TOLTE_T is not None:   # muri e recinzioni dell'edificio che non c'è più: se ne vanno con lui (gt60)
+                v_ = [TOLTE_T.geometries[k] for k in TOLTE_T.query(ln_)]
+                if v_: ln_ = ln_.difference(unary_union(v_)); NTM += ln_.is_empty
+            for q_ in getattr(ln_, 'geoms', [ln_]):
+                if q_.length >= 1.5: add_wall(k_, q_, 'dbt')
+log('muri del DBT tolti con l\'edificio', NTM)
 # OSM barrier, se non già nel DBT
 wl_t = STRtree([LineString(w[2]).buffer(1.5) for w in WALLS]) if WALLS else None
 nosm = 0
@@ -3516,19 +3525,20 @@ for nid, (lo_, la_, tg) in N.items():
         EXITS.append((x, z, math.atan2(-tx, -tz), _y_at(rr, s_), name, '%d m' % dist_))
 log('cartelli di uscita', len(EXITS))
 # pensiline e tettoie: tetto leggero su 4 montanti
-CANOPY = []
+CANOPY = []; _ntv = 0
 for p, pr in MANUF:
     if 'pensilina' not in (pr.get('definizione') or '').lower() and 'tettoia' not in (pr.get('definizione') or '').lower(): continue
     if p.area < 4 or p.area > 1500: continue
     pp = p if p.geom_type == 'Polygon' else max(p.geoms, key=lambda q: q.area)
     if TROOF is not None and pp.intersection(TROOF).area > 0.3 * pp.area: continue   # pensilina di un casello: la disegna il casello
+    if fantasmi.tettoia_via(pp, TOLTE): _ntv += 1; continue   # era attaccata a un edificio che non c'è più (gt60)
     xs, zs = np.array(pp.exterior.coords).T; cy_ = float(Hat(xs, zs).max()) + 2.7
     for k in road_tree.query(pp, predicate='dwithin', distance=10.0):   # sopra una carreggiata: almeno 4.8 m liberi
         r = roads[int(k)]
         if r['bridge'] or r['hw'] == 'track' or 'prof' not in r or r['line'].distance(pp) > float(r['hw2'].max()) - 0.05: continue
         cy_ = max(cy_, max(float(np.interp(r['line'].project(Point(q_)), r['prof'][0], r['prof'][1])) for q_ in pp.exterior.coords) + 4.8)   # la via può essere in salita: vale il punto più alto
     CANOPY.append((pp, cy_))
-log('tettoie', len(CANOPY))
+log('tettoie', len(CANOPY), 'tolte con l\'edificio', _ntv)
 
 # ------------------------------------------------------------------ luoghi riconoscibili (catalogo da OSM, colori misurati sull'ortofoto)
 _orgb = {}

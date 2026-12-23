@@ -207,11 +207,14 @@ def crosses(r, b, P=None):
     return (b.get('osmtags') or {}).get('building') == 'bridge' or tg.get('tunnel') == 'building_passage' or tg.get('covered') in ('yes', 'arcade') or seg.length >= 4.0
 
 
+RESTA = 0.6   # sotto questa quota di pianta un edificio attraversato da una via non si affetta: si toglie (gt60, niente palazzi mezzi tagliati)
+
+
 def clip_buildings(roads, BLD, log=print):
     """ultimo controllo: la parte di un edificio che sta ancora sulla carreggiata di una via a raso si taglia via (o si toglie
-    tutto l'edificio, se ne resta meno di un quarto). Non tocca i corpi sospesi sopra un passaggio (lift)."""
+    tutto l'edificio, se ne resta meno di RESTA: la via è più nuova di lui). Non tocca i corpi sospesi sopra un passaggio (lift)."""
     R = [r for r in roads if not r['bridge'] and not r['under'] and r['hw'] != 'track' and 'hw2' in r]
-    tr = shapely.STRtree([r['line'] for r in R]); ncut = 0; dead = []; area = 0.0
+    tr = shapely.STRtree([r['line'] for r in R]); ncut = 0; dead = []; area = 0.0; grossi = []
     for k, b in enumerate(BLD):
         if b.get('lift') is not None: continue
         P = b['P']; X = []
@@ -227,10 +230,11 @@ def clip_buildings(roads, BLD, log=print):
         X = unary_union(X); a0 = P.area; area += P.intersection(X).area
         q = _biggest(P.difference(X.buffer(0.15, join_style='mitre')))
         if q is not None: q = _biggest(q.buffer(-0.3, join_style='mitre').buffer(0.3, join_style='mitre')) if q.area > 0 else None   # niente lame sottili
-        if q is None or q.area < max(8.0, 0.25 * a0): dead.append(k); continue
-        b['P'] = q; ncut += 1
+        if q is None or q.area < max(8.0, RESTA * a0): dead.append(k)
+        else: b['P'] = q; ncut += 1
+        if a0 > 12 and (q is None or q.area < 0.85 * a0): grossi.append((round(q.area / a0, 2) if q is not None else 0, b['id'], round(a0), round(P.centroid.x), round(P.centroid.y)))
     for k in reversed(dead): del BLD[k]
-    log('edifici sulla carreggiata: ritagliati', ncut, 'tolti', len(dead), 'm2 liberati', round(area))
+    log('edifici sulla carreggiata: ritagliati', ncut, 'tolti', len(dead), 'm2 liberati', round(area)); log('  tagli oltre il 15% (quota rimasta, id, m2, x, z):', sorted(grossi))
 
 
 def check(roads, BLD, CANOPY, log=print):
