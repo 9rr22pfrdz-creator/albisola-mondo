@@ -147,7 +147,7 @@ function paracarro(S, x, z, k = 1) { const g = S.ground(x, z), C = S.lin(0xcfcdc
 function sagratoNicolo(S) {
   const { lin } = S, OC = lin(0xd8a45e), GR = lin(0x948f84), SA = lin(0xdb9d7f), B = lin(BIANCO), FE = lin(0x53585a), ROSA = lin(0xe6c0a6), COT = lin(0xc2553a);
   // paracarri sul bordo della strada e sul lato del piazzale, sopra il cordolo di marmo
-  const x0 = -354.85, zs = -272.3, M = sc(lin(MARMO), 1.02); for (let i = 0; i <= 9; i++) paracarro(S, x0, -291.2 + (zs + 291.2) * i / 9); for (let i = 1; i <= 4; i++) paracarro(S, x0 + i * 1.75, zs);
+  const x0 = -354.25, zs = -272.3, M = sc(lin(MARMO), 1.02); for (let i = 0; i <= 9; i++) paracarro(S, x0, -291.2 + (zs + 291.2) * i / 9); for (let i = 1; i <= 4; i++) paracarro(S, x0 + i * 1.75, zs);
   for (const [a, b, n] of [[[x0, -292.6], [x0, zs], 8], [[x0, zs], [x0 + 7.4, zs], 3]]) for (let i = 0; i < n; i++) { const p = (k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], u = p(i), v = p(i + 1), gu = S.ground(...u), gv = S.ground(...v); S.prism(u[0], u[1], v[0], v[1], 0.2, gu - 0.3, gu + 0.07, gv - 0.3, gv + 0.07, sc(M, 0.9), M, true, true); }
   // muro ocra dei riquadri: dal cancello allo spigolo della chiesa, la cima sale verso la chiesa
   const F = asse(S, [-355.75, -292.8], [-343.8, -292.8], [-350, -280]), L = F.L, y0 = 19.6, T1 = 23.5, T2 = 25.35, K = 6;
