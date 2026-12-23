@@ -625,7 +625,11 @@ export class Crowd {
         if (p.dietro && L.mode !== 'cross') { const b = Math.abs(p.side) * 1.5 + p.back; tx = L.x - fx * b; tz = L.z - fz * b; }
         const d = Math.hypot(tx - p.x, tz - p.z), att = L.mode === 'cross' && L.Z && L.Z.ph === 1;
         if (L.mode === 'talk' || L.mode === 'idle' || att) { const lon = d > (p.speed > 0.2 ? 0.45 : 1); vt = lon ? 0.8 : 0; if (lon) seek = [tx, tz]; else if (att) p.ta = L.ta; else p.ta = L.mode === 'talk' ? p.ta : L.a; if (L.mode === 'talk' && !p.talk) { p.mode = 'talk'; p.t = L.t; p.talk = true; p.ta = Math.atan2(L.x - p.x, L.z - p.z); } }
-        else { if (d > 0.12) seek = [tx, tz]; else p.ta = L.a; vt = clamp(L.speed + (d - 0.2) * 0.9, 0, L.v0 * 1.7); if (L.mode === 'cross' && L.Z && L.Z.zeb) this.crossers.push(p); }
+        else {
+          if (d < 2.5) {   // (gt62) già accanto: si mira più avanti nel verso di chi guida e si regola solo il passo; mirando al posto stesso, appena lo si superava ci si girava indietro
+            if (L.speed > 0.35) { const lon = (tx - p.x) * fx + (tz - p.z) * fz; seek = [tx + fx * 1.8, tz + fz * 1.8]; vt = clamp(L.speed + lon * 0.9, 0, L.v0 * 1.7); } else if (d > 0.9) { seek = [tx, tz]; vt = 0.7; } else { p.ta = L.a; vt = 0; }
+          } else { seek = [tx, tz]; vt = clamp(L.speed + (d - 0.2) * 0.9, 0, L.v0 * 1.7); }
+          if (L.mode === 'cross' && L.Z && L.Z.zeb) this.crossers.push(p); }
         if (d > 9) { p.lead = null; p.via = null; p.pref = p.a; p.aT = 0; }
         else if (seek && d > 0.5 && (p.steerT -= dt) <= 0) { p.steerT = 0.2; p.scarto = ang(this.evita(p, Math.atan2(seek[0] - p.x, seek[1] - p.z)) - Math.atan2(seek[0] - p.x, seek[1] - p.z)); }
         if (seek && d > 0.5 && p.scarto) { p.ta = Math.atan2(seek[0] - p.x, seek[1] - p.z) + p.scarto; seek = null; }

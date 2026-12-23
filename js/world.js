@@ -1294,6 +1294,7 @@ export class World {
       if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h);
       if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
+      c._n = ci >= ci0;   // la sosta nuova sta sul terreno, anche sotto un viadotto
       c._v = v; c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
@@ -1301,7 +1302,7 @@ export class World {
     });
     t.cars = [];
     for (const items of byLo.values()) {
-      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] === undefined ? 1e9 : c[5] + 0.3); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
+      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] !== undefined ? c[5] + 0.3 : c._n ? this.groundAt(c[0], c[1]) + 0.3 : 1e9); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
         o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
       const cf = (c, cc) => { cc.setHex(c[3]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
@@ -1315,6 +1316,10 @@ export class World {
       const fm = k >= 60 ? ARREDO_FERMI[k] : FERMI[k - TIPO0]; if (fm) t.coll.push(p._c = { c: [p[0], p[1], fm] });   // edicole, lapidi, fanali, fioriere: fermano
       const bk = BREAKABLE[k]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
       if (p._c) { p._c.o = this.misure(k, g); p._c.a = p[2]; p._c.y0 = p._y; }   // (gt60) misure vere, per scavalcarlo
+      if (bk && bk[5]) {   // (gt62) lungo e stretto (transenna): due cerchi piccoli in fila invece di uno grande che sporge in strada; le misure restano quelle
+        const q = p._c, D = bk[5], ux = Math.cos(p[2]), uz = -Math.sin(p[2]), o = q.o, y0 = p._y; q.c = [p[0] + ux * D, p[1] + uz * D, bk[1]]; q.o = [o[0] - D, o[1] - D, o[2], o[3], o[4]];
+        t.coll.push({ c: [p[0] - ux * D, p[1] - uz * D, bk[1]], b: p._b, o: [o[0] + D, o[1] + D, o[2], o[3], o[4]], a: p[2], y0 });
+      }
       if (LAMPADE[k]) { const s = Math.sin(p[2]), c = Math.cos(p[2]); for (const [x, y, z, R, f] of LAMPADE[k]) { const hx = p[0] + x * c + z * s, hz = p[1] - x * s + z * c; luci.push([hx, p._y + y, hz, this.surfaceAt(hx, hz, p._y + 1.2), R, f]); } }
     }
     if (d.props.length || tesi) group.add(new Fuso(d.props, tesi, [t.ox, t.oz, t.ox + this.TILE, t.oz + this.TILE]).mesh);
