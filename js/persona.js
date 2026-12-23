@@ -46,6 +46,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _X = new THREE.Vector3(), _Y = new THREE.Vector3(), _Z = new THREE.Vector3();
 // osso che punta in direzione d (il suo asse -y) con l'asse del piegamento h (il suo x)
 function qdir(d, h) { let x = nrm(sub(h, d.map((v) => v * dot(h, d)))); const y = [-d[0], -d[1], -d[2]], z = cross(x, y); _m.makeBasis(_X.set(...x), _Y.set(...y), _Z.set(...z)); _q.setFromRotationMatrix(_m); return [_q.x, _q.y, _q.z, _q.w]; }
+const qbas = (x, y, z) => { _m.makeBasis(_X.set(...x), _Y.set(...y), _Z.set(...z)); _q.setFromRotationMatrix(_m); return [_q.x, _q.y, _q.z, _q.w]; };
 // due ossa da A al bersaglio T: [rotazione del primo, rotazione del secondo]; s = +1 ginocchio, -1 gomito (verso del piegamento attorno a h)
 function ik2(A, T, L1, L2, h, s) {
   let d = sub(T, A), L = len(d); const mx = (L1 + L2) * 0.999, mn = Math.abs(L1 - L2) * 1.02 + 0.02; if (L < 1e-4) { d = [0, -1, 0]; L = 1; } d = nrm(d); L = clamp(L, mn, mx);
@@ -161,13 +162,18 @@ export class Body {
     this.CU = [C0, cq]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else this.dk = 0;
     for (const [a, f, s, sx] of [['la', 'lf', 'R', -1], ['ra', 'rf', 'L', 1]]) {   // braccia: il pugno va dove lo tiene il burattino
       W[BI['clav' + s]] = W[BI.sp3]; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
-      const r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, qrot(uq, [1, 0, 0]), -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
+      const hx = qrot(uq, [1, 0, 0]), r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, hx, -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
+      const mn = w && w.clip && w.mani && w.mani[sx]; if (mn) {   // (gt60) mano appoggiata su un bordo (js/parkour.js): p centro del palmo, F verso delle dita, N verso del palmo, k quanto
+        const F = nrm(mn.F), x = nrm(sub(mn.N, F.map((v) => v * dot(mn.N, F)))).map((v) => v * -sx), y = [-F[0], -F[1], -F[2]], q = qbas(x, y, cross(x, y)), v = ik2(P[BI['uarm' + s]], add(mn.p, F, -PALM), this.l('fore' + s), this.l('hand' + s), hx, -1);
+        qnl(W[BI['uarm' + s]], W[BI['uarm' + s]], v[0], mn.k); W[BI['fore' + s]] = qnl([0, 0, 0, 1], r[1], v[1], mn.k); W[BI['hand' + s]] = qnl([0, 0, 0, 1], r[1], q, mn.k); }
     }
     for (const [a, f, s, sx] of [['ll', 'lk', 'R', -1], ['rl', 'rk', 'L', 1]]) {   // gambe: la caviglia va dove la tiene il burattino
       const uq = m(hq, e(J[a])), sq = m(uq, e(J[f])), T = add(add(add([hp.x, hp.y, hp.z], qrot(hq, [sx * OLD.hip[0], OLD.hip[1], 0])), qrot(uq, [0, -OLD.th, 0])), qrot(sq, [0, -OLD.an, 0]));
       fk('thigh' + s); let hx = qrot(uq, [1, 0, 0]);
       const wf = w && w.clip && w.feet && w.feet[sx]; if (wf) {   // caviglia messa a mano (js/board.js): dritto lì, col ginocchio a metà fra il davanti e il piede. Le gambe del burattino di lato arrivano poco
-        const k = w.feet.w; for (let i = 0; i < 3; i++) T[i] += (wf[i] - T[i]) * k; const d = sub(T, P[BI['thigh' + s]]), f = qrot(hq, [0, 0, 1]), a = clamp(Math.atan2(d[0], Math.max(0.12, d[2])), -1.1, 1.1) * 0.7 + Math.atan2(f[0], Math.max(0.3, f[2])) * 0.3, h1 = [Math.cos(a), 0, -Math.sin(a)]; hx = nrm(add(hx.map((v) => v * (1 - k)), h1, k)); }
+        const k = w.feet.w; for (let i = 0; i < 3; i++) T[i] += (wf[i] - T[i]) * k; const d = sub(T, P[BI['thigh' + s]]), f = qrot(hq, [0, 0, 1]), a = clamp(Math.atan2(d[0], Math.max(0.12, d[2])), -1.1, 1.1) * 0.7 + Math.atan2(f[0], Math.max(0.3, f[2])) * 0.3, h1 = [Math.cos(a), 0, -Math.sin(a)]; const lat = w.feet.polo ? sst(0.3, 0.65, Math.abs(d[0]) / (len(d) || 1)) : 0;
+        if (lat > 0) { const c = nrm(cross([Math.sin(a), 0.8 * lat, Math.cos(a)], d)); for (let i = 0; i < 3; i++) h1[i] += (c[i] - h1[i]) * lat; }   // gamba di lato all'altezza dell'anca (js/parkour.js): il ginocchio resta in alto, senza ribaltarsi
+        hx = nrm(add(hx.map((v) => v * (1 - k)), h1, k)); }
       const r = ik2(P[BI['thigh' + s]], T, this.l('shin' + s), this.l('foot' + s), hx, 1); W[BI['thigh' + s]] = r[0]; W[BI['shin' + s]] = r[1];
       const flat = nrmq([0, sq[1], 0, sq[3]]), lv = w && (w.ground || w.ride) ? 0.85 : 0.35; W[BI['foot' + s]] = qnl([0, 0, 0, 1], r[1], flat, lv); W[BI['toe' + s]] = W[BI['foot' + s]];
     }
@@ -213,9 +219,11 @@ export class Body {
     let kU = 0, kD = 0, key = 'g', H0 = null; const still = 1 - Math.min(1, sp / 0.9);
     const full = w.clip || w.cower || w.hands || w.kneel || w.ride || ov.all; let death = -1;
     if (w.fallen >= 0) { death = w.fallen; key = w.rise >= 0 ? 'rise' : 'fall'; }
-    else if (full) { kU = kD = 1; key = 'p'; }
+    else if (full) { kU = kD = 1; key = w.clip && w.mani ? 'pk' : 'p'; }
+    else if (w.capriola >= 0) key = 'cap';
     // ---- base
-    if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
+    if (key === 'cap') { const c = clip('roll'); sample(c, (0.13 + 0.81 * w.capriola) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; }
+    else if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
     else if (w.swim) {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
     } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
@@ -252,14 +260,14 @@ export class Body {
       if (w.push) kU = 1;
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
-    const fk = 0.12 + 0.5 * sst(2, 4, w.ground ? sp : 0); this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk);   // correndo i pugni sono socchiusi
+    const fk = 0.12 + 0.5 * sst(2, 4, w.ground ? sp : 0); if (w.clip && w.mani) for (const s of ['R', 'L']) this.fingers(A, s, w.presa || 0); else { this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); }   // correndo i pugni sono socchiusi
     // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
     const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
     if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
       const M = this.M || (this.M = new Float32Array(this.n)); for (let i = 0; i < this.n; i++) { const u = this.mU[i]; M[i] = Math.max(u * this.kU, (1 - u) * this.kD, this.mR[i] * (ov.la || 0), this.mL[i] * (ov.ra || 0)); }
       if (this.kU && !this.kD) this.torso(A, B, M); else mixp(A, A, B, 1, M); }
     // ---- cambio di stato: dissolvenza dalla posa che si vedeva
-    if (key !== this.key) { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = key === 'fall' ? 0.12 : key === 'air' ? 0.14 : key === 'p' || this.key === 'p' ? 0.2 : 0.25; } this.key = key; }
+    if (key !== this.key) { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = key === 'fall' ? 0.12 : key === 'pk' || key === 'cap' ? 0.1 : this.key === 'pk' || this.key === 'cap' ? 0.18 : key === 'air' ? 0.14 : key === 'p' || this.key === 'p' ? 0.2 : 0.25; } this.key = key; }
     if (H0) { A.H[0] = 0; A.H[2] = 0; A.H[1] = (H0[1] - this.hipY) / this.legL; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); }
     this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, death);
@@ -279,7 +287,7 @@ export class Body {
     const g = (a, b) => qmul([0, 0, 0, 1], a, b), c = g(g(g(C.Q[0], C.Q[BI.sp1]), C.Q[BI.sp2]), C.Q[BI.sp3]); mixp(A, A, C, k, this.mU); this.chestTo(A, c, k);
   }
   solve(w, dt, A, ctx, death) {
-    const D = PERSONA.D, B = D.bones, WQ = this.WQ, WP = this.WP, legs = 1 - this.kD, on = w.ground && !w.ride && !w.swim && death < 0 && !w.clip;
+    const D = PERSONA.D, B = D.bones, WQ = this.WQ, WP = this.WP, legs = 1 - this.kD, on = w.ground && !w.ride && !w.swim && death < 0 && !w.clip && !(w.capriola >= 0);
     // inclinazione: in curva verso l'interno, avanti quando accelera, indietro quando frena
     const y = w.a || 0, sp = w.speed || 0; let dy = this.yaw === null ? 0 : y - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw = y; const iv = dt > 0 ? 1 / dt : 0, rt = on ? clamp(-dy * iv * sp * 0.014, -0.2, 0.2) : 0, pt = on ? clamp((sp - this.sp0) * iv * 0.012, -0.14, 0.16) : 0; this.sp0 = sp; const e = Math.min(1, dt * 6); this.roll += (rt - this.roll) * e; this.pit += (pt - this.pit) * e;
     const til = qmul([0, 0, 0, 1], qax(0, 0, 1, this.roll * legs), qax(1, 0, 0, this.pit * legs)); let H = [A.H[0] * this.legL, this.hipY + A.H[1] * this.legL, A.H[2] * this.legL]; H = qrot(til, H);

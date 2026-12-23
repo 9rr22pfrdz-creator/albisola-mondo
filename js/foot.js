@@ -23,18 +23,26 @@ export class Walker {
     this.ground = true; this.swim = false; this.stamina = 1; this.tired = false; this.rest = 0; this.stun = 0;
     this.speed = 0; this.ph = 0; this.airT = 0; this.sprinting = false; this.events = []; this.boxes = []; this.jumpCD = 0;
   }
-  surf(x, z) { return this.w.surfaceAt(x, z, this.y - 0.6); }
+  // pk (gt60, js/parkour.js, solo il protagonista): si sta in piedi anche su tetti, veicoli, cassonetti, e si scavalca
+  surf(x, z) {
+    let g = this.w.surfaceAt(x, z, this.y - 0.6); if (!this.pk) return g;
+    if (g < this.y - 0.5 && !this.swim) { const t = this.w.groundAt(x, z); if (t - g > 2.6 && this.y > t - 0.5) g = t; }   // sul prato sopra una galleria poco profonda: si sta sul terreno, non si sprofonda fino all'asfalto di sotto
+    return this.pk.piano(x, z, g);
+  }
   place(x, z, a, yHint) {
+    if (this.pk) this.pk.stop();
     this.x = x; this.z = z; this.a = a; this.vx = this.vz = this.vy = 0; this.speed = 0; this.ground = true; this.swim = false; this.stun = 0;
     this.y = this.w.surfaceAt(x, z, yHint === undefined ? 1e9 : yHint + 0.4);
     if (this.y < FOOT.WATER) { this.swim = true; this.ground = false; this.y = FOOT.FLOAT; }
   }
   // dove il corpo (cerchio di raggio R) può stare: lo spinge fuori da tutto ciò che è solido
   pushOut(nx, nz) {
-    const y = this.y, near = this.w.nearColliders(nx, nz, 1.6);
+    const y = this.y, near = this.w.nearColliders(nx, nz, 1.6), pk = this.pk && this.pk.attivo ? this.pk : null;
     for (let it = 0; it < 2; it++) {
       for (const c of near) {
+        if (pk && !c.r && pk.sopra(c, nx, nz, y)) continue;               // i piedi sono già sopra la sua cima vera
         if (c.r) {
+          if (pk && c.par) { const p = pk.parapetto(c, nx, nz); if (p) { [nx, nz] = p; continue; } }   // in piedi su un tetto piano: il parapetto tiene
           // sul terreno vale anche il tetto (falda che spunta a monte); su ponti e viadotti solo la gronda
           if (c.y1 !== undefined && c.y1 < y + 0.3 && !(c.yr > y + 0.3 && y < this.w.groundAt(nx, nz) + 0.6)) continue;
           if (c.y0 !== undefined && c.y0 > y + 2.0) continue;            // corpo sospeso: portico, passaggio, palazzo sopra una galleria
@@ -47,10 +55,10 @@ export class Walker {
           const dx = nx - c.c[0], dz = nz - c.c[1], d = Math.hypot(dx, dz) || 1e-3, m = R + Math.min(c.c[2], 1.2);
           if (d < m) { nx += dx / d * (m - d); nz += dz / d * (m - d); }
         } else if (c.seg) {
-          if (y > c.y + 2.5 || y < c.y - 2.3) continue;
-          if (c.w) { if (c.w.dead) continue; if (y > c.y + (c.w.h || 1) - 0.12) continue; }   // muretto saltato
-          const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = clamp(((nx - s[0]) * dx + (nz - s[1]) * dz) / L2, 0, 1);
-          const px = s[0] + dx * t, pz = s[1] + dz * t, ex = nx - px, ez = nz - pz, d = Math.hypot(ex, ez) || 1e-3, m = R + 0.08;
+          const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = clamp(((nx - s[0]) * dx + (nz - s[1]) * dz) / L2, 0, 1), yc = pk && c.h !== undefined ? c.ya + (c.yb - c.ya) * t : c.y;   // yc: il piede del muro lì accanto, non quello del capo più basso (in salita ci si passava attraverso, gt60)
+          if (y > yc + Math.max(2.5, pk ? c.h || 0 : 0) || y < yc - 2.3) continue;
+          if (c.w) { if (c.w.dead) continue; if (y > yc + (c.h || c.w.h || 1) - 0.12) continue; }   // muretto saltato
+          const px = s[0] + dx * t, pz = s[1] + dz * t, ex = nx - px, ez = nz - pz, d = Math.hypot(ex, ez) || 1e-3, m = R + (pk ? clamp((c.hw || 0) - 0.08, 0.08, 0.4) : 0.08);   // siepi e muri spessi: il corpo resta fuori dalla loro faccia (gt60)
           if (d < m) {
             // resto dal lato da cui arrivo (il muro non si attraversa nemmeno a scatti)
             const side = (this.x - px) * ex + (this.z - pz) * ez;
@@ -59,7 +67,7 @@ export class Walker {
         }
       }
       for (const b of this.boxes) {                                       // veicoli: scatole orientate
-        if (Math.abs(b.y - y) > 2.2) continue;
+        if (Math.abs(b.y - y) > 2.2 || (pk && pk.sopraV(b, nx, nz, y))) continue;
         const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = nx - b.x, dz = nz - b.z, lf = dx * s + dz * c, ls = dx * c - dz * s;
         const hl = b.L / 2 + R, hw = b.W / 2 + R; if (Math.abs(lf) >= hl || Math.abs(ls) >= hw) continue;
         const pf = hl - Math.abs(lf), ps = hw - Math.abs(ls);
@@ -78,6 +86,7 @@ export class Walker {
   // inp = { mx, mz: direzione voluta nel mondo (lunghezza 0..1), sprint, walk, jump }
   update(dt, inp) {
     this.events.length = 0;
+    if (this.pk && this.pk.update(dt, inp)) return;                       // parkour: la mossa guida il corpo
     let mx = inp.mx || 0, mz = inp.mz || 0, L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; L = 1; }
     if (this.stun > 0) { this.stun -= dt; L = 0; }
     if (this.jumpCD > 0) this.jumpCD -= dt;
@@ -109,6 +118,7 @@ export class Walker {
     // spostamento a piccoli passi (mai più di 20 cm per volta: niente muri attraversati)
     const dist = Math.hypot(this.vx, this.vz) * dt, ns = Math.max(1, Math.ceil(dist / 0.2)), h = dt / ns, x0 = this.x, z0 = this.z;
     for (let k = 0; k < ns; k++) this.step(h);
+    if (this.pk) for (const e of this.events) if (e.t === 'land') { this.pk.atterra(e.v, inp); break; }
     const real = Math.hypot(this.x - x0, this.z - z0) / dt;
     this.speed += (real - this.speed) * Math.min(1, dt * 14);
     const want = Math.hypot(this.vx, this.vz);
@@ -120,8 +130,8 @@ export class Walker {
   }
   step(h) {
     const F = FOOT;
-    let nx = this.x + this.vx * h, nz = this.z + this.vz * h;
-    [nx, nz] = this.pushOut(nx, nz);
+    const ax = this.x + this.vx * h, az = this.z + this.vz * h; let [nx, nz] = this.pushOut(ax, az);
+    if (this.pk) { const d = Math.hypot(nx - ax, nz - az), m = 0.12 + Math.hypot(ax - this.x, az - this.z); if (d > m) { nx = ax + (nx - ax) * m / d; nz = az + (nz - az) * m / d; } }   // scendendo di fianco a un'auto o a un muro si scivola fuori, senza scatti (gt60)
     if (this.swim) {
       const g = this.surf(nx, nz);
       if (g > F.WATER + 0.07) {                                          // tocco il fondo: esco dall'acqua camminando
@@ -316,9 +326,11 @@ export function makeHero(colors = {}, rig = false) {
     for (const p of HP) { _hp.copy(p).applyMatrix4(head.matrix).applyMatrix4(chest.matrix).applyMatrix4(hips.matrix); m = Math.max(m, _hp.y - R.at(_hp.x, _hp.z)); }
     hips.position.y -= m;
   }
+  const PI2 = Math.PI * 2;
   function puppetPose(w, dt) {
     if (w.clip) return clipPose(w, dt);
-    const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 6) / 2.4, 0, 1), p = w.ph;
+    if (!(w.capriola >= 0) && cur.lean > 4) cur.lean -= PI2;   // finita la capriola: il giro è fatto
+    const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.capriola >= 0 ? 40 : w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 6) / 2.4, 0, 1), p = w.ph;
     let T;
     if (w.limp) {   // a terra, molle: gambe distese, braccia aperte (composto, w.laid: braccia lungo il corpo, su una barella)
       T = w.laid ? { lean: 0, hy: 0.95, head: 0, chestZ: 0, la: 0.04, ra: 0.04, lf: -0.12, rf: -0.12, az: 0.07, ll: 0.02, rl: -0.02, lk: 0.06, rk: 0.06 }
@@ -337,6 +349,9 @@ export function makeHero(colors = {}, rig = false) {
       T = { lean: 1.22 - 0.5 * (1 - k), hy: 0.95 + (-0.2 - w.y - 0.95) * 1 + 0.03 * Math.sin(q * 2), head: -0.95 + 0.45 * (1 - k), chestZ: 0.12 * Math.sin(q) * k,
         la: -1.6 + (-1.55 * Math.cos(q)) * k - 0.2 * Math.sin(q) * (1 - k), ra: -1.6 + (1.55 * Math.cos(q)) * k + 0.2 * Math.sin(q) * (1 - k), lf: -0.35 - 0.35 * Math.max(0, Math.sin(q)) * k, rf: -0.35 - 0.35 * Math.max(0, -Math.sin(q)) * k, az: 0.25 * (1 - k),
         ll: 0.28 * Math.sin(q * 2.4) * (0.4 + 0.6 * k) + 0.5 * (1 - k), rl: -0.28 * Math.sin(q * 2.4) * (0.4 + 0.6 * k) + 0.5 * (1 - k), lk: 0.25 + 0.5 * (1 - k), rk: 0.25 + 0.5 * (1 - k) };
+    } else if (w.capriola >= 0) {   // capriola: raccolti sulle spalle, un giro intero (il corpo nuovo ha la sua mossa)
+      const u = w.capriola, k = Math.sin(Math.PI * clamp(u * 1.15, 0, 1)), g = clamp((u - 0.12) / 0.66, 0, 1);
+      T = { lean: 0.5 * k + PI2 * g * g * (3 - 2 * g), hy: 0.95 - 0.6 * k, head: 0.7 * k, chestZ: 0, la: -1.5 * k, ra: -1.5 * k, lf: -0.4 - 0.9 * k, rf: -0.4 - 0.9 * k, az: 0.12, ll: -1.9 * k, rl: -1.7 * k, lk: 0.1 + 2.1 * k, rk: 0.1 + 1.9 * k };
     } else if (!w.ground) {
       const up = w.vy > 0 ? 1 : 0;
       T = { lean: 0.1, hy: 0.95, head: 0, chestZ: 0, la: -0.6 - 0.9 * up, ra: 0.5 - 1.6 * up, lf: -0.7, rf: -0.5, az: 0.35, ll: -0.75, rl: 0.25, lk: 1.0, rk: 0.7 };
@@ -350,6 +365,7 @@ export function makeHero(colors = {}, rig = false) {
         ll: -As * s, rl: As * s, lk: 0.06 + Ks * Math.max(0, c) + (w.stun > 0 ? 0.6 : 0), rk: 0.06 + Ks * Math.max(0, -c) + (w.stun > 0 ? 0.6 : 0),
         la: aa * s, ra: -aa * s, lf: el - 0.25 * Math.max(0, -s) * run, rf: el - 0.25 * Math.max(0, s) * run, az: 0.06 + 0.05 * run };
       if (st) T.head -= st * 0.9;
+      if (w.molle > 0) { const m = w.molle * w.molle * (3 - 2 * w.molle), q = 0.8 * m; T.hy -= 0.3 * m; T.lean += 0.45 * m; T.ll -= 1.15 * q; T.rl -= 1.0 * q; T.lk += 1.75 * q; T.rk += 1.6 * q; T.la += 0.5 * m; T.ra += 0.5 * m; T.lf -= 0.4 * m; T.rf -= 0.4 * m; T.az += 0.25 * m; }   // atterraggio: ginocchia che ammortizzano
       if (tk) { T.ra -= tk * (0.45 + 0.35 * Math.sin(tq)); T.rf -= tk * (1.2 + 0.4 * Math.sin(tq * 1.7)); T.lf -= tk * 0.5 * Math.max(0, Math.sin(tq * 0.6)); T.head += 0.06 * Math.sin(tq * 0.8) * tk; }   // chi chiacchiera gesticola
       // in guardia (pugni chiusi davanti al mento) e colpi: w.guard 0..1, w.atk = { n: 0 e 1 i due pugni, 2 il calcio, u: 0..1 }
       const gk = w.atk ? 1 : clamp(w.guard || 0, 0, 1);

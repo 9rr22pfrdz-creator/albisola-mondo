@@ -148,7 +148,7 @@ export class BikeRacks {
   // presa (o buttata giù): sparisce dalle istanze, da qui in poi è un veicolo vero (main.js)
   take(b) { this.taken.add(b.key); const i = this.vis.indexOf(b); if (i >= 0) this.vis.splice(i, 1); this.t = 0; }
   // ingombri per chi va a piedi (scatole come i veicoli)
-  boxes(x, z, r, out) { for (const b of this.vis) if (Math.abs(b.x - x) < r && Math.abs(b.z - z) < r) { const v = VEHICLES[b.veh]; out.push({ x: b.x, y: b.y, z: b.z, yaw: b.yaw, L: v.L, W: v.W * 0.7 }); } return out; }
+  boxes(x, z, r, out) { for (const b of this.vis) if (Math.abs(b.x - x) < r && Math.abs(b.z - z) < r) { const v = VEHICLES[b.veh]; out.push({ x: b.x, y: b.y, z: b.z, yaw: b.yaw, L: v.L, W: v.W * 0.7, vt: b.veh }); } return out; }
   // bici toccate da un veicolo (posizione, direzione, lunghezza, larghezza): l'elenco
   bump(x, z, yaw, L, W, y) {
     const out = [], s = Math.sin(yaw), c = Math.cos(yaw);

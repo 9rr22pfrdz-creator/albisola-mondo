@@ -18,6 +18,7 @@ import { FX, Flames } from './fx.js?v=gt59';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt59';
 import { riporta, fuori } from './vecchi.js?v=gt59';
 import { Walker, makeHero } from './foot.js?v=gt59';
+import { Parkour } from './parkour.js?v=gt59';
 import { loadPersona } from './persona.js?v=gt59';
 import { loadGente, GENTE, genteReady } from './gente.js?v=gt59';
 import { figura, lookStreet, pilota } from './figura.js?v=gt59';
@@ -891,7 +892,7 @@ PERSONA_READY.then(heroBody, (e) => console.warn('personaggio nuovo non caricato
 // HM.warmLook(aspetti) prepara in anticipo, nei momenti liberi, i pezzi che un menu appena aperto potrà mostrare
 function wearLook(L) { G.look = normLook(L); HM.setLook(G.look); writeSave(); return { ...G.look }; }
 function previewLook(L) { return HM.setLook(L || G.look); }
-const hero = new Walker(world);
+const hero = new Walker(world); new Parkour(hero);   // hero.pk (gt60): scavalcare, arrampicarsi, appendersi ai bordi (js/parkour.js)
 hero.hp = G.hp > 0 ? Math.min(125, G.hp) : 100; hero.armor = clamp(G.armor || 0, 0, 100); hero.atk = null; hero.guard = 0; hero.flinch = 0; hero.combo = 0;
 const PICK = new Pickups(scene, world);   // cuori davanti alle farmacie, giubbotti e armi nascosti (js/pickups.js)
 const ARM = new Arms(scene, world, HM); ARM.load(G.arms);   // mazza, pistola, mitraglietta, fucile a pompa, granate, molotov, lanciarazzi (js/weapons.js)
@@ -1062,7 +1063,7 @@ function hurtHero(dmg, kind = 'hit') {
 }
 function die(kind) {
   if (LIFE.dead || SVI.fx.inv) return;
-  BOARD.abort();   // a metà di una salita o di una discesa: la clip finisce qui
+  BOARD.abort(); hero.pk.stop();   // a metà di una salita, di una discesa o di uno scavalco: la clip finisce qui
   VOL.smetti();   // (gt59 velivoli) chi muore appeso alla vela cade
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
@@ -1125,7 +1126,7 @@ function updateLife(dt) {
 function vehicleHits() {
   if (LIFE.dead || LIFE.carCD > 0 || hero.swim) return;
   for (const b of hero.boxes) {
-    const vx = b.vx || 0, vz = b.vz || 0; if (vx * vx + vz * vz < 9 || Math.abs(b.y - hero.y) > 2) continue;
+    const vx = b.vx || 0, vz = b.vz || 0; if (vx * vx + vz * vz < 9 || Math.abs(b.y - hero.y) > 2 || hero.y > b.y + 0.7) continue;   // chi sta sul tetto o sta saltando il cofano non è investito (gt60)
     const s = Math.sin(b.yaw), c = Math.cos(b.yaw), dx = hero.x - b.x, dz = hero.z - b.z, lf = dx * s + dz * c, ls = dx * c - dz * s, hl = b.L / 2 + 0.42, hw = b.W / 2 + 0.42;
     if (Math.abs(lf) > hl || Math.abs(ls) > hw) continue;
     const front = hl - Math.abs(lf) < hw - Math.abs(ls), nx = front ? s * Math.sign(lf || 1) : c * Math.sign(ls || 1), nz = front ? c * Math.sign(lf || 1) : -s * Math.sign(ls || 1);
@@ -1517,13 +1518,13 @@ function teleport(p) {
   const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
 }
-const carBox = () => { const v = VEHICLES[NOW.veh]; return { x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: v.L, W: v.W }; };
+const carBox = () => { const v = VEHICLES[NOW.veh]; return { x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: v.L, W: v.W, vt: NOW.veh }; };
 // ingombri dei veicoli per chi va a piedi: quello attuale, quelli lasciati, il traffico vicino
 function vehBoxes(bx) {
   bx.length = 0; if (!NOW.gone) bx.push(carBox());
   for (const o of LEFT) if (Math.abs(o.x - hero.x) < 16 && Math.abs(o.z - hero.z) < 16) bx.push(o);
   RACKS.boxes(hero.x, hero.z, 16, bx);
-  for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.x - hero.x) < 16 && Math.abs(c.z - hero.z) < 16) bx.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W, vx: (c.free ? c.vx : c.hx * c.v) || 0, vz: (c.free ? c.vz : c.hz * c.v) || 0 });
+  for (const c of traffic.cars) if (!c.dead && !c.fly && Math.abs(c.x - hero.x) < 16 && Math.abs(c.z - hero.z) < 16) bx.push({ x: c.x, z: c.z, y: c.y, yaw: c.yaw, L: c.L, W: c.W, vt: c.k, vx: (c.free ? c.vx : c.hx * c.v) || 0, vz: (c.free ? c.vz : c.hz * c.v) || 0 });
   return bx;
 }
 // un posto libero accanto all'auto dove mettere i piedi: lato guida, poi passeggero, poi dietro
@@ -1538,7 +1539,7 @@ function exitSpot() {
   return [car.x + rx * -sd, car.z + rz * -sd];
 }
 function toggleFoot() {
-  if (LIFE.dead || BOARD.on || SVI.fermo) return;
+  if (LIFE.dead || BOARD.on || SVI.fermo || hero.pk.on) return;
   if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
     if (VOL.occupato) return;
@@ -2345,7 +2346,7 @@ function updateCamera(dt) {
       // la camera non finisce dentro un'auto ferma: le passa sopra il tetto
       if (fc !== 2) for (const b of hero.boxes) { if (Math.abs(b.y - hero.y) > 2.5) continue; const s = Math.sin(b.yaw), c = Math.cos(b.yaw), ex = tx - b.x, ez = tz - b.z; if (Math.abs(ex * s + ez * c) < b.L / 2 + 0.45 && Math.abs(ex * c - ez * s) < b.W / 2 + 0.45) ty = Math.max(ty, b.y + 2.0); }
       if (fc !== 2) { _cl.x = tx; _cl.y = ty; _cl.z = tz; VOL.camLibera(lx, ly, lz, _cl); tx = _cl.x; ty = _cl.y; tz = _cl.z; }   // né dentro l'ala o la fusoliera di un velivolo (gt59)
-      rate = 12;
+      rate = hero.pk.on ? 9 : 12;   // più morbida mentre si scavalca (gt60)
     }
   } else {
     const sp = car.speed; const vel = Math.atan2(Math.sin(car.yaw) * car.u + Math.cos(car.yaw) * car.v, Math.cos(car.yaw) * car.u - Math.sin(car.yaw) * car.v);
@@ -2644,13 +2645,14 @@ function updateFoot(dt) {
   // i veicoli sono solidi: la mia auto e il traffico (dentro un negozio non ce ne sono)
   if (inside) hero.boxes.length = 0; else vehBoxes(hero.boxes);
   if (BOARD.on && BOARD.foot(dt, L > 0.3 || jump || press)) return;   // salire, scendere, rubare (js/board.js): la clip guida il personaggio
+  if (hero.pk.on) { aim = fire = press = false; ARM.idle(); }   // parkour: servono le mani, l'arma sta nella fondina (gt60)
   if (BOARD.on) aim = fire = false;   // andando alla portiera l'arma resta nella fondina (muoversi, saltare o colpire annulla)
   nearCarT -= dt; if (nearCarT <= 0 && !inside) { nearCarT = 0.25; const t = NEAR = vehicleNearHero(); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca SALI. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
   if (!inside) vehicleHits();
-  const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump };
+  const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: 1 };
   hero.wx = wi.mx; hero.wz = wi.mz;   // dove si vuole andare (le porte dei negozi lo guardano: contro un muro la velocità è zero)
   hero.update(dt, wi);
-  if (ST.fcam === 3 && !LIFE.dead) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
   if (press && !gun) meleeQ = 0.35; else meleeQ = Math.max(0, meleeQ - dt);
   // la mira spostata a mano: agganciati tira via dal bersaglio (lo decide js/weapons.js), liberi gira la camera, che è il mirino
@@ -2681,7 +2683,8 @@ function updateFoot(dt) {
   // girato verso il bersaglio (o in guardia) si cammina anche all'indietro e di lato: la posa lo sa dalla direzione del moto
   if (hero.speed > 0.25 && ((gun && ARM.aim > 0.05 && (ARM.lock || ARM.free)) || (!gun && aim))) { let da = Math.atan2(hero.vx, hero.vz) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.strafe = da; } else hero.strafe = 0;
   for (const e of hero.events) {
-    if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; }
+    if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; help.tip('parkour', 'Salta contro un muro per scavalcarlo; se è alto ti appendi al bordo: avanti ti tiri su, indietro ti lasci. I muretti, di corsa, li salti da solo.', 7); }
+    else if (e.t === 'pk') { if (e.s === 'fruscio') audio.whoosh(e.k === 'capriola' ? 0.35 : 0.22); else audio.step(e.s === 'mano' ? 0.8 : 1.1); }   // parkour: mani e piedi sull'ostacolo, stoffa
     else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash('Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
