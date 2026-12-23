@@ -127,8 +127,8 @@ export class Passi {
       if (best) { this.job = { t: best, g: this.costruisci(best) }; this.giroT = 0; }
     }
     if (this.job) { while (performance.now() - t0 < ms) if (this.job.g.next().done) { this.job = null; break; } if (this.job) return; }
-    if (this.camp) { while (this.camp && performance.now() - t0 < ms) this.campoPasso(400); if (this.camp) return; }
-    while ((this.cer || this.fila.length) && performance.now() - t0 < ms) this.cerca(220);
+    if (this.camp) { while (this.camp && performance.now() - t0 < ms) this.campoPasso(300); if (this.camp) return; }
+    while ((this.cer || this.fila.length) && performance.now() - t0 < ms) this.cerca(160);
   }
   // ---- lettura: classe della casella (gi, gj caselle globali) o del punto; -1 se la griglia non c'è
   cella(gi, gj) {

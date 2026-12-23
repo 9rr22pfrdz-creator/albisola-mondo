@@ -164,7 +164,7 @@ export class Crowd {
       const t = W.tiles.get((i >> 3) + '_' + (j >> 3)); if (!t || !t.pg) continue; const q = (j & 7) * 8 + (i & 7), a = t.pa[q]; if (a < 4) continue;
       const x = W.x0 + (i + 0.5) * 25, z = W.z0 + (j + 0.5) * 25, d = Math.hypot(x - cx, z - cz); if (d > R0 + 6) continue;
       let zn = t.pz[q]; if (!zn) { zn = W.zoneAt(x, z); if (t.zk !== undefined || zn === 'mare') t.pz[q] = zn; }
-      const w = Math.min(a, 330) * DENS[zn] * hk * clamp((R0 + 12 - d) / 24, 0.25, 1); L.push({ x: x - 12.5, z: z - 12.5, w, n: 0, zn }); tot += w;   // oltre 330 m² è una piazza: non serve riempirla
+      const w = Math.min(a, 330) * DENS[zn] * hk * clamp((R0 + 12 - d) / 24, 0.25, 1) * (d < 45 ? 1.35 : 0.9); L.push({ x: x - 12.5, z: z - 12.5, w, n: 0, zn }); tot += w;   // oltre 330 m² è una piazza: non serve riempirla; vicino al giocatore un po' di più, è lì che si vede
     }
     this.vuole = tot; const F = tot > 0 ? Math.min(1, this.target / tot) : 0;
     for (const b of L) { b.w *= F; b.n = 0; } for (const p of this.peds) if (!p.held && !p.dead) for (const b of L) if (p.x >= b.x && p.x < b.x + 25 && p.z >= b.z && p.z < b.z + 25) { b.n++; break; }
@@ -407,7 +407,7 @@ export class Crowd {
     const W = this.world;
     if (this.lx !== undefined && Math.hypot(C.x - this.lx, C.z - this.lz) > 60) { this.clear(); this.vx = this.vz = 0; }   // teletrasporto
     else if (this.lx !== undefined && dt > 0) { const k = Math.min(1, dt * 2); this.vx += ((C.x - this.lx) / dt - this.vx) * k; this.vz += ((C.z - this.lz) / dt - this.vz) * k; }
-    this.lx = C.x; this.lz = C.z; this.now += dt; this.passi.lavora(C.x, C.z, this.fill ? 5 : 0.7);
+    this.lx = C.x; this.lz = C.z; this.now += dt; this.passi.lavora(C.x, C.z, this.fill ? 5 : 0.45);
     // veicoli: scatole orientate con la loro velocità
     const B = this.boxes; B.length = 0;
     const box = (x, z, y, yaw, L, W2, vx, vz, player, by) => { if ((x - C.x) ** 2 + (z - C.z) ** 2 < 120 * 120) B.push({ x, z, y, yaw, L, W: W2, vx, vz, sp: Math.hypot(vx, vz), player, by: by || (player ? 'player' : '') }); };
