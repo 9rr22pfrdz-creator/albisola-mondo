@@ -51,14 +51,14 @@ export function matMuri(uWin) {
           luce = vec3(1.0, 0.76, 0.46) * step(e + 0.02, uWin) * 0.5; return mix(c, vec3(0.40, 0.52, 0.60), clamp(0.10 + 0.12 * tn(p * 1.7) + 0.6 * fr, 0.0, 0.8));
         }
         if (k < 8.5) { vec2 r = p / 0.07, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)); return c * sp * mix(1.0, 0.72 + 0.5 * th(floor(r)), lo); }
-        if (k > 10.5) {   // foglie fitte: ciuffi in ombra e punte chiare, un solo verde
-          vec3 q = vTp, r = q / 0.05, aa = fwidth(r); float w = max(aa.x, max(aa.y, aa.z)), lo = 1.0 - smoothstep(0.4, 1.3, w), l2 = 1.0 - smoothstep(0.5, 1.6, w * 0.3), g = 0.5 * (tn(q.xy * 7.0) + tn(q.zy * 7.0 + 3.7));
-          r = floor(r + 0.8 * tn(q.xz * 21.0 + q.y * 9.0)); float f = th(r.xz + r.y * vec2(17.0, 31.0));
-          c *= 1.45 * mix(0.92, 0.5 + 0.84 * g, l2) * (0.86 + 0.28 * tn(q.xz * 1.7)); return mix(c, c * (0.6 + 0.8 * f) + vec3(0.010, 0.012, 0.004) * step(0.86, f), lo);
+        if (k > 10.5) {   // foglie fitte: foglioline mosse una sull'altra, con le fessure in ombra, e ciuffi larghi più chiari e più scuri
+          vec2 u = pari ? p : p + 0.35 * vec2(n.y, 0.0), r = u / vec2(0.03, 0.024) + 1.5 * vec2(tn(u * 24.0), tn(u * 24.0 + 5.1)), aa = fwidth(u / 0.027); float w = max(aa.x, aa.y), lo = 1.0 - smoothstep(0.35, 1.2, w), l2 = 1.0 - smoothstep(0.5, 1.6, w * 0.14);
+          float g = 0.6 * tn(u * 5.0) + 0.4 * tn(u * 11.0 + 3.7); c *= vec3(0.70, 0.74, 0.52) * mix(0.78, 0.36 + 0.84 * g, l2) * (0.88 + 0.24 * tn(u * 1.3));
+          if (lo > 0.01) { vec3 v = pietre(r); c *= mix(1.0, (0.6 + 0.9 * v.y) * mix(0.6, 1.0, smoothstep(0.0, 0.4, v.x)), lo); } return c;
         }
         if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela, rattoppi larghi
           vec2 r = p / 0.035, q = p / 0.8, aa = fwidth(r); float lo = 1.0 - smoothstep(0.2, 0.8, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
-          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.8 + 0.4 * th(floor(r)), lo); return c * (1.0 - 0.5 * l2 * smoothstep(0.5, 0.75, tn(p * 0.5 + 3.0)) * (1.0 - smoothstep(0.01, 0.035, v.x)));
+          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.86 + 0.18 * tn(p * 95.0) + 0.1 * tn(p * 38.0 + 9.0), lo); return c * (1.0 - 0.5 * l2 * smoothstep(0.5, 0.75, tn(p * 0.5 + 3.0)) * (1.0 - smoothstep(0.01, 0.035, v.x)));
         }
         float g = tn(p * 9.0), lo = 1.0 - smoothstep(0.1, 0.6, fwidth(p.x) * 9.0); return c * (0.72 + 0.4 * tn(p * 1.1)) * mix(1.0, 0.7 + 0.6 * g, lo);   // prato
       }
@@ -66,6 +66,6 @@ export function matMuri(uWin) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
   };
-  M.customProgramCacheKey = () => 'muri4';
+  M.customProgramCacheKey = () => 'muri6';
   return M;
 }
