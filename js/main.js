@@ -52,6 +52,7 @@ import { Rescue } from './rescue.js?v=gt59';
 import { Activities } from './activities.js?v=gt59';
 import { Stunts } from './stunts.js?v=gt59';
 import { Ceramics } from './ceramics.js?v=gt59';
+import { leggiLontano } from './lontano.js?v=gt59';
 import { keepPrograms } from './progs.js?v=gt59';
 import { updateCaselli } from './caselli.js?v=gt59';
 import { icona, metti } from './icone.js?v=gt59';
@@ -108,7 +109,7 @@ const PRIMA = await riporta(G, hadSave, { meta, homes: HOMES, act: ACTD, q: '?v=
 { const ok = (p) => Array.isArray(p) && p.length >= 3 && p.every(Number.isFinite) && p[0] > meta.x0 + 50 && p[0] < meta.x0 + meta.ntx * meta.tile - 50 && p[1] > meta.z0 + 50 && p[1] < meta.z0 + meta.ntz * meta.tile - 50;
   if (!ok(G.car)) G.car = null; if (!ok(G.hero)) G.hero = null; }
 status('Carico il paesaggio…', 0.2);
-const far = await (await fetch('data/far.json?v=' + V)).json();
+const far = await leggiLontano('data/lontano.bin?v=' + V);   // mondo lontano (js/lontano.js, gt60)
 
 // ---------------- renderer e scena
 const renderer = new THREE.WebGLRenderer({ antialias: OPT.q !== 'low', powerPreference: 'high-performance' });
@@ -188,7 +189,7 @@ const M = makeMaterials(T, atlas, atlasTint);
 MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low' });
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q });
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2] } : meta.spawn;
 status('Costruisco i quartieri vicini…', 0.35);
 {
@@ -201,6 +202,7 @@ status('Costruisco i quartieri vicini…', 0.35);
   }
 }
 
+world.lon.alberi();   // gli alberi del mondo lontano arrivano a gioco avviato, a pezzi
 if (PRIMA.old) fuori(world, G, sp);   // dove ora c'è un palazzo: in strada lì accanto
 
 // ---------------- auto del giocatore
@@ -2880,7 +2882,7 @@ Object.assign(window.__game, { CMD, STR, PAD, padTick, updateCmd, FERMO, radioAp
 const padCroce = (p) => ({ ...p, su: p.su || p.ly < -0.55, giu: p.giu || p.ly > 0.55, sx: p.sx || p.lx < -0.55, dx: p.dx || p.lx > 0.55 });
 window.__game.padMenu = (p, prima, dt) => PAUSA.joypad(padCroce(p), padCroce(prima), dt);
 Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClose, devModo });   // menu e modalità sviluppatore (prove)
-Object.assign(window.__game, { CAMPI, PISTE });   // (gt59 campo) campi di volo
+Object.assign(window.__game, { CAMPI, PISTE, dayNight });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // ai comandi di un velivolo parlano solo i consigli di volo: officine, bar, guida e gare aspettano che si scenda (gt59)
 const VOLOTIPS = new Set(['eli', 'idro2', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
@@ -3199,7 +3201,7 @@ function frame(now) {
   // mondo
   const [px, pz] = SVI.cam ? SVI.cam.p : herePos();   // con la camera libera il mondo si carica attorno a lei
   if (VOL.q.on && !SVI.cam) { const p = VOL.para.on, V = p ? [VOL.para.vx, 0, VOL.para.vz] : car.A.V; VOL.q.riquadri(px, pz, V[0], V[2]); }   // (gt59 velivoli)
-  else { VOL.q.terra(); const lead = ST.mode === 'car' && !SVI.cam ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
+  else { VOL.q.terra(); const lead = ST.mode === 'car' && !SVI.cam ? Math.min(110, 2.8 * car.speed) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
   updateCamera(dt);
   if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   if (car.nosF > 0.02 && ST.mode === 'car' && !ST.paused && !CALM) { const k = 0.022 * car.nosF; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }   // NOS: trema appena

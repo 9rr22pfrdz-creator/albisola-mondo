@@ -25,6 +25,7 @@ export function sgombra(d) {
   for (const k of ['trees', 'props', 'umb', 'cars']) if (d[k]) d[k] = d[k].filter((o) => !V.some((v) => Math.hypot(o[0] - v[0], o[1] - v[1]) < v[2]));
 }
 export const senzaDi = (b) => { const l = TUTTI[b.id]; if (!l) return undefined; if (typeof l.stile === 'function') l.stile(b); else if (l.stile) Object.assign(b, l.stile); return l.senza; };
+senzaDi.ids = Object.keys(TUTTI);   // chi disegna il mondo lontano (js/lontano.js) li ritrova da qui
 export const corpiDi = (b) => { const l = TUTTI[b.id]; return l && l.corpi ? l.corpi(b) : null; };
 // modello lontano (data/far.json, [pianta, y0, y1, colore, tetto, i, j]): i volumi dei luoghi simbolo al posto della scatola unica.
 // Voce: { p: [x, z] dentro la pianta, c, rc, y1, corpi: [[pianta, y0, y1, colore, tetto], …] }; quel che manca resta com'è

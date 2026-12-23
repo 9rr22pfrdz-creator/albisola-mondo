@@ -1,5 +1,5 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
-// strisce, alberi, auto, arredo; tiene il mondo lontano (far.json + world.jpg) e fornisce altezze e collisioni.
+// strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt59';
 import { buildScale } from './scale.js?v=gt59';
 import * as THREE from 'three';
@@ -10,7 +10,8 @@ import { PorticoBuilder } from './portici.js?v=gt59';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt59';
 import { garageRoom } from './workshop.js?v=gt59';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt59';
-import { senzaDi, corpiDi, lontani, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt59';
+import { Lontano } from './lontano.js?v=gt59';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt59';
 import { buildCaselli } from './caselli.js?v=gt59';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt59';
 
@@ -88,31 +89,51 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.terrainBase = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.terrainBase.onBeforeCompile = (sh) => {
     sh.uniforms.tSplat = { value: null }; sh.uniforms.tAsph = { value: T.asphalt }; sh.uniforms.tPave = { value: T.pave }; sh.uniforms.tGrass = { value: T.grass }; sh.uniforms.tGround = { value: T.ground }; sh.uniforms.tSett = { value: T.sett };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 suv; varying vec2 vSuv; varying vec3 vWp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSuv = suv; vWp = (modelMatrix * vec4(position,1.0)).xyz;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifdef LONTANO\nuniform vec4 wBox;\n#else\nattribute vec2 suv;\n#endif\nvarying vec2 vSuv; varying vec3 vWp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(position,1.0)).xyz;\n#ifdef LONTANO\nvSuv = vec2(vWp.x - wBox.x, wBox.w - vWp.z + wBox.y) / wBox.zw;\n#else\nvSuv = suv;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround, tSett; varying vec2 vSuv; varying vec3 vWp;`)
+      uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround, tSett; varying vec2 vSuv; varying vec3 vWp;
+      #ifdef LONTANO
+      uniform sampler2D tBase, tPaveOld;
+      #endif`)
       .replace('#include <color_fragment>', `
+      #ifdef LONTANO   // 2,5 m per pixel invece di 0,4: bordi più morbidi
+      #define SOGLIA 0.2
+      #else
+      #define SOGLIA 0.006
+      #endif
       vec3 sp = texture2D(tSplat, vSuv).rgb;
       vec2 w = vWp.xz;
+      #ifdef LONTANO   // (gt60) il mondo lontano (js/lontano.js) passa di qui con gli stessi colori: il fondo viene da un'immagine
+      vec3 vColor = texture2D(tBase, vSuv).rgb;
+      #endif
       vec3 base = vColor * (0.82 + 0.36 * texture2D(tGround, w * 0.11).r) * (0.9 + 0.2 * texture2D(tGround, w * 0.013).g);
       base *= 1.0 - 0.34 * (1.0 - smoothstep(0.1, 0.42, vWp.y)) * smoothstep(-1.6, -0.2, vWp.y);   // bagnasciuga: sabbia bagnata a pelo d'acqua (gt59)
       // asfalto e pavimentazione: distanza con segno dal bordo (0.5 = bordo, 1.2 m per parte). La soglia larga un
       // pixel dello schermo dà un bordo netto da vicino e pulito da lontano.
-      float fa = clamp(fwidth(sp.r) * 0.75, 0.006, 0.5), fp = clamp(fwidth(sp.g) * 0.75, 0.006, 0.5);
+      float fa = clamp(fwidth(sp.r) * 0.75, SOGLIA, 0.5), fp = clamp(fwidth(sp.g) * 0.75, SOGLIA, 0.5);
       float a = smoothstep(0.5 - fa, 0.5 + fa, sp.r);
       float p = smoothstep(0.5 - fp, 0.5 + fp, sp.g);
       float gr = smoothstep(0.81, 0.925, sp.b);         // B: 0.5 niente, verso 1 prato, verso 0 sterrato
       float di = 1.0 - smoothstep(0.06, 0.27, sp.b);
+      #ifdef LONTANO
+      gr = smoothstep(0.6, 0.9, sp.b); di = 1.0 - smoothstep(0.1, 0.4, sp.b);
+      #endif
       vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
       vec3 pave = texture2D(tPave, w * 0.42).rgb;
       vec3 grass = vec3(0.34, 0.50, 0.22) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
       vec3 c = base;
+      #ifdef LONTANO   // qui B alto sotto la pavimentazione vuol dire piastrelle arancioni
+      pave = mix(pave, texture2D(tPaveOld, w * 0.42).rgb, smoothstep(0.7, 0.8, sp.b) * smoothstep(0.35, 0.5, sp.g));
+      #endif
       c = mix(c, dirt, di); c = mix(c, grass, gr); c = mix(c, pave, p);
       float kerb = p * (1.0 - smoothstep(0.56, 0.56 + 2.0 * fp, sp.g)) * (1.0 - a);   // cordolo: 15 cm chiari lungo il bordo
       c = mix(c, pave * 1.15, kerb * 0.6);
       float edge = a * (1.0 - smoothstep(0.5, 0.62 + fa, sp.r));   // sporco lungo il bordo dell'asfalto, 30 cm verso l'interno
+      #ifdef LONTANO
+      kerb = 0.0; edge = 0.0;
+      #endif
       c = mix(c, asph, a); c *= 1.0 - edge * 0.16;
       // lastricato: sotto asfalto e pavimentazione il canale B a zero vuol dire cubetti di porfido
       float st = di * max(a, p);
@@ -373,89 +394,14 @@ export class World {
     this.porte = (opts.doors || []).map((o) => [o.x + Math.sin(o.a) * 1.5, o.z + Math.cos(o.a) * 1.5]);
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
     this.tg = treeGeos(); this.pg = propGeos(); this.ug = umbrellaGeos();
-    this.maskData = new Uint8Array(this.ntx * this.ntz * 4);
-    this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RGBAFormat);
+    this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
+    this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
     this.buildFar(far);
   }
-  // ---------- mondo lontano
-  buildFar(F) {
-    const { x0, z0 } = this; const s = F.step, nx = F.nx, nz = F.nz;
-    this.far = F; this.farH = F.h;
-    const pos = new Float32Array(nx * nz * 3), uv = new Float32Array(nx * nz * 2);
-    const W = this.ntx * this.TILE, H = this.ntz * this.TILE;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const k = j * nx + i, x = x0 + i * s, z = z0 + j * s; const h = F.h[k] / 10;
-      pos[k * 3] = x; pos[k * 3 + 1] = h < -0.3 ? h - 0.5 : h - 0.25; pos[k * 3 + 2] = z; uv[k * 2] = (x - x0) / W; uv[k * 2 + 1] = 1 - (z - z0) / H;
-    }
-    const idx = [];
-    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const tex = new THREE.TextureLoader().load('data/world.jpg?v=' + V); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const self = this;
-    const m = new THREE.MeshLambertMaterial({ map: tex });
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.tMask = { value: self.maskTex }; sh.uniforms.wBox = { value: new THREE.Vector4(x0, z0, this.ntx * this.TILE, this.ntz * this.TILE) };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp2;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp2 = (modelMatrix*vec4(position,1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMask; uniform vec4 wBox; varying vec3 vWp2;')
-        .replace('void main() {', 'void main() {\n vec2 mt = (vWp2.xz - wBox.xy) / wBox.zw; if (texture2D(tMask, mt).r > 0.5) discard;');
-    };
-    m.customProgramCacheKey = () => 'farTerrain';
-    this.farMesh = new THREE.Mesh(g, m); this.farMesh.receiveShadow = false; this.scene.add(this.farMesh);
-    // edifici lontani: volumi semplici
-    const P = [], C = [], T = [], Y = [];
-    for (const [ring, y0, y1, wc, rc, ti, tj] of lontani(F.b)) {
-      const n = ring.length / 2; const tile = ti + tj * this.ntx;
-      const wcol = cl(wc).map(v => v * 0.9), rcol = cl(rc);
-      for (let i = 0; i < n; i++) {
-        const xa = ring[i * 2], za = ring[i * 2 + 1], xb = ring[((i + 1) % n) * 2], zb = ring[((i + 1) % n) * 2 + 1];
-        P.push(xa, y0, za, xb, y0, zb, xb, y1, zb, xa, y0, za, xb, y1, zb, xa, y1, za);
-        for (let k = 0; k < 6; k++) { C.push(...wcol); T.push(tile); Y.push(y0, y1); }
-      }
-      const pts = []; for (let i = 0; i < n; i++) pts.push(new THREE.Vector2(ring[i * 2], ring[i * 2 + 1]));
-      const tri = THREE.ShapeUtils.triangulateShape(pts, []);
-      for (const t of tri) for (const k of t) { P.push(pts[k].x, y1, pts[k].y); C.push(...rcol); T.push(tile); Y.push(y0, y1); }
-    }
-    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); bg.setAttribute('tileIdx', new THREE.Float32BufferAttribute(T, 1));
-    bg.setAttribute('yb', new THREE.Float32BufferAttribute(Y, 2));
-    bg.computeVertexNormals();
-    // finestre disegnate dallo shader (piani di 3 m, campate di 3,2 m): di giorno vetri scuri, di sera accese a caso come
-    // quelle dei palazzi vicini; quando sono più piccole di un pixel si fondono nella loro media (niente sfarfallio)
-    const bm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    bm.onBeforeCompile = (sh) => {
-      sh.uniforms.tMask = { value: self.maskTex }; sh.uniforms.nt = { value: new THREE.Vector2(this.ntx, this.ntz) }; sh.uniforms.uWin = DN.u.uWin;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float tileIdx; attribute vec2 yb; uniform sampler2D tMask; uniform vec2 nt; varying vec3 vFw; varying vec3 vFn; varying vec2 vYb;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFw = position; vFn = normal; vYb = yb;')
-        .replace('#include <project_vertex>', `#include <project_vertex>
-          float ti = mod(tileIdx, nt.x), tj = floor(tileIdx / nt.x);
-          if (texture2D(tMask, (vec2(ti, tj) + 0.5) / nt).r > 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-          uniform float uWin; varying vec3 vFw; varying vec3 vFn; varying vec2 vYb;
-          float h21f(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 nGlowF = vec3(0.0);
-          if (abs(vFn.y) < 0.5 && vYb.y - vYb.x > 4.0) {
-            vec2 tn = normalize(vec2(-vFn.z, vFn.x) + 1e-5);
-            vec2 q = vec2(dot(vFw.xz, tn) / 3.2, (vFw.y - vYb.x) / 3.0);
-            float wk = 1.0 - smoothstep(0.3, 0.7, max(fwidth(q.x), fwidth(q.y)));           // 1 = finestre distinte, 0 = solo la media
-            float inside = step(1.0, q.y) * step(vFw.y, vYb.y - 0.8);                     // niente al piano terra né sul cornicione
-            vec2 f = fract(q);
-            float win = step(0.3, f.x) * step(f.x, 0.7) * step(0.3, f.y) * step(f.y, 0.78) * inside;
-            float avg = 0.18 * inside;
-            diffuseColor.rgb *= 1.0 - 0.4 * mix(avg, win, wk);
-            if (uWin > 0.001) {
-              vec2 cell = floor(q) + vec2(vYb.x * 1.7, vYb.y * 3.1);
-              float lit = step(h21f(cell), uWin) * (0.55 + 0.5 * h21f(cell.yx + 3.7));
-              vec3 wc = mix(vec3(1.0, 0.72, 0.4), vec3(0.72, 0.84, 1.0), step(0.88, h21f(cell + 9.1)));
-              nGlowF = mix(vec3(1.0, 0.8, 0.55) * avg * uWin * 0.8, wc * win * lit, wk) * 0.6;
-            }
-          }`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlowF;');
-    };
-    bm.customProgramCacheKey = () => 'farB2';
-    this.farB = new THREE.Mesh(bg, bm); this.farB.frustumCulled = false; this.scene.add(this.farB);
-  }
-  setMask(i, j, on) { const k = (j * this.ntx + i) * 4; this.maskData[k] = on ? 255 : 0; this.maskTex.needsUpdate = true; }
+  // ---------- mondo lontano (js/lontano.js): si vede dove non c'è un riquadro pronto, e sfuma quando arriva
+  buildFar(F) { this.far = F; this.lon = F.S ? new Lontano(this, F, V, this.opts.q) : { segna() {}, passo() {}, alberi() {} }; }   // senza lontano.bin (prove in Node coi soli dati di far.json) non si disegna
+  setMask(i, j, on, secco) { this.lon.segna(i, j, on, secco); }
 
   // ---------- altezze
   farHeight(x, z) {
@@ -623,16 +569,19 @@ export class World {
   // ---------- streaming
   update(px, pz, budgetMs = 6) {
     const R = this.nearR, T = this.TILE, tieni = this.keepR || R + 160;   // (gt59) keepR: in volo si tengono i riquadri più a lungo di quanto se ne chiedano (js/quota.js)
-    const i0 = Math.floor((px - R - this.x0) / T), i1 = Math.floor((px + R - this.x0) / T);
+    // (gt60) prima i riquadri dalla parte verso cui si va: a parità di distanza quelli davanti valgono fino a 200 m di meno
+    const ora = performance.now(), q0 = this._qui, dt = (ora - (this._quiT || ora)) / 1000, vm = this._vm || (this._vm = [0, 0]); if (dt > 0 && q0) { let vx = (px - q0[0]) / dt, vz = (pz - q0[1]) / dt; if (Math.hypot(px - q0[0], pz - q0[1]) > 60) vx = vz = vm[0] = vm[1] = 0; const f = Math.min(1, dt * 2); vm[0] += (vx - vm[0]) * f; vm[1] += (vz - vm[1]) * f; } this._quiT = ora;
+    const va = Math.hypot(vm[0], vm[1]), vk = 200 * Math.min(1, va / 14), verso = (x, z) => (va < 1 ? 0 : vk * ((x - px) * vm[0] + (z - pz) * vm[1]) / (va * (Math.hypot(x - px, z - pz) + 80)));
+    this._qui = [px, pz]; const i0 = Math.floor((px - R - this.x0) / T), i1 = Math.floor((px + R - this.x0) / T);
     const j0 = Math.floor((pz - R - this.z0) / T), j1 = Math.floor((pz + R - this.z0) / T);
     const want = [];
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i + '_' + j; if (!this.exists.has(k)) continue;
       const cx = this.x0 + (i + 0.5) * T, cz = this.z0 + (j + 0.5) * T, d = Math.hypot(cx - px, cz - pz);
-      if (d < R) want.push([d, i, j, k]);
+      if (d < R) want.push([d - verso(cx, cz), i, j, k]);
     }
     want.sort((a, b) => a[0] - b[0]);
-    const now = performance.now();
+    const now = performance.now(); this.lon.passo(px, pz, now);
     // un caricamento che non serve più (riquadro lasciato indietro) o che resta appeso (rete che cambia) libera il posto agli altri
     for (const ctl of this.loading.values()) {
       const far = Math.hypot(this.x0 + (ctl.i + 0.5) * T - px, this.z0 + (ctl.j + 0.5) * T - pz) > tieni;
@@ -659,13 +608,13 @@ export class World {
     while ((this._job || this.buildQueue.length) && performance.now() - t0 < budgetMs) {
       let J = this._job;
       if (!J) {
-        this.buildQueue.sort((a, b) => Math.hypot(a.ox - px, a.oz - pz) - Math.hypot(b.ox - px, b.oz - pz));
+        const di = (a) => Math.hypot(a.ox + T / 2 - px, a.oz + T / 2 - pz) - verso(a.ox + T / 2, a.oz + T / 2); this.buildQueue.sort((a, b) => di(a) - di(b));
         const job = this.buildQueue.shift();
         if (this.loading.get(job.k) !== job.ctl) continue;
         J = this._job = { job, it: this.buildSteps(job) };
       }
       const job = J.job;
-      try { if (J.it.next().done) this._job = null; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
+      try { const o = J.it.next(); if (o.done) this._job = null; else if (o.value === 1 && budgetMs < 40) break; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
         this._job = null;
         console.warn('tile', job.k, 'costruzione', e && e.message); this.loading.delete(job.k);
         if (this.tiles.has(job.k)) this.unload(job.k);
@@ -679,7 +628,8 @@ export class World {
     const n = (this.fails.get(k) || { n: 0 }).n, ctl = { k, i, j, cancelled: false, ready: false, t0: performance.now(), tmax: 20000 + 10000 * n, ac: new AbortController(), im: null };
     this.loading.set(k, ctl);
     const jp = fetch(`data/t/${k}.json?v=${V}`, { signal: ctl.ac.signal }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
-    const ip = new Promise((res, rej) => { const im = ctl.im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('png')); im.src = `data/t/${k}.png?v=${V}`; });
+    const ip = new Promise((res, rej) => { const im = ctl.im = new Image(); im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => res(im));   // decodificata prima, fuori dal filo del gioco
+      im.onerror = () => rej(new Error('png')); im.src = `data/t/${k}.png?v=${V}`; });
     Promise.all([jp, ip]).then(([d, im]) => { if (ctl.cancelled) return; ctl.ready = true; this.fails.delete(k); this.buildQueue.push({ k, i, j, d, im, ox: d.ox, oz: d.oz, ctl }); })
       .catch((e) => { if (ctl.cancelled) return; ctl.cancelled = true; ctl.ac.abort(); if (this.loading.get(k) === ctl) this.loading.delete(k); this.failed(k, e && e.message); });
   }
@@ -810,8 +760,13 @@ export class World {
       () => this.buildSidewalks(t, d, group), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),
       () => this.buildBridges(t, d, group), () => { if (d.tu) this.buildTunnels(t, d, group); }, () => this.buildWater(t, d, group),
       () => this.buildWalls(t, d, group), () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t)];
-    for (const f of steps) { yield; if (t.dead) return; f(); }
-    t.ready = true; this.scene.add(group); this.setMask(i, j, true);
+    // (gt60) le tappe lunghe (portici, insegne) si fermano anche in mezzo; poi il riquadro finito entra in scena a pezzi, uno o due per
+    // fotogramma: è lì che la scheda grafica riceve geometrie e trame, e tutte insieme facevano uno scatto. Intanto si vede quello lontano
+    for (const f of steps) { yield; if (t.dead) return; const g = f(); if (g && g.next) for (const _ of g) { yield; if (t.dead) return; } }
+    const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry; if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
+    for (const o of L) { o._vp = o.visible; o.visible = false; } this.scene.add(group); let w = 0;
+    for (const o of L) { o.visible = o._vp; if ((w += peso(o)) > 700000) { w = 0; yield 1; if (t.dead) return; } }
+    t.ready = true; { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
@@ -1111,10 +1066,10 @@ export class World {
   }
 
   // portici veri e torri (js/portici.js): pilastri, archi, volte, pavimenti; i pilastri fermano l'auto
-  buildPorticoes(t, group) {
+  *buildPorticoes(t, group) {
     if (!t.porB && !t.towB) return;
     const pb = new PorticoBuilder((x, z) => this.groundAt(x, z), { x0: this.x0, z0: this.z0, gs: this.GS });
-    for (const b of t.porB || []) pb.add(b);
+    for (const b of t.porB || []) { pb.add(b); yield; }
     for (const b of t.towB || []) pb.addTower(b);
     pb.finish(group, this.M);
     for (const c of pb.coll) t.coll.push(c);
@@ -1715,10 +1670,10 @@ export class World {
   }
 
   // insegne, tende e bandiere dei negozi (js/signs.js): un solo atlante di insegne e due mesh per riquadro
-  buildShopSigns(t, d, group) {
+  *buildShopSigns(t, d, group) {
     if (!t.shopEdges) return;
     const sb = new ShopBuilder(), ground = (x, z) => this.groundAt(x, z);
-    for (const { plan, G } of t.shopEdges) { G.ground = ground; G.wallL = plan.wallL; sb.addEdge(plan, G); }
+    let n = 0; for (const { plan, G } of t.shopEdges) { G.ground = ground; G.wallL = plan.wallL; sb.addEdge(plan, G); if (++n % 8 === 0) yield; }
     t.shopEdges = null;
     (t.own || (t.own = [])).push(...sb.finish(group, this.M.shopSolid));
   }
