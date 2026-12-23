@@ -51,9 +51,9 @@ export class Walker {
           const dx = nx - c.c[0], dz = nz - c.c[1], d = Math.hypot(dx, dz) || 1e-3, m = R + Math.min(c.c[2], 1.2);
           if (d < m) { nx += dx / d * (m - d); nz += dz / d * (m - d); }
         } else if (c.seg) {
-          if (y > c.y + 2.5 || y < c.y - 2.3) continue;
-          if (c.w) { if (c.w.dead) continue; if (y > c.y + (c.h || c.w.h || 1) - 0.12) continue; }   // muretto saltato
-          const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = clamp(((nx - s[0]) * dx + (nz - s[1]) * dz) / L2, 0, 1);
+          const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, t = clamp(((nx - s[0]) * dx + (nz - s[1]) * dz) / L2, 0, 1), yc = pk && c.h !== undefined ? c.ya + (c.yb - c.ya) * t : c.y;   // yc: il piede del muro lì accanto, non quello del capo più basso (in salita ci si passava attraverso, gt60)
+          if (y > yc + Math.max(2.5, pk ? c.h || 0 : 0) || y < yc - 2.3) continue;
+          if (c.w) { if (c.w.dead) continue; if (y > yc + (c.h || c.w.h || 1) - 0.12) continue; }   // muretto saltato
           const px = s[0] + dx * t, pz = s[1] + dz * t, ex = nx - px, ez = nz - pz, d = Math.hypot(ex, ez) || 1e-3, m = R + 0.08;
           if (d < m) {
             // resto dal lato da cui arrivo (il muro non si attraversa nemmeno a scatti)
