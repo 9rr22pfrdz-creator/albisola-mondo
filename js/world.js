@@ -759,7 +759,7 @@ export class World {
       const nh = new Map(); let nl = 0;
       for (const c of S.items) {
         if (c._gone) continue;
-        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = c._near ? dd < 62 : dd < 52;
+        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = dd < (c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m
         let set, slot;
         if (near) {
           set = S.hi.get(c._v);
