@@ -22,7 +22,10 @@ import shapely
 from shapely import STRtree
 from shapely.geometry import Point
 
-LAMC = 650.0                      # rigidezza: lisciatura su ~6 m dove c'è il rilievo, ~12 m dove c'è solo il DTM
+LAMC_BASE = 650.0                      # rigidezza: lisciatura su ~6 m dove c'è il rilievo, ~12 m dove c'è solo il DTM
+# (gt60) quanto più si va forte tanto più lunga dev'essere la lisciatura: le ondine del rilievo (pochi cm ogni 15-20 m) a 50 km/h
+# erano dossi. Rango della via → moltiplicatore della rigidezza (lunghezza ∝ radice quarta): 9 m le residenziali, 24 m l'autostrada
+RIG = {10: 250.0, 9: 100.0, 8: 40.0, 7: 30.0, 6: 16.0, 5: 5.0, 4: 4.0, 3: 2.5, 2: 1.0}
 WD, WT, WREG = 0.5, 0.03, 5e-5    # pesi per metro: rilievo, DTM, ancoraggio minimo
 WG, WTIE, WLAND, WX, WC = 40.0, 2000.0, 30.0, 10.0, 300.0
 CD, CT = 1.5, 1.0                 # scala (m) oltre la quale un dato perde peso: rilievo, DTM
@@ -55,7 +58,8 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
     hasd = ~np.isnan(ydbt)
 
     R, Cc, V, Wt, Bb = [], [], [], [], []      # righe a peso fisso
-    nrow = [0]
+    nrow = [0]; LAM0 = LAMC_BASE
+    def rig(w): return RIG.get(int(w['rank']), 1.0)
     def row(cols, coefs, w, b=0.0):
         r = nrow[0]; nrow[0] += 1
         for c, v in zip(cols, coefs): R.append(r); Cc.append(c); V.append(v)
@@ -63,7 +67,7 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
 
     # rigidezza dentro ogni via (e attraverso la chiusura degli anelli)
     for i, w in enumerate(ways):
-        s = w['s']; n = len(s); o = int(off[i])
+        s = w['s']; n = len(s); o = int(off[i]); LAMC = LAM0 * rig(w)
         for k in range(1, n - 1):
             h1, h2 = s[k] - s[k - 1], s[k + 1] - s[k]; q = 2.0 / (h1 * h2 * (h1 + h2))
             row([o + k - 1, o + k, o + k + 1], [h2 * q, -(h1 + h2) * q, h1 * q], LAMC * (h1 + h2) / 2)
@@ -118,7 +122,7 @@ def solve(ways, log=print, n_huber=6, n_red=14, clear=()):
             h1 = abs(sa[1] - sa[0]) if ea == 0 else abs(sa[-1] - sa[-2]); h2 = abs(sb[1] - sb[0]) if eb == 0 else abs(sb[-1] - sb[-2])
             if h1 < 0.2 or h2 < 0.2 or pa == pb: continue
             q = 2.0 / (h1 * h2 * (h1 + h2))
-            row([pa, ca, pb], [h2 * q, -(h1 + h2) * q, h1 * q], LAMC * (h1 + h2) / 2); nthru += 1
+            row([pa, ca, pb], [h2 * q, -(h1 + h2) * q, h1 * q], LAM0 * min(rig(ways[wa]), rig(ways[wb])) * (h1 + h2) / 2); nthru += 1
         # innesti: la via A resta sulla superficie di B finché le due carreggiate si sovrappongono (prima: finché l'asse
         # di A stava dentro la carreggiata di B; negli innesti ad angolo stretto la via minore correva per 30 m a un
         # metro dall'altra ma 5 m più in alto, e la griglia del terreno non può fare quel gradino)

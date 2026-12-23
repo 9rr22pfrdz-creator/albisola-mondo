@@ -3192,7 +3192,7 @@ function frame(now) {
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   // ruote sulla strada, scocca sulle molle (gt60): ogni asse segue il suolo sotto di sé, entro la corsa (sui due ruote la forcella è un pezzo solo)
-  const inS = NOW.two || car.S.volo || car.S.boat || SV.st || car.air ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.yS - inS * l, -0.09, 0.07), wF = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hF, car.pw) : 0, wB = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hB, -car.pw) : 0;
+  const inS = NOW.two || car.S.volo || car.S.boat || SV.st || car.air ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.dS - inS * l, -0.09, 0.07), wF = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hF, car.pw) : 0, wB = inS || Math.abs(car.yS - car.y) > 1e-4 ? corsa(car.hB, -car.pw) : 0;
   for (const w of NOW.wheels) { if (!NOW.two) w.spin.position.y = car.S.volo || car.S.boat ? 0 : w.front ? wF : wB; w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) tuneFx(dt);
   NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
