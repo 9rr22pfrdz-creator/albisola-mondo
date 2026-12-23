@@ -12,7 +12,7 @@ e con il DB Topografico della Regione (quote 3D di strade, ponti e binari). Scri
   data/t/<i>_<j>.png      riquadro vicino: mappa superfici (R asfalto e G pavimentazione come distanza dal bordo, B prato)
 
 Poi tools/mappa.py ricava dai riquadri la mappa (data/map/) e, per ultimo di tutti, tools/lontano.py il mondo visto da lontano (data/lontano.bin,
-alberi.bin, suolo.png, fondo.jpg, luci.png): va rifatto a ogni cambio di data/t, se no da lontano si vede un'altra versione (--prova lo controlla).
+alberi.bin, suolo.webp, fondo.jpg, luci.png): va rifatto a ogni cambio di data/t, se no da lontano si vede un'altra versione (--prova lo controlla).
 """
 import json, math, os, sys, glob, hashlib, collections, time
 import numpy as np

@@ -9,7 +9,7 @@ dei riquadri (e si ferma con errore se no).
 Scrive:
   data/lontano.bin   terreno a 20 m, muri e tetti dei palazzi, ponti, moli, lampioni (tabella delle sezioni in testa, js/lontano.js)
   data/alberi.bin    dove sta ogni albero, che tipo e quanto grande (3 byte l'uno): si scarica a gioco avviato
-  data/suolo.png     superfici, come i png dei riquadri ma a ~2,5 m per pixel: R asfalto, G pavimentazione, B prato/sterrato/lastricato
+  data/suolo.webp     superfici, come i png dei riquadri ma a ~2,5 m per pixel: R asfalto, G pavimentazione, B prato/sterrato/lastricato
   data/fondo.jpg     colore di base del terreno e acqua dei torrenti, a ~6,7 m per pixel
   data/luci.png      a 10 m per pixel: R luce dei lampioni a terra (di sera), G quanto sono fitti gli alberi, B se sono scuri o chiari
 """
@@ -20,10 +20,10 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, 'data')
 VERS = 1
-RX, RZ = 70, 90      # pixel per riquadro in suolo.png (4060 x 4050: sotto i 4096 dei telefoni)
+RX, RZ = 70, 90      # pixel per riquadro in suolo.webp (4060 x 4050: sotto i 4096 dei telefoni)
 RB = 30              # pixel per riquadro in fondo.jpg
 RL = 20              # pixel per riquadro in luci.png
-FILES = ('lontano.bin', 'alberi.bin', 'suolo.png', 'fondo.jpg', 'luci.png')
+FILES = ('lontano.bin', 'alberi.bin', 'suolo.webp', 'fondo.jpg', 'luci.png')
 
 
 def impronte(meta):
@@ -267,7 +267,7 @@ for ti, tj, _n, _s in meta['tiles']:
 print('riquadri letti', round(time.time() - t0, 1), 's')
 
 # ---------------------------------------------------------------- scrittura
-Image.fromarray(SU).save(os.path.join(D, 'suolo.png'), optimize=True)
+Image.fromarray(SU).save(os.path.join(D, 'suolo.webp'), lossless=True, method=6)
 Image.fromarray(FO).save(os.path.join(D, 'fondo.jpg'), quality=90, subsampling=0, optimize=True)
 def sfuma(a): a = np.pad(a, 1, mode='edge'); return sum(a[1 + j:a.shape[0] - 1 + j, 1 + i:a.shape[1] - 1 + i] * (4 >> (abs(i) + abs(j))) for i in (-1, 0, 1) for j in (-1, 0, 1)) / 16
 def rado(a): h_, w_ = a.shape; a = sfuma(a.reshape(h_ // 2, 2, w_ // 2, 2).mean((1, 3))); return np.repeat(np.repeat(a, 2, 0), 2, 1)   # a 20 m e sfumati: un albero vale anche per i pixel accanto

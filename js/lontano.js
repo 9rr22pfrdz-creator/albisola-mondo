@@ -1,7 +1,7 @@
 // Mondo lontano (gt60): tutto quello che si vede oltre i riquadri costruiti. I dati li fa tools/lontano.py dagli stessi riquadri di
 // data/t e gli shader sono quelli del mondo vicino (js/world.js makeMaterials, con LONTANO definito): colori, finestre, tetti e strade
 // hanno una fonte sola, quindi quando un riquadro vero prende il posto di quello lontano la differenza è solo il dettaglio.
-//   suolo      terreno a 20 m con le superfici di data/suolo.png, a pezzi di 2 km (si disegnano solo quelli in vista)
+//   suolo      terreno a 20 m con le superfici di data/suolo.webp, a pezzi di 2 km (si disegnano solo quelli in vista)
 //   muri       le facciate dei palazzi, con lo stesso atlante; tetti, ponti e moli in una seconda mesh a tinta unita
 //   alberi     un punto per albero, tondo come la sua chioma (data/alberi.bin, scaricato a gioco avviato); aloni dei lampioni di sera
 // Passaggio: segna(i, j, true) fa sparire il riquadro lontano a retino in mezzo secondo sopra quello vero già pronto (this.data, un byte per
@@ -62,7 +62,7 @@ export class Lontano {
   suolo(F) {
     const W = this.w, { nx, nz, h, step: s } = F, u = this.u, B = W.M.terrainBase, g = {};
     const m = B.clone(); m.vertexColors = false; m.defines = { LONTANO: 1 };
-    const tS = this.img('suolo.png', false), tB = this.img('fondo.jpg', true), tL = this.img('luci.png', false, { anisotropy: 1 }), uFine = this.uFine = { value: { low: 900, mid: 1300, high: 1700 }[this.q] || 1300 };
+    const tS = this.img('suolo.webp', false), tB = this.img('fondo.jpg', true), tL = this.img('luci.png', false, { anisotropy: 1 }), uFine = this.uFine = { value: { low: 900, mid: 1300, high: 1700 }[this.q] || 1300 };
     const acqua = {}; if (W.M.river && W.M.river.userData.wet) { const f = { uniforms: {}, vertexShader: '', fragmentShader: '' }; W.M.river.onBeforeCompile(f); for (const k of ['uHor', 'uTop', 'uTint']) acqua[k] = f.uniforms[k]; }   // i colori del cielo di js/mare.js
     m.onBeforeCompile = (sh, r) => {
       B.onBeforeCompile(sh, r); Object.assign(sh.uniforms, u, acqua, { tBase: { value: tB }, tLuci: { value: tL }, tPaveOld: { value: W.M.swOld.map }, uLampK: DN.u.uLampK, uLevel: DN.u.uLevel, uFine }); sh.uniforms.tSplat.value = tS;
