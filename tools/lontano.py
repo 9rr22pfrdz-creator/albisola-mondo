@@ -242,7 +242,7 @@ for ti, tj, _n, _s in meta['tiles']:
         ROOFI += I
         seed = int((''.join(ch for ch in str(b['id']) if ch.isdigit())[-5:] or '7')) or 7
         fl = (1 if b['rk'] == 0 else 0) | (2 if b['k'] == 'serra' else 0) | (4 if pz else 0)
-        BLD.append((x0, z0, W, b['y0'], b['y1'], b['fh'], binascii.crc32(str(b['id']).encode()), b['c'], b['g'], b['s'], b['rc'], ti, tj, n, len(V), len(I) // 3, b['u'], fl, seed % 211))
+        BLD.append((x0, z0, W, b['y0'], b['y1'], b['fh'], binascii.crc32(str(b['id']).encode()), b['c'], b['g'], b['s'], b['rc'], ti, tj, n, len(V), len(I) // 3, b['u'], fl, b['sd'] if 'sd' in b else seed % 211))   # (gt62) sd: stile della facciata
     # ponti: impalcati e piloni; moli
     for br in d['br']:
         p = br['p']; m = len(p) // 3; sl = br.get('sl') or br.get('sp') or 0.9; rail = br['hw'] == 'rail'

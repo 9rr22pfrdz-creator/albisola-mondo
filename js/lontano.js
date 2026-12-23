@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt61';
 import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt61';
+import { seme } from './facciate.js?v=gt61';
 
 // le ombre del sole arrivano a 70 m: negli ultimi 10 si spengono piano invece di finire su una riga netta che corre davanti all'auto
 { const C = THREE.ShaderChunk, r = 'return mix( 1.0, shadow, shadowIntensity );'; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(r, 'vec2 orlo = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.14, min( orlo.x, orlo.y ) ) );'); }
@@ -134,7 +135,7 @@ export class Lontano {
       for (let q = 0; q < n; q++) {
         const k = (q + 1) % n, a = [r[q * 2], r[q * 2 + 1]], b = [r[k * 2], r[k * 2 + 1]], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), L_ = lati ? lati(q) : null; if (L < 0.05 || (L_ && L_.via)) continue;
         const ox = sg * dz / L, oz = -sg * dx / L, nb = Math.max(1, Math.round(L / (o.nb || 3.3))), g = L_ ? L_.ge : ge, yb = L_ && L_.yb !== undefined ? L_.yb : y0, sw = !(ox * -dz + oz * dx > 0), u = (o.u !== 8 && L < 2.2) || (L_ && L_.cieco) ? 7 : o.u;
-        muro(p, sw ? b : a, sw ? a : b, yb, y1, ox, oz, sw ? nb : 0, sw ? 0 : nb, (yb - g) / o.fh + (o.v0 || 0), (y1 - g) / o.fh + (o.v0 || 0), [u + 16 * (L_ ? L_.gf : 0), i + 64 * j, Math.round(((o.yT ?? y1) - g) / o.fh * 500 + (o.v0 || 0) * 500), o.seed + q * 13], cw, cg, cs);
+        muro(p, sw ? b : a, sw ? a : b, yb, y1, ox, oz, sw ? nb : 0, sw ? 0 : nb, (yb - g) / o.fh + (o.v0 || 0), (y1 - g) / o.fh + (o.v0 || 0), [u + 16 * (L_ ? L_.gf : 0), i + 64 * j, Math.round(((o.yT ?? y1) - g) / o.fh * 500 + (o.v0 || 0) * 500), seme(o.seed, nb, q)], cw, cg, cs);
       }
     };
     for (const b of palazzi(F)) {
