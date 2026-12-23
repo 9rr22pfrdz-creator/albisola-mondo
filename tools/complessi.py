@@ -10,6 +10,7 @@ Non è ripetibile sugli stessi riquadri (il terreno si raccorda a quello di prim
 
 Chiavi del json: o origine, u verso di s (t sta a sinistra: x = o + s*u + t*(uz, -ux)); vie: way OSM da togliere; area: dove
 cadono via palazzi, auto, alberi, arredo, righe e superfici vecchi; tieni/togli: palazzi da non toccare / da togliere anche fuori.
+ rete: tratti [s,t,y] della rete stradale da rimettere sulla corsia (il primo e l'ultimo punto dicono dove attaccarli)
  quote: terreno, in ordine: r (poligono) con y o piano [tre punti s,t,y], oppure linea [s,t,y] larga w; sfuma = raccordo in metri
  suolo: superfici a terra (asfalto, pave, erba)      corpi: palazzi (y0, y1; vetrine = lati con negozi)   negozi: [corpo, nome, tipo, s, t]
  piani: solai (y o piano, sp spessore, k asfalto|cemento|pave|erba, gente = ci si cammina); chi viene prima ha la precedenza a pari quota
@@ -26,6 +27,27 @@ CFG = json.load(open(os.path.join(ROOT, 'tools', 'complessi.json')))['complessi'
 def togli_vie(WAYS, log=print):
     v = [w for c in CFG for w in c['vie'] if WAYS.pop(w, None)]
     log('complessi: vie e corpi OSM disegnati a parte', len(v))
+
+
+def rete(NET, c):
+    """tratti di rete rimessi sulla corsia del complesso: OSM segue l'asse a due o tre metri, e su un solaio vuol dire sul muro o di sotto"""
+    O, U = c['o'], c['u']; W = lambda s, t: (O[0] + s * U[0] + t * U[1], O[1] + s * U[1] - t * U[0]); n = 0
+    for L in c.get('rete', []):
+        P = [(*W(s, t), y) for s, t, y in L]
+        for e in NET['edges']:
+            Q = [e[9][k:k + 3] for k in range(0, len(e[9]), 3)]; vic = lambda p: min(range(len(Q)), key=lambda i: math.dist(Q[i][:2], p[:2]))
+            a, b = vic(P[0]), vic(P[-1])
+            if a == b or max(math.dist(Q[a][:2], P[0][:2]), math.dist(Q[b][:2], P[-1][:2])) > 2: continue
+            M = [[round(v, 1) for v in p] for p in (P if a < b else P[::-1])]; i, j = min(a, b), max(a, b)
+            if i == 0: M[0] = Q[0]
+            if j == len(Q) - 1: M[-1] = Q[-1]
+            e[9] = [v for q in Q[:i] + M + Q[j + 1:] for v in q]; n += 1
+    return n
+
+
+def solo_rete():   # python3 tools/complessi.py --rete: rifà solo data/net.json, anche coi riquadri già stesi
+    f = os.path.join(os.environ.get('GT_DATA') or os.path.join(ROOT, 'data'), 'net.json'); NET = json.load(open(f))
+    print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG)); json.dump(NET, open(f, 'w'), separators=(',', ':'), ensure_ascii=False)
 
 
 def stendi():
@@ -324,6 +346,7 @@ def stendi():
             if e[7] & 6: continue
             for k in range(0, len(p), 3):
                 if x0 < p[k] < x1 and z0 < p[k + 1] < z1 and Z.contains(Point(p[k], p[k + 1])): y = R(yrete(p[k], p[k + 1]), 1); nq += y != p[k + 2]; p[k + 2] = y
+        rete(NET, c)
         print(c['id'], 'stalli', nst, 'auto', nauto, 'quote della rete rifatte', nq, 'solai', sum(len(r.cx['p']) for r in zona), 'muri', sum(len(r.cx['w']) for r in zona))
         for r in zona:
             st = int(FAR['step'] / GS)
@@ -341,4 +364,4 @@ def stendi():
     print('complessi: riquadri', sorted(TL))
 
 
-if __name__ == '__main__': stendi()
+if __name__ == '__main__': solo_rete() if '--rete' in sys.argv else stendi()
