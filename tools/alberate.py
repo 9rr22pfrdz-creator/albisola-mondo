@@ -179,6 +179,7 @@ def main():
                 elif c == 2: M = [('macchia', 6), ('leccio', 2), ('marittimo', 1.5 * c1), ('olivo', .8), ('quercia', 1), ('arbusto', 1)]
                 elif c == 9: M = [('latifoglia', 1.5), ('olivo', 2), ('quercia', 2), ('leccio', 1), ('macchia', 2), ('cipresso', .4), ('arbusto', 1)]
                 else: M = [('marittimo', .4 + 5 * max(0, c1 - .35)), ('leccio', .5 + 4 * max(0, c2 - .4)), ('quercia', .6 + 4 * max(0, .75 - c1) + (1 if y > 140 else 0)), ('macchia', 1.5), ('latifoglia', .3), ('arbusto', .3)]
+                if marg[q] < r + 2.5: M = [m_ for m_ in M if m_[0] not in ('cedro', 'magnolia')]   # rami bassi: non sopra i marciapiedi
                 n = scegli(M, r, u) or scegli(GIARDINO + [('macchia', 1), ('quercia', 1)], r, u) or ('quercia' if r > 1.5 else 'arbusto')
             k_ = SP[n]; s = min(k_[4], max(k_[3], r / k_[1]))
             if sposta: x, z = sposta; conta['accostati al cordolo'] += 1
