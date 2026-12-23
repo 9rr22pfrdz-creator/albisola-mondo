@@ -3029,7 +3029,7 @@ function updateCrowd(dt) {
 // ombra di contatto sotto i veicoli vicini (gt60, js/ombre.js); con la luce sotto la scocca accesa la mia si fa più leggera
 function updateOmbre() {
   const L = NOW.group.userData.look, neo = L && L.neo; OC.veh = NOW.veh; OC.via = !NOW.group.parent || !NOW.group.visible; OC.yaw = car.yaw + SV.turn; OC.neon = neo && neo.visible ? Math.min(1, neo.material.opacity / 0.7) : 0;
-  OC.traffic = traffic.cars; OC.cam = camera.position; OMBRE.update(OC);
+  OC.giu = NOW.fallen || 0; OC.traffic = traffic.cars; OC.cam = camera.position; OMBRE.update(OC);
 }
 // soccorso: missioni, portelloni, barella, soccorritori; i rumori e le statistiche
 const RC = { x: 0, z: 0, cam: null, t: 0, night: 0, traffic: true };
