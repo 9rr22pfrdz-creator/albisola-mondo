@@ -17,6 +17,7 @@ import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt
 import { buildCaselli } from './caselli.js?v=gt61';
 import { matMuri } from './trame.js?v=gt61';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt61';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt61';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt61';
 
 const V = 'gt61';
@@ -154,7 +155,7 @@ export function makeMaterials(T, atlas, atlasTint) {
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
   M.facade = new THREE.MeshLambertMaterial({});
   M.facade.onBeforeCompile = (sh) => {
-    sh.uniforms.tAtlas = { value: atlas }; sh.uniforms.tTint = { value: atlasTint }; sh.uniforms.tNoise = { value: T.wallNoise }; sh.uniforms.uWin = DN.u.uWin; sh.uniforms.uShop = DN.u.uShop;
+    sh.uniforms.tAtlas = { value: atlas }; sh.uniforms.tTint = { value: atlasTint }; sh.uniforms.tNoise = { value: T.wallNoise }; sh.uniforms.uWin = DN.u.uWin; sh.uniforms.uShop = DN.u.uShop; sh.uniforms.uBalR = FU_.uBalR;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec2 fuv; attribute vec4 finfo; attribute vec3 cwall; attribute vec3 cgf; attribute vec3 csh; attribute vec3 csign;
       varying vec2 vF; varying vec4 vI; varying vec3 vCw; varying vec3 vCg; varying vec3 vCs; varying vec3 vCn;`)
@@ -163,14 +164,18 @@ export function makeMaterials(T, atlas, atlasTint) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tAtlas, tTint, tNoise; uniform float uWin, uShop;
       varying vec2 vF; varying vec4 vI; varying vec3 vCw; varying vec3 vCg; varying vec3 vCs; varying vec3 vCn;
-      float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }`)
+      float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }${FGLSL}`)
       .replace('#include <color_fragment>', `
       vec3 nGlow = vec3(0.0);
       vec2 q = vF; float fl = floor(q.y); float bay = floor(q.x);
-      float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.02); float gcol = floor(fract(vI.y + 0.02) * 20.0); float vTop = vI.z; float seed = floor(vI.w + 0.5) * 0.173;
+      float upper = floor(vI.x + 0.5); float ground = floor(vI.y + 0.02); float gcol = floor(fract(vI.y + 0.02) * 20.0); float vTop = vI.z;
+      // (gt62) seme del palazzo (stile), campate del lato, lato: js/facciate.js; lo zero-nove di ground in su è il rivestimento a lastre
+      float sw = floor(vI.w + 0.5), ql = floor(sw / 8192.0), nb = floor((sw - ql * 8192.0) / 256.0), sd = sw - ql * 8192.0 - nb * 256.0, seed = (sd + ql * 13.0) * 0.173;
+      float gm = floor(ground / 10.0 + 0.001); ground -= gm * 10.0; float bal = 0.0, ring = 0.0; int tinte = 0; bool bsx = false, bdx = false;
       vec3 wall = (q.y < 1.0) ? vCg : vCw;
       float nz = texture2D(tNoise, vec2(q.x * 0.37, q.y * 0.53)).r;
       wall *= 0.9 + 0.2 * nz;
+      if (gm > 0.5 && q.y < 1.0 && q.y > -0.5) { wall = facLastre(wall, gm, q, tNoise); if (ground > 0.5 && ground < 4.5) { float pi = abs(fract(q.x) - 0.5); wall *= 1.0 + 0.1 * smoothstep(0.445, 0.45, pi) - 0.35 * smoothstep(0.43, 0.445, pi) * (1.0 - smoothstep(0.445, 0.45, pi)); } }
       wall *= mix(0.8, 1.0, smoothstep(-0.6, 0.9, q.y));
       wall *= mix(1.0, 0.8, smoothstep(vTop - 0.3, vTop, q.y));
       vec3 col = wall;
@@ -185,12 +190,7 @@ export function makeMaterials(T, atlas, atlasTint) {
         float hb2 = h21(vec2(bay * 1.7 + seed, seed * 3.3));
         cc = gcol > 0.5 ? gcol - 1.0 : floor(hb2 * 8.0);   // vetrina scelta campata per campata (js/signs.js) oppure a caso
       } else if (vTop - fl > 0.62) {
-        row = upper;
-        if (upper < 0.5) cc = floor(hb * 7.0);
-        else if (upper < 1.5) cc = floor(hb * 8.0);
-        else if (upper < 2.5) cc = floor(hb * 7.0);
-        else if (upper < 3.5) cc = mod(bay, 3.0) < 2.0 ? floor(hb * 6.0) : 6.0 + floor(hb * 2.0);
-        else cc = mod(bay, 2.0) * 1.0;
+        ${GLSL_CELLA}
       }
       if (upper > 7.5 && q.y >= 0.0 && q.y < vTop - 0.09) {   // facciata continua: lastre di vetro, montanti sottili, soletta chiara a ogni piano
         vec2 g = vec2(fract(q.x * 3.0), fract(q.y)), aa = fwidth(vec2(q.x * 3.0, q.y)) * 0.75;
@@ -228,10 +228,11 @@ export function makeMaterials(T, atlas, atlasTint) {
           }
         }
       }
+      ${GLSL_BALCONE}
       diffuseColor.rgb = col;`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += nGlow;');
   };
-  M.facade.customProgramCacheKey = () => 'facade4';
+  M.facade.customProgramCacheKey = () => 'facade5';
   // tende, cassonetti e staffe delle insegne: tinta per vertice
   M.shopSolid = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
@@ -485,6 +486,7 @@ export class World {
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
+    this.fac = new Facciate(this, opts.q);   // (gt62) balconi veri vicino alla camera
     this.buildFar(far);
   }
   // ---------- mondo lontano (js/lontano.js): si vede dove non c'è un riquadro pronto, e sfuma quando arriva
@@ -1002,7 +1004,8 @@ export class World {
       const sgn = area > 0 ? 1 : -1;
       const cw = cl(b.c), cg = cl(b.g), cs = cl(b.s); const flat = b.rk === 0;
       const ytop = b.y1 + (flat && b.k !== 'serra' ? 0.7 : 0);
-      const seed = (parseInt(String(b.id).replace(/\D/g, '').slice(-5)) || 7) % 211;
+      const seed = semeDi(b), gmat = (b.gm || 0) * 10;
+      const FC = { b, sd: seed, y1: b.y1, flat, wall: cw, cg, bb: null, lati: [] };   // per i balconi veri (js/facciate.js)
       const coll = []; let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
       const pz = b.pz;   // corpo sospeso sopra un portico: pilastri, archi e pavimento li fa PorticoBuilder
       if (pz) (t.porB || (t.porB = [])).push(b);
@@ -1079,6 +1082,8 @@ export class World {
         // ogni negozio sul marciapiede davanti alla sua porta, col suo tipo (farmacia, bar, …): per raccolte e servizi
         if (!pz && e[3]) for (const sh of e[3]) { const f = Math.max(0.1, Math.min(0.9, +sh[1] || 0.5)); (t.pois || (t.pois = [])).push([xa + dx * f + ox * 1.4, za + dz * f + oz * 1.4, String(sh[3] || '').replace('!', ''), Math.atan2(ox, oz)]); }
         if (plan && plan.items.length && !pz && (e.length > 3 || gfam === 1 || gfam === 4)) (t.shops || (t.shops = [])).push([(xa + xb) / 2 + ox * 0.9, (za + zb) / 2 + oz * 0.9, Math.atan2(-ox, -oz), L]);   // davanti alla vetrina (per chi passeggia)
+        if (senza !== 'tutto' && ufam < 4) FC.lati.push({ a: [xa, za], u: [dx / L, dz / L], n: [ox, oz], L, nb, ge, fh, yt, fam: ufam, gm: b.gm || 0, vetrine: gfam === 1 || gfam === 4, chiuse: [...dq.map((o) => [o.f * L - o.w / 2 - 0.3, o.f * L + o.w / 2 + 0.3]), ...(gd ? [[gd.s0 - 0.35, gd.s1 + 0.35]] : [])],
+          alte: [...(gd ? [[gd.s0, gd.s1, gd.yTop]] : []), ...(plan ? plan.items.filter((it) => it.yc !== undefined).map((it) => [it.s0 ?? it.s - (it.maxW || 0.9) / 2, it.s1 ?? it.s + (it.maxW || 0.9) / 2, ge + it.yc + (it.h || 0.5) / 2]) : [])] });
         for (let k = 0, nk = plan ? nb : 1; k < nk; k++) {
           const f0 = k / nk, f1 = (k + 1) / nk, bay = plan && plan.bays[k];
           const csign = cl(bay ? bay.tint : (e[1] || 0x2b5c9e));
@@ -1089,7 +1094,7 @@ export class World {
             if (swap) { [A, B] = [B, A]; [u0, u1] = [u1, u0]; }
             const quad = [[A, ya, u0, va], [B, ya, u1, va], [B, yt, u1, vt], [A, ya, u0, va], [B, yt, u1, vt], [A, yt, u0, vt]];
             for (const [[x, z], y, u, v] of quad) {
-              P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode, vTop, seed + q * 13);
+              P.push(x, y, z); N.push(ox, 0, oz); FU.push(u, v); FI.push(ufam, gcode + gmat, vTop, seme(seed, nb, q));
               CW.push(...cw); CG.push(...cg); CS.push(...cs); CN.push(...csign);
             }
           };
@@ -1107,13 +1112,16 @@ export class World {
         for (let q = 0; q < m; q++) { const a = wr[q], c = wr[(q + 1) % m]; A2 += a[0] * c[1] - c[0] * a[1]; }
         for (const q of w.lati || wr.keys()) {
           let A = wr[q], B = wr[(q + 1) % m]; const dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz); if (L < 0.05) continue;
-          const k = A2 > 0 ? 1 : -1, ox = k * dz / L, oz = -k * dx / L, nb = Math.max(1, Math.round(L / (w.nb || 3.3))), vt = (w.y1 - w.y0) / w.fh; if (k < 0) [A, B] = [B, A];
+          const a0 = A, k = A2 > 0 ? 1 : -1, ox = k * dz / L, oz = -k * dx / L, nb = Math.max(1, Math.round(L / (w.nb || 3.3))), vt = (w.y1 - w.y0) / w.fh; if (k < 0) [A, B] = [B, A];
+          if (w.u < 4) FC.corpi = (FC.corpi || []).concat({ sd: (w.seed ?? seed) % 256, y1: w.y1, l: { a: a0, u: [dx / L, dz / L], n: [ox, oz], L, nb, ge: w.y0 - (w.v0 || 0) * w.fh, fh: w.fh, yt: w.y1 - 0.02, fam: w.u, gm: 0, vetrine: false, chiuse: [], alte: [] } });
           for (const [p, y, u, v] of [[A, w.y0, 0, 0], [B, w.y1, nb, vt], [B, w.y0, nb, 0], [A, w.y0, 0, 0], [A, w.y1, 0, vt], [B, w.y1, nb, vt]]) {
-            P.push(p[0], y, p[1]); N.push(ox, 0, oz); FU.push(u, v + (w.v0 || 0)); FI.push(w.u, 0, vt + (w.v0 || 0), (w.seed ?? seed) + q * 13);
+            P.push(p[0], y, p[1]); N.push(ox, 0, oz); FU.push(u, v + (w.v0 || 0)); FI.push(w.u, 0, vt + (w.v0 || 0), seme(w.seed ?? seed, nb, q));
             CW.push(...C4[0]); CG.push(...C4[1]); CS.push(...C4[2]); CN.push(...C4[0]);
           }
         }
       }
+      FC.bb = [minx, minz, maxx, maxz]; this.fac.registra(t, FC);
+      for (const c of FC.corpi || []) this.fac.registra(t, { ...FC, sd: c.sd, y1: c.y1, lati: [c.l] });
       // yr = colmo del tetto: chi arriva a piedi da monte, col terreno alto come la gronda, si ferma contro la falda
       let yr = b.y1; for (let q = 1; q < b.rv.length; q += 5) if (b.rv[q] > yr) yr = b.rv[q];
       t.coll.push({ r: coll, bb: [minx, minz, maxx, maxz], y1: b.y1, y0: b.y0, yr, ed: senza ? null : b, par: ytop - b.y1 });   // ed, par: tetto vero e parapetto, per chi ci sale (js/parkour.js, gt60)

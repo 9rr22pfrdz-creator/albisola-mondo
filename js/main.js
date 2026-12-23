@@ -3231,7 +3231,7 @@ function frame(now) {
   const py = SVI.cam ? SVI.cam.suolo : ST.mode === 'car' ? car.y : hero.y;
   dayNight(ST.paused ? 0 : dt, fx, fz);
   sun.position.set(px + SUN_DIR.x * 200, py + SUN_DIR.y * 200, pz + SUN_DIR.z * 200); sun.target.position.set(px, py, pz);
-  sky.position.copy(camera.position);
+  sky.position.copy(camera.position); world.fac.passo(camera.position.x, camera.position.y, camera.position.z);   // (gt62) balconi veri vicino alla camera
   MARE.update(SEA.t, camera.position);   // stesso orologio delle barche
   // HUD
   if (ST.started) updateCmd(dt);

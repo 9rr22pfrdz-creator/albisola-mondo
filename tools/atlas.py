@@ -97,37 +97,43 @@ for c in range(8):
     else:
         window_persiane(x + 128, y + 58, y + 196, 92, states[c], cornice=(c == 3))
     marcapiano(x, y)
-# ---------------- riga 1: persiane + balconi (porte-finestre)
+# (gt62) balconi: qui solo le porte-finestre, fino alla soletta (y 241); soletta e ringhiera (riga 7) le mette lo shader, campata per
+# campata, oppure i balconi veri da vicino (js/facciate.js)
+PT = 242
+# ---------------- riga 1: porte-finestre con le persiane
 for c in range(8):
     x, y = cell(c, 1)
-    st = ['closed', 'open', 'half', 'closed', 'open', 'ajar', 'closed', 'open'][c]
-    if c < 6:
-        window_persiane(x + 128, y + 34, y + 236, 92, st if st != 'ajar' else 'closed', door=True, cornice=(c == 3))
-        slab(x + 40, y + 228, x + 216)
-        railing(x + 44, y + 168, x + 212, y + 228)
-    else:
-        window_persiane(x + 128, y + 58, y + 196, 92, st)
-    marcapiano(x, y)
+    window_persiane(x + 128, y + 34, y + PT, 92, ['closed', 'open', 'half', 'closed', 'open', 'ajar', 'closed', 'open'][c], door=True, cornice=(c == 3))
 # ---------------- riga 2: tapparelle
 for c in range(8):
     x, y = cell(c, 2)
     fr = [0.0, 0.35, 0.6, 1.0, 0.2, 0.5, 0.85, 0.4][c]
-    if c == 7:
-        roller(x + 128, y + 40, y + 236, 80, fr, door=True); railing(x + 70, y + 170, x + 186, y + 232)
-    else:
-        roller(x + 128, y + 62, y + 196, 110, fr)
-    marcapiano(x, y)
-# ---------------- riga 3: tapparelle + balconi lunghi (condominio)
+    if c == 7: roller(x + 128, y + 62, y + 150, 54, fr)   # finestrella del bagno
+    else: roller(x + 128, y + 62, y + 196, 110, fr)
+# ---------------- riga 3: porte-finestre con le tapparelle
 for c in range(8):
     x, y = cell(c, 3)
-    fr = [0.0, 0.5, 0.9, 0.3, 0.0, 1.0, 0.6, 0.2][c]
-    if c in (6, 7):
-        roller(x + 128, y + 62, y + 196, 100, fr)
-        slab(x, y + 226, x + C); railing(x, y + 170, x + C, y + 226, glass=(c == 7))
-    else:
-        roller(x + 128, y + 36, y + 226, 96, fr, door=True)
-        slab(x, y + 226, x + C)
-        railing(x, y + 166, x + C, y + 226, glass=(c % 3 == 2))
+    roller(x + 128, y + 36, y + PT, 118 if c % 3 == 0 else 92, [0.0, 0.5, 0.9, 0.3, 0.0, 1.0, 0.6, 0.2][c], door=True)
+# ---------------- riga 7: ringhiere dei balconi disegnati (y 154-241 della cella), nell'ordine di js/facciate.js
+def barre(x, y0, y1, passo, w, g=150):
+    for k in range(passo // 2, C, passo): rect(x + k, y0, x + k + w - 1, y1, (g, g, g), tint=True)
+Y0, Y1 = 154, 241
+for c in range(6):
+    x, y = cell(c, 7); a, b = y + Y0, y + Y1
+    if c == 0: barre(x, a, b, 10, 3); rect(x, a, x + C - 1, a + 4, (190,) * 3, tint=True)
+    elif c == 1:
+        barre(x, a, b, 16, 3)
+        for k in range(0, C, 16): da.ellipse([x + k + 3, a + 28, x + k + 13, a + 54], outline=(170, 170, 170, 255), width=3); dm.ellipse([x + k + 3, a + 28, x + k + 13, a + 54], outline=255, width=3)
+        for k in (0, 18, 80): rect(x, a + k, x + C - 1, a + k + 3, (190,) * 3, tint=True)
+    elif c == 2: rect(x, a, x + C - 1, b, (206,) * 3, tint=True); rect(x, a, x + C - 1, a + 6, (236, 229, 212))
+    elif c == 3:
+        rect(x, a + 7, x + C - 1, b - 6, (158, 170, 164))
+        for k in range(0, C, 48): rect(x + k, a, x + k + 4, b, (190,) * 3, tint=True)
+        rect(x, a, x + C - 1, a + 5, (190,) * 3, tint=True)
+    elif c == 4:
+        for k in range(8, C, 16): poly([(x + k - 3, a + 9), (x + k + 3, a + 9), (x + k + 4, a + 30), (x + k + 6, a + 56), (x + k + 3, b), (x + k - 3, b), (x + k - 6, a + 56), (x + k - 4, a + 30)], (205, 205, 205), tint=True)
+        rect(x, a, x + C - 1, a + 10, (215,) * 3, tint=True); rect(x, b - 9, x + C - 1, b, (205,) * 3, tint=True)
+    else: barre(x, a, b, 10, 3); rect(x, a, x + C - 1, a + 4, (190,) * 3, tint=True); rect(x, a + 42, x + C - 1, b, (206,) * 3, tint=True)
 # ---------------- riga 4: chiesa (un solo "piano" alto: lesene e finestroni ad arco)
 for c in range(8):
     x, y = cell(c, 4)
@@ -220,15 +226,16 @@ def zocc(x0, x1, y, hgt=22, tinted=False, g=120):          # zoccolo sotto la ve
     if tinted: tfr(x0, y + C - hgt, x1, y + C, g)
     else:
         rect(x0, y + C - hgt, x1, y + C, (150, 146, 138)); rect(x0, y + C - hgt, x1, y + C - hgt + 3, (176, 172, 162))
-def rshutter(x0, y0, x1, y1, col=(150, 152, 154), mesh=False):
+def rshutter(x0, y0, x1, y1, col=(150, 152, 154), mesh=False, tinta=False):   # tinta: serranda verniciata, col colore che dà il gioco
     if mesh:
         rect(x0, y0, x1, y1, (52, 58, 64))
         for k in range(y0, y1, 9): rect(x0, k, x1, k + 2, (132, 134, 136))
         for k in range(x0 + 4, x1, 12): rect(k, y0, k + 1, y1, (120, 122, 124))
     else:
-        rect(x0, y0, x1, y1, col)
+        if tinta: col = (178, 178, 178)
+        rect(x0, y0, x1, y1, col, tinta)
         d = tuple(int(v * 0.78) for v in col); l = tuple(min(255, int(v * 1.08)) for v in col)
-        for k in range(y0 + 2, y1, 8): rect(x0, k, x1, k + 2, d); rect(x0, k + 3, x1, k + 3, l)
+        for k in range(y0 + 2, y1, 8): rect(x0, k, x1, k + 2, d, tinta); rect(x0, k + 3, x1, k + 3, l, tinta)
     rect(x0 - 4, y0 - 8, x1 + 4, y0, (112, 114, 116))                       # cassonetto
     rect(x0 - 4, y0, x0, y1, (104, 106, 108)); rect(x1, y0, x1 + 4, y1, (104, 106, 108))   # guide
 def shop(x, y, variant):
@@ -240,7 +247,7 @@ def shop(x, y, variant):
     elif variant == 'doorR':
         pane(x + 14, y0, x + 164, y + C - 26, 1, 3); zocc(x + 14, x + 164, y, 26); sdoor(x + 170, x + C - 18, y, 3)
     elif variant == 'shutter':
-        rshutter(x + 18, y0 + 6, x + C - 18, y + C)
+        rshutter(x + 18, y0 + 6, x + C - 18, y + C, tinta=True)
     elif variant == 'doorC':                # porta in mezzo a due vetrine
         pane(x + 10, y0, x + 88, y + C - 24, 1, 4); zocc(x + 10, x + 88, y, 24)
         sdoor(x + 94, x + 162, y, 4)
@@ -284,7 +291,7 @@ def barfront(x, y, variant):
         for cx in (x + 72, x + 184):
             pane(cx - 44, y0 + 12, cx + 44, y + 180, 3, 17, t=7); rect(cx - 50, y + 180, cx + 50, y + 188, SILL)
     elif variant == 'shutter':
-        rshutter(x + 14, y0 + 6, x + C - 14, y + C, (136, 140, 136))
+        rshutter(x + 14, y0 + 6, x + C - 14, y + C, tinta=True)
 def special(x, y, variant):
     y0 = y + WT
     if variant == 'wood':                   # bottega di legno a specchiature, porta in mezzo
@@ -308,7 +315,7 @@ def special(x, y, variant):
         pane(x + 114, y0 + 8, x + C - 18, y + 186, 4, 24, t=6); rect(x + 108, y + 186, x + C - 12, y + 194, SILL)
         rect(x + 100, y + 128, x + 108, y + 150, (196, 168, 96))   # targa d'ottone accanto alla porta
     elif variant == 'posters':              # serranda abbassata con vecchi manifesti
-        rshutter(x + 18, y0 + 6, x + C - 18, y + C, (142, 140, 132))
+        rshutter(x + 18, y0 + 6, x + C - 18, y + C, tinta=True)
         for (a, b_, w, h, col) in ((40, 120, 44, 60, (214, 204, 170)), (92, 132, 50, 66, (190, 196, 200)), (156, 110, 40, 54, (206, 170, 150)), (170, 172, 46, 30, (220, 214, 196))):
             rect(x + a, y + b_, x + a + w, y + b_ + h, col); rect(x + a + 5, y + b_ + 8, x + a + w - 5, y + b_ + 12, tuple(int(v * 0.6) for v in col))
             rect(x + a + 5, y + b_ + 18, x + a + w - 12, y + b_ + 20, tuple(int(v * 0.72) for v in col))
@@ -378,5 +385,5 @@ from PIL import ImageChops
 tint_layer = ImageChops.multiply(tinted, Image.merge('RGB', [lum.point(lambda v: min(255, int(v * 1.6)))] * 3))
 el = Image.composite(tint_layer, a, M2)
 prev.paste(el, mask=A2.split()[3])
-prev.save('/tmp/claude-0/s/297729836192/scratchpad/atlas_preview.png')
+if os.environ.get('ANTEPRIMA'): prev.save(os.environ['ANTEPRIMA'])   # file di prova, fuori dal repo
 print('ok', A2.size)
