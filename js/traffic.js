@@ -93,7 +93,7 @@ export class Net {
   arretra(A, n) {
     const o = this._o, K = []; let c = A.c1; if (A.f & RB) return c;
     for (const X of n.out) if (X.e !== A.e && (n.rb ? X.f & RB : true)) K.push([X, 0]); for (const X of n.inn) if (X.e !== A.e && (n.rb ? X.f & RB : true)) K.push([X, 1]);
-    const Q = []; for (const [X, fine] of K) { if (!n.rb) { this.pos(X, fine ? X.L : 0, 0, o); const px = o.x, pz = o.z; this.pos(A, A.L, 0, o); if (Math.abs(o.x - px) + Math.abs(o.z - pz) > 1 || this.angolo(A, X, fine) < 0.75) continue; } for (let s = 0; s <= Math.min(11, X.L); s += 1.6) { this.pos(X, fine ? X.L - s : s, X.lane, o); Q.push(o.x, o.z); } }
+    const Q = []; for (const [X, fine] of K) { if (!n.rb) { this.pos(X, fine ? X.L : 0, 0, o); const px = o.x, pz = o.z; this.pos(A, A.L, 0, o); if (Math.abs(o.x - px) + Math.abs(o.z - pz) > 1 || this.angolo(A, X, fine) < 0.6) continue; } for (let s = 0; s <= Math.min(11, X.L); s += 1.6) { this.pos(X, fine ? X.L - s : s, X.lane, o); Q.push(o.x, o.z); } }
     if (!Q.length) return c; const max = Math.min(0.6 * A.L, 10);
     for (; c < max; c += 0.7) { this.pos(A, A.L - c - 0.4, A.lane, o); let ok = true; for (let i = 0; i < Q.length; i += 2) if ((o.x - Q[i]) ** 2 + (o.z - Q[i + 1]) ** 2 < 7) { ok = false; break; } if (ok) break; }
     return Math.max(A.c1, Math.min(c, max));
@@ -245,11 +245,11 @@ export class Net {
   conflict(T1, T2) {
     if (T1 === T2 || T1.A === T2.A) return false;          // stesso ramo: uno segue l'altro
     if (T1.B === T2.B) return true;                        // stessa uscita
-    if (T1.A.rev === T2.B && T1.B.rev === T2.A) return false;   // sensi opposti della stessa strada
+    const opp = T1.A.rev === T2.B && T1.B.rev === T2.A;   // sensi opposti della stessa strada: di solito ci si passa, a meno che la curva sia così stretta che i percorsi si toccano
     const key = T1.id < T2.id ? T1.id * 65536 + T2.id : T2.id * 65536 + T1.id; let c = this.conf.get(key);
     if (c === undefined) {
       c = false;
-      for (let i = 0; i < 9 && !c; i++) for (let k = 0; k < 9; k++) { const dx = T1.X[i] - T2.X[k], dz = T1.Z[i] - T2.Z[k]; if (dx * dx + dz * dz < 2.4) { c = true; break; } }
+      for (let i = 0; i < 9 && !c; i++) for (let k = 0; k < 9; k++) { const dx = T1.X[i] - T2.X[k], dz = T1.Z[i] - T2.Z[k]; if (dx * dx + dz * dz < (opp ? 0.8 : 2.4)) { c = true; break; } }
       this.conf.set(key, c);
     }
     return c;
@@ -797,6 +797,21 @@ export class Traffic {
     }
     if (hitOwn) carWrite(own, OB);
   }
+  // incrociandosi ci si tiene larghi (gt60): dove i due percorsi passano troppo vicini (gomiti, strade strette, spartitraffico) ci si
+  // sposta a destra di quel che manca, metà per uno (tutto, se l'altro è fermo)
+  largo(c) {
+    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0; const o = this._o, w = this._o2 || (this._o2 = {});
+    for (const q of this.cars) {
+      if (q === c || q.free || q.fly || q.man || q.dead) continue; const dx = q.x - c.x, dz = q.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 900 || c.hx * q.hx + c.hz * q.hz > 0.1 || Math.abs(q.y - c.y) > 2 || dx * c.hx + dz * c.hz < 1) continue;
+      const D = Math.sqrt(d2), v = Math.max(0, q.v), d = D * c.v / (c.v + v + 0.01); this.ahead(q, D - d, w, q.latT > 0 ? 0 : undefined); let m = 0;
+      for (let t = -4; t <= 2; t += 2) {
+        if (d + t < 0) continue; this.ahead(c, d + t, o, 0); if (o.tx * w.tx + o.tz * w.tz > -0.3) continue;
+        for (const e of q.offs) { const ex = w.x + w.tx * e - o.x, ez = w.z + w.tz * e - o.z, al = ex * o.tx + ez * o.tz, sx = ex * o.tz - ez * o.tx; if (al < 1.6 && al > -1.6 && sx > -0.7) m = Math.max(m, (c.W + q.W) / 2 + 0.35 - sx); }   // sx: quanto l'altro passa alla mia sinistra
+      }
+      if (m > 0.04) k = Math.max(k, Math.min(1, v < 0.5 ? m : m / 2 + 0.05));
+    }
+    return c.lg = k > (c.lg || 0) ? k : Math.max(k, (c.lg || 0) - 0.12);
+  }
   // ---- un passo di un'auto
   step(c, dt) {
     const net = this.net, P = this.P, o = this._o, R = c.route; this.ds = dt;
@@ -957,11 +972,12 @@ export class Traffic {
 
     // --- spostamento laterale: accostare, schivare, aggirare
     // (per accostare si usa anche il bordo; per schivare, in emergenza, si sale un poco sul marciapiede)
-    let latT = c.ovLat || (c.bici ? Math.max(0, rightMax - 0.3) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }   // le bici tengono la destra
+    let latT = c.ovLat || (c.bici ? clamp(rightMax - 0.3, 0, T0 ? 0.9 : 1.6) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }
+    if (!c.ovB && c.v > 0.5 && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
     c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
-    const rate = c.dying ? c.v * 0.1 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.05, c.v * 0.5) : Math.max(0.03, c.v * (pan ? 0.4 : 0.22)), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
+    const rate = c.dying ? c.v * 0.1 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.05, c.v * 0.5) : Math.max(0.03, c.v * (pan || c.lg > 0 ? 0.4 : 0.22)), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
     c.lat += dl; c.latV += (dl / dt - c.latV) * Math.min(1, dt * 6);
 
     // --- avanti lungo il percorso
