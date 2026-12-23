@@ -22,7 +22,7 @@ export function matMuri(uWin) {
         for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y), c = i + g; vec2 r = g + 0.18 + 0.64 * vec2(th(c), th(c + 17.3)) - f; float d = dot(r, r); if (d < a) { b = a; a = d; id = c; } else if (d < b) b = d; }
         return vec3(sqrt(b) - sqrt(a), th(id + 3.1), th(id + 9.7)); }
       vec3 trama(vec3 c, out vec3 luce){
-        luce = vec3(0.0); float k = floor(vTr); vec3 n = normalize(vTn); bool pari = abs(n.y) > 0.96;
+        luce = vec3(0.0); float k = floor(vTr + 0.004); vec3 n = normalize(vTn); bool pari = abs(n.y) > 0.96;
         vec2 h = pari ? vec2(1.0, 0.0) : normalize(vec2(-n.z, n.x)); vec2 p = pari ? vTp.xz : vec2(dot(vTp.xz, h), vTp.y);
         float sp = 0.93 + 0.14 * tn(p * 0.8);   // sporco largo
         if (k < 1.5) {   // mattoni 25 x 7 cm a corsi sfalsati
@@ -45,13 +45,13 @@ export function matMuri(uWin) {
           vec3 t = v < 0.42 ? c * 0.42 : v < 0.62 ? c * 1.9 + 0.12 : v < 0.8 ? c * 1.35 : c; t = mix(c, t, lo); return mix(t, c * 0.8, m * lo * 0.6);
         }
         if (k < 7.5) {   // vetro: riflesso del cielo di sbieco, luce di sera
-          vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normalize(vNormal), vv)), 3.0), e = fract(vTr) * 1.1;
+          vec3 vv = normalize(vViewPosition); float fr = pow(1.0 - abs(dot(normalize(vNormal), vv)), 3.0), e = max(vTr - 7.0, 0.0) * 1.1;
           luce = vec3(1.0, 0.76, 0.46) * step(e + 0.02, uWin) * 0.5; return mix(c, vec3(0.40, 0.52, 0.60), clamp(0.10 + 0.12 * tn(p * 1.7) + 0.6 * fr, 0.0, 0.8));
         }
         if (k < 8.5) { vec2 r = p / 0.07, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)); return c * sp * mix(1.0, 0.72 + 0.5 * th(floor(r)), lo); }
         if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela, rattoppi larghi
-          vec2 r = p / 0.035, q = p / 0.55, aa = fwidth(r); float lo = 1.0 - smoothstep(0.35, 1.0, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
-          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.8 + 0.4 * th(floor(r)), lo); return c * (1.0 - 0.5 * l2 * step(0.45, tn(p * 0.4 + 3.0)) * (1.0 - smoothstep(0.02, 0.06, v.x)));
+          vec2 r = p / 0.035, q = p / 0.8, aa = fwidth(r); float lo = 1.0 - smoothstep(0.2, 0.8, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
+          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.8 + 0.4 * th(floor(r)), lo); return c * (1.0 - 0.5 * l2 * smoothstep(0.5, 0.75, tn(p * 0.5 + 3.0)) * (1.0 - smoothstep(0.01, 0.035, v.x)));
         }
         float g = tn(p * 9.0), lo = 1.0 - smoothstep(0.1, 0.6, fwidth(p.x) * 9.0); return c * (0.72 + 0.4 * tn(p * 1.1)) * mix(1.0, 0.7 + 0.6 * g, lo);   // prato
       }
