@@ -9,6 +9,7 @@ import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt59';
 import { PorticoBuilder } from './portici.js?v=gt59';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt59';
 import { garageRoom } from './workshop.js?v=gt59';
+import { pendenza } from './ombre.js?v=gt59';
 import { DN, glow, lightMaterial } from './daynight.js?v=gt59';
 import { senzaDi, corpiDi, lontani, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt59';
 import { buildCaselli } from './caselli.js?v=gt59';
@@ -359,6 +360,7 @@ function molo(P, C, ring, tri, top, massi, pochi) {
     for (let m = Math.abs(ax * bz - az * bx) / 2 / (pochi ? 90 : 34) + rnd() - 0.5; m > 0; m--) { let a = rnd(), b = rnd(); if (a + b > 1) { a = 1 - a; b = 1 - b; } masso(x + ax * a + bx * b, top - 0.2, z + az * a + bz * b, 0.7 + 0.6 * rnd()); } }
 }
 
+const _pr = [0, 0];
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
@@ -714,7 +716,7 @@ export class World {
           }
           slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
         } else { set = S.lo; slot = nl++; }
-        let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(0, c[2], 0); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
+        let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(-c._p, c[2], -c._r, 'YXZ'); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
         for (const m of set) { m.setMatrixAt(slot, mm); col.setHex(c[3]); m.setColorAt(slot, col); }
         if (c._b) c._b.parts = set.map((m) => [m, slot]);
       }
@@ -1214,7 +1216,8 @@ export class World {
     });
     t.cars = [];
     for (const items of byLo.values()) {
-      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); c._c1.y0 = c._c2.y0 = y; o.position.set(c[0], y, c[1]); o.rotation.set(0, c[2], 0); o.scale.set(1, 1, 1); };
+      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1]); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
+        o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
       const cf = (c, cc) => { cc.setHex(c[3]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }

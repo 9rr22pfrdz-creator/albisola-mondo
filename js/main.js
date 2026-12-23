@@ -49,6 +49,7 @@ import { MapView } from './mapview.js?v=gt59';
 import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt59';
 import { NavFX } from './navfx.js?v=gt59';
 import { Rescue } from './rescue.js?v=gt59';
+import { Ombre, pendenza } from './ombre.js?v=gt59';
 import { Activities } from './activities.js?v=gt59';
 import { Stunts } from './stunts.js?v=gt59';
 import { Ceramics } from './ceramics.js?v=gt59';
@@ -133,7 +134,7 @@ const SUN_DIR = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
 sun.castShadow = renderer.shadowMap.enabled;
 if (sun.castShadow) {
   sun.shadow.mapSize.set(QUAL.shadow, QUAL.shadow); const S = 70;
-  Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.09;
+  Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06;   // (gt60) prima l'ombra partiva a 30 cm dalle ruote: l'auto sembrava sospesa
 }
 scene.add(sun, sun.target);
 // fari dell'auto del giocatore: un fascio vero (illumina strada, muri, auto); con la qualità bassa solo la macchia a terra
@@ -278,7 +279,7 @@ function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; n
   if (ST.siren) sirenOff();   // cambiando veicolo dal garage la sirena non resta a suonare (gt58)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
   if (car.S.volo && car.fly) { NOW.gone = NOW.dead = true; scene.remove(NOW.group); freeCarMat(NOW.mat); if (NOW.dmg) NOW.dmg.dispose(); return; }   // (gt59 velivoli) ancora in volo (ci si è lanciati, o si cambia posto): non resta appeso in cielo, torna al suo posto
-  const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (isTerra(NOW.veh) && !car.fly) placeLeft(o);
+  const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (isTerra(NOW.veh) ? !car.fly : !isSea(NOW.veh) && !car.air) placeLeft(o);
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
   while (LEFT.filter((q) => q.mine && !q.casa).length > 4) { const old = LEFT.find((q) => q.mine && !q.casa && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }   // quelli sul posto auto di casa non contano
 }
@@ -337,10 +338,11 @@ function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o 
     return;
   }
   o.y = world.surfaceAt(o.x, o.z, o.y + 0.5);   // (gt56) poco margine: una passerella bassa sopra la strada non è la strada
-  o.M.group.position.set(o.x, o.y + 0.02 + (o.M.rideY || 0) + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(0, o.yaw, o.fallen || 0, 'YXZ');
+  const pr = pendenza(world, o.x, o.z, o.y, o.yaw, o.L, o.W, _pr); o.pit = pr[0]; o.rol = o.M.two ? 0 : pr[1];   // (gt60) sta sulla pendenza della strada, non in bolla
+  o.M.group.position.set(o.x, o.y + 0.02 + (o.M.rideY || 0) + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(-o.pit, o.yaw, o.fallen || -o.rol, 'YXZ');
   for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y; }
 }
-const _pb = {};
+const _pb = {}, _pr = [0, 0];
 function updateLeft(dt) {
   for (const o of LEFT) { o.prev.x = o.x; o.prev.z = o.z; o.prev.yaw = o.yaw; }
   for (const o of LEFT) {
@@ -2388,7 +2390,7 @@ function updateCamera(dt) {
   if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3 && Math.hypot(camPos.x - hero.x, camPos.z - hero.z) > 0.85;
-  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 + 8 * (car.nosF || 0) : 60 - (ST.fcam === 3 ? 14 : 6) * ST.aimK;   // max +7° con la velocità; mirando a piedi un po' più stretto
+  const fov = ST.mode === 'car' ? (ST.cam === 2 ? 62 : 56) + Math.min(car.speed, 55) * 0.13 + 8 * (car.nosF || 0) : 60 - (ST.fcam === 3 ? 14 : 6) * ST.aimK + (CALM ? 0 : 7 * clamp((hero.speed - 6) / 3, 0, 1));   // allo scatto a piedi si allarga un po' (gt60); in auto max +7° con la velocità; mirando a piedi un po' più stretto
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 }
 
@@ -2868,7 +2870,8 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { luogo, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
+window.__game = { luogo, OMBRE, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
@@ -3014,6 +3017,11 @@ function updateCrowd(dt) {
     }
   }
   updateRescue(dt);
+}
+// ombra di contatto sotto i veicoli vicini (gt60, js/ombre.js); con la luce sotto la scocca accesa la mia si fa più leggera
+function updateOmbre() {
+  const L = NOW.group.userData.look, neo = L && L.neo; OC.veh = NOW.veh; OC.via = !NOW.group.parent || !NOW.group.visible; OC.yaw = car.yaw + SV.turn; OC.neon = neo && neo.visible ? Math.min(1, neo.material.opacity / 0.7) : 0;
+  OC.traffic = traffic.cars; OC.cam = camera.position; OMBRE.update(OC);
 }
 // soccorso: missioni, portelloni, barella, soccorritori; i rumori e le statistiche
 const RC = { x: 0, z: 0, cam: null, t: 0, night: 0, traffic: true };
@@ -3188,7 +3196,7 @@ function frame(now) {
     // in marcia la piega è quella della fisica (car.lean, che si costruisce piano), da fermi sul cavalletto
     const want = NOW.fallen || (BOARD.lean ?? (ST.mode === 'car' ? clamp(-car.lean, -0.75, 0.75) + PEDAL.tilt : 0.18));   // PEDAL.tilt: in bici, dondolio sui pedali e piede a terra   // BOARD.lean: salendo o scendendo
     leanNow += (want - leanNow) * Math.min(1, dt * (NOW.fallen ? 8 : ST.mode === 'car' ? 20 : 6)); PCg.rotateZ(leanNow); if (NOW.fallen) PCg.position.y += 0.12 * Math.abs(leanNow) / 1.42;
-  } else PCg.rotateZ(car.roll * 0 - car.bodyRoll);
+  } else PCg.rotateZ(clamp(-car.roll, -0.3, 0.3) - car.bodyRoll);   // (gt60) si inclina con la strada: prima su una pendenza di traverso un fianco restava sospeso
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   for (const w of NOW.wheels) { w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
@@ -3200,7 +3208,7 @@ function frame(now) {
   const [px, pz] = SVI.cam ? SVI.cam.p : herePos();   // con la camera libera il mondo si carica attorno a lei
   if (VOL.q.on && !SVI.cam) { const p = VOL.para.on, V = p ? [VOL.para.vx, 0, VOL.para.vz] : car.A.V; VOL.q.riquadri(px, pz, V[0], V[2]); }   // (gt59 velivoli)
   else { VOL.q.terra(); const lead = ST.mode === 'car' && !SVI.cam ? 60 * Math.min(1, car.speed / 25) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
-  updateCamera(dt);
+  updateCamera(dt); updateOmbre();
   if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   if (car.nosF > 0.02 && ST.mode === 'car' && !ST.paused && !CALM) { const k = 0.022 * car.nosF; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }   // NOS: trema appena
   // sole e ombre seguono il giocatore

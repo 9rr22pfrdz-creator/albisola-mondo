@@ -1,0 +1,68 @@
+// Ombra di contatto (gt60): il buio che ogni veicolo ha sotto di sé, anche all'ombra dei palazzi, col cielo coperto, di notte e con le
+// ombre del sole spente (dettaglio basso). Senza, l'auto sembra sospesa sull'asfalto. È una macchia scura sfumata, più fitta sotto la
+// scocca e nei quattro punti dove appoggiano le gomme, stesa sulla pendenza della strada: un disegno solo per tutte le auto vicine
+// (guidata, lasciate, traffico, in sosta). Se il veicolo si stacca da terra resta sull'asfalto, si allarga e svanisce.
+// La luce sotto la scocca (js/tunelook.js) si disegna dopo, sommata: dove è accesa l'ombra si fa più leggera e non la spegne.
+import * as THREE from 'three';
+import { VEHICLES } from './vehicles.js?v=gt59';
+
+const MAX = 110, RP = 50, RT = 75;            // quante insieme; fin dove quelle in sosta e quelle in marcia
+const EX = 1.46, EZ = 1.2;                     // la macchia è un po' più grande della pianta
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+
+function disegno() {
+  const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), D = g.createImageData(W, H);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const u = Math.abs((i + 0.5) / (W / 2) - 1) * EX, w = Math.abs((j + 0.5) / (H / 2) - 1) * EZ;   // 1 = bordo della pianta
+    const du = Math.max(0, u - 0.62), dw = Math.max(0, w - 0.84) * 2.2, d = Math.hypot(du, dw);     // distanza dal cuore, in mezze larghezze
+    let a = 0.8 * (1 - sm(0, 0.8, d));
+    const gx = (u - 0.86) / 0.17, gz = (w - 0.62) / 0.13; a = Math.max(a, 0.94 * Math.exp(-(gx * gx + gz * gz)));   // gomme
+    const o = (j * W + i) * 4; D.data[o] = D.data[o + 1] = D.data[o + 2] = 255; D.data[o + 3] = Math.round(255 * a);
+  }
+  g.putImageData(D, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+
+// pendenza del suolo sotto un veicolo fermo: [beccheggio, rollio] come in js/car.js (positivi: muso su, destra su)
+export function pendenza(W, x, z, y, yaw, L, l, out = []) {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), a = L * 0.3, b = l * 0.42, h = (u, v) => { const q = W.surfaceAt(x + fx * u - fz * v, z + fz * u + fx * v, y + 0.6); return Math.abs(q - y) < 0.9 ? q : y; };
+  out[0] = clamp(Math.atan2(h(a, 0) - h(-a, 0), 2 * a), -0.32, 0.32); out[1] = clamp(Math.atan2(h(0, b) - h(0, -b), 2 * b), -0.2, 0.2); return out;
+}
+
+export class Ombre {
+  // forte: senza ombre del sole (dettaglio basso) la macchia lavora da sola
+  constructor(scene, world, forte) {
+    this.world = world; this.f = forte ? 1 : 0.88; this.n = 0; this.near = []; this.at = null;
+    const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.k = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); this.k.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aK', this.k);
+    const m = new THREE.MeshBasicMaterial({ color: 0x000000, map: disegno(), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aK; varying float vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = aK;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vK;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vK;');
+    };
+    m.customProgramCacheKey = () => 'ombre';
+    this.m = new THREE.InstancedMesh(g, m, MAX); this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.count = 0; this.m.frustumCulled = false; this.m.renderOrder = 1; this.m.name = 'ombre'; scene.add(this.m);
+    this._m = new THREE.Matrix4(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
+  }
+  put(veh, x, y, z, yaw, pitch, roll, h, k) {
+    if (this.n >= MAX) return; const v = VEHICLES[veh]; if (v.boat || v.plane || v.volo) return;
+    const e = 1 + 0.35 * Math.min(2, h), a = this.f * k * (h > 0.02 ? Math.max(0, 1 - h / 2.6) ** 1.6 : 1); if (a < 0.02) return;
+    this._q.setFromEuler(this._e.set(-pitch, yaw, -roll)); this._m.compose(this._p.set(x, y + 0.03, z), this._q, this._s.set((v.two ? v.W * 0.8 : v.W) * EX * e, 1, v.L * EZ * e));
+    this.m.setMatrixAt(this.n, this._m); this.k.array[this.n++] = v.two ? a * 0.8 : a;
+  }
+  // C: { car, veh, via: il mio veicolo non c'è più, yaw, neon: luce sotto la scocca (0..1), left: veicoli lasciati, traffic: auto del traffico, cam }
+  update(C) {
+    const W = this.world, c = C.car, cx = C.cam.x, cz = C.cam.z; this.n = 0;
+    { const g = c.air ? W.surfaceAt(c.x, c.z, c.y) : c.y; if (!C.via) this.put(C.veh, c.x, g, c.z, C.yaw, c.pitch, c.roll, Math.max(0, c.y - g), 1 - 0.55 * C.neon); }
+    for (const o of C.left) if (Math.abs(o.x - cx) < RT && Math.abs(o.z - cz) < RT) this.put(o.M.veh, o.x, o.y, o.z, o.yaw, o.pit || 0, o.rol || 0, 0, 1);
+    for (const o of C.traffic) {
+      if (Math.abs(o.x - cx) > RT || Math.abs(o.z - cz) > RT || o.dead) continue;
+      const g = o.fly ? W.surfaceAt(o.x, o.z, o.y) : o.y; this.put(o.k, o.x, g, o.z, o.yaw, o.fly ? 0 : o.pitch || 0, 0, Math.max(0, o.y - g), 1);
+    }
+    // in sosta: l'elenco delle vicine si rifà ogni 4 metri (o quando un riquadro finisce di costruirsi)
+    if (!this.at || Math.hypot(cx - this.at[0], cz - this.at[1]) > 4 || (this.t = (this.t || 0) + 1) > 40) {
+      this.at = [cx, cz]; this.t = 0; this.near.length = 0; const T = W.TILE;
+      for (const t of W.tiles.values()) { if (!t.cars || cx < t.ox - RP || cz < t.oz - RP || cx > t.ox + T + RP || cz > t.oz + T + RP) continue; for (const S of t.cars) for (const q of S.items) if (Math.hypot(q[0] - cx, q[1] - cz) < RP) this.near.push(q); }
+    }
+    for (const q of this.near) if (!q._gone && !(q._b && q._b.dead) && q._y !== undefined) { const d = Math.hypot(q[0] - cx, q[1] - cz); this.put(q._v, q[0], q._y, q[1], q[2], q._p || 0, q._r || 0, 0, 1 - sm(RP - 12, RP, d)); }
+    this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) { this.m.instanceMatrix.needsUpdate = true; this.k.needsUpdate = true; }
+  }
+}
