@@ -57,6 +57,19 @@ def vertici(roads, H, X0, Z0, GS, log=print):
     return M.reshape(NZ, NX)
 
 
+def sotto_ponti(ponti, vx, vz, h):
+    """il suolo che spunta dall'impalcato di un ponte vero scende sotto: accanto a due campate dell'autostrada la carreggiata di
+    monte, che sta due metri più su, si prendeva anche i vertici sotto il ponte (denti di prato fin dentro la corsia).
+    ponti: [(punti (x, y, z), larghezza)]; corregge h sul posto e rende quanti vertici ha spostato"""
+    n = 0
+    for pts, w in ponti:
+        ln = shapely.LineString([(x, z) for x, _, z in pts]); L = ln.length; x0, z0, x1, z1 = ln.buffer(w / 2 + 1).bounds; k = np.nonzero((vx > x0) & (vx < x1) & (vz > z0) & (vz < z1))[0]
+        if L < 4 or not len(k): continue
+        Q = shapely.points(vx[k], vz[k]); s = shapely.line_locate_point(ln, Q); yp = np.interp(s, np.r_[0, np.cumsum([np.hypot(b[0] - a[0], b[2] - a[2]) for a, b in zip(pts[:-1], pts[1:])])], [q[1] for q in pts])
+        c = (shapely.distance(ln, Q) < w / 2 + .8) & (h[k] > yp + .3) & (h[k] < yp + 5) & (s > 1.5) & (s < L - 1.5); h[k[c]] = yp[c] - .2; n += int(c.sum())
+    return n
+
+
 def innesti(roads):
     """ascisse di ogni via dove un'altra ci entra o ne esce: r['gi']"""
     T = STRtree([r['line'] for r in roads])

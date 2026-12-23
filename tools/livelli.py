@@ -78,10 +78,11 @@ class Vie:
     def quota(v, p): return np.interp(shapely.line_locate_point(v[0], p), v[2], v[3])
 
 
-def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
+def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None, capi=(None, None)):
     """profilo della galleria abbassato dove una via la scavalca; None se la retta va già bene. collegate(id) -> stazioni vicine
     a un nodo comune: [(stazione, raggio)]. retta: profilo dritto fra gli imbocchi, è quello che dice se una via passa sopra o sotto
-    (il profilo raccordato fa la gobba, e Via Tissoni risultava sopra Via della Fontanassa)"""
+    (il profilo raccordato fa la gobba, e Via Tissoni risultava sopra Via della Fontanassa). capi: pendenze delle strade agli
+    imbocchi, da raggiungere uscendo (senza, Via Tissoni usciva in salita al 16% su una strada che scende: un trampolino)"""
     yr = ys if retta is None else retta
     ln = tu['line']; L = ln.length; hw = tu['w'] / 2 + 1.0; P = shapely.line_interpolate_point(ln, ss); tetto = np.full(len(ss), np.inf)
     for v in vie.vicine(ln, hw + 9):
@@ -103,9 +104,8 @@ def sotto_le_vie(tu, ss, ys, vie, gmax, collegate, visti=None, retta=None):
     D1 = np.zeros((n - 1, n)); D1[np.arange(n - 1), np.arange(n - 1)] = -1 / h; D1[np.arange(n - 1), np.arange(1, n)] = 1 / h
     A0 = D2.T @ (w2[:, None] * D2) + np.diag(np.full(n, 0.002)); b0 = 0.002 * ys
     A0[0, 0] += 1e6; A0[-1, -1] += 1e6; b0 = b0.copy(); b0[0] += 1e6 * ys[0]; b0[-1] += 1e6 * ys[-1]
-    # i capi tengono la pendenza del profilo raccordato: la strada fuori continua così, senza un dosso all'imbocco (gt60)
-    for k, sl in ((0, (ys[1] - ys[0]) / h[0]), (n - 2, (ys[-1] - ys[-2]) / h[-1])):
-        A0 = A0 + 1e5 * np.outer(D1[k], D1[k]); b0 = b0 + 1e5 * sl * D1[k]
+    for k, p in ((0, capi[0]), (n - 2, capi[1])):
+        if p is not None and np.isfinite(p): p = float(np.clip(p, -g, g)); A0 += 2000.0 * np.outer(D1[k], D1[k]); b0 += 2000.0 * p * D1[k]
     for _ in range(40):   # un tetto acceso che tirerebbe su il tubo si spegne
         A = A0 + np.diag(np.where(att, 400.0, 0.0)); b = b0 + np.where(att, 400.0 * np.where(np.isfinite(T), T, 0), 0.0)
         if G.any(): A = A + D1.T @ (np.where(G, 60.0 * h, 0.0)[:, None] * D1); b = b + D1.T @ np.where(G, 60.0 * h * sg * g, 0.0)
@@ -248,3 +248,39 @@ def a_livello(rl, a, b, dk, suolo, su=1.2):
         if ok[k] and s[j] - s[k] > 1.5: out.append((float(s[k]), float(s[j]), dk))
         k = j + 1
     return out
+
+
+def vie_sul_tetto(WAYS, NP):
+    """strade di servizio con level >= 1 dentro un parcheggio multipiano (OSM: building=parking o parking=multi-storey): corrono
+    sul tetto o ai piani, a terra tagliavano in due il palazzo e finivano contro il muro. Tolte da WAYS; restituisce gli id"""
+    C = []
+    for nd, tg in WAYS.values():
+        if (tg.get('building') == 'parking' or tg.get('parking') == 'multi-storey') and len(nd) > 3 and nd[0] == nd[-1] and all(int(k) in NP for k in nd):
+            p = shapely.Polygon([NP[int(k)] for k in nd]).buffer(0)
+            if p.area > 50: C.append(p.buffer(1.5))
+    via = []
+    for w, (nd, tg) in list(WAYS.items()):
+        if tg.get('highway') != 'service' or tg.get('bridge') or tg.get('level', '0')[:1] not in '123456789': continue
+        q = [NP[int(k)] for k in nd if int(k) in NP]
+        if len(q) > 1 and any(shapely.LineString(q).intersection(p).length > 0.5 * shapely.LineString(q).length for p in C): via.append(w); WAYS.pop(w)
+    return via
+
+
+def binari_coperti(WAYS, NP, lung=150.0):
+    """binari segnati tunnel=yes che attraversano solo un capannone (non un monte): restano a terra, il tetto sta sopra"""
+    G = {w: shapely.LineString([NP[int(k)] for k in nd if int(k) in NP]) for w, (nd, tg) in WAYS.items() if tg.get('railway') == 'rail' and tg.get('tunnel') == 'yes' and sum(int(k) in NP for k in nd) > 1}
+    G = {w: g for w, g in G.items() if g.length < lung}; via = set()
+    for nd, tg in WAYS.values() if G else []:
+        if not tg.get('building') or len(nd) < 4 or not all(int(k) in NP for k in nd): continue
+        q = [NP[int(k)] for k in nd]
+        for w, g in G.items():
+            if g.distance(Point(q[0])) < 200 and (p := shapely.Polygon(q).buffer(1.0)).is_valid and p.area < 700 and g.intersection(p).length > 0.6 * g.length: via.add(w)
+    return via
+
+
+def sui_binari(b, rails):
+    """edificio stretto (sotto i 600 m2) con un binario a raso dentro per almeno due terzi della sua lunghezza"""
+    P = b['P']
+    if P.area > 600 or b.get('osmtags', {}) and b['osmtags'].get('building') == 'bridge': return False
+    c = list(P.minimum_rotated_rectangle.exterior.coords); lungo = max(math.dist(c[0], c[1]), math.dist(c[1], c[2]))
+    return any(not rl['bridge'] and rl['line'].intersects(P) and rl['line'].intersection(P).length > 0.66 * lungo for rl in rails)
