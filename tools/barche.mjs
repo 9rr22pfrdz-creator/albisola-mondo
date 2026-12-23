@@ -59,7 +59,7 @@ for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   for (const b of d.b || []) poly(OB, b.r, 3);
   for (const t of d.trees || []) disc(OB, t[0], t[1], 1.0, 1);
   for (const p of d.props || []) disc(OB, p[0], p[1], 0.9, 1);
-  for (const c of d.cars || []) disc(OB, c[0], c[1], 2.4, 1);
+  for (const c of [...(d.cars || []), ...((d.su && d.su.cars) || [])]) disc(OB, c[0], c[1], 2.4, 1);
   for (const u of d.umb || []) disc(OB, u[0], u[1], 1.4, 1);
   for (const p of d.pi || []) { piers.push({ k: p[0], r: p[1] }); poly(PI, p[1], 1); }
 }

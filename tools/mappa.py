@@ -28,7 +28,7 @@ CH = 8                         # riquadri per lato di un pezzo (1600 m)
 W, H = NTX * PX, NTZ * PX
 
 # tavolozza della mappa, scura e leggibile (il mondo lontano ha i suoi colori veri: tools/lontano.py, gt60)
-LC_GAME = np.array([[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
+LC_GAME = np.array([[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128],
                     [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]], np.float32)
 PAL = {
     'map': dict(lc=LC_GAME * 0.42, sea=(26, 58, 88), shallow=(44, 86, 116), grass=(38, 54, 30), dirt=(78, 70, 56),

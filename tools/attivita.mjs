@@ -66,7 +66,7 @@ for (const f of fs.readdirSync(path.join(root, 'data/t')).sort()) {
   }
   for (const t of d.trees || []) disc(t[0], t[1], 1.0, 1);
   for (const p of d.props || []) disc(p[0], p[1], 0.9, 1);
-  for (const c of d.cars || []) disc(c[0], c[1], 2.4, 1);
+  for (const c of [...(d.cars || []), ...((d.su && d.su.cars) || [])]) disc(c[0], c[1], 2.4, 1);
   for (const u of d.umb || []) disc(u[0], u[1], 1.4, 1);
   for (const w of d.wl || []) line(w[0] >= 9 ? w[2].filter((_, k) => k % 3 < 2) : w[2], 0.5, 2);   // guardrail, New Jersey e bordi dell'autostrada (tipi da 9 in su) hanno anche la quota (x, z, y): letti a coppie facevano muri finti per tutta la mappa
   for (const u of d.fu || []) disc(u[0], u[1], Math.max(u[3], u[4]) / 2 + 2, 3);
