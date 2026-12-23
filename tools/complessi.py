@@ -13,7 +13,7 @@ cadono via palazzi, auto, alberi, arredo, righe e superfici vecchi; tieni/togli:
  quote: terreno, in ordine: r (poligono) con y o piano [tre punti s,t,y], oppure linea [s,t,y] larga w; sfuma = raccordo in metri
  suolo: superfici a terra (asfalto, pave, erba)      corpi: palazzi (y0, y1; vetrine = lati con negozi)   negozi: [corpo, nome, tipo, s, t]
  piani: solai (y o piano, sp spessore, k asfalto|cemento|pave|erba, gente = ci si cammina); chi viene prima ha la precedenza a pari quota
- scale: gradinate da a a b     muri: y1 fissa o "terra" (sostiene il terreno dalla parte fuori: 1 sinistra, -1 destra)
+ scale: gradinate da a a b     muri: y1 fissa o "terra" (sostiene il terreno dalla parte fuori: 1 sinistra, -1 destra; capi = [1, 1] cala fino a terra ai due capi)
  parapetti, pilastri, pensiline, cassoni (fioriere, lucernari), stalli ([s, t0, t1, profondità, verso]; stalli_u per file lungo s:
  [t, s0, s1, profondità, verso]), righe, luci (plafoniere), lampioni (a = braccio, gradi da s verso t), alberi
 Nel riquadro finisce la chiave cx (la disegna js/complesso.js): p solai, e fasce, w muri e parapetti, c pilastri, l luci, r righe,
@@ -236,9 +236,14 @@ def stendi():
                 a, b = P[max(0, k - 1)], P[min(len(P) - 1, k + 1)]; dx, dt = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dt) or 1; nx, nt = -dt / L * f_, dx / L * f_
                 fuo, den = W(p[0] + nx * 4, p[1] + nt * 4), W(p[0] - nx, p[1] - nt); D_ = 7.0
                 while D_ > 1 and VIE.distance(Point(W(p[0] + nx * D_, p[1] + nt * D_))) < .3: D_ -= .5
-                est = W(p[0] + nx * D_, p[1] + nt * D_); yi = solaio(*den, 17); yi = quota(*den) if yi is None else yi; V.append([W(*p), est, max(quota(*W(p[0] + nx * D_ * f, p[1] + nt * D_ * f), H0) for f in (.3, .6, 1)), yi, quota(*est, H0)])
+                est = W(p[0] + nx * D_, p[1] + nt * D_); yi = solaio(*den, 17); yi = quota(*den) if yi is None else yi; V.append([W(*p), est, max(quota(*W(p[0] + nx * D_ * f, p[1] + nt * D_ * f), H0) for f in (.15, .35)), yi, quota(*est, H0)])
             for k, (p, fuo, yo, yi, _) in enumerate(V):
                 m = [v[2] for v in V[max(0, k - 1):k + 2]]; V[k][4:] = [max(max(m) + .15, yi + .9), V[k][4]]
+            LG = [0.0]
+            for v, w_ in zip(V, V[1:]): LG.append(LG[-1] + math.dist(v[0], w_[0]))
+            for k, v in enumerate(V):   # ai capi segnati il muro cala fino a terra e il terreno fa scarpata
+                for lib, e in zip(q.get('capi', (0, 0)), (LG[k], LG[-1] - LG[k])):
+                    if lib: v[4] = min(v[4], v[3] + .3 + e * .55)
             for v, w_ in zip(V, V[1:]):
                 A_, B_ = v[0], w_[0]; ta, tb = sotto_ponte(*A_, v[4]), sotto_ponte(*B_, w_[4]); r = riq((A_[0] + B_[0]) / 2, (A_[1] + B_[1]) / 2)
                 r.cx['w'].append([q['k'], *map(R, (*A_, *B_, v[3] - .5, w_[3] - .5, ta, tb, .35, (v[3] + w_[3]) / 2)), 0])
