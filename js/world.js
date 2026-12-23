@@ -419,10 +419,11 @@ function sullaVia(v, K, x, z) {
 // una media pesata dalla distanza dal bordo (rampe che si staccano, canne che si toccano): spostandosi non si salta mai
 const _sv = { y: 0, tubo: false };
 // chi sta sul suolo sopra una galleria poco profonda, o ci salta, non cade nel tubo (gt60): l'auto dà la quota vera delle ruote, gli
-// altri una quota con un margine (da -0,6 a +0,6 m). Dove il terreno è aperto (imbocco) la volta non c'è e vale il tubo
+// altri una quota con un margine (da -0,6 a +0,6 m). Dove il terreno è aperto (imbocco) la volta non c'è e vale il tubo. Su oltre 1,6:
+// la telecamera, che in galleria sta in alto dietro l'auto e deve restare nel tubo
 function sullaVolta(ty, x, z, y, g, su, t) {
   if (su < 1 && ty < y - 0.8 && g < y + 0.4 && g > y - 0.4) return true;
-  if (g < ty + 1.2 || y < g - 0.65 || (su < 1 && y < g)) return false;
+  if (su > 1.6 || g < ty + 1.2 || y < g - 0.65 || (su < 1 ? y < g : y > g + 0.9)) return false;
   return !(t && t.ho && t.ho.has(Math.floor((z - t.oz) / t.gs) * t.cpt + Math.floor((x - t.ox) / t.gs)));
 }
 function suVia(V, x, z, y, g, su, t) {
