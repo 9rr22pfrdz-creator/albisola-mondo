@@ -2,15 +2,15 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt60';
-import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt60';
-import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt60';
-import { VOLO, abbandona, startAir } from './volo.js?v=gt60';
-import { CameraVolo } from './volocam.js?v=gt60';
-import { VoloAudio } from './voloaudio.js?v=gt60';
-import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt60';
-import { Quota } from './quota.js?v=gt60';
-import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt60';
+import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt61';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt61';
+import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt61';
+import { VOLO, abbandona, startAir } from './volo.js?v=gt61';
+import { CameraVolo } from './volocam.js?v=gt61';
+import { VoloAudio } from './voloaudio.js?v=gt61';
+import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt61';
+import { Quota } from './quota.js?v=gt61';
+import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt61';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini
@@ -42,7 +42,8 @@ export class Velivoli {
     const s = this.sg; if (Math.abs(x - s.x) + Math.abs(z - s.z) < 3) return s.v; s.x = x; s.z = z;
     for (const c of this.campi) { for (const p of c.pista || []) { const dx = p.bx - p.ax, dz = p.bz - p.az, L = Math.hypot(dx, dz) || 1, t = ((x - p.ax) * dx + (z - p.az) * dz) / L, d = Math.abs((x - p.ax) * dz - (z - p.az) * dx) / L; if (t > -12 && t < L + 12 && d < p.w / 2 + 2) return (s.v = p.tipo === 'erba' ? 1 : 0); }
       for (const p of [...(c.posti || []), ...(c.eliporti || [])]) if (Math.hypot(x - p.x, z - p.z) < 26) return (s.v = 0); }
-    const w = this.C.world, q = w.tileAt(x, z); if (q && q.im && Math.max(w.roadAt(x, z), w.paveAt(x, z)) > 0.45) return (s.v = 0);
+    const w = this.C.world, q = w.tileAt(x, z); if (!q) s.x = 1e9;   // riquadro non ancora arrivato: la prossima volta si richiede
+    if (q && q.im && Math.max(w.roadAt(x, z), w.paveAt(x, z)) > 0.45) return (s.v = 0);
     const r = w.nearestRoad(x, z, 14); return (s.v = r && Math.hypot(r.x - x, r.z - z) < (r.hw || 3) + 1.5 ? 0 : 2);
   }
   // ---------- velivoli fermi ai loro posti: da lontano un modello semplice (due disegni), da vicino quello vero, che è un veicolo lasciato (LEFT)
@@ -166,7 +167,7 @@ export class Velivoli {
     const v = VEHICLES[veh], { help, isTouch, car, OPT } = this.C; azzeraVolo(); this.q.lontani(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
     if (car.A) car.A.solo = false;   // uno lasciato in volo e atterrato da sé: di nuovo ai comandi
     if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni SU, il rotore va a regime e si sale; GIÙ scende. La levetta sinistra lo porta avanti e indietro' + (OPT.volo === 'libero' ? ' e di lato; i due pulsanti TIMONE lo girano.' : ' e lo gira; i due pulsanti DI LATO lo spostano di fianco.') : 'Elicottero: tieni Maiusc (o W), il rotore va a regime e si sale; Spazio scende. W e S avanti e indietro, ' + (OPT.volo === 'libero' ? 'A e D di lato, Q ed E girano.' : 'A e D girano, Q ed E di lato.'), 11, subito);
-    else help.tip(v.air ? 'aereo2' : 'idro2', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, ' + (OPT.volY === 'inv' ? 'spinta in su' : 'tirata giù') + ' alza il muso. Dai tutta manetta sulla pista' + (v.air ? '' : ' o in mare aperto') + ' e si stacca da solo.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. ' + (OPT.volY === 'inv' ? 'Freccia su (W) alza il muso, giù (S) lo abbassa,' : 'Freccia giù (S) alza il muso, su (W) lo abbassa,') + ' A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' sulla pista' : ' in mare aperto') + ' e si stacca da solo.', 12, subito);
+    else help.tip(v.air ? 'aereo2' : 'idro2', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, ' + (OPT.volY === 'inv' ? 'spinta in su' : 'tirata giù') + ' alza il muso. Tutta manetta su una pista, una strada o un prato lungo' + (v.air ? '' : ' (o in mare aperto)') + ' e, presa velocità, alza il muso.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. ' + (OPT.volY === 'inv' ? 'Freccia su (W) alza il muso, giù (S) lo abbassa,' : 'Freccia giù (S) alza il muso, su (W) lo abbassa,') + ' A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' su una pista, una strada o un prato lungo' : ' in mare aperto') + ' e, presa velocità, alza il muso.', 12, subito);
   }
   // ---------- eventi del volo (car.events): true se è tutto fatto qui
   evento(e) {

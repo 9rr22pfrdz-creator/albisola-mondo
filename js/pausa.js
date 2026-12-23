@@ -6,7 +6,7 @@
 //   { t, bar: { a, b, p, get, set, f } }  barra { t, az: [{ t, act }] }  le azioni stanno nel dettaglio
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
-import { icona, metti } from './icone.js?v=gt60';
+import { icona, metti } from './icone.js?v=gt61';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

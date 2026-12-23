@@ -207,14 +207,17 @@ function groundStep(car, A, P, dt, thr, brk, pw, inp) {
 function wingGround(car, A, P) {
   const v = Math.abs(car.u); if (v < 0.3) return; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), sg = Math.sign(car.u), y = car.y + (P.up > 2.5 && !P.jet ? 1.6 : 1);
   A.hitCD = Math.max(0, (A.hitCD || 0) - 1 / 120);
+  for (const c of A.near) {   // pali, tronchi, cartelli lungo tutta l'ala
+    if (!c.c || !c.b || c.b.dead || c.b.car) continue; const dx = c.c[0] - car.x, dz = c.c[1] - car.z, a = dx * fx + dz * fz, l = dx * fz - dz * fx; if (Math.abs(a) > 0.7 + c.c[2] || Math.abs(l) > P.span / 2 + c.c[2]) continue;
+    const g = c.y0 ?? (c.y0 = car.w.groundAt(c.c[0], c.c[1])), H = c.y1 !== undefined ? c.y1 - g : c.b.mode === 'topple' ? Math.max(1.5, c.b.len) : 1.6; if (y > g + H || y < g - 1) continue;
+    if (car.w.smash) car.w.smash(c.b, fx * car.u, fz * car.u, c.c[0], c.c[1]); if (v > 4 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: clamp(v * 0.35, 2, 12), o: 0, nx: -fx * sg, nz: -fz * sg, rad: 1, c: null }); }
+    car.u *= 1 - Math.min(0.3, c.b.mass * 1.5); car.r += Math.sign(l) * sg * Math.min(0.9, v * 0.05) * Math.min(1, Math.abs(l) / 3);
+  }
   for (const s of [-1, 1]) for (const h of [P.span / 2 - 0.2, P.span * 0.3]) {
-    const x = car.x + fz * h * s, z = car.z - fx * h * s, q = touch(car, A, x, y, z, 0.25); if (!q || q.crown) continue;
-    if (q.small) {
-      if (q.c.b) car.w.smash && car.w.smash(q.c.b, fx * car.u, fz * car.u, x, z); else if (q.c.w && car.w.smashWall) car.w.smashWall(q.c, fx * car.u, fz * car.u);
-      if (v > 4 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: clamp(v * 0.35, 2, 12), o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null }); } car.u *= 0.93; car.r += s * sg * Math.min(0.9, v * 0.05); continue;
-    }
+    const x = car.x + fz * h * s, z = car.z - fx * h * s, q = touch(car, A, x, y, z, 0.25); if (!q || q.crown || q.c.b && !q.c.b.car) continue;
+    if (q.small) { if (q.c.w && car.w.smashWall) car.w.smashWall(q.c, fx * car.u, fz * car.u); if (v > 4 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: clamp(v * 0.2, 2, 8), o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null }); } car.u *= 0.97; continue; }   // muretti e siepi
     const vn = -(fx * q.nx + fz * q.nz) * car.u; if (v > 20 && vn > 8) return void schianta(car, A, v, 'palazzo');
-    if (v > 2 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: Math.min(16, v), o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null }); } car.u *= vn > 1 ? -0.15 : 0.9; car.r += s * sg * Math.min(1, v * 0.1); car.x += q.nx * Math.min(0.3, q.pen); car.z += q.nz * Math.min(0.3, q.pen); if (vn > 1) A.lev = 0; return;
+    if (v > 2 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: vn > 1 ? Math.min(16, v) : clamp(v * 0.3, 2, 7), o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null }); } car.u *= vn > 1 ? -0.15 : 0.985; car.r += s * sg * Math.min(1, v * 0.1); car.x += q.nx * Math.min(0.3, q.pen); car.z += q.nz * Math.min(0.3, q.pen); if (vn > 1) A.lev = 0; return;
   }
 }
 function schianta(car, A, v, how) { car.fly = car.air = false; A.V = [0, 0, 0]; car.u *= 0.1; car.v = 0; A.lev = A.eng = 0; car.events.push({ t: 'crash', v: Math.max(9, v), how, x: car.x, z: car.z }); }
@@ -237,7 +240,7 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
   } else {
     if (edge) x = edge * 0.95;
     // non si chiede più di quanto le ali reggano a questa velocità: è quello che evita lo stallo in virata
-    const nav = Math.min(P.nm, 0.86 * q2), fm = Math.min(P.fi, Math.acos(clamp(1 / Math.max(1.02, nav), 0, 1)));
+    const nav = Math.min(P.nm, 0.9 * q2), fm = Math.min(P.fi, Math.acos(clamp(1 / Math.max(1.02, nav), 0, 1)));
     if (!edge && !A.solo) x = clamp(x + I.y * 0.22, -1, 1);   // il timone tira giù anche un po' l'ala da quella parte
     const db = near2(x * fm - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
     let gT = y >= 0 ? y * P.gu : y * P.gd; const r = v / P.vs, tira = clamp(1 - y * 1.3, 0, 1);

@@ -1,23 +1,23 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt60';
-import { buildScale } from './scale.js?v=gt60';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt61';
+import { buildScale } from './scale.js?v=gt61';
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt60';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt60';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt60';
-import { PorticoBuilder } from './portici.js?v=gt60';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt60';
-import { garageRoom } from './workshop.js?v=gt60';
-import { pendenza } from './ombre.js?v=gt60';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt60';
-import { Lontano } from './lontano.js?v=gt60';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt60';
-import { buildCaselli } from './caselli.js?v=gt60';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt60';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt60';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt61';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt61';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt61';
+import { PorticoBuilder } from './portici.js?v=gt61';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt61';
+import { garageRoom } from './workshop.js?v=gt61';
+import { pendenza } from './ombre.js?v=gt61';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt61';
+import { Lontano } from './lontano.js?v=gt61';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt61';
+import { buildCaselli } from './caselli.js?v=gt61';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt61';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt61';
 
-const V = 'gt60';
+const V = 'gt61';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -123,7 +123,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       #endif
       vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
       vec3 pave = texture2D(tPave, w * 0.42).rgb;
-      vec3 grass = vec3(0.34, 0.50, 0.22) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
+      vec3 grass = vec3(0.29, 0.43, 0.185) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
       vec3 c = base;
       #ifdef LONTANO   // qui B alto sotto la pavimentazione vuol dire piastrelle arancioni

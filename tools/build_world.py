@@ -23,6 +23,7 @@ from shapely.geometry import Point, Polygon, LineString, MultiPolygon, MultiLine
 from shapely.ops import unary_union, substring, polygonize, linemerge
 from PIL import Image, ImageDraw, ImageFilter
 import geo, osmload, fonti_extra, livelli
+import bosco as terreno_bosco   # (gt61) prato o sottobosco sotto gli alberi
 
 T0 = time.time()
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1970,10 +1971,19 @@ def orto_cov(x, z): return (int((x - X0) // TILE), int((z - Z0) // TILE)) in ORT
 CPT = int(TILE / GS)
 for (i_, j_), C_ in ORTO_CLS.items():
     can = np.asarray(Image.fromarray((C_ == 2).astype(np.uint8) * 255).resize((CPT, CPT), Image.BOX)) / 255.0
+    can = np.maximum(can, np.asarray(Image.fromarray(terreno_bosco.fitto(ORTO_CLS, i_, j_, TILE)).resize((CPT, CPT), Image.BOX)) * 0.95)   # nel bosco fitto le radure di un passo restano sottobosco (gt61)
     sl = (slice(j_ * CPT, (j_ + 1) * CPT), slice(i_ * CPT, (i_ + 1) * CPT))
     cur = LC[sl]
     new = np.where(can > 0.45, 1, np.where(can > 0.2, 2, np.where(cur == 5, 5, 9)))
     LC[sl] = np.where(np.isin(cur, (1, 2, 5, 9)), new, cur)
+# al confine coi riquadri senza ortofoto la vegetazione misurata prosegue ancora un po', con un margine irregolare: se no restava il
+# taglio dritto del riquadro fra il bosco vero e quello supposto (gt61)
+if ORTO_CLS:
+    mis_ = np.zeros((NZ, NX), bool)
+    for i_, j_ in ORTO_CLS: mis_[j_ * CPT:(j_ + 1) * CPT, i_ * CPT:(i_ + 1) * CPT] = True
+    ds_, (jv_, iv_) = ndimage.distance_transform_edt(~mis_, return_indices=True)
+    vic_ = LC[jv_, iv_]; pr_ = ~mis_ & (ds_ * GS < np.clip((noise - 0.3) * 250, 0, 80)) & np.isin(LC, (1, 2, 9)) & np.isin(vic_, (1, 2, 9))
+    LC[pr_] = vic_[pr_]; del mis_, ds_, jv_, iv_, vic_, pr_
 log('ortofoto: riquadri con copertura misurata', len(ORTO_CLS))
 LC[SEA] = 4
 log('copertura', np.bincount(LC.ravel(), minlength=10))
@@ -4204,9 +4214,12 @@ for tj in range(NTZ):
         bch = np.where(g_ > 0, 128 + (g_ * 127) // 255, 128 - (d_ * 128) // 255).clip(0, 255).astype(np.uint8)
         if (ti, tj) in ORTO_CLS:   # prati e aiuole misurati sull'ortofoto, fuori da asfalto e marciapiedi
             C_ = np.asarray(Image.fromarray(ORTO_CLS[(ti, tj)]).resize((TPX, TPX), Image.NEAREST))
-            gm = (C_ == 1) | ndimage.binary_erosion(C_ == 2, iterations=2)
-            gm &= (np.array(chans[0]) < 96) & (np.array(chans[1]) < 96)   # ad almeno 0.3 m da asfalto e pavimentazione
-            bch = np.where(gm, np.maximum(bch, 255), bch).astype(np.uint8)
+            fuori = (np.array(chans[0]) < 96) & (np.array(chans[1]) < 96)   # ad almeno 0.3 m da asfalto e pavimentazione
+            bch = np.where((C_ == 1) & fuori, 255, bch).astype(np.uint8)
+            # sotto le chiome: prato se gli alberi sono radi, sottobosco dov'è fitto (tools/bosco.py). I sentieri sterrati restano (gt61)
+            bo_ = np.asarray(Image.fromarray(terreno_bosco.bosco(terreno_bosco.fitto(ORTO_CLS, ti, tj, TILE)).astype(np.float32)).resize((TPX, TPX), Image.BILINEAR))
+            ch_ = ndimage.binary_erosion(C_ == 2, iterations=2) & fuori
+            bch = np.where(ch_ & (bo_ < 0.5), np.maximum(bch, (128 + 127 * (1 - bo_)).astype(np.uint8)), np.where(ch_ & (bch >= 128), (128 + 127 * (1 - bo_)).astype(np.uint8), bch)).astype(np.uint8)
         # sotto asfalto e pavimentazione il canale B non serve a prato e sterrato: lì vale 0 = lastricato, altrimenti neutro
         am_ = np.array(chans[0]) >= 128; pm_ = np.array(chans[1]) >= 128
         bch = np.where(am_ | pm_, np.maximum(bch, 128), bch).astype(np.uint8)
