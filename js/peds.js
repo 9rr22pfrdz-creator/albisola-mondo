@@ -174,14 +174,14 @@ export class Crowd {
     const L = this.blo, PS = this.passi, W = this.world; let s = 0; for (const b of L) s += Math.max(0.02, b.w - b.n); let r = Math.random() * s, b = L[0]; for (const q of L) { r -= Math.max(0.02, q.w - q.n); if (r <= 0) { b = q; break; } }
     for (let k = 0; k < 6; k++) {
       const x = b.x + Math.random() * 25, z = b.z + Math.random() * 25; if (PS.cella(PS.gx(x), PS.gz(z)) !== PAV) continue;
-      const d = (x - C.x) ** 2 + (z - C.z) ** 2; if (d < (this.fill ? 64 : 324) || (!this.svelto && d > 80 * 80) || (!this.fill && this.visto(C, x, z)) || Math.abs(W.surfaceAt(x, z) - C.y) > 30) continue;
+      const d = (x - C.x) ** 2 + (z - C.z) ** 2; if (d < (this.fill ? 64 : 324) || (!this.svelto && d > 80 * 80) || (!this.fill && this.visto(C, x, z)) || Math.abs(W.suolo(x, z) - C.y) > 30) continue;
       if (this.near(x, z, 1.2, null)) continue; let busy = false; for (const q of B) if ((q.x - x) ** 2 + (q.z - z) ** 2 < 9) { busy = true; break; } if (busy) continue;
       const n = this.spawnGroup(x, z, b.zn, C.hour, this.fill); this.alive += n; b.n += n; return;
     }
   }
   add(x, z, type, sex) {
     const i = this.slots.indexOf(null); if (i < 0) return null;
-    const W = this.world, y = W.surfaceAt(x, z);
+    const W = this.world, y = W.suolo(x, z);
     const D = person(type, sex);
     const p = { i, type, sex, x, z, y, a: Math.random() * Math.PI * 2, ta: 0, speed: 0, ph: Math.random() * 6, ground: true, swim: false, vy: 0, stun: 0, idleT: Math.random() * 9,
       stoop: D.stoop, talk: false, v0: D.v, vt: D.v, mode: 'walk', t: 0, steerT: Math.random() * 0.3, cache: [], cx: 1e9, cz: 1e9, ct: 0, pref: Math.random() * 6.28,
@@ -672,11 +672,11 @@ export class Crowd {
     if (n >= this.MAXL || Math.random() > k * 0.5) return;
     for (let t = 0; t < 12; t++) {
       const a = Math.random() * Math.PI * 2, r = rr(30, 64), x = C.x + Math.sin(a) * r, z = C.z + Math.cos(a) * r;
-      if (W.paveAt(x, z) < 0.6 || (r < 52 && this.inView(C.cam, x, z)) || Math.abs(W.surfaceAt(x, z) - C.y) > 30) continue;
+      if (W.paveAt(x, z) < 0.6 || (r < 52 && this.inView(C.cam, x, z)) || Math.abs(W.suolo(x, z) - C.y) > 30) continue;
       let fa = null;   // verso la strada: asfalto a due passi
       for (let j = 0; j < 8 && fa === null; j++) { const b = j * Math.PI / 4, qx = x + Math.sin(b) * 2.2, qz = z + Math.cos(b) * 2.2; if (W.roadAt(qx, qz) > 0.75 && W.paveAt(qx, qz) < 0.4) fa = b; }
       if (fa === null || this.peds.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 144)) continue;
-      const tmp = { x, z, y: W.surfaceAt(x, z), cache: [], cx: 1e9, cz: 1e9, ct: 0 }; this.colliders(tmp); if (this.blocked(tmp, x, z)) continue;
+      const tmp = { x, z, y: W.suolo(x, z), cache: [], cx: 1e9, cz: 1e9, ct: 0 }; this.colliders(tmp); if (this.blocked(tmp, x, z)) continue;
       const p = this.add(x, z, 'lucciola', 'f'); if (!p) return;
       p.mode = 'post'; p.post = { x, z, x0: x, z0: z, a: fa, mt: rr(8, 18) }; p.a = p.ta = fa; p.refT = 0;
       return;
