@@ -112,7 +112,7 @@ export const MANOVRE = {
   verso(c, f) { const o = this._o; for (let d = 5; d < 62; d += 7) { this.ahead(c, d, o); if (Math.hypot(o.x - f.x, o.z - f.z) < 9) return d; } return 0; },
   decide(c, f) {
     const stretto = Math.abs(c.v) < 0.8 && c.who && this._gapOf(c) < 2.4, u = Math.random(), piedi = c.two || c.bici ? 0 : f.sicuro ? (stretto ? 0.15 : 0.04) : 0.07 + (stretto ? 0.14 : 0), gelo = f.sicuro || c.two ? 0.04 : 0.28 - 0.2 * c.ind;
-    if (u < piedi) { f.st = 'piedi'; f.t = 6; return; }
+    if (u < piedi && this.puoLasciare(c)) { f.st = 'piedi'; f.t = 7; return; }
     if (u < piedi + gelo) { f.st = 'fermo'; f.t = 2.5 + Math.random() * 4.5; return; }
     this.scappa(c, f);
   },
@@ -128,15 +128,22 @@ export const MANOVRE = {
   pauraStep(c, f, dt) {
     const d = Math.hypot(c.x - f.x, c.z - f.z); f.tot += dt;
     if (f.st === 'att') { if ((f.t -= dt) <= 0) this.decide(c, f); return -1; }
-    if (f.st === 'fermo') { if ((f.t -= dt) <= 0) { if (Math.random() < 0.12 && !c.two && !c.bici) { f.st = 'piedi'; f.t = 6; } else this.scappa(c, f); } return 0; }
-    if (f.st === 'piedi') { if (Math.abs(c.v) < 0.7 && !c.turn || (f.t -= dt) <= 0) this.esce(c, f); return 0; }
+    if (f.st === 'fermo') { if ((f.t -= dt) <= 0) { if (Math.random() < 0.12 && !c.two && !c.bici && this.puoLasciare(c)) { f.st = 'piedi'; f.t = 6; } else this.scappa(c, f); } return 0; }
+    if (f.st === 'piedi') {   // prima di scendere accosta, e mai in mezzo a un incrocio o in rotonda: chi resta deve poter passare
+      const A = c.route[0], mezzo = c.turn || A.f & RB, qui = !mezzo && c.s > A.c0 + c.L && c.s < A.L - A.c1 - c.L; f.t -= dt; c.pull = 0.3;
+      if (!mezzo && Math.abs(c.v) < 0.7 && (qui || f.t < 5)) { this.esce(c, f); return 0; }
+      if (f.t <= 0) { if (mezzo) this.scappa(c, f); else this.esce(c, f); return 0; }
+      return qui && (c.lat > c.latT - 0.25 || f.t < 4) ? 0 : 4;
+    }
     if ((f.T -= dt) <= 0 && (d > 45 || f.tot > 34)) { c.fear = null; return -1; }   // passata
     if (f.u && !c.turn) { if (c.v < 3.2 && !(c.back > 0) && this.dietrofront(c, true)) f.u = 0; else if ((f.ut += dt) > 3.5) f.u = 0; else return 2.4; }
     // chiuso fra le altre auto: prova a uscirne da dietro, e se proprio non si muove niente ogni tanto molla l'auto e scappa
     if (Math.abs(c.v) < 0.3) f.chiuso += dt; else if (c.v > 2) f.chiuso = 0;
-    if (f.chiuso > 4 && f.st === 'via') { f.chiuso = 1.5; if (!this.dietrofront(c, true) && d < 50 && Math.random() < 0.22 && !c.two && !c.bici) { f.st = 'piedi'; f.t = 3; } }
+    if (f.chiuso > 4 && f.st === 'via') { f.chiuso = 1.5; if (!this.dietrofront(c, true) && d < 50 && Math.random() < 0.22 && !c.two && !c.bici && !c.turn && !(c.route[0].f & RB) && this.puoLasciare(c)) { f.st = 'piedi'; f.t = 3; } }
     return -1;
   },
+  // poche auto lasciate per volta, o la strada si chiude per davvero
+  puoLasciare(c) { let n = 0; for (const q of this.cars) if (q !== c && !q.dead && (q.fled && q.fearAt || q.fear && q.fear.st === 'piedi') && Math.abs(q.x - c.x) + Math.abs(q.z - c.z) < 90) n++; return n < 2; },
   // apre e scappa a piedi: l'auto resta lì (chi scende lo mette il gioco, js/main.js: onBail)
   esce(c, f) {
     if (c.turn && Math.abs(c.v) > 3) { f.t = 1; return; }

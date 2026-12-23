@@ -1101,6 +1101,7 @@ export class Traffic {
       const visto = this.inView(c.x, c.z, 330);
       if (d0 > (visto ? 335 : R_DROP - (P.sp > 14 ? 60 : 0)) + (visto ? this.avanti || 0 : 0) && !c.keep) { c.dead = true; continue; }
       if (!c.keep && !visto && ((c.idle > 25 && d0 > 60) || (c.idle > 70 && d0 > 22))) { c.dead = true; continue; }   // rimasta bloccata: ultima risorsa, sparisce quando nessuno guarda
+      if (c.fled && c.fearAt && !c.keep && !c.burn && (c.lasc = (c.lasc || 0) + dt) > 25 && !visto && d0 > 25) { c.dead = true; continue; }   // lasciata da chi è scappato: prima o poi qualcuno la porta via, senza farsi vedere (gt60)
       if (c.free) { this.freeStep(c, dt); continue; }
       if (c.park) { c.v = 0; c.brk = 0; continue; }   // fermo al lavoro (js/rescue.js)
       if (c.man) { this.manovra(c, dt); continue; }
