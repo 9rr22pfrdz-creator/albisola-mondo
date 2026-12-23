@@ -15,10 +15,11 @@ import { Lontano } from './lontano.js?v=gt61';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt61';
 import { buildCaselli } from './caselli.js?v=gt61';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt61';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, unisci, marciapiedi, rialzo } from './suoli.js?v=gt61';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt61';
 
 const V = 'gt61';
-const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
+const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function canvasTex(w, h, draw, srgb = true) {
@@ -43,7 +44,7 @@ export function makeTextures() {
   });
   // vecchi marciapiedi liguri: piastrelline quadrate arancioni in gres, rigate
   T.paveOld = canvasTex(256, 256, (g, w, h) => {
-    noise(g, w, h, '#c4683a', 0.1, 5000, 17);
+    noise(g, w, h, '#a2634c', 0.1, 5000, 17);
     const n = 12, c = w / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = i * c, y = j * c, v = ((i * 7 + j * 13) % 5) * 0.025;
@@ -86,17 +87,19 @@ export function makeTextures() {
 
 // ---------------------------------------------------------------- materiali
 export function makeMaterials(T, atlas, atlasTint) {
-  const M = {};
+  const M = {}; M.tLast = lastrico(T, new URLSearchParams(location.search).get('q') || 'mid');   // (gt62) js/suoli.js
   // terreno: colore di base (copertura del suolo) + mappa superfici (asfalto/pavimentazione/prato/sterrato)
   M.terrainBase = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.terrainBase.onBeforeCompile = (sh) => {
-    sh.uniforms.tSplat = { value: null }; sh.uniforms.tAsph = { value: T.asphalt }; sh.uniforms.tPave = { value: T.pave }; sh.uniforms.tGrass = { value: T.grass }; sh.uniforms.tGround = { value: T.ground }; sh.uniforms.tSett = { value: T.sett };
+    sh.uniforms.tSplat = { value: null }; sh.uniforms.tAsph = { value: T.asphalt }; sh.uniforms.tPave = { value: T.pave }; sh.uniforms.tGrass = { value: T.grass }; sh.uniforms.tGround = { value: T.ground }; sh.uniforms.tSett = { value: T.sett }; sh.uniforms.tLast = { value: M.tLast }; sh.uniforms.tMat = { value: null };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#ifdef LONTANO\nuniform vec4 wBox;\n#else\nattribute vec2 suv;\n#endif\nvarying vec2 vSuv; varying vec3 vWp;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = (modelMatrix * vec4(position,1.0)).xyz;\n#ifdef LONTANO\nvSuv = vec2(vWp.x - wBox.x, wBox.w - vWp.z + wBox.y) / wBox.zw;\n#else\nvSuv = suv;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D tSplat, tAsph, tPave, tGrass, tGround, tSett; varying vec2 vSuv; varying vec3 vWp;
       #ifdef LONTANO
       uniform sampler2D tBase, tPaveOld;
+      #else
+      ${GSUOLI}${GLSL_MAPPA}
       #endif`)
       .replace('#include <color_fragment>', `
       #ifdef LONTANO   // 2,5 m per pixel invece di 0,4: bordi più morbidi
@@ -122,7 +125,12 @@ export function makeMaterials(T, atlas, atlasTint) {
       gr = smoothstep(0.6, 0.9, sp.b); di = 1.0 - smoothstep(0.1, 0.4, sp.b);
       #endif
       vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
+      #ifdef LONTANO
       vec3 pave = texture2D(tPave, w * 0.42).rgb;
+      #else   // (gt62) il materiale di quel pezzo di marciapiede o di piazza; nell'asfalto rappezzi e crepe larghi, che da lontano spariscono
+      vec2 wdx = dFdx(w), wdy = dFdy(w), mt = matAt(vSuv); vec3 pave = lastrico(w, wdx, wdy, mt.x, mt.y, sp.g > 0.998 ? 9.0 : (sp.g - 0.5) * 2.4);
+      asph *= 0.42 + 1.16 * trama(w, wdx, wdy, 14).r * (0.96 + 0.08 * texture2D(tGround, w * 0.019).r);
+      #endif
       vec3 grass = vec3(0.29, 0.43, 0.185) * (0.75 + 0.5 * texture2D(tGrass, w * 0.3).r);
       vec3 dirt = vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * texture2D(tGround, w * 0.21).r);
       vec3 c = base;
@@ -142,12 +150,12 @@ export function makeMaterials(T, atlas, atlasTint) {
       if (st > 0.01) c = mix(c, texture2D(tSett, w * 0.390625).rgb * (1.0 - edge * 0.12), st);
       diffuseColor.rgb *= c;`);
   };
-  M.terrainBase.customProgramCacheKey = () => 'terrain3';
+  M.terrainBase.customProgramCacheKey = () => 'terrain4b';
   // stesso asfalto del terreno (stessa texture e tinta) per impalcati dei ponti; marciapiedi rialzati
   M.deckAsph = new THREE.MeshLambertMaterial({ map: T.asphalt, color: new THREE.Color(0.92, 0.92, 0.92), side: THREE.DoubleSide });
   M.swGrey = new THREE.MeshLambertMaterial({ map: T.pave });
   M.swOld = new THREE.MeshLambertMaterial({ map: T.paveOld });
-  M.kerb = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  M.marciapiede = matMarciapiede(M.tLast);
 
   // facciate: atlante + colori per palazzo; uv = (campate, piani)
   M.facade = new THREE.MeshLambertMaterial({});
@@ -235,7 +243,7 @@ export function makeMaterials(T, atlas, atlasTint) {
 
   M.roof = new THREE.MeshLambertMaterial({ vertexColors: true, map: T.roofTile });
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
-  M.decal = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  M.decal = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: foglioSegni(), alphaTest: 0.4 });   // la mappa: segni a terra (gt62); le righe usano la casella bianca
   M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85 });
   // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
   M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -799,7 +807,7 @@ export class World {
     const M = this.M, C = this.CPT, n = C + 1, GS = this.GS;
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
-    sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
+    unisci(d); sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [], ho: d.ho ? new Set(d.ho) : null, gs: GS, cpt: C };   // lc e props: js/passi.js (sabbia, fermate, panchine)
     if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
     this.tiles.set(k, t); this.impalca(t);
@@ -843,8 +851,8 @@ export class World {
     const splat = new THREE.Texture(im); splat.needsUpdate = true; splat.flipY = true; splat.colorSpace = THREE.NoColorSpace;
     splat.wrapS = splat.wrapT = THREE.ClampToEdgeWrapping; splat.anisotropy = 4;
     const tmat = M.terrainBase.clone();
-    tmat.onBeforeCompile = (sh, r) => { M.terrainBase.onBeforeCompile(sh, r); sh.uniforms.tSplat.value = splat; };
-    tmat.customProgramCacheKey = () => 'terrain2';
+    const tMat = mappaMateriali(d); tmat.onBeforeCompile = (sh, r) => { M.terrainBase.onBeforeCompile(sh, r); sh.uniforms.tSplat.value = splat; sh.uniforms.tMat.value = tMat; }; if (d.su && d.su.mt) (t.own || (t.own = [])).push(tMat);
+    tmat.customProgramCacheKey = () => 'terrain4';
     t.splat = splat; t.tmat = tmat;
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
     // (gt60) il terreno lontano ha maglie di 20 m e questo di 2,5: sul bordo scartano anche di metri (in su o in giù) e fra i due restava una
@@ -1235,8 +1243,8 @@ export class World {
         strip([cx - fx * 1.5, cz - fz * 1.5, cx + fx * 1.5, cz + fz * 1.5], 0.5, COL[0], 0.04);
       }
     }
-    if (!P.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    const UV = []; posaSegni(d.su && d.su.sg, P, C, UV, (x, z) => this.groundAt(x, z)); if (!P.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
     g.computeVertexNormals(); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, this.M.decal); m.receiveShadow = true; group.add(m); t.dec = g;
   }
@@ -1739,63 +1747,9 @@ export class World {
     }
   }
 
-  // marciapiedi rialzati (13 cm) con cordolo di pietra: piano con la texture (lastre grigie o vecchie piastrelle arancioni),
-  // fascia del cordolo e fronte verso la strada; l'auto ci sale e scende (surfaceAt), senza urto
-  buildSidewalks(t, d, group) {
-    t.swGrid = null; if (!d.sw || !d.sw.length) return;
-    const H = 0.13, KW = 0.15, CELL = 8, grid = new Map(), segs = [];
-    const P = [[], []], U = [[], []], KP = [], KC = [];
-    const KERB = [0.66, 0.66, 0.64], KSIDE = [0.55, 0.55, 0.54];
-    const tri = (k, a, b, c) => { P[k].push(...a, ...b, ...c); for (const v of [a, b, c]) U[k].push(v[0] * 0.42, v[2] * 0.42); };
-    const kq = (a, b, c, e, col) => { KP.push(...a, ...b, ...c, ...a, ...c, ...e); for (let i = 0; i < 6; i++) KC.push(...col); };
-    for (const [kind, w, pts] of d.sw) {
-      const n = pts.length / 2; if (n < 2) continue;
-      const nrm = [];   // normale a destra in ogni vertice (media dei tratti vicini)
-      for (let q = 0; q < n; q++) {
-        let sx = 0, sz = 0;
-        for (const e of [q - 1, q]) { if (e < 0 || e + 1 >= n) continue; const dx = pts[e * 2 + 2] - pts[e * 2], dz = pts[e * 2 + 3] - pts[e * 2 + 1], L = Math.hypot(dx, dz) || 1; sx += -dz / L; sz += dx / L; }
-        const L = Math.hypot(sx, sz) || 1; nrm.push([sx / L, sz / L]);
-      }
-      const V = [];   // per vertice: cordolo basso, cordolo alto, fine fascia, bordo esterno
-      for (let q = 0; q < n; q++) {
-        const x = pts[q * 2], z = pts[q * 2 + 1], [rx, rz] = nrm[q], g0 = this.groundAt(x, z);
-        const xo = x + rx * w, zo = z + rz * w, go = Math.max(g0 - 0.05, Math.min(g0 + 0.12 * w, this.groundAt(xo, zo)));   // il marciapiede segue il cordolo, mai il versante
-        V.push({ lo: [x, g0 - 0.06, z], k0: [x, g0 + H, z], k1: [x + rx * KW, g0 + H + 0.003, z + rz * KW], o: [xo, go + H, zo] });
-      }
-      for (let q = 0; q + 1 < n; q++) {
-        const A = V[q], B = V[q + 1];
-        tri(kind, A.k1, B.o, B.k1); tri(kind, A.k1, A.o, B.o);
-        kq(A.k0, A.k1, B.k1, B.k0, KERB); kq(A.lo, A.k0, B.k0, B.lo, KSIDE);
-        const ax = pts[q * 2], az = pts[q * 2 + 1], bx = pts[q * 2 + 2], bz = pts[q * 2 + 3], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
-        const sg = [ax, az, dx / L, dz / L, -dz / L, dx / L, L, w]; const id = segs.length; segs.push(sg);
-        const x0 = Math.min(ax, bx) - w, x1 = Math.max(ax, bx) + w, z0 = Math.min(az, bz) - w, z1 = Math.max(az, bz) + w;
-        for (let ci = Math.floor((x0 - t.ox) / CELL); ci <= Math.floor((x1 - t.ox) / CELL); ci++) for (let cj = Math.floor((z0 - t.oz) / CELL); cj <= Math.floor((z1 - t.oz) / CELL); cj++) {
-          const key = ci * 1000 + cj; if (!grid.has(key)) grid.set(key, []); grid.get(key).push(id);
-        }
-      }
-      for (const [E, s] of [[V[0], 1], [V[n - 1], -1]]) kq(E.lo, E.o.map((v, i) => i === 1 ? v - H - 0.06 : v), E.o, E.k0, KSIDE);   // testate
-    }
-    t.swGrid = { grid, segs, CELL, H };
-    for (const k of [0, 1]) {
-      if (!P[k].length) continue;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P[k], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U[k], 2)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, k ? this.M.swOld : this.M.swGrey); m.receiveShadow = true; group.add(m);
-    }
-    if (KP.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(KP, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(KC, 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, this.M.kerb); m.receiveShadow = true; group.add(m);
-    }
-  }
-  // quanto il marciapiede rialza il punto (0 se fuori)
-  sidewalkLift(t, x, z) {
-    const S = t.swGrid; if (!S) return 0;
-    const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return 0;
-    for (const id of l) {
-      const [ax, az, ux, uz, rx, rz, L, w] = S.segs[id], px = x - ax, pz = z - az, al = px * ux + pz * uz, ac = px * rx + pz * rz;
-      if (al >= -0.05 && al <= L + 0.05 && ac >= 0 && ac <= w) return S.H;
-    }
-    return 0;
-  }
+  // marciapiedi rialzati di 13 cm col cordolo di pietra (js/suoli.js): l'auto ci sale e scende (surfaceAt), senza urto
+  buildSidewalks(t, d, group) { const m = marciapiedi(t, d.sw, (x, z) => this.groundAt(x, z), this.M.marciapiede); if (m) { m.receiveShadow = true; group.add(m); } }
+  sidewalkLift(t, x, z) { return rialzo(t, x, z); }
 
   // insegna testuale (cache per testo e colori): fondo c1, scritta c2
   _signTex(txt, c1, c2) {

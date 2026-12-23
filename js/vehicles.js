@@ -170,7 +170,8 @@ function table(key) { let s = 0; const T = []; for (const v of VEHICLES) if (v[k
 const TAB_P = table('w'), TAB_T = table('tw');
 const pick = (T, u) => { const x = u * T.sum; for (const [s, i] of T) if (x < s) return i; return T[T.length - 1][1]; };
 const hash01 = (h) => { let x = (h | 0) * 0x9E3779B1; x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return ((x >>> 0) % 100003) / 100003; };
-export const vehicleFor = (t, h) => pick(TAB_P, hash01(h * 4 + (t & 3)));
+const DUE = []; for (const v of VEHICLES) if (v.two && !v.bici && v.w >= 1) for (let n = Math.max(1, Math.round(v.w)); n--;) DUE.push(v.i);   // (gt62) posti moto (js/suoli.js): tipo 10 in su, mai un'auto
+export const vehicleFor = (t, h) => (t > 9 && DUE.length ? DUE[Math.floor(hash01(h * 4 + (t & 3)) * DUE.length)] : pick(TAB_P, hash01(h * 4 + (t & 3))));
 export const trafficVehicle = (rnd = Math.random(), small = false) => { for (let k = 0; k < 6; k++) { const i = pick(TAB_T, k ? Math.random() : rnd); if (!small || !VEHICLES[i].big) return i; } return VEH.libeccio; };
 // colore: i veicoli con livrea hanno il loro; le vecchie sono spente, le sportive vivaci, le ammiraglie scure
 const VIVID = ['#c41616', '#e8c21a', '#1a56c4', '#e86a12', '#f2f2f2', '#141518', '#1f9a4a', '#c41616'];
