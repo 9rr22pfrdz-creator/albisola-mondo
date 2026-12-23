@@ -5,7 +5,7 @@ import { arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo
 import { buildScale } from './scale.js?v=gt61';
 import * as THREE from 'three';
 import { propGeos, umbrellaGeos } from './models.js?v=gt61';
-import { materialiAlberi, piantaAlberi, alberiLod } from './alberi.js?v=gt61';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt61';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt61';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt61';
 import { PorticoBuilder } from './portici.js?v=gt61';
@@ -1345,8 +1345,8 @@ export class World {
         P.push(x, y + 0.03, z); U.push(0.5 + Math.cos(an) * r / 4, 0.5 + Math.sin(an) * r / 4); C.push(col[0] * k, col[1] * k, col[2] * k);
       }
       for (let a = 0; a < 8; a++) { const a1 = (a + 1) % 8; I.push(b, b + 1 + a1, b + 1 + a, b + 1 + a, b + 1 + a1, b + 9 + a, b + 1 + a1, b + 9 + a1, b + 9 + a); }
-      // alone: tre quadrati incrociati attorno alla lampada
-      const s = 1.5;
+      // alone: tre quadrati incrociati attorno alla lampada, più piccolo attorno alle lanterne basse
+      const s = Math.min(1.5, 0.35 + 0.16 * lh);
       for (const [ax, ay, az, bx, by, bz] of [[s, 0, 0, 0, s, 0], [0, 0, s, 0, s, 0], [s, 0, 0, 0, 0, s]]) {
         const q = P.length / 3;
         P.push(hx - ax - bx, hy - ay - by, hz - az - bz, hx + ax - bx, hy + ay - by, hz + az - bz, hx + ax + bx, hy + ay + by, hz + az + bz, hx - ax + bx, hy - ay + by, hz - az + bz);
@@ -1663,7 +1663,8 @@ export class World {
     this.buildFuel(t, d, quad, prism, post, group);
     buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
     buildScale((this.opts.scale || {})[t.k], { quad, post, ground: (x, z) => this.groundAt(x, z) });   // scalinate all'aperto
-    buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k) });   // luoghi simbolo
+    const verde = buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k) });   // luoghi simbolo
+    piantaVerde(this, t, verde, group);
     TR.push(P.length / 3, 0);
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
