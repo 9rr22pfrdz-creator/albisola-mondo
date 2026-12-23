@@ -12,7 +12,8 @@ export function matMuri(uWin) {
   M.onBeforeCompile = (sh) => {
     sh.uniforms.uWin = uWin;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float trama; varying float vTr; varying vec3 vTp; varying vec3 vTn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTr = trama; vTp = position; vTn = normal;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTr = trama; vTp = position; vTn = normal;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\n  if (trama > 7.99 && normal.y > 0.9) worldPosition.y += 0.18;   // prati e asfalti stesi a terra: niente ombra di sé stessi con la luna bassa\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `
       uniform float uWin; varying float vTr; varying vec3 vTp; varying vec3 vTn;
       float th(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -59,6 +60,6 @@ export function matMuri(uWin) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
   };
-  M.customProgramCacheKey = () => 'muri1';
+  M.customProgramCacheKey = () => 'muri2';
   return M;
 }
