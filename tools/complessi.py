@@ -33,7 +33,7 @@ def stendi():
     from shapely.geometry import Polygon, LineString, Point, box
     from shapely.ops import unary_union
     from PIL import Image
-    D = os.path.join(ROOT, 'data'); J = lambda f: json.load(open(os.path.join(D, f)))
+    D = os.environ.get('GT_DATA') or os.path.join(ROOT, 'data'); J = lambda f: json.load(open(os.path.join(D, f)))
     META, FAR, NET = J('meta.json'), J('far.json'), J('net.json')
     X0, Z0, T, GS, TPX = META['x0'], META['z0'], META['tile'], META['gs'], META['tpx']; CPT = int(T / GS); N = CPT + 1; SDR = 1.2
     R = lambda v, n=2: round(float(v), n)
@@ -57,8 +57,8 @@ def stendi():
         k = (int((x - X0) // T), int((z - Z0) // T))
         if k not in TL: TL[k] = Riq(*k)
         return TL[k]
-    def quota(x, z):   # come groundAt: due triangoli per cella, diagonale b-c
-        r = riq(x, z); i, j = (x - r.ox) / GS, (z - r.oz) / GS; a, b = min(CPT - 1, int(i)), min(CPT - 1, int(j)); f, g = i - a, j - b; H = r.H
+    def quota(x, z, H=None):   # come groundAt: due triangoli per cella, diagonale b-c
+        r = riq(x, z); i, j = (x - r.ox) / GS, (z - r.oz) / GS; a, b = min(CPT - 1, int(i)), min(CPT - 1, int(j)); f, g = i - a, j - b; H = r.H if H is None else H[id(r)]
         if f + g <= 1: return H[b, a] + (H[b, a + 1] - H[b, a]) * f + (H[b + 1, a] - H[b, a]) * g
         return H[b + 1, a + 1] + (H[b + 1, a] - H[b + 1, a + 1]) * (1 - f) + (H[b, a + 1] - H[b + 1, a + 1]) * (1 - g)
 
@@ -74,7 +74,9 @@ def stendi():
         x0, z0, x1, z1 = tutto.bounds
         zona = [riq(X0 + (i + .5) * T, Z0 + (j + .5) * T) for i in range(int((x0 - X0) // T), int((x1 - X0) // T) + 1) for j in range(int((z0 - Z0) // T), int((z1 - Z0) // T) + 1) if (i, j) in exist]
 
-        # ---- terreno
+        # ---- terreno (le strade vere che passano fuori dall'area tengono il loro)
+        VIE = [LineString(list(zip(q[4][::2], q[4][1::2]))).difference(AREA).buffer(q[2] + 1.3) for r in zona for q in r.d['rd'] if len(q[4]) >= 4]; VIE = unary_union(VIE).difference(AREA); shapely.prepare(VIE)
+        H0 = {id(r): r.H.copy() for r in zona}
         for q in c['quote']:
             if 'linea' in q:
                 pts = [W(p[0], p[1]) for p in q['linea']]; ln = LineString(pts); g = ln.buffer(q['w'] / 2, cap_style='flat'); acc = [0.0]
@@ -85,9 +87,21 @@ def stendi():
             sf = q.get('sfuma', 0)
             for r in zona:
                 if not r.box.buffer(sf + 3).intersects(g): continue
-                d = shapely.distance(g, shapely.points(r.gx, r.gz)); m = d <= sf
+                d = shapely.distance(g, shapely.points(r.gx, r.gz)); m = (d <= sf) & ~shapely.contains(VIE, shapely.points(r.gx, r.gz))
                 if not m.any(): continue
                 y = fy(r.gx[m], r.gz[m]); k = np.where(d[m] > 0, d[m] / (sf or 1), 0); k = k * k * (3 - 2 * k); r.H[m] = y * (1 - k) + r.H[m] * k
+        # dietro i muri di sostegno il terreno scende con chi sta dentro per 3,6 m: i triangoli da 2,5 m non bucano il muro; lo copre il terrapieno
+        for q in c['muri']:
+            if q['y1'] != 'terra': continue
+            pts = [W(*p) for p in q['p']]; ln = LineString(pts); fs = q['fuori']; giu = []
+            for r in zona:
+                if not r.box.buffer(4).intersects(ln): continue
+                P_ = shapely.points(r.gx, r.gz); m = (shapely.distance(ln, P_) < 3.6) & ~shapely.contains(VIE, P_)
+                for j, i in zip(*np.nonzero(m)):
+                    d_ = ln.project(Point(r.gx[j, i], r.gz[j, i])); a, b, o = ln.interpolate(max(0, d_ - .5)), ln.interpolate(d_ + .5), ln.interpolate(d_); L = math.dist((a.x, a.y), (b.x, b.y)); nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
+                    lato = ((r.gx[j, i] - o.x) * nx + (r.gz[j, i] - o.y) * nz) * -fs   # (t cresce a sinistra di s: nel mondo z scende, il verso è opposto)
+                    if lato > 0: giu.append((r, j, i, min(r.H[j, i], quota(o.x + nx * fs * 2.6, o.y + nz * fs * 2.6))))
+            for r, j, i, y in giu: r.H[j, i] = y
         for r in zona: r.d['h'] = [int(round(v * 20)) for v in r.H.ravel()]; r.H = np.array(r.d['h'], float).reshape(N, N) / 20
 
         # ---- via quello che c'era
@@ -193,7 +207,7 @@ def stendi():
             for e in ed:
                 if len(e) > 3: e[3] = sorted(e[3], key=lambda z_: z_[1]) or 0
             m = Polygon(P).centroid; r = riq(m.x, m.y)
-            r.d['b'].append(dict(id=f"cx-{c['id']}-{q['id']}", r=[R(v) for xz in P for v in xz], y0=q['y0'], y1=q['y1'], fh=q['fh'], c=col, g=col, s=0x6b7278, u=q['u'], k='centro', rc=0xb9b4a8, rk=1, ed=ed, rv=[], st=c['nome']))
+            r.d['b'].append(dict(id=f"cx-{c['id']}-{q['id']}", r=[R(v) for xz in P for v in xz], y0=q['y0'], y1=q['y1'], fh=q['fh'], c=col, g=col, s=0x6b7278, u=q['u'], k='centro', rc=0xb9b4a8, rk=1, ed=ed, rv=[], st=c['nome'], **(dict(sotto=1) if (lambda y: y is not None and q['y1'] - .5 < y < q['y1'] + 1)(solaio(m.x, m.y, q['y1'] + 1)) and q['y0'] < 12 else {})))
             FAR['b'].append([[R(v, 1) for xz in P for v in xz], q['y0'], q['y1'], col, 0xb9b4a8, r.i, r.j])
             if q.get('tetto', 1) and not any(abs(yp(o['P'], m.x, m.y) - q['y1']) < .3 and o['g'].contains(m) for o in PIANI):   # tetto piano dove non c'è un solaio sopra
                 r.cx['p'].append(['tetto', 0, 0, 0, 0, q['y1'], [R(v) for xz in P for v in xz]])
@@ -221,14 +235,22 @@ def stendi():
             f_ = q['fuori']; P = [list(a) for a, _ in tratti(q['p'], 2.5)] + [q['p'][-1]]; V = []
             for k, p in enumerate(P):   # testa del muro: il terreno che sta 4 m fuori, addolcito; piede: dove si cammina, 1 m dentro
                 a, b = P[max(0, k - 1)], P[min(len(P) - 1, k + 1)]; dx, dt = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dt) or 1; nx, nt = -dt / L * f_, dx / L * f_
-                fuo, den = W(p[0] + nx * 4, p[1] + nt * 4), W(p[0] - nx, p[1] - nt); yi = solaio(*den, 17); yi = quota(*den) if yi is None else yi; V.append([W(*p), W(p[0] + nx * 3.8, p[1] + nt * 3.8), quota(*fuo), yi])
-            for k, (p, fuo, yo, yi) in enumerate(V):
-                m = [v[2] for v in V[max(0, k - 1):k + 2]]; V[k].append(max(max(m) + .15, yi + .9))
+                fuo, den = W(p[0] + nx * 4, p[1] + nt * 4), W(p[0] - nx, p[1] - nt); D_ = 7.0
+                while D_ > 1 and VIE.distance(Point(W(p[0] + nx * D_, p[1] + nt * D_))) < .3: D_ -= .5
+                est = W(p[0] + nx * D_, p[1] + nt * D_); yi = solaio(*den, 17); yi = quota(*den) if yi is None else yi; V.append([W(*p), est, max(quota(*W(p[0] + nx * D_ * f, p[1] + nt * D_ * f), H0) for f in (.3, .6, 1)), yi, quota(*est, H0)])
+            for k, (p, fuo, yo, yi, _) in enumerate(V):
+                m = [v[2] for v in V[max(0, k - 1):k + 2]]; V[k][4:] = [max(max(m) + .15, yi + .9), V[k][4]]
             for v, w_ in zip(V, V[1:]):
                 A_, B_ = v[0], w_[0]; ta, tb = sotto_ponte(*A_, v[4]), sotto_ponte(*B_, w_[4]); r = riq((A_[0] + B_[0]) / 2, (A_[1] + B_[1]) / 2)
                 r.cx['w'].append([q['k'], *map(R, (*A_, *B_, v[3] - .5, w_[3] - .5, ta, tb, .35, (v[3] + w_[3]) / 2)), 0])
-                oa, ob = (min(v[2] + .05, ta) if ta < v[4] else v[2] + .05), (min(w_[2] + .05, tb) if tb < w_[4] else w_[2] + .05)
+                oa, ob = (min(v[5] + .05, ta) if ta < v[4] else v[5] + .05), (min(w_[5] + .05, tb) if tb < w_[4] else w_[5] + .05)
                 r.cx['b'].append(['terrapieno', *map(R, (*A_, ta - .02, *B_, tb - .02, *w_[1], ob, *v[1], oa))])
+                for T3 in (((*A_, ta), (*B_, tb), (*w_[1], ob)), ((*A_, ta), (*w_[1], ob), (*v[1], oa))):   # ci si cammina sopra, chi sale dal monte non ci cade dentro
+                    g = Polygon([q_[:2] for q_ in T3])
+                    if g.area < .05: continue
+                    P3 = np.linalg.solve([[q_[0] - ox, q_[1] - oz, 1] for q_ in T3], [q_[2] - .02 for q_ in T3])
+                    for e in zona:
+                        for h in parti(g.intersection(e.box)): e.cx['p'].append(['niente', 0, .2, R(P3[0], 5), R(P3[1], 5), R(yp(P3, e.ox, e.oz), 3), [R(v_) for xz in list(h.exterior.coords)[:-1] for v_ in xz]])
         for q in c['parapetti']:
             sc = c['scale'][0] if q.get('scala') else None
             for a, b in tratti(q['p'], 3 if q.get('piano') or sc else 30):
