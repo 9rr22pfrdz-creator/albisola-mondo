@@ -25,7 +25,7 @@ export class Velivoli {
   // C: { scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help, flash, audio, now(), vehModel, parkAt, dropLeft, placeLeft, dmgOf, hurtHero, explode, camBlocked, piste }
   constructor(C) {
     this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
-    w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z); w.altoLontano = (x, z, r) => this.q.cimaLontana(x, z, r);
+    w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z);
     w.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = w.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; };
     this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.sparsi = new Map(); this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
     for (const c of this.campi) for (const p of [...(c.posti || []), ...(c.eliporti || [])]) { const k = p.k && AIR_VEH[p.k]; if (k === undefined || VEH[k] === undefined) continue; this.posti.push({ x: p.x, z: p.z, y: p.y, yaw: p.yaw || 0, veh: VEH[k], c, M: null, o: null, lo: null, taken: false }); }
@@ -38,11 +38,12 @@ export class Velivoli {
   static vesti(M, D) {
     const H = POSTI[VEHICLES[M.veh].P.k]; return Object.assign(M, { rig: D.rig, eye: [H.z + 0.15, H.seat + 0.72], occhio: { x: H.x, y: H.seat + (H.occ || 0.72), z: H.z + 0.16 }, siren: () => {}, lamps: () => {}, nt: 0, night: (k) => { M.nt = k; } });
   }
-  sodo(x, z) {   // 0 asfalto, 1 erba di pista, 2 campo; si ricorda per qualche metro (lo chiede la fisica a ogni passo)
+  sodo(x, z) {   // 0 asfalto e lastricato (piste, strade, piazze, piazzali, moli), 1 erba di pista, 2 prati, campi, spiaggia; si ricorda per qualche metro (lo chiede la fisica a ogni passo)
     const s = this.sg; if (Math.abs(x - s.x) + Math.abs(z - s.z) < 3) return s.v; s.x = x; s.z = z;
     for (const c of this.campi) { for (const p of c.pista || []) { const dx = p.bx - p.ax, dz = p.bz - p.az, L = Math.hypot(dx, dz) || 1, t = ((x - p.ax) * dx + (z - p.az) * dz) / L, d = Math.abs((x - p.ax) * dz - (z - p.az) * dx) / L; if (t > -12 && t < L + 12 && d < p.w / 2 + 2) return (s.v = p.tipo === 'erba' ? 1 : 0); }
       for (const p of [...(c.posti || []), ...(c.eliporti || [])]) if (Math.hypot(x - p.x, z - p.z) < 26) return (s.v = 0); }
-    const r = this.C.world.nearestRoad(x, z, 14); return (s.v = r && Math.hypot(r.x - x, r.z - z) < (r.hw || 3) + 1.5 ? 0 : 2);
+    const w = this.C.world, q = w.tileAt(x, z); if (q && q.im && Math.max(w.roadAt(x, z), w.paveAt(x, z)) > 0.45) return (s.v = 0);
+    const r = w.nearestRoad(x, z, 14); return (s.v = r && Math.hypot(r.x - x, r.z - z) < (r.hw || 3) + 1.5 ? 0 : 2);
   }
   // ---------- velivoli fermi ai loro posti: da lontano un modello semplice (due disegni), da vicino quello vero, che è un veicolo lasciato (LEFT)
   libero(p) {   // nessuno sopra (il mio, uno lasciato)
@@ -140,7 +141,6 @@ export class Velivoli {
     // in volo: quota, durata, consigli
     if (here && car.fly) {
       const A = car.A, d = Math.hypot(...A.V) * dt; this.voloT += dt; if (A.flying > 1) { G.st.flyKm = (G.st.flyKm || 0) + d / 1000; G.st.flyT = (G.st.flyT || 0) + dt; G.st.flyH = Math.max(G.st.flyH || 0, car.y); G.st.flyV = Math.max(G.st.flyV || 0, car.kmh); }
-      if (A.ik > 0.6) { if (!this.inAsse) { this.inAsse = true; S.flash('In asse con la pista'); } } else if (!A.inv) this.inAsse = false;
       if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > PARA.minH) S.help.tip('paraV', S.isTouch ? 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: tocca due volte LANCIO.' : 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: premi F due volte.', 9, { ok: () => this.vola() && car.fly });
     } else if (!car.fly) this.voloT = 0;
     // affonda: dopo un attimo si è fuori a nuotare, e il velivolo sparisce sul fondo
@@ -156,11 +156,11 @@ export class Velivoli {
   spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
   dritte(v, A) {   // consigli la prima volta, uno per volta
     const { help, isTouch, OPT } = this.C, q = { ok: () => this.vola() && this.C.car.fly };
-    const dove = v.float ? 'mare aperto' : 'l\'inizio della pista', asse = OPT.volo === 'libero' || v.float ? '' : ' Se tieni ferma la levetta, davanti alla pista si mette in asse da sé.';
+    const dove = v.float ? 'il mare aperto' : 'una pista, una strada o un prato abbastanza lungo';
     if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8, { ...q, first: true });
     if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, ' + (isTouch ? 'FRENO' : 'Spazio') + ' apre il paracadute freno.', 10, q);
     else if (v.heli) help.tip('volo2', isTouch ? 'Lascia SU e GIÙ e l\'elicottero resta alla sua quota. Avanti con la levetta corre' + (OPT.volo === 'libero' ? '' : ', di lato gira') + '; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, ' + (OPT.volo === 'libero' ? 'A e D spostano di lato, Q ed E girano' : 'A e D girano, Q ed E spostano di lato') + '; si posa quasi ovunque, anche sui tetti piani.', 10, q);
-    else help.tip('volo1', isTouch ? 'Per atterrare: FRENO fin quasi al minimo, muso verso ' + dove + ', e lascia che scenda. In fondo si raddrizza da solo; toccato, FRENO.' + asse : 'Per atterrare: Spazio fin quasi al minimo, muso verso ' + dove + ', e lascia che scenda. In fondo si raddrizza da solo; toccato, Spazio frena.' + asse, 10, q);
+    else help.tip('volo1', isTouch ? 'Per atterrare: togli manetta col FRENO, punta ' + dove + ' e scendi piano. Poco prima di toccare lascia la levetta o tirala appena; con le ruote a terra tieni FRENO.' : 'Per atterrare: togli manetta con Spazio, punta ' + dove + ' e scendi piano. Poco prima di toccare lascia i tasti o tira appena il muso; con le ruote a terra tieni Spazio per frenare.', 10, q);
   }
   benvenuto(veh) {   // appena saliti
     const v = VEHICLES[veh], { help, isTouch, car, OPT } = this.C; azzeraVolo(); this.q.lontani(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
@@ -175,11 +175,10 @@ export class Velivoli {
     if (e.t === 'takeoff') { if (!e.fall && mio) { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; } return true; }
     if (e.t === 'splashdown') { if (mio) { flash('Ammarato'); G.st.lands = (G.st.lands || 0) + 1; } audio.thud(1.6); return true; }
     if (e.t === 'land') { audio.thud(Math.min(2.5, 0.5 + e.v * 0.5)); if (mio && !e.soft && this.voloT > 3) { G.st.lands = (G.st.lands || 0) + 1; flash(e.v < 0.9 ? 'Atterraggio perfetto' : e.v < 2.2 ? 'Buon atterraggio' : 'Atterrato'); } return true; }
-    if (e.t === 'duro') { audio.thud(3); if (!N.dead) S.dmgOf(N).hp -= (e.r ? 22 : 45) * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash(e.r ? 'Terreno troppo molle per questo aereo' : 'Atterraggio duro'); } return true; }
+    if (e.t === 'duro') { audio.thud(3); if (!N.dead) S.dmgOf(N).hp -= 45 * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash('Atterraggio duro'); } return true; }
     if (e.t === 'bordo') { if (mio) flash('Confine della zona: si torna indietro'); return true; }
     if (e.t === 'paracadute') { if (mio) flash('Paracadute freno'); audio.whoosh && audio.whoosh(0.8); return true; }
     if (e.t === 'sgancio') return true;
-    if (e.t === 'passo') { if (mio) flash(e.corta ? 'Pista troppo corta da qui: arriva in fondo e girati' : 'Mettiti in asse sulla pista: poi parte a tutta'); return true; }
     if (e.t === 'crash') {
       if (N.dead) return true; const soft = e.soft;
       if (soft && e.how === 'mare') { audio.splash ? audio.splash(8) : audio.thud(3); if (mio) flash('In acqua! Il velivolo affonda'); return true; }
