@@ -14,7 +14,8 @@ const LONG = {
   shotgun: { g: [-0.24, 0.28, 0.24], c: [-0.08, -0.02, 0.17], s: [0, 0.04, 0.3], tw: -0.85 },
   rocket: { g: [-0.2, 0.34, 0.2], c: [-0.1, -0.02, 0.18], s: [0, -0.02, 0.26], tw: -0.55 },   // in spalla: il tubo poggia sulla spalla destra
 };
-export const FOOT = { WALK: 1.7, RUN: 4.3, SPRINT: 7.0, SWIM: 1.5, SWIMF: 2.4, JUMP: 5.0, GRAV: 13.5, STEP: 0.55, WATER: -1.15, FLOAT: -1.28 };
+// (gt60) corsa e scatto più svelti del vero: i posti sono a grandezza naturale e a piedi ci si deve divertire (prima 4.3 e 7.0)
+export const FOOT = { WALK: 1.8, RUN: 5.5, SPRINT: 9.3, SWIM: 1.7, SWIMF: 2.9, JUMP: 5.0, GRAV: 13.5, STEP: 0.55, WATER: -1.15, FLOAT: -1.28 };
 
 export class Walker {
   constructor(world) {
@@ -95,12 +96,12 @@ export class Walker {
     }
     // fiato
     if (this.sprinting && (this.speed > 2 || this.swim)) {
-      this.stamina -= dt / (this.swim ? 21 : 15); this.rest = 0.7;   // fiato (gt45): 15 s di corsa, 21 di nuoto veloce
+      this.stamina -= dt / (this.swim ? 24 : 22); this.rest = 0.5;   // fiato (gt60): 22 s di scatto (circa 200 m), 24 di nuoto veloce
       if (this.stamina <= 0) { this.stamina = 0; this.tired = true; this.events.push({ t: 'tired' }); }
-    } else { this.rest -= dt; if (this.rest <= 0) this.stamina = Math.min(1, this.stamina + dt / 5.5); if (this.tired && this.stamina > 0.25) this.tired = false; }   // si riprende in 5 s e mezzo
+    } else { this.rest -= dt; if (this.rest <= 0) this.stamina = Math.min(1, this.stamina + dt / 4.5); if (this.tired && this.stamina > 0.25) this.tired = false; }   // si riprende in 4 s e mezzo
     // velocità orizzontale
     const tvx = L > 0.08 ? mx / L * vmax : 0, tvz = L > 0.08 ? mz / L * vmax : 0;
-    const acc = (this.ground ? (L > 0.08 ? 24 : 32) : this.swim ? 5 : 3) * dt;
+    const acc = (this.ground ? (L > 0.08 ? 32 : 42) : this.swim ? 6 : 4) * dt;
     let dvx = tvx - this.vx, dvz = tvz - this.vz; const dl = Math.hypot(dvx, dvz); if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
     this.vx += dvx; this.vz += dvz;
     // salto
@@ -113,9 +114,9 @@ export class Walker {
     const want = Math.hypot(this.vx, this.vz);
     if (want > 0.6 && real < want * 0.5) { const kk = Math.max(0.3, real / want); this.vx *= kk; this.vz *= kk; }   // contro un muro non si accumula velocità
     // orientamento: verso dove va
-    if (L > 0.08) { let da = Math.atan2(mx, mz) - this.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; this.a += da * Math.min(1, dt * (this.swim ? 4 : 11)); }
+    if (L > 0.08) { let da = Math.atan2(mx, mz) - this.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; this.a += da * Math.min(1, dt * (this.swim ? 4 : 13)); }
     // passo dell'animazione: avanza con la strada fatta
-    this.ph += this.speed * dt * (this.swim ? 2.6 : this.speed > 5.2 ? 1.75 : this.speed > 2.6 ? 2.05 : 3.3);
+    this.ph += this.speed * dt * (this.swim ? 2.6 : this.speed > 6.8 ? 1.5 : this.speed > 2.6 ? 2.05 : 3.3);
   }
   step(h) {
     const F = FOOT;
@@ -317,7 +318,7 @@ export function makeHero(colors = {}, rig = false) {
   }
   function puppetPose(w, dt) {
     if (w.clip) return clipPose(w, dt);
-    const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 4.7) / 2, 0, 1), p = w.ph;
+    const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 6) / 2.4, 0, 1), p = w.ph;
     let T;
     if (w.limp) {   // a terra, molle: gambe distese, braccia aperte (composto, w.laid: braccia lungo il corpo, su una barella)
       T = w.laid ? { lean: 0, hy: 0.95, head: 0, chestZ: 0, la: 0.04, ra: 0.04, lf: -0.12, rf: -0.12, az: 0.07, ll: 0.02, rl: -0.02, lk: 0.06, rk: 0.06 }
