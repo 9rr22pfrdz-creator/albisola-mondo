@@ -7,8 +7,10 @@ import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from '
 import { carMaterial, freeCarMat } from './models.js?v=gt59';
 import { DN, lightMaterial } from './daynight.js?v=gt59';
 import { MANOVRE } from './manovre.js?v=gt59';
+import { pendenza } from './ombre.js?v=gt59';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt59';
 
+const PD = [0, 0];   // pendenza sotto un'auto urtata
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
 const CAP = 60;                 // auto al massimo (posti delle istanze)
@@ -734,7 +736,8 @@ export class Traffic {
     const sp = slide(c, dt, 1);   // il guidatore inchioda
     pushOut(c, this.world, null, this.onParked);
     c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = Math.max(0, c.vx * c.hx + c.vz * c.hz); c.brk = 1;
-    const ty = this.world.surfaceAt(c.x, c.z, c.y + 0.5); c.y += (ty - c.y) * Math.min(1, dt * 12); c.pitch *= Math.exp(-4 * dt);
+    const ty = this.world.surfaceAt(c.x, c.z, c.y + 0.5); c.y += (ty - c.y) * Math.min(1, dt * 12);
+    if (c.stillT < 1) c.pitch += (pendenza(this.world, c.x, c.z, ty, c.yaw, c.L, c.W, PD)[0] - c.pitch) * (1 - Math.exp(-8 * dt));   // (gt60) segue la pendenza: in salita restava in bolla, con le ruote davanti nell'asfalto
     if (sp < 0.25 && Math.abs(c.w) < 0.08) { c.vx = c.vz = c.w = 0; c.stillT += dt; } else c.stillT = 0;
     if (c.stall || c.burn) {
       c.idle += dt; if (c.storta > 0 && !c.burn && !c.fled && !c.hold && !c.dying && !c.fallen && (c.storta -= dt) <= 0) this.raddrizza(c);

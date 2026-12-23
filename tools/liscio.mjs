@@ -20,8 +20,7 @@ registerHooks({ resolve(s, c, n) { return s === 'three' ? { url: pathToFileURL(p
 const finto = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === 'length' ? 0 : k === Symbol.iterator ? [][Symbol.iterator] : finto(), apply: () => finto(), construct: () => finto(), set: () => true });
 for (const k of ['document', 'window', 'Image', 'localStorage', 'matchMedia', 'location']) if (!(k in globalThis)) globalThis[k] = finto();
 const imp = (f) => import(pathToFileURL(path.join(RAD, 'js', f)).href + '?v=' + (fs.readFileSync(path.join(RAD, 'js/world.js'), 'utf8').match(/const V = '(\w+)'/) || [])[1]);
-const { World } = await imp('world.js'), { Car } = await imp('car.js');
-const solai = fs.existsSync(path.join(RAD, 'js/complesso.js')) ? (await imp('complesso.js')).solai : null;
+const { World } = await imp('world.js'), { Car } = await imp('car.js'), { solai } = await imp('complesso.js').catch(() => ({}));   // solai: i piani dei complessi (una versione vecchia non li ha)
 const J2 = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), J = (f) => JSON.parse(fs.readFileSync(path.join(DATI, f), 'utf8'));
 
 // ---------- mondo: solo quello che serve a surfaceAt e agli urti con gallerie e ponti
@@ -37,8 +36,7 @@ const gruppo = { add() {} }, nTile = w.CPT + 1, t0 = Date.now(); let BR = [];
 for (const [i, j] of meta.tiles) {
   const f = path.join(DATI, 't', i + '_' + j + '.json'); if (!fs.existsSync(f)) continue; const d = JSON.parse(fs.readFileSync(f, 'utf8'));
   const h = new Float32Array(nTile * nTile); if (HG) for (let b = 0; b < nTile; b++) for (let a = 0; a < nTile; a++) h[b * nTile + a] = HG.h[Math.min(HG.nz - 1, j * w.CPT + b) * HG.nx + Math.min(HG.nx - 1, i * w.CPT + a)]; else for (let q = 0; q < h.length; q++) h[q] = d.h[q] / 20;
-  const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true }; w.tiles.set(t.k, t);
-  if (d.cx && solai) t.piani = solai(t, d.cx);   // Officine: rampe e parcheggi sopraelevati
+  const t = { k: i + '_' + j, i, j, ox: d.ox, oz: d.oz, h, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, ready: true, ho: d.ho ? new Set(d.ho) : null, gs: w.GS, cpt: w.CPT }; if (d.cx && solai) t.piani = solai(t, d.cx); w.tiles.set(t.k, t);
   t.d = { sw: d.sw, tu: d.tu, br: d.br, rv: null, wa: [], pi: d.pi || [], vg: d.vg, ho: d.ho };
 }
 if (opt('vie')) {   // { tutte: true, vie: [...] }: al posto di quelli dei riquadri; [...]: in aggiunta
@@ -116,7 +114,7 @@ function percorri(c) {
     }
     if (car.air && !was) { const c = classe(x, z, car.y, lift); st[c].air++; peggio(x, z, 10, KL[c], nome, 'stacco'); } was = car.air;
     if (++fr % 2) continue; const D = 1 / 60, fx = Math.sin(yaw), fz = Math.cos(yaw), s = 1 - Math.exp(-7 * D), ty = yS() + 2.44, dd = 4.75 + 0.7 * Math.min(1, v / 55);
-    cy += (ty - cy) * Math.min(1, s * 1.5); const ox = cx - car.x, oz = cz - car.z; cx = car.x + ox + (-fx * dd - ox) * s; cz = car.z + oz + (-fz * dd - oz) * s; const gm = w.surfaceAt(cx, cz, Math.min(cy, car.y + 3)) + 0.6; if (cy < gm) cy = gm;
+    cy += (ty - cy) * Math.min(1, s * 1.5); const ox = cx - car.x, oz = cz - car.z; cx = car.x + ox + (-fx * dd - ox) * s; cz = car.z + oz + (-fz * dd - oz) * s; const gm = w.surfaceAt(cx, cz, Math.min(cy, car.y + 1), 1.61) + 0.6; if (cy < gm) cy = gm;
     const mira = Math.atan2(yS() + 0.8 - cy, dd + 4), pt = car.pitch; if (++quad < 4) { y2 = y1; y1 = yS(); p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira; continue; }
     const c = classe(x, z, car.y, lift), q = 1 / (D * D), aY = (yS() - 2 * y1 + y2) * q / 9.81, aP = (pt - 2 * p1 + p2) * q, aC = (cy - 2 * c1 + c2) * q / 9.81, aM = (mira - 2 * m1 + m2) * q; y2 = y1; y1 = yS(); p2 = p1; p1 = pt; c2 = c1; c1 = cy; m2 = m1; m1 = mira;
     st[c].n++; st[c].m += v2 * D; segna(c, 'acc', aY, 0); segna(c, 'becc', aP, 1); segna(c, 'cam', aC, 2); segna(c, 'mira', aM, 3); if (Math.abs(aY) > 0.3) peggio(x, z, Math.min(3, Math.abs(aY)), KL[c], nome, 'scossone');

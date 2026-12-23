@@ -38,7 +38,7 @@ export function cabinGeo(P, tone = 0) {
   };
   const seat = (x, y, z, w, rec, col = SEAT, head = true) => {   // anca in (x, y, z): cuscino, schienale, poggiatesta
     const s = Math.sin(rec), c = Math.cos(rec), H = 0.56;
-    box(w, 0.13, 0.5, x, y - 0.17, z + 0.04, col, -0.08, 0.94, 0.96);
+    const b = Math.max(y - 0.17, P.y0 + 0.03); box(w, y - 0.04 - b, 0.5, x, b, z + 0.04, col, -0.08, 0.94, 0.96);   // nelle auto basse più sottile: non spunta sotto la scocca (gt60)
     box(w, H, 0.12, x, y - 0.1, z - 0.2, col, -rec, 0.8, 0.75);
     if (head) box(Math.min(0.26, w * 0.6), 0.17, 0.09, x, y - 0.1 + (H + 0.03) * c, z - 0.2 - (H + 0.03) * s, col, -rec, 0.86, 0.9);
   };

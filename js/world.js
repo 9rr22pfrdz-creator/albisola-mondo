@@ -291,9 +291,11 @@ function collNear(c, x, z, r) {
 // ---- terreno attorno agli imbocchi delle gallerie: le celle segnate aperte (d.ho) si ritagliano, tolta l'impronta del tubo
 // (per ogni tratto il quadrilatero tra le pareti, con le stesse normali a mitra delle pareti). Ogni triangolo della cella
 // meno ogni quadrilatero = pezzi convessi (Sutherland-Hodgman); i vertici nuovi prendono posizione, colore e coordinate
-// della mappa dal triangolo (stesso piano), la normale da quella dei due vertici più vicini (k: a, b, peso)
-function tunnelFill(d, hole, C, n, pos, col, suv) {
-  const Q = [];
+// della mappa dal triangolo (stesso piano), la normale da quella dei due vertici più vicini (k: a, b, peso).
+// (gt60) Le celle non segnate in cui il terreno passa fra la carreggiata e la volta (un telo verde di traverso nella bocca) finiscono in
+// "velo": si toglie solo la parte dentro il tubo, quel che sta sopra la volta resta
+function tunnelFill(d, hole, velo, C, n, pos, col, suv) {
+  const Q = [], GS = pos[3] - pos[0];
   for (const tu of d.tu) {
     const p = tu.p, np = p.length / 3, hw = tu.w / 2 + 1.0, sn = [];
     for (let k = 0; k + 1 < np; k++) { const dx = p[k * 3 + 3] - p[k * 3], dz = p[k * 3 + 5] - p[k * 3 + 2], L = Math.hypot(dx, dz) || 1; sn.push([-dz / L, dx / L]); }
@@ -305,7 +307,14 @@ function tunnelFill(d, hole, C, n, pos, col, suv) {
       // orientato in senso antiorario (area positiva nel piano x-z) per avere i lati con la normale verso fuori
       let ar = 0; for (let e = 0; e < 4; e++) { const [x1, z1] = q[e], [x2, z2] = q[(e + 1) % 4]; ar += x1 * z2 - x2 * z1; } if (ar < 0) q.reverse();
       const H = []; for (let e = 0; e < 4; e++) { const [x1, z1] = q[e], [x2, z2] = q[(e + 1) % 4], ex = x2 - x1, ez = z2 - z1; H.push([ez, -ex, -(ez * x1 - ex * z1)]); }   // f > 0 fuori dal lato
-      Q.push({ H, x0: Math.min(...q.map((v) => v[0])), x1: Math.max(...q.map((v) => v[0])), z0: Math.min(...q.map((v) => v[1])), z1: Math.max(...q.map((v) => v[1])) });
+      const u = { H, x0: Math.min(...q.map((v) => v[0])), x1: Math.max(...q.map((v) => v[0])), z0: Math.min(...q.map((v) => v[1])), z1: Math.max(...q.map((v) => v[1])) }; Q.push(u);
+      const l2 = (bx - ax) ** 2 + (bz - az) ** 2, pia = (ya, yb) => { const g = (yb - ya) / l2, gx = g * (bx - ax), gz = g * (bz - az); return [gx, gz, ya - gx * ax - gz * az]; };   // piano y = gx·x + gz·z + c lungo il tratto
+      const ya = p[k * 3 + 1], yb = p[k * 3 + 4], ta = ya + (tu.vh ? Math.min(6.2, tu.vh[k]) : 6.2), tb = yb + (tu.vh ? Math.min(6.2, tu.vh[k + 1]) : 6.2); u.F = pia(ya, yb); u.T = pia(ta, tb);
+      const f = (v) => Math.floor((v) / GS), i0 = Math.max(0, f(u.x0 - pos[0])), i1 = Math.min(C - 1, f(u.x1 - pos[0])), j0 = Math.max(0, f(u.z0 - pos[2])), j1 = Math.min(C - 1, f(u.z1 - pos[2]));
+      for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
+        const c = jj * C + ii; if (hole && hole.has(c)) continue; const a = (jj * n + ii) * 3, m = n * 3, h = [pos[a + 1], pos[a + 4], pos[a + m + 1], pos[a + m + 4]];
+        if (Math.max(...h) > Math.min(ya, yb) + 0.1 && Math.min(...h) < Math.max(ta, tb)) velo.add(c);
+      }
     }
   }
   const out = { p: [], c: [], u: [], k: [], n: 0 };
@@ -319,14 +328,23 @@ function tunnelFill(d, hole, C, n, pos, col, suv) {
     }
     return o;
   };
-  const sub = (poly, q) => { const res = []; let rest = poly; for (let e = 0; e < 4 && rest.length >= 3; e++) { const piece = clip(rest, q.H[e], 1); if (piece.length >= 3) res.push(piece); rest = clip(rest, q.H[e], -1); } return res; };
-  for (const cell of hole) {
+  const taglia = (poly, P, sgn) => {   // come clip, sopra (sgn 1) o sotto un piano
+    const o = [], f = (V) => sgn * (V.y - P[0] * V.x - P[1] * V.z - P[2]);
+    for (let i = 0; i < poly.length; i++) { const A = poly[i], B = poly[(i + 1) % poly.length], fa = f(A), fb = f(B); if (fa >= 0) o.push(A); if ((fa >= 0) !== (fb >= 0)) o.push(lerp(A, B, fa / (fa - fb))); }
+    return o;
+  };
+  const sub = (poly, q, v) => { const res = []; let rest = poly; for (let e = 0; e < 4 && rest.length >= 3; e++) { const piece = clip(rest, q.H[e], 1); if (piece.length >= 3) res.push(piece); rest = clip(rest, q.H[e], -1); }
+    if (v && rest.length >= 3) for (const pc of [taglia(rest, q.T, 1), taglia(rest, q.F, -1)]) if (pc.length >= 3) res.push(pc); return res; };
+  for (const S of [hole || [], velo]) for (const cell of S) {
     const jj = Math.floor(cell / C), ii = cell - jj * C, a = jj * n + ii, b = a + 1, c = a + n, e = c + 1;
     const cx0 = pos[a * 3], cz0 = pos[a * 3 + 2], cx1 = pos[e * 3], cz1 = pos[e * 3 + 2];
     for (const tri of [[a, c, b], [b, c, e]]) {
       let polys = [tri.map(V)];
-      for (const q of Q) { if (q.x1 < cx0 || q.x0 > cx1 || q.z1 < cz0 || q.z0 > cz1) continue; const nx = []; for (const pp of polys) nx.push(...sub(pp, q)); polys = nx; if (!polys.length) break; }
-      for (const pp of polys) for (let t = 1; t + 1 < pp.length; t++) for (const W of [pp[0], pp[t], pp[t + 1]]) { out.p.push(W.x, W.y, W.z); out.c.push(W.r, W.g, W.b); out.u.push(W.u, W.v); out.k.push(W.a, W.bb, W.w); out.n++; }
+      for (const q of Q) { if (q.x1 < cx0 || q.x0 > cx1 || q.z1 < cz0 || q.z0 > cz1) continue; const nx = []; for (const pp of polys) nx.push(...sub(pp, q, S === velo)); polys = nx; if (!polys.length) break; }
+      for (const pp of polys) for (let t = 1; t + 1 < pp.length; t++) {
+        const A = pp[0], B = pp[t], D = pp[t + 1]; if (Math.abs((B.x - A.x) * (D.z - A.z) - (B.z - A.z) * (D.x - A.x)) < 1e-3) continue;   // schegge senza area
+        for (const W of [A, B, D]) { out.p.push(W.x, W.y, W.z); out.c.push(W.r, W.g, W.b); out.u.push(W.u, W.v); out.k.push(W.a, W.bb, W.w); out.n++; }
+      }
     }
   }
   return out;
@@ -397,36 +415,45 @@ function viaDi(u, tubo) {
     const a = Math.max(0, k - 1), b = Math.min(n - 2, k); let x = (X[a + 1] - X[a]) / L[a] + (X[b + 1] - X[b]) / L[b], z = (Z[a + 1] - Z[a]) / L[a] + (Z[b + 1] - Z[b]) / L[b]; const l = Math.hypot(x, z) || 1; TX.push(x / l); TZ.push(z / l);
     const ga = (Y[a + 1] - Y[a]) / L[a], gb = (Y[b + 1] - Y[b]) / L[b]; M.push(a === b ? ga : (ga * L[b] + gb * L[a]) / (L[a] + L[b]));   // pendenza nel vertice: parabola per i tre punti
   }
-  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0 } };
+  const c = u.cp || [0, 0]; return { X, Y, Z, TX, TZ, M, L, n, tubo, hw: u.w / 2 + (tubo ? 1.5 : 0.3), E: tubo ? IMB : /foot|step|path|pedes|cycle/.test(u.hw || '') ? 0.6 : TES, cp: c, proibito: !tubo && /^(rail|motorway|trunk)/.test(u.hw || ''), r: { d: 0, y: 0, w: 0, e: 0 } };
 }
 // quota dell'impalcato v in (x, z) → v.r: distanza dall'asse, quota, peso (1 dentro, sfuma a 0 oltre i capi); false se non ci si sta sopra
 function sullaVia(v, K, x, z) {
   const { X, Y, Z, TX, TZ, M, L, n, E } = v, R = v.r; R.d = 1e9;
   for (const k of K) {
-    const ax = x - X[k], az = z - Z[k], ux = (X[k + 1] - X[k]) / L[k], uz = (Z[k + 1] - Z[k]) / L[k], d = Math.abs(ax * uz - az * ux); if (d > v.hw || d >= R.d) continue;
+    const ax = x - X[k], az = z - Z[k], ux = (X[k + 1] - X[k]) / L[k], uz = (Z[k + 1] - Z[k]) / L[k], d = Math.abs(ax * uz - az * ux); if (d > v.hw || d >= R.d) continue; let e = 0;
     const a = ax * TX[k] + az * TZ[k], b = (X[k + 1] - x) * TX[k + 1] + (Z[k + 1] - z) * TZ[k + 1]; let y, w = 1;
-    if (a < 0) { if (k || a < -E) continue; y = Y[0] + M[0] * a; w = v.tubo ? 1 - liscio((-a - 3.6) / (E - 3.6)) : 1 - liscio(-a / E); }
-    else if (b < 0) { if (k < n - 2 || b < -E) continue; y = Y[n - 1] - M[n - 1] * b; w = v.tubo ? 1 - liscio((-b - 3.6) / (E - 3.6)) : 1 - liscio(-b / E); }
+    if (a < 0) { if (k || a < -E) continue; e = -a; y = Y[0] + M[0] * a; w = v.tubo ? 1 - liscio((-a - 3.6) / (E - 3.6)) : 1 - liscio(-a / E); }
+    else if (b < 0) { if (k < n - 2 || b < -E) continue; e = -b; y = Y[n - 1] - M[n - 1] * b; w = v.tubo ? 1 - liscio((-b - 3.6) / (E - 3.6)) : 1 - liscio(-b / E); }
     else {
       const f = a / (a + b || 1), g = 1 - f, l = L[k];
       y = Y[k] * g * g * (1 + 2 * f) + Y[k + 1] * f * f * (3 - 2 * f) + l * f * g * (M[k] * g - M[k + 1] * f);
     }
-    R.d = d; R.y = y + SOPRA; R.w = w;
+    R.d = d; R.y = y + SOPRA; R.w = w; R.e = e;
   }
   return R.d < 1e8;
 }
 // superficie nel punto fra gli impalcati della cella V e il suolo g: { y, tubo }. Più impalcati quasi alla stessa quota fanno
 // una media pesata dalla distanza dal bordo (rampe che si staccano, canne che si toccano): spostandosi non si salta mai
 const _sv = { y: 0, tubo: false };
-function suVia(V, x, z, y, g, su) {
+// chi sta sul suolo sopra una galleria poco profonda, o ci salta, non cade nel tubo (gt60): l'auto dà la quota vera delle ruote, gli
+// altri una quota con un margine (da -0,6 a +0,6 m). Dove il terreno è aperto (imbocco) la volta non c'è e vale il tubo. Su oltre 1,6:
+// la telecamera, che in galleria sta in alto dietro l'auto e deve restare nel tubo
+function sullaVolta(ty, x, z, y, g, su, t) {
+  if (su < 1 && ty < y - 0.8 && g < y + 0.4 && g > y - 0.4) return true;
+  if (su > 1.6 || g < ty + 1.2 || y < g - 0.65 || (su < 1 ? y < g : y > g + 0.9)) return false;
+  return !(t && t.ho && t.ho.has(Math.floor((z - t.oz) / t.gs) * t.cpt + Math.floor((x - t.ox) / t.gs)));
+}
+function suVia(V, x, z, y, g, su, t) {
   let top = -1e9, tb = 0, ty = 0;
-  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !(su < 1 && v.r.y < y - 0.8 && g < y + 0.4 && g > y - 0.4); }   // le ruote di chi passa sopra la volta stanno sul suolo
+  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !sullaVolta(v.r.y, x, z, y, g, su, t); }
     else if (v.r.y >= y + su) v.on = false; else if (v.r.y > top && v.r.y > g - 0.6) top = v.r.y; }
   if (top > -1e8) {
     let W = 0, S = 0, m = 0; for (const q of V) { const v = q.v; if (!v.on || v.tubo || v.r.y < top - 0.7) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 1.5) + 1e-6; W += w; S += w * v.r.y; if (v.r.w > m) m = v.r.w; }
     const d = S / W - g; if (d > 0) g += d * (m + (1 - m) * Math.min(1, Math.max(0, (d - 0.15) / 0.3)));   // dove il suolo cade via l'impalcato regge da solo
   }
-  let W = 0, S = 0; for (const q of V) { const v = q.v; if (!v.on || !v.tubo) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 2) + 1e-6, dy = Math.abs(v.r.y - y) + 0.3; W += w / dy; S += w / dy * v.r.y; if (v.r.w > tb) tb = v.r.w; }
+  let W = 0, S = 0; for (const q of V) { const v = q.v; if (!v.on || !v.tubo) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 2) + 1e-6, yv = v.r.e > 0 && g < v.r.y ? v.r.y + (g - v.r.y) * liscio(v.r.e / 3) : v.r.y,   // uscita in cima a una salita: fuori dal tubo il piano non continua a salire in aria, scende con la strada (in Via Tissoni si cadeva da 2 m)
+    dy = Math.abs(yv - y) + 0.3; W += w / dy; S += w / dy * yv; if (v.r.w > tb) tb = v.r.w; }
   if (W) { ty = S / W; const d = g - ty; _sv.tubo = tb > 0.999; _sv.y = tb > 0.999 || Math.abs(d) > 0.8 ? ty : ty + d * (1 - tb); if (Math.abs(d) > 0.8) _sv.tubo = true; return _sv; }
   _sv.y = g; _sv.tubo = false; return _sv;
 }
@@ -489,7 +516,7 @@ export class World {
     if (t && t.swGrid) g += this.sidewalkLift(t, x, z);
     const V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC));
     if (V) {
-      const s = suVia(V, x, z, y, g, su); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
+      const s = suVia(V, x, z, y, g, su, t); if (s.tubo) return s.y;   // dentro una galleria conta l'impalcato, non il monte sopra
       g = s.y;
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
@@ -544,7 +571,7 @@ export class World {
       const p = tu.p, hw = tu.w / 2 + 1;
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-        if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && Math.abs(p[k + 1] + (p[k + 4] - p[k + 1]) * u - y) < 3) return tu.n || 'Galleria';
+        if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && y - p[k + 1] - (p[k + 4] - p[k + 1]) * u < 1.6 && p[k + 1] + (p[k + 4] - p[k + 1]) * u - y < 3) return tu.n || 'Galleria';
       }
     }
     return null;
@@ -763,7 +790,7 @@ export class World {
     const group = new THREE.Group(); group.name = 'tile' + k;
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     sgombra(d);   // prima di tutto: da qui in poi alberi, arredi, ombrelloni e auto ferme non occupano più i luoghi simbolo
-    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [] };   // lc e props: js/passi.js (sabbia, fermate, panchine)
+    const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [], ho: d.ho ? new Set(d.ho) : null, gs: GS, cpt: C };   // lc e props: js/passi.js (sabbia, fermate, panchine)
     if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
     this.tiles.set(k, t); this.impalca(t);
     this.clearWays(d);
@@ -780,11 +807,10 @@ export class World {
       suv[q * 2] = ii / C; suv[q * 2 + 1] = 1 - jj / C;
     }
     const idx = [];
-    const hole = d.ho ? new Set(d.ho) : null;   // imbocchi delle gallerie: lì il terreno si apre
-    for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if (hole && hole.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
+    const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if ((hole && hole.has(jj * C + ii)) || velo.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
     // marciapiedi, tra le pareti e fino al portale (prima tutta la cella restava vuota e dai buchi si vedeva il mare sotto)
-    const fill = hole && d.tu && d.tu.length ? tunnelFill(d, hole, C, n, pos, col, suv) : null;
     const tg = new THREE.BufferGeometry();
     if (fill && fill.n) {
       const N0 = n * n, N = N0 + fill.n, P2 = new Float32Array(N * 3), C2 = new Float32Array(N * 3), U2 = new Float32Array(N * 2);
@@ -1353,6 +1379,8 @@ export class World {
           if ((q === 0 || q === 1) && !wR) continue; if ((q === prof.length - 2 || q === prof.length - 3) && !wL) continue;
           const [o0, h0] = PF[k][q], [o1, h1] = PF[k][q + 1]; push(A(o0, h0), B(o0, PF[k + 1][q][1]), B(o1, PF[k + 1][q + 1][1]), A(o1, h1), CONC);
         }
+        // dove la parete manca (due canne affiancate) la volta arriva piana fino al bordo: prima in mezzo restava uno spacco da cui si vedevano cielo e alberi (gt60)
+        for (const [no, o0, o1] of [[wR, -hw, -hw + ch], [wL, hw, hw - ch]]) if (!no) { const h0 = PF[k][2][1], h1 = PF[k + 1][2][1]; push(A(o0, h0), B(o0, h1), B(o1, h1), A(o1, h0), CONC); }
         asph(A(-hw, 0.02), A(hw, 0.02), B(hw, 0.02), B(-hw, 0.02));   // carreggiata
         for (const o of [-tu.w / 2 + 0.2, tu.w / 2 - 0.2]) push(A(o - 0.08, 0.04), A(o + 0.08, 0.04), B(o + 0.08, 0.04), B(o - 0.08, 0.04), LINE);
         const nl = Math.max(1, Math.round(tu.w / 3.5));   // tratteggio tra le corsie
@@ -1381,6 +1409,10 @@ export class World {
           // sporgono un poco oltre il portale: prima lì si vedeva il cielo attraverso il "pavimento"
           const G = (o, f) => { const x = ex + nx * o + dx / L * sg * f, z = ez + nz * o + dz / L * sg * f; return [x, Math.min(ey, this.groundAtOr(x, z, ey)) - 0.12, z]; };
           asph(G(-W2 - 1, -1), G(W2 + 1, -1), G(W2 + 1, 6), G(-W2 - 1, 6));
+          // fra il portale (30 cm fuori) e la bocca del tubo restava una fessura da cui si vedeva il cielo: raccordo, e fronte dove la volta è più bassa (gt60)
+          { const f = PF[ci ? np - 1 : 0], vn = ci ? VN[k + 1] : VN[k], R = (o, h, d) => [ex + vn[0] * o + dx / L * sg * d, ey + h, ez + vn[1] * o + dz / L * sg * d];
+            for (let q = 0; q < 5; q++) { if (q < 2 ? !wR : q > 2 && !wL) continue; const [o0, h0] = f[q], [o1, h1] = f[q + 1], b0 = Math.max(-0.6, h0), b1 = Math.max(-0.6, h1); push(R(o0, b0, 0), R(o0, b0, 0.32), R(o1, b1, 0.32), R(o1, b1, 0), CONC);
+              if (f !== prof && q > 0 && q < 4) push(R(o0, h0, 0.3), R(o1, h1, 0.3), R(q === 1 ? -hw : hw, HR + 0.1, 0.3), R(q === 3 ? hw : -hw, HR + 0.1, 0.3), PORT); } }
           if (tu.st) { imbocco(tu.st, push, (o, h, f) => [ex + nx * o + dx / L * sg * (0.3 + f), ey + h, ez + nz * o + dz / L * sg * (0.3 + f)], { hw, HR, W2, TOP, wL, wR }); continue; }   // portale in pietra o in cemento (js/autostrada.js)
           if (wR) push(F(-W2, -0.6), F(-hw, -0.6), F(-hw, TOP), F(-W2, TOP), PORT);
           if (wL) push(F(hw, -0.6), F(W2, -0.6), F(W2, TOP), F(hw, TOP), PORT);
@@ -1507,7 +1539,7 @@ export class World {
             const ST = [0.38, 0.40, 0.41], STt = [0.48, 0.50, 0.51], PO = [0.27, 0.29, 0.30];   // zinco opaco, come nelle foto
             prism(ax, az, bx, bz, 0.06, ga + 0.42, ga + 0.58, gb + 0.42, gb + 0.58, ST, STt, false, false);
             prism(ax, az, bx, bz, 0.05, ga + 0.58, ga + 0.74, gb + 0.58, gb + 0.74, STt, STt, false, false);
-            for (let s = (2 - (acc % 2)) % 2; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.06, Math.min(g, this.groundAt(x, z)) - 0.3, g + 0.7, PO); }
+            for (let s = (2 - (acc % 2)) % 2; s <= L; s += 2) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.06, Math.max(g - 0.9, Math.min(g, this.groundAt(x, z)) - 0.3), g + 0.7, PO); }
             for (let s = (12 - (acc % 12)) % 12; s <= L; s += 12) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L, g = ga + (gb - ga) * s / L; post(x, z, 0.065, g + 0.62, g + 0.7, [1, 0.62, 0.1]); }
           } else {
             const CO = [0.74, 0.73, 0.70], COt = [0.82, 0.81, 0.78];

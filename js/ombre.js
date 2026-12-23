@@ -14,8 +14,8 @@ function disegno() {
   const W = 64, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), D = g.createImageData(W, H);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const u = Math.abs((i + 0.5) / (W / 2) - 1) * EX, w = Math.abs((j + 0.5) / (H / 2) - 1) * EZ;   // 1 = bordo della pianta
-    const du = Math.max(0, u - 0.62), dw = Math.max(0, w - 0.84) * 2.2, d = Math.hypot(du, dw);     // distanza dal cuore, in mezze larghezze
-    let a = 0.8 * (1 - sm(0, 0.8, d));
+    const du = Math.max(0, u - 0.78), dw = Math.max(0, w - 0.9) * 2.2, d = Math.hypot(du, dw);     // distanza dal cuore, in mezze larghezze. Il cuore arriva quasi al filo delle fiancate: di lato, da bassi, si vede solo quella striscia
+    let a = 0.9 * (1 - sm(0, 0.64, d));
     const gx = (u - 0.86) / 0.17, gz = (w - 0.62) / 0.13; a = Math.max(a, 0.94 * Math.exp(-(gx * gx + gz * gz)));   // gomme
     const o = (j * W + i) * 4; D.data[o] = D.data[o + 1] = D.data[o + 2] = 255; D.data[o + 3] = Math.round(255 * a);
   }
@@ -40,22 +40,24 @@ export class Ombre {
     };
     m.customProgramCacheKey = () => 'ombre';
     this.m = new THREE.InstancedMesh(g, m, MAX); this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.count = 0; this.m.frustumCulled = false; this.m.renderOrder = 1; this.m.name = 'ombre'; scene.add(this.m);
-    this._m = new THREE.Matrix4(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
+    this._m = new THREE.Matrix4(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._w = [0, 0];
   }
-  put(veh, x, y, z, yaw, pitch, roll, h, k) {
-    if (this.n >= MAX) return; const v = VEHICLES[veh]; if (v.boat || v.plane || v.volo) return;
+  // giu: due ruote a terra (+ o -, il verso in cui è caduto): la macchia si allarga e si sposta sotto il telaio
+  put(veh, x, y, z, yaw, pitch, roll, h, k, giu) {
+    if (this.n >= MAX || y < -0.9) return; const v = VEHICLES[veh]; if (v.boat || v.plane || v.volo) return;
     const e = 1 + 0.35 * Math.min(2, h), a = this.f * k * (h > 0.02 ? Math.max(0, 1 - h / 2.6) ** 1.6 : 1); if (a < 0.02) return;
-    this._q.setFromEuler(this._e.set(-pitch, yaw, -roll)); this._m.compose(this._p.set(x, y + 0.03, z), this._q, this._s.set((v.two ? v.W * 0.8 : v.W) * EX * e, 1, v.L * EZ * e));
+    this._q.setFromEuler(this._e.set(-pitch, yaw, -roll)); const H = giu ? v.H * 0.5 : 0; if (giu) { x -= Math.cos(yaw) * Math.sign(giu) * H; z += Math.sin(yaw) * Math.sign(giu) * H; } this._m.compose(this._p.set(x, y + 0.03, z), this._q, this._s.set((giu ? v.H * 0.72 : v.two ? v.W * 0.46 : v.W) * EX * e, 1, v.L * (v.two ? 0.92 : 1) * EZ * e));
     this.m.setMatrixAt(this.n, this._m); this.k.array[this.n++] = v.two ? a * 0.8 : a;
   }
   // C: { car, veh, via: il mio veicolo non c'è più, yaw, neon: luce sotto la scocca (0..1), left: veicoli lasciati, traffic: auto del traffico, cam }
   update(C) {
     const W = this.world, c = C.car, cx = C.cam.x, cz = C.cam.z; this.n = 0;
-    { const g = c.air ? W.surfaceAt(c.x, c.z, c.y) : c.y; if (!C.via) this.put(C.veh, c.x, g, c.z, C.yaw, c.pitch, c.roll, Math.max(0, c.y - g), 1 - 0.55 * C.neon); }
-    for (const o of C.left) if (Math.abs(o.x - cx) < RT && Math.abs(o.z - cz) < RT) this.put(o.M.veh, o.x, o.y, o.z, o.yaw, o.pit || 0, o.rol || 0, 0, 1);
+    { const g = c.air ? W.surfaceAt(c.x, c.z, c.y) : c.y; if (!C.via) { const P = c.air ? pendenza(W, c.x, c.z, g, C.yaw, 3, 1.6, this._w) : null; this.put(C.veh, c.x, g, c.z, C.yaw, P ? P[0] : c.pitch, P ? P[1] : c.roll, Math.max(0, c.y - g), 1 - 0.55 * C.neon, C.giu); } }   // in aria segue il suolo, non il muso
+    for (const o of C.left) if (Math.abs(o.x - cx) < RT && Math.abs(o.z - cz) < RT) this.put(o.M.veh, o.x, o.y, o.z, o.yaw, o.pit || 0, o.rol || 0, 0, 1, o.fallen);
     for (const o of C.traffic) {
       if (Math.abs(o.x - cx) > RT || Math.abs(o.z - cz) > RT || o.dead) continue;
-      const g = o.fly ? W.surfaceAt(o.x, o.z, o.y) : o.y; this.put(o.k, o.x, g, o.z, o.yaw, o.fly ? 0 : o.pitch || 0, 0, Math.max(0, o.y - g), 1);
+      const F = o.fly, g = F ? W.surfaceAt(o.x, o.z, o.y) : o.y; let ya = o.yaw; if (F) { this._p.set(0, 0, 1).applyQuaternion(F.q); ya = Math.atan2(this._p.x, this._p.z); }   // sbalzata: il muso è dove lo porta il suo giro
+      const P = F ? pendenza(W, o.x, o.z, g, ya, 3, 1.6, this._w) : null; this.put(o.k, o.x, g, o.z, ya, P ? P[0] : o.pitch || 0, P ? P[1] : 0, Math.max(0, o.y - g), 1, F ? 0 : o.fallen);
     }
     // in sosta: l'elenco delle vicine si rifà ogni 4 metri (o quando un riquadro finisce di costruirsi)
     if (!this.at || Math.hypot(cx - this.at[0], cz - this.at[1]) > 4 || (this.t = (this.t || 0) + 1) > 40) {

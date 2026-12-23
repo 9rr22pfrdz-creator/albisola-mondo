@@ -25,7 +25,7 @@ export function seatOf(veh) {
   if (v.two) { const scoot = v.P.k === 'scooter' || v.P.k === 'vintage' || v.P.k === 'maxi'; return { x: 0, z: scoot ? -0.28 : -0.25, two: true }; }
   const d = L.doors[0], zb = d ? d[0] : (L.F || v.L / 2) - v.L * 0.42, zf = d ? d[1] : zb + 1;
   const S = seatFit(v.hero ? HERO_P : v.P);   // il sedile che si vede (js/cabin.js)
-  return { x: S.x, z: S.z, h: S.h, zb, zf, W: L.W, hb: L.hb, hr: L.hr, door: !!d };
+  return { x: S.x, z: S.z, h: S.h, zb, zf, W: L.W, hb: L.hb, hr: L.hr, y0: (v.hero ? HERO_P : v.P).y0 || 0, door: !!d };
 }
 // due ossa lunghe A e B da (ox, oy, 0) al punto t, nel sistema del gruppo che le regge (braccia: sg -1, gambe: sg +1):
 // [rotazione x, rotazione z, gomito o ginocchio] dei gruppi del burattino (js/foot.js)
@@ -57,7 +57,7 @@ export function seatedPose(hip, dead = false, veh = -1) {
     const S = veh >= 0 && !VEHICLES[veh].two ? seatOf(veh) : null, Ld = S ? S.zf - S.zb : 1.05;
     T = dead ? { lean: -0.12, cu: 0.62, hy: hip, head: 0.55, chestZ: 0.1, la: -0.25, ra: -0.15, lf: -0.4, rf: -0.5, az: 0.2, ll: -1.4, rl: -1.35, lk: 1.3, rk: 1.25, hz: 0.12, hdy: 0.3, r: 12 }
       : { lean: -0.34, cu: 0.3, hy: hip, head: 0.1, chestZ: 0, la: -0.95, ra: -0.95, lf: -0.85, rf: -0.85, az: 0.18, ll: -1.45, rl: -1.45, lk: 1.4, rk: 1.4, r: 12 };
-    const fz = Math.min(0.62, 0.7 * Ld + 0.06); legTo(T, -1, [-0.11, hip - 0.14, fz]); legTo(T, 1, [0.13, hip - 0.14, fz - 0.05]);
+    const fz = Math.min(0.62, 0.7 * Ld + 0.06); const pv = S ? Math.min(0.14, S.h - S.y0 - 0.21) : 0.14; legTo(T, -1, [-0.11, hip - pv, fz]); legTo(T, 1, [0.13, hip - pv, fz - 0.05]);   // pv: nelle auto basse i piedi stanno sul pavimento, non sotto (gt60)
     if (!dead) { const yd = S ? Math.min(S.hb - 0.04, S.hr - 0.3) - S.h : 0.4, wy = hip + Math.min(yd - 0.02, 0.42) + 0.05, wz = Math.min(0.7 * Ld - 0.32, 0.5) - 0.03; handTo(T, -1, [-0.16, wy, wz]); handTo(T, 1, [0.16, wy, wz]); }
     SIT.set(key, T);
   }

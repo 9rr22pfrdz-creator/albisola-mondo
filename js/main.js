@@ -274,6 +274,7 @@ function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne 
   return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
     coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
+const posa = (o) => { if (!isSea(o.M.veh) && !isTerra(o.M.veh)) placeLeft(o); };   // (gt60) appena comparso segue già la pendenza: restava in bolla finché non lo si urtava
 function dropLeft(o, keepModel = false) {
   regSync(o.M); const i = LEFT.indexOf(o); if (i >= 0) LEFT.splice(i, 1); world.dyn = world.dyn.filter((c) => !o.coll.includes(c));
   if (!keepModel && !VEHICLES[o.M.veh].hero) { scene.remove(o.M.group); freeCarMat(o.M.mat); if (o.M.dmg) o.M.dmg.dispose(); }
@@ -702,7 +703,7 @@ function recallVeh(id = 'mae') {
   else {
     const old = LEFT.find((q) => isIt(q.M) && !q.wreck); let M = old ? old.M : null; if (old) dropLeft(old, true);
     if (!M) { M = fresh(); scene.add(M.group); if (E && E.vd) { M.group.position.set(x, y, z); M.group.rotation.set(0, r.a, 0); dmgOf(M).restore(E.vd); } }
-    const o = parkAt(M, x, y, z, r.a); world.dyn.push(...o.coll); LEFT.push(o); o.call = performance.now() + 120000;   // per due minuti è segnato sulla minimappa
+    const o = parkAt(M, x, y, z, r.a); world.dyn.push(...o.coll); LEFT.push(o); posa(o); o.call = performance.now() + 120000;   // per due minuti è segnato sulla minimappa
   }
   toggleMenu(false); flash(name + ' ti aspetta qui');
 }
@@ -1007,7 +1008,7 @@ function homeCar(d, H, sp, dd) {
   if (!V.hero) Mn.group.traverse((m) => { if (m.isMesh) m.castShadow = true; });
   if (C.reg && G.garage.some((e) => e.id === C.reg)) Mn.reg = C.reg;
   scene.add(Mn.group); if (C.vd) { Mn.group.position.set(sp[0], y, sp[1]); Mn.group.rotation.set(0, a, 0); dmgOf(Mn).restore(C.vd); }
-  const q = parkAt(Mn, sp[0], y, sp[1], a); q.casa = d.id; world.dyn.push(...q.coll); LEFT.push(q); HLIVE.add(d.id);
+  const q = parkAt(Mn, sp[0], y, sp[1], a); q.casa = d.id; world.dyn.push(...q.coll); LEFT.push(q); posa(q); HLIVE.add(d.id);
 }
 function updateHomes(dt) {
   if ((HSPOT.t -= dt) > 0) return; HSPOT.t = 1;
@@ -2388,7 +2389,7 @@ function updateCamera(dt) {
     if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; }
     camPos.x = car.x + nx; camPos.z = car.z + nz; camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
-  const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by)) + 0.6, 0.3);
+  const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by - 2), 1.61) + 0.6, 0.3);   // (gt60) by - 2: sotto un cavalcavia basso non salta sull'impalcato
   if (camPos.y > by + 8) camPos.y = Math.max(ty, gmin);   // rimasta sul monte mentre l'auto è in galleria (rimessa in strada, partita caricata lì): torna subito giù
   if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
   if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
@@ -2830,7 +2831,7 @@ function devVeicolo(i, col, sali) {
   else if (isSea(NOW.veh)) return 'Scendi a terra, prima';
   else { const d = (v.L + mio.L) / 2 + 3; x = car.x + Math.sin(ha) * d; z = car.z + Math.cos(ha) * d; const r = world.nearestRoad(x, z, 12); if (r) { x = r.x; z = r.z; a = Math.cos(r.a - ha) < 0 ? r.a + Math.PI : r.a; } y = world.surfaceAt(x, z, car.y + 1.5); }
   const M = vehModel(i, col ?? v.col0 ?? vehicleColor(i, PAINT[(i * 5 + 3) % PAINT.length], ST.t)); M.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(M.group);
-  const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); while (LEFT.filter((q) => q.mine && !q.casa).length > 6) { const old = LEFT.find((q) => q.mine && !q.casa && q !== o && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
+  const o = parkAt(M, x, y, z, a); world.dyn.push(...o.coll); LEFT.push(o); posa(o); while (LEFT.filter((q) => q.mine && !q.casa).length > 6) { const old = LEFT.find((q) => q.mine && !q.casa && q !== o && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }
   if (sali) carNow({ kind: 'left', o }); return '';
 }
 function devVuota(R) {
@@ -3034,7 +3035,7 @@ function updateCrowd(dt) {
 // ombra di contatto sotto i veicoli vicini (gt60, js/ombre.js); con la luce sotto la scocca accesa la mia si fa più leggera
 function updateOmbre() {
   const L = NOW.group.userData.look, neo = L && L.neo; OC.veh = NOW.veh; OC.via = !NOW.group.parent || !NOW.group.visible; OC.yaw = car.yaw + SV.turn; OC.neon = neo && neo.visible ? Math.min(1, neo.material.opacity / 0.7) : 0;
-  OC.traffic = traffic.cars; OC.cam = camera.position; OMBRE.update(OC);
+  OC.giu = NOW.fallen || 0; OC.traffic = traffic.cars; OC.cam = camera.position; OMBRE.update(OC);
 }
 // soccorso: missioni, portelloni, barella, soccorritori; i rumori e le statistiche
 const RC = { x: 0, z: 0, cam: null, t: 0, night: 0, traffic: true };
