@@ -13,6 +13,18 @@ const palo = (r0, r1, h, x, y, z, n = 8) => cyl(r0, r1, h, x, y, z, n, true);
 const bx = (w, h, d, x, y, z) => at(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z);
 const obl = (g, rx, ry, rz) => { if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); if (ry) g.rotateY(ry); return g; };
 const tubo = (P, r, n = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.35), P.length * 3, r, n);
+// cespuglio a foglie vere (niente palle): un nocciolo scuro mosso e n foglie a punta piantate di sbieco, a due facce; mezze larghezze rx, ry, rz
+const FOGLIE = ['#3f5a2c', '#4a6833', '#567538', '#658341'];
+function cespo(l, x, y, z, rx, ry, rz, n, seme = 1, L = 0.13, tinte = FOGLIE) {
+  const h = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7 + seme * 74.7) * 43758.5453; return v - Math.floor(v); }, G = tinte.map(() => []), g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), m = 0.7 * (1 + 0.14 * Math.sin(a * 5 + seme) * Math.cos(c * 6 - b * 4)); p.setXYZ(i, x + a * rx * m, y + b * ry * m, z + c * rz * m); } g.deleteAttribute('normal'); g.computeVertexNormals(); l.push([g, '#2f4422']);
+  for (let i = 0; i < n; i++) {   // foglie a scaglie: partono dal nocciolo e s'aprono in fuori e all'ingiù o all'insù, a caso
+    const v = -0.5 + 1.47 * (i + 0.5) / n, a = i * 2.39996 + h(i, 1) * 0.8, w = Math.sqrt(Math.max(0, 1 - v * v)), N = [Math.cos(a) * w, v, Math.sin(a) * w], g = h(i, 2) * 6.283, T = [-Math.sin(a), 0, Math.cos(a)], S = [N[1] * T[2] - N[2] * T[1], N[2] * T[0] - N[0] * T[2], N[0] * T[1] - N[1] * T[0]], cg = Math.cos(g), sg = Math.sin(g), out = 0.35 + h(i, 3) * 0.55, e = L * (0.85 + h(i, 5) * 0.6);
+    const u = [0, 1, 2].map((j) => T[j] * cg + S[j] * sg + N[j] * out), t = [0, 1, 2].map((j) => S[j] * cg - T[j] * sg), P = (f, k) => [x + N[0] * rx * 0.74 + (u[0] * f + t[0] * k) * e, y + v * ry * 0.74 + (u[1] * f + t[1] * k) * e, z + N[2] * rz * 0.74 + (u[2] * f + t[2] * k) * e];
+    const q = P(-0.7, 0), c = P(1.3, 0), s1 = P(0.2, 0.62), s2 = P(0.2, -0.62); G[Math.min(tinte.length - 1, Math.floor((v * 0.5 + 0.5) * 2.4 + h(i, 7) * 1.7))].push(...q, ...s1, ...c, ...q, ...c, ...s2, ...q, ...c, ...s1, ...q, ...s2, ...c);
+  }
+  G.forEach((P, i) => { if (!P.length) return; const f = new THREE.BufferGeometry(), M = new Float32Array(P.length); for (let k = 0; k < P.length; k += 3) { const a = (P[k] - x) / rx, b = (P[k + 1] - y) / ry + 0.35, c = (P[k + 2] - z) / rz, d = Math.hypot(a, b, c) || 1; M[k] = a / d; M[k + 1] = b / d; M[k + 2] = c / d; } f.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); f.setAttribute('normal', new THREE.BufferAttribute(M, 3)); l.push([f, tinte[i]]); }); return l;
+}
 const ciuffo = (r, x, y, z, sx = 1, sy = 1, sz = 1, d = 1) => { const g = new THREE.IcosahedronGeometry(r, d); g.scale(sx, sy, sz); return at(g, x, y, z); };
 
 // ---- atlante 1024: [x, y, larghezza, altezza] in pixel
@@ -21,6 +33,7 @@ const N = 1024, C = {
   unico: [0, 512, 128, 128], bus: [128, 512, 128, 128], orari: [256, 512, 96, 128], tariffe: [352, 512, 96, 128], differ: [448, 512, 128, 128], griglia: [576, 512, 128, 128],
   strisce: [0, 896, 128, 128], luce: [160, 928, 16, 16], ambra: [224, 928, 16, 16],
 };
+C.tra4 = [512, 708, 256, 96]; C.tra5 = [768, 708, 256, 96];
 for (let i = 0; i < 4; i++) { C['man' + i] = [512 + i * 128, 0, 128, 192]; C['tra' + i] = [512 + (i % 2) * 256, 192 + (i >> 1) * 96, 256, 96]; }
 const VIE = [['SAVONA', '#1c4fa0'], ['CELLE LIGURE', '#1c4fa0'], ['GENOVA', '#1f7a45'], ['STAZIONE', '#1c4fa0'], ['CENTRO', '#f2f2ee'], ['SPIAGGE', '#6b4326']];
 VIE.forEach((v, i) => { C['via' + i] = [(i % 4) * 256, 640 + (i >> 2) * 64, 256, 64]; });
@@ -61,6 +74,8 @@ function atlante(vecchi) {
   M.forEach(([a, b, c], i) => cel('tra' + i, (w, h) => { g.fillStyle = i % 2 ? '#eceae2' : a; g.fillRect(0, 0, w, h);
     if (i === 0) { g.fillStyle = c; g.fillRect(0, 60, w, 36); tondo(206, 40, 26, b); } else if (i === 1) { g.fillStyle = '#1f7a6b'; g.beginPath(); g.moveTo(0, 96); g.lineTo(0, 40); g.lineTo(110, 96); g.fill(); txt('MERCATO', 160, 48, 34, '#1f5a50', 170); }
     else if (i === 2) { for (let k = 0; k < 7; k++) { g.fillStyle = k % 2 ? b : c; g.fillRect(k * 38, 0, 20, h); } } else { g.fillStyle = '#1f5fb4'; g.fillRect(12, 14, 68, 68); txt('P', 46, 51, 58, '#fff'); txt('PARCHEGGIO', 166, 50, 30, '#23333f', 160); } }));
+  cel('tra4', (w, h) => { g.fillStyle = '#eef0ea'; g.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) for (let r = 0; r < 3; r++) { g.fillStyle = (k + r) % 3 ? '#2a6f97' : '#d9a441'; g.beginPath(); g.moveTo(14 + k * 28, 6 + r * 30); g.lineTo(26 + k * 28, 18 + r * 30); g.lineTo(14 + k * 28, 30 + r * 30); g.lineTo(2 + k * 28, 18 + r * 30); g.fill(); } });
+  cel('tra5', (w, h) => { g.fillStyle = '#27495c'; g.fillRect(0, 0, w, h); for (let k = 0; k < 3; k++) { g.strokeStyle = ['#7fb7c9', '#e9e4d6', '#e58a3c'][k]; g.lineWidth = 7; g.beginPath(); for (let x = -10; x <= w + 10; x += 8) g.lineTo(x, 30 + k * 20 + Math.sin(x * 0.05 + k) * 9); g.stroke(); } });
   VIE.forEach(([s, f], i) => cel('via' + i, (w, h) => { const sc = f === '#f2f2ee', k = sc ? '#1b1b1b' : '#fff'; bordo(w, h, k, f); txt(s, w * 0.46, h / 2 + 2, 34, k, w * 0.74); }));
   cel('ban0', (w, h) => { ['#1f7f4c', '#f1f1ec', '#c62f35'].forEach((c, k) => { g.fillStyle = c; g.fillRect(k * w / 3, 0, w / 3 + 1, h); }); });
   cel('ban1', (w, h) => { g.fillStyle = '#1b3f8f'; g.fillRect(0, 0, w, h); for (let k = 0; k < 12; k++) tondo(64 + Math.cos(k * Math.PI / 6) * 20, 32 + Math.sin(k * Math.PI / 6) * 20, 2.6, '#f4cf3a'); });
@@ -72,20 +87,25 @@ function atlante(vecchi) {
 // ---- modelli. Verso: +z guarda la strada (bracci, sedute, pannelli); la faccia disegnata dei cartelli guarda +z
 export function arredoProps(G, merge) {
   const F = [], fine = (k, l, f = []) => { G[k] = [{ geo: merge(l), colored: false }, ...f.map((g) => ({ geo: g, colored: false, mat: 'arredo' }))]; };
-  const FE = '#3f4347', GR = '#8e9296', GH = '#23302b', LEG = '#7d4f33', CEM = '#b9b4a8', VE = '#1d4636', TERRA = '#a9583a', FOG = '#4a6b35', FOG2 = '#5c7d3c';
+  const FE = '#3f4347', GR = '#8e9296', GH = '#23302b', LEG = '#7d4f33', CEM = '#b9b4a8', VE = '#1d4636', TERRA = '#a9583a';
   const pan = (l, w = 1.7) => { for (let k = 0; k < 4; k++) l.push([bx(w, 0.045, 0.095, 0, 0.42, -0.14 + k * 0.115), k % 2 ? LEG : '#875839']); for (let k = 0; k < 3; k++) l.push([at(obl(new THREE.BoxGeometry(w, 0.095, 0.035), -0.2), 0, 0.56 + k * 0.125, -0.235 - k * 0.026), k % 2 ? LEG : '#875839']);
     for (const s of [-1, 1]) l.push([bx(0.05, 0.42, 0.06, s * w * 0.38, 0, 0.17), FE], [at(obl(new THREE.BoxGeometry(0.05, 0.9, 0.05), -0.16), s * w * 0.38, 0.44, -0.24), FE], [bx(0.05, 0.05, 0.44, s * w * 0.38, 0.38, -0.02), FE]); return l; };
   // rifatti: 1 panchina, 2 cestino, 3 stop, 4 precedenza, 7 parcheggio, 8 senso unico, 9 divieto di sosta, 11 pensilina, 16 rastrelliera, 21 parchimetro, 27 cassonetti, 29 bandiera
   fine(1, pan([]));
   fine(2, [[palo(0.24, 0.22, 0.72, 0, 0.05, 0, 12), FE], [cyl(0.255, 0.255, 0.05, 0, 0.12, 0, 12), '#2e3236'], [cyl(0.26, 0.26, 0.06, 0, 0.74, 0, 12), '#2e3236'], [cyl(0.05, 0.25, 0.13, 0, 0.96, 0, 12), '#2e3236'], [bx(0.05, 0.2, 0.05, -0.18, 0.78, 0), FE], [bx(0.05, 0.2, 0.05, 0.18, 0.78, 0), FE]]);
-  const asta = [palo(0.03, 0.03, 2.62, 0, 0, -0.05, 6), GR], retro = (g) => [g, '#a9acb0'];
+  const asta = [palo(0.03, 0.03, 2.62, 0, 0, -0.05, 6), GR], retro = (g) => [g, '#74787c'];
+  // dietro: lamiera grigia della forma giusta, due staffe orizzontali larghe w e i collari attorno al palo
+  const staffe = (w, y = 2.3, d = 0.13, w2 = w) => [[1, w], [-1, w2]].flatMap(([s, l]) => [[bx(l, 0.045, 0.02, 0, y + s * d - 0.022, -0.026), '#5c6064'], [bx(0.1, 0.05, 0.075, 0, y + s * d - 0.025, -0.055), '#4b4f53']]);
   const ott = (r) => { const g = new THREE.CircleGeometry(r, 8, Math.PI / 8); return g; }, tri = () => { const g = new THREE.CircleGeometry(0.4, 3, -Math.PI / 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + (uv.getX(i) - 0.5), 0.4 + (uv.getY(i) - 0.5) * 0.98); return g; };
-  fine(3, [asta, retro(at(new THREE.CylinderGeometry(0.35, 0.35, 0.03, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), 0, 2.3, 0))], [faccia('stop', 0, 0, 0, 2.3, 0.02, 0, ott(0.35))]);
+  fine(3, [asta, ...staffe(0.5), retro(at(new THREE.CylinderGeometry(0.35, 0.35, 0.03, 8).rotateX(Math.PI / 2).rotateZ(Math.PI / 8), 0, 2.3, 0))], [faccia('stop', 0, 0, 0, 2.3, 0.02, 0, ott(0.35))]);
   { const s = new THREE.Shape(); s.moveTo(-0.38, 0.22); s.lineTo(0.38, 0.22); s.lineTo(0, -0.44); s.closePath(); const g = new THREE.ShapeGeometry(s), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + p.getX(i) / 0.76, 1 - (0.22 - p.getY(i)) / 0.76);
-    fine(4, [asta, retro(at(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }), 0, 2.35, -0.02))], [faccia('prec', 0, 0, 0, 2.35, 0.02, 0, g)]); }
-  const quadro = (k, cel, w = 0.6, h = 0.6) => fine(k, [asta, retro(at(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.03), 0, 2.3, 0))], [faccia(cel, w, h, 0, 2.3, 0.02)]);
+    fine(4, [asta, ...staffe(0.52, 2.37, 0.12, 0.26), retro(at(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }), 0, 2.35, -0.02))], [faccia('prec', 0, 0, 0, 2.35, 0.02, 0, g)]); }
+  const quadro = (k, cel, w = 0.6, h = 0.6) => fine(k, [asta, ...staffe(w * 0.86, 2.3, h * 0.27), retro(at(new THREE.BoxGeometry(w + 0.02, h + 0.02, 0.03), 0, 2.3, 0))], [faccia(cel, w, h, 0, 2.3, 0.02)]);
   quadro(7, 'P', 0.5, 0.5); quadro(8, 'unico');
-  fine(9, [asta, retro(at(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 18).rotateX(Math.PI / 2), 0, 2.3, 0))], [faccia('sosta', 0, 0, 0, 2.3, 0.02, 0, new THREE.CircleGeometry(0.3, 18))]);
+  fine(9, [asta, ...staffe(0.44), retro(at(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 18).rotateX(Math.PI / 2), 0, 2.3, 0))], [faccia('sosta', 0, 0, 0, 2.3, 0.02, 0, new THREE.CircleGeometry(0.3, 18))]);
+  // quelli col simbolo nell'atlante vecchio (attraversamento, divieto d'accesso, limiti): resta la faccia, si rifanno palo e retro
+  for (const k of [5, 6, ...Array.from({ length: 11 }, (_, i) => 32 + i)]) if (G[k]) G[k][0] = { geo: merge([asta, ...staffe(k === 5 ? 0.52 : 0.44, 2.3, k === 5 ? 0.16 : 0.13), retro(at(k === 5 ? new THREE.BoxGeometry(0.62, 0.62, 0.03) : new THREE.CylinderGeometry(0.31, 0.31, 0.03, 18).rotateX(Math.PI / 2), 0, 2.3, 0.004))]), colored: false };
+  { const l = []; for (let k = 0; k < 4; k++) cespo(l, -1.5 + k, 0.62 + (k % 2) * 0.04, 0, 0.66, 0.62, 0.42, 44, k + 3, 0.2); fine(13, l); fine(19, cespo([[bx(2, 0.5, 1, 0, 0, 0), '#a79d8c'], [bx(1.84, 0.03, 0.84, 0, 0.49, 0), '#54412f']], 0, 0.78, 0, 0.95, 0.4, 0.42, 70, 5, 0.16, ['#4a6833', '#567538', '#c2477a', '#d86a96'])); }   // siepe e aiuola fiorita
   fine(11, [[bx(3.3, 0.07, 1.5, 0, 2.42, -0.05), VE], [bx(3.4, 0.1, 0.06, 0, 2.4, 0.72), '#163528'], ...[[-1.55, -0.7], [1.55, -0.7], [-1.55, 0.35], [1.55, 0.35]].map(([x, z]) => [bx(0.07, 2.42, 0.07, x, 0, z), VE]),
     ...[0.36, 2.14].map((y) => [bx(3.1, 0.05, 0.05, 0, y, -0.7), VE]), ...[-0.52, 0.52].map((x) => [bx(0.04, 1.75, 0.04, x, 0.4, -0.7), VE]), [bx(3.1, 0.05, 0.012, 0, 1.25, -0.7), '#dfe7e8'], [bx(1.0, 1.72, 0.03, 1.03, 0.41, -0.7), '#cfd6d4'], [bx(0.04, 0.05, 1.05, -1.55, 0.36, -0.18), VE],   // il vetro non si disegna: restano il telaio e la fascia segnavetro
     [bx(2.0, 0.05, 0.36, -0.3, 0.44, -0.42), LEG], [bx(0.05, 0.44, 0.3, -1.1, 0, -0.42), FE], [bx(0.05, 0.44, 0.3, 0.5, 0, -0.42), FE],
@@ -125,9 +145,9 @@ export function arredoProps(G, merge) {
       [faccia('strisce', 0.86, 0.86, 0.055, y, 2.35, Math.PI / 2), faccia('strisce', 0.86, 0.86, -0.055, y, 2.35, -Math.PI / 2)]]; });
   F.push(() => [[[palo(0.1, 0.15, 8.1, 0, 0, 0, 8), '#a19d94'], [cyl(0.1, 0.1, 0.04, 0, 8.1, 0, 8), '#a19d94'], [bx(0.06, 0.12, 0.26, 0, 7.72, 0.1), FE]], []]);   // 67 palo dei cavi
   F.push(() => [[[palo(0.31, 0.29, 0.74, 0, 0.05, 0, 14), '#3a3d40'], [cyl(0.33, 0.33, 0.06, 0, 0, 0, 14), '#2c2f32'], [cyl(0.33, 0.33, 0.05, 0, 0.62, 0, 14), '#2c2f32'], [palo(0.31, 0.31, 0.2, 0, 0.83, 0, 14), '#33363a'], [cyl(0.14, 0.325, 0.12, 0, 1.03, 0, 14), '#2c2f32'], [bx(0.34, 0.14, 0.03, 0, 0.86, 0.3), '#0f1012']], []]);   // 68 cestino a colonna
-  const erba = (l, n, w, y, r) => { for (let k = 0; k < n; k++) l.push([ciuffo(r * (0.85 + (k * 7 % 5) * 0.08), n > 1 ? -w / 2 + w * k / (n - 1) : 0, y + (k * 3 % 4) * 0.03, ((k * 5 % 3) - 1) * 0.06, 1.1, 0.8, 1, 1), k % 2 ? FOG : FOG2]); return l; };
+  const erba = (l, n, w, y, r) => { for (let k = 0; k < n; k++) cespo(l, n > 1 ? -w / 2 + w * k / (n - 1) : 0, y + (k * 3 % 4) * 0.03, ((k * 5 % 3) - 1) * 0.06, r * (1.05 + (k * 7 % 5) * 0.07), r * 0.85, r * 0.95, 26, k + n, r * 0.42); return l; };
   F.push(() => [erba([[at(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 10).scale(1, 1, 0.8), -0.55, 0.25, 0), CEM], [at(new THREE.CylinderGeometry(0.42, 0.36, 0.5, 10).scale(1, 1, 0.8), 0.55, 0.25, 0), CEM], [at(obl(new THREE.CylinderGeometry(0.475, 0.41, 0.5, 4, 1), 0, Math.PI / 4), 0, 0.25, 0).scale(1.7, 1, 1), CEM], [bx(1.5, 0.04, 0.46, 0, 0.47, 0), '#54412f']], 4, 1.3, 0.6, 0.3), []]);   // 69 fioriera di cemento
-  F.push(() => { const l = [[cyl(0.3, 0.2, 0.42, 0, 0.03, 0, 12), TERRA], [cyl(0.335, 0.335, 0.08, 0, 0.42, 0, 12), '#b56444'], [cyl(0.29, 0.29, 0.02, 0, 0.49, 0, 10), '#54412f'], [cyl(0.27, 0.27, 0.03, 0, 0, 0, 12), '#8f4a31']]; l.push([ciuffo(0.36, 0, 0.82, 0, 1, 1, 1, 1), FOG], [ciuffo(0.26, 0.14, 1.08, 0.05, 1, 1, 1, 1), FOG2], [ciuffo(0.22, -0.16, 1.02, -0.08, 1, 1, 1, 1), '#547a39']); return [l, []]; });   // 70 vaso di terracotta
+  F.push(() => { const l = [[cyl(0.3, 0.2, 0.42, 0, 0.03, 0, 12), TERRA], [cyl(0.335, 0.335, 0.08, 0, 0.42, 0, 12), '#b56444'], [cyl(0.29, 0.29, 0.02, 0, 0.49, 0, 10), '#54412f'], [cyl(0.27, 0.27, 0.03, 0, 0, 0, 12), '#8f4a31']]; cespo(l, 0, 0.88, 0, 0.38, 0.44, 0.38, 54, 2, 0.16); return [l, []]; });   // 70 vaso di terracotta
   F.push(() => [[[palo(0.13, 0.145, 0.62, 0, 0, 0, 10), '#d8d2c4'], [cyl(0.15, 0.15, 0.06, 0, 0.56, 0, 10), '#cbc4b4'], [at(new THREE.SphereGeometry(0.13, 10, 4, 0, 7, 0, Math.PI / 2), 0, 0.62, 0), '#d8d2c4']], []]);   // 71 paletto di pietra
   const paletto = (x) => [[palo(0.035, 0.035, 0.98, x, 0, 0, 7), VE], [ciuffo(0.045, x, 0.99, 0, 1, 0.9, 1, 1), VE], [cyl(0.05, 0.055, 0.05, x, 0, 0, 7), VE]];
   F.push(() => [[...paletto(0), [tubo([[0, 0.86, 0], [0.38, 0.64, 0], [0.75, 0.57, 0], [1.12, 0.64, 0], [1.5, 0.86, 0]], 0.014, 3), '#245844']], []]);   // 72 paletto verde e catena fino al prossimo (1,5 m verso +x)
@@ -136,8 +156,10 @@ export function arredoProps(G, merge) {
     if (c2) for (const s of [-1, 1]) { l.push([cyl(0.034, 0.034, 0.16, s * 0.4, 0.5, 0, 6), c2], [cyl(0.034, 0.034, 0.16, s * 0.4, 0.14, 0, 6), c2]); } if (c2) l.push([bx(0.2, 0.066, 0.066, 0, 0.917, 0), c2]); else l.push([bx(0.8, 0.04, 0.03, 0, 0.42, 0), c1]); return l; };
   F.push(() => [arco('#e9e9e4', '#c22a24'), []]);   // 74 archetto bianco e rosso
   F.push(() => [arco('#dfe0db', null), []]);        // 75 archetto bianco
-  F.push(() => [[...[-1.02, 0, 1.02].map((x) => [bx(0.06, 1.12, 0.06, x, 0, 0), '#4d5a55']), ...[0.16, 0.98].map((y) => [bx(2.04, 0.05, 0.05, 0, y, 0), '#4d5a55']), ...[-0.51, 0.51].map((x) => [bx(0.92, 0.74, 0.025, x, 0.22, 0), '#d8d8d2'])],
-    [faccia('tra0', 0.88, 0.66, -0.51, 0.59, 0.016), faccia('tra1', 0.88, 0.66, 0.51, 0.59, 0.016), faccia('tra3', 0.88, 0.66, 0.51, 0.59, -0.016, Math.PI), faccia('tra2', 0.88, 0.66, -0.51, 0.59, -0.016, Math.PI)]]);   // 76 transenna a pannelli
+  // 76 transenna. Ne esistono più versioni, scelte dal posto (VAR qui sotto): a sbarre senza pannelli, coi disegni, e solo ogni tanto con le scritte
+  const TV = '#4d5a55', telaio = () => [...[-1.02, 0, 1.02].map((x) => [bx(0.06, 1.12, 0.06, x, 0, 0), TV]), ...[0.16, 0.98].map((y) => [bx(2.04, 0.05, 0.05, 0, y, 0), TV])], pannelli = (a, b, c, d) => [[...telaio(), ...[-0.51, 0.51].map((x) => [bx(0.92, 0.74, 0.025, x, 0.22, 0), '#d8d8d2'])],
+    [faccia(a, 0.88, 0.66, -0.51, 0.59, 0.016), faccia(b, 0.88, 0.66, 0.51, 0.59, 0.016), faccia(c, 0.88, 0.66, 0.51, 0.59, -0.016, Math.PI), faccia(d, 0.88, 0.66, -0.51, 0.59, -0.016, Math.PI)]], sbarre = () => [[...telaio(), ...Array.from({ length: 14 }, (_, k) => [bx(0.02, 0.8, 0.02, -0.95 + k * 0.146, 0.18, 0), TV])], []];
+  F.push(sbarre);
   F.push(() => [[[bx(1.36, 1.98, 0.12, 0, 0.62, 0), VE], [bx(1.1, 0.12, 0.1, 0, 2.6, 0), VE], [palo(0.05, 0.05, 0.62, -0.5, 0, 0, 7), VE], [palo(0.05, 0.05, 0.62, 0.5, 0, 0, 7), VE]], [faccia('man0', 1.2, 1.8, 0, 1.61, 0.063), faccia('man1', 1.2, 1.8, 0, 1.61, -0.063, Math.PI)]]);   // 77 pannello a cornice
   F.push(() => [[[bx(0.72, 1.16, 0.34, 0, 0.08, 0), '#4f6b58'], [bx(0.78, 0.06, 0.4, 0, 1.24, 0), '#44604d'], [bx(0.8, 0.1, 0.4, 0, 0, 0), '#8d8a82'], [bx(0.012, 1.02, 0.01, 0, 0.14, 0.172), '#33493b'], [bx(0.03, 0.14, 0.02, 0.07, 0.68, 0.178), '#22302a']], []]);   // 78 armadietto elettrico
   F.push(() => [[[cyl(0.1, 0.1, 0.6, 0, 0, 0, 12), '#9b9fa3'], [cyl(0.102, 0.102, 0.05, 0, 0.44, 0, 12), '#e8e6da'], [cyl(0.105, 0.105, 0.03, 0, 0.6, 0, 12), '#5b5f63'], [cyl(0.17, 0.17, 0.02, 0, 0, 0, 12), '#5b5f63']], []]);   // 79 pilomat
@@ -152,8 +174,13 @@ export function arredoProps(G, merge) {
   F.push(() => [[[palo(0.05, 0.065, 4.25, 0, 0, 0, 8), FE], [bx(0.05, 0.05, 0.3, 0, 4.1, 0.14), FE], ...testa(0.32, 3.95)], [vetro(0.32, 3.945)]]);   // 89 lo stesso lampione, basso, per piazzette e aiuole
   F.push(() => [erba([[bx(0.72, 0.5, 0.72, 0, 0, 0), CEM], [bx(0.8, 0.07, 0.8, 0, 0.44, 0), '#b9b5a8'], [bx(0.62, 0.02, 0.62, 0, 0.5, 0), '#54412f']], 3, 0.4, 0.68, 0.3), []]);   // 90 cassetta quadrata di cemento con la pianta
   F.forEach((f, i) => { const [l, fa] = f(); fine(A0 + i, l, fa); });
+  [['tra0', 'tra4', 'tra5', 'tra2'], ['tra5', 'tra2', 'tra0', 'tra4'], ['tra4', 'tra1', 'tra3', 'tra0']].forEach((q, i) => fine(VAR[76][i + 2], ...pannelli(...q)));
+  [['man2', 'man3'], ['man3', 'man0'], ['man1', 'man2']].forEach(([a, b], i) => fine(VAR[77][i + 1], [[bx(1.36, 1.98, 0.12, 0, 0.62, 0), VE], [bx(1.1, 0.12, 0.1, 0, 2.6, 0), VE], [palo(0.05, 0.05, 0.62, -0.5, 0, 0, 7), VE], [palo(0.05, 0.05, 0.62, 0.5, 0, 0, 7), VE]], [faccia(a, 1.2, 1.8, 0, 1.61, 0.063), faccia(b, 1.2, 1.8, 0, 1.61, -0.063, Math.PI)]));
 }
 
+// versioni dello stesso oggetto: il tipo nei dati (e gli urti) resta quello, il disegno lo sceglie il posto (chi sta in fila entro 12 m ha lo stesso)
+const VAR = { 76: [76, 76, 176, 177, 178], 77: [77, 179, 180, 181] };
+const veste = (o) => { const v = VAR[o[3]]; if (!v) return o[3]; const h = Math.sin(Math.floor(o[0] / 12) * 12.9898 + Math.floor(o[1] / 12) * 78.233) * 43758.5453; return v[Math.floor((h - Math.floor(h)) * v.length)]; };
 // abbattibili: [modo, raggio d'urto, rallentamento, metà altezza, lunghezza]; fioriere, pali dei cavi, pannelli e paletti di pietra fermano
 export function arredoUrti(B) {
   const S = (k, ...v) => { B[A0 + k] = v; };
@@ -194,12 +221,12 @@ const CAVO = [0.018, 0.02, 0.022], PLAF = [0.045, 0.05, 0.055], M3 = new THREE.M
 // oggetti: [x, z, angolo, tipo, ..., _y quota, _b abbattibile]; cavi: tratti già nel mondo { p, n, u }
 export class Fuso {
   constructor(list, extra, box) {
-    const L = list.filter((o) => TIPI[o[3]] && TIPI[o[3]].p.length).sort((a, b) => TIPI[a[3]].lv - TIPI[b[3]].lv); let nv = extra ? extra.p.length / 3 : 0; for (const o of L) nv += TIPI[o[3]].p.length / 3;
+    const L = list.filter((o) => TIPI[o[3]] && TIPI[o[3]].p.length).map((o) => [o, TIPI[veste(o)]]).sort((a, b) => a[1].lv - b[1].lv); let nv = extra ? extra.p.length / 3 : 0; for (const [, T] of L) nv += T.p.length / 3;
     const P = this.P = new Float32Array(nv * 3), Q = this.Q = new Int8Array(nv * 4), U = new Uint16Array(nv * 2); this.lv = [0, 0, 0]; this.it = [];
     let v = 0; const uv = (S) => { for (let i = 0; i < S.length; i++) U[v * 2 + i] = Math.round(Math.min(1, Math.max(0, S[i])) * 65535); };
     if (extra) { P.set(extra.p); for (let i = 0; i < extra.n.length / 3; i++) for (let e = 0; e < 3; e++) Q[i * 4 + e] = Math.round(extra.n[i * 3 + e] * 127); uv(extra.u); v = extra.p.length / 3; this.lv.fill(v); }
-    for (const o of L) {
-      const T = TIPI[o[3]], s = Math.sin(o[2]), c = Math.cos(o[2]), n = T.p.length / 3; uv(T.u);
+    for (const [o, T] of L) {
+      const s = Math.sin(o[2]), c = Math.cos(o[2]), n = T.p.length / 3; uv(T.u);
       for (let i = 0; i < n; i++) { const x = T.p[i * 3], z = T.p[i * 3 + 2], w = v + i; P[w * 3] = o[0] + x * c + z * s; P[w * 3 + 1] = o._y + T.p[i * 3 + 1]; P[w * 3 + 2] = o[1] - x * s + z * c;
         const a = T.n[i * 3], b = T.n[i * 3 + 2]; Q[w * 4] = Math.round((a * c + b * s) * 127); Q[w * 4 + 1] = Math.round(T.n[i * 3 + 1] * 127); Q[w * 4 + 2] = Math.round((-a * s + b * c) * 127); }
       const k = this.it.push([T, v]) - 1; v += n; for (let q = T.lv; q < 3; q++) this.lv[q] = v;

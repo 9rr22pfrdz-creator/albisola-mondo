@@ -12,7 +12,7 @@ const JACKETS = ['#202327', '#3a4250', '#6b2a24', '#2f4a32', '#c9c4b8', '#1d3557
 function collect() {
   const L = { p: [], n: [], c: [], m: [] };
   L.add = (g, hex, pm = 0) => {
-    const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals();
+    if (!g.attributes.normal) g.computeVertexNormals(); const q = g.index ? g.toNonIndexed() : g;   // (gt62) i tondi restano lisci, gli spigoli dei box vivi
     const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
     for (let i = 0; i < p.length; i += 3) { L.p.push(p[i], p[i + 1], p[i + 2]); L.n.push(n[i], n[i + 1], n[i + 2]); L.c.push(c.r, c.g, c.b); L.m.push(pm); }
     if (q !== g) q.dispose(); g.dispose();
@@ -33,6 +33,15 @@ function collect() {
 const box = (w, h, d, x, y, z, rx = 0) => new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z);
 const cyl = (r1, r2, h, seg, x, y, z, rx = 0, rz = 0) => new THREE.CylinderGeometry(r1, r2, h, seg).rotateZ(rz).rotateX(rx).translate(x, y, z);
 const blob = (sx, sy, sz, x, y, z, seg = 10) => new THREE.SphereGeometry(1, seg, Math.max(6, seg - 2)).scale(sx, sy, sz).translate(x, y, z);
+// guscio (gt62): sezioni [z, quota, mezza larghezza, mezza altezza, (squadrata: 2 = ellisse, 4 = quasi un rettangolo)] da dietro in avanti,
+// lisce fra l'una e l'altra; h = quanto si stringe sopra. Serbatoi, selle, code e scocche
+function guscio(S, n = 10, h = 0) {
+  const P = [], I = [], m = S.length;
+  for (const [z, y, a, b, e = 2.6] of S) for (let q = 0; q < n; q++) { const t = (q + 0.5) / n * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), v = Math.sign(s) * Math.abs(s) ** (2 / e); P.push(a * Math.sign(c) * Math.abs(c) ** (2 / e) * (1 - h * Math.max(0, v)), y + b * v, z); }
+  for (let i = 0; i + 1 < m; i++) for (let q = 0; q < n; q++) { const a = i * n + q, b = i * n + (q + 1) % n; I.push(a, b, a + n, b, b + n, a + n); }
+  for (const [i, v] of [[0, 0], [m - 1, 1]]) { const c = P.length / 3; P.push(0, S[i][1], S[i][0]); for (let q = 0; q < n; q++) { const a = i * n + q, b = i * n + (q + 1) % n; v ? I.push(c, a, b) : I.push(c, b, a); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
 // asta fra due punti (forcella, telaio, scarico)
 function rod(r, a, b, seg = 6) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), seg);
@@ -59,56 +68,65 @@ export function bikeModelGeo(P, hi, wheels = true, rider = null) {
   const L = collect(), F = P.L / 2, zF = F - P.fa, zR = -F + P.ra, WR = P.wr, k = P.k, s = hi ? 12 : 6;
   const A = (g, hex, pm) => L.add(g, hex, pm);
   if (wheels) for (const z of [zF, zR]) L.raw(bikeWheelGeo(P, hi), z, WR);
+  const n = hi ? 10 : 6;
   if (k === 'scooter' || k === 'vintage' || k === 'maxi') {
-    const maxi = k === 'maxi', vin = k === 'vintage', bw = maxi ? 0.46 : 0.36;
-    // pedana, scudo, sterzo
+    const maxi = k === 'maxi', vin = k === 'vintage', bw = maxi ? 0.23 : 0.18;
     const sh = zF - WR * 0.75, zm = 0.05 + (maxi ? 0.05 : 0), zb = -F + 0.06;   // scudo, inizio della scocca, coda
-    A(box(bw * 0.9, 0.07, sh - zm, 0, 0.3, (sh + zm) / 2), maxi ? PAINT : DARK, maxi ? 1 : 0);      // pedana
-    A(box(bw, maxi ? 0.62 : 0.56, 0.07, 0, 0.62, sh, -0.22), PAINT, 1);                        // scudo
-    A(blob(bw * 0.42, 0.2, 0.12, 0, 0.84, sh + 0.05, s), PAINT, 1);                                // muso
-    A(blob(WR * 0.75, 0.09, WR * 1.05, 0, WR * 2 + 0.05, zF, s), PAINT, 1);                          // parafango
-    A(rod(0.03, [0, WR, zF], [0, 1.0, sh + 0.1]), GREY);
-    A(box(maxi ? 0.7 : 0.62, 0.05, 0.06, 0, 1.06, sh + 0.02), DARK);                                  // manubrio
-    A(box(0.18, 0.12, 0.1, 0, 1.04, sh + 0.08), PAINT, 1);                                            // coprimanubrio
-    A(blob(0.07, 0.055, 0.03, 0, 1.03, sh + 0.14, 8), LAMP, 2);                                       // faro
-    if (maxi) A(box(0.42, 0.34, 0.025, 0, 1.28, sh - 0.02, -0.45), GLASS);                            // parabrezza
-    // scocca dietro, sella, fanale, scarico
-    const len = zm - zb, zc = (zm + zb) / 2;
-    A(blob(bw * (vin ? 0.66 : 0.52), vin ? 0.25 : 0.2, len * 0.55, 0, vin ? 0.52 : 0.58, zc, s), PAINT, 1);   // fianchi e motore
-    A(box(bw * 0.8, 0.16, len * 0.92, 0, 0.66, zc - 0.02), PAINT, 1);
-    A(box(bw * 0.72, 0.1, len * 0.74, 0, 0.79, zc + 0.02), SEAT);
-    if (maxi) A(box(bw * 0.7, 0.14, 0.12, 0, 0.88, zb + 0.15), SEAT);                               // schienalino
-    A(box(0.16, 0.06, 0.03, 0, 0.66, zR - 0.08), TAIL, 3);
-    A(rod(0.035, [0.13, 0.25, zR + 0.15], [0.16, 0.32, zR - 0.18]), METAL);
-    if (!maxi && !vin) A(box(0.36, 0.05, 0.3, 0, 0.88, zR - 0.02), DARK);                           // portapacchi
+    A(guscio([[zm - 0.06, 0.3, bw * 0.85, 0.05, 5], [sh - 0.06, 0.3, bw * 0.95, 0.05, 5], [sh + 0.02, 0.36, bw * 0.7, 0.06, 4]], n), maxi ? PAINT : DARK, maxi ? 1 : 0);   // pedana
+    // scudo: una lama curva che sale verso il manubrio, col muso davanti
+    A(guscio([[-0.4, 0, bw * 0.62, 0.05, 3], [-0.2, 0.012, bw * 1.02, 0.055, 3], [0.08, 0.02, bw * 1.05, 0.06, 3], [0.26, 0, bw * 0.6, 0.05, 3]], n).rotateX(-Math.PI / 2 - 0.2).translate(0, maxi ? 0.72 : 0.69, sh), PAINT, 1);
+    A(guscio([[sh - 0.02, 0.8, bw * 0.75, 0.2, 2.4], [sh + 0.09, 0.76, bw * 0.6, 0.17, 2.4], [sh + (maxi ? 0.2 : 0.14), 0.7, bw * 0.3, 0.08, 2]], n), PAINT, 1);   // muso
+    A(guscio([[zF - WR * 1.05, WR * 1.72, 0.05, 0.03, 2], [zF - WR * 0.55, WR * 2.06, 0.085, 0.045, 2], [zF + WR * 0.2, WR * 2.2, 0.085, 0.045, 2], [zF + WR * 0.95, WR * 1.8, 0.05, 0.03, 2]], hi ? 8 : 5), PAINT, 1);   // parafango
+    for (const x of [-0.075, 0.075]) A(rod(0.02, [x, WR, zF], [x * 0.7, 0.62, sh + 0.04]), GREY);
+    A(rod(0.016, [-(maxi ? 0.35 : 0.31), 1.05, sh - 0.05], [maxi ? 0.35 : 0.31, 1.05, sh - 0.05], hi ? 6 : 4), DARK);   // manubrio e manopole
+    A(guscio([[sh - 0.1, 1.03, 0.07, 0.04], [sh + 0.02, 1.03, 0.13, 0.075], [sh + 0.13, 1.02, 0.08, 0.055, 2]], n), PAINT, 1);   // coprimanubrio
+    A(blob(0.065, 0.05, 0.03, 0, 1.025, sh + 0.13, 8), LAMP, 2);                                       // faro
+    if (maxi || !vin) A(guscio([[-0.17, 0, 0.13, 0.008, 5], [0.05, 0.012, 0.19, 0.008, 5], [0.17, 0.01, 0.12, 0.008, 3]], n).rotateX(-Math.PI / 2 + 0.42).translate(0, maxi ? 1.27 : 1.18, sh - 0.01), GLASS);   // parabrezza
+    if (hi) for (const x of [-1, 1]) { A(rod(0.007, [x * 0.24, 1.05, sh - 0.04], [x * 0.3, 1.24, sh - 0.02], 4), DARK); A(blob(0.055, 0.035, 0.012, x * 0.31, 1.26, sh - 0.02, 8), DARK); }   // specchietti
+    // scocca dietro: una goccia sola, coi fianchi larghi; sella a due posti, fanale, scarico
+    const len = zm - zb, Z = (t) => zb + len * t, hs = vin ? 0.02 : 0;
+    A(guscio([[Z(-0.02), 0.72, bw * 0.3, 0.05, 2.2], [Z(0.14), 0.66, bw * 0.74, 0.14, 2.4], [Z(0.42), 0.58, bw * (vin ? 1.12 : 0.98), 0.2 + hs, 2.5], [Z(0.74), 0.55, bw * (vin ? 1.0 : 0.88), 0.21 + hs, 2.7], [Z(1.02), 0.5, bw * 0.6, 0.18, 3]], n, 0.14), PAINT, 1);
+    A(guscio([[Z(0.02), 0.81, bw * 0.42, 0.035, 2.4], [Z(0.16), 0.83, bw * 0.74, 0.055], [Z(0.42), 0.82, bw * 0.8, 0.055], [Z(0.62), 0.785, bw * 0.74, 0.05], [Z(0.98), 0.775, bw * 0.42, 0.04, 2.3]], n, 0.12), SEAT);
+    A(guscio([[zR - 0.14, WR + 0.02, 0.06, 0.07], [zR + 0.12, WR + 0.04, 0.08, 0.1], [zR + 0.36, WR + 0.1, 0.07, 0.09]], hi ? 8 : 5).translate(-0.1, 0, 0), GREY);   // motore e trasmissione
+    if (maxi) A(guscio([[zb + 0.02, 0.96, 0.05, 0.02], [zb + 0.1, 0.94, 0.13, 0.06], [zb + 0.16, 0.92, 0.1, 0.03]], n), SEAT);   // schienalino
+    A(guscio([[Z(-0.04), 0.7, 0.05, 0.025], [Z(0.03), 0.7, 0.09, 0.035]], n), TAIL, 3);
+    A(rod(0.045, [0.13, 0.27, zR + 0.2], [0.16, 0.34, zR - 0.18], hi ? 8 : 5), METAL);
+    if (!maxi && !vin) A(guscio([[zb - 0.06, 0.92, 0.12, 0.09, 3.2], [zb + 0.1, 0.94, 0.17, 0.13, 3.2], [zb + 0.24, 0.93, 0.13, 0.1, 3]], n), DARK);   // bauletto
+    if (vin && hi) A(cyl(WR, WR, 0.07, 14, 0, 0.62, sh - 0.12, 0, Math.PI / 2).rotateY(0), '#141414');   // ruota di scorta dietro lo scudo
   } else {
     const sp = k === 'sport', en = k === 'enduro';
     const hy = en ? 1.12 : sp ? 0.96 : 1.04, top = en ? 0.98 : 0.92;
     // forcella e manubrio
-    const hz = zF - 0.22;
-    L.add(rod(0.03, [0.08, WR, zF], [0.08, hy, hz]), METAL); L.add(rod(0.03, [-0.08, WR, zF], [-0.08, hy, hz]), METAL);
-    A(box(sp ? 0.56 : 0.72, 0.04, 0.05, 0, hy + (sp ? -0.04 : 0.06), hz - 0.04), DARK);
-    A(blob(WR * 0.55, 0.05, WR * 0.9, 0, WR * 2 + (en ? 0.18 : 0.04), zF, s), en ? PAINT : DARK, en ? 1 : 0);   // parafango
-    // motore, telaio, serbatoio, sella, coda
-    A(box(0.32, 0.38, 0.46, 0, 0.52, 0.12), GREY);
-    A(box(0.26, 0.1, 0.3, 0, 0.36, 0.14), '#2a2c30');
-    A(rod(0.035, [0, top - 0.06, zF - 0.3], [0, 0.62, zR + 0.15], 6), '#2a2c30');
-    A(rod(0.03, [0.12, WR, zR], [0.12, 0.45, 0.0]), '#2a2c30'); A(rod(0.03, [-0.12, WR, zR], [-0.12, 0.45, 0.0]), '#2a2c30');   // forcellone
-    A(blob(0.17, 0.15, 0.32, 0, top - 0.01, 0.2, s), PAINT, 1); A(box(0.26, 0.14, 0.42, 0, top - 0.08, 0.2), PAINT, 1);   // serbatoio
-    A(box(0.26, 0.08, 0.5, 0, top - 0.05, -0.3), SEAT);                                                // sella
-    A(box(0.2, 0.1, 0.36, 0, top + 0.01, zR + 0.1, -0.12), PAINT, 1);                                  // codino
-    A(box(0.12, 0.04, 0.03, 0, top + 0.02, zR - 0.13), TAIL, 3);
-    A(rod(0.05, [0.17, 0.4, 0.05], [0.19, sp ? 0.75 : 0.5, zR - 0.05], 8), METAL);                    // scarico
+    const hz = zF - 0.22, by = hy + (sp ? -0.04 : 0.06);
+    for (const x of [0.08, -0.08]) { A(rod(0.027, [x, WR, zF], [x, hy, hz], hi ? 8 : 5), METAL); if (hi) A(rod(0.036, [x, WR - 0.02, zF], [x, WR + (hy - WR) * 0.42, zF - 0.092], 8), sp ? '#b08a3a' : DARK); }
+    for (const x of [-1, 1]) { A(rod(0.014, [0, by - 0.02, hz], [x * (sp ? 0.28 : 0.36), by, hz - (sp ? 0.05 : 0.1)], 5), DARK); if (hi) { A(rod(0.02, [x * (sp ? 0.18 : 0.26), by, hz - (sp ? 0.035 : 0.07)], [x * (sp ? 0.29 : 0.37), by, hz - (sp ? 0.055 : 0.105)], 6), '#0e0e0f'); if (!en) { A(rod(0.006, [x * 0.24, by, hz - 0.06], [x * 0.3, by + 0.17, hz - 0.04], 4), DARK); A(blob(0.055, 0.032, 0.012, x * 0.31, by + 0.19, hz - 0.04, 8), DARK); } } }
+    const pf = en ? 0.16 : 0.03; A(guscio([[zF - WR * 0.85, WR * 1.72 + pf, 0.05, 0.02, 2], [zF - WR * 0.3, WR * 2.02 + pf, 0.085, 0.03, 2], [zF + WR * 0.4, WR * 1.98 + pf, 0.08, 0.03, 2], [zF + WR * 0.95, WR * 1.7 + pf * 1.6, 0.04, 0.02, 2]], hi ? 8 : 5), en ? PAINT : DARK, en ? 1 : 0);   // parafango
+    // motore: carter basso, cilindri inclinati con le alette, radiatore
+    A(guscio([[-0.18, 0.44, 0.12, 0.11, 3], [0, 0.43, 0.17, 0.14, 3], [0.24, 0.42, 0.16, 0.13, 3], [0.38, 0.45, 0.1, 0.08, 3]], n), '#3a3d42');
+    if (hi) { for (let q = 0; q < 5; q++) A(box(0.25 - q * 0.008, 0.028, 0.24, 0, 0.57 + q * 0.045, 0.17 + q * 0.018, 0.35), q % 2 ? METAL : '#6d7177'); A(cyl(0.1, 0.1, 0.05, 12, 0.16, 0.43, -0.02, 0, Math.PI / 2), METAL); A(cyl(0.1, 0.1, 0.05, 12, -0.16, 0.43, -0.02, 0, Math.PI / 2), '#55595f'); }
+    else A(box(0.25, 0.24, 0.24, 0, 0.66, 0.2, 0.35), GREY);
+    for (const x of [-1, 1]) { A(rod(0.022, [x * 0.05, hy - 0.12, hz - 0.02], [x * 0.13, 0.66, -0.1], 5), '#2a2c30'); A(rod(0.026, [x * 0.11, WR, zR], [x * 0.12, 0.46, -0.12], 6), '#2a2c30'); A(rod(0.016, [x * 0.12, 0.62, -0.12], [x * 0.09, top - 0.05, zR + 0.1], 5), '#2a2c30'); }   // telaio, forcellone, telaietto
+    if (hi) A(rod(0.03, [0, 0.46, zR + 0.22], [0, top - 0.14, zR + 0.36], 8), '#b03a2a');                 // ammortizzatore
+    // serbatoio a goccia, con l'incavo per le ginocchia; sella lunga, codino che sale
+    A(guscio([[-0.12, top - 0.05, 0.075, 0.06, 2.4], [0.02, top - 0.01, 0.12, 0.1, 2.5], [0.18, top + 0.03, 0.175, 0.135, 2.6], [0.34, top + 0.03, 0.185, 0.13, 2.6], [0.48, top - 0.01, 0.1, 0.075, 2.3]], n, 0.3), PAINT, 1);
+    if (hi) A(cyl(0.035, 0.035, 0.012, 10, 0, top + 0.168, 0.24), METAL);
+    A(guscio([[zR + 0.04, top + 0.05, 0.075, 0.03, 2.4], [zR + 0.2, top + 0.03, 0.115, 0.045], [zR + 0.42, top - 0.02, 0.14, 0.05], [-0.06, top - 0.02, 0.09, 0.045, 2.3]], n, 0.15), SEAT);
+    A(guscio([[zR - 0.17, top + 0.05, 0.03, 0.02, 2.2], [zR - 0.02, top + 0.005, 0.08, 0.05], [zR + 0.24, top - 0.07, 0.11, 0.06], [0.0, top - 0.12, 0.1, 0.05]], n), PAINT, 1);   // codino e fianchetti
+    A(guscio([[zR - 0.185, top + 0.045, 0.03, 0.014], [zR - 0.13, top + 0.04, 0.055, 0.022]], hi ? 8 : 5), TAIL, 3);
+    A(guscio([[zR - 0.3, top - 0.2, 0.06, 0.012], [zR - 0.06, top - 0.06, 0.05, 0.02]], 5), DARK);       // portatarga
+    if (hi) for (const x of [-0.06, 0.06]) A(rod(0.02, [x, 0.6, 0.32], [x * 1.6, 0.32, 0.24], 6), METAL);   // collettori
+    A(rod(0.026, [0.1, 0.32, 0.2], [0.17, 0.36, -0.2], 6), METAL); A(rod(sp ? 0.05 : 0.056, [0.17, 0.38, -0.18], [0.2, sp ? 0.72 : 0.55, zR - 0.08], hi ? 10 : 6), en ? METAL : '#54585e');   // scarico
     if (sp) {   // carena e cupolino
-      A(blob(0.24, 0.3, 0.42, 0, 0.72, zF - 0.42, s), PAINT, 1);
-      A(box(0.28, 0.2, 0.02, 0, 1.02, zF - 0.32, -0.8), GLASS);
-      A(blob(0.09, 0.04, 0.03, 0.07, 0.84, zF - 0.05, 8), LAMP, 2); A(blob(0.09, 0.04, 0.03, -0.07, 0.84, zF - 0.05, 8), LAMP, 2);
+      for (const x of [-1, 1]) A(guscio([[-0.1, 0.52, 0.02, 0.16, 3], [0.16, 0.6, 0.035, 0.27, 3], [0.42, 0.7, 0.035, 0.24, 3], [zF - 0.2, 0.84, 0.02, 0.1, 2.4]], n).translate(x * 0.18, 0, 0), PAINT, 1);
+      A(guscio([[zF - 0.46, 0.9, 0.2, 0.11, 2.6], [zF - 0.2, 0.86, 0.17, 0.12, 2.4], [zF - 0.02, 0.79, 0.07, 0.05, 2]], n), PAINT, 1);
+      A(guscio([[-0.16, 0, 0.13, 0.01, 4], [0.02, 0.02, 0.12, 0.01, 4], [0.14, 0, 0.06, 0.008, 3]], n).rotateX(-0.75).translate(0, 1.03, zF - 0.33), GLASS);
+      A(blob(0.05, 0.026, 0.02, 0.075, 0.845, zF - 0.09, 8), LAMP, 2); A(blob(0.05, 0.026, 0.02, -0.075, 0.845, zF - 0.09, 8), LAMP, 2);
     } else {
-      A(cyl(0.085, 0.085, 0.09, s, 0, hy - 0.08, hz + 0.1, Math.PI / 2), DARK);
-      A(cyl(0.075, 0.075, 0.02, s, 0, hy - 0.08, hz + 0.155, Math.PI / 2), LAMP, 2);
-      if (en) A(box(0.18, 0.22, 0.04, 0, hy - 0.05, hz + 0.16, -0.25), PAINT, 1);                      // tabella
+      A(guscio([[hz + 0.0, hy - 0.08, 0.05, 0.05, 2], [hz + 0.08, hy - 0.08, 0.09, 0.09, 2], [hz + 0.14, hy - 0.08, 0.092, 0.092, 2]], n), en ? PAINT : DARK, en ? 1 : 0);
+      A(cyl(0.078, 0.078, 0.016, hi ? 12 : 6, 0, hy - 0.08, hz + 0.145, Math.PI / 2), LAMP, 2);
+      if (en) A(guscio([[-0.12, 0, 0.09, 0.012, 3], [0.12, 0, 0.07, 0.012, 3]], n).rotateX(-Math.PI / 2 + 0.25).translate(0, hy + 0.05, hz + 0.11), PAINT, 1);   // mascherina
+      else if (hi) A(blob(0.05, 0.04, 0.05, 0, hy + 0.04, hz + 0.03, 8), DARK);                         // strumenti
     }
-    if (en) A(box(0.16, 0.03, 0.42, 0, 0.98, zR - 0.02, -0.1), PAINT, 1);
   }
   if (rider) addRider(L, P, rider);
   return L.geo();

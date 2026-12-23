@@ -213,19 +213,15 @@ const anello = (b) => { const o = []; for (let q = 0; q < b.r.length; q += 2) o.
 // tetto del palazzo com'è nei dati (chi ha senza: 'tutto' lo rimette da sé); alza = metri in più
 const falde = (b, S, c = b.rc, alza = 0) => { const C = S.lin(c), v = b.rv; for (let q = 0; q + 14 < v.length; q += 15) S.tri([v[q], v[q + 1] + alza, v[q + 2]], [v[q + 5], v[q + 6] + alza, v[q + 7]], [v[q + 10], v[q + 11] + alza, v[q + 12]], C); };
 
-// siepe viva: sezione a cuscino appena mossa, un verde solo e foglie della trama 11 (js/trame.js); y(x, z) = quota del piede
+// siepe viva a foglie vere; y(x, z) = quota del piede
 function siepe(S, p, w, h, y, c = 0x3f5230, seme = 1) {
-  const C = sc(S.lin(c), 1.8); S.trama(11); let R = null, k = 0; for (let i = 0; i + 1 < p.length; i++) {
-    const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]], m = Math.max(1, Math.round(L / 0.8));
-    for (let j = i ? 1 : 0; j <= m; j++, k++) {
-      const x = a[0] + u[0] * L * j / m, z = a[1] + u[1] * L * j / m, g = y(x, z), q = [[-0.5, 0], [-0.56, 0.5], [-0.42, 0.95], [0, 1.02], [0.42, 0.95], [0.56, 0.5], [0.5, 0]].map(([t, v], e) => { const d = v ? (caso(k, e + seme) - 0.5) * 0.15 : 0; return [x + n[0] * (t * w + d) + u[0] * d, g + v * h + d * 0.7 - (v ? 0 : 0.4), z + n[1] * (t * w + d) + u[1] * d]; });
-      if (R) for (let e = 0; e < 6; e++) { const f = sc(C, e === 2 || e === 3 ? 1.08 : e === 1 || e === 4 ? 0.98 : 0.8); S.tri(R[e], q[e], q[e + 1], f); S.tri(R[e], q[e + 1], R[e + 1], f); } if (!R || (i === p.length - 2 && j === m)) for (let e = 1; e < 6; e++) S.tri(q[0], q[e], q[e + 1], sc(C, 0.8 + 0.06 * e)); R = q;
-    }
+  const G = S.lin(c)[1]; for (let i = 0; i + 1 < p.length; i++) {   // blocchi di foglie vere (specie 16, js/alberi.js), uno ogni metro e mezzo circa, incastrati
+    const [a, b] = [p[i], p[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(L / Math.max(1.1, h * 0.75))), l = L / m, an = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    for (let j = 0; j < m; j++) { const f = (j + 0.5) / m, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f, q = Math.min(y(x, z), y(a[0] + (b[0] - a[0]) * j / m, a[1] + (b[1] - a[1]) * j / m), y(a[0] + (b[0] - a[0]) * (j + 1) / m, a[1] + (b[1] - a[1]) * (j + 1) / m)); S.pianta(16, x, z, q - 0.15, l * 1.12, (h + 0.15 + y(x, z) - q) * (0.96 + 0.08 * caso(j, seme)), w * (0.96 + 0.08 * caso(j, seme + 2)), an + (j % 2 ? Math.PI : 0), 0.78 + G * 2.4 + 0.1 * caso(j, seme + 5)); }
     ferma(S, a, b, y(a[0], a[1]), y(a[0], a[1]) + h, w / 2);
   }
-  S.trama(0);
 }
-const cespuglio = (S, x, z, y, r, h, c, seme = 1) => { S.trama(11); const C = sc(S.lin(c), 1.6), N = 15, V = (i, j) => { const a = (i % N) / N * 2 * PI + j * 0.35, k = [0.72, 1, 0.97, 0.68, 0][j] * r * (0.93 + caso(i % N + j * 9, seme) * 0.14); return [x + Math.cos(a) * k, y + h * [0, 0.3, 0.64, 0.88, 1][j] + (j < 4 ? (caso(i % N, seme + j) - 0.5) * 0.09 * h : 0), z + Math.sin(a) * k]; }; for (let j = 0; j < 4; j++) for (let i = 0; i < N; i++) { const f = sc(C, [0.78, 0.94, 1.04, 1.1][j]); S.tri(V(i, j), V(i + 1, j), V(i + 1, j + 1), f); if (j < 3) S.tri(V(i, j), V(i + 1, j + 1), V(i, j + 1), f); } S.trama(0); };
+const cespuglio = (S, x, z, y, r, h, c, seme = 1) => { const k = h > r * 1.7 ? 7 : h > 1.7 ? 15 : 5, [R, H] = k === 7 ? [1.22, 2.66] : k === 15 ? [1.72, 3.05] : [0.95, 1.5]; S.pianta(k, x, z, y - 0.08, r / R, h / H, r / R, seme * 1.7, 0.78 + S.lin(c)[1] * 2.4); };   // foglie vere, come gli alberi
 // muro di pietre a vista: conci irregolari su un fondo scuro, copertina di lastre; quote ai due capi (piede e cima)
 function muroPietre(S, a, b, y0, y1, z0, z1, c = 0x7d7468, coperta = 0x9b968c, hw = 0.2) {
   const C = S.lin(c), F = asse(S, a, b, [a[0] - (b[1] - a[1]), a[1] + (b[0] - a[0])]), L = F.L, B = (s) => y0 + (z0 - y0) * s / L, T = (s) => y1 + (z1 - y1) * s / L;

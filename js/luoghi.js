@@ -77,6 +77,8 @@ export function buildLuoghi(t, d, S) {
     quad(P(s0, t0, y0), P(s0, t1, y0), P(s0, t1, y1), P(s0, t0, y1), k(.95)); quad(P(s1, t0, y0), P(s1, t1, y0), P(s1, t1, y1), P(s1, t0, y1), k(.95));
     quad(P(s0, t0, y1), P(s1, t0, y1), P(s1, t1, y1), P(s0, t1, y1), col); quad(P(s0, t0, y0), P(s1, t0, y0), P(s1, t1, y0), P(s0, t1, y0), k(.7));
   };
+  const verde = []; S.pianta = (...v) => verde.push(v);   // cespugli e siepi: [specie, x, z, quota, larghezza, altezza, profondità, giro, chiaro] (piantaVerde in js/alberi.js)
   for (const o of ogg) try { S.trama(0); o.fai(S, o.x, o.z); } catch (e) { console.warn('luogo', o.x, o.z, e && e.message); }
   for (const [l, b] of qui || []) try { S.trama(0); l.fai(b, S); } catch (e) { console.warn('luogo', b.id, e && e.message); }
+  return verde;
 }

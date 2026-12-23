@@ -167,7 +167,7 @@ const fontanella = (S, x, z, r = 1.7, c = 0xd2cab9) => { const C = S.lin(c), g =
 // aiuola tonda di bosso con le vie a raggiera (parterre)
 function parterre(S, x, z, k = 1) {
   const V = S.lin(0x3f5f2f), V2 = S.lin(0x4d7038), R = S.lin(0xa8534f), g = (a, b) => S.ground(a, b), T = Math.atan2(FAR.n[1], FAR.n[0]);
-  const siepe = (r0, r1, a0, a1, h) => { const N = 3; for (let i = 0; i < N; i++) { const e = a0 + (a1 - a0) * i / N, f = a0 + (a1 - a0) * (i + 1) / N, p = (r, w) => [x + Math.cos(w) * r * k, z + Math.sin(w) * r * k], A = p(r0, e), B = p(r1, e), C = p(r1, f), D = p(r0, f), q = (m, y) => [m[0], g(...m) + y, m[1]]; S.quad(q(B, -0.1), q(C, -0.1), q(C, h), q(B, h), V); S.quad(q(A, -0.1), q(D, -0.1), q(D, h), q(A, h), V); S.quad(q(A, h), q(B, h), q(C, h), q(D, h), V2); if (!i) S.quad(q(A, -0.1), q(B, -0.1), q(B, h), q(A, h), V); if (i === N - 1) S.quad(q(D, -0.1), q(C, -0.1), q(C, h), q(D, h), V); } };
+  const siepe = (r0, r1, a0, a1, h) => { const N = Math.max(3, Math.round((a1 - a0) * r1 * k / 1.3)), R = (r0 + r1) / 2 * k; for (let i = 0; i < N; i++) { const e = a0 + (a1 - a0) * (i + 0.5) / N, X = x + Math.cos(e) * R, Z = z + Math.sin(e) * R; S.pianta(16, X, Z, g(X, Z) - 0.08, (a1 - a0) * R / N * 1.12, h + 0.08, (r1 - r0) * k, -e - PI / 2, 0.9 + 0.2 * (i % 2)); } };   // bosso squadrato, foglie vere
   for (let i = 0; i < 4; i++) { const a = T + i * PI / 2 + 0.16; siepe(7.8, 8.6, a, a + PI / 2 - 0.32, 0.6); siepe(11.4, 12.2, a, a + PI / 2 - 0.32, 0.6); }
   const y = g(x, z); tornio(S, x, z, [[3.4 * k, y - 0.2], [3.4 * k, y + 0.5], [2.9 * k, y + 0.5], [2.6 * k, y + 0.4]], 12, V, V2); tornio(S, x, z, [[2.7 * k, y + 0.42], [1.2 * k, y + 0.62], [0, y + 0.7]], 10, R, V2);
 }

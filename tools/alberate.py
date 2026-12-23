@@ -4,7 +4,7 @@
 La posizione viene dal mondo (ortofoto 2022, DB Topografico, OpenStreetMap); qui si decide che albero è: da OpenStreetMap quando lo dice,
 dai filari e dai giardini riconosciuti sul posto (tools/alberate.json), se no dalla regola generale: viale (una specie per via), giardino,
 lungomare, uliveto, bosco e macchia a chiazze. Chi sporge sulla strada è di una specie che lì ha i rami sopra i 2,5 m; gli alberi in mezzo
-ai marciapiedi si accostano al cordolo o si tolgono, quelli appiccicati ai muri si stringono, i cespugli finiti sotto una chioma spariscono.
+ai marciapiedi si accostano al cordolo, o si tolgono se fino al muro non resta il passaggio, quelli appiccicati ai muri si stringono, i cespugli finiti sotto una chioma spariscono.
 
 Ordine: build_world, complessi, spianate, suoli, ALBERATE, facciate, arredo, mappa, …, lontano. Si può rilanciare: il secondo lancio non
 cambia niente. Per rifare da capo i filari dopo aver cambiato il json si riparte dai riquadri di prima (git checkout data/t).
@@ -65,7 +65,7 @@ def main():
     t0 = time.time(); meta = json.load(open(os.path.join(D, 'meta.json'))); J = json.load(open(os.path.join(ROOT, 'tools', 'alberate.json')))
     X0, Z0, T, GS = meta['x0'], meta['z0'], meta['tile'], meta['gs']; N = int(round(T / GS)) + 1; nome = lambda i, j, e='json': os.path.join(D, 't', f'{i}_{j}.{e}')
     # ---- quel che serve di tutto il mondo: strade, marciapiedi, palazzi, auto in sosta
-    RD, RP, RS, SW, SWW, BL, CA, HL = {}, [], [], [], [], [], [], {}
+    RD, RP, RS, SW, SWW, BL, CA, HL, MU = {}, [], [], [], [], [], [], {}, []
     for i, j, *_ in meta['tiles']:
         d = json.load(open(nome(i, j))); HL[i, j] = (np.array(d['h'], np.float32).reshape(N, N) / 20, np.frombuffer(d['lc'].encode(), np.uint8).reshape(N, N) - 48)
         for r in d['rd']:
@@ -76,15 +76,16 @@ def main():
             sw = []
             for v in su['sw']:
                 if v[0] == 12: continue
-                c = np.cumsum(np.array(v[2], float).reshape(-1, 2), 0) / 100 + (d['ox'], d['oz']); sw.append((v[0], max(.3, abs(float(np.mean(v[1]))) / 10), c.ravel().tolist()))
-        for _k, w, p in sw:
+                c = np.cumsum(np.array(v[2], float).reshape(-1, 2), 0) / 100 + (d['ox'], d['oz']); sw.append((float(np.mean(v[1])) < 0, max(.3, abs(float(np.mean(v[1]))) / 10), c.ravel().tolist()))   # larghezza sotto zero: di là dalla striscia la pavimentazione continua a livello
+        for oltre, w, p in sw:
             for q in range(0, len(p) - 3, 2):
                 ax, az, bx, bz = p[q:q + 4]; L = math.hypot(bx - ax, bz - az)
-                if L > 0.3: nx, nz = -(bz - az) / L * w, (bx - ax) / L * w; SW.append(Polygon([(ax, az), (bx, bz), (bx + nx, bz + nz), (ax + nx, az + nz)])); SWW.append((w, ax, az, bx, bz, nx / w, nz / w))
+                if L > 0.3: nx, nz = -(bz - az) / L * w, (bx - ax) / L * w; SW.append(Polygon([(ax, az), (bx, bz), (bx + nx, bz + nz), (ax + nx, az + nz)])); SWW.append((w, ax, az, bx, bz, nx / w, nz / w, oltre is True))
         for b in d['b']:
             if len(b['r']) >= 6: BL.append(shapely.make_valid(Polygon(np.array(b['r']).reshape(-1, 2))))
+        MU += [LineString(np.array(w[2]).reshape(-1, 2)) for w in d['wl'] if w[0] < 9 and len(w[2]) > 3 and len(w[2]) % 2 == 0]
         CA += [c[:3] for c in d['cars'] + (su.get('cars') or [])]
-    RT, ST, BT = STRtree(RP), STRtree(SW), STRtree(BL); CT = STRtree([LineString([(c[0] - math.sin(c[2]) * 1.6, c[1] - math.cos(c[2]) * 1.6), (c[0] + math.sin(c[2]) * 1.6, c[1] + math.cos(c[2]) * 1.6)]) for c in CA] or [Point(1e9, 1e9)])
+    RT, ST, BT, MT = STRtree(RP), STRtree(SW), STRtree(BL), STRtree(MU); CT = STRtree([LineString([(c[0] - math.sin(c[2]) * 1.6, c[1] - math.cos(c[2]) * 1.6), (c[0] + math.sin(c[2]) * 1.6, c[1] + math.cos(c[2]) * 1.6)]) for c in CA] or [Point(1e9, 1e9)])
     # ---- OpenStreetMap: specie certe, giardini, uliveti
     NO, W, _ = osmload.load(os.path.join(ROOT, 'data-src')); NOTI = []
     GEN = [('platan', 'platano'), ('quercus ilex', 'leccio'), ('olea', 'olivo'), ('prunus', 'pero'), ('pyrus', 'pero'), ('phoenix', 'palma'), ('washingtonia', 'palma'), ('trachycarpus', 'palma'), ('pinus', 'pino'), ('magnolia', 'magnolia'), ('cupressus', 'cipresso'), ('cedrus', 'cedro'), ('tilia', 'latifoglia'), ('eucalyptus', 'quercia'), ('nerium', 'oleandro'), ('musa', 'nana'), ('citrus', 'pero')]
@@ -118,6 +119,15 @@ def main():
         if len(a): np.minimum.at(out, a, shapely.distance(pts[a], np.array(BL, object)[b]))
         return out
 
+    def passaggio(x, z, nx, nz, w):
+        """metri liberi dal cordolo (x, z) verso l'interno: fino a un palazzo, un muretto o un'altra carreggiata, al massimo 7"""
+        P = Point(x + nx * .15, z + nz * .15); r = LineString([P, (x + nx * 7, z + nz * 7)]); d = min([BL[k].distance(P) if BL[k].contains(P) else BL[k].intersection(r).distance(P) for k in BT.query(r, predicate='intersects')] + [MU[k].intersection(r).distance(P) for k in MT.query(r, predicate='intersects')], default=6.85) + .15
+        s = np.arange(max(1.0, w), d, .5)
+        if len(s):
+            m = strade(shapely.points(np.column_stack([x + nx * s, z + nz * s])))[0]; i = np.nonzero(m < 0)[0]
+            if len(i): d = float(s[i[0]])
+        return d
+
     # ---- i filari del json, posati una volta sola: fuori dalla carreggiata, dai muri e dalle auto ferme
     POSA = collections.defaultdict(list); tutti = []
     for f in J['filari']:
@@ -127,6 +137,11 @@ def main():
                 P_ = shapely.points([(x, z)]); m, _v, _d, k = strade(P_)
                 if m[0] >= gap - 0.02 or k[0] is None: break
                 ln, hw = RP[k[0]], RS[k[0]][2]; q = ln.interpolate(ln.project(P_[0])); d_ = math.hypot(x - q.x, z - q.y) or 1e-6; x, z = q.x + (x - q.x) / d_ * (hw + gap), q.y + (z - q.y) / d_ * (hw + gap)
+            if len(CT.query(Point(x, z), predicate='dwithin', distance=1.4)) and k[0] is not None:   # un'auto in sosta proprio lì: si scorre un po' lungo la via
+                ln = RP[k[0]]; t_ = ln.project(Point(x, z)); q, b_ = ln.interpolate(max(0, t_ - .5)), ln.interpolate(min(ln.length, t_ + .5)); l_ = math.hypot(b_.x - q.x, b_.y - q.y) or 1; ux, uz = (b_.x - q.x) / l_, (b_.y - q.y) / l_
+                for e in (.8, -.8, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4, -4):
+                    pe = Point(x + ux * e, z + uz * e)
+                    if not len(CT.query(pe, predicate='dwithin', distance=1.4)) and strade(shapely.points([(pe.x, pe.y)]))[0][0] >= gap - .1: x, z = pe.x, pe.y; break
             pt = Point(x, z); w = min((BL[k].distance(pt) for k in BT.query(pt.buffer(3))), default=9); c = CT.query(pt, predicate='dwithin', distance=1.5)
             if strade(shapely.points([(x, z)]))[0][0] < 0.3 or w < 0.6: avvisi.append(f"{f['dove']}: {p} finisce in strada o contro un muro, lasciato fuori"); continue
             if len(c): avvisi.append(f"{f['dove']}: {p} sopra un'auto in sosta")
@@ -165,8 +180,14 @@ def main():
                 continue
             sposta = None
             for k in sw[q]:   # in mezzo al marciapiede: accanto al cordolo se ci si passa ancora, se no via
-                w, ax, az, bx, bz, nx, nz = SWW[k]; e = (x - ax) * nx + (z - az) * nz; m2 = strade(shapely.points([(x - nx * e, z - nz * e), (x + nx * (w - e), z + nz * (w - e))]), 12)[0]; e2 = 0.45 if m2[0] <= m2[1] else w - 0.45
-                if w < 1.5: sposta = 0; break
+                w, ax, az, bx, bz, nx, nz, oltre = SWW[k]; e = (x - ax) * nx + (z - az) * nz; m2 = strade(shapely.points([(x - nx * e, z - nz * e), (x + nx * (w - e), z + nz * (w - e))]), 12)[0]; e2 = 0.45 if m2[0] <= m2[1] else w - 0.45
+                # quanto è largo davvero: la striscia è alta al massimo 3 m, ma spesso la pavimentazione continua fino al muro
+                c0 = (x - nx * e, z - nz * e); lib = passaggio(*c0, nx, nz, w) if w < 2.4 or oltre else w
+                if max(w, lib) < 1.75: sposta = 0; break
+                if w < 1.5 and not oltre:   # marciapiede stretto con un prato o un'aiuola dietro: l'albero sta di là
+                    if lib < w + 1.0: sposta = 0; break
+                    e2 = w + 0.5; conta['dietro il marciapiede'] += 1
+                elif oltre or m2[0] <= m2[1]: e2 = 0.45
                 if abs(e - e2) > 0.12: sposta = (round(x + nx * (e2 - e), 2), round(z + nz * (e2 - e), 2))
             if sposta == 0: conta['marciapiede stretto'] += 1; continue
             sporge = marg[q] < r * 0.9; strada = dvia[q] < 3.6 and c == 0; mare = c == 4 or (y < 9 and z > 0 and any(0 <= a_ < N and 0 <= b_ < N and lc[b_, a_] == 4 for a_, b_ in ((int((x - ox + e * 45) / GS), int((z - oz + g * 45) / GS)) for e, g in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7)))))

@@ -1,4 +1,4 @@
-// Alberi (gt62): sedici specie in stile col gioco ma con volume vero. La chioma ricca è un nocciolo di ciuffi pieni, più scuri sotto e
+// Alberi (gt62): diciassette specie in stile col gioco ma con volume vero. La chioma ricca è un nocciolo di ciuffi pieni, più scuri sotto e
 // nelle pieghe, coperto di rametti: quadretti piantati di sbieco che l'ombreggiatore ritaglia a foglie con una soglia (niente
 // trasparenze da ordinare). La forma leggera è lo stesso ingombro con pochi triangoli, senza ritagli: alberi lontani e ombre.
 // Costo: tutte le specie hanno lo stesso numero di triangoli e i vertici stanno in una piccola texture, così gli alberi di un quarto di
@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt61';
 
-export const LATIFOGLIA = 0, PINO = 1, PALMA = 2, CIPRESSO = 3, LECCIO = 4, ARBUSTO = 5, OLIVO = 6, OLEANDRO = 7, PLATANO = 8, PERO = 9, CEDRO = 10, MAGNOLIA = 11, MARITTIMO = 12, NANA = 13, QUERCIA = 14, MACCHIA = 15;
+export const LATIFOGLIA = 0, PINO = 1, PALMA = 2, CIPRESSO = 3, LECCIO = 4, ARBUSTO = 5, OLIVO = 6, OLEANDRO = 7, PLATANO = 8, PERO = 9, CEDRO = 10, MAGNOLIA = 11, MARITTIMO = 12, NANA = 13, QUERCIA = 14, MACCHIA = 15, SIEPE = 16;   // la siepe squadrata non sta nei dati: la piantano i luoghi simbolo (piantaVerde)
 //            nome, altezza, raggio della chioma, tronco (raggio dell'urto; 0 = si attraversa), massa quando lo si abbatte
 export const SPECIE = [['latifoglia', 8.4, 2.6, 0.32, 0.1], ['pino domestico', 11, 4.1, 0.36, 0.12], ['palma', 9.6, 2.4, 0.3, 0.07], ['cipresso', 11, 1.7, 0.3, 0.07], ['leccio', 7.6, 3, 0.35, 0.12], ['arbusto', 1.5, 0.95, 0, 0], ['olivo', 4.8, 2, 0.32, 0.08], ['oleandro', 2.7, 1.3, 0, 0],
-  ['platano', 14, 4.2, 0.42, 0.13], ['pero da fiore', 7.6, 1.6, 0.27, 0.07], ['cedro', 14, 4.3, 0.42, 0.13], ['magnolia', 9.5, 2.9, 0.34, 0.1], ['pino marittimo', 13, 2.8, 0.36, 0.12], ['palma nana', 1.9, 1.3, 0, 0], ['quercia', 9, 3.1, 0.34, 0.11], ['macchia', 3.1, 1.8, 0, 0]];
+  ['platano', 14, 4.2, 0.42, 0.13], ['pero da fiore', 7.9, 1.6, 0.27, 0.07], ['cedro', 14, 4.3, 0.42, 0.13], ['magnolia', 9.5, 2.9, 0.34, 0.1], ['pino marittimo', 13, 2.8, 0.36, 0.12], ['palma nana', 1.9, 1.3, 0, 0], ['quercia', 9, 3.1, 0.34, 0.11], ['macchia', 3.1, 1.8, 0, 0], ['siepe', 1, 0.75, 0, 0]];
 const NS = SPECIE.length, NV = 460, NL = 88, RIGA = 1024;   // triangoli della forma ricca e di quella leggera; larghezza della texture dei vertici
 
 // ---------------------------------------------------------------- forme
@@ -72,6 +72,12 @@ class Forma {
       for (const [f, g, m] of [[0, 1, 2], [2, 1, 3]]) { const v = [q[f], q[g], q[m]], ver = (o, s) => this.tri(o.map((k) => k.p), o.map((k) => k.n.map((b, j) => j === 1 ? b * s : b)), o.map((k) => k.c.map((b) => b * (s < 0 ? 0.62 : 1))), o.map((k) => k.u), 2); ver([v[0], v[1], v[2]], 1); ver([v[0], v[2], v[1]], -0.2); } }
   }
 }
+// siepe squadrata: un blocco lungo, largo e alto 1, appena gonfio e mosso; i rametti (velo) ne rompono gli spigoli
+const blocco = (f, col, nx, ny, nz) => {
+  const c = lin(col), o = f.r() * 9, V = (x, y, z, n) => { const g = 0.045 * Math.sin(x * 5.3 + y * 7.1 + o) * Math.cos(z * 6.1 - y * 3.7 + o), k = mix(0.42, 1.12, sst(-0.1, 1, y * 0.75 + 0.25 * (n[1] * 0.5 + 0.5))) * (0.92 + g * 1.8), q = 1 - 0.09 * sst(0.7, 1, y); return { p: [x * q + n[0] * g, y * 0.98 + (n[1] > 0 ? g : 0), z * q + n[2] * g], no: nrm([n[0] + x * 0.5, n[1] + (y - 0.5) * 0.4, n[2] + z * 0.5]), c: c.map((w) => w * k), u: [(Math.abs(n[0]) > 0.5 ? z : x) / f.sf + o, (Math.abs(n[1]) > 0.5 ? z : y) / f.sf + o] }; };
+  const lato = (P, n, a, b) => { for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([u, v]) => V(...P(u / a, v / b), n)); for (const t of [[0, 1, 2], [0, 2, 3]]) f.tri(t.map((k) => q[k].p), t.map((k) => q[k].no), t.map((k) => q[k].c), t.map((k) => q[k].u), 1); } };
+  lato((u, v) => [u - 0.5, v, 0.5], [0, 0, 1], nx, ny); lato((u, v) => [0.5 - u, v, -0.5], [0, 0, -1], nx, ny); lato((u, v) => [0.5, v, 0.5 - u], [1, 0, 0], nz, ny); lato((u, v) => [-0.5, v, u - 0.5], [-1, 0, 0], nz, ny); lato((u, v) => [u - 0.5, 1, 0.5 - v], [0, 1, 0], nx, nz); return V;
+};
 // n ciuffi sparsi sul guscio di una chioma (centro x y z, mezza larghezza R, mezza altezza H): punta = quanto si stringe in alto
 const nuvola = (f, x, y, z, R, H, n, r0, T, { punta = 0, basso = -0.75 } = {}) => Array.from({ length: n }, (_, i) => {
   const v = mix(basso, 0.96, (i + 0.5) / n), a = i * 2.39996 + f.r() * 0.7, w = Math.sqrt(1 - v * v) * (1 - punta * (v * 0.5 + 0.5)), q = r0 * (0.86 + f.r() * 0.3) * (1 - punta * 0.45 * (v * 0.5 + 0.5)), k = R - q * 0.92;
@@ -96,8 +102,8 @@ const FARE = [
   (v) => { const f = new Forma(17, 0.95, 1.7), c = '#50693a'; if (v) f.chioma([[0, 1.15, 0, 0.95, 1.15, 0.95], [0.5, 1.45, 0.3, 0.72, 1.0, 0.7, '#5a7440'], [-0.5, 1.5, -0.1, 0.7, 1.05, 0.72, '#4a6235'], [0.05, 1.75, -0.4, 0.7, 0.95, 0.66, '#5a7440']], c, { k: 3, mosso: 0.12, foglia: 0.34 }); else f.chioma([[0.2, 1.3, 0.1, 1.05, 1.28, 1.0], [-0.35, 1.45, -0.15, 0.85, 1.2, 0.85]], c, { k: 3, det: 0, mosso: 0.05 }); return f; },
   (v) => { const f = new Forma(19, 2.2), b = '#b9b09b'; f.tronco(v ? [[0, 0, 0, 0.4], [0.03, 1.2, 0, 0.29], [0.08, 4.6, 0.04, 0.24]] : [[0, 0, 0, 0.36], [0, 7.5, 0, 0.18]], b, v ? 7 : 3, 0.85); if (v) for (const [x, y, z] of [[1.7, 8.2, 0.6], [-1.3, 8.6, 1.0], [-0.1, 9.6, -1.1]]) f.tronco([[0.08, 4.4, 0.04, 0.19], [x * 0.55, 6.3, z * 0.55, 0.13], [x, y, z, 0.06]], b, 4); const c = '#667a3e';
     if (v) f.chioma(nuvola(f, 0, 9.9, 0, 4.2, 3.9, 9, 2.05, ['#667a3e', '#5e733a', '#6e8243', '#748847'], { punta: 0.2, basso: -0.7 }), c, { mosso: 0.2, foglia: 1.05 }); else f.chioma([[1.1, 8.5, 0.8, 2.9, 2.1, 2.8], [-1.1, 8.6, -0.7, 2.9, 2.1, 2.8, '#5e733a'], [0.1, 11.1, 0, 2.6, 2.5, 2.5, '#748847']], c, { det: 0, mosso: 0.05 }); return f; },
-  (v) => { const f = new Forma(21, 1.5), c = '#4c6636'; f.tronco(v ? [[0, 0, 0, 0.11], [0.02, 1.5, 0, 0.08], [0, 3.2, 0, 0.07]] : [[0, 0, 0, 0.1], [0, 3.2, 0, 0.07]], '#5f564c', v ? 6 : 3); if (v) for (const [x, z] of [[0.55, 0.2], [-0.4, 0.45], [-0.1, -0.55]]) f.tronco([[0, 1.9, 0, 0.05], [x, 3.4, z, 0.03]], '#5f564c', 3);
-    if (v) f.chioma([[0.25, 3.6, 0.2, 1.25, 1.35, 1.25], [-0.4, 4.0, -0.15, 1.15, 1.4, 1.15, '#465f31'], [0.1, 5.1, -0.1, 1.2, 1.45, 1.2, '#526d39'], [0, 6.4, 0.05, 0.85, 1.25, 0.85, '#58733a']], c, { mosso: 0.13, foglia: 0.44 }); else f.chioma([[0, 3.7, 0, 1.4, 1.45, 1.4], [0, 5.0, 0, 1.25, 1.5, 1.25, '#526d39'], [0, 6.3, 0, 0.85, 1.25, 0.85, '#58733a']], c, { det: 0, mosso: 0.05 }); return f; },
+  (v) => { const f = new Forma(21, 1.5), c = '#4c6636'; f.tronco(v ? [[0, 0, 0, 0.115], [0.02, 1.5, 0, 0.08], [0, 3.4, 0, 0.07]] : [[0, 0, 0, 0.1], [0, 3.4, 0, 0.07]], '#5f564c', v ? 6 : 3); if (v) for (const [x, z] of [[0.45, 0.2], [-0.35, 0.4], [-0.1, -0.45]]) f.tronco([[0, 1.9, 0, 0.05], [x, 3.4, z, 0.03]], '#5f564c', 3);
+    if (v) f.chioma([[0.2, 3.5, 0.16, 0.98, 1.25, 0.98], [-0.3, 4.05, -0.12, 0.95, 1.4, 0.95, '#465f31'], [0.1, 5.25, -0.1, 0.96, 1.5, 0.96, '#526d39'], [-0.02, 6.65, 0.05, 0.68, 1.3, 0.68, '#58733a']], c, { mosso: 0.14, foglia: 0.38 }); else f.chioma([[0, 3.65, 0, 1.1, 1.4, 1.1], [0, 5.05, 0, 1.0, 1.55, 1.0, '#526d39'], [0, 6.55, 0, 0.68, 1.3, 0.68, '#58733a']], c, { det: 0, mosso: 0.05 }); return f; },
   (v) => { const f = new Forma(23, 1.3), b = '#5d5044', c = '#4b5f48'; f.tronco(v ? [[0, 0, 0, 0.4], [0, 2.2, 0, 0.29], [0.05, 8, 0, 0.18], [0, 13.2, 0, 0.03]] : [[0, 0, 0, 0.36], [0, 12, 0, 0.01]], b, v ? 6 : 3);
     const P = v ? [[2.7, 3.5], [3.7, 4.4], [4.9, 3.8], [6.0, 4.2], [7.2, 3.2], [8.3, 3.4], [9.5, 2.5], [10.6, 2.2], [11.7, 1.5]] : [[3.3, 4.1], [6.0, 3.6], [8.7, 2.7], [11, 1.5]];
     P.forEach(([y, r], i) => f.piano(Math.sin(i * 2.4) * 0.45, y, Math.cos(i * 2.4) * 0.45, r * (v ? 0.86 : 1), 8, ['#4b5f48', '#536850', '#465a42'][i % 3], { alto: v ? 0.8 : 2, pende: v ? 0.5 : 0.7, giro: i * 1.1 })); f.piano(0, 12.5, 0, 0.75, 6, '#5a7056', { alto: v ? 1.1 : 1.6, pende: 0.5 });
@@ -110,6 +116,7 @@ const FARE = [
   (v) => { const f = new Forma(31, 1.9), c = '#56672f'; f.tronco(v ? [[0, 0, 0, 0.26], [0.08, 1.6, 0, 0.18], [0, 3.6, 0, 0.14]] : [[0, 0, 0, 0.24], [0, 3.6, 0, 0.14]], '#5f5447', v ? 5 : 3);
     if (v) f.chioma(nuvola(f, 0, 5.8, 0, 3.1, 3.2, 9, 1.55, ['#56672f', '#4e5e2c', '#5e6f34', '#66743a'], { punta: 0.2, basso: -0.8 }), c, { mosso: 0.2, foglia: 0.78 }); else f.chioma([[0.8, 4.7, 0.5, 2.25, 1.9, 2.2], [-0.8, 4.8, -0.4, 2.2, 1.9, 2.25, '#4e5e2c'], [0.1, 6.8, 0, 2.0, 2.0, 1.95, '#647638']], c, { det: 0, mosso: 0.05 }); return f; },
   (v) => { const f = new Forma(33, 1.5), c = '#4b5b33'; if (v) f.chioma([[0.4, 1.15, 0.3, 1.3, 1.2, 1.25], [-0.6, 1.2, -0.3, 1.15, 1.25, 1.2, '#53643a'], [0.05, 1.95, 0, 1.15, 1.15, 1.1, '#5a6b3d']], c, { mosso: 0.22, scuro: 0.4, foglia: 0.46 }); else f.chioma([[0.15, 1.15, 0.1, 1.6, 1.2, 1.55], [0, 1.95, 0, 1.15, 1.1, 1.1, '#5a6b3d']], c, { det: 0, mosso: 0.05, scuro: 0.4 }); return f; },
+  (v) => { const f = new Forma(35, 1.1), c = '#485c30', V = blocco(f, c, v ? 4 : 2, v ? 3 : 1, v ? 3 : 1); if (v) f.velo(() => { const s = f.r(), a = f.r() - 0.5, y = 0.06 + f.r() * 0.92; const q = s < 0.36 ? V(a, y, 0.5, [0, 0, 1]) : s < 0.72 ? V(a, y, -0.5, [0, 0, -1]) : V(a, 1, f.r() - 0.5, [0, 1, 0]); return { p: q.p, no: q.no, c: q.c }; }, 0.13, { ripido: 0.8 }); return f; },
 ];
 
 // ---------------------------------------------------------------- texture dei vertici e delle foglie
@@ -117,7 +124,7 @@ let _D = null;
 function dati() {
   if (_D) return _D; const righe = Math.ceil(NS * (NV + NL) * 9 / RIGA), A = new Float32Array(RIGA * righe * 4), F = [], conta = [];
   for (let s = 0; s < NS; s++) for (const v of [1, 0]) {
-    const f = FARE[s](!!v); if (!v && s !== PALMA && s !== NANA && s !== CEDRO) { let y0 = 1e9, y1 = -1e9; for (const t of f.T) if (t.k) for (const p of t.P) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const cy = (y0 + y1) / 2; for (const t of f.T) if (t.k) t.P = t.P.map((p) => [p[0] * 1.15, cy + (p[1] - cy) * 1.07, p[2] * 1.15]); }   // la forma leggera non ha i rametti che sporgono: un po' più larga, per riempire lo stesso cielo
+    const f = FARE[s](!!v); if (!v && s !== PALMA && s !== NANA && s !== CEDRO && s !== SIEPE) { let y0 = 1e9, y1 = -1e9; for (const t of f.T) if (t.k) for (const p of t.P) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const cy = (y0 + y1) / 2; for (const t of f.T) if (t.k) t.P = t.P.map((p) => [p[0] * 1.15, cy + (p[1] - cy) * 1.07, p[2] * 1.15]); }   // la forma leggera non ha i rametti che sporgono: un po' più larga, per riempire lo stesso cielo
     const n = v ? NV : NL, T = f.T.slice(0, n); conta.push(f.T.length); if (f.T.length > n) console.warn('alberi: troppi triangoli', SPECIE[s][0], v, f.T.length); for (const t of f.T) if (t.k) for (const c of t.C) { const l = (c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05) * 0.92; for (let i = 0; i < 3; i++) c[i] = mix(l, c[i] * 0.92, 0.84); }   // verdi veri: un po' spenti
     if (!v) F.push(f.T);
     T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const o = ((s * (NV + NL) + (v ? 0 : NV) + i) * 3 + q) * 12; A.set([...t.P[q], t.k.length ? t.k[q] : t.k], o); A.set([...t.N[q], t.U[q][0]], o + 4); A.set([...t.C[q], t.U[q][1]], o + 8); } });
@@ -151,7 +158,10 @@ export function materialiAlberi(M) {
         .replace('#include <project_vertex>', '#include <project_vertex>\n { vec3 sN = normalMatrix * mat3(instanceMatrix) * fN; vSb = dot(normalize(sN), normalize(-mvPosition.xyz)); }');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tFoglie; uniform float uLevel; varying vec3 vFo; varying float vSb;')
         .replace('#include <color_fragment>', `diffuseColor.rgb *= vColor; { bool ra = vFo.z > 4.95; vec4 fo = texture2D(tFoglie, ra ? vFo.xy * (vFo.z > 5.95 ? 0.55 : 0.3) + fract(vFo.z) * vec2(3.7, 7.3) : vFo.xy);
-          if (vFo.z < 0.5) diffuseColor.rgb *= 0.55 + 0.9 * fo.b;
+          if (vFo.z < 0.5) {   // corteccia: scaglie e solchi in verticale; sui tronchi chiari (platani) le chiazze che si staccano
+            vec4 co = texture2D(tFoglie, vec2(vFo.x * 0.62, vFo.y * 0.42)), cm = texture2D(tFoglie, vec2(vFo.x * 0.27, vFo.y * 0.55) + 0.31); float pl = smoothstep(0.26, 0.36, vColor.g);
+            vec3 sc = vec3((0.42 + 0.62 * fo.b) * (0.62 + 0.72 * co.r)), pt = mix(mix(vec3(0.66, 0.68, 0.5), vec3(0.8, 0.74, 0.6), step(0.36, cm.g)), vec3(1.16, 1.13, 1.02), smoothstep(0.52, 0.56, cm.g)) * (0.84 + 0.3 * fo.b);
+            diffuseColor.rgb *= mix(sc, pt, pl); }
           else if (vFo.z > 1.5 && vFo.z < 2.5) { float w = fwidth(vFo.x) * 11.0, f = fract(vFo.x * 11.0 + abs(vFo.y) * 1.6);
             #ifdef SFRANGIA
             if (w < 0.7 && f > mix(1.05, 0.5, abs(vFo.y))) discard;
@@ -168,7 +178,7 @@ export function materialiAlberi(M) {
         // la luce che passa fra le foglie: segue quella che c'è in giro, così in ombra non diventano nere e di notte non brillano
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vFo.z > 0.5 ? 0.5 : 0.18) * uLevel;');
     };
-    m.customProgramCacheKey = () => 'alberi4' + (vicino ? 'v' : ''); return m;
+    m.customProgramCacheKey = () => 'alberi5' + (vicino ? 'v' : ''); return m;
   };
   M.tree = fai(false); M.treeV = fai(true);
   M.treeO = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });   // l'ombra: la forma leggera
@@ -183,6 +193,11 @@ function geometria() {
 // ---------------------------------------------------------------- nel riquadro
 const quota = (v) => ((v % 1) + 1) % 1;
 export const chiaro = (x, z) => 0.86 + 0.28 * quota(x * 3.7 + z * 1.3), caldo = (x, z) => quota(x * 0.713 + z * 2.391), alto = (x) => 0.92 + 0.2 * quota(x * 7.3);
+// forma di ogni albero: larghezze e altezza un po' diverse, e appena storto (chi ha il tronco); i peri grandi crescono più in alto che in largo ma non oltre i tetti
+export function forma(o, x, z, ty, s) {
+  const a = 0.93 + 0.14 * quota(x * 5.1 + z * 2.9), b = 0.93 + 0.14 * quota(z * 4.3 - x * 1.9), h = ty === PERO && s > 1.15 ? 1.15 + (s - 1.15) * 0.3 : s, k = SPECIE[ty] && SPECIE[ty][3] && ty !== CIPRESSO ? 0.05 : 0;
+  o.scale.set(s * a, h * alto(x), s * b); o.rotation.set((quota(x * 9.7 + z) - 0.5) * k, (x * 13.1 + z) % 6.28, (quota(z * 8.3 - x) - 0.5) * k);
+}
 // una mesh per quarto di riquadro (o per tutto, se gli alberi sono pochi); urti col tronco e abbattimento come sempre (brk di js/world.js)
 export function piantaAlberi(W, t, d, group, brk) {
   t.alb = []; if (!d.trees.length) return; const T = W.TILE, Q = d.trees.length > 120 ? [[], [], [], []] : [[]], o = new THREE.Object3D();
@@ -191,13 +206,21 @@ export function piantaAlberi(W, t, d, group, brk) {
     if (!L.length) continue; const m = new THREE.InstancedMesh(geometria(), W.M.tree, L.length), C = new Float32Array(L.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
     L.forEach((tr, k) => {
       const [x, z, ty, s] = tr, S = SPECIE[ty] || SPECIE[0], g = W.groundAt(x, z); R[0] = Math.min(R[0], x); R[1] = Math.min(R[1], z); R[2] = Math.max(R[2], x); R[3] = Math.max(R[3], z);
-      o.position.set(x, g - 0.1, z); o.scale.set(s, s * alto(x), s); o.rotation.set(0, (x * 13.1 + z) % 6.28, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = SPECIE[ty] ? ty : 0; C[k * 3 + 1] = chiaro(x, z); C[k * 3 + 2] = caldo(x, z);
+      o.position.set(x, g - 0.1, z); forma(o, x, z, ty, s); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = SPECIE[ty] ? ty : 0; C[k * 3 + 1] = chiaro(x, z); C[k * 3 + 2] = caldo(x, z);
       if (S[3]) { const b = tr._b = brk(t, 'topple', S[4], 0, S[1] * 0.72 * s); t.coll.push(tr._c = { c: [x, z, S[3] * s], b, y0: g }); b.parts.push([m, k]); b.p0 = o.position.clone(); b.q0 = o.quaternion.clone(); b.s0 = o.scale.clone(); }
     });
     m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 15;   // gli alberi abbattuti possono scivolare fuori
     m.onBeforeRender = (r, s, c, g) => g.setDrawRange(u.vicino ? 0 : NV * 3, (u.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3);
     group.add(m); t.alb.push(m);
   }
+}
+// cespugli e siepi dei luoghi simbolo (js/luoghi.js, S.pianta): stessi modelli e stessa mesh degli alberi, una sola per riquadro
+// voci [specie, x, z, quota del piede, larghezza, altezza, profondità (scale), giro, chiaro/scuro]
+export function piantaVerde(W, t, V, group) {
+  if (!V || !V.length) return; const o = new THREE.Object3D(), m = new THREE.InstancedMesh(geometria(), W.M.tree, V.length), C = new Float32Array(V.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
+  V.forEach(([ty, x, z, y, sx, sy, sz, a = (x * 13.1 + z) % 6.28, l = chiaro(x, z)], k) => { R[0] = Math.min(R[0], x); R[1] = Math.min(R[1], z); R[2] = Math.max(R[2], x); R[3] = Math.max(R[3], z); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, a, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = ty; C[k * 3 + 1] = l; C[k * 3 + 2] = caldo(x, z); });
+  m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere();
+  m.onBeforeRender = (r, s, c, g) => g.setDrawRange(u.vicino ? 0 : NV * 3, (u.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3); group.add(m); (t.alb || (t.alb = [])).push(m);
 }
 // forma ricca nei gruppi entro R metri dalla camera, leggera negli altri
 export function alberiLod(W, x, z) {
