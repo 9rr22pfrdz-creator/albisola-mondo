@@ -1965,7 +1965,7 @@ export class World {
         L.push(e); t.spill.push([M, key, e]);
       }
     };
-    for (const c of t.coll) {
+    for (const c of t.pie ? t.coll.concat(t.pie) : t.coll) {
       if (c.bb) reg(this.spC, c, c.bb[0], c.bb[1], c.bb[2], c.bb[3], true);
       else if (c.c) reg(this.spC, c, c.c[0] - c.c[2], c.c[1] - c.c[2], c.c[0] + c.c[2], c.c[1] + c.c[2], true);
       else if (c.seg) { const g = c.seg; reg(this.spC, c, Math.min(g[0], g[2]), Math.min(g[1], g[3]), Math.max(g[0], g[2]), Math.max(g[1], g[3]), true); }
@@ -1979,14 +1979,15 @@ export class World {
       reg(this.spR, g, a - 0.2, b - 0.2, c + 0.2, d + 0.2, false);
     }
   }
-  nearColliders(x, z, r, out = []) {
+  nearColliders(x, z, r, out = [], piedi = false) {   // piedi: anche ciò che ferma solo chi cammina (t.pie, js/autostrada.js)
     const T = this.TILE; const i0 = Math.floor((x - r - this.x0) / T), i1 = Math.floor((x + r - this.x0) / T), j0 = Math.floor((z - r - this.z0) / T), j1 = Math.floor((z + r - this.z0) / T);
     const q = ++this._q;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i + '_' + j, t = this.tiles.get(k);
       if (t) for (const c of t.coll) if (collNear(c, x, z, r)) out.push(c);
+      if (piedi && t && t.pie) for (const c of t.pie) if (collNear(c, x, z, r)) out.push(c);
       const S = this.spC.get(k); if (!S) continue;   // pezzi di palazzi dei riquadri accanto: se il loro riquadro è già nel giro li ha dati lui
-      for (const e of S) if (!(e.i >= i0 && e.i <= i1 && e.j >= j0 && e.j <= j1) && e.c._q !== q && collNear(e.c, x, z, r)) { e.c._q = q; out.push(e.c); }
+      for (const e of S) if ((piedi || !e.c.pie) && !(e.i >= i0 && e.i <= i1 && e.j >= j0 && e.j <= j1) && e.c._q !== q && collNear(e.c, x, z, r)) { e.c._q = q; out.push(e.c); }
     }
     for (const c of this.dyn) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // veicoli lasciati in giro
     for (const c of this.dynT) if (Math.abs(c.c[0] - x) < r + c.c[2] && Math.abs(c.c[1] - z) < r + c.c[2]) out.push(c);   // auto del traffico vicine
