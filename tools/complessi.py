@@ -99,8 +99,7 @@ def stendi():
                 P_ = shapely.points(r.gx, r.gz); m = (shapely.distance(ln, P_) < 3.6) & ~shapely.contains(VIE, P_)
                 for j, i in zip(*np.nonzero(m)):
                     d_ = ln.project(Point(r.gx[j, i], r.gz[j, i])); a, b, o = ln.interpolate(max(0, d_ - .5)), ln.interpolate(d_ + .5), ln.interpolate(d_); L = math.dist((a.x, a.y), (b.x, b.y)); nx, nz = -(b.y - a.y) / L, (b.x - a.x) / L
-                    lato = ((r.gx[j, i] - o.x) * nx + (r.gz[j, i] - o.y) * nz) * -fs   # (t cresce a sinistra di s: nel mondo z scende, il verso è opposto)
-                    if lato > 0: giu.append((r, j, i, min(r.H[j, i], quota(o.x + nx * fs * 2.6, o.y + nz * fs * 2.6))))
+                    giu.append((r, j, i, min(r.H[j, i], *(quota(o.x + nx * fs * v, o.y + nz * fs * v) for v in (2.6, 4.2)))))
             for r, j, i, y in giu: r.H[j, i] = y
         for r in zona: r.d['h'] = [int(round(v * 20)) for v in r.H.ravel()]; r.H = np.array(r.d['h'], float).reshape(N, N) / 20
 
