@@ -311,7 +311,7 @@ export class Crowd {
         if (k === PAV || (k === SAB && p.type === 'beach') || ((k === ASF || k === BORDO) && n > 7)) m = { x, z, a, k: 'punto', sosta: !jog && Math.random() < 0.22 };
       }
       if (!m) continue; const to = Math.atan2(m.x - p.x, m.z - p.z), D = Math.hypot(m.x - C.x, m.z - C.z);
-      let s = 0.9 * Math.cos(to - dir) + Math.random() * 0.8 - Math.max(0, D - 70) * 0.05; if (p.ansia > 0.2) s += 1.6 * p.ansia * Math.cos(to - Math.atan2(p.x - p.fx, p.z - p.fz));
+      let s = 1.5 * Math.cos(to - dir) + Math.random() * 0.7 - Math.max(0, D - 70) * 0.05; if (p.ansia > 0.2) s += 1.6 * p.ansia * Math.cos(to - Math.atan2(p.x - p.fx, p.z - p.fz));
       if (s > bs) { bs = s; best = m; }
     }
     if (!best) { p.ko++; p.pref += rr(1, 2.4); p.aT = rr(0.3, 0.8); return; }
@@ -327,8 +327,7 @@ export class Crowd {
     const V = p.via, vt = p.v0 * (p.ansia > 0.3 ? 1.25 : 1);
     if (!V) {
       if (!p.chiesto && (p.aT -= dt) <= 0) this.scegli(p, C);
-      if (p.ko < 4) return 0;
-      if ((p.steerT -= dt) <= 0) { p.steerT = rr(0.22, 0.38); this.steer(p); } return vt * 0.8;
+      if ((p.steerT -= dt) <= 0) { p.steerT = rr(0.22, 0.38); p.fermo = p.ko < 4 && this.pv(p.x, p.z) > 0.6; if (!p.fermo) this.steer(p); } return p.fermo ? 0 : vt * 0.8;   // si pensa da fermi solo sul marciapiede
     }
     if ((p.steerT -= dt) <= 0) {
       const tick = (p.steerT = rr(0.16, 0.26)); let w, d = 0;
@@ -445,8 +444,10 @@ export class Crowd {
       } else if (!p.keep && d2 > lim2 && (d2 > 112 * 112 || !this.visto(C, p.x, p.z))) { this.remove(p); continue; }
       this.step(p, dt, C);
       if (p.perso || (p.ko > 6 && p.mode === 'walk')) { if (!p.keep && !p.post && !p.dead && !this.visto(C, p.x, p.z)) { this.remove(p); continue; } p.perso = false; }   // entrato in un portone, o bloccato in un posto senza uscita
-      if (!p.dead) this.alive++;
-      else if (p.rag && !p.carried && W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5) {   // un corpo in mezzo alla strada: il traffico lo aggira
+      if (!p.dead) {
+        this.alive++;
+        if (!p.rag && !p.keep) { const k = PS.classe(p.x, p.z); if (k === CARR || k === STR || (k === ASF && p.mode !== 'idle')) { const b = p.vb || (p.vb = { v: 0, L: 0.6, W: 0.6, r: 0.4, offs: [0], walker: true, ped: p, vivo: true }); b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.a); b.hz = Math.cos(p.a); this.onRoad.push(b); } }   // uno in mezzo alla strada: chi guida frena
+      } else if (p.rag && !p.carried && W.roadAt(p.x, p.z) > 0.55 && W.paveAt(p.x, p.z) < 0.5) {   // un corpo in mezzo alla strada: il traffico lo aggira
         const b = p.tb || (p.tb = { v: 0, L: 0.6, W: 0.6, r: 0.35, offs: [0], stat: true, walker: true, ped: p });
         b.corpse = true; b.r = 0.45; b.offs = [-0.6, 0, 0.6]; b.x = p.x; b.y = p.y; b.z = p.z; b.hx = Math.sin(p.a); b.hz = Math.cos(p.a); this.onRoad.push(b);
       }

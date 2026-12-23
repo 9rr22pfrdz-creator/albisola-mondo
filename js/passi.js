@@ -35,7 +35,7 @@ export class Passi {
       const p = e[9], rk = e[3], fl = e[7]; if (fl & 1) { const a = top(e[0]), b = top(e[1]); par.set(a, a); par.set(b, a); }
       if (fl & 2 || rk < 4 || (fl & 72 && rk !== 10)) continue;   // gallerie; sterrati, strade private e corsie dei parcheggi: lì non passa il traffico
       for (let q = 0; q + 5 < p.length; q += 3) {
-        const s = [p[q], p[q + 1], p[q + 3], p[q + 4], e[4], p[q + 2], p[q + 5], rk]; const m = e[4] + pad;
+        const s = [p[q], p[q + 1], p[q + 3], p[q + 4], e[4], p[q + 2], p[q + 5], rk, fl & 1 ? 1.3 : e[5] && !(e[8] >= 2 && e[4] >= 3.3) ? 1.2 : Math.min(1.95, Math.max(0.9, e[4] * 0.5)) + 1.2]; const m = e[4] + pad;
         for (let i = Math.floor((Math.min(s[0], s[2]) - m - W.x0) / T); i <= Math.floor((Math.max(s[0], s[2]) + m - W.x0) / T); i++) for (let k = Math.floor((Math.min(s[1], s[3]) - m - W.z0) / T); k <= Math.floor((Math.max(s[1], s[3]) + m - W.z0) / T); k++) { const c = i + '_' + k; let L = seg.get(c); if (!L) seg.set(c, (L = [])); L.push(s); }
       }
     }
@@ -67,7 +67,7 @@ export class Passi {
     if (RT) for (const s of RT.seg.get(t.k) || []) {
       const mot = s[7] === 10, hw = s[4] + (mot ? 1.2 : 0.5), dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, b = box(Math.min(s[0], s[2]), Math.min(s[1], s[3]), Math.max(s[0], s[2]), Math.max(s[1], s[3]), hw); if (b[0] >= b[2] && b[1] >= b[3]) continue;
       const mx = (s[0] + s[2]) / 2, mz = (s[1] + s[3]) / 2; if ((s[5] + s[6]) / 2 - W.groundAt(mx, mz) > 3.5) continue;   // un viadotto: sotto si passa
-      for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const q = j * N + i, x = ox + (i + 0.5) * CS - s[0], z = oz + (j + 0.5) * CS - s[1], u = clamp((x * dx + z * dz) / L2, 0, 1); if ((x - dx * u) ** 2 + (z - dz * u) ** 2 > hw * hw) continue; if (mot) c[q] = VIET; else if (c[q] === ASF) c[q] = CARR; }
+      for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const q = j * N + i, x = ox + (i + 0.5) * CS - s[0], z = oz + (j + 0.5) * CS - s[1], u = clamp((x * dx + z * dz) / L2, 0, 1); const d2 = (x - dx * u) ** 2 + (z - dz * u) ** 2; if (d2 > hw * hw) continue; if (mot) c[q] = VIET; else if (c[q] === ASF) c[q] = CARR; else if (d2 < s[8] * s[8] && c[q] !== CHIUSO && c[q] !== CARR) c[q] = s[7] < 6 ? ASF : CARR; }   // dove le auto passano davvero non è marciapiede, anche se la mappa lo colora così; nei vicoli si cammina lo stesso, ma non ci si ferma
     }
     yield;
     // gallerie: la carreggiata dentro il tubo e gli imbocchi, dove il terreno è alla sua quota
@@ -120,10 +120,11 @@ export class Passi {
     const W = this.W, t0 = performance.now(), T = W.TILE;
     if (!this.rete()) return;
     if (this.job && this.job.t.dead) this.job = null;
-    if (!this.job) {
+    if (!this.job && t0 >= (this.giroT || 0)) {   // riquadri da fare: si guarda quattro volte al secondo
+      this.giroT = t0 + 250;
       let best = null, bd = 1e9; const i = (x - W.x0) / T, j = (z - W.z0) / T;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const t = W.tiles.get((Math.floor(i) + a) + '_' + (Math.floor(j) + b)); if (!t || !t.ready || t.dead) continue; const S = W.spC.get(t.k), n = S ? S.length : 0; if (t.pg && t.pgS === n) continue; const d = Math.hypot(Math.floor(i) + a + 0.5 - i, Math.floor(j) + b + 0.5 - j) + (t.pg ? 5 : 0); if (d < bd && d < 6.4) { bd = d; best = t; } }
-      if (best) this.job = { t: best, g: this.costruisci(best) };
+      if (best) { this.job = { t: best, g: this.costruisci(best) }; this.giroT = 0; }
     }
     if (this.job) { while (performance.now() - t0 < ms) if (this.job.g.next().done) { this.job = null; break; } if (this.job) return; }
     if (this.camp) { while (this.camp && performance.now() - t0 < ms) this.campoPasso(400); if (this.camp) return; }
@@ -153,10 +154,10 @@ export class Passi {
     }
     const g = this.g, st = this.st, da = this.da, H = this.H, G = this.giro;
     while (passi-- > 0) {
-      if (!H.n || S.n > 14000) { this.cer = null; return void S.q.fatto(null); }
+      if (!H.n || S.n > 9000) { this.cer = null; return void S.q.fatto(null); }
       const u = H.togli(), ui = u % LF, uj = (u / LF) | 0; S.n++;
       if (u === S.e) { this.cer = null; return void S.q.fatto(S.q.p.gone ? null : this.strada(S)); }
-      const gu = g[u], h0 = Math.hypot(ui - S.i1, uj - S.j1) * 1.05; if (H.k0 > gu + h0 + 0.01) continue;   // voce vecchia
+      const gu = g[u], h0 = Math.hypot(ui - S.i1, uj - S.j1) * 1.25; if (H.k0 > gu + h0 + 0.01) continue;   // voce vecchia
       const cu = this.cella(S.ox + ui, S.oz + uj), ku = cu & 15, wu = cu < 0 ? 0 : COSTO[ku] || 6;
       for (let d = 0; d < 8; d++) {
         const D = D8[d], vi = ui + D[0], vj = uj + D[1]; if (vi < 1 || vj < 1 || vi >= LF - 1 || vj >= LF - 1) continue;
@@ -164,7 +165,7 @@ export class Passi {
         if (d > 3) { const a = this.cella(S.ox + vi, S.oz + uj) & 15, b = this.cella(S.ox + ui, S.oz + vj) & 15; if (!COSTO[a] || !COSTO[b]) continue; }
         if (cv & STRETTO) wv += 0.8; if (kv === CARR && ku !== CARR) wv += 14;   // scendere in strada costa: si attraversa una volta sola e dritti
         const v = vj * LF + vi, ng = gu + (wu + wv) * 0.5 * D[2]; if (st[v] === G && g[v] <= ng) continue;
-        st[v] = G; g[v] = ng; da[v] = d; H.metti(ng + Math.hypot(vi - S.i1, vj - S.j1) * 1.05, v);
+        st[v] = G; g[v] = ng; da[v] = d; H.metti(ng + Math.hypot(vi - S.i1, vj - S.j1) * 1.25, v);
       }
     }
   }
@@ -174,7 +175,7 @@ export class Passi {
     const W = this.W, X = (q) => W.x0 + (S.ox + q % LF + 0.5) * CS, Z = (q) => W.z0 + (S.oz + ((q / LF) | 0) + 0.5) * CS, K = (q) => this.cella(S.ox + q % LF, S.oz + ((q / LF) | 0)) & 15, g = this.g, n = P.length, tot = g[S.e];
     const out = [{ x: S.x, z: S.z, att: null }], strd = (k) => k === CARR || k === STR; let i = 0;
     while (i < n - 1) {
-      const at = strd(K(P[i + 1])) && !strd(K(P[i])); let j = i + 1;
+      let j = i + 1, at = strd(K(P[j])) && !strd(K(P[i])); if (at) { let e = j; while (e < n - 1 && strd(K(P[e]))) e++; at = Math.hypot(X(P[e]) - X(P[i]), Z(P[e]) - Z(P[i])) < 19; if (!at) { out.push({ x: X(P[j]), z: Z(P[j]), att: null }); i = j; continue; } }   // più lungo non è un attraversamento: è una strada senza marciapiede, si va lungo il bordo
       if (at) {   // attraversamento: dal ciglio all'altro ciglio, dritto; le strisce contano se ci si cammina per metà
         let z = 0, m = 0; while (j < n - 1 && strd(K(P[j]))) { m++; if (K(P[j]) === STR) z++; j++; } const a = out[out.length - 1], bx = X(P[j]), bz = Z(P[j]);
         if (i > 0) { a.x = X(P[i]); a.z = Z(P[i]); } out.push({ x: bx, z: bz, att: { zeb: z > m * 0.5, l: Math.hypot(bx - a.x, bz - a.z) } }); i = j; continue;
