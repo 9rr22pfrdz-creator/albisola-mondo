@@ -676,6 +676,7 @@ export class Crowd {
       let fa = null;   // verso la strada: asfalto a due passi
       for (let j = 0; j < 8 && fa === null; j++) { const b = j * Math.PI / 4, qx = x + Math.sin(b) * 2.2, qz = z + Math.cos(b) * 2.2; if (W.roadAt(qx, qz) > 0.75 && W.paveAt(qx, qz) < 0.4) fa = b; }
       if (fa === null || this.peds.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 144)) continue;
+      const vi = W.nearestRoad(x, z, 14); if (!vi || vi.d < vi.hw || vi.d > vi.hw + 4.5) continue;   // accanto a una via vera, dove ci si accosta: non nei cortili né in mezzo alla corsia (gt60)
       const tmp = { x, z, y: W.suolo(x, z), cache: [], cx: 1e9, cz: 1e9, ct: 0 }; this.colliders(tmp); if (this.blocked(tmp, x, z)) continue;
       const p = this.add(x, z, 'lucciola', 'f'); if (!p) return;
       p.mode = 'post'; p.post = { x, z, x0: x, z0: z, a: fa, mt: rr(8, 18) }; p.a = p.ta = fa; p.refT = 0;
