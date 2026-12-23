@@ -54,6 +54,17 @@ def ritocca():   # python3 tools/complessi.py --ritocca: rete e palazzi «togli�
             f = f"t/{m[0]}_{m[1]}.json"; d = J(f); L = [q for q in d['b'] if q['id'].split('_p')[0].split('_k')[0] in c.get('togli', ())]
             if not L: continue
             d['b'] = [q for q in d['b'] if q not in L]; m[2] = len(d['b']); via += L; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
+    # schegge di piante OSM larghe meno di 2,4 m rimaste contro un altro palazzo e dentro una carreggiata (build_world.py ora non le fa più)
+    from shapely.geometry import Polygon, LineString
+    from shapely.strtree import STRtree
+    EV = [e for e in NET['edges'] if e[3] >= 4 and not e[7] & 6]; LN = [LineString(list(zip(e[9][::3], e[9][1::3]))) for e in EV]; TV = STRtree(LN); pol = lambda q: Polygon(list(zip(q['r'][::2], q['r'][1::2]))).buffer(0)
+    for m in META['tiles']:
+        f = f"t/{m[0]}_{m[1]}.json"; d = J(f); L = []
+        for q in d['b']:
+            if not q['id'].startswith('osm') or not pol(q).buffer(-1.2).is_empty: continue
+            p = pol(q)
+            if any(LN[k].distance(p) < EV[k][4] - .5 for k in TV.query(p.buffer(5))) and any(o is not q and pol(o).distance(p) < .3 for o in d['b']): L.append(q)
+        if L: d['b'] = [q for q in d['b'] if q not in L]; m[2] = len(d['b']); via += L; json.dump(d, open(os.path.join(D, f), 'w'), separators=(',', ':'))
     n = len(FAR['b']); med = lambda r: (sum(r[0::2]) / (len(r) / 2), sum(r[1::2]) / (len(r) / 2)); C = [med(q['r']) for q in via]
     FAR['b'] = [q for q in FAR['b'] if not any(math.dist(med(q[0]), p) < 4 for p in C)]
     print('complessi: tratti di rete sulla corsia', sum(rete(NET, c) for c in CFG), 'palazzi tolti', [q['id'] for q in via], 'da lontano', n - len(FAR['b']))

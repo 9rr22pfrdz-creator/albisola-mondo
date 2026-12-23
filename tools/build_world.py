@@ -357,6 +357,7 @@ for w, tg, p in FONTI.O:   # vie e multipoligoni; mai tetti, ruderi, cantieri e 
         a0_ = p.area; p = p.difference(unary_union([BLD[k]['P'] for k in ctr_tree.query(p)])).buffer(-0.3, join_style='mitre').buffer(0.3, join_style='mitre')
         if p.geom_type == 'MultiPolygon': p = max(p.geoms, key=lambda q: q.area)
         if p.is_empty or p.area < max(12, 0.35 * a0_): continue
+        if p.buffer(-1.2).is_empty: continue   # una scheggia di due metri fra due piante sfalsate, spesso in mezzo alla via: non è un palazzo
     lv = num(tg.get('building:levels'))
     h = num(tg.get('height')) or (lv * 3.0 + 0.5 if lv else (3.0 if tg['building'] in ('shed', 'garage', 'garages', 'greenhouse', 'kiosk', 'hut', 'service') else 6.5))
     BLD.append(dict(id=f'osm{w}', src='osm', P=p, h=h, uso=tg['building'], tipo=tg['building'], cantiere=False, osmtags=tg))
