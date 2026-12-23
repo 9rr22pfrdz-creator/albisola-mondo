@@ -1,7 +1,7 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
 import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt62';
-import { arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt62';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt62';
 import { buildScale } from './scale.js?v=gt62';
 import * as THREE from 'three';
 import { solida } from './solida.js?v=gt62';
@@ -1313,6 +1313,7 @@ export class World {
     // arredo: un oggetto solo per tutto il riquadro (gt62, js/arredo.js), coi cavi tesi e le loro lampade
     const luci = [], tesi = cavi(d.ca, luci, (x, z) => this.surfaceAt(x, z));
     for (const c of d.ca || []) (t.cavi || (t.cavi = [])).push(['C', c[0], c[1], c[2] - c[6] / 2, c[3], c[4], c[5] - c[6] / 2, 1, 0, 0]);   // chi vola ci può finire contro
+    appendi(d.props);
     for (const p of d.props) {
       const k = p[3], g = this.pg[k]; if (!g) continue; p._y = this.surfaceAt(p[0], p[1]);
       const fm = k >= 60 ? ARREDO_FERMI[k] : FERMI[k - TIPO0]; if (fm) t.coll.push(p._c = { c: [p[0], p[1], fm] });   // edicole, lapidi, fanali, fioriere: fermano

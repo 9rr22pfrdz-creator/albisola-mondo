@@ -56,9 +56,9 @@ export function matMuri(uWin) {
           float g = 0.6 * tn(u * 5.0) + 0.4 * tn(u * 11.0 + 3.7); c *= vec3(0.70, 0.74, 0.52) * mix(0.78, 0.36 + 0.84 * g, l2) * (0.88 + 0.24 * tn(u * 1.3));
           if (lo > 0.01) { vec3 v = pietre(r); c *= mix(1.0, (0.6 + 0.9 * v.y) * mix(0.6, 1.0, smoothstep(0.0, 0.4, v.x)), lo); } return c;
         }
-        if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela, rattoppi larghi
-          vec2 r = p / 0.035, q = p / 0.8, aa = fwidth(r); float lo = 1.0 - smoothstep(0.2, 0.8, max(aa.x, aa.y)), l2 = 1.0 - smoothstep(0.15, 0.6, max(fwidth(q.x), fwidth(q.y))); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
-          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.86 + 0.18 * tn(p * 95.0) + 0.1 * tn(p * 38.0 + 9.0), lo); return c * (1.0 - 0.5 * l2 * smoothstep(0.5, 0.75, tn(p * 0.5 + 3.0)) * (1.0 - smoothstep(0.01, 0.035, v.x)));
+        if (k > 9.5) {   // asfalto vecchio: grana fine, crepe a ragnatela (lontane si allargano e sfumano, mai a puntini), rattoppi larghi
+          vec2 r = p / 0.035, q = p / 0.8, aa = fwidth(r); float lo = 1.0 - smoothstep(0.2, 0.8, max(aa.x, aa.y)), aq = max(fwidth(q.x), fwidth(q.y)), l2 = (1.0 - smoothstep(0.12, 0.4, aq)) * 0.035 / (0.035 + 0.5 * aq); vec3 v = pietre(q + 0.25 * vec2(tn(p * 5.0), tn(p * 5.0 + 7.0)));
+          c *= (0.86 + 0.28 * tn(p * 0.35)) * mix(1.0, 0.86 + 0.18 * tn(p * 95.0) + 0.1 * tn(p * 38.0 + 9.0), lo); return c * (1.0 - 0.5 * l2 * smoothstep(0.5, 0.75, tn(p * 0.5 + 3.0)) * (1.0 - smoothstep(0.01, 0.035 + aq, v.x)));
         }
         float g = tn(p * 9.0), lo = 1.0 - smoothstep(0.1, 0.6, fwidth(p.x) * 9.0); return c * (0.72 + 0.4 * tn(p * 1.1)) * mix(1.0, 0.7 + 0.6 * g, lo);   // prato
       }
@@ -66,6 +66,6 @@ export function matMuri(uWin) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n  vec3 trL = vec3(0.0); if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += trL;');
   };
-  M.customProgramCacheKey = () => 'muri6';
+  M.customProgramCacheKey = () => 'muri7';
   return M;
 }

@@ -205,7 +205,8 @@ function* costruisci(w, R) {
       for (let fl = 1; fl <= piani; fl++) {
         const y0 = ge + fl * fh, ys = y0 + YS * fh, yr = y0 + YR * fh; if (yr > yt + 0.05) break;
         if (fl === 1 && L.alte.some((h) => h[1] > s0 && h[0] < s1 && h[2] > y0 - 0.05)) continue;   // insegna o portone alti fin lì
-        const D = libero(L, s0, s1, D0, y0) ? D0 : libero(L, s0, s1, 0.5, y0) ? 0.5 : 0.12, din = D - 0.05;
+        const raso = fl < 3 && [s0, s1].some((s) => { const q = P(s, 0.6, 0); return w.groundAt(q[0], q[2]) > y0 - 2.15; });   // via in salita: sotto non ci si passa, la ringhiera resta a filo del muro
+        const D = raso ? 0.12 : libero(L, s0, s1, D0, y0) ? D0 : libero(L, s0, s1, 0.5, y0) ? 0.5 : 0.12, din = D - 0.05;
         trave(s0, s1, 0, D, y0, ys, sol, 15, cl(0xa9a196));
         if (tin === 4 && storico && D > 0.3) for (const s of [s0 + 0.22, s1 - 0.22]) trave(s - 0.08, s + 0.08, 0, D * 0.75, y0 - 0.2, y0, sol, 11);   // mensole
         const V = (p0, p1, un, l) => G.q(P(p0[0], p0[1], ys), P(p1[0], p1[1], ys), P(p1[0], p1[1], yr), P(p0[0], p0[1], yr), un, fer, ring, 0, l, 0, 1);
