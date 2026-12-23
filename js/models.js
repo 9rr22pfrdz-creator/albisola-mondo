@@ -1,6 +1,7 @@
 // Modelli low-poly costruiti in codice (gli alberi sono in js/alberi.js): arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
 import * as THREE from 'three';
 import { fontiProps } from './fonti.js?v=gt61';
+import { arredoProps } from './arredo.js?v=gt61';
 import { cabinMesh, HERO_P } from './cabin.js?v=gt61';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
@@ -82,6 +83,7 @@ export function propGeos() {
   G[31] = [{ geo: merge([[bx(0.11, 0.8, 0.09, 0, 0.4, 0), '#f4f4f0'], [bx(0.115, 0.25, 0.095, 0, 0.92, 0), '#1c1c1c'], [bx(0.05, 0.12, 0.012, 0, 0.93, 0.05), '#ff9a1f']]), colored: false }];
   SPEED_LIMITS.forEach((v, i) => { G[32 + i] = [{ geo: merge(backC), colored: false }, { geo: face(2 + i), colored: false, mat: SM }]; });
   fontiProps(G, merge);   // 43...: arredo minuto dalle fonti aperte
+  arredoProps(G, merge);   // (gt62) 60...: arredo urbano dalle foto, e i vecchi tipi più usati rifatti
   return G;
 }
 export const SPEED_LIMITS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 110, 130];
