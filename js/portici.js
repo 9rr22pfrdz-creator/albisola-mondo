@@ -173,6 +173,8 @@ export class PorticoBuilder {
       edges.push({ q, xa, za, xb, zb, L, ux, uz, ox, oz, cls, vs });
     }
     const cells = [];   // campate di volta già posate (per non sovrapporle agli angoli)
+    // bocca libera da filo a filo (nessun pilastro): lì la volta non avrebbe dove posarsi, resta il soffitto piano (gt60)
+    const boccaLibera = (p) => edges.some((o) => { if (o.cls !== 5) return false; const s = Math.max(0, Math.min(o.L, (p[0] - o.xa) * o.ux + (p[2] - o.za) * o.uz)); return Math.hypot(o.xa + o.ux * s - p[0], o.za + o.uz * s - p[2]) < .6; });
     const open = edges.filter(e => e.cls === 1 || e.cls === 3).sort((a, c) => c.L - a.L);
     for (const e of edges) if (e.cls === 0) this.coll.push({ seg: [e.xa, e.za, e.xb, e.zb], y: Math.min(ground(e.xa, e.za), ground(e.xb, e.zb)) });
     for (const e of open) {
@@ -225,6 +227,7 @@ export class PorticoBuilder {
           const probe = [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]].map(([u, v]) => F(a + (c - a) * u, pd + (D - pd) * v, 0));
           if (!inRing(probe[0][0], probe[0][2], pts)) continue;
           if (probe.some(p => cells.some(cl => { const s = (p[0] - cl.xa) * cl.ux + (p[2] - cl.za) * cl.uz, t = (p[0] - cl.xa) * cl.tx + (p[2] - cl.za) * cl.tz; return s > cl.s0 && s < cl.s1 && t > cl.t0 && t < cl.t1; }))) continue;
+          if ([[a, 0], [c, 0], [a, pd], [c, pd], [a, D], [c, D]].some(([s, t]) => boccaLibera(F(s, t, 0)))) continue;
           cells.push({ xa, za, ux, uz, tx: -ox, tz: -oz, s0: a, s1: c, t0: pd, t1: D });
           this.vault(F, U, T, a, c, pd, D, yTop - .1, Math.min(1.5, (c - a) / 2), vol, k === nb - 1, S.w * .5, fas, po ? con : vol);
           if (k % 2 === 0 && D - pd > 2.2) this.lamp(F, U, T, (a + c) / 2, (pd + D) / 2, yTop - .1);
