@@ -497,7 +497,7 @@ function updateDamage(dt) {
     if (b.c && !b.c.burn && D.hp <= HP.FIRE) { const c = b.c; c.burn = true; traffic.freeze(c); c.stall = true; if (!c.fled) { c.fled = true; flee(c); } }
     { const S = D.takeShatter(); if (S) { audio.glass(volAt(b.x, b.z, 60)); if (see) for (const q of S) { q.m.updateWorldMatrix(true, false); _ev.set(...q.c).applyMatrix4(q.m.matrixWorld); const s = Math.sin(b.M.group.rotation.y), c = Math.cos(b.M.group.rotation.y); FX3.shards(_ev.x, _ev.y, _ev.z, q.dx * c + q.dz * s, q.dz * c - q.dx * s, q.k); } } }   // vetri appena rotti
     if (D.hp <= HP.FIRE && D.fireT < 0 && !D.dead) { D.fireT = 0; if (b.me && ST.mode === 'car') flash(car.fly ? 'Il motore è in fiamme: atterra o lanciati!' : 'Il motore è in fiamme: scendi subito!'); }
-    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); } if (D.fireT > (b.me && car.fly ? 20 : 6.5)) { explodeVehicle(b); continue; } }
+    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); traffic.alarm(b.x, b.z, 18, 0.3); } if (D.fireT > (b.me && car.fly ? 20 : 6.5)) { explodeVehicle(b); continue; } }
     if (D.dead) D.smolder = (D.smolder || 0) + dt;
     if (D.fireT >= 0 && !D.dead && ST.mode === 'foot' && !LIFE.dead) { D.engineAt(_fv); if (Math.hypot(_fv.x - hero.x, _fv.z - hero.z) < 1.7 && Math.abs(_fv.y - hero.y) < 2.5) hurtHero(14 * dt, 'fire'); }   // troppo vicino alle fiamme ci si brucia
     if (!see) continue;
@@ -546,6 +546,7 @@ function explodeAt(x, y, z, src, arm) {
     const k = 1 - d / R; if (c.two && !c.fallen) bikeDown(c); traffic.freeze(c); if (c.free) { c.vx += dx * 9 * k * 1300 / c.m; c.vz += dz * 9 * k * 1300 / c.m; c.w += (Math.random() - 0.5) * 2 * k; }
     hurtTraffic(c, c.x - dx * c.W / 2, c.z - dz * c.W / 2, dx, dz, 420 * k, HP.FIRE + 15, 140 * k);   // uno scoppio vicino fa male, ma non fa scoppiare
   }
+  traffic.alarm(x, z, 50, 1);   // chi guida lì attorno scappa (gt60; la folla se ne accorge da sé, crowd.blast)
   // veicoli lasciati in giro e auto in sosta vicine
   near.length = 0; world.nearColliders(x, z, R, near);
   for (const q of near) if (q.b && !q.b.dead && q.b.car) looseParked(q.b);
@@ -871,7 +872,7 @@ function hornSet(on) {
   if (v.siren) { if (on) { ST.siren = !ST.siren; audio.siren(ST.siren ? v.siren : 0); } } else { ST.horn = on; audio.horn(on, v.big ? 0.62 : v.old ? 1.14 : v.m < 1000 ? 1.26 : v.tq > 1.3 ? 0.9 : 1); }
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
-const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
+const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.onBail = (c) => flee(c); traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
@@ -2456,7 +2457,7 @@ function vehicleShot(b, x, z, dx, dz, dmg, amount = 5) {
   const c = b.ref; if (c.wreck) return;
   hurtTraffic(c, x, z, dx, dz, amount, 0, dmg * robust(VEHICLES[c.k]));
   if (c.two && !c.fallen) bikeDown(c);
-  else if (!c.fled && !c.two && Math.abs(c.v || 0) < 5 && Math.random() < 0.35) { traffic.freeze(c); c.stall = true; c.fled = true; flee(c); }
+  else if (!c.fled && !c.two) { if (Math.abs(c.v || 0) < 5 && !c.fear && Math.random() < 0.1) { traffic.freeze(c); c.stall = true; c.fled = true; c.fearAt = [hero.x, hero.z]; flee(c); } else traffic.spavento(c, hero.x, hero.z, true); }   // (gt60) quasi sempre schiaccia e scappa con l'auto
 }
 // ---- i vetri e i colpi: un raggio contro le facce vere di un veicolo vicino (js/damage.js, rayCar) in coordinate del mondo. null: chi non
 // ha vetri (moto, barche) resta una scatola. b: { kind, ref, x, y, z, yaw } come da shotBoxes
@@ -2485,7 +2486,7 @@ function applyShots(ev) {
   for (const e of ev) {
     if (e.t === 'shot') {
       const A = ARMS[e.k]; G.st.shots = (G.st.shots || 0) + 1; audio.gun(e.k, 1); FX3.muzzle(e.x, e.y, e.z, e.k === 'shotgun' ? 1.4 : 1);
-      if (alarmCD <= 0) { if (INT.shown) HEIST.panic(); else crowd.alarm(hero.x, hero.z, A.loud, 0.95, true); alarmCD = 0.3; }
+      if (alarmCD <= 0) { if (INT.shown) HEIST.panic(); else { crowd.alarm(hero.x, hero.z, A.loud, 0.95, true); traffic.alarm(hero.x, hero.z, A.loud, 0.85); } alarmCD = 0.3; }
       let ping = 0, flesh = 0;
       for (const H of e.hits) {
         const hl = Math.hypot(H.dx, H.dz) || 1, nx = H.dx / hl, nz = H.dz / hl;
@@ -2505,7 +2506,7 @@ function applyShots(ev) {
     } else if (e.t === 'throw') { EX.throwIt(e.k, e.x, e.y, e.z, e.vx, e.vy, e.vz); audio.whoosh(1.2); G.st.blasts = (G.st.blasts || 0) + 1; }
     else if (e.t === 'rocket') {
       EX.rocket(e.x, e.y, e.z, e.dx, e.dy, e.dz, e.sx, e.sy, e.sz); audio.rocket(1); FX3.backblast(e.bx, e.by, e.bz, e.dx, e.dz); FX3.muzzle(e.x, e.y, e.z, 1.8);
-      crowd.alarm(hero.x, hero.z, ARMS.rocket.loud, 0.95, true); G.st.blasts = (G.st.blasts || 0) + 1; ST.shake = Math.max(ST.shake || 0, 0.2);
+      crowd.alarm(hero.x, hero.z, ARMS.rocket.loud, 0.95, true); traffic.alarm(hero.x, hero.z, ARMS.rocket.loud, 0.9); G.st.blasts = (G.st.blasts || 0) + 1; ST.shake = Math.max(ST.shake || 0, 0.2);
     }
     else if (e.t === 'reload') audio.reload(e.k);
     else if (e.t === 'pump') audio.pump();
@@ -2534,7 +2535,7 @@ function molotovAt(e) {
   if (H.kind === 'veh') setAblaze(H.ref, e.x, e.z, false);
   else if (H.kind === 'parked') { const o = looseParked(H.ref.b); if (o) setAblaze({ kind: 'left', ref: o }, e.x, e.z, false); }
   else if (H.kind === 'ped') crowd.ignite(H.ref);
-  EX.fireAt(e.x, e.y, e.z); crowd.alarm(e.x, e.z, 25, 0.9, true);
+  EX.fireAt(e.x, e.y, e.z); crowd.alarm(e.x, e.z, 25, 0.9, true); traffic.alarm(e.x, e.z, 28, 0.8);
 }
 // nel fuoco: le persone prendono fuoco, le auto in sosta si smuovono, i veicoli perdono salute e, se ci restano, si incendiano
 function updateFires(dt) {
@@ -2671,6 +2672,7 @@ function updateFoot(dt) {
   // 12 m) alza le mani, lascia i soldi a terra e scappa (js/peds.js); i bersagli extra (commessi…) decidono da soli con menace()
   { const P = ARM.target;
     if (P && !P.veh && ARM.firearm() && ARM.aimT > 0) {
+      const cT = P.held && P.held.cab ? P.held.c : P.kind === 'rider' ? P.c : null; if (cT && ARM.aimT > 0.5) traffic.spavento(cT, hero.x, hero.z, true);   // chi guida si vede puntato: scappa (gt60)
       if (P.menace) P.menace(hero, ARM.aimT, dt);
       else if (ARM.aimT > 0.4 && !P.held && Math.hypot(P.x - hero.x, P.z - hero.z) < 12 && crowd.peds.includes(P)) crowd.rob(P, hero);
     } }
@@ -2999,7 +3001,7 @@ function updateCrowd(dt) {
     else if (e.t === 'hands') help.tip('rapina', isTouch ? 'Mani in alto! Tienilo sotto mira un attimo: lascia cadere i soldi e scappa. Passaci sopra per prenderli. Qualcuno però reagisce, o scappa senza pagare.' : 'Mani in alto! Tienilo sotto mira un attimo: lascia cadere i soldi e scappa. Passaci sopra per prenderli. Qualcuno però reagisce, o scappa senza pagare.', 9);
     else if (e.t === 'robbed') G.st.robbed = (G.st.robbed || 0) + 1;
     else if (e.t === 'burnt') G.st.downed = (G.st.downed || 0) + 1;
-    else if (e.t === 'dead') { if (e.killer === 'player') G.st.killed = (G.st.killed || 0) + 1; RESCUE.dead(e, { inside: !!(INT.st || SV.st), traffic: OPT.traffic !== 'off' }); }
+    else if (e.t === 'dead') { if (e.killer === 'player') { G.st.killed = (G.st.killed || 0) + 1; traffic.alarm(e.x, e.z, 24, 0.7); } RESCUE.dead(e, { inside: !!(INT.st || SV.st), traffic: OPT.traffic !== 'off' }); }
     else if (e.t === 'approach') help.tip('lucciola', 'Di notte, chi aspetta sul bordo della strada sale se ti fermi accanto. Poi cerca un posto tranquillo, senza nessuno intorno, e fermati: costa 5 € al secondo.', 9);
     else if (e.t === 'hire') {
       if (CC.hire && G.money >= 10) { crowd.board(e.p); Object.assign(HIRE, { p: e.p, st: 'ride', t: 0, still: 0, paid: 0, pay: 0, told: false }); flash('Cerca un posto tranquillo e fermati'); }

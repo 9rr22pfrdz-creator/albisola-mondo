@@ -208,7 +208,7 @@ export class Occupants {
   // appena sceso: scappa, o se la prende col giocatore
   scatter(c, p) {
     const x = p.x, z = p.z, s = Math.sin(c.yaw), q = Math.cos(c.yaw); p.ta = p.a; const h = this.hero(); if (h && p.tough && Math.hypot(h.x - x, h.z - z) < 8 && Math.random() < 0.5) { p.mode = 'fight'; p.foe = true; p.t = rr(10, 20); p.atkCD = 0.8; }
-    else { this.crowd.scare(p, h ? h.x : c.x - s * 3, h ? h.z : c.z - q * 3); if (p.mode === 'cower') { p.mode = 'flee'; p.cower = false; p.t = rr(6, 10); } }
+    else { const f = c.fearAt; this.crowd.runAway(p, f ? f[0] : h ? h.x : c.x - s * 3, f ? f[1] : h ? h.z : c.z - q * 3); }   // via dal pericolo che l'ha fatto scendere (gt60)
   }
   // il pedone seduto al posto di guida di un'auto del traffico, per chi la ruba (js/board.js lo muove)
   seat(c) {
