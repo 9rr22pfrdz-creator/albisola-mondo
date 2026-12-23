@@ -71,13 +71,19 @@ def main():
         for r in d['rd']:
             k = (r[0], r[1], r[2], r[3], *r[4][:2], *r[4][-2:])
             if k not in RD and len(r[4]) >= 4: RD[k] = 1; RP.append(LineString(np.array(r[4]).reshape(-1, 2))); RS.append(r[:4])
-        for _k, w, p in d.get('sw') or []:
+        su = d.get('su') or {}; sw = d.get('sw') or []
+        if su.get('sw'):   # marciapiedi e auto di tools/suoli.py, che al disegno prendono il posto di d.sw (unisci in js/suoli.js); 12 = aiuole, fatte per gli alberi
+            sw = []
+            for v in su['sw']:
+                if v[0] == 12: continue
+                c = np.cumsum(np.array(v[2], float).reshape(-1, 2), 0) / 100 + (d['ox'], d['oz']); sw.append((v[0], max(.3, abs(float(np.mean(v[1]))) / 10), c.ravel().tolist()))
+        for _k, w, p in sw:
             for q in range(0, len(p) - 3, 2):
                 ax, az, bx, bz = p[q:q + 4]; L = math.hypot(bx - ax, bz - az)
                 if L > 0.3: nx, nz = -(bz - az) / L * w, (bx - ax) / L * w; SW.append(Polygon([(ax, az), (bx, bz), (bx + nx, bz + nz), (ax + nx, az + nz)])); SWW.append((w, ax, az, bx, bz, nx / w, nz / w))
         for b in d['b']:
             if len(b['r']) >= 6: BL.append(shapely.make_valid(Polygon(np.array(b['r']).reshape(-1, 2))))
-        CA += [c[:3] for c in d['cars']]
+        CA += [c[:3] for c in d['cars'] + (su.get('cars') or [])]
     RT, ST, BT = STRtree(RP), STRtree(SW), STRtree(BL); CT = STRtree([LineString([(c[0] - math.sin(c[2]) * 1.6, c[1] - math.cos(c[2]) * 1.6), (c[0] + math.sin(c[2]) * 1.6, c[1] + math.cos(c[2]) * 1.6)]) for c in CA] or [Point(1e9, 1e9)])
     # ---- OpenStreetMap: specie certe, giardini, uliveti
     NO, W, _ = osmload.load(os.path.join(ROOT, 'data-src')); NOTI = []
