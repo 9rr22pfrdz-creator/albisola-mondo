@@ -236,7 +236,7 @@ function muroPietre(S, a, b, y0, y1, z0, z1, c = 0x7d7468, coperta = 0x9b968c, h
 // ------------------------------------------------------------------ ingresso del borgo: la casa rosa a capanna attraversata dall'arco, il vialetto di lastre, siepi e muri di pietra
 const BOR = { a: [-1008.918, -329.512], b: [-999.428, -337.502], g: 16.3 }, borY = (x, z) => 15.9 + 0.4 * Math.max(0, Math.min(1.1, ((-989.3 - x) * 0.673 + (-311.6 - z) * 0.741) / 26.3));
 function borgo(b, S) {
-  const { lin } = S, F = asse(S, BOR.a, BOR.b, [-985, -305]), g = BOR.g, Y = (h) => g + h, RO = lin(0xeca68a), BI = lin(0xf0e6cf), AR = lin(0x5d5a56), VE = lin(0x2d5b45), V = lin(0x20262a), LE = lin(0x6b4a35), W = 9.2, D = 10.2, HE = 8.1, HC = 10.7, a0 = 0.95, a1 = 3.55, am = (a0 + a1) / 2, ah = 3.65;
+  const { lin } = S, F = asse(S, BOR.a, BOR.b, [-985, -305]), g = BOR.g, Y = (h) => g + h, RO = lin(0xeca68a), BI = lin(0xf0e6cf), AR = lin(0x5d5a56), VE = lin(0x2d5b45), V = lin(0x20262a), LE = lin(0x6b4a35), W = 9.2, D = 10.5, HE = 8.1, HC = 10.7, a0 = 0.95, a1 = 3.55, am = (a0 + a1) / 2, ah = 3.65;
   const R = asse(S, [F.P(0, -D, 0)[0], F.P(0, -D, 0)[2]], [F.P(W, -D, 0)[0], F.P(W, -D, 0)[2]], [F.P(4, -20, 0)[0], F.P(4, -20, 0)[2]]);   // la facciata dietro, vista dal borgo
   for (const [f, e] of [[F, 0], [R, 1]]) {
     f.pan(0, a0, Y(-2.4), Y(HE), 0, RO); f.pan(a1, W, Y(-2.4), Y(HE), 0, RO); const q = F.curva(am, a1 - a0, Y(0), Y(ah), 10); for (let i = 1; i + 2 < q.length; i++) f.poli([q[i], q[i + 1], [q[i + 1][0], Y(HE)], [q[i][0], Y(HE)]], 0, RO); f.poli([[0, Y(HE)], [W, Y(HE)], [W / 2, Y(HC)]], 0, RO);
