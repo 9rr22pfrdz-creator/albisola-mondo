@@ -1,23 +1,23 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt59';
-import { buildScale } from './scale.js?v=gt59';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt60';
+import { buildScale } from './scale.js?v=gt60';
 import * as THREE from 'three';
-import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt59';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt59';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt59';
-import { PorticoBuilder } from './portici.js?v=gt59';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt59';
-import { garageRoom } from './workshop.js?v=gt59';
-import { pendenza } from './ombre.js?v=gt59';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt59';
-import { Lontano } from './lontano.js?v=gt59';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt59';
-import { buildCaselli } from './caselli.js?v=gt59';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt59';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt59';
+import { treeGeos, propGeos, umbrellaGeos } from './models.js?v=gt60';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt60';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt60';
+import { PorticoBuilder } from './portici.js?v=gt60';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt60';
+import { garageRoom } from './workshop.js?v=gt60';
+import { pendenza } from './ombre.js?v=gt60';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt60';
+import { Lontano } from './lontano.js?v=gt60';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt60';
+import { buildCaselli } from './caselli.js?v=gt60';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt60';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt60';
 
-const V = 'gt59';
+const V = 'gt60';
 const LC_COL = [[178, 170, 150], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -456,6 +456,16 @@ function suVia(V, x, z, y, g, su, t) {
     dy = Math.abs(yv - y) + 0.3; W += w / dy; S += w / dy * yv; if (v.r.w > tb) tb = v.r.w; }
   if (W) { ty = S / W; const d = g - ty; _sv.tubo = tb > 0.999; _sv.y = tb > 0.999 || Math.abs(d) > 0.8 ? ty : ty + d * (1 - tb); if (Math.abs(d) > 0.8) _sv.tubo = true; return _sv; }
   _sv.y = g; _sv.tubo = false; return _sv;
+}
+// spicchi sul fianco esterno dove una spezzata [x, y, z...] curva (gt60): fra un pezzo d'impalcato e il successivo restava un triangolo aperto e si
+// vedeva il prato sotto. f(centro x, y, z, due angoli esterni a distanza hw dall'asse)
+function spicchi(p, hw, f) {
+  let u = null;
+  for (let k = 0; k + 5 < p.length; k += 3) {
+    const dx = p[k + 3] - p[k], dz = p[k + 5] - p[k + 2], L = Math.hypot(dx, dz); if (L < 0.05) continue; const nx = -dz / L, nz = dx / L;
+    if (u) { const c = u[0] * nz - u[1] * nx; if (Math.abs(c) > 0.004) { const s = c > 0 ? -hw : hw, a = [p[k] + u[0] * s, p[k + 2] + u[1] * s], b = [p[k] + nx * s, p[k + 2] + nz * s]; if (c > 0) f(p[k], p[k + 1], p[k + 2], b, a); else f(p[k], p[k + 1], p[k + 2], a, b); } }
+    u = [nx, nz];
+  }
 }
 export class World {
   constructor(scene, meta, far, M, opts) {
@@ -1476,6 +1486,7 @@ export class World {
           t.coll.push({ seg: [ax + nx * (hw - 0.15), az + nz * (hw - 0.15), bx + nx * (hw - 0.15), bz + nz * (hw - 0.15)], y: Math.min(ay, by), h: 0.95, ya: ay, yb: by }, { seg: [ax - nx * (hw - 0.15), az - nz * (hw - 0.15), bx - nx * (hw - 0.15), bz - nz * (hw - 0.15)], y: Math.min(ay, by), h: 0.95, ya: ay, yb: by });
         }
       }
+      { const sl = br.sl || br.sp || 0.9; spicchi(p, hw, (x, y, z, a, b) => { const t = y - 0.02, g = y - sl; P.push(x, t, z, a[0], t, a[1], b[0], t, b[1], x, g, z, b[0], g, b[1], a[0], g, a[1], a[0], g, a[1], b[0], g, b[1], b[0], t, b[1], a[0], g, a[1], b[0], t, b[1], a[0], t, a[1]); }); }
       // parapetti calcolati in costruzione: interrotti dove c'è un'altra carreggiata alla stessa quota
       for (const run of br.pa || []) {
         for (let k = 0; k + 5 < run.length; k += 3) {
@@ -1517,6 +1528,7 @@ export class World {
         A.push(ax - nx, ay, az - nz, bx + nx, by, bz + nz, bx - nx, by, bz - nz, ax - nx, ay, az - nz, ax + nx, ay, az + nz, bx + nx, by, bz + nz);
         for (const [ux, uz] of [[ax - nx, az - nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz], [ax + nx, az + nz], [bx + nx, bz + nz]]) AU.push(ux * 0.17, uz * 0.17);
       }
+      spicchi(p, hw, (x, y, z, a, b) => { y += 0.03; A.push(x, y, z, a[0], y, a[1], b[0], y, b[1]); AU.push(x * 0.17, z * 0.17, a[0] * 0.17, a[1] * 0.17, b[0] * 0.17, b[1] * 0.17); });
     }
     if (A.length) { const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g2.setAttribute('uv', new THREE.Float32BufferAttribute(AU, 2)); g2.computeVertexNormals(); const m2 = new THREE.Mesh(g2, this.M.deckAsph); m2.receiveShadow = true; group.add(m2); }
   }

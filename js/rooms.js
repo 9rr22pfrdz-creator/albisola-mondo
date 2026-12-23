@@ -6,12 +6,12 @@
 // (colori, pavimento, disposizione specchiata, arredi). Gli ingombri sono quelli del Walker: muri { seg, y }, banconi e
 // tavoli poligoni pieni { r }, sgabelli e piante cerchi { c }; senza quote, così non si scavalcano nemmeno saltando.
 import * as THREE from 'three';
-import { Geo } from './workshop.js?v=gt59';
-import { makeHero } from './foot.js?v=gt59';
-import { GENTE } from './gente.js?v=gt59';
-import { Figura, lookStaff } from './figura.js?v=gt59';
-import { DN } from './daynight.js?v=gt59';
-import { DOORH } from './garages.js?v=gt59';
+import { Geo } from './workshop.js?v=gt60';
+import { makeHero } from './foot.js?v=gt60';
+import { GENTE } from './gente.js?v=gt60';
+import { Figura, lookStaff } from './figura.js?v=gt60';
+import { DN } from './daynight.js?v=gt60';
+import { DOORH } from './garages.js?v=gt60';
 
 // ---- caso col seme: lo stesso nome dà sempre gli stessi numeri
 export function rng(key) {

@@ -13,9 +13,9 @@
 // tavoli o al bancone, con la tazzina, il bicchiere o il cono in mano, si guardano intorno, bevono, chiacchierano.
 // Il listino sulla lavagna viene dallo stesso elenco del menu (js/menus.js foodList).
 import * as THREE from 'three';
-import { Room, Person, SIT, PERCH, apron, vest, sleeves, bowtie, hat, hairLong, skirt, table, chair, stool, plant, board, canvasPanel, addGeo, rng, pick, span, shade } from './rooms.js?v=gt59';
-import { foodList, KINDN } from './menus.js?v=gt59';
-import { DN } from './daynight.js?v=gt59';
+import { Room, Person, SIT, PERCH, apron, vest, sleeves, bowtie, hat, hairLong, skirt, table, chair, stool, plant, board, canvasPanel, addGeo, rng, pick, span, shade } from './rooms.js?v=gt60';
+import { foodList, KINDN } from './menus.js?v=gt60';
+import { DN } from './daynight.js?v=gt60';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STY = { bar: 'bar', cafe: 'bar', coffee: 'bar', pastry: 'pastry', pub: 'pub', restaurant: 'rist', pizzeria: 'pizza', fast_food: 'fast', ice_cream: 'gelato' };
