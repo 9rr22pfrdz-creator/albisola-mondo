@@ -446,7 +446,7 @@ function casaCrema(b, S) {
 const PIETRA = 0xa89d86;
 export const SUPERIORE = {
   // San Nicolò: navata, navatelle, campanile; dietro l'oratorio e la canonica in pietra
-  '229074_17420': { stile: { c: 0xe9c9a4, g: SALMONE, rc: 0x7d7266 }, fai: nicolo }, '229074_17421': { stile: { c: SALMONE, g: SALMONE, rc: 0x7d7266 }, fai: fianco }, '229074_17422': { stile: { c: SALMONE, g: SALMONE, rc: 0x7d7266 } },
+  '229074_17420': { stile: { c: 0xe9c9a4, g: SALMONE, rc: 0x7d7266 }, fai: nicolo }, '229074_17421': { stile(b) { Object.assign(b, { c: SALMONE, g: SALMONE, rc: 0x7d7266, u: 7 }); b.ed = b.ed.map((e) => [0, 0, e[2]]); }, fai: fianco }, '229074_17422': { stile: { c: SALMONE, g: SALMONE, rc: 0x7d7266 } },
   '229074_17423': { senza: 'tutto', stile: { c: 0xf0e3c8, g: 0xf0e3c8, rc: 0x4a3f3a }, fai: campanile },
   '229074_17419': { stile: { c: PIETRA, g: 0x9c917b, rc: 0x857a6c } }, '229074_17418': { stile: { c: PIETRA, g: 0x9c917b, s: 0x4c463c, rc: 0x857a6c } },
   '229074_17430': { senza: 'tutto', stile: { c: 0xe9be6a, g: 0xcb7436, s: 0x5a2c1c, rc: 0x6e655c }, corpi: (b) => [{ r: anello(b), y0: 16.2, y1: b.y1, fh: 4.1, u: 0, c: 0xe9be6a, g: 0xcb7436, s: 0x5a2c1c, lati: [0, 1, 2, 3, 4, 5, 7], v0: -1 }], fai(b, S) { falde(b, S); casaDipinta(b, S); } },
