@@ -430,7 +430,7 @@ export class Traffic {
     return false;
   }
   // fine del servizio: riparte a sirena e lampeggianti spenti, torna traffico qualunque (e sparisce quando nessuno guarda)
-  release(c) { c.dest = null; c.park = false; c.beacon = false; c.call = false; c.vf = 0.95; c.cf = 0.97; c.keepT = 8; c.idle = 0; c.wait = 0; c.block = 0; c.stun = 0.5; }
+  release(c) { c.dest = null; c.zitta = false; c.park = false; c.beacon = false; c.call = false; c.vf = 0.95; c.cf = 0.97; c.keepT = 8; c.idle = 0; c.wait = 0; c.block = 0; c.stun = 0.5; }
 
   // ---- scelta della strada all'incrocio: più volentieri dritto, sulla stessa via, sulle strade importanti
   pick(A, c) {
@@ -971,7 +971,7 @@ export class Traffic {
     for (const c of this.cars) {
       if (c.fly) continue;
       const d = Math.hypot(c.x - car.x, c.z - car.z);
-      if (c.call && (!this.sirenNear || d < this.sirenNear.d)) this.sirenNear = { d, kind: VEHICLES[c.k].siren, far: !!c.dest };
+      if (c.call && !c.zitta && (!this.sirenNear || d < this.sirenNear.d)) this.sirenNear = { d, kind: VEHICLES[c.k].siren };
       if (d > 26) continue;
       const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
       for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }

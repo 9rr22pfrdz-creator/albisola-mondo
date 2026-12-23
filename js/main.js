@@ -874,7 +874,7 @@ genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
-const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo per chi il giocatore uccide in strada (js/rescue.js)
+const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo dopo una strage (js/rescue.js)
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js
@@ -1111,7 +1111,7 @@ function updateLife(dt) {
       ST.fyaw = sp[2]; ST.fpitch = 0.22; ST.lookT = 0; footSnap = 2;
       camPos.set(sp[0] - Math.sin(sp[2]) * 3.7, hero.y + 2.1, sp[1] - Math.cos(sp[2]) * 3.7);
       Object.assign(LIFE, { dead: false, ph: 'wake', wake: 1.2, t: 0, vign: 0 });
-      banner.show(H.n, H.s, 5); flash((LIFE.fee ? 'Spese mediche: − ' + LIFE.fee + ' €' : 'Dimesso dal pronto soccorso') + (LIFE.lost ? ' · armi perse' : ''));
+      luogo.show(H.n, H.s, 5); flash((LIFE.fee ? 'Spese mediche: − ' + LIFE.fee + ' €' : 'Dimesso dal pronto soccorso') + (LIFE.lost ? ' · armi perse' : ''));
       writeSave();
     }
   }
@@ -1568,7 +1568,7 @@ function carNow(t) {
   VOL.para.via(); boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
   ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
-  { const v = VEHICLES[NOW.veh]; banner.show(v.n, v.d, 3.5); }
+  { const v = VEHICLES[NOW.veh]; luogo.show(v.n, v.d, 3.5); }
   if (VEHICLES[NOW.veh].boat) help.tip('barca', isTouch ? 'In barca: AVANTI e INDIETRO a destra, lo sterzo gira il timone (di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare tocca INDIETRO o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva tocca SCENDI.' : 'In barca: W avanti, S indietro, A e D il timone (gira di più se vai). Le barche planano oltre una certa velocità. Vanno anche dove l\'acqua è bassissima e strisciano un po\' sulla spiaggia: per tornare in mare S o gira la prua. Contro i moli si sbatte; vicino a un molo o a riva F ti fa scendere.', 10);
   if (isAir(NOW.veh)) VOL.benvenuto(NOW.veh);   // (gt59 velivoli)
 }
@@ -2701,7 +2701,7 @@ function updateFoot(dt) {
 }
 
 // ---------------- partita: statistiche, zone, aiuti, salvataggio (js/hud.js)
-const help = new Help($('#help'), G), banner = new Banner($('#banner'));
+const help = new Help($('#help'), G), banner = new Banner($('#banner')), luogo = new Banner($('#luogo'));   // luogo (gt60): zona e veicolo, accanto alla minimappa
 const _scr = $('#grandi').children, scrittaSu = () => { for (const e of _scr) if (e.classList.contains('show')) return true; return false; };
 help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 3.2 : 4)) : 0);   // telefono: quante lettere stanno nella colonna
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
@@ -2769,12 +2769,12 @@ function updateGame(dt) {
   zoneT -= dt;
   if (zoneT <= 0) {
     zoneT = 1; const zn = zoneAt(ZONES, px, pz);
-    if (zn && zn.name !== zoneNow) { zoneNow = zn.name; banner.show(zn.name, zn.town); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
+    if (zn && zn.name !== zoneNow) { zoneNow = zn.name; luogo.show(zn.name, zn.town !== zn.name ? zn.town : ''); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
     if (ST.mode === 'foot' && !NOW.gone && Math.hypot(px - car.x, pz - car.z) > 60) help.tip('far', isTouch ? 'Sulla minimappa il pallino blu è la tua auto. Tocca la minimappa per la mappa grande.' : 'Sulla minimappa il pallino blu è la tua auto.', 7);
   }
   CMD.passa(dt);
   if (G.money !== moneyShown) { if (moneyShown !== null) CMD.soldi(G.money - moneyShown); moneyShown = G.money; $('#money').textContent = fmtMoney(G.money); }
-  if (!SV.st && (!isTouch || innerHeight > 500 || !scrittaSu())) help.update(dt); banner.update(dt);   // telefono: finché passa una scritta il consiglio aspetta (comandi.css lo nasconde); in officina, dove non si vede, pure
+  if (!SV.st && (!isTouch || innerHeight > 500 || !scrittaSu())) help.update(dt); banner.update(dt); luogo.update(dt);   // telefono: finché passa una scritta il consiglio aspetta (comandi.css lo nasconde); in officina, dove non si vede, pure
   saveT -= dt; if (saveT <= 0) { saveT = 5; writeSave(); }
 }
 let airT = 0;
@@ -2826,7 +2826,7 @@ function devVuota(R) {
 }
 function devAmbulanza() {
   if (OPT.traffic === 'off' || SVI.trafK === 0) return 'Accendi prima il traffico'; if (INT.st) return 'Esci prima in strada'; const [x, z, a] = herePos(), q = freeSpot(x + Math.sin(a) * 9, z + Math.cos(a) * 9); if (!q) return 'Serve un marciapiede qui vicino';
-  const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'C\'è troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true }) ? '' : 'Qui l\'ambulanza non arriva';
+  const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'C\'è troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true, subito: true }) ? '' : 'Qui l\'ambulanza non arriva';
 }
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
@@ -2868,7 +2868,7 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
-window.__game = { DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { luogo, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
@@ -2969,8 +2969,8 @@ function updateTraffic(dt) {
     }
     else if (e.t === 'smash') { G.st.smash++; audio.smash(e.v, 0.16); }
   }
-  const sn = traffic.sirenNear, sr = sn && sn.far ? 260 : 160;   // l'ambulanza mandata sul posto si sente da più lontano
-  audio.sirenFar(sn && sn.d < sr ? sn.kind : 0, sn ? clamp(1 - sn.d / sr, 0, 1) ** (sn.far ? 1.5 : 2) * 0.16 : 0);
+  const sn = traffic.sirenNear, sr = 45;   // (gt60) la sirena si sente solo da vicino, e piano: niente realismo, dava fastidio
+  audio.sirenFar(sn && sn.d < sr ? sn.kind : 0, sn ? clamp(1 - sn.d / sr, 0, 1) ** 2 * 0.09 : 0);
   OCC.update();   // piloti in carne e ossa sui mezzi promossi, auto col morto al volante (js/occupants.js)
 }
 const CC = { cam: { x: 0, z: 0, dx: 0, dz: 1 }, car: { x: 0, z: 0, y: 0, yaw: 0, L: 4.3, W: 1.8, vx: 0, vz: 0 } };
@@ -3023,7 +3023,7 @@ function updateRescue(dt) {
   for (const e of RESCUE.events) {
     const vol = clamp(1 - Math.hypot(e.x - camera.position.x, e.z - camera.position.z) / 70, 0, 1) ** 2;
     if (e.t === 'door') audio.thud(e.v * Math.max(vol, 0.05));
-    else if (e.t === 'call') help.tip('ambulanza', 'La sirena che senti è l\'ambulanza: arriva solo quando qualcuno muore in strada per mano tua. Due soccorritori lo caricano sulla barella e lo portano via.', 9);
+    else if (e.t === 'call') help.tip('ambulanza', 'Dopo una strage arriva l\'ambulanza: sulla minimappa è il puntino che lampeggia. Due soccorritori caricano i corpi sulla barella e li portano via.', 9);
     else if (e.t === 'arrive') G.st.rescues = (G.st.rescues || 0) + 1;
   }
 }

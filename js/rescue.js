@@ -1,8 +1,9 @@
-// Soccorso: quando il giocatore uccide qualcuno in strada arriva l'ambulanza, e solo allora (la sirena vuol dire questo).
+// Soccorso: l'ambulanza arriva solo dopo una strage (gt60): più di STRAGE morti in strada per mano del giocatore, vicini nel tempo
+// e nello spazio. Per meno non viene nessuno. La sirena si sente solo da vicino (main.js) e tace appena il mezzo resta fermo.
 // La manda il traffico (Traffic.dispatch) da fuori vista, a sirena accesa; si ferma accostata vicino al corpo coi lampeggianti,
 // scendono due soccorritori in divisa (pedoni veri della folla, in modo 'job': js/peds.js), uno si inginocchia accanto al corpo,
 // l'altro apre i portelloni e porta fuori la barella; lo girano, lo caricano, lo coprono, lo portano dentro, chiudono, risalgono
-// e l'ambulanza riparte a sirena spenta. Più corpi vicini: una sola ambulanza li prende tutti (al più due missioni insieme).
+// e l'ambulanza riparte a sirena spenta. Più corpi vicini: una sola ambulanza ne prende fino a tre; un'altra strage, un'altra ambulanza.
 // Se l'ambulanza resta bloccata, viene rubata o esplode, se il giocatore si teletrasporta o se ne va, o se i soccorritori vengono
 // colpiti (diventano pedoni qualunque), la missione si chiude senza errori.
 import * as THREE from 'three';
@@ -12,7 +13,8 @@ import { polyPush } from './car.js?v=gt59';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-const MAXM = 2, MAXB = 3, JOIN = 35;           // missioni insieme, corpi per ambulanza, raggio entro cui un corpo si aggiunge
+const MAXM = 1, MAXB = 3, JOIN = 35;           // missioni insieme, corpi per ambulanza, raggio entro cui un corpo si aggiunge
+const STRAGE = 10, ST_T = 300, ST_R = 300;     // si parte dal morto dopo il decimo, contando quelli degli ultimi 5 minuti entro 300 m
 const TOP = 0.84, SL = 1.9, SH = SL / 2;        // barella: altezza del materasso, lunghezza
 const HX = 0.62, DW = 0.615, DY0 = 0.47, DY1 = 2.17;   // portelloni: cerniere, larghezza di un'anta, da terra fino a
 
@@ -157,7 +159,7 @@ class Walk {
 export class Rescue {
   // VEHI: indice dell'ambulanza in VEHICLES; O: { scene, world, crowd, traffic }
   constructor(O, VEHI) {
-    Object.assign(this, O); this.k = VEHI; this.V = VEHICLES[VEHI]; this.list = []; this.queue = []; this.props = []; this.events = []; this.n = 0;   // queue: morti in attesa che si liberi un'ambulanza
+    Object.assign(this, O); this.k = VEHI; this.V = VEHICLES[VEHI]; this.list = []; this.vitt = []; this.tv = 0; this.props = []; this.events = []; this.n = 0;   // vitt: i morti recenti { p, x, z, t }, per contare la strage
     this.st = { calls: 0, arrived: 0, loaded: 0, aborted: 0, why: {} };   // conteggi (e perché si è lasciato perdere)
     const L = this.V.L;
     this.R = -L / 2;   // coda del furgone (z del modello)
@@ -203,24 +205,27 @@ export class Rescue {
   dropProp(o) { this.scene.remove(o.g); }
 
   // ---------------------------------------------------------------- dal gioco
-  // un morto (evento 'dead' della folla). C: { inside, traffic: traffico acceso }
+  // un morto (evento 'dead' della folla). C: { inside, traffic: traffico acceso, subito: senza contare (modalità sviluppatore) }
   dead(e, C) {
     const p = e.p, W = this.world;
     if (e.killer !== 'player' || e.sunk || !p || p.gone || p.inCar || (C && (C.inside || !C.traffic)) || !this.traffic.net) return false;
     const g = W.groundAt(p.x, p.z); if (g < -0.4) return false;   // in mare
     if (!(W.roadAt(p.x, p.z) > 0.3 || W.paveAt(p.x, p.z) > 0.42) && Math.abs(p.y - g) > 1.2) return false;   // in strada, sul marciapiede o comunque a terra all'aperto (un prato, la spiaggia), non su un tetto
+    this.vitt = this.vitt.filter((v) => this.tv - v.t < ST_T && Math.hypot(v.x - p.x, v.z - p.z) < ST_R); this.vitt.push({ p, x: p.x, z: p.z, t: this.tv });
     for (const m of this.list) {
       if (m.st === 'leave' || m.st === 'end' || m.bodies.length + m.loaded >= MAXB || Math.hypot(m.x - p.x, m.z - p.z) > JOIN) continue;
       if (m.st === 'scene' && (m.ph === 'close' || m.ph === 'board' || !this.healthy(m))) continue;
       m.bodies.push(p); p.keep = true; m.T += 40; return true;
     }
-    if (this.busy() >= MAXM) { if (!this.queue.some((q) => q.p === p)) { this.queue.push({ p, t: 0 }); p.keep = true; } return true; }   // tutte fuori: aspetta la prima libera
-    const m = { id: ++this.n, st: 'call', t: 0, tt: 0, wait: 2.5 + Math.random() * 2, x: p.x, z: p.z, bodies: [p], loaded: 0, c: null, med: [], ph: '', pt: 0, S: null, D: null, T: 160, tries: 0, cur: null };
-    p.keep = true; this.list.push(m); return true;
+    if (!(C && C.subito) && this.vitt.length <= STRAGE) return false;   // non è una strage: non arriva nessuno
+    if (this.busy() >= MAXM) return false;   // una è già in giro: si riprova col prossimo morto
+    const m = { id: ++this.n, st: 'call', t: 0, tt: 0, wait: 2.5 + Math.random() * 2, x: p.x, z: p.z, bodies: [p, ...this.vitt.map((v) => v.p).filter((q) => q !== p && q.dead && !q.gone && !q.sunk && !q.inCar && Math.hypot(q.x - p.x, q.z - p.z) < JOIN)].slice(0, MAXB), loaded: 0, c: null, med: [], ph: '', pt: 0, S: null, D: null, T: 160, tries: 0, cur: null };
+    m.T += 40 * (m.bodies.length - 1); for (const q of m.bodies) q.keep = true;
+    this.vitt.length = 0; this.list.push(m); return true;   // il conto riparte
   }
   busy() { let n = 0; for (const m of this.list) if (m.st !== 'leave' && m.st !== 'end') n++; return n; }
   // tutto via (traffico spento, partita nuova)
-  clear() { for (const m of this.list.slice()) this.abort(m, 'clear', true); this.list.length = 0; for (const q of this.queue) q.p.keep = false; this.queue.length = 0; for (const o of this.props) this.dropProp(o); this.props.length = 0; }
+  clear() { for (const m of this.list.slice()) this.abort(m, 'clear', true); this.list.length = 0; this.vitt.length = 0; for (const o of this.props) this.dropProp(o); this.props.length = 0; }
   // per la minimappa: dove sono le ambulanze in missione
   blips() { const L = []; for (const m of this.list) if (m.c && (m.st === 'drive' || m.st === 'scene')) L.push({ x: m.c.x, z: m.c.z, on: m.st === 'drive' }); return L; }
   // luci vere dei lampeggianti di sera (cityLights in main.js): add(x, y, z, R, I, [r, g, b], priorità)
@@ -236,7 +241,7 @@ export class Rescue {
   // ---------------------------------------------------------------- ogni fotogramma
   // C: { x, z (giocatore), cam: { x, z, dx, dz }, t, night (0..1), traffic }
   update(dt, C) {
-    this.events.length = 0; this.lastC = C; this.night = C.night || 0;
+    this.events.length = 0; this.lastC = C; this.night = C.night || 0; this.tv += dt;
     if (C.traffic === false && this.list.length) this.clear();   // traffico spento dalle opzioni: l'ambulanza non c'è più, si chiude tutto in silenzio
     for (const m of this.list) {
       m.t += dt; m.tt += dt;
@@ -249,13 +254,6 @@ export class Rescue {
       if (m.S) this.placeStretcher(m.S);
     }
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].st === 'end') this.list.splice(i, 1);
-    // chi aspetta: parte appena si libera un'ambulanza (o si aggiunge a una che lavora lì vicino); se aspetta troppo, se il
-    // giocatore se ne va o se il corpo sparisce, resta alle regole solite della folla
-    for (let i = this.queue.length - 1; i >= 0; i--) {
-      const q = this.queue[i], p = q.p; q.t += dt;
-      if (p.gone || p.sunk || q.t > 90 || Math.hypot(p.x - C.x, p.z - C.z) > 200) { p.keep = false; this.queue.splice(i, 1); continue; }
-      if (this.busy() < MAXM || this.list.some((m) => m.st === 'scene' && Math.hypot(m.x - p.x, m.z - p.z) < JOIN)) { this.queue.splice(i, 1); p.keep = false; this.dead({ p, killer: 'player' }); const n = this.queue.find((x) => x.p === p); if (n) n.t = q.t; }
-    }
     // barelle lasciate lì (missione interrotta): spariscono quando nessuno guarda
     for (let i = this.props.length - 1; i >= 0; i--) { const o = this.props[i]; o.t = (o.t || 0) + dt; if ((o.t > 20 && !this.see(C, o.x, o.z)) || Math.hypot(o.x - C.cam.x, o.z - C.cam.z) > 90) { this.dropProp(o); this.props.splice(i, 1); } }
   }
@@ -303,12 +301,13 @@ export class Rescue {
   drive(m, C, dt) {
     const c = m.c;
     m.bodies = m.bodies.filter((p) => !p.gone && !p.sunk);
-    if (!this.live(c) || c.lost || (c.free && c.stall) || m.tt > 110) { this.abort(m, !this.live(c) ? 'lost' : 'stuck'); return; }
+    if (!this.live(c) || c.lost || (c.free && c.stall) || m.tt > 75 || m.still > 25) { this.abort(m, !this.live(c) ? 'lost' : 'stuck'); return; }
     if (!m.bodies.length) { this.abort(m, 'nobody'); return; }
     // fermo da un pezzo (un ingorgo, un'auto messa di traverso): se il corpo è a poche decine di metri si accosta lì e si va a piedi;
     // altrimenti, appena nessuno lo vede, lo si porta oltre l'intoppo lungo il suo percorso
     // (fermo: non ha fatto un metro e mezzo, anche se ogni tanto prova a muoversi; in mezzo a un incrocio aspetta un po' di più)
     if (!m.stl || Math.hypot(c.x - m.stl[0], c.z - m.stl[1]) > 1.5) { m.stl = [c.x, c.z]; m.still = 0; } else m.still += dt;
+    c.zitta = m.still > 3;   // piantata nel traffico: restano i lampeggianti, la sirena no; oltre i 25 s rinuncia e torna un'ambulanza qualunque
     if (m.still > (c.turn ? 14 : 8) && !c.park && Math.hypot(c.x - m.x, c.z - m.z) < 40) { c.park = true; c.call = false; c.beacon = true; c.v = 0; }
     else if (m.still > 10 && (m.hopT = (m.hopT || 0) - dt) <= 0 && !this.see(C, c.x, c.z)) { m.hopT = 2; if (this.traffic.hop(c, 14)) m.still = 0; }   // se non si può, si riprova fra un po'
     if (c.park) { m.T += 3 * Math.hypot(c.x - m.x, c.z - m.z); m.st = 'scene'; m.tt = 0; m.ph = 'park'; m.pt = 0; this.st.arrived++; this.events.push({ t: 'arrive', x: c.x, z: c.z }); }

@@ -38,6 +38,11 @@ body:not(.foot) #stam{visibility:hidden}
 #weap.empty b{color:#ff8a78}
 #street{grid-row:1;max-width:min(300px,30vw);font:600 15px/1.25 var(--cifre);text-shadow:var(--omb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #street:empty{display:none}
+/* (gt60) nome della zona, del veicolo appena preso e dell'ospedale: per qualche secondo al posto della via, mai in mezzo allo schermo */
+#luogo{display:none;grid-row:1;max-width:min(300px,30vw);text-shadow:var(--omb);animation:entra .22s ease-out}
+#luogo.show{display:block}#luogo.show~#street{display:none}
+#luogo b,#luogo span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#luogo b{font:600 25px/1.12 var(--titoli)}#luogo span{font:600 14px/1.25 var(--cifre)}
 
 /* ---- strumenti (js/strumenti.js li disegna alla misura vera dello schermo) */
 #gauge{position:absolute;right:calc(20px + var(--sR));bottom:calc(18px + var(--sB));width:264px;height:148px}
@@ -86,7 +91,7 @@ body.touch #sug{display:none}
 #help small{display:block;margin-top:3px;font:600 11px/1.2 var(--cifre);color:var(--spento)}
 #help .ico{font-size:1.25em;vertical-align:-.24em}
 
-/* ---- scritte in mezzo: conto alla rovescia, messaggi brevi, acrobazie, zona e veicolo */
+/* ---- scritte in mezzo: conto alla rovescia, messaggi brevi, acrobazie, ceramiche (zona e veicolo: #luogo) */
 #grandi{position:absolute;left:0;right:0;top:27%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 #grandi>*{display:none;white-space:nowrap}
 #grandi>.show{display:block;animation:entra .22s ease-out}
@@ -256,7 +261,8 @@ body.touch #life span,body.touch #life i{height:12px}body.touch #life b{font-siz
 body.touch #stam{height:3px;margin:2px 0 3px}
 body.touch #borsa{gap:7px}body.touch #money{font-size:18px}body.touch #clock{font-size:13px}body.touch #delta{font-size:14px}
 body.touch #weap{height:20px;font-size:14px;gap:5px;pointer-events:none}body.touch #weap svg{width:36px;height:19px}
-body.touch #street{font-size:13px;max-width:124px}
+body.touch #street,body.touch #luogo{font-size:13px;max-width:124px}body.touch #luogo b{font-size:15px}body.touch #luogo span{font-size:12px}
+@media (max-height:599px){body.touch #luogo span{display:none}}   /* telefono: una riga sola, alta come la via */
 /* strumenti: sopra lo sterzo ma scostati dal bordo, dove il pollice non li copre */
 body.touch #gauge{right:auto;left:calc(144px + var(--sL));bottom:calc(83px + var(--sB));width:142px;height:76px}
 @media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}body.touch.volo #stunt{position:relative;left:16px;width:calc(100vw - 568px)}}
@@ -305,7 +311,7 @@ body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge
 
 /* tavoletta: tutto un po' più grande */
 @media (min-height:600px){
-  body.touch #stato{width:176px}body.touch #mini{width:160px;height:160px}body.touch #life,body.touch #stam{width:166px}body.touch #street{max-width:176px;font-size:15px}
+  body.touch #stato{width:176px}body.touch #mini{width:160px;height:160px}body.touch #life,body.touch #stam{width:166px}body.touch #street,body.touch #luogo{max-width:176px;font-size:15px}body.touch #luogo b{font-size:19px}body.touch #luogo span{font-size:13px}
   body.touch #money{font-size:23px}body.touch #clock{font-size:15px}
   body.touch #gauge{left:calc(26px + var(--sL));bottom:calc(134px + var(--sB));width:220px;height:118px}
   body.touch #info,body.touch #rList{left:calc(206px + var(--sL))}body.touch #rList{bottom:auto;height:380px;right:auto;width:330px}body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 124px)}body.touch #help{font-size:14px}
@@ -318,5 +324,5 @@ body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge
 body.svc #touch,body.svc #topbtns,body.svc #stato,body.svc #gauge,body.svc #grandi,body.svc #sug,body.svc #stats,body.svc #radio,body.svc #info>*,body.touch.svc #help.show{display:none}
 body.inside.svc #help,body.touch.inside.svc #help.show{display:block}   /* nei negozi il suggerimento del menu si vede accanto al menu */
 body.touch.inside.svc #info{left:calc(12px + var(--sL));right:calc(372px + var(--sR))}
-body.inside #mini,body.inside #street,body.inside #gauge,body.inside #radio,body.inside #ctx,body.inside #bCam,body.inside #bBack,body.inside #bRadio,body.inside #bRep,body.inside #banner,body.inside #nav,body.inside #actHud,body.inside #actBox{display:none}
+body.inside #mini,body.inside #street,body.inside #luogo,body.inside #gauge,body.inside #radio,body.inside #ctx,body.inside #bCam,body.inside #bBack,body.inside #bRadio,body.inside #bRep,body.inside #banner,body.inside #nav,body.inside #actHud,body.inside #actBox{display:none}
 @media (prefers-reduced-motion:reduce){#grandi>.show,#sug div,#borsa.var #delta{animation:none}.tondo{transition:none}.tondo.on{transform:none}}
