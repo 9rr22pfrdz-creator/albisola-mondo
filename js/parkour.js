@@ -168,9 +168,9 @@ export class Parkour {
     return nx * dx + nz * dz < 0 ? [-nx, -nz] : [nx, nz];
   }
   // legge l'ostacolo davanti: dir (dx, dz) unitaria, fino a D metri dal centro del corpo, coi piedi alla quota y. Torna null o la scheda M
-  sonda(dx, dz, D, y = this.h.y) {
+  sonda(dx, dz, D, y = this.h.y, dietro = true) {
     const h = this.h, st = 0.07; let X = h.x, Z = h.z; this.hint = y + 1.2; this.raccogli(X + dx * 1.6, Z + dz * 1.6, 2.6);
-    if (this.colonna(X, Z, y) > y + 0.45) { X -= dx * 0.45; Z -= dz * 0.45; D += 0.45; }   // già sotto la gronda o a filo di una scarpata: il bordo è appena dietro, si guarda da un passo prima
+    if (dietro && this.colonna(X, Z, y) > y + 0.45) { X -= dx * 0.45; Z -= dz * 0.45; D += 0.45; }   // già sotto la gronda o a filo di una scarpata: il bordo è appena dietro, si guarda da un passo prima
     let s = this.fronte(X, Z, dx, dz, D, y); if (s < 0) { for (const l of [0.17, -0.17]) { s = this.fronte(X + dz * l, Z - dx * l, dx, dz, D, y); if (s >= 0) { X_ = X + dz * l; Z_ = Z - dx * l; break; } } if (s < 0) return null; } else { X_ = X; Z_ = Z; }
     let px = X_ + dx * (s + 0.01), pz = Z_ + dz * (s + 0.01); this.colonna(px, pz, y); let q = this.q; const [nx, nz] = this.normale(q, px, pz, dx, dz, s, y);
     // si guarda di nuovo, dritto: dal corpo se il bordo c'è anche lì, se no dal punto colpito
@@ -379,7 +379,7 @@ export class Parkour {
     for (const f of [-0.15, -0.4]) if (this.colonna(x + M.nx * f, z + M.nz * f, y) > M.top - PK.APPESO - 0.03) return null; return t;
   }
   tiraSu() {
-    const h = this.h, M0 = this.M, y = M0.top - 1.5; const x = h.x, z = h.z; h.x = M0.px - M0.nx * 0.4; h.z = M0.pz - M0.nz * 0.4; const M = this.sonda(M0.nx, M0.nz, 0.8, y); h.x = x; h.z = z;
+    const h = this.h, M0 = this.M, y = M0.top - 1.5; const x = h.x, z = h.z; h.x = M0.px - M0.nx * 0.4; h.z = M0.pz - M0.nz * 0.4; const M = this.sonda(M0.nx, M0.nz, 0.8, y, false); h.x = x; h.z = z;
     if (!M || Math.abs(M.top - M0.top) > 0.3 || !(M.oltre || M.su)) { this.att = 1; return false; } M.y = h.y; M.e = M.top - h.y; this.on = false; this.sali(M, 0, !!M.su && !(M.oltre && M.T < 0.6), true, true); return true;
   }
   lascia(cd) { const h = this.h, M = this.M; this.on = false; this.k = ''; this.M = null; h.clip = null; h.mani = h.feet = null; this.cool = cd; h.ground = false; h.vy = 0; h.airT = 0.05; h.vx = -M.nx * 1.1; h.vz = -M.nz * 1.1; this.ax = 1e9; h.events.push({ t: 'pk', k: 'appeso', s: 'fruscio' }); }
