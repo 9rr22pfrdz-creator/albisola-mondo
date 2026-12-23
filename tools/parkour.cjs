@@ -1,7 +1,7 @@
 // Prova del parkour nel gioco vero (gt60): cerca da sola ostacoli veri di ogni tipo e altezza attorno a un posto, ci manda contro il
 // protagonista e controlla che parta la mossa giusta, che finisca dove deve (mai in un solido, mai sotto terra, mai NaN, senza scatti)
 // e che i muri oltre la portata restino invalicabili. Uso, col gioco servito in locale:
-//   PORTA=8747 node tools/parkour.cjs [posto,posto…] [quanti ostacoli per tipo e fascia]      posti: savona albisola celle … o x:z
+//   PORTA=8747 node tools/parkour.cjs [posto,posto…] [quanti ostacoli per tipo e fascia]      posti: savona albisola celle … o x:z o voce#n (caselli#0, volo#1)
 const { chromium } = require('playwright');
 const POSTI = { savona: [-2577, 4008], fornaci: [-4220, 4699], albisola: [-1109, 1603], superiore: [-291, -260], capo: [582, 481], celle: [3161, -1295], campo: [-68, -1511], villetta: [-2654, 2841] };
 function prova(o) {   // dentro la pagina
@@ -74,7 +74,7 @@ function prova(o) {   // dentro la pagina
   p.on('pageerror', (e) => console.log('ERRORE', e.message, (e.stack || '').split('\n').slice(1, 4).join('|')));
   await p.goto(`http://localhost:${process.env.PORTA || 8747}/index.html?q=low`); await p.waitForFunction(() => window.__game && document.querySelector('#loading').classList.contains('done')); await p.click('#go'); await p.evaluate(() => { const r = __game.renderer; r.render = () => {}; }); await p.waitForTimeout(800); const tot = {};
   for (const [i, k] of posti.entries()) {
-    const [x, z] = POSTI[k] || k.split(':').map(Number); await p.evaluate(([x, z, k]) => __game.SVI.vai({ n: k, x, z, a: 0 }, 'piedi'), [x, z, k]);
+    const [x, z] = POSTI[k] || (k.includes('#') ? await p.evaluate((k) => { const [t, i] = k.split('#'), q = __game.SVI.luoghi()[t][i]; return [q.x, q.z]; }, k) : k.split(':').map(Number)); await p.evaluate(([x, z, k]) => __game.SVI.vai({ n: k, x, z, a: 0 }, 'piedi'), [x, z, k]);
     await p.waitForFunction(([x, z]) => __game.ST.mode === 'foot' && [-200, 0, 200].every((a) => [-200, 0, 200].every((b) => __game.world.tileAt(x + a, z + b))), [x, z], { polling: 500, timeout: 60000 }).catch(() => console.log(k, 'riquadri non tutti pronti')); await p.waitForTimeout(1500);
     if (process.env.VISTA) await p.evaluate(async () => { const T = await import('three'), g = __game, rc = new T.Raycaster(); rc.camera = g.camera; g.THREE_RAY = (x, y, z) => { rc.set(new T.Vector3(x, y, z), new T.Vector3(0, -1, 0)); rc.far = 6; const t = g.world.tileAt(x, z); if (!t) return null; t.group.updateMatrixWorld(true); const h = rc.intersectObject(t.group, true).filter((q) => q.object.visible && !q.object.isSprite && !(q.object.material && q.object.material.depthWrite === false)); return h.length ? h[0].point.y : null; }; });
     const r = await p.evaluate(new Function('o', prova.toString() + '; return prova(o);'), { n, r: 330, giro: i + 1, voglio: process.env.VOGLIO || '', vista: !!process.env.VISTA, caos: +(process.env.CAOS ?? 40) }); console.log(`\n== ${k}: ${r.cand} lati di ostacoli`);
