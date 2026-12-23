@@ -1,4 +1,4 @@
-// Modelli low-poly costruiti in codice: alberi, arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
+// Modelli low-poly costruiti in codice (gli alberi sono in js/alberi.js): arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
 import * as THREE from 'three';
 import { fontiProps } from './fonti.js?v=gt61';
 import { cabinMesh, HERO_P } from './cabin.js?v=gt61';
@@ -21,30 +21,6 @@ const T = (g, x, y, z) => g.translate(x, y, z);
 const blob = (r, x, y, z, sx = 1, sy = 1, sz = 1, det = 1) => { const g = new THREE.IcosahedronGeometry(r, det); g.scale(sx, sy, sz); return T(g, x, y, z); };
 const cyl = (r0, r1, h, x, y, z, seg = 6) => T(new THREE.CylinderGeometry(r0, r1, h, seg), x, y + h / 2, z);
 const bx = (w, h, d, x, y, z) => T(new THREE.BoxGeometry(w, h, d), x, y, z);
-
-const merge_ = merge;
-export function treeGeos() {
-  const trunk = '#6b5440', dark = '#4c3a2b';
-  const G = {}, merge = (l) => merge_(l.map(([g, c]) => [g, '#' + lin(c).multiplyScalar(0.62).getHexString()]));   // chiome un po' più scure del colore scritto: sotto il sole pieno restano verdi, non limone
-  // 0 latifoglia (platano, tiglio, quercia)
-  G[0] = [{ geo: merge([[cyl(0.18, 0.26, 3.2, 0, 0, 0), trunk], [blob(2.3, 0, 4.6, 0, 1, 0.85, 1), '#5f8a3c'], [blob(1.7, 1.1, 5.4, 0.4, 1, 0.9, 1), '#6b9442'], [blob(1.6, -1.0, 5.0, -0.6), '#557f36']]), colored: true }];
-  // 1 pino domestico (chioma a ombrello)
-  G[1] = [{ geo: merge([[cyl(0.2, 0.3, 7.5, 0, 0, 0), '#7a5a40'], [blob(3.2, 0, 8.2, 0, 1, 0.38, 1), '#3f6431'], [blob(2.2, 1.4, 8.6, 0.6, 1, 0.4, 1), '#4a7038']]), colored: true }];
-  // 2 palma
-  const fr = []; for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const g = new THREE.BoxGeometry(0.5, 0.06, 2.6); g.translate(0, 0, 1.3); g.rotateX(0.45); g.rotateY(a); g.translate(0, 6.4, 0); fr.push([g, i % 2 ? '#4f7a32' : '#5c8a3a']); }
-  G[2] = [{ geo: merge([[cyl(0.22, 0.3, 6.4, 0, 0, 0, 7), '#8a7458'], ...fr, [blob(0.45, 0, 6.4, 0), '#6d5a3c']]), colored: true }];
-  // 3 cipresso / cedro
-  G[3] = [{ geo: merge([[cyl(0.15, 0.2, 1.2, 0, 0, 0), trunk], [T(new THREE.ConeGeometry(1.1, 8.5, 7), 0, 5.2, 0), '#2f4f2a']]), colored: true }];
-  // 4 leccio (chioma scura e densa)
-  G[4] = [{ geo: merge([[cyl(0.2, 0.28, 2.4, 0, 0, 0), dark], [blob(2.4, 0, 4.0, 0, 1, 0.8, 1), '#3c5a2e'], [blob(1.6, 1.0, 4.6, -0.5), '#44633a']]), colored: true }];
-  // 5 arbusto
-  G[5] = [{ geo: merge([[blob(0.9, 0, 0.7, 0, 1.2, 0.8, 1.1), '#55783a'], [blob(0.7, 0.6, 0.6, 0.3), '#4c6d34']]), colored: true }];
-  // 6 olivo
-  G[6] = [{ geo: merge([[cyl(0.16, 0.3, 1.6, 0, 0, 0), '#6d6150'], [blob(1.5, 0, 2.6, 0, 1.2, 0.7, 1.1), '#7d8a5c'], [blob(1.0, 0.8, 3.0, 0.4), '#8a9668']]), colored: true }];
-  // 7 oleandro
-  G[7] = [{ geo: merge([[blob(1.0, 0, 1.0, 0, 1, 0.9, 1), '#4f7438'], [blob(0.5, 0.5, 1.6, 0.3), '#e27aa2'], [blob(0.45, -0.5, 1.5, -0.2), '#f095b6']]), colored: true }];
-  return G;
-}
 
 export function umbrellaGeos() {
   const top = T(new THREE.ConeGeometry(1.25, 0.45, 10, 1, true), 0, 2.2, 0);

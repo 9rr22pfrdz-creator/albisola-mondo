@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt61';
 import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt61';
+import { chiomaDi, SPECIE } from './alberi.js?v=gt61';
 
 // le ombre del sole arrivano a 70 m: negli ultimi 10 si spengono piano invece di finire su una riga netta che corre davanti all'auto
 { const C = THREE.ShaderChunk, r = 'return mix( 1.0, shadow, shadowIntensity );'; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(r, 'vec2 orlo = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.14, min( orlo.x, orlo.y ) ) );'); }
@@ -72,7 +73,7 @@ export class Lontano {
         // oltre uFine gli alberi non sono più punti ma una tinta: quanto coprono dipende da quanto di sbieco si guarda (G quanto sono fitti, B dal pino all'olivo)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           vec3 lu = texture2D(tLuci, vSuv).rgb; { vec3 oc = cameraPosition - vWp; float d = length(oc), f = smoothstep(uFine * 0.6, uFine, d);
-            if (f > 0.0 && lu.g > 0.0) { float cop = (1.0 - exp(-lu.g * 2.0 / max(0.12, dot(normal, normalize(vViewPosition))))) * f; vec3 al = mix(vec3(BOSCO_A), vec3(BOSCO_B), lu.b); diffuseColor.rgb = mix(diffuseColor.rgb, al, cop); totalEmissiveRadiance += al * (0.55 * uLevel * cop); } }`)
+            if (f > 0.0 && lu.g > 0.0) { float cop = (1.0 - exp(-lu.g * 2.0 / max(0.12, dot(normal, normalize(vViewPosition))))) * f; vec3 al = mix(vec3(BOSCO_A), vec3(BOSCO_B), lu.b); diffuseColor.rgb = mix(diffuseColor.rgb, al, cop); totalEmissiveRadiance += al * (0.5 * uLevel * cop); } }`)
         // torrenti (si riconoscono dal fondo: blu senza rosso): lo stesso specchio di cielo e la stessa tinta che cambia con la distanza dell'acqua vera (js/mare.js wet), se no a metà fiume c'era un gradino
         .replace('#include <opaque_fragment>', acqua.uHor ? `{ float ac = (1.0 - smoothstep(0.25, 0.5, vColor.r / max(vColor.b, 1e-3))) * smoothstep(-0.3, 0.1, vWp.y); if (ac > 0.0) { vec3 wv = cameraPosition - vWp; float lon = smoothstep(60.0, 380.0, length(wv)), up = clamp(normalize(wv).y, 0.05, 1.0), q = 1.0 - up, F = (0.03 + 0.42 * q * q * q * q) * (1.0 - 0.75 * lon); const vec3 TT = vec3(0.55, 0.94, 0.9);
           outgoingLight = mix(outgoingLight, mix(outgoingLight / TT, mix(uHor, uTop, sqrt(up)) * uTint, F) * mix(vec3(1.0), TT, lon), ac); } }\n#include <opaque_fragment>` : '#include <opaque_fragment>')
@@ -215,37 +216,29 @@ export class Lontano {
       fragmentShader: `uniform float uLampK; varying float vK; void main() { float r = 1.0 - min(1.0, length(gl_PointCoord * 2.0 - 1.0)); gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * (r * r * vK * uLampK * 1.8), 1.0); }` });   // 1.8: l'alone vero sono tre quadrati incrociati che si sommano
     this.luciP = this.punti(G, m, 'lampioni lontani'); this.luciP.renderOrder = 2; this.luciP.visible = false;
   }
-  // gli alberi: ogni tipo prende misure e colore dal modello vero (js/models.js treeGeos)
+  // gli alberi: ogni specie prende misure e tinte medie dal modello vero (js/alberi.js)
   chiome() {
-    if (this._ch) return this._ch; const W = this.w;
-    const forma = [], tinta = [], tronco = [];
-    for (let t = 0; t < 8; t++) {
-      const g = W.tg[t][0].geo, p = g.attributes.position, c = g.attributes.color, I = g.index, m = [1e9, -1e9, 1e9, -1e9], s = [0, 0, 0, 0], k = [0, 0, 0, 0], a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), q = I ? I.count : p.count;
-      for (let e = 0; e < q; e += 3) {
-        const [i, j, l] = [0, 1, 2].map((v) => (I ? I.getX(e + v) : e + v)); a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j).sub(a); d.fromBufferAttribute(p, l).sub(a); const ar = b.cross(d).length(), S = c.getX(i) > c.getY(i) * 1.02 && t !== 7 ? k : s;
-        S[0] += c.getX(i) * ar; S[1] += c.getY(i) * ar; S[2] += c.getZ(i) * ar; S[3] += ar; if (S === s) for (const v of [i, j, l]) { m[0] = Math.min(m[0], p.getX(v), p.getZ(v)); m[1] = Math.max(m[1], p.getX(v), p.getZ(v)); m[2] = Math.min(m[2], p.getY(v)); m[3] = Math.max(m[3], p.getY(v)); }
-      }
-      forma.push(new THREE.Vector4((m[1] - m[0]) / 2 * (t === 2 ? 0.75 : 0.88), (m[3] - m[2]) / 2 * 0.92, (m[3] + m[2]) / 2 - 0.1, t === 5 || t === 7 ? 0 : t === 1 ? 0.25 : 0.2)); tinta.push(new THREE.Vector3(s[0], s[1], s[2]).divideScalar(s[3] || 1)); tronco.push(new THREE.Vector3(k[0], k[1], k[2]).divideScalar(k[3] || 1));   // mezza larghezza, mezza altezza, centro della chioma, raggio del tronco
-    }
+    if (this._ch) return this._ch; const forma = [], tinta = [], tronco = [];
+    SPECIE.forEach((_, t) => { const c = chiomaDi(t); forma.push(new THREE.Vector4(c.r * (t === 2 || t === 10 ? 0.75 : 0.9), (c.y1 - c.y0) / 2 * 0.94, c.cy - 0.1, c.rt)); tinta.push(new THREE.Vector3(...c.tinta)); tronco.push(new THREE.Vector3(...c.tronco)); });   // mezza larghezza, mezza altezza, centro della chioma, raggio del tronco
     return (this._ch = { forma, tinta, tronco });
   }
   async alberi() {
     if (this._al) return; this._al = true; const W = this.w; let buf;
     try { const r = await fetch(`data/alberi.bin?v=${this.V}`); if (!r.ok) throw new Error(r.status); buf = await r.arrayBuffer(); } catch (e) { this._al = false; console.warn('alberi lontani', e && e.message); return; }
-    const nt = new DataView(buf).getUint32(4, true), num = new Uint16Array(buf, 8, nt), o = 8 + nt * 2, n = (buf.byteLength - o) / 3, X = new Uint8Array(buf, o, n), Z = new Uint8Array(buf, o + n, n), K = new Uint8Array(buf, o + 2 * n, n);
+    const v2 = new DataView(buf).getUint32(0, true) > 1, nt = new DataView(buf).getUint32(4, true), num = new Uint16Array(buf, 8, nt), o = 8 + nt * 2, n = (buf.byteLength - o) / 3, X = new Uint8Array(buf, o, n), Z = new Uint8Array(buf, o + n, n), K = new Uint8Array(buf, o + 2 * n, n);
     const { forma, tinta, tronco } = this.chiome();
     const uSole = { value: new THREE.Vector3() }, uCielo = { value: new THREE.Vector3() }, uTerra = { value: new THREE.Vector3() }, uDir = { value: DN.dir }; this.uA = { uSole, uCielo, uTerra };
     const m = this.mA = new THREE.ShaderMaterial({ fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...this.u, uPx: { value: 500 }, forma: { value: forma }, tinta: { value: tinta }, tronco: { value: tronco }, uSole, uCielo, uTerra, uDir, uLevel: DN.u.uLevel, uFine: this.uFine },
-      vertexShader: `attribute vec4 info; uniform sampler2D tMask; uniform vec4 wBox, forma[8]; uniform vec3 tinta[8], tronco[8]; uniform float uPx, uFine;
+      vertexShader: `attribute vec4 info; uniform sampler2D tMask; uniform vec4 wBox, forma[${SPECIE.length}]; uniform vec3 tinta[${SPECIE.length}], tronco[${SPECIE.length}]; uniform float uPx, uFine;
         varying vec4 vF; varying vec3 vC, vT; varying float vS, vMk, vE;
         #include <common>
         #include <fog_pars_vertex>
         void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0); int ty = int(info.x + 0.5); float s = info.y * 0.05 + 0.3, k = 0.9 + 0.25 * fract(wp.x * 7.3); vec4 f = forma[ty] * vec4(s, s * k, s * k, s);
+          vec4 wp = modelMatrix * vec4(position, 1.0); int ty = int(info.x + 0.5); float s = info.y * 0.05, k = 0.92 + 0.2 * fract(wp.x * 7.3); vec4 f = forma[ty] * vec4(s, s * k, s * k, s);
           vec3 v = normalize(cameraPosition - wp.xyz); float se = clamp(abs(v.y), 0.0, 1.0), ce = sqrt(1.0 - se * se), d = distance(cameraPosition, wp.xyz);
           float b = sqrt(f.y * f.y * ce * ce + f.x * f.x * se * se), top = f.z * ce + b, bas = min(0.0, f.z * ce - b), al = max(f.x * 2.0, top - bas);   // la chioma è un ellissoide: visto da sopra diventa tondo
           vec4 mv = viewMatrix * vec4(wp.x, wp.y + 0.0, wp.z, 1.0); mv.y += (top + bas) * 0.5; mv.z += f.x * 0.4;
-          vF = vec4(f.x, b, f.z * ce - (top + bas) * 0.5, f.w); vS = al; vE = se; float t = 0.85 + 0.3 * fract(wp.x * 3.7 + wp.z * 1.3); vC = tinta[ty] * t; vT = tronco[ty] * t;
+          vF = vec4(f.x, b, f.z * ce - (top + bas) * 0.5, f.w); vS = al; vE = se; float t = 0.86 + 0.28 * fract(wp.x * 3.7 + wp.z * 1.3); vC = tinta[ty] * t * mix(vec3(0.92, 1.0, 1.06), vec3(1.1, 1.0, 0.86), fract(wp.x * 0.713 + wp.z * 2.391)); vT = tronco[ty] * t;
           vec4 mvPosition = mv; gl_Position = projectionMatrix * mv; float px = al * uPx / -mv.z; gl_PointSize = clamp(px, 1.0, 400.0);
           vMk = texture2D(tMask, (wp.xz - wBox.xy) / wBox.zw).r;   // verso uFine si diradano, un albero alla volta e ognuno alla sua distanza, mentre il terreno sotto ne prende la tinta
           if (vMk >= 1.0 || mv.z > -1.0 || smoothstep(uFine * 0.6, uFine, d) > fract(wp.x * 5.13 + wp.z * 8.71)) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);
@@ -262,7 +255,7 @@ export class Lontano {
           else { float w = sqrt(1.0 - r2); vec3 ve = vec3(q.x / vF.x, q.y / vF.y, w / vF.x); n = normalize((vec4(normalize(ve), 0.0) * viewMatrix).xyz); }
           if (vMk > 0.0 && vMk > retino(gl_FragCoord.xy)) discard;
           vec3 luce = uSole * max(dot(n, uDir), 0.0) + mix(uTerra, uCielo, 0.5 + 0.5 * n.y);
-          gl_FragColor = vec4(c * (luce * RECIPROCAL_PI + 0.55 * uLevel), 1.0);   // la traslucenza delle chiome vere (M.tree in js/world.js)
+          gl_FragColor = vec4(c * (0.62 + 0.45 * clamp(q.y * 0.5 + 0.5, 0.0, 1.0)) * 1.18 * (luce * RECIPROCAL_PI + 0.5 * uLevel), 1.0);   // chiara sopra e scura sotto, con la traslucenza delle chiome vere (js/alberi.js)
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
@@ -279,7 +272,7 @@ export class Lontano {
         { const d = { ox: W.x0 + i * W.TILE, oz: W.z0 + j * W.TILE, trees: [] }, m0 = d.trees; sgombra(d); if (d.trees !== m0) ok = d; }   // un luogo simbolo sgombera degli alberi: si guarda uno per uno
         for (let e = off[q]; e < off[q + 1]; e++) {
           const x = bx + X[e] + 0.5, z = bz + Z[e] + 0.5, wx = ox + x * st, wz = oz + z * st; if (ok) { ok.trees = [[wx, wz]]; sgombra(ok); if (!ok.trees.length) continue; }
-          const y = W.farHeight(wx, wz) - 0.25; y0 = Math.min(y0, y); y1 = Math.max(y1, y); pos[v * 4] = x * 4; pos[v * 4 + 1] = Math.round(y * 20); pos[v * 4 + 2] = z * 4; inf[v * 4] = K[e] >> 5; inf[v * 4 + 1] = K[e] & 31; v++;
+          const y = W.farHeight(wx, wz) - 0.25; y0 = Math.min(y0, y); y1 = Math.max(y1, y); pos[v * 4] = x * 4; pos[v * 4 + 1] = Math.round(y * 20); pos[v * 4 + 2] = z * 4; inf[v * 4] = K[e] >> (v2 ? 4 : 5); inf[v * 4 + 1] = v2 ? 8 + (K[e] & 15) * 2 : 6 + (K[e] & 31); v++;
         }
       }
       if (!v) continue;

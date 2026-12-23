@@ -111,7 +111,9 @@ A_ = hh[jj] * (1 - (gy - jj))[:, None] + hh[jj + 1] * (gy - jj)[:, None]; hF = A
 FO[:] = np.clip(srgb(base_col(hF, np.ones(hF.shape, int))) * 255 + 0.5, 0, 255).astype(np.uint8); del A_, hF
 SU = np.zeros((NTZ * RZ, NTX * RX, 3), np.uint8); SU[..., 2] = 128
 LU = np.zeros((NTZ * RL + 8, NTX * RL + 8), np.float32); AF = np.zeros_like(LU); AO = np.zeros_like(LU)   # lampioni; alberi: quanto sono fitti, quanto sono chiari
-CHIOMA = {0: (2.3, 0.45), 1: (3.0, 0.1), 2: (1.9, 0.5), 3: (1.0, 0.0), 4: (2.3, 0.0), 5: (1.1, 0.35), 6: (1.7, 1.0), 7: (1.0, 0.4)}   # raggio (js/models.js) e tinta (0 leccio, 1 olivo)
+ALV = 2   # versione di alberi.bin (js/lontano.js): 2 = 16 specie
+# raggio e tinta (0 leccio, 1 olivo) delle specie di js/alberi.js: latifoglia pino palma cipresso, leccio arbusto olivo oleandro, platano pero cedro magnolia, marittimo nana quercia macchia
+CHIOMA = dict(enumerate([(2.6, 0.45), (4.0, 0.25), (1.9, 0.4), (1.5, 0.0), (3.0, 0.0), (0.95, 0.25), (2.0, 1.0), (1.2, 0.35), (4.1, 0.6), (1.5, 0.35), (3.6, 0.2), (2.8, 0.0), (2.7, 0.2), (1.0, 0.4), (3.1, 0.35), (1.7, 0.15)]))
 
 # ---------------------------------------------------------------- sezioni
 RING, EDGE, BLD, ROOFV, ROOFI, PIER, LAMP, BRP, BRI = [], [], [], [], [], [], [], [], []
@@ -256,13 +258,13 @@ for ti, tj, _n, _s in meta['tiles']:
             (kx, kz, kv), kk, hy = KERN[kd]; s = 1.3 if kd == 0 else 0; x, z = x + math.sin(a) * s, z + math.cos(a) * s
             u = ((x + kx - X0) * RL / T).astype(int); v = ((z + kz - Z0) * RL / T).astype(int); np.add.at(LU, (v.clip(0, LU.shape[0] - 1), u.clip(0, LU.shape[1] - 1)), kv * kk * (RL / T) ** 2)
             LAMP.append((x, float(ground(h, x - ox, z - oz)) + hy, z, 1.0))
-    # alberi: riquadro per riquadro, x e z in 255esimi di riquadro, tipo (3 bit) e grandezza (5 bit)
+    # alberi: riquadro per riquadro, x e z in 255esimi di riquadro, specie (4 bit) e scala (4 bit, da 0,4 a 1,9)
     V = vie(d); q = 0; tr = d['trees']
-    tr = [t for t in tr if not V or libero(V, t[0], t[1])]
+    tr = [t[:4] for t in tr if not V or libero(V, t[0], t[1])]
     if tr:
         A = np.array(tr, np.float32); u = ((A[:, 0] - X0) * RL / T).astype(int).clip(0, NTX * RL - 1); v = ((A[:, 1] - Z0) * RL / T).astype(int).clip(0, NTZ * RL - 1)
         ch = np.array([CHIOMA.get(int(t), (2, 0.3)) for t in A[:, 2]]); ar = 3.14 * (ch[:, 0] * A[:, 3]) ** 2 / (T / RL) ** 2; np.add.at(AF, (v, u), ar); np.add.at(AO, (v, u), ar * ch[:, 1])
-    for x, z, ty, s in tr: ALB.append((int(np.clip((x - ox) / T * 256, 0, 255)), int(np.clip((z - oz) / T * 256, 0, 255)), (int(ty) & 7) << 5 | int(np.clip(round((s - 0.3) / 0.05), 0, 31))))
+    for x, z, ty, s in tr: ALB.append((int(np.clip((x - ox) / T * 256, 0, 255)), int(np.clip((z - oz) / T * 256, 0, 255)), (int(ty) & 15) << 4 | int(np.clip(round((s - 0.4) / 0.1), 0, 15))))
     ALBN.append(len(tr))
 print('riquadri letti', round(time.time() - t0, 1), 's')
 
@@ -276,7 +278,7 @@ L3 = np.stack([np.clip(LU, 0, 1), np.clip(AF / 2, 0, 1), np.where(AF > 1e-3, AO 
 L3[..., 1:] = np.round(L3[..., 1:] * 16) / 16
 Image.fromarray((L3 * 255 + 0.5).astype(np.uint8)).save(os.path.join(D, 'luci.png'), optimize=True)
 ALBN = np.array(ALBN, '<u2'); a = np.array(ALB, np.uint8).reshape(-1, 3)
-with open(os.path.join(D, 'alberi.bin'), 'wb') as f: f.write(struct.pack('<II', VERS, len(ALBN)) + ALBN.tobytes() + b''.join(a[:, k].tobytes() for k in range(3)))
+with open(os.path.join(D, 'alberi.bin'), 'wb') as f: f.write(struct.pack('<II', ALV, len(ALBN)) + ALBN.tobytes() + b''.join(a[:, k].tobytes() for k in range(3)))
 SEZ, buf = {}, bytearray()
 
 
