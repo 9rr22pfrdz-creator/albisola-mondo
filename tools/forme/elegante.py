@@ -1,10 +1,13 @@
 # Scocca `elegante`: due volumi a goccia, cinque porte che sembrano tre, tetto ad arco, fianchi pieni senza spigoli, sbalzi cortissimi. Le misure sono gli stessi numeri di js/vehicles.js (SHAPES), i tratti sono descritti in tools/auto.py.
 from auto_tinte import *
+from math import cos, sin, radians
 SHAPES = {
     'elegante': dict(L=3.84, W=.84, hr=1.515, hh=.88, hb=.98, fa=.81, yD=1, eD=.13, wr=.292, y0=.17, tw=.7, nose=.2, tail=.16, ra=.64, dA=1.02, dB=1.94, eC=.55, bz=-.2, zf=.74),
 }
+SHAPES['veranda'] = {**SHAPES['elegante'], 'L': 3.94, 'W': .86, 'fa': .83, 'ra': .66, 'hr': 1.54, 'dA': .94, 'dB': 1.98, 'tw': .74, 'bz': -.21, 'zf': .78}
 CERCHI = {   # otto petali stretti, chiusi attorno a un tappo largo
     'corolla8': dict(n=8, lati=16, mozzo=.34, dentro=.17, fuori=.23, pancia=.10, cava=.012, tappo=.20, col=(190, 193, 197), lato=(92, 94, 98), bordo=(194, 197, 201), misure=dict(r=.292, larg=.19, quota=.68)),
+    'spicchi6': dict(n=6, lati=16, coppia=.50, mozzo=.30, dentro=.115, fuori=.215, cava=.012, tappo=.19, col=(184, 187, 191), lato=(58, 60, 64), bordo=(192, 195, 199), misure=dict(r=.292, larg=.19, quota=.70)),   # sei coppie di razze che si aprono a ventaglio: gli spicchi
 }
 TRATTI = {
     'elegante': dict(
@@ -63,3 +66,53 @@ TRATTI = {
         ruota='corolla8', larga_ruota=.19, ruota_dentro=(.098, .104), luce=.045,
         ala=dict(x=.52, davanti=.09, lungo=.20, scende=.030, h=.028, sotto=1.325, stop=.14)),
 }
+# ---- la seconda casa: tutta vetro. Parabrezza che continua sul tetto fin sopra la testa di chi guida, cintura bassa, tre vetri per lato coi montanti neri; muso corto e
+# dritto, mezza fetta di limone in basso, fari a mattoncino con due gocce di luce una sopra l'altra; coda piena coi fanali a rettangolo morbido
+_v = TRATTI['elegante']
+SEN, COS = lambda g: sin(radians(g)), lambda g: cos(radians(g))
+_fetta = lambda rx, ry, y=.500: [('d', 0, y), *[('d', round(rx * SEN(g), 4), round(y - ry * COS(g), 4)) for g in range(90, -1, -15)]]   # mezza fetta: il taglio in alto, la scorza sotto
+_spicchio = lambda g, rx=.392, ry=.200, y=.488, l=.0065: [('d', x_ * rx * SEN(g) + b * l * COS(g), y - x_ * ry * COS(g) + b * l * SEN(g)) for x_, b in ((.14, -1), (1, -1), (1, 1), (.14, 1))]   # una pellicina fra due spicchi, a g gradi dalla verticale
+TRATTI['veranda'] = variante(_v, base=dict(hr=1.54),
+    cintura=[(-1.97, 1.050), (-1.5, 1.022), (-1.1, .998), (-.6, .972), (-.1, .952), (.4, .934), (1.03, .908), (1.97, .84)],
+    pianta=[(-1.97, .895), (-1.65, .955), (-1.3, .992), (-.8, 1.0), (0, .990), (.6, .988), (1.1, .992), (1.5, .975), (1.76, .935), (1.97, .87)],
+    pianta_alta=[(-1.97, .76), (-1.6, .860), (-1.2, .930), (-.6, .985), (0, 1.0), (.5, .985), (1.0, .950), (1.5, .90)],
+    muso=[(.12, .130), (.16, .074), (.20, .040), (.26, .016), (.34, .003), (.44, 0), (.56, .002), (.66, .010), (.72, .020), (.77, .032), (.82, .052), (.88, .096), (.96, .22)],
+    muso_curva=.150, muso_angolo=[(.2, .20), (.5, .22), (.8, .22)],
+    cofano=[(0, .782), (.05, .806), (.11, .829), (.20, .857), (.36, .892), (.60, .925), (.82, .946), (.94, .957), (1.3, .985)],
+    cofano_bombe=.070, nervatura=[dict(davanti=.50, dietro=.60, alta=.014), dict(davanti=.10, dietro=.24, alta=.008)],
+    tetto=[(.70, .796), (.94, .950), (1.15, 1.086), (1.4, 1.238), (1.6, 1.344), (1.8, 1.435), (1.98, 1.500), (2.16, 1.530), (2.4, 1.540), (2.7, 1.529), (2.96, 1.498), (3.2, 1.449), (3.42, 1.382), (3.62, 1.298), (3.94, 1.13)],
+    tetto_ap=[dict(q=[('t', 0, .015), ('t', .485, -.030, .03), ('t', .52, -.50, .08), ('t', 0, -.53)], pm=16, col=VETRO, vicina=1, lontana=1)],
+    coda=[(.12, .19), (.17, .115), (.22, .066), (.30, .028), (.40, .008), (.50, 0), (.60, .003), (.70, .012), (.80, .026), (.92, .052), (1.02, .086), (1.12, .138), (1.22, .216), (1.34, .328), (1.46, .455)],
+    coda_piega=dict(y=.545, alto=.022, fondo=.014), coda_curva=.150, coda_angolo=[(.2, .23), (.6, .26), (.95, .23), (1.1, .17), (1.4, .12)],
+    piega=dict(z=[(-1.9, .845), (-1.0, .835), (0, .812), (1.3, .775)], forte=.009, da=-1.86, a=1.55),
+    solchi=[dict(z=[(-1.0, .425), (0, .405), (1.0, .400)], forte=-.016, alto=.075, da=-.98, a=.90, sfuma=.3)],
+    cofano_filo=dict(d=[(.88, .075), (1.05, .080), (1.34, .088)], punti=[('t', .715, 1.50, .10), ('t', .640, 1.68, .10), ('t', .52, 1.795, .10), ('t', .30, 1.860, .15), ('t', 0, 1.885)], punta=1.34, angolo=('t', .52, 1.795)),
+    fari=[dict(q=[('d', .474, .728, .028), ('d', .60, .748, .05), ('d', .735, .762, .02), ('f', 1.720, .762, .038), ('f', 1.745, .652, .040), ('d', .720, .642, .02), ('d', .60, .645, .05), ('d', .480, .658, .028)], fondo='antracite', giu=.034, bombato=.007, pezzi=[
+        dict(t='zona', linea=[('d', .758, .60), ('d', .748, .80)], lato='fuori', fondo='ambra', giu=.010),
+        dict(t='parabola', p=(.655, .702), rx=.062, ry=.036, quadro=4, lontana=1),
+        dict(t='divisorio', linea=[('d', .572, .60), ('d', .560, .80)], largo=.013, col='tinta', lato='fuori'),
+        dict(t='perla', p=(.520, .713), rx=.023, ry=.0130), dict(t='perla', p=(.524, .673), rx=.023, ry=.0130)])],
+    muso_ap=[
+        dict(q=[('d', 0, .230), ('d', .5, .230), ('f', 1.46, .240), ('f', 1.46, .165), ('d', 0, .165)], col=PLAST, tutto=1),
+        dict(q=_fetta(.412, .224, .503), col=(206, 209, 213), giu=-.004, lontana=1),
+        dict(q=_fetta(.392, .204, .490), col=BOCCA, giu=.028, ombra=.75, lontana=1),
+        *[dict(q=_spicchio(g), col=(206, 209, 213), giu=.004, vicina=1) for g in (22, 60)],
+        dict(ovale=(.610, .392, .040, .040), col=BOCCA, giu=.020, ombra=.8, vicina=1, fendi=(.610, .392, .031)),
+    ], targa_ant=(.585, .055),
+    fanale=[('r', .610, .980, .05), ('r', .470, .962, .055), ('r', .462, .815, .055), ('r', .62, .792, .05), ('f', -1.80, .795, .05), ('f', -1.690, .820, .06), ('f', -1.695, .950, .06), ('f', -1.78, .985, .05)], fanale_giunto=4, coda_giunto=127,
+    fanale_dentro=dict(col=(112, 9, 14), bordo=.0045, sporge=.013, anelli=(), strisce=[   # una cornice accesa e dentro, su fondo scuro, freccia e retromarcia
+        dict(q=[('r', .496, .938, .035), ('r', .610, .950, .03), ('f', -1.785, .950, .035), ('f', -1.775, .832, .035), ('r', .620, .822, .03), ('r', .490, .838, .035)], col=(226, 32, 38)),
+        dict(q=[('r', .520, .915, .020), ('r', .610, .924, .02), ('f', -1.815, .922, .020), ('f', -1.808, .858, .020), ('r', .620, .849, .02), ('r', .514, .862, .020)], col=(70, 7, 11), pm=0),
+        dict(q=[('r', .534, .900, .010), ('r', .592, .904, .010), ('r', .594, .870, .010), ('r', .532, .874, .010)], col=(226, 222, 216), pm=0),
+        dict(q=[('r', .612, .906, .010), ('r', .680, .909, .010), ('r', .680, .865, .010), ('r', .614, .869, .010)], col=(204, 88, 18), pm=20)]),
+    portellone=[('r', .545, 1.340), ('r', .600, 1.215, .1), ('r', .635, 1.080, .04), ('r', .620, .984)], portellone_giu=[('r', .605, .92, .1), ('r', .598, .78, .05), ('r', .570, .665, .06), ('r', .38, .632, .1), ('r', 0, .624)],
+    lunotto=[('r', 0, 1.356), ('r', .36, 1.348, .1), ('r', .470, 1.322, .05), ('r', .585, 1.13, .08), ('r', .560, 1.030, .07), ('r', .30, 1.002, .12), ('r', 0, .996)], tetto_fine=-1.455,
+    vetri=dict(sopra=[(-1.6, .056), (-.9, .050), (-.3, .046), (.2, .044), (.6, .048), (1.0, .050)], coda=None, chiude=(-1.60, -1.36), spigolo=.08, filo=None, cornice=(.012, .014), montante=.050, telaio=.014, specchio=.68, inclina=.13, barra=.040),
+    maniglie=[(.165, .862), (.165, .880)], specchio=dict(p=(.915, .985, .665), l=(.200, .150, .165)),
+    coda_ap=[
+        dict(q=[('r', 0, .330), ('r', .50, .330, .06), ('r', .64, .300, .05), ('r', .70, .165), ('r', 0, .165)], col=PLAST, giu=.012, lontana=1),
+        dict(q=[('r', .52, .440, .01), ('r', .68, .446, .01), ('r', .685, .412, .01), ('r', .53, .406, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
+    ], targa_post=dict(y=.450, tasca=[('r', 0, .522), ('r', .275, .520, .03), ('r', .295, .385, .03), ('r', 0, .380)], pm=1, col=BIANCO),
+    fianco_ap=[dict(q=[('f', -.84, .455, .012), ('f', .640, .435, .012), ('f', .640, .475, .012), ('f', -.86, .497, .012)], pm=1, col=BIANCO, giu=-.010, vicina=1)],
+    tergilunotto=dict(y=1.030, su=.02, l=.36), antenna=-1.28, sportellino=(-1.45, .905, .060), ruota='spicchi6',
+    ala=dict(x=.53, davanti=.09, lungo=.16, scende=.026, h=.026, sotto=1.345, stop=.14))
