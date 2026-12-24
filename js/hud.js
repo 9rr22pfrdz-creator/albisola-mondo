@@ -11,19 +11,25 @@ export function loadGame() {
 export function saveGame(g) { try { localStorage.setItem(KEY, JSON.stringify(g)); return true; } catch (e) { return false; } }
 export function clearGame() { try { localStorage.removeItem(KEY); } catch (e) { /* niente */ } }
 
-// zona in cui ci si trova: la frazione o il quartiere più vicino entro il suo raggio, altrimenti il paese più vicino.
-// zones = [{ n, x, z, r }] con r 0 città/paese, 1 quartiere, 2 frazione (tools/build_zones.py)
-const RAD = [1e9, 650, 420];
-export function zoneAt(zones, x, z) {
-  let town = null, dt = 1e18, small = null, ds = 1e18;
-  for (const q of zones) {
-    const d = Math.hypot(q.x - x, q.z - z);
-    if (q.r === 0) { if (d < dt) { dt = d; town = q; } } else if (d < RAD[q.r] && d < ds) { ds = d; small = q; }
+// zona in cui ci si trova (gt63): il quartiere o la frazione che contiene il punto, dentro il comune che lo contiene (confini veri);
+// fuori da tutti, il comune. zones = [{ n, x, z, r, c, p }]: r 0 comune, 1 quartiere, 2 frazione; p i poligoni (tools/build_zones.py).
+// Una frazione può stare dentro un quartiere (la Darsena nel Centro): vale la più piccola; oltre il bordo dei confini vale il comune col confine più vicino
+function inZone(q, x, z) {
+  const b = q._b || (q._b = q.p.map((p) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); } return [x0, z0, x1, z1]; }));
+  for (let k = 0; k < b.length; k++) {
+    if (x < b[k][0] || z < b[k][1] || x > b[k][2] || z > b[k][3]) continue;
+    const p = q.p[k]; let c = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c;
+    if (c) return true;
   }
-  if (!town && !small) return null;
-  // in pieno centro del paese vince il paese (un quartiere vicino non lo scavalca se il centro è più vicino)
-  if (small && town && dt < ds * 0.8) small = null;
-  return { name: (small || town).n, town: town && small && town.n !== small.n ? town.n : '' };
+  return false;
+}
+export function zoneAt(zones, x, z) {
+  let town = null, small = null;
+  for (const q of zones) if ((q.r === 0 ? !town : !small || q.r > small.r) && inZone(q, x, z)) { if (q.r === 0) town = q; else small = q; }
+  if (!town) { let d = Infinity; for (const q of zones) if (q.r === 0) for (const p of q.p) for (let i = 0; i < p.length; i += 2) { const e = Math.hypot(p[i] - x, p[i + 1] - z); if (e < d) { d = e; town = q; } } }
+  if (!town) return null;
+  return { name: (small || town).n, town: small && small.n !== town.n ? town.n : '' };
 }
 
 const km = (m) => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1).replace('.', ',') + ' km';

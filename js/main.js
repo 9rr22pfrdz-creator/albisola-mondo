@@ -1704,13 +1704,18 @@ function mapDraw() {
   MAPV.draw(c, { cx: MAP.x, cz: MAP.z, s: MAP.s, w: W, h: H, names: true, route: NAV.R, from: NAV.pos, me: navPos() });
   const s = MAP.s, scr = (x, z) => [W / 2 + (x - MAP.x) * s, H / 2 + (z - MAP.z) * s], out = (x, y, m = 30) => x < -m || y < -m || x > W + m || y > H + m;
   const label = (t, x, y, font, col = '#fff') => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(8,12,16,.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-  // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze
-  for (const zn of ZONES) {
-    const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show) continue;
-    const [x, y] = scr(zn.x, zn.z); if (out(x, y, 80)) continue;
-    label(r === 0 ? zn.n.toUpperCase() : zn.n, x, y, r === 0 ? '700 22px "GT Titoli",sans-serif' : r === 1 ? '600 16px "GT Titoli",sans-serif' : '500 14px "GT Titoli",sans-serif', r === 0 ? '#fff' : '#e6eef5');
+  // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze. Prima i nomi più
+  // importanti: uno che coprirebbe un altro si salta e torna ingrandendo (gt63). zn.e: posto della scritta se il centro è fuori dal mondo
+  const presi = [], scritta = (t, x, z, font, col, h) => {
+    const [x0, y] = scr(x, z); if (out(x0, y, 80)) return; c.font = font; const w = c.measureText(t).width / 2 + 5;
+    if (presi.some((r) => Math.abs(r[0] - x0) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) return; presi.push([x0, y, w, h]); label(t, x0, y, font, col);
+  };
+  for (const zn of ZONES) {   // già in ordine di rango
+    const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show || zn.e === 0) continue;
+    const [x, z] = zn.e || [zn.x, zn.z];
+    scritta(r === 0 ? zn.n.toUpperCase() : zn.n, x, z, r === 0 ? '700 22px "GT Titoli",sans-serif' : r === 1 ? '600 16px "GT Titoli",sans-serif' : '500 14px "GT Titoli",sans-serif', r === 0 ? '#fff' : '#e6eef5', r === 0 ? 12 : 9);
   }
-  if (s >= 1.1) for (const p of meta.places) { const [x, y] = scr(p.x, p.z); if (!out(x, y)) label(p.n, x, y, '500 13px "GT Titoli",sans-serif', '#ffe9b0'); }
+  if (s >= 1.1) for (const p of meta.places) if (!ZONES.some((q) => q.n === p.n)) scritta(p.n, p.x, p.z, '500 13px "GT Titoli",sans-serif', '#ffe9b0', 8);
   // punti d'interesse, col nome da vicino; ognuno si può toccare per la sua scheda (MAP.hits)
   const ik = s > 0.5 ? 1 : 0.8, hits = MAP.hits = [];
   const put = (q, x, y, sc) => { poiIcon(c, q.k, x, y, sc); hits.push([x, y, q]); };
@@ -2724,7 +2729,7 @@ help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
 help.hold = (m) => (VOL.para.on && m.id !== 'para') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
-let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
+let zoneT = 0, zoneNow = '', zonePre = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
 const actState = () => { const [x, z] = herePos(); const car_ = ST.mode === 'car';
@@ -2784,8 +2789,8 @@ function updateGame(dt) {
   const [px, pz] = herePos();
   zoneT -= dt;
   if (zoneT <= 0) {
-    zoneT = 1; const zn = zoneAt(ZONES, px, pz);
-    if (zn && zn.name !== zoneNow) { zoneNow = zn.name; luogo.show(zn.name, zn.town !== zn.name ? zn.town : ''); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
+    zoneT = 1; const zn = zoneAt(ZONES, px, pz), stessa = zn && (zn.name === zonePre || !zoneNow); zonePre = zn ? zn.name : '';   // (gt63) vale dopo due controlli uguali: chi corre lungo un confine non vede i nomi alternarsi
+    if (stessa && zn.name !== zoneNow) { zoneNow = zn.name; luogo.show(zn.name, zn.town !== zn.name ? zn.town : ''); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
     if (ST.mode === 'foot' && !NOW.gone && Math.hypot(px - car.x, pz - car.z) > 60) help.tip('far', isTouch ? 'Sulla minimappa il pallino blu è la tua auto. Tocca la minimappa per la mappa grande.' : 'Sulla minimappa il pallino blu è la tua auto.', 7);
   }
   CMD.passa(dt);
