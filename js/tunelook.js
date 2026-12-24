@@ -50,13 +50,13 @@ function labbro(serie) {
   g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 // (gt64) alettone di una forma disegnata, sul punto dichiarato dal file: p punto d'appoggio di lato, n normale della lamiera, largo e corda
-// massimi. I piedi seguono la pendenza e affondano di un centimetro e mezzo; il labbro (stadio 1) prolunga il tetto, l'ala vera sta alta
+// massimi. I piedi seguono la pendenza e affondano di tre centimetri, perché dietro il tetto scende più della sua pendenza lì; il labbro (stadio 1) prolunga il tetto, l'ala vera sta alta
 function alaSu(at, st, P) {
   const L = [], [px, py, pz] = at.p, inc = -Math.atan2(at.n[2], at.n[1]), tetto = at.id === 'tetto', w = Math.min(at.largo, 2 * P.W * (tetto ? 0.72 : 0.92)) * (st > 1 ? 1 : 0.94), ch = Math.min(at.corda * (st > 1 ? 1.05 : 0.9), 0.32);
-  const h = st > 1 ? (tetto ? 0.13 : 0.27) : (tetto ? 0.03 : 0.07), z = pz - (tetto ? ch * (st > 1 ? 0.35 : 0.42) : 0.02), giu = (q) => py + (pz - q) * Math.tan(inc);   // giu: quota della lamiera lungo z
+  const h = st > 1 ? (tetto ? 0.13 : 0.27) : (tetto ? 0.03 : 0.07), z = pz - (tetto ? ch * (st > 1 ? 0.35 : 0.42) : 0.02), giu = (q) => py + (q - pz) * Math.tan(inc);   // giu: quota della lamiera lungo z
   L.push([blade(w, ch, 0.018, 0, py + h, z, st > 1 ? 0.18 : 0.1 + inc * 0.5), st > 1 ? BLACK : '#ffffff', st > 1 ? 0 : 1]);
   for (const s of [1, -1]) {
-    const zp = pz + 0.01, d = st > 1 ? 0.13 : 0.09, piede = box(0.026, 1, d, s * Math.min(px, w * 0.36), 0, zp), q = piede.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) > 0 ? py + h : giu(q.getZ(i)) - 0.015);   // (gt67) il sotto è di sbieco come la lamiera: sui tetti che scendono in fretta un angolo finiva nell'abitacolo
+    const zp = pz + 0.01, d = st > 1 ? 0.13 : 0.09, piede = box(0.026, 1, d, s * Math.min(px, w * 0.36), 0, zp), q = piede.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) > 0 ? py + h : giu(q.getZ(i)) - 0.03);   // (gt67) il sotto è di sbieco come la lamiera: sui tetti che scendono in fretta un angolo finiva nell'abitacolo
     L.push([piede, BLACK]);
     if (st > 1) L.push([box(0.016, tetto ? 0.13 : 0.17, ch * 1.2, s * w / 2, py + h + 0.01, z - 0.01, -0.1), '#ffffff', 1]);
   }
