@@ -6,6 +6,7 @@ import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } fr
 import { cabinGeo } from './cabin.js?v=gt65';
 import { CAR_SPEC } from './car.js?v=gt65';
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt65';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt65';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt65';
 import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt65';   // velivoli (gt59)
 import { VOLO } from './volo.js?v=gt65';
@@ -451,8 +452,9 @@ function carModelGeo(P, hi, wheels = true) {
     if (P.ladder) { for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.06, 0.06, z1 - z0 + 0.5).translate(sx * 0.26, P.cargo + 0.12, (z0 + z1) / 2 + 0.2), '#c9ced4'); if (hi) for (let q = 0; q < 9; q++) addGeo(new THREE.BoxGeometry(0.5, 0.035, 0.04).translate(0, P.cargo + 0.12, z0 + 0.2 + q * (z1 - z0) / 9), '#c9ced4'); }
   }
   // ruote: gomma, cerchio a 5 razze o coppa (vicino), solo la gomma da lontano
+  const giri = [];   // [primo vertice, ultimo, centro] di ogni ruota (js/ruote.js)
   if (wheels) for (const [x, z] of [[1, AXF], [-1, AXF], [1, AXR], [-1, AXR]]) {
-    const g = wheelGeo(P, hi, x); const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, X = x * (P.W - 0.13);
+    const g = wheelGeo(P, hi, x); const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, X = x * (P.W - 0.13); giri.push([L.m.length, L.m.length + p.length / 3, X, WR, z]);
     for (let i = 0; i < p.length; i += 3) { L.p.push(p[i] + X, p[i + 1] + WR, p[i + 2] + z); L.n.push(n[i], n[i + 1], n[i + 2]); L.c.push(c[i], c[i + 1], c[i + 2]); L.m.push(0); }
   }
   // fondo scuro
@@ -464,6 +466,7 @@ function carModelGeo(P, hi, wheels = true) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere(); g.userData.gStart = gStart; g.userData.cStart = gStart;
+  if (giri.length) { g.userData.ruota = new Int16Array(L.m.length * 4); for (const q of giri) segnaRuota(g.userData.ruota, ...q); }
   bg.dispose(); body.material.dispose();
   return g;
 }
@@ -556,7 +559,7 @@ export function warmTasks() {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
     if (v.P.air) { out.push(...airWarm(v.P.k)); continue; }
     out.push(() => driveGeo(i));
-    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehLo(i));
+    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo)), () => vehLo(i));   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
   }
   return out;
 }
