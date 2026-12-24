@@ -100,5 +100,5 @@ TRATTI = {
         scarico=[dict(x=.40, y=.705, z=.02, r=.056, fondo=0), dict(x=.40, y=.580, z=.02, r=.056, fondo=0)],
         ruota='lame10', larga_ruota=(.265, .335), ruota_dentro=(.152, .176), luce=.052, posti=2, motore='cen', canalina=0,
         ala=[dict(tipo='alta', x=.91, y=1.150, z=-2.05, corda=.30, spessa=.030, inclina=9, cala=0, montanti=(.50,), paratie=.13, col=NERO),
-             dict(tipo='pinna', spessa=.040, filo=[(-.62, 1.055), (-1.00, 1.025), (-1.35, 1.040), (-1.65, 1.085), (-1.95, 1.150, -1.80), (-1.93, 1.02, -1.84), (-1.86, .90, -1.86)])]),
+             dict(tipo='pinna', pezzo=8, spessa=.040, filo=[(-.62, 1.055), (-1.00, 1.025), (-1.35, 1.040), (-1.65, 1.085), (-1.95, 1.150, -1.80), (-1.93, 1.02, -1.84), (-1.86, .90, -1.86)])]),
 }
