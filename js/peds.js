@@ -906,7 +906,7 @@ export class Crowd {
   }
   // colpito dal giocatore: dmg salute tolta, (dx, dz) direzione del colpo. In piedi sussulta e arretra (un calcio o un colpo
   // quando è allo stremo lo butta giù); chi ha carattere si mette in guardia e risponde, gli altri scappano. A terra, i colpi lo finiscono.
-  punch(p, h, dmg, kick, dx, dz) {
+  punch(p, h, dmg, kick, dx, dz, v = 0) {   // v: la velocità di chi colpisce di corsa (gt63): spinge di più, e da 4 m/s anche un pugno può buttare giù
     if (p.inCar || p.gone) return null;
     const was = p.dead;
     if (p.rag) {
@@ -918,10 +918,10 @@ export class Crowd {
     }
     this.hurt(p, dmg, 'player', 'melee');
     p.lead = null; p.Z = null; p.talk = false; p.cower = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
-    if (p.dead || kick || p.hp < 20) this.knock(p, dx * (kick ? 3.2 : 2.2), dz * (kick ? 3.2 : 2.2), kick ? 2 : 1.4, 0, kick ? 4 : 3);
+    if (p.dead || kick || p.hp < 20 || (v > 4 && Math.random() < 0.35)) { const q = (kick ? 3.2 : 2.2) + v * 0.4; this.knock(p, dx * q, dz * q, kick ? 2 : 1.4, 0, kick ? 4 : 3); }
     else {
       p.flinch = 1; p.stun = 0.4; p.atk = null;
-      const [nx, nz] = this.pushOut(p, p.x + dx * 0.3, p.z + dz * 0.3); p.x = nx; p.z = nz;
+      const [nx, nz] = this.pushOut(p, p.x + dx * (0.3 + v * 0.05), p.z + dz * (0.3 + v * 0.05)); p.x = nx; p.z = nz;
       if (p.mode === 'fight') p.t = Math.max(p.t, 10);
       else if (p.tough || (p.sex === 'm' && p.type !== 'elderly' && p.type !== 'lucciola' && Math.random() < 0.3)) {
         p.mode = 'fight'; p.foe = true; p.t = rr(15, 30); p.atkCD = rr(0.4, 0.8); p.fv = rr(3.8, 4.6); p.post = null;

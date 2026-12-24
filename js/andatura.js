@@ -88,9 +88,10 @@ export class Andatura {
       this.rv = verso(this.rv, this.salto ? this.kc : 0, 9); this.rs = verso(this.rs, this.salto ? 1 - this.kc : 0, 10); this.rc = verso(this.rc, giu ? 1 : 0, this.salto ? 4.2 : 4.6); this.ra = verso(this.ra, giu && w.vy < -8 && te > 0.28 ? 1 : 0, te < 0.3 ? 5 : 3.4);
     } else {
       this.lt += dt; const car = w.carica > 0 ? 1 - w.carica / CARICA : 0; if (car > 0) { this.rs = Math.max(this.rs, sst(0, 0.9, car)); this.u = 0.1 * car; } else this.rs = verso(this.rs, 0, 9); this.rv = verso(this.rv, 0, 7.5); this.rc = verso(this.rc, 0, 6.5); this.ra = verso(this.ra, 0, 8);
+      if (w.fase) { this.f = Math.floor(this.f) + 1 + (w.fase < 0 ? 0.03 : 0.53); w.fase = 0; this.salda = 1; }   // dopo un volteggio il passo riprende dal piede che ha toccato (-1 destro, 1 sinistro)
       this.passo(w, dt, sp, back, pn);
     }
-    if (this.f > 1e4 || this.f < -1e4) this.f = fra(this.f); w.gf = fra(this.f); if (sp > 0.5 && !w.swim) w.ph = Math.abs(this.f) * PI2;
+    if (this.f > 1e4 || this.f < -1e4) this.f = fra(this.f); w.gf = fra(this.f); if (sp > 0.5 && !w.swim) { w.ph = Math.abs(this.f) * PI2; w.cad = Math.abs(this.pr); }
     this.mv = aria ? this.mv : verso(this.mv, pn ? 1 : Math.min(1, sp / 0.75), sp > 0.3 ? 9 : 10); const mv = this.mv, still = 1 - Math.min(1, sp / 0.9);
     // ---- pose
     sample(cl('fermo'), b.t, A.Q, A.H); if (w.talk && still > 0) { sample(cl('talk'), b.t, C.Q, C.H); mixp(A, A, C, still); }

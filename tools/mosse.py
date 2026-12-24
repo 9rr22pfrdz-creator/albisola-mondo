@@ -296,18 +296,89 @@ def frena63():   # busto e braccia di chi frena: petto indietro, gomiti larghi, 
     q, h = posa63(3, dict(pel=-6, lean=-9, cy=0, head=5, thR=30, knR=40, thL=0, knL=40, alR=30, abR=36, elR=62, roR=22, suR=6, alL=12, abL=42, elL=54, roL=18, suL=6), 0); return q, h, 1., None, None, {}
 FAB = {**{k: (lambda k=k: anda(k)) for k in AND}, 'volo': volo, 'salto': salto63, 'cade': cade63, 'agita': agita63, 'molla': molla63, 'fermo': fermo63, 'frena': frena63}
 CL63 = [(k, 0, 'gt63', 0, 1 if k in AND or k in ('volo', 'cade', 'agita', 'fermo') else 0) for k in FAB]
+# ---- gt63 azioni: mosse scritte a mano da chiavi di angoli (rotolare a terra, stile libero, colpi in corsa). Ogni canale e una curva [(fase, gradi)];
+# anche: root (dato a parte), sf/sl/st schiena in avanti, di lato, torsione; nf/nl/nt collo e testa; per lato (R, L) sh alza il braccio in avanti,
+# ab lo apre, ro lo gira, el gomito, wr polso; hf coscia avanti, ha di fuori, hr girata, kn ginocchio, an punta del piede in giu
+def corpo(root, K, f, cic=True):
+    n = len(f); W = {}; cur = (lambda P: per(P, f)) if cic else (lambda P: una(P, f)); c = lambda k, d=0.: cur(K[k]) if k in K else np.full(n, float(d)); q = lambda x, y, z: qm(qx(y, 1), qm(qx(x), qx(z, 2)))
+    W['hips'] = root; b = W['hips']
+    for k in ('sp1', 'sp2', 'sp3'): b = qm(b, q(c('sf') / 3, c('st') / 3, c('sl') / 3)); W[k] = b
+    W['neck'] = qm(b, q(c('nf') * .45, c('nt') * .45, c('nl') * .45)); W['head'] = qm(b, q(c('nf'), c('nt'), c('nl')))
+    for s, sx in (('R', -1), ('L', 1)):
+        g = lambda k, d=0.: c(k + s, d); cl = np.clip(g('sh') - 60, 0, 120) * .22 + g('cl'); ca = np.clip(g('ab') - 50, 0, 130) * .28
+        W['clav' + s] = qm(W['sp3'], qm(qx(sx * (ca + cl * .9), 2), qx(-sx * cl * .5, 1))); W['uarm' + s] = qm(W['sp3'], qm(qx(sx * g('ab', 8), 2), qm(qx(-g('sh')), qx(-sx * g('ro', 8), 1)))); W['fore' + s] = qm(W['uarm' + s], qx(-np.maximum(3, g('el', 15)))); W['hand' + s] = qm(W['fore' + s], qx(-g('wr', 5)))
+        for b2 in ('fing', 'tip', 'thumb'): W[b2 + s] = W['hand' + s]
+        W['thigh' + s] = qm(W['hips'], qm(qx(sx * g('ha', 4), 2), qm(qx(-g('hf')), qx(sx * g('hr', 4), 1)))); W['shin' + s] = qm(W['thigh' + s], qx(np.maximum(2, g('kn', 8)))); W['foot' + s] = qm(W['shin' + s], qx(g('an', 25))); W['toe' + s] = W['foot' + s]
+    return W
+def una(P, f):   # curva morbida non periodica, piatta agli estremi
+    x = np.array([p[0] for p in P], float); y = np.array([p[1] for p in P], float); f = np.asarray(f, float)
+    m = np.zeros(len(x))
+    for i in range(1, len(x) - 1): a = x[i] - x[i - 1]; b = x[i + 1] - x[i]; m[i] = ((y[i] - y[i - 1]) / a * b + (y[i + 1] - y[i]) / b * a) / (a + b)
+    f = np.clip(f, x[0], x[-1]); i = np.clip(np.searchsorted(x, f, side='right') - 1, 0, len(x) - 2); w = x[i + 1] - x[i]; t = (f - x[i]) / w
+    return (2 * t ** 3 - 3 * t ** 2 + 1) * y[i] + (t ** 3 - 2 * t ** 2 + t) * w * m[i] + (3 * t ** 2 - 2 * t ** 3) * y[i + 1] + (t ** 3 - t ** 2) * w * m[i + 1]
+def posti(W):   # posizioni delle ossa rispetto alle anche
+    P = {}
+    for i, b in enumerate(BONES): P[b] = np.zeros((len(W['hips']), 3)) if PAR[i] < 0 else P[BONES[PAR[i]]] + qr(W[BONES[PAR[i]]], np.broadcast_to(np.array(HDR['bones'][i]['o'], float), (len(W['hips']), 3)))
+    return P
+def localiAz(W, hp, cic):
+    n = len(hp); out = np.zeros((n, len(BONES), 4))
+    for i, b in enumerate(BONES): out[:, i] = W[b] if PAR[i] < 0 else qm(qi(W[BONES[PAR[i]]]), W[b])
+    if cic: out[-1] = out[0]; hp[-1] = hp[0]
+    for i in range(1, n): out[i][(out[i] * out[i - 1]).sum(1) < 0] *= -1
+    return out, hp / LEG
+def specchio(W):   # destra per sinistra
+    return {(b[:-1] + ('L' if b[-1] == 'R' else 'R') if b[-1] in 'RL' else b): W[b] * np.array([1, -1, -1, 1]) for b in W}
+# rotolata scomposta di chi e sbalzato da un veicolo: due giri diversi attorno all'asse lungo, verso la sinistra (rotS) o la destra (rotD) del
+# corpo; fase 0 e .5 = sulla schiena, testa verso -z. Le anche stanno all'altezza giusta perche il corpo appoggi sempre a terra
+ROTOLO = dict(
+    sf=[(0, 6), (.13, 24), (.25, 4), (.38, 26), (.5, 8), (.64, 34), (.75, 2), (.88, 22)], sl=[(0, 0), (.13, 10), (.25, -4), (.38, -12), (.5, 0), (.62, 14), (.75, 5), (.87, -10)], st=[(0, 10), (.12, 24), (.25, 6), (.38, 22), (.5, 8), (.62, 26), (.75, 4), (.88, 20)],
+    nf=[(0, 18), (.12, 30), (.25, -14), (.38, 26), (.5, 16), (.62, 32), (.75, -18), (.88, 28)], nt=[(0, 14), (.13, -10), (.25, 38), (.38, -16), (.5, 10), (.63, -14), (.75, 34), (.88, -20)], nl=[(0, 0), (.13, -14), (.38, 14), (.5, 0), (.63, -12), (.88, 12)],
+    shL=[(0, 22), (.13, 105), (.25, 125), (.38, 40), (.5, 14), (.63, 120), (.75, 95), (.88, 25)], abL=[(0, 70), (.13, 60), (.25, 40), (.38, 62), (.5, 78), (.63, 20), (.75, 48), (.88, 74)], elL=[(0, 38), (.13, 50), (.25, 95), (.38, 50), (.5, 40), (.63, 88), (.75, 110), (.88, 42)], roL=[(0, 20), (.25, 40), (.5, 10), (.75, 45)],
+    shR=[(0, 10), (.13, 74), (.25, 118), (.38, 88), (.5, 12), (.63, 84), (.75, 135), (.88, 70)], abR=[(0, 58), (.13, 14), (.25, 34), (.38, 12), (.5, 72), (.63, 16), (.75, 30), (.88, 10)], elR=[(0, 34), (.13, 62), (.25, 88), (.38, 96), (.5, 35), (.63, 75), (.75, 70), (.88, 100)], roR=[(0, 0), (.13, 45), (.25, 40), (.38, 50), (.5, 10), (.63, 45), (.75, 30), (.88, 45)],
+    hfR=[(0, 40), (.12, 66), (.25, 14), (.38, 30), (.5, 22), (.62, 48), (.75, 6), (.88, 46)], haR=[(0, 8), (.12, -10), (.25, 16), (.38, 4), (.5, 18), (.62, -6), (.75, 22), (.88, 4)], knR=[(0, 62), (.12, 74), (.25, 40), (.38, 58), (.5, 30), (.62, 66), (.75, 48), (.88, 78)],
+    hfL=[(0, 14), (.12, 22), (.25, 2), (.38, 56), (.5, 34), (.62, 18), (.75, 20), (.88, 38)], haL=[(0, 14), (.12, 6), (.25, 20), (.38, -4), (.5, 10), (.62, 10), (.75, 14), (.88, -8)], knL=[(0, 24), (.12, 36), (.25, 26), (.38, 72), (.5, 52), (.62, 30), (.75, 64), (.88, 50)], anR=[(0, 25), (.5, 35)], anL=[(0, 35), (.5, 20)])
+def rotolo(k, n=61):
+    f = np.linspace(0, 1, n); g = f + .012 * np.sin(4 * np.pi * f); pit = per([(0, 0), (.12, 7), (.25, -5), (.38, 6), (.5, -2), (.62, 9), (.75, -7), (.88, 4)], f); W = corpo(qm(qx(-720 * g, 2), qx(-90 + pit)), ROTOLO, f); P = posti(W)
+    tr = lambda b, v: P[b] + qr(W[b], np.broadcast_to(np.array(v, float), (n, 3)))   # punti di pelle: (posto, raggio)
+    core = [(tr('hips', (x, -.02, z)), .075) for x in (-.1, .1) for z in (-.04, .035)] + [(tr('sp3', (x, .2, z)), .075) for x in (-.13, .13) for z in (-.03, .055)] + [(tr('head', (0, .1, .02)), .105)] + [(P['uarm' + s], .065) for s in 'RL']
+    arti = [(P[b + s], r) for s in 'RL' for b, r in (('fore', .045), ('hand', .035), ('shin', .06), ('foot', .05), ('toe', .035))]; low = lambda L: np.max([r - p[:, 1] for p, r in L], 0); h = np.maximum(low(core), low(arti) - .05)
+    for _ in range(3): h = np.maximum(h * .6, (np.roll(h[:-1], 1)[np.arange(n) % (n - 1)] + 2 * h + np.roll(h[:-1], -1)[np.arange(n) % (n - 1)]) / 4)   # niente sobbalzi a scatti
+    hp = np.zeros((n, 3)); hp[:, 1] = h - HDR['bones'][0]['o'][1]; W = W if k == 'rotS' else specchio(W); return (*localiAz(W, hp, True), 2., 0, 1)
+# stile libero: tre cicli (sei bracciate) in una mossa, il respiro ogni tre bracciate, una volta per parte; gambe a sei battute. Le mani seguono un
+# percorso nell'acqua rispetto alla spalla (avanti, su, in fuori; metri), il gomito resta alto: entrata, presa, trazione, spinta, uscita, recupero
+CR_M = [(0, .47, -.07, .02), (.13, .54, -.10, .03), (.25, .45, -.29, .08), (.37, .16, -.47, .03), (.48, -.18, -.45, -.02), (.57, -.45, -.18, .04), (.64, -.42, .06, .14), (.73, -.18, .13, .28), (.83, .14, .12, .25), (.92, .37, .07, .11)]
+def ik2n(A, T, a, b, polo):   # due ossa verso T col gomito verso polo: direzioni di braccio e avambraccio e asse di piegamento
+    d = T - A; L = np.linalg.norm(d, axis=1); D = np.clip(L, .1, (a + b) * .995); u = d / L[:, None]; q = polo - (polo * u).sum(1)[:, None] * u; q /= np.linalg.norm(q, axis=1)[:, None]
+    c = np.clip((a * a + D * D - b * b) / (2 * a * D), -1, 1); E = u * (a * c)[:, None] + q * (a * np.sqrt(1 - c * c))[:, None]; return E, u * D[:, None] - E, np.cross(q, u)
+def crawl(k, n=79):
+    f = np.linspace(0, 1, n); c = 3 * f; F = {'R': c, 'L': c + .5}; cs = lambda x: np.cos(2 * np.pi * x); rl = -cs(c - .79); g = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+    boc = lambda t0: (lambda x: g(x, -.27, -.05) * (1 - g(x, .06, .24)))((c - t0 + 1.5) % 3 - 1.5)   # testa girata a respirare intorno a t0 (in cicli)
+    bR, bL = boc(.68), boc(2.18); con = lambda v: list(zip(f[:-1], v[:-1])); gam = lambda ph: 3 * c + ph
+    K = dict(st=con(17 * rl), sf=[(0, -5)], nt=con(-40 * rl * (1 - bR - bL) - 62 * bR + 62 * bL), nf=con(-24 + 14 * (bR + bL)), nl=[(0, 0)])
+    for s, ph in (('R', 0), ('L', .5)):
+        x = gam(ph); K['hf' + s] = con(7 + 13 * cs(x)); K['kn' + s] = con(13 + 11 * cs(x + .30)); K['ha' + s] = [(0, 3)]; K['hr' + s] = [(0, -6)]; K['an' + s] = con(62 + 12 * cs(x + .45)); K['cl' + s] = con(16 + 16 * cs(F[s] - .06))
+    W = corpo(qm(qx(83 + 0 * f), qx(27 * rl, 1)), K, f); P = posti(W); h1, h2 = (np.linalg.norm(RST[ix[b]] - RST[ix[a]]) for a, b in (('uarmR', 'foreR'), ('foreR', 'handR')))
+    for s, o in (('R', -1), ('L', 1)):
+        x = F[s] % 1; A = P['uarm' + s]; m = [per([(q[0], q[i]) for q in CR_M], x) for i in (1, 2, 3)]; e = g(x, .5, .68) * (1 - g(x, .84, 1.)); T = A + np.stack([o * m[2], m[1], m[0]], 1); polo = np.stack([o * (.75 - .25 * e), .65 + .5 * e, -.15 + .25 * e], 1)
+        a, b, hx = ik2n(A, T, h1, h2, polo); dq = lambda d: np.array([dirq(d[i], hx[i]) for i in range(n)]); W['uarm' + s] = dq(a); W['fore' + s] = dq(b); w = -12 + 40 * e + 25 * g(x, .3, .5) * (1 - g(x, .5, .6)); W['hand' + s] = qm(W['fore' + s], qx(w))
+        for b2 in ('fing', 'tip', 'thumb'): W[b2 + s] = W['hand' + s]
+    hp = np.zeros((n, 3)); return (*localiAz(W, hp, True), 3., 0, 1)
+MIE = {'rotS': rotolo, 'rotD': rotolo, 'crawl': crawl}
 CL = [  # nome nel gioco, raccolta, mossa, fotogrammi al secondo, ciclica
     ('idle', 1, 'Idle_Loop', 10, 1), ('talk', 1, 'Idle_Talking_Loop', 15, 1), ('fold', 2, 'Idle_FoldArms_Loop', 10, 1), ('phone', 2, 'Idle_TalkingPhone_Loop', 12, 1), ('walk', 1, 'Walk_Loop', 24, 1), ('walkf', 1, 'Walk_Formal_Loop', 24, 1), ('jog', 0, 'corsa', 0, 1), ('sprint', 0, 'corsa', 0, 1),
     ('jump0', 1, 'Jump_Start', 24, 0), ('jump1', 1, 'Jump_Loop', 12, 1), ('land', 1, 'Jump_Land', 24, 0), ('swim', 1, 'Swim_Fwd_Loop', 20, 1), ('float', 1, 'Swim_Idle_Loop', 15, 1), ('jab', 1, 'Punch_Jab', 30, 0), ('cross', 1, 'Punch_Cross', 30, 0), ('hook', 2, 'Melee_Hook', 30, 0),
     ('hitC', 1, 'Hit_Chest', 24, 0), ('hitH', 1, 'Hit_Head', 24, 0), ('death', 1, 'Death01', 20, 0), ('getup', 2, 'LayToIdle', 20, 0), ('drive', 1, 'Driving_Loop', 10, 1), ('sit', 1, 'Sitting_Idle_Loop', 10, 1), ('sitTalk', 1, 'Sitting_Talking_Loop', 12, 1), ('crouch', 1, 'Crouch_Idle_Loop', 10, 1), ('crouchW', 1, 'Crouch_Fwd_Loop', 20, 1),
     ('pistolN', 1, 'Pistol_Aim_Neutral', 10, 0), ('pistolU', 1, 'Pistol_Aim_Up', 10, 0), ('pistolD', 1, 'Pistol_Aim_Down', 10, 0), ('pistolI', 1, 'Pistol_Idle_Loop', 10, 1), ('shoot', 1, 'Pistol_Shoot', 30, 0), ('reload', 1, 'Pistol_Reload', 20, 0), ('throw', 2, 'OverhandThrow', 24, 0), ('swing', 1, 'Sword_Attack', 30, 0), ('guard', 1, 'Punch_Enter', 24, 0),
-    ('push', 1, 'Push_Loop', 20, 1), ('eat', 2, 'Consume', 20, 0), ('use', 1, 'Interact', 20, 0), ('pick', 1, 'PickUp_Table', 20, 0), ('kneel', 1, 'Fixing_Kneeling', 15, 1), ('roll', 1, 'Roll', 24, 0), ('carry', 2, 'Walk_Carry_Loop', 20, 1), ('yes', 2, 'Yes', 15, 0), ('no', 2, 'Idle_No_Loop', 15, 1)]
+    ('push', 1, 'Push_Loop', 20, 1), ('eat', 2, 'Consume', 20, 0), ('use', 1, 'Interact', 20, 0), ('pick', 1, 'PickUp_Table', 20, 0), ('kneel', 1, 'Fixing_Kneeling', 15, 1), ('roll', 1, 'Roll', 24, 0), ('carry', 2, 'Walk_Carry_Loop', 20, 1), ('yes', 2, 'Yes', 15, 0), ('no', 2, 'Idle_No_Loop', 15, 1),
+    ('rotS', 0, 'gt63', 0, 1), ('rotD', 0, 'gt63', 0, 1), ('crawl', 0, 'gt63', 0, 1)]
 if __name__ == '__main__':
     buf = bytearray(); hdr = {}
     for nm, lib, src, fps, loop in CL + CL63:
         if nm in FAB:   # gt63: mosse costruite
             q, h, d, fr, fl, ex = FAB[nm](); o = len(buf); buf += np.round(q.clip(-1, 1) * 32767).astype('<i2').tobytes(); buf += np.round(h.clip(-4, 4) * 8191).astype('<i2').tobytes(); buf += b'\0' * ((-len(buf)) % 4)
             hdr[nm] = {**ex, 'o': o, 'n': len(q), 'd': round(d, 4), 'l': loop, 'ph': 0}; print(nm, len(q), round(d, 2), 'anche y', h[:, 1].min().round(2), h[:, 1].max().round(2)); continue
+        if nm in MIE:   # (gt63 azioni)
+            q, h, d, ph, loop = MIE[nm](nm); o = len(buf); buf += np.round(q.clip(-1, 1) * 32767).astype('<i2').tobytes(); buf += np.round(h.clip(-4, 4) * 8191).astype('<i2').tobytes(); buf += b'\0' * ((-len(buf)) % 4); hdr[nm] = {'o': o, 'n': len(q), 'd': round(d, 4), 'l': loop, 'ph': round(ph, 3), 'v': 0}; print(nm, len(q), 'anche y', h[:, 1].min().round(2), h[:, 1].max().round(2)); continue
         S = (S1, S2)[lib - 1]
         if lib and src not in S.L.clips: print('manca', src, [c for c in S.L.clips if src[:5] in c]); continue
         q, h, d, fr, fl = S.bake(src, fps, loop) if lib else corsa(nm); o = len(buf); buf += np.round(q.clip(-1, 1) * 32767).astype('<i2').tobytes(); buf += np.round(h.clip(-4, 4) * 8191).astype('<i2').tobytes(); buf += b'\0' * ((-len(buf)) % 4)
