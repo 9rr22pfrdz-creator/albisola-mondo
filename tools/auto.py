@@ -213,7 +213,10 @@ class Auto:
         if T.get('faro'): fa = s.lin([('t', *s.fk[-1][[0, 2]]), *T['faro'], ('t', *s.fd[0][[0, 2]])], s.VM); fa[0], fa[-1] = s.fk[-1], s.fd[0]; g = s.p(T['faro'][T['faro_giunto']]); i = int(np.linalg.norm(fa - g, axis=1).argmin()); s.fb1, s.fb2 = s.sf(fa[:i + 1]), s.sf(fa[i:])
         g = s.fb1[-1]
         A = lambda zc, a, b: S.punto(FI, s.arco(zc, a, b)); s.a1, s.a2 = A(S.za, g0, T['muso_giunto']), A(S.za, T['muso_giunto'], 180 - g0); s.a3, s.a4 = A(S.zp, g0, T['coda_giunto']), A(S.zp, T['coda_giunto'], 180 - g0)
-        c2 = s.lin([('f', *g[[2, 1]]), ('f', *(s.a1[-1][[2, 1]] * .45 + g[[2, 1]] * .55 + [.012, 0]), .05), ('f', *s.a1[-1][[2, 1]])], FI); s.c2 = s.sf(c2); s.c2[0], s.c2[-1] = g, s.a1[-1]
+        c2 = s.lin([('f', *g[[2, 1]]), ('f', *(s.a1[-1][[2, 1]] * .45 + g[[2, 1]] * .55 + [.012, 0]), .05), ('f', *s.a1[-1][[2, 1]])], FI); s.c2 = s.sf(c2)
+        if not T.get('faro'):   # coi fari staccati la fuga scavalca il parafango, che lì è tondo e di fianco si vede di striscio: punti a passo uguale sulla lamiera, se no fra muso e fianco resta una lente vuota
+            p = S.punto(FI, infittisci(FI.a2(c2), .0015)); p[0] = g; l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); s.c2 = p[np.unique(np.searchsorted(l, np.linspace(0, l[-1] - 1e-6, int(l[-1] / (.024 * s.K['passo'])) + 2)))]
+        s.c2[0], s.c2[-1] = g, s.a1[-1]
         q = np.linspace(0, 1, 60); th = s.VM.a2(s.a1[:1])[0][0]; s.gm = s.sf(S.punto(s.VM, np.stack([th * q, yb + 0 * q], 1))); s.gm[0][0] = 0; s.gm[-1] = s.a1[0]
         zz = np.linspace(s.a2[-1][2], s.a3[0][2], 30); s.so = s.sf(S.punto(FI, np.stack([zz, yb + 0 * zz], 1))); s.so[0], s.so[-1] = s.a2[-1], s.a3[0]
         # dietro: lato del portellone, fanale, fuga del paraurti
