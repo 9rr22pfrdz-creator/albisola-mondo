@@ -227,6 +227,8 @@ export class Board {
         this.F0[o] = [[0, this.F0[o][0][1]], [q(0.5), q(0.88), [s * (S.W + 0.32), 0.24, zp + 0.24], 0.16], [q(1.0), T1, [s * (S.W + 0.5), 0.09, zp + 0.2], 0.02]];
         this.F0[i] = [[0, this.F0[i][0][1]], [q(0.94), T1, [s * (S.W + 0.34), 0.2, zp - 0.42], 0.24]];
         this.end = [s * (S.W + 0.46), zp - 0.04];
+      } else {   // (gt63) girandosi verso la portiera i piedi si spostano a passetti, non scivolano
+        const x1 = P5[0] + s * 0.06, z1 = P5[1] + 0.12; this.F0[o].push([1.39, 1.51, this.stand(P5[0], P5[1], eb, o), 0.05], [1.64, 1.76, this.stand(x1, z1, eb, o), 0.04]); this.F0[i].push([1.5, 1.63, this.stand(x1, z1, eb, i), 0.05]);
       }
     } else if (k === 'lancio') {   // spalanca la portiera con la spalla e si butta fuori di lato, raccolto (gt63)
       const ry = Math.max(0, S.h - 0.62), zp = this.zp = this.sill(); this.ry = ry; this.hip = S.h - ry;
@@ -381,7 +383,7 @@ export class Board {
     // la prima chiave: da dove si è fermato
     const [hx, hz] = this.local(F, this.hero.x, this.hero.z), hb = this.hero.a - F.yaw;
     this.X[0] = [0, hx]; this.Z[0] = [0, hz]; this.B[0] = [0, this.B[1] ? this.B[1][1] + ang(hb - this.B[1][1]) : hb];
-    if (this.F0 && (this.k === 'car' || this.k === 'steal')) for (const sd of [-1, 1]) this.F0[sd][0] = [0, this.stand(hx, hz, hb, sd)];   // i piedi dove si è fermato davvero
+    if (this.F0 && (this.k === 'car' || this.k === 'steal')) for (const sd of [-1, 1]) { const q = this.stand(hx, hz, hb, sd); this.F0[sd].splice(0, 1, [0, q], sd === 1 ? [0, 0.2, q, 0.06] : [0.05, 0.22, q, 0.05]); }   // i piedi dove si è fermato davvero
     if (this.k === 'steal') {   // l'autista: un vero pedone, seduto al suo posto
       const c = this.t.c; this.ped = this.OCC.seat(c);
       if (this.ped) { this.ped.dead0 = this.ped.dead; this.ped.clip = () => this.PT; this.PT = this.pedSit(c); }
@@ -567,7 +569,7 @@ export class Board {
     T = mix({ ...Z }, { lean: 0.02 + 0.5 * low, cu: 0.15 + 0.5 * low, head: 0.05 + 0.4 * low, hy: this.hip, la: -0.5, ra: -0.45, lf: -0.6, rf: -0.6, az: 0.16 }, bd);
     this.seated = 1 - bd; const p0 = seg(t, s > 0 ? 0 : -SLIDE, s > 0 ? 0.16 : 0.2 - SLIDE); if (this.P0 && p0 < 1) T = mix(this.P0, T, p0);
     if (up > 0) T.hy = lerp(this.hip, 0.95 - 0.12 * low, up); T = mix(T, STAND(), ri); T.cu = lerp(T.cu || 0, 0, ri); T.hz = -s * 0.12 * bell(t, L.bend[0], L.rise[1]);
-    this.feet(T, t, L.passo ? 1 : 1 - seg(t, L.step[1], L.step[1] + 0.12));
+    this.feet(T, t, 1);
     this.armTo(T, inn, this.wheel(F), seg(t, 0.2, 0.38) * (1 - seg(t, L.up[0] - 0.22, L.up[0] + 0.04)));   // si aiuta tenendo il volante
     if (t < L.rise[1]) this.hero.roof = this.roof(1 - bd);
     // chinato non lascia pendere le mani: quella di dentro si spinge sul sedile, quella di fuori sul bordo della portiera
@@ -593,7 +595,6 @@ export class Board {
       this.armTo(T, fr, this.wp(F, P), wE); T.lean += 0.12 * wE; T.chestZ = -s * 0.15 * wE;
       this.walk(T, t, L.shove[0], L.shove[1], 0.35);
     }
-    if (t > L.step[1] && !L.passo) plant(T, seg(t, L.step[1], L.step[1] + 0.12));
     T.r = 62;
     return T;
   }
