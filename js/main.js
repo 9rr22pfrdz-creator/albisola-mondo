@@ -5,11 +5,11 @@ import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt66';
 import { CarAudio } from './audio.js?v=gt66';
 import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt66';
 import { Glass } from './glass.js?v=gt66';
-import { VEHICLES, VEH, specOf, driveModel, driveGeo, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt66';
+import { VEHICLES, VEH, specOf, driveModel, driveGeo, vehTraffic, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt66';
 import { Sgommate } from './sgommate.js?v=gt66';   // segni e fumo delle gomme (gt63)
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt66';
 import { passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt66';
-import { caricaAuto, quandoAuto, autoDi, haGuidata, chiediGuidata, liberaGuidate, quandoGuidata, statoGuidate } from './auto.js?v=gt66';   // auto disegnate a parte (gt64)
+import { caricaAuto, quandoAuto, autoDi, haGuidata, chiediGuidata, chiediVicina, chiediCerchi, daRifare, liberaGuidate, quandoGuidata, quandoVicina, quandoCerchi, statoGuidate } from './auto.js?v=gt66';   // auto disegnate a parte (gt64)
 import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt66';
 import { Officina } from './officina.js?v=gt66';
 import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt66';
@@ -94,7 +94,7 @@ const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5
 
 // ---------------- dati
 const PERSONA_READY = loadPersona('?v=' + V);   // corpo, mosse e trame del protagonista: si scaricano intanto
-caricaAuto('?v=' + V);   // forme, vetri e ruote delle auto disegnate (js/auto.js); finché non arriva, o senza, le fa il generatore
+caricaAuto('?v=' + V);   // misure e modelli lontani delle auto disegnate (js/auto.js), il resto a richiesta; finché non arriva, o senza, le fa il generatore
 loadGente('?v=' + V).catch(() => {});   // corpi e trame della gente (js/gente.js); senza, resta quella a blocchi
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
@@ -811,7 +811,7 @@ function svOpen(g) {
   SV.g = g; SV.st = 'menu'; SV.snap = true; SV.col = NOW.color;
   // il veicolo va dritto sul ponte col muso verso il fondo (lo stacco della camera nasconde lo spostamento)
   const p = roomToWorld(g, 0, 0, Math.max(roomPlan(g).zc, GWT + 0.4 + VEHICLES[NOW.veh].L / 2), _svP);
-  car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
+  if (!NOW.two) chiediCerchi(); car.place(p.x, p.z, g.a); car.y = g.fl; ST.horn = false; audio.horn(false); ST.camYaw = 0; ST.look = 0;
   document.body.classList.add('svc'); $('#svc').classList.remove('hide'); if (car.S.nos) car.nosK = 1; OFF.show(g.name);
   help.tip('officina2', 'In officina puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, sezione Garage, con le sue elaborazioni.', 9);
 }
@@ -908,7 +908,7 @@ function rifaiAuto() {
   world.rifaiAuto(); traffic.rifaiAuto(); GLASSES.rifai(VEHICLES.filter((v) => autoDi(v.P)).map((v) => v.i));
   for (const M of modelli()) if (!M.dis && autoDi(VEHICLES[M.veh].P)) rifaiModello(M);
 }
-const modelli = () => [NOW, ...LEFT.map((o) => o.M), ...traffic.cars.map((c) => c.own)].filter((M) => M && !M.H);
+const tutti = () => [NOW, ...LEFT.map((o) => o.M), ...traffic.cars.map((c) => c.own)].filter(Boolean), modelli = () => tutti().filter((M) => !M.H);
 // lo stesso veicolo con la forma nuova: danni, portiere aperte, elaborazione e colore restano
 function rifaiModello(M) {
   const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => p.kind === 'door' && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c); N.wheels.forEach((w, i) => { const q = M.wheels[i]; if (q && !w.prop) { w.spin.rotation.x = q.spin.rotation.x; w.steer.rotation.y = q.steer.rotation.y; } });
@@ -918,17 +918,25 @@ function rifaiModello(M) {
   if (u) { for (const q of traffic.cars) if (q.dmg === u) q.dmg = M.dmg; }   // il traffico tiene i danni anche sulla sua scheda
 }
 // (gt65) il modello intero delle auto disegnate arriva quando serve: si chiede per quelle entro 25 metri (e, facendo il modello, per ogni auto che ne
-// prende uno suo); appena c'è, chi guidava o urtava la scocca vicina prende il suo. Mai con una portiera in mano o mentre brucia
-let guidT = 0, guidL = 0;
-quandoGuidata((mod) => { const f = () => { for (const v of VEHICLES) if (v.P.mod === mod && haGuidata(v.P)) driveGeo(v.i); }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2000 }); else setTimeout(f, 300); });   // la geometria si fa in un momento libero: pronta al primo urto
+// prende uno suo); appena c'è, chi guidava o urtava una forma provvisoria prende il suo. Mai con una portiera in mano o mentre brucia.
+// (gt67) Così anche la vicina, quella della sosta e del traffico: si chiede un po' prima che serva, tanto prima quanto più si va forte, e prima delle
+// intere (da: metri; quelle in mano vengono davanti a tutte). Le geometrie si fanno nei momenti liberi, una per volta
+let guidT = 0, guidL = 0; const LIBERI = [];
+function libero(f) { LIBERI.push(f); if (LIBERI.length === 1) giraLibero(); }
+function giraLibero() { const f = () => { try { LIBERI[0](); } catch (e) { console.warn('auto:', e.message); } LIBERI.shift(); if (LIBERI.length) giraLibero(); }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 60); }
+const diForma = (mod) => VEHICLES.filter((v) => v.P.mod === mod && autoDi(v.P));
+quandoGuidata((mod) => libero(() => { for (const v of diForma(mod)) if (haGuidata(v.P)) driveGeo(v.i); }));   // pronta al primo urto
+quandoVicina((mod) => libero(() => { for (const v of diForma(mod)) vehTraffic(v.i); traffic.rifaiAuto(); world.rifaiAuto(); }));   // chi era in strada con la lontana prende la sua
+quandoCerchi(() => { for (const M of tutti()) if (M.tune && M.tune.dis) lookOf(M); if (SV.st === 'menu') OFF.mark(); });   // chi aveva la ruota provvisoria, anche in anteprima
 function guidate(dt) {
-  if ((guidT -= dt) > 0) return; guidT = 0.25; const x = ST.mode === 'car' ? car.x : hero.x, z = ST.mode === 'car' ? car.z : hero.z;
+  if ((guidT -= dt) > 0) return; guidT = 0.25; const A = ST.mode === 'car', x = A ? car.x : hero.x, z = A ? car.z : hero.z, R = world.vicino + 14 + (A ? 1.6 * car.speed : 0);
   for (const M of modelli()) {
-    const P = VEHICLES[M.veh].P; if (!M.dis || !chiediGuidata(P) || !M.bozza || M.dead || (M.dmg && (M.dmg.dead || M.dmg.fireT >= 0)) || BOARD.tiene(M)) continue;
+    if (!M.dis || !daRifare(VEHICLES[M.veh].P, M.bozza) || M.dead || (M.dmg && (M.dmg.dead || M.dmg.fireT >= 0)) || BOARD.tiene(M)) continue;
     rifaiModello(M); if (M === NOW && SV.st === 'menu') OFF.mark(); break;   // uno per giro. In officina si rimette il pezzo che si stava guardando
   }
-  for (const c of traffic.cars) if (!c.two && !c.own && Math.hypot(c.x - x, c.z - z) < 25) chiediGuidata(VEHICLES[c.k].P);
-  world.parkedIn(x, z, 25, (c) => chiediGuidata(VEHICLES[c._v].P));
+  const serve = (P, d) => { if (d < R) chiediVicina(P, 1 + d); if (d < 25) chiediGuidata(P, 100 + d); };
+  for (const c of traffic.cars) if (!c.two && !c.own) serve(VEHICLES[c.k].P, Math.hypot(c.x - x, c.z - z));
+  world.parkedIn(x, z, R, (c, d) => serve(VEHICLES[c._v].P, d));
   if ((guidL -= 0.25) <= 0) { guidL = 20; liberaGuidate(); }
 }
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
@@ -2948,6 +2956,7 @@ function devModo(v) { OPT.dev = v; if (v) OPT.devVisto = true; saveOpt(); if (v)
 const tuneDi = (t) => { const f = window.__game.tuneSummary, r = f && t ? f(t, 20) : ''; return r ? String(r).replace(/^Elaborata: /, '').split(', ').map((q) => q[0].toUpperCase() + q.slice(1)) : []; };   // elaborazioni montate, se le officine le fanno (js/tuning.js)
 const condiz = (vd, dead) => (dead ? 'Distrutto: ne arriva uno nuovo' : !vd || vd.hp > HP.MAX * 0.95 ? 'Come nuovo' : vd.hp > HP.MAX * 0.6 ? 'Ammaccato' : 'Malridotto');
 function garageVoci() {
+  for (const e of G.garage) if (VEHICLES[VEH[e.k]]) chiediVicina(VEHICLES[VEH[e.k]].P);   // (gt67) se me ne faccio portare uno, il suo modello c'è già
   const di = (f) => (f(NOW) ? { M: NOW, qui: true } : LEFT.find((o) => f(o.M) && !o.wreck) || {}), dista = (o) => { const [x, z] = herePos(); return fmtDist(Math.hypot(o.x - x, o.z - z)) + ' da te'; };
   const una = (id, v, c, vd, t, f) => { const o = di(f), M = o.M, dove = !M ? 'In garage' : o.qui ? (M.dead ? 'Distrutto' : ST.mode === 'car' ? 'Ci sei sopra' : dista(car)) : dista(o); return { id, n: v.n, d: v.d, col: c, stato: dove, sopra: !!o.qui && ST.mode === 'car' && !M.dead, tune: tuneDi((M && M.tune) || t), righe: [['Dov\'è', dove], ['Condizioni', condiz(M && M.dmg ? M.dmg.state() : vd, M && M.dead)]] }; };
   return [una('mae', VEHICLES[VEH.maestrale], G.heroC, null, G.heroT, (M) => VEHICLES[M.veh].hero), ...G.garage.filter((e) => VEHICLES[VEH[e.k]]).map((e) => una(e.id, VEHICLES[VEH[e.k]], e.c, e.vd, e.t, (M) => M.reg === e.id))];

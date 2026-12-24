@@ -1,5 +1,5 @@
 # Carrozzerie dei veicoli: modelli costruiti da uno script (bpy senza finestra). Serve il modulo bpy (pip install bpy).
-#   python tools/auto.py                                    tutte: data/auto.bin (vicine, lontane, ruote) e data/auto/<forma>.bin (la guidata di ognuna)
+#   python tools/auto.py                                    tutte: data/auto.bin (le lontane, che si scaricano all'avvio) e data/auto/ (vicine, guidate e cerchi, a richiesta): tools/pacchi.py dice cosa va dove
 #   python tools/auto.py --solo citycar /cartella/prova.bin   solo queste forme (separate da virgole), con le loro ruote, tutto in un file di prova
 # Lo stesso ingresso dà sempre lo stesso file, con uno o più processi (--processi, di norma due). --memoria /cartella: le forme già costruite si ritrovano lì, e si rifanno solo quelle cambiate.
 # Le tabelle stanno in tools/forme/<scocca>.py, un file per scocca con tutte le sue versioni. Ogni file ha:
@@ -64,6 +64,7 @@ from auto_ruote import CERCHI, ruota, pinza
 from auto_dentro import abitacolo, cuscino, posto
 import auto_fari
 from auto_tinte import *
+from pacchi import impacca
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
@@ -830,7 +831,10 @@ def ruota_cotta(k, l, r, larg, quota, **_):
     Z = ruota(k, l, r, larg, quota)
     if l != 'lontana': buio([(Z, 0)], strada=False, lungo=.10, forza=.7)
     return Z
-def una_ruota(k): F = File(); m = {**dict(r=.31, larg=.205, quota=.66, pinza=(74, 76, 80)), **CERCHI[k].get('misure', {})}; return F, dict(r=m['r'], larg=m['larg'], scala=SCALA, livelli={l: blocco(F, ruota_cotta(k, l, **m)) for l in LIVELLI}, pinza=blocco(F, pinza(m['r'], m['larg'], m['quota'], m['pinza'])))
+def una_ruota(k):   # le voci senza dati, e a parte ogni livello nel suo File: {livello: (File, descrizione)}. La pinza sta con la guidata
+    m = {**dict(r=.31, larg=.205, quota=.66, pinza=(74, 76, 80)), **CERCHI[k].get('misure', {})}; L = {}
+    for l in LIVELLI: F = File(); L[l] = F, dict(livelli={l: blocco(F, ruota_cotta(k, l, **m))}, **(dict(pinza=blocco(F, pinza(m['r'], m['larg'], m['quota'], m['pinza']))) if l == 'guidata' else {}))
+    return dict(r=m['r'], larg=m['larg'], scala=SCALA), L, []
 def fai(P, T, livello, cotto=True):   # un livello completo: carrozzeria, abitacolo, buio
     A = Auto(P, T, livello); hi = livello == 'guidata'
     if livello != 'lontana': abitacolo(P, A.Z, A.I, hi, larga=round(P['W'] - .125, 4), posti=T.get('posti', 5), aperta=bool(A.ap), colori=T.get('interni'), pelle=lambda x, z: float(A.S.sopra(x, z)), fianco=lambda y, z: float(A.S.largo(y, z)))
@@ -839,12 +843,12 @@ def fai(P, T, livello, cotto=True):   # un livello completo: carrozzeria, abitac
         for z, l, d in zip((A.S.za, A.S.zp), due(T['larga_ruota']), due(T['ruota_dentro'])): W = ruota(T['ruota'], 'vicina', P['wr'], l, CERCHI[T['ruota']]['misure']['quota']); W.sposta(lambda p: p + np.array([P['W'] - d, P['wr'], z])); R.unisci(W)
         buio([(A.Z, 1), (A.I, 0), (A.A, 1)], ombra=[(R, 1)], lungo=.5, forza=.72, **(dict(dentro_min=.72) if A.ap else {}))   # senza tetto dentro c'è il cielo
     A.Z.unisci(A.M); return A
-def una_forma(k):   # quello che va nel file di tutte, e a parte la guidata
-    P, T = SHAPES[k], TRATTI[k]; F, G = File(), File(); liv = {}; detto = []; avvisi = []
+def una_forma(k):   # come una_ruota; l'altezza interna sta con la lontana, che c'è sempre. In fondo quello che c'è da dire a chi costruisce
+    P, T = SHAPES[k], TRATTI[k]; L = {}; detto = []; avvisi = []
     for l in LIVELLI:
-        A = fai(P, T, l); H = G if l == 'guidata' else F; avvisi += A.avvisi; B = A if l == 'guidata' else B
-        liv[l] = dict(corpo=coppia(H, A.Z, A.I), parti=dict(ala=coppia(H, A.A, None), **({'lenti': coppia(H, A.V, None, tutto_vetro=True)} if len(A.V) else {}))); detto.append(f"{k} {l}: {2 * (len(A.Z) + len(A.A) + len(A.V)) + len(A.I)} triangoli (corpo {len(A.Z) * 2}, interi {len(A.I)}, alettone {len(A.A) * 2}, lenti {len(A.V) * 2})")
-    return F, dict(P=P, impronta=impronta(P), scala=SCALA, ruota=T['ruota'], livelli=liv, altezza=B.altezza(F), att=B.att()), G, detto + [f'  avviso {k}: {t}' for t in avvisi]
+        A = fai(P, T, l); F = File(); avvisi += A.avvisi; B = A if l == 'guidata' else B
+        L[l] = F, dict(livelli={l: dict(corpo=coppia(F, A.Z, A.I), parti=dict(ala=coppia(F, A.A, None), **({'lenti': coppia(F, A.V, None, tutto_vetro=True)} if len(A.V) else {})))}); detto.append(f"{k} {l}: {2 * (len(A.Z) + len(A.A) + len(A.V)) + len(A.I)} triangoli (corpo {len(A.Z) * 2}, interi {len(A.I)}, alettone {len(A.A) * 2}, lenti {len(A.V) * 2})")
+    F, J = L['lontana']; J['altezza'] = B.altezza(F); return dict(P=P, impronta=impronta(P), scala=SCALA, ruota=T['ruota'], att=B.att()), L, detto + [f'  avviso {k}: {t}' for t in avvisi]
 def nome_memoria(che, k):   # cambia se cambiano la ricetta (tools/auto*.py), la tabella della forma o la sua ruota
     d = repr((SHAPES[k], TRATTI[k], CERCHI[TRATTI[k]['ruota']]) if che == 'forma' else CERCHI[k]); L = sorted(glob.glob(os.path.join(QUI, 'auto*.py'))) + (sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))) if ' at 0x' in d else [])   # una funzione nella tabella non si legge: allora contano tutti i file
     return f"{che}_{k}_{hashlib.sha1((d + ''.join(open(f).read() for f in L)).encode()).hexdigest()[:16]}"
@@ -859,19 +863,12 @@ def lavoro(che, k, extra, memoria=None):   # una forma o una ruota in un process
 def esporta(out=OUT, solo=None, processi=2, extra=(), memoria=None):
     raccogli(extra); forme = list(SHAPES) if not solo else solo; manca = [k for k in forme if k not in SHAPES]
     if manca: sys.exit(f"forme sconosciute: {' '.join(manca)}. Ci sono: {' '.join(SHAPES)}")
-    ruote = list(CERCHI) if not solo else list(dict.fromkeys(TRATTI[k]['ruota'] for k in forme)); L = [('forma', k, extra) for k in forme] + [('ruota', k, extra) for k in ruote]; F = File(); J = {'ver': 1, 'forme': {}, 'ruote': {}}; peso = {}
+    ruote = list(CERCHI) if not solo else list(dict.fromkeys(TRATTI[k]['ruota'] for k in forme)); L = [('forma', k, extra) for k in forme] + [('ruota', k, extra) for k in ruote]; R = {'forma': {}, 'ruota': {}}
     with ThreadPoolExecutor(max(1, processi)) as pool:
-        for (che, k, _), r in zip(L, pool.map(lambda t: lavoro(*t, memoria), L)):
-            if che == 'ruota': J['ruote'][k] = F.unisci(*r); continue
-            f, q, g, detto = r; print('\n'.join(detto), flush=True); gu = q['livelli'].pop('guidata'); q = F.unisci(f, q)
-            if solo: q['livelli'] = {'guidata': F.unisci(g, gu), **q['livelli']}   # nel file di prova sta tutto insieme
-            else: H = File(); peso[k] = scrivi(os.path.join(os.path.splitext(out)[0], k + '.bin'), H, dict(ver=1, forma=k, impronta=q['impronta'], guidata=H.unisci(g, gu)))
-            J['forme'][k] = q
-    scrivi(out, F, J)
-    if not solo:   # via le guidate di forme che non ci sono più
-        d = os.path.splitext(out)[0]; [os.remove(os.path.join(d, f)) for f in os.listdir(d) if f.endswith('.bin') and f[:-4] not in SHAPES]
+        for (che, k, _), (q, pezzi, detto) in zip(L, pool.map(lambda t: lavoro(*t, memoria), L)): R[che][k] = q, pezzi; detto and print('\n'.join(detto), flush=True)
+    impacca(out, R['forma'], R['ruota'], bool(solo))
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(description='Costruisce le auto disegnate.'); a.add_argument('uscita', nargs='?', help='file da scrivere (senza: data/auto.bin e data/auto/<forma>.bin)'); a.add_argument('--solo', help='solo queste forme, separate da virgole: tutto in un file di prova'); a.add_argument('--processi', type=int, default=2)
+    a = argparse.ArgumentParser(description='Costruisce le auto disegnate.'); a.add_argument('uscita', nargs='?', help='file da scrivere (senza: data/auto.bin e data/auto/)'); a.add_argument('--solo', help='solo queste forme, separate da virgole: tutto in un file di prova'); a.add_argument('--processi', type=int, default=2)
     a.add_argument('--forme', action='append', default=[], help='un file di forme in più, fuori da tools/forme (per provare)'); a.add_argument('--memoria', help='una cartella fuori dal repository dove tenere le forme già costruite: si rifanno solo quelle con la tabella cambiata (o tutte, se cambia la ricetta)'); a.add_argument('--pezzo', help=argparse.SUPPRESS); a = a.parse_args(); extra = tuple(os.path.abspath(f) for f in a.forme)
     if a.pezzo:
         raccogli(extra); che, k = a.pezzo.split(':')

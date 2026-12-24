@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { VEHICLES, VEH, specOf, driveModel, vehHi, nomeCasa, cE } from './vehicles.js?v=gt66';
 import { carMatOwn } from './models.js?v=gt66';
-import { autoDi, chiediGuidata } from './auto.js?v=gt66';
+import { autoDi, haVicina, chiediVicina, daRifare } from './auto.js?v=gt66';
 import { Car } from './car.js?v=gt66';
 import { tuneValue, tuneSummary } from './tuning.js?v=gt66';
 import { Geo } from './workshop.js?v=gt66';
@@ -209,7 +209,8 @@ export function posterArt(g, W, H, S, q, sl, bg) {
 }
 function poster(room, S, q, x, y, z, ny, bg, w = 1.5, h = 0.95) {
   const R = rng(room.seed + ':' + q.i), sl = pick(R, SLOGAN[S.type]);
-  canvasPlane(room, 512, 320, w, h, (g, W, H) => posterArt(g, W, H, S, q, sl, bg), x, y, z, ny);
+  const m = canvasPlane(room, 512, 320, w, h, (g, W, H) => posterArt(g, W, H, S, q, sl, bg), x, y, z, ny).material.map, P = VEHICLES[q.i].P;
+  if (!haVicina(P)) room.quadri.push(() => chiediVicina(P, 1) && (posterArt(m.image.getContext('2d'), 512, 320, S, q, sl, bg), m.needsUpdate = true));   // (gt67) il fianco si disegna dal modello vicino: se deve ancora arrivare, si ridisegna quando c'è
 }
 // cartellino del prezzo su un leggio accanto al veicolo
 function priceTag(room, S, q, x, z, ny) {
@@ -235,7 +236,7 @@ function showModel(room, i, c, y = 0, refl = true) {
   if (refl) { const R = M.group.clone(); R.scale.y = -1; R.position.y = -y; g.add(R); }   // specchiato sotto il pavimento (che lascia passare un po')
   return { g, M, su: y, refl };
 }
-// (gt65) il modello intero è arrivato: prende il posto della scocca vicina, stesso punto e stesso colore
+// (gt65) è arrivato il modello intero, o uno migliore di quello che c'è: ne prende il posto, stesso punto e stesso colore
 function rifaiModello(room, s) {
   const g = s.g, su = g.parent, c = s.M.u.uPaint.value.getHex(); dropModel(room, s); Object.assign(s, showModel(room, s.q.i, c, s.su, s.refl)); s.g.position.copy(g.position); s.g.rotation.copy(g.rotation); su.add(s.g);
 }
@@ -434,7 +435,7 @@ export function buildAuto(def, R) {
   const w = moto ? Math.round(span(R, 10.5, 13) * 2) / 2 : Math.round(span(R, 15, 19) * 2) / 2, d = moto ? Math.round(span(R, 9, 11) * 2) / 2 : Math.round(span(R, 12.5, 15) * 2) / 2;
   const h = moto ? Math.round(span(R, 3.7, 4.2) * 10) / 10 : Math.round(span(R, 4.3, 4.9) * 10) / 10, hw = w / 2, mir = R() < 0.5 ? -1 : 1, X = (x) => x * mir;
   const room = new Room({ w, d, h, door: def.w || 1.3 }); mats();
-  room.seed = def.id; room.vmats = []; room.show = []; room.MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); room.LITM = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  room.seed = def.id; room.vmats = []; room.show = []; room.quadri = []; room.MAT = new THREE.MeshLambertMaterial({ vertexColors: true }); room.LITM = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   room.own.push({ dispose: () => { room.MAT.dispose(); room.LITM.dispose(); for (const m of room.vmats) m.dispose(); } });
   const { B, L } = room, dw = room.dw;
   // pavimento a lastre grandi, vetrate dal basso fin quasi al soffitto, muri bianchi, soffitto chiaro
@@ -530,7 +531,7 @@ export function buildAuto(def, R) {
   const B2 = room.finish({ counter: { buy: [bx, bz], clerk: [cl.x, cl.z] } });
   return Object.assign(B2, {
     stock: S, show: room.show, tt: ts,
-    update(dt) { tt.rotation.y += dt * 0.22; for (const s of room.show) if (s.M.dis && chiediGuidata(VEHICLES[s.q.i].P) && s.M.bozza) rifaiModello(room, s); },
+    update(dt) { tt.rotation.y += dt * 0.22; for (const s of room.show) if (s.M.dis && daRifare(VEHICLES[s.q.i].P, s.M.bozza)) rifaiModello(room, s); if (room.quadri.length) room.quadri = room.quadri.filter((f) => !f()); },
     // il veicolo n dell'assortimento davanti alla camera: quello in sala, o sulla pedana al posto di quello di punta
     exhibit(n) {
       const q = S.list[n]; let s = room.show.find((x) => x.q === q);

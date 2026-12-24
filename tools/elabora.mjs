@@ -160,7 +160,7 @@ for (const v of VV.filter((q) => q.ev)) {
 // ---------------------------------------------------------------- 7) quello che si vede
 {
   const leggi = async (f) => { const b = fs.readFileSync(path.join(root, f)); return A.scomprimi(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); }, w = console.warn; console.warn = () => { };
-  const F = A.leggiAuto(await leggi('data/auto.bin')); for (const k of Object.keys(F.H.forme)) A.leggiGuidata(k, await leggi(`data/auto/${k}.bin`)); console.warn = w;   // le auto disegnate, intere come quando si guidano
+  const F = A.leggiAuto(await leggi('data/auto.bin')); for (const k of Object.keys(F.H.forme)) { A.leggiVicina(k, await leggi(`data/auto/vicine/${k}.bin`)); A.leggiGuidata(k, await leggi(`data/auto/${k}.bin`)); } A.leggiCerchi(await leggi('data/auto/cerchi.bin')); console.warn = w;   // le auto disegnate, intere come quando si guidano
   const RC = new THREE.Raycaster(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; }, piedi = []; let cerchi = 0;
   for (const v of VV) {
     if (v.finta || v.hero) continue; const M = V.driveModel(v.i, 0x883311); M.veh = v.i; const u = M.mat.userData.u, f0 = u.uFin.value.x; L.applyLook(M, {});

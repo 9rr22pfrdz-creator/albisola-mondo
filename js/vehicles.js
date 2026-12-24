@@ -10,7 +10,7 @@ import { segnaRuota, perTraffico } from './ruote.js?v=gt66';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt66';
 import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt66';   // velivoli (gt59)
 import { VOLO } from './volo.js?v=gt66';
-import { autoDi, quandoAuto, quandoGuidata, chiediGuidata, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt66';   // forme disegnate a parte (gt64)
+import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt66';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -539,7 +539,8 @@ const HI = new Map(), LO = new Map();
 const BASE = {}; for (const v of VEHICLES) if (v.s && !v.mod && !v.o && !BASE[v.s]) BASE[v.s] = v;
 const propria = (v) => { const B = BASE[v.s], o = v.o; if (!B || v === B) return false; if (!v.mod) return !!(o && (o.L || o.bar || o.stripe || o.cargoCol)); return !(!v.P.p3 !== !B.P.p3 && v.casa === B.casa && v.gen === B.gen && ['hr', 'y0', 'L', 'W'].every((k) => v.P[k] === B.P[k])); };
 const modelGeo = (P, hi, wheels = true, rider = null) => (P.air ? airGeo(P.k, hi) : P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : autoDi(P) ? scoccaAuto(autoDi(P), P, hi ? (wheels ? 'vicina' : 'guidata') : 'lontana', VETRI) : carModelGeo(P, hi, wheels));
-export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
+// (gt67) la vicina di una disegnata arriva quando serve (js/main.js, guidate): finché non c'è fa le sue veci la lontana, che ha i vetri opachi e non si tiene qui
+export function vehHi(i) { let g = HI.get(i); if (!g) { if (!haVicina(VEHICLES[i].P)) return vehLo(i); g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
 export function vehLo(i) { const v = VEHICLES[i], sua = propria(v), key = sua ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.mod && !sua ? BASE[v.s].P : v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
 const RIDER = new Map();
@@ -552,8 +553,8 @@ export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P; if (P.air) return airModel(P, i, colorHex);   // velivoli: le parti mobili le tiene il loro rig (js/aerei.js)
   const mat = carMaterial();
   mat.userData.u.uPaint.value.per(v).setHex(colorHex);
-  const bozza = !chiediGuidata(P), geo = driveGeo(i);   // bozza (gt65): il modello intero non è ancora arrivato, intanto c'è la scocca vicina; chi tiene il modello lo cambia quando arriva (js/main.js, js/dealer.js)
-  const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
+  const bozza = provvisorio(P); if (bozza > 1) chiediVicina(P); chiediGuidata(P); const geo = driveGeo(i);   // bozza (gt65): il modello intero non è ancora arrivato, intanto c'è la scocca vicina (1) o la lontana (2); chi tiene il modello lo cambia quando arriva di meglio (js/main.js, js/dealer.js)
+  const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; bodyM.userData.scocca = true; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
   const wheels = [], F = P.L / 2;
   if (P.boat || P.plane) {   // in mare: niente ruote; l'idrovolante ha l'elica (gira come una ruota, attorno al suo asse)
     mat.userData.u.uShell.value = 0;   // il rovescio è lo scafo stesso
@@ -595,7 +596,7 @@ export function warmTasks() {
   for (const i of order) {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
     if (v.P.air) { out.push(...airWarm(v.P.k)); continue; }
-    out.push(() => driveGeo(i));
+    out.push(() => { if (haGuidata(v.P)) driveGeo(i); });   // (gt67) i livelli non ancora arrivati si preparano quando arrivano (js/main.js)
     if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo)), () => vehLo(i));   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
   }
   return out;
@@ -603,6 +604,8 @@ export function warmTasks() {
 // (gt64) è arrivato il file delle auto disegnate: via le geometrie fatte intanto col generatore, si rifanno alla prossima richiesta. Chi le
 // ha già in scena le cambia da sé (js/main.js). Restano in memoria solo quelle ancora in uso
 quandoAuto(() => { for (const v of VEHICLES) if (v.P.L && !v.hero && !v.two && !v.boat && !v.plane && autoDi(v.P)) { HI.delete(v.i); LO.delete(v.s); LO.delete(v.k); driveModel.cache.delete(v.i); } });
-quandoGuidata((mod) => { for (const v of VEHICLES) if (v.P.mod === mod) { const g = driveModel.cache.get(v.i); if (g) { g.dispose(); driveModel.cache.delete(v.i); } } });   // (gt65) arrivata o buttata via: chi la sta ancora disegnando la ricarica da sé
+const viaGuidata = (v) => { const g = driveModel.cache.get(v.i); if (g) { g.dispose(); driveModel.cache.delete(v.i); } };
+quandoGuidata((mod) => { for (const v of VEHICLES) if (v.P.mod === mod) viaGuidata(v); });   // (gt65) arrivata o buttata via: chi la sta ancora disegnando la ricarica da sé
+quandoVicina((mod) => { for (const v of VEHICLES) if (v.P.mod === mod) { HI.delete(v.i); if (!haGuidata(v.P)) viaGuidata(v); } });
 // barche e idrovolante: il veicolo del catalogo per ogni tipo di barca dei dati del mare (data/barche.json)
 export const BOAT_VEH = { gozzo: 'gozzo', gommone: 'delfino', motoscafo: 'ricciola', cabinato: 'cernia', acquascooter: 'murena', idrovolante: 'albatro' };

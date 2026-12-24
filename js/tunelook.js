@@ -5,7 +5,7 @@
 // le ruote salgono di altrettanto, così restano a terra e chi è seduto dentro scende con la scocca.
 import * as THREE from 'three';
 import { VEHICLES, wheelGeo } from './vehicles.js?v=gt66';
-import { autoDi, attDi, assettoDi, corsaDi, ruotaAuto, quandoAuto } from './auto.js?v=gt66';   // (gt64) punti di attacco delle forme disegnate
+import { autoDi, attDi, assettoDi, corsaDi, ruotaAuto, quandoAuto, quandoCerchi, chiediCerchi } from './auto.js?v=gt66';   // (gt64) punti di attacco delle forme disegnate
 import { lin, GLASS, GLASS_T, CAR_MAT } from './models.js?v=gt66';
 import { cleanTune, RIMS, NEON, FLAME, DISEGNI } from './tuning.js?v=gt66';
 
@@ -109,12 +109,13 @@ export function neonLevel(M, k) {
 }
 
 // ---------------------------------------------------------------- cerchi: il disegno e il colore (gt65)
-// Le ruote disegnate di data/auto.bin vanno bene su tutte: raggio della gomma dell'auto, larghezza sua, stesso ingombro di quelle di serie. Se il
-// file non è arrivato, o non ha quel disegno, resta la ruota di serie
-let FATTE = 0; quandoAuto(() => { FATTE++; });
+// Le ruote disegnate vanno bene su tutte: raggio della gomma dell'auto, larghezza sua, stesso ingombro di quelle di serie. Intere stanno in
+// data/auto/cerchi.bin, che si chiede quando qualcuno ne monta una: intanto c'è la stessa ruota con meno triangoli, e chi ha il modello lo riveste
+// quando il file arriva (js/main.js). Senza auto.bin, o se non ha quel disegno, resta la ruota di serie
+let FATTE = 0; quandoAuto(() => { FATTE++; }); quandoCerchi(() => { FATTE++; });
 function ruotaDi(v, P, side, dis, hex, post = false) {
   const n = FATTE && DISEGNI[dis] && DISEGNI[dis][1]; if (!n) return v.hero ? null : wheelGeo(P, true, side, hex, post);
-  const m = autoDi(v.P), R = m && m.att.ruote && m.att.ruote[post ? 'post' : 'ant'], larg = (R && R.larg) || 0.2;
+  chiediCerchi(); const m = autoDi(v.P), R = m && m.att.ruote && m.att.ruote[post ? 'post' : 'ant'], larg = (R && R.larg) || 0.2;
   try { return ruotaAuto({ ruota: n, scala: 0.0001, att: { ruote: { ant: { larg } } } }, { wr: v.P.wr }, 'guidata', side, hex); } catch (e) { return v.hero ? null : wheelGeo(P, true, side, hex, post); }
 }
 // le ruote della Maestrale sono fatte di pezzi: con un disegno scelto si nascondono quelli e se ne mostra uno solo al loro posto
@@ -160,7 +161,7 @@ export function applyLook(M, t0, H = null) {
   // vetri: stesso shader, un grado di scuro in più. Anche quelli delle portiere già staccate dalla scocca
   const g = t.vet || 0; if ((K.vet || 0) !== g) { K.vet = g; const to = g ? GLASS_T[g - 1] : GLASS, is = (m) => m === GLASS || GLASS_T.includes(m); G.traverse((o) => { if (o.isMesh && Array.isArray(o.material) && o.material.some(is)) o.material = o.material.map((m) => (is(m) ? to : m)); }); }
   // pezzi aggiunti
-  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.k + '|' + t.ala + (dis ? (M.bozza ? '|v' : '|d') : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
+  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.k + '|' + t.ala + (dis ? '|' + (M.bozza || 0) : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
   if (M.ala) M.ala.visible = !t.ala;   // l'alettone di serie lascia il posto a quello montato
   part(M, K, 'sca', H ? (t.sca > 1 ? 2 : 0) : t.sca || 0, dis ? 7 : undefined, () => [H ? once('scaM', () => merge([-0.47, -0.61].flatMap((x) => [[tube(0.043, 0.16, -x, 0.3, -2.06), '#ffffff']]))) : once('sca|' + v.k + '|' + t.sca, () => pipeGeo(v, t.sca)), H ? PIPE : M.mat]);
   const neo = t.neo ? (t.neoS || 0) + 1 : 0;

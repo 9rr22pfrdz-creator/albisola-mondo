@@ -8,7 +8,7 @@ import { solida } from './solida.js?v=gt66';
 import { propGeos, umbrellaGeos } from './models.js?v=gt66';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt66';
 import { VEHICLES, RARE, vehHi, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt66';
-import { autoDi } from './auto.js?v=gt66';
+import { autoDi, haVicina } from './auto.js?v=gt66';
 import { tintaIstanza } from './tinte.js?v=gt66';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt66';
 import { PorticoBuilder } from './portici.js?v=gt66';
@@ -767,7 +767,7 @@ export class World {
       const nh = new Map(); let nl = 0;
       for (const c of S.items) {
         if (c._gone) continue;
-        const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli
+        const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = !(dis && !haVicina(VEHICLES[c._v].P)) && dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli. (gt67) Finché la vicina non è arrivata resta la lontana, dov'è
         let set, slot;
         if (near) {
           set = S.hi.get(c._v);
@@ -788,13 +788,15 @@ export class World {
       fin(S.lo, nl);
     }
   }
+  // fin dove le auto in sosta disegnate hanno il modello vicino (carLod): chi le chiede guarda un po' più in là
+  get vicino() { return this.opts.bassa ? 23 : 41; }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
-  rifaiAuto() { for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
+  rifaiAuto() { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
   // f(auto) per ogni auto in sosta entro r da un punto
-  parkedIn(x, z, r, f) {
+  parkedIn(x, z, r, f) { let dd;   // f(auto, distanza)
     for (const t of this.tiles.values()) {
       if (!t.cars || x < t.ox - r || z < t.oz - r || x > t.ox + this.TILE + r || z > t.oz + this.TILE + r) continue;
-      for (const S of t.cars) for (const c of S.items) if (!c._gone && !(c._b && c._b.dead) && Math.hypot(c[0] - x, c[1] - z) < r) f(c);
+      for (const S of t.cars) for (const c of S.items) if (!c._gone && !(c._b && c._b.dead) && (dd = Math.hypot(c[0] - x, c[1] - z)) < r) f(c, dd);
     }
   }
   // auto in sosta entro r da un punto (per salirci): la più vicina non abbattuta, o null

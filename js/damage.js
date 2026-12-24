@@ -224,7 +224,7 @@ export class Dmg {
     this.def = [];   // mesh deformabili: { m, rest (posizioni a riposo), toG (matrice a riposo mesh → gruppo), toM (inversa) }
     for (const m of meshes) {
       const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
-      const big = m.geometry.attributes.position.count > 600 && m.userData.pezzo === undefined;
+      const big = (m.userData.scocca || m.geometry.attributes.position.count > 600) && m.userData.pezzo === undefined;   // scocca: lo dice chi ha fatto il modello (js/vehicles.js), anche quando è la lontana, che ha pochi vertici
       if (big) {   // scocca: divisa in pezzi (gt52: il taglio di una scocca al suo posto si fa una volta per modello e poi si copia)
         const same = rel.equals(I4), memo = same && SPLIT.get(m.geometry);
         let parts;
