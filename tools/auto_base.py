@@ -32,14 +32,14 @@ def smin(a, b, r, m=2.3):
 
 # ---- viste: come si proietta un punto del piano sulla superficie. a3: piano -> raggio (origine, direzione verso dentro); a2: punto -> piano
 class Vista:
-    def __init__(s, tipo, c=0.): s.t = tipo; s.c = c
+    def __init__(s, tipo, c=0.): s.t = tipo; s.c, s.l = c if isinstance(c, tuple) else (c, 2.2); s.fronte, s.dietro = s.c > 0, s.c < 0   # l: quanto sono lunghi i raggi del giro (di più, se l'asse sta lontano dal muso)
     def raggio(s, q):
         u, v = np.asarray(q, float).T; o = np.zeros(len(u)); i = np.ones(len(u))
         if s.t == 'fianco': return np.stack([o + 1.3, v, u], 1), np.stack([-i, o, o], 1), 1.3      # (z, y)
         if s.t == 'davanti': return np.stack([u, v, o + 3.5], 1), np.stack([o, o, -i], 1), 3.
         if s.t == 'dietro': return np.stack([u, v, o - 3.5], 1), np.stack([o, o, i], 1), 3.
         if s.t == 'alto': return np.stack([u, o + 2.4, v], 1), np.stack([o, -i, o], 1), 2.2          # (x, z)
-        if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * 2.2, -d, 2.2   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
+        if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * s.l, -d, s.l   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
     def a2(s, p):
         x, y, z = np.asarray(p, float).T
         return np.stack(dict(fianco=(z, y), davanti=(x, y), dietro=(x, y), alto=(x, z), giro=(np.arctan2(np.maximum(x, 0.), z - s.c), y))[s.t], 1)   # x mai sotto zero: dietro, sulla mezzeria, l'angolo salterebbe da pi a -pi
@@ -55,6 +55,11 @@ class Pelle:
             p = o + d * b; g = s.G(*p.T) >= 0; k = g & ~ok; lo[k] = a; hi[k] = b; ok |= g
             if ok.all(): break
         for _ in range(26): m = (lo + hi) / 2; p = o + d * m[:, None]; g = s.G(*p.T) >= 0; hi = np.where(g, m, hi); lo = np.where(g, lo, m)
+        if not ok.all() and not vuoto and vista.t == 'fianco':   # proprio sul filo di una cresta il pieno è più sottile di un passo, o la corda fra due punti gli passa sopra: si riprova fitto, scendendo di qualche millimetro
+            P = o + d * hi[:, None]
+            for giu in (0, .001, .003, .006):
+                k = np.flatnonzero(~ok); p = s.punto(vista, q[k] - [0, giu], 900, True); v = ~np.isnan(p[:, 0]); P[k[v]] = p[v]; ok[k[v]] = True
+                if ok.all(): return P
         if not ok.all() and not vuoto: raise ValueError(f'raggio a vuoto ({vista.t}): {q[~ok][:4].tolist()}')
         return np.where(ok[:, None], o + d * hi[:, None], np.nan)
     def normale(s, p, h=.0015):
@@ -238,7 +243,11 @@ class Falda:
                 for u in (.001, .002, .004, .006):   # dove il bordo è il profilo stesso (la cresta di un parafango vista di fianco) la corda gli passa sopra di un pelo: si cerca la pelle poco più dentro
                     m = np.isnan(p).any(1)
                     if m.any(): p[m] = S.punto(s.v, q[m] + d[m] * u, vuoto=True)
-                P3[nuovi] = p if not np.isnan(p).any() else S.punto(s.v, q)
+                p = p if not np.isnan(p).any() else S.punto(s.v, q); P3[nuovi] = p
+                if getattr(S, 'creste', 0):   # creste=1: sulla corda di una cresta (un bordo, l'incrocio di due contorni), che passa sopra la pelle, il raggio la manca e tocca l'altro versante, più in là: lì il punto resta sulla corda
+                    a, b = np.array(E).T; q = np.array(V) / k2; W = np.array(V3); u = uv[nuovi]; e = q[b] - q[a]; t = np.clip(((u[:, None] - q[a]) * e).sum(2) / np.maximum((e * e).sum(1), 1e-14), 0, 1); d = np.linalg.norm(u[:, None] - q[a] - t[..., None] * e, axis=2); j = d.argmin(1); t = t[np.arange(len(j)), j][:, None]
+                    w = W[a[j]] + t * (W[b] - W[a])[j]; o = p - w; k = np.nonzero((d.min(1) < .012) & ((o * s.v.raggio(u)[1]).sum(1) > np.where(j < nc, .06, .08)))[0]
+                    if len(k): g = S.punto(s.v, (q[a[j]] + t * e[j])[k]); k = k[(np.linalg.norm(g - w[k], axis=1) > .03) & (np.linalg.norm(p[k] - g, axis=1) < np.linalg.norm(o[k], axis=1))]; p[k] = w[k]; P3[nuovi] = p   # non dove la pelle c'è, solo vista di taglio
             e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0); e = e[~(orlo[e[:, 0]] & orlo[e[:, 1]] & (np.abs(e[:, 0] - e[:, 1]) <= 1))]
             um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
             if s.torce and prova < 4:
