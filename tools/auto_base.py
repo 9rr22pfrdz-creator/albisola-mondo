@@ -290,7 +290,7 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5,
             b = Z.b[a]; pm = Z.pm[a]
             for i in range(len(p)):
                 if 10 <= pm[i] <= 14: continue
-                mn = (porte_min if 2 <= Z.z[a][i] <= 5 else dentro_min) if pm[i] == 8 else .8 if pm[i] in (2, 3, 20) else .12   # luci: una parabola chiara riempie il suo vano
+                mn = (porte_min if 2 <= Z.z[a][i] <= 5 else dentro_min) if pm[i] == 8 else .8 if pm[i] in (2, 3, 20, 23) else .12   # luci: una parabola chiara riempie il suo vano
                 cen = p[i].mean(0)
                 for j in range(3):
                     u = nn[i, j]

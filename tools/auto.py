@@ -29,6 +29,7 @@ QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
 from auto_base import *
 from auto_ruote import CERCHI, ruota, pinza
 from auto_dentro import abitacolo, cuscino, posto
+import auto_fari
 from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
@@ -413,6 +414,7 @@ class Auto:
         T = s.T; base = dict(giu=.030, fondo=(206, 208, 211), muro=(112, 115, 119), strisce=(), proiettori=()); L = [(unisci(s.fa, s.fb2[::-1], s.fb1[::-1]), T['faro_dentro'])] if T.get('faro') else []; L += [(s.giro(q, s.VM), a) for a in T.get('fari', ()) for q in s.giri(a, s.VM)]
         for con, D in L: s.un_faro(f, con, {**base, **D}, con is L[0][0] and bool(T.get('faro')))
     def un_faro(s, f, con, L, unito):
+        if L.get('pezzi') is not None: return auto_fari.faro(s, f, con, L, unito)   # fatto a pezzi (tools/auto_fari.py): lenti, guide di luce, cubetti, lamelle, vetri rigati, palpebre
         K = s.K; p = L['proiettori']; s.fari_.append(s.S.punto(DA, [(p[0][0], s.q(p[0][1]))])[0] if p else con.mean(0)); unito and f.pezzo(con, 0)
         if K.get('lontana'): f.regione(con, pm=2, col=L.get('lontano') or ((150, 153, 158) if sum(L['fondo']) > 300 else (70, 72, 76))); return
         hi = K['pareti']; f.regione(con, col=FUGA if hi else FILO); c1 = s.dentro_(con, .0045 if hi else .008, s.VM); g = L['giu'] * (1 if hi else .55)
