@@ -7,8 +7,9 @@
 //   oltre, se le mani arrivano al bordo saltando: resta appeso; avanti o salto si tira su, indietro si lascia, di lato si sposta.
 // Le pose sono procedurali, da pose chiave scritte nel sistema del bordo: mani e caviglie hanno posizioni nel mondo e le ossa ci
 // arrivano da sole (cinematica inversa), col corpo nuovo e col «Classico». Solo per il protagonista: gli altri Walker non cambiano.
-import { VEHICLES, headRoom } from './vehicles.js?v=gt63';
-import { legTo, handTo } from './occupants.js?v=gt63';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt64';
+import { quandoAuto } from './auto.js?v=gt64';
+import { legTo, handTo } from './occupants.js?v=gt64';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const INF = Infinity, R = 0.3, GR = 9.8;
@@ -41,7 +42,7 @@ function tetto(c, x, z) {
 }
 // quota della carrozzeria sopra la strada, a lf metri dal centro lungo il veicolo e ls di lato: cofano, parabrezza, tetto, cassone;
 // di lato il tetto finisce prima delle portiere e i vetri scendono fino alla linea di cintura. Tabella 41 x 9, fatta una volta per tipo
-const PROF = new Map(), NL = 8;
+const PROF = new Map(), NL = 8; quandoAuto(() => PROF.clear());
 export function altoVeic(vt, lf, ls = 0) {
   const v = VEHICLES[vt]; if (!v) return INF; const P = v.P; if (P && (P.boat || P.plane)) return INF; if (v.two) return v.bici ? 0.95 : 0.98;
   let T = PROF.get(vt); if (!T) {

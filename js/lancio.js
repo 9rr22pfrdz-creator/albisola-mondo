@@ -3,7 +3,7 @@
 // strattone, seduto nell'imbracatura con le mani ai comandi, gambe pronte vicino a terra, corpo molle, schianto. Il volo è in js/para.js.
 // Spazio: quello dell'eroe (x a sinistra, y in su, z avanti); a riposo il corpo è in piedi, braccia lungo i fianchi, rotazioni a zero.
 import * as THREE from 'three';
-import { BI, qmul, qax, qnl, qrot, qinv, qdir, ik2, add, nrm, cross } from './persona.js?v=gt63';
+import { BI, qmul, qax, qnl, qrot, qinv, qdir, ik2, add, nrm, cross } from './persona.js?v=gt64';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // una posa: [braccio 3, avambraccio 3, coscia 3, stinco 3 (direzioni, lato sinistro: il destro è specchiato), piede disteso, schiena inarcata, testa indietro]; D: il destro, se è diverso

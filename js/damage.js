@@ -3,13 +3,17 @@
 // Vale per qualunque modello guidabile (la Maestrale GT e i veicoli del catalogo): la scocca viene divisa in pezzi in base
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
-import { VEHICLES, driveGeo } from './vehicles.js?v=gt63';
+import { VEHICLES, driveGeo } from './vehicles.js?v=gt64';
+import { autoDi, quandoAuto } from './auto.js?v=gt64';
+import { LENTE_ROTTA } from './models.js?v=gt64';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
 // Così i veicoli si accartocciano come prima e reggono molti più urti prima di fumare, bruciare ed esplodere.
 export const TOUGH = 12;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const _lin = (r, g, b) => new THREE.Color(r / 255, g / 255, b / 255).convertSRGBToLinear().toArray(), FONDO = _lin(222, 223, 219);   // targa: fondo e segni (tools/auto.py, TARGA e SEGNI)
+const SEGNI = [[62, 64, 68], [122, 124, 126], [78, 80, 84], [164, 165, 165], [66, 68, 72], [100, 102, 106], [70, 72, 76], [126, 128, 131]].map((c) => _lin(...c));
 // quanto "regge" un veicolo: i mezzi pesanti incassano di più, le utilitarie leggere meno
 export const robust = (v) => clamp(Math.sqrt(1300 / Math.max(300, v.m || 1300)), 0.38, 1.25);
 
@@ -23,7 +27,7 @@ export function layoutOf(i) {
   if (v.two) { const P = v.P; return (v.layout = v.layout || { F: P.L / 2, R: -P.L / 2, W: P.W, y0: 0.3, hb: 0.9, hr: P.hr, eng: [0, 0.55, 0.1], hood: null, doors: [], dy: [0, 0], bf: null, br: null, trunk: null }); }
   if (v.layout) return v.layout;
   const P = v.P, F = P.L / 2, R = -F, W = P.W, hf = P.hh - P.nose * 0.55, tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);
-  const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;
+  const bz = P.bz ?? F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = P.zf ?? F - P.dA - 0.12, d3 = P.zd ?? R + P.eC + 0.2;
   const doors = P.two ? [] : P.van || P.bed ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
   const L = { F, R, W, y0: P.y0, hb: P.hb, hr: P.hr, eng: [0, Math.max(P.hh, P.hb) * 0.95, P.dA > 0.5 ? F - Math.min(1.0, P.dA * 0.55) : F - 0.5],
     hood: P.dA > 0.45 && !P.two ? { z0: F - P.dA + 0.04, z1: F - 0.06, y: P.hh - 0.14 } : null,
@@ -31,8 +35,15 @@ export function layoutOf(i) {
    
     bf: P.two ? null : { z: F - 0.3, y: hf - 0.05 }, br: P.two ? null : { z: R + 0.3, y: Math.min(tt - 0.16, P.y0 + 0.5) },
     trunk: !P.two && !P.bed && !P.van && P.eD > 0.3 ? { z0: R + 0.08, z1: R + P.eD - 0.03, y: P.yD - 0.12 } : null };
+  const m = autoDi(P), q = m && m.att.pezzi;   // (gt64) forma disegnata: i pezzi sono già divisi nel file, qui servono cerniere e misure
+  if (q) {
+    if (q.porte && q.porte[0]) L.dy = q.porte[0].y; if (q.cofano) L.hood = { z0: q.cofano.z0, z1: q.cofano.z1, y: q.cofano.y };
+    if (q.baule) { L.trunk = null; L.hatch = { z: q.baule.z1, y: q.baule.y, hy: q.baule.alto }; }
+    if (m.att.motore) L.eng = m.att.motore;
+  }
   return (v.layout = L);
 }
+quandoAuto(() => { for (const v of VEHICLES) if (!v.hero && !v.two && !v.boat && !v.plane && autoDi(v.P)) v.layout = null; });
 // a quale pezzo appartiene un triangolo (centro c, normale n): 0 scocca, 1 cofano, 2-5 portiere, 6 paraurti davanti, 7 dietro, 8 baule
 function partOf(L, cx, cy, cz, nx, ny, nz) {
   if (L.bf && cz > L.bf.z && cy < L.bf.y) return 6;
@@ -104,13 +115,14 @@ function cutGeo(geo, L) {
   return ng;
 }
 // divide una mesh (anche con più materiali) in pezzi: restituisce Map id → geometria (posizioni a riposo, nel sistema del gruppo)
+// le forme disegnate (js/auto.js) dicono già di ogni triangolo a che pezzo appartiene (userData.pz)
 function splitGeo(geo, L) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
+  const g = geo.index ? geo.toNonIndexed() : geo, PZ = geo.userData.pz;
   const pos = g.attributes.position.array, nT = pos.length / 9;
   const groups = g.groups.length ? g.groups : [{ start: 0, count: nT * 3, materialIndex: 0 }];
   const mat = new Uint8Array(nT); for (const gr of groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
   const PM = g.attributes.pm && g.attributes.pm.array, pid = new Uint8Array(nT), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let t = 0; t < nT; t++) {
+  if (PZ) pid.set(PZ); else for (let t = 0; t < nT; t++) {
     if (PM && PM[t * 3] > 7) continue;
     const o = t * 9; a.set(pos[o], pos[o + 1], pos[o + 2]); b.set(pos[o + 3], pos[o + 4], pos[o + 5]); c.set(pos[o + 6], pos[o + 7], pos[o + 8]);
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
@@ -135,21 +147,33 @@ function splitGeo(geo, L) {
   return out;
 }
 // cardine di ogni pezzo (dove ruota quando è allentato) e verso di apertura
-function hingeOf(L, id, side) {
+function hingeOf(L, id, side, dis) {
   if (id === 1) return { p: new THREE.Vector3(0, L.hood.y + 0.12, L.hood.z0), ax: 'x', s: -1, max: 1.1 };
   if (id === 8) return L.hatch ? { p: new THREE.Vector3(0, L.hatch.hy, L.hatch.z), ax: 'x', s: 1, max: 1.2 } : { p: new THREE.Vector3(0, L.trunk.y + 0.1, L.trunk.z1), ax: 'x', s: 1, max: 1.0 };
   if (id >= 2 && id <= 5) { const [, z1] = L.doors[(id - 2) >> 1], x = id % 2 === 0 ? L.W : -L.W; return { p: new THREE.Vector3(x * 0.98, 0, z1), ax: 'y', s: x > 0 ? -1 : 1, max: 1.25 }; }
-  const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: 0.5 };
+  const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: dis ? 0.05 : 0.5, giu: dis ? 0.04 : 0.2 };   // allentato pende da un lato: quello di una forma disegnata resta agganciato di qua e di là scende di sei o sette centimetri, senza scoprire la ruota
 }
 
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
 const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
 const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.DoubleSide });   // il vano sotto un pezzo staccato
+const TELAIO = new THREE.MeshLambertMaterial({ color: '#6c7074', side: THREE.DoubleSide }), GUSCIO = new THREE.MeshLambertMaterial({ color: '#36373a', side: THREE.DoubleSide });   // forme disegnate: traversa e staffe dietro il paraurti, e la plastica del passaruota
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
+// vertici che a riposo stanno nello stesso punto con la stessa normale: { id per vertice, n gruppi, r normale media a riposo }
+function gruppi(g) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, id = new Uint32Array(p.length / 3), M = new Map();
+  for (let i = 0; i < p.length; i += 3) { const k = Math.round(p[i] * 2e3) + ',' + Math.round(p[i + 1] * 2e3) + ',' + Math.round(p[i + 2] * 2e3) + ',' + Math.round(n[i] * 12) + ',' + Math.round(n[i + 1] * 12) + ',' + Math.round(n[i + 2] * 12); let q = M.get(k); if (q === undefined) M.set(k, q = M.size); id[i / 3] = q; }
+  const r = new Float32Array(M.size * 3); for (let o = 0; o < p.length; o += 9) { const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; for (let k = 0; k < 3; k++) { const i = id[o / 3 + k] * 3; r[i] += x; r[i + 1] += y; r[i + 2] += z; } }
+  for (let i = 0; i < r.length; i += 3) { const l = Math.hypot(r[i], r[i + 1], r[i + 2]) || 1; r[i] /= l; r[i + 1] /= l; r[i + 2] /= l; }
+  return { id, n: M.size, r };
+}
+// quanto si può spostare la lamiera di ogni pezzo di una forma disegnata, in metri: le portiere hanno il pannello interno, cofano e portellone
+// sono lastre rigide, che più che accartocciarsi si aprono; un paraurti è di plastica: cede di sette centimetri, poi si strappa e cade
+const DURI = [0.28, 0.17, 0.11, 0.11, 0.11, 0.11, 0.07, 0.07, 0.10];
 const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliate, per geometria di modello (gt52)
 // materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
-export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER];
+export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER, TELAIO, GUSCIO, LENTE_ROTTA];
 
 // ---- vetri (gt56): ogni triangolo di vetro (attributo pm da 6 a 6.98, js/models.js) appartiene a una lastra: W parabrezza, R lunotto,
 // S finestrino davanti, Q finestrini dietro, V quelli di pulmini e corriere (uno ogni metro e mezzo), + lato guida, - l'altro
@@ -163,22 +187,22 @@ export function paneOf(pm, x, z) {
 // Elenco [{ t, glass, pane }] in ordine di distanza: solo le facce verso chi spara (il vetro si passa, la lamiera ferma il colpo)
 export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
   const out = [], v = VEHICLES[veh];
-  const scan = (pos, pm, T, X0 = 0, Z0 = 0) => {
+  const scan = (pos, pm, T, X0 = 0, Z0 = 0, I = null) => {   // I: indici (le forme disegnate); senza, triangoli di fila
     let x0 = ox, y0 = oy, z0 = oz, ex = dx, ey = dy, ez = dz;
     if (T) { _v.set(ox, oy, oz).applyMatrix4(T); _w.set(dx, dy, dz).transformDirection(T); x0 = _v.x; y0 = _v.y; z0 = _v.z; ex = _w.x; ey = _w.y; ez = _w.z; }
-    for (let i = 0; i < pos.length; i += 9) {
-      const q = pm ? pm[i / 3] : 1; if (q > 7) continue;
-      const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], ux = pos[i + 3] - ax, uy = pos[i + 4] - ay, uz = pos[i + 5] - az, wx = pos[i + 6] - ax, wy = pos[i + 7] - ay, wz = pos[i + 8] - az;
+    for (let k = 0, n = I ? I.length : pos.length / 3; k < n; k += 3) {
+      const i = (I ? I[k] : k) * 3, j = (I ? I[k + 1] : k + 1) * 3, l = (I ? I[k + 2] : k + 2) * 3, q = pm ? pm[i / 3] : 1; if (q > 7) continue;
+      const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], ux = pos[j] - ax, uy = pos[j + 1] - ay, uz = pos[j + 2] - az, wx = pos[l] - ax, wy = pos[l + 1] - ay, wz = pos[l + 2] - az;
       const px = ey * wz - ez * wy, py = ez * wx - ex * wz, pz = ex * wy - ey * wx, det = ux * px + uy * py + uz * pz; if (Math.abs(det) < 1e-9) continue;
       const tx = x0 - ax, ty = y0 - ay, tz = z0 - az, a = (tx * px + ty * py + tz * pz) / det; if (a < 0 || a > 1) continue;
       const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, b = (ex * qx + ey * qy + ez * qz) / det; if (b < 0 || a + b > 1) continue;
       const t = (wx * qx + wy * qy + wz * qz) / det; if (t < 0 || t > max) continue;
-      const g = isGlass(q); out.push({ t, glass: g, back: det < 0, pane: g ? paneOf(q, ax + (ux + wx) / 3 + X0, az + (uz + wz) / 3 + Z0) : null });
+      const g = isGlass(q); out.push({ t, glass: g, back: det < 0, pane: g ? paneOf(q, ax + (ux + wx) / 3 + X0, az + (uz + wz) / 3 + Z0) : null, qui: g ? [ox + dx * t, oy + dy * t, oz + dz * t] : null });
     }
   };
   if (D && D.ready) {
     for (const e of D.def) { const g = e.m.geometry; if (g.index || !e.m.visible || !e.m.parent || !e.m.parent.visible) continue; e.m.updateMatrix(); const T = _m.copy(e.m.matrix); if (e.m.parent !== D.M.group) { e.m.parent.updateMatrix(); T.premultiply(e.m.parent.matrix); } scan(g.attributes.position.array, g.attributes.pm && g.attributes.pm.array, T.clone().invert(), e.toG.elements[12], e.toG.elements[14]); }
-  } else if (!v.hero && !v.two && !v.boat && !v.plane) { const g = driveGeo(veh); scan(g.attributes.position.array, g.attributes.pm.array, null); }
+  } else if (!v.hero && !v.two && !v.boat && !v.plane) { const g = driveGeo(veh); scan(g.attributes.position.array, g.attributes.pm.array, null, 0, 0, g.index && g.index.array); }
   return out.sort((a, b) => a.t - b.t);
 }
 
@@ -195,19 +219,20 @@ export class Dmg {
     G.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.matrixWorld).invert();
     const meshes = []; G.traverse((o) => { if (o.isMesh && !wheelSet.has(o) && !o.userData.fx) meshes.push(o); });   // userData.fx: luci sotto la scocca (js/tunelook.js), non sono lamiera
     const pivots = new Map(), side = Math.random() < 0.5 ? 1 : -1;
-    const pivot = (id) => { let p = pivots.get(id); if (!p) { const h = hingeOf(L, id, side); p = new THREE.Group(); p.position.copy(h.p); G.add(p); p.updateMatrixWorld(true);
+    const pivot = (id) => { let p = pivots.get(id); if (!p) { const h = hingeOf(L, id, side, this.M.dis); p = new THREE.Group(); p.position.copy(h.p); G.add(p); p.updateMatrixWorld(true);
       pivots.set(id, p); this.parts.push({ id, kind: KIND[id], piv: p, h, st: 0, hp: 0, ang: 0, av: 0, rest: h.p.clone() }); } return p; };
     this.def = [];   // mesh deformabili: { m, rest (posizioni a riposo), toG (matrice a riposo mesh → gruppo), toM (inversa) }
     for (const m of meshes) {
       const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
-      const big = m.geometry.attributes.position.count > 600;
+      const big = m.geometry.attributes.position.count > 600 && m.userData.pezzo === undefined;
       if (big) {   // scocca: divisa in pezzi (gt52: il taglio di una scocca al suo posto si fa una volta per modello e poi si copia)
         const same = rel.equals(I4), memo = same && SPLIT.get(m.geometry);
         let parts;
         if (memo) parts = memo.map(([id, pg]) => [id, pg.clone()]);   // (memo è un elenco [id, geometria])
         else {
           const geo = m.geometry.clone(); geo.applyMatrix4(rel);
-          const cg = L.doors.length ? cutGeo(geo, L) : geo; parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
+          geo.userData.pz = m.geometry.userData.pz; const cg = L.doors.length && !geo.userData.pz ? cutGeo(geo, L) : geo; parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
+          if (this.M.dis) for (const pg of parts.values()) pg.userData.grp = gruppi(pg);
           if (same && !this.M.ownGeo) SPLIT.set(m.geometry, [...parts].map(([id, pg]) => [id, pg.clone()]));
         }
         for (const [id, pg] of parts) {
@@ -215,7 +240,7 @@ export class Dmg {
           if (id === 0) { G.add(mm); } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }
           mm.updateMatrixWorld(true);
           const toG = new THREE.Matrix4().multiplyMatrices(inv, mm.matrixWorld);
-          this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null });
+          this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null, grp: pg.userData.grp, max: this.M.dis ? DURI[id] : 0.32 });
         }
         m.parent.remove(m); if (this.M.ownGeo) m.geometry.dispose();
       } else this.small(m, rel, inv, pivot);   // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
@@ -224,8 +249,8 @@ export class Dmg {
     for (const p of this.parts) { const bb = new THREE.Box3().setFromObject(p.piv), inv2 = new THREE.Matrix4().copy(G.matrixWorld).invert(); p.c = bb.getCenter(new THREE.Vector3()).applyMatrix4(inv2); }
   }
   small(m, rel, inv, pivot) {
-    m.geometry = m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
-    const id = partOf(this.L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0), p = id && pivot(id);
+    m.geometry = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
+    const id = m.userData.pezzo ?? partOf(this.L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0), p = id && pivot(id);   // pezzo: chi lo monta dice dove sta
     if (p) p.attach(m);
     m.updateMatrixWorld(true);
     const toG = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
@@ -256,19 +281,19 @@ export class Dmg {
       const d = Math.hypot(p.c.x - lx, p.c.z - lz) - (p.kind === 'door' ? 0.45 : p.kind === 'bump' ? 0.8 : 0.5), reach = R + 0.4;
       if (d > reach) continue;
       const w = d <= 0 ? 1 : (1 - d / reach) ** 1.5, add = Math.max(0, amount - 25) * w; p.hp += add;
-      const [loose, off] = p.kind === 'bump' ? [160, 380] : p.kind === 'door' ? [220, 520] : [190, 450];
+      const [loose, off] = p.kind === 'bump' ? [160, this.M.dis ? 330 : 380] : p.kind === 'door' ? [220, 520] : [190, 450];
       if ((p.hp > off && p.st === 1) || add > off * 0.8) this.detach(p, dx, dz, amount);
-      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = 2 + Math.random() * 3; }
+      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') this.under(p); }
     }
     if (lz > L.F - 0.8 && amount > 60) this.lampF = true;
     if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
   }
-  dent(lx, ly, lz, dx, dz, depth, R) {
+  dent(lx, ly, lz, dx, dz, depth, R, solo) {   // solo: su un pezzo nato dopo (la traversa dietro il paraurti)
     const P = _v.set(lx, ly, lz), Dg = _w.set(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7, hurt = new Map();
-    for (const e of this.def) {
+    for (const e of solo ? [solo] : this.def) {
       const a = e.m.geometry.attributes.position, arr = a.array, rest = e.rest; let touched = false;
       if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
-      const toM = e.toM, toG = e.toG, col = e.m.geometry.attributes.color;
+      const mx = e.max || 0.32, toM = e.toM, toG = e.toG, col = e.m.geometry.attributes.color;
       for (let i = 0; i < arr.length; i += 3) {
         const gx = toG.elements[0] * arr[i] + toG.elements[4] * arr[i + 1] + toG.elements[8] * arr[i + 2] + toG.elements[12];
         const gy = toG.elements[1] * arr[i] + toG.elements[5] * arr[i + 1] + toG.elements[9] * arr[i + 2] + toG.elements[13];
@@ -278,20 +303,22 @@ export class Dmg {
         // spinta verso l'interno, un po' schiacciata in basso, con grinze; mai oltre 32 cm dalla forma originale
         let nx = gx + Dg.x * k, ny = gy - k * 0.25 * (0.5 + n), nz = gz + Dg.z * k;
         const r0x = toG.elements[0] * rest[i] + toG.elements[4] * rest[i + 1] + toG.elements[8] * rest[i + 2] + toG.elements[12], r0y = toG.elements[1] * rest[i] + toG.elements[5] * rest[i + 1] + toG.elements[9] * rest[i + 2] + toG.elements[13], r0z = toG.elements[2] * rest[i] + toG.elements[6] * rest[i + 1] + toG.elements[10] * rest[i + 2] + toG.elements[14];
-        const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > 0.32) { nx = r0x + ox * 0.32 / ol; ny = r0y + oy * 0.32 / ol; nz = r0z + oz * 0.32 / ol; }
+        const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > mx) { nx = r0x + ox * mx / ol; ny = r0y + oy * mx / ol; nz = r0z + oz * mx / ol; }
+        if (this.M.dis) ny = Math.max(ny, r0y - 0.05 * clamp((r0y - 0.25) / 0.3, 0, 1));   // la lamiera rientra, non cola: il fondo e i bordi bassi non scendono verso la strada
         arr[i] = toM.elements[0] * nx + toM.elements[4] * ny + toM.elements[8] * nz + toM.elements[12];
         arr[i + 1] = toM.elements[1] * nx + toM.elements[5] * ny + toM.elements[9] * nz + toM.elements[13];
         arr[i + 2] = toM.elements[2] * nx + toM.elements[6] * ny + toM.elements[10] * nz + toM.elements[14];
         // vernice graffiata e vetri incrinati
         if (col && f > 0.25) { const c = col.array, pm = e.m.geometry.attributes.pm ? e.m.geometry.attributes.pm.array[i / 3] : 1;
-          if (pm === 1) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
+          if (pm > 0.5 && pm < 1.5) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
           else if (isGlass(pm)) { if (f > 0.3) { const j = Math.floor(i / 9) * 9, k0 = paneOf(pm, (rest[j] + rest[j + 3] + rest[j + 6]) / 3 + toG.elements[12], (rest[j + 2] + rest[j + 5] + rest[j + 8]) / 3 + toG.elements[14]); hurt.set(k0, Math.max(hurt.get(k0) || 0, f)); } }
+          else if (this.M.dis && pm >= 2 && pm <= 3) { if (f > 0.3) { const s = pm === 2 ? 0.62 : 0.5; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; } }   // luci disegnate: la parabola resta una parabola, ma spenta e sporca
           else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; e.m.geometry.attributes.pm.array[i / 3] = 0; e.m.geometry.attributes.pm.needsUpdate = true; } }
         touched = true;
       }
-      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
+      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; if (e.grp) { this.targa(e); this.liscia(e); } else this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
     }
-    for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k);   // vetri: un colpo li incrina, uno forte li manda in pezzi
+    for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k, [lx, ly, lz]);   // vetri: un colpo li incrina, uno forte li manda in pezzi
   }
   // normali piatte nei triangoli toccati: la lamiera accartocciata prende la luce a spigoli
   creases(g, lx, ly, lz, R, toG) {
@@ -304,7 +331,45 @@ export class Dmg {
     }
     g.attributes.normal.needsUpdate = true;
   }
+  // forme disegnate: i segni scuri della targa sono quadretti appoggiati sul fondo chiaro, che ha pochi vertici: a piegarsi per conto loro
+  // finirebbero sotto. Seguono il triangolo del fondo su cui stanno. I due colori sono quelli di tools/auto.py (targa)
+  targa(e) {
+    const p = e.m.geometry.attributes.position.array, r = e.rest;
+    if (!e.tg) {
+      const c = e.m.geometry.attributes.color.array, pm = e.m.geometry.attributes.pm.array, di = (i, k) => pm[i / 3] === 0 && Math.abs(c[i] - k[0]) + Math.abs(c[i + 1] - k[1]) + Math.abs(c[i + 2] - k[2]) < 0.004, F = []; e.tg = [];
+      for (let t = 0; t < r.length; t += 9) if (di(t, FONDO)) F.push(t);
+      if (F.length) for (let i = 0; i < r.length; i += 3) if (SEGNI.some((k) => di(i, k))) {
+        let m = 1e9, q = null;
+        for (const t of F) {   // coordinate baricentriche viste di faccia (x, y)
+          const x1 = r[t + 3] - r[t], y1 = r[t + 4] - r[t + 1], x2 = r[t + 6] - r[t], y2 = r[t + 7] - r[t + 1], D = x1 * y2 - x2 * y1; if (Math.abs(D) < 1e-7) continue;
+          const x = r[i] - r[t], y = r[i + 1] - r[t + 1], u = (x * y2 - x2 * y) / D, v = (x1 * y - x * y1) / D, f = Math.max(-u, -v, u + v - 1); if (f < m) { m = f; q = [i, t, 1 - u - v, u, v]; }
+        }
+        if (q && m < 0.05) e.tg.push(q);
+      }
+    }
+    for (const [i, t, a, b, d] of e.tg) for (let k = 0; k < 3; k++) p[i + k] = r[i + k] + (p[t + k] - r[t + k]) * a + (p[t + 3 + k] - r[t + 3 + k]) * b + (p[t + 6 + k] - r[t + 6 + k]) * d;
+  }
+  // forme disegnate: la lamiera si piega morbida. La normale di ogni vertice gira quanto girano in media le facce attorno (nello stesso
+  // gruppo a riposo, così gli spigoli veri restano spigoli), con un po' della faccia sola per far vedere le grinze
+  liscia(e) {
+    const g = e.m.geometry, p = g.attributes.position.array, n = g.attributes.normal.array, r = e.rest, G = e.grp.id, N = e.grp.n, S = new Float32Array(N * 3), mosso = new Uint8Array(N), nT = p.length / 9, F = new Float32Array(nT * 3), tocca = [];
+    if (!e.rn) e.rn = n.slice();
+    for (let t = 0; t < nT; t++) {
+      const o = t * 9; let m = 0; for (let k = 0; k < 9; k++) m = Math.max(m, Math.abs(p[o + k] - r[o + k]));
+      const q = (a) => { const ax = a[o + 3] - a[o], ay = a[o + 4] - a[o + 1], az = a[o + 5] - a[o + 2], bx = a[o + 6] - a[o], by = a[o + 7] - a[o + 1], bz = a[o + 8] - a[o + 2]; return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]; };
+      const d = q(p); let dx = d[0], dy = d[1], dz = d[2]; const l = Math.hypot(dx, dy, dz) || 1; F[t * 3] = dx / l; F[t * 3 + 1] = dy / l; F[t * 3 + 2] = dz / l;
+      if (m > 1e-4) { tocca.push(t); for (let k = 0; k < 3; k++) mosso[G[t * 3 + k]] = 1; }
+      for (let k = 0; k < 3; k++) { const i = G[t * 3 + k] * 3; S[i] += dx; S[i + 1] += dy; S[i + 2] += dz; }
+    }
+    for (let i = 0; i < N * 3; i += 3) { const l = Math.hypot(S[i], S[i + 1], S[i + 2]) || 1; S[i] /= l; S[i + 1] /= l; S[i + 2] /= l; }
+    const R0 = e.grp.r; for (const t of tocca) for (let k = 0; k < 3; k++) {
+      const v = t * 9 + k * 3, i = G[t * 3 + k] * 3; let x = e.rn[v] + (S[i] - R0[i]) * 1.15, y = e.rn[v + 1] + (S[i + 1] - R0[i + 1]) * 1.15, z = e.rn[v + 2] + (S[i + 2] - R0[i + 2]) * 1.15; const f = 0.22; x += F[t * 3] * f; y += F[t * 3 + 1] * f; z += F[t * 3 + 2] * f;
+      const l = Math.hypot(x, y, z); if (l < 1e-3) continue; n[v] = x / l; n[v + 1] = y / l; n[v + 2] = z / l;
+    }
+    g.attributes.normal.needsUpdate = true;
+  }
   breakLamp(m) {
+    if (m.userData.lente) { m.material = LENTE_ROTTA; return; }   // il vetro di un faro disegnato si scheggia, dietro si vede ancora la parabola
     const name = m.material && m.material.color ? m.material.color.getHexString() : '';
     if (m.material && (m.material.isMeshBasicMaterial || /fffbe8|f4f8ff|7a0d0d|c77a1c/.test(name))) m.material = BROKEN_LAMP;
   }
@@ -318,6 +383,7 @@ export class Dmg {
   under(p) {
     if (p.under) return; p.under = true;
     const G = this.M.group;
+    if (this.M.dis) { if (p.kind === 'bump') this.sottoParaurti(p); return; }   // forme disegnate: sotto cofano e portellone c'è già il vano
     for (const e of this.def) {
       if (e.small || e.m.parent !== p.piv) continue;
       const g = new THREE.BufferGeometry(), pos = new Float32Array(e.rest.length), nrm = e.m.geometry.attributes.normal;
@@ -331,6 +397,26 @@ export class Dmg {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, UNDER); G.add(m); (this.unders || (this.unders = [])).push(m);
     }
+  }
+  // forme disegnate: dietro il paraurti la plastica scura dei passaruota (la sua stessa pelle a riposo, tirata dentro tutta insieme: faccia per
+  // faccia verrebbe un riccio) e, davanti a lei, la traversa di lamiera grigia con le due staffe. Prendono i colpi già presi
+  sottoParaurti(p) {
+    const G = this.M.group, L = this.L, av = p.id === 6, z0 = av ? L.F : L.R, s = Math.sign(z0), I = new THREE.Matrix4(), monta = (pos, mat, max) => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); G.add(m); (this.unders || (this.unders = [])).push(m);
+      const e = { m, rest: g.attributes.position.array.slice(), toG: I, toM: I, col: null, max, sotto: true }; for (const d of this.dents) this.dent(...d, e); this.def.push(e);
+    };
+    const bordo = new Map();   // per fette di 10 cm di larghezza, quanto sporge il paraurti alla quota della traversa
+    for (const e of this.def.slice()) {
+      if (e.small || e.m.parent !== p.piv) continue;
+      const pm = e.m.geometry.attributes.pm.array, T = e.toG.elements, r = e.rest, pos = [];
+      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } pos.push(x * 0.93, 0.42 + (y - 0.42) * 0.88, z + (z0 - z) * 0.10 - s * 0.20); }
+      if (pos.length) monta(pos, GUSCIO, 0.24);
+    }
+    const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, X = [-0.6, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.6], pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const sez = (x) => { const z = (Z(x) + Z(0)) / 2 - s * (0.085 + 0.12 * x * x); return [[x, 0.45, z], [x, 0.55, z], [x, 0.55, z - s * 0.05], [x, 0.45, z - s * 0.05]]; };   // scatolato alto 10 cm
+    for (let i = 0; i + 1 < X.length; i++) { const A = sez(X[i]), B = sez(X[i + 1]); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); } quad(...sez(-0.6)); quad(...sez(0.6));
+    for (const x of [-0.42, 0.42]) { const [a, , , b] = sez(x), z = b[2], z1 = z - s * 0.32, S = (q) => [[x - 0.04, 0.46, q], [x + 0.04, 0.46, q], [x + 0.04, 0.54, q], [x - 0.04, 0.54, q]], A = S(z), B = S(z1); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); }
+    monta(pos, TELAIO, 0.24);
   }
   // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
   // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dal vano si vede l'abitacolo (js/cabin.js)
@@ -349,9 +435,20 @@ export class Dmg {
     }
     return out;
   }
-  crack(key) {
-    if (this.cracked.has(key) || this.broken.has(key)) return; this.prep(); this.cracked.add(key);
-    for (const { e, tri } of this.pane(key)) { const P = e.m.geometry.attributes.pm; for (const i of tri) for (let k = 0; k < 3; k++) if (P.array[i + k] < 6.5) P.array[i + k] += 0.5; P.needsUpdate = true; }
+  // incrinato. Le crepe partono a ragnatela dal punto della lastra più vicino al colpo (qui, nel sistema del modello): a ogni vertice
+  // si scrive quanto dista da lì (attributo colpo, js/models.js). Senza punto, crepe sparse
+  crack(key, qui = null) {
+    if (this.cracked.has(key) || this.broken.has(key)) return; this.prep(); this.cracked.add(key); const L = this.pane(key); let c = null;
+    if (qui) {
+      let m = 1e9; for (const { e, tri } of L) { const r = e.rest, T = e.toG.elements; for (const t of tri) { let u = 0, v = 0; const at = (i, k) => r[(t + i) * 3 + k] + T[12 + k], d = () => Math.hypot(...[0, 1, 2].map((k) => at(0, k) * (1 - u - v) + at(1, k) * u + at(2, k) * v - qui[k]));
+        for ([u, v] of [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.15, 0.15], [0.7, 0.15], [0.15, 0.7]]) { const q = d(); if (q < m) { m = q; c = [0, 1, 2].map((k) => at(0, k) * (1 - u - v) + at(1, k) * u + at(2, k) * v); } } } }
+      if (c) (this.dove || (this.dove = {}))[key] = c.map((x) => +x.toFixed(2));
+    }
+    for (const { e, tri } of L) {
+      const g = e.m.geometry, P = g.attributes.pm, r = e.rest, T = e.toG.elements; let K = g.attributes.colpo; if (c && !K) { const a = new Float32Array(P.count * 4); g.setAttribute('colpo', K = new THREE.BufferAttribute(a, 4)); }
+      for (const i of tri) for (let k = 0; k < 3; k++) { if (P.array[i + k] < 6.5) P.array[i + k] += 0.5; if (c) { const v = i + k; for (let q = 0; q < 3; q++) K.array[v * 4 + q] = r[v * 3 + q] + T[12 + q] - c[q]; K.array[v * 4 + 3] = 2; } }
+      P.needsUpdate = true; if (c) K.needsUpdate = true;
+    }
   }
   // un vetro in pezzi: lungo la cornice restano schegge, il resto è un buco. (dx, dz): da che parte volano i frammenti
   smash(key, dx = 0, dz = 0) {
@@ -379,7 +476,7 @@ export class Dmg {
     return true;
   }
   // un proiettile su un vetro: i finestrini vanno in pezzi, il parabrezza (stratificato) prima si incrina
-  shotGlass(key, dx, dz) { this.prep(); if (key === 'W' && !this.cracked.has(key)) { this.crack(key); return 'crack'; } return this.smash(key, dx, dz) ? 'smash' : null; }
+  shotGlass(key, dx, dz, qui = null) { this.prep(); if (key === 'W' && !this.cracked.has(key)) { this.crack(key, qui); return 'crack'; } return this.smash(key, dx, dz) ? 'smash' : null; }
   // vetri andati in pezzi da poco, per chi fa schegge e rumore
   takeShatter() { if (!this.shatter.length) return null; const o = this.shatter; this.shatter = []; return o; }
   // pezzi staccati da questo fotogramma (li prende chi li fa volare)
@@ -393,7 +490,7 @@ export class Dmg {
       if (p.kind === 'door') { const sideK = p.id % 2 === 0 ? 1 : -1; acc = -ax * 1.4 + lat * sideK * 1.1 - sp * sp * 0.012 * Math.sign(p.ang + 0.05) * (p.ang > 0.05 ? 1 : 0) - p.av * 2.2; }
       else if (p.kind === 'hood') { const tgt = Math.min(0.95, 0.12 + sp * 0.03) + Math.sin(this.t * 14) * 0.04 * Math.min(1, sp / 15); acc = (tgt - p.ang) * 40 - p.av * 6; }
       else if (p.kind === 'trunk') { acc = (0.55 - p.ang) * 25 - ax * 2 - p.av * 4; }
-      else { acc = (0.2 + Math.sin(this.t * 9) * 0.03 * Math.min(1, sp / 10) - p.ang) * 30 - p.av * 5; }
+      else { acc = (p.h.giu * (1 + Math.sin(this.t * 9) * 0.15 * Math.min(1, sp / 10)) - p.ang) * 30 - p.av * 5; }
       p.av += acc * dt; p.ang += p.av * dt;
       if (p.ang < 0) { p.ang = 0; p.av = Math.abs(p.av) * 0.3; } if (p.ang > p.h.max) { p.ang = p.h.max; p.av = -Math.abs(p.av) * 0.35; }
       p.piv.rotation[p.h.ax] = p.ang * p.h.s;
@@ -414,12 +511,12 @@ export class Dmg {
     for (const p of this.parts) if (p.st === 1) { p.ang = p.h.max * 0.7; p.piv.rotation[p.h.ax] = p.ang * p.h.s; }
   }
   // per il salvataggio e per rifare gli stessi danni alla ripresa
-  state() { return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked] }; }
+  state() { return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
   restore(s) {
     if (!s) return; this.hp = s.hp ?? HP.MAX; if (!(s.d && s.d.length) && !(s.g && s.g.length) && !(s.c && s.c.length)) return;
     this.prep(); for (const [x, y, z, dx, dz, dep, R] of s.d || []) this.dent(x, y, z, dx, dz, dep, R); this.dents = (s.d || []).slice();
-    for (const k of s.c || []) this.crack(k); for (const k of s.g || []) this.smash(k); this.shatter = [];
-    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind !== 'door') this.under(p); } else p.st = 1; }
+    for (const k of s.c || []) this.crack(k, s.cq && s.cq[k]); for (const k of s.g || []) this.smash(k); this.shatter = [];
+    for (const [id, st] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind !== 'door') this.under(p); } else { p.st = 1; if (this.M.dis && p.kind === 'bump') this.under(p); } }
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore

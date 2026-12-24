@@ -2,9 +2,10 @@
 // ombre del sole spente (dettaglio basso). Senza, l'auto sembra sospesa sull'asfalto. È una macchia scura sfumata, più fitta sotto la
 // scocca e nei quattro punti dove appoggiano le gomme, stesa sulla pendenza della strada: un disegno solo per tutte le auto vicine
 // (guidata, lasciate, traffico, in sosta). Se il veicolo si stacca da terra resta sull'asfalto, si allarga e svanisce.
+// Fra le ruote è quasi nera (gt64): è la striscia scura che nelle foto stacca ogni auto dalla strada.
 // La luce sotto la scocca (js/tunelook.js) si disegna dopo, sommata: dove è accesa l'ombra si fa più leggera e non la spegne.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt63';
+import { VEHICLES } from './vehicles.js?v=gt64';
 
 const MAX = 110, RP = 50, RT = 75;            // quante insieme; fin dove quelle in sosta e quelle in marcia
 const EX = 1.46, EZ = 1.2;                     // la macchia è un po' più grande della pianta
@@ -16,7 +17,9 @@ function disegno() {
     const u = Math.abs((i + 0.5) / (W / 2) - 1) * EX, w = Math.abs((j + 0.5) / (H / 2) - 1) * EZ;   // 1 = bordo della pianta
     const du = Math.max(0, u - 0.78), dw = Math.max(0, w - 0.9) * 2.2, d = Math.hypot(du, dw);     // distanza dal cuore, in mezze larghezze. Il cuore arriva quasi al filo delle fiancate: di lato, da bassi, si vede solo quella striscia
     let a = 0.9 * (1 - sm(0, 0.64, d));
-    const gx = (u - 0.86) / 0.17, gz = (w - 0.62) / 0.13; a = Math.max(a, 0.94 * Math.exp(-(gx * gx + gz * gz)));   // gomme
+    // (gt64) sotto il pianale, fra le ruote, è quasi nero: la luce entra solo dai bordi, e cala subito appena si esce dalla pianta
+    a = Math.max(a, 0.985 * (1 - sm(0.7, 1.04, u)) * (1 - sm(0.8, 1.06, w)));
+    const gx = (u - 0.86) / 0.17, gz = (w - 0.62) / 0.13; a = Math.max(a, 0.97 * Math.exp(-(gx * gx + gz * gz)));   // gomme
     const o = (j * W + i) * 4; D.data[o] = D.data[o + 1] = D.data[o + 2] = 255; D.data[o + 3] = Math.round(255 * a);
   }
   g.putImageData(D, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
@@ -31,7 +34,7 @@ export function pendenza(W, x, z, y, yaw, L, l, out = []) {
 export class Ombre {
   // forte: senza ombre del sole (dettaglio basso) la macchia lavora da sola
   constructor(scene, world, forte) {
-    this.world = world; this.f = forte ? 1 : 0.88; this.n = 0; this.near = []; this.at = null;
+    this.world = world; this.f = forte ? 1 : 0.95; this.n = 0; this.near = []; this.at = null;
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.k = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); this.k.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aK', this.k);
     const m = new THREE.MeshBasicMaterial({ color: 0x000000, map: disegno(), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
     m.onBeforeCompile = (s) => {

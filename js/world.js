@@ -1,29 +1,31 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt63';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt63';
-import { buildScale } from './scale.js?v=gt63';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt64';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt64';
+import { buildScale } from './scale.js?v=gt64';
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt63';
-import { propGeos, umbrellaGeos } from './models.js?v=gt63';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt63';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt63';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt63';
-import { PorticoBuilder } from './portici.js?v=gt63';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt63';
-import { garageRoom } from './workshop.js?v=gt63';
-import { pendenza } from './ombre.js?v=gt63';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt63';
-import { Lontano } from './lontano.js?v=gt63';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt63';
-import { buildCaselli } from './caselli.js?v=gt63';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt63';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt63';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt63';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt63';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt63';
+import { solida } from './solida.js?v=gt64';
+import { propGeos, umbrellaGeos } from './models.js?v=gt64';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt64';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt64';
+import { autoDi } from './auto.js?v=gt64';
+import { tintaIstanza } from './tinte.js?v=gt64';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt64';
+import { PorticoBuilder } from './portici.js?v=gt64';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt64';
+import { garageRoom } from './workshop.js?v=gt64';
+import { pendenza } from './ombre.js?v=gt64';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt64';
+import { Lontano } from './lontano.js?v=gt64';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt64';
+import { buildCaselli } from './caselli.js?v=gt64';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt64';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt64';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt64';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt64';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt64';
 
-const V = 'gt63';
+const V = 'gt64';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -764,7 +766,7 @@ export class World {
       const nh = new Map(); let nl = 0;
       for (const c of S.items) {
         if (c._gone) continue;
-        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = dd < (c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m
+        const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli
         let set, slot;
         if (near) {
           set = S.hi.get(c._v);
@@ -777,7 +779,7 @@ export class World {
           slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
         } else { set = S.lo; slot = nl++; }
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(-c._p, c[2], -c._r, 'YXZ'); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
-        for (const m of set) { m.setMatrixAt(slot, mm); col.setHex(c[3]); m.setColorAt(slot, col); }
+        for (const m of set) { m.setMatrixAt(slot, mm); tintaIstanza(col, c[3], VEHICLES[c._v]); m.setColorAt(slot, col); }
         if (c._b) c._b.parts = set.map((m) => [m, slot]);
       }
       const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
@@ -785,6 +787,8 @@ export class World {
       fin(S.lo, nl);
     }
   }
+  // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
+  rifaiAuto() { for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
   // auto in sosta entro r da un punto (per salirci): la più vicina non abbattuta, o null
   parkedNear(x, z, r) {
     let best = null, bd = r;
@@ -1306,7 +1310,7 @@ export class World {
     for (const items of byLo.values()) {
       const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] !== undefined ? c[5] + 0.3 : c._n ? this.groundAt(c[0], c[1]) + 0.3 : 1e9); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
         o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
-      const cf = (c, cc) => { cc.setHex(c[3]); };
+      const cf = (c, cc) => { tintaIstanza(cc, c[3], VEHICLES[c._v]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null; yield;
@@ -1743,7 +1747,7 @@ export class World {
       // insegna col nome della marca: sulla fascia (lato lungo) e sul totem
       const tex = this._signTex(txt, c1, c2);
       const sign = (pts) => { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals(); const m = new THREE.Mesh(gq, tex.mat); group.add(m); };
-      const sw = Math.min(L * 0.5, 7), sh = Math.min(0.6, sw / tex.asp);
+      const sw = Math.min(L * 0.5, 7, 0.6 * tex.asp), sh = sw / tex.asp, th = Math.min(1.2, 1.5 / tex.asp) / 2, yt = 5.2;   // le lettere non si allargano né si schiacciano (gt64)
       for (const s of [-1, 1]) {   // due facce lunghe, testo leggibile da fuori
         const v0 = s * (hW + 0.03), u0 = s * sw / 2, u1 = -s * sw / 2, y0 = y + 0.35 - sh / 2, y1 = y + 0.35 + sh / 2;
         sign([...P0(u0, v0, y0), ...P0(u1, v0, y0), ...P0(u1, v0, y1), ...P0(u0, v0, y0), ...P0(u1, v0, y1), ...P0(u0, v0, y1)]);
@@ -1753,8 +1757,8 @@ export class World {
         prism(tx - ux * 0.8, tz - uz * 0.8, tx + ux * 0.8, tz + uz * 0.8, 0.2, g - 0.2, g + 6.0, g - 0.2, g + 6.0, col, col, true, true);
         for (const s of [-1, 1]) {
           const ox = vx * s * 0.22, oz = vz * s * 0.22, a0 = s * 0.75, a1 = -s * 0.75;
-          sign([tx + ux * a0 + ox, g + 4.6, tz + uz * a0 + oz, tx + ux * a1 + ox, g + 4.6, tz + uz * a1 + oz, tx + ux * a1 + ox, g + 5.8, tz + uz * a1 + oz,
-            tx + ux * a0 + ox, g + 4.6, tz + uz * a0 + oz, tx + ux * a1 + ox, g + 5.8, tz + uz * a1 + oz, tx + ux * a0 + ox, g + 5.8, tz + uz * a0 + oz]);
+          sign([tx + ux * a0 + ox, g + yt - th, tz + uz * a0 + oz, tx + ux * a1 + ox, g + yt - th, tz + uz * a1 + oz, tx + ux * a1 + ox, g + yt + th, tz + uz * a1 + oz,
+            tx + ux * a0 + ox, g + yt - th, tz + uz * a0 + oz, tx + ux * a1 + ox, g + yt + th, tz + uz * a1 + oz, tx + ux * a0 + ox, g + yt + th, tz + uz * a0 + oz]);
         }
         t.coll.push({ c: [tx, tz, 0.8] });
       }

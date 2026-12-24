@@ -7,7 +7,7 @@
 //     pick(i) } tavolozza di colori sotto le righe (←→ o tocco), key(code) -> true se ha usato il tasto }; nelle voci col: un
 //     colore da mostrare (pallino), peek: il primo tocco la mette sotto il cursore (e la fa vedere), il secondo la sceglie
 // pick può chiudere (M.hide()), cambiare pagina (M.sel = 0) o bloccare il menu per un po' (M.busy = secondi: un gesto).
-import { icona } from './icone.js?v=gt63';
+import { icona } from './icone.js?v=gt64';
 
 const $ = (s) => document.querySelector(s);
 

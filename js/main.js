@@ -1,75 +1,76 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt63';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt63';
-import { CarAudio } from './audio.js?v=gt63';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt63';
-import { Glass } from './glass.js?v=gt63';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt63';
-import { Sgommate } from './sgommate.js?v=gt63';   // segni e fumo delle gomme (gt63)
-import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt63';
-import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt63';
-import { Officina } from './officina.js?v=gt63';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt63';
-import { Mare } from './mare.js?v=gt63';
-import { Traffic } from './traffic.js?v=gt63';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt63';
-import { ballo, Spinta } from './urti.js?v=gt63';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt63';
-import { FX, Flames } from './fx.js?v=gt63';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt63';
-import { riporta, fuori } from './vecchi.js?v=gt63';
-import { Walker, makeHero } from './foot.js?v=gt63';
-import { Parkour } from './parkour.js?v=gt63';
-import { Rotola, dannoCaduta } from './rotola.js?v=gt63';
-import { InCorsa } from './incorsa.js?v=gt63';
-import { loadPersona } from './persona.js?v=gt63';
-import { loadGente, GENTE, genteReady } from './gente.js?v=gt63';
-import { figura, lookStreet, pilota } from './figura.js?v=gt63';
-import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt63'; import { clearRiders } from './vehicles.js?v=gt63'; import { ridePose } from './occupants.js?v=gt63'; import { pedalPose } from './bicycles.js?v=gt63';   // per i piloti cotti
-import { normLook } from './look.js?v=gt63';
-import { Crowd } from './peds.js?v=gt63';
-import { Board } from './board.js?v=gt63';
-import { Occupants, seatOf } from './occupants.js?v=gt63';
-import { Drivers, HeroSeat } from './drivers.js?v=gt63';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt63';
-import { HeroMoto } from './sella.js?v=gt63';
-import { Pickups } from './pickups.js?v=gt63';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt63';
-import { Explosives } from './explosives.js?v=gt63';
-import { loadSignFonts } from './signs.js?v=gt63';
-import { Campi } from './campo.js?v=gt63';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt63';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt63';
-import { garLocal, WT as GWT } from './garages.js?v=gt63';
-import { Interior } from './interior.js?v=gt63';
-import { Heist } from './heist.js?v=gt63';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt63';
-import { ShopMenu } from './shopmenu.js?v=gt63';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt63';
-import { dealDesk, dealerCard } from './dealer.js?v=gt63';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt63';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt63';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt63';
-import { MapView } from './mapview.js?v=gt63';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt63';
-import { NavFX } from './navfx.js?v=gt63';
-import { Rescue } from './rescue.js?v=gt63';
-import { Ombre, pendenza } from './ombre.js?v=gt63';
-import { Activities } from './activities.js?v=gt63';
-import { Stunts } from './stunts.js?v=gt63';
-import { Ceramics } from './ceramics.js?v=gt63';
-import { leggiLontano } from './lontano.js?v=gt63';
-import { keepPrograms } from './progs.js?v=gt63';
-import { updateCaselli } from './caselli.js?v=gt63';
-import { icona, metti } from './icone.js?v=gt63';
-import { Strumenti, letture } from './strumenti.js?v=gt63';
-import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt63';
-import { Pausa } from './pausa.js?v=gt63';
-import { Sviluppo } from './sviluppatore.js?v=gt63';
-import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt63';   // (gt59 velivoli)
+import { World, makeTextures, makeMaterials } from './world.js?v=gt64';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt64';
+import { CarAudio } from './audio.js?v=gt64';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt64';
+import { Glass } from './glass.js?v=gt64';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
+import { Sgommate } from './sgommate.js?v=gt64';   // segni e fumo delle gomme (gt63)
+import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt64';
+import { caricaAuto, quandoAuto, autoDi } from './auto.js?v=gt64';   // auto disegnate a parte (gt64)
+import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt64';
+import { Officina } from './officina.js?v=gt64';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt64';
+import { Mare } from './mare.js?v=gt64';
+import { Traffic } from './traffic.js?v=gt64';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt64';
+import { ballo, Spinta } from './urti.js?v=gt64';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt64';
+import { FX, Flames } from './fx.js?v=gt64';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt64';
+import { riporta, fuori } from './vecchi.js?v=gt64';
+import { Walker, makeHero } from './foot.js?v=gt64';
+import { Parkour } from './parkour.js?v=gt64';
+import { Rotola, dannoCaduta } from './rotola.js?v=gt64';
+import { InCorsa } from './incorsa.js?v=gt64';
+import { loadPersona } from './persona.js?v=gt64';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt64';
+import { figura, lookStreet, pilota } from './figura.js?v=gt64';
+import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt64'; import { clearRiders } from './vehicles.js?v=gt64'; import { ridePose } from './occupants.js?v=gt64'; import { pedalPose } from './bicycles.js?v=gt64';   // per i piloti cotti
+import { normLook } from './look.js?v=gt64';
+import { Crowd } from './peds.js?v=gt64';
+import { Board } from './board.js?v=gt64';
+import { Occupants, seatOf } from './occupants.js?v=gt64';
+import { Drivers, HeroSeat } from './drivers.js?v=gt64';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt64';
+import { HeroMoto } from './sella.js?v=gt64';
+import { Pickups } from './pickups.js?v=gt64';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt64';
+import { Explosives } from './explosives.js?v=gt64';
+import { loadSignFonts } from './signs.js?v=gt64';
+import { Campi } from './campo.js?v=gt64';   // (gt59 campo)
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt64';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt64';
+import { garLocal, WT as GWT } from './garages.js?v=gt64';
+import { Interior } from './interior.js?v=gt64';
+import { Heist } from './heist.js?v=gt64';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt64';
+import { ShopMenu } from './shopmenu.js?v=gt64';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt64';
+import { dealDesk, dealerCard } from './dealer.js?v=gt64';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt64';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt64';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt64';
+import { MapView } from './mapview.js?v=gt64';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt64';
+import { NavFX } from './navfx.js?v=gt64';
+import { Rescue } from './rescue.js?v=gt64';
+import { Ombre, pendenza } from './ombre.js?v=gt64';
+import { Activities } from './activities.js?v=gt64';
+import { Stunts } from './stunts.js?v=gt64';
+import { Ceramics } from './ceramics.js?v=gt64';
+import { leggiLontano } from './lontano.js?v=gt64';
+import { keepPrograms } from './progs.js?v=gt64';
+import { updateCaselli } from './caselli.js?v=gt64';
+import { icona, metti } from './icone.js?v=gt64';
+import { Strumenti, letture } from './strumenti.js?v=gt64';
+import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt64';
+import { Pausa } from './pausa.js?v=gt64';
+import { Sviluppo } from './sviluppatore.js?v=gt64';
+import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt64';   // (gt59 velivoli)
 
-const V = 'gt63';
+const V = 'gt64';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -88,6 +89,7 @@ const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5
 
 // ---------------- dati
 const PERSONA_READY = loadPersona('?v=' + V);   // corpo, mosse e trame del protagonista: si scaricano intanto
+caricaAuto('?v=' + V);   // forme, vetri e ruote delle auto disegnate (js/auto.js); finché non arriva, o senza, le fa il generatore
 loadGente('?v=' + V).catch(() => {});   // corpi e trame della gente (js/gente.js); senza, resta quella a blocchi
 status('Carico la mappa…', 0.05);
 const meta = await (await fetch('data/meta.json?v=' + V)).json();
@@ -261,7 +263,7 @@ function vehBase(veh, color, D0) {
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = D0 || driveModel(veh, color);
   if (v.volo) return Velivoli.vesti({ group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg }, D);   // (gt59 velivoli)
-  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
+  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, ala: D.ala, dis: D.dis, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 const REG0 = G.veh && G.veh[2] ? G.garage.find((e) => e.id === G.veh[2] && e.k === G.veh[0]) : null;
 let NOW = vehModel(VSTART.veh, VSTART.color, null, REG0 ? REG0.t : G.vt); scene.add(NOW.group); car.setSpec(specFor(NOW));
@@ -890,8 +892,19 @@ function hornSet(on) {
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.onBail = (c) => flee(c); traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
 genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
+// (gt64) le auto disegnate sono arrivate a mondo già fatto (rete lenta): si cambia la forma a quelle in giro, coi loro danni
+function rifaiAuto() {
+  world.rifaiAuto(); traffic.rifaiAuto(); GLASSES.rifai(VEHICLES.filter((v) => autoDi(v.P)).map((v) => v.i));
+  const M0 = (M) => {
+    if (!M || M.H || M.dis || !autoDi(VEHICLES[M.veh].P)) return; const G = M.group, s = M.dmg && M.dmg.state(), t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c);
+    G.clear(); for (const o of N.group.children.slice()) G.add(o); G.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.userData.look = {};
+    Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); freeCarMat(old); if (s) dmgOf(M).restore(s);
+  };
+  M0(NOW); for (const o of LEFT) M0(o.M); for (const c of traffic.cars) M0(c.own);
+}
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
+quandoAuto(rifaiAuto); rifaiAuto();
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
 const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo dopo una strage (js/rescue.js)
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
@@ -1959,7 +1972,9 @@ function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').cla
 function netReady() {
   const j = traffic.raw; if (!j) return; traffic.raw = null; crowd.passi.j = j; NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
   MAPV.setNet(j); NAV.router = new Router(j);
-  if (G.nav && Array.isArray(G.nav)) navSet(G.nav[0], G.nav[1], G.nav[2]);
+  if (G.nav && Array.isArray(G.nav)) {   // il nome si rilegge dal posto: nelle partite salvate prima di gt64 è ancora quello di allora
+    const [x, z, n] = G.nav, L = poiAll().filter((q) => Math.abs(q.x - x) < 1 && Math.abs(q.z - z) < 1); navSet(x, z, n && n !== 'Punto scelto' && L.length && !L.some((q) => q.n === n) ? L[0].n : n);
+  }
   if (MAP.open) mapDraw();
 }
 // ---------------- suoni della città (gt45): il traffico vicino (rombo e l'auto che passa, col Doppler), il brusio di fondo
@@ -2118,7 +2133,7 @@ let warmed = false; genteReady(() => { if (warmed) warmShaders(); });   // corpi
 function warmShaders() {
   warmed = true;
   const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
-  for (const m of [cm, GLASS, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
+  for (const m of [cm, GLASS, GLASS_AEREI, LENTE, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
   for (const m of CAMPI.scorte(box)) W.add(m);   // (gt59 campo)
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
   try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }
@@ -2554,7 +2569,7 @@ function shotPane(q, dx, dz) {
   else if (b.kind === 'traffic') { const c = b.ref; if (c.dead || c.wreck) return; M = traffic.promote(c, true); yaw = c.yaw; if (!M.group.userData.placed) { M.group.position.set(c.x, c.y, c.z); M.group.rotation.set(0, yaw, 0); M.group.userData.placed = true; } c.dmg = dmgOf(M); c.hp = c.dmg.hp; }
   else { M = b.kind === 'mine' ? NOW : b.ref.M; yaw = b.kind === 'mine' ? car.yaw : b.ref.yaw; }
   if (M.dead) return; const s = Math.sin(yaw), c = Math.cos(yaw);
-  dmgOf(M).shotGlass(q.pane, (dx * c - dz * s) * 1.6, (dx * s + dz * c) * 1.6);
+  dmgOf(M).shotGlass(q.pane, (dx * c - dz * s) * 1.6, (dx * s + dz * c) * 1.6, q.qui);
 }
 function applyShots(ev) {
   for (const e of ev) {
@@ -2647,7 +2662,7 @@ function updateBurning(dt) {
 // un'ammaccatura e un po' di salute
 function batHit(b, px, pz, fx, fz) {
   let glass = false;
-  for (const h of [1.35, 1.18, 1.02]) { const L = ARM.ray(b, hero.x, hero.y + h, hero.z, fx, 0, fz, 1.9), q = L && L.find((e) => !e.back); if (q && q.glass) { shotPane({ b, pane: q.pane }, fx, fz); glass = true; break; } }
+  for (const h of [1.35, 1.18, 1.02]) { const L = ARM.ray(b, hero.x, hero.y + h, hero.z, fx, 0, fz, 1.9), q = L && L.find((e) => !e.back); if (q && q.glass) { shotPane({ b, pane: q.pane, qui: q.qui }, fx, fz); glass = true; break; } }
   vehicleShot(b, px, pz, fx, fz, 8, glass ? 5 : 45); audio.smash(glass ? 7 : 4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4);
 }
 function batVehicle() {
@@ -3293,7 +3308,7 @@ function frame(now) {
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   // ruote sulla strada, scocca sulle molle (gt60): ogni asse segue il suolo sotto di sé, entro la corsa (sui due ruote la forcella è un pezzo solo)
-  const ferme = NOW.two || car.S.volo || car.S.boat || SV.st || car.air, inS = ferme ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.dS - inS * l, -0.09, 0.07), wF = ferme ? 0 : corsa(car.hF, car.pw), wB = ferme ? 0 : corsa(car.hB, -car.pw), inR = Math.sin(car.bodyRoll);   // inR: la scocca si corica in curva, le ruote restano giù
+  const ferme = NOW.two || car.S.volo || car.S.boat || SV.st || car.air, inS = ferme ? 0 : Math.sin(car.pitch + car.bodyPitch), GI = NOW.corsa, corsa = (h, l) => clamp(h - car.dS - inS * l, GI ? GI[0] : -0.09, GI ? GI[1] : 0.07), wF = ferme ? 0 : corsa(car.hF, car.pw), wB = ferme ? 0 : corsa(car.hB, -car.pw), inR = Math.sin(car.bodyRoll);   // inR: la scocca si corica in curva, le ruote restano giù
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; w.spin.rotation.x = car.wheelRot + (w.front ? 0 : car.rotR); if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
   NOW.night(ST.mode === 'car' || CORSA.on ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
