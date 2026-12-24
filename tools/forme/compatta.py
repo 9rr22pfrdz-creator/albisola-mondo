@@ -45,7 +45,6 @@ TRATTI = {
             dict(q=[('d', 0, .216), ('d', .5, .216), ('f', 1.58, .226), ('f', 1.58, .155), ('d', 0, .155)], col=PLAST, tutto=1),
             dict(q=[('d', 0, .738), ('d', .112, .737, .010), ('d', .106, .684, .010), ('d', 0, .683)], col=BOCCA, giu=.026, ombra=.7, lontana=1, stecche=[(.711, .007)], scol=GRIGLIA),
             dict(q=[('d', .140, .737, .010), ('d', .375, .732, .012), ('d', .357, .679, .010), ('d', .134, .683, .010)], col=BOCCA, giu=.026, ombra=.7, lontana=1, stecche=[(.708, .007)], scol=GRIGLIA),
-            dict(q=[('d', 0, .674), ('d', .364, .670, .003), ('d', .362, .661, .003), ('d', 0, .665)], col=METALLO, giu=-.002, solo='fuga'),
             dict(q=[('d', 0, .392), ('d', .505, .390, .03), ('d', .560, .452, .025), ('d', .755, .458, .03), ('d', .770, .310, .05), ('d', .64, .252, .05), ('d', 0, .245)], col=BOCCA, giu=.030, ombra=.85, lontana=1, fendi=(.672, .388, .034), stecche=[(.283, .012), (.319, .012), (.355, .012)], scol=GRIGLIA, fino=.54),
         ], targa_ant=(.520, .055),
         faro_dentro=dict(fondo='fumo', giu=.036, pezzi=[
@@ -165,7 +164,7 @@ TRATTI['ascolta_s'] = variante(TRATTI['ascolta'],
         dict(t='cubi', linea=PETTINE, barre=[(.020 + .046 * i, .018, h) for i, h in enumerate((.080, .086, .080, .062, .040))], lato=(.018, .060), giu=.010, lontana=1)]),
     muso_ap=[
         dict(q=[('d', 0, .210), ('d', .56, .210), ('f', 1.58, .226), ('f', 1.58, .120), ('d', 0, .120)], col=LUCIDO, tutto=1),
-        dict(q=[('d', 0, .738), ('d', .383, .727, .006), ('d', .372, .690, .006), ('d', 0, .694)], col=BOCCA, giu=.030, ombra=.8, lontana=1),
+        dict(q=[('d', 0, .738), ('d', .383, .727, .006), ('d', .374, .690, .006), ('d', 0, .696)], col=BOCCA, giu=.030, ombra=.8, lontana=1),
         dict(q=[('d', 0, .484), ('d', .58, .490, .03), ('d', .665, .566, .03), ('d', .800, .584, .03), ('d', .820, .335, .05), ('d', .70, .262, .04), ('d', 0, .250)], col=GRIGLIA, giu=.034, ombra=.5, lontana=1, rombi=(.070, .080, .0065)),
     ], targa_ant=(.568, .055),
     coda_ap=[
