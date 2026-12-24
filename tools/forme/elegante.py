@@ -71,7 +71,7 @@ TRATTI = {
 _v = TRATTI['elegante']
 SEN, COS = lambda g: sin(radians(g)), lambda g: cos(radians(g))
 _fetta = lambda rx, ry, y=.500: [('d', 0, y), *[('d', round(rx * SEN(g), 4), round(y - ry * COS(g), 4)) for g in range(90, -1, -15)]]   # mezza fetta: il taglio in alto, la scorza sotto
-_spicchio = lambda g, rx=.392, ry=.200, y=.488, l=.0065: [('d', x_ * rx * SEN(g) + b * l * COS(g), y - x_ * ry * COS(g) + b * l * SEN(g)) for x_, b in ((.14, -1), (1, -1), (1, 1), (.14, 1))]   # una pellicina fra due spicchi, a g gradi dalla verticale
+_spicchio = lambda g, rx=.446, ry=.210, y=.486, l=.0065: [('d', x_ * rx * SEN(g) + b * l * COS(g), y - x_ * ry * COS(g) + b * l * SEN(g)) for x_, b in ((.14, -1), (1, -1), (1, 1), (.14, 1))]   # una pellicina fra due spicchi, a g gradi dalla verticale
 TRATTI['veranda'] = variante(_v, base=dict(hr=1.54),
     cintura=[(-1.97, 1.050), (-1.5, 1.022), (-1.1, .998), (-.6, .972), (-.1, .952), (.4, .934), (1.03, .908), (1.97, .84)],
     pianta=[(-1.97, .895), (-1.65, .955), (-1.3, .992), (-.8, 1.0), (0, .990), (.6, .988), (1.1, .992), (1.5, .975), (1.76, .935), (1.97, .87)],
@@ -87,15 +87,15 @@ TRATTI['veranda'] = variante(_v, base=dict(hr=1.54),
     piega=dict(z=[(-1.9, .845), (-1.0, .835), (0, .812), (1.3, .775)], forte=.009, da=-1.86, a=1.55),
     solchi=[dict(z=[(-1.0, .425), (0, .405), (1.0, .400)], forte=-.016, alto=.075, da=-.98, a=.90, sfuma=.3)],
     cofano_filo=dict(d=[(.88, .075), (1.05, .080), (1.34, .088)], punti=[('t', .725, 1.50, .10), ('t', .665, 1.70, .10), ('t', .56, 1.830, .08), ('d', .40, .792, .10), ('d', .20, .786, .10), ('d', 0, .784)], punta=1.34, angolo=('t', .56, 1.830)),
-    fari=[dict(q=[('d', .474, .728, .036), ('d', .60, .744, .05), ('d', .735, .756, .02), ('f', 1.720, .756, .052), ('f', 1.745, .650, .052), ('d', .720, .640, .02), ('d', .60, .643, .05), ('d', .478, .654, .036)], fondo='antracite', giu=.034, bombato=.007, pezzi=[
+    fari=[dict(curva=[('d', .470, .682), ('d', .482, .710), ('d', .520, .734), ('d', .590, .751), ('d', .670, .763), ('d', .740, .768), ('f', 1.722, .760), ('f', 1.704, .735), ('f', 1.712, .696), ('f', 1.745, .662), ('d', .725, .645), ('d', .650, .639), ('d', .570, .638), ('d', .505, .645), ('d', .478, .660)], fondo='antracite', giu=.034, bombato=.007, pezzi=[
         dict(t='zona', linea=[('d', .758, .60), ('d', .748, .80)], lato='fuori', fondo='ambra', giu=.010),
-        dict(t='parabola', p=(.655, .702), rx=.062, ry=.036, quadro=4, lontana=1),
-        dict(t='divisorio', linea=[('d', .572, .60), ('d', .560, .80)], largo=.013, col='tinta', lato='fuori'),
-        dict(t='perla', p=(.520, .713), rx=.023, ry=.0130), dict(t='perla', p=(.524, .673), rx=.023, ry=.0130)])],
+        dict(t='parabola', p=(.660, .703), rx=.062, ry=.036, quadro=4, lontana=1),
+        dict(t='divisorio', linea=[('d', .580, .60), ('d', .568, .80)], largo=.013, col='tinta', lato='fuori'),
+        dict(t='perla', p=(.531, .709), rx=.023, ry=.0130), dict(t='perla', p=(.533, .671), rx=.023, ry=.0130)])],
     muso_ap=[
         dict(q=[('d', 0, .230), ('d', .5, .230), ('f', 1.46, .240), ('f', 1.46, .165), ('d', 0, .165)], col=PLAST, tutto=1),
-        dict(q=_fetta(.412, .224, .503), col=(206, 209, 213), giu=-.004, lontana=1),
-        dict(q=_fetta(.392, .204, .490), col=BOCCA, giu=.028, ombra=.75, lontana=1),
+        dict(q=_fetta(.468, .236, .501), col=(206, 209, 213), giu=-.004, lontana=1),
+        dict(q=_fetta(.446, .214, .488), col=BOCCA, giu=.028, ombra=.75, lontana=1),
         *[dict(q=_spicchio(g), col=(206, 209, 213), giu=.004, vicina=1) for g in (22, 60)],
         dict(ovale=(.610, .392, .040, .040), col=BOCCA, giu=.020, ombra=.8, vicina=1, fendi=(.610, .392, .031)),
     ], targa_ant=(.585, .055),
