@@ -240,6 +240,7 @@ class Falda:
                 g = ~np.isnan(m).any(1); l = np.linalg.norm(P3[e[:, 1]] - P3[e[:, 0]], axis=1); g &= (l > .055) & (distanza(np.nan_to_num(m), A3, B3) > .016); w = np.zeros(len(e))
                 if g.any(): na, nb, nm = [s.normale(q) for q in (P3[e[g, 0]], P3[e[g, 1]], m[g])]; q = na + nb; q /= np.linalg.norm(q, axis=1)[:, None]; w[g] = np.degrees(np.arccos(np.clip((q * nm).sum(1), -1, 1)))
                 k |= w > s.torce
+            k &= ~(d > .02 + .5 * np.linalg.norm(P3[e[:, 1]] - P3[e[:, 0]], axis=1))   # il punto di mezzo è scappato oltre il profilo, su un'altra parte della scocca (dal fianco al parabrezza): farebbe una punta
             if not k.any() or prova == 4: break
             um, m = um[k], m[k]; q = np.argsort(-d[k]); tieni = []   # due punti troppo vicini farebbero schegge: ne resta uno
             for i in q:
