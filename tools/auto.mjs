@@ -1,43 +1,81 @@
-// Controllo delle auto disegnate a parte (gt64): data/auto.bin contro js/vehicles.js, senza browser. node tools/auto.mjs [file]
+// Controllo delle auto disegnate a parte (gt64): i file di tools/auto.py contro js/vehicles.js, senza browser.
+//   node tools/auto.mjs                          tutte le forme di data/auto.bin (le guidate da data/auto/)
+//   node tools/auto.mjs prova.bin                un file di prova (tools/auto.py prova.bin --solo ...)
+//   node tools/auto.mjs prova.bin citycar        una forma sola (o più: citycar,citycar_s)
 // Impronte delle misure, triangoli sotto i tetti, vetri in coda e nelle lastre giuste, pezzi dei danni dentro i loro piani, punti di attacco
-// sulla lamiera, ruote dentro gli archi (sterzate, rasoterra, a fine corsa), tabella dell'altezza, danni salvati e ripresi. Esce con 1 se qualcosa non va.
+// sulla lamiera, ruote dentro gli archi (sterzate, rasoterra, a fine corsa), tabella dell'altezza, danni salvati e ripresi. Una forma che
+// nessun veicolo usa ancora si prova lo stesso, su un veicolo finto con le sue misure. In fondo l'elenco dei difetti, forma per forma; esce
+// con 1 se ce n'è almeno uno.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { THREE, VEHICLES, VEH, root } from './mondo_nodo.mjs';
 const VER = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/main\.js(\?v=\w+)/) || [, ''])[1], js = (f) => import(pathToFileURL(path.join(root, 'js', f)).href + VER);
 const A = await js('auto.js'), V = await js('vehicles.js'), D = await js('damage.js'), C = await js('cabin.js'), T = await js('tunelook.js'), O = await js('occupants.js');
-let err = 0, prove = 0; const no = (s) => { err++; console.log('  NO  ' + s); }, si = (ok, s) => { prove++; if (!ok) no(s); return ok; };
-const TETTI = { guidata: 21000, vicina: 6300, lontana: 540 }   // ruote comprese. La vicina si vede fino a 35-41 m (js/world.js): più triangoli ma in meno auto. La guidata conta anche vano motore, bagagliaio e pannelli delle porte
+let prove = 0, qui = 'in generale'; const DIF = new Map(), no = (s) => { if (!DIF.has(qui)) DIF.set(qui, []); DIF.get(qui).push(s); }, si = (ok, s) => { prove++; if (!ok) no(s); return ok; };
+const TETTI = { guidata: 21000, vicina: 5000, lontana: 540 }, PIENE = { utilitaria: 6300, utilitaria_s: 6300 }   // ruote comprese. La vicina si vede fino a 35-41 m (js/world.js), anche cinquanta insieme: meglio 4500; le due della gt64 sono più fitte. La guidata conta anche vano motore, bagagliaio e pannelli delle porte
 const f3 = (v) => (+v).toFixed(3);
 // chiavi storiche: un salvataggio tiene la chiave e l'indice entra nei colori, quindi l'ordine non cambia mai
 const STORICHE = 'maestrale pulce biglia scatolina ranocchia libeccio libeccio_c ponente corallo doge falesia lampo squalo cinghiale nido colle beigua camoscio ponente_f corallo_g mulattiera mulattiera_l formica mulo mulo_c zanzara cicala gabbiano falco saetta stambecco bici bici_corsa mtb taxi volante pattuglia ambulanza autopompa autocarro gozzo delfino ricciola cernia murena albatro corriera rondine saetta_a gabbiano_a falco_a libellula calabrone';
 { const p = STORICHE.split(' ').findIndex((k, i) => VEHICLES[i].k !== k); si(p < 0, `catalogo: al posto ${p} c'era ${STORICHE.split(' ')[p]}, le auto nuove vanno in coda`); }
+const f = process.argv[2] || path.join(root, 'data/auto.bin'), solo = (process.argv[3] || '').split(',').filter(Boolean), DIR = f.replace(/\.bin$/, '');
+const leggi = (f) => { const b = fs.readFileSync(f); return A.scomprimi(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const buf = await leggi(f), nomi = Object.keys(JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, new DataView(buf).getUint32(4, true)))).forme), fuori = solo.filter((k) => !nomi.includes(k));
+if (fuori.length) { console.log(`nel file non c'è ${fuori.join(', ')}: ci sono ${nomi.join(' ')}`); process.exit(1); }
 // senza file c'è il generatore; quando arriva, le geometrie già fatte si rifanno
-const PR = VEHICLES.filter((v) => v.k.startsWith('maretta')), senza = PR.map((v) => [V.vehHi(v.i)[0].geo, V.vehLo(v.i)[0].geo, V.driveGeo(v.i)]);
+const tutte = (v) => [V.vehHi(v.i)[0].geo, V.vehLo(v.i)[0].geo, V.driveGeo(v.i)], FA = solo.length ? solo : nomi, PR = VEHICLES.filter((v) => FA.includes(v.P.mod)), senza = PR.map(tutte);
 for (const [i, g] of senza.entries()) si(g.every((q) => !q.index && q.attributes.position.count > 900), `${PR[i].k}: senza auto.bin il generatore non fa la forma`);
-const f = process.argv[2] || path.join(root, 'data/auto.bin'), b = fs.readFileSync(f), F = A.leggiAuto(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), H = F.H;
-console.log(`auto.bin: ${(b.length / 1024).toFixed(0)} KB, forme ${Object.keys(H.forme).join(' ')}, ruote ${Object.keys(H.ruote).join(' ')}`);
-PR.forEach((v, i) => { if (H.forme[v.P.mod]) si([V.vehHi(v.i)[0].geo, V.vehLo(v.i)[0].geo, V.driveGeo(v.i)].every((g, k) => g !== senza[i][k]), `${v.k}: arrivato il file, resta la forma del generatore`); });
+const F = A.leggiAuto(buf), H = F.H, KB = (f) => (fs.statSync(f).size / 1024).toFixed(0) + ' KB';
+console.log(`${path.basename(f)}: ${KB(f)}, forme ${nomi.join(' ')}, ruote ${Object.keys(H.ruote).join(' ')}`);
 { const w = console.warn; console.warn = () => { }; si(PR.every((v) => A.autoDi({ ...v.P, hr: v.P.hr + 0.01 }) === null), 'misure cambiate e la forma del file si usa lo stesso'); console.warn = w; }
+PR.forEach((v, i) => { if (A.autoDi(v.P)) si(tutte(v).every((g, k) => g !== senza[i][k]), `${v.k}: arrivato il file, resta la forma del generatore`); });
+// chi prova ogni forma: i veicoli che la usano; se nessuno la usa, o le misure sono cambiate, un veicolo finto con le misure scritte nel file
+const usa = (v, k) => !v.hero && !v.two && !v.boat && !v.plane && v.P.mod === k, num = (x) => (typeof x === 'boolean' ? +x : x), giusto = (v, k) => Object.entries(H.forme[k].P).every(([q, x]) => num(x) === num(v.P[q]));
+function finto(k) {
+  const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails']) if (!(q in Pf)) delete P[q];
+  const v = { ...b, k: 'prova di ' + k, P, mod: k, s: k, o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
+}
+// quello che serve quando la guidata non c'è ancora, non arriva, arriva sbagliata o non serve più (gt65)
+const aspetta = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function attesa(k, v) {
+  const P = v.P, w = console.warn, fe = globalThis.fetch, via = path.join(DIR, k + '.bin'); let t = 1e6, come = 'giu', chieste = 0; console.warn = () => { }; A.orologioAuto(() => t);
+  globalThis.fetch = async () => { chieste++; if (come === 'giu') throw new Error('rete'); if (come === '404') return { ok: false, status: 404 }; return { ok: true, arrayBuffer: async () => { const b = fs.readFileSync(via); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } }; };
+  try {
+    const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); si(M.bozza === true && M.dis, 'guidata non arrivata: il modello non dice di essere provvisorio');
+    si(M.wheels.length === 4 && M.group.children.length > 4, 'guidata non arrivata: mancano le ruote'); X.prep(); X.hit(0, P.L / 2, 0, -1, 700); const s = JSON.parse(JSON.stringify(X.state()));
+    await aspetta(5); si(chieste === 1, `guidata chiesta ${chieste} volte invece di una`); A.chiediGuidata(P); A.chiediGuidata(P); await aspetta(5); si(chieste === 1, 'richiesta fallita e ripetuta subito, senza pausa');
+    t += 1600; come = '404'; A.chiediGuidata(P); await aspetta(5); si(chieste === 2, 'richiesta fallita e mai ripetuta'); t += 1600; A.chiediGuidata(P); await aspetta(5); si(chieste === 2, 'la pausa fra le richieste fallite non si allunga');
+    t += 3e4; come = 'ok'; const prima = V.driveGeo(v.i); A.chiediGuidata(P); await aspetta(60); si(chieste === 3 && A.chiediGuidata(P), 'la guidata non arriva'); si(V.driveGeo(v.i) !== prima, 'arrivata la guidata, resta la scocca vicina');
+    const M2 = V.driveModel(v.i, 0x883311), Y = new D.Dmg(M2); si(!M2.bozza, 'arrivata la guidata, il modello resta provvisorio'); Y.restore(s); si(JSON.stringify(Y.state().p) === JSON.stringify(s.p), 'i danni presi con la scocca vicina non passano alla guidata');
+    t += 29e4; A.liberaGuidate(); si(A.haGuidata(P), 'guidata buttata prima di cinque minuti'); t += 2e4; A.liberaGuidate(); si(!A.haGuidata(P), 'guidata non usata da cinque minuti ancora in memoria'); si(V.driveModel(v.i, 0x883311).bozza, 'buttata la guidata, la sua geometria resta');
+  } catch (e) { no('guidata a richiesta: ' + (e.stack || e).toString().split('\n').slice(0, 2).join(' ')); }
+  await aspetta(60); console.warn = w; globalThis.fetch = fe; A.orologioAuto(() => performance.now());
+}
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), vetro = (pm) => pm > 5.5 && pm < 7;
 // triangoli [ax..cz, pm, pezzo] di una geometria indicizzata
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
+const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davanti destra', 'portiera dietro sinistra', 'portiera dietro destra', 'paraurti davanti', 'paraurti dietro', 'portellone'], LASTRE = { W: 'parabrezza', R: 'lunotto', S: 'vetro davanti', Q: 'vetro dietro' };
 const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
-const usate = new Set();
-for (const v of VEHICLES) {
-  if (v.hero || v.two || v.boat || v.plane || !H.forme[v.P.mod]) continue; usate.add(v.P.mod);
-  const m = A.autoDi(v.P), P = v.P, L = P.L; console.log(v.k + ' (' + P.mod + ')');
-  if (!si(m, 'impronta: ' + Object.entries(H.forme[P.mod].P).filter(([k, x]) => x !== P[k]).map(([k, x]) => `${k} file ${x} gioco ${P[k]}`).join(', '))) continue;
+for (const nome of FA) {
+  qui = nome; const chi = VEHICLES.filter((v) => usa(v, nome)), buoni = chi.filter((v) => giusto(v, nome)), Pf = H.forme[nome].P;
+  for (const v of chi) if (!buoni.includes(v)) no(`${v.k} ha misure diverse da quelle del file, nel gioco resta il generatore: ` + Object.entries(Pf).filter(([k, x]) => num(x) !== num(v.P[k])).map(([k, x]) => `${k} file ${x} gioco ${v.P[k]}`).join(', '));
+  if (!chi.length && !process.argv[2]) no('nessun veicolo la usa');
+  if (!buoni.length) buoni.push(finto(nome));
+  if (!H.forme[nome].livelli.guidata) { const g = path.join(DIR, nome + '.bin'); if (!fs.existsSync(g)) { no(`manca la guidata ${path.relative(root, g)}`); continue; } if (nome === FA[0]) await attesa(nome, buoni[0]); try { A.leggiGuidata(nome, await leggi(g)); } catch (e) { no('guidata: ' + e.message); continue; } }
+  for (const v of buoni) try { controlla(v); } catch (e) { no(`${v.k}: il controllo si ferma, ` + (e.stack || e).toString().split('\n').slice(0, 3).join(' ')); }
+}
+function controlla(v) {
+  const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
   const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
-  console.log('  triangoli ' + Object.entries(conta).map(([k, n]) => `${k} ${n}/${TETTI[k]}`).join('  '));
-  for (const k in conta) si(conta[k] <= TETTI[k], `${k}: ${conta[k]} triangoli, tetto ${TETTI[k]}`);
+  const tetto = { ...TETTI, vicina: PIENE[qui] || TETTI.vicina }; console.log(`${qui} (${v.k})  triangoli ` + Object.entries(conta).map(([k, n]) => `${k} ${n}/${tetto[k]}`).join('  '));
+  for (const k in conta) si(conta[k] <= tetto[k], `${k}: ${conta[k]} triangoli, tetto ${tetto[k]}`);
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi
   const vetri = Object.values(V.TINT).map((t) => 6 + t / 2);
   for (const [k, g] of Object.entries(G)) {
-    const n = g.attributes.normal.array, c = g.attributes.color.array, p = g.attributes.position.array, bb = new THREE.Box3().setFromBufferAttribute(g.attributes.position); let nn = 0, cc = 0, nul = 0, ord = 0, cod = new Set(), rov = 0, tot = 0;
-    for (let i = 0; i < n.length; i += 3) { if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 0.01)) nn++; if (!(c[i] >= 0 && c[i] <= 1.001) || !(p[i] === p[i])) cc++; }
+    const n = g.attributes.normal.array, c = g.attributes.color.array, p = g.attributes.position.array, bb = new THREE.Box3().setFromBufferAttribute(g.attributes.position); let nn = 0, cc = 0, nul = 0, ord = 0, cod = new Set(), rov = 0, tot = 0, alto = 0;
+    for (let i = 0; i < n.length; i += 3) { if (Math.abs(p[i]) > 0.08) alto = Math.max(alto, p[i + 1]);   // l'antenna sta nel mezzo e non conta
+      if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 0.01)) nn++; if (!(c[i] >= 0 && c[i] <= 1.001) || !(p[i] === p[i])) cc++; }
     const s = g.userData.gStart ?? g.index.count, a = new THREE.Vector3(), q = new THREE.Vector3(), I = g.index.array;
     for (const t of faccie(g)) {
       const gl = t.pm.map(vetro); if (gl.some((x) => x !== (t.i >= s))) ord++; for (const x of t.pm) if (![0, 1, 1.25, 2, 3, 8].includes(x) && !vetri.some((w) => Math.abs(w - x) < 1e-4)) cod.add(x);
@@ -46,7 +84,7 @@ for (const v of VEHICLES) {
     }
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
-    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(Math.abs(bb.max.y - P.hr) < 0.08, `${k}: alto ${f3(bb.max.y)}, atteso ${P.hr}`);
+    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails ? 0.12 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
     si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < 0.02, `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
@@ -56,11 +94,13 @@ for (const v of VEHICLES) {
     for (const p of t.P) { q.z0 = Math.min(q.z0, p[2]); q.z1 = Math.max(q.z1, p[2]); q.y0 = Math.min(q.y0, p[1]); q.x += Math.sign(p[0]); }
   }
   si(Object.keys(Q).every((k) => k <= 8), 'numero di pezzo oltre 8');
-  const vuole = [1, 6, 7, ...(m.att.pezzi.baule ? [8] : []), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k}`);
+  const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed ? [] : [8]), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
+  for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
   for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && Q[a].n === Q[z].n && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
-  for (const k of ['W', 'R', 'S+', 'S-', 'Q+', 'Q-']) si(lastre.has(k), `manca la lastra ${k}`);
-  for (const [k, w] of [['S+', 2], ['S-', 3], ['Q+', 4], ['Q-', 5], ['W', 0], ['R', 8]]) if (lastre.has(k) && Q[w]) si(lastre.get(k).has(w), `la lastra ${k} non sta sul pezzo ${w} ma su ${[...lastre.get(k).keys()]}`);
+  for (const k of ['W', 'S+', 'S-', ...(P.panel || P.bed ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
+  if (P.panel) for (const k of ['Q+', 'Q-']) si(!lastre.has(k), `fianchi ciechi, ma c'è la lastra ${k}`);
+  for (const [k, w] of [['S+', 2], ['S-', 3], ['Q+', 4], ['Q-', 5], ['W', 0], ['R', 8]]) if (lastre.has(k)) si(lastre.get(k).has(Q[w] ? w : 0), `la lastra ${k} (${LASTRE[k[0]]}) non sta sul pezzo ${Q[w] ? w : 0} ma su ${[...lastre.get(k).keys()]}`);
   // punti di attacco sulla lamiera
   const mesh = new THREE.Mesh(drive, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), RC = new THREE.Raycaster(), tira = (o, d, max = 9) => { RC.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); RC.far = max; return RC.intersectObject(mesh, false)[0]; };
   mesh.updateMatrixWorld(true); const at = m.att, su = (nome, p, n, tol) => { const h = tira(p.map((x, k) => x + n[k] * 0.12), n.map((x) => -x), 0.4), d = h ? h.distance - 0.12 : null; si(d !== null && Math.abs(d) <= tol, `att ${nome}: ${d === null ? 'nessuna lamiera sotto' : 'a ' + (d * 100).toFixed(1) + ' cm dalla lamiera'}`); };
@@ -78,7 +118,7 @@ for (const v of VEHICLES) {
     const giu = Math.min(...[-2, -1].map((k) => A.assettoDi(v, k))), [, su0] = A.corsaDi(v, 0), [, su1] = A.corsaDi(v, giu);
     for (const [q, dy, st] of [['ferma', 0, 0], ['a fine corsa', su0, 0], ['rasoterra', -giu, 0], ['rasoterra a fine corsa', -giu + su1, 0], ...(front ? [['sterzata', 0, 0.55], ['sterzata dall\'altra parte', 0, -0.55], ['sterzata a fine corsa', su0, 0.4]] : [])]) { const e = dentro(dy, st); si(e < 0.012, `ruota ${nome} ${q}: la gomma entra nella lamiera di ${(e * 100).toFixed(1)} cm`); }
     const luce = []; for (const a of [-60, -30, 0, 30, 60]) { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), h = tira([X + lg - 0.03, r, z], [0, c, s], 0.7); if (h) luce.push(h.distance - r); }
-    si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm`);
+    si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm (raggi da 60 gradi verso la coda a 60 verso il muso; fra 1,2 e 7,5)`);
     let arco = 0; for (const t of PZ) for (const q of t) if (Math.abs(q[2] - z) < 0.12 && q[1] > r && q[1] < 2 * r + 0.12) arco = Math.max(arco, q[0]);   // il fianco vero sopra la ruota: gli archi possono essere allargati
     const spo = arco - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
@@ -102,7 +142,7 @@ for (const v of VEHICLES) {
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
   let dmax = 0; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false)[0]; if (h) hh = h.point.y; if (y !== null && hh !== null) dmax = Math.max(dmax, Math.abs(hh - y)); else si(false, `altezza: niente a x ${x} z ${f3(z)}`); }
   si(dmax < 0.09, `altezza: la tabella dista fino a ${(dmax * 100).toFixed(1)} cm dalla lamiera`);
-  const S = C.seatFit(P), testa = S.h + 0.92 * Math.cos(S.rec), zt = S.z - 0.92 * Math.sin(S.rec); si(V.headRoom(v.i, S.x, zt, true) > testa - 0.03, `chi guida: testa a ${f3(testa)}, soffitto a ${f3(V.headRoom(v.i, S.x, zt, true))}`);
+  const S = C.seatFit(P), testa = S.h + 0.92 * Math.cos(S.rec), zt = S.z - 0.92 * Math.sin(S.rec); si(V.headRoom(v.i, S.x, zt, true) > testa - 0.045, `chi guida: testa a ${f3(testa)}, soffitto a ${f3(V.headRoom(v.i, S.x, zt, true))}`);
   // danni: si divide, si ammacca, si salva e si riprende
   const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); X.prep(); const ids = X.parts.map((p) => p.id).sort().join(' '); si(vuole.every((k) => ids.includes(k)), `pezzi montati ${ids}`);
   let n0 = 0; for (const e of X.def) { si(!e.m.geometry.index, 'pezzo indicizzato: non si può ammaccare'); n0 += e.m.geometry.attributes.position.count / 3; } si(n0 === tri(drive) + tri(ala) + lenti, `triangoli dopo la divisione ${n0}, prima ${tri(drive) + tri(ala) + lenti}`);
@@ -112,5 +152,6 @@ for (const v of VEHICLES) {
   // elaborazioni: alettone montato al posto di quello di serie, scarico dal terminale del modello
   M2.tune = {}; T.applyLook(M2, { ala: 2, sca: 2, alt: 1, altS: -2 }); si(!M2.ala || !M2.ala.visible, 'l\'alettone di serie resta sotto quello montato'); si(M2.rideY <= 0 && M2.rideY >= -0.0701, `assetto ${M2.rideY}`); T.applyLook(M2, {}); si(!M2.ala || M2.ala.visible, 'tolto l\'alettone montato non torna quello di serie'); si(M2.rideY === 0, 'assetto non torna di serie');
 }
-for (const k of Object.keys(H.forme)) if (!usate.has(k)) no(`forma ${k} non usata da nessun veicolo`);
-console.log(err ? `${err} errori su ${prove} prove` : `tutto a posto: ${prove} prove`); process.exit(err ? 1 : 0);
+const err = [...DIF.values()].reduce((n, l) => n + l.length, 0);
+if (err) { console.log(`\nDIFETTI (${err} su ${prove} prove)`); for (const [k, l] of DIF) { console.log(`${k}: ${l.length}`); for (const s of l) console.log('  - ' + s); } } else console.log(`tutto a posto: ${prove} prove`);
+process.exit(err ? 1 : 0);

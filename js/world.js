@@ -1,31 +1,31 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt64';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt64';
-import { buildScale } from './scale.js?v=gt64';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt65';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt65';
+import { buildScale } from './scale.js?v=gt65';
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt64';
-import { propGeos, umbrellaGeos } from './models.js?v=gt64';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt64';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt64';
-import { autoDi } from './auto.js?v=gt64';
-import { tintaIstanza } from './tinte.js?v=gt64';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt64';
-import { PorticoBuilder } from './portici.js?v=gt64';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt64';
-import { garageRoom } from './workshop.js?v=gt64';
-import { pendenza } from './ombre.js?v=gt64';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt64';
-import { Lontano } from './lontano.js?v=gt64';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt64';
-import { buildCaselli } from './caselli.js?v=gt64';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt64';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt64';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt64';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt64';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt64';
+import { solida } from './solida.js?v=gt65';
+import { propGeos, umbrellaGeos } from './models.js?v=gt65';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt65';
+import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt65';
+import { autoDi } from './auto.js?v=gt65';
+import { tintaIstanza } from './tinte.js?v=gt65';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt65';
+import { PorticoBuilder } from './portici.js?v=gt65';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt65';
+import { garageRoom } from './workshop.js?v=gt65';
+import { pendenza } from './ombre.js?v=gt65';
+import { DN, glow, lightMaterial } from './daynight.js?v=gt65';
+import { Lontano } from './lontano.js?v=gt65';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt65';
+import { buildCaselli } from './caselli.js?v=gt65';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt65';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt65';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt65';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt65';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt65';
 
-const V = 'gt64';
+const V = 'gt65';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -789,6 +789,13 @@ export class World {
   }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   rifaiAuto() { for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
+  // f(auto) per ogni auto in sosta entro r da un punto
+  parkedIn(x, z, r, f) {
+    for (const t of this.tiles.values()) {
+      if (!t.cars || x < t.ox - r || z < t.oz - r || x > t.ox + this.TILE + r || z > t.oz + this.TILE + r) continue;
+      for (const S of t.cars) for (const c of S.items) if (!c._gone && !(c._b && c._b.dead) && Math.hypot(c[0] - x, c[1] - z) < r) f(c);
+    }
+  }
   // auto in sosta entro r da un punto (per salirci): la più vicina non abbattuta, o null
   parkedNear(x, z, r) {
     let best = null, bd = r;

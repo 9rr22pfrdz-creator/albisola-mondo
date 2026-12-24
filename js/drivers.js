@@ -5,10 +5,10 @@
 // Colpito a morte si accascia, l'auto scarta un poco, rallenta e resta ferma con lui dentro: lo tira giù chi la prende (js/board.js) o
 // l'ambulanza (js/rescue.js). p.held di chi è qui: { q, c, cab: true, still: l'auto col morto si è fermata }.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt64';
-import { HERO_P, seatFit, wheelAt } from './cabin.js?v=gt64';
-import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt64';
-import { placeScale } from './gente.js?v=gt64';
+import { VEHICLES } from './vehicles.js?v=gt65';
+import { HERO_P, seatFit, wheelAt } from './cabin.js?v=gt65';
+import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt65';
+import { placeScale } from './gente.js?v=gt65';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const NEAR = 37, FAR = 41, VIEW = 34;   // si siede, sparisce; fin dove lo si può mirare (dove il vetro lascia ancora vedere)
@@ -61,7 +61,7 @@ export function slumpPose(veh, side = 1) {
 }
 const NOPE = {}, UNI = { shirt: '#22345c', sleeve: '#22345c', fore: '#22345c', pants: '#6b7078', thigh: '#6b7078', shin: '#6b7078', capC: '#1b2540', brimC: '#111624' }, FIRE = { shirt: '#5a4a2a', sleeve: '#5a4a2a', fore: '#5a4a2a', pants: '#2b2c30', thigh: '#2b2c30', shin: '#2b2c30' }, BUS = { shirt: '#a9c4de', sleeve: '#a9c4de', fore: '#a9c4de', pants: '#25304a', thigh: '#25304a', shin: '#25304a' };
 // chi guida cosa: divise sui mezzi di servizio, chi lavora sui furgoni
-const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], corriera: ['worker', BUS], mulo: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], mulattiera_l: ['worker', null] };
+const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], corriera: ['worker', BUS], mulo: ['worker', null], virgola_f: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], mulattiera_l: ['worker', null] };
 
 export class Drivers {
   // o: { crowd, traffic, world, OCC, cam: () => posizione della camera, empty: (c) => nell'auto non c'è nessuno (soccorritori scesi) }

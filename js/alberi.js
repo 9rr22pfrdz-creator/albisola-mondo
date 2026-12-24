@@ -6,7 +6,7 @@
 // Nei riquadri: trees = [x, z, specie, scala, (1 o 2: vedi tools/alberate.py)]. Raggi e altezze qui sotto valgono a scala 1 e sono gli
 // stessi di tools/alberate.py (SP) e tools/lontano.py (CHIOMA): se cambiano qui, cambiano anche là.
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt64';
+import { DN } from './daynight.js?v=gt65';
 
 export const LATIFOGLIA = 0, PINO = 1, PALMA = 2, CIPRESSO = 3, LECCIO = 4, ARBUSTO = 5, OLIVO = 6, OLEANDRO = 7, PLATANO = 8, PERO = 9, CEDRO = 10, MAGNOLIA = 11, MARITTIMO = 12, NANA = 13, QUERCIA = 14, MACCHIA = 15, SIEPE = 16;   // la siepe squadrata non sta nei dati: la piantano i luoghi simbolo (piantaVerde)
 //            nome, altezza, raggio della chioma, tronco (raggio dell'urto; 0 = si attraversa), massa quando lo si abbatte

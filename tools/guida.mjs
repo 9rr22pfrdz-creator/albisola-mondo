@@ -20,10 +20,10 @@ const mk = (S, o = {}) => { const c = new Car(FLAT, S); c.drive = DRIVE[o.d || D
 const I = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, passo = (c, o) => { Object.assign(I, { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, o); c.update(DT, I); c.events.length = 0; };
 const der = (c) => Math.atan2(c.v, Math.abs(c.u)) * GR, scivolo = (c) => Math.atan2(c.v - c.S.b * c.r, Math.max(1, Math.abs(c.u))) * GR;
 
-// ---------------------------------------------------------------- 1) impronte
+// ---------------------------------------------------------------- 1) impronte (pre: elaborate com'erano prima del tetto di potenza, gt65)
 const IMPR = {};
 function impronta(d, a, k, t) {
-  const v = VEHICLES[VEH[k]], S = t ? applyTune(specOf(VEH[k]), t, v) : specOf(VEH[k]), c = mk(S, { d, a }), h = createHash('sha1'), B = new Float64Array(14); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, o = { thr: 0, brk: 0, steer: 0, hand: 0, analog: 0, nos: 0, wh: 0 };
+  const v = VEHICLES[VEH[k]], S = t ? applyTune(specOf(VEH[k]), { ...t, pre: 1 }, v) : specOf(VEH[k]), c = mk(S, { d, a }), h = createHash('sha1'), B = new Float64Array(14); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, o = { thr: 0, brk: 0, steer: 0, hand: 0, analog: 0, nos: 0, wh: 0 };
   for (let i = 0; i < 60 * 45; i++) {
     if (i % 23 === 0) { const q = rnd(); o.thr = q < 0.6 ? 1 : q < 0.75 ? rnd() : 0; o.brk = q > 0.8 ? 1 : 0; o.steer = rnd() < 0.4 ? 0 : rnd() < 0.7 ? Math.sign(rnd() - 0.5) : rnd() * 2 - 1; o.hand = rnd() < 0.08 ? 1 : 0; o.analog = rnd() < 0.3; o.nos = rnd() < 0.3 ? 1 : 0; }
     c.update(DT, o); c.events.length = 0; B.set([c.x, c.z, c.yaw, c.u, c.v, c.r, c.rpm, c.steer, c.bodyPitch, c.bodyRoll, c.slipR, c.slipF, c.wheelRot, c.gear]); h.update(new Uint8Array(B.buffer));

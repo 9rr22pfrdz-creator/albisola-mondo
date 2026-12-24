@@ -6,8 +6,8 @@
 //     view(id) che voce si guarda (il veicolo si gira se il pezzo sta dietro),
 //     services() → righe dell'officina, service(id, colore) fa un lavoro, buy(next, costo) → true se pagato, look(tune | null) anteprima,
 //     paint(colore | null) anteprima della vernice, colors: [esadecimali], paintPrice, close(), click(k) suono, shift(sx, giù) inquadratura }
-import { icona } from './icone.js?v=gt64';
-import { catsOf, itemsOf, TUNE_BY, choices, stageName, perfTune, tunable, isStock } from './tuning.js?v=gt64';
+import { icona } from './icone.js?v=gt65';
+import { catsOf, itemsOf, voceDi, TUNE_BY, choices, stageName, stMax, diPrima, perfTune, tunable, isStock } from './tuning.js?v=gt65';
 
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €', n1 = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -21,7 +21,7 @@ const ROWS = [
   { k: 'cv', n: 'Potenza', f: (p) => p.cv + ' cv', q: (p) => Math.sqrt(p.cv / 1250) },
   { k: 'g', n: 'Tenuta', f: (p) => n1(p.g, 2) + ' g', q: (p) => (p.g - 0.5) / 2.0 },
   { k: 'brk', n: 'Frenata', f: (p) => n1(p.brk) + ' m', q: (p) => (p.goal / 3.6) ** 2 / 2 / p.brk / 26, low: true },
-  { k: 'nos', n: 'NOS', f: (p) => (p.nos ? n1(p.nos).replace(',0', '') + ' s' : 'no'), q: (p) => p.nos / 6.6 },
+  { k: 'nos', n: (p) => (p.ev ? 'Spunto' : 'NOS'), f: (p) => (p.nos ? n1(p.nos).replace(',0', '') + ' s' : 'no'), q: (p) => p.nos / 6.6 },
 ];
 
 export class Officina {
@@ -40,29 +40,29 @@ export class Officina {
   // il veicolo sta nello spazio libero: a destra delle voci e sopra il confronto
   frame() { const a = $('#soMain').getBoundingClientRect(), b = $('#soCmp').getBoundingClientRect(); this.H.shift(a.right / innerWidth, b.height ? (innerHeight - b.top) / innerHeight : 0); }
 
-  cats() { const v = this.H.veh(); return [{ id: 'srv', n: 'Lavori', ico: 'chiave' }, ...(tunable(v) ? catsOf(v) : [])]; }
+  cats() { const v = this.H.veh(); return [{ id: 'srv', n: 'Lavori', ico: 'chiave' }, ...(tunable(v) ? catsOf(v, this.H.tune()) : [])]; }
   // le righe della pagina: [{ id, n, sub, right, dots, off }]
   list() {
     const c = this.cats()[this.cat], v = this.H.veh(), t = this.H.tune();
     if (c.id === 'srv') return this.H.services();
-    return itemsOf(v, c.id).map((q) => {
+    return itemsOf(v, c.id, t).map((q) => {
       const l = t[q.id] || 0, on = q.of ? t[q.of] > 0 : l > 0, up = q.of ? [] : choices(v, t, q.id).filter((o) => o.cost > 0);
-      return { id: q.id, n: q.n, sub: stageName(v, t, q.id), dots: q.st && q.st.length > 1 ? [l, q.st.length] : null, on, c: q.set && q.set[0][2] !== undefined && on ? (q.set.find((p) => p[0] === (t[q.id + 'S'] ?? q.def)) || [])[2] : undefined,
+      return { id: q.id, n: q.n, sub: stageName(v, t, q.id), dots: q.st && Math.max(stMax(q, v), l) > 1 ? [l, Math.max(stMax(q, v), l)] : null, on, c: q.set && q.set[0][2] !== undefined && on ? (q.set.find((p) => p[0] === (t[q.id + 'S'] ?? q.def)) || [])[2] : undefined,
         right: up.length ? (up.length > 1 && q.st ? 'da ' : '') + euro(Math.min(...up.map((o) => o.cost))) : '' };
     });
   }
   render() {
     const H = this.H, C = this.cats(), v = H.veh(), t = H.tune(); this.cat = clamp(this.cat, 0, C.length - 1);
     $('#soName').textContent = this.name; $('#soVeh').textContent = v.n; $('#soMoney').textContent = euro(H.money());
-    const R = $('#soCat'); if (R.dataset.k !== C.map((c) => c.id).join()) {
-      R.dataset.k = C.map((c) => c.id).join(); R.textContent = '';
+    const R = $('#soCat'); if (R.dataset.k !== C.map((c) => c.n).join()) {
+      R.dataset.k = C.map((c) => c.n).join(); R.textContent = '';
       C.forEach((c, i) => { const b = el('button'); b.innerHTML = icona(c.ico) + `<span>${c.n}</span>`; b.title = c.n; b.addEventListener('click', (e) => { e.preventDefault(); this.goCat(i); }); R.appendChild(b); });
     }
     [...R.children].forEach((b, i) => { const s = i === this.cat; b.classList.toggle('sel', s); if (s && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
     const L = $('#soList'); L.textContent = ''; L.className = ''; L.scrollTop = 0; this.btn = [];
-    const q = this.id && TUNE_BY[this.id], paint = this.id === 'paint';
+    const q = this.id && TUNE_BY[this.id] && voceDi(this.id, v), paint = this.id === 'paint';
     $('#soBack').classList.toggle('hide', !this.id); $('#soT').textContent = paint ? 'Vernice' : q ? q.n : C[this.cat].n;
-    $('#soD').textContent = paint ? 'Il colore della carrozzeria. Le elaborazioni restano montate.' : q ? q.d : C[this.cat].id === 'srv' ? '' : isStock(t) ? 'Tutto di serie.' : '';
+    $('#soD').textContent = paint ? 'Il colore della carrozzeria. Le elaborazioni restano montate.' : q ? q.d + (diPrima(v, t, q.id) ? ' Il pezzo che hai su questo veicolo oggi non si monta più: se lo smonti non torna.' : '') : C[this.cat].id === 'srv' ? '' : isStock(t) ? 'Tutto di serie.' : t.pre && C[this.cat].id === 'mot' ? 'Motore elaborato prima dei limiti di oggi: tiene tutta la sua potenza.' : '';
     if (!this.id) {
       this.rows = this.list();
       this.rows.forEach((r, i) => {
@@ -104,8 +104,8 @@ export class Officina {
     const ttl = B !== A ? 'Prima e dopo' : isStock(t) ? 'Di serie' : 'Com\'è adesso'; if ($('#soCT').textContent !== ttl) $('#soCT').textContent = ttl;
     for (const u of this.bars) {
       const { r } = u, q = (P) => (r.k === 'nos' && !P.nos ? 0 : clamp(r.q(P), 0.02, 1)), qa = q(A), qb = q(B), qz = q(Z), fa = r.f(A), fb = r.f(B), dir = fa === fb ? 0 : qb > qa ? 1 : -1;
-      const s = [fa, fb, qa.toFixed(3), qb.toFixed(3)].join('|'); if (u.s === s) continue; u.s = s;
-      u.a.textContent = typeof r.n === 'function' ? r.n(A) : r.n; u.v.textContent = ''; if (dir) { u.v.append(el('small', '', fa.replace(/ .*/, '')), document.createTextNode(fb)); } else u.v.textContent = fa;
+      const n = typeof r.n === 'function' ? r.n(A) : r.n, s = [n, fa, fb, qa.toFixed(3), qb.toFixed(3)].join('|'); if (u.s === s) continue; u.s = s;
+      u.a.textContent = n; u.v.textContent = ''; if (dir) { u.v.append(el('small', '', fa.replace(/ .*/, '')), document.createTextNode(fb)); } else u.v.textContent = fa;
       u.d.dataset.d = dir; const lo = Math.min(qa, qb), hi = Math.max(qa, qb);
       u.b0.style.transform = `scaleX(${(dir ? lo : qa).toFixed(4)})`; u.b1.style.left = (dir ? lo * 100 : qa * 100).toFixed(2) + '%'; u.b1.style.width = (dir ? (hi - lo) * 100 : 0).toFixed(2) + '%';
       u.m.style.left = (qz * 100).toFixed(2) + '%'; u.m.style.opacity = Math.abs(qz - qa) > 0.01 ? 1 : 0;

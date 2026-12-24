@@ -1,6 +1,6 @@
-import { stepVolo, placeVolo } from './volo.js?v=gt64';   // velivoli (gt59)
-import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt64';   // guida nuova (gt63)
-import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt64';   // scarpate che fanno da muro (gt63)
+import { stepVolo, placeVolo } from './volo.js?v=gt65';   // velivoli (gt59)
+import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt65';   // guida nuova (gt63)
+import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt65';   // scarpate che fanno da muro (gt63)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
@@ -24,6 +24,9 @@ export const CAR_SPEC = {
 //   gF gR presa davanti e dietro · down carico dell'aria (N per (m/s)²) · brkK presa in frenata · steerK prontezza dello sterzo ·
 //   drift 0..1 kit da derapata · rollK rollio e beccheggio · landK botte in atterraggio · wade acqua che si può guadare (m) ·
 //   lean piega massima (rad) e leanW prontezza (due ruote; con la guida nuova si vede soltanto)
+// Auto elettriche (gt65): S.ev { T coppia massima (Nm), P potenza (kW) } al posto della curva qui sotto, una marcia sola, niente frizione;
+//   a pedale alzato il motore recupera (S.eb è la sua forza) e car.reg dice quanto frena, in g. Un nos con ev: lo spunto, che recuperando
+//   si ricarica prima. Senza S.ev i conti sono quelli di sempre, numero per numero (tools/elabora.mjs lo controlla)
 export const DRIVE = {
   gt50: { lo: [150, 250, 330], conv: 0, ped: 1, kin: 0, naUsed: 0.9, naTrac: 1.15, naYaw: 0, naDamp: 0.6 },
   gt51: { lo: [215, 305, 345], conv: 0.7, ped: 0.6, kin: 1, naUsed: 0.6, naTrac: 1.05, naYaw: 1.1, naDamp: 0.9 },
@@ -34,6 +37,8 @@ function torque(rpm, lo = DRIVE.gt50.lo) {   // Nm, 4 cilindri turbo "sportivo"
   for (let i = 1; i < pts.length; i++) if (rpm <= pts[i][0]) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; return y0 + (y1 - y0) * (rpm - x0) / (x1 - x0); }
   return 0;
 }
+// motore elettrico: coppia piena da fermo, poi la potenza la tiene bassa quanto più gira
+export const evT = (S, rpm) => Math.min(S.ev.T, S.ev.P * 1000 / Math.max(1, rpm * Math.PI / 30));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // il mare che si muove (gt59): le onde lente che si vedono (js/mare.js usa questa stessa tabella nel vertex). D direzione, F 2π/lunghezza,
 // A altezza (m), W velocità di fase (acqua profonda: √(9,81·F)); calm(x, z) quanto valgono lì (riva, porto: la mette js/mare.js).
@@ -70,7 +75,7 @@ export class Car {
     // impennata: quanto si alza un due ruote, dalla ripresa in prima (un cinquantino poco, una sportiva tanto; la bici a forza di gambe)
     this.whK = !spec.two ? 0 : spec.pedal ? 0.7 : clamp(0.45 + 345 * (spec.tq || 1) * spec.gears[0] * spec.final * 0.88 / spec.r / spec.m / 14, 0.5, 1.1);
     this.wh = this.whV = 0; this.kM = clamp((1350 / spec.m) ** 0.38, 0.45, 1.2);   // kM: prontezza secondo il peso (gt63)
-    this.boost = 0; this.nosK = spec.nos ? 1 : 0; this.nosOn = false; this.nosF = 0;   // pressione della turbina, bombola piena, spinta del NOS (0..1)
+    this.boost = 0; this.reg = 0; this.nosK = spec.nos ? 1 : 0; this.nosOn = false; this.nosF = 0;   // pressione della turbina, bombola piena, spinta del NOS (0..1)
     if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
   place(x, z, yaw, yq = 1e9) {   // yq: la quota di prima, per ritrovarsi sotto un ponte e non sopra (salvataggi, gt60)
@@ -191,14 +196,14 @@ export class Car {
     let engW = Math.abs(wheelW * ratio) * 60 / (2 * Math.PI);
     // frizione in partenza: il motore sale di giri anche da fermo
     const rk = this.rk, launch = S.idle + thr * (3200 + (S.launch || 0)) * rk;
-    if (this.gear !== 0 && engW < launch && thr > 0.05) { this.clutch = clamp(engW / launch, 0.25, 1); engW = Math.max(engW, launch * (1 - this.clutch) + engW * this.clutch); }
+    if (!S.ev && this.gear !== 0 && engW < launch && thr > 0.05) { this.clutch = clamp(engW / launch, 0.25, 1); engW = Math.max(engW, launch * (1 - this.clutch) + engW * this.clutch); }
     else this.clutch = 1;
     engW = Math.max(S.idle, engW);
-    if (this.gear === 0 || this.shiftT > 0) engW = this.rpm + ((S.idle + thr * 6000 * rk) - this.rpm) * Math.min(1, dt * 6);
+    if (!S.ev && (this.gear === 0 || this.shiftT > 0)) engW = this.rpm + ((S.idle + thr * 6000 * rk) - this.rpm) * Math.min(1, dt * 6);
     this.rpm += (engW - this.rpm) * Math.min(1, dt * 25);
     let limiter = false;
     if (this.rpm > S.redline) { limiter = true; this.limiterT += dt; } else this.limiterT = 0;
-    let Te = (D.ped === 1 ? thr : Math.pow(thr, D.ped)) * torque(this.rpm / rk, D.lo) * this.tq * this.power * (1 + D.conv * (1 - this.clutch) / 0.75);
+    let Te = S.ev ? (D.ped === 1 ? thr : Math.pow(thr, D.ped)) * evT(S, this.rpm) * this.power : (D.ped === 1 ? thr : Math.pow(thr, D.ped)) * torque(this.rpm / rk, D.lo) * this.tq * this.power * (1 + D.conv * (1 - this.clutch) / 0.75);
     if (S.tilt) Te *= 1 + S.tilt * (this.rpm / S.redline - 0.5);
     if (S.turbo) {   // turbina: sotto un certo regime non soffia; sale col gas giù col suo ritardo, crolla quando si alza il piede o si cambia
       const T = S.turbo, x = clamp((this.rpm / S.redline - T.on + 0.16) / 0.32, 0, 1), want = this.gear === 0 || this.shiftT > 0 ? 0.35 : thr * x * x * (3 - 2 * x);
@@ -206,11 +211,12 @@ export class Car {
       this.boost += (want - this.boost) * Math.min(1, dt / (want > this.boost ? T.lag * (1.2 - 0.5 * x) : 0.12));
       Te *= 1 - T.lo + (T.lo + T.k) * this.boost;
     }
-    if (S.vlim) Te *= clamp((S.vlim - this.u) / 4, 0, 1);
+    if (S.vlim) Te *= clamp((S.vlim - this.u) / (S.ev ? 1 : 4), 0, 1);
     if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
     if (this.rpm > S.limiter) Te = 0;
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h
     Te -= (1 - thr) * (12 + this.rpm / rk * 0.0075) * (S.eb ?? Math.max(0.45, this.tq));       // freno motore (sui due ruote in proporzione alla coppia)
+    if (S.ev) this.pot = Te * this.rpm * Math.PI / 30000;   // kW che il motore dà, o si riprende (strumenti)
     let Fdrive = 0;
     if (!nu && this.assist && Math.abs(this.u) > 1) { const beta = Math.abs(Math.atan2(this.v, Math.abs(this.u))); Te *= S.drift ? clamp(1 - (beta - 0.12 - 0.5 * S.drift) * 4, 0.25, 1) : clamp(1 - (beta - 0.12) * 4, 0.25, 1); }
     if (this.gear !== 0 && this.shiftT <= 0) Fdrive = Te * Math.abs(ratio) * 0.88 / S.r * Math.sign(ratio) * (this.u * Math.sign(ratio) < -0.5 && thr < 0.05 ? 0 : 1);
@@ -221,6 +227,7 @@ export class Car {
       Fdrive = this.gear === -1 ? -thr * (this.u > -1.4 ? 170 : 0) : thr * Math.min(S.fmax, S.watt / Math.max(0.5, this.u));
       this.rpm = 0;
     }
+    if (S.ev) this.reg = Fdrive * this.u < 0 && !this.air ? Math.abs(Fdrive) / S.m / G : 0;   // recupero, in g: stop accesi, ronzio, spunto che si ricarica
     // --- NOS (gt58): spinta che cresce in un terzo di secondo e si aggiunge a quella del motore; senza premerlo la bombola si
     // ricarica guidando. In derapata spinge meno, vicino alla velocità limite si spegne: è uno scatto, non un razzo
     let Fnos = 0;
@@ -228,7 +235,7 @@ export class Car {
       const N = S.nos, fermo = brk > 0.5 || (this.hand && Math.abs(this.u) < 3);   // coi freni tirati la bombola si svuoterebbe per niente
       const go = !!inp.nos && thr > 0.3 && !fermo && this.nosReady && (this.nosOn || this.nosK > 0.08);
       this.nosOn = go; this.nosF += clamp((go ? 1 : 0) - this.nosF, -dt * 6, dt * 3);
-      if (go) this.nosK = Math.max(0, this.nosK - dt / N.cap); else if (!inp.nos && Math.abs(this.u) > 2) this.nosK = Math.min(1, this.nosK + dt / N.rec);
+      if (go) this.nosK = Math.max(0, this.nosK - dt / N.cap); else if (!inp.nos && Math.abs(this.u) > 2) this.nosK = Math.min(1, this.nosK + dt / N.rec * (N.ev ? 1 + 12 * Math.min(0.25, this.reg) + (brk > 0.1 ? 2 : 0) : 1));
       if (this.nosF > 0 && this.u > -0.5 && !this.air) Fnos = S.m * N.push * this.nosF * Math.min(1, thr) * this.power * clamp(1.15 - this.slipR * 1.5, 0.35, 1) * clamp(26 / Math.max(1, this.u), 0.5, 1) * (0.55 + 0.45 * clamp(this.u / 10, 0, 1)) * clamp(((S.vlim || 95) - this.u) / 6, 0, 1) * clamp((S.limiter * 1.12 - this.rpm) / (S.limiter * 0.1), 0, 1);
     }
     // --- cambio automatico

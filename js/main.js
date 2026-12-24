@@ -1,76 +1,76 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt64';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt64';
-import { CarAudio } from './audio.js?v=gt64';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt64';
-import { Glass } from './glass.js?v=gt64';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
-import { Sgommate } from './sgommate.js?v=gt64';   // segni e fumo delle gomme (gt63)
-import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt64';
-import { caricaAuto, quandoAuto, autoDi } from './auto.js?v=gt64';   // auto disegnate a parte (gt64)
-import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt64';
-import { Officina } from './officina.js?v=gt64';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt64';
-import { Mare } from './mare.js?v=gt64';
-import { Traffic } from './traffic.js?v=gt64';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt64';
-import { ballo, Spinta } from './urti.js?v=gt64';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt64';
-import { FX, Flames } from './fx.js?v=gt64';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt64';
-import { riporta, fuori } from './vecchi.js?v=gt64';
-import { Walker, makeHero } from './foot.js?v=gt64';
-import { Parkour } from './parkour.js?v=gt64';
-import { Rotola, dannoCaduta } from './rotola.js?v=gt64';
-import { InCorsa } from './incorsa.js?v=gt64';
-import { loadPersona } from './persona.js?v=gt64';
-import { loadGente, GENTE, genteReady } from './gente.js?v=gt64';
-import { figura, lookStreet, pilota } from './figura.js?v=gt64';
-import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt64'; import { clearRiders } from './vehicles.js?v=gt64'; import { ridePose } from './occupants.js?v=gt64'; import { pedalPose } from './bicycles.js?v=gt64';   // per i piloti cotti
-import { normLook } from './look.js?v=gt64';
-import { Crowd } from './peds.js?v=gt64';
-import { Board } from './board.js?v=gt64';
-import { Occupants, seatOf } from './occupants.js?v=gt64';
-import { Drivers, HeroSeat } from './drivers.js?v=gt64';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt64';
-import { HeroMoto } from './sella.js?v=gt64';
-import { Pickups } from './pickups.js?v=gt64';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt64';
-import { Explosives } from './explosives.js?v=gt64';
-import { loadSignFonts } from './signs.js?v=gt64';
-import { Campi } from './campo.js?v=gt64';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt64';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt64';
-import { garLocal, WT as GWT } from './garages.js?v=gt64';
-import { Interior } from './interior.js?v=gt64';
-import { Heist } from './heist.js?v=gt64';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt64';
-import { ShopMenu } from './shopmenu.js?v=gt64';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt64';
-import { dealDesk, dealerCard } from './dealer.js?v=gt64';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt64';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt64';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt64';
-import { MapView } from './mapview.js?v=gt64';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt64';
-import { NavFX } from './navfx.js?v=gt64';
-import { Rescue } from './rescue.js?v=gt64';
-import { Ombre, pendenza } from './ombre.js?v=gt64';
-import { Activities } from './activities.js?v=gt64';
-import { Stunts } from './stunts.js?v=gt64';
-import { Ceramics } from './ceramics.js?v=gt64';
-import { leggiLontano } from './lontano.js?v=gt64';
-import { keepPrograms } from './progs.js?v=gt64';
-import { updateCaselli } from './caselli.js?v=gt64';
-import { icona, metti } from './icone.js?v=gt64';
-import { Strumenti, letture } from './strumenti.js?v=gt64';
-import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt64';
-import { Pausa } from './pausa.js?v=gt64';
-import { Sviluppo } from './sviluppatore.js?v=gt64';
-import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt64';   // (gt59 velivoli)
+import { World, makeTextures, makeMaterials } from './world.js?v=gt65';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt65';
+import { CarAudio } from './audio.js?v=gt65';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt65';
+import { Glass } from './glass.js?v=gt65';
+import { VEHICLES, VEH, specOf, driveModel, driveGeo, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt65';
+import { Sgommate } from './sgommate.js?v=gt65';   // segni e fumo delle gomme (gt63)
+import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt65';
+import { caricaAuto, quandoAuto, autoDi, haGuidata, chiediGuidata, liberaGuidate, quandoGuidata, statoGuidate } from './auto.js?v=gt65';   // auto disegnate a parte (gt64)
+import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt65';
+import { Officina } from './officina.js?v=gt65';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt65';
+import { Mare } from './mare.js?v=gt65';
+import { Traffic } from './traffic.js?v=gt65';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt65';
+import { ballo, Spinta } from './urti.js?v=gt65';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt65';
+import { FX, Flames } from './fx.js?v=gt65';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt65';
+import { riporta, fuori } from './vecchi.js?v=gt65';
+import { Walker, makeHero } from './foot.js?v=gt65';
+import { Parkour } from './parkour.js?v=gt65';
+import { Rotola, dannoCaduta } from './rotola.js?v=gt65';
+import { InCorsa } from './incorsa.js?v=gt65';
+import { loadPersona } from './persona.js?v=gt65';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt65';
+import { figura, lookStreet, pilota } from './figura.js?v=gt65';
+import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt65'; import { clearRiders } from './vehicles.js?v=gt65'; import { ridePose } from './occupants.js?v=gt65'; import { pedalPose } from './bicycles.js?v=gt65';   // per i piloti cotti
+import { normLook } from './look.js?v=gt65';
+import { Crowd } from './peds.js?v=gt65';
+import { Board } from './board.js?v=gt65';
+import { Occupants, seatOf } from './occupants.js?v=gt65';
+import { Drivers, HeroSeat } from './drivers.js?v=gt65';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt65';
+import { HeroMoto } from './sella.js?v=gt65';
+import { Pickups } from './pickups.js?v=gt65';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt65';
+import { Explosives } from './explosives.js?v=gt65';
+import { loadSignFonts } from './signs.js?v=gt65';
+import { Campi } from './campo.js?v=gt65';   // (gt59 campo)
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt65';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt65';
+import { garLocal, WT as GWT } from './garages.js?v=gt65';
+import { Interior } from './interior.js?v=gt65';
+import { Heist } from './heist.js?v=gt65';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt65';
+import { ShopMenu } from './shopmenu.js?v=gt65';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt65';
+import { dealDesk, dealerCard, saloni } from './dealer.js?v=gt65';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt65';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt65';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt65';
+import { MapView } from './mapview.js?v=gt65';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt65';
+import { NavFX } from './navfx.js?v=gt65';
+import { Rescue } from './rescue.js?v=gt65';
+import { Ombre, pendenza } from './ombre.js?v=gt65';
+import { Activities } from './activities.js?v=gt65';
+import { Stunts } from './stunts.js?v=gt65';
+import { Ceramics } from './ceramics.js?v=gt65';
+import { leggiLontano } from './lontano.js?v=gt65';
+import { keepPrograms } from './progs.js?v=gt65';
+import { updateCaselli } from './caselli.js?v=gt65';
+import { icona, metti } from './icone.js?v=gt65';
+import { Strumenti, letture } from './strumenti.js?v=gt65';
+import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt65';
+import { Pausa } from './pausa.js?v=gt65';
+import { Sviluppo } from './sviluppatore.js?v=gt65';
+import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt65';   // (gt59 velivoli)
 
-const V = 'gt64';
+const V = 'gt65';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -104,6 +104,7 @@ const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() :
 const DOORS = await fetch('data/negozi.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // case (tools/case.mjs, gt53): appartamenti in vendita e un rifugio per città; il portone si apre come le porte dei negozi
 const HOMES = await fetch('data/case.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+saloni(DOORS);   // che cosa vende ogni concessionario (js/dealer.js)
 DOORS.push(...HOMES);
 // attività (tools/attivita.mjs): gare, rampe dei salti unici, ceramiche nascoste, il cortile del Ricettatore
 const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
@@ -241,6 +242,8 @@ G.look = normLook(G.look);   // aspetto dell'eroe (js/look.js): i salvataggi di 
 G.wardrobe = normWardrobe(G.wardrobe, G.look);   // i capi comprati nei negozi di vestiti (js/clothes.js), con quelli che si hanno addosso
 // elaborazioni (gt58, js/tuning.js): quella della Maestrale sta in G.heroT, quelle dei registrati nel garage (e.t), quella di un veicolo
 // guidato senza documenti in G.vt; sul modello vivo è M.tune. Dal salvataggio si tengono solo voci e stadi che esistono
+// (gt65) col tetto di potenza per genere: i motori elaborati salvati prima si segnano una volta sola e restano com'erano
+if (!(G.tuneV >= 2)) { for (const t of [G.heroT, G.vt, ...G.garage.map((e) => e && e.t), ...Object.values(G.homes).map((H) => H && H.car && H.car.t)]) segnaPrima(t); G.tuneV = 2; }
 G.heroT = cleanTune(G.heroT, VEHICLES[VEH.maestrale]);
 for (const e of G.garage) if (e && VEH[e.k] !== undefined) e.t = packTune(cleanTune(e.t, VEHICLES[VEH[e.k]]));
 const specFor = (M) => applyTune(specOf(M.veh), M.tune, VEHICLES[M.veh]);   // la fisica del veicolo com'è elaborato (di serie: proprio specOf)
@@ -263,7 +266,7 @@ function vehBase(veh, color, D0) {
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = D0 || driveModel(veh, color);
   if (v.volo) return Velivoli.vesti({ group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg }, D);   // (gt59 velivoli)
-  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, ala: D.ala, dis: D.dis, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
+  return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, ala: D.ala, dis: D.dis, bozza: D.bozza, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 const REG0 = G.veh && G.veh[2] ? G.garage.find((e) => e.id === G.veh[2] && e.k === G.veh[0]) : null;
 let NOW = vehModel(VSTART.veh, VSTART.color, null, REG0 ? REG0.t : G.vt); scene.add(NOW.group); car.setSpec(specFor(NOW));
@@ -806,7 +809,8 @@ function svOpen(g) {
   help.tip('officina2', 'In officina puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, sezione Garage, con le sue elaborazioni.', 9);
 }
 function svClose() {
-  if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
+  if (car.S.nos && car.S.ev) { car.nosK = 1; help.tip('spunto', isTouch ? 'Spunto montato: tieni premuto il pulsante col fulmine mentre dai gas. Si ricarica guidando, e prima quando rallenti.' : 'Spunto montato: tieni premuto Maiusc (o N) mentre dai gas. Si ricarica guidando, e prima quando rallenti.', 8); }
+  else if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
   OFF.hide(); SV.st = ''; SV.armed = false; SV.job = null;
   document.body.classList.remove('svc'); $('#svc').classList.add('hide'); $('#svFade').classList.remove('on');
 }
@@ -843,7 +847,7 @@ function svDo(job) {
   const v = VEHICLES[NOW.veh];
   if (job.id === 'repair') { rebuildNow(NOW.color, false); addMoney(-job.price, 'riparazione'); G.st.repairs = (G.st.repairs || 0) + 1; }
   else if (job.id === 'paint') { rebuildNow(job.arg, true); addMoney(-job.price, 'verniciatura'); }
-  else if (job.id === 'stock') { const b = resale(NOW.tune, v); setTune(NOW, {}); addMoney(b, 'pezzi resi'); }
+  else if (job.id === 'stock') { const b = resale(NOW.tune, v); setTune(NOW, NOW.tune.pre ? { pre: 1 } : {}); addMoney(b, 'pezzi resi'); }
   else if (job.id === 'reg') {
     G.garN = (G.garN || 0) + 1; const e = { id: G.garN, k: v.k, c: NOW.color, t: packTune(NOW.tune), vd: null }; G.garage.push(e); NOW.reg = e.id; regSync(NOW);
     addMoney(-job.price, 'registrazione'); help.tip('garage', 'Registrato! Dal menu, sezione Garage, te lo fai portare dove sei, come la Maestrale.', 9);
@@ -895,12 +899,30 @@ genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a
 // (gt64) le auto disegnate sono arrivate a mondo già fatto (rete lenta): si cambia la forma a quelle in giro, coi loro danni
 function rifaiAuto() {
   world.rifaiAuto(); traffic.rifaiAuto(); GLASSES.rifai(VEHICLES.filter((v) => autoDi(v.P)).map((v) => v.i));
-  const M0 = (M) => {
-    if (!M || M.H || M.dis || !autoDi(VEHICLES[M.veh].P)) return; const G = M.group, s = M.dmg && M.dmg.state(), t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c);
-    G.clear(); for (const o of N.group.children.slice()) G.add(o); G.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.userData.look = {};
-    Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); freeCarMat(old); if (s) dmgOf(M).restore(s);
-  };
-  M0(NOW); for (const o of LEFT) M0(o.M); for (const c of traffic.cars) M0(c.own);
+  for (const M of modelli()) if (!M.dis && autoDi(VEHICLES[M.veh].P)) rifaiModello(M);
+}
+const modelli = () => [NOW, ...LEFT.map((o) => o.M), ...traffic.cars.map((c) => c.own)].filter((M) => M && !M.H);
+// lo stesso veicolo con la forma nuova: danni, portiere aperte, elaborazione e colore restano
+function rifaiModello(M) {
+  const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => p.kind === 'door' && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c);
+  G.clear(); for (const o of N.group.children.slice()) G.add(o); G.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.userData.look = {};
+  const u = M.dmg; Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); freeCarMat(old); if (s) dmgOf(M).restore(s);
+  for (const [id, a] of aperte) { const p = dmgOf(M).door(id); if (p) { p.ang = a; p.piv.rotation[p.h.ax] = a * p.h.s; } }
+  if (u) { for (const q of traffic.cars) if (q.dmg === u) q.dmg = M.dmg; }   // il traffico tiene i danni anche sulla sua scheda
+}
+// (gt65) il modello intero delle auto disegnate arriva quando serve: si chiede per quelle entro 25 metri (e, facendo il modello, per ogni auto che ne
+// prende uno suo); appena c'è, chi guidava o urtava la scocca vicina prende il suo. Mai con una portiera in mano o mentre brucia
+let guidT = 0, guidL = 0;
+quandoGuidata((mod) => { const f = () => { for (const v of VEHICLES) if (v.P.mod === mod && haGuidata(v.P)) driveGeo(v.i); }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2000 }); else setTimeout(f, 300); });   // la geometria si fa in un momento libero: pronta al primo urto
+function guidate(dt) {
+  if ((guidT -= dt) > 0) return; guidT = 0.25; const x = ST.mode === 'car' ? car.x : hero.x, z = ST.mode === 'car' ? car.z : hero.z;
+  for (const M of modelli()) {
+    const P = VEHICLES[M.veh].P; if (!M.dis || !chiediGuidata(P) || !M.bozza || M.dead || (M.dmg && (M.dmg.dead || M.dmg.fireT >= 0)) || BOARD.tiene(M)) continue;
+    rifaiModello(M); if (M === NOW && SV.st === 'menu') OFF.mark(); break;   // uno per giro. In officina si rimette il pezzo che si stava guardando
+  }
+  for (const c of traffic.cars) if (!c.two && !c.own && Math.hypot(c.x - x, c.z - z) < 25) chiediGuidata(VEHICLES[c.k].P);
+  world.parkedIn(x, z, 25, (c) => chiediGuidata(VEHICLES[c._v].P));
+  if ((guidL -= 0.25) <= 0) { guidL = 20; liberaGuidate(); }
 }
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
@@ -2313,7 +2335,7 @@ function updateCmd(dt) {
   if ((cmdT += dt) < 0.1) return; dt = Math.min(cmdT, 0.3); cmdT = 0;
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
   C.vela = VOL.para.on; C.cade = C.vela && !VOL.para.fase; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
-  C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
+  C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1); NOSS.ev = !!S.ev;
   C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
 }
@@ -2807,7 +2829,7 @@ const _scr = $('#grandi').children, scrittaSu = () => { for (const e of _scr) if
 help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 3.2 : 4)) : 0);   // telefono: quante lettere stanno nella colonna
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
-const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
+const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'spunto', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
 help.hold = (m) => (VOL.para.on && m.id !== 'para' && m.id !== 'caduta') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', zonePre = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
@@ -2936,8 +2958,8 @@ const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, ren
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
   elabora: (max) => {   // js/tuning.js: ogni voce allo stadio più alto (i kit che si regolano restano alla loro posizione); quelle che il veicolo non monta le scarta setTune
-    if (NOW.gone || NOW.dead) return 'Non hai un veicolo'; const W = window.__game, t = {}; if (max) for (const q of W.TUNE || []) if (!['dri', 'vet', 'neo', 'cer'].includes(q.id) && !q.of) t[q.id] = q.st ? q.st.length : 1;
-    const o = W.setTune(NOW, t); writeSave(); return !max ? 'Riportato di serie' : o && Object.keys(o).length ? 'Elaborato al massimo' : 'Questo veicolo non si elabora'; }, dev: (v) => devModo(v) });
+    if (NOW.gone || NOW.dead) return 'Non hai un veicolo'; const W = window.__game, A = NOW.tune, t = max ? tutto(VEHICLES[NOW.veh], ['dri', 'vet', 'neo', 'cer', 'fin', 'dis', 'suo', 'rec']) : {}; if (max) for (const q of TUNE) if (A[q.id] > (t[q.id] || 0)) { t[q.id] = A[q.id]; if (q.set) t[q.id + 'S'] = A[q.id + 'S']; } if (A.pre) t.pre = 1;   // fin dove l'officina la monta su quel genere; quello che c'è resta
+    const o = W.setTune(NOW, t); writeSave(); return !max ? 'Riportato di serie' : o && !isStock(o) ? 'Elaborato al massimo' : 'Questo veicolo non si elabora'; }, dev: (v) => devModo(v) });
 function devModo(v) { OPT.dev = v; if (v) OPT.devVisto = true; saveOpt(); if (v) SVI.accendi(); else SVI.spegni(); }
 const tuneDi = (t) => { const f = window.__game.tuneSummary, r = f && t ? f(t, 20) : ''; return r ? String(r).replace(/^Elaborata: /, '').split(', ').map((q) => q[0].toUpperCase() + q.slice(1)) : []; };   // elaborazioni montate, se le officine le fanno (js/tuning.js)
 const condiz = (vd, dead) => (dead ? 'Distrutto: ne arriva uno nuovo' : !vd || vd.hp > HP.MAX * 0.95 ? 'Come nuovo' : vd.hp > HP.MAX * 0.6 ? 'Ammaccato' : 'Malridotto');
@@ -2971,9 +2993,9 @@ status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
 const SGOMME = new Sgommate(scene, world, FX3, isTouch || OPT.q === 'low', (x, z) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && car.y - world.groundAt(x, z) < 0.6; });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
-Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
+Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
@@ -3213,7 +3235,7 @@ function updateSea(dt) {
 // elaborazioni in marcia (gt58): fiamme dagli scarichi col NOS e negli scoppiettii. Chi non le ha non paga niente
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FLAMES = new Flames(); let popSeen = 0;
 function tuneFx(dt) {
-  const S = car.S, k = SV.st ? (SV.fire && SV.st === 'menu' ? 0.7 : 0) : ST.mode === 'car' ? car.nosF || 0 : 0;
+  const S = car.S, k = S.ev ? 0 : SV.st ? (SV.fire && SV.st === 'menu' ? 0.7 : 0) : ST.mode === 'car' ? car.nosF || 0 : 0;   // le elettriche non hanno scarichi
   if (audio.popN !== popSeen) { popSeen = audio.popN; if (S.exh && ST.mode === 'car' && !NOW.dead) FLAMES.burst(0.6 + 0.3 * S.exh); }
   if (k < 0.02 && !FLAMES.on && FLAMES.pop <= 0) return;
   FLAMES.update(dt, k, flameColor(SV.fire ? OFF.shown : NOW.tune), exhaustOf(NOW.veh, NOW.tune), NOW.group, NOW.two ? 0.75 : 1);
@@ -3272,7 +3294,7 @@ function frame(now) {
       { const a = Math.sin(car.yaw), b = Math.cos(car.yaw); VPRIMA[0] = a * car.u + b * car.v; VPRIMA[1] = b * car.u - a * car.v; }
       car.update(dt, ST.started && !SV.st && !ACT.hold() ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });   // conto alla rovescia di una gara: fermo
     } else { car.update(dt, CORSA.guida(dt)); updateFoot(dt); }
-    updateService(dt); updateNav(dt);
+    updateService(dt); updateNav(dt); guidate(dt);
     { const [hx, hz] = herePos(); INT.update(dt, ST.mode === 'foot' && ST.started && !LIFE.dead && !(hero.down > 0) && !MENU.open && !SV.st && !MAP.open && !BOARD.on, hx, hz, ST.mode === 'car' && ST.started && !LIFE.dead && !MAP.open); }   // le porte attorno a dove si è davvero (anche in auto)
     if (INT.shown) {   // appena entrati (la stanza è pronta e l'eroe ci è dentro): fuori si ferma già da questo fotogramma, non si fa sparire la strada
       ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); VOL.son.update(dt, car, 0); updateCity(dt);
@@ -3312,7 +3334,7 @@ function frame(now) {
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; w.spin.rotation.x = car.wheelRot + (w.front ? 0 : car.rotR); if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
   NOW.night(ST.mode === 'car' || CORSA.on ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
-  NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
+  NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
   const [px, pz] = SVI.cam ? SVI.cam.p : herePos();   // con la camera libera il mondo si carica attorno a lei

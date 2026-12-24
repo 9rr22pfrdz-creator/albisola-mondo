@@ -3,8 +3,8 @@
 // colori guardando dal vero; pannelli, ceramiche, statue e scritte sono originali e generici. Mattoni, pietre, coppi e vetri: js/trame.js.
 // s = metri lungo il muro (da sinistra per chi lo guarda, dove si può), t = verso fuori, y = quota.
 import * as THREE from 'three';
-import { asse } from './luoghi_centro.js?v=gt64';
-import { TR } from './trame.js?v=gt64';
+import { asse } from './luoghi_centro.js?v=gt65';
+import { TR } from './trame.js?v=gt65';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const caso = (a, b = 0, c = 0) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v); };

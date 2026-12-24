@@ -3,7 +3,7 @@
 // scritto dal costruttore del mondo (tools/caselli.py): posizione, pensilina e corsie vengono dai dati, qui c'è solo la forma.
 // Le corsie sono libere per 3.4 m: urtano solo le isole. Niente marchi: solo scritte generiche.
 import * as THREE from 'three';
-import { glow } from './daynight.js?v=gt64';
+import { glow } from './daynight.js?v=gt65';
 
 const FREE = 3.4, BOT = 5.3, TOP = 6.5, BARF = 3.6;   // corsia libera; sotto e sopra della pensilina; sbarra oltre la casetta
 const WHITE = [0.93, 0.93, 0.91], GREY = [0.62, 0.63, 0.64], DARK = [0.2, 0.22, 0.24], GLASS = [0.24, 0.36, 0.42], GREEN = [0.05, 0.36, 0.17], YEL = [0.95, 0.76, 0.1], KERB = [0.74, 0.73, 0.69];

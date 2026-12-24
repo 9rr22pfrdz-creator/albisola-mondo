@@ -2,7 +2,7 @@
 // dritta, girata dove si va; frenando si puntella sulle braccia, accelerando si abbassa, impennando si tiene in avanti; da fermo mette giù un
 // piede (nella sgommata quello interno, che fa da perno). Le mani stanno sulle manopole (js/bikes.js), i piedi dove li mette la
 // posa ferma di RIDE (js/main.js), da cui si parte salendo e a cui si torna scendendo. Le biciclette hanno la loro pedalata (js/bicycles.js)
-import { manopole } from './bikes.js?v=gt64';
+import { manopole } from './bikes.js?v=gt65';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), A = 0.29, B = 0.3, C = 0.44, D = 0.4;   // braccio, avambraccio, coscia, gamba (js/foot.js)
 const P = [0, 0, 0], R = [0, 0, 0];
 const giraX = (p, a) => { const c = Math.cos(a), s = Math.sin(a), y = p[1]; p[1] = y * c - p[2] * s; p[2] = y * s + p[2] * c; };

@@ -6,7 +6,7 @@
 //   { t, bar: { a, b, p, get, set, f } }  barra { t, az: [{ t, act }] }  le azioni stanno nel dettaglio
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
-import { icona, metti } from './icone.js?v=gt64';
+import { icona, metti } from './icone.js?v=gt65';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,7 +20,7 @@ const COM = [
     ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],
     ['Sgommata da fermo: sterza per girarti', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
-    ['NOS, se è montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
+    ['NOS o spunto, se montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
     ['Marce, col cambio manuale', 'Q E', 'LB RB', '+ e −'],
     ['Scendi, anche in corsa', 'F|Invio', 'Y', '@scendi oltre i 15 km/h ci si butta'],
     ['Clacson o sirena', 'H', 'L3', '@clacson'],

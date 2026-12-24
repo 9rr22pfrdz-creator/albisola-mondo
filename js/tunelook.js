@@ -4,10 +4,10 @@
 // veicolo: niente shader nuovi da compilare. L'altezza: tutto il modello scende di rideY (chi lo posiziona somma M.rideY alla quota) e
 // le ruote salgono di altrettanto, così restano a terra e chi è seduto dentro scende con la scocca.
 import * as THREE from 'three';
-import { VEHICLES, wheelGeo } from './vehicles.js?v=gt64';
-import { autoDi, attDi, assettoDi, corsaDi } from './auto.js?v=gt64';   // (gt64) punti di attacco delle forme disegnate
-import { lin, GLASS, GLASS_T } from './models.js?v=gt64';
-import { cleanTune, RIMS, NEON, FLAME } from './tuning.js?v=gt64';
+import { VEHICLES, wheelGeo } from './vehicles.js?v=gt65';
+import { autoDi, attDi, assettoDi, corsaDi, ruotaAuto, quandoAuto } from './auto.js?v=gt65';   // (gt64) punti di attacco delle forme disegnate
+import { lin, GLASS, GLASS_T, CAR_MAT } from './models.js?v=gt65';
+import { cleanTune, RIMS, NEON, FLAME, DISEGNI } from './tuning.js?v=gt65';
 
 const HERO = { L: 4.22, W: 0.89, hr: 1.4, yD: 1.0, eC: 0.52, eD: 0.1, y0: 0.2, spoiler: 'roof' };   // la Maestrale (js/models.js) nella forma delle altre
 
@@ -34,9 +34,9 @@ function wingGeo(P, st, at = null, serie = null) {
   const y = hatch ? P.hr : P.yD, z = hatch ? R + P.eC - 0.02 : R + 0.2, up = P.spoiler === 'wing' ? 0.17 : P.spoiler ? 0.05 : 0;
   const w = hatch ? W * (st > 1 ? 1.5 : 1.28) : W * (st > 1 ? 1.84 : 1.6), h = up + (st > 1 ? (hatch ? 0.11 : 0.28) : (hatch ? 0.035 : 0.07)), ch = st > 1 ? (hatch ? 0.25 : 0.3) : 0.22, zz = z - (hatch ? (st > 1 ? 0.12 : 0.08) : st > 1 ? 0.04 : 0);
   L.push([blade(w, ch, 0.018, 0, y + h, zz, st > 1 ? 0.2 : 0.12), st > 1 ? BLACK : '#ffffff', st > 1 ? 0 : 1]);
-  const px = w * (hatch ? 0.32 : 0.3), foot = y - 0.05;
+  const px = w * (hatch ? 0.32 : 0.3), foot = y - 0.05, zp = zz + (hatch ? st > 1 ? 0.1 : 0.07 : 0.03);   // l'ala sta a sbalzo dietro il tetto, i piedi sul tetto (gt65)
   for (const s of [1, -1]) {
-    L.push([box(0.03, y + h - foot, st > 1 ? 0.14 : 0.1, s * px, (y + h + foot) / 2, zz + 0.03), BLACK]);
+    L.push([box(0.03, y + h - foot, st > 1 ? 0.14 : 0.1, s * px, (y + h + foot) / 2, zp), BLACK]);
     if (st > 1) L.push([box(0.016, hatch ? 0.13 : 0.17, hatch ? 0.3 : 0.36, s * w / 2, y + h + 0.01, zz - 0.01, -0.1), '#ffffff', 1]);   // paratie laterali del colore dell'auto
   }
   if (st > 1) L.push([blade(w * 0.98, 0.12, 0.012, 0, y + h + 0.075, zz - 0.14, 0.5), BLACK]);   // secondo profilo
@@ -63,9 +63,9 @@ function alaSu(at, st, P) {
   if (st > 1) L.push([blade(w * 0.98, ch * 0.42, 0.012, 0, py + h + 0.07, z - ch * 0.5, 0.5), BLACK]);
   return merge(L);
 }
-// dove escono i gas: [x, y, z] nel sistema del modello (z indietro). Serve anche alle fiammate (js/main.js)
+// dove escono i gas: [x, y, z] nel sistema del modello (z indietro). Serve anche alle fiammate (js/main.js). Le elettriche: da nessuna parte
 export function exhaustOf(veh, tune) {
-  const v = VEHICLES[veh], P = v.P, st = (tune && tune.sca) || 0;
+  const v = VEHICLES[veh], P = v.P, st = (tune && tune.sca) || 0; if (v.ev) return [];
   if (v.two) { const zR = -P.L / 2 + P.ra; return P.k === 'naked' || P.k === 'sport' || P.k === 'enduro' ? [[0.19, P.k === 'sport' ? 0.76 : 0.51, zR - (st ? 0.16 : 0.08)]] : [[0.163, 0.33, zR - (st ? 0.24 : 0.2)]]; }
   if (v.hero) return st > 1 ? [[-0.54, 0.3, -2.16], [0.54, 0.3, -2.16]] : [[-0.54, 0.3, -2.14]];
   if (autoDi(P)) { const u = attDi(v).sca[0]; if (u) { const [a, b, c] = u.p; return st > 1 ? [[-Math.abs(a), b, c], [Math.abs(a), b, c]] : [[a, b, c]]; } }   // il terminale del modello
@@ -107,6 +107,24 @@ export function neonLevel(M, k) {
   if (vis && o.material.opacity !== k) o.material.opacity = k;
 }
 
+// ---------------------------------------------------------------- cerchi: il disegno e il colore (gt65)
+// Le ruote disegnate di data/auto.bin vanno bene su tutte: raggio della gomma dell'auto, larghezza sua, stesso ingombro di quelle di serie. Se il
+// file non è arrivato, o non ha quel disegno, resta la ruota di serie
+let FATTE = 0; quandoAuto(() => { FATTE++; });
+function ruotaDi(v, P, side, dis, hex) {
+  const n = FATTE && DISEGNI[dis] && DISEGNI[dis][1]; if (!n) return v.hero ? null : wheelGeo(P, true, side, hex);
+  const m = autoDi(v.P), R = m && m.att.ruote && m.att.ruote.ant, larg = (R && R.larg) || 0.2;
+  try { return ruotaAuto({ ruota: n, scala: 0.0001, att: { ruote: { ant: { larg } } } }, { wr: v.P.wr }, 'guidata', side, hex); } catch (e) { return v.hero ? null : wheelGeo(P, true, side, hex); }
+}
+// le ruote della Maestrale sono fatte di pezzi: con un disegno scelto si nascondono quelli e se ne mostra uno solo al loro posto
+function ruotaMaestrale(w, geo) {
+  let o = w.spin.children.find((c) => c.userData.disegno); for (const c of w.spin.children) if (c !== o) c.visible = !geo;
+  if (!geo) { if (o) o.visible = false; return; }
+  if (!o) { o = new THREE.Mesh(geo, CAR_MAT); o.userData.disegno = true; o.castShadow = true; w.spin.add(o); } o.geometry = geo; o.visible = true;
+}
+// pinza colorata delle ruote disegnate: la stessa geometria, con un altro colore (i vertici sono suoi, la forma resta in comune)
+const PINZE = [null, null, '#b3201c', '#d9a514'], pinzaCol = (g, hex) => once('pin|' + g.uuid + '|' + hex, () => { const q = g.clone(), a = q.attributes.color.array, k = lin(hex); for (let i = 0; i < a.length; i += 3) { a[i] = k.r; a[i + 1] = k.g; a[i + 2] = k.b; } return q; });
+
 const FINE = new THREE.MeshStandardMaterial({ color: '#101113', roughness: 0.45, metalness: 0.2 }), PIPE = new THREE.MeshStandardMaterial({ color: '#d0d3d8', roughness: 0.22, metalness: 0.75 });
 export const LOOK_MATS = [FINE, PIPE];
 
@@ -117,25 +135,31 @@ export function applyLook(M, t0, H = null) {
   M.rideY = 0; if (v.bici || v.boat || v.plane) return;
   // altezza (e ruote un filo più in fuori quando è bassa)
   const dis = !v.hero && !v.two && autoDi(P), at = dis ? attDi(v) : null;   // forma disegnata: ha i suoi punti di attacco
-  const dy = t.alt ? assettoDi(v, t.altS) : 0; M.rideY = dy; M.corsa = dis ? corsaDi(v, dy) : null;   // quanto scende dipende dal vano della ruota
+  let dy = t.alt ? assettoDi(v, t.altS) : 0; if (dy < 0 && !dis && !v.two && !v.hero) dy = Math.min(0, Math.max(dy, 0.06 - P.y0));   // almeno sei centimetri da terra (quelle disegnate ci pensano da sé)
+   M.rideY = dy; M.corsa = dis ? corsaDi(v, dy) : null;   // quanto scende dipende dal vano della ruota
   if ((K.dy || 0) !== dy) {
     K.dy = dy; const out = dy < 0 ? -dy * 0.3 : 0;
     for (const w of M.wheels) { const p = w.steer.position; if (w.y0 === undefined) { w.y0 = p.y; w.x0 = p.x; } p.y = w.y0 - dy; p.x = w.x0 + Math.sign(w.x0) * out; }
     if (H) for (const o of H.cal) { if (o.userData.y0 === undefined) o.userData.y0 = o.position.y; o.position.y = o.userData.y0 - dy; }
   }
   // cerchi
-  const rim = t.cer ? t.cerS || 0 : 0;
-  if ((K.rim || 0) !== rim) {
-    K.rim = rim; const hex = RIMS[rim][1];
+  const rim = t.cer ? t.cerS || 0 : 0, dis2 = !v.two && t.dis ? t.disS || 0 : 0, rk = rim + '|' + dis2 + '|' + (dis2 ? FATTE : 0);
+  if ((K.rim || '0|0|0') !== rk) {
+    K.rim = rk; const hex = RIMS[rim][1];
+    if (H) for (const w of M.wheels) ruotaMaestrale(w, dis2 ? ruotaDi(v, P, Math.sign(w.steer.position.x) || 1, dis2, hex) : null);
     if (H) { H.rimM.color.set(hex || '#b9bec4'); H.rimM.metalness = hex ? 0.45 : 0.9; H.rimM.roughness = hex ? 0.32 : 0.25; }
-    else if (!v.two) for (const w of M.wheels) w.spin.geometry = wheelGeo(P, true, Math.sign(w.steer.position.x) || 1, hex);
+    else if (!v.two) for (const w of M.wheels) w.spin.geometry = ruotaDi(v, P, Math.sign(w.steer.position.x) || 1, dis2, hex);
   }
   // pinze dei freni della Maestrale: si vedono fra le razze
   if (H && (K.fre || 0) !== (t.fre || 0)) { K.fre = t.fre || 0; H.calM.color.set(K.fre > 2 ? '#d9a514' : K.fre > 1 ? '#b3201c' : '#2a2a2a'); }
+  // e di quelle disegnate (gt65), che le hanno accanto alla ruota
+  if (dis && (K.fre || 0) !== (t.fre || 0)) { K.fre = t.fre || 0; for (const w of M.wheels) for (const o of w.steer.children) if (o !== w.spin && o.isMesh) { const g = o.userData.geo0 || (o.userData.geo0 = o.geometry); o.geometry = PINZE[K.fre] ? pinzaCol(g, PINZE[K.fre]) : g; } }
+  // finitura della vernice (gt65): opaca o perlata sullo stesso colore, nello stesso shader (Tinta di js/models.js)
+  const fin = t.fin && t.finS ? t.finS : 0, V = M.mat ? M.mat.userData.u.uPaint.value : H && H.paint.color; if ((K.fin || 0) !== fin && V && V.finitura) { K.fin = fin; V.finitura(fin || null); }
   // vetri: stesso shader, un grado di scuro in più. Anche quelli delle portiere già staccate dalla scocca
   const g = t.vet || 0; if ((K.vet || 0) !== g) { K.vet = g; const to = g ? GLASS_T[g - 1] : GLASS, is = (m) => m === GLASS || GLASS_T.includes(m); G.traverse((o) => { if (o.isMesh && Array.isArray(o.material) && o.material.some(is)) o.material = o.material.map((m) => (is(m) ? to : m)); }); }
   // pezzi aggiunti
-  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala + (dis ? '|' + v.k : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
+  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.k + '|' + t.ala + (dis ? (M.bozza ? '|v' : '|d') : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
   if (M.ala) M.ala.visible = !t.ala;   // l'alettone di serie lascia il posto a quello montato
   part(M, K, 'sca', H ? (t.sca > 1 ? 2 : 0) : t.sca || 0, dis ? 7 : undefined, () => [H ? once('scaM', () => merge([-0.47, -0.61].flatMap((x) => [[tube(0.043, 0.16, -x, 0.3, -2.06), '#ffffff']]))) : once('sca|' + v.k + '|' + t.sca, () => pipeGeo(v, t.sca)), H ? PIPE : M.mat]);
   const neo = t.neo ? (t.neoS || 0) + 1 : 0;
