@@ -53,9 +53,9 @@ TRATTI = {
             dict(q=[('d', .560, .640, .012), ('d', .735, .668, .012), ('d', .737, .638, .012), ('d', .562, .610, .012)], col=LUCIDO, giu=.004, solo='fuga'),   # il trattino di luce sotto il faro
             dict(q=[('d', .570, .632, .006), ('d', .727, .658, .006), ('d', .728, .646, .006), ('d', .571, .620, .006)], pm=2, col=LAMPADA, giu=.008, solo='fuga'),
         ], targa_ant=(.560, .055),
-        # foglia lunga, tonda dentro e a punta sul parafango: tre lenti in fila che si fanno più piccole salendo, su fondo scuro, e la freccia è un filo arancio sotto il cofano (tools/auto_fari.py)
+        # foglia lunga, tonda dentro e a punta sul parafango: due moduli quadri a scaletta su fondo scuro, e la freccia è un filo arancio sotto il cofano (tools/auto_fari.py)
         faro_dentro=dict(giu=.040, fondo='antracite', pezzi=[
-            dict(t='lente', p=(.500, .722), r=.050, lontana=1), dict(t='lente', p=(.612, .755), r=.042, lati=10), dict(t='lente', p=(.700, .785), r=.034, lati=10),
+            dict(t='lente', p=(.520, .724), rx=.066, ry=.046, quadro=5, lati=12, lontana=1), dict(t='lente', p=(.664, .763), rx=.066, ry=.052, quadro=5, lati=12),
             dict(t='guida', lungo=(('d', .63, .82), ('f', 1.33, .88)), dentro=.016, largo=.013, luce='ambra')]),
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .46, .330, .06), ('r', .62, .300, .05), ('r', .72, .245, .03), ('r', .74, .165), ('r', 0, .165)], col=PLAST, giu=.010, lontana=1),
