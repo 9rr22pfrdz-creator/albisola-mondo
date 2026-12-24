@@ -3,6 +3,7 @@
 // sella, armi lunghe, ginocchio…) si riportano sullo scheletro, e tutto quello che gli è appeso (armi, cibo, cappelli, casco) segue le
 // ossa nuove. Spazio delle ossa: quello del gruppo dell'eroe (guarda verso +z); a riposo, braccia lungo il corpo, rotazioni tutte a zero.
 import * as THREE from 'three';
+import { Andatura } from './andatura.js?v=gt62';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI2 = Math.PI * 2, sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const PERSONA = { on: true, ready: false, D: null };
@@ -124,13 +125,13 @@ export class Body {
     this.mask = (names) => { const m = new Float32Array(this.n); for (const k of names) m[BI[k]] = 1; return m; };
     this.mU = this.mask(UP); this.mR = this.mask(['clavR', 'uarmR', 'foreR', 'handR', 'fingR', 'tipR', 'thumbR']); this.mL = this.mask(['clavL', 'uarmL', 'foreL', 'handL', 'fingL', 'tipL', 'thumbL']); this.mArm = this.mask([...UP.slice(5)]); this.mD = new Float32Array(this.n).fill(1); for (const k of UP) this.mD[BI[k]] = 0;
     this.mU[BI.sp1] = 0.4; this.mU[BI.sp2] = 0.8; this.legL = rest()[BI.thighR][1] - rest()[BI.footR][1]; this.hipY = rest()[BI.hips][1]; this.ankY = this.hipY + D.bones[BI.thighR].o[1] - this.legL;
-    this.l = (k) => len(D.bones[BI[k]].o); this.kU = 0; this.kD = 0; this.kr = 0; this.kl = 0; this.ph = 0; this.t = 0; this.act = null; this.fade = 0; this.fl = 0; this.key = ''; this.yaw = null; this.roll = 0; this.pit = 0; this.sp0 = 0; this.fo = [0, 0]; this.hd = 0; this.airT = 0; this.landT = 9; this.over = { ra: 0, la: 0, all: 0 };
+    this.l = (k) => len(D.bones[BI[k]].o); this.kU = 0; this.kD = 0; this.kr = 0; this.kl = 0; this.ph = 0; this.t = 0; this.act = null; this.fade = 0; this.fl = 0; this.key = ''; this.over = { ra: 0, la: 0, all: 0 };
     // ossa come semplici matrici nello spazio dell'eroe (skinning "staccato": la mesh ci mette la sua matrice del mondo)
     const bones = D.bones.map(() => ({ matrixWorld: new THREE.Matrix4() })), inv = D.bones.map((b) => new THREE.Matrix4().fromArray(b.inv)); this.bm = bones.map((b) => b.matrixWorld); this.skel = new THREE.Skeleton(bones, inv);
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 512; this.ftex = new THREE.CanvasTexture(this.cv); this.ftex.colorSpace = THREE.SRGBColorSpace; this.ftex.flipY = false; this.ftex.anisotropy = 4;
     this.mats = [new THREE.MeshLambertMaterial({ map: D.tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: this.ftex, vertexColors: true })];
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.mats); this.mesh.bindMode = 'detached'; this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.castShadow = true; this.mesh.receiveShadow = false; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.8); this.mesh.userData.persona = 1; root.add(this.mesh);
-    this.lookK = ''; this.helm = false; this.sockets();
+    this.an = new Andatura(this, KIT); this.lookK = ''; this.helm = false; this.sockets();
   }
   setLook(L) {
     const f = [L.skin, L.hair, L.hairC, L.beard, L.beardC].join(); if (f !== this.faceK) { this.faceK = f; paintFace(this.cv, L); this.ftex.needsUpdate = true; }
@@ -205,7 +206,7 @@ export class Body {
     return (this.crownP = [...out]);
   }
   // la prossima posa si prende subito, senza dissolvenza da quella di prima
-  snap() { this.first = true; this.fl = 0; this.landT = 9; this.airT = 0; this.mv = 0; this.roll = this.pit = 0; }
+  snap() { this.first = true; this.fl = 0; this.an.azzera(); }
   clip(n) { return PERSONA.D.clips[n]; }
   // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
   fingers(P, s, k) {
@@ -226,19 +227,8 @@ export class Body {
     else if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
     else if (w.swim) {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
-    } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
-    else {
-      this.mv = clamp(Math.min(1, sp), (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(5.2, 8.2, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
-      // (mv: partenze e arresti si sciolgono in un settimo di secondo, i piedi non saltano)
-      if (this.airT > 0.25 && !full) this.landT = this.airT > 0.7 || sp < 1.5 ? 0 : 9; this.airT = 0; this.landT += dt;
-      sample(clip('idle'), t, A.Q, A.H);
-      if (w.talk && still > 0) { sample(clip('talk'), t, C.Q, C.H); mixp(A, A, C, still); }
-      if (mv > 0) {
-        const jD = clip('jog').D, str = 1.48 + (jD - 1.48) * jg + (clip('sprint').D - jD) * sr, st2 = sp < 1.7 ? str * (0.66 + 0.34 * sp / 1.7) : str; this.ph += back * sp * dt / st2; const f = this.ph, at = (n) => (f + clip(n).ph) * clip(n).d;
-        sample(clip('walk'), at('walk'), C.Q, C.H); if (jg > 0) { sample(clip('jog'), at('jog'), S.Q, S.H); mixp(C, C, S, jg); } if (sr > 0) { sample(clip('sprint'), at('sprint'), S.Q, S.H); mixp(C, C, S, sr); }
-        mixp(A, A, C, sst(0, 1, mv)); if (sp > 0.5) w.ph = Math.abs(f) * PI2;
-      }
-      if (this.landT < 0.55 && still > 0.2) { const c = clip('land'); sample(c, 0.02 + this.landT * 1.7, C.Q, C.H); mixp(A, A, C, (1 - sst(0.3, 0.55, this.landT)) * still); }
+    } else {   // a terra e in aria: andature, salti e atterraggi (js/andatura.js, gt63)
+      this.an.base(w, dt, A, C, S); const mv = this.an.mv, back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
       // passo di lato e all'indietro: le gambe girano verso il moto, il busto resta sul bersaglio
       let sf = w.strafe || 0; if (back < 0) sf = sf > 0 ? sf - Math.PI : sf + Math.PI; sf = clamp(sf, -1.25, 1.25) * mv; this.sf = (this.sf || 0) + (sf - (this.sf || 0)) * Math.min(1, dt * 9);
       if (Math.abs(this.sf) > 0.01) { qmul(A.Q[0], qax(0, 1, 0, this.sf), A.Q[0].slice()); for (const [b, k] of [['sp1', 0.3], ['sp2', 0.35], ['sp3', 0.35]]) { const i = BI[b]; qmul(A.Q[i], qax(0, 1, 0, -this.sf * k), A.Q[i].slice()); } }
@@ -260,7 +250,7 @@ export class Body {
       if (w.push) kU = 1;
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
-    const fk = 0.12 + 0.5 * sst(2, 4, w.ground ? sp : 0); if (w.clip && w.mani) for (const s of ['R', 'L']) this.fingers(A, s, w.presa || 0); else { this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); }   // correndo i pugni sono socchiusi
+    const fk = 0.12 + 0.5 * sst(2, 4, w.swim ? 0 : this.an.sp) * (1 - this.an.rc); if (w.clip && w.mani) for (const s of ['R', 'L']) this.fingers(A, s, w.presa || 0); else { this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); }   // correndo i pugni sono socchiusi
     // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
     const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
     if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
@@ -288,26 +278,12 @@ export class Body {
   }
   solve(w, dt, A, ctx, death) {
     const D = PERSONA.D, B = D.bones, WQ = this.WQ, WP = this.WP, legs = 1 - this.kD, on = w.ground && !w.ride && !w.swim && death < 0 && !w.clip && !(w.capriola >= 0);
-    // inclinazione: in curva verso l'interno, avanti quando accelera, indietro quando frena
-    const y = w.a || 0, sp = w.speed || 0; let dy = this.yaw === null ? 0 : y - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw = y; const iv = dt > 0 ? 1 / dt : 0, rt = on ? clamp(-dy * iv * sp * 0.014, -0.2, 0.2) : 0, pt = on ? clamp((sp - this.sp0) * iv * 0.012, -0.14, 0.16) : 0; this.sp0 = sp; const e = Math.min(1, dt * 6); this.roll += (rt - this.roll) * e; this.pit += (pt - this.pit) * e;
-    const til = qmul([0, 0, 0, 1], qax(0, 0, 1, this.roll * legs), qax(1, 0, 0, this.pit * legs)); let H = [A.H[0] * this.legL, this.hipY + A.H[1] * this.legL, A.H[2] * this.legL]; H = qrot(til, H);
+    // inclinazione: verso l'interno in curva, avanti quando si spinge, indietro quando si frena
+    const an = this.an, aria = !w.ground && !w.ride && !w.swim && death < 0 && !w.clip && !(w.capriola >= 0); an.piega(w, dt, on); const til = qmul([0, 0, 0, 1], qax(0, 0, 1, an.tr * legs), qax(1, 0, 0, an.th * legs)); let H = [A.H[0] * this.legL, this.hipY + A.H[1] * this.legL, A.H[2] * this.legL]; H = qrot(til, H);
     const fk = (i0 = 0) => { for (let i = i0; i < this.n; i++) { const b = B[i]; if (b.p < 0) { WP[i] = H; qmul(WQ[i], til, A.Q[i]); } else { WP[i] = add(WP[b.p], qrot(WQ[b.p], b.o)); qmul(WQ[i], WQ[b.p], A.Q[i]); } } };
     fk();
-    // ---- piedi: niente piedi sotto terra, e su gradini e pendii ognuno sul suo suolo
-    const gd = ctx.ground, k = Math.min(1, dt * 11), T = [0, 0]; let drop = 0;
-    if (on && legs > 0.5) {
-      const s = Math.sin(w.a || 0), c = Math.cos(w.a || 0);
-      for (let j = 0; j < 2; j++) { const f = BI[j ? 'footL' : 'footR'], t = BI[j ? 'toeL' : 'toeR'], p = WP[f]; let g = 0; if (gd) { const m = [(p[0] + WP[t][0]) / 2, 0, (p[2] + WP[t][2]) / 2]; g = clamp(gd(w.x + m[0] * c + m[2] * s, w.z - m[0] * s + m[2] * c) - w.y, -0.42, 0.42); if (!(g === g)) g = 0; } this.fo[j] += (g - this.fo[j]) * k; T[j] = this.fo[j]; }
-      drop = Math.min(0, T[0], T[1]) + Math.max(0, Math.min(T[0], T[1])); this.hd += (drop - this.hd) * k;
-    } else { this.fo[0] += (0 - this.fo[0]) * k; this.fo[1] += (0 - this.fo[1]) * k; this.hd += (0 - this.hd) * k; }
-    if (on) {
-      H[1] += this.hd * legs; fk();
-      for (let j = 0; j < 2; j++) {
-        const s = j ? 'L' : 'R', a = BI['thigh' + s], n = BI['shin' + s], f = BI['foot' + s], tt = BI['toe' + s], P = WP[f].slice(), want = P[1] - this.hd * legs + this.fo[j] * legs, low = Math.min(WP[f][1] - this.ankY, WP[tt][1] - (rest()[tt][1])), min = this.fo[j] * legs, y1 = Math.max(want, WP[f][1] + (min - low > 0 ? min - low : 0));
-        if (Math.abs(y1 - P[1]) < 0.002) continue; P[1] = y1; const fq = WQ[f].slice(), tq = WQ[tt].slice(), r = ik2(WP[a], P, this.l('shin' + s), this.l('foot' + s), qrot(WQ[a], [1, 0, 0]), 1);
-        WQ[a] = r[0]; WQ[n] = r[1]; WP[n] = add(WP[a], qrot(r[0], B[n].o)); WP[f] = add(WP[n], qrot(r[1], B[f].o)); WQ[f] = fq; WQ[tt] = tq; WP[tt] = add(WP[f], qrot(fq, B[tt].o));
-      }
-    }
+    // ---- piedi: inchiodati al suolo mentre appoggiano, ognuno sul suo gradino (js/andatura.js)
+    an.piedi(w, dt, H, ctx.ground, legs, on || aria, til);
     for (let i = 0; i < this.n; i++) { const p = WP[i], q = WQ[i]; _q.set(q[0], q[1], q[2], q[3]); this.bm[i].makeRotationFromQuaternion(_q).setPosition(p[0], p[1], p[2]); }
     // la pistola puntata: la canna guarda dove si mira, qualunque cosa faccia il polso
     { const i = BI.handR, q = WQ[i], a = w.arm && w.arm.k === 'pistol' && death < 0 && !w.clip ? sst(0, 1, clamp(w.arm.aim || 0, 0, 1)) : 0, g = a > 0 ? qnl([0, 0, 0, 1], q, qax(1, 0, 0, -(Math.PI / 2 + (w.arm.p || 0))), a) : q, p = add(WP[i], qrot(q, [0, -PALM, 0.012])); _q.set(g[0], g[1], g[2], g[3]); this.grip.makeRotationFromQuaternion(_q).setPosition(p[0], p[1], p[2]); }
@@ -318,3 +294,5 @@ export class Body {
   at(n) { return this.WP[BI[n]].slice(); }
 }
 const copyq = (o, a) => { o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; o[3] = a[3]; return o; }, nrmq = (q) => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return q.map((v) => v / l); };
+// attrezzi per js/andatura.js
+const KIT = { sample, mixp, qmul, BI: null, ossa: (b) => { KIT.BI = BI; return { BI, WQ: b.WQ, WP: b.WP, O: PERSONA.D.bones.map((q) => q.o), rest, ik2, qrot, qmul, L1: b.l('shinR'), L2: b.l('footR') }; } };

@@ -2698,7 +2698,7 @@ function updateFoot(dt) {
   const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: aim ? 0 : 1 };   // mirando (o in guardia) il salto è un salto
   hero.wx = wi.mx; hero.wz = wi.mz;   // dove si vuole andare (le porte dei negozi lo guardano: contro un muro la velocità è zero)
   hero.update(dt, wi);
-  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on) { hero.a = ST.fyaw; hero.fisso = 2; }   // in prima persona il corpo guarda dove guardi
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
   if (press && !gun) meleeQ = 0.35; else meleeQ = Math.max(0, meleeQ - dt);
   // la mira spostata a mano: agganciati tira via dal bersaglio (lo decide js/weapons.js), liberi gira la camera, che è il mirino
@@ -2714,7 +2714,7 @@ function updateFoot(dt) {
   ARMC.extra.length = 0; for (const f of TGT) f(ARMC.extra, hero);   // bersagli extra (C1)
   if (!gun && aim && ARMC.can && !hero.atk) {   // MIRA a mani nude o con la mazza: in guardia, girati verso chi è più vicino davanti
     hero.guard = ARM.cur === 'bat' ? 0 : 1; const tg = ST.fcam !== 3 && meleeTarget(4, 0.2);
-    if (tg) { let da = Math.atan2(tg.x - hero.x, tg.z - hero.z) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.a += da * Math.min(1, dt * 12); }
+    if (tg) { hero.fisso = 2; let da = Math.atan2(tg.x - hero.x, tg.z - hero.z) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.a += da * Math.min(1, dt * 12); }
   }
   if (gun) { if (inside) ARMC.boxes.length = 0; else shotBoxes(ARMC.boxes, hero.x, hero.z, 60, !!ARMS[ARM.cur].veh); } ARM.aimStep(dt, ARMC);
   updateMelee(dt, !gun && (fire || meleeQ > 0));

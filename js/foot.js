@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { polyPush } from './car.js?v=gt62';
 import { dress } from './wear.js?v=gt62';
 import { PERSONA, Body } from './persona.js?v=gt62';
+import { spingi, gira, stima, CARICA } from './andatura.js?v=gt62';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo
@@ -23,6 +24,7 @@ export class Walker {
     this.w = world; this.x = this.y = this.z = 0; this.vx = this.vz = this.vy = 0; this.a = 0;
     this.ground = true; this.swim = false; this.stamina = 1; this.tired = false; this.rest = 0; this.stun = 0;
     this.speed = 0; this.ph = 0; this.airT = 0; this.sprinting = false; this.events = []; this.boxes = []; this.jumpCD = 0;
+    this.va = 0; this.pn = 0; this.fisso = 0; this.carica = 0; this.salta = 0; this.terra = 0; this.stN = 0;   // inerzia, inversione, salto (js/andatura.js, gt63)
   }
   // pk (gt60, js/parkour.js, solo il protagonista): si sta in piedi anche su tetti, veicoli, cassonetti, e si scavalca
   surf(x, z) {
@@ -44,7 +46,7 @@ export class Walker {
   }
   place(x, z, a, yHint) {
     if (this.pk) this.pk.stop();
-    this.x = x; this.z = z; this.a = a; this.vx = this.vz = this.vy = 0; this.speed = 0; this.ground = true; this.swim = false; this.stun = 0;
+    this.x = x; this.z = z; this.a = a; this.vx = this.vz = this.vy = 0; this.speed = 0; this.ground = true; this.swim = false; this.stun = 0; this.va = this.pn = this.carica = this.salta = 0;
     this.y = this.w.surfaceAt(x, z, yHint === undefined ? 1e9 : yHint + 0.4);
     if (this.y < FOOT.WATER) { this.swim = true; this.ground = false; this.y = FOOT.FLOAT; }
   }
@@ -121,7 +123,7 @@ export class Walker {
   // inp = { mx, mz: direzione voluta nel mondo (lunghezza 0..1), sprint, walk, jump }
   update(dt, inp) {
     this.events.length = 0;
-    if (this.pk && this.pk.update(dt, inp)) return;                       // parkour: la mossa guida il corpo
+    if (this.pk && this.pk.update(dt, inp)) { this.va = this.pn = this.carica = this.salta = 0; return; }                       // parkour: la mossa guida il corpo
     let mx = inp.mx || 0, mz = inp.mz || 0, L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; L = 1; }
     if (this.stun > 0) { this.stun -= dt; L = 0; }
     if (this.jumpCD > 0) this.jumpCD -= dt;
@@ -143,13 +145,16 @@ export class Walker {
       this.stamina -= dt / (this.swim ? 24 : 22); this.rest = 0.5;   // fiato (gt60): 22 s di scatto (circa 200 m), 24 di nuoto veloce
       if (this.stamina <= 0) { this.stamina = 0; this.tired = true; this.events.push({ t: 'tired' }); }
     } else { this.rest -= dt; if (this.rest <= 0) this.stamina = Math.min(1, this.stamina + dt / 4.5); if (this.tired && this.stamina > 0.25) this.tired = false; }   // si riprende in 4 s e mezzo
-    // velocità orizzontale
-    const tvx = L > 0.08 ? mx / L * vmax : 0, tvz = L > 0.08 ? mz / L * vmax : 0;
-    const acc = (this.ground ? (L > 0.08 ? 32 : 42) : this.swim ? 6 : 4) * dt;
-    let dvx = tvx - this.vx, dvz = tvz - this.vz; const dl = Math.hypot(dvx, dvz); if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
-    this.vx += dvx; this.vz += dvz;
-    // salto
-    if (inp.jump && this.ground && !this.swim && this.jumpCD <= 0 && this.y > -0.7) { this.vy = FOOT.JUMP; this.ground = false; this.airT = 0; this.jumpCD = 0.35; this.events.push({ t: 'jump' }); }
+    // velocità orizzontale: a terra con l'inerzia (js/andatura.js), in acqua e in aria come viene
+    if (this.ground && !this.swim) spingi(this, dt, L > 0.08 ? L : 0, mx, mz, vmax, inp);
+    else {
+      this.pn = 0; const tvx = L > 0.08 ? mx / L * vmax : 0, tvz = L > 0.08 ? mz / L * vmax : 0, acc = (this.swim ? 6 : 4) * dt; let dvx = tvx - this.vx, dvz = tvz - this.vz; const dl = Math.hypot(dvx, dvz); if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
+      this.vx += dvx; this.vz += dvz;
+    }
+    // salto: di corsa si stacca subito, da fermi ci si piega un attimo
+    if (this.ground) this.salta = 0;
+    if (inp.jump && this.ground && !this.swim && this.jumpCD <= 0 && this.y > -0.7) { this.jumpCD = 0.35; if (Math.hypot(this.vx, this.vz) < 1.2) this.carica = CARICA; else this.stacca(); }
+    else if (this.carica > 0) { this.carica -= dt; if (!this.ground || this.swim || this.stun > 0) this.carica = 0; else if (this.carica <= 0) { this.carica = 0; this.stacca(); } }
     // spostamento a piccoli passi (mai più di 20 cm per volta: niente muri attraversati)
     const dist = Math.hypot(this.vx, this.vz) * dt, ns = Math.max(1, Math.ceil(dist / 0.2)), h = dt / ns, x0 = this.x, z0 = this.z;
     for (let k = 0; k < ns; k++) this.step(h);
@@ -158,11 +163,13 @@ export class Walker {
     this.speed += (real - this.speed) * Math.min(1, dt * 14);
     const want = Math.hypot(this.vx, this.vz);
     if (want > 0.6 && real < want * 0.5) { const kk = Math.max(0.3, real / want); this.vx *= kk; this.vz *= kk; }   // contro un muro non si accumula velocità
-    // orientamento: verso dove va
-    if (L > 0.08) { let da = Math.atan2(mx, mz) - this.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; this.a += da * Math.min(1, dt * (this.swim ? 4 : 13)); }
+    // orientamento: verso dove va, con la sua inerzia
+    if (this.swim || !this.ground) { this.va = 0; if (L > 0.08) { let da = Math.atan2(mx, mz) - this.a; da -= 2 * Math.PI * Math.round(da / (2 * Math.PI)); this.a += da * Math.min(1, dt * (this.swim ? 4 : 5)); } } else gira(this, dt, L, mx, mz);
+    if (!this.ground && !this.swim) stima(this, dt, FOOT.GRAV);
     // passo dell'animazione: avanza con la strada fatta
     this.ph += this.speed * dt * (this.swim ? 2.6 : this.speed > 6.8 ? 1.5 : this.speed > 2.6 ? 2.05 : 3.3);
   }
+  stacca() { this.vy = this.salta = FOOT.JUMP; this.ground = false; this.airT = 0; this.stN = 0; this.terra = 2 * FOOT.JUMP / FOOT.GRAV; this.events.push({ t: 'jump' }); }
   step(h) {
     const F = FOOT;
     const ax = this.x + this.vx * h, az = this.z + this.vz * h; let [nx, nz] = this.pushOut(ax, az);
@@ -396,8 +403,10 @@ export function makeHero(colors = {}, rig = false) {
       const u = w.capriola, k = Math.sin(Math.PI * clamp(u * 1.15, 0, 1)), g = clamp((u - 0.12) / 0.66, 0, 1);
       T = { lean: 0.5 * k + PI2 * g * g * (3 - 2 * g), hy: 0.95 - 0.6 * k, head: 0.7 * k, chestZ: 0, la: -1.5 * k, ra: -1.5 * k, lf: -0.4 - 0.9 * k, rf: -0.4 - 0.9 * k, az: 0.12, ll: -1.9 * k, rl: -1.7 * k, lk: 0.1 + 2.1 * k, rk: 0.1 + 1.9 * k };
     } else if (!w.ground) {
-      const up = w.vy > 0 ? 1 : 0;
-      T = { lean: 0.1, hy: 0.95, head: 0, chestZ: 0, la: -0.6 - 0.9 * up, ra: 0.5 - 1.6 * up, lf: -0.7, rf: -0.5, az: 0.35, ll: -0.75, rl: 0.25, lk: 1.0, rk: 0.7 };
+      // di corsa le gambe pedalano ancora un passo e le braccia continuano larghe; cadendo si aspetta il suolo a ginocchia pronte (gt63)
+      const s = Math.sin(p), c = Math.cos(p), corsa = w.salta > 0 && w.vy > -w.salta * 1.15 && sp > 1.2, su = w.salta > 0 && w.vy > 0 ? 1 : 0;
+      T = corsa ? { lean: 0.12, hy: 0.95, head: 0, chestZ: 0.1 * s, ll: -0.2 - 0.75 * s, rl: -0.2 + 0.75 * s, lk: 0.35 + 0.75 * Math.max(0, c), rk: 0.35 + 0.75 * Math.max(0, -c), la: 0.8 * s, ra: -0.8 * s, lf: -1.35, rf: -1.35, az: 0.3 }
+        : { lean: 0.12, hy: 0.95, head: su ? 0 : 0.25, chestZ: 0, la: su ? -1.5 : -0.5, ra: su ? -1.4 : -0.35, lf: -0.6, rf: -0.6, az: su ? 0.25 : 0.55, ll: -0.5, rl: -0.2, lk: su ? 0.35 : 0.8, rk: su ? 0.4 : 0.6 };
     } else {
       const A = (0.36 + 0.4 * run + 0.22 * spr) * mv, s = Math.sin(p), c = Math.cos(p), K = (0.5 + 0.75 * run + 0.3 * spr) * mv, aa = (0.3 + 0.55 * run + 0.25 * spr) * mv, el = -(0.12 + 1.15 * run + 0.25 * spr) * mv - 0.06;
       const idle = (1 - mv) * Math.sin((w.idleT = (w.idleT || 0) + dt * 1.7)) * 0.015;
