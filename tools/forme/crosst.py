@@ -43,7 +43,7 @@ TRATTI = {
         # goccia coricata: grossa sul parafango, si assottiglia verso il centro; la luce corre in orizzontale e si interrompe
         fanale=[('r', .605, 1.062, .04), ('r', .400, 1.000, .04), ('r', .335, .966, .012), ('r', .410, .938, .04), ('r', .610, .868, .08), ('r', .74, .840, .05), ('f', -1.90, .842, .07), ('f', -1.715, .930, .07), ('f', -1.675, 1.060, .05), ('f', -1.79, 1.112, .06)],
         fanale_giunto=5, coda_giunto=134, coda_fuga=(.050, -.150), coda_paraurti=[('r', .600, .672), ('r', .72, .655)],
-        fanale_dentro=dict(col=(76, 7, 11), anelli=(), strisce=[
+        fanale_dentro=dict(col=(76, 7, 11), lontano=(108, 6, 11), anelli=(), strisce=[
             dict(q=[('r', .395, .985, .006), ('r', .575, 1.010, .006), ('r', .575, .966, .006), ('r', .395, .960, .006)], col=(228, 28, 34)),
             dict(q=[('r', .632, 1.020, .006), ('f', -1.90, 1.045, .02), ('f', -1.73, 1.050, .008), ('f', -1.73, 1.004, .008), ('f', -1.90, .998, .02), ('r', .632, .974, .006)], col=(228, 28, 34)),
             dict(q=[('r', .640, .940, .008), ('r', .72, .945, .008), ('r', .72, .905, .008), ('r', .640, .910, .008)], col=(224, 220, 216), pm=0, solo='fuga')]),
@@ -90,7 +90,7 @@ TRATTI['biglia_x'] = variante(TRATTI['crosst'],
     faro=None, faro_dentro=None, muso_fuga=(.012, 0, .024),
     fari=[dict(ovale=(.600, .782, .080, .106), fondo='cromo', giu=.044, bombato=.010, cornice=dict(larga=.022, sporge=.004, col=LUCIDO), pezzi=[
             dict(t='lente', p=(.598, .826), r=.040, lontana=1), dict(t='parabola', p=(.602, .732), r=.038)]),
-        dict(q=[('d', .512, .634, .010), ('d', .672, .643, .010), ('d', .672, .616, .010), ('d', .512, .607, .010)], fondo='led', filo=None, giu=.003, lontano=(228, 239, 255), pezzi=[]),
+        dict(aste=[('d', .592, .160, .607, .637)], fondo='led', filo=None, bordo=False, giu=.003, lontano=(228, 239, 255), pezzi=[]),
         dict(ovale=(.690, .440, .034, .034), fondo='ambra', giu=.004, pezzo=6, pezzi=[])],
     fanale=None, fanale_dentro=None, coda_giunto=130, coda_fuga=(.300, .060), coda_paraurti=[('r', .590, .665), ('r', .72, .662)],
     fanali=[dict(ovale=(.707, .982, .084, .086), pezzo=0, col=(120, 9, 14), sporge=.018, anelli=[(.707, .982, .058)]),
@@ -106,6 +106,7 @@ TRATTI['biglia_x'] = variante(TRATTI['crosst'],
         dict(q=[('d', 0, .500), ('d', .43, .500, .06), ('d', .52, .420, .05), ('d', .44, .330, .05), ('d', 0, .325)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.380, .014), (.440, .014)], scol=(60, 62, 66)),
         dict(q=[('d', 0, .285), ('d', .42, .288, .02), ('d', .50, .262, .02), ('d', .40, .206, .03), ('d', 0, .202)], col=PIASTRA, giu=-.008, vicina=1),
         dict(ovale=(.690, .440, .058, .058), col=NERO, giu=.014, ombra=.5, vicina=1),
+        dict(aste=[('d', .592, .176, .599, .645)], col=NERO, vicina=1),   # la cornice del trattino di luce
     ], targa_ant=(.560, .055), targa_post=dict(listello=(.270, .902, .012, PLAST)),
     fianco_ap=[dict(q=[('f', .74, .355), ('f', .70, .425, .02), ('f', -.83, .425, .02), ('f', -.93, .355)], col=GREZZO, giu=-.008)],
     ruota='raggi10', guidata=dict(passo=1.95), lontana=dict(tol=.070, corda=.12),
