@@ -12,6 +12,7 @@
 #   spigoli  [dict(z=[(z, y)...], forte, su, giu, da, a[, sfuma, curva])]: spigoli vivi lungo la fiancata, oltre alla piega: la lamiera sale dritta fino al filo e ne riscende, in `su` metri sopra e `giu` sotto
 #     (forte < 0: una valle viva). Il filo prende una fila di punti sua, quindi il riflesso si spezza lì e non altrove
 #   muso_curva, coda_curva: un numero, o (quanto, esponente): 2.2 di norma, tondo; verso 1.3 una freccia con la punta in mezzo
+#   cofano_filo: con sopra=1 la fuga fra cofano e parafango è scavata nel cofano e non nel parafango (parafanghi alti, col filo sulla cresta)
 #   gonna, nervatura, muso_piega, coda_piega, sottoporta; angolo_vetro: x dell'angolo basso del parabrezza
 #   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
 #   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi). coda_fuga: (dz, dy) del gomito della fuga del paraurti
@@ -324,7 +325,8 @@ class Auto:
             s.fuga(f, h, l)
             if hi: q = [g[e], h[e]]; s.fuga(f, S.punto(FI, np.stack([[p[2] for p in q], [p[1] for p in q]], 1))[::1 if e == 0 else -1], l, smusso=(0, LUCIDO))
         for g in alti: s.fuga(f, g, 1)
-        s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1)
+        if not T['cofano_filo'].get('sopra'): s.fuga(f, s.fk, 1)
+        s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1)
         s.f_fia = f.fai(s.Z); s.archi_()
         if pv: s.spessori()
     def maniglie(s, f):   # None: quella porta non ha maniglia; un'apertura (dict): è un incavo, di solito nel montante nero fra i vetri; filo=(z, y, lunga, alta): a filo della lamiera, si vede solo il suo contorno
@@ -424,6 +426,7 @@ class Auto:
             v = T.get('nervatura') or dict(davanti=.36, dietro=.56); hi = K['minuti']; d = np.linspace(.17, .97, 9 if hi else 5); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
             if 'nervatura' in T: f.linea(S.punto(AL, np.stack([x, S.F - d], 1)), viva=True)
             X_ = np.stack([*(x * u for u in ((0, .25, .5, .75, .9) if hi else (0, .4, .8))), x + .035, *((x + .085, x + .16) if hi else (x + .12,))], 1); f.trama(S.punto(AL, np.stack([X_, np.broadcast_to(S.F - d[:, None], X_.shape)], 2).reshape(-1, 2), vuoto=True).reshape(X_.shape + (3,)), .016 * n)
+        if T['cofano_filo'].get('sopra') and K['fuga'] and not s.ap: s.fuga(f, s.fk, -1)   # sopra=1: dove il filo corre sulla cresta del parafango la fuga sta dalla parte del cofano, che da lì si vede
         for a in T.get('cofano_ap', ()):
             if K.get('lontana') and not a.get('lontana', 1): continue
             for q in s.giri(a, AL): f.regione(s.giro(q, AL), pm=a.get('pm', 0), col=a.get('col', NERO), giu=a.get('giu', 0), muro=dict(col=NERO))
@@ -693,7 +696,7 @@ class Auto:
             A, B = [np.array([(x + e, giu[0], zz[0]), (x + e, giu[1], zz[1]), (x + e, su[1], zz[1]), (x + e, su[0], zz[0])]) for e in (w, -w)]; s.A.quad(*A, pez=pz, col=a['mcol']); s.A.quad(*B[::-1], pez=pz, col=a['mcol']); s.A.rete(np.stack([B, A]), chiusa=True, liscia=10, pez=pz, col=a['mcol'])
     def pinna(s, a):   # una lama in piedi per il lungo, che nasce dalla pelle: filo [(z, y[, z al piede])...] il suo orlo alto, dal davanti all'indietro; x: 0 una sola in mezzo, se no una per parte
         a = {**dict(x=0., spessa=.030, col=None), **a}; c = dict(pm=1) if a['col'] is None else dict(pm=0, col=a['col']); w = a['spessa'] / 2; G = []; pz = a.get('pezzo', 8 if not s.do or s.cp is not None else 0); lati = (1,) if a['x'] < 1e-6 else (1, -1)
-        F = np.array([(p[0], s.q(p[1]), p[2] if len(p) > 2 else p[0]) for p in a['filo']]); F = F if not s.K.get('lontana') or len(F) < 4 else F[sorted({0, int(F[:, 1].argmax()), len(F) - 1})]
+        F = np.array([(p[0], s.q(p[1]), p[2] if len(p) > 2 else p[0]) for p in a['filo']]); F = F if not s.K.get('lontana') or len(F) < 4 else F[sorted({0, int(F[:, 1].argmax()) // 2, int(F[:, 1].argmax()), len(F) - 1})]
         for sx in lati:
             piede = s.S.punto(AL, np.stack([F[:, 0] * 0 + a['x'] + sx * w, F[:, 2]], 1)) - [0, .012, 0]; orlo = np.stack([F[:, 0] * 0 + a['x'] + sx * (w * .25 if a['x'] else 0), F[:, 1], F[:, 0]], 1); g = np.stack([piede, orlo], 1)[::-sx]; s.A.rete(g, liscia=25, pez=pz, **c); G.append((piede, orlo))
         (p, o), (q, u) = G[0], G[-1] if len(G) > 1 else (G[0][0] * [0, 1, 1], G[0][1]); s.A.add([[p[-1], q[-1], o[-1]]] + ([[o[-1], q[-1], u[-1]]] if len(G) > 1 else []), pez=pz, buio=.9, **c)
