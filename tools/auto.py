@@ -414,7 +414,7 @@ class Auto:
             if 'nervatura' in T: f.linea(S.punto(AL, np.stack([x, S.F - d], 1)), viva=True)
             X_ = np.stack([*(x * u for u in ((0, .25, .5, .75, .9) if hi else (0, .4, .8))), x + .035, *((x + .085, x + .16) if hi else (x + .12,))], 1); f.trama(S.punto(AL, np.stack([X_, np.broadcast_to(S.F - d[:, None], X_.shape)], 2).reshape(-1, 2), vuoto=True).reshape(X_.shape + (3,)), .016 * n)
         for a in T.get('cofano_ap', ()):
-            for q in s.giri(a, AL): f.regione(s.giro(q, AL), pm=a.get('pm', 0), col=a.get('col', NERO), giu=a.get('giu', 0), muro=dict(col=NERO))
+            for q in s.giri(a, AL) if not a.get('solo') or s.K[a['solo']] else (): f.regione(s.giro(q, AL), pm=a.get('pm', 0), col=a.get('col', NERO), giu=a.get('giu', 0), muro=dict(col=NERO))
         f.fai(s.Z)
         # parabrezza: fascia nera attorno, vetro, griglia sotto i tergicristalli
         S = s.SV; pa = unisci(s.cv[::-1], s.asse(s.cv[0][2], s.vs[0][2], S), s.vs, s.pi[::-1]); f = Falda(S, AL, pa, (1, .8), pm=0, col=LUCIDO, centro=True); s.semina(f, AL, X, np.arange(round(S.F - P['dB'] - .11, 4), S.F - P['dA'] + .19, .15 * n), .05 * n)
