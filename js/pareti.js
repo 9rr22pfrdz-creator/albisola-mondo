@@ -30,4 +30,4 @@ export function parete(w, cx, cz, R, o, fx, fz, y, aria, spec, P) {
 }
 function pend(w, x, z, a, b, y) { return (w.surfaceAt(x + a * 0.3, z + b * 0.3, y + 1, SU) - w.surfaceAt(x - a * 0.3, z - b * 0.3, y + 1, SU)) / 0.6; }
 // nel riquadro ci sono moli, solai o rampe? Allora non basta guardare il terreno
-export function speciale(w, x, z) { const i = Math.floor((x - w.x0) / w.TILE), j = Math.floor((z - w.z0) / w.TILE), k = i + '_' + j, t = w.tiles.get(k); return !!((w.ramps && w.ramps.has(k)) || (w.pierK && w.pierK.has(k)) || (t && t.piani && t.piani.length)); }
+export function speciale(w, x, z) { const i = Math.floor((x - w.x0) / w.TILE), j = Math.floor((z - w.z0) / w.TILE), k = i + '_' + j, t = w.tiles && w.tiles.get(k); return !!((w.ramps && w.ramps.has(k)) || (w.pierK && w.pierK.has(k)) || (t && t.piani && t.piani.length)); }
