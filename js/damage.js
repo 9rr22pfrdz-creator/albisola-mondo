@@ -11,6 +11,7 @@ export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   
 // Così i veicoli si accartocciano come prima e reggono molti più urti prima di fumare, bruciare ed esplodere.
 export const TOUGH = 12;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const FONDO = new THREE.Color(232 / 255, 233 / 255, 228 / 255).convertSRGBToLinear().toArray(), SEGNI = new THREE.Color(38 / 255, 41 / 255, 47 / 255).convertSRGBToLinear().toArray();   // targa: fondo e segni (tools/auto.py)
 // quanto "regge" un veicolo: i mezzi pesanti incassano di più, le utilitarie leggere meno
 export const robust = (v) => clamp(Math.sqrt(1300 / Math.max(300, v.m || 1300)), 0.38, 1.25);
 
@@ -307,7 +308,7 @@ export class Dmg {
           else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; e.m.geometry.attributes.pm.array[i / 3] = 0; e.m.geometry.attributes.pm.needsUpdate = true; } }
         touched = true;
       }
-      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; if (e.grp) this.liscia(e); else this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
+      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; if (e.grp) { this.targa(e); this.liscia(e); } else this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
     }
     for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k);   // vetri: un colpo li incrina, uno forte li manda in pezzi
   }
@@ -321,6 +322,24 @@ export class Dmg {
       if (!Number.isFinite(q.x)) continue; for (let k = 0; k < 3; k++) { n[o + k * 3] = q.x; n[o + k * 3 + 1] = q.y; n[o + k * 3 + 2] = q.z; }
     }
     g.attributes.normal.needsUpdate = true;
+  }
+  // forme disegnate: i segni scuri della targa sono quadretti appoggiati sul fondo chiaro, che ha pochi vertici: a piegarsi per conto loro
+  // finirebbero sotto. Seguono il triangolo del fondo su cui stanno. I due colori sono quelli di tools/auto.py (targa)
+  targa(e) {
+    const p = e.m.geometry.attributes.position.array, r = e.rest;
+    if (!e.tg) {
+      const c = e.m.geometry.attributes.color.array, pm = e.m.geometry.attributes.pm.array, di = (i, k) => pm[i / 3] === 0 && Math.abs(c[i] - k[0]) + Math.abs(c[i + 1] - k[1]) + Math.abs(c[i + 2] - k[2]) < 0.004, F = []; e.tg = [];
+      for (let t = 0; t < r.length; t += 9) if (di(t, FONDO)) F.push(t);
+      if (F.length) for (let i = 0; i < r.length; i += 3) if (di(i, SEGNI)) {
+        let m = 1e9, q = null;
+        for (const t of F) {   // coordinate baricentriche viste di faccia (x, y)
+          const x1 = r[t + 3] - r[t], y1 = r[t + 4] - r[t + 1], x2 = r[t + 6] - r[t], y2 = r[t + 7] - r[t + 1], D = x1 * y2 - x2 * y1; if (Math.abs(D) < 1e-7) continue;
+          const x = r[i] - r[t], y = r[i + 1] - r[t + 1], u = (x * y2 - x2 * y) / D, v = (x1 * y - x * y1) / D, f = Math.max(-u, -v, u + v - 1); if (f < m) { m = f; q = [i, t, 1 - u - v, u, v]; }
+        }
+        if (q && m < 0.05) e.tg.push(q);
+      }
+    }
+    for (const [i, t, a, b, d] of e.tg) for (let k = 0; k < 3; k++) p[i + k] = r[i + k] + (p[t + k] - r[t + k]) * a + (p[t + 3 + k] - r[t + 3 + k]) * b + (p[t + 6 + k] - r[t + 6 + k]) * d;
   }
   // forme disegnate: la lamiera si piega morbida. La normale di ogni vertice gira quanto girano in media le facce attorno (nello stesso
   // gruppo a riposo, così gli spigoli veri restano spigoli), con un po' della faccia sola per far vedere le grinze

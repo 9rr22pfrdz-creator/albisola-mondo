@@ -290,7 +290,7 @@ class Auto:
         f.regione(q(0, .216), col=(232, 233, 228), giu=g, muro=dict(col=PLAST)); f.regione(q(.216, .260), col=(28, 66, 150), giu=g, muro=dict(col=PLAST))
         X = [(k * .0385 + c, .0125) for c, n in ((-.139, 2), (0, 3), (.139, 2)) for k in np.arange(n) - (n - 1) / 2] if s.K['minuti'] else [(-.139, .031), (0, .050), (.139, .031)]   # segni scuri a gruppi: due, tre e due, senza lettere vere
         for x, w in X:
-            p = s.S.punto(vista, np.array([(x - w, y - .029), (x + w, y - .029), (x + w, y + .029), (x - w, y + .029)])); p = p + s.S.normale(p) * (.0016 - g); s.I.quad(*(p if vista is DA else p[::-1]), col=(38, 41, 47), pez=6 if vista is DA else 8)
+            p = s.S.punto(vista, np.array([(x - w, y - .029), (x + w, y - .029), (x + w, y + .029), (x - w, y + .029)])); p = p + s.S.normale(p) * (.004 - g); s.I.quad(*(p if vista is DA else p[::-1]), col=(38, 41, 47), pez=6 if vista is DA else 8)
     def muso(s):
         S, K, T = s.S, s.K, s.T; y0, y1 = s.gm[0][1], s.fd[-1][1]; yy = np.linspace(y0, y1, 40); ce = s.sf(S.punto(s.VM, np.stack([0 * yy, yy], 1)) * [0, 1, 1]); ce[-1] = s.fd[-1]; ce[0] = s.gm[0]; n = K['passo']
         con = unisci(ce, s.fd[::-1], s.fa[::-1], s.fb1, s.c2, s.a1[::-1], s.gm[::-1]); f = Falda(S, s.VM, con, (.7, 1), pez=6, centro=True); f.unico = not K['fuga']; s.semina(f, s.VM, np.arange(0, 1.4, .13 * n), s.q(np.array(K['muso'])), .032 * n)
