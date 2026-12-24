@@ -8,6 +8,7 @@ SHAPES['virgola_f'] = {**SHAPES['virgola_3'], 'panel': True}
 SHAPES['iarda'] = {**SHAPES['morbida'], 'hr': 1.51, 'tw': .76, 'dA': .96, 'dB': 1.82, 'eC': .43, 'fa': .78, 'bz': -.13, 'zf': .775, 'zd': -1.24}
 CERCHI = {   # cinque razze larghe
     'larghe5': dict(n=5, lati=16, mozzo=.26, dentro=.25, fuori=.42, col=(186, 189, 193), lato=(92, 94, 98), bordo=(188, 191, 195), misure=dict(r=.302, larg=.19, quota=.68)),
+    'coppa10': dict(n=10, lati=20, mozzo=.42, dentro=.22, fuori=.34, col=(176, 179, 183), lato=(108, 110, 114), bordo=(170, 173, 177), piatta=True, misure=dict(r=.302, larg=.19, quota=.67)),   # copricerchio a dieci fessure strette
     'coppa8': dict(n=8, lati=16, mozzo=.50, dentro=.33, fuori=.60, col=(170, 173, 177), lato=(112, 114, 118), bordo=(166, 169, 173), piatta=True, misure=dict(r=.302, larg=.19, quota=.67)),   # copricerchio a otto fessure
 }
 TRATTI = {
@@ -100,7 +101,7 @@ TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.51),
     maniglie=[(.165, .890), (.165, .930)], specchio=dict(p=(.912, 1.015, .680)),
     muso_ap=[
         TRATTI['morbida']['muso_ap'][0],
-        dict(q=[('d', 0, .624), ('d', .12, .640, .06), ('d', .30, .688, .10), ('d', .418, .716, .01), ('d', .410, .697, .02), ('d', .28, .663, .08), ('d', .12, .613, .06), ('d', 0, .596)], col=LUCIDO, giu=.012, lontana=1),   # i due lati del becco
+        dict(q=[('d', .080, .610, .004), ('d', .20, .648, .10), ('d', .31, .684, .10), ('d', .402, .704, .006), ('d', .480, .674, .012), ('d', .36, .646, .10), ('d', .22, .618, .10), ('d', .085, .598, .004)], col=LUCIDO, giu=.012, lontana=1),   # le due ali del becco: larghe contro il faro, a punta verso il mezzo
         dict(curva=[('d', 0, .500), ('d', .12, .508), ('d', .26, .520), ('d', .40, .504), ('d', .492, .450), ('d', .505, .375), ('d', .42, .306), ('d', .24, .272), ('d', 0, .264)], col=BOCCA, giu=.034, ombra=.85, lontana=1, stecche=[(.300, .012), (.340, .012), (.380, .012), (.420, .012), (.460, .012)], scol=GRIGLIA),
         dict(q=[('d', .578, .556, .02), ('d', .775, .592, .02), ('d', .775, .500, .04), ('d', .640, .455, .03)], col=LUCIDO, giu=.010, solo='fuga'),
         dict(q=[('d', .592, .530, .005), ('d', .636, .538, .005), ('d', .636, .522, .005), ('d', .592, .514, .005)], copie=[(0, 0), (.054, .010), (.108, .020)], pm=2, col=LAMPADA, giu=.012, solo='fuga'),   # tre trattini in fila
@@ -115,5 +116,5 @@ TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.51),
         dict(q=[('r', .435, 1.016, .004), ('r', .610, .985, .04), ('f', -1.730, 1.008, .04), ('f', -1.570, 1.050, .004), ('f', -1.590, 1.028, .004), ('f', -1.745, .972, .04), ('r', .615, .950, .04), ('r', .455, .996, .004)], col=(222, 26, 32)),   # la piega dell'ala
         dict(lungo=(('r', .43, .980), ('f', -1.80, .850)), da=.010, a=.028, col=(224, 220, 216), pm=0),
         dict(lungo=(('f', -1.79, .855), ('f', -1.58, 1.00)), da=.010, a=.028, col=(204, 88, 18), pm=20)], anelli=()),
-    tergilunotto=dict(y=1.070, su=.02, l=.34), antenna=-1.39, sportellino=(-1.44, .935, .062), ruota='coppa8',
+    tergilunotto=dict(y=1.070, su=.02, l=.34), antenna=-1.39, sportellino=(-1.44, .935, .062), ruota='coppa10',
     ala=dict(x=.53, davanti=.10, lungo=.13, scende=.014, h=.026, sotto=1.36, stop=.14))
