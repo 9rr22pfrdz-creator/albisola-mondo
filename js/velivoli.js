@@ -230,7 +230,8 @@ export class Velivoli {
     const l = f.vo || 1, mx = P.vx / l, mz = P.vz / l; if (hero.pk && f.vo > 4 && (f.v > 6.2 || f.vo > 9.6)) hero.pk.atterra(clamp(f.v, 7.3, 9.4), { mx, mz }); else { hero.tocco = f.v; if (f.v > 7) hero.stun = clamp((f.v - 6) * 0.11, 0.1, 0.8); else this.via_ = { t: 0, T: clamp((f.vo - 1.5) * 0.16, 0, 1), mx, mz }; if (hero.pk) hero.molle = clamp(f.v / 6, 0.15, 1); } return f;
   }
   // i passi di corsa dopo l'atterraggio, finché non si tocca un comando: al posto della levetta (BOARD.inp in main)
-  corsa(dt, L) { const c = this.via_; if (!c) return null; c.t += dt; if (c.t >= c.T || L > 0.2 || this.C.hero.swim) { this.via_ = null; return null; } const k = 1 - 0.75 * c.t / c.T; return { mx: c.mx * k, mz: c.mz * k, sprint: false, walk: false, jump: false, pk: 0 }; }
+  corsa(dt, L) { const c = this.via_; if (!c) return null; c.t += dt; if (c.t >= c.T || L > 0.2 || this.C.hero.swim) { this.via_ = null; return null; } const h = this.C.hero, v = Math.hypot(h.vx, h.vz), q = 0.5 + v * 0.22; if (h.ground && this.C.world.surfaceAt(h.x + c.mx * q, h.z + c.mz * q, h.y + 0.5) < h.y - 1.3) { this.via_ = null; h.vx *= 0.15; h.vz *= 0.15; return null; }   // sul ciglio di un tetto ci si pianta: la rincorsa non butta di sotto
+    const k = 1 - 0.75 * c.t / c.T; return { mx: c.mx * k, mz: c.mz * k, sprint: false, walk: false, jump: false, pk: 0 }; }
   // ---------- rimesso a posto: il campo (o l'eliporto) più vicino; gli aerei in testa pista, pronti a partire. [x, z, yaw, y] o null
   casa(veh, x, z) {
     const v = VEHICLES[veh], R = []; if (v.heli) { for (const c of this.campi) for (const p of c.eliporti || []) if (this.libero({ x: p.x, z: p.z, o: null })) R.push([p.x, p.z, p.yaw || 0, p.y, p.tetto]); }
