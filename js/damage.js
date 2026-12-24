@@ -156,6 +156,14 @@ const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
 const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.DoubleSide });   // il vano sotto un pezzo staccato
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
+// vertici che a riposo stanno nello stesso punto con la stessa normale: { id per vertice, n gruppi, r normale media a riposo }
+function gruppi(g) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, id = new Uint32Array(p.length / 3), M = new Map();
+  for (let i = 0; i < p.length; i += 3) { const k = Math.round(p[i] * 2e3) + ',' + Math.round(p[i + 1] * 2e3) + ',' + Math.round(p[i + 2] * 2e3) + ',' + Math.round(n[i] * 12) + ',' + Math.round(n[i + 1] * 12) + ',' + Math.round(n[i + 2] * 12); let q = M.get(k); if (q === undefined) M.set(k, q = M.size); id[i / 3] = q; }
+  const r = new Float32Array(M.size * 3); for (let o = 0; o < p.length; o += 9) { const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; for (let k = 0; k < 3; k++) { const i = id[o / 3 + k] * 3; r[i] += x; r[i + 1] += y; r[i + 2] += z; } }
+  for (let i = 0; i < r.length; i += 3) { const l = Math.hypot(r[i], r[i + 1], r[i + 2]) || 1; r[i] /= l; r[i + 1] /= l; r[i + 2] /= l; }
+  return { id, n: M.size, r };
+}
 const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliate, per geometria di modello (gt52)
 // materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
 export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER];
@@ -217,6 +225,7 @@ export class Dmg {
         else {
           const geo = m.geometry.clone(); geo.applyMatrix4(rel);
           geo.userData.pz = m.geometry.userData.pz; const cg = L.doors.length && !geo.userData.pz ? cutGeo(geo, L) : geo; parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
+          if (this.M.dis) for (const pg of parts.values()) pg.userData.grp = gruppi(pg);
           if (same && !this.M.ownGeo) SPLIT.set(m.geometry, [...parts].map(([id, pg]) => [id, pg.clone()]));
         }
         for (const [id, pg] of parts) {
@@ -224,7 +233,7 @@ export class Dmg {
           if (id === 0) { G.add(mm); } else { const p = pivot(id); pg.translate(-p.position.x, -p.position.y, -p.position.z); p.add(mm); }
           mm.updateMatrixWorld(true);
           const toG = new THREE.Matrix4().multiplyMatrices(inv, mm.matrixWorld);
-          this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null });
+          this.def.push({ m: mm, rest: pg.attributes.position.array.slice(), toG, toM: toG.clone().invert(), col: pg.attributes.color ? pg.attributes.color.array.slice() : null, grp: pg.userData.grp, max: this.M.dis && id > 1 && id < 6 ? 0.11 : 0.32 });   // portiere disegnate: hanno il pannello interno, la pelle non ci passa attraverso
         }
         m.parent.remove(m); if (this.M.ownGeo) m.geometry.dispose();
       } else this.small(m, rel, inv, pivot);   // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
@@ -277,7 +286,7 @@ export class Dmg {
     for (const e of this.def) {
       const a = e.m.geometry.attributes.position, arr = a.array, rest = e.rest; let touched = false;
       if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
-      const toM = e.toM, toG = e.toG, col = e.m.geometry.attributes.color;
+      const mx = e.max || 0.32, toM = e.toM, toG = e.toG, col = e.m.geometry.attributes.color;
       for (let i = 0; i < arr.length; i += 3) {
         const gx = toG.elements[0] * arr[i] + toG.elements[4] * arr[i + 1] + toG.elements[8] * arr[i + 2] + toG.elements[12];
         const gy = toG.elements[1] * arr[i] + toG.elements[5] * arr[i + 1] + toG.elements[9] * arr[i + 2] + toG.elements[13];
@@ -287,7 +296,7 @@ export class Dmg {
         // spinta verso l'interno, un po' schiacciata in basso, con grinze; mai oltre 32 cm dalla forma originale
         let nx = gx + Dg.x * k, ny = gy - k * 0.25 * (0.5 + n), nz = gz + Dg.z * k;
         const r0x = toG.elements[0] * rest[i] + toG.elements[4] * rest[i + 1] + toG.elements[8] * rest[i + 2] + toG.elements[12], r0y = toG.elements[1] * rest[i] + toG.elements[5] * rest[i + 1] + toG.elements[9] * rest[i + 2] + toG.elements[13], r0z = toG.elements[2] * rest[i] + toG.elements[6] * rest[i + 1] + toG.elements[10] * rest[i + 2] + toG.elements[14];
-        const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > 0.32) { nx = r0x + ox * 0.32 / ol; ny = r0y + oy * 0.32 / ol; nz = r0z + oz * 0.32 / ol; }
+        const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > mx) { nx = r0x + ox * mx / ol; ny = r0y + oy * mx / ol; nz = r0z + oz * mx / ol; }
         arr[i] = toM.elements[0] * nx + toM.elements[4] * ny + toM.elements[8] * nz + toM.elements[12];
         arr[i + 1] = toM.elements[1] * nx + toM.elements[5] * ny + toM.elements[9] * nz + toM.elements[13];
         arr[i + 2] = toM.elements[2] * nx + toM.elements[6] * ny + toM.elements[10] * nz + toM.elements[14];
@@ -298,7 +307,7 @@ export class Dmg {
           else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; e.m.geometry.attributes.pm.array[i / 3] = 0; e.m.geometry.attributes.pm.needsUpdate = true; } }
         touched = true;
       }
-      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
+      if (touched) { a.needsUpdate = true; if (col) col.needsUpdate = true; if (e.grp) this.liscia(e); else this.creases(e.m.geometry, lx, ly, lz, R, e.toG); e.m.geometry.computeBoundingSphere(); }
     }
     for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k);   // vetri: un colpo li incrina, uno forte li manda in pezzi
   }
@@ -310,6 +319,25 @@ export class Dmg {
       a.set(p[o], p[o + 1], p[o + 2]); if (a.distanceToSquared(L) > R2 * 2.2) continue;
       b.set(p[o + 3], p[o + 4], p[o + 5]); c.set(p[o + 6], p[o + 7], p[o + 8]); q.subVectors(c, b).cross(a.clone().sub(b)).normalize();
       if (!Number.isFinite(q.x)) continue; for (let k = 0; k < 3; k++) { n[o + k * 3] = q.x; n[o + k * 3 + 1] = q.y; n[o + k * 3 + 2] = q.z; }
+    }
+    g.attributes.normal.needsUpdate = true;
+  }
+  // forme disegnate: la lamiera si piega morbida. La normale di ogni vertice gira quanto girano in media le facce attorno (nello stesso
+  // gruppo a riposo, così gli spigoli veri restano spigoli), con un po' della faccia sola per far vedere le grinze
+  liscia(e) {
+    const g = e.m.geometry, p = g.attributes.position.array, n = g.attributes.normal.array, r = e.rest, G = e.grp.id, N = e.grp.n, S = new Float32Array(N * 3), mosso = new Uint8Array(N), nT = p.length / 9, F = new Float32Array(nT * 3), tocca = [];
+    if (!e.rn) e.rn = n.slice();
+    for (let t = 0; t < nT; t++) {
+      const o = t * 9; let m = 0; for (let k = 0; k < 9; k++) m = Math.max(m, Math.abs(p[o + k] - r[o + k]));
+      const q = (a) => { const ax = a[o + 3] - a[o], ay = a[o + 4] - a[o + 1], az = a[o + 5] - a[o + 2], bx = a[o + 6] - a[o], by = a[o + 7] - a[o + 1], bz = a[o + 8] - a[o + 2]; return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx]; };
+      const d = q(p); let dx = d[0], dy = d[1], dz = d[2]; const l = Math.hypot(dx, dy, dz) || 1; F[t * 3] = dx / l; F[t * 3 + 1] = dy / l; F[t * 3 + 2] = dz / l;
+      if (m > 1e-4) { tocca.push(t); for (let k = 0; k < 3; k++) mosso[G[t * 3 + k]] = 1; }
+      for (let k = 0; k < 3; k++) { const i = G[t * 3 + k] * 3; S[i] += dx; S[i + 1] += dy; S[i + 2] += dz; }
+    }
+    for (let i = 0; i < N * 3; i += 3) { const l = Math.hypot(S[i], S[i + 1], S[i + 2]) || 1; S[i] /= l; S[i + 1] /= l; S[i + 2] /= l; }
+    const R0 = e.grp.r; for (const t of tocca) for (let k = 0; k < 3; k++) {
+      const v = t * 9 + k * 3, i = G[t * 3 + k] * 3; let x = e.rn[v] + (S[i] - R0[i]) * 1.15, y = e.rn[v + 1] + (S[i + 1] - R0[i + 1]) * 1.15, z = e.rn[v + 2] + (S[i + 2] - R0[i + 2]) * 1.15; const f = 0.22; x += F[t * 3] * f; y += F[t * 3 + 1] * f; z += F[t * 3 + 2] * f;
+      const l = Math.hypot(x, y, z); if (l < 1e-3) continue; n[v] = x / l; n[v + 1] = y / l; n[v + 2] = z / l;
     }
     g.attributes.normal.needsUpdate = true;
   }

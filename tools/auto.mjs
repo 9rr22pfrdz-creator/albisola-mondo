@@ -79,6 +79,17 @@ for (const v of VEHICLES) {
     si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm`);
     const spo = P.W - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
+  // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre)
+  for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(A.alaDiSerie(m) ? [['alettone di serie', A.alaDiSerie(m), 0.05]] : [])]) {
+    const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = g0.userData.gStart ?? I.length, S = 0.03, N = 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
+    for (const [ax, vs] of [[1, 1], [0, 1], [0, -1], [2, 1], [2, -1]]) {   // proiezione dritta su una griglia di 3 cm: in ogni casella resta la faccia più vicina a chi guarda (che sta dal lato vs)
+      const u = (ax + 1) % 3, w = (ax + 2) % 3; z.fill(-1e9); chi.fill(-1);
+      for (let i = 0; i < nv; i += 3) { const [a, b2, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], au = p[a + u] / S + N / 2, aw = p[a + w] / S + N / 2, bu = p[b2 + u] / S + N / 2, bw = p[b2 + w] / S + N / 2, cu = p[c + u] / S + N / 2, cw = p[c + w] / S + N / 2, D2 = (bu - au) * (cw - aw) - (bw - aw) * (cu - au); if (Math.abs(D2) < 1e-6) continue;
+        for (let x = Math.ceil(Math.min(au, bu, cu)); x <= Math.max(au, bu, cu); x++) for (let y = Math.ceil(Math.min(aw, bw, cw)); y <= Math.max(aw, bw, cw); y++) { const s1 = ((x - au) * (cw - aw) - (y - aw) * (cu - au)) / D2, s2 = ((bu - au) * (y - aw) - (bw - aw) * (x - au)) / D2; if (s1 < 0 || s2 < 0 || s1 + s2 > 1) continue; const h = (p[a + ax] + (p[b2 + ax] - p[a + ax]) * s1 + (p[c + ax] - p[a + ax]) * s2) * vs, k = y * N + x; if (h > z[k] + 1e-5) { z[k] = h; chi[k] = D2 * vs > 0 ? i : -2 - i; } } }
+      for (let k = 0; k < N * N; k++) { if (chi[k] === -1) continue; const q = [0, 0, 0]; q[ax] = z[k] * vs; q[u] = (k % N - N / 2) * S; q[w] = (Math.floor(k / N) - N / 2) * S; if (ax !== 1 && q[1] < 0.2) continue; n++; if (chi[k] >= 0) continue; rov++; const e = 'xyz'[ax] + (vs > 0 ? '+' : '-') + (pm[I[-2 - chi[k]]] === 8 ? ' interno' : ' fuori'); (dove[e] || (dove[e] = [])).push(q.map((t) => t.toFixed(2)).join(' ')); }
+    }
+    si(rov < n * max, `${liv}: ${(rov / n * 100).toFixed(1)}% di facce rovesciate viste da fuori (${Object.entries(dove).map(([k, l]) => `${k}: ${l.length}, per es. ${l[l.length >> 1]}`).join('; ')})`);
+  }
   // ruote viste da fuori: gomma e cerchio hanno le facce verso chi guarda, e le razze si vedono
   for (const liv of ['guidata', 'vicina']) for (const s of [1, -1]) {
     const g = A.ruotaAuto(m, P, liv, s, '#00ff00'), c = g.attributes.color.array, Mr = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); let vuoti = 0, cer = 0, disco = 0, n = 0;
