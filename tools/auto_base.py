@@ -83,7 +83,7 @@ def sfoltisci(p, tol, fissi=()):   # Douglas-Peucker in 3D; fissi: indici da ten
 def unisci(*L):   # curve 3D una in fila all'altra, senza doppioni
     out = [np.asarray(L[0])]
     for q in L[1:]:
-        q = np.asarray(q); q = q[1:] if np.linalg.norm(q[0] - out[-1][-1]) < 1e-5 else q
+        q = np.asarray(q); q = q[1:] if len(q) and np.linalg.norm(q[0] - out[-1][-1]) < 1e-5 else q
         if len(q): out.append(q)
     r = np.concatenate(out); return r[:-1] if np.linalg.norm(r[0] - r[-1]) < 1e-5 else r
 def dentro(q, poly):   # punti nel poligono
