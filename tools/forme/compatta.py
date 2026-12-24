@@ -98,13 +98,13 @@ TRATTI['libeccio_c'] = variante(TRATTI['compatta'],
         dict(q=[('r', .58, .420, .01), ('r', .765, .428, .01), ('r', .77, .398, .01), ('r', .59, .390, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
     ], estrattore=dict(q=[('r', 0, .318), ('r', .36, .318, .03), ('r', .40, .135), ('r', 0, .135)], giu=.10, pinne=(.10, .20, .30)),
     fanale_dentro=dict(col=(38, 6, 9), strisce=[
-        dict(lungo=(('r', .605, .803), ('r', .690, .972)), da=.010, a=.022, col=(236, 30, 36), filo=0),
-        dict(lungo=(('r', .605, .803), ('r', .690, .972)), da=.040, a=.052, col=(236, 30, 36), filo=0, solo='minuti')]),
+        dict(lungo=(('r', .605, .803), ('r', .690, .972)), da=.010, a=.029, col=(236, 30, 36), filo=0),
+        dict(lungo=(('r', .605, .803), ('r', .690, .972)), da=.044, a=.054, col=(236, 30, 36), filo=0, solo='minuti')]),
     fanali=[dict(q=TRATTI['compatta']['fanali'][0]['q'], sporge=.010, col=(38, 6, 9), strisce=[
-        dict(q=[('r', .618, .950, .004), ('r', .50, .938, .04), ('r', .376, .915, .004), ('r', .377, .903, .004), ('r', .50, .926, .04), ('r', .616, .937, .004)], col=(236, 30, 36), filo=0),
-        dict(q=[('r', .584, .824, .004), ('r', .581, .812, .004), ('r', .394, .817, .004), ('r', .393, .829, .004)], col=(236, 30, 36), filo=0),
-        dict(q=[('r', .597, .888, .004), ('r', .590, .860, .004), ('r', .44, .858, .004), ('r', .442, .876, .004)], pm=0, col=(196, 190, 186))])],
-    scarico=[dict(x=.575, y=.246, z=.045, r=.043, doppio=True)], ala=dict(x=.585, lungo=.24, scende=-.002, h=.030, davanti=.12, col=LUCIDO, stop=.17),
+        dict(q=[('r', .618, .950, .004), ('r', .50, .938, .04), ('r', .376, .915, .004), ('r', .378, .895, .004), ('r', .50, .918, .04), ('r', .615, .930, .004)], col=(236, 30, 36), filo=0),
+        dict(q=[('r', .586, .832, .004), ('r', .581, .812, .004), ('r', .394, .817, .004), ('r', .392, .837, .004)], col=(236, 30, 36), filo=0),
+        dict(q=[('r', .597, .892, .004), ('r', .590, .858, .004), ('r', .44, .856, .004), ('r', .442, .876, .004)], pm=0, col=(196, 190, 186))])],
+    scarico=[dict(x=.575, y=.246, z=.045, r=.043, doppio=True, vicina=1)], ala=dict(x=.585, lungo=.24, scende=-.002, h=.030, davanti=.12, col=LUCIDO, stop=.17),
     specchio=dict(col=LUCIDO), ruota='girandola7', larga_ruota=.235, ruota_dentro=.094)
 
 # ---- l'altra marca sulla stessa scocca: cofano più basso e affilato, tetto che scende, lunotto più sdraiato sopra un codino di lamiera, terzo vetro a punta,
@@ -174,5 +174,5 @@ TRATTI['ascolta_s'] = variante(TRATTI['ascolta'],
     fanale_dentro=dict(col=(40, 6, 10), strisce=[dict(aste=[('r', .651, .022, .830, .902), ('r', .692, .022, .830, .902), ('r', .731, .021, .830, .902), *[('f', z, l, .836, .900) for z, l in ((-1.992, .013), (-1.966, .015), (-1.936, .017), (-1.901, .020), (-1.863, .021), (-1.822, .022))]], col=(236, 30, 36), filo=0, giu=0)]),
     fanali=[{**TRATTI['ascolta']['fanali'][0], 'col': (40, 6, 10), 'strisce': [
         dict(aste=[(.583 - .042 * k, .022, .832 + .002 * k, .898 - .0034 * k) for k in range(5)], col=(236, 30, 36), filo=0), TRATTI['ascolta']['fanali'][0]['strisce'][1]]}],
-    scarico=[dict(x=.530, y=.258, z=.016, r=.050, ovale=1.55, doppio=True)], ala=dict(x=.575, lungo=.23, scende=-.004, h=.034, davanti=.12, col=LUCIDO, stop=.17),
+    scarico=[dict(x=.530, y=.258, z=.016, r=.050, ovale=1.55, doppio=True, vicina=1)], ala=dict(x=.575, lungo=.23, scende=-.004, h=.034, davanti=.12, col=LUCIDO, stop=.17),
     specchio=dict(p=(.975, .985, .795), col=(172, 175, 179)), guidata=dict(corda=.0155), ruota='vanghe5', larga_ruota=.245, ruota_dentro=.090)
