@@ -95,6 +95,7 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #     luci=(x0, x1, y0, y1); targa: quota; ganci: x). La sponda dietro è il pezzo 7
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
 #   giri_archi=m: attorno alle ruote si tengono solo i giri di punti entro quella distanza dall'arco (musi bassi: un giro che finisce nella spalla del parafango ci lascia due denti di luce)
+#   cofano_filo fitto=.0015: tolleranza sua per il filo di fianco. Dove il parafango in alto è quasi piano, un lato lungo passa mezzo centimetro sotto la lamiera, e di fianco al cofano resta aperta una fessura
 #   cofano_filo fino=z: la fuga del cofano di fianco si disegna solo da quella z in avanti (sotto un gradino di lamiera; il pezzo resta intero)
 #   paraurti_fuga=0: niente tagli fra il muso o la coda e i parafanghi (lamiera saldata di una volta, coi paraurti riportati)
 #   cofano_chiuso=1: sotto il parabrezza non si apre niente: né fughe né vano. tergicristalli=[(perno, da x, a x, quanto alti)]: di norma due
@@ -230,7 +231,7 @@ class Auto:
         if T.get('gobbe'):   # un parafango che fa una gobba: il filo sta sulla sua cresta, mai nella valle, dove di fianco il parafango sarebbe nascosto
             x = np.array([(lambda X: X[int(np.argmax(np.round(S.sopra(X, X * 0 + p[2]), 4)))])(np.linspace(p[0], float(S.largo(p[1], p[2])) - .02, 60)) for p in a]); k = np.hanning(9)[1:-1]; x = np.maximum(np.convolve(np.pad(x, 3, 'edge'), k / k.sum(), 'valid'), a[:, 0]); x[0] = a[0][0]; a = S.punto(AL, np.stack([x, z], 1))
         b = s.lin([('t', a[-1][0], a[-1][2]), *cf['punti']], AL); an = s.p(cf['angolo'])
-        k = int(np.linalg.norm(b - an, axis=1).argmin()); s.fk, s.fa, s.fd = s.sf(a), s.sf(b[:k + 1]), s.sf(b[k:])   # tre tratti: parafango, sopra il faro, bordo davanti
+        k = int(np.linalg.norm(b - an, axis=1).argmin()); s.fk, s.fa, s.fd = sfoltisci(a, min(s.K['tol'], cf['fitto'] * (1 if s.K['minuti'] else 3))) if 'fitto' in cf else s.sf(a), s.sf(b[:k + 1]), s.sf(b[k:])   # tre tratti: parafango, sopra il faro, bordo davanti
         # montante e canalina del tetto: dallo stesso angolo fino in fondo al tetto
         m = Curva(T['montante'], .05); z = np.linspace(zc, T['tetto_fine'], 120); dd = m(z) + (d(zc) - m(zc)) * (1 - passa(zc - z, 0, .12)); t = s.bordo(z, dd, s.SV); s.mo_ = t
         s.zv = F - P['dB'] + .03; vz = lambda x, z0: z0 - T['vetro_curva'] * (np.asarray(x) / P['W'])**2
