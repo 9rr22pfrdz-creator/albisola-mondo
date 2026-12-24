@@ -8,6 +8,7 @@ GOMMA, ANELLO, BATTISTRADA, SOLCO, FONDO, DISCO = (24, 24, 25), (40, 40, 41), (3
 # tasselli: gomma scolpita da fuoristrada: quanto rientrano gli intagli sul bordo (metri; solo nella guidata)
 # tappo: raggio del coprimozzo in rilievo (quota del cerchio), che copre i bulloni; senza, un tappo piccolo coi bulloni a vista
 # pancia: quanto le razze si allargano a metà (petali). gira: di quanti radianti il piede di ogni razza sta girato (girandola); incrocia: nelle doppie, quanto i due piedi si scavalcano (raggi). cava: quanto la faccia rientra
+# fessure=dict(n, da, a, arco, largo): al posto delle razze un disco pieno bombato con n fessure curve che vanno a spirale da un raggio all'altro (quote del cerchio), lunghe `arco` gradi e larghe `largo`; col2: il colore fuori dalle fessure, cupola: quanto il mezzo sporge
 # lati: quanti lati ha il giro nel modello vicino (di norma 20; con 16 una ruota passa da 246 a circa 200 triangoli, e sono quattro)
 CERCHI = {
     'razze10': dict(n=10, mozzo=.27, dentro=.120, fuori=.175, col=(192, 195, 199), lato=(98, 100, 104), bordo=(196, 199, 203), misure=dict(quota=.715)),
@@ -18,6 +19,7 @@ CERCHI = {
     'petali5': dict(n=5, lati=16, mozzo=.30, dentro=.30, fuori=.50, pancia=.13, cava=.020, tappo=.16, col=(186, 189, 193), lato=(78, 80, 84), bordo=(196, 199, 203), misure=dict(r=.345, larg=.245, quota=.74)),   # cinque petali larghi e concavi
     'raggi': dict(n=14, lati=16, coppia=.2244, incrocia=.30, mozzo=.20, dentro=.052, fuori=.040, tappo=.15, col=(196, 199, 203), lato=(96, 98, 102), bordo=(206, 209, 213), misure=dict(r=.32, larg=.18, quota=.70)),   # ventotto raggi sottili che si scavalcano
     'disco': dict(n=9, lati=16, mozzo=.66, dentro=.44, fuori=.545, gira=.16, tappo=.15, col=(150, 153, 157), lato=(40, 41, 44), bordo=(190, 193, 197), cava=.004, misure=dict(r=.345, larg=.235, quota=.75)),   # quasi pieno: nove fessure girate lungo il bordo
+    'fessure3': dict(lati=16, fessure=dict(n=3, da=.67, a=.80, arco=98, largo=.105), cupola=.018, tappo=.13, col=(166, 169, 174), col2=(190, 193, 198), lato=(34, 35, 38), bordo=(198, 201, 205), misure=dict(r=.355, larg=.24, quota=.76)),   # pieno: tre fessure a spirale
 }
 def giro(Z, prof, n, liscia=45, dente=None, **k):   # profilo (x, raggio) attorno all'asse x; il verso va da fuori a dentro lungo il profilo. dente=(quanto, x, raggio): oltre quella x e quel raggio un punto sì e uno no sta più verso il mezzo; e uno spicchio sì e uno no è scuro (tasselli)
     a = np.arange(n) / n * 2 * math.pi; te = dente or (0, 9, 9); G = np.array([[(x - (i % 2) * te[0] * (x > te[1] and r > te[2]), r * math.sin(t), r * math.cos(t)) for i, t in enumerate(a)] for x, r in prof])
@@ -43,6 +45,7 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
     if hi:
         giro(Z, [(fondo, c * .60), (fondo, c * .87)], n, col=FONDO); giro(Z, [(fondo + .012, c * .2), (fondo + .012, c * .64)], 20, col=DISCO)
     else: p = [f(t, c * .90, fondo) for t in a]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], col=FONDO)
+    if 'fessure' in D: return pieno(Z, D, c, xb - .010, hi)
     # razze: faccia un po' concava, bordi smussati, fianchi scuri
     xf = xb - .010; cav = 0 if D.get('piatta') else D.get('cava', .010); W0, W1 = D['dentro'] * c, D['fuori'] * c; pan = D.get('pancia', 0) * c; k = [0, .25, .5, .75, 1] if hi and pan else [0, .5, 1] if hi and not D.get('piatta') and 'incrocia' not in D or pan else [0, 1]; L = []; sm = hi and not D.get('piatta') and 'incrocia' not in D   # i raggi sottili non hanno smusso
     for i in range(D['n']): t = i / D['n'] * 2 * math.pi + math.pi / 2; L += [(t - D['coppia'] / 2, -1), (t + D['coppia'] / 2, 1)] if 'coppia' in D else [(t, 0)]
@@ -65,6 +68,21 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
         ch = sum(D['col']) > 300; m = 14; giro(Z, [(xf + .0095, c * .105), (xf + .002, c * .125)], m, col=D['col'], pez=1); disco(c * .105, xf + .0095, xf + .0125, m, tuple(int(v * .86) for v in D['col']) if ch else (84, 86, 90))
         for i in range(5):
             t = i / 5 * 2 * math.pi + math.pi / 2 + math.pi / 5; o = np.array(f(t, c * .195, 0)); m = 6; p = [o + np.array(f(j / m * 2 * math.pi, .0085, xf + .006)) for j in range(m)]; Z.add([[p[0], p[j + 1], p[j]] for j in range(1, m - 1)], col=(52, 53, 56) if ch else (120, 123, 127))
+    return Z
+def pieno(Z, D, c, xf, hi):   # disco con le fessure: tre corone (fino al filo di dentro, fra i due fili, fuori), che la fessura interrompe; le sue pareti scendono scure
+    q = D['fessure']; n, m, cu = q['n'], 11 if hi else 4, D.get('cupola', .012); ar = math.radians(q['arco']); pa = 2 * math.pi / n; u = np.linspace(0, 1, m + 1); g = 1 if hi else 0; T, A, B, F = [], [], [], []
+    for i in range(n):
+        rc = q['da'] + (q['a'] - q['da']) * u; w = q['largo'] / 2 * np.sin(math.pi * u)**.55; T += list(math.pi / 2 - i * pa - ar * u); A += list(rc - w); B += list(rc + w); F += [True] * m + [False]
+        if g: v = (pa - ar) / 2; T.append(math.pi / 2 - i * pa - ar - v); r = (q['a'] + q['da']) / 2; A.append(r); B.append(r); F.append(False)
+    T = np.array(T)[::-1]; A, B = np.array(A)[::-1], np.array(B)[::-1]; F = np.array(F[::-1][1:] + F[::-1][:1]); N = len(T)   # F[i]: fra i e i + 1 c'è fessura
+    P = lambda r, giu=0.: np.stack([xf + cu * (1 - (r + 0 * T)**2) - giu, c * r * np.sin(T), c * r * np.cos(T)], 1); t = D.get('tappo', .13); L = lambda a, b, col, **k: Z.rete(np.array([a, b]), chiusa=True, liscia=60, col=col, **{'pez': 1, **k})
+    c1, c2 = D['col'], D.get('col2', D['col']); L(P(t), P(A), c1); L(P(B), P(.975), c2)
+    for i in range(N):
+        j = (i + 1) % N
+        if not F[i]: Z.rete(np.array([P(A), P(B)])[:, [i, j]], col=c1, pez=1, liscia=60); continue
+        if hi: a0, a1, b0, b1 = P(A), P(A, .022), P(B), P(B, .022); Z.rete(np.array([a0, a1])[:, [i, j]], col=D['lato'], liscia=30); Z.rete(np.array([b1, b0])[:, [i, j]], col=D['lato'], liscia=30)
+    if hi: giro(Z, [(xf + cu + .006, c * t * .80), (xf + cu + .004, c * t * .97), (xf + cu - .003, c * t)], 20, col=tuple(int(v * .9) for v in c1), pez=1, liscia=50)
+    k, r, x = (20, t * .80, xf + cu + .006) if hi else (N, t, xf + cu * (1 - t * t)); p = [(x, c * r * math.sin(a), c * r * math.cos(a)) for a in (np.arange(20) / 20 * 2 * math.pi if hi else T)]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, k - 1)], np.broadcast_to((1., 0, 0), (k - 2, 3, 3)), col=tuple(int(v * .9) for v in c1), pez=1)
     return Z
 def pinza(r=.31, larg=.205, quota=.66, col=(74, 76, 80)):   # la pinza del freno, davanti e in alto: sta ferma
     Z = Zuppa(); c = r * quota; x0, x1 = larg * .075 + .016, larg * .075 + .044; a = np.linspace(.35, 1.25, 5); G = [[(x, q * math.sin(t), q * math.cos(t)) for x, q in ((x0, c * .72), (x1, c * .70), (x1, c * .42), (x0, c * .40))] for t in a]
