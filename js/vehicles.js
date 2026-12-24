@@ -262,9 +262,11 @@ function profPts(s, us) { // punti del mezzo profilo ai parametri us (0 fondo ce
 // il soffitto dell'abitacolo sopra il punto (x, z) del veicolo i, sotto la lamiera e il rivestimento (3 cm). glass: portiera chiusa,
 // contano anche i vetri di lato; se no, fuori dal bordo del tetto il limite sale in fretta (ci si passa sotto con la testa entrando
 // e uscendo: niente scalino). Infinity: niente sopra la testa
+// senza tetto (P.aperta): sopra i sedili il cielo; con glass resta la lamiera di cofano e coda, per chi ci cammina sopra (js/parkour.js)
+export const aperta = (i) => { const P = VEHICLES[i].P; return !!(P && P.aperta && autoDi(P)); };
 export function headRoom(i, x, z, glass = false) {
   const v = VEHICLES[i], P = v.P; if (v.two || P.boat || P.plane) return Infinity;
-  const m = v.hero ? null : autoDi(P);
+  const m = v.hero ? null : autoDi(P); if (m && P.aperta && !glass) return Infinity;
   if (m) {   // forma disegnata: la quota vera della lamiera, scritta nel file
     const a = Math.abs(x), y = cieloAuto(m, x, z); if (glass) return y === null ? Infinity : y - 0.03;
     const [wr, ed] = bordoAuto(m, z), d = P.L / 2 - z, fr = Math.min(1, Math.max(0, (P.dB - d) / (P.dB - P.dA))), lip = wr + 0.16 + fr * Math.max(0, P.W * 0.95 - wr - 0.12);
@@ -447,14 +449,14 @@ function carModelGeo(P, hi, wheels = true) {
   return g;
 }
 // quanto sono scuri i vetri: parabrezza chiaro, finestrini davanti un po' meno, dietro e lunotto fumé
-export const TINT = { wind: 0.24, side: 0.36, van: 0.45, rside: 0.5, rear: 0.56 };
+export const TINT = { wind: 0.24, side: 0.36, van: 0.45, rside: 0.5, rear: 0.56, roof: 0.64 };
 // codici dei vetri nel file delle auto disegnate (js/auto.js) → attributo pm
-const VETRI = { 10: GLASS_PM(TINT.wind), 11: GLASS_PM(TINT.side), 12: GLASS_PM(TINT.rside), 13: GLASS_PM(TINT.rear), 14: GLASS_PM(TINT.van) };
+const VETRI = { 10: GLASS_PM(TINT.wind), 11: GLASS_PM(TINT.side), 12: GLASS_PM(TINT.rside), 13: GLASS_PM(TINT.rear), 14: GLASS_PM(TINT.van), 16: GLASS_PM(TINT.roof) };
 // una ruota centrata nell'origine (asse x), lato esterno verso x = side
 const WHEELS = new Map();
 // rim: colore dei cerchi verniciati (gt58, js/tunelook.js); senza, quelli di serie
-export function wheelGeo(P, hi, side, rim = null) {
-  const m = autoDi(P); if (m) return ruotaAuto(m, P, hi ? 'guidata' : 'lontana', side, rim);
+export function wheelGeo(P, hi, side, rim = null, post = false) {
+  const m = autoDi(P); if (m) return ruotaAuto(m, P, hi ? 'guidata' : 'lontana', side, rim, post);
   const key = P.wr + '|' + (hi ? 1 : 0) + '|' + side + '|' + (P.cap ? 1 : 0) + (rim ? '|' + rim : ''); let g = WHEELS.get(key); if (g) return g;
   const WR = P.wr, parts = [], add = (q, hex) => { const nq = q.index ? q.toNonIndexed() : q; nq.computeVertexNormals(); const c = lin(hex), n = nq.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } nq.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(nq); };
   add(new THREE.CylinderGeometry(WR, WR, 0.2, hi ? 12 : 6).rotateZ(Math.PI / 2), DETT.gomma);
@@ -510,9 +512,9 @@ export function driveModel(i, colorHex) {
   }
   const m = autoDi(P), X = assiDi(m, P);
   for (const [x, z, front] of [[1, F - P.fa, true], [-1, F - P.fa, true], [1, -F + P.ra, false], [-1, -F + P.ra, false]]) {
-    const steer = new THREE.Group(), spin = new THREE.Mesh(wheelGeo(P, true, x), mat); spin.castShadow = true;
+    const steer = new THREE.Group(), spin = new THREE.Mesh(wheelGeo(P, true, x, null, !front), mat); spin.castShadow = true;
     steer.position.set(x * (front ? X.ant : X.post), P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
-    const pinza = m && pinzaAuto(m, P, x); if (pinza) { steer.add(new THREE.Mesh(pinza, mat)); }   // sterza ma non gira
+    const pinza = m && pinzaAuto(m, P, x, !front); if (pinza) { steer.add(new THREE.Mesh(pinza, mat)); }   // sterza ma non gira
   }
   const g = m && alaDiSerie(m); let ala = null; if (g) { ala = new THREE.Mesh(g, mat); ala.castShadow = true; ala.userData.pezzo = g.userData.pz[0]; group.add(ala); }   // alettone di serie: l'officina lo toglie per montarne un altro (js/tunelook.js)
   for (const q of m ? lentiAuto(m) : []) { const l = new THREE.Mesh(q, LENTE); l.renderOrder = 4; l.userData.pezzo = 0; l.userData.lente = true; group.add(l); }   // vetri dei fari

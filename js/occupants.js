@@ -6,7 +6,7 @@
 // Chi sta in sella o al volante è "tenuto" (p.held): la folla non lo muove, lo mette qui il mezzo su cui sta.
 // riderTargets (contratto C2 con le armi): un bersaglio per ogni pilota di scooter e moto vicino, con hit() che lo butta giù.
 import * as THREE from 'three';
-import { VEHICLES, headRoom } from './vehicles.js?v=gt65';
+import { VEHICLES, headRoom, aperta } from './vehicles.js?v=gt65';
 import { layoutOf } from './damage.js?v=gt65';
 import { HERO_P, seatFit } from './cabin.js?v=gt65';
 import { riderLook, biciDims } from './bikes.js?v=gt65';
@@ -67,7 +67,7 @@ export function seatedPose(hip, dead = false, veh = -1) {
 // seduto (in piedi si china in avanti, seduto si reclina e si infossa); glass: portiera chiusa
 // o.gap: metri in più, per farlo scendere piano su chi si avvicina
 export function roofOver(veh, x, y, z, b = 0, sit = 1, glass = true, o = {}) {
-  const c = Math.cos(b), s = Math.sin(b); o.sit = sit; o.at = (px, pz) => headRoom(veh, x + px * c + pz * s, z - px * s + pz * c, glass) - y + (o.gap || 0); return o;
+  const c = Math.cos(b), s = Math.sin(b); o.sit = sit; o.at = aperta(veh) ? () => Infinity : (px, pz) => headRoom(veh, x + px * c + pz * s, z - px * s + pz * c, glass) - y + (o.gap || 0); return o;
 }
 export const ridePose = (R) => ({ lean: R.lean, hy: R.seat, head: -R.lean * 0.8, chestZ: 0, la: -R.arm, ra: -R.arm, lf: -R.el, rf: -R.el, az: 0.12, ll: -R.thigh, rl: -R.thigh, lk: R.knee, rk: R.knee, r: 14 });
 

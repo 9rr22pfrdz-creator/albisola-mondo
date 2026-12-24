@@ -85,7 +85,7 @@ function blocco(b, scala, F = FILE) {   // le viste sui dati di un pezzo del fil
 }
 const SPECCHIO = [0, 1, 3, 2, 5, 4, 6, 7, 8];
 // E: elenco di { b blocco, s specchiato, t [x, y, z] spostamento, kx, kr scale di lato e di raggio (ruote), rim colore del cerchio, fermo:
-// niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14) → attributo pm (js/models.js, GLASS_PM)
+// niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14, 16) → attributo pm (js/models.js, GLASS_PM)
 function monta(E, vetri) {
   let nv = 0, ni = 0; for (const e of E) { nv += e.b.nv * 2; ni += e.b.ni; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3);
@@ -122,17 +122,18 @@ function gruppo(q, scala, F) { if (!q) return []; const m = blocco(q.meta, scala
 const una = (k, f) => { let g = FILE.g.get(k); if (!g) FILE.g.set(k, g = f()); return g; };
 
 // ruota di una forma: cerchio di serie o colorato (rim, esadecimale), lato side; centrata nell'origine, asse x
-const ruotaE = (m, P, liv, side, rim, t) => { const R = FILE.H.ruote[m.ruota]; return { b: blocco(R.livelli[liv], R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m) / R.larg, rim: rim ? new THREE.Color(rim) : null, t, fermo: true }; };
-const largoRuota = (m) => (m.att.ruote && m.att.ruote.ant && m.att.ruote.ant.larg) || 0.2;
-export const ruotaAuto = (m, P, liv, side, rim) => una(['r', m.ruota, P.wr, largoRuota(m), liv, side, rim || ''].join('|'), () => monta([ruotaE(m, P, liv, side, rim)], []));
+// post: ruota dietro, che può essere più larga di quella davanti (m.att.ruote)
+const ruotaE = (m, P, liv, side, rim, t, post) => { const R = FILE.H.ruote[m.ruota]; return { b: blocco(R.livelli[liv], R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, rim: rim ? new THREE.Color(rim) : null, t, fermo: true }; };
+const largoRuota = (m, post) => { const R = m.att.ruote || {}, q = (post && R.post) || R.ant; return (q && q.larg) || 0.2; };
+export const ruotaAuto = (m, P, liv, side, rim, post = false) => una(['r', m.ruota, P.wr, largoRuota(m, post), liv, side, rim || ''].join('|'), () => monta([ruotaE(m, P, liv, side, rim, undefined, post)], []));
 // la pinza del freno: sterza con la ruota ma non gira; null se il disegno non ce l'ha
-export function pinzaAuto(m, P, side) { const R = FILE.H.ruote[m.ruota]; return R.pinza && R.pinza.ni ? una(['p', m.ruota, P.wr, side].join('|'), () => monta([{ b: blocco(R.pinza, R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m) / R.larg, fermo: true }], [])) : null; }
+export function pinzaAuto(m, P, side, post = false) { const R = FILE.H.ruote[m.ruota]; return R.pinza && R.pinza.ni ? una(['p', m.ruota, P.wr, largoRuota(m, post), side].join('|'), () => monta([{ b: blocco(R.pinza, R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, fermo: true }], [])) : null; }
 // scocca di un livello. guidata: da sola (ruote e alettone di serie sono oggetti a parte), e finché il suo file non c'è è la vicina; vicina e
 // lontana: tutto in un pezzo
 export function scoccaAuto(m, P, liv, vetri) {
   if (liv === 'guidata') { const F = guida(m); return monta(F ? gruppo(livello(m, liv).corpo, m.scala, F) : gruppo(m.livelli.vicina.corpo, m.scala), vetri); }
   const L = m.livelli[liv], E = [...gruppo(L.corpo, m.scala), ...gruppo(L.parti && L.parti.ala, m.scala)];
-  for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, liv, s, null, [s * assiDi(m, P)[a], P.wr, z]));
+  for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, liv, s, null, [s * assiDi(m, P)[a], P.wr, z], a === 'post'));
   return monta(E, vetri);
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è

@@ -291,7 +291,7 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5,
         for a, (p, nn) in enumerate(zip(Z.p, Z.n)):
             b = Z.b[a]; pm = Z.pm[a]
             for i in range(len(p)):
-                if 10 <= pm[i] <= 14: continue
+                if pm[i] in VETRI: continue
                 mn = (porte_min if 2 <= Z.z[a][i] <= 5 else dentro_min) if pm[i] == 8 else .8 if pm[i] in (2, 3, 20) else .12   # luci: una parabola chiara riempie il suo vano
                 cen = p[i].mean(0)
                 for j in range(3):
@@ -319,7 +319,7 @@ def otta(n):   # normale ottaedrica a 16 bit
     n = n / np.maximum(np.abs(n).sum(1), 1e-12)[:, None]; x, y, z = n.T; g = z < 0
     a = np.where(g, (1 - np.abs(y)) * np.where(x < 0, -1, 1), x); b = np.where(g, (1 - np.abs(x)) * np.where(y < 0, -1, 1), y)
     return np.round(np.stack([a, b], 1) * 32767).astype('<i2')
-VETRI = (10, 11, 12, 13, 14)
+VETRI = (10, 11, 12, 13, 14, 16)   # 16: tetto di vetro
 def fondi(Q, n, b, stretto=.9994, chiaro=14):   # gli spigoli nello stesso punto, con lo stesso colore e pezzo (Q), prendono una normale e un buio soli se quasi uguali (entro 2 gradi e 14/255): così i triangoli vicini hanno i vertici in comune
     g = np.unique(Q, axis=0, return_inverse=True)[1].reshape(-1); o = np.argsort(g, kind='stable'); n, b = n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None], b.copy(); t = np.nonzero(np.diff(g[o], prepend=-1))[0]
     for i, j in zip(t, np.append(t[1:], len(o))):

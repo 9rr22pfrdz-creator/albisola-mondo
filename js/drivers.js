@@ -5,13 +5,14 @@
 // Colpito a morte si accascia, l'auto scarta un poco, rallenta e resta ferma con lui dentro: lo tira giù chi la prende (js/board.js) o
 // l'ambulanza (js/rescue.js). p.held di chi è qui: { q, c, cab: true, still: l'auto col morto si è fermata }.
 import * as THREE from 'three';
-import { VEHICLES } from './vehicles.js?v=gt65';
+import { VEHICLES, aperta } from './vehicles.js?v=gt65';
 import { HERO_P, seatFit, wheelAt } from './cabin.js?v=gt65';
 import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt65';
 import { placeScale } from './gente.js?v=gt65';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const NEAR = 37, FAR = 41, VIEW = 34;   // si siede, sparisce; fin dove lo si può mirare (dove il vetro lascia ancora vedere)
+const vista = (c) => (aperta(c.k) ? 1.8 : 1);   // senza tetto chi guida si vede anche da dove i vetri degli altri sono già opachi
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
 export const formOf = (veh) => { const v = VEHICLES[veh]; return v.hero ? HERO_P : v.two || v.boat || v.plane ? null : v.P; };
 // la radice del personaggio sta sul fondo dell'abitacolo (ry sopra terra), l'anca hip più su: come in js/board.js
@@ -77,18 +78,18 @@ export class Drivers {
     for (const [c, p] of set) {
       if (p.gone || !p.held || !p.held.cab || p.held.c !== c) { set.delete(c); continue; }
       const d = Math.hypot(c.x - cam.x, c.z - cam.z);
-      if (!this.OCC.ok() || c.cabT !== t || !this.manned(c) || (d > FAR && !p.keep && !(p.dead && !p.told))) { set.delete(c); if (p.keep) this.free(c, p, true); else C.remove(p); }   // sparisce col suo veicolo (scoppiato, preso, lontano)
+      if (!this.OCC.ok() || c.cabT !== t || !this.manned(c) || (d > FAR * vista(c) && !p.keep && !(p.dead && !p.told))) { set.delete(c); if (p.keep) this.free(c, p, true); else C.remove(p); }   // sparisce col suo veicolo (scoppiato, preso, lontano)
     }
     this.leaving(dt);
     if (!this.OCC.ok()) return;
     const L = this._l || (this._l = []); L.length = 0;
-    for (const c of T.cars) { if (Math.abs(c.x - cam.x) > NEAR || Math.abs(c.z - cam.z) > NEAR || set.has(c) || !this.manned(c)) continue; const d = Math.hypot(c.x - cam.x, c.z - cam.z); if (d < NEAR) L.push([d, c]); }
+    for (const c of T.cars) { const N = NEAR * vista(c); if (Math.abs(c.x - cam.x) > N || Math.abs(c.z - cam.z) > N || set.has(c) || !this.manned(c)) continue; const d = Math.hypot(c.x - cam.x, c.z - cam.z); if (d < N) L.push([d / vista(c), c]); }
     if (L.length) {
       L.sort((a, b) => a[0] - b[0]); let n = 0;
       for (const [d, c] of L) {
         if (n >= 2) break;
         if (set.size >= C.SEATS) {   // posti finiti: lascia il posto il più lontano, se è molto più lontano
-          let far = null, fd = d + 6; for (const [q, p] of set) { const e = Math.hypot(q.x - cam.x, q.z - cam.z); if (e > fd && !p.dead && !p.keep) { fd = e; far = q; } }
+          let far = null, fd = d + 6; for (const [q, p] of set) { const e = Math.hypot(q.x - cam.x, q.z - cam.z) / vista(q); if (e > fd && !p.dead && !p.keep) { fd = e; far = q; } }
           if (!far) break; C.remove(set.get(far)); set.delete(far);
         }
         if (!this.sit(c)) break; n++;
