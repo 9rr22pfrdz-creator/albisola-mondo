@@ -1,5 +1,5 @@
 import { stepVolo, placeVolo } from './volo.js?v=gt62';   // velivoli (gt59)
-import { sgommata, sterza, forze, assetto } from './guida.js?v=gt62';   // guida nuova (gt63)
+import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt62';   // guida nuova (gt63)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
@@ -55,7 +55,7 @@ export class Car {
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
     this.dS = 0; this.vS = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
-    this.der = 0; this.bo = 0; this.boOn = false; this.ws = 0; this.rotR = 0; this.hs = 1; this.axT = 0; this.skF = this.skR = 0; this.pbV = this.rbV = 0;   // guida nuova (gt63, js/guida.js)
+    this.der = 0; this.bo = 0; this.boOn = false; this.ws = 0; this.rotR = 0; this.hs = 1; this.axT = 0; this.skF = this.skR = 0; this.pbV = this.rbV = 0; this.ayG = this.ayD = 0;   // guida nuova (gt63, js/guida.js)
     this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt63; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // il NOS spinge solo col gas giù, in marcia avanti, con le ruote a terra e un po' di velocità (gt58)
@@ -74,7 +74,7 @@ export class Car {
   }
   place(x, z, yaw, yq = 1e9) {   // yq: la quota di prima, per ritrovarsi sotto un ponte e non sopra (salvataggi, gt60)
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
-    this.der = this.bo = this.ws = this.axT = this.skF = this.skR = this.pbV = this.rbV = 0; this.boOn = false;
+    this.der = this.bo = this.ws = this.axT = this.skF = this.skR = this.pbV = this.rbV = this.ayG = this.ayD = 0; this.boOn = false;
     this.y = this.w.surfaceAt(x, z, yq + 0.4); this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
     if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : this.w.surfaceAt(x, z); }
@@ -163,7 +163,8 @@ export class Car {
     const S = this.S, w = this.w;
     this.hand = inp.hand ? 1 : 0;   // freno a mano (prima l'ingresso non arrivava mai all'auto)
     let thr = inp.thr, brk = inp.brk;
-    if (S.two && inp.wh && thr > 0.2) brk = 0;   // gas e freno insieme su un due ruote: non frena, ci si tira indietro per impennare
+    const nu = !!this.drive.nuova, D = S.two ? DRIVE.gt50 : this.drive;   // nu: guida nuova (gt63), anche in sella. D: la coppia del motore, sui due ruote sempre quella
+    if (S.two && inp.wh && thr > 0.2 && !(nu && sgommaMoto(this, brk))) brk = 0;   // gas e freno insieme su un due ruote: non frena, ci si tira indietro per impennare
     // --- logica arcade di retromarcia: freno da fermo = retro, gas da fermo = prima
     if (this.auto) {
       if (this.gear > 0 && brk > 0.5 && thr < 0.1 && this.u < 0.6) { this.reverseHold += dt; if (this.reverseHold > 0.25) { this.gear = -1; this.reverseHold = 0; this.events.push({ t: 'shift', up: false }); } }
@@ -171,7 +172,6 @@ export class Car {
       else this.reverseHold = 0;
     }
     if (this.gear === -1 && this.auto) { const t = thr; thr = brk; brk = t; }   // in retro: freno = gas
-    const nu = !!this.drive.nuova && !S.two, D = S.two ? DRIVE.gt50 : this.drive;   // nu: guida nuova (gt63). Moto e scooter: la loro guida (gt48) resta com'è
     if (nu) { sgommata(this, dt, inp, thr, brk); sterza(this, dt, inp); }
     // --- sterzo sensibile alla velocità
     const sp = Math.abs(this.u);
@@ -256,7 +256,7 @@ export class Car {
     const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef, SU), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef, SU);
     const ground = (hF + hB + hR + hL) / 4;
     const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
-    if (nu) forze(this, dt, inp, thr, brk, Fdrive, Fnos, pitch); else {
+    if (nu) { forze(this, dt, inp, thr, brk, Fdrive, Fnos, pitch); if (S.two) { piega(this, dt); if (!this.air) impenna(this, dt, inp, thr, brk); } } else {
     // --- carichi e forze pneumatici
     const L = S.a + S.b;
     const ax = this.lastAx || 0;

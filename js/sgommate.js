@@ -40,7 +40,7 @@ export class Sgommate {
       if ((A.soT -= dt) <= 0) { A.soT = 0.2; A.so = this.molle && this.molle(x, z) ? 1 : 0; }
       const wx = vx + car.r * (lz * c - lx * s), wz = vz - car.r * (lz * s + lx * c), y = car.y;   // velocità della ruota sul terreno
       // fumo o polvere
-      A.f += dt * this.k * (A.so ? 12 : car.bo > 0.1 ? 34 : 24) * k * (w.front ? 0.5 : 1); if (A.f >= 1) { A.f -= 1; if (k > 0.3) { const g = car.bo > 0.1 && !w.front ? 1 : 0; this.fx.gomma(x, this.w.surfaceAt(x, z, y + 0.6) + 0.12, z, wx * 0.35 - s * 1.5 * g + (lx > 0 ? c : -c) * 0.9 * g, wz * 0.35 - c * 1.5 * g + (lx > 0 ? -s : s) * 0.9 * g, k, A.so, g); } }
+      A.f += dt * this.k * (A.so ? 12 : car.bo > 0.1 ? 34 : 24) * k * (w.front ? 0.5 : 1); if (A.f >= 1) { A.f -= 1; if (k > 0.3) { const g = car.bo > 0.1 && !w.front ? 1 : 0, q = lx > 0 || !lx && (A.f * 97) % 1 < 0.5 ? 1 : -1; this.fx.gomma(x, this.w.surfaceAt(x, z, y + 0.6) + 0.12, z, wx * 0.35 - s * 1.5 * g + q * c * 0.9 * g, wz * 0.35 - c * 1.5 * g + -q * s * 0.9 * g, k, A.so, g); } }
       if (A.so) { A.on = false; continue; }
       const dx = x - A.x, dz = z - A.z, d = Math.hypot(dx, dz); if (A.on && d < PASSO) continue;
       const v = Math.hypot(wx, wz), ux = d > 0.05 && A.on ? dx / d : v > 0.2 ? wx / v : s, uz = d > 0.05 && A.on ? dz / d : v > 0.2 ? wz / v : c, h = (S.W < 1 ? 0.06 : 0.1) * (1 + 0.6 * Math.abs(ux * c - uz * s));   // mezza larghezza: di traverso la gomma ne copre di più

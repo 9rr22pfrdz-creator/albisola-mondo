@@ -5,6 +5,7 @@
 //  3) frenata con cambio di direzione (sinistra a fondo, poi tutto a destra): quando si inverte l'imbardata, quanto scivola il retro
 //  4) raggio di curva a sterzo pieno: dipende dalla velocità e quasi per niente dal gas; frenando si gira quasi uguale
 //  5) freno a mano, derapata, sgommata da fermi, kit delle officine
+//  6) moto, scooter e biciclette: raggi contro berlina e sportiva, inversioni, birilli, gomito, frenata a esse, sgommata e impennata (--moto falco)
 // Esce con 1 se un obiettivo non è raggiunto. --tutto stampa anche le stesse prove con la gt51; --impronte ristampa solo le impronte
 import { createHash } from 'node:crypto';
 import { Car as _, specOf, VEH, VEHICLES, root } from './mondo_nodo.mjs';
@@ -16,7 +17,7 @@ const FLAT = { surfaceAt: () => 0, groundAt: () => 0, nearColliders: () => [], s
 const CHI = arg('v', 'ponente,maestrale,lampo,squalo,colle,mulo,pulce,autocarro').split(','), DR = arg('drive', 'gt63');
 let male = 0; const esito = (ok, t) => { if (!ok) male++; return (ok ? '     ' : 'MALE ') + t; }, n1 = (v, n = 1) => (Number.isFinite(v) ? v.toFixed(n) : '--').padStart(6);
 const mk = (S, o = {}) => { const c = new Car(FLAT, S); c.drive = DRIVE[o.d || DR]; c.assist = o.a !== 0; c.place(0, 0, 0); if (o.v) { c.u = o.v / 3.6; let g = 1; while (g < S.gears.length && c.u / S.r * S.gears[g - 1] * S.final * 9.55 > S.redline * 0.75) g++; c.gear = g; c.rpm = c.u / S.r * S.gears[g - 1] * S.final * 9.55; } return c; };
-const I = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, passo = (c, o) => { Object.assign(I, { thr: 0, brk: 0, steer: 0, hand: 0, analog: false }, o); c.update(DT, I); c.events.length = 0; };
+const I = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, passo = (c, o) => { Object.assign(I, { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, o); c.update(DT, I); c.events.length = 0; };
 const der = (c) => Math.atan2(c.v, Math.abs(c.u)) * GR, scivolo = (c) => Math.atan2(c.v - c.S.b * c.r, Math.max(1, Math.abs(c.u))) * GR;
 
 // ---------------------------------------------------------------- 1) impronte
@@ -102,6 +103,52 @@ for (const k of CHI.concat(CHI.includes('ponente') ? ['ponente+awd'] : [])) {
 }
 console.log('\n   kit: 0-100 s, frenata m, g in curva (perfOf, come la vede l\'officina)');
 for (const k of ['ponente', 'lampo']) { const v = VEHICLES[VEH[k]], S0 = specOf(VEH[k]); let r = ''; for (const t of [{}, { gom: 3 }, { fre: 3 }, { tur: 3 }, { awd: 1 }, { ala: 2 }, { dri: 2 }, { ste: 2 }, { leg: 3 }]) { const P = perfOf(applyTune(S0, t, v)); r += (Object.keys(t)[0] || 'serie') + n1(P.t, 2) + n1(P.brk) + n1(P.g, 2) + ' | '; } console.log('     ' + k.padEnd(12) + r); }
+// ---------------------------------------------------------------- 6) due ruote: stesso modello delle auto, la piega la segue (js/guida.js, piega e impenna)
+const DUE = arg('moto', 'zanzara,cicala,gabbiano,falco,saetta,stambecco').split(','), BICI = ['bici', 'bici_corsa', 'mtb'], RIF = ['ponente', 'lampo'];
+const cima = new Map(), vmaxDi = (k) => { if (!cima.has(k)) cima.set(k, punta(specOf(VEH[k]), 'gt50')); return cima.get(k); }, va = (k, v) => v <= vmaxDi(k) + 2;   // le velocità che quel mezzo raggiunge
+const tieni = (c, v, o) => { passo(c, o); c.u = v / 3.6; };
+// tasto a sinistra per 1 s, poi a destra: secondi perché l'imbardata cambi verso e perché arrivi all'80 % dall'altra parte; piega massima e quanto rimbalza
+function inverti(k, v, d) {
+  const c = mk(specOf(VEH[k]), { v, d }); let mx = 0, a = NaN, b = NaN; for (let i = 0; i < 60; i++) { tieni(c, v, { thr: 0.3, steer: -1 }); mx = Math.max(mx, c.lean); } const r0 = c.r, L = c.lean; let mn = 0;
+  for (let i = 0; i < 90; i++) { tieni(c, v, { thr: 0.3, steer: 1 }); if (Number.isNaN(a) && c.r < 0) a = (i + 1) * DT; if (Number.isNaN(b) && c.r < -0.8 * r0) b = (i + 1) * DT; mn = Math.min(mn, c.lean); }
+  return { a, b, mx: mx * GR, rimb: Math.max(mx / (L || 1), mn / (c.lean || 1)) };
+}
+// birilli ogni D metri, da passare una volta di qua e una di là a 1 m almeno, coi tasti: la velocità più alta a cui ci si riesce
+function birilli(k, d, D = 20) {
+  let ok = 0; for (let v = 20; v <= Math.min(160, vmaxDi(k)); v += 5) {
+    const c = mk(specOf(VEH[k]), { v, d }); let n = 1, bene = true, t = 0; const vv = v / 3.6;
+    while (n <= 8 && t < 60 && bene) { const lato = n % 2 ? 1 : -1, dz = D * n - c.z, w = Math.atan2(lato * 1.7 - c.x, Math.max(4, dz)), e = w - c.yaw - c.r * 0.12; const z0 = c.z, x0 = c.x; tieni(c, v, { thr: 0.2, steer: e > 0.03 ? -1 : e < -0.03 ? 1 : 0 }); t += DT; if (z0 < D * n && c.z >= D * n) { const x = x0 + (c.x - x0) * (D * n - z0) / (c.z - z0); if (x * lato < 1) bene = false; n++; } if (Math.abs(c.yaw) > 1.5) bene = false; }
+    if (bene && n > 8) ok = v; else if (v > ok + 15) break; void vv;
+  } return ok;
+}
+// gomito: si arriva a v, si gira tutto coi tasti: metri in avanti prima di aver girato di 90 gradi
+const gomito = (k, v, d) => { const c = mk(specOf(VEH[k]), { v, d }); let t = 0; while (c.yaw < Math.PI / 2 && t < 6) { tieni(c, v, { thr: 0.3, steer: -1 }); t += DT; } return c.z; };
+console.log('\n6) due ruote, prima (gt51) > adesso. 0-50 s, frenata 50-0 e 100-0 m | raggio a sterzo pieno a 30 / 60 / 100 / 150 km/h, media fra gas 0, 50 e 100 %, m (scarto massimo fra i tre)');
+const LAMPO = [30, 60, 100, 150].map((v) => raggio(specOf(VEH.lampo), v, 0.5, 0, 1)[0]), PONENTE = [30, 60, 100, 150].map((v) => raggio(specOf(VEH.ponente), v, 0.5, 0, 1)[0]);
+console.log('     riferimento: berlina ' + PONENTE.map((q) => n1(q)).join('') + '   sportiva ' + LAMPO.map((q) => n1(q)).join(''));
+for (const k of DUE) {
+  const S = specOf(VEH[k]), z = (d) => { const c = mk(S, { d }); let t = 0; while (t < 30 && c.kmh < 50) { passo(c, { thr: Math.min(1, t * 4) }); t += DT; } return t; }; let ok = Math.abs(z(DR) / z('gt51') - 1) < 0.05, r = n1(z('gt51')) + ' >' + n1(z(DR)) + ' |' + n1(frena(S, 'gt51', 50)) + ' >' + n1(frena(S, DR, 50)); if (va(k, 100)) r += '  ' + n1(frena(S, 'gt51', 100)) + ' >' + n1(frena(S, DR, 100)); else r += ' '.repeat(16); r += ' |';
+  [30, 60, 100, 150].forEach((v, i) => { if (!va(k, v)) return; const A = [0, 0.5, 1].map((g) => raggio(S, v, g, 0, 1)[0]), m = (A[0] + A[1] + A[2]) / 3, sc = Math.max(...A) / Math.min(...A) - 1; r += n1(raggio(S, v, 0.5, 0, 1, 'gt51')[0]) + ' >' + n1(m) + ' (' + (sc * 100).toFixed(0) + '%)'; if (sc > 0.15 || m > PONENTE[i] || (S.mu > 1.2 && m > LAMPO[i])) ok = false; });
+  console.log(esito(ok, k.padEnd(12)) + r);
+}
+console.log('\n   da sinistra a destra di colpo, coi tasti: secondi perché cambi verso / arrivi all\'80 % (a 60, 100 e 150 km/h); piega massima gradi; birilli ogni 20 m, km/h; gomito a 30 e 40 km/h, metri in avanti');
+for (const k of [...DUE, ...RIF]) { let r = '', ok = true, pm = 0; for (const v of [60, 100, 150]) { if (!va(k, v)) { r += '                             '; continue; } const a = inverti(k, v, 'gt51'), b = inverti(k, v, DR); r += n1(a.a, 2) + '/' + n1(a.b, 2).trim() + ' >' + n1(b.a, 2) + '/' + n1(b.b, 2).trim() + '     '; pm = Math.max(pm, b.mx); if (b.a > 0.2 || b.b > 0.3 || b.rimb > 1.04) ok = false; }
+  const a = birilli(k, 'gt51'), b = birilli(k, DR); if (!va(k, 60)) pm = inverti(k, 45, DR).mx; if (b < a || pm > 52) ok = false; console.log(esito(ok || RIF.includes(k), k.padEnd(12)) + r + n1(pm, 0) + '  ' + n1(a, 0) + ' >' + n1(b, 0) + '  ' + n1(gomito(k, 30, 'gt51')) + ' >' + n1(gomito(k, 30, DR)) + '  ' + n1(gomito(k, 40, 'gt51')) + ' >' + n1(gomito(k, 40, DR))); }
+for (const a of [1, 0]) {
+  console.log(`\n   frenata a fondo: sinistra, poi destra, ${a ? 'con' : 'senza'} aiuti: inversione s, scivolo del retro gradi, gradi girati a destra (come alla prova 3)`);
+  for (const k of DUE) { const S = specOf(VEH[k]); let ok = true, r = ''; for (const v of [60, 100, 150]) { if (!va(k, v)) continue; const Q = []; for (const w of [0.3, 0.4, 0.7, 1]) for (const an of [0, 1]) { const q = esse(S, v, w, a, an); if (q) Q.push(q); } const inv = Math.max(...Q.map((q) => (Number.isNaN(q.inv) ? 9 : q.inv))), sc = Math.max(...Q.map((q) => q.sc)), gir = Math.max(...Q.map((q) => q.gir)); if (inv > (a ? 0.3 : 0.5) || sc > (a ? 16 : 40) || gir > -4 || Q.some((q) => q.spin)) ok = false; r += n1(v, 0) + ' km/h:' + n1(inv, 2) + n1(sc, 0) + n1(gir, 0) + '    '; } console.log(esito(ok, k.padEnd(12)) + r); }
+}
+console.log('\n   gas e freno insieme: da fermi sgommata (gradi/s, metri in 2 s, impennata 0), a 15 km/h impennata (gradi dopo 1 s, dopo 60 s; poi secondi perché la ruota torni giù); freno a mano a 60: gradi dopo 0,5 e 1 s; un minuto di comandi a caso: imbardata e piega massime');
+for (const k of DUE) {
+  const S = specOf(VEH[k]), c = mk(S); let mw = 0; for (let i = 0; i < 120; i++) { passo(c, { thr: Math.min(1, i / 15), brk: 1, wh: 1, steer: -1 }); mw = Math.max(mw, c.wh); } const g = c.r * GR, m = Math.hypot(c.x, c.z);
+  const e = mk(S, { v: 15 }); let w1 = 0, bo = 0; for (let i = 0; i < 3600; i++) { passo(e, { thr: 1, brk: 1, wh: 1 }); if (i === 59) w1 = e.wh; bo = Math.max(bo, e.bo); } const w2 = e.wh; let t = 0; while (e.wh > 0 && t < 5) { passo(e, { thr: 1 }); t += DT; }
+  const h = mk(S, { v: 60 }), H = []; for (let i = 1; i <= 60; i++) { passo(h, { hand: 1, steer: -1 }); if (i % 30 === 0) H.push(h.yaw * GR); }
+  let rm = 0, lm = 0, fin = true, giu = false, s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (const a of [1, 0]) for (const T of [null, { gom: 3, mol: 3, ecu: 3, sca: 3, leg: 3, nos: 3 }]) { const q = mk(T ? applyTune(S, T, VEHICLES[VEH[k]]) : S, { a }), o = {}; for (let i = 0; i < 3600; i++) { if (i % 17 === 0) { o.thr = rnd() < 0.7 ? 1 : 0; o.brk = rnd() < 0.3 ? 1 : 0; o.steer = rnd() < 0.3 ? 0 : rnd() < 0.7 ? Math.sign(rnd() - 0.5) : rnd() * 2 - 1; o.hand = rnd() < 0.1 ? 1 : 0; o.analog = rnd() < 0.4; o.nos = rnd() < 0.2 ? 1 : 0; o.wh = (o.thr && o.brk) || rnd() < 0.15 ? 1 : 0; } passo(q, o); rm = Math.max(rm, Math.abs(q.r)); lm = Math.max(lm, Math.abs(q.lean) * GR); if (q.whLoop) giu = true; if (!Number.isFinite(q.x + q.z + q.yaw + q.u + q.v + q.r + q.lean + q.wh)) fin = false; } }
+  const ok = mw === 0 && g > 40 && m < 3 && w1 > 0.2 && bo === 0 && t < 1.2 && H[1] > 60 && fin && !giu && lm < 56 && rm < 5; console.log(esito(ok, k.padEnd(12)) + n1(g, 0) + n1(m) + n1(mw, 2) + '   |' + n1(w1 * GR, 0) + n1(w2 * GR, 0) + n1(t, 2) + '   |' + n1(H[0], 0) + n1(H[1], 0) + '   |' + n1(rm) + n1(lm, 0));
+}
+console.log('\n   biciclette, prima > adesso: raggio a 15 e 25 km/h m; secondi per il 90 % della curva a 25; piega massima; con gomme e molle (moto): piega e g');
+for (const k of BICI) { const S = specOf(VEH[k]), r9 = (d) => { const c = mk(S, { v: 25, d }), L = []; for (let i = 0; i < 180; i++) { tieni(c, 25, { thr: 0.3, steer: -1 }); L.push(c.r); } return (L.findIndex((q) => q > 0.9 * L[179]) + 1) * DT; }, ok = r9(DR) < 0.35 && raggio(S, 25, 0.3, 0, 1)[0] < raggio(S, 25, 0.3, 0, 1, 'gt51')[0]; console.log(esito(ok, k.padEnd(12)) + [15, 25].map((v) => n1(raggio(S, v, 0.3, 0, 1, 'gt51')[0]) + ' >' + n1(raggio(S, v, 0.3, 0, 1)[0])).join('  ') + '   ' + n1(r9('gt51'), 2) + ' >' + n1(r9(DR), 2) + '   ' + n1(inverti(k, 25, DR).mx, 0)); }
+for (const k of ['falco', 'cicala']) { const v = VEHICLES[VEH[k]], S0 = specOf(VEH[k]); let r = ''; for (const t of [{}, { gom: 1 }, { gom: 3 }, { mol: 3 }, { gom: 3, mol: 3, fre: 3 }]) { const S = applyTune(S0, t, v), P = perfOf(S), c = mk(S, { v: 60 }); for (let i = 0; i < 60; i++) tieni(c, 60, { thr: 0.3, steer: -1 }); r += (Object.keys(t).join('+') || 'serie') + n1(c.lean * GR, 1) + ' gradi' + n1(P.g, 2) + ' g' + n1(P.brk) + ' m | '; } console.log('     ' + k.padEnd(12) + r); }
 { // tempo di calcolo di un passo di gioco
   const S = specOf(VEH.ponente), T = (d) => { const c = mk(S, { d }), t = performance.now(); for (let i = 0; i < 40000; i++) { passo(c, { thr: 1, steer: Math.sin(i * 0.01) }); } return (performance.now() - t) / 40000 * 1000; }; T('gt51'); T(DR); console.log(`\n   costo di un fotogramma di fisica: gt51 ${T('gt51').toFixed(1)} µs, ${DR} ${T(DR).toFixed(1)} µs`);
 }
