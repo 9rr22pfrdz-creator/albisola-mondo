@@ -370,13 +370,16 @@ export function makeHero(colors = {}, rig = false) {
     for (const p of HP) { _hp.copy(p).applyMatrix4(head.matrix).applyMatrix4(chest.matrix).applyMatrix4(hips.matrix); m = Math.max(m, _hp.y - R.at(_hp.x, _hp.z)); }
     hips.position.y -= m;
   }
-  const PI2 = Math.PI * 2;
+  const PI2 = Math.PI * 2, wrap = (a) => a - PI2 * Math.round(a / PI2);
   function puppetPose(w, dt) {
     if (w.clip) return clipPose(w, dt);
     if (!(w.capriola >= 0) && cur.lean > 4) cur.lean -= PI2;   // finita la capriola: il giro è fatto
     const arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, r = Math.min(1, dt * (w.capriola >= 0 ? 40 : w.atk || (arm && arm.k !== 'bat') ? 30 : 13)), sp = w.speed, mv = Math.min(1, sp / 1.3), run = clamp((sp - 1.9) / 2.2, 0, 1), spr = clamp((sp - 6) / 2.4, 0, 1), p = w.ph;
     let T;
-    if (w.limp) {   // a terra, molle: gambe distese, braccia aperte (composto, w.laid: braccia lungo il corpo, su una barella)
+    if (w.rot && w.rot.on) {   // rotolata a terra (gt63): capriole raccolte, poi disteso sulla schiena, poi su
+      const R = w.rot, k = R.st === 'gira' ? 1 : 0, s = R.st === 'su' ? clamp(R.tc / 1.4, 0, 1) : 0, l = 1 - s; T = { lean: k ? wrap(PI2 * R.g - Math.PI / 2) : -Math.PI / 2 * l, hy: k ? 0.34 : 0.14 + 0.81 * s, head: 0.5 * k, chestZ: 0, la: -1.2 * k + 0.2 * l, ra: -1.2 * k + 0.1 * l, lf: -0.5 - 0.8 * k, rf: -0.5 - 0.8 * k, az: 0.3, ll: -1.5 * k - 1.3 * Math.sin(Math.PI * s), rl: -1.3 * k - 0.9 * Math.sin(Math.PI * s), lk: 0.1 + 1.7 * k + 1.5 * Math.sin(Math.PI * s), rk: 0.1 + 1.5 * k + 1.4 * Math.sin(Math.PI * s) };
+      if (cur.lean !== undefined) cur.lean = T.lean + wrap(cur.lean - T.lean);
+    } else if (w.limp) {   // a terra, molle: gambe distese, braccia aperte (composto, w.laid: braccia lungo il corpo, su una barella)
       T = w.laid ? { lean: 0, hy: 0.95, head: 0, chestZ: 0, la: 0.04, ra: 0.04, lf: -0.12, rf: -0.12, az: 0.07, ll: 0.02, rl: -0.02, lk: 0.06, rk: 0.06 }
         : { lean: 0, hy: 0.95, head: 0.1, chestZ: 0, la: 0.25, ra: -0.15, lf: -0.3, rf: -0.5, az: 0.7, ll: 0.08, rl: -0.12, lk: 0.15, rk: 0.35 };
     } else if (w.cower) {   // rannicchiato con le mani sulla testa

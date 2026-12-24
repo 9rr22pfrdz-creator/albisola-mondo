@@ -1077,7 +1077,7 @@ function die(kind) {
   hero.atk = null; hero.guard = 0; hero.flinch = 0;
   LIFE.lost = ORDER.some((k) => k !== 'fist' && ARM.has(k)); ARM.clear();   // al pronto soccorso le armi non arrivano
   const e0 = hero.down > 0 ? hero.downT - hero.down : 0;
-  if (!(hero.down > 0)) knockDown(-Math.sin(hero.a), -Math.cos(hero.a), 0.25);   // cade all'indietro dove si trova
+  if (!(hero.down > 0) && !hero.rot.on) knockDown(-Math.sin(hero.a), -Math.cos(hero.a), 0.25);   // cade all'indietro dove si trova
   hero.down = 1e9; hero.downT = 1e9 + e0;
   audio.dead(); $('#deadWhy').textContent = LIFE.why; $('#dead').classList.add('show'); renderer.domElement.classList.add('dying');
   crowd.alarm(hero.x, hero.z, 14, 0.5);
@@ -1154,23 +1154,31 @@ function meleeTarget(R, cosMin) {   // la folla e i bersagli extra (piloti, comm
   }
   return best;
 }
+// di corsa (gt63) il colpo non rallenta: il momento in cui arriva si aggancia al passo (il pugno col piede opposto avanti, il calcio al
+// posto di una falcata) e, fra gli appoggi che vengono, a quello che cade quando il bersaglio è a tiro
+function colpoInCorsa(a, tg) {
+  const M = MEL[a.n], cad = hero.cad || 1.9, f = hero.ph / (2 * Math.PI) % 1, min = a.n === 2 ? 0.2 : a.n === 3 ? 0.25 : 0.09, d = tg ? Math.hypot(tg.x - hero.x, tg.z - hero.z) : 0, tm = tg ? clamp((d - (a.n < 2 ? 0.95 : 1.15)) / Math.max(2, hero.speed), min, 0.55) : min;
+  let bt = 1, bp = 0; for (let j = 0; j < 5; j++) { const t = (j / 2 + (a.n === 2 ? -0.06 : 0) - f) / cad; if (t >= min && (bt === 1 || Math.abs(t - tm) < Math.abs(bt - tm))) { bt = t; bp = j % 2; } }
+  a.corsa = true; a.tg = tg; a.piede = bp ? 1 : -1; if (a.n < 2) a.n = bp ? 0 : 1; a.r = M.h * M.dur / bt;   // piede: quello avanti quando arriva il colpo (-1 destro, 1 sinistro)
+}
 function updateMelee(dt, want) {
   hero.guard = Math.max(0, hero.guard - dt * 0.6); if (hero.flinch > 0) hero.flinch = Math.max(0, hero.flinch - dt * 3.5);
   if (hero.atk) {
-    const a = hero.atk, M = MEL[a.n], u0 = a.u; a.u += dt / M.dur;
-    if (u0 < M.h && a.u >= M.h) {
-      const p = meleeTarget(M.reach + 0.3, 0.45);
+    const a = hero.atk, M = MEL[a.n]; a.u += dt / M.dur * (a.r && a.u < M.h ? a.r : 1);
+    if (!a.fatto && a.u >= M.h) {
+      const v = a.corsa ? hero.speed : 0, p = meleeTarget(M.reach + 0.3 + v * 0.05, a.corsa ? 0.6 : 0.45); a.fatto = !!p || !a.corsa || a.u > M.h + 0.22;   // di corsa il colpo resta teso per un attimo
       if (p) {
-        const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, dmg = M.dmg * (0.85 + Math.random() * 0.3);
-        const r = p.hit ? p.hit(dmg, dx / d, dz / d, a.n === 3 ? 'bat' : a.n === 2 ? 'kick' : 'punch', a.n === 3 ? 1 : a.n === 2 ? 0.8 : 0.3) : crowd.punch(p, hero, dmg, a.n >= 2, dx / d, dz / d);
+        const dx = p.x - hero.x + hero.vx * 0.12 * (v > 0), dz = p.z - hero.z + hero.vz * 0.12 * (v > 0), d = Math.hypot(dx, dz) || 1, dmg = M.dmg * (0.85 + Math.random() * 0.3) * (1 + v * 0.05);
+        const r = p.hit ? p.hit(dmg, dx / d, dz / d, a.n === 3 ? 'bat' : a.n === 2 ? 'kick' : 'punch', (a.n === 3 ? 1 : a.n === 2 ? 0.8 : 0.3) + v * 0.08) : crowd.punch(p, hero, dmg, a.n >= 2, dx / d, dz / d, v);
         audio.punch(a.n === 3 ? 1.4 : 1, a.n >= 2); if (r && !r.was) audio.grunt(0.6, p.sex !== 'f');
         if (r && r.dead && !r.was) G.st.ko = (G.st.ko || 0) + 1;
-      } else if (a.n === 3) batVehicle();   // la mazza ammacca anche le auto
+      } else if (a.n === 3 && a.fatto) batVehicle();   // la mazza ammacca anche le auto
     }
-    if (a.u >= 1) { hero.atk = null; hero.lastAtk = ST.t; }
+    if (a.u >= (a.corsa && a.n < 2 ? 0.88 : 1)) { hero.atk = null; hero.lastAtk = ST.t; }
   } else if (want && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05) {
     const bat = ARM.cur === 'bat', n = bat ? 3 : ST.t - (hero.lastAtk ?? -9) < 0.45 && hero.combo < 2 ? hero.combo + 1 : 0;
     hero.combo = n; hero.atk = { n, u: 0 }; hero.guard = bat ? 0 : 1; meleeQ = 0;
+    if (hero.speed > 3 && !(hero.strafe && Math.abs(hero.strafe) > 0.8)) { hero.combo = n; colpoInCorsa(hero.atk, meleeTarget(2 + hero.speed * 0.55, 0.8)); audio.whoosh(0.7); return; }
     const tg = meleeTarget(2.6, 0.2); if (tg && ST.fcam !== 3) hero.a = Math.atan2(tg.x - hero.x, tg.z - hero.z);
     audio.whoosh(0.7);
   }
@@ -1543,7 +1551,7 @@ function exitSpot() {
   return [car.x + rx * -sd, car.z + rz * -sd];
 }
 function toggleFoot() {
-  if (LIFE.dead || BOARD.on || SVI.fermo || hero.pk.on) return;
+  if (LIFE.dead || BOARD.on || SVI.fermo || hero.pk.on || hero.rot.on) return;
   if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
     if (VOL.occupato) return;
@@ -2645,7 +2653,7 @@ function updateFoot(dt) {
   if (LIFE.dead || MENU.open || INT.busy) { mx = mz = 0; sprint = jump = aim = fire = press = false; nextT = 0; reloadQ = false; }   // al bancone o durante lo stacco si sta fermi
   const inside = INT.shown;
   if (inside && (ARMS[ARM.cur].throw || ARMS[ARM.cur].rocket) && (fire || press)) { if (press) flash('Non qui'); fire = press = false; }   // in negozio niente esplosivi
-  if (hero.atk) { mx *= 0.25; mz *= 0.25; sprint = false; jump = false; }   // mentre si colpisce si sta quasi fermi
+  if (hero.atk) { sprint = jump = false; if (!hero.atk.corsa) { mx *= 0.25; mz *= 0.25; } }   // mentre si colpisce si sta quasi fermi; di corsa (gt63) si continua a correre, dallo scatto si scende alla corsa
   if (gun && (aim || fire || ARM.aim > 0.5)) { mx *= 0.45; mz *= 0.45; sprint = false; }   // mirando si cammina piano (anche all'indietro e di lato)
   else if (!gun && aim) { mx *= 0.65; mz *= 0.65; sprint = false; }   // in guardia
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.b)) ? 1 : 0;
@@ -2654,14 +2662,17 @@ function updateFoot(dt) {
   // i veicoli sono solidi: la mia auto e il traffico (dentro un negozio non ce ne sono)
   if (inside) hero.boxes.length = 0; else vehBoxes(hero.boxes);
   if (BOARD.on && BOARD.foot(dt, L > 0.3 || jump || press)) return;   // salire, scendere, rubare (js/board.js): la clip guida il personaggio
-  if (hero.pk.on) { aim = fire = press = false; ARM.idle(); }   // parkour: servono le mani, l'arma sta nella fondina (gt60)
+  if (hero.pk.on || hero.rot.on) { aim = fire = press = false; ARM.idle(); }   // parkour (gt60) e rotolata a terra (gt63): l'arma sta nella fondina
   if (BOARD.on) aim = fire = false;   // andando alla portiera l'arma resta nella fondina (muoversi, saltare o colpire annulla)
   nearCarT -= dt; if (nearCarT <= 0 && !inside) { nearCarT = 0.25; const t = NEAR = vehicleNearHero(); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca SALI. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
   if (!inside) vehicleHits();
   const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: aim ? 0 : 1 };   // mirando (o in guardia) il salto è un salto
+  if (hero.atk && hero.atk.tg && !hero.atk.fatto && ST.fcam !== 3 && L > 0.3) {   // colpo in corsa: la strada piega un poco verso il bersaglio
+    const p = hero.atk.tg, dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, l = Math.hypot(wi.mx, wi.mz) || 1; if ((dx * wi.mx + dz * wi.mz) / (d * l) > 0.7) { wi.mx += (dx / d * l - wi.mx) * 0.65; wi.mz += (dz / d * l - wi.mz) * 0.65; const k = l / (Math.hypot(wi.mx, wi.mz) || 1); wi.mx *= k; wi.mz *= k; }
+  }
   hero.wx = wi.mx; hero.wz = wi.mz;   // dove si vuole andare (le porte dei negozi lo guardano: contro un muro la velocità è zero)
   hero.update(dt, wi);
-  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on && !hero.rot.on) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
   if (press && !gun) meleeQ = 0.35; else meleeQ = Math.max(0, meleeQ - dt);
   // la mira spostata a mano: agganciati tira via dal bersaglio (lo decide js/weapons.js), liberi gira la camera, che è il mirino
@@ -2673,7 +2684,7 @@ function updateFoot(dt) {
   }
   camera.getWorldDirection(_cd); ARMC.hero = hero; ARMC.aim = aim; ARMC.fire = fire; ARMC.firePress = press; ARMC.next = nextT; nextT = 0; ARMC.reload = reloadQ; reloadQ = false;
   ARMC.melee = !!hero.atk || (!gun && (fire || meleeQ > 0)); ARMC.first = ST.fcam === 3; ARMC.free = ST.fcam < 2; ARMC.cy = Math.atan2(_cd.x, _cd.z); ARMC.cp = Math.asin(clamp(_cd.y, -1, 1)); ARMC.cam = camera.position;
-  ARMC.can = !LIFE.dead && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05 && !INT.busy; ARMC.peds = inside ? NOPEDS : crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
+  ARMC.can = !LIFE.dead && !hero.rot.on && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05 && !INT.busy; ARMC.peds = inside ? NOPEDS : crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
   ARMC.extra.length = 0; for (const f of TGT) f(ARMC.extra, hero);   // bersagli extra (C1)
   if (!gun && aim && ARMC.can && !hero.atk) {   // MIRA a mani nude o con la mazza: in guardia, girati verso chi è più vicino davanti
     hero.guard = ARM.cur === 'bat' ? 0 : 1; const tg = ST.fcam !== 3 && meleeTarget(4, 0.2);
@@ -2694,6 +2705,7 @@ function updateFoot(dt) {
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; help.tip('parkour', 'Salta contro un muro per scavalcarlo; se è alto ti appendi al bordo: avanti ti tiri su, indietro ti lasci. I muretti, di corsa, li salti da solo.', 7); }
     else if (e.t === 'pk') { if (e.s === 'fruscio') audio.whoosh(e.k === 'capriola' ? 0.35 : 0.22); else audio.step(e.s === 'mano' ? 0.8 : 1.1); }   // parkour: mani e piedi sull'ostacolo, stoffa
+    else if (e.t === 'rotola') { if (e.s === 'giro') audio.step(1.4); else if (e.s === 'su') audio.whoosh(0.3); else { audio.thud(Math.min(5, 1 + e.v * 0.18)); if (e.dmg) hurtHero(e.dmg, 'fall'); } if (e.s !== 'su' && e.v > 3) FX3.dust(hero.x, hero.y + 0.1, hero.z); }   // rotolata (js/rotola.js, gt63)
     else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash(e.h < 2.85 ? 'Salta per aggrapparti al bordo' : 'Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
@@ -2712,7 +2724,7 @@ function updateFoot(dt) {
   if (gun) { ARMC.eye = ARMC.first ? camera.position : null; HERO.updateMatrixWorld(true); applyShots(ARM.fireStep(dt, ARMC)); } else ARM.fireStep(dt, ARMC);
   if (hero.down > 0) {   // a terra dopo uno scoppio: cade all'indietro, resta giù, si rialza
     hero.down -= dt; const T = hero.downT, e = T - hero.down, k = Math.min(1, e * 5, Math.max(0, hero.down) / 0.5);
-    if (lying < 0) { HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; } hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
+    if (lying < 0 && !hero.rot.on) { HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; } hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
   }
   // fiato
   const sb = $('#stam'); sb.classList.toggle('show', hero.stamina < 0.995); sb.classList.toggle('low', hero.tired); sb.firstElementChild.style.width = (hero.stamina * 100).toFixed(0) + '%';
