@@ -919,7 +919,7 @@ export class World {
     const M = new Map(), L = d.nc ?? d.cars.length; if (!RARE.length) return M;
     for (const [n, [x, z]] of this.vetrine.entries()) {
       if (Math.max(t.ox - x, x - t.ox - this.TILE, t.oz - z, z - t.oz - this.TILE) > 190) continue; let b = -1, bd = 190;
-      for (let q = 0; q < L; q++) { const c = d.cars[q], e = Math.hypot(c[0] - x, c[1] - z); if (e < bd && c[4] < 10 && !M.has(q) && !this.sullaPorta(c) && !this.nelMuro(t, d.b, c)) { bd = e; b = q; } }
+      for (let q = 0; q < L; q++) { const c = d.cars[q], e = Math.hypot(c[0] - x, c[1] - z); if (e < bd && c[4] < 10 && !M.has(q) && !this.sullaPorta(c) && !this.nelMuro(t, d, c)) { bd = e; b = q; } }
       if (b >= 0) { const [i, j] = t.k.split('_'); M.set(b, chiusa(RARE[(n * 2 + +i + 3 * +j) % RARE.length])); }
     }
     return M;
@@ -932,13 +932,31 @@ export class World {
     }
     return false;
   }
+  // (gt67) un muretto, una siepe, un guardrail o il parapetto di un ponte, alla quota dell'auto, che le passa attraverso (più di una quarantina di
+  // centimetri dentro l'ingombro di un'utilitaria). Tratti: [ax, az, bx, bz, semilarghezza, quota o niente se sta a terra]
+  traMuri(d, c) {
+    let S = d._muri; if (!S) {
+      S = d._muri = []; const fila = (p, n, g, y) => { for (let i = 0; i + 2 * n <= p.length; i += n) S.push(y < 0 ? [p[i], p[i + 1], p[i + n], p[i + n + 1], g] : y === 2 ? [p[i], p[i + 1], p[i + n], p[i + n + 1], g, p[i + 2]] : [p[i], p[i + 2], p[i + n], p[i + n + 2], g, p[i + 1]]); };
+      for (const w of d.wl || []) if (w[0] < 7) fila(w[2], 2, w[0] === 2 || w[0] === 4 ? (w[3] || 0.3) / 2 : 0.1, -1); else if (w[0] === 9 || w[0] === 10) fila(w[2], 3, 0.1, 2);
+      for (const b of d.br || []) for (const r of b.pa || []) fila(r, 3, 0.15, 1);
+    }
+    const [X, Z] = c, f = Math.sin(c[2]), k = Math.cos(c[2]); let y = null;
+    for (const [ax, az, bx, bz, g, q] of S) {
+      if ((ax < bx ? bx : ax) < X - 3 || (ax < bx ? ax : bx) > X + 3 || (az < bz ? bz : az) < Z - 3 || (az < bz ? az : bz) > Z + 3) continue;
+      const a0 = (ax - X) * f + (az - Z) * k, a1 = (bx - X) * f + (bz - Z) * k, l0 = (ax - X) * k - (az - Z) * f, l1 = (bx - X) * k - (bz - Z) * f; let u = 0, v = 1;   // il tratto, per il lungo e di lato, tagliato sul rettangolo dell'auto
+      for (const [p, e, m] of [[a0, a1 - a0, 1.6 + g], [l0, l1 - l0, 0.4 + g]]) { if (Math.abs(e) < 1e-6) { if (Math.abs(p) > m) v = -1; } else { const i = (-m - p) / e, j = (m - p) / e; u = Math.max(u, Math.min(i, j)); v = Math.min(v, Math.max(i, j)); } }
+      if (u >= v) continue; if (y === null) y = c[5] ?? this.surfaceAt(X, Z, 1e9); if (Math.abs((q ?? this.groundAt(X, Z)) - y) < 1.3) return true;
+    }
+    return false;
+  }
   // (gt60) auto in sosta col centro dentro un palazzo o a cavallo di un muro di sostegno (piante e strisce di sosta non combaciano al metro): non si mettono
-  nelMuro(t, B, c) {
-    if (c[5] === undefined) {
+  nelMuro(t, d, c) {
+    const B = d.b; if (c[5] === undefined) {
       const f = Math.sin(c[2]), k = Math.cos(c[2]), D = this.TILE - 0.01, qui = (v, o) => (v < o ? o : v > o + D ? o + D : v); let mi = 1e9, ma = -1e9;   // sul bordo il riquadro accanto può non esserci ancora
       for (let i = 0; i < 4; i++) { const a = i & 1 ? 1.3 : -1.3, l = i & 2 ? 0.7 : -0.7, h = this.groundAt(qui(c[0] + f * a + k * l, t.ox), qui(c[1] + k * a - f * l, t.oz)); if (h < mi) mi = h; if (h > ma) ma = h; }
       if (ma - mi > 1.1) return true;
     }
+    if (this.traMuri(d, c)) return true;
     let y = null; for (const b of B) { if (!inRing(c[0], c[1], b.r)) continue; if (y === null) y = c[5] === undefined ? this.groundAt(c[0], c[1]) : c[5]; if (b.y1 > y + 0.4 && !(b.y0 > y + 1.2)) return true; }
     return false;
   }
@@ -1319,7 +1337,7 @@ export class World {
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
     const byLo = new Map(), vetrina = this.inVetrina(t, d), nr = Math.round(((t.ox - this.x0) * 211 + t.oz - this.z0) / this.TILE);
     d.cars.forEach((c, ci) => {
-      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
+      if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h, nr);
       if (vetrina.has(ci)) v = vetrina.get(ci);
       else if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97, nr);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
