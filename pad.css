@@ -36,3 +36,4 @@ body.touch.pad #touch,body.touch.pad #bCam,body.touch.pad #bBack{display:none}
 body.touch.pad:not(.svc) #sug{display:flex;right:calc(14px + var(--sR));bottom:calc(14px + var(--sB));font-size:15px;gap:5px}
 body.touch.pad #cadA .tasto{display:inline-block}
 body.touch.pad #actGo,body.touch.pad #actRes .rbtns{top:calc(max(44px,44*var(--p)) + 18px + var(--sT))!important;right:calc(var(--lat) + var(--sR))!important}
+#pzTasti.lunga{gap:4px 15px}
