@@ -113,7 +113,7 @@ SHAPES['ascolta'] = dict(SHAPES['compatta'])
 PETTINE = [('d', .612, .754), ('d', .70, .771), ('f', 1.72, .796), ('f', 1.58, .828)]   # il pettine di luce: dal faro alla punta sul parafango, in mezzo al cuneo
 # i denti del fanale, a passo uguale lungo la lamiera che gira: sullo spigolo si danno prima da dietro, poi di fianco
 DENTI = [*[('r', x, .013, .830, .902) for x in (.651, .676, .701, .725, .749)], *[('f', z, l, .836, .900) for z, l in ((-1.985, .008), (-1.969, .009), (-1.951, .010), (-1.931, .011), (-1.909, .012), (-1.886, .012), (-1.861, .013), (-1.836, .013), (-1.810, .013))]]
-CERCHI['lame10'] = dict(lati=16, n=10, mozzo=.24, dentro=.085, fuori=.135, col=(196, 199, 203), lato=(70, 72, 76), bordo=(202, 205, 209), misure=dict(r=.318, larg=.225, quota=.74))
+CERCHI['diritte10'] = dict(lati=16, n=10, mozzo=.24, dentro=.085, fuori=.135, col=(196, 199, 203), lato=(70, 72, 76), bordo=(202, 205, 209), misure=dict(r=.318, larg=.225, quota=.74))
 TRATTI['ascolta'] = variante(TRATTI['compatta'],
     cintura=[(-2.1, 1.030), (-1.3, 1.000), (-.7, .976), (0, .952), (.5, .934), (1.0, .914), (2.1, .80)],
     muso=[(.12, .15), (.16, .090), (.20, .044), (.26, .016), (.34, .003), (.44, 0), (.54, .001), (.62, .006), (.68, .014), (.73, .026), (.765, .044), (.80, .085), (.85, .165), (.93, .33)],
@@ -149,7 +149,7 @@ TRATTI['ascolta'] = variante(TRATTI['compatta'],
     ], targa_post=dict(y=.722, tasca=[('r', 0, .796), ('r', .29, .793, .03), ('r', .315, .652, .03), ('r', 0, .650)], pm=1, col=BIANCO),
     tergilunotto=dict(y=1.040), scarico=[dict(x=-.50, y=.236, z=.050, r=.027, giu=.2), dict(x=-.425, y=.236, z=.050, r=.027, giu=.2)], sportellino=(-1.60, .800, .062),
     guidata=dict(coda=(.215, .26, .32, .38, .50, .55, .60, .67, .74, .81, .868, .893, .915, .94, .975, 1.02, 1.14)),   # il codino vuole più file
-    ruota='lame10', larga_ruota=.225, ruota_dentro=.120, ala=dict(x=.565, lungo=.105, scende=.020, h=.024))
+    ruota='diritte10', larga_ruota=.225, ruota_dentro=.120, ala=dict(x=.565, lungo=.105, scende=.020, h=.024))
 TRATTI['ascolta']['porta'] = dict(y=.285, raggio=.05, arco=.05)
 TRATTI['ascolta']['vetri'] = {**{k: v for k, v in TRATTI['ascolta']['vetri'].items() if k not in ('chiude', 'spigolo')}, 'coda': [(-1.500, .012), (-1.200, 0)]}
 

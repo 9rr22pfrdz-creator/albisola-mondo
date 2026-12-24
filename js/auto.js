@@ -70,11 +70,15 @@ export const orologioAuto = (f) => { ORA = f; };   // per le prove
 export const statoGuidate = () => [...GUIDE].map(([k, q]) => [k, q.F ? 'c\'è' : q.no ? 'sbagliata' : q.va ? 'in arrivo' : 'aspetta', q.prove || 0]);
 // impronta delle misure P sulle chiavi usate da chi ha costruito la forma
 export const improntaAuto = (P, chiavi) => chiavi.slice().sort().map((k) => k + (typeof P[k] === 'boolean' ? +P[k] : P[k])).join('|');
+// quali misure di P non sono quelle con cui è stata fatta la forma m, scritte per chi deve correggerle; '' se tornano tutte. Contano anche i pezzi
+// che il gioco si aspetta e la tabella non ha (due porte, fianchi ciechi, archi, barre, i piani delle porte)
+const PEZZI_P = ['p3', 'van', 'panel', 'clad', 'rails', 'aperta', 'bed', 'bz', 'zf', 'zd'], num = (x) => (typeof x === 'boolean' ? +x : x);
+export const misureDiverse = (P, m) => [...Object.keys(m.P).filter((k) => num(m.P[k]) !== num(P[k])).map((k) => `${k} vale ${m.P[k]} nella tabella (tools/forme) e ${P[k] ?? 'niente'} in js/vehicles.js`), ...PEZZI_P.filter((k) => P[k] && !(k in m.P)).map((k) => `${k} vale ${P[k]} in js/vehicles.js e manca nella tabella (tools/forme)`)].join('; ');
 // la forma disegnata di un veicolo di misure P (P.mod: il suo nome nel file), o null: allora si usa il generatore
 export function autoDi(P) {
   if (!FILE || !P || !P.mod) return null; let m = VISTI.get(P); if (m !== undefined) return m;
   m = FILE.H.forme[P.mod] || null; if (m) m.k = P.mod;   // il nome fa da chiave dei pezzi tenuti in memoria: più auto di una scocca hanno le stesse misure, quindi la stessa impronta
-  if (m && improntaAuto(P, Object.keys(m.P)) !== m.impronta) { console.warn(`auto ${P.mod}: misure cambiate, il file va rifatto (tools/auto.py)`); m = null; }
+  if (m && improntaAuto(P, Object.keys(m.P)) !== m.impronta) { console.warn(`auto ${P.mod}: ${misureDiverse(P, m)}. Resta la forma del generatore`); m = null; }
   VISTI.set(P, m); return m;
 }
 

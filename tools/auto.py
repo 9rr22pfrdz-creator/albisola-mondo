@@ -1,7 +1,7 @@
 # Carrozzerie dei veicoli: modelli costruiti da uno script (bpy senza finestra). Serve il modulo bpy (pip install bpy).
 #   python tools/auto.py                                    tutte: data/auto.bin (vicine, lontane, ruote) e data/auto/<forma>.bin (la guidata di ognuna)
 #   python tools/auto.py --solo citycar /cartella/prova.bin   solo queste forme (separate da virgole), con le loro ruote, tutto in un file di prova
-# Lo stesso ingresso dà sempre lo stesso file, con uno o più processi (--processi, di norma due).
+# Lo stesso ingresso dà sempre lo stesso file, con uno o più processi (--processi, di norma due). --memoria /cartella: le forme già costruite si ritrovano lì, e si rifanno solo quelle cambiate.
 # Le tabelle stanno in tools/forme/<scocca>.py, un file per scocca con tutte le sue versioni. Ogni file ha:
 #   SHAPES   gli stessi numeri di js/vehicles.js (chiave = P.mod), booleani compresi: p3 due porte, van una porta a cerniera per lato (la scorrevole si disegna in fianco_ap), panel fianchi ciechi dietro la porta, clad archi di plastica, rails barre sul tetto
 #   TRATTI   le curve che fanno riconoscere la forma; una versione è variante(TRATTI['base'], voci che cambiano)
@@ -55,7 +55,7 @@
 #   barra_luci dict(z, x mezza larghezza, alta, lunga, luce sul tetto, mezzo: metà del blocco chiaro, moduli per lato, col): la barra dei lampeggianti sul tetto. I due lati hanno i codici 4 (sinistro) e 5 (destro): nel gioco
 #     si accendono a turno con la sirena (js/models.js). Con barra e rails la forma può arrivare a hr + 12 cm
 #   larga_ruota, ruota_dentro: un numero o (davanti, dietro). passaruota: quanto il vano della ruota entra dal fianco (.405; di più per le gomme larghe, che sterzando lo toccano). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto; un asse lontano vede anche il lato interno dei parafanghi e vuole raggi più lunghi: ((-.7, 3.1), -1.2). creste=1: parafanghi così tesi che dai loro bordi il raggio cade sull'altro versante (schegge accanto ai fari o sul parabrezza)
-import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
+import argparse, glob, hashlib, os, pickle, runpy, shutil, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
 QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
 from auto_base import *
@@ -834,17 +834,23 @@ def una_forma(k):   # quello che va nel file di tutte, e a parte la guidata
         A = fai(P, T, l); H = G if l == 'guidata' else F; avvisi += A.avvisi; B = A if l == 'guidata' else B
         liv[l] = dict(corpo=coppia(H, A.Z, A.I), parti=dict(ala=coppia(H, A.A, None), **({'lenti': coppia(H, A.V, None, tutto_vetro=True)} if len(A.V) else {}))); detto.append(f"{k} {l}: {2 * (len(A.Z) + len(A.A) + len(A.V)) + len(A.I)} triangoli (corpo {len(A.Z) * 2}, interi {len(A.I)}, alettone {len(A.A) * 2}, lenti {len(A.V) * 2})")
     return F, dict(P=P, impronta=impronta(P), scala=SCALA, ruota=T['ruota'], livelli=liv, altezza=B.altezza(F), att=B.att()), G, detto + [f'  avviso {k}: {t}' for t in avvisi]
-def lavoro(che, k, extra):   # una forma o una ruota in un processo suo (bpy non sopporta i processi figli di multiprocessing): il risultato passa per un file provvisorio
+def nome_memoria(che, k):   # cambia se cambiano la ricetta (tools/auto*.py), la tabella della forma o la sua ruota
+    d = repr((SHAPES[k], TRATTI[k], CERCHI[TRATTI[k]['ruota']]) if che == 'forma' else CERCHI[k]); L = sorted(glob.glob(os.path.join(QUI, 'auto*.py'))) + (sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))) if ' at 0x' in d else [])   # una funzione nella tabella non si legge: allora contano tutti i file
+    return f"{che}_{k}_{hashlib.sha1((d + ''.join(open(f).read() for f in L)).encode()).hexdigest()[:16]}"
+def lavoro(che, k, extra, memoria=None):   # una forma o una ruota in un processo suo (bpy non sopporta i processi figli di multiprocessing): il risultato passa per un file provvisorio, o per la cartella `memoria`, dove si ritrova la volta dopo
+    m = memoria and os.path.join(memoria, nome_memoria(che, k))
+    if m and os.path.exists(m): return pickle.load(open(m, 'rb'))
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, 'pezzo'); q = subprocess.run([sys.executable, os.path.abspath(__file__), f, '--pezzo', f'{che}:{k}', *[a for e in extra for a in ('--forme', e)]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         if q.returncode: raise SystemExit(f'{che} {k} non riesce:\n{q.stdout[-3000:]}')
+        if m: os.makedirs(memoria, exist_ok=True); shutil.copyfile(f, m + '.tmp'); os.replace(m + '.tmp', m)
         return pickle.load(open(f, 'rb'))
-def esporta(out=OUT, solo=None, processi=2, extra=()):
+def esporta(out=OUT, solo=None, processi=2, extra=(), memoria=None):
     raccogli(extra); forme = list(SHAPES) if not solo else solo; manca = [k for k in forme if k not in SHAPES]
     if manca: sys.exit(f"forme sconosciute: {' '.join(manca)}. Ci sono: {' '.join(SHAPES)}")
     ruote = list(CERCHI) if not solo else list(dict.fromkeys(TRATTI[k]['ruota'] for k in forme)); L = [('forma', k, extra) for k in forme] + [('ruota', k, extra) for k in ruote]; F = File(); J = {'ver': 1, 'forme': {}, 'ruote': {}}; peso = {}
     with ThreadPoolExecutor(max(1, processi)) as pool:
-        for (che, k, _), r in zip(L, pool.map(lambda t: lavoro(*t), L)):
+        for (che, k, _), r in zip(L, pool.map(lambda t: lavoro(*t, memoria), L)):
             if che == 'ruota': J['ruote'][k] = F.unisci(*r); continue
             f, q, g, detto = r; print('\n'.join(detto), flush=True); gu = q['livelli'].pop('guidata'); q = F.unisci(f, q)
             if solo: q['livelli'] = {'guidata': F.unisci(g, gu), **q['livelli']}   # nel file di prova sta tutto insieme
@@ -855,11 +861,11 @@ def esporta(out=OUT, solo=None, processi=2, extra=()):
         d = os.path.splitext(out)[0]; [os.remove(os.path.join(d, f)) for f in os.listdir(d) if f.endswith('.bin') and f[:-4] not in SHAPES]
 if __name__ == '__main__':
     a = argparse.ArgumentParser(description='Costruisce le auto disegnate.'); a.add_argument('uscita', nargs='?', help='file da scrivere (senza: data/auto.bin e data/auto/<forma>.bin)'); a.add_argument('--solo', help='solo queste forme, separate da virgole: tutto in un file di prova'); a.add_argument('--processi', type=int, default=2)
-    a.add_argument('--forme', action='append', default=[], help='un file di forme in più, fuori da tools/forme (per provare)'); a.add_argument('--pezzo', help=argparse.SUPPRESS); a = a.parse_args(); extra = tuple(os.path.abspath(f) for f in a.forme)
+    a.add_argument('--forme', action='append', default=[], help='un file di forme in più, fuori da tools/forme (per provare)'); a.add_argument('--memoria', help='una cartella fuori dal repository dove tenere le forme già costruite: si rifanno solo quelle con la tabella cambiata (o tutte, se cambia la ricetta)'); a.add_argument('--pezzo', help=argparse.SUPPRESS); a = a.parse_args(); extra = tuple(os.path.abspath(f) for f in a.forme)
     if a.pezzo:
         raccogli(extra); che, k = a.pezzo.split(':')
         try: q = una_ruota(k) if che == 'ruota' else una_forma(k)
         except Exception as e: sys.exit(f'{type(e).__name__}: {e}\n  in ' + ' < '.join(f'{t.name} (riga {t.lineno} di {os.path.basename(t.filename)})' for t in reversed(traceback.extract_tb(e.__traceback__))))
         pickle.dump(q, open(a.uscita, 'wb')); sys.exit()
     if a.solo and not a.uscita: sys.exit('con --solo serve il file di prova da scrivere: python tools/auto.py --solo citycar /cartella/prova.bin')
-    esporta(a.uscita or OUT, a.solo.split(',') if a.solo else None, a.processi, extra)
+    esporta(a.uscita or OUT, a.solo.split(',') if a.solo else None, a.processi, extra, a.memoria)

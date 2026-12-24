@@ -439,7 +439,7 @@ const IN_SPEC = '#include <lights_physical_fragment>\n\tif ( isG ) material.spec
 const IN_LIGHT = '#include <lights_fragment_end>\n\tif ( isI ) { reflectedLight.directDiffuse *= uIn.x; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.25; }';
 const patchIn = (f) => conPars(f).replace('#include <color_fragment>', IN_COLOR).replace('#include <roughnessmap_fragment>', IN_ROUGH).replace('#include <metalnessmap_fragment>', IN_METAL).replace('#include <lights_physical_fragment>', IN_SPEC).replace('#include <lights_fragment_end>', IN_LIGHT);
 // (gt64) Che cos'è ogni punto di un veicolo, dal tipo pm e dal colore del vertice. Regole generali, valgono per ogni modello:
-//   vernice (1): colore dell'auto, finitura, polvere in basso, tetto nero se c'è; sopra, il trasparente.
+//   vernice (1): colore dell'auto, finitura, polvere in basso, tetto di un altro colore se c'è; sopra, il trasparente.
 //   dettagli (0): quasi nero (sotto #0b0b0c, come #08090b) = nero lucido, cornici e montanti; grigio neutro fra #90 e #d8 = metallo
 //   (cerchi, maniglie, cromo); il resto è gomma o plastica opaca.
 //   luci (2-5): vetro lucido; il faro grigio è una parabola che specchia, la lampada chiara resta chiara.
@@ -451,7 +451,7 @@ const CAR_COLOR = IN_COLOR + `
 		cO = 1.0 - 0.85 * vBuio; if ( uShell > 0.5 && vPm > 0.5 ) cO *= mix( 0.58, 1.0, smoothstep( 0.1, 0.62, vY ) ) * ( 1.0 + 0.5 * min( vUp, 0.0 ) );
 		float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
 		if ( isV ) {
-			if ( vFin.z > 0.5 ) { float t = vPm > 1.1 ? 1.0 : smoothstep( - 0.008, 0.008, vY - vFin.z ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.0036, 0.0040, 0.0052 ), t ); if ( t > 0.5 ) cF = 0.0; }
+			if ( vFin.z > 0.5 ) { float t = vPm > 1.1 ? 1.0 : smoothstep( - 0.008, 0.008, vY - vFin.z ); diffuseColor.rgb = mix( diffuseColor.rgb, vFin.z < 9.5 ? vec3( 0.0036, 0.0040, 0.0052 ) : vFin.z < 10.5 ? vec3( 0.80, 0.80, 0.75 ) : vec3( 0.47, 0.49, 0.51 ), t ); if ( t > 0.5 ) cF = vFin.z > 10.5 ? 1.0 : 0.0; }   // 9 nero, 10 bianco, 11 argento (js/tinte.js, altroTetto)
 			if ( cF < 0.5 ) { cM = 0.0; cR = 0.5; cC = 1.0; } else if ( cF < 1.5 ) { cM = 0.5; cR = 0.34; cC = 1.0; } else if ( cF < 2.5 ) { cM = 0.12; cR = 0.62; } else { cM = 0.32; cR = 0.3; cC = 1.0; }
 			float p = vFin.y * ( 0.12 + 0.88 * smoothstep( 0.62, 0.16, vY + 0.05 * sin( vLoc.z * 5.3 + vLoc.x ) ) + 0.35 * smoothstep( 0.75, 1.0, vUp ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.155 ), p ); cM *= 1.0 - p; cR = mix( cR, 0.85, p ); cC *= 1.0 - min( 1.0, 1.5 * p ); cS += 0.35 * p;
@@ -490,7 +490,7 @@ const CAR_LIGHT = IN_LIGHT + `
 		}
 	}`;
 // il colore della vernice di un veicolo guidabile: assegnandogli un colore ne ricava da sé finitura, polvere e tetto (js/tinte.js).
-//   per(v)          il veicolo (voce di VEHICLES): vecchio o da lavoro = più impolverato, bicolore = tetto nero
+//   per(v)          il veicolo (voce di VEHICLES): vecchio o da lavoro = più impolverato, bicolore = tetto di un altro colore
 //   finitura(f)     elaborazioni: OPACA o PERLA (js/tinte.js) al posto di quella del colore; null torna quella di serie
 export class Tinta extends THREE.Color {
   constructor(su) { super(1, 1, 1); this.su = su; this.v = null; this.f = null; this.a = [0, 0, 0]; }

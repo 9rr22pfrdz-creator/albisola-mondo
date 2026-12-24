@@ -31,7 +31,7 @@ const PAL = Object.fromEntries(Object.entries({
   elettriche: { freddo: 34, antracite: 18, nero: 18, acceso: 14, vivo: 10, argento: 6 },
 }).map(([k, q]) => [k, Object.entries(q).map(([c, w]) => [T0[c][0], w, T0[c][1]])]));
 const VERNICI = [[0x0b0c0f, M], [0xf2f2ee, P], [0xb3b6ba, M], [0x4b5056, M], [0xc41616, P], [0x7a1222, M], [0x1d4fa3, M], [0x8fc6e8, P], [0x1e6b3a, M], [0xe8b818, P], [0xe0661c, P], [0x5a2a6e, M]];   // quelle dell'officina e del concessionario
-const BICOLORI = new Set(['mini']);   // forme del generatore che escono anche col tetto nero, una volta su sei; quelle disegnate hanno bic nella voce (una su tante)
+const BICOLORI = new Set(['mini']);   // forme del generatore che escono anche col tetto nero, una volta su sei; quelle disegnate hanno bic nella voce (una su tante) e il tetto di altroTetto
 
 const num = (s) => parseInt(s.slice(1), 16), somma = (T) => T.reduce((s, q) => s + q[1], 0);
 const h01 = (h) => { let x = Math.imul(h | 0, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; x = Math.imul(x, 0xC2B2AE35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
@@ -55,13 +55,18 @@ function leggi(hex) {
   if (f < 0) { const hi = Math.max(r, g, b), lo = Math.min(r, g, b); f = lo > 200 || (r === hi && hi > 130 && hi - lo > 110) ? PASTELLO : METALLO; }   // bianchi, rossi, gialli e arancio pieni: pastello
   if (NOTE.size > 4000) NOTE.clear(); NOTE.set(hex, q = { f, n, u: h01(hex + 5) }); return q;
 }
-// v (voce di VEHICLES, facoltativa): le vecchie e i mezzi da lavoro sono più impolverati; tetto = quota sopra la quale la vernice è nera
+// bicolori disegnate (campo bic): il tetto, e con lui specchi e alettone se la forma lo vuole, stacca dalla carrozzeria. Numeri che il file e lo
+// shader conoscono (js/models.js): 9 nero, 10 bianco, 11 argento. Sulle scure bianco o argento, sui colori nero o bianco, sulle chiare nero
+export function altroTetto(hex) {
+  const r = hex >> 16 & 255, g = hex >> 8 & 255, b = hex & 255, u = h01(hex * 7 + 3); if (r + g + b < 230) return u < 0.55 ? 10 : 11; return Math.max(r, g, b) - Math.min(r, g, b) > 45 && u > 0.55 ? 10 : 9;
+}
+// v (voce di VEHICLES, facoltativa): le vecchie e i mezzi da lavoro sono più impolverati; tetto = quota sopra la quale la vernice è nera, o il numero di un tetto di altro colore
 export function aspetto(hex, v = null) {
   const q = leggi(hex); _r.f = q.f; _r.tetto = 0;
   _r.pol = v && v.old ? 0.17 + 0.18 * q.u : q.n < 0 || q.n === 13 ? 0.03 : v && (v.pale || v.big || v.gen === 'lavoro') ? 0.06 + 0.26 * q.u : 0.02 + 0.17 * q.u * q.u;
   if (v && v.bici) _r.pol = 0;
   if (v && v.tettoNero && !v.col && Math.max(hex >> 16 & 255, hex >> 8 & 255, hex & 255) > 110 && (q.n < 0 || q.n % 5 !== 0)) _r.tetto = v.P.mod ? 9 : v.P.hr - 0.13;   // versioni sportive: il tetto nero è di serie su tutte le tinte chiare e accese, meno una su cinque. Nelle forme disegnate lo segna il file, lungo la fuga: 9 è una quota che la lamiera non raggiunge
-  else if (v && v.bic && q.n >= 0 && q.n !== 13 && q.n % v.bic === 0) { if ((hex >> 16 & 255) + (hex >> 8 & 255) + (hex & 255) > 150) _r.tetto = 9; }
+  else if (v && v.bic && q.n >= 0 && q.n !== 13 && q.n % v.bic === 0) _r.tetto = altroTetto(hex);
   else if (v && BICOLORI.has(v.s) && !v.col && q.n >= 0 && q.n % 6 === 0) { const l = (hex >> 16 & 255) + (hex >> 8 & 255) + (hex & 255); if (l > 150) _r.tetto = v.P.hr - 0.13; }
   return _r;
 }

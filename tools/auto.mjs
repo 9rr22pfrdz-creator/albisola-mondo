@@ -33,7 +33,7 @@ PR.forEach((v, i) => { if (A.autoDi(v.P)) si(tutte(v).every((g, k) => g !== senz
 const usa = (v, k) => !v.hero && !v.two && !v.boat && !v.plane && v.P.mod === k, num = (x) => (typeof x === 'boolean' ? +x : x), giusto = (v, k) => Object.entries(H.forme[k].P).every(([q, x]) => num(x) === num(v.P[q]));
 function finto(k) {
   const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails', 'aperta', 'spoiler', 'bz', 'zf', 'zd']) if (!(q in Pf)) delete P[q];
-  const v = { ...b, k: 'prova di ' + k, P, mod: null, s: k, o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
+  const v = { ...b, k: 'prova di ' + k, P, mod: null, s: 'prova di ' + k, casa: 'prova', o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
 }
 // quello che serve quando la guidata non c'è ancora, non arriva, arriva sbagliata o non serve più (gt65)
 const aspetta = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -58,7 +58,8 @@ const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davant
 const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
 for (const nome of FA) {
   qui = nome; const chi = VEHICLES.filter((v) => usa(v, nome)), buoni = chi.filter((v) => giusto(v, nome)), Pf = H.forme[nome].P;
-  for (const v of chi) if (!buoni.includes(v)) no(`${v.k} ha misure diverse da quelle del file, nel gioco resta il generatore: ` + Object.entries(Pf).filter(([k, x]) => num(x) !== num(v.P[k])).map(([k, x]) => `${k} file ${x} gioco ${v.P[k]}`).join(', '));
+  for (const v of chi) if (!buoni.includes(v)) no(`${v.k} ha misure diverse da quelle del file, nel gioco resta il generatore: ` + A.misureDiverse(v.P, H.forme[nome]));
+  for (const v of buoni) si(!A.misureDiverse(v.P, H.forme[nome]), `${v.k}: ` + A.misureDiverse(v.P, H.forme[nome]));
   if (!chi.length && !process.argv[2]) no('nessun veicolo la usa');
   if (!buoni.length) buoni.push(finto(nome));
   if (!H.forme[nome].livelli.guidata) { const g = path.join(DIR, nome + '.bin'); if (!fs.existsSync(g)) { no(`manca la guidata ${path.relative(root, g)}`); continue; } if (nome === FA[0]) await attesa(nome, buoni[0]); try { A.leggiGuidata(nome, await leggi(g)); } catch (e) { no('guidata: ' + e.message); continue; } }
