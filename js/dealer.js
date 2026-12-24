@@ -29,7 +29,7 @@ const POOL = {
   tutto: BUY.filter((v) => v.two),
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
-const SEATS = { virgola_f: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
+const SEATS = { virgola_f: 2, furgoncino: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5, crosst: 5, crossq: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
 export const seats = (i) => (VEHICLES[i].two ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
@@ -300,8 +300,10 @@ function shotOf(room, o, H, y0, two, solids, rels = [0.8, -0.8, 2.3, -2.3, 1.45,
     const a = o.a + rel, r = base * rr, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r;
     if (clear(x, z)) return { c: [o.x, cy, o.z], r, y: cam, a, sw, dx: r * 0.2 };
   }
-  const a = Math.atan2(-o.x, room.d * 0.4 - o.z);
-  return { c: [o.x, cy, o.z], r: base * 0.6, y: cam, a, sw: 0, dx: base * 0.12 };
+  // nessun posto libero: da vicino verso il centro della sala, e da più in alto se lì in mezzo c'è un'altra auto
+  const a = Math.atan2(-o.x, room.d * 0.4 - o.z), r = base * 0.6;
+  const coperta = [1, 0.8, 0.6].some((k) => room.show.some((q) => q.o !== o && !q.tt && circHit(q.o, o.x + Math.sin(a) * r * k, o.z + Math.cos(a) * r * k, 0.25)));
+  return { c: [o.x, cy, o.z], r, y: coperta ? Math.max(cam, 2.5) : cam, a, sw: 0, dx: base * 0.12 };
 }
 
 // ---- persone: il venditore in giacca (cravatta in auto, giubbotto di pelle in moto) e qualche cliente che guarda
