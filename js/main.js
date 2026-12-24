@@ -5,10 +5,10 @@ import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt64';
 import { CarAudio } from './audio.js?v=gt64';
 import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt64';
 import { Glass } from './glass.js?v=gt64';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
+import { VEHICLES, VEH, specOf, driveModel, driveGeo, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
 import { Sgommate } from './sgommate.js?v=gt64';   // segni e fumo delle gomme (gt63)
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt64';
-import { caricaAuto, quandoAuto, autoDi, chiediGuidata, liberaGuidate, statoGuidate } from './auto.js?v=gt64';   // auto disegnate a parte (gt64)
+import { caricaAuto, quandoAuto, autoDi, haGuidata, chiediGuidata, liberaGuidate, quandoGuidata, statoGuidate } from './auto.js?v=gt64';   // auto disegnate a parte (gt64)
 import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt64';
 import { Officina } from './officina.js?v=gt64';
 import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt64';
@@ -909,11 +909,12 @@ function rifaiModello(M) {
 // (gt65) il modello intero delle auto disegnate arriva quando serve: si chiede per quelle entro 25 metri (e, facendo il modello, per ogni auto che ne
 // prende uno suo); appena c'è, chi guidava o urtava la scocca vicina prende il suo. Mai con una portiera in mano o mentre brucia
 let guidT = 0, guidL = 0;
+quandoGuidata((mod) => { const f = () => { for (const v of VEHICLES) if (v.P.mod === mod && haGuidata(v.P)) driveGeo(v.i); }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2000 }); else setTimeout(f, 300); });   // la geometria si fa in un momento libero: pronta al primo urto
 function guidate(dt) {
   if ((guidT -= dt) > 0) return; guidT = 0.25; const x = ST.mode === 'car' ? car.x : hero.x, z = ST.mode === 'car' ? car.z : hero.z;
   for (const M of modelli()) {
     const P = VEHICLES[M.veh].P; if (!M.dis || !chiediGuidata(P) || !M.bozza || M.dead || (M.dmg && (M.dmg.dead || M.dmg.fireT >= 0)) || BOARD.tiene(M)) continue;
-    rifaiModello(M);
+    rifaiModello(M); break;   // uno per giro
   }
   for (const c of traffic.cars) if (!c.two && !c.own && Math.hypot(c.x - x, c.z - z) < 25) chiediGuidata(VEHICLES[c.k].P);
   world.parkedIn(x, z, 25, (c) => chiediGuidata(VEHICLES[c._v].P));

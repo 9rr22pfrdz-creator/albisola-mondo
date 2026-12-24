@@ -13,7 +13,7 @@ import { THREE, VEHICLES, VEH, root } from './mondo_nodo.mjs';
 const VER = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/main\.js(\?v=\w+)/) || [, ''])[1], js = (f) => import(pathToFileURL(path.join(root, 'js', f)).href + VER);
 const A = await js('auto.js'), V = await js('vehicles.js'), D = await js('damage.js'), C = await js('cabin.js'), T = await js('tunelook.js'), O = await js('occupants.js');
 let prove = 0, qui = 'in generale'; const DIF = new Map(), no = (s) => { if (!DIF.has(qui)) DIF.set(qui, []); DIF.get(qui).push(s); }, si = (ok, s) => { prove++; if (!ok) no(s); return ok; };
-const TETTI = { guidata: 21000, vicina: 6300, lontana: 540 }   // ruote comprese. La vicina si vede fino a 35-41 m (js/world.js): più triangoli ma in meno auto. La guidata conta anche vano motore, bagagliaio e pannelli delle porte
+const TETTI = { guidata: 21000, vicina: 5000, lontana: 540 }, PIENE = { utilitaria: 6300, utilitaria_s: 6300 }   // ruote comprese. La vicina si vede fino a 35-41 m (js/world.js), anche cinquanta insieme: meglio 4500; le due della gt64 sono più fitte. La guidata conta anche vano motore, bagagliaio e pannelli delle porte
 const f3 = (v) => (+v).toFixed(3);
 // chiavi storiche: un salvataggio tiene la chiave e l'indice entra nei colori, quindi l'ordine non cambia mai
 const STORICHE = 'maestrale pulce biglia scatolina ranocchia libeccio libeccio_c ponente corallo doge falesia lampo squalo cinghiale nido colle beigua camoscio ponente_f corallo_g mulattiera mulattiera_l formica mulo mulo_c zanzara cicala gabbiano falco saetta stambecco bici bici_corsa mtb taxi volante pattuglia ambulanza autopompa autocarro gozzo delfino ricciola cernia murena albatro corriera rondine saetta_a gabbiano_a falco_a libellula calabrone';
@@ -68,8 +68,8 @@ function controlla(v) {
   const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
   const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
-  console.log(`${qui} (${v.k})  triangoli ` + Object.entries(conta).map(([k, n]) => `${k} ${n}/${TETTI[k]}`).join('  '));
-  for (const k in conta) si(conta[k] <= TETTI[k], `${k}: ${conta[k]} triangoli, tetto ${TETTI[k]}`);
+  const tetto = { ...TETTI, vicina: PIENE[qui] || TETTI.vicina }; console.log(`${qui} (${v.k})  triangoli ` + Object.entries(conta).map(([k, n]) => `${k} ${n}/${tetto[k]}`).join('  '));
+  for (const k in conta) si(conta[k] <= tetto[k], `${k}: ${conta[k]} triangoli, tetto ${tetto[k]}`);
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi
   const vetri = Object.values(V.TINT).map((t) => 6 + t / 2);
   for (const [k, g] of Object.entries(G)) {

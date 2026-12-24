@@ -4,7 +4,8 @@
 from auto_base import *
 GOMMA, ANELLO, BATTISTRADA, SOLCO, FONDO, DISCO = (24, 24, 25), (40, 40, 41), (31, 31, 32), (15, 16, 18), (16, 16, 17), (150, 153, 157)
 # misure: raggio e larghezza della gomma con cui il disegno è fatto (il gioco li scala su ogni auto), quota del cerchio nella ruota, colore della pinza.
-# n razze (coppia: ognuna doppia, aperta di `apre` radianti), mozzo e larghezze in quote del raggio del cerchio, col faccia, fianco delle razze
+# n razze (coppia: ognuna doppia, aperta di `apre` radianti), mozzo e larghezze in quote del raggio del cerchio, col faccia, fianco delle razze.
+# lati: quanti lati ha il giro nel modello vicino (di norma 20; con 16 una ruota passa da 246 a circa 200 triangoli, e sono quattro)
 CERCHI = {
     'razze10': dict(n=10, mozzo=.27, dentro=.120, fuori=.175, col=(192, 195, 199), lato=(98, 100, 104), bordo=(196, 199, 203), misure=dict(quota=.715)),
     'razze7': dict(n=7, mozzo=.28, dentro=.16, fuori=.245, col=(188, 191, 195), lato=(92, 94, 98), bordo=(190, 193, 197), misure=dict(quota=.66)),
@@ -20,7 +21,7 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
         n = 8; a = np.arange(n) / n * 2 * math.pi + math.pi / n; giro(Z, [(h, r), (-h, r)], n, col=GOMMA, liscia=60)
         for q, x, col, z, m in ((r, h, GOMMA, 0, n), (c * 1.02, h + .004, tuple(int(v * .54) for v in D['bordo']), 1, 6)): p = [f(i / m * 2 * math.pi + math.pi / m, q, x) for i in range(m)]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, m - 1)], col=col, pez=z)
         return Z
-    hi = liv == 'guidata'; n = 28 if hi else 20; a = np.arange(n) / n * 2 * math.pi
+    hi = liv == 'guidata'; n = 28 if hi else D.get('lati', 20); a = np.arange(n) / n * 2 * math.pi
     if hi:   # spalla: dal cerchio, un gradino con l'anello più chiaro, la pancia, il bordo del battistrada; poi le costole e i quattro solchi
         F = [(h * .80, c), (h * .93, c + d * .20), (h * .985, c + d * .36), (h * .955, c + d * .40), (h * .965, c + d * .52), (h * 1.0, c + d * .56), (h * .97, c + d * .80), (h * .84, r - .003)]
         for i, col in ((0, GOMMA), (1, GOMMA), (2, SOLCO), (3, ANELLO), (4, SOLCO), (5, GOMMA), (6, GOMMA)): giro(Z, F[i:i + 2], n, col=col, liscia=60)

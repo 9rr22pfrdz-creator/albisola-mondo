@@ -64,6 +64,7 @@ TRATTI = {
         tergilunotto=dict(y=1.096, su=.02, l=.36), antenna=-1.43, scarico=[dict(x=-.46, y=.246, z=.050, r=.026, giu=.25)], sportellino=(-1.44, .955, .066),
         ruota='razze10', larga_ruota=.205, ruota_dentro=.108, luce=.042,
         ala=dict(x=.545, davanti=.10, lungo=.14, scende=.018, h=.026, sotto=1.345, stop=.15),
+        vicina=dict(corda=.030, torce=10, tol=.009, passo=2.2, arco=12, stecche=2, anelli=(.030, .075, .135, .21), piega=(-.030, -.085)),   # la prima auto disegnata è più fitta delle altre: chi parte da qui mette vicina=None
         ),
 }
 # la sportiva: stessa scocca più bassa, parafanghi larghi, paraurti con la bocca grande e il labbro, minigonne, diffusore grigio, doppio scarico,

@@ -16,6 +16,7 @@
 #   maniglie: una coppia per porta, None = nascosta; maniglia_col: colore (senza: in tinta)
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
+#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +28,7 @@ from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
-    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su ruota larga_ruota ruota_dentro luce ala""".split())
+    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su ruota larga_ruota ruota_dentro luce ala guidata vicina lontana""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -73,11 +74,12 @@ class DueVolumi(Pelle):
     def G(s, x, y, z):
         v = y - s.dy; a = s.largo(y, z) - np.abs(x); g = smin(a, s.fronte(x, y) - z, s.rm(v)); g = smin(g, z - s.retro(x, y), s.rc(v)); return smin(g, s.sopra(x, z) - y, s.rs(z))
 
-# ---- quanto dettaglio per livello
+# ---- quanto dettaglio per livello. Una forma può cambiare qualche voce coi tratti `guidata`, `vicina`, `lontana` (dict con le sole voci diverse)
+# La vicina è quella che pesa sul gioco (in un piazzale pieno sono cinquanta insieme): ruote comprese deve stare sotto 5000 triangoli, meglio 4500
 LIVELLI = {
     'guidata': dict(corda=.014, torce=4.5, tol=.0035, passo=1.3, fuga=.0095, solco=.006, arco=20, pareti=True, stecche=1, minuti=True, file=(.26, .34, .42, .52, .62, .72, .95), anelli=(.018, .042, .075, .115, .16, .21, .265), piega=(.040, -.022, -.055, -PIEGA),
         muso=(.215, .25, .31, .38, .46, .54, .585, .69, .74, .79, .84), muso_linee=(-.6, 0, .5, 1, 1.8), coda=(.215, .26, .32, .38, .505, .55, .60, .635, .67, .73, .80, .89, 1.00, 1.14), coda_piega=(-.6, 0, .5, 1, 1.8)),
-    'vicina': dict(liscia=.022, corda=.030, torce=10, tol=.009, passo=2.2, fuga=.0085, solco=0, arco=12, pareti=False, stecche=2, minuti=False, file=(.38, .60, .94), anelli=(.030, .075, .135, .21), piega=(-.030, -.085),
+    'vicina': dict(liscia=.022, corda=.050, torce=18, tol=.016, passo=3.2, fuga=.0085, solco=0, arco=9, pareti=False, stecche=3, minuti=False, file=(.38, .60, .94), anelli=(.035, .10, .19), piega=(-.055,),
         muso=(.30, .46, .57, .71, .80), muso_linee=(-.3, .5, 1.3), coda=(.28, .385, .54, .605, .66, .74, .86, 1.0), coda_piega=(-.5, .5, 1.5)),
     'lontana': dict(corda=.09, torce=None, tol=.032, passo=9., fuga=0, solco=0, arco=3, pareti=False, stecche=0, minuti=False, lontana=True, file=(), anelli=(), piega=(), muso=(), muso_linee=(), coda=(), coda_piega=()),
 }
@@ -87,7 +89,7 @@ class Contorno(list): pass   # punti di un contorno; fine: quanto stringere la t
 class Auto:
     """Una carrozzeria a un livello: Z metà da specchiare, I pezzi interi, A alettone di serie, M maniglie (nella metà, ma il loro buio sulla porta farebbe una stella: i triangoli attorno sono grandi), V vetri dei fari."""
     def __init__(s, P, T, livello):
-        s.P, s.T, s.K, s.S = P, T, LIVELLI[livello], DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi = [], [], []; s.S.corda, s.S.torce, s.S.liscia = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015); s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = Vista('giro', 1.0), Vista('giro', -1.2); s.file(); s.linee(); s.fianco(); s.sopra_(); s.muso(); s.coda(); s.specchio(); s.barre(); T.get('ala') and s.alettone(); s.K['minuti'] and (s.minuti(), s.vani())
+        s.P, s.T, s.K, s.S = P, T, {**LIVELLI[livello], **(T.get(livello) or {})}, DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi = [], [], []; s.S.corda, s.S.torce, s.S.liscia = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015); s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = Vista('giro', 1.0), Vista('giro', -1.2); s.file(); s.linee(); s.fianco(); s.sopra_(); s.muso(); s.coda(); s.specchio(); s.barre(); T.get('ala') and s.alettone(); s.K['minuti'] and (s.minuti(), s.vani())
     def file(s):   # le quote delle file: fiancata (rf, funzioni di z), muso (rm) e coda (rc)
         S, K, T = s.S, s.K, s.T; s.rf = [(lambda z, q=q: S.dy + (.6 + (q - .6) * (S.cint(z) - S.dy - .6) / .4 if q > .6 else q)) for q in K['file']] + [(lambda z, d=d: S.pz(z) + d) for d in ((0, *K['piega']) if K['piega'] else ())]
         g = lambda k, L: [s.q(T[k]['y'] + T[k]['alto'] * u) for u in L] if k in T else []; s.rm = [s.q(y) for y in K['muso']] + g('muso_piega', K['muso_linee']); s.rc = [s.q(y) for y in K['coda']] + g('coda_piega', K['coda_piega'])
