@@ -9,6 +9,9 @@
 # Voci dei tratti che si possono lasciare fuori (le altre sono in tools/forme/utilitaria.py, coi commenti):
 #   base     dict(y0, hr): altezza da terra e tetto della scocca su cui sono prese le quote; una versione più alta o più bassa si sposta da sola. Senza: quelle della forma
 #   solchi   [dict(z=[(z, y)...], forte, alto, da, a[, sfuma])]: incavi (forte < 0) o rilievi larghi lungo la fiancata, oltre alla piega. piega=dict(forte=0): fianco liscio
+#   spigoli  [dict(z=[(z, y)...], forte, su, giu, da, a[, sfuma, curva])]: spigoli vivi lungo la fiancata, oltre alla piega: la lamiera sale dritta fino al filo e ne riscende, in `su` metri sopra e `giu` sotto
+#     (forte < 0: una valle viva). Il filo prende una fila di punti sua, quindi il riflesso si spezza lì e non altrove
+#   muso_curva, coda_curva: un numero, o (quanto, esponente): 2.2 di norma, tondo; verso 1.3 una freccia con la punta in mezzo
 #   gonna, nervatura, muso_piega, coda_piega, sottoporta; angolo_vetro: x dell'angolo basso del parabrezza
 #   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
 #   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi). coda_fuga: (dz, dy) del gomito della fuga del paraurti
@@ -53,7 +56,7 @@ OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
-    fianchi baule baule_bombe gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista""".split())
+    spigoli fianchi baule baule_bombe gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -79,7 +82,7 @@ class DueVolumi(Pelle):
     def __init__(s, P, T, scoperta=None):
         s.P, s.T = P, T; B = {**P, **T.get('base', {})}; s.dy = dy = P['y0'] - B['y0']; s.F = P['L'] / 2; s.W = P['W']; s.za = s.F - P['fa']; s.zp = -s.F + P['ra']; s.arco = P['wr'] + T.get('luce', .05); c = lambda k, sig=.02: Curva(T[k], sig)
         s.cint, s.pz, s.cof, s.tet = [Curva([(a, b + dy) for a, b in L], sig) for L, sig in ((T['cintura'], .06), (T['piega']['z'], .1), (T['cofano'], .03), (T['tetto'], .035))]
-        s.fia, s.pia, s.pia2, s.mus, s.cod, s.rm, s.rc, s.rs = c('fianco', .018) if 'fianco' in T else None, c('pianta', .08), c('pianta_alta', .08), c('muso', .018), c('coda', .016), c('muso_angolo', .05), c('coda_angolo', .05), c('smusso', .05); s.dh = P['hr'] - B['hr'] - dy; s.solchi = [(Curva([(a, b + dy) for a, b in k['z']], .06), k) for k in T.get('solchi', ())]
+        s.fia, s.pia, s.pia2, s.mus, s.cod, s.rm, s.rc, s.rs = c('fianco', .018) if 'fianco' in T else None, c('pianta', .08), c('pianta_alta', .08), c('muso', .018), c('coda', .016), c('muso_angolo', .05), c('coda_angolo', .05), c('smusso', .05); s.dh = P['hr'] - B['hr'] - dy; s.solchi = [(Curva([(a, b + dy) for a, b in k['z']], .06), k) for k in T.get('solchi', ())]; s.spi = [(Curva([(a, b + dy) for a, b in k['z']], k.get('curva', .05)), {**dict(sfuma=.25), **k}) for k in T.get('spigoli', ())]
         s.fz = [(z, Curva(q, .018)) for z, q in T.get('fianchi', ())]; su = lambda L, sig: L and Curva([(a, b + dy) for a, b in L], sig); s.bau = su(T.get('baule'), .03); s.sco = scoperta; s.bor = su(scoperta and scoperta['bordo'], .03); s.sc = T.get('spigolo_coda')
     def sezione(s, q, z):   # larghezza del fianco alla quota q: una sezione sola (`fianco`) o più d'una lungo la macchina (`fianchi`), che sfumano l'una nell'altra
         if not s.fz: return s.fia(q)
@@ -94,6 +97,7 @@ class DueVolumi(Pelle):
         p = T['piega']; t = y - s.pz(z); f = p['forte'] * passa(z, p['da'], p['da'] + .55) * (1 - passa(z, p['a'] - .5, p['a'])); u = np.maximum(-t / PIEGA, 0)
         w = w + f * np.where(t > 0, .5 * np.exp(-t / .08), .5 * np.exp(np.minimum(t, 0) / .05) - .9 * u * np.exp(1 - u))
         for c, k in s.solchi: w = w + k['forte'] * np.exp(-((y - c(z)) / k['alto'])**2) * passa(z, k['da'], k['da'] + k.get('sfuma', .25)) * (1 - passa(z, k['a'] - k.get('sfuma', .25), k['a']))   # altri incavi (forte < 0) o rilievi lungo la fiancata
+        for c, k in s.spi: t = y - c(z); w = w + k['forte'] * np.maximum(1 - np.where(t > 0, t / k['su'], -t / k['giu']), 0)**2 * passa(z, k['da'], k['da'] + k['sfuma']) * (1 - passa(z, k['a'] - k['sfuma'], k['a']))
         k = T.get('gonna')   # minigonna: una lama che sporge sotto le porte
         return w if not k else w + k['fuori'] * passa(z, s.zp + .30, s.zp + .44) * (1 - passa(z, s.za - .44, s.za - .30)) * (1 - passa(v, k['y'], k['y'] + .035))
     def labbro(s, P):   # gli ultimi millimetri della lamiera attorno alle ruote girano in dentro: è lì che l'arco prende luce
@@ -110,8 +114,9 @@ class DueVolumi(Pelle):
         for g in (*T.get('gobbe', ()), *(s.sco.get('gobbe', ()) if s.sco else ())): y = y + gradini(g['alta'], z) * (1 - passa(np.abs(np.abs(x) - g['x']), g.get('piatta', 0), g['largo']))   # gobbe (o conche) larghe sul cofano, sul tetto, dietro i sedili
         return y
     def gradino(s, k, y): p = s.T.get(k); return p['fondo'] * passa(y - s.dy, p['y'], p['y'] + p['alto']) if p else 0.
-    def fronte(s, x, y): return s.F - s.mus(y - s.dy) - s.gradino('muso_piega', y) - s.T['muso_curva'] * (np.abs(x) / s.W)**2.2
-    def retro(s, x, y): return -s.F + s.cod(y - s.dy) + s.gradino('coda_piega', y) + s.T['coda_curva'] * (np.abs(x) / s.W)**2.2
+    def curva(s, k, x): v = s.T[k]; v, e = v if isinstance(v, tuple) else (v, 2.2); return v * (np.abs(x) / s.W)**e   # di quanto muso e coda, visti dall'alto, arretrano andando verso il fianco
+    def fronte(s, x, y): return s.F - s.mus(y - s.dy) - s.gradino('muso_piega', y) - s.curva('muso_curva', x)
+    def retro(s, x, y): return -s.F + s.cod(y - s.dy) + s.gradino('coda_piega', y) + s.curva('coda_curva', x)
     def G(s, x, y, z):
         v = y - s.dy; a = s.largo(y, z) - np.abs(x); g = smin(a, s.fronte(x, y) - z, s.rm(v)); r = z - s.retro(x, y); g = smin(g, r, s.rc(v)); q = s.rs(z); q = q if s.sc is None else q + (s.sc - q) * passa(a - r, -.06, .06); return smin(g, s.sopra(x, z) - y, q)   # spigolo_coda: raggio dello spigolo fra il dorso e la coda, quando non è quello dei fianchi
 
@@ -285,6 +290,9 @@ class Auto:
         n = K['passo']; Zc = np.arange(round(.06 - S.F, 4), round(S.F - .11, 4), .125 * n); da, a = T['piega']['da'] + .24, T['piega']['a'] - .10; giunti = [(z2 if zc and g is tagli[-1][0] else g[e][2], l) for g, l, e in tagli]
         if K['piega']:   # la piega: uno spigolo vivo, e file parallele sotto e sopra. Dove una fuga la attraversa i punti sono gli stessi
             z = np.unique(np.round(np.concatenate([[da, a], Zc[(Zc > da + .05) & (Zc < a - .05)], *[[zg - l * K['fuga'] * k for k in ((0, .24, .72, 1) if K['solco'] else (0, 1))] for zg, l in giunti]]), 6)); f.linea(S.punto(FI, np.stack([z, S.pz(z)], 1)), viva=T['piega']['forte'] > 0)
+        if K['fuga']:
+            for c, k in S.spi:   # gli altri spigoli vivi: il loro filo, e due file dove la lamiera finisce di scendere
+                z0, z1 = k['da'] + .2 * k['sfuma'], k['a'] - .2 * k['sfuma']; z = np.unique(np.round(np.concatenate([[z0, z1], Zc[(Zc > z0 + .05) & (Zc < z1 - .05)], *[[zg - l * K['fuga'] * u for u in ((0, .24, .72, 1) if K['solco'] else (0, 1))] for zg, l in giunti if z0 < zg < z1]]), 6)); p = S.punto(FI, np.stack([z, c(z)], 1), vuoto=True); f.linea(p[~np.isnan(p).any(1)], viva=k['forte'] > 0)
         if K['anelli']: s.anelli(f, S.za, T['muso_giunto'], 180 - s.g0); s.anelli(f, S.zp, s.g0, T['coda_giunto'])
         zp = Zc[(Zc > da) & (Zc < a)]
         if K['piega']: f.trama(np.stack([S.punto(FI, np.stack([zp, S.pz(zp) + dy], 1)) for dy in K['piega']]), .012 * n)
