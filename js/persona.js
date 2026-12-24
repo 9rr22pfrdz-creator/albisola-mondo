@@ -175,11 +175,11 @@ export class Body {
       const uq = m(hq, e(J[a])), sq = m(uq, e(J[f])), T = add(add(add([hp.x, hp.y, hp.z], qrot(hq, [sx * OLD.hip[0], OLD.hip[1], 0])), qrot(uq, [0, -OLD.th, 0])), qrot(sq, [0, -OLD.an, 0]));
       fk('thigh' + s); let hx = qrot(uq, [1, 0, 0]);
       const wf = w && w.clip && w.feet && w.feet[sx]; if (wf) {   // caviglia messa a mano (js/board.js): dritto lì, col ginocchio a metà fra il davanti e il piede. Le gambe del burattino di lato arrivano poco
-        const k = w.feet.w; for (let i = 0; i < 3; i++) T[i] += (wf[i] - T[i]) * k; const d = sub(T, P[BI['thigh' + s]]), f = qrot(hq, [0, 0, 1]), a = clamp(Math.atan2(d[0], Math.max(0.12, d[2])), -1.1, 1.1) * 0.7 + Math.atan2(f[0], Math.max(0.3, f[2])) * 0.3, h1 = [Math.cos(a), 0, -Math.sin(a)]; const lat = w.feet.polo ? sst(0.3, 0.65, Math.abs(d[0]) / (len(d) || 1)) : 0;
+        const k = wf[3] ?? w.feet.w; for (let i = 0; i < 3; i++) T[i] += (wf[i] - T[i]) * k; const d = sub(T, P[BI['thigh' + s]]), f = qrot(hq, [0, 0, 1]), a = clamp(Math.atan2(d[0], Math.max(0.12, d[2])), -1.1, 1.1) * 0.7 + Math.atan2(f[0], Math.max(0.3, f[2])) * 0.3, h1 = [Math.cos(a), 0, -Math.sin(a)]; const lat = w.feet.polo ? sst(0.3, 0.65, Math.abs(d[0]) / (len(d) || 1)) : 0;
         if (lat > 0) { const c = nrm(cross([Math.sin(a), 0.8 * lat, Math.cos(a)], d)); for (let i = 0; i < 3; i++) h1[i] += (c[i] - h1[i]) * lat; }   // gamba di lato all'altezza dell'anca (js/parkour.js): il ginocchio resta in alto, senza ribaltarsi
         hx = nrm(add(hx.map((v) => v * (1 - k)), h1, k)); }
       const r = ik2(P[BI['thigh' + s]], T, this.l('shin' + s), this.l('foot' + s), hx, 1); W[BI['thigh' + s]] = r[0]; W[BI['shin' + s]] = r[1];
-      const flat = nrmq([0, sq[1], 0, sq[3]]), lv = w && (w.ground || w.ride) ? 0.85 : 0.35; W[BI['foot' + s]] = qnl([0, 0, 0, 1], r[1], flat, lv); W[BI['toe' + s]] = W[BI['foot' + s]];
+      const fa = Math.atan2(-hx[2], hx[0]) / 2, flat = [0, Math.sin(fa), 0, Math.cos(fa)], lv = w && (w.ground || w.ride) ? 0.85 : 0.35; W[BI['foot' + s]] = qnl([0, 0, 0, 1], r[1], flat, lv); W[BI['toe' + s]] = W[BI['foot' + s]];
     }
     for (let i = 0; i < this.n; i++) { const b = B[i]; if (/^(fing|tip|thumb)/.test(b.n)) continue; if (b.p < 0) copyq(O.Q[i], W[i]); else qmul(O.Q[i], qinv(W[b.p]), W[i]); }
     O.H[0] = H[0] / this.legL; O.H[1] = (H[1] - this.hipY) / this.legL; O.H[2] = H[2] / this.legL; return O;

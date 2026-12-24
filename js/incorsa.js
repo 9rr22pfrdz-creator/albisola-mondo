@@ -55,14 +55,20 @@ export class InCorsa {
     return h.pushOut(c.x, c.z);
   }
   // chi si è buttato tocca terra (o acqua): v velocità orizzontale, giu quella verticale
-  toccato(h, v, giu, lato) {
+  // dan (gt63): danno già deciso (sbalzato di sella in un urto), -1 quello della velocità
+  toccato(h, v, giu, lato, dan = -1) {
+    const come = dan < 0 ? 'lancio' : 'bike';
     if (h.swim) {
       this.audio.splash(Math.min(6, 2 + v * 0.2)); for (let i = 0; i < 9; i++) this.FX.spray(h.x, 0.05, h.z, h.vx * 0.2 + Math.cos(i * 0.7) * 1.8, h.vz * 0.2 + Math.sin(i * 0.7) * 1.8, Math.min(1.4, 0.5 + v * 0.05));
-      const d = h.rotola ? this.danno(v) * CORSA.ACQUA : 0; h.vx *= 0.25; h.vz *= 0.25; if (d > 1) this.hurt(d, 'lancio'); return;
+      const d = (dan < 0 ? this.danno(v) : dan) * CORSA.ACQUA; h.vx *= 0.25; h.vz *= 0.25; if (d > 1) this.hurt(d, come); return;
     }
     this.vehBoxes(h.boxes); this.grazia(1.2); this.audio.thud(Math.min(5, 1.2 + v * 0.12)); this.FX.dust(h.x, h.y + 0.1, h.z, h.vx * 0.05, h.vz * 0.05, 4);
-    const d = h.rotola(h.vx, h.vz, lato); if (d > 0) this.hurt(d, 'lancio'); if (giu > 9.8) this.hurt(0.9 * (giu - 9.8) ** 2, 'fall');
+    let d = h.rotola(h.vx, h.vz, lato); if (dan >= 0) { d = dan; h.rot.forte = 0.35; } if (d > 0) this.hurt(d, come); if (giu > 9.8) this.hurt(0.9 * (giu - 9.8) ** 2, 'fall');
   }
+  // in aria contro qualcosa, a w m/s; quieto: il danno c'è già (sbalzato di sella)
+  urtato(w, quieto) { this.audio.thud(Math.min(5, 1 + w * 0.2)); if (!quieto && w > 2.5) this.hurt(this.danno(w * 0.8), 'lancio'); }
+  // chi guidava è stato sbalzato di sella: il mezzo va avanti per conto suo, su un fianco (js/main.js, fallOff)
+  resta(lato) { this.on = true; this.st = 'va'; this.t = 0; this.sg = 0; this.giuT = 0; this.att = 0; this.bagno = false; this.lato = lato; this.grazia(1.6); }
   // ---- il veicolo vuoto
   passo(dt) {
     if (this.att > 0) { if (this.ST.mode === 'car') this.prova(dt); else this.att = 0; }

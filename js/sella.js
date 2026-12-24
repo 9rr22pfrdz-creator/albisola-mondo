@@ -47,6 +47,10 @@ export class HeroMoto {
     }
     return T;
   }
+  // la stessa posa da fermi, col piede del lato giu a terra, per chi sale e scende (js/board.js): una copia, le anche e la testa le rimette a posto off()
+  ferma(Q, F, z, lato, giu = 1) { if (Q !== this.Q) { this.Q = Q; this.pt = punti(Q, F, z); } this.k = this.ax = this.wh = this.dem = 0; this.e = 1; this.lato = lato; this.giu = giu; const J = this.HM.J, x = J.hips.position.x, h = J.head.rotation.z, T = { ...this.posa() }; J.hips.position.x = x; J.head.rotation.z = h; return T; }
+  // appena salito: le mani sono già sulle manopole e il piede è già a terra
+  salito(lato) { this.on = true; this.e = 1; this.giu = 1; this.lato = lato; this.k = this.ax = 0; }
   off() {
     if (!this.on) return; this.on = false; this.tilt = this.giu = 0; if (this.hero.clip === this.clip) this.hero.clip = null; this.HM.J.hips.position.x = 0; this.HM.J.head.rotation.z = 0;
   }
