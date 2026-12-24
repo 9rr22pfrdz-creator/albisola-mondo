@@ -12,7 +12,8 @@
 #   gonna, nervatura, muso_piega, coda_piega, sottoporta; angolo_vetro: x dell'angolo basso del parabrezza
 #   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
 #   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi). coda_fuga: (dz, dy) del gomito della fuga del paraurti
-#   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è)
+#   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
+#     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
 #   maniglie: una coppia per porta, None = nascosta; maniglia_col: colore (senza: in tinta)
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
@@ -178,8 +179,9 @@ class Auto:
     def vetrata(s):
         S, V = s.S, s.T['vetri']; e = Curva(V['sopra'], .1); a, b = round(s.T['tetto_fine'] - .165, 4), round(S.F - s.P['dA'] + .04, 4); z = np.linspace(a, b, int(round((b - a) / .01)) + 1); y = np.full_like(z, 1.3)
         for _ in range(40): y = S.sopra(S.largo(y, z), z) - e(z)
-        up = Curva(list(zip(z, y)), .02); (z1, y1), (z0, y0) = V['coda']; zz = np.linspace(z0 + .10, b - .05, 40)
-        lo = Curva([(z1 - .3, float(up(z1)) - y1 + .3), (z1, float(up(z1)) - y1), (z0, float(S.cint(z0)) + y0 + .012), *zip(zz, S.cint(zz))], .022); g = np.linspace(s.zf - .29, b, 400); d = up(g) - lo(g); zf = float(g[np.argmax(d < .016)]); g = np.linspace(z1 - .1, z0, 400); d = up(g) - lo(g); zr = float(g[np.argmax(d > .03)]); s.up, s.lo, s.vz = up, lo, (zr, zf)
+        if 'chiude' in V: (zb, zt) = V['chiude']; yb = float(S.cint(zb)); y = np.where(z < zt, np.minimum(y, yb + (z - zb) * (np.interp(zt, z, y) - yb) / (zt - zb)), y)   # il vetro in coda finisce con un lato dritto che in alto pende in avanti, come la coda
+        up = Curva(list(zip(z, y)), .02 if 'chiude' not in V else V.get('spigolo', .012)); (z1, y1), (z0, y0) = V.get('coda') or ((zb - .10, 0), (zb, 0)); zz = np.linspace(z0 + .10, b - .05, 40); fine = [(z1 - .3, float(up(z1)) - y1 + .3), (z1, float(up(z1)) - y1), (z0, float(S.cint(z0)) + y0 + .012)] if 'chiude' not in V else [(q, float(S.cint(q))) for q in (z1 - .3, z1, z0)]
+        lo = Curva([*fine, *zip(zz, S.cint(zz))], .022); g = np.linspace(s.zf - .29, b, 400); d = up(g) - lo(g); zf = float(g[np.argmax(d < .016)]); g = np.linspace(z1 - .1, V['chiude'][1] if 'chiude' in V else z0, 400); d = up(g) - lo(g); zr = float(g[np.argmax(d > .03)]); s.up, s.lo, s.vz = up, lo, (zr, zf)
     def fascia(s, z0, z1, a, b, n=24, i0=0., i1=0.):   # poligono sulla pelle fra z0 e z1, rientrato di a sotto e b sopra; i0, i1: di quanto i due lati corti pendono all'indietro salendo
         k = lambda c, z: np.sqrt(1 + ((c(z + .01) - c(z - .01)) / .02)**2); L = lambda z: s.lo(z) + a * k(s.lo, z); U = lambda z: s.up(z) - b * k(s.up, z); g = np.linspace(z0 - .3, z1, 600); h = np.where((g >= z0 - i0) & (U(g) - L(g) > .008)); fine = g[h[0][-1]]
         def lato(z, inc):   # dove il lato corto inclinato incontra il filo alto
@@ -217,7 +219,7 @@ class Auto:
         if s.cieca: zr = bz - V.get('cieco', .035)   # furgonetta: dietro la porta lamiera
         if K.get('lontana'): f.regione(s.fascia(zr, zf, .005, .005, 60), pm=12, col=VETRO); f.fai(s.Z); return s.archi_()
         # vetri: una fascia nera, e dentro una lastra fra un montante e l'altro. divisori: montanti in più (z, largo[, 1 in tinta])
-        f.regione(s.fascia(zr, zf, 0, 0, 60), col=LUCIDO); a, b = V['cornice']; m = V['montante']; gv = .004 if pv else 0; w = dict(col=LUCIDO, buio=.8); ve = dict(col=VETRO, giu=gv, muro=w); tri = V.get('specchio') and zf - V['specchio'] - V['barra'] > .06; zs, inc = (V['specchio'], V['inclina']) if tri else (zf, 0)
+        f.regione(s.fascia(zr, zf, 0, 0, 240 if 'chiude' in V else 60), col=LUCIDO); a, b = V['cornice']; m = V['montante']; gv = .004 if pv else 0; w = dict(col=LUCIDO, buio=.8); ve = dict(col=VETRO, giu=gv, muro=w); tri = V.get('specchio') and zf - V['specchio'] - V['barra'] > .06; zs, inc = (V['specchio'], V['inclina']) if tri else (zf, 0)
         M = sorted([(bz, m, m, 0), *([] if s.p3 else [(z2, .024, .028, 0)]), *[(d[0], d[1] / 2, d[1] / 2, len(d) > 2 and d[2]) for d in V.get('divisori', ())]], reverse=True); cima = zs
         for z, dietro, davanti, tinta in [*M, (zr, 0, 0, 0)]:
             z0 = max(z + davanti, zr)
