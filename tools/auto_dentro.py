@@ -37,10 +37,11 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9.):   # Z a
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, SCURO, hi=False)
     I.quad((x + .14, yd - .015, zc - .064), (x - .14, yd - .015, zc - .064), (x - .13, yd + .038, zc - .072), (x + .13, yd + .038, zc - .072), col=STRUM, **b)
     I.quad((.115, yd - .10, d0 - .004), (-.115, yd - .10, d0 - .004), (-.115, yd + .02, d0 + .012), (.115, yd + .02, d0 + .012), col=(28, 40, 50), **b)
-    n, m = (15, 3) if hi else (9, 3); c, s = math.cos(W['tilt']), math.sin(W['tilt']); R = lambda a, r, h: (x + r * math.cos(a), W['y'] + r * math.sin(a) * c - h * s, W['z'] + r * math.sin(a) * s + h * c)
+    n, m = (15, 3) if hi else (8, 3); c, s = math.cos(W['tilt']), math.sin(W['tilt']); R = lambda a, r, h: (x + r * math.cos(a), W['y'] + r * math.sin(a) * c - h * s, W['z'] + r * math.sin(a) * s + h * c)
     G = [[R(i / n * 2 * math.pi, W['r'] + .016 * math.cos(j / m * 2 * math.pi), .016 * math.sin(j / m * 2 * math.pi)) for j in range(m)] for i in range(n)]; G = np.array(G + G[:1])[::-1]; T = Zuppa().rete(G, chiusa=True, liscia=70, col=NEROI, **b)
     p, q = T.p[0], T.n[0]; I.add(p, q, 8, NEROI)
     for a in (math.pi / 2, -math.pi / 2, .0, math.pi)[1 if hi else 2:]:
         t = lambda u, v, h: np.array(R(a, u, h)) + (np.array(R(a + math.pi / 2, v, 0)) - np.array(R(0, 0, 0))); I.quad(t(.02, .03, -.012), t(W['r'], .016, -.004), t(W['r'], -.016, -.004), t(.02, -.03, -.012), col=NEROI, **b)
     k = [R(i / 6 * 2 * math.pi + .3, .058, -.02) for i in range(6)]; I.add([[k[0], k[i + 1], k[i]] for i in range(1, 5)], col=(40, 41, 44), **b)
+    if not hi: return   # il piantone si vede solo da dentro
     a0, a1 = np.array(R(0, 0, .0)), np.array((x, yd - .10, d0 + .10)); h = [(-.03, .02), (.03, .02), (0, -.035)]; I.rete([[a1 + (u, v, 0) for u, v in h], [a0 + (u, v, 0) for u, v in h]], chiusa=True, col=NEROI, **b)

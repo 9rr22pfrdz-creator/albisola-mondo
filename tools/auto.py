@@ -127,17 +127,17 @@ class DueVolumi(Pelle):
 # ---- quanto dettaglio per livello
 LIVELLI = {
     'guidata': dict(corda=.028, tol=.0047, passo=1.5, fuga=.006, arco=15, pareti=True, stecche=True, minuti=True, file=(.29, .40, .47, .58, .70, .95), anelli=(.05, .13), piega=(0, -.020, -PIEGA),
-        muso=(.215, .25, .31, .38, .46, .52, .58, .64, .70, .76), muso_linee=(), coda=(.215, .26, .32, .40, .48, .55, .70, .78, .87, .96, 1.04, 1.12, 1.20, 1.28), coda_linee=(.598, .648)),
+        muso=(.215, .25, .31, .38, .46, .52, .58, .64, .70, .76), muso_linee=(), coda=(.215, .26, .32, .40, .48, .55, .70, .79, .89, 1.00, 1.14), coda_linee=(.598, .648)),
     'vicina': dict(corda=.047, tol=.013, passo=3., fuga=.009, arco=7, pareti=False, stecche=False, minuti=False, file=(.41, .62, .94), anelli=(.10,), piega=(0, -.028),
-        muso=(.30, .46, .60), muso_linee=(), coda=(.32, .48, .80, .98), coda_linee=(.622,)),
+        muso=(.30, .46, .60), muso_linee=(), coda=(.34, .80, .98), coda_linee=(.622,)),
     'lontana': dict(corda=.09, tol=.032, passo=9., fuga=0, arco=3, pareti=False, stecche=False, minuti=False, lontana=True, file=(), anelli=(), piega=(), muso=(), muso_linee=(), coda=(), coda_linee=()),
 }
 FI, DA, RE, AL = Vista('fianco'), Vista('davanti'), Vista('dietro'), Vista('alto')
 
 class Auto:
-    """Una carrozzeria a un livello: Z metà da specchiare, I pezzi interi, A alettone di serie, L lenti dei fari."""
+    """Una carrozzeria a un livello: Z metà da specchiare, I pezzi interi, A alettone di serie, M maniglie (nella metà, ma il loro buio sulla porta farebbe una stella: i triangoli attorno sono grandi)."""
     def __init__(s, P, T, livello):
-        s.P, s.T, s.K, s.S = P, T, LIVELLI[livello], DueVolumi(P, T); s.S.corda = s.K['corda']; s.Z, s.I, s.A, s.L = Zuppa(), Zuppa(), Zuppa(), Zuppa(); s.VM, s.VC = Vista('giro', 1.0), Vista('giro', -1.2); s.linee(); s.fianco(); s.sopra_(); s.muso(); s.coda(); s.specchio(); s.alettone(); s.K['minuti'] and s.minuti()
+        s.P, s.T, s.K, s.S = P, T, LIVELLI[livello], DueVolumi(P, T); s.S.corda = s.K['corda']; s.Z, s.I, s.A, s.M = Zuppa(), Zuppa(), Zuppa(), Zuppa(); s.VM, s.VC = Vista('giro', 1.0), Vista('giro', -1.2); s.linee(); s.fianco(); s.sopra_(); s.muso(); s.coda(); s.specchio(); s.alettone(); s.K['minuti'] and s.minuti()
     # punti e linee sulla pelle
     def p(s, q): return s.S.punto(dict(f=FI, d=DA, r=RE, t=AL)[q[0]], [q[1:3] if q[0] == 't' else (q[1], s.q(q[2]))])[0]
     def lin(s, L, vista, chiusa=False, passo=.012):   # punti di controllo -> linea fitta sulla pelle
@@ -224,7 +224,7 @@ class Auto:
         S = s.S; hi = s.K['minuti']; n = 12 if hi else 7; a = np.linspace(0, 2 * math.pi, n, endpoint=False); f.regione(S.punto(FI, np.stack([z + .080 * np.cos(a), y + .030 * np.sin(a)], 1)), pm=1, col=BIANCO, giu=.012 if s.K['pareti'] else 0, buio=.40, muro=dict(pm=1, col=BIANCO, buio=.55))
         u = np.linspace(-1, 1, 7 if hi else 3); c = S.punto(FI, np.stack([z + .098 * u, y + .004 + 0 * u], 1)); n = S.normale(c); h = .024 * (1 - np.abs(u)**5) + (0 if hi else .006); r = .0115; G = []
         for i in range(len(u)): t = np.array([0, 1, 0]); t = t - n[i] * (t @ n[i]); t /= np.linalg.norm(t); k = r * (1 - .25 * u[i]**4); G.append([c[i] - t * k + n[i] * (h[i] - .010), c[i] - t * k * .8 + n[i] * h[i], c[i] + t * k * .8 + n[i] * h[i], c[i] + t * k + n[i] * (h[i] - .010)])
-        s.Z.rete(np.array(G), liscia=50, pm=1, pez=pz)
+        s.M.rete(np.array(G), liscia=50, pm=1, pez=pz)
     # ---- spessore delle porte: bordo di 3 cm e pannello interno col numero della porta, battuta e montante del vano nella scocca
     def spessori(s):
         S, P = s.S, s.P; D = .03; tol = .007
@@ -288,11 +288,14 @@ class Auto:
         if s.K['minuti']: f.regione(q(0, .268, .008), col=PLAST, giu=tasca - .002)
         if s.K.get('lontana'): f.regione(q(0, .26), col=(222, 225, 226)); return
         f.regione(q(0, .216), col=(232, 233, 228), giu=g, muro=dict(col=PLAST)); f.regione(q(.216, .260), col=(28, 66, 150), giu=g, muro=dict(col=PLAST))
+        X = [(k * .0385 + c, .0125) for c, n in ((-.139, 2), (0, 3), (.139, 2)) for k in np.arange(n) - (n - 1) / 2] if s.K['minuti'] else [(-.139, .031), (0, .050), (.139, .031)]   # segni scuri a gruppi: due, tre e due, senza lettere vere
+        for x, w in X:
+            p = s.S.punto(vista, np.array([(x - w, y - .029), (x + w, y - .029), (x + w, y + .029), (x - w, y + .029)])); p = p + s.S.normale(p) * (.0016 - g); s.I.quad(*(p if vista is DA else p[::-1]), col=(38, 41, 47), pez=6 if vista is DA else 8)
     def muso(s):
         S, K, T = s.S, s.K, s.T; y0, y1 = s.gm[0][1], s.fd[-1][1]; yy = np.linspace(y0, y1, 40); ce = s.sf(S.punto(s.VM, np.stack([0 * yy, yy], 1)) * [0, 1, 1]); ce[-1] = s.fd[-1]; ce[0] = s.gm[0]; n = K['passo']
         con = unisci(ce, s.fd[::-1], s.fa[::-1], s.fb1, s.c2, s.a1[::-1], s.gm[::-1]); f = Falda(S, s.VM, con, (.7, 1), pez=6, centro=True); f.unico = not K['fuga']; s.semina(f, s.VM, np.arange(0, 1.4, .13 * n), s.q(np.array(K['muso'])), .032 * n)
         for y in K['muso_linee']: th = np.linspace(0, 1.15, 40); p = S.punto(s.VM, np.stack([th, th * 0 + s.q(y)], 1), vuoto=True); f.linea(s.sf(p[~np.isnan(p).any(1)]))
-        s.aperture(f, T['muso_ap'], s.VM); s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.faro(f); s.fuga(f, s.fd, -1, larga=1.6); f.fai(s.Z)
+        s.aperture(f, T['muso_ap'], s.VM); s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.faro(f); s.fuga(f, s.fd, 1, larga=1.2); f.fai(s.Z)
     # fondo scuro sotto un bordo lucido, proiettore, striscia della luce diurna, freccia
     def dentro_(s, con, d, vista):   # contorno rientrato di d
         n = s.S.normale(con); t = np.roll(con, -1, 0) - np.roll(con, 1, 0); b = np.cross(n, t); b /= np.linalg.norm(b, axis=1)[:, None]; u0 = vista.a2(con); q = con + b * d
@@ -358,7 +361,7 @@ class Auto:
             for k in (x, -x):
                 y0, y1 = s.yb - .012, s.q(T['alette_su']); q = S.punto(RE, [(k, y1), (k, (y0 + y1) / 2), (k, s.yb + .004)]); o = [q[0] + [0, 0, .02], q[1] + [0, 0, -.012], q[2] + [0, 0, -.004], q[2] + [0, -.016, .16]]; h = np.array([.004, 0, 0]); A, B = [p + h for p in o], [p - h for p in o]
                 s.I.add([[A[0], A[1], A[2]], [A[0], A[2], A[3]], [B[0], B[2], B[1]], [B[0], B[3], B[2]]], col=NERO); s.I.rete(np.stack([B, A], 1), col=NERO, liscia=10)
-        z, y, r = T['sportellino']; y = s.q(y); a = np.linspace(0, 2 * math.pi, 15); u = lambda k: S.punto(FI, np.stack([z + (r + k) * np.sign(np.cos(a)) * np.abs(np.cos(a))**.6, y + (r + k) * np.sign(np.sin(a)) * np.abs(np.sin(a))**.6], 1)); A, B = u(0), u(.005); nn = S.normale(A); A, B = [(q + nn * .0012) * [-1, 1, 1] for q in (A, B)]; s.I.rete(np.stack([B, A]), liscia=60, col=FUGA)
+        z, y, r = T['sportellino']; y = s.q(y); a = np.linspace(0, 2 * math.pi, 13); u = lambda k: S.punto(FI, np.stack([z + (r + k) * np.sign(np.cos(a)) * np.abs(np.cos(a))**.6, y + (r + k) * np.sign(np.sin(a)) * np.abs(np.sin(a))**.6], 1)); A, B = u(0), u(.005); nn = S.normale(A); A, B = [(q + nn * .0012) * [-1, 1, 1] for q in (A, B)]; s.I.rete(np.stack([B, A]), liscia=60, col=FUGA)
     def alettone(s):   # prolunga il tetto oltre il lunotto; sotto l'orlo resta la terza luce di stop
         S, T, K = s.S, s.T, s.K; a = T['ala']; hi = K['minuti']; X = np.linspace(0, a['x'], 8 if hi else 4 if K['fuga'] else 2); G = []; zt = T['tetto_fine']
         for x in X:
@@ -396,7 +399,7 @@ def fai(P, T, livello, cotto=True):   # un livello completo: carrozzeria, abitac
         R = Zuppa()
         for z in (A.S.za, A.S.zp): W = ruota(T['ruota'], 'vicina', P['wr'], T['larga_ruota'], T['quota_cerchio']); W.sposta(lambda p: p + np.array([P['W'] - T['ruota_dentro'], P['wr'], z])); R.unisci(W)
         buio([(A.Z, 1), (A.I, 0), (A.A, 1)], ombra=[(R, 1)], lungo=.5, forza=.72)
-    return A
+    A.Z.unisci(A.M); return A
 def esporta(out=OUT):
     F = File(); J = {'ver': 1, 'forme': {}, 'ruote': {}}
     for k, P in SHAPES.items():
