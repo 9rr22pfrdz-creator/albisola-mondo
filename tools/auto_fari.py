@@ -8,7 +8,7 @@
 #   fume      0-1: quanto è scuro il vetro (scurisce tutto quello che non è luce). bombato: quanto è gonfio. vetro=False: senza vetro
 #   pezzo     a chi resta attaccato: 0 la scocca (di norma), 6 il paraurti. lontano: il colore da lontano (senza: quello del fondo)
 # I pezzi sono dict con t=nome. Punti: (x, y) visti da davanti o le solite forme ('d', x, y), ('f', z, y), ('t', x, z), con un raggio in più per lo spigolo.
-#   lente     proiettore: ghiera e cupola scura, che di notte è un disco acceso netto. p, r (o rx, ry), quadro (2 tondo, 5 modulo quadro), ghiera colore (None = senza), sporge, avanti, sotto
+#   lente     proiettore: ghiera e cupola scura, che di notte è un disco acceso netto. p, r (o rx, ry), quadro (2 tondo, 5 modulo quadro), ghiera colore (None = senza), sporge, avanti, sotto, lati (quanti ne ha il giro sulla guidata: 12 per un modulo quadro piccolo)
 #   parabola  conca che specchia con la lampada: stesse voci. perla: una goccia di luce, piena: p, r (o rx, ry)
 #   guida     linea di luce sottile. linea=[punti], o lungo=(da, a[, passa per]) accanto al contorno, o arco=(x, y, r o (rx, ry), gradi da, a), o giro=True tutto attorno; largo (uno, o i valori lungo la linea); dentro: distanza dal contorno
 #   cubi      cubetti o lame in fila su una linea: n, lato=(largo, alto), inclina (gradi), file (quante), passo fra le file; o barre=[(posizione, largo, alto)]; base: colore della striscia scura sotto
@@ -133,7 +133,7 @@ class Faro:
         for i, R in enumerate(prof):
             T = [s.scuro(c, R['pm']) for _, _, c in R['anelli']]; s.rete([D(k, h) for k, h, _ in R['anelli']], x, True, R.get('liscia', 80), T, lambda _: np.array([G_(R, k, h) for k, h, _ in R['anelli']]), pm=R['pm'], **({'buio': R['buio']} if 'buio' in R else {}))
         k, h, c = R['anelli'][-1]; q = G_(R, k, h); T = np.array([[q[0], q[i], q[i + 1]] for i in range(1, n - 1)]); m = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]) @ x; s.A.Z.add(T if m > 0 else T[:, ::-1], np.broadcast_to(x, (len(T), 3, 3)), pm=R['pm'], col=c, pez=s.pez)
-    def lati(s, a, r): return (20 if a.get('quadro', 2) > 3 else 16 if r > .030 else 12) if s.hi else 4 if a.get('quadro', 2) > 3 else 8 if r > .030 else 6
+    def lati(s, a, r): return a.get('lati') if s.hi and a.get('lati') else (20 if a.get('quadro', 2) > 3 else 16 if r > .030 else 12) if s.hi else 4 if a.get('quadro', 2) > 3 else 8 if r > .030 else 6
     # ---- i pezzi
     def lente(s, a):
         r = a.get('r') or min(a['rx'], a['ry']); gh = a.get('ghiera', METALLO); S = a.get('sporge', 1.) * r; n = s.lati(a, r); C = CUPOLA * (np.array([1.04, 1., .86]) if a.get('luce') == 'calda' else 1.); C = np.minimum(C, 255); P = []; k = .80 if gh is not None else 1.

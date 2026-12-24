@@ -55,6 +55,11 @@ class Pelle:
             p = o + d * b; g = s.G(*p.T) >= 0; k = g & ~ok; lo[k] = a; hi[k] = b; ok |= g
             if ok.all(): break
         for _ in range(26): m = (lo + hi) / 2; p = o + d * m[:, None]; g = s.G(*p.T) >= 0; hi = np.where(g, m, hi); lo = np.where(g, lo, m)
+        if not ok.all() and not vuoto and vista.t == 'fianco':   # proprio sul filo di una cresta il pieno è più sottile di un passo, o la corda fra due punti gli passa sopra: si riprova fitto, scendendo di qualche millimetro
+            P = o + d * hi[:, None]
+            for giu in (0, .001, .003, .006):
+                k = np.flatnonzero(~ok); p = s.punto(vista, q[k] - [0, giu], 900, True); v = ~np.isnan(p[:, 0]); P[k[v]] = p[v]; ok[k[v]] = True
+                if ok.all(): return P
         if not ok.all() and not vuoto: raise ValueError(f'raggio a vuoto ({vista.t}): {q[~ok][:4].tolist()}')
         return np.where(ok[:, None], o + d * hi[:, None], np.nan)
     def normale(s, p, h=.0015):
