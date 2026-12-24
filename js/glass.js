@@ -9,7 +9,7 @@ import { VEHICLES, vehHi } from './vehicles.js?v=gt64';
 import { GLASS_B } from './models.js?v=gt64';
 
 const IN = 40, OUT = 44;   // traffico: da qui in qua vetri trasparenti (il vetro è già opaco dai 36 m)
-const MAX = 420, VERTS = 40000;
+const MAX = 420, VERTS = 60000;
 export class Glass {
   constructor(scene) {
     const m = this.mesh = new THREE.BatchedMesh(MAX, VERTS, 0, GLASS_B); m.frustumCulled = false; m.renderOrder = 4; m.castShadow = false; m.receiveShadow = true; m.name = 'vetri';

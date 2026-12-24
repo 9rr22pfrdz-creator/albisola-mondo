@@ -1,7 +1,7 @@
 # Attrezzi dei modelli delle auto (tools/auto.py): curve, superficie della carrozzeria come incontro smussato di pareti,
 # falde triangolate coi contorni esatti (vetri, fari, fughe, archi), buio cotto, scrittura del file.
 # Coordinate del gioco: x a sinistra, y in alto, z in avanti. Si modella la metà x >= 0.
-import json, math, os, struct
+import gzip, json, math, os, struct
 import bpy   # serve prima di mathutils
 import numpy as np
 from mathutils import Vector
@@ -341,4 +341,4 @@ def impronta(P): return '|'.join(k + num(P[k]) for k in sorted(P))
 def scrivi(path, F, J):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     j = json.dumps(J, separators=(',', ':'), ensure_ascii=False).encode(); j += b' ' * (-len(j) % 4)
-    open(path, 'wb').write(b'AUTO' + struct.pack('<I', len(j)) + j + bytes(F.buf)); print('scritto', path, 8 + len(j) + len(F.buf), 'byte')
+    b = b'AUTO' + struct.pack('<I', len(j)) + j + bytes(F.buf); z = gzip.compress(b, 9, mtime=0); open(path, 'wb').write(z); print(f'scritto {path}: {len(b)} byte, compressi {len(z)}')   # js/auto.js li apre con DecompressionStream; mtime=0: stesso ingresso, stesso file

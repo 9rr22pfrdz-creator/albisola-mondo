@@ -140,6 +140,9 @@ export class Board {
     d.hand = true; d.closing = false; p.hand = true;
     return d;
   }
+  // qualcuno ha in mano una portiera di M, ci sta salendo o scendendo, o una sua portiera si muove ancora: il modello non si cambia adesso
+  tiene(M) { const G = M.group; return this.doors.some((d) => d.M.group === G) || (!!this.on && ((this.D && this.D.M.group === G) || (this.t && this.vaVerso(this.t) === G))); }
+  vaVerso(t) { const M = t.kind === 'own' ? this.NOW() : t.kind === 'left' ? t.o.M : t.kind === 'traffic' ? t.c.own : null; return M ? M.group : null; }
   // portiera che si apre da sola (chi scende di corsa da un'auto del traffico e la lascia aperta)
   ajar(M) { const d = this.door(M, 2); if (d) this.free(d, 3.4); }
   // la mano la lancia (av rad/s) e lei va da sola fino al fermo; riprendi(): la mano torna sulla portiera, ovunque sia
