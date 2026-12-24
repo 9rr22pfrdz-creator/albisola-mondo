@@ -12,8 +12,13 @@ const TETTI = { guidata: 9000, vicina: 3200, lontana: 450 }, f3 = (v) => (+v).to
 // chiavi storiche: un salvataggio tiene la chiave e l'indice entra nei colori, quindi l'ordine non cambia mai
 const STORICHE = 'maestrale pulce biglia scatolina ranocchia libeccio libeccio_c ponente corallo doge falesia lampo squalo cinghiale nido colle beigua camoscio ponente_f corallo_g mulattiera mulattiera_l formica mulo mulo_c zanzara cicala gabbiano falco saetta stambecco bici bici_corsa mtb taxi volante pattuglia ambulanza autopompa autocarro gozzo delfino ricciola cernia murena albatro corriera rondine saetta_a gabbiano_a falco_a libellula calabrone';
 { const p = STORICHE.split(' ').findIndex((k, i) => VEHICLES[i].k !== k); si(p < 0, `catalogo: al posto ${p} c'era ${STORICHE.split(' ')[p]}, le auto nuove vanno in coda`); }
+// senza file c'è il generatore; quando arriva, le geometrie già fatte si rifanno
+const PR = VEHICLES.filter((v) => v.k.startsWith('maretta')), senza = PR.map((v) => [V.vehHi(v.i)[0].geo, V.vehLo(v.i)[0].geo, V.driveGeo(v.i)]);
+for (const [i, g] of senza.entries()) si(g.every((q) => !q.index && q.attributes.position.count > 900), `${PR[i].k}: senza auto.bin il generatore non fa la forma`);
 const f = process.argv[2] || path.join(root, 'data/auto.bin'), b = fs.readFileSync(f), F = A.leggiAuto(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), H = F.H;
 console.log(`auto.bin: ${(b.length / 1024).toFixed(0)} KB, forme ${Object.keys(H.forme).join(' ')}, ruote ${Object.keys(H.ruote).join(' ')}`);
+PR.forEach((v, i) => { if (H.forme[v.P.mod]) si([V.vehHi(v.i)[0].geo, V.vehLo(v.i)[0].geo, V.driveGeo(v.i)].every((g, k) => g !== senza[i][k]), `${v.k}: arrivato il file, resta la forma del generatore`); });
+{ const w = console.warn; console.warn = () => { }; si(PR.every((v) => A.autoDi({ ...v.P, hr: v.P.hr + 0.01 }) === null), 'misure cambiate e la forma del file si usa lo stesso'); console.warn = w; }
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), vetro = (pm) => pm > 5.5 && pm < 7;
 // triangoli [ax..cz, pm, pezzo] di una geometria indicizzata
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
