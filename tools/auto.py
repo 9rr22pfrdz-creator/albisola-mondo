@@ -19,7 +19,7 @@ SHAPES['utilitaria_s'] = {**SHAPES['utilitaria'], 'hr': 1.44, 'y0': .14, 'wr': .
 # ---- tratti: quote y da terra; z misurate come in SHAPES (d = distanza dal muso, e = dalla coda) o assolute dove è scritto; larghezze in quote di W
 TRATTI = {
     'utilitaria': dict(
-        cintura=[(-1.95, 1.085), (-1.3, 1.052), (-.32, 1.0), (.5, .955), (1.0, .925), (2.0, .85)],                   # z, y: filo basso dei vetri
+        cintura=[(-1.95, 1.122), (-1.3, 1.084), (-.32, 1.012), (.5, .955), (1.0, .922), (2.0, .85)],                   # z, y: filo basso dei vetri
         fianco=[(.13, .885), (.17, .925), (.215, .962), (.27, .980), (.34, .979), (.46, .985), (.60, .998), (.70, 1.0), (.80, .997), (.88, .985), (.94, .966), (1.0, .938), (1.06, .904), (1.2, .836), (1.35, .756), (1.47, .686), (1.65, .57)],   # y (con la cintura a 1), larghezza
         pianta=[(-2.01, .95), (-1.6, .982), (-1.2, 1.0), (-.3, 1.0), (.6, .996), (1.2, .984), (1.6, .955), (2.01, .90)],   # z: quanto si stringe in pianta
         pianta_alta=[(-2.0, .82), (-1.6, .895), (-1.2, .95), (-.6, .988), (0, 1.0), (.5, .985), (1.0, .955), (1.5, .9)],
@@ -27,7 +27,7 @@ TRATTI = {
         muso_curva=.165, muso_angolo=[(.2, .26), (.5, .30), (.8, .34)],
         cofano=[(0, .60), (.06, .682), (.13, .735), (.24, .785), (.40, .835), (.60, .885), (.80, .932), (1.0, .975), (1.3, 1.03)],    # d, y
         cofano_bombe=.075, nervatura=dict(davanti=.40, dietro=.575, alta=.012),
-        tetto=[(.80, .86), (1.0, .972), (1.2, 1.092), (1.45, 1.236), (1.65, 1.338), (1.80, 1.396), (2.0, 1.440), (2.3, 1.467), (2.7, 1.462), (3.1, 1.438), (3.45, 1.404), (3.7, 1.374), (4.1, 1.32)],   # d, y (parabrezza e tetto)
+        tetto=[(.80, .86), (1.0, .972), (1.2, 1.092), (1.45, 1.236), (1.65, 1.338), (1.80, 1.396), (2.0, 1.440), (2.3, 1.467), (2.7, 1.457), (3.1, 1.424), (3.45, 1.382), (3.7, 1.347), (4.1, 1.285)],   # d, y (parabrezza e tetto)
         tetto_bombe=.05, vetro_curva=.17,
         coda=[(.12, .20), (.17, .12), (.22, .065), (.30, .025), (.42, .003), (.52, 0), (.59, .010), (.635, .030), (.67, .048), (.75, .060), (.88, .074), (1.0, .100), (1.06, .130), (1.2, .245), (1.36, .385), (1.5, .51)],   # y, avanzamento al centro
         coda_curva=.12, coda_angolo=[(.2, .20), (.6, .20), (.95, .16), (1.1, .12), (1.4, .10)],
@@ -42,11 +42,11 @@ TRATTI = {
         faro=[('f', 1.48, .795, .05), ('f', 1.60, .742, .06), ('d', .70, .682, .06), ('d', .56, .652, .06), ('d', .452, .672, .02)],   # dalla punta dietro, sotto, fino all'angolo interno
         faro_giunto=1, muso_giunto=50,                                                    # da quale punto del faro parte la fuga del paraurti e a che angolo dell'arco arriva
         fanale=[('r', .60, .985, .05), ('r', .475, .935, .03), ('r', .455, .868, .03), ('r', .62, .826, .05), ('f', -1.835, .812, .05), ('f', -1.69, .872, .06), ('f', -1.655, .955, .04), ('f', -1.735, 1.06, .06)],   # dall'alto, dentro, sotto, fuori
-        portellone=[('r', .565, 1.355), ('r', .612, 1.22, .1), ('r', .655, 1.085)], portellone_giu=[('r', .617, .96, .1), ('r', .612, .80, .05), ('r', .585, .665, .05), ('r', .40, .645, .1), ('r', 0, .642)],
+        portellone=[('r', .565, 1.330), ('r', .612, 1.21, .1), ('r', .655, 1.085)], portellone_giu=[('r', .617, .96, .1), ('r', .612, .80, .05), ('r', .585, .665, .05), ('r', .40, .645, .1), ('r', 0, .642)],
         fanale_giunto=4, coda_giunto=128,
-        lunotto=[('r', 0, 1.335), ('r', .45, 1.33, .1), ('r', .515, 1.315, .03), ('r', .592, 1.085, .06), ('r', .45, 1.058, .2), ('r', 0, 1.05)],
+        lunotto=[('r', 0, 1.312), ('r', .45, 1.307, .1), ('r', .515, 1.292, .03), ('r', .588, 1.092, .06), ('r', .45, 1.066, .2), ('r', 0, 1.058)],
         tetto_fine=-1.585,
-        vetri=dict(sopra=[(-1.6, .066), (-.3, .060), (.2, .068), (.6, .090), (1.0, .104)], coda=[(-1.53, .03), (-1.29, 0)], cornice=(.013, .021), montante=.042, specchio=.70),   # sopra: distanza dal filo del tetto; coda: dove la cintura risale fino in alto (z, sotto il filo alto / sulla cintura)
+        vetri=dict(sopra=[(-1.6, .066), (-.3, .060), (.2, .068), (.6, .090), (1.0, .104)], coda=[(-1.49, .03), (-1.27, 0)], cornice=(.013, .021), montante=.042, specchio=.70),   # sopra: distanza dal filo del tetto; coda: dove la cintura risale fino in alto (z, sotto il filo alto / sulla cintura)
         porta=dict(y=.305, raggio=.05, arco=.045), maniglie=[(.17, .868), (.17, .902)],                  # maniglie: distanza dal bordo dietro della porta, quota
         sottoporta=(.236, .222),
         specchio=dict(p=(.932, 1.012, .735), l=(.215, .142, .125)),
@@ -252,7 +252,7 @@ class Auto:
                 if b > a: s.Z.rete(np.stack([L[a:b + 1], arc[a:b + 1]]), buio=.5, **(dict(pm=1) if w else dict(pm=0, col=PLAST)))
             k = np.arange(0, len(arc), 2 if s.K['minuti'] else 1); k = k if k[-1] == len(arc) - 1 else np.append(k, len(arc) - 1); M = M[k]; N = M.copy(); N[:, 0] = xi; s.Z.rete(np.stack([N, M]), pm=0, col=NERO, buio=.6)
             q = np.array([xi, y1, zc]); s.Z.add([[q, a, b] for a, b in zip(N, N[1:])], pm=0, col=NERO, buio=.5)
-        if s.K.get('lontana'): return s.Z.quad((0, y1, S.F - .15), (0, y1, -S.F + .15), (.78, y1, -S.F + .15), (.78, y1, S.F - .15), pm=0, col=NERO, buio=.5)
+        if s.K.get('lontana'): return s.Z.quad((0, y1, S.F - .15), (0, y1, -S.F + .15), (.74, y1, -S.F + .50), (.74, y1, S.F - .50), pm=0, col=NERO, buio=.5)
         rz = lambda L, f: s.Z.rete(np.stack([[f(p) for p in L], L]), pm=0, col=NERO, buio=.5); za, zp, ra = S.za, S.zp, S.arco
         rz(sfoltisci(s.gm, .03), lambda p: (min(p[0], xi), y1, za + ra - .01)); rz(sfoltisci(s.so, .03), lambda p: (xi, y1, p[2])); rz(sfoltisci(s.gc[::-1], .03), lambda p: (min(p[0], xi), y1, zp - ra + .01)); s.Z.quad((0, y1, za + ra), (0, y1, zp - ra), (xi, y1, zp - ra), (xi, y1, za + ra), pm=0, col=NERO, buio=.5)
     def asse(s, a, b): return s.sf(s.S.punto(AL, np.stack([np.zeros(12), np.linspace(a, b, 12)], 1)) * [0, 1, 1])
@@ -299,7 +299,7 @@ class Auto:
         return s.S.punto(vista, vista.a2(q if dentro(vista.a2(q), u0).mean() > .5 else con - b * d))
     def faro(s, f):
         K, T = s.K, s.T; con = unisci(s.fa, s.fb2[::-1], s.fb1[::-1]); f.pezzo(con, 0)
-        if K.get('lontana'): f.regione(con, pm=2, col=(150, 156, 163)); return
+        if K.get('lontana'): f.regione(con, pm=2, col=(96, 100, 106)); return
         f.regione(con, col=LUCIDO); L = T['faro_dentro']; g = L['giu'] if K['pareti'] else 0; w = dict(col=LUCIDO, buio=.7)
         f.regione(s.dentro_(con, L['bordo'], s.VM), col=L['fondo'], giu=g, muro=w)
         for a in L['strisce']:
@@ -326,7 +326,7 @@ class Auto:
     def specchio(s):
         S, T = s.S, s.T; hi = s.K['minuti']; m = T['specchio']; c = np.array(m['p']); c[1] = s.q(c[1]); lx, ly, lz = m['l']; n = 12 if hi else 8
         if s.K.get('lontana'):
-            p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; s.Z.add([[a, p, d], [a, d, b], [b, d, p]], pm=1); s.Z.add([[p, a, b]], pm=0, col=NERO); return
+            p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; s.Z.add([[a, p, d], [a, d, b], [b, d, p]], **(dict(pm=1) if 'col' not in m else dict(pm=0, col=m['col']))); s.Z.add([[p, a, b]], pm=0, col=NERO); return
         a = np.arange(n) / n * 2 * math.pi
         x = np.sign(np.cos(a)) * np.abs(np.cos(a))**.62 * lx / 2; y = np.sign(np.sin(a)) * np.abs(np.sin(a))**.62 * ly / 2; y = y * (1 - .22 * (x / lx + .5)) + .012 * (x / lx + .5)   # più basso verso fuori
         G = []

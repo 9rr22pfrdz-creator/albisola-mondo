@@ -16,14 +16,14 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
     D = CERCHI[nome]; Z = Zuppa(); h = larg / 2; c = r * quota; f = lambda t, q, x: (x, q * math.sin(t), q * math.cos(t))
     if liv == 'lontana':
         n = 8; a = np.arange(n) / n * 2 * math.pi + math.pi / n; giro(Z, [(h, r), (-h, r)], n, col=GOMMA, liscia=60)
-        for q, x, col, z, m in ((r, h, GOMMA, 0, n), (c * 1.02, h + .004, tuple(int(v * .72) for v in D['col']), 1, 6)): p = [f(i / m * 2 * math.pi + math.pi / m, q, x) for i in range(m)]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, m - 1)], col=col, pez=z)
+        for q, x, col, z, m in ((r, h, GOMMA, 0, n), (c * 1.02, h + .004, tuple(int(v * .54) for v in D['col']), 1, 6)): p = [f(i / m * 2 * math.pi + math.pi / m, q, x) for i in range(m)]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, m - 1)], col=col, pez=z)
         return Z
     hi = liv == 'guidata'; n = 24 if hi else 14
     if hi: giro(Z, [(h * .80, c), (h * 1.0, c + (r - c) * .45), (h * .84, r - .003), (-h * .84, r - .003), (-h * .92, c)], n, col=GOMMA, liscia=62)
     else: giro(Z, [(h * .84, c), (h * .96, r - .022), (h * .62, r), (-h * .9, r - .004)], n, col=GOMMA, liscia=60)
     xb = h * .84; fondo = h * .15
     if hi: giro(Z, [(fondo, c * .90), (xb, c * .955), (h * .80, c + .001)], n, col=D['bordo'], pez=1, liscia=40)
-    else: giro(Z, [(fondo, c * .90), (xb, c * .97)], n, col=D['bordo'], pez=1, buio=.6)
+    else: giro(Z, [(fondo, c * .90), (xb, c * 1.001)], n, col=D['bordo'], pez=1, buio=.6)
     a = np.arange(n) / n * 2 * math.pi; m = 1 if not hi else 2
     if hi:
         giro(Z, [(fondo, c * .64), (fondo, c * .90)], n, col=FONDO); giro(Z, [(fondo + .012, c * .2), (fondo + .012, c * .64)], 16, col=DISCO)
