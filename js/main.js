@@ -2407,7 +2407,7 @@ function updateCamera(dt) {
     const ox = camPos.x - car.x, oz = camPos.z - car.z;
     let nx = ox + (tx - car.x - ox) * s, nz = oz + (tz - car.z - oz) * s;
     const dmax = Math.hypot(tx - car.x, tz - car.z) + 0.6, dn = Math.hypot(nx, nz);
-    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; }
+    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; if (ST.cam < 2 && dn > dmax + 0.3) { const l = car.yS + lookOff.y; camPos.y = l + (camPos.y - l) * (dmax + 4) / (dn + 4); } }   // (gt63) accorciata di colpo da un muro: si avvicina lungo lo sguardo, l'inclinazione non scatta
     camPos.x = car.x + nx; camPos.z = car.z + nz; if (ST.cam < 2 && !car.air) camPos.y += clamp(camG * car.u, -12, 12) * dt * (camG < 0 ? 0.5 : 1); camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);   // (gt63) la discesa costante non la lascia indietro
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
   const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by - 2), 1.61) + 0.6, 0.3);   // (gt60) by - 2: sotto un cavalcavia basso non salta sull'impalcato
