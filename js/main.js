@@ -1078,7 +1078,7 @@ function hurtHero(dmg, kind = 'hit') {
 function die(kind) {
   if (LIFE.dead || SVI.fx.inv) return;
   BOARD.abort(); hero.pk.stop();   // a metà di una salita, di una discesa o di uno scavalco: la clip finisce qui
-  VOL.smetti();   // (gt59 velivoli) chi muore appeso alla vela cade
+  VOL.smetti(true);   // (gt59 velivoli) chi muore appeso alla vela, o in caduta libera, cade
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
   Object.assign(LIFE, { dead: true, ph: 'down', t: 0, why: WHY[kind] || '' });
@@ -1218,7 +1218,7 @@ const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0, analog: false };
 const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0, slideY: 0, yawL: 0, yawR: 0 };   // slideY, yawL, yawR: volo (gt59)
 // (gt59 velivoli) aerei ed elicotteri: tutto in js/velivoli.js, qui solo quello che gli serve del gioco
-const VOL = new Velivoli({ scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help: { tip: (...a) => help.tip(...a) }, flash, audio, piste: VPISTE, camBlocked, now: () => NOW, vehModel, parkAt, dropLeft, placeLeft: (o) => placeLeft(o), dmgOf, hurtHero, explode: explodeVehicle,
+const VOL = new Velivoli({ scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help: { tip: (...a) => help.tip(...a) }, flash, audio, piste: VPISTE, camBlocked, now: () => NOW, vehModel, parkAt, dropLeft, placeLeft: (o) => placeLeft(o), dmgOf, hurtHero, explode: explodeVehicle, morto: () => LIFE.dead, CMD: () => CMD, get calmo() { return CALM; },
   tilt: (vola) => { if (isTouch && tiltOK) document.body.classList.toggle('tilt', OPT.steer === 'tilt' && !vola); }, fuori: () => { const e = seaExit(); footNow(e[0], e[1], e[2]); hero.stun = 0.2; } });
 let jumpQ = false;
 addEventListener('keydown', (e) => {
@@ -1364,7 +1364,7 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 }
 const tapBtn = (id, fn) => { const el = $(id), su = () => el.classList.remove('on');
   el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); setTimeout(su, 160); colpetto(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
-tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1));
+tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1)); tapBtn('#bApri', () => VOL.apri());
 for (const [id, k] of [['#bYawL', 'yawL'], ['#bYawR', 'yawR']]) {   // timone, tenuto premuto (gt59)
   const b = $(id), su = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); colpetto(); touch[k] = 1; }, giu = (e) => { if (e) e.preventDefault(); b.classList.remove('on'); touch[k] = 0; };
   b.addEventListener('touchstart', su, { passive: false }); b.addEventListener('touchend', giu); b.addEventListener('touchcancel', giu); b.addEventListener('mousedown', su); b.addEventListener('mouseup', giu); b.addEventListener('mouseleave', giu); LASCIA.push(() => giu());
@@ -1412,7 +1412,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   mouseBtns(e);
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   if (ST.mode === 'foot' && ARM.aiming && ARM.gun() && ST.fcam < 2) { AIMD.y -= dx * 0.006; AIMD.p += dy * 0.004; ST.lookT = 3; return; }   // mirando: sposta la mira (aggancia e sgancia)
-  if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
+  if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = VOL.para.on ? clamp(ST.fpitch + dy * 0.0048, -1.3, 1.45) : clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
   ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
 const endDrag = (e) => {
@@ -1578,14 +1578,14 @@ function toggleFoot() {
   if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
     if (VOL.occupato) return;
-    if (car.fly && car.S.volo) { VOL.lancio(() => footNow(car.x, car.z, car.y)); return; }   // (gt59 velivoli) col paracadute
+    if (car.fly && car.S.volo) { VOL.lancio(() => footNow(car.x, car.z, car.y)); return; }   // (gt63) F una volta: fuori, in caduta libera
     if (CORSA.scendi()) return;   // (gt63) il veicolo si muove: si scende al volo o ci si butta
     const sea = isSea(NOW.veh), [x, z, sy] = sea ? seaExit() : [...exitSpot(), car.y];
     if (isTerra(NOW.veh)) { if (car.sink) { const e = seaExit(); footNow(e[0], e[1], e[2]); } else { const M = NOW; VOL.passa(M, null, () => { if (ST.mode === 'car' && NOW === M && !LIFE.dead) footNow(x, z, sy); }); } return; }   // (gt59 velivoli) si apre il tettuccio e si scende
     aPiedi(x, z, sy); car.u = car.v = car.r = 0;
     if (!sea) BOARD.exit(x, z);   // apre la portiera, scende, la richiude (js/board.js); davanti o dietro al veicolo si scende come prima
   } else {
-    if (VOL.occupato || VOL.para.on) return;
+    if (VOL.para.on) { VOL.apri(); return; } if (VOL.occupato) return;   // (gt63) in caduta libera F apre il paracadute
     let t = vehicleNearHero();
     if (!t) { flash('Avvicinati a un veicolo per salire'); return; }
     if (t.kind === 'parked') { const o = looseParked({ item: t.c }); if (o) t = { kind: 'left', o, stolen: true }; }   // in sosta: prende il suo modello (portiere)
@@ -1605,7 +1605,7 @@ function aPiedi(x, z, y) {   // si passa a piedi in (x, z), fuori dal veicolo: l
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); NEAR = null; nearCarT = 0.6;
 }
 function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel punto dato
-  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false); ST.fy0 = ST.fp0 = undefined;   // un lancio interrotto a metà non gira la visuale del successivo
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false);
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0;
 }
 function carNow(t) {
@@ -2293,7 +2293,7 @@ const nearVeh = (t) => VEHICLES[t.kind === 'own' ? NOW.veh : t.kind === 'left' ?
 function updateCmd(dt) {
   if ((cmdT += dt) < 0.1) return; dt = Math.min(cmdT, 0.3); cmdT = 0;
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
-  C.vela = VOL.para.on; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
+  C.vela = VOL.para.on; C.cade = C.vela && !VOL.para.fase; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
   C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
   C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
@@ -2366,7 +2366,7 @@ function updateCamera(dt) {
     return;
   }
   if (VOL.camera(dt)) {   // (gt59 velivoli) in volo (e a terra su un velivolo, e appesi al paracadute) la camera è di js/volocam.js
-    const b = ST.mode === 'car' ? car : hero; lookOff.set(camLook.x - b.x, camLook.y - b.y, camLook.z - b.z); ST.lookPrev = ST.look; if (ST.mode === 'foot') HERO.visible = true; return;
+    const b = ST.mode === 'car' ? car : hero; lookOff.set(camLook.x - b.x, camLook.y - b.y, camLook.z - b.z); ST.lookPrev = ST.look; if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3; return;
   }
   let tx, ty, tz, lx, ly, lz, rate = 7;
   // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
@@ -2409,7 +2409,7 @@ function updateCamera(dt) {
       // la camera non finisce dentro un'auto ferma: le passa sopra il tetto
       if (fc !== 2) for (const b of hero.boxes) { if (Math.abs(b.y - hero.y) > 2.5) continue; const s = Math.sin(b.yaw), c = Math.cos(b.yaw), ex = tx - b.x, ez = tz - b.z; if (Math.abs(ex * s + ez * c) < b.L / 2 + 0.45 && Math.abs(ex * c - ez * s) < b.W / 2 + 0.45) ty = Math.max(ty, b.y + 2.0); }
       if (fc !== 2) { _cl.x = tx; _cl.y = ty; _cl.z = tz; VOL.camLibera(lx, ly, lz, _cl); tx = _cl.x; ty = _cl.y; tz = _cl.z; }   // né dentro l'ala o la fusoliera di un velivolo (gt59)
-      rate = hero.pk.on ? 9 : 12;   // più morbida mentre si scavalca (gt60)
+      rate = hero.pk.on ? 9 : VOL.morbida;   // più morbida mentre si scavalca (gt60) e appena toccata terra col paracadute (gt63); di solito 12
     }
   } else {
     const sp = car.speed; const vel = Math.atan2(Math.sin(car.yaw) * car.u + Math.cos(car.yaw) * car.v, Math.cos(car.yaw) * car.u - Math.sin(car.yaw) * car.v);
@@ -2466,15 +2466,16 @@ function updateCamera(dt) {
 
 // ---------------- a piedi
 let stepPh = 0, quayT = -99;
-// (gt59 velivoli) appesi al paracadute: la levetta (o WASD, o il joypad) guida la vela; seduti nell'imbracatura, le mani ai comandi
-const APPESO = { seat: 0.95, lean: 0.06, arm: 2.75, el: 0.4, thigh: 0.62, knee: 0.5 };
+// (gt63) in caduta libera e sotto la vela: la levetta (o WASD, o il joypad) guida, F o Spazio aprono, il resto è guardarsi intorno. Le pose
+// sono in js/lancio.js (hero.lancio); APPESO e CADUTA servono al corpo di prima, quando quello nuovo non c'è
+const APPESO = { seat: 0.95, lean: 0.06, arm: 2.75, el: 0.4, thigh: 0.62, knee: 0.5 }, CADUTA = { seat: 0.95, lean: 1.4, arm: 2.1, el: 0.8, thigh: -0.3, knee: 0.9 };
 function updatePara(dt) {
-  const pad = readPad(); let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + touch.joyX, y = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - touch.joyY;
-  if (pad) { x += pad.lx; y -= pad.ly; padPrev = pad; }
-  const gx = ST.fyaw - (ST.fy0 ?? ST.fyaw), gp = ST.fpitch - (ST.fp0 ?? ST.fpitch); ST.look = K.KeyV || K.KeyB || touch.back ? 1 : 0;
-  const f = VOL.scende(dt, x, y, gx, gp); ST.fy0 = ST.fyaw; ST.fp0 = ST.fpitch;
-  if (f) { hero.ride = null; ST.fy0 = ST.fp0 = undefined; } else hero.ride = APPESO;
-  jumpQ = fireQ = MS.q = false; ARM.idle(); hero.speed = 0; hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
+  const pad = readPad(); let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + touch.joyX, y = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - touch.joyY, apri = jumpQ || !!touch.jump; touch.jump = 0;
+  if (pad) { x += pad.lx; y -= pad.ly; if (pad.a && !padPrev.a) apri = true; if (pad.rx || pad.ry) { ST.fyaw -= pad.rx * dt * 2.8; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.9, -1.3, 1.45); ST.lookT = 3; } padPrev = pad; }
+  ST.look = K.KeyV || K.KeyB || touch.back || (pad && pad.b) ? 1 : 0; if (apri) VOL.apri();
+  const f = VOL.scende(dt, x, y); if (LIFE.dead && !f) { hero.ride = null; return; }
+  hero.ride = f ? null : VOL.para.fase ? APPESO : CADUTA; if (VOL.para.sacca && VOL.para.sacca.parent !== HM.J.chest) HM.J.chest.add(VOL.para.sacca);
+  jumpQ = fireQ = MS.q = false; ARM.idle(); hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); HERO.visible = ST.fcam !== 3;
 }
 // ---------------- armi (js/weapons.js): bersagli, colpi a segno, interfaccia
 const NOPEDS = [], ARMC = { hero: null, aim: false, fire: false, firePress: false, next: 0, reload: false, melee: false, can: false, first: false, free: false, cy: 0, cp: 0, cam: null, peds: null, extra: [], boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();
@@ -2715,7 +2716,7 @@ function updateFoot(dt) {
   if (BOARD.on) aim = fire = false;   // andando alla portiera l'arma resta nella fondina (muoversi, saltare o colpire annulla)
   nearCarT -= dt; if (nearCarT <= 0 && !inside) { nearCarT = 0.25; const t = NEAR = vehicleNearHero(); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca SALI. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
   if (!inside) vehicleHits();
-  const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: aim ? 0 : 1 };   // mirando (o in guardia) il salto è un salto
+  const wi = BOARD.inp || VOL.corsa(dt, L) || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: aim ? 0 : 1 };   // mirando (o in guardia) il salto è un salto
   if (hero.atk && hero.atk.tg && !hero.atk.fatto && ST.fcam !== 3 && L > 0.3) {   // colpo in corsa: la strada piega un poco verso il bersaglio
     const p = hero.atk.tg, dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, l = Math.hypot(wi.mx, wi.mz) || 1; if ((dx * wi.mx + dz * wi.mz) / (d * l) > 0.7) { wi.mx += (dx / d * l - wi.mx) * 0.65; wi.mz += (dz / d * l - wi.mz) * 0.65; const k = l / (Math.hypot(wi.mx, wi.mz) || 1); wi.mx *= k; wi.mz *= k; }
   }
@@ -2788,7 +2789,7 @@ help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
-help.hold = (m) => (VOL.para.on && m.id !== 'para') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
+help.hold = (m) => (VOL.para.on && m.id !== 'para' && m.id !== 'caduta') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', zonePre = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
@@ -2966,7 +2967,7 @@ Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClo
 Object.assign(window.__game, { CAMPI, PISTE, dayNight });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // ai comandi di un velivolo parlano solo i consigli di volo: officine, bar, guida e gare aspettano che si scenda (gt59)
-const VOLOTIPS = new Set(['eli', 'idro2', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
+const VOLOTIPS = new Set(['eli', 'idro2', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'lancio', 'para', 'caduta', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
 // (gt59 velivoli, prove) n passi di volo senza disegnare; f(car, inp, i): il pilota automatico della prova, true per fermarsi. A gioco in pausa (ST.paused) il disegno segue
 const voloSim = (n, dt = 1 / 60, f) => { for (let i = 0; i < n; i++) { if (f && f(car, inp, i)) return i; if (ST.mode === 'car') car.update(dt, inp); else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); } carEvents(); VOL.update(dt); volaAlto(); updateSea(dt); updateLeft(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateLife(dt); } return n; };
 Object.assign(window.__game, { voloSim, VOL, startAir, isAir, isTerra, carNow, footNow, camLook, frameCam: updateCamera });   // velivoli (prove, gt59)

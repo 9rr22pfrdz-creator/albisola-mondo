@@ -48,7 +48,7 @@ export function statRows(g, nZones, X = {}) {
     ['Veicoli consegnati al Ricettatore', String(a.nOrd || 0) + ' · ' + fmtMoney(a.ordMoney || 0)],
     ['Strada in auto', km(s.car)], ['Strada a piedi', km(s.foot)], ['A nuoto', km(s.swim)],
     ['In barca', km((s.seaKm || 0) * 1000) + ' · ' + (s.boats || 0) + ' barche prese'], ['In volo', km((s.flyKm || 0) * 1000) + ' · ' + (s.flights || 0) + ' decolli, ' + (s.lands || 0) + ' atterraggi'],
-    ['Quota più alta', Math.round(s.flyH || 0) + ' m'], ['Velocità in volo', Math.round(s.flyV || 0) + ' km/h'], ['Lanci col paracadute', String(s.paraN || 0)],
+    ['Quota più alta', Math.round(s.flyH || 0) + ' m'], ['Velocità in volo', Math.round(s.flyV || 0) + ' km/h'], ['Lanci col paracadute', String(s.paraN || 0)], ['Caduta libera più lunga', Math.round(s.cadH || 0) + ' m'],
     ['Velocità massima', Math.round(s.vmax) + ' km/h'], ['Volo più lungo in auto', s.air.toFixed(1).replace('.', ',') + ' s'],
     ['Salti a piedi', String(s.jumps)], ['Oggetti abbattuti', String(s.smash)], ['Auto finite in mare', String(s.splash)],
     ['Veicoli comprati dai concessionari', String(s.vbuy || 0)], ['Veicoli venduti ai concessionari', String(s.vsold || 0)],

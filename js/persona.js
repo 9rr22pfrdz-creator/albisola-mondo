@@ -90,12 +90,13 @@ export function buildLook(L) {
   const inn = bits | ({ canotta: 0, camicia: 4096, felpa: 8192, giacca: 16384, pelle: 16384, elegante: 32768 }[L.top] ?? 2048);   // dove la pelle rientra: tutta quella sotto il capo, orli compresi (tools/personaggio.py)
   const tint = { 0: st, 9: st, 8: [1, 1, 1], 1: lin(L.topC), 2: lin(L.top2C || '#e9e8e3'), 3: lin(L.tieC || '#5a1e28'), 4: lin(L.bottomC), 5: lin(L.shoesC), 6: sole, 7: lin(L.hairC) };
   let n = 0, m = 0; for (const k of list) { n += D.P[k].n; m += D.P[k].idx.length; }
-  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), uv = new Uint16Array(n * 2), col = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(m); let o = 0, q = 0; const G = {}, sc = D.skull, hb = D.bones[BI.head], hc = headRest();
+  const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), uv = new Uint16Array(n * 2), col = new Float32Array(n * 3), si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4), idx = new Uint16Array(m), ar = new Uint8Array(n); let o = 0, q = 0; const G = {}, sc = D.skull, hb = D.bones[BI.head], hc = headRest();
   for (const k of list) {
     const p = D.P[k], a = q; pos.set(p.pos, o * 3); nor.set(p.nor, o * 3); uv.set(p.uv, o * 2); si.set(p.sk, o * 4); sw.set(p.sw, o * 4);
     const g = p.slot[0] === 0 || p.slot[0] >= 8 ? 1 : k === hairK ? GREY.h : k === 'jeans' ? GREY.d : FLAT.has(k) ? GREY.l : GREY.t, dark = L.top === 'pelle' && k === 'giacca' ? 0.85 : 1;
     for (let i = 0; i < p.n; i++) {
       const s = p.slot[i], c = k === 'calze' ? (L.shoes === 'stivali' ? tint[5] : L.shoes === 'eleganti' ? [0.02, 0.02, 0.025] : [0.75, 0.75, 0.73]) : tint[s], ao = 0.32 + 0.68 * p.ao[i] / 255, f = (s === 8 && k !== 'calze' ? 1 : s === 0 || s === 9 ? 0.55 + 0.45 * p.ao[i] / 255 : ao * g * dark), j = (o + i) * 3; col[j] = c[0] * f; col[j + 1] = c[1] * f; col[j + 2] = c[2] * f;
+      ar[o + i] = s === 7 ? 255 : s > 0 && s < 4 ? 150 : s === 4 ? 110 : 0;   // quanto sbatte nel vento: capelli, sopra, calzoni (gt63)
       if (p.hid && (p.hid[i] & inn)) { pos[j] -= p.nor[i * 3] * SKIN_IN; pos[j + 1] -= p.nor[i * 3 + 1] * SKIN_IN; pos[j + 2] -= p.nor[i * 3 + 2] * SKIN_IN; }   // sotto la stoffa la pelle rientra: non buca la manica muovendosi
       if (k === hairK && hat) {   // sotto il cappello i capelli stanno schiacciati sulla testa
         const x = pos[j] - hc[0] - sc.c[0], y = pos[j + 1] - hc[1] - sc.c[1], z = pos[j + 2] - hc[2] - sc.c[2], e = Math.hypot(x / (sc.r[0] * 1.03), y / (sc.r[1] * 1.0), z / (sc.r[2] * 1.02)), w = sst(-0.03, 0.03, y); if (e > 1) { const r = 1 + (1 / e - 1) * w; pos[j] += x * (r - 1); pos[j + 1] += y * (r - 1); pos[j + 2] += z * (r - 1); }
@@ -105,7 +106,7 @@ export function buildLook(L) {
     G[k] = [a, q - a]; o += p.n;
   }
   const g = new THREE.BufferGeometry(), at = (k, a, s, nm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, nm));
-  at('position', pos, 3); at('normal', nor, 3, true); at('uv', uv, 2, true); at('color', col, 3); at('skinIndex', si, 4); at('skinWeight', sw, 4, true); g.setIndex(new THREE.BufferAttribute(idx.slice(0, q), 1));
+  at('position', pos, 3); at('normal', nor, 3, true); at('uv', uv, 2, true); at('color', col, 3); at('skinIndex', si, 4); at('skinWeight', sw, 4, true); at('aria', ar, 1, true); g.setIndex(new THREE.BufferAttribute(idx.slice(0, q), 1));
   const f = G.volto[1]; g.addGroup(0, f, 1); const body = q - f, hairN = hairK && G[hairK] ? G[hairK][1] : 0; g.addGroup(f, body, 0); g.userData = { f, body, hairN }; return g;
 }
 let _hr = null;
@@ -117,6 +118,8 @@ function headRest() { return rest()[BI.head]; }
 const UP = ['sp1', 'sp2', 'sp3', 'neck', 'head', 'clavR', 'uarmR', 'foreR', 'handR', 'fingR', 'tipR', 'thumbR', 'clavL', 'uarmL', 'foreL', 'handL', 'fingL', 'tipL', 'thumbL'];
 const PALM = 0.075;   // dal polso al centro del pugno
 const OLD = { sh: [0.255, 0.43], up: 0.29, fore: 0.3, hip: [0.1, -0.02], th: 0.44, an: 0.4 };   // misure del burattino
+// stoffa e capelli che sbattono nell'aria della caduta libera (gt63): la grafica gonfia e fa correre onde veloci lungo la normale; uAria: ampiezza (0 da fermo), tempo
+function ventoso(m) { const u = m.userData.aria = { value: new THREE.Vector2() }; m.onBeforeCompile = (sh) => { sh.uniforms.uAria = u; sh.vertexShader = 'uniform vec2 uAria;\nattribute float aria;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n\tif ( uAria.x > 0.0 ) { float q = dot( position, vec3( 23.0, 31.0, 19.0 ) ); transformed += ( objectNormal * ( 0.55 + 0.45 * sin( q - uAria.y * 47.0 ) * sin( q * 0.37 + uAria.y * 29.0 ) ) + vec3( 0.0, 0.5 * max( objectNormal.y, 0.0 ), 0.0 ) ) * aria * uAria.x; }'); }; }
 export class Body {
   // J: gruppi del burattino (js/foot.js); root: il gruppo dell'eroe
   constructor(J, root) {
@@ -129,7 +132,7 @@ export class Body {
     // ossa come semplici matrici nello spazio dell'eroe (skinning "staccato": la mesh ci mette la sua matrice del mondo)
     const bones = D.bones.map(() => ({ matrixWorld: new THREE.Matrix4() })), inv = D.bones.map((b) => new THREE.Matrix4().fromArray(b.inv)); this.bm = bones.map((b) => b.matrixWorld); this.skel = new THREE.Skeleton(bones, inv);
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 512; this.ftex = new THREE.CanvasTexture(this.cv); this.ftex.colorSpace = THREE.SRGBColorSpace; this.ftex.flipY = false; this.ftex.anisotropy = 4;
-    this.mats = [new THREE.MeshLambertMaterial({ map: D.tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: this.ftex, vertexColors: true })];
+    this.mats = [new THREE.MeshLambertMaterial({ map: D.tex, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide }), new THREE.MeshLambertMaterial({ map: this.ftex, vertexColors: true })]; ventoso(this.mats[0]);
     this.mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), this.mats); this.mesh.bindMode = 'detached'; this.mesh.bind(this.skel, new THREE.Matrix4()); this.mesh.castShadow = true; this.mesh.receiveShadow = false; this.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.8); this.mesh.userData.persona = 1; root.add(this.mesh);
     this.an = new Andatura(this, KIT); this.lookK = ''; this.helm = false; this.sockets();
   }
@@ -216,6 +219,7 @@ export class Body {
 
   // ---- un fotogramma: sceglie le mosse dallo stato del Walker, le mescola al burattino, appoggia i piedi, muove le ossa
   update(w, dt, ctx = {}) {
+    if (w.lancio) { dt = Math.min(dt, 0.1); this.t += dt; this.libera(w, dt, ctx); return; }   // (gt63)
     dt = Math.min(dt, 0.1); this.t += dt; const t = this.t, sp = w.speed || 0, A = this.A, C = this.C, S = this.S, ov = this.over, arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, D = PERSONA.D, clip = (n) => D.clips[n];
     let kU = 0, kD = 0, key = 'g', H0 = null; const still = 1 - Math.min(1, sp / 0.9);
     const full = !(w.rot && w.rot.on) && (w.clip || w.cower || w.hands || w.kneel || w.ride || ov.all); let death = -1;
@@ -286,6 +290,12 @@ export class Body {
     const m = sst(0, 1, R.molle); if (m < 1) { sample(c, (R.g * 0.5 % 1) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; } if (m > 0) { const o = m < 1 ? C : A; sample(g, R.tc, o.Q, o.H); if (m < 1) mixp(A, A, C, m); }   // molle: quanto si è già abbandonato sulla schiena, posa da cui ci si rialza
     A.H[1] += R.alto / this.legL; if (R.pn || R.rn) qmul(A.Q[0], qmul([0, 0, 0, 1], qax(1, 0, 0, R.pn), qax(0, 0, 1, R.rn)), A.Q[0].slice());
   }
+  // (gt63) caduta libera, vela e schianto: la posa intera la scrive js/lancio.js in A; qui la dissolvenza e le ossa
+  libera(w, dt, ctx) {
+    const A = this.A, L = w.lancio; if (L.nuovo) { L.nuovo = false; this.first = true; this.fl = 0; } L.corpo(this, A, dt); if (this.key !== 'cl') { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = 0.2; } this.key = 'cl'; } this.kU = this.kD = 0; this.an.azzera();
+    if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); } this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, 1);
+  }
+  D_() { return PERSONA.D.bones; }
   // solo il busto dal burattino, con le gambe della mossa: l'orientamento del petto è quello del burattino nel mondo, non rispetto alle anche
   torso(A, B, M) {
     this.chestTo(A, this.PQ[BI.sp3], this.kU); const i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3;
@@ -320,3 +330,4 @@ export class Body {
 const copyq = (o, a) => { o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; o[3] = a[3]; return o; }, nrmq = (q) => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return q.map((v) => v / l); };
 // attrezzi per js/andatura.js
 const KIT = { sample, mixp, qmul, BI: null, ossa: (b) => { KIT.BI = BI; return { BI, WQ: b.WQ, WP: b.WP, O: PERSONA.D.bones.map((q) => q.o), rest, ik2, qrot, qmul, L1: b.l('shinR'), L2: b.l('footR') }; } };
+export { BI, qmul, qax, qnl, qrot, qinv, qdir, ik2, add, sub, nrm, cross };   // per js/lancio.js (gt63)
