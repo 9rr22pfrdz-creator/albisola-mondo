@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { solida } from './solida.js?v=gt65';
 import { propGeos, umbrellaGeos } from './models.js?v=gt65';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt65';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt65';
+import { VEHICLES, RARE, vehHi, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt65';
 import { autoDi } from './auto.js?v=gt65';
 import { tintaIstanza } from './tinte.js?v=gt65';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt65';
@@ -15,7 +15,7 @@ import { PorticoBuilder } from './portici.js?v=gt65';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt65';
 import { garageRoom } from './workshop.js?v=gt65';
 import { pendenza } from './ombre.js?v=gt65';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt65';
+import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt65';
 import { Lontano } from './lontano.js?v=gt65';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt65';
 import { buildCaselli } from './caselli.js?v=gt65';
@@ -485,14 +485,15 @@ const sopra = (a, A, b, B) => {
   const s = Math.sin(a[2]), k = Math.cos(a[2]), S = Math.abs(Math.sin(b[2] - a[2])), K = Math.abs(Math.cos(b[2] - a[2]));
   return Math.abs(dx * s + dz * k) < (A.L + B.L * K + B.W * S) / 2 + (A.two ? -0.1 : 0.25) && Math.abs(dx * k - dz * s) < (A.W + B.W * K + B.L * S) / 2 - 0.1;
 };
+const SPICCHIO = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];   // dove si prova il suolo sotto uno spicchio delle macchie di luce: il centro e i mezzi dei lati
 export class World {
   constructor(scene, meta, far, M, opts) {
-    this.scene = scene; this.meta = meta; this.M = M; this.opts = opts;
+    this.scene = scene; this.meta = meta; this.M = M; this.opts = opts; this.aloni = new Aloni(scene);
     this.TILE = meta.tile; this.GS = meta.gs; this.CPT = Math.round(meta.tile / meta.gs);
     this.tolls = [];   // caselli nei riquadri presenti (js/caselli.js)
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
+    this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.vetrine = opts.vetrine || []; this.dyn = []; this.dynT = [];
     this.spC = new Map(); this.spR = new Map(); this._q = 0;   // ingombri e stanze sconfinati nei riquadri vicini (spillOut)
     this.nearR = opts.nearR || 420;
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
@@ -694,7 +695,7 @@ export class World {
       if (d < R) want.push([d - verso(cx, cz), i, j, k]);
     }
     want.sort((a, b) => a[0] - b[0]);
-    const now = performance.now(); this.lon.passo(px, pz, now);
+    const now = performance.now(); this.lon.passo(px, pz, now); this.aloni.passo(this.tiles);
     // un caricamento che non serve più (riquadro lasciato indietro) o che resta appeso (rete che cambia) libera il posto agli altri
     for (const ctl of this.loading.values()) {
       const far = Math.hypot(this.x0 + (ctl.i + 0.5) * T - px, this.z0 + (ctl.j + 0.5) * T - pz) > tieni;
@@ -813,7 +814,7 @@ export class World {
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
-    t.dead = true; this.scene.remove(t.group);
+    t.dead = true; this.aloni.vecchi = true; this.scene.remove(t.group);
     t.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
@@ -899,15 +900,27 @@ export class World {
     // (gt60) le tappe lunghe (portici, insegne) si fermano anche in mezzo; poi il riquadro finito entra in scena a pezzi, uno o due per
     // fotogramma: è lì che la scheda grafica riceve geometrie e trame, e tutte insieme facevano uno scatto. Intanto si vede quello lontano
     for (const f of steps) { yield; if (t.dead) return; const g = f(); if (g && g.next) for (const _ of g) { yield; if (t.dead) return; } }
+    for (const o of group.children) if (o.isMesh && !o.isInstancedMesh && !o.renderOrder && o.name !== 'arredo' && !o.material.transparent) o.renderOrder = SUOLO;   // (gt66) prima il mondo fermo, poi le macchie di luce, poi quello che ci sta sopra
     const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry; if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
     for (const o of L) { o._vp = o.visible; o.visible = false; } this.scene.add(group); let w = 0;
     for (const o of L) { o.visible = o._vp; if ((w += peso(o)) > 700000) { w = 0; yield 1; if (t.dead) return; } }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
-    t.ready = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
+    t.ready = true; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
   // restare fuori dal rettangolo dell'auto con 0,5 m di margine
+  // (gt66) le auto rare in posti dove si sa di trovarle (opts.vetrine, js/main.js: porti, passeggiate, saloni di lusso): in ogni riquadro entro 190 m da
+  // uno di questi, il posto auto più vicino prende una delle rare, a turno. Le altre in sosta restano quelle che erano
+  inVetrina(t, d) {
+    const M = new Map(), L = d.nc ?? d.cars.length; if (!RARE.length) return M;
+    for (const [n, [x, z]] of this.vetrine.entries()) {
+      if (Math.max(t.ox - x, x - t.ox - this.TILE, t.oz - z, z - t.oz - this.TILE) > 190) continue; let b = -1, bd = 190;
+      for (let q = 0; q < L; q++) { const c = d.cars[q], e = Math.hypot(c[0] - x, c[1] - z); if (e < bd && c[4] < 10 && !M.has(q) && !this.sullaPorta(c) && !this.nelMuro(t, d.b, c)) { bd = e; b = q; } }
+      if (b >= 0) { const [i, j] = t.k.split('_'); M.set(b, chiusa(RARE[(n * 2 + +i + 3 * +j) % RARE.length])); }
+    }
+    return M;
+  }
   sullaPorta(c) {
     const s = Math.sin(c[2]), k = Math.cos(c[2]);
     for (const q of this.porte) {
@@ -1301,11 +1314,12 @@ export class World {
     // auto parcheggiate
     // ogni auto ha il suo veicolo del catalogo (scelto dalla posizione, secondo la rarità); da lontano i veicoli della
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
-    const byLo = new Map();
+    const byLo = new Map(), vetrina = this.inVetrina(t, d);
     d.cars.forEach((c, ci) => {
       if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h);
-      if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
+      if (vetrina.has(ci)) v = vetrina.get(ci);
+      else if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
       if (ci >= ci0) for (let q = 0; q < ci; q++) { const o = d.cars[q]; if (o._v !== undefined && sopra(c, VEHICLES[v], o, VEHICLES[o._v])) return; }   // (gt62) dove il posto è già preso da una sosta di prima resta quella
       c._n = ci >= ci0;   // la sosta nuova sta sul terreno, anche sotto un viadotto
       c._v = v; c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
@@ -1349,9 +1363,9 @@ export class World {
     m = [1e9, -1e9, 1e9, -1e9, 0]; for (const { geo } of g) { if (!geo.boundingBox) geo.computeBoundingBox(); const a = geo.boundingBox; m = [Math.min(m[0], a.min.x), Math.max(m[1], a.max.x), Math.min(m[2], a.min.z), Math.max(m[3], a.max.z), Math.max(m[4], a.max.y)]; }
     M.set(k, m); return m;
   }
-  // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi) e un alone
-  // attorno alla lampada. Una sola mesh additiva per riquadro, spenta di giorno (js/daynight.js). Le lampade restano
-  // anche in t.lamps (x, y, z, raggio, intensità): quelle vicine alla camera fanno luce davvero (lampsNear, lampUpdate).
+  // Lampioni accesi: per ognuno una macchia di luce adagiata sul terreno (segue pendenze e marciapiedi). Una sola mesh additiva per
+  // riquadro, spenta di giorno e disegnata fra il suolo e tutto il resto (js/daynight.js, SUOLO e MACCHIE). Le lampade restano anche in
+  // t.lamps (x, y, z, raggio, intensità): attorno a tutte c'è l'alone (Aloni), quelle vicine alla camera fanno luce davvero (lampsNear, lampUpdate).
   lampLights(t, group, lampade) {   // [x, y, z, quota a terra, raggio della macchia, forza]
     const P = [], U = [], C = [], I = [], col = [1.0, 0.74, 0.42], L = t.lamps = [];
     const one = (hx, hy, hz, gy, R, k) => {
@@ -1363,20 +1377,17 @@ export class World {
         let y = this.surfaceAt(x, z, gy + 1.2); if (!(Math.abs(y - gy) < 2.5)) y = gy;
         P.push(x, y + 0.16, z); U.push(0.5 + Math.cos(an) * r / 4, 0.5 + Math.sin(an) * r / 4); C.push(col[0] * k, col[1] * k, col[2] * k);
       }
-      for (let a = 0; a < 8; a++) { const a1 = (a + 1) % 8; I.push(b, b + 1 + a1, b + 1 + a, b + 1 + a, b + 1 + a1, b + 9 + a, b + 1 + a1, b + 9 + a1, b + 9 + a); }
-      // alone: tre quadrati incrociati attorno alla lampada, più piccolo attorno alle lanterne basse
-      const s = Math.min(1.5, 0.35 + 0.16 * lh);
-      for (const [ax, ay, az, bx, by, bz] of [[s, 0, 0, 0, s, 0], [0, 0, s, 0, s, 0], [s, 0, 0, 0, 0, s]]) {
-        const q = P.length / 3;
-        P.push(hx - ax - bx, hy - ay - by, hz - az - bz, hx + ax - bx, hy + ay - by, hz + az - bz, hx + ax + bx, hy + ay + by, hz + az + bz, hx - ax + bx, hy - ay + by, hz - az + bz);
-        U.push(0, 0, 1, 0, 1, 1, 0, 1); for (let e = 0; e < 4; e++) C.push(col[0] * 1.5, col[1] * 1.5, col[2] * 1.5);
-        I.push(q, q + 1, q + 2, q, q + 2, q + 3);
+      const i0 = I.length; for (let a = 0; a < 8; a++) { const a1 = (a + 1) % 8; I.push(b, b + 1 + a1, b + 1 + a, b + 1 + a, b + 1 + a1, b + 9 + a, b + 1 + a1, b + 9 + a1, b + 9 + a); }
+      // (gt66) dove fra un vertice e l'altro il suolo spunta (cordoli, dossi, gradini) lo spicchio sale fin sopra: niente triangoli tagliati (scarpate e muri no: lì la macchia finisce)
+      for (let i = i0; i < I.length; i += 3) for (const [p, q] of SPICCHIO) {
+        const A = I[i] * 3, B = I[i + 1] * 3, D = I[i + 2] * 3, w = 1 - p - q, y = P[A + 1] * w + P[B + 1] * p + P[D + 1] * q, h = this.surfaceAt(P[A] * w + P[B] * p + P[D] * q, P[A + 2] * w + P[B + 2] * p + P[D + 2] * q, gy + 1.2) + 0.04 - y;
+        if (h > 0 && h < 0.3) { P[A + 1] += h; P[B + 1] += h; P[D + 1] += h; }
       }
     };
     for (const l of lampade) one(...l);
     if (!I.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I);
-    const m = new THREE.Mesh(g, this.M.lampLight || (this.M.lampLight = lightMaterial('#ffffff', 1))); m.renderOrder = 3; m.name = 'luci'; group.add(m);
+    const m = new THREE.Mesh(g, this.M.lampLight || (this.M.lampLight = lightMaterial('#ffffff', 1))); m.renderOrder = MACCHIE; m.name = 'luci'; group.add(m);
   }
 
   // gallerie: tubo (pareti, volta smussata), carreggiata con le righe, luci in volta, portali agli imbocchi.

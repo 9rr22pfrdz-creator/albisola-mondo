@@ -25,7 +25,7 @@ const SHAPES = {
   lusso: { L: 5.02, W: 0.94, hh: 0.84, hb: 1.0, hr: 1.45, dA: 1.4, dB: 2.2, eC: 1.62, eD: 1.02, yD: 1.04, fa: 0.92, ra: 1.1, wr: 0.34, y0: 0.16, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide' },
   coupe: { L: 4.38, W: 0.91, hh: 0.74, hb: 0.92, hr: 1.3, dA: 1.4, dB: 2.2, eC: 1.42, eD: 0.42, yD: 0.98, fa: 0.84, ra: 0.86, wr: 0.33, y0: 0.14, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide', tw: 0.68 },
   sport: { L: 4.42, W: 0.95, hh: 0.66, hb: 0.86, hr: 1.2, dA: 1.52, dB: 2.4, eC: 1.3, eD: 0.36, yD: 0.92, fa: 0.9, ra: 0.82, wr: 0.34, y0: 0.12, nose: 0.2, tail: 0.1, hl: 'slim', st: 'wide', tw: 0.66 },
-  super: { L: 4.5, W: 1.0, hh: 0.56, hb: 0.8, hr: 1.12, dA: 1.02, dB: 1.98, eC: 1.9, eD: 0.72, yD: 0.9, fa: 0.98, ra: 0.84, wr: 0.35, y0: 0.11, nose: 0.2, tail: 0.08, hl: 'wedge', st: 'wide', tw: 0.62, hc: 0.74 },
+  super: { L: 4.5, W: 0.97, hr: 1.165, hh: 0.46, hb: 0.86, fa: 1.07, ra: 0.81, dA: 1.19, dB: 2.04, eC: 1.58, eD: 0.36, yD: 0.89, wr: 0.345, y0: 0.11, nose: 0.1, tail: 0.06, hl: 'wedge', st: 'wide', tw: 0.62, hc: 0.78, p3: true, bz: -0.11, zf: 0.76 },
   muscle: { L: 4.78, W: 0.95, hh: 0.84, hb: 0.96, hr: 1.32, dA: 1.72, dB: 2.4, eC: 1.5, eD: 0.6, yD: 1.0, fa: 0.88, ra: 0.98, wr: 0.35, y0: 0.17, nose: 0.1, tail: 0.1, hl: 'square', st: 'wide', box: true, tw: 0.7 },
   monovolume: { L: 4.3, W: 0.88, hh: 0.92, hb: 1.04, hr: 1.66, dA: 0.74, dB: 1.72, eC: 0.36, eD: 0.12, yD: 1.04, fa: 0.82, ra: 0.75, wr: 0.31, y0: 0.19, nose: 0.22, tail: 0.16, hl: 'wedge', st: 'vert' },
   suv: { L: 4.34, W: 0.9, hh: 1.02, hb: 1.13, hr: 1.67, dA: 1.02, dB: 1.72, eC: 0.46, eD: 0.12, yD: 1.12, fa: 0.84, ra: 0.82, wr: 0.36, y0: 0.27, nose: 0.2, tail: 0.18, hl: 'slim', st: 'wide', clad: true },
@@ -48,6 +48,10 @@ const SHAPES = {
   morbida: { L: 3.99, W: 0.85, hh: 0.87, hb: 1, hr: 1.5, dA: 1.11, dB: 2, eC: 0.53, eD: 0.13, yD: 1.02, fa: 0.84, ra: 0.66, wr: 0.302, y0: 0.18, tw: 0.72, nose: 0.2, tail: 0.16, bz: -0.185, zf: 0.72, zd: -1.2, hl: 'wedge', st: 'vert' },
   moderna: { L: 4.05, W: 0.875, hh: 0.85, hb: 0.97, hr: 1.43, dA: 1.02, dB: 1.95, eC: 0.55, eD: 0.15, yD: 0.99, fa: 0.83, ra: 0.66, wr: 0.32, y0: 0.155, tw: 0.7, nose: 0.2, tail: 0.16, bz: -0.135, zf: 0.77, zd: -1.27, hl: 'wedge', st: 'wide' },
   economica: { L: 4.05, W: 0.87, hh: 0.91, hb: 1, hr: 1.535, dA: 1.08, dB: 1.91, eC: 0.56, eD: 0.13, yD: 1.02, fa: 0.82, ra: 0.65, wr: 0.308, y0: 0.19, tw: 0.76, nose: 0.2, tail: 0.16, bz: -0.145, zf: 0.82, zd: -1.235, hl: 'square', st: 'wide' },
+  // (gt66) da sogno (due porte, motore dietro i sedili) ed elettriche
+  centrale: { L: 4.55, W: 0.97, hr: 1.205, hh: 0.5, hb: 0.84, fa: 1.12, ra: 0.79, dA: 1.23, dB: 2.05, eC: 1.64, eD: 0.9, yD: 0.9, wr: 0.343, y0: 0.11, nose: 0.12, tail: 0.08, hl: 'slim', st: 'round', tw: 0.62, hc: 0.79, p3: true, bz: -0.125, zf: 0.73 },
+  elettrica: { L: 4.72, W: 0.925, hr: 1.44, hh: 0.74, hb: 0.98, fa: 0.83, ra: 1, dA: 1.2, dB: 2.12, eC: 1.46, eD: 0.47, yD: 1.03, wr: 0.342, y0: 0.14, tw: 0.66, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.04, zf: 1.04 },
+  goccia: { L: 4.65, W: 0.93, hr: 1.47, hh: 0.72, hb: 0.98, fa: 0.84, ra: 0.9, dA: 1.06, dB: 1.98, eC: 1.75, eD: 0.28, yD: 1.02, wr: 0.355, y0: 0.14, tw: 0.64, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.015, zf: 1.05 },
 };
 // due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)
 const TWO = {
@@ -70,8 +74,8 @@ const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // m massa, tq coppia (1 = Maestrale GT), mu tenuta, br freni, h baricentro, fin rapporto finale; col = livrea fissa
 // (gt65) campi delle auto disegnate, tutti facoltativi: casa chi la fa (il nome si legge solo al concessionario), gen genere (piccola, classica,
 // famiglia, premium, suv, sportiva, super, elettrica, lavoro, servizio), mod nome della forma nel file se diverso da s, pal tavolozza di
-// js/tinte.js, zo peso per zona della città (si userà con l'ultima sezione, vedi table), tr trazione ('int', 'post'; se manca davanti), mot
-// motore ('post', 'cen'), cyl cilindri, voce ('gasolio'), ev motore elettrico { T coppia Nm, P potenza kW }, vl velocità limitata (km/h),
+// js/tinte.js, con (gt66) di chi prende il posto per strada, zo peso per zona della città (si userà con l'ultima sezione, vedi table), tr trazione ('int', 'post'; se manca davanti), mot
+// motore ('post', 'cen': js/damage.js), cyl cilindri, voce ('gasolio'; elettriche: 'doppia', 'futura', js/audio.js), ev motore elettrico { T coppia Nm, P potenza kW }, vl velocità limitata (km/h),
 // rl zona rossa, cx aria (al posto del numero fisso per forma). fin e cx sono calcolati per avere la punta e lo scatto voluti: non si arrotondano
 export const VEHICLES = [
   { k: 'maestrale', n: 'Maestrale GT', d: 'berlina sportiva', hero: true, w: 0, tw: 0, m: 1280, tq: 1, mu: 1.38, val: 38000 },
@@ -81,12 +85,12 @@ export const VEHICLES = [
   { k: 'ranocchia', n: 'Ranocchia', d: 'vecchia microvettura', s: 'micro', w: 1.2, tw: 0.8, m: 560, tq: 0.115, mu: 0.84, br: 0.5, old: 0.25, g5: true, fin: 4.6, val: 3500 },
   { k: 'libeccio', n: 'Libeccio', d: 'compatta', s: 'compatta', w: 10, tw: 10, m: 1250, tq: 0.5, mu: 1.12, br: 0.9, val: 14000 },
   { k: 'libeccio_c', n: 'Libeccio Corsa', d: 'compatta sportiva', s: 'compatta', o: { hr: 1.42, y0: 0.14, wr: 0.33, spoiler: 'roof', stripe2: '#111214' }, w: 1.2, tw: 1, m: 1310, tq: 0.92, mu: 1.32, br: 1.05, val: 29000, vivid: true },
-  { k: 'ponente', n: 'Ponente', d: 'berlina', s: 'berlina', w: 7, tw: 7, m: 1400, tq: 0.6, mu: 1.12, br: 0.92, val: 17000 },
+  { k: 'ponente', n: 'Ponente', d: 'berlina', s: 'berlina', w: 6.02, tw: 5.81, m: 1400, tq: 0.6, mu: 1.12, br: 0.92, val: 17000 },
   { k: 'corallo', n: 'Corallo 1300', d: 'vecchia berlina', s: 'vecchia', w: 3, tw: 2.5, m: 990, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, val: 1200 },
   { k: 'doge', n: 'Doge', d: 'berlina di lusso', s: 'lusso', w: 1, tw: 1, m: 1900, tq: 1.15, mu: 1.2, br: 1.05, val: 62000, sober: true },
   { k: 'falesia', n: 'Falesia', d: 'coupé', s: 'coupe', w: 1.4, tw: 1.2, m: 1350, tq: 0.85, mu: 1.28, br: 1.0, val: 31000, vivid: true },
   { k: 'lampo', n: 'Lampo', d: 'sportiva', s: 'sport', o: { spoiler: 'lip' }, w: 0.5, tw: 0.45, m: 1420, tq: 1.4, mu: 1.46, br: 1.2, val: 85000, vivid: true },
-  { k: 'squalo', n: 'Squalo', d: 'supersportiva', s: 'super', o: { spoiler: 'wing' }, w: 0.12, tw: 0.12, m: 1460, tq: 1.95, mu: 1.62, br: 1.4, fin: 3.7, val: 240000, vivid: true },
+  { k: 'squalo', n: 'Squalo', casa: 'Lambrusca', d: 'supersportiva a cuneo', s: 'super', gen: 'super', w: 0.045, tw: 0.045, m: 1460, tq: 1.95, mu: 1.62, br: 1.4, h: 0.43, fin: 3.7, tr: 'int', mot: 'cen', cyl: 10, val: 240000, pal: 'acide' },
   { k: 'cinghiale', n: 'Cinghiale', d: 'coupé muscolosa', s: 'muscle', o: { stripe2: '#f0f0ea' }, w: 0.3, tw: 0.3, m: 1720, tq: 1.6, mu: 1.14, br: 0.95, fin: 3.5, val: 48000, vivid: true },
   { k: 'nido', n: 'Nido', d: 'monovolume', s: 'monovolume', w: 5, tw: 5, m: 1500, tq: 0.5, mu: 1.02, br: 0.88, h: 0.6, val: 15000 },
   { k: 'colle', n: 'Colle', d: 'SUV compatto', s: 'suv', w: 8, tw: 8, m: 1550, tq: 0.62, mu: 1.05, br: 0.92, h: 0.62, val: 24000 },
@@ -151,6 +155,14 @@ export const VEHICLES = [
   { k: 'refolo', n: 'Refolo', casa: 'WurstMobil', d: 'utilitaria seria', s: 'moderna', mod: 'refolo', o: { hr: 1.475, tw: 0.75, dA: 1.1, dB: 1.86, eC: 0.42, eD: 0.09, yD: 1.02, wr: 0.31, y0: 0.165, zd: -1.32 }, gen: 'piccola', w: 2.4, tw: 2.42, m: 1105, tq: 0.342, fin: 5.48, cx: 0.83, mu: 1.09, br: 0.89, cyl: 3, val: 13500, pal: 'base' },
   { k: 'iarda', n: 'Iarda', casa: 'Tortora', d: 'utilitaria parca', s: 'morbida', mod: 'iarda', o: { hr: 1.53, tw: 0.76, dA: 0.88, dB: 1.76, eC: 0.36, fa: 0.78, bz: -0.13, zf: 0.8, zd: -1.29 }, gen: 'piccola', w: 1.8, tw: 1.82, m: 1090, tq: 0.38, fin: 5.57, cx: 1.12, mu: 1.05, br: 0.87, val: 12500, pal: 'piccole' },
   { k: 'passeggiata', n: 'Passeggiata', casa: 'Opalina', d: 'utilitaria tranquilla', s: 'utilitaria', mod: 'passeggiata', o: { hr: 1.485, tw: 0.75, dA: 0.92 }, gen: 'piccola', w: 1.35, tw: 1.36, m: 1110, tq: 0.285, fin: 5.89, cx: 0.88, mu: 1.04, br: 0.85, val: 8500, pal: 'piccole' },
+  // (gt66) da sogno ed elettriche. con: il posto in sosta e nel traffico lo prendono dal peso di quella chiave, che scende di altrettanto: il resto
+  // della città tiene le auto che ha (vedi table). Le da sogno si trovano di sicuro nei posti in vista (RARE)
+  { k: 'squalo_x', n: 'Squalo Bianco', casa: 'Lambrusca', d: 'supersportiva fuori misura', s: 'super', mod: 'squalo_x', o: { L: 4.75, W: 1.01, hr: 1.14, hb: 0.84, hh: 0.45, fa: 1.17, ra: 0.88, dA: 1.27, dB: 2.08, eC: 1.8, eD: 0.5, yD: 0.86, wr: 0.355, spoiler: 'wing', bz: -0.05 }, gen: 'super', con: 'squalo', w: 0.01, tw: 0.01, m: 1700, tq: 2.209, rl: 8400, fin: 4.01, cx: 1.13, mu: 1.64, br: 1.44, h: 0.43, tr: 'int', mot: 'cen', cyl: 12, val: 395000, pal: 'acide' },
+  { k: 'solleone', n: 'Solleone', casa: 'Ferragosto', d: 'supersportiva a motore centrale', s: 'centrale', gen: 'super', con: 'squalo', w: 0.045, tw: 0.045, m: 1480, tq: 2.1, rl: 8000, fin: 3.92, cx: 1.21, mu: 1.62, br: 1.42, h: 0.43, tr: 'post', mot: 'cen', cyl: 8, val: 265000, pal: 'rosse' },
+  { k: 'solleone_a', n: 'Solleone Aperta', casa: 'Ferragosto', d: 'supersportiva scoperta', s: 'centrale', mod: 'solleone_a', o: { aperta: true }, gen: 'super', con: 'squalo', w: 0.02, tw: 0.02, m: 1530, tq: 2.1, rl: 8000, fin: 3.98, cx: 1.27, mu: 1.6, br: 1.42, h: 0.43, tr: 'post', mot: 'cen', cyl: 8, val: 295000, pal: 'rosse' },
+  { k: 'camomilla', n: 'Camomilla', casa: 'Tisana', d: 'berlina elettrica', s: 'elettrica', gen: 'elettrica', con: 'ponente', w: 0.6, tw: 0.73, m: 1760, ev: { T: 400, P: 210 }, vl: 225, fin: 9.7, cx: 0.72, mu: 1.25, br: 1.05, h: 0.45, tr: 'post', cyl: 0, val: 38000, pal: 'elettriche' },
+  { k: 'camomilla_s', n: 'Camomilla Doppia', casa: 'Tisana', d: 'berlina elettrica a due motori', s: 'elettrica', mod: 'camomilla_s', o: { y0: 0.125, wr: 0.346, spoiler: 'lip' }, gen: 'elettrica', con: 'ponente', w: 0.15, tw: 0.18, m: 1850, ev: { T: 790, P: 360 }, vl: 260, fin: 8.4, cx: 0.72, mu: 1.4, br: 1.2, h: 0.45, tr: 'int', cyl: 0, voce: 'doppia', val: 52000, pal: 'elettriche' },
+  { k: 'anguilla', n: 'Anguilla', casa: 'Dopodomani', d: 'elettrica del futuro', s: 'goccia', gen: 'elettrica', con: 'ponente', w: 0.23, tw: 0.28, m: 1980, ev: { T: 600, P: 239 }, vl: 185, fin: 9, cx: 0.72, mu: 1.24, br: 1.08, h: 0.45, tr: 'int', cyl: 0, voce: 'futura', val: 56000, pal: 'futuro' },
 ];
 // nome per intero, con la casa davanti: solo al concessionario (js/dealer.js); in strada, in garage e nelle missioni resta v.n
 export const nomeCasa = (v) => (v.casa && !v.n.startsWith(v.casa) ? v.casa + ' ' + v.n : v.n);
@@ -159,6 +171,7 @@ export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
 for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.P.mod = v.mod || v.s; v.P.tone = v.sober ? 0 : v.i % 5; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
 
 // prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
+const EV_EB = 3.9186;   // freno motore delle elettriche (S.eb, js/car.js)
 export function specOf(i) {
   const v = VEHICLES[i]; if (v.spec) return v.spec;
   if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H });
@@ -175,9 +188,9 @@ export function specOf(i) {
     drag: 0.5 * (P.W * 2 * P.hr) / (1.86 * 1.42) * (v.cx ?? (v.s === 'sport' || v.s === 'super' ? 0.82 : P.van || P.cargo ? 1.25 : 1)), roll: 190 * v.m / 1280,
     shiftTime: v.old ? 0.3 : v.big ? 0.4 : v.tq > 1.3 ? 0.09 : 0.18, L: v.L, W: v.W, H: v.H,
     // (gt65) solo se la voce li ha, così la scheda delle altre resta identica. Elettriche: una marcia, coppia piena da ferme (S.ev, js/car.js),
-    // recupero quando si alza il piede (lo stesso, 0,22 g, a ogni peso e rapporto); tq vale solo per chi non legge S.ev (coppia riferita a quella del motore di serie, 345 Nm)
+    // recupero quando si alza il piede (lo stesso, circa 0,18 g a 90 km/h, a ogni peso, ruota e rapporto: EV_EB); tq vale solo per chi non legge S.ev (coppia riferita a quella del motore di serie, 345 Nm)
     ...(v.rl && { redline: v.rl, limiter: v.rl + 200 }), ...(v.tr === 'int' && { awd: 0.42 }), ...(v.cyl !== undefined && { cyl: v.cyl }), ...(v.voce && { voce: v.voce }), ...(v.vl && { vlim: v.vl / 3.6 }),
-    ...(v.ev && { ev: v.ev, gears: [1], final: v.fin, rev: 1, idle: 0, redline: 16000, limiter: 16300, cvt: true, eb: 0.0185 * v.m / v.fin, tq: v.ev.T / 345, used: 0.75, trac: 1.05, shiftTime: 0.01 }),
+    ...(v.ev && { ev: v.ev, gears: [1], final: v.fin, rev: 1, idle: 0, redline: 16000, limiter: 16300, cvt: true, eb: EV_EB * v.m * (P.wr + 0.02) / (v.fin * (12 + 1.79 * v.fin / (P.wr + 0.02))), tq: v.ev.T / 345, used: 0.75, trac: 1.05, shiftTime: 0.01 }),
   });
 }
 
@@ -204,12 +217,18 @@ function biciSpec(v) {
 // ---- scelta del modello: per le auto in sosta (da un numero qualsiasi h) e per il traffico (casuale), secondo la rarità.
 // Rimandato all'ultima sezione di auto nuove, quando i pesi saranno definitivi: ogni volta che cambiano, cambia la sosta di tutta la città.
 // Allora: pesi per zona (centro, porto, colline, periferia: gen e zo) e 14 caselle per riquadro, perché ogni strada abbia il suo assortimento
-function table(key) { let s = 0; const T = []; for (const v of VEHICLES) if (v[key] > 0) { s += v[key]; T.push([s, v.i]); } T.sum = s; return T; }
+// (gt66) chi ha con sta subito dopo quella chiave, e insieme pesano quanto pesava lei da sola: la fetta degli altri non si sposta
+function table(key) { let s = 0; const T = [], L = VEHICLES.filter((v) => v[key] > 0), po = (v) => (v.con ? VEH[v.con] + 0.5 : v.i); for (const v of L.sort((a, b) => po(a) - po(b) || a.i - b.i)) { s += v[key]; T.push([s, v.i]); } T.sum = s; return T; }
+// le aperte esistono solo disegnate (js/auto.js): finché il modello non c'è, il generatore farebbe un tetto, e al loro posto gira la stessa forma chiusa
+export const cE = (v) => !v.P.aperta || !!autoDi(v.P);
+export const chiusa = (i) => (cE(VEHICLES[i]) ? i : VEHICLES.findIndex((q) => q.s === VEHICLES[i].s && !q.P.aperta));
 const TAB_P = table('w'), TAB_T = table('tw');
-const pick = (T, u) => { const x = u * T.sum; for (const [s, i] of T) if (x < s) return i; return T[T.length - 1][1]; };
+const pick = (T, u) => { const x = u * T.sum; for (const [s, i] of T) if (x < s) return chiusa(i); return T[T.length - 1][1]; };
 const hash01 = (h) => { let x = (h | 0) * 0x9E3779B1; x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return ((x >>> 0) % 100003) / 100003; };
 const DUE = VEHICLES.filter((v) => v.two && !v.bici && v.w >= 1).sort((a, b) => b.w - a.w).map((v) => v.i);   // (gt62) posti moto (tools/suoli.py): dal tipo 10 in su lo scooter o la moto, mai un'auto
 export const vehicleFor = (t, h) => (t > 9 && DUE.length ? DUE[(t - 10) % DUE.length] : pick(TAB_P, hash01(h * 4 + (t & 3))));
+// (gt66) le rare che stanno in vista ai porti, sulle passeggiate e davanti ai saloni di lusso (js/world.js, inVetrina)
+export const RARE = VEHICLES.filter((v) => v.w > 0 && (v.gen === 'super' || v.gen === 'elettrica' && v.val >= 40000)).map((v) => v.i);
 export const trafficVehicle = (rnd = Math.random(), small = false) => { for (let k = 0; k < 6; k++) { const i = pick(TAB_T, k ? Math.random() : rnd); if (!small || !VEHICLES[i].big) return i; } return VEH.libeccio; };
 // colore: i veicoli con livrea hanno il loro; le vecchie prendono quello della mappa, spento; tutti gli altri la tavolozza delle strade (js/tinte.js)
 const _c = new THREE.Color(), _hsl = {};

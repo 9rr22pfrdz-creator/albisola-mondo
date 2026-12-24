@@ -3,7 +3,7 @@
 // velo di polvere e tetto nero si ricavano quindi dal colore stesso, con una regola sola, uguale per la stessa auto in sosta, nel traffico,
 // guidata o ammaccata. I colori scelti dal giocatore e quelli salvati restano come sono: qui si legge soltanto.
 
-export const PASTELLO = 0, METALLO = 1, OPACA = 2, PERLA = 3;   // perlata solo dalle elaborazioni (Tinta.finitura, js/models.js), opaca anche in qualche tavolozza
+export const PASTELLO = 0, METALLO = 1, OPACA = 2, PERLA = 3;   // perlata dalle elaborazioni (Tinta.finitura, js/models.js), opaca e perlata anche in qualche tavolozza
 // [colore, peso, finitura]
 const P = PASTELLO, M = METALLO;
 const STRADA = [['#eceae2', 20, P], ['#f2f4f5', 11, P], ['#0c0d10', 14, M], ['#141a22', 7, M], ['#b7babd', 14, M], ['#7b8084', 5, M], ['#43474c', 6, M], ['#a5191d', 4, P], ['#651a26', 4, M],
@@ -13,13 +13,17 @@ const SCURE = [['#0c0d10', 34, M], ['#43474c', 18, M], ['#b7babd', 14, M], ['#1b
 const LAVORO = [['#f2f4f5', 45, P], ['#eceae2', 40, P], ['#b7babd', 6, M], ['#2b5a96', 3, M], ['#a5191d', 2, P], ['#7b8084', 4, M]];                                                                     // furgoni e cassonati
 // tavolozze delle auto disegnate (gt65, campo pal in js/vehicles.js): peso su 100 di ogni tinta
 const T0 = { bianco: ['#eceae2', P], freddo: ['#f2f4f5', P], nero: ['#0c0d10', M], neroblu: ['#141a22', M], argento: ['#b7babd', M], grigio: ['#7b8084', M], antracite: ['#43474c', M], rosso: ['#a5191d', P], scuro: ['#651a26', M], notte: ['#1b2a48', M],
-  blu: ['#2b5a96', M], polvere: ['#7fa6bd', M], giallo: ['#e0bc2a', P], lime: ['#b7c23a', M], bronzo: ['#b0a287', M], verde: ['#24402f', M], arancio: ['#c35a22', P], vivo: ['#c4141a', P], acceso: ['#2f78c8', M], sabbia: ['#c2b28c', P], militare: ['#4b5338', OPACA] };
+  blu: ['#2b5a96', M], polvere: ['#7fa6bd', M], giallo: ['#e0bc2a', P], lime: ['#b7c23a', M], bronzo: ['#b0a287', M], verde: ['#24402f', M], arancio: ['#c35a22', P], vivo: ['#c4141a', P], acceso: ['#2f78c8', M], sabbia: ['#c2b28c', P], militare: ['#4b5338', OPACA],
+  acido: ['#8fc21e', PERLA], canna: ['#6c7074', OPACA], caldo: ['#c9ccca', M] };   // (gt66) verde acido, grigio opaco, argento caldo
 const PAL = Object.fromEntries(Object.entries({
   base: { bianco: 15, freddo: 11, grigio: 9, antracite: 9, nero: 13, neroblu: 6, argento: 14, notte: 8, blu: 3, rosso: 4, scuro: 3, bronzo: 3, polvere: 2 },
   piccole: { bianco: 22, freddo: 11, argento: 12, grigio: 6, antracite: 4, nero: 9, rosso: 9, scuro: 3, notte: 5, blu: 4, polvere: 7, giallo: 3, lime: 2, bronzo: 2, arancio: 1 },
   cross: { bianco: 17, freddo: 8, grigio: 13, nero: 12, antracite: 8, arancio: 8, rosso: 7, blu: 7, lime: 3, bronzo: 9, polvere: 8 },
   bosco: { bianco: 24, verde: 20, sabbia: 14, militare: 12, rosso: 10, argento: 12, polvere: 8 },
   chiare: { bianco: 60, freddo: 25, argento: 6, grigio: 4, notte: 3, rosso: 2 },
+  acide: { acido: 24, arancio: 22, giallo: 20, freddo: 16, nero: 12, canna: 6 },
+  rosse: { vivo: 62, giallo: 9, nero: 10, freddo: 9, canna: 10 },
+  futuro: { caldo: 45, freddo: 25, canna: 18, polvere: 12 },
   elettriche: { freddo: 34, antracite: 18, nero: 18, acceso: 14, vivo: 10, argento: 6 },
 }).map(([k, q]) => [k, Object.entries(q).map(([c, w]) => [T0[c][0], w, T0[c][1]])]));
 const VERNICI = [[0x0b0c0f, M], [0xf2f2ee, P], [0xb3b6ba, M], [0x4b5056, M], [0xc41616, P], [0x7a1222, M], [0x1d4fa3, M], [0x8fc6e8, P], [0x1e6b3a, M], [0xe8b818, P], [0xe0661c, P], [0x5a2a6e, M]];   // quelle dell'officina e del concessionario

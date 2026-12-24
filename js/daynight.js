@@ -82,14 +82,46 @@ export function spotTexture() {
   g.fillStyle = gr; g.fillRect(0, 0, n, n);
   _spot = new THREE.CanvasTexture(cv); _spot.colorSpace = THREE.SRGBColorSpace; return _spot;
 }
+// Le macchie di luce si sommano al suolo, non a quello che ci sta sopra (gt66). L'ordine di disegno è uno solo per tutto il gioco: prima il
+// mondo fermo (SUOLO: terreno, marciapiedi, segni a terra, impalcati, muri), poi le macchie (MACCHIE), poi il resto (0 e oltre: auto, persone,
+// arredo, alberi), che le copre perché non scrivono la profondità. Per questo il materiale sta fra gli opachi (transparent: false) pur sommando.
+// Chi aggiunge un suolo nuovo su cui deve cadere la luce gli dà renderOrder = SUOLO; una mesh con lightMaterial ha renderOrder = MACCHIE
+export const SUOLO = -2, MACCHIE = -1;
 // materiale additivo delle macchie di luce: si spegne da solo di giorno (colore = quanto sono accese le luci)
 const _lm = [];
 export function lightMaterial(tint = '#ffffff', k = 1) {
-  const m = new THREE.MeshBasicMaterial({ map: spotTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: true,
+  const m = new THREE.MeshBasicMaterial({ map: spotTexture(), vertexColors: true, transparent: false, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: true,
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
   m.userData.tint = new THREE.Color(tint); m.userData.k = k; _lm.push(m); m.visible = false; return m;
 }
 export function dnMaterials() { for (const m of _lm) { const v = DN.lamps * m.userData.k; m.visible = v > 0.01; m.color.copy(m.userData.tint).multiplyScalar(v); } }
+
+// Aloni attorno alle lampade (gt66): un quadrato per lampada, sempre girato verso chi guarda, tutti in una chiamata sola per l'intera città.
+// Stanno fra le cose trasparenti: velano quello che hanno dietro. Di giorno la mesh non si disegna
+export class Aloni {
+  constructor(scene) {
+    const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0; this.max = 0;
+    this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: spotTexture() }, uLampK: DN.u.uLampK }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute vec4 lampada; varying vec2 vU;   // centro, mezza larghezza
+        void main() { vU = position.xy * 0.5 + 0.5; vec4 mv = viewMatrix * vec4(lampada.xyz, 1.0); mv.xy += position.xy * lampada.w;
+          mv.xyz *= 1.0 - min(0.4, 0.5 * lampada.w / length(mv.xyz)); gl_Position = projectionMatrix * mv; }   // un po' verso chi guarda, sulla stessa linea: il muro o il palo dietro la lampada non lo tagliano`,
+      fragmentShader: `uniform sampler2D map; uniform float uLampK; varying vec2 vU;
+        void main() { gl_FragColor = vec4(texture2D(map, vU).rgb * vec3(1.0, 0.74, 0.42) * (2.4 * uLampK), 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }));
+    this.m.name = 'aloni'; this.m.frustumCulled = false; this.m.renderOrder = 3; this.m.visible = false; scene.add(this.m); this.vecchi = true;
+  }
+  // riquadri: quelli in scena, con le loro lampade in t.lamps (5 numeri l'una). Si rifà solo quando ne arriva o se ne va uno (vecchi), e solo a luci accese
+  passo(tiles) {
+    this.m.visible = DN.lamps > 0.01 && (this.vecchi || this.g.instanceCount > 0); if (!this.m.visible || !this.vecchi) return; this.vecchi = false; const riquadri = [...tiles.values()];
+    let n = 0; for (const t of riquadri) if (t.ready && t.lamps) n += t.lamps.length / 5;
+    if (n > this.max) { this.max = Math.ceil(n * 1.5) + 64; this.g.dispose(); this.g.setAttribute('lampada', new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)); }
+    const a = this.g.attributes.lampada; this.g.instanceCount = n; if (!n) return;
+    let o = 0; for (const t of riquadri) if (t.ready && t.lamps) for (let k = 0; k < t.lamps.length; k += 5) { const A = a.array, L = t.lamps; A[o++] = L[k]; A[o++] = L[k + 1]; A[o++] = L[k + 2]; A[o++] = Math.min(1.5, 0.35 + 0.16 * L[k + 3] / 4.6); }   // più piccolo attorno alle lanterne basse
+    a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true;
+  }
+}
 
 // ---- Luci della città. I lampioni (e i fari) più vicini alla camera fanno luce davvero: una luce diffusa e larga che
 // illumina strada, marciapiedi e la parte bassa delle facciate (più forte verso il basso, sopra i lampioni si va nel buio),
