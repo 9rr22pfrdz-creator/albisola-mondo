@@ -530,7 +530,7 @@ export class Board {
         }
       }
       if (t > L.drag[1] - 0.05 && t < L.fling + 0.25) { const e = bell(t, L.drag[1] - 0.05, L.fling + 0.25); T.la = lerp(T.la, -1.5, e); T.ra = lerp(T.ra, -1.5, e); T.lf = lerp(T.lf, -0.3, e); T.rf = lerp(T.rf, -0.3, e); T.lean += 0.25 * e; T.chestZ = s * 0.5 * e; }
-      if (t >= L.fling && this.GR && t < L.fling + 0.2) { const e = 1 - seg(t, L.fling, L.fling + 0.2); for (const q of ['la', 'ra', 'lf', 'rf', 'lz', 'rz']) T[q] = lerp(T[q] ?? this.GR[q], this.GR[q], e); }
+      if (t >= L.fling && this.GR && t < L.fling + 0.2) { const e = 1 - seg(t, L.fling, L.fling + 0.2); for (const q of ['la', 'ra', 'lf', 'rf', 'lz', 'rz']) { const d = q === 'lz' ? -T.az : T.az; T[q] = lerp(T[q] ?? d, this.GR[q] ?? d, e); } }
     }
     plant(T, 1); if (t < L.step[0]) this.feet(T, t, seg(t, 0, 0.1));
     // dentro: nel vano della portiera, una gamba oltre la soglia, giù con la schiena curva e la testa sotto il montante, seduto, l'altra
