@@ -1,5 +1,5 @@
-// Comandi di volo (gt59): traduce tastiera, dita e joypad negli ingressi di js/volo.js (pitch, roll, yaw, thr, brk).
-//   levetta (telefono: la zona dello sterzo diventa a due assi; joypad: levetta sinistra; tastiera: frecce o WASD)
+// Comandi di volo (gt59): traduce tastiera, dita e controller negli ingressi di js/volo.js (pitch, roll, yaw, thr, brk).
+//   levetta (telefono: la zona dello sterzo diventa a due assi; controller: levetta sinistra; tastiera: frecce o WASD)
 //     di lato inclina, tirata verso di sé (giù) alza il muso, spinta avanti (su) lo abbassa. «inverti» scambia su e giù
 //   GAS (Maiusc, il grilletto del gas, zona GAS) alza la manetta, FRENO (Spazio, il grilletto del freno, zona FRENO) la abbassa; sull'elicottero sale e scende
 //   timone: Q ed E, i due tasti del controller (js/pad.js), i due pulsanti sul telefono (touch.yawL, touch.yawR)

@@ -1922,7 +1922,7 @@ function mapSel(q) {
     sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
   }
 }
-const mapMira = (v) => $('#mapMira').classList.toggle('hide', !v);   // mirino al centro: solo con tastiera e joypad
+const mapMira = (v) => $('#mapMira').classList.toggle('hide', !v);   // mirino al centro: solo con tastiera e controller
 function mapVia() { if (MAP.pin) { mapSel(null); MAP.pin = null; mapBar(); } }   // ci si sposta: il punto scelto non vale più
 function mapCentro() {   // sceglie quello che sta sotto il mirino: il simbolo più vicino, o il punto
   const cv = $('#mapC'), h = MAP.hits.map((o) => [Math.hypot(o[0] - cv.clientWidth / 2, o[1] - cv.clientHeight / 2), o[2]]).sort((m, n) => m[0] - n[0])[0];
@@ -2479,7 +2479,7 @@ function updateCamera(dt) {
 
 // ---------------- a piedi
 let stepPh = 0, quayT = -99;
-// (gt63) in caduta libera e sotto la vela: la levetta (o WASD, o il joypad) guida, F o Spazio aprono, il resto è guardarsi intorno. Le pose
+// (gt63) in caduta libera e sotto la vela: la levetta (o WASD, o il controller) guida, F o Spazio aprono, il resto è guardarsi intorno. Le pose
 // sono in js/lancio.js (hero.lancio); APPESO e CADUTA servono al corpo di prima, quando quello nuovo non c'è
 const APPESO = { seat: 0.95, lean: 0.06, arm: 2.75, el: 0.4, thigh: 0.62, knee: 0.5 }, CADUTA = { seat: 0.95, lean: 1.4, arm: 2.1, el: 0.8, thigh: -0.3, knee: 0.9 };
 function updatePara(dt) {

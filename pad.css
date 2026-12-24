@@ -20,14 +20,14 @@ i.tasto{font-style:normal}
 @media (prefers-reduced-motion:reduce){#ruota,#ruota>div{transition:none}}
 
 /* ---------- pagina Controller */
-.pdT{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,1.1fr) minmax(0,1fr);gap:8px 18px;align-items:center;container-type:inline-size}
+.pdT{container-type:inline-size}.pdG{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,1.1fr) minmax(0,1fr);gap:8px 18px;align-items:center}
 .pdD{min-width:0}.pdC{width:100%;height:auto;display:block}
 .pdC .co{fill:rgba(23,65,156,.5);stroke:var(--cielo);stroke-width:2.5}.pdC g{fill:rgba(243,241,234,.1);stroke:rgba(243,241,234,.4);stroke-width:1.5}.pdC g.si{fill:var(--giallo);stroke:var(--notte)}
 .pdR{display:flex;align-items:center;gap:9px;padding:5px 0;border-top:1px solid var(--filo);font-size:14px;line-height:1.25;min-height:30px}.pdR:first-child{border-top:0}
 .pdR span{flex:none;display:flex;gap:2px}.pdR em{font-style:normal;color:rgba(243,241,234,.9);min-width:0}
 .pdL:first-child .pdR{flex-direction:row-reverse;text-align:right}
 /* poco posto: il disegno sopra e sotto due colonne */
-.stretto .pdT{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:4px 16px}.stretto .pdD{grid-column:1/3;grid-row:1;justify-self:center;width:min(230px,70%)}.stretto .pdL:first-child .pdR{flex-direction:row;text-align:left}.stretto .pdR{font-size:13px}
+@container (max-width:470px){.pdG{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:4px 16px}.pdD{grid-column:1/3;grid-row:1;justify-self:center;width:min(210px,64%)}.pdL:first-child .pdR{flex-direction:row;text-align:left}.pdR{font-size:13px}}
 
 /* ---------- telefono: col controller in mano spariscono pulsanti e zone di tocco; tornano al primo dito (js/padgioco.js) */
 body.touch.pad #touch,body.touch.pad #bCam,body.touch.pad #bBack{display:none}

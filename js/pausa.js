@@ -139,7 +139,7 @@ const GRUPPI = {
 export class Pausa {
   constructor(X) {
     this.X = X; this.open = false; this.s = 0; this.pila = []; this.mem = {}; this.fuoco = -1; this.daz = []; this.chiede = null; this.pad = null; this.rip = 0;
-    this.mezzo = X.isTouch ? 2 : 0;   // 0 tastiera, 1 joypad, 2 telefono: i comandi mostrati sono quelli di chi sta giocando
+    this.mezzo = X.isTouch ? 2 : 0;   // 0 tastiera, 1 controller, 2 telefono: i comandi mostrati sono quelli di chi sta giocando
     this.vediCom = null;
     const $ = (s) => document.querySelector(s);
     this.$ = { menu: $('#menu'), dove: $('#pzDove'), ora: $('#pzOra'), soldi: $('#pzSoldi'), tabs: $('#pzTabs'), tit: $('#pzTit'), campo: $('#pzCampo'), voci: $('#pzVoci'), fondo: $('#pzFondo'), det: $('#pzDet'), tasti: $('#pzTasti'), nota: $('#pzNota') };
@@ -264,7 +264,7 @@ export class Pausa {
     D.scrollTop = 0;   // anche dopo averla riempita: se no il browser può tenere lo scorrimento della scheda di prima (gt59)
   }
 
-  // ---------------- comandi: tastiera (da main.js), joypad
+  // ---------------- comandi: tastiera (da main.js), controller
   key(e) {
     const c = e.code; if (['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(c) || e.metaKey || e.ctrlKey) return;
     e.preventDefault(); this.usa(0);

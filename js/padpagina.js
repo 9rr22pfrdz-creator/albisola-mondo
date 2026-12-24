@@ -20,9 +20,9 @@ function disegno(T) {
 // il riquadro di un contesto
 export function tavolaPad(D, joy, ctx) {
   const T = joy.tavola(ctx); if (ctx in { menu: 1, mappa: 1 }) T.su = T.giu = T.sx = T.dx = [ctx === 'menu' ? 'Scegli, cambia' : 'Sposta la mappa'];
-  const croce = T.su && ['giu', 'sx', 'dx'].every((k) => T[k] === T.su), W = el('div', 'pdT'), riga = (k, t, h) => el('div', 'pdR', `<span>${h || joy.disegno(k)}</span><em>${t.map(testo).join('<br>')}</em>`);
+  const croce = T.su && ['giu', 'sx', 'dx'].every((k) => T[k] === T.su), W = el('div', 'pdG'), E = el('div', 'pdT'), riga = (k, t, h) => el('div', 'pdR', `<span>${h || joy.disegno(k)}</span><em>${t.map(testo).join('<br>')}</em>`);
   const lato = (L) => { const c = el('div', 'pdL'); for (const k of L) { if (croce && (k === 'giu' || k === 'sx' || k === 'dx')) continue; if (T[k]) c.append(riga(k, T[k], croce && k === 'su' ? joy.disegno('su') + joy.disegno('giu') + joy.disegno('sx') + joy.disegno('dx') : '')); } return c; };
-  const [A, B] = LATI.map(lato); W.append(A, el('div', 'pdD', disegno(T)), B); D.append(W);
+  const [A, B] = LATI.map(lato); W.append(A, el('div', 'pdD', disegno(T)), B); E.append(W); D.append(E);
 }
 // le voci della pagina: lo schema e un contesto per volta; si apre su quello in cui si è
 export function paginaPad(X, h3) {

@@ -1,4 +1,4 @@
-// Pulsanti, suggerimenti e joypad (gt58). Il gioco (js/main.js) dice ogni decimo di secondo com'è messo chi gioca (stato());
+// Pulsanti, suggerimenti (gt58). Il gioco (js/main.js) dice ogni decimo di secondo com'è messo chi gioca (stato());
 // qui si decide che cosa si vede: quali pulsanti sul telefono e con che icona e parola, quali suggerimenti col tasto sul computer.
 // Si scrive sul DOM solo quando qualcosa cambia.
 import { icona, metti } from './icone.js?v=gt65';
@@ -48,7 +48,7 @@ export class Comandi {
     if (N) { metti(b, N.ev ? 'spunto' : 'nos', N.ev ? 'SPUNTO' : 'NOS'); const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.08); } }
     this.suggerisci(dt, s, g, sali, str, N);
   }
-  // suggerimenti col tasto (computer e joypad): compaiono quando servono e poi si tolgono da soli
+  // suggerimenti col tasto (computer e controller): compaiono quando servono e poi si tolgono da soli
   tasto(a) { const q = this.pad && this.joy.scritta(a); return this.pad ? (q ? q.html : '') : TASTI[a] ? `<span class="tasto">${TASTI[a]}</span>` : ''; }
   suggerisci(dt, s, g, sali, str, N) {
     this.via += dt; if (s.v !== this.v || g !== this.g) { this.v = s.v; this.g = g; this.via = 0; this.fermo = 0; this.nosT = 0; }

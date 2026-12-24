@@ -97,7 +97,8 @@ const ALTRE = {
   dieciF: { b: [1, 2, 0, 3, 4, 5, 8, 9, 10, 11], r: [2, 5], g: [3, 4], t: [6, 7], hat: 9 },   // dieci assi e croce in un asse solo
   resto: { b: [0, 1, 2, 3, 4, 5, 8, 9, 10, 11], r: [2, 3], t: [6, 7], hat: 9, c: [12, 13, 14, 15] },
 };
-const forme = (id) => /dual(sen|sho)|\bps[345]\b|054c/i.test(id), scambiate = (id) => /057e|joy-?con|pro controller/i.test(id);
+// chi è: dal numero del costruttore dentro l'id, o da un pezzo del nome quando il browser dà solo quello (Safari); se sbaglia c'è la scelta nelle opzioni
+const forme = (id) => /054c|dual(sen|sho)/i.test(id), scambiate = (id) => /057e|joy.?con|^pro contr/i.test(id);
 export const tipoPad = (id = '') => (forme(id) ? 'forme' : scambiate(id) ? 'posizione' : 'lettere');
 function altra(g) { const n = g.axes.length, f = forme(g.id); return n >= 10 ? (f ? ALTRE.dieciF : ALTRE.resto) : n >= 8 ? (f ? ALTRE.ottoF : ALTRE.otto) : ALTRE.resto; }
 const vale = (b) => (b ? (typeof b === 'number' ? b : b.value > 0 ? b.value : b.pressed ? 1 : 0) : 0);   // certi controller danno solo «premuto»
