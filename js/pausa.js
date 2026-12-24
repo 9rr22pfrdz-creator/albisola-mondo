@@ -20,7 +20,7 @@ const COM = [
     ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],
     ['Sgommata da fermo: sterza per girarti', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
-    ['NOS, se è montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
+    ['NOS o spunto, se montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
     ['Marce, col cambio manuale', 'Q E', 'LB RB', '+ e −'],
     ['Scendi, anche in corsa', 'F|Invio', 'Y', '@scendi oltre i 15 km/h ci si butta'],
     ['Clacson o sirena', 'H', 'L3', '@clacson'],
