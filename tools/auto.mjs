@@ -32,8 +32,8 @@ PR.forEach((v, i) => { if (A.autoDi(v.P)) si(tutte(v).every((g, k) => g !== senz
 // chi prova ogni forma: i veicoli che la usano; se nessuno la usa, o le misure sono cambiate, un veicolo finto con le misure scritte nel file
 const usa = (v, k) => !v.hero && !v.two && !v.boat && !v.plane && v.P.mod === k, num = (x) => (typeof x === 'boolean' ? +x : x), giusto = (v, k) => Object.entries(H.forme[k].P).every(([q, x]) => num(x) === num(v.P[q]));
 function finto(k) {
-  const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails']) if (!(q in Pf)) delete P[q];
-  const v = { ...b, k: 'prova di ' + k, P, mod: k, s: k, o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
+  const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails', 'aperta', 'spoiler']) if (!(q in Pf)) delete P[q];
+  const v = { ...b, k: 'prova di ' + k, P, mod: null, s: k, o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
 }
 // quello che serve quando la guidata non c'è ancora, non arriva, arriva sbagliata o non serve più (gt65)
 const aspetta = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -54,7 +54,7 @@ async function attesa(k, v) {
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), vetro = (pm) => pm > 5.5 && pm < 7;
 // triangoli [ax..cz, pm, pezzo] di una geometria indicizzata
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
-const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davanti destra', 'portiera dietro sinistra', 'portiera dietro destra', 'paraurti davanti', 'paraurti dietro', 'portellone'], LASTRE = { W: 'parabrezza', R: 'lunotto', S: 'vetro davanti', Q: 'vetro dietro' };
+const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davanti destra', 'portiera dietro sinistra', 'portiera dietro destra', 'paraurti davanti', 'paraurti dietro', 'portellone'], LASTRE = { W: 'parabrezza', R: 'lunotto', S: 'vetro davanti', Q: 'vetro dietro', T: 'tetto di vetro' };
 const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
 for (const nome of FA) {
   qui = nome; const chi = VEHICLES.filter((v) => usa(v, nome)), buoni = chi.filter((v) => giusto(v, nome)), Pf = H.forme[nome].P;
@@ -78,13 +78,13 @@ function controlla(v) {
       if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 0.01)) nn++; if (!(c[i] >= 0 && c[i] <= 1.001) || !(p[i] === p[i])) cc++; }
     const s = g.userData.gStart ?? g.index.count, a = new THREE.Vector3(), q = new THREE.Vector3(), I = g.index.array;
     for (const t of faccie(g)) {
-      const gl = t.pm.map(vetro); if (gl.some((x) => x !== (t.i >= s))) ord++; for (const x of t.pm) if (![0, 1, 1.25, 2, 3, 8].includes(x) && !vetri.some((w) => Math.abs(w - x) < 1e-4)) cod.add(x);
+      const gl = t.pm.map(vetro); if (gl.some((x) => x !== (t.i >= s))) ord++; for (const x of t.pm) if (![0, 0.25, 1, 1.25, 2, 3, 8].includes(x) && !vetri.some((w) => Math.abs(w - x) < 1e-4)) cod.add(x);
       a.set(t.P[1][0] - t.P[0][0], t.P[1][1] - t.P[0][1], t.P[1][2] - t.P[0][2]); q.set(t.P[2][0] - t.P[0][0], t.P[2][1] - t.P[0][1], t.P[2][2] - t.P[0][2]); a.cross(q); if (a.length() < 1e-9) { nul++; continue; }
       const j = I[t.i] * 3, k2 = I[t.i + 1] * 3, k3 = I[t.i + 2] * 3; tot++; if (a.x * (n[j] + n[k2] + n[k3]) + a.y * (n[j + 1] + n[k2 + 1] + n[k3 + 1]) + a.z * (n[j + 2] + n[k2 + 2] + n[k3 + 2]) < 0) rov++;
     }
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
-    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails ? 0.12 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
+    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails ? 0.12 : P.spoiler === 'wing' ? 0.2 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
     si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < 0.02, `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
@@ -97,10 +97,12 @@ function controlla(v) {
   const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed ? [] : [8]), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
   for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && Q[a].n === Q[z].n && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
-  Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
-  for (const k of ['W', 'S+', 'S-', ...(P.panel || P.bed ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
+  Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
+  // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
+  for (const k of ['W', ...(P.aperta ? [] : ['S+', 'S-']), ...(P.panel || P.bed || P.aperta || m.att.posti === 2 ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
+  if (P.aperta) for (const k of lastre.keys()) si(k === 'W', `senza tetto, ma c'è la lastra ${k}`);
   if (P.panel) for (const k of ['Q+', 'Q-']) si(!lastre.has(k), `fianchi ciechi, ma c'è la lastra ${k}`);
-  for (const [k, w] of [['S+', 2], ['S-', 3], ['Q+', 4], ['Q-', 5], ['W', 0], ['R', 8]]) if (lastre.has(k)) si(lastre.get(k).has(Q[w] ? w : 0), `la lastra ${k} (${LASTRE[k[0]]}) non sta sul pezzo ${Q[w] ? w : 0} ma su ${[...lastre.get(k).keys()]}`);
+  for (const [k, w] of [['S+', 2], ['S-', 3], ['Q+', 4], ['Q-', 5], ['W', 0], ['T', 0], ['R', 8]]) if (lastre.has(k)) si(lastre.get(k).has(Q[w] ? w : 0) || (k === 'R' && Lay.hatch && lastre.get(k).has(0)), `la lastra ${k} (${LASTRE[k[0]]}) non sta sul pezzo ${Q[w] ? w : 0} ma su ${[...lastre.get(k).keys()]}`);
   // punti di attacco sulla lamiera
   const mesh = new THREE.Mesh(drive, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), RC = new THREE.Raycaster(), tira = (o, d, max = 9) => { RC.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); RC.far = max; return RC.intersectObject(mesh, false)[0]; };
   mesh.updateMatrixWorld(true); const at = m.att, su = (nome, p, n, tol) => { const h = tira(p.map((x, k) => x + n[k] * 0.12), n.map((x) => -x), 0.4), d = h ? h.distance - 0.12 : null; si(d !== null && Math.abs(d) <= tol, `att ${nome}: ${d === null ? 'nessuna lamiera sotto' : 'a ' + (d * 100).toFixed(1) + ' cm dalla lamiera'}`); };
@@ -122,6 +124,7 @@ function controlla(v) {
     let arco = 0; for (const t of PZ) for (const q of t) if (Math.abs(q[2] - z) < 0.12 && q[1] > r && q[1] < 2 * r + 0.12) arco = Math.max(arco, q[0]);   // il fianco vero sopra la ruota: gli archi possono essere allargati
     const spo = arco - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
+  // (senza tetto il parabrezza si vede anche da dietro: lì è giusto che la sua faccia di fuori sia girata)
   // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre). Vetri e ruote coprono
   for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(ala ? [['alettone di serie sulla scocca', insieme(drive, ala), 0.01]] : [])]) {
     const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = I.length, S = 0.03, N = 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
@@ -129,7 +132,7 @@ function controlla(v) {
       const u = (ax + 1) % 3, w = (ax + 2) % 3; z.fill(-1e9); chi.fill(-1);
       for (let i = 0; i < nv; i += 3) { const [a, b2, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], au = p[a + u] / S + N / 2, aw = p[a + w] / S + N / 2, bu = p[b2 + u] / S + N / 2, bw = p[b2 + w] / S + N / 2, cu = p[c + u] / S + N / 2, cw = p[c + w] / S + N / 2, D2 = (bu - au) * (cw - aw) - (bw - aw) * (cu - au); if (Math.abs(D2) < 1e-6) continue;
         for (let x = Math.ceil(Math.min(au, bu, cu)); x <= Math.max(au, bu, cu); x++) for (let y = Math.ceil(Math.min(aw, bw, cw)); y <= Math.max(aw, bw, cw); y++) { const s1 = ((x - au) * (cw - aw) - (y - aw) * (cu - au)) / D2, s2 = ((bu - au) * (y - aw) - (bw - aw) * (x - au)) / D2; if (s1 < 0 || s2 < 0 || s1 + s2 > 1) continue; const h = (p[a + ax] + (p[b2 + ax] - p[a + ax]) * s1 + (p[c + ax] - p[a + ax]) * s2) * vs, k = y * N + x; if (h > z[k] + 1e-5) { z[k] = h; chi[k] = D2 * vs > 0 ? i : -2 - i; } } }
-      for (let k = 0; k < N * N; k++) { if (chi[k] === -1) continue; const q = [0, 0, 0]; q[ax] = z[k] * vs; q[u] = (k % N - N / 2) * S; q[w] = (Math.floor(k / N) - N / 2) * S; if (ax !== 1 && q[1] < 0.2) continue; if (ax === 0 && [at.ruote.ant, at.ruote.post].some((w) => Math.hypot(q[1] - w.y, q[2] - w.z) < w.r)) continue; n++; if (chi[k] >= 0) continue; rov++; const e = 'xyz'[ax] + (vs > 0 ? '+' : '-') + (pm[I[-2 - chi[k]]] === 8 ? ' interno' : ' fuori'); (dove[e] || (dove[e] = [])).push(q.map((t) => t.toFixed(2)).join(' ')); }
+      for (let k = 0; k < N * N; k++) { if (chi[k] === -1) continue; const q = [0, 0, 0]; q[ax] = z[k] * vs; q[u] = (k % N - N / 2) * S; q[w] = (Math.floor(k / N) - N / 2) * S; if (ax !== 1 && q[1] < 0.2) continue; if (ax === 0 && [at.ruote.ant, at.ruote.post].some((w) => Math.hypot(q[1] - w.y, q[2] - w.z) < w.r)) continue; n++; if (chi[k] >= 0 || (P.aperta && ax === 2 && vs < 0 && Math.floor(pm[I[-2 - chi[k]]]) === 6)) continue; rov++; const e = 'xyz'[ax] + (vs > 0 ? '+' : '-') + (pm[I[-2 - chi[k]]] === 8 ? ' interno' : ' fuori'); (dove[e] || (dove[e] = [])).push(q.map((t) => t.toFixed(2)).join(' ')); }
     }
     si(rov < n * max, `${liv}: ${(rov / n * 100).toFixed(1)}% di facce rovesciate viste da fuori (${Object.entries(dove).map(([k, l]) => `${k}: ${l.length}, per es. ${l[l.length >> 1]}`).join('; ')})`);
   }
@@ -140,15 +143,17 @@ function controlla(v) {
     si(vuoti < n * 0.02, `ruota ${liv} lato ${s}: ${(vuoti / n * 100).toFixed(0)}% senza facce verso l'esterno`); si(cer > disco * 0.25, `ruota ${liv} lato ${s}: il metallo copre solo ${(cer / disco * 100).toFixed(0)}% del cerchio`);
   }
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
-  let dmax = 0; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false)[0]; if (h) hh = h.point.y; if (y !== null && hh !== null) dmax = Math.max(dmax, Math.abs(hh - y)); else si(false, `altezza: niente a x ${x} z ${f3(z)}`); }
-  si(dmax < 0.09, `altezza: la tabella dista fino a ${(dmax * 100).toFixed(1)} cm dalla lamiera`);
+  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false)[0]; if (h) hh = h.point.y; if (P.aperta && [[-0.07, 0], [0.07, 0], [0, -0.07], [0, 0.07]].some(([a, b]) => A.cieloAuto(m, x + a, z + b) === null)) continue;   // sul bordo dell'abitacolo aperto: lì finisce la lamiera
+    if (y !== null && hh !== null) { if (Math.abs(hh - y) > dmax) { dmax = Math.abs(hh - y); dove = `x ${x} z ${f3(z)}`; } } else si(!!P.aperta && y === null, `altezza: niente a x ${x} z ${f3(z)}`); }
+  si(dmax < 0.09, `altezza: la tabella dista fino a ${(dmax * 100).toFixed(1)} cm dalla lamiera (${dove})`);
+  if (P.aperta) si(m.att.aperta && V.aperta(v.i) && V.headRoom(v.i, C.seatFit(P).x, C.seatFit(P).z) === Infinity && A.cieloAuto(m, C.seatFit(P).x, C.seatFit(P).z) === null, 'senza tetto, ma sopra chi guida c\'è qualcosa');
   const S = C.seatFit(P), testa = S.h + 0.92 * Math.cos(S.rec), zt = S.z - 0.92 * Math.sin(S.rec); si(V.headRoom(v.i, S.x, zt, true) > testa - 0.045, `chi guida: testa a ${f3(testa)}, soffitto a ${f3(V.headRoom(v.i, S.x, zt, true))}`);
   // danni: si divide, si ammacca, si salva e si riprende
   const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); X.prep(); const ids = X.parts.map((p) => p.id).sort().join(' '); si(vuole.every((k) => ids.includes(k)), `pezzi montati ${ids}`);
   let n0 = 0; for (const e of X.def) { si(!e.m.geometry.index, 'pezzo indicizzato: non si può ammaccare'); n0 += e.m.geometry.attributes.position.count / 3; } si(n0 === tri(drive) + tri(ala) + lenti, `triangoli dopo la divisione ${n0}, prima ${tri(drive) + tri(ala) + lenti}`);
-  X.hit(0, L / 2, 0, -1, 700); X.hit(P.W, 0.2, -1, 0, 500); X.crack('W'); X.smash('S+', 1, 0); const s = JSON.parse(JSON.stringify(X.state())), M2 = V.driveModel(v.i, 0x883311), Y = new D.Dmg(M2); Y.restore(s);
-  si(JSON.stringify(Y.state().p) === JSON.stringify(s.p) && Y.broken.has('S+') && Y.state().d.length === s.d.length, 'danni salvati e ripresi diversi'); si(s.g.includes('S+'), 'il finestrino non si rompe');
-  const ray = D.rayCar(v.i, null, 3, P.hb + 0.2, S.z, -1, 0, 0); si(ray.some((q) => q.glass && q.pane === 'S+'), 'il colpo di lato non incontra il finestrino');
+  X.hit(0, L / 2, 0, -1, 700); X.hit(P.W, 0.2, -1, 0, 500); X.crack('W'); const lato = P.aperta ? 'W' : 'S+'; X.smash(lato, 1, 0); const s = JSON.parse(JSON.stringify(X.state())), M2 = V.driveModel(v.i, 0x883311), Y = new D.Dmg(M2); Y.restore(s);
+  si(JSON.stringify(Y.state().p) === JSON.stringify(s.p) && Y.broken.has(lato) && Y.state().d.length === s.d.length, 'danni salvati e ripresi diversi'); si(s.g.includes(lato), 'il vetro non si rompe');
+  const ray = D.rayCar(v.i, null, 3, P.hb + Math.min(0.2, (P.hr - P.hb) * 0.5), S.z, -1, 0, 0); if (P.aperta) { const z = S.z - 0.5 * Math.sin(S.rec); for (const [o, d, s] of [[[3, P.hb + 0.15, z], [-1, 0, 0], 'di lato'], [[S.x, 3, z], [0, -1, 0], 'dall\'alto']]) { const q = D.rayCar(v.i, null, ...o, ...d)[0]; si(!q || q.t > (s === 'di lato' ? 3 - S.x : 3 - P.hb), `il colpo ${s} non arriva a chi guida`); } } else si(ray.some((q) => q.glass && q.pane === 'S+'), 'il colpo di lato non incontra il finestrino');
   // elaborazioni: alettone montato al posto di quello di serie, scarico dal terminale del modello
   M2.tune = {}; T.applyLook(M2, { ala: 2, sca: 2, alt: 1, altS: -2 }); si(!M2.ala || !M2.ala.visible, 'l\'alettone di serie resta sotto quello montato'); si(M2.rideY <= 0 && M2.rideY >= -0.0701, `assetto ${M2.rideY}`); T.applyLook(M2, {}); si(!M2.ala || M2.ala.visible, 'tolto l\'alettone montato non torna quello di serie'); si(M2.rideY === 0, 'assetto non torna di serie');
 }

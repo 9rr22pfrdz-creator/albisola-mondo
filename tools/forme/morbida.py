@@ -7,6 +7,7 @@ SHAPES['virgola_3'] = {**SHAPES['morbida'], 'p3': True, 'bz': -.5}
 SHAPES['virgola_f'] = {**SHAPES['virgola_3'], 'panel': True}
 SHAPES['iarda'] = {**SHAPES['morbida'], 'hr': 1.53, 'tw': .76, 'dA': .88, 'dB': 1.76, 'eC': .36, 'fa': .78, 'bz': -.13, 'zf': .80, 'zd': -1.29}
 CERCHI = {   # cinque razze larghe
+    'ferro_scuro': dict(n=9, lati=16, mozzo=.60, dentro=.24, fuori=.44, col=(82, 84, 88), lato=(38, 39, 42), bordo=(92, 94, 98), piatta=True, misure=dict(r=.302, larg=.19, quota=.66)),   # acciaio verniciato di grigio scuro
     'larghe5': dict(n=5, lati=16, mozzo=.26, dentro=.25, fuori=.42, col=(186, 189, 193), lato=(92, 94, 98), bordo=(188, 191, 195), misure=dict(r=.302, larg=.19, quota=.68)),
     'coppa10': dict(n=10, lati=20, mozzo=.42, dentro=.22, fuori=.34, col=(176, 179, 183), lato=(108, 110, 114), bordo=(170, 173, 177), piatta=True, misure=dict(r=.302, larg=.19, quota=.67)),   # copricerchio a dieci fessure strette
     'coppa8': dict(n=8, lati=16, mozzo=.50, dentro=.33, fuori=.60, col=(170, 173, 177), lato=(112, 114, 118), bordo=(166, 169, 173), piatta=True, misure=dict(r=.302, larg=.19, quota=.67)),   # copricerchio a otto fessure
@@ -80,7 +81,7 @@ TRATTI['virgola_f'] = variante(TRATTI['virgola_3'],
     fianco_ap=[dict(q=[('f', -1.10, 1.100, .05), ('f', -.59, 1.070, .03), ('f', -.59, 1.374, .03), ('f', -1.18, 1.338, .05)], pm=1, col=BIANCO, giu=.010, muro=BIANCO, mpm=1)],
     muso_ap=[dict(q=[('d', 0, .610), ('d', .48, .598, .06), ('d', .60, .640, .05), ('f', 1.42, .705), ('f', 1.30, .600), ('f', 1.30, .165), ('d', 0, .165)], col=PLAST, lontana=1), *TRATTI['virgola_3']['muso_ap'][1:3]],
     coda_ap=[dict(q=[('r', 0, .676), ('r', .55, .676), ('r', .66, .732), ('f', -1.80, .740), ('f', -1.52, .600), ('f', -1.52, .165), ('r', 0, .165)], col=PLAST, lontana=1), *TRATTI['morbida']['coda_ap'][1:]],
-    targa_post=dict(col=NERO), maniglia_col=NERO, specchio=dict(col=PLAST), sottoporta=(.262, .256), ruota='ferro')
+    targa_post=dict(col=NERO), maniglia_col=NERO, specchio=dict(col=PLAST), sottoporta=(.262, .256), ruota='ferro_scuro')
 # faccia sua: muso corto col becco in tinta che scende su una presa ovale, tre trattini di luce, vetri più grandi, fanali ad ala piegata sotto il lunotto
 TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.53),
     cintura=[(-1.95, 1.100), (-1.3, 1.068), (-.9, 1.040), (-.2, .992), (.4, .955), (.9, .928), (2.0, .86)],

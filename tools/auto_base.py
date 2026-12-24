@@ -141,35 +141,61 @@ def ammorbidisci(t, ang=40, n0=None):   # normali per spigolo: media pesata dell
     return out
 
 # ---- falda: un pezzo di pelle visto da una vista, coi contorni esatti. Le regioni (vetro, faro, griglia, fuga...) si sovrappongono
-# in ordine: vince l'ultima. giu: quanto è incassata (metri lungo la normale, negativo = sporge); fra due quote diverse si alza la parete.
+# in ordine: vince l'ultima. giu: quanto è incassata (metri lungo la normale, negativo = sporge; anche una funzione dei punti: un fondo in discesa); fra due quote diverse si alza la parete.
 # onde: funzioni (punti -> metri verso dentro) che piegano la pelle senza pareti (labbro degli archi, bombatura d'un fanale)
 class Falda:
     def __init__(s, pelle, vista, contorno, scala=(1., 1.), pm=1, col=BIANCO, pez=0, buio=1., centro=False):
-        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.tra = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False; s.onde = []; s.torce = pelle.torce
+        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.tra = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False; s.onde = []; s.luce = []; s.torce = pelle.torce
     def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir)); return s
     def pezzo(s, p3, pez): s.pez.append((np.asarray(p3, float), pez)); return s
     def linea(s, p3, viva=False): p3 = np.asarray(p3, float); s.lin.append(p3); viva and s.vive.append(p3); return s   # viva: spigolo della superficie, le normali si prendono ben separate dalle due parti
     def punti(s, p3, r=.03): s.pun.append((np.asarray(p3, float).reshape(-1, 3), r)); return s   # punti della superficie dentro la falda: si tengono quelli a più di r (3D) dai contorni e dagli altri
     def trama(s, G, r=.03): G = np.asarray(G, float); s.tra.append((G, np.broadcast_to(np.asarray(r, float), G.shape[:2]).reshape(-1))); return s   # griglia di punti [righe][colonne] della superficie, legati in fila per riga e per colonna: è l'ordito che tiene continui i riflessi. Cade chi sta a meno di r dai contorni
-    def fuga(s, p3, larga=.006, lato=0, prof=0., smusso=(1, BIANCO), **k):   # striscia lungo una linea: lato 0 a cavallo, +1 / -1 tutta da una parte; prof: quanto è profonda
+    def fuga(s, p3, larga=.006, lato=0, prof=0., smusso=(1, BIANCO), **k):   # striscia lungo una linea: lato 0 a cavallo, +1 / -1 tutta da una parte; prof: quanto è profonda. Codice 17: una linea sulla vernice, che da lontano (più sottile di un pixel) il gioco schiarisce, se no diventa una fila di puntini
         p = np.asarray(p3, float); t = np.gradient(p, axis=0); n = s.S.normale(p); b = np.cross(n, t); b /= np.maximum(np.linalg.norm(b, axis=1), 1e-12)[:, None]
         for i in range(1, len(p) - 1):   # agli angoli la striscia tiene la larghezza
             a, c = p[i] - p[i - 1], p[i + 1] - p[i]; q = (a @ c) / max(np.linalg.norm(a) * np.linalg.norm(c), 1e-12); b[i] /= max(.5, math.sqrt((1 + min(1, q)) / 2))
         x0, x1 = (-.5, .5) if lato == 0 else (0, lato); nastro = lambda a, c: s.sulx(np.concatenate([p + b * larga * (x0 + (x1 - x0) * a), (p + b * larga * (x0 + (x1 - x0) * c))[::-1]]))
-        if not prof: return s.regione(nastro(0, 1), **{'pm': 0, 'col': (7, 7, 8), 'buio': 1., **k})
+        k = {'pm': 17 if smusso[0] in (1, 15) else 0, 'col': (7, 7, 8), **k}
+        if not prof: return s.regione(nastro(0, 1), **{'buio': 1., **k})
         # solco vero: due bordi smussati del colore della lamiera che scendono, e il fondo scuro
-        s.regione(nastro(0, 1), pm=smusso[0], col=smusso[1], buio=1.); s.reg[-1]['conca'] = len(s.reg); s.reg[-1]['segue'] = smusso == (1, BIANCO); s.regione(nastro(.24, .72), **{'pm': 0, 'col': (7, 7, 8), 'buio': .5, **k, 'giu': prof}); s.reg[-1]['solco'] = True; return s
+        s.regione(nastro(0, 1), pm=smusso[0], col=smusso[1], buio=1.); s.reg[-1]['conca'] = len(s.reg); s.reg[-1]['segue'] = smusso == (1, BIANCO); s.regione(nastro(.24, .72), **{'buio': .5, **k, 'giu': prof}); s.reg[-1]['solco'] = True; return s
     def sulx(s, p):
         if s.centro: p[:, 0] = np.where(p[:, 0] < 3e-4, 0, p[:, 0])
         return p
-    def onda(s, f): s.onde.append(f); return s
+    def onda(s, f, luce=1.): s.onde.append(f); s.luce.append(luce); return s   # luce: quanto la piega si vede nelle normali. Un bordo che gira in un triangolo solo piega la luce al massimo quanto lui, se no di striscio specchia bianco
     def gonfia(s, p3, h, w):   # bombatura: dentro il contorno la pelle sporge di h, partendo da zero sul bordo e in w metri
-        p3 = np.asarray(p3, float); q = s.v.a2(p3); return s.onda(lambda P: np.where(dentro(s.v.a2(P), q), -h * passa(distanza(P, p3, np.roll(p3, -1, 0)), -.35 * w, w) + h * passa(0, -.35 * w, w), 0.))
+        p3 = np.asarray(p3, float); q = s.v.a2(p3); a, b = p3, np.roll(p3, -1, 0); k = ~((np.abs(a[:, 0]) < 1e-6) & (np.abs(b[:, 0]) < 1e-6)); a, b = a[k], b[k]; return s.onda(lambda P: np.where(dentro(s.v.a2(P), q), -h * passa(distanza(P, a, b), -.35 * w, w) + h * passa(0, -.35 * w, w), 0.))   # mezza figura: sulla mezzeria non c'è bordo
     def piega(s, P): return sum((f(P) for f in s.onde), np.zeros(len(P)))
     def normale(s, P, h=.0012, largo=.0015):   # largo: passo della misura sulla pelle (uno, o uno per punto)
         n = s.S.normale(P, largo)
         if not s.onde: return n
-        g = np.stack([s.piega(P + h * e) - s.piega(P - h * e) for e in np.eye(3)], 1) / (2 * h); g -= (g * n).sum(1)[:, None] * n; n = n + g; return n / np.linalg.norm(n, axis=1)[:, None]
+        pi = lambda P: sum((f(P) * k for f, k in zip(s.onde, s.luce)), np.zeros(len(P))); g = np.stack([pi(P + h * e) - pi(P - h * e) for e in np.eye(3)], 1) / (2 * h); g -= (g * n).sum(1)[:, None] * n; n = n + g; return n / np.linalg.norm(n, axis=1)[:, None]
+    def diagonali(s, f, uv, P3, legati):   # fra due triangoli vicini la diagonale che segue meglio la luce: quella a metà della quale la normale vera somiglia di più alla media dei suoi capi. Stessi punti, stessi triangoli, e i riflessi non fanno denti
+        n = s.S.normale(P3); q2 = uv * s.k2; ar = lambda a, b, c: (q2[b, 0] - q2[a, 0]) * (q2[c, 1] - q2[a, 1]) - (q2[b, 1] - q2[a, 1]) * (q2[c, 0] - q2[a, 0]); f = f.copy(); w = ar(*f.T) < 0; f[w] = f[w][:, ::-1]; viva = np.zeros(len(uv), bool); memo = {}
+        for l in s.vive:
+            for a, b in zip(l, l[1:]): e = b - a; L = e @ e; t = np.clip((P3 - a) @ e / max(L, 1e-14), 0, 1); viva |= np.linalg.norm(P3 - a - np.outer(t, e), axis=1) < 6e-4
+        def errore(E):   # gradi fra la normale vera a metà del lato e la media dei capi
+            nuovi = [e for e in dict.fromkeys(E) if e not in memo]
+            if nuovi: i, j = np.array(nuovi).T; m = s.S.punto(s.v, (uv[i] + uv[j]) / 2, vuoto=True); k = ~np.isnan(m).any(1); h = n[i] + n[j]; h /= np.linalg.norm(h, axis=1)[:, None]; r = np.full(len(i), 99.); r[k] = np.degrees(np.arccos(np.clip((s.S.normale(m[k]) * h[k]).sum(1), -1, 1))); memo.update(zip(nuovi, r))
+            return np.array([memo[e] for e in E])
+        for _ in range(4):
+            lati = {}; [lati.setdefault((min(t[j], t[j - 1]), max(t[j], t[j - 1])), []).append(i) for i, t in enumerate(f.tolist()) for j in range(3)]; C = []
+            for (a, b), t in lati.items():
+                if len(t) != 2 or (a, b) in legati or viva[a] or viva[b]: continue
+                c, d = [int(next(v for v in f[i] if v != a and v != b)) for i in t]; k = [abs(ar(*x)) for x in ((a, b, c), (a, b, d), (c, d, a), (c, d, b))]
+                if viva[c] or viva[d] or ar(c, d, a) * ar(c, d, b) >= 0 or min(k[2:]) < .6 * min(k[:2]) or (min(c, d), max(c, d)) in lati: continue
+                C.append((a, b, c, d, *t))
+            if not C: break
+            e0, e1 = errore([(a, b) for a, b, *_ in C]), errore([(min(c, d), max(c, d)) for _, _, c, d, *_ in C]); g = e0 - e1; presi = set(); fatti = 0
+            for i in np.argsort(-g):
+                if g[i] < .3 or e1[i] > .8 * e0[i]: continue
+                a, b, c, d, t, u = C[i]
+                if t in presi or u in presi: continue
+                presi |= {t, u}; fatti += 1
+                for x, (p, q, r) in zip((t, u), ((c, d, a), (d, c, b))): f[x] = (p, q, r) if ar(p, q, r) > 0 else (q, p, r)
+            if not fatti: break
+        return f
     def fai(s, Z):
         S = s.S; k2 = s.k2; V = []; V3 = []; E = []
         def anello(p3, chiuso):
@@ -198,9 +224,9 @@ class Falda:
                 if not len(pr) or np.linalg.norm(pr - a, axis=1).min() > r * .9: pr = np.concatenate([pr, a[None]]); inn = np.concatenate([inn, b[None]])
         nc = len(s.con)
         for prova in range(5):   # un lato che taglia dentro la curva della pelle (corda troppo lunga), o fra due capi con la luce diversa, prende un punto in mezzo, e si rifà
-            cv, _, cf, ov, _, _ = delaunay_2d_cdt([Vector(q) for q in V + (inn * k2).tolist()], E, [], 0, 1e-5, True)
+            cv, ce, cf, ov, oe, _ = delaunay_2d_cdt([Vector(q) for q in V + (inn * k2).tolist()], E, [], 0, 1e-5, True)
             uv = np.array([tuple(v) for v in cv]) / k2; f = np.array([tuple(t) for t in cf], int); c = uv[f].mean(1); k = dentro(c, con); f, c = f[k], c[k]
-            a = uv[f]; u, w = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]; k = np.abs(u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]) > 1e-9; f, c = f[k], c[k]
+            a = uv[f]; u, w = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]; k = np.abs(u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]) > 1e-12; f, c = f[k], c[k]
             P3 = np.zeros((len(uv), 3)); nuovi = []; orlo = np.zeros(len(uv), bool)
             for i, o in enumerate(ov):
                 orlo[i] = any(w < nc for w in o); o = [w for w in o if w < len(V)]
@@ -219,18 +245,19 @@ class Falda:
             for i in q:
                 if np.isnan(m[i]).any() or all(np.linalg.norm(m[i] - m[j]) > .022 for j in tieni): tieni.append(i)
             inn = np.concatenate([inn, um[tieni]])
+        if s.torce: f = s.diagonali(f, uv, P3, {tuple(sorted(e)) for e, o in zip(ce, oe) if len(o)}); c = uv[f].mean(1)
         rid = np.zeros(len(f), int); pid = np.zeros(len(f), int) + PZ[0][1]
         for i, r in enumerate(R[1:], 1): rid[dentro(c, r['uv'])] = i
         for q, z in PZ[1:]: pid[dentro(c, q)] = z
         for i, r in enumerate(R[:]):   # dove una fuga attraversa un pezzo non verniciato (archi, soglie, inserti) i suoi bordi ne prendono colore e quota: sulla plastica nera non resta un filo in tinta
-            if not r.get('segue') or not (rid == i).any(): continue
+            if not (r.get('segue') or r['pm'] == 17) or not (rid == i).any(): continue
             k = np.nonzero(rid == i)[0]; w = np.zeros(len(k), int)
             for j in range(1, i):
-                if 'segue' not in R[j] and 'solco' not in R[j] and not R[j]['via']: w[dentro(c[k], R[j]['uv'])] = j
+                if 'segue' not in R[j] and 'solco' not in R[j] and R[j]['pm'] != 17 and not R[j]['via']: w[dentro(c[k], R[j]['uv'])] = j
             for j in np.unique(w[w > 0]):
-                if R[j]['pm'] == 0: R.append(dict(r, col=R[j]['col'], pm=0, giu=R[j]['giu'])); rid[k[w == j]] = len(R) - 1
+                if R[j]['pm'] == 0 or r['pm'] == 17 and R[j]['pm'] not in (1, 15): R.append(dict(r, pm=0, **(dict(col=R[j]['col'], giu=R[j]['giu']) if r['pm'] != 17 else dict(da=i)))); rid[k[w == j]] = len(R) - 1
         # verso dei triangoli: fuori secondo la normale della superficie
-        p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; f[w] = f[w][:, ::-1]; p = P3[f]
+        p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; u = uv[f]; u = (u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 1, 1] - u[:, 0, 1]) * (u[:, 2, 0] - u[:, 0, 0]); x = np.linalg.norm(nf, axis=1); m = x > 2e-5; x = x < 2e-6; w[x] = (u[x] < 0) ^ bool(np.median(w[m] ^ (u[m] < 0)) > .5) if m.any() else w[x]; f[w] = f[w][:, ::-1]; p = P3[f]   # una scheggia non ha un verso suo: prende quello delle altre
         # normali per spigolo prese appena dentro il triangolo: sulle pieghe si dividono, altrove si fondono
         cc = p.mean(1, keepdims=True); d = cc - p; d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-9)
         hh = np.full(p.shape[:2], S.liscia)
@@ -247,16 +274,17 @@ class Falda:
                 a0 = ns[L[0][0], L[0][1]]; g1 = [(t, j) for t, j in L if ns[t, j] @ a0 > .985]; L = [q for q in L if q not in g1]; m = n0[v] if not L and len(g1) == len(fuse[v]) else sum(ns[t, j] for t, j in g1); m = m / np.linalg.norm(m)
                 for t, j in g1: ns[t, j] = m
         if s.centro: q = np.abs(p[:, :, 0]) < 1e-6; ns[q, 0] = 0; ns /= np.linalg.norm(ns, axis=2, keepdims=True); p[q, 0] = 0
-        giu = np.array([r['giu'] for r in R]); nv_ = S.normale(P3); ond = s.piega(P3) if s.onde else np.zeros(len(P3))
+        giu = np.stack([r['giu'](P3) if callable(r['giu']) else np.full(len(P3), float(r['giu'])) for r in R]); nv_ = S.normale(P3); ond = s.piega(P3) if s.onde else np.zeros(len(P3))
         if s.centro: q = np.abs(P3[:, 0]) < 1e-6; nv_[q, 0] = 0; nv_ /= np.linalg.norm(nv_, axis=1)[:, None]; P3[q, 0] = 0
         dirv = lambda i, idx: -nv_[idx] if R[i].get('dir') is None else np.broadcast_to(np.asarray(R[i]['dir'], float), (*np.shape(idx), 3))
         for i, r in enumerate(R):
             for z in np.unique(pid[rid == i]) if (rid == i).any() else []:
                 k = (rid == i) & (pid == z)
                 if r['via'] or not k.any(): continue
-                q, n_, b_ = giu[i] + ond[f[k]], ns[k], r['buio'](P3[f[k]]) if callable(r['buio']) else r['buio']
+                q, n_, b_ = giu[i][f[k]] + ond[f[k]], ns[k], r['buio'](P3[f[k]]) if callable(r['buio']) else r['buio']
+                if callable(r['giu']): n_ = ammorbidisci(P3[f[k]] + dirv(i, f[k]) * q[..., None], 35)
                 if 'conca' in r:   # bordo smussato d'un solco: dove tocca il fondo scende alla sua quota, e lì è già buio
-                    j = r['conca']; a, b = R[j]['o']; g = np.array([any(a <= w < b for w in o) for o in ov])[f[k]]; q = q + (giu[j] - giu[i]) * g; pp = P3[f[k]] - nv_[f[k]] * q[..., None]
+                    j = r['conca']; a, b = R[j]['o']; g = np.array([any(a <= w < b for w in o) for o in ov])[f[k]]; q = q + (giu[j] - giu[i])[f[k]] * g; pp = P3[f[k]] - nv_[f[k]] * q[..., None]
                     m = np.cross(pp[:, 1] - pp[:, 0], pp[:, 2] - pp[:, 0]); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-12)[:, None]; n_ = np.where(g[..., None], m[:, None], n_ * .55 + m[:, None] * .45); n_ /= np.linalg.norm(n_, axis=2)[..., None]; b_ = np.where(g, .45, 1.) * r['buio']
                 Z.add(P3[f[k]] + dirv(i, f[k]) * q[..., None], n_, r['pm'], r['col'], b_, z)
         # pareti fra quote diverse
@@ -267,10 +295,11 @@ class Falda:
             o = ed.get((b, a))
             if o is None: continue
             i, j = rid[t], rid[o]
-            if i == j or R[i]['via'] or R[j]['via'] or giu[i] <= giu[j] + 1e-6 or R[j].get('conca') == i: continue   # t è il lato più basso
-            r = R[i] if giu[i] > 0 else R[j]; m = r['muro'] or {}
-            lo_ = [P3[q] + dirv(i, np.array([q]))[0] * (giu[i] + ond[q]) for q in (a, b)]; hi_ = [P3[q] + dirv(j, np.array([q]))[0] * (giu[j] + ond[q]) for q in (a, b)]
-            Z.quad(lo_[1], lo_[0], hi_[0], hi_[1], pm=m.get('pm', 0), col=m.get('col', r['col']), buio=m.get('buio', .7), pez=int(pid[t] if giu[i] > 0 else pid[o]))
+            gi, gj = giu[i][[a, b]], giu[j][[a, b]]
+            if i == j or R[i]['via'] or R[j]['via'] or gi.sum() <= gj.sum() + 2e-6 or R[j].get('conca') == R[i].get('da', i): continue   # t è il lato più basso
+            r = R[i] if gi.sum() > 0 else R[j]; m = r['muro'] or {}
+            lo_ = [P3[q] + dirv(i, np.array([q]))[0] * (giu[i][q] + ond[q]) for q in (a, b)]; hi_ = [P3[q] + dirv(j, np.array([q]))[0] * (giu[j][q] + ond[q]) for q in (a, b)]
+            Z.quad(lo_[1], lo_[0], hi_[0], hi_[1], pm=m.get('pm', 0), col=m.get('col', r['col']), buio=m.get('buio', .7), pez=int(pid[t] if gi.sum() > 0 else pid[o]))
         s.uv, s.f, s.P3, s.rid, s.pid = uv, f, P3, rid, pid; return s
 
 # ---- buio cotto: quanta aria vede ogni vertice entro `lungo` metri (128 direzioni fisse), con l'altra metà e la strada
@@ -289,7 +318,7 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5,
         for a, (p, nn) in enumerate(zip(Z.p, Z.n)):
             b = Z.b[a]; pm = Z.pm[a]
             for i in range(len(p)):
-                if 10 <= pm[i] <= 14: continue
+                if pm[i] in VETRI: continue
                 mn = (porte_min if 2 <= Z.z[a][i] <= 5 else dentro_min) if pm[i] == 8 else .8 if pm[i] in (2, 3, 20) else .12   # luci: una parabola chiara riempie il suo vano
                 cen = p[i].mean(0)
                 for j in range(3):
@@ -317,7 +346,7 @@ def otta(n):   # normale ottaedrica a 16 bit
     n = n / np.maximum(np.abs(n).sum(1), 1e-12)[:, None]; x, y, z = n.T; g = z < 0
     a = np.where(g, (1 - np.abs(y)) * np.where(x < 0, -1, 1), x); b = np.where(g, (1 - np.abs(x)) * np.where(y < 0, -1, 1), y)
     return np.round(np.stack([a, b], 1) * 32767).astype('<i2')
-VETRI = (10, 11, 12, 13, 14)
+VETRI = (10, 11, 12, 13, 14, 16)   # 16: tetto di vetro
 def fondi(Q, n, b, stretto=.9994, chiaro=14):   # gli spigoli nello stesso punto, con lo stesso colore e pezzo (Q), prendono una normale e un buio soli se quasi uguali (entro 2 gradi e 14/255): così i triangoli vicini hanno i vertici in comune
     g = np.unique(Q, axis=0, return_inverse=True)[1].reshape(-1); o = np.argsort(g, kind='stable'); n, b = n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None], b.copy(); t = np.nonzero(np.diff(g[o], prepend=-1))[0]
     for i, j in zip(t, np.append(t[1:], len(o))):
@@ -328,7 +357,8 @@ def fondi(Q, n, b, stretto=.9994, chiaro=14):   # gli spigoli nello stesso punto
 def blocco(F, Z, tutto_vetro=False):   # una Zuppa in vertici unici e indici; i vetri in coda
     if Z is None or not len(Z): return None
     p, n, pm, c, b, z = Z.uni(); q = np.round(p / SCALA).astype(int)
-    ar = np.cross((q[:, 1] - q[:, 0]).astype(float), (q[:, 2] - q[:, 0]).astype(float)); ok = np.linalg.norm(ar, axis=1) > 60   # via i triangoli nulli (meno di 0,3 mm²)
+    ar = np.cross((q[:, 1] - q[:, 0]).astype(float), (q[:, 2] - q[:, 0]).astype(float)); ok = np.linalg.norm(ar, axis=1) > 60   # via i triangoli nulli (meno di 0,3 mm²), ma non le schegge fra tre punti diversi: senza, lì resta una fessura dove si vede sotto
+    ok |= np.min([np.abs(q[:, i] - q[:, i - 1]).max(1) for i in range(3)], 0) > 4
     q, n, pm, c, b, z = [a[ok] for a in (q, n, pm, c, b, z)]
     vet = np.isin(pm, VETRI); o = np.argsort(vet, kind='stable'); q, n, pm, c, b, z, vet = [a[o] for a in (q, n, pm, c, b, z, vet)]
     Q = np.concatenate([q.reshape(-1, 3), np.repeat(pm, 3)[:, None], np.round(c.reshape(-1, 3)).astype(int), np.repeat(z, 3)[:, None]], 1).astype(int); n, b = fondi(Q, n.reshape(-1, 3), np.clip(b.reshape(-1), 0, 1) * 255)

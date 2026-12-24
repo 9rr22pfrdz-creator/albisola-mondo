@@ -29,7 +29,7 @@ const POOL = {
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
 const SEATS = { virgola_f: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
-export const seats = (i) => (VEHICLES[i].two ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
+export const seats = (i) => (VEHICLES[i].two || ((autoDi(VEHICLES[i].P) || {}).att || {}).posti === 2 ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
 const VMAX = new Map(), FLAT = { surfaceAt: () => 0, groundAt: () => 0, nearColliders: () => [], smash: () => null, smashWall: () => null }, GAS = { thr: 1, brk: 0, steer: 0, hand: 0 };

@@ -23,7 +23,7 @@ export const TUNE_CAT = [
 export const RIMS = [['Di serie', null], ['Nero', '#17181b'], ['Antracite', '#4a4e55'], ['Bianco', '#eef0f1'], ['Oro', '#c79a3a'], ['Bronzo', '#8a5a34'], ['Rosso', '#b3201c'], ['Cobalto', '#1f4fa8'], ['Verde acido', '#8fc62a']];
 export const NEON = [['Azzurro', '#38b6ff'], ['Blu', '#2f55ff'], ['Bianco', '#f2f5ff'], ['Verde', '#35f06a'], ['Giallo', '#ffc52e'], ['Rosso', '#ff3030'], ['Viola', '#b44bff']];
 // disegni dei cerchi: quelli di data/auto.bin (tools/auto_ruote.py), buoni per tutte le auto. Un disegno nuovo nel file è una riga in più qui, in fondo
-export const DISEGNI = [['Di serie', null], ['Dieci razze', 'razze10'], ['Sette razze', 'razze7'], ['Cinque razze doppie', 'doppie5'], ['Copricerchi pieni', 'coppa'], ['Acciaio nudo', 'ferro']];
+export const DISEGNI = [['Di serie', null], ['Dieci razze', 'razze10'], ['Sette razze', 'razze7'], ['Cinque razze doppie', 'doppie5'], ['Copricerchi pieni', 'coppa'], ['Acciaio nudo', 'ferro'], ['Cinque petali', 'petali5'], ['A raggi', 'raggi'], ['Disco', 'disco']];
 export const FLAME = [['Azzurra', '#4fb2ff'], ['Blu', '#3b5bff'], ['Verde', '#46ff8a'], ['Arancio', '#ff8a2a'], ['Rossa', '#ff3a2e'], ['Bianca', '#e8f1ff']];
 
 // ---- voci. k: prezzo di ogni stadio (quota della base del veicolo, tuneBase); st: nomi degli stadi; due: solo se vale anche sui

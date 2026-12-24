@@ -459,7 +459,7 @@ const CAR_COLOR = IN_COLOR + `
 			// da vicino la plastica rossa e le parabole sono a prismi: righe dritte e traverse che svaniscono appena non ci stanno più nei pixel
 			vec2 pr = vec2( vLoc.x - sign( vLoc.x ) * vLoc.z * 0.7, vLoc.y ) * vec2( 95.0, 80.0 ), pw = fwidth( pr ), pk = ( 0.5 - abs( fract( pr ) - 0.5 ) ) * 2.0; float pz = ( 1.0 - smoothstep( 0.25, 0.7, max( pw.x, pw.y ) ) );
 			if ( vPm < 2.5 && hi < 0.8 && hi - lo < 0.2 * hi ) { cM = 0.9; cR = 0.16; diffuseColor.rgb *= 0.5 * ( 1.0 + 0.22 * pz * ( pk.x - 0.5 ) ); } else if ( vPm > 2.5 ) { cS = 0.12; diffuseColor.rgb *= 1.0 + 0.55 * pz * ( pk.x * pk.y - 0.33 ); } }
-		else if ( ! isG ) { if ( hi < 0.0033 ) { cR = 0.35; cC = 1.0; } else if ( hi > 0.27 && hi < 0.7 && hi - lo < 0.22 * hi ) { cM = 0.85; cR = 0.3; } else if ( hi < 0.02 ) cR = 0.92; }
+		else if ( ! isG ) { if ( vPm > 0.1 ) cR = 0.55; else if ( hi < 0.0033 ) { cR = 0.35; cC = 1.0; } else if ( hi > 0.27 && hi < 0.7 && hi - lo < 0.22 * hi ) { cM = 0.85; cR = 0.3; } else if ( hi < 0.02 ) cR = 0.92; }
 	}`;
 const CAR_ROUGH = '#include <roughnessmap_fragment>\n\troughnessFactor = isI ? 0.85 : isG ? G_ROUGH : cR;';
 const CAR_METAL = '#include <metalnessmap_fragment>\n\tmetalnessFactor = isI || isG ? 0.0 : cM;';
@@ -528,19 +528,22 @@ export function freeCarMat(m) {
 export function carMaterial(ilamp = false) {
   if (!ilamp && CAR_POOL.length) return CAR_POOL.pop();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.5, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+  m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 0;   // una faccia nascosta vista proprio di taglio (sedili, bordi delle porte) è più sottile di un pixel e la sua profondità è imprecisa: affiorava in puntini neri sulla lamiera. Così si allontana quanto è ripida, le altre quasi per niente
   m.index0AttributeName = 'position';   // l'attributo buio può mancare: non deve finire al posto 0
   if (ilamp) m.defines = { USE_ILAMP: '' };   // traffico: per istanza 1 = stop accesi, + 2 = lampeggianti in funzione, + 4 = vicina (il vetro lo disegna js/glass.js, qui non c'è)
   const fin = new THREE.Vector3(), u = m.userData.u = { uPaint: { value: new Tinta((f, pol, tetto) => fin.set(f, pol, tetto)) }, uFin: { value: fin }, uAmb: { value: AMB }, uLamp: { value: new THREE.Vector3(0, 0, 0) }, uShell: { value: 1 } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp; sh.uniforms.uShell = u.uShell; sh.uniforms.uIn = uIn; sh.uniforms.uFin = u.uFin; sh.uniforms.uAmb = u.uAmb;
     sh.vertexShader = 'attribute float pm;\nattribute float buio;\nuniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute float iLamp;\nvarying float vIL;\n#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ); vFin = iA * vec3( 1.0, 0.025, 0.02 );\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz - 2.0 * iA, isP );\n#else\n\tvFin = uFin; vColor.xyz = color.xyz * mix( vec3( 1.0 ), uPaint, isP );\n#endif')
+      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ), tinta = instanceColor.xyz - 2.0 * iA; vFin = iA * vec3( 1.0, 0.025, 0.02 );\n#else\n\tvec3 tinta = uPaint; vFin = uFin;\n#endif\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), tinta, isP );')
+      // fughe fra i pannelli (0.25): da dove una linea è più sottile di un pixel si avvicina alla vernice attorno, se no si spezza in puntini neri. Da vicino è intera
+      .replace('#include <project_vertex>', '#include <project_vertex>\n\tif ( pm > 0.2 && pm < 0.3 && ( vFin.z < 0.5 || position.y < vFin.z ) ) vColor.xyz = mix( tinta, vColor.xyz, clamp( 3.6 * projectionMatrix[ 1 ][ 1 ] / max( - mvPosition.z, 0.1 ), 0.45, 1.0 ) );')
       // traffico: vicino il vetro opaco si ritira in un punto (al suo posto quello trasparente), lontano si ritira l'abitacolo
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp > 3.5 ) ) transformed = vec3( 0.0 );\n#endif');
     sh.fragmentShader = GLSL_CAR + 'uniform vec3 uLamp;\nuniform float uShell;\nuniform vec2 uIn;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\n#define vY vLoc.y\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + patchCar(sh.fragmentShader).replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\tlb *= mix( mix( 0.16, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), mix( 0.8, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), smoothstep( 1.2, 2.2, lb ) );   // luci di posizione: la plastica scura resta quasi spenta, in frenata si accende tutto\n\tlh *= 1.0 - smoothstep( 0.585, 0.61, vColor.r ) * ( 1.0 - mix( 0.05, mix( 0.22, 1.0, smoothstep( 0.82, 0.95, vColor.r ) ), smoothstep( 0.64, 0.72, vColor.r ) ) );   // accesa e la lampada: la parabola la riflette, il fondo del faro quasi niente\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y; else totalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * lb + ls * fl * 4.0 ); }');
   };
-  m.customProgramCacheKey = () => (ilamp ? 'carpm7i' : 'carpm7');
+  m.customProgramCacheKey = () => (ilamp ? 'carpm8i' : 'carpm8');
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }

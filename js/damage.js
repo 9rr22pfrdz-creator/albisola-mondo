@@ -176,11 +176,11 @@ const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliat
 export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER, TELAIO, GUSCIO, LENTE_ROTTA];
 
 // ---- vetri (gt56): ogni triangolo di vetro (attributo pm da 6 a 6.98, js/models.js) appartiene a una lastra: W parabrezza, R lunotto,
-// S finestrino davanti, Q finestrini dietro, V quelli di pulmini e corriere (uno ogni metro e mezzo), + lato guida, - l'altro
+// S finestrino davanti, Q finestrini dietro, T tetto di vetro, V quelli di pulmini e corriere (uno ogni metro e mezzo), + lato guida, - l'altro
 const isGlass = (pm) => pm > 5.5 && pm < 7;
 export function paneOf(pm, x, z) {
   let t = (pm - 6) * 2; if (t >= 1) t -= 1;
-  const k = t < 0.3 ? 'W' : t < 0.41 ? 'S' : t < 0.48 ? 'V' : t < 0.53 ? 'Q' : 'R'; if (k === 'W' || k === 'R') return k;
+  const k = t < 0.3 ? 'W' : t < 0.41 ? 'S' : t < 0.48 ? 'V' : t < 0.53 ? 'Q' : t < 0.6 ? 'R' : 'T'; if (k === 'W' || k === 'R' || k === 'T') return k;
   return k + (x > 0 ? '+' : '-') + (k === 'V' ? Math.floor(z / 1.5 + 0.5) : '');
 }
 // cosa incontra un raggio dentro la sagoma di un veicolo: (o, d) nel sistema del modello, D i suoi danni (o null: è come nuovo).

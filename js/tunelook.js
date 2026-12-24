@@ -111,10 +111,10 @@ export function neonLevel(M, k) {
 // Le ruote disegnate di data/auto.bin vanno bene su tutte: raggio della gomma dell'auto, larghezza sua, stesso ingombro di quelle di serie. Se il
 // file non è arrivato, o non ha quel disegno, resta la ruota di serie
 let FATTE = 0; quandoAuto(() => { FATTE++; });
-function ruotaDi(v, P, side, dis, hex) {
-  const n = FATTE && DISEGNI[dis] && DISEGNI[dis][1]; if (!n) return v.hero ? null : wheelGeo(P, true, side, hex);
-  const m = autoDi(v.P), R = m && m.att.ruote && m.att.ruote.ant, larg = (R && R.larg) || 0.2;
-  try { return ruotaAuto({ ruota: n, scala: 0.0001, att: { ruote: { ant: { larg } } } }, { wr: v.P.wr }, 'guidata', side, hex); } catch (e) { return v.hero ? null : wheelGeo(P, true, side, hex); }
+function ruotaDi(v, P, side, dis, hex, post = false) {
+  const n = FATTE && DISEGNI[dis] && DISEGNI[dis][1]; if (!n) return v.hero ? null : wheelGeo(P, true, side, hex, post);
+  const m = autoDi(v.P), R = m && m.att.ruote && m.att.ruote[post ? 'post' : 'ant'], larg = (R && R.larg) || 0.2;
+  try { return ruotaAuto({ ruota: n, scala: 0.0001, att: { ruote: { ant: { larg } } } }, { wr: v.P.wr }, 'guidata', side, hex); } catch (e) { return v.hero ? null : wheelGeo(P, true, side, hex, post); }
 }
 // le ruote della Maestrale sono fatte di pezzi: con un disegno scelto si nascondono quelli e se ne mostra uno solo al loro posto
 function ruotaMaestrale(w, geo) {
@@ -148,7 +148,7 @@ export function applyLook(M, t0, H = null) {
     K.rim = rk; const hex = RIMS[rim][1];
     if (H) for (const w of M.wheels) ruotaMaestrale(w, dis2 ? ruotaDi(v, P, Math.sign(w.steer.position.x) || 1, dis2, hex) : null);
     if (H) { H.rimM.color.set(hex || '#b9bec4'); H.rimM.metalness = hex ? 0.45 : 0.9; H.rimM.roughness = hex ? 0.32 : 0.25; }
-    else if (!v.two) for (const w of M.wheels) w.spin.geometry = ruotaDi(v, P, Math.sign(w.steer.position.x) || 1, dis2, hex);
+    else if (!v.two) for (const w of M.wheels) w.spin.geometry = ruotaDi(v, P, Math.sign(w.steer.position.x) || 1, dis2, hex, !w.front);
   }
   // pinze dei freni della Maestrale: si vedono fra le razze
   if (H && (K.fre || 0) !== (t.fre || 0)) { K.fre = t.fre || 0; H.calM.color.set(K.fre > 2 ? '#d9a514' : K.fre > 1 ? '#b3201c' : '#2a2a2a'); }
