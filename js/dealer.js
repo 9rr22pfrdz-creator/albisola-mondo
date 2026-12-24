@@ -30,7 +30,7 @@ const POOL = {
   tutto: BUY.filter((v) => v.two),
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
-const SEATS = { virgola_f: 2, furgoncino: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5, crosst: 5, crossq: 5, inglesina: 4, elegante: 5, ovetto: 4, duepos: 2, mensola: 6, treruote: 2, nessuno: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
+const SEATS = { virgola_f: 2, furgoncino: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5, crosst: 5, crossq: 5, inglesina: 4, elegante: 5, ovetto: 4, duepos: 2, mensola: 6, treruote: 2, nessuno: 5, signorina: 5, popolare_f: 5, signora_f: 5, prova: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
 export const seats = (i) => (VEHICLES[i].two || ((autoDi(VEHICLES[i].P) || {}).att || {}).posti === 2 ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
@@ -292,7 +292,7 @@ function shotOf(room, o, H, y0, two, solids, rels = [0.8, -0.8, 2.3, -2.3, 1.45,
     if (x < -room.hw + 0.4 || x > room.hw - 0.4 || z < 0.45 || z > room.d - 0.4) return false;
     for (const b of solids) if (b !== o && b.top > 0.6 && x > b.box[0] - 0.25 && x < b.box[2] + 0.25 && z > b.box[1] - 0.25 && z < b.box[3] + 0.25) return false;
     for (const [cx, cz, r] of rounds) if (Math.hypot(x - cx, z - cz) < r + 0.45) return false;
-    for (let k = 1; k < 10; k++) {
+    for (let k = 0; k < 10; k++) {   // da 0: neanche la camera sta dentro un'altra auto (gt68)
       const t = k / 10, px = x + (o.x - x) * t, pz = z + (o.z - z) * t; if (circHit(o, px, pz, 0.01)) break;
       for (const q of room.show) if (q.o !== o && circHit(q.o, px, pz, 0.15)) return false;
       for (const p of room.npc) if (Math.hypot(px - p.x, pz - p.z) < 0.4) return false;
