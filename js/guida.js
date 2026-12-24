@@ -6,6 +6,8 @@
 //    frenando a fondo, e col gas a tavoletta in curva la spinta cede da sola
 //  · der (0..1) è la derapata: la aprono il freno a mano, il gas senza aiuti o il kit. Dentro, lo sterzo chiede un angolo di traverso:
 //    in dentro la tiene, al centro o in controsterzo la chiude
+//  · coda (0..1, gt66) è la derapata piccola delle trazioni posteriori molto potenti con gli aiuti: gas a fondo e sterzo a fondo, il retro si
+//    allarga di una decina di gradi e gli aiuti lo tengono lì; alzando il gas o raddrizzando rientra da solo. Conta la potenza per chilo che arriva dietro
 //  · bo (0..1) è la sgommata da fermi (gas e freno insieme): il retro pattina e gira attorno alle ruote davanti dove si sterza;
 //    lasciando il freno cala in un secondo e la spinta cresce con lei
 //  · moto, scooter e biciclette passano di qui come le auto: stesso sterzo, stesse gomme, stessi freni. In più la presa di lato di due (la moto
@@ -19,6 +21,7 @@ export const GUIDA = {
   yaw: [7, 3.6], beta: [24, 14],      // aiuti: verso la curva chiesta, contro il retro che scappa (con, senza)
   lat: 1.12, latK: 0.12,             // presa di lato in più, un altro po' in città: si gira stretto quanto prima a gas alzato, ma sempre
   a0: [0.1, 0.16],                  // angolo del retro da cui si contrasta
+  coda: [180, 60, 0.21],             // da quanti W/kg alle ruote dietro il retro si allarga con gli aiuti, in quanti altri del tutto, di quanto (rad)
   boGiro: 1.2, boVia: 1.25,          // sgommata: rad/s girando a fondo, secondi per riprendere presa partendo
   due: [0.75, 0.6], pedali: [0.2, 0.6], frena: 1.25, caricoDue: 0.4,   // due ruote: presa di lato = primo + secondo · mu (moto e scooter, biciclette); presa in frenata in più, quanto carico arriva alle gomme (sono corte e alte)
   piega: 0.9, piegaW: 1.75,           // piega massima (rad, 51 gradi: ci si arriva solo al limite) e prontezza rispetto a leanW (8,5 di serie)
@@ -55,7 +58,7 @@ export function sterza(c, dt, inp) {
   let t = -c.dem * sterzoMax(c, S.mu * (c.inWater ? 0.3 : 1) * c.presa);
   if (sp > 3 && !c.air && c.u > 0) {
     const bf = Math.atan2(c.v + S.a * c.r, sp), ar = Math.atan2(c.v - S.b * c.r, sp), a0 = GUIDA.a0[ai], ex = ar - clamp(ar, -a0, a0);
-    t += (bf - c.dem * (GUIDA.pk + 0.05) - t) * c.der + ex * (ai ? 0.6 : 0.85) * (1 - c.der) * (c.hand ? 0 : 1);
+    const q = Math.max(c.der, c.coda); t += (bf - c.dem * (GUIDA.pk + 0.05) - t) * q + ex * (ai ? 0.6 : 0.85) * (1 - q) * (c.hand ? 0 : 1);
   }
   const lim = 0.62 + 0.2 * (S.drift || 0); c.steer = vai(c.steer, clamp(t, -lim, lim), dt * (inp.analog ? 9 : 6.5));
 }
@@ -83,6 +86,8 @@ export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
     if (apre) c.der = Math.min(1, c.der + dt * apre);
     else c.der = Math.max(0, c.der - dt * (Math.abs(b) > 0.1 && thr > 0.35 && dentro && Math.abs(c.dem) > 0.2 ? (ai ? 0.2 : 0.4) * (1 - kit) : c.dem * b < -0.02 ? 3.6 : 2.6));
   } else c.der = Math.max(0, c.der - dt * 3);
+  const K = GUIDA.coda, cT = !ai && !kit && !S.two && terra && !c.hand && !c.inWater && u > 7 && brk < 0.05 && thr > 0.6 && dem * b > -0.02 ? clamp((Fd * (1 - fF) * au / S.m - K[0]) / K[1], 0, 1) * clamp((Math.abs(dem) - 0.4) / 0.4, 0, 1) * clamp((70 - u) / 25, 0, 1) : 0;
+  c.coda = vai(c.coda, cT, dt * (cT > c.coda ? 2.2 : 3));
   const der = c.der; if (!c.hand) c.hs = sg;   // hs: verso di marcia quando si è tirato il freno a mano
   // --- freni
   const Zt = Zf + Zr, bLim0 = mu * (terra ? Math.max(1600, W) + aero : 0) * (S.brkK || 1) * (S.two ? GUIDA.frena : 1);
@@ -93,14 +98,14 @@ export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
   let Fyf = 0, Fyr = 0, af = 0, ar = 0; const spin0 = Math.max(0, (Math.abs(Fd) * (1 - fF) - mu * ZrT * D.naTrac) / (mu * ZrT + 1));
   if (terra && sp > 0.8) {
     const ud = Math.max(au, 3), B = S.B * GUIDA.B; af = Math.atan2(v + S.a * r, ud) - c.steer * sg; ar = Math.atan2(v - S.b * r, ud);
-    const gf = (S.gF || 1) * (1 - (ai ? 0.14 : 0.08) * kb), gr = 1.08 * (S.gR || 1) * (1 - (ai ? 0.07 : 0.02) * kb) * (c.hand ? 0.42 : 1) * (1 - 0.22 * der * thr) * (1 - 0.6 * bo) * (ai ? 1 - 0.3 * Math.min(1, spin0) * (S.used || 1) : 1);
+    const kc = 1 - 0.08 * c.coda, gf = kc * (S.gF || 1) * (1 - (ai ? 0.14 : 0.08) * kb), gr = kc * 1.08 * (S.gR || 1) * (1 - (ai ? 0.07 : 0.02) * kb) * (c.hand ? 0.42 : 1) * (1 - 0.22 * der * thr) * (1 - 0.6 * bo) * (ai ? 1 - 0.3 * Math.min(1, spin0) * (S.used || 1) : 1);
     Fyf = (wB - 1) * gf * muL * Zf * Math.sin(1.2 * Math.atan(B * af)); Fyr = (wB - 1) * gr * muL * Zr * Math.sin(1.2 * Math.atan(B * ar));
   }
   c.slipF = sp > 1 ? Math.abs(af) : 0; c.slipR = sp > 1 ? Math.abs(ar) : 0;
   const lat = Math.min(1, (Math.abs(Fyf) + Math.abs(Fyr)) / (muL * Zt + 1)), latR = Math.min(1, Math.abs(Fyr) / (muL * Zr * 1.08 + 1));
   // --- spinta: quella che le gomme reggono, meno quella che serve a stare in curva (aiuti); riprendendo presa dopo una sgommata cresce piano
   let lim = mu * ZrT * (ai ? D.naTrac : 0.98); if (fF) lim = Math.min(lim / (1 - fF), mu * (Zf + ZrT) * 0.8); if (S.trac) lim *= S.trac;
-  lim *= Math.sqrt(1 - (ai ? 0.35 : 0.72) * latR * latR * (1 - der)) * (1 - 0.6 * bo);
+  lim *= Math.sqrt(1 - (ai ? 0.35 : 0.72) * latR * latR * (1 - Math.max(der, c.coda))) * (1 - 0.6 * bo);
   let Fx = clamp(Fd, -lim * 1.2, lim); c.wheelSpin = Math.max(0, (Math.abs(Fd) - lim) / (lim + 1)); if (!ai) c.wheelSpin = Math.min(c.wheelSpin, 0.12); c.wheelSpin = Math.max(Math.min(1.5, c.wheelSpin), bo);
   if (Fnos) Fx += Fnos; if (c.inWater) Fx *= fF ? 0.45 : 0.25;
   Fb = Math.min(Fb, bLim0 * (1 - 0.16 * lat * lat)); const dir = au > 0.05 ? -sg * (sp > 1 ? au / sp : 1) : 0;   // di traverso i freni si oppongono al moto, non al muso
@@ -121,15 +126,15 @@ export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
     if (c.hand && sp > 1.2) {   // freno a mano: gira dove si sterza, a un ritmo che si impara (circa 130 gradi al secondo un'auto normale), anche passato il traverso
       const rH = -c.dem * c.hs * (1.5 + 0.8 * clamp((sp - 4) / 10, 0, 1)) * Math.sqrt(kM) * (S.two ? 0.8 : 1); dr = dr * 0.35 + (rH - r) * (Math.abs(c.dem) > 0.1 ? 5 : 1.6) * kM;
     } else {
-      const a0 = GUIDA.a0[ai], ex = ar - clamp(ar, -a0, a0), g = (1 - der) * (1 - 0.7 * bo);
+      const a0 = GUIDA.a0[ai], ex = ar - clamp(ar, -a0, a0), coda = c.coda * (1 - der), tr = der + coda, g = (1 - tr) * (1 - 0.7 * bo);
       dr += ((-dem * rC - r) * GUIDA.yaw[ai] * kM + ex * GUIDA.beta[ai] * kM * (u > 0 ? 1 : 0)) * g;
-      if (der > 0 && u > 2) {   // in traverso: l'angolo che si chiede con lo sterzo, di più col gas
-        const bT = c.dem * (0.22 + (ai ? 0.5 : 0.36) * thr + 0.14 * kit), rT = clamp(Fy / (S.m * Math.max(4, u)) + (b - bT) * 3.4, -2.6, 2.6); dr = dr * (1 - der) + (rT - r) * 8 * kM * der;
+      if (tr > 0 && u > 2) {   // in traverso: l'angolo che si chiede con lo sterzo, di più col gas
+        const bT = c.dem * ((0.22 + (ai ? 0.5 : 0.36) * thr + 0.14 * kit) * der + K[2] * coda) / tr, rT = clamp(Fy / (S.m * Math.max(4, u)) + (b - bT) * 3.4, -2.6, 2.6); dr = dr * (1 - tr) + (rT - r) * 8 * kM * tr;
       }
     }
     c.u += du * dt; c.v += (Fy / S.m - u * r) * dt * (1 - wB); c.r += dr * dt * (1 - wB);
     if (wB > 0) { c.r += (-c.dem * GUIDA.boGiro * kM * bo - r) * Math.min(1, dt * 3.5) * wB; c.v += (-S.a * c.r * bo - v) * Math.min(1, dt * 6) * wB; }
-    c.v *= 1 - Math.min(1, dt * (c.hand || der > 0.3 ? 0.4 : ai ? 0.9 : 1.6));
+    c.v *= 1 - Math.min(1, dt * (c.hand || der > 0.3 ? 0.4 : ai ? 0.9 : 1.6 - 1.2 * c.coda));
     const kin = (1 - clamp((sp - 1) / 2.5, 0, 1)) * (1 - wB);   // a passo d'uomo si va dove guardano le ruote
     if (kin > 0) { c.r += (c.u * Math.tan(c.steer) / L - c.r) * Math.min(1, dt * 18) * kin; c.v += (S.b * c.r - c.v) * Math.min(1, dt * 16) * kin; }
     if (S.two) { c.ayG = ((c.v - v) / dt + u * r) / G; const k = (1 - der) * (c.hand ? 0 : 1); c.ayD = c.ayG + (-dem * rC * u / G - c.ayG) * k; }   // g di lato veri, e quelli che il comando chiede (piega)
