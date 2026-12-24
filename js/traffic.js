@@ -796,7 +796,7 @@ export class Traffic {
       }
     }
     if (any) carWrite(car, PB);
-    P.x = car.x; P.z = car.z;
+    if (P.driving) { P.x = car.x; P.z = car.z; }   // (gt63) lasciata in corsa urta da sola: il giocatore è altrove
   }
   // i corpi liberi fra loro, contro le auto in corsia, contro i veicoli lasciati in giro e (a piedi) contro la mia auto ferma
   collideFree(own) {
@@ -1083,7 +1083,7 @@ export class Traffic {
     // corpi che non sono traffico: il giocatore (in auto o a piedi), la sua auto ferma, i veicoli lasciati in giro
     if (active) {
       bod.push(P);
-      if (walker) { const b = this._pc || (this._pc = { v: 0, stat: true }); b.x = car.x; b.y = car.y; b.z = car.z; b.hx = fx; b.hz = fz; b.L = (X && X.L) || 4.3; b.W = (X && X.W) || 1.8; b.r = b.W / 2; b.offs = car.circles.map((q) => q[0]); bod.push(b); }
+      if (walker) { const b = this._pc || (this._pc = { v: 0, stat: true }); b.v = X && X.sola ? car.u : 0; b.stat = !(X && X.sola); b.x = car.x; b.y = car.y; b.z = car.z; b.hx = fx; b.hz = fz; b.L = (X && X.L) || 4.3; b.W = (X && X.W) || 1.8; b.r = b.W / 2; b.offs = car.circles.map((q) => q[0]); bod.push(b); }
     }
     for (const q of this.obst.concat(this.obst2)) {
       let b = q._tb; if (!b) { const e = q.L / 2 - q.W / 2; b = q._tb = { v: 0, L: q.L, W: q.W, r: q.W / 2, offs: [e, 0, -e], stat: true }; }
@@ -1144,7 +1144,7 @@ export class Traffic {
       else if (c.dest && (c.rpT = (c.rpT || 0) - dt) <= 0) { c.rpT = 1.5; const k = c.route.indexOf(c.dest.A); if (k < 0 || (k === 0 && (c.turn || c.s > c.dest.s + 3))) c.lost = !this.reroute(c); }
     }
     // urti fra veicoli: corpi rigidi
-    if (P.driving) this.collidePlayer(car); else if (P.active) this._own = car; else this._own = null;
+    if (P.driving || (X && X.sola)) this.collidePlayer(car); else if (P.active) this._own = car; else this._own = null;
     this.collideFree(P.driving ? null : this._own);
 
     this.pvx1 = P.driving ? P.vx : 0; this.pvz1 = P.driving ? P.vz : 0;
