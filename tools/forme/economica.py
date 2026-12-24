@@ -37,7 +37,7 @@ TRATTI = {
         fanale=[('r', .62, .985, .02), ('r', .465, .975, .03), ('r', .452, .815, .03), ('r', .66, .795, .05), ('f', -1.80, .795, .05), ('f', -1.665, .820, .04), ('f', -1.655, .960, .04), ('f', -1.72, .985, .05)],
         portellone=[('r', .575, 1.385), ('r', .632, 1.22, .1), ('r', .655, .988)], portellone_giu=[('r', .642, .93, .05), ('r', .630, .80, .05), ('r', .605, .685, .06), ('r', .50, .612, .08), ('r', 0, .604)],
         fanale_giunto=4, coda_giunto=128,
-        lunotto=[('r', 0, 1.392), ('r', .43, 1.386, .1), ('r', .535, 1.366, .04), ('r', .622, 1.135, .07), ('r', .48, 1.082, .2), ('r', 0, 1.070)],
+        portellone_fuga=1, lunotto=[('r', 0, 1.392), ('r', .43, 1.386, .1), ('r', .535, 1.366, .04), ('r', .622, 1.135, .07), ('r', .48, 1.082, .2), ('r', 0, 1.070)],
         tetto_fine=-1.455,
         vetri=dict(sopra=[(-1.6, .085), (-.3, .072), (.2, .066), (.6, .062), (1.0, .060)], coda=[(-1.165, .05), (-1.03, 0)], cornice=(.013, .013), montante=.055, telaio=.030, divisori=[(-.145, .11, 1), (-.885, .036)]),
         porta=dict(y=.305, raggio=.07, arco=.05), maniglie=[(.165, .880), (.165, .895)], maniglia_col=NERO,
@@ -82,11 +82,12 @@ TRATTI['ciabatta_r'] = variante(TRATTI['economica'],
         dict(q=[('r', 0, .325), ('r', .42, .325, .02), ('r', .50, .300, .02), ('r', .40, .205, .03), ('r', 0, .200)], col=PIASTRA, giu=-.008, vicina=1),
         dict(q=[('r', .56, .425, .01), ('r', .70, .431, .01), ('r', .70, .393, .01), ('r', .57, .389, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
         dict(q=[('r', 0, 1.423), ('r', .14, 1.421, .005), ('r', .14, 1.405, .005), ('r', 0, 1.407)], pm=3, col=(150, 12, 18), solo='fuga'),
-    ], ruota='razze5', larga_ruota=.205, ruota_dentro=.100)
+    ], ruota='razze5', larga_ruota=.205, ruota_dentro=.100, lontana=dict(tol=.040))
 
 # Sagra a tre porte: una porta lunga, dietro un vetro solo che scende a punta seguendo il tetto; paracolpi nero e copricerchio
 TRATTI['maretta_3'] = variante(U['TRATTI']['utilitaria'], vicina=None,
-    vetri=dict(sopra=[(-1.70, .44), (-1.50, .300), (-1.30, .165), (-1.10, .090), (-.90, .060), (-.3, .050), (.2, .048), (.6, .050), (1.0, .050)], coda=[(-1.75, 0), (-1.60, 0)]),
+    tetto=[(.80, .842), (1.0, .978), (1.2, 1.116), (1.45, 1.272), (1.63, 1.363), (1.78, 1.412), (2.0, 1.446), (2.3, 1.465), (2.7, 1.466), (3.1, 1.441), (3.45, 1.402), (3.7, 1.366), (4.1, 1.29)],
+    vetri=dict(sopra=[(-1.70, .44), (-1.50, .300), (-1.30, .165), (-1.10, .090), (-.90, .060), (-.3, .050), (.2, .048), (.6, .050), (1.0, .050)], coda=[(-1.75, -.21), (-1.25, 0)]),
     fianco_ap=[dict(q=[('f', -.93, .492, .010), ('f', .745, .478, .010), ('f', .745, .520, .010), ('f', -.95, .534, .010)], col=PLAST, giu=-.009)],
     maniglie=[(.165, .872)], ruota='coppa_sette')
 
@@ -107,24 +108,25 @@ TRATTI['passeggiata'] = variante(U['TRATTI']['utilitaria'], vicina=None, base=di
         dict(q=[('f', 1.54, .775, .01), ('f', 1.46, .805, .02), ('f', 1.42, .835, .01), ('f', 1.52, .820, .01)], pm=20, col=(206, 112, 26), giu=.016, muro=(150, 78, 18))]),
     fanale=[('r', .53, 1.020, .10), ('r', .472, .90, .08), ('r', .472, .800, .03), ('r', .62, .785, .05), ('f', -1.80, .785, .04), ('f', -1.66, .80, .04), ('f', -1.63, .92, .08), ('f', -1.70, 1.03, .08)], fanale_giunto=4,
     portellone=[('r', .54, 1.30), ('r', .60, 1.18, .1), ('r', .620, 1.045)], portellone_giu=[('r', .62, .94, .1), ('r', .612, .80, .05), ('r', .575, .665, .07), ('r', .38, .632, .1), ('r', 0, .626)],
-    fanale_dentro=dict(anelli=[(.590, .880, .052)], strisce=[dict(lungo=(('r', .610, 1.044), ('r', .478, .85)), da=.012, a=.036, col=(206, 24, 30)), dict(lungo=(('f', -1.66, .81), ('f', -1.70, 1.03)), da=.012, a=.036, col=(206, 24, 30))]),
-    lunotto=[('r', 0, 1.300), ('r', .40, 1.292, .1), ('r', .485, 1.272, .05), ('r', .575, 1.115, .07), ('r', .43, 1.060, .2), ('r', 0, 1.035)], tetto_fine=-1.555,
-    vetri=dict(sopra=[(-1.70, .46), (-1.50, .28), (-1.35, .135), (-1.20, .072), (-.9, .055), (-.3, .050), (1.0, .050)], coda=[(-1.75, 0), (-1.60, 0)]),
+    fanale_dentro=dict(anelli=[(.590, .880, .052)], strisce=[dict(lungo=(('r', .610, 1.044), ('r', .478, .85)), da=.010, a=.046, col=(214, 26, 32)), dict(lungo=(('f', -1.66, .81), ('f', -1.70, 1.03)), da=.010, a=.046, col=(214, 26, 32))]),
+    portellone_fuga=1, lunotto=[('r', 0, 1.300), ('r', .40, 1.292, .1), ('r', .485, 1.272, .05), ('r', .575, 1.115, .07), ('r', .43, 1.060, .2), ('r', 0, 1.035)], tetto_fine=-1.555,
+    vetri=dict(sopra=[(-1.70, .46), (-1.50, .28), (-1.35, .135), (-1.20, .072), (-.9, .055), (-.3, .050), (1.0, .050)], coda=[(-1.75, -.175), (-1.22, 0)]),
     muso_ap=[
         dict(q=[('d', 0, .222), ('d', .5, .222), ('f', 1.50, .232), ('f', 1.50, .165), ('d', 0, .165)], col=PLAST),
-        dict(ovale=(0, .600, .345, .074), col=METALLO, lontana=1),
-        dict(ovale=(0, .600, .333, .063), col=BOCCA, giu=.024, ombra=.5, lontana=1),
-        dict(ovale=(0, .600, .0125, .0125), copie=[(k * .062, dy) for k in range(5) for dy in (.020, -.020)], col=METALLO, giu=.010, muro=NERO),
+        dict(ovale=(0, .608, .402, .088), col=METALLO, lontana=1),
+        dict(ovale=(0, .608, .389, .076), col=BOCCA, giu=.024, ombra=.5, lontana=1),
+        dict(ovale=(0, .608, .0150, .0150), copie=[(k * .066, dy) for k in range(5) for dy in (.025, -.025)], col=METALLO, giu=.010, muro=NERO),
         dict(q=[('d', 0, .355), ('d', .46, .350, .03), ('d', .53, .300, .03), ('d', .44, .262, .03), ('d', 0, .256)], col=BOCCA, giu=.028, ombra=.85, lontana=1, stecche=[(.290, .012), (.320, .012)], scol=GRIGLIA),
         dict(ovale=(.665, .385, .060, .056), col=BOCCA, giu=.022, ombra=.6, fendi=(.665, .385, .040)),
-    ], targa_ant=(.445, .055),
-    coda_ap=[dict(q=[('r', 0, .340), ('r', .46, .336, .08), ('r', .60, .300, .06), ('r', .70, .230, .03), ('r', .72, .165), ('r', 0, .165)], col=PLAST, giu=.010, lontana=1)],
+    ], targa_ant=(.438, .055),
+    coda_ap=[dict(q=[('r', 0, .340), ('r', .46, .336, .08), ('r', .60, .300, .06), ('r', .70, .230, .03), ('r', .72, .165), ('r', 0, .165)], col=PLAST, giu=.010, lontana=1),
+        dict(ovale=(0, .700, .082, .020, 3), col=NERO, giu=.014)],
     targa_post=dict(pezzo=7, y=.480, tasca=[('r', 0, .575), ('r', .285, .572, .02), ('r', .30, .408, .02), ('r', 0, .405)], listello=None),
     maniglie=[(.165, .850), (.165, .880)], sportellino=(-1.46, .90, .064), tergilunotto=dict(y=1.070, su=.03, l=.34), antenna=-1.36, ala=None, ruota='coppa_fiore')
 CERCHI = {
     # ferro grigio a vista: disco pieno, corona di fori vicino al bordo, coprimozzo
-    'ferro_grigio': dict(n=12, mozzo=.72, dentro=.30, fuori=.36, col=FERRO, lato=(70, 71, 73), bordo=(166, 168, 170), piatta=True, lati=16, misure=dict(r=.308, larg=.19, quota=.66)),
+    'ferro_grigio': dict(n=10, mozzo=.64, dentro=.27, fuori=.37, tappo=.30, col=FERRO, lato=(70, 71, 73), bordo=(166, 168, 170), piatta=True, lati=16, misure=dict(r=.308, larg=.19, quota=.66)),
     'razze5': dict(n=5, mozzo=.30, dentro=.30, fuori=.42, col=(186, 189, 193), lato=(84, 86, 90), bordo=(188, 191, 195), lati=16, misure=dict(r=.32, larg=.205, quota=.70)),
-    'coppa_sette': dict(n=7, mozzo=.50, dentro=.40, fuori=.70, col=(172, 175, 179), lato=(108, 110, 114), bordo=(168, 171, 175), piatta=True, lati=16, misure=dict(quota=.68)),
-    'coppa_fiore': dict(n=9, mozzo=.46, dentro=.27, fuori=.56, col=(178, 181, 184), lato=(112, 114, 118), bordo=(174, 177, 180), piatta=True, lati=16, misure=dict(quota=.68)),
+    'coppa_sette': dict(n=7, mozzo=.44, dentro=.30, fuori=.62, tappo=.20, col=(172, 175, 179), lato=(108, 110, 114), bordo=(168, 171, 175), piatta=True, lati=16, misure=dict(quota=.68)),
+    'coppa_fiore': dict(n=9, mozzo=.42, dentro=.20, fuori=.50, tappo=.22, col=(178, 181, 184), lato=(112, 114, 118), bordo=(174, 177, 180), piatta=True, lati=16, misure=dict(quota=.68)),
 }
