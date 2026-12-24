@@ -135,6 +135,7 @@ export class Walker {
       if (this.swim) { vmax = wantSprint ? FOOT.SWIMF : FOOT.SWIM; this.sprinting = wantSprint; }
       else if (wantSprint) { vmax = FOOT.SPRINT; this.sprinting = true; }
       else vmax = (L < 0.62 || inp.walk) ? FOOT.WALK * Math.min(1, L / 0.6) : FOOT.RUN;
+      if (this.fisso > 0 && this.guard > 0.5 && vmax > 2.8 && !this.swim) { const c = clamp(((mx * Math.sin(this.a) + mz * Math.cos(this.a)) / L + 0.1) / 0.8, 0, 1); vmax = 2.8 + (vmax - 2.8) * c; }   // in guardia, girati verso qualcuno (gt63): di lato e all'indietro ci si sposta a passi svelti, avanti si corre
       if (!this.swim && this.ground) {
         if (this.y < -0.2) { const k = clamp((-this.y - 0.2) / 0.9, 0, 1); vmax *= 1 - 0.55 * k; if (k > 0.4) this.sprinting = false; }   // nell'acqua bassa si arranca
         const ux = mx / L, uz = mz / L, sl = (this.surf(this.x + ux * 0.45, this.z + uz * 0.45) - this.y) / 0.45;
