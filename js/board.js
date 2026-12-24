@@ -435,7 +435,7 @@ export class Board {
     HERO.position.copy(W); HERO.rotation.set(0, a, 0); HERO.updateMatrixWorld(true);
     this.root = [rx, ry, rz, b]; h.roof = h.feet = h.dita = null; this.AP = this.AW || {}; this.AW = {}; this.AN = {}; this.dt = dt;
     let T = STAND(); this.seated = 0;
-    if (k === 'car' || k === 'steal') T = this.carIn(t, F, T);
+    if (k === 'car' || k === 'steal') { T = this.carIn(t, F, T); const c = seg(t, this.tl.end - 0.3, this.tl.end - 0.12); if (c > 0) h.dita = { R: c, L: c }; }   // le mani si chiudono sul volante prima di guidare
     else if (k === 'out') T = this.carOut(t, F, T);
     else if (k === 'bike' || k === 'punch') T = this.bikeIn(t, F, T);
     else if (k === 'outBike') T = this.bikeOut(t, F, T);
