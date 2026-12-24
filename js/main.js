@@ -1552,6 +1552,7 @@ function teleport(p) {
   BOARD.abort(); hero.rot.stop(); hero.down = hero.stun = 0; NOW.fallen = 0;   // (gt63) partendo mentre rotolava restava «a terra»: in auto non si poteva più scendere
   INT.leave(); VOL.smetti();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
+  NOW.fallen = 0;   // la moto lasciata a terra si tira su: ci si ritroverebbe in sella coricati (gt63)
   car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
@@ -3205,7 +3206,7 @@ function tuneFx(dt) {
 // segni e fumo delle gomme (gt63, js/sgommate.js); il suggerimento della sgommata esce la prima volta che ci si ferma frenando
 function gommeFx(dt) {
   const on = ST.mode === 'car' && !NOW.dead && !SV.st; SGOMME.update(dt, car, NOW.wheels, on);
-  if (on && ST.started && inp.brk > 0.5 && !(inp.thr > 0.1) && car.drive.nuova && !car.S.pedal && !car.S.boat && !car.S.volo && Math.abs(car.u) < 0.4 && !car.air) help.tip(NOW.two ? 'sgommaM' : 'sgomma', NOW.two ? (isTouch ? 'Da fermo tieni GAS e FRENO insieme: la ruota dietro sgomma, e sterzando la moto si gira attorno a quella davanti. In corsa gli stessi due pedali fanno impennare.' : 'Da fermo tieni W e S insieme: la ruota dietro sgomma, e con A o D la moto si gira attorno a quella davanti. In corsa gli stessi due tasti fanno impennare.') : isTouch ? 'Da fermo tieni GAS e FRENO insieme: le gomme sgommano, e sterzando l\'auto si gira sul posto. Lascia il freno per partire.' : 'Da fermo tieni W e S insieme: le gomme sgommano, e con A o D l\'auto si gira sul posto. Lascia S per partire.', 9);
+  if (on && ST.started && inp.brk > 0.5 && !(inp.thr > 0.1) && car.drive.nuova && !car.S.pedal && !car.S.boat && !car.S.volo && Math.abs(car.u) < 0.4 && !car.air) help.tip(NOW.two ? 'sgommaM' : 'sgomma', NOW.two ? (isTouch ? 'Da fermo tieni GAS e FRENO insieme, anche con un pollice a cavallo: la ruota dietro sgomma, e sterzando la moto si gira attorno a quella davanti. In corsa gli stessi due pedali fanno impennare.' : 'Da fermo tieni W e S insieme: la ruota dietro sgomma, e con A o D la moto si gira attorno a quella davanti. In corsa gli stessi due tasti fanno impennare.') : isTouch ? 'Da fermo tieni GAS e FRENO insieme, anche con un pollice a cavallo: le gomme sgommano, e sterzando l\'auto si gira sul posto. Lascia il freno per partire.' : 'Da fermo tieni W e S insieme: le gomme sgommano, e con A o D l\'auto si gira sul posto. Lascia S per partire.', 9);
 }
 function carEvents() {
   for (const e of car.events) {
