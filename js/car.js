@@ -22,7 +22,7 @@ export const CAR_SPEC = {
 //   dove il motore si arrende (m/s) · awd quota di coppia davanti · trac trazione · used quanto il gas ruba tenuta al retro ·
 //   gF gR presa davanti e dietro · down carico dell'aria (N per (m/s)²) · brkK presa in frenata · steerK prontezza dello sterzo ·
 //   drift 0..1 kit da derapata · rollK rollio e beccheggio · landK botte in atterraggio · wade acqua che si può guadare (m) ·
-//   lean piega massima (rad) e leanW prontezza (due ruote)
+//   lean piega massima (rad) e leanW prontezza (due ruote; con la guida nuova si vede soltanto)
 export const DRIVE = {
   gt50: { lo: [150, 250, 330], conv: 0, ped: 1, kin: 0, naUsed: 0.9, naTrac: 1.15, naYaw: 0, naDamp: 0.6 },
   gt51: { lo: [215, 305, 345], conv: 0.7, ped: 0.6, kin: 1, naUsed: 0.6, naTrac: 1.05, naYaw: 1.1, naDamp: 0.9 },
@@ -103,7 +103,7 @@ export class Car {
   }
   ratio(g = this.gear) { return g === -1 ? -this.S.rev * this.S.final : g === 0 ? 0 : this.S.gears[g - 1] * this.S.final; }
 
-  // piega e curva di scooter, moto e biciclette. Da tastiera il comando cresce morbido (un terzo di secondo da 0 a tutto,
+  // piega e curva di scooter, moto e biciclette con le guide di prima (gt51, gt50); con la nuova vanno come le auto (js/guida.js). Da tastiera il comando cresce morbido (un terzo di secondo da 0 a tutto,
   // curva un po' quadratica: un colpetto piega poco), col dito o la levetta segue la posizione. La piega va verso quella
   // chiesta come una molla smorzata (parte lenta, poi va, si ferma senza rimbalzi); l'imbardata segue la piega che c'è
   twoTurn(dt, inp, mu) {

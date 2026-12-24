@@ -116,9 +116,9 @@ function inverti(k, v, d) {
 // birilli ogni D metri, da passare una volta di qua e una di là a 1 m almeno, coi tasti: la velocità più alta a cui ci si riesce
 function birilli(k, d, D = 20) {
   let ok = 0; for (let v = 20; v <= Math.min(160, vmaxDi(k)); v += 5) {
-    const c = mk(specOf(VEH[k]), { v, d }); let n = 1, bene = true, t = 0; const vv = v / 3.6;
+    const c = mk(specOf(VEH[k]), { v, d }); let n = 1, bene = true, t = 0;
     while (n <= 8 && t < 60 && bene) { const lato = n % 2 ? 1 : -1, dz = D * n - c.z, w = Math.atan2(lato * 1.7 - c.x, Math.max(4, dz)), e = w - c.yaw - c.r * 0.12; const z0 = c.z, x0 = c.x; tieni(c, v, { thr: 0.2, steer: e > 0.03 ? -1 : e < -0.03 ? 1 : 0 }); t += DT; if (z0 < D * n && c.z >= D * n) { const x = x0 + (c.x - x0) * (D * n - z0) / (c.z - z0); if (x * lato < 1) bene = false; n++; } if (Math.abs(c.yaw) > 1.5) bene = false; }
-    if (bene && n > 8) ok = v; else if (v > ok + 15) break; void vv;
+    if (bene && n > 8) ok = v; else if (v > ok + 15) break;
   } return ok;
 }
 // gomito: si arriva a v, si gira tutto coi tasti: metri in avanti prima di aver girato di 90 gradi
@@ -136,7 +136,7 @@ for (const k of [...DUE, ...RIF]) { let r = '', ok = true, pm = 0; for (const v 
   const a = birilli(k, 'gt51'), b = birilli(k, DR); if (!va(k, 60)) pm = inverti(k, 45, DR).mx; if (b < a || pm > 52) ok = false; console.log(esito(ok || RIF.includes(k), k.padEnd(12)) + r + n1(pm, 0) + '  ' + n1(a, 0) + ' >' + n1(b, 0) + '  ' + n1(gomito(k, 30, 'gt51')) + ' >' + n1(gomito(k, 30, DR)) + '  ' + n1(gomito(k, 40, 'gt51')) + ' >' + n1(gomito(k, 40, DR))); }
 for (const a of [1, 0]) {
   console.log(`\n   frenata a fondo: sinistra, poi destra, ${a ? 'con' : 'senza'} aiuti: inversione s, scivolo del retro gradi, gradi girati a destra (come alla prova 3)`);
-  for (const k of DUE) { const S = specOf(VEH[k]); let ok = true, r = ''; for (const v of [60, 100, 150]) { if (!va(k, v)) continue; const Q = []; for (const w of [0.3, 0.4, 0.7, 1]) for (const an of [0, 1]) { const q = esse(S, v, w, a, an); if (q) Q.push(q); } const inv = Math.max(...Q.map((q) => (Number.isNaN(q.inv) ? 9 : q.inv))), sc = Math.max(...Q.map((q) => q.sc)), gir = Math.max(...Q.map((q) => q.gir)); if (inv > (a ? 0.3 : 0.5) || sc > (a ? 16 : 40) || gir > -4 || Q.some((q) => q.spin)) ok = false; r += n1(v, 0) + ' km/h:' + n1(inv, 2) + n1(sc, 0) + n1(gir, 0) + '    '; } console.log(esito(ok, k.padEnd(12)) + r); }
+  for (const k of DUE) { const S = specOf(VEH[k]); let ok = true, r = ''; for (const v of va(k, 60) ? [60, 100, 150] : [48]) { if (!va(k, v)) continue; const Q = []; for (const w of [0.2, 0.3, 0.4, 0.7, 1]) for (const an of [0, 1]) { const q = esse(S, v, w, a, an); if (q) Q.push(q); } const inv = Math.max(...Q.map((q) => (Number.isNaN(q.inv) ? 9 : q.inv))), sc = Math.max(...Q.map((q) => q.sc)), gir = Math.max(...Q.map((q) => q.gir)); if (inv > (a ? 0.3 : 0.5) || sc > (a ? 16 : 40) || gir > -4 || Q.some((q) => q.spin)) ok = false; r += n1(v, 0) + ' km/h:' + n1(inv, 2) + n1(sc, 0) + n1(gir, 0) + '    '; } console.log(esito(ok, k.padEnd(12)) + r); }
 }
 console.log('\n   gas e freno insieme: da fermi sgommata (gradi/s, metri in 2 s, impennata 0), a 15 km/h impennata (gradi dopo 1 s, dopo 60 s; poi secondi perché la ruota torni giù); freno a mano a 60: gradi dopo 0,5 e 1 s; un minuto di comandi a caso: imbardata e piega massime');
 for (const k of DUE) {
