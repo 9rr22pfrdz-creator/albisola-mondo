@@ -129,7 +129,7 @@ def ammorbidisci(t, ang=40, n0=None):   # normali per spigolo: media pesata dell
 # in ordine: vince l'ultima. giu: quanto è incassata (metri lungo la normale, negativo = sporge); fra due quote diverse si alza la parete
 class Falda:
     def __init__(s, pelle, vista, contorno, scala=(1., 1.), pm=1, col=BIANCO, pez=0, buio=1., centro=False):
-        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.centro = centro
+        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.centro = centro; s.unico = False
     def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir)); return s
     def pezzo(s, p3, pez): s.pez.append((np.asarray(p3, float), pez)); return s
     def linea(s, p3): s.lin.append(np.asarray(p3, float)); return s
@@ -143,7 +143,7 @@ class Falda:
         S = s.S; k2 = s.k2; V = []; V3 = []; E = []
         def anello(p3, chiuso):
             q = s.v.a2(p3); o = len(V); V.extend((q * k2).tolist()); V3.extend(np.asarray(p3).tolist()); m = len(q); E.extend((o + i, o + (i + 1) % m) for i in range(m if chiuso else m - 1)); return q
-        con = anello(s.con, True); R = [dict(r, uv=None if r['q'] is None else anello(r['q'], True)) for r in s.reg]; PZ = [(None if q is None else anello(q, True), z) for q, z in s.pez]
+        con = anello(s.con, True); R = [dict(r, uv=None if r['q'] is None else anello(r['q'], True)) for r in s.reg]; PZ = [(None if q is None else anello(q, True), z) for q, z in (s.pez[:1] if s.unico else s.pez)]
         for l in s.lin: anello(l, False)
         A3 = np.array([V3[a] for a, b in E]); B3 = np.array([V3[b] for a, b in E]); inn = np.zeros((0, 2)); pr = np.zeros((0, 3))
         for p3, r in s.pun:
@@ -199,19 +199,21 @@ class Falda:
 # ---- buio cotto: quanta aria vede ogni vertice entro `lungo` metri (128 direzioni fisse), con l'altra metà e la strada
 def direzioni(n=128):
     k = np.arange(n) + .5; f = k * math.pi * (3 - math.sqrt(5)); r = np.sqrt(k / n); return np.stack([r * np.cos(f), r * np.sin(f), np.sqrt(1 - k / n)], 1)   # già pesate col coseno
-def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, minimo=.0):
+def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5):   # i vetri restano chiari; l'abitacolo non scende sotto dentro_min
     tri = []
     for Z, sp in [*pezzi, *ombra]:
         p = Z.uni()[0]
         if not len(p): continue
         tri.append(p)
         if sp: tri.append((p * [-1, 1, 1])[:, ::-1])
-    t = np.concatenate(tri + [np.array([[[-9, 0, -9], [-9, 0, 9], [9, 0, 9]], [[-9, 0, -9], [9, 0, 9], [9, 0, -9]]], float)]); q = t.reshape(-1, 3)
+    t = np.concatenate(tri + ([np.array([[[-9, 0, -9], [-9, 0, 9], [9, 0, 9]], [[-9, 0, -9], [9, 0, 9], [9, 0, -9]]], float)] if strada else [])); q = t.reshape(-1, 3)
     T = BVHTree.FromPolygons([Vector(v) for v in q], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(t))], all_triangles=True); D = direzioni(n); memo = {}
     for Z, _ in pezzi:
         for a, (p, nn) in enumerate(zip(Z.p, Z.n)):
-            b = Z.b[a]
+            b = Z.b[a]; pm = Z.pm[a]
             for i in range(len(p)):
+                if 10 <= pm[i] <= 14: continue
+                mn = dentro_min if pm[i] == 8 else .12
                 cen = p[i].mean(0)
                 for j in range(3):
                     u = nn[i, j]; v = p[i, j] + (cen - p[i, j]) * .04; k = (*np.round(v / 1e-3).astype(int), *np.round(u * 20).astype(int)); r = memo.get(k)
@@ -220,8 +222,8 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, minimo=.0):
                         for w in d:
                             h = T.ray_cast(o, Vector(w), lungo)
                             if h[0] is not None: s += 1 - (h[3] / lungo)**1.5
-                        r = memo[k] = max(minimo, 1 - forza * s / n)
-                    b[i, j] *= r
+                        r = memo[k] = 1 - forza * s / n
+                    b[i, j] *= max(mn, r)
 
 # ---- scrittura
 class File:
