@@ -39,6 +39,7 @@
 #   aperture: rampa=('x'|'y'|'z', a, b): fondo a filo in a e profondo `giu` in b (prese scavate); verso=(x, y, z): da che parte si scava; stecche dall'alto: (z, altezza); freccia: listelli di sbieco; spm, sgiu: codice e profondità dei listelli
 #   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
 #   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio. estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
+#   mezzeria=1: anche il filo di mezzo del cofano tiene un punto a ogni fila (cofano senza nervatura che riflette da vicino). In `lontana` vano=metri: la parete nera del passaruota esce di tanto oltre l'arco, e da 30 m non si vede attraverso
 #   ala      una voce o una lista: tipo 'tetto' (di norma); 'alta' (x mezza larghezza, y, z, corda, spessa, inclina, cala, montanti=(x...), paratie, col, mcol, largo_m, sotto); 'labbro' sullo spigolo della coda (x, lungo, alto, largo, col; z: un secondo labbro più avanti)
 #   larga_ruota, ruota_dentro: un numero o (davanti, dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
@@ -52,7 +53,7 @@ from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
-    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
+    muso_ap targa_ant faro_dentro fari mezzeria coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
     fianchi baule baule_bombe gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
@@ -392,7 +393,7 @@ class Auto:
     def archi_(s):
         S, P = s.S, s.P; xi = round(P['W'] - .405, 4); y1 = s.yb + .02; tetto = lambda N: np.stack([N[:, 0], np.minimum(N[:, 1], np.min([S.sopra(N[:, 0] + d, N[:, 2]) for d in (0, .08, .16)], 0) - .022), N[:, 2]], 1)   # sotto un parafango basso il cielo del passaruota resta sotto la lamiera
         for arc, zc in ((np.concatenate([s.a1, s.a2[1:]]), S.za), (np.concatenate([s.a3, s.a4[1:]]), S.zp)):
-            if s.K.get('lontana'): N = tetto(arc * [0, 1, 1] + [round(P['W'] - .265, 4), 0, 0]); s.Z.add([[N[0], b, a] for a, b in zip(N[1:], N[2:])], pm=0, col=NERO, buio=.5); continue
+            if s.K.get('lontana'): r = (arc - [0, P['wr'], zc]) * [0, 1, 1]; r[:, 1] = np.maximum(r[:, 1], 0); N = tetto(arc * [0, 1, 1] + [round(P['W'] - .265, 4), 0, 0] + r / P['wr'] * s.K.get('vano', 0)); s.Z.add([[N[0], b, a] for a, b in zip(N[1:], N[2:])], pm=0, col=NERO, buio=.5); continue
             if s.K['pareti']: arc = arc - S.normale(arc) * (s.T['labbro'][1] - (s.cl['sporge'] if s.cl else 0))   # il bordo girato in dentro; sotto un arco di plastica sta in fuori con lui
             c = np.array([0, P['wr'], zc]); r = arc - c; r[:, 0] = 0; r /= np.linalg.norm(r, axis=1)[:, None]; L = arc - [.016, 0, 0]; M = L + r * .014; M[:, 0] = L[:, 0] - .003; vera = lambda N: np.where(N[:, 1] > P['wr'] + .1, np.nan_to_num(S.punto(AL, N[:, [0, 2]])[:, 1], nan=9.), 9.); h = vera(M) - (.012 if s.K['minuti'] else .020); q = (M[:, 1] > h) & (r[:, 1] > .5); M[q, 1] = np.maximum(h[q], L[q, 1])   # dove la lamiera sopra l'arco è sottile
             y = arc[:, 1] > s.q((s.T.get('sottoporta') or (0,))[0]) - .004; i, j = np.nonzero(y)[0][[0, -1]]   # il risvolto è verniciato solo sopra la soglia scura
@@ -407,10 +408,11 @@ class Auto:
         for L, z, pz in ((sfoltisci(s.gm, .03), za + ra - .01, 6), (sfoltisci(s.gc[::-1], .03), zp - ra + .01, 7)):   # davanti e dietro i primi venti centimetri sono del paraurti: se ne va, il fondo non resta fuori come una mensola
             q = np.stack([L[:, 0] * .93, L[:, 1] * 0 + y1, L[:, 2] + np.clip(z - L[:, 2], -.20, .20) * np.minimum(1, np.abs(z - L[:, 2]) / .20)], 1); rz(L, lambda p: q[int(np.abs(L - p).sum(1).argmin())], pz); rz(q, lambda p: (min(p[0], xi), y1, z))
         rz(sfoltisci(s.so, .03), lambda p: (xi, y1, p[2])); s.Z.quad((0, y1, za + ra), (0, y1, zp - ra), (xi, y1, zp - ra), (xi, y1, za + ra), pm=0, col=SOTTO, buio=.8)
-    def asse(s, a, b, S=None): return s.sf((S or s.S).punto(AL, np.stack([np.zeros(12), np.linspace(a, b, 12)], 1)) * [0, 1, 1])
+    def asse(s, a, b, S=None, file=()):   # la mezzeria vista dall'alto; file: le z che tengono un punto comunque
+        z = np.unique(np.concatenate([np.linspace(a, b, 12), [f for f in file if min(a, b) + .02 < f < max(a, b) - .02]])); z = z if a < b else z[::-1]; p = (S or s.S).punto(AL, np.stack([0 * z, z], 1)) * [0, 1, 1]; return s.sf(p, *[p[np.abs(z - f).argmin()] for f in file if min(a, b) + .02 < f < max(a, b) - .02])
     def sopra_(s):
         S, K, P, T = s.S, s.K, s.P, s.T; n = K['passo']; X = np.arange(0, P['W'] - .015, .13 * n)
-        co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2])); f = Falda(S, AL, co, (1, .8), pez=1, centro=True)
+        co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2], file=S.F - np.linspace(.17, .97, 9 if K['minuti'] else 5) if T.get('mezzeria') and K['fuga'] else ())); f = Falda(S, AL, co, (1, .8), pez=1, centro=True)
         if K['fuga']:   # file di traverso e colonne che stringono verso il muso come la nervatura; il suo spigolo è vivo
             v = T.get('nervatura') or dict(davanti=.36, dietro=.56); hi = K['minuti']; d = np.linspace(.17, .97, 9 if hi else 5); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
             if 'nervatura' in T: f.linea(S.punto(AL, np.stack([x, S.F - d], 1)), viva=True)
@@ -685,7 +687,7 @@ class Auto:
         a = {**dict(lungo=.03, alto=.03, largo=.10, col=None, spessa=.012), **a}; hi = s.K['minuti']; X = np.linspace(0, a['x'], 7 if hi else 4 if s.K['fuga'] else 2); G = []; c = dict(pm=1) if a['col'] is None else dict(pm=0, col=a['col']); d = s.fc if a.get('z') is None else np.array([[0, 0, a['z']], [1.2, 0, a['z']]])
         for x in X:
             u = x / a['x']; z = float(np.interp(x, d[:, 0], d[:, 2])); k = 1 - .8 * u**6; p = s.S.punto(AL, [(x, z + a['largo'] * (.4 + .6 * k)), (x, z + .012)]); y = float(p[1][1]) + a['alto'] * k; zz = z - a['lungo'] * k; b = s.S.punto(RE, [(x, float(p[1][1]) - .030)])[0] if a.get('z') is None else p[1]
-            G.append([p[0] - [0, .003, 0], (x, (p[0][1] + y) / 2 + .1 * a['alto'] * k, (p[0][2] + zz) / 2), (x, y, zz + .006), (x, y - a['spessa'], zz), (x, b[1] - .002, b[2] + .004)])
+            G.append([p[0] - [0, .003, 0], (x, (p[0][1] + y) / 2 + .1 * a['alto'] * k, (p[0][2] + zz) / 2), (x, y, zz + .006), (x, y - a['spessa'], zz), (x, b[1] + .004, b[2] + .026)])   # l'orlo di sotto finisce ben dentro la coda: così la taglia netto
         G = np.array(G); G = G if not s.K.get('lontana') else G[:, [0, 2, 4]]; s.A.rete(G[::-1], liscia=38, pez=a.get('pezzo', 8 if s.cp is not None else 7), **c); e = G[-1]; s.A.add([[e[0], e[i + 1], e[i]] for i in range(1, len(e) - 1)], pez=a.get('pezzo', 8 if s.cp is not None else 7), **c)
         for n in s.A.n[-2:-1]: n[np.abs(s.A.p[-2][:, :, 0]) < 1e-6, 0] = 0
     def alettone(s, a):   # prolunga il tetto oltre il lunotto; sotto l'orlo resta la terza luce di stop
