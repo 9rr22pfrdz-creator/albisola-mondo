@@ -54,6 +54,7 @@ TRATTI = {
             dict(q=[('d', 0, .694), ('d', .36, .692, .05), ('d', .470, .672, .02), ('d', .458, .590, .05), ('d', .345, .462, .09), ('d', 0, .432)], col=BOCCA, giu=.032, ombra=.7, lontana=1, pali=[(.082, .078), (.246, .078)], scol=(100, 103, 108), sgiu=.35),   # il sorriso coi quattro denti larghi
             dict(q=[('d', 0, .716), ('d', .36, .714, .05), ('d', .500, .682, .008), ('d', .492, .664, .008), ('d', .36, .693, .05), ('d', 0, .695)], col=CROMO, giu=-.006, vicina=1),   # e un baffo lucido sopra, che ai capi scende
             dict(ovale=(.610, .400, .050, .050), col=CROMO, giu=-.003, solo='fuga'), dict(ovale=(.610, .400, .040, .040), pm=2, col=(150, 153, 157), giu=.010, solo='fuga'),
+            dict(ovale=(.612, .484, .040, .016), col=NERO, solo='fuga'), dict(ovale=(.612, .484, .035, .011), pm=20, col=(206, 112, 26), giu=.003, solo='fuga'),   # la freccia, a parte, sopra il fendinebbia
         ], targa_ant=(.336, .055),
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .50, .330, .06), ('r', .62, .300, .05), ('f', -1.60, .290), ('f', -1.60, .10), ('r', 0, .10)], col=GREZZO, giu=.008, lontana=1),
