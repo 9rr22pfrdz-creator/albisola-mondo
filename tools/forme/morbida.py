@@ -110,13 +110,13 @@ TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.53),
     maniglie=[(.165, .890), (.165, .930)], specchio=dict(p=(.912, 1.018, .705)),
     muso_ap=[
         TRATTI['morbida']['muso_ap'][0],
-        dict(q=[('d', .070, .612, .004), ('d', .20, .645, .12), ('d', .32, .683, .12), ('d', .445, .712, .004), ('d', .34, .668, .12), ('d', .21, .626, .12), ('d', .075, .600, .004)], col=LUCIDO, giu=.012, lontana=1),   # le due ali del becco: larghe contro il faro, a punta verso il mezzo
+        dict(q=[('d', .070, .612, .004), ('d', .20, .645, .12), ('d', .32, .683, .12), ('d', .432, .713, .003), ('d', .440, .702, .003), ('d', .33, .665, .12), ('d', .21, .626, .12), ('d', .075, .600, .004)], col=LUCIDO, giu=.012, lontana=1),   # le due ali del becco: larghe contro il faro, a punta verso il mezzo
         dict(curva=[('d', 0, .500), ('d', .12, .508), ('d', .26, .520), ('d', .40, .504), ('d', .492, .450), ('d', .505, .375), ('d', .42, .306), ('d', .24, .272), ('d', 0, .264)], col=BOCCA, giu=.034, ombra=.85, lontana=1, stecche=[(.300, .012), (.340, .012), (.380, .012), (.420, .012), (.460, .012)], scol=GRIGLIA),
         dict(q=[('d', .600, .505, .02), ('d', .765, .540, .02), ('d', .765, .440, .03), ('d', .665, .420, .03)], col=BOCCA, giu=.024, ombra=.7, fendi=(.712, .482, .034)),
     ], targa_ant=(.400, .055),
     # un triangolo che sale sul parafango: verso il mezzo il riflettore a righe, verso il fianco nero coi tre trattini di luce in salita, in cima la freccia col vetro chiaro
     faro_dentro=dict(fondo='cromo', giu=.034, pezzi=[
-        dict(t='righe', n=8, linea=[('d', .640, .66), ('d', .665, .90)], lato='dentro', dentro=.006, gira=-16), dict(t='perla', p=(.570, .745), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
+        dict(t='righe', n=6, linea=[('d', .640, .66), ('d', .665, .90)], lato='dentro', dentro=.006, gira=90), dict(t='perla', p=(.570, .745), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
         dict(t='zona', linea=[('d', .640, .66), ('d', .665, .90)], lato='fuori', fondo='nero'),
         dict(t='cubi', linea=[('d', .690, .735), ('f', 1.44, .860)], n=3, lato=(.052, .016), lontana=1),
         dict(t='zona', linea=[('f', 1.42, .74), ('f', 1.32, .95)], lato='fuori', fondo='chiara', giu=.010)]),
