@@ -501,7 +501,7 @@ class Auto:
         for a in L:
             if a.get('solo') and not s.K[a['solo']] or s.K.get('lontana') and not a.get('lontana'): continue
             for giro in s.giri(a, vista):
-                q = s.giro(giro, vista); pv = s.K['pareti'] or a.get('giu', 0) > .015 and not s.K.get('piatta'); g = a.get('giu', 0) * (1 if s.K['pareti'] else .7) if pv else 0; ra = a.get('rampa'); fo = (lambda P, g=g, ra=ra: g * passa(P[:, 'xyz'.index(ra[0])], ra[1], ra[2])) if ra else g; col = a.get('col', NERO); oy, om = (q[:, 1].min(), q[:, 1].max()), a.get('ombra', 0)
+                q = s.giro(giro, vista); pv = s.K['pareti'] or a.get('giu', 0) > .015 and not s.K.get('piatta'); g = a.get('giu', 0) * (1 if s.K['pareti'] else .7) if pv else 0; ra = a.get('rampa'); fo = (lambda P, g=g, ra=ra: g * passa(P[:, 'xyz'.index(ra[0])], ra[1], ra[2])) if ra else g; col = a.get('col', NERO) if 'rombi' not in a or s.K['fuga'] else BOCCA; oy, om = (q[:, 1].min(), q[:, 1].max()), a.get('ombra', 0)
                 f.regione(q, pm=a.get('pm', 0), col=col, giu=fo, dir=a.get('verso'), buio=(lambda p, oy=oy, om=om: 1 - om * np.clip((p[..., 1] - oy[0]) / (oy[1] - oy[0]), 0, 1)) if om else 1., muro=dict(col=a.get('muro', col), pm=a.get('mpm', 0), buio=.6)); listello = dict(pm=a.get('spm', 0), col=a.get('scol', PLAST), giu=g * a.get('sgiu', .4), muro=dict(col=NERO, buio=.7))
                 if s.K['stecche']:
                     uv = vista.a2(q); l, u = uv.min(0), uv.max(0); alt = 1 + .35 * (s.K['stecche'] - 1)
@@ -512,7 +512,7 @@ class Auto:
                     for x, h in a.get('pali', ())[::s.K['stecche']]:
                         x0, x1 = (x - h * alt / 2, x + h * alt / 2) if vista is AL else [float(vista.a2([s.S.punto(FI if vista is FI else DA if vista.c > 0 else RE, [(x + k * h * alt / 2, (l[1] + u[1]) / 2)])[0]])[0][0]) for k in (-1, 1)]; yy = np.linspace(l[1], u[1], 80); m = dentro(np.stack([yy * 0 + (x0 + x1) / 2, yy + 1e-4], 1), uv)
                         if m.any(): e = np.linspace(yy[m].min() + .003, yy[m].max() - .003, 4 if s.K['minuti'] else 2); f.regione(s.S.punto(vista, np.concatenate([np.stack([e * 0 + x0, e], 1), np.stack([e * 0 + x1, e], 1)[::-1]])), **listello)
-                if 'rombi' in a and s.K['minuti']: s.rombi(q, vista, g, *a['rombi'], pez=6 if vista.c > 0 else 7)
+                if 'rombi' in a and s.K['fuga']: s.rombi(q, vista, g, *[v * (1 if s.K['minuti'] else 1.7) for v in a['rombi']], pez=6 if vista.c > 0 else 7)
                 if 'fendi' in a and s.K['fuga']: x, y, r = a['fendi']; s.conca(f, DA, x, s.q(y), r, g, pez=6)
     def rombi(s, con, vista, g, w, h, filo, col=NERO, pez=0):   # rete a rombi sul fondo di una griglia: la voce `col` è il filo, qui si posano i buchi scuri, larghi w e alti h, tagliati sul contorno. Due triangoli l'uno, niente tagli nella lamiera
         uv = vista.a2(s.dentro_(con, .004, vista)); l, u = uv.min(0), uv.max(0); i, j = uv[:, 0].argmin(), uv[:, 0].argmax(); p = s.S.punto(vista, uv[[i, j]]); w = w * (u[0] - l[0]) / max(np.linalg.norm((p[1] - p[0])[[0, 2]]), .01); k = 1 - filo * math.hypot(1 / w, 1 / h); R = np.array([(w / 2 * k, 0), (0, h / 2 * k), (-w / 2 * k, 0), (0, -h / 2 * k)])
