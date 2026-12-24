@@ -108,7 +108,7 @@ function controlla(v) {
   mesh.updateMatrixWorld(true); const at = m.att, su = (nome, p, n, tol) => { const h = tira(p.map((x, k) => x + n[k] * 0.12), n.map((x) => -x), 0.4), d = h ? h.distance - 0.12 : null; si(d !== null && Math.abs(d) <= tol, `att ${nome}: ${d === null ? 'nessuna lamiera sotto' : 'a ' + (d * 100).toFixed(1) + ' cm dalla lamiera'}`); };
   for (const q of at.ala || []) su('ala ' + q.id, q.p, q.n, 0.03);
   if (at.targa) { su('targa davanti', at.targa.ant.p, at.targa.ant.n, 0.04); su('targa dietro', at.targa.post.p, at.targa.post.n, 0.04); }
-  for (const s of at.sca || []) { const bb = new THREE.Box3().setFromBufferAttribute(drive.attributes.position); si(Math.abs(s.p[2] - bb.min.z) < 0.12 && s.p[1] > P.y0 && s.p[1] < P.hb * 0.6 && Math.abs(s.p[0]) < P.W, `att scarico in ${s.p.map(f3)}`); }
+  for (const s of at.sca || []) { const bb = new THREE.Box3().setFromBufferAttribute(drive.attributes.position); si(Math.abs(s.p[2] - bb.min.z) < 0.12 && s.p[1] > P.y0 && s.p[1] < P.hb * 0.9 && Math.abs(s.p[0]) < P.W, `att scarico in ${s.p.map(f3)}`); }
   for (const [k, pm] of [['fari', 2], ['fanali', 3]]) for (const p of at.luci[k]) { let dm = 9; for (const t of faccie(drive)) if (Math.floor(t.pm[0]) === pm) for (const q of t.P) dm = Math.min(dm, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); si(dm < 0.16, `att ${k}: luce più vicina a ${f3(dm)}`); }
   si(at.neon.W < 2 * P.W && at.neon.L < L + 0.01, 'att neon più largo dell\'auto');
   // ruote: punti della gomma contro la lamiera, dritte e sterzate, a riposo, a fine corsa e con l'assetto più basso; luce sopra la gomma

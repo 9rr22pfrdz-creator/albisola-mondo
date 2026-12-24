@@ -233,7 +233,12 @@ class Falda:
                 if o: P3[i] = V3[o[0]]
                 else: nuovi.append(i)
             usa = np.zeros(len(uv), bool); usa[f.ravel()] = True; nuovi = [i for i in nuovi if usa[i]]
-            if nuovi: P3[nuovi] = S.punto(s.v, uv[nuovi])
+            if nuovi:
+                q = uv[nuovi]; p = S.punto(s.v, q, vuoto=True); d = con.mean(0) - q; d /= np.linalg.norm(d, axis=1)[:, None]
+                for u in (.001, .002, .004, .006):   # dove il bordo è il profilo stesso (la cresta di un parafango vista di fianco) la corda gli passa sopra di un pelo: si cerca la pelle poco più dentro
+                    m = np.isnan(p).any(1)
+                    if m.any(): p[m] = S.punto(s.v, q[m] + d[m] * u, vuoto=True)
+                P3[nuovi] = p if not np.isnan(p).any() else S.punto(s.v, q)
             e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0); e = e[~(orlo[e[:, 0]] & orlo[e[:, 1]] & (np.abs(e[:, 0] - e[:, 1]) <= 1))]
             um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
             if s.torce and prova < 4:
