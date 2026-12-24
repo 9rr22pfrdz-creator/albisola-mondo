@@ -39,6 +39,8 @@ const SHAPES = {
   pulmino: { L: 4.9, W: 0.95, hh: 1.05, hb: 1.16, hr: 1.98, dA: 0.55, dB: 1.22, eC: 0.1, eD: 0.06, yD: 1.16, fa: 0.75, ra: 0.86, wr: 0.33, y0: 0.2, nose: 0.18, tail: 0.06, hl: 'wedge', st: 'vert', van: true, tw: 0.86 },
   camion: { L: 7.2, W: 1.14, hh: 1.5, hb: 1.62, hr: 2.56, dA: 0.14, dB: 0.6, eC: 5.3, eD: 5.22, yD: 1.14, fa: 1.2, ra: 1.7, wr: 0.46, y0: 0.42, nose: 0.5, tail: 0.03, hl: 'square', st: 'vert', bed: 0.1, box: true, tw: 0.9, cap: true, cargo: 3.3 },
   corriera: { L: 10.4, W: 1.24, hh: 1.3, hb: 1.42, hr: 3.02, dA: 0.1, dB: 0.5, eC: 0.1, eD: 0.06, yD: 1.42, fa: 2.3, ra: 2.9, wr: 0.48, y0: 0.34, nose: 0.5, tail: 0.1, hl: 'square', st: 'vert', van: true, box: true, tw: 0.92, cap: true, bus: true },
+  // (gt64) forme disegnate a parte (tools/auto.py → data/auto.bin, js/auto.js): questi numeri restano la misura di tutto; se il file manca le fa il generatore
+  utilitaria: { L: 4.02, W: 0.865, hh: 0.86, hb: 0.98, hr: 1.47, dA: 0.86, dB: 1.62, eC: 0.46, eD: 0.14, yD: 1.0, fa: 0.78, ra: 0.66, wr: 0.31, y0: 0.17, nose: 0.2, tail: 0.18, hl: 'wedge', st: 'wide' },
 };
 // due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)
 const TWO = {
@@ -121,6 +123,9 @@ export const VEHICLES = [
   { k: 'falco_a', n: 'Fionda', d: 'caccia a reazione', s: 'a_falco', w: 0, tw: 0, m: 9200, val: 9800000, cyl: 0, rpm: 12000, plane: true, air: true, volo: 'falco', col0: 0x8d9aa5, big: true },
   { k: 'libellula', n: 'Libellula', d: 'elicottero leggero', s: 'a_libellula', w: 0, tw: 0, m: 980, val: 420000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'libellula', col0: 0xb52f25 },
   { k: 'calabrone', n: 'Calabrone', d: 'elicottero da soccorso', s: 'a_calabrone', w: 0, tw: 0, m: 6200, val: 5600000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'calabrone', col0: 0xe0a51c, big: true },
+  // (gt64) auto nuove: sempre in coda, l'indice di un veicolo entra nei colori e nei salvataggi di chi viene prima
+  { k: 'maretta', n: 'Maretta', d: 'utilitaria a cinque porte', s: 'utilitaria', w: 18.3, tw: 18.7, m: 1120, tq: 0.41, mu: 1.07, br: 0.87, val: 11500 },
+  { k: 'maretta_s', n: 'Maretta Sprint', d: 'utilitaria sportiva', s: 'utilitaria', o: { y0: 0.145, wr: 0.32, spoiler: 'roof' }, w: 0.8, tw: 0.8, m: 1190, tq: 0.76, mu: 1.28, br: 1.02, val: 22500, vivid: true },
 ];
 export const AIR_VEH = { rondine: 'rondine', saetta: 'saetta_a', gabbiano: 'gabbiano_a', falco: 'falco_a', libellula: 'libellula', calabrone: 'calabrone', albatro: 'albatro' };   // chiave in data/piste.json → chiave in VEHICLES
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
