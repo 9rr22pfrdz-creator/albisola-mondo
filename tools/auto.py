@@ -280,6 +280,9 @@ class Auto:
                 if pz == 4: k = (S.arco + s.T['porta']['arco'])**2 - (z - S.zp)**2; y0 = max(y0, P['wr'] + math.sqrt(k) + .012) if k > 0 else y0
                 y1 = float(s.lo(z)) - .004; yy = np.array([y0, y0 + (y1 - y0) * .42, y0 + (y1 - y0) * .60, y1]); p = S.punto(FI, np.stack([yy * 0 + z, yy], 1)); p[:, 0] -= [D + .004, .055, .095, D + .030]; R.append(p)
             s.Z.rete(np.array(R)[::-1], liscia=30, pm=8, col=(38, 38, 40), pez=pz); R = np.array(R); e = R[:, -1] + [D + .012, .004, 0]; s.Z.rete(np.stack([R[:, -1], e], 1), pm=8, col=(29, 29, 30), pez=pz)
+        # dietro i tagli fra un vetro e l'altro una striscia nera: di sbieco non si vede il cielo dalla fessura
+        for z in (P['bz'], P['zd']):
+            yy = np.linspace(float(s.lo(z)) - .02, float(s.up(z)) + .01, 4); p = S.punto(FI, np.stack([yy * 0 + z, yy], 1)) - S.normale(S.punto(FI, np.stack([yy * 0 + z, yy], 1))) * .011; s.Z.rete(np.stack([p - [0, 0, .017], p + [0, 0, .017]], 1), liscia=20, col=NERO, buio=.6)
         # montante centrale dietro le porte
         yy = np.linspace(s.q(s.T['porta']['y']), float(s.up(P['bz'])), 6); p = S.punto(FI, np.stack([yy * 0 + P['bz'], yy], 1)) - [D + .012, 0, 0]; G = np.stack([p + [-.05, 0, -.06], p + [0, 0, -.045], p + [0, 0, .045], p + [-.05, 0, .06]], 1); s.Z.rete(G, liscia=20, col=NERO, buio=.7)
     # ---- archi: labbro in tinta, vano scuro; fondo
@@ -359,7 +362,7 @@ class Auto:
         con = unisci(ce, s.fd[::-1], s.fa[::-1], s.fb1, s.c2, s.a1[::-1], s.gm[::-1]); f = Falda(S, s.VM, con, (.7, 1), pez=6, centro=True); f.unico = not K['fuga']; s.semina(f, s.VM, np.arange(0, 1.4, .13 * n), s.q(np.array(K['muso'])), .032 * n)
         if K['pareti']: f.onda(S.labbro); s.anelli(f, S.za, s.g0, T['muso_giunto'])
         s.righe(f, s.VM, 'muso_piega', K['muso_linee'], 1.15)
-        s.aperture(f, T['muso_ap'], s.VM); s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.faro(f); s.fuga(f, s.fd, 1, larga=1.15); f.fai(s.Z)
+        s.aperture(f, T['muso_ap'], s.VM); s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.faro(f); s.fuga(f, s.fd, 1, larga=.8, smusso=(0, LUCIDO)); f.fai(s.Z)
     def dentro_(s, con, d, vista):   # contorno rientrato di d
         n = s.S.normale(con); t = np.roll(con, -1, 0) - np.roll(con, 1, 0); b = np.cross(n, t); b /= np.linalg.norm(b, axis=1)[:, None]; u0 = vista.a2(con); q = con + b * d
         return s.S.punto(vista, vista.a2(q if dentro(vista.a2(q), u0).mean() > .5 else con - b * d))
@@ -383,6 +386,7 @@ class Auto:
         s.righe(f, s.VC, 'coda_piega', K['coda_piega'], 1.2)
         gi = s.sf(s.lin([T['portellone'][-1], *T['portellone_giu']], s.VC)); gi[0] = s.po[-1]; f.pezzo(unisci(s.tf, s.po, gi, ce[ce[:, 1] > gi[-1][1] + .01][::-1]), 8)
         # lunotto: fascia nera e vetro
+        if K['minuti']: x, y = T['lunotto'][-1][1:3]; f.linea(s.sf(s.lin([('r', x, y - .035), ('r', .20, y - .034), ('r', .42, y - .022)], s.VC)))   # sotto il vetro una fila di punti: senza, la luce fa una piega a V sulla mezzeria
         lu = s.giro(T['lunotto'], s.VC); f.regione(lu, col=LUCIDO) if K['fuga'] else f.regione(lu, pm=13, col=VETRO); vi = [('r', a[1] - .028 * (a[1] > .1), a[2] + (.026 if a[2] < 1.2 else -.030), *a[3:]) for a in T['lunotto']]; K['fuga'] and f.regione(s.giro(vi, s.VC), pm=13, col=VETRO)
         s.aperture(f, T['coda_ap'], s.VC); t = T['targa_post']; g = t.get('giu', .014) if K['pareti'] else 0; K['fuga'] and f.regione(s.giro(t['tasca'], s.VC), pm=t.get('pm', 1), col=t.get('col', BIANCO), giu=g, buio=.75, muro=dict(pm=t.get('pm', 1), col=t.get('col', BIANCO), buio=.6)); s.targa(f, s.q(t['y']), .055, RE, g)
         if t.get('listello') and K['fuga']: x, y, h, col = t['listello']; f.regione(s.giro([('r', 0, y + h), ('r', x, y + h, .004), ('r', x, y - h, .004), ('r', 0, y - h)], s.VC), col=col, giu=g - .020 if K['pareti'] else 0, muro=dict(col=PLAST))   # il listello sopra la targa, con la maniglia sotto
