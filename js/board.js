@@ -244,7 +244,7 @@ export class Board {
       const zr = S.z, P0 = [s * (v.W / 2 + 0.34), zr + 0.1];
       this.go = k === 'punch' ? [s * (v.W / 2 + 0.44), zr + 0.28] : P0;
       let t0 = 0;
-      if (k === 'punch') {
+      if (k === 'punch') { this.pg = false;
         const fb = Math.atan2(-this.go[0], zr + 0.15 - this.go[1]);
         key(0, this.go[0], this.go[1], fb); key(0.55, this.go[0], this.go[1], fb); key(0.85, P0[0], P0[1], 0);
         t0 = 0.85; this.tl = { guard: [0, 0.2], jab: [0.2, 0.55], hit: 0.35 };
@@ -253,7 +253,7 @@ export class Board {
       const Q = (q) => t0 + q, i = -s, o = s, G0 = this.go, b1 = B[0][1], x1 = this.piedeGiu() ? s * 0.05 : 0;
       key(Q(0.24), s * (v.W / 2 + 0.12), zr + 0.06, 0); key(Q(0.55), s * 0.2, zr + 0.03, 0); key(Q(0.85), x1, zr, 0); key(Q(1.1), x1, zr, 0);
       const PP = k === 'punch' ? { [i]: [[0.52, 0.66, this.stand(P0[0], P0[1], 0, i), 0.06]], [o]: [[0.62, 0.78, this.stand(P0[0], P0[1], 0, o), 0.06]] } : { [i]: [], [o]: [] };
-      this.F0 = { [i]: [[0, this.stand(G0[0], G0[1], b1, i)], ...PP[i], [Q(0.0), Q(0.14), [s * (v.W / 2 + 0.06), 0.09, zr - 0.02], 0.05]], [o]: [[0, this.stand(G0[0], G0[1], b1, o)], ...PP[o], [Q(0.08), Q(0.27), [s * 0.34, 0.1, zr + 0.14], 0.07]] };
+      this.F0 = { [i]: [[0, this.stand(G0[0], G0[1], b1, i)], ...PP[i], [Q(0.0), Q(0.14), [s * (v.W / 2 + 0.06), 0.09, zr - 0.02], 0.08]], [o]: [[0, this.stand(G0[0], G0[1], b1, o)], ...PP[o], [Q(0.08), Q(0.27), [s * 0.34, 0.1, zr + 0.14], 0.07]] };
       Object.assign(this.tl, { settle: [t0, Q(0.22)], over: [Q(0.2), Q(0.82)], ride: [Q(0.62), Q(1.02)], end: Q(1.1), helm: Q(0.8) });
     } else if (k === 'outBike') {
       const zr = S.z, ox = v.W / 2 + 0.34, i = -s, o = s, hx = this.HM.J.hips.position.x; this.HM.J.hips.position.x = 0;   // hx: le anche erano già spostate verso il piede a terra (js/sella.js)
@@ -614,12 +614,9 @@ export class Board {
       const p = this.rider, j = L.jab, u = clamp((t - j[0]) / (j[1] - j[0]), 0, 1), e = t < j[0] ? 0 : u < 0.42 ? Math.sin(u / 0.42 * Math.PI / 2) : Math.max(0, 1 - (u - 0.42) / 0.58);
       const gk = seg(t, 0, 0.15) * (1 - seg(t, j[1], j[1] + 0.25)), arm = s > 0 ? 'r' : 'l';
       T.la = lerp(T.la, -0.62, gk); T.ra = lerp(T.ra, -0.62, gk); T.lf = lerp(T.lf, -1.95, gk); T.rf = lerp(T.rf, -1.95, gk); T.az = lerp(T.az, 0.22, gk); T.lean = lerp(T.lean, 0.12, gk);
+      if (p && !p.gone && p.held && !this.ev.has('hit')) { const Hd = p.rig.J.head; Hd.updateMatrixWorld(true); Hd.localToWorld((this.PG || (this.PG = new THREE.Vector3())).set(0, 0.16, 0.02)); this.pg = true; p.clip = this.riderLook(seg(t, 0, j[0] + 0.1)); }
+      if (this.pg && e > 0) { this.armTo(T, arm, _a.copy(this.PG), e); T.chestZ = (arm === 'r' ? -0.45 : 0.42) * e; T.lean += 0.1 * e; }   // il pugno arriva alla testa del pilota e (gt63) torna indietro da lì anche se lui è già volato via
       if (p && !p.gone) {
-        if (p.held) {   // il pugno arriva alla testa del pilota
-          const Hd = p.rig.J.head; Hd.updateMatrixWorld(true); const P = Hd.localToWorld(_a.set(0, 0.16, 0.02));
-          this.armTo(T, arm, P, e); T.chestZ = (arm === 'r' ? -0.45 : 0.42) * e; T.lean += 0.1 * e;
-          p.clip = this.riderLook(seg(t, 0, j[0] + 0.1));
-        }
         if (!this.ev.has('hit') && t >= L.hit) {
           this.ev.add('hit'); this.audio.punch(this.vol(F.x, F.z));
           const dir = this.toW({ x: 0, y: 0, z: 0, yaw: F.yaw }, -s, 0, 0, _a); this.OCC.punchOff(this.t.c, dir.x, dir.z); this.crowd.alarm(F.x, F.z, 14, 0.5);
