@@ -54,7 +54,7 @@
 #            'pinna' una lama in piedi per il lungo (x, filo=[(z, y[, z al piede])...] l'orlo alto dal davanti all'indietro, spessa, col)
 #   barra_luci dict(z, x mezza larghezza, alta, lunga, luce sul tetto, mezzo: metà del blocco chiaro, moduli per lato, col): la barra dei lampeggianti sul tetto. I due lati hanno i codici 4 (sinistro) e 5 (destro): nel gioco
 #     si accendono a turno con la sirena (js/models.js). Con barra e rails la forma può arrivare a hr + 12 cm
-#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). passaruota: quanto il vano della ruota entra dal fianco (.405; di più per le gomme larghe, che sterzando lo toccano). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto; un asse lontano vede anche il lato interno dei parafanghi e vuole raggi più lunghi: ((-.7, 3.1), -1.2). creste=1: parafanghi così tesi che dai loro bordi il raggio cade sull'altro versante (schegge accanto ai fari o sul parabrezza)
+#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). passaruota: quanto il vano della ruota entra dal fianco (.405; di più per le gomme larghe, che sterzando lo toccano; di meno dietro, se il divano sta fra le ruote e si vedrebbe dall'arco; un terzo numero: fin dove il fondo passa sotto, di norma come dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto; un asse lontano vede anche il lato interno dei parafanghi e vuole raggi più lunghi: ((-.7, 3.1), -1.2). creste=1: parafanghi così tesi che dai loro bordi il raggio cade sull'altro versante (schegge accanto ai fari o sul parabrezza)
 import argparse, glob, hashlib, os, pickle, runpy, shutil, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
 QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
@@ -458,7 +458,7 @@ class Auto:
             if V and s.K['minuti']: M = Mt[np.unique(np.append(np.arange(0, len(Mt), 2), len(Mt) - 1))]; N = M.copy(); N[:, 0] = xi; N = tetto(N); B = [tetto(N + (M - N) * u) - [0, .006, 0] for u in (.25, .5, .72, .88)]; [b.__setitem__((slice(None), 1), np.minimum(b[:, 1], vera(b) - .018)) for b in B]
             s.Z.rete(np.stack([N, *(B if V else ()), M]), pm=0, col=VANO, buio=.8)   # dove fra cofano e parafango c'è una valle il cielo la segue, a passi fitti da vicino
             q = np.array([xi, y1, zc]); xi > .01 and s.Z.add([[q, b, a] for a, b in zip(N, N[1:])], pm=0, col=VANO, buio=.6)
-        xi = XI[1]
+        xi = XI[-1]
         if s.K.get('paratia') is not None:   # da lontano, di tre quarti, si vedeva il cielo da un passaruota all'altro
             z, y, x = s.K['paratia'], P['hb'] - .12, round(P['W'] - .10, 4); q = [(0, y1, z), (0, y, z), (x, y, z), (x, y1, z)]; s.Z.quad(*q, pm=0, col=NERO, buio=.5); s.Z.quad(*q[::-1], pm=0, col=NERO, buio=.5)
         if s.K.get('lontana'): a, b, e = S.za - S.arco if sola else S.F - .15, S.zp if S.pick else -S.F + .15, 0 if sola or S.pick else .35; return s.Z.quad((0, y1, a), (0, y1, b), (round(P['W'] - .125, 4), y1, b + e), (round(P['W'] - .125, 4), y1, a - e), pm=0, col=NERO, buio=.5)
