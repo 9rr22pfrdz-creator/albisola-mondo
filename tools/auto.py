@@ -362,7 +362,9 @@ class Auto:
     # ---- quello che si vede con cofano e baule aperti: vano motore (piano, coperchio grigio, batteria, traversa e bordo in tinta) e bagagliaio col suo piano di moquette
     def vani(s):
         S, P, F, mot = s.S, s.P, s.S.F, s.T.get('motore', 'ant'); su = lambda x, z: float(S.sopra(x, z)); z0, z1 = float(s.ce[0][2]) - .02, float(s.fd[-1][2]); y = lambda x, z, d: min(su(x, z), su(0, z)) - d
-        L = sfoltisci(unisci(s.fk, s.fa, s.fd), .012 if not s.T.get('gobbe') else .003); c = np.array([0, 0, (z0 + z1) / 2]); t = L - c; t[:, 1] = 0; t /= np.linalg.norm(t, axis=1)[:, None]; A, B, C = L - [0, .016, 0], L - t * .055 - [0, .034, 0], L - t * .060 - [0, .12, 0]; A[-1][0] = B[-1][0] = C[-1][0] = 0
+        L = sfoltisci(unisci(s.fk, s.fa, s.fd), .012 if not s.T.get('gobbe') else .003)
+        if s.T.get('gobbe'): L = np.concatenate([a + (b - a) * np.arange(n)[:, None] / n for a, b in zip(L, L[1:]) for n in [int(np.ceil(np.linalg.norm(b - a) / .05)) if min(abs(a[2] - S.za), abs(b[2] - S.za)) < S.arco + .05 else 1]] + [L[-1:]])   # fitto sopra la ruota: le corde non tagliano il passaruota
+        c = np.array([0, 0, (z0 + z1) / 2]); t = L - c; t[:, 1] = 0; t /= np.linalg.norm(t, axis=1)[:, None]; A, B, C = L - [0, .016, 0], L - t * .055 - [0, .034, 0], L - t * .060 - [0, .12, 0]; A[-1][0] = B[-1][0] = C[-1][0] = 0
         q = (S.arco + .012)**2 - (C[:, 2] - S.za)**2; r = (q > 0) & (C[:, 0] > P['W'] - .34); C[r, 1] = np.maximum(C[r, 1], P['wr'] + np.sqrt(q[r])); B[:, 1] = np.maximum(B[:, 1], C[:, 1] + .004); B[:, 1] = np.minimum(B[:, 1], A[:, 1] - .004); C[:, 1] = np.minimum(C[:, 1], B[:, 1] - .004)   # il bordo in tinta non scende dentro il passaruota
         s.Z.rete(np.stack([A, B, C], 1), liscia=30, pm=1, buio=.72); xs = .60 * P['W']; yb = su(0, z1 - .1) - .22
         if mot != 'ant':   # davanti c'è il baule: una vasca di moquette
