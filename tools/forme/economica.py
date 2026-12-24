@@ -4,6 +4,9 @@ import os, runpy
 from auto_tinte import *
 U = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'utilitaria.py'))
 FERRO, PIASTRA, GREZZO = (166, 168, 170), (172, 175, 178), (43, 45, 49)   # GREZZO: la plastica non verniciata di paraurti, archi e soglie
+# dieci fori piccoli col fondo grigio, in un riquadro appena scavato nella lamiera
+FORI = [dict(q=[('d', 0, .748), ('d', .318, .746, .022), ('d', .340, .690, .06), ('d', .318, .634, .022), ('d', 0, .632)], pm=1, col=BIANCO, giu=.007, mpm=1, muro=BIANCO, vicina=1),
+    dict(ovale=(0, .690, .029, .021, 2.4), copie=[(dx, dy) for dx in (0, .132, .264) for dy in (.028, -.028)], col=(74, 77, 82), muro=(22, 23, 25), giu=.018, ombra=.45)]
 SHAPES = {
     'economica': dict(L=4.05, W=.87, hh=.91, hb=1.0, hr=1.535, dA=1.08, dB=1.91, eC=.56, eD=.13, yD=1.02, fa=.82, ra=.65, wr=.308, y0=.19, tw=.76, nose=.2, tail=.16, bz=-.145, zf=.82, zd=-1.235),
 }
@@ -35,17 +38,17 @@ TRATTI = {
         montante=[(-2, .085), (0, .085), (.25, .058), (.9, .058)],
         faro=[('f', 1.475, .715, .05), ('f', 1.56, .655, .05), ('d', .70, .640, .06), ('d', .425, .648, .03)], faro_giunto=1, muso_giunto=50,
         fanale=[('r', .62, .985, .02), ('r', .465, .975, .03), ('r', .452, .815, .03), ('r', .66, .795, .05), ('f', -1.80, .795, .05), ('f', -1.665, .820, .04), ('f', -1.655, .960, .04), ('f', -1.72, .985, .05)],
-        portellone=[('r', .575, 1.400), ('r', .632, 1.22, .1), ('r', .655, .988)], portellone_giu=[('r', .642, .93, .05), ('r', .630, .80, .05), ('r', .605, .685, .06), ('r', .50, .612, .08), ('r', 0, .604)],
+        portellone=[('r', .600, 1.400), ('r', .655, 1.22, .1), ('r', .668, .988)], portellone_giu=[('r', .642, .93, .05), ('r', .630, .80, .05), ('r', .605, .685, .06), ('r', .50, .612, .08), ('r', 0, .604)],
         fanale_giunto=4, coda_giunto=128,
-        portellone_fuga=1, lunotto=[('r', 0, 1.408), ('r', .43, 1.402, .1), ('r', .535, 1.380, .04), ('r', .622, 1.135, .07), ('r', .48, 1.082, .2), ('r', 0, 1.070)],
+        portellone_fuga=1, lunotto=[('r', 0, 1.408), ('r', .45, 1.402, .1), ('r', .562, 1.380, .035), ('r', .645, 1.135, .06), ('r', .50, 1.080, .2), ('r', 0, 1.070)],
         tetto_fine=-1.480,
-        vetri=dict(sopra=[(-1.6, .085), (-.3, .072), (.2, .062), (.5, .050), (.8, .036), (1.0, .036)], coda=[(-1.165, .05), (-1.03, 0)], cornice=(.013, .013), montante=.055, telaio=.030, divisori=[(-.145, .11, 1), (-.885, .036)]),
+        vetri=dict(sopra=[(-1.6, .085), (-.3, .072), (.2, .062), (.5, .050), (.8, .036), (1.0, .036)], coda=[(-1.203, .05), (-1.080, 0)], cornice=(.013, .013), montante=.044, telaio=.030, divisori=[(-.145, .11, 1), (-.885, .036)]),
         porta=dict(y=.305, raggio=.07, arco=.05), maniglie=[(.165, .880), (.165, .895)], maniglia_col=NERO,
         sottoporta=(.250, .240),
         specchio=dict(p=(.940, 1.035, .715), l=(.205, .150, .160), col=PLAST),
         muso_ap=[
             dict(q=[('d', 0, .575), ('d', .36, .575, .06), ('d', .43, .645, .04), ('d', .72, .665), ('f', 1.45, .72), ('f', 1.40, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
-            dict(ovale=(0, .688, .038, .034), copie=[(dx, dy) for dx in (0, .142, .284) for dy in (.046, -.046)], col=BOCCA, giu=.026, ombra=.75),
+            *FORI,
             dict(q=[('d', 0, .392), ('d', .47, .390, .03), ('d', .53, .275, .03), ('d', 0, .270)], col=NERO, giu=.030, ombra=.8, stecche=[(.300, .012), (.332, .012), (.364, .012)], scol=(60, 62, 66)),
             dict(ovale=(.685, .395, .050, .046), col=NERO, giu=.018, ombra=.6),
         ], targa_ant=(.488, .055),
@@ -72,7 +75,7 @@ TRATTI['ciabatta_r'] = variante(TRATTI['economica'],
     fianco_ap=[dict(q=[('f', -1.10, .28, .01), ('f', .80, .28, .01), ('f', .80, .395, .02), ('f', -.10, .470, .10), ('f', -.90, .520, .03), ('f', -.99, .50, .03)], col=GREZZO, giu=-.007, vicina=1)],
     muso_ap=[
         dict(q=[('d', 0, .400), ('d', .40, .400, .04), ('d', .50, .470, .05), ('d', .72, .490, .05), ('f', 1.52, .505), ('f', 1.40, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
-        dict(ovale=(0, .688, .038, .034), copie=[(dx, dy) for dx in (0, .142, .284) for dy in (.046, -.046)], col=BOCCA, giu=.026, ombra=.75),
+        *FORI,
         dict(q=[('d', 0, .388), ('d', .40, .386, .03), ('d', .455, .312, .03), ('d', 0, .306)], col=NERO, giu=.030, ombra=.8, stecche=[(.335, .012), (.362, .012)], scol=(60, 62, 66)),
         dict(q=[('d', 0, .292), ('d', .44, .296, .02), ('d', .53, .270, .02), ('d', .40, .190, .03), ('d', 0, .186)], col=PIASTRA, giu=-.008, lontana=1),
         dict(ovale=(.665, .400, .062, .056, 2.6), col=NERO, giu=.022, ombra=.5, fendi=(.665, .400, .042)),

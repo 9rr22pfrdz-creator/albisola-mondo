@@ -476,9 +476,9 @@ export function wheelGeo(P, hi, side, rim = null, post = false) {
 
 // ---- geometrie pronte. Vicino ogni veicolo ha il suo modello; da lontano quelli della stessa forma ne condividono uno.
 const HI = new Map(), LO = new Map();
-// (gt65) la forma di lontano: una per scocca. Ne ha una sua solo la versione che da là si distingue: faccia di un'altra casa, elettrica, più lunga, livrea, vetri ciechi, o alta o bassa di 3 cm in più
+// (gt65) la forma di lontano: una per scocca. Ne ha una sua solo la versione che da là si distingue: faccia di un'altra casa, elettrica, più lunga, livrea, vetri ciechi, senza tetto, o alta o bassa di 3 cm in più
 const BASE = {}; for (const v of VEHICLES) if (v.s && !v.mod && !v.o && !BASE[v.s]) BASE[v.s] = v;
-const propria = (v) => { const B = BASE[v.s], o = v.o; if (!B || v === B) return false; if (!v.mod) return !!(o && (o.L || o.bar || o.stripe || o.cargoCol)); if (v.casa !== B.casa || !v.ev !== !B.ev) return true; return !!o && !!(o.L || o.bar || o.stripe || o.panel || Math.abs(v.P.hr - B.P.hr) > 0.029 || Math.abs(v.P.y0 - B.P.y0) > 0.029); };
+const propria = (v) => { const B = BASE[v.s], o = v.o; if (!B || v === B) return false; if (!v.mod) return !!(o && (o.L || o.bar || o.stripe || o.cargoCol)); if (v.casa !== B.casa || !v.ev !== !B.ev) return true; return !!o && !!(o.L || o.bar || o.stripe || o.panel || o.aperta || Math.abs(v.P.hr - B.P.hr) > 0.029 || Math.abs(v.P.y0 - B.P.y0) > 0.029); };
 const modelGeo = (P, hi, wheels = true, rider = null) => (P.air ? airGeo(P.k, hi) : P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : autoDi(P) ? scoccaAuto(autoDi(P), P, hi ? (wheels ? 'vicina' : 'guidata') : 'lontana', VETRI) : carModelGeo(P, hi, wheels));
 export function vehHi(i) { let g = HI.get(i); if (!g) { g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
 export function vehLo(i) { const v = VEHICLES[i], sua = propria(v), key = sua ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.mod && !sua ? BASE[v.s].P : v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }

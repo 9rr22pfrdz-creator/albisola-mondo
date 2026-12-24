@@ -24,6 +24,24 @@
 #   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli)
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
+# Voci per le forme basse, a coda spiovente, a tre volumi e senza tetto (tutte facoltative; chi non le scrive resta com'era):
+#   gobbe    [dict(x, piatta, largo, alta=[(z, h)...])]: creste (o avvallamenti, h < 0) in lungo su cofano, tetto e dietro i sedili: cima piatta larga il doppio di `piatta` attorno a x, che muore in `largo`;
+#     z in ordine crescente, e agli estremi h deve tornare a 0. Il filo del cofano segue da solo la cresta del parafango
+#   fianchi  [(z, curva)...]: il profilo del fianco che cambia lungo l'auto, al posto di `fianco`. baule=[(d, y)...], baule_bombe: il terzo volume, sopra la linea del tetto che scende (d come in `tetto`: metri dal muso)
+#   dorso=1  dalla fine del tetto (tetto_fine) allo spigolo della coda è tutta pelle vista dall'alto: cofano del motore, coda spiovente, baule. Lo spigolo si trova da solo (spigolo_coda: il suo raggio) e `portellone` comincia da lì.
+#     Lì sopra: `lunotto` in punti 't' (lunotto_bordo: larghezza del bordo nero); `coperchio` in punti 't' (il pezzo 8), dal mezzo davanti al fianco: o arriva allo spigolo, e portellone_giu lo continua sulla coda, o si richiude sulla mezzeria;
+#     dorso_ap aperture in punti 't' (lamelle, vetro sul motore; prima=1: disegnata sotto il lunotto)
+#   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. canalina=0: tetto senza canalina
+#   motore   'ant' (di norma), 'cen', 'post', 'ele': dove sta: davanti c'è allora un baule di moquette. motore_col=(testa, blocco): i colori; motore_vista=1: sotto un vetro, si tiene anche nella vicina
+#   posti=2  una paratia al posto del divano. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro
+#   aperta=dict(...) si usa solo se la forma ha aperta: True in SHAPES. bordo=[(d, y)...] e bombe: la pelle dietro il parabrezza al posto del tetto; montante=[(z, d)...]: il filo alto del fianco da lì in poi;
+#     vasca: il bordo dell'abitacolo in punti 't', dal mezzo davanti al mezzo dietro; gobbe: solo di questa; telaio=dict(largo, alto, col): del parabrezza; ap: aperture attorno alla vasca.
+#     Il parabrezza viene dalle voci di sempre (cofano, tetto fino a dB, montante, vetro_curva), e la stessa tabella regge la chiusa e l'aperta
+#   aperture: rampa=('x'|'y'|'z', a, b): fondo a filo in a e profondo `giu` in b (prese scavate); verso=(x, y, z): da che parte si scava; stecche dall'alto: (z, altezza); freccia: listelli di sbieco; spm, sgiu: codice e profondità dei listelli
+#   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
+#   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio. estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
+#   ala      una voce o una lista: tipo 'tetto' (di norma); 'alta' (x mezza larghezza, y, z, corda, spessa, inclina, cala, montanti=(x...), paratie, col, mcol, largo_m, sotto); 'labbro' sullo spigolo della coda (x, lungo, alto, largo, col; z: un secondo labbro più avanti)
+#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
 QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
@@ -347,7 +365,9 @@ class Auto:
     # ---- quello che si vede con cofano e baule aperti: vano motore (piano, coperchio grigio, batteria, traversa e bordo in tinta) e bagagliaio col suo piano di moquette
     def vani(s):
         S, P, F, mot = s.S, s.P, s.S.F, s.T.get('motore', 'ant'); su = lambda x, z: float(S.sopra(x, z)); z0, z1 = float(s.ce[0][2]) - .02, float(s.fd[-1][2]); y = lambda x, z, d: min(su(x, z), su(0, z)) - d
-        L = sfoltisci(unisci(s.fk, s.fa, s.fd), .012 if not s.T.get('gobbe') else .003); c = np.array([0, 0, (z0 + z1) / 2]); t = L - c; t[:, 1] = 0; t /= np.linalg.norm(t, axis=1)[:, None]; A, B, C = L - [0, .016, 0], L - t * .055 - [0, .034, 0], L - t * .060 - [0, .12, 0]; A[-1][0] = B[-1][0] = C[-1][0] = 0
+        L = sfoltisci(unisci(s.fk, s.fa, s.fd), .012 if not s.T.get('gobbe') else .003)
+        if s.T.get('gobbe'): L = np.concatenate([a + (b - a) * np.arange(n)[:, None] / n for a, b in zip(L, L[1:]) for n in [int(np.ceil(np.linalg.norm(b - a) / .05)) if min(abs(a[2] - S.za), abs(b[2] - S.za)) < S.arco + .05 else 1]] + [L[-1:]])   # fitto sopra la ruota: le corde non tagliano il passaruota
+        c = np.array([0, 0, (z0 + z1) / 2]); t = L - c; t[:, 1] = 0; t /= np.linalg.norm(t, axis=1)[:, None]; A, B, C = L - [0, .016, 0], L - t * .055 - [0, .034, 0], L - t * .060 - [0, .12, 0]; A[-1][0] = B[-1][0] = C[-1][0] = 0
         q = (S.arco + .012)**2 - (C[:, 2] - S.za)**2; r = (q > 0) & (C[:, 0] > P['W'] - .34); C[r, 1] = np.maximum(C[r, 1], P['wr'] + np.sqrt(q[r])); B[:, 1] = np.maximum(B[:, 1], C[:, 1] + .004); B[:, 1] = np.minimum(B[:, 1], A[:, 1] - .004); C[:, 1] = np.minimum(C[:, 1], B[:, 1] - .004)   # il bordo in tinta non scende dentro il passaruota
         s.Z.rete(np.stack([A, B, C], 1), liscia=30, pm=1, buio=.72); xs = .60 * P['W']; yb = su(0, z1 - .1) - .22
         if mot != 'ant':   # davanti c'è il baule: una vasca di moquette
