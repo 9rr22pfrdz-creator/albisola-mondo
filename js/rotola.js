@@ -39,12 +39,13 @@ export class Rotola {
     const rx = (h.x - x) / dt, rz = (h.z - z) / dt, px = h.vx - rx, pz = h.vz - rz, vn = Math.hypot(px, pz), d = Math.hypot(h.x - x, h.z - z);
     if (this.st === 'gira') {
       if (vn > 1.2 && vn > v1 * 0.15) { h.vx = rx - px * 0.22; h.vz = rz - pz * 0.22; const w = Math.min(vn, v1), s = Math.hypot(h.vx, h.vz); if (w > 2.5) E.push({ t: 'rotola', s: 'urto', v: w, dmg: dannoCaduta(w * 0.8) * this.forte }); this.N = Math.max(Math.ceil(this.g + 0.15), Math.min(this.N, Math.ceil(this.g + s * s / (2 * a) / 2.5))); }
-      const g0 = Math.floor(this.g * 2 + 0.5); this.g = Math.min(this.N, this.g + (h.ground ? (this.N - this.g) * Math.min(1, S > 0.004 ? d / S : 1) : dt * 1.1)); if (!h.ground && this.g >= this.N) this.N++;
+      const g0 = Math.floor(this.g * 2 + 0.5); this.g = Math.min(this.N, this.g + (h.ground ? Math.min((this.N - this.g) * Math.min(1, S > 0.004 ? d / S : 1), Math.max(2.4, v1 * 0.5) * dt) : dt * 1.1)); if (!h.ground && this.g >= this.N) this.N++;
       if (h.ground && v1 > 1 && Math.floor(this.g * 2 + 0.5) !== g0) { this.va = Math.min(1.5, v1 * 0.085); E.push({ t: 'rotola', s: 'giro', v: v1 }); }   // sulla spalla: un piccolo rimbalzo
       h.a = this.a + 0.16 * Math.sin(this.g * PI) * Math.sin(this.g * 4.3) * clamp(v1 / 6, 0, 1);
     }
     this.va -= 11 * dt; this.alto += this.va * dt; if (this.alto < 0) { this.alto = 0; this.va = 0; } this.piega(dt, 1); h.speed = Math.hypot(h.vx, h.vz);
-    if (this.st === 'gira' && h.ground && v1 < 0.35) { this.st = 'giu'; this.t = 0; this.g = this.N; h.vx = h.vz = 0; }
+    if (this.st === 'gira' && h.ground && v1 < 0.35) { this.st = 'giu'; this.t = 0; this.N = Math.max(0, Math.round(this.g)); h.vx = h.vz = 0; }
+    if (this.st === 'giu' && this.g !== this.N) this.g += clamp(this.N - this.g, -2.4 * dt, 2.4 * dt);   // fermato a metà giro (un muro, un'auto): si lascia andare sulla schiena, dalla parte più vicina, senza scatti
     else if (this.st === 'giu' && !morto && h.ground && this.t > 0.08 + clamp((this.v0 - 7) / 16, 0, 1) * 0.9) { this.st = 'su'; this.tc = 0; this.ritmo = 1.45 - 0.35 * clamp((this.v0 - 6) / 14, 0, 1); E.push({ t: 'rotola', s: 'su', v: 0 }); }
     return true;
   }

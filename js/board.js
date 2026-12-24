@@ -433,7 +433,7 @@ export class Board {
     const W = this.toW(F, rx, ry, rz, _b), a = F.yaw + b;
     h.x = W.x; h.z = W.z; h.y = W.y; h.a = a; h.speed = 0; h.vx = h.vz = 0;
     HERO.position.copy(W); HERO.rotation.set(0, a, 0); HERO.updateMatrixWorld(true);
-    this.root = [rx, ry, rz, b]; h.roof = h.feet = null; this.AP = this.AW || {}; this.AW = {}; this.AN = {}; this.dt = dt;
+    this.root = [rx, ry, rz, b]; h.roof = h.feet = h.dita = null; this.AP = this.AW || {}; this.AW = {}; this.AN = {}; this.dt = dt;
     let T = STAND(); this.seated = 0;
     if (k === 'car' || k === 'steal') T = this.carIn(t, F, T);
     else if (k === 'out') T = this.carOut(t, F, T);
@@ -633,7 +633,7 @@ export class Board {
       if (inn === 'l') { T.ll += 0.85 * lift; T.llz = -1.05 * lift; T.lk = 0.06 + 1.25 * lift; } else { T.rl += 0.85 * lift; T.rlz = 1.05 * lift; T.rk = 0.06 + 1.25 * lift; }
       T.hz = s * 0.12 * lift;
       T = mix(T, se, rd); if (oo > 0.5) T.hy = lerp(T.hy, se.hy, seg(oo, 0.5, 1));
-      this.manubrio(T, F, s, hands * (1 - rd)); this.manubrio(T, F, -s, seg(oo, 0.45, 0.8) * (1 - rd));
+      this.manubrio(T, F, s, hands * (1 - rd), hands); this.manubrio(T, F, -s, seg(oo, 0.45, 0.8) * (1 - rd), seg(oo, 0.45, 0.8));
       if (this.ownBike()) this.lean = lerp(0.18, this.tiltF(s), seg(t, o[0], o[0] + 0.5));
       if (t >= L.helm && !this.ev.has('helm')) { this.ev.add('helm'); if (!this.v.bici) this.helmet(true); }   // in bici niente casco
     }
@@ -645,7 +645,7 @@ export class Board {
   piedeGiu() { return !this.v.bici && this.car.drive.nuova && !!this.MOTO; }
   sellaPosa(s) { return this.piedeGiu() ? this.MOTO.ferma(this.R, this.v.P, this.G.z, s) : ridePose(this.R); }
   tiltF(s) { return this.piedeGiu() ? -0.07 * s : 0; }
-  manubrio(T, F, sd, w) { const g = this.v.bici ? biciDims(this.v.P).grip : manopole(this.v.P); this.armTo(T, sd > 0 ? 'r' : 'l', this.wp(F, [sd * g[0], g[1] - 0.03, g[2]]), w); }
+  manubrio(T, F, sd, w, d = w) { const D = this.hero.dita || (this.hero.dita = { R: 0, L: 0 }); D[sd > 0 ? 'L' : 'R'] = seg(d, 0.6, 1); const g = this.v.bici ? biciDims(this.v.P).grip : manopole(this.v.P); this.armTo(T, sd > 0 ? 'r' : 'l', this.wp(F, [sd * g[0], g[1] - 0.03, g[2]]), w); }
   // ---- giù dalla sella
   bikeOut(t, F, T) {
     const s = this.s, L = this.tl, R = this.R, ride = ridePose(R), inn = s > 0 ? 'l' : 'r';
@@ -670,7 +670,7 @@ export class Board {
   // ---------------------------------------------------------------- fine e interruzioni
   finish(F) {
     const h = this.hero, out = this.out; if (this.modo && this.k !== 'outBike') return this.stacco(F);
-    this.on = false; this.ph = ''; h.clip = null; h.roof = h.feet = null; this.inp = null; this.lean = null;
+    this.on = false; this.ph = ''; h.clip = null; h.roof = h.feet = h.dita = null; this.inp = null; this.lean = null;
     if (this.cam0 === 3) { this.ST.fcam = 3; this.ST.fpitch = 0; }
     this.release(true);
     if (out) {
@@ -703,13 +703,13 @@ export class Board {
   sbalza(vx, vz, vy, lato, dan) {
     if (this.on) this.abort(); const h = this.hero, H = this.HERO.position, veh = this.NOW().veh, sella = h.ride;
     this.t = { kind: 'own' }; this.modo = 'sbalzo'; this.k = 'balzo'; this.veh = veh; this.v = VEHICLES[veh]; this.G = null; this.out = true; this.ev = new Set(); this.D = this.done = this.rider = this.ped = null; this.s = lato; this.mare = false; this.dan = dan; this.tl = { end: 0 };
-    this.T0 = h.clip ? { ...h.clip(h, 0, this.HM.ik) } : sella ? ridePose(sella) : STAND(); h.ride = null; h.clip = this.clipFn; h.roof = h.feet = null; this.inp = this.lean = this.camQ = null;
+    this.T0 = h.clip ? { ...h.clip(h, 0, this.HM.ik) } : sella ? ridePose(sella) : STAND(); h.ride = null; h.clip = this.clipFn; h.roof = h.feet = h.dita = null; this.inp = this.lean = this.camQ = null;
     h.x = H.x; h.z = H.z; h.y = H.y + 0.12; h.vx = vx; h.vz = vz; h.vy = vy; h.ground = h.swim = false; h.stun = h.airT = 0; h.speed = 0; this.T = this.T0; this.V0 = Math.hypot(vx, vz); this.cam0 = this.ST.fcam; if (this.ST.fcam === 3) { this.ST.fcam = 0; this.ST.fpitch = 0.22; }
     this.on = true; this.ph = 'volo'; this.time = 0;
   }
   // fuori dal veicolo: con la sua velocità, si corre (passo) o si è in aria (lancio)
   stacco(F) {
-    const h = this.hero, s = this.s, V = this.vel(), ox = Math.cos(F.yaw) * s, oz = -Math.sin(F.yaw) * s, D = this.D, ry = trk(this.Y, 99), ax = trk(this.X, 99), az = trk(this.Z, 99); this.lean = null; h.roof = h.feet = null;
+    const h = this.hero, s = this.s, V = this.vel(), ox = Math.cos(F.yaw) * s, oz = -Math.sin(F.yaw) * s, D = this.D, ry = trk(this.Y, 99), ax = trk(this.X, 99), az = trk(this.Z, 99); this.lean = null; h.roof = h.feet = h.dita = null;
     if (D) { if (this.modo === 'passo') { if (!this.doors.includes(D)) this.doors.push(D); D.p.hand = true; D.shut = false; this.free(D, -2.4); } else if (!this.doors.includes(D)) { this.doors.push(D); D.p.hand = true; D.shut = false; } if (this.modo === 'lancio') { D.vento = 0.25; } }   // la portiera: gliela tira dietro, o la richiude il vento
     const W = this.toW(F, ax, 0, az, _a); const [x, z] = this.posto(W.x, W.z);
     const c = this.car; h.x = x; h.z = z; h.y = F.y; h.vx = V.x + ox * (this.modo === 'passo' ? 0.7 : 2.8); h.vz = V.z + oz * (this.modo === 'passo' ? 0.7 : 2.8); h.stun = 0; h.stamina = Math.max(h.stamina, 0.5); h.airT = 0; h.boxes.length = 0;
@@ -726,7 +726,7 @@ export class Board {
     this.T = mix(this.T0, this.mare ? { ...TUFFO, lean: 1.5 + 0.85 * seg(this.time, 0.35, 0.85) } : this.modo === 'sbalzo' ? { ...SBALZO, lean: 0.95 + 0.7 * seg(this.time, 0.1, 0.6) } : { ...RACCOLTO, lean: 1.15, hy: 0.7 }, u); this.T.r = 30; h.clip = this.clipFn; h.speed = 0;
     this.HM.pose(h, dt); HERO.position.set(h.x, h.y, h.z); HERO.rotation.set(0, h.a, 0);
     if (!h.ground && !h.swim && this.time < 12) return true;
-    this.on = false; this.ph = ''; h.clip = null; h.roof = h.feet = null; if (this.cam0 === 3) { this.ST.fcam = 3; this.ST.fpitch = 0; }
+    this.on = false; this.ph = ''; h.clip = null; h.roof = h.feet = h.dita = null; if (this.cam0 === 3) { this.ST.fcam = 3; this.ST.fpitch = 0; }
     if (this.v.two && h.swim) this.helmet(false); else this.casco = this.v.two && !this.v.bici;
     this.toccato(h, Math.hypot(h.vx, h.vz), -vy, this.s, this.modo === 'sbalzo' ? this.dan : -1); HERO.position.set(h.x, h.y, h.z); HERO.rotation.set(0, h.a, 0); return true;   // cominciando a rotolare si gira: il modello con lui, o per un fotogramma il corpo stava di traverso
   }
@@ -745,7 +745,7 @@ export class Board {
   abort() {
     if (!this.on) return;
     const h = this.hero, F = this.frameOf(this.t), wasClip = this.ph === 'clip';
-    this.on = false; const via = this.ph === 'volo' || this.ph === 'corre'; this.ph = ''; this.inp = null; h.clip = null; h.roof = h.feet = null; this.lean = null;
+    this.on = false; const via = this.ph === 'volo' || this.ph === 'corre'; this.ph = ''; this.inp = null; h.clip = null; h.roof = h.feet = h.dita = null; this.lean = null;
     if (via) { this.finito(); this.helmet(false); return; }   // già fuori dal veicolo: resta dov'è
     if (this.cam0 === 3) { this.ST.fcam = 3; this.ST.fpitch = 0; this.HERO.visible = false; }
     // l'autista non ancora tirato fuori resta dov'era (via il pedone); quello a metà cade

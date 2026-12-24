@@ -401,7 +401,7 @@ function crashFx(e) {
   if (dv > 8) crowd.alarm(e.px, e.pz, 10 + dv, 0.6);   // un botto forte spaventa chi è vicino
   SPINTA.dai(-e.nx * e.dvP, -e.nz * e.dvP, SCOSSE());
   hurtMe(e.px, e.pz, -e.nx, -e.nz, crashHp(e.dvP, NOW.veh));
-  if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12, e.nx * e.dvP, e.nz * e.dvP);
+  if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12);
   if (e.c && e.c.two && e.dvC > 3.5 && !e.c.fallen) bikeDown(e.c);
   if (e.c) hurtTraffic(e.c, e.px, e.pz, e.nx, e.nz, crashHp(e.dvC, e.c.k));
   else if (e.o) hurtModel(e.o.M, e.o.x, e.o.z, e.o.yaw, e.px, e.pz, e.nx, e.nz, crashHp(e.dvC, e.o.M.veh));
@@ -442,12 +442,13 @@ function poseRider(dt) {
   HERO.position.copy(_rp.set(0, 0, seatOf(NOW.veh).z).applyMatrix4(G.matrixWorld)); HERO.quaternion.copy(G.quaternion);
 }
 // caduta: chi guida vola avanti e finisce a terra, il mezzo scivola su un fianco e resta lì (ci si risale)
-function fallOff(k, px = 0, pz = 0) {   // px, pz (gt63): la velocità che l'urto ha tolto al mezzo; chi guida ce l'ha ancora
+const VPRIMA = [0, 0];   // (gt63) velocità del mezzo a inizio fotogramma, prima degli urti: chi è in sella ce l'ha ancora
+function fallOff(k) {
   if (CORSA.on) return CORSA.cade();   // (gt63) nessuno in sella: cade solo lei
   if (ST.mode !== 'car' || !NOW.two || NOW.dead) return;
-  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), vx = fx * car.u + fz * car.v + px, vz = fz * car.u - fx * car.v + pz, s = Math.hypot(vx, vz) || 1;
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), [vx, vz] = VPRIMA, s = Math.hypot(vx, vz) || 1;
   ejectHero(true);
-  const w = Math.min(20, s * 0.8), g = w > 2 ? w / s : 2 / s, lato = Math.random() < 0.5 ? 1 : -1; vehBoxes(hero.boxes); hero.boxes.shift();
+  const w = Math.min(18, s * 0.75), g = w > 2 ? w / s : 2 / s, lato = Math.random() < 0.5 ? 1 : -1; vehBoxes(hero.boxes); hero.boxes.shift();
   BOARD.sbalza(vx * g + fz * 1.5 * lato, vz * g - fx * 1.5 * lato, clamp(1.8 + s * 0.13, 1.8, 4.6), lato, 6 + 30 * clamp(k, 0, 1.2));   // (gt63) vola avanti e rotola; il danno, uno solo, quando tocca terra
   CORSA.resta(lato); NOW.fallen = -lato * 1.42; car.u *= 0.6; car.v *= 0.6; car.r += (Math.random() - 0.5) * 2;
   flash('Sei caduto!'); audio.smash(8, 0.05);
@@ -489,7 +490,7 @@ function carHitDamage(e) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), Xn = e.nx * fz - e.nz * fx, Fn = e.nx * fx + e.nz * fz;
   // punto d'urto sul bordo del cerchio colpito, nel mondo
   const lx = -e.rad * Xn, lz = e.o - e.rad * Fn, px = car.x + fz * lx + fx * lz, pz = car.z - fx * lx + fz * lz;
-  if (e.t === 'hit') { SPINTA.dai(e.nx * e.v, e.nz * e.v, SCOSSE()); if (e.v > 7) FX3.sparks(px, car.y + 0.6, pz, Math.min(24, Math.round(e.v)), car.u * fx * 0.3, car.u * fz * 0.3); hurtMe(px, pz, e.nx, e.nz, crashHp(e.v, NOW.veh)); if (NOW.two && e.v > 6) fallOff(e.v / 14, -e.nx * e.v, -e.nz * e.v); }
+  if (e.t === 'hit') { SPINTA.dai(e.nx * e.v, e.nz * e.v, SCOSSE()); if (e.v > 7) FX3.sparks(px, car.y + 0.6, pz, Math.min(24, Math.round(e.v)), car.u * fx * 0.3, car.u * fz * 0.3); hurtMe(px, pz, e.nx, e.nz, crashHp(e.v, NOW.veh)); if (NOW.two && e.v > 6) fallOff(e.v / 14); }
   else if (e.t === 'smash' && e.m >= 0.05) hurtMe(px, pz, e.nx, e.nz, 22 * e.m * Math.max(0, e.v - 3) ** 1.3 * robust(VEHICLES[NOW.veh]));
 }
 // tutto ciò che può bruciare: il mio veicolo, quelli lasciati in giro, quelli del traffico
@@ -1546,7 +1547,7 @@ function resetCar() {
 }
 function teleport(p) {
   if (LIFE.dead) { toggleMenu(false); return; }
-  BOARD.abort();
+  BOARD.abort(); hero.rot.stop(); hero.down = hero.stun = 0; NOW.fallen = 0;   // (gt63) partendo mentre rotolava restava «a terra»: in auto non si poteva più scendere
   INT.leave(); VOL.smetti();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
   car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
@@ -1609,7 +1610,7 @@ function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0;
 }
 function carNow(t) {
-  if (t.kind === 'own') CORSA.via(); VOL.para.via(); boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
+  if (t.kind === 'own') CORSA.via(); hero.rot.stop(); VOL.para.via(); boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
   ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   { const v = VEHICLES[NOW.veh]; luogo.show(v.n, v.d, 3.5); }
@@ -3250,6 +3251,7 @@ function frame(now) {
     car.T = SEA.t;   // un orologio solo per le onde: quello del mare disegnato
     if (SVI.fermo) car.events.length = 0;   // camera libera o terreno in arrivo: il giocatore resta fermo dov'è
     else if (ST.mode === 'car') {
+      { const a = Math.sin(car.yaw), b = Math.cos(car.yaw); VPRIMA[0] = a * car.u + b * car.v; VPRIMA[1] = b * car.u - a * car.v; }
       car.update(dt, ST.started && !SV.st && !ACT.hold() ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });   // conto alla rovescia di una gara: fermo
     } else { car.update(dt, CORSA.guida(dt)); updateFoot(dt); }
     updateService(dt); updateNav(dt);

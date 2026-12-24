@@ -211,6 +211,8 @@ export class Body {
   // la prossima posa si prende subito, senza dissolvenza da quella di prima
   snap() { this.first = true; this.fl = 0; this.an.azzera(); }
   clip(n) { return PERSONA.D.clips[n]; }
+  // (gt63) il pugno si chiude e si apre in un decimo, non da un fotogramma all'altro
+  dita(P, s, k, dt) { const D = this.dk || (this.dk = { R: k, L: k }); k = D[s] += (k - D[s]) * Math.min(1, dt * 22); this.fingers(P, s, k); }
   // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
   fingers(P, s, k) {
     const S = s === 'R' ? 1 : -1, d = nrm(PERSONA.D.thumb[s]); copyq(P.Q[BI['fing' + s]], qax(0, 0, S, 0.22 + 1.3 * k)); copyq(P.Q[BI['tip' + s]], qax(0, 0, S, 0.3 + 1.35 * k));
@@ -261,7 +263,7 @@ export class Body {
       if (w.push) kU = 1;
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
-    const fk = 0.12 + 0.5 * sst(2, 4, w.swim ? 0 : this.an.sp) * (1 - this.an.rc); if (w.clip && w.mani) for (const s of ['R', 'L']) this.fingers(A, s, w.presa || 0); else { this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); }   // correndo i pugni sono socchiusi
+    const fk = 0.12 + 0.5 * sst(2, 4, w.swim ? 0 : this.an.sp) * (1 - this.an.rc); if (w.clip && w.mani) for (const s of ['R', 'L']) this.dita(A, s, w.presa || 0, dt); else if (w.clip && w.dita) for (const s of ['R', 'L']) this.dita(A, s, Math.max(fk, w.dita[s]), dt); else { this.dita(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk, dt); this.dita(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk, dt); }   // correndo i pugni sono socchiusi
     // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
     const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
     if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
@@ -271,6 +273,7 @@ export class Body {
     if (key !== this.key) { if (!this.first) { copy(this.F, this.V); if (rot && rot.da) { const q = qax(0, 1, 0, rot.da); qmul(this.F.Q[0], q, this.F.Q[0].slice()); this.F.H = qrot(q, this.F.H); } this.fl = this.fade = key === 'rot' ? 0.3 : key === 'fall' ? 0.12 : key === 'pk' || key === 'cap' ? 0.1 : this.key === 'pk' || this.key === 'cap' ? 0.18 : key === 'air' ? 0.14 : key === 'p' || this.key === 'p' ? 0.2 : 0.25; } this.key = key; }
     if (H0) { A.H[0] = 0; A.H[2] = 0; A.H[1] = (H0[1] - this.hipY) / this.legL; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); if (rot) { const g = f > 0 ? Math.min(1, 1.7 * dt / (this.fl + dt)) : 1; let r = 0; for (let i = 0; i < this.n; i++) { const p = this.F.Q[i], q = A.Q[i], a = 2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]))); if (i && a * g > 0.3) r = 1; qnl(q, p, q, i ? Math.min(g, 0.3 / (a + 1e-6)) : g); } if (r && f <= 0) this.fl = 1e-4; for (let i = 0; i < 3; i++) A.H[i] = this.F.H[i] + (A.H[i] - this.F.H[i]) * g; this.sopra(A); copy(this.F, A); } else mixp(A, A, this.F, f * f * (3 - 2 * f)); }   // rotolando la posa d'arrivo corre: ci si avvicina a passi corti
+    if (rot && !this.first) { const m = 30 * dt; for (let i = 1; i < this.n; i++) { const p = this.V.Q[i], q = A.Q[i], a = 2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]))); if (a > m) qnl(q, p, q, m / a); } }   // tra due mosse quasi opposte la via più corta cambiava lato da un fotogramma all'altro: un braccio saltava di mezzo giro
     this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, death);
   }
   // le anche abbastanza alte perché i piedi, cadendo, non passino sotto terra
