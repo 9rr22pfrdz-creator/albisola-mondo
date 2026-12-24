@@ -2,7 +2,7 @@
 // I pezzi arrivano già tagliati sul riquadro (chiave cx, tools/complessi.py da tools/complessi.json): qui diventano poche mesh
 // unite, superfici su cui si sta (World.surfaceAt), soffitti e muri per urti e camera, plafoniere, stalli.
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt62';
+import { solida } from './solida.js?v=gt63';
 
 const lin = (v) => [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => Math.pow(x / 255, 2.2));
 const COL = { cemento: lin(0xc2beb4), pietra: lin(0xa69c8a), parapetto: lin(0xbdb9ae), scala: lin(0xb5b0a5), erba: lin(0x6f8a45), tetto: lin(0xb0aca2), sotto: lin(0xb4b1a8), pila: lin(0xc9c5ba), zoccolo: lin(0xd9a53a), ped: lin(0xbab5aa), alz: lin(0x8d887e), palo: lin(0x5d646a), fascia: lin(0xcac5b9), terra: lin(0x7c7a55) };

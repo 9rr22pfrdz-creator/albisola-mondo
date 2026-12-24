@@ -3,7 +3,7 @@
 // Un'elaborazione è un oggetto piccolo, uguale nel gioco e nel salvataggio: { tur: 2, nos: 1, alt: 1, altS: -1 … }
 //   voce → stadio montato (assente = di serie); voce + 'S' → regolazione di un kit che si regola (altezza, barre, rapporti, colori)
 // I veicoli si passano come voci di VEHICLES (js/vehicles.js): qui servono val, two, cvt, bici, boat, plane, big, P (forma).
-import { Car } from './car.js?v=gt62';
+import { Car } from './car.js?v=gt63';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const RESO = 0.5;   // tornando di serie l'officina ridà metà del prezzo del pezzo

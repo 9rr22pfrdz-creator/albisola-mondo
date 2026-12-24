@@ -1,70 +1,75 @@
 // Albisola GT – gioco: avvio, scena, auto, comandi, camere, HUD.
 import * as THREE from 'three';
-import { World, makeTextures, makeMaterials } from './world.js?v=gt62';
-import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt62';
-import { CarAudio } from './audio.js?v=gt62';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt62';
-import { Glass } from './glass.js?v=gt62';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt62';
-import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt62';
-import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt62';
-import { Officina } from './officina.js?v=gt62';
-import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt62';
-import { Mare } from './mare.js?v=gt62';
-import { Traffic } from './traffic.js?v=gt62';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt62';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt62';
-import { FX, Flames } from './fx.js?v=gt62';
-import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt62';
-import { riporta, fuori } from './vecchi.js?v=gt62';
-import { Walker, makeHero } from './foot.js?v=gt62';
-import { Parkour } from './parkour.js?v=gt62';
-import { loadPersona } from './persona.js?v=gt62';
-import { loadGente, GENTE, genteReady } from './gente.js?v=gt62';
-import { figura, lookStreet, pilota } from './figura.js?v=gt62';
-import { PILOTI, PH0, biciDims } from './bikes.js?v=gt62'; import { clearRiders } from './vehicles.js?v=gt62'; import { ridePose } from './occupants.js?v=gt62'; import { pedalPose } from './bicycles.js?v=gt62';   // per i piloti cotti
-import { normLook } from './look.js?v=gt62';
-import { Crowd } from './peds.js?v=gt62';
-import { Board } from './board.js?v=gt62';
-import { Occupants, seatOf } from './occupants.js?v=gt62';
-import { Drivers, HeroSeat } from './drivers.js?v=gt62';
-import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt62';
-import { Pickups } from './pickups.js?v=gt62';
-import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt62';
-import { Explosives } from './explosives.js?v=gt62';
-import { loadSignFonts } from './signs.js?v=gt62';
-import { Campi } from './campo.js?v=gt62';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt62';
-import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt62';
-import { garLocal, WT as GWT } from './garages.js?v=gt62';
-import { Interior } from './interior.js?v=gt62';
-import { Heist } from './heist.js?v=gt62';
-import { holdItem, dropItem, sipArm } from './rooms.js?v=gt62';
-import { ShopMenu } from './shopmenu.js?v=gt62';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt62';
-import { dealDesk, dealerCard } from './dealer.js?v=gt62';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt62';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt62';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt62';
-import { MapView } from './mapview.js?v=gt62';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt62';
-import { NavFX } from './navfx.js?v=gt62';
-import { Rescue } from './rescue.js?v=gt62';
-import { Ombre, pendenza } from './ombre.js?v=gt62';
-import { Activities } from './activities.js?v=gt62';
-import { Stunts } from './stunts.js?v=gt62';
-import { Ceramics } from './ceramics.js?v=gt62';
-import { leggiLontano } from './lontano.js?v=gt62';
-import { keepPrograms } from './progs.js?v=gt62';
-import { updateCaselli } from './caselli.js?v=gt62';
-import { icona, metti } from './icone.js?v=gt62';
-import { Strumenti, letture } from './strumenti.js?v=gt62';
-import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt62';
-import { Pausa } from './pausa.js?v=gt62';
-import { Sviluppo } from './sviluppatore.js?v=gt62';
-import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt62';   // (gt59 velivoli)
+import { World, makeTextures, makeMaterials } from './world.js?v=gt63';
+import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt63';
+import { CarAudio } from './audio.js?v=gt63';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt63';
+import { Glass } from './glass.js?v=gt63';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt63';
+import { Sgommate } from './sgommate.js?v=gt63';   // segni e fumo delle gomme (gt63)
+import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt63';
+import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt63';
+import { Officina } from './officina.js?v=gt63';
+import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt63';
+import { Mare } from './mare.js?v=gt63';
+import { Traffic } from './traffic.js?v=gt63';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt63';
+import { ballo, Spinta } from './urti.js?v=gt63';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt63';
+import { FX, Flames } from './fx.js?v=gt63';
+import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt63';
+import { riporta, fuori } from './vecchi.js?v=gt63';
+import { Walker, makeHero } from './foot.js?v=gt63';
+import { Parkour } from './parkour.js?v=gt63';
+import { Rotola, dannoCaduta } from './rotola.js?v=gt63';
+import { InCorsa } from './incorsa.js?v=gt63';
+import { loadPersona } from './persona.js?v=gt63';
+import { loadGente, GENTE, genteReady } from './gente.js?v=gt63';
+import { figura, lookStreet, pilota } from './figura.js?v=gt63';
+import { PILOTI, PH0, biciDims, largoGomma } from './bikes.js?v=gt63'; import { clearRiders } from './vehicles.js?v=gt63'; import { ridePose } from './occupants.js?v=gt63'; import { pedalPose } from './bicycles.js?v=gt63';   // per i piloti cotti
+import { normLook } from './look.js?v=gt63';
+import { Crowd } from './peds.js?v=gt63';
+import { Board } from './board.js?v=gt63';
+import { Occupants, seatOf } from './occupants.js?v=gt63';
+import { Drivers, HeroSeat } from './drivers.js?v=gt63';
+import { HeroPedal, BikeRacks, biciRide } from './bicycles.js?v=gt63';
+import { HeroMoto } from './sella.js?v=gt63';
+import { Pickups } from './pickups.js?v=gt63';
+import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt63';
+import { Explosives } from './explosives.js?v=gt63';
+import { loadSignFonts } from './signs.js?v=gt63';
+import { Campi } from './campo.js?v=gt63';   // (gt59 campo)
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt63';
+import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt63';
+import { garLocal, WT as GWT } from './garages.js?v=gt63';
+import { Interior } from './interior.js?v=gt63';
+import { Heist } from './heist.js?v=gt63';
+import { holdItem, dropItem, sipArm } from './rooms.js?v=gt63';
+import { ShopMenu } from './shopmenu.js?v=gt63';
+import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt63';
+import { dealDesk, dealerCard } from './dealer.js?v=gt63';
+import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt63';
+import { SALONN, salonKind, salonInfo } from './salon.js?v=gt63';
+import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt63';
+import { MapView } from './mapview.js?v=gt63';
+import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt63';
+import { NavFX } from './navfx.js?v=gt63';
+import { Rescue } from './rescue.js?v=gt63';
+import { Ombre, pendenza } from './ombre.js?v=gt63';
+import { Activities } from './activities.js?v=gt63';
+import { Stunts } from './stunts.js?v=gt63';
+import { Ceramics } from './ceramics.js?v=gt63';
+import { leggiLontano } from './lontano.js?v=gt63';
+import { keepPrograms } from './progs.js?v=gt63';
+import { updateCaselli } from './caselli.js?v=gt63';
+import { icona, metti } from './icone.js?v=gt63';
+import { Strumenti, letture } from './strumenti.js?v=gt63';
+import { Comandi, Bloccato, leggiPad, colpetto } from './comandi.js?v=gt63';
+import { Pausa } from './pausa.js?v=gt63';
+import { Sviluppo } from './sviluppatore.js?v=gt63';
+import { Velivoli, isAir, isTerra, startAir } from './velivoli.js?v=gt63';   // (gt59 velivoli)
 
-const V = 'gt62';
+const V = 'gt63';
 const Q = new URLSearchParams(location.search);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
@@ -74,8 +79,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------- impostazioni (salvate)
-const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt51', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
+const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt63', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
+if (OPT.guidaV !== 63) { if (OPT.drive === 'gt51') OPT.drive = 'gt63'; OPT.guidaV = 63; }   // (gt63) gt51 era la guida predefinita, non una scelta: chi l'ha salvata passa alla nuova una volta sola; chi ha la classica la tiene
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
 lampSetup({ low: 6, mid: 16, high: 24 }[OPT.q] || 16);   // lampioni e fari vicini fanno luce davvero (js/daynight.js)
 const QUAL = { low: { dpr: 1, shadow: 0, near: 320, far: 2600 }, mid: { dpr: 1.5, shadow: 1024, near: 400, far: 3200 }, high: { dpr: 2, shadow: 2048, near: 520, far: 4000 } }[OPT.q] || {};
@@ -214,7 +220,7 @@ const isSea = (veh) => !!(VEHICLES[veh].boat || (VEHICLES[veh].plane && !VEHICLE
 if (G.hero && (isSea(VSTART.veh) || isTerra(VSTART.veh)) && !(G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150)) { VSTART.veh = VEH.maestrale; G.vd = null; }   // salvato a piedi lontano dalla barca (o dall'aereo, che finirebbe in mezzo a una strada, gt59): si riparte con la Maestrale
 if (Number.isFinite(G.hour)) DN.hour = G.hour;
 const car = new Car(world, specOf(VSTART.veh));
-car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt51;
+car.assist = OPT.assist === 'on'; car.auto = OPT.gear === 'auto'; car.drive = DRIVE[OPT.drive] || DRIVE.gt63;
 car.place(sp.x, sp.z, sp.a, sp.y);
 if (G.hero) {   // salvato a piedi: l'auto è dove l'avevo lasciata se è vicina, altrimenti sulla strada più vicina
   if (G.car && Math.hypot(G.car[0] - sp.x, G.car[1] - sp.z) < 150) car.place(G.car[0], G.car[1], G.car[2], G.car[3]);
@@ -284,6 +290,7 @@ function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; n
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
   if (car.S.volo && car.fly) { NOW.gone = NOW.dead = true; scene.remove(NOW.group); freeCarMat(NOW.mat); if (NOW.dmg) NOW.dmg.dispose(); return; }   // (gt59 velivoli) ancora in volo (ci si è lanciati, o si cambia posto): non resta appeso in cielo, torna al suo posto
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (isTerra(NOW.veh) ? !car.fly : !isSea(NOW.veh) && !car.air) placeLeft(o);
+  if (CORSA.on) CORSA.passa(o);   // (gt63) lasciato mentre rotolava ancora da solo: continua
   if (NOW.dead) { o.mine = false; o.wreck = true; if (isSea(NOW.veh)) o.sinkY = Math.max(0, -car.y); }   // un relitto bruciato non è più "mio": resta lì finché non si va via
   while (LEFT.filter((q) => q.mine && !q.casa).length > 4) { const old = LEFT.find((q) => q.mine && !q.casa && !VEHICLES[q.M.veh].hero); if (!old) break; dropLeft(old); }   // quelli sul posto auto di casa non contano
 }
@@ -321,7 +328,7 @@ function looseBike(it) {
 }
 // un veicolo (il mio) che passa sulle bici in sosta le butta giù
 function bumpBikes() {
-  if (ST.mode !== 'car' || car.speed < 0.8) return;
+  if ((ST.mode !== 'car' && !CORSA.on) || car.speed < 0.8) return;
   for (const it of RACKS.bump(car.x, car.z, car.yaw, car.S.L, car.S.W, car.y)) {
     const o = looseBike(it), fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), k = 0.8 + Math.random() * 0.3;
     o.vx = (fx * car.u + fz * car.v) * k + (it.x - car.x) * 0.8; o.vz = (fz * car.u - fx * car.v) * k + (it.z - car.z) * 0.8; o.w = (Math.random() - 0.5) * 5;
@@ -343,16 +350,16 @@ function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o 
   }
   o.y = world.surfaceAt(o.x, o.z, o.y + 0.5);   // (gt56) poco margine: una passerella bassa sopra la strada non è la strada
   const pr = pendenza(world, o.x, o.z, o.y, o.yaw, o.L, o.W, _pr); o.pit = pr[0]; o.rol = o.M.two ? 0 : pr[1];   // (gt60) sta sulla pendenza della strada, non in bolla
-  o.M.group.position.set(o.x, o.y + 0.02 + (o.M.rideY || 0) + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(-o.pit, o.yaw, o.fallen || -o.rol, 'YXZ');
+  o.M.group.position.set(o.x, o.y + 0.02 + (o.M.rideY || 0) + (o.fallen ? 0.12 : 0), o.z); o.M.group.rotation.set(-o.pit - (o.bp || 0), o.yaw, o.fallen || -o.rol - (o.br || 0), 'YXZ');
   for (const c of o.coll) { c.c[0] = o.x + fx * c.q; c.c[1] = o.z + fz * c.q; c.y0 = o.y; }
 }
 const _pb = {}, _pr = [0, 0];
 function updateLeft(dt) {
   for (const o of LEFT) { o.prev.x = o.x; o.prev.z = o.z; o.prev.yaw = o.yaw; }
   for (const o of LEFT) {
-    if (!o.vx && !o.vz && !o.w) continue;
-    const sp = slide(o, dt, 1); pushOut(o, world, null, looseParked);
-    if (sp < 0.2 && Math.abs(o.w) < 0.05) o.vx = o.vz = o.w = 0;
+    if (!o.vx && !o.vz && !o.w && !o.balla) continue; ballo(o, dt);
+    const sp = slide(o, dt, o.corre ? 0 : 1); pushOut(o, world, null, looseParked);
+    if (sp < 0.2 && Math.abs(o.w) < 0.05) o.vx = o.vz = o.w = o.corre = 0;
     placeLeft(o);
   }
   // fra loro (una spinta contro l'altra)
@@ -363,7 +370,7 @@ function updateLeft(dt) {
     separate(a, b, C); impulse(a, b, C, 0.12, 0.35); placeLeft(a); placeLeft(b);
   }
   // la mia auto contro di loro
-  if (ST.mode === 'car') {
+  if (ST.mode === 'car' || CORSA.on) {
     const PB = carBody(car, _pb); let any = false;
     for (const o of LEFT) {
       if (Math.abs(o.y - car.y) > 1.8 || Math.abs(o.x - car.x) > 9 || Math.abs(o.z - car.z) > 9) continue;
@@ -386,11 +393,13 @@ function updateLeft(dt) {
 }
 // urto fra la mia auto e un altro veicolo: rumore e ammaccature in proporzione al colpo, sul punto colpito, per tutti e due
 let crashCD = 0;
+const SPINTA = new Spinta(), SCOSSE = () => ({ piene: 1, poche: 0.35, no: 0 }[OPT.scosse] ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.35 : 1));   // (gt63) quanto si muove la camera negli urti (opzioni)
 function crashFx(e) {
   const dv = Math.max(e.dvP, e.dvC); if (dv < 1.2) return;
   if (crashCD <= 0) { audio.thud(Math.min(5, 0.8 + dv * 0.45)); if (dv > 6) audio.smash(dv, 0.16); crashCD = 0.12; }
   if (dv > 7) FX3.sparks(e.px, car.y + 0.6, e.pz, Math.round(dv), car.u * Math.sin(car.yaw) * 0.3, car.u * Math.cos(car.yaw) * 0.3);
   if (dv > 8) crowd.alarm(e.px, e.pz, 10 + dv, 0.6);   // un botto forte spaventa chi è vicino
+  const sc = Math.max(e.dvP, (e.dvP + e.dvC) / 2); SPINTA.dai(-e.nx * sc, -e.nz * sc, SCOSSE());   // chi pesa di più rallenta poco, ma il botto si sente lo stesso
   hurtMe(e.px, e.pz, -e.nx, -e.nz, crashHp(e.dvP, NOW.veh));
   if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12);
   if (e.c && e.c.two && e.dvC > 3.5 && !e.c.fallen) bikeDown(e.c);
@@ -412,7 +421,7 @@ const _rp = new THREE.Vector3();
 const SEAT = {};
 function poseRider(dt) {
   const v = VEHICLES[NOW.veh], sea = !!(v.boat || v.plane), on = ST.mode === 'car' && (!!v.two || sea);
-  if (!on || !v.bici) PEDAL.off();
+  if (!on || !v.bici) PEDAL.off(); if (!on || v.bici || sea || !car.drive.nuova) MOTO.off();
   CABS.passenger(HIRE.p, NOW);
   if (ST.mode === 'car' && !on) { if (hero.ride && !SEATED.on) { hero.ride = null; HM.helmet(false); } if (!NOW.dead) { SEATED.ride(dt, NOW, clamp(-car.steer * 2.2, -1, 1), ST.cam !== 2); return; } }   // al volante di un'auto: si vede dai vetri
   SEATED.off();
@@ -425,6 +434,7 @@ function poseRider(dt) {
   }
   if (!hero.ride || !RIDE[v.P.k] || hero.ride !== RIDE[v.P.k]) { hero.ride = RIDE[v.P.k]; HM.helmet(!v.bici); }
   if (v.bici) { PEDAL.ride(dt, car, inp, v); if (NOW.crank) NOW.crank.rotation.x = PEDAL.st.ph; }   // pedalata: gambe e pedivelle con la velocità e la salita
+  else if (car.drive.nuova) MOTO.ride(dt, car, inp.thr, hero.ride, v.P, seatOf(NOW.veh).z);   // moto e scooter: il pilota si sposta in piega (gt63, js/sella.js)
   HERO.visible = ST.cam !== 2;
   hero.speed = 0; HM.pose(hero, dt);
   // il personaggio sta sulla sella e si piega con il mezzo
@@ -432,13 +442,15 @@ function poseRider(dt) {
   HERO.position.copy(_rp.set(0, 0, seatOf(NOW.veh).z).applyMatrix4(G.matrixWorld)); HERO.quaternion.copy(G.quaternion);
 }
 // caduta: chi guida vola avanti e finisce a terra, il mezzo scivola su un fianco e resta lì (ci si risale)
+const VPRIMA = [0, 0];   // (gt63) velocità del mezzo a inizio fotogramma, prima degli urti: chi è in sella ce l'ha ancora
 function fallOff(k) {
+  if (CORSA.on) return CORSA.cade();   // (gt63) nessuno in sella: cade solo lei
   if (ST.mode !== 'car' || !NOW.two || NOW.dead) return;
-  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), vx = fx * car.u + fz * car.v, vz = fz * car.u - fx * car.v, s = Math.hypot(vx, vz) || 1;
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), [vx, vz] = VPRIMA, s = Math.hypot(vx, vz) || 1;
   ejectHero(true);
-  hero.place(car.x + vx / s * 1.2, car.z + vz / s * 1.2, car.yaw, car.y); knockDown(vx / s, vz / s, clamp(k, 0.5, 1)); hero.vx = vx * 0.5; hero.vz = vz * 0.5; hero.a = Math.atan2(-vx, -vz);
-  hurtHero(6 + 30 * clamp(k, 0, 1.2), 'bike');
-  NOW.fallen = Math.random() < 0.5 ? 1.42 : -1.42; car.u *= 0.6; car.v *= 0.6; car.r += (Math.random() - 0.5) * 2;
+  const w = Math.min(18, s * 0.75), g = w > 2 ? w / s : 2 / s, lato = Math.random() < 0.5 ? 1 : -1; vehBoxes(hero.boxes); hero.boxes.shift();
+  BOARD.sbalza(vx * g + fz * 1.5 * lato, vz * g - fx * 1.5 * lato, clamp(1.8 + s * 0.13, 1.8, 4.6), lato, 6 + 30 * clamp(k, 0, 1.2));   // (gt63) vola avanti e rotola; il danno, uno solo, quando tocca terra
+  CORSA.resta(lato); NOW.fallen = -lato * 1.42; car.u *= 0.6; car.v *= 0.6; car.r += (Math.random() - 0.5) * 2;
   flash('Sei caduto!'); audio.smash(8, 0.05);
 }
 // uno scooter o una moto del traffico urtati: cadono, chi guida si rialza e scappa
@@ -478,7 +490,7 @@ function carHitDamage(e) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), Xn = e.nx * fz - e.nz * fx, Fn = e.nx * fx + e.nz * fz;
   // punto d'urto sul bordo del cerchio colpito, nel mondo
   const lx = -e.rad * Xn, lz = e.o - e.rad * Fn, px = car.x + fz * lx + fx * lz, pz = car.z - fx * lx + fz * lz;
-  if (e.t === 'hit') { hurtMe(px, pz, e.nx, e.nz, crashHp(e.v, NOW.veh)); if (NOW.two && e.v > 6) fallOff(e.v / 14); }
+  if (e.t === 'hit') { SPINTA.dai(e.nx * e.v, e.nz * e.v, SCOSSE()); if (e.v > 7) FX3.sparks(px, car.y + 0.6, pz, Math.min(24, Math.round(e.v)), car.u * fx * 0.3, car.u * fz * 0.3); hurtMe(px, pz, e.nx, e.nz, crashHp(e.v, NOW.veh)); if (NOW.two && e.v > 6) fallOff(e.v / 14); }
   else if (e.t === 'smash' && e.m >= 0.05) hurtMe(px, pz, e.nx, e.nz, 22 * e.m * Math.max(0, e.v - 3) ** 1.3 * robust(VEHICLES[NOW.veh]));
 }
 // tutto ciò che può bruciare: il mio veicolo, quelli lasciati in giro, quelli del traffico
@@ -577,7 +589,7 @@ function explodeAt(x, y, z, src, arm) {
     for (const b of shotBoxes(_xb, x, z, 14)) if (b !== direct && (!direct || b.ref !== direct.ref) && Math.abs(b.y - y) < 3 && boxGap(b, x, z) < 2.2) setAblaze(b, x, z, true);
   }
   // a piedi: si finisce a terra
-  if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) { knockDown(dx, dz, 1 - d / R); hurtHero(130 * (1 - d / R), 'boom'); } }
+  if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) { if (BOARD.ph !== 'volo') knockDown(dx, dz, 1 - d / R); hurtHero(130 * (1 - d / R), 'boom'); } }
   // oggetti abbattibili
   for (const q of near) if (q.b && !q.b.dead && !q.b.car && q.c) { const [dx, dz, d] = dir(q.c[0], q.c[1]); if (d < R * 0.75) world.smash(q.b, dx * 12, dz * 12, x, z); }
 }
@@ -894,6 +906,7 @@ PERSONA_READY.then(heroBody, (e) => console.warn('personaggio nuovo non caricato
 function wearLook(L) { G.look = normLook(L); HM.setLook(G.look); writeSave(); return { ...G.look }; }
 function previewLook(L) { return HM.setLook(L || G.look); }
 const hero = new Walker(world); new Parkour(hero);   // hero.pk (gt60): scavalcare, arrampicarsi, appendersi ai bordi (js/parkour.js)
+new Rotola(hero);   // hero.rotola(vx, vz, lato) (gt63): giù da un veicolo in corsa (js/rotola.js)
 hero.hp = G.hp > 0 ? Math.min(125, G.hp) : 100; hero.armor = clamp(G.armor || 0, 0, 100); hero.atk = null; hero.guard = 0; hero.flinch = 0; hero.combo = 0;
 const PICK = new Pickups(scene, world);   // cuori davanti alle farmacie, giubbotti e armi nascosti (js/pickups.js)
 const ARM = new Arms(scene, world, HM); ARM.load(G.arms);   // mazza, pistola, mitraglietta, fucile a pompa, granate, molotov, lanciarazzi (js/weapons.js)
@@ -1052,12 +1065,12 @@ const TIP_ARMI = () => isTouch ? 'Hai un\'arma: sta nella fondina finché non la
 // al suo posto (non le cadute né il fuoco). A zero: rallentatore, «SEI MORTO», buio, e ci si risveglia davanti al pronto soccorso
 // più vicino, senza giubbotto e con 100 € di spese mediche in meno (o quello che si ha).
 const HOSP = [{ n: 'Pronto soccorso', s: 'Ospedale San Paolo, Savona', x: -1738.3, z: 2015.1 }];   // ingresso del pronto soccorso (OpenStreetMap)
-const WHY = { car: 'Investito', fall: 'Caduta', boom: 'Esplosione', fire: 'Ustioni', punch: 'Botte', bike: 'Caduta dalla moto', shot: 'Colpi d\'arma da fuoco', hit: '' };
+const WHY = { car: 'Investito', fall: 'Caduta', boom: 'Esplosione', fire: 'Ustioni', punch: 'Botte', bike: 'Caduta dalla moto', shot: 'Colpi d\'arma da fuoco', lancio: 'Giù da un veicolo in corsa', hit: '' };
 const LIFE = { dead: false, ph: '', t: 0, why: '', H: null, fee: 0, hurtT: 0, beatT: 0, vign: 0, shown: '', carCD: 0, wake: 0 };
 function hurtHero(dmg, kind = 'hit') {
   if (LIFE.dead || !(dmg > 0) || !ST.started || SVI.fx.inv) return;
   let d = dmg;
-  if (kind !== 'fall' && kind !== 'fire' && hero.armor > 0) { const a = Math.min(hero.armor, d); hero.armor -= a; d -= a; }
+  if (kind !== 'fall' && kind !== 'fire' && hero.armor > 0) { const a = Math.min(hero.armor, kind === 'lancio' ? d * InCorsa.GIUBBOTTO : d); hero.armor -= a; d -= a; }
   hero.hp -= d; LIFE.vign = Math.min(1, LIFE.vign + 0.22 + dmg / 45);
   if (LIFE.hurtT <= 0) { audio.grunt(0.8); LIFE.hurtT = kind === 'fire' ? 0.6 : 0.15; }
   help.tip('salute', isTouch ? 'La barra rossa sotto la minimappa è la salute: cala con cadute, investimenti, scoppi, fuoco e botte. Davanti alle farmacie gira un cuore che la riporta al massimo.' : 'La barra rossa accanto alla minimappa è la salute: cala con cadute, investimenti, scoppi, fuoco e botte. Davanti alle farmacie gira un cuore che la riporta al massimo.', 9);
@@ -1066,7 +1079,7 @@ function hurtHero(dmg, kind = 'hit') {
 function die(kind) {
   if (LIFE.dead || SVI.fx.inv) return;
   BOARD.abort(); hero.pk.stop();   // a metà di una salita, di una discesa o di uno scavalco: la clip finisce qui
-  VOL.smetti();   // (gt59 velivoli) chi muore appeso alla vela cade
+  VOL.smetti(true);   // (gt59 velivoli) chi muore appeso alla vela, o in caduta libera, cade
   INT.leave();   // dentro un negozio: si esce subito, si cade sul marciapiede
   if (ST.mode === 'car') ejectHero(true);
   Object.assign(LIFE, { dead: true, ph: 'down', t: 0, why: WHY[kind] || '' });
@@ -1075,7 +1088,7 @@ function die(kind) {
   hero.atk = null; hero.guard = 0; hero.flinch = 0;
   LIFE.lost = ORDER.some((k) => k !== 'fist' && ARM.has(k)); ARM.clear();   // al pronto soccorso le armi non arrivano
   const e0 = hero.down > 0 ? hero.downT - hero.down : 0;
-  if (!(hero.down > 0)) knockDown(-Math.sin(hero.a), -Math.cos(hero.a), 0.25);   // cade all'indietro dove si trova
+  if (!(hero.down > 0) && !hero.rot.on) knockDown(-Math.sin(hero.a), -Math.cos(hero.a), 0.25);   // cade all'indietro dove si trova
   hero.down = 1e9; hero.downT = 1e9 + e0;
   audio.dead(); $('#deadWhy').textContent = LIFE.why; $('#dead').classList.add('show'); renderer.domElement.classList.add('dying');
   crowd.alarm(hero.x, hero.z, 14, 0.5);
@@ -1109,11 +1122,13 @@ function updateLife(dt) {
     if (LIFE.t > 3.9) {   // al buio si va al pronto soccorso più vicino e si aspetta che i riquadri arrivino
       LIFE.H = HOSP.reduce((a, b) => Math.hypot(b.x - hero.x, b.z - hero.z) < Math.hypot(a.x - hero.x, a.z - hero.z) ? b : a);
       $('#dead').classList.remove('show'); renderer.domElement.classList.remove('dying');
-      hero.place(LIFE.H.x, LIFE.H.z, 0); hero.down = 0; hero.stun = 0; LIFE.ph = 'move'; LIFE.t = 0;
+      hero.place(LIFE.H.x, LIFE.H.z, 0); hero.down = 0; hero.stun = 0; LIFE.ph = 'move'; LIFE.t = 0; LIFE.t0 = performance.now();
     }
   } else if (LIFE.ph === 'move') {
     const H = LIFE.H; hero.x = H.x; hero.z = H.z; hero.vx = hero.vz = 0;
-    if ((world.tileAt(H.x, H.z) && world.pending() === 0 && LIFE.t > 0.6) || LIFE.t > 15) {
+    // bastano i riquadri intorno alla porta, non tutti quelli in arrivo; e il limite è in secondi veri: a scatti quelli di gioco passano molto più piano (gt63)
+    const qui = LIFE.t > 0.6 && (world.pending() === 0 ? !!world.tileAt(H.x, H.z) : [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].every(([a, b]) => { const t = world.tileAt(H.x + a, H.z + b); return t && t.ready; }));
+    if (qui || LIFE.t > 15 || performance.now() - LIFE.t0 > 15000) {
       const sp = freeSpot(H.x, H.z) || [H.x, H.z, 0];
       hero.place(sp[0], sp[1], sp[2]); hero.hp = 100; hero.armor = 0; hero.down = 0; hero.stun = 0; hero.atk = null; hero.tired = false; hero.stamina = 1;
       ST.fyaw = sp[2]; ST.fpitch = 0.22; ST.lookT = 0; footSnap = 2;
@@ -1152,23 +1167,33 @@ function meleeTarget(R, cosMin) {   // la folla e i bersagli extra (piloti, comm
   }
   return best;
 }
+// di corsa (gt63) il colpo non rallenta: il momento in cui arriva si aggancia al passo (il pugno col piede opposto avanti, il calcio al
+// posto di una falcata) e, fra gli appoggi che vengono, a quello che cade quando il bersaglio è a tiro
+function colpoInCorsa(a, tg) {
+  const M = MEL[a.n], cad = hero.cad || 1.9, f = hero.ph / (2 * Math.PI) % 1, min = a.n === 2 ? 0.2 : a.n === 3 ? 0.25 : 0.09, d = tg ? Math.hypot(tg.x - hero.x, tg.z - hero.z) : 0, tm = tg ? clamp((d - (a.n < 2 ? 0.95 : 1.15)) / Math.max(2, hero.speed), min, 0.55) : min;
+  let bt = 1, bp = 0; for (let j = 0; j < 5; j++) { const t = (j / 2 + (a.n === 2 ? -0.06 : 0) - f) / cad; if (t >= min && (bt === 1 || Math.abs(t - tm) < Math.abs(bt - tm))) { bt = t; bp = j % 2; } }
+  a.corsa = true; a.tg = tg; a.piede = bp ? 1 : -1; if (a.n < 2) a.n = bp ? 0 : 1; a.r = M.h * M.dur / bt;   // piede: quello avanti quando arriva il colpo (-1 destro, 1 sinistro)
+}
 function updateMelee(dt, want) {
   hero.guard = Math.max(0, hero.guard - dt * 0.6); if (hero.flinch > 0) hero.flinch = Math.max(0, hero.flinch - dt * 3.5);
   if (hero.atk) {
-    const a = hero.atk, M = MEL[a.n], u0 = a.u; a.u += dt / M.dur;
-    if (u0 < M.h && a.u >= M.h) {
-      const p = meleeTarget(M.reach + 0.3, 0.45);
+    const a = hero.atk, M = MEL[a.n];
+    if (a.tg && a.u < M.h) { const d = Math.hypot(a.tg.x - hero.x, a.tg.z - hero.z), v = Math.max(2, hero.speed), m = (M.h - a.u) * M.dur; if (d - v * m / a.r < 0.75) a.r = Math.max(a.r, Math.min(2.2, m * v / Math.max(0.05, d - 0.9))); }   // il bersaglio è più vicino del previsto: il colpo si affretta
+    a.u += dt / M.dur * (a.r && a.u < M.h ? a.r : 1);
+    if (!a.fatto && a.u >= M.h) {
+      const v = a.corsa ? hero.speed : 0, p = meleeTarget(M.reach + 0.3 + v * 0.05, a.corsa ? 0.6 : 0.45); a.fatto = !!p || !a.corsa || a.u > M.h + 0.22;   // di corsa il colpo resta teso per un attimo
       if (p) {
-        const dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, dmg = M.dmg * (0.85 + Math.random() * 0.3);
-        const r = p.hit ? p.hit(dmg, dx / d, dz / d, a.n === 3 ? 'bat' : a.n === 2 ? 'kick' : 'punch', a.n === 3 ? 1 : a.n === 2 ? 0.8 : 0.3) : crowd.punch(p, hero, dmg, a.n >= 2, dx / d, dz / d);
+        const dx = p.x - hero.x + hero.vx * 0.12 * (v > 0), dz = p.z - hero.z + hero.vz * 0.12 * (v > 0), d = Math.hypot(dx, dz) || 1, dmg = M.dmg * (0.85 + Math.random() * 0.3) * (1 + v * 0.05);
+        const r = p.hit ? p.hit(dmg, dx / d, dz / d, a.n === 3 ? 'bat' : a.n === 2 ? 'kick' : 'punch', (a.n === 3 ? 1 : a.n === 2 ? 0.8 : 0.3) + v * 0.08) : crowd.punch(p, hero, dmg, a.n >= 2, dx / d, dz / d, v);
         audio.punch(a.n === 3 ? 1.4 : 1, a.n >= 2); if (r && !r.was) audio.grunt(0.6, p.sex !== 'f');
         if (r && r.dead && !r.was) G.st.ko = (G.st.ko || 0) + 1;
-      } else if (a.n === 3) batVehicle();   // la mazza ammacca anche le auto
+      } else if (a.n === 3 && a.fatto) batVehicle();   // la mazza ammacca anche le auto
     }
-    if (a.u >= 1) { hero.atk = null; hero.lastAtk = ST.t; }
+    if (a.u >= (a.corsa && a.n < 2 ? 0.88 : 1)) { hero.atk = null; hero.lastAtk = ST.t; }
   } else if (want && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05) {
     const bat = ARM.cur === 'bat', n = bat ? 3 : ST.t - (hero.lastAtk ?? -9) < 0.45 && hero.combo < 2 ? hero.combo + 1 : 0;
     hero.combo = n; hero.atk = { n, u: 0 }; hero.guard = bat ? 0 : 1; meleeQ = 0;
+    if (hero.speed > 3 && !(hero.strafe && Math.abs(hero.strafe) > 0.8)) { hero.combo = n; colpoInCorsa(hero.atk, meleeTarget(2 + hero.speed * 0.55, 0.8)); audio.whoosh(0.7); return; }
     const tg = meleeTarget(2.6, 0.2); if (tg && ST.fcam !== 3) hero.a = Math.atan2(tg.x - hero.x, tg.z - hero.z);
     audio.whoosh(0.7);
   }
@@ -1179,22 +1204,24 @@ const ST = { mode: 'car', cam: 0, camYaw: 0, camPitch: 0.18, lookT: 0, t: 0, sta
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), lookOff = new THREE.Vector3(0, 1, 0);
 // chi guida il traffico in carne e ossa (js/occupants.js) e le clip per salire, scendere e rubare (js/board.js)
 const OCC = new Occupants({ crowd, traffic, world, RIDE, peds: () => OPT.peds !== 'off' && ST.started, bikeDown, hero: () => (ST.mode === 'foot' ? hero : null), cam: () => camPos });
-const PEDAL = new HeroPedal(hero, HM), RACKS = new BikeRacks(scene, world);   // biciclette: pedalata del giocatore, bici in sosta
+const PEDAL = new HeroPedal(hero, HM), MOTO = new HeroMoto(hero, HM), RACKS = new BikeRacks(scene, world);   // biciclette: pedalata del giocatore, bici in sosta
 // chi sta al volante delle auto vicine, chi mi siede accanto, e io quando guido (js/drivers.js)
 const CABS = new Drivers({ crowd, traffic, world, OCC, cam: () => camPos, empty: (c) => RESCUE.list.some((m) => m.c === c && m.med.some((p) => p && !p.gone)) });
 OCC.cabs = CABS; OCC.ajar = (q) => { const M = q.dead ? null : traffic.promote(q, true); if (M) { M.group.position.set(q.x, q.y, q.z); M.group.rotation.set(0, q.yaw, 0); BOARD.ajar(M); } };
 const SEATED = new HeroSeat({ hero, HM, HERO });
-const BOARD = new Board({ hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, traffic, ARM, LEFT, placeLeft, dmgOf, NOW: () => NOW, camK: camBlocked, helmet: (on) => HM.helmet(on), vol: (x, z) => volAt(x, z, 45),
+const BOARD = new Board({ car, MOTO, toccato: (...a) => CORSA.toccato(...a), urtato: (w, q) => CORSA.urtato(w, q), posto: (x, z) => CORSA.posto(x, z), hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, traffic, ARM, LEFT, placeLeft, dmgOf, NOW: () => NOW, camK: camBlocked, helmet: (on) => HM.helmet(on), vol: (x, z) => volAt(x, z, 45),
   frameOf: (t) => (t.kind === 'own' ? { x: car.x, y: car.y, z: car.z, yaw: car.yaw } : t.kind === 'left' ? (LEFT.includes(t.o) ? { x: t.o.x, y: t.o.y, z: t.o.z, yaw: t.o.yaw } : null) : t.c.dead ? null : { x: t.c.x, y: t.c.y, z: t.c.z, yaw: t.c.yaw }),
   modelOf: (t) => { if (t.kind === 'own') return NOW; if (t.kind === 'left') return t.o.M; const c = t.c, M = traffic.promote(c, true); if (M && !M.group.userData.placed) { M.group.position.set(c.x, c.y, c.z); M.group.rotation.set(0, c.yaw, 0); M.group.userData.placed = true; } return M; } });
 { const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 8, car.y + 3.5, car.z - fz * 8); camLook.set(car.x, car.y + 1, car.z); }
 
+// (gt63) scendere in corsa: il lato, il modo, il veicolo che prosegue da solo (js/incorsa.js)
+const CORSA = new InCorsa({ car, hero, world, BOARD, ST, audio, FX: FX3, now: () => NOW, VEHICLES, isSea, isTerra, vehBoxes, hurt: hurtHero, danno: dannoCaduta, grazia: (t) => { LIFE.carCD = Math.max(LIFE.carCD, t); }, flash: (t) => flash(t), aPiedi, tip: (...a) => help.tip(...a) });
 // ---------------- input
 const K = {};
 const inp = { thr: 0, brk: 0, steer: 0, hand: 0, nos: 0, analog: false };
 const touch = { gas: 0, brake: 0, slide: 0, hand: 0, tilt: 0, joyX: 0, joyY: 0, run: 0, jump: 0, back: 0, atk: 0, aim: 0, nos: 0, slideY: 0, yawL: 0, yawR: 0 };   // slideY, yawL, yawR: volo (gt59)
 // (gt59 velivoli) aerei ed elicotteri: tutto in js/velivoli.js, qui solo quello che gli serve del gioco
-const VOL = new Velivoli({ scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help: { tip: (...a) => help.tip(...a) }, flash, audio, piste: VPISTE, camBlocked, now: () => NOW, vehModel, parkAt, dropLeft, placeLeft: (o) => placeLeft(o), dmgOf, hurtHero, explode: explodeVehicle,
+const VOL = new Velivoli({ scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help: { tip: (...a) => help.tip(...a) }, flash, audio, piste: VPISTE, camBlocked, now: () => NOW, vehModel, parkAt, dropLeft, placeLeft: (o) => placeLeft(o), dmgOf, hurtHero, explode: explodeVehicle, morto: () => LIFE.dead, CMD: () => CMD, get calmo() { return CALM; },
   tilt: (vola) => { if (isTouch && tiltOK) document.body.classList.toggle('tilt', OPT.steer === 'tilt' && !vola); }, fuori: () => { const e = seaExit(); footNow(e[0], e[1], e[2]); hero.stun = 0.2; } });
 let jumpQ = false;
 addEventListener('keydown', (e) => {
@@ -1269,14 +1296,22 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 // Appena appoggi il dito il pedale è AL MASSIMO; tenendo premuto puoi scorrere per dosarlo:
 // GAS scorri in giù per dare meno gas, FRENO scorri in su per frenare meno (tornando indietro risale al massimo).
 // Più dita insieme; scivolando da un pedale all'altro cambia pedale (di nuovo al massimo).
+// A cavallo del confine un pollice solo li preme tutti e due (gt63), ma solo da fermi o quasi, per sgommare; in marcia lì vale il
+// pedale dove si era già, o il più vicino: passando dall'uno all'altro non si preme mai anche quello sbagliato.
 // Freno a mano e NOS stanno sopra il gas e fanno parte dello stesso gioco di dita (gt58): col pollice sul gas si scivola in su sul
 // NOS (che tiene il gas a fondo: senza gas non spingerebbe) o sul freno a mano (che lo lascia), e si torna giù senza alzare il dito
 {
   const zones = [[$('#gasZ'), 'gas'], [$('#brakeZ'), 'brake']], top = [[$('#bNos'), 'nos'], [$('#hand'), 'hand']], fingers = new Map();
   const fill = { gas: $('#gasZ em'), brake: $('#brakeZ em') };
   const dentro = (el, x, y, m) => { const r = el.getBoundingClientRect(); return r.width && x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m ? r : null; };
-  const which = (x, y) => {
+  const cavallo = (x, y, f) => {   // null: il dito non è sul confine
+    const g = zones[0][0].getBoundingClientRect(), b = zones[1][0].getBoundingClientRect(), p = fill.gas.parentNode.getBoundingClientRect();
+    if (!g.width || !b.width || Math.abs(b.right - g.left) > 2 || y < g.top || Math.abs(x - g.left) > p.left - g.left + 4) return null;
+    const v = Math.abs(car.speed), S = car.S; if (!S.volo && !S.boat && !S.pedal && v < (f && f.k === 'due' ? 8 : 3)) return ['due', g];
+    return f && f.k === 'gas' ? ['gas', g] : f && f.k === 'brake' ? ['brake', b] : null; };
+  const which = (x, y, f) => {
     for (const [el, k] of top) { const r = dentro(el, x, y, 4); if (r) return [k, r]; }
+    const c = cavallo(x, y, f); if (c) return c;
     for (const [el, k] of zones) { const r = el.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom) return [k, r]; } return null; };
   const MIN = { gas: 0.15, brake: 0.25 };
   const show = () => {
@@ -1285,17 +1320,17 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
   };
   const sync = () => {
     touch.gas = touch.brake = touch.hand = touch.nos = 0;
-    for (const f of fingers.values()) if (f) { if (f.nos) touch.nos = 1; else touch[f.k] = Math.max(touch[f.k], f.v); }
+    for (const f of fingers.values()) if (f) { if (f.nos) touch.nos = 1; else if (f.k === 'due') touch.gas = touch.brake = 1; else touch[f.k] = Math.max(touch[f.k], f.v); }
     if (touch.nos && !touch.brake) touch.gas = 1;   // il NOS spinge a tutto gas
     show();
   };
   const put = (id, x, y, keep) => {
-    const w = which(x, y), f = fingers.get(id);
+    const f = fingers.get(id), w = which(x, y, f);
     if (!w) { if (!keep) fingers.set(id, null); return; }
     const [k, r] = w, g = f ? f.g : k === 'gas' ? y : 0;   // g: dove il pollice si è appoggiato sul gas
     if (k === 'nos') { fingers.set(id, { k, nos: true, v: 1, y0: y, g }); return; }
     if (!f || f.k !== k) { fingers.set(id, { k, y0: y, v: 1, g, su: k === 'gas' && f && (f.nos || f.k === 'hand') ? g || r.bottom - 70 : 0 }); return; }   // appoggio: subito al massimo
-    if (k === 'hand') return;
+    if (k === 'hand' || k === 'due') return;
     const span = Math.max(60, r.height * 0.55);
     if (f.su) { if (y < f.su) return; f.y0 = f.su; f.su = 0; }   // torna giù dal NOS o dal freno a mano: a fondo finché non è di nuovo sul pedale, non dosato per strada
     if (k === 'gas') { if (y < f.y0) f.y0 = y; f.v = clamp(1 - (y - f.y0) / span, MIN.gas, 1); }
@@ -1317,13 +1352,14 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 }
 // slider dello sterzo: il punto dove appoggi il dito diventa il centro, scorri a sinistra/destra
 {
-  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0, rS = 60, rG = 60;   // y0, slideY: in volo la levetta ha due assi; rS, rG: corsa verso sinistra e verso il basso, più corta se il dito è partito vicino al bordo (gt59)
+  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0, rS = 60, rG = 60;   // y0, slideY: in volo la levetta ha due assi; rS, rG: corsa verso sinistra e verso il basso, più corta se il dito è partito vicino al bordo (gt59; gt63: anche alla guida, prima da lì non si arrivava a tutto sterzo)
   const half = () => Math.max(60, track.clientWidth / 2 - 24);
-  const set = (x, y) => { const volo = !!car.S.volo, d = clamp((x - x0) / (!volo ? half() : x < x0 ? rS : 60), -1, 1), v = volo ? clamp((y - y0) / (y > y0 ? rG : 60), -1, 1) : 0; touch.slide = d; touch.slideY = v; kn.style.transform = `translate(${d * (volo ? 50 : half())}px,${v * 50}px)`; };
+  const set = (x, y) => { const volo = !!car.S.volo, H = half(), r = volo ? (x < x0 ? rS : 60) : x < x0 ? Math.min(rS, H) : H, d = clamp((x - x0) / r, -1, 1), v = volo ? clamp((y - y0) / (y > y0 ? rG : 60), -1, 1) : 0, k = volo ? track.clientWidth * 0.37 : r;
+    touch.slide = d; touch.slideY = v; touch.slideC = Math.pow(0.8 * r / H, 1.25); kn.style.transform = `translate(${d * k}px,${v * k}px)`; };   // slideC: quanto pesa la parte dolce della risposta (readInput)
   const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
     track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
     const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
-  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, 60); rG = clamp(innerHeight - y0 - 12, 32, 60); set(t.clientX, t.clientY); }, { passive: false });
+  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, car.S.volo ? 60 : 400); rG = clamp(innerHeight - y0 - 12, 32, 60); set(t.clientX, t.clientY); }, { passive: false });
   zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX, t.clientY); }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = touch.slideY = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
   zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
@@ -1331,7 +1367,7 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 }
 const tapBtn = (id, fn) => { const el = $(id), su = () => el.classList.remove('on');
   el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('on'); setTimeout(su, 160); colpetto(); fn(); }, { passive: false }); el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
-tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1));
+tapBtn('#bJump', () => { touch.jump = 1; }); tapBtn('#bArma', () => nextArm(1)); tapBtn('#bApri', () => VOL.apri());
 for (const [id, k] of [['#bYawL', 'yawL'], ['#bYawR', 'yawR']]) {   // timone, tenuto premuto (gt59)
   const b = $(id), su = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('on'); colpetto(); touch[k] = 1; }, giu = (e) => { if (e) e.preventDefault(); b.classList.remove('on'); touch[k] = 0; };
   b.addEventListener('touchstart', su, { passive: false }); b.addEventListener('touchend', giu); b.addEventListener('touchcancel', giu); b.addEventListener('mousedown', su); b.addEventListener('mouseup', giu); b.addEventListener('mouseleave', giu); LASCIA.push(() => giu());
@@ -1379,7 +1415,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   mouseBtns(e);
   if (drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
   if (ST.mode === 'foot' && ARM.aiming && ARM.gun() && ST.fcam < 2) { AIMD.y -= dx * 0.006; AIMD.p += dy * 0.004; ST.lookT = 3; return; }   // mirando: sposta la mira (aggancia e sgancia)
-  if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
+  if (ST.mode === 'foot') { ST.fyaw -= dx * 0.006; ST.fpitch = VOL.para.on ? clamp(ST.fpitch + dy * 0.0048, -1.3, 1.45) : clamp(ST.fpitch + dy * 0.004, ST.fcam === 3 ? -1.1 : -0.3, ST.fcam === 3 ? 1.1 : 1.35); ST.lookT = 3; return; }
   ST.camYaw -= dx * 0.006; ST.camPitch = clamp(ST.camPitch + dy * 0.004, -0.2, 1.2); ST.lookT = 1.2;
 });
 const endDrag = (e) => {
@@ -1389,7 +1425,7 @@ const endDrag = (e) => {
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 {
   const zone = $('#joyZone'), base = $('#joy'), knob = $('#knob'); let jid = null, cx = 0, cy = 0;
-  const mv = (x, y) => { let dx = x - cx, dy = y - cy; const L = Math.hypot(dx, dy), R = 52; if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.joyX = dx / R; touch.joyY = dy / R; };
+  const mv = (x, y) => { let dx = x - cx, dy = y - cy; const L = Math.hypot(dx, dy), R = base.offsetWidth * 0.42; if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.joyX = dx / R; touch.joyY = dy / R; };
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault(); if (jid !== null) return; const t = e.changedTouches[0]; jid = t.identifier; const zr = zone.getBoundingClientRect(), w = base.offsetWidth;
     base.style.left = clamp(t.clientX - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; base.style.bottom = 'auto'; base.style.top = clamp(t.clientY - zr.top - w / 2, 0, zr.height - w - 4) + 'px';
@@ -1461,7 +1497,7 @@ function readInput(dt) {
   let hand = K.Space ? 1 : 0, analog = false;
   thr = Math.max(thr, touch.gas); brk = Math.max(brk, touch.brake); hand = Math.max(hand, touch.hand);
   if (OPT.steer === 'tilt' && tiltOK && isTouch) { st = touch.tilt; analog = true; }
-  else if (touch.slide) { st = Math.sign(touch.slide) * Math.pow(Math.abs(touch.slide), 1.25); analog = true; }   // un po' più fine al centro
+  else if (touch.slide) { const a = Math.abs(touch.slide), c = Math.min(1, touch.slideC || 1); st = Math.sign(touch.slide) * (c * Math.pow(a, 1.25) + (1 - c) * Math.pow(a, 3.5)); analog = true; }   // un po' più fine al centro; con la barra più corta (gt63) il centro risponde come prima, a parità di dito, e il resto si recupera verso il fondo
   const pad = ST.mode === 'car' ? readPad() : null;
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.b)) ? 1 : K.KeyZ ? 2 : K.KeyX ? 3 : 0;
   if (pad) {
@@ -1472,8 +1508,8 @@ function readInput(dt) {
   // gas progressivo (pulsanti digitali)
   inp.thr += clamp(thr - inp.thr, -dt * 6, dt * (thr > inp.thr ? 4 : 6));
   inp.brk = brk; inp.hand = hand; inp.analog = analog;
-  // impennata sui due ruote: gas e freno insieme (anche col dito sulle due zone), o Maiusc col gas
-  inp.wh = ST.mode === 'car' && NOW.two && !NOW.fallen && ((thr > 0.4 && brk > 0.3) || ((K.ShiftLeft || K.ShiftRight) && thr > 0.2)) ? 1 : 0;
+  // impennata sui due ruote: gas e freno insieme col dito sulle due zone o coi grilletti; da tastiera solo Maiusc col gas, perché chi tiene W mentre preme S vuole frenare, come in auto (gt63)
+  inp.wh = ST.mode === 'car' && NOW.two && !NOW.fallen && ((thr > 0.4 && brk > 0.3 && !((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown))) || ((K.ShiftLeft || K.ShiftRight) && thr > 0.2)) ? 1 : 0;
   // NOS (gt58): tenuto premuto. N, Maiusc in auto (sui due ruote Maiusc impenna), il pulsante sul telefono, X sul joypad
   inp.nos = ST.mode === 'car' && (K.KeyN || touch.nos || ((K.ShiftLeft || K.ShiftRight) && !NOW.two) || (pad && pad.x)) ? 1 : 0;
   inp.steer = clamp(st, -1, 1);
@@ -1513,14 +1549,15 @@ function resetCar() {
 }
 function teleport(p) {
   if (LIFE.dead) { toggleMenu(false); return; }
-  BOARD.abort();
+  BOARD.abort(); hero.rot.stop(); hero.down = hero.stun = 0; NOW.fallen = 0;   // (gt63) partendo mentre rotolava restava «a terra»: in auto non si poteva più scendere
   INT.leave(); VOL.smetti();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
+  NOW.fallen = 0;   // la moto lasciata a terra si tira su: ci si ritroverebbe in sella coricati (gt63)
   car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
 }
-const carBox = () => { const v = VEHICLES[NOW.veh]; return { x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: v.L, W: v.W, vt: NOW.veh }; };
+const carBox = () => { const v = VEHICLES[NOW.veh], b = { x: car.x, z: car.z, y: car.y, yaw: car.yaw, L: v.L, W: v.W, vt: NOW.veh }; if (CORSA.on) { const V = BOARD.vel(); b.vx = V.x; b.vz = V.z; } return b; };   // vx, vz (gt63): l'auto che va da sola investe
 // ingombri dei veicoli per chi va a piedi: quello attuale, quelli lasciati, il traffico vicino
 function vehBoxes(bx) {
   bx.length = 0; if (!NOW.gone) bx.push(carBox());
@@ -1541,25 +1578,23 @@ function exitSpot() {
   return [car.x + rx * -sd, car.z + rz * -sd];
 }
 function toggleFoot() {
-  if (LIFE.dead || BOARD.on || SVI.fermo || hero.pk.on) return;
+  if (LIFE.dead || BOARD.on || SVI.fermo || hero.pk.on || hero.rot.on) return;
   if (INT.st) { if (INT.shown && !MENU.open) flash('Esci dalla porta per tornare in strada'); return; }
   if (ST.mode === 'car') {
     if (VOL.occupato) return;
-    if (car.fly && car.S.volo) { VOL.lancio(() => footNow(car.x, car.z, car.y)); return; }   // (gt59 velivoli) col paracadute
-    if (car.speed > 3) { flash('Rallenta per scendere'); return; }
+    if (car.fly && car.S.volo) { VOL.lancio(() => footNow(car.x, car.z, car.y)); return; }   // (gt63) F una volta: fuori, in caduta libera
+    if (CORSA.scendi()) return;   // (gt63) il veicolo si muove: si scende al volo o ci si butta
     const sea = isSea(NOW.veh), [x, z, sy] = sea ? seaExit() : [...exitSpot(), car.y];
     if (isTerra(NOW.veh)) { if (car.sink) { const e = seaExit(); footNow(e[0], e[1], e[2]); } else { const M = NOW; VOL.passa(M, null, () => { if (ST.mode === 'car' && NOW === M && !LIFE.dead) footNow(x, z, sy); }); } return; }   // (gt59 velivoli) si apre il tettuccio e si scende
-    sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, sy); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; helpFoot();
-    ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
-    HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); car.u = car.v = car.r = 0;
-    NEAR = null; nearCarT = 0.6;
+    aPiedi(x, z, sy); car.u = car.v = car.r = 0;
     if (!sea) BOARD.exit(x, z);   // apre la portiera, scende, la richiude (js/board.js); davanti o dietro al veicolo si scende come prima
   } else {
-    if (VOL.occupato || VOL.para.on) return;
+    if (VOL.para.on) { VOL.apri(); return; } if (VOL.occupato) return;   // (gt63) in caduta libera F apre il paracadute
     let t = vehicleNearHero();
     if (!t) { flash('Avvicinati a un veicolo per salire'); return; }
     if (t.kind === 'parked') { const o = looseParked({ item: t.c }); if (o) t = { kind: 'left', o, stolen: true }; }   // in sosta: prende il suo modello (portiere)
     if (t.kind === 'rack') t = { kind: 'left', o: looseBike(t.c), stolen: true };   // bici in sosta
+    if (t.kind === 'own') CORSA.ferma();   // (gt63) la mia che rotola ancora: si ferma mentre ci arrivo
     if ((t.kind === 'left' && isTerra(t.o.M.veh)) || (t.kind === 'own' && isTerra(NOW.veh))) {   // (gt59 velivoli) si apre il tettuccio e si sale
       ARM.idle(); if (TAIM.on) aimOff(); const M = t.kind === 'own' ? NOW : t.o.M; VOL.passa(M, hero, () => { if (ST.mode === 'foot' && !LIFE.dead && !M.dead && (t.kind === 'own' ? NOW === M : LEFT.includes(t.o))) carNow(t); }); return;
     }
@@ -1568,12 +1603,17 @@ function toggleFoot() {
     BOARD.enter(t, carNow);   // va alla portiera, la apre (tira giù chi guida), sale e chiude; poi carNow
   }
 }
+function aPiedi(x, z, y) {   // si passa a piedi in (x, z), fuori dal veicolo: la clip viene dopo (BOARD.exit)
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; helpFoot();
+  ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0;
+  HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); NEAR = null; nearCarT = 0.6;
+}
 function footNow(x, z, y) {   // (gt59 velivoli) fuori dal velivolo, a piedi nel punto dato
-  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false); ST.fy0 = ST.fp0 = undefined;   // un lancio interrotto a metà non gira la visuale del successivo
+  sirenOff(); ST.mode = 'foot'; hero.place(x, z, car.yaw, y); hero.stamina = Math.max(hero.stamina, 0.5); G.st.exits++; ST.fyaw = car.yaw + ST.camYaw; ST.fpitch = 0.22; ST.lookT = 0; ST.camYaw = 0; hero.ride = null; HM.helmet(false);
   HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); if (!car.fly) car.u = car.v = car.r = 0;
 }
 function carNow(t) {
-  VOL.para.via(); boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
+  if (t.kind === 'own') CORSA.via(); hero.rot.stop(); VOL.para.via(); boardVehicle(t); hero.swim = false; hero.ground = true;   // (gt59) salito dall'acqua: restava la posa del nuoto, un metro sotto il sedile
   ST.mode = 'car'; HERO.visible = false; document.body.classList.remove('foot'); ST.lookT = 0; ST.camYaw = 0; ST.camPitch = 0.18;
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); if (!t.anim) camPos.set(car.x - fx * 5.3, car.y + 1.85, car.z - fz * 5.3);
   { const v = VEHICLES[NOW.veh]; luogo.show(v.n, v.d, 3.5); }
@@ -1593,8 +1633,8 @@ function trafficoVia() { traffic.clear(); for (const p of [...CABS.set.values(),
 // ogni opzione: cosa succede quando cambia (il valore è già salvato)
 const OPTF = {
   time: () => {}, traffic: (v) => { if (v === 'off') trafficoVia(); }, steer: (v) => { if (v === 'tilt') enableTilt(); else document.body.classList.remove('tilt'); },
-  gear: (v) => { car.auto = v === 'auto'; $('#gears').classList.toggle('hide', car.auto); }, assist: (v) => { car.assist = v === 'on'; }, hero: () => heroBody(),
-  volo: () => {}, volY: () => {}, drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt51; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
+  scosse: () => {}, gear: (v) => { car.auto = v === 'auto'; $('#gears').classList.toggle('hide', car.auto); }, assist: (v) => { car.assist = v === 'on'; }, hero: () => heroBody(),
+  volo: () => {}, volY: () => {}, drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt63; car.der = car.bo = car.ws = car.skF = car.skR = 0; car.boOn = false; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
   q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
 };
 const optGet = (k, d) => () => OPT[k] ?? d, optSet = (k) => (v) => { OPT[k] = v; saveOpt(); OPTF[k](v); };
@@ -1606,7 +1646,8 @@ const opzioni = () => [
   isTouch && { g: 'Guida', t: 'Sterzo', opt: { l: [['slider', 'Col pollice'], ['tilt', 'Inclinando']], get: optGet('steer'), set: optSet('steer') }, d: 'Col pollice: appoggi il dito a sinistra e scorri. Inclinando: giri il telefono come un volante. In volo c\'è sempre la levetta.' },
   { g: 'Guida', t: 'Cambio', opt: { l: [['auto', 'Automatico'], ['manual', 'Manuale']], get: optGet('gear'), set: optSet('gear') }, d: 'Col cambio manuale le marce le metti tu.' },
   { g: 'Guida', t: 'Aiuti', opt: { l: [['on', 'Attivi'], ['off', 'Spenti']], get: optGet('assist'), set: optSet('assist') }, d: 'Tengono l\'auto in strada quando perde aderenza.' },
-  { g: 'Guida', t: 'Risposta', opt: { l: [['gt51', 'Nuova'], ['gt50', 'Classica']], get: () => (DRIVE[OPT.drive] ? OPT.drive : 'gt51'), set: optSet('drive') }, d: 'Nuova: più spinta ai bassi giri. Classica: com\'era prima.' },
+  { g: 'Guida', t: 'Risposta', opt: { l: [['gt63', 'Nuova'], ['gt51', 'Precedente'], ['gt50', 'Classica']], get: () => (DRIVE[OPT.drive] ? OPT.drive : 'gt63'), set: optSet('drive') }, d: 'Nuova: si sterza anche frenando, il gas non allarga la curva, gas e freno insieme da fermi fanno sgommare; moto e scooter girano come le auto. Precedente e Classica: la guida di prima, più nervosa.' },
+  { g: 'Guida', t: 'Scosse negli urti', opt: { l: [['piene', 'Piene'], ['poche', 'Poche'], ['no', 'Spente']], get: () => OPT.scosse || (SCOSSE() < 1 ? 'poche' : 'piene'), set: optSet('scosse') }, d: 'Quanto si muove la camera quando sbatti o quando scoppia qualcosa.' },
   { g: 'Volo', t: 'Modo', opt: { l: [['facile', 'Normale'], ['libero', 'Libero']], get: () => (OPT.volo === 'libero' ? 'libero' : 'facile'), set: optSet('volo') }, d: 'Normale: lasciando la levetta l\'aereo si raddrizza. Libero: tiene l\'assetto che gli dai, con giri della morte, tonneau e stalli. Colline, palazzi e atterraggi sono affar tuo.' },
   { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei: tirando la levetta verso di te, come sugli aerei veri, o spingendola in su. Vale anche per W e S.' },
   { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa va più liscia sui telefoni vecchi, Alta ha ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
@@ -1704,13 +1745,18 @@ function mapDraw() {
   MAPV.draw(c, { cx: MAP.x, cz: MAP.z, s: MAP.s, w: W, h: H, names: true, route: NAV.R, from: NAV.pos, me: navPos() });
   const s = MAP.s, scr = (x, z) => [W / 2 + (x - MAP.x) * s, H / 2 + (z - MAP.z) * s], out = (x, y, m = 30) => x < -m || y < -m || x > W + m || y > H + m;
   const label = (t, x, y, font, col = '#fff') => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(8,12,16,.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-  // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze
-  for (const zn of ZONES) {
-    const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show) continue;
-    const [x, y] = scr(zn.x, zn.z); if (out(x, y, 80)) continue;
-    label(r === 0 ? zn.n.toUpperCase() : zn.n, x, y, r === 0 ? '700 22px "GT Titoli",sans-serif' : r === 1 ? '600 16px "GT Titoli",sans-serif' : '500 14px "GT Titoli",sans-serif', r === 0 ? '#fff' : '#e6eef5');
+  // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze. Prima i nomi più
+  // importanti: uno che coprirebbe un altro si salta e torna ingrandendo; si scrivono sopra le icone, che prima li coprivano (gt63). zn.e: posto della scritta se il centro è fuori dal mondo
+  const presi = [], scritta = (t, x, z, font, col, h) => {
+    const [x0, y] = scr(x, z); if (out(x0, y, 80)) return; c.font = font; const w = c.measureText(t).width / 2 + 5;
+    if (presi.some((r) => Math.abs(r[0] - x0) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) return; presi.push([x0, y, w, h, t, font, col]);
+  };
+  for (const zn of ZONES) {   // già in ordine di rango
+    const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show || zn.e === 0) continue;
+    const [x, z] = zn.e || [zn.x, zn.z];
+    scritta(r === 0 ? zn.n.toUpperCase() : zn.n, x, z, r === 0 ? '700 22px "GT Titoli",sans-serif' : r === 1 ? '600 16px "GT Titoli",sans-serif' : '500 14px "GT Titoli",sans-serif', r === 0 ? '#fff' : '#e6eef5', r === 0 ? 12 : 9);
   }
-  if (s >= 1.1) for (const p of meta.places) { const [x, y] = scr(p.x, p.z); if (!out(x, y)) label(p.n, x, y, '500 13px "GT Titoli",sans-serif', '#ffe9b0'); }
+  if (s >= 1.1) for (const p of meta.places) if (!ZONES.some((q) => q.n === p.n)) scritta(p.n, p.x, p.z, '500 13px "GT Titoli",sans-serif', '#ffe9b0', 8);
   // punti d'interesse, col nome da vicino; ognuno si può toccare per la sua scheda (MAP.hits)
   const ik = s > 0.5 ? 1 : 0.8, hits = MAP.hits = [];
   const put = (q, x, y, sc) => { poiIcon(c, q.k, x, y, sc); hits.push([x, y, q]); };
@@ -1725,9 +1771,10 @@ function mapDraw() {
     if (s > v.lab) labs.push([v.sm ? 1 : 0, q.n, x, y + 11 + 10 * sc]);
   }
   // i nomi dopo le icone, prima quelli dei servizi; un nome che coprirebbe uno già scritto si salta (nei centri i locali sono fitti)
+  for (const q of presi) label(q[4], q[0], q[1], q[5], q[6]);
   labs.sort((a, b) => a[0] - b[0]); const took = []; c.font = '600 13px "GT Cifre",sans-serif';
   for (const [, t, x, y] of labs) {
-    const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14)) continue;
+    const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14) || presi.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < r[3] + 7)) continue;
     took.push([x, y, w]); label(t, x, y, '600 13px "GT Cifre",sans-serif', '#ffe08a');
   }
   const mc = myCar(); if (mc) { const [x, y] = scr(mc.x, mc.z); put({ k: 'auto', ...mc }, x, y, ik); }
@@ -2097,7 +2144,7 @@ function startGame() {
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
   if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2], h[3]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
   intSnap = true;   // (gt60) la camera parte già al suo posto: ripresa sotto un solaio restava un attimo sul piano di sopra
-  help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI. [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto, C cambia camera, Esc apre il menu.', 9);
+  help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI (anche in corsa, ma ti butti). [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto (anche in corsa: ti butti), C cambia camera, Esc apre il menu.', 9);
   if (hadSave) flash('Partita ripresa'); if (PRIMA.note) help.tip('', PRIMA.note, 14, { first: true });
 }
 // schermata iniziale: Riprendi (o Gioca), Nuova partita con conferma lì dentro; frecce e Invio, o A sul joypad
@@ -2250,7 +2297,7 @@ const nearVeh = (t) => VEHICLES[t.kind === 'own' ? NOW.veh : t.kind === 'left' ?
 function updateCmd(dt) {
   if ((cmdT += dt) < 0.1) return; dt = Math.min(cmdT, 0.3); cmdT = 0;
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
-  C.vela = VOL.para.on; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
+  C.vela = VOL.para.on; C.cade = C.vela && !VOL.para.fase; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
   C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
   C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
@@ -2295,6 +2342,19 @@ function ceilAt(x, z, y) {
   }
   return top;
 }
+// pendenza della strada lungo l'auto per la camera (gt63): da poco dietro a una quindicina di metri davanti, presa a tratti così un
+// ponte sopra, un muro o un ciglio non contano; filtrata (niente ondeggiare sui dossi, davanti a un cambio di pendenza parte prima) e
+// ferma mentre si è in aria
+let camG = 0, camGv = 0, pendQ = 0;
+function camPend(dt, d) {
+  if (car.air || car.fly || car.S.boat) { if (car.S.boat) camG = camGv = 0; return camG; }
+  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), r = car.gear === -1 ? -1 : 1; let y = car.y, g = Math.tan(clamp(car.pitch, -0.4, 0.4)), sum = 0, n = 0;
+  const y0 = world.surfaceAt(car.x - fx * d * 0.6, car.z - fz * d * 0.6, car.y + 0.7, 0.7), gb = (car.y - y0) / (d * 0.6); if (Math.abs(gb) < 0.45) { sum += gb; n++; }
+  for (let k = 1; k <= 3; k++) { const h = world.surfaceAt(car.x + fx * 5 * k * r, car.z + fz * 5 * k * r, y + 0.9, 0.7), q = (h - y) / 5 * r; if (Math.abs(q) > 0.45) break; sum += q; n++; y = h; }
+  if (n) g = sum / n; g = clamp(g, -0.42, 0.42);
+  if (ST.camAt === undefined || Math.hypot(car.x - ST.camAt[0], car.z - ST.camAt[1]) > 30) { camG = g; camGv = 0; ST.camAt = [car.x, car.z]; } else { ST.camAt[0] = car.x; ST.camAt[1] = car.z; }   // spostato di colpo
+  const w = 4.2; camGv += ((g - camG) * w * w - 2 * w * camGv) * Math.min(dt, 0.05); camG += camGv * Math.min(dt, 0.05); return camG;
+}
 function updateCamera(dt) {
   if (SVI.cam) { SVI.camera(ST.paused ? 0 : dt); if (ST.mode === 'foot') HERO.visible = true; return; }   // camera libera (modalità sviluppatore)
   if (SV.st && SV.g) {   // officina: stacco sull'inquadratura da dentro, il veicolo visto davanti di tre quarti
@@ -2310,7 +2370,7 @@ function updateCamera(dt) {
     return;
   }
   if (VOL.camera(dt)) {   // (gt59 velivoli) in volo (e a terra su un velivolo, e appesi al paracadute) la camera è di js/volocam.js
-    const b = ST.mode === 'car' ? car : hero; lookOff.set(camLook.x - b.x, camLook.y - b.y, camLook.z - b.z); ST.lookPrev = ST.look; if (ST.mode === 'foot') HERO.visible = true; return;
+    const b = ST.mode === 'car' ? car : hero; lookOff.set(camLook.x - b.x, camLook.y - b.y, camLook.z - b.z); ST.lookPrev = ST.look; if (ST.mode === 'foot') HERO.visible = ST.fcam !== 3; return;
   }
   let tx, ty, tz, lx, ly, lz, rate = 7;
   // dopo aver girato la visuale: torna dietro all'auto (anche in verticale) dopo 1.2 s, o subito appena riparti col gas
@@ -2353,7 +2413,7 @@ function updateCamera(dt) {
       // la camera non finisce dentro un'auto ferma: le passa sopra il tetto
       if (fc !== 2) for (const b of hero.boxes) { if (Math.abs(b.y - hero.y) > 2.5) continue; const s = Math.sin(b.yaw), c = Math.cos(b.yaw), ex = tx - b.x, ez = tz - b.z; if (Math.abs(ex * s + ez * c) < b.L / 2 + 0.45 && Math.abs(ex * c - ez * s) < b.W / 2 + 0.45) ty = Math.max(ty, b.y + 2.0); }
       if (fc !== 2) { _cl.x = tx; _cl.y = ty; _cl.z = tz; VOL.camLibera(lx, ly, lz, _cl); tx = _cl.x; ty = _cl.y; tz = _cl.z; }   // né dentro l'ala o la fusoliera di un velivolo (gt59)
-      rate = hero.pk.on ? 9 : 12;   // più morbida mentre si scavalca (gt60)
+      rate = hero.pk.on ? 9 : VOL.morbida;   // più morbida mentre si scavalca (gt60) e appena toccata terra col paracadute (gt63); di solito 12
     }
   } else {
     const sp = car.speed; const vel = Math.atan2(Math.sin(car.yaw) * car.u + Math.cos(car.yaw) * car.v, Math.cos(car.yaw) * car.u - Math.sin(car.yaw) * car.v);
@@ -2364,8 +2424,11 @@ function updateCamera(dt) {
       // con la velocità si allontana solo un poco (max +0.8 m / +1.3 m)
       const near = ST.cam === 0, pull = Math.min(Math.max(car.u, 0), 55) / 55, vv = VEHICLES[NOW.veh], ck = clamp(vv.L / 4.45, 0.92, 2.4), hk = Math.max(0, vv.H - 1.5);
       const d = ((near ? 4.75 : 7.2) + pull * (near ? 0.7 : 1.2)) * ck + hk * 1.3, hgt = (near ? 1.72 : 2.75) + ST.camPitch * 4 + hk * 1.05;
-      tx = car.x - fx * d; tz = car.z - fz * d; ty = car.yS + hgt;
-      lx = car.x + fx * 4; ly = car.yS + (near ? 0.8 : 0.9); lz = car.z + fz * 4; rate = near ? 7 : 6;
+      // (gt63) l'inquadratura segue la pendenza della strada: in discesa sale e guarda più giù, davanti all'auto (prima la strada
+      // spariva dietro il tetto), in salita scende un po' meno di quanto scende la strada dietro
+      const gp = camPend(dt, d) * Math.cos(a - car.yaw), g = gp < 0 ? gp : gp * 0.65;
+      tx = car.x - fx * d; tz = car.z - fz * d; pendQ = -g * d; if (g < 0) pendQ = Math.min(6, pendQ + Math.min(1.4, pendQ * 0.6 * Math.min(1, hk))); ty = car.yS + hgt + pendQ;   // furgoni e corriere: un po' più su, il tetto copre di più
+      lx = car.x + fx * 4; ly = car.yS + (near ? 0.8 : 0.9) + g * 4; lz = car.z + fz * 4; rate = near ? 7 : 6;
       if (ST.look) { const k2 = ST.look === 1 ? 0.5 : 0.25; lx = car.x + fx * 4 * k2; lz = car.z + fz * 4 * k2; }
     } else if (ST.cam === 2) {
       const [ez, ey] = NOW.eye; tx = car.x + fx * ez; tz = car.z + fz * ez; ty = car.yS + ey; lx = car.x + fx * 20; ly = car.yS + ey - 0.22 + Math.tan(car.pitch) * 20; lz = car.z + fz * 20; rate = 40;
@@ -2375,7 +2438,7 @@ function updateCamera(dt) {
     if (ST.cam !== 2) {
       // il raggio parte dal centro dell'auto: il punto guardato, 4 m più avanti, può già essere dentro un muro
       const k = camBlocked(car.x, car.z, tx, tz);
-      if (k < 1) { const kk = Math.max(0.3, k - 0.06); tx = car.x + (tx - car.x) * kk; tz = car.z + (tz - car.z) * kk; }
+      if (k < 1) { const kk = Math.max(0.3, k - 0.06); tx = car.x + (tx - car.x) * kk; tz = car.z + (tz - car.z) * kk; if (ST.cam < 2) ty -= pendQ * (1 - kk); }
     }
   }
   let s = 1 - Math.exp(-rate * dt);
@@ -2387,11 +2450,11 @@ function updateCamera(dt) {
     const ox = camPos.x - car.x, oz = camPos.z - car.z;
     let nx = ox + (tx - car.x - ox) * s, nz = oz + (tz - car.z - oz) * s;
     const dmax = Math.hypot(tx - car.x, tz - car.z) + 0.6, dn = Math.hypot(nx, nz);
-    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; }
-    camPos.x = car.x + nx; camPos.z = car.z + nz; camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);
+    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; if (ST.cam < 2 && dn > dmax + 0.3) { const l = car.yS + lookOff.y; camPos.y = l + (camPos.y - l) * (dmax + 4) / (dn + 4); } }   // (gt63) accorciata di colpo da un muro: si avvicina lungo lo sguardo, l'inclinazione non scatta
+    camPos.x = car.x + nx; camPos.z = car.z + nz; if (ST.cam < 2 && !car.air) camPos.y += clamp(camG * car.u, -12, 12) * dt * (camG < 0 ? 0.5 : 1); camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);   // (gt63) la discesa costante non la lascia indietro
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
   const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by - 2), 1.61) + 0.6, 0.3);   // (gt60) by - 2: sotto un cavalcavia basso non salta sull'impalcato
-  if (camPos.y > by + 8) camPos.y = Math.max(ty, gmin);   // rimasta sul monte mentre l'auto è in galleria (rimessa in strada, partita caricata lì): torna subito giù
+  if (camPos.y > by + 8 && camPos.y > ty + 3) camPos.y = Math.max(ty, gmin);   // rimasta sul monte mentre l'auto è in galleria (rimessa in strada, partita caricata lì): torna subito giù
   if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
   if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
@@ -2407,15 +2470,16 @@ function updateCamera(dt) {
 
 // ---------------- a piedi
 let stepPh = 0, quayT = -99;
-// (gt59 velivoli) appesi al paracadute: la levetta (o WASD, o il joypad) guida la vela; seduti nell'imbracatura, le mani ai comandi
-const APPESO = { seat: 0.95, lean: 0.06, arm: 2.75, el: 0.4, thigh: 0.62, knee: 0.5 };
+// (gt63) in caduta libera e sotto la vela: la levetta (o WASD, o il joypad) guida, F o Spazio aprono, il resto è guardarsi intorno. Le pose
+// sono in js/lancio.js (hero.lancio); APPESO e CADUTA servono al corpo di prima, quando quello nuovo non c'è
+const APPESO = { seat: 0.95, lean: 0.06, arm: 2.75, el: 0.4, thigh: 0.62, knee: 0.5 }, CADUTA = { seat: 0.95, lean: 1.4, arm: 2.1, el: 0.8, thigh: -0.3, knee: 0.9 };
 function updatePara(dt) {
-  const pad = readPad(); let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + touch.joyX, y = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - touch.joyY;
-  if (pad) { x += pad.lx; y -= pad.ly; padPrev = pad; }
-  const gx = ST.fyaw - (ST.fy0 ?? ST.fyaw), gp = ST.fpitch - (ST.fp0 ?? ST.fpitch); ST.look = K.KeyV || K.KeyB || touch.back ? 1 : 0;
-  const f = VOL.scende(dt, x, y, gx, gp); ST.fy0 = ST.fyaw; ST.fp0 = ST.fpitch;
-  if (f) { hero.ride = null; ST.fy0 = ST.fp0 = undefined; } else hero.ride = APPESO;
-  jumpQ = fireQ = MS.q = false; ARM.idle(); hero.speed = 0; hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); if (!f) HERO.rotation.set(VOL.para.pit * 0.5, hero.a, VOL.para.roll * 0.8, 'YXZ'); HERO.visible = true;
+  const pad = readPad(); let x = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + touch.joyX, y = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) - touch.joyY, apri = jumpQ || !!touch.jump; touch.jump = 0;
+  if (pad) { x += pad.lx; y -= pad.ly; if (pad.a && !padPrev.a) apri = true; if (pad.rx || pad.ry) { ST.fyaw -= pad.rx * dt * 2.8; ST.fpitch = clamp(ST.fpitch + pad.ry * dt * 1.9, -1.3, 1.45); ST.lookT = 3; } padPrev = pad; }
+  ST.look = K.KeyV || K.KeyB || touch.back || (pad && pad.b) ? 1 : 0; if (apri) VOL.apri();
+  const f = VOL.scende(dt, x, y); if (LIFE.dead && !f) { hero.ride = null; return; }
+  hero.ride = f ? null : VOL.para.fase ? APPESO : CADUTA; if (VOL.para.sacca && VOL.para.sacca.parent !== HM.J.chest) HM.J.chest.add(VOL.para.sacca);
+  jumpQ = fireQ = MS.q = false; ARM.idle(); hero.guard = 0; hero.flinch = 0; hero.strafe = 0; hero.atk = null; HM.pose(hero, dt); HERO.position.set(hero.x, hero.y, hero.z); HERO.rotation.set(0, hero.a, 0); HERO.visible = ST.fcam !== 3;
 }
 // ---------------- armi (js/weapons.js): bersagli, colpi a segno, interfaccia
 const NOPEDS = [], ARMC = { hero: null, aim: false, fire: false, firePress: false, next: 0, reload: false, melee: false, can: false, first: false, free: false, cy: 0, cp: 0, cam: null, peds: null, extra: [], boxes: [], show: true, speed: 0, eye: null }, _cd = new THREE.Vector3();
@@ -2643,7 +2707,7 @@ function updateFoot(dt) {
   if (LIFE.dead || MENU.open || INT.busy) { mx = mz = 0; sprint = jump = aim = fire = press = false; nextT = 0; reloadQ = false; }   // al bancone o durante lo stacco si sta fermi
   const inside = INT.shown;
   if (inside && (ARMS[ARM.cur].throw || ARMS[ARM.cur].rocket) && (fire || press)) { if (press) flash('Non qui'); fire = press = false; }   // in negozio niente esplosivi
-  if (hero.atk) { mx *= 0.25; mz *= 0.25; sprint = false; jump = false; }   // mentre si colpisce si sta quasi fermi
+  if (hero.atk) { sprint = jump = false; if (!hero.atk.corsa) { mx *= 0.25; mz *= 0.25; } }   // mentre si colpisce si sta quasi fermi; di corsa (gt63) si continua a correre, dallo scatto si scende alla corsa
   if (gun && (aim || fire || ARM.aim > 0.5)) { mx *= 0.45; mz *= 0.45; sprint = false; }   // mirando si cammina piano (anche all'indietro e di lato)
   else if (!gun && aim) { mx *= 0.65; mz *= 0.65; sprint = false; }   // in guardia
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.b)) ? 1 : 0;
@@ -2652,14 +2716,17 @@ function updateFoot(dt) {
   // i veicoli sono solidi: la mia auto e il traffico (dentro un negozio non ce ne sono)
   if (inside) hero.boxes.length = 0; else vehBoxes(hero.boxes);
   if (BOARD.on && BOARD.foot(dt, L > 0.3 || jump || press)) return;   // salire, scendere, rubare (js/board.js): la clip guida il personaggio
-  if (hero.pk.on) { aim = fire = press = false; ARM.idle(); }   // parkour: servono le mani, l'arma sta nella fondina (gt60)
+  if (hero.pk.on || hero.rot.on) { aim = fire = press = false; ARM.idle(); }   // parkour (gt60) e rotolata a terra (gt63): l'arma sta nella fondina
   if (BOARD.on) aim = fire = false;   // andando alla portiera l'arma resta nella fondina (muoversi, saltare o colpire annulla)
   nearCarT -= dt; if (nearCarT <= 0 && !inside) { nearCarT = 0.25; const t = NEAR = vehicleNearHero(); if (t && t.kind !== 'own') help.tip('steal', isTouch ? 'Puoi salire su qualunque veicolo: avvicinati e tocca SALI. Ognuno va a modo suo.' : 'Puoi salire su qualunque veicolo: avvicinati e premi F. Ognuno va a modo suo.', 7); }
   if (!inside) vehicleHits();
-  const wi = BOARD.inp || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: aim ? 0 : 1 };   // mirando (o in guardia) il salto è un salto
+  const wi = BOARD.inp || VOL.corsa(dt, L) || { mx: fx * mz + rx * mx, mz: fz * mz + rz * mx, sprint, walk: !!K.AltLeft, jump, pk: aim ? 0 : 1 };   // mirando (o in guardia) il salto è un salto
+  if (hero.atk && hero.atk.tg && !hero.atk.fatto && ST.fcam !== 3 && L > 0.3) {   // colpo in corsa: la strada piega un poco verso il bersaglio
+    const p = hero.atk.tg, dx = p.x - hero.x, dz = p.z - hero.z, d = Math.hypot(dx, dz) || 1, l = Math.hypot(wi.mx, wi.mz) || 1; if ((dx * wi.mx + dz * wi.mz) / (d * l) > 0.7) { wi.mx += (dx / d * l - wi.mx) * 0.65; wi.mz += (dz / d * l - wi.mz) * 0.65; const k = l / (Math.hypot(wi.mx, wi.mz) || 1); wi.mx *= k; wi.mz *= k; }
+  }
   hero.wx = wi.mx; hero.wz = wi.mz;   // dove si vuole andare (le porte dei negozi lo guardano: contro un muro la velocità è zero)
   hero.update(dt, wi);
-  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on) hero.a = ST.fyaw;   // in prima persona il corpo guarda dove guardi
+  if (ST.fcam === 3 && !LIFE.dead && !hero.pk.on && !hero.rot.on) { hero.a = ST.fyaw; hero.fisso = 2; }   // in prima persona il corpo guarda dove guardi
   // armi: la mira gira il personaggio verso il bersaglio (prima della posa), i colpi partono dalla canna (dopo)
   if (press && !gun) meleeQ = 0.35; else meleeQ = Math.max(0, meleeQ - dt);
   // la mira spostata a mano: agganciati tira via dal bersaglio (lo decide js/weapons.js), liberi gira la camera, che è il mirino
@@ -2671,11 +2738,11 @@ function updateFoot(dt) {
   }
   camera.getWorldDirection(_cd); ARMC.hero = hero; ARMC.aim = aim; ARMC.fire = fire; ARMC.firePress = press; ARMC.next = nextT; nextT = 0; ARMC.reload = reloadQ; reloadQ = false;
   ARMC.melee = !!hero.atk || (!gun && (fire || meleeQ > 0)); ARMC.first = ST.fcam === 3; ARMC.free = ST.fcam < 2; ARMC.cy = Math.atan2(_cd.x, _cd.z); ARMC.cp = Math.asin(clamp(_cd.y, -1, 1)); ARMC.cam = camera.position;
-  ARMC.can = !LIFE.dead && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05 && !INT.busy; ARMC.peds = inside ? NOPEDS : crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
+  ARMC.can = !LIFE.dead && !hero.rot.on && !hero.swim && hero.ground && !(hero.down > 0) && hero.stun <= 0.05 && !INT.busy; ARMC.peds = inside ? NOPEDS : crowd.peds; ARMC.show = HERO.visible; ARMC.speed = hero.speed;
   ARMC.extra.length = 0; for (const f of TGT) f(ARMC.extra, hero);   // bersagli extra (C1)
   if (!gun && aim && ARMC.can && !hero.atk) {   // MIRA a mani nude o con la mazza: in guardia, girati verso chi è più vicino davanti
     hero.guard = ARM.cur === 'bat' ? 0 : 1; const tg = ST.fcam !== 3 && meleeTarget(4, 0.2);
-    if (tg) { let da = Math.atan2(tg.x - hero.x, tg.z - hero.z) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.a += da * Math.min(1, dt * 12); }
+    if (tg) { hero.fisso = 2; let da = Math.atan2(tg.x - hero.x, tg.z - hero.z) - hero.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; hero.a += da * Math.min(1, dt * 12); }
   }
   if (gun) { if (inside) ARMC.boxes.length = 0; else shotBoxes(ARMC.boxes, hero.x, hero.z, 60, !!ARMS[ARM.cur].veh); } ARM.aimStep(dt, ARMC);
   updateMelee(dt, !gun && (fire || meleeQ > 0));
@@ -2692,12 +2759,15 @@ function updateFoot(dt) {
   for (const e of hero.events) {
     if (e.t === 'land') { audio.step(Math.min(2.5, 0.6 + e.v * 0.12)); if (e.v > 9.8) hurtHero(0.9 * (e.v - 9.8) ** 2, 'fall'); } else if (e.t === 'jump') { audio.step(0.5); G.st.jumps++; help.tip('parkour', 'Salta contro un muro per scavalcarlo; se è alto ti appendi al bordo: avanti ti tiri su, indietro ti lasci. I muretti, di corsa, li salti da solo.', 7); }
     else if (e.t === 'pk') { if (e.s === 'fruscio') audio.whoosh(e.k === 'capriola' ? 0.35 : 0.22); else audio.step(e.s === 'mano' ? 0.8 : 1.1); }   // parkour: mani e piedi sull'ostacolo, stoffa
+    else if (e.t === 'rotola') { if (e.s === 'giro') audio.step(1.4); else if (e.s === 'su') audio.whoosh(0.3); else { audio.thud(Math.min(5, 1 + e.v * 0.18)); if (e.dmg) hurtHero(e.dmg, 'fall'); } if (e.s !== 'su' && e.v > 3) FX3.dust(hero.x, hero.y + 0.1, hero.z); }   // rotolata (js/rotola.js, gt63)
     else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
     else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash(e.h < 2.85 ? 'Salta per aggrapparti al bordo' : 'Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
   // passi: un colpetto a ogni appoggio
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
-  else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
+  else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(hero.crawl > 0.5 ? 1.5 : 1.2);
+    if (hero.crawl > 0.5) { const q = k % 2 ? 1 : -1, c = Math.cos(hero.a), n = Math.sin(hero.a), y = seaWave(hero.x, hero.z, SEA.t)[0] + 0.03; FX3.spray(hero.x + n * 0.95 + c * q * 0.2, y, hero.z + c * 0.95 - n * q * 0.2, hero.vx * 0.5, hero.vz * 0.5, 0.65); FX3.spray(hero.x - n * 0.85, y, hero.z - c * 0.85, 0, 0, 0.6); }   // stile libero (gt63): la mano che entra e i piedi che battono
+  } }
   // a terra (scoppio, investimento, morte): il corpo nuovo cade all'indietro e poi si rialza con le mosse sue
   const lying = hero.down > 0 && HM.body() ? hero.downT - hero.down : -1; hero.fallen = lying < 0 ? -1 : lying * 1.5; hero.rise = lying > 1 && hero.down < 1.05 ? 0.35 + (1.05 - hero.down) * 1.1 : -1;
   HM.pose(hero, dt); HERO.position.set(hero.x, hero.y + (hero.swim ? seaWave(hero.x, hero.z, SEA.t)[0] : 0), hero.z); HERO.rotation.set(0, hero.a, 0);   // a nuoto segue l'onda
@@ -2710,7 +2780,7 @@ function updateFoot(dt) {
   if (gun) { ARMC.eye = ARMC.first ? camera.position : null; HERO.updateMatrixWorld(true); applyShots(ARM.fireStep(dt, ARMC)); } else ARM.fireStep(dt, ARMC);
   if (hero.down > 0) {   // a terra dopo uno scoppio: cade all'indietro, resta giù, si rialza
     hero.down -= dt; const T = hero.downT, e = T - hero.down, k = Math.min(1, e * 5, Math.max(0, hero.down) / 0.5);
-    if (lying < 0) { HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; } hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
+    if (lying < 0 && !hero.rot.on) { HERO.rotateX(-Math.PI / 2 * k); HERO.position.y += 0.18 * k; } hero.stun = Math.max(hero.stun, Math.min(0.2, hero.down));
   }
   // fiato
   const sb = $('#stam'); sb.classList.toggle('show', hero.stamina < 0.995); sb.classList.toggle('low', hero.tired); sb.firstElementChild.style.width = (hero.stamina * 100).toFixed(0) + '%';
@@ -2723,8 +2793,8 @@ help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
 const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
-help.hold = (m) => (VOL.para.on && m.id !== 'para') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
-let zoneT = 0, zoneNow = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
+help.hold = (m) => (VOL.para.on && m.id !== 'para' && m.id !== 'caduta') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
+let zoneT = 0, zoneNow = '', zonePre = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
 const actState = () => { const [x, z] = herePos(); const car_ = ST.mode === 'car';
@@ -2784,8 +2854,8 @@ function updateGame(dt) {
   const [px, pz] = herePos();
   zoneT -= dt;
   if (zoneT <= 0) {
-    zoneT = 1; const zn = zoneAt(ZONES, px, pz);
-    if (zn && zn.name !== zoneNow) { zoneNow = zn.name; luogo.show(zn.name, zn.town !== zn.name ? zn.town : ''); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
+    zoneT = 1; const zn = zoneAt(ZONES, px, pz), stessa = zn && (zn.name === zonePre || !zoneNow); zonePre = zn ? zn.name : '';   // (gt63) vale dopo due controlli uguali: chi corre lungo un confine non vede i nomi alternarsi
+    if (stessa && zn.name !== zoneNow) { zoneNow = zn.name; luogo.show(zn.name, zn.town !== zn.name ? zn.town : ''); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
     if (ST.mode === 'foot' && !NOW.gone && Math.hypot(px - car.x, pz - car.z) > 60) help.tip('far', isTouch ? 'Sulla minimappa il pallino blu è la tua auto. Tocca la minimappa per la mappa grande.' : 'Sulla minimappa il pallino blu è la tua auto.', 7);
   }
   CMD.passa(dt);
@@ -2884,8 +2954,9 @@ let smashCD = 0, last = performance.now(), fpsT = 0, fpsN = 0, fps = 60, streetT
 const statsEl = $('#stats'); const showStats = Q.has('stats');
 status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
+const SGOMME = new Sgommate(scene, world, FX3, isTouch || OPT.q === 'low', (x, z) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && car.y - world.groundAt(x, z) < 0.6; });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { luogo, OMBRE, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 }); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
@@ -2900,7 +2971,7 @@ Object.assign(window.__game, { PAUSA, SVI, toggleMenu, mapClose, repOpen, repClo
 Object.assign(window.__game, { CAMPI, PISTE, dayNight });   // (gt59 campo) campi di volo
 Object.assign(window.__game, { MARE, MARINA, SEA, WAKES, PLANE, SEAD, resetCar, landVeh, seaExit, camPos });   // mare (prove)
 // ai comandi di un velivolo parlano solo i consigli di volo: officine, bar, guida e gare aspettano che si scenda (gt59)
-const VOLOTIPS = new Set(['eli', 'idro2', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'paraV', 'para', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
+const VOLOTIPS = new Set(['eli', 'idro2', 'aereo2', 'volo1', 'volo2', 'volo3', 'stallo', 'lancio', 'para', 'caduta', 'brucia']), holdT = help.hold; help.hold = (m) => (ST.mode === 'car' && !!car.S.volo && !!m.id && !VOLOTIPS.has(m.id)) || holdT(m);
 // (gt59 velivoli, prove) n passi di volo senza disegnare; f(car, inp, i): il pilota automatico della prova, true per fermarsi. A gioco in pausa (ST.paused) il disegno segue
 const voloSim = (n, dt = 1 / 60, f) => { for (let i = 0; i < n; i++) { if (f && f(car, inp, i)) return i; if (ST.mode === 'car') car.update(dt, inp); else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); } carEvents(); VOL.update(dt); volaAlto(); updateSea(dt); updateLeft(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateLife(dt); } return n; };
 Object.assign(window.__game, { voloSim, VOL, startAir, isAir, isTerra, carNow, footNow, camLook, frameCam: updateCamera });   // velivoli (prove, gt59)
@@ -2974,7 +3045,7 @@ function volaAlto() {
   if (VOL.q.muti !== ALTO.p) { ALTO.p = VOL.q.muti; if (ALTO.p) crowd.clear(); }
 }
 function updateTraffic(dt) {
-  const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m;
+  const v = VEHICLES[NOW.veh]; TX.horn = !!ST.horn; TX.siren = !!ST.siren; TX.L = v.L; TX.W = v.W; TX.m = car.S.m; TX.sola = CORSA.on;
   camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; TVIEW.x = camera.position.x; TVIEW.z = camera.position.z; TVIEW.dx = _tv.x / l; TVIEW.dz = _tv.z / l;
   traffic.update(dt, car, true, ST.mode === 'foot' ? hero : null, TX);
   for (const e of traffic.events) {
@@ -2997,7 +3068,7 @@ function updateCrowd(dt) {
   camera.getWorldDirection(_tv); const l = Math.hypot(_tv.x, _tv.z) || 1; CC.cam.x = camera.position.x; CC.cam.y = camera.position.y; CC.cam.z = camera.position.z; CC.cam.dx = _tv.x / l; CC.cam.dz = _tv.z / l;
   CC.hour = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
   const K = CC.car; K.x = car.x; K.z = car.z; K.y = car.y; K.yaw = car.yaw; K.L = v.L; K.W = v.W; K.vx = fx * car.u + fz * car.v; K.vz = fz * car.u - fx * car.v;
-  CC.driving = !foot; CC.hero = foot ? hero : null; CC.heroDown = foot && (hero.down > 0 || LIFE.dead); CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
+  CC.driving = !foot; CC.sola = CORSA.on; CC.hero = foot ? hero : null; CC.heroDown = foot && (hero.down > 0 || LIFE.dead); CC.traffic = OPT.traffic !== 'off' ? traffic : null; CC.left = LEFT;
   CC.hire = !foot && !v.two && !v.plane && !v.big && !NOW.dead && car.speed < 1.2 && !HIRE.p;   // fermo accanto a una lucciola: sale
   CC.aim = foot && ARM.firearm() && ARM.aim > 0.7;   // arma spianata: chi la vede si spaventa (gt60)
   crowd.update(dt, CC);
@@ -3007,7 +3078,7 @@ function updateCrowd(dt) {
       audio.thud(Math.min(6, (e.t === 'hit' ? 1.5 + e.v * 0.35 : 1.5)) * Math.max(vol, 0.3));
       if (e.first) G.st.peds = (G.st.peds || 0) + 1;
       // chi pesa poco (uno scooter) sente l'urto: si rallenta, e oltre una certa velocità si cade
-      if (e.player && ST.mode === 'car' && e.t === 'hit') { const k = 1 - clamp(70 / car.S.m, 0.02, 0.3); car.u *= k; car.v *= k; if (NOW.two && e.v > 7) fallOff(e.v / 14); }
+      if (e.player && (ST.mode === 'car' || CORSA.on) && e.t === 'hit') { const k = 1 - clamp(70 / car.S.m, 0.02, 0.3); car.u *= k; car.v *= k; if (NOW.two && e.v > 7) fallOff(e.v / 14); }
     } else if (e.t === 'land') audio.step(Math.min(1.6, e.v / 5) * vol);
     else if (e.t === 'scream') audio.scream(vol, e.f);
     else if (e.t === 'cash') { addMoney(e.v, 'raccolti'); audio.cash(); }
@@ -3132,6 +3203,11 @@ function tuneFx(dt) {
   if (k < 0.02 && !FLAMES.on && FLAMES.pop <= 0) return;
   FLAMES.update(dt, k, flameColor(SV.fire ? OFF.shown : NOW.tune), exhaustOf(NOW.veh, NOW.tune), NOW.group, NOW.two ? 0.75 : 1);
 }
+// segni e fumo delle gomme (gt63, js/sgommate.js); il suggerimento della sgommata esce la prima volta che ci si ferma frenando
+function gommeFx(dt) {
+  const on = ST.mode === 'car' && !NOW.dead && !SV.st; SGOMME.update(dt, car, NOW.wheels, on);
+  if (on && ST.started && inp.brk > 0.5 && !(inp.thr > 0.1) && car.drive.nuova && !car.S.pedal && !car.S.boat && !car.S.volo && Math.abs(car.u) < 0.4 && !car.air) help.tip(NOW.two ? 'sgommaM' : 'sgomma', NOW.two ? (isTouch ? 'Da fermo tieni GAS e FRENO insieme, anche con un pollice a cavallo: la ruota dietro sgomma, e sterzando la moto si gira attorno a quella davanti. In corsa gli stessi due pedali fanno impennare.' : 'Da fermo tieni W e S insieme: la ruota dietro sgomma, e con A o D la moto si gira attorno a quella davanti. In corsa gli stessi due tasti fanno impennare.') : isTouch ? 'Da fermo tieni GAS e FRENO insieme, anche con un pollice a cavallo: le gomme sgommano, e sterzando l\'auto si gira sul posto. Lascia il freno per partire.' : 'Da fermo tieni W e S insieme: le gomme sgommano, e con A o D l\'auto si gira sul posto. Lascia S per partire.', 9);
+}
 function carEvents() {
   for (const e of car.events) {
     if (VOL.evento(e)) continue;   // (gt59 velivoli)
@@ -3170,7 +3246,7 @@ function frame(now) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     dt *= STUNT.timeK();   // salto unico: rallentatore in volo
     if (SVI.on || SVI.attesa) dt = SVI.passo(dt);   // attesa: chi spegne la modalità dalla camera libera deve ancora tornare coi piedi per terra
-    readInput(dt); snapAfterTeleport(dt);
+    readInput(dt); snapAfterTeleport(dt); CORSA.passo(dt);
     if (INT.shown) {   // dentro un negozio: fuori è tutto fermo (traffico, pedoni, scoppi, raccolte, navigatore); passa solo il tempo
       updateFoot(dt); INT.update(dt, false); HEIST.update(dt); FX3.update(dt, camera); MENU.update(dt); updateLife(rdt);
       ARM.draw(dt); updateArmsHud(); audio.update(dt, car, 0, 0); VOL.son.update(dt, car, 0); updateCity(dt);
@@ -3178,8 +3254,9 @@ function frame(now) {
     car.T = SEA.t;   // un orologio solo per le onde: quello del mare disegnato
     if (SVI.fermo) car.events.length = 0;   // camera libera o terreno in arrivo: il giocatore resta fermo dov'è
     else if (ST.mode === 'car') {
+      { const a = Math.sin(car.yaw), b = Math.cos(car.yaw); VPRIMA[0] = a * car.u + b * car.v; VPRIMA[1] = b * car.u - a * car.v; }
       car.update(dt, ST.started && !SV.st && !ACT.hold() ? inp : { thr: 0, brk: 0, steer: 0, hand: 1 });   // conto alla rovescia di una gara: fermo
-    } else { car.update(dt, { thr: 0, brk: 0, steer: 0, hand: 1 }); updateFoot(dt); }
+    } else { car.update(dt, CORSA.guida(dt)); updateFoot(dt); }
     updateService(dt); updateNav(dt);
     { const [hx, hz] = herePos(); INT.update(dt, ST.mode === 'foot' && ST.started && !LIFE.dead && !(hero.down > 0) && !MENU.open && !SV.st && !MAP.open && !BOARD.on, hx, hz, ST.mode === 'car' && ST.started && !LIFE.dead && !MAP.open); }   // le porte attorno a dove si è davvero (anche in auto)
     if (INT.shown) {   // appena entrati (la stanza è pronta e l'eroe ci è dentro): fuori si ferma già da questo fotogramma, non si fa sparire la strada
@@ -3205,28 +3282,29 @@ function frame(now) {
   const PCg = NOW.group; PCg.position.set(car.x, car.yS + 0.02 + (NOW.rideY || 0), car.z);
   PCg.rotation.set(0, 0, 0); PCg.rotateY(car.yaw + SV.turn); PCg.rotateX(-car.pitch - car.bodyPitch);
   if (NOW.two && car.wh > 0.001 && !NOW.fallen) {   // impennata: gira attorno alla ruota dietro (sale e arretra il centro)
-    const b = car.S.b, w = car.wh; PCg.position.x -= fx * b * (1 - Math.cos(w)); PCg.position.z -= fz * b * (1 - Math.cos(w)); PCg.position.y += b * Math.sin(w); PCg.rotateX(-w);
+    const b = car.S.b, w = car.wh; PCg.position.x -= fx * b * (1 - Math.cos(w)); PCg.position.z -= fz * b * (1 - Math.cos(w)); PCg.position.y += b * Math.sin(w) + (car.drive.nuova ? car.S.r * (1 - Math.cos(w)) : 0); PCg.rotateX(-w);   // (gt63) la gomma dietro rotola, non affonda
   }
   if (NOW.two) {   // piega in curva (verso l'interno, come vuole la velocità), su un fianco se è caduto
     // in marcia la piega è quella della fisica (car.lean, che si costruisce piano), da fermi sul cavalletto
-    const want = NOW.fallen || (BOARD.lean ?? (ST.mode === 'car' ? clamp(-car.lean, -0.75, 0.75) + PEDAL.tilt : 0.18));   // PEDAL.tilt: in bici, dondolio sui pedali e piede a terra   // BOARD.lean: salendo o scendendo
-    leanNow += (want - leanNow) * Math.min(1, dt * (NOW.fallen ? 8 : ST.mode === 'car' ? 20 : 6)); PCg.rotateZ(leanNow); if (NOW.fallen) PCg.position.y += 0.12 * Math.abs(leanNow) / 1.42;
+    const nuova = car.drive.nuova && ST.mode === 'car', PIEGA = nuova ? 0.95 : 0.75, want = NOW.fallen || (BOARD.lean ?? (ST.mode === 'car' ? clamp(-car.lean, -PIEGA, PIEGA) + PEDAL.tilt + MOTO.tilt : 0.18));   // PEDAL.tilt: in bici, dondolio sui pedali e piede a terra   // BOARD.lean: salendo o scendendo
+    leanNow += (want - leanNow) * Math.min(1, dt * (NOW.fallen ? 8 : nuova ? 45 : ST.mode === 'car' ? 20 : 6)); PCg.rotateZ(leanNow); if (nuova && !NOW.fallen) PCg.position.y += largoGomma(VEHICLES[NOW.veh].P) / 2 * Math.abs(Math.sin(leanNow));   // coricata poggia sul fianco della gomma: sale di quel tanto, le ruote non affondano
+    if (NOW.fallen) PCg.position.y += 0.12 * Math.abs(leanNow) / 1.42;
   } else PCg.rotateZ(clamp(-car.roll, -0.3, 0.3) - car.bodyRoll);   // (gt60) si inclina con la strada: prima su una pendenza di traverso un fianco restava sospeso
   if (HIRE.st === 'busy') { const k = Math.sin(HIRE.t * 8.5); PCg.rotateZ(0.016 * k); PCg.position.y += 0.012 * Math.abs(k); }
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   // ruote sulla strada, scocca sulle molle (gt60): ogni asse segue il suolo sotto di sé, entro la corsa (sui due ruote la forcella è un pezzo solo)
   const ferme = NOW.two || car.S.volo || car.S.boat || SV.st || car.air, inS = ferme ? 0 : Math.sin(car.pitch + car.bodyPitch), corsa = (h, l) => clamp(h - car.dS - inS * l, -0.09, 0.07), wF = ferme ? 0 : corsa(car.hF, car.pw), wB = ferme ? 0 : corsa(car.hB, -car.pw), inR = Math.sin(car.bodyRoll);   // inR: la scocca si corica in curva, le ruote restano giù
-  for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); w.spin.rotation.x = car.wheelRot; if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
-  poseRider(dt); if (!ST.paused) tuneFx(dt);
-  NOW.night(ST.mode === 'car' ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
+  for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; w.spin.rotation.x = car.wheelRot + (w.front ? 0 : car.rotR); if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
+  poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
+  NOW.night(ST.mode === 'car' || CORSA.on ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
   const [px, pz] = SVI.cam ? SVI.cam.p : herePos();   // con la camera libera il mondo si carica attorno a lei
   if (VOL.q.on && !SVI.cam) { const p = VOL.para.on, V = p ? [VOL.para.vx, 0, VOL.para.vz] : car.A.V; VOL.q.riquadri(px, pz, V[0], V[2]); }   // (gt59 velivoli)
   else { VOL.q.terra(); const lead = ST.mode === 'car' && !SVI.cam ? Math.min(110, 2.8 * car.speed) : 0; world.update(px + fx * lead, pz + fz * lead, 5); }
-  updateCamera(dt); updateOmbre();
-  if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
+  updateCamera(dt); updateOmbre(); if (!ST.paused) SPINTA.passo(dt, camera);
+  if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35 * SCOSSE(); camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   if (car.nosF > 0.02 && ST.mode === 'car' && !ST.paused && !CALM) { const k = 0.022 * car.nosF; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }   // NOS: trema appena
   // sole e ombre seguono il giocatore
   const py = SVI.cam ? SVI.cam.suolo : ST.mode === 'car' ? car.y : hero.y;
@@ -3240,7 +3318,7 @@ function frame(now) {
   miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge();
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
-  if (car.inWater > 2.5 && !SVI.fermo) { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
+  if (car.inWater > 2.5 && !SVI.fermo && ST.mode === 'car') { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza

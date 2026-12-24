@@ -3,7 +3,7 @@
 // funzioni che toccano il suo stato. Regole: a modalità spenta nessuno di questi pezzi lavora (main.js guarda solo «on» e «cam»);
 // uscendo ogni effetto si spegne; soldi, armi e veicoli presi da qui restano nella partita.
 import * as THREE from 'three';
-import { icona, metti } from './icone.js?v=gt62';
+import { icona, metti } from './icone.js?v=gt63';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
@@ -75,7 +75,7 @@ export class Sviluppo {
   luoghi() {
     const G = this.G, D = G.DOORS, per = (f) => D.filter(f), porta = (d) => ({ n: d.n, x: d.x, z: d.z, a: d.a, s: this.dove(d.x, d.z) }), num = (L, n) => L.map((q, i) => ({ ...q, n: n + ' ' + (i + 1) }));
     const S = G.SEAD || {}, spiagge = []; for (const b of S.beach || []) if (!spiagge.some((q) => Math.hypot(q.x - b[0], q.z - b[1]) < 160)) spiagge.push({ n: 'Spiaggia', x: b[0], z: b[1] });
-    const quante = {}; for (const q of spiagge) { const n = 'Spiaggia di ' + (this.G.zona(q.x, q.z) || { name: '…' }).name, k = (quante[n] = (quante[n] || 0) + 1); q.n = k > 1 ? n + ' ' + k : n; }
+    const quante = {}; for (const q of spiagge) { const zn = this.G.zona(q.x, q.z) || { name: '…' }, n = 'Spiaggia di ' + (zn.name === 'Centro' ? zn.town : zn.name), k = (quante[n] = (quante[n] || 0) + 1); q.n = k > 1 ? n + ' ' + k : n; }
     return this._L || (this._L = {
       mare: [...(S.ports || []).map((q) => ({ n: 'Porto · ' + q.zone, x: q.x, z: q.z, s: [this.viaVicina(q.x, q.z), q.n + ' barche'].filter(Boolean).join(' · '), come: 'piedi', mare: 1 })), ...(S.plane ? [{ n: 'Idrovolante', x: S.plane.x, z: S.plane.z, a: S.plane.a, come: 'piedi', mare: 1, s: 'Al suo ormeggio' }] : []), ...spiagge],
       volo: ((G.PISTE && G.PISTE.campi) || []).map((c) => { const q = c.posti && c.posti[0], e = (c.eliporti || [])[0], p = q || e || c.ingresso; return { n: c.nome, x: q ? q.x + 9 : p.x + 5, z: q ? q.z + 9 : p.z + 5, a: 0, y: p.y, come: 'piedi', s: q ? c.posti.length + ' aerei, ' + (c.eliporti || []).length + ' piazzole' : 'Piazzola per elicotteri' }; }),

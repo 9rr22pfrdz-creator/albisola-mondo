@@ -6,7 +6,7 @@
 //   { t, bar: { a, b, p, get, set, f } }  barra { t, az: [{ t, act }] }  le azioni stanno nel dettaglio
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
-import { icona, metti } from './icone.js?v=gt62';
+import { icona, metti } from './icone.js?v=gt63';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -19,9 +19,10 @@ const COM = [
     ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO, accanto al gas'],
     ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],
+    ['Sgommata da fermo: sterza per girarti', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
     ['NOS, se è montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
     ['Marce, col cambio manuale', 'Q E', 'LB RB', '+ e −'],
-    ['Scendi', 'F|Invio', 'Y', '@scendi'],
+    ['Scendi, anche in corsa', 'F|Invio', 'Y', '@scendi oltre i 15 km/h ci si butta'],
     ['Clacson o sirena', 'H', 'L3', '@clacson'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Guarda di lato', 'Z X', 'Levetta destra', 'Trascina in mezzo allo schermo'],
@@ -34,10 +35,11 @@ const COM = [
     ['Gas o pedalata', 'W|↑', 'RT', 'GAS o PEDALA'],
     ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO'],
     ['Sterzo e piega', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Impennata', 'Maiusc+W|W+S', 'RT+LT', 'GAS e FRENO insieme'],
+    ['Impennata, in corsa', 'Maiusc+W', 'RT+LT', 'GAS e FRENO insieme'],
+    ['Sgommata, da fermo', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
     ['NOS, se è montato', 'N', 'X', '@nos tieni premuto'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],
-    ['Scendi', 'F|Invio', 'Y', '@scendi'],
+    ['Scendi, anche in corsa', 'F|Invio', 'Y', '@scendi oltre i 15 km/h ci si butta'],
     ['Clacson o campanello', 'H', 'L3', '@clacson'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
     ['Cambia camera', 'C', 'Vista', '@camera'],
@@ -60,7 +62,7 @@ const COM = [
     ['Avanti', 'W|↑', 'RT', 'AVANTI'],
     ['Indietro', 'S|↓', 'LT', 'INDIETRO'],
     ['Timone', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Scendi sul molo o a riva', 'F|Invio', 'Y', '@scendi'],
+    ['Scendi sul molo o a riva, o tuffati', 'F|Invio', 'Y', '@scendi'],
     ['Clacson', 'H', 'L3', '@clacson'],
     ['Cambia camera', 'C', 'Vista', '@camera'],
     ['Torna al largo, se incagliato', 'R', '↓', '@raddrizza'],
@@ -72,7 +74,9 @@ const COM = [
     ['Abbassa il muso', 'W|↑', 'Levetta sinistra su', 'Levetta spinta in su'],
     ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Timone', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
-    ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Buttati giù, in caduta libera', 'F', 'Y', '@paracadute LANCIO'],
+    ['Cadendo: vira, picchiata, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', 'Y A', '@paracadute APRI'],
     ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, da fermo', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
@@ -86,7 +90,9 @@ const COM = [
     ['Avanti e indietro', 'W S|↑ ↓', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Gira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Spostati di lato', 'Q E', 'LB RB', 'I due pulsanti DI LATO, tenuti premuti'],
-    ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Buttati giù, in caduta libera', 'F', 'Y', '@paracadute LANCIO'],
+    ['Cadendo: vira, picchiata, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', 'Y A', '@paracadute APRI'],
     ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, una volta posato', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
@@ -113,7 +119,7 @@ const righe = (i, o) => COM[i][2].map((r) => {
 
 // voci di statRows (js/hud.js) divise per argomento; quelle che non sono qui finiscono in «Altro», così non se ne perde nessuna
 const GRUPPI = {
-  guida: ['Strada in auto', 'In barca', 'In volo', 'Quota più alta', 'Velocità in volo', 'Lanci col paracadute', 'Velocità massima', 'Volo più lungo in auto', 'Salto più lungo', 'Salto più alto', 'Impennata più lunga', 'Derapata più lunga', 'Acrobazie pagate', 'Giri in volo', 'Oggetti abbattuti', 'Auto finite in mare', 'Pedoni investiti', 'Volte sceso dall\'auto', 'Veicoli presi'],
+  guida: ['Strada in auto', 'In barca', 'In volo', 'Quota più alta', 'Velocità in volo', 'Lanci col paracadute', 'Caduta libera più lunga', 'Velocità massima', 'Volo più lungo in auto', 'Salto più lungo', 'Salto più alto', 'Impennata più lunga', 'Derapata più lunga', 'Acrobazie pagate', 'Giri in volo', 'Oggetti abbattuti', 'Auto finite in mare', 'Pedoni investiti', 'Volte sceso dall\'auto', 'Veicoli presi'],
   piedi: ['Strada a piedi', 'A nuoto', 'Salti a piedi', 'Pasti e consumazioni', 'Capi di vestiario comprati', 'Notti dormite', 'Pedoni stesi a pugni', 'Colpi sparati', 'Esplosivi lanciati', 'Pedoni abbattuti con le armi', 'Pedoni uccisi', 'Interventi dell\'ambulanza', 'Passanti rapinati', 'Negozi rapinati', 'Ricoveri al pronto soccorso'],
   soldi: ['Soldi', 'Guadagni dalle gare', 'Guadagni da acrobazie', 'Veicoli consegnati al Ricettatore', 'Veicoli comprati dai concessionari', 'Veicoli venduti ai concessionari', 'Case comprate'],
 };

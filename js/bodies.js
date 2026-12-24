@@ -3,7 +3,9 @@
 // direzione dell'urto e gira se il colpo non passa dal baricentro; poi gli pneumatici lo fermano.
 // Corpo: { x, z, y, yaw, L, W, m, I, vx, vz, w } (w = velocità di imbardata, come car.r: yaw += w·dt).
 // Regole generali, valgono per qualunque veicolo del catalogo.
-import { polyPush } from './car.js?v=gt62';
+import { polyPush } from './car.js?v=gt63';
+import { parete, scivolo, speciale } from './pareti.js?v=gt63';
+import { sussulta } from './urti.js?v=gt63';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const inertia = (m, L, W) => m * (L * L + W * W) / 12;
@@ -64,6 +66,7 @@ export function impulse(A, B, C, e = 0.1, mu = 0.35) {
   const cr = (rx, rz, nx, nz) => rz * nx - rx * nz;   // momento di una forza (nx, nz) applicata in r
   const ca = cr(rax, raz, C.nx, C.nz), cb = cr(rbx, rbz, C.nx, C.nz);
   const kn = iA + iB + ca * ca * jA + cb * cb * jB; if (kn <= 0) return 0;
+  e /= 1 - vn / 6; mu += 0.2 * Math.min(1, -vn / 12);   // (gt63) più è forte più si deforma: a 60 km/h non rimbalza niente, e le lamiere s'incastrano
   const j = -(1 + e) * vn / kn;
   // attrito: si oppone allo strisciamento lungo la superficie di contatto, al massimo mu·j
   let tx = rvx - vn * C.nx, tz = rvz - vn * C.nz; const tl = Math.hypot(tx, tz);
@@ -74,6 +77,7 @@ export function impulse(A, B, C, e = 0.1, mu = 0.35) {
     jt = Math.min(tl / kt, mu * j);
   }
   const Jx = C.nx * j - tx * jt, Jz = C.nz * j - tz * jt;   // impulso su B (su A l'opposto)
+  if (!A.inf) sussulta(A, -Jx * iA, -Jz * iA); if (!B.inf) sussulta(B, Jx * iB, Jz * iB);
   if (!A.inf) { A.vx -= Jx * iA; A.vz -= Jz * iA; A.w -= cr(rax, raz, Jx, Jz) * jA; }
   if (!B.inf) { B.vx += Jx * iB; B.vz += Jz * iB; B.w += cr(rbx, rbz, Jx, Jz) * jB; }
   return j;
@@ -104,7 +108,7 @@ export function slide(b, dt, brake = 1) {
 
 // un veicolo libero contro il mondo (palazzi, muri, pali, alberi): lo si tiene fuori, perde la velocità contro l'ostacolo.
 // Gli oggetti abbattibili (cartelli, fioriere, ombrelloni...) e i muretti leggeri li abbatte, se va abbastanza forte.
-const _near = [];
+const _near = [], _P = { nx: 0, nz: 0, pen: 0, g: 0 };
 export function pushOut(b, world, onHit, onParked) {
   const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), rad = Math.min(1.3, b.W / 2), e = Math.max(0.2, b.L / 2 - rad);
   _near.length = 0; world.nearColliders(b.x, b.z, b.L / 2 + 1, _near);
@@ -139,12 +143,20 @@ export function pushOut(b, world, onHit, onParked) {
       b.x += nx * pen; b.z += nz * pen; cx += nx * pen; cz += nz * pen;
       const vn = b.vx * nx + b.vz * nz;
       if (vn < 0) {
-        b.vx -= 1.15 * vn * nx; b.vz -= 1.15 * vn * nz; b.vx *= 0.9; b.vz *= 0.9;
+        b.vx -= 1.08 * vn * nx; b.vz -= 1.08 * vn * nz; b.vx *= 0.9; b.vz *= 0.9; sussulta(b, -vn * nx, -vn * nz);
         b.w = clamp(b.w + o * (nx * fz - nz * fx) * -vn * 0.6 * b.m / b.I, -3, 3);
         if (-vn > hit) hit = -vn;
       }
     }
   }
+  // (gt63) le scarpate ripide sono muri anche per chi scivola o viene spinto; se ci sta sopra va giù
+  const y = b.y || 0, spec = speciale(world, b.x, b.z); let sopra = 0;
+  for (const o of [e, 0, -e]) {
+    if (!parete(world, b.x + fx * o, b.z + fz * o, rad, o, fx, fz, y, false, spec, _P)) continue;
+    const k = Math.min(_P.pen, 0.06); b.x += _P.nx * k; b.z += _P.nz * k; sopra++; const vn = b.vx * _P.nx + b.vz * _P.nz; if (vn >= 0) continue;
+    b.vx = (b.vx - 1.05 * vn * _P.nx) * 0.95; b.vz = (b.vz - 1.05 * vn * _P.nz) * 0.95; b.w = clamp(b.w + o * (_P.nx * fz - _P.nz * fx) * -vn * 0.6 * b.m / b.I, -3, 3); if (-vn > hit) hit = -vn;
+  }
+  if (sopra) { const gx = (world.groundAt(b.x + 0.8, b.z) - world.groundAt(b.x - 0.8, b.z)) / 1.6, gz = (world.groundAt(b.x, b.z + 0.8) - world.groundAt(b.x, b.z - 0.8)) / 1.6, g = Math.hypot(gx, gz), k = 9.81 / 60 * scivolo(g) / Math.sqrt(1 + g * g); b.vx -= gx * k; b.vz -= gz * k; }
   if (hit > 1.5 && onHit) onHit(hit);
   return hit;
 }
@@ -154,14 +166,15 @@ export function carBody(car, B = {}) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), S = car.S;
   B.x = car.x; B.z = car.z; B.y = car.y; B.yaw = car.yaw; B.L = S.L || 4.45; B.W = S.W || 1.86; B.m = S.m; B.I = S.Iz * 1.25;
   B.vx = fx * car.u + fz * car.v; B.vz = fz * car.u - fx * car.v; B.w = car.r;
+  B.balla = false; B.bpv = B.brv = 0;
   B.vx0 = B.vx; B.vz0 = B.vz; B.w0 = B.w; B.x0 = B.x; B.z0 = B.z; B.inf = false;
   return B;
 }
-// riporta il corpo nell'auto. Mai sbalzati via: al massimo 9 m/s e 1.5 rad/s di cambio per passata
+// riporta il corpo nell'auto: al massimo 16 m/s e 3,5 rad/s di cambio per passata (erano 9 e 1,5: un camion addosso era un buffetto, gt63)
 export function carWrite(car, B) {
-  let dx = B.vx - B.vx0, dz = B.vz - B.vz0; const d = Math.hypot(dx, dz); if (d > 9) { dx *= 9 / d; dz *= 9 / d; }
+  let dx = B.vx - B.vx0, dz = B.vz - B.vz0; const d = Math.hypot(dx, dz); if (d > 16) { dx *= 16 / d; dz *= 16 / d; }
   const vx = B.vx0 + dx, vz = B.vz0 + dz, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-  car.u = vx * fx + vz * fz; car.v = vx * fz - vz * fx; car.r = B.w0 + clamp(B.w - B.w0, -1.5, 1.5);
+  car.u = vx * fx + vz * fz; car.v = vx * fz - vz * fx; car.r = B.w0 + clamp(B.w - B.w0, -3.5, 3.5); if (car.scuoti) car.scuoti(dx, dz);
   car.x = B.x; car.z = B.z;
   return Math.hypot(dx, dz);
 }

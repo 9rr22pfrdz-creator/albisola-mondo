@@ -10,10 +10,10 @@
 // I corpi li disegna js/gente.js: una mesh sola per tutta la folla, con ossa e mosse vere. Finché i suoi file non arrivano (o se non
 // arrivano) restano quelli a blocchi, in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt62';
-import { polyPush } from './car.js?v=gt62';
-import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt62';
-import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt62';
+import { makeHero } from './foot.js?v=gt63';
+import { polyPush } from './car.js?v=gt63';
+import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt63';
+import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt63';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -412,7 +412,7 @@ export class Crowd {
     // veicoli: scatole orientate con la loro velocità
     const B = this.boxes; B.length = 0;
     const box = (x, z, y, yaw, L, W2, vx, vz, player, by) => { if ((x - C.x) ** 2 + (z - C.z) ** 2 < 120 * 120) B.push({ x, z, y, yaw, L, W: W2, vx, vz, sp: Math.hypot(vx, vz), player, by: by || (player ? 'player' : '') }); };
-    const K = C.car; if (K) box(K.x, K.z, K.y, K.yaw, K.L, K.W, K.vx, K.vz, C.driving);
+    const K = C.car; if (K) box(K.x, K.z, K.y, K.yaw, K.L, K.W, K.vx, K.vz, C.driving || C.sola);
     if (C.traffic) for (const c of C.traffic.cars) { if (c.dead) continue; const vx = c.free ? c.vx : c.hx * c.v, vz = c.free ? c.vz : c.hz * c.v; box(c.x, c.z, c.y, c.yaw, c.L, c.W, vx || 0, vz || 0, false, c.free && c.freeBy === 'player' ? 'player' : 'traffic'); }   // un'auto che scivola dopo un urto: la colpa è di chi l'ha urtata (Traffic.freeze)
     if (C.left) for (const o of C.left) box(o.x, o.z, o.y, o.yaw, o.L, o.W, o.vx || 0, o.vz || 0, false);
     // griglia per chi sta vicino a chi
@@ -906,7 +906,7 @@ export class Crowd {
   }
   // colpito dal giocatore: dmg salute tolta, (dx, dz) direzione del colpo. In piedi sussulta e arretra (un calcio o un colpo
   // quando è allo stremo lo butta giù); chi ha carattere si mette in guardia e risponde, gli altri scappano. A terra, i colpi lo finiscono.
-  punch(p, h, dmg, kick, dx, dz) {
+  punch(p, h, dmg, kick, dx, dz, v = 0) {   // v: la velocità di chi colpisce di corsa (gt63): spinge di più, e da 4 m/s anche un pugno può buttare giù
     if (p.inCar || p.gone) return null;
     const was = p.dead;
     if (p.rag) {
@@ -918,10 +918,10 @@ export class Crowd {
     }
     this.hurt(p, dmg, 'player', 'melee');
     p.lead = null; p.Z = null; p.talk = false; p.cower = false; for (const q of this.peds) if (q.lead === p) q.lead = null;
-    if (p.dead || kick || p.hp < 20) this.knock(p, dx * (kick ? 3.2 : 2.2), dz * (kick ? 3.2 : 2.2), kick ? 2 : 1.4, 0, kick ? 4 : 3);
+    if (p.dead || kick || p.hp < 20 || (v > 4 && Math.random() < 0.35)) { const q = (kick ? 3.2 : 2.2) + v * 0.4; this.knock(p, dx * q, dz * q, kick ? 2 : 1.4, 0, kick ? 4 : 3); }
     else {
       p.flinch = 1; p.stun = 0.4; p.atk = null;
-      const [nx, nz] = this.pushOut(p, p.x + dx * 0.3, p.z + dz * 0.3); p.x = nx; p.z = nz;
+      const [nx, nz] = this.pushOut(p, p.x + dx * (0.3 + v * 0.05), p.z + dz * (0.3 + v * 0.05)); p.x = nx; p.z = nz;
       if (p.mode === 'fight') p.t = Math.max(p.t, 10);
       else if (p.tough || (p.sex === 'm' && p.type !== 'elderly' && p.type !== 'lucciola' && Math.random() < 0.3)) {
         p.mode = 'fight'; p.foe = true; p.t = rr(15, 30); p.atkCD = rr(0.4, 0.8); p.fv = rr(3.8, 4.6); p.post = null;

@@ -3,12 +3,13 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt62';
-import { carMaterial, freeCarMat } from './models.js?v=gt62';
-import { DN, lightMaterial } from './daynight.js?v=gt62';
-import { MANOVRE } from './manovre.js?v=gt62';
-import { pendenza } from './ombre.js?v=gt62';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt62';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt63';
+import { carMaterial, freeCarMat } from './models.js?v=gt63';
+import { DN, lightMaterial } from './daynight.js?v=gt63';
+import { MANOVRE } from './manovre.js?v=gt63';
+import { pendenza } from './ombre.js?v=gt63';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt63';
+import { ballo } from './urti.js?v=gt63';
 
 const PD = [0, 0];   // pendenza sotto un'auto urtata
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
@@ -743,7 +744,8 @@ export class Traffic {
     pushOut(c, this.world, null, this.onParked);
     c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = Math.max(0, c.vx * c.hx + c.vz * c.hz); c.brk = 1;
     const ty = this.world.surfaceAt(c.x, c.z, c.y + 0.5); c.y += (ty - c.y) * Math.min(1, dt * 12);
-    if (c.stillT < 1) c.pitch += (pendenza(this.world, c.x, c.z, ty, c.yaw, c.L, c.W, PD)[0] - c.pitch) * (1 - Math.exp(-8 * dt));   // (gt60) segue la pendenza: in salita restava in bolla, con le ruote davanti nell'asfalto
+    c.pitch -= c.bp || 0; if (c.stillT < 1) c.pitch += (pendenza(this.world, c.x, c.z, ty, c.yaw, c.L, c.W, PD)[0] - c.pitch) * (1 - Math.exp(-8 * dt));   // (gt60) segue la pendenza: in salita restava in bolla, con le ruote davanti nell'asfalto
+    ballo(c, dt); c.pitch += c.bp || 0; if (!c.two) c.roll = -(c.br || 0);   // (gt63) la scocca balla sulle molle
     if (sp < 0.25 && Math.abs(c.w) < 0.08) { c.vx = c.vz = c.w = 0; c.stillT += dt; } else c.stillT = 0;
     if (c.stall || c.burn) {
       c.idle += dt; if (c.storta > 0 && !c.burn && !c.fled && !c.hold && !c.dying && !c.fallen && (c.storta -= dt) <= 0) this.raddrizza(c);
@@ -794,7 +796,7 @@ export class Traffic {
       }
     }
     if (any) carWrite(car, PB);
-    P.x = car.x; P.z = car.z;
+    if (P.driving) { P.x = car.x; P.z = car.z; }   // (gt63) lasciata in corsa urta da sola: il giocatore è altrove
   }
   // i corpi liberi fra loro, contro le auto in corsia, contro i veicoli lasciati in giro e (a piedi) contro la mia auto ferma
   collideFree(own) {
@@ -1081,7 +1083,7 @@ export class Traffic {
     // corpi che non sono traffico: il giocatore (in auto o a piedi), la sua auto ferma, i veicoli lasciati in giro
     if (active) {
       bod.push(P);
-      if (walker) { const b = this._pc || (this._pc = { v: 0, stat: true }); b.x = car.x; b.y = car.y; b.z = car.z; b.hx = fx; b.hz = fz; b.L = (X && X.L) || 4.3; b.W = (X && X.W) || 1.8; b.r = b.W / 2; b.offs = car.circles.map((q) => q[0]); bod.push(b); }
+      if (walker) { const b = this._pc || (this._pc = { v: 0, stat: true }); b.v = X && X.sola ? car.u : 0; b.stat = !(X && X.sola); b.x = car.x; b.y = car.y; b.z = car.z; b.hx = fx; b.hz = fz; b.L = (X && X.L) || 4.3; b.W = (X && X.W) || 1.8; b.r = b.W / 2; b.offs = car.circles.map((q) => q[0]); bod.push(b); }
     }
     for (const q of this.obst.concat(this.obst2)) {
       let b = q._tb; if (!b) { const e = q.L / 2 - q.W / 2; b = q._tb = { v: 0, L: q.L, W: q.W, r: q.W / 2, offs: [e, 0, -e], stat: true }; }
@@ -1142,7 +1144,7 @@ export class Traffic {
       else if (c.dest && (c.rpT = (c.rpT || 0) - dt) <= 0) { c.rpT = 1.5; const k = c.route.indexOf(c.dest.A); if (k < 0 || (k === 0 && (c.turn || c.s > c.dest.s + 3))) c.lost = !this.reroute(c); }
     }
     // urti fra veicoli: corpi rigidi
-    if (P.driving) this.collidePlayer(car); else if (P.active) this._own = car; else this._own = null;
+    if (P.driving || (X && X.sola)) this.collidePlayer(car); else if (P.active) this._own = car; else this._own = null;
     this.collideFree(P.driving ? null : this._own);
 
     this.pvx1 = P.driving ? P.vx : 0; this.pvz1 = P.driving ? P.vz : 0;

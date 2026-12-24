@@ -3,7 +3,7 @@
 // colore e attributo pm (1 vernice, 0 dettagli, 2 faro, 3 fanale), così valgono materiale, istanze, luci e danni.
 // Il pilota (casco, giubbotto, braccia sul manubrio) c'è solo nei mezzi del traffico.
 import * as THREE from 'three';
-import { lin } from './models.js?v=gt62';
+import { lin } from './models.js?v=gt63';
 
 const PAINT = '#ffffff', DARK = '#17181a', GREY = '#4a4d52', METAL = '#a9adb2', GLASS = '#2a343c', SEAT = '#151515', LAMP = '#fffbe8', TAIL = '#c01414';
 const JACKETS = ['#202327', '#3a4250', '#6b2a24', '#2f4a32', '#c9c4b8', '#1d3557'], HELMETS = ['#e8e8e4', '#151618', '#b81d1d', '#1f4fa0', '#d8b21c'];
@@ -48,10 +48,17 @@ function rod(r, a, b, seg = 6) {
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return g;
 }
 
+// larghezza del battistrada
+export const largoGomma = (P) => (P.bici ? 0.04 : P.k === 'naked' || P.k === 'sport' ? 0.17 : P.k === 'maxi' ? 0.14 : 0.11);
+// centro delle manopole nello spazio del mezzo (lato +x), le stesse misure del manubrio qui sotto
+export function manopole(P) {
+  const zF = P.L / 2 - P.fa, k = P.k, sp = k === 'sport'; if (k === 'scooter' || k === 'vintage' || k === 'maxi') return [k === 'maxi' ? 0.3 : 0.26, 1.06, zF - P.wr * 0.75 - 0.05];
+  return [sp ? 0.235 : 0.315, k === 'enduro' ? 1.18 : sp ? 0.92 : 1.1, zF - 0.22 - (sp ? 0.043 : 0.088)];
+}
 // una ruota centrata nell'origine, asse x
 export function bikeWheelGeo(P, hi) {
   if (P.bici) return biciWheelGeo(P, hi);
-  const L = collect(), WR = P.wr, tw = P.k === 'naked' || P.k === 'sport' ? 0.17 : P.k === 'maxi' ? 0.14 : 0.11, seg = hi ? 16 : 8;
+  const L = collect(), WR = P.wr, tw = largoGomma(P), seg = hi ? 16 : 8;
   L.add(cyl(WR, WR, tw, seg, 0, 0, 0, 0, Math.PI / 2), '#121212');
   if (hi) {
     L.add(cyl(WR * 0.72, WR * 0.72, tw + 0.01, seg, 0, 0, 0, 0, Math.PI / 2), P.k === 'scooter' || P.k === 'vintage' ? METAL : '#2a2c30');

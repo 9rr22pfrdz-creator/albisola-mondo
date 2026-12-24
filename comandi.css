@@ -1,5 +1,5 @@
 /* Schermo di gioco e comandi (gt58): minimappa, salute, soldi, contagiri, pulsanti sul telefono, suggerimenti.
-   Sul telefono: a sinistra minimappa e stato (in alto) e lo sterzo o la levetta (in basso); accanto alla minimappa la colonna #info
+   Sul telefono: a sinistra minimappa, strumenti e stato (in alto) e lo sterzo o la levetta (in basso); accanto alla minimappa la colonna #info
    (navigatore, gare, consigli); a destra TUTTI i pulsanti: riga di servizio in alto, riga delle azioni, pedali. Sul computer: minimappa
    e stato in basso a sinistra, consigli in alto a sinistra, navigatore al centro, strumenti e suggerimenti in basso a destra.
    Le colonne sono in flusso (flex): due riquadri accesi insieme si impilano e non si coprono mai. */
@@ -53,6 +53,17 @@ body.foot #gauge{display:none}
 body.foot #sug{bottom:calc(20px + var(--sB))}
 #sug div{display:flex;align-items:center;gap:9px;background:var(--lastra);padding:6px 12px 6px 8px;border-radius:5px;animation:sale .22s ease-out}
 body.touch #sug{display:none}
+
+/* ---- altimetro del paracadutista (js/lancio.js, gt63): quota e velocità; sopra, APRI quando è il momento */
+#cad{position:absolute;left:50%;bottom:calc(20px + var(--sB));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:9px;font-variant-numeric:tabular-nums}
+#cad.show{display:flex}body.morto #cad{display:none}
+#cadN{display:grid;grid-template-columns:auto 30px auto 40px;align-items:baseline;column-gap:5px;text-shadow:var(--omb)}
+#cadN b{font:700 26px/1 var(--cifre);text-align:right;min-width:62px}#cadN b~b{font-size:19px;min-width:40px;opacity:.9}#cadN small{font:600 13px/1 var(--cifre);opacity:.85}
+#cadA{visibility:hidden;display:flex;align-items:center;gap:8px;padding:7px 15px 7px 9px;border-radius:6px;background:var(--giallo);color:var(--notte);font:700 20px/1 var(--titoli)}
+@media (orientation:portrait){body.touch #cad{bottom:calc(158px + var(--sB))}}
+body.touch #cadA .tasto{display:none}body.touch #cadA{padding:7px 14px}
+#cad.ora #cadA,#cad.subito #cadA{visibility:visible}#cad.subito #cadA{background:var(--rosso);color:#fff;animation:lowcad .28s infinite alternate}#cad.subito #cadN b:first-child{color:#ff8a78}
+@keyframes lowcad{from{opacity:1}to{opacity:.55}}
 
 /* ---- colonna delle informazioni: navigatore, gara, proposta, esito, consigli */
 #info{position:fixed;z-index:7;pointer-events:none;color:var(--smalto);left:0;right:0;top:calc(14px + var(--sT));display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -154,48 +165,55 @@ body:not(.touch) #bBack,body.foot #bRadio,body.bici #bRadio{display:none}
 /* ================= telefono e tavoletta ================= */
 #touch{display:none}
 body.touch #touch{display:block}
-/* bersagli dei pedali: --pT è il loro bordo alto (sullo schermo basso subito sotto la riga delle azioni) */
-body.touch{--riga:max(calc(58px + var(--sT)),calc(100dvh - 392px));--pT:max(calc(128px + var(--sT)),calc(100dvh - 322px));--gasX:clamp(152px,22vw,250px)}
-body.touch.tilt{--gasX:32vw}
-.tondo{box-sizing:border-box;position:relative;width:60px;height:60px;padding:0;border:0;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--premi);color:var(--smalto);font:600 11px/1 var(--cifre);letter-spacing:.02em;box-shadow:inset 0 0 0 2px var(--orlo);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;transition:transform .08s}
-.tondo .ico{font-size:25px}
+/* Tutte le misure dei comandi stanno qui (gt63), dalla grandezza dello schermo e dalla zona sicura; sotto si usano e basta.
+   --p: un «punto» dei tasti: 0,95-1 px sui telefoni, 1,09 sull'iPad mini, 1,16 sull'iPad da 13 pollici (dove un pixel è già più grande che sul telefono)
+   --lat, --giu: quanto stanno dal bordo di fianco e dal basso; sulla tavoletta i pollici che la tengono sono un po' più su
+   --gasX: confine fra freno e gas, vicini fra loro (un pollice solo li raggiunge tutti e due); --riga: riga delle azioni, appena sopra
+   il gas (sul telefono sotto i pulsanti di servizio); --pT: bordo alto delle zone dei pedali; --col, --mini: colonna a sinistra */
+body.touch{--p:clamp(.92px,min(.91px + .024dvmin,.142dvw),1.17px);--lat:clamp(10px,1.3dvw,18px);--giu:max(14px + var(--sB),14px + (100dvh - 400px)*.1);
+  --gasX:calc(var(--sR) + var(--lat) + 96*var(--p));--gasH:clamp(108px,30dvh,150px);
+  --riga:max(58px + var(--sT),100dvh - var(--giu) - 242*var(--p) - max(0px,140px - 20dvh));--pT:calc(var(--riga) + 70*var(--p));
+  --col:clamp(124px,33dvh,184px);--mini:clamp(80px,23.4dvh,164px)}
+body.touch.tilt{--gasX:calc(var(--sR) + var(--lat) + 140*var(--p))}
+.tondo{box-sizing:border-box;position:relative;width:calc(60*var(--p));height:calc(60*var(--p));padding:0;border:0;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;background:var(--premi);color:var(--smalto);font:600 max(11px,11*var(--p))/1 var(--cifre);letter-spacing:.02em;box-shadow:inset 0 0 0 2px var(--orlo);touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;transition:transform .08s}
+.tondo .ico{font-size:calc(25*var(--p))}
 .tondo span{pointer-events:none;text-shadow:0 0 3px rgba(4,10,22,.9)}
 .tondo.on{background:var(--smalto);color:var(--notte);transform:scale(.93)}
 .tondo.on span{text-shadow:none}
 .tondo.none,#ctx .none{display:none}
-.az{position:fixed;z-index:7;right:calc(12px + var(--sR))}
+.az{position:fixed;z-index:7;right:calc(var(--lat) + var(--sR))}
 
 /* riga delle azioni alla guida: sopra il gas freno a mano e NOS, più in là clacson e SCENDI */
-#azA{top:var(--riga);height:64px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
-#bHorn{width:52px;height:52px}#bHorn.suona{background:var(--cobalto-2);box-shadow:inset 0 0 0 2px var(--smalto)}
+#azA{top:var(--riga);height:calc(66*var(--p));display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#bHorn{width:calc(52*var(--p));height:calc(52*var(--p))}#bHorn.suona{background:var(--cobalto-2);box-shadow:inset 0 0 0 2px var(--smalto)}
 /* NOS: l'anello è quanto ne resta (--k 0..1), pieno e cobalto quando è pronto */
-#bNos{width:66px;height:66px;background:var(--cobalto);box-shadow:none;font-size:12px;font-weight:700}
+#bNos{width:calc(66*var(--p));height:calc(66*var(--p));background:var(--cobalto);box-shadow:none;font-size:max(12px,12*var(--p));font-weight:700}
 #bNos::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--cielo) calc(var(--k,1)*360deg),rgba(8,18,38,.75) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(closest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
 #bNos.on{background:var(--smalto)}#bNos.on::before{background:conic-gradient(var(--cobalto-2) calc(var(--k,1)*360deg),rgba(8,18,38,.35) 0)}
 #bNos.vuoto{background:var(--premi);color:var(--spento)}
 body.foot #azA,body.mare #hand,body.volo #hand,body.volo #bHorn,body:not(.volo) #bYawL,body:not(.volo) #bYawR,body.vela #bAtk,body.vela #bRun,body.vela #bJump,body.vela #bAim,body.vela #bArma{display:none}
-#bYawL,#bYawR{width:58px;height:58px}#bYawL .ico,#bYawR .ico{font-size:22px}#bYawL span,#bYawR span{font-size:11px}   /* timone: per girare l'elicottero da fermo e l'aereo a terra (gt59) */
+#bYawL,#bYawR{width:calc(58*var(--p));height:calc(58*var(--p))}#bYawL .ico,#bYawR .ico{font-size:calc(22*var(--p))}   /* timone: per girare l'elicottero da fermo e l'aereo a terra (gt59) */
 
 /* pedali: zona di tocco grande e invisibile (come prima), il pedale disegnato mostra quanto si preme */
 .pz{position:fixed;top:var(--pT);bottom:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none}
 #gasZ{left:calc(100% - var(--gasX));right:0}
-#brakeZ{left:52%;right:calc(var(--gasX) + 8px)}
-.ped{position:absolute;right:16px;bottom:calc(16px + var(--sB));width:min(92px,calc(100% - 24px));height:76px;border-radius:10px;overflow:hidden;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(243,241,234,.13) 0 3px,transparent 3px 13px),rgba(8,18,38,.36);box-shadow:inset 0 0 0 2px var(--orlo)}
-#gasZ .ped{right:calc(18px + var(--sR));width:74px;height:min(118px,62%)}
+#brakeZ{left:max(52%,100% - var(--gasX) - 200*var(--p));right:var(--gasX)}   /* le due zone si toccano: a cavallo del confine un pollice solo li preme tutti e due (js/main.js) */
+.ped{position:absolute;right:calc(12*var(--p));bottom:var(--giu);width:calc(96*var(--p));height:calc(84*var(--p));border-radius:10px;overflow:hidden;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(243,241,234,.13) 0 3px,transparent 3px 13px),rgba(8,18,38,.36);box-shadow:inset 0 0 0 2px var(--orlo)}
+#gasZ .ped{right:calc(var(--lat) + var(--sR));width:calc(84*var(--p));height:var(--gasH)}
 .ped em{position:absolute;left:0;right:0;bottom:0;height:0;background:#d9483a;opacity:.85}
 #gasZ em{background:#3fae62}
-.ped b{position:absolute;left:0;right:0;bottom:9px;text-align:center;font:700 14px/1 var(--cifre);color:var(--smalto);text-shadow:0 0 3px rgba(4,10,22,.95)}
+.ped b{position:absolute;left:0;right:0;bottom:9px;text-align:center;font:700 calc(14*var(--p))/1 var(--cifre);color:var(--smalto);text-shadow:0 0 3px rgba(4,10,22,.95)}
 .pz.on .ped{box-shadow:inset 0 0 0 3px var(--smalto)}
 body.ctx #brakeZ{top:calc(var(--pT) + 58px)}
-body.marce #brakeZ{left:calc(52% + 62px)}
-body.tilt #brakeZ{left:0;right:auto;width:32%;top:max(calc(130px + var(--sT)),calc(100dvh - 322px))}
-body.tilt #brakeZ .ped{right:auto;left:calc(18px + var(--sL));width:112px;height:min(104px,56%)}
+body.marce #brakeZ{left:calc(100% - var(--gasX) - 115*var(--p))}
+body.tilt #brakeZ{left:0;right:auto;width:calc(var(--sL) + var(--lat) + 190*var(--p))}
+body.tilt #brakeZ .ped{right:auto;left:calc(var(--lat) + var(--sL));width:min(112*var(--p),126px)}
 
 /* marce col cambio manuale: due tasti in colonna a sinistra del freno */
-#gears{display:none;position:fixed;z-index:7;left:52%;bottom:calc(14px + var(--sB));flex-direction:column;gap:8px}
-#gears .tondo{width:54px;height:54px;border-radius:8px}#gears .ico{font-size:28px}
+#gears{display:none;position:fixed;z-index:7;right:calc(var(--gasX) + 122*var(--p));bottom:var(--giu);flex-direction:column;gap:8px}
+#gears .tondo{width:calc(54*var(--p));height:calc(54*var(--p));border-radius:8px}#gears .ico{font-size:calc(28*var(--p))}
 body.marce #gears{display:flex}
-body.tilt #gears{left:auto;right:calc(var(--gasX) + 10px)}
+body.tilt #gears{right:calc(var(--gasX) + 10px)}
 body.foot #gears,#gears.hide{display:none}
 
 /* azioni del momento: SALI (a piedi, accanto a un veicolo), rimetti in strada, accetta una proposta */
@@ -206,8 +224,8 @@ body.foot #gears,#gears.hide{display:none}
 #bSali{max-width:182px}
 #bSali b{display:block;font:700 18px/1 var(--titoli)}
 #bSali small{display:block;margin-top:3px;font:600 12px/1 var(--cifre);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:112px}
-body.foot #ctx{top:calc(var(--riga) + 2px);right:calc(12px + var(--sR))}   /* SALI sta dove alla guida c'è la riga delle azioni con SCENDI */
-body.foot #ctx button{height:58px}
+body.foot #ctx{top:calc(var(--riga) + 2px);right:calc(var(--lat) + var(--sR))}   /* SALI sta dove alla guida c'è la riga delle azioni con SCENDI */
+body.foot #ctx button{height:calc(58*var(--p))}
 body.foot #ctx #bSali{background:var(--cobalto);box-shadow:inset 0 0 0 2px var(--smalto)}
 body.foot #ctx #bSali.on{background:var(--smalto);color:var(--notte)}
 body.touch #actGo{position:fixed;z-index:7;top:calc(var(--pT) + 6px);right:calc(var(--gasX) + 8px);margin:0;background:var(--giallo);color:var(--notte);box-shadow:none;font:600 15px/1.05 var(--titoli);max-width:150px}
@@ -215,63 +233,69 @@ body.touch #actRes .rbtns{position:fixed;z-index:7;top:calc(var(--pT) + 6px);rig
 body.touch #actRes button{min-height:48px;touch-action:none}body.touch #actRes #actClose{width:52px;padding:0;background:var(--lastra);box-shadow:inset 0 0 0 2px var(--orlo);font-size:0}
 body.touch #actClose::before{content:'';display:block;width:22px;height:22px;margin:auto;background:linear-gradient(45deg,transparent 45%,currentColor 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,currentColor 45% 55%,transparent 55%)}
 body.foot #actRetry{display:none}
-body.touch.foot #actGo,body.touch.foot #actRes .rbtns{top:calc(var(--riga) + 4px);right:calc(12px + var(--sR))}
-body.foot.sali #actGo,body.foot.sali #actRes .rbtns{right:calc(78px + var(--sR))}
+body.touch.foot #actGo,body.touch.foot #actRes .rbtns{top:calc(var(--riga) + 4px);right:calc(var(--lat) + var(--sR))}
+body.foot.sali #actGo,body.foot.sali #actRes .rbtns{right:calc(var(--lat) + 66px + var(--sR))}
 body.foot.offerta #bSali{padding:0 16px}body.foot.offerta #bSali span{display:none}
 
-/* sterzo: linea sottile e pallino; il punto dove si appoggia il dito diventa il centro */
-#steerZone,#joyZone{position:fixed;left:0;top:max(calc(130px + var(--sT)),calc(100dvh - 330px));bottom:0;width:42%;z-index:6;touch-action:none}
-#track{position:absolute;left:calc(18px + var(--sL));bottom:calc(18px + var(--sB));width:min(300px,34vw);height:64px}
-#track::before{content:'';position:absolute;left:24px;right:24px;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:rgba(243,241,234,.7);box-shadow:0 0 0 1px rgba(8,18,38,.4)}
-#track i{position:absolute;left:50%;top:50%;height:16px;margin-top:-8px;width:2px;margin-left:-1px;background:rgba(243,241,234,.8);box-shadow:0 0 0 1px rgba(8,18,38,.35)}
-#tknob{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--smalto);box-shadow:0 0 0 3px rgba(8,18,38,.5)}
+/* sterzo: linea sottile e pallino; il punto dove si appoggia il dito diventa il centro. Più corto e più sottile (gt63): il pollice va
+   da dritto a tutto sterzo in 97 px invece di 121 (js/main.js tiene uguale la risposta al centro); la zona di tocco resta grande */
+#steerZone,#joyZone{position:fixed;left:0;top:max(130px + var(--sT),100dvh - var(--giu) - 300*var(--p));bottom:0;width:min(42%,460px);z-index:6;touch-action:none}
+#track{position:absolute;left:calc(var(--lat) + 4px + var(--sL));bottom:var(--giu);width:clamp(190px,28.5dvw,244px);height:52px}
+#track::before{content:'';position:absolute;left:24px;right:24px;top:50%;height:3px;margin-top:-1.5px;border-radius:2px;background:rgba(243,241,234,.75);box-shadow:0 0 0 1px rgba(8,18,38,.4)}
+#track i{position:absolute;left:50%;top:50%;height:12px;margin-top:-6px;width:2px;margin-left:-1px;background:rgba(243,241,234,.8);box-shadow:0 0 0 1px rgba(8,18,38,.35)}
+#tknob{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;background:var(--smalto);box-shadow:0 0 0 3px rgba(8,18,38,.5)}
 #steerZone.on #track::before{background:var(--smalto)}
 /* in volo la levetta va anche su e giù: un riquadro con la croce al posto della linea (gt59) */
-body.volo #track{width:136px;height:136px;border-radius:30px;box-sizing:border-box;background:rgba(8,18,38,.32);box-shadow:inset 0 0 0 2px var(--orlo)}
+body.volo #track{width:calc(124*var(--p));height:calc(124*var(--p));border-radius:30px;box-sizing:border-box;background:rgba(8,18,38,.32);box-shadow:inset 0 0 0 2px var(--orlo)}
 body.volo #track::before{left:20px;right:20px;height:2px;margin-top:-1px;opacity:.55}
 body.volo #track i{top:20px;bottom:20px;height:auto;margin-top:0;opacity:.55}
 body.volo #steerZone.on #track{box-shadow:inset 0 0 0 2px var(--smalto)}
-body.touch.volo #gauge{left:calc(166px + var(--sL));bottom:calc(18px + var(--sB))}
-@media (min-height:600px){body.touch.volo #gauge{left:calc(26px + var(--sL));bottom:calc(172px + var(--sB))}}
 #joyZone{display:none}
 body.touch.foot #joyZone{display:block}
-#joy{position:absolute;left:calc(14px + var(--sL));bottom:calc(13px + var(--sB));width:124px;height:124px;box-sizing:border-box;border-radius:50%;background:rgba(8,18,38,.32);border:2px solid var(--orlo)}
+#joy{position:absolute;left:calc(var(--lat) + var(--sL));bottom:var(--giu);width:calc(124*var(--p));height:calc(124*var(--p));box-sizing:border-box;border-radius:50%;background:rgba(8,18,38,.32);border:2px solid var(--orlo)}
 #joy.on{border-color:var(--smalto)}
-#knob{position:absolute;left:36px;top:36px;width:48px;height:48px;border-radius:50%;background:var(--smalto);opacity:.82;box-shadow:0 0 0 3px rgba(8,18,38,.4)}
+#knob{position:absolute;left:calc(50% - 24*var(--p));top:calc(50% - 24*var(--p));width:calc(48*var(--p));height:calc(48*var(--p));border-radius:50%;background:var(--smalto);opacity:.82;box-shadow:0 0 0 3px rgba(8,18,38,.4)}
 #joy.on #knob{opacity:1}
 body.foot #steerZone,body.foot .pz,body.tilt #steerZone{display:none}
 
 /* a piedi: colpo grande nell'angolo, attorno scatto, salto, mira e cambio arma */
 #azP{right:0;bottom:0;width:0;height:0}
 body:not(.foot) #azP{display:none}
-#azP .tondo{position:absolute;right:calc(var(--x) + var(--sR));bottom:calc(var(--y) + var(--sB))}
-#azP #bAtk{--x:18px;--y:18px;width:86px;height:86px}#bAtk svg{width:54px;height:35px;display:block;pointer-events:none}#bAtk svg.ico{width:42px;height:42px}
-#azP #bRun{--x:112px;--y:14px;width:68px;height:68px}
-#azP #bJump{--x:102px;--y:92px;width:64px;height:64px}
-#azP #bAim{--x:22px;--y:114px;width:66px;height:66px}#bAim .ico{font-size:32px}
-#azP #bArma{--x:176px;--y:82px;width:54px;height:54px}
+#azP .tondo{position:absolute;right:calc(var(--lat) + var(--sR) + var(--x)*var(--p));bottom:calc(var(--giu) + var(--y)*var(--p))}
+#azP #bAtk{--x:4;--y:2;width:calc(86*var(--p));height:calc(86*var(--p))}#bAtk svg{width:calc(54*var(--p));height:calc(35*var(--p));display:block;pointer-events:none}#bAtk svg.ico{width:calc(42*var(--p));height:calc(42*var(--p))}
+#azP #bRun{--x:98;--y:0;width:calc(68*var(--p));height:calc(68*var(--p))}
+#azP #bJump{--x:88;--y:78;width:calc(64*var(--p));height:calc(64*var(--p))}
+#azP #bAim{--x:8;--y:100;width:calc(66*var(--p));height:calc(66*var(--p))}#bAim .ico{font-size:calc(32*var(--p))}
+#azP #bArma{--x:162;--y:68;width:calc(54*var(--p));height:calc(54*var(--p))}
+body.touch #azP #bApri{--x:4;--y:6;width:calc(112*var(--p));height:calc(112*var(--p));font-size:calc(16*var(--p))}body.touch #bApri .ico{font-size:calc(46*var(--p))}   /* in caduta libera, nell'angolo: un pulsante solo e grande */
+#azP #bApri{background:var(--cobalto);box-shadow:inset 0 0 0 3px var(--smalto);font-weight:700}#azP #bApri.on{background:var(--smalto)}body:not(.cade) #bApri{display:none}
 #bAim.on{background:var(--rosso);color:#fff}
 
 /* minimappa e stato in colonna, in alto a sinistra */
-body.touch #stato{left:calc(12px + var(--sL));top:calc(10px + var(--sT));bottom:auto;display:block;width:124px}
-body.touch #mini{width:92px;height:92px;margin:0 0 5px 3px;display:block}
+body.touch #stato{left:calc(var(--lat) + var(--sL));top:calc(10px + var(--sT));bottom:auto;display:block;width:var(--col)}
+body.touch #mini{width:var(--mini);height:var(--mini);margin:0 0 5px 3px;display:block}
 body.touch #mini.hide{display:none}
-body.touch #life,body.touch #stam{width:118px;margin-top:0}
+/* strumenti (gt63): subito sotto la minimappa, nella stessa colonna: si leggono con la stessa occhiata, non coprono auto né strada e
+   il pollice dello sterzo, più in basso, non ci passa sopra. js/comandi.js mette qui il canvas */
+body.touch #gauge{position:static;display:block;width:100%;height:calc(var(--col)*.54);margin:0 0 5px}
+body.touch.foot #gauge,body.touch.inside #gauge{display:none}
+body.touch:not(.foot) #weap,body.touch:not(.foot) #stam{display:none}   /* alla guida non si spara */
+@media (max-height:420px){body.touch.volo #borsa,body.touch.volo #street,body.touch.volo #luogo{display:none!important}}   /* telefono basso, in volo: la levetta è alta e la colonna si ferma alla salute */
+body.touch #life,body.touch #stam{width:calc(100% - 6px);margin-top:0}
+body.touch:not(.foot) #borsa{margin-top:3px}
 body.touch #life span,body.touch #life i{height:12px}body.touch #life b{font-size:11px;line-height:12px;left:5px}
 body.touch #stam{height:3px;margin:2px 0 3px}
 body.touch #borsa{gap:7px}body.touch #money{font-size:18px}body.touch #clock{font-size:13px}body.touch #delta{font-size:14px}
 body.touch #weap{height:20px;font-size:14px;gap:5px;pointer-events:none}body.touch #weap svg{width:36px;height:19px}
-body.touch #street,body.touch #luogo{font-size:13px;max-width:124px}body.touch #luogo b{font-size:15px}body.touch #luogo span{font-size:12px}
+body.touch #street,body.touch #luogo{font-size:13px;max-width:100%}body.touch #luogo b{font-size:15px}body.touch #luogo span{font-size:12px}
 @media (max-height:599px){body.touch #luogo span{display:none}}   /* telefono: una riga sola, alta come la via */
-/* strumenti: sopra lo sterzo ma scostati dal bordo, dove il pollice non li copre */
-body.touch #gauge{right:auto;left:calc(144px + var(--sL));bottom:calc(83px + var(--sB));width:142px;height:76px}
-@media (max-width:700px){body.touch #gauge{width:132px;height:71px}body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}body.touch.volo #stunt{position:relative;left:16px;width:calc(100vw - 568px)}}
+@media (max-width:700px){body.touch:not(.foot) #stunt{width:calc(100vw - 558px);white-space:normal}body.touch #stunt b{font-size:19px}body.touch.volo #stunt{position:relative;left:16px;width:calc(100vw - 568px)}}
 @media (max-height:350px){body.touch #info:has(#actHud:not(.hide)) #nav span{-webkit-line-clamp:1}}
 /* colonna delle informazioni fra la minimappa e i pulsanti */
-body.touch #info{left:calc(144px + var(--sL));right:calc(290px + var(--sR));top:calc(10px + var(--sT));align-items:flex-start;gap:6px;max-height:calc(100dvh - 169px - var(--sT) - var(--sB));flex-wrap:wrap;align-content:flex-start;overflow:hidden}
+body.touch #info{left:calc(var(--lat) + var(--col) + 8px + var(--sL));right:calc(var(--lat) + max(278px,274*var(--p)) + var(--sR));top:calc(10px + var(--sT));align-items:flex-start;gap:6px;max-height:calc(100dvh - 169px - var(--sT) - var(--sB));flex-wrap:wrap;align-content:flex-start;overflow:hidden}
 /* quello che non ci sta va in una seconda colonna fuori dal bordo, cioè non si vede (prima navigatore e gara, per ultimi i consigli) */
 body.touch #info::before{content:'';width:100%;height:0;margin-bottom:-6px}
-body.touch.foot #info{right:calc(240px + var(--sR))}
+body.touch.foot #info{right:calc(var(--lat) + 228*var(--p) + var(--sR))}
 body.touch.tilt.ctx #info{right:calc(var(--gasX) + 172px)}
 body.touch #info:has(#actBox:not(.hide)) #nav,body.touch.aimfp #help.show,body.touch.aimtp #help.show,body.touch.aimfp #actBox,body.touch.aimtp #actBox{display:none}   /* con una proposta davanti il navigatore aspetta; mirando serve lo schermo */
 body.touch #nav,body.touch #actHud,body.touch #actBox{max-width:min(100%,400px)}
@@ -280,7 +304,7 @@ body.touch #nav canvas{width:40px;height:40px}
 body.touch #nav>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:baseline}
 body.touch #nav b{font-size:19px}body.touch #nav small{grid-row:1;grid-column:2;font-size:12px;line-height:1.1}body.touch #nav span{grid-column:1/3;font-size:14px;line-height:1.12;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 body.touch #actHud{padding:3px 3px 3px 10px;gap:9px;min-height:36px}body.touch #actHud>b{font-size:21px}body.touch #actHud span{font-size:12px;line-height:1.15}
-body.touch #actHud button{width:44px;height:44px}body.touch:not(.tilt) #actHud{max-width:min(100%,400px,calc(52vw - 152px - var(--sL)))}   /* la crocetta non finisce sopra il freno */
+body.touch #actHud button{width:44px;height:44px}body.touch:not(.tilt) #actHud{max-width:min(100%,400px,calc(52vw - var(--lat) - var(--col) - 16px - var(--sL)))}   /* la crocetta non finisce sopra il freno */
 body.touch #actBox{padding:7px 11px;text-align:left;align-items:flex-start;gap:2px}body.touch #actBox>b{font-size:15px}body.touch #actBox>span{font-size:12.5px;line-height:1.3}
 body.touch #actRes{padding:8px 12px 10px;min-width:0;width:min(100%,300px)}body.touch #actRes>b{font-size:22px}body.touch #actResS div{font-size:13px;line-height:1.3}
 
@@ -296,25 +320,24 @@ body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 58px)}
 /* schermo basso: una scritta alla volta (conto alla rovescia, acrobazia, messaggio, zona) */
 @media (max-height:500px){#actBig.show~*,#stunt.show~*,#flash.show~*{display:none!important}body.touch:has(#grandi>.show) #help{display:none}}   /* e il consiglio aspetta (main.js ne ferma anche il tempo) */
 /* servizio e radio */
-body.touch #topbtns{top:calc(8px + var(--sT));right:calc(12px + var(--sR))}
-body.touch #topbtns button{width:44px;height:44px;font-size:23px}
-body.touch #radio{top:var(--riga);right:calc(12px + var(--sR));width:270px;height:64px;padding:8px}
+body.touch #topbtns{top:calc(8px + var(--sT));right:calc(var(--lat) + var(--sR))}
+body.touch #topbtns button{width:max(44px,44*var(--p));height:max(44px,44*var(--p));font-size:max(23px,23*var(--p))}
+body.touch #radio{top:var(--riga);right:calc(var(--lat) + var(--sR));width:270px;height:64px;padding:8px}
 body.touch #radio .rctl button{width:44px;height:48px}
 body.touch.radio #azA{display:none}   /* la radio aperta prende il posto della riga delle azioni (si richiude da sola) */
-body.touch #rList{position:fixed;top:calc(10px + var(--sT));left:calc(144px + var(--sL));right:max(calc(48% + 8px),calc(290px + var(--sR)));width:auto;bottom:calc(84px + var(--sB));box-sizing:border-box;margin:0;padding:9px;background:var(--lastra);border-radius:6px}
+body.touch #rList{position:fixed;top:calc(10px + var(--sT));left:calc(var(--lat) + var(--col) + 8px + var(--sL));right:max(48% + 8px,var(--lat) + max(278px,274*var(--p)) + var(--sR));width:auto;bottom:calc(var(--giu) + 66px);box-sizing:border-box;margin:0;padding:9px;background:var(--lastra);border-radius:6px}
 body.touch #rList.hide{display:none}
 body.touch #rFind{height:44px;flex:none}body.touch #rItems{max-height:none}body.touch #rItems .ri{min-height:44px}body.touch #rItems button.star{width:44px;height:44px}body.touch #rVol{height:44px}
-body.stazioni #steerZone{top:auto;height:calc(76px + var(--sB))}body.tilt #rList{bottom:calc(12px + var(--sB))}body.tilt.stazioni #brakeZ{width:calc(136px + var(--sL))}
-@media (max-height:599px){body.volo.stazioni #steerZone{height:calc(160px + var(--sB))}body.touch.volo #rList{bottom:calc(168px + var(--sB))}}   /* in volo la levetta è alta: l'elenco delle stazioni le lascia il posto (gt59) */
+body.stazioni #steerZone{top:auto;height:calc(var(--giu) + 58px)}body.tilt #rList{bottom:calc(12px + var(--sB))}body.tilt.stazioni #brakeZ{width:calc(var(--sL) + var(--lat) + 118*var(--p))}
+@media (max-height:599px){body.volo.stazioni #steerZone{height:calc(var(--giu) + 128*var(--p))}body.touch.volo #rList{bottom:calc(var(--giu) + 134*var(--p))}}   /* in volo la levetta è alta: l'elenco delle stazioni le lascia il posto (gt59) */
 body.morto #touch{display:none}
-body.touch.stazioni #info,body.touch.stazioni #grandi,body.touch.stazioni #gauge{display:none}
+body.touch.stazioni #info,body.touch.stazioni #grandi{display:none}
 
 /* tavoletta: tutto un po' più grande */
 @media (min-height:600px){
-  body.touch #stato{width:176px}body.touch #mini{width:160px;height:160px}body.touch #life,body.touch #stam{width:166px}body.touch #street,body.touch #luogo{max-width:176px;font-size:15px}body.touch #luogo b{font-size:19px}body.touch #luogo span{font-size:13px}
+  body.touch #street,body.touch #luogo{font-size:15px}body.touch #luogo b{font-size:19px}body.touch #luogo span{font-size:13px}
   body.touch #money{font-size:23px}body.touch #clock{font-size:15px}
-  body.touch #gauge{left:calc(26px + var(--sL));bottom:calc(134px + var(--sB));width:220px;height:118px}
-  body.touch #info,body.touch #rList{left:calc(206px + var(--sL))}body.touch #rList{bottom:auto;height:380px;right:auto;width:330px}body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 124px)}body.touch #help{font-size:14px}
+  body.touch #rList{bottom:auto;height:380px;right:auto;width:330px}body.touch.aimfp #grandi,body.touch.aimtp #grandi{top:calc(50% - 124px)}body.touch #help{font-size:14px}
   body.touch #grandi{top:max(27%,calc(var(--infoB,0px) + 6px))}
 }
 @media (max-height:700px){body:not(.touch) #mini{width:148px;height:148px}body:not(.touch) #stato{grid-template-columns:148px auto}}

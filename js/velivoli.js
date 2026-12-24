@@ -2,15 +2,17 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt62';
-import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt62';
-import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt62';
-import { VOLO, abbandona, startAir } from './volo.js?v=gt62';
-import { CameraVolo } from './volocam.js?v=gt62';
-import { VoloAudio } from './voloaudio.js?v=gt62';
-import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt62';
-import { Quota } from './quota.js?v=gt62';
-import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt62';
+import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt63';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt63';
+import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt63';
+import { VOLO, abbandona, startAir } from './volo.js?v=gt63';
+import { CameraVolo } from './volocam.js?v=gt63';
+import { VoloAudio } from './voloaudio.js?v=gt63';
+import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt63';
+import { Altimetro } from './lancio.js?v=gt63';
+import { Quota } from './quota.js?v=gt63';
+import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt63';
+import { dannoCaduta } from './rotola.js?v=gt63';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini
@@ -24,7 +26,7 @@ CM.matrixAutoUpdate = CM.matrixWorldAutoUpdate = false;   // la posa è quella d
 export class Velivoli {
   // C: { scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help, flash, audio, now(), vehModel, parkAt, dropLeft, placeLeft, dmgOf, hurtHero, explode, camBlocked, piste }
   constructor(C) {
-    this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
+    this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.alt = new Altimetro(); this.morbida = 12; this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
     w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z);
     w.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = w.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; };
     this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.sparsi = new Map(); this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
@@ -114,7 +116,7 @@ export class Velivoli {
   // ---------- salire e scendere: si apre il tettuccio (o la porta), un attimo, e si è dentro. fatto(): quando è ora
   passa(M, h, fatto) { if (this.sali_) return; this.sali_ = { M, t: 0, fatto, h }; if (M.rig) M.aperto = 1; this.C.audio.thud(0.5); }
   get occupato() { return !!this.sali_; }
-  smetti() { this.para.via(); if (this.sali_) { this.sali_.M.aperto = 0; this.sali_ = null; } }   // morte, teletrasporto: niente vela e niente salita o discesa a metà
+  smetti(morto) { this.para.via(this.C.hero, morto); this.via_ = null; if (this.sali_) { this.sali_.M.aperto = 0; this.sali_ = null; } }   // morte, teletrasporto: niente vela e niente salita o discesa a metà
   // ---------- comandi, camera, giornale di bordo
   vola() { const N = this.C.now(); return this.C.ST.mode === 'car' && !!this.C.car.S.volo && !N.dead; }
   input(dt, inp, pad) {
@@ -123,8 +125,12 @@ export class Velivoli {
   }
   camera(dt) {   // true: la camera di questo fotogramma l'ha fatta il volo
     const { car, ST, camPos, camLook, hero } = this.C, st = { cam: ST.cam, look: ST.look, yaw: ST.camYaw, pitch: ST.camPitch };
-    if (this.para.on) { if (this.camK !== 'para') { this.camK = 'para'; this.cam.fresh = true; } st.yaw = this.gira || 0; st.pitch = 0.18 + (this.alza || 0); this.cam.para(dt, hero, this.para.open, st, camPos, camLook); return true; }
-    if (!this.vola()) { if (this.camK) { this.camK = null; this.cam.reset(); } return false; }
+    if (this.para.vuole && this.para.t >= PARA.attesa) { this.para.vuole = false; if (this.para.suolo < 150) this.apri(); }   // la seconda F premuta subito: da bassi non si può perdere
+    if (this.para.on) {   // (gt63) si guarda dove si vuole, e lo sguardo resta lì: torna piano dietro alla rotta solo se si vira e da un po' non lo si è girato
+      const P = this.para; if (this.camK !== 'para') { this.camK = 'para'; this.cam.lancia(camPos, hero, this.C.camera); } if (ST.lookT > 0) ST.lookT -= dt; else if (!ST.look) { const d = Math.atan2(Math.sin(P.ha - ST.fyaw), Math.cos(P.ha - ST.fyaw)); ST.fyaw += d * Math.min(1, dt * 1.3 * Math.min(1, Math.abs(P.k) * 1.6)); if (P.t < 2.2 && !P.fase && ST.fcam !== 3) ST.fpitch += (0.62 - ST.fpitch) * Math.min(1, dt * 1.8); }
+      P.guarda = Math.atan2(Math.sin(ST.fyaw - P.ha), Math.cos(ST.fyaw - P.ha)); P.alzo = ST.fpitch - 0.4; st.cam = ST.fcam; st.yaw = ST.fyaw; st.pitch = ST.fpitch; this.cam.para(dt, hero, P, st, camPos, camLook, this.C.calmo); return true;
+    }
+    if (!this.vola()) { if (this.camK) { if (this.camK === 'para') this.morbida = 2.2; this.camK = null; this.cam.reset(); } return false; }
     if (this.camK !== 'volo') { this.camK = 'volo'; this.cam.reset(); }
     // la visuale girata col dito torna da sola dietro; toccando i comandi, subito
     if (ST.lookT > 0) ST.lookT -= dt; else { const k = Math.max(0, 1 - dt * 2.6); ST.camYaw *= k; ST.camPitch = 0.18 + (ST.camPitch - 0.18) * k; }
@@ -132,7 +138,7 @@ export class Velivoli {
   }
   // ogni fotogramma, dopo la fisica: parti mobili, posti, statistiche, mondo dall'alto, suoni
   update(dt) {
-    const S = this.C, { car, ST, G, world, LEFT, hero, camPos } = S, N = S.now(), v = car.S.volo, here = this.vola(); this.t += dt;
+    const S = this.C, { car, ST, G, world, LEFT, hero, camPos } = S, N = S.now(), v = car.S.volo, here = this.vola(); this.t += dt; if (this.morbida < 12) this.morbida = Math.min(12, this.morbida + dt * (this.morbida < 5 ? 3 : 9));
     if (this.warm && this.t > 6) { S.scene.remove(this.warm); this.warm = null; }
     if ((this.lt -= dt) <= 0) { this.lt = 0.5; this.aiPosti(); if (S.tilt) S.tilt(here); }   // in volo servono due assi: chi in auto sterza inclinando il telefono qui ha la levetta come tutti
     if (this.sali_) { const q = this.sali_; q.t += dt; if (hero && ST.mode === 'foot') hero.stun = Math.max(hero.stun, 0.12); if (q.t > 0.75) { this.sali_ = null; q.M.aperto = 0; q.fatto(); } }
@@ -142,14 +148,14 @@ export class Velivoli {
     // in volo: quota, durata, consigli
     if (here && car.fly) {
       const A = car.A, d = Math.hypot(...A.V) * dt; this.voloT += dt; if (A.flying > 1) { G.st.flyKm = (G.st.flyKm || 0) + d / 1000; G.st.flyT = (G.st.flyT || 0) + dt; G.st.flyH = Math.max(G.st.flyH || 0, car.y); G.st.flyV = Math.max(G.st.flyV || 0, car.kmh); }
-      if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > PARA.minH) S.help.tip('paraV', S.isTouch ? 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: tocca due volte LANCIO.' : 'Sopra i ' + PARA.minH + ' metri ti puoi lanciare col paracadute: premi F due volte.', 9, { ok: () => this.vola() && car.fly });
+      if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > 150) S.help.tip('lancio', S.isTouch ? 'Ti puoi buttare quando vuoi: LANCIO. Si cade liberi, e il paracadute lo apri tu con APRI.' : 'Ti puoi buttare quando vuoi: F. Si cade liberi, e il paracadute lo apri tu, di nuovo con F o con Spazio.', 9, { ok: () => this.vola() && car.fly });
     } else if (!car.fly) this.voloT = 0;
     // affonda: dopo un attimo si è fuori a nuotare, e il velivolo sparisce sul fondo
     if (N.dead && !N.gone && v && v.float && !car.fly && !car.sink && car.y < 1 && world.groundAt(car.x, car.z) < -0.35) car.sink = 0.01;   // l'idrovolante scoppiato in volo e caduto in mare
     if (car.S.volo && car.sink) { if (ST.mode === 'car' && car.sink > 3.2 && !N.dead) S.fuori(); if (car.sink > 10 && !N.gone && ST.mode === 'foot') { N.gone = true; N.dead = true; S.scene.remove(N.group); car.u = car.v = car.r = 0; } }
     // il mondo: da lassù e in corsa
-    const p = this.para.on, on = (here && (car.fly || Math.abs(car.u) > 30)) || p, V = here ? car.A.V : [this.para.vx || 0, 0, this.para.vz || 0]; this.q.update(dt, on ? { on, x: p ? hero.x : car.x, y: p ? hero.y : car.y, z: p ? hero.z : car.z, vx: V[0], vz: V[2], interno: here && ST.cam === 2 } : { on: false });
-    this.para.update(dt); if (!p && ST.mode === 'foot' && world.tetti && world.tetti.length && !world.tetti.some((r) => hero.x > r.bb[0] - 60 && hero.x < r.bb[2] + 60 && hero.z > r.bb[1] - 60 && hero.z < r.bb[3] + 60)) world.tetti.length = 0;
+    const p = this.para.on, on = (here && (car.fly || Math.abs(car.u) > 30)) || p, V = here ? car.A.V : [this.para.vx || 0, 0, this.para.vz || 0]; this.q.update(dt, on ? { on, x: p ? hero.x : car.x, y: p ? hero.y : car.y, z: p ? hero.z : car.z, vx: V[0], vy: p ? this.para.vy : 0, vz: V[2], interno: p ? ST.fcam === 3 : here && ST.cam === 2 } : { on: false });
+    this.para.dopo(dt, hero, world, this.C.morto()); this.para.update(dt); this.strumenti(dt); if (!p && ST.mode === 'foot' && world.tetti && world.tetti.length && !world.tetti.some((r) => hero.x > r.bb[0] - 60 && hero.x < r.bb[2] + 60 && hero.z > r.bb[1] - 60 && hero.z < r.bb[3] + 60)) world.tetti.length = 0;
     // un elicottero posato su un tetto: il tetto diventa un piano su cui si cammina
     if (here && car.A.roof && !car.fly) posaSuTetto(world, car.A.roof);
     let ode = 0; if (v && !N.gone && !N.dead) { const dx = Math.hypot(camPos.x - car.x, camPos.y - car.y, camPos.z - car.z); ode = here ? 1 : car.fly || (N.rpm || 0) > 0.05 ? clamp(1 - dx / 700, 0, 1) ** 2 : 0; } this.son.update(dt, car, ST.paused ? 0 : ode, ST.cam === 2 && here);
@@ -189,23 +195,44 @@ export class Velivoli {
     return false;
   }
   scoppiato() { const { car } = this.C; if (car.A) { car.A.off = true; if (car.fly) abbandona(car); } }   // esploso in volo: il relitto va giù da sé
-  // ---------- lancio
-  puoLanciarsi() { const { car, world } = this.C; return car.fly && car.y - Math.max(0, world.groundAt(car.x, car.z)) > PARA.minH; }
+  // ---------- lancio (gt63): F una volta e si è fuori, in caduta libera; il paracadute si apre solo con apri(). Mai da solo
+  sopra() { const { car, world } = this.C, t = tetto(world, car.x, car.z, car.y + 1); return car.y - Math.max(0, world.surfaceAt(car.x, car.z, car.y + 1), t ? t.y1 : 0); }
   lancio(scendi) {   // scendi(): main mette il personaggio fuori, a piedi
-    const S = this.C, { car, flash, hero, G, help, isTouch } = S;
-    if (!this.puoLanciarsi()) { flash(car.S.volo.heli ? 'Troppo in basso per lanciarsi: posati' : 'Troppo in basso per lanciarsi: atterra'); return; }
-    if (!(this.t - (this.vuole ?? -9) < 2.5)) { this.vuole = this.t; flash(isTouch ? 'Ancora una volta per lanciarti' : 'Premi ancora per lanciarti'); return; }
-    this.vuole = -9; const A = car.A, V = A.V.slice(), v = car.S.volo; scendi();
-    hero.x = car.x - A.F[0] * 1.5 + (v.heli ? A.F[2] * 2 : 0); hero.y = car.y + (v.heli ? 0 : 2.2); hero.z = car.z - A.F[2] * 1.5 - (v.heli ? A.F[0] * 2 : 0); this.gira = this.alza = 0;
-    this.para.lancia(hero, V[0] * 0.85, V[1] + (v.jet ? 9 : 2), V[2] * 0.85); abbandona(car); flash('Lancio!'); G.st.paraN = (G.st.paraN || 0) + 1; S.audio.whoosh && S.audio.whoosh(1);
-    help.tip('para', isTouch ? 'Paracadute: di lato giri, avanti scendi più in fretta, indietro freni. Tira indietro poco prima di toccare.' : 'Paracadute: A e D girano, W scende più in fretta, S frena. Tieni S poco prima di toccare.', 8, { first: true, ok: () => this.para.on });
+    const S = this.C, { car, flash, hero, G, help, isTouch, ST } = S, A = car.A, V = A.V.slice(), v = car.S.volo, h = this.sopra(), vel = Math.hypot(...V), sx = A.F[2], sz = -A.F[0], lato = v.heli ? 2 : v.jet ? 0 : 1.5, su = v.heli ? 0.1 : v.jet ? 2.4 : 0.7;
+    // a pochi metri non c'è spazio per lanciarsi: da un elicottero fermo si salta giù, chi rulla o sfiora la pista resta a bordo
+    if (h < PARA.minH) { if (vel > (v.heli ? 4.5 : 2.5)) { flash('Troppo in basso e veloce: rallenta per scendere'); return; } scendi(); hero.x = car.x + sx * 2; hero.z = car.z + sz * 2; hero.y = car.y + 0.1; hero.ground = false; hero.swim = false; hero.vy = 0.6; hero.vx = sx * 1.5; hero.vz = sz * 1.5; hero.airT = 0; abbandona(car); return; }
+    const a0 = car.yaw; scendi(); hero.x = car.x - A.F[0] * (v.heli ? 0 : 0.8) + sx * lato; hero.y = car.y + su; hero.z = car.z - A.F[2] * (v.heli ? 0 : 0.8) + sz * lato; hero.a = a0; const sp = v.jet ? 0 : 2.2;
+    this.para.lancia(hero, V[0] + sx * sp, V[1] + (v.jet ? 13 : 1.2), V[2] + sz * sp); this.camK = null; ST.lookT = 0; abbandona(car); G.st.paraN = (G.st.paraN || 0) + 1; S.audio.whoosh && S.audio.whoosh(1); this.tuono = false;
+    help.tip('caduta', isTouch ? 'Caduta libera: la levetta di lato vira, avanti è picchiata, indietro frena; con un dito sullo schermo ti guardi intorno. APRI apre il paracadute: da solo non si apre!' : 'Caduta libera: A e D virano, W picchiata, S frena; col mouse ti guardi intorno. F o Spazio aprono il paracadute: da solo non si apre!', 9, { first: true, ok: () => this.para.on && !this.para.fase });
   }
-  // ogni fotogramma mentre si scende, al posto di updateFoot. ix, iy levetta (iy + avanti)
-  scende(dt, ix, iy, lx, ly) {
-    const { hero, world, audio, flash, G } = this.C; this.gira = (this.gira || 0) * (1 - Math.min(1, dt * 0.8)) + lx; this.alza = clamp((this.alza || 0) * (1 - Math.min(1, dt * 0.8)) + ly, -0.6, 0.9);
-    const w = this.para.t; const f = this.para.step(dt, hero, world, clamp(ix, -1, 1), clamp(iy, -1, 1)); if (w < 0.95 && this.para.t >= 0.95) audio.whoosh && audio.whoosh(1.2);
-    if (!f) return null; if (f.acqua) audio.splash(3); else { audio.step(1.6); if (f.v > 6.5) this.C.hurtHero(4 * (f.v - 6), 'fall'); } G.st.paraOk = (G.st.paraOk || 0) + (f.v < 7 ? 1 : 0); flash(f.acqua ? 'In acqua' : f.v < 2.8 ? 'In punta di piedi' : 'A terra'); this.C.ST.fyaw = hero.a; return f;
+  apri() {
+    const S = this.C, P = this.para; if (!P.apri()) return false; S.audio.whoosh && S.audio.whoosh(0.7); this.tuono = true;
+    S.help.tip('para', S.isTouch ? 'Paracadute: di lato giri, avanti scendi più in fretta, indietro freni. Tira indietro poco prima di toccare.' : 'Paracadute: A e D girano, W scende più in fretta, S frena. Tieni S poco prima di toccare.', 8, { first: true, ok: () => P.on }); return true;
   }
+  // altimetro, avviso «APRI» e vento
+  strumenti(dt) {
+    const P = this.para, S = this.C, on = P.on, v = on ? Math.hypot(P.vx, P.vy, P.vz) : 0, s = on && !P.fase ? P.serve() : 0, a = !s || P.t < 0.4 ? 0 : P.suolo < s + v * 0.45 ? 2 : P.suolo < s + v * 1.7 + 8 ? 1 : 0;
+    this.alt.mostra(dt, on && !S.ST.paused, P.suolo, v, a, S.CMD && S.CMD().pad ? 'Y' : 'F'); this.avviso = a; this.son.cade = v; this.son.vela = P.fase ? P.e : 0; this.son.sbatte = P.fase ? Math.max(0, 1 - P.u) * (P.ta > 0.2 ? 1 : 0) : 0;
+  }
+  // ogni fotogramma mentre si scende, al posto di updateFoot. ix, iy levetta (iy + avanti). Torna null, o com'è andata quando si tocca
+  scende(dt, ix, iy) {
+    const { hero, world, audio, flash, G, hurtHero, ST } = this.C, P = this.para, f = P.step(dt, hero, world, clamp(ix, -1, 1), clamp(iy, -1, 1)); if (this.tuono && P.u > 0.12) { this.tuono = false; audio.whoosh && audio.whoosh(1.3); audio.thud(1.4); if (!this.C.calmo) this.cam.botta = 1; }
+    if (!f) return null; ST.fpitch = clamp(ST.fpitch, -0.3, 1.2); G.st.cadH = Math.max(G.st.cadH || 0, P.cad || 0);
+    // quanto si batte: soprattutto la discesa, e quello che si striscia oltre una corsa. In acqua, da molto in alto, è come il cemento
+    // chi arriva di striscio (lanciato basso da un mezzo che corre) rotola con la velocità che ha, col danno di chi si butta da un'auto (js/rotola.js)
+    const rade = !f.acqua && hero.rotola && f.vo > (f.vela ? 11 : 8) && f.vo > 0.5 * f.v, vv = f.v + 0.35 * Math.max(0, f.vo - 11), d = rade && !(f.vela && f.vo < 14) ? 0.9 * Math.max(0, f.v - 9.8) ** 2 + dannoCaduta(f.vo) : f.acqua ? (vv > 17 ? 0.32 * (vv - 17) ** 2 : 0) : vv > 9.8 ? 0.9 * (vv - 9.8) ** 2 + (f.vela ? 6 : 0) : vv > 6.5 && f.vela ? 4 * (vv - 6) : 0;
+    if (f.acqua) audio.splash(Math.min(9, 2.5 + f.v * 0.25)); else audio.step(Math.min(2.5, 1.2 + f.v * 0.08));
+    if (f.vela && d < 100) { G.st.paraOk = (G.st.paraOk || 0) + (f.v < 7 ? 1 : 0); flash(f.acqua ? 'In acqua' : f.v < 2.8 ? 'In punta di piedi' : d > 0 ? 'Atterraggio duro' : 'A terra'); }
+    if (rade && !this.C.morto()) { audio.thud(Math.min(5, 1.5 + f.vo * 0.12)); if (!this.C.calmo) ST.shake = Math.min(0.7, d / 160); hero.rotola(P.vx, P.vz, 0); hurtHero(d, 'fall'); if (!f.vela) flash('Il paracadute non era aperto'); return f; }
+    if (d > 45 && !this.C.morto()) { audio.thud(3); if (!f.acqua) { audio.smash(6, 0.4); if (!this.C.calmo) ST.shake = Math.min(0.9, d / 160); } hero.down = hero.downT = 2.4; hero.stun = 2.4; P.schianto(hero, world, f); hurtHero(d, 'fall'); if (!f.vela) flash(f.acqua ? 'Da quell\'altezza l\'acqua è cemento' : 'Il paracadute non era aperto'); return f; }
+    if (d > 0) hurtHero(d, 'fall'); if (f.acqua || hero.down > 0) return f;
+    // giù coi piedi: piano si corre via la velocità che resta, più forte capriola
+    // (a piombo non si rotola: ci si accoscia, e se la botta è forte si resta giù un momento)
+    const l = f.vo || 1, mx = P.vx / l, mz = P.vz / l; if (hero.pk && f.vo > 4 && (f.v > 6.2 || f.vo > 9.6)) hero.pk.atterra(clamp(f.v, 7.3, 9.4), { mx, mz }); else { hero.tocco = f.v; if (f.v > 7) hero.stun = clamp((f.v - 6) * 0.11, 0.1, 0.8); else this.via_ = { t: 0, T: clamp((f.vo - 1.5) * 0.16, 0, 1), mx, mz }; if (hero.pk) hero.molle = clamp(f.v / 6, 0.15, 1); } return f;
+  }
+  // i passi di corsa dopo l'atterraggio, finché non si tocca un comando: al posto della levetta (BOARD.inp in main)
+  corsa(dt, L) { const c = this.via_; if (!c) return null; c.t += dt; if (c.t >= c.T || L > 0.2 || this.C.hero.swim) { this.via_ = null; return null; } const h = this.C.hero, v = Math.hypot(h.vx, h.vz), q = 0.5 + v * 0.22; if (h.ground && this.C.world.surfaceAt(h.x + c.mx * q, h.z + c.mz * q, h.y + 0.5) < h.y - 1.3) { this.via_ = null; h.vx *= 0.15; h.vz *= 0.15; return null; }   // sul ciglio di un tetto ci si pianta: la rincorsa non butta di sotto
+    const k = 1 - 0.75 * c.t / c.T; return { mx: c.mx * k, mz: c.mz * k, sprint: false, walk: false, jump: false, pk: 0 }; }
   // ---------- rimesso a posto: il campo (o l'eliporto) più vicino; gli aerei in testa pista, pronti a partire. [x, z, yaw, y] o null
   casa(veh, x, z) {
     const v = VEHICLES[veh], R = []; if (v.heli) { for (const c of this.campi) for (const p of c.eliporti || []) if (this.libero({ x: p.x, z: p.z, o: null })) R.push([p.x, p.z, p.yaw || 0, p.y, p.tetto]); }

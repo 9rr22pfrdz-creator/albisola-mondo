@@ -385,9 +385,9 @@ export class CarAudio {
     if (this.popT > 0) { this.popT -= dt; if (Math.random() < dt * (14 + 5 * X)) { this.pop(0.5 + Math.random() * 0.4 + 0.12 * X); this.popN = (this.popN || 0) + 1; } }   // popN: la fiammatella dallo scarico (js/main.js)
     this.prevThr = thr;
     const sp = car.speed;
-    const slip = Math.max(0, Math.max(car.slipR, car.slipF) - 0.09) * Math.min(1, sp / 6) + car.wheelSpin * 0.5 + (car.hand && sp > 3 ? 0.4 : 0);
+    const slip = Math.max(0, Math.max(car.slipR, car.slipF) - 0.09) * Math.min(1, sp / 6) + car.wheelSpin * 0.5 + (car.hand && sp > 3 ? 0.4 : 0);   // sgommata (gt63): wheelSpin 1, fischio più alto con le ruote che girano (car.ws)
     this.tyreG.gain.setTargetAtTime(car.air ? 0 : Math.min(0.32, slip * 0.9), t, 0.05);
-    this.tyreF.frequency.setTargetAtTime(1100 + Math.min(800, sp * 18), t, 0.1);
+    this.tyreF.frequency.setTargetAtTime(1100 + Math.min(800, (sp + (car.ws || 0)) * 18), t, 0.1);
     const wet = car.S.boat || (car.S.plane && !car.fly && !car.ashore);   // in mare (gt50): al posto della strada lo scroscio dell'acqua sotto lo scafo
     this.roadG.gain.setTargetAtTime(car.air ? 0 : wet ? Math.min(0.26, 0.02 + sp * 0.014) : Math.min(0.22, sp * 0.007) * (ped ? 0.35 : 1), t, 0.1);
     this.roadF.frequency.setTargetAtTime(wet ? 650 + sp * 32 : 160 + sp * 6, t, 0.1);

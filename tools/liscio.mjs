@@ -102,7 +102,7 @@ function percorri(c) {
     const v = V[Math.min(n - 1, k)] || 3; let adv = Math.max(2, v) * DT; km += adv / 1000;
     for (;;) { const j = Math.min(n - 2, k), L = Math.hypot(X[j + 1] - X[j], Z[j + 1] - Z[j]) || 1e-6; if (f + adv / L < 1 || k >= n - 2) { f += adv / L; break; } adv -= (1 - f) * L; f = 0; k++; }
     [x, z, yaw, y] = pos(); const v2 = Math.max(2, v), x0 = x - Math.sin(yaw) * v2 * DT, z0 = z - Math.cos(yaw) * v2 * DT;
-    car.x = x0; car.z = z0; car.yaw = yaw; car.u = v2; car.v = car.r = 0; car.lastAx = 0; car.gear = 3; const T = performance.now(); car.step(DT, FERMO); tFis += performance.now() - T; passi++; car.x = x; car.z = z; car.yaw = yaw; car.events.length = 0;
+    car.x = x0; car.z = z0; car.yaw = yaw; car.u = v2; car.v = car.r = 0; car.lastAx = 0; car.gear = 3; const T = performance.now(); car.step(DT, FERMO); tFis += performance.now() - T; passi++; car.x = x; car.z = z; car.yaw = yaw; for (const e of car.events) if (e.t === 'hit') { const c = (x / 12 | 0) + '_' + (z / 12 | 0); if (!PAR.has(c) || PAR.get(c)[3] < e.v) PAR.set(c, [x, z, O[Math.min(n - 1, k)][3].name, e.v]); } car.events.length = 0;
     if (Math.abs(car.y - y) > 4 || !w.tileAt(x, z)) { car.y = w.surfaceAt(x, z, y + 1.5); if (car.sosta) car.sosta(); cy = car.y + 2.44; cx = x - Math.sin(yaw) * 5; cz = z - Math.cos(yaw) * 5; quad = 0; if (!w.tileAt(x, z)) continue; }   // fuori dal mondo, o rete e mondo a quote diverse: si riparte
     if (MURI && (km * 1000 | 0) !== metro) { metro = km * 1000 | 0; const { u, v: vl, r, y: yy } = car; Car.prototype.collide.call(car); const h = car.events.find((e) => e.t === 'hit'); if (h || Math.hypot(car.x - x, car.z - z) > 0.05) { const c = (x / 12 | 0) + '_' + (z / 12 | 0), nm = O[Math.min(n - 1, k)][3].name; if (!MUR.has(c)) MUR.set(c, [x, z, nm, h ? h.v : 0]); else if (h && h.v > MUR.get(c)[3]) MUR.get(c)[3] = h.v; } car.x = x; car.z = z; car.yaw = yaw; car.u = u; car.v = vl; car.r = r; car.y = yy; car.events.length = 0; }
     // gradini sulle tre tracce: scarto dalla pendenza media, in 10 cm
@@ -121,7 +121,7 @@ function percorri(c) {
     if (PASSO && Math.hypot(x - PASSO[0], z - PASSO[1]) < PASSO[2]) console.log(KL[c].padEnd(9), x.toFixed(1), z.toFixed(1), 'v', v.toFixed(1), 'y', car.y.toFixed(3), 'scocca', (yS() - car.y).toFixed(3), 'rete', y.toFixed(1), 'suolo', w.groundAt(x, z).toFixed(3), 'sup', w.surfaceAt(x, z, car.y).toFixed(3), 'a', aY.toFixed(2), 'becc', pt.toFixed(3), car.air ? 'ARIA' : '', lift ? 'marc' : '');
   }
 }
-const MURI = opt('muri'), MUR = new Map(); let metro = -1; if (MURI) { w.smash = w.smashWall = () => null; }
+const PAR = new Map(), MURI = opt('muri'), MUR = new Map();   // PAR (gt63): scarpate che fermano chi sta in corsia (js/pareti.js) let metro = -1; if (MURI) { w.smash = w.smashWall = () => null; }
 if (opt('guida')) await guida(); else {
   const T = Date.now(); for (const F of FILE) for (const vs of F.one ? [F.one] : [1, -1]) { const c = corsia(F, vs); if (c) percorri(c); }
   console.log('percorsi', km.toFixed(0), 'km in', ((Date.now() - T) / 1000).toFixed(0), 's; fisica', (tFis / passi * 1000).toFixed(2), 'µs a passo');
@@ -129,6 +129,7 @@ if (opt('guida')) await guida(); else {
   console.log('(50° / 95° / 99° percentile / massimo)'); KL.forEach((k, i) => riga(k, st[i]));
   const S = { m: 0, grad: 0, air: 0, max: [0, 0, 0, 0], acc: new Float64Array(NB), becc: new Float64Array(NB), cam: new Float64Array(NB), mira: new Float64Array(NB) }; for (const s of st) { S.m += s.m; S.grad += s.grad; S.air += s.air; for (let i = 0; i < 4; i++) S.max[i] = Math.max(S.max[i], s.max[i]); for (const k in RIS) for (let q = 0; q < NB; q++) S[k][q] += s[k][q]; } riga('TUTTO', S);
   console.log('punti peggiori (celle di 30 m: gravità, x z, fondo, via, cosa):'); const P = [...CELLE.values()].sort((a, b) => b.s - a.s); for (const q of P.slice(0, +opt('top', 25))) console.log(' ', q.s.toFixed(1).padStart(7), q.x.toFixed(1), q.z.toFixed(1), q.c, q.nome, JSON.stringify(q.t));
+  console.log('scarpate che toccano chi va in corsia', PAR.size); for (const [mx, mz, nm, hv] of [...PAR.values()].sort((a, b) => b[3] - a[3]).slice(0, 40)) console.log('  parete', hv.toFixed(1), 'm/s', mx.toFixed(1), mz.toFixed(1), nm);
   if (MURI) { console.log('parapetti e pareti in corsia (celle di 12 m)', MUR.size); for (const [mx, mz, nm, hv] of [...MUR.values()].sort((a, b) => b[3] - a[3]).slice(0, +MURI > 1 ? +MURI : 40)) console.log('  muro', hv.toFixed(1), mx.toFixed(1), mz.toFixed(1), nm); }
   if (opt('json')) fs.writeFileSync(opt('json'), JSON.stringify({ R, P: P.slice(0, 400) }));
 }

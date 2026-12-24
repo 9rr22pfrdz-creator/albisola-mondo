@@ -1,7 +1,7 @@
 // Luoghi simbolo di Albissola Marina, Albisola Superiore, Celle Ligure, del Santuario e di Legino (vedi js/luoghi.js).
 // Piante e posizioni dal rilievo, da OSM e guardando l'ortofoto; volumi, stucchi, statue e disegni a terra sono originali e
 // generici (nessuna copia dei mosaici, delle sculture o degli affreschi veri). s = metri lungo il muro, t = verso fuori, y = quota.
-import { asse } from './luoghi_centro.js?v=gt62';
+import { asse } from './luoghi_centro.js?v=gt63';
 
 const PI = Math.PI, sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const lato = (S, b, q) => { const l = S.lato(b, q); return asse(S, l.a, l.b, [l.a[0] + l.n[0], l.a[1] + l.n[1]]); };

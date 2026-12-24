@@ -7,17 +7,18 @@
 //   oltre, se le mani arrivano al bordo saltando: resta appeso; avanti o salto si tira su, indietro si lascia, di lato si sposta.
 // Le pose sono procedurali, da pose chiave scritte nel sistema del bordo: mani e caviglie hanno posizioni nel mondo e le ossa ci
 // arrivano da sole (cinematica inversa), col corpo nuovo e col «Classico». Solo per il protagonista: gli altri Walker non cambiano.
-import { VEHICLES, headRoom } from './vehicles.js?v=gt62';
-import { legTo, handTo } from './occupants.js?v=gt62';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt63';
+import { legTo, handTo } from './occupants.js?v=gt63';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
-const INF = Infinity, R = 0.3;
+const INF = Infinity, R = 0.3, GR = 9.8;
 export const PK = {
   MIN: 0.5, BASSO: 1.15, ALTO: 2.3,          // altezze delle fasce (sui piedi, da terra)
   PRESA: 1.93, APPESO: 1.97, MOLLE: 1.3, ACQUA: 2.9,     // in aria: quanto sopra i piedi arrivano le mani; piedi sotto il bordo da appesi; sotto questa altezza ci si tira su senza appendersi; fin dove si arriva nuotando (i piedi stanno 1,3 m sott'acqua)
   SOTTILE: 0.95, LUNGO: 2.4,                 // spessore fino a cui si passa di là; di slancio, se sopra non ci si sta (moto prese di muso, siepi)
   VUOTO: 1.7, CORSA: 4.4,                    // il volteggio parte da solo solo correndo e se di là, per tre metri, il salto è più basso di così
-  ROTOLA: 7.2, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si va, atterraggio molle se fermi; oltre c'è lo stordimento
+  ROTOLA: 8.2, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si corre (da circa 3,4 m), sotto si piegano le gambe e si continua; oltre c'è lo stordimento
+  CEDE: 0.11,                                // prima della capriola i piedi appoggiano e le ginocchia cedono per un attimo (s)
 };
 
 // ---------------------------------------------------------------- solidi: gli ingombri del mondo con la loro cima vera
@@ -228,6 +229,9 @@ export class Parkour {
     if (inp.pk) { if (inp.jump && this.k !== 'appeso' && (this.on || !h.ground || h.jumpCD > 0)) this.pre = 0.2; else if (this.pre > 0) { this.pre -= dt; if (!this.on && h.ground && h.jumpCD <= 0 && this.cap < 0) { inp.jump = true; this.pre = 0; } } }
     if (this.on) { if (h.down > 0 || h.swim || h.stun > 0.3) this.stop(); else { this.passo(dt, inp); return true; } }
     this.aggiorna(dt); if (h.molle > 0) h.molle = Math.max(0, h.molle - dt * 2.6);
+    if (this.cede > 0) {   // le ginocchia cedono, poi si va giù di spalla
+      this.cede -= dt; if (!h.ground || h.down > 0 || h.swim) this.cede = 0; else { inp.mx = this.cx; inp.mz = this.cz; inp.jump = false; if (this.cede <= 0) { this.cap = 0; h.capriola = 0; h.molle = 0; h.events.push({ t: 'pk', k: 'capriola', s: 'fruscio' }); } }
+    }
     if (this.cap >= 0) {   // capriola: si va avanti da soli, il salto la chiude
       this.cap += dt; h.capriola = this.cap / 0.72; if (h.capriola >= 1 || !h.ground || h.down > 0 || h.swim || h.surf(h.x + this.cx * 0.7, h.z + this.cz * 0.7) < h.y - 1.2) { this.cap = -1; h.capriola = -1; } else { inp.mx = this.cx; inp.mz = this.cz; inp.sprint = false; inp.walk = false; if (h.capriola < 0.75) inp.jump = false; }
       return false;
@@ -243,8 +247,8 @@ export class Parkour {
         const M = this.sonda(dx, dz, 0.95 + v * 0.15); if (M && M.dot > 0.5 && this.scegli(this.scosta(M), v, false)) { inp.jump = false; return true; } return false;
       }
       if (v > PK.CORSA && L > 0.62 && !inp.walk && (this.n ^= 1)) {   // di corsa, dritto contro un ostacolo basso e sottile: parte da sola
-        const w = (h.vx * dx + h.vz * dz) / v; if (w < 0.9 || !this.davanti(dx, dz, 0.55 + v * 0.13)) return false; const M = this.sonda(dx, dz, 0.55 + v * 0.13);
-        if (M && M.dot > 0.87 && M.e >= PK.MIN - 0.08 && M.e <= PK.BASSO + 0.03 && !M.veh && !M.terra && M.oltre && !M.acqua && !this.vuoto(M) && this.scegli(M, v, true)) return true;
+        const w = (h.vx * dx + h.vz * dz) / v; if (w < 0.9 || !this.davanti(dx, dz, 0.7 + v * 0.27)) return false; const M = this.sonda(dx, dz, 0.7 + v * 0.27);
+        if (M && M.s0 < this.stacco(M, v) + v * 0.03 && M.dot > 0.87 && M.e >= PK.MIN - 0.08 && M.e <= PK.BASSO + 0.03 && !M.veh && !M.terra && M.oltre && !M.acqua && !this.vuoto(M) && this.scegli(M, v, true)) return true;
       }
       return false;
     }
@@ -282,7 +286,7 @@ export class Parkour {
   inizia(k, M, D) {
     const h = this.h; this.on = true; this.k = k; this.M = M; this.t = 0; this.D = D; this.ev = 0; this.a0 = h.a; this.a1 = Math.atan2(M.nx, M.nz); let da = this.a1 - this.a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; this.da = da;
     this.r0 = h.y - M.top; this.f0 = -M.s0; const lx = h.x - M.ox, lz = h.z - M.oz; this.sl = lx * M.nz - lz * M.nx; this.f0 += lx * M.nx + lz * M.nz; this.x0 = h.x; this.z0 = h.z;
-    h.ground = false; h.vy = 0; h.airT = 0; h.clip = this.clipFn; h.strafe = 0; h.guard = 0; this.u = 0; h.mani = h.feet = null; this.cap = -1; h.capriola = -1;
+    h.ground = false; h.vy = 0; h.airT = 0; h.clip = this.clipFn; this.primo = 0; this.vy1 = undefined; h.strafe = 0; h.guard = 0; this.u = 0; h.mani = h.feet = null; this.cap = -1; h.capriola = -1;
     if (k !== 'appeso') this.D = Math.max(D, Math.min(0.85, 3.4 * Math.abs(this.sl) / Math.max(4, Math.hypot(h.vx, h.vz))));   // preso di sbieco vicino a uno spigolo: il tempo di spostarsi di lato senza schizzare
     const c = h.tired ? 0.5 : 1; h.stamina = Math.max(0, h.stamina - { volteggio: 0.015, monta: 0.02, sali: 0.05, appeso: 0.02, su: 0.05 }[k] * c); h.rest = 0.4; if (h.tired) this.D *= 1.2;
     h.events.push({ t: 'pk', k, s: 'via' });
@@ -290,40 +294,57 @@ export class Parkour {
   // da quando a quando, fra u0 e u1, il braccio sd arriva al punto (f, Y, s) del bordo: la mano ci sta solo in quel tratto
   tocca(sd, f, Y, s, u0, u1) {
     let a = -1, b = -1, m = 1e9, um = u0; for (let u = u0; u <= u1 + 1e-6; u += 0.01) {
-      const P = curva(this.P, u), l = curva(this.K, u)[0], d = Math.hypot(P[0] + SPALLA * Math.sin(l) - f, P[1] + 0.02 + SPALLA * Math.cos(l) - Y, P[2] + sd * 0.17 - s); if (d < m) { m = d; um = u; }
+      const P = curva(this.P, u), k = curva(this.K, u), l = k[0], up = SPALLA * Math.cos(l), z = Math.sin(k[2]), c = Math.cos(k[2]), d = Math.hypot(P[0] + SPALLA * Math.sin(l) - f, P[1] + 0.02 + up * c + sd * 0.17 * z - Y, P[2] + sd * 0.17 * c - up * z - s); if (d < m) { m = d; um = u; }
       if (d < BRACCIO) { if (a < 0) a = u; b = u; } else if (a >= 0) break;
     }
     return a < 0 ? [um, um] : [a, b];
   }
-  volteggio(M, v, aria) {
-    const e = M.e, d0 = Math.max(0.2, M.s0), corsa = clamp((v - 1.5) / 4, 0, 1); let fL = M.fL; const lungo = M.T + lerp(0.44, 0.44 + v * 0.09, corsa);   // di corsa si atterra più in là, se c'è posto alla stessa quota
-    for (let f = lungo; f > M.fL + 0.1; f -= 0.15) { const x = M.px + M.nx * f, z = M.pz + M.nz * f, t = this.colonna(x, z, M.y); if (t < M.top + 0.1 && Math.abs(t - M.yL) < 0.35 && (!this.q || this.stabile(this.q)) && this.posto(x, z, t, 0.03)) { fL = f; M.yL = t; break; } }
-    const vv = Math.max(v * 0.93, 2.3), D = clamp((d0 + fL) / vv, 0.34 + Math.max(0, M.T - 0.4) * 0.14, 0.74); this.inizia('volteggio', M, D);
-    const m = this.lato = this.sl > 0.12 ? 1 : this.sl < -0.12 ? -1 : -this.lato, g = this.r0, T = M.T, giu = M.yL - M.top, cade = giu < -1.45 - (aria ? 0 : 0.1), gL = cade ? -1.25 : giu, apx = Math.max(0.3, g + 1.0), y0 = g + 0.95; this.cade = cade; this.vf = Math.max(2.2, Math.min(v, (d0 + fL) / this.D)); this.fL = fL; this.yF = M.yL; const c = Math.min(T / 2, 0.16);
-    const F = (u) => lerp(-d0, fL, u);
-    this.P = [[0, -d0, y0 - 0.03, 0], [0.16, Math.min(F(0.16), Math.max(-d0, -0.42)), y0 - 0.02, 0], [0.44, F(0.46), apx, -m * 0.05], [0.62, F(0.63), apx - 0.04, -m * 0.08], [0.86, F(0.87), Math.max(gL + 0.86, Math.min(apx - 0.12, gL + 1.2)), -m * 0.05], [1, fL, gL + (cade ? 0.95 : 0.87), 0]];
-    this.G = [[0, g], [0.3, g], [0.75, gL], [1, gL]];
-    this.K = [[0, 0.16, 0, 0, 0, 0], [0.2, 0.42, 0, -m * 0.12, 0, 0.05], [0.44, 0.62, 0.12, -m * 0.5, -0.35, 0.1], [0.62, 0.5, 0.1, -m * 0.42, -0.3, 0], [0.86, 0.26, 0, -m * 0.08, -0.12, 0], [1, 0.14, 0, 0, 0, 0]];
-    // gambe: quella esterna (lato opposto alla mano) va prima, l'altra spinge e la segue; passano di lato sopra il bordo
-    const q = Math.min(0.2, 0.12 + e * 0.05), lead = [[0, -d0 - 0.18, g + 0.12, -m * 0.1], [0.18, Math.min(F(0.12), Math.max(-d0 - 0.06, -0.48)), Math.max(g + 0.4, -0.35), -m * 0.22], [0.36, -0.1, q, -m * 0.5], [0.54, T + 0.16, q + 0.03, -m * 0.52], [0.76, F(0.92), Math.max(gL + 0.2, -0.45), -m * 0.25], [0.92, fL + 0.1, gL + 0.1, -m * 0.12], [1, fL + 0.06, gL + 0.09, -m * 0.1]],
-      segue = [[0, -d0 + 0.1, g + 0.09, m * 0.1], [0.14, -d0 + 0.1, g + 0.1, m * 0.1], [0.3, -0.36, Math.max(g + 0.35, -0.3), -m * 0.12], [0.46, -0.06, q + 0.03, -m * 0.3], [0.64, T + 0.2, q + 0.02, -m * 0.3], [0.86, F(0.86), gL + 0.42, 0], [1, fL - 0.2, gL + 0.3, m * 0.1]];
-    this.A = { [-m]: lead, [m]: segue }; const [ta, tb] = this.tocca(m, c, 0.03, m * 0.27, 0.12, 0.85), rit = 0.1 / D, via = Math.min(0.94, tb + rit);   // la mano tocca quando ci arriva e si stacca quando il corpo è passato
-    this.H = { [m]: [[0, -d0 + 0.35, y0 + 0.2, m * 0.3, 0], [Math.max(0.05, ta - 0.09), Math.min(-0.1, F(ta) + 0.35), 0.25, m * 0.28, 0.6], [ta, c, 0.03, m * 0.27, 1], [tb, c, 0.03, m * 0.27, 1], [via, F(via) - 0.05, Math.max(0.25, gL + 0.85), m * 0.4, 0]] };
-    this.B = { la: [[0, 0.3], [0.4, -1.1], [0.7, -0.5], [1, -0.3]], az: [[0, 0.2], [0.45, 0.95], [0.75, 0.6], [1, 0.2]], lf: [[0, -0.8], [0.5, -0.5], [1, -0.9]] }; this.stile = 'piatta'; this.suoni = [[ta, 'mano'], [0.3, 'fruscio'], [0.93, 'piede']];
+  // tempi del volteggio (gt63): la gravità è quella vera. ts spinta coi piedi a terra, tu salita del bacino fino a passare appena sopra il
+  // bordo, so sospensione sulla mano, td discesa fino a toccare di là; apx e yl quote del bacino dalla cima
+  tempi(M, v, aria) {
+    const g = this.h.y - M.top, y0 = g + 0.95, k = clamp((v - 1.5) / 4, 0, 1), apx = Math.max(lerp(0.3, 0.24, k), g + (aria ? 0.98 : 1.06)), giu = M.yL - M.top, cade = giu < -1.45 - (aria ? 0 : 0.1);
+    const ts = aria ? 0.03 : lerp(0.17, 0.1, k), tu = Math.max(0.1, Math.sqrt(2 * Math.max(0, apx - y0 - (aria ? 0 : 0.07)) / GR)), so = lerp(0.11, 0.1, k) + Math.max(0, M.T - 0.4) * 0.1, yl = cade ? apx - 0.4 : giu + 0.9, td = Math.sqrt(2 * Math.max(0.12, apx - yl) / GR);
+    return { g, y0, k, apx, giu, cade, ts, tu, so, yl, td, D: ts + tu + so + td };
   }
-  // ostacolo spesso e basso: una mano, un piede sopra, su
+  // da quanto lontano si stacca di corsa perché il punto più alto cada sull'ostacolo
+  stacco(M, v) { const q = this.tempi(M, v, false); return Math.min(3, v * 0.94 * (q.ts + q.tu + q.so * 0.5) - M.T * 0.5); }
+  volteggio(M, v, aria) {
+    const e = M.e, d0 = Math.max(0.2, M.s0), q0 = this.tempi(M, v, aria); let fL = M.fL; const lungo = M.T + 0.42 + v * 0.15;   // si atterra più in là, secondo la velocità, se c'è posto alla stessa quota
+    for (let f = lungo; f > M.fL + 0.08; f -= 0.12) { const x = M.px + M.nx * f, z = M.pz + M.nz * f, t = this.colonna(x, z, M.y); if (t < M.top + 0.1 && Math.abs(t - M.yL) < 0.35 && (!this.q || this.stabile(this.q)) && this.posto(x, z, t, 0.03)) { fL = f; M.yL = t; break; } }
+    const q1 = this.tempi(M, v, aria), { g, y0, apx, giu, cade, tu, td, yl } = q1, L = d0 + fL, extra = clamp(L / Math.max(v, 2) - q1.D, 0, 0.12), D = q1.D + extra; this.inizia('volteggio', M, D);   // chi parte da lontano resta su un po' di più
+    const kD = this.D / D, ts = q1.ts * kD, ta = ts + tu * kD, tb0 = ta + (q1.so + extra) * kD, DD = this.D, U = (t) => clamp(t / DD, 0, 1), vm = L / DD, v0 = clamp(v, 0, vm * 1.9), v1 = clamp(v, Math.min(2.2, vm * 1.6), vm * 1.35), m = this.lato = this.piede(ts, v), T = M.T, c = Math.min(T / 2, 0.16), gL = cade ? apx - 0.4 - 0.95 : giu;
+    this.cade = cade; this.vf = Math.min(Math.max(v1, 2.2), Math.max(v, 2.2)); this.vy1 = -GR * td; this.fL = fL; this.yF = M.yL;
+    const F = (t) => { const u = clamp(t / DD, 0, 1), a = u * u, b = a * u; return -d0 + (3 * a - 2 * b) * L + ((b - 2 * a + u) * v0 + (b - a) * v1) * DD; }, quando = (f) => { let a = 0, b = DD; for (let i = 0; i < 18; i++) { const x = (a + b) / 2; if (F(x) < f) a = x; else b = x; } return a; };
+    // bacino: spinta, parabola che sale, appoggio sulla mano, parabola che scende
+    const ys = y0 + (aria ? 0 : 0.05), Yb = (t) => (t <= ts ? lerp(y0, ys, ss(0, ts, t)) - (aria ? 0 : 0.05 * Math.sin(Math.PI * Math.min(1, t / ts))) : t < ta ? apx - (apx - ys) * ((ta - t) / (ta - ts)) ** 2 : t < tb0 ? apx + 0.012 * Math.sin((t - ta) / (tb0 - ta) * Math.PI) : apx - (apx - yl) * ((t - tb0) / (DD - tb0)) ** 2);
+    this.P = []; for (let i = 0; i <= 16; i++) { const t = i / 16 * DD; this.P.push([i / 16, F(t), Yb(t), -m * 0.07 * ss(ts, ta, t) * (1 - ss(tb0, DD, t))]); }
+    this.G = [[0, g], [U(ta), g], [U(lerp(tb0, DD, 0.85)), gL], [1, gL]];
+    const um = U((ta + tb0) / 2);
+    const gi = clamp((0.95 - e) * 0.8, 0, 0.32); this.K = [[0, 0.16, 0, 0, 0, 0], [U(ts), 0.34 + gi * 0.6, 0.04, -m * 0.08, 0, 0.05], [U(ta), 0.56 + gi, 0.12, -m * 0.46, -0.34, 0.1], [U(tb0), 0.5 + gi * 0.7, 0.1, -m * 0.44, -0.32, 0], [U(lerp(tb0, DD, 0.6)), 0.24, 0.02, -m * 0.14, -0.14, 0], [1, 0.16, 0.02, 0, -0.04, 0]];
+    // gambe: quella esterna (lato opposto alla mano) va prima e cerca il terreno lontano; l'altra spinge, la segue raccolta e fa il passo dopo
+    const q = Math.min(0.2, 0.12 + e * 0.05), t1 = Math.max(ts + 0.06, quando(-0.55)), t2 = Math.max(t1 + 0.09, quando(T * 0.5 + 0.02)), t3 = lerp(Math.max(t2, tb0), DD, 0.55), s1 = Math.max(ts + 0.12, quando(0.02)), s2 = Math.max(s1 + 0.09, quando(T + 0.12)), pf = F(ts) - 0.28, P1 = (t) => Yb(t);
+    const via = [[0, Math.min(-d0 - 0.12, pf + 0.1), g + 0.22, -m * 0.1], [U(ts), Math.min(F(ts) + 0.2, Math.max(-0.35, -d0 - 0.05)), Math.max(g + 0.42, -0.4), -m * 0.2], [U(t1), -0.12, q, -m * 0.48], [U(t2), T + 0.24, q + 0.02, -m * 0.5], [U(t3), lerp(T + 0.5, fL + 0.3, 0.62), Math.max(gL + 0.16, P1(t3) - 0.8), -m * 0.24], [1, fL + 0.24, gL + 0.09, -m * 0.1]];
+    const segue = [[0, Math.max(pf, -d0 - 0.2), g + 0.09, m * 0.1], [U(ts * 0.8), Math.max(pf, -d0 - 0.2), g + 0.1, m * 0.1], [U(lerp(ts, s1, 0.5)), Math.min(-0.36, F(lerp(ts, s1, 0.5)) - 0.36), Math.max(g + 0.5, -0.24), -m * 0.12], [U(s1), -0.12, q + 0.03, -m * 0.3], [U(s2), T + 0.1, q + 0.04, -m * 0.28], [U(lerp(s2, DD, 0.6)), lerp(T + 0.1, fL - 0.28, 0.55), Math.max(gL + 0.4, P1(lerp(s2, DD, 0.6)) - 0.62), -m * 0.04], [1, fL - 0.28, gL + 0.4, m * 0.1]];
+    this.A = { [-m]: via, [m]: segue }; const [ha, hb0] = this.tocca(m, c, 0.03, m * 0.27, U(ts * 0.8), U(tb0 + 0.12)), hb = Math.max(ha, Math.min(hb0, U(quando(c + 0.42)))), rit = Math.min(0.97, hb + 0.13 / DD);   // la mano tocca quando ci arriva, regge il peso finché il bacino è passato e si stacca spingendo
+    this.H = { [m]: [[0, -d0 + 0.35, y0 + 0.2, m * 0.3, 0], [Math.max(0.05, ha - 0.1 / DD), Math.min(-0.1, F(ha * DD) + 0.35), 0.25, m * 0.28, 0.6], [ha, c, 0.03, m * 0.27, 1], [hb, c, 0.03, m * 0.27, 1], [rit, F(rit * DD) - 0.1, Math.max(0.2, P1(rit * DD) - 0.02), m * 0.42, 0]] };
+    this.B = { opp: -m, op: [[0, 0], [um, 0], [1, 0.55]], la: [[0, 0.3], [um * 0.8, -1.0], [U(tb0), -0.7], [1, -0.1]], az: [[0, 0.2], [um, 0.95], [U(tb0) * 0.6 + 0.4, 0.62], [1, 0.2]], lf: [[0, -0.8], [um, -0.6], [U(tb0) * 0.5 + 0.5, -1.15], [1, -1.5]] }; this.stile = 'piatta'; this.suoni = [[ha, 'mano'], [U(ts), 'fruscio'], [0.96, 'piede']]; this.primo = -m;
+  }
+  // che lato appoggia (la mano sta dalla parte della gamba che spinge): dal passo in corso, così lo stacco cade sul piede a terra
+  piede(ts, v) { const f = this.h.ph / 6.2832 + v * ts / 2.9; if (v < 1.5) return -this.lato; return ((f + 0.15) % 1 + 1) % 1 < 0.5 ? -1 : 1; }
+  // ostacolo spesso e basso: una mano, un piede sopra, su. I tempi (gt63) sono quelli di chi solleva davvero il suo peso: prima erano la metà
   monta(M, v, aria) {
-    const d0 = Math.max(0.2, M.s0), su = M.su, D = clamp((d0 + su.f) / Math.max(v * 0.85, 1.7), 0.42, 0.62); this.inizia('monta', M, D); const m = this.lato = -this.lato, g = this.r0, y0 = g + 0.95, gL = su.y - M.top; this.cade = false; this.fL = su.f; this.yF = su.y; this.vf = Math.min(v, 4.5) * 0.9; const F = (u) => lerp(-d0, su.f, u);
+    const d0 = Math.max(0.2, M.s0), su = M.su, D = (0.36 + 0.44 * clamp(M.e, 0.3, 1.2)) * lerp(1, 0.84, clamp((v - 1.5) / 4, 0, 1)); this.inizia('monta', M, D); const m = this.lato = -this.lato, g = this.r0, y0 = g + 0.95, gL = su.y - M.top; this.cade = false; this.fL = su.f; this.yF = su.y; this.vf = Math.min(v, 4.5) * 0.9; const F = (u) => lerp(-d0, su.f, u);
     this.P = [[0, -d0, y0 - 0.04, 0], [0.18, F(0.24), y0 - 0.02, 0], [0.45, F(0.56), Math.max(0.42, y0 * 0.6 + 0.3), 0], [0.75, F(0.84), gL + 0.82, 0], [1, su.f, gL + 0.93, 0]]; this.G = [[0, g], [0.35, g], [0.75, gL], [1, gL]];
+    const av = 0.26 * clamp((v - 2) / 3, 0, 1);   // di corsa l'altro piede fa già il passo dopo
     this.K = [[0, 0.12, 0, 0, 0, 0], [0.3, 0.6, 0.1, -m * 0.08, -0.25, 0], [0.52, 0.62, 0.1, -m * 0.06, -0.3, 0], [0.8, 0.28, 0, 0, -0.1, 0], [1, 0.05, 0, 0, 0, 0]];
-    this.A = { [-m]: [[0, -d0 - 0.05, g + 0.1, -m * 0.1], [0.16, -d0 + 0.05, g + 0.35, -m * 0.16], [0.3, -0.16, 0.12, -m * 0.2], [0.42, su.f - 0.06, gL + 0.1, -m * 0.12], [1, su.f - 0.04, gL + 0.09, -m * 0.1]], [m]: [[0, -d0 + 0.08, g + 0.09, m * 0.1], [0.36, -d0 + 0.16, g + 0.12, m * 0.1], [0.56, -0.3, Math.max(-0.3, g + 0.3), m * 0.14], [0.72, -0.1, 0.24, m * 0.16], [0.92, su.f + 0.1, gL + 0.1, m * 0.1], [1, su.f + 0.1, gL + 0.09, m * 0.1]] };
+    this.A = { [-m]: [[0, -d0 - 0.05, g + 0.1, -m * 0.1], [0.2, -d0 + 0.08, g + 0.38, -m * 0.17], [0.36, Math.max(-0.24, -d0 + 0.1), Math.max(g + 0.55, -0.04), -m * 0.34], [0.44, 0.02, 0.17, -m * 0.26], [0.52, su.f - 0.06, gL + 0.1, -m * 0.14], [1, su.f - 0.04, gL + 0.09, -m * 0.1]], [m]: [[0, -d0 + 0.08, g + 0.09, m * 0.1], [0.36, -d0 + 0.16, g + 0.12, m * 0.1], [0.56, -0.3, Math.max(-0.3, g + 0.3), m * 0.14], [0.72, -0.1, 0.24, m * 0.16], [0.9, su.f + 0.1 + av * 0.6, gL + 0.1 + av * 0.3, m * 0.1], [1, su.f + 0.1 + av, gL + 0.09, m * 0.1]] }; if (v > 3) this.primo = m;
     const [ta, tb] = this.tocca(m, 0.1, 0.03, m * 0.3, 0.16, 0.6), via = Math.min(0.92, tb + 0.12 / D);
     this.H = { [m]: [[0, -d0 + 0.3, y0 + 0.1, m * 0.3, 0], [Math.max(0.08, ta - 0.1), -0.05, 0.16, m * 0.3, 0.7], [ta, 0.1, 0.03, m * 0.3, 1], [tb, 0.1, 0.03, m * 0.3, 1], [via, F(via) - 0.05, gL + 0.85, m * 0.4, 0]] };
-    this.B = { la: [[0, 0.2], [0.35, -1.0], [0.7, 0.3], [1, 0]], az: [[0, 0.15], [0.5, 0.4], [1, 0.1]], lf: [[0, -0.6], [0.5, -0.9], [1, -0.3]] }; this.stile = 'piatta'; this.suoni = [[ta, 'mano'], [0.42, 'piede'], [0.9, 'piede']];
+    this.B = { la: [[0, 0.2], [0.35, -1.0], [0.7, 0.3], [1, 0]], az: [[0, 0.15], [0.5, 0.4], [1, 0.1]], lf: [[0, -0.6], [0.5, -0.9], [1, -0.3]] }; this.stile = 'piatta'; this.suoni = [[ta, 'mano'], [0.52, 'piede'], [0.92, 'piede']];
   }
   // due mani sul bordo, su di braccia, una gamba sopra; poi in piedi (sopra) o giù dall'altra parte. Parte da terra, dall'aria o da appesi
   sali(M, v, sopra, aria, app = false) {
-    const h = this.h, d0 = app ? 0.3 : Math.max(0.2, M.s0), g0 = h.y - M.top, y0 = g0 + 0.95, alza = Math.max(0, 0.14 - y0), TA = clamp(0.17 + 0.2 * alza + (d0 - 0.35) * 0.08 + (app ? 0.12 : 0), 0.24, 0.66), TB = sopra ? 0.5 : 0.44, D = TA + TB; this.inizia(app ? 'su' : 'sali', M, D);
+    const h = this.h, d0 = app ? 0.3 : Math.max(0.2, M.s0), g0 = h.y - M.top, y0 = g0 + 0.95, alza = Math.max(0, 0.14 - y0), TA = clamp(0.24 + 0.27 * alza + (d0 - 0.35) * 0.08 + (app ? 0.16 : 0), 0.32, 0.86), TB = sopra ? 0.62 : 0.56, D = TA + TB; this.inizia(app ? 'su' : 'sali', M, D);
     const a = TA / D, b = (x) => a + (1 - a) * x, g = this.r0, m = this.lato = -this.lato, T = Math.max(0.1, M.T); let gL, fL;
     if (sopra) { fL = M.su.f; gL = M.su.y - M.top; this.yF = M.su.y; this.cade = false; this.vf = Math.min(v * 0.5, 2.4); }
     else { fL = M.fL; gL = M.yL - M.top; this.yF = M.yL; this.cade = gL < -0.95; if (this.cade) gL = -0.72; this.vf = clamp(v * 0.45, 2.2, 3.4); } this.fL = fL;
@@ -362,9 +383,9 @@ export class Parkour {
   metti(f, s, Y) { const M = this.M, h = this.h; h.x = M.px + M.nx * f + M.nz * s; h.z = M.pz + M.nz * f - M.nx * s; h.y = M.top + Y; }
   fine() {
     const h = this.h, M = this.M, cade = this.cade; this.on = false; this.k = ''; this.M = null; h.clip = null; h.mani = h.feet = null; h.a = this.a0 + this.da; this.cool = cade ? 0.25 : 0.06; this.ax = 1e9; h.vx = M.nx * this.vf; h.vz = M.nz * this.vf; h.airT = 0;
-    if (cade) { h.ground = false; h.vy = -1; } else if (h.y > this.yF + 0.3) { h.ground = false; h.vy = -0.5; }   // una scarpata l'ha tenuto più su: scende da sé
+    if (cade) { h.ground = false; h.vy = this.vy1 ?? clamp((curva(this.P, 1)[1] - curva(this.P, 0.96)[1]) / (0.04 * this.D), -4, -0.8); } else if (h.y > this.yF + 0.3) { h.ground = false; h.vy = -0.5; }   // una scarpata l'ha tenuto più su: scende da sé
     else { h.ground = true; h.vy = 0; h.y = this.yF; this.aggiorna(0); const g = h.surf(h.x, h.z); if (g > h.y && g < h.y + 0.6) h.y = g; h.speed = this.vf; }   // più basso: ci scende il passo, senza scatti
-    h.passo0 = true;
+    h.fase = this.primo; this.primo = 0; this.vy1 = undefined;
   }
   // interrotta (scoppio, spostamento, morte): il corpo torna alla fisica fuori dai muri
   stop() {
@@ -399,7 +420,8 @@ export class Parkour {
   // dopo il passo del Walker: come si atterra
   atterra(v, inp) {
     const h = this.h; if (!this.attivo || v > PK.DURO || v < 4.6 || h.down > 0 || h.swim) return; const L = Math.hypot(inp.mx || 0, inp.mz || 0), s = Math.hypot(h.vx, h.vz);
-    if (v >= PK.ROTOLA && L > 0.4 && s > 0.8) { this.cap = 0; h.capriola = 0; this.cx = inp.mx / L; this.cz = inp.mz / L; h.vx = this.cx * Math.max(s, 4); h.vz = this.cz * Math.max(s, 4); h.events.push({ t: 'pk', k: 'capriola', s: 'fruscio' }); } else h.molle = clamp((v - 3.6) / 4, 0.3, 1);
+    h.molle = clamp((v - 3.6) / 4, 0.3, 1);
+    if (v >= PK.ROTOLA && L > 0.4 && s > 3.2) { this.cede = PK.CEDE; this.cx = inp.mx / L; this.cz = inp.mz / L; h.vx = this.cx * Math.max(s, 4); h.vz = this.cz * Math.max(s, 4); }
   }
 
   // ---------------------------------------------------------------- posa: dal sistema del bordo alle articolazioni (ramo clip di js/foot.js)
@@ -411,7 +433,7 @@ export class Parkour {
     const mani = h.mani = {}, feet = h.feet = { w: 1, polo: 1 };
     if (this.k === 'appeso') return this.posaAppeso(T, mani, feet, dt);
     const u = this.u, K = curva(this.K, u), P = this.pel || curva(this.P, u); T.lean = K[0]; T.cu = K[1]; T.hz = K[2]; T.head = K[3]; T.hy = clamp(this.M.top + P[1] - h.y, 0.2, 1.1);
-    const B = this.B, la = curva(B.la, u)[0], az = curva(B.az, u)[0], lf = curva(B.lf, u)[0], pz = this.presa ? curva(this.presa, u)[0] : 0; T.la = T.ra = la - T.lean * 0.5; T.az = az; T.lz = -az; T.rz = az; T.lf = T.rf = lf; const sl = this.sl * (1 - ss(0, 0.45, u));
+    const B = this.B, la = curva(B.la, u)[0], az = curva(B.az, u)[0], lf = curva(B.lf, u)[0], pz = this.presa ? curva(this.presa, u)[0] : 0; T.la = T.ra = la - T.lean * 0.5; T.az = az; T.lz = -az; T.rz = az; T.lf = T.rf = lf; if (B.op) { const k = curva(B.op, u)[0] * -B.opp; T.la += k; T.ra -= k; } const sl = this.sl * (1 - ss(0, 0.45, u));
     for (const sd of [-1, 1]) { const q = curva(this.A[sd], u), p = this.loc(q[0], q[1], q[2] + sl); feet[sd] = p; legTo(T, sd, p); }
     for (const sd of [-1, 1]) { const q = this.H[sd] && curva(this.H[sd], u); if (!q || q[3] < 0.01) continue; this.mano(T, mani, sd, [q[0], q[1], q[2] + sl], clamp(q[3], 0, 1), pz); }
     h.presa = pz * 0.6; return T;
