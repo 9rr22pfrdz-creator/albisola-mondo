@@ -128,7 +128,7 @@ class DueVolumi(Pelle):
 LIVELLI = {
     'guidata': dict(corda=.028, tol=.0047, passo=1.5, fuga=.006, arco=15, pareti=True, stecche=True, minuti=True, file=(.29, .40, .47, .58, .70, .95), anelli=(.05, .13), piega=(0, -.020, -PIEGA),
         muso=(.215, .25, .31, .38, .46, .52, .58, .64, .70, .76), muso_linee=(), coda=(.215, .26, .32, .40, .48, .55, .70, .79, .89, 1.00, 1.14), coda_linee=(.598, .648)),
-    'vicina': dict(corda=.047, tol=.013, passo=3., fuga=.009, arco=7, pareti=False, stecche=False, minuti=False, file=(.41, .62, .94), anelli=(.10,), piega=(0, -.028),
+    'vicina': dict(corda=.047, tol=.013, passo=3.2, fuga=.009, arco=7, pareti=False, stecche=False, minuti=False, file=(.41, .62, .94), anelli=(.10,), piega=(0, -.028),
         muso=(.30, .46, .60), muso_linee=(), coda=(.34, .80, .98), coda_linee=(.622,)),
     'lontana': dict(corda=.09, tol=.032, passo=9., fuga=0, arco=3, pareti=False, stecche=False, minuti=False, lontana=True, file=(), anelli=(), piega=(), muso=(), muso_linee=(), coda=(), coda_linee=()),
 }
@@ -288,7 +288,7 @@ class Auto:
         if s.K['minuti']: f.regione(q(0, .268, .008), col=PLAST, giu=tasca - .002)
         if s.K.get('lontana'): f.regione(q(0, .26), col=(222, 225, 226)); return
         f.regione(q(0, .216), col=(232, 233, 228), giu=g, muro=dict(col=PLAST)); f.regione(q(.216, .260), col=(28, 66, 150), giu=g, muro=dict(col=PLAST))
-        X = [(k * .0385 + c, .0125) for c, n in ((-.139, 2), (0, 3), (.139, 2)) for k in np.arange(n) - (n - 1) / 2] if s.K['minuti'] else [(-.139, .031), (0, .050), (.139, .031)]   # segni scuri a gruppi: due, tre e due, senza lettere vere
+        X = [(k * .0385 + c, .0125) for c, n in ((-.139, 2), (0, 3), (.139, 2)) for k in np.arange(n) - (n - 1) / 2]   # segni scuri a gruppi: due, tre e due, senza lettere vere
         for x, w in X:
             p = s.S.punto(vista, np.array([(x - w, y - .029), (x + w, y - .029), (x + w, y + .029), (x - w, y + .029)])); p = p + s.S.normale(p) * (.004 - g); s.I.quad(*(p if vista is DA else p[::-1]), col=(38, 41, 47), pez=6 if vista is DA else 8)
     def muso(s):
