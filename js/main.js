@@ -790,7 +790,7 @@ function svItems() {   // la prima pagina: i lavori dell'officina
 }
 // la schermata (js/officina.js) e i suoi agganci: anteprima sul veicolo vero, acquisti, lavori
 const OFF = new Officina({
-  touch: isTouch, pad: () => CMD.pad, tasto: (a) => JOY.scritta(a, 'officina').html, colors: PAINT, paintPrice: 40, veh: () => VEHICLES[NOW.veh], tune: () => NOW.tune, spec0: () => specOf(NOW.veh), color: () => NOW.color, money: () => G.money,
+  touch: isTouch, pad: () => CMD.pad, tasto: (a) => JOY.corta(a, 'officina'), colors: PAINT, paintPrice: 40, veh: () => VEHICLES[NOW.veh], tune: () => NOW.tune, spec0: () => specOf(NOW.veh), color: () => NOW.color, money: () => G.money,
   services: () => (SV.items = svItems()), service: (id, c) => { if (id === 'paint') svPaint(c); else svPick(id); },
   look: (t) => applyLook(NOW, t || NOW.tune, NOW.H || null), paint: (c) => svColor(c ?? NOW.color), close: () => { if (SV.st === 'menu') svClose(); },
   buy: (t, cost) => { if (cost > G.money) { flash('Non hai abbastanza soldi'); return false; } if (cost) addMoney(-cost, cost > 0 ? 'elaborazione' : 'pezzo reso'); setTune(NOW, t); G.st.tunes = (G.st.tunes || 0) + (cost > 0 ? 1 : 0); audio.wrench(cost > 0); writeSave(); return true; },
@@ -953,7 +953,7 @@ const EX = new Explosives(scene, world, ARM, FX3);           // granate, molotov
 
 // ---------------- negozi in cui si entra (gt46): porta a vetri, stacco nero, stanza a sé (js/interior.js, js/rooms.js), menu al
 // bancone (js/shopmenu.js, uno per tutti; cosa si vende in js/menus.js). Mentre si è dentro, fuori è tutto fermo (frame)
-const MENU = new ShopMenu({ money: () => eur(G.money), touch: isTouch, tasto: () => CMD.pad && ((a) => (a === 'sx' || a === 'dx' ? JOY.disegno(a) : JOY.scritta(a, 'negozio').html)) });
+const MENU = new ShopMenu({ money: () => eur(G.money), touch: isTouch, tasto: () => CMD.pad && ((a) => (a === 'sx' || a === 'dx' ? JOY.disegno(a) : JOY.corta(a, 'negozio'))) });
 const SHOPC = { get G() { return G; }, hero, ARM, audio, addMoney: (v, w) => addMoney(v, w), flash: (t) => flash(t), get help() { return help; }, writeSave: () => writeSave(), talk: (t) => INT.talk(t), eat: (k, n) => eatFood(k, n),
   touch: isTouch, wear: (L) => wearLook(L), preview: (L) => previewLook(L), turn: (a) => { ST.fyaw += a; }, tipArmi: () => TIP_ARMI(),
   hour: () => DN.hour, home: { own: (d) => !!G.homes[d.id], buy: (d) => homeBuy(d), sell: (d) => homeSell(d), sleep: (d) => homeSleep(d), save: () => { writeSave(); flash('Partita salvata'); } } };   // case (js/home.js)   // vestiti: tieni, prova, gira la camera; aiuto delle armi
@@ -1493,7 +1493,7 @@ async function enableTilt() {
 // premuto, sempre per nome dell'azione: readPad() è null finché il controller non sta comandando il gioco (menu aperti, nessuno collegato)
 const JOY = new Joy(() => OPT), RUOTA = new Ruota({ arm: ARM, scatto: () => PAD.evento('scatto') });
 const PAD = new Controller(JOY, { isTouch, ST, SV, VOL, LIFE, INT, ARM, ORDER, BOARD, get RADIO() { return RADIO; }, RUOTA, audio, car, svKey, flash: (t) => flash(t), CMD: () => CMD, PAUSA: () => PAUSA, MAP: () => MAP, MENU: () => MENU, SVI: () => SVI, ACT: () => ACT, NOW: () => NOW, veicolo: () => VEHICLES[NOW.veh],
-  toggleMenu, toggleFoot, cycleCam, resetCar, hornSet, mapOpen, mapClose, mapKey, mapVia, mapDraw, mapZoom, mapMira: (v) => mapMira(v), radioApri, radioRiprova: () => { if (!RADIO.on && !OPT.radioOff) radioAutostart(); }, repClose: () => repClose(), miraVia: () => { if (TAIM.on) aimOff(); }, fari: () => fariGira(),
+  toggleMenu, toggleFoot, cycleCam, resetCar, hornSet, mapOpen, mapClose, mapKey, mapVia, mapDraw, mapZoom, mapMira: (v) => mapMira(v), radioApri: (on) => radioMostra(on), radioRiprova: () => { if (!RADIO.on && !OPT.radioOff) radioAutostart(); }, repClose: () => repClose(), miraVia: () => { if (TAIM.on) aimOff(); }, fari: () => fariGira(),
   mezzo: () => { MENU.tasti(); OFF.tasti(); },   // è cambiato chi comanda: i tasti scritti al banco e in officina
   inizioSel: (d) => inizioSel(inizioI + d), inizioOk: () => inizioBtn()[inizioI].click(), inizioNo: () => { if (!$('#stConf').classList.contains('hide')) inizioConf(false); } });
 const readPad = () => PAD.p, padTick = (dt) => PAD.passo(dt);
@@ -1855,9 +1855,9 @@ function poiInfo(q) {
   else if (q.k === 'giubbotto') { ty = 'Da raccogliere'; L = ['Protezione piena: prende i colpi al posto tuo finché regge.', 'Non protegge dalle cadute né dal fuoco.', foot + ', se il tuo non è già intero.', BACKT]; }
   else if (q.k === 'arma') { ty = 'Arma da raccogliere'; const A = ARMS[q.w], more = q.w === 'bat' ? ', se non ne hai già una' : '; se ce l\'hai già ti dà ' + (A.throw ? 'altre ' + A.n.toLowerCase() : A.rocket ? 'altri razzi' : 'altri colpi') + ', fino al massimo';
     L = [GUNSUB[q.w] + '. ' + WDESC[q.w], foot + more + '.', BACKT]; }
-  else if (q.k === 'auto') { ty = q.call ? 'Dal tuo garage' : 'Il tuo veicolo'; L = [isTouch ? 'Avvicinati e tocca SALI.' : `Avvicinati e premi ${CMD.pad ? JOY.scritta('sali', 'piedi').testo : 'F'} per salire.`]; }
+  else if (q.k === 'auto') { ty = q.call ? 'Dal tuo garage' : 'Il tuo veicolo'; L = [CMD.pad ? `Avvicinati e premi ${JOY.scritta('sali', 'piedi').testo} per salire.` : isTouch ? 'Avvicinati e tocca SALI.' : 'Avvicinati e premi F per salire.']; }
   else if (q.k === 'gara' || q.k === 'ricettatore') L = ACT.info(q);
-  else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua.', 'Vai sul molo, accanto a una barca, e ' + (isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
+  else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua.', 'Vai sul molo, accanto a una barca, e ' + (CMD.pad ? 'premi ' + JOY.scritta('sali', 'piedi').testo + ' per salire' : isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
   else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Tutta manetta in un tratto di mare libero: oltre i 100 km/h si stacca. In volo si guida come gli aerei del campo di Luceto: la levetta inclina e alza il muso.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
   else if (q.k === 'pista' || q.k === 'eliporto') L = CAMPI.scheda(q);   // (gt59 campo)
   else if (q.k === 'casa' || q.k === 'vendesi') { ty = SIZEN[q.d.sz] + ' · ' + q.d.fo + ' piano'; L = homeLines(q.d, q.d.own); }
@@ -2026,12 +2026,12 @@ function snapAfterTeleport(dt) {
 }
 
 // ---------------- radio: stazioni italiane libere dall'elenco aperto radio-browser.info (fallback: Rai)
-const RADIO = { list: [], i: OPT.radioI || 0, el: null, gain: null, on: false, loaded: false };
+const RADIO = { list: [], i: OPT.radioI || 0, el: null, gain: null, on: false };
 const RADIO_FALLBACK = [
   { name: 'Rai Radio 1', url: 'https://icestreaming.rai.it/1.mp3' }, { name: 'Rai Radio 2', url: 'https://icestreaming.rai.it/2.mp3' },
   { name: 'Rai Radio 3', url: 'https://icestreaming.rai.it/3.mp3' }, { name: 'Rai Isoradio', url: 'https://icestreaming.rai.it/6.mp3' }];
-async function radioLoad() {
-  if (RADIO.loaded) return; RADIO.loaded = true;
+const radioLoad = () => RADIO.attesa || (RADIO.attesa = radioScarica());   // chi la chiede mentre arriva aspetta la stessa (col controller si preme in fretta: con l'elenco vuoto l'indice si rompeva)
+async function radioScarica() {
   for (const host of ['de1', 'fi1', 'nl1', 'at1']) {
     try {
       const r = await fetch(`https://${host}.api.radio-browser.info/json/stations/search?countrycode=IT&hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=400`);
@@ -2093,7 +2093,8 @@ function radioApri(on) {
 }
 function radioTocco() { clearTimeout(RADIO.chT); if (isTouch && RADIO.aperta && !RADIO.elenco) RADIO.chT = setTimeout(() => radioApri(false), 6000); }
 function radioStazioni(on) { RADIO.elenco = on; $('#rList').classList.toggle('hide', !on); document.body.classList.toggle('stazioni', on); radioTocco(); }
-tapBtn('#bRadio', async () => { radioApri(!RADIO.aperta); if (!RADIO.aperta) return; if (!RADIO.on) { radioNome(RADIO.list.length ? RADIO.list[RADIO.i].name : 'Carico le stazioni…'); await radioLoad(); if (!RADIO.on) radioNome(RADIO.list[RADIO.i].name, 'Radio spenta'); } });
+tapBtn('#bRadio', () => radioMostra(!RADIO.aperta));
+async function radioMostra(on) { radioApri(on); if (!on) return; if (!RADIO.on) { radioNome(RADIO.list.length ? RADIO.list[RADIO.i].name : 'Carico le stazioni…'); await radioLoad(); if (!RADIO.on) radioNome(RADIO.list[RADIO.i].name, 'Radio spenta'); } }
 // elenco delle stazioni: preferite in cima, ricerca per nome o genere
 const favs = () => OPT.radioFav || (OPT.radioFav = []);
 function radioList() {
@@ -2775,7 +2776,7 @@ function updateFoot(dt) {
     else if (e.t === 'pk') { if (e.s === 'fruscio') audio.whoosh(e.k === 'capriola' ? 0.35 : 0.22); else audio.step(e.s === 'mano' ? 0.8 : 1.1); }   // parkour: mani e piedi sull'ostacolo, stoffa
     else if (e.t === 'rotola') { if (e.s === 'giro') audio.step(1.4); else if (e.s === 'su') audio.whoosh(0.3); else { audio.thud(Math.min(5, 1 + e.v * 0.18)); if (e.dmg) hurtHero(e.dmg, 'fall'); } if (e.s !== 'su' && e.v > 3) FX3.dust(hero.x, hero.y + 0.1, hero.z); }   // rotolata (js/rotola.js, gt63)
     else if (e.t === 'splash') { audio.splash(e.v); if (e.v > 1.5) for (let i = 0; i < 7; i++) FX3.spray(hero.x, 0.05, hero.z, Math.cos(i * 0.9) * 1.6, Math.sin(i * 0.9) * 1.6, Math.min(1.2, e.v * 0.14)); help.tip('swim', 'In acqua profonda nuoti. Lo scatto fa nuotare più in fretta ma consuma fiato. Si esce dalle spiagge.'); } else if (e.t === 'tired') { flash('Senza fiato'); help.tip('tired', 'La barra sottile sotto la salute è il fiato: finito quello non scatti più finché non si ricarica.'); }
-    else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash(e.h < 2.85 ? 'Salta per aggrapparti al bordo' : 'Bordo troppo alto: nuota fino a una spiaggia o ' + (isTouch ? 'tocca «Rimetti in strada»' : CMD.pad ? 'tieni premuto ' + JOY.scritta('strada', 'piedi').testo : 'premi R')); }
+    else if (e.t === 'quay' && ST.t - quayT > 12) { quayT = ST.t; flash(e.h < 2.85 ? 'Salta per aggrapparti al bordo' : 'Bordo troppo alto: nuota fino a una spiaggia o ' + (CMD.pad ? (JOY.scritta('strada', 'piedi').nota ? 'tieni premuto ' : 'premi ') + JOY.scritta('strada', 'piedi').testo : isTouch ? 'tocca «Rimetti in strada»' : 'premi R')); }
   }
   // passi: un colpetto a ogni appoggio
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }

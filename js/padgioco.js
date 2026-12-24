@@ -19,7 +19,7 @@ export class Controller {
   }
   via(m) { const C = this.H.CMD(); if (!C.pad) return; C.pad = false; this.J.inUso = false; C.classe('pad', false); this.H.PAUSA().usa(m === 2 || this.H.isTouch ? 2 : 0); this.inizio(); this.H.mezzo(); if (this.H.isTouch) this.sveglio(false); }
   // sul telefono, giocando senza toccare lo schermo, non lo si lascia spegnere
-  async sveglio(on) { try { if (on && navigator.wakeLock && !this.wl) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); } else if (!on && this.wl) { const w = this.wl; this.wl = null; await w.release(); } } catch (e) { this.wl = null; } }
+  async sveglio(on) { this.sveglia = on; try { if (on && navigator.wakeLock && !this.wl) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); if (!this.sveglia) this.sveglio(false); } else if (!on && this.wl) { const w = this.wl; this.wl = null; await w.release(); } } catch (e) { this.wl = null; } }
   contesto() {
     const H = this.H, ST = H.ST; if (!ST.started) return 'inizio'; if (document.body.classList.contains('nudo')) return 'nudo'; if (vista('#rep')) return 'nota'; if (vista('#menu')) return 'menu'; if (H.MAP().open) return 'mappa';
     if (H.SV.st) return 'officina'; if (H.MENU().open) return 'negozio'; if (H.SVI().cam) return 'camera'; if (H.VOL.para.on) return 'caduta'; if (ST.mode === 'foot') return ST.mira ? 'mira' : 'piedi';
@@ -60,6 +60,7 @@ export class Controller {
   negozio(dt, ctx) {
     const J = this.J, H = this.H, f = ctx === 'officina' ? H.svKey : (e) => H.MENU().key(e), manda = (code) => f({ code, repeat: false, preventDefault() {} }); this.direzione(dt, manda);
     const gira = ctx === 'negozio' && (J.tenuto('prec') ? 'KeyQ' : J.tenuto('succ') ? 'KeyE' : ''); this.gT = gira ? (this.gT || 0) - dt : 0;   // davanti allo specchio i dorsali girano la persona, tenuti continuano
+    if (ctx === 'negozio' && J.premuto('mira') && H.INT.st === 'inside' && H.ARM.firearm()) { H.INT.keep = true; H.MENU().hide(); return; }   // come con la tastiera: puntando l'arma il banco si chiude, e il tasto tenuto mira già
     if (J.premuto('conferma')) manda('Enter'); else if (J.premuto('indietro')) manda('Escape'); else if (ctx === 'officina') { if (J.premuto('prec')) manda('KeyQ'); else if (J.premuto('succ')) manda('KeyE'); } else if (gira && this.gT <= 0) { this.gT = 0.14; manda(gira); }
   }
 
@@ -85,7 +86,7 @@ export class Controller {
     const c = J.tenuto('clacson') && this.l3 === 'clacson'; this.nos = J.tenuto('nos') && (!insieme || this.l3 === 'nos'); if (c !== this.suona) { this.suona = c; H.hornSet(c); }
     if (!car.auto && !car.S.volo && !car.S.boat) { if (J.premuto('marciaSu')) car.shift(1); if (J.premuto('marciaGiu')) car.shift(-1); }
     if (J.premuto('fari')) H.fari();
-    if (H.RADIO.air) { if (J.premuto('radioSucc')) $('#rNext').click(); if (J.premuto('radioPrec')) $('#rPrev').click(); if (J.premuto('radioVia')) $('#rPlay').click(); const r = J.tenuto('radio'); if (r !== this.radio) { this.radio = r; H.radioApri(r); } }
+    if (H.RADIO.air) { if (J.premuto('radioSucc')) $('#rNext').click(); if (J.premuto('radioPrec')) $('#rPrev').click(); if (J.premuto('radioVia')) { H.flash(H.RADIO.on ? 'Radio spenta' : 'Radio accesa'); $('#rPlay').click(); } const r = J.tenuto('radio'); if (r !== this.radio) { this.radio = r; H.radioApri(r); } }
     if ((this.vT -= dt) <= 0 && !H.ST.paused) { this.vT = 0.09; const s = Math.max(car.skF || 0, car.skR || 0), n = car.nosF || 0; if (n > 0.05 || (s > 0.25 && Math.abs(car.u) + Math.abs(car.v) > 2)) J.vibra(0.25 * n + 0.12 * Math.min(1, s), 0.2 * n + 0.35 * Math.min(1, s), 130); }
   }
   ferma(solo) { if (this.suona) { this.suona = false; this.H.hornSet(false); } this.nos = false; if (this.radio) { this.radio = false; this.H.radioApri(false); } if (!solo && this.H.RUOTA.on) this.H.RUOTA.chiudi(false); }

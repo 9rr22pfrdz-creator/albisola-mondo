@@ -55,6 +55,7 @@ export const SCHEMI = {
   classico: con(PREDEFINITO, { piedi: { scatto: 'a', salta: 'x', colpisci: 'b', ricarica: 'l3|rb' }, mira: { salta: 'x', colpisci: 'b', ricarica: 'l3|rb' }, auto: { fari: 'x' }, moto: { fari: 'x' }, barca: { fari: 'x' } }),
   mancino: specchia(PREDEFINITO), prima: PRIMA,
 };
+for (const S of Object.values(SCHEMI)) if (S !== PRIMA) S.negozio = { ...S.negozio, mira: S.piedi.mira };   // al banco si può sempre puntare l'arma (rapine), col tasto della mira dello schema
 export const NOMI_SCHEMI = [['predefinito', 'Predefinito'], ['classico', 'Classico'], ['mancino', 'Mancino'], ['prima', 'Come prima']];
 export const CONTESTI = [['piedi', 'A piedi'], ['mira', 'Mirando'], ['auto', 'In auto'], ['moto', 'In moto'], ['bici', 'In bici'], ['barca', 'In barca'], ['aereo', 'In aereo'], ['elicottero', 'In elicottero'], ['caduta', 'In caduta e col paracadute'], ['mappa', 'Sulla mappa'], ['menu', 'Nei menu']];
 // che cosa fa ogni azione, in parole; con contesto.azione dove la parola cambia
@@ -89,7 +90,7 @@ const VUOTO = () => ({ lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, a: false, b: fa
 // zona morta rotonda: dentro niente, fuori si riparte da zero e si arriva al massimo poco prima del bordo (le levette vecchie non ci arrivano)
 export function rotonda(x, y, z, out) { const m = Math.hypot(x, y); if (m <= z) { out[0] = out[1] = 0; return out; } const k = Math.min(1, (m - z) / (0.95 - z)) / m; out[0] = x * k; out[1] = y * k; return out; }
 const corsa = (v) => clamp((v - 0.04) / 0.92, 0, 1);   // grilletto: un filo di gioco all'inizio e alla fine
-const COPPIA = [0, 0];
+const COPPIA = [0, 0], taglia = (v, z) => (Math.abs(v || 0) > z ? v : 0);
 // Disposizioni non «standard» (certi browser passano i tasti come li dà il sistema): [a, b, x, y, lb, rb, vista, start, l3, r3], assi della levetta destra, grilletti (g assi, t tasti)
 const ALTRE = {
   otto: { b: [0, 1, 2, 3, 4, 5, 6, 7, 9, 10], r: [3, 4], g: [2, 5], h: [6, 7] },          // otto assi: grilletti e croce su assi
@@ -103,7 +104,8 @@ export const tipoPad = (id = '') => (forme(id) ? 'forme' : scambiate(id) ? 'posi
 function altra(g) { const n = g.axes.length, f = forme(g.id); return n >= 10 ? (f ? ALTRE.dieciF : ALTRE.resto) : n >= 8 ? (f ? ALTRE.ottoF : ALTRE.otto) : ALTRE.resto; }
 const vale = (b) => (b ? (typeof b === 'number' ? b : b.value > 0 ? b.value : b.pressed ? 1 : 0) : 0);   // certi controller danno solo «premuto»
 // g: il controller come lo dà il browser; m: quel che si ricorda di lui (i grilletti su un asse partono da -1, ma prima di muoverli dicono 0)
-export function leggi(g, m, z) {
+// grezzo: levette e grilletti come prima della gt66 (schema «Come prima»): zona morta asse per asse, senza ripartire da zero
+export function leggi(g, m, z, grezzo) {
   const p = VUOTO(), B = g.buttons, A = g.axes, on = (i) => vale(B[i]) > 0.5;
   let rx = A[2] || 0, ry = A[3] || 0, lt, rt;
   if (g.mapping === 'standard') {
@@ -117,12 +119,13 @@ export function leggi(g, m, z) {
     if (M.c) { p.su = on(M.c[0]); p.giu = on(M.c[1]); p.sx = on(M.c[2]); p.dx = on(M.c[3]); }
     if (M.hat !== undefined && A.length > M.hat) { const v = A[M.hat]; if (v !== 0) m.hat = true; if (m.hat && v >= -1.02 && v <= 1.02) { const i = Math.round((v + 1) * 3.5); p.su = p.su || i === 0 || i === 1 || i === 7; p.dx = p.dx || (i >= 1 && i <= 3); p.giu = p.giu || (i >= 3 && i <= 5); p.sx = p.sx || (i >= 5 && i <= 7); } }
   }
+  if (grezzo) { p.lt = lt; p.rt = rt; p.lx = taglia(A[0], Math.max(0, z - 0.02)); p.ly = taglia(A[1], z); p.rx = taglia(rx, z); p.ry = taglia(ry, z); return p; }
   p.lt = corsa(lt); p.rt = corsa(rt); rotonda(A[0] || 0, A[1] || 0, z, COPPIA); p.lx = COPPIA[0]; p.ly = COPPIA[1]; rotonda(rx, ry, z, COPPIA); p.rx = COPPIA[0]; p.ry = COPPIA[1];
   return p;
 }
 const preme = (p, k) => (k === 'lt' || k === 'rt' ? p[k] > 0.4 : p[k]);
 const legati = (s) => s.split('|').map((t) => { const [c, modo = ''] = t.split(':'), k = c.split('+'); return { k: k.pop(), con: k[0] || '', modo }; });
-const T_TOCCO = 0.3, T_TIENI = 0.2, T_LUNGO = 0.75;
+const T_TOCCO = 0.45, T_TIENI = 0.2, T_LUNGO = 0.75;   // se lo stesso tasto ha anche un «tieni», il tocco finisce dove comincia quello: mai tutti e due
 
 export class Joy {
   // opt(): le opzioni salvate (padS schema, padG simboli, padV vibrazione, padZ zona morta, padVP padVA padVM velocità della visuale, padY inverti su e giù)
@@ -133,10 +136,10 @@ export class Joy {
   get schema() { return SCHEMI[this.opt().padS] || SCHEMI.predefinito; }
   // chi si muove comanda; appena collegato (o tornato) i tasti già premuti non contano
   scegli() {
-    const L = navigator.getGamepads ? [...navigator.getGamepads()] : [], z = this.opt().padZ ?? 0.12; let best = null, primo = null;
+    const L = navigator.getGamepads ? [...navigator.getGamepads()] : [], z = this.opt().padZ ?? 0.12, grezzo = this.opt().padS === 'prima'; let best = null, primo = null;
     for (const g of L) {
       if (!g || g.connected === false || g.buttons.length < 8) continue; const id = g.index + '|' + g.id; let m = this.mem.get(id); if (!m) this.mem.set(id, m = { r: null });
-      const r = leggi(g, m, z), o = m.r; m.r = r; m.visto = true; const c = { g, id, r, o }; if (!primo) primo = c;
+      const r = leggi(g, m, z, grezzo), o = m.r; m.r = r; m.visto = true; const c = { g, id, r, o }; if (!primo) primo = c;
       const mosso = o && (TASTI.some((k) => preme(r, k) && !preme(o, k)) || Math.hypot(r.lx, r.ly) > 0.5 && Math.hypot(o.lx, o.ly) <= 0.5 || Math.hypot(r.rx, r.ry) > 0.5 && Math.hypot(o.rx, o.ry) <= 0.5);
       if (id === this.id) best = best && best.mosso ? best : c; if (mosso && id !== this.id) { c.mosso = true; best = c; }
     }
@@ -149,21 +152,21 @@ export class Joy {
     if (!c) { this.r = this.q = null; this.id = ''; this.act = null; this.muti.clear(); this.resta = {}; this.lx = this.ly = this.gx = this.gy = 0; return false; }
     const nuovo = !c.o; this.arrivato = nuovo; this.id = c.id; this.act = c.g; if (this.nome !== c.g.id) { this.nome = c.g.id; this.tipo = tipoPad(c.g.id); } const r = this.r = c.r, q = this.q = c.o || r;
     this.usato = TASTI.some((k) => preme(r, k)) || Math.hypot(r.lx, r.ly) > 0.3 || Math.hypot(r.rx, r.ry) > 0.3;
-    // cambiando contesto, un tasto già giù che di là faceva una cosa e di qua ne farebbe un'altra tace finché non lo si lascia:
-    // chi chiude un menu non salta, chi scende col gas premuto non spara
-    if (ctx !== this.ctx) { const A = this.perTasto(this.ctx), B = this.perTasto(ctx); for (const k of TASTI) if (preme(r, k) && (A[k] || '') !== (B[k] || '') && A[k]) this.muti.add(k); this.ctx = ctx; this.resta = {}; }
+    // cambiando contesto, un tasto già giù che di là faceva una cosa e di qua ne fa un'altra tace finché non lo si lascia: chi chiude
+    // un menu non salta, chi scende col gas premuto non spara. Se di qua non fa niente resta com'è: gas e mira tenuti durante una pausa valgono ancora
+    if (ctx !== this.ctx) { const A = this.perTasto(this.ctx), B = this.perTasto(ctx); for (const k of TASTI) if (preme(r, k) && A[k] && B[k] && A[k] !== B[k]) this.muti.add(k); this.ctx = ctx; this.resta = {}; }
     this.S = this.schema[ctx] || {}; this.att = this.legami(ctx);
     for (const k of TASTI) {
       const on = preme(r, k), g = this.giu_[k] || (this.giu_[k] = { t: 0, su: false, on: false, da: false, dopo: false, usato: false });
       if (!on) this.muti.delete(k); const vivo = on && !this.muti.has(k); g.da = vivo && !preme(q, k) && !nuovo; g.su = !vivo && g.on; g.dt = g.t; if (g.da) { g.t = 0; g.usato = false; } else if (vivo) g.t += dt; if (nuovo && on) this.muti.add(k); g.on = vivo && !nuovo; g.pt = g.da ? 0 : g.t - dt;
     }
     const st = (n) => (this.S[n] === 'R' ? [r.rx, r.ry] : [r.lx, r.ly]), M = st('muovi'), o = this.opt(); this.lx = M[0]; this.ly = M[1];
-    const V = this.S.guarda || this.S.scorri ? (this.S.guarda || this.S.scorri) === 'L' ? [r.lx, r.ly] : [r.rx, r.ry] : [0, 0], m = Math.hypot(V[0], V[1]), v = (ctx === 'mira' ? o.padVM : ctx === 'piedi' || ctx === 'caduta' || ctx === 'camera' ? o.padVP : o.padVA) ?? 1, k = m > 0 ? m ** 1.7 / m * v : 0;   // più fine al centro
+    const V = this.S.guarda || this.S.scorri ? (this.S.guarda || this.S.scorri) === 'L' ? [r.lx, r.ly] : [r.rx, r.ry] : [0, 0], m = Math.hypot(V[0], V[1]), v = (ctx === 'mira' ? o.padVM : ctx === 'piedi' || ctx === 'caduta' || ctx === 'camera' ? o.padVP : o.padVA) ?? 1, k = o.padS === 'prima' ? v * 0.86 : m > 0 ? m ** 1.7 / m * v : 0;   // più fine al centro; «Come prima»: dritta, alla velocità di allora
     this.vx = V[0]; this.vy = V[1]; this.gx = V[0] * k; this.gy = V[1] * k * (o.padY ? -1 : 1);
     for (const a in this.S) if (this.S[a].endsWith(':resta')) { if (Math.hypot(this.lx, this.ly) < 0.3) this.resta[a] = false; else if (this.prima(a)) this.resta[a] = !this.resta[a]; }
     return true;
   }
-  legami(ctx) { const S = this.schema, id = this.opt().padS + '/' + ctx; if (this.cache[id]) return this.cache[id]; const r = {}; for (const a in S[ctx] || {}) r[a] = legati(S[ctx][a]); r._con = {}; for (const a in r) if (a !== '_con') for (const l of r[a]) if (l.con && l.k !== 'rt' && l.k !== 'lt') (r._con[l.k] || (r._con[l.k] = new Set())).add(l.con); return (this.cache[id] = r); }
+  legami(ctx) { const S = this.schema, id = this.opt().padS + '/' + ctx; if (this.cache[id]) return this.cache[id]; const r = {}; for (const a in S[ctx] || {}) r[a] = legati(S[ctx][a]); r._con = {}; r._tieni = new Set(); for (const a in r) if (a[0] !== '_') for (const l of r[a]) if (l.modo === 'tieni') r._tieni.add(l.k); for (const a in r) if (a[0] !== '_') for (const l of r[a]) if (l.con && l.k !== 'rt' && l.k !== 'lt') (r._con[l.k] || (r._con[l.k] = new Set())).add(l.con); return (this.cache[id] = r); }
   perTasto(ctx) { const S = this.schema[ctx] || {}, r = ctx in SCHERMATE && ctx !== 'camera' ? { su: '^', giu: '^', sx: '^', dx: '^' } : {}; for (const a of Object.keys(S).sort()) for (const l of legati(S[a])) r[l.k] = (r[l.k] || '') + a + l.modo + ' '; return r; }
   libero(l) { const C = this.att._con[l.k]; if (!l.con && C) for (const k of C) if (this.giu_[k].on) return false; return !l.con || this.giu_[l.con].on; }
   prima(a) { const L = this.att && this.att[a]; return !!L && L.some((l) => this.giu_[l.k] && this.giu_[l.k].da && this.libero(l)); }
@@ -171,7 +174,7 @@ export class Joy {
   premuto(a) {
     const L = this.att && this.att[a]; if (!L || this.zitto) return false;
     return L.some((l) => { const g = this.giu_[l.k]; if (!g || !this.libero(l)) return false;
-      if (l.modo === 'tocco') return g.su && g.dt < T_TOCCO && !g.usato;
+      if (l.modo === 'tocco') return g.su && g.dt < (this.att._tieni.has(l.k) ? T_TIENI : T_TOCCO) && !g.usato;
       if (l.modo === 'tieni' || l.modo === 'lungo') { const T = l.modo === 'tieni' ? T_TIENI : T_LUNGO; return g.on && !g.usato && g.t >= T && g.pt < T; }
       if (g.da && l.con) this.giu_[l.con].usato = true; return g.da; });
   }
@@ -202,6 +205,8 @@ export class Joy {
     const f = (d) => L.map((l) => (l.con ? d(l.con) + ' + ' : '') + d(l.k)).join(' o ');
     return { html: f((k) => this.disegno(k)), testo: f((k) => this.testo(k)), nota: L.some((l) => l.modo === 'tieni' || l.modo === 'lungo') ? 'tieni premuto' : '', legati: L };
   }
+  // un tasto solo, per le righe corte: se ce ne sono due che fanno lo stesso, il primo
+  corta(a, ctx = this.ctx) { const L = legati((this.schema[ctx] || {})[a] || ''); return L[0].k ? this.disegno(L[0].k) : ''; }
   // i tasti di un contesto con quello che fanno: { a: ['Salta'], lb: ['Fondina', 'Ruota delle armi (tieni)'] … }
   tavola(ctx) {
     const S = this.schema[ctx] || {}, r = {}; for (const a in S) for (const l of legati(S[a])) { const n = l.con ? ` (tenendo ${this.testo(l.con)})` : l.modo === 'tieni' || l.modo === 'lungo' ? ' (tieni premuto)' : ''; (r[l.k] || (r[l.k] = [])).push(parola(ctx, a) + n); }

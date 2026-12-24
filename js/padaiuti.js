@@ -7,9 +7,9 @@ const armi = (h) => 'Hai un\'arma: sta nella fondina finché non la usi. {piedi_
 const nos = (h) => (h.stesso('auto', 'nos', 'clacson') ? 'tieni premuto {auto_nos} mentre dai gas. Senza gas lo stesso tasto è il clacson.' : 'tieni premuto {auto_nos} mentre dai gas.');
 export const AIUTI = {
   start: () => '{auto_muovi} sterza, {auto_gas} gas, {auto_freno} freno, {auto_mano} freno a mano, {auto_sali} scendi dall\'auto (anche in corsa: ti butti). {auto_camera} cambia camera, {auto_mappa} apre la mappa, {auto_menu} il menu: in Comandi trovi tutti i tasti.',
-  foot: () => 'A piedi: {piedi_muovi} per muoverti, {piedi_scatto} scatta, {piedi_salta} salta, {piedi_spara} per i pugni, {piedi_guarda} gira la visuale.',
+  foot: (h) => 'A piedi: {piedi_muovi} per muoverti, {piedi_scatto} scatta, {piedi_salta} salta, {piedi_' + (h('piedi', 'colpisci') ? 'colpisci' : 'spara') + '} per i pugni, {piedi_guarda} gira la visuale.',
   pugni: (h) => (h('piedi', 'colpisci') ? '{piedi_colpisci} o {piedi_spara} tirano pugni' : '{piedi_spara} tira pugni') + ' (tenendo premuto sinistro, destro e calcio); {piedi_mira} ti mette in guardia verso chi hai davanti. Chi viene colpito scappa, ma qualcuno risponde.',
-  botte: () => 'Ti stanno picchiando: rispondi con {piedi_spara} (tieni premuto per sinistro, destro e calcio) o scappa.',
+  botte: (h) => 'Ti stanno picchiando: rispondi con {piedi_' + (h('piedi', 'colpisci') ? 'colpisci' : 'spara') + '} (tieni premuto per sinistro, destro e calcio) o scappa.',
   foot3: () => '{piedi_sali} vicino a un veicolo ti fa salire: apri la portiera e, se c\'è qualcuno, lo tiri giù. Muoverti annulla. La tua Maestrale GT si può far portare dal menu ({piedi_menu}).',
   steal: () => 'Puoi salire su qualunque veicolo: avvicinati e premi {piedi_sali}. Ognuno va a modo suo.',
   far: () => 'Sulla minimappa il pallino blu è la tua auto. {piedi_mappa} apre la mappa grande.',
