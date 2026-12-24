@@ -20,8 +20,8 @@ def cassa(z0, z1, y0, y1, r, a=0, piv=None, n=1):   # rettangolo con gli angoli 
     p = [(z0, y0), (z1, y0), (z1, y1 - r), (z1 - r, y1), (z0 + r, y1), (z0, y1 - r)]
     if a: c, s = math.cos(a), math.sin(a); o = piv; p = [(o[0] + (z - o[0]) * c - (y - o[1]) * s, o[1] + (z - o[0]) * s + (y - o[1]) * c) for z, y in p]
     return p[::-1]
-def sedile(Z, x, y, z, w, rec, hi):
-    k = dict(hi=hi); cuscino(Z, cassa(z - .22, z + .29, y - .20, y - .045, .05, .06, (z, y)), x - w / 2, x + w / 2, C['sedile'], **k)
+def sedile(Z, x, y, z, w, rec, hi, yf=-9.):   # yf: il pavimento, che nelle auto basse sta subito sotto
+    k = dict(hi=hi); cuscino(Z, cassa(z - .22, z + .29, max(y - .20, yf + .02), y - .045, .05, .06, (z, y)), x - w / 2, x + w / 2, C['sedile'], **k)
     cuscino(Z, cassa(z - .27, z - .15, y - .10, y + .47, .045, rec, (z - .2, y - .08)), x - w * .46, x + w * .46, C['sedile'], **k)
     if hi:   # i fianchetti, più chiari: sono il bordo che si legge da fuori
         for a, b in ((-.46, -.36), (.36, .46)): cuscino(Z, cassa(z - .165, z - .120, y + .02, y + .43, .012, rec, (z - .2, y - .08)), x + w * a, x + w * b, C['bordi'], hi=False)
@@ -45,7 +45,7 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=N
     Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=C['fondo'], **b); yt = min(yd, basso(zt)); Z.quad((0, yf, zt), (0, yt, zt), (larga, yt, zt), (larga, yf, zt), col=C['fondo'], **b)
     d0, d1 = S['zf'] - .24, S['zf'] + .22; cuscino(Z, [(d1, min(yd - .02, basso(d1))), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, C['plancia'], hi=False)
     g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, C['plancia'], hi=False)   # tunnel fra i sedili
-    sw = stringi(P['W'] * .56, .4, .52); sedile(Z, S['x'], S['h'], S['z'], sw, S['rec'], hi)
+    sw = stringi(P['W'] * .56, .4, .52); sedile(Z, S['x'], S['h'], S['z'], sw, S['rec'], hi, yf)
     dietro_ = vano if P.get('panel') else paratia if posti == 2 else divano; aperta and posti == 2 or dietro_(P, Z, S, yf, zr, larga, pelle, fianco)
     # palpebra e strumenti, schermo, volante: da un lato solo
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, C['plancia'], hi=False)

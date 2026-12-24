@@ -243,7 +243,7 @@ class Auto:
     # ---- fianco: parafango, porte, vetri, montanti
     def fianco(s):
         S, T, P, K = s.S, s.T, s.P, s.K; con = unisci(s.fb1[::-1], s.fk[::-1], s.mo1, s.mo2, *([s.mo3] if s.do else ()), s.po, s.fn2[::-1], s.c3, s.a3[::-1], s.so[::-1], s.a2[::-1], s.c2[::-1]); f = Falda(S, FI, con, (.42, 1)); f.unico = not K['fuga']; s.vetrata(); V = T.get('vetri') or dict(telaio=0); zr, zf = s.vz; pv = K['pareti']; hi = K['minuti']
-        if pv: f.onda(S.labbro)
+        if pv: f.onda(S.labbro, .55)
         # il taglio di ogni porta fa tutto il giro: sale lungo il finestrino e gira sopra i vetri, un dito sopra la cornice nera. Il bordo dietro dell'ultima gira attorno alla ruota, se ci arriva
         pp = T['porta']; ys = s.q(pp['y']); bz, z1, z2 = s.bz, s.zf, s.zd; ra = S.arco + pp['arco']; tl = K['tol']; su = lambda z: s.up(z) + (V['telaio'] if not s.ap else -.0006)
         def ultimo(z0, z):
@@ -294,7 +294,7 @@ class Auto:
             if hi: q = [g[e], h[e]]; s.fuga(f, S.punto(FI, np.stack([[p[2] for p in q], [p[1] for p in q]], 1))[::1 if e == 0 else -1], l, smusso=(0, LUCIDO))
         for g in alti: s.fuga(f, g, 1)
         s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1)
-        f.fai(s.Z); s.archi_()
+        s.f_fia = f.fai(s.Z); s.archi_()
         if pv: s.spessori()
     def maniglie(s, f):   # None: quella porta non ha maniglia; un'apertura (dict): è un incavo, di solito nel montante nero fra i vetri; filo=(z, y, lunga, alta): a filo della lamiera, si vede solo il suo contorno
         for h, (pz, *_, zb, _) in zip(s.T['maniglie'] if s.K['fuga'] else (), s.telai):
@@ -373,7 +373,7 @@ class Auto:
             y = arc[:, 1] > s.q((s.T.get('sottoporta') or (0,))[0]) - .004; i, j = np.nonzero(y)[0][[0, -1]]   # il risvolto è verniciato solo sopra la soglia scura
             for a, b, w in ((0, i, 0), (i, j, 1), (j, len(arc) - 1, 0)):
                 if b > a: s.Z.rete(np.stack([L[a:b + 1], arc[a:b + 1]]), buio=.62, **(dict(pm=1) if w and not s.cl else dict(pm=0, col=s.cl['col'] if s.cl else PLAST)))
-            k = np.arange(0, len(arc), 3); k = k if k[-1] == len(arc) - 1 else np.append(k, len(arc) - 1); M = M[k]; N = M.copy(); N[:, 0] = xi; N = tetto(N); s.Z.rete(np.stack([N, M]), pm=0, col=VANO, buio=.8)
+            k = np.arange(0, len(arc), 3); k = k if k[-1] == len(arc) - 1 else np.append(k, len(arc) - 1); M = M[k]; N = M.copy(); N[:, 0] = xi; N = tetto(N); X = [N + (M - N) * u for u in (.4, .7)]; B = [tetto(q) for q in X]; s.Z.rete(np.stack([N, *(B if max(np.abs(a - b).max() for a, b in zip(X, B)) > .004 else ()), M]), pm=0, col=VANO, buio=.8)   # dove fra cofano e parafango c'è una valle il cielo la segue
             q = np.array([xi, y1, zc]); s.Z.add([[q, b, a] for a, b in zip(N, N[1:])], pm=0, col=VANO, buio=.6)
         if s.K.get('lontana'): return s.Z.quad((0, y1, S.F - .15), (0, y1, -S.F + .15), (round(P['W'] - .125, 4), y1, -S.F + .50), (round(P['W'] - .125, 4), y1, S.F - .50), pm=0, col=NERO, buio=.5)
         rz = lambda L, f, pz=0: s.Z.rete(np.stack([[f(p) for p in L], L]), pm=0, col=SOTTO, buio=.8, pez=pz); za, zp, ra = S.za, S.zp, S.arco
@@ -426,13 +426,15 @@ class Auto:
     def orlo_a(s, z): h = s.hd[s.hd[:, 0] > s.hd[:, 0].max() * .7]; h = h[np.argsort(h[:, 2])]; return np.array([np.interp(z, h[:, 2], h[:, i]) for i in range(3)])
     def vasca(s):
         S, K, T, P, H = s.S, s.K, s.T, s.P, s.H; n = K['passo']; hi = K['minuti']; pv = K['pareti']; ys = s.q(T['porta']['y']); f = Falda(S, AL, unisci(s.ce[::-1], s.asse(s.ce[0][2], s.tf[0][2]), s.tf, s.mo2[::-1]), (1, .8), centro=True); (a1, a0), (h1, h0) = s.pd, s.hk; fu = np.array([.12, 0, 0]); f.pezzo(np.array([h1 - fu / 2, h1, a1, a1 + fu, a0 + fu, a0, h0, h0 - fu / 2]), 2)
-        s.semina(f, AL, np.arange(0, P['W'] - .015, .13 * n), np.arange(round(s.tf[0][2] + .06, 4), float(s.ce[0][2]) - .05, .16 * n), .05 * n); k = int(np.linalg.norm(H - h1, axis=1).argmin()); f.regione(np.concatenate([s.ce, H[:k + 1][::-1]]), col=NERO)   # la plancia, dal cofano al bordo della vasca
+        if K['fuga']: s.semina(f, AL, np.arange(0, P['W'] - .015, .13 * n), np.arange(round(s.tf[0][2] + .06, 4), float(s.ce[0][2]) - .05, .16 * n), .05 * n)
+        k = int(np.linalg.norm(H - h1, axis=1).argmin()); f.regione(np.concatenate([s.ce, H[:k + 1][::-1]]), col=NERO)   # la plancia, dal cofano al bordo della vasca
         s.aperture(f, s.ap.get('ap', ()), AL); f.regione(H, via=True)
         if K['fuga']:
             for a, h, l in ((a1, h1, 1), (a0, h0, -1)): s.fuga(f, S.punto(AL, np.stack([np.linspace(a[0], h[0], 4), np.linspace(a[2], h[2], 4)], 1)), l * (1 if a[0] > h[0] else -1))
         f.fai(s.Z); p = posto(P); yf = max(P['y0'] + .1, p['h'] - .3) + .002; c = np.array([0, 0, H[:, 2].mean()]); d = H - c; t = np.gradient(H, axis=0); m = np.stack([-t[:, 2], 0 * t[:, 0], t[:, 0]], 1); m *= np.sign((m * -d).sum(1))[:, None]; m /= np.linalg.norm(m, axis=1)[:, None]; m[np.abs(H[:, 0]) < 1e-6, 0] = 0
         A, B = H + m * .012 - [0, .012, 0], H + m * .020 - [0, .060, 0]; C = H + m * .035; C[:, 1] = yf; por = (H[:, 2] <= h1[2] + 1e-6) & (H[:, 2] >= h0[2] - 1e-6) & (H[:, 0] > .3 * H[:, 0].max())
         for i in range(len(H) - 1):
+            if K.get('lontana'): s.Z.rete(np.stack([C[i:i + 2], H[i:i + 2]])[:, ::-1], pm=8, col=s.co['pannello']); continue
             dt = por[i] and por[i + 1]; g = [q[i:i + 2] for q in (H, A, B, C)]; z = 2 if dt else 0
             if dt and pv: D = g[2].copy(); D[:, 1] = ys + .02; s.Z.rete(np.stack([g[3], D])[:, ::-1], pm=8, col=s.co['pannello']); continue   # coi pannelli veri delle porte resta solo la soglia
             s.Z.rete(np.stack([g[1], g[0]])[:, ::-1], col=PLAST, pez=z); s.Z.rete(np.stack([g[2], g[1]])[:, ::-1], col=PLAST, pez=z); s.Z.rete(np.stack([g[3], g[2]])[:, ::-1], pm=8, col=s.co['pannello'] if H[i][2] < h1[2] - .02 else NERO, pez=z)
@@ -506,7 +508,7 @@ class Auto:
     def muso(s):
         S, K, T = s.S, s.K, s.T; y0, y1 = s.gm[0][1], s.fd[-1][1]; yy = np.linspace(y0, y1, 60); ce = s.tagli(S.punto(s.VM, np.stack([0 * yy, yy], 1)) * [0, 1, 1], s.rm); ce[-1] = s.fd[-1]; ce[0] = s.gm[0]; n = K['passo']
         con = unisci(ce, s.fd[::-1], s.fa[::-1], s.fb1, s.c2, s.a1[::-1], s.gm[::-1]); f = Falda(S, s.VM, con, (.7, 1), pez=6, centro=True); f.unico = not K['fuga']; th = np.arange(0, 1.4, .085 * n)
-        if K['pareti']: f.onda(S.labbro)
+        if K['pareti']: f.onda(S.labbro, .55)
         s.righe(f, s.VM, 'muso_piega', K['muso_linee'], th[th < 1.2])
         if K['anelli']: s.anelli(f, S.za, s.g0, T['muso_giunto'])
         s.semina(f, s.VM, th, s.q(np.array(K['muso'])), .020 * n) if K['muso'] else None
@@ -536,7 +538,7 @@ class Auto:
     def coda(s):
         S, K, T = s.S, s.K, s.T; n = K['passo']; y0, y1 = s.gc[0][1], s.fc[0][1]; yy = np.linspace(y1, y0, 80); ce = s.tagli(S.punto(s.VC, np.stack([0 * yy + math.pi, yy], 1)) * [0, 1, 1], s.rc); ce[0] = s.fc[0]; ce[-1] = s.gc[0]
         con = unisci(ce, s.gc, s.a4[::-1], s.c3[::-1], s.fn2, s.po[::-1], s.fc[::-1]); f = Falda(S, s.VC, con, (.6, 1), pez=7, centro=True); f.unico = not K['fuga']; th = math.pi - np.arange(0, 1.7, .10 * n)
-        if K['pareti']: f.onda(S.labbro)
+        if K['pareti']: f.onda(S.labbro, .55)
         s.righe(f, s.VC, 'coda_piega', K['coda_piega'], th[th > math.pi - 1.2])
         if K['anelli']: s.anelli(f, S.zp, T['coda_giunto'], 180 - s.g0)
         if s.do and K['fuga']: f.linea(s.d2)
@@ -618,7 +620,13 @@ class Auto:
                 y0, y1 = s.yb - .012, s.q(T['alette_su']); q = S.punto(RE, [(k, y1), (k, (y0 + y1) / 2), (k, s.yb + .004)]); o = [q[0] + [0, 0, .02], q[1] + [0, 0, -.012], q[2] + [0, 0, -.004], q[2] + [0, -.016, .16]]; h = np.array([.004, 0, 0]); A, B = [p + h for p in o], [p - h for p in o]
                 s.I.add([[A[0], A[1], A[2]], [A[0], A[2], A[3]], [B[0], B[2], B[1]], [B[0], B[3], B[2]]], col=ALETTA); s.I.rete(np.stack([B, A], 1), col=ALETTA, liscia=10)
         if not T.get('sportellino'): return
-        z, y, r = T['sportellino']; y = s.q(y); a = np.linspace(0, 2 * math.pi, 13); u = lambda k: S.punto(FI, np.stack([z + (r + k) * np.sign(np.cos(a)) * np.abs(np.cos(a))**.6, y + (r + k) * np.sign(np.sin(a)) * np.abs(np.sin(a))**.6], 1)); A, B = u(0), u(.005); nn = S.normale(A); A, B = [(q + nn * .0012) * [-1, 1, 1] for q in (A, B)]; s.I.rete(np.stack([B, A]), liscia=60, col=FUGA)
+        z, y, r = T['sportellino']; y = s.q(y); a = np.linspace(0, 2 * math.pi, 41); u = lambda k: S.punto(FI, np.stack([z + (r + k) * np.sign(np.cos(a)) * np.abs(np.cos(a))**.6, y + (r + k) * np.sign(np.sin(a)) * np.abs(np.sin(a))**.6], 1)); A, B = [s.posa(u(k), .0016) * [-1, 1, 1] for k in (0, .005)]; s.I.rete(np.stack([B, A]), liscia=60, col=FUGA)
+    def posa(s, P, h):   # punti del fianco appoggiati (h sopra) ai triangoli della falda e non alla pelle vera, che fra un punto e l'altro sta qualche millimetro più in fuori: un segno sottile affondava a tratti
+        f = s.f_fia; T = f.P3[f.f]; q = f.uv[f.f]; out = P.copy()
+        for i, p in enumerate(P):
+            x = p[[2, 1]]; a, b, c = q[:, 0], q[:, 1], q[:, 2]; d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]); d = np.where(np.abs(d) < 1e-12, 1e-12, d); v = ((x[0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (x[1] - a[:, 1]) * (c[:, 0] - a[:, 0])) / d; w = ((b[:, 0] - a[:, 0]) * (x[1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (x[0] - a[:, 0])) / d; m = np.minimum(np.minimum(v, w), 1 - v - w); j = int(np.argmax(m))
+            if m[j] > -1e-6: out[i] = T[j][0] + (T[j][1] - T[j][0]) * v[j] + (T[j][2] - T[j][0]) * w[j]
+        return out + s.S.normale(P) * h
     def estrattore(s, f):   # la bocca bassa della coda, profonda, con le pinne in piedi che spuntano appena. q: contorno; giu: quanto è fonda (dritta in avanti); pinne: le loro x (0: quella in mezzo); fuori: quanto sporgono
         e = {**dict(giu=.12, fuori=.012, col=NERO, pinne=(), spessa=.012, pcol=PLAST), **s.T['estrattore']}; K = s.K
         if K.get('lontana'): f.regione(s.giro(e['q'], s.VC), col=e['col']); return

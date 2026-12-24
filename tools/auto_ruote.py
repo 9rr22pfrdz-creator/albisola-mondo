@@ -7,6 +7,7 @@ GOMMA, ANELLO, BATTISTRADA, SOLCO, FONDO, DISCO = (24, 24, 25), (40, 40, 41), (3
 # n razze (coppia: ognuna doppia, aperta di `apre` radianti), mozzo e larghezze in quote del raggio del cerchio, col faccia, fianco delle razze.
 # tasselli: gomma scolpita da fuoristrada: quanto rientrano gli intagli sul bordo (metri; solo nella guidata)
 # tappo: raggio del coprimozzo in rilievo (quota del cerchio), che copre i bulloni; senza, un tappo piccolo coi bulloni a vista
+# pancia: quanto le razze si allargano a metà (petali). gira: di quanti radianti il piede di ogni razza sta girato (girandola); incrocia: nelle doppie, quanto i due piedi si scavalcano (raggi). cava: quanto la faccia rientra
 # lati: quanti lati ha il giro nel modello vicino (di norma 20; con 16 una ruota passa da 246 a circa 200 triangoli, e sono quattro)
 CERCHI = {
     'razze10': dict(n=10, mozzo=.27, dentro=.120, fuori=.175, col=(192, 195, 199), lato=(98, 100, 104), bordo=(196, 199, 203), misure=dict(quota=.715)),
@@ -14,6 +15,9 @@ CERCHI = {
     'doppie5': dict(n=5, coppia=.32, mozzo=.26, dentro=.115, fuori=.150, col=(60, 62, 66), lato=(30, 31, 33), bordo=(200, 203, 207), smusso=(168, 171, 176), misure=dict(r=.32, larg=.225, quota=.755, pinza=(176, 20, 26))),
     'coppa': dict(n=14, mozzo=.52, dentro=.155, fuori=.29, col=(168, 171, 175), lato=(112, 114, 118), bordo=(164, 167, 171), piatta=True, misure=dict(quota=.66)),
     'ferro': dict(n=9, mozzo=.60, dentro=.24, fuori=.44, col=(30, 31, 33), lato=(18, 18, 19), bordo=(30, 31, 33), piatta=True, misure=dict(quota=.66)),
+    'petali5': dict(n=5, lati=16, mozzo=.30, dentro=.30, fuori=.50, pancia=.13, cava=.020, tappo=.16, col=(186, 189, 193), lato=(78, 80, 84), bordo=(196, 199, 203), misure=dict(r=.345, larg=.245, quota=.74)),   # cinque petali larghi e concavi
+    'raggi': dict(n=14, lati=16, coppia=.2244, incrocia=.30, mozzo=.20, dentro=.052, fuori=.040, tappo=.15, col=(196, 199, 203), lato=(96, 98, 102), bordo=(206, 209, 213), misure=dict(r=.32, larg=.18, quota=.70)),   # ventotto raggi sottili che si scavalcano
+    'disco': dict(n=9, lati=16, mozzo=.66, dentro=.44, fuori=.545, gira=.16, tappo=.15, col=(150, 153, 157), lato=(40, 41, 44), bordo=(190, 193, 197), cava=.004, misure=dict(r=.345, larg=.235, quota=.75)),   # quasi pieno: nove fessure girate lungo il bordo
 }
 def giro(Z, prof, n, liscia=45, dente=None, **k):   # profilo (x, raggio) attorno all'asse x; il verso va da fuori a dentro lungo il profilo. dente=(quanto, x, raggio): oltre quella x e quel raggio un punto sì e uno no sta più verso il mezzo; e uno spicchio sì e uno no è scuro (tasselli)
     a = np.arange(n) / n * 2 * math.pi; te = dente or (0, 9, 9); G = np.array([[(x - (i % 2) * te[0] * (x > te[1] and r > te[2]), r * math.sin(t), r * math.cos(t)) for i, t in enumerate(a)] for x, r in prof])
@@ -40,13 +44,13 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
         giro(Z, [(fondo, c * .60), (fondo, c * .87)], n, col=FONDO); giro(Z, [(fondo + .012, c * .2), (fondo + .012, c * .64)], 20, col=DISCO)
     else: p = [f(t, c * .90, fondo) for t in a]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], col=FONDO)
     # razze: faccia un po' concava, bordi smussati, fianchi scuri
-    xf = xb - .010; cav = 0 if D.get('piatta') else .010; W0, W1 = D['dentro'] * c, D['fuori'] * c; k = [0, .5, 1] if hi and not D.get('piatta') else [0, 1]; L = []; sm = hi and not D.get('piatta')
+    xf = xb - .010; cav = 0 if D.get('piatta') else D.get('cava', .010); W0, W1 = D['dentro'] * c, D['fuori'] * c; pan = D.get('pancia', 0) * c; k = [0, .25, .5, .75, 1] if hi and pan else [0, .5, 1] if hi and not D.get('piatta') and 'incrocia' not in D or pan else [0, 1]; L = []; sm = hi and not D.get('piatta') and 'incrocia' not in D   # i raggi sottili non hanno smusso
     for i in range(D['n']): t = i / D['n'] * 2 * math.pi + math.pi / 2; L += [(t - D['coppia'] / 2, -1), (t + D['coppia'] / 2, 1)] if 'coppia' in D else [(t, 0)]
     for t, sp in L:
         R0, R1 = D['mozzo'] * c * .8, c * .95; F = []; E = []; B = []
-        t0 = t - sp * D.get('coppia', 0) * .28
+        t0 = t - sp * D.get('coppia', 0) * .28 if 'incrocia' not in D else t - sp * D['incrocia']; t0 -= D.get('gira', 0); sp = sp or D.get('gira', 0)
         for u in k:
-            q = R0 + (R1 - R0) * u; w = W0 + (W1 - W0) * u; tt = t0 + (t - t0) * u if sp else t; x = xf - cav * math.sin(math.pi * u) - .004 * (1 - u); A, C = np.array(f(tt, q, x)), np.array((0, math.cos(tt), -math.sin(tt)))
+            q = R0 + (R1 - R0) * u; w = W0 + (W1 - W0) * u + pan * math.sin(math.pi * u); tt = t0 + (t - t0) * u if sp else t; x = xf - cav * math.sin(math.pi * u) - .004 * (1 - u); A, C = np.array(f(tt, q, x)), np.array((0, math.cos(tt), -math.sin(tt)))
             F.append([A + C * w * (.34 if sm else .5), A - C * w * (.34 if sm else .5)]); E.append([A + C * w * .5 - [.0055, 0, 0], A - C * w * .5 - [.0055, 0, 0]]); B.append([A + C * w * .44 - [.026, 0, 0], A - C * w * .44 - [.026, 0, 0]])
         F, E, B = np.array(F), np.array(E), np.array(B); Z.rete(F[:, ::-1], col=D['col'], pez=1, liscia=60); fi = dict(col=D['lato'], pez=1 if 'coppia' not in D else 0, liscia=20)
         if sm:
