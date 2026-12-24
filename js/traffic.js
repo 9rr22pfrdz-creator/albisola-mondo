@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt64';
 import { carMaterial, freeCarMat } from './models.js?v=gt64';
+import { tintaIstanza } from './tinte.js?v=gt64';
 import { DN, lightMaterial } from './daynight.js?v=gt64';
 import { MANOVRE } from './manovre.js?v=gt64';
 import { pendenza } from './ombre.js?v=gt64';
@@ -13,7 +14,7 @@ import { ballo } from './urti.js?v=gt64';
 
 const PD = [0, 0];   // pendenza sotto un'auto urtata
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
-const COLORS = ['#c9c9c9', '#f2f2f2', '#1d1f22', '#2d4f8a', '#8a1d1d', '#6b6f73', '#2f5d3a', '#b8a47a', '#e0e0d8', '#3a3a40', '#7a2b55', '#c46a1a'];
+const COLORS = ['#c9c6bc', '#e6e2d4', '#8f9296', '#5b6f8c', '#7d2a2a', '#5e6b58', '#8a7a5c', '#3d4148', '#a9b7bd', '#6a4a35'];   // (gt64) solo per le vecchie, che poi si spengono ancora; le altre prendono la tavolozza delle strade (js/tinte.js)
 const CAP = 60;                 // auto al massimo (posti delle istanze)
 const PER = 16;                 // al massimo per tipo di veicolo
 const PIENO = 36;               // auto al massimo col traffico normale (gt60); al 200% della modalità sviluppatore si arriva a CAP - 4
@@ -338,7 +339,7 @@ export class Traffic {
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
   reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }
   rifaiAuto() { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }   // (gt64) forme disegnate arrivate dopo
-  paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; this._c.set(c.col); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
+  paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; tintaIstanza(this._c, c.col, VEHICLES[c.k]); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
   // clacson con misura (gt60): uno ogni tanto in tutta la strada, non un coro; forte: quello che non può mancare (chi muore al volante)
   honk(c, forte = false) { if (!forte && this.honkT > 0) return; this.honkT = 2.5 + Math.random() * 2.5; const V = VEHICLES[c.k]; this.events.push({ t: 'honk', x: c.x, z: c.z, p: V.big ? 0.62 : V.old ? 1.14 : V.m < 1000 ? 1.26 : 1 }); }
   inView(x, z, maxD) { const vx = x - this.view.x, vz = z - this.view.z, d = Math.hypot(vx, vz); return d < maxD && vx * this.view.dx + vz * this.view.dz > 0.4 * d; }

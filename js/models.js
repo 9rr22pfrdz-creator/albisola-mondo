@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { fontiProps } from './fonti.js?v=gt64';
 import { arredoProps } from './arredo.js?v=gt64';
 import { cabinMesh, HERO_P } from './cabin.js?v=gt64';
+import { DN, LAMPS } from './daynight.js?v=gt64';
+import { aspetto } from './tinte.js?v=gt64';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]
@@ -115,30 +117,34 @@ function signAtlasMat() {
 // auto del giocatore: berlina compatta a due volumi (ispirata a una hatchback anni 2010), carrozzeria
 // "loftata" da sezioni arrotondate, vernice lucida con clearcoat e riflessi da una mappa d'ambiente.
 // Ruote separate (girano e sterzano).
+// Ambiente riflesso (gt64): una via dipinta tutt'intorno, uguale per tutte le auto. Cielo più chiaro verso l'orizzonte e con qualche nuvola,
+// una fila di case chiare e scure con le finestre, alberi, il grigio dell'asfalto. È questo che si legge su un vetro nero o su un fianco
+// lucido: una riga netta fra la strada scura e le facciate. Qui è mezzogiorno; tramonto e notte li fa lo shader (ambTinta, sotto), quindi
+// la mappa si prepara una volta sola. Niente sole dipinto: il suo riflesso lo dà la luce vera, e sparisce all'ombra
 function carEnv(renderer) {
   if (!renderer) return null;
-  const es = new THREE.Scene();
-  const sg = new THREE.SphereGeometry(50, 48, 24); const cs = [];
-  const top = new THREE.Color('#5d8fd0'), hor = new THREE.Color('#e9f2fb'), gnd = new THREE.Color('#4a463f'), gh = new THREE.Color('#9a958a');
-  const pp = sg.attributes.position;
-  for (let i = 0; i < pp.count; i++) {
-    const y = pp.getY(i) / 50; const c = new THREE.Color();
-    if (y > 0) c.copy(hor).lerp(top, Math.pow(y, 0.55)); else c.copy(gh).lerp(gnd, Math.pow(-y, 0.4));
-    cs.push(c.r, c.g, c.b);
+  const W = 2048, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  let q = 7; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, Y = (deg) => H / 2 - deg / 180 * H, pick = (L) => L[Math.floor(R() * L.length)];
+  let k = g.createLinearGradient(0, 0, 0, H / 2); for (const [p, h] of [[0, '#4f86c6'], [0.4, '#7fabdc'], [0.72, '#bcd3e8'], [0.9, '#e6e6e2'], [1, '#f1e8d9']]) k.addColorStop(p, h); g.fillStyle = k; g.fillRect(0, 0, W, H / 2 + 1);
+  for (let i = 0; i < 26; i++) {   // nuvole: strisce morbide
+    const x = R() * W, y = Y(24 + R() * 46), w = 90 + R() * 260, h = 8 + R() * 22; for (const dx of [0, -W, W]) { const m = g.createRadialGradient(0, 0, 0, 0, 0, 1); m.addColorStop(0, 'rgba(255,255,255,0.75)'); m.addColorStop(0.5, 'rgba(255,255,255,0.35)'); m.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(x + dx, y); g.scale(w, h); g.fillStyle = m; g.fillRect(-1, -1, 2, 2); g.restore(); }
   }
-  sg.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3));
-  es.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })));
-  // sole e qualche "palazzo" sull'orizzonte: danno linee e riflessi alla vernice nera
-  const sunM = new THREE.MeshBasicMaterial({ color: new THREE.Color(14, 13, 11.5) });
-  const sunO = new THREE.Mesh(new THREE.SphereGeometry(3.2, 16, 8), sunM); sunO.position.set(-0.55, 0.62, 0.56).normalize().multiplyScalar(40); es.add(sunO);
-  const bm = new THREE.MeshBasicMaterial({ color: '#6c6a66' }), bm2 = new THREE.MeshBasicMaterial({ color: '#c9c3b6' });
-  for (let k = 0; k < 22; k++) {
-    const a = k / 22 * Math.PI * 2 + Math.sin(k * 7.3) * 0.08, h = 3 + Math.abs(Math.sin(k * 3.1)) * 7, w = 4 + Math.abs(Math.cos(k * 1.7)) * 6;
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 2), k % 3 ? bm : bm2); b.position.set(Math.cos(a) * 42, h / 2 - 0.5, Math.sin(a) * 42); b.lookAt(0, h / 2 - 0.5, 0); es.add(b);
+  g.fillStyle = '#7f9a8c'; g.beginPath(); g.moveTo(0, H / 2); for (let x = 0; x <= W; x += 16) g.lineTo(x, Y(4.5 + 2.2 * Math.sin(x / W * Math.PI * 6) + 1.3 * Math.sin(x / W * Math.PI * 14 + 1))); g.lineTo(W, H / 2); g.fill();   // colline
+  const SOLE = ['#d9d0bd', '#d3c0b2', '#e2ded6', '#c4aca0', '#dfddd8', '#d2c8b2'], OMBRA = ['#66615b', '#565453', '#6b6059', '#4c4c50', '#625a58'];
+  for (let x = 0, n = 0; x < W; n++) {   // case alternate, al sole e in ombra, con le finestre e il tetto; ogni tanto un varco con gli alberi
+    const w = 60 + R() * 110, varco = n % 5 === 4;
+    if (varco) { for (let i = 0; i < 9; i++) { g.fillStyle = pick(['#2f4a2a', '#3d5a32', '#26401f']); g.beginPath(); g.ellipse(x + R() * w, Y(3 + R() * 6), 16 + R() * 18, 22 + R() * 22, 0, 0, 7); g.fill(); } x += w; continue; }
+    const t = 10 + R() * 17, sole = n % 2 === 0, y0 = Y(t), wall = pick(sole ? SOLE : OMBRA); g.fillStyle = wall; g.fillRect(x, y0, w + 1, H / 2 - y0 + 4); g.fillStyle = sole ? '#8b6f63' : '#423834'; g.fillRect(x - 3, y0 - 5, w + 7, 6);
+    const nx = Math.max(2, Math.round(w / 26)), ny = Math.max(2, Math.round((H / 2 - y0) / 34)); g.fillStyle = sole ? '#3b4148' : '#1d2126';
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) g.fillRect(x + (i + 0.3) * w / nx, y0 + 9 + j * (H / 2 - y0) / ny, w / nx * 0.4, 17);
+    g.fillStyle = '#2a2724'; g.fillRect(x + 4, Y(2.6), w - 8, 13);   // vetrine e portoni
+    x += w;
   }
-  const strip = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.6, 1.6) });
-  for (const z of [-12, 12]) { const s = new THREE.Mesh(new THREE.BoxGeometry(60, 0.6, 3), strip); s.position.set(0, 30, z); es.add(s); }
-  const pm = new THREE.PMREMGenerator(renderer); const rt = pm.fromScene(es, 0.02); pm.dispose();
+  k = g.createLinearGradient(0, H / 2, 0, H); for (const [p, h] of [[0, '#989692'], [0.05, '#868583'], [0.2, '#727272'], [0.5, '#515152'], [1, '#29292a']]) k.addColorStop(p, h); g.fillStyle = k; g.fillRect(0, H / 2, W, H / 2);
+  g.fillStyle = 'rgba(205,202,196,0.75)'; g.fillRect(0, Y(-2.2), W, 9); g.fillStyle = 'rgba(40,40,42,0.5)'; g.fillRect(0, Y(-3.8), W, 4);   // marciapiede e la sua ombra
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.mapping = THREE.EquirectangularReflectionMapping;
+  const es = new THREE.Scene(), sg = new THREE.SphereGeometry(50, 64, 32), sm = new THREE.MeshBasicMaterial({ map: tx, side: THREE.BackSide, toneMapped: false }); es.add(new THREE.Mesh(sg, sm));
+  const pm = new THREE.PMREMGenerator(renderer), rt = pm.fromScene(es, 0, 0.1, 100); pm.dispose(); tx.dispose(); sg.dispose(); sm.dispose();
   return rt.texture;
 }
 
@@ -238,20 +244,21 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
     bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(N0, 3)); bg.setAttribute('pm', new THREE.Float32BufferAttribute(pm, 1));
     bg.setIndex([...idxP, ...G, ...idxT]); bg.addGroup(0, idxP.length, 0); bg.addGroup(idxP.length, G.length, 1); bg.addGroup(idxP.length + G.length, idxT.length, 2);
   }
-  const paint = insideOf(new THREE.MeshPhysicalMaterial({ color, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMap: env, envMapIntensity: 1.25 }), 'vernice');
-  const trimM = insideOf(new THREE.MeshPhysicalMaterial({ color: '#050506', metalness: 0.1, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.0 }), 'vernice');
+  const paint = insideOf(new THREE.MeshPhysicalMaterial({ metalness: 0.5, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.1 }), 'vernice');
+  paint.color = new Tinta((f) => { const q = VERNICE[f]; paint.metalness = q[0]; paint.roughness = q[1]; paint.clearcoat = q[2]; }); paint.color.set(color);
+  const trimM = insideOf(new THREE.MeshPhysicalMaterial({ color: '#050506', metalness: 0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMap: env, envMapIntensity: 1.1 }), 'vernice');
   const body = new THREE.Mesh(bg, [paint, GLASS, trimM]); body.castShadow = true; body.renderOrder = 4; grp.add(body);
   const cab = new THREE.Mesh(cabinMesh(HERO_P, 0), CAR_MAT); grp.add(cab);   // abitacolo (js/cabin.js)
   // fondo scuro (riempie sotto la scocca tra i passaruota)
   const under = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 3.7), new THREE.MeshLambertMaterial({ color: '#0c0c0c' })); under.position.set(0, 0.27, -0.02); grp.add(under);
 
-  const plastic = new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.6, metalness: 0.0, envMap: env, envMapIntensity: 0.4 });
-  const chrome = new THREE.MeshStandardMaterial({ color: '#d8dce0', roughness: 0.12, metalness: 1, envMap: env, envMapIntensity: 1.3 });
-  const lensM = new THREE.MeshPhysicalMaterial({ color: '#8d96a0', metalness: 0.9, roughness: 0.1, clearcoat: 1, envMap: env, envMapIntensity: 1.5 });
+  const plastic = conAmbiente(new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.6, metalness: 0.0, envMap: env, envMapIntensity: 0.4 }));
+  const chrome = conAmbiente(new THREE.MeshStandardMaterial({ color: '#d8dce0', roughness: 0.12, metalness: 1, envMap: env, envMapIntensity: 1.3 }));
+  const lensM = conAmbiente(new THREE.MeshPhysicalMaterial({ color: '#8d96a0', metalness: 0.9, roughness: 0.1, clearcoat: 1, envMap: env, envMapIntensity: 1.5 }));
   const headM = new THREE.MeshBasicMaterial({ color: '#fffbe8' });
   const drlM = new THREE.MeshBasicMaterial({ color: '#f4f8ff' });
   const tailM = new THREE.MeshBasicMaterial({ color: '#7a0d0d' });
-  const tailDark = new THREE.MeshPhysicalMaterial({ color: '#7a0c14', metalness: 0.25, roughness: 0.08, clearcoat: 1, envMap: env, envMapIntensity: 1.2 });
+  const tailDark = conAmbiente(new THREE.MeshPhysicalMaterial({ color: '#7a0c14', metalness: 0.25, roughness: 0.08, clearcoat: 1, envMap: env, envMapIntensity: 1.2 }));
   const revM = new THREE.MeshBasicMaterial({ color: '#555' });
   const amberM = new THREE.MeshBasicMaterial({ color: '#c77a1c' });
   const whiteM = new THREE.MeshLambertMaterial({ color: '#f0f0ee' }), blueM = new THREE.MeshLambertMaterial({ color: '#1f4aa8' });
@@ -343,7 +350,7 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   tyre.scale(1, 1, 1.25).rotateY(Math.PI / 2);
   const tread = new THREE.CylinderGeometry(WR, WR, 0.2, 28, 1, true).rotateZ(Math.PI / 2);
   const tyreM = new THREE.MeshStandardMaterial({ color: '#151515', roughness: 0.9 });
-  const rimM = new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.9, roughness: 0.25, envMap: env, envMapIntensity: 1.2 });
+  const rimM = conAmbiente(new THREE.MeshStandardMaterial({ color: '#b9bec4', metalness: 0.9, roughness: 0.25, envMap: env, envMapIntensity: 1.2 }));
   const disc = new THREE.CylinderGeometry(0.205, 0.205, 0.06, 24).rotateZ(Math.PI / 2);
   const hub = new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12).rotateZ(Math.PI / 2);
   const spokeG = new THREE.BoxGeometry(0.03, 0.17, 0.035);
@@ -379,29 +386,118 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
 const CAR_MATS = []; let CAR_ENV = null;
 export const GLASS_PM = (tint, cracked = false) => 6 + tint / 2 + (cracked ? 0.5 : 0);
 const uIn = { value: new THREE.Vector2(0.3, 0.05) };   // luce nell'abitacolo: quanta della luce diretta entra, quanta ce n'è comunque (di notte: gli strumenti)
+// (gt64) L'ora del giorno nell'ambiente riflesso, che è dipinto a mezzogiorno: quanto cambiano cielo, orizzonte e strada, dov'è il bagliore
+// del sole basso e di che colore. Lo tiene setCarLevel. Un veicolo esposto al chiuso ha il suo, fermo a mezzogiorno (carMatOwn)
+const AMB = [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3()], AMB_DENTRO = AMB.map((v) => v.clone());
+// finiture della vernice: metallo, ruvidità della base, trasparente. 0 pastello, 1 metallizzata, 2 opaca, 3 perlata (js/tinte.js)
+const VERNICE = [[0, 0.5, 1], [0.5, 0.34, 1], [0.12, 0.62, 0], [0.32, 0.3, 1]];
 const GLSL_CAR = `
-const vec3 G_COL = vec3( 0.0070, 0.0103, 0.0152 );
-const float G_F0 = 0.085, G_ROUGH = 0.06;
+const vec3 G_COL = vec3( 0.0045, 0.0060, 0.0082 );
+const float G_F0 = 0.10, G_ROUGH = 0.06;
+uniform vec3 uAmb[ 5 ];
+vec3 ambTinta( vec3 d ) {
+	vec3 t = mix( mix( uAmb[ 2 ], uAmb[ 1 ], smoothstep( - 0.04, 0.16, d.y ) ), uAmb[ 0 ], smoothstep( 0.18, 0.65, d.y ) );
+	float s = max( dot( d, uAmb[ 3 ] ), 0.0 ); return t + uAmb[ 4 ] * ( s * s * s * s );
+}
 `;
+// la mappa d'ambiente passa da qui per tutti i materiali delle auto. La luce diffusa che dà è poca: quella del cielo c'è già (hemi), come
+// per i muri accanto; sommate, le bianche all'ombra splendevano e le nere diventavano gesso
+const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;', 'return PI * 0.28 * envMapColor.rgb * envMapIntensity * ambTinta( worldNormal );')
+  .replace('return envMapColor.rgb * envMapIntensity;', 'return envMapColor.rgb * envMapIntensity * ambTinta( reflectVec );');
+// i sei lampioni più vicini (js/daynight.js) riflessi nella vernice e nei vetri: un punto e il suo alone, che scorrono sulla scocca passando
+const lampGlsl = () => `
+vec3 lampRiflessi( vec3 p, vec3 r ) {
+	vec3 s = vec3( 0.0 );
+${LAMPS.n ? `	for ( int i = 0; i < ${Math.min(LAMPS.n, 6)}; i ++ ) { vec4 l = uLampP[ i ]; if ( l.w <= 0.0 ) break;
+		vec3 L = l.xyz - p; float d2 = dot( L, L ), c = max( dot( r, L ) * inversesqrt( d2 ), 0.0 ), f = max( 0.0, 1.0 - d2 / ( uLampQ[ i ].w * uLampQ[ i ].w ) );
+		s += uLampQ[ i ].rgb * l.w * f * f * 0.12;   // muri e strada illuminati lì attorno
+		if ( c < 0.8 || uLampQ[ i ].b > 0.75 ) continue;   // il riverbero dei fari sta in mezzo alla strada: non è una lampada che si vede
+		s += uLampQ[ i ].rgb * l.w * ( 9.0 * pow( c, 1400.0 ) + 0.5 * pow( c, 90.0 ) ) / ( 1.0 + d2 * 0.004 ); }` : ''}
+	return s;
+}
+`;
+const conPars = (f) => f.replace('#include <envmap_physical_pars_fragment>', ENV_PARS).replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>' + lampGlsl());
+// materiali della Maestrale che non hanno un rovescio (cromo, plastica, fari): solo l'ambiente dell'ora giusta
+const conAmbiente = (m) => { m.onBeforeCompile = (sh) => { sh.uniforms.uAmb = { value: AMB }; sh.fragmentShader = GLSL_CAR + conPars(sh.fragmentShader); }; m.customProgramCacheKey = () => 'amb'; return m; };
 // pezzi di shader comuni alle vernici (qui e per la Maestrale): rovescio delle lamiere e abitacolo
 const IN_COLOR = `#include <color_fragment>
 	bool isI = vPm > 7.5 || ( uShell > 0.5 && ! gl_FrontFacing ), isG = vPm > 5.5 && vPm < 7.0 && ! isI;
-	if ( isI && vPm < 7.5 ) diffuseColor.rgb = mix( vec3( 0.020, 0.021, 0.024 ), vec3( 0.15, 0.147, 0.138 ), smoothstep( 0.55, 0.9, vUp ) );
+	if ( isI && vPm < 7.5 ) diffuseColor.rgb = mix( vec3( 0.014, 0.015, 0.017 ), vec3( 0.105, 0.103, 0.097 ), smoothstep( 0.55, 0.9, vUp ) );
 	if ( isG ) diffuseColor.rgb = G_COL;`;
 const IN_ROUGH = '#include <roughnessmap_fragment>\n\tif ( isI ) roughnessFactor = 0.85; else if ( isG ) roughnessFactor = G_ROUGH;';
 const IN_METAL = '#include <metalnessmap_fragment>\n\tif ( isI || isG ) metalnessFactor = 0.0;';
 const IN_SPEC = '#include <lights_physical_fragment>\n\tif ( isG ) material.specularColor = vec3( G_F0 );';
 const IN_LIGHT = '#include <lights_fragment_end>\n\tif ( isI ) { reflectedLight.directDiffuse *= uIn.x; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.25; }';
-const patchIn = (f) => f.replace('#include <color_fragment>', IN_COLOR).replace('#include <roughnessmap_fragment>', IN_ROUGH).replace('#include <metalnessmap_fragment>', IN_METAL).replace('#include <lights_physical_fragment>', IN_SPEC).replace('#include <lights_fragment_end>', IN_LIGHT);
+const patchIn = (f) => conPars(f).replace('#include <color_fragment>', IN_COLOR).replace('#include <roughnessmap_fragment>', IN_ROUGH).replace('#include <metalnessmap_fragment>', IN_METAL).replace('#include <lights_physical_fragment>', IN_SPEC).replace('#include <lights_fragment_end>', IN_LIGHT);
+// (gt64) Che cos'è ogni punto di un veicolo, dal tipo pm e dal colore del vertice. Regole generali, valgono per ogni modello:
+//   vernice (1): colore dell'auto, finitura, polvere in basso, tetto nero se c'è; sopra, il trasparente.
+//   dettagli (0): quasi nero (sotto #0b0b0c, come #08090b) = nero lucido, cornici e montanti; grigio neutro fra #90 e #d8 = metallo
+//   (cerchi, maniglie, cromo); il resto è gomma o plastica opaca.
+//   luci (2-5): vetro lucido; il faro grigio è una parabola che specchia, la lampada chiara resta chiara.
+// buio: attributo facoltativo per vertice, 0 aperto … 1 in fondo a una fessura (chi non ce l'ha vale 0); in più, il buio proprio dei
+// fianchi bassi e del sotto, dalla quota
+const CAR_COLOR = IN_COLOR + `
+	bool isV = vPm > 0.5 && vPm < 1.5 && ! isI, isL = vPm > 1.5 && vPm < 5.5 && ! isI; float cF = floor( vFin.x + 0.5 ), cM = 0.0, cR = 0.62, cC = 0.0, cS = 0.05, cO = 1.0, hiV = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
+	if ( ! isI ) {
+		cO = 1.0 - 0.85 * vBuio; if ( uShell > 0.5 && vPm > 0.5 ) cO *= mix( 0.58, 1.0, smoothstep( 0.1, 0.62, vY ) ) * ( 1.0 + 0.5 * min( vUp, 0.0 ) );
+		float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
+		if ( isV ) {
+			if ( vFin.z > 0.5 ) { float t = smoothstep( - 0.008, 0.008, vY - vFin.z ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.0036, 0.0040, 0.0052 ), t ); if ( t > 0.5 ) cF = 0.0; }
+			if ( cF < 0.5 ) { cM = 0.0; cR = 0.5; cC = 1.0; } else if ( cF < 1.5 ) { cM = 0.5; cR = 0.34; cC = 1.0; } else if ( cF < 2.5 ) { cM = 0.12; cR = 0.62; } else { cM = 0.32; cR = 0.3; cC = 1.0; }
+			float p = vFin.y * ( 0.12 + 0.88 * smoothstep( 0.62, 0.16, vY + 0.05 * sin( vLoc.z * 5.3 + vLoc.x ) ) + 0.35 * smoothstep( 0.75, 1.0, vUp ) );
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.155 ), p ); cM *= 1.0 - p; cR = mix( cR, 0.85, p ); cC *= 1.0 - min( 1.0, 1.5 * p ); cS += 0.35 * p;
+		} else if ( isL ) { cC = 1.0; cR = 0.3; if ( vPm < 2.5 && hi < 0.8 && hi - lo < 0.2 * hi ) { cM = 0.9; cR = 0.16; diffuseColor.rgb *= 0.5; } }
+		else if ( ! isG ) { if ( hi < 0.0033 ) { cR = 0.35; cC = 1.0; } else if ( hi > 0.27 && hi < 0.7 && hi - lo < 0.22 * hi ) { cM = 0.85; cR = 0.3; } else if ( hi < 0.02 ) cR = 0.92; }
+	}`;
+const CAR_ROUGH = '#include <roughnessmap_fragment>\n\troughnessFactor = isI ? 0.85 : isG ? G_ROUGH : cR;';
+const CAR_METAL = '#include <metalnessmap_fragment>\n\tmetalnessFactor = isI || isG ? 0.0 : cM;';
+// metallizzata: di sbieco si scurisce; perlata: di sbieco vira al chiaro e freddo
+const CAR_SPEC = IN_SPEC + `
+	float cN = saturate( dot( normal, normalize( vViewPosition ) ) );
+	if ( isV && cF < 0.5 ) { material.specularColor *= 1.0 - 0.8 * cC; material.diffuseColor *= 1.08; }   // pastello: sotto il trasparente il colore non ha un riflesso suo, che lo velava di grigio
+	if ( isV && cF > 0.5 ) { float w = 1.0 - cN;
+		if ( cF < 1.5 ) { float k = mix( 1.32, 0.72, w * sqrt( w ) ); material.diffuseColor *= k; material.specularColor *= k; }
+		else if ( cF > 2.5 ) { vec3 v = mix( diffuseColor.rgb, vec3( 0.42, 0.50, 0.62 ), 0.55 ); material.diffuseColor = mix( material.diffuseColor, v * 0.7, w * w ); material.specularColor = mix( material.specularColor, v, 0.75 * w ); } }`;
+// il trasparente: una seconda pelle liscia sopra il colore. Costa un campione in più della mappa d'ambiente, più il sole (con la sua ombra)
+// e i lampioni. Luce del cielo e riflessi si spengono dove il pezzo sta al buio
+const CAR_LIGHT = IN_LIGHT + `
+	if ( ! isI ) {
+		if ( isV ) reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * ( 0.4 + 0.6 * diffuseColor.rgb / max( hiV, 1e-3 ) ), 0.45 * cM * 2.0 * ( 1.0 - min( uAmb[ 4 ].x, 1.0 ) ) );   // le scaglie mescolano i riflessi: di giorno l'argento resta freddo
+		reflectedLight.indirectDiffuse *= cO; reflectedLight.indirectSpecular *= cO; reflectedLight.directDiffuse *= 0.4 + 0.6 * cO; reflectedLight.directSpecular *= cO;
+		if ( cC > 0.02 ) {
+			float w = 1.0 - cN, w2 = w * w, F = ( 0.04 + 0.96 * w2 * w2 * w ) * cC, r = min( cS + geometryRoughness, 1.0 );
+			vec3 s = getIBLRadiance( geometryViewDir, normal, r ) * mix( 0.35, 1.0, cO );
+#if NUM_DIR_LIGHTS > 0
+			vec3 h = normalize( directLight.direction + geometryViewDir ); float a = pow2( max( r, 0.09 ) ), nl = saturate( dot( normal, directLight.direction ) );
+			s += directLight.color * min( 0.25 * D_GGX( a, saturate( dot( normal, h ) ) ) * nl, 24.0 );
+#endif
+			s += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) );
+			float k = 1.0 - F; reflectedLight.directDiffuse *= k; reflectedLight.indirectDiffuse *= k; reflectedLight.directSpecular *= k; reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * k + s * F;
+		}
+	}`;
+// il colore della vernice di un veicolo guidabile: assegnandogli un colore ne ricava da sé finitura, polvere e tetto (js/tinte.js).
+//   per(v)          il veicolo (voce di VEHICLES): vecchio o da lavoro = più impolverato, bicolore = tetto nero
+//   finitura(f)     elaborazioni: OPACA o PERLA (js/tinte.js) al posto di quella del colore; null torna quella di serie
+export class Tinta extends THREE.Color {
+  constructor(su) { super(1, 1, 1); this.su = su; this.v = null; this.f = null; this.a = [0, 0, 0]; }
+  clone() { return new THREE.Color().copy(this); }
+  per(v) { this.v = v; return this; }
+  finitura(f) { this.f = f; this.su(f ?? this.a[0], this.a[1], this.a[2]); return this; }
+  setHex(h, cs) { super.setHex(h, cs); if (this.su) { const q = aspetto(this.getHex(), this.v); this.a = [q.f, q.pol, q.tetto]; this.finitura(this.f); } return this; }
+  setRGB(r, g, b, cs) { super.setRGB(r, g, b, cs); if (this.su) { const nero = r + g + b < 0.2; this.a = [nero ? 2 : 0, nero ? 0.3 : 0, 0]; this.su(...this.a); } return this; }   // bruciata: opaca e cenere
+  setStyle(s, cs) { const c = new THREE.Color().setStyle(s, cs); return this.setHex(c.getHex()); }
+}
+const patchCar = (f) => conPars(f).replace('#include <color_fragment>', CAR_COLOR).replace('#include <roughnessmap_fragment>', CAR_ROUGH).replace('#include <metalnessmap_fragment>', CAR_METAL).replace('#include <lights_physical_fragment>', CAR_SPEC).replace('#include <lights_fragment_end>', CAR_LIGHT);
 // il rovescio come rivestimento interno su un materiale qualunque (la vernice e le finiture della Maestrale)
 export function insideOf(m, key) {
   m.side = THREE.DoubleSide; m.shadowSide = THREE.BackSide;
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uIn = uIn;
+    sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };
     sh.vertexShader = 'varying float vUp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvUp = normal.y;');
-    sh.fragmentShader = GLSL_CAR + 'uniform vec2 uIn;\nvarying float vUp;\nconst float vPm = 1.0, uShell = 1.0;\n' + patchIn(sh.fragmentShader).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y;');
+    sh.fragmentShader = GLSL_CAR + 'uniform vec2 uIn;\nvarying float vUp;\nconst float vPm = 1.0, uShell = 1.0;\n' + patchIn(sh.fragmentShader).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y;')
+      .replace('#include <opaque_fragment>', '\tif ( ! isI ) outgoingLight += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) ) * F_Schlick( vec3( 0.04 ), 1.0, saturate( dot( normal, geometryViewDir ) ) ) * material.clearcoat;\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => 'carin|' + key; return m;
+  m.customProgramCacheKey = () => 'carin2|' + key; return m;
 }
 // riserva di vernici (gt52): un veicolo che sparisce rende la sua al posto di buttarla. Buttandola, se era l'ultima di quel
 // tipo, three.js liberava anche lo shader compilato, e al prossimo urto con un'auto del traffico andava ricompilato da
@@ -410,26 +506,27 @@ const CAR_POOL = [];
 export function freeCarMat(m) {
   if (!m) return;
   if (m.defines && m.defines.USE_ILAMP !== undefined) { m.dispose(); return; }
-  const u = m.userData.u; u.uLamp.value.set(0, 0, 0); u.uPaint.value.setRGB(1, 1, 1);
+  const u = m.userData.u; u.uLamp.value.set(0, 0, 0); u.uPaint.value.f = null; u.uPaint.value.per(null).setRGB(1, 1, 1); u.uAmb.value = AMB;
   u.uShell.value = 1;
   m.envMapIntensity = 1.1 * CAR_K; if (!CAR_MATS.includes(m)) { m.envMap = CAR_ENV; CAR_MATS.push(m); m.needsUpdate = true; }
   if (CAR_POOL.length < 48 && !CAR_POOL.includes(m)) CAR_POOL.push(m); else { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); }   // oltre la riserva: lo shader resta vivo con quelle in riserva
 }
 export function carMaterial(ilamp = false) {
   if (!ilamp && CAR_POOL.length) return CAR_POOL.pop();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.3, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.5, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+  m.index0AttributeName = 'position';   // l'attributo buio può mancare: non deve finire al posto 0
   if (ilamp) m.defines = { USE_ILAMP: '' };   // traffico: per istanza 1 = stop accesi, + 2 = lampeggianti in funzione, + 4 = vicina (il vetro lo disegna js/glass.js, qui non c'è)
-  const u = m.userData.u = { uPaint: { value: new THREE.Color(1, 1, 1) }, uLamp: { value: new THREE.Vector3(0, 0, 0) }, uShell: { value: 1 } };
+  const fin = new THREE.Vector3(), u = m.userData.u = { uPaint: { value: new Tinta((f, pol, tetto) => fin.set(f, pol, tetto)) }, uFin: { value: fin }, uAmb: { value: AMB }, uLamp: { value: new THREE.Vector3(0, 0, 0) }, uShell: { value: 1 } };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp; sh.uniforms.uShell = u.uShell; sh.uniforms.uIn = uIn;
-    sh.vertexShader = 'attribute float pm;\nuniform vec3 uPaint;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute float iLamp;\nvarying float vIL;\n#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz, isP );\n#else\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), uPaint, isP );\n#endif')
+    sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp; sh.uniforms.uShell = u.uShell; sh.uniforms.uIn = uIn; sh.uniforms.uFin = u.uFin; sh.uniforms.uAmb = u.uAmb;
+    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nuniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute float iLamp;\nvarying float vIL;\n#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ); vFin = iA * vec3( 1.0, 0.025, 0.02 );\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), instanceColor.xyz - 2.0 * iA, isP );\n#else\n\tvFin = uFin; vColor.xyz = color.xyz * mix( vec3( 1.0 ), uPaint, isP );\n#endif')
       // traffico: vicino il vetro opaco si ritira in un punto (al suo posto quello trasparente), lontano si ritira l'abitacolo
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp > 3.5 ) ) transformed = vec3( 0.0 );\n#endif');
-    sh.fragmentShader = GLSL_CAR + 'uniform vec3 uLamp;\nuniform float uShell;\nuniform vec2 uIn;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + patchIn(sh.fragmentShader).replace('#include <emissivemap_fragment>',
+    sh.fragmentShader = GLSL_CAR + 'uniform vec3 uLamp;\nuniform float uShell;\nuniform vec2 uIn;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\n#define vY vLoc.y\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + patchCar(sh.fragmentShader).replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y; else totalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * lb + ls * fl * 4.0 ); }');
   };
-  m.customProgramCacheKey = () => (ilamp ? 'carpm4i' : 'carpm4');
+  m.customProgramCacheKey = () => (ilamp ? 'carpm5i' : 'carpm5');
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }
@@ -444,7 +541,7 @@ function glassMaterial(batched, dark = 0) {   // dark: pellicola scura in più (
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float pm;\nvarying float vPm;\nvarying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vLoc = position;');
-    sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn;   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
+    sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
     sh.fragmentShader = GLSL_CAR + `uniform vec2 uIn;
 uniform float uTint;
 varying float vPm;
@@ -453,25 +550,36 @@ vec2 gCell( vec2 c ) { return fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), 
 float gWeb( vec2 p ) { vec2 b = floor( p ); float a1 = 9.0, a2 = 9.0;
 	for ( int j = - 1; j <= 1; j ++ ) for ( int i = - 1; i <= 1; i ++ ) { vec2 c = b + vec2( float( i ), float( j ) ); float d = distance( p, c + gCell( c ) ); if ( d < a1 ) { a2 = a1; a1 = d; } else if ( d < a2 ) a2 = d; }
 	return 1.0 - smoothstep( 0.02, 0.09, a2 - a1 ); }
-` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-	diffuseColor.rgb = G_COL; float gT = ( vPm - 6.0 ) * 2.0; bool gC = gT > 1.0; if ( gC ) gT -= 1.0; gT = mix( gT, 0.97, uTint );
+` + conPars(sh.fragmentShader).replace('#include <color_fragment>', `#include <color_fragment>
+	diffuseColor.rgb = G_COL; float gT = ( vPm - 6.0 ) * 2.0; bool gC = gT > 1.0; if ( gC ) gT -= 1.0;
+	gT = 0.52 + 0.14 * smoothstep( 0.2, 0.36, gT ) + 0.21 * smoothstep( 0.36, 0.5, gT ) + 0.03 * smoothstep( 0.5, 0.56, gT );   // (gt64) dalla tinta della lastra (js/vehicles.js, TINT: serve anche ai danni e non cambia) a quanto copre
+	gT = mix( gT, 0.97, uTint );
 	float gW = 0.0; if ( gC ) { vec2 q = vec2( abs( vLoc.x ) > 0.62 && abs( normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ).x ) > 0.6 ? vLoc.z : vLoc.x, vLoc.y * 1.6 + vLoc.z * 0.4 ); gW = max( gWeb( q * 7.0 ), 0.55 * gWeb( q * 17.0 + 3.7 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.68 ), 0.12 + 0.88 * gW ); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = G_ROUGH + 0.3 * gW;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
 	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( smoothstep( 22.0, 36.0, length( vViewPosition ) ), 0.6 * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 : 0.0 ) );
+	totalSpecular += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) ) * ( G_F0 + 0.8 * gF );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
   };
-  m.customProgramCacheKey = () => (batched ? 'glass3b' : 'glass3');
+  m.customProgramCacheKey = () => (batched ? 'glass4b' : 'glass4');
   CAR_MATS.push(m); return m;
 }
 export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true);
 export const GLASS_T = [0.35, 0.65, 0.92].map((k) => glassMaterial(false, k));   // vetri scurati in officina: leggeri, scuri, neri
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
 let CAR_K = 1;
-export function setCarLevel(k) { CAR_K = k; for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; uIn.value.set(0.3, 0.05 + 0.5 * Math.max(0, 1 - k)); }
+const _g = { top: new THREE.Color('#3f7fc4'), hor: new THREE.Color('#c9dbe8'), hs: new THREE.Color('#dfeeff'), hg: new THREE.Color('#8a7f6a') };   // il mezzogiorno di js/daynight.js, a cui è dipinto l'ambiente
+export function setCarLevel(k) {
+  CAR_K = k; for (const m of CAR_MATS) m.envMapIntensity = 1.1 * k; uIn.value.set(0.3, 0.05 + 0.5 * Math.max(0, 1 - k));
+  // (gt64) cielo, orizzonte e strada di quest'ora rispetto a mezzogiorno. L'intensità (k) c'è già: qui si divide
+  const q = 1 / k, h = DN.hemiI / 1.25, r = (o, a, b, m) => o.set(a.r / b.r * m, a.g / b.g * m, a.b / b.b * m), tr = Math.max(0, 1 - DN.day - DN.night);
+  r(AMB[0], DN.top, _g.top, q); r(AMB[1], DN.hor, _g.hor, q * (0.35 + 0.65 * h)); r(AMB[2], DN.hemiSky, _g.hs, q * h * 0.55); AMB[2].addScaledVector(_v.set(DN.light.r, DN.light.g, DN.light.b), q * 0.45 * DN.lightI / 2.6);   // la strada: metà luce del cielo, metà del sole
+  AMB[3].set(DN.sunDir.x, Math.max(0.04, DN.sunDir.y), DN.sunDir.z).normalize(); AMB[4].set(DN.light.r, DN.light.g, DN.light.b).multiplyScalar(q * 1.5 * tr * DN.sunGlow);
+}
+const _v = new THREE.Vector3();
 export function setCarEnv(env) { CAR_ENV = env; for (const m of CAR_MATS) { m.envMap = env; m.needsUpdate = true; } }
 // una vernice che non segue più il cielo di fuori (veicoli esposti negli interni): la si regola e la si libera da sé
-export function carMatOwn(m) { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); return m; }
+export function carMatOwn(m) { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); if (m.userData.u) m.userData.u.uAmb.value = AMB_DENTRO; return m; }
 export { lin, cr };

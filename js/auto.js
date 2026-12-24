@@ -46,7 +46,7 @@ const SPECCHIO = [0, 1, 3, 2, 5, 4, 6, 7, 8];
 // niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14) → attributo pm (js/models.js, GLASS_PM)
 function monta(E, vetri) {
   let nv = 0, ni = 0; for (const e of E) { nv += e.b.nv * 2; ni += e.b.ni; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3);
   let v = 0, i = 0, g = 0, gv = 0;
   for (const giro of [0, 1]) {
     if (giro) { g = i; gv = v; }
@@ -61,8 +61,8 @@ function monta(E, vetri) {
             pos[o] = sx * b.pos[j * 3] * b.k * kx + t[0]; pos[o + 1] = b.pos[j * 3 + 1] * b.k * kr + t[1]; pos[o + 2] = b.pos[j * 3 + 2] * b.k * kr + t[2];
             let x = b.nor[j * 2] / 32767, y = b.nor[j * 2 + 1] / 32767; const w = 1 - Math.abs(x) - Math.abs(y); if (w < 0) { const X = x; x = (1 - Math.abs(y)) * (X < 0 ? -1 : 1); y = (1 - Math.abs(X)) * (y < 0 ? -1 : 1); }
             const l = Math.hypot(x, y, w) || 1; nor[o] = sx * x / l; nor[o + 1] = y / l; nor[o + 2] = w / l;
-            const m = b.pm[j], ao = b.col[j * 4 + 3] / 255; pm[k] = m < 10 ? m : vetri[m] ?? 0;
-            if (rim && b.pez[j] === 1) { col[o] = rim.r * ao; col[o + 1] = rim.g * ao; col[o + 2] = rim.b * ao; } else { col[o] = LIN[b.col[j * 4]] * ao; col[o + 1] = LIN[b.col[j * 4 + 1]] * ao; col[o + 2] = LIN[b.col[j * 4 + 2]] * ao; }
+            const m = b.pm[j]; pm[k] = m < 10 ? m : vetri[m] ?? 0; bui[k] = 1 - b.col[j * 4 + 3] / 255;   // buio cotto: a parte dal colore, da cui il materiale riconosce gomma, metallo e nero lucido (js/models.js)
+            if (rim && b.pez[j] === 1) { col[o] = rim.r; col[o + 1] = rim.g; col[o + 2] = rim.b; } else for (let c = 0; c < 3; c++) col[o + c] = LIN[b.col[j * 4 + c]];
           }
           idx[i++] = k;
         }
@@ -70,7 +70,7 @@ function monta(E, vetri) {
     }
   }
   const G = new THREE.BufferGeometry(), A = (a, n) => new THREE.BufferAttribute(a.slice(0, v * n), n);
-  G.setAttribute('position', A(pos, 3)); G.setAttribute('normal', A(nor, 3)); G.setAttribute('color', A(col, 3)); G.setAttribute('pm', A(pm, 1));
+  G.setAttribute('position', A(pos, 3)); G.setAttribute('normal', A(nor, 3)); G.setAttribute('color', A(col, 3)); G.setAttribute('pm', A(pm, 1)); G.setAttribute('buio', A(bui, 1));
   G.setIndex(new THREE.BufferAttribute(v < 65536 ? Uint16Array.from(idx) : idx, 1)); G.computeBoundingSphere();
   if (g < i) G.userData.gStart = g; G.userData.gVert = gv; G.userData.pz = pz; return G;
 }

@@ -9,6 +9,7 @@ import { propGeos, umbrellaGeos } from './models.js?v=gt64';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt64';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt64';
 import { autoDi } from './auto.js?v=gt64';
+import { tintaIstanza } from './tinte.js?v=gt64';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt64';
 import { PorticoBuilder } from './portici.js?v=gt64';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt64';
@@ -778,7 +779,7 @@ export class World {
           slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
         } else { set = S.lo; slot = nl++; }
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(-c._p, c[2], -c._r, 'YXZ'); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
-        for (const m of set) { m.setMatrixAt(slot, mm); col.setHex(c[3]); m.setColorAt(slot, col); }
+        for (const m of set) { m.setMatrixAt(slot, mm); tintaIstanza(col, c[3], VEHICLES[c._v]); m.setColorAt(slot, col); }
         if (c._b) c._b.parts = set.map((m) => [m, slot]);
       }
       const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
@@ -1309,7 +1310,7 @@ export class World {
     for (const items of byLo.values()) {
       const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] !== undefined ? c[5] + 0.3 : c._n ? this.groundAt(c[0], c[1]) + 0.3 : 1e9); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
         o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
-      const cf = (c, cc) => { cc.setHex(c[3]); };
+      const cf = (c, cc) => { tintaIstanza(cc, c[3], VEHICLES[c._v]); };
       t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null; yield;
