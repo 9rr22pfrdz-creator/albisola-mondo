@@ -5,6 +5,7 @@ from auto_base import *
 GOMMA, ANELLO, BATTISTRADA, SOLCO, FONDO, DISCO = (24, 24, 25), (40, 40, 41), (31, 31, 32), (15, 16, 18), (16, 16, 17), (150, 153, 157)
 # misure: raggio e larghezza della gomma con cui il disegno è fatto (il gioco li scala su ogni auto), quota del cerchio nella ruota, colore della pinza.
 # n razze (coppia: ognuna doppia, aperta di `apre` radianti), mozzo e larghezze in quote del raggio del cerchio, col faccia, fianco delle razze.
+# tappo: raggio del coprimozzo in rilievo (quota del cerchio), che copre i bulloni; senza, un tappo piccolo coi bulloni a vista
 # lati: quanti lati ha il giro nel modello vicino (di norma 20; con 16 una ruota passa da 246 a circa 200 triangoli, e sono quattro)
 CERCHI = {
     'razze10': dict(n=10, mozzo=.27, dentro=.120, fuori=.175, col=(192, 195, 199), lato=(98, 100, 104), bordo=(196, 199, 203), misure=dict(quota=.715)),
@@ -52,7 +53,8 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
     # mozzo: un disco un po' bombato, cinque bulloni scuri, il tappo chiuso e liscio
     def disco(q, x0, x1, m, col, pez=1, g=0): p = [f(i / m * 2 * math.pi + g, q, x0) for i in range(m)]; o = (x1, 0, 0); T = [[o, p[(i + 1) % m], p[i]] for i in range(m)]; Z.add(T, ammorbidisci(T, 50), col=col, pez=pez)
     q = D['mozzo'] * c; disco(q, xf - .004, xf + (.004 if hi else .003), 20 if hi else 8, D['col'])
-    if hi:
+    if 'tappo' in D: t = c * D['tappo']; col = tuple(int(v * .93) for v in D['col']); giro(Z, [(xf + .014, t * .82), (xf + .010, t), (xf - .004, t)][::1 if hi else 2], 20 if hi else 8, col=col, pez=1, liscia=50); disco(t * .82, xf + .014, xf + .016, 20 if hi else 8, col)
+    elif hi:
         ch = sum(D['col']) > 300; m = 14; giro(Z, [(xf + .0095, c * .105), (xf + .002, c * .125)], m, col=D['col'], pez=1); disco(c * .105, xf + .0095, xf + .0125, m, tuple(int(v * .86) for v in D['col']) if ch else (84, 86, 90))
         for i in range(5):
             t = i / 5 * 2 * math.pi + math.pi / 2 + math.pi / 5; o = np.array(f(t, c * .195, 0)); m = 6; p = [o + np.array(f(j / m * 2 * math.pi, .0085, xf + .006)) for j in range(m)]; Z.add([[p[0], p[j + 1], p[j]] for j in range(1, m - 1)], col=(52, 53, 56) if ch else (120, 123, 127))

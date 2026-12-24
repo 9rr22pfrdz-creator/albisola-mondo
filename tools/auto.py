@@ -17,6 +17,7 @@
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
 #   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno)
+#   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -28,7 +29,7 @@ from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
-    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su ruota larga_ruota ruota_dentro luce ala guidata vicina lontana""".split())
+    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -422,7 +423,7 @@ class Auto:
         lu = s.giro(T['lunotto'], s.VC); f.regione(lu, col=LUCIDO) if K['fuga'] else f.regione(lu, pm=13, col=VETRO); ym = (min(a[2] for a in T['lunotto']) + max(a[2] for a in T['lunotto'])) / 2; vi = [('r', a[1] - .028 * (a[1] > .1), a[2] + (.026 if a[2] < ym else -.030), *a[3:]) for a in T['lunotto']]; K['fuga'] and f.regione(s.giro(vi, s.VC), pm=13, col=VETRO)
         s.aperture(f, T['coda_ap'], s.VC); t = T['targa_post']; g = t.get('giu', .014) if K['pareti'] else 0; K['fuga'] and f.regione(s.giro(t['tasca'], s.VC), pm=t.get('pm', 1), col=t.get('col', BIANCO), giu=g, buio=.75, muro=dict(pm=t.get('pm', 1), col=t.get('col', BIANCO), buio=.6)); s.targa(f, s.q(t['y']), .055, RE, g, t.get('pezzo'))
         if t.get('listello') and K['fuga']: x, y, h, col = t['listello']; f.regione(s.giro([('r', 0, y + h), ('r', x, y + h, .004), ('r', x, y - h, .004), ('r', 0, y - h)], s.VC), col=col, giu=g - .020 if K['pareti'] else 0, muro=dict(col=PLAST))   # il listello sopra la targa, con la maniglia sotto
-        s.cl and s.archi_clad(f, s.a4, s.c3, s.i3, S.zp); s.fuga(f, gi, 1); s.fanale(f); f.fai(s.Z)
+        s.cl and s.archi_clad(f, s.a4, s.c3, s.i3, S.zp); s.fuga(f, gi, 1); T.get('portellone_fuga') and K['minuti'] and s.fuga(f, unisci(s.tf, s.po), 1); s.fanale(f); f.fai(s.Z)
     # ---- fanale: guscio bombato che sporge dalla lamiera, dentro un bordo nero
     def fanale(s, f):
         T = s.T; base = dict(col=(116, 9, 14), bordo=.0045, sporge=.014, strisce=(), anelli=()); L = [(unisci(s.fn1, s.fn2), s.fnd, {'pezzo': 0, **T['fanale_dentro']})] if T.get('fanale') else []

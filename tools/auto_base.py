@@ -158,7 +158,7 @@ class Falda:
         x0, x1 = (-.5, .5) if lato == 0 else (0, lato); nastro = lambda a, c: s.sulx(np.concatenate([p + b * larga * (x0 + (x1 - x0) * a), (p + b * larga * (x0 + (x1 - x0) * c))[::-1]]))
         if not prof: return s.regione(nastro(0, 1), **{'pm': 0, 'col': (7, 7, 8), 'buio': 1., **k})
         # solco vero: due bordi smussati del colore della lamiera che scendono, e il fondo scuro
-        s.regione(nastro(0, 1), pm=smusso[0], col=smusso[1], buio=1.); s.reg[-1]['conca'] = len(s.reg); return s.regione(nastro(.24, .72), **{'pm': 0, 'col': (7, 7, 8), 'buio': .5, **k, 'giu': prof})
+        s.regione(nastro(0, 1), pm=smusso[0], col=smusso[1], buio=1.); s.reg[-1]['conca'] = len(s.reg); s.reg[-1]['segue'] = smusso == (1, BIANCO); s.regione(nastro(.24, .72), **{'pm': 0, 'col': (7, 7, 8), 'buio': .5, **k, 'giu': prof}); s.reg[-1]['solco'] = True; return s
     def sulx(s, p):
         if s.centro: p[:, 0] = np.where(p[:, 0] < 3e-4, 0, p[:, 0])
         return p
@@ -222,6 +222,13 @@ class Falda:
         rid = np.zeros(len(f), int); pid = np.zeros(len(f), int) + PZ[0][1]
         for i, r in enumerate(R[1:], 1): rid[dentro(c, r['uv'])] = i
         for q, z in PZ[1:]: pid[dentro(c, q)] = z
+        for i, r in enumerate(R[:]):   # dove una fuga attraversa un pezzo non verniciato (archi, soglie, inserti) i suoi bordi ne prendono colore e quota: sulla plastica nera non resta un filo in tinta
+            if not r.get('segue') or not (rid == i).any(): continue
+            k = np.nonzero(rid == i)[0]; w = np.zeros(len(k), int)
+            for j in range(1, i):
+                if 'segue' not in R[j] and 'solco' not in R[j] and not R[j]['via']: w[dentro(c[k], R[j]['uv'])] = j
+            for j in np.unique(w[w > 0]):
+                if R[j]['pm'] == 0: R.append(dict(r, col=R[j]['col'], pm=0, giu=R[j]['giu'])); rid[k[w == j]] = len(R) - 1
         # verso dei triangoli: fuori secondo la normale della superficie
         p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; f[w] = f[w][:, ::-1]; p = P3[f]
         # normali per spigolo prese appena dentro il triangolo: sulle pieghe si dividono, altrove si fondono
