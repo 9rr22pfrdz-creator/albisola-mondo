@@ -127,6 +127,7 @@ const CONTESTO = ([ctx, att]) => {
     await premi('rb'); await foto('4-comandi'); await premi('giu'); await premi('a'); dice(await ev(() => window.__game.PAUSA.cima.p.t === 'Controller'), 'pagina Controller'); await foto('5-controller');
     for (const [i, n] of [[1, 'piedi'], [3, 'auto'], [7, 'aereo'], [11, 'menu']]) { await ev((k) => window.__game.PAUSA.segna(k), i); await attesa(80); await foto('5-' + n); }
     await ev(() => { window.__game.JOY.opt().padG = 'forme'; window.__game.PAUSA.segna(1); window.__game.PAUSA.disegna(); }); await foto('6-forme'); await ev(() => { window.__game.JOY.opt().padG = 'posizione'; window.__game.PAUSA.disegna(); }); await foto('6-posizione'); await ev(() => { window.__game.JOY.opt().padG = 'auto'; });
+    if (TEL) { await ev(() => { window.__game.PAUSA.segna(1); window.__P.leva(0, 0, 0, 1); }); await attesa(500); dice(await ev(() => document.querySelector('#pzDet').scrollTop > 30), 'la levetta destra scorre il riquadro lungo'); await ev(() => window.__P.via()); }
     dice(await ev(() => { const E = document.querySelector('#pzDet'); return E.scrollWidth <= E.clientWidth + 1; }), 'il riquadro del controller sta nella sua colonna');
     await premi('b'); await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await attesa(500); dice(await ev(() => !window.__game.PAUSA.open && !window.__F.has('fari') && !window.__game.ST.paused), 'il tasto che chiude il menu, tenuto, non tocca i fari'); await ev(() => window.__P.via()); await attesa(200);
     // mappa
