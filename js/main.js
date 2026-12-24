@@ -40,7 +40,7 @@ import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt65';
 import { Explosives } from './explosives.js?v=gt65';
 import { loadSignFonts } from './signs.js?v=gt65';
 import { Campi } from './campo.js?v=gt65';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt65';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt65';
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt65';
 import { garLocal, WT as GWT } from './garages.js?v=gt65';
 import { Interior } from './interior.js?v=gt65';
@@ -152,7 +152,7 @@ scene.add(sun, sun.target);
 const beam = OPT.q === 'low' ? null : new THREE.SpotLight('#fff0d2', 0, 85, 0.85, 1, 1.5);   // un fascio largo e morbido
 if (beam) scene.add(beam, beam.target);
 const beamPool = new THREE.Mesh(new THREE.PlaneGeometry(9, 17).rotateX(-Math.PI / 2).translate(0, 0.05, 9.5), lightMaterial('#fff0d2', beam ? 0.35 : 0.9));
-beamPool.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); beamPool.frustumCulled = false; beamPool.renderOrder = 3; scene.add(beamPool);
+beamPool.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); beamPool.frustumCulled = false; beamPool.renderOrder = MACCHIE; scene.add(beamPool);
 // cielo: sfumatura, sole con l'alone caldo di alba e tramonto, luna e stelle di notte
 const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,

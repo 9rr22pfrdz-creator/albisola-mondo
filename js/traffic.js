@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt65';
 import { carMaterial, freeCarMat } from './models.js?v=gt65';
 import { tintaIstanza } from './tinte.js?v=gt65';
-import { DN, lightMaterial } from './daynight.js?v=gt65';
+import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt65';
 import { MANOVRE } from './manovre.js?v=gt65';
 import { pendenza } from './ombre.js?v=gt65';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt65';
@@ -1212,7 +1212,7 @@ export class Traffic {
   }
   makeBeams() {
     const g = new THREE.PlaneGeometry(8, 15).rotateX(-Math.PI / 2).translate(0, 0.06, 8.3); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = false; m.renderOrder = 3; this.scene.add(m); return m;
+    const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
   }
   // toglie tutte le auto (traffico spento)
   clear() { for (const c of this.cars) { c.dead = true; this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
