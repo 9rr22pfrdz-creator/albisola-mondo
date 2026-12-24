@@ -7,14 +7,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lin = (hex) => new THREE.Color(hex);
 const BUST = 0.92;   // dall'anca alla cima dei capelli, col busto dritto
 // posto di guida di una forma P (js/vehicles.js, SHAPES): x di lato (+x lato guida), z dell'anca, h altezza dell'anca, zb/zf vano
-// della portiera, rec quanto è sdraiato lo schienale (nelle auto basse ci si sdraia, se no la testa esce dal tetto), roof tetto utile
+// della portiera, rec quanto è sdraiato lo schienale (nelle auto basse ci si sdraia, se no la testa esce dal tetto), roof tetto utile, piedi quanto possono andare avanti le caviglie (dall'anca)
 export function seatFit(P) {
   if (P.fit) return P.fit;
   const F = P.F ?? P.L / 2, R = P.R ?? -F;
   const zb = P.bz ?? F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), zf = P.zf ?? F - P.dA - 0.12;
   const h = clamp(Math.min(P.hb - 0.42, P.hr - 0.98), P.y0 + 0.13, 1.6), room = P.hr - 0.05 - h;
   const rec = clamp(Math.acos(clamp(room / BUST, 0.7, 1)), 0.1, 0.62);
-  return (P.fit = { x: P.W * (P.bus ? 0.62 : 0.45), z: zb + 0.3 * (zf - zb), h, zb, zf, rec, F, R, roof: P.hr });
+  return (P.fit = { x: P.W * (P.bus ? 0.62 : 0.45), z: zb + 0.3 * (zf - zb), h, zb, zf, rec, F, R, roof: P.hr, piedi: P.sola ? 0.7 * (zf - zb) - 0.22 : 9 });   // sola: davanti alla portiera c'è il vano della ruota, i piedi stanno sotto il sedile
 }
 // volante: centro e raggio (sistema del veicolo); lo impugnano le mani di chi guida
 export function wheelAt(P) {

@@ -405,7 +405,7 @@ export class Traffic {
       const lib = 14 + A.vmax * 0.7; let busy = false; for (const q of this.cars) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < (q.idle > 6 ? 26 : lib)) { busy = true; break; } if (busy) continue;
       for (const L of [this.obst, this.obst2]) for (const q of L) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 14) { busy = true; break; } if (busy) continue;
       const k = trafficVehicle(Math.random(), A.rank < 7 || A.hw < 3), V = VEHICLES[k]; if (V.big && (A.rank < 6 || A.hw < 2.7)) continue;
-      if (V.bici && A.rank >= 9) continue;   // biciclette: non sulle strade veloci
+      if (V.bici && A.rank >= 9 || V.lento && A.vmax > 17) continue;   // biciclette e tre ruote: non sulle strade veloci
       const sh = this.shape(k); if (!sh.free.length) continue;
       const c = this.make(k, A, s), v = this.vie.get(this.via(A)); if (v) v.n++; return !!c;   // polizia, pompieri e ambulanze girano a sirena spenta: in servizio solo se mandati (dispatch)
     }
@@ -426,6 +426,7 @@ export class Traffic {
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
       c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); if (V.big) c.th += 0.25; c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
       if (V.bici) { c.bici = true; c.vtop = 4.2 + Math.random() * 3.6; c.acc = 1.1; c.s0 = 1.3; }   // ciclisti: 15-28 km/h, partenze lente
+      if (V.lento) { c.lento = true; c.vtop = 12.5 + Math.random() * 3; c.acc = 1.2; }   // il tre ruote: 45-56 km/h, e se può la strada veloce non la prende
       c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf, c.vtop || 1e9) * 0.85;
       this.cars.push(c); A.cars.push(c); this.tA.push(A); this.paint(c); return c;
     }
@@ -504,7 +505,7 @@ export class Traffic {
         if (dot > 0.7) q *= 2.2; else if (dot < -0.5) q *= 0.12;
         if (B.name === A.name) q *= 1.4;
         if (A.f & RB) q = B.f & RB ? (ring > 5 ? 0.15 : 1.6) : (ring < 2 ? 0.6 : 2) * (B.rank >= 6 ? 1.5 : 0.7);   // in rotonda si esce presto
-        if (c.big && B.rank < 6 && B.hw < 2.7) q *= 0.04;
+        if (c.big && B.rank < 6 && B.hw < 2.7 || c.lento && B.vmax > 17) q *= 0.04;
         if (this.jammed(B)) q *= 0.03;   // via bloccata: meglio un'altra
         if (c.fear) q *= this.lontano(B, c.fear);
         if (B === c.evita) q *= 0.02;
@@ -529,7 +530,7 @@ export class Traffic {
         if (X.f & RB) { nxt = X; continue; }
         let q = X.rank >= 8 ? 3 : X.rank >= 6 ? 2 : X.rank === 5 ? 1 : 0.3;
         if (X === A.rev || X.b === A.a) q *= 0.06;                 // tornare da dove si è venuti: quasi mai
-        if (c.big && X.rank < 6 && X.hw < 2.7) q *= 0.04;
+        if (c.big && X.rank < 6 && X.hw < 2.7 || c.lento && X.vmax > 17) q *= 0.04;
         if (this.jammed(X)) q *= 0.1; if (c.fear) q *= this.lontano(X, c.fear); if (X === c.evita) q *= 0.02;
         ex.push(X, ring.length); w[ex.length / 2 - 1] = q; tot += q;
       }

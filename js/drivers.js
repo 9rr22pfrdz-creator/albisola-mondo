@@ -32,6 +32,7 @@ function hand(T, side, x, y, z) {
   if (side < 0) { T.la = r[0]; T.lz = r[1]; T.lf = r[2]; } else { T.ra = r[0]; T.rz = r[1]; T.rf = r[2]; }
 }
 function foot(T, side, x, y, z) {
+  if (z < 0.2) x *= 0.6;   // coi piedi sotto il sedile le ginocchia salgono: verso il centro, se no escono dalla portiera (gt68)
   const [a, b] = unrot(y - T.hy, z, T.lean), r = bend(side * 0.1, -0.02, 0.44, 0.4, x, a, b, 1);
   if (side < 0) { T.ll = r[0]; T.llz = r[1]; T.lk = r[2]; } else { T.rl = r[0]; T.rlz = r[1]; T.rk = r[2]; }
 }
@@ -40,7 +41,7 @@ function foot(T, side, x, y, z) {
 export function drivePose(veh, st = 0, look = 0) {
   const P = formOf(veh), S = seatFit(P), { ry, hip } = seatRoot(S), T = seatedPose(hip, false, veh), W = wheelAt(P);
   if (T.cu === undefined) { T.lean = -S.rec; T.head = S.rec * 0.85; }
-  const fz = Math.min(0.62, 0.7 * (S.zf - S.zb) + 0.06); foot(T, -1, -0.1, hip - 0.15, fz); foot(T, 1, 0.13, hip - 0.15, fz - 0.05);
+  const fz = Math.min(0.62, 0.7 * (S.zf - S.zb) + 0.06, S.piedi); foot(T, -1, -0.1, hip - 0.15, fz); foot(T, 1, 0.13, hip - 0.15, fz - 0.05);
   const c = Math.cos(W.tilt), s = Math.sin(W.tilt), k = clamp(st, -1.1, 1.1);
   for (const side of [-1, 1]) { const a = (side < 0 ? Math.PI - 0.25 : 0.25) - k, u = W.r * Math.cos(a), v = W.r * Math.sin(a) + 0.01; hand(T, side, W.x - S.x + u, W.y - ry + v * c + 0.035 * s, W.z - S.z + v * s - 0.035 * c); }
   T.hdy = look; T.r = 14; return T;
@@ -48,7 +49,7 @@ export function drivePose(veh, st = 0, look = 0) {
 // passeggero: mani in grembo
 export function ridePassenger(veh) {
   const P = formOf(veh), S = seatFit(P), { hip } = seatRoot(S), T = seatedPose(hip, false, veh); if (T.cu === undefined) { T.lean = -S.rec; T.head = S.rec * 0.85; }
-  const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04); foot(T, -1, -0.1, hip - 0.16, fz); foot(T, 1, 0.1, hip - 0.16, fz); hand(T, -1, -0.1, hip + 0.1, 0.24); hand(T, 1, 0.1, hip + 0.1, 0.24); T.r = 14; return T;
+  const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04, S.piedi); foot(T, -1, -0.1, hip - 0.16, fz); foot(T, 1, 0.1, hip - 0.16, fz); hand(T, -1, -0.1, hip + 0.1, 0.24); hand(T, 1, 0.1, hip + 0.1, 0.24); T.r = 14; return T;
 }
 // morto al volante: accasciato in avanti e di lato, la testa giù, le braccia molli
 export function slumpPose(veh, side = 1) {
@@ -57,12 +58,12 @@ export function slumpPose(veh, side = 1) {
   const F = S.F, zt = F - P.dB, zc = F - P.dA, yc = P.hc ?? P.hb, top = (z) => (z <= zt ? P.hr : lerp(P.hr, yc, clamp((z - zt) / (zc - zt), 0, 1))) - 0.05;
   let L = clamp(Math.asin(clamp(room / 0.42, -0.2, 0.7)), 0.05, 0.6); while (L > -S.rec && S.h + 0.74 * Math.cos(L) + 0.13 > top(S.z + 0.74 * Math.sin(L) + 0.2)) L -= 0.05;
   T.lean = L; T.cu = 0; T.head = 0.7; T.hz = 0.16 * side; T.hdy = 0.35 * side; T.chestZ = 0.12 * side;
-  const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04); foot(T, -1, -0.12, hip - 0.16, fz); foot(T, 1, 0.14, hip - 0.16, fz - 0.06);
+  const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04, S.piedi); foot(T, -1, -0.12, hip - 0.16, fz); foot(T, 1, 0.14, hip - 0.16, fz - 0.06);
   hand(T, -1, -0.24, hip + 0.02, 0.2); hand(T, 1, 0.24, hip + 0.02, 0.24); T.r = 6; return T;
 }
 const NOPE = {}, UNI = { shirt: '#22345c', sleeve: '#22345c', fore: '#22345c', pants: '#6b7078', thigh: '#6b7078', shin: '#6b7078', capC: '#1b2540', brimC: '#111624' }, FIRE = { shirt: '#5a4a2a', sleeve: '#5a4a2a', fore: '#5a4a2a', pants: '#2b2c30', thigh: '#2b2c30', shin: '#2b2c30' }, BUS = { shirt: '#a9c4de', sleeve: '#a9c4de', fore: '#a9c4de', pants: '#25304a', thigh: '#25304a', shin: '#25304a' };
 // chi guida cosa: divise sui mezzi di servizio, chi lavora sui furgoni
-const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], corriera: ['worker', BUS], mulo: ['worker', null], virgola_f: ['worker', null], bottega: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], mulattiera_l: ['worker', null] };
+const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], corriera: ['worker', BUS], mulo: ['worker', null], virgola_f: ['worker', null], bottega: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], bombo: ['worker', null], mulattiera_l: ['worker', null] };
 
 export class Drivers {
   // o: { crowd, traffic, world, OCC, cam: () => posizione della camera, empty: (c) => nell'auto non c'è nessuno (soccorritori scesi) }
