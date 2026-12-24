@@ -48,7 +48,7 @@
 #     Il parabrezza viene dalle voci di sempre (cofano, tetto fino a dB, montante, vetro_curva), e la stessa tabella regge la chiusa e l'aperta
 #   aperture: rampa=('x'|'y'|'z', a, b): fondo a filo in a e profondo `giu` in b (prese scavate); verso=(x, y, z): da che parte si scava; stecche dall'alto: (z, altezza); freccia: listelli di sbieco; spm, sgiu: codice e profondità dei listelli
 #   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
-#   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio. estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
+#   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio; con pm=15 il guscio ha la vernice del tetto e nelle bicolori cambia con lui (vale anche per l'alettone 'tetto'). estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
 #   mezzeria=1: anche il filo di mezzo del cofano tiene un punto a ogni fila (cofano senza nervatura che riflette da vicino). In `lontana` vano=1: il giro del passaruota (48 triangoli), se no da 30 m di tre quarti si vede il cielo sopra la ruota
 #   ala      una voce o una lista: tipo 'tetto' (di norma); 'alta' (x mezza larghezza, y, z, corda, spessa, inclina, cala, montanti=(x...), paratie, col, mcol, largo_m, sotto); 'labbro' sullo spigolo della coda (x, lungo, alto, largo, col; z: un secondo labbro più avanti; punta=1: ai capi si spegne nella lamiera);
 #            'pinna' una lama in piedi per il lungo (x, filo=[(z, y[, z al piede])...] l'orlo alto dal davanti all'indietro, spessa, col)
@@ -670,11 +670,11 @@ class Auto:
     def specchio(s):
         S, T = s.S, s.T; hi = s.K['minuti']; m = T['specchio']; c = np.array(m['p']); c[1] = s.q(c[1]); lx, ly, lz = m['l']; n = 12 if hi else 8
         if s.K.get('lontana'):
-            p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; s.Z.add([[a, p, d], [a, d, b], [b, d, p]], **(dict(pm=1) if 'col' not in m else dict(pm=0, col=m['col']))); s.Z.add([[p, a, b]], pm=0, col=NERO); return
+            p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; s.Z.add([[a, p, d], [a, d, b], [b, d, p]], **(dict(pm=m.get('pm', 1)) if 'col' not in m else dict(pm=0, col=m['col']))); s.Z.add([[p, a, b]], pm=0, col=NERO); return
         # guscio a goccia: dietro un taglio netto col vetro, davanti una punta tonda che piega verso la portiera; sotto, il piede nero nel triangolo del finestrino
         n = 16 if hi else 9; a = np.arange(n) / n * 2 * math.pi; e = lambda t, k: np.sign(t) * np.abs(t)**k; x = e(np.cos(a), .60) * lx / 2; y = e(np.sin(a), .60) * ly / 2; y = y * (1.04 - .34 * (x / lx + .5)) + .012 * (x / lx + .5); G = []   # verso fuori si stringe
         for u in (0, .08, .28, .52, .74, .90, .98) if hi else (0, .45, .85): k = (1 - u**2.3)**.5; G.append(np.stack([c[0] + x * k - .06 * u * lx, c[1] + y * k - .010 * u, c[2] - lz * .42 + lz * u - .26 * (x * k + lx / 2) * (1 - .3 * u)], 1))
-        G = np.array(G); mc = dict(pm=1) if 'col' not in m else dict(pm=0, col=m['col']); q = G[-1]; o = q.mean(0) + [0, 0, .004]; t = Zuppa().rete(G, chiusa=True).p[0]; t = np.concatenate([t, [[o, q[i], q[(i + 1) % n]] for i in range(n)]]); giu = np.sin(a + math.pi / n) < -.5; g = np.concatenate([np.tile(np.repeat(giu, 2), len(G) - 1), giu]); N = ammorbidisci(t, 80); s.Z.add(t[~g], N[~g], pez=2, **mc); s.Z.add(t[g], N[g], pez=2, col=PLAST)   # sotto una fascia nera, col taglio che corre da dietro alla punta
+        G = np.array(G); mc = dict(pm=m.get('pm', 1)) if 'col' not in m else dict(pm=0, col=m['col']); q = G[-1]; o = q.mean(0) + [0, 0, .004]; t = Zuppa().rete(G, chiusa=True).p[0]; t = np.concatenate([t, [[o, q[i], q[(i + 1) % n]] for i in range(n)]]); giu = np.sin(a + math.pi / n) < -.5; g = np.concatenate([np.tile(np.repeat(giu, 2), len(G) - 1), giu]); N = ammorbidisci(t, 80); s.Z.add(t[~g], N[~g], pez=2, **mc); s.Z.add(t[g], N[g], pez=2, col=PLAST)   # sotto una fascia nera, col taglio che corre da dietro alla punta
         q = G[0]; o = q.mean(0); W = o + (q - o) * .90
         if hi: Vv = W + [0, 0, .008]; s.Z.rete(np.stack([W, q]), chiusa=True, pez=2, **mc); s.Z.rete(np.stack([Vv, W]), chiusa=True, col=NERO, pez=2)
         else: Vv = q
@@ -765,7 +765,7 @@ class Auto:
             u = x / a['x']; k = 1 - .30 * u**4; z0 = zt + a['davanti']; z1 = zt - a['lungo'] * k + .02 * u**2; y0 = float(S.punto(AL, [(x, z0)])[0][1]); y1 = float(S.punto(AL, [(x, zt + .02)])[0][1]) - a['scende'] - .02 * u**4; h = a['h'] * (1 - .35 * u**4)
             yb = y1 - h; pr = S.punto(RE, [(x, min(yb - .012, s.q(a.get('sotto', 1.33))))])[0]
             G.append([(x, y0 + .001, z0), (x, y0 * .45 + y1 * .55 + a['h'] * .35, z0 * .5 + z1 * .5), (x, y1, z1 + .012), (x, y1 - h * .35, z1), (x, yb, z1 + .012), tuple(pr + [0, 0, .004])])
-        c = dict(pm=1) if 'col' not in a else dict(pm=0, col=a['col'])
+        c = dict(pm=a.get('pm', 1)) if 'col' not in a else dict(pm=0, col=a['col'])   # pm=15: del colore del tetto
         if K.get('lontana'): return s.A.rete(np.array(G)[::-1, [0, 3, 5]], liscia=38, pez=8, **c)
         G = np.array(G); s.A.rete(G[::-1], liscia=38, pez=8, **c); e = G[-1]; o = e.mean(0); s.A.add([[o, e[i + 1], e[i]] for i in range(5)] + [[o, e[0], e[5]]], pez=8, buio=.9, **c)
         if a.get('stop'):   # terza luce di stop nel labbro
