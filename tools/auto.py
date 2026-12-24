@@ -213,7 +213,7 @@ class Auto:
             h = s.lin(s.ap['vasca'], AL); s.hd = h; k = [int((np.linalg.norm(h - p, axis=1)).argmin()) for p in s.pd]; s.hk = h[k]; s.H = s.sf(h, *s.hk)   # il bordo dell'abitacolo, dal mezzo davanti al mezzo dietro
         if s.do:   # dorso: dal tetto allo spigolo della coda, dove la linea alta del fianco finisce
             m_ = Curva((s.ap or {}).get('montante') or T['montante'], .05); d, d1, d2 = s.spigolo(m_); z = np.linspace(T['tetto_fine'], d[-1][2], 90); u = s.bordo(z, m_(z)); u[0], u[-1] = t[-1], d[-1]; s.mo3 = s.sf(u); t = np.concatenate([t, u[1:]]); s.d1, s.d2 = s.sf(d1), s.sf(d2); k = ()
-            if T.get('coperchio') and T.get('portellone_giu'): c = s.p(T['coperchio'][-1]); j = int(np.linalg.norm(d - c, axis=1).argmin()); k = (d[j],)   # dove il taglio del coperchio scavalca lo spigolo
+            if T.get('coperchio') and T.get('portellone_giu'): c = s.p(T['coperchio'][-1]); j = int(np.linalg.norm(d - c, axis=1).argmin()); k = (d[j], d[max(j - 1, 0)])   # dove il taglio del coperchio scavalca lo spigolo, e il punto accanto: la fuga lo taglia lì, e su un lato lungo un palmo restava una fessura nera di un millimetro
             s.df = s.sf(d, *k); s.cp = k[0] if k else None
         # faro: contorno basso, dalla punta all'angolo interno
         s.fb1 = s.fb2 = s.fk[-1:]   # senza `faro` (fari staccati dal cofano: tratto `fari`) la fuga del paraurti parte dalla punta del cofano
