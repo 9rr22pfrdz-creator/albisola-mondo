@@ -1502,7 +1502,7 @@ function readInput(dt) {
   let st = ((K.ArrowRight || K.KeyD) ? 1 : 0) - ((K.ArrowLeft || K.KeyA) ? 1 : 0);
   let hand = K.Space ? 1 : 0, analog = false;
   thr = Math.max(thr, touch.gas); brk = Math.max(brk, touch.brake); hand = Math.max(hand, touch.hand);
-  if (OPT.steer === 'tilt' && tiltOK && isTouch) { st = touch.tilt; analog = true; }
+  if (OPT.steer === 'tilt' && tiltOK && isTouch && !CMD.pad) { st = touch.tilt; analog = true; }   // col controller in mano il telefono sta agganciato a lui: inclinarlo non sterza (gt66)
   else if (touch.slide) { const a = Math.abs(touch.slide), c = Math.min(1, touch.slideC || 1); st = Math.sign(touch.slide) * (c * Math.pow(a, 1.25) + (1 - c) * Math.pow(a, 3.5)); analog = true; }   // un po' più fine al centro; con la barra più corta (gt63) il centro risponde come prima, a parità di dito, e il resto si recupera verso il fondo
   const pad = ST.mode === 'car' ? readPad() : null;
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.tenuto('dietro'))) ? 1 : K.KeyZ ? 2 : K.KeyX ? 3 : 0;
