@@ -140,7 +140,7 @@ TRATTI['ofelia'] = variante(_v,
     scarico=[dict(x=.52, y=.225, z=.068, r=.040, doppio=1)], ruota_dentro=(.128, .112), ruota='doppie_l')
 # ---- le versioni cattive: più basse e più larghe, con un'altra faccia
 # la prima: nera e larga, senza cromo. Due nervature sul cofano, bocca più alta, presa bassa a trapezio fra due lame, labbro sul baule, fascia nera con quattro uscite a trapezio
-TRATTI['velluto_s'] = variante(TRATTI['signora'], archi=(.012, .032, .042), larga_ruota=(.235, .25), ruota_dentro=(.118, .125), luce=.034, gonna=dict(y=.245, fuori=.040), porta=dict(y=.300), sottoporta=(.249, .247),
+TRATTI['velluto_s'] = variante(TRATTI['signora'], archi=(.012, .032, .042), larga_ruota=(.235, .25), ruota_dentro=(.118, .125), luce=.034, gonna=dict(y=.245, fuori=.040, netta=1), porta=dict(y=.300), sottoporta=(.249, .247),
     nervatura=[dict(davanti=.36, dietro=.56, alta=.018), dict(davanti=.16, dietro=.24, alta=.016)],
     muso=[(.10, .05), (.14, .010), (.18, -.018), (.205, -.022), (.235, .004), (.32, .006), (.42, 0), (.54, .003), (.62, .010), (.68, .024), (.74, .050), (.79, .092), (.84, .160), (.92, .32)],
     muso_ap=[
@@ -165,7 +165,7 @@ TRATTI['velluto_s'] = variante(TRATTI['signora'], archi=(.012, .032, .042), larg
     fianco_ap=[dict(q=[('f', 1.02, .690, .01), ('f', .915, .700, .01), ('f', .915, .672, .01), ('f', 1.02, .662, .01)], col=LUCIDO, giu=.006, vicina=1)],
     ruota='sette_s', guidata=dict(torce=6., tol=.005, corda=.018, file=(.290, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.60, lungo=.035, alto=.030, largo=.12, col=LUCIDO))
 # la seconda: parafanghi gonfi, gobba sul cofano, tre bocche profonde e fessure nere, feritoia sul parafango, tetto nero (voce tettoNero in js/vehicles.js), labbro, quattro scarichi tondi, pinze azzurre
-TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), larga_ruota=(.24, .26), ruota_dentro=(.110, .116), luce=.034, gonna=dict(y=.235, fuori=.044), porta=dict(y=.300), sottoporta=(.239, .237),
+TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), larga_ruota=(.24, .26), ruota_dentro=(.110, .116), luce=.034, gonna=dict(y=.235, fuori=.044, netta=1), porta=dict(y=.300), sottoporta=(.239, .237),
     gobbe=[dict(x=0, piatta=.12, largo=.30, alta=[(.95, 0), (1.35, .034), (1.75, .030), (2.10, 0)])], nervatura=[dict(davanti=.40, dietro=.64, alta=.018)],
     muso=[(.10, .06), (.14, .020), (.18, -.012), (.21, -.018), (.24, .004), (.32, .002), (.42, 0), (.52, .006), (.58, .018), (.64, .040), (.69, .070), (.74, .115), (.80, .19), (.92, .40)],
     muso_ap=[
@@ -186,7 +186,7 @@ TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), la
     ], alette=(.0, .13, .25), alette_su=.365, specchio=dict(col=LUCIDO), scarico=[dict(x=.535, y=.255, z=.050, r=.045, doppio=1), dict(x=.418, y=.255, z=.034, r=.045, doppio=1)],
     ruota='incroci_s', guidata=dict(torce=7., tol=.0062, corda=.021, file=(.279, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.030, alto=.026, largo=.12))
 # la terza: due feritoie oblique sul cofano, sfogo sul parafango, bocca più fonda col labbro nero, estrattore con quattro scarichi, cerchi scuri, pinze gialle
-TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036), porta=dict(y=.295), sottoporta=(.234, .232),
+TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036, netta=1), porta=dict(y=.295), sottoporta=(.234, .232),
     muso=[(.10, .04), (.14, -.002), (.18, -.034), (.205, -.036), (.235, .002), (.32, 0), (.42, .002), (.52, .012), (.58, .026), (.64, .050), (.69, .080), (.74, .125), (.80, .20), (.92, .40)],
     cofano_ap=[dict(q=[('t', .30, 1.62, .01), ('t', .44, 1.44, .01), ('t', .49, 1.44, .01), ('t', .37, 1.64, .01)], col=BOCCA, giu=.018)],
     muso_ap=[
