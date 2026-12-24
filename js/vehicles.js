@@ -6,7 +6,7 @@ import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } fr
 import { cabinGeo } from './cabin.js?v=gt65';
 import { CAR_SPEC } from './car.js?v=gt65';
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt65';
-import { segnaRuota } from './ruote.js?v=gt65';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt65';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt65';
 import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt65';   // velivoli (gt59)
 import { VOLO } from './volo.js?v=gt65';
@@ -559,7 +559,7 @@ export function warmTasks() {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
     if (v.P.air) { out.push(...airWarm(v.P.k)); continue; }
     out.push(() => driveGeo(i));
-    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehLo(i));
+    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo)), () => vehLo(i));   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
   }
   return out;
 }
