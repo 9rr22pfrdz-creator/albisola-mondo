@@ -3,7 +3,7 @@
 //   node tools/auto.mjs prova.bin                un file di prova (tools/auto.py prova.bin --solo ...)
 //   node tools/auto.mjs prova.bin citycar        una forma sola (o più: citycar,citycar_s)
 // Impronte delle misure, triangoli sotto i tetti, vetri in coda e nelle lastre giuste, pezzi dei danni dentro i loro piani, punti di attacco
-// sulla lamiera, ruote dentro gli archi (sterzate, rasoterra, a fine corsa), tabella dell'altezza, danni salvati e ripresi. Una forma che
+// sulla lamiera, ruote dentro gli archi (sterzate, rasoterra, a fine corsa), da lontano la sua forma se si distingue, tabella dell'altezza, danni salvati e ripresi. Una forma che
 // nessun veicolo usa ancora si prova lo stesso, su un veicolo finto con le sue misure. In fondo l'elenco dei difetti, forma per forma; esce
 // con 1 se ce n'è almeno uno.
 import fs from 'node:fs';
@@ -65,11 +65,23 @@ for (const nome of FA) {
   if (!H.forme[nome].livelli.guidata) { const g = path.join(DIR, nome + '.bin'); if (!fs.existsSync(g)) { no(`manca la guidata ${path.relative(root, g)}`); continue; } if (nome === FA[0]) await attesa(nome, buoni[0]); try { A.leggiGuidata(nome, await leggi(g)); } catch (e) { no('guidata: ' + e.message); continue; } }
   for (const v of buoni) try { controlla(v); } catch (e) { no(`${v.k}: il controllo si ferma, ` + (e.stack || e).toString().split('\n').slice(0, 3).join(' ')); }
 }
+// quanto si distinguono due forme viste da lontano: davanti, dietro e di fianco, a caselle di 4 cm, la quota di quelle che cambiano (sagoma, o vernice, plastica, vetro, luci)
+function daLontano(a, b) {
+  const S = 0.04, N = 160, mappa = (g, ax, vs) => {
+    const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, c = g.attributes.color.array, u = 2 - ax, z = new Float32Array(N * N).fill(-1e9), k0 = new Uint8Array(N * N);
+    for (let i = 0; i < I.length; i += 3) {
+      const [e, f, h] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], X = [e, f, h].map((q) => p[q + u] / S + N / 2), Y = [e, f, h].map((q) => p[q + 1] / S), D2 = (X[1] - X[0]) * (Y[2] - Y[0]) - (Y[1] - Y[0]) * (X[2] - X[0]); if (Math.abs(D2) < 1e-6) continue;
+      const q = m[I[i]], che = vetro(q) ? 3 : q > 1.9 && q < 2.9 ? 4 : q > 2.9 && q < 5.5 ? 5 : q > 0.9 && q < 1.4 ? 1 : Math.max(c[e], c[e + 1], c[e + 2]) > 0.2 ? 6 : 2;
+      for (let x = Math.ceil(Math.min(...X)); x <= Math.max(...X); x++) for (let y = Math.max(0, Math.ceil(Math.min(...Y))); y <= Math.max(...Y); y++) { const s = ((x - X[0]) * (Y[2] - Y[0]) - (y - Y[0]) * (X[2] - X[0])) / D2, w = ((X[1] - X[0]) * (y - Y[0]) - (Y[1] - Y[0]) * (x - X[0])) / D2; if (s < 0 || w < 0 || s + w > 1) continue; const v = (p[e + ax] + (p[f + ax] - p[e + ax]) * s + (p[h + ax] - p[e + ax]) * w) * vs, k = y * N + x; if (v > z[k]) { z[k] = v; k0[k] = che; } }
+    } return k0; };
+  return Math.max(...[[2, 1], [2, -1], [0, 1]].map(([ax, vs]) => { const A1 = mappa(a, ax, vs), B1 = mappa(b, ax, vs); let n = 0, d = 0; for (let i = 0; i < A1.length; i++) if (A1[i] || B1[i]) { n++; if (A1[i] !== B1[i]) d++; } return d / n; }));
+}
 function controlla(v) {
   const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
   const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
   for (const [nome, pm] of [['fari', 2], ['fanali', 3]]) { const q = lo.attributes.pm.array; let n = 0; for (let i = 0; i < q.length; i++) if (Math.abs(q[i] - pm) < 0.01) n++; si(n > 0, `lontana: niente ${nome}`); }   // blocchi troppo sottili spariscono quando la maglia si sfoltisce
+  if (V.loKey(v.i) !== v.k && v.mod) { const d = daLontano(A.scoccaAuto(m, P, 'lontana', Object.fromEntries([10, 11, 12, 13, 14, 16].map((k) => [k, 6.25]))), lo); si(d < 0.08, `da lontano il gioco le dà la forma di ${V.loKey(v.i)}, ma il ${(d * 100).toFixed(0)}% di quello che si vede è diverso: serve la sua (propria in js/vehicles.js)`); }
   const tetto = { ...TETTI, vicina: PIENE[qui] || TETTI.vicina }; console.log(`${qui} (${v.k})  triangoli ` + Object.entries(conta).map(([k, n]) => `${k} ${n}/${tetto[k]}`).join('  '));
   for (const k in conta) si(conta[k] <= tetto[k], `${k}: ${conta[k]} triangoli, tetto ${tetto[k]}`);
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi

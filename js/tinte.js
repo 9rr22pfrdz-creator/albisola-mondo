@@ -58,7 +58,7 @@ function leggi(hex) {
 // bicolori disegnate (campo bic): il tetto, e con lui specchi e alettone se la forma lo vuole, stacca dalla carrozzeria. Numeri che il file e lo
 // shader conoscono (js/models.js): 9 nero, 10 bianco, 11 argento. Sulle scure bianco o argento, sui colori nero o bianco, sulle chiare nero
 export function altroTetto(hex) {
-  const r = hex >> 16 & 255, g = hex >> 8 & 255, b = hex & 255, u = h01(hex * 7 + 3); if (r + g + b < 230) return u < 0.55 ? 10 : 11; return Math.max(r, g, b) - Math.min(r, g, b) > 45 && u > 0.55 ? 10 : 9;
+  const r = hex >> 16 & 255, g = hex >> 8 & 255, b = hex & 255, hi = Math.max(r, g, b), u = h01(hex * 7 + 3); return hi < 110 ? (u < 0.55 ? 10 : 11) : hi - Math.min(r, g, b) > 45 && u > 0.6 ? 10 : 9;
 }
 // v (voce di VEHICLES, facoltativa): le vecchie e i mezzi da lavoro sono più impolverati; tetto = quota sopra la quale la vernice è nera, o il numero di un tetto di altro colore
 export function aspetto(hex, v = null) {
