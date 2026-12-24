@@ -35,7 +35,9 @@ const STAND = () => ({ lean: 0.04, hy: 0.95, head: 0, chestZ: 0, la: 0.05, ra: 0
 // in piedi, chinandosi in avanti: le gambe sono figlie del bacino e si piegherebbero all'indietro con lui (piedi sollevati,
 // dietro): tornano verticali (w quanto si sta in piedi)
 const plant = (T, w) => { const x = (T.lean - 0.04) * w; T.ll -= x; T.rl -= x; };
-const mix = (A, B, k) => { const o = {}; for (const q in A) o[q] = B[q] === undefined ? A[q] : lerp(A[q], B[q], k); for (const q in B) if (o[q] === undefined) o[q] = lerp(0, B[q], k); return o; };
+// lz, rz: braccio in fuori. Una posa che non li dice tiene le braccia aperte di az: arrivandoci ci si va (gt66), o chi si alza dal sedile resta in piedi
+// con le mani ancora girate come sul volante, cioè dentro la pancia
+const mix = (A, B, k) => { const o = {}; for (const q in A) o[q] = B[q] === undefined ? A[q] : lerp(A[q], B[q], k); for (const q in B) if (o[q] === undefined) o[q] = lerp(0, B[q], k); for (const [q, v] of [['lz', -1], ['rz', 1]]) if (A[q] !== undefined && B[q] === undefined) o[q] = lerp(A[q], v * (B.az || 0), k); return o; };
 // (gt63) scendere da fermi, tempi di prima → tempi di adesso: maniglia e spallata in un attimo, il resto più svelto; la spinta che chiude com'era
 const T_ESCE = [[0, 0], [0.3, 0.13], [0.48, 0.3], [0.92, 0.66], [1.3, 0.98], [1.56, 1.2], [1.8, 1.4], [1.94, 1.52], [2.17, 1.75], [2.32, 1.88], [2.47, 2.03]];
 const svelto = (t) => { const K = T_ESCE; let i = 1; while (i < K.length - 1 && t > K[i][0]) i++; const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); };
@@ -595,7 +597,7 @@ export class Board {
     if (up > 0) T.hy = lerp(this.hip, 0.95 - 0.12 * low, up); T = mix(T, STAND(), ri); T.cu = lerp(T.cu || 0, 0, ri); T.hz = -s * 0.12 * bell(t, L.bend[0], L.rise[1]);
     this.feet(T, t, 1);
     this.armTo(T, inn, this.wheel(F), seg(t, 0.2, 0.38) * (1 - seg(t, L.up[0] - 0.22, L.up[0] + 0.04)));   // si aiuta tenendo il volante
-    if (t < L.rise[1]) this.hero.roof = this.roof(1 - bd); this.hero.porta = this.pannello(1 - seg(t, L.rise[1] - 0.1, L.rise[1] + 0.1));
+    if (t < L.rise[1]) this.hero.roof = this.roof(1 - bd); this.hero.porta = this.pannello(1 - seg(t, L.edge[0], L.edge[0] + 0.1));
     // chinato non lascia pendere le mani: quella di dentro si spinge sul sedile, quella di fuori sul bordo della portiera
     this.armTo(T, inn, this.wp(F, [s * (S.x + 0.1), S.h + 0.03, S.z + 0.12]), seg(t, L.up[0] - 0.2, L.up[0] + 0.02) * (1 - seg(t, L.up[1] - 0.16, L.up[1] + 0.1)));
     if (D) this.armTo(T, fr, this.wp(F, this.doorPt(Ld * 0.55, -0.2, S.hb - 0.12)), seg(t, L.push[1] + 0.1, L.push[1] + 0.32) * (1 - seg(t, L.up[0] + 0.14, L.up[0] + 0.36)));
