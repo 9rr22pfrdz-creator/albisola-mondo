@@ -3,7 +3,7 @@
 // atteso e nient'altro (nessun tasto fa due cose, nessuna azione manca). Poi menu, mappa, ruota delle armi, collegare e scollegare,
 // il telefono coi pulsanti che spariscono, le disposizioni non standard.
 //   python3 -m http.server 8703 &  ;  GT_URL=http://localhost:8703 node tools/pad.cjs [computer|telefono] [cartella per le schermate]
-// Serve Playwright con Chromium. Il gioco è fermo: i fotogrammi li fa la prova, così il risultato è sempre lo stesso.
+// PARTE=schemi, menu o gioco ne fa un terzo, SCHEMA=classico un solo schema, FOTO=8-ruota,9-piedi solo quelle schermate, TUTTO=1 stampa anche quello che va bene. Serve Playwright con Chromium. Il gioco è fermo: i fotogrammi li fa la prova, così il risultato è sempre lo stesso.
 const { chromium } = require('playwright'); const URL = process.env.GT_URL || 'http://localhost:8703', CHI = process.argv[2] || 'computer', OUT = process.argv[3] || '', TEL = CHI === 'telefono';
 
 // che cosa deve succedere: tasto: [col colpetto, tenendolo un secondo]. Scritto a mano, apposta: non si legge dallo schema
@@ -29,6 +29,8 @@ const ATTESI = {
 
 // controller finto: P.g è quello che vede il gioco
 const FINTO = () => {
+  // disegnare con la CPU è lentissimo: si disegna davvero solo per le schermate
+  window.__cieco = true; for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const G = WebGL2RenderingContext.prototype, f = G[k]; G[k] = function (...a) { if (!window.__cieco) f.apply(this, a); }; }
   const B = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, vista: 8, start: 9, l3: 10, r3: 11, su: 12, giu: 13, sx: 14, dx: 15 };
   const nuovo = (id = 'Controller finto (STANDARD GAMEPAD)', index = 0) => ({ id, index, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), vibra: 0, vibrationActuator: { playEffect(t, o) { P.vibra.push(o); return Promise.resolve('complete'); } } });
   const P = window.__P = { L: [], vibra: [], B, nuovo, tasto(k, v = 1, g = P.L[0]) { g.buttons[B[k]] = { pressed: v > 0, value: v }; }, leva(lx = 0, ly = 0, rx = 0, ry = 0, g = P.L[0]) { g.axes = [lx, ly, rx, ry]; }, via(g = P.L[0]) { g.axes = g.axes.map(() => 0); g.buttons = g.buttons.map(() => ({ pressed: false, value: 0 })); } };
@@ -84,7 +86,9 @@ const CONTESTO = ([ctx, att]) => {
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await (await b.newContext({ viewport: TEL ? { width: 844, height: 390 } : { width: 1280, height: 760 }, hasTouch: TEL, isMobile: TEL })).newPage(); p.setDefaultTimeout(200000);
-  let bad = 0, tot = 0; const dice = (ok, t) => { tot++; if (!ok) bad++; if (!ok || process.env.TUTTO) console.log((ok ? '  bene  ' : '  MALE  ') + t); }, foto = async (n) => { if (OUT) await p.screenshot({ path: `${OUT}/${CHI}-${n}.png` }); };
+  // aspetta il tempo chiesto E i fotogrammi che ci starebbero: su un computer lento un colpetto dura comunque più di un fotogramma
+  const attesa = (ms) => p.evaluate((m) => new Promise((ok) => { const t = performance.now(); let n = Math.ceil(m / 50) + 1; const f = () => { if (--n <= 0 && performance.now() - t >= m) ok(); else requestAnimationFrame(f); }; requestAnimationFrame(f); }), ms);
+  const T0 = Date.now(), SOLO = process.env.FOTO ? process.env.FOTO.split(',') : null; let bad = 0, tot = 0; const dice = (ok, t) => { tot++; if (!ok) bad++; if (!ok || process.env.TUTTO) console.log((ok ? '  bene  ' : '  MALE  ') + t + (process.env.TUTTO ? `  [${Math.round((Date.now() - T0) / 1000)} s]` : '')); }, foto = async (n) => { if (!OUT || (SOLO && !SOLO.includes(n))) return; await p.evaluate(() => new Promise((ok) => { window.__cieco = false; requestAnimationFrame(() => requestAnimationFrame(ok)); })); await p.screenshot({ path: `${OUT}/${CHI}-${n}.png` }); await p.evaluate(() => { window.__cieco = true; }); };
   p.on('console', (m) => { if (process.env.TUTTO && m.type() === 'log') console.log('  pagina: ' + m.text()); }); p.on('pageerror', (e) => { bad++; console.log('  ERRORE ' + e.message + ' ' + (e.stack || '').split('\n')[1]); });
   await p.addInitScript(FINTO); await p.addInitScript(() => { if (!localStorage.getItem('albgt.opt')) localStorage.setItem('albgt.opt', JSON.stringify({ radioOff: true })); });
   await p.goto(URL + '/index.html?q=low'); await p.waitForFunction(() => window.__game && document.querySelector('#loading').classList.contains('done')); await p.waitForTimeout(800);
@@ -97,14 +101,14 @@ const CONTESTO = ([ctx, att]) => {
   await foto('1-auto');
   await p.evaluate(() => { window.__game.ST.bg = true; }); await p.waitForTimeout(300); await p.evaluate(SPIE);
   for (const sch of Object.keys(ATTESI)) {
-    if (process.env.SCHEMA && process.env.SCHEMA !== sch) continue; await p.evaluate((s) => { const g = window.__game; g.JOY.opt().padS = s; g.JOY.cache = {}; g.OPT_ = g.JOY.opt(); }, sch); let n = 0, e = [];
+    if ((process.env.SCHEMA && process.env.SCHEMA !== sch) || (process.env.PARTE && process.env.PARTE !== 'schemi')) continue; await p.evaluate((s) => { const g = window.__game; g.JOY.opt().padS = s; g.JOY.cache = {}; g.OPT_ = g.JOY.opt(); }, sch); let n = 0, e = [];
     for (const c of Object.keys(ATTESI[sch])) { const r = await p.evaluate(CONTESTO, [c, ATTESI[sch][c]]); n += r.n; e.push(...r.err); }
     tot += n; bad += e.length; console.log(`schema ${sch}: ${n} prove, ${e.length ? e.length + ' sbagliate' : 'a posto'}`); for (const t of e) console.log('  MALE  ' + t);
   }
   // il resto si prova con le azioni vere
-  await p.evaluate(() => { const g = window.__game; g.JOY.opt().padS = 'predefinito'; g.VOL.para.on = false; g.VOL.para.fase = 0; g.ST.mode = 'car'; g.ST.bg = false; window.__vero(true); window.__P.via(); document.body.classList.remove('foot'); g.ride('maestrale'); }); await p.waitForTimeout(700);
-  const ev = (f, a) => p.evaluate(f, a), premi = async (k, ms = 120, dopo = 260) => { await ev((q) => window.__P.tasto(q, 1), k); await p.waitForTimeout(ms); await ev((q) => window.__P.tasto(q, 0), k); await p.waitForTimeout(dopo); };
-  if (!process.env.SCHEMA) {
+  await p.evaluate(() => { const g = window.__game; g.JOY.opt().padS = 'predefinito'; g.VOL.para.on = false; g.VOL.para.fase = 0; g.ST.mode = 'car'; g.ST.bg = false; window.__vero(true); window.__P.via(); document.body.classList.remove('foot'); g.ride('maestrale'); }); await attesa(700);
+  const ev = (f, a) => p.evaluate(f, a), premi = async (k, ms = 120, dopo = 260) => { await ev((q) => window.__P.tasto(q, 1), k); await attesa(ms); await ev((q) => window.__P.tasto(q, 0), k); await attesa(dopo); };
+  if (!process.env.SCHEMA && (!process.env.PARTE || process.env.PARTE === 'menu')) {
     // clacson e NOS: decide il gas quando si preme
     const l3 = (gas, nos) => ev(([gs, ns]) => { const g = window.__game, P = window.__P; g.ST.bg = true; g.car.S.nos = ns; g.car.nosK = 1; P.via(); window.__passo(10); window.__F.clear(); if (gs) P.tasto('rt', 1); window.__passo(10); P.tasto('l3', 1); window.__passo(20); if (!gs) P.tasto('rt', 1); window.__passo(20); const r = [...window.__F].filter((q) => q !== 'gas' && q !== 'mano').join(' '); P.via(); window.__passo(10); return r; }, [gas, nos]);
     dice(await l3(true, 1) === 'nos', 'NOS montato e gas giù: NOS'); dice(await l3(false, 1) === 'clacson', 'NOS montato ma senza gas: clacson, e resta clacson anche dando gas'); dice(await l3(true, 0) === 'clacson', 'senza NOS: clacson');
@@ -114,41 +118,43 @@ const CONTESTO = ([ctx, att]) => {
     dice(await ev(() => { const g = window.__game, P = window.__P, L = []; for (let i = 0; i < 3; i++) { P.tasto('b', 1); window.__passo(5); P.via(); window.__passo(5); L.push(g.ST.fari); } return new Set(L).size === 3 && L[2] === 'auto'; }), 'fari: tre stati, e al terzo colpo di nuovo automatici');
     // proposta: rifiuta e accetta veri
     dice(await ev(() => { const g = window.__game, A = g.ACT, K = Object.getPrototypeOf(A); delete A.key; delete A.rifiuta; const m = A.marks[0]; A.offer = { m, t: 'x', s: 'y', btn: 'z' }; A.st = ''; const P = window.__P; let cam = g.ST.cam; P.tasto('giu', 1); window.__passo(5); P.via(); window.__passo(5); return A.no === m && !A.offer && g.ST.cam === cam; }), 'croce giù con una proposta: la rifiuta e non cambia camera');
-    await ev(() => { const g = window.__game; g.ACT.no = null; g.ST.bg = false; }); await p.waitForTimeout(300);
+    await ev(() => { const g = window.__game; g.ACT.no = null; g.ST.bg = false; }); await attesa(300);
     // menu: si apre, si gira, si chiude, e i tasti che lo chiudono non fanno altro
     await premi('start'); dice(await ev(() => window.__game.PAUSA.open), 'Start apre il menu'); await foto('2-menu');
     for (let i = 0; i < 4; i++) await premi('rb'); dice(await ev(() => window.__game.PAUSA.fatte[window.__game.PAUSA.s].id === 'opzioni'), 'dorsale destro: sezione dopo');
     dice(await ev(() => { const M = window.__game.PAUSA; const i = M.V.findIndex((v) => v.g === 'Controller' && v.t === 'Schema'); M.segna(i); return i > 0; }), 'opzioni del controller'); await foto('3-opzioni');
     await premi('dx'); dice(await ev(() => window.__game.JOY.opt().padS === 'classico'), 'croce destra cambia lo schema'); await premi('sx'); dice(await ev(() => window.__game.JOY.opt().padS === 'predefinito'), 'croce sinistra torna indietro');
     await premi('rb'); await foto('4-comandi'); await premi('giu'); await premi('a'); dice(await ev(() => window.__game.PAUSA.cima.p.t === 'Controller'), 'pagina Controller'); await foto('5-controller');
-    for (const [i, n] of [[1, 'piedi'], [3, 'auto'], [7, 'aereo'], [11, 'menu']]) { await ev((k) => window.__game.PAUSA.segna(k), i); await p.waitForTimeout(80); await foto('5-' + n); }
+    for (const [i, n] of [[1, 'piedi'], [3, 'auto'], [7, 'aereo'], [11, 'menu']]) { await ev((k) => window.__game.PAUSA.segna(k), i); await attesa(80); await foto('5-' + n); }
     await ev(() => { window.__game.JOY.opt().padG = 'forme'; window.__game.PAUSA.segna(1); window.__game.PAUSA.disegna(); }); await foto('6-forme'); await ev(() => { window.__game.JOY.opt().padG = 'posizione'; window.__game.PAUSA.disegna(); }); await foto('6-posizione'); await ev(() => { window.__game.JOY.opt().padG = 'auto'; });
     dice(await ev(() => { const E = document.querySelector('#pzDet'); return E.scrollWidth <= E.clientWidth + 1; }), 'il riquadro del controller sta nella sua colonna');
-    await premi('b'); await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await p.waitForTimeout(500); dice(await ev(() => !window.__game.PAUSA.open && !window.__F.has('fari') && !window.__game.ST.paused), 'il tasto che chiude il menu, tenuto, non tocca i fari'); await ev(() => window.__P.via()); await p.waitForTimeout(200);
+    await premi('b'); await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await attesa(500); dice(await ev(() => !window.__game.PAUSA.open && !window.__F.has('fari') && !window.__game.ST.paused), 'il tasto che chiude il menu, tenuto, non tocca i fari'); await ev(() => window.__P.via()); await attesa(200);
     // mappa
-    await premi('vista'); dice(await ev(() => window.__game.MAP.open), 'Vista apre la mappa'); const z0 = await ev(() => [window.__game.MAP.s, window.__game.MAP.x]); await ev(() => window.__P.leva(1, 0)); await p.waitForTimeout(400); await ev(() => window.__P.via()); await premi('rt', 200); const z1 = await ev(() => [window.__game.MAP.s, window.__game.MAP.x]); dice(z1[0] > z0[0] && z1[1] > z0[1], 'mappa: levetta sposta, grilletto ingrandisce'); await foto('7-mappa');
-    await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await p.waitForTimeout(400); dice(await ev(() => !window.__game.MAP.open && !window.__F.has('fari')), 'il tasto indietro chiude la mappa e basta'); await ev(() => window.__P.via()); await p.waitForTimeout(150);
+    await premi('vista'); dice(await ev(() => window.__game.MAP.open), 'Vista apre la mappa'); const z0 = await ev(() => [window.__game.MAP.s, window.__game.MAP.x]); await ev(() => window.__P.leva(1, 0)); await attesa(400); await ev(() => window.__P.via()); await premi('rt', 200); const z1 = await ev(() => [window.__game.MAP.s, window.__game.MAP.x]); dice(z1[0] > z0[0] && z1[1] > z0[1], 'mappa: levetta sposta, grilletto ingrandisce'); await foto('7-mappa');
+    await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await attesa(400); dice(await ev(() => !window.__game.MAP.open && !window.__F.has('fari')), 'il tasto indietro chiude la mappa e basta'); await ev(() => window.__P.via()); await attesa(150);
     await premi('vista'); await premi('vista'); dice(await ev(() => !window.__game.MAP.open), 'Vista richiude la mappa');
+  }
+  if (!process.env.SCHEMA && (!process.env.PARTE || process.env.PARTE === 'gioco')) {
     // a piedi, col gas tenuto: non spara. Poi la ruota delle armi
-    await ev(() => { const g = window.__game, A = g.ARM; for (const k of ['bat', 'pistol', 'smg', 'grenade']) A.give(k); A.select('fist'); g.car.u = g.car.v = 0; }); await ev(() => window.__P.tasto('rt', 1)); await p.waitForTimeout(150); await ev(() => { window.__F.clear(); window.__P.tasto('y', 1); }); await p.waitForTimeout(500);
-    dice(await ev(() => window.__game.ST.mode === 'foot'), 'scesi dall\'auto'); dice(await ev(() => !window.__F.has('spara')), 'scendendo col gas premuto non si tira pugni'); await ev(() => window.__P.via()); await p.waitForTimeout(3500);
-    await ev(() => window.__P.tasto('lb', 1)); await p.waitForTimeout(600); dice(await ev(() => window.__game.RUOTA.on && window.__game.RUOTA.tempo < 0.4), 'dorsale tenuto: ruota aperta e tempo rallentato'); const yaw = await ev(() => window.__game.ST.fyaw);
-    await ev(() => window.__P.leva(0, 0, 0.75, 0.75)); await p.waitForTimeout(300); await foto('8-ruota'); dice(await ev((y) => window.__game.RUOTA.i === 3 && Math.abs(window.__game.ST.fyaw - y) < 0.01, yaw), 'la levetta destra punta la mitraglietta e la visuale sta ferma');
-    await ev(() => { window.__P.via(); }); await p.waitForTimeout(500); dice(await ev(() => window.__game.ARM.cur === 'smg' && !window.__game.RUOTA.on), 'lasciando il dorsale la si prende');
+    await ev(() => { const g = window.__game, A = g.ARM; for (const k of ['bat', 'pistol', 'smg', 'grenade']) A.give(k); A.select('fist'); g.car.u = g.car.v = 0; }); await ev(() => window.__P.tasto('rt', 1)); await attesa(150); await ev(() => { window.__F.clear(); window.__P.tasto('y', 1); }); await attesa(500);
+    dice(await ev(() => window.__game.ST.mode === 'foot'), 'scesi dall\'auto'); dice(await ev(() => !window.__F.has('spara')), 'scendendo col gas premuto non si tira pugni'); await ev(() => window.__P.via()); await p.waitForFunction(() => !window.__game.BOARD.on && window.__game.hero.ground); await attesa(400);
+    await ev(() => window.__P.tasto('lb', 1)); await attesa(600); dice(await ev(() => window.__game.RUOTA.on && window.__game.RUOTA.tempo < 0.4), 'dorsale tenuto: ruota aperta e tempo rallentato'); const yaw = await ev(() => window.__game.ST.fyaw);
+    await ev(() => window.__P.leva(0, 0, 0.75, 0.75)); await attesa(300); await foto('8-ruota'); dice(await ev((y) => window.__game.RUOTA.i === 3 && Math.abs(window.__game.ST.fyaw - y) < 0.01, yaw), 'la levetta destra punta la mitraglietta e la visuale sta ferma');
+    await ev(() => { window.__P.via(); }); await attesa(500); dice(await ev(() => window.__game.ARM.cur === 'smg' && !window.__game.RUOTA.on), 'lasciando il dorsale la si prende');
     await premi('lb', 60); dice(await ev(() => window.__game.ARM.cur === 'fist'), 'un colpetto: arma in fondina'); await premi('lb', 60); dice(await ev(() => window.__game.ARM.cur === 'smg'), 'un altro: la riprende'); await foto('9-piedi');
     // vibrazione
     dice(await ev(() => { const g = window.__game, P = window.__P; P.vibra.length = 0; g.PAD.evento('scoppio', 1); const a = P.vibra.length; g.JOY.opt().padV = false; g.JOY.vt = 0; g.PAD.evento('scoppio', 1); const b = P.vibra.length; g.JOY.opt().padV = true; return a === 1 && b === 1; }), 'vibra, e spenta dalle opzioni non vibra');
     // due controller: comanda chi si muove
-    await ev(() => { const P = window.__P; P.L[1] = P.nuovo('DualSense finto (STANDARD GAMEPAD Vendor: 054c)', 1); }); await p.waitForTimeout(200); dice(await ev(() => window.__game.JOY.act.index === 0), 'secondo controller appena collegato: comanda ancora il primo'); await ev(() => window.__P.tasto('r3', 1, window.__P.L[1])); await p.waitForTimeout(200);
-    dice(await ev(() => window.__game.JOY.act.index === 1 && window.__game.JOY.simboli === 'forme'), 'si muove il secondo: comanda lui, coi suoi simboli'); await ev(() => { const P = window.__P; P.via(P.L[1]); P.L = [P.L[0]]; }); await p.waitForTimeout(400);
+    await ev(() => { const P = window.__P; P.L[1] = P.nuovo('DualSense finto (STANDARD GAMEPAD Vendor: 054c)', 1); }); await attesa(200); dice(await ev(() => window.__game.JOY.act.index === 0), 'secondo controller appena collegato: comanda ancora il primo'); await ev(() => window.__P.tasto('r3', 1, window.__P.L[1])); await attesa(200);
+    dice(await ev(() => window.__game.JOY.act.index === 1 && window.__game.JOY.simboli === 'forme'), 'si muove il secondo: comanda lui, coi suoi simboli'); await ev(() => { const P = window.__P; P.via(P.L[1]); P.L = [P.L[0]]; }); await attesa(400);
     dice(await ev(() => window.__game.PAUSA.open && window.__game.JOY.act.index === 0), 'staccato quello che si usava: gioco in pausa'); await foto('10-staccato'); await premi('start');
     // staccato e ricollegato
-    await premi('r3'); await ev(() => { window.__P.L = []; }); await p.waitForTimeout(300); dice(await ev(() => window.__game.PAUSA.open && !document.body.classList.contains('pad')), 'staccato: pausa, e tornano i comandi di sempre'); await ev(() => window.__game.toggleMenu(false)); await ev(() => { window.__P.L = [window.__P.nuovo()]; }); await p.waitForTimeout(300); dice(await ev(() => /collegato/.test(document.querySelector('#flash').textContent)), 'ricollegato: lo dice'); await premi('r3');
+    await premi('r3'); await ev(() => { window.__P.L = []; }); await attesa(300); dice(await ev(() => window.__game.PAUSA.open && !document.body.classList.contains('pad')), 'staccato: pausa, e tornano i comandi di sempre'); await ev(() => window.__game.toggleMenu(false)); await ev(() => { window.__P.L = [window.__P.nuovo()]; }); await attesa(300); dice(await ev(() => /collegato/.test(document.querySelector('#flash').textContent)), 'ricollegato: lo dice'); await premi('r3');
     // banco di un negozio
     await ev(() => { const g = window.__game; window.__scelto = []; g.MENU.show({ title: 'Prova', items: () => [{ id: 1, t: 'Uno' }, { id: 2, t: 'Due' }], pick: (q) => window.__scelto.push(q.id), key: (c) => window.__scelto.push(c) }); window.__F.clear(); }); await premi('giu'); await premi('a'); await premi('rb'); await foto('11-banco');
     dice(await ev(() => window.__scelto.join() === '2,KeyE' && /scegli/.test(document.querySelector('#svHint').textContent) && !window.__F.has('salta')), 'al banco: croce, conferma e dorsale; non si salta'); await premi('b', 400); dice(await ev(() => !window.__game.MENU.open && !window.__F.has('ricarica')), 'indietro esce dal banco e non ricarica');
-    if (TEL) { await p.touchscreen.tap(400, 200); await p.waitForTimeout(250); dice(await ev(() => !document.body.classList.contains('pad') && getComputedStyle(document.querySelector('#touch')).display !== 'none'), 'telefono: al primo dito tornano pulsanti e zone di tocco'); await foto('12-tocco'); await premi('r3'); dice(await ev(() => document.body.classList.contains('pad')), 'e al primo tasto spariscono di nuovo'); }
-    else { await p.keyboard.press('KeyV'); await p.waitForTimeout(200); dice(await ev(() => !window.__game.CMD.pad), 'un tasto della tastiera: tornano i suoi suggerimenti'); }
+    if (TEL) { await p.touchscreen.tap(400, 200); await attesa(250); dice(await ev(() => !document.body.classList.contains('pad') && getComputedStyle(document.querySelector('#touch')).display !== 'none'), 'telefono: al primo dito tornano pulsanti e zone di tocco'); await foto('12-tocco'); await premi('r3'); dice(await ev(() => document.body.classList.contains('pad')), 'e al primo tasto spariscono di nuovo'); }
+    else { await p.keyboard.press('KeyV'); await attesa(200); dice(await ev(() => !window.__game.CMD.pad), 'un tasto della tastiera: tornano i suoi suggerimenti'); }
     // disposizioni non standard, lette da js/pad.js
     dice(await ev(async () => {
       const { leggi, tipoPad, rotonda } = await import(performance.getEntriesByType('resource').map((r) => r.name).find((n) => /\/js\/pad\.js/.test(n))), B = (n, ...on) => Array.from({ length: n }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 })), g = (id, axes, b) => ({ id, axes, buttons: b, mapping: '' }), e = [];

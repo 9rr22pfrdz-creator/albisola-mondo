@@ -1,5 +1,5 @@
 /* Controller (gt66): disegni dei tasti, ruota delle armi, pagina del menu, e il telefono quando si gioca col controller */
-.tasto.pd{padding:.16em .3em;min-width:0;line-height:1}.tasto.pd .ico{width:1.12em;height:1.12em;vertical-align:-.16em;stroke-width:2.6}.tasto.pd text{font:700 13px var(--cifre);stroke:none}
+.tasto.pd{padding:.16em .3em;min-width:0;line-height:1}.tasto.pd .ico{width:1.12em;height:1.12em;vertical-align:-.16em;stroke-width:2.6}.tasto.pd .te{fill:rgba(8,18,38,.2);stroke:none}.tasto.pd text{font:700 13px var(--cifre);stroke:none}
 i.tasto{font-style:normal}
 #help .tasto,#startHelp .tasto{font-size:.86em;margin:0 1px}
 #sug .tasto+.tasto{margin-left:3px}

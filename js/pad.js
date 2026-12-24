@@ -81,7 +81,7 @@ const COMUNI = { l3: 'L3', r3: 'R3', su: '↑', giu: '↓', sx: '←', dx: '→'
 const svg = (d) => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const FORME = { a: '<path d="M5 5l14 14M19 5L5 19"/>', b: '<circle cx="12" cy="12" r="8"/>', x: '<rect x="4.500" y="4.500" width="15" height="15"/>', y: '<path d="M12 4l9 16H3z"/>' };
 const PUNTI = { y: [12, 4.5], x: [4.5, 12], b: [19.5, 12], a: [12, 19.5] };
-const CROCE = 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', BRACCI = { su: 'M9 3h6v6l-3 3-3-3z', giu: 'M9 21h6v-6l-3-3-3 3z', sx: 'M3 9h6l3 3-3 3H3z', dx: 'M21 9h-6l-3 3 3 3h6z' };
+const CROCE = 'M8.500 2h7v6.500H22v7h-6.500V22h-7v-6.500H2v-7h6.500z', BRACCI = { su: 'M8.500 2h7v6.500L12 12 8.500 8.500z', giu: 'M8.500 22h7v-6.500L12 12l-3.500 3.500z', sx: 'M2 8.500h6.500L12 12l-3.500 3.500H2z', dx: 'M22 8.500h-6.500L12 12l3.500 3.500H22z' };
 
 // ---------------- lettura
 export const TASTI = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'vista', 'start', 'l3', 'r3', 'su', 'giu', 'sx', 'dx'];
@@ -144,8 +144,9 @@ export class Joy {
   }
   // ogni fotogramma: legge e dice quali azioni del contesto partono. Torna false se non c'è nessun controller
   passo(dt, ctx) {
-    const c = this.scegli(); if (!c) { const era = !!this.r; this.r = this.q = null; this.id = ''; this.act = null; this.muti.clear(); this.resta = {}; this.lx = this.ly = this.gx = this.gy = 0; this.perso = era; return false; }
-    const nuovo = !c.o; this.arrivato = nuovo; this.perso = false; this.id = c.id; this.act = c.g; if (this.nome !== c.g.id) { this.nome = c.g.id; this.tipo = tipoPad(c.g.id); } const r = this.r = c.r, q = this.q = c.o || r;
+    const c = this.scegli(); this.perso = !!this.id && !this.mem.has(this.id);   // è sparito quello che si usava, anche se ce n'è un altro
+    if (!c) { this.r = this.q = null; this.id = ''; this.act = null; this.muti.clear(); this.resta = {}; this.lx = this.ly = this.gx = this.gy = 0; return false; }
+    const nuovo = !c.o; this.arrivato = nuovo; this.id = c.id; this.act = c.g; if (this.nome !== c.g.id) { this.nome = c.g.id; this.tipo = tipoPad(c.g.id); } const r = this.r = c.r, q = this.q = c.o || r;
     this.usato = TASTI.some((k) => preme(r, k)) || Math.hypot(r.lx, r.ly) > 0.3 || Math.hypot(r.rx, r.ry) > 0.3;
     // cambiando contesto, un tasto già giù che di là faceva una cosa e di qua ne farebbe un'altra tace finché non lo si lascia:
     // chi chiude un menu non salta, chi scende col gas premuto non spara
@@ -188,8 +189,8 @@ export class Joy {
   get simboli() { const s = this.opt().padG; return s === 'forme' || s === 'lettere' || s === 'posizione' ? s : this.tipo; }
   testo(k) { return COMUNI[k] || TESTI[this.simboli][k] || k; }
   disegno(k) {   // un tasto come pezzetto di HTML
-    const s = this.simboli; if (BRACCI[k]) return `<i class="tasto pd">${svg(`<path d="${CROCE}"/><path class="p" d="${BRACCI[k]}"/>`)}</i>`;
-    if (k === 'L' || k === 'R') return `<i class="tasto pd">${svg(`<circle cx="12" cy="12" r="9.500"/><text class="p" x="12" y="16.500" text-anchor="middle">${k === 'L' ? 'S' : 'D'}</text>`)}</i>`;
+    const s = this.simboli; if (BRACCI[k]) return `<i class="tasto pd">${svg(`<path class="te" d="${CROCE}"/><path class="p" d="${BRACCI[k]}"/>`)}</i>`;
+    if (k === 'L' || k === 'R') return `<i class="tasto pd">${svg(`<circle cx="12" cy="12" r="9.500"/><text class="p" x="12" y="16.500" text-anchor="middle">${k}</text>`)}</i>`;
     if (FORME[k] && s === 'forme') return `<i class="tasto pd">${svg(FORME[k])}</i>`;
     if (FORME[k] && s === 'posizione') return `<i class="tasto pd">${svg(Object.keys(PUNTI).map((q) => `<circle${q === k ? ' class="p"' : ''} cx="${PUNTI[q][0]}" cy="${PUNTI[q][1]}" r="${q === k ? 4.5 : 2.5}"/>`).join(''))}</i>`;
     return `<i class="tasto">${this.testo(k)}</i>`;
