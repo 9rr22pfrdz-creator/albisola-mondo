@@ -114,5 +114,5 @@ TRATTI['veranda'] = variante(_v, base=dict(hr=1.54),
         dict(q=[('r', .52, .440, .01), ('r', .68, .446, .01), ('r', .685, .412, .01), ('r', .53, .406, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
     ], targa_post=dict(y=.450, tasca=[('r', 0, .522), ('r', .275, .520, .03), ('r', .295, .385, .03), ('r', 0, .380)], pm=1, col=BIANCO),
     fianco_ap=[dict(q=[('f', -.84, .455, .012), ('f', .640, .435, .012), ('f', .640, .475, .012), ('f', -.86, .497, .012)], pm=1, col=BIANCO, giu=-.010, vicina=1)],
-    tergilunotto=dict(y=1.030, su=.02, l=.36), antenna=-1.28, sportellino=(-1.45, .905, .060), ruota='spicchi6',
+    tergilunotto=dict(y=1.030, su=.02, l=.36), antenna=-1.28, sportellino=(-1.45, .905, .060), ruota='spicchi6', guidata=dict(muso=(.215, .25, .31, .38, .46, .54, .605, .66, .70, .735, .77, .81)),   # file più fitte dove il muso gira verso il cofano: i riflessi non fanno la sega
     ala=dict(x=.53, davanti=.09, lungo=.16, scende=.026, h=.026, sotto=1.345, stop=.14))
