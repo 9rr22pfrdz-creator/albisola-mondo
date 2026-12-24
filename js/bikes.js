@@ -4,20 +4,22 @@
 // Il pilota (casco, giubbotto, braccia sul manubrio) c'è solo nei mezzi del traffico.
 import * as THREE from 'three';
 import { lin } from './models.js?v=gt65';
+import { segnaRuota } from './ruote.js?v=gt65';
 
 const PAINT = '#ffffff', DARK = '#17181a', GREY = '#4a4d52', METAL = '#a9adb2', GLASS = '#2a343c', SEAT = '#151515', LAMP = '#fffbe8', TAIL = '#c01414';
 const JACKETS = ['#202327', '#3a4250', '#6b2a24', '#2f4a32', '#c9c4b8', '#1d3557'], HELMETS = ['#e8e8e4', '#151618', '#b81d1d', '#1f4fa0', '#d8b21c'];
 
 // un pezzo: geometria già posizionata, colore, tipo di superficie
 function collect() {
-  const L = { p: [], n: [], c: [], m: [] };
+  const L = { p: [], n: [], c: [], m: [], giri: [] };
   L.add = (g, hex, pm = 0) => {
     if (!g.attributes.normal) g.computeVertexNormals(); const q = g.index ? g.toNonIndexed() : g;   // (gt62) i tondi restano lisci, gli spigoli dei box vivi
     const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
     for (let i = 0; i < p.length; i += 3) { L.p.push(p[i], p[i + 1], p[i + 2]); L.n.push(n[i], n[i + 1], n[i + 2]); L.c.push(c.r, c.g, c.b); L.m.push(pm); }
     if (q !== g) q.dispose(); g.dispose();
   };
-  L.raw = (g, dz, dy) => {   // geometria già colorata (le ruote): si copia così com'è
+  L.ruota = (g, dz, dy) => { const a = L.m.length; L.raw(g, dz, dy); L.giri.push([a, L.m.length, 0, dy, dz]); };   // gira attorno al suo centro (js/ruote.js)
+  L.raw = (g, dz, dy) => {   // geometria già colorata (ruote, pedivelle): si copia così com'è
     const p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color.array, m = g.attributes.pm.array;
     for (let i = 0; i < p.length; i += 3) { L.p.push(p[i], p[i + 1] + dy, p[i + 2] + dz); L.n.push(n[i], n[i + 1], n[i + 2]); L.c.push(c[i], c[i + 1], c[i + 2]); L.m.push(m[i / 3]); }
     g.dispose();
@@ -26,6 +28,7 @@ function collect() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere();
+    if (L.giri.length) { g.userData.ruota = new Int16Array(L.m.length * 4); for (const q of L.giri) segnaRuota(g.userData.ruota, ...q); }
     return g;
   };
   return L;
@@ -74,7 +77,7 @@ export function bikeModelGeo(P, hi, wheels = true, rider = null) {
   if (P.bici) return biciGeo(P, hi, wheels, rider);
   const L = collect(), F = P.L / 2, zF = F - P.fa, zR = -F + P.ra, WR = P.wr, k = P.k, s = hi ? 12 : 6;
   const A = (g, hex, pm) => L.add(g, hex, pm);
-  if (wheels) for (const z of [zF, zR]) L.raw(bikeWheelGeo(P, hi), z, WR);
+  if (wheels) for (const z of [zF, zR]) L.ruota(bikeWheelGeo(P, hi), z, WR);
   const n = hi ? 10 : 6;
   if (k === 'scooter' || k === 'vintage' || k === 'maxi') {
     const maxi = k === 'maxi', vin = k === 'vintage', bw = maxi ? 0.23 : 0.18;
@@ -233,7 +236,7 @@ export const PH0 = 0.55;   // pedivelle dei modelli fermi e del traffico lontano
 function biciGeo(P, hi, wheels, rider) {
   const L = collect(), D = biciDims(P), T = D.T, k = P.k, s = hi ? 10 : 5, wr = P.wr, A = (g, hex, pm = 0) => L.add(g, hex, pm);
   const city = k === 'city', road = k === 'road', mtb = k === 'mtb', r = T.r;
-  if (wheels) for (const z of [D.zF, D.zR]) L.raw(biciWheelGeo(P, hi), z, wr);
+  if (wheels) for (const z of [D.zF, D.zR]) L.ruota(biciWheelGeo(P, hi), z, wr);
   const BB = [0, D.yB, D.zB], H = [0, D.head[0], D.head[1]], HB = [0, D.hb[0], D.hb[1]];
   const along = (q) => [0, D.yB + q * (D.saddle[0] - D.yB), D.zB + q * (D.saddle[1] - D.zB)];   // lungo il tubo della sella
   const ST = along(city ? 0.74 : road ? 0.83 : 0.7), Hs = [0, H[1] - 0.035, H[2] + 0.012], RA = (x) => [x, wr, D.zR];

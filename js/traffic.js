@@ -11,7 +11,9 @@ import { MANOVRE } from './manovre.js?v=gt65';
 import { pendenza } from './ombre.js?v=gt65';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt65';
 import { ballo } from './urti.js?v=gt65';
+import { rotola, posaRuote, passoMax, ruotaAttr } from './ruote.js?v=gt65';
 
+const giroDi = (k) => { const g = vehTraffic(k)[0].geo; return passoMax(g, g.userData.ruota || []); };   // quanto può girare in un fotogramma una ruota di quel veicolo (js/ruote.js)
 const PD = [0, 0];   // pendenza sotto un'auto urtata
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
 const COLORS = ['#c9c6bc', '#e6e2d4', '#8f9296', '#5b6f8c', '#7d2a2a', '#5e6b58', '#8a7a5c', '#3d4148', '#a9b7bd', '#6a4a35'];   // (gt64) solo per le vecchie, che poi si spengono ancora; le altre prendono la tavolozza delle strade (js/tinte.js)
@@ -321,24 +323,25 @@ export class Traffic {
     if (ch) col.needsUpdate = true;
   }
 
-  shape(k) {
+  shape(k) {   // giro: il passo più lungo che le sue ruote possono mostrare in un fotogramma
     let sh = this.shapes[k]; if (sh) return sh;
     const V = VEHICLES[k], meshes = vehTraffic(k).map(({ geo, colored }) => {
-      // stessa geometria delle auto in sosta, più una luce per istanza (stop e lampeggianti)
+      // stessa geometria delle auto in sosta, più il centro delle ruote e, per istanza, luci (stop e lampeggianti), angolo delle ruote, sterzo
       const g = new THREE.BufferGeometry(); g.index = geo.index; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]);
-      const lamp = new THREE.InstancedBufferAttribute(new Float32Array(PER), 1); lamp.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iLamp', lamp);
+      g.setAttribute('ruota', ruotaAttr(geo));
+      const lamp = new THREE.InstancedBufferAttribute(new Float32Array(PER * 3), 3); lamp.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iLamp', lamp);
       const m = new THREE.InstancedMesh(g, this.mat, PER);
       m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (colored) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 3), 3);
       this.scene.add(m); return { m, colored, lamp };
     });
     const n = Math.max(2, Math.round(V.L / V.W / 0.75)), e = V.L / 2 - V.W / 2, offs = []; for (let i = 0; i < n; i++) offs.push(e - 2 * e * i / (n - 1));
-    sh = this.shapes[k] = { meshes, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), L: V.L, W: V.W, offs };
+    sh = this.shapes[k] = { meshes, giro: giroDi(k), free: Array.from({ length: PER }, (_, i) => PER - 1 - i), L: V.L, W: V.W, offs };
     this.made.push(sh); return sh;
   }
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
-  reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }
-  rifaiAuto() { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }   // (gt64) forme disegnate arrivate dopo
+  reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setAttribute('ruota', ruotaAttr(geo)); }); }); }
+  rifaiAuto() { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setAttribute('ruota', ruotaAttr(geo)); sh.giro = giroDi(k); }); }); }   // (gt64) forme disegnate arrivate dopo
   paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; tintaIstanza(this._c, c.col, VEHICLES[c.k]); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
   // clacson con misura (gt60): uno ogni tanto in tutta la strada, non un coro; forte: quello che non può mancare (chi muore al volante)
   honk(c, forte = false) { if (!forte && this.honkT > 0) return; this.honkT = 2.5 + Math.random() * 2.5; const V = VEHICLES[c.k]; this.events.push({ t: 'honk', x: c.x, z: c.z, p: V.big ? 0.62 : V.old ? 1.14 : V.m < 1000 ? 1.26 : 1 }); }
@@ -1171,6 +1174,7 @@ export class Traffic {
     const B = this.beams || (this.beams = this.makeBeams()); let nb = 0;
     for (const sh of this.made) for (const m of sh.meshes) m.m.count = 0;
     for (const c of this.cars) {
+      rotola(c, VEHICLES[c.k], this.shapes[c.k].giro, this.dt);
       if (c.two && !c.fly) {   // scooter e moto si piegano in curva; a terra se sono cadute
         let yr = c.yaw - (c.prev ? c.prev.yaw : c.yaw); yr = Math.atan2(Math.sin(yr), Math.cos(yr)) / Math.max(1e-3, this.dt);
         const want = c.fallen ? c.fallen : clamp(-Math.atan(c.v * yr / 9.81), -0.7, 0.7) + (c.foot || 0);   // foot: ciclista fermo col piede a terra
@@ -1180,12 +1184,11 @@ export class Traffic {
       if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch + c.tuf, c.yaw, c.roll || 0); this._q.setFromEuler(this._e); }
       this._m.compose(this._p.set(c.x, c.y + (c.fy || 0), c.z), this._q, this._s);
       if (c.own) {   // ammaccata: ha il suo modello, l'istanza resta vuota
-        const G = c.own.group; G.position.copy(this._p); G.quaternion.copy(this._q); c.wr = (c.wr || 0) + (c.fly ? 0 : c.v) / 0.33 * this.dt;
-        for (const w of c.own.wheels) { w.spin.rotation.x = c.wr; if (w.front) w.steer.rotation.y = 0; }
+        const G = c.own.group; G.position.copy(this._p); G.quaternion.copy(this._q); posaRuote(c.own, c.ra, c.st);
         const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; u.z = (c.call || c.beacon) && lit ? (this.t * 2.2) % 1 + 0.001 : 0;
         this._m.makeScale(0, 0, 0);
       }
-      for (const m of this.shapes[c.k].meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); m.lamp.array[c.slot] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); }
+      for (const m of this.shapes[c.k].meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
       if (night > 0.01 && !c.fly && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
     B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
@@ -1198,7 +1201,7 @@ export class Traffic {
   // un'auto ammaccata prende il suo modello (le istanze sono tutte uguali); al massimo 10 alla volta
   promote(c, force = false) {
     if (c.own || (this.owned >= 10 && !force)) return c.own;
-    const D = driveModel(c.k, c.col); D.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(D.group); c.own = D; this.owned++; return D;
+    const D = driveModel(c.k, c.col); D.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); this.scene.add(D.group); c.own = D; this.owned++; if (c.ra !== undefined) posaRuote(D, c.ra, c.st); return D;
   }
   unpromote(c) { const D = c.own; if (!D) return; this.scene.remove(D.group); freeCarMat(D.mat); if (D.dmg) D.dmg.dispose(); c.own = null; this.owned--; }
   // il giocatore se lo prende (rubato): il modello passa a lui così com'è (portiere, ammaccature), l'auto esce dal traffico

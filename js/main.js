@@ -8,6 +8,7 @@ import { Glass } from './glass.js?v=gt65';
 import { VEHICLES, VEH, specOf, driveModel, driveGeo, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt65';
 import { Sgommate } from './sgommate.js?v=gt65';   // segni e fumo delle gomme (gt63)
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt65';
+import { passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt65';
 import { caricaAuto, quandoAuto, autoDi, haGuidata, chiediGuidata, liberaGuidate, quandoGuidata, statoGuidate } from './auto.js?v=gt65';   // auto disegnate a parte (gt64)
 import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt65';
 import { Officina } from './officina.js?v=gt65';
@@ -362,7 +363,7 @@ function placeLeft(o) {   // modello e ingombri seguono il corpo (uno scooter o 
 }
 const _pb = {}, _pr = [0, 0];
 function updateLeft(dt) {
-  for (const o of LEFT) { o.prev.x = o.x; o.prev.z = o.z; o.prev.yaw = o.yaw; }
+  for (const o of LEFT) { const V = VEHICLES[o.M.veh]; if (o.x !== o.prev.x || o.z !== o.prev.z) { if (!o.fallen && !V.boat && !V.plane && !V.air) rotolaModello(o.M, V, strada(o, o.prev)); } o.prev.x = o.x; o.prev.z = o.z; o.prev.yaw = o.yaw; }
   for (const o of LEFT) {
     if (!o.vx && !o.vz && !o.w && !o.balla) continue; ballo(o, dt);
     const sp = slide(o, dt, o.corre ? 0 : 1); pushOut(o, world, null, looseParked);
@@ -415,7 +416,7 @@ function crashFx(e) {
 }
 
 // ---------------- scooter e moto: in sella col casco, piega in curva, si cade negli urti forti
-let leanNow = 0;
+let leanNow = 0; const giroV = [0, 0];   // giro delle ruote all'ultimo disegno: davanti, e quello in più di dietro (js/ruote.js)
 const RIDE = { scooter: { seat: 0.86, lean: 0.08, arm: 0.95, el: 0.35, thigh: 1.45, knee: 1.35 }, vintage: { seat: 0.86, lean: 0.1, arm: 0.95, el: 0.35, thigh: 1.45, knee: 1.35 },
   maxi: { seat: 0.86, lean: 0.02, arm: 1.0, el: 0.3, thigh: 1.5, knee: 1.25 }, naked: { seat: 0.93, lean: 0.3, arm: 0.9, el: 0.4, thigh: 1.0, knee: 1.75 },
   sport: { seat: 0.93, lean: 0.75, arm: 1.25, el: 0.2, thigh: 1.05, knee: 2.0 }, enduro: { seat: 0.99, lean: 0.25, arm: 0.85, el: 0.45, thigh: 0.95, knee: 1.6 } };
@@ -651,7 +652,7 @@ function boardVehicle(t) {
     y = 0; G.st.boats = (G.st.boats || 0) + 1;
   }
   else if (t.kind === 'parked') { const c = t.c; world.takeParked(c); M = vehModel(c._v, c[3]); scene.add(M.group); x = c[0]; y = c._y; z = c[1]; yaw = c[2]; G.st.stolen++; }
-  else { const c = t.c, D0 = traffic.adopt(c); M = vehModel(c.k, c.col, D0); if (!D0) scene.add(M.group); x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; if (!t.anim) audio.thud(2.5);
+  else { const c = t.c, D0 = traffic.adopt(c); M = vehModel(c.k, c.col, D0); if (!D0) { scene.add(M.group); posaRuote(M, c.ra || 0, 0); } x = c.x; y = c.y; z = c.z; yaw = c.yaw; c.dead = true; if (!c.fled) flee(c); G.st.stolen++; if (!t.anim) audio.thud(2.5);
     if (!D0 && c.dmg) { M.group.position.set(x, y, z); M.group.rotation.set(0, yaw, 0); dmgOf(M).restore(c.dmg.state()); } }
   NOW = M; car.setSpec(specFor(M)); car.place(x, z, yaw); if (!isSea(M.veh)) car.y = y;   // in mare la quota la decide il galleggiamento
   if (t.kind === 'left' && t.o.posto) VOL.preso(t.o);   // (gt59 velivoli) dal suo posto al campo
@@ -906,7 +907,7 @@ function rifaiAuto() {
 const modelli = () => [NOW, ...LEFT.map((o) => o.M), ...traffic.cars.map((c) => c.own)].filter((M) => M && !M.H);
 // lo stesso veicolo con la forma nuova: danni, portiere aperte, elaborazione e colore restano
 function rifaiModello(M) {
-  const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => p.kind === 'door' && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c);
+  const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => p.kind === 'door' && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c); N.wheels.forEach((w, i) => { const q = M.wheels[i]; if (q && !w.prop) { w.spin.rotation.x = q.spin.rotation.x; w.steer.rotation.y = q.steer.rotation.y; } });
   G.clear(); for (const o of N.group.children.slice()) G.add(o); G.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.userData.look = {};
   const u = M.dmg; Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); freeCarMat(old); if (s) dmgOf(M).restore(s);
   for (const [id, a] of aperte) { const p = dmgOf(M).door(id); if (p) { p.ang = a; p.piv.rotation[p.h.ax] = a * p.h.s; } }
@@ -3333,7 +3334,8 @@ function frame(now) {
   // inclinazione laterale dal terreno: rotazione attorno all'asse longitudinale
   // ruote sulla strada, scocca sulle molle (gt60): ogni asse segue il suolo sotto di sé, entro la corsa (sui due ruote la forcella è un pezzo solo)
   const ferme = NOW.two || car.S.volo || car.S.boat || SV.st || car.air, inS = ferme ? 0 : Math.sin(car.pitch + car.bodyPitch), GI = NOW.corsa, corsa = (h, l) => clamp(h - car.dS - inS * l, GI ? GI[0] : -0.09, GI ? GI[1] : 0.07), wF = ferme ? 0 : corsa(car.hF, car.pw), wB = ferme ? 0 : corsa(car.hB, -car.pw), inR = Math.sin(car.bodyRoll);   // inR: la scocca si corica in curva, le ruote restano giù
-  for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; w.spin.rotation.x = car.wheelRot + (w.front ? 0 : car.rotR); if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
+  for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; if (w.prop || car.S.volo) w.spin.rotation.x = car.wheelRot; else { const d = car.wheelRot - giroV[0] + (w.front ? 0 : car.rotR - giroV[1]); if (d) w.spin.rotation.x = (w.spin.rotation.x + passoVisto(d, passoMax(w.spin.geometry))) % (Math.PI * 2); } if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
+  giroV[0] = car.wheelRot; giroV[1] = car.rotR;
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
   NOW.night(ST.mode === 'car' || CORSA.on ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)

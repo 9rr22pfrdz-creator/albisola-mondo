@@ -8,6 +8,7 @@
 // Le geometrie sono indicizzate e finiscono coi vetri (userData.gStart: primo indice dei vetri); userData.pz dice di ogni triangolo a quale
 // pezzo dei danni appartiene (0 scocca, 1 cofano, 2-5 portiere, 6-7 paraurti, 8 portellone), così js/damage.js non deve tagliare niente.
 import * as THREE from 'three';
+import { segnaRuota } from './ruote.js?v=gt65';
 
 const LIN = new Float32Array(256).map((_, i) => { const v = i / 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -84,22 +85,23 @@ function blocco(b, scala, F = FILE) {   // le viste sui dati di un pezzo del fil
   return { nv: b.nv, ni: b.ni, g0: b.g0 ?? b.ni, k: scala, pos: vista(Int16Array, b.pos, b.nv * 3, F), nor: vista(Int16Array, b.nor, b.nv * 2, F), pm: vista(Uint8Array, b.pm, b.nv, F), col: vista(Uint8Array, b.col, b.nv * 4, F), pez: vista(Uint8Array, b.pez, b.nv, F), idx: vista(Uint16Array, b.idx, b.ni, F) };
 }
 const SPECCHIO = [0, 1, 3, 2, 5, 4, 6, 7, 8];
-// E: elenco di { b blocco, s specchiato, t [x, y, z] spostamento, kx, kr scale di lato e di raggio (ruote), rim colore del cerchio, fermo:
+// E: elenco di { b blocco, s specchiato, t [x, y, z] spostamento, kx, kr scale di lato e di raggio (ruote), rim colore del cerchio, asse: è una ruota
+// col centro in t (js/ruote.js), fermo:
 // niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14, 16) → attributo pm (js/models.js, GLASS_PM)
 function monta(E, vetri) {
   let nv = 0, ni = 0; for (const e of E) { nv += e.b.nv * 2; ni += e.b.ni; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3), ruo = E.some((e) => e.asse) ? new Int16Array(nv * 4) : null;
   let v = 0, i = 0, g = 0, gv = 0;
   for (const giro of [0, 1]) {
     if (giro) { g = i; gv = v; }
-    for (const { b, s, t = [0, 0, 0], kx = 1, kr = 1, rim = null, fermo } of E) {
+    for (const { b, s, t = [0, 0, 0], kx = 1, kr = 1, rim = null, fermo, asse } of E) {
       const a = giro ? b.g0 : 0, z = giro ? b.ni : b.g0, visto = new Int32Array(b.nv).fill(-1), sx = s ? -1 : 1;
       for (let q = a; q < z; q += 3) {
         const pez = b.pez[b.idx[q]]; pz[i / 3] = fermo ? 0 : s ? SPECCHIO[pez] : pez;
         for (let c = 0; c < 3; c++) {
           const j = b.idx[q + (s ? 2 - c : c)]; let k = visto[j];
           if (k < 0) {
-            k = visto[j] = v++; const o = k * 3;
+            k = visto[j] = v++; const o = k * 3; if (asse) segnaRuota(ruo, k, k + 1, t[0], t[1], t[2]);
             pos[o] = sx * b.pos[j * 3] * b.k * kx + t[0]; pos[o + 1] = b.pos[j * 3 + 1] * b.k * kr + t[1]; pos[o + 2] = b.pos[j * 3 + 2] * b.k * kr + t[2];
             let x = b.nor[j * 2] / 32767, y = b.nor[j * 2 + 1] / 32767; const w = 1 - Math.abs(x) - Math.abs(y); if (w < 0) { const X = x; x = (1 - Math.abs(y)) * (X < 0 ? -1 : 1); y = (1 - Math.abs(X)) * (y < 0 ? -1 : 1); }
             const l = Math.hypot(x, y, w) || 1; nor[o] = sx * x / l; nor[o + 1] = y / l; nor[o + 2] = w / l;
@@ -115,7 +117,7 @@ function monta(E, vetri) {
   const G = new THREE.BufferGeometry(), A = (a, n) => new THREE.BufferAttribute(a.slice(0, v * n), n);
   G.setAttribute('position', A(pos, 3)); G.setAttribute('normal', A(nor, 3)); G.setAttribute('color', A(col, 3)); G.setAttribute('pm', A(pm, 1)); G.setAttribute('buio', A(bui, 1));
   G.setIndex(new THREE.BufferAttribute(v < 65536 ? Uint16Array.from(idx) : idx, 1)); G.computeBoundingSphere();
-  if (g < i) G.userData.gStart = g; G.userData.gVert = gv; G.userData.pz = pz; return G;
+  if (g < i) G.userData.gStart = g; G.userData.gVert = gv; G.userData.pz = pz; if (ruo) G.userData.ruota = ruo.slice(0, v * 4); return G;
 }
 // i pezzi di un gruppo { meta, intero }: la metà che c'è, il suo specchio, e quello che non è simmetrico
 function gruppo(q, scala, F) { if (!q) return []; const m = blocco(q.meta, scala, F), n = blocco(q.intero, scala, F), E = [], extra = {}; if (m) E.push({ b: m, ...extra }, { b: m, s: true, ...extra }); if (n) E.push({ b: n, ...extra }); return E; }
@@ -123,7 +125,7 @@ const una = (k, f) => { let g = FILE.g.get(k); if (!g) FILE.g.set(k, g = f()); r
 
 // ruota di una forma: cerchio di serie o colorato (rim, esadecimale), lato side; centrata nell'origine, asse x
 // post: ruota dietro, che può essere più larga di quella davanti (m.att.ruote)
-const ruotaE = (m, P, liv, side, rim, t, post) => { const R = FILE.H.ruote[m.ruota]; return { b: blocco(R.livelli[liv], R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, rim: rim ? new THREE.Color(rim) : null, t, fermo: true }; };
+const ruotaE = (m, P, liv, side, rim, t, post) => { const R = FILE.H.ruote[m.ruota]; return { b: blocco(R.livelli[liv], R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, rim: rim ? new THREE.Color(rim) : null, t, asse: !!t, fermo: true }; };
 const largoRuota = (m, post) => { const R = m.att.ruote || {}, q = (post && R.post) || R.ant; return (q && q.larg) || 0.2; };
 export const ruotaAuto = (m, P, liv, side, rim, post = false) => una(['r', m.ruota, P.wr, largoRuota(m, post), liv, side, rim || ''].join('|'), () => monta([ruotaE(m, P, liv, side, rim, undefined, post)], []));
 // la pinza del freno: sterza con la ruota ma non gira; null se il disegno non ce l'ha

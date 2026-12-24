@@ -55,7 +55,7 @@ export class Glass {
       const gid = this.geoId(c.k); if (gid < 0) continue;
       if (!e) { const id = this.take(gid); if (id < 0) continue; on.set(c, e = { ids: [id], t }); }
       e.t = t; const q = traffic.shapes[c.k].meshes[0], a = q.lamp.array; q.m.getMatrixAt(c.slot, this._m); B.setMatrixAt(e.ids[0], this._m);
-      if (a[c.slot] < 4) { a[c.slot] += 4; q.lamp.needsUpdate = true; }
+      const i = c.slot * 3; if (a[i] < 4) { a[i] += 4; q.lamp.needsUpdate = true; }
     }
     let n = 0; for (const [k, e] of on) { if (e.t === t) { n += e.ids.length; continue; } for (const id of e.ids) this.drop(id); on.delete(k); }
     B.visible = n > 0;

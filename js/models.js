@@ -525,6 +525,8 @@ export function freeCarMat(m) {
   m.envMapIntensity = 1.1 * CAR_K; if (!CAR_MATS.includes(m)) { m.envMap = CAR_ENV; CAR_MATS.push(m); m.needsUpdate = true; }
   if (CAR_POOL.length < 48 && !CAR_POOL.includes(m)) CAR_POOL.push(m); else { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); }   // oltre la riserva: lo shader resta vivo con quelle in riserva
 }
+// traffico: le ruote girano nello shader (js/ruote.js). iLamp per istanza: luci, angolo delle ruote, sterzo; prima il giro sul perno (x), poi, davanti, lo sterzo
+const GIRA_RUOTA = 'vec3 giraRuota( vec3 v ) {\n\tfloat c = cos( iLamp.y ), s = sin( iLamp.y ); v.yz = vec2( c * v.y - s * v.z, s * v.y + c * v.z );\n\tif ( ruota.z > 0.0 ) { c = cos( iLamp.z ); s = sin( iLamp.z ); v.xz = vec2( c * v.x + s * v.z, c * v.z - s * v.x ); }\n\treturn v;\n}\n';
 export function carMaterial(ilamp = false) {
   if (!ilamp && CAR_POOL.length) return CAR_POOL.pop();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.5, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
@@ -534,16 +536,17 @@ export function carMaterial(ilamp = false) {
   const fin = new THREE.Vector3(), u = m.userData.u = { uPaint: { value: new Tinta((f, pol, tetto) => fin.set(f, pol, tetto)) }, uFin: { value: fin }, uAmb: { value: AMB }, uLamp: { value: new THREE.Vector3(0, 0, 0) }, uShell: { value: 1 } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp; sh.uniforms.uShell = u.uShell; sh.uniforms.uIn = uIn; sh.uniforms.uFin = u.uFin; sh.uniforms.uAmb = u.uAmb;
-    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nuniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute float iLamp;\nvarying float vIL;\n#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ), tinta = instanceColor.xyz - 2.0 * iA; vFin = iA * vec3( 1.0, 0.025, 0.02 );\n#else\n\tvec3 tinta = uPaint; vFin = uFin;\n#endif\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), tinta, isP );')
+    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nuniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute vec3 iLamp;\nattribute vec4 ruota;\nvarying float vIL;\n' + GIRA_RUOTA + '#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp.x, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ), tinta = instanceColor.xyz - 2.0 * iA; vFin = iA * vec3( 1.0, 0.025, 0.02 );\n#else\n\tvec3 tinta = uPaint; vFin = uFin;\n#endif\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), tinta, isP );')
       // fughe fra i pannelli (0.25): da dove una linea è più sottile di un pixel si avvicina alla vernice attorno, se no si spezza in puntini neri. Da vicino è intera
       .replace('#include <project_vertex>', '#include <project_vertex>\n\tif ( pm > 0.2 && pm < 0.3 && ( vFin.z < 0.5 || position.y < vFin.z ) ) vColor.xyz = mix( tinta, vColor.xyz, clamp( 3.6 * projectionMatrix[ 1 ][ 1 ] / max( - mvPosition.z, 0.1 ), 0.45, 1.0 ) );')
       // traffico: vicino il vetro opaco si ritira in un punto (al suo posto quello trasparente), lontano si ritira l'abitacolo
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp > 3.5 ) ) transformed = vec3( 0.0 );\n#endif');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp.x > 3.5 ) ) transformed = vec3( 0.0 );\n\tif ( ruota.w > 0.5 ) { vec3 rC = ruota.xyz * 0.001; transformed = rC + giraRuota( transformed - rC ); }\n#endif')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_ILAMP\n\tif ( ruota.w > 0.5 ) objectNormal = giraRuota( objectNormal );\n#endif');
     sh.fragmentShader = GLSL_CAR + 'uniform vec3 uLamp;\nuniform float uShell;\nuniform vec2 uIn;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\n#define vY vLoc.y\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + patchCar(sh.fragmentShader).replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\tlb *= mix( mix( 0.16, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), mix( 0.8, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), smoothstep( 1.2, 2.2, lb ) );   // luci di posizione: la plastica scura resta quasi spenta, in frenata si accende tutto\n\tlh *= 1.0 - smoothstep( 0.585, 0.61, vColor.r ) * ( 1.0 - mix( 0.05, mix( 0.22, 1.0, smoothstep( 0.82, 0.95, vColor.r ) ), smoothstep( 0.64, 0.72, vColor.r ) ) );   // accesa e la lampada: la parabola la riflette, il fondo del faro quasi niente\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y; else totalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * lb + ls * fl * 4.0 ); }');
   };
-  m.customProgramCacheKey = () => (ilamp ? 'carpm8i' : 'carpm8');
+  m.customProgramCacheKey = () => (ilamp ? 'carpm9i' : 'carpm8');
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }
