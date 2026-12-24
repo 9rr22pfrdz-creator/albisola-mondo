@@ -40,7 +40,7 @@ export class Paracadute {
   }
   // via: h eroe (Walker), con la velocità del velivolo
   lancia(h, vx, vy, vz) {
-    this.prepara(); this.on = true; this.stato = 'vola'; this.t = this.ta = 0; this.fase = 0; this.open = this.e = this.u = 0; this.roll = this.pit = this.k = this.br = 0; this.giu = -1; this.g.visible = false; this.vx = vx; this.vy = vy; this.vz = vz; if (Math.hypot(vx, vz) > 5) h.a = Math.atan2(vx, vz); this.ha = h.a; this.y0 = h.y; this.cad = 0; this.suolo = 99; this.scossa = 0;
+    this.prepara(); this.on = true; this.stato = 'vola'; this.t = this.ta = 0; this.fase = 0; this.open = this.e = this.u = 0; this.roll = this.pit = this.k = this.br = 0; this.giu = -1; this.g.visible = false; this.vx = vx; this.vy = vy; this.vz = vz; if (Math.hypot(vx, vz) > 5) h.a = Math.atan2(vx, vz); this.ha = h.a; this.y0 = h.y; this.cad = 0; this.suolo = 99; this.scossa = 0; this.sulT = 0;
     h.ground = false; h.swim = false; h.stun = 0; h.down = 0; h.rise = -1; h.capriola = -1; this.corpo.via(); h.lancio = this.corpo;
   }
   // la maniglia: torna true se adesso si apre. Il doppio colpetto di chi si è appena lanciato non vale
@@ -74,7 +74,8 @@ export class Paracadute {
       const x0 = h.x, z0 = h.z, y0 = h.y; h.x = nx; h.z = nz; h.y += this.vy * d; let g = w.surfaceAt(nx, nz, y0 + 1);
       if (roof && roof.y1 > g) {
         if ((roof.yr ?? roof.y1) - roof.y1 < 1.3 || this.vy < -14) { g = roof.y1; if (h.y <= g) posaSuTetto(w, roof); }
-        else if (h.y <= roof.y1 + 0.4) { const [ox, oz] = bordo(nx, nz, roof.r); h.x += ox * 3 * d; h.z += oz * 3 * d; h.y = Math.max(h.y, roof.y1 + 0.4); this.vy = Math.max(this.vy, -1); g = -99; }
+        else if (h.y <= roof.y1 + 0.4 && (this.sulT += d) > 5) { g = h.y; posaSuTetto(w, roof, g); }   // chiuso fra palazzi più alti: ci si posa lì, non si resta appesi per sempre
+        else if (h.y <= roof.y1 + 0.4) { const [ox, oz] = bordo(nx, nz, roof.r, w, h.y); h.x += ox * 3 * d; h.z += oz * 3 * d; h.y = Math.max(h.y, roof.y1 + 0.4); this.vy = Math.max(this.vy, -1); g = -99; }
       }
       if (g < -1.1) { if (h.y <= -1) fine = this.tocca(true); }
       else if (h.y <= g) { h.y = g; fine = this.tocca(false); }
@@ -116,7 +117,11 @@ export class Paracadute {
 }
 const dentro = (x, z, r) => { let k = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const zi = r[i * 2 + 1], zj = r[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (r[j * 2] - r[i * 2]) * (z - zi) / (zj - zi) + r[i * 2]) k = !k; } return k; };
 export function tetto(w, x, z, y) { let b = null; for (const c of w.nearColliders(x, z, 1)) if (c.r && c.y1 !== undefined && c.y1 < y + 1 && (!b || c.y1 > b.y1) && dentro(x, z, c.r)) b = c; return b; }
-function bordo(x, z, r) { let b = 1e9, o = [0, 0]; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const ax = r[j * 2], az = r[j * 2 + 1], dx = r[i * 2] - ax, dz = r[i * 2 + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t - x, pz = az + dz * t - z, d = Math.hypot(px, pz); if (d < b) { b = d; o = [px / (d || 1), pz / (d || 1)]; } } return o; }
+// verso il bordo più vicino da cui si scende davvero: non quello appoggiato a un palazzo più alto (lì si restava incastrati)
+function bordo(x, z, r, w, y) {
+  let b = 1e9, o = [0, 0], b1 = 1e9, o1 = o; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const ax = r[j * 2], az = r[j * 2 + 1], dx = r[i * 2] - ax, dz = r[i * 2 + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t - x, pz = az + dz * t - z, d = Math.hypot(px, pz) || 1e-3; if (d < b1) { b1 = d; o1 = [px / d, pz / d]; } if (d < b && !w.nearColliders(x + px, z + pz, 1).some((c) => c.r && c.r !== r && c.y1 > y - 0.6 && !(c.y0 > y + 2) && dentro(x + px / d * (d + 0.6), z + pz / d * (d + 0.6), c.r))) { b = d; o = [px / d, pz / d]; } }
+  return b < 1e9 ? o : o1;
+}
 // un tetto su cui si è arrivati dall'alto diventa un piano calpestabile (world.tetti, letto da surfaceAt): gli ultimi quattro
-export function posaSuTetto(w, c) { const L = w.tetti || (w.tetti = []); if (L.some((q) => q.r === c.r)) return; L.push({ r: c.r, top: c.y1, bb: c.bb || box(c.r) }); if (L.length > 4) L.shift(); }
+export function posaSuTetto(w, c, top = c.y1) { const L = w.tetti || (w.tetti = []), q0 = L.find((q) => q.r === c.r); if (q0) { q0.top = Math.max(q0.top, top); return; } L.push({ r: c.r, top, bb: c.bb || box(c.r) }); if (L.length > 4) L.shift(); }
 const box = (r) => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return b; };
