@@ -32,10 +32,10 @@ TRATTI = {
         piega=dict(z=[(-1.9, .885), (-1.2, .860), (-.6, .838), (.2, .808), (1.1, .770)], forte=0, da=-1.88, a=1.05),
         solchi=[dict(z=[(-1.2, .400), (1.0, .375)], forte=-.013, alto=.075, da=-.95, a=.74, sfuma=.3)],
         fondo=.19,
-        cofano_filo=dict(d=[(.76, .080), (1.05, .092), (1.33, .125)], punti=[('t', .670, 1.47, .12), ('t', .600, 1.61, .12), ('t', .500, 1.735, .10), ('t', .385, 1.83, .04), ('t', .20, 1.878, .2), ('t', 0, 1.892)], punta=1.33, angolo=('t', .385, 1.83)),
+        cofano_filo=dict(d=[(.76, .080), (1.00, .090), (1.18, .112)], punti=[('t', .705, 1.34, .20), ('t', .655, 1.52, .20), ('t', .565, 1.67, .16), ('t', .450, 1.795, .05), ('t', .22, 1.876, .2), ('t', 0, 1.895)], punta=1.18, angolo=('t', .450, 1.795)),
         montante=[(-2, .085), (0, .085), (.25, .058), (.9, .056)],
-        faro=[('f', 1.375, .845, .05), ('f', 1.52, .755, .10), ('d', .70, .690, .10), ('d', .57, .672, .08), ('d', .46, .722, .06)],
-        faro_giunto=1, muso_giunto=50,
+        faro=[('f', 1.30, .888, .20), ('f', 1.44, .826, .20), ('f', 1.58, .735, .14), ('d', .70, .668, .10), ('d', .57, .652, .10), ('d', .455, .695, .06), ('d', .425, .755, .03)],
+        faro_giunto=2, muso_giunto=50,
         portellone=[('r', .528, 1.365), ('r', .542, 1.322)],
         fanale=[('r', .562, 1.20, .10), ('r', .598, 1.04, .06), ('r', .604, .960, .03), ('f', -1.80, .945, .05), ('f', -1.665, .985, .06), ('f', -1.575, 1.15, .12), ('f', -1.49, 1.312, .04)],
         portellone_giu=[('r', .552, 1.20, .10), ('r', .588, 1.04, .06), ('r', .597, .92, .05), ('r', .590, .735, .06), ('r', .48, .692, .08), ('r', 0, .686)],
@@ -54,8 +54,10 @@ TRATTI = {
             dict(q=[('d', .560, .640, .012), ('d', .735, .668, .012), ('d', .737, .638, .012), ('d', .562, .610, .012)], col=LUCIDO, giu=.004, solo='fuga'),   # il trattino di luce sotto il faro
             dict(q=[('d', .570, .632, .006), ('d', .727, .658, .006), ('d', .728, .646, .006), ('d', .571, .620, .006)], pm=2, col=LAMPADA, giu=.008, solo='fuga'),
         ], targa_ant=(.560, .055),
-        faro_dentro=dict(giu=.030, fondo=(206, 208, 211), muro=(112, 115, 119), proiettori=[(.668, .796, .058), (.548, .740, .038)], strisce=[
-            dict(q=[('f', 1.455, .862, .012), ('f', 1.385, .884, .012), ('f', 1.390, .904, .012), ('f', 1.465, .888, .012)], pm=20, col=(206, 112, 26), giu=.016, muro=(150, 78, 18))]),
+        # foglia lunga, tonda dentro e a punta sul parafango: due moduli quadri a scaletta su fondo scuro, e la freccia è un filo arancio sotto il cofano (tools/auto_fari.py)
+        faro_dentro=dict(giu=.040, fondo='antracite', pezzi=[
+            dict(t='lente', p=(.520, .724), rx=.066, ry=.046, quadro=5, lati=12, lontana=1), dict(t='lente', p=(.664, .763), rx=.066, ry=.052, quadro=5, lati=12),
+            dict(t='guida', lungo=(('d', .63, .82), ('f', 1.33, .88)), dentro=.016, largo=.013, luce='ambra')]),
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .46, .330, .06), ('r', .62, .300, .05), ('r', .72, .245, .03), ('r', .74, .165), ('r', 0, .165)], col=PLAST, giu=.010, lontana=1),
             dict(q=[('r', .46, .392, .01), ('r', .70, .412, .01), ('r', .705, .380, .01), ('r', .47, .364, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
@@ -75,11 +77,18 @@ TRATTI = {
 TRATTI['virgola_3'] = variante(TRATTI['morbida'],
     vetri=dict(coda=[(-1.190, .05), (-1.080, .012)]), maniglie=[(.165, .915)],
     fianco_ap=[dict(q=[('f', -.86, .470, .015), ('f', .700, .455, .015), ('f', .700, .512, .015), ('f', -.90, .527, .015)], col=PLAST, giu=-.009, lontana=1)],
-    muso_ap=[a for a in TRATTI['morbida']['muso_ap'] if 'fendi' not in a], ruota='coppa8')
+    muso_ap=[a for a in TRATTI['morbida']['muso_ap'] if 'fendi' not in a],
+    # la stessa foglia tagliata in due da una fascia in tinta: sotto un riflettore a righe con la lampadina in vista, sopra una striscia scura e la freccia col vetro chiaro
+    faro_dentro=dict(fondo='cromo', giu=.034, pezzi=[
+        dict(t='righe', n=9, linea=[('d', .42, .736), ('d', .58, .760, .12), ('f', 1.60, .797, .12), ('f', 1.40, .822)], lato='giu', dentro=.008), dict(t='perla', p=(.590, .705), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
+        dict(t='zona', linea=[('d', .42, .736), ('d', .58, .760, .12), ('f', 1.60, .797, .12), ('f', 1.40, .822)], lato='su', fondo='fumo', giu=.016), dict(t='zona', linea=[('f', 1.44, .74), ('f', 1.36, .95)], lato='fuori', fondo='chiara', giu=.010),
+        dict(t='divisorio', linea=[('d', .42, .736), ('d', .58, .760, .12), ('f', 1.60, .797, .12), ('f', 1.40, .822)], largo=.026)]), ruota='coppa8')
 # furgonetta: dietro la porta il finestrino è di lamiera, stampato nel fianco; paraurti, specchi e maniglie di plastica nera, cerchi di ferro
 TRATTI['virgola_f'] = variante(TRATTI['virgola_3'],
     fianco_ap=[dict(q=[('f', -1.10, 1.100, .05), ('f', -.59, 1.070, .03), ('f', -.59, 1.374, .03), ('f', -1.18, 1.338, .05)], pm=1, col=BIANCO, giu=.010, muro=BIANCO, mpm=1)],
     muso_ap=[dict(q=[('d', 0, .610), ('d', .48, .598, .06), ('d', .60, .640, .05), ('f', 1.42, .705), ('f', 1.30, .600), ('f', 1.30, .165), ('d', 0, .165)], col=PLAST, lontana=1), *TRATTI['virgola_3']['muso_ap'][1:3]],
+    faro_dentro=dict(fondo='cromo', giu=.040, pezzi=[   # il più povero: una parabola sola e la freccia nella fascia sotto
+        dict(t='parabola', p=(.612, .768), r=.076), dict(t='zona', linea=[('d', .42, .706), ('d', .55, .680, .15), ('d', .72, .704, .15), ('f', 1.45, .790)], lato='giu', fondo='ambra', giu=.010)]),
     coda_ap=[dict(q=[('r', 0, .676), ('r', .55, .676), ('r', .66, .732), ('f', -1.80, .740), ('f', -1.52, .600), ('f', -1.52, .165), ('r', 0, .165)], col=PLAST, lontana=1), *TRATTI['morbida']['coda_ap'][1:]],
     targa_post=dict(col=NERO), maniglia_col=NERO, specchio=dict(col=PLAST), sottoporta=(.262, .256), ruota='ferro_scuro')
 # faccia sua: muso corto col becco in tinta che scende su una presa ovale, tre trattini di luce, vetri più grandi, fanali ad ala piegata sotto il lunotto
@@ -91,8 +100,8 @@ TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.53),
     tetto=[(.68, .920), (.88, 1.048), (1.08, 1.170), (1.28, 1.283), (1.48, 1.382), (1.65, 1.447), (1.80, 1.487), (2.0, 1.516), (2.3, 1.529), (2.6, 1.530), (3.0, 1.519), (3.3, 1.502), (3.56, 1.481), (3.8, 1.455), (4.1, 1.41)], tetto_bombe=.055,
     coda=[(.12, .17), (.17, .10), (.22, .052), (.30, .020), (.42, .003), (.52, 0), (.60, .004), (.68, .014), (.76, .024), (.86, .036), (.96, .050), (1.04, .066), (1.12, .094), (1.22, .144), (1.36, .226), (1.5, .32)],
     solchi=(), piega=dict(z=[(-1.9, .610), (-1.0, .515), (.7, .385), (1.1, .360)], forte=.013, da=-1.12, a=.92),
-    cofano_filo=dict(d=[(.76, .078), (1.05, .088), (1.24, .100)], punti=[('t', .700, 1.38, .1), ('t', .645, 1.55, .12), ('t', .560, 1.69, .10), ('t', .440, 1.795, .04), ('t', .22, 1.868, .15), ('t', 0, 1.900)], punta=1.24, angolo=('t', .440, 1.795)),
-    faro=[('f', 1.40, .800, .08), ('f', 1.55, .725, .10), ('d', .70, .672, .06), ('d', .56, .662, .05), ('d', .420, .712, .03)],
+    cofano_filo=dict(d=[(.76, .078), (1.05, .086), (1.20, .096)], punti=[('t', .662, 1.40, .20), ('t', .590, 1.61, .15), ('t', .500, 1.80, .10), ('t', .390, 1.900, .03), ('t', .20, 1.911, .15), ('t', 0, 1.918)], punta=1.20, angolo=('t', .390, 1.900)),
+    faro=[('f', 1.56, .716, .05), ('d', .70, .680, .10), ('d', .52, .690, .10)], faro_giunto=0,
     portellone=[('r', .558, 1.388), ('r', .585, 1.24, .1), ('r', .612, 1.110)],
     fanale=[('r', .56, 1.058, .02), ('r', .375, 1.012, .012), ('r', .56, .915, .06), ('f', -1.835, .835, .04), ('f', -1.73, .885, .06), ('f', -1.525, 1.050, .015), ('f', -1.67, 1.092, .05)], fanale_giunto=3, coda_fuga=(.05, -.12), coda_paraurti=None,
     portellone_giu=[('r', .605, .98, .1), ('r', .595, .76, .06), ('r', .48, .700, .08), ('r', 0, .692)],
@@ -102,13 +111,16 @@ TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.53),
     maniglie=[(.165, .890), (.165, .930)], specchio=dict(p=(.912, 1.018, .705)),
     muso_ap=[
         TRATTI['morbida']['muso_ap'][0],
-        dict(q=[('d', .080, .610, .004), ('d', .20, .648, .10), ('d', .31, .684, .10), ('d', .402, .704, .006), ('d', .480, .674, .012), ('d', .36, .646, .10), ('d', .22, .618, .10), ('d', .085, .598, .004)], col=LUCIDO, giu=.012, lontana=1),   # le due ali del becco: larghe contro il faro, a punta verso il mezzo
+        dict(q=[('d', 0, .590, .03), ('d', .10, .602, .10), ('d', .24, .652, .12), ('d', .434, .712, .004), ('d', .444, .697, .004), ('d', .25, .632, .12), ('d', .11, .582, .10), ('d', 0, .570, .03)], col=LUCIDO, giu=.012, lontana=1),   # il becco: una fessura sola che scende dai due fari e sorride nel mezzo
         dict(curva=[('d', 0, .500), ('d', .12, .508), ('d', .26, .520), ('d', .40, .504), ('d', .492, .450), ('d', .505, .375), ('d', .42, .306), ('d', .24, .272), ('d', 0, .264)], col=BOCCA, giu=.034, ombra=.85, lontana=1, stecche=[(.300, .012), (.340, .012), (.380, .012), (.420, .012), (.460, .012)], scol=GRIGLIA),
-        dict(q=[('d', .578, .556, .02), ('d', .775, .592, .02), ('d', .775, .500, .04), ('d', .640, .455, .03)], col=LUCIDO, giu=.010, solo='fuga'),
-        dict(q=[('d', .592, .530, .005), ('d', .636, .538, .005), ('d', .636, .522, .005), ('d', .592, .514, .005)], copie=[(0, 0), (.054, .010), (.108, .020)], pm=2, col=LAMPADA, giu=.012, solo='fuga'),   # tre trattini in fila
+        dict(q=[('d', .600, .505, .02), ('d', .765, .540, .02), ('d', .765, .440, .03), ('d', .665, .420, .03)], col=BOCCA, giu=.024, ombra=.7, fendi=(.712, .482, .034)),
     ], targa_ant=(.400, .055),
-    faro_dentro=dict(fondo=(118, 121, 126), muro=(70, 72, 76), proiettori=[(.690, .800, .056), (.560, .748, .038)], strisce=[
-        dict(q=[('f', 1.430, .848, .01), ('f', 1.335, .893, .01), ('f', 1.320, .912, .01), ('f', 1.425, .878, .01)], pm=20, col=(206, 112, 26), giu=.016, muro=(150, 78, 18))]),
+    # un triangolo che sale sul parafango: verso il mezzo il riflettore a righe, verso il fianco nero coi tre trattini di luce in salita, in cima la freccia col vetro chiaro
+    faro_dentro=dict(fondo='cromo', giu=.034, pezzi=[
+        dict(t='righe', n=6, linea=[('d', .640, .66), ('d', .665, .90)], lato='dentro', dentro=.006, gira=90), dict(t='perla', p=(.570, .745), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
+        dict(t='zona', linea=[('d', .640, .66), ('d', .665, .90)], lato='fuori', fondo='nero'),
+        dict(t='cubi', linea=[('d', .690, .735), ('f', 1.44, .860)], n=3, lato=(.052, .016), lontana=1),
+        dict(t='zona', linea=[('f', 1.42, .74), ('f', 1.32, .95)], lato='fuori', fondo='chiara', giu=.010)]),
     coda_ap=[
         dict(q=[('r', 0, .345), ('r', .40, .345, .06), ('r', .56, .400, .06), ('r', .72, .405, .06), ('f', -1.78, .33, .08), ('f', -1.70, .165), ('r', 0, .165)], col=PLAST, giu=.012, lontana=1),
         dict(q=[('r', .60, .385, .01), ('r', .725, .390, .01), ('r', .725, .350, .01), ('r', .61, .345, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1)],
