@@ -51,7 +51,7 @@ const SHAPES = {
   economica: { L: 4.05, W: 0.87, hh: 0.91, hb: 1, hr: 1.535, dA: 1.08, dB: 1.91, eC: 0.56, eD: 0.13, yD: 1.02, fa: 0.82, ra: 0.65, wr: 0.308, y0: 0.19, tw: 0.76, nose: 0.2, tail: 0.16, bz: -0.145, zf: 0.82, zd: -1.235, hl: 'square', st: 'wide' },
   // (gt66) da sogno (due porte, motore dietro i sedili) ed elettriche
   centrale: { L: 4.55, W: 0.97, hr: 1.205, hh: 0.5, hb: 0.84, fa: 1.12, ra: 0.79, dA: 1.23, dB: 2.05, eC: 1.64, eD: 0.9, yD: 0.9, wr: 0.343, y0: 0.11, nose: 0.12, tail: 0.08, hl: 'slim', st: 'round', tw: 0.62, hc: 0.79, p3: true, bz: -0.125, zf: 0.73 },
-  elettrica: { L: 4.72, W: 0.925, hr: 1.44, hh: 0.74, hb: 0.98, fa: 0.83, ra: 1, dA: 1.2, dB: 2.12, eC: 1.46, eD: 0.47, yD: 1.03, wr: 0.342, y0: 0.14, tw: 0.66, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.04, zf: 1.04 },
+  elettrica: { L: 4.72, W: 0.925, hr: 1.44, hh: 0.74, hb: 0.98, fa: 0.83, ra: 1, dA: 1.2, dB: 2.12, eC: 1.46, eD: 0.47, yD: 1.03, wr: 0.342, y0: 0.14, tw: 0.66, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.04, zf: 1.04, zd: -1.08 },
   goccia: { L: 4.65, W: 0.93, hr: 1.47, hh: 0.72, hb: 0.98, fa: 0.84, ra: 0.9, dA: 1.06, dB: 1.98, eC: 1.75, eD: 0.28, yD: 1.02, wr: 0.355, y0: 0.14, tw: 0.64, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.015, zf: 1.05 },
 };
 // due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)

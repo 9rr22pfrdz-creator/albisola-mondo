@@ -1,14 +1,14 @@
 # Scocca `centrale`: due posti col motore dietro i sedili, cabina a goccia tutta avanti, parafanghi tondi, coda larga. Voci e unità come in utilitaria.py e in cima a tools/auto.py.
 from auto_tinte import *
 SHAPES = {
-    'solleone': dict(L=4.55, W=.97, hr=1.205, hh=.5, hb=.84, fa=1.12, ra=.79, dA=1.23, dB=2.05, eC=1.64, eD=.9, yD=.9, wr=.343, y0=.11, nose=.12, tail=.08, tw=.62, p3=True, bz=-.125, zf=.73),
+    'centrale': dict(L=4.55, W=.97, hr=1.205, hh=.5, hb=.84, fa=1.12, ra=.79, dA=1.23, dB=2.05, eC=1.64, eD=.9, yD=.9, wr=.343, y0=.11, nose=.12, tail=.08, tw=.62, p3=True, bz=-.125, zf=.73),
 }
-SHAPES['solleone_a'] = {**SHAPES['solleone'], 'aperta': True}   # Solleone Aperta: senza tetto, due gobbe dietro i sedili
+SHAPES['solleone_a'] = {**SHAPES['centrale'], 'aperta': True}   # Solleone Aperta: senza tetto, due gobbe dietro i sedili
 CERCHI = {
     'sole5': dict(n=5, lati=16, coppia=.40, mozzo=.22, dentro=.070, fuori=.120, cava=.016, col=(198, 201, 205), lato=(84, 86, 90), bordo=(208, 211, 215), smusso=(150, 153, 158), misure=dict(r=.343, larg=.27, quota=.765, pinza=(226, 178, 28))),   # cinque razze sdoppiate chiare e sottili
 }
 TRATTI = {
-    'solleone': dict(
+    'centrale': dict(
         base=dict(y0=.11, hr=1.205),
         cintura=[(-2.25, .885), (-1.5, .90), (-.9, .885), (-.4, .866), (.2, .845), (.8, .826), (1.2, .800), (1.5, .762), (1.8, .665), (2.25, .47)],
         fianco=[(.10, .86), (.14, .905), (.20, .938), (.28, .957), (.38, .970), (.50, .984), (.62, .996), (.75, 1.0), (.88, .992), (.95, .975), (1.0, .950), (1.05, .918), (1.12, .868), (1.2, .815), (1.35, .720), (1.5, .630), (1.65, .53)],
@@ -55,7 +55,7 @@ TRATTI = {
         lontana=dict(piatta=True, tol=.06, corda=.16)),
 }
 
-TRATTI['solleone_a'] = variante(TRATTI['solleone'], tetto_fine=-.395, vetri=None, lunotto=None, motore_vista=None, cabina=None, baule=None,
+TRATTI['solleone_a'] = variante(TRATTI['centrale'], tetto_fine=-.395, vetri=None, lunotto=None, motore_vista=None, cabina=None, baule=None,
     interni=dict(sportivi=1, sedile=(154, 96, 54), bordi=(182, 122, 74), pannello=(128, 78, 44), inserto=(154, 96, 54), bracciolo=(52, 50, 49), plancia=(50, 49, 49), fondo=(38, 37, 37), volante=(44, 43, 43)),
     aperta=dict(bordo=[(1.0, .79), (1.23, .80), (1.5, .815), (2.0, .840), (2.6, .864), (2.9, .876), (3.3, .888), (3.76, .891), (4.1, .880), (4.35, .866), (4.55, .872)], bombe=-.02, montante=[(-2.3, .10), (-1.0, .10), (-.6, .07), (0, .030), (1.0, .030)],
         vasca=[('t', 0, .70), ('t', .60, .67, .06), ('t', .765, .55, .10), ('t', .765, -.30, .12), ('t', .55, -.375, .05), ('t', 0, -.385)], gobbe=[dict(x=.40, piatta=.06, largo=.27, alta=[(-1.95, 0), (-1.25, .062), (-.75, .148), (-.55, .175), (-.465, .150), (-.404, 0)])], telaio=dict(largo=.046, alto=.030, piede=.012, col=NERO)),
