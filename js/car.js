@@ -367,14 +367,14 @@ export class Car {
       if (gnew <= this.y + 2.5) this.wallT = 0;
       const want = gnew; const vyTerrain = (want - this.y) / dt, V = Math.hypot(vx, vz);
       if (want < this.y - 0.25 && this.vy > vyTerrain + 2.5 && Math.abs(this.u) > 12) { this.air = true; }
-      // (gt63) quanto si stacca lo decide la salita vera, mai più di quella di una rampa (20 gradi) e di 12 m/s (17 dai salti veri), e sempre meno se è una
+      // (gt63) quanto si stacca lo decide la salita vera, mai più di quella di una rampa (20 gradi) e di 10 m/s (17 dai salti veri), e sempre meno se è una
       // scarpata: lì il muso picchia e si perde strada. Un gradino (il bordo di un solaio, il fianco di una rampa) alza le ruote ma non
       // dà slancio. Prima qui arrivavano 30 m/s: 46 m di volo
       else {
-        const s = vyTerrain / Math.max(V, 1);
+        const s = this.sale = Math.max(0, (this.sale || 0) + (clamp(vyTerrain / Math.max(V, 1), -1, 1.3) - (this.sale || 0)) * Math.min(1, V * dt / 0.6));   // salita su mezzo metro di strada: un piede di rampa o un cordolo non contano
         if (vyTerrain < V * 0.95 + 4) {
           if (s > 0.4 && V > 5) { const ds = Math.min(s, 0.9) - Math.max(0.4, this.salita || 0); if (ds > 0) { this.u *= 1 - 0.7 * ds; this.v *= 1 - 0.7 * ds; if (ds * V > 4) this.events.push({ t: 'land', v: Math.min(8, ds * V * 0.5) }); } }
-          this.salita = Math.max(s, (this.salita || 0) - 3 * dt); this.vy = clamp(vyTerrain, -30, Math.min(this.par.spec ? 17 : 12, 0.36 * V + 0.3) * (1 - 1.4 * clamp(s - 0.4, 0, 0.5)));
+          this.salita = Math.max(s, (this.salita || 0) - 3 * dt); this.vy = clamp(vyTerrain, -30, Math.min(this.par.spec ? 17 : 10, 0.36 * V + 0.3) * (1 - 1.4 * clamp(s - 0.4, 0, 0.5)));
         } else this.vy = Math.min(this.vy, 0.36 * V);
         this.y = want;
       }
@@ -484,7 +484,7 @@ export class Car {
       if (!parete(w, this.x + fx * o, this.z + fz * o, rad, o, fx, fz, this.y, this.air, W.spec, P)) continue;
       tocca = true; let k = Math.min(P.pen, 3.5 * dt);
       const V = Math.hypot(this.u, this.v), va = this.u * (fx * P.nx + fz * P.nz) + this.v * (fz * P.nx - fx * P.nz);
-      if (va < -1.5 && va < -0.4 * V && this.asfalto(P, o, rad, fx, fz)) k = Math.min(P.pen, Math.max(3.5, V * 0.4) * dt);
+      const via = va < -1 ? this.asfalto(P, o, rad, fx, fz) : 0; if (via === 2) continue; if (via) k = Math.min(P.pen, Math.max(3.5, V * 0.4) * dt);
       this.x += P.nx * k; this.z += P.nz * k;   // rientra in fretta ma senza scatti
       const v = this.muro(o, rad, P.nx, P.nz); if (v > hit) { hit = v; hO = o; hR = rad; nx = P.nx; nz = P.nz; }
     }
@@ -492,13 +492,14 @@ export class Car {
     return tocca;
   }
   // chi va lungo la carreggiata non trova mai una parete di fronte: se un dente di terreno sporge sull'asfalto si viene scostati verso il
-  // centro della strada senza perdere velocità (gt63). Vero se era quello il caso (e gira la normale di P)
+  // centro della strada senza perdere velocità (gt63). 1 se era quello il caso (e gira la normale di P), 2 se è un gradino dentro la carreggiata: ci si sale
   asfalto(P, o, rad, fx, fz) {
-    const W = this.par; if (!this.w.nearestRoad) return false;
+    const W = this.par; if (!this.w.nearestRoad) return 0;
     if (!W.via || Math.hypot(W.vx - this.x, W.vz - this.z) > 4) { W.via = this.w.nearestRoad(this.x, this.z, 7) || {}; W.vx = this.x; W.vz = this.z; }
-    const r = W.via; if (!r.hw) return false; const tx = Math.sin(r.a), tz = Math.cos(r.a); if (Math.abs(tx * fx + tz * fz) < 0.85) return false;
-    const lat = (x, z) => (x - r.x) * tz - (z - r.z) * tx, l0 = lat(this.x, this.z), sg = P.nx * tz - P.nz * tx, l1 = lat(this.x + fx * o - P.nx * rad, this.z + fz * o - P.nz * rad); if (Math.abs(l0) > r.hw || Math.abs(l1) > r.hw + 0.3) return false;
-    const q = Math.abs(sg) > 0.2 ? Math.sign(sg) : l1 > l0 ? -1 : 1; P.nx = tz * q; P.nz = -tx * q; return true;
+    const r = W.via; if (!r.hw) return 0; const tx = Math.sin(r.a), tz = Math.cos(r.a);
+    const lat = (x, z) => (x - r.x) * tz - (z - r.z) * tx, l0 = lat(this.x, this.z), sg = P.nx * tz - P.nz * tx, l1 = lat(this.x + fx * o - P.nx * rad, this.z + fz * o - P.nz * rad); if (Math.abs(l0) > r.hw || Math.abs(l1) > r.hw + 0.3) return 0;
+    if (P.su < 0.7 && Math.abs(l1) < r.hw - 0.2) return 2; if (Math.abs(tx * fx + tz * fz) < 0.85) return 0;
+    const q = Math.abs(sg) > 0.2 ? Math.sign(sg) : l1 > l0 ? -1 : 1; P.nx = tz * q; P.nz = -tx * q; return 1;
   }
   // urto contro qualcosa che non si sposta, sul cerchio a 'o' metri dal centro, normale (nx, nz) verso l'auto (gt63): impulso nel punto
   // toccato con massa e inerzia dell'auto, quasi senza rimbalzo, e attrito della lamiera sul muro. Di striscio il muso si allinea e si

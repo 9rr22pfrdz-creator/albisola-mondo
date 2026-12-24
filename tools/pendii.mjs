@@ -47,17 +47,18 @@ function pareti(N) {
 }
 const PROVA = [0, 1, 38, 12, 17, 28, 23, 46, 16, 25, 39, 3, 29, 33], spec = (k) => specOf(k), NIENTE = { thr: 0, brk: 0, steer: 0, hand: 0 };
 const mondoAttorno = (x, z) => carico(x, z);   // i riquadri restano: tutta la mappa sono 2,5 GB
+const MANOVRA = []; for (const s of [1, -1]) for (let i = 0; i < 8; i++) MANOVRA.push([1, 0, s], [0, 1, -s]);   // stretti fra una scarpata e un muro si esce in più manovre
 function lancio(P, ang, kmh, vk) {
   // si parte sulla strada, a 'lat' metri dalla parete, e la si raggiunge con l'angolo voluto (90 = di fronte)
   const s = Math.sin(ang / GR), c = Math.cos(ang / GR), sg = P.i % 2 ? 1 : -1, dx = P.nx * s + P.tx * c * sg, dz = P.nz * s + P.tz * c * sg, S = spec(vk), d = Math.max(P.lat, S.L / 2 + 0.6) / s, car = new Car(W, S);
-  car.place(P.x - dx * d, P.z - dz * d, Math.atan2(dx, dz), P.y0 + 0.6); const y0 = car.y; car.u = kmh / 3.6; car.gear = 3; let h = 0, volo = 0, vy = 0, colpo = 0, pr = car.y, su = 0, y1 = null;
+  car.place(P.x - dx * d, P.z - dz * d, Math.atan2(dx, dz), P.y0 + 0.6); const y0 = car.y; car.u = kmh / 3.6; car.gear = Math.min(3, S.gears ? S.gears.length : 3); let h = 0, volo = 0, vy = 0, colpo = 0, pr = car.y, su = 0, y1 = null;
   for (let t = 0; t < 7 * 60; t++) {
     car.update(1 / 60, t < 80 ? { ...NIENTE, thr: 1 } : { ...NIENTE, brk: car.u > 1 ? 0.6 : 0 }); for (const e of car.events) if (e.t === 'hit') colpo = Math.max(colpo, e.v); car.events.length = 0;
     h = Math.max(h, car.y - y0); vy = Math.max(vy, car.vy); pr = car.y; if (car.air) { if (y1 === null) y1 = pr; su = Math.max(su, car.y - y1); volo = Math.max(volo, car.y - W.surfaceAt(car.x, car.z, car.y)); } else y1 = null; if (car.air) ; else if (t > 100 && car.speed < 0.3 && car.vy > -0.1) break;
     if (!W.tileAt(car.x, car.z)) break;
   }
   // si muove ancora? marcia avanti e indietro, sterzando
-  const fx = car.x, fz = car.z; let mosso = 0; if (W.tileAt(fx, fz) && !car.inWater && !S.pedal) for (const [thr, brk, st] of [[1, 0, 0], [0, 1, 0], [1, 0, 1], [0, 1, 1], [1, 0, -1], [0, 1, -1]]) { for (let t = 0; t < 110 && mosso < 2.5; t++) { car.update(1 / 60, { thr, brk, steer: st, hand: 0 }); car.events.length = 0; mosso = Math.max(mosso, Math.hypot(car.x - fx, car.z - fz)); } if (mosso >= 2.5) break; } else mosso = 9;
+  const fx = car.x, fz = car.z; let mosso = 0; if (W.tileAt(fx, fz) && !car.inWater && !S.pedal) for (const [thr, brk, st] of [[1, 0, 0], [0, 1, 0], [1, 0, 1], [0, 1, 1], [1, 0, -1], [0, 1, -1], ...MANOVRA]) { for (let t = 0; t < 110 && mosso < 2.5; t++) { car.update(1 / 60, { thr, brk, steer: st, hand: 0 }); car.events.length = 0; mosso = Math.max(mosso, Math.hypot(car.x - fx, car.z - fz)); } if (mosso >= 2.5) break; } else mosso = 9;
   return { P, i: P.i, x: P.x, z: P.z, g: P.g, via: P.via, a: ang, k: kmh, v: VEHICLES[vk].n, h: +h.toFixed(2), volo: +volo.toFixed(2), su: +su.toFixed(2), vy: +vy.toFixed(1), colpo: +colpo.toFixed(1), st: mosso < 2.5, fx: +fx.toFixed(1), fz: +fz.toFixed(1) };
 }
 if (opt('uno')) { const [x, z] = opt('uno').split(',').map(Number), L = pareti(1e6).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; log(L); mondoAttorno(L.x, L.z); const R = []; for (const a of [10, 25, 45, 70, 90]) for (const k of [40, 80, 120, 200]) for (const v of [0, 1, 17, 39, 28]) R.push(lancio(L, a, k, v)); riassunto(R); }
