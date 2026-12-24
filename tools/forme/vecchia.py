@@ -22,12 +22,12 @@ TRATTI = {
         coda_curva=(.040, 2.5), coda_angolo=[(.2, .055), (.5, .050), (.9, .045)],
         smusso=[(-2.09, .020), (-1.2, .022), (-.9, .030), (0, .034), (.4, .034), (.85, .026), (1.2, .024), (2.09, .026)], spigolo_coda=.020,
         archi=(.012, .008, .008), labbro=(.014, .006),
-        piega=dict(z=[(-2.05, .856), (-1.0, .866), (0, .860), (.8, .838), (1.2, .812), (1.6, .782), (2.0, .738)], forte=.017, da=-2.06, a=2.03),
+        piega=dict(z=[(-2.05, .856), (-1.0, .866), (0, .860), (.8, .838), (1.2, .812), (1.6, .782), (2.0, .738)], forte=.017, da=-2.26, a=2.03),
         solchi=(), fondo=.215,
         cofano_filo=dict(d=[(.86, .036), (1.3, .036), (1.94, .036)], punti=[('t', .738, 1.945, .012), ('t', .718, 1.958, .012), ('t', .40, 1.984, .1), ('t', 0, 1.990)], punta=1.92, angolo=('t', .718, 1.958)),
         montante=[(-2.09, .040), (-1.0, .050), (0, .048), (.25, .042), (.95, .042)], angolo_vetro=.700,
         faro=None, muso_giunto=48, muso_fuga=(.10, -.10, .016),
-        fari=[dict(q=[('d', .408, .720, .008), ('d', .548, .720, .008), ('d', .548, .600, .008), ('d', .408, .600, .008)], copie=[(0, 0), (.154, 0)], fondo='cromo', giu=.024, bombato=.004, cornice=dict(larga=.006, sporge=.004, col=CROMO), pezzi=[dict(t='rigato', n=9, dentro=.004, bordo=(226, 227, 222), col=(255, 251, 238))])],
+        fari=[dict(q=[('d', .408, .720, .008), ('d', .548, .720, .008), ('d', .548, .600, .008), ('d', .408, .600, .008)], copie=[(0, 0), (.154, 0)], fondo='cromo', lontano=(240, 240, 234), giu=.024, bombato=.004, cornice=dict(larga=.006, sporge=.004, col=CROMO), pezzi=[dict(t='rigato', n=9, dentro=.004, bordo=(242, 242, 238), col=(255, 252, 242))])],
         dorso=1, tetto_fine=-.745, viste=(1.2, -1.2),
         coperchio=[('t', 0, -1.155), ('t', .600, -1.170, .03), ('t', .650, -1.215, .03), ('t', .655, -2.02)],
         portellone=[('f', -1.955, .850, .02), ('f', -1.955, .600)], portellone_giu=[('r', .655, .800, .02), ('r', .385, .790, .02), ('r', .380, .600, .02), ('r', 0, .598)],
@@ -40,7 +40,7 @@ TRATTI = {
         vetri=dict(sopra=[(-1.6, .060), (-.8, .050), (0, .046), (.9, .040)], chiude=(-.915, -.795), spigolo=.02, divisori=[(.520, .016)], cornice=(.010, .012), montante=.036, telaio=.012, filo=(.013, CROMO)),
         porta=dict(y=.270, raggio=.04, arco=.045, cima=.11), maniglie=[(.120, .800), (.120, .805)], maniglia_col=NERO,
         sottoporta=(.250, .250),
-        specchio=dict(p=(.900, .985, .590), l=(.140, .105, .080), col=NERO, uno=1), canalina=dict(larga=.018, col=CROMO, sporge=.005),
+        specchio=dict(p=(.900, .985, .590), l=(.140, .105, .080), col=NERO, uno=1), canalina=dict(larga=.022, col=CROMO, sporge=.008), lunotto_bordo=.020,
         paraurti=[dict(dove='muso', y=.475, alto=.105, sporge=.060, fino=1.735, col=GOMMA, fascia=(.016, CROMO, .003), luci=[dict(x=(.49, .65), y=(-.030, .030))]),
             dict(dove='coda', y=.475, alto=.105, sporge=.060, fino=-1.52, col=GOMMA, fascia=(.016, CROMO, .003))],
         muso_ap=[
@@ -54,7 +54,7 @@ TRATTI = {
         ], targa_post=dict(y=.690, tasca=[('r', 0, .770), ('r', .300, .770, .010), ('r', .300, .625, .010), ('r', 0, .625)], giu=.008),
         fianco_ap=[dict(q=[('f', a, .548, .004), ('f', b, .548, .004), ('f', b, .516, .004), ('f', a, .516, .004)], col=GOMMA, giu=-.010, solo='fuga') for a, b in ((-.66, -.075), (-.025, .775))],
         tergilunotto=None, antenna=None, scarico=[dict(x=-.42, y=.235, z=.080, r=.020, giu=.25)], sportellino=(-1.62, .700, .060), interni=dict(sedile=(122, 88, 58), bordi=(84, 60, 40), plancia=(42, 38, 35), pannello=(104, 78, 54), inserto=(134, 100, 68), bracciolo=(60, 46, 36)),
-        ruota='ferro_vecchia', larga_ruota=.17, ruota_dentro=.095, luce=.050, passaruota=(.405, .185), giri_archi=.17, lontana=dict(vano=1),
+        ruota='ferro_vecchia', larga_ruota=.17, ruota_dentro=.095, luce=.050, passaruota=(.405, .176, .405), giri_archi=.17, lontana=dict(vano=1),
         ),
 }
 CERCHI = {
