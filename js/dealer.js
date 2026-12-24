@@ -29,7 +29,7 @@ const POOL = {
   tutto: BUY.filter((v) => v.two),
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
-const SEATS = { virgola_f: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
+const SEATS = { virgola_f: 2, furgoncino: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5, crosst: 5, crossq: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
 export const seats = (i) => (VEHICLES[i].two || ((autoDi(VEHICLES[i].P) || {}).att || {}).posti === 2 ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
@@ -50,7 +50,8 @@ export const COLS = [[0x0b0c0f, 'Nero'], [0xf2f2ee, 'Bianco'], [0xb3b6ba, 'Argen
   [0x8fc21e, 'Verde acido'], [0x6c7074, 'Grigio opaco'], [0xc9ccca, 'Argento caldo']];
 const STYLE = { vivid: [4, 9, 10, 6, 1, 0, 8, 7], sober: [0, 3, 2, 1, 6, 5, 8, 7], pale: [1, 2, 3, 6, 4, 0, 9, 8], old: [1, 7, 8, 5, 9, 10, 4, 2], base: [1, 0, 2, 3, 4, 6, 7, 8],
   piccole: [1, 4, 7, 2, 0, 3, 9, 6], cross: [1, 3, 10, 4, 6, 7, 0, 2], bosco: [1, 8, 7, 4, 2, 3, 0, 10], chiare: [1, 2, 3, 6, 4, 0, 9, 8], elettriche: [1, 3, 0, 6, 4, 2, 7, 8],
-  acide: [12, 10, 9, 1, 0, 13, 6, 2], rosse: [4, 9, 0, 1, 13, 3, 6, 5], futuro: [14, 1, 13, 7, 0, 3, 6, 5] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
+  acide: [12, 10, 9, 1, 0, 13, 6, 2], rosse: [4, 9, 0, 1, 13, 3, 6, 5], futuro: [14, 1, 13, 7, 0, 3, 6, 5],
+  vivaci: [4, 1, 0, 6, 3, 9, 10, 2], scure: [0, 3, 6, 2, 1, 13, 5, 7], nere: [0, 13, 3, 1, 5, 6, 2, 4], italiane: [4, 0, 1, 5, 6, 3, 2, 9] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
 export const colorsOf = (i) => { const v = VEHICLES[i]; return (STYLE[v.pal] || STYLE[v.vivid ? 'vivid' : v.sober ? 'sober' : v.pale ? 'pale' : v.old ? 'old' : 'base']).map((k) => COLS[k][0]); };
 export const colorName = (c) => (COLS.find((q) => q[0] === c) || [0, 'Su misura'])[1];
 const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -299,8 +300,10 @@ function shotOf(room, o, H, y0, two, solids, rels = [0.8, -0.8, 2.3, -2.3, 1.45,
     const a = o.a + rel, r = base * rr, x = o.x + Math.sin(a) * r, z = o.z + Math.cos(a) * r;
     if (clear(x, z)) return { c: [o.x, cy, o.z], r, y: cam, a, sw, dx: r * 0.2 };
   }
-  const a = Math.atan2(-o.x, room.d * 0.4 - o.z);
-  return { c: [o.x, cy, o.z], r: base * 0.6, y: cam, a, sw: 0, dx: base * 0.12 };
+  // nessun posto libero: da vicino verso il centro della sala, e da più in alto se lì in mezzo c'è un'altra auto
+  const a = Math.atan2(-o.x, room.d * 0.4 - o.z), r = base * 0.6;
+  const coperta = [1, 0.8, 0.6].some((k) => room.show.some((q) => q.o !== o && !q.tt && circHit(q.o, o.x + Math.sin(a) * r * k, o.z + Math.cos(a) * r * k, 0.25)));
+  return { c: [o.x, cy, o.z], r, y: coperta ? Math.max(cam, 2.5) : cam, a, sw: 0, dx: base * 0.12 };
 }
 
 // ---- persone: il venditore in giacca (cravatta in auto, giubbotto di pelle in moto) e qualche cliente che guarda

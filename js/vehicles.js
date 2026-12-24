@@ -20,7 +20,7 @@ const SHAPES = {
   mini: { L: 3.66, W: 0.82, hh: 0.83, hb: 0.96, hr: 1.44, dA: 0.86, dB: 1.6, eC: 0.62, eD: 0.12, yD: 0.98, fa: 0.66, ra: 0.58, wr: 0.3, y0: 0.18, nose: 0.24, tail: 0.24, hl: 'oval', st: 'round' },
   scatola: { L: 3.4, W: 0.75, hh: 0.84, hb: 0.93, hr: 1.44, dA: 0.8, dB: 1.22, eC: 0.2, eD: 0.1, yD: 0.95, fa: 0.6, ra: 0.52, wr: 0.27, y0: 0.2, nose: 0.1, tail: 0.08, hl: 'square', st: 'vert', box: true, tw: 0.84, cap: true },
   micro: { L: 2.98, W: 0.68, hh: 0.74, hb: 0.86, hr: 1.3, dA: 0.6, dB: 1.15, eC: 0.95, eD: 0.42, yD: 0.8, fa: 0.52, ra: 0.5, wr: 0.25, y0: 0.17, nose: 0.3, tail: 0.3, hl: 'round', st: 'round', tw: 0.66, cap: true },
-  compatta: { L: 4.28, W: 0.88, hh: 0.84, hb: 1.0, hr: 1.46, dA: 1.02, dB: 1.82, eC: 0.66, eD: 0.16, yD: 1.02, fa: 0.85, ra: 0.78, wr: 0.32, y0: 0.18, nose: 0.21, tail: 0.2, hl: 'wedge', st: 'wide' },
+  compatta: { L: 4.28, W: 0.9, hr: 1.46, hh: 0.83, hb: 0.97, fa: 0.86, ra: 0.79, dA: 1.13, dB: 2.08, eC: 0.55, eD: 0.17, yD: 1, wr: 0.318, y0: 0.16, tw: 0.72, nose: 0.2, tail: 0.16, hl: 'wedge', st: 'wide', bz: -0.15, zf: 0.88, zd: -1.33 },
   berlina: { L: 4.5, W: 0.89, hh: 0.8, hb: 0.97, hr: 1.43, dA: 1.18, dB: 1.98, eC: 1.5, eD: 0.98, yD: 1.02, fa: 0.85, ra: 1.0, wr: 0.32, y0: 0.17, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide' },
   vecchia: { L: 4.2, W: 0.82, hh: 0.84, hb: 0.94, hr: 1.38, dA: 1.2, dB: 1.66, eC: 1.42, eD: 1.02, yD: 0.95, fa: 0.72, ra: 0.98, wr: 0.29, y0: 0.2, nose: 0.1, tail: 0.08, hl: 'square', st: 'wide', box: true, tw: 0.8, cap: true },
   lusso: { L: 5.02, W: 0.94, hh: 0.84, hb: 1.0, hr: 1.45, dA: 1.4, dB: 2.2, eC: 1.62, eD: 1.02, yD: 1.04, fa: 0.92, ra: 1.1, wr: 0.34, y0: 0.16, nose: 0.2, tail: 0.14, hl: 'slim', st: 'wide' },
@@ -29,7 +29,7 @@ const SHAPES = {
   super: { L: 4.5, W: 0.97, hr: 1.165, hh: 0.46, hb: 0.86, fa: 1.07, ra: 0.81, dA: 1.19, dB: 2.04, eC: 1.58, eD: 0.36, yD: 0.89, wr: 0.345, y0: 0.11, nose: 0.1, tail: 0.06, hl: 'wedge', st: 'wide', tw: 0.62, hc: 0.78, p3: true, bz: -0.11, zf: 0.76 },
   muscle: { L: 4.78, W: 0.95, hh: 0.84, hb: 0.96, hr: 1.32, dA: 1.72, dB: 2.4, eC: 1.5, eD: 0.6, yD: 1.0, fa: 0.88, ra: 0.98, wr: 0.35, y0: 0.17, nose: 0.1, tail: 0.1, hl: 'square', st: 'wide', box: true, tw: 0.7 },
   monovolume: { L: 4.3, W: 0.88, hh: 0.92, hb: 1.04, hr: 1.66, dA: 0.74, dB: 1.72, eC: 0.36, eD: 0.12, yD: 1.04, fa: 0.82, ra: 0.75, wr: 0.31, y0: 0.19, nose: 0.22, tail: 0.16, hl: 'wedge', st: 'vert' },
-  suv: { L: 4.34, W: 0.9, hh: 1.02, hb: 1.13, hr: 1.67, dA: 1.02, dB: 1.72, eC: 0.46, eD: 0.12, yD: 1.12, fa: 0.84, ra: 0.82, wr: 0.36, y0: 0.27, nose: 0.2, tail: 0.18, hl: 'slim', st: 'wide', clad: true },
+  suv: { L: 4.42, W: 0.915, hr: 1.64, hh: 0.99, hb: 1.11, fa: 0.88, ra: 0.88, dA: 1.19, dB: 2.13, eC: 0.67, eD: 0.15, yD: 1.12, wr: 0.348, y0: 0.21, tw: 0.72, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', clad: true, rails: true, bz: -0.11, zf: 0.9, zd: -1.32 },
   suvxl: { L: 4.86, W: 0.96, hh: 1.1, hb: 1.2, hr: 1.78, dA: 1.2, dB: 1.9, eC: 0.4, eD: 0.12, yD: 1.2, fa: 0.92, ra: 0.98, wr: 0.39, y0: 0.29, nose: 0.16, tail: 0.14, hl: 'slim', st: 'vert', clad: true, rails: true, sqr: true },
   fuoristrada: { L: 3.9, W: 0.84, hh: 1.08, hb: 1.16, hr: 1.8, dA: 1.12, dB: 1.42, eC: 0.14, eD: 0.08, yD: 1.16, fa: 0.66, ra: 0.72, wr: 0.38, y0: 0.33, nose: 0.06, tail: 0.04, hl: 'round', st: 'vert', box: true, tw: 0.9, clad: true, spare: true },
   station: { L: 4.72, W: 0.9, hh: 0.83, hb: 0.99, hr: 1.47, dA: 1.2, dB: 2.0, eC: 0.4, eD: 0.12, yD: 1.0, fa: 0.88, ra: 0.98, wr: 0.32, y0: 0.17, nose: 0.2, tail: 0.15, hl: 'slim', st: 'vert', rails: true },
@@ -53,6 +53,16 @@ const SHAPES = {
   centrale: { L: 4.55, W: 0.97, hr: 1.205, hh: 0.5, hb: 0.84, fa: 1.12, ra: 0.79, dA: 1.23, dB: 2.05, eC: 1.64, eD: 0.9, yD: 0.9, wr: 0.343, y0: 0.11, nose: 0.12, tail: 0.08, hl: 'slim', st: 'round', tw: 0.62, hc: 0.79, p3: true, bz: -0.125, zf: 0.73 },
   elettrica: { L: 4.72, W: 0.925, hr: 1.44, hh: 0.74, hb: 0.98, fa: 0.83, ra: 1, dA: 1.2, dB: 2.12, eC: 1.46, eD: 0.47, yD: 1.03, wr: 0.342, y0: 0.14, tw: 0.66, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.04, zf: 1.04, zd: -1.08 },
   goccia: { L: 4.65, W: 0.93, hr: 1.47, hh: 0.72, hb: 0.98, fa: 0.84, ra: 0.9, dA: 1.06, dB: 1.98, eC: 1.75, eD: 0.28, yD: 1.02, wr: 0.355, y0: 0.14, tw: 0.64, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.015, zf: 1.05 },
+  // (gt67) compatte e di pregio
+  popolare: { L: 4.36, W: 0.9, hr: 1.49, hh: 0.87, hb: 1, fa: 0.9, ra: 0.82, dA: 1.15, dB: 2.1, eC: 0.59, eD: 0.16, yD: 1.04, wr: 0.318, y0: 0.17, tw: 0.7, nose: 0.2, tail: 0.16, hl: 'wedge', st: 'wide', bz: -0.14, zf: 0.88 },
+  nervosa: { L: 4.33, W: 0.895, hr: 1.465, hh: 0.86, hb: 1, fa: 0.9, ra: 0.8, dA: 1.14, dB: 2.08, eC: 0.64, eD: 0.15, yD: 1.05, wr: 0.32, y0: 0.15, tw: 0.68, nose: 0.2, tail: 0.16, hl: 'wedge', st: 'wide', bz: -0.135, zf: 0.87 },
+  signora: { L: 4.66, W: 0.91, hr: 1.435, hh: 0.8, hb: 0.96, fa: 0.745, ra: 1.1, dA: 1.35, dB: 2.35, eC: 1.31, eD: 0.55, yD: 1.03, wr: 0.33, y0: 0.145, tw: 0.68, nose: 0.2, tail: 0.16, hl: 'slim', st: 'wide', bz: -0.19, zf: 0.86 },
+  falo: { L: 4.36, W: 0.91, hr: 1.485, hh: 0.87, hb: 1.03, fa: 0.9, ra: 0.81, dA: 0.96, dB: 1.97, eC: 0.57, eD: 0.16, yD: 1.12, wr: 0.32, y0: 0.155, tw: 0.68, nose: 0.22, tail: 0.14, hl: 'wedge', st: 'wide', bz: -0.08, zf: 0.88 },
+  cerotti: { L: 3.96, W: 0.87, hr: 1.47, hh: 0.89, hb: 0.99, fa: 0.78, ra: 0.64, dA: 0.91, dB: 1.7, eC: 0.58, eD: 0.22, yD: 1.06, wr: 0.305, y0: 0.165, tw: 0.73, nose: 0.16, tail: 0.36, hl: 'oval', st: 'wide', bz: -0.08, zf: 0.82 },
+  // (gt68) SUV e furgoncini
+  crosst: { L: 4.2, W: 0.895, hr: 1.59, hh: 0.96, hb: 1.08, fa: 0.86, ra: 0.77, dA: 1.11, dB: 2.02, eC: 0.71, eD: 0.15, yD: 1.1, wr: 0.337, y0: 0.2, tw: 0.7, nose: 0.2, tail: 0.16, hl: 'oval', st: 'wide', clad: true, bz: -0.14, zf: 0.82 },
+  crossq: { L: 4.24, W: 0.9, hr: 1.685, hh: 1.03, hb: 1.12, fa: 0.82, ra: 0.83, dA: 1.17, dB: 1.76, eC: 0.27, eD: 0.1, yD: 1.14, wr: 0.345, y0: 0.22, tw: 0.82, nose: 0.12, tail: 0.1, hl: 'square', st: 'vert', clad: true, bz: -0.1, zf: 0.83, zd: -1.14 },
+  furgoncino: { L: 4.4, W: 0.915, hr: 1.835, hh: 1, hb: 1.1, fa: 0.8, ra: 0.86, dA: 0.97, dB: 1.9, eC: 0.16, eD: 0.06, yD: 1.1, wr: 0.317, y0: 0.19, tw: 0.86, nose: 0.2, tail: 0.06, hl: 'wedge', st: 'vert', van: true, panel: true, cap: true, bz: 0.08, zf: 0.98 },
 };
 // due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)
 const TWO = {
@@ -75,35 +85,35 @@ const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // m massa, tq coppia (1 = Maestrale GT), mu tenuta, br freni, h baricentro, fin rapporto finale; col = livrea fissa
 // (gt65) campi delle auto disegnate, tutti facoltativi: casa chi la fa (il nome si legge solo al concessionario), gen genere (piccola, classica,
 // famiglia, premium, suv, sportiva, super, elettrica, lavoro, servizio), mod nome della forma nel file se diverso da s, pal tavolozza di
-// js/tinte.js, con (gt66) di chi prende il posto per strada, zo peso per zona della città (si userà con l'ultima sezione, vedi table), tr trazione ('int', 'post'; se manca davanti), mot
+// js/tinte.js, con (gt66) di chi prende il posto per strada (gt67: anche da più chiavi, { chiave: [w, tw] }, e allora w e tw sono la somma), zo peso per zona della città (si userà con l'ultima sezione, vedi table), tr trazione ('int', 'post'; se manca davanti), mot
 // motore ('post', 'cen': js/damage.js), cyl cilindri, voce ('gasolio'; elettriche: 'doppia', 'futura', js/audio.js), ev motore elettrico { T coppia Nm, P potenza kW }, vl velocità limitata (km/h),
 // rl zona rossa, cx aria (al posto del numero fisso per forma). fin e cx sono calcolati per avere la punta e lo scatto voluti: non si arrotondano
 export const VEHICLES = [
   { k: 'maestrale', n: 'Maestrale GT', d: 'berlina sportiva', hero: true, w: 0, tw: 0, m: 1280, tq: 1, mu: 1.38, val: 38000 },
-  { k: 'pulce', n: 'Procione', casa: 'Fiaccola', d: 'citycar a cinque porte', s: 'citycar', gen: 'piccola', w: 6.75, tw: 6.84, m: 950, tq: 0.3, mu: 1.0, br: 0.8, val: 6000, pal: 'piccole' },
+  { k: 'pulce', n: 'Procione', casa: 'Fiaccola', d: 'citycar a cinque porte', s: 'citycar', gen: 'piccola', w: 6.375, tw: 6.46, m: 950, tq: 0.3, mu: 1.0, br: 0.8, val: 6000, pal: 'piccole' },
   { k: 'biglia', n: 'Biglia', d: 'utilitaria tonda', s: 'mini', w: 2.55, tw: 2.57, m: 1060, tq: 0.38, mu: 1.08, br: 0.85, val: 9000 },
-  { k: 'scatolina', n: 'Scatolina', d: 'vecchia utilitaria', s: 'scatola', w: 5, tw: 4, m: 760, tq: 0.19, mu: 0.88, br: 0.6, old: 0.5, g5: true, val: 900 },
+  { k: 'scatolina', n: 'Scatolina', d: 'vecchia utilitaria', s: 'scatola', w: 3.95, tw: 2.82, m: 760, tq: 0.19, mu: 0.88, br: 0.6, old: 0.5, g5: true, val: 900 },
   { k: 'ranocchia', n: 'Ranocchia', d: 'vecchia microvettura', s: 'micro', w: 1.2, tw: 0.8, m: 560, tq: 0.115, mu: 0.84, br: 0.5, old: 0.25, g5: true, fin: 4.6, val: 3500 },
-  { k: 'libeccio', n: 'Libeccio', d: 'compatta', s: 'compatta', w: 10, tw: 10, m: 1250, tq: 0.5, mu: 1.12, br: 0.9, val: 14000 },
-  { k: 'libeccio_c', n: 'Libeccio Corsa', d: 'compatta sportiva', s: 'compatta', o: { hr: 1.42, y0: 0.14, wr: 0.33, spoiler: 'roof', stripe2: '#111214' }, w: 1.2, tw: 1, m: 1310, tq: 0.92, mu: 1.32, br: 1.05, val: 29000, vivid: true },
-  { k: 'ponente', n: 'Ponente', d: 'berlina', s: 'berlina', w: 6.02, tw: 5.81, m: 1400, tq: 0.6, mu: 1.12, br: 0.92, val: 17000 },
-  { k: 'corallo', n: 'Corallo 1300', d: 'vecchia berlina', s: 'vecchia', w: 3, tw: 2.5, m: 990, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, val: 1200 },
-  { k: 'doge', n: 'Doge', d: 'berlina di lusso', s: 'lusso', w: 1, tw: 1, m: 1900, tq: 1.15, mu: 1.2, br: 1.05, val: 62000, sober: true },
+  { k: 'libeccio', n: 'Libeccio', casa: 'WurstMobil', d: 'compatta', s: 'compatta', gen: 'famiglia', w: 4.01, tw: 3.14, m: 1250, tq: 0.5, mu: 1.12, br: 0.9, val: 14000, pal: 'base' },
+  { k: 'libeccio_c', n: 'Libeccio Burrasca', casa: 'WurstMobil', d: 'compatta sportiva', s: 'compatta', mod: 'libeccio_c', o: { hr: 1.445, y0: 0.14, wr: 0.32, spoiler: 'roof' }, gen: 'sportiva', w: 0.92, tw: 0.75, m: 1310, tq: 0.92, mu: 1.32, br: 1.05, val: 29000, pal: 'vivaci' },
+  { k: 'ponente', n: 'Ponente', d: 'berlina', s: 'berlina', w: 4.745, tw: 4.315, m: 1400, tq: 0.6, mu: 1.12, br: 0.92, val: 17000 },
+  { k: 'corallo', n: 'Corallo 1300', d: 'vecchia berlina', s: 'vecchia', w: 1.58, tw: 0.91, m: 990, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, val: 1200 },
+  { k: 'doge', n: 'Doge', d: 'berlina di lusso', s: 'lusso', w: 0.865, tw: 0.88, m: 1900, tq: 1.15, mu: 1.2, br: 1.05, val: 62000, sober: true },
   { k: 'falesia', n: 'Falesia', d: 'coupé', s: 'coupe', w: 1.4, tw: 1.2, m: 1350, tq: 0.85, mu: 1.28, br: 1.0, val: 31000, vivid: true },
   { k: 'lampo', n: 'Lampo', d: 'sportiva', s: 'sport', o: { spoiler: 'lip' }, w: 0.5, tw: 0.45, m: 1420, tq: 1.4, mu: 1.46, br: 1.2, val: 85000, vivid: true },
   { k: 'squalo', n: 'Squalo', casa: 'Lambrusca', d: 'supersportiva a cuneo', s: 'super', gen: 'super', w: 0.045, tw: 0.045, m: 1460, tq: 1.95, mu: 1.62, br: 1.4, h: 0.43, fin: 3.7, tr: 'int', mot: 'cen', cyl: 10, val: 240000, pal: 'acide' },
   { k: 'cinghiale', n: 'Cinghiale', d: 'coupé muscolosa', s: 'muscle', o: { stripe2: '#f0f0ea' }, w: 0.3, tw: 0.3, m: 1720, tq: 1.6, mu: 1.14, br: 0.95, fin: 3.5, val: 48000, vivid: true },
-  { k: 'nido', n: 'Nido', d: 'monovolume', s: 'monovolume', w: 5, tw: 5, m: 1500, tq: 0.5, mu: 1.02, br: 0.88, h: 0.6, val: 15000 },
-  { k: 'colle', n: 'Colle', d: 'SUV compatto', s: 'suv', w: 8, tw: 8, m: 1550, tq: 0.62, mu: 1.05, br: 0.92, h: 0.62, val: 24000 },
+  { k: 'nido', n: 'Nido', d: 'monovolume', s: 'monovolume', w: 3.05, tw: 2.83, m: 1500, tq: 0.5, mu: 1.02, br: 0.88, h: 0.6, val: 15000 },
+  { k: 'colle', n: 'Colle', casa: 'Nespola', d: 'SUV medio', s: 'suv', gen: 'suv', w: 4.18, tw: 3.73, m: 1550, tq: 0.62, mu: 1.05, br: 0.92, h: 0.62, val: 24000, pal: 'base' },
   { k: 'beigua', n: 'Beigua', d: 'grande SUV', s: 'suvxl', w: 1.6, tw: 1.6, m: 2150, tq: 1.0, mu: 1.06, br: 1.0, h: 0.68, val: 58000, sober: true },
   { k: 'camoscio', n: 'Camoscio', d: 'vecchio fuoristrada', s: 'fuoristrada', w: 1.6, tw: 1.2, m: 1250, tq: 0.36, mu: 0.98, br: 0.7, h: 0.72, old: 0.35, g5: true, fin: 4.8, val: 5500 },
-  { k: 'ponente_f', n: 'Ponente Familiare', d: 'station wagon', s: 'station', w: 5, tw: 5, m: 1480, tq: 0.6, mu: 1.1, br: 0.92, val: 18500 },
+  { k: 'ponente_f', n: 'Ponente Familiare', d: 'station wagon', s: 'station', w: 4.85, tw: 4.83, m: 1480, tq: 0.6, mu: 1.1, br: 0.92, val: 18500 },
   { k: 'corallo_g', n: 'Corallo Giardinetta', d: 'vecchia familiare', s: 'giardinetta', w: 1.6, tw: 1.3, m: 1040, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, val: 1100 },
   { k: 'mulattiera', n: 'Mulattiera', d: 'pick-up', s: 'pickup', w: 1.85, tw: 1.99, m: 1950, tq: 0.72, mu: 1.0, br: 0.9, h: 0.66, val: 30000 },
   { k: 'mulattiera_l', n: 'Mulattiera Lavoro', d: 'vecchio pick-up', s: 'pickup1', w: 1.11, tw: 1.27, m: 1600, tq: 0.42, mu: 0.94, br: 0.7, h: 0.64, old: 0.5, g5: true, fin: 4.5, val: 4500 },
   { k: 'formica', n: 'Formica', d: 'motocarro a quattro ruote', s: 'formica', w: 1.11, tw: 1.27, m: 780, tq: 0.15, mu: 0.88, br: 0.55, h: 0.62, old: 0.3, g5: true, fin: 4.9, val: 2500 },
-  { k: 'mulo', n: 'Mulo', d: 'furgone', s: 'furgone', w: 2.95, tw: 4.07, m: 1900, tq: 0.5, mu: 0.95, br: 0.85, h: 0.8, val: 16000, pale: true },
-  { k: 'mulo_c', n: 'Mulo Combi', d: 'pulmino', s: 'pulmino', w: 1.11, tw: 1.27, m: 2000, tq: 0.52, mu: 0.95, br: 0.85, h: 0.8, val: 19000 },
+  { k: 'mulo', n: 'Mulo', d: 'furgone', s: 'furgone', w: 1.6, tw: 1.77, m: 1900, tq: 0.5, mu: 0.95, br: 0.85, h: 0.8, val: 16000, pale: true },
+  { k: 'mulo_c', n: 'Mulo Combi', d: 'pulmino', s: 'pulmino', w: 0.51, tw: 0.57, m: 2000, tq: 0.52, mu: 0.95, br: 0.85, h: 0.8, val: 19000 },
   // scooter e moto (massa compreso chi guida; vmax velocità massima in m/s, cvt cambio automatico a variatore)
   { k: 'zanzara', n: 'Zanzara 50', d: 'scooter cinquantino', s: 'scooter50', w: 4, tw: 4, m: 165, vmax: 13.5, acc: 2.2, cvt: true, mu: 1.0, br: 0.8, val: 1500, cyl: 1, rpm: 8500 },
   { k: 'cicala', n: 'Cicala 125', d: 'vecchio scooter a marce', s: 'vintage', w: 2, tw: 1.6, m: 180, vmax: 24, acc: 3.6, gears: [2.9, 1.9, 1.35, 1.0], mu: 0.95, br: 0.7, old: 0.4, val: 2500, cyl: 1, rpm: 6500 },
@@ -118,7 +128,7 @@ export const VEHICLES = [
   // di servizio: solo nel traffico (l'ambulanza mai a caso: arriva solo quando serve, js/rescue.js)
   { k: 'taxi', n: 'Taxi', d: 'berlina da piazza', s: 'berlina', o: { sign: '#f2c23a' }, w: 0, tw: 0.8, m: 1420, tq: 0.62, mu: 1.12, br: 0.92, col: '#f4f4ef', val: 15000 },
   { k: 'volante', n: 'Volante', d: 'auto della polizia', s: 'berlina', o: { bar: true, stripe: '#1d4fa3', hr: 1.45 }, w: 0, tw: 0.35, m: 1450, tq: 1.0, mu: 1.3, br: 1.1, col: '#f4f6f8', val: 30000, siren: 1 },
-  { k: 'pattuglia', n: 'Pattuglia', d: 'SUV della polizia', s: 'suv', o: { bar: true, stripe: '#1d4fa3' }, w: 0, tw: 0.2, m: 1600, tq: 0.95, mu: 1.14, br: 1.0, h: 0.62, col: '#f4f6f8', val: 32000, siren: 1 },
+  { k: 'pattuglia', n: 'Pattuglia', casa: 'Nespola', d: 'SUV della polizia', s: 'suv', mod: 'pattuglia', o: { bar: true, stripe: '#1d4fa3' }, gen: 'servizio', w: 0, tw: 0.2, m: 1600, tq: 0.95, mu: 1.14, br: 1.0, h: 0.62, col: '#f4f6f8', val: 32000, siren: 1 },
   { k: 'ambulanza', n: 'Ambulanza', d: 'soccorso sanitario', s: 'furgone', o: { bar: true, stripe: '#e8641b', L: 5.3, hr: 2.3 }, w: 0, tw: 0, m: 2600, tq: 0.8, mu: 0.98, br: 0.95, h: 0.85, col: '#f6f6f2', val: 60000, siren: 2 },
   { k: 'autopompa', n: 'Autopompa', d: 'camion dei pompieri', s: 'camion', o: { bar: true, stripe: '#f2f2ee', cargoCol: '#b01818', cargo: 2.9, ladder: true }, w: 0, tw: 0.12, m: 9000, tq: 2.6, mu: 0.9, br: 3.2, h: 1.1, fin: 6.2, col: '#b01818', val: 120000, siren: 3, big: true },
   { k: 'autocarro', n: 'Autocarro', d: 'camion con cassone', s: 'camion', w: 0, tw: 0.9, m: 6000, tq: 1.5, mu: 0.88, br: 2.4, h: 1.15, fin: 6.4, val: 35000, big: true, pale: true },
@@ -141,17 +151,17 @@ export const VEHICLES = [
   { k: 'libellula', n: 'Libellula', d: 'elicottero leggero', s: 'a_libellula', w: 0, tw: 0, m: 980, val: 420000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'libellula', col0: 0xb52f25 },
   { k: 'calabrone', n: 'Calabrone', d: 'elicottero da soccorso', s: 'a_calabrone', w: 0, tw: 0, m: 6200, val: 5600000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'calabrone', col0: 0xe0a51c, big: true },
   // (gt64) auto nuove: sempre in coda, l'indice di un veicolo entra nei colori e nei salvataggi di chi viene prima
-  { k: 'maretta', n: 'Sagra', casa: 'Guado', d: 'utilitaria a cinque porte', s: 'utilitaria', gen: 'piccola', w: 4.2, tw: 4.24, m: 1120, tq: 0.41, mu: 1.07, br: 0.87, cyl: 3, val: 11500 },
+  { k: 'maretta', n: 'Sagra', casa: 'Guado', d: 'utilitaria a cinque porte', s: 'utilitaria', gen: 'piccola', w: 3.9, tw: 3.937, m: 1120, tq: 0.41, mu: 1.07, br: 0.87, cyl: 3, val: 11500 },
   { k: 'maretta_s', n: 'Sagra Botti', casa: 'Guado', d: 'utilitaria sportiva', s: 'utilitaria', mod: 'utilitaria_s', o: { hr: 1.44, y0: 0.14, wr: 0.32, spoiler: 'roof' }, gen: 'sportiva', w: 0.8, tw: 0.8, m: 1190, tq: 0.76, mu: 1.28, br: 1.02, val: 22500, vivid: true, tettoNero: true },
   // (gt65) piccole di città. Rarità: le proporzioni sono quelle del catalogo, la somma delle piccole (e quella dei mezzi da lavoro) resta com'era
   { k: 'maretta_3', n: 'Sagra Tre Porte', casa: 'Guado', d: 'utilitaria a tre porte', s: 'utilitaria', mod: 'maretta_3', o: { p3: true, bz: -0.42 }, gen: 'piccola', w: 1.2, tw: 1.21, m: 1080, tq: 0.312, fin: 5.71, cx: 0.9, mu: 1.05, br: 0.85, val: 9500, pal: 'piccole' },
   { k: 'pulce_4', n: 'Procione Quattro Zampe', casa: 'Fiaccola', d: 'citycar a trazione integrale', s: 'citycar', mod: 'pulce_4', o: { y0: 0.235, hr: 1.615, wr: 0.305, clad: true, rails: true }, gen: 'piccola', w: 1.05, tw: 1.06, zo: { centro: 0.6, porto: 0.6, colline: 2.6 }, m: 1120, tq: 0.342, fin: 5.73, cx: 1.01, mu: 1, br: 0.82, tr: 'int', val: 10500, pal: 'bosco' },
-  { k: 'virgola', n: 'Virgola', casa: 'Fiaccola', d: 'utilitaria a cinque porte', s: 'morbida', gen: 'piccola', w: 4.35, tw: 4.39, m: 1090, tq: 0.293, fin: 5.74, cx: 0.91, mu: 1.03, br: 0.84, val: 7000, pal: 'piccole' },
+  { k: 'virgola', n: 'Virgola', casa: 'Fiaccola', d: 'utilitaria a cinque porte', s: 'morbida', gen: 'piccola', w: 4.05, tw: 4.087, m: 1090, tq: 0.293, fin: 5.74, cx: 0.91, mu: 1.03, br: 0.84, val: 7000, pal: 'piccole' },
   { k: 'virgola_3', n: 'Virgola Tre Porte', casa: 'Fiaccola', d: 'utilitaria a tre porte', s: 'morbida', mod: 'virgola_3', o: { p3: true, bz: -0.5 }, gen: 'piccola', w: 1.5, tw: 1.51, m: 1050, tq: 0.262, fin: 5.92, cx: 0.89, mu: 1.02, br: 0.83, val: 5500, pal: 'piccole' },
   { k: 'virgola_f', n: 'Virgola Consegne', casa: 'Fiaccola', d: 'furgonetta', s: 'morbida', mod: 'virgola_f', o: { p3: true, bz: -0.5, panel: true, cap: true }, gen: 'lavoro', w: 0.68, tw: 1.04, m: 1130, tq: 0.285, fin: 6, cx: 1.01, mu: 1, br: 0.83, voce: 'gasolio', val: 6500, pal: 'chiare' },
-  { k: 'clizia', n: 'Clizia', casa: 'Rinaldo', d: 'utilitaria moderna', s: 'moderna', gen: 'piccola', w: 3.6, tw: 3.63, m: 1110, tq: 0.361, fin: 5.42, cx: 0.86, mu: 1.09, br: 0.89, cyl: 3, val: 13000, pal: 'piccole' },
+  { k: 'clizia', n: 'Clizia', casa: 'Rinaldo', d: 'utilitaria moderna', s: 'moderna', gen: 'piccola', w: 2.925, tw: 2.948, m: 1110, tq: 0.361, fin: 5.42, cx: 0.86, mu: 1.09, br: 0.89, cyl: 3, val: 13000, pal: 'piccole' },
   { k: 'clizia_e', n: 'Clizia Sottovoce', casa: 'Rinaldo', d: 'utilitaria elettrica', s: 'moderna', mod: 'clizia_e', gen: 'elettrica', w: 0.34, tw: 0.41, m: 1480, ev: { T: 260, P: 100 }, vl: 150, fin: 11.4, cx: 0.72, mu: 1.1, br: 0.95, cyl: 0, val: 21000, pal: 'elettriche' },
-  { k: 'ciabatta', n: 'Ciabatta', casa: 'Focaccia', d: 'utilitaria economica', s: 'economica', gen: 'piccola', w: 2.93, tw: 2.95, m: 1080, tq: 0.342, fin: 5.61, cx: 0.93, mu: 1.02, br: 0.83, cyl: 3, val: 8000, pal: 'piccole' },
+  { k: 'ciabatta', n: 'Ciabatta', casa: 'Focaccia', d: 'utilitaria economica', s: 'economica', gen: 'piccola', w: 2.63, tw: 2.647, m: 1080, tq: 0.342, fin: 5.61, cx: 0.93, mu: 1.02, br: 0.83, cyl: 3, val: 8000, pal: 'piccole' },
   { k: 'ciabatta_r', n: 'Ciabatta Scarpone', casa: 'Focaccia', d: 'utilitaria rialzata', s: 'economica', mod: 'ciabatta_r', o: { y0: 0.235, hr: 1.6, wr: 0.32, clad: true, rails: true }, gen: 'piccola', w: 1.28, tw: 1.29, zo: { centro: 0.8, porto: 0.9, colline: 1.6 }, m: 1130, tq: 0.38, fin: 5.82, cx: 1, mu: 1.02, br: 0.85, cyl: 3, val: 10500, pal: 'cross' },
   { k: 'refolo', n: 'Refolo', casa: 'WurstMobil', d: 'utilitaria seria', s: 'moderna', mod: 'refolo', o: { hr: 1.475, tw: 0.75, dA: 1.1, dB: 1.86, eC: 0.42, eD: 0.09, yD: 1.02, wr: 0.31, y0: 0.165, zd: -1.32 }, gen: 'piccola', w: 2.4, tw: 2.42, m: 1105, tq: 0.342, fin: 5.48, cx: 0.83, mu: 1.09, br: 0.89, cyl: 3, val: 13500, pal: 'base' },
   { k: 'iarda', n: 'Iarda', casa: 'Tortora', d: 'utilitaria parca', s: 'morbida', mod: 'iarda', o: { hr: 1.53, tw: 0.76, dA: 0.88, dB: 1.76, eC: 0.36, fa: 0.78, bz: -0.13, zf: 0.8, zd: -1.29 }, gen: 'piccola', w: 1.8, tw: 1.82, m: 1090, tq: 0.38, fin: 5.57, cx: 1.12, mu: 1.05, br: 0.87, val: 12500, pal: 'piccole' },
@@ -164,12 +174,33 @@ export const VEHICLES = [
   { k: 'camomilla', n: 'Camomilla', casa: 'Tisana', d: 'berlina elettrica', s: 'elettrica', gen: 'elettrica', con: 'ponente', w: 0.6, tw: 0.73, m: 1760, ev: { T: 400, P: 210 }, vl: 225, fin: 9.7, cx: 0.72, mu: 1.25, br: 1.05, h: 0.45, tr: 'post', cyl: 0, val: 38000, pal: 'elettriche' },
   { k: 'camomilla_s', n: 'Camomilla Doppia', casa: 'Tisana', d: 'berlina elettrica a due motori', s: 'elettrica', mod: 'camomilla_s', o: { y0: 0.125, wr: 0.346, spoiler: 'lip' }, gen: 'elettrica', con: 'ponente', w: 0.15, tw: 0.18, m: 1850, ev: { T: 790, P: 360 }, vl: 260, fin: 8.4, cx: 0.72, mu: 1.4, br: 1.2, h: 0.45, tr: 'int', cyl: 0, voce: 'doppia', val: 52000, pal: 'elettriche' },
   { k: 'anguilla', n: 'Anguilla', casa: 'Dopodomani', d: 'elettrica del futuro', s: 'goccia', gen: 'elettrica', con: 'ponente', w: 0.23, tw: 0.28, m: 1980, ev: { T: 600, P: 239 }, vl: 185, fin: 9, cx: 0.72, mu: 1.24, br: 1.08, h: 0.45, tr: 'int', cyl: 0, voce: 'futura', val: 56000, pal: 'futuro' },
+  // (gt67) compatte e di pregio, prese dal posto delle compatte e delle berline di oggi. Falò e Due Cerotti lo prendono un po' da ognuna delle auto a cui somigliano
+  { k: 'tizio', n: 'Tizio', casa: 'Fiaccola', d: 'compatta', s: 'popolare', gen: 'famiglia', con: 'libeccio', w: 1.72, tw: 1.93, m: 1290, tq: 0.456, fin: 4.94, cx: 0.79, mu: 1.1, br: 0.9, voce: 'gasolio', val: 12500, pal: 'base' },
+  { k: 'capuleta', n: 'Capuleta', casa: 'Alfonsina', d: 'compatta sportiveggiante', s: 'nervosa', gen: 'premium', con: 'libeccio', w: 1.65, tw: 1.93, m: 1340, tq: 0.57, fin: 4.77, cx: 0.87, mu: 1.2, br: 0.97, val: 16500, pal: 'italiane' },
+  { k: 'capuleta_s', n: 'Capuleta Tragica', casa: 'Alfonsina', d: 'compatta sportiva', s: 'nervosa', mod: 'capuleta_s', o: { y0: 0.135, wr: 0.323 }, gen: 'sportiva', con: 'libeccio_c', w: 0.19, tw: 0.17, m: 1360, tq: 0.912, fin: 4.14, cx: 0.92, mu: 1.33, br: 1.08, val: 30000, pal: 'rosse' },
+  { k: 'ascolta', n: 'Ascolta Bene', casa: 'Ascolta', d: 'compatta di pregio', s: 'compatta', mod: 'ascolta', gen: 'premium', con: 'libeccio', w: 1.27, tw: 1.49, m: 1310, tq: 0.57, fin: 4.65, cx: 0.82, mu: 1.18, br: 0.97, voce: 'gasolio', val: 19000, pal: 'scure' },
+  { k: 'ascolta_s', n: 'Ascolta Fortissimo', casa: 'Ascolta', d: 'compatta cattiva', s: 'compatta', mod: 'ascolta_s', o: { W: 0.91, hr: 1.43, y0: 0.125, wr: 0.324, spoiler: 'roof' }, gen: 'sportiva', con: 'libeccio_c', w: 0.09, tw: 0.08, m: 1520, tq: 1.393, rl: 7200, fin: 4.22, cx: 1.28, mu: 1.42, br: 1.2, tr: 'int', cyl: 5, val: 47000, pal: 'vivaci' },
+  { k: 'velluto', n: 'Velluto', casa: 'Merceria', d: 'berlina elegante', s: 'signora', gen: 'premium', con: 'ponente', w: 0.45, tw: 0.53, m: 1490, tq: 0.646, fin: 4.48, cx: 0.74, mu: 1.2, br: 1, tr: 'post', voce: 'gasolio', val: 26500, pal: 'scure' },
+  { k: 'velluto_s', n: 'Velluto Nero', casa: 'Merceria', d: 'berlina sportiva di lusso', s: 'signora', mod: 'velluto_s', o: { W: 0.935, y0: 0.125, wr: 0.335, spoiler: 'lip' }, gen: 'sportiva', con: 'doge', w: 0.04, tw: 0.035, m: 1725, tq: 1.683, fin: 4.15, cx: 1.17, mu: 1.4, br: 1.22, tr: 'post', cyl: 8, val: 72000, pal: 'nere' },
+  { k: 'vaniglia', n: 'Vaniglia', casa: 'Bavarola', d: 'berlina sportiva', s: 'signora', mod: 'vaniglia', gen: 'premium', con: 'ponente', w: 0.525, tw: 0.615, m: 1470, tq: 0.699, fin: 4.38, cx: 0.76, mu: 1.24, br: 1.02, tr: 'post', voce: 'gasolio', val: 25500, pal: 'scure' },
+  { k: 'vaniglia_s', n: 'Vaniglia al Rum', casa: 'Bavarola', d: 'berlina da traverso', s: 'signora', mod: 'vaniglia_s', o: { W: 0.94, y0: 0.125, wr: 0.335, spoiler: 'lip' }, gen: 'sportiva', con: 'doge', w: 0.055, tw: 0.05, m: 1595, tq: 1.452, fin: 4.33, cx: 1.13, mu: 1.44, br: 1.24, tr: 'post', cyl: 6, val: 66000, pal: 'vivaci', tettoNero: true },
+  { k: 'ofelia', n: 'Ofelia', casa: 'Alfonsina', d: 'berlina italiana', s: 'signora', mod: 'ofelia', gen: 'premium', con: 'ponente', w: 0.3, tw: 0.35, m: 1450, tq: 0.76, fin: 4.38, cx: 0.84, mu: 1.26, br: 1.03, tr: 'post', val: 27000, pal: 'italiane' },
+  { k: 'ofelia_s', n: 'Ofelia Follia', casa: 'Alfonsina', d: 'berlina italiana estrema', s: 'signora', mod: 'ofelia_s', o: { W: 0.94, y0: 0.12, wr: 0.333, spoiler: 'lip' }, gen: 'sportiva', con: 'doge', w: 0.04, tw: 0.035, m: 1600, tq: 1.683, fin: 3.9, cx: 0.98, mu: 1.5, br: 1.28, tr: 'post', cyl: 6, val: 78000, pal: 'rosse' },
+  { k: 'falo', n: 'Falò', casa: 'Guado', d: 'compatta scattante', s: 'falo', gen: 'famiglia', con: { libeccio: [1.35, 1.51], ponente_f: [0.15, 0.17] }, m: 1270, tq: 0.475, fin: 5.01, cx: 0.87, mu: 1.14, br: 0.92, cyl: 3, val: 13000, pal: 'base' },
+  { k: 'cerotti', n: 'Due Cerotti', casa: 'Peluche', d: 'utilitaria tondetta', s: 'cerotti', gen: 'piccola', con: { clizia: [0.675, 0.682], pulce: [0.375, 0.38], maretta: [0.3, 0.303], virgola: [0.3, 0.303], ciabatta: [0.3, 0.303] }, m: 1040, tq: 0.312, fin: 5.47, cx: 0.82, mu: 1.07, br: 0.87, cyl: 3, val: 11000, pal: 'piccole' },
+  // (gt68) SUV e furgoncini, presi dal posto del Colle, delle monovolume, delle vecchie e dei furgoni di oggi. bic: col tetto nero una su tante
+  { k: 'acciuffa', n: 'Acciuffa', casa: 'Rinaldo', d: 'crossover piccolo', s: 'crosst', gen: 'suv', con: 'colle', w: 1.8, tw: 2.01, m: 1240, tq: 0.418, fin: 5.84, cx: 0.92, mu: 1.05, br: 0.9, h: 0.55, val: 15500, pal: 'cross', bic: 3 },
+  { k: 'brigante', n: 'Brigante', casa: 'Geppetto', d: 'crossover squadrato', s: 'crossq', gen: 'suv', con: 'colle', w: 2.02, tw: 2.26, m: 1395, tq: 0.456, fin: 5.9, cx: 0.91, mu: 1.03, br: 0.9, h: 0.58, val: 18000, pal: 'cross' },
+  { k: 'strofinaccio', n: 'Strofinaccio', casa: 'Focaccia', d: 'crossover economico', s: 'crossq', mod: 'strofinaccio', o: { L: 4.3, ra: 0.89, hh: 1, dA: 1.16, dB: 1.84, eC: 0.42, eD: 0.14, y0: 0.23, rails: true }, gen: 'suv', con: 'corallo', w: 1.42, tw: 1.59, zo: { centro: 0.7, porto: 0.8, colline: 1.8 }, m: 1260, tq: 0.418, fin: 6.25, cx: 0.99, mu: 1, br: 0.86, h: 0.6, voce: 'gasolio', val: 12500, pal: 'cross' },
+  { k: 'bottega', n: 'Zecchino Bottega', casa: 'Fiaccola', d: 'furgoncino', s: 'furgoncino', gen: 'lavoro', con: { mulo: [1.35, 2.3], mulo_c: [0.6, 0.7] }, m: 1420, tq: 0.38, fin: 6.12, cx: 0.95, mu: 0.98, br: 0.85, h: 0.65, voce: 'gasolio', val: 10500, pal: 'chiare' },
+  { k: 'biglia_x', n: 'Cinquantona', casa: 'Fiaccola', d: 'crossover tondo', s: 'crosst', mod: 'biglia_x', o: { hr: 1.6, W: 0.9 }, gen: 'suv', con: { nido: [1.05, 1.17], scatolina: [1.05, 1.18] }, m: 1320, tq: 0.456, fin: 5.71, cx: 0.93, mu: 1.06, br: 0.91, h: 0.56, val: 16500, pal: 'cross', bic: 6 },
+  { k: 'giuggiola', n: 'Giuggiola', casa: 'Nespola', d: 'crossover bizzarro', s: 'crosst', mod: 'giuggiola', o: { hr: 1.57, W: 0.885, tw: 0.66 }, gen: 'suv', con: 'nido', w: 0.9, tw: 1, m: 1230, tq: 0.445, fin: 5.9, cx: 1.05, mu: 1.07, br: 0.9, h: 0.54, val: 13500, pal: 'cross' },
 ];
 // nome per intero, con la casa davanti: solo al concessionario (js/dealer.js); in strada, in garage e nelle missioni resta v.n
 export const nomeCasa = (v) => (v.casa && !v.n.startsWith(v.casa) ? v.casa + ' ' + v.n : v.n);
 export const AIR_VEH = { rondine: 'rondine', saetta: 'saetta_a', gabbiano: 'gabbiano_a', falco: 'falco_a', libellula: 'libellula', calabrone: 'calabrone', albatro: 'albatro' };   // chiave in data/piste.json → chiave in VEHICLES
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
-for (const [i, v] of VEHICLES.entries()) { v.i = i; if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.P.mod = v.mod || v.s; v.P.tone = v.sober ? 0 : v.i % 5; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
+for (const [i, v] of VEHICLES.entries()) { v.i = i; if (typeof v.con === 'object') [v.w, v.tw] = [0, 1].map((j) => Object.values(v.con).reduce((s, q) => s + q[j], 0)); if (SHAPES[v.s] && SHAPES[v.s].two) v.two = true; v.P = v.hero ? { L: 4.45, W: 0.93, wr: 0.315, fa: 0.975, ra: 0.895, hr: 1.42 } : { ...SHAPES[v.s], ...(v.o || {}) }; v.P.mod = v.mod || v.s; v.P.tone = v.sober ? 0 : v.i % 5; v.L = v.P.L; v.W = v.P.W * 2; v.H = (v.P.cargo || v.P.hr) + 0.04; }
 
 // prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
 const EV_EB = 3.9186;   // freno motore delle elettriche (S.eb, js/car.js)
@@ -219,7 +250,12 @@ function biciSpec(v) {
 // Rimandato all'ultima sezione di auto nuove, quando i pesi saranno definitivi: ogni volta che cambiano, cambia la sosta di tutta la città.
 // Allora: pesi per zona (centro, porto, colline, periferia: gen e zo) e 14 caselle per riquadro, perché ogni strada abbia il suo assortimento
 // (gt66) chi ha con sta subito dopo quella chiave, e insieme pesano quanto pesava lei da sola: la fetta degli altri non si sposta
-function table(key) { let s = 0; const T = [], L = VEHICLES.filter((v) => v[key] > 0), po = (v) => (v.con ? VEH[v.con] + 0.5 : v.i); for (const v of L.sort((a, b) => po(a) - po(b) || a.i - b.i)) { s += v[key]; T.push([s, v.i]); } T.sum = s; return T; }
+function table(key) {
+  let s = 0; const T = [], L = [];   // [posto, veicolo, peso]
+  for (const v of VEHICLES) if (typeof v.con === 'object') for (const k in v.con) L.push([VEH[k] + 0.5, v.i, v.con[k][key === 'w' ? 0 : 1]]); else if (v[key] > 0) L.push([v.con ? VEH[v.con] + 0.5 : v.i, v.i, v[key]]);
+  const vic = (i) => (i > VEH.anguilla ? -i : i);   // (gt67) l'ultima arrivata sta accanto alla chiave da cui prende, che cala da quel lato: chi c'era già non si sposta
+  for (const [, i, w] of L.sort((a, b) => a[0] - b[0] || vic(a[1]) - vic(b[1]))) { s += w; T.push([s, i]); } T.sum = s; return T;
+}
 // le aperte esistono solo disegnate (js/auto.js): finché il modello non c'è, il generatore farebbe un tetto, e al loro posto gira la stessa forma chiusa
 export const cE = (v) => !v.P.aperta || !!autoDi(v.P);
 export const chiusa = (i) => (cE(VEHICLES[i]) ? i : VEHICLES.findIndex((q) => q.s === VEHICLES[i].s && !q.P.aperta));

@@ -14,8 +14,11 @@ const EV_SERIE = {
 };
 // (gt66) motori grossi delle auto: la forma d'onda parte da mezza accensione (gli scarichi dei due lati non suonano uguali: è quello che distingue
 // l'urlo di un dieci cilindri dal ringhio di un otto), poi quanto passa di acuto, quanto è ruvido il battito, il basso [parte dell'accensione, volume],
-// il soffio della turbina e il volume. Sotto gli otto cilindri, e in mare, tutto resta com'era
+// il soffio della turbina e il volume. Cinque e sei cilindri (gt67): il cinque zoppica, col mezzo tono fra un'accensione e l'altra; il sei in linea è
+// rotondo e pulito. Fino a quattro, e in mare, tutto resta com'era
 const TIMBRI = {
+  5: { onda: [0.44, 1, 0.52, 0.6, 0.22, 0.44, 0.26, 0.28, 0.1, 0.2, 0.12, 0.13, 0.05, 0.1, 0.06, 0.06], acuto: 1.12, ruvido: 0.15, basso: [0.4, 0.5], soffio: 1.6, vol: 1 },       // gorgoglio a battito dispari
+  6: { onda: [0.16, 1, 0.14, 0.7, 0.12, 0.46, 0.08, 0.36, 0.07, 0.24, 0.05, 0.17, 0.04, 0.11, 0.03, 0.08], acuto: 1.25, ruvido: 0.08, basso: [0.5, 0.46], soffio: 1.3, vol: 0.98 },   // tondo in basso, setoso in alto
   8: { onda: [0.62, 1, 0.34, 0.72, 0.3, 0.42, 0.2, 0.34, 0.14, 0.24, 0.1, 0.17, 0.07, 0.12, 0.05, 0.08], acuto: 1.1, ruvido: 0.17, basso: [0.25, 0.62], soffio: 1, vol: 1 },      // ringhio pieno e cupo, che si schiarisce in alto
   10: { onda: [0.5, 1, 0.62, 0.55, 0.5, 0.46, 0.34, 0.3, 0.26, 0.2, 0.17, 0.13, 0.1, 0.08, 0.06, 0.05], acuto: 1.45, ruvido: 0.1, basso: [0.2, 0.42], soffio: 0, vol: 0.94 },      // urlo: metallico, con le armoniche dispari forti
   12: { onda: [0.1, 1, 0.08, 0.58, 0.07, 0.4, 0.05, 0.3, 0.04, 0.2, 0.03, 0.13, 0.02, 0.09, 0.02, 0.06], acuto: 1.55, ruvido: 0.045, basso: [1 / 6, 0.34], soffio: 0, vol: 0.92 },  // liscio, fitto, quasi un canto
