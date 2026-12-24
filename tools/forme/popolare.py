@@ -45,7 +45,7 @@ TRATTI = {
         muso_ap=[
             dict(q=[('d', 0, .225), ('d', .5, .225), ('f', 1.62, .235), ('f', 1.62, .170), ('d', 0, .170)], col=PLAST, tutto=1),
             # il sorriso della casa: basso in mezzo, con gli angoli che salgono verso i fari
-            dict(q=[('d', 0, .700), ('d', .16, .702, .25), ('d', .375, .746, .008), ('d', .372, .720, .02), ('d', .17, .668, .25), ('d', 0, .666)], col=BOCCA, giu=.024, ombra=.6, lontana=1),
+            dict(q=[('d', 0, .702), ('d', .12, .703, .12), ('d', .26, .717, .12), ('d', .375, .746, .008), ('d', .372, .720, .02), ('d', .26, .684, .12), ('d', .12, .669, .12), ('d', 0, .668)], col=BOCCA, giu=.024, ombra=.6, lontana=1),
             # in basso una fascia larga da un capo all'altro del paraurti: feritoie in piedi in mezzo, i fendinebbia ai due capi
             dict(q=[('d', 0, .470), ('d', .56, .464, .06), ('d', .690, .492, .04), ('d', .790, .488, .03), ('d', .790, .372, .05), ('d', .700, .318, .05), ('d', .560, .270, .10), ('d', 0, .262)], col=PLAST, giu=.010, lontana=1),
             dict(q=[('d', .020, .438, .014), ('d', .072, .438, .014), ('d', .072, .292, .014), ('d', .020, .292, .014)], col=FILO, giu=.030, ombra=.8, copie=[(.096 * i, 0) for i in range(6)], solo='fuga'),
@@ -56,7 +56,7 @@ TRATTI = {
             dict(t='zona', linea=[('d', .40, .708), ('d', .60, .706), ('d', .76, .730), ('f', 1.56, .785)], lato='giu', fondo='ambra', giu=.010),
             dict(t='lente', p=(.672, .772), r=.044, lontana=1), dict(t='parabola', p=(.555, .757), r=.040)]),
         # e il trattino di luce staccato, sotto
-        fari=[dict(q=[('d', .585, .655, .010), ('d', .755, .667, .010), ('d', .755, .637, .010), ('d', .585, .625, .010)], fondo='nero', giu=.008, filo=None, pezzi=[dict(t='guida', lontana=1, linea=[('d', .600, .640), ('d', .742, .652)], largo=.014)])],
+        fari=[dict(q=[('d', .580, .657, .010), ('d', .760, .671, .010), ('d', .760, .635, .010), ('d', .580, .621, .010)], fondo='nero', giu=.006, filo=None, pezzi=[dict(t='guida', lontana=1, linea=[('d', .602, .641), ('d', .734, .651)], largo=.015)])],
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .50, .330, .06), ('r', .66, .300, .05), ('r', .74, .215, .03), ('r', .74, .170), ('r', 0, .170)], col=PLAST, giu=.012, lontana=1),
             dict(q=[('r', .56, .405, .01), ('r', .72, .412, .01), ('r', .725, .378, .01), ('r', .57, .370, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
