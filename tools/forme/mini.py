@@ -5,7 +5,7 @@ AVORIO, SMALTO, CROMO = (232, 227, 212), (120, 9, 14), (212, 213, 215)   # cerch
 SHAPES = {
     'mini': dict(L=3.57, W=.815, hr=1.48, hh=.85, hb=.95, fa=.7, yD=.97, eD=.14, wr=.288, y0=.17, tw=.74, p3=True, nose=.2, tail=.16, ra=.55, dA=.94, dB=1.81, eC=.67, bz=-.455, zf=.72),
 }
-SHAPES['biglia_s'] = {**SHAPES['mini'], 'y0': .145, 'wr': .295}
+SHAPES['biglia_s'] = {**SHAPES['mini'], 'W': .83, 'hr': 1.455, 'y0': .145, 'wr': .295}
 CERCHI = {
     'petali5_m': dict(n=5, lati=16, mozzo=.34, dentro=.34, fuori=.47, pancia=.27, cava=.012, tappo=.22, col=AVORIO, lato=(120, 117, 108), bordo=(204, 207, 211), misure=dict(r=.288, larg=.19, quota=.70)),   # cinque petali pieni color avorio, col bordo lucido
     'stella5_m': dict(n=5, lati=16, mozzo=.28, dentro=.24, fuori=.13, cava=.014, tappo=.16, col=(52, 54, 58), lato=(24, 25, 27), bordo=(66, 68, 73), smusso=(150, 153, 158), misure=dict(r=.295, larg=.205, quota=.76, pinza=(196, 24, 28))),   # cinque punte larghe al mozzo e sottili al bordo
@@ -29,7 +29,7 @@ TRATTI = {
         smusso=[(-1.785, .07), (-1.0, .08), (0, .075), (.3, .062), (.75, .056), (.95, .080), (1.3, .105), (1.785, .105)],
         archi=(.010, .026, .034), labbro=(.016, .007),
         piega=dict(z=[(-1.7, .905), (-1.2, .890), (0, .858), (1.1, .826)], forte=.008, da=-1.5, a=1.25),
-        solchi=[dict(z=[(-1.0, .415), (.9, .395)], forte=-.014, alto=.075, da=-.86, a=.72, sfuma=.3)],
+        solchi=[dict(z=[(-1.0, .415), (.9, .395)], forte=-.008, alto=.090, da=-.86, a=.72, sfuma=.3)],
         fondo=.182,
         cofano_filo=dict(d=[(.76, .070), (1.0, .078), (1.26, .094)], punti=[('t', .590, 1.42, .10), ('t', .520, 1.535, .08), ('t', .40, 1.610, .10), ('t', .20, 1.655, .2), ('t', 0, 1.668)], punta=1.26, angolo=('t', .40, 1.610)),
         montante=[(-1.785, .085), (0, .085), (.25, .060), (.9, .056)],
@@ -83,7 +83,7 @@ TRATTI['biglia_s'] = variante(TRATTI['mini'],
         dict(q=[('d', 0, .450), ('d', .30, .446, .05), ('d', .415, .400, .05), ('d', .455, .262, .03), ('d', 0, .262)], col=BOCCA, giu=.036, ombra=.85, lontana=1, stecche=[(.306, .012), (.352, .012), (.398, .012)], scol=GRIGLIA),
         dict(q=[('d', .485, .400, .015), ('d', .665, .470, .02), ('d', .690, .330, .03), ('d', .640, .272, .03), ('d', .512, .264, .02)], col=BOCCA, giu=.034, ombra=.8, lontana=1, stecche=[(.336, .012)], scol=GRIGLIA),
         dict(q=[('d', 0, .706), ('d', .30, .720, .1), ('d', .474, .752, .004), ('d', .474, .728, .004), ('d', .30, .694, .1), ('d', 0, .680)], col=LUCIDO, giu=.012, vicina=1),   # la fessura della casa scende in mezzo e unisce i due sopraccigli: fronte aggrottata
-    ], targa_ant=(.515, .055), lontana=dict(piatta=True), vetri=dict(filo=(.009, LUCIDO)),
+    ], targa_ant=(.515, .055), lontana=dict(piatta=True, tol=.037), vetri=dict(filo=(.009, LUCIDO)),
     fianco_ap=[*TRATTI['mini']['fianco_ap'], *[dict(q=[('f', .74, y), ('f', -.86, y + .012), ('f', -.86, y + .012 - h), ('f', .74, y - h)], col=ANTRACITE, solo='fuga') for y, h in ((.372, .040), (.322, .010))]],
     coda=[(.12, .10), (.17, .045), (.22, .015), (.30, .004), (.40, 0), (.50, .002), (.58, .010), (.66, .022), (.74, .036), (.82, .053), (.90, .078), (.97, .112), (1.04, .164), (1.12, .240), (1.22, .350), (1.34, .496), (1.44, .628), (1.55, .78)],
     coda_ap=[
