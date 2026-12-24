@@ -43,5 +43,5 @@ TRATTI = {
         ruota='fessure3', larga_ruota=.24, ruota_dentro=.13, luce=.05, motore='ele', canalina=0,
         interni=dict(sedile=(168, 166, 160), bordi=(196, 194, 188), pannello=(150, 148, 143), inserto=(40, 41, 44), bracciolo=(120, 119, 115)),
         ala=[dict(tipo='labbro', x=.66, lungo=.034, alto=.030, largo=.10), dict(tipo='labbro', x=.42, z=-1.64, lungo=.030, alto=.012, largo=.12, col=LUCIDO)],
-        lontana=dict(piatta=True, tol=.045, corda=.11, vano=.13)),
+        lontana=dict(piatta=True, tol=.045, corda=.11, paratia=0)),
 }
