@@ -137,6 +137,7 @@ export class Car {
   // input: thr 0..1, brk 0..1, steer -1..1 (destra positiva), hand 0/1
   update(dt, inp) {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
+    if (this.colpo > 0) this.colpo = Math.max(0, this.colpo - 25 * dt);   // vale anche per barche e aerei
     const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
     for (let i = 0; i < n; i++) this.step(h, inp);
   }
@@ -302,7 +303,6 @@ export class Car {
     const Fres = -S.drag * u * Math.abs(u) - S.roll * Math.sign(u) * Math.min(1, Math.abs(u)) - (this.inWater ? 1800 * u : 0);
     const Fgrav = -S.m * G * Math.sin(pitch);
     // equazioni del moto (sistema solidale all'auto)
-    if (this.colpo > 0) this.colpo = Math.max(0, this.colpo - 25 * dt);
     let du = (Fx + Fres + Fgrav + (onGround ? Fb * brakeDir : 0) - Fyf * Math.sin(this.steer)) / S.m + v * r;
     if (Math.abs(u) < 0.3 && brakeDir === 0 && Math.abs(Fx + Fgrav) < Fb) du = -u / dt;   // fermo coi freni
     this.lastAx = du - v * r;
