@@ -211,7 +211,7 @@ export class Car {
       this.boost += (want - this.boost) * Math.min(1, dt / (want > this.boost ? T.lag * (1.2 - 0.5 * x) : 0.12));
       Te *= 1 - T.lo + (T.lo + T.k) * this.boost;
     }
-    if (S.vlim) Te *= clamp((S.vlim - this.u) / 4, 0, 1);
+    if (S.vlim) Te *= clamp((S.vlim - this.u) / (S.ev ? 1 : 4), 0, 1);
     if (limiter && (Math.floor(this.limiterT * 28) % 2 === 0)) Te = 0;
     if (this.rpm > S.limiter) Te = 0;
     if (this.gear === -1 && this.u < -7.5 && Te > 0) Te = 0;   // retromarcia limitata a ~27 km/h

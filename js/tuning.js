@@ -41,7 +41,7 @@ export const TUNE = [
   { id: 'fia', cat: 'nos', n: 'Fiammata', d: 'Il colore del fuoco dagli scarichi quando spingi.', of: 'nos', set: FLAME.map(([n, c], i) => [i, n, c]), def: 0, k: [0], due: true, ok: (v) => !v.ev },
 
   { id: 'cmb', cat: 'tra', n: 'Cambio rapido', d: 'Cambiate più veloci: meno tempo senza spinta.', st: ['Innesti corti', 'Cambio da gara'], k: [0.07, 0.15], due: true, ok: (v) => !v.cvt },
-  { id: 'rap', cat: 'tra', n: 'Rapporti', d: 'Corti: più scatto. Lunghi: più velocità di punta.', set: [[-1, 'Corti'], [0, 'Di serie'], [1, 'Lunghi']], def: -1, k: [0.08], due: true },
+  { id: 'rap', cat: 'tra', n: 'Rapporti', d: 'Corti: più scatto. Lunghi: più velocità di punta.', set: [[-1, 'Corti'], [0, 'Di serie'], [1, 'Lunghi']], def: -1, k: [0.08, 0.08], due: true, ora: 2 },   // ora (gt65): quelli rifatti, che si montano oggi; 1 sono quelli di prima, e su chi li ha restano com'erano
   { id: 'lsd', cat: 'tra', n: 'Differenziale autobloccante', d: 'Non pattina in uscita di curva e in partenza.', st: ['Montato'], k: [0.1] },
   { id: 'awd', cat: 'tra', n: 'Trazione integrale', d: 'La spinta va su quattro ruote: parte forte e tiene anche nell\'acqua bassa.', st: ['Montata'], k: [0.28], ok: (v) => !v.big },
 
@@ -82,7 +82,7 @@ export const tunable = (v) => !!v && !v.bici && !v.boat && !v.plane;
 // niente di quello che gira attorno a un motore a scoppio, e la seconda trazione gliela dà il secondo motore
 const SCOPPIO = new Set(['ecu', 'asp', 'cam', 'sca', 'tur', 'vol', 'nos', 'cmb', 'awd']);
 export const fits = (q, v) => tunable(v) && (v.two ? !!q.due : true) && (!q.ok || q.ok(v)) && !(v.ev && SCOPPIO.has(q.id));
-const maxOf = (q) => (q.set ? 1 : q.st.length);
+const maxOf = (q) => (q.set ? q.ora || 1 : q.st.length);
 
 // ---------------------------------------------------------------- generi (gt65): che cosa l'officina offre a chi, e fin dove arriva il motore
 // tetto di potenza: quante volte quella di serie. Il guadagno si riduce in proporzione, non si taglia, così ogni stadio dà ancora qualcosa
@@ -116,7 +116,7 @@ export function stMax(q, v) {
 export function posti(q, v) { const g = genDi(v); if (q.id !== 'alt' || !g) return q.set; const min = g === 'lavoro' || cassa(v) ? 0 : alta(v, g) ? -1 : -2; return q.set.filter((p) => p[0] >= min); }
 // tutto quello che l'officina offre per quel veicolo, allo stadio più alto (modalità sviluppatore, tools/elabora.mjs), senza le voci date
 export function tutto(v, senza = []) {
-  const t = {}; for (const q of TUNE) { const m = q.of || senza.includes(q.id) ? 0 : stMax(q, v); if (!m) continue; t[q.id] = m; if (q.set) { const P = posti(q, v); t[q.id + 'S'] = (P.find((p) => p[0] === q.def) || P[P.length - 1])[0]; } } return t;
+  const t = {}; for (const q of TUNE) { const m = q.of || senza.includes(q.id) ? 0 : stMax(q, v); if (!m) continue; t[q.id] = q.ora || m; if (q.set) { const P = posti(q, v); t[q.id + 'S'] = (P.find((p) => p[0] === q.def) || P[P.length - 1])[0]; } } return t;
 }
 // la stessa voce si chiama in un altro modo su certi generi
 const NOMI = {
@@ -162,11 +162,11 @@ export const resale = (t, v) => { let s = 0; for (const q of TUNE) if (t && t[q.
 // che ne viene fuori }]. Passando a un altro stadio l'officina si riprende il pezzo vecchio a metà prezzo
 export function choices(v, t, id) {
   const q = voceDi(id, v), l = t[id] || 0, max = stMax(q, v), P = q.set && posti(q, v), back = Math.round(priceOf(q, l, v) * RESO / 10) * 10, sv = t[id + 'S'];
-  const mk = (n, lv, s, on, cost, c, own) => { const nx = { ...t }; if (lv) nx[id] = lv; else delete nx[id]; if (s === undefined) delete nx[id + 'S']; else nx[id + 'S'] = s; return { n, on, cost, c, own, next: cleanTune(nx, v) }; };
+  const ora = q.ora || 1, mk = (n, lv, s, on, cost, c, own) => { const nx = { ...t }; if (lv) nx[id] = lv; else delete nx[id]; if (s === undefined) delete nx[id + 'S']; else nx[id + 'S'] = s; return { n, on, cost, c, own, next: cleanTune(nx, v) }; };
   if (q.of) return q.set.map(([s, n, c]) => { const nx = { ...t, [id + 'S']: s }; return { n, c, on: (sv ?? q.def) === s, own: true, cost: 0, lock: !(t[q.of] > 0), next: cleanTune(nx, v) }; });
   if (q.set) {
     const V = q.set.filter((p) => (max > 0 && P.includes(p)) || (l && (sv === p[0] || p[1] === 'Di serie')));   // le posizioni di oggi, più quella che ha già
-    const L = V.map(([s, n, c]) => mk(n, 1, s, l ? sv === s : false, l ? 0 : priceOf(q, 1, v), c, !!l));
+    const L = V.map(([s, n, c]) => mk(n, l && sv === s ? l : ora, s, l ? sv === s : false, l ? 0 : priceOf(q, 1, v), c, !!l));
     const z = V.findIndex((p) => p[1] === 'Di serie');   // la posizione di serie del kit, finché il kit non c'è, è il veicolo com'è
     if (z >= 0 && !l) { L[z] = { ...L[z], on: true, own: true, cost: 0, next: cleanTune(t, v) }; }
     else if (z < 0) L.unshift(mk('Nessuna', 0, undefined, !l, l ? -back : 0, null, !l));
@@ -175,7 +175,7 @@ export function choices(v, t, id) {
   return [mk('Di serie', 0, undefined, !l, -back, undefined, true), ...q.st.map((n, i) => mk(n, i + 1, undefined, l === i + 1, l === i + 1 ? 0 : Math.min(priceOf(q, i + 1, v) - back, i + 1 < l ? 0 : 1e9), undefined, l === i + 1)).filter((o, i) => i < max || i + 1 === l)];
 }
 // montato prima delle regole di oggi: resta, ma una volta smontato non torna
-export const diPrima = (v, t, id) => { const q = TUNE_BY[id]; return !!q && !q.of && t[id] > 0 && (t[id] > stMax(q, v) || !!q.set && !posti(q, v).some((p) => p[0] === t[id + 'S'])); };
+export const diPrima = (v, t, id) => { const q = TUNE_BY[id]; return !!q && !q.of && t[id] > 0 && (q.set ? !stMax(q, v) || !posti(q, v).some((p) => p[0] === t[id + 'S']) : t[id] > stMax(q, v)); };
 // lo stadio montato, in breve: «Turbina grande», «Ribassato», «Di serie»
 export function stageName(v, t, id) {
   const q = voceDi(id, v), l = t[id] || 0; if (q.of) return t[q.of] > 0 ? q.set.find((p) => p[0] === (t[id + 'S'] ?? q.def))[1] : 'Serve la bombola';
@@ -204,7 +204,7 @@ export function powerOf(S) { let b = 0; for (let x = 0.3; x <= 1.0001; x += 0.02
 export function topOf(S) {
   let best = 0; const lim = S.redline * Math.PI / 30;
   for (const g of S.gears) {
-    const R = g * S.final, vR = lim / R * S.r, net = (u) => torqueAt(S, u / S.r * R * 30 / Math.PI) * R * 0.88 / S.r * (S.vlim ? clamp((S.vlim - u) / 4, 0, 1) : 1) - S.drag * u * u - S.roll;
+    const R = g * S.final, vR = lim / R * S.r, net = (u) => torqueAt(S, u / S.r * R * 30 / Math.PI) * R * 0.88 / S.r * (S.vlim ? clamp((S.vlim - u) / (S.ev ? 1 : 4), 0, 1) : 1) - S.drag * u * u - S.roll;
     if (net(vR) >= 0) { best = Math.max(best, vR); continue; }
     let a = vR * 0.3, b = vR; if (net(a) < 0) continue; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (net(m) > 0) a = m; else b = m; } best = Math.max(best, a);
   }
@@ -253,12 +253,17 @@ export function applyTune(S0, tune, v) {
   if (has('ala')) { S.down = S.m * at('ala', 3.2e-4, 6.2e-4); S.drag = S0.drag * (1 + at('ala', 0.03, 0.06)); }
   const pm = powerOf(S) / powerOf(S0), gT = S.gears[S.gears.length - 1], rev = S.redline * Math.PI / 30 / (gT * S.final) * S.r;
   if (pm > 1 && !S0.ev) { const free = topOf({ ...S, final: S.final * 0.7 }), f = Math.max(rev / Math.max(rev, free * 1.03), S0.redline / S.redline / Math.cbrt(pm)); S.final = S0.final * clamp(f, 0.7, 1); }
-  if (has('rap')) S.final *= t.rapS < 0 ? 1.12 : t.rapS > 0 ? 0.88 : 1;
+  const lunghi = has('rap') && t.rapS > 0;
+  if (has('rap') && (t.rap < 2 || S0.ev || S0.cvt)) S.final *= t.rapS < 0 ? 1.12 : lunghi ? 0.88 : 1;
+  else if (has('rap') && t.rapS < 0) { S.final *= 1.06; S.shiftTime = Math.max(Math.min(S0.shiftTime, 0.04), S.shiftTime * 0.65); }   // corti e ravvicinati: se no il cambio di marcia in più si mangiava il guadagno
+  if (lunghi && t.rap > 1 && !S0.ev) {   // lunghi: il rapporto che dà più velocità, a pochi giri e con meno attriti
+    S.drag *= 0.97; S.roll *= 0.75; if (!S0.cvt) { let b = 0, k = 1; for (let f = 0.96; f > 0.77; f -= 0.03) { const x = topOf({ ...S, final: S.final * f, vlim: 0 }); if (x > b) { b = x; k = f; } } S.final *= k; }
+  }
   if (has('lsd')) { S.trac = 1.05 * (S0.trac || 1); S.used = 0.75 * (S0.used || 1); }
   if (has('awd')) S.awd = 0.42;
   // chi di serie ha un limite di velocità lo tiene, spostato al massimo dell'8%: dalla mappa e dai rapporti lunghi
-  if (S0.vlim) S.vlim = S0.vlim * (1 + (S0.ev ? at('inv', 0.02, 0.035, 0.05) : MOTORE.some(has) ? 0.05 : 0) + (has('rap') && t.rapS > 0 ? 0.03 : 0));
-  else S.vlim = Math.max(VMAX, top0 + 2);
+  if (S0.vlim) S.vlim = S0.vlim * (1 + (S0.ev ? at('inv', 0.02, 0.035, 0.05) : MOTORE.some(has) ? 0.05 : 0) + (lunghi ? 0.03 : 0));
+  else S.vlim = Math.max(VMAX, top0 + 2) * (lunghi && t.rap > 1 ? 1.03 : 1);
   // assetto
   let mu = 1 + at('gom', 0.05, 0.1, 0.16) + at('mol', 0.01, 0.02, 0.035);
   if (has('alt')) { const h = t.altS; S.h = S0.h * (h === -2 ? 0.78 : h === -1 ? 0.88 : h === 1 ? 1.12 : 1); mu += h === -2 ? 0.03 : h === -1 ? 0.018 : h === 1 ? -0.02 : 0; if (h === 1) { S.landK = 0.55; S.wade = 0.2; } }
