@@ -135,7 +135,7 @@ export function applyLook(M, t0, H = null) {
   // vetri: stesso shader, un grado di scuro in più. Anche quelli delle portiere già staccate dalla scocca
   const g = t.vet || 0; if ((K.vet || 0) !== g) { K.vet = g; const to = g ? GLASS_T[g - 1] : GLASS, is = (m) => m === GLASS || GLASS_T.includes(m); G.traverse((o) => { if (o.isMesh && Array.isArray(o.material) && o.material.some(is)) o.material = o.material.map((m) => (is(m) ? to : m)); }); }
   // pezzi aggiunti
-  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala + (dis ? '|' + v.k : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
+  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala + (dis ? '|' + v.k + (M.bozza ? '|v' : '') : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
   if (M.ala) M.ala.visible = !t.ala;   // l'alettone di serie lascia il posto a quello montato
   part(M, K, 'sca', H ? (t.sca > 1 ? 2 : 0) : t.sca || 0, dis ? 7 : undefined, () => [H ? once('scaM', () => merge([-0.47, -0.61].flatMap((x) => [[tube(0.043, 0.16, -x, 0.3, -2.06), '#ffffff']]))) : once('sca|' + v.k + '|' + t.sca, () => pipeGeo(v, t.sca)), H ? PIPE : M.mat]);
   const neo = t.neo ? (t.neoS || 0) + 1 : 0;

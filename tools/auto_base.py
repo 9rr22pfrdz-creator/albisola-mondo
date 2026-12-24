@@ -1,15 +1,15 @@
 # Attrezzi dei modelli delle auto (tools/auto.py): curve, superficie della carrozzeria come incontro smussato di pareti,
 # falde triangolate coi contorni esatti (vetri, fari, fughe, archi), buio cotto, scrittura del file.
 # Coordinate del gioco: x a sinistra, y in alto, z in avanti. Si modella la metà x >= 0.
-import json, math, struct
+import gzip, json, math, os, struct
 import bpy   # serve prima di mathutils
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
+from auto_tinte import BIANCO
 
 SCALA = 1e-4   # metri per unità delle posizioni
-BIANCO = (255, 255, 255)
 passa = lambda x, a=0., b=1.: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))   # gradino morbido fra a e b
 
 # ---- curve d'una variabile: passano vicino ai punti senza gobbe (PCHIP) e poi si lisciano di sig metri: niente salti di curvatura nei riflessi
@@ -82,7 +82,9 @@ def sfoltisci(p, tol, fissi=()):   # Douglas-Peucker in 3D; fissi: indici da ten
     f = sorted(keep); [rec(a, b) for a, b in zip(f, f[1:])]; return p[sorted(keep)]
 def unisci(*L):   # curve 3D una in fila all'altra, senza doppioni
     out = [np.asarray(L[0])]
-    for q in L[1:]: q = np.asarray(q); out.append(q[1:] if np.linalg.norm(q[0] - out[-1][-1]) < 1e-5 else q)
+    for q in L[1:]:
+        q = np.asarray(q); q = q[1:] if np.linalg.norm(q[0] - out[-1][-1]) < 1e-5 else q
+        if len(q): out.append(q)
     r = np.concatenate(out); return r[:-1] if np.linalg.norm(r[0] - r[-1]) < 1e-5 else r
 def dentro(q, poly):   # punti nel poligono
     x, y = q[:, 0], q[:, 1]; r = np.zeros(len(q), bool); a = poly; b = np.roll(poly, -1, 0)
@@ -95,6 +97,9 @@ def distanza(q, A, B):   # dalla spezzata: distanza dal segmento più vicino
     return d
 def incrociano(a, b, A, B):   # quali segmenti a-b (nel piano) ne attraversano almeno uno di A-B
     d = b - a; e = B - A; cr = lambda u, v: u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]; w = A[None] - a[:, None]; n = cr(d[:, None], e[None]); n = np.where(np.abs(n) < 1e-15, 1e-15, n); t = cr(w, e[None]) / n; u = cr(w, d[:, None]) / n; return ((t > 1e-6) & (t < 1 - 1e-6) & (u > -1e-6) & (u < 1 + 1e-6)).any(1)
+def annodato(q):   # un contorno chiuso che attraversa sé stesso
+    m = len(q); a, b = q, np.roll(q, -1, 0); o = lambda u, v, w: (v[..., 0] - u[..., 0]) * (w[..., 1] - u[..., 1]) - (v[..., 1] - u[..., 1]) * (w[..., 0] - u[..., 0]); A, B, C, D = a[:, None], b[:, None], a[None], b[None]; k = 1e-9
+    f = [np.sign(np.where(np.abs(v) < k, 0, v)) for v in np.broadcast_arrays(o(A, B, C), o(A, B, D), o(C, D, A), o(C, D, B))]; return bool(((f[0] * f[1] < 0) & (f[2] * f[3] < 0)).any())
 def lontani(q, A, B, r):   # quali punti stanno a più di r da tutti i segmenti A-B
     ok = np.ones(len(q), bool)
     for a, b in zip(A, B): d = b - a; l = d @ d; t = np.clip(((q - a) @ d) / l, 0, 1) if l > 1e-14 else np.zeros(len(q)); ok &= np.linalg.norm(q - a - np.outer(t, d), axis=1) > r
@@ -293,22 +298,34 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5,
                     b[i, j] *= max(mn, r)
 
 # ---- scrittura
+class Posto(int): pass   # dove comincia una tabella nel file: a parte dagli altri numeri, così un file si può accodare a un altro
 class File:
     def __init__(s): s.buf = bytearray()
     def put(s, a):
-        o = len(s.buf); s.buf += a.tobytes(); s.buf += b'\0' * (-len(s.buf) % 4); return o
+        o = len(s.buf); s.buf += a.tobytes(); s.buf += b'\0' * (-len(s.buf) % 4); return Posto(o)
+    def unisci(s, o, J):   # accoda il file o; rende la sua descrizione J coi posti nuovi
+        d = len(s.buf); s.buf += o.buf; f = lambda q: Posto(q + d) if isinstance(q, Posto) else {k: f(v) for k, v in q.items()} if isinstance(q, dict) else [f(v) for v in q] if isinstance(q, (list, tuple)) else q
+        return f(J)
 def otta(n):   # normale ottaedrica a 16 bit
     n = n / np.maximum(np.abs(n).sum(1), 1e-12)[:, None]; x, y, z = n.T; g = z < 0
     a = np.where(g, (1 - np.abs(y)) * np.where(x < 0, -1, 1), x); b = np.where(g, (1 - np.abs(x)) * np.where(y < 0, -1, 1), y)
     return np.round(np.stack([a, b], 1) * 32767).astype('<i2')
 VETRI = (10, 11, 12, 13, 14)
+def fondi(Q, n, b, stretto=.9994, chiaro=14):   # gli spigoli nello stesso punto, con lo stesso colore e pezzo (Q), prendono una normale e un buio soli se quasi uguali (entro 2 gradi e 14/255): così i triangoli vicini hanno i vertici in comune
+    g = np.unique(Q, axis=0, return_inverse=True)[1].reshape(-1); o = np.argsort(g, kind='stable'); n, b = n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None], b.copy(); t = np.nonzero(np.diff(g[o], prepend=-1))[0]
+    for i, j in zip(t, np.append(t[1:], len(o))):
+        L = o[i:j]; L = L[np.argsort(b[L], kind='stable')]
+        while len(L) > 1:
+            k = (n[L] @ n[L[0]] > stretto) & (b[L] - b[L[0]] <= chiaro); k[0] = True; u = L[k]; L = L[~k]; m = n[u].sum(0); n[u] = m / max(np.linalg.norm(m), 1e-9); b[u] = b[u].mean()
+    return n, b
 def blocco(F, Z, tutto_vetro=False):   # una Zuppa in vertici unici e indici; i vetri in coda
     if Z is None or not len(Z): return None
     p, n, pm, c, b, z = Z.uni(); q = np.round(p / SCALA).astype(int)
     ar = np.cross((q[:, 1] - q[:, 0]).astype(float), (q[:, 2] - q[:, 0]).astype(float)); ok = np.linalg.norm(ar, axis=1) > 60   # via i triangoli nulli (meno di 0,3 mm²)
     q, n, pm, c, b, z = [a[ok] for a in (q, n, pm, c, b, z)]
     vet = np.isin(pm, VETRI); o = np.argsort(vet, kind='stable'); q, n, pm, c, b, z, vet = [a[o] for a in (q, n, pm, c, b, z, vet)]
-    N = otta(n.reshape(-1, 3)); K = np.concatenate([q.reshape(-1, 3), np.round(N / 24.).astype(int) * 24, np.repeat(pm, 3)[:, None], np.round(c.reshape(-1, 3)).astype(int), np.round(np.clip(b.reshape(-1, 1), 0, 1) * 255).astype(int), np.repeat(z, 3)[:, None]], 1).astype(int)
+    Q = np.concatenate([q.reshape(-1, 3), np.repeat(pm, 3)[:, None], np.round(c.reshape(-1, 3)).astype(int), np.repeat(z, 3)[:, None]], 1).astype(int); n, b = fondi(Q, n.reshape(-1, 3), np.clip(b.reshape(-1), 0, 1) * 255)
+    K = np.concatenate([Q[:, :3], np.round(otta(n) / 24.).astype(int) * 24, Q[:, 3:7], np.round(b).astype(int)[:, None], Q[:, 7:]], 1).astype(int)
     U, first, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1)
     r = np.empty(len(U), int); oo = np.argsort(first, kind='stable'); r[oo] = np.arange(len(U)); U = U[oo]; I = r[inv]; assert len(U) < 65536 and np.abs(U[:, :3]).max() < 32768
     return dict(nv=len(U), ni=len(I), g0=0 if tutto_vetro else int((~vet).sum() * 3), pos=F.put(U[:, 0:3].astype('<i2')), nor=F.put(np.clip(U[:, 3:5], -32767, 32767).astype('<i2')), pm=F.put(U[:, 5].astype('u1')), col=F.put(U[:, 6:10].astype('u1')), pez=F.put(U[:, 10].astype('u1')), idx=F.put(I.astype('<u2')))
@@ -317,8 +334,11 @@ def coppia(F, m, i, **k):
     if a: r['meta'] = a
     if b: r['intero'] = b
     return r
+def piani(P):   # piani delle porte (bz fra le due, zf davanti, zd dietro): scritti nelle misure, o calcolati come fa js/damage.js
+    F = P['L'] / 2; bz = P.get('bz', round(F - (P['dB'] + (P['L'] - P['eC'] - P['dB']) * .42), 4)); return bz, P.get('zf', round(F - P['dA'] - .12, 4)), round(min(P.get('zd', -F + P['eC'] + .2), bz - .9), 4)
 def num(x): return str(int(x)) if float(x) == int(x) else repr(round(float(x), 4))
 def impronta(P): return '|'.join(k + num(P[k]) for k in sorted(P))
 def scrivi(path, F, J):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     j = json.dumps(J, separators=(',', ':'), ensure_ascii=False).encode(); j += b' ' * (-len(j) % 4)
-    open(path, 'wb').write(b'AUTO' + struct.pack('<I', len(j)) + j + bytes(F.buf)); print('scritto', path, 8 + len(j) + len(F.buf), 'byte')
+    b = b'AUTO' + struct.pack('<I', len(j)) + j + bytes(F.buf); z = gzip.compress(b, 9, mtime=0); open(path, 'wb').write(z); print(f'scritto {path}: {len(b)} byte, compressi {len(z)}')   # js/auto.js li apre con DecompressionStream; mtime=0: stesso ingresso, stesso file

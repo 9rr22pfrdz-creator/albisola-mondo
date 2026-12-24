@@ -3,13 +3,15 @@
 # officina), 0 tutto il resto, 2 la pinza.
 from auto_base import *
 GOMMA, ANELLO, BATTISTRADA, SOLCO, FONDO, DISCO = (24, 24, 25), (40, 40, 41), (31, 31, 32), (15, 16, 18), (16, 16, 17), (150, 153, 157)
-# n razze (coppia: ognuna doppia, aperta di `apre` radianti), mozzo e larghezze in quote del raggio del cerchio, col faccia, fianco delle razze
+# misure: raggio e larghezza della gomma con cui il disegno è fatto (il gioco li scala su ogni auto), quota del cerchio nella ruota, colore della pinza.
+# n razze (coppia: ognuna doppia, aperta di `apre` radianti), mozzo e larghezze in quote del raggio del cerchio, col faccia, fianco delle razze.
+# lati: quanti lati ha il giro nel modello vicino (di norma 20; con 16 una ruota passa da 246 a circa 200 triangoli, e sono quattro)
 CERCHI = {
-    'razze10': dict(n=10, mozzo=.27, dentro=.120, fuori=.175, col=(192, 195, 199), lato=(98, 100, 104), bordo=(196, 199, 203)),
-    'razze7': dict(n=7, mozzo=.28, dentro=.16, fuori=.245, col=(188, 191, 195), lato=(92, 94, 98), bordo=(190, 193, 197)),
-    'doppie5': dict(n=5, coppia=.32, mozzo=.26, dentro=.115, fuori=.150, col=(60, 62, 66), lato=(30, 31, 33), bordo=(200, 203, 207), smusso=(168, 171, 176)),
-    'coppa': dict(n=14, mozzo=.52, dentro=.155, fuori=.29, col=(168, 171, 175), lato=(112, 114, 118), bordo=(164, 167, 171), piatta=True),
-    'ferro': dict(n=9, mozzo=.60, dentro=.24, fuori=.44, col=(30, 31, 33), lato=(18, 18, 19), bordo=(30, 31, 33), piatta=True),
+    'razze10': dict(n=10, mozzo=.27, dentro=.120, fuori=.175, col=(192, 195, 199), lato=(98, 100, 104), bordo=(196, 199, 203), misure=dict(quota=.715)),
+    'razze7': dict(n=7, mozzo=.28, dentro=.16, fuori=.245, col=(188, 191, 195), lato=(92, 94, 98), bordo=(190, 193, 197), misure=dict(quota=.66)),
+    'doppie5': dict(n=5, coppia=.32, mozzo=.26, dentro=.115, fuori=.150, col=(60, 62, 66), lato=(30, 31, 33), bordo=(200, 203, 207), smusso=(168, 171, 176), misure=dict(r=.32, larg=.225, quota=.755, pinza=(176, 20, 26))),
+    'coppa': dict(n=14, mozzo=.52, dentro=.155, fuori=.29, col=(168, 171, 175), lato=(112, 114, 118), bordo=(164, 167, 171), piatta=True, misure=dict(quota=.66)),
+    'ferro': dict(n=9, mozzo=.60, dentro=.24, fuori=.44, col=(30, 31, 33), lato=(18, 18, 19), bordo=(30, 31, 33), piatta=True, misure=dict(quota=.66)),
 }
 def giro(Z, prof, n, liscia=45, **k):   # profilo (x, raggio) attorno all'asse x; il verso va da fuori a dentro lungo il profilo
     a = np.arange(n) / n * 2 * math.pi; G = np.array([[(x, r * math.sin(t), r * math.cos(t)) for t in a] for x, r in prof]); return Z.rete(G, chiusa=True, liscia=liscia, **k)
@@ -19,7 +21,7 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
         n = 8; a = np.arange(n) / n * 2 * math.pi + math.pi / n; giro(Z, [(h, r), (-h, r)], n, col=GOMMA, liscia=60)
         for q, x, col, z, m in ((r, h, GOMMA, 0, n), (c * 1.02, h + .004, tuple(int(v * .54) for v in D['bordo']), 1, 6)): p = [f(i / m * 2 * math.pi + math.pi / m, q, x) for i in range(m)]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, m - 1)], col=col, pez=z)
         return Z
-    hi = liv == 'guidata'; n = 28 if hi else 20; a = np.arange(n) / n * 2 * math.pi
+    hi = liv == 'guidata'; n = 28 if hi else D.get('lati', 20); a = np.arange(n) / n * 2 * math.pi
     if hi:   # spalla: dal cerchio, un gradino con l'anello più chiaro, la pancia, il bordo del battistrada; poi le costole e i quattro solchi
         F = [(h * .80, c), (h * .93, c + d * .20), (h * .985, c + d * .36), (h * .955, c + d * .40), (h * .965, c + d * .52), (h * 1.0, c + d * .56), (h * .97, c + d * .80), (h * .84, r - .003)]
         for i, col in ((0, GOMMA), (1, GOMMA), (2, SOLCO), (3, ANELLO), (4, SOLCO), (5, GOMMA), (6, GOMMA)): giro(Z, F[i:i + 2], n, col=col, liscia=60)

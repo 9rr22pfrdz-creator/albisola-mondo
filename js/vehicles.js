@@ -9,7 +9,7 @@ import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt64';
 import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt64';   // velivoli (gt59)
 import { VOLO } from './volo.js?v=gt64';
-import { autoDi, quandoAuto, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt64';   // forme disegnate a parte (gt64)
+import { autoDi, quandoAuto, quandoGuidata, chiediGuidata, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt64';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -353,7 +353,7 @@ function carModelGeo(P, hi, wheels = true) {
     if (hi) {
       decal(rect(-P.L / 2 + P.ra + 0.5, P.y0 + 0.07, P.L / 2 - P.fa - 0.5, P.y0 + (P.clad ? 0.2 : 0.13)), 6, 1, S, '#16171a', 0.006);   // sottoporta
       const d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;
-      const doors = P.bus ? [d1, bz, 0.2, -0.7] : P.van || P.bed ? [d1, bz] : [d1, bz, Math.min(d3, bz - 0.9)];
+      const doors = P.bus ? [d1, bz, 0.2, -0.7] : P.van || P.bed || P.p3 ? [d1, bz] : [d1, bz, Math.min(d3, bz - 0.9)];
       for (const z of doors) decal(rect(z - 0.005, P.y0 + 0.12, z + 0.005, P.hb - 0.01), 1, 6, S, '#050506', 0.005);   // portiere
       decal(rect(bz + 0.18, P.hb - 0.09, bz + 0.31, P.hb - 0.065), 1, 1, S, '#c9ced4', 0.008);   // maniglie
       if (!P.van && !P.bed) decal(rect(bz - 0.75, P.hb - 0.085, bz - 0.62, P.hb - 0.06), 1, 1, S, '#c9ced4', 0.008);
@@ -452,7 +452,7 @@ export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P; if (P.air) return airModel(P, i, colorHex);   // velivoli: le parti mobili le tiene il loro rig (js/aerei.js)
   const mat = carMaterial();
   mat.userData.u.uPaint.value.per(v).setHex(colorHex);
-  const geo = driveGeo(i);
+  const bozza = !chiediGuidata(P), geo = driveGeo(i);   // bozza (gt65): il modello intero non è ancora arrivato, intanto c'è la scocca vicina; chi tiene il modello lo cambia quando arriva (js/main.js, js/dealer.js)
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
   const wheels = [], F = P.L / 2;
   if (P.boat || P.plane) {   // in mare: niente ruote; l'idrovolante ha l'elica (gira come una ruota, attorno al suo asse)
@@ -477,7 +477,7 @@ export function driveModel(i, colorHex) {
   }
   const g = m && alaDiSerie(m); let ala = null; if (g) { ala = new THREE.Mesh(g, mat); ala.castShadow = true; ala.userData.pezzo = g.userData.pz[0]; group.add(ala); }   // alettone di serie: l'officina lo toglie per montarne un altro (js/tunelook.js)
   for (const q of m ? lentiAuto(m) : []) { const l = new THREE.Mesh(q, LENTE); l.renderOrder = 4; l.userData.pezzo = 0; l.userData.lente = true; group.add(l); }   // vetri dei fari
-  return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m };
+  return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m, bozza };
 }
 driveModel.cache = new Map();
 // geometria della scocca guidabile: due gruppi, la carrozzeria (materiale suo) e i vetri (GLASS, uno per tutte)
@@ -503,5 +503,6 @@ export function warmTasks() {
 // (gt64) è arrivato il file delle auto disegnate: via le geometrie fatte intanto col generatore, si rifanno alla prossima richiesta. Chi le
 // ha già in scena le cambia da sé (js/main.js). Restano in memoria solo quelle ancora in uso
 quandoAuto(() => { for (const v of VEHICLES) if (v.P.L && !v.hero && !v.two && !v.boat && !v.plane && autoDi(v.P)) { HI.delete(v.i); LO.delete(v.s); LO.delete(v.k); driveModel.cache.delete(v.i); } });
+quandoGuidata((mod) => { for (const v of VEHICLES) if (v.P.mod === mod) { const g = driveModel.cache.get(v.i); if (g) { g.dispose(); driveModel.cache.delete(v.i); } } });   // (gt65) arrivata o buttata via: chi la sta ancora disegnando la ricarica da sé
 // barche e idrovolante: il veicolo del catalogo per ogni tipo di barca dei dati del mare (data/barche.json)
 export const BOAT_VEH = { gozzo: 'gozzo', gommone: 'delfino', motoscafo: 'ricciola', cabinato: 'cernia', acquascooter: 'murena', idrovolante: 'albatro' };

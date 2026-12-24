@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt64';
 import { carMatOwn } from './models.js?v=gt64';
-import { autoDi } from './auto.js?v=gt64';
+import { autoDi, chiediGuidata } from './auto.js?v=gt64';
 import { Car } from './car.js?v=gt64';
 import { tuneValue, tuneSummary } from './tuning.js?v=gt64';
 import { Geo } from './workshop.js?v=gt64';
@@ -216,7 +216,11 @@ function showModel(room, i, c, y = 0, refl = true) {
   M.group.traverse((o) => { if (o.isMesh) { o.userData.keep = true; o.castShadow = false; } });
   const g = new THREE.Group(); g.add(M.group); M.group.position.y = y;
   if (refl) { const R = M.group.clone(); R.scale.y = -1; R.position.y = -y; g.add(R); }   // specchiato sotto il pavimento (che lascia passare un po')
-  return { g, M };
+  return { g, M, su: y, refl };
+}
+// (gt65) il modello intero è arrivato: prende il posto della scocca vicina, stesso punto e stesso colore
+function rifaiModello(room, s) {
+  const g = s.g, su = g.parent, c = s.M.u.uPaint.value.getHex(); dropModel(room, s); Object.assign(s, showModel(room, s.q.i, c, s.su, s.refl)); s.g.position.copy(g.position); s.g.rotation.copy(g.rotation); su.add(s.g);
 }
 function dropModel(room, s) { s.g.parent.remove(s.g); const k = room.vmats.indexOf(s.M.mat); if (k >= 0) room.vmats.splice(k, 1); s.M.mat.dispose(); }
 
@@ -507,7 +511,7 @@ export function buildAuto(def, R) {
   const B2 = room.finish({ counter: { buy: [bx, bz], clerk: [cl.x, cl.z] } });
   return Object.assign(B2, {
     stock: S, show: room.show, tt: ts,
-    update(dt) { tt.rotation.y += dt * 0.22; },
+    update(dt) { tt.rotation.y += dt * 0.22; for (const s of room.show) if (s.M.dis && chiediGuidata(VEHICLES[s.q.i].P) && s.M.bozza) rifaiModello(room, s); },
     // il veicolo n dell'assortimento davanti alla camera: quello in sala, o sulla pedana al posto di quello di punta
     exhibit(n) {
       const q = S.list[n]; let s = room.show.find((x) => x.q === q);

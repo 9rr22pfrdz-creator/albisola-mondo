@@ -789,6 +789,13 @@ export class World {
   }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   rifaiAuto() { for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
+  // f(auto) per ogni auto in sosta entro r da un punto
+  parkedIn(x, z, r, f) {
+    for (const t of this.tiles.values()) {
+      if (!t.cars || x < t.ox - r || z < t.oz - r || x > t.ox + this.TILE + r || z > t.oz + this.TILE + r) continue;
+      for (const S of t.cars) for (const c of S.items) if (!c._gone && !(c._b && c._b.dead) && Math.hypot(c[0] - x, c[1] - z) < r) f(c);
+    }
+  }
   // auto in sosta entro r da un punto (per salirci): la più vicina non abbattuta, o null
   parkedNear(x, z, r) {
     let best = null, bd = r;

@@ -1,4 +1,6 @@
 // Auto disegnate a parte (gt64): scocche, vetri, interni e ruote costruiti in Blender da tools/auto.py e raccolti in data/auto.bin.
+// (gt65) Lì ci sono i livelli vicino e lontano di tutte e le ruote; quello guidato, che pesa di più, sta in data/auto/<forma>.bin e si
+// chiede quando serve (chiediGuidata). Finché non arriva l'auto guidata usa la scocca vicina: stesse misure, stessi pezzi, meno triangoli.
 // Le misure (js/vehicles.js, SHAPES) restano una sola fonte: ogni forma del file porta l'impronta dei numeri con cui è stata fatta, e
 // se non coincidono con quelli di adesso, o se il file non arriva, quella forma resta al generatore a sezioni di js/vehicles.js.
 // Qui si legge il file e si montano le geometrie: tre livelli (guidata; vicina, per la sosta e il traffico; lontana), le ruote, la tabella
@@ -9,37 +11,77 @@ import * as THREE from 'three';
 
 const LIN = new Float32Array(256).map((_, i) => { const v = i / 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-let FILE = null, VISTI = new WeakMap(); const ATTESE = [];
+let FILE = null, VISTI = new WeakMap(), VER = ''; const ATTESE = [], CAMBI = [];
 // f() ogni volta che le forme cambiano: chi tiene geometrie o tabelle già fatte col generatore le rifà (il file può arrivare a gioco avviato)
 export const quandoAuto = (f) => { ATTESE.push(f); };
 
-// ---------------------------------------------------------------- il file
+// f(nome della forma) quando arriva o se ne va una guidata: chi tiene la sua geometria la butta e la rifà alla prossima richiesta
+export const quandoGuidata = (f) => { CAMBI.push(f); };
+const avvisa = (L, ...a) => { for (const f of L) try { f(...a); } catch (e) { console.warn('auto:', e.message); } };
+
+// ---------------------------------------------------------------- i file
+// i file sono compressi (gzip): il browser che non sa aprirli resta alle forme del generatore
+export async function scomprimi(buf) {
+  const b = new Uint8Array(buf, 0, 2); if (b[0] !== 0x1f || b[1] !== 0x8b) return buf;
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+const scarica = (f) => fetch(f + VER).then((r) => { if (!r.ok) throw new Error(f + ' ' + r.status); return r.arrayBuffer(); }).then(scomprimi);
 export function caricaAuto(v = '') {
-  return fetch('data/auto.bin' + v).then((r) => { if (!r.ok) throw new Error('auto.bin ' + r.status); return r.arrayBuffer(); }).then(leggiAuto)
-    .catch((e) => { console.warn('auto disegnate non disponibili, restano quelle del generatore:', e.message); return null; });
+  VER = v; return scarica('data/auto.bin').then(leggiAuto).catch((e) => { console.warn('auto disegnate non disponibili, restano quelle del generatore:', e.message); return null; });
+}
+function apri(buf) {   // descrizione e dati di un file
+  const w = new DataView(buf), n = w.getUint32(4, true); if (w.getUint32(0, true) !== 0x4f545541) throw new Error('non è un file di auto');   // AUTO
+  const H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))); if (H.ver !== 1) throw new Error('file di auto versione ' + H.ver); return { H, buf, o: 8 + n };
 }
 export function leggiAuto(buf) {
-  const w = new DataView(buf), n = w.getUint32(4, true); if (w.getUint32(0, true) !== 0x4f545541) throw new Error('auto.bin non è un file di auto');   // AUTO
-  const H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))); if (H.ver !== 1) throw new Error('auto.bin versione ' + H.ver);
-  FILE = { H, buf, o: 8 + n, g: new Map() }; VISTI = new WeakMap();
-  for (const f of ATTESE) try { f(); } catch (e) { console.warn('auto:', e.message); }
-  return FILE;
+  FILE = { ...apri(buf), g: new Map() }; VISTI = new WeakMap(); GUIDE.clear(); avvisa(ATTESE); return FILE;
 }
+// ---- le guidate, una per file. GUIDE: nome della forma → { F file aperto (null: non ancora), usata, in corso, prove fallite, quando riprovare, no }
+const GUIDE = new Map(), CODA = [], INSIEME = 2, SCADE = 300e3; let ORA = () => performance.now(), corrono = 0;
+const guida = (m) => (m.livelli.guidata ? FILE : (GUIDE.get(m.k) || {}).F || null);   // da dove si legge la guidata di una forma (il file di prova la tiene dentro)
+const livello = (m, liv) => (liv !== 'guidata' || m.livelli.guidata ? m.livelli[liv] : guida(m).H.guidata);
+export function leggiGuidata(mod, buf) {
+  const F = apri(buf), m = FILE && FILE.H.forme[mod]; if (!m || F.H.forma !== mod || F.H.impronta !== m.impronta) throw new Error('guidata di un\'altra forma, i file vanno rifatti (tools/auto.py)');
+  GUIDE.set(mod, { F, usata: ORA(), prove: 0 }); avvisa(CAMBI, mod); return F;
+}
+// la guidata delle misure P c'è già? (vero anche per le auto che non ne hanno una: niente da aspettare)
+export const haGuidata = (P) => { const m = autoDi(P); return !m || !!guida(m); };
+// serve la guidata di P: la segna come usata e, se manca, la chiede. Vero se c'è. Si può chiamare a ogni giro: una richiesta per volta, e chi
+// non è arrivata si richiede dopo una pausa sempre più lunga (da 1,5 a 30 secondi), finché qualcuno continua a volerla
+export function chiediGuidata(P) {
+  const m = autoDi(P); if (!m || m.livelli.guidata) return true;
+  let q = GUIDE.get(m.k); if (!q) GUIDE.set(m.k, q = { F: null, prove: 0, dopo: 0 }); q.usata = ORA(); if (q.F) return true;
+  if (!q.va && !q.no && ORA() >= q.dopo) { q.va = true; CODA.push(m.k); parti(); } return false;
+}
+function parti() {
+  while (corrono < INSIEME && CODA.length) {
+    const k = CODA.shift(), q = GUIDE.get(k), F = FILE; if (!q) continue; corrono++;
+    scarica('data/auto/' + k + '.bin').then((b) => { if (FILE !== F) return; try { leggiGuidata(k, b); } catch (e) { q.no = true; throw e; } })   // un file che non va bene non si richiede
+      .catch((e) => { q.dopo = ORA() + Math.min(30e3, 1500 * 2 ** q.prove++); console.warn(`auto ${k}: guidata non arrivata, resta la vicina (${e.message})`); })
+      .finally(() => { q.va = false; corrono--; parti(); });
+  }
+}
+// quelle che nessuno usa da cinque minuti se ne vanno (con le geometrie: quandoGuidata)
+export function liberaGuidate() {
+  for (const [k, q] of GUIDE) if (q.F && ORA() - q.usata > SCADE) { GUIDE.delete(k); const m = FILE.H.forme[k]; for (const [c, g] of FILE.g) if (c.endsWith('|g|' + m.impronta)) { g.dispose(); FILE.g.delete(c); } avvisa(CAMBI, k); }
+}
+export const orologioAuto = (f) => { ORA = f; };   // per le prove
+export const statoGuidate = () => [...GUIDE].map(([k, q]) => [k, q.F ? 'c\'è' : q.no ? 'sbagliata' : q.va ? 'in arrivo' : 'aspetta', q.prove || 0]);
 // impronta delle misure P sulle chiavi usate da chi ha costruito la forma
-export const improntaAuto = (P, chiavi) => chiavi.slice().sort().map((k) => k + P[k]).join('|');
+export const improntaAuto = (P, chiavi) => chiavi.slice().sort().map((k) => k + (typeof P[k] === 'boolean' ? +P[k] : P[k])).join('|');
 // la forma disegnata di un veicolo di misure P (P.mod: il suo nome nel file), o null: allora si usa il generatore
 export function autoDi(P) {
   if (!FILE || !P || !P.mod) return null; let m = VISTI.get(P); if (m !== undefined) return m;
-  m = FILE.H.forme[P.mod] || null;
+  m = FILE.H.forme[P.mod] || null; if (m) m.k = P.mod;
   if (m && improntaAuto(P, Object.keys(m.P)) !== m.impronta) { console.warn(`auto ${P.mod}: misure cambiate, il file va rifatto (tools/auto.py)`); m = null; }
   VISTI.set(P, m); return m;
 }
 
 // ---------------------------------------------------------------- montaggio
-const vista = (T, o, n) => new T(FILE.buf, FILE.o + o, n);
-function blocco(b, scala) {   // le viste sui dati di un pezzo, senza copie
+const vista = (T, o, n, F = FILE) => new T(F.buf, F.o + o, n);
+function blocco(b, scala, F = FILE) {   // le viste sui dati di un pezzo del file F, senza copie
   if (!b || !b.ni) return null;
-  return { nv: b.nv, ni: b.ni, g0: b.g0 ?? b.ni, k: scala, pos: vista(Int16Array, b.pos, b.nv * 3), nor: vista(Int16Array, b.nor, b.nv * 2), pm: vista(Uint8Array, b.pm, b.nv), col: vista(Uint8Array, b.col, b.nv * 4), pez: vista(Uint8Array, b.pez, b.nv), idx: vista(Uint16Array, b.idx, b.ni) };
+  return { nv: b.nv, ni: b.ni, g0: b.g0 ?? b.ni, k: scala, pos: vista(Int16Array, b.pos, b.nv * 3, F), nor: vista(Int16Array, b.nor, b.nv * 2, F), pm: vista(Uint8Array, b.pm, b.nv, F), col: vista(Uint8Array, b.col, b.nv * 4, F), pez: vista(Uint8Array, b.pez, b.nv, F), idx: vista(Uint16Array, b.idx, b.ni, F) };
 }
 const SPECCHIO = [0, 1, 3, 2, 5, 4, 6, 7, 8];
 // E: elenco di { b blocco, s specchiato, t [x, y, z] spostamento, kx, kr scale di lato e di raggio (ruote), rim colore del cerchio, fermo:
@@ -76,7 +118,7 @@ function monta(E, vetri) {
   if (g < i) G.userData.gStart = g; G.userData.gVert = gv; G.userData.pz = pz; return G;
 }
 // i pezzi di un gruppo { meta, intero }: la metà che c'è, il suo specchio, e quello che non è simmetrico
-function gruppo(q, scala, extra) { if (!q) return []; const m = blocco(q.meta, scala), n = blocco(q.intero, scala), E = []; if (m) E.push({ b: m, ...extra }, { b: m, s: true, ...extra }); if (n) E.push({ b: n, ...extra }); return E; }
+function gruppo(q, scala, F) { if (!q) return []; const m = blocco(q.meta, scala, F), n = blocco(q.intero, scala, F), E = [], extra = {}; if (m) E.push({ b: m, ...extra }, { b: m, s: true, ...extra }); if (n) E.push({ b: n, ...extra }); return E; }
 const una = (k, f) => { let g = FILE.g.get(k); if (!g) FILE.g.set(k, g = f()); return g; };
 
 // ruota di una forma: cerchio di serie o colorato (rim, esadecimale), lato side; centrata nell'origine, asse x
@@ -85,19 +127,18 @@ const largoRuota = (m) => (m.att.ruote && m.att.ruote.ant && m.att.ruote.ant.lar
 export const ruotaAuto = (m, P, liv, side, rim) => una(['r', m.ruota, P.wr, largoRuota(m), liv, side, rim || ''].join('|'), () => monta([ruotaE(m, P, liv, side, rim)], []));
 // la pinza del freno: sterza con la ruota ma non gira; null se il disegno non ce l'ha
 export function pinzaAuto(m, P, side) { const R = FILE.H.ruote[m.ruota]; return R.pinza && R.pinza.ni ? una(['p', m.ruota, P.wr, side].join('|'), () => monta([{ b: blocco(R.pinza, R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m) / R.larg, fermo: true }], [])) : null; }
-// scocca di un livello. guidata: da sola (ruote e alettone di serie sono oggetti a parte); vicina e lontana: tutto in un pezzo
+// scocca di un livello. guidata: da sola (ruote e alettone di serie sono oggetti a parte), e finché il suo file non c'è è la vicina; vicina e
+// lontana: tutto in un pezzo
 export function scoccaAuto(m, P, liv, vetri) {
-  const L = m.livelli[liv], E = gruppo(L.corpo, m.scala);
-  if (liv !== 'guidata') {
-    E.push(...gruppo(L.parti && L.parti.ala, m.scala));
-    for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, liv, s, null, [s * assiDi(m, P)[a], P.wr, z]));
-  }
+  if (liv === 'guidata') { const F = guida(m); return monta(F ? gruppo(livello(m, liv).corpo, m.scala, F) : gruppo(m.livelli.vicina.corpo, m.scala), vetri); }
+  const L = m.livelli[liv], E = [...gruppo(L.corpo, m.scala), ...gruppo(L.parti && L.parti.ala, m.scala)];
+  for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, liv, s, null, [s * assiDi(m, P)[a], P.wr, z]));
   return monta(E, vetri);
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è
-export function alaDiSerie(m) { const q = m.livelli.guidata.parti && m.livelli.guidata.parti.ala, E = gruppo(q, m.scala); return E.length ? una('ala|' + m.impronta, () => monta(E, [])) : null; }
+export function alaDiSerie(m) { const F = guida(m), L = F ? livello(m, 'guidata') : m.livelli.vicina, E = gruppo(L.parti && L.parti.ala, m.scala, F || FILE); return E.length ? una('ala|' + (F ? 'g|' : 'v|') + m.impronta, () => monta(E, [])) : null; }
 // i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro e un codice che non è di finestrino. [] se la forma non li ha
-export function lentiAuto(m) { const q = m.livelli.guidata.parti && m.livelli.guidata.parti.lenti, E = gruppo(q, m.scala); return E.map((e, i) => una('lente' + i + '|' + m.impronta, () => monta([e], { 10: 7.2 }))); }
+export function lentiAuto(m) { const F = guida(m), L = F && livello(m, 'guidata'), E = F ? gruppo(L.parti && L.parti.lenti, m.scala, F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.impronta, () => monta([e], { 10: 7.2 }))); }
 // mezza carreggiata davanti e dietro
 export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || x, post: (R && R.post && R.post.x) || x }; }
 
