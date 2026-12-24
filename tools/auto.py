@@ -694,13 +694,13 @@ class Auto:
         for x in a['montanti'] if not lont else ():
             w = a['largo_m'] / 2; z1 = z0 - k * a.get('sotto', .45); zz = [z1 + .055, z1 - .045]; giu = [float(s.S.punto(AL, [(x, z)])[0][1]) - .012 for z in zz]; su = [y0 + float(np.interp(z0 - z, [p for p, _ in sez[:4 if hi else 3]], [q for _, q in sez[:4 if hi else 3]])) - t * .5 - a['cala'] * (x / a['x'])**2.5 for z in zz]
             A, B = [np.array([(x + e, giu[0], zz[0]), (x + e, giu[1], zz[1]), (x + e, su[1], zz[1]), (x + e, su[0], zz[0])]) for e in (w, -w)]; s.A.quad(*A, pez=pz, col=a['mcol']); s.A.quad(*B[::-1], pez=pz, col=a['mcol']); s.A.rete(np.stack([B, A]), chiusa=True, liscia=10, pez=pz, col=a['mcol'])
-    def pinna(s, a):   # una lama in piedi per il lungo, che nasce dalla pelle: filo [(z, y[, z al piede])...] il suo orlo alto, dal davanti all'indietro; x: 0 una sola in mezzo, se no una per parte
+    def pinna(s, a):   # una lama in piedi per il lungo, che nasce dalla pelle: filo [(z, y[, z al piede])...] il suo orlo alto, dal davanti all'indietro; x: 0 una sola in mezzo, se no una per parte. È lamiera della scocca, non alettone: segue il pezzo su cui sta (pezzo) e resta quando l'officina cambia l'ala
         a = {**dict(x=0., spessa=.030, col=None), **a}; c = dict(pm=1) if a['col'] is None else dict(pm=0, col=a['col']); w = a['spessa'] / 2; G = []; pz = a.get('pezzo', 8 if not s.do or s.cp is not None else 0); lati = (1,) if a['x'] < 1e-6 else (1, -1)
         F = np.array([(p[0], s.q(p[1]), p[2] if len(p) > 2 else p[0]) for p in a['filo']]); F = F if not s.K.get('lontana') or len(F) < 4 else F[sorted({0, int(F[:, 1].argmax()) // 2, int(F[:, 1].argmax()), len(F) - 1})]
         for sx in lati:
-            piede = s.S.punto(AL, np.stack([F[:, 0] * 0 + a['x'] + sx * w, F[:, 2]], 1)) - [0, .012, 0]; orlo = np.stack([F[:, 0] * 0 + a['x'] + sx * (w * .25 if a['x'] else 0), F[:, 1], F[:, 0]], 1); g = np.stack([piede, orlo], 1)[::-sx]; s.A.rete(g, liscia=25, pez=pz, **c); G.append((piede, orlo))
-        (p, o), (q, u) = G[0], G[-1] if len(G) > 1 else (G[0][0] * [0, 1, 1], G[0][1]); s.A.add([[p[-1], q[-1], o[-1]]] + ([[o[-1], q[-1], u[-1]]] if len(G) > 1 else []), pez=pz, buio=.9, **c)
-        if len(G) > 1: s.A.rete(np.stack([o, u], 1)[::-1], liscia=25, pez=pz, **c)
+            piede = s.S.punto(AL, np.stack([F[:, 0] * 0 + a['x'] + sx * w, F[:, 2]], 1)) - [0, .012, 0]; orlo = np.stack([F[:, 0] * 0 + a['x'] + sx * (w * .25 if a['x'] else 0), F[:, 1], F[:, 0]], 1); g = np.stack([piede, orlo], 1)[::-sx]; s.Z.rete(g, liscia=25, pez=pz, **c); G.append((piede, orlo))
+        (p, o), (q, u) = G[0], G[-1] if len(G) > 1 else (G[0][0] * [0, 1, 1], G[0][1]); s.Z.add([[p[-1], q[-1], o[-1]]] + ([[o[-1], q[-1], u[-1]]] if len(G) > 1 else []), pez=pz, buio=.9, **c)
+        if len(G) > 1: s.Z.rete(np.stack([o, u], 1)[::-1], liscia=25, pez=pz, **c)
     def codino(s, a):   # una lama bassa lungo lo spigolo della coda (o su qualunque linea di traverso: z): x mezza apertura, lungo quanto sporge oltre lo spigolo, alto quanto sale, largo quanto entra sul dorso
         a = {**dict(lungo=.03, alto=.03, largo=.10, col=None, spessa=.012), **a}; hi = s.K['minuti']; X = np.linspace(0, a['x'], 7 if hi else 4 if s.K['fuga'] else 2); G = []; c = dict(pm=1) if a['col'] is None else dict(pm=0, col=a['col']); d = s.fc if a.get('z') is None else np.array([[0, 0, a['z']], [1.2, 0, a['z']]])
         for x in X:
