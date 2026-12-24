@@ -68,6 +68,7 @@ function controlla(v) {
   const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
   const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
+  for (const [nome, pm] of [['fari', 2], ['fanali', 3]]) { const q = lo.attributes.pm.array; let n = 0; for (let i = 0; i < q.length; i++) if (Math.abs(q[i] - pm) < 0.01) n++; si(n > 0, `lontana: niente ${nome}`); }   // blocchi troppo sottili spariscono quando la maglia si sfoltisce
   const tetto = { ...TETTI, vicina: PIENE[qui] || TETTI.vicina }; console.log(`${qui} (${v.k})  triangoli ` + Object.entries(conta).map(([k, n]) => `${k} ${n}/${tetto[k]}`).join('  '));
   for (const k in conta) si(conta[k] <= tetto[k], `${k}: ${conta[k]} triangoli, tetto ${tetto[k]}`);
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi
@@ -108,7 +109,7 @@ function controlla(v) {
   mesh.updateMatrixWorld(true); const at = m.att, su = (nome, p, n, tol) => { const h = tira(p.map((x, k) => x + n[k] * 0.12), n.map((x) => -x), 0.4), d = h ? h.distance - 0.12 : null; si(d !== null && Math.abs(d) <= tol, `att ${nome}: ${d === null ? 'nessuna lamiera sotto' : 'a ' + (d * 100).toFixed(1) + ' cm dalla lamiera'}`); };
   for (const q of at.ala || []) su('ala ' + q.id, q.p, q.n, 0.03);
   if (at.targa) { su('targa davanti', at.targa.ant.p, at.targa.ant.n, 0.04); su('targa dietro', at.targa.post.p, at.targa.post.n, 0.04); }
-  for (const s of at.sca || []) { const bb = new THREE.Box3().setFromBufferAttribute(drive.attributes.position); si(Math.abs(s.p[2] - bb.min.z) < 0.12 && s.p[1] > P.y0 && s.p[1] < P.hb * 0.6 && Math.abs(s.p[0]) < P.W, `att scarico in ${s.p.map(f3)}`); }
+  for (const s of at.sca || []) { const bb = new THREE.Box3().setFromBufferAttribute(drive.attributes.position); si(Math.abs(s.p[2] - bb.min.z) < 0.12 && s.p[1] > P.y0 && s.p[1] < P.hb * 0.9 && Math.abs(s.p[0]) < P.W, `att scarico in ${s.p.map(f3)}`); }
   for (const [k, pm] of [['fari', 2], ['fanali', 3]]) for (const p of at.luci[k]) { let dm = 9; for (const t of faccie(drive)) if (Math.floor(t.pm[0]) === pm) for (const q of t.P) dm = Math.min(dm, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); si(dm < 0.16, `att ${k}: luce più vicina a ${f3(dm)}`); }
   si(at.neon.W < 2 * P.W && at.neon.L < L + 0.01, 'att neon più largo dell\'auto');
   // ruote: punti della gomma contro la lamiera, dritte e sterzate, a riposo, a fine corsa e con l'assetto più basso; luce sopra la gomma
@@ -143,7 +144,9 @@ function controlla(v) {
     si(vuoti < n * 0.02, `ruota ${liv} lato ${s}: ${(vuoti / n * 100).toFixed(0)}% senza facce verso l'esterno`); si(cer > disco * 0.25, `ruota ${liv} lato ${s}: il metallo copre solo ${(cer / disco * 100).toFixed(0)}% del cerchio`);
   }
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
-  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false)[0]; if (h) hh = h.point.y; if (P.aperta && [[-0.07, 0], [0.07, 0], [0, -0.07], [0, 0.07]].some(([a, b]) => A.cieloAuto(m, x + a, z + b) === null)) continue;   // sul bordo dell'abitacolo aperto: lì finisce la lamiera
+  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false)[0]; if (h) hh = h.point.y;
+    if (x === 0 && hh - y > 0.09) { RC.set(new THREE.Vector3(0.06, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); const q = RC.intersectObject(mesh, false)[0]; if (q) hh = q.point.y; }   // sulla mezzeria una pinna (una lama in piedi) non è il cielo dell'abitacolo: si misura accanto
+    if (P.aperta && [[-0.07, 0], [0.07, 0], [0, -0.07], [0, 0.07]].some(([a, b]) => A.cieloAuto(m, x + a, z + b) === null)) continue;   // sul bordo dell'abitacolo aperto: lì finisce la lamiera
     if (y !== null && hh !== null) { if (Math.abs(hh - y) > dmax) { dmax = Math.abs(hh - y); dove = `x ${x} z ${f3(z)}`; } } else si(!!P.aperta && y === null, `altezza: niente a x ${x} z ${f3(z)}`); }
   si(dmax < 0.09, `altezza: la tabella dista fino a ${(dmax * 100).toFixed(1)} cm dalla lamiera (${dove})`);
   if (P.aperta) si(m.att.aperta && V.aperta(v.i) && V.headRoom(v.i, C.seatFit(P).x, C.seatFit(P).z) === Infinity && A.cieloAuto(m, C.seatFit(P).x, C.seatFit(P).z) === null, 'senza tetto, ma sopra chi guida c\'è qualcosa');

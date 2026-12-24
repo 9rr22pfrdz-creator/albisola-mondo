@@ -4,7 +4,7 @@
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
 import { VEHICLES, driveGeo } from './vehicles.js?v=gt65';
-import { autoDi, quandoAuto } from './auto.js?v=gt65';
+import { autoDi, quandoAuto, cieloAuto } from './auto.js?v=gt65';
 import { LENTE_ROTTA } from './models.js?v=gt65';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
@@ -413,9 +413,11 @@ export class Dmg {
       if (pos.length) monta(pos, GUSCIO, 0.24);
     }
     const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, X = [-0.6, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.6], pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-    const sez = (x) => { const z = (Z(x) + Z(0)) / 2 - s * (0.085 + 0.12 * x * x); return [[x, 0.45, z], [x, 0.55, z], [x, 0.55, z - s * 0.05], [x, 0.45, z - s * 0.05]]; };   // scatolato alto 10 cm
+    const zt = (x) => (Z(x) + Z(0)) / 2 - s * (0.085 + 0.12 * x * x), m = autoDi(VEHICLES[this.M.veh].P);
+    const yt = Math.min(0.5, ...(m ? X.map((x) => (cieloAuto(m, x, zt(x)) ?? 9) - 0.07) : []));   // a mezzo metro da terra, o più giù se il muso è così basso che sbucherebbe dal cofano
+    const sez = (x) => { const z = zt(x); return [[x, yt - 0.05, z], [x, yt + 0.05, z], [x, yt + 0.05, z - s * 0.05], [x, yt - 0.05, z - s * 0.05]]; };   // scatolato alto 10 cm
     for (let i = 0; i + 1 < X.length; i++) { const A = sez(X[i]), B = sez(X[i + 1]); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); } quad(...sez(-0.6)); quad(...sez(0.6));
-    for (const x of [-0.42, 0.42]) { const [a, , , b] = sez(x), z = b[2], z1 = z - s * 0.32, S = (q) => [[x - 0.04, 0.46, q], [x + 0.04, 0.46, q], [x + 0.04, 0.54, q], [x - 0.04, 0.54, q]], A = S(z), B = S(z1); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); }
+    for (const x of [-0.42, 0.42]) { const [a, , , b] = sez(x), z = b[2], z1 = z - s * 0.32, S = (q) => [[x - 0.04, yt - 0.04, q], [x + 0.04, yt - 0.04, q], [x + 0.04, yt + 0.04, q], [x - 0.04, yt + 0.04, q]], A = S(z), B = S(z1); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); }
     monta(pos, TELAIO, 0.24);
   }
   // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
