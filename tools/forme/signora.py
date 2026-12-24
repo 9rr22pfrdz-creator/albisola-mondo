@@ -174,7 +174,7 @@ TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), la
         dict(q=[('d', .054, .630, .006), ('d', .420, .635, .010), ('d', .434, .618, .010), ('d', .378, .547, .010), ('d', .076, .541, .008)], col=BOCCA, giu=.034, ombra=.8, lontana=1, stecche=[(.565, .009), (.600, .009)], scol=ANTRACITE, freccia=.006),
         dict(q=[('d', 0, .600), ('d', .062, .600), ('d', .062, .578), ('d', 0, .578)], col=LUCIDO, giu=-.004, vicina=1),
         dict(q=[('d', 0, .395), ('d', .30, .395, .03), ('d', .42, .235, .03), ('d', 0, .230)], col=BOCCA, giu=.045, ombra=.85, lontana=1, stecche=[(.275, .010), (.315, .010), (.355, .010)], scol=GRIGLIA),
-        dict(q=[('d', .420, .420, .02), ('d', .805, .455, .04), ('d', .790, .330, .03), ('d', .700, .240, .03), ('d', .530, .236, .02)], col=BOCCA, giu=.040, ombra=.85, lontana=1, stecche=[(.300, .010), (.350, .010)], scol=GRIGLIA),
+        dict(q=[('d', .420, .420, .02), ('d', .805, .455, .04), ('d', .790, .330, .03), ('d', .700, .240, .03), ('d', .530, .236, .02)], col=BOCCA, giu=.040, ombra=.85, lontana=1, stecche=[(.330, .011)], scol=GRIGLIA),
     ], targa_ant=(.465, .055),
     faro_dentro=dict(fondo='nero', giu=.036, pezzi=[dict(t='lente', p=(.525, .654), r=.031), dict(t='lente', p=(.638, .677), r=.031, lontana=1), dict(t='lente', p=(.752, .712), r=.031, lontana=1), dict(t='guida', arco=(.582, .688, (.108, .080), 208, 325), largo=.013), dict(t='guida', arco=(.760, .730, (.062, .074), 210, 340), largo=.013)]),
     fianco_ap=[dict(q=[('f', 1.085, .735, .01), ('f', .925, .720, .01), ('f', .925, .640, .01), ('f', .985, .655, .01)], col=BOCCA, giu=.018, ombra=.5, vicina=1)],
@@ -184,7 +184,7 @@ TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), la
         dict(q=[('r', .60, .455, .01), ('r', .80, .470, .01), ('r', .80, .445, .01), ('r', .61, .430, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
         dict(q=[('r', .74, .425, .01), ('f', -2.04, .425, .01), ('f', -2.06, .280, .02), ('r', .775, .255, .01)], col=BOCCA, giu=.022, ombra=.6, vicina=1),
     ], alette=(.0, .13, .25), alette_su=.365, specchio=dict(col=LUCIDO), scarico=[dict(x=.535, y=.255, z=.050, r=.045, doppio=1), dict(x=.418, y=.255, z=.034, r=.045, doppio=1)],
-    ruota='incroci_s', guidata=dict(torce=6., tol=.005, corda=.018, file=(.279, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.030, alto=.026, largo=.12))
+    ruota='incroci_s', guidata=dict(torce=7., tol=.0062, corda=.021, file=(.279, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.030, alto=.026, largo=.12))
 # la terza: due feritoie oblique sul cofano, sfogo sul parafango, bocca più fonda col labbro nero, estrattore con quattro scarichi, cerchi scuri, pinze gialle
 TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036), porta=dict(y=.295), sottoporta=(.234, .232),
     muso=[(.10, .04), (.14, -.002), (.18, -.034), (.205, -.036), (.235, .002), (.32, 0), (.42, .002), (.52, .012), (.58, .026), (.64, .050), (.69, .080), (.74, .125), (.80, .20), (.92, .40)],
