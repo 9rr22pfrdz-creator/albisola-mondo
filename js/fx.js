@@ -148,6 +148,11 @@ export class FX {
     for (let i = 0; i < 2 + 2 * k; i++) this.smokeP.add({ x: x + rnd(0.25), y, z: z + rnd(0.25), vx: vx * (0.5 + Math.random() * 0.7) + rnd(0.7), vy: (1 + Math.random() * 1.8) * (0.5 + k * 0.6), vz: vz * (0.5 + Math.random() * 0.7) + rnd(0.7), s0: 0.09, s1: 0.3 + 0.4 * k * Math.random(), life: 0.4 + Math.random() * 0.4,
       r: 0.86, g: 0.92, b: 0.94, a: 0.6, rise: -7, drag: 0.8, rot: Math.random() * 6.28, spin: rnd(2), lit: true, fade: 1.6 });
   }
+  // gomma che striscia (gt63): fumo bianco che si gonfia e resta basso; so: polvere (terra, erba, sabbia). k quanto striscia, g 1 nella sgommata da fermi (denso, si accumula attorno all'auto)
+  gomma(x, y, z, vx, vz, k, so, g = 0) {
+    this.smokeP.add({ x: x + rnd(0.1), y, z: z + rnd(0.1), vx: vx + rnd(0.5), vy: 0.25 + Math.random() * 0.4, vz: vz + rnd(0.5), s0: 0.3, s1: (1.3 + 1.5 * k + 0.9 * g) * (0.8 + Math.random() * 0.4), life: (so ? 0.8 : 1.1) + (Math.random() * 0.9 + 0.8 * g) * k,
+      r: so ? 0.42 : 0.72, g: so ? 0.36 : 0.72, b: so ? 0.27 : 0.74, a: (so ? 0.36 : 0.5 + 0.12 * g) * k, rise: 0.35, drag: 1.7, rot: Math.random() * 6.28, spin: rnd(0.9), lit: true, fade: 1.5 });
+  }
   blood(x, y, z, dx = 0, dz = 0) {
     for (let k = 0; k < 3; k++) this.smokeP.add({ x, y, z, vx: dx * (0.8 + Math.random()) + rnd(0.4), vy: rnd(0.5), vz: dz * (0.8 + Math.random()) + rnd(0.4), s0: 0.06, s1: 0.22 + Math.random() * 0.12, life: 0.35 + Math.random() * 0.2,
       r: 0.16, g: 0.01, b: 0.01, a: 0.8, drag: 4, rise: -3, rot: Math.random() * 6.28, spin: 0, lit: true, fade: 2 });
