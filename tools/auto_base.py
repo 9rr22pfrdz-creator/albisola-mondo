@@ -141,7 +141,7 @@ def ammorbidisci(t, ang=40, n0=None):   # normali per spigolo: media pesata dell
     return out
 
 # ---- falda: un pezzo di pelle visto da una vista, coi contorni esatti. Le regioni (vetro, faro, griglia, fuga...) si sovrappongono
-# in ordine: vince l'ultima. giu: quanto è incassata (metri lungo la normale, negativo = sporge); fra due quote diverse si alza la parete.
+# in ordine: vince l'ultima. giu: quanto è incassata (metri lungo la normale, negativo = sporge; anche una funzione dei punti: un fondo in discesa); fra due quote diverse si alza la parete.
 # onde: funzioni (punti -> metri verso dentro) che piegano la pelle senza pareti (labbro degli archi, bombatura d'un fanale)
 class Falda:
     def __init__(s, pelle, vista, contorno, scala=(1., 1.), pm=1, col=BIANCO, pez=0, buio=1., centro=False):
@@ -164,7 +164,7 @@ class Falda:
         return p
     def onda(s, f): s.onde.append(f); return s
     def gonfia(s, p3, h, w):   # bombatura: dentro il contorno la pelle sporge di h, partendo da zero sul bordo e in w metri
-        p3 = np.asarray(p3, float); q = s.v.a2(p3); return s.onda(lambda P: np.where(dentro(s.v.a2(P), q), -h * passa(distanza(P, p3, np.roll(p3, -1, 0)), -.35 * w, w) + h * passa(0, -.35 * w, w), 0.))
+        p3 = np.asarray(p3, float); q = s.v.a2(p3); a, b = p3, np.roll(p3, -1, 0); k = ~((np.abs(a[:, 0]) < 1e-6) & (np.abs(b[:, 0]) < 1e-6)); a, b = a[k], b[k]; return s.onda(lambda P: np.where(dentro(s.v.a2(P), q), -h * passa(distanza(P, a, b), -.35 * w, w) + h * passa(0, -.35 * w, w), 0.))   # mezza figura: sulla mezzeria non c'è bordo
     def piega(s, P): return sum((f(P) for f in s.onde), np.zeros(len(P)))
     def normale(s, P, h=.0012, largo=.0015):   # largo: passo della misura sulla pelle (uno, o uno per punto)
         n = s.S.normale(P, largo)
@@ -247,16 +247,17 @@ class Falda:
                 a0 = ns[L[0][0], L[0][1]]; g1 = [(t, j) for t, j in L if ns[t, j] @ a0 > .985]; L = [q for q in L if q not in g1]; m = n0[v] if not L and len(g1) == len(fuse[v]) else sum(ns[t, j] for t, j in g1); m = m / np.linalg.norm(m)
                 for t, j in g1: ns[t, j] = m
         if s.centro: q = np.abs(p[:, :, 0]) < 1e-6; ns[q, 0] = 0; ns /= np.linalg.norm(ns, axis=2, keepdims=True); p[q, 0] = 0
-        giu = np.array([r['giu'] for r in R]); nv_ = S.normale(P3); ond = s.piega(P3) if s.onde else np.zeros(len(P3))
+        giu = np.stack([r['giu'](P3) if callable(r['giu']) else np.full(len(P3), float(r['giu'])) for r in R]); nv_ = S.normale(P3); ond = s.piega(P3) if s.onde else np.zeros(len(P3))
         if s.centro: q = np.abs(P3[:, 0]) < 1e-6; nv_[q, 0] = 0; nv_ /= np.linalg.norm(nv_, axis=1)[:, None]; P3[q, 0] = 0
         dirv = lambda i, idx: -nv_[idx] if R[i].get('dir') is None else np.broadcast_to(np.asarray(R[i]['dir'], float), (*np.shape(idx), 3))
         for i, r in enumerate(R):
             for z in np.unique(pid[rid == i]) if (rid == i).any() else []:
                 k = (rid == i) & (pid == z)
                 if r['via'] or not k.any(): continue
-                q, n_, b_ = giu[i] + ond[f[k]], ns[k], r['buio'](P3[f[k]]) if callable(r['buio']) else r['buio']
+                q, n_, b_ = giu[i][f[k]] + ond[f[k]], ns[k], r['buio'](P3[f[k]]) if callable(r['buio']) else r['buio']
+                if callable(r['giu']): n_ = ammorbidisci(P3[f[k]] + dirv(i, f[k]) * q[..., None], 35)
                 if 'conca' in r:   # bordo smussato d'un solco: dove tocca il fondo scende alla sua quota, e lì è già buio
-                    j = r['conca']; a, b = R[j]['o']; g = np.array([any(a <= w < b for w in o) for o in ov])[f[k]]; q = q + (giu[j] - giu[i]) * g; pp = P3[f[k]] - nv_[f[k]] * q[..., None]
+                    j = r['conca']; a, b = R[j]['o']; g = np.array([any(a <= w < b for w in o) for o in ov])[f[k]]; q = q + (giu[j] - giu[i])[f[k]] * g; pp = P3[f[k]] - nv_[f[k]] * q[..., None]
                     m = np.cross(pp[:, 1] - pp[:, 0], pp[:, 2] - pp[:, 0]); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-12)[:, None]; n_ = np.where(g[..., None], m[:, None], n_ * .55 + m[:, None] * .45); n_ /= np.linalg.norm(n_, axis=2)[..., None]; b_ = np.where(g, .45, 1.) * r['buio']
                 Z.add(P3[f[k]] + dirv(i, f[k]) * q[..., None], n_, r['pm'], r['col'], b_, z)
         # pareti fra quote diverse
@@ -267,10 +268,11 @@ class Falda:
             o = ed.get((b, a))
             if o is None: continue
             i, j = rid[t], rid[o]
-            if i == j or R[i]['via'] or R[j]['via'] or giu[i] <= giu[j] + 1e-6 or R[j].get('conca') == i: continue   # t è il lato più basso
-            r = R[i] if giu[i] > 0 else R[j]; m = r['muro'] or {}
-            lo_ = [P3[q] + dirv(i, np.array([q]))[0] * (giu[i] + ond[q]) for q in (a, b)]; hi_ = [P3[q] + dirv(j, np.array([q]))[0] * (giu[j] + ond[q]) for q in (a, b)]
-            Z.quad(lo_[1], lo_[0], hi_[0], hi_[1], pm=m.get('pm', 0), col=m.get('col', r['col']), buio=m.get('buio', .7), pez=int(pid[t] if giu[i] > 0 else pid[o]))
+            gi, gj = giu[i][[a, b]], giu[j][[a, b]]
+            if i == j or R[i]['via'] or R[j]['via'] or gi.sum() <= gj.sum() + 2e-6 or R[j].get('conca') == i: continue   # t è il lato più basso
+            r = R[i] if gi.sum() > 0 else R[j]; m = r['muro'] or {}
+            lo_ = [P3[q] + dirv(i, np.array([q]))[0] * (giu[i][q] + ond[q]) for q in (a, b)]; hi_ = [P3[q] + dirv(j, np.array([q]))[0] * (giu[j][q] + ond[q]) for q in (a, b)]
+            Z.quad(lo_[1], lo_[0], hi_[0], hi_[1], pm=m.get('pm', 0), col=m.get('col', r['col']), buio=m.get('buio', .7), pez=int(pid[t] if gi.sum() > 0 else pid[o]))
         s.uv, s.f, s.P3, s.rid, s.pid = uv, f, P3, rid, pid; return s
 
 # ---- buio cotto: quanta aria vede ogni vertice entro `lungo` metri (128 direzioni fisse), con l'altra metà e la strada
