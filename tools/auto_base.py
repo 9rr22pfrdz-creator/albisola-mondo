@@ -46,6 +46,7 @@ class Vista:
 
 # ---- superficie: una funzione G(x, y, z) >= 0 dentro
 class Pelle:
+    corda = .012   # quanto un lato di triangolo può star lontano dalla superficie vera
     def punto(s, vista, q, N=90, vuoto=False):   # il primo incontro da fuori (vuoto: chi manca la sagoma dà NaN)
         q = np.asarray(q, float).reshape(-1, 2); o, d, L = vista.raggio(q); n = len(q); T = np.linspace(0, L, N); lo = np.full(n, L); hi = np.full(n, L); ok = np.zeros(n, bool)
         for a, b in zip(T, T[1:]):
@@ -129,10 +130,10 @@ def ammorbidisci(t, ang=40, n0=None):   # normali per spigolo: media pesata dell
 # in ordine: vince l'ultima. giu: quanto è incassata (metri lungo la normale, negativo = sporge); fra due quote diverse si alza la parete
 class Falda:
     def __init__(s, pelle, vista, contorno, scala=(1., 1.), pm=1, col=BIANCO, pez=0, buio=1., centro=False):
-        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.centro = centro; s.unico = False
+        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False
     def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir)); return s
     def pezzo(s, p3, pez): s.pez.append((np.asarray(p3, float), pez)); return s
-    def linea(s, p3): s.lin.append(np.asarray(p3, float)); return s
+    def linea(s, p3, viva=False): p3 = np.asarray(p3, float); s.lin.append(p3); viva and s.vive.append(p3); return s   # viva: spigolo della superficie, le normali si prendono ben separate dalle due parti
     def punti(s, p3, r=.03): s.pun.append((np.asarray(p3, float).reshape(-1, 3), r)); return s   # punti della superficie dentro la falda: si tengono quelli a più di r (3D) dai contorni e dagli altri
     def fuga(s, p3, larga=.006, lato=0, **k):   # striscia lungo una linea: lato 0 a cavallo, +1 / -1 tutta da una parte
         p = np.asarray(p3, float); t = np.gradient(p, axis=0); n = s.S.normale(p); b = np.cross(n, t); b /= np.maximum(np.linalg.norm(b, axis=1), 1e-12)[:, None]
@@ -150,23 +151,34 @@ class Falda:
             p3 = p3[~np.isnan(p3).any(1)]; q = s.v.a2(p3); k = dentro(q, con); p3, q = p3[k], q[k]; k = lontani(p3, A3, B3, r); p3, q = p3[k], q[k]
             for a, b in zip(p3, q):
                 if not len(pr) or np.linalg.norm(pr - a, axis=1).min() > r * .9: pr = np.concatenate([pr, a[None]]); inn = np.concatenate([inn, b[None]])
-        cv, _, cf, ov, _, _ = delaunay_2d_cdt([Vector(q) for q in V + (inn * k2).tolist()], E, [], 0, 1e-5, True)
-        uv = np.array([tuple(v) for v in cv]) / k2; f = np.array([tuple(t) for t in cf], int); c = uv[f].mean(1); k = dentro(c, con); f, c = f[k], c[k]
-        a = uv[f]; u, w = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]; k = np.abs(u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]) > 1e-9; f, c = f[k], c[k]
-        P3 = np.zeros((len(uv), 3)); nuovi = []
-        for i, o in enumerate(ov):
-            o = [w for w in o if w < len(V)]
-            if o: P3[i] = V3[o[0]]
-            else: nuovi.append(i)
-        usa = np.zeros(len(uv), bool); usa[f.ravel()] = True; nuovi = [i for i in nuovi if usa[i]]
-        if nuovi: P3[nuovi] = S.punto(s.v, uv[nuovi])
+        nc = len(s.con)
+        for prova in range(4):   # un lato che taglia dentro la curva della pelle (corda troppo lunga) prende un punto in mezzo, e si rifà
+            cv, _, cf, ov, _, _ = delaunay_2d_cdt([Vector(q) for q in V + (inn * k2).tolist()], E, [], 0, 1e-5, True)
+            uv = np.array([tuple(v) for v in cv]) / k2; f = np.array([tuple(t) for t in cf], int); c = uv[f].mean(1); k = dentro(c, con); f, c = f[k], c[k]
+            a = uv[f]; u, w = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]; k = np.abs(u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]) > 1e-9; f, c = f[k], c[k]
+            P3 = np.zeros((len(uv), 3)); nuovi = []; orlo = np.zeros(len(uv), bool)
+            for i, o in enumerate(ov):
+                orlo[i] = any(w < nc for w in o); o = [w for w in o if w < len(V)]
+                if o: P3[i] = V3[o[0]]
+                else: nuovi.append(i)
+            usa = np.zeros(len(uv), bool); usa[f.ravel()] = True; nuovi = [i for i in nuovi if usa[i]]
+            if nuovi: P3[nuovi] = S.punto(s.v, uv[nuovi])
+            e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0); e = e[~(orlo[e[:, 0]] & orlo[e[:, 1]] & (np.abs(e[:, 0] - e[:, 1]) <= 1))]
+            um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
+            if not k.any() or prova == 3: break
+            inn = np.concatenate([inn, um[k]])
         rid = np.zeros(len(f), int); pid = np.zeros(len(f), int) + PZ[0][1]
         for i, r in enumerate(R[1:], 1): rid[dentro(c, r['uv'])] = i
         for q, z in PZ[1:]: pid[dentro(c, q)] = z
         # verso dei triangoli: fuori secondo la normale della superficie
         p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; f[w] = f[w][:, ::-1]; p = P3[f]
         # normali per spigolo prese appena dentro il triangolo: sulle pieghe si dividono, altrove si fondono
-        cc = p.mean(1, keepdims=True); d = cc - p; d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-9); ns = S.normale((p + d * .003).reshape(-1, 3)).reshape(-1, 3, 3); n0 = S.normale(P3); fuse = {}
+        cc = p.mean(1, keepdims=True); d = cc - p; d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-9)
+        for l in s.vive:   # sui vertici di uno spigolo ci si scosta di traverso, sempre della stessa misura
+            for a, b in zip(l, l[1:]):
+                e = b - a; L = np.linalg.norm(e); e = e / max(L, 1e-9); w = P3 - a; t = np.clip(w @ e, 0, L); k = (np.linalg.norm(w - t[:, None] * e, axis=1) < 6e-4)[f]
+                if k.any(): q = (cc - p)[k]; q = q - (q @ e)[:, None] * e; d[k] = q / np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None] * .85
+        ns = S.normale((p + d * .003).reshape(-1, 3)).reshape(-1, 3, 3); n0 = S.normale(P3); fuse = {}
         for t in range(len(f)):
             for j in range(3): fuse.setdefault(int(f[t, j]), []).append((t, j))
         for v, L in fuse.items():

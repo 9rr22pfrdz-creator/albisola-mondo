@@ -44,8 +44,8 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
     nm = 10 if hi else 6; q = D['mozzo'] * c; a = np.arange(nm) / nm * 2 * math.pi; p = [f(t, q, xf - .003) for t in a]; o = (xf + (.006 if hi else .002), 0, 0); T = [[o, p[(i + 1) % nm], p[i]] for i in range(nm)]; Z.add(T, ammorbidisci(T, 40), col=D['col'], pez=1)
     if hi: a = np.arange(8) / 8 * 2 * math.pi; p = [f(t, c * .13, xf + .0075) for t in a]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, 7)], col=(40, 41, 44))
     return Z
-def pinza(r=.31, larg=.205, quota=.66):   # la pinza del freno, davanti e in alto: sta ferma
+def pinza(r=.31, larg=.205, quota=.66, col=(74, 76, 80)):   # la pinza del freno, davanti e in alto: sta ferma
     Z = Zuppa(); c = r * quota; x0, x1 = larg * .075 + .016, larg * .075 + .044; a = np.linspace(.35, 1.25, 5); G = [[(x, q * math.sin(t), q * math.cos(t)) for x, q in ((x0, c * .72), (x1, c * .70), (x1, c * .42), (x0, c * .40))] for t in a]
-    Z.rete(G, liscia=30, col=(172, 24, 26), pez=2)
-    for g, s in ((G[0], 1), (G[-1], -1)): Z.add([[g[0], g[1], g[2]], [g[0], g[2], g[3]]] if s < 0 else [[g[2], g[1], g[0]], [g[3], g[2], g[0]]], col=(172, 24, 26), pez=2)
+    Z.rete(G, liscia=30, col=col, pez=2)
+    for g, s in ((G[0], 1), (G[-1], -1)): Z.add([[g[0], g[1], g[2]], [g[0], g[2], g[3]]] if s < 0 else [[g[2], g[1], g[0]], [g[3], g[2], g[0]]], col=col, pez=2)
     return Z
