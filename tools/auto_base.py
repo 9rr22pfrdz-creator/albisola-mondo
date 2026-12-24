@@ -150,7 +150,7 @@ def ammorbidisci(t, ang=40, n0=None):   # normali per spigolo: media pesata dell
 # onde: funzioni (punti -> metri verso dentro) che piegano la pelle senza pareti (labbro degli archi, bombatura d'un fanale)
 class Falda:
     def __init__(s, pelle, vista, contorno, scala=(1., 1.), pm=1, col=BIANCO, pez=0, buio=1., centro=False):
-        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.tra = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False; s.onde = []; s.luce = []; s.torce = pelle.torce
+        s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.tra = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False; s.onde = []; s.luce = []; s.torce = pelle.torce; s.dopo = []; s.facce = {}; s.alberi = {}   # dopo: cose da posare quando i triangoli della falda ci sono già
     def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir)); return s
     def pezzo(s, p3, pez): s.pez.append((np.asarray(p3, float), pez)); return s
     def di_chi(s, p3): return [z for q, z in s.pez if q is None or dentro(s.v.a2(np.array([p3], float)), s.v.a2(q))[0]][-1]   # il pezzo mobile su cui sta un punto della pelle
@@ -245,6 +245,8 @@ class Falda:
                     m = np.isnan(p).any(1)
                     if m.any(): p[m] = S.punto(s.v, q[m] + d[m] * u, vuoto=True)
                 p = p if not np.isnan(p).any() else S.punto(s.v, q); P3[nuovi] = p
+                a, b = con, np.roll(con, -1, 0); e = b - a; u = q[:, None] - a; t = np.clip((u * e).sum(2) / np.maximum((e * e).sum(1), 1e-14), 0, 1); d = np.linalg.norm(u - t[..., None] * e, axis=2); j = d.argmin(1); r = np.arange(len(j)); A, B = s.con[j], np.roll(s.con, -1, 0)[j]; w = A + (B - A) * t[r, j][:, None]
+                k = (d[r, j] < 3e-5) & (np.linalg.norm(p - w, axis=1) > .006) & (np.abs(A[:, 0]) + np.abs(B[:, 0]) > 1e-5); p[k] = w[k]; P3[nuovi] = p   # un punto nuovo sul bordo (dove una zona esce dalla falda) sta sulla corda, che è tutto quello che ha la falda accanto: sulla pelle, con le corde lunghe del modello lontano, fra le due restava un buco
                 if getattr(S, 'creste', 0):   # creste=1: sulla corda di una cresta (un bordo, l'incrocio di due contorni), che passa sopra la pelle, il raggio la manca e tocca l'altro versante, più in là: lì il punto resta sulla corda
                     a, b = np.array(E).T; q = np.array(V) / k2; W = np.array(V3); u = uv[nuovi]; e = q[b] - q[a]; t = np.clip(((u[:, None] - q[a]) * e).sum(2) / np.maximum((e * e).sum(1), 1e-14), 0, 1); d = np.linalg.norm(u[:, None] - q[a] - t[..., None] * e, axis=2); j = d.argmin(1); t = t[np.arange(len(j)), j][:, None]
                     w = W[a[j]] + t * (W[b] - W[a])[j]; o = p - w; k = np.nonzero((d.min(1) < .012) & ((o * s.v.raggio(u)[1]).sum(1) > np.where(j < nc, .06, .08)))[0]
@@ -302,7 +304,7 @@ class Falda:
                 if 'conca' in r:   # bordo smussato d'un solco: dove tocca il fondo scende alla sua quota, e lì è già buio
                     j = r['conca']; a, b = R[j]['o']; g = np.array([any(a <= w < b for w in o) for o in ov])[f[k]]; q = q + (giu[j] - giu[i])[f[k]] * g; pp = P3[f[k]] - nv_[f[k]] * q[..., None]
                     m = np.cross(pp[:, 1] - pp[:, 0], pp[:, 2] - pp[:, 0]); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-12)[:, None]; n_ = np.where(g[..., None], m[:, None], n_ * .55 + m[:, None] * .45); n_ /= np.linalg.norm(n_, axis=2)[..., None]; b_ = np.where(g, .45, 1.) * r['buio']
-                Z.add(P3[f[k]] + dirv(i, f[k]) * q[..., None], n_, r['pm'], r['col'], b_, z)
+                Z.add(P3[f[k]] + dirv(i, f[k]) * q[..., None], n_, r['pm'], r['col'], b_, z); s.facce.setdefault(i, []).append(Z.p[-1])
         # pareti fra quote diverse
         ed = {}
         for t in range(len(f)):
@@ -316,7 +318,11 @@ class Falda:
             r = R[i] if gi.sum() > 0 else R[j]; m = r['muro'] or {}
             lo_ = [P3[q] + dirv(i, np.array([q]))[0] * (giu[i][q] + ond[q]) for q in (a, b)]; hi_ = [P3[q] + dirv(j, np.array([q]))[0] * (giu[j][q] + ond[q]) for q in (a, b)]
             Z.quad(lo_[1], lo_[0], hi_[0], hi_[1], pm=m.get('pm', 0), col=m.get('col', r['col']), buio=m.get('buio', .7), pez=int(pid[t] if gi.sum() > 0 else pid[o]))
-        s.uv, s.f, s.P3, s.rid, s.pid = uv, f, P3, rid, pid; return s
+        s.uv, s.f, s.P3, s.rid, s.pid = uv, f, P3, rid, pid; [g() for g in s.dopo]; return s
+    def sopra_fondo(s, i, P, N, alto=.004, minimo=.002):   # di quanto alzare un pezzetto piatto (i suoi punti e le normali) perché stia sopra i triangoli veri della zona i: su una pelle che rientra le corde lunghe del modello vicino passano davanti, e il fondo spuntava a macchie
+        if i not in s.facce: return 0.
+        if i not in s.alberi: t = np.concatenate(s.facce[i]); s.alberi[i] = BVHTree.FromPolygons([Vector(p) for p in t.reshape(-1, 3)], [(3 * j, 3 * j + 1, 3 * j + 2) for j in range(len(t))])
+        d = [s.alberi[i].ray_cast(Vector(p + n * .06), Vector(-n), .12)[3] for p, n in zip(P, N)]; d = [x - .06 for x in d if x is not None]; return alto - min(d) if d and min(d) < minimo else 0.
 
 # ---- buio cotto: quanta aria vede ogni vertice entro `lungo` metri (128 direzioni fisse), con l'altra metà e la strada
 def direzioni(n=128):

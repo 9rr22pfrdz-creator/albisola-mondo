@@ -184,7 +184,7 @@ TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), la
         dict(ovale=(.535, .255, .044, .044), col=(128, 130, 134), vicina=1), dict(ovale=(.418, .255, .044, .044), col=(128, 130, 134), vicina=1),
         dict(q=[('r', .60, .455, .01), ('r', .80, .470, .01), ('r', .80, .445, .01), ('r', .61, .430, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
         dict(q=[('r', .74, .425, .01), ('f', -2.04, .425, .01), ('f', -2.06, .280, .02), ('r', .775, .255, .01)], col=BOCCA, giu=.022, ombra=.6, vicina=1),
-    ], alette=(.0, .13, .25), alette_su=.365, specchio=dict(col=LUCIDO), scarico=[dict(x=.535, y=.255, z=.050, r=.045, doppio=1), dict(x=.418, y=.255, z=.034, r=.045, doppio=1)],
+    ], alette=(.0, .13, .25), alette_su=.365, specchio=dict(col=LUCIDO), scarico=[dict(x=.535, y=.255, z=.050, r=.045, doppio=1, vicina=1), dict(x=.418, y=.255, z=.034, r=.045, doppio=1, vicina=1)],
     ruota='incroci_s', guidata=dict(torce=7., tol=.0062, corda=.021, file=(.279, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.030, alto=.026, largo=.12))
 # la terza: due feritoie oblique sul cofano, sfogo sul parafango, bocca più fonda col labbro nero, estrattore con quattro scarichi, cerchi scuri, pinze gialle
 TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], fanali=[{**TRATTI['ofelia']['fanali'][0], 'col': (58, 8, 12)}], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036, netta=1), porta=dict(y=.295), sottoporta=(.234, .232),
@@ -202,5 +202,5 @@ TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], fanali=[{**TRATTI['ofelia']['fan
     coda_ap=TRATTI['ofelia']['coda_ap'][1:] + [dict(q=[('r', .765, .585, .01), ('r', .800, .590, .01), ('r', .790, .400, .01), ('r', .745, .385, .01)], col=BOCCA, giu=.022, ombra=.6, vicina=1),
         dict(ovale=(.585, .238, .040, .040), col=(128, 130, 134), vicina=1), dict(ovale=(.480, .238, .040, .040), col=(128, 130, 134), vicina=1)],
     estrattore=dict(q=[('r', 0, .400), ('r', .42, .392, .05), ('r', .56, .320, .05), ('r', .74, .285, .04), ('r', .76, .13), ('r', 0, .13)], giu=.10, pinne=(.0, .15, .30), fuori=.02, col=NERO, pcol=PLAST),
-    specchio=dict(col=LUCIDO), scarico=[dict(x=.585, y=.238, z=.085, r=.040, doppio=1), dict(x=.480, y=.238, z=.058, r=.040, doppio=1)],
+    specchio=dict(col=LUCIDO), scarico=[dict(x=.585, y=.238, z=.085, r=.040, doppio=1, vicina=1), dict(x=.480, y=.238, z=.058, r=.040, doppio=1, vicina=1)],
     ruota='doppie_s', guidata=dict(torce=6., tol=.005, corda=.018, file=(.274, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.040, alto=.030, largo=.13, col=LUCIDO))
