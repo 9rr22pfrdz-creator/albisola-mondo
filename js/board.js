@@ -278,7 +278,7 @@ export class Board {
     const tx = P.length ? P[0][0] : G.x, tz = P.length ? P[0][1] : G.z, dx = tx - h.x, dz = tz - h.z, dl = Math.hypot(dx, dz) || 1;
     let rest = P.length ? dl : 0; for (let i = 1; i < P.length; i++) rest += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); if (P.length) rest += Math.hypot(G.x - P[P.length - 1][0], G.z - P[P.length - 1][1]); else rest = d;
     const m = rest > 0.9 ? 1 : clamp(0.25 + rest * 0.4, 0.25, 0.6);
-    this.inp = { mx: dx / dl * m, mz: dz / dl * m, sprint: rest > 3, walk: false, jump: false };
+    this.inp = { mx: dx / dl * m, mz: dz / dl * m, sprint: rest > 3, walk: false, jump: false, esatto: true };
     if (this.k === 'punch' && this.rider && !this.rider.gone) this.rider.clip = this.riderLook(0);
     return false;
   }
