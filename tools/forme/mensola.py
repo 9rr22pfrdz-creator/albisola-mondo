@@ -25,7 +25,7 @@ TRATTI = {
         archi=(.014, .012, .012), labbro=(.018, .010),
         piega=dict(z=[(-1.9, .900), (0, .880), (1.6, .800)], forte=.006, da=-1.9, a=1.55),
         solchi=(), fondo=.195,
-        cofano_filo=dict(d=[(.7, .075), (1.1, .070), (1.62, .070)], punti=[('t', .74, 1.76, .05), ('t', .60, 1.835, .06), ('t', .30, 1.885, .2), ('t', 0, 1.895)], punta=1.62, angolo=('t', .74, 1.76)),
+        cofano_filo=dict(d=[(.7, .078), (1.05, .078), (1.15, .092), (1.30, .092), (1.40, .074), (1.62, .070)], punti=[('t', .74, 1.76, .05), ('t', .60, 1.835, .06), ('t', .30, 1.885, .2), ('t', 0, 1.895)], punta=1.62, angolo=('t', .74, 1.76)),
         montante=[(-2.4, .060), (0, .060), (.25, .052), (1.2, .052)], angolo_vetro=.780,
         faro=None, muso_giunto=48, muso_fuga=(.14, -.12),
         fari=[dict(q=[('d', .566, .738, .020), ('d', .744, .730, .030), ('d', .764, .612, .030), ('d', .576, .604, .020)], fondo='cromo', giu=.034, bombato=.010, cornice=dict(larga=.010, sporge=.004, col=NERO), pezzi=[
@@ -56,7 +56,7 @@ TRATTI = {
         coda_ap=[dict(q=[('r', 0, .520), ('r', .60, .520), ('f', -1.90, .520), ('f', -1.60, .520), ('f', -1.60, .05), ('r', 0, .10)], col=GREZZO, giu=-.004, lontana=1)],
         targa_post=dict(y=.880, tasca=[('r', 0, .960), ('r', .300, .960, .015), ('r', .300, .800, .015), ('r', 0, .800)], giu=.010, listello=(.130, .990, .012, NERO)),
         fianco_ap=[dict(q=[('f', -1.02, .560, .010), ('f', .835, .560, .010), ('f', .835, .612, .010), ('f', -1.02, .612, .010)], col=FASCIA, giu=-.008, lontana=1)],
-        tergilunotto=dict(y=1.080, su=.03, l=.46), antenna=.30, scarico=[dict(x=-.55, y=.235, z=.050, r=.026, giu=.25)], sportellino=(-1.36, .93, .070),
+        portellone_fuga=1, tergilunotto=dict(y=1.080, su=.03, l=.46), antenna=.30, scarico=[dict(x=-.55, y=.235, z=.050, r=.026, giu=.25)], sportellino=(-1.36, .93, .070),
         ruota='coppa_mensola', larga_ruota=.215, ruota_dentro=.118, luce=.052,
         ),
 }
