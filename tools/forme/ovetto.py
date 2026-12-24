@@ -29,14 +29,13 @@ TRATTI = {
         archi=(.008, .014, .026), labbro=(.016, .007),
         piega=dict(z=[(-1.6, .800), (0, .780), (1.1, .745)], forte=.007, da=-1.60, a=1.40),
         fondo=.195,
-        cofano_filo=dict(d=[(.62, .075), (.8, .080), (1.10, .088)], punti=[('t', .665, 1.24, .10), ('t', .600, 1.44, .10), ('t', .485, 1.555, .10), ('t', .28, 1.625, .15), ('t', 0, 1.655)], punta=1.10, angolo=('t', .485, 1.555)),
+        cofano_filo=dict(d=[(.62, .075), (.8, .080), (1.10, .088)], punti=[('t', .665, 1.24, .10), ('t', .600, 1.44, .10), ('t', .485, 1.565, .10), ('t', .36, 1.625, .10), ('t', .18, 1.652, .10), ('t', 0, 1.657)], punta=1.10, angolo=('t', .485, 1.565)),
         montante=[(-2, .080), (0, .080), (.25, .054), (.9, .054)],
         faro=None, muso_giunto=48, muso_fuga=(.012, 0, .024),
         # un ovale coricato col filo cromato: dentro il faro tondo e, accanto, la freccia tonda
-        fari=[dict(ovale=(.588, .642, .108, .060, 2.3), fondo='cromo', giu=.036, bombato=.012, cornice=dict(larga=.011, sporge=.005, col=METALLO), pezzi=[
-            dict(t='rigato', n=9, dentro=.010),
-            dict(t='parabola', p=(.562, .642), r=.047, ghiera=(104, 107, 112), lontana=1),
-            dict(t='zona', ovale=(.6545, .643, .0325, .0365), fondo=(108, 111, 116), giu=.016, muro=(80, 83, 88)), dict(t='zona', ovale=(.6545, .643, .0265, .030), fondo='ambra', giu=.008)])],
+        fari=[dict(ovale=(.588, .642, .108, .060, 2.3), fondo=(150, 153, 158), giu=.034, bombato=.012, cornice=dict(larga=.010, sporge=.005, col=METALLO), pezzi=[
+            dict(t='parabola', p=(.560, .642), r=.048, ghiera=(196, 199, 203), lontana=1),
+            dict(t='perla', p=(.652, .643), r=.029, ghiera=(196, 199, 203), luce='ambra')])],
         fanale=None, coda_giunto=134, coda_fuga=(.20, 0), coda_paraurti=[('r', .56, .586), ('r', .68, .586)],
         fanali=[dict(curva=[('r', .550, .737), ('r', .512, .718), ('r', .497, .675), ('r', .512, .631), ('r', .550, .612), ('r', .66, .610), ('f', -1.525, .613), ('f', -1.480, .631), ('f', -1.460, .676), ('f', -1.472, .719), ('f', -1.515, .738), ('r', .66, .738)], pezzo=0, col=(118, 9, 14), sporge=.012, strisce=[
             dict(q=[('r', .545, .725, .01), ('r', .519, .708, .02), ('r', .510, .675, .02), ('r', .519, .641, .02), ('r', .545, .624, .01), ('r', .566, .623, .004), ('r', .566, .726, .004)], col=(226, 222, 216), pm=0),
