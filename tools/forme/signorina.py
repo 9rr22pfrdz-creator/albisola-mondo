@@ -4,7 +4,7 @@ SHAPES = {
     'signorina': dict(L=4.3, W=.89, hr=1.435, hh=.81, hb=.96, fa=.84, yD=1.01, eD=.16, wr=.32, y0=.15, tw=.68, nose=.2, tail=.16, ra=.77, dA=1.18, dB=2.14, eC=.66, bz=-.19, zf=.85, zd=-1.42),
 }
 CERCHI = {
-    'ipsilon_sig': dict(lati=16, n=5, coppia=.50, incrocia=.22, mozzo=.27, dentro=.13, fuori=.20, cava=.016, tappo=.15, col=(196, 199, 203), lato=(24, 25, 27), bordo=(70, 72, 77), smusso=(40, 42, 46), misure=dict(r=.338, larg=.225, quota=.73)),   # il Rialzato: cinque ipsilon lucide sul nero
+    'ipsilon_sig': dict(lati=16, n=5, coppia=.44, mozzo=.27, dentro=.110, fuori=.150, cava=.020, tappo=.15, col=(196, 199, 203), lato=(24, 25, 27), bordo=(70, 72, 77), smusso=(40, 42, 46), misure=dict(r=.338, larg=.225, quota=.73)),   # il Rialzato: cinque ipsilon lucide sul nero
     'dieci_sig': dict(lati=16, n=10, mozzo=.27, dentro=.10, fuori=.20, gira=.05, cava=.014, tappo=.15, col=(194, 197, 201), lato=(66, 68, 72), bordo=(200, 203, 207), misure=dict(r=.32, larg=.22, quota=.73)),   # dieci razze che si allargano verso il bordo
 }
 TRATTI = {
@@ -78,7 +78,7 @@ TRATTI = {
 # ---- il Rialzato: un'altra auto, non la stessa sui trampoli. Muso alto e dritto con lo sguardo sotto la palpebra, spalla tesa che sale da faro a fanale, uno spigolo basso che risale verso la ruota dietro, vetri a punta,
 # paraurti neri con la piastra, archi squadrati, barre, fanali a petalo in piedi solo sul parafango. Tutte le quote sono sue (base)
 GREZZO, PIASTRA = (42, 44, 48), (150, 153, 157)
-SHAPES['bottone_a'] = {**SHAPES['signorina'], 'L': 4.42, 'hr': 1.505, 'hh': .87, 'hb': 1.0, 'yD': 1.07, 'y0': .2, 'wr': .338, 'ra': .86, 'bz': -.16, 'zf': .9, 'zd': -1.34, 'clad': True, 'rails': True}
+SHAPES['bottone_a'] = {**SHAPES['signorina'], 'L': 4.42, 'hr': 1.505, 'hh': .87, 'hb': 1.0, 'yD': 1.07, 'y0': .2, 'wr': .338, 'ra': .86, 'bz': -.16, 'zf': .9, 'zd': -1.28, 'clad': True, 'rails': True}
 TRATTI['bottone_a'] = dict(
     base=dict(y0=.2, hr=1.505), guidata=dict(torce=6.2, corda=.018, tol=.0045, passo=1.6, anelli=(.030, .060, .110, .180, .265)), lontana=dict(tol=.045, piatta=True),
     cintura=[(-2.2, 1.140), (-1.6, 1.100), (-1.1, 1.056), (-.6, 1.024), (-.1, 1.000), (.5, .980), (.95, .964), (1.6, .90), (2.2, .80)],
@@ -107,7 +107,7 @@ TRATTI['bottone_a'] = dict(
     fanale_giunto=2, coda_giunto=130, coda_paraurti=None,
     lunotto=[('r', 0, 1.368), ('r', .43, 1.362, .1), ('r', .532, 1.340, .03), ('r', .642, 1.165, .03), ('r', .600, 1.118, .05), ('r', .45, 1.098, .2), ('r', 0, 1.088)],
     tetto_fine=-1.60,
-    vetri=dict(sopra=[(-1.7, .135), (-1.3, .082), (-.9, .060), (-.3, .050), (.2, .048), (.6, .050), (1.0, .050)], coda=[(-1.56, .055), (-1.08, 0)], cornice=(.013, .015), montante=.042, telaio=.013, specchio=.77, inclina=.13, barra=.038),
+    vetri=dict(sopra=[(-1.7, .112), (-1.3, .072), (-.9, .057), (-.3, .050), (.2, .048), (.6, .050), (1.0, .050)], coda=[(-1.72, .040), (-1.22, 0)], fine=(-1.56, -.20), cornice=(.013, .015), montante=.042, telaio=.013, specchio=.77, inclina=.13, barra=.038),
     porta=dict(y=.385, raggio=.05, arco=.06, stacco=45), maniglie=[(.165, .912), (.165, .946)],
     sottoporta=(.365, .365),
     specchio=dict(p=(.955, 1.032, .795), l=(.205, .140, .165)),
@@ -130,7 +130,7 @@ TRATTI['bottone_a'] = dict(
         dict(q=[('r', 0, .455), ('r', .52, .455, .05), ('r', .64, .545, .05), ('r', .74, .560, .03), ('f', -1.92, .560), ('f', -1.60, .555), ('f', -1.60, .10), ('r', 0, .13)], col=GREZZO, lontana=1),
         dict(q=[('r', 0, .345), ('r', .42, .345, .03), ('r', .50, .285, .03), ('r', .42, .225, .03), ('r', 0, .222)], col=PIASTRA, giu=-.008, vicina=1),
         dict(q=[('r', .60, .470, .01), ('r', .73, .480, .01), ('r', .73, .452, .01), ('r', .61, .442, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
-        dict(q=[('r', 0, .965), ('r', .610, .950, .004), ('r', .606, .936, .004), ('r', 0, .950)], col=METALLO, giu=-.004, solo='fuga'),
+        dict(q=[('r', 0, .995), ('r', .632, .982, .004), ('r', .628, .966, .004), ('r', 0, .979)], col=METALLO, giu=-.004, solo='fuga'),
     ], targa_post=dict(y=.800, tasca=[('r', 0, .885), ('r', .30, .882, .02), ('r', .315, .730, .02), ('r', 0, .727)], pm=1, col=BIANCO),
     fanale_dentro=dict(col=(112, 8, 13), strisce=[
         dict(q=[('r', .665, .905, .02), ('r', .74, .900, .05), ('f', -1.97, .960, .05), ('f', -1.845, 1.030, .02), ('f', -1.93, 1.052, .05), ('r', .70, 1.040, .05), ('r', .665, .995, .03)], col=(230, 30, 36)),
