@@ -337,6 +337,7 @@ export class Traffic {
   }
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
   reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }
+  rifaiAuto() { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); }); }); }   // (gt64) forme disegnate arrivate dopo
   paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; this._c.set(c.col); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
   // clacson con misura (gt60): uno ogni tanto in tutta la strada, non un coro; forte: quello che non può mancare (chi muore al volante)
   honk(c, forte = false) { if (!forte && this.honkT > 0) return; this.honkT = 2.5 + Math.random() * 2.5; const V = VEHICLES[c.k]; this.events.push({ t: 'honk', x: c.x, z: c.z, p: V.big ? 0.62 : V.old ? 1.14 : V.m < 1000 ? 1.26 : 1 }); }

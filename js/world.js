@@ -8,6 +8,7 @@ import { solida } from './solida.js?v=gt64';
 import { propGeos, umbrellaGeos } from './models.js?v=gt64';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt64';
 import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt64';
+import { autoDi } from './auto.js?v=gt64';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt64';
 import { PorticoBuilder } from './portici.js?v=gt64';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt64';
@@ -764,7 +765,7 @@ export class World {
       const nh = new Map(); let nl = 0;
       for (const c of S.items) {
         if (c._gone) continue;
-        const dd = Math.hypot(c[0] - px, c[1] - pz), near = c._near = dd < (c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m
+        const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = dd < (dis ? (c._near ? 52 : 45) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 45 m reggono il modello semplice
         let set, slot;
         if (near) {
           set = S.hi.get(c._v);
@@ -785,6 +786,8 @@ export class World {
       fin(S.lo, nl);
     }
   }
+  // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
+  rifaiAuto() { for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
   // auto in sosta entro r da un punto (per salirci): la più vicina non abbattuta, o null
   parkedNear(x, z, r) {
     let best = null, bd = r;

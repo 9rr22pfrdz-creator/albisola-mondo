@@ -5,10 +5,10 @@
 // le ruote salgono di altrettanto, così restano a terra e chi è seduto dentro scende con la scocca.
 import * as THREE from 'three';
 import { VEHICLES, wheelGeo } from './vehicles.js?v=gt64';
+import { autoDi, attDi, assettoDi, corsaDi } from './auto.js?v=gt64';   // (gt64) punti di attacco delle forme disegnate
 import { lin, GLASS, GLASS_T } from './models.js?v=gt64';
 import { cleanTune, RIMS, NEON, FLAME } from './tuning.js?v=gt64';
 
-const RIDE = { '-2': -0.07, '-1': -0.04, 0: 0, 1: 0.07 };   // l'arco ruota ha 9 cm di gioco: rasoterra la gomma ci sta ancora
 const HERO = { L: 4.22, W: 0.89, hr: 1.4, yD: 1.0, eC: 0.52, eD: 0.1, y0: 0.2, spoiler: 'roof' };   // la Maestrale (js/models.js) nella forma delle altre
 
 // ---------------------------------------------------------------- pezzi: elenco di [geometria, colore, pm] → geometria per la vernice dei veicoli
@@ -28,7 +28,8 @@ function blade(w, chord, th, x, y, z, rake = 0.16) {
 const DONE = new Map(), once = (k, f) => { let g = DONE.get(k); if (!g) { g = f(); DONE.set(k, g); } return g; };
 const BLACK = '#101113';
 // alettone: sul bordo del tetto delle due volumi, sul baule delle altre; dove ce n'è già uno di serie va più in alto
-function wingGeo(P, st) {
+function wingGeo(P, st, at = null) {
+  if (at) return alaSu(at, st, P);
   const W = P.W, R = -P.L / 2, hatch = P.eD < 0.3, L = [];
   const y = hatch ? P.hr : P.yD, z = hatch ? R + P.eC - 0.02 : R + 0.2, up = P.spoiler === 'wing' ? 0.17 : P.spoiler ? 0.05 : 0;
   const w = hatch ? W * (st > 1 ? 1.5 : 1.28) : W * (st > 1 ? 1.84 : 1.6), h = up + (st > 1 ? (hatch ? 0.11 : 0.28) : (hatch ? 0.035 : 0.07)), ch = st > 1 ? (hatch ? 0.25 : 0.3) : 0.22, zz = z - (hatch ? (st > 1 ? 0.12 : 0.08) : st > 1 ? 0.04 : 0);
@@ -41,11 +42,26 @@ function wingGeo(P, st) {
   if (st > 1) L.push([blade(w * 0.98, 0.12, 0.012, 0, y + h + 0.075, zz - 0.14, 0.5), BLACK]);   // secondo profilo
   return merge(L);
 }
+// (gt64) alettone di una forma disegnata, sul punto dichiarato dal file: p punto d'appoggio di lato, n normale della lamiera, largo e corda
+// massimi. I piedi seguono la pendenza e affondano di un centimetro e mezzo; il labbro (stadio 1) prolunga il tetto, l'ala vera sta alta
+function alaSu(at, st, P) {
+  const L = [], [px, py, pz] = at.p, inc = -Math.atan2(at.n[2], at.n[1]), tetto = at.id === 'tetto', w = Math.min(at.largo, 2 * P.W * (tetto ? 0.72 : 0.92)) * (st > 1 ? 1 : 0.94), ch = Math.min(at.corda * (st > 1 ? 1.05 : 0.9), 0.32);
+  const h = st > 1 ? (tetto ? 0.13 : 0.27) : (tetto ? 0.03 : 0.07), z = pz - (tetto ? ch * (st > 1 ? 0.35 : 0.42) : 0.02), giu = (q) => py + (pz - q) * Math.tan(inc);   // giu: quota della lamiera lungo z
+  L.push([blade(w, ch, 0.018, 0, py + h, z, st > 1 ? 0.18 : 0.1 + inc * 0.5), st > 1 ? BLACK : '#ffffff', st > 1 ? 0 : 1]);
+  for (const s of [1, -1]) {
+    const zp = pz + 0.01, d = st > 1 ? 0.13 : 0.09, y0 = Math.min(giu(zp + d / 2), giu(zp - d / 2)) - 0.015;
+    L.push([box(0.026, py + h - y0, d, s * Math.min(px, w * 0.36), (py + h + y0) / 2, zp), BLACK]);
+    if (st > 1) L.push([box(0.016, tetto ? 0.13 : 0.17, ch * 1.2, s * w / 2, py + h + 0.01, z - 0.01, -0.1), '#ffffff', 1]);
+  }
+  if (st > 1) L.push([blade(w * 0.98, ch * 0.42, 0.012, 0, py + h + 0.07, z - ch * 0.5, 0.5), BLACK]);
+  return merge(L);
+}
 // dove escono i gas: [x, y, z] nel sistema del modello (z indietro). Serve anche alle fiammate (js/main.js)
 export function exhaustOf(veh, tune) {
   const v = VEHICLES[veh], P = v.P, st = (tune && tune.sca) || 0;
   if (v.two) { const zR = -P.L / 2 + P.ra; return P.k === 'naked' || P.k === 'sport' || P.k === 'enduro' ? [[0.19, P.k === 'sport' ? 0.76 : 0.51, zR - (st ? 0.16 : 0.08)]] : [[0.163, 0.33, zR - (st ? 0.24 : 0.2)]]; }
   if (v.hero) return st > 1 ? [[-0.54, 0.3, -2.16], [0.54, 0.3, -2.16]] : [[-0.54, 0.3, -2.14]];
+  if (autoDi(P)) { const u = attDi(v).sca[0]; if (u) { const [a, b, c] = u.p; return st > 1 ? [[-Math.abs(a), b, c], [Math.abs(a), b, c]] : [[a, b, c]]; } }   // il terminale del modello
   const y = P.y0 + 0.07, z = -P.L / 2 - 0.03, x = P.W * 0.58; return st > 1 ? [[-x, y, z], [x, y, z]] : [[-x, y, z]];
 }
 function pipeGeo(v, st) {
@@ -77,7 +93,7 @@ function neonMat(i) {
   }
   m = new THREE.MeshBasicMaterial({ map: GLOW, color: new THREE.Color(NEON[i][1]).multiplyScalar(i === 2 ? 0.6 : 1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); NEONM.set(i, m); return m;
 }
-const neonGeo = (P) => once('neo|' + P.L + '|' + P.W, () => new THREE.PlaneGeometry(P.W * 2 * 1.75, P.L * 1.32).rotateX(-Math.PI / 2));
+const neonGeo = (P, n = null) => once('neo|' + P.L + '|' + P.W + (n ? '|d' : ''), () => new THREE.PlaneGeometry((n ? n.W : P.W * 2) * 1.75, (n ? n.L : P.L) * 1.32).rotateX(-Math.PI / 2));
 // quanto si vede (0 spento): di giorno poco, di notte bene. La regola chi guida il veicolo (js/main.js)
 export function neonLevel(M, k) {
   const K = M.group.userData.look, o = K && K.neo; if (!o) return; const vis = k > 0.01; if (o.visible !== vis) o.visible = vis;
@@ -93,7 +109,8 @@ export function applyLook(M, t0, H = null) {
   const v = VEHICLES[M.veh], G = M.group, t = cleanTune(t0, v), K = G.userData.look || (G.userData.look = {}), P = v.hero ? HERO : v.P;
   M.rideY = 0; if (v.bici || v.boat || v.plane) return;
   // altezza (e ruote un filo più in fuori quando è bassa)
-  const dy = t.alt ? RIDE[t.altS] || 0 : 0; M.rideY = dy;
+  const dis = !v.hero && !v.two && autoDi(P), at = dis ? attDi(v) : null;   // forma disegnata: ha i suoi punti di attacco
+  const dy = t.alt ? assettoDi(v, t.altS) : 0; M.rideY = dy; M.corsa = dis ? corsaDi(v, dy) : null;   // quanto scende dipende dal vano della ruota
   if ((K.dy || 0) !== dy) {
     K.dy = dy; const out = dy < 0 ? -dy * 0.3 : 0;
     for (const w of M.wheels) { const p = w.steer.position; if (w.y0 === undefined) { w.y0 = p.y; w.x0 = p.x; } p.y = w.y0 - dy; p.x = w.x0 + Math.sign(w.x0) * out; }
@@ -111,20 +128,21 @@ export function applyLook(M, t0, H = null) {
   // vetri: stesso shader, un grado di scuro in più. Anche quelli delle portiere già staccate dalla scocca
   const g = t.vet || 0; if ((K.vet || 0) !== g) { K.vet = g; const to = g ? GLASS_T[g - 1] : GLASS, is = (m) => m === GLASS || GLASS_T.includes(m); G.traverse((o) => { if (o.isMesh && Array.isArray(o.material) && o.material.some(is)) o.material = o.material.map((m) => (is(m) ? to : m)); }); }
   // pezzi aggiunti
-  part(M, K, 'ala', t.ala || 0, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala, () => wingGeo(P, t.ala)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
-  part(M, K, 'sca', H ? (t.sca > 1 ? 2 : 0) : t.sca || 0, () => [H ? once('scaM', () => merge([-0.47, -0.61].flatMap((x) => [[tube(0.043, 0.16, -x, 0.3, -2.06), '#ffffff']]))) : once('sca|' + v.k + '|' + t.sca, () => pipeGeo(v, t.sca)), H ? PIPE : M.mat]);
+  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala + (dis ? '|' + v.k : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0])), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
+  if (M.ala) M.ala.visible = !t.ala;   // l'alettone di serie lascia il posto a quello montato
+  part(M, K, 'sca', H ? (t.sca > 1 ? 2 : 0) : t.sca || 0, dis ? 7 : undefined, () => [H ? once('scaM', () => merge([-0.47, -0.61].flatMap((x) => [[tube(0.043, 0.16, -x, 0.3, -2.06), '#ffffff']]))) : once('sca|' + v.k + '|' + t.sca, () => pipeGeo(v, t.sca)), H ? PIPE : M.mat]);
   const neo = t.neo ? (t.neoS || 0) + 1 : 0;
   if ((K.neoI || 0) !== neo) {
     K.neoI = neo; if (K.neo) { G.remove(K.neo); K.neo = null; }
-    if (neo) { const o = new THREE.Mesh(neonGeo(P), neonMat(neo - 1)); o.userData.fx = true; o.renderOrder = 3; o.castShadow = false; o.visible = false; G.add(o); K.neo = o; }
+    if (neo) { const o = new THREE.Mesh(neonGeo(P, at && at.neon), neonMat(neo - 1)); o.userData.fx = true; o.renderOrder = 3; o.castShadow = false; o.visible = false; G.add(o); K.neo = o; }
   }
   if (K.neo) K.neo.position.y = 0.03 - dy;
 }
 // un pezzo in più sulla scocca; se l'auto è già a pezzi (js/damage.js) va attaccato a quello su cui sta (il baule, il paraurti)
-function part(M, K, id, st, make) {
+function part(M, K, id, st, pezzo, make) {   // pezzo: a quale appartiene, se si sa (js/damage.js)
   if ((K[id + 'N'] || 0) === st) return; K[id + 'N'] = st; const D = M.dmg;
   if (K[id]) { if (K[id].parent) K[id].parent.remove(K[id]); if (D && D.ready) D.def = D.def.filter((e) => e.m !== K[id]); K[id] = null; }
   if (!st) return;
-  const [geo, mat] = make(), o = new THREE.Mesh(geo, mat); o.castShadow = true; M.group.add(o); K[id] = o; if (D && D.ready) D.adopt(o);
+  const [geo, mat] = make(), o = new THREE.Mesh(geo, mat); o.castShadow = true; o.userData.pezzo = pezzo; M.group.add(o); K[id] = o; if (D && D.ready) D.adopt(o);
 }
 export const flameColor = (t) => FLAME[(t && t.fiaS) || 0][1];

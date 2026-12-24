@@ -4,6 +4,7 @@
 // alla forma del veicolo (dove stanno parabrezza, portiere, fari), ognuno con il suo cardine.
 import * as THREE from 'three';
 import { VEHICLES, driveGeo } from './vehicles.js?v=gt64';
+import { autoDi, quandoAuto } from './auto.js?v=gt64';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -23,7 +24,7 @@ export function layoutOf(i) {
   if (v.two) { const P = v.P; return (v.layout = v.layout || { F: P.L / 2, R: -P.L / 2, W: P.W, y0: 0.3, hb: 0.9, hr: P.hr, eng: [0, 0.55, 0.1], hood: null, doors: [], dy: [0, 0], bf: null, br: null, trunk: null }); }
   if (v.layout) return v.layout;
   const P = v.P, F = P.L / 2, R = -F, W = P.W, hf = P.hh - P.nose * 0.55, tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);
-  const bz = F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = F - P.dA - 0.12, d3 = R + P.eC + 0.2;
+  const bz = P.bz ?? F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = P.zf ?? F - P.dA - 0.12, d3 = P.zd ?? R + P.eC + 0.2;
   const doors = P.two ? [] : P.van || P.bed ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
   const L = { F, R, W, y0: P.y0, hb: P.hb, hr: P.hr, eng: [0, Math.max(P.hh, P.hb) * 0.95, P.dA > 0.5 ? F - Math.min(1.0, P.dA * 0.55) : F - 0.5],
     hood: P.dA > 0.45 && !P.two ? { z0: F - P.dA + 0.04, z1: F - 0.06, y: P.hh - 0.14 } : null,
@@ -31,8 +32,15 @@ export function layoutOf(i) {
    
     bf: P.two ? null : { z: F - 0.3, y: hf - 0.05 }, br: P.two ? null : { z: R + 0.3, y: Math.min(tt - 0.16, P.y0 + 0.5) },
     trunk: !P.two && !P.bed && !P.van && P.eD > 0.3 ? { z0: R + 0.08, z1: R + P.eD - 0.03, y: P.yD - 0.12 } : null };
+  const m = autoDi(P), q = m && m.att.pezzi;   // (gt64) forma disegnata: i pezzi sono già divisi nel file, qui servono cerniere e misure
+  if (q) {
+    if (q.porte && q.porte[0]) L.dy = q.porte[0].y; if (q.cofano) L.hood = { z0: q.cofano.z0, z1: q.cofano.z1, y: q.cofano.y };
+    if (q.baule) { L.trunk = null; L.hatch = { z: q.baule.z1, y: q.baule.y, hy: q.baule.alto }; }
+    if (m.att.motore) L.eng = m.att.motore;
+  }
   return (v.layout = L);
 }
+quandoAuto(() => { for (const v of VEHICLES) if (!v.hero && !v.two && !v.boat && !v.plane && autoDi(v.P)) v.layout = null; });
 // a quale pezzo appartiene un triangolo (centro c, normale n): 0 scocca, 1 cofano, 2-5 portiere, 6 paraurti davanti, 7 dietro, 8 baule
 function partOf(L, cx, cy, cz, nx, ny, nz) {
   if (L.bf && cz > L.bf.z && cy < L.bf.y) return 6;
@@ -104,13 +112,14 @@ function cutGeo(geo, L) {
   return ng;
 }
 // divide una mesh (anche con più materiali) in pezzi: restituisce Map id → geometria (posizioni a riposo, nel sistema del gruppo)
+// le forme disegnate (js/auto.js) dicono già di ogni triangolo a che pezzo appartiene (userData.pz)
 function splitGeo(geo, L) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
+  const g = geo.index ? geo.toNonIndexed() : geo, PZ = geo.userData.pz;
   const pos = g.attributes.position.array, nT = pos.length / 9;
   const groups = g.groups.length ? g.groups : [{ start: 0, count: nT * 3, materialIndex: 0 }];
   const mat = new Uint8Array(nT); for (const gr of groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
   const PM = g.attributes.pm && g.attributes.pm.array, pid = new Uint8Array(nT), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let t = 0; t < nT; t++) {
+  if (PZ) pid.set(PZ); else for (let t = 0; t < nT; t++) {
     if (PM && PM[t * 3] > 7) continue;
     const o = t * 9; a.set(pos[o], pos[o + 1], pos[o + 2]); b.set(pos[o + 3], pos[o + 4], pos[o + 5]); c.set(pos[o + 6], pos[o + 7], pos[o + 8]);
     const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
@@ -163,12 +172,12 @@ export function paneOf(pm, x, z) {
 // Elenco [{ t, glass, pane }] in ordine di distanza: solo le facce verso chi spara (il vetro si passa, la lamiera ferma il colpo)
 export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
   const out = [], v = VEHICLES[veh];
-  const scan = (pos, pm, T, X0 = 0, Z0 = 0) => {
+  const scan = (pos, pm, T, X0 = 0, Z0 = 0, I = null) => {   // I: indici (le forme disegnate); senza, triangoli di fila
     let x0 = ox, y0 = oy, z0 = oz, ex = dx, ey = dy, ez = dz;
     if (T) { _v.set(ox, oy, oz).applyMatrix4(T); _w.set(dx, dy, dz).transformDirection(T); x0 = _v.x; y0 = _v.y; z0 = _v.z; ex = _w.x; ey = _w.y; ez = _w.z; }
-    for (let i = 0; i < pos.length; i += 9) {
-      const q = pm ? pm[i / 3] : 1; if (q > 7) continue;
-      const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], ux = pos[i + 3] - ax, uy = pos[i + 4] - ay, uz = pos[i + 5] - az, wx = pos[i + 6] - ax, wy = pos[i + 7] - ay, wz = pos[i + 8] - az;
+    for (let k = 0, n = I ? I.length : pos.length / 3; k < n; k += 3) {
+      const i = (I ? I[k] : k) * 3, j = (I ? I[k + 1] : k + 1) * 3, l = (I ? I[k + 2] : k + 2) * 3, q = pm ? pm[i / 3] : 1; if (q > 7) continue;
+      const ax = pos[i], ay = pos[i + 1], az = pos[i + 2], ux = pos[j] - ax, uy = pos[j + 1] - ay, uz = pos[j + 2] - az, wx = pos[l] - ax, wy = pos[l + 1] - ay, wz = pos[l + 2] - az;
       const px = ey * wz - ez * wy, py = ez * wx - ex * wz, pz = ex * wy - ey * wx, det = ux * px + uy * py + uz * pz; if (Math.abs(det) < 1e-9) continue;
       const tx = x0 - ax, ty = y0 - ay, tz = z0 - az, a = (tx * px + ty * py + tz * pz) / det; if (a < 0 || a > 1) continue;
       const qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, b = (ex * qx + ey * qy + ez * qz) / det; if (b < 0 || a + b > 1) continue;
@@ -178,7 +187,7 @@ export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
   };
   if (D && D.ready) {
     for (const e of D.def) { const g = e.m.geometry; if (g.index || !e.m.visible || !e.m.parent || !e.m.parent.visible) continue; e.m.updateMatrix(); const T = _m.copy(e.m.matrix); if (e.m.parent !== D.M.group) { e.m.parent.updateMatrix(); T.premultiply(e.m.parent.matrix); } scan(g.attributes.position.array, g.attributes.pm && g.attributes.pm.array, T.clone().invert(), e.toG.elements[12], e.toG.elements[14]); }
-  } else if (!v.hero && !v.two && !v.boat && !v.plane) { const g = driveGeo(veh); scan(g.attributes.position.array, g.attributes.pm.array, null); }
+  } else if (!v.hero && !v.two && !v.boat && !v.plane) { const g = driveGeo(veh); scan(g.attributes.position.array, g.attributes.pm.array, null, 0, 0, g.index && g.index.array); }
   return out.sort((a, b) => a.t - b.t);
 }
 
@@ -200,14 +209,14 @@ export class Dmg {
     this.def = [];   // mesh deformabili: { m, rest (posizioni a riposo), toG (matrice a riposo mesh → gruppo), toM (inversa) }
     for (const m of meshes) {
       const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
-      const big = m.geometry.attributes.position.count > 600;
+      const big = m.geometry.attributes.position.count > 600 && m.userData.pezzo === undefined;
       if (big) {   // scocca: divisa in pezzi (gt52: il taglio di una scocca al suo posto si fa una volta per modello e poi si copia)
         const same = rel.equals(I4), memo = same && SPLIT.get(m.geometry);
         let parts;
         if (memo) parts = memo.map(([id, pg]) => [id, pg.clone()]);   // (memo è un elenco [id, geometria])
         else {
           const geo = m.geometry.clone(); geo.applyMatrix4(rel);
-          const cg = L.doors.length ? cutGeo(geo, L) : geo; parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
+          geo.userData.pz = m.geometry.userData.pz; const cg = L.doors.length && !geo.userData.pz ? cutGeo(geo, L) : geo; parts = splitGeo(cg, L); geo.dispose(); if (cg !== geo) cg.dispose();
           if (same && !this.M.ownGeo) SPLIT.set(m.geometry, [...parts].map(([id, pg]) => [id, pg.clone()]));
         }
         for (const [id, pg] of parts) {
@@ -224,8 +233,8 @@ export class Dmg {
     for (const p of this.parts) { const bb = new THREE.Box3().setFromObject(p.piv), inv2 = new THREE.Matrix4().copy(G.matrixWorld).invert(); p.c = bb.getCenter(new THREE.Vector3()).applyMatrix4(inv2); }
   }
   small(m, rel, inv, pivot) {
-    m.geometry = m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
-    const id = partOf(this.L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0), p = id && pivot(id);
+    m.geometry = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); m.geometry.computeBoundingBox(); const c = m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(rel);
+    const id = m.userData.pezzo ?? partOf(this.L, c.x, c.y, c.z, Math.sign(c.x), 0.2, 0), p = id && pivot(id);   // pezzo: chi lo monta dice dove sta
     if (p) p.attach(m);
     m.updateMatrixWorld(true);
     const toG = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);

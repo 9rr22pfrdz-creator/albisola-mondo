@@ -19,13 +19,19 @@ export class Glass {
   geoId(i) {
     let id = this.geo.get(i); if (id !== undefined) return id; id = -1;
     const v = VEHICLES[i], src = v.hero || v.two || v.boat || v.plane ? null : vehHi(i)[0].geo, s = src ? src.userData.gStart : undefined;
-    if (s !== undefined && src.attributes.position.count > s) {
-      const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['pm', 1]]) g.setAttribute(k, new THREE.BufferAttribute(src.attributes[k].array.slice(s * n), n));
+    const I = src && src.index;   // (gt64) forme disegnate: indicizzate, i vetri sono gli ultimi indici; la mesh comune non ha indici e si aprono
+    if (s !== undefined && (I ? I.count : src.attributes.position.count) > s) {
+      const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['pm', 1]]) {
+        const A = src.attributes[k].array; let a; if (!I) a = A.slice(s * n); else { a = new Float32Array((I.count - s) * n); for (let q = s, o = 0; q < I.count; q++) for (let c = 0; c < n; c++) a[o++] = A[I.array[q] * n + c]; }
+        g.setAttribute(k, new THREE.BufferAttribute(a, n));
+      }
       try { id = this.mesh.addGeometry(g); } catch (e) { console.warn('vetri: mesh piena', v.k); }
       g.dispose();
     }
     this.geo.set(i, id); return id;
   }
+  // le forme di questi veicoli sono cambiate (js/auto.js): via i vetri vecchi, quelli in vista si riprendono al prossimo fotogramma
+  rifai(veh) { for (const i of veh) { const id = this.geo.get(i); if (id >= 0) { for (const [k, e] of this.on) { for (const q of e.ids) this.drop(q); this.on.delete(k); } } this.geo.delete(i); } }
   take(gid) {
     let id = this.free.pop(); if (id === undefined) { if (this.n >= MAX) return -1; id = this.mesh.addInstance(gid); this.n++; } else { this.mesh.setGeometryIdAt(id, gid); this.mesh.setVisibleAt(id, true); }
     return id;
