@@ -567,6 +567,8 @@ export class Parts {
       while (this.list.length > 16) { const old = this.list.shift(); this.drop(old); }
     }
   }
+  // (gt67) il veicolo prende un modello migliore, con la sua vernice (js/main.js, rifaiModello): i pezzi già volati via tengono il loro colore
+  vernice(vecchia, nuova) { const di = (m) => (m === vecchia ? nuova : m); for (const e of this.list) e.o.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(di) : di(o.material); }); }
   drop(e) { this.scene.remove(e.o); e.o.traverse((m) => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
   update(dt, cam) {
     const dq = new THREE.Quaternion(), ax = new THREE.Vector3();

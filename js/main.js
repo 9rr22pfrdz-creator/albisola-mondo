@@ -913,7 +913,7 @@ const tutti = () => [NOW, ...LEFT.map((o) => o.M), ...traffic.cars.map((c) => c.
 function rifaiModello(M) {
   const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => p.kind === 'door' && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c); N.wheels.forEach((w, i) => { const q = M.wheels[i]; if (q && !w.prop) { w.spin.rotation.x = q.spin.rotation.x; w.steer.rotation.y = q.steer.rotation.y; } });
   G.clear(); for (const o of N.group.children.slice()) G.add(o); G.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.userData.look = {};
-  const u = M.dmg; Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); freeCarMat(old); if (s) dmgOf(M).restore(s);
+  const u = M.dmg; Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); PARTS.vernice(old, M.mat); freeCarMat(old); if (s) dmgOf(M).restore(s);
   for (const [id, a] of aperte) { const p = dmgOf(M).door(id); if (p) { p.ang = a; p.piv.rotation[p.h.ax] = a * p.h.s; } }
   if (u) { for (const q of traffic.cars) if (q.dmg === u) q.dmg = M.dmg; }   // il traffico tiene i danni anche sulla sua scheda
 }
