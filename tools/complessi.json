@@ -4,7 +4,7 @@
  "complessi": [
   {
    "id": "officine",
-   "nome": "Centro commerciale Le Officine",
+   "nome": "Centro commerciale I Cantieri",
    "fonti": "OpenStreetMap (way 177974279 e quelle in «vie», negozi e livelli), ortofoto 2022 (stalli, corsie, tetti, ombre per le altezze), DTM e DB Topografico (quote a terra). Ribassamento del parcheggio coperto e colori: stimati",
    "o": [-4079.87, 4235.38],
    "u": [0.74941, -0.6621],
@@ -54,12 +54,12 @@
     {"id": "scala4", "n": "scala e ascensore del tetto est", "r": [[95, 9.5], [106, 9.5], [106, 15], [95, 15]], "y0": 20.8, "y1": 24, "fh": 3.2, "c": "#d9d4c8", "u": 7, "vetrine": []}
    ],
    "negozi": [
-    ["nucleo", "Pittarello", "shoes", 45.5, 7.7], ["nucleo", "Brico Fai da te", "hardware", 17.1, 8], ["nucleo", "Padovani alle officine", "pharmacy", 143.1, 8],
-    ["sw", "Euronics", "electronics", 33, 24.3], ["sw", "Poltronesofà", "furniture", 33, 46.9], ["sw", "Maisons du Monde", "furniture", 33, 67.9],
-    ["ne", "Sushiko", "restaurant", 96.2, 10], ["ne", "Bar Fior di aroma", "cafe", 77.5, 13.9], ["ne", "Fior di grano", "pizzeria", 77.5, 21.2], ["ne", "Old Wild West", "restaurant", 77.5, 35.9],
-    ["ne", "Le Officine Parrucchieri", "hairdresser", 77.5, 51.4], ["ne", "Lube Centro Cucine", "kitchen", 77.5, 60.1], ["ne", "Per Dormire", "bed", 77.5, 68.5],
-    ["ne", "Conad", "supermarket", 135.4, 4], ["ne", "Parafarmacia Conad", "pharmacy", 152.5, 4],
-    ["uffici", "Centro Medico Minerva", "clinic!", 85, 31], ["albergo", "Officine del Gusto", "restaurant", 119.5, -34.4], ["albergo", "Ideahotel", "hotel!", 119.4, -48]
+    ["nucleo", "Imbianchello", "shoes", 45.5, 7.7], ["nucleo", "Cricco Fai da solo", "hardware", 17.1, 8], ["nucleo", "Vicentini ai cantieri", "pharmacy", 143.1, 8],
+    ["sw", "Liretronica", "electronics", 33, 24.3], ["sw", "Sgabellepuff", "furniture", 33, 46.9], ["sw", "Cabanes du Coin", "furniture", 33, 67.9],
+    ["ne", "Sushetto", "restaurant", 96.2, 10], ["ne", "Bar Fior di moka", "cafe", 77.5, 13.9], ["ne", "Fior di grana", "pizzeria", 77.5, 21.2], ["ne", "Young Tame East", "restaurant", 77.5, 35.9],
+    ["ne", "I Cantieri Parrucchieri", "hairdresser", 77.5, 51.4], ["ne", "Unto Centro Cucine", "kitchen", 77.5, 60.1], ["ne", "Per Russare", "bed", 77.5, 68.5],
+    ["ne", "Comare", "supermarket", 135.4, 4], ["ne", "Parafarmacia Comare", "pharmacy", 152.5, 4],
+    ["uffici", "Centro Medico Giunone", "clinic!", 85, 31], ["albergo", "Cantieri del Gusto", "restaurant", 119.5, -34.4], ["albergo", "Fissahotel", "hotel!", 119.4, -48]
    ],
    "piani": [
     {"n": "piazza Marco Biagi", "k": "pave", "gente": 1, "y": 15, "sp": 0.5, "r": [[33, 0], [106, 0], [106, 10], [77.5, 10], [77.5, 100], [77.5, 106.9], [35.5, 106.9], [35.5, 100], [33, 100]]},

@@ -1955,7 +1955,9 @@ function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').cla
 function netReady() {
   const j = traffic.raw; if (!j) return; traffic.raw = null; crowd.passi.j = j; NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
   MAPV.setNet(j); NAV.router = new Router(j);
-  if (G.nav && Array.isArray(G.nav)) navSet(G.nav[0], G.nav[1], G.nav[2]);
+  if (G.nav && Array.isArray(G.nav)) {   // il nome si rilegge dal posto: nelle partite salvate prima di gt64 è ancora quello di allora
+    const [x, z, n] = G.nav, L = poiAll().filter((q) => Math.abs(q.x - x) < 1 && Math.abs(q.z - z) < 1); navSet(x, z, n && n !== 'Punto scelto' && L.length && !L.some((q) => q.n === n) ? L[0].n : n);
+  }
   if (MAP.open) mapDraw();
 }
 // ---------------- suoni della città (gt45): il traffico vicino (rombo e l'auto che passa, col Doppler), il brusio di fondo

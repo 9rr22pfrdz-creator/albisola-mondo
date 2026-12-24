@@ -2,19 +2,21 @@
 // sparirono quasi 300, officine e concessionari compresi, per un indice sfalsato in build_world.py).
 // Uso: node tools/controlla.mjs [commit]   (predefinito origin/main; da lanciare dopo tutti gli altri strumenti, prima di pubblicare)
 // Esce con errore se manca un'officina, un gommista o un concessionario che c'era, se un'officina è rimasta senza portone, se un
-// concessionario è rimasto senza porta, o se è sparito più dell'1% dei negozi. Un negozio si ritrova per nome e tipo entro 60 m.
+// concessionario è rimasto senza porta, se è sparito più dell'1% dei negozi o se è rimasto un nome da cambiare (tools/nomi.mjs).
+// Un negozio si ritrova per nome e tipo entro 60 m; i nomi della versione pubblicata passano prima dalla tabella dei nomi inventati.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), ref = process.argv[2] || 'origin/main';
 const { findGarages, GKIND } = await import(pathToFileURL(path.join(root, 'js/garages.js')).href);
+const { inventa } = await import(pathToFileURL(path.join(root, 'tools/nomi.mjs')).href);
 const git = (...a) => execFileSync('git', a, { cwd: root, maxBuffer: 1 << 30 });
 const AUTO = new Set(['car', 'motorcycle', ...Object.keys(GKIND)]);
 function shops(d, t, out) {
   for (const b of d.b || []) (b.ed || []).forEach((e, q) => {
     const n = b.r.length / 2, w = ((q + 1) % n) * 2;
-    for (const s of (e && e[3]) || []) out.push({ n: s[0], k: s[3], t, b: b.id, q, x: b.r[q * 2] + (b.r[w] - b.r[q * 2]) * s[1], z: b.r[q * 2 + 1] + (b.r[w + 1] - b.r[q * 2 + 1]) * s[1] });
+    for (const s of (e && e[3]) || []) out.push({ n: inventa(s[0]) ?? s[0], k: s[3], t, b: b.id, q, x: b.r[q * 2] + (b.r[w] - b.r[q * 2]) * s[1], z: b.r[q * 2 + 1] + (b.r[w + 1] - b.r[q * 2 + 1]) * s[1] });
   });
   return out;
 }
@@ -45,5 +47,6 @@ if (conc.length) bad.push('concessionari senza porta: ' + conc.map(js).join('; '
 const la = lost.filter((s) => AUTO.has(s.k)); if (la.length) bad.push('spariti: ' + la.map(js).join('; '));
 if (lost.length > was.length * 0.01) bad.push(`troppi negozi spariti: ${lost.length}`);
 try { execFileSync('python3', ['tools/lontano.py', '--prova'], { cwd: root }); } catch (e) { bad.push('mondo lontano di un\'altra generazione rispetto ai riquadri (gt60): python3 tools/lontano.py'); }
+try { execFileSync('node', ['tools/nomi.mjs', '--prova'], { cwd: root }); } catch (e) { bad.push('nomi da cambiare o senza nome inventato: node tools/nomi.mjs\n' + String(e.stdout || e.message)); }
 for (const b of bad) console.log('ERRORE', b);
 if (!bad.length) console.log('tutto a posto'); process.exit(bad.length ? 1 : 0);

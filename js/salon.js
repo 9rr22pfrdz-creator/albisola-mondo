@@ -20,13 +20,13 @@ const _c = new THREE.Color();
 
 // ---------------------------------------------------------------- tipi, servizi e prezzi (una sola fonte: menu e schede della mappa)
 export const SALONN = { parrucchiere: 'Parrucchiere', barbiere: 'Barbiere', estetica: 'Centro estetico' };
-// barbiere: dal nome (barber, barba, uomo) o, per un parrucchiere su quattro dal nome qualunque, dal seme del negozio; i nomi
-// da salone (acconciature, parrucchiera, coiffure, ricci, riflessi…) restano parrucchieri
+// barbiere: dal nome (barber, barba, baffo, uomo) o, per un parrucchiere su quattro dal nome qualunque, dal seme del negozio; i nomi
+// da salone (acconciature, parrucchiera, coiffure, ciuffi, ricci…) restano parrucchieri
 export function salonKind(d) {
   if (d.k === 'beauty') return 'estetica';
   const n = d.n || '';
-  if (/barb|uomo|\bmen\b/i.test(n)) return 'barbiere';
-  if (/acconciatur|parrucchiera|coiff|ricci|riflessi|glamour|vanity|magie|look|donna|lady|anna|patrizia|sara|irene|marcell/i.test(n)) return 'parrucchiere';
+  if (/barb|baffo\b|uomo|\bmen\b/i.test(n)) return 'barbiere';
+  if (/acconciatur|parrucchiera|coiff|ciuff|ricci|riflessi|abbagli|clamour|modesty|abracad|look|donna|lady|lisci|\bemma\b|\belsa\b|mariett/i.test(n)) return 'parrucchiere';
   return rng(d.id + ':tipo')() < 0.25 ? 'barbiere' : 'parrucchiere';
 }
 const CUTS_B = ['corti', 'rasati', 'spettinati', 'riga', 'cresta', 'calvo'];   // il barbiere fa i tagli corti

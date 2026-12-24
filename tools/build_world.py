@@ -2579,7 +2579,7 @@ for (x, z), tg in SHOP_SRC:
         col = {'pharmacy': 0x2e9e48, 'bank': 0x1f4e8c, 'bakery': 0xb8742c, 'hairdresser': 0x9a3c7a, 'supermarket': 0xd9532c, 'tobacco': 0x2b3a67, 'newsagent': 0x2b3a67}.get(sk, pick(SIGN + [0xb3332e, 0x2f7d4f], tg.get('name', ''), sk))
         if bar: col = pick([0x2f6d4f, 0xb3332e, 0x2b5c9e, 0xd9c7a0, 0x8a5a2b, 0xe0e0d8], tg.get('name', ''), 'awn')
         if not only_sign: e['sign'] = col
-        # nome vero se c'è; senza nome resta vuoto e l'insegna porta la parola del mestiere (la sceglie il gioco dal tipo)
+        # nome sulla mappa se c'è (tools/nomi.mjs lo cambia in uno inventato); senza nome resta vuoto e l'insegna porta la parola del mestiere (la sceglie il gioco dal tipo)
         nm = ' '.join((tg.get('name') or tg.get('brand') or '').split())
         sh_ = e.setdefault('shops', [])
         if any(q_[0] == nm[:40] and q_[3].rstrip('!') == sk and abs(t - q_[1]) * e['L'] < 25 for q_ in sh_) and nm: continue   # lo stesso negozio mappato due volte (punto e area)
@@ -3659,8 +3659,7 @@ for tg, p, w in AREAS:
     SPORTS.append((kind, cx, cz, ang, L, W, col, 0, int(tg.get('lanes') or 6), pp.area))
 log('campi sportivi', len(SPORTS), collections.Counter(s[0] for s in SPORTS))
 # distributori di carburante: pensilina (dal DBT se c'è), isole con le colonnine, totem con la marca
-BRAND = dict(eni=(0xf7d117, 0x1a1a1a, 'eni'), agip=(0xf7d117, 0x1a1a1a, 'eni'), ip=(0x0b3d91, 0xe30613, 'IP'), europam=(0x1d4f9c, 0xe2231a, 'Europam'),
-             q8=(0x1d3f8f, 0xf2c200, 'Q8'), tamoil=(0xe2231a, 0xffffff, 'Tamoil'), esso=(0xe2231a, 0x1d3f8f, 'Esso'), metano=(0x2f8f3a, 0xffffff, 'Metano'))
+# (gt64) nomi e colori inventati li mette tools/nomi.mjs (tabella «carburanti» di tools/nomi.json), come per i negozi
 FUEL = []   # (cx, cz, ang, L, W, y, col, col2, testo, [(x,z,a) isole], (tx,tz))
 used_canopy = set()
 def road_clear(x, z, gap=1.2):
@@ -3672,8 +3671,7 @@ def road_clear(x, z, gap=1.2):
 FUEL_SRC = [(NP[k_], tg) for k_, (lo_, la_, tg) in N.items() if tg and tg.get('amenity') == 'fuel']
 FUEL_SRC += [(tuple(np.mean(np.array(wcoords(w_)), 0)), tg) for w_, (nds_, tg) in WAYS.items() if tg.get('amenity') == 'fuel' and len(wcoords(w_)) >= 3]
 for (fx, fz), tg in FUEL_SRC:
-    bk = (tg.get('brand') or tg.get('name') or '').lower()
-    col, col2, txt = next((v for k, v in BRAND.items() if k in bk), (0x2f6f9f, 0xffffff, (tg.get('brand') or tg.get('name') or 'Carburanti')[:14]))
+    col, col2, txt = 0x2f6f9f, 0xffffff, (tg.get('brand') or tg.get('name') or 'Carburanti')[:14].strip()
     best = None
     for ci, (cp, cy) in enumerate(CANOPY):
         d = cp.distance(Point(fx, fz))

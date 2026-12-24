@@ -1,5 +1,5 @@
 // Insegne, tende e vetrine dei negozi.
-// Ogni negozio con un nome (OpenStreetMap) ha la sua insegna: il tipo di attività decide la "famiglia" (caratteri, colori,
+// Ogni negozio con un nome (inventato, tools/nomi.mjs) ha la sua insegna: il tipo di attività decide la "famiglia" (caratteri, colori,
 // forme tipiche), il singolo negozio varia dentro la famiglia con scelte casuali ma fisse (stesso negozio, stessa insegna).
 // Dove il negozio non c'è (gt62) stanno serrande, portoni, finestre con l'inferriata, garage e muro rivestito; qualche bottega senza
 // nome solo fra altri negozi. La merce in vetrina dipende dal mestiere (CELLE).
@@ -143,7 +143,7 @@ const LABEL = { armeria: 'Armeria', pharmacy: 'Farmacia', tobacco: 'Tabacchi', b
   seafood: 'Pescheria', florist: 'Fiori', optician: 'Ottica', jewelry: 'Gioielleria', hardware: 'Ferramenta', laundry: 'Lavanderia', dry_cleaning: 'Lavasecco', books: 'Libreria', stationery: 'Cartoleria',
   beauty: 'Estetica', convenience: 'Alimentari', supermarket: 'Supermercato', pastry: 'Pasticceria', wine: 'Enoteca', car_repair: 'Autofficina', car: 'Automobili', estate_agent: 'Immobiliare',
   insurance: 'Assicurazioni', travel_agency: 'Viaggi', pet: 'Animali', toys: 'Giocattoli', furniture: 'Arredamenti', electronics: 'Elettronica', mobile_phone: 'Telefonia', bicycle: 'Cicli',
-  deli: 'Gastronomia', post_office: 'Poste', clinic: 'Ambulatorio', dentist: 'Dentista', doctors: 'Studio medico', veterinary: 'Veterinario', chemist: 'Profumeria', perfumery: 'Profumeria',
+  deli: 'Gastronomia', post_office: 'Ufficio Postale', clinic: 'Ambulatorio', dentist: 'Dentista', doctors: 'Studio medico', veterinary: 'Veterinario', chemist: 'Profumeria', perfumery: 'Profumeria',
   dairy: 'Latteria', pasta: 'Pasta fresca', tattoo: 'Tattoo', tyres: 'Gommista', motorcycle: 'Moto', variety_store: 'Casalinghi', funeral_directors: 'Onoranze funebri', computer: 'Computer',
   photo: 'Foto', tailor: 'Sartoria', confectionery: 'Dolciumi', kitchen: 'Cucine', bed: 'Materassi', garden_centre: 'Vivaio', sports: 'Sport', pottery: 'Ceramiche', carpenter: 'Falegnameria',
   houseware: 'Casalinghi', doityourself: 'Fai da te', paint: 'Colori', fabric: 'Tessuti', bag: 'Pelletteria', cheese: 'Formaggi', frame: 'Cornici', key_cutter: 'Chiavi', watchmaker: 'Orologiaio',
