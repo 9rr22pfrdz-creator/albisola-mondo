@@ -46,7 +46,7 @@ export class Paracadute {
   // la maniglia: torna true se adesso si apre. Il doppio colpetto di chi si è appena lanciato non vale
   apri() { if (!this.on || this.fase || this.t < PARA.attesa) return false; this.fase = 1; this.ta = 0; this.cad = this.y0 - this.y; this.va = Math.hypot(this.vx, this.vy, this.vz); return true; }
   // metri che servono ad aprire e trovarsi appesi, alla velocità di adesso: le funi, poi si frena a circa cinque volte il peso
-  serve() { const v = Math.hypot(this.vx, this.vy, this.vz); return 12 + v * 0.45 + v * v * 0.0105; }
+  serve() { const v = Math.hypot(this.vx, this.vy, this.vz); return 18 + v * 0.42 + v * v * 0.0048; }
   // w: mondo; ix, iy levetta (iy + = avanti). Torna null, o { v: velocità verso il basso, vo: in piano, acqua, vela } quando si tocca
   step(dt, h, w, ix, iy) {
     this.t += dt; if (this.fase) this.ta += dt; const F = this.fase, R = F ? 3 : 2.6; this.k += (ix - this.k) * Math.min(1, dt * R); this.br += (clamp(-iy, -1, 1) - this.br) * Math.min(1, dt * (F ? 3.2 : 2.2)); const br = this.br, tk = Math.abs(this.k), V = Math.hypot(this.vx, this.vy, this.vz);
@@ -54,7 +54,7 @@ export class Paracadute {
     if (F === 1) { const p = this.u; if (this.ta > 0.34) this.u = Math.min(1, p + dt * clamp(V / 24, 0.45, 1) / 1.05); if (this.u >= 1) this.fase = 2; }
     const u = this.u, op = this.open = F ? u : 0, e = this.e = op * op * (3 - 2 * op), pl = sst(0.6, 1, u);
     if (pl < 1) {   // aria sul corpo: la velocità limite è 55 m/s a pancia in giù, 75 di testa, 45 a braccia larghe; in piano ci si sposta poco, di più in picchiata, all'indietro appena
-      const L = PARA.vt - (br > 0 ? PARA.frena : PARA.picchia) * br, kd = G / (L * L), n = Math.max(1, Math.ceil(dt * 60)), d = dt / n, ar = sst(6, 30, -this.vy) * (1 - e); this.ha -= this.k * 1.2 * Math.max(ar, e) * dt;
+      const L = PARA.vt - (br > 0 ? PARA.frena : PARA.picchia) * br, kd = G / (L * L), n = Math.max(1, Math.ceil(dt * 60)), d = dt / n, ar = sst(6, 30, -this.vy) * (1 - e); this.ha -= this.k * Math.max(ar, e * 1.15) * dt;
       const fw = (br > 0 ? 3.5 - 6 * br : 3.5 - 14 * br) * (1 - e), sn = Math.sin(this.ha), cs = Math.cos(this.ha), lt = this.k * 7 * (1 - e), tx = sn * fw - cs * lt, tz = cs * fw + sn * lt, kv = 0.5 * u * u, am = 70 * sst(0, 0.5, u); let fr = 0;
       for (let i = 0; i < n; i++) {
         const v = Math.hypot(this.vx, this.vy, this.vz) || 1e-3, q = Math.min(1, d * (kd * v + 0.42 * ar)); this.vx += (tx - this.vx) * q; this.vz += (tz - this.vz) * q; this.vy += (-G * (1 - pl) - kd * v * this.vy) * d;
@@ -106,12 +106,13 @@ export class Paracadute {
     this.funi.visible = k < 0.5; this.vela.position.y = 5.4 * (1 - k) ** 1.5 + 0.12 - 1.25 * k; this.vela.position.z = -3.4 * k; this.vela.scale.set(1 - 0.35 * k, 1 - 0.86 * k, 1 - 0.1 * k); if (this.giu > 3.6) this.vela.scale.multiplyScalar(Math.max(0.02, (5 - this.giu) / 1.4));
     if (k >= 1) g.rotation.set(0, this.ha, 0); else g.rotation.set(this.pit * (1 - k), this.ha, this.roll * (1 - k));
   }
+  // interrompe: teletrasporto (tutto via) o morte (morto: a mezz'aria il corpo resta molle; se è morto dell'urto resta steso com'è)
   // chi muore a mezz'aria: la vela se ne va e il corpo, molle, cade col Walker; toccando terra resta steso. Chiamata a ogni fotogramma da js/velivoli.js
   dopo(dt, h, w, morto) {
     if (this.on || !this.stato) return; this.ts += dt; if (!(h.down > 0) || h.rise >= 0 || (!morto && this.stato === 'molle')) { this.stato = ''; if (h.lancio === this.corpo) h.lancio = null; return; }
     if (this.stato === 'molle') { this.vx = h.vx; this.vy = h.vy; this.vz = h.vz; h.vy = Math.max(-PARA.vt, h.vy); if (h.ground || h.swim) this.schianto(h, w, { v: -this.vy, vo: 0, acqua: h.swim }); }
   }
-  via(h, morto) { const su = this.on && morto && this.suolo > 1.5; this.on = false; this.giu = -1; if (this.g) { this.g.visible = false; this.funi.visible = true; } if (h) { h.lancio = null; this.stato = ''; if (su) { this.stato = 'molle'; this.ts = 0; this.fase = 0; this.u = this.e = 0; this.corpo.gv = 0; h.lancio = this.corpo; h.down = h.downT = 1.6; } } }
+  via(h, morto) { if (morto && !this.on && this.stato) return; const su = this.on && morto && this.suolo > 1.5; this.on = false; this.giu = -1; if (this.g) { this.g.visible = false; this.funi.visible = true; } if (h) { h.lancio = null; this.stato = ''; if (su) { this.stato = 'molle'; this.ts = 0; this.fase = 0; this.u = this.e = 0; this.corpo.gv = 0; h.lancio = this.corpo; h.down = h.downT = 1.6; } } }
 }
 const dentro = (x, z, r) => { let k = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const zi = r[i * 2 + 1], zj = r[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (r[j * 2] - r[i * 2]) * (z - zi) / (zj - zi) + r[i * 2]) k = !k; } return k; };
 export function tetto(w, x, z, y) { let b = null; for (const c of w.nearColliders(x, z, 1)) if (c.r && c.y1 !== undefined && c.y1 < y + 1 && (!b || c.y1 > b.y1) && dentro(x, z, c.r)) b = c; return b; }

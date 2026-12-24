@@ -3,13 +3,13 @@
 // strattone, seduto nell'imbracatura con le mani ai comandi, gambe pronte vicino a terra, corpo molle, schianto. Il volo è in js/para.js.
 // Spazio: quello dell'eroe (x a sinistra, y in su, z avanti); a riposo il corpo è in piedi, braccia lungo i fianchi, rotazioni a zero.
 import * as THREE from 'three';
-import { BI, qmul, qax, qrot, qinv, qdir, ik2, add, nrm, cross } from './persona.js?v=gt62';
+import { BI, qmul, qax, qnl, qrot, qinv, qdir, ik2, add, nrm, cross } from './persona.js?v=gt62';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // una posa: [braccio 3, avambraccio 3, coscia 3, stinco 3 (direzioni, lato sinistro: il destro è specchiato), piede disteso, schiena inarcata, testa indietro]; D: il destro, se è diverso
 const P = {
-  arco: { S: [1, 0.12, -0.24, 0.34, 1, 0.16, 0.40, -1, -0.20, 0.20, -0.86, -0.64, 0.75], sc: 0.42, te: 0.62 },
-  giu: { S: [0.46, -1, -0.42, 0.40, -1, -0.10, 0.13, -1, -0.04, 0.09, -1, -0.24, 1.0], sc: 0.12, te: 0.42 },
+  arco: { S: [1, 0.12, -0.24, 0.34, 1, 0.16, 0.42, -1, -0.16, 0.18, -0.66, -0.80, 0.75], sc: 0.42, te: 0.62 },
+  giu: { S: [0.42, -1, -0.46, 0.60, -1, -0.24, 0.13, -1, -0.04, 0.09, -1, -0.24, 1.0], sc: 0.12, te: 0.42 },
   largo: { S: [1, 0.30, 0.06, 0.72, 0.85, 0.34, 0.56, -1, 0.10, 0.34, -1, -0.30, 0.5], sc: 0.12, te: 0.55 },
   stacco: { S: [0.95, 0.42, 0.26, 0.62, 0.72, 0.62, 0.24, -0.86, 0.62, 0.12, -1, -0.42, 0.4], D: [1, 0.18, 0.05, 0.75, 0.55, 0.7, 0.26, -1, -0.10, 0.14, -0.86, -0.70, 0.7], sc: 0.05, te: 0.12 },
   apre: { S: [0.72, 0.95, 0.05, 0.12, 1, 0.30, 0.34, -1, -0.12, 0.18, -0.9, -0.55, 0.8], D: [0.62, -0.62, -0.62, 0.05, -0.92, 0.12, 0.34, -1, -0.12, 0.18, -0.9, -0.55, 0.8], sc: 0.34, te: 0.2 },   // la destra alla maniglia sul fianco, l'altra davanti alla testa a fare pari
@@ -26,14 +26,15 @@ export class Corpo {
   // V (js/para.js): { fase 0 cade, 1 apre, 2 vela; t, ta secondi dal lancio e dalla maniglia; e vela aperta 0..1; k virata, br freno (+) o picchiata (-); vx vy vz; ha rotta;
   // roll, pit della vela; suolo metri sotto i piedi; stato 'vola' | 'molle' | 'schianto' | 'acqua'; pend pendenza sotto (schianto); guarda, alzo: dove guarda la camera }
   constructor(V) { this.V = V; this.o = { S: new Array(13).fill(0), D: new Array(13).fill(0), sc: 0, te: 0 }; this.W = null; this.nuovo = true; this.occhi = [0, 1.6, 0.1]; }
-  via() { this.nuovo = true; this.pt = 0.12; this.vt = 0; this.tw = 0; this.rz = 0; this.vr = 0; this.b = [0, 0]; this.sy = 0; this.sp = 0; this.pz = 0; this.T = 0; this.gir = 0; this.gv = 0; this.ts = 0; }
+  via() { this.nuovo = this.nn = true; this.pt = 0.12; this.vt = 0; this.tw = 0; this.rz = 0; this.vr = 0; this.b = [0, 0]; this.sy = 0; this.sp = 0; this.pz = 0; this.T = 0; this.gir = 0; this.gv = 0; this.ts = 0; }
   corpo(B, A, dt) {
     const V = this.V, W = this.W || (this.W = B.LQ.map(() => [0, 0, 0, 1])), PP = this.P || (this.P = B.LQ.map(() => [0, 0, 0])), o = this.o; this.T += dt; const T = this.T;
     const v = Math.hypot(V.vx, V.vy, V.vz), giu = -V.vy, av = V.vx * Math.sin(V.ha) + V.vz * Math.cos(V.ha), aria = V.stato === 'schianto' || V.stato === 'acqua' ? 0 : Math.min(1.6, (v / 55) ** 2), e = V.fase ? V.e : 0, br = V.br, k = V.k;
     // ---- che posa: pesi continui
     const S0 = P.stacco; for (let i = 0; i < 13; i++) { o.S[i] = S0.S[i]; o.D[i] = S0.D[i]; } o.sc = S0.sc; o.te = S0.te;
     const arco = Math.min(sst(4, 17, v), sst(0.12, 0.95, V.t)); mesci(o, P.arco, arco); mesci(o, P.giu, sst(0.05, 1, -br) * arco); mesci(o, P.largo, sst(0.05, 1, br) * arco * (V.fase ? 1 - e : 1));
-    const pr = V.fase ? 1 : 0, mano = V.fase ? sst(0, 0.2, V.ta) * (1 - sst(0.34, 0.75, V.ta)) : 0; mesci(o, P.apre, mano); const sed = pr * sst(0.42, 1.25, V.ta); mesci(o, P.seduto, sed);
+    const pr = V.fase ? 1 : 0, mano = V.fase ? sst(0, 0.26, V.ta) * (1 - sst(0.36, 0.8, V.ta)) : 0; mesci(o, P.apre, mano); if (mano > 0) o.D[5] += 1.3 * Math.sin(Math.PI * mano) * (1 - 0.4 * mano);   // la mano ci arriva passando davanti al petto: il gomito non si ribalta mai
+    const sed = pr * sst(0.42, 1.25, V.ta); mesci(o, P.seduto, sed);
     // vicino a terra, piano: gambe sotto. Coi piedi pronti anche chi salta da pochi metri senza aprire
     const tti = V.stato === 'vola' && giu > 0.5 ? V.suolo / giu : 9; this.pz += ((V.fase === 2 ? sst(1.5, 0.45, tti) : v < 21 ? sst(0.95, 0.35, tti) : 0) - this.pz) * Math.min(1, dt * 9); mesci(o, P.piedi, this.pz * (V.fase ? 1 : 0.9));
     if (V.stato === 'molle') mesci(o, P.molle, sst(0, 0.35, V.ts)); const st = V.stato === 'schianto', aq = V.stato === 'acqua'; let bal = 0; if (st || aq) { this.ts += dt; const u = this.ts; bal = st ? Math.max(0, Math.sin(clamp(u / 0.52, 0, 1) * Math.PI)) * clamp((V.urto - 14) / 60, 0, 0.55) : 0; mesci(o, P.molle, 0.6 * sst(0.04, 0.2, u) * (1 - sst(0.3, 0.55, u))); mesci(o, P.terra, Math.max(1 - sst(0.05, 0.2, u), sst(0.36, 0.6, u)) * sst(0, 0.05, u)); }
@@ -48,7 +49,7 @@ export class Corpo {
     let tp, w, z; if (V.stato === 'molle') { this.gv += (1.5 * sst(3, 14, v) - this.gv) * Math.min(1, dt); this.pt += this.gv * dt; this.vt = 0; tp = this.pt; w = 0; z = 1; }
     else if (st || aq) { tp = Math.PI / 2 + (st ? V.pend : 0); w = 26; z = 1; }
     else if (V.fase && V.ta > 0.4) { tp = V.pit * 0.55 - 0.10 * this.pz; w = 4.6 + 2 * e; z = 0.3 + 0.35 * sst(1.6, 4, V.ta); }
-    else { const f = Math.atan2(giu, Math.max(0.01, av)), c = 1.5 + 0.78 * Math.max(0, -br) - 0.16 * Math.max(0, br); tp = 0.16 + (clamp(f, -0.2, 1.7) - 0.16) * sst(3, 13, v); tp += (c - tp) * sst(10, 34, giu); tp += (0.12 - tp) * this.pz; w = 4.4; z = 0.85; }
+    else { const f = Math.atan2(giu, Math.max(0.01, av)), c = 1.5 + 0.92 * Math.max(0, -br) - 0.16 * Math.max(0, br); tp = 0.16 + (clamp(f, -0.2, 1.7) - 0.16) * sst(3, 13, v); tp += (c - tp) * sst(10, 34, giu); tp += (0.12 - tp) * this.pz; w = 4.4; z = 0.85; }
     const G = Math.PI * 2; if (st || aq || V.fase) { while (this.pt - tp > Math.PI) this.pt -= G; while (this.pt - tp < -Math.PI) this.pt += G; }
     if (w) { const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { this.vt += (w * w * (tp - this.pt) - 2 * z * w * this.vt) * h; this.pt += this.vt * h; } if (!st && !aq && V.fase) { this.pt = clamp(this.pt, -1.1, 2.4); } }
     const tw = st || aq ? 0 : kv * 0.55 * (1 - e) + (V.stato === 'molle' ? 0.5 * Math.sin(V.ts * 1.7) : 0.05 * g * Math.sin(T * 1.7)); this.tw += (tw - this.tw) * Math.min(1, dt * 6); this.rz += (V.roll * (st || aq ? 0 : 1) - this.rz) * Math.min(1, dt * 5);
@@ -74,10 +75,12 @@ export class Corpo {
         const m = this.b[j], osc = 0.012 * Math.sin(T * 3.1 + j * 2), Tm = add(sh, qrot(C, [x * (0.03 + 0.07 * m), 0.43 - 0.80 * m + osc, 0.10 + 0.10 * Math.sin(m * Math.PI) + 0.02])), hx = nrm(qrot(C, [0.5 + 0.5 * m, 0, x * (-1 + 1.6 * m)])), r = ik2(sh, Tm, B.l('fore' + s), B.l('hand' + s) + 0.075, hx, -1), iq = qinv(C);
         const d1 = qrot(iq, qrot(r[0], GIU)), d2 = qrot(iq, qrot(r[1], GIU)); a = nrm(add(a.map((v) => v * (1 - mani)), d1, mani)); b = nrm(add(b.map((v) => v * (1 - mani)), d2, mani));
       }
-      const h = nrm(add([0.06, 0, -0.10 * x], cross(b, a))), u = W[BI['uarm' + s]], f = W[BI['fore' + s]]; qmul(u, C, qdir(a, h)); qmul(f, C, qdir(b, h)); qmul(W[BI['hand' + s]], f, qax(0, 0, 1, x * ((0.28 * g + aria * 0.07 * Math.sin(T * 91 + x)) * (1 - mani))));
+      const h = nrm(add([0.05, 0, -0.22 * x], cross(b, a))), u = W[BI['uarm' + s]], f = W[BI['fore' + s]]; qmul(u, C, qdir(a, h)); qmul(f, C, qdir(b, h)); qmul(W[BI['hand' + s]], f, qax(0, 0, 1, x * ((0.28 * g + aria * 0.07 * Math.sin(T * 91 + x)) * (1 - mani))));
       B.fingers(A, s, Math.max(mani * 0.92, x < 0 ? mano : 0, 0.10 + 0.2 * (1 - arco)));
     }
-    for (const n of TUTTE) { const i = BI[n], b = bd[i]; if (b.p < 0) copia(A.Q[i], W[i]); else qmul(A.Q[i], qinv(W[b.p]), W[i]); }
+    const Z = this.Z || (this.Z = B.LQ.map(() => [0, 0, 0, 1])); for (const n of TUTTE) { const i = BI[n], b = bd[i]; if (b.p < 0) copia(Q1, W[i]); else qmul(Q1, qinv(W[b.p]), W[i]); const z = Z[i];
+      // nessun osso scatta: al massimo 11 gradi in un sessantesimo (il doppio nell'urto)
+      if (!this.nn) { const d = Math.min(1, Math.abs(z[0] * Q1[0] + z[1] * Q1[1] + z[2] * Q1[2] + z[3] * Q1[3])), a = 2 * Math.acos(d), m = (st || aq ? 24 : 11.5) * dt; if (a > m) qnl(Q1, z, Q1, m / a); } copia(z, Q1); copia(A.Q[i], Q1); } this.nn = false;
     A.H[0] = Hp[0] / B.legL; A.H[1] = (Hp[1] - B.hipY) / B.legL; A.H[2] = Hp[2] / B.legL;
     const t = PP[BI.head], oc = add(t, qrot(W[BI.head], [0, 0.09, 0.10])); this.occhi[0] = oc[0]; this.occhi[1] = oc[1]; this.occhi[2] = oc[2];
   }
