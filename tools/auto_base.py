@@ -32,14 +32,14 @@ def smin(a, b, r, m=2.3):
 
 # ---- viste: come si proietta un punto del piano sulla superficie. a3: piano -> raggio (origine, direzione verso dentro); a2: punto -> piano
 class Vista:
-    def __init__(s, tipo, c=0.): s.t = tipo; s.c = c
+    def __init__(s, tipo, c=0.): s.t = tipo; s.c, s.l = c if isinstance(c, tuple) else (c, 2.2); s.fronte, s.dietro = s.c > 0, s.c < 0   # l: quanto sono lunghi i raggi del giro (di più, se l'asse sta lontano dal muso)
     def raggio(s, q):
         u, v = np.asarray(q, float).T; o = np.zeros(len(u)); i = np.ones(len(u))
         if s.t == 'fianco': return np.stack([o + 1.3, v, u], 1), np.stack([-i, o, o], 1), 1.3      # (z, y)
         if s.t == 'davanti': return np.stack([u, v, o + 3.5], 1), np.stack([o, o, -i], 1), 3.
         if s.t == 'dietro': return np.stack([u, v, o - 3.5], 1), np.stack([o, o, i], 1), 3.
         if s.t == 'alto': return np.stack([u, o + 2.4, v], 1), np.stack([o, -i, o], 1), 2.2          # (x, z)
-        if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * 2.2, -d, 2.2   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
+        if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * s.l, -d, s.l   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
     def a2(s, p):
         x, y, z = np.asarray(p, float).T
         return np.stack(dict(fianco=(z, y), davanti=(x, y), dietro=(x, y), alto=(x, z), giro=(np.arctan2(np.maximum(x, 0.), z - s.c), y))[s.t], 1)   # x mai sotto zero: dietro, sulla mezzeria, l'angolo salterebbe da pi a -pi
@@ -238,7 +238,9 @@ class Falda:
                 if o: P3[i] = V3[o[0]]
                 else: nuovi.append(i)
             usa = np.zeros(len(uv), bool); usa[f.ravel()] = True; nuovi = [i for i in nuovi if usa[i]]
-            if nuovi: P3[nuovi] = S.punto(s.v, uv[nuovi])
+            if nuovi:
+                p = S.punto(s.v, uv[nuovi]); e = np.roll(con, -1, 0) - con; t = np.clip(((uv[nuovi][:, None] - con) * e).sum(2) / np.maximum((e * e).sum(1), 1e-14), 0, 1); d = np.linalg.norm(uv[nuovi][:, None] - con - t[..., None] * e, axis=2); j = d.argmin(1); r = np.arange(len(j)); w = s.con[j] + t[r, j][:, None] * (np.roll(s.con, -1, 0) - s.con)[j]
+                k = (d[r, j] < .012) & (np.linalg.norm(p - w, axis=1) > .06); p[k] = w[k]; P3[nuovi] = p   # sulla corda di una cresta, che passa sopra la pelle, il raggio la manca e tocca l'altro versante: il punto resta sulla corda
             e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0); e = e[~(orlo[e[:, 0]] & orlo[e[:, 1]] & (np.abs(e[:, 0] - e[:, 1]) <= 1))]
             um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
             if s.torce and prova < 4:

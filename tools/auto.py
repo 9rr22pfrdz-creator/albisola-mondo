@@ -41,7 +41,7 @@
 #   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
 #   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio. estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
 #   ala      una voce o una lista: tipo 'tetto' (di norma); 'alta' (x mezza larghezza, y, z, corda, spessa, inclina, cala, montanti=(x...), paratie, col, mcol, largo_m, sotto); 'labbro' sullo spigolo della coda (x, lungo, alto, largo, col; z: un secondo labbro più avanti; punta=1: ai capi si spegne nella lamiera)
-#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto
+#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto; un asse lontano vede anche il lato interno dei parafanghi e vuole raggi più lunghi: ((-.7, 3.1), -1.2)
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
 QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
@@ -138,7 +138,7 @@ class Auto:
         s.P, s.T, s.K, s.S = P, T, {**LIVELLI[livello], **(T.get(livello) or {})}, DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi, s.sbieco = [], [], [], None; s.ap = T['aperta'] if P.get('aperta') else None; s.SV = s.S; s.do = T.get('dorso'); s.co = {**dict(pannello=POR, inserto=INS, bracciolo=BRA), **T.get('interni', {})}
         if s.ap: s.S = DueVolumi(P, T, s.ap)   # senza tetto: SV, la pelle chiusa, resta solo per il parabrezza
         for q in (s.S, s.SV): q.corda, q.torce, q.liscia = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015)
-        s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = [Vista('giro', c) for c in T.get('viste', (1.0, -1.2))]; s.file(); s.linee(); s.fianco(); s.sopra_(); s.do and s.dorso_(); s.muso(); s.coda(); s.specchio(); s.barre(); s.ap and s.vasca()
+        s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = [Vista('giro', c) for c in T.get('viste', (1.0, -1.2))]; s.VM.fronte, s.VM.dietro = True, False; s.file(); s.linee(); s.fianco(); s.sopra_(); s.do and s.dorso_(); s.muso(); s.coda(); s.specchio(); s.barre(); s.ap and s.vasca()
         for a in s.ali(): s.alettone(a) if a.get('tipo', 'tetto') == 'tetto' else s.ala_alta(a) if a['tipo'] == 'alta' else s.codino(a)
         if s.K['minuti']: s.minuti(); s.vani()
         elif T.get('motore_vista') and s.K['fuga']: s.motore_dietro()
@@ -385,6 +385,7 @@ class Auto:
         S, T = s.S, s.T; hi = s.K['minuti']; c = s.lin(T['coperchio'], AL) if T.get('coperchio') else np.concatenate([s.tf, s.df]); z1, z0 = float(c[:, 2].max()) - .06, float(c[:, 2].min()) + .05; x = min(.52, float(c[:, 0].max()) - .06); y = lambda z, d: float(S.sopra(0, z)) - d; zc = (z0 + z1) / 2; k = min(.30, (z1 - z0) / 2 - .03); a, b = T.get('motore_col', ((84, 86, 90), (112, 114, 118))); yb = min(y(z0, .30), y(z1, .30)); q = lambda za, zb, d: [(za, yb), (za, y(za, d)), (zb, y(zb, d)), (zb, yb)]
         s.Z.quad((0, yb, z0), (0, yb, z1), (x, yb, z1), (x, yb, z0), col=NERO, buio=.7)
         if hi: L = np.array([(0, y(z1, .02) - .02, z1), (x, y(z1, .06) - .02, z1), (x, y(z0, .06) - .02, z0), (0, y(z0, .02) - .02, z0)]); s.Z.rete(np.stack([L * [1, 0, 1] + [0, yb, 0], L], 1), col=NERO, buio=.7)
+        else: s.Z.quad((0, yb, z1), (x, yb, z1), (x, y(z1, .06) - .02, z1), (0, y(z1, .02) - .02, z1), col=NERO, buio=.7)   # dal finestrino non si vede il motore
         cuscino(s.Z, q(zc - k, zc + k, .11), -.02 if hi else 0, .13, a, tondo=.02, hi=hi); cuscino(s.Z, q(zc - k * .85, zc + k * .85, .15), .17, .31, b, tondo=.02, hi=hi)
         if hi: cuscino(s.Z, [(zc - k * .5, y(zc - k * .5, .115)), (zc - k * .5, y(zc - k * .5, .075)), (zc + k * .5, y(zc + k * .5, .075)), (zc + k * .5, y(zc + k * .5, .115))], .02, .20, (40, 41, 44), tondo=.02)
     def bagagliaio(s):   # piano all'altezza della soglia, fianchi fino alla cintura, soglia nera
@@ -483,10 +484,10 @@ class Auto:
         # ovale=(x, y, mezza larghezza, mezza altezza[, quadro]), 2 tondo, 4 quasi un rettangolo; aste=[(x, larga, sotto, sopra), ...]: barrette in piedi, una diversa dall'altra (x = 0: quella in mezzo; ('f', z, larga, sotto, sopra): oltre lo spigolo);
         # in più copie=[(dx, dy), ...]: lo stesso disegno ripetuto, spostato
         if 'aste' in a:
-            t = 'd' if vista.c > 0 or vista.t == 'davanti' else 'r' if vista.t in ('giro', 'dietro') else 'f'; out = []
+            t = 'd' if vista.fronte or vista.t == 'davanti' else 'r' if vista.t in ('giro', 'dietro') else 'f'; out = []
             for q in a['aste']: v, x, l, y0, y1 = (t, *q) if len(q) == 4 else q; x0, x1 = (0. if v != 'f' and abs(x) < 1e-6 else x - l / 2), x + l / 2; c = Contorno([(v, x0, y0), (v, x1, y0), (v, x1, y1), (v, x0, y1)]); c.fine = .2; out.append(c)
             return out
-        t = {'fianco': 'f', 'davanti': 'd', 'dietro': 'r', 'alto': 't'}.get(vista.t) or ('d' if vista.c > 0 else 'r'); out = []
+        t = {'fianco': 'f', 'davanti': 'd', 'dietro': 'r', 'alto': 't'}.get(vista.t) or ('d' if vista.fronte else 'r'); out = []
         for dx, dy in a.get('copie', ((0, 0),)):
             if 'ovale' in a:
                 x, y, rx, ry, k = (*a['ovale'], 2.)[:5]; mezza = abs(x + dx) < 1e-9 and t in 'dr'; w = np.linspace(math.pi / 2, -math.pi / 2, 17) if mezza else np.arange(32) / 32 * 2 * math.pi; e = lambda v: np.sign(v) * np.abs(v)**(2 / k); q = [(t, max(0., x + dx + rx * float(e(np.cos(u)))) if mezza else x + dx + rx * float(e(np.cos(u))), y + dy + ry * float(e(np.sin(u)))) for u in w]
@@ -495,7 +496,7 @@ class Auto:
             q = Contorno(q); q.fine = .4 if 'ovale' in a or 'curva' in a else 1.; out.append(q)   # il tondo si vede: più punti
         return out
     def morbida(s, q, vista, mezza):   # curva morbida per i punti dati (Catmull-Rom); mezza: agli estremi arriva dritta sulla mezzeria
-        u = math.pi if vista.c < 0 else 0.; g = np.concatenate([[[2 * u - q[1][0], q[1][1]]], q, [[2 * u - q[-2][0], q[-2][1]]]]) if mezza else np.concatenate([q[-1:], q, q[:2]]); out = []
+        u = math.pi if vista.dietro else 0.; g = np.concatenate([[[2 * u - q[1][0], q[1][1]]], q, [[2 * u - q[-2][0], q[-2][1]]]]) if mezza else np.concatenate([q[-1:], q, q[:2]]); out = []
         for i in range(1, len(g) - 2):
             for t in np.linspace(0, 1, 8, endpoint=False): out.append(tuple(.5 * (2 * g[i] + (g[i + 1] - g[i - 1]) * t + (2 * g[i - 1] - 5 * g[i] + 4 * g[i + 1] - g[i + 2]) * t**2 + (3 * g[i] - g[i - 1] - 3 * g[i + 1] + g[i + 2]) * t**3)))
         return out + [tuple(g[-2])] if mezza else out
@@ -512,7 +513,7 @@ class Auto:
                         if not m.any(): continue
                         xa, xb = xx[m].min(), xx[m].max(); xa = 0 if abs(xa) < 1e-3 else xa + .004; xb = min(xb, a.get('fino', 9)); h *= alt; e = np.linspace(xa, xb - .004, 6 if s.K['minuti'] else 3); f.regione(s.S.punto(vista, np.concatenate([np.stack([e, y + fr * e / u[0] - h / 2], 1), np.stack([e, y + fr * e / u[0] + h / 2], 1)[::-1]])), **listello)
                     for x, h in a.get('pali', ())[::s.K['stecche']]:
-                        x0, x1 = (x - h * alt / 2, x + h * alt / 2) if vista is AL else [float(vista.a2([s.S.punto(FI if vista is FI else DA if vista.c > 0 else RE, [(x + k * h * alt / 2, (l[1] + u[1]) / 2)])[0]])[0][0]) for k in (-1, 1)]; yy = np.linspace(l[1], u[1], 80); m = dentro(np.stack([yy * 0 + (x0 + x1) / 2, yy + 1e-4], 1), uv)
+                        x0, x1 = (x - h * alt / 2, x + h * alt / 2) if vista is AL else [float(vista.a2([s.S.punto(FI if vista is FI else DA if vista.fronte else RE, [(x + k * h * alt / 2, (l[1] + u[1]) / 2)])[0]])[0][0]) for k in (-1, 1)]; yy = np.linspace(l[1], u[1], 80); m = dentro(np.stack([yy * 0 + (x0 + x1) / 2, yy + 1e-4], 1), uv)
                         if m.any(): e = np.linspace(yy[m].min() + .003, yy[m].max() - .003, 4 if s.K['minuti'] else 2); f.regione(s.S.punto(vista, np.concatenate([np.stack([e * 0 + x0, e], 1), np.stack([e * 0 + x1, e], 1)[::-1]])), **listello)
                 if 'fendi' in a and s.K['fuga']: x, y, r = a['fendi']; s.conca(f, DA, x, s.q(y), r, g, pez=6)
     # ---- parabola: ghiera chiara, conca che specchia, lampada. g0: la quota del fondo attorno; davanti l'asse guarda un po' più avanti della lamiera
