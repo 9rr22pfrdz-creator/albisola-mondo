@@ -697,7 +697,7 @@ class Auto:
             u = x / a['x']; k = 1 - .30 * u**4; z0 = zt + a['davanti']; z1 = zt - a['lungo'] * k + .02 * u**2; y0 = float(S.punto(AL, [(x, z0)])[0][1]); y1 = float(S.punto(AL, [(x, zt + .02)])[0][1]) - a['scende'] - .02 * u**4; h = a['h'] * (1 - .35 * u**4)
             yb = y1 - h; pr = S.punto(RE, [(x, min(yb - .012, s.q(a.get('sotto', 1.33))))])[0]
             G.append([(x, y0 + .001, z0), (x, y0 * .45 + y1 * .55 + a['h'] * .35, z0 * .5 + z1 * .5), (x, y1, z1 + .012), (x, y1 - h * .35, z1), (x, yb, z1 + .012), tuple(pr + [0, 0, .004])])
-        c = dict(pm=1) if 'col' not in a else dict(pm=0, col=a['col'])
+        c = dict(pm=a.get('pm', 1)) if 'col' not in a else dict(pm=0, col=a['col'])   # pm=15: del colore del tetto
         if K.get('lontana'): return s.A.rete(np.array(G)[::-1, [0, 3, 5]], liscia=38, pez=8, **c)
         G = np.array(G); s.A.rete(G[::-1], liscia=38, pez=8, **c); e = G[-1]; o = e.mean(0); s.A.add([[o, e[i + 1], e[i]] for i in range(5)] + [[o, e[0], e[5]]], pez=8, buio=.9, **c)
         if a.get('stop'):   # terza luce di stop nel labbro
