@@ -447,7 +447,7 @@ const CAR_COLOR = IN_COLOR + `
 			float p = vFin.y * ( 0.12 + 0.88 * smoothstep( 0.62, 0.16, vY + 0.05 * sin( vLoc.z * 5.3 + vLoc.x ) ) + 0.35 * smoothstep( 0.75, 1.0, vUp ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.155 ), p ); cM *= 1.0 - p; cR = mix( cR, 0.85, p ); cC *= 1.0 - min( 1.0, 1.5 * p ); cS += 0.35 * p;
 		} else if ( isL ) { cC = 1.0; cR = 0.3; if ( vPm < 2.5 && hi < 0.8 && hi - lo < 0.2 * hi ) { cM = 0.9; cR = 0.16; diffuseColor.rgb *= 0.5; } }
-		else if ( ! isG ) { if ( hi < 0.0033 ) { cR = 0.35; cC = 1.0; } else if ( hi > 0.27 && hi < 0.7 && hi - lo < 0.22 * hi ) { cM = 0.85; cR = 0.3; } }
+		else if ( ! isG ) { if ( hi < 0.0033 ) { cR = 0.35; cC = 1.0; } else if ( hi > 0.27 && hi < 0.7 && hi - lo < 0.22 * hi ) { cM = 0.85; cR = 0.3; } else if ( hi < 0.02 ) cR = 0.92; }
 	}`;
 const CAR_ROUGH = '#include <roughnessmap_fragment>\n\troughnessFactor = isI ? 0.85 : isG ? G_ROUGH : cR;';
 const CAR_METAL = '#include <metalnessmap_fragment>\n\tmetalnessFactor = isI || isG ? 0.0 : cM;';
