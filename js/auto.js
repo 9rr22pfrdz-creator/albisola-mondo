@@ -103,7 +103,7 @@ function monta(E, vetri) {
             pos[o] = sx * b.pos[j * 3] * b.k * kx + t[0]; pos[o + 1] = b.pos[j * 3 + 1] * b.k * kr + t[1]; pos[o + 2] = b.pos[j * 3 + 2] * b.k * kr + t[2];
             let x = b.nor[j * 2] / 32767, y = b.nor[j * 2 + 1] / 32767; const w = 1 - Math.abs(x) - Math.abs(y); if (w < 0) { const X = x; x = (1 - Math.abs(y)) * (X < 0 ? -1 : 1); y = (1 - Math.abs(X)) * (y < 0 ? -1 : 1); }
             const l = Math.hypot(x, y, w) || 1; nor[o] = sx * x / l; nor[o + 1] = y / l; nor[o + 2] = w / l;
-            const m = b.pm[j]; pm[k] = m < 10 ? m : m === 15 ? 1.25 : m === 17 ? 0.25 : vetri[m] ?? 0;   // 17: linea sottile sulla vernice (js/models.js); 15: vernice del tetto, che nelle versioni col tetto nero cambia colore lungo la sua fuga
+            const m = b.pm[j]; pm[k] = m < 10 ? m : m === 15 ? 1.25 : m === 17 ? 0.25 : m === 23 ? 2.25 : vetri[m] ?? 0;   // 23: lente di un faro (js/models.js); 17: linea sottile sulla vernice (js/models.js); 15: vernice del tetto, che nelle versioni col tetto nero cambia colore lungo la sua fuga
             bui[k] = 1 - b.col[j * 4 + 3] / 255;   // buio cotto: a parte dal colore, da cui il materiale riconosce gomma, metallo e nero lucido (js/models.js)
             if (rim && b.pez[j] === 1) { col[o] = rim.r; col[o + 1] = rim.g; col[o + 2] = rim.b; } else for (let c = 0; c < 3; c++) col[o + c] = LIN[b.col[j * 4 + c]];
           }
