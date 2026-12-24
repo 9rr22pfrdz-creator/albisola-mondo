@@ -260,7 +260,7 @@ export class Car {
     const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
     // (gt63) su una scarpata oltre i 32 gradi le gomme mollano e si scivola giù (oltre i 42 del tutto): né di muso né di fianco ci si arrampica
     const gL = this.air ? 0 : minmod(hF - yRef, yRef - hB) / pw, gS = this.air ? 0 : minmod(hR - yRef, yRef - hL) / ps, sciv = scivolo(Math.hypot(gL, gS));
-    this.presa = 1 - 0.85 * sciv; this.spinge = sp > 9 ? 0 : this.gear > 0 && thr > 0.3 ? 1 : this.gear === -1 && inp.brk > 0.3 ? -1 : 0;
+    this.presa = 1 - 0.85 * sciv; this.spinge = sp > 9 ? 0 : this.boOn ? 0.4 * this.kM : this.gear > 0 && thr > 0.3 ? 1 : this.gear === -1 && inp.brk > 0.3 ? -1 : 0;
     if (nu) { forze(this, dt, inp, thr, brk, Fdrive, Fnos, pitch); if (S.two) { piega(this, dt); if (!this.air) impenna(this, dt, inp, thr, brk); } } else {
     // --- carichi e forze pneumatici
     const L = S.a + S.b;
