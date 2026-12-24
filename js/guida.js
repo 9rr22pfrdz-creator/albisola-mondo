@@ -52,7 +52,7 @@ export function sterza(c, dt, inp) {
   const cresce = Math.abs(want) > Math.abs(c.dem) && want * c.dem >= 0;
   const k = (inp.analog ? 15 : cresce ? 5.2 - 1.8 * clamp(sp / 45, 0, 1) : want * c.dem < 0 ? 11 : 7.5) * (S.steerK || 1) * Math.sqrt(kM);
   c.dem = vai(c.dem, want, k * dt);
-  let t = -c.dem * sterzoMax(c, S.mu * (c.inWater ? 0.3 : 1));
+  let t = -c.dem * sterzoMax(c, S.mu * (c.inWater ? 0.3 : 1) * c.presa);
   if (sp > 3 && !c.air && c.u > 0) {
     const bf = Math.atan2(c.v + S.a * c.r, sp), ar = Math.atan2(c.v - S.b * c.r, sp), a0 = GUIDA.a0[ai], ex = ar - clamp(ar, -a0, a0);
     t += (bf - c.dem * (GUIDA.pk + 0.05) - t) * c.der + ex * (ai ? 0.6 : 0.85) * (1 - c.der) * (c.hand ? 0 : 1);
@@ -63,7 +63,7 @@ export function sterza(c, dt, inp) {
 // forze delle gomme e moto dell'auto (u avanti, v a sinistra, r imbardata). Fd spinta alle ruote, Fnos bombola, pitch pendenza
 export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
   const S = c.S, L = S.a + S.b, u = c.u, v = c.v, r = c.r, au = Math.abs(u), sp = Math.hypot(u, v), sg = u < 0 ? -1 : 1, terra = !c.air, ai = c.assist ? 0 : 1, kM = c.kM, kit = S.drift || 0, D = c.drive;
-  const mu = S.mu * (c.inWater ? 0.3 : 1), muL = presaLato(c, mu), W = S.m * G, ax = c.lastAx || 0, fF = S.awd || 0, aero = S.down ? S.down * u * u : 0, dem = c.dem * sg;
+  const mu = S.mu * (c.inWater ? 0.3 : 1) * c.presa, muL = presaLato(c, mu), W = S.m * G, ax = c.lastAx || 0, fF = S.awd || 0, aero = S.down ? S.down * u * u : 0, dem = c.dem * sg;
   const Fgrav = -W * Math.sin(pitch), Fres = -S.drag * u * au - S.roll * Math.sign(u) * Math.min(1, au) - (c.inWater ? 1800 * u : 0);
   if (c.boOn) {   // tenuta dai freni davanti: quasi ferma, il retro va in giro
     const forza = clamp(1.15 * c.bo, 0, 1) * (fF ? 0.35 : 1), rT = -c.dem * GUIDA.boGiro * kM * forza * (0.75 + 0.25 * Math.min(1, thr));
@@ -109,6 +109,9 @@ export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
   c.lastAx = du - v * r;
   if (!terra) {   // in volo il giro che si ha resta, lo sterzo lo corregge piano
     c.ayG = c.ayD = 0; c.u += du * dt; c.r += (c.u * Math.tan(c.steer) / L - r) * Math.min(1, dt * 3); c.r *= 1 - dt * 0.5; c.v += (S.b * c.r - v) * Math.min(1, dt * 2);
+  } else if (c.botta > 0 && !S.two) {   // subito dopo un urto forte: corpo che striscia, come in Car.step (l'attrito pieno di traverso, l'imbardata si consuma)
+    c.botta = Math.abs(v) < 0.9 && Math.abs(r) < 0.6 ? 0 : c.botta - dt; c.der = 0; const vs = v - u * r * dt;
+    c.u += du * dt; c.v = vs - Math.sign(vs) * Math.min(Math.abs(vs), mu * 0.75 * G * dt); c.r = r - Math.sign(r) * Math.min(Math.abs(r), 3.2 * dt) - r * 0.9 * dt;
   } else {
     // --- imbardata: le gomme, più la mano che la porta alla curva chiesta
     const Fy = Fyf * Math.cos(c.steer) + Fyr, ayM = muL * G * (1 + aero / W) * (0.96 - 0.1 * kb), rC = Math.min(au * Math.tan(sterzoMax(c, mu)) / L, ayM / Math.max(3, au));
