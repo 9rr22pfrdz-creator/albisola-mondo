@@ -77,7 +77,7 @@ export class Andatura {
     if (!aria) { this.sa += (Math.max(sp, pn ? 3.2 : 0) - this.sa) * (1 - Math.exp(-dt * (pn ? 9 : 22))); this.tappa(this.sa); }
     // ---- stacco, volo, atterraggio
     if (aria && !this.aria) {
-      this.aria = true; this.at = 0; this.salto = w.salta > 0; this.v0 = sp; this.kc = this.salto ? sst(1.2, 3.2, sp) : 1; this.tf = this.salto ? 2 * w.salta / 13.5 : 0; this.y0 = w.y; const r = fra(this.f), n = Math.floor(this.f); this.ps = r >= 0.42 && r < 0.92 ? 1 : 0; this.ft = this.ps ? n + 1.5 : r < 0.42 ? n + 1 : n + 2; this.pm = 0;
+      this.aria = true; this.at = 0; this.salto = w.salta > 0; this.kc = this.salto ? sst(1.2, 3.2, W ? Math.max(sp, Math.hypot(w.vx || 0, w.vz || 0)) : sp) : 1; this.tf = this.salto ? 2 * w.salta / 13.5 : 0; this.y0 = w.y; const r = fra(this.f), n = Math.floor(this.f); this.ps = r >= 0.42 && r < 0.92 ? 1 : 0; this.ft = this.ps ? n + 1.5 : r < 0.42 ? n + 1 : n + 2; this.pm = 0;
     } else if (!aria && this.aria) {
       this.aria = false; const h = -this.vy; this.lt = 0; this.lm = this.at > 0.12 ? clamp((h - 2.4) / 7.5, 0.06, 1) : 0; if (this.at > 0.12) this.iv -= clamp(h, 0, 10) * lerp(0.42, 0.2, sst(5, 9, h)); if (this.rc > 0.4 || this.kc < 0.5) this.f = Math.ceil(this.f); else this.f = Math.max(this.f, this.ft - 0.03);
     }
