@@ -33,7 +33,7 @@ TRATTI = {
         montante=[(-2.54, .075), (-1.1, .070), (0, .064), (.25, .052), (1.1, .052)],
         faro=[('f', 2.215, .768, .03), ('d', .80, .722, .05), ('d', .605, .704, .025), ('d', .565, .628, .03), ('d', .494, .622, .02)], faro_giunto=1, muso_giunto=52,
         faro_dentro=dict(fondo='antracite', giu=.034, cornice=dict(larga=.007, sporge=.003), pezzi=[
-            *[dict(t='cubi', linea=[('d', x, y), ('d', x + .180, y + .016)], n=4, lato=(.024, .023), lontana=l) for x, y, l in ((.556, .768, 1), (.579, .739, 0))],   # otto cubetti a scacchiera: la fila di sotto sta mezzo passo più in fuori
+            dict(t='cubi', linea=[('d', .552, .768), ('d', .742, .785)], n=5, lato=(.017, .032), lontana=1), dict(t='cubi', linea=[('d', .578, .733), ('d', .728, .746)], n=3, lato=(.036, .013)),   # una corona: cinque tacche in piedi sopra tre trattini coricati
             dict(t='guida', lungo=(('d', .497, .800), ('t', .575, 2.399)), dentro=.011, largo=.010), dict(t='guida', lungo=(('t', .605, 2.383), ('t', .690, 2.328)), dentro=.011, largo=.010), dict(t='guida', lungo=(('t', .718, 2.306), ('t', .800, 2.215)), dentro=.011, largo=.010),
             dict(t='guida', linea=[('d', .520, .700), ('d', .524, .642)], largo=.011)]),
         dorso=1, tetto_fine=-1.075, viste=(1.2, -1.2),
@@ -91,7 +91,7 @@ TRATTI['spiffero'] = variante(TRATTI['lusso'],
     cofano_filo=dict(d=[(.9, .125), (1.4, .105), (2.02, .100)], punti=[('t', .74, 2.13, .08), ('t', .62, 2.235, .08), ('t', .46, 2.310, .05), ('t', .22, 2.352, .2), ('t', 0, 2.365)], punta=2.02, angolo=('t', .46, 2.310)),
     faro=[('f', 2.10, .710, .04), ('d', .74, .640, .06), ('d', .60, .612, .05), ('d', .47, .640, .015)], faro_giunto=1,
     faro_dentro=dict(fondo='nero', giu=.034, cornice=dict(larga=.006, sporge=.003), pezzi=[
-        dict(t='lente', p=(.560, .655), r=.028, lontana=1), dict(t='parabola', p=(.660, .682), r=.026), dict(t='guida', giro=True, dentro=.011, largo=.009)]),
+        dict(t='lente', p=(.560, .655), r=.028, lontana=1), dict(t='parabola', p=(.660, .682), r=.026), dict(t='guida', lungo=(('d', .47, .642), ('f', 2.10, .710), ('t', .62, 2.235)), dentro=.011, largo=.010, lontana=1), dict(t='guida', lungo=(('d', .47, .642), ('f', 2.10, .710), ('d', .60, .612)), dentro=.011, largo=.008)]),
     coperchio=[('t', 0, -1.700), ('t', .50, -1.680, .05), ('t', .640, -1.84, .06), ('t', .655, -2.30)],
     portellone=[('f', -2.00, .985, .02), ('f', -1.992, .898)], portellone_giu=[('r', .640, .80, .05), ('r', .56, .640, .06), ('r', 0, .620)],
     coda_fuga=(.12, -.10), lunotto=[('t', 0, -1.010), ('t', .49, -1.025, .04), ('t', .595, -1.55, .06), ('t', .32, -1.655, .2), ('t', 0, -1.668)],
