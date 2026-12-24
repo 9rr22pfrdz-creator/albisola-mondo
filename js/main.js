@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt64';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt64';
 import { CarAudio } from './audio.js?v=gt64';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS } from './models.js?v=gt64';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, LENTE } from './models.js?v=gt64';
 import { Glass } from './glass.js?v=gt64';
 import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
 import { Sgommate } from './sgommate.js?v=gt64';   // segni e fumo delle gomme (gt63)
@@ -2133,7 +2133,7 @@ let warmed = false; genteReady(() => { if (warmed) warmShaders(); });   // corpi
 function warmShaders() {
   warmed = true;
   const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
-  for (const m of [cm, GLASS, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
+  for (const m of [cm, GLASS, LENTE, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
   for (const m of CAMPI.scorte(box)) W.add(m);   // (gt59 campo)
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
   try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }
@@ -2569,7 +2569,7 @@ function shotPane(q, dx, dz) {
   else if (b.kind === 'traffic') { const c = b.ref; if (c.dead || c.wreck) return; M = traffic.promote(c, true); yaw = c.yaw; if (!M.group.userData.placed) { M.group.position.set(c.x, c.y, c.z); M.group.rotation.set(0, yaw, 0); M.group.userData.placed = true; } c.dmg = dmgOf(M); c.hp = c.dmg.hp; }
   else { M = b.kind === 'mine' ? NOW : b.ref.M; yaw = b.kind === 'mine' ? car.yaw : b.ref.yaw; }
   if (M.dead) return; const s = Math.sin(yaw), c = Math.cos(yaw);
-  dmgOf(M).shotGlass(q.pane, (dx * c - dz * s) * 1.6, (dx * s + dz * c) * 1.6);
+  dmgOf(M).shotGlass(q.pane, (dx * c - dz * s) * 1.6, (dx * s + dz * c) * 1.6, q.qui);
 }
 function applyShots(ev) {
   for (const e of ev) {
@@ -2662,7 +2662,7 @@ function updateBurning(dt) {
 // un'ammaccatura e un po' di salute
 function batHit(b, px, pz, fx, fz) {
   let glass = false;
-  for (const h of [1.35, 1.18, 1.02]) { const L = ARM.ray(b, hero.x, hero.y + h, hero.z, fx, 0, fz, 1.9), q = L && L.find((e) => !e.back); if (q && q.glass) { shotPane({ b, pane: q.pane }, fx, fz); glass = true; break; } }
+  for (const h of [1.35, 1.18, 1.02]) { const L = ARM.ray(b, hero.x, hero.y + h, hero.z, fx, 0, fz, 1.9), q = L && L.find((e) => !e.back); if (q && q.glass) { shotPane({ b, pane: q.pane, qui: q.qui }, fx, fz); glass = true; break; } }
   vehicleShot(b, px, pz, fx, fz, 8, glass ? 5 : 45); audio.smash(glass ? 7 : 4, 0.16); crowd.alarm(hero.x, hero.z, 14, 0.4);
 }
 function batVehicle() {

@@ -555,32 +555,42 @@ function glassMaterial(batched, dark = 0, lente = 0) {   // dark: pellicola scur
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.06, envMapIntensity: 1.1, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nvarying float vPm;\nvarying float vBuio;\nvarying vec3 vLoc;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vBuio = buio; vLoc = position;');
+    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nattribute vec4 colpo;\nvarying float vPm;\nvarying float vBuio;\nvarying vec3 vLoc;\nvarying vec4 vColpo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vBuio = buio; vLoc = position; vColpo = colpo;');
     sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
     sh.fragmentShader = GLSL_CAR + `uniform vec2 uIn;
 uniform float uTint;
 varying float vPm;
 varying float vBuio;
 varying vec3 vLoc;
+varying vec4 vColpo;   // incrinatura (js/damage.js): spostamento dal punto del colpo; w 2 quando c'è (chi non ha l'attributo vale 0 0 0 1)
 vec2 gCell( vec2 c ) { return fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
 float gWeb( vec2 p ) { vec2 b = floor( p ); float a1 = 9.0, a2 = 9.0;
 	for ( int j = - 1; j <= 1; j ++ ) for ( int i = - 1; i <= 1; i ++ ) { vec2 c = b + vec2( float( i ), float( j ) ); float d = distance( p, c + gCell( c ) ); if ( d < a1 ) { a2 = a1; a1 = d; } else if ( d < a2 ) a2 = d; }
 	return 1.0 - smoothstep( 0.02, 0.09, a2 - a1 ); }
+float gCaso( float n ) { return fract( sin( n * 91.17 + 3.1 ) * 4373.8 ); }
+// ragnatela: raggi storti che partono dal colpo e svaniscono, giri spezzati sempre più radi, vetro bianco e trito in mezzo
+float gRagno( vec2 q ) {
+	float r = length( q ), px = max( fwidth( r ), 1e-5 ), w = max( 0.0011, px * 0.8 ), k = min( 1.0, 0.0022 / w ) * 0.6 + 0.4, a = atan( q.y, q.x ) / 6.2831853 + 0.5, o = 0.0;
+	for ( float s = 0.0; s < 2.0; s += 1.0 ) { float n = 13.0 + 10.0 * s, i = floor( a * n ), l = ( i + 0.25 + 0.5 * gCaso( i + 40.0 * s ) ) / n + 0.006 * sin( r * 31.0 + i * 2.4 ), fin = ( s < 0.5 ? 0.25 + 0.65 * gCaso( i + 7.0 ) : 0.08 + 0.14 * gCaso( i + 77.0 ) ); o = max( o, ( 1.0 - smoothstep( 0.3 * w, w, abs( a - l ) * 6.2831853 * r ) ) * ( 1.0 - smoothstep( fin * 0.6, fin, r ) ) ); }
+	float i = floor( a * 13.0 ), t = log( max( r, 1e-3 ) / 0.022 ) / 0.5 + 0.5 * ( gCaso( i + 11.0 ) - 0.5 ), g = floor( t ), rg = 0.022 * exp( 0.5 * ( g + 0.5 - 0.5 * ( gCaso( i + 11.0 ) - 0.5 ) ) );
+	if ( r < 0.34 && gCaso( i * 3.0 + g * 17.0 ) > 0.18 + r * 1.6 ) o = max( o, 1.0 - smoothstep( 0.3 * w, w, abs( r - rg ) ) );
+	return max( o * k, 1.0 - smoothstep( 0.008, 0.024, r ) ); }
 ` + conPars(sh.fragmentShader).replace('#include <color_fragment>', `#include <color_fragment>
 	diffuseColor.rgb = G_COL; float gT = ( vPm - 6.0 ) * 2.0; bool gC = ${lente ? (lente > 1 ? 'true; gT = 0.05' : 'false; gT = 0.05') : 'gT > 1.0; if ( gC ) gT -= 1.0'};${lente ? '' : `
 	gT = 0.55 + 0.17 * smoothstep( 0.2, 0.36, gT ) + 0.14 * smoothstep( 0.36, 0.5, gT ) + 0.01 * smoothstep( 0.5, 0.56, gT );`}   // (gt64) dalla tinta della lastra (js/vehicles.js, TINT: serve anche ai danni e non cambia) a quanto copre
 	gT = mix( gT, 0.97, max( uTint, 0.94 * vBuio ) );   // buio: la fascia scura in cima al parabrezza (tools/auto.py)
-	float gW = 0.0; if ( gC ) { vec2 q = vec2( abs( vLoc.x ) > 0.62 && abs( normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ).x ) > 0.6 ? vLoc.z : vLoc.x, vLoc.y * 1.6 + vLoc.z * 0.4 ); gW = max( gWeb( q * 7.0 ), 0.55 * gWeb( q * 17.0 + 3.7 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.68 ), 0.12 + 0.88 * gW ); }`)
+	float gW = 0.0, gV = 1.0; if ( gC && vColpo.w > 1.5 ) { vec3 n = normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ), u = normalize( cross( n, abs( n.y ) > 0.95 ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 1.0, 0.0 ) ) ); vec2 q = vec2( dot( vColpo.xyz, u ), dot( vColpo.xyz, cross( u, n ) ) ); gW = gRagno( q ); gV = exp( - dot( q, q ) * 14.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.66 ), 0.16 * gV + 0.84 * gW ); }
+	else if ( gC ) { vec2 q = vec2( abs( vLoc.x ) > 0.62 && abs( normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ).x ) > 0.6 ? vLoc.z : vLoc.x, vLoc.y * 1.6 + vLoc.z * 0.4 ); gW = max( gWeb( q * 7.0 ), 0.55 * gWeb( q * 17.0 + 3.7 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.68 ), 0.12 + 0.88 * gW ); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = G_ROUGH + 0.3 * gW;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
-	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( ${lente ? '0.0' : 'smoothstep( 22.0, 36.0, length( vViewPosition ) )'}, ${lente ? '0.25' : '0.6'} * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 : 0.0 ) );
+	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( ${lente ? '0.0' : 'smoothstep( 22.0, 36.0, length( vViewPosition ) )'}, ${lente ? '0.25' : '0.6'} * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 * gV : 0.0 ) );
 	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, 0.5 ) * ( 0.82 + 0.5 * gF );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
 	totalSpecular += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) ) * ( G_F0 + 0.8 * gF );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
   };
-  m.customProgramCacheKey = () => (lente ? 'lente' + lente : batched ? 'glass5b' : 'glass5');
+  m.customProgramCacheKey = () => (lente ? 'lente' + lente : batched ? 'glass6b' : 'glass6');
   m.index0AttributeName = 'position'; CAR_MATS.push(m); return m;   // buio può mancare
 }
 export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true);

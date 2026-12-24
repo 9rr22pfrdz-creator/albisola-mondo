@@ -272,7 +272,7 @@ class Auto:
             for i, j in zip(q, q[1:]):
                 if j <= i: continue
                 v = dict(col=NERO, pm=0) if alto[i:j + 1].mean() > .5 else dict(pm=1); A, B, C = I[i:j + 1], L[i:j + 1], K[i:j + 1]
-                s.Z.rete(np.stack([A, B] if seq > 0 else [B, A]), liscia=30, buio=.45, pez=pz, **v); s.Z.rete(np.stack([C, B] if seq < 0 else [B, C]), liscia=30, buio=.35, **v)   # la faccia del vano guarda dentro l'apertura
+                s.Z.rete(np.stack([A, B] if seq > 0 else [B, A]), liscia=30, buio=.45, pez=pz, **v); s.Z.rete(np.stack([C, B] if seq < 0 else [B, C]), liscia=30, buio=.5, col=(26, 27, 29))   # la faccia del vano guarda dentro l'apertura: il battitacco e le guarnizioni sono di plastica nera
             # pannello interno sotto la cintura: una lastra antracite che segue la pelle a 6 cm
             z0, z1 = min(a[-1][2], b[-1][2], a[0][2], b[0][2]) if False else (P['bz'], P['zf']) if pz == 2 else (P['zd'], P['bz']), 0; z0, z1 = z0; Zc = np.linspace(z0 + .012, z1 - .012, 5 if pz == 2 else 4); R = []
             for z in Zc:
@@ -329,15 +329,15 @@ class Auto:
             if s.K['stecche']:
                 for y, h in a.get('stecche', ()):   # listelli dentro la griglia
                     uv = vista.a2(q); l, u = uv.min(0), uv.max(0); xx = np.linspace(max(l[0], 0), u[0], 120); m = dentro(np.stack([xx + 1e-4, xx * 0 + s.q(y)], 1), uv); xa, xb = xx[m].min(), xx[m].max(); xa = 0 if xa < 1e-3 else xa + .004; e = np.linspace(xa, xb - .004, 6); f.regione(s.S.punto(vista, np.concatenate([np.stack([e, e * 0 + s.q(y) - h / 2], 1), np.stack([e, e * 0 + s.q(y) + h / 2], 1)[::-1]])), pm=0, col=a.get('scol', PLAST), giu=g * .4, muro=dict(col=NERO, buio=.7))
-            if 'fendi' in a and s.K['fuga']: x, y, r = a['fendi']; s.conca(f, DA, x, s.q(y), r, g)
+            if 'fendi' in a and s.K['fuga']: x, y, r = a['fendi']; s.conca(f, DA, x, s.q(y), r, g, pez=6)
     # ---- parabola: ghiera chiara, conca che specchia, lampada. g0: la quota del fondo attorno; davanti l'asse guarda un po' più avanti della lamiera
-    def conca(s, f, vista, x, y, r, g0, su=.012, fondo=.030, pm=2, col=(METALLO, PARABOLA, LAMPADA), alta=1.):
+    def conca(s, f, vista, x, y, r, g0, su=.012, fondo=.030, pm=2, col=(METALLO, PARABOLA, LAMPADA), alta=1., pez=0):
         S = s.S; hi = s.K['minuti']; n = 14 if hi else 9; t = np.linspace(0, 2 * math.pi, n, endpoint=False); C = lambda k: S.punto(vista, np.stack([x + r * k * np.cos(t), y + r * alta * k * np.sin(t)], 1)); R = C(1.); f.regione(R, via=True); d = -S.normale(C(0.))[0] * .8 + np.array([0, 0, -.35 if vista is DA else .35]); d /= np.linalg.norm(d); su = min(su, g0); f_ = min(fondo, r * .75)
         e = f.piega(R); g0 = g0 + float(np.mean(e)); A = R - S.normale(R) * (g0 - np.mean(e) + e)[:, None]; B, B1 = C(1.) + d * (g0 - su), C(.90) + d * (g0 - su); W = [C(.80) + d * (g0 - su + f_ * .45), C(.56) + d * (g0 - su + f_ * .85), C(.30) + d * (g0 - su + f_)] if hi else [C(.34) + d * (g0 - su + f_ * .8)]; L = [W[-1], C(.24) + d * (g0 - su + f_ * .45), C(.10) + d * (g0 - su + f_ * .30)] if hi else [W[-1] * 1., C(.10) + d * (g0 - su + f_ * .5)]
         def anello(G, **k):
-            G = np.array(G); c = np.cross(G[0, 1] - G[0, 0], G[1, 0] - G[0, 0]); out = G[0].mean(0) - G[0, 0]; G = G[:, ::-1] if (np.cross(G[0, 1] - G[0, 0], out) @ -d) < 0 else G; Z = Zuppa().rete(G, chiusa=True, liscia=80, **k); return s.Z.unisci(Z)
+            G = np.array(G); c = np.cross(G[0, 1] - G[0, 0], G[1, 0] - G[0, 0]); out = G[0].mean(0) - G[0, 0]; G = G[:, ::-1] if (np.cross(G[0, 1] - G[0, 0], out) @ -d) < 0 else G; Z = Zuppa().rete(G, chiusa=True, liscia=80, pez=pez, **k); return s.Z.unisci(Z)
         g = pm if pm == 3 else 0; su > 0 and anello([A, B], col=(150, 153, 157), buio=.8); anello([B, B1], pm=g, col=col[0]); anello([B1, *W], pm=pm, col=col[1]); anello(L, pm=pm, col=col[2])
-        q = L[-1]; T = np.array([[q[0], q[i], q[i + 1]] for i in range(1, n - 1)]); m = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]) @ -d; s.Z.add(T if m > 0 else T[:, ::-1], pm=pm, col=col[2])
+        q = L[-1]; T = np.array([[q[0], q[i], q[i + 1]] for i in range(1, n - 1)]); m = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]) @ -d; s.Z.add(T if m > 0 else T[:, ::-1], pm=pm, col=col[2], pez=pez)
     def targa(s, f, y, h, vista, tasca=0.):   # y centro, h mezza altezza
         q = lambda x0, x1, e=0: s.S.punto(vista, np.array([(x0, y - h - e), (x1, y - h - e), (x1, y + h + e), (x0, y + h + e)], float)); g = tasca - .006 if s.K['pareti'] else 0
         if s.K['minuti']: f.regione(q(0, .268, .008), col=PLAST, giu=tasca - .002)
