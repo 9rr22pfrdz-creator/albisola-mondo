@@ -1,6 +1,8 @@
 // Prova dello schermo di gioco (gt58): in ogni situazione × riquadri accesi × misura di schermo calcola i rettangoli di quello che si
-// vede e segnala sovrapposizioni, uscite dallo schermo, bersagli al tocco piccoli o troppo vicini, testi sotto gli 11 px.
+// vede e segnala sovrapposizioni, uscite dallo schermo, bersagli al tocco piccoli o troppo vicini, testi sotto gli 11 px. Al tocco,
+// anche (gt63): quanto i comandi stanno lontani dai bordi, quanto sono grandi in millimetri e se il pollice ci arriva.
 //   python3 -m http.server 8703 &  ;  GT_URL=http://localhost:8703 node tools/schermo.cjs [cartella per le schermate]
+// SOLO=1180x820,1280x760 prova solo quelle misure; MISURE=1 stampa millimetri e distanze dai bordi.
 // Serve Playwright con Chromium. Il gioco parte una volta per il tocco e una per il computer; poi le situazioni si impongono
 // (gioco in pausa, CMD.stato con valori finti, testi più lunghi che si possano incontrare), così le combinazioni si provano tutte.
 const { chromium } = require('playwright'); const URL = process.env.GT_URL || 'http://localhost:8703', OUT = process.argv[2] || '';
@@ -8,9 +10,11 @@ const { chromium } = require('playwright'); const URL = process.env.GT_URL || 'h
 const OK = [
   [/^#(flash|banner|stunt|actBig)$/, /^#track$|^#joy$|ped$/, 'scritte di un paio di secondi, sopra il disegno dello sterzo o di un pedale solo quando la colonna è piena: i tocchi passano'],
 ];
-const misure = { tocco: [[667, 331], [667, 375], [736, 414], [844, 340], [844, 390], [896, 414], [932, 430], [1180, 820], [1024, 768]], computer: [[1280, 760], [1512, 860], [1100, 640], [1920, 1080]] };
+// al tocco: larghezza, altezza, punti per pollice (per i millimetri), margini di sicurezza coi quali si riprova [ai lati, sotto, sopra]
+const TAV = [0, 20, 24], misure = { tocco: [[667, 331, 163], [667, 375, 163], [736, 414, 154], [844, 340, 153, [47, 21, 0]], [844, 390, 153, [47, 21, 0]], [852, 393, 153, [59, 21, 0]], [874, 402, 153, [62, 21, 0]], [896, 414, 163, [48, 21, 0]], [932, 430, 153, [59, 21, 0]], [956, 440, 153, [62, 21, 0]],
+  [1024, 768, 132], [1133, 744, 163, TAV], [1180, 820, 132, TAV], [1194, 834, 132, TAV], [1366, 1024, 132, TAV], [1280, 800, 149, [0, 24, 0]]], computer: [[1280, 760], [1512, 860], [1100, 640], [1920, 1080]] };
 // dentro la pagina: prova tutto a una misura e torna gli errori
-const prova = (touch) => {
+const prova = (touch, ppi, mg) => {
   const g = window.__game, $ = (s) => document.querySelector(s), V = g.VEHICLES, veh = (k) => V[g.VEH[k]], B = document.body.classList, E = new Map(), CM = g.CMD;
   const st = window.__stato, zone = ['#gasZ', '#brakeZ', '#steerZone', '#joyZone'];
   const AUTO = { car: true, v: veh('maestrale'), dead: false, dentro: false, sale: false, vicino: null, manuale: false, sirena: false, vola: false, v0: 5, nos: null, offerta: false, bloccato: false };
@@ -33,7 +37,7 @@ const prova = (touch) => {
   const tondo = (el) => el.classList.contains('tondo') && getComputedStyle(el).borderRadius === '50%', cc = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2, r.width / 2];
   const cerchi = (a, b, m) => { const p = cc(a), q = cc(b); return Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] + q[2] + m; };
   const tocca = (a, b, m = 0) => a.left < b.right + m - 0.5 && a.right > b.left - m + 0.5 && a.top < b.bottom + m - 0.5 && a.bottom > b.top - m + 0.5;
-  const base = [...document.body.classList]; let n = 0, nasc = {};
+  const base = [...document.body.classList]; let n = 0, nasc = {}, mis = {};
   for (const tilt of touch ? [false, true] : [false]) for (const [sn, [s0, ...cl]] of Object.entries(SIT)) for (const [an, f] of Object.entries(AGG)) {
     if (tilt && !s0.car) continue; if (/radio|stazioni/.test(an) && (!s0.car || s0.v.bici || s0.dentro)) continue; if (/gara|via/.test(an) && !s0.car) continue;
     // si rimette tutto a zero
@@ -62,28 +66,44 @@ const prova = (touch) => {
       { const m = sr('#mini'); if (m) for (const z of zone) { const q = sr(z); if (q && tocca(m, q)) err(`#mini sotto la zona ${z}`); } }
       for (let i = 0; i < zone.length; i++) for (let j = i + 1; j < zone.length; j++) { const a = sr(zone[i]), b = sr(zone[j]); if (a && b && tocca(a, b)) err(`${zone[i]} × ${zone[j]}`); }
       if (s0.car && !s0.dentro) for (const z of ['#gasZ', '#brakeZ']) { const q = sr(z); if (!q || q.width < 84 || q.height < 140) err(`${z} piccola di ${q && Math.round(q.width)}×${q && Math.round(q.height)}`); }
+      // (gt63) dai bordi, in millimetri e a portata di pollice. mis: le misure da stampare
+      if (!s0.dentro && !s0.dead) {
+        const mm = (v) => v / ppi * 25.4, [mL, mB] = mg, su = (H - mB) * 0.12 + 14, R = (k) => sr(k);
+        const bordo = (k, lato, max) => { const q = R(k); if (!q) return; const d = lato === 'dx' ? W - mL - q.right : q.left - mL, y = H - mB - q.bottom; if (d < 8) err(`${k} attaccato al bordo di ${Math.round(d)}`); if (d > max) err(`${k} lontano dal bordo di ${Math.round(d)}`); if (y < 8 || y > su) err(`${k} dal basso di ${Math.round(y)}`); };
+        const grande = (k, a, b) => { const q = R(k); if (!q) return; const v = mm(q.width); if (v < a || v > b) err(`${k} in millimetri di ${v.toFixed(1)}`); }, conta = (k, n, v) => { if (!mis[k]) mis[k] = {}; mis[k][n] = Math.round(v * 10) / 10; };
+        if (s0.car) {
+          bordo('#gasZ .ped', 'dx', 22); bordo('#brakeZ .ped', tilt ? 'sx' : 'dx', tilt ? 22 : 150); if (!tilt) bordo('#track', 'sx', 26); grande('#gasZ .ped', 12, 21); grande('#brakeZ .ped', 14, 25);
+          const g = R('#gauge'), q = R('#track'), f = R('#gasZ .ped'), n = R('#brakeZ .ped'); if (!g) err('#gauge non si vede'); else { if (g.right > W * 0.32) err(`#gauge verso il centro di ${Math.round(g.right)}`); if (q && q.top - g.bottom < (s0.v.plane ? 8 : 30)) err(`#gauge sotto il pollice di ${Math.round(q.top - g.bottom)}`); if (g.width < 118) err(`#gauge piccolo di ${Math.round(g.width)}`); }
+          if (!tilt && !s0.v.plane) { const c = (q.width - 48) / 2; if (c < 70 || c > 100) err(`corsa dello sterzo di ${c}`); conta('sterzo', 'corsa mm', mm(c)); conta('gas', 'dal bordo', W - mL - f.right); conta('gas', 'mm', mm(f.width)); conta('freno', 'dal bordo', W - mL - n.right); conta('freno', 'mm', mm(n.width)); }
+        } else { bordo('#joy', 'sx', 22); bordo('#bAtk', 'dx', 26); grande('#joy', 18, 31); grande('#bAtk', 12, 21); }
+        for (const k of ['#bFoot', '#bHorn', '#bYawL', '#bYawR', '#bNos', '#hand', '#bRun', '#bJump', '#bAim', '#bArma', '#gUp', '#gDn']) { const q = R(k); if (!q) continue; grande(k, 7.5, 17); const dx = mm(W - mL - (q.left + q.right) / 2), dy = mm(H - mB - (q.top + q.bottom) / 2); if (dx > 60 || dy > 72) err(`${k} fuori portata di ${Math.round(dx)} e ${Math.round(dy)} mm`); if (k === '#hand' || k === '#bFoot') conta(k, 'mm dal lato e dal basso', dx), conta(k, 'su', dy); }
+      }
       // chi riceve davvero il tocco al centro di ogni pulsante
       for (const [k, r, el] of L) if (TASTI.includes(k)) { const h = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); if (h !== el && !el.contains(h)) err(`${k} coperto da ${h && (h.id || h.className)}`); }
     }
     for (const [k, , el] of L) { const q = [el, ...el.querySelectorAll('*')]; for (const e of q) if ([...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && e.getClientRects().length && getComputedStyle(e).fontSize !== '0px' && parseFloat(getComputedStyle(e).fontSize) < 11) err(`testo piccolo in ${k} di ${getComputedStyle(e).fontSize}`); }
     if (document.documentElement.scrollWidth > W) err('la pagina sfora di ' + (document.documentElement.scrollWidth - W));
   }
-  return { n, nasc, err: [...E.values()] };
+  return { n, nasc, mis, err: [...E.values()] };
 };
 (async () => {
   let tot = 0, bad = 0;
+  const solo = process.env.SOLO ? process.env.SOLO.split(',') : null; for (const k in misure) if (solo) misure[k] = misure[k].filter(([w, h]) => solo.includes(w + 'x' + h));
   for (const touch of [true, false]) {
+    if (!misure[touch ? 'tocco' : 'computer'].length) continue;
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
     const p = await (await b.newContext({ viewport: { width: touch ? 844 : 1280, height: touch ? 340 : 760 }, hasTouch: touch, isMobile: touch })).newPage(); p.setDefaultTimeout(200000);
     await p.addInitScript(() => localStorage.setItem('albgt.opt', JSON.stringify({ radioOff: true })));
     await p.goto(URL + '/index.html?q=low'); await p.waitForFunction(() => window.__game); await (touch ? p.tap('#go') : p.click('#go')); await p.waitForFunction(() => window.__game.ST.started);
     await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}' });
     await p.evaluate(() => { const g = window.__game; g.ST.paused = true; window.__stato = g.CMD.stato; g.CMD.stato = () => {}; });
-    for (const [w, h] of misure[touch ? 'tocco' : 'computer']) for (const tacca of touch && h < 500 && w > 700 ? [false, true] : [false]) {
-      await p.setViewportSize({ width: w, height: h }); await p.evaluate((t) => { for (const [k, v] of [['--sL', 47], ['--sR', 47], ['--sB', 21]]) document.documentElement.style.setProperty(k, t ? v + 'px' : '0px'); }, tacca);
-      const r = await p.evaluate(`(${prova.toString()})(${touch})`); tot += r.n;
+    for (const [w, h, ppi, sic] of misure[touch ? 'tocco' : 'computer']) for (const mg of sic ? [[0, 0, 0], sic] : [[0, 0, 0]]) {
+      const tacca = mg !== sic ? '' : ' coi margini di sicurezza';
+      await p.setViewportSize({ width: w, height: h }); await p.evaluate(([l, b, t]) => { for (const [k, v] of [['--sL', l], ['--sR', l], ['--sB', b], ['--sT', t]]) document.documentElement.style.setProperty(k, v + 'px'); }, mg);
+      const r = await p.evaluate(`(${prova.toString()})(${touch}, ${ppi || 0}, ${JSON.stringify(mg)})`); tot += r.n;
       const E = r.err.filter((e) => { const m = /^(\S+(?: \.ped)?) × (\S+(?: \.ped)?) si coprono/.exec(e.t); return !(m && OK.some(([a, b]) => (a.test(m[1]) && b.test(m[2])) || (a.test(m[2]) && b.test(m[1])))); });
-      console.log(`${touch ? 'tocco' : 'computer'} ${w}x${h}${tacca ? ' con la tacca' : ''}: ${r.n} combinazioni, ${E.length ? E.length + ' problemi' : 'a posto'}${Object.keys(r.nasc).length ? ' (non mostrati per mancanza di posto: ' + JSON.stringify(r.nasc) + ')' : ''}`);
+      console.log(`${touch ? 'tocco' : 'computer'} ${w}x${h}${tacca}: ${r.n} combinazioni, ${E.length ? E.length + ' problemi' : 'a posto'}${Object.keys(r.nasc).length ? ' (non mostrati per mancanza di posto: ' + JSON.stringify(r.nasc) + ')' : ''}`);
+      if (process.env.MISURE) console.log('   ' + JSON.stringify(r.mis));
       for (const e of E) { bad++; console.log(`   ${e.t}   [${e.dove}; ${e.n} volte]`); }
     }
     await b.close();

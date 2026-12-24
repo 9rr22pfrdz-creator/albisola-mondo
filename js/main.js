@@ -1269,14 +1269,22 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 // Appena appoggi il dito il pedale è AL MASSIMO; tenendo premuto puoi scorrere per dosarlo:
 // GAS scorri in giù per dare meno gas, FRENO scorri in su per frenare meno (tornando indietro risale al massimo).
 // Più dita insieme; scivolando da un pedale all'altro cambia pedale (di nuovo al massimo).
+// A cavallo del confine un pollice solo li preme tutti e due (gt63), ma solo da fermi o quasi, per sgommare; in marcia lì vale il
+// pedale dove si era già, o il più vicino: passando dall'uno all'altro non si preme mai anche quello sbagliato.
 // Freno a mano e NOS stanno sopra il gas e fanno parte dello stesso gioco di dita (gt58): col pollice sul gas si scivola in su sul
 // NOS (che tiene il gas a fondo: senza gas non spingerebbe) o sul freno a mano (che lo lascia), e si torna giù senza alzare il dito
 {
   const zones = [[$('#gasZ'), 'gas'], [$('#brakeZ'), 'brake']], top = [[$('#bNos'), 'nos'], [$('#hand'), 'hand']], fingers = new Map();
   const fill = { gas: $('#gasZ em'), brake: $('#brakeZ em') };
   const dentro = (el, x, y, m) => { const r = el.getBoundingClientRect(); return r.width && x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m ? r : null; };
-  const which = (x, y) => {
+  const cavallo = (x, y, f) => {   // null: il dito non è sul confine
+    const g = zones[0][0].getBoundingClientRect(), b = zones[1][0].getBoundingClientRect(), p = fill.gas.parentNode.getBoundingClientRect();
+    if (!g.width || !b.width || Math.abs(b.right - g.left) > 2 || y < g.top || Math.abs(x - g.left) > p.left - g.left + 4) return null;
+    const v = Math.abs(car.speed), S = car.S; if (!S.volo && !S.boat && !S.pedal && v < (f && f.k === 'due' ? 8 : 3)) return ['due', g];
+    return f && f.k === 'gas' ? ['gas', g] : f && f.k === 'brake' ? ['brake', b] : null; };
+  const which = (x, y, f) => {
     for (const [el, k] of top) { const r = dentro(el, x, y, 4); if (r) return [k, r]; }
+    const c = cavallo(x, y, f); if (c) return c;
     for (const [el, k] of zones) { const r = el.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top - 40 && y <= r.bottom) return [k, r]; } return null; };
   const MIN = { gas: 0.15, brake: 0.25 };
   const show = () => {
@@ -1285,17 +1293,17 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
   };
   const sync = () => {
     touch.gas = touch.brake = touch.hand = touch.nos = 0;
-    for (const f of fingers.values()) if (f) { if (f.nos) touch.nos = 1; else touch[f.k] = Math.max(touch[f.k], f.v); }
+    for (const f of fingers.values()) if (f) { if (f.nos) touch.nos = 1; else if (f.k === 'due') touch.gas = touch.brake = 1; else touch[f.k] = Math.max(touch[f.k], f.v); }
     if (touch.nos && !touch.brake) touch.gas = 1;   // il NOS spinge a tutto gas
     show();
   };
   const put = (id, x, y, keep) => {
-    const w = which(x, y), f = fingers.get(id);
+    const f = fingers.get(id), w = which(x, y, f);
     if (!w) { if (!keep) fingers.set(id, null); return; }
     const [k, r] = w, g = f ? f.g : k === 'gas' ? y : 0;   // g: dove il pollice si è appoggiato sul gas
     if (k === 'nos') { fingers.set(id, { k, nos: true, v: 1, y0: y, g }); return; }
     if (!f || f.k !== k) { fingers.set(id, { k, y0: y, v: 1, g, su: k === 'gas' && f && (f.nos || f.k === 'hand') ? g || r.bottom - 70 : 0 }); return; }   // appoggio: subito al massimo
-    if (k === 'hand') return;
+    if (k === 'hand' || k === 'due') return;
     const span = Math.max(60, r.height * 0.55);
     if (f.su) { if (y < f.su) return; f.y0 = f.su; f.su = 0; }   // torna giù dal NOS o dal freno a mano: a fondo finché non è di nuovo sul pedale, non dosato per strada
     if (k === 'gas') { if (y < f.y0) f.y0 = y; f.v = clamp(1 - (y - f.y0) / span, MIN.gas, 1); }
@@ -1317,13 +1325,14 @@ function nextArm(dir) { if (ST.mode !== 'foot' || LIFE.dead) return; if (ARM.aim
 }
 // slider dello sterzo: il punto dove appoggi il dito diventa il centro, scorri a sinistra/destra
 {
-  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0, rS = 60, rG = 60;   // y0, slideY: in volo la levetta ha due assi; rS, rG: corsa verso sinistra e verso il basso, più corta se il dito è partito vicino al bordo (gt59)
+  const zone = $('#steerZone'), track = $('#track'), kn = $('#tknob'); let sid = null, x0 = 0, y0 = 0, rS = 60, rG = 60;   // y0, slideY: in volo la levetta ha due assi; rS, rG: corsa verso sinistra e verso il basso, più corta se il dito è partito vicino al bordo (gt59; gt63: anche alla guida, prima da lì non si arrivava a tutto sterzo)
   const half = () => Math.max(60, track.clientWidth / 2 - 24);
-  const set = (x, y) => { const volo = !!car.S.volo, d = clamp((x - x0) / (!volo ? half() : x < x0 ? rS : 60), -1, 1), v = volo ? clamp((y - y0) / (y > y0 ? rG : 60), -1, 1) : 0; touch.slide = d; touch.slideY = v; kn.style.transform = `translate(${d * (volo ? 50 : half())}px,${v * 50}px)`; };
+  const set = (x, y) => { const volo = !!car.S.volo, H = half(), r = volo ? (x < x0 ? rS : 60) : x < x0 ? Math.min(rS, H) : H, d = clamp((x - x0) / r, -1, 1), v = volo ? clamp((y - y0) / (y > y0 ? rG : 60), -1, 1) : 0, k = volo ? track.clientWidth * 0.37 : r;
+    touch.slide = d; touch.slideY = v; touch.slideC = Math.pow(0.8 * r / H, 1.25); kn.style.transform = `translate(${d * k}px,${v * k}px)`; };   // slideC: quanto pesa la parte dolce della risposta (readInput)
   const place = (x, y) => { const zr = zone.getBoundingClientRect(); const w = track.offsetWidth, hh = track.offsetHeight;
     track.style.left = clamp(x - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; track.style.bottom = 'auto'; track.style.top = clamp(y - zr.top - hh / 2, 0, zr.height - hh - 4) + 'px';
     const tr = track.getBoundingClientRect(); x0 = tr.left + tr.width / 2; };
-  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, 60); rG = clamp(innerHeight - y0 - 12, 32, 60); set(t.clientX, t.clientY); }, { passive: false });
+  zone.addEventListener('touchstart', (e) => { e.preventDefault(); if (sid !== null) return; const t = e.changedTouches[0]; sid = t.identifier; zone.classList.add('on'); place(t.clientX, t.clientY); x0 = t.clientX; y0 = t.clientY; rS = clamp(x0 - 12, 32, car.S.volo ? 60 : 400); rG = clamp(innerHeight - y0 - 12, 32, 60); set(t.clientX, t.clientY); }, { passive: false });
   zone.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === sid) set(t.clientX, t.clientY); }, { passive: false });
   const end = (e) => { for (const t of e.changedTouches) if (t.identifier === sid) { sid = null; touch.slide = touch.slideY = 0; kn.style.transform = ''; track.style.left = track.style.top = track.style.bottom = ''; zone.classList.remove('on'); } };
   zone.addEventListener('touchend', end); zone.addEventListener('touchcancel', end);
@@ -1389,7 +1398,7 @@ const endDrag = (e) => {
 renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
 {
   const zone = $('#joyZone'), base = $('#joy'), knob = $('#knob'); let jid = null, cx = 0, cy = 0;
-  const mv = (x, y) => { let dx = x - cx, dy = y - cy; const L = Math.hypot(dx, dy), R = 52; if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.joyX = dx / R; touch.joyY = dy / R; };
+  const mv = (x, y) => { let dx = x - cx, dy = y - cy; const L = Math.hypot(dx, dy), R = base.offsetWidth * 0.42; if (L > R) { dx *= R / L; dy *= R / L; } knob.style.transform = `translate(${dx}px,${dy}px)`; touch.joyX = dx / R; touch.joyY = dy / R; };
   zone.addEventListener('touchstart', (e) => {
     e.preventDefault(); if (jid !== null) return; const t = e.changedTouches[0]; jid = t.identifier; const zr = zone.getBoundingClientRect(), w = base.offsetWidth;
     base.style.left = clamp(t.clientX - zr.left - w / 2, 4, zr.width - w - 4) + 'px'; base.style.bottom = 'auto'; base.style.top = clamp(t.clientY - zr.top - w / 2, 0, zr.height - w - 4) + 'px';
@@ -1461,7 +1470,7 @@ function readInput(dt) {
   let hand = K.Space ? 1 : 0, analog = false;
   thr = Math.max(thr, touch.gas); brk = Math.max(brk, touch.brake); hand = Math.max(hand, touch.hand);
   if (OPT.steer === 'tilt' && tiltOK && isTouch) { st = touch.tilt; analog = true; }
-  else if (touch.slide) { st = Math.sign(touch.slide) * Math.pow(Math.abs(touch.slide), 1.25); analog = true; }   // un po' più fine al centro
+  else if (touch.slide) { const a = Math.abs(touch.slide), c = Math.min(1, touch.slideC || 1); st = Math.sign(touch.slide) * (c * Math.pow(a, 1.25) + (1 - c) * Math.pow(a, 3.5)); analog = true; }   // un po' più fine al centro; con la barra più corta (gt63) il centro risponde come prima, a parità di dito, e il resto si recupera verso il fondo
   const pad = ST.mode === 'car' ? readPad() : null;
   ST.look = (K.KeyV || K.KeyB || touch.back || (pad && pad.b)) ? 1 : K.KeyZ ? 2 : K.KeyX ? 3 : 0;
   if (pad) {
