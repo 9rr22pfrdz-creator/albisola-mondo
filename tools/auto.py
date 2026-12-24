@@ -94,6 +94,7 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #     taglio fra fianco e parete dietro della cabina; da: la z della sponda davanti; x: mezza larghezza; y: il piano; alto: le sponde; spessa; gole: quante nervature; cabina: mezza larghezza della cabina; pareti=(z davanti ai piedi, z dietro ai sedili): fin dove arriva l'abitacolo; x_ruota; parafanghi;
 #     luci=(x0, x1, y0, y1); targa: quota; ganci: x). La sponda dietro è il pezzo 7
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
+#   cofano_filo fino=z: la fuga del cofano di fianco si disegna solo da quella z in avanti (sotto un gradino di lamiera; il pezzo resta intero)
 #   paraurti_fuga=0: niente tagli fra il muso o la coda e i parafanghi (lamiera saldata di una volta, coi paraurti riportati)
 #   cofano_chiuso=1: sotto il parabrezza non si apre niente: né fughe né vano. tergicristalli=[(perno, da x, a x, quanto alti)]: di norma due
 #   passaruota=(davanti, dietro) con mezza larghezza davanti: niente parete in mezzo, la ruota è una sola e sta sulla mezzeria (ruota_dentro la mette lì: due mezze ruote affiancate). Il muso si stringe con `fianchi`
@@ -359,7 +360,7 @@ class Auto:
             s.fuga(f, h, l)
             if hi: q = [g[e], h[e]]; s.fuga(f, S.punto(FI, np.stack([[p[2] for p in q], [p[1] for p in q]], 1))[::1 if e == 0 else -1], l, smusso=(0, LUCIDO))
         for g in alti: s.fuga(f, g, 1)
-        if not T['cofano_filo'].get('sopra') and not T.get('cofano_chiuso'): s.fuga(f, s.fk, 1)
+        if not T['cofano_filo'].get('sopra') and not T.get('cofano_chiuso'): s.fuga(f, s.fk if 'fino' not in T['cofano_filo'] else (lambda q: S.punto(AL, q[q[:, 1] >= T['cofano_filo']['fino']][::3]))(infittisci(s.fk[:, [0, 2]], .005)), 1)
         u = T.get('paraurti_fuga', 1); u and not T.get('cofano_chiuso') and s.fuga(f, s.c2, 1); u and not S.pick and s.fuga(f, s.c3[s.ip:], -1)
         s.f_fia = f.fai(s.Z); s.archi_()
         if pv: s.spessori()
