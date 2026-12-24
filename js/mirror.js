@@ -5,7 +5,7 @@
 // dopo si rimettono quelle della camera vera. Si disegna solo quando la lastra è inquadrata e guarda verso la camera.
 //   new Mirror(w, h, { lamps, scale, tint }) → .mesh (piano w × h che guarda +z nel suo spazio), .dispose()
 import * as THREE from 'three';
-import { lampUpdate } from './daynight.js?v=gt62';
+import { lampUpdate } from './daynight.js?v=gt63';
 
 const _p = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3(), _v = new THREE.Vector3(), _t = new THREE.Vector3(), _l = new THREE.Vector3();
 const _r = new THREE.Matrix4(), _pl = new THREE.Plane(), _cp = new THREE.Vector4(), _q = new THREE.Vector4(), _sz = new THREE.Vector2();

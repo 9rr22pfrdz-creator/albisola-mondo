@@ -3,13 +3,13 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt62';
-import { carMaterial, freeCarMat } from './models.js?v=gt62';
-import { DN, lightMaterial } from './daynight.js?v=gt62';
-import { MANOVRE } from './manovre.js?v=gt62';
-import { pendenza } from './ombre.js?v=gt62';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt62';
-import { ballo } from './urti.js?v=gt62';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt63';
+import { carMaterial, freeCarMat } from './models.js?v=gt63';
+import { DN, lightMaterial } from './daynight.js?v=gt63';
+import { MANOVRE } from './manovre.js?v=gt63';
+import { pendenza } from './ombre.js?v=gt63';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt63';
+import { ballo } from './urti.js?v=gt63';
 
 const PD = [0, 0];   // pendenza sotto un'auto urtata
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti

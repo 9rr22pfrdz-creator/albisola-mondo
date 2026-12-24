@@ -1,10 +1,10 @@
 // Officine (gt42): la stanza dentro il palazzo (ponte sollevatore a due colonne, banco, cassettiera, gomme, neon),
 // il meccanico che aspetta, l'inquadratura da dentro e il menu dei servizi. Dove stanno le stanze lo decide js/garages.js.
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt62';
-import { figura } from './figura.js?v=gt62';
-import { baseLook, wear, shoes } from './gente.js?v=gt62';
-import { WT } from './garages.js?v=gt62';
+import { makeHero } from './foot.js?v=gt63';
+import { figura } from './figura.js?v=gt63';
+import { baseLook, wear, shoes } from './gente.js?v=gt63';
+import { WT } from './garages.js?v=gt63';
 
 const MAT = new THREE.MeshLambertMaterial({ vertexColors: true });
 const NEON = new THREE.MeshBasicMaterial({ color: '#f6f9ff' });
