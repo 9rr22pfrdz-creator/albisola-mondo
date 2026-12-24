@@ -137,7 +137,7 @@ function controlla(v) {
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
     si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails ? 0.12 : P.spoiler === 'wing' ? 0.2 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
-    si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < 0.02, `${k}: non centrata`);
+    si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < (m.att.specchio_uno ? 0.18 : 0.02), `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
   const Q = {}, Lay = D.layoutOf(v.i), lastre = new Map();
@@ -148,7 +148,7 @@ function controlla(v) {
   si(Object.keys(Q).every((k) => k <= 8), 'numero di pezzo oltre 8');
   const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed ? [] : [8]), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
-  for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && Q[a].n === Q[z].n && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
+  for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
   // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
   for (const k of ['W', ...(P.aperta ? [] : ['S+', 'S-']), ...(P.panel || P.bed || P.aperta || m.att.posti === 2 ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
@@ -159,7 +159,7 @@ function controlla(v) {
   const mesh = new THREE.Mesh(drive, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), RC = new THREE.Raycaster(), tira = (o, d, max = 9) => { RC.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); RC.far = max; return RC.intersectObject(mesh, false)[0]; };
   mesh.updateMatrixWorld(true); const at = m.att, su = (nome, p, n, tol) => { const h = tira(p.map((x, k) => x + n[k] * 0.12), n.map((x) => -x), 0.4), d = h ? h.distance - 0.12 : null; si(d !== null && Math.abs(d) <= tol, `att ${nome}: ${d === null ? 'nessuna lamiera sotto' : 'a ' + (d * 100).toFixed(1) + ' cm dalla lamiera'}`); };
   for (const q of at.ala || []) su('ala ' + q.id, q.p, q.n, 0.03);
-  if (at.targa) { su('targa davanti', at.targa.ant.p, at.targa.ant.n, 0.04); su('targa dietro', at.targa.post.p, at.targa.post.n, 0.04); }
+  if (at.targa) { at.targa.ant && su('targa davanti', at.targa.ant.p, at.targa.ant.n, 0.04); su('targa dietro', at.targa.post.p, at.targa.post.n, 0.04); }
   for (const s of at.sca || []) { const bb = new THREE.Box3().setFromBufferAttribute(drive.attributes.position); si(Math.abs(s.p[2] - bb.min.z) < 0.12 && s.p[1] > P.y0 && s.p[1] < P.hb * 0.9 && Math.abs(s.p[0]) < P.W, `att scarico in ${s.p.map(f3)}`); }
   for (const [k, pm] of [['fari', 2], ['fanali', 3]]) for (const p of at.luci[k]) { let dm = 9; for (const t of faccie(drive)) if (Math.floor(t.pm[0]) === pm) for (const q of t.P) dm = Math.min(dm, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2])); si(dm < 0.16, `att ${k}: luce più vicina a ${f3(dm)}`); }
   si(at.neon.W < 2 * P.W && at.neon.L < L + 0.01, 'att neon più largo dell\'auto');
@@ -173,8 +173,8 @@ function controlla(v) {
     for (const [q, dy, st] of [['ferma', 0, 0], ['a fine corsa', su0, 0], ['rasoterra', -giu, 0], ['rasoterra a fine corsa', -giu + su1, 0], ...(front ? [['sterzata', 0, 0.55], ['sterzata dall\'altra parte', 0, -0.55], ['sterzata a fine corsa', su0, 0.4]] : [])]) { const e = dentro(dy, st); si(e < 0.012, `ruota ${nome} ${q}: la gomma entra nella lamiera di ${(e * 100).toFixed(1)} cm`); }
     const luce = []; for (const a of [-60, -30, 0, 30, 60]) { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), h = tira([X + lg - 0.03, r, z], [0, c, s], 0.7); if (h) luce.push(h.distance - r); }
     si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm (raggi da 60 gradi verso la coda a 60 verso il muso; fra 1,2 e 7,5)`);
-    let arco = 0; for (const t of PZ) for (const q of t) if (Math.abs(q[2] - z) < 0.12 && q[1] > r && q[1] < 2 * r + 0.12) arco = Math.max(arco, q[0]);   // il fianco vero sopra la ruota: gli archi possono essere allargati
-    const spo = arco - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
+    let arco = 0; for (const t of PZ) for (const q of t) if (Math.abs(q[2] - z) < 0.12 && q[1] > r && q[1] < 2 * r + 0.12) arco = Math.max(arco, q[0]);   // il fianco vero sopra la ruota: gli archi possono essere allargati. Una ruota sola in mezzo (tre ruote) sta per forza lontana dal fianco
+    const spo = arco - (X + lg); si(spo > -0.012 && (spo < 0.06 || X < lg), `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
   // (senza tetto il parabrezza si vede anche da dietro: lì è giusto che la sua faccia di fuori sia girata)
   // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre). Vetri e ruote coprono
