@@ -408,8 +408,10 @@ const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return
 const lampGlsl = () => `
 vec3 lampRiflessi( vec3 p, vec3 r ) {
 	vec3 s = vec3( 0.0 );
-${LAMPS.n ? `	for ( int i = 0; i < ${LAMPS.n}; i ++ ) { vec4 l = uLampP[ i ]; if ( l.w <= 0.0 ) break; if ( uLampQ[ i ].w < 0.0 ) continue;
-		vec3 L = l.xyz - p; float d2 = dot( L, L ), c = max( dot( r, L ) * inversesqrt( d2 ), 0.0 ); if ( c < 0.8 ) continue;
+${LAMPS.n ? `	for ( int i = 0; i < ${LAMPS.n}; i ++ ) { vec4 l = uLampP[ i ]; if ( l.w <= 0.0 ) break;
+		vec3 L = l.xyz - p; float d2 = dot( L, L ), c = max( dot( r, L ) * inversesqrt( d2 ), 0.0 ), f = max( 0.0, 1.0 - d2 / ( uLampQ[ i ].w * uLampQ[ i ].w ) );
+		s += uLampQ[ i ].rgb * l.w * f * f * 0.12;   // muri e strada illuminati lì attorno
+		if ( c < 0.8 || uLampQ[ i ].b > 0.75 ) continue;   // il riverbero dei fari sta in mezzo alla strada: non è una lampada che si vede
 		s += uLampQ[ i ].rgb * l.w * ( 9.0 * pow( c, 1400.0 ) + 0.5 * pow( c, 90.0 ) ) / ( 1.0 + d2 * 0.004 ); }` : ''}
 	return s;
 }
