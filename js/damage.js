@@ -427,6 +427,22 @@ export class Dmg {
     this.prep(); const p = this.parts.find((q) => q.id === id); if (!p || p.st === 2) return null;
     return p;
   }
+  // (gt66) il pannello di una portiera p com'è davvero, chiusa: per caselle di 4 cm in z e y la faccia di dentro (la |x| più piccola fra lamiera, vetro
+  // e pannello) e quella di fuori. Le auto basse hanno le porte che rientrano verso il tetto e pannelli spessi: chi ci appoggia una mano
+  // (js/board.js) deve sapere dove sono, non bastano le misure della scocca. dentro(z, y) e fuori(z, y): x, o NaN dove la porta non c'è
+  foglio(p) {
+    if (p.fo) return p.fo; const C = 0.04, T = [], a = new THREE.Vector3(); let z0 = 9, z1 = -9, y0 = 9, y1 = -9;
+    for (const e of this.def) { if (e.m.parent !== p.piv || e.small) continue; const r = e.rest; for (let i = 0; i < r.length; i += 3) { a.set(r[i], r[i + 1], r[i + 2]).applyMatrix4(e.toG); T.push(Math.abs(a.x), a.y, a.z); z0 = Math.min(z0, a.z); z1 = Math.max(z1, a.z); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y); } }
+    const nz = Math.max(0, Math.ceil((z1 - z0) / C) + 1), ny = Math.max(0, Math.ceil((y1 - y0) / C) + 1), I = new Float32Array(nz * ny).fill(9), O = new Float32Array(nz * ny).fill(-9), metti = (i, j, x) => { const k = j * nz + i; if (x < I[k]) I[k] = x; if (x > O[k]) O[k] = x; };
+    for (let q = 0; q < T.length; q += 9) {
+      const Z = [T[q + 2], T[q + 5], T[q + 8]].map((v) => (v - z0) / C), Y = [T[q + 1], T[q + 4], T[q + 7]].map((v) => (v - y0) / C), X = [T[q], T[q + 3], T[q + 6]];
+      for (let k = 0; k < 3; k++) metti(Math.round(Z[k]), Math.round(Y[k]), X[k]);
+      const D = (Z[1] - Z[0]) * (Y[2] - Y[0]) - (Z[2] - Z[0]) * (Y[1] - Y[0]); if (Math.abs(D) < 1e-6) continue;
+      for (let j = Math.ceil(Math.min(...Y)); j <= Math.max(...Y); j++) for (let i = Math.ceil(Math.min(...Z)); i <= Math.max(...Z); i++) { const u = ((i - Z[0]) * (Y[2] - Y[0]) - (Z[2] - Z[0]) * (j - Y[0])) / D, w = ((Z[1] - Z[0]) * (j - Y[0]) - (i - Z[0]) * (Y[1] - Y[0])) / D; if (u > -0.01 && w > -0.01 && u + w < 1.01) metti(i, j, X[0] + (X[1] - X[0]) * u + (X[2] - X[0]) * w); }
+    }
+    const leggi = (A) => (z, y) => { const f = (z - z0) / C, g = (y - y0) / C, i = Math.floor(f), j = Math.floor(g); let s = 0, n = 0; for (const [q, w, k] of [[i, j, (1 - f + i) * (1 - g + j)], [i + 1, j, (f - i) * (1 - g + j)], [i, j + 1, (1 - f + i) * (g - j)], [i + 1, j + 1, (f - i) * (g - j)]]) if (q >= 0 && w >= 0 && q < nz && w < ny && Math.abs(A[w * nz + q]) < 8) { s += A[w * nz + q] * k; n += k; } return n > 0.02 ? s / n : NaN; };
+    return (p.fo = { dentro: leggi(I), fuori: leggi(O), z0, z1, y0, y1 });
+  }
   // ---- vetri: triangoli di una lastra [{ e (mesh), tri: [indici] }]
   pane(key) {
     const out = [];
