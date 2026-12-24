@@ -35,12 +35,13 @@ export class InCorsa {
   punto(s, d, f) { const c = this.car, a = Math.sin(c.yaw), b = Math.cos(c.yaw), P = this._p || (this._p = [0, 0]); P[0] = c.x + b * d * s + a * f; P[1] = c.z - a * d * s + b * f; return P; }
   // la strada di chi esce da quel lato è libera? muri e pali, veicoli (che intanto si muovono), e il suolo che ci sia
   libero(s, lancio) {
-    const c = this.car, h = this.hero, V = this.VEHICLES[this.now().veh], a = Math.sin(c.yaw), b = Math.cos(c.yaw), vx = a * c.u + b * c.v, vz = b * c.u - a * c.v, lat = lancio ? CORSA.DI_LATO : 0.7, d0 = V.W / 2 + 0.55, L = this.L, mare = this.isSea(this.now().veh);
+    const c = this.car, h = this.hero, V = this.VEHICLES[this.now().veh], a = Math.sin(c.yaw), b = Math.cos(c.yaw), vx = a * c.u + b * c.v, vz = b * c.u - a * c.v, lat = lancio ? CORSA.DI_LATO : 0.7, d0 = V.W / 2 + 0.55, L = this.L, mare = this.isSea(this.now().veh), T0 = CORSA.STACCO + (s < 0 && !V.two && !mare ? 0.3 : 0);   // dal lato del passeggero prima si scivola sul sedile
     h.x = c.x; h.z = c.z; h.y = c.y; this.vehBoxes(L); if (!this.now().gone) L.shift(); h.boxes.length = 0;
     for (let i = 0; i <= 7; i++) {
-      const t = CORSA.STACCO * 0.5 + i * 0.12, q = d0 + lat * Math.max(0, t - CORSA.STACCO), yw = c.yaw + c.r * t * 0.5, sa = Math.sin(yw) * c.u * t, ca = Math.cos(yw) * c.u * t, x = c.x + sa + b * q * s, z = c.z + ca - a * q * s;
+      const t = T0 * 0.5 + i * 0.09, q = d0 + lat * Math.max(0, t - T0), yw = c.yaw + c.r * t * 0.5, sa = Math.sin(yw) * c.u * t, ca = Math.cos(yw) * c.u * t, x = c.x + sa + b * q * s, z = c.z + ca - a * q * s;
+      const yc = this.world.surfaceAt(c.x + sa, c.z + ca, h.y + 1.2); if (!mare) h.y = yc;   // la strada sale o scende
       const [px, pz] = h.pushOut(x, z); if (Math.hypot(px - x, pz - z) > 0.3) return false;
-      const g = this.world.surfaceAt(x, z, c.y + 1); if (!mare && (g < c.y - 1.6 || g > c.y + 1.2)) return false;
+      const g = this.world.surfaceAt(x, z, yc + 1); if (!mare && (g < yc - 1.6 || g > yc + 1.2)) return false;
       for (const o of L) { const ox = x - o.x - (o.vx || 0) * t, oz = z - o.z - (o.vz || 0) * t, S = Math.sin(o.yaw), C = Math.cos(o.yaw); if (Math.abs(ox * S + oz * C) < o.L / 2 + 0.4 && Math.abs(ox * C - oz * S) < o.W / 2 + 0.4) return false; }
     }
     return true;

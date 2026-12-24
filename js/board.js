@@ -187,7 +187,7 @@ export class Board {
       this.go = k === 'steal' ? [s * (S.W + 0.36), zH + 0.03] : [s * (S.W + 0.4), zH - 0.02];
       let t0;
       if (k === 'car') {
-        key(0, this.go[0], this.go[1], face, 0); key(0.24, this.go[0], this.go[1], face); key(0.47, s * (S.W + 0.55), zH - 0.22, face + s * 0.3); key(0.56, s * (S.W + 0.53), zH - 0.22, face + s * 0.38);   // strattone: il peso va indietro sulla gamba dietro mentre la portiera gli passa davanti
+        key(0, this.go[0], this.go[1], face, 0); key(0.24, this.go[0], this.go[1], face); key(0.46, s * (S.W + 0.62), zH - 0.24, face + s * 0.3); key(0.56, s * (S.W + 0.58), zH - 0.24, face + s * 0.38);   // strattone: il peso va indietro sulla gamba dietro mentre la portiera gli passa davanti
         t0 = 0.56;   // da qui si entra
         this.tl = { reach: 0.03, grip: 0.23, pull: [0.25, 0.5], let: 0.46, yank: [0.24, 0.62] };
       } else {
@@ -419,7 +419,7 @@ export class Board {
   // ---------------------------------------------------------------- posa del personaggio (e dell'autista, della portiera)
   pose(dt, F) {
     const t = this.time, s = this.s, k = this.k, h = this.hero, HERO = this.HERO;
-    if (this.modo) { const P = this.NOW().group.position; P.x = F.x; P.z = F.z; }   // in corsa il modello è ancora dov'era un fotogramma fa
+    if (this.modo) { const P = this.NOW().group.position; P.x = F.x; P.z = F.z; h.swim = false; h.ground = true; }   // in corsa il modello è ancora dov'era un fotogramma fa
     this.sl = this.slide(t); const rx = trk(this.X, t) + this.sl, rz = trk(this.Z, t), ry = trk(this.Y, t), b = trk(this.B, t);
     const W = this.toW(F, rx, ry, rz, _b), a = F.yaw + b;
     h.x = W.x; h.z = W.z; h.y = W.y; h.a = a; h.speed = 0; h.vx = h.vz = 0;
@@ -497,8 +497,8 @@ export class Board {
     if (D && !this.ev.has('open') && t >= L.grip) { this.ev.add('open'); this.audio.door('open', this.vol(F.x, F.z), D.big); if (this.ped && !this.ped.dead) this.crowd.scream(this.ped); }
     if (D && t < L.pull[1]) this.setDoor(D, Math.max(0.78 * clamp((t - L.pull[0]) / (L.pull[1] - L.pull[0]), 0, 1) ** APRE, t < L.pull[0] ? D.ang : 0));
     else if (D && t < L.step[0] + 0.1) this.lascia(0.78 * APRE / (L.pull[1] - L.pull[0]));
-    T.lean = 0.04 + 0.24 * reach * held * (1 - seg(t, L.yank[0], L.yank[0] + 0.1)) - 0.2 * yk + (this.k === 'steal' ? 0.05 : 0); T.lk += 0.18 * reach * held; T.rk += 0.18 * reach * held; T.hy -= 0.03 * reach * held + 0.085 * yk;
-    T.chestZ = s * (0.22 * reach * held * (1 - yk) - 0.5 * yk); T.hz = -s * 0.07 * yk; { const o = s > 0 ? 'l' : 'r'; T[o + 'a'] += 0.6 * yk; T[o + 'f'] -= 0.55 * yk; T.az += 0.2 * yk; }   // la spalla che tira va indietro, l'altro braccio bilancia
+    T.lean = 0.04 + 0.24 * reach * held * (1 - seg(t, L.yank[0], L.yank[0] + 0.1)) - 0.34 * yk + (this.k === 'steal' ? 0.05 : 0); T.lk += 0.18 * reach * held; T.rk += 0.18 * reach * held; T.hy -= 0.03 * reach * held + 0.11 * yk;
+    T.chestZ = s * (0.22 * reach * held * (1 - yk) - 0.5 * yk); T.hz = -s * 0.1 * yk; { const o = s > 0 ? 'l' : 'r'; T[o + 'a'] += 0.6 * yk; T[o + 'f'] -= 0.55 * yk; T.az += 0.2 * yk; }   // la spalla che tira va indietro, l'altro braccio bilancia
     if (t < L.let + 0.12) this.armTo(T, fr, this.wp(F, this.doorPt(uH, 0.06, yH)), reach * held);
     // furto: dentro con le braccia, lo afferra, lo tira fuori, lo butta
     const p = this.ped;
@@ -699,7 +699,7 @@ export class Board {
     const h = this.hero, HERO = this.HERO; this.time += dt; h.events.length = 0; const n = Math.max(1, Math.ceil(Math.hypot(h.vx, h.vz) * dt / 0.2)); let vy = h.vy;
     for (let i = 0; i < n && !h.ground && !h.swim; i++) { vy = h.vy; h.step(dt / n); }
     h.a += ang(Math.atan2(h.vx, h.vz) - h.a) * Math.min(1, dt * 7); const u = seg(this.time, 0, this.mare ? 0.45 : 0.3);
-    this.T = mix(this.T0, this.mare ? TUFFO : { ...RACCOLTO, lean: 1.15, hy: 0.7 }, u); this.T.r = 30; h.clip = this.clipFn; h.speed = 0;
+    this.T = mix(this.T0, this.mare ? { ...TUFFO, lean: 1.5 + 0.85 * seg(this.time, 0.35, 0.85) } : { ...RACCOLTO, lean: 1.15, hy: 0.7 }, u); this.T.r = 30; h.clip = this.clipFn; h.speed = 0;
     this.HM.pose(h, dt); HERO.position.set(h.x, h.y, h.z); HERO.rotation.set(0, h.a, 0);
     if (!h.ground && !h.swim && this.time < 12) return true;
     this.on = false; this.ph = ''; h.clip = null; h.roof = h.feet = null; if (this.cam0 === 3) { this.ST.fcam = 3; this.ST.fpitch = 0; }
