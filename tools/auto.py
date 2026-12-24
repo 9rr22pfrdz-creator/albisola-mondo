@@ -20,7 +20,7 @@
 #   porta: con `stacco` (gradi) il taglio dietro dell'ultima porta lascia l'arco della ruota a quell'angolo e va dritto fino al vetro in zd, di sbieco; con `cima` lì accanto al vetro sale in avanti di tanti metri
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
-#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli); vano: di quanto il fondo scuro del passaruota lontano supera l'arco, perché di tre quarti non ci si veda attraverso
+#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli)
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
 # Voci per le forme basse, a coda spiovente, a tre volumi e senza tetto (tutte facoltative; chi non le scrive resta com'era):
@@ -392,7 +392,7 @@ class Auto:
     def archi_(s):
         S, P = s.S, s.P; xi = round(P['W'] - .405, 4); y1 = s.yb + .02; tetto = lambda N: np.stack([N[:, 0], np.minimum(N[:, 1], np.min([S.sopra(N[:, 0] + d, N[:, 2]) for d in (0, .08, .16)], 0) - .022), N[:, 2]], 1)   # sotto un parafango basso il cielo del passaruota resta sotto la lamiera
         for arc, zc in ((np.concatenate([s.a1, s.a2[1:]]), S.za), (np.concatenate([s.a3, s.a4[1:]]), S.zp)):
-            if s.K.get('lontana'): c = np.array([0, P['wr'], zc]); N = tetto((arc + (arc - c) * s.K.get('vano', 0) / S.arco) * [0, 1, 1] + [round(P['W'] - .265, 4), 0, 0]); s.Z.add([[N[0], b, a] for a, b in zip(N[1:], N[2:])], pm=0, col=NERO, buio=.5); continue
+            if s.K.get('lontana'): N = tetto(arc * [0, 1, 1] + [round(P['W'] - .265, 4), 0, 0]); s.Z.add([[N[0], b, a] for a, b in zip(N[1:], N[2:])], pm=0, col=NERO, buio=.5); continue
             if s.K['pareti']: arc = arc - S.normale(arc) * (s.T['labbro'][1] - (s.cl['sporge'] if s.cl else 0))   # il bordo girato in dentro; sotto un arco di plastica sta in fuori con lui
             c = np.array([0, P['wr'], zc]); r = arc - c; r[:, 0] = 0; r /= np.linalg.norm(r, axis=1)[:, None]; L = arc - [.016, 0, 0]; M = L + r * .014; M[:, 0] = L[:, 0] - .003; vera = lambda N: np.where(N[:, 1] > P['wr'] + .1, np.nan_to_num(S.punto(AL, N[:, [0, 2]])[:, 1], nan=9.), 9.); h = vera(M) - (.012 if s.K['minuti'] else .020); q = (M[:, 1] > h) & (r[:, 1] > .5); M[q, 1] = np.maximum(h[q], L[q, 1])   # dove la lamiera sopra l'arco è sottile
             y = arc[:, 1] > s.q((s.T.get('sottoporta') or (0,))[0]) - .004; i, j = np.nonzero(y)[0][[0, -1]]   # il risvolto è verniciato solo sopra la soglia scura
