@@ -20,6 +20,7 @@ export class Comandi {
     metti($('#rPrev'), 'prec'); metti($('#rNext'), 'succ'); metti($('#rPlay'), 'gioca');
     metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA');
     metti($('#bNos'), 'nos', 'NOS'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
+    if (document.body.classList.contains('touch')) $('#mini').after($('#gauge'));   // sul telefono gli strumenti stanno in colonna sotto la minimappa (gt63, comandi.css)
     // le scritte in mezzo stanno sotto la colonna delle informazioni, quanto alta sia: lo si sa quando cambia, senza misurare a ogni fotogramma
     if (window.ResizeObserver) new ResizeObserver(() => this.misura()).observe($('#info'));
   }
