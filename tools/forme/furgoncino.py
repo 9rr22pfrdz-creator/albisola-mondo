@@ -1,5 +1,6 @@
 # Scocca `furgoncino`: muso corto e subito la scatola, tetto alto e piatto, coda in piedi. Qui la furgonetta cieca (Zecchino Bottega); la versione coi finestrini parte dagli stessi tratti:
-# toglie `panel` da SHAPES e da fianco_ap i riquadri stampati (STAMPI), e mette `lunotto` e i `divisori` dei vetri (il vetro di dietro finisce già a `chiude`).
+# toglie `panel` da SHAPES, da fianco_ap i riquadri stampati (STAMPI) e da coda_ap i due battenti (BATTENTI), e mette `lunotto` e un `divisori` dei vetri sul taglio della scorrevole, z -.935
+# (il vetro di dietro finisce già a `chiude`). Provata così: sta nei limiti e il controllo passa.
 # Una porta per lato a cerniera (van): la scorrevole è disegnata nel fianco, coi suoi tagli e la rotaia (SCORREVOLE). Misure uguali a js/vehicles.js (SHAPES), tratti descritti in tools/auto.py.
 from auto_tinte import *
 GREZZO, LAMIERA = (46, 47, 50), (102, 104, 108)   # plastica non verniciata; acciaio verniciato di grigio
