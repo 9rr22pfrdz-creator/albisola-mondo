@@ -33,11 +33,11 @@ function razze(geo, V, min, c = geo.attributes.color.array) {
     }
   }
   const F = (k) => Math.hypot(_z[k * 2], _z[k * 2 + 1]); let m = 0; for (let k = 3; k < 21; k++) m = Math.max(m, F(k));
-  if (m > tot * min) for (let k = 3; k < 21; k++) if (F(k) > m * 0.35) return k;
+  if (m > tot * min) for (let k = 3; k < 21; k++) if (F(k) > m * 0.65) return k;
   return 0;
 }
-const passoDi = (n) => (n ? Math.min(LISCIA, QUOTA * GIRO / n) : LISCIA);
-export function passoMax(geo) { if (!geo || !geo.attributes || !geo.attributes.color) return LISCIA; const U = geo.userData; return U.passo || (U.passo = passoDi(razze(geo, null, 0.05))); }   // ruote fatte di pezzi: poche razze
+const SPICCA = 0.12, passoDi = (n) => (n ? Math.min(LISCIA, QUOTA * GIRO / n) : LISCIA);
+export function passoMax(geo) { if (!geo || !geo.attributes || !geo.attributes.color) return LISCIA; const U = geo.userData; return U.passo || (U.passo = passoDi(razze(geo, null, 0.02))); }   // ruote fatte di pezzi: poche razze
 
 // ---- i vertici delle ruote
 // una ruota messa al centro (x, y, z) nei vertici da a a b: si segna in V (quattro numeri per vertice)
@@ -59,13 +59,14 @@ function petali(geo, V) {
 // quello che serve al disegno del traffico, dalla geometria di un veicolo intero: { ruota, color: attributi, passo }
 export function perTraffico(geo) {
   const U = geo.userData; if (U.traffico) return U.traffico; const V = U.ruota || new Int16Array(geo.attributes.position.count * 4);
-  let n = U.ruota ? razze(geo, V, 0.12) : 0, color = geo.attributes.color; if (U.ruota && !n && !geo.index) { const c = petali(geo, V); n = razze(geo, V, 0.05, c); color = new THREE.BufferAttribute(c, 3); }
+  let c, color = geo.attributes.color; if (U.ruota && !geo.index && !razze(geo, V, SPICCA)) { c = petali(geo, V); color = new THREE.BufferAttribute(c, 3); }
+  const n = U.ruota ? razze(geo, V, 0.02, c) : 0;
   return (U.traffico = { ruota: new THREE.BufferAttribute(V, 4), color, passo: passoDi(n) });
 }
 // lo stesso, per le ruote staccate di un veicolo del traffico che prende il suo modello
 function ruotaTraffico(geo) {
   if (!geo || !geo.attributes || !geo.attributes.color || geo.index) return geo; const U = geo.userData; if (U.traffico) return U.traffico; U.traffico = geo;
-  if (!razze(geo, null, 0.12)) { const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setAttribute('color', new THREE.BufferAttribute(petali(geo), 3)); g.computeBoundingSphere(); g.userData.traffico = g; U.traffico = g; }
+  if (!razze(geo, null, SPICCA)) { const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setAttribute('color', new THREE.BufferAttribute(petali(geo), 3)); g.computeBoundingSphere(); g.userData.traffico = g; U.traffico = g; }
   return U.traffico;
 }
 export function vestiRuote(M) { for (const w of M.wheels) if (!w.prop && w.spin.geometry) w.spin.geometry = ruotaTraffico(w.spin.geometry); }
