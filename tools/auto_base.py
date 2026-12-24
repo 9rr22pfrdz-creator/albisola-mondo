@@ -242,7 +242,7 @@ class Falda:
             for z in np.unique(pid[rid == i]) if (rid == i).any() else []:
                 k = (rid == i) & (pid == z)
                 if r['via'] or not k.any(): continue
-                q, n_, b_ = giu[i] + ond[f[k]], ns[k], r['buio']
+                q, n_, b_ = giu[i] + ond[f[k]], ns[k], r['buio'](P3[f[k]]) if callable(r['buio']) else r['buio']
                 if 'conca' in r:   # bordo smussato d'un solco: dove tocca il fondo scende alla sua quota, e lì è già buio
                     j = r['conca']; a, b = R[j]['o']; g = np.array([any(a <= w < b for w in o) for o in ov])[f[k]]; q = q + (giu[j] - giu[i]) * g; pp = P3[f[k]] - nv_[f[k]] * q[..., None]
                     m = np.cross(pp[:, 1] - pp[:, 0], pp[:, 2] - pp[:, 0]); m /= np.maximum(np.linalg.norm(m, axis=1), 1e-12)[:, None]; n_ = np.where(g[..., None], m[:, None], n_ * .55 + m[:, None] * .45); n_ /= np.linalg.norm(n_, axis=2)[..., None]; b_ = np.where(g, .45, 1.) * r['buio']
@@ -264,7 +264,7 @@ class Falda:
 # ---- buio cotto: quanta aria vede ogni vertice entro `lungo` metri (128 direzioni fisse), con l'altra metà e la strada
 def direzioni(n=128):
     k = np.arange(n) + .5; f = k * math.pi * (3 - math.sqrt(5)); r = np.sqrt(k / n); return np.stack([r * np.cos(f), r * np.sin(f), np.sqrt(1 - k / n)], 1)   # già pesate col coseno
-def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5):   # i vetri restano chiari; l'abitacolo non scende sotto dentro_min
+def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5, porte_min=.8):   # i vetri restano chiari; l'abitacolo non scende sotto dentro_min
     tri = []
     for Z, sp in [*pezzi, *ombra]:
         p = Z.uni()[0]
@@ -278,7 +278,7 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5)
             b = Z.b[a]; pm = Z.pm[a]
             for i in range(len(p)):
                 if 10 <= pm[i] <= 14: continue
-                mn = dentro_min if pm[i] == 8 else .8 if pm[i] in (2, 3, 20) else .12   # luci: una parabola chiara riempie il suo vano
+                mn = (porte_min if 2 <= Z.z[a][i] <= 5 else dentro_min) if pm[i] == 8 else .8 if pm[i] in (2, 3, 20) else .12   # luci: una parabola chiara riempie il suo vano
                 cen = p[i].mean(0)
                 for j in range(3):
                     u = nn[i, j]
