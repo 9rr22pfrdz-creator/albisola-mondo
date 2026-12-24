@@ -231,6 +231,7 @@ export class Body {
       this.mv = clamp(Math.min(1, sp), (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(5.2, 8.2, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
       // (mv: partenze e arresti si sciolgono in un settimo di secondo, i piedi non saltano)
       if (this.airT > 0.25 && !full) this.landT = this.airT > 0.7 || sp < 1.5 ? 0 : 9; this.airT = 0; this.landT += dt;
+      if (w.fase) { this.ph = Math.floor(this.ph) + 1 + (w.fase < 0 ? 0.03 : 0.53) - clip('jog').ph; w.fase = 0; this.fo[0] = this.fo[1] = 0; }   // (gt63) dopo un volteggio il passo riprende dal piede che ha toccato (-1 destro, 1 sinistro)
       sample(clip('idle'), t, A.Q, A.H);
       if (w.talk && still > 0) { sample(clip('talk'), t, C.Q, C.H); mixp(A, A, C, still); }
       if (mv > 0) {
