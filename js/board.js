@@ -479,7 +479,8 @@ export class Board {
     const T = mix(A, drivePose(this.veh), u), e = Math.sin(Math.PI * u); T.hy += 0.05 * e; T.lk += 0.25 * e; T.rk += 0.25 * e; T.hz = (T.hz || 0) + 0.1 * e; return T;
   }
   // braccio verso un punto del mondo (cinematica inversa): side 'l' (J.la) o 'r' (J.ra), w quanto
-  armTo(T, side, P, w = 1) {
+  // v: quanto conta di lato, se non è uguale a w (gt66: un braccio che dal fianco attraversa il corpo prima va avanti e poi di lato, o passa nella pancia)
+  armTo(T, side, P, w = 1, v = w) {
     const k = side + (this.AN[side] = (this.AN[side] || 0) + 1); if (w <= 0) return;   // (gt63) ogni presa ha il suo nome, anche quando le altre sono finite: se no quella dopo ereditava il braccio di quella prima e scattava
     const J = this.HM.J, B = this.HM.body && this.HM.body(); _l.copy(P);
     if (B && B.CU) { HERO_INV.copy(this.HERO.matrixWorld).invert(); const [c, q] = B.CU; _l.applyMatrix4(HERO_INV); _l.set(_l.x - c[0], _l.y - c[1], _l.z - c[2]).applyQuaternion(_q.set(-q[0], -q[1], -q[2], q[3])); }   // corpo nuovo: il petto com'è prima di chinarsi sotto il tetto
@@ -488,8 +489,8 @@ export class Board {
     // la rotazione della spalla si legge a meno di un giro: quello più vicino al fotogramma di prima, se no il braccio fa il giro largo
     const P0 = this.AP[k], ref = P0 ? P0[0] : T[side + 'a']; r[0] = ref + ang(r[0] - ref);
     if (P0) { const m = 15 * this.dt; for (let i = 0; i < 3; i++) r[i] = P0[i] + clamp(r[i] - P0[i], -m, m); } this.AW[k] = r;   // e di lato, dove la spalla è indecisa, non scatta
-    if (side === 'l') { T.la = lerp(T.la, r[0], w); T.lz = lerp(T.lz ?? -T.az, r[1], w); T.lf = lerp(T.lf, r[2], w); }
-    else { T.ra = lerp(T.ra, r[0], w); T.rz = lerp(T.rz ?? T.az, r[1], w); T.rf = lerp(T.rf, r[2], w); }
+    if (side === 'l') { T.la = lerp(T.la, r[0], w); T.lz = lerp(T.lz ?? -T.az, r[1], v); T.lf = lerp(T.lf, r[2], w); }
+    else { T.ra = lerp(T.ra, r[0], w); T.rz = lerp(T.rz ?? T.az, r[1], v); T.rf = lerp(T.rf, r[2], w); }
   }
   // caviglia (side -1 destra, +1 sinistra) di chi sta in piedi con la radice in (x, z) girata di b, nel sistema del veicolo
   stand(x, z, b, side) { return [x + side * 0.1 * Math.cos(b), 0.09, z - side * 0.1 * Math.sin(b)]; }
@@ -618,7 +619,7 @@ export class Board {
     }
     if (t >= L.edge[0] - 0.05 && !L.passo) {
       const a = D ? D.ang : 0.6, P = this.doorPt(Ld * 0.78, -0.05, S.hb - 0.3, a);
-      this.armTo(T, fr, this.wp(F, P), wE); T.lean += 0.12 * wE; T.chestZ = -s * 0.15 * wE;
+      this.armTo(T, fr, this.wp(F, P), wE, wE ** 3); T.lean += 0.12 * wE; T.chestZ = -s * 0.15 * wE;
       this.walk(T, t, L.shove[0], L.shove[1], 0.35);
     }
     T.r = 62;
