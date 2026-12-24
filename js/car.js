@@ -253,7 +253,7 @@ export class Car {
     const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
     // (gt63) su una scarpata oltre i 32 gradi le gomme mollano e si scivola giù (oltre i 42 del tutto): né di muso né di fianco ci si arrampica
     const gL = this.air ? 0 : minmod(hF - yRef, yRef - hB) / pw, gS = this.air ? 0 : minmod(hR - yRef, yRef - hL) / ps, sciv = scivolo(Math.hypot(gL, gS));
-    this.spinge = this.gear > 0 && thr > 0.3 && sp < 9;
+    this.spinge = sp > 9 ? 0 : this.gear > 0 && thr > 0.3 ? 1 : this.gear === -1 && inp.brk > 0.3 ? -1 : 0;
     // --- carichi e forze pneumatici
     const L = S.a + S.b;
     const ax = this.lastAx || 0;
@@ -513,7 +513,7 @@ export class Car {
     if (tl > 1e-3) { tx /= tl; tz /= tl; const ct = rZ * tx - rX * tz; jt = Math.min(tl / (iM + ct * ct * iJ), (0.04 + 0.18 * Math.min(1, -vn / 2) + 0.2 * Math.min(1, -vn / 12)) * j); }
     const Jx = nx * j - tx * jt, Jz = nz * j - tz * jt, wx = vx + Jx * iM, wz = vz + Jz * iM;
     this.u = wx * fx + wz * fz; this.v = wx * fz - wz * fx; this.r = clamp(this.r + (rZ * Jx - rX * Jz) * iJ, -5, 5); this.scuoti(Jx * iM, Jz * iM);
-    if (this.spinge && vn > -2 && fx * nx + fz * nz > -0.96) this.r += Math.sign(fz * nx - fx * nz) * 0.045;   // col gas giù contro un muro preso di traverso il muso gira piano e si riparte
+    if (this.spinge && vn > -2) { const st = this.steer, k = Math.abs(st) > 0.08 ? Math.sign(st) * this.spinge : this.spinge > 0 && fx * nx + fz * nz > -0.96 ? Math.sign(fz * nx - fx * nz) : 0; this.r += k * 0.06; }   // spingendo piano contro un muro il muso gira dalla parte dello sterzo (o, a sterzo dritto, da quella libera) e si riparte: niente incastri fra un guard rail e una scarpata
     const nuovo = vc > this.colpo + 1.5; this.colpo = Math.max(this.colpo, vc); return nuovo ? vc : 0;
   }
   // la botta arriva alla scocca (gt63): muso giù davanti, si corica di lato, sobbalza. Se è forte per un attimo le gomme strisciano e basta
