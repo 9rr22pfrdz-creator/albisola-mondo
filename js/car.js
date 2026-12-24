@@ -61,7 +61,7 @@ export class Car {
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
     this.dS = 0; this.vS = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
-    this.der = 0; this.bo = 0; this.boOn = false; this.ws = 0; this.rotR = 0; this.hs = 1; this.axT = 0; this.skF = this.skR = 0; this.pbV = this.rbV = 0; this.ayG = this.ayD = 0;   // guida nuova (gt63, js/guida.js)
+    this.der = 0; this.coda = 0; this.bo = 0; this.boOn = false; this.ws = 0; this.rotR = 0; this.hs = 1; this.axT = 0; this.skF = this.skR = 0; this.pbV = this.rbV = 0; this.ayG = this.ayD = 0;   // guida nuova (gt63, js/guida.js)
     this.impact = 0; this.colpo = this.botta = 0; this.presa = 1; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt63; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // il NOS spinge solo col gas giù, in marcia avanti, con le ruote a terra e un po' di velocità (gt58)
@@ -80,7 +80,7 @@ export class Car {
   }
   place(x, z, yaw, yq = 1e9) {   // yq: la quota di prima, per ritrovarsi sotto un ponte e non sopra (salvataggi, gt60)
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
-    this.der = this.bo = this.ws = this.axT = this.skF = this.skR = this.pbV = this.rbV = this.ayG = this.ayD = 0; this.boOn = false;
+    this.der = this.coda = this.bo = this.ws = this.axT = this.skF = this.skR = this.pbV = this.rbV = this.ayG = this.ayD = 0; this.boOn = false;
     this.y = this.w.surfaceAt(x, z, yq + 0.4); this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
     this.fly = false; this.air = false; this.bank = 0; this.ashore = 0; this.bodyRoll = 0; this.bodyPitch = 0; this.pitch = 0; this.sink = 0;
     if (this.S.boat || this.S.plane) { const g = this.w.groundAt(x, z); this.y = this.S.boat ? Math.max(0, g + this.S.draft) : g < -0.35 ? 0 : this.w.surfaceAt(x, z); }
