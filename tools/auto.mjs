@@ -64,6 +64,9 @@ for (const nome of FA) {
   if (!H.forme[nome].livelli.guidata) { const g = path.join(DIR, nome + '.bin'); if (!fs.existsSync(g)) { no(`manca la guidata ${path.relative(root, g)}`); continue; } if (nome === FA[0]) await attesa(nome, buoni[0]); try { A.leggiGuidata(nome, await leggi(g)); } catch (e) { no('guidata: ' + e.message); continue; } }
   for (const v of buoni) try { controlla(v); } catch (e) { no(`${v.k}: il controllo si ferma, ` + (e.stack || e).toString().split('\n').slice(0, 3).join(' ')); }
 }
+// (gt66) due forme non si scambiano mai i pezzi montati a parte: ogni geometria è di una forma sola, in qualunque ordine si chiedano (due versioni con le stesse misure hanno la stessa impronta)
+{ qui = 'in generale'; const DI = new Map(), pezzi = (v) => { const m = A.autoDi(v.P); return m ? [A.alaDiSerie(m), ...A.lentiAuto(m)].filter(Boolean) : []; }, L = VEHICLES.filter((v) => FA.includes(v.P.mod));
+  for (const l of [L, L.slice().reverse()]) for (const v of l) for (const g of pezzi(v)) { const d = DI.get(g) || v.P.mod; DI.set(g, d); si(d === v.P.mod, `${v.k} monta l'alettone o i vetri dei fari di ${d}`); } }
 function controlla(v) {
   const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
