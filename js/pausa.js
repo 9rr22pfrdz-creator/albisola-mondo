@@ -262,6 +262,7 @@ export class Pausa {
     if (v.det) v.det(D, this); else { D.append(el('h3', '', v.t)); if (v.d || v.sub) D.append(el('p', '', v.d || v.sub)); if (v.conf && v.conf.d && !v.d) D.append(el('p', '', v.conf.d)); }
     if (v.az) az(typeof v.az === 'function' ? v.az() : v.az);
     D.scrollTop = 0;   // anche dopo averla riempita: se no il browser può tenere lo scorrimento della scheda di prima (gt59)
+    if (this.mezzo === 1 && this.lunga() !== this.$.tasti.classList.contains('lunga')) this.tastiPad(this.$.tasti);
   }
 
   // ---------------- comandi: tastiera (da main.js), controller
@@ -292,7 +293,8 @@ export class Pausa {
     if (d !== this.rd) { this.rd = d; this.rip = 0.38; } else if ((this.rip -= dt) > 0) return; else this.rip = 0.09;
     if (d === 'su') this.su(-1); else if (d === 'giu') this.su(1); else this.lato(d === 'sx' ? -1 : 1);
   }
-  tastiPad(T) { const J = this.X.joy, t = (...a) => a.map((q) => (J.scritta(q, 'menu') || { html: J.disegno(q) }).html).join(''); T.classList.remove('hide'); T.innerHTML = [[t('su', 'giu'), 'Scegli'], [t('conferma'), 'Conferma'], [t('indietro'), 'Indietro'], [t('sx', 'dx'), 'Cambia'], [t('prec', 'succ'), 'Sezione'], [t('chiudi'), 'Riprendi']].map(([h, s]) => `<span>${h}${s}</span>`).join(''); }
+  lunga() { const D = this.$.det; return D.scrollHeight > D.clientHeight + 6; }   // la scheda a destra non ci sta tutta: col controller si dice con che levetta si scorre
+  tastiPad(T) { const J = this.X.joy, t = (...a) => a.map((q) => (J.scritta(q, 'menu') || { html: J.disegno(q) }).html).join(''); T.classList.remove('hide'); T.innerHTML = [[t('su', 'giu'), 'Scegli'], [t('conferma'), 'Conferma'], [t('indietro'), 'Indietro'], [t('sx', 'dx'), 'Cambia'], [t('prec', 'succ'), 'Sezione'], [t('chiudi'), 'Riprendi'], T.classList.toggle('lunga', this.lunga()) && J.scritta('scorri', 'menu') && [t('scorri'), 'Scorri']].filter(Boolean).map(([h, s]) => `<span>${h}${s}</span>`).join(''); }
   tasti() {
     const T = this.$.tasti; T.textContent = ''; if (this.mezzo === 1) { this.tastiPad(T); return; } T.classList.toggle('hide', this.mezzo === 2); if (this.mezzo === 2) return;
     const L = [['↑ ↓', 'Scegli'], ['Invio', 'Conferma'], ['Esc', 'Indietro'], ['← →', 'Cambia'], ['Q E', 'Sezione']];
