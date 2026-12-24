@@ -6,8 +6,9 @@
 // menu e la scheda della mappa), il menu Compra / Vendi e lo sportello (dealDesk) che, con gli agganci di main.js, consegna il
 // veicolo comprato sulla strada davanti alla porta, registrato a tuo nome, e fa sparire quello venduto.
 import * as THREE from 'three';
-import { VEHICLES, VEH, specOf, driveModel } from './vehicles.js?v=gt64';
+import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt64';
 import { carMatOwn } from './models.js?v=gt64';
+import { autoDi } from './auto.js?v=gt64';
 import { Car } from './car.js?v=gt64';
 import { tuneValue, tuneSummary } from './tuning.js?v=gt64';
 import { Geo } from './workshop.js?v=gt64';
@@ -112,6 +113,18 @@ function canvasPlane(room, W, H, w, h, draw, x, y, z, ny) {
   m.position.set(x, y, z); m.rotation.y = ny; room.group.add(m); room.own.push({ dispose: () => { t.dispose(); m.material.dispose(); } });
   return m;
 }
+// le auto disegnate a parte (js/auto.js): il fianco vero, i triangoli del modello visti di lato dal più lontano al più vicino
+function fianco(g, i, X, Y, col, edge) {
+  const G = vehHi(i)[0].geo, p = G.attributes.position.array, N = G.attributes.normal.array, c = G.attributes.color.array, pm = G.attributes.pm.array, I = G.index.array, F = VEHICLES[i].P.L / 2, T = [], C = new THREE.Color(), O = new THREE.Color(col);
+  for (let k = 0; k < I.length; k += 3) {
+    const [a, b, d] = [I[k] * 3, I[k + 1] * 3, I[k + 2] * 3], ny = p[b + 1] - p[a + 1], nz = p[b + 2] - p[a + 2], my = p[d + 1] - p[a + 1], mz = p[d + 2] - p[a + 2], nx = ny * mz - nz * my; if (nx < 1e-6) continue;   // solo le facce verso chi guarda
+    const m = pm[a / 3], up = (N[a + 1] + N[b + 1] + N[d + 1]) / 3;   // quanto guarda in su: il fianco prende luce dall'alto
+    const q = m === 1 ? '#' + C.copy(O).multiplyScalar(0.9 + 0.35 * up).getHexString() : m > 5.5 && m < 7 ? '#1f2830' : '#' + C.setRGB(c[a], c[a + 1], c[a + 2]).getHexString(); T.push([p[a] + p[b] + p[d], [a, b, d], q]);
+  }
+  T.sort((a, b) => a[0] - b[0]); const via = ([, V]) => { g.beginPath(); V.forEach((a, n) => g[n ? 'lineTo' : 'moveTo'](X(F - p[a + 2]), Y(p[a + 1]))); g.closePath(); };
+  g.strokeStyle = edge; g.lineWidth = 5; for (const t of T) { via(t); g.stroke(); }
+  g.lineWidth = 0.8; for (const t of T) { via(t); g.fillStyle = g.strokeStyle = t[2]; g.fill(); g.stroke(); }
+}
 // sagoma di fianco (muso a destra) dalla forma del catalogo: carrozzeria con un filo chiaro attorno (si stacca da qualunque
 // fondo), vetri, ruote coi cerchi; per scooter e moto ruote, forcella, manubrio, motore, serbatoio, sella e coda
 function silhouette(g, i, x0, yb, w, col, glass, wheel) {
@@ -150,6 +163,7 @@ function silhouette(g, i, x0, yb, w, col, glass, wheel) {
     }
     g.restore(); return;
   }
+  if (autoDi(P)) { fianco(g, i, X, Y, col, EDGE); g.restore(); return; }
   const L = P.L, y0 = P.y0 + 0.1, pts = [[0, y0], [0, P.hh], [P.dA, P.hb + 0.03], [P.dB, P.hr], [L - P.eC, P.hr], [L - P.eD, P.yD], [L, P.yD], [L, y0]];
   g.strokeStyle = EDGE; g.lineWidth = 3;
   poly(pts, col);
