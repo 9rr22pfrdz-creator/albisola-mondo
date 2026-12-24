@@ -119,7 +119,7 @@ function fianco(g, i, X, Y, col, edge) {
   for (let k = 0; k < I.length; k += 3) {
     const [a, b, d] = [I[k] * 3, I[k + 1] * 3, I[k + 2] * 3], ny = p[b + 1] - p[a + 1], nz = p[b + 2] - p[a + 2], my = p[d + 1] - p[a + 1], mz = p[d + 2] - p[a + 2], nx = ny * mz - nz * my; if (nx < 1e-6) continue;   // solo le facce verso chi guarda
     const m = pm[a / 3], up = (N[a + 1] + N[b + 1] + N[d + 1]) / 3;   // quanto guarda in su: il fianco prende luce dall'alto
-    const q = m === 1 ? '#' + C.copy(O).multiplyScalar(0.9 + 0.35 * up).getHexString() : m > 5.5 && m < 7 ? '#1f2830' : '#' + C.setRGB(c[a], c[a + 1], c[a + 2]).getHexString(); T.push([p[a] + p[b] + p[d], [a, b, d], q]);
+    const q = m > 0.5 && m < 1.5 ? '#' + C.copy(O).multiplyScalar(0.9 + 0.35 * up).getHexString() : m > 5.5 && m < 7 ? '#1f2830' : '#' + C.setRGB(c[a], c[a + 1], c[a + 2]).getHexString(); T.push([p[a] + p[b] + p[d], [a, b, d], q]);
   }
   T.sort((a, b) => a[0] - b[0]); const via = ([, V]) => { g.beginPath(); V.forEach((a, n) => g[n ? 'lineTo' : 'moveTo'](X(F - p[a + 2]), Y(p[a + 1]))); g.closePath(); };
   g.strokeStyle = edge; g.lineWidth = 5; for (const t of T) { via(t); g.stroke(); }

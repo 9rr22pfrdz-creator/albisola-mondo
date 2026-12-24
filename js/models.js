@@ -398,7 +398,7 @@ const AMB = [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.V
 const VERNICE = [[0, 0.5, 1], [0.5, 0.34, 1], [0.12, 0.62, 0], [0.32, 0.3, 1]];
 const GLSL_CAR = `
 const vec3 G_COL = vec3( 0.0050, 0.0064, 0.0058 );   // vetro: grigio appena verde, lo stesso per tutte le lastre
-const float G_F0 = 0.10, G_ROUGH = 0.06;
+const float G_F0 = 0.06, G_ROUGH = 0.06;
 uniform vec3 uAmb[ 5 ];
 vec3 ambTinta( vec3 d ) {
 	vec3 t = mix( mix( uAmb[ 2 ], uAmb[ 1 ], smoothstep( - 0.04, 0.16, d.y ) ), uAmb[ 0 ], smoothstep( 0.18, 0.65, d.y ) );
@@ -451,7 +451,7 @@ const CAR_COLOR = IN_COLOR + `
 		cO = 1.0 - 0.85 * vBuio; if ( uShell > 0.5 && vPm > 0.5 ) cO *= mix( 0.58, 1.0, smoothstep( 0.1, 0.62, vY ) ) * ( 1.0 + 0.5 * min( vUp, 0.0 ) );
 		float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
 		if ( isV ) {
-			if ( vFin.z > 0.5 ) { float t = smoothstep( - 0.008, 0.008, vY - vFin.z ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.0036, 0.0040, 0.0052 ), t ); if ( t > 0.5 ) cF = 0.0; }
+			if ( vFin.z > 0.5 ) { float t = vPm > 1.1 ? 1.0 : smoothstep( - 0.008, 0.008, vY - vFin.z ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.0036, 0.0040, 0.0052 ), t ); if ( t > 0.5 ) cF = 0.0; }
 			if ( cF < 0.5 ) { cM = 0.0; cR = 0.5; cC = 1.0; } else if ( cF < 1.5 ) { cM = 0.5; cR = 0.34; cC = 1.0; } else if ( cF < 2.5 ) { cM = 0.12; cR = 0.62; } else { cM = 0.32; cR = 0.3; cC = 1.0; }
 			float p = vFin.y * ( 0.12 + 0.88 * smoothstep( 0.62, 0.16, vY + 0.05 * sin( vLoc.z * 5.3 + vLoc.x ) ) + 0.35 * smoothstep( 0.75, 1.0, vUp ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.25, 0.21, 0.155 ), p ); cM *= 1.0 - p; cR = mix( cR, 0.85, p ); cC *= 1.0 - min( 1.0, 1.5 * p ); cS += 0.35 * p;
@@ -538,9 +538,9 @@ export function carMaterial(ilamp = false) {
       // traffico: vicino il vetro opaco si ritira in un punto (al suo posto quello trasparente), lontano si ritira l'abitacolo
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp > 3.5 ) ) transformed = vec3( 0.0 );\n#endif');
     sh.fragmentShader = GLSL_CAR + 'uniform vec3 uLamp;\nuniform float uShell;\nuniform vec2 uIn;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\n#define vY vLoc.y\n#ifdef USE_ILAMP\nvarying float vIL;\n#endif\n' + patchCar(sh.fragmentShader).replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y; else totalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * lb + ls * fl * 4.0 ); }');
+      '#include <emissivemap_fragment>\n\t{ float lh = 1.0 - step( 0.5, abs( vLamp - 2.0 ) ), lt = 1.0 - step( 0.5, abs( vLamp - 3.0 ) ), ls = step( 3.5, vLamp );\n\tfloat fl = uLamp.z > 0.0 ? step( 0.5, fract( uLamp.z + step( 4.5, vLamp ) * 0.5 ) ) : 0.0;\n\tfloat lb = uLamp.y;\n#ifdef USE_ILAMP\n\tlb += mod( vIL, 2.0 ) * 2.3; fl *= step( 1.5, vIL );\n#endif\n\tlb *= mix( mix( 0.4, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), mix( 0.8, 1.0, smoothstep( 0.19, 0.25, vColor.r ) ), smoothstep( 1.2, 2.2, lb ) );   // luci di posizione: la plastica scura resta quasi spenta, in frenata si accende tutto\n\tlh *= 1.0 - 0.7 * smoothstep( 0.585, 0.61, vColor.r ) * ( 1.0 - smoothstep( 0.8, 0.95, vColor.r ) );   // accesa e la lampada, la parabola la riflette soltanto\n\tif ( isI ) totalEmissiveRadiance += diffuseColor.rgb * uIn.y; else totalEmissiveRadiance += vColor.rgb * ( lh * uLamp.x + lt * lb + ls * fl * 4.0 ); }');
   };
-  m.customProgramCacheKey = () => (ilamp ? 'carpm6i' : 'carpm6');
+  m.customProgramCacheKey = () => (ilamp ? 'carpm7i' : 'carpm7');
   if (CAR_ENV) m.envMap = CAR_ENV;
   CAR_MATS.push(m); return m;
 }
@@ -549,11 +549,13 @@ export const CAR_MAT = carMaterial();   // condiviso da tutte le auto in sosta
 // 36 m la scurezza sale fino a coprire tutto, e lo scambio non si vede. Non scrivono la profondità e si disegnano dopo mare, strisce e
 // pozze (renderOrder 0-3) e prima di fumo, polvere e traccianti (5-8). Il colore esce già moltiplicato per la copertura: i riflessi del
 // cielo restano pieni anche dove il vetro è chiaro. Incrinato: una ragnatela chiara. batched: per la mesh unica dei vetri vicini
+// (gt64) Si guarda sempre attraverso due lastre: prima si disegna il rovescio di quelle di là (three.js lo fa da sé con i trasparenti a due
+// facce), che scurisce il mondo dietro ma non chi è seduto, poi il diritto di quelle di qua
 // lente: 1 il vetro d'un faro, quasi invisibile se non per i riflessi; 2 lo stesso, scheggiato
-function glassMaterial(batched, dark = 0, lente = 0) {   // dark: pellicola scura in più (gt58, elaborazioni): stesso shader, cambia solo uTint
+function glassMaterial(batched, dark = 0, lente = 0, una = lente > 0) {   // dark: pellicola scura in più (gt58, elaborazioni): stesso shader, cambia solo uTint. una: solo la faccia davanti
   const uTint = { value: dark };
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.06, envMapIntensity: 1.1, transparent: true, depthWrite: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
+    side: una ? THREE.FrontSide : THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = 'attribute float pm;\nattribute float buio;\nattribute vec4 colpo;\nvarying float vPm;\nvarying float vBuio;\nvarying vec3 vLoc;\nvarying vec4 vColpo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vBuio = buio; vLoc = position; vColpo = colpo;');
     sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
@@ -577,7 +579,7 @@ float gRagno( vec2 q ) {
 	return max( o * k, 1.0 - smoothstep( 0.008, 0.024, r ) ); }
 ` + conPars(sh.fragmentShader).replace('#include <color_fragment>', `#include <color_fragment>
 	diffuseColor.rgb = G_COL; float gT = ( vPm - 6.0 ) * 2.0; bool gC = ${lente ? (lente > 1 ? 'true; gT = 0.05' : 'false; gT = 0.05') : 'gT > 1.0; if ( gC ) gT -= 1.0'};${lente ? '' : `
-	gT = 0.55 + 0.17 * smoothstep( 0.2, 0.36, gT ) + 0.14 * smoothstep( 0.36, 0.5, gT ) + 0.01 * smoothstep( 0.5, 0.56, gT );`}   // (gt64) dalla tinta della lastra (js/vehicles.js, TINT: serve anche ai danni e non cambia) a quanto copre
+	gT = 0.48 + 0.14 * smoothstep( 0.2, 0.36, gT ) + 0.22 * smoothstep( 0.36, 0.5, gT ) + 0.01 * smoothstep( 0.5, 0.56, gT );`}   // (gt64) dalla tinta della lastra (js/vehicles.js, TINT: serve anche ai danni e non cambia) a quanto copre
 	gT = mix( gT, 0.97, max( uTint, 0.94 * vBuio ) );   // buio: la fascia scura in cima al parabrezza (tools/auto.py)
 	float gW = 0.0, gV = 1.0; if ( gC && vColpo.w > 1.5 ) { vec3 n = normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ), u = normalize( cross( n, abs( n.y ) > 0.95 ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 1.0, 0.0 ) ) ); vec2 q = vec2( dot( vColpo.xyz, u ), dot( vColpo.xyz, cross( u, n ) ) ); gW = gRagno( q ); gV = exp( - dot( q, q ) * 14.0 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.66 ), 0.16 * gV + 0.84 * gW ); }
 	else if ( gC ) { vec2 q = vec2( abs( vLoc.x ) > 0.62 && abs( normalize( cross( dFdx( vLoc ), dFdy( vLoc ) ) ).x ) > 0.6 ? vLoc.z : vLoc.x, vLoc.y * 1.6 + vLoc.z * 0.4 ); gW = max( gWeb( q * 7.0 ), 0.55 * gWeb( q * 17.0 + 3.7 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.66, 0.68 ), 0.12 + 0.88 * gW ); }`)
@@ -585,15 +587,18 @@ float gRagno( vec2 q ) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
 	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( ${lente ? '0.0' : 'smoothstep( 22.0, 36.0, length( vViewPosition ) )'}, ${lente ? '0.25' : '0.6'} * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 * gV : 0.0 ) );
-	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, ${lente ? '0.2' : '0.5'} ) * ( 0.82 + 0.5 * gF );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
+	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, ${lente ? '0.2' : '0.5'} ) * ( 0.7 + 1.1 * gF );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
+#ifdef FLIP_SIDED
+	totalSpecular *= 0.12;
+#endif
 	totalSpecular += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) ) * ( G_F0 + 0.8 * gF );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
   };
-  m.customProgramCacheKey = () => (lente ? 'lente' + lente : batched ? 'glass6b' : 'glass6');
+  m.customProgramCacheKey = () => (lente ? 'lente' + lente : batched ? 'glass7b' : 'glass7');
   m.index0AttributeName = 'position'; CAR_MATS.push(m); return m;   // buio può mancare
 }
-export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true);
+export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true), GLASS_AEREI = glassMaterial(false, 0, 0, true);   // aerei: dal posto di guida si guarda dal rovescio della cappottina, che non si disegna
 export const LENTE = glassMaterial(false, 0, 1), LENTE_ROTTA = glassMaterial(false, 0, 2);   // vetri dei fari della guidata (tools/auto.py)
 export const GLASS_T = [0.35, 0.65, 0.92].map((k) => glassMaterial(false, k));   // vetri scurati in officina: leggeri, scuri, neri
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)

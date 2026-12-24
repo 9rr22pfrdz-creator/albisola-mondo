@@ -43,7 +43,7 @@ const SHAPES = {
   corriera: { L: 10.4, W: 1.24, hh: 1.3, hb: 1.42, hr: 3.02, dA: 0.1, dB: 0.5, eC: 0.1, eD: 0.06, yD: 1.42, fa: 2.3, ra: 2.9, wr: 0.48, y0: 0.34, nose: 0.5, tail: 0.1, hl: 'square', st: 'vert', van: true, box: true, tw: 0.92, cap: true, bus: true },
   // (gt64) forme disegnate a parte (tools/auto.py → data/auto.bin, js/auto.js): questi numeri restano la misura di tutto; se il file manca le fa il generatore
   // bz, zf, zd: piani delle portiere (fra le due, davanti, dietro) quando non sono quelli calcolati
-  utilitaria: { L: 4.02, W: 0.865, hh: 0.86, hb: 0.98, hr: 1.47, dA: 1.0, dB: 1.8, eC: 0.46, eD: 0.1, yD: 1.02, fa: 0.78, ra: 0.66, wr: 0.31, y0: 0.17, tw: 0.72, nose: 0.18, tail: 0.16, bz: -0.32, zf: 0.8, zd: -1.28, hl: 'wedge', st: 'wide' },
+  utilitaria: { L: 4.02, W: 0.865, hh: 0.86, hb: 0.98, hr: 1.47, dA: 1.0, dB: 1.8, eC: 0.46, eD: 0.1, yD: 1.02, fa: 0.75, ra: 0.69, wr: 0.31, y0: 0.17, tw: 0.72, nose: 0.18, tail: 0.16, bz: -0.29, zf: 0.79, zd: -1.27, hl: 'wedge', st: 'wide' },
 };
 // due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)
 const TWO = {

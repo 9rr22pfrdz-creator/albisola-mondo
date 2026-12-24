@@ -40,7 +40,7 @@ export function aspetto(hex, v = null) {
   const q = leggi(hex); _r.f = q.f; _r.tetto = 0;
   _r.pol = v && v.old ? 0.17 + 0.18 * q.u : q.n < 0 || q.n === 13 ? 0.03 : v && (v.pale || v.big) ? 0.06 + 0.26 * q.u : 0.02 + 0.17 * q.u * q.u;
   if (v && v.bici) _r.pol = 0;
-  if (v && v.tettoNero && !v.col && (q.n < 0 ? h01(hex + 1027) < 0.55 : q.n % 2 === 0)) _r.tetto = v.P.hr - 0.13;   // versioni sportive: di serie una tinta su due ha il tetto nero (n sotto zero, i colori dell'officina: le tinte accese e il bianco)
+  if (v && v.tettoNero && !v.col && Math.max(hex >> 16 & 255, hex >> 8 & 255, hex & 255) > 110 && (q.n < 0 || q.n % 5 !== 0)) _r.tetto = v.P.mod ? 9 : v.P.hr - 0.13;   // versioni sportive: il tetto nero è di serie su tutte le tinte chiare e accese, meno una su cinque. Nelle forme disegnate lo segna il file, lungo la fuga: 9 è una quota che la lamiera non raggiunge
   else if (v && BICOLORI.has(v.s) && !v.col && q.n >= 0 && q.n % 6 === 0) { const l = (hex >> 16 & 255) + (hex >> 8 & 255) + (hex & 255); if (l > 150) _r.tetto = v.P.hr - 0.13; }
   return _r;
 }

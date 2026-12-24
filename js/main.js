@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt64';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt64';
 import { CarAudio } from './audio.js?v=gt64';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, LENTE } from './models.js?v=gt64';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt64';
 import { Glass } from './glass.js?v=gt64';
 import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
 import { Sgommate } from './sgommate.js?v=gt64';   // segni e fumo delle gomme (gt63)
@@ -2133,7 +2133,7 @@ let warmed = false; genteReady(() => { if (warmed) warmShaders(); });   // corpi
 function warmShaders() {
   warmed = true;
   const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
-  for (const m of [cm, GLASS, LENTE, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
+  for (const m of [cm, GLASS, GLASS_AEREI, LENTE, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
   for (const m of CAMPI.scorte(box)) W.add(m);   // (gt59 campo)
   const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
   try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }

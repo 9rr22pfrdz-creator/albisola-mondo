@@ -151,13 +151,13 @@ function hingeOf(L, id, side, dis) {
   if (id === 1) return { p: new THREE.Vector3(0, L.hood.y + 0.12, L.hood.z0), ax: 'x', s: -1, max: 1.1 };
   if (id === 8) return L.hatch ? { p: new THREE.Vector3(0, L.hatch.hy, L.hatch.z), ax: 'x', s: 1, max: 1.2 } : { p: new THREE.Vector3(0, L.trunk.y + 0.1, L.trunk.z1), ax: 'x', s: 1, max: 1.0 };
   if (id >= 2 && id <= 5) { const [, z1] = L.doors[(id - 2) >> 1], x = id % 2 === 0 ? L.W : -L.W; return { p: new THREE.Vector3(x * 0.98, 0, z1), ax: 'y', s: x > 0 ? -1 : 1, max: 1.25 }; }
-  const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: dis ? 0.12 : 0.5, giu: dis ? 0.055 : 0.2 };   // allentato pende da un lato: quello di una forma disegnata scende di una decina di centimetri e non scopre la ruota
+  const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: dis ? 0.05 : 0.5, giu: dis ? 0.04 : 0.2 };   // allentato pende da un lato: quello di una forma disegnata resta agganciato di qua e di là scende di sei o sette centimetri, senza scoprire la ruota
 }
 
 const BROKEN_LAMP = new THREE.MeshLambertMaterial({ color: '#202020' });
 const BURNT = new THREE.MeshLambertMaterial({ color: '#2e2a27' });
 const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.DoubleSide });   // il vano sotto un pezzo staccato
-const TELAIO = new THREE.MeshLambertMaterial({ color: '#6c7074', side: THREE.DoubleSide }), GUSCIO = new THREE.MeshLambertMaterial({ color: '#2a2b2e', side: THREE.DoubleSide });   // forme disegnate: traversa e staffe dietro il paraurti, e la plastica del passaruota
+const TELAIO = new THREE.MeshLambertMaterial({ color: '#6c7074', side: THREE.DoubleSide }), GUSCIO = new THREE.MeshLambertMaterial({ color: '#36373a', side: THREE.DoubleSide });   // forme disegnate: traversa e staffe dietro il paraurti, e la plastica del passaruota
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
 // vertici che a riposo stanno nello stesso punto con la stessa normale: { id per vertice, n gruppi, r normale media a riposo }
@@ -169,8 +169,8 @@ function gruppi(g) {
   return { id, n: M.size, r };
 }
 // quanto si può spostare la lamiera di ogni pezzo di una forma disegnata, in metri: le portiere hanno il pannello interno, cofano e portellone
-// sono lastre rigide, che più che accartocciarsi si aprono
-const DURI = [0.28, 0.17, 0.11, 0.11, 0.11, 0.11, 0.32, 0.32, 0.10];
+// sono lastre rigide, che più che accartocciarsi si aprono; un paraurti è di plastica: cede di sette centimetri, poi si strappa e cade
+const DURI = [0.28, 0.17, 0.11, 0.11, 0.11, 0.11, 0.07, 0.07, 0.10];
 const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliate, per geometria di modello (gt52)
 // materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
 export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER, TELAIO, GUSCIO, LENTE_ROTTA];
@@ -281,7 +281,7 @@ export class Dmg {
       const d = Math.hypot(p.c.x - lx, p.c.z - lz) - (p.kind === 'door' ? 0.45 : p.kind === 'bump' ? 0.8 : 0.5), reach = R + 0.4;
       if (d > reach) continue;
       const w = d <= 0 ? 1 : (1 - d / reach) ** 1.5, add = Math.max(0, amount - 25) * w; p.hp += add;
-      const [loose, off] = p.kind === 'bump' ? [160, 380] : p.kind === 'door' ? [220, 520] : [190, 450];
+      const [loose, off] = p.kind === 'bump' ? [160, this.M.dis ? 330 : 380] : p.kind === 'door' ? [220, 520] : [190, 450];
       if ((p.hp > off && p.st === 1) || add > off * 0.8) this.detach(p, dx, dz, amount);
       else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') this.under(p); }
     }
@@ -304,12 +304,13 @@ export class Dmg {
         let nx = gx + Dg.x * k, ny = gy - k * 0.25 * (0.5 + n), nz = gz + Dg.z * k;
         const r0x = toG.elements[0] * rest[i] + toG.elements[4] * rest[i + 1] + toG.elements[8] * rest[i + 2] + toG.elements[12], r0y = toG.elements[1] * rest[i] + toG.elements[5] * rest[i + 1] + toG.elements[9] * rest[i + 2] + toG.elements[13], r0z = toG.elements[2] * rest[i] + toG.elements[6] * rest[i + 1] + toG.elements[10] * rest[i + 2] + toG.elements[14];
         const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > mx) { nx = r0x + ox * mx / ol; ny = r0y + oy * mx / ol; nz = r0z + oz * mx / ol; }
+        if (this.M.dis) ny = Math.max(ny, r0y - 0.05 * clamp((r0y - 0.25) / 0.3, 0, 1));   // la lamiera rientra, non cola: il fondo e i bordi bassi non scendono verso la strada
         arr[i] = toM.elements[0] * nx + toM.elements[4] * ny + toM.elements[8] * nz + toM.elements[12];
         arr[i + 1] = toM.elements[1] * nx + toM.elements[5] * ny + toM.elements[9] * nz + toM.elements[13];
         arr[i + 2] = toM.elements[2] * nx + toM.elements[6] * ny + toM.elements[10] * nz + toM.elements[14];
         // vernice graffiata e vetri incrinati
         if (col && f > 0.25) { const c = col.array, pm = e.m.geometry.attributes.pm ? e.m.geometry.attributes.pm.array[i / 3] : 1;
-          if (pm === 1) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
+          if (pm > 0.5 && pm < 1.5) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
           else if (isGlass(pm)) { if (f > 0.3) { const j = Math.floor(i / 9) * 9, k0 = paneOf(pm, (rest[j] + rest[j + 3] + rest[j + 6]) / 3 + toG.elements[12], (rest[j + 2] + rest[j + 5] + rest[j + 8]) / 3 + toG.elements[14]); hurt.set(k0, Math.max(hurt.get(k0) || 0, f)); } }
           else if (this.M.dis && pm >= 2 && pm <= 3) { if (f > 0.3) { const s = pm === 2 ? 0.62 : 0.5; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; } }   // luci disegnate: la parabola resta una parabola, ma spenta e sporca
           else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; e.m.geometry.attributes.pm.array[i / 3] = 0; e.m.geometry.attributes.pm.needsUpdate = true; } }
@@ -408,7 +409,7 @@ export class Dmg {
     for (const e of this.def.slice()) {
       if (e.small || e.m.parent !== p.piv) continue;
       const pm = e.m.geometry.attributes.pm.array, T = e.toG.elements, r = e.rest, pos = [];
-      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } pos.push(x * 0.93, 0.42 + (y - 0.42) * 0.88, z + (z0 - z) * 0.10 - s * 0.13); }
+      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } pos.push(x * 0.93, 0.42 + (y - 0.42) * 0.88, z + (z0 - z) * 0.10 - s * 0.20); }
       if (pos.length) monta(pos, GUSCIO, 0.24);
     }
     const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, X = [-0.6, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.6], pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);

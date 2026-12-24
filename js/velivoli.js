@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt64';
 import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt64';
-import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt64';
+import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt64';
 import { VOLO, abbandona, startAir } from './volo.js?v=gt64';
 import { CameraVolo } from './volocam.js?v=gt64';
 import { VoloAudio } from './voloaudio.js?v=gt64';

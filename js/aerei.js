@@ -6,7 +6,7 @@
 // L'origine è a terra sotto il baricentro (y = 0 dove toccano le ruote, o la linea di galleggiamento). Ognuno esce in tre versioni:
 // vicino con le parti mobili (airModel), vicino fermo tutto in un pezzo (airGeo hi: velivoli parcheggiati) e lontano (airGeo lo).
 import * as THREE from 'three';
-import { carMaterial, freeCarMat, GLASS } from './models.js?v=gt64';
+import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt64';
 import { HELM } from './boats.js?v=gt64';
 import { Kit, Corpo, ala, rigaAla, geometria, box, ball, cylX, cylY, cylZ, rod, strut, sedile, cruscotto, cloche, ruota, pala, v3 } from './aeroforme.js?v=gt64';
 
