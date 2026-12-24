@@ -127,8 +127,8 @@ export const VEHICLES = [
   { k: 'libellula', n: 'Libellula', d: 'elicottero leggero', s: 'a_libellula', w: 0, tw: 0, m: 980, val: 420000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'libellula', col0: 0xb52f25 },
   { k: 'calabrone', n: 'Calabrone', d: 'elicottero da soccorso', s: 'a_calabrone', w: 0, tw: 0, m: 6200, val: 5600000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'calabrone', col0: 0xe0a51c, big: true },
   // (gt64) auto nuove: sempre in coda, l'indice di un veicolo entra nei colori e nei salvataggi di chi viene prima
-  { k: 'maretta', n: 'Maretta', d: 'utilitaria a cinque porte', s: 'utilitaria', w: 18.3, tw: 18.7, m: 1120, tq: 0.41, mu: 1.07, br: 0.87, val: 11500 },
-  { k: 'maretta_s', n: 'Maretta Sprint', d: 'utilitaria sportiva', s: 'utilitaria', mod: 'utilitaria_s', o: { hr: 1.44, y0: 0.14, wr: 0.32, spoiler: 'roof' }, w: 0.8, tw: 0.8, m: 1190, tq: 0.76, mu: 1.28, br: 1.02, val: 22500, vivid: true, tettoNero: true },
+  { k: 'maretta', n: 'Sagra', d: 'utilitaria a cinque porte', s: 'utilitaria', w: 18.3, tw: 18.7, m: 1120, tq: 0.41, mu: 1.07, br: 0.87, val: 11500 },
+  { k: 'maretta_s', n: 'Sagra Botti', d: 'utilitaria sportiva', s: 'utilitaria', mod: 'utilitaria_s', o: { hr: 1.44, y0: 0.14, wr: 0.32, spoiler: 'roof' }, w: 0.8, tw: 0.8, m: 1190, tq: 0.76, mu: 1.28, br: 1.02, val: 22500, vivid: true, tettoNero: true },
 ];
 export const AIR_VEH = { rondine: 'rondine', saetta: 'saetta_a', gabbiano: 'gabbiano_a', falco: 'falco_a', libellula: 'libellula', calabrone: 'calabrone', albatro: 'albatro' };   // chiave in data/piste.json → chiave in VEHICLES
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
