@@ -38,7 +38,7 @@ TRATTI = {
         # mandorla: la punta verso il centro
         faro=[('f', 1.35, .770, .10), ('f', 1.52, .700, .10), ('d', .66, .662, .12), ('d', .52, .690, .12), ('d', .365, .762, .010)],
         faro_giunto=1, muso_giunto=50,
-        faro_dentro=dict(fondo='cromo', fume=.45, giu=.040, pezzi=[   # due lenti; fuori il punto croce, girato a X, e l'angolo arancio dietro di lui
+        faro_dentro=dict(fondo='cromo', fume=.45, lontano=(96, 99, 104), giu=.040, pezzi=[   # due lenti; fuori il punto croce, girato a X, e l'angolo arancio dietro di lui
             dict(t='zona', linea=[('f', 1.405, .70), ('f', 1.355, .90)], lato='fuori', fondo='ambra', giu=.012),
             dict(t='lente', p=(.500, .755), r=.034), dict(t='lente', p=(.592, .758), r=.042, lontana=1),
             dict(t='guida', linea=[('d', .709, .751), ('d', .714, .805)], largo=.015), dict(t='guida', linea=[('d', .751, .751), ('d', .670, .805)], largo=.015)]),
@@ -62,10 +62,10 @@ TRATTI = {
             dict(q=[('r', .46, .392, .01), ('r', .62, .398, .01), ('r', .62, .368, .01), ('r', .47, .362, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
         ], targa_post=dict(y=.760, tasca=[('r', 0, .848), ('r', .285, .845, .02), ('r', .30, .690, .02), ('r', 0, .687)]),
         # il cerotto: capi tondi, un filo di luce tutto attorno, il quadretto chiaro in mezzo
-        fanale_dentro=dict(lontano=(100, 7, 12), col=(104, 7, 11), sporge=.012, strisce=[
+        fanale_dentro=dict(col=(104, 7, 11), sporge=.012, strisce=[
             dict(lungo=(('r', .650, .829), ('r', .670, .970)), da=.011, a=.027, col=(228, 32, 38)),
             dict(q=[('r', .663, .859, .010), ('r', .718, .885, .010), ('r', .701, .958, .010), ('r', .646, .932, .010)], col=(226, 222, 212), pm=0)]),
-        fanali=[dict(q=[('r', .619, .946), ('r', .576, .927), ('r', .552, .909), ('r', .539, .880), ('r', .541, .848), ('r', .558, .822), ('r', .574, .810), ('r', .592, .802)], sporge=.012, lontano=(100, 7, 12), col=(104, 7, 11), strisce=[
+        fanali=[dict(q=[('r', .619, .946), ('r', .576, .927), ('r', .552, .909), ('r', .539, .880), ('r', .541, .848), ('r', .558, .822), ('r', .574, .810), ('r', .592, .802)], sporge=.012, col=(104, 7, 11), strisce=[
             dict(lungo=(('r', .597, .936), ('r', .580, .807)), da=.011, a=.027, col=(228, 32, 38))])],
         tergilunotto=dict(y=1.075, su=.02, l=.34), antenna=-1.22, scarico=[dict(x=-.44, y=.240, z=.070, r=.025, giu=.25)], sportellino=(-1.42, .870, .062),
         ruota='margherita5', larga_ruota=.19, ruota_dentro=(.098, .103), luce=.045),
