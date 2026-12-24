@@ -4,7 +4,7 @@ from auto_base import *
 SED, SED2, SCURO, NEROI, VOL, STRUM = (37, 37, 38), (60, 59, 58), (25, 25, 26), (17, 17, 18), (52, 52, 54), (104, 112, 114)   # si guarda sempre da fuori: scuro, e un tono più chiari solo il volante e il bordo dei sedili
 stringi = lambda v, a, b: max(a, min(b, v))
 def posto(P):
-    F = P['L'] / 2; zb, zf = P['bz'], P['zf']; h = stringi(min(P['hb'] - .42, P['hr'] - .98), P['y0'] + .13, 1.6); rec = stringi(math.acos(stringi((P['hr'] - .05 - h) / .92, .7, 1)), .1, .62)
+    F = P['L'] / 2; zb, zf = piani(P)[:2]; h = stringi(min(P['hb'] - .42, P['hr'] - .98), P['y0'] + .13, 1.6); rec = stringi(math.acos(stringi((P['hr'] - .05 - h) / .92, .7, 1)), .1, .62)
     return dict(x=P['W'] * .45, z=zb + .3 * (zf - zb), h=h, zb=zb, zf=zf, rec=rec)
 def cruscotto(P): return min(P['hb'] - .04, max(P['hh'] + .04, P['hb'] - .035) - .03, P['hr'] - .3)
 def volante(P):

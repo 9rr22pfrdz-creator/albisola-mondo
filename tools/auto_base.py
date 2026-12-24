@@ -1,7 +1,7 @@
 # Attrezzi dei modelli delle auto (tools/auto.py): curve, superficie della carrozzeria come incontro smussato di pareti,
 # falde triangolate coi contorni esatti (vetri, fari, fughe, archi), buio cotto, scrittura del file.
 # Coordinate del gioco: x a sinistra, y in alto, z in avanti. Si modella la metà x >= 0.
-import json, math, struct
+import json, math, os, struct
 import bpy   # serve prima di mathutils
 import numpy as np
 from mathutils import Vector
@@ -293,10 +293,14 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5,
                     b[i, j] *= max(mn, r)
 
 # ---- scrittura
+class Posto(int): pass   # dove comincia una tabella nel file: a parte dagli altri numeri, così un file si può accodare a un altro
 class File:
     def __init__(s): s.buf = bytearray()
     def put(s, a):
-        o = len(s.buf); s.buf += a.tobytes(); s.buf += b'\0' * (-len(s.buf) % 4); return o
+        o = len(s.buf); s.buf += a.tobytes(); s.buf += b'\0' * (-len(s.buf) % 4); return Posto(o)
+    def unisci(s, o, J):   # accoda il file o; rende la sua descrizione J coi posti nuovi
+        d = len(s.buf); s.buf += o.buf; f = lambda q: Posto(q + d) if isinstance(q, Posto) else {k: f(v) for k, v in q.items()} if isinstance(q, dict) else [f(v) for v in q] if isinstance(q, (list, tuple)) else q
+        return f(J)
 def otta(n):   # normale ottaedrica a 16 bit
     n = n / np.maximum(np.abs(n).sum(1), 1e-12)[:, None]; x, y, z = n.T; g = z < 0
     a = np.where(g, (1 - np.abs(y)) * np.where(x < 0, -1, 1), x); b = np.where(g, (1 - np.abs(x)) * np.where(y < 0, -1, 1), y)
@@ -317,8 +321,11 @@ def coppia(F, m, i, **k):
     if a: r['meta'] = a
     if b: r['intero'] = b
     return r
+def piani(P):   # piani delle porte (bz fra le due, zf davanti, zd dietro): scritti nelle misure, o calcolati come fa js/damage.js
+    F = P['L'] / 2; bz = P.get('bz', round(F - (P['dB'] + (P['L'] - P['eC'] - P['dB']) * .42), 4)); return bz, P.get('zf', round(F - P['dA'] - .12, 4)), round(min(P.get('zd', -F + P['eC'] + .2), bz - .9), 4)
 def num(x): return str(int(x)) if float(x) == int(x) else repr(round(float(x), 4))
 def impronta(P): return '|'.join(k + num(P[k]) for k in sorted(P))
 def scrivi(path, F, J):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     j = json.dumps(J, separators=(',', ':'), ensure_ascii=False).encode(); j += b' ' * (-len(j) % 4)
     open(path, 'wb').write(b'AUTO' + struct.pack('<I', len(j)) + j + bytes(F.buf)); print('scritto', path, 8 + len(j) + len(F.buf), 'byte')
