@@ -63,7 +63,7 @@ function parti() {
 }
 // quelle che nessuno usa da cinque minuti se ne vanno (con le geometrie: quandoGuidata)
 export function liberaGuidate() {
-  for (const [k, q] of GUIDE) if (q.F && ORA() - q.usata > SCADE) { GUIDE.delete(k); const m = FILE.H.forme[k]; for (const [c, g] of FILE.g) if (c.endsWith('|g|' + m.impronta)) { g.dispose(); FILE.g.delete(c); } avvisa(CAMBI, k); }
+  for (const [k, q] of GUIDE) if (q.F && ORA() - q.usata > SCADE) { GUIDE.delete(k); for (const [c, g] of FILE.g) if (c.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(c); } avvisa(CAMBI, k); }
 }
 export const orologioAuto = (f) => { ORA = f; };   // per le prove
 export const statoGuidate = () => [...GUIDE].map(([k, q]) => [k, q.F ? 'c\'è' : q.no ? 'sbagliata' : q.va ? 'in arrivo' : 'aspetta', q.prove || 0]);
@@ -72,7 +72,7 @@ export const improntaAuto = (P, chiavi) => chiavi.slice().sort().map((k) => k + 
 // la forma disegnata di un veicolo di misure P (P.mod: il suo nome nel file), o null: allora si usa il generatore
 export function autoDi(P) {
   if (!FILE || !P || !P.mod) return null; let m = VISTI.get(P); if (m !== undefined) return m;
-  m = FILE.H.forme[P.mod] || null; if (m) m.k = P.mod;
+  m = FILE.H.forme[P.mod] || null; if (m) m.k = P.mod;   // il nome fa da chiave dei pezzi tenuti in memoria: più auto di una scocca hanno le stesse misure, quindi la stessa impronta
   if (m && improntaAuto(P, Object.keys(m.P)) !== m.impronta) { console.warn(`auto ${P.mod}: misure cambiate, il file va rifatto (tools/auto.py)`); m = null; }
   VISTI.set(P, m); return m;
 }
@@ -137,9 +137,9 @@ export function scoccaAuto(m, P, liv, vetri) {
   return monta(E, vetri);
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è
-export function alaDiSerie(m) { const F = guida(m), L = F ? livello(m, 'guidata') : m.livelli.vicina, E = gruppo(L.parti && L.parti.ala, m.scala, F || FILE); return E.length ? una('ala|' + (F ? 'g|' : 'v|') + m.impronta, () => monta(E, [])) : null; }
+export function alaDiSerie(m) { const F = guida(m), L = F ? livello(m, 'guidata') : m.livelli.vicina, E = gruppo(L.parti && L.parti.ala, m.scala, F || FILE); return E.length ? una('ala|' + (F ? 'g|' : 'v|') + m.k, () => monta(E, [])) : null; }
 // i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro e un codice che non è di finestrino. [] se la forma non li ha
-export function lentiAuto(m) { const F = guida(m), L = F && livello(m, 'guidata'), E = F ? gruppo(L.parti && L.parti.lenti, m.scala, F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.impronta, () => monta([e], { 10: 7.2 }))); }
+export function lentiAuto(m) { const F = guida(m), L = F && livello(m, 'guidata'), E = F ? gruppo(L.parti && L.parti.lenti, m.scala, F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.k, () => monta([e], { 10: 7.2 }))); }
 // mezza carreggiata davanti e dietro
 export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || x, post: (R && R.post && R.post.x) || x }; }
 
