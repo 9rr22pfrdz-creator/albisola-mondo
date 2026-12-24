@@ -40,7 +40,7 @@ TRATTI = {
         specchio=dict(p=(.735, .955, .470), l=(.115, .105, .070), col=CROMO, uno=1),
         cofano_ap=[dict(q=[('t', 0, 1.385), ('t', .009, 1.384), ('t', .007, .74), ('t', 0, .735)], col=CROMO, giu=-.004, lontana=0)],   # il profilo cromato in mezzo al cofano
         muso_ap=[TUBO('d', 1.0),
-            *[dict(q=[('d', 0, y), ('d', x * .6, y + .006, .1), ('d', x, y + .020, .004), ('d', x, y + .030, .004), ('d', x * .6, y + .016, .1), ('d', 0, y + .010)], col=CROMO, giu=-.006, vicina=1) for x, y in ((.300, .512), (.230, .486))],   # due baffi cromati a sorriso, uno sotto l'altro, e niente bocca
+            *[dict(q=[('d', 0, y), ('d', x * .6, y + .006, .1), ('d', x, y + .020, .004), ('d', x, y + .033, .004), ('d', x * .6, y + .020, .1), ('d', 0, y + .014)], col=CROMO, giu=-.007, muro=(52, 54, 58), vicina=1) for x, y in ((.310, .514), (.235, .484))],   # due baffi cromati a sorriso, uno sotto l'altro, e niente bocca
         ], targa_ant=(.300, .055),
         coda_ap=[TUBO('r', -1.0),
             dict(q=[('r', 0, .888), ('r', .447, .888), ('r', .447, .882), ('r', 0, .882)], col=(16, 16, 18), giu=.004, solo='fuga'),   # il filo alto del coperchio

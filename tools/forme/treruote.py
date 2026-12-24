@@ -36,7 +36,7 @@ TRATTI = {
         fanale=None, fanale_giunto=2, coda_giunto=90, coda_fuga=(.008, -.40), fanali=[],
         lunotto=[('r', 0, 1.440), ('r', .380, 1.430, .05), ('r', .430, 1.080, .05), ('r', 0, 1.070)], tetto_fine=.040,
         vetri=dict(sopra=[(0, .085), (.7, .080), (1.2, .060)], chiude=(.205, .235), spigolo=.05, specchio=.705, inclina=0, barra=.036, cornice=(.012, .014), montante=.030, telaio=.012),
-        porta=dict(y=.300, raggio=.05, arco=.045), maniglie=[(.100, .830)], maniglia_col=NERO,
+        porta=dict(y=.300, raggio=.05, arco=.045), maniglie=[(.140, .830)], maniglia_col=NERO,
         sottoporta=None,
         specchio=dict(p=(.715, 1.090, .650), l=(.110, .150, .060), col=NERO),
         muso_ap=[dict(ovale=(0, .738, .024, .024, 4), col=(196, 199, 203), giu=-.005, vicina=1), dict(ovale=(0, .738, .016, .016, 4), col=(30, 44, 92), giu=-.004, solo='minuti')],   # il quadretto di casa
