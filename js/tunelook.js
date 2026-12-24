@@ -140,7 +140,7 @@ export function applyLook(M, t0, H = null) {
    M.rideY = dy; M.corsa = dis ? corsaDi(v, dy) : null;   // quanto scende dipende dal vano della ruota
   if ((K.dy || 0) !== dy) {
     K.dy = dy; const out = dy < 0 ? -dy * 0.3 : 0;
-    for (const w of M.wheels) { const p = w.steer.position; if (w.y0 === undefined) { w.y0 = p.y; w.x0 = p.x; } p.y = w.y0 - dy; p.x = w.x0 + Math.sign(w.x0) * out; }
+    for (const w of M.wheels) { const p = w.steer.position; if (w.y0 === undefined) { w.y0 = p.y; w.x0 = p.x; } p.y = w.y0 - dy; if (Math.abs(w.x0) > 0.1) p.x = w.x0 + Math.sign(w.x0) * out; }   // la ruota sola del tre ruote resta in mezzo
     if (H) for (const o of H.cal) { if (o.userData.y0 === undefined) o.userData.y0 = o.position.y; o.position.y = o.userData.y0 - dy; }
   }
   // cerchi

@@ -20,8 +20,9 @@ const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always
 // ---- cosa si vende: niente Maestrale (è già tua), niente mezzi di servizio (taxi, polizia, soccorso, camion: solo nel traffico)
 const BUY = VEHICLES.filter((v) => !v.hero && v.w > 0 && (!v.two || v.vmax));   // (un due ruote senza vmax sarebbe una forma sbagliata)
 const LUSSO = new Set(['super', 'elettrica', 'sportiva']);   // (gt66) generi che stanno coi saloni di lusso
+const USATA = (v) => !!v.old || v.pal === 'spente';   // (gt68) fuori produzione, o già scolorita: solo fra le usate
 const POOL = {
-  nuovo: BUY.filter((v) => !v.two && !v.old && v.val < 70000),
+  nuovo: BUY.filter((v) => !v.two && !USATA(v) && v.val < 70000),
   usato: BUY.filter((v) => !v.two && v.val < 70000),
   sport: BUY.filter((v) => !v.two && (v.vivid || v.sober || LUSSO.has(v.gen)) && v.val >= 24000),
   moto: BUY.filter((v) => v.two && (v.val >= 6000)),
@@ -29,7 +30,7 @@ const POOL = {
   tutto: BUY.filter((v) => v.two),
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
-const SEATS = { virgola_f: 2, furgoncino: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5, crosst: 5, crossq: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
+const SEATS = { virgola_f: 2, furgoncino: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5, popolare: 5, nervosa: 5, signora: 5, falo: 5, cerotti: 5, crosst: 5, crossq: 5, inglesina: 4, elegante: 5, ovetto: 4, duepos: 2, mensola: 6, treruote: 2, nessuno: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
 export const seats = (i) => (VEHICLES[i].two || ((autoDi(VEHICLES[i].P) || {}).att || {}).posti === 2 ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
@@ -47,11 +48,12 @@ export function topSpeed(i) {
 // colori: i dodici dell'officina, con il nome, e in fondo quelli che solo certe tavolozze hanno (gt66); otto proposti per stile (sportive vivaci, ammiraglie scure, furgoni chiari, d'epoca)
 export const COLS = [[0x0b0c0f, 'Nero'], [0xf2f2ee, 'Bianco'], [0xb3b6ba, 'Argento'], [0x4b5056, 'Grigio antracite'], [0xc41616, 'Rosso'], [0x7a1222, 'Bordeaux'],
   [0x1d4fa3, 'Blu'], [0x8fc6e8, 'Azzurro'], [0x1e6b3a, 'Verde'], [0xe8b818, 'Giallo'], [0xe0661c, 'Arancio'], [0x5a2a6e, 'Viola'],
-  [0x8fc21e, 'Verde acido'], [0x6c7074, 'Grigio opaco'], [0xc9ccca, 'Argento caldo']];
+  [0x8fc21e, 'Verde acido'], [0x6c7074, 'Grigio opaco'], [0xc9ccca, 'Argento caldo'], [0xe6dcc0, 'Crema'], [0x9cc7b8, 'Verde acqua'], [0xa9cbe0, 'Celeste'], [0xcfc2a0, 'Beige']];
 const STYLE = { vivid: [4, 9, 10, 6, 1, 0, 8, 7], sober: [0, 3, 2, 1, 6, 5, 8, 7], pale: [1, 2, 3, 6, 4, 0, 9, 8], old: [1, 7, 8, 5, 9, 10, 4, 2], base: [1, 0, 2, 3, 4, 6, 7, 8],
   piccole: [1, 4, 7, 2, 0, 3, 9, 6], cross: [1, 3, 10, 4, 6, 7, 0, 2], bosco: [1, 8, 7, 4, 2, 3, 0, 10], chiare: [1, 2, 3, 6, 4, 0, 9, 8], elettriche: [1, 3, 0, 6, 4, 2, 7, 8],
   acide: [12, 10, 9, 1, 0, 13, 6, 2], rosse: [4, 9, 0, 1, 13, 3, 6, 5], futuro: [14, 1, 13, 7, 0, 3, 6, 5],
-  vivaci: [4, 1, 0, 6, 3, 9, 10, 2], scure: [0, 3, 6, 2, 1, 13, 5, 7], nere: [0, 13, 3, 1, 5, 6, 2, 4], italiane: [4, 0, 1, 5, 6, 3, 2, 9] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
+  vivaci: [4, 1, 0, 6, 3, 9, 10, 2], scure: [0, 3, 6, 2, 1, 13, 5, 7], nere: [0, 13, 3, 1, 5, 6, 2, 4], italiane: [4, 0, 1, 5, 6, 3, 2, 9],
+  pastello: [1, 15, 17, 16, 4, 9, 3, 0], spente: [1, 18, 2, 4, 6, 8, 3, 15], epoca: [4, 1, 15, 17, 16, 9, 6, 8], duetinte: [1, 4, 0, 3, 6, 8, 2, 9] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
 export const colorsOf = (i) => { const v = VEHICLES[i]; return (STYLE[v.pal] || STYLE[v.vivid ? 'vivid' : v.sober ? 'sober' : v.pale ? 'pale' : v.old ? 'old' : 'base']).map((k) => COLS[k][0]); };
 export const colorName = (c) => (COLS.find((q) => q[0] === c) || [0, 'Su misura'])[1];
 const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -67,7 +69,8 @@ export function stock(d, visti = null, lusso = false) {
   const type = moto ? (u < 0.35 ? 'moto' : u < 0.65 ? 'scooter' : 'tutto') : lusso ? 'sport' : u < 0.46 ? 'usato' : 'nuovo';
   const pool = POOL[type].slice(), n = Math.min(pool.length, moto ? 4 + Math.floor(R() * 3) : type === 'sport' ? 4 + Math.floor(R() * 3) : 5 + Math.floor(R() * 3)), got = [];
   while (got.length < n && pool.length) {   // per rarità: le più diffuse più spesso (ma qualcuna rara c'è)
-    const L = visti && pool.some((v) => !visti.has(v)) ? pool.filter((v) => !visti.has(v)) : pool;
+    let L = visti && pool.some((v) => !visti.has(v)) ? pool.filter((v) => !visti.has(v)) : pool;
+    if (visti && type === 'usato' && got.length % 2 === 0 && L.some(USATA)) L = L.filter(USATA);   // (gt68) una sì e una no è di quelle che hanno solo gli usati: se no a qualche vecchia non tocca mai
     let s = 0; for (const v of L) s += v.w + 0.6; let x = R() * s, k = 0;
     for (; k < L.length - 1; k++) { x -= L[k].w + 0.6; if (x <= 0) break; }
     got.push(L[k]); if (visti) visti.add(L[k]); pool.splice(pool.indexOf(L[k]), 1);

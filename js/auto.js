@@ -146,8 +146,8 @@ export function scoccaAuto(m, P, liv, vetri) {
 export function alaDiSerie(m) { const F = guida(m), L = F ? livello(m, 'guidata') : m.livelli.vicina, E = gruppo(L.parti && L.parti.ala, m.scala, F || FILE); return E.length ? una('ala|' + (F ? 'g|' : 'v|') + m.k, () => monta(E, [])) : null; }
 // i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro e un codice che non è di finestrino. [] se la forma non li ha
 export function lentiAuto(m) { const F = guida(m), L = F && livello(m, 'guidata'), E = F ? gruppo(L.parti && L.parti.lenti, m.scala, F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.k, () => monta([e], { 10: 7.2 }))); }
-// mezza carreggiata davanti e dietro
-export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || x, post: (R && R.post && R.post.x) || x }; }
+// mezza carreggiata davanti e dietro. Con una ruota sola davanti (sola, js/vehicles.js) sono due mezze ruote affiancate sulla mezzeria
+export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || (P.sola ? 0.022 : x), post: (R && R.post && R.post.x) || x }; }
 
 // ---------------------------------------------------------------- altezza interna
 // il soffitto (faccia interna di lamiera o vetro, m da terra) sopra il punto (x, z). chiusa: portiera chiusa, contano anche i vetri di
