@@ -20,6 +20,7 @@
 #   porta: con `stacco` (gradi) il taglio dietro dell'ultima porta lascia l'arco della ruota a quell'angolo e va dritto fino al vetro in zd, di sbieco; con `cima` lì accanto al vetro sale in avanti di tanti metri
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col; lontana=0: non nella lontana): come sono fatti archi e barre, quando la forma ha clad e rails
+#   mezzeria (12): in quanti punti si misura la linea di mezzo di cofano, vetro e tetto; di più se il tetto gira tutto in pochi centimetri (furgoni), o in mezzo resta una tacca
 #   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli)
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
@@ -54,7 +55,7 @@ from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
-    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
+    muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce mezzeria ala guidata vicina lontana
     fianchi baule baule_bombe gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista barra_luci""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
@@ -410,7 +411,7 @@ class Auto:
         for L, z, pz in ((sfoltisci(s.gm, .03), za + ra - .01, 6), (sfoltisci(s.gc[::-1], .03), zp - ra + .01, 7)):   # davanti e dietro i primi venti centimetri sono del paraurti: se ne va, il fondo non resta fuori come una mensola
             q = np.stack([L[:, 0] * .93, L[:, 1] * 0 + y1, L[:, 2] + np.clip(z - L[:, 2], -.20, .20) * np.minimum(1, np.abs(z - L[:, 2]) / .20)], 1); rz(L, lambda p: q[int(np.abs(L - p).sum(1).argmin())], pz); rz(q, lambda p: (min(p[0], xi), y1, z))
         rz(sfoltisci(s.so, .03), lambda p: (xi, y1, p[2])); s.Z.quad((0, y1, za + ra), (0, y1, zp - ra), (xi, y1, zp - ra), (xi, y1, za + ra), pm=0, col=SOTTO, buio=.8)
-    def asse(s, a, b, S=None): return s.sf((S or s.S).punto(AL, np.stack([np.zeros(12), np.linspace(a, b, 12)], 1)) * [0, 1, 1])
+    def asse(s, a, b, S=None): n = s.T.get('mezzeria', 12); return s.sf((S or s.S).punto(AL, np.stack([np.zeros(n), np.linspace(a, b, n)], 1)) * [0, 1, 1])
     def sopra_(s):
         S, K, P, T = s.S, s.K, s.P, s.T; n = K['passo']; X = np.arange(0, P['W'] - .015, .13 * n)
         co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2])); f = Falda(S, AL, co, (1, .8), pez=1, centro=True)
