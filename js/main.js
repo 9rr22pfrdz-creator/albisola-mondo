@@ -399,7 +399,7 @@ function crashFx(e) {
   if (crashCD <= 0) { audio.thud(Math.min(5, 0.8 + dv * 0.45)); if (dv > 6) audio.smash(dv, 0.16); crashCD = 0.12; }
   if (dv > 7) FX3.sparks(e.px, car.y + 0.6, e.pz, Math.round(dv), car.u * Math.sin(car.yaw) * 0.3, car.u * Math.cos(car.yaw) * 0.3);
   if (dv > 8) crowd.alarm(e.px, e.pz, 10 + dv, 0.6);   // un botto forte spaventa chi è vicino
-  SPINTA.dai(-e.nx * e.dvP, -e.nz * e.dvP, SCOSSE());
+  const sc = Math.max(e.dvP, (e.dvP + e.dvC) / 2); SPINTA.dai(-e.nx * sc, -e.nz * sc, SCOSSE());   // chi pesa di più rallenta poco, ma il botto si sente lo stesso
   hurtMe(e.px, e.pz, -e.nx, -e.nz, crashHp(e.dvP, NOW.veh));
   if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12);
   if (e.c && e.c.two && e.dvC > 3.5 && !e.c.fallen) bikeDown(e.c);
@@ -1508,8 +1508,8 @@ function readInput(dt) {
   // gas progressivo (pulsanti digitali)
   inp.thr += clamp(thr - inp.thr, -dt * 6, dt * (thr > inp.thr ? 4 : 6));
   inp.brk = brk; inp.hand = hand; inp.analog = analog;
-  // impennata sui due ruote: gas e freno insieme (anche col dito sulle due zone), o Maiusc col gas
-  inp.wh = ST.mode === 'car' && NOW.two && !NOW.fallen && ((thr > 0.4 && brk > 0.3) || ((K.ShiftLeft || K.ShiftRight) && thr > 0.2)) ? 1 : 0;
+  // impennata sui due ruote: gas e freno insieme col dito sulle due zone o coi grilletti; da tastiera solo Maiusc col gas, perché chi tiene W mentre preme S vuole frenare, come in auto (gt63)
+  inp.wh = ST.mode === 'car' && NOW.two && !NOW.fallen && ((thr > 0.4 && brk > 0.3 && !((K.KeyW || K.ArrowUp) && (K.KeyS || K.ArrowDown))) || ((K.ShiftLeft || K.ShiftRight) && thr > 0.2)) ? 1 : 0;
   // NOS (gt58): tenuto premuto. N, Maiusc in auto (sui due ruote Maiusc impenna), il pulsante sul telefono, X sul joypad
   inp.nos = ST.mode === 'car' && (K.KeyN || touch.nos || ((K.ShiftLeft || K.ShiftRight) && !NOW.two) || (pad && pad.x)) ? 1 : 0;
   inp.steer = clamp(st, -1, 1);

@@ -35,7 +35,7 @@ const COM = [
     ['Gas o pedalata', 'W|↑', 'RT', 'GAS o PEDALA'],
     ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO'],
     ['Sterzo e piega', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Impennata, in corsa', 'Maiusc+W|W+S', 'RT+LT', 'GAS e FRENO insieme'],
+    ['Impennata, in corsa', 'Maiusc+W', 'RT+LT', 'GAS e FRENO insieme'],
     ['Sgommata, da fermo', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
     ['NOS, se è montato', 'N', 'X', '@nos tieni premuto'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],

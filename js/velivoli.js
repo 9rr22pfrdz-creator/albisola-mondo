@@ -125,6 +125,7 @@ export class Velivoli {
   }
   camera(dt) {   // true: la camera di questo fotogramma l'ha fatta il volo
     const { car, ST, camPos, camLook, hero } = this.C, st = { cam: ST.cam, look: ST.look, yaw: ST.camYaw, pitch: ST.camPitch };
+    if (this.para.vuole && this.para.t >= PARA.attesa) { this.para.vuole = false; if (this.para.suolo < 150) this.apri(); }   // la seconda F premuta subito: da bassi non si può perdere
     if (this.para.on) {   // (gt63) si guarda dove si vuole, e lo sguardo resta lì: torna piano dietro alla rotta solo se si vira e da un po' non lo si è girato
       const P = this.para; if (this.camK !== 'para') { this.camK = 'para'; this.cam.lancia(camPos, hero, this.C.camera); } if (ST.lookT > 0) ST.lookT -= dt; else if (!ST.look) { const d = Math.atan2(Math.sin(P.ha - ST.fyaw), Math.cos(P.ha - ST.fyaw)); ST.fyaw += d * Math.min(1, dt * 1.3 * Math.min(1, Math.abs(P.k) * 1.6)); if (P.t < 2.2 && !P.fase && ST.fcam !== 3) ST.fpitch += (0.62 - ST.fpitch) * Math.min(1, dt * 1.8); }
       P.guarda = Math.atan2(Math.sin(ST.fyaw - P.ha), Math.cos(ST.fyaw - P.ha)); P.alzo = ST.fpitch - 0.4; st.cam = ST.fcam; st.yaw = ST.fyaw; st.pitch = ST.fpitch; this.cam.para(dt, hero, P, st, camPos, camLook, this.C.calmo); return true;

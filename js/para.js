@@ -40,11 +40,11 @@ export class Paracadute {
   }
   // via: h eroe (Walker), con la velocità del velivolo
   lancia(h, vx, vy, vz) {
-    this.prepara(); this.on = true; this.stato = 'vola'; this.t = this.ta = 0; this.fase = 0; this.open = this.e = this.u = 0; this.roll = this.pit = this.k = this.br = 0; this.giu = -1; this.g.visible = false; this.vx = vx; this.vy = vy; this.vz = vz; if (Math.hypot(vx, vz) > 5) h.a = Math.atan2(vx, vz); this.ha = h.a; this.y0 = h.y; this.cad = 0; this.suolo = 99; this.scossa = 0; this.sulT = 0;
+    this.prepara(); this.on = true; this.stato = 'vola'; this.t = this.ta = 0; this.fase = 0; this.vuole = false; this.open = this.e = this.u = 0; this.roll = this.pit = this.k = this.br = 0; this.giu = -1; this.g.visible = false; this.vx = vx; this.vy = vy; this.vz = vz; if (Math.hypot(vx, vz) > 5) h.a = Math.atan2(vx, vz); this.ha = h.a; this.y0 = h.y; this.cad = 0; this.suolo = 99; this.scossa = 0; this.sulT = 0;
     h.ground = false; h.swim = false; h.stun = 0; h.down = 0; h.rise = -1; h.capriola = -1; this.corpo.via(); h.lancio = this.corpo;
   }
-  // la maniglia: torna true se adesso si apre. Il doppio colpetto di chi si è appena lanciato non vale
-  apri() { if (!this.on || this.fase || this.t < PARA.attesa) return false; this.fase = 1; this.ta = 0; this.cad = this.y0 - this.y; this.va = Math.hypot(this.vx, this.vy, this.vz); return true; }
+  // la maniglia: torna true se adesso si apre. Il doppio colpetto di chi si è appena lanciato non vale; se però si è bassi viene ricordato e si apre appena si può (js/velivoli.js)
+  apri() { if (!this.on || this.fase) return false; if (this.t < PARA.attesa) { this.vuole = true; return false; } this.fase = 1; this.ta = 0; this.cad = this.y0 - this.y; this.va = Math.hypot(this.vx, this.vy, this.vz); return true; }
   // metri che servono ad aprire e trovarsi appesi, alla velocità di adesso: le funi, poi si frena a circa cinque volte il peso
   serve() { const v = Math.hypot(this.vx, this.vy, this.vz); return 18 + v * 0.42 + v * v * 0.0048; }
   // w: mondo; ix, iy levetta (iy + = avanti). Torna null, o { v: velocità verso il basso, vo: in piano, acqua, vela } quando si tocca
@@ -63,7 +63,8 @@ export class Paracadute {
       this.scossa = fr / 70;
     } else this.scossa = 0;
     if (F) {   // voluta: avanti lungo la rotta, giù piano; frenando si rallenta, spingendo si picchia un po'
-      const fw = br > 0 ? PARA.fwd * (1 - 0.62 * br) : PARA.fwd * (1 - 0.5 * br), sk = br > 0 ? PARA.sink * (1 - 0.5 * br) : PARA.sink * (1 - 0.7 * br); if (pl >= 1) this.ha -= this.k * 1.15 * dt;
+      const fw = br > 0 ? PARA.fwd * (1 - 0.62 * br) : PARA.fwd * (1 - 0.5 * br), sk = br > 0 ? PARA.sink * (1 - 0.5 * br) : PARA.sink * (1 - (0.7 + 0.9 * sst(20, 45, this.suolo)) * br);   // in quota spingendo si scende davvero in fretta; vicino a terra la picchiata si addolcisce da sola
+      if (pl >= 1) this.ha -= this.k * 1.15 * dt;
       const q = Math.min(1, dt * 1.9 * pl); this.vx += (Math.sin(this.ha) * fw - this.vx) * q; this.vz += (Math.cos(this.ha) * fw - this.vz) * q; this.vy += (-(sk + tk * 1.3) - this.vy) * q;
     }
     // piccoli passi vicino ai palazzi: il corpo resta fuori dai muri; su un tetto piano si posa, su uno a falde scivola giù. In alto non c'è niente da urtare
