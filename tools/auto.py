@@ -28,7 +28,7 @@
 #   maniglie: una coppia per porta, None = non c'è, dict = nascosta: l'incavo, dato come un'apertura; maniglia_col: colore (senza: in tinta)
 #   porta: con `stacco` (gradi) il taglio dietro dell'ultima porta lascia l'arco della ruota a quell'angolo e va dritto fino al vetro in zd, di sbieco; con `cima` lì accanto al vetro sale in avanti di tanti metri
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap (questa nella lontana c'è sempre, se non ha solo='minuti' o lontana=0): aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra, rombi=(largo, alto, filo): rete a rombi (col: il colore del filo)
-#   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
+#   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, spesse, col): come sono fatti archi e barre, quando la forma ha clad e rails
 #   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli); paratia=z: una parete scura di traverso, che chiude la vista da un passaruota all'altro
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None). Un terminale di scarico con vicina=1 c'è anche nel modello vicino (le sportive, che da dietro si riconoscono da lì)
@@ -336,7 +336,7 @@ class Auto:
         for z, dietro, davanti, tinta in [*M, (zv, 0, 0, 0)]:
             z0 = max(z + davanti, zv)
             if cima - z0 > .06 and not (s.cieca and cima < bz): f.regione(s.fascia(z0, cima, a, b, i0=s.fi if z0 == zv else 0, i1=inc if cima == zs else 0), pm=11 if z0 >= bz else 12, **ve)
-            if tinta and z > zr: f.regione(s.fascia(z - dietro, z + davanti, 0, 0), pm=1, col=BIANCO)
+            if tinta and z > zr: f.regione(s.fascia(z - dietro, z + davanti, -.0025, -.0025), pm=1, col=BIANCO)   # un pelo più alto della fascia nera, che se no spunta a puntini lungo i due bordi
             cima = z - dietro
         if hi and tri: f.regione(s.fascia(V['specchio'] + V['barra'], zf, a, b, i0=inc), pm=11, **ve)   # triangolo fisso davanti allo specchio
         s.maniglie(f)
@@ -682,10 +682,10 @@ class Auto:
         zb = c[2] + .012; b = S.punto(FI, [(zb, float(s.lo(zb)) + (.024 if not s.ap else 0))])[0]; e_ = np.array([c[0] - lx * .24, c[1] - ly * .36, c[2] + .006]); g = []   # piede: largo sulla portiera, sottile sotto il guscio
         for p, hh, ll in ((b - [.012, 0, 0], .026, .062), (b * .55 + e_ * .45 + [0, -.010, 0], .017, .040), (e_, .015, .040)): t = np.arange(8 if hi else 4) / (8 if hi else 4) * 2 * math.pi + math.pi / 4; g.append(np.stack([p[0] + 0 * t, p[1] + hh * np.sin(t), p[2] + ll * np.cos(t)], 1))
         s.Z.rete(np.array(g if hi else g[::2])[:, ::-1], chiusa=True, liscia=50, col=LUCIDO, pez=2)
-    def barre(s):   # barre sul tetto: nascono dal tetto, corrono parallele alla canalina e ci tornano. z: dove cominciano e finiscono
+    def barre(s):   # barre sul tetto: nascono dal tetto, corrono parallele alla canalina e ci tornano. z: dove cominciano e finiscono; spesse: quanto è alta la barra (le massicce)
         if not s.P.get('rails'): return
-        S, K = s.S, s.K; zt = s.T['tetto_fine']; b = {**dict(z=(zt + .10, s.mo2[0][2] - .12), dentro=.045, alte=.052, larghe=.026, col=(166, 168, 172)), **s.T.get('barre', {})}; z0, z1 = b['z']; n = 9 if K['minuti'] else 5; e = .10 / (z1 - z0); t = np.array([0, .25 * e, .7 * e, *np.linspace(1.5 * e, 1 - 1.5 * e, n - 6), 1 - .7 * e, 1 - .25 * e, 1]) if K['minuti'] else np.array([0, e * .6, .5, 1 - e * .6, 1]) if K['fuga'] else np.array([0, .02, .98, 1])
-        z = z0 + (z1 - z0) * t; m = Curva(s.T['montante'], .05); p = s.bordo(z, m(z) + b['dentro']); h = b['alte'] * np.minimum(1, passa(np.minimum(t, 1 - t) / e, -.25, .8)) if K['fuga'] else b['alte'] * np.array([0, 1, 1, 0]); c = p + np.stack([0 * z, h - .022, 0 * z], 1); w = b['larghe'] / 2; sez = [(-w, -.010), (-w, .006), (-w * .5, .012), (w * .5, .012), (w, .006), (w, -.010)] if K['minuti'] else [(-w, -.010), (-w * .7, .012), (w * .7, .012), (w, -.010)] if K['fuga'] else [(-w, -.010), (0, .012), (w, -.010)]
+        S, K = s.S, s.K; zt = s.T['tetto_fine']; b = {**dict(z=(zt + .10, s.mo2[0][2] - .12), dentro=.045, alte=.052, larghe=.026, spesse=.022, col=(166, 168, 172)), **s.T.get('barre', {})}; z0, z1 = b['z']; n = 9 if K['minuti'] else 5; e = .10 / (z1 - z0); t = np.array([0, .25 * e, .7 * e, *np.linspace(1.5 * e, 1 - 1.5 * e, n - 6), 1 - .7 * e, 1 - .25 * e, 1]) if K['minuti'] else np.array([0, e * .6, .5, 1 - e * .6, 1]) if K['fuga'] else np.array([0, .02, .98, 1])
+        z = z0 + (z1 - z0) * t; m = Curva(s.T['montante'], .05); p = s.bordo(z, m(z) + b['dentro']); h = b['alte'] * np.minimum(1, passa(np.minimum(t, 1 - t) / e, -.25, .8)) if K['fuga'] else b['alte'] * np.array([0, 1, 1, 0]); c = p + np.stack([0 * z, h - .022, 0 * z], 1); w = b['larghe'] / 2; so = .012 - b['spesse']; sez = [(-w, so), (-w, .006), (-w * .5, .012), (w * .5, .012), (w, .006), (w, so)] if K['minuti'] else [(-w, so), (-w * .7, .012), (w * .7, .012), (w, so)] if K['fuga'] else [(-w, so), (0, .012), (w, so)]
         s.Z.rete(np.array([[q + [x, y, 0] for x, y in sez] for q in c])[::-1], chiusa=True, liscia=50, col=b['col'])
     def asta(s, Z, P0, r, **k):   # tubetto a sezione triangolare lungo i punti
         P0 = np.asarray(P0, float); G = []
