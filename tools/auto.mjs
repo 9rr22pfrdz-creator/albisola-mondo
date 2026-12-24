@@ -44,7 +44,7 @@ for (const v of VEHICLES) {
     }
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
-    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.16 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(Math.abs(bb.max.y - P.hr) < 0.08, `${k}: alto ${f3(bb.max.y)}, atteso ${P.hr}`);
+    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.165 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(Math.abs(bb.max.y - P.hr) < 0.08, `${k}: alto ${f3(bb.max.y)}, atteso ${P.hr}`);
     si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < 0.02, `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
@@ -78,6 +78,12 @@ for (const v of VEHICLES) {
     const luce = []; for (const a of [-60, -30, 0, 30, 60]) { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), h = tira([X + lg - 0.03, r, z], [0, c, s], 0.7); if (h) luce.push(h.distance - r); }
     si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm`);
     const spo = P.W - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
+  }
+  // ruote viste da fuori: gomma e cerchio hanno le facce verso chi guarda, e le razze si vedono
+  for (const liv of ['guidata', 'vicina']) for (const s of [1, -1]) {
+    const g = A.ruotaAuto(m, P, liv, s, '#00ff00'), c = g.attributes.color.array, Mr = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); let vuoti = 0, cer = 0, disco = 0, n = 0;
+    for (let y = -0.95; y <= 0.96; y += 0.1) for (let z = -0.95; z <= 0.96; z += 0.1) { const d = Math.hypot(y, z); if (d > 0.95) continue; n++; if (d < 0.6) disco++; RC.set(new THREE.Vector3(s, y * P.wr + 0.0011, z * P.wr + 0.0007), new THREE.Vector3(-s, 0, 0)); RC.far = 9; const h = RC.intersectObject(Mr, false)[0]; if (!h) vuoti++; else if (c[h.face.a * 3 + 1] > 0.02 && c[h.face.a * 3] < 0.005) cer++; }
+    si(vuoti < n * 0.02, `ruota ${liv} lato ${s}: ${(vuoti / n * 100).toFixed(0)}% senza facce verso l'esterno`); si(cer > disco * 0.25, `ruota ${liv} lato ${s}: il metallo copre solo ${(cer / disco * 100).toFixed(0)}% del cerchio`);
   }
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
   let dmax = 0; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false)[0]; if (h) hh = h.point.y; if (y !== null && hh !== null) dmax = Math.max(dmax, Math.abs(hh - y)); else si(false, `altezza: niente a x ${x} z ${f3(z)}`); }

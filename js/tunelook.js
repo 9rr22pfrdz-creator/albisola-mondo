@@ -28,8 +28,8 @@ function blade(w, chord, th, x, y, z, rake = 0.16) {
 const DONE = new Map(), once = (k, f) => { let g = DONE.get(k); if (!g) { g = f(); DONE.set(k, g); } return g; };
 const BLACK = '#101113';
 // alettone: sul bordo del tetto delle due volumi, sul baule delle altre; dove ce n'è già uno di serie va più in alto
-function wingGeo(P, st, at = null) {
-  if (at) return alaSu(at, st, P);
+function wingGeo(P, st, at = null, serie = null) {
+  if (at) return st < 2 && serie ? labbro(serie) : alaSu(at, st, P);
   const W = P.W, R = -P.L / 2, hatch = P.eD < 0.3, L = [];
   const y = hatch ? P.hr : P.yD, z = hatch ? R + P.eC - 0.02 : R + 0.2, up = P.spoiler === 'wing' ? 0.17 : P.spoiler ? 0.05 : 0;
   const w = hatch ? W * (st > 1 ? 1.5 : 1.28) : W * (st > 1 ? 1.84 : 1.6), h = up + (st > 1 ? (hatch ? 0.11 : 0.28) : (hatch ? 0.035 : 0.07)), ch = st > 1 ? (hatch ? 0.25 : 0.3) : 0.22, zz = z - (hatch ? (st > 1 ? 0.12 : 0.08) : st > 1 ? 0.04 : 0);
@@ -41,6 +41,13 @@ function wingGeo(P, st, at = null) {
   }
   if (st > 1) L.push([blade(w * 0.98, 0.12, 0.012, 0, y + h + 0.075, zz - 0.14, 0.5), BLACK]);   // secondo profilo
   return merge(L);
+}
+// (gt64) primo stadio sulle forme che hanno già il loro labbro di serie: lo stesso, più lungo e rialzato in coda, del colore dell'auto. Così
+// segue il bordo del tetto al millimetro
+function labbro(serie) {
+  const g = serie.toNonIndexed(), p = g.attributes.position.array, c = g.attributes.color.array, m = g.attributes.pm.array; let z0 = -1e9, z1 = 1e9; for (let i = 2; i < p.length; i += 3) { z0 = Math.max(z0, p[i]); z1 = Math.min(z1, p[i]); }
+  for (let i = 0; i < p.length; i += 3) { const u = Math.max(0, (z0 - p[i + 2]) / (z0 - z1)); p[i + 2] -= u * 0.075; p[i + 1] += 0.004 + u * u * 0.045; c[i] = c[i + 1] = c[i + 2] = 1; m[i / 3] = 1; }
+  g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 // (gt64) alettone di una forma disegnata, sul punto dichiarato dal file: p punto d'appoggio di lato, n normale della lamiera, largo e corda
 // massimi. I piedi seguono la pendenza e affondano di un centimetro e mezzo; il labbro (stadio 1) prolunga il tetto, l'ala vera sta alta
@@ -128,7 +135,7 @@ export function applyLook(M, t0, H = null) {
   // vetri: stesso shader, un grado di scuro in più. Anche quelli delle portiere già staccate dalla scocca
   const g = t.vet || 0; if ((K.vet || 0) !== g) { K.vet = g; const to = g ? GLASS_T[g - 1] : GLASS, is = (m) => m === GLASS || GLASS_T.includes(m); G.traverse((o) => { if (o.isMesh && Array.isArray(o.material) && o.material.some(is)) o.material = o.material.map((m) => (is(m) ? to : m)); }); }
   // pezzi aggiunti
-  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala + (dis ? '|' + v.k : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0])), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
+  part(M, K, 'ala', t.ala || 0, M.ala ? M.ala.userData.pezzo : undefined, () => [once('ala|' + v.s + '|' + (P.spoiler || '') + '|' + (v.hero ? 'M' : '') + '|' + t.ala + (dis ? '|' + v.k : ''), () => wingGeo(P, t.ala, at && at.ala && at.ala[0], M.ala && M.ala.geometry)), H ? (t.ala > 1 ? FINE : H.paint) : M.mat]);
   if (M.ala) M.ala.visible = !t.ala;   // l'alettone di serie lascia il posto a quello montato
   part(M, K, 'sca', H ? (t.sca > 1 ? 2 : 0) : t.sca || 0, dis ? 7 : undefined, () => [H ? once('scaM', () => merge([-0.47, -0.61].flatMap((x) => [[tube(0.043, 0.16, -x, 0.3, -2.06), '#ffffff']]))) : once('sca|' + v.k + '|' + t.sca, () => pipeGeo(v, t.sca)), H ? PIPE : M.mat]);
   const neo = t.neo ? (t.neoS || 0) + 1 : 0;

@@ -327,6 +327,7 @@ export class Dmg {
   under(p) {
     if (p.under) return; p.under = true;
     const G = this.M.group;
+    if (this.M.dis) { if (p.kind === 'bump') this.sottoParaurti(p); return; }   // forme disegnate: sotto cofano e portellone c'è già il vano
     for (const e of this.def) {
       if (e.small || e.m.parent !== p.piv) continue;
       const g = new THREE.BufferGeometry(), pos = new Float32Array(e.rest.length), nrm = e.m.geometry.attributes.normal;
@@ -338,6 +339,18 @@ export class Dmg {
         pos[i] = gx; pos[i + 1] = gy; pos[i + 2] = gz;
       }
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, UNDER); G.add(m); (this.unders || (this.unders = [])).push(m);
+    }
+  }
+  // forme disegnate: dietro il paraurti la traversa, cioè la sua stessa pelle a riposo, scura, tirata dentro di qualche centimetro tutta
+  // insieme (non faccia per faccia: con le facce piccole verrebbe un riccio)
+  sottoParaurti(p) {
+    const G = this.M.group, L = this.L, av = p.id === 6, z0 = av ? L.F : L.R;
+    for (const e of this.def) {
+      if (e.small || e.m.parent !== p.piv) continue;
+      const pm = e.m.geometry.attributes.pm.array, T = e.toG.elements, r = e.rest, pos = [];
+      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; pos.push(x * 0.95, 0.42 + (y - 0.42) * 0.9, z + (z0 - z) * 0.12 - Math.sign(z0) * 0.07); }
+      if (!pos.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, UNDER); G.add(m); (this.unders || (this.unders = [])).push(m);
     }
   }
