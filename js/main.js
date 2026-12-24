@@ -2711,7 +2711,9 @@ function updateFoot(dt) {
   }
   // passi: un colpetto a ogni appoggio
   if (hero.ground && hero.speed > 0.5) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.step(hero.y < -0.15 ? 1.6 : Math.min(1, hero.speed / 6)); } }
-  else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(1.2); } }
+  else if (hero.swim && hero.speed > 0.4) { const k = Math.floor(hero.ph / Math.PI); if (k !== stepPh) { stepPh = k; audio.splash(hero.crawl > 0.5 ? 1.5 : 1.2);
+    if (hero.crawl > 0.5) { const q = k % 2 ? 1 : -1, c = Math.cos(hero.a), n = Math.sin(hero.a), y = seaWave(hero.x, hero.z, SEA.t)[0] + 0.03; FX3.spray(hero.x + n * 0.95 + c * q * 0.2, y, hero.z + c * 0.95 - n * q * 0.2, hero.vx * 0.5, hero.vz * 0.5, 0.35); FX3.spray(hero.x - n * 0.85, y, hero.z - c * 0.85, 0, 0, 0.45); }   // stile libero (gt63): la mano che entra e i piedi che battono
+  } }
   // a terra (scoppio, investimento, morte): il corpo nuovo cade all'indietro e poi si rialza con le mosse sue
   const lying = hero.down > 0 && HM.body() ? hero.downT - hero.down : -1; hero.fallen = lying < 0 ? -1 : lying * 1.5; hero.rise = lying > 1 && hero.down < 1.05 ? 0.35 + (1.05 - hero.down) * 1.1 : -1;
   HM.pose(hero, dt); HERO.position.set(hero.x, hero.y + (hero.swim ? seaWave(hero.x, hero.z, SEA.t)[0] : 0), hero.z); HERO.rotation.set(0, hero.a, 0);   // a nuoto segue l'onda

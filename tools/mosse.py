@@ -226,14 +226,33 @@ def rotolo(k, n=61):
     arti = [(P[b + s], r) for s in 'RL' for b, r in (('fore', .045), ('hand', .035), ('shin', .06), ('foot', .05), ('toe', .035))]; low = lambda L: np.max([r - p[:, 1] for p, r in L], 0); h = np.maximum(low(core), low(arti) - .05)
     for _ in range(3): h = np.maximum(h * .6, (np.roll(h[:-1], 1)[np.arange(n) % (n - 1)] + 2 * h + np.roll(h[:-1], -1)[np.arange(n) % (n - 1)]) / 4)   # niente sobbalzi a scatti
     hp = np.zeros((n, 3)); hp[:, 1] = h - HDR['bones'][0]['o'][1]; W = W if k == 'rotS' else specchio(W); return (*locali(W, hp, True), 2., 0, 1)
-MIE = {'rotS': rotolo, 'rotD': rotolo}
+# stile libero: tre cicli (sei bracciate) in una mossa, il respiro ogni tre bracciate, una volta per parte; gambe a sei battute. Le mani seguono un
+# percorso nell'acqua rispetto alla spalla (avanti, su, in fuori; metri), il gomito resta alto: entrata, presa, trazione, spinta, uscita, recupero
+CR_M = [(0, .47, -.07, .02), (.13, .54, -.10, .03), (.25, .45, -.29, .08), (.37, .16, -.47, .03), (.48, -.18, -.45, -.02), (.57, -.45, -.18, .04), (.64, -.42, .06, .14), (.73, -.18, .13, .28), (.83, .14, .12, .25), (.92, .37, .07, .11)]
+def ik2n(A, T, a, b, polo):   # due ossa verso T col gomito verso polo: direzioni di braccio e avambraccio e asse di piegamento
+    d = T - A; L = np.linalg.norm(d, axis=1); D = np.clip(L, .1, (a + b) * .995); u = d / L[:, None]; q = polo - (polo * u).sum(1)[:, None] * u; q /= np.linalg.norm(q, axis=1)[:, None]
+    c = np.clip((a * a + D * D - b * b) / (2 * a * D), -1, 1); E = u * (a * c)[:, None] + q * (a * np.sqrt(1 - c * c))[:, None]; return E, u * D[:, None] - E, np.cross(q, u)
+def crawl(k, n=79):
+    f = np.linspace(0, 1, n); c = 3 * f; F = {'R': c, 'L': c + .5}; cs = lambda x: np.cos(2 * np.pi * x); rl = -cs(c - .79); g = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+    boc = lambda t0: (lambda x: g(x, -.27, -.05) * (1 - g(x, .06, .24)))((c - t0 + 1.5) % 3 - 1.5)   # testa girata a respirare intorno a t0 (in cicli)
+    bR, bL = boc(.68), boc(2.18); con = lambda v: list(zip(f[:-1], v[:-1])); gam = lambda ph: 3 * c + ph
+    K = dict(st=con(17 * rl), sf=[(0, -5)], nt=con(-40 * rl * (1 - bR - bL) - 62 * bR + 62 * bL), nf=con(-24 + 14 * (bR + bL)), nl=[(0, 0)])
+    for s, ph in (('R', 0), ('L', .5)):
+        x = gam(ph); K['hf' + s] = con(7 + 13 * cs(x)); K['kn' + s] = con(13 + 11 * cs(x + .30)); K['ha' + s] = [(0, 3)]; K['hr' + s] = [(0, -6)]; K['an' + s] = con(62 + 12 * cs(x + .45)); K['cl' + s] = con(16 + 16 * cs(F[s] - .06))
+    W = corpo(qm(qx(83 + 0 * f), qx(27 * rl, 1)), K, f); P = posti(W); h1, h2 = (np.linalg.norm(RST[ix[b]] - RST[ix[a]]) for a, b in (('uarmR', 'foreR'), ('foreR', 'handR')))
+    for s, o in (('R', -1), ('L', 1)):
+        x = F[s] % 1; A = P['uarm' + s]; m = [per([(q[0], q[i]) for q in CR_M], x) for i in (1, 2, 3)]; e = g(x, .5, .68) * (1 - g(x, .84, 1.)); T = A + np.stack([o * m[2], m[1], m[0]], 1); polo = np.stack([o * (.75 - .25 * e), .65 + .5 * e, -.15 + .25 * e], 1)
+        a, b, hx = ik2n(A, T, h1, h2, polo); dq = lambda d: np.array([dirq(d[i], hx[i]) for i in range(n)]); W['uarm' + s] = dq(a); W['fore' + s] = dq(b); w = -12 + 40 * e + 25 * g(x, .3, .5) * (1 - g(x, .5, .6)); W['hand' + s] = qm(W['fore' + s], qx(w))
+        for b2 in ('fing', 'tip', 'thumb'): W[b2 + s] = W['hand' + s]
+    hp = np.zeros((n, 3)); return (*locali(W, hp, True), 3., 0, 1)
+MIE = {'rotS': rotolo, 'rotD': rotolo, 'crawl': crawl}
 CL = [  # nome nel gioco, raccolta, mossa, fotogrammi al secondo, ciclica
     ('idle', 1, 'Idle_Loop', 10, 1), ('talk', 1, 'Idle_Talking_Loop', 15, 1), ('fold', 2, 'Idle_FoldArms_Loop', 10, 1), ('phone', 2, 'Idle_TalkingPhone_Loop', 12, 1), ('walk', 1, 'Walk_Loop', 24, 1), ('walkf', 1, 'Walk_Formal_Loop', 24, 1), ('jog', 0, 'corsa', 0, 1), ('sprint', 0, 'corsa', 0, 1),
     ('jump0', 1, 'Jump_Start', 24, 0), ('jump1', 1, 'Jump_Loop', 12, 1), ('land', 1, 'Jump_Land', 24, 0), ('swim', 1, 'Swim_Fwd_Loop', 20, 1), ('float', 1, 'Swim_Idle_Loop', 15, 1), ('jab', 1, 'Punch_Jab', 30, 0), ('cross', 1, 'Punch_Cross', 30, 0), ('hook', 2, 'Melee_Hook', 30, 0),
     ('hitC', 1, 'Hit_Chest', 24, 0), ('hitH', 1, 'Hit_Head', 24, 0), ('death', 1, 'Death01', 20, 0), ('getup', 2, 'LayToIdle', 20, 0), ('drive', 1, 'Driving_Loop', 10, 1), ('sit', 1, 'Sitting_Idle_Loop', 10, 1), ('sitTalk', 1, 'Sitting_Talking_Loop', 12, 1), ('crouch', 1, 'Crouch_Idle_Loop', 10, 1), ('crouchW', 1, 'Crouch_Fwd_Loop', 20, 1),
     ('pistolN', 1, 'Pistol_Aim_Neutral', 10, 0), ('pistolU', 1, 'Pistol_Aim_Up', 10, 0), ('pistolD', 1, 'Pistol_Aim_Down', 10, 0), ('pistolI', 1, 'Pistol_Idle_Loop', 10, 1), ('shoot', 1, 'Pistol_Shoot', 30, 0), ('reload', 1, 'Pistol_Reload', 20, 0), ('throw', 2, 'OverhandThrow', 24, 0), ('swing', 1, 'Sword_Attack', 30, 0), ('guard', 1, 'Punch_Enter', 24, 0),
     ('push', 1, 'Push_Loop', 20, 1), ('eat', 2, 'Consume', 20, 0), ('use', 1, 'Interact', 20, 0), ('pick', 1, 'PickUp_Table', 20, 0), ('kneel', 1, 'Fixing_Kneeling', 15, 1), ('roll', 1, 'Roll', 24, 0), ('carry', 2, 'Walk_Carry_Loop', 20, 1), ('yes', 2, 'Yes', 15, 0), ('no', 2, 'Idle_No_Loop', 15, 1),
-    ('rotS', 0, 'gt63', 0, 1), ('rotD', 0, 'gt63', 0, 1)]
+    ('rotS', 0, 'gt63', 0, 1), ('rotD', 0, 'gt63', 0, 1), ('crawl', 0, 'gt63', 0, 1)]
 if __name__ == '__main__':
     buf = bytearray(); hdr = {}
     for nm, lib, src, fps, loop in CL:

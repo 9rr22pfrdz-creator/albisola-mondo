@@ -229,6 +229,9 @@ export class Body {
     else if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
     else if (w.swim) {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
+      // (gt63) scatto in acqua: stile libero, un ciclo di bracciate ogni 2,2 m; da rana a libero e ritorno passando per il corpo disteso
+      this.sl = clamp((this.sl || 0) + (w.sprinting && sp > 1.2 ? dt / 0.55 : -dt / 0.6), 0, 1); if (this.sl > 0) { const c = clip('crawl'), q = sst(0, 1, this.sl); this.cr = ((this.cr || 0) + dt * (0.35 + sp * 0.33)) % 3000; sample(c, this.cr % 3 / 3 * c.d, C.Q, C.H); mixp(A, A, C, q); H0[1] += (-0.09 - (w.y || 0) - H0[1]) * q; if (q > 0.5) w.ph = this.cr * PI2; } else this.cr = 0.05; w.crawl = this.sl;
+      if ((this.slr || this.sl % 1) && !this.first) { this.slr = 0; for (let i = 1; i < this.n; i++) { const p = this.V.Q[i], q = A.Q[i], a = 2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]))); if (a > 0.36) { this.slr = 1; qnl(q, p, q, 0.36 / a); } } }   // le braccia passano da una nuotata all'altra senza scatti
     } else if (!w.ground && !full) { key = 'air'; sample(clip('jump1'), t, A.Q, A.H); this.airT += dt; }
     else {
       this.mv = clamp(Math.min(1, sp), (this.mv || 0) - dt * 7, (this.mv || 0) + dt * 7); const mv = clamp(this.mv, 0, 1), jg = sst(2.0, 3.6, sp), sr = sst(5.2, 8.2, sp), back = Math.cos(w.strafe || 0) < -0.2 ? -1 : 1;
