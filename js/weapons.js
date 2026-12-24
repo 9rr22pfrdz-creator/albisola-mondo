@@ -244,7 +244,7 @@ export class Arms {
         const t0 = Math.max(0, (h.x - e.x) * dx + (h.y + 1.4 - e.y) * dy + (h.z - e.z) * dz) + 30, px = e.x + dx * t0 - h.x, pz = e.z + dz * t0 - h.z;
         this.yaw = Math.atan2(px, pz); this.pitch = Math.atan2(e.y + dy * t0 - (h.y + 1.4), Math.hypot(px, pz)); this.free = true;
       } else { this.yaw = h.a; this.pitch = -Math.atan2(1.4, A.range * 0.8); }   // senza bersaglio: dritto davanti, scendendo fino a terra all'80% della gittata
-      if (this.aim > 0.05 && (this.lock || this.free)) h.a += ang(this.yaw - h.a) * Math.min(1, dt * 16);   // ci si gira verso il bersaglio (in un attimo)
+      if (this.aim > 0.05 && (this.lock || this.free)) { h.fisso = 2; h.a += ang(this.yaw - h.a) * Math.min(1, dt * 16); }   // ci si gira verso il bersaglio (in un attimo)
     }
     // da quanto il bersaglio (agganciato o nel mirino) è sotto mira con l'arma alzata (MIRA tenuta): serve alle rapine
     const T = this.target; if (!same(T, L0)) this.aimT = 0;

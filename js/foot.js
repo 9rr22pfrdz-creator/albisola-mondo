@@ -403,8 +403,10 @@ export function makeHero(colors = {}, rig = false) {
       const u = w.capriola, k = Math.sin(Math.PI * clamp(u * 1.15, 0, 1)), g = clamp((u - 0.12) / 0.66, 0, 1);
       T = { lean: 0.5 * k + PI2 * g * g * (3 - 2 * g), hy: 0.95 - 0.6 * k, head: 0.7 * k, chestZ: 0, la: -1.5 * k, ra: -1.5 * k, lf: -0.4 - 0.9 * k, rf: -0.4 - 0.9 * k, az: 0.12, ll: -1.9 * k, rl: -1.7 * k, lk: 0.1 + 2.1 * k, rk: 0.1 + 1.9 * k };
     } else if (!w.ground) {
-      const up = w.vy > 0 ? 1 : 0;
-      T = { lean: 0.1, hy: 0.95, head: 0, chestZ: 0, la: -0.6 - 0.9 * up, ra: 0.5 - 1.6 * up, lf: -0.7, rf: -0.5, az: 0.35, ll: -0.75, rl: 0.25, lk: 1.0, rk: 0.7 };
+      // di corsa le gambe pedalano ancora un passo e le braccia continuano larghe; cadendo si aspetta il suolo a ginocchia pronte (gt63)
+      const s = Math.sin(p), c = Math.cos(p), corsa = w.salta > 0 && w.vy > -w.salta * 1.15 && sp > 1.2, su = w.salta > 0 && w.vy > 0 ? 1 : 0;
+      T = corsa ? { lean: 0.12, hy: 0.95, head: 0, chestZ: 0.1 * s, ll: -0.2 - 0.75 * s, rl: -0.2 + 0.75 * s, lk: 0.35 + 0.75 * Math.max(0, c), rk: 0.35 + 0.75 * Math.max(0, -c), la: 0.8 * s, ra: -0.8 * s, lf: -1.35, rf: -1.35, az: 0.3 }
+        : { lean: 0.12, hy: 0.95, head: su ? 0 : 0.25, chestZ: 0, la: su ? -1.5 : -0.5, ra: su ? -1.4 : -0.35, lf: -0.6, rf: -0.6, az: su ? 0.25 : 0.55, ll: -0.5, rl: -0.2, lk: su ? 0.35 : 0.8, rk: su ? 0.4 : 0.6 };
     } else {
       const A = (0.36 + 0.4 * run + 0.22 * spr) * mv, s = Math.sin(p), c = Math.cos(p), K = (0.5 + 0.75 * run + 0.3 * spr) * mv, aa = (0.3 + 0.55 * run + 0.25 * spr) * mv, el = -(0.12 + 1.15 * run + 0.25 * spr) * mv - 0.06;
       const idle = (1 - mv) * Math.sin((w.idleT = (w.idleT || 0) + dt * 1.7)) * 0.015;
