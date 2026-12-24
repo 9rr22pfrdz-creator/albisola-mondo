@@ -186,13 +186,15 @@ export class Flames {
     this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); this.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); this.geo.setIndex([...A.index.array, ...[...B.index.array].map((q) => q + n)]);
     const mat = () => new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false });
     this.out = mat(); this.core = mat(); this.jet = []; this.host = null; this.pop = 0; this.on = false;
-    for (let i = 0; i < 2; i++) { const o = new THREE.Group(), a = new THREE.Mesh(this.geo, this.out), b = new THREE.Mesh(this.geo, this.core); a.renderOrder = b.renderOrder = 7; for (const m of [o, a, b]) { m.userData.fx = true; m.frustumCulled = false; } o.add(a, b); o.visible = false; this.jet.push({ o, a, b }); }
+    this.getto(); this.getto();
   }
+  getto() { const o = new THREE.Group(), a = new THREE.Mesh(this.geo, this.out), b = new THREE.Mesh(this.geo, this.core); a.renderOrder = b.renderOrder = 7; for (const m of [o, a, b]) { m.userData.fx = true; m.frustumCulled = false; } o.add(a, b); o.visible = false; this.jet.push({ o, a, b }); if (this.host) this.host.add(o); }
   burst(k = 1) { this.pop = Math.max(this.pop, 0.09 * k); }
   // k: spinta del NOS (0..1), hex: colore, at: bocche degli scarichi [[x, y, z]], G: il modello, big: quanto è grosso il veicolo
   update(dt, k, hex, at, G, big = 1) {
     const p = this.pop > 0; if (p) this.pop -= dt;
     if (k < 0.02 && !p) { if (this.on) { this.on = false; for (const j of this.jet) j.o.visible = false; } return; }
+    while (this.jet.length < Math.min(4, at.length)) this.getto();   // (gt66) le auto da sogno hanno anche quattro bocche
     this.on = true; if (this.host !== G) { this.host = G; for (const j of this.jet) G.add(j.o); }
     if (k >= 0.02) { this.out.color.set(hex); this.core.color.set('#dfeaff'); } else { this.out.color.set('#ff7a1e'); this.core.color.set('#ffe2a0'); }
     this.jet.forEach((j, i) => {

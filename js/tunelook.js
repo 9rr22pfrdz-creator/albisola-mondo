@@ -68,7 +68,7 @@ export function exhaustOf(veh, tune) {
   const v = VEHICLES[veh], P = v.P, st = (tune && tune.sca) || 0; if (v.ev) return [];
   if (v.two) { const zR = -P.L / 2 + P.ra; return P.k === 'naked' || P.k === 'sport' || P.k === 'enduro' ? [[0.19, P.k === 'sport' ? 0.76 : 0.51, zR - (st ? 0.16 : 0.08)]] : [[0.163, 0.33, zR - (st ? 0.24 : 0.2)]]; }
   if (v.hero) return st > 1 ? [[-0.54, 0.3, -2.16], [0.54, 0.3, -2.16]] : [[-0.54, 0.3, -2.14]];
-  if (autoDi(P)) { const u = attDi(v).sca[0]; if (u) { const [a, b, c] = u.p; return st > 1 ? [[-Math.abs(a), b, c], [Math.abs(a), b, c]] : [[a, b, c]]; } }   // il terminale del modello
+  if (autoDi(P)) { const U = attDi(v).sca; if (U.length > 1) return U.map((u) => u.p); if (U.length) { const [a, b, c] = U[0].p; return st > 1 ? [[-Math.abs(a), b, c], [Math.abs(a), b, c]] : [[a, b, c]]; } }   // i terminali del modello: tutti quelli che ha; se ne ha uno solo, dal secondo stadio anche il gemello
   const y = P.y0 + 0.07, z = -P.L / 2 - 0.03, x = P.W * 0.58; return st > 1 ? [[-x, y, z], [x, y, z]] : [[-x, y, z]];
 }
 function pipeGeo(v, st) {
@@ -80,8 +80,9 @@ function pipeGeo(v, st) {
     const cy = (rr, ll, at) => new THREE.CylinderGeometry(rr, rr * 0.92, ll, 14).applyQuaternion(q).translate(...A.clone().lerp(B, at).toArray());
     L.push([cy(r, l, 0.5), st === 2 ? '#1a1b1e' : ST], [cy(r * 1.08, 0.035, 0.06), '#c9ccd1'], [cy(r * 1.08, 0.035, 0.93), '#c9ccd1'], [cy(r * 0.6, 0.01, 1.005), '#050505']); return merge(L);
   }
-  for (const [x, y, z] of exhaustOf(v.i, { sca: st })) for (const dx of st > 2 ? [-0.052, 0.052] : [0]) {
-    const r = st > 2 ? 0.043 : 0.052; L.push([tube(r, 0.26, x + dx, y, z + 0.12), ST], [tube(r * 0.78, 0.262, x + dx, y, z + 0.12), '#040404']);
+  const B = exhaustOf(v.i, { sca: st }), serie = autoDi(P) ? attDi(v).sca[0] : null, due = st > 2 && B.every((a) => B.every((b) => a === b || Math.abs(a[0] - b[0]) < 0.01 || Math.abs(a[0] - b[0]) > 0.2));   // terminali doppi solo se fra una bocca e l'altra ci stanno
+  for (const [x, y, z] of B) for (const dx of due ? [-0.052, 0.052] : [0]) {
+    const r = due ? 0.043 : Math.max(0.052, serie ? serie.r + 0.004 : 0); L.push([tube(r, 0.26, x + dx, y, z + 0.12), ST], [tube(r * 0.78, 0.262, x + dx, y, z + 0.12), '#040404']);
   }
   return merge(L);
 }
