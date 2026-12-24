@@ -60,6 +60,7 @@ body.touch #sug{display:none}
 #cadN{display:grid;grid-template-columns:auto 30px auto 40px;align-items:baseline;column-gap:5px;text-shadow:var(--omb)}
 #cadN b{font:700 26px/1 var(--cifre);text-align:right;min-width:62px}#cadN b~b{font-size:19px;min-width:40px;opacity:.9}#cadN small{font:600 13px/1 var(--cifre);opacity:.85}
 #cadA{visibility:hidden;display:flex;align-items:center;gap:8px;padding:7px 15px 7px 9px;border-radius:6px;background:var(--giallo);color:var(--notte);font:700 20px/1 var(--titoli)}
+@media (orientation:portrait){body.touch #cad{bottom:calc(158px + var(--sB))}}
 body.touch #cadA .tasto{display:none}body.touch #cadA{padding:7px 14px}
 #cad.ora #cadA,#cad.subito #cadA{visibility:visible}#cad.subito #cadA{background:var(--rosso);color:#fff;animation:lowcad .28s infinite alternate}#cad.subito #cadN b:first-child{color:#ff8a78}
 @keyframes lowcad{from{opacity:1}to{opacity:.55}}

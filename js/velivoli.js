@@ -220,7 +220,7 @@ export class Velivoli {
     const vv = f.v + 0.35 * Math.max(0, f.vo - 11), d = f.acqua ? (vv > 17 ? 0.32 * (vv - 17) ** 2 : 0) : vv > 9.8 ? 0.9 * (vv - 9.8) ** 2 + (f.vela ? 6 : 0) : vv > 6.5 && f.vela ? 4 * (vv - 6) : 0;
     if (f.acqua) audio.splash(Math.min(9, 2.5 + f.v * 0.25)); else audio.step(Math.min(2.5, 1.2 + f.v * 0.08));
     if (f.vela && d < 100) { G.st.paraOk = (G.st.paraOk || 0) + (f.v < 7 ? 1 : 0); flash(f.acqua ? 'In acqua' : f.v < 2.8 ? 'In punta di piedi' : d > 0 ? 'Atterraggio duro' : 'A terra'); }
-    if (d > 45 && !this.C.morto()) { audio.thud(3); if (!f.acqua) { audio.smash(6, 0.4); if (!this.C.calmo) ST.shake = Math.min(0.9, d / 160); } hero.down = hero.downT = 1.9; hero.stun = 1.9; P.schianto(hero, world, f); hurtHero(d, 'fall'); if (!f.vela) flash(f.acqua ? 'Da quell\'altezza l\'acqua è cemento' : 'Il paracadute non era aperto'); return f; }
+    if (d > 45 && !this.C.morto()) { audio.thud(3); if (!f.acqua) { audio.smash(6, 0.4); if (!this.C.calmo) ST.shake = Math.min(0.9, d / 160); } hero.down = hero.downT = 2.4; hero.stun = 2.4; P.schianto(hero, world, f); hurtHero(d, 'fall'); if (!f.vela) flash(f.acqua ? 'Da quell\'altezza l\'acqua è cemento' : 'Il paracadute non era aperto'); return f; }
     if (d > 0) hurtHero(d, 'fall'); if (f.acqua || hero.down > 0) return f;
     // giù coi piedi: piano si corre via la velocità che resta, più forte capriola
     const l = f.vo || 1, mx = P.vx / l, mz = P.vz / l; if (hero.pk && (f.v > 6.2 || f.vo > 9.6)) hero.pk.atterra(clamp(f.v, 7.3, 9.4), { mx, mz }); else { this.via_ = { t: 0, T: clamp((f.vo - 1.5) * 0.16, 0, 1), mx, mz }; if (hero.pk) hero.molle = clamp(f.v / 6, 0.15, 0.9); } return f;

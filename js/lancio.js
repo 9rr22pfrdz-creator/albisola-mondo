@@ -16,6 +16,9 @@ const P = {
   seduto: { S: [0.7, -0.5, 0.2, 0.3, 0.4, 0.8, 0.17, -0.88, 0.50, 0.10, -1, -0.20, 0.42], D: [0.7, -0.5, 0.2, 0.3, 0.4, 0.8, 0.15, -0.94, 0.40, 0.12, -1, -0.30, 0.5], sc: 0, te: -0.10 },
   piedi: { S: [0.8, -0.55, 0.3, 0.55, -0.1, 0.9, 0.14, -1, 0.30, 0.06, -1, -0.20, 0.06], D: [0.8, -0.55, 0.3, 0.55, -0.1, 0.9, 0.12, -1, 0.14, 0.07, -1, -0.34, 0.16], sc: 0, te: -0.15 },
   molle: { S: [0.85, 0.35, -0.62, 0.55, 0.62, -0.62, 0.30, -1, -0.34, 0.14, -0.9, -0.62, 0.7], D: [0.95, -0.12, -0.55, 0.8, 0.12, -0.8, 0.36, -1, -0.12, 0.2, -0.8, -0.85, 0.7], sc: 0.35, te: 0.05 },
+  carponi: { S: [0.20, -0.10, 1, 0.10, 0.02, 1, 0.14, -0.22, 1, 0.06, -1, -0.16, 1.1], D: [0.24, 0.12, 1, 0.12, 0.10, 1, 0.16, -0.05, 1, 0.08, -1, -0.10, 1.1], sc: -0.05, te: 0.35 },   // chi non è morto si tira su: carponi, poi un ginocchio a terra, poi in piedi
+  ginocchio: { S: [0.25, -0.75, 0.75, -0.10, -0.55, 0.9, 0.16, -0.25, 1, 0.06, -1, -0.10, 0.05], D: [0.45, -1, 0.15, 0.15, -0.95, 0.4, 0.14, -1, 0.02, 0.06, -0.12, -1, 0.9], sc: -0.18, te: 0.15 },
+  ritto: { S: [0.22, -1, 0.02, 0.10, -1, 0.24, 0.10, -1, 0.20, 0.06, -1, -0.18, 0.02], D: [0.22, -1, -0.04, 0.10, -1, 0.20, 0.10, -1, 0.10, 0.06, -1, -0.26, 0.05], sc: -0.04, te: 0 },
   terra: { S: [1, 0.42, 0.10, 0.42, 1, 0.02, 0.24, -1, 0.02, 0.34, -1, -0.03, 1.25], D: [0.8, -0.62, 0.10, 1, 0.10, 0.02, 0.36, -1, 0.02, 0.10, -1, -0.06, 1.25], sc: 0.02, te: 0.10 },
 };
 for (const p of Object.values(P)) p.D = p.D || p.S;
@@ -39,6 +42,7 @@ export class Corpo {
     // vicino a terra, piano: gambe sotto. Coi piedi pronti anche chi salta da pochi metri senza aprire
     const tti = V.stato === 'vola' && giu > 0.5 ? V.suolo / giu : 9; this.pz += ((V.fase === 2 ? sst(1.5, 0.45, tti) : v < 21 ? sst(0.95, 0.35, tti) : 0) - this.pz) * Math.min(1, dt * 9); mesci(o, P.piedi, this.pz * (V.fase ? 1 : 0.9));
     if (V.stato === 'molle') mesci(o, P.molle, sst(0, 0.35, V.ts)); const st = V.stato === 'schianto', aq = V.stato === 'acqua'; let bal = 0; if (st || aq) { this.ts += dt; const u = this.ts; bal = st ? Math.max(0, Math.sin(clamp(u / 0.52, 0, 1) * Math.PI)) * clamp((V.urto - 14) / 60, 0, 0.55) : 0; mesci(o, P.molle, 0.6 * sst(0.04, 0.2, u) * (1 - sst(0.3, 0.55, u))); mesci(o, P.terra, Math.max(1 - sst(0.05, 0.2, u), sst(0.36, 0.6, u)) * sst(0, 0.05, u)); }
+    const su = st ? V.su : 0, s1 = sst(0, 0.38, su), s2 = sst(0.36, 0.72, su), s3 = sst(0.70, 1, su); if (su > 0) { mesci(o, P.carponi, s1); mesci(o, P.ginocchio, s2); mesci(o, P.ritto, s3); }
     // virata: il braccio e il ginocchio di dentro scendono nel vento, quelli di fuori si alzano; l'aria fa tremare le estremità, e le tiene vive un dondolio lento
     const g = arco * (1 - sed) * (st || aq ? 0 : 1), kv = clamp(k, -1, 1) * g, tr = aria * (1 - 0.6 * e) * 0.030, len = 0.055 * g;
     for (const [q, s] of [[o.S, 1], [o.D, -1]]) {
@@ -48,7 +52,7 @@ export class Corpo {
     // ---- assetto del corpo: la pancia va incontro all'aria. Appena fuori da un aereo il vento viene da davanti (si sta quasi dritti), poi da sotto;
     // in picchiata si scende di testa. Aperta la vela le spalle si fermano e le gambe tirano avanti e indietro come un pendolo, fino a calmarsi
     let tp, w, z; if (V.stato === 'molle') { this.gv += (1.5 * sst(3, 14, v) - this.gv) * Math.min(1, dt); this.pt += this.gv * dt; this.vt = 0; tp = this.pt; w = 0; z = 1; }
-    else if (st || aq) { tp = Math.PI / 2 + (st ? V.pend : 0); w = 26; z = 1; }
+    else if (st || aq) { tp = Math.PI / 2 + (st ? V.pend : 0); if (su > 0) { tp += (1.40 - tp) * s1; tp += (0.42 - tp) * s2; tp += (0.10 - tp) * s3; } w = 26; z = 1; }
     else if (V.fase && V.ta > 0.4) { tp = V.pit * 0.55 - 0.10 * this.pz; w = 4.6 + 2 * e; z = 0.3 + 0.35 * sst(1.6, 4, V.ta); }
     else { const f = Math.atan2(giu, Math.max(0.01, av)), c = 1.5 + 0.92 * Math.max(0, -br) - 0.16 * Math.max(0, br); tp = 0.16 + (clamp(f, -0.2, 1.7) - 0.16) * sst(3, 13, v); tp += (c - tp) * sst(10, 34, giu); tp += (0.12 - tp) * this.pz; w = 4.4; z = 0.85; }
     const G = Math.PI * 2; if (st || aq || V.fase) { while (this.pt - tp > Math.PI) this.pt -= G; while (this.pt - tp < -Math.PI) this.pt += G; }
@@ -56,7 +60,7 @@ export class Corpo {
     const tw = st || aq ? 0 : kv * 0.55 * (1 - e) + (V.stato === 'molle' ? 0.5 * Math.sin(V.ts * 1.7) : 0.05 * g * Math.sin(T * 1.7)); this.tw += (tw - this.tw) * Math.min(1, dt * 6); this.rz += (V.roll * (st || aq ? 0 : 1) - this.rz) * Math.min(1, dt * 5);
     const H = W[BI.hips]; qmul(Q1, qax(0, 0, 1, this.rz), qax(1, 0, 0, this.pt)); qmul(H, Q1, qax(0, 1, 0, this.tw));
     // ---- schiena e testa: la testa guarda dove guarda il giocatore, fin dove arriva il collo
-    const sc = o.sc, lib = st || aq || V.stato === 'molle' ? 0 : 1, my = clamp(V.guarda, -1.15, 1.15) * 0.75 * lib + (st ? 1.0 : 0), mp = clamp(-V.alzo * 0.35, -0.3, 0.3) * lib; this.sy += (my - this.sy) * Math.min(1, dt * 5); this.sp += (mp - this.sp) * Math.min(1, dt * 5);
+    const sc = o.sc, lib = (st && !su) || aq || V.stato === 'molle' ? 0 : 1, my = clamp(V.guarda, -1.15, 1.15) * 0.75 * lib + (st ? 1.0 * (1 - s1) : 0), mp = clamp(-V.alzo * 0.35, -0.3, 0.3) * lib; this.sy += (my - this.sy) * Math.min(1, dt * 5); this.sp += (mp - this.sp) * Math.min(1, dt * 5);
     qmul(W[BI.sp1], H, qax(1, 0, 0, -sc * 0.3)); qmul(W[BI.sp2], H, qax(1, 0, 0, -sc * 0.68)); const C = W[BI.sp3]; qmul(C, H, qax(1, 0, 0, -sc)); const te = o.te + this.sp;
     qmul(W[BI.neck], C, qax(1, 0, 0, -te * 0.4)); qmul(Q1, W[BI.neck], qax(0, 1, 0, this.sy)); qmul(W[BI.head], Q1, qax(1, 0, 0, -te * 0.6)); copia(W[BI.clavR], C); copia(W[BI.clavL], C);
     // ---- gambe
@@ -65,7 +69,7 @@ export class Corpo {
       qmul(t, H, qdir(a, h)); qmul(n, H, qdir(b, h)); qmul(f, n, qax(1, 0, 0, q[12] + aria * 0.05 * Math.sin(T * 73 + x))); qmul(W[BI['toe' + s]], f, qax(1, 0, 0, q[12] * 0.25));
     }
     // ---- dove sta il corpo: in caduta gira attorno alla pancia, appeso attorno alle spalle (dove tirano le funi), a terra sta basso
-    const bd = B.D_(), app = V.fase ? sst(0.36, 0.95, V.ta) : 0, q0 = qrot(H, [0, 0.14, 0]), q1 = qrot(H, [0, 0.44, 0]), y = st ? 0.17 + bal : aq ? 1.24 : 0; const Hp = st || aq ? [0, y, 0] : [-(q0[0] + (q1[0] - q0[0]) * app), (1.10 - q0[1]) * (1 - app) + (1.41 - q1[1]) * app, -(q0[2] + (q1[2] - q0[2]) * app)];
+    const bd = B.D_(), app = V.fase ? sst(0.36, 0.95, V.ta) : 0, q0 = qrot(H, [0, 0.14, 0]), q1 = qrot(H, [0, 0.44, 0]), y = st ? 0.17 + bal + 0.34 * s1 + 0.03 * s2 + 0.38 * s3 : aq ? 1.33 : 0; const Hp = st || aq ? [0, y, 0] : [-(q0[0] + (q1[0] - q0[0]) * app), (1.10 - q0[1]) * (1 - app) + (1.41 - q1[1]) * app, -(q0[2] + (q1[2] - q0[2]) * app)];
     PP[0][0] = Hp[0]; PP[0][1] = Hp[1]; PP[0][2] = Hp[2]; const fk = (n) => { const i = BI[n], b = bd[i], p = PP[b.p], r = qrot(W[b.p], b.o), t = PP[i]; t[0] = p[0] + r[0]; t[1] = p[1] + r[1]; t[2] = p[2] + r[2]; return t; }; for (let i = 1; i < 6; i++) fk(SPINA[i]);
     // ---- braccia: dalla posa, e sotto la vela dalle mani ai comandi (tirando un lato, o tutti e due per frenare, la mano scende fino al fianco)
     const mani = pr * sst(0.55, 1.15, V.ta) * (st || aq || V.stato === 'molle' ? 0 : 1);
@@ -81,7 +85,7 @@ export class Corpo {
     }
     const Z = this.Z || (this.Z = B.LQ.map(() => [0, 0, 0, 1])); for (const n of TUTTE) { const i = BI[n], b = bd[i]; if (b.p < 0) copia(Q1, W[i]); else qmul(Q1, qinv(W[b.p]), W[i]); const z = Z[i];
       // nessun osso scatta: al massimo 11 gradi in un sessantesimo (il doppio nell'urto)
-      if (!this.nn) { const d = Math.min(1, Math.abs(z[0] * Q1[0] + z[1] * Q1[1] + z[2] * Q1[2] + z[3] * Q1[3])), a = 2 * Math.acos(d), m = (st || aq ? 24 : 11.5) * dt; if (a > m) qnl(Q1, z, Q1, m / a); } copia(z, Q1); copia(A.Q[i], Q1); } this.nn = false;
+      if (!this.nn) { const d = Math.min(1, Math.abs(z[0] * Q1[0] + z[1] * Q1[1] + z[2] * Q1[2] + z[3] * Q1[3])), a = 2 * Math.acos(d), m = ((st && !su) || aq ? 24 : 11.5) * dt; if (a > m) qnl(Q1, z, Q1, m / a); } copia(z, Q1); copia(A.Q[i], Q1); } this.nn = false;
     A.H[0] = Hp[0] / B.legL; A.H[1] = (Hp[1] - B.hipY) / B.legL; A.H[2] = Hp[2] / B.legL;
     const t = PP[BI.head], oc = add(t, qrot(W[BI.head], [0, 0.09, 0.10])); this.occhi[0] = oc[0]; this.occhi[1] = oc[1]; this.occhi[2] = oc[2];
   }
