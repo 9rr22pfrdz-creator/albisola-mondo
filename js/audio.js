@@ -7,6 +7,19 @@ const VOCI_EV = [
   { vol: 1, avviso: 0.8, filtro: 900, toni: [['sawtooth', 1.5, 40, 0.07, 0.16], ['triangle', 3, 80, 0.05, 0.1], ['sine', 6, 60, 0.02, 0.03]] },                 // profondo
   { vol: 1, avviso: 1, filtro: 4200, toni: [['triangle', 4, 196, 0.03, 0.06], ['triangle', 6.02, 295, 0.022, 0.05], ['sine', 8.05, 396, 0.016, 0.045]] },   // stellare: un accordo che sale
 ];
+// voci di serie di certe elettriche (gt66, campo voce in js/vehicles.js): due motori che battono fra loro; la futuristica, una quinta morbida che sale
+const EV_SERIE = {
+  doppia: { vol: 1, avviso: 1, filtro: 3000, toni: [['triangle', 5, 52, 0.035, 0.09], ['triangle', 5.09, 57, 0.03, 0.08], ['sine', 1.5, 36, 0.035, 0.09]] },
+  futura: { vol: 0.9, avviso: 0.9, filtro: 2600, toni: [['sine', 3, 131, 0.05, 0.08], ['sine', 4.5, 196, 0.04, 0.07], ['triangle', 9.03, 392, 0.008, 0.02]] },
+};
+// (gt66) motori grossi delle auto: la forma d'onda parte da mezza accensione (gli scarichi dei due lati non suonano uguali: è quello che distingue
+// l'urlo di un dieci cilindri dal ringhio di un otto), poi quanto passa di acuto, quanto è ruvido il battito, il basso [parte dell'accensione, volume],
+// il soffio della turbina e il volume. Sotto gli otto cilindri, e in mare, tutto resta com'era
+const TIMBRI = {
+  8: { onda: [0.62, 1, 0.34, 0.72, 0.3, 0.42, 0.2, 0.34, 0.14, 0.24, 0.1, 0.17, 0.07, 0.12, 0.05, 0.08], acuto: 1.1, ruvido: 0.17, basso: [0.25, 0.62], soffio: 1, vol: 1 },      // ringhio pieno e cupo, che si schiarisce in alto
+  10: { onda: [0.5, 1, 0.62, 0.55, 0.5, 0.46, 0.34, 0.3, 0.26, 0.2, 0.17, 0.13, 0.1, 0.08, 0.06, 0.05], acuto: 1.45, ruvido: 0.1, basso: [0.2, 0.42], soffio: 0, vol: 0.94 },      // urlo: metallico, con le armoniche dispari forti
+  12: { onda: [0.1, 1, 0.08, 0.58, 0.07, 0.4, 0.05, 0.3, 0.04, 0.2, 0.03, 0.13, 0.02, 0.09, 0.02, 0.06], acuto: 1.55, ruvido: 0.045, basso: [1 / 6, 0.34], soffio: 0, vol: 0.92 },  // liscio, fitto, quasi un canto
+};
 export class CarAudio {
   constructor() { this.ctx = null; this.on = false; this.vol = 0.8; this.fxMul = 1; }
   start() {
@@ -33,6 +46,7 @@ export class CarAudio {
     this.engF = c.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.Q.value = 2.5;
     this.engG = c.createGain(); this.engG.gain.value = 0;
     const g1 = c.createGain(); g1.gain.value = 0.55; const g2 = c.createGain(); g2.gain.value = 0.18; const gs = c.createGain(); gs.gain.value = 0.5;
+    this.onda = wave; this.onde = {}; this.timbro = 0; this.g2 = g2; this.gs = gs;
     this.osc.connect(g1); this.osc2.connect(g2); this.sub.connect(gs);
     g1.connect(shaper); g2.connect(shaper); gs.connect(this.engF); shaper.connect(this.engF); this.engF.connect(this.engG); this.engG.connect(master);
     // ruvidità: modulazione d'ampiezza veloce (irregolarità delle accensioni)
@@ -372,13 +386,19 @@ export class CarAudio {
       this.evO = Array.from({ length: 6 }, () => { const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0; o.connect(g); g.connect(f); o.start(); return [o, g]; });
     }
     this.evG.gain.setTargetAtTime(k, t, 0.05); if (k <= 0) return;
-    const V = VOCI_EV[car.S.suo || 0] || VOCI_EV[0], u = Math.abs(car.u), rps = car.rpm / 60, via = Math.min(1, u / 2.5), sp = car.nosF || 0, forza = Math.min(1, Math.pow(thr, 0.7) + 0.5 * sp), rec = Math.min(1, (car.reg || 0) / 0.25), O = this.evO;
+    const V = !car.S.suo && EV_SERIE[car.S.voce] || VOCI_EV[car.S.suo || 0] || VOCI_EV[0], u = Math.abs(car.u), rps = car.rpm / 60, via = Math.min(1, u / 2.5), sp = car.nosF || 0, forza = Math.min(1, Math.pow(thr, 0.7) + 0.5 * sp), rec = Math.min(1, (car.reg || 0) / 0.25), O = this.evO;
     const suona = (i, tipo, hz, g) => { const [o, a] = O[i]; if (o.type !== tipo) o.type = tipo; o.frequency.setTargetAtTime(Math.min(7000, hz), t, 0.03); a.gain.setTargetAtTime(g, t, 0.05); };
     V.toni.forEach(([tipo, ordine, base, fermo, tiro], i) => suona(i, tipo, base + rps * ordine * (1 + 0.05 * sp), V.vol * (fermo * via + tiro * forza * Math.min(1, 0.35 + u / 12))));
     suona(3, 'sawtooth', 55 + rps * 3, V.vol * 0.05 * rec * via);   // recupero
     const lento = V.avviso * Math.min(1, u / 0.7) * (1 - Math.min(1, Math.max(0, (u - 4.4) / 1.6))), trema = 0.75 + 0.25 * Math.sin(t * 9);   // avvisatore: due note che salgono piano, da 16 a 21 km/h sfuma
     suona(4, 'sine', 392 + u * 26, 0.05 * lento * trema); suona(5, 'sine', 523 + u * 34, 0.035 * lento);
     this.evF.frequency.setTargetAtTime(V.filtro * (0.7 + 0.5 * forza), t, 0.05);
+  }
+  // passa al timbro di un motore grosso (n cilindri, 0 quello di sempre): solo quando si cambia auto
+  cambiaTimbro(n) {
+    if (n === this.timbro) return; this.timbro = n; const c = this.ctx, T = TIMBRI[n], t = c.currentTime;
+    if (T && !this.onde[n]) { const re = new Float32Array(T.onda.length + 1), im = new Float32Array(T.onda.length + 1); T.onda.forEach((a, i) => { const f = (i + 1) * (i + 2) * 0.9; re[i + 1] = a * Math.sin(f); im[i + 1] = a * Math.cos(f); }); this.onde[n] = c.createPeriodicWave(re, im); }   // fasi sparse: meno picchi, più corpo
+    this.osc.setPeriodicWave(T ? this.onde[n] : this.onda); this.g2.gain.setTargetAtTime(T ? 0.1 : 0.18, t, 0.05); this.gs.gain.setTargetAtTime(T ? T.basso[1] : 0.5, t, 0.05);
   }
   horn(on, pitch = 1) {
     const c = this.ctx; if (!c) return;
@@ -390,21 +410,21 @@ export class CarAudio {
   }
   update(dt, car, thr, drivingSound = true) {
     const c = this.ctx; if (!c) return; const t = c.currentTime; const tc = 0.03;
-    const S = car.S, die = S.voce === 'gasolio', rpm = car.rpm; const f = rpm / 60 * (S.cyl || 4) / 2 * (die ? 0.72 : 1);   // frequenza di accensione (4 cilindri; le moto ne hanno 1, 2 o 4). A gasolio gira più piano (gt65)
+    const S = car.S, nT = !S.ev && !S.boat && !S.plane && TIMBRI[S.cyl] ? S.cyl : 0, Q = TIMBRI[nT], die = S.voce === 'gasolio', rpm = car.rpm; const f = rpm / 60 * (S.cyl || 4) / 2 * (die ? 0.72 : 1);   // frequenza di accensione (4 cilindri; le moto ne hanno 1, 2 o 4). A gasolio gira più piano (gt65)
     let on = typeof drivingSound === 'number' ? drivingSound : drivingSound ? 1 : 0;   // a piedi: il motore si sente meno allontanandosi
     const ped = !!car.S.pedal; this.pedal(car, thr, ped ? on : 0); if (ped) { on = 0; this.popT = 0; }   // in bici: niente motore, catena e ruota libera
     const vera = on; this.elettrica(car, thr, S.ev ? vera : 0); if (S.ev) { on = 0; this.popT = 0; this.boost = 0; }   // dal motore a scoppio non esce niente
-    const am = S.ev ? 0 : die ? 0.26 : 0.12; if (am !== (this.amV ?? 0.12)) { this.amV = am; this.amG.gain.setTargetAtTime(am, t, 0.05); }   // il battito si somma al volume del motore: a gasolio più ruvido, sulle elettriche spento
-    this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
+    this.cambiaTimbro(nT); const am = S.ev ? 0 : Q ? Q.ruvido : die ? 0.26 : 0.12; if (am !== (this.amV ?? 0.12)) { this.amV = am; this.amG.gain.setTargetAtTime(am, t, 0.05); }   // il battito si somma al volume del motore: a gasolio più ruvido, sulle elettriche spento
+    this.osc.frequency.setTargetAtTime(Q ? f * 0.5 : f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(Q ? f * Q.basso[0] : f * 0.5, t, tc);
     this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);
     const load = Math.max(thr, 0.15), X = S.exh || 0, T = S.turbo;   // X: stadio dello scarico elaborato, T: turbina (gt58); 0 e niente di serie
-    this.engF.frequency.setTargetAtTime((260 + rpm * 0.33 * (0.45 + thr * 0.9)) * (1 + 0.14 * X) * (die ? 0.62 : 1), t, tc);
-    this.engG.gain.setTargetAtTime(on * (0.16 + 0.26 * load + rpm / 7200 * 0.12) * (1 + 0.09 * X), t, tc);
+    this.engF.frequency.setTargetAtTime((260 + rpm * 0.33 * (0.45 + thr * 0.9)) * (1 + 0.14 * X) * (die ? 0.62 : Q ? Q.acuto : 1), t, tc);
+    this.engG.gain.setTargetAtTime(on * (0.16 + 0.26 * load + rpm / 7200 * 0.12) * (1 + 0.09 * X) * (Q ? Q.vol : 1), t, tc);
     this.intF.frequency.setTargetAtTime(500 + rpm * 0.4, t, tc);
     this.intG.gain.setTargetAtTime(on * thr * (0.04 + rpm / 7200 * 0.16) * (1 + 0.1 * X + (T ? 0.3 * car.boost : 0)), t, tc);
     if (T) this.boost = car.boost; else if (!S.ev) this.boost += ((thr > 0.5 && rpm > 2800 ? 1 : 0) - this.boost) * Math.min(1, dt * (thr > 0.5 ? 1.5 : 6));
     this.turbo.frequency.setTargetAtTime(T ? 1500 + 5200 * this.boost + rpm * 0.15 : 2200 + rpm * 0.6 * this.boost, t, T ? 0.06 : tc);   // con la turbina vera il fischio sale con la pressione
-    this.turboG.gain.setTargetAtTime(on * this.boost * (T ? 0.02 + 0.03 * T.k : 0.012), t, tc);
+    this.turboG.gain.setTargetAtTime(on * this.boost * (T ? 0.02 + 0.03 * T.k : 0.012 * (Q ? Q.soffio : 1)), t, tc);
     this.nosHiss(on > 0.9 && !S.ev ? car.nosF || 0 : 0);
     // scoppiettii in rilascio dagli alti regimi
     if (!S.ev && (!die || X) && this.prevThr > 0.6 && thr < 0.1 && rpm > (X ? S.redline * 0.55 : 4500)) this.popT = 0.6 + 0.2 * X;

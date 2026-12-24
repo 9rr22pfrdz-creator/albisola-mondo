@@ -75,7 +75,7 @@ const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // (gt65) campi delle auto disegnate, tutti facoltativi: casa chi la fa (il nome si legge solo al concessionario), gen genere (piccola, classica,
 // famiglia, premium, suv, sportiva, super, elettrica, lavoro, servizio), mod nome della forma nel file se diverso da s, pal tavolozza di
 // js/tinte.js, con (gt66) di chi prende il posto per strada, zo peso per zona della città (si userà con l'ultima sezione, vedi table), tr trazione ('int', 'post'; se manca davanti), mot
-// motore ('post', 'cen': js/damage.js), cyl cilindri, voce ('gasolio'), ev motore elettrico { T coppia Nm, P potenza kW }, vl velocità limitata (km/h),
+// motore ('post', 'cen': js/damage.js), cyl cilindri, voce ('gasolio'; elettriche: 'doppia', 'futura', js/audio.js), ev motore elettrico { T coppia Nm, P potenza kW }, vl velocità limitata (km/h),
 // rl zona rossa, cx aria (al posto del numero fisso per forma). fin e cx sono calcolati per avere la punta e lo scatto voluti: non si arrotondano
 export const VEHICLES = [
   { k: 'maestrale', n: 'Maestrale GT', d: 'berlina sportiva', hero: true, w: 0, tw: 0, m: 1280, tq: 1, mu: 1.38, val: 38000 },
@@ -161,8 +161,8 @@ export const VEHICLES = [
   { k: 'solleone', n: 'Solleone', casa: 'Ferragosto', d: 'supersportiva a motore centrale', s: 'centrale', gen: 'super', con: 'squalo', w: 0.045, tw: 0.045, m: 1480, tq: 2.1, rl: 8000, fin: 3.92, cx: 1.21, mu: 1.62, br: 1.42, h: 0.43, tr: 'post', mot: 'cen', cyl: 8, val: 265000, pal: 'rosse' },
   { k: 'solleone_a', n: 'Solleone Aperta', casa: 'Ferragosto', d: 'supersportiva scoperta', s: 'centrale', mod: 'solleone_a', o: { aperta: true }, gen: 'super', con: 'squalo', w: 0.02, tw: 0.02, m: 1530, tq: 2.1, rl: 8000, fin: 3.98, cx: 1.27, mu: 1.6, br: 1.42, h: 0.43, tr: 'post', mot: 'cen', cyl: 8, val: 295000, pal: 'rosse' },
   { k: 'camomilla', n: 'Camomilla', casa: 'Tisana', d: 'berlina elettrica', s: 'elettrica', gen: 'elettrica', con: 'ponente', w: 0.6, tw: 0.73, m: 1760, ev: { T: 400, P: 210 }, vl: 225, fin: 9.7, cx: 0.72, mu: 1.25, br: 1.05, h: 0.45, tr: 'post', cyl: 0, val: 38000, pal: 'elettriche' },
-  { k: 'camomilla_s', n: 'Camomilla Doppia', casa: 'Tisana', d: 'berlina elettrica a due motori', s: 'elettrica', mod: 'camomilla_s', o: { y0: 0.125, wr: 0.346, spoiler: 'lip' }, gen: 'elettrica', con: 'ponente', w: 0.15, tw: 0.18, m: 1850, ev: { T: 790, P: 360 }, vl: 260, fin: 8.4, cx: 0.72, mu: 1.4, br: 1.2, h: 0.45, tr: 'int', cyl: 0, val: 52000, pal: 'elettriche' },
-  { k: 'anguilla', n: 'Anguilla', casa: 'Dopodomani', d: 'elettrica del futuro', s: 'goccia', gen: 'elettrica', con: 'ponente', w: 0.23, tw: 0.28, m: 1980, ev: { T: 600, P: 239 }, vl: 185, fin: 9, cx: 0.72, mu: 1.24, br: 1.08, h: 0.45, tr: 'int', cyl: 0, val: 56000, pal: 'futuro' },
+  { k: 'camomilla_s', n: 'Camomilla Doppia', casa: 'Tisana', d: 'berlina elettrica a due motori', s: 'elettrica', mod: 'camomilla_s', o: { y0: 0.125, wr: 0.346, spoiler: 'lip' }, gen: 'elettrica', con: 'ponente', w: 0.15, tw: 0.18, m: 1850, ev: { T: 790, P: 360 }, vl: 260, fin: 8.4, cx: 0.72, mu: 1.4, br: 1.2, h: 0.45, tr: 'int', cyl: 0, voce: 'doppia', val: 52000, pal: 'elettriche' },
+  { k: 'anguilla', n: 'Anguilla', casa: 'Dopodomani', d: 'elettrica del futuro', s: 'goccia', gen: 'elettrica', con: 'ponente', w: 0.23, tw: 0.28, m: 1980, ev: { T: 600, P: 239 }, vl: 185, fin: 9, cx: 0.72, mu: 1.24, br: 1.08, h: 0.45, tr: 'int', cyl: 0, voce: 'futura', val: 56000, pal: 'futuro' },
 ];
 // nome per intero, con la casa davanti: solo al concessionario (js/dealer.js); in strada, in garage e nelle missioni resta v.n
 export const nomeCasa = (v) => (v.casa && !v.n.startsWith(v.casa) ? v.casa + ' ' + v.n : v.n);
