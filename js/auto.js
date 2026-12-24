@@ -95,6 +95,8 @@ export function scoccaAuto(m, P, liv, vetri) {
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è
 export function alaDiSerie(m) { const q = m.livelli.guidata.parti && m.livelli.guidata.parti.ala, E = gruppo(q, m.scala); return E.length ? una('ala|' + m.impronta, () => monta(E, [])) : null; }
+// i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro. [] se la forma non li ha
+export function lentiAuto(m) { const q = m.livelli.guidata.parti && m.livelli.guidata.parti.lenti, E = gruppo(q, m.scala); return E.map((e, i) => una('lente' + i + '|' + m.impronta, () => monta([e], { 10: 6 }))); }
 // mezza carreggiata davanti e dietro
 export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || x, post: (R && R.post && R.post.x) || x }; }
 

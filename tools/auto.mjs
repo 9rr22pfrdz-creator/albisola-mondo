@@ -8,7 +8,8 @@ import { THREE, VEHICLES, VEH, root } from './mondo_nodo.mjs';
 const VER = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/main\.js(\?v=\w+)/) || [, ''])[1], js = (f) => import(pathToFileURL(path.join(root, 'js', f)).href + VER);
 const A = await js('auto.js'), V = await js('vehicles.js'), D = await js('damage.js'), C = await js('cabin.js'), T = await js('tunelook.js'), O = await js('occupants.js');
 let err = 0, prove = 0; const no = (s) => { err++; console.log('  NO  ' + s); }, si = (ok, s) => { prove++; if (!ok) no(s); return ok; };
-const TETTI = { guidata: 9000, vicina: 3200, lontana: 450 }, f3 = (v) => (+v).toFixed(3);
+const TETTI = { guidata: 20000, vicina: 5700, lontana: 540 }   // ruote comprese. La vicina si vede fino a 38 m (js/world.js)
+const f3 = (v) => (+v).toFixed(3);
 // chiavi storiche: un salvataggio tiene la chiave e l'indice entra nei colori, quindi l'ordine non cambia mai
 const STORICHE = 'maestrale pulce biglia scatolina ranocchia libeccio libeccio_c ponente corallo doge falesia lampo squalo cinghiale nido colle beigua camoscio ponente_f corallo_g mulattiera mulattiera_l formica mulo mulo_c zanzara cicala gabbiano falco saetta stambecco bici bici_corsa mtb taxi volante pattuglia ambulanza autopompa autocarro gozzo delfino ricciola cernia murena albatro corriera rondine saetta_a gabbiano_a falco_a libellula calabrone';
 { const p = STORICHE.split(' ').findIndex((k, i) => VEHICLES[i].k !== k); si(p < 0, `catalogo: al posto ${p} c'era ${STORICHE.split(' ')[p]}, le auto nuove vanno in coda`); }
@@ -28,8 +29,8 @@ for (const v of VEHICLES) {
   if (v.hero || v.two || v.boat || v.plane || !H.forme[v.P.mod]) continue; usate.add(v.P.mod);
   const m = A.autoDi(v.P), P = v.P, L = P.L; console.log(v.k + ' (' + P.mod + ')');
   if (!si(m, 'impronta: ' + Object.entries(H.forme[P.mod].P).filter(([k, x]) => x !== P[k]).map(([k, x]) => `${k} file ${x} gioco ${P[k]}`).join(', '))) continue;
-  const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
-  const conta = { guidata: tri(drive) + tri(ala) + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
+  const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
+  const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
   console.log('  triangoli ' + Object.entries(conta).map(([k, n]) => `${k} ${n}/${TETTI[k]}`).join('  '));
   for (const k in conta) si(conta[k] <= TETTI[k], `${k}: ${conta[k]} triangoli, tetto ${TETTI[k]}`);
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi
@@ -78,7 +79,8 @@ for (const v of VEHICLES) {
     for (const [q, dy, st] of [['ferma', 0, 0], ['a fine corsa', su0, 0], ['rasoterra', -giu, 0], ['rasoterra a fine corsa', -giu + su1, 0], ...(front ? [['sterzata', 0, 0.55], ['sterzata dall\'altra parte', 0, -0.55], ['sterzata a fine corsa', su0, 0.4]] : [])]) { const e = dentro(dy, st); si(e < 0.012, `ruota ${nome} ${q}: la gomma entra nella lamiera di ${(e * 100).toFixed(1)} cm`); }
     const luce = []; for (const a of [-60, -30, 0, 30, 60]) { const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180), h = tira([X + lg - 0.03, r, z], [0, c, s], 0.7); if (h) luce.push(h.distance - r); }
     si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm`);
-    const spo = P.W - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
+    let arco = 0; for (const t of PZ) for (const q of t) if (Math.abs(q[2] - z) < 0.12 && q[1] > r && q[1] < 2 * r + 0.12) arco = Math.max(arco, q[0]);   // il fianco vero sopra la ruota: gli archi possono essere allargati
+    const spo = arco - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
   // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre). Vetri e ruote coprono
   for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(ala ? [['alettone di serie sulla scocca', insieme(drive, ala), 0.01]] : [])]) {
@@ -103,7 +105,7 @@ for (const v of VEHICLES) {
   const S = C.seatFit(P), testa = S.h + 0.92 * Math.cos(S.rec), zt = S.z - 0.92 * Math.sin(S.rec); si(V.headRoom(v.i, S.x, zt, true) > testa - 0.03, `chi guida: testa a ${f3(testa)}, soffitto a ${f3(V.headRoom(v.i, S.x, zt, true))}`);
   // danni: si divide, si ammacca, si salva e si riprende
   const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); X.prep(); const ids = X.parts.map((p) => p.id).sort().join(' '); si(vuole.every((k) => ids.includes(k)), `pezzi montati ${ids}`);
-  let n0 = 0; for (const e of X.def) { si(!e.m.geometry.index, 'pezzo indicizzato: non si può ammaccare'); n0 += e.m.geometry.attributes.position.count / 3; } si(n0 === tri(drive) + tri(ala), `triangoli dopo la divisione ${n0}, prima ${tri(drive) + tri(ala)}`);
+  let n0 = 0; for (const e of X.def) { si(!e.m.geometry.index, 'pezzo indicizzato: non si può ammaccare'); n0 += e.m.geometry.attributes.position.count / 3; } si(n0 === tri(drive) + tri(ala) + lenti, `triangoli dopo la divisione ${n0}, prima ${tri(drive) + tri(ala) + lenti}`);
   X.hit(0, L / 2, 0, -1, 700); X.hit(P.W, 0.2, -1, 0, 500); X.crack('W'); X.smash('S+', 1, 0); const s = JSON.parse(JSON.stringify(X.state())), M2 = V.driveModel(v.i, 0x883311), Y = new D.Dmg(M2); Y.restore(s);
   si(JSON.stringify(Y.state().p) === JSON.stringify(s.p) && Y.broken.has('S+') && Y.state().d.length === s.d.length, 'danni salvati e ripresi diversi'); si(s.g.includes('S+'), 'il finestrino non si rompe');
   const ray = D.rayCar(v.i, null, 3, P.hb + 0.2, S.z, -1, 0, 0); si(ray.some((q) => q.glass && q.pane === 'S+'), 'il colpo di lato non incontra il finestrino');

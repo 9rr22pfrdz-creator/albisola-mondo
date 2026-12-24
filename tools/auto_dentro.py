@@ -1,7 +1,7 @@
 # Abitacolo delle auto chiuse: sedili, cruscotto, volante, tappeto, divano, cappelliera, pannelli delle porte. I posti sono quelli
 # di js/cabin.js (seatFit, wheelAt, dashY): chi guida siede e impugna lì. Tutto con codice 8.
 from auto_base import *
-SED, SED2, SCURO, NEROI, STRUM = (58, 60, 65), (96, 98, 104), (34, 35, 38), (22, 22, 24), (126, 148, 160)
+SED, SED2, SCURO, NEROI, STRUM = (47, 47, 48), (64, 63, 62), (31, 31, 32), (21, 21, 22), (104, 112, 114)
 stringi = lambda v, a, b: max(a, min(b, v))
 def posto(P):
     F = P['L'] / 2; zb, zf = P['bz'], P['zf']; h = stringi(min(P['hb'] - .42, P['hr'] - .98), P['y0'] + .13, 1.6); rec = stringi(math.acos(stringi((P['hr'] - .05 - h) / .92, .7, 1)), .1, .62)
@@ -36,7 +36,7 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9.):   # Z a
     # palpebra e strumenti, schermo, volante: da un lato solo
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, SCURO, hi=False)
     I.quad((x + .14, yd - .015, zc - .064), (x - .14, yd - .015, zc - .064), (x - .13, yd + .038, zc - .072), (x + .13, yd + .038, zc - .072), col=STRUM, **b)
-    I.quad((.115, yd - .10, d0 - .004), (-.115, yd - .10, d0 - .004), (-.115, yd + .02, d0 + .012), (.115, yd + .02, d0 + .012), col=(28, 40, 50), **b)
+    I.quad((.115, yd - .10, d0 - .004), (-.115, yd - .10, d0 - .004), (-.115, yd + .02, d0 + .012), (.115, yd + .02, d0 + .012), col=(26, 32, 36), **b)
     n, m = (15, 3) if hi else (8, 3); c, s = math.cos(W['tilt']), math.sin(W['tilt']); R = lambda a, r, h: (x + r * math.cos(a), W['y'] + r * math.sin(a) * c - h * s, W['z'] + r * math.sin(a) * s + h * c)
     G = [[R(i / n * 2 * math.pi, W['r'] + .016 * math.cos(j / m * 2 * math.pi), .016 * math.sin(j / m * 2 * math.pi)) for j in range(m)] for i in range(n)]; G = np.array(G + G[:1])[::-1]; T = Zuppa().rete(G, chiusa=True, liscia=70, col=NEROI, **b)
     p, q = T.p[0], T.n[0]; I.add(p, q, 8, NEROI)

@@ -2,14 +2,14 @@
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
 import { tintaStrada } from './tinte.js?v=gt64';
-import { carMaterial, CAR_MAT, GLASS, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt64';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt64';
 import { cabinGeo } from './cabin.js?v=gt64';
 import { CAR_SPEC } from './car.js?v=gt64';
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt64';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt64';
 import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt64';   // velivoli (gt59)
 import { VOLO } from './volo.js?v=gt64';
-import { autoDi, quandoAuto, scoccaAuto, alaDiSerie, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt64';   // forme disegnate a parte (gt64)
+import { autoDi, quandoAuto, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt64';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -128,7 +128,7 @@ export const VEHICLES = [
   { k: 'calabrone', n: 'Calabrone', d: 'elicottero da soccorso', s: 'a_calabrone', w: 0, tw: 0, m: 6200, val: 5600000, cyl: 0, rpm: 2700, plane: true, air: true, heli: true, volo: 'calabrone', col0: 0xe0a51c, big: true },
   // (gt64) auto nuove: sempre in coda, l'indice di un veicolo entra nei colori e nei salvataggi di chi viene prima
   { k: 'maretta', n: 'Maretta', d: 'utilitaria a cinque porte', s: 'utilitaria', w: 18.3, tw: 18.7, m: 1120, tq: 0.41, mu: 1.07, br: 0.87, val: 11500 },
-  { k: 'maretta_s', n: 'Maretta Sprint', d: 'utilitaria sportiva', s: 'utilitaria', mod: 'utilitaria_s', o: { hr: 1.44, y0: 0.14, wr: 0.32, spoiler: 'roof' }, w: 0.8, tw: 0.8, m: 1190, tq: 0.76, mu: 1.28, br: 1.02, val: 22500, vivid: true },
+  { k: 'maretta_s', n: 'Maretta Sprint', d: 'utilitaria sportiva', s: 'utilitaria', mod: 'utilitaria_s', o: { hr: 1.44, y0: 0.14, wr: 0.32, spoiler: 'roof' }, w: 0.8, tw: 0.8, m: 1190, tq: 0.76, mu: 1.28, br: 1.02, val: 22500, vivid: true, tettoNero: true },
 ];
 export const AIR_VEH = { rondine: 'rondine', saetta: 'saetta_a', gabbiano: 'gabbiano_a', falco: 'falco_a', libellula: 'libellula', calabrone: 'calabrone', albatro: 'albatro' };   // chiave in data/piste.json → chiave in VEHICLES
 export const VEH = Object.fromEntries(VEHICLES.map((v, i) => [v.k, i]));
@@ -476,6 +476,7 @@ export function driveModel(i, colorHex) {
     const pinza = m && pinzaAuto(m, P, x); if (pinza) { steer.add(new THREE.Mesh(pinza, mat)); }   // sterza ma non gira
   }
   const g = m && alaDiSerie(m); let ala = null; if (g) { ala = new THREE.Mesh(g, mat); ala.castShadow = true; ala.userData.pezzo = g.userData.pz[0]; group.add(ala); }   // alettone di serie: l'officina lo toglie per montarne un altro (js/tunelook.js)
+  for (const q of m ? lentiAuto(m) : []) { const l = new THREE.Mesh(q, LENTE); l.renderOrder = 4; l.userData.pezzo = 0; l.userData.lente = true; group.add(l); }   // vetri dei fari
   return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m };
 }
 driveModel.cache = new Map();

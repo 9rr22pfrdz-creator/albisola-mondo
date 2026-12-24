@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { VEHICLES, driveGeo } from './vehicles.js?v=gt64';
 import { autoDi, quandoAuto } from './auto.js?v=gt64';
+import { LENTE_ROTTA } from './models.js?v=gt64';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -361,6 +362,7 @@ export class Dmg {
     g.attributes.normal.needsUpdate = true;
   }
   breakLamp(m) {
+    if (m.userData.lente) { m.material = LENTE_ROTTA; return; }   // il vetro di un faro disegnato si scheggia, dietro si vede ancora la parabola
     const name = m.material && m.material.color ? m.material.color.getHexString() : '';
     if (m.material && (m.material.isMeshBasicMaterial || /fffbe8|f4f8ff|7a0d0d|c77a1c/.test(name))) m.material = BROKEN_LAMP;
   }

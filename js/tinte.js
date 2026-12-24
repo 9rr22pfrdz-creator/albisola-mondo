@@ -40,7 +40,8 @@ export function aspetto(hex, v = null) {
   const q = leggi(hex); _r.f = q.f; _r.tetto = 0;
   _r.pol = v && v.old ? 0.17 + 0.18 * q.u : q.n < 0 || q.n === 13 ? 0.03 : v && (v.pale || v.big) ? 0.06 + 0.26 * q.u : 0.02 + 0.17 * q.u * q.u;
   if (v && v.bici) _r.pol = 0;
-  if (v && BICOLORI.has(v.s) && !v.col && q.n >= 0 && q.n % 6 === 0) { const l = (hex >> 16 & 255) + (hex >> 8 & 255) + (hex & 255); if (l > 150) _r.tetto = v.P.hr - 0.13; }
+  if (v && v.tettoNero && !v.col && q.n % 2 === 0) _r.tetto = v.P.hr - 0.13;   // versioni sportive: di serie una tinta su due ha il tetto nero
+  else if (v && BICOLORI.has(v.s) && !v.col && q.n >= 0 && q.n % 6 === 0) { const l = (hex >> 16 & 255) + (hex >> 8 & 255) + (hex & 255); if (l > 150) _r.tetto = v.P.hr - 0.13; }
   return _r;
 }
 // il colore di un'istanza (sosta, traffico) con dentro anche il suo aspetto: a ogni canale si somma il doppio di un intero, che lo shader
