@@ -19,6 +19,7 @@ import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmt
 import { riporta, fuori } from './vecchi.js?v=gt62';
 import { Walker, makeHero } from './foot.js?v=gt62';
 import { Parkour } from './parkour.js?v=gt62';
+import { Rotola } from './rotola.js?v=gt62';
 import { loadPersona } from './persona.js?v=gt62';
 import { loadGente, GENTE, genteReady } from './gente.js?v=gt62';
 import { figura, lookStreet, pilota } from './figura.js?v=gt62';
@@ -894,6 +895,7 @@ PERSONA_READY.then(heroBody, (e) => console.warn('personaggio nuovo non caricato
 function wearLook(L) { G.look = normLook(L); HM.setLook(G.look); writeSave(); return { ...G.look }; }
 function previewLook(L) { return HM.setLook(L || G.look); }
 const hero = new Walker(world); new Parkour(hero);   // hero.pk (gt60): scavalcare, arrampicarsi, appendersi ai bordi (js/parkour.js)
+new Rotola(hero);   // hero.rotola(vx, vz, lato) (gt63): giù da un veicolo in corsa (js/rotola.js)
 hero.hp = G.hp > 0 ? Math.min(125, G.hp) : 100; hero.armor = clamp(G.armor || 0, 0, 100); hero.atk = null; hero.guard = 0; hero.flinch = 0; hero.combo = 0;
 const PICK = new Pickups(scene, world);   // cuori davanti alle farmacie, giubbotti e armi nascosti (js/pickups.js)
 const ARM = new Arms(scene, world, HM); ARM.load(G.arms);   // mazza, pistola, mitraglietta, fucile a pompa, granate, molotov, lanciarazzi (js/weapons.js)

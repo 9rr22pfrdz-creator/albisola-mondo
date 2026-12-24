@@ -43,7 +43,7 @@ export class Walker {
     return g;
   }
   place(x, z, a, yHint) {
-    if (this.pk) this.pk.stop();
+    if (this.pk) this.pk.stop(); if (this.rot) this.rot.stop();
     this.x = x; this.z = z; this.a = a; this.vx = this.vz = this.vy = 0; this.speed = 0; this.ground = true; this.swim = false; this.stun = 0;
     this.y = this.w.surfaceAt(x, z, yHint === undefined ? 1e9 : yHint + 0.4);
     if (this.y < FOOT.WATER) { this.swim = true; this.ground = false; this.y = FOOT.FLOAT; }
@@ -121,6 +121,7 @@ export class Walker {
   // inp = { mx, mz: direzione voluta nel mondo (lunghezza 0..1), sprint, walk, jump }
   update(dt, inp) {
     this.events.length = 0;
+    if (this.rot && this.rot.update(dt)) return;                          // rotolata a terra (js/rotola.js, gt63)
     if (this.pk && this.pk.update(dt, inp)) return;                       // parkour: la mossa guida il corpo
     let mx = inp.mx || 0, mz = inp.mz || 0, L = Math.hypot(mx, mz); if (L > 1) { mx /= L; mz /= L; L = 1; }
     if (this.stun > 0) { this.stun -= dt; L = 0; }
