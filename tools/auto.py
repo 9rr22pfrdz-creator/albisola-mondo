@@ -17,7 +17,7 @@
 #   maniglie: una coppia per porta, None = nascosta; maniglia_col: colore (senza: in tinta)
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
-#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno)
+#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -187,7 +187,7 @@ class Auto:
         def lato(z, inc):   # dove il lato corto inclinato incontra il filo alto
             if not inc: return z
             t = np.linspace(0, 1, 200); y = L(z) + t * .5; zz = z - inc * t; m = y >= U(zz); return float(zz[m][0]) if m.any() else z
-        q = lambda c, z: s.S.punto(FI, np.stack([z, c(z)], 1)); zl = np.linspace(z0, min(z1, fine), n); zu = np.linspace(lato(z0, i0), min(lato(z1, i1), fine), n); m = U(zl) - L(zl) > .0079; zl = zl[m]
+        q = lambda c, z: s.S.punto(FI, np.stack([z, c(z)], 1)); zl = np.linspace(z0, min(z1, fine), n); zu = np.linspace(lato(z0, i0), min(lato(z1, i1), fine), n); m = lambda z: U(z) - L(z) > .0079; zl = zl[m(zl)]; zu = zu[m(zu)] if 'chiude' in s.T['vetri'] else zu
         return unisci(s.sf(q(L, zl)), s.sf(q(U, zu))[::-1])
     # ---- fianco: parafango, porte, vetri, montanti
     def fianco(s):
@@ -349,7 +349,7 @@ class Auto:
         for a in L:
             if a.get('solo') and not s.K[a['solo']] or s.K.get('lontana') and not a.get('lontana'): continue
             for giro in s.giri(a, vista):
-                q = s.giro(giro, vista); pv = s.K['pareti'] or a.get('giu', 0) > .015; g = a.get('giu', 0) * (1 if s.K['pareti'] else .7) if pv else 0; col = a.get('col', NERO); oy, om = (q[:, 1].min(), q[:, 1].max()), a.get('ombra', 0)
+                q = s.giro(giro, vista); pv = s.K['pareti'] or a.get('giu', 0) > .015 and not s.K.get('piatta'); g = a.get('giu', 0) * (1 if s.K['pareti'] else .7) if pv else 0; col = a.get('col', NERO); oy, om = (q[:, 1].min(), q[:, 1].max()), a.get('ombra', 0)
                 f.regione(q, pm=a.get('pm', 0), col=col, giu=g, buio=(lambda p, oy=oy, om=om: 1 - om * np.clip((p[..., 1] - oy[0]) / (oy[1] - oy[0]), 0, 1)) if om else 1., muro=dict(col=a.get('muro', col), pm=a.get('mpm', 0), buio=.6)); listello = dict(pm=0, col=a.get('scol', PLAST), giu=g * .4, muro=dict(col=NERO, buio=.7))
                 if s.K['stecche']:
                     uv = vista.a2(q); l, u = uv.min(0), uv.max(0); alt = 1 + .35 * (s.K['stecche'] - 1)
@@ -466,7 +466,7 @@ class Auto:
     def barre(s):   # barre sul tetto: nascono dal tetto, corrono parallele alla canalina e ci tornano. z: dove cominciano e finiscono
         if not s.P.get('rails'): return
         S, K = s.S, s.K; zt = s.T['tetto_fine']; b = {**dict(z=(zt + .10, s.mo2[0][2] - .12), dentro=.045, alte=.052, larghe=.026, col=(166, 168, 172)), **s.T.get('barre', {})}; z0, z1 = b['z']; n = 9 if K['minuti'] else 5; e = .10 / (z1 - z0); t = np.array([0, .25 * e, .7 * e, *np.linspace(1.5 * e, 1 - 1.5 * e, n - 6), 1 - .7 * e, 1 - .25 * e, 1]) if K['minuti'] else np.array([0, e * .6, .5, 1 - e * .6, 1]) if K['fuga'] else np.array([0, .02, .98, 1])
-        z = z0 + (z1 - z0) * t; m = Curva(s.T['montante'], .05); p = s.bordo(z, m(z) + b['dentro']); h = b['alte'] * np.minimum(1, passa(np.minimum(t, 1 - t) / e, -.25, .8)) if K['fuga'] else b['alte'] * np.array([0, 1, 1, 0]); c = p + np.stack([0 * z, h - .022, 0 * z], 1); w = b['larghe'] / 2; sez = [(-w, -.010), (-w, .006), (-w * .5, .012), (w * .5, .012), (w, .006), (w, -.010)] if K['minuti'] else [(-w, -.010), (-w * .7, .012), (w * .7, .012), (w, -.010)]
+        z = z0 + (z1 - z0) * t; m = Curva(s.T['montante'], .05); p = s.bordo(z, m(z) + b['dentro']); h = b['alte'] * np.minimum(1, passa(np.minimum(t, 1 - t) / e, -.25, .8)) if K['fuga'] else b['alte'] * np.array([0, 1, 1, 0]); c = p + np.stack([0 * z, h - .022, 0 * z], 1); w = b['larghe'] / 2; sez = [(-w, -.010), (-w, .006), (-w * .5, .012), (w * .5, .012), (w, .006), (w, -.010)] if K['minuti'] else [(-w, -.010), (-w * .7, .012), (w * .7, .012), (w, -.010)] if K['fuga'] else [(-w, -.010), (0, .012), (w, -.010)]
         s.Z.rete(np.array([[q + [x, y, 0] for x, y in sez] for q in c])[::-1], chiusa=True, liscia=50, col=b['col'])
     def asta(s, Z, P0, r, **k):   # tubetto a sezione triangolare lungo i punti
         P0 = np.asarray(P0, float); G = []
