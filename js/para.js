@@ -102,7 +102,7 @@ export class Paracadute {
   }
   // a terra: la vela si sgonfia dietro e sparisce
   update(dt) {
-    if (this.sacca) this.sacca.visible = this.on || !!this.stato; if (this.on || this.giu < 0 || !this.g) return; this.giu += dt; const k = clamp(this.giu / 1.3, 0, 1), g = this.g; if (this.giu > 5) { g.visible = false; this.giu = -1; return; }
+    if (this.sacca) this.sacca.visible = this.on || !!this.stato; if (!this.on && this.corpo.u) this.corpo.u.x = 0; if (this.on || this.giu < 0 || !this.g) return; this.giu += dt; const k = clamp(this.giu / 1.3, 0, 1), g = this.g; if (this.giu > 5) { g.visible = false; this.giu = -1; return; }
     this.funi.visible = k < 0.5; this.vela.position.y = 5.4 * (1 - k) ** 1.5 + 0.12 - 1.25 * k; this.vela.position.z = -3.4 * k; this.vela.scale.set(1 - 0.35 * k, 1 - 0.86 * k, 1 - 0.1 * k); if (this.giu > 3.6) this.vela.scale.multiplyScalar(Math.max(0.02, (5 - this.giu) / 1.4));
     if (k >= 1) g.rotation.set(0, this.ha, 0); else g.rotation.set(this.pit * (1 - k), this.ha, this.roll * (1 - k));
   }

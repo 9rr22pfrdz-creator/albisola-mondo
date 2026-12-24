@@ -30,6 +30,7 @@ export class Corpo {
   corpo(B, A, dt) {
     const V = this.V, W = this.W || (this.W = B.LQ.map(() => [0, 0, 0, 1])), PP = this.P || (this.P = B.LQ.map(() => [0, 0, 0])), o = this.o; this.T += dt; const T = this.T;
     const v = Math.hypot(V.vx, V.vy, V.vz), giu = -V.vy, av = V.vx * Math.sin(V.ha) + V.vz * Math.cos(V.ha), aria = V.stato === 'schianto' || V.stato === 'acqua' ? 0 : Math.min(1.6, (v / 55) ** 2), e = V.fase ? V.e : 0, br = V.br, k = V.k;
+    if (B.mats) { this.u = B.mats[0].userData.aria.value; this.u.set(0.016 * aria * (1 - 0.7 * e), T); }
     // ---- che posa: pesi continui
     const S0 = P.stacco; for (let i = 0; i < 13; i++) { o.S[i] = S0.S[i]; o.D[i] = S0.D[i]; } o.sc = S0.sc; o.te = S0.te;
     const arco = Math.min(sst(4, 17, v), sst(0.12, 0.95, V.t)); mesci(o, P.arco, arco); mesci(o, P.giu, sst(0.05, 1, -br) * arco); mesci(o, P.largo, sst(0.05, 1, br) * arco * (V.fase ? 1 - e : 1));
