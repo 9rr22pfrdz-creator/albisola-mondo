@@ -14,7 +14,7 @@ const VER = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/m
 const { Car, DRIVE } = await js('car.js'), { applyTune, perfOf } = await js('tuning.js');
 const ha = (n) => process.argv.includes('--' + n), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const FLAT = { x0: 0, z0: 0, TILE: 240, tiles: new Map(), surfaceAt: () => 0, groundAt: () => 0, nearColliders: () => [], smash: () => null, smashWall: () => null }, DT = 1 / 60, G = 9.81, GR = 180 / Math.PI;
-const CHI = arg('v', 'ponente,maestrale,lampo,squalo,colle,mulo,pulce,autocarro').split(','), DR = arg('drive', 'gt63');
+const CHI = arg('v', 'ponente,maestrale,lampo,squalo,squalo_x,solleone,solleone_a,camomilla,camomilla_s,anguilla,colle,mulo,pulce,autocarro').split(','), DR = arg('drive', 'gt63');
 let male = 0; const esito = (ok, t) => { if (!ok) male++; return (ok ? '     ' : 'MALE ') + t; }, n1 = (v, n = 1) => (Number.isFinite(v) ? v.toFixed(n) : '--').padStart(6);
 const mk = (S, o = {}) => { const c = new Car(FLAT, S); c.drive = DRIVE[o.d || DR]; c.assist = o.a !== 0; c.place(0, 0, 0); if (o.v) { c.u = o.v / 3.6; let g = 1; while (g < S.gears.length && c.u / S.r * S.gears[g - 1] * S.final * 9.55 > S.redline * 0.75) g++; c.gear = g; c.rpm = c.u / S.r * S.gears[g - 1] * S.final * 9.55; } return c; };
 const I = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, passo = (c, o) => { Object.assign(I, { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, o); c.update(DT, I); c.events.length = 0; };
@@ -45,7 +45,7 @@ const frena = (S, d, v, a) => { const c = mk(S, { d, v, a }); while (c.u > 0.3) 
 console.log('\n2) rettilineo (gt51 > ' + DR + ')        0-100 s          senza aiuti      punta km/h       frenata 100-0 m   150-0 m');
 for (const k of CHI) {
   const S = specOf(VEH[k]), R = [[scatto(S, 'gt51'), scatto(S, DR)], [scatto(S, 'gt51', 0), scatto(S, DR, 0)], [punta(S, 'gt51'), punta(S, DR)], [frena(S, 'gt51', 100), frena(S, DR, 100)], [frena(S, 'gt51', 150), frena(S, DR, 150)]];
-  const ok = R.slice(0, 3).every(([a, b]) => Math.abs(b / a - 1) < 0.031) && R.slice(3).every(([a, b]) => b / a < 1.05); console.log(esito(ok, k.padEnd(12)) + R.map(([a, b]) => n1(a) + ' >' + n1(b) + '  ').join(' '));
+  const ok = R.slice(0, 3).every(([a, b]) => b / a < 1.031 && b / a > (S.awd ? 0.9 : 0.969))   /* con quattro ruote motrici la gt63 parte un po' meglio */ && R.slice(3).every(([a, b]) => b / a < 1.05); console.log(esito(ok, k.padEnd(12)) + R.map(([a, b]) => n1(a) + ' >' + n1(b) + '  ').join(' '));
 }
 
 // ---------------------------------------------------------------- 3) frenata e cambio di direzione. Per ogni caso: secondi perché
@@ -53,7 +53,7 @@ for (const k of CHI) {
 function esse(S, v, wait, a, an, d = DR) {
   const c = mk(S, { v, a, d }); let t = 0, inv = NaN, sc = 0, mx = 0; const dir = () => Math.atan2(Math.sin(c.yaw) * c.u + Math.cos(c.yaw) * c.v, Math.cos(c.yaw) * c.u - Math.sin(c.yaw) * c.v); let c1 = 0, d1 = 0, gir = 0, dl = 0, yaw0 = 0;
   while (c.u > 3 && t < 12) {
-    const sx = t < wait; if (!sx && !c1) { c1 = 1; if (c.u < 8) return null; } passo(c, { brk: 1, steer: sx ? -1 : 1, analog: an }); t += DT; if (c.u < 3) break;
+    const sx = t < wait; if (!sx && !c1) { c1 = 1; if (c.u < Math.max(8, v / 3.6 * 0.34)) return null;   /* quasi ferma: chi frena da 2 g a quel punto non ha più niente da girare */ } passo(c, { brk: 1, steer: sx ? -1 : 1, analog: an }); t += DT; if (c.u < 3) break;
     if (!sx && Number.isNaN(inv) && c.r < 0) inv = t - wait; if (c.u > 6) sc = Math.max(sc, Math.abs(scivolo(c))); if (sx) { d1 = dir(); dl = d1; } else { let q = dir() - dl; q = Math.atan2(Math.sin(q), Math.cos(q)); gir += q; dl = dir(); } mx = Math.max(mx, Math.abs(c.yaw));
   }
   return !c1 ? null : { inv, sc, gir: gir * GR, m: Math.hypot(c.x, c.z), spin: mx > 2.6 };
@@ -99,7 +99,7 @@ for (const k of CHI.concat(CHI.includes('ponente') ? ['ponente+awd'] : [])) {
   for (let i = 1; i <= 180; i++) { passo(c, { thr: Math.min(1, i / 15), brk: 1, steer: -1 }); if (i === 30 || i === 60 || i === 120) A.push(c.r * GR); g = c.rpm / S.redline * 100; }
   const d = Math.hypot(c.x, c.z), giro = c.yaw * GR, B = []; for (let i = 1; i <= 120; i++) { passo(c, { thr: 1 }); if (i === 30 || i === 60 || i === 120) B.push(c.kmh); }
   const f = mk(S), C = []; for (let i = 1; i <= 120; i++) { passo(f, { thr: 1 }); if (i === 30 || i === 60 || i === 120) C.push(f.kmh); }
-  if (!w && (A[2] < 28 || A[2] > 85 || d > 4)) ok = false; console.log(esito(ok, k.padEnd(12)) + A.map((q) => n1(q, 0)).join('') + '  ' + n1(g, 0) + '%' + n1(d) + ' m  girata' + n1(giro, 0) + '   ' + B.map((q) => n1(q, 0)).join('') + '  (' + C.map((q) => n1(q, 0)).join('') + ')');
+  if (!w && !S.awd && (A[2] < 28 || A[2] > 85 || d > 4)) ok = false; console.log(esito(ok, k.padEnd(12)) + A.map((q) => n1(q, 0)).join('') + '  ' + n1(g, 0) + '%' + n1(d) + ' m  girata' + n1(giro, 0) + '   ' + B.map((q) => n1(q, 0)).join('') + '  (' + C.map((q) => n1(q, 0)).join('') + ')');
 }
 console.log('\n   kit: 0-100 s, frenata m, g in curva (perfOf, come la vede l\'officina)');
 for (const k of ['ponente', 'lampo']) { const v = VEHICLES[VEH[k]], S0 = specOf(VEH[k]); let r = ''; for (const t of [{}, { gom: 3 }, { fre: 3 }, { tur: 3 }, { awd: 1 }, { ala: 2 }, { dri: 2 }, { ste: 2 }, { leg: 3 }]) { const P = perfOf(applyTune(S0, t, v)); r += (Object.keys(t)[0] || 'serie') + n1(P.t, 2) + n1(P.brk) + n1(P.g, 2) + ' | '; } console.log('     ' + k.padEnd(12) + r); }

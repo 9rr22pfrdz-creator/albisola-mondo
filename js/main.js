@@ -48,7 +48,7 @@ import { Heist } from './heist.js?v=gt65';
 import { holdItem, dropItem, sipArm } from './rooms.js?v=gt65';
 import { ShopMenu } from './shopmenu.js?v=gt65';
 import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt65';
-import { dealDesk, dealerCard, saloni } from './dealer.js?v=gt65';
+import { dealDesk, dealerCard, saloni, saloniLusso } from './dealer.js?v=gt65';
 import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt65';
 import { SALONN, salonKind, salonInfo } from './salon.js?v=gt65';
 import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt65';
@@ -104,6 +104,7 @@ const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() :
 const DOORS = await fetch('data/negozi.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // case (tools/case.mjs, gt53): appartamenti in vendita e un rifugio per città; il portone si apre come le porte dei negozi
 const HOMES = await fetch('data/case.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+const PASSEGGIATE = [{ x: 300, z: 860 }, { x: -900, z: 1250 }];   // Passeggiata Montale, Lungomare degli Artisti
 saloni(DOORS);   // che cosa vende ogni concessionario (js/dealer.js)
 DOORS.push(...HOMES);
 // attività (tools/attivita.mjs): gare, rampe dei salti unici, ceramiche nascoste, il cortile del Ricettatore
@@ -200,7 +201,8 @@ const M = makeMaterials(T, atlas, atlasTint);
 MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q });
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q,
+  vetrine: [...((SEAD && SEAD.ports) || []), ...PASSEGGIATE, ...saloniLusso(DOORS)].map((q) => [q.x, q.z]) });   // (gt66) dove stanno in sosta le auto rare
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2], y: G.hero[3] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2], y: G.car[3] } : { ...meta.spawn, y: undefined };   // y: la quota, da gt60
 status('Costruisco i quartieri vicini…', 0.35);
 {
@@ -1884,7 +1886,7 @@ function poiInfo(q) {
     L = [GUNSUB[q.w] + '. ' + WDESC[q.w], foot + more + '.', BACKT]; }
   else if (q.k === 'auto') { ty = q.call ? 'Dal tuo garage' : 'Il tuo veicolo'; L = [isTouch ? 'Avvicinati e tocca SALI.' : 'Avvicinati e premi F per salire.']; }
   else if (q.k === 'gara' || q.k === 'ricettatore') L = ACT.info(q);
-  else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua.', 'Vai sul molo, accanto a una barca, e ' + (isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
+  else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua. Chi ha la barca ha spesso anche l\'auto da sogno, in sosta qui attorno.', 'Vai sul molo, accanto a una barca, e ' + (isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
   else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Tutta manetta in un tratto di mare libero: oltre i 100 km/h si stacca. In volo si guida come gli aerei del campo di Luceto: la levetta inclina e alza il muso.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
   else if (q.k === 'pista' || q.k === 'eliporto') L = CAMPI.scheda(q);   // (gt59 campo)
   else if (q.k === 'casa' || q.k === 'vendesi') { ty = SIZEN[q.d.sz] + ' · ' + q.d.fo + ' piano'; L = homeLines(q.d, q.d.own); }

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { solida } from './solida.js?v=gt65';
 import { propGeos, umbrellaGeos } from './models.js?v=gt65';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt65';
-import { VEHICLES, vehHi, vehLo, loKey, vehicleFor, vehicleColor } from './vehicles.js?v=gt65';
+import { VEHICLES, RARE, vehHi, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt65';
 import { autoDi } from './auto.js?v=gt65';
 import { tintaIstanza } from './tinte.js?v=gt65';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt65';
@@ -493,7 +493,7 @@ export class World {
     this.tolls = [];   // caselli nei riquadri presenti (js/caselli.js)
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.dyn = []; this.dynT = [];
+    this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.vetrine = opts.vetrine || []; this.dyn = []; this.dynT = [];
     this.spC = new Map(); this.spR = new Map(); this._q = 0;   // ingombri e stanze sconfinati nei riquadri vicini (spillOut)
     this.nearR = opts.nearR || 420;
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
@@ -910,6 +910,17 @@ export class World {
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
   // restare fuori dal rettangolo dell'auto con 0,5 m di margine
+  // (gt66) le auto rare in posti dove si sa di trovarle (opts.vetrine, js/main.js: porti, passeggiate, saloni di lusso): in ogni riquadro entro 190 m da
+  // uno di questi, il posto auto più vicino prende una delle rare, a turno. Le altre in sosta restano quelle che erano
+  inVetrina(t, d) {
+    const M = new Map(), L = d.nc ?? d.cars.length; if (!RARE.length) return M;
+    for (const [n, [x, z]] of this.vetrine.entries()) {
+      if (Math.max(t.ox - x, x - t.ox - this.TILE, t.oz - z, z - t.oz - this.TILE) > 190) continue; let b = -1, bd = 190;
+      for (let q = 0; q < L; q++) { const c = d.cars[q], e = Math.hypot(c[0] - x, c[1] - z); if (e < bd && c[4] < 10 && !M.has(q) && !this.sullaPorta(c) && !this.nelMuro(t, d.b, c)) { bd = e; b = q; } }
+      if (b >= 0) { const [i, j] = t.k.split('_'); M.set(b, chiusa(RARE[(n * 2 + +i + 3 * +j) % RARE.length])); }
+    }
+    return M;
+  }
   sullaPorta(c) {
     const s = Math.sin(c[2]), k = Math.cos(c[2]);
     for (const q of this.porte) {
@@ -1303,11 +1314,12 @@ export class World {
     // auto parcheggiate
     // ogni auto ha il suo veicolo del catalogo (scelto dalla posizione, secondo la rarità); da lontano i veicoli della
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
-    const byLo = new Map();
+    const byLo = new Map(), vetrina = this.inVetrina(t, d);
     d.cars.forEach((c, ci) => {
       if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d.b, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h);
-      if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
+      if (vetrina.has(ci)) v = vetrina.get(ci);
+      else if (ci >= ci0 && c[4] < 10) for (let q = 1; q < 9 && !byLo.has(loKey(v)); q++) v = vehicleFor(c[4], h + q * 97);   // (gt62) le auto della sosta nuova riprendono le forme che il riquadro ha già: niente chiamate di disegno in più
       if (ci >= ci0) for (let q = 0; q < ci; q++) { const o = d.cars[q]; if (o._v !== undefined && sopra(c, VEHICLES[v], o, VEHICLES[o._v])) return; }   // (gt62) dove il posto è già preso da una sosta di prima resta quella
       c._n = ci >= ci0;   // la sosta nuova sta sul terreno, anche sotto un viadotto
       c._v = v; c[3] = vehicleColor(v, c[3], h); c._k = t.k + ':' + ci; c._t = t;
