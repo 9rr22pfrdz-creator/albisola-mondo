@@ -218,7 +218,7 @@ function pieno(S0, v) {
 }
 // guadagno p (1: di serie) riportato sotto il tetto K, se tutto montato darebbe M
 const riduci = (p, K, M) => (p <= 1 ? p : M > K ? Math.min(K, 1 + (p - 1) * (K - 1) / (M - 1)) : Math.min(p, K));
-export const VMAX = 91;   // m/s (328 km/h): oltre, i motori elaborati si arrendono piano. Chi di serie va già più forte resta com'è
+export const VMAX = 91;   // m/s (328 km/h): oltre, i motori elaborati si arrendono piano, negli ultimi 4 m/s. Chi di serie va già più forte non ci perde: il suo limite sta 6 m/s sopra la sua punta (gt66)
 
 // spec NUOVA per il veicolo v; quella di serie (in comune con traffico e concessionari) non si tocca mai. Senza elaborazioni torna
 // proprio quella di serie: stessa fisica, numero per numero
@@ -263,7 +263,7 @@ export function applyTune(S0, tune, v) {
   if (has('awd')) S.awd = 0.42;
   // chi di serie ha un limite di velocità lo tiene, spostato al massimo dell'8%: dalla mappa e dai rapporti lunghi
   if (S0.vlim) S.vlim = S0.vlim * (1 + (S0.ev ? at('inv', 0.02, 0.035, 0.05) : MOTORE.some(has) ? 0.05 : 0) + (lunghi ? 0.03 : 0));
-  else S.vlim = Math.max(VMAX, top0 + 2) * (lunghi && t.rap > 1 ? 1.03 : 1);
+  else S.vlim = Math.max(VMAX, top0 + 6) * (lunghi && t.rap > 1 ? 1.03 : 1);
   // assetto
   let mu = 1 + at('gom', 0.05, 0.1, 0.16) + at('mol', 0.01, 0.02, 0.035);
   if (has('alt')) { const h = t.altS; S.h = S0.h * (h === -2 ? 0.78 : h === -1 ? 0.88 : h === 1 ? 1.12 : 1); mu += h === -2 ? 0.03 : h === -1 ? 0.018 : h === 1 ? -0.02 : 0; if (h === 1) { S.landK = 0.55; S.wade = 0.2; } }

@@ -84,6 +84,7 @@ console.log(`veicoli ${VV.length} (${Object.entries(conta).map(([k, n]) => (k ==
   let comb = 0; const righe = [];
   for (const v of VV) {
     const K = TETTO[genDi(v)], S0 = spec(v), P0 = powerOf(S0), M = v.ev ? MOTORE_EV : MOTORE; if (!K) { si(v.two, `${v.k}: genere ${genDi(v)} senza tetto`); continue; }
+    { const a = topOf(S0) * 3.6, b = topOf(applyTune(S0, { cer: 1, cerS: 1 }, v)) * 3.6, c = topOf(applyTune(S0, { ecu: 1, inv: 1 }, v)) * 3.6; si(Math.abs(a - b) < 0.5 && c > a - 0.5, () => `${v.k}: di serie ${n1(a)} km/h, coi cerchi verniciati ${n1(b)}, con la mappa ${n1(c)}`); }   // (gt66) un pezzo che si vede soltanto non cambia la punta, uno del motore non la abbassa
     const pieno = powerOf(applyTune(S0, tutto(v), v)) / P0; si(pieno <= K * 1.0001, () => `${v.k}: tutto montato ${n1(pieno, 3)} volte, tetto ${K}`);
     if (!v.ev && M.some((id) => stMax(TUNE_BY[id], v))) { const senza = powerOf(applyTune(S0, { ...tutto(v), pre: 1 }, v)) / P0; si(Math.abs(pieno - Math.min(K, senza)) < 0.002, () => `${v.k}: tutto montato ${n1(pieno, 3)}, atteso ${n1(Math.min(K, senza), 3)}`); }
     for (let i = 0; i < 60; i++) {   // a caso, anche con stadi oltre quelli offerti
@@ -110,7 +111,7 @@ const prima = (() => {
     const drv = S0.two ? 75 : 0; S.m = (S0.m - drv) * (1 - at('leg', 0.05, 0.1, 0.16)) + drv + (has('awd') ? 45 : 0) + (has('tur') ? 12 : 0); S.Iz = S0.Iz * S.m / S0.m;
     const cut = (has('cmb') ? at('cmb', 0.62, 0.38) : 1) * (has('vol') ? at('vol', 0.9, 0.8) : 1); if (cut < 1) S.shiftTime = Math.max(Math.min(S0.shiftTime, 0.04), S0.shiftTime * cut); if (has('ala')) { S.down = S.m * at('ala', 3.2e-4, 6.2e-4); S.drag = S0.drag * (1 + at('ala', 0.03, 0.06)); }
     const pm = powerOf(S) / powerOf(S0), gT = S.gears[S.gears.length - 1], rev = S.redline * Math.PI / 30 / (gT * S.final) * S.r; if (pm > 1) { const free = topOf({ ...S, final: S.final * 0.7 }), f = Math.max(rev / Math.max(rev, free * 1.03), S0.redline / S.redline / Math.cbrt(pm)); S.final = S0.final * clamp(f, 0.7, 1); }
-    if (has('rap')) S.final *= t.rapS < 0 ? 1.12 : t.rapS > 0 ? 0.88 : 1; if (has('lsd')) { S.trac = 1.05; S.used = 0.75; } if (has('awd')) S.awd = 0.42; S.vlim = Math.max(91, top0 + 2);
+    if (has('rap')) S.final *= t.rapS < 0 ? 1.12 : t.rapS > 0 ? 0.88 : 1; if (has('lsd')) { S.trac = 1.05; S.used = 0.75; } if (has('awd')) S.awd = 0.42; S.vlim = Math.max(91, top0 + 6);
     let mu = 1 + at('gom', 0.05, 0.1, 0.16) + at('mol', 0.01, 0.02, 0.035); if (has('alt')) { const h = t.altS; S.h = S0.h * (h === -2 ? 0.78 : h === -1 ? 0.88 : h === 1 ? 1.12 : 1); mu += h === -2 ? 0.03 : h === -1 ? 0.018 : h === 1 ? -0.02 : 0; if (h === 1) { S.landK = 0.55; S.wade = 0.2; } } if (mu !== 1) S.mu = S0.mu * mu;
     if (has('gom')) S.B = S0.B * (1 + at('gom', 0.03, 0.06, 0.1)); let roll = 1 - at('mol', 0.18, 0.32, 0.45); if (has('bar')) roll *= 0.8; if (roll < 1) S.rollK = roll; let gF = 1, gR = 1; if (has('bar') && t.barS) { gF += 0.02 * t.barS; gR -= 0.02 * t.barS; } if (has('dri')) { S.drift = at('dri', 0.5, 1); gR *= at('dri', 0.97, 0.94); } if (gF !== 1) S.gF = gF; if (gR !== 1) S.gR = gR;
     if (has('ste')) S.steerK = at('ste', 1.25, 1.5); if (S0.two) { const a = Math.min(0.07, at('gom', 0.02, 0.04, 0.06) + at('mol', 0.005, 0.01, 0.015)); if (a) S.lean = 0.8 + a; if (has('mol')) S.leanW = 8.5 + at('mol', 0.5, 0.9, 1.3); }
