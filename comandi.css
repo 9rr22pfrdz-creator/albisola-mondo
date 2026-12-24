@@ -1,5 +1,5 @@
 /* Schermo di gioco e comandi (gt58): minimappa, salute, soldi, contagiri, pulsanti sul telefono, suggerimenti.
-   Sul telefono: a sinistra minimappa e stato (in alto) e lo sterzo o la levetta (in basso); accanto alla minimappa la colonna #info
+   Sul telefono: a sinistra minimappa, strumenti e stato (in alto) e lo sterzo o la levetta (in basso); accanto alla minimappa la colonna #info
    (navigatore, gare, consigli); a destra TUTTI i pulsanti: riga di servizio in alto, riga delle azioni, pedali. Sul computer: minimappa
    e stato in basso a sinistra, consigli in alto a sinistra, navigatore al centro, strumenti e suggerimenti in basso a destra.
    Le colonne sono in flusso (flex): due riquadri accesi insieme si impilano e non si coprono mai. */
