@@ -288,7 +288,7 @@ export class Body {
   rotola(R, A, C) {
     const D = PERSONA.D, c = D.clips[R.lat < 0 ? 'rotD' : 'rotS'], g = D.clips.getup;
     const m = sst(0, 1, R.molle); if (m < 1) { sample(c, (R.g * 0.5 % 1) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; } if (m > 0) { const o = m < 1 ? C : A; sample(g, R.tc, o.Q, o.H); if (m < 1) mixp(A, A, C, m); }   // molle: quanto si è già abbandonato sulla schiena, posa da cui ci si rialza
-    A.H[1] += R.alto / this.legL; if (R.pn || R.rn) qmul(A.Q[0], qmul([0, 0, 0, 1], qax(1, 0, 0, R.pn), qax(0, 0, 1, R.rn)), A.Q[0].slice());
+    A.H[1] += (R.alto + (R.st === 'su' ? 0.03 * sst(g.d * 0.55, g.d, R.tc) : 0)) / this.legL; if (R.pn || R.rn) qmul(A.Q[0], qmul([0, 0, 0, 1], qax(1, 0, 0, R.pn), qax(0, 0, 1, R.rn)), A.Q[0].slice());
   }
   // (gt63) caduta libera, vela e schianto: la posa intera la scrive js/lancio.js in A; qui la dissolvenza e le ossa
   libera(w, dt, ctx) {
