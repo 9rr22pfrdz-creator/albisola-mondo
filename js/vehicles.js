@@ -1,16 +1,16 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { tintaStrada } from './tinte.js?v=gt65';
-import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt65';
-import { cabinGeo } from './cabin.js?v=gt65';
-import { CAR_SPEC } from './car.js?v=gt65';
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt65';
-import { segnaRuota, perTraffico } from './ruote.js?v=gt65';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt65';
-import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt65';   // velivoli (gt59)
-import { VOLO } from './volo.js?v=gt65';
-import { autoDi, quandoAuto, quandoGuidata, chiediGuidata, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt65';   // forme disegnate a parte (gt64)
+import { tintaStrada } from './tinte.js?v=gt66';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt66';
+import { cabinGeo } from './cabin.js?v=gt66';
+import { CAR_SPEC } from './car.js?v=gt66';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt66';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt66';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt66';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt66';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt66';
+import { autoDi, quandoAuto, quandoGuidata, chiediGuidata, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt66';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),

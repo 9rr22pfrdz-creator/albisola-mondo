@@ -1,6 +1,6 @@
-import { stepVolo, placeVolo } from './volo.js?v=gt65';   // velivoli (gt59)
-import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt65';   // guida nuova (gt63)
-import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt65';   // scarpate che fanno da muro (gt63)
+import { stepVolo, placeVolo } from './volo.js?v=gt66';   // velivoli (gt59)
+import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt66';   // guida nuova (gt63)
+import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt66';   // scarpate che fanno da muro (gt63)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
