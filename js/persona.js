@@ -175,11 +175,11 @@ export class Body {
       const uq = m(hq, e(J[a])), sq = m(uq, e(J[f])), T = add(add(add([hp.x, hp.y, hp.z], qrot(hq, [sx * OLD.hip[0], OLD.hip[1], 0])), qrot(uq, [0, -OLD.th, 0])), qrot(sq, [0, -OLD.an, 0]));
       fk('thigh' + s); let hx = qrot(uq, [1, 0, 0]);
       const wf = w && w.clip && w.feet && w.feet[sx]; if (wf) {   // caviglia messa a mano (js/board.js): dritto lì, col ginocchio a metà fra il davanti e il piede. Le gambe del burattino di lato arrivano poco
-        const k = w.feet.w; for (let i = 0; i < 3; i++) T[i] += (wf[i] - T[i]) * k; const d = sub(T, P[BI['thigh' + s]]), f = qrot(hq, [0, 0, 1]), a = clamp(Math.atan2(d[0], Math.max(0.12, d[2])), -1.1, 1.1) * 0.7 + Math.atan2(f[0], Math.max(0.3, f[2])) * 0.3, h1 = [Math.cos(a), 0, -Math.sin(a)]; const lat = w.feet.polo ? sst(0.3, 0.65, Math.abs(d[0]) / (len(d) || 1)) : 0;
+        const k = wf[3] ?? w.feet.w; for (let i = 0; i < 3; i++) T[i] += (wf[i] - T[i]) * k; const d = sub(T, P[BI['thigh' + s]]), f = qrot(hq, [0, 0, 1]), a = clamp(Math.atan2(d[0], Math.max(0.12, d[2])), -1.1, 1.1) * 0.7 + Math.atan2(f[0], Math.max(0.3, f[2])) * 0.3, h1 = [Math.cos(a), 0, -Math.sin(a)]; const lat = w.feet.polo ? sst(0.3, 0.65, Math.abs(d[0]) / (len(d) || 1)) : 0;
         if (lat > 0) { const c = nrm(cross([Math.sin(a), 0.8 * lat, Math.cos(a)], d)); for (let i = 0; i < 3; i++) h1[i] += (c[i] - h1[i]) * lat; }   // gamba di lato all'altezza dell'anca (js/parkour.js): il ginocchio resta in alto, senza ribaltarsi
         hx = nrm(add(hx.map((v) => v * (1 - k)), h1, k)); }
       const r = ik2(P[BI['thigh' + s]], T, this.l('shin' + s), this.l('foot' + s), hx, 1); W[BI['thigh' + s]] = r[0]; W[BI['shin' + s]] = r[1];
-      const flat = nrmq([0, sq[1], 0, sq[3]]), lv = w && (w.ground || w.ride) ? 0.85 : 0.35; W[BI['foot' + s]] = qnl([0, 0, 0, 1], r[1], flat, lv); W[BI['toe' + s]] = W[BI['foot' + s]];
+      const fa = Math.atan2(-hx[2], hx[0]) / 2, flat = [0, Math.sin(fa), 0, Math.cos(fa)], lv = w && (w.ground || w.ride) ? 0.85 : 0.35; W[BI['foot' + s]] = qnl([0, 0, 0, 1], r[1], flat, lv); W[BI['toe' + s]] = W[BI['foot' + s]];
     }
     for (let i = 0; i < this.n; i++) { const b = B[i]; if (/^(fing|tip|thumb)/.test(b.n)) continue; if (b.p < 0) copyq(O.Q[i], W[i]); else qmul(O.Q[i], qinv(W[b.p]), W[i]); }
     O.H[0] = H[0] / this.legL; O.H[1] = (H[1] - this.hipY) / this.legL; O.H[2] = H[2] / this.legL; return O;
@@ -211,6 +211,8 @@ export class Body {
   // la prossima posa si prende subito, senza dissolvenza da quella di prima
   snap() { this.first = true; this.fl = 0; this.an.azzera(); }
   clip(n) { return PERSONA.D.clips[n]; }
+  // (gt63) il pugno si chiude e si apre in un decimo, non da un fotogramma all'altro
+  dita(P, s, k, dt) { const D = this.pugni || (this.pugni = { R: k, L: k }); k = D[s] += (k - D[s]) * Math.min(1, dt * 22); this.fingers(P, s, k); }
   // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
   fingers(P, s, k) {
     const S = s === 'R' ? 1 : -1, d = nrm(PERSONA.D.thumb[s]); copyq(P.Q[BI['fing' + s]], qax(0, 0, S, 0.22 + 1.3 * k)); copyq(P.Q[BI['tip' + s]], qax(0, 0, S, 0.3 + 1.35 * k));
@@ -230,7 +232,7 @@ export class Body {
     else if (w.capriola >= 0) key = 'cap';
     // ---- base
     if (rot) this.rotola(rot, A, C);
-    else if (key === 'cap') { const c = clip('roll'); sample(c, (0.13 + 0.81 * w.capriola) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; }
+    else if (key === 'cap') { const c = clip('roll'); const u = w.capriola; sample(c, (0.17 + 0.77 * u) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; A.H[1] -= 0.36 * sst(-0.04, 0.08, u) * (1 - sst(0.14, 0.32, u)); }   // la mossa nasce da un tuffo: qui si va giù dalle ginocchia piegate, con le mani a terra (gt63)
     else if (death >= 0) { if (w.rise >= 0) sample(clip('getup'), w.rise, A.Q, A.H); else sample(clip('death'), death, A.Q, A.H); }
     else if (w.swim) {
       key = 'swim'; const k = Math.min(1, sp / 1.1); sample(clip('float'), t, A.Q, A.H); sample(clip('swim'), (this.ph = (this.ph + dt * (0.7 + 0.35 * sp)) % 1e4) , C.Q, C.H); mixp(A, A, C, sst(0, 1, k)); H0 = [0, -0.62 + 0.52 * sst(0, 1, k) - (w.y || 0) + 0.025 * Math.sin(t * 1.7), 0]; w.ph = this.ph / clip('swim').d * PI2;
@@ -246,7 +248,8 @@ export class Body {
       // guardia e colpi
       const co = w.atk && w.atk.corsa, gt = co && w.atk.n >= 2 ? 0 : w.atk ? 1 : clamp(w.guard || 0, 0, 1); this.gk = still > 0.3 && !co ? gt : clamp(gt, (this.gk || 0) - dt * 6, (this.gk || 0) + dt * 9); const gk = this.gk;   // (gt63) correndo la guardia sale e scende senza scatti
       if (gk > 0 && !arm) { const c = clip('guard'); sample(c, c.d, C.Q, C.H); if (still > 0.3) mixp(A, A, C, gk); else this.upper(A, C, gk * 0.9); }
-      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (u - 0.42) / 0.58 * (c.d - hit) * 0.75; sample(c, tt, C.Q, C.H); if (still > 0.3 && !w.atk.corsa) mixp(A, A, C, Math.min(1, u * 8)); else this.upper(A, C, Math.min(1, u * 8) * (co ? 1 - sst(0.62, 0.88, u) : 1)); }
+      if (w.atk && w.atk.n < 2) { const n = w.atk.n === 0 ? 'cross' : 'jab', c = clip(n), hit = n === 'jab' ? 0.27 : 0.4, u = w.atk.u, tt = u < 0.42 ? hit * (0.25 + 0.75 * u / 0.42) : hit + (co ? Math.min(1, (u - 0.42) / 0.36) : (u - 0.42) / 0.58) * (c.d - hit) * (co ? 0.9 : 0.75);   // correndo il braccio torna subito, non resta teso
+        sample(c, tt, C.Q, C.H); if (still > 0.3 && !w.atk.corsa) mixp(A, A, C, Math.min(1, u * 8)); else this.upper(A, C, Math.min(1, u * 8) * (co ? 1 - sst(0.62, 0.88, u) : 1)); }
       else if (w.atk && w.atk.corsa && w.atk.n === 2) this.calcio(A, w.atk);
       else if (w.atk && w.atk.n === 2) { kU = kD = 1; key = 'k'; }
       else if (w.atk && w.atk.n === 3) { const c = clip('swing'), u = w.atk.u, tt = u < 0.5 ? 0.18 + u / 0.5 * 0.42 : 0.6 + (u - 0.5) / 0.5 * 0.55; sample(c, tt, C.Q, C.H); const q = Math.min(1, u * 7) * (1 - sst(0.85, 1, u)); if (still > 0.3) mixp(A, A, C, q); else this.upper(A, C, q); }
@@ -261,16 +264,17 @@ export class Body {
       if (w.push) kU = 1;
     }
     if (w.flinch > 0) { const f = Math.min(1, w.flinch), c = clip('hitC'); sample(c, 0.05 + (1 - f) * 0.28, C.Q, C.H); mixp(A, A, C, f, this.mU); }
-    const fk = 0.12 + 0.5 * sst(2, 4, w.swim ? 0 : this.an.sp) * (1 - this.an.rc); if (w.clip && w.mani) for (const s of ['R', 'L']) this.fingers(A, s, w.presa || 0); else { this.fingers(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); this.fingers(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk); }   // correndo i pugni sono socchiusi
+    const fk = 0.12 + 0.5 * sst(2, 4, w.swim ? 0 : this.an.sp) * (1 - this.an.rc); if (w.clip && w.mani) for (const s of ['R', 'L']) this.dita(A, s, w.presa || 0, dt); else if (w.clip && w.dita) for (const s of ['R', 'L']) this.dita(A, s, Math.max(fk, w.dita[s]), dt); else { this.dita(A, 'R', arm || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk, dt); this.dita(A, 'L', (arm && (arm.k !== 'bat') && (arm.aim > 0.3 || !/pistol|gren|molo/.test(arm.k))) || w.atk || (w.guard > 0.4) || w.ride ? 1 : fk, dt); }   // correndo i pugni sono socchiusi
     // ---- burattino: pesi che salgono e scendono in fretta ma senza scatti
     const r = Math.min(1, dt * 14); this.kU += (kU - this.kU) * (full ? 1 : r); this.kD += (kD - this.kD) * (full ? 1 : r); if (this.kU < 0.004) this.kU = 0; if (this.kD < 0.004) this.kD = 0;
     if (this.kU || this.kD || ov.ra || ov.la) { const B = this.puppet(w); for (let i = 0; i < this.n; i++) if (/^(fing|tip|thumb)/.test(D.bones[i].n)) copyq(B.Q[i], A.Q[i]);
       const M = this.M || (this.M = new Float32Array(this.n)); for (let i = 0; i < this.n; i++) { const u = this.mU[i]; M[i] = Math.max(u * this.kU, (1 - u) * this.kD, this.mR[i] * (ov.la || 0), this.mL[i] * (ov.ra || 0)); }
       if (this.kU && !this.kD) this.torso(A, B, M); else mixp(A, A, B, 1, M); }
     // ---- cambio di stato: dissolvenza dalla posa che si vedeva
-    if (key !== this.key) { if (!this.first) { copy(this.F, this.V); if (rot && rot.da) { const q = qax(0, 1, 0, rot.da); qmul(this.F.Q[0], q, this.F.Q[0].slice()); this.F.H = qrot(q, this.F.H); } this.fl = this.fade = key === 'rot' ? 0.3 : key === 'fall' ? 0.12 : key === 'pk' || key === 'cap' ? 0.1 : this.key === 'pk' || this.key === 'cap' ? 0.18 : key === 'air' ? 0.14 : key === 'p' || this.key === 'p' ? 0.2 : 0.25; } this.key = key; }
+    if (key !== this.key) { if (!this.first) { copy(this.F, this.V); if (rot && rot.da) { const q = qax(0, 1, 0, rot.da); qmul(this.F.Q[0], q, this.F.Q[0].slice()); this.F.H = qrot(q, this.F.H); } this.fl = this.fade = key === 'rot' ? 0.3 : key === 'fall' ? 0.12 : key === 'cap' ? 0.15 : key === 'pk' ? 0.1 : this.key === 'pk' || this.key === 'cap' ? 0.18 : key === 'air' ? 0.14 : key === 'p' || this.key === 'p' ? 0.2 : 0.25; } this.key = key; }
     if (H0) { A.H[0] = 0; A.H[2] = 0; A.H[1] = (H0[1] - this.hipY) / this.legL; }
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); if (rot) { const g = f > 0 ? Math.min(1, 1.7 * dt / (this.fl + dt)) : 1; let r = 0; for (let i = 0; i < this.n; i++) { const p = this.F.Q[i], q = A.Q[i], a = 2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]))); if (i && a * g > 0.3) r = 1; qnl(q, p, q, i ? Math.min(g, 0.3 / (a + 1e-6)) : g); } if (r && f <= 0) this.fl = 1e-4; for (let i = 0; i < 3; i++) A.H[i] = this.F.H[i] + (A.H[i] - this.F.H[i]) * g; this.sopra(A); copy(this.F, A); } else mixp(A, A, this.F, f * f * (3 - 2 * f)); }   // rotolando la posa d'arrivo corre: ci si avvicina a passi corti
+    if (rot && !this.first) { const m = 30 * dt; for (let i = 1; i < this.n; i++) { const p = this.V.Q[i], q = A.Q[i], a = 2 * Math.acos(Math.min(1, Math.abs(p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]))); if (a > m) qnl(q, p, q, m / a); } }   // tra due mosse quasi opposte la via più corta cambiava lato da un fotogramma all'altro: un braccio saltava di mezzo giro
     this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, death);
   }
   // le anche abbastanza alte perché i piedi, cadendo, non passino sotto terra
@@ -288,11 +292,11 @@ export class Body {
   rotola(R, A, C) {
     const D = PERSONA.D, c = D.clips[R.lat < 0 ? 'rotD' : 'rotS'], g = D.clips.getup;
     const m = sst(0, 1, R.molle); if (m < 1) { sample(c, (R.g * 0.5 % 1) * c.d, A.Q, A.H); A.H[0] = A.H[2] = 0; } if (m > 0) { const o = m < 1 ? C : A; sample(g, R.tc, o.Q, o.H); if (m < 1) mixp(A, A, C, m); }   // molle: quanto si è già abbandonato sulla schiena, posa da cui ci si rialza
-    A.H[1] += R.alto / this.legL; if (R.pn || R.rn) qmul(A.Q[0], qmul([0, 0, 0, 1], qax(1, 0, 0, R.pn), qax(0, 0, 1, R.rn)), A.Q[0].slice());
+    A.H[1] += (R.alto + (R.st === 'su' ? 0.03 * sst(g.d * 0.55, g.d, R.tc) : 0)) / this.legL; if (R.pn || R.rn) qmul(A.Q[0], qmul([0, 0, 0, 1], qax(1, 0, 0, R.pn), qax(0, 0, 1, R.rn)), A.Q[0].slice());
   }
   // (gt63) caduta libera, vela e schianto: la posa intera la scrive js/lancio.js in A; qui la dissolvenza e le ossa
   libera(w, dt, ctx) {
-    const A = this.A, L = w.lancio; if (L.nuovo) { L.nuovo = false; this.first = true; this.fl = 0; } L.corpo(this, A, dt); if (this.key !== 'cl') { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = 0.2; } this.key = 'cl'; } this.kU = this.kD = 0; this.an.azzera();
+    const A = this.A, L = w.lancio; if (L.nuovo) { L.nuovo = false; this.first = true; this.fl = 0; } L.corpo(this, A, dt); if (L.ts > 0 && L.ts < 0.3) { const y = A.H[1]; this.sopra(A); A.H[1] = y + (A.H[1] - y) * (1 - sst(0.12, 0.3, L.ts)); } if (this.key !== 'cl') { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = 0.2; } this.key = 'cl'; } this.kU = this.kD = 0; this.an.azzera();
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); } this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, 1);
   }
   D_() { return PERSONA.D.bones; }

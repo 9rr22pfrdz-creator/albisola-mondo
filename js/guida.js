@@ -34,7 +34,7 @@ export function sterzoMax(c, mu = c.S.mu) {
 // gas e freno insieme da quasi fermi, o gas e freno a mano. true finché l'auto è tenuta ferma e pattina
 export function sgommata(c, dt, inp, thr, brk) {
   const S = c.S, tiene = brk > 0.4 || c.hand, v = Math.abs(c.u);
-  const su = tiene && thr > 0.5 && c.gear > 0 && c.wh < 0.05 && !c.air && !c.inWater && !c.sink && v < (c.boOn ? 4 : 2.6) && c.power > 0.1 && !S.pedal;
+  const su = tiene && thr > 0.5 && c.gear > 0 && c.wh < 0.05 && !c.air && !c.inWater && !c.sink && v < (c.boOn ? 4 : 2.6) && c.power > 0.1 && !S.pedal && !(c.botta > 0) && c.presa > 0.6 && Math.abs(c.v) < 4;   // non dopo una botta (l'auto va dove la spingono) né su una scarpata, dove i freni non tengono
   c.boOn = su;
   if (su) c.bo = Math.min(1, c.bo + dt * 2.6);
   else if (c.bo > 0) c.bo = Math.max(0, c.bo - dt * (thr > 0.3 && !tiene && c.gear > 0 && !c.air ? (1 / GUIDA.boVia) * (S.awd ? 2 : 1) * (1.25 - 0.45 * thr) : 5));
@@ -112,6 +112,8 @@ export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
   } else if (c.botta > 0 && !S.two) {   // subito dopo un urto forte: corpo che striscia, come in Car.step (l'attrito pieno di traverso, l'imbardata si consuma)
     c.botta = Math.abs(v) < 0.9 && Math.abs(r) < 0.6 ? 0 : c.botta - dt; c.der = 0; const vs = v - u * r * dt;
     c.u += du * dt; c.v = vs - Math.sign(vs) * Math.min(Math.abs(vs), mu * 0.75 * G * dt); c.r = r - Math.sign(r) * Math.min(Math.abs(r), 3.2 * dt) - r * 0.9 * dt;
+    const k = 1 - clamp(c.botta / 0.35, 0, 1);   // man mano che passa lo sterzo torna a contare: si raddrizza chi guida, non il tempo
+    if (k > 0) { const rC = Math.min(au * Math.tan(sterzoMax(c, mu)) / L, muL * G / Math.max(3, au)); c.r += (-dem * rC - c.r) * Math.min(1, dt * 7 * kM * k); }
   } else {
     // --- imbardata: le gomme, più la mano che la porta alla curva chiesta
     const Fy = Fyf * Math.cos(c.steer) + Fyr, ayM = muL * G * (1 + aero / W) * (0.96 - 0.1 * kb), rC = Math.min(au * Math.tan(sterzoMax(c, mu)) / L, ayM / Math.max(3, au));

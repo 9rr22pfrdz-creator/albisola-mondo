@@ -15,8 +15,8 @@ export class Spinta {
   constructor() { this.x = this.y = this.z = this.vx = this.vy = this.vz = this.r = this.vr = 0; this.on = false; }
   // (dx, dz): cambio di velocità dell'auto (m/s); k: quanto ne vuole il giocatore (0..1). La camera, per inerzia, va dalla parte opposta
   dai(dx, dz, k = 1) {
-    const v = Math.hypot(dx, dz); if (v < 4 || k <= 0) return; const a = clamp((v - 4) / 20, 0, 1) ** 0.8 * k * 5 / v;
-    this.vx = clamp(this.vx - dx * a, -5, 5); this.vz = clamp(this.vz - dz * a, -5, 5); this.vy = clamp(this.vy - v * a * 0.45, -2.5, 2.5); this.vr += (Math.random() < 0.5 ? -1 : 1) * v * a * 0.16; this.on = true;
+    const v = Math.hypot(dx, dz); if (v < 4 || k <= 0) return; const a = clamp((v - 4) / 20, 0, 1) ** 0.8 * k * (5 + 4.5 * clamp((v - 13) / 15, 0, 1)) / v;   // oltre i 50 all'ora il colpo cresce più in fretta
+    this.vx = clamp(this.vx - dx * a, -9.5, 9.5); this.vz = clamp(this.vz - dz * a, -9.5, 9.5); this.vy = clamp(this.vy - v * a * 0.45, -4, 4); this.vr += (Math.random() < 0.5 ? -1 : 1) * v * a * 0.16; this.on = true;
   }
   passo(dt, cam) {
     if (!this.on) return; const w = 20, z = 13; dt = Math.min(dt, 0.034);

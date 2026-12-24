@@ -17,7 +17,8 @@ export const PK = {
   PRESA: 1.93, APPESO: 1.97, MOLLE: 1.3, ACQUA: 2.9,     // in aria: quanto sopra i piedi arrivano le mani; piedi sotto il bordo da appesi; sotto questa altezza ci si tira su senza appendersi; fin dove si arriva nuotando (i piedi stanno 1,3 m sott'acqua)
   SOTTILE: 0.95, LUNGO: 2.4,                 // spessore fino a cui si passa di là; di slancio, se sopra non ci si sta (moto prese di muso, siepi)
   VUOTO: 1.7, CORSA: 4.4,                    // il volteggio parte da solo solo correndo e se di là, per tre metri, il salto è più basso di così
-  ROTOLA: 7.2, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si va, atterraggio molle se fermi; oltre c'è lo stordimento
+  ROTOLA: 8.2, DURO: 9.5,                    // velocità di caduta (m/s): capriola se si corre (da circa 3,4 m), sotto si piegano le gambe e si continua; oltre c'è lo stordimento
+  CEDE: 0.11,                                // prima della capriola i piedi appoggiano e le ginocchia cedono per un attimo (s)
 };
 
 // ---------------------------------------------------------------- solidi: gli ingombri del mondo con la loro cima vera
@@ -228,6 +229,9 @@ export class Parkour {
     if (inp.pk) { if (inp.jump && this.k !== 'appeso' && (this.on || !h.ground || h.jumpCD > 0)) this.pre = 0.2; else if (this.pre > 0) { this.pre -= dt; if (!this.on && h.ground && h.jumpCD <= 0 && this.cap < 0) { inp.jump = true; this.pre = 0; } } }
     if (this.on) { if (h.down > 0 || h.swim || h.stun > 0.3) this.stop(); else { this.passo(dt, inp); return true; } }
     this.aggiorna(dt); if (h.molle > 0) h.molle = Math.max(0, h.molle - dt * 2.6);
+    if (this.cede > 0) {   // le ginocchia cedono, poi si va giù di spalla
+      this.cede -= dt; if (!h.ground || h.down > 0 || h.swim) this.cede = 0; else { inp.mx = this.cx; inp.mz = this.cz; inp.jump = false; if (this.cede <= 0) { this.cap = 0; h.capriola = 0; h.molle = 0; h.events.push({ t: 'pk', k: 'capriola', s: 'fruscio' }); } }
+    }
     if (this.cap >= 0) {   // capriola: si va avanti da soli, il salto la chiude
       this.cap += dt; h.capriola = this.cap / 0.72; if (h.capriola >= 1 || !h.ground || h.down > 0 || h.swim || h.surf(h.x + this.cx * 0.7, h.z + this.cz * 0.7) < h.y - 1.2) { this.cap = -1; h.capriola = -1; } else { inp.mx = this.cx; inp.mz = this.cz; inp.sprint = false; inp.walk = false; if (h.capriola < 0.75) inp.jump = false; }
       return false;
@@ -323,7 +327,7 @@ export class Parkour {
     const segue = [[0, Math.max(pf, -d0 - 0.2), g + 0.09, m * 0.1], [U(ts * 0.8), Math.max(pf, -d0 - 0.2), g + 0.1, m * 0.1], [U(lerp(ts, s1, 0.5)), Math.min(-0.36, F(lerp(ts, s1, 0.5)) - 0.36), Math.max(g + 0.5, -0.24), -m * 0.12], [U(s1), -0.12, q + 0.03, -m * 0.3], [U(s2), T + 0.1, q + 0.04, -m * 0.28], [U(lerp(s2, DD, 0.6)), lerp(T + 0.1, fL - 0.28, 0.55), Math.max(gL + 0.4, P1(lerp(s2, DD, 0.6)) - 0.62), -m * 0.04], [1, fL - 0.28, gL + 0.4, m * 0.1]];
     this.A = { [-m]: via, [m]: segue }; const [ha, hb0] = this.tocca(m, c, 0.03, m * 0.27, U(ts * 0.8), U(tb0 + 0.12)), hb = Math.max(ha, Math.min(hb0, U(quando(c + 0.42)))), rit = Math.min(0.97, hb + 0.13 / DD);   // la mano tocca quando ci arriva, regge il peso finché il bacino è passato e si stacca spingendo
     this.H = { [m]: [[0, -d0 + 0.35, y0 + 0.2, m * 0.3, 0], [Math.max(0.05, ha - 0.1 / DD), Math.min(-0.1, F(ha * DD) + 0.35), 0.25, m * 0.28, 0.6], [ha, c, 0.03, m * 0.27, 1], [hb, c, 0.03, m * 0.27, 1], [rit, F(rit * DD) - 0.1, Math.max(0.2, P1(rit * DD) - 0.02), m * 0.42, 0]] };
-    this.B = { opp: -m, op: [[0, 0], [um, 0], [1, 0.55]], la: [[0, 0.3], [um * 0.8, -1.0], [U(tb0), -0.7], [1, -0.2]], az: [[0, 0.2], [um, 0.95], [U(tb0) * 0.5 + 0.5, 0.75], [1, 0.32]], lf: [[0, -0.8], [um, -0.5], [1, -0.95]] }; this.stile = 'piatta'; this.suoni = [[ha, 'mano'], [U(ts), 'fruscio'], [0.96, 'piede']]; this.primo = -m;
+    this.B = { opp: -m, op: [[0, 0], [um, 0], [1, 0.55]], la: [[0, 0.3], [um * 0.8, -1.0], [U(tb0), -0.7], [1, -0.1]], az: [[0, 0.2], [um, 0.95], [U(tb0) * 0.6 + 0.4, 0.62], [1, 0.2]], lf: [[0, -0.8], [um, -0.6], [U(tb0) * 0.5 + 0.5, -1.15], [1, -1.5]] }; this.stile = 'piatta'; this.suoni = [[ha, 'mano'], [U(ts), 'fruscio'], [0.96, 'piede']]; this.primo = -m;
   }
   // che lato appoggia (la mano sta dalla parte della gamba che spinge): dal passo in corso, così lo stacco cade sul piede a terra
   piede(ts, v) { const f = this.h.ph / 6.2832 + v * ts / 2.9; if (v < 1.5) return -this.lato; return ((f + 0.15) % 1 + 1) % 1 < 0.5 ? -1 : 1; }
@@ -416,7 +420,8 @@ export class Parkour {
   // dopo il passo del Walker: come si atterra
   atterra(v, inp) {
     const h = this.h; if (!this.attivo || v > PK.DURO || v < 4.6 || h.down > 0 || h.swim) return; const L = Math.hypot(inp.mx || 0, inp.mz || 0), s = Math.hypot(h.vx, h.vz);
-    if (v >= PK.ROTOLA && L > 0.4 && s > 0.8) { this.cap = 0; h.capriola = 0; this.cx = inp.mx / L; this.cz = inp.mz / L; h.vx = this.cx * Math.max(s, 4); h.vz = this.cz * Math.max(s, 4); h.events.push({ t: 'pk', k: 'capriola', s: 'fruscio' }); } else h.molle = clamp((v - 3.6) / 4, 0.3, 1);
+    h.molle = clamp((v - 3.6) / 4, 0.3, 1);
+    if (v >= PK.ROTOLA && L > 0.4 && s > 3.2) { this.cede = PK.CEDE; this.cx = inp.mx / L; this.cz = inp.mz / L; h.vx = this.cx * Math.max(s, 4); h.vz = this.cz * Math.max(s, 4); }
   }
 
   // ---------------------------------------------------------------- posa: dal sistema del bordo alle articolazioni (ramo clip di js/foot.js)
