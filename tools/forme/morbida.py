@@ -54,10 +54,10 @@ TRATTI = {
             dict(q=[('d', .560, .640, .012), ('d', .735, .668, .012), ('d', .737, .638, .012), ('d', .562, .610, .012)], col=LUCIDO, giu=.004, solo='fuga'),   # il trattino di luce sotto il faro
             dict(q=[('d', .570, .632, .006), ('d', .727, .658, .006), ('d', .728, .646, .006), ('d', .571, .620, .006)], pm=2, col=LAMPADA, giu=.008, solo='fuga'),
         ], targa_ant=(.560, .055),
-        # foglia lunga, tonda dentro e a punta sul parafango: una lente grande e una parabola piccola su fondo scuro, la punta arancio (tools/auto_fari.py)
+        # foglia lunga, tonda dentro e a punta sul parafango: due moduli quadri a scaletta su fondo scuro, e la freccia è un filo arancio sotto il cofano (tools/auto_fari.py)
         faro_dentro=dict(giu=.040, fondo='antracite', pezzi=[
-            dict(t='lente', p=(.655, .765), r=.060, lontana=1), dict(t='parabola', p=(.527, .728), r=.046),
-            dict(t='zona', linea=[('f', 1.43, .785), ('f', 1.38, .87, .05), ('f', 1.31, .95)], lato='fuori', fondo='ambra', giu=.014)]),
+            dict(t='lente', p=(.520, .724), rx=.066, ry=.046, quadro=5, lati=12, lontana=1), dict(t='lente', p=(.664, .763), rx=.066, ry=.052, quadro=5, lati=12),
+            dict(t='guida', lungo=(('d', .63, .82), ('f', 1.33, .88)), dentro=.016, largo=.013, luce='ambra')]),
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .46, .330, .06), ('r', .62, .300, .05), ('r', .72, .245, .03), ('r', .74, .165), ('r', 0, .165)], col=PLAST, giu=.010, lontana=1),
             dict(q=[('r', .46, .392, .01), ('r', .70, .412, .01), ('r', .705, .380, .01), ('r', .47, .364, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
@@ -111,7 +111,7 @@ TRATTI['iarda'] = variante(TRATTI['morbida'], base=dict(hr=1.53),
     maniglie=[(.165, .890), (.165, .930)], specchio=dict(p=(.912, 1.018, .705)),
     muso_ap=[
         TRATTI['morbida']['muso_ap'][0],
-        dict(q=[('d', .070, .612, .004), ('d', .20, .645, .12), ('d', .32, .683, .12), ('d', .432, .713, .003), ('d', .440, .702, .003), ('d', .33, .665, .12), ('d', .21, .626, .12), ('d', .075, .600, .004)], col=LUCIDO, giu=.012, lontana=1),   # le due ali del becco: larghe contro il faro, a punta verso il mezzo
+        dict(q=[('d', 0, .590, .03), ('d', .10, .602, .10), ('d', .24, .652, .12), ('d', .434, .712, .004), ('d', .444, .697, .004), ('d', .25, .632, .12), ('d', .11, .582, .10), ('d', 0, .570, .03)], col=LUCIDO, giu=.012, lontana=1),   # il becco: una fessura sola che scende dai due fari e sorride nel mezzo
         dict(curva=[('d', 0, .500), ('d', .12, .508), ('d', .26, .520), ('d', .40, .504), ('d', .492, .450), ('d', .505, .375), ('d', .42, .306), ('d', .24, .272), ('d', 0, .264)], col=BOCCA, giu=.034, ombra=.85, lontana=1, stecche=[(.300, .012), (.340, .012), (.380, .012), (.420, .012), (.460, .012)], scol=GRIGLIA),
         dict(q=[('d', .600, .505, .02), ('d', .765, .540, .02), ('d', .765, .440, .03), ('d', .665, .420, .03)], col=BOCCA, giu=.024, ombra=.7, fendi=(.712, .482, .034)),
     ], targa_ant=(.400, .055),
