@@ -395,7 +395,7 @@ const uIn = { value: new THREE.Vector2(0.3, 0.05) };   // luce nell'abitacolo: q
 // del sole basso e di che colore. Lo tiene setCarLevel. Un veicolo esposto al chiuso ha il suo, fermo a mezzogiorno (carMatOwn)
 const AMB = [new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 1, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3()], AMB_DENTRO = AMB.map((v) => v.clone());
 // finiture della vernice: metallo, ruvidità della base, trasparente. 0 pastello, 1 metallizzata, 2 opaca, 3 perlata (js/tinte.js)
-const VERNICE = [[0, 0.5, 1], [0.5, 0.34, 1], [0.12, 0.62, 0], [0.32, 0.3, 1]];
+const VERNICE = [[0, 0.5, 1], [0.5, 0.34, 1], [0.12, 0.62, 0.002], [0.32, 0.3, 1]];   // il trasparente dell'opaca non è zero: senza, lo shader (insideOf) cambierebbe e non si compilerebbe
 const GLSL_CAR = `
 const vec3 G_COL = vec3( 0.0050, 0.0064, 0.0058 );   // vetro: grigio appena verde, lo stesso per tutte le lastre
 const float G_F0 = 0.06, G_ROUGH = 0.06;

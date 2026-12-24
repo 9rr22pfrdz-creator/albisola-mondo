@@ -394,7 +394,7 @@ export class CarAudio {
     let on = typeof drivingSound === 'number' ? drivingSound : drivingSound ? 1 : 0;   // a piedi: il motore si sente meno allontanandosi
     const ped = !!car.S.pedal; this.pedal(car, thr, ped ? on : 0); if (ped) { on = 0; this.popT = 0; }   // in bici: niente motore, catena e ruota libera
     const vera = on; this.elettrica(car, thr, S.ev ? vera : 0); if (S.ev) { on = 0; this.popT = 0; this.boost = 0; }   // dal motore a scoppio non esce niente
-    if (die !== !!this.die) { this.die = die; this.amG.gain.setTargetAtTime(die ? 0.26 : 0.12, t, 0.05); }   // gasolio: battito più ruvido e sordo
+    const am = S.ev ? 0 : die ? 0.26 : 0.12; if (am !== (this.amV ?? 0.12)) { this.amV = am; this.amG.gain.setTargetAtTime(am, t, 0.05); }   // il battito si somma al volume del motore: a gasolio più ruvido, sulle elettriche spento
     this.osc.frequency.setTargetAtTime(f, t, tc); this.osc2.frequency.setTargetAtTime(f * 0.5, t, tc); this.sub.frequency.setTargetAtTime(f * 0.5, t, tc);
     this.am.frequency.setTargetAtTime(f * 0.25 + 3, t, tc);
     const load = Math.max(thr, 0.15), X = S.exh || 0, T = S.turbo;   // X: stadio dello scarico elaborato, T: turbina (gt58); 0 e niente di serie

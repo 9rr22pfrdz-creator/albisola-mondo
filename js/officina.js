@@ -54,8 +54,8 @@ export class Officina {
   render() {
     const H = this.H, C = this.cats(), v = H.veh(), t = H.tune(); this.cat = clamp(this.cat, 0, C.length - 1);
     $('#soName').textContent = this.name; $('#soVeh').textContent = v.n; $('#soMoney').textContent = euro(H.money());
-    const R = $('#soCat'); if (R.dataset.k !== C.map((c) => c.id).join()) {
-      R.dataset.k = C.map((c) => c.id).join(); R.textContent = '';
+    const R = $('#soCat'); if (R.dataset.k !== C.map((c) => c.n).join()) {
+      R.dataset.k = C.map((c) => c.n).join(); R.textContent = '';
       C.forEach((c, i) => { const b = el('button'); b.innerHTML = icona(c.ico) + `<span>${c.n}</span>`; b.title = c.n; b.addEventListener('click', (e) => { e.preventDefault(); this.goCat(i); }); R.appendChild(b); });
     }
     [...R.children].forEach((b, i) => { const s = i === this.cat; b.classList.toggle('sel', s); if (s && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
@@ -104,8 +104,8 @@ export class Officina {
     const ttl = B !== A ? 'Prima e dopo' : isStock(t) ? 'Di serie' : 'Com\'è adesso'; if ($('#soCT').textContent !== ttl) $('#soCT').textContent = ttl;
     for (const u of this.bars) {
       const { r } = u, q = (P) => (r.k === 'nos' && !P.nos ? 0 : clamp(r.q(P), 0.02, 1)), qa = q(A), qb = q(B), qz = q(Z), fa = r.f(A), fb = r.f(B), dir = fa === fb ? 0 : qb > qa ? 1 : -1;
-      const s = [fa, fb, qa.toFixed(3), qb.toFixed(3)].join('|'); if (u.s === s) continue; u.s = s;
-      u.a.textContent = typeof r.n === 'function' ? r.n(A) : r.n; u.v.textContent = ''; if (dir) { u.v.append(el('small', '', fa.replace(/ .*/, '')), document.createTextNode(fb)); } else u.v.textContent = fa;
+      const n = typeof r.n === 'function' ? r.n(A) : r.n, s = [n, fa, fb, qa.toFixed(3), qb.toFixed(3)].join('|'); if (u.s === s) continue; u.s = s;
+      u.a.textContent = n; u.v.textContent = ''; if (dir) { u.v.append(el('small', '', fa.replace(/ .*/, '')), document.createTextNode(fb)); } else u.v.textContent = fa;
       u.d.dataset.d = dir; const lo = Math.min(qa, qb), hi = Math.max(qa, qb);
       u.b0.style.transform = `scaleX(${(dir ? lo : qa).toFixed(4)})`; u.b1.style.left = (dir ? lo * 100 : qa * 100).toFixed(2) + '%'; u.b1.style.width = (dir ? (hi - lo) * 100 : 0).toFixed(2) + '%';
       u.m.style.left = (qz * 100).toFixed(2) + '%'; u.m.style.opacity = Math.abs(qz - qa) > 0.01 ? 1 : 0;
