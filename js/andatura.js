@@ -81,6 +81,7 @@ export class Andatura {
     } else if (!aria && this.aria) {
       this.aria = false; const h = -this.vy; this.lt = 0; this.lm = this.at > 0.12 ? clamp((h - 2.4) / 7.5, 0.06, 1) : 0; if (this.at > 0.12) this.iv -= clamp(h, 0, 10) * lerp(0.42, 0.2, sst(5, 9, h)); if (this.rc > 0.4 || this.kc < 0.5) this.f = Math.ceil(this.f); else this.f = Math.max(this.f, this.ft - 0.03);
     }
+    if (w.tocco) { const h = w.tocco; w.tocco = 0; if (!aria) { this.lt = 0; this.lm = clamp((h - 2.4) / 7.5, 0.06, 1); this.iv -= clamp(h, 0, 10) * lerp(0.42, 0.2, sst(5, 9, h)); } }   // giù dalla vela (js/velivoli.js): stessa molla di chi atterra da un salto
     if (aria) {
       this.at += dt; this.vy = w.vy; const tF = this.tf - this.at, te = w.terra ?? tF, tr = Math.min(Math.max(tF, 0), te), giu = !this.salto || (tF < 0.2 && te > Math.max(tF, 0) + 0.12) || (this.rc > 0 && w.vy < -8);
       if (this.salto) { const m = this.ft - (giu ? 0.09 : 0) - this.f; this.pr = clamp(m / Math.max(tr, 0.06), 0, 2.2); if (this.pr * dt > m) this.pr = m > 0 ? m * iv : 0; } else this.pr *= Math.exp(-7 * dt);

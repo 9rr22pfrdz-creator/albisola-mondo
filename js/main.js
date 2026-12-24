@@ -1122,11 +1122,13 @@ function updateLife(dt) {
     if (LIFE.t > 3.9) {   // al buio si va al pronto soccorso più vicino e si aspetta che i riquadri arrivino
       LIFE.H = HOSP.reduce((a, b) => Math.hypot(b.x - hero.x, b.z - hero.z) < Math.hypot(a.x - hero.x, a.z - hero.z) ? b : a);
       $('#dead').classList.remove('show'); renderer.domElement.classList.remove('dying');
-      hero.place(LIFE.H.x, LIFE.H.z, 0); hero.down = 0; hero.stun = 0; LIFE.ph = 'move'; LIFE.t = 0;
+      hero.place(LIFE.H.x, LIFE.H.z, 0); hero.down = 0; hero.stun = 0; LIFE.ph = 'move'; LIFE.t = 0; LIFE.t0 = performance.now();
     }
   } else if (LIFE.ph === 'move') {
     const H = LIFE.H; hero.x = H.x; hero.z = H.z; hero.vx = hero.vz = 0;
-    if ((world.tileAt(H.x, H.z) && world.pending() === 0 && LIFE.t > 0.6) || LIFE.t > 15) {
+    // bastano i riquadri intorno alla porta, non tutti quelli in arrivo; e il limite è in secondi veri: a scatti quelli di gioco passano molto più piano (gt63)
+    const qui = LIFE.t > 0.6 && (world.pending() === 0 ? !!world.tileAt(H.x, H.z) : [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]].every(([a, b]) => { const t = world.tileAt(H.x + a, H.z + b); return t && t.ready; }));
+    if (qui || LIFE.t > 15 || performance.now() - LIFE.t0 > 15000) {
       const sp = freeSpot(H.x, H.z) || [H.x, H.z, 0];
       hero.place(sp[0], sp[1], sp[2]); hero.hp = 100; hero.armor = 0; hero.down = 0; hero.stun = 0; hero.atk = null; hero.tired = false; hero.stamina = 1;
       ST.fyaw = sp[2]; ST.fpitch = 0.22; ST.lookT = 0; footSnap = 2;

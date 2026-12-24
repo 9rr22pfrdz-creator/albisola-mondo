@@ -295,7 +295,7 @@ export class Body {
   }
   // (gt63) caduta libera, vela e schianto: la posa intera la scrive js/lancio.js in A; qui la dissolvenza e le ossa
   libera(w, dt, ctx) {
-    const A = this.A, L = w.lancio; if (L.nuovo) { L.nuovo = false; this.first = true; this.fl = 0; } L.corpo(this, A, dt); if (this.key !== 'cl') { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = 0.2; } this.key = 'cl'; } this.kU = this.kD = 0; this.an.azzera();
+    const A = this.A, L = w.lancio; if (L.nuovo) { L.nuovo = false; this.first = true; this.fl = 0; } L.corpo(this, A, dt); if (L.ts > 0 && L.ts < 0.3) { const y = A.H[1]; this.sopra(A); A.H[1] = y + (A.H[1] - y) * (1 - sst(0.12, 0.3, L.ts)); } if (this.key !== 'cl') { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = 0.2; } this.key = 'cl'; } this.kU = this.kD = 0; this.an.azzera();
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); } this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, 1);
   }
   D_() { return PERSONA.D.bones; }

@@ -12,6 +12,7 @@ import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt63';
 import { Altimetro } from './lancio.js?v=gt63';
 import { Quota } from './quota.js?v=gt63';
 import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt63';
+import { dannoCaduta } from './rotola.js?v=gt63';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini
@@ -217,16 +218,20 @@ export class Velivoli {
     const { hero, world, audio, flash, G, hurtHero, ST } = this.C, P = this.para, f = P.step(dt, hero, world, clamp(ix, -1, 1), clamp(iy, -1, 1)); if (this.tuono && P.u > 0.12) { this.tuono = false; audio.whoosh && audio.whoosh(1.3); audio.thud(1.4); if (!this.C.calmo) this.cam.botta = 1; }
     if (!f) return null; ST.fpitch = clamp(ST.fpitch, -0.3, 1.2); G.st.cadH = Math.max(G.st.cadH || 0, P.cad || 0);
     // quanto si batte: soprattutto la discesa, e quello che si striscia oltre una corsa. In acqua, da molto in alto, è come il cemento
-    const vv = f.v + 0.35 * Math.max(0, f.vo - 11), d = f.acqua ? (vv > 17 ? 0.32 * (vv - 17) ** 2 : 0) : vv > 9.8 ? 0.9 * (vv - 9.8) ** 2 + (f.vela ? 6 : 0) : vv > 6.5 && f.vela ? 4 * (vv - 6) : 0;
+    // chi arriva di striscio (lanciato basso da un mezzo che corre) rotola con la velocità che ha, col danno di chi si butta da un'auto (js/rotola.js)
+    const rade = !f.acqua && hero.rotola && f.vo > (f.vela ? 11 : 8) && f.vo > 0.5 * f.v, vv = f.v + 0.35 * Math.max(0, f.vo - 11), d = rade && !(f.vela && f.vo < 14) ? 0.9 * Math.max(0, f.v - 9.8) ** 2 + dannoCaduta(f.vo) : f.acqua ? (vv > 17 ? 0.32 * (vv - 17) ** 2 : 0) : vv > 9.8 ? 0.9 * (vv - 9.8) ** 2 + (f.vela ? 6 : 0) : vv > 6.5 && f.vela ? 4 * (vv - 6) : 0;
     if (f.acqua) audio.splash(Math.min(9, 2.5 + f.v * 0.25)); else audio.step(Math.min(2.5, 1.2 + f.v * 0.08));
     if (f.vela && d < 100) { G.st.paraOk = (G.st.paraOk || 0) + (f.v < 7 ? 1 : 0); flash(f.acqua ? 'In acqua' : f.v < 2.8 ? 'In punta di piedi' : d > 0 ? 'Atterraggio duro' : 'A terra'); }
+    if (rade && !this.C.morto()) { audio.thud(Math.min(5, 1.5 + f.vo * 0.12)); if (!this.C.calmo) ST.shake = Math.min(0.7, d / 160); hero.rotola(P.vx, P.vz, 0); hurtHero(d, 'fall'); if (!f.vela) flash('Il paracadute non era aperto'); return f; }
     if (d > 45 && !this.C.morto()) { audio.thud(3); if (!f.acqua) { audio.smash(6, 0.4); if (!this.C.calmo) ST.shake = Math.min(0.9, d / 160); } hero.down = hero.downT = 2.4; hero.stun = 2.4; P.schianto(hero, world, f); hurtHero(d, 'fall'); if (!f.vela) flash(f.acqua ? 'Da quell\'altezza l\'acqua è cemento' : 'Il paracadute non era aperto'); return f; }
     if (d > 0) hurtHero(d, 'fall'); if (f.acqua || hero.down > 0) return f;
     // giù coi piedi: piano si corre via la velocità che resta, più forte capriola
-    const l = f.vo || 1, mx = P.vx / l, mz = P.vz / l; if (hero.pk && (f.v > 6.2 || f.vo > 9.6)) hero.pk.atterra(clamp(f.v, 7.3, 9.4), { mx, mz }); else { this.via_ = { t: 0, T: clamp((f.vo - 1.5) * 0.16, 0, 1), mx, mz }; if (hero.pk) hero.molle = clamp(f.v / 6, 0.15, 0.9); } return f;
+    // (a piombo non si rotola: ci si accoscia, e se la botta è forte si resta giù un momento)
+    const l = f.vo || 1, mx = P.vx / l, mz = P.vz / l; if (hero.pk && f.vo > 4 && (f.v > 6.2 || f.vo > 9.6)) hero.pk.atterra(clamp(f.v, 7.3, 9.4), { mx, mz }); else { hero.tocco = f.v; if (f.v > 7) hero.stun = clamp((f.v - 6) * 0.11, 0.1, 0.8); else this.via_ = { t: 0, T: clamp((f.vo - 1.5) * 0.16, 0, 1), mx, mz }; if (hero.pk) hero.molle = clamp(f.v / 6, 0.15, 1); } return f;
   }
   // i passi di corsa dopo l'atterraggio, finché non si tocca un comando: al posto della levetta (BOARD.inp in main)
-  corsa(dt, L) { const c = this.via_; if (!c) return null; c.t += dt; if (c.t >= c.T || L > 0.2 || this.C.hero.swim) { this.via_ = null; return null; } const k = 1 - 0.75 * c.t / c.T; return { mx: c.mx * k, mz: c.mz * k, sprint: false, walk: false, jump: false, pk: 0 }; }
+  corsa(dt, L) { const c = this.via_; if (!c) return null; c.t += dt; if (c.t >= c.T || L > 0.2 || this.C.hero.swim) { this.via_ = null; return null; } const h = this.C.hero, v = Math.hypot(h.vx, h.vz), q = 0.5 + v * 0.22; if (h.ground && this.C.world.surfaceAt(h.x + c.mx * q, h.z + c.mz * q, h.y + 0.5) < h.y - 1.3) { this.via_ = null; h.vx *= 0.15; h.vz *= 0.15; return null; }   // sul ciglio di un tetto ci si pianta: la rincorsa non butta di sotto
+    const k = 1 - 0.75 * c.t / c.T; return { mx: c.mx * k, mz: c.mz * k, sprint: false, walk: false, jump: false, pk: 0 }; }
   // ---------- rimesso a posto: il campo (o l'eliporto) più vicino; gli aerei in testa pista, pronti a partire. [x, z, yaw, y] o null
   casa(veh, x, z) {
     const v = VEHICLES[veh], R = []; if (v.heli) { for (const c of this.campi) for (const p of c.eliporti || []) if (this.libero({ x: p.x, z: p.z, o: null })) R.push([p.x, p.z, p.yaw || 0, p.y, p.tetto]); }
