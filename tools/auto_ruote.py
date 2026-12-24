@@ -19,7 +19,7 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
         for q, x, col, z, m in ((r, h, GOMMA, 0, n), (c * 1.02, h + .004, tuple(int(v * .54) for v in D['col']), 1, 6)): p = [f(i / m * 2 * math.pi + math.pi / m, q, x) for i in range(m)]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, m - 1)], col=col, pez=z)
         return Z
     hi = liv == 'guidata'; n = 24 if hi else 14
-    if hi: giro(Z, [(h * .80, c), (h * 1.0, c + (r - c) * .45), (h * .84, r - .003), (-h * .84, r - .003), (-h * .92, c)], n, col=GOMMA, liscia=62)
+    if hi: giro(Z, [(h * .80, c), (h * 1.0, c + (r - c) * .45), (h * .84, r - .003), (-h * .84, r - .003)], n, col=GOMMA, liscia=62); p = [f(i / n * 2 * math.pi, r - .003, -h * .84) for i in range(n)]; Z.add([[p[0], p[i], p[i + 1]] for i in range(1, n - 1)], col=GOMMA)   # di dietro è chiusa e piatta: non si vede mai per intero
     else: giro(Z, [(h * .84, c), (h * .96, r - .022), (h * .62, r), (-h * .9, r - .004)], n, col=GOMMA, liscia=60)
     xb = h * .84; fondo = h * .15
     if hi: giro(Z, [(fondo, c * .90), (xb, c * .955), (h * .80, c + .001)], n, col=D['bordo'], pez=1, liscia=40)

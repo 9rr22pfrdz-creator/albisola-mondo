@@ -94,7 +94,7 @@ TRATTI['utilitaria_s'] = variante('utilitaria',
         dict(q=[('r', .56, .470, .01), ('r', .74, .485, .01), ('r', .745, .455, .01), ('r', .575, .438, .01)], pm=3, col=(120, 12, 16), giu=.004),
     ], alette=(.13, .30), alette_su=.33,
     scarico=[dict(x=.47, y=.262, z=.018, r=.037, ovale=1.25, doppio=True)], ala=dict(x=.56, lungo=.215, scende=.008, h=.030, davanti=.12),
-    specchio=dict(col=LUCIDO), faro_dentro=dict(fondo=LUCIDO), ruota='doppie5', larga_ruota=.225, quota_cerchio=.73, ruota_dentro=.108, pinza=(172, 24, 26))
+    specchio=dict(col=LUCIDO), faro_dentro=dict(fondo=LUCIDO), ruota='doppie5', larga_ruota=.225, quota_cerchio=.73, ruota_dentro=.118, pinza=(172, 24, 26))
 
 PIEGA = .055   # quanto sotto la piega della fiancata la lamiera è più rientrata
 # ---- corpo a due volumi: fianco, muso, coda, e sopra il più alto fra cofano e abitacolo; ogni coppia si incontra con uno smusso.
@@ -251,7 +251,7 @@ class Auto:
             for a, b, w in ((0, i, 0), (i, j, 1), (j, len(arc) - 1, 0)):
                 if b > a: s.Z.rete(np.stack([L[a:b + 1], arc[a:b + 1]]), buio=.5, **(dict(pm=1) if w else dict(pm=0, col=PLAST)))
             k = np.arange(0, len(arc), 2 if s.K['minuti'] else 1); k = k if k[-1] == len(arc) - 1 else np.append(k, len(arc) - 1); M = M[k]; N = M.copy(); N[:, 0] = xi; s.Z.rete(np.stack([N, M]), pm=0, col=NERO, buio=.6)
-            q = np.array([xi, y1, zc]); s.Z.add([[q, a, b] for a, b in zip(N, N[1:])], pm=0, col=NERO, buio=.5)
+            q = np.array([xi, y1, zc]); s.Z.add([[q, b, a] for a, b in zip(N, N[1:])], pm=0, col=NERO, buio=.5)
         if s.K.get('lontana'): return s.Z.quad((0, y1, S.F - .15), (0, y1, -S.F + .15), (.74, y1, -S.F + .50), (.74, y1, S.F - .50), pm=0, col=NERO, buio=.5)
         rz = lambda L, f: s.Z.rete(np.stack([[f(p) for p in L], L]), pm=0, col=NERO, buio=.5); za, zp, ra = S.za, S.zp, S.arco
         rz(sfoltisci(s.gm, .03), lambda p: (min(p[0], xi), y1, za + ra - .01)); rz(sfoltisci(s.so, .03), lambda p: (xi, y1, p[2])); rz(sfoltisci(s.gc[::-1], .03), lambda p: (min(p[0], xi), y1, zp - ra + .01)); s.Z.quad((0, y1, za + ra), (0, y1, zp - ra), (xi, y1, zp - ra), (xi, y1, za + ra), pm=0, col=NERO, buio=.5)

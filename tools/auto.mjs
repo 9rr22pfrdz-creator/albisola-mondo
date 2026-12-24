@@ -22,6 +22,7 @@ PR.forEach((v, i) => { if (H.forme[v.P.mod]) si([V.vehHi(v.i)[0].geo, V.vehLo(v.
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), vetro = (pm) => pm > 5.5 && pm < 7;
 // triangoli [ax..cz, pm, pezzo] di una geometria indicizzata
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
+const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
 const usate = new Set();
 for (const v of VEHICLES) {
   if (v.hero || v.two || v.boat || v.plane || !H.forme[v.P.mod]) continue; usate.add(v.P.mod);
@@ -80,7 +81,7 @@ for (const v of VEHICLES) {
     const spo = P.W - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
   // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre). Vetri e ruote coprono
-  for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(A.alaDiSerie(m) ? [['alettone di serie', A.alaDiSerie(m), 0.05]] : [])]) {
+  for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(ala ? [['alettone di serie sulla scocca', insieme(drive, ala), 0.01]] : [])]) {
     const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = I.length, S = 0.03, N = 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
     for (const [ax, vs] of [[1, 1], [0, 1], [0, -1], [2, 1], [2, -1]]) {   // proiezione dritta su una griglia di 3 cm: in ogni casella resta la faccia più vicina a chi guarda (che sta dal lato vs)
       const u = (ax + 1) % 3, w = (ax + 2) % 3; z.fill(-1e9); chi.fill(-1);
