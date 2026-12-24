@@ -72,7 +72,9 @@ const COM = [
     ['Abbassa il muso', 'W|↑', 'Levetta sinistra su', 'Levetta spinta in su'],
     ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Timone', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
-    ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Buttati giù, in caduta libera', 'F', 'Y', '@paracadute LANCIO'],
+    ['Cadendo: vira, picchiata, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', 'Y A', '@paracadute APRI'],
     ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, da fermo', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
@@ -86,7 +88,9 @@ const COM = [
     ['Avanti e indietro', 'W S|↑ ↓', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Gira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
     ['Spostati di lato', 'Q E', 'LB RB', 'I due pulsanti DI LATO, tenuti premuti'],
-    ['Lanciati col paracadute, sopra i 60 metri', 'F F', 'Y Y', '@paracadute due volte'],
+    ['Buttati giù, in caduta libera', 'F', 'Y', '@paracadute LANCIO'],
+    ['Cadendo: vira, picchiata, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', 'Y A', '@paracadute APRI'],
     ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
     ['Scendi, una volta posato', 'F|Invio', 'Y', '@scendi'],
     ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
@@ -113,7 +117,7 @@ const righe = (i, o) => COM[i][2].map((r) => {
 
 // voci di statRows (js/hud.js) divise per argomento; quelle che non sono qui finiscono in «Altro», così non se ne perde nessuna
 const GRUPPI = {
-  guida: ['Strada in auto', 'In barca', 'In volo', 'Quota più alta', 'Velocità in volo', 'Lanci col paracadute', 'Velocità massima', 'Volo più lungo in auto', 'Salto più lungo', 'Salto più alto', 'Impennata più lunga', 'Derapata più lunga', 'Acrobazie pagate', 'Giri in volo', 'Oggetti abbattuti', 'Auto finite in mare', 'Pedoni investiti', 'Volte sceso dall\'auto', 'Veicoli presi'],
+  guida: ['Strada in auto', 'In barca', 'In volo', 'Quota più alta', 'Velocità in volo', 'Lanci col paracadute', 'Caduta libera più lunga', 'Velocità massima', 'Volo più lungo in auto', 'Salto più lungo', 'Salto più alto', 'Impennata più lunga', 'Derapata più lunga', 'Acrobazie pagate', 'Giri in volo', 'Oggetti abbattuti', 'Auto finite in mare', 'Pedoni investiti', 'Volte sceso dall\'auto', 'Veicoli presi'],
   piedi: ['Strada a piedi', 'A nuoto', 'Salti a piedi', 'Pasti e consumazioni', 'Capi di vestiario comprati', 'Notti dormite', 'Pedoni stesi a pugni', 'Colpi sparati', 'Esplosivi lanciati', 'Pedoni abbattuti con le armi', 'Pedoni uccisi', 'Interventi dell\'ambulanza', 'Passanti rapinati', 'Negozi rapinati', 'Ricoveri al pronto soccorso'],
   soldi: ['Soldi', 'Guadagni dalle gare', 'Guadagni da acrobazie', 'Veicoli consegnati al Ricettatore', 'Veicoli comprati dai concessionari', 'Veicoli venduti ai concessionari', 'Case comprate'],
 };

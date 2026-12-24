@@ -215,6 +215,7 @@ export class Body {
 
   // ---- un fotogramma: sceglie le mosse dallo stato del Walker, le mescola al burattino, appoggia i piedi, muove le ossa
   update(w, dt, ctx = {}) {
+    if (w.lancio) { dt = Math.min(dt, 0.1); this.t += dt; this.libera(w, dt, ctx); return; }   // (gt63)
     dt = Math.min(dt, 0.1); this.t += dt; const t = this.t, sp = w.speed || 0, A = this.A, C = this.C, S = this.S, ov = this.over, arm = w.arm && w.arm.k !== 'fist' ? w.arm : null, D = PERSONA.D, clip = (n) => D.clips[n];
     let kU = 0, kD = 0, key = 'g', H0 = null; const still = 1 - Math.min(1, sp / 0.9);
     const full = w.clip || w.cower || w.hands || w.kneel || w.ride || ov.all; let death = -1;
@@ -272,6 +273,12 @@ export class Body {
     if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); }
     this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, death);
   }
+  // (gt63) caduta libera, vela e schianto: la posa intera la scrive js/lancio.js in A; qui la dissolvenza e le ossa
+  libera(w, dt, ctx) {
+    const A = this.A, L = w.lancio; if (L.nuovo) { L.nuovo = false; this.first = true; this.fl = 0; } L.corpo(this, A, dt); if (this.key !== 'cl') { if (!this.first) { copy(this.F, this.V); this.fl = this.fade = 0.2; } this.key = 'cl'; } this.kU = this.kD = 0; this.landT = 9; this.airT = 0; this.mv = 0;
+    if (this.fl > 0) { this.fl -= dt; const f = clamp(this.fl / this.fade, 0, 1); mixp(A, A, this.F, f * f * (3 - 2 * f)); } this.first = false; copy(this.V, A); this.solve(w, dt, A, ctx, 1);
+  }
+  D_() { return PERSONA.D.bones; }
   // solo il busto dal burattino, con le gambe della mossa: l'orientamento del petto è quello del burattino nel mondo, non rispetto alle anche
   torso(A, B, M) {
     this.chestTo(A, this.PQ[BI.sp3], this.kU); const i1 = BI.sp1, i2 = BI.sp2, i3 = BI.sp3;
@@ -318,3 +325,4 @@ export class Body {
   at(n) { return this.WP[BI[n]].slice(); }
 }
 const copyq = (o, a) => { o[0] = a[0]; o[1] = a[1]; o[2] = a[2]; o[3] = a[3]; return o; }, nrmq = (q) => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return q.map((v) => v / l); };
+export { BI, qmul, qax, qnl, qrot, qinv, qdir, ik2, add, sub, nrm, cross };   // per js/lancio.js (gt63)

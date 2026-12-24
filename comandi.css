@@ -54,6 +54,16 @@ body.foot #sug{bottom:calc(20px + var(--sB))}
 #sug div{display:flex;align-items:center;gap:9px;background:var(--lastra);padding:6px 12px 6px 8px;border-radius:5px;animation:sale .22s ease-out}
 body.touch #sug{display:none}
 
+/* ---- altimetro del paracadutista (js/lancio.js, gt63): quota e velocità; sopra, APRI quando è il momento */
+#cad{position:absolute;left:50%;bottom:calc(20px + var(--sB));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:9px;font-variant-numeric:tabular-nums}
+#cad.show{display:flex}body.morto #cad{display:none}
+#cadN{display:grid;grid-template-columns:auto 30px auto 40px;align-items:baseline;column-gap:5px;text-shadow:var(--omb)}
+#cadN b{font:700 26px/1 var(--cifre);text-align:right;min-width:62px}#cadN b~b{font-size:19px;min-width:40px;opacity:.9}#cadN small{font:600 13px/1 var(--cifre);opacity:.85}
+#cadA{visibility:hidden;display:flex;align-items:center;gap:8px;padding:7px 15px 7px 9px;border-radius:6px;background:var(--giallo);color:var(--notte);font:700 20px/1 var(--titoli)}
+body.touch #cadA .tasto{display:none}body.touch #cadA{padding:7px 14px}
+#cad.ora #cadA,#cad.subito #cadA{visibility:visible}#cad.subito #cadA{background:var(--rosso);color:#fff;animation:lowcad .28s infinite alternate}#cad.subito #cadN b:first-child{color:#ff8a78}
+@keyframes lowcad{from{opacity:1}to{opacity:.55}}
+
 /* ---- colonna delle informazioni: navigatore, gara, proposta, esito, consigli */
 #info{position:fixed;z-index:7;pointer-events:none;color:var(--smalto);left:0;right:0;top:calc(14px + var(--sT));display:flex;flex-direction:column;align-items:center;gap:8px}
 #info>*{box-sizing:border-box;flex:none}
@@ -246,6 +256,8 @@ body.foot #steerZone,body.foot .pz,body.tilt #steerZone{display:none}
 body:not(.foot) #azP{display:none}
 #azP .tondo{position:absolute;right:calc(var(--x) + var(--sR));bottom:calc(var(--y) + var(--sB))}
 #azP #bAtk{--x:18px;--y:18px;width:86px;height:86px}#bAtk svg{width:54px;height:35px;display:block;pointer-events:none}#bAtk svg.ico{width:42px;height:42px}
+/* (gt63) lanciati da un velivolo: un pulsante solo e grande, dove a piedi c'è il colpo; e l'altimetro in basso al centro */
+#azP #bApri{--x:18px;--y:22px;width:112px;height:112px;background:var(--cobalto);box-shadow:inset 0 0 0 3px var(--smalto);font-size:16px;font-weight:700}#bApri .ico{font-size:46px}#azP #bApri.on{background:var(--smalto)}body:not(.cade) #bApri{display:none}
 #azP #bRun{--x:112px;--y:14px;width:68px;height:68px}
 #azP #bJump{--x:102px;--y:92px;width:64px;height:64px}
 #azP #bAim{--x:22px;--y:114px;width:66px;height:66px}#bAim .ico{font-size:32px}
