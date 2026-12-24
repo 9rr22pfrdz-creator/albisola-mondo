@@ -34,7 +34,7 @@
 #   fianchi  [(z, curva)...]: il profilo del fianco che cambia lungo l'auto, al posto di `fianco`. baule=[(d, y)...], baule_bombe: il terzo volume, sopra la linea del tetto che scende (d come in `tetto`: metri dal muso)
 #   cabina   (con baule) dict(z=[(z, x)...], ripida, sfuma, gola): da x in fuori il tetto scende (ripida: metri per metro) sulle spalle del baule e in pianta si stringe a goccia; gola: quanto è morbido l'incontro
 #   dorso=1  dalla fine del tetto (tetto_fine) allo spigolo della coda è tutta pelle vista dall'alto: cofano del motore, coda spiovente, baule. Lo spigolo si trova da solo (spigolo_coda: il suo raggio) e `portellone` comincia da lì.
-#     Lì sopra: `lunotto` in punti 't' (lunotto_bordo: larghezza del bordo nero); `coperchio` in punti 't' (il pezzo 8), dal mezzo davanti al fianco: o arriva allo spigolo, e portellone_giu lo continua sulla coda, o si richiude sulla mezzeria;
+#     Lì sopra: `lunotto` in punti 't' (lunotto_bordo: larghezza del bordo nero); `coperchio` in punti 't' (il pezzo 8), dal mezzo davanti al fianco: o arriva allo spigolo, e portellone_giu lo continua sulla coda, o si richiude sulla mezzeria; coperchio_fine: di quanto stringere la tolleranza del suo orlo (.4: più punti, dove scavalca le gobbe; per una voce delle aperture lo stesso fa `fine`);
 #     dorso_ap aperture in punti 't' (lamelle, vetro sul motore; prima=1: disegnata sotto il lunotto)
 #   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. canalina=0: tetto senza canalina
 #   motore   'ant' (di norma), 'cen', 'post', 'ele': dove sta: davanti c'è allora un baule di moquette. motore_col=(testa, blocco): i colori; motore_vista=1: sotto un vetro, si tiene anche nella vicina
@@ -61,7 +61,7 @@ OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari mezzeria coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
-    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste""".split())
+    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -470,7 +470,7 @@ class Auto:
         s.semina(f, AL, np.arange(0, s.P['W'] - .015, .13 * n), np.arange(round(z0 + .06, 4), z1, .15 * n), .05 * n)
         if K['fuga']: f.linea(s.d1)
         if T.get('coperchio'):
-            c = s.sf(s.lin(T['coperchio'], AL)); c[-1] = s.cp if s.cp is not None else c[-1]; j = [] if s.cp is None else s.df[:int(np.linalg.norm(s.df - s.cp, axis=1).argmin()) + 1][::-1]; f.pezzo(unisci(c, j) if len(j) else c, 8)
+            c = sfoltisci(s.lin(T['coperchio'], AL), K['tol'] * (T.get('coperchio_fine', 1) if K['fuga'] else 1)); c[-1] = s.cp if s.cp is not None else c[-1]; j = [] if s.cp is None else s.df[:int(np.linalg.norm(s.df - s.cp, axis=1).argmin()) + 1][::-1]; f.pezzo(unisci(c, j) if len(j) else c, 8)
         s.aperture(f, [a for a in L if a.get('prima')], AL)
         if T.get('lunotto') and T['lunotto'][0][0] == 't': s.lunotto(f, AL)
         s.aperture(f, [a for a in L if not a.get('prima')], AL)
@@ -515,7 +515,7 @@ class Auto:
                 x, y, rx, ry, k = (*a['ovale'], 2.)[:5]; mezza = abs(x + dx) < 1e-9 and t in 'dr'; w = np.linspace(math.pi / 2, -math.pi / 2, 17) if mezza else np.arange(32) / 32 * 2 * math.pi; e = lambda v: np.sign(v) * np.abs(v)**(2 / k); q = [(t, max(0., x + dx + rx * float(e(np.cos(u)))) if mezza else x + dx + rx * float(e(np.cos(u))), y + dy + ry * float(e(np.sin(u)))) for u in w]
             else: q = [(p[0], p[1] + dx, p[2] + dy, *p[3:]) for p in a.get('q') or a['curva']]
             if 'curva' in a: q = s.morbida(np.array([vista.a2([s.p(p)])[0] for p in q]), vista, abs(q[0][1]) < 1e-9 and abs(q[-1][1]) < 1e-9 and t in 'dr')
-            q = Contorno(q); q.fine = .4 if 'ovale' in a or 'curva' in a else 1.; out.append(q)   # il tondo si vede: più punti
+            q = Contorno(q); q.fine = a['fine'] if 'fine' in a and not s.K.get('lontana') else .4 if 'ovale' in a or 'curva' in a else 1.; out.append(q)   # il tondo si vede: più punti
         return out
     def morbida(s, q, vista, mezza):   # curva morbida per i punti dati (Catmull-Rom); mezza: agli estremi arriva dritta sulla mezzeria
         u = math.pi if vista.dietro else 0.; g = np.concatenate([[[2 * u - q[1][0], q[1][1]]], q, [[2 * u - q[-2][0], q[-2][1]]]]) if mezza else np.concatenate([q[-1:], q, q[:2]]); out = []
@@ -716,9 +716,10 @@ class Auto:
         if a['paratie']:
             h = a['paratie']; w = .008; q = [(-.03, -h * .55), (k + .03, -h * .45), (k + .03, h * .55), (.02, h * .35)]; A, B = [np.array([(a['x'] + e, y0 - a['cala'] + v, z0 - u) for u, v in q]) for e in (w, -w)]; s.A.quad(*A, pez=pz, **c); s.A.quad(*B[::-1], pez=pz, **c)
             if not lont: s.A.rete(np.stack([B, A]), chiusa=True, liscia=10, pez=pz, **c)
-        for x in a['montanti'] if not lont else ():
+        for x in a['montanti']:
             w = a['largo_m'] / 2; z1 = z0 - k * a.get('sotto', .45); zz = [z1 + .055, z1 - .045]; giu = [float(s.S.punto(AL, [(x, z)])[0][1]) - .012 for z in zz]; su = [y0 + float(np.interp(z0 - z, [p for p, _ in sez[:4 if hi else 3]], [q for _, q in sez[:4 if hi else 3]])) - t * .5 - a['cala'] * (x / a['x'])**2.5 for z in zz]
-            A, B = [np.array([(x + e, giu[0], zz[0]), (x + e, giu[1], zz[1]), (x + e, su[1], zz[1]), (x + e, su[0], zz[0])]) for e in (w, -w)]; s.A.quad(*A, pez=pz, col=a['mcol']); s.A.quad(*B[::-1], pez=pz, col=a['mcol']); s.A.rete(np.stack([B, A]), chiusa=True, liscia=10, pez=pz, col=a['mcol'])
+            A, B = [np.array([(x + e, giu[0], zz[0]), (x + e * (not lont), giu[1], zz[1]), (x + e * (not lont), su[1], zz[1]), (x + e, su[0], zz[0])]) for e in ((w, -w) if not lont else (.016, -.016))]   # da lontano un cuneo con lo spigolo dietro: due facce, che si vedono di fianco e da dietro
+            s.A.quad(*A, pez=pz, col=a['mcol']); s.A.quad(*B[::-1], pez=pz, col=a['mcol']); lont or s.A.rete(np.stack([B, A]), chiusa=True, liscia=10, pez=pz, col=a['mcol'])
     def pinna(s, a):   # una lama in piedi per il lungo, che nasce dalla pelle: filo [(z, y[, z al piede])...] il suo orlo alto, dal davanti all'indietro; x: 0 una sola in mezzo, se no una per parte. È lamiera della scocca, non alettone: segue il pezzo su cui sta (pezzo) e resta quando l'officina cambia l'ala
         a = {**dict(x=0., spessa=.030, col=None), **a}; c = dict(pm=1) if a['col'] is None else dict(pm=0, col=a['col']); w = a['spessa'] / 2; G = []; pz = a.get('pezzo', 8 if not s.do or s.cp is not None else 0); lati = (1,) if a['x'] < 1e-6 else (1, -1)
         F = np.array([(p[0], s.q(p[1]), p[2] if len(p) > 2 else p[0]) for p in a['filo']]); F = F if not s.K.get('lontana') or len(F) < 4 else F[sorted({0, int(F[:, 1].argmax()) // 2, int(F[:, 1].argmax()), len(F) - 1})]

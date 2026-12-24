@@ -61,7 +61,6 @@ TRATTI = {
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .46, .330, .06), ('r', .62, .300, .05), ('r', .72, .245, .03), ('r', .74, .165), ('r', 0, .165)], col=PLAST, giu=.010, lontana=1),
             dict(q=[('r', .46, .392, .01), ('r', .70, .412, .01), ('r', .705, .380, .01), ('r', .47, .364, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
-            dict(ovale=(0, .930, .030, .030), pm=1, col=BIANCO, giu=-.004, mpm=1, muro=BIANCO, solo='minuti'),
         ], targa_post=dict(y=.545, tasca=[('r', 0, .630), ('r', .300, .626, .02), ('r', .322, .466, .02), ('r', 0, .462)], pm=0, col=PLAST),
         fanale_dentro=dict(col=(104, 8, 13), bordo=.006, sporge=.012, vivo=(226, 30, 36), anelli=[(.668, 1.026, .036)], strisce=[
             dict(lungo=(('f', -1.655, .990), ('f', -1.500, 1.300)), da=.011, a=.027, col=(218, 26, 32), solo='minuti'),

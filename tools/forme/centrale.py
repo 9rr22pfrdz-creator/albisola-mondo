@@ -64,9 +64,9 @@ TRATTI['solleone_a'] = variante(TRATTI['centrale'], tetto_fine=-.395, vetri=None
         dict(t='lente', p=(.645, .625), rx=.044, ry=.021, quadro=5, lati=12, lontana=1), dict(t='lente', p=(.768, .672), rx=.044, ry=.021, quadro=5, lati=12),
         dict(t='guida', linea=[('d', .660, .683), ('d', .730, .715)], largo=.013), dict(t='guida', linea=[('d', .756, .727), ('d', .834, .760)], largo=.013)])],
     dorso_ap=[
-        dict(q=[('t', 0, -.399), ('t', .60, -.399, .02), ('t', .755, -.415, .03), ('t', .70, -.60, .12), ('t', .40, -.80, .20), ('t', 0, -.74)], col=NERO, giu=-.006, lontana=1),
+        dict(q=[('t', 0, -.399), ('t', .60, -.399, .02), ('t', .755, -.415, .03), ('t', .70, -.60, .12), ('t', .40, -.80, .20), ('t', 0, -.74)], col=NERO, giu=-.006, lontana=1, fine=.45),
         dict(q=[('t', 0, -.52), ('t', .30, -.53), ('t', .60, -.51), ('t', .60, -.525), ('t', .30, -.546), ('t', 0, -.536)], col=(42, 42, 45), giu=-.010, solo='minuti'),
         dict(q=[('t', 0, -1.30), ('t', .20, -1.29, .03), ('t', .155, -1.62, .05), ('t', 0, -1.64)], col=NERO, giu=.03, stecche=[(-1.35 - .058 * i, .028) for i in range(5)], spm=1, scol=BIANCO, sgiu=.05, vicina=1)],
-    coperchio=[('t', 0, -.80), ('t', .40, -.86, .20), ('t', .72, -.655, .05), ('t', .62, -1.72, .12), ('t', 0, -1.78)],
+    coperchio=[('t', 0, -.80), ('t', .40, -.86, .20), ('t', .72, -.655, .05), ('t', .62, -1.72, .12), ('t', 0, -1.78)], coperchio_fine=.45,   # l'orlo e l'imbottitura scavalcano le due gobbe
     vicina=dict(torce=22, corda=.060),
     guidata=dict(torce=6, corda=.021, tol=.0045, passo=2, arco=17, file=(.26, .36, .48, .62, .75, .90), muso=(.23, .31, .40, .50, .58, .67, .76, .84), coda=(.23, .32, .42, .52, .60, .67, .75, .84, .94, 1.1)))
