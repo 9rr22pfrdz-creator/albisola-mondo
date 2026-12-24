@@ -17,7 +17,7 @@
 //   p prezzo (0 per il rifugio), free 1 rifugio, town, sea 1 lungomare, cen 1 centro, st via }
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const meta = JSON.parse(fs.readFileSync(path.join(root, 'data/meta.json')));
 const net = JSON.parse(fs.readFileSync(path.join(root, 'data/net.json')));
@@ -81,7 +81,7 @@ function seaDist(x, z) {
   return best;
 }
 const shopNear = (x, z, R) => shops.reduce((k, p) => k + (Math.abs(p[0] - x) < R && Math.abs(p[1] - z) < R && Math.hypot(p[0] - x, p[1] - z) < R ? 1 : 0), 0);
-const towns = zones.filter((q) => q.r === 0);
+const { zoneAt } = await import(pathToFileURL(path.join(root, 'js/hud.js')).href);   // (gt63) il comune dai confini veri
 const centers = Object.keys(TOWN).map((n) => zones.find((q) => q.n === n));
 
 // i portoni possibili di un palazzo d'abitazione: uno per lato d'abitazione su strada, nella campata libera più vicina al centro.
@@ -118,7 +118,7 @@ for (const [t, B] of tiles) for (const b of B) {
   let best = null; for (const d of doorsOf(b)) if (!best || d.L > best.L) best = d;
   if (!best) continue;
   const floors = floorsOf(b);
-  let town = null, td = 1e9; for (const q of towns) { const dd = Math.hypot(q.x - best.x, q.z - best.z); if (dd < td) { td = dd; town = q; } }
+  const zn = zoneAt(zones, best.x, best.z), town = zn && { n: zn.town || zn.name };
   if (!town || !TOWN[town.n]) continue;
   const sn = shopNear(best.x, best.z, 150); if (sn < 6) continue;
   const cd = Math.min(...centers.filter((q) => TOWN[q.n] === TOWN[town.n]).map((q) => Math.hypot(q.x - best.x, q.z - best.z)));
