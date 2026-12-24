@@ -17,7 +17,8 @@ export function passoVisto(d, max) {
 // giro, si ripete il chiaro e scuro del cerchio. V: vertici delle ruote (segnaRuota), e si guarda la prima; senza, geo è una ruota sola centrata
 // nell'origine. 0: liscia, girando non si vede niente
 const QUOTA = 0.38, LISCIA = 0.45, _z = new Float64Array(42), raggio = (p) => { let R = 0; for (let i = 1; i < p.length; i += 3) R = Math.max(R, p[i]); return R; };
-function razze(geo, V, c = geo.attributes.color.array) {
+// min: quanto deve spiccare il disegno per contare
+function razze(geo, V, min, c = geo.attributes.color.array) {
   const p = geo.attributes.position.array, I = geo.index && geo.index.array, N = I ? I.length : p.length / 3; let q0 = 0; if (V) { while (q0 < V.length && !V[q0 + 3]) q0 += 4; if (q0 >= V.length) return 0; }
   const X = V ? V[q0] : 0, Y = V ? V[q0 + 1] / 1000 : 0, Z = V ? V[q0 + 2] / 1000 : 0, R = V ? Y : raggio(p); _z.fill(0); let tot = 0;
   for (let q = 0; q < N; q += 3) {
@@ -32,11 +33,11 @@ function razze(geo, V, c = geo.attributes.color.array) {
     }
   }
   const F = (k) => Math.hypot(_z[k * 2], _z[k * 2 + 1]); let m = 0; for (let k = 3; k < 21; k++) m = Math.max(m, F(k));
-  if (m > tot * 0.05) for (let k = 3; k < 21; k++) if (F(k) > m * 0.35) return k;
+  if (m > tot * min) for (let k = 3; k < 21; k++) if (F(k) > m * 0.35) return k;
   return 0;
 }
 const passoDi = (n) => (n ? Math.min(LISCIA, QUOTA * GIRO / n) : LISCIA);
-export function passoMax(geo) { if (!geo || !geo.attributes || !geo.attributes.color) return LISCIA; const U = geo.userData; return U.passo || (U.passo = passoDi(razze(geo))); }   // ruote fatte di pezzi: poche razze
+export function passoMax(geo) { if (!geo || !geo.attributes || !geo.attributes.color) return LISCIA; const U = geo.userData; return U.passo || (U.passo = passoDi(razze(geo, null, 0.05))); }   // ruote fatte di pezzi: poche razze
 
 // ---- i vertici delle ruote
 // una ruota messa al centro (x, y, z) nei vertici da a a b: si segna in V (quattro numeri per vertice)
@@ -58,13 +59,13 @@ function petali(geo, V) {
 // quello che serve al disegno del traffico, dalla geometria di un veicolo intero: { ruota, color: attributi, passo }
 export function perTraffico(geo) {
   const U = geo.userData; if (U.traffico) return U.traffico; const V = U.ruota || new Int16Array(geo.attributes.position.count * 4);
-  let n = U.ruota ? razze(geo, V) : 0, color = geo.attributes.color; if (U.ruota && !n && !geo.index) { const c = petali(geo, V); n = razze(geo, V, c); color = new THREE.BufferAttribute(c, 3); }
+  let n = U.ruota ? razze(geo, V, 0.12) : 0, color = geo.attributes.color; if (U.ruota && !n && !geo.index) { const c = petali(geo, V); n = razze(geo, V, 0.05, c); color = new THREE.BufferAttribute(c, 3); }
   return (U.traffico = { ruota: new THREE.BufferAttribute(V, 4), color, passo: passoDi(n) });
 }
 // lo stesso, per le ruote staccate di un veicolo del traffico che prende il suo modello
 function ruotaTraffico(geo) {
   if (!geo || !geo.attributes || !geo.attributes.color || geo.index) return geo; const U = geo.userData; if (U.traffico) return U.traffico; U.traffico = geo;
-  if (!razze(geo)) { const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setAttribute('color', new THREE.BufferAttribute(petali(geo), 3)); g.computeBoundingSphere(); g.userData.traffico = g; U.traffico = g; }
+  if (!razze(geo, null, 0.12)) { const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setAttribute('color', new THREE.BufferAttribute(petali(geo), 3)); g.computeBoundingSphere(); g.userData.traffico = g; U.traffico = g; }
   return U.traffico;
 }
 export function vestiRuote(M) { for (const w of M.wheels) if (!w.prop && w.spin.geometry) w.spin.geometry = ruotaTraffico(w.spin.geometry); }
@@ -84,7 +85,7 @@ export function rotola(c, V, max, dt) {
     // sterzo: l'angolo che con questo passo fra gli assi dà la curva fatta. Quasi fermo resta com'è, chi striscia di traverso va a ruote dritte
     const v = Math.abs(s) / Math.max(dt, 1e-3); let a = c.st;
     if (c.free || c.park) a = c.free && v > 0.5 ? 0 : a; else if (v > 0.35) a = clamp(Math.atan((P.L - P.fa - P.ra) * y / s), -0.5, 0.5);
-    c.st += (a - c.st) * Math.min(1, dt * 7);
+    c.st += clamp((a - c.st) * Math.min(1, dt * 7), -1.8 * dt, 1.8 * dt);   // il volante non scatta
   }
   c.vr = d; c.ra = (c.ra + passoVisto(d, max)) % GIRO;
 }
