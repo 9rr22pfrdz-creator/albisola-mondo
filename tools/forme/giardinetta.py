@@ -20,7 +20,7 @@ TRATTI = {
         coda=[(.17, .165), (.21, .132), (.26, .116), (.34, .100), (.42, .086), (.50, .073), (.60, .063), (.75, .058), (.86, .064), (.92, .080), (1.05, .134), (1.20, .200), (1.36, .276), (1.46, .330), (1.6, .41)],
         smusso=[(-2.13, .026), (-1.2, .030), (-.9, .032), (.04, .034), (.44, .034), (.89, .026), (1.24, .024), (2.13, .026)], spigolo_coda=None,
         piega=dict(z=[(-2.09, .862), (-1.0, .868), (.04, .862), (.84, .840), (1.24, .814), (1.64, .784), (2.04, .740)], forte=.017, da=-2.30, a=2.07),
-        cofano_filo=dict(d=curva(B['cofano_filo']['d']), punti=fila(B['cofano_filo']['punti']), punta=B['cofano_filo']['punta'] + AV, angolo=avanti(B['cofano_filo']['angolo'])),
+        cofano_filo=dict(fitto=.0015, d=curva(B['cofano_filo']['d']), punti=fila(B['cofano_filo']['punti']), punta=B['cofano_filo']['punta'] + AV, angolo=avanti(B['cofano_filo']['angolo'])),
         montante=[(-2.13, .050), (-1.6, .050), (0, .048), (.29, .042), (.99, .042)],
         fari=[dict(q=[('d', .462, .722, .030), ('d', .676, .722, .022), ('d', .676, .600, .022), ('d', .462, .600, .030)], fondo='cromo', lontano=(240, 240, 234), giu=.024, bombato=.006, cornice=dict(larga=.008, sporge=.005, col=CROMO), pezzi=[dict(t='rigato', n=13, dentro=.004, bordo=(242, 242, 238), col=(255, 252, 242))]),
             dict(q=[('d', .690, .718, .012), ('f', 2.015, .712, .012), ('f', 2.015, .604, .012), ('d', .690, .604, .012)], fondo='ambra', lontano=(200, 106, 26), giu=.008, bombato=.004, cornice=dict(larga=.005, sporge=.003, col=CROMO), pezzi=[])],
