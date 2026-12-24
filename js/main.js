@@ -2384,7 +2384,7 @@ function updateCamera(dt) {
       // (gt63) l'inquadratura segue la pendenza della strada: in discesa sale e guarda più giù, davanti all'auto (prima la strada
       // spariva dietro il tetto), in salita scende un po' meno di quanto scende la strada dietro
       const gp = camPend(dt, d) * Math.cos(a - car.yaw), g = gp < 0 ? gp : gp * 0.65;
-      tx = car.x - fx * d; tz = car.z - fz * d; ty = car.yS + hgt - g * d; pendQ = -g * d;
+      tx = car.x - fx * d; tz = car.z - fz * d; pendQ = -g * d; if (g < 0) pendQ = Math.min(6, pendQ + Math.min(1.4, pendQ * 0.6 * Math.min(1, hk))); ty = car.yS + hgt + pendQ;   // furgoni e corriere: un po' più su, il tetto copre di più
       lx = car.x + fx * 4; ly = car.yS + (near ? 0.8 : 0.9) + g * 4; lz = car.z + fz * 4; rate = near ? 7 : 6;
       if (ST.look) { const k2 = ST.look === 1 ? 0.5 : 0.25; lx = car.x + fx * 4 * k2; lz = car.z + fz * 4 * k2; }
     } else if (ST.cam === 2) {
@@ -2411,7 +2411,7 @@ function updateCamera(dt) {
     camPos.x = car.x + nx; camPos.z = car.z + nz; if (ST.cam < 2 && !car.air) camPos.y += clamp(camG * car.u, -12, 12) * dt * (camG < 0 ? 0.5 : 1); camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);   // (gt63) la discesa costante non la lascia indietro
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
   const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by - 2), 1.61) + 0.6, 0.3);   // (gt60) by - 2: sotto un cavalcavia basso non salta sull'impalcato
-  if (camPos.y > by + 8) camPos.y = Math.max(ty, gmin);   // rimasta sul monte mentre l'auto è in galleria (rimessa in strada, partita caricata lì): torna subito giù
+  if (camPos.y > by + 8 && camPos.y > ty + 3) camPos.y = Math.max(ty, gmin);   // rimasta sul monte mentre l'auto è in galleria (rimessa in strada, partita caricata lì): torna subito giù
   if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
   if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
