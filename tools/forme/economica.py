@@ -4,15 +4,15 @@ import os, runpy
 from auto_tinte import *
 U = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'utilitaria.py'))
 FERRO, PIASTRA, GREZZO = (166, 168, 170), (172, 175, 178), (43, 45, 49)   # GREZZO: la plastica non verniciata di paraurti, archi e soglie
-CORNICE = (24, 25, 28)   # il nero attorno ai fari della rialzata
-# faro: un rettangolo coricato coi quattro angoli morbidi, staccato dal cofano, che gira sul parafango. Lo stesso per le due versioni: dentro sono diverse
-RETTANGOLO = [('d', .415, .812, .030), ('d', .70, .822, .03), ('f', 1.515, .832, .035), ('f', 1.535, .668, .045), ('d', .70, .652, .03), ('d', .420, .650, .035)]
 SHAPES = {
     'economica': dict(L=4.05, W=.87, hh=.91, hb=1.0, hr=1.535, dA=1.08, dB=1.91, eC=.56, eD=.13, yD=1.02, fa=.82, ra=.65, wr=.308, y0=.19, tw=.76, nose=.2, tail=.16, bz=-.145, zf=.82, zd=-1.235),
 }
 SHAPES['ciabatta_r'] = {**SHAPES['economica'], 'y0': .235, 'hr': 1.60, 'wr': .32, 'clad': True, 'rails': True}
 SHAPES['maretta_3'] = {**U['SHAPES']['utilitaria'], 'p3': True, 'bz': -.42}
 SHAPES['passeggiata'] = {**U['SHAPES']['utilitaria'], 'hr': 1.485, 'tw': .75, 'dA': .92, 'dB': 1.80}
+CORNICE = (24, 25, 28)   # il nero attorno ai fari della rialzata
+# faro: un rettangolo coricato coi quattro angoli morbidi, staccato dal cofano, che gira sul parafango. Lo stesso per le due versioni: dentro sono diverse
+RETTANGOLO = [('d', .415, .812, .030), ('d', .70, .822, .03), ('f', 1.515, .832, .035), ('f', 1.535, .668, .045), ('d', .70, .652, .03), ('d', .420, .650, .035)]
 TRATTI = {
     # alta e semplice: fianchi lisci, telai delle porte in tinta, terzo vetro dentro la porta e montante dietro largo; paraurti neri che salgono fino alle luci
     'economica': dict(
