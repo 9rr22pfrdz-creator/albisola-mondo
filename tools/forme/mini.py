@@ -37,7 +37,7 @@ TRATTI = {
         # ovale in piedi, piccolo, tutto sulla faccia: una parabola grande che lo riempie, nel suo pannello scuro, e la goccia arancio; sotto, staccato, il trattino della casa
         fari=[dict(ovale=(.555, .700, .068, .086), fondo='nero', giu=.036, bombato=.010, cornice=dict(larga=.009, sporge=.005, col=METALLO), pezzi=[
                 dict(t='parabola', p=(.555, .712), rx=.052, ry=.056, lontana=1), dict(t='perla', p=(.560, .634), rx=.020, ry=.009, luce='ambra')]),
-            dict(aste=[('d', .545, .110, .556, .578)], fondo='led', filo=None, bordo=False, giu=.003, lontano=(228, 239, 255), pezzi=[])],
+            dict(aste=[('d', .545, .110, .556, .578)], fondo='led', filo=None, giu=.003, lontano=(228, 239, 255), pezzi=[])],
         portellone=[('r', .505, 1.360), ('r', .530, 1.20, .1), ('r', .535, 1.020)], portellone_giu=[('r', .535, .85, .08), ('r', .525, .69, .08), ('r', .43, .618, .1), ('r', 0, .604)],
         fanali=[dict(ovale=(.637, .905, .066, .070), pezzo=0, col=SMALTO, sporge=.016, anelli=[(.637, .905, .046)]),
             dict(ovale=(.652, .765, .042, .044), pezzo=0, col=SMALTO, sporge=.012, strisce=[dict(ovale=(.652, .765, .022, .023), col=(224, 220, 216), pm=0)])],
@@ -75,7 +75,7 @@ TRATTI['biglia_s'] = variante(TRATTI['mini'],
     nervatura=[dict(davanti=.30, dietro=.50, alta=.020)],
     fari=[dict(ovale=(.555, .700, .070, .086), fondo='fumo', lontano=(38, 40, 44), giu=.038, bombato=.010, taglio=([(.44, .716), (.545, .742), (.67, .790)], 'giu'), cornice=dict(larga=.012, sporge=.006, col=LUCIDO), pezzi=[
             dict(t='lente', p=(.558, .692), r=.040, lontana=1), dict(t='perla', p=(.560, .633), rx=.018, ry=.008, luce='ambra')]),
-        dict(q=[('d', .490, .556), ('d', .610, .586), ('d', .610, .570), ('d', .490, .538)], fondo='led', filo=None, bordo=False, giu=.003, lontano=(228, 239, 255), pezzi=[])],
+        dict(q=[('d', .490, .556), ('d', .610, .586), ('d', .610, .570), ('d', .490, .538)], fondo='led', filo=None, giu=.003, lontano=(228, 239, 255), pezzi=[])],
     fanali=[dict(ovale=(.637, .905, .066, .070), pezzo=0, col=(46, 7, 11), sporge=.016, anelli=[(.637, .905, .050)]),
         dict(ovale=(.652, .765, .042, .044), pezzo=0, col=(46, 7, 11), sporge=.012, strisce=[dict(ovale=(.652, .765, .022, .023), col=(224, 220, 216), pm=0)])],
     cofano_ap=[dict(q=[('t', .16, 1.455, .006), ('t', .33, 1.395, .006), ('t', .33, 1.360, .006), ('t', .16, 1.415, .006)], col=NERO, giu=.012)],
