@@ -34,12 +34,13 @@ TRATTI = {
         faro_dentro=dict(fondo='fumo', giu=.034, pezzi=[
             dict(t='cubi', linea=[('d', .478, .706), ('d', .700, .716)], n=5, lato=(.030, .034), base=NERO, lontana=1),
             dict(t='guida', lungo=(('d', .440, .651), ('f', 2.115, .742), ('d', .60, .655)), dentro=.011, largo=.013)]),
-        dorso=None, coperchio=None, viste=None, coda_fuga=None, tetto_fine=-1.75,
+        dorso=None, coperchio=None, viste=None, coda_fuga=(.24, -.03), tetto_fine=-1.75,
         portellone=[('r', .600, 1.348), ('r', .668, 1.15, .1), ('r', .692, 1.045)], portellone_giu=[('r', .618, .705, .05), ('r', .596, .590, .05), ('r', .40, .572, .10), ('r', 0, .568)],
         # fanali alti che girano sul fianco, con la C coricata della casa ripresa sul portellone
         fanale=[('r', .650, .806, .02), ('r', .74, .800, .05), ('f', -2.17, .806, .04), ('f', -1.985, .962, .015), ('f', -2.09, 1.052, .04)], fanale_giunto=2, coda_giunto=124,
         fanale_dentro=dict(col=(100, 8, 13), anelli=(), strisce=[
-            dict(lungo=(('r', .668, .81), ('r', .745, 1.052)), da=.012, a=.036, col=(232, 30, 36))]),
+            dict(lungo=(('r', .668, .81), ('r', .745, 1.052)), da=.012, a=.036, col=(232, 30, 36)),
+            dict(q=[('r', .706, .868, .006), ('f', -2.150, .872, .01), ('f', -2.062, .952, .006), ('r', .722, .946, .006)], col=(204, 88, 18), pm=20)]),
         fanali=[dict(q=[('r', .640, .925, .010), ('r', .430, .900, .012), ('r', .446, .812, .015), ('r', .622, .806, .010)], sporge=.010, pezzo=8, col=(100, 8, 13), strisce=[
             dict(q=[('r', .630, .912, .004), ('r', .446, .889, .012), ('r', .459, .822, .012), ('r', .616, .817, .004), ('r', .618, .836, .004), ('r', .478, .840, .006), ('r', .470, .873, .006), ('r', .627, .893, .004)], col=(232, 30, 36))])],
         lunotto=[('r', 0, 1.352), ('r', .48, 1.347, .1), ('r', .566, 1.328, .03), ('r', .652, 1.072, .05), ('r', .50, 1.030, .2), ('r', 0, 1.018)],
