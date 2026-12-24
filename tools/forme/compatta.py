@@ -52,7 +52,8 @@ TRATTI = {
             dict(t='zona', linea=[('d', .535, .67), ('d', .512, .79)], lato='fuori', fondo='antracite', giu=.034),
             dict(t='zona', linea=[('d', .705, .68), ('d', .680, .83)], lato='fuori', fondo='fumo', giu=.026),
             dict(t='lente', p=(.612, .755), r=.046, sporge=1.1),
-            dict(t='righe', linea=[('f', 1.755, .69), ('f', 1.665, .87)], lato='fuori', n=6, giu=.016, col=(178, 180, 184)),
+            dict(t='zona', linea=[('f', 1.755, .69), ('f', 1.665, .87)], lato='fuori', fondo='chiara', giu=.014),
+            dict(t='cubi', linea=[('f', 1.728, .795), ('f', 1.655, .810)], n=4, lato=(.006, .074), luce='spenta', giu=.008, solo='minuti'),
             dict(t='cubi', linea=[('d', .425, .728), ('d', .495, .738)], n=3, lato=(.007, .040), inclina=14, luce='spenta', giu=.020, solo='minuti'),
             dict(t='guida', lungo=(('d', .385, .69), ('f', 1.72, .70), ('d', .56, .675)), dentro=.014, largo=.013, lontana=1)]),
         coda_ap=[
@@ -132,7 +133,7 @@ TRATTI['ascolta'] = variante(TRATTI['compatta'],
     muso_ap=[
         dict(q=[('d', 0, .216), ('d', .5, .216), ('f', 1.58, .226), ('f', 1.58, .155), ('d', 0, .155)], col=PLAST, tutto=1),
         dict(q=[('d', 0, .738), ('d', .383, .727, .006), ('d', .374, .690, .006), ('d', 0, .696)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.714, .009)], scol=METALLO, sgiu=.2),
-        dict(q=[('d', 0, .468), ('d', .60, .474, .03), ('d', .795, .440, .04), ('d', .800, .345, .04), ('d', .66, .256, .04), ('d', 0, .248)], col=BOCCA, giu=.034, ombra=.8, lontana=1, pali=[(k * .062 + .031, .010) for k in range(11)], scol=GRIGLIA, sgiu=.35),
+        dict(q=[('d', 0, .468), ('d', .60, .474, .03), ('d', .795, .440, .04), ('d', .800, .345, .04), ('d', .66, .256, .04), ('d', 0, .248)], col=BOCCA, giu=.034, ombra=.8, lontana=1, pali=[(k * .062 + .031, .010) for k in (1, 0, 2, 4, 3, 5, 7, 6, 8, 10, 9)], scol=GRIGLIA, sgiu=.35),
     ], targa_ant=(.555, .055),
     fanale=[('r', .60, .815, .02), ('r', .73, .812, .05), ('f', -1.97, .815, .03), ('f', -1.74, .838, .02), ('f', -1.73, .895, .02), ('f', -1.95, .915, .04)],
     portellone=[('r', .600, 1.312), ('r', .665, 1.14, .1), ('r', .690, 1.01, .05), ('r', .655, .915)], portellone_giu=[('r', .60, .74, .05), ('r', .575, .640, .04), ('r', .40, .600, .08), ('r', 0, .596)],
