@@ -134,7 +134,7 @@ function carEnv(renderer) {
   for (let x = 0, n = 0; x < W; n++) {   // case alternate, al sole e in ombra, con le finestre e il tetto; ogni tanto un varco con gli alberi
     const w = 60 + R() * 110, varco = n % 5 === 4;
     if (varco) { for (let i = 0; i < 9; i++) { g.fillStyle = pick(['#2f4a2a', '#3d5a32', '#26401f']); g.beginPath(); g.ellipse(x + R() * w, Y(3 + R() * 6), 16 + R() * 18, 22 + R() * 22, 0, 0, 7); g.fill(); } x += w; continue; }
-    const t = 10 + R() * 17, sole = n % 2 === 0, y0 = Y(t), wall = pick(sole ? SOLE : OMBRA); g.fillStyle = wall; g.fillRect(x, y0, w + 1, H / 2 - y0 + 4); g.fillStyle = sole ? '#a8583a' : '#4a322a'; g.fillRect(x - 3, y0 - 7, w + 7, 8);
+    const t = 10 + R() * 17, sole = n % 2 === 0, y0 = Y(t), wall = pick(sole ? SOLE : OMBRA); g.fillStyle = wall; g.fillRect(x, y0, w + 1, H / 2 - y0 + 4); g.fillStyle = sole ? '#8b6f63' : '#423834'; g.fillRect(x - 3, y0 - 5, w + 7, 6);
     const nx = Math.max(2, Math.round(w / 26)), ny = Math.max(2, Math.round((H / 2 - y0) / 34)); g.fillStyle = sole ? '#3b4148' : '#1d2126';
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) g.fillRect(x + (i + 0.3) * w / nx, y0 + 9 + j * (H / 2 - y0) / ny, w / nx * 0.4, 17);
     g.fillStyle = '#2a2724'; g.fillRect(x + 4, Y(2.6), w - 8, 13);   // vetrine e portoni
@@ -404,11 +404,11 @@ vec3 ambTinta( vec3 d ) {
 // per i muri accanto; sommate, le bianche all'ombra splendevano e le nere diventavano gesso
 const ENV_PARS = THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;', 'return PI * 0.28 * envMapColor.rgb * envMapIntensity * ambTinta( worldNormal );')
   .replace('return envMapColor.rgb * envMapIntensity;', 'return envMapColor.rgb * envMapIntensity * ambTinta( reflectVec );');
-// i lampioni vicini (js/daynight.js) riflessi nella vernice e nei vetri: un punto e il suo alone, che scorrono sulla scocca passando
+// i sei lampioni più vicini (js/daynight.js) riflessi nella vernice e nei vetri: un punto e il suo alone, che scorrono sulla scocca passando
 const lampGlsl = () => `
 vec3 lampRiflessi( vec3 p, vec3 r ) {
 	vec3 s = vec3( 0.0 );
-${LAMPS.n ? `	for ( int i = 0; i < ${LAMPS.n}; i ++ ) { vec4 l = uLampP[ i ]; if ( l.w <= 0.0 ) break;
+${LAMPS.n ? `	for ( int i = 0; i < ${Math.min(LAMPS.n, 6)}; i ++ ) { vec4 l = uLampP[ i ]; if ( l.w <= 0.0 ) break;
 		vec3 L = l.xyz - p; float d2 = dot( L, L ), c = max( dot( r, L ) * inversesqrt( d2 ), 0.0 ), f = max( 0.0, 1.0 - d2 / ( uLampQ[ i ].w * uLampQ[ i ].w ) );
 		s += uLampQ[ i ].rgb * l.w * f * f * 0.12;   // muri e strada illuminati lì attorno
 		if ( c < 0.8 || uLampQ[ i ].b > 0.75 ) continue;   // il riverbero dei fari sta in mezzo alla strada: non è una lampada che si vede
