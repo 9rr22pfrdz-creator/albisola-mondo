@@ -32,7 +32,7 @@ PR.forEach((v, i) => { if (A.autoDi(v.P)) si(tutte(v).every((g, k) => g !== senz
 // chi prova ogni forma: i veicoli che la usano; se nessuno la usa, o le misure sono cambiate, un veicolo finto con le misure scritte nel file
 const usa = (v, k) => !v.hero && !v.two && !v.boat && !v.plane && v.P.mod === k, num = (x) => (typeof x === 'boolean' ? +x : x), giusto = (v, k) => Object.entries(H.forme[k].P).every(([q, x]) => num(x) === num(v.P[q]));
 function finto(k) {
-  const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails', 'aperta', 'spoiler']) if (!(q in Pf)) delete P[q];
+  const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails', 'aperta', 'spoiler', 'bz', 'zf', 'zd']) if (!(q in Pf)) delete P[q];
   const v = { ...b, k: 'prova di ' + k, P, mod: null, s: k, o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
 }
 // quello che serve quando la guidata non c'è ancora, non arriva, arriva sbagliata o non serve più (gt65)
