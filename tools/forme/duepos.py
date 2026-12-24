@@ -42,11 +42,11 @@ TRATTI = {
         portellone=[('r', .525, 1.390), ('r', .555, 1.26, .1), ('r', .572, 1.10, .05), ('r', .625, 1.052)], portellone_giu=[('r', .570, .80, .05), ('r', .566, .62, .05), ('r', .52, .560, .05), ('r', .30, .550, .1), ('r', 0, .548)],
         lunotto=[('r', 0, 1.402), ('r', .36, 1.396, .1), ('r', .480, 1.370, .04), ('r', .540, 1.10, .05), ('r', .46, 1.012, .06), ('r', .20, .998, .1), ('r', 0, .996)], tetto_fine=-1.185,
         vetri=dict(sopra=[(-1.6, .062), (-.9, .056), (-.3, .050), (.2, .048), (.7, .050)], chiude=(-.70, -.56), spigolo=.055, cornice=(.013, .016), montante=.060, telaio=.014, specchio=.36, inclina=.13, barra=.038),
-        porta=dict(y=.300, raggio=.06, arco=.05), maniglie=[(.150, .850)], sottoporta=(.246, .236),
+        porta=dict(y=.300, raggio=.06, arco=.05), maniglie=[(.150, .850)], sottoporta=(.440, .440),
         specchio=dict(p=(.862, 1.010, .355), l=(.185, .140, .155), pm=15),
         muso_ap=[
             dict(q=[('d', 0, .436), ('d', .22, .438, .1), ('d', .38, .445, .1), ('d', .52, .458, .1), ('d', .66, .476, .1), ('f', 1.10, .492), ('f', 1.05, .165), ('d', 0, .165)], col=FASCIA, lontana=1),
-            dict(q=[('d', 0, .706), ('d', .440, .706, .004), ('d', .440, .688, .004), ('d', 0, .688)], col=LUCIDO, giu=.014),   # una fessura dritta tira un filo da un faro all'altro: è la bocca più larga che un muso così corto si può permettere
+            dict(q=[('d', 0, .706), ('d', .440, .706, .004), ('d', .440, .688, .004), ('d', 0, .688)], col=LUCIDO, giu=.014, solo='fuga'), dict(q=[('d', 0, .708), ('d', .462, .708), ('d', .640, .772), ('f', 1.205, .782), ('f', 1.235, .705), ('d', .560, .640), ('d', .462, .684), ('d', 0, .684)], col=(62, 65, 70), solo='lontana', lontana=1),   # una fessura dritta tira un filo da un faro all'altro: è la bocca più larga che un muso così corto si può permettere
             dict(q=[('d', 0, .372), ('d', .36, .372, .03), ('d', .42, .330, .03), ('d', .35, .262, .04), ('d', 0, .258)], col=BOCCA, giu=.028, ombra=.8, stecche=[(.294, .012), (.332, .012)], scol=GRIGLIA),
             dict(ovale=(.560, .365, .042, .042), col=NERO, giu=.016, ombra=.7, vicina=1, fendi=(.560, .365, .032)),
         ], targa_ant=(.515, .055),
