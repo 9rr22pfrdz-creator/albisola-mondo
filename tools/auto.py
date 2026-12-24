@@ -213,7 +213,8 @@ class Auto:
         if T.get('faro'): fa = s.lin([('t', *s.fk[-1][[0, 2]]), *T['faro'], ('t', *s.fd[0][[0, 2]])], s.VM); fa[0], fa[-1] = s.fk[-1], s.fd[0]; g = s.p(T['faro'][T['faro_giunto']]); i = int(np.linalg.norm(fa - g, axis=1).argmin()); s.fb1, s.fb2 = s.sf(fa[:i + 1]), s.sf(fa[i:])
         g = s.fb1[-1]
         A = lambda zc, a, b: S.punto(FI, s.arco(zc, a, b)); s.a1, s.a2 = A(S.za, g0, T['muso_giunto']), A(S.za, T['muso_giunto'], 180 - g0); s.a3, s.a4 = A(S.zp, g0, T['coda_giunto']), A(S.zp, T['coda_giunto'], 180 - g0)
-        c2 = s.lin([('f', *g[[2, 1]]), ('f', *(s.a1[-1][[2, 1]] * .45 + g[[2, 1]] * .55 + [.012, 0]), .05), ('f', *s.a1[-1][[2, 1]])], FI); s.c2 = s.sf(c2); s.c2[0], s.c2[-1] = g, s.a1[-1]
+        su = np.array([0, S.dy]) if s.do else 0   # g ed e hanno già la quota vera, e lin aggiunge dy un'altra volta: si toglie. Senza dorso resta com'era: le versioni alte e basse già pubblicate hanno la fuga disegnata così
+        c2 = s.lin([('f', *(g[[2, 1]] - su)), ('f', *(s.a1[-1][[2, 1]] * .45 + g[[2, 1]] * .55 + [.012, 0] - su), .05), ('f', *(s.a1[-1][[2, 1]] - su))], FI); s.c2 = s.sf(c2); s.c2[0], s.c2[-1] = g, s.a1[-1]
         q = np.linspace(0, 1, 60); th = s.VM.a2(s.a1[:1])[0][0]; s.gm = s.sf(S.punto(s.VM, np.stack([th * q, yb + 0 * q], 1))); s.gm[0][0] = 0; s.gm[-1] = s.a1[0]
         zz = np.linspace(s.a2[-1][2], s.a3[0][2], 30); s.so = s.sf(S.punto(FI, np.stack([zz, yb + 0 * zz], 1))); s.so[0], s.so[-1] = s.a2[-1], s.a3[0]
         # dietro: lato del portellone, fanale, fuga del paraurti
@@ -221,7 +222,7 @@ class Auto:
         s.fn1 = s.fn2 = s.po[-1:]; g = s.po[-1]; e = s.a3[-1]
         if T.get('fanale'):
             fn = s.lin([T['portellone'][-1], *T['fanale'], T['portellone'][-1]], s.VC); fn[0] = fn[-1] = s.po[-1]; s.fnd = fn[:-1]; j = int(np.linalg.norm(fn - s.p(T['fanale'][T['fanale_giunto']]), axis=1).argmin()); s.fn1, s.fn2 = s.sf(fn[:j + 1]), s.sf(fn[j:]); g = fn[j]   # fn1 dentro, fn2 fuori (da sotto a sopra)
-        dz, dy = T.get('coda_fuga', (.075, -.13)); s.c3 = s.tagli(s.lin([('f', g[2], g[1]), ('f', g[2] + dz, g[1] + dy, .06), ('f', e[2], e[1])], FI), s.rc); s.c3[0], s.c3[-1] = g, e; s.ip, s.pb = 0, None
+        dz, dy = T.get('coda_fuga', (.075, -.13)); s.c3 = s.tagli(s.lin([('f', *(g[[2, 1]] - su)), ('f', *(g[[2, 1]] + [dz, dy] - su), .06), ('f', *(e[[2, 1]] - su))], FI), s.rc); s.c3[0], s.c3[-1] = g, e; s.ip, s.pb = 0, None
         gi0 = lambda: s.lin([T['portellone'][-1] if not s.do else ('t', *s.cp[[0, 2]]), *T['portellone_giu']], s.VC); s.gi = s.df[:1] if s.do and s.cp is None else s.sf(gi0()); s.gi[0] = s.gi[0] if s.do and s.cp is None else s.cp if s.do else s.po[-1]   # lato e bordo basso del portellone (o del baule); un coperchio che finisce prima dello spigolo non ne ha
         if T.get('coda_paraurti'):   # il filo alto del paraurti: un capo sul bordo del portellone, l'altro sulla fuga c3: lì i due punti entrano nelle linee
             L = T['coda_paraurti']; y = s.q(L[-1][2])
@@ -325,6 +326,7 @@ class Auto:
             if not isinstance(h, dict): s.maniglia(f, zb + h[0], s.q(h[1]), pz); continue
             if 'filo' not in h: s.aperture(f, (h,), FI); continue
             z, y, l, a = h['filo']; z += zb; e = .0035 if s.K['minuti'] else .005; r = lambda k: s.giro([('f', z + i * (l / 2 + k), y + j * (a / 2 + k), min(.012, a * .35)) for i, j in ((-1, 1), (1, 1), (1, -1), (-1, -1))], FI)
+            if not s.K['minuti']: r = lambda k: s.S.punto(FI, np.array([(z + i * (l / 2 + k), s.q(y) + j * (a / 2 + k)) for i, j in ((-1, 1), (1, 1), (1, -1), (-1, -1))]))   # quattro angoli e basta: sfoltito, il rettangolo di dentro spariva
             f.regione(r(e if s.K['minuti'] else 0), col=FUGA if s.K['minuti'] else FILO); f.regione(r(0 if s.K['minuti'] else -e), pm=h.get('pm', 1), col=h.get('col', BIANCO), giu=.0015 if s.K['minuti'] else 0)
     def sfuv(s, q): return s.sf(np.concatenate([q, 0 * q[:, :1]], 1))[:, :2]
     def maniglia(s, f, z, y, pz):   # arco di 19 cm staccato due dita, sopra una conca della stessa vernice
