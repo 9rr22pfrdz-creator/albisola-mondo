@@ -5,7 +5,7 @@
 // le scritte, una per l'arredo (solo da vicino), una nuvola di punti per tutte le luci, una striscia per la pista vista
 // da lontano (dove il riquadro vero non è caricato). Gli ingombri restano sempre nel mondo (indice spC), anche senza riquadri.
 import * as THREE from 'three';
-import { DN, glow, lightMaterial } from './daynight.js?v=gt65';
+import { DN, glow, lightMaterial, SUOLO, MACCHIE } from './daynight.js?v=gt65';
 
 const VISTA = 3600, VICINO = 320, LUCI = 5200;   // metri: costruzioni, arredo e interni, luci e pista lontana
 const lin = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => Math.pow(v / 255, 2.2));
@@ -107,7 +107,7 @@ class Luci {
     if (!this.S.length) return null; const P = [], U = [], C = [], I = [];
     for (const [x, y, z, r, a, b, c] of this.S) { const q = P.length / 3; P.push(x - r, y, z - r, x + r, y, z - r, x + r, y, z + r, x - r, y, z + r); U.push(0, 0, 1, 0, 1, 1, 0, 1); for (let e = 0; e < 4; e++) C.push(a, b, c); I.push(q, q + 2, q + 1, q, q + 3, q + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, SPOT || (SPOT = lightMaterial('#ffffff', 0.55))); m.matrixAutoUpdate = false; m.renderOrder = 3; return m;
+    const m = new THREE.Mesh(g, SPOT || (SPOT = lightMaterial('#ffffff', 0.55))); m.matrixAutoUpdate = false; m.renderOrder = MACCHIE; return m;
   }
 }
 let SPOT = null;
@@ -172,6 +172,7 @@ export class Campi {
     const O = { c, g, D: null, luci: null, mac: null, sock: null, lamp, near: false };
     const mA = A.P.length && A.mesh(this.solido), mV = V.P.length && V.mesh(this.vetri, false), mS = S.mesh(); for (const m of [mA, mV, mS]) if (m) g.add(m);
     if (D.P.length) { O.D = D.mesh(this.solido); g.add(O.D); }
+    for (const m of g.children) m.renderOrder = SUOLO;
     if (L.P.length) { O.luci = L.mesh(); this.scene.add(O.luci); O.mac = L.macchie(); if (O.mac) g.add(O.mac); }
     if (c.manica) { O.sock = this.manica(c.manica); g.add(O.sock.m); }
     this.scene.add(g); return O;

@@ -6,7 +6,7 @@
 // menu e la scheda della mappa), il menu Compra / Vendi e lo sportello (dealDesk) che, con gli agganci di main.js, consegna il
 // veicolo comprato sulla strada davanti alla porta, registrato a tuo nome, e fa sparire quello venduto.
 import * as THREE from 'three';
-import { VEHICLES, VEH, specOf, driveModel, vehHi, nomeCasa } from './vehicles.js?v=gt65';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, nomeCasa, cE } from './vehicles.js?v=gt65';
 import { carMatOwn } from './models.js?v=gt65';
 import { autoDi, chiediGuidata } from './auto.js?v=gt65';
 import { Car } from './car.js?v=gt65';
@@ -19,16 +19,17 @@ const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always
 
 // ---- cosa si vende: niente Maestrale (è già tua), niente mezzi di servizio (taxi, polizia, soccorso, camion: solo nel traffico)
 const BUY = VEHICLES.filter((v) => !v.hero && v.w > 0 && (!v.two || v.vmax));   // (un due ruote senza vmax sarebbe una forma sbagliata)
+const LUSSO = new Set(['super', 'elettrica', 'sportiva']);   // (gt66) generi che stanno coi saloni di lusso
 const POOL = {
   nuovo: BUY.filter((v) => !v.two && !v.old && v.val < 70000),
   usato: BUY.filter((v) => !v.two && v.val < 70000),
-  sport: BUY.filter((v) => !v.two && (v.vivid || v.sober) && v.val >= 24000),
+  sport: BUY.filter((v) => !v.two && (v.vivid || v.sober || LUSSO.has(v.gen)) && v.val >= 24000),
   moto: BUY.filter((v) => v.two && (v.val >= 6000)),
   scooter: BUY.filter((v) => v.two && v.val < 10000),
   tutto: BUY.filter((v) => v.two),
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
-const SEATS = { virgola_f: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
+const SEATS = { virgola_f: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5, centrale: 2, elettrica: 5, goccia: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
 export const seats = (i) => (VEHICLES[i].two || ((autoDi(VEHICLES[i].P) || {}).att || {}).posti === 2 ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
@@ -43,11 +44,13 @@ export function topSpeed(i) {
   }
   const k = Math.round(best * 3.6 / 5) * 5; VMAX.set(i, k); return k;
 }
-// colori: i dodici dell'officina, con il nome; otto proposti per stile (sportive vivaci, ammiraglie scure, furgoni chiari, d'epoca)
+// colori: i dodici dell'officina, con il nome, e in fondo quelli che solo certe tavolozze hanno (gt66); otto proposti per stile (sportive vivaci, ammiraglie scure, furgoni chiari, d'epoca)
 export const COLS = [[0x0b0c0f, 'Nero'], [0xf2f2ee, 'Bianco'], [0xb3b6ba, 'Argento'], [0x4b5056, 'Grigio antracite'], [0xc41616, 'Rosso'], [0x7a1222, 'Bordeaux'],
-  [0x1d4fa3, 'Blu'], [0x8fc6e8, 'Azzurro'], [0x1e6b3a, 'Verde'], [0xe8b818, 'Giallo'], [0xe0661c, 'Arancio'], [0x5a2a6e, 'Viola']];
+  [0x1d4fa3, 'Blu'], [0x8fc6e8, 'Azzurro'], [0x1e6b3a, 'Verde'], [0xe8b818, 'Giallo'], [0xe0661c, 'Arancio'], [0x5a2a6e, 'Viola'],
+  [0x8fc21e, 'Verde acido'], [0x6c7074, 'Grigio opaco'], [0xc9ccca, 'Argento caldo']];
 const STYLE = { vivid: [4, 9, 10, 6, 1, 0, 8, 7], sober: [0, 3, 2, 1, 6, 5, 8, 7], pale: [1, 2, 3, 6, 4, 0, 9, 8], old: [1, 7, 8, 5, 9, 10, 4, 2], base: [1, 0, 2, 3, 4, 6, 7, 8],
-  piccole: [1, 4, 7, 2, 0, 3, 9, 6], cross: [1, 3, 10, 4, 6, 7, 0, 2], bosco: [1, 8, 7, 4, 2, 3, 0, 10], chiare: [1, 2, 3, 6, 4, 0, 9, 8], elettriche: [1, 3, 0, 6, 4, 2, 7, 8] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
+  piccole: [1, 4, 7, 2, 0, 3, 9, 6], cross: [1, 3, 10, 4, 6, 7, 0, 2], bosco: [1, 8, 7, 4, 2, 3, 0, 10], chiare: [1, 2, 3, 6, 4, 0, 9, 8], elettriche: [1, 3, 0, 6, 4, 2, 7, 8],
+  acide: [12, 10, 9, 1, 0, 13, 6, 2], rosse: [4, 9, 0, 1, 13, 3, 6, 5], futuro: [14, 1, 13, 7, 0, 3, 6, 5] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
 export const colorsOf = (i) => { const v = VEHICLES[i]; return (STYLE[v.pal] || STYLE[v.vivid ? 'vivid' : v.sober ? 'sober' : v.pale ? 'pale' : v.old ? 'old' : 'base']).map((k) => COLS[k][0]); };
 export const colorName = (c) => (COLS.find((q) => q[0] === c) || [0, 'Su misura'])[1];
 const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
@@ -56,10 +59,11 @@ const tag = (x, s) => Math.max(s * 3 - 10, Math.ceil(x / s) * s - 10);
 
 // l'assortimento di un concessionario, sempre lo stesso (seme dal negozio): tipo, veicoli con prezzo e colore in vetrina; il
 // primo è quello di punta (il più caro), che sta sulla pedana girevole. visti (gt65): i modelli già esposti dai saloni prima di lui
-export function stock(d, visti = null) {
-  if (d._stock) return d._stock; if (SALONI.has(d.id)) return (d._stock = SALONI.get(d.id));
+export function stock(d, visti = null, lusso = false) {
+  if (d._stock) return d._stock.list.every((q) => cE(VEHICLES[q.i])) ? d._stock : { ...d._stock, list: d._stock.list.filter((q) => cE(VEHICLES[q.i])) };   // un'aperta senza il suo modello non si vende
+  if (SALONI.has(d.id)) return (d._stock = SALONI.get(d.id));
   const R = rng(d.id + '/stock'), moto = d.k === 'motorcycle', u = R();
-  const type = moto ? (u < 0.35 ? 'moto' : u < 0.65 ? 'scooter' : 'tutto') : u < 0.16 ? 'sport' : u < 0.46 ? 'usato' : 'nuovo';
+  const type = moto ? (u < 0.35 ? 'moto' : u < 0.65 ? 'scooter' : 'tutto') : lusso ? 'sport' : u < 0.46 ? 'usato' : 'nuovo';
   const pool = POOL[type].slice(), n = Math.min(pool.length, moto ? 4 + Math.floor(R() * 3) : type === 'sport' ? 4 + Math.floor(R() * 3) : 5 + Math.floor(R() * 3)), got = [];
   while (got.length < n && pool.length) {   // per rarità: le più diffuse più spesso (ma qualcuna rara c'è)
     const L = visti && pool.some((v) => !visti.has(v)) ? pool.filter((v) => !visti.has(v)) : pool;
@@ -76,7 +80,13 @@ export function stock(d, visti = null) {
 // (gt65) i saloni di auto si dividono il catalogo, in ordine di id: ognuno espone prima i modelli che nessuno ha ancora, così con tante auto
 // ogni modello in vendita si trova da qualche parte. I saloni di moto restano com'erano. Una volta, all'avvio (js/main.js)
 const SALONI = new Map();
-export function saloni(L) { const visti = new Set(); for (const d of L.filter((q) => q.c === 'auto' && q.k !== 'motorcycle').sort((a, b) => (a.id < b.id ? -1 : 1))) SALONI.set(d.id, stock(d, visti)); }
+// (gt66) quattro sono di lusso (sportive, da sogno, elettriche): prima toccava a caso, e non ne capitava nessuno
+const DI_LUSSO = 4;
+export function saloni(L) {
+  const visti = new Set(), A = L.filter((q) => q.c === 'auto' && q.k !== 'motorcycle').sort((a, b) => (a.id < b.id ? -1 : 1)), lusso = new Set(A.map((d) => [rng(d.id + '/stock')(), d]).sort((a, b) => a[0] - b[0]).slice(0, DI_LUSSO).map((q) => q[1]));
+  for (const d of A) SALONI.set(d.id, stock(d, visti, lusso.has(d)));
+}
+export const saloniLusso = (L) => L.filter((d) => SALONI.has(d.id) && SALONI.get(d.id).type === 'sport');
 // valore dell'usato: registrato a tuo nome circa metà del valore, senza documenti un quarto; meno i danni (s: stato di js/damage.js).
 // L'usato in vendita parte da 0.62 del valore: comprare e rivendere subito non fa mai guadagnare
 // t: le elaborazioni montate (gt58): contano per un terzo di quanto sono costate (un sesto senza documenti)
