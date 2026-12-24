@@ -16,7 +16,7 @@
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
 #     oppure, con coda, fine=(z, inclina): non a punta ma con un lato netto, a quella z in basso, che per ogni mezzo metro d'altezza va indietro di `inclina` (negativo: in avanti, come il lunotto)
-#   maniglie: una coppia per porta, None = non c'è, dict = nascosta: l'incavo, dato come un'apertura; maniglia_col: colore (senza: in tinta)
+#   maniglie: una coppia per porta (un terzo valore: il colore della conca, dove passa una livrea), None = non c'è, dict = nascosta: l'incavo, dato come un'apertura; maniglia_col: colore (senza: in tinta)
 #   porta: con `stacco` (gradi) il taglio dietro dell'ultima porta lascia l'arco della ruota a quell'angolo e va dritto fino al vetro in zd, di sbieco; con `cima` lì accanto al vetro sale in avanti di tanti metri
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col; lontana=0: non nella lontana): come sono fatti archi e barre, quando la forma ha clad e rails
@@ -323,15 +323,16 @@ class Auto:
     def maniglie(s, f):   # None: quella porta non ha maniglia; un'apertura (dict): è un incavo, di solito nel montante nero fra i vetri; filo=(z, y, lunga, alta): a filo della lamiera, si vede solo il suo contorno
         for h, (pz, *_, zb, _) in zip(s.T['maniglie'] if s.K['fuga'] else (), s.telai):
             if not h: continue
-            if not isinstance(h, dict): s.maniglia(f, zb + h[0], s.q(h[1]), pz); continue
+            if not isinstance(h, dict): s.maniglia(f, zb + h[0], s.q(h[1]), pz, *h[2:]); continue
             if 'filo' not in h: s.aperture(f, (h,), FI); continue
             z, y, l, a = h['filo']; z += zb; e = .0035 if s.K['minuti'] else .005; r = lambda k: s.giro([('f', z + i * (l / 2 + k), y + j * (a / 2 + k), min(.012, a * .35)) for i, j in ((-1, 1), (1, 1), (1, -1), (-1, -1))], FI)
             f.regione(r(e if s.K['minuti'] else 0), col=FUGA if s.K['minuti'] else FILO); f.regione(r(0 if s.K['minuti'] else -e), pm=h.get('pm', 1), col=h.get('col', BIANCO), giu=.0015 if s.K['minuti'] else 0)
     def sfuv(s, q): return s.sf(np.concatenate([q, 0 * q[:, :1]], 1))[:, :2]
-    def maniglia(s, f, z, y, pz):   # arco di 19 cm staccato due dita, sopra una conca della stessa vernice
+    def maniglia(s, f, z, y, pz, tinta=None):   # arco di 19 cm staccato due dita, sopra una conca della stessa vernice (tinta: la conca di un altro colore, dove passa una fascia di livrea)
         S = s.S; hi = s.K['minuti']; n = 16 if hi else 8; a = np.linspace(0, 2 * math.pi, n, endpoint=False) + (.2 if hi else 0); e = lambda t, k: np.sign(t) * np.abs(t)**k; giro = lambda k, q: S.punto(FI, np.stack([z + (.104 - q) * e(np.cos(a), .62), y - .002 + (.034 - q) * e(np.sin(a), .75) * k], 1))
-        if hi: f.regione(giro(1, 0), pm=1, col=BIANCO); f.reg[-1]['conca'] = len(f.reg); f.regione(giro(1, .013), pm=1, col=BIANCO, giu=.013, buio=.86, muro=dict(pm=1, col=BIANCO, buio=.9))   # conca lunga quanto la maniglia: il bordo scende sfumato, della stessa tinta
-        else: f.regione(giro(1, .006), pm=1, col=BIANCO, buio=.80)
+        ti = dict(pm=1, col=BIANCO) if tinta is None else dict(pm=0, col=tinta)
+        if hi: f.regione(giro(1, 0), **ti); f.reg[-1]['conca'] = len(f.reg); f.regione(giro(1, .013), giu=.013, buio=.86, muro=dict(**ti, buio=.9), **ti)   # conca lunga quanto la maniglia: il bordo scende sfumato, della stessa tinta
+        else: f.regione(giro(1, .006), buio=.80, **ti)
         u = np.linspace(-1, 1, 9 if hi else 4); pen = .010; mc = s.T.get('maniglia_col'); mc = dict(pm=1) if mc is None else dict(pm=0, col=mc); c = S.punto(FI, np.stack([z + .097 * u, y + .004 + pen * .5 * u], 1)); n = S.normale(c); h = .026 * (1 - np.abs(u)**4) + (0 if hi else .004); r = .0135; G = []
         for i in range(len(u)): t = np.array([0, 1, 0]); t = t - n[i] * (t @ n[i]); t /= np.linalg.norm(t); k = r * (1 - .35 * u[i]**4); G.append([c[i] - t * k + n[i] * (h[i] - .010), c[i] - t * k * .7 + n[i] * h[i], c[i] + t * k * .7 + n[i] * (h[i] + .001), c[i] + t * k + n[i] * (h[i] - .010)])
         s.M.rete(np.array(G), liscia=70, pez=pz, **mc)
@@ -642,7 +643,7 @@ class Auto:
         if not lo:
             pezzo(-X, X, y0, v, l * 1.04, .96, col=PLAST)
             for x in (-.7 * X, .7 * X): a = tetto(x) - .006; pezzo(x - .035, x + .035, a, y0 - a + .004, l * .55, 1, col=NERO)
-        n = b['moduli'] if hi else 1; e = .0035 if hi else 0; m = b['mezzo']; p = (X - m) / n; ya, ha = (y0 + v, h - v) if not lo else (y0, h)
+        n = b['moduli'] if hi else 1; e = .0035 if hi else 0; m = b['mezzo']; p = (X - m) / n; ya, ha = (y0 + v, h - v) if not lo else (tetto(X), y0 + h - tetto(X))   # da lontano niente vaschetta né piedi: i moduli scendono fino al tetto, se no la barra galleggia
         if hi: pezzo(-X + .02, X - .02, ya, ha * .82, l * .84, .6, col=LUCIDO)   # l'anima scura che si vede fra un modulo e l'altro
         pezzo(-m + e, m - e, ya, ha * (.93 if hi else 1), l * .97, tappi=(hi, hi), col=b['chiara'])
         for i in range(n):
