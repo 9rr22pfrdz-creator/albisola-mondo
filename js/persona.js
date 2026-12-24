@@ -212,7 +212,7 @@ export class Body {
   snap() { this.first = true; this.fl = 0; this.an.azzera(); }
   clip(n) { return PERSONA.D.clips[n]; }
   // (gt63) il pugno si chiude e si apre in un decimo, non da un fotogramma all'altro
-  dita(P, s, k, dt) { const D = this.dk || (this.dk = { R: k, L: k }); k = D[s] += (k - D[s]) * Math.min(1, dt * 22); this.fingers(P, s, k); }
+  dita(P, s, k, dt) { const D = this.pugni || (this.pugni = { R: k, L: k }); k = D[s] += (k - D[s]) * Math.min(1, dt * 22); this.fingers(P, s, k); }
   // dita: aperte e morbide (k 0) o chiuse a pugno (k 1), col pollice che si chiude sopra
   fingers(P, s, k) {
     const S = s === 'R' ? 1 : -1, d = nrm(PERSONA.D.thumb[s]); copyq(P.Q[BI['fing' + s]], qax(0, 0, S, 0.22 + 1.3 * k)); copyq(P.Q[BI['tip' + s]], qax(0, 0, S, 0.3 + 1.35 * k));
