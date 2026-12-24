@@ -239,8 +239,11 @@ class Falda:
                 else: nuovi.append(i)
             usa = np.zeros(len(uv), bool); usa[f.ravel()] = True; nuovi = [i for i in nuovi if usa[i]]
             if nuovi:
-                p = S.punto(s.v, uv[nuovi]); e = np.roll(con, -1, 0) - con; t = np.clip(((uv[nuovi][:, None] - con) * e).sum(2) / np.maximum((e * e).sum(1), 1e-14), 0, 1); d = np.linalg.norm(uv[nuovi][:, None] - con - t[..., None] * e, axis=2); j = d.argmin(1); r = np.arange(len(j)); w = s.con[j] + t[r, j][:, None] * (np.roll(s.con, -1, 0) - s.con)[j]
-                k = (d[r, j] < .012) & (np.linalg.norm(p - w, axis=1) > .06); p[k] = w[k]; P3[nuovi] = p   # sulla corda di una cresta, che passa sopra la pelle, il raggio la manca e tocca l'altro versante: il punto resta sulla corda
+                p = S.punto(s.v, uv[nuovi]); P3[nuovi] = p
+                if getattr(S, 'creste', 0):   # creste=1: sulla corda di una cresta (un bordo, l'incrocio di due contorni), che passa sopra la pelle, il raggio la manca e tocca l'altro versante, più in là: lì il punto resta sulla corda
+                    a, b = np.array(E).T; q = np.array(V) / k2; W = np.array(V3); u = uv[nuovi]; e = q[b] - q[a]; t = np.clip(((u[:, None] - q[a]) * e).sum(2) / np.maximum((e * e).sum(1), 1e-14), 0, 1); d = np.linalg.norm(u[:, None] - q[a] - t[..., None] * e, axis=2); j = d.argmin(1); t = t[np.arange(len(j)), j][:, None]
+                    w = W[a[j]] + t * (W[b] - W[a])[j]; o = p - w; k = np.nonzero((d.min(1) < .012) & ((o * s.v.raggio(u)[1]).sum(1) > np.where(j < nc, .06, .08)))[0]
+                    if len(k): g = S.punto(s.v, (q[a[j]] + t * e[j])[k]); k = k[(np.linalg.norm(g - w[k], axis=1) > .03) & (np.linalg.norm(p[k] - g, axis=1) < np.linalg.norm(o[k], axis=1))]; p[k] = w[k]; P3[nuovi] = p   # non dove la pelle c'è, solo vista di taglio
             e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1), axis=0); e = e[~(orlo[e[:, 0]] & orlo[e[:, 1]] & (np.abs(e[:, 0] - e[:, 1]) <= 1))]
             um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
             if s.torce and prova < 4:

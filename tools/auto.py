@@ -41,7 +41,7 @@
 #   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
 #   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio. estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
 #   ala      una voce o una lista: tipo 'tetto' (di norma); 'alta' (x mezza larghezza, y, z, corda, spessa, inclina, cala, montanti=(x...), paratie, col, mcol, largo_m, sotto); 'labbro' sullo spigolo della coda (x, lungo, alto, largo, col; z: un secondo labbro più avanti; punta=1: ai capi si spegne nella lamiera)
-#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto; un asse lontano vede anche il lato interno dei parafanghi e vuole raggi più lunghi: ((-.7, 3.1), -1.2)
+#   larga_ruota, ruota_dentro: un numero o (davanti, dietro). viste=(1., -1.2): da dove si svolgono muso e coda, quando il giro è molto stretto; un asse lontano vede anche il lato interno dei parafanghi e vuole raggi più lunghi: ((-.7, 3.1), -1.2). creste=1: parafanghi così tesi che dai loro bordi il raggio cade sull'altro versante (schegge accanto ai fari o sul parabrezza)
 import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
 QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
@@ -54,7 +54,7 @@ OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
-    fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista""".split())
+    fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -137,7 +137,7 @@ class Auto:
     def __init__(s, P, T, livello):
         s.P, s.T, s.K, s.S = P, T, {**LIVELLI[livello], **(T.get(livello) or {})}, DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi, s.sbieco = [], [], [], None; s.ap = T['aperta'] if P.get('aperta') else None; s.SV = s.S; s.do = T.get('dorso'); s.co = {**dict(pannello=POR, inserto=INS, bracciolo=BRA), **T.get('interni', {})}
         if s.ap: s.S = DueVolumi(P, T, s.ap)   # senza tetto: SV, la pelle chiusa, resta solo per il parabrezza
-        for q in (s.S, s.SV): q.corda, q.torce, q.liscia = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015)
+        for q in (s.S, s.SV): q.corda, q.torce, q.liscia, q.creste = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015), T.get('creste', 0)
         s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = [Vista('giro', c) for c in T.get('viste', (1.0, -1.2))]; s.VM.fronte, s.VM.dietro = True, False; s.file(); s.linee(); s.fianco(); s.sopra_(); s.do and s.dorso_(); s.muso(); s.coda(); s.specchio(); s.barre(); s.ap and s.vasca()
         for a in s.ali(): s.alettone(a) if a.get('tipo', 'tetto') == 'tetto' else s.ala_alta(a) if a['tipo'] == 'alta' else s.codino(a)
         if s.K['minuti']: s.minuti(); s.vani()
