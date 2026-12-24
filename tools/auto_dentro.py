@@ -12,7 +12,9 @@ def volante(P):
 def cuscino(Z, sez, x0, x1, col, tondo=.018, hi=True, **k):   # sezione (z, y) in un verso qualunque, tirata lungo x coi bordi rientrati
     s = np.array(sez, float); q = np.roll(s, -1, 0); s = s[::-1] if (s[:, 0] * q[:, 1] - q[:, 0] * s[:, 1]).sum() > 0 else s; c = s.mean(0); X = [x0, x0 + tondo, x1 - tondo, x1] if hi else [x0, x1]; G = [[(x, *(c + (s - c) * f)[i][::-1]) for i in range(len(s))] for x, f in zip(X, (.86, 1, 1, .86) if hi else (1, 1))]
     Z.rete(np.array(G), chiusa=True, liscia=55, pm=8, col=col, **k)
-    for g, v in ((G[0], 1), (G[-1], -1)): t = [[g[0], g[i + 1], g[i]][::-1 if v > 0 else 1] for i in range(1, len(g) - 1)]; Z.add([q[::-1] for q in t], pm=8, col=col, **k)
+    for g, v in ((G[0], 1), (G[-1], -1)):
+        if abs(g[0][0]) < 1e-6: continue   # niente tappo sulla mezzeria: visto di taglio bucava il cofano con un capello scuro
+        t = [[g[0], g[i + 1], g[i]][::-1 if v > 0 else 1] for i in range(1, len(g) - 1)]; Z.add([q[::-1] for q in t], pm=8, col=col, **k)
 def cassa(z0, z1, y0, y1, r, a=0, piv=None, n=1):   # rettangolo con gli angoli smussati, girato di a attorno a piv
     p = [(z0, y0), (z1, y0), (z1, y1 - r), (z1 - r, y1), (z0 + r, y1), (z0, y1 - r)]
     if a: c, s = math.cos(a), math.sin(a); o = piv; p = [(o[0] + (z - o[0]) * c - (y - o[1]) * s, o[1] + (z - o[0]) * s + (y - o[1]) * c) for z, y in p]

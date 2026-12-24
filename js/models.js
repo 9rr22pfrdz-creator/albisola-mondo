@@ -475,7 +475,7 @@ const CAR_SPEC = IN_SPEC + `
 const CAR_LIGHT = IN_LIGHT + `
 	if ( ! isI ) {
 		if ( isV ) reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * ( 0.4 + 0.6 * diffuseColor.rgb / max( hiV, 1e-3 ) ), 0.45 * cM * 2.0 * ( 1.0 - min( uAmb[ 4 ].x, 1.0 ) ) );   // le scaglie mescolano i riflessi: di giorno l'argento resta freddo
-		if ( isL && vPm < 2.5 ) reflectedLight.indirectSpecular = mix( vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ), reflectedLight.indirectSpecular, 0.3 );   // cromo dei fari: chiaro, non celeste
+		if ( cM > 0.5 || ( isL && vPm < 2.5 ) ) reflectedLight.indirectSpecular = mix( vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ), reflectedLight.indirectSpecular, 0.3 );   // cromo e alluminio: chiari, non celesti
 		reflectedLight.indirectDiffuse *= cO; reflectedLight.indirectSpecular *= cO; reflectedLight.directDiffuse *= 0.4 + 0.6 * cO; reflectedLight.directSpecular *= cO;
 		if ( cC > 0.02 ) {
 			float w = 1.0 - cN, w2 = w * w, F = ( 0.04 + 0.96 * w2 * w2 * w ) * cC, r = min( cS + geometryRoughness, 1.0 );
@@ -585,7 +585,7 @@ float gRagno( vec2 q ) {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( G_F0 );')
       .replace('#include <opaque_fragment>', `	float gF = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 4.0 );
 	float gA = mix( gT * ( 1.0 - uIn.y * ( 1.0 - 0.8 * uTint ) ), 1.0, max( ${lente ? '0.0' : 'smoothstep( 22.0, 36.0, length( vViewPosition ) )'}, ${lente ? '0.25' : '0.6'} * gF ) ); gA = max( gA, 0.8 * gW + ( gC ? 0.22 * gV : 0.0 ) );
-	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, 0.5 ) * ( 0.82 + 0.5 * gF );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
+	totalSpecular = mix( vec3( dot( totalSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * vec3( 0.97, 1.0, 0.98 ), totalSpecular, ${lente ? '0.2' : '0.5'} ) * ( 0.82 + 0.5 * gF );   // il vetro riflette un cielo più grigio di com'è, e forte solo di striscio
 	totalSpecular += lampRiflessi( geometryPosition, reflect( - geometryViewDir, normal ) ) * ( G_F0 + 0.8 * gF );
 	gl_FragColor = vec4( totalDiffuse * gA + totalSpecular, min( gA, 1.0 ) );`)
       .replace('#include <fog_fragment>', '#ifdef USE_FOG\n\tvec3 gRGB = gl_FragColor.rgb;\n#endif\n#include <fog_fragment>\n#ifdef USE_FOG\n\tgl_FragColor.rgb = mix( gRGB, fogColor * gl_FragColor.a, fogFactor );\n#endif');
