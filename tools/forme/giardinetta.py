@@ -27,9 +27,9 @@ TRATTI = {
         dorso=None, coperchio=None, viste=None, tetto_fine=-1.735,
         portellone=[('r', .590, 1.372), ('r', .626, 1.18), ('r', .650, .95)], portellone_giu=[('r', .650, .86), ('r', .642, .70, .02), ('r', .636, .585, .025), ('r', 0, .583)],
         fanale_giunto=2, coda_giunto=128, coda_fuga=(-.030, -.425), coda_paraurti=[('r', .636, .585), ('r', .73, .575)],
-        fanali=[dict(q=[('r', .664, y1, .010), ('f', -2.020, y1, .012), ('f', -2.020, y0, .012), ('r', .664, y0, .010)], pezzo=0, col=(120, 9, 15), sporge=.010, strisce=S) for y0, y1, S in (
-            (.768, .905, [dict(q=[('r', .672, .897, .006), ('f', -2.028, .897, .006), ('f', -2.028, .776, .006), ('r', .672, .776, .006)], col=(210, 26, 32))]),
-            (.615, .752, [dict(q=[('r', .672, .744, .006), ('f', -2.028, .744, .006), ('f', -2.028, .676, .006), ('r', .672, .676, .006)], col=(208, 98, 20), pm=20), dict(q=[('r', .672, .668, .006), ('f', -2.028, .668, .006), ('f', -2.028, .623, .006), ('r', .672, .623, .006)], col=(222, 218, 214), pm=0)]))],
+        fanali=[dict(q=[('r', .664, y1, .010), ('r', .754, y1, .012), ('r', .754, y0, .012), ('r', .664, y0, .010)], pezzo=0, col=(120, 9, 15), sporge=.010, strisce=S) for y0, y1, S in (
+            (.768, .905, [dict(q=[('r', .672, .897, .006), ('r', .746, .897, .006), ('r', .746, .776, .006), ('r', .672, .776, .006)], col=(210, 26, 32))]),
+            (.615, .752, [dict(q=[('r', .672, .744, .006), ('r', .746, .744, .006), ('r', .746, .676, .006), ('r', .672, .676, .006)], col=(208, 98, 20), pm=20), dict(q=[('r', .672, .668, .006), ('r', .746, .668, .006), ('r', .746, .623, .006), ('r', .672, .623, .006)], col=(222, 218, 214), pm=0)]))],
         lunotto=[('r', 0, 1.352), ('r', .545, 1.342, .035), ('r', .612, .985, .04), ('r', 0, .972)],
         vetri=dict(sopra=[(-2.0, .054), (-.8, .050), (.04, .046), (.94, .040)], chiude=(-1.895, -1.735), divisori=[(.560, .016), (-.935, .060, 1)]),
         porta=dict(cima=0),
@@ -42,10 +42,10 @@ TRATTI = {
         ],
         coda_ap=[dict(q=[('r', 0, .938), ('r', .632, .938, .004), ('r', .632, .924, .004), ('r', 0, .924)], col=CROMO, giu=-.004, solo='fuga')],
         targa_post=dict(y=.700, tasca=[('r', 0, .780), ('r', .300, .780, .010), ('r', .300, .635, .010), ('r', 0, .635)], giu=.008, listello=(.120, .812, .012, NERO)),
-        fianco_ap=[{**a, 'q': fila(a['q'])} for a in B['fianco_ap']], specchio=dict(p=(.900, .985, .630)),
+        fianco_ap=[{**a, 'q': fila(a['q'])} for a in B['fianco_ap']] + [dict(q=[('f', a, .537, .003), ('f', b, .537, .003), ('f', b, .527, .003), ('f', a, .527, .003)], col=CROMO, giu=-.012, solo='minuti') for a, b in ((-.612, -.043), (.023, .807))], specchio=dict(p=(.900, .985, .630)),
         tergilunotto=dict(y=.995, su=.03, l=.40), portellone_fuga=1, scarico=[dict(x=-.42, y=.235, z=.080, r=.020, giu=.25)], sportellino=(-1.62, .700, .060),
         interni=dict(sedile=(74, 66, 58), bordi=(58, 52, 46), pannello=(70, 62, 54), inserto=(88, 78, 68), bracciolo=(44, 40, 36)),
-        ruota='coppa_vecchia'),
+        ruota='coppa_vecchia', lontana=dict(piatta=True, vano=1, tol=.038)),
 }
 CERCHI = {
     'coppa_vecchia': dict(n=8, lati=16, mozzo=.70, dentro=.12, fuori=.16, tappo=.42, col=(172, 175, 179), lato=(60, 61, 64), bordo=(184, 187, 191), piatta=True, misure=dict(r=.29, larg=.17, quota=.62)),   # coppa piatta lucida con otto feritoie
