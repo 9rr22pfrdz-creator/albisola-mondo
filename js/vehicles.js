@@ -279,6 +279,10 @@ export function headRoom(i, x, z, glass = false) {
   else { const xm = (wb + wr) / 2 - (yt - yb) * 0.03, ym = (yb + yt) / 2; y = a <= xm ? L(ed, ym, (a - wr) / Math.max(0.01, xm - wr)) : a <= wb ? L(ym, yb, (a - xm) / Math.max(0.01, wb - xm)) : Infinity; }
   return y - 0.03;
 }
+// (gt65) tinte dei dettagli del generatore: le stesse delle forme disegnate (tools/auto_tinte.py, tools/auto_ruote.py). In sosta una accanto all'altra,
+// plastiche, griglie, targhe, fari e gomme si devono leggere come gli stessi materiali. Vale per ogni veicolo a quattro ruote senza una forma sua
+const hx = (r, g, b) => '#' + ((r << 16 | g << 8 | b) + 0x1000000).toString(16).slice(1);
+const DETT = { plast: hx(29, 30, 33), bocca: hx(44, 45, 49), fuga: hx(15, 15, 17), metallo: hx(194, 197, 201), sotto: hx(44, 45, 47), targa: hx(222, 223, 219), segno: hx(126, 128, 131), faro: hx(206, 208, 211), lampada: hx(255, 251, 232), coda: hx(116, 9, 14), codaL: hx(176, 20, 26), gomma: hx(24, 24, 25), fondoR: hx(52, 53, 56) };
 // hi: modello completo; wheels: ruote incluse nella geometria (false per i veicoli guidabili, che le hanno separate)
 function carModelGeo(P, hi, wheels = true) {
   const F = P.L / 2, R = -F;
@@ -366,7 +370,7 @@ function carModelGeo(P, hi, wheels = true) {
   const n1 = hi ? 1 : 0;   // suddivisioni extra vicino
   const W = P.W, hf = P.hh - P.nose * 0.55;   // quota dei fari (sotto il bordo del cofano)
   const tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);   // quota dei fanali
-  const LENS = '#c7ced6', BULB = '#fffbe8', TAIL = '#8e0f16', TAILB = '#d8262e';
+  const LENS = DETT.faro, BULB = DETT.lampada, TAIL = DETT.coda, TAILB = DETT.codaL;
   for (const sx of [1, -1]) {
     const X = (x) => x * sx, S = sx > 0 ? 'L' : 'R';
     // fari (la parte luminosa è di tipo 2: si accende di notte)
@@ -374,40 +378,42 @@ function carModelGeo(P, hi, wheels = true) {
     else if (P.hl === 'oval') { decal(circ(X(W * 0.6), hf - 0.04, 0.13, 0.085), 1 + n1, 6 + n1 * 8, 'f', LENS, 0.008, 2); if (hi) decal(circ(X(W * 0.6), hf - 0.04, 0.06, 0.045), 1, 12, 'f', BULB, 0.012, 2); }
     else if (P.hl === 'square') { decal(rect(X(W * 0.5), hf - 0.15, X(W * 0.9), hf - 0.01), 2 + n1 * 2, 1 + n1, 'f', LENS, 0.008, 2); if (hi) decal(circ(X(W * 0.7), hf - 0.08, 0.045), 1, 10, 'f', BULB, 0.012, 2); }
     else { const th = P.hl === 'slim' ? 0.075 : 0.12;
-      decal(quad([X(W * 0.36), hf - th], [X(W * 0.93), hf - th * 0.6], [X(W * 0.93), hf + 0.02], [X(W * 0.38), hf + 0.005]), 3 + n1 * 5, 1 + n1, 'f', '#b9c2cc', 0.008, 2);
-      if (hi) { decal(rect(X(W * 0.42), hf - th + 0.012, X(W * 0.86), hf - th + 0.024), 6, 1, 'f', '#f4f8ff', 0.012, 2); decal(circ(X(W * 0.62), hf - th * 0.45, th * 0.32), 1, 10, 'f', BULB, 0.012, 2); } }
+      decal(quad([X(W * 0.36), hf - th], [X(W * 0.93), hf - th * 0.6], [X(W * 0.93), hf + 0.02], [X(W * 0.38), hf + 0.005]), 3 + n1 * 5, 1 + n1, 'f', DETT.faro, 0.008, 2);
+      if (hi) { decal(rect(X(W * 0.42), hf - th + 0.012, X(W * 0.86), hf - th + 0.024), 6, 1, 'f', DETT.lampada, 0.012, 2); decal(circ(X(W * 0.62), hf - th * 0.45, th * 0.32), 1, 10, 'f', BULB, 0.012, 2); } }
     // fanali (tipo 3: si accendono in frenata e di notte)
     if (P.st === 'round') { decal(circ(X(W * 0.66), tt - 0.06, 0.085, 0.075), 1 + n1, 6 + n1 * 6, 'r', TAIL, 0.008, 3); if (hi) decal(circ(X(W * 0.66), tt - 0.06, 0.045, 0.04), 1, 10, 'r', TAILB, 0.012, 3); }
     else if (P.st === 'vert') { decal(rect(X(W * 0.66), tt - 0.3, X(W * 0.86), tt + 0.02), 1 + n1, 2 + n1 * 3, 'r', TAIL, 0.008, 3); if (hi) decal(rect(X(W * 0.69), tt - 0.12, X(W * 0.83), tt - 0.02), 1, 2, 'r', TAILB, 0.012, 3); }
     else { decal(quad([X(W * 0.42), tt - 0.13], [X(W * 0.93), tt - 0.12], [X(W * 0.93), tt + 0.02], [X(W * 0.44), tt]), 2 + n1 * 5, 1 + n1, 'r', TAIL, 0.008, 3); if (hi) decal(rect(X(W * 0.5), tt - 0.06, X(W * 0.9), tt - 0.045), 6, 1, 'r', TAILB, 0.012, 3); }
     if (hi) {
-      decal(rect(-P.L / 2 + P.ra + 0.5, P.y0 + 0.07, P.L / 2 - P.fa - 0.5, P.y0 + (P.clad ? 0.2 : 0.13)), 6, 1, S, '#16171a', 0.006);   // sottoporta
+      decal(rect(-P.L / 2 + P.ra + 0.5, P.y0 + 0.07, P.L / 2 - P.fa - 0.5, P.y0 + (P.clad ? 0.2 : 0.13)), 6, 1, S, DETT.plast, 0.006);   // sottoporta
+      const maniglia = (z, y) => { decal(rect(z - 0.012, y - 0.011, z + 0.142, y + 0.036), 1, 1, S, DETT.fuga, 0.006); decal(rect(z, y, z + 0.13, y + 0.025), 1, 1, S, '#ffffff', 0.016, 1); };   // in tinta, staccata dalla sua conca in ombra
       const d1 = P.zf ?? F - P.dA - 0.12, d3 = P.zd ?? R + P.eC + 0.2;
       const doors = P.bus ? [d1, bz, 0.2, -0.7] : P.van || P.bed || P.p3 ? [d1, bz] : [d1, bz, Math.min(d3, bz - 0.9)];
-      for (const z of doors) decal(rect(z - 0.005, P.y0 + 0.12, z + 0.005, P.hb - 0.01), 1, 6, S, '#050506', 0.005);   // portiere
-      decal(rect(bz + 0.18, P.hb - 0.09, bz + 0.31, P.hb - 0.065), 1, 1, S, '#c9ced4', 0.008);   // maniglie
-      if (!P.van && !P.bed && !P.p3) decal(rect(bz - 0.75, P.hb - 0.085, bz - 0.62, P.hb - 0.06), 1, 1, S, '#c9ced4', 0.008);
-      if (P.clad) for (const za of [AXF, AXR]) decal((u, v) => { const a = Math.PI * (0.05 + 0.9 * v); const r = RA + 0.02 + 0.05 * u; return [za + Math.cos(a) * r, WR + Math.sin(a) * r]; }, 1, 8, S, '#1b1c1f', 0.006);
+      for (const z of doors) decal(rect(z - 0.005, P.y0 + 0.12, z + 0.005, P.hb - 0.01), 1, 6, S, DETT.fuga, 0.005);   // portiere
+      maniglia(bz + 0.18, P.hb - 0.09);
+      if (!P.van && !P.bed && !P.p3) maniglia(bz - 0.75, P.hb - 0.085);
+      if (P.clad) for (const za of [AXF, AXR]) decal((u, v) => { const a = Math.PI * (0.05 + 0.9 * v); const r = RA + 0.02 + 0.05 * u; return [za + Math.cos(a) * r, WR + Math.sin(a) * r]; }, 1, 8, S, DETT.plast, 0.006);
       addGeo(new THREE.SphereGeometry(0.07, 8, 6).scale(1.3, 0.8, 0.6).translate(sx * (W * 0.92 + 0.05), Math.max(cowl(P), P.hb) + 0.07, F - P.dA - 0.16), '#ffffff', 1);   // specchietto in tinta
     }
     if (P.stripe) decal(rect(R + 0.5, P.hb - 0.3, F - 0.6, P.hb - 0.12), hi ? 10 : 4, hi ? 3 : 1, S, P.stripe, 0.007);   // fascia della livrea
   }
   if (P.stripe2) for (const x of [-0.17, 0.17]) decal(rect(x - 0.09, F - P.dA + 0.02, x + 0.09, F - 0.12), 1, hi ? 6 : 3, 't', P.stripe2, 0.007);   // due bande sul cofano
   // griglia, presa d'aria, paraurti, targhe
-  decal(rect(-W * 0.3, hf - 0.12, W * 0.3, hf - 0.01), 2 + n1 * 2, 1, 'f', '#15171a', 0.008);
-  if (P.box) { decal(rect(-W * 0.97, P.y0 + 0.2, W * 0.97, P.y0 + 0.36), 4 + n1 * 4, 1, 'f', '#1a1b1e', 0.01); decal(rect(-W * 0.97, P.y0 + 0.2, W * 0.97, P.y0 + 0.36), 4 + n1 * 4, 1, 'r', '#1a1b1e', 0.01); }
-  else decal(quad([-W * 0.55, P.y0 + 0.12], [W * 0.55, P.y0 + 0.12], [W * 0.5, P.y0 + 0.26], [-W * 0.5, P.y0 + 0.26]), 3 + n1 * 4, 1, 'f', '#121315', 0.007);
+  decal(rect(-W * 0.3, hf - 0.12, W * 0.3, hf - 0.01), 2 + n1 * 2, 1, 'f', DETT.bocca, 0.008);
+  if (P.box) { decal(rect(-W * 0.97, P.y0 + 0.2, W * 0.97, P.y0 + 0.36), 4 + n1 * 4, 1, 'f', DETT.plast, 0.01); decal(rect(-W * 0.97, P.y0 + 0.2, W * 0.97, P.y0 + 0.36), 4 + n1 * 4, 1, 'r', DETT.plast, 0.01); }
+  else decal(quad([-W * 0.55, P.y0 + 0.12], [W * 0.55, P.y0 + 0.12], [W * 0.5, P.y0 + 0.26], [-W * 0.5, P.y0 + 0.26]), 3 + n1 * 4, 1, 'f', DETT.bocca, 0.007);
   if (hi) {
     const yf = P.y0 + (P.box ? 0.4 : 0.29);
-    decal(rect(-0.275, yf - 0.014, 0.275, yf + 0.119), 3, 1, 'f', '#1a1b1e', 0.011);
-    decal(rect(-0.26, yf, 0.26, yf + 0.105), 3, 1, 'f', '#efefec', 0.014);
+    decal(rect(-0.275, yf - 0.014, 0.275, yf + 0.119), 3, 1, 'f', DETT.plast, 0.011);
+    decal(rect(-0.26, yf, 0.26, yf + 0.105), 3, 1, 'f', DETT.targa, 0.014);
     decal(rect(-0.26, yf, -0.215, yf + 0.105), 1, 1, 'f', '#1f4aa8', 0.017); decal(rect(0.215, yf, 0.26, yf + 0.105), 1, 1, 'f', '#1f4aa8', 0.017);
     const yp = Math.max(P.y0 + 0.5, Math.min(tt - 0.2, P.y0 + 0.62));
-    decal(rect(-0.275, yp - 0.119, 0.275, yp + 0.014), 3, 1, 'r', '#1a1b1e', 0.011);
-    decal(rect(-0.26, yp - 0.105, 0.26, yp), 3, 1, 'r', '#efefec', 0.014);
+    decal(rect(-0.275, yp - 0.119, 0.275, yp + 0.014), 3, 1, 'r', DETT.plast, 0.011);
+    decal(rect(-0.26, yp - 0.105, 0.26, yp), 3, 1, 'r', DETT.targa, 0.014);
     decal(rect(-0.26, yp - 0.105, -0.215, yp), 1, 1, 'r', '#1f4aa8', 0.017); decal(rect(0.215, yp - 0.105, 0.26, yp), 1, 1, 'r', '#1f4aa8', 0.017);
-    if (!P.box) decal(quad([-W * 0.75, P.y0 + 0.1], [W * 0.75, P.y0 + 0.1], [W * 0.7, P.y0 + 0.2], [-W * 0.7, P.y0 + 0.2]), 6, 1, 'r', '#121315', 0.007);   // paraurti
-    if (P.rails) for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.035, 0.035, P.L - P.dB - P.eC - 0.1).translate(sx * W * 0.6, P.hr + 0.03, F - (P.dB + P.L - P.eC) / 2), '#2a2c30');
+    for (let k = 0; k < 7; k++) { const x = (k - 3) * 0.057 + (k < 2 ? -0.012 : k > 4 ? 0.012 : 0); for (const [y, d] of [[yf, 'f'], [yp - 0.105, 'r']]) decal(rect(x - 0.019, y + 0.02, x + 0.019, y + 0.085), 1, 1, d, DETT.segno, 0.017); }   // sette segni, come le forme disegnate viste da vicino
+    if (!P.box) decal(quad([-W * 0.75, P.y0 + 0.1], [W * 0.75, P.y0 + 0.1], [W * 0.7, P.y0 + 0.2], [-W * 0.7, P.y0 + 0.2]), 6, 1, 'r', DETT.plast, 0.007);   // paraurti
+    if (P.rails) for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.035, 0.035, P.L - P.dB - P.eC - 0.1).translate(sx * W * 0.6, P.hr + 0.03, F - (P.dB + P.L - P.eC) / 2), DETT.plast);
   }
   // accessori: alettoni, lampeggianti, insegna del taxi, ruota di scorta, cassone chiuso, scala
   const roofMid = F - (P.dB + P.L - P.eC) / 2;
@@ -417,10 +423,10 @@ function carModelGeo(P, hi, wheels = true) {
   if (P.bar) { for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(W * 0.52, 0.1, 0.2).translate(sx * W * 0.3, P.hr + 0.075, roofMid + (P.van ? (P.L - P.dB - P.eC) * 0.4 : 0.1)), '#2a59d8', sx > 0 ? 4 : 5);
     addGeo(new THREE.BoxGeometry(W * 0.12, 0.08, 0.2).translate(0, P.hr + 0.065, roofMid + (P.van ? (P.L - P.dB - P.eC) * 0.4 : 0.1)), '#d9dde2'); }
   if (P.sign) addGeo(new THREE.BoxGeometry(0.46, 0.13, 0.16).translate(0, P.hr + 0.085, roofMid + 0.1), P.sign, 2);
-  if (P.spare) { addGeo(new THREE.CylinderGeometry(WR * 0.92, WR * 0.92, 0.2, hi ? 12 : 7).rotateX(Math.PI / 2).translate(0.12, P.hb - 0.08, R - 0.1), '#151515'); if (hi) addGeo(new THREE.CylinderGeometry(WR * 0.5, WR * 0.5, 0.04, 10).rotateX(Math.PI / 2).translate(0.12, P.hb - 0.08, R - 0.21), '#8a8e94'); }
+  if (P.spare) { addGeo(new THREE.CylinderGeometry(WR * 0.92, WR * 0.92, 0.2, hi ? 12 : 7).rotateX(Math.PI / 2).translate(0.12, P.hb - 0.08, R - 0.1), DETT.gomma); if (hi) addGeo(new THREE.CylinderGeometry(WR * 0.5, WR * 0.5, 0.04, 10).rotateX(Math.PI / 2).translate(0.12, P.hb - 0.08, R - 0.21), DETT.metallo); }
   if (P.cargo) { const z0 = R + 0.06, z1 = R + P.eD - 0.1, yb = P.yD - 0.02;
     addGeo(new THREE.BoxGeometry(W * 2.06, P.cargo - yb, z1 - z0).translate(0, (P.cargo + yb) / 2, (z0 + z1) / 2), P.cargoCol || '#e4e4de');
-    if (hi) for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.02, 0.05, z1 - z0).translate(sx * W * 1.035, yb + 0.03, (z0 + z1) / 2), '#2a2c30');
+    if (hi) for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.02, 0.05, z1 - z0).translate(sx * W * 1.035, yb + 0.03, (z0 + z1) / 2), DETT.plast);
     if (P.ladder) { for (const sx of [1, -1]) addGeo(new THREE.BoxGeometry(0.06, 0.06, z1 - z0 + 0.5).translate(sx * 0.26, P.cargo + 0.12, (z0 + z1) / 2 + 0.2), '#c9ced4'); if (hi) for (let q = 0; q < 9; q++) addGeo(new THREE.BoxGeometry(0.5, 0.035, 0.04).translate(0, P.cargo + 0.12, z0 + 0.2 + q * (z1 - z0) / 9), '#c9ced4'); }
   }
   // ruote: gomma, cerchio a 5 razze o coppa (vicino), solo la gomma da lontano
@@ -429,7 +435,7 @@ function carModelGeo(P, hi, wheels = true) {
     for (let i = 0; i < p.length; i += 3) { L.p.push(p[i] + X, p[i + 1] + WR, p[i + 2] + z); L.n.push(n[i], n[i + 1], n[i + 2]); L.c.push(c[i], c[i + 1], c[i + 2]); L.m.push(0); }
   }
   // fondo scuro
-  if (hi) addGeo(new THREE.BoxGeometry(P.W * 1.3, 0.12, P.L - 0.7).translate(0, P.y0 + 0.08, 0), '#0c0c0c');
+  if (hi) addGeo(new THREE.BoxGeometry(P.W * 1.3, 0.12, P.L - 0.7).translate(0, P.y0 + 0.08, 0), DETT.sotto);
   // abitacolo (gt56, js/cabin.js) e, per ultimi, i vetri: chi li disegna trasparenti (js/glass.js) ferma la scocca a gStart
   if (hi) { const C = cabinGeo(P, P.tone || 0); for (const [a, b] of [[L.p, C.pos], [L.n, C.nor], [L.c, C.col]]) for (let i = 0; i < b.length; i++) a.push(b[i]); for (let i = 0; i < C.n; i++) L.m.push(8); }
   const gStart = L.m.length;
@@ -451,11 +457,11 @@ export function wheelGeo(P, hi, side, rim = null) {
   const m = autoDi(P); if (m) return ruotaAuto(m, P, hi ? 'guidata' : 'lontana', side, rim);
   const key = P.wr + '|' + (hi ? 1 : 0) + '|' + side + '|' + (P.cap ? 1 : 0) + (rim ? '|' + rim : ''); let g = WHEELS.get(key); if (g) return g;
   const WR = P.wr, parts = [], add = (q, hex) => { const nq = q.index ? q.toNonIndexed() : q; nq.computeVertexNormals(); const c = lin(hex), n = nq.attributes.position.count, col = new Float32Array(n * 3); for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } nq.setAttribute('color', new THREE.BufferAttribute(col, 3)); parts.push(nq); };
-  add(new THREE.CylinderGeometry(WR, WR, 0.2, hi ? 12 : 6).rotateZ(Math.PI / 2), '#151515');
+  add(new THREE.CylinderGeometry(WR, WR, 0.2, hi ? 12 : 6).rotateZ(Math.PI / 2), DETT.gomma);
   if (hi) {
-    if (P.cap) add(new THREE.CylinderGeometry(WR * 0.62, WR * 0.66, 0.025, 12).rotateZ(Math.PI / 2).translate(side * 0.1, 0, 0), rim || '#9a9fa5');
-    else { add(new THREE.CylinderGeometry(WR * 0.66, WR * 0.66, 0.02, 12).rotateZ(Math.PI / 2).translate(side * 0.095, 0, 0), rim ? '#1d1e21' : '#3a3d42');
-      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(new THREE.BoxGeometry(0.02, WR * 0.6, 0.06).translate(0, WR * 0.3, 0).rotateX(a).translate(side * 0.105, 0, 0), rim || '#b9bec4');
+    if (P.cap) add(new THREE.CylinderGeometry(WR * 0.62, WR * 0.66, 0.025, 12).rotateZ(Math.PI / 2).translate(side * 0.1, 0, 0), rim || DETT.metallo);
+    else { add(new THREE.CylinderGeometry(WR * 0.66, WR * 0.66, 0.02, 12).rotateZ(Math.PI / 2).translate(side * 0.095, 0, 0), rim ? '#1d1e21' : DETT.fondoR);
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; add(new THREE.BoxGeometry(0.02, WR * 0.6, 0.06).translate(0, WR * 0.3, 0).rotateX(a).translate(side * 0.105, 0, 0), rim || DETT.metallo);
       if (rim) add(new THREE.TorusGeometry(WR * 0.62, WR * 0.05, 5, 18).rotateY(Math.PI / 2).translate(side * 0.1, 0, 0), rim); } }   // il bordo: da lontano il colore si legge
   }
   let np = 0; for (const q of parts) np += q.attributes.position.count;
