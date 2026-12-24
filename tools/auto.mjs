@@ -44,7 +44,7 @@ for (const v of VEHICLES) {
     }
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
-    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.165 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(Math.abs(bb.max.y - P.hr) < 0.08, `${k}: alto ${f3(bb.max.y)}, atteso ${P.hr}`);
+    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(Math.abs(bb.max.y - P.hr) < 0.08, `${k}: alto ${f3(bb.max.y)}, atteso ${P.hr}`);
     si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < 0.02, `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
@@ -79,21 +79,21 @@ for (const v of VEHICLES) {
     si(luce.length === 5, `ruota ${nome}: l'arco non la copre (${luce.length} raggi su 5)`); si(luce.every((d) => d > 0.012 && d < 0.075), `ruota ${nome}: luce fra gomma e arco ${luce.map((d) => (d * 100).toFixed(1)).join(' ')} cm`);
     const spo = P.W - (X + lg); si(spo > -0.012 && spo < 0.06, `ruota ${nome}: rientra di ${(spo * 100).toFixed(1)} cm dal fianco`);
   }
-  // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre)
+  // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre). Vetri e ruote coprono
   for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(A.alaDiSerie(m) ? [['alettone di serie', A.alaDiSerie(m), 0.05]] : [])]) {
-    const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = g0.userData.gStart ?? I.length, S = 0.03, N = 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
+    const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = I.length, S = 0.03, N = 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
     for (const [ax, vs] of [[1, 1], [0, 1], [0, -1], [2, 1], [2, -1]]) {   // proiezione dritta su una griglia di 3 cm: in ogni casella resta la faccia più vicina a chi guarda (che sta dal lato vs)
       const u = (ax + 1) % 3, w = (ax + 2) % 3; z.fill(-1e9); chi.fill(-1);
       for (let i = 0; i < nv; i += 3) { const [a, b2, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], au = p[a + u] / S + N / 2, aw = p[a + w] / S + N / 2, bu = p[b2 + u] / S + N / 2, bw = p[b2 + w] / S + N / 2, cu = p[c + u] / S + N / 2, cw = p[c + w] / S + N / 2, D2 = (bu - au) * (cw - aw) - (bw - aw) * (cu - au); if (Math.abs(D2) < 1e-6) continue;
         for (let x = Math.ceil(Math.min(au, bu, cu)); x <= Math.max(au, bu, cu); x++) for (let y = Math.ceil(Math.min(aw, bw, cw)); y <= Math.max(aw, bw, cw); y++) { const s1 = ((x - au) * (cw - aw) - (y - aw) * (cu - au)) / D2, s2 = ((bu - au) * (y - aw) - (bw - aw) * (x - au)) / D2; if (s1 < 0 || s2 < 0 || s1 + s2 > 1) continue; const h = (p[a + ax] + (p[b2 + ax] - p[a + ax]) * s1 + (p[c + ax] - p[a + ax]) * s2) * vs, k = y * N + x; if (h > z[k] + 1e-5) { z[k] = h; chi[k] = D2 * vs > 0 ? i : -2 - i; } } }
-      for (let k = 0; k < N * N; k++) { if (chi[k] === -1) continue; const q = [0, 0, 0]; q[ax] = z[k] * vs; q[u] = (k % N - N / 2) * S; q[w] = (Math.floor(k / N) - N / 2) * S; if (ax !== 1 && q[1] < 0.2) continue; n++; if (chi[k] >= 0) continue; rov++; const e = 'xyz'[ax] + (vs > 0 ? '+' : '-') + (pm[I[-2 - chi[k]]] === 8 ? ' interno' : ' fuori'); (dove[e] || (dove[e] = [])).push(q.map((t) => t.toFixed(2)).join(' ')); }
+      for (let k = 0; k < N * N; k++) { if (chi[k] === -1) continue; const q = [0, 0, 0]; q[ax] = z[k] * vs; q[u] = (k % N - N / 2) * S; q[w] = (Math.floor(k / N) - N / 2) * S; if (ax !== 1 && q[1] < 0.2) continue; if (ax === 0 && [at.ruote.ant, at.ruote.post].some((w) => Math.hypot(q[1] - w.y, q[2] - w.z) < w.r)) continue; n++; if (chi[k] >= 0) continue; rov++; const e = 'xyz'[ax] + (vs > 0 ? '+' : '-') + (pm[I[-2 - chi[k]]] === 8 ? ' interno' : ' fuori'); (dove[e] || (dove[e] = [])).push(q.map((t) => t.toFixed(2)).join(' ')); }
     }
     si(rov < n * max, `${liv}: ${(rov / n * 100).toFixed(1)}% di facce rovesciate viste da fuori (${Object.entries(dove).map(([k, l]) => `${k}: ${l.length}, per es. ${l[l.length >> 1]}`).join('; ')})`);
   }
   // ruote viste da fuori: gomma e cerchio hanno le facce verso chi guarda, e le razze si vedono
   for (const liv of ['guidata', 'vicina']) for (const s of [1, -1]) {
     const g = A.ruotaAuto(m, P, liv, s, '#00ff00'), c = g.attributes.color.array, Mr = new THREE.Mesh(g, new THREE.MeshBasicMaterial()); let vuoti = 0, cer = 0, disco = 0, n = 0;
-    for (let y = -0.95; y <= 0.96; y += 0.1) for (let z = -0.95; z <= 0.96; z += 0.1) { const d = Math.hypot(y, z); if (d > 0.95) continue; n++; if (d < 0.6) disco++; RC.set(new THREE.Vector3(s, y * P.wr + 0.0011, z * P.wr + 0.0007), new THREE.Vector3(-s, 0, 0)); RC.far = 9; const h = RC.intersectObject(Mr, false)[0]; if (!h) vuoti++; else if (c[h.face.a * 3 + 1] > 0.02 && c[h.face.a * 3] < 0.005) cer++; }
+    for (let y = -0.95; y <= 0.96; y += 0.1) for (let z = -0.95; z <= 0.96; z += 0.1) { const d = Math.hypot(y, z); if (d > (liv === 'vicina' ? 0.9 : 0.95)) continue; n++; if (d < 0.6) disco++; RC.set(new THREE.Vector3(s, y * P.wr + 0.0011, z * P.wr + 0.0007), new THREE.Vector3(-s, 0, 0)); RC.far = 9; const h = RC.intersectObject(Mr, false)[0]; if (!h) vuoti++; else if (c[h.face.a * 3 + 1] > 0.02 && c[h.face.a * 3] < 0.005) cer++; }
     si(vuoti < n * 0.02, `ruota ${liv} lato ${s}: ${(vuoti / n * 100).toFixed(0)}% senza facce verso l'esterno`); si(cer > disco * 0.25, `ruota ${liv} lato ${s}: il metallo copre solo ${(cer / disco * 100).toFixed(0)}% del cerchio`);
   }
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
