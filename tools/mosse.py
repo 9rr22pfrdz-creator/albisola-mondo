@@ -256,7 +256,7 @@ def volo(n=33):   # la corsa in aria: un passo in più, largo e lento; gomiti pi
     for s, sx, ph in (('R', -1, 0), ('L', 1, .5)):
         g = (f - ph) % 1; th = per([(0, 34), (.10, 26), (.20, 6), (.30, -19), (.38, -30), (.47, -26), (.57, -4), (.68, 30), (.78, 56), (.86, 60), (.94, 47)], g); kn = per([(0, 14), (.10, 20), (.20, 24), (.30, 27), (.40, 50), (.50, 78), (.60, 92), (.70, 88), (.80, 62), (.89, 30), (.96, 14)], g)
         gamba(W, s, sx, th, 3 + 0 * g, kn, per([(0, 2), (.10, -6), (.20, -24), (.30, -48), (.42, -78), (.54, -86), (.66, -58), (.78, -20), (.90, 2)], g)); o0, o, o2, o3 = (np.cos(2 * np.pi * (g - q)) for q in (.34, .385, .45, .51))
-        braccio(W, s, sx, -4 + 52 * o, 30 - 9 * o, 20 + 14 * o, 74 + 20 * o2, mano=2 + 9 * o3, clav=8 * o0, alza=5 + 3 * o0)
+        a = np.cos(2 * np.pi * (g - .16)); braccio(W, s, sx, -2 + 54 * o, 35 - 5 * o + 13 * a, 18 + 12 * o, 72 + 14 * o2 + 20 * a, mano=2 + 9 * o3, clav=9 * o0, alza=6 + 3 * o0 + 5 * a)   # il gomito esce e sale mentre il braccio va avanti, rientra mentre torna: un cerchio, non un avanti e indietro
     out = locali(W, n); h = np.zeros((n, 3)); h[:, 1] = AND['corri']['H'] / LEG; return out, h, 1., None, None, {}
 def chiave(K, u):   # curva morbida non periodica per i punti [(u, valore)], ferma agli estremi
     x = np.array([k[0] for k in K]); y = np.array([k[1] for k in K], float); m = np.zeros(len(x))
@@ -276,8 +276,8 @@ def salto63():   # da fermo, u = 0..1 dal caricamento all'attimo prima di toccar
     q, h = posa63(29, dict(pel=[(0, 24), (.09, 27), (.2, 4), (.5, 9), (.8, 8), (1, 10)], lean=[(0, 34), (.09, 38), (.2, 4), (.5, 12), (.8, 11), (1, 14)], head=[(0, 6), (.2, -9), (.5, 4), (.8, 16), (1, 14)],
         thR=[(0, 44), (.09, 48), (.2, 1), (.5, 46), (.8, 28), (1, 22)], knR=[(0, 74), (.09, 80), (.2, 8), (.5, 72), (.8, 40), (1, 26)], fpR=[(0, 0), (.09, 0), (.2, -56), (.36, -46), (.6, -30), (.85, -16), (1, -10)],
         thL=[(0, 41), (.09, 45), (.2, -5), (.5, 30), (.8, 20), (1, 17)], knL=[(0, 72), (.09, 78), (.2, 9), (.5, 64), (.8, 39), (1, 27)], fpL=[(0, 0), (.09, 0), (.2, -60), (.36, -52), (.6, -34), (.85, -18), (1, -10)],
-        alR=[(0, -34), (.09, -42), (.29, 66), (.43, 88), (.64, 52), (.85, 30), (1, 26)], abR=[(0, 14), (.24, 16), (.45, 30), (.75, 36), (1, 30)], elR=[(0, 28), (.09, 24), (.24, 58), (.42, 74), (.75, 54), (1, 46)], roR=16, suR=[(0, 0), (.25, 9), (.6, 4), (1, 0)],
-        alL=[(0, -30), (.09, -38), (.29, 56), (.45, 76), (.64, 44), (.85, 22), (1, 20)], abL=[(0, 14), (.24, 18), (.45, 34), (.75, 40), (1, 33)], elL=[(0, 30), (.09, 26), (.24, 64), (.42, 80), (.75, 58), (1, 50)], roL=16, suL=[(0, 0), (.25, 9), (.6, 4), (1, 0)], cy=[(0, 0), (.4, 4), (1, 0)]), 0, 0)
+        alR=[(0, -34), (.09, -42), (.27, 62), (.38, 70), (.58, 30), (.82, 16), (1, 20)], abR=[(0, 14), (.2, 18), (.40, 44), (.62, 62), (.85, 54), (1, 40)], elR=[(0, 28), (.09, 24), (.24, 62), (.40, 80), (.75, 52), (1, 46)], roR=[(0, 16), (.3, 14), (.6, 4), (1, 14)], suR=[(0, 0), (.25, 9), (.6, 4), (1, 0)],
+        alL=[(0, -30), (.09, -38), (.28, 52), (.40, 58), (.60, 18), (.85, 6), (1, 12)], abL=[(0, 14), (.2, 20), (.42, 50), (.66, 68), (.88, 58), (1, 43)], elL=[(0, 30), (.09, 26), (.24, 68), (.42, 86), (.75, 58), (1, 50)], roL=[(0, 16), (.3, 14), (.6, 2), (1, 12)], suL=[(0, 0), (.25, 9), (.6, 4), (1, 0)], cy=[(0, 0), (.4, 4), (1, 0)]), 0, 0)
     # anche: ferme in aria (la quota la dà la fisica), basse nel caricamento, coi piedi a terra
     q1, h1 = posa63(29, dict(pel=0), 1); u = np.linspace(0, 1, 29); h[:, 1] = chiave([(0, -.19), (.09, -.225), (.19, .035), (.5, -.03), (1, -.045)], u) / LEG; return q, h, 1., None, None, {}
 def onda(n, a, b, p, k=1): return a + b * np.cos(2 * np.pi * (k * np.linspace(0, 1, n) - p))
@@ -293,7 +293,7 @@ def fermo63(n=61):   # da fermi, sciolti: il peso su una gamba, il bacino che on
     w = lambda a, b, p, k=1: onda(n, a, b, p, k); q, h = posa63(n, dict(pel=w(3, .5, .1), pr=w(2.2, 1.1, .2), py=w(4, 1.2, .3), lean=w(3.5, .8, .15, 2), cr=w(-1.4, .9, .28), cy=w(1.5, 1.6, .4), head=w(2, 1.3, .5), hy=w(-1, 3.5, .55), hr=w(.8, .8, .3),
         thR=w(4, .5, .1), knR=w(7, .8, .1), fpR=0, apR=w(3.5, .7, .2), thL=w(12, .8, .6), knL=w(17, 1.4, .6), fpL=0, apL=w(5, .7, .2), alR=w(3, 1.6, .3), abR=w(9, .8, .45), elR=w(17, 1.8, .4), roR=20, maR=w(6, 2, .5), alL=w(6, 1.8, .42), abL=w(10, .8, .55), elL=w(20, 2, .5), roL=22, maL=w(6, 2, .6)), 1); h[:, 0] = onda(n, -.012, .012, .2) / LEG; return q, h, 7.4, None, None, {}
 def frena63():   # busto e braccia di chi frena: petto indietro, gomiti larghi, mani avanti a tenere l'equilibrio
-    q, h = posa63(3, dict(pel=-6, lean=-9, cy=0, head=5, thR=30, knR=40, thL=0, knL=40, alR=30, abR=36, elR=62, roR=22, suR=6, alL=12, abL=42, elL=54, roL=18, suL=6), 0); return q, h, 1., None, None, {}
+    q, h = posa63(3, dict(pel=-6, lean=-9, cy=0, head=5, thR=30, knR=40, thL=0, knL=40, alR=2, abR=44, elR=68, roR=8, suR=7, alL=-10, abL=50, elL=60, roL=4, suL=6), 0); return q, h, 1., None, None, {}
 FAB = {**{k: (lambda k=k: anda(k)) for k in AND}, 'volo': volo, 'salto': salto63, 'cade': cade63, 'agita': agita63, 'molla': molla63, 'fermo': fermo63, 'frena': frena63}
 CL63 = [(k, 0, 'gt63', 0, 1 if k in AND or k in ('volo', 'cade', 'agita', 'fermo') else 0) for k in FAB]
 # ---- gt63 azioni: mosse scritte a mano da chiavi di angoli (rotolare a terra, stile libero, colpi in corsa). Ogni canale e una curva [(fase, gradi)];
