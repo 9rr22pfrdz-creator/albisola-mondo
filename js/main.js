@@ -1549,6 +1549,7 @@ function teleport(p) {
   BOARD.abort();
   INT.leave(); VOL.smetti();
   landVeh();   // i luoghi sono sulla strada: la barca resta dov'è
+  NOW.fallen = 0;   // la moto lasciata a terra si tira su: ci si ritroverebbe in sella coricati (gt63)
   car.place(p.x, p.z, p.a || 0); ST.mode = 'car'; HERO.visible = false; NOW.group.visible = true; document.body.classList.remove('foot');
   const fx = Math.sin(p.a || 0), fz = Math.cos(p.a || 0); camPos.set(p.x - fx * 8, car.y + 3.5, p.z - fz * 8);
   toggleMenu(false); flash(p.n);
