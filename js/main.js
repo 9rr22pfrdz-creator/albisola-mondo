@@ -1705,10 +1705,10 @@ function mapDraw() {
   const s = MAP.s, scr = (x, z) => [W / 2 + (x - MAP.x) * s, H / 2 + (z - MAP.z) * s], out = (x, y, m = 30) => x < -m || y < -m || x > W + m || y > H + m;
   const label = (t, x, y, font, col = '#fff') => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(8,12,16,.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
   // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze. Prima i nomi più
-  // importanti: uno che coprirebbe un altro si salta e torna ingrandendo (gt63). zn.e: posto della scritta se il centro è fuori dal mondo
+  // importanti: uno che coprirebbe un altro si salta e torna ingrandendo; si scrivono sopra le icone, che prima li coprivano (gt63). zn.e: posto della scritta se il centro è fuori dal mondo
   const presi = [], scritta = (t, x, z, font, col, h) => {
     const [x0, y] = scr(x, z); if (out(x0, y, 80)) return; c.font = font; const w = c.measureText(t).width / 2 + 5;
-    if (presi.some((r) => Math.abs(r[0] - x0) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) return; presi.push([x0, y, w, h]); label(t, x0, y, font, col);
+    if (presi.some((r) => Math.abs(r[0] - x0) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) return; presi.push([x0, y, w, h, t, font, col]);
   };
   for (const zn of ZONES) {   // già in ordine di rango
     const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show || zn.e === 0) continue;
@@ -1730,9 +1730,10 @@ function mapDraw() {
     if (s > v.lab) labs.push([v.sm ? 1 : 0, q.n, x, y + 11 + 10 * sc]);
   }
   // i nomi dopo le icone, prima quelli dei servizi; un nome che coprirebbe uno già scritto si salta (nei centri i locali sono fitti)
+  for (const q of presi) label(q[4], q[0], q[1], q[5], q[6]);
   labs.sort((a, b) => a[0] - b[0]); const took = []; c.font = '600 13px "GT Cifre",sans-serif';
   for (const [, t, x, y] of labs) {
-    const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14)) continue;
+    const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14) || presi.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < r[3] + 7)) continue;
     took.push([x, y, w]); label(t, x, y, '600 13px "GT Cifre",sans-serif', '#ffe08a');
   }
   const mc = myCar(); if (mc) { const [x, y] = scr(mc.x, mc.z); put({ k: 'auto', ...mc }, x, y, ik); }
