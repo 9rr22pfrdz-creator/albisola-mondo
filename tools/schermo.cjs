@@ -2,6 +2,7 @@
 // vede e segnala sovrapposizioni, uscite dallo schermo, bersagli al tocco piccoli o troppo vicini, testi sotto gli 11 px. Al tocco,
 // anche (gt63): quanto i comandi stanno lontani dai bordi, quanto sono grandi in millimetri e se il pollice ci arriva.
 //   python3 -m http.server 8703 &  ;  GT_URL=http://localhost:8703 node tools/schermo.cjs [cartella per le schermate]
+// PAD=1 come se si giocasse col controller (gt66): pulsanti e zone di tocco spariti, suggerimenti coi suoi tasti.
 // SOLO=1180x820,1280x760 prova solo quelle misure; MISURE=1 stampa millimetri e distanze dai bordi.
 // Serve Playwright con Chromium. Il gioco parte una volta per il tocco e una per il computer; poi le situazioni si impongono
 // (gioco in pausa, CMD.stato con valori finti, testi più lunghi che si possano incontrare), così le combinazioni si provano tutte.
@@ -14,7 +15,7 @@ const OK = [
 const TAV = [0, 20, 24], misure = { tocco: [[667, 331, 163], [667, 375, 163], [736, 414, 154], [844, 340, 153, [47, 21, 0]], [844, 390, 153, [47, 21, 0]], [852, 393, 153, [59, 21, 0]], [874, 402, 153, [62, 21, 0]], [896, 414, 163, [48, 21, 0]], [932, 430, 153, [59, 21, 0]], [956, 440, 153, [62, 21, 0]],
   [1024, 768, 132], [1133, 744, 163, TAV], [1180, 820, 132, TAV], [1194, 834, 132, TAV], [1366, 1024, 132, TAV], [1280, 800, 149, [0, 24, 0]]], computer: [[1280, 760], [1512, 860], [1100, 640], [1920, 1080]] };
 // dentro la pagina: prova tutto a una misura e torna gli errori
-const prova = (touch, ppi, mg) => {
+const prova = (touch, ppi, mg, pad) => {
   const g = window.__game, $ = (s) => document.querySelector(s), V = g.VEHICLES, veh = (k) => V[g.VEH[k]], B = document.body.classList, E = new Map(), CM = g.CMD;
   const st = window.__stato, zone = ['#gasZ', '#brakeZ', '#steerZone', '#joyZone'];
   const AUTO = { car: true, v: veh('maestrale'), dead: false, dentro: false, sale: false, vicino: null, manuale: false, sirena: false, vola: false, v0: 5, nos: null, offerta: false, bloccato: false };
@@ -46,6 +47,7 @@ const prova = (touch, ppi, mg) => {
     B.toggle('tilt', tilt); B.toggle('foot', !s0.car); for (const k of cl) if (k !== 'arma') B.add(k); if (cl.includes('svc')) { $('#svc').classList.remove('hide'); $('#svPanel').classList.remove('hide'); }
     $('#weap').classList.toggle('none', !cl.includes('arma')); $('#bArma').classList.toggle('none', !cl.includes('arma')); $('#bAim').classList.toggle('none', !cl.includes('arma')); if (cl.includes('arma')) $('#wAmmo').textContent = '120 · 360';
     $('#gears').classList.toggle('hide', !s0.manuale); $('#stam').classList.toggle('show', !s0.car); $('#ar').classList.remove('none'); $('#money').textContent = '€ 1.250.000'; $('#street').textContent = 'Via Giovanni Battista Martiri della Libertà';
+    CM.pad = pad; B.toggle('pad', pad); if (pad) g.JOY.ctx = s0.vela ? 'caduta' : !s0.car ? 'piedi' : s0.v.heli ? 'elicottero' : s0.v.plane ? 'aereo' : s0.v.boat ? 'barca' : s0.v.bici ? 'bici' : s0.v.two ? 'moto' : 'auto';
     const s = { ...s0 }; CM.cls = {}; for (const k of ['mare', 'volo', 'bici', 'marce', 'morto', 'vela', 'cade', 'sali', 'offerta', 'ctx']) B.remove(k); f(s); if (an === 'esito') s.offerta = true; st.call(CM, 0.1, s); CM.misura();
     // rettangoli in vista
     const L = [], info = $('#info').getBoundingClientRect(), dove = `${W}x${H}${tilt ? ' inclinazione' : ''} · ${sn} · ${an}`, err = (t) => { const k = t.replace(/ di -?\d+.*$/, ''); if (!E.has(k)) E.set(k, { t, dove, n: 0 }); E.get(k).n++; };
@@ -65,9 +67,9 @@ const prova = (touch, ppi, mg) => {
       for (const [k, r] of L) if (TASTI.includes(k)) { if (r.width < 43.5 || r.height < 43.5) err(`${k} bersaglio di ${Math.round(r.width)}×${Math.round(r.height)}`); for (const z of zone) { const q = sr(z); if (q && tocca(r, q)) err(`${k} dentro la zona ${z}`); } }
       { const m = sr('#mini'); if (m) for (const z of zone) { const q = sr(z); if (q && tocca(m, q)) err(`#mini sotto la zona ${z}`); } }
       for (let i = 0; i < zone.length; i++) for (let j = i + 1; j < zone.length; j++) { const a = sr(zone[i]), b = sr(zone[j]); if (a && b && tocca(a, b)) err(`${zone[i]} × ${zone[j]}`); }
-      if (s0.car && !s0.dentro) for (const z of ['#gasZ', '#brakeZ']) { const q = sr(z); if (!q || q.width < 84 || q.height < 140) err(`${z} piccola di ${q && Math.round(q.width)}×${q && Math.round(q.height)}`); }
+      if (s0.car && !s0.dentro && !pad) for (const z of ['#gasZ', '#brakeZ']) { const q = sr(z); if (!q || q.width < 84 || q.height < 140) err(`${z} piccola di ${q && Math.round(q.width)}×${q && Math.round(q.height)}`); }
       // (gt63) dai bordi, in millimetri e a portata di pollice. mis: le misure da stampare
-      if (!s0.dentro && !s0.dead) {
+      if (!s0.dentro && !s0.dead && !pad) {
         const mm = (v) => v / ppi * 25.4, [mL, mB] = mg, su = (H - mB) * 0.12 + 14, R = (k) => sr(k);
         const bordo = (k, lato, max) => { const q = R(k); if (!q) return; const d = lato === 'dx' ? W - mL - q.right : q.left - mL, y = H - mB - q.bottom; if (d < 8) err(`${k} attaccato al bordo di ${Math.round(d)}`); if (d > max) err(`${k} lontano dal bordo di ${Math.round(d)}`); if (y < 8 || y > su) err(`${k} dal basso di ${Math.round(y)}`); };
         const grande = (k, a, b) => { const q = R(k); if (!q) return; const v = mm(q.width); if (v < a || v > b) err(`${k} in millimetri di ${v.toFixed(1)}`); }, conta = (k, n, v) => { if (!mis[k]) mis[k] = {}; mis[k][n] = Math.round(v * 10) / 10; };
@@ -100,7 +102,7 @@ const prova = (touch, ppi, mg) => {
     for (const [w, h, ppi, sic] of misure[touch ? 'tocco' : 'computer']) for (const mg of sic ? [[0, 0, 0], sic] : [[0, 0, 0]]) {
       const tacca = mg !== sic ? '' : ' coi margini di sicurezza';
       await p.setViewportSize({ width: w, height: h }); await p.evaluate(([l, b, t]) => { for (const [k, v] of [['--sL', l], ['--sR', l], ['--sB', b], ['--sT', t]]) document.documentElement.style.setProperty(k, v + 'px'); }, mg);
-      const r = await p.evaluate(`(${prova.toString()})(${touch}, ${ppi || 0}, ${JSON.stringify(mg)})`); tot += r.n;
+      const r = await p.evaluate(`(${prova.toString()})(${touch}, ${ppi || 0}, ${JSON.stringify(mg)}, ${!!process.env.PAD})`); tot += r.n;
       const E = r.err.filter((e) => { const m = /^(\S+(?: \.ped)?) × (\S+(?: \.ped)?) si coprono/.exec(e.t); return !(m && OK.some(([a, b]) => (a.test(m[1]) && b.test(m[2])) || (a.test(m[2]) && b.test(m[1])))); });
       console.log(`${touch ? 'tocco' : 'computer'} ${w}x${h}${tacca}: ${r.n} combinazioni, ${E.length ? E.length + ' problemi' : 'a posto'}${Object.keys(r.nasc).length ? ' (non mostrati per mancanza di posto: ' + JSON.stringify(r.nasc) + ')' : ''}`);
       if (process.env.MISURE) console.log('   ' + JSON.stringify(r.mis));
