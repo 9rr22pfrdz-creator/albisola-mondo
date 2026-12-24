@@ -1,8 +1,8 @@
 // Comandi di volo (gt59): traduce tastiera, dita e joypad negli ingressi di js/volo.js (pitch, roll, yaw, thr, brk).
 //   levetta (telefono: la zona dello sterzo diventa a due assi; joypad: levetta sinistra; tastiera: frecce o WASD)
 //     di lato inclina, tirata verso di sé (giù) alza il muso, spinta avanti (su) lo abbassa. «inverti» scambia su e giù
-//   GAS (Maiusc, RT, zona GAS) alza la manetta, FRENO (Spazio, LT, zona FRENO) la abbassa; sull'elicottero sale e scende
-//   timone: Q ed E, LB e RB, i due pulsanti sul telefono (touch.yawL, touch.yawR)
+//   GAS (Maiusc, il grilletto del gas, zona GAS) alza la manetta, FRENO (Spazio, il grilletto del freno, zona FRENO) la abbassa; sull'elicottero sale e scende
+//   timone: Q ed E, i due tasti del controller (js/pad.js), i due pulsanti sul telefono (touch.yawL, touch.yawR)
 // A terra W (freccia su) vale anche da gas, come in auto, finché non la si lascia dopo il decollo: chi prova come con la macchina
 // decolla lo stesso, e da lì in poi W abbassa il muso. Lo stesso S (freccia giù) a terra frena.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,7 +25,7 @@ export function comandiVolo(dt, inp, C) {
   if (touch.yawL || touch.yawR) y = (touch.yawR ? 1 : 0) - (touch.yawL ? 1 : 0);
   if (pad) {
     if (pad.lx || pad.ly) { r = fine(pad.lx, 1.4); p = fine(pad.ly, 1.4); }
-    thr = Math.max(thr, pad.rt); brk = Math.max(brk, pad.lt); if (pad.rb || pad.lb) y = (pad.rb ? 1 : 0) - (pad.lb ? 1 : 0);   // i nomi sono quelli di leggiPad (js/comandi.js)
+    const ys = pad.tenuto('timoneSx'), yd = pad.tenuto('timoneDx'); thr = Math.max(thr, pad.forza('gas')); brk = Math.max(brk, pad.forza('freno')); if (ys || yd) y = (yd ? 1 : 0) - (ys ? 1 : 0);   // le azioni e i loro tasti stanno in js/pad.js
   }
   // l'elicottero va dove si spinge la levetta: «inverti» vale solo per il muso degli aerei
   if (C.inverti && !heli) p = -p;
