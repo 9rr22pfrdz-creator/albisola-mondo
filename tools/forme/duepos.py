@@ -46,8 +46,8 @@ TRATTI = {
         specchio=dict(p=(.862, 1.010, .355), l=(.185, .140, .155), pm=15),
         muso_ap=[
             dict(q=[('d', 0, .440), ('d', .42, .440, .10), ('d', .60, .478, .08), ('f', 1.10, .500), ('f', 1.05, .165), ('d', 0, .165)], col=FASCIA, lontana=1),
-            dict(curva=[('d', 0, .668), ('d', .16, .670), ('d', .335, .684), ('d', .345, .668), ('d', .16, .648), ('d', 0, .645)], col=LUCIDO, giu=.014, lontana=1),   # una fessura sottile fra i fari
-            dict(q=[('d', 0, .372), ('d', .36, .372, .03), ('d', .42, .330, .03), ('d', .35, .262, .04), ('d', 0, .258)], col=BOCCA, giu=.028, ombra=.8, lontana=1, stecche=[(.294, .012), (.332, .012)], scol=GRIGLIA),
+            dict(q=[('d', 0, .706), ('d', .440, .706, .004), ('d', .440, .688, .004), ('d', 0, .688)], col=LUCIDO, giu=.014),   # una fessura dritta tira un filo da un faro all'altro: è la bocca più larga che un muso così corto si può permettere
+            dict(q=[('d', 0, .372), ('d', .36, .372, .03), ('d', .42, .330, .03), ('d', .35, .262, .04), ('d', 0, .258)], col=BOCCA, giu=.028, ombra=.8, stecche=[(.294, .012), (.332, .012)], scol=GRIGLIA),
             dict(ovale=(.560, .365, .042, .042), col=NERO, giu=.016, ombra=.7, vicina=1, fendi=(.560, .365, .032)),
         ], targa_ant=(.515, .055),
         coda_ap=[
