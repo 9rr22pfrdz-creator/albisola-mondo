@@ -5,7 +5,7 @@ SHAPES = {
     'moderna': dict(L=4.05, W=.875, hh=.85, hb=.97, hr=1.43, dA=1.02, dB=1.95, eC=.55, eD=.15, yD=.99, fa=.83, ra=.66, wr=.32, y0=.155, tw=.7, nose=.2, tail=.16, bz=-.135, zf=.77, zd=-1.27),
 }
 SHAPES['clizia_e'] = {**SHAPES['moderna']}
-SHAPES['refolo'] = {**SHAPES['moderna'], 'hr': 1.475, 'tw': .75, 'dA': 1.10, 'dB': 1.86, 'eC': .42, 'eD': .09, 'yD': 1.02, 'wr': .31, 'y0': .165, 'zd': -1.25}
+SHAPES['refolo'] = {**SHAPES['moderna'], 'hr': 1.475, 'tw': .75, 'dA': 1.10, 'dB': 1.86, 'eC': .42, 'eD': .09, 'yD': 1.02, 'wr': .31, 'y0': .165, 'zd': -1.32}
 
 # disegni di ruota: cinque coppie di razze lucide su fondo nero; cinque pale quasi piene per l'elettrica; otto razze a ventaglio, argento
 CERCHI = {
@@ -134,8 +134,8 @@ TRATTI['refolo'] = variante(TRATTI['moderna'], base=dict(y0=.165, hr=1.475),
         dict(q=[('r', 0, .275), ('r', .58, .272, .05), ('r', .73, .240, .03), ('r', .74, .155), ('r', 0, .155)], col=PLAST, giu=.010, lontana=1),
         dict(q=[('r', .56, .372, .01), ('r', .735, .378, .01), ('r', .74, .345, .01), ('r', .57, .338, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
     ], targa_post=dict(y=.480, tasca=[('r', 0, .555), ('r', .31, .552, .03), ('r', .33, .402, .03), ('r', 0, .400)], pm=1, col=BIANCO),
-    vetri=dict(sopra=[(-1.6, .052), (-.3, .046), (.2, .046), (.6, .048), (1.0, .050)], coda=[(-1.60, .10), (-1.45, 0)], fine=(-1.215, -.20), specchio=.665, divisori=()),
-    porta=dict(y=.275, raggio=.05, arco=.05, cima=.135), maniglie=[(.165, .815), (.165, .835)], fianco_ap=(),
+    vetri=dict(sopra=[(-1.6, .052), (-.3, .046), (.2, .046), (.6, .048), (1.0, .050)], coda=[(-1.60, .10), (-1.45, 0)], fine=(-1.285, -.17), specchio=.665, divisori=()),
+    porta=dict(y=.275, raggio=.05, arco=.05, cima=.115), maniglie=[(.165, .815), (.165, .835)], fianco_ap=(),
     specchio=dict(p=(.940, 1.000, .70), col=None),
     tergilunotto=dict(y=1.070, su=.02, l=.36), antenna=-1.52, sportellino=(-1.52, .800, .062), scarico=[dict(x=-.46, y=.235, z=.060, r=.025, giu=.25)],
     ruota='ventaglio8', ala=dict(x=.585, davanti=.09, lungo=.125, scende=.014, h=.024, sotto=1.37, stop=.16))
