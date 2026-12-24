@@ -75,7 +75,7 @@ TRATTI['vaniglia'] = variante(_v,
     fianco=[(.11, .900), (.15, .936), (.20, .962), (.25, .974), (.31, .977), (.38, .977), (.48, .982), (.60, .990), (.70, .996), (.80, 1.0), (.86, .998), (.91, .982), (.96, .956), (1.02, .920), (1.2, .824), (1.35, .742), (1.46, .680), (1.65, .57)],
     tetto_ap=(), pianta=[(-2.33, .945), (-1.9, .982), (-1.4, 1.0), (-.6, .990), (.2, .988), (1.0, .992), (1.6, 1.0), (1.95, .975), (2.33, .90)],
     muso=[(.10, .12), (.14, .070), (.18, .036), (.24, .012), (.32, .002), (.42, 0), (.52, .006), (.58, .018), (.64, .040), (.69, .070), (.74, .115), (.80, .19), (.92, .40)], muso_curva=.17, muso_angolo=[(.2, .22), (.5, .25), (.8, .28)],
-    cofano=[(0, .585), (.05, .655), (.12, .706), (.24, .756), (.47, .812), (.78, .857), (1.08, .892), (1.35, .922), (1.6, .946)], cofano_bombe=.048,
+    cofano=[(0, .585), (.05, .655), (.12, .706), (.24, .756), (.47, .808), (.78, .847), (1.08, .873), (1.35, .891), (1.6, .905)], cofano_bombe=.048,
     nervatura=[dict(davanti=.38, dietro=.62, alta=.026), dict(davanti=.12, dietro=.32, alta=.022)],
     tetto=[(1.15, .826), (1.35, .926), (1.6, 1.064), (1.85, 1.200), (2.1, 1.318), (2.30, 1.393), (2.5, 1.431), (2.72, 1.442), (3.0, 1.437), (3.25, 1.414), (3.5, 1.372), (3.72, 1.290), (3.90, 1.186), (4.02, 1.106), (4.12, 1.064), (4.25, 1.048), (4.45, 1.042), (4.66, 1.026)],
     coda=[(.10, .12), (.15, .070), (.20, .040), (.28, .016), (.38, .004), (.50, 0), (.60, .004), (.68, .016), (.76, .026), (.86, .024), (.94, .014), (1.00, .010), (1.06, .024), (1.10, .07), (1.3, .34)], coda_piega=dict(y=.530, alto=.018, fondo=.020), coda_curva=.15, coda_angolo=[(.2, .20), (.6, .20), (1.0, .17)],
@@ -141,7 +141,7 @@ TRATTI['ofelia'] = variante(_v,
 # ---- le versioni cattive: più basse e più larghe, con un'altra faccia
 # la prima: nera e larga, senza cromo. Due nervature sul cofano, bocca più alta, presa bassa a trapezio fra due lame, labbro sul baule, fascia nera con quattro uscite a trapezio
 TRATTI['velluto_s'] = variante(TRATTI['signora'], archi=(.012, .032, .042), larga_ruota=(.235, .25), ruota_dentro=(.118, .125), luce=.034, gonna=dict(y=.245, fuori=.040, netta=1), porta=dict(y=.300), sottoporta=(.249, .247),
-    nervatura=[dict(davanti=.36, dietro=.56, alta=.018), dict(davanti=.16, dietro=.24, alta=.016)],
+    cofano=[(0, .640), (.05, .716), (.12, .768), (.24, .811), (.47, .849), (.78, .877), (1.08, .896), (1.35, .912), (1.6, .928)], nervatura=[dict(davanti=.36, dietro=.56, alta=.018), dict(davanti=.16, dietro=.24, alta=.016)],
     muso=[(.10, .05), (.14, .010), (.18, -.018), (.205, -.022), (.235, .004), (.32, .006), (.42, 0), (.54, .003), (.62, .010), (.68, .024), (.74, .050), (.79, .092), (.84, .160), (.92, .32)],
     muso_ap=[
         dict(q=[('d', 0, .214), ('d', .5, .214), ('f', 1.80, .226), ('f', 1.80, .14), ('d', 0, .14)], col=LUCIDO, tutto=1),
@@ -166,7 +166,7 @@ TRATTI['velluto_s'] = variante(TRATTI['signora'], archi=(.012, .032, .042), larg
     ruota='sette_s', guidata=dict(torce=6., tol=.005, corda=.018, file=(.290, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.60, lungo=.035, alto=.030, largo=.12, col=LUCIDO))
 # la seconda: parafanghi gonfi, gobba sul cofano, tre bocche profonde e fessure nere, feritoia sul parafango, tetto nero (voce tettoNero in js/vehicles.js), labbro, quattro scarichi tondi, pinze azzurre
 TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), larga_ruota=(.24, .26), ruota_dentro=(.110, .116), luce=.034, gonna=dict(y=.235, fuori=.044, netta=1), porta=dict(y=.300), sottoporta=(.239, .237),
-    gobbe=[dict(x=0, piatta=.12, largo=.30, alta=[(.95, 0), (1.35, .034), (1.75, .030), (2.10, 0)])], nervatura=[dict(davanti=.40, dietro=.64, alta=.018)],
+    gobbe=[dict(x=0, piatta=.12, largo=.30, alta=[(.95, 0), (1.35, .034), (1.75, .030), (2.10, 0)])], nervatura=[dict(davanti=.40, dietro=.64, alta=.018)], cofano=[(0, .585), (.05, .655), (.12, .706), (.24, .756), (.47, .812), (.78, .857), (1.08, .892), (1.35, .922), (1.6, .946)],
     muso=[(.10, .06), (.14, .020), (.18, -.012), (.21, -.018), (.24, .004), (.32, .002), (.42, 0), (.52, .006), (.58, .018), (.64, .040), (.69, .070), (.74, .115), (.80, .19), (.92, .40)],
     muso_ap=[
         dict(q=[('d', 0, .218), ('d', .5, .218), ('f', 1.80, .230), ('f', 1.80, .14), ('d', 0, .14)], col=LUCIDO, tutto=1),
