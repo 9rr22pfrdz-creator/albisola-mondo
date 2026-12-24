@@ -247,8 +247,7 @@ function biciSpec(v) {
     shiftTime: 0.01, L: v.L, W: v.W, two: true, bici: true, pedal: true, watt: v.watt, fmax: v.fmax, cvt: true, cyl: 1 };
 }
 // ---- scelta del modello: per le auto in sosta (da un numero qualsiasi h) e per il traffico (casuale), secondo la rarità.
-// Rimandato all'ultima sezione di auto nuove, quando i pesi saranno definitivi: ogni volta che cambiano, cambia la sosta di tutta la città.
-// Allora: pesi per zona (centro, porto, colline, periferia: gen e zo) e 14 caselle per riquadro, perché ogni strada abbia il suo assortimento
+// Rimandati all'ultima sezione di auto nuove, quando saranno definitivi, i pesi per zona (centro, porto, colline, periferia: gen e zo)
 // (gt66) chi ha con sta subito dopo quella chiave, e insieme pesano quanto pesava lei da sola: la fetta degli altri non si sposta
 function table(key) {
   let s = 0; const T = [], L = [];   // [posto, veicolo, peso]
@@ -263,7 +262,15 @@ const TAB_P = table('w'), TAB_T = table('tw');
 const pick = (T, u) => { const x = u * T.sum; for (const [s, i] of T) if (x < s) return chiusa(i); return T[T.length - 1][1]; };
 const hash01 = (h) => { let x = (h | 0) * 0x9E3779B1; x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; return ((x >>> 0) % 100003) / 100003; };
 const DUE = VEHICLES.filter((v) => v.two && !v.bici && v.w >= 1).sort((a, b) => b.w - a.w).map((v) => v.i);   // (gt62) posti moto (tools/suoli.py): dal tipo 10 in su lo scooter o la moto, mai un'auto
-export const vehicleFor = (t, h) => (t > 9 && DUE.length ? DUE[(t - 10) % DUE.length] : pick(TAB_P, hash01(h * 4 + (t & 3))));
+// (gt67) le caselle: ogni riquadro pesca le auto comuni in CASELLE punti equidistanti del loro elenco, spostati di una quantità sua. Sulla città le
+// quote restano quelle dei pesi, ma ogni strada ha il suo assortimento: con tanti modelli, meno forme diverse da disegnare attorno (un gruppo per
+// forma e riquadro). Le rare (sotto lo 0,35%) e le due ruote si pescano una per una. r: numero del riquadro; senza, si pesca fra tutte
+const CASELLE = 14, COMUNI = []; { let s = 0; TAB_P.forEach(([a, i], n) => { const v = VEHICLES[i]; if (v.w >= TAB_P.sum * 0.0035 && !v.two) COMUNI.push([s += a - (n ? TAB_P[n - 1][0] : 0), i]); }); COMUNI.sum = s; COMUNI.set = new Set(COMUNI.map((q) => q[1])); }
+export const vehicleFor = (t, h, r) => {
+  if (t > 9 && DUE.length) return DUE[(t - 10) % DUE.length];
+  const i = pick(TAB_P, hash01(h * 4 + (t & 3))); if (r === undefined || !COMUNI.set.has(i)) return i;
+  return pick(COMUNI, (Math.floor(hash01(h * 4 + (t & 3) + 7919) * CASELLE) + hash01(r * 31 + 5)) / CASELLE);
+};
 // (gt66) le rare che stanno in vista ai porti, sulle passeggiate e davanti ai saloni di lusso (js/world.js, inVetrina)
 export const RARE = VEHICLES.filter((v) => v.w > 0 && (v.gen === 'super' || v.gen === 'elettrica' && v.val >= 40000)).map((v) => v.i);
 export const trafficVehicle = (rnd = Math.random(), small = false) => { for (let k = 0; k < 6; k++) { const i = pick(TAB_T, k ? Math.random() : rnd); if (!small || !VEHICLES[i].big) return i; } return VEH.libeccio; };
