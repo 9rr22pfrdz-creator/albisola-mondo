@@ -43,10 +43,14 @@ export class ShopMenu {
       const b = document.createElement('button'); b.style.background = q.c; b.title = q.n || ''; if (i === pal.sel) b.className = 'sel';
       b.addEventListener('click', (e) => { e.preventDefault(); if (!this.d || this.busy > 0) return; pal.pick(i); this.render(); }); P.appendChild(b);
     });
-    const tp = this.o.tasto && this.o.tasto(); if (tp) $('#svHint').innerHTML = [[tp('conferma'), 'scegli'], [tp('indietro'), 'indietro'], pal && [tp('sx') + ' ' + tp('dx'), 'colore'], d.key && [tp('prec') + ' ' + tp('succ'), 'gira']].filter(Boolean).map(([k, t]) => k + ' ' + t).join(' · ');   // col controller i suoi tasti (js/pad.js)
-    else $('#svHint').textContent = this.o.touch ? '' : d.hint ? d.hint() : '↑↓ scegli · Invio conferma · Esc esci';
+    this.tasti();
     const s = L.querySelector('.sel'); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest' });
     if (d.hover) d.hover(this.items[this.sel], this);
+  }
+  tasti() {   // i tasti scritti sotto: si rifanno da soli se cambia chi comanda
+    const d = this.d; if (!d) return; const pal = d.pal && d.pal();
+    const tp = this.o.tasto && this.o.tasto(); if (tp) $('#svHint').innerHTML = [[tp('conferma'), 'scegli'], [tp('indietro'), 'indietro'], pal && [tp('sx') + ' ' + tp('dx'), 'colore'], d.key && [tp('prec') + ' ' + tp('succ'), 'gira']].filter(Boolean).map(([k, t]) => k + ' ' + t).join(' · ');   // col controller i suoi tasti (js/pad.js)
+    else $('#svHint').textContent = this.o.touch ? '' : d.hint ? d.hint() : '↑↓ scegli · Invio conferma · Esc esci';
   }
   pick(i) {
     const it = this.items[i]; if (!this.d || !it || it.off || this.busy > 0) return;

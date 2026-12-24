@@ -17,7 +17,7 @@ export class Controller {
     addEventListener('touchstart', () => this.via(2), { passive: true, capture: true }); addEventListener('mousedown', () => this.via(0), true); addEventListener('wheel', () => this.via(0), { passive: true, capture: true });
     if (H.isTouch) document.addEventListener('visibilitychange', () => { if (!document.hidden && H.CMD().pad) this.sveglio(true); });
   }
-  via(m) { const C = this.H.CMD(); if (!C.pad) return; C.pad = false; this.J.inUso = false; C.classe('pad', false); this.H.PAUSA().usa(m === 2 || this.H.isTouch ? 2 : 0); this.inizio(); if (this.H.isTouch) this.sveglio(false); }
+  via(m) { const C = this.H.CMD(); if (!C.pad) return; C.pad = false; this.J.inUso = false; C.classe('pad', false); this.H.PAUSA().usa(m === 2 || this.H.isTouch ? 2 : 0); this.inizio(); this.H.mezzo(); if (this.H.isTouch) this.sveglio(false); }
   // sul telefono, giocando senza toccare lo schermo, non lo si lascia spegnere
   async sveglio(on) { try { if (on && navigator.wakeLock && !this.wl) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); } else if (!on && this.wl) { const w = this.wl; this.wl = null; await w.release(); } } catch (e) { this.wl = null; } }
   contesto() {
@@ -28,7 +28,7 @@ export class Controller {
   passo(dt) {
     const J = this.J, H = this.H, C = H.CMD(), ctx = this.contesto(); this.p = null; J.zitto = false;
     const c = J.passo(dt, ctx); if (J.perso) this.scollegato(); if (!c) { this.ferma(); return; } if (J.arrivato) this.collegato();
-    if (J.usato && !C.pad) { C.pad = true; if (H.isTouch) { H.miraVia(); this.sveglio(true); } this.inizio(); } J.inUso = C.pad; C.classe('pad', C.pad);
+    if (J.usato && !C.pad) { C.pad = true; if (H.isTouch) { H.miraVia(); this.sveglio(true); } this.inizio(); H.mezzo(); } J.inUso = C.pad; C.classe('pad', C.pad);
     const gioco = !(ctx in { inizio: 1, nudo: 1, nota: 1, menu: 1, mappa: 1, officina: 1, negozio: 1 }); if (!gioco || ctx === 'camera') this.ferma();
     if (gioco) { this.k = ''; this.gioco(dt, ctx); return; }
     const r = J.r, q = J.q, giu = (k) => r[k] && !q[k];
@@ -104,7 +104,7 @@ export class Controller {
   // ---------------- collegare e scollegare
   collegato() { const H = this.H; if (H.ST.started) H.flash('Controller collegato'); this.inizio(); }
   scollegato() {
-    const H = this.H, C = H.CMD(), era = C.pad; this.ferma(); C.pad = false; this.J.inUso = false; C.classe('pad', false); this.inizio(); if (H.isTouch) this.sveglio(false); if (!H.ST.started) return;
+    const H = this.H, C = H.CMD(), era = C.pad; this.ferma(); C.pad = false; this.J.inUso = false; C.classe('pad', false); this.inizio(); if (era) H.mezzo(); if (H.isTouch) this.sveglio(false); if (!H.ST.started) return;
     if (era && !H.ST.paused && !H.MAP().open && !H.SV.st && !H.MENU().open && !H.LIFE.dead) { H.toggleMenu(true); H.PAUSA().usa(H.isTouch ? 2 : 0); H.PAUSA().nota('Controller scollegato: gioco in pausa'); } else H.flash('Controller scollegato');
   }
   // schermata iniziale: i tasti del controller al posto di quelli di sempre

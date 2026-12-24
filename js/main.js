@@ -1494,6 +1494,7 @@ async function enableTilt() {
 const JOY = new Joy(() => OPT), RUOTA = new Ruota({ arm: ARM, scatto: () => PAD.evento('scatto') });
 const PAD = new Controller(JOY, { isTouch, ST, SV, VOL, LIFE, INT, ARM, ORDER, BOARD, get RADIO() { return RADIO; }, RUOTA, audio, car, svKey, flash: (t) => flash(t), CMD: () => CMD, PAUSA: () => PAUSA, MAP: () => MAP, MENU: () => MENU, SVI: () => SVI, ACT: () => ACT, NOW: () => NOW, veicolo: () => VEHICLES[NOW.veh],
   toggleMenu, toggleFoot, cycleCam, resetCar, hornSet, mapOpen, mapClose, mapKey, mapVia, mapDraw, mapZoom, mapMira: (v) => mapMira(v), radioApri, radioRiprova: () => { if (!RADIO.on && !OPT.radioOff) radioAutostart(); }, repClose: () => repClose(), miraVia: () => { if (TAIM.on) aimOff(); }, fari: () => fariGira(),
+  mezzo: () => { MENU.tasti(); OFF.tasti(); },   // è cambiato chi comanda: i tasti scritti al banco e in officina
   inizioSel: (d) => inizioSel(inizioI + d), inizioOk: () => inizioBtn()[inizioI].click(), inizioNo: () => { if (!$('#stConf').classList.contains('hide')) inizioConf(false); } });
 const readPad = () => PAD.p, padTick = (dt) => PAD.passo(dt);
 function readInput(dt) {

@@ -83,10 +83,14 @@ export class Officina {
       });
       if (!this.opts[this.sel]) this.sel = 0;
     }
+    this.tasti();
+    this.mark();
+  }
+  tasti() {   // i tasti scritti sotto: si rifanno da soli se cambia chi comanda
+    const H = this.H; if (!this.open) return;
     const hint = (L) => L.map(([k, t]) => `<kbd class="tasto">${k}</kbd> ${t}`).join(' ');   // col controller i suoi tasti
     $('#soHint').innerHTML = H.touch && !H.pad() ? '' : H.pad() ? (this.id ? [['conferma', 'monta'], ['indietro', 'indietro']] : [['prec succ', 'categoria'], ['conferma', 'apri'], ['indietro', 'esci']]).map(([k, t]) => k.split(' ').map(H.tasto).join(' ') + ' ' + t).join(' ')
       : hint(this.id ? [['↑↓', 'scegli'], ['Invio', 'monta'], ['Esc', 'indietro']] : [['↑↓', 'scegli'], ['←→', 'categoria'], ['Invio', 'apri'], ['Esc', 'esci']]);
-    this.mark();
   }
   // selezione: evidenzia la voce, mostra il pezzo sul veicolo e il confronto (niente si ricostruisce)
   mark() {
