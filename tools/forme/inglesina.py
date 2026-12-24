@@ -63,7 +63,7 @@ TRATTI = {
         tergilunotto=dict(y=1.024, su=.02, l=.34), antenna=-1.30, scarico=[dict(x=-.36, y=.215, z=.030, r=.026, giu=.25)], sportellino=(-1.36, .868, .060),
         ala=dict(x=.57, davanti=.10, lungo=.145, scende=.004, h=.022, sotto=1.300, stop=.14, pm=15),
         interni=dict(sedile=(58, 58, 62), bordi=(128, 124, 116), pannello=(62, 62, 65), inserto=(128, 124, 116)),
-        viste=(.95, -.85), ruota='vu8', larga_ruota=.22, ruota_dentro=.092, luce=.045,
+        viste=(.95, -.85), vicina=dict(stecche=1), ruota='vu8', larga_ruota=.22, ruota_dentro=.092, luce=.045,
         ),
 }
 # la cattiva: palpebre nere oblique che scendono verso il centro, bocca aperta fino in basso, prese alte agli angoli, presa sul cofano, due scarichi in mezzo, aletta a due piani
