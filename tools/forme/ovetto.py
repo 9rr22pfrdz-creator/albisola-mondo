@@ -33,7 +33,7 @@ TRATTI = {
         montante=[(-2, .080), (0, .080), (.25, .054), (.9, .054)],
         faro=None, muso_giunto=48, muso_fuga=(.012, 0, .024),
         # un ovale coricato col filo cromato: dentro il faro tondo e, accanto, la freccia tonda
-        fari=[dict(ovale=(.588, .642, .108, .060, 2.3), fondo=(150, 153, 158), giu=.034, bombato=.012, cornice=dict(larga=.010, sporge=.005, col=METALLO), pezzi=[
+        fari=[dict(ovale=(.588, .642, .108, .060, 2.3), fondo=(100, 103, 108), giu=.034, bombato=.012, cornice=dict(larga=.010, sporge=.005, col=METALLO), pezzi=[
             dict(t='parabola', p=(.560, .642), r=.048, ghiera=(196, 199, 203), lontana=1),
             dict(t='perla', p=(.652, .643), r=.029, ghiera=(196, 199, 203), luce='ambra')])],
         fanale=None, coda_giunto=134, coda_fuga=(.20, 0), coda_paraurti=[('r', .56, .586), ('r', .68, .586)],
