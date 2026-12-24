@@ -437,7 +437,7 @@ const patchIn = (f) => conPars(f).replace('#include <color_fragment>', IN_COLOR)
 // buio: attributo facoltativo per vertice, 0 aperto … 1 in fondo a una fessura (chi non ce l'ha vale 0); in più, il buio proprio dei
 // fianchi bassi e del sotto, dalla quota
 const CAR_COLOR = IN_COLOR + `
-	bool isV = vPm > 0.5 && vPm < 1.5 && ! isI, isL = vPm > 1.5 && vPm < 5.5 && ! isI; float cF = floor( vFin.x + 0.5 ), cM = 0.0, cR = 0.62, cC = 0.0, cS = 0.05, cO = 1.0;
+	bool isV = vPm > 0.5 && vPm < 1.5 && ! isI, isL = vPm > 1.5 && vPm < 5.5 && ! isI; float cF = floor( vFin.x + 0.5 ), cM = 0.0, cR = 0.62, cC = 0.0, cS = 0.05, cO = 1.0, hiV = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) );
 	if ( ! isI ) {
 		cO = 1.0 - 0.85 * vBuio; if ( uShell > 0.5 && vPm > 0.5 ) cO *= mix( 0.58, 1.0, smoothstep( 0.1, 0.62, vY ) ) * ( 1.0 + 0.5 * min( vUp, 0.0 ) );
 		float hi = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), lo = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
@@ -454,13 +454,15 @@ const CAR_METAL = '#include <metalnessmap_fragment>\n\tmetalnessFactor = isI || 
 // metallizzata: di sbieco si scurisce; perlata: di sbieco vira al chiaro e freddo
 const CAR_SPEC = IN_SPEC + `
 	float cN = saturate( dot( normal, normalize( vViewPosition ) ) );
+	if ( isV && cF < 0.5 ) { material.specularColor *= 1.0 - 0.8 * cC; material.diffuseColor *= 1.08; }   // pastello: sotto il trasparente il colore non ha un riflesso suo, che lo velava di grigio
 	if ( isV && cF > 0.5 ) { float w = 1.0 - cN;
-		if ( cF < 1.5 ) { float k = mix( 1.2, 0.68, w * sqrt( w ) ); material.diffuseColor *= k; material.specularColor *= k; }
+		if ( cF < 1.5 ) { float k = mix( 1.32, 0.72, w * sqrt( w ) ); material.diffuseColor *= k; material.specularColor *= k; }
 		else if ( cF > 2.5 ) { vec3 v = mix( diffuseColor.rgb, vec3( 0.42, 0.50, 0.62 ), 0.55 ); material.diffuseColor = mix( material.diffuseColor, v * 0.7, w * w ); material.specularColor = mix( material.specularColor, v, 0.75 * w ); } }`;
 // il trasparente: una seconda pelle liscia sopra il colore. Costa un campione in più della mappa d'ambiente, più il sole (con la sua ombra)
 // e i lampioni. Luce del cielo e riflessi si spengono dove il pezzo sta al buio
 const CAR_LIGHT = IN_LIGHT + `
 	if ( ! isI ) {
+		if ( isV ) reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, vec3( dot( reflectedLight.indirectSpecular, vec3( 0.2126, 0.7152, 0.0722 ) ) ) * ( 0.4 + 0.6 * diffuseColor.rgb / max( hiV, 1e-3 ) ), 0.45 * cM * 2.0 * ( 1.0 - min( uAmb[ 4 ].x, 1.0 ) ) );   // le scaglie mescolano i riflessi: di giorno l'argento resta freddo
 		reflectedLight.indirectDiffuse *= cO; reflectedLight.indirectSpecular *= cO; reflectedLight.directDiffuse *= 0.4 + 0.6 * cO; reflectedLight.directSpecular *= cO;
 		if ( cC > 0.02 ) {
 			float w = 1.0 - cN, w2 = w * w, F = ( 0.04 + 0.96 * w2 * w2 * w ) * cC, r = min( cS + geometryRoughness, 1.0 );
