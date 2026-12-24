@@ -68,7 +68,7 @@ TRATTI = {
 }
 # la cattiva: palpebre nere oblique che scendono verso il centro, bocca aperta fino in basso, prese alte agli angoli, presa sul cofano, due scarichi in mezzo, aletta a due piani
 TRATTI['minestrina_s'] = variante(TRATTI['inglesina'],
-    luce=.036, vicina=dict(stecche=1, torce=13), lontana=dict(piatta=True, tol=.040), archi=(.014, .036, .044), clad=dict(largo=.054, sporge=.009, col=LUCIDO), sottoporta=(.255, .255), gonna=dict(y=.262, fuori=.032, netta=1),
+    luce=.036, vicina=dict(stecche=1, file=(.30, .44, .60, .76, .94)), lontana=dict(piatta=True, tol=.040), archi=(.014, .036, .044), clad=dict(largo=.054, sporge=.009, col=LUCIDO), sottoporta=(.255, .255), gonna=dict(y=.262, fuori=.032, netta=1),
     muso=[(.10, .055), (.14, .018), (.18, -.012), (.215, -.018), (.25, .002), (.32, .006), (.44, .002), (.56, .007), (.66, .015), (.74, .026), (.80, .040), (.85, .064), (.89, .115), (.95, .26)],
     gobbe=[dict(x=0, piatta=.12, largo=.27, alta=[(.95, 0), (1.20, .018), (1.52, .022), (1.74, 0)])],
     fari=[dict(TRATTI['inglesina']['fari'][0], fondo='nero', pezzi=[
