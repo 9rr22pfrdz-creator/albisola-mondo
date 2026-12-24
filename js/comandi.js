@@ -1,4 +1,4 @@
-// Pulsanti, suggerimenti e joypad (gt58). Il gioco (js/main.js) dice ogni decimo di secondo com'è messo chi gioca (stato());
+// Pulsanti, suggerimenti (gt58). Il gioco (js/main.js) dice ogni decimo di secondo com'è messo chi gioca (stato());
 // qui si decide che cosa si vede: quali pulsanti sul telefono e con che icona e parola, quali suggerimenti col tasto sul computer.
 // Si scrive sul DOM solo quando qualcosa cambia.
 import { icona, metti } from './icone.js?v=gt65';
@@ -10,12 +10,12 @@ export const tipoVeh = (v) => (v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boa
 // un colpetto di vibrazione quando si preme (dove c'è: sull'iPhone Safari non la dà)
 export const colpetto = (ms = 10) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* niente */ } };
 
-// tasto accanto al suggerimento: tastiera o joypad, quello usato per ultimo
-const TASTI = { apri: ['F', 'Y'], sali: ['F', 'Y'], nos: ['N', 'X'], strada: ['R', '↓'] };
+// tasto della tastiera accanto al suggerimento; quello del controller lo dice js/pad.js secondo lo schema scelto. pad: usato per ultimo il controller
+const TASTI = { apri: 'F', sali: 'F', nos: 'N', strada: 'R', accetta: 'G' };
 
 export class Comandi {
-  constructor() {
-    this.cls = {}; this.pad = false; this.nosT = 0; this.nosV = null; this.fermo = 0; this.ferma = 0; this.via = 0; this.sug = '';
+  constructor(joy) {
+    this.joy = joy; this.cls = {}; this.pad = false; this.nosT = 0; this.nosV = null; this.fermo = 0; this.ferma = 0; this.via = 0; this.sug = '';
     metti($('#bMenu'), 'menu'); metti($('#bCam'), 'camera'); metti($('#bRadio'), 'radio'); metti($('#bBack'), 'dietro'); metti($('#bRep'), 'segnale'); metti($('#actQuit'), 'chiudi');
     metti($('#rPrev'), 'prec'); metti($('#rNext'), 'succ'); metti($('#rPlay'), 'gioca');
     metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA'); metti($('#bApri'), 'paracadute', 'APRI');
@@ -48,18 +48,20 @@ export class Comandi {
     if (N) { metti(b, N.ev ? 'spunto' : 'nos', N.ev ? 'SPUNTO' : 'NOS'); const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.08); } }
     this.suggerisci(dt, s, g, sali, str, N);
   }
-  // suggerimenti col tasto (computer e joypad): compaiono quando servono e poi si tolgono da soli
+  // suggerimenti col tasto (computer e controller): compaiono quando servono e poi si tolgono da soli
+  tasto(a) { const q = this.pad && this.joy.scritta(a); return this.pad ? (q ? q.html : '') : TASTI[a] ? `<span class="tasto">${TASTI[a]}</span>` : ''; }
   suggerisci(dt, s, g, sali, str, N) {
     this.via += dt; if (s.v !== this.v || g !== this.g) { this.v = s.v; this.g = g; this.via = 0; this.fermo = 0; this.nosT = 0; }
     this.fermo = g && s.v0 < 0.8 ? this.fermo + dt : 0;
     if (N && !s.dentro) this.nosT += dt; else this.nosT = 0;
-    const L = [], t = (k) => TASTI[k][this.pad ? 1 : 0];
+    const P = this.pad, L = [], t = (k) => k, tieni = (a) => { const q = P && this.joy.scritta(a); return q && q.nota ? ' (tieni premuto)' : ''; };
+    if (P && s.offerta) { if (!s.esito || s.riprova) L.push(['accetta', s.esito ? 'Riprova' : 'Accetta']); L.push(['rifiuta', s.esito ? 'Chiudi' : 'Lascia stare']); }   // sul controller non c'è un pulsante da toccare
     if (s.cade) L.push([t('apri'), 'Apri il paracadute']);
     if (sali) L.push([t('sali'), 'Sali su ' + sali.n]);
     if (g && !s.sale && !(s.v.plane && s.vola) && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
-    if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), (N.ev ? 'Spunto' : 'NOS') + ' (tieni premuto)']);
-    if (str) L.push([t('strada'), s.v.boat || (s.v.plane && !s.v.air) ? 'Rimetti in acqua' : s.v.air ? 'Riporta al campo di volo' : 'Rimetti in strada']);
-    const h = s.menu ? '' : L.map(([k, x]) => `<div><span class="tasto">${k}</span>${testo(x)}</div>`).join('');
+    if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), (N.ev ? 'Spunto' : 'NOS') + (P && this.joy.stessoTasto('nos', 'clacson') ? ' (tieni premuto, col gas)' : ' (tieni premuto)')]);
+    if (str) L.push([t('strada'), s.v.boat || (s.v.plane && !s.v.air) ? 'Rimetti in acqua' : s.v.air ? 'Riporta al campo di volo' : 'Rimetti in strada'].map((x, i) => (i ? x + tieni('strada') : x)));
+    const h = s.menu ? '' : L.map(([k, x]) => [this.tasto(k), x]).filter(([k]) => k).map(([k, x]) => `<div>${k}${testo(x)}</div>`).join('');
     if (h !== this.sug) { this.sug = h; $('#sug').innerHTML = h; }
   }
   // soldi che cambiano: per un paio di secondi al posto dell'ora si legge quanto (le variazioni ravvicinate si sommano)
@@ -86,16 +88,4 @@ export class Bloccato {
     this.t = Math.min(this.t, 6); if (this.t > 2.4) this.on = true; else if (this.t <= 0) this.on = false;
     return this.on;
   }
-}
-
-// ---------------- joypad (disposizione standard)
-const mortoL = (v, z) => (Math.abs(v || 0) > z ? v : 0);
-export function leggiPad() {
-  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const p of pads) {
-    if (!p || !p.connected || p.buttons.length < 8) continue; const b = (i) => (p.buttons[i] ? p.buttons[i].value : 0), on = (i) => b(i) > 0.5;
-    return { lt: b(6), rt: b(7), lx: mortoL(p.axes[0], 0.1), ly: mortoL(p.axes[1], 0.12), rx: mortoL(p.axes[2], 0.12), ry: mortoL(p.axes[3], 0.12),
-      a: on(0), b: on(1), x: on(2), y: on(3), lb: on(4), rb: on(5), vista: on(8), start: on(9), l3: on(10), r3: on(11), su: on(12), giu: on(13), sx: on(14), dx: on(15) };
-  }
-  return null;
 }

@@ -62,6 +62,7 @@ export function statRows(g, nZones, X = {}) {
 // negozio): se smette di valere esce dalla coda o dallo schermo e, se non è rimasto in vista almeno 3 s, non conta come visto (tornerà
 // quando servirà di nuovo).
 // o.first: passa davanti a tutti, anche a quello sullo schermo (quello del menu appena aperto)
+// (gt66) {contesto_azione} diventa il tasto del controller (help.tasto, js/main.js)
 // (gt58) [nome] nel testo diventa l'icona di quel pulsante (js/icone.js). Sul telefono (max: quante lettere ci stanno) un consiglio
 // lungo si divide alle frasi in pagine, una dopo l'altra, così non copre mai la strada né gli altri riquadri
 const PER_SEC = 17;   // lettere al secondo, a leggere con calma guidando
@@ -86,7 +87,7 @@ export class Help {
   unseen(m) { const k = this.g.tips.indexOf(m.id); if (k >= 0) this.g.tips.splice(k, 1); }
   pagina(m) {
     const t = m.pp[m.pg], n = m.pp.length; this.t = n > 1 ? Math.max(4, t.length / PER_SEC, m.secs * t.length / m.text.length) : m.secs;
-    this.el.innerHTML = t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\[([a-z]+)\]/g, (a, k) => (NOMI.includes(k) ? icona(k) : a)) + (n > 1 ? `<small>${m.pg + 1} di ${n}</small>` : '');
+    this.el.innerHTML = t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\[([a-z]+)\]/g, (a, k) => (NOMI.includes(k) ? icona(k) : a)).replace(/\{(\w+)\}/g, (a, k) => (this.tasto && this.tasto(k)) || a) + (n > 1 ? `<small>${m.pg + 1} di ${n}</small>` : '');
     this.el.classList.add('show');
   }
   update(dt) {

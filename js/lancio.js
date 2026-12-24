@@ -103,10 +103,10 @@ export function zaino(mat) {
 // altimetro: quota sul suolo e velocità, piccoli, in basso al centro; «APRI» col tasto quando la quota è quella minima utile
 export class Altimetro {
   constructor() { this.k = ''; this.t = 0; }
-  crea() { const e = this.el = document.createElement('div'); e.id = 'cad'; e.innerHTML = '<div id="cadA"><span class="tasto"></span>APRI</div><div id="cadN"><b></b><small>m</small><b></b><small>km/h</small></div>'; document.querySelector('#hud').appendChild(e); this.b = e.querySelectorAll('#cadN b'); this.ta = e.querySelector('.tasto'); }
+  crea() { const e = this.el = document.createElement('div'); e.id = 'cad'; e.innerHTML = '<div id="cadA"><span></span>APRI</div><div id="cadN"><b></b><small>m</small><b></b><small>km/h</small></div>'; document.querySelector('#hud').appendChild(e); this.b = e.querySelectorAll('#cadN b'); this.ta = e.querySelector('#cadA span'); }
   // avviso: 0 niente, 1 è ora, 2 subito
   mostra(dt, on, q, v, avviso, tasto) {
     if (!this.el) { if (!on) return; this.crea(); } if ((this.t -= dt) > 0 && on === this.on) return; this.t = 0.09; this.on = on; q = Math.max(0, q); q = q > 300 ? Math.round(q / 10) * 10 : Math.round(q); v = Math.round(v * 3.6);
-    const k = on ? q + '|' + v + '|' + avviso + tasto : ''; if (k === this.k) return; this.k = k; this.el.className = !on ? '' : 'show' + (avviso === 2 ? ' subito' : avviso ? ' ora' : ''); if (!on) return; this.b[0].textContent = q.toLocaleString('it-IT'); this.b[1].textContent = v; if (this.ta.textContent !== tasto) this.ta.textContent = tasto;
+    const k = on ? q + '|' + v + '|' + avviso + tasto : ''; if (k === this.k) return; this.k = k; this.el.className = !on ? '' : 'show' + (avviso === 2 ? ' subito' : avviso ? ' ora' : ''); if (!on) return; this.b[0].textContent = q.toLocaleString('it-IT'); this.b[1].textContent = v; if (this.tt !== tasto) { this.tt = tasto; this.ta.innerHTML = tasto; }
   }
 }

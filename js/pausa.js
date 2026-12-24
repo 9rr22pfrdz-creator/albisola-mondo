@@ -7,109 +7,121 @@
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
 import { icona, metti } from './icone.js?v=gt65';
+import { paginaPad } from './padpagina.js?v=gt65';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6);
 
-// ---------------- schema dei comandi: [azione, tastiera, joypad, telefono]; | separa le alternative, + i tasti insieme, @nome un'icona
+// ---------------- schema dei comandi: [azione, tastiera, controller, telefono]; | separa le alternative, + i tasti insieme, @nome un'icona.
+// Nella colonna del controller non ci sono tasti ma nomi di azioni (=azione, =contesto:azione, spazio per due tasti affiancati): il tasto
+// lo dice js/pad.js secondo lo schema scelto, e se lo schema non ha quell'azione la riga non c'è
 const COM = [
   ['In auto', 'auto', [
-    ['Gas', 'W|↑', 'RT', 'GAS, in basso a destra. Scorri in giù per dosarlo'],
-    ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO, accanto al gas'],
-    ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Freno a mano', 'Spazio', 'A', '@freno'],
-    ['Sgommata da fermo: sterza per girarti', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
-    ['NOS o spunto, se montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
-    ['Marce, col cambio manuale', 'Q E', 'LB RB', '+ e −'],
-    ['Scendi, anche in corsa', 'F|Invio', 'Y', '@scendi oltre i 15 km/h ci si butta'],
-    ['Clacson o sirena', 'H', 'L3', '@clacson'],
-    ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
-    ['Guarda di lato', 'Z X', 'Levetta destra', 'Trascina in mezzo allo schermo'],
-    ['Cambia camera', 'C', 'Vista', '@camera'],
-    ['Cambia stazione radio', 'Clic sulla radio', '← →', 'Pulsante della radio'],
-    ['Rimetti in strada', 'R', '↓', '@raddrizza'],
-    ['Accetta una gara o un ordine', 'G', '↑', 'Il pulsante del riquadro'],
+    ['Gas', 'W|↑', '=gas', 'GAS, in basso a destra. Scorri in giù per dosarlo'],
+    ['Freno e retromarcia', 'S|↓', '=freno', 'FRENO, accanto al gas'],
+    ['Sterzo', 'A D|← →', '=muovi', 'Pollice a sinistra e scorri'],
+    ['Freno a mano', 'Spazio', '=mano', '@freno'],
+    ['Sgommata da fermo: sterza per girarti', 'W+S', '=gas+freno', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
+    ['NOS o spunto, se montato', 'N|Maiusc', '=nos', '@nos tieni premuto'],
+    ['Marce, col cambio manuale', 'Q E', '=marciaGiu marciaSu', '+ e −'],
+    ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ci si butta'],
+    ['Clacson o sirena', 'H', '=clacson', '@clacson'],
+    ['Fari: accesi, spenti, automatici', 'L', '=fari', 'Dal menu, in Opzioni, Guida'],
+    ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
+    ['Guarda di lato', 'Z X', '=guarda', 'Trascina in mezzo allo schermo'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
+    ['Cambia stazione radio', 'Clic sulla radio', '=radioPrec|radioSucc', 'Pulsante della radio'],
+    ['Radio accesa o spenta', '', '=radioVia', ''],
+    ['Rimetti in strada', 'R', '=strada', '@raddrizza'],
+    ['Accetta una gara o un ordine', 'G', '=accetta', 'Il pulsante del riquadro'],
   ]],
   ['In moto e in bici', 'gomme', [
-    ['Gas o pedalata', 'W|↑', 'RT', 'GAS o PEDALA'],
-    ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO'],
-    ['Sterzo e piega', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Impennata, in corsa', 'Maiusc+W', 'RT+LT', 'GAS e FRENO insieme'],
-    ['Sgommata, da fermo', 'W+S', 'RT+LT', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
-    ['NOS, se è montato', 'N', 'X', '@nos tieni premuto'],
-    ['Freno a mano', 'Spazio', 'A', '@freno'],
-    ['Scendi, anche in corsa', 'F|Invio', 'Y', '@scendi oltre i 15 km/h ci si butta'],
-    ['Clacson o campanello', 'H', 'L3', '@clacson'],
-    ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
-    ['Cambia camera', 'C', 'Vista', '@camera'],
+    ['Gas o pedalata', 'W|↑', '=gas', 'GAS o PEDALA'],
+    ['Freno e retromarcia', 'S|↓', '=freno', 'FRENO'],
+    ['Sterzo e piega', 'A D|← →', '=muovi', 'Pollice a sinistra e scorri'],
+    ['Impennata, in corsa', 'Maiusc+W', '=impenna', 'GAS e FRENO insieme'],
+    ['Sgommata, da fermo', 'W+S', '=gas+freno', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
+    ['NOS, se è montato', 'N', '=nos', '@nos tieni premuto'],
+    ['Freno a mano', 'Spazio', '=mano', '@freno'],
+    ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ci si butta'],
+    ['Clacson o campanello', 'H', '=clacson', '@clacson'],
+    ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
   ]],
   ['A piedi', 'scendi', [
-    ['Muoviti', 'W A S D|← ↑ ↓ →', 'Levetta sinistra', 'Pollice a sinistra: a fondo corsa corri'],
-    ['Scatto', 'Maiusc', 'A', '@scatto'],
-    ['Cammina piano', 'Alt', 'Levetta sinistra piano', 'Sposta poco il pollice'],
-    ['Salta', 'Spazio', 'X', '@salta'],
-    ['Gira la visuale', 'Trascina il mouse', 'Levetta destra', 'Trascina in mezzo allo schermo'],
-    ['Colpisci, spara, lancia', 'E|Tasto sinistro', 'RT', '@pugno o l\'arma in mano'],
-    ['Mira o guardia', 'Z|Tasto destro', 'LT', '@mira tocca o tieni premuto'],
-    ['Cambia arma o bersaglio', 'Q|1 … 8|Rotella', 'LB|← →', 'Pulsante ARMA'],
-    ['Ricarica', 'R', 'RB', 'Da sola, a caricatore vuoto'],
-    ['Sali o ruba un veicolo', 'F|Invio', 'Y', '@sali vicino alla portiera'],
-    ['Cambia camera', 'C', 'Vista', '@camera'],
+    ['Muoviti', 'W A S D|← ↑ ↓ →', '=muovi', 'Pollice a sinistra: a fondo corsa corri'],
+    ['Scatto', 'Maiusc', '=scatto', '@scatto'],
+    ['Cammina piano', 'Alt', '=muovi appena', 'Sposta poco il pollice'],
+    ['Salta', 'Spazio', '=salta', '@salta'],
+    ['Gira la visuale', 'Trascina il mouse', '=guarda', 'Trascina in mezzo allo schermo'],
+    ['Colpisci, spara, lancia', 'E|Tasto sinistro', '=spara', '@pugno o l\'arma in mano'],
+    ['Mira o guardia', 'Z|Tasto destro', '=mira', '@mira tocca o tieni premuto'],
+    ['Cambia arma o bersaglio', 'Q|1 … 8|Rotella', '=ruota|armaSucc', 'Pulsante ARMA'],
+    ['Pugni e calci', '', '=colpisci', ''],
+    ['Rimetti l\'arma in fondina, o riprendila', '', '=fondina', ''],
+    ['Mirando, l\'arma di prima', '', '=mira:scambia', ''],
+    ['Bersaglio accanto', '', '=mira:bersSx mira:bersDx', ''],
+    ['Ricarica', 'R', '=ricarica', 'Da sola, a caricatore vuoto'],
+    ['Sali o ruba un veicolo', 'F|Invio', '=sali', '@sali vicino alla portiera'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
     ['Entra in un negozio', 'Cammina contro la porta', 'Cammina contro la porta', 'Cammina contro la porta'],
   ]],
   ['In barca', 'porto', [
-    ['Avanti', 'W|↑', 'RT', 'AVANTI'],
-    ['Indietro', 'S|↓', 'LT', 'INDIETRO'],
-    ['Timone', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
-    ['Scendi sul molo o a riva, o tuffati', 'F|Invio', 'Y', '@scendi'],
-    ['Clacson', 'H', 'L3', '@clacson'],
-    ['Cambia camera', 'C', 'Vista', '@camera'],
-    ['Torna al largo, se incagliato', 'R', '↓', '@raddrizza'],
+    ['Avanti', 'W|↑', '=gas', 'AVANTI'],
+    ['Indietro', 'S|↓', '=freno', 'INDIETRO'],
+    ['Timone', 'A D|← →', '=muovi', 'Pollice a sinistra e scorri'],
+    ['Scendi sul molo o a riva, o tuffati', 'F|Invio', '=sali', '@scendi'],
+    ['Clacson', 'H', '=clacson', '@clacson'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
+    ['Torna al largo, se incagliato', 'R', '=strada', '@raddrizza'],
   ]],
   ['In aereo', 'aereo', [
-    ['Più manetta: si decolla a tutta, si sale', 'Maiusc', 'RT', 'GAS: resta dov\'è quando lo lasci'],
-    ['Meno manetta, e freno a terra', 'Spazio', 'LT', 'FRENO'],
-    ['Alza il muso', 'S|↓', 'Levetta sinistra giù', 'Levetta a sinistra, tirata giù'],
-    ['Abbassa il muso', 'W|↑', 'Levetta sinistra su', 'Levetta spinta in su'],
-    ['Inclina e vira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
-    ['Timone', 'Q E', 'LB RB', 'I due pulsanti TIMONE, tenuti premuti'],
-    ['Buttati giù, in caduta libera', 'F', 'Y', '@paracadute LANCIO'],
-    ['Cadendo: vira, picchiata, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
-    ['Apri il paracadute: da solo non si apre', 'F|Spazio', 'Y A', '@paracadute APRI'],
-    ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
-    ['Scendi, da fermo', 'F|Invio', 'Y', '@scendi'],
-    ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
-    ['Cambia camera', 'C', 'Vista', '@camera'],
-    ['Riporta al campo di volo', 'R', '↓', '@raddrizza quando compare'],
+    ['Più manetta: si decolla a tutta, si sale', 'Maiusc', '=gas', 'GAS: resta dov\'è quando lo lasci'],
+    ['Meno manetta, e freno a terra', 'Spazio', '=freno', 'FRENO'],
+    ['Alza il muso', 'S|↓', '=muovi giù', 'Levetta a sinistra, tirata giù'],
+    ['Abbassa il muso', 'W|↑', '=muovi su', 'Levetta spinta in su'],
+    ['Inclina e vira', 'A D|← →', '=muovi', 'Levetta di lato'],
+    ['Timone', 'Q E', '=timoneSx timoneDx', 'I due pulsanti TIMONE, tenuti premuti'],
+    ['Buttati giù, in caduta libera', 'F', '=sali', '@paracadute LANCIO'],
+    ['Cadendo: vira, picchiata, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', '=caduta:apri', '@paracadute APRI'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
+    ['Scendi, da fermo', 'F|Invio', '=sali', '@scendi'],
+    ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
+    ['Riporta al campo di volo', 'R', '=strada', '@raddrizza quando compare'],
   ]],
   ['In elicottero', 'elicottero', [
-    ['Sali', 'Maiusc', 'RT', 'SU'],
-    ['Scendi di quota', 'Spazio', 'LT', 'GIÙ'],
+    ['Sali', 'Maiusc', '=gas', 'SU'],
+    ['Scendi di quota', 'Spazio', '=freno', 'GIÙ'],
     ['Resta alla tua quota', 'Lascia i due tasti', 'Lascia i grilletti', 'Lascia SU e GIÙ'],
-    ['Avanti e indietro', 'W S|↑ ↓', 'Levetta sinistra', 'Levetta a sinistra'],
-    ['Gira', 'A D|← →', 'Levetta sinistra', 'Levetta di lato'],
-    ['Spostati di lato', 'Q E', 'LB RB', 'I due pulsanti DI LATO, tenuti premuti'],
-    ['Buttati giù, in caduta libera', 'F', 'Y', '@paracadute LANCIO'],
-    ['Cadendo: vira, picchiata, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
-    ['Apri il paracadute: da solo non si apre', 'F|Spazio', 'Y A', '@paracadute APRI'],
-    ['Appeso alla vela: gira, scendi, frena', 'A D W S', 'Levetta sinistra', 'Levetta a sinistra'],
-    ['Scendi, una volta posato', 'F|Invio', 'Y', '@scendi'],
-    ['Guarda dietro', 'V|B', 'B', '@dietro tieni premuto'],
-    ['Cambia camera', 'C', 'Vista', '@camera'],
-    ['Riporta all\'eliporto', 'R', '↓', '@raddrizza quando compare'],
+    ['Avanti e indietro', 'W S|↑ ↓', '=muovi', 'Levetta a sinistra'],
+    ['Gira', 'A D|← →', '=muovi', 'Levetta di lato'],
+    ['Spostati di lato', 'Q E', '=timoneSx timoneDx', 'I due pulsanti DI LATO, tenuti premuti'],
+    ['Buttati giù, in caduta libera', 'F', '=sali', '@paracadute LANCIO'],
+    ['Cadendo: vira, picchiata, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', '=caduta:apri', '@paracadute APRI'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
+    ['Scendi, una volta posato', 'F|Invio', '=sali', '@scendi'],
+    ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
+    ['Riporta all\'eliporto', 'R', '=strada', '@raddrizza quando compare'],
   ]],
   ['Mappa e menu', 'mappa', [
-    ['Menu di pausa', 'Esc', 'Start', '@menu'],
-    ['Mappa grande', 'M', '↑', 'Tocca la minimappa'],
-    ['Sposta la mappa', '← ↑ ↓ →|Trascina', 'Levetta sinistra', 'Trascina con un dito'],
-    ['Ingrandisci', '+ −|Rotella', 'RB LB', 'Due dita'],
-    ['Portami lì', 'Clic, poi Invio', 'A', 'Tocca un punto, poi Portami qui'],
-    ['Centra su di te', 'C', 'Y', '@mira'],
-    ['Cambia sezione del menu', 'Q E|Tab', 'LB RB', 'Tocca il titolo'],
+    ['Menu di pausa', 'Esc', '=auto:menu', '@menu'],
+    ['Mappa grande', 'M', '=auto:mappa', 'Tocca la minimappa'],
+    ['Sposta la mappa', '← ↑ ↓ →|Trascina', '=muovi', 'Trascina con un dito'],
+    ['Ingrandisci', '+ −|Rotella', '=zoomPiu zoomMeno', 'Due dita'],
+    ['Portami lì', 'Clic, poi Invio', '=conferma', 'Tocca un punto, poi Portami qui'],
+    ['Centra su di te', 'C', '=centra', '@mira'],
+    ['Rifiuta una proposta, chiudi l\'esito', '', '=auto:rifiuta', ''],
+    ['Ritirati da una gara', '', '=auto:ritirati', ''],
+    ['Cambia sezione del menu', 'Q E|Tab', '=menu:prec menu:succ', 'Tocca il titolo'],
   ]],
 ];
 
+const CTX = ['auto', 'moto', 'piedi', 'barca', 'aereo', 'elicottero', 'mappa'];   // i contesti di js/pad.js, nello stesso ordine
 // le righe dei velivoli dipendono dalle opzioni «Volo»: su e giù scambiati, e nel modo Libero la levetta sposta di lato l'elicottero e i due pulsanti lo girano
 const righe = (i, o) => COM[i][2].map((r) => {
   if (i === 4 && o.inverti && /^(Alza|Abbassa) il muso$/.test(r[0])) return [r[0] === 'Alza il muso' ? 'Abbassa il muso' : 'Alza il muso', ...r.slice(1)];
@@ -127,7 +139,7 @@ const GRUPPI = {
 export class Pausa {
   constructor(X) {
     this.X = X; this.open = false; this.s = 0; this.pila = []; this.mem = {}; this.fuoco = -1; this.daz = []; this.chiede = null; this.pad = null; this.rip = 0;
-    this.mezzo = X.isTouch ? 2 : 0;   // 0 tastiera, 1 joypad, 2 telefono: i comandi mostrati sono quelli di chi sta giocando
+    this.mezzo = X.isTouch ? 2 : 0;   // 0 tastiera, 1 controller, 2 telefono: i comandi mostrati sono quelli di chi sta giocando
     this.vediCom = null;
     const $ = (s) => document.querySelector(s);
     this.$ = { menu: $('#menu'), dove: $('#pzDove'), ora: $('#pzOra'), soldi: $('#pzSoldi'), tabs: $('#pzTabs'), tit: $('#pzTit'), campo: $('#pzCampo'), voci: $('#pzVoci'), fondo: $('#pzFondo'), det: $('#pzDet'), tasti: $('#pzTasti'), nota: $('#pzNota') };
@@ -252,7 +264,7 @@ export class Pausa {
     D.scrollTop = 0;   // anche dopo averla riempita: se no il browser può tenere lo scorrimento della scheda di prima (gt59)
   }
 
-  // ---------------- comandi: tastiera (da main.js), joypad
+  // ---------------- comandi: tastiera (da main.js), controller
   key(e) {
     const c = e.code; if (['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(c) || e.metaKey || e.ctrlKey) return;
     e.preventDefault(); this.usa(0);
@@ -271,17 +283,19 @@ export class Pausa {
     const v = this.V[this.cima.sel]; if (v && (v.opt || v.bar) && !v.off) this.cambia(v, d); else if (d > 0 && this.daz.length) { this.suono(0); this.mira(0); } else if (d > 0 && this.$.det.scrollHeight > this.$.det.clientHeight + 4) this.$.det.scrollTop += 80; else if (d < 0 && this.$.det.scrollTop > 0) this.$.det.scrollTop -= 80; else if (d < 0 && this.pila.length > 1) { this.suono(1); this.indietro(); }
   }
   ok() { if (this.fuoco >= 0) this.daz[this.fuoco].click(); else this.scegli(this.cima.sel); }
-  // joypad: chiamato a ogni fotogramma solo se ce n'è uno collegato. p: tasti già letti da main.js; prima: quelli del fotogramma prima
-  joypad(p, prima, dt) {
+  // controller: chiamato a ogni fotogramma da js/padgioco.js. p: i tasti; prima: quelli del fotogramma prima; scorri: la levetta destra, su e giù, per i testi lunghi
+  joypad(p, prima, dt, scorri = 0) {
+    if (scorri) { this.usa(1); this.$.det.scrollTop += scorri * dt * 700; }
     const giu = (k) => p[k] && !prima[k]; if (Object.keys(p).some((k) => p[k] === true && !prima[k])) this.usa(1);
     if (giu('start')) { this.chiudi(); return; } if (giu('b')) { this.esc(); return; } if (giu('a')) { this.ok(); return; } if (giu('lb')) this.gira(-1); if (giu('rb')) this.gira(1);
     const d = p.su ? 'su' : p.giu ? 'giu' : p.sx ? 'sx' : p.dx ? 'dx' : ''; if (!d) { this.rd = ''; return; }
     if (d !== this.rd) { this.rd = d; this.rip = 0.38; } else if ((this.rip -= dt) > 0) return; else this.rip = 0.09;
     if (d === 'su') this.su(-1); else if (d === 'giu') this.su(1); else this.lato(d === 'sx' ? -1 : 1);
   }
+  tastiPad(T) { const J = this.X.joy, t = (...a) => a.map((q) => (J.scritta(q, 'menu') || { html: J.disegno(q) }).html).join(''); T.classList.remove('hide'); T.innerHTML = [[t('su', 'giu'), 'Scegli'], [t('conferma'), 'Conferma'], [t('indietro'), 'Indietro'], [t('sx', 'dx'), 'Cambia'], [t('prec', 'succ'), 'Sezione'], [t('chiudi'), 'Riprendi']].map(([h, s]) => `<span>${h}${s}</span>`).join(''); }
   tasti() {
-    const T = this.$.tasti; T.textContent = ''; T.classList.toggle('hide', this.mezzo === 2); if (this.mezzo === 2) return;
-    const L = this.mezzo ? [['↑ ↓', 'Scegli'], ['A', 'Conferma'], ['B', 'Indietro'], ['← →', 'Cambia'], ['LB RB', 'Sezione'], ['Start', 'Riprendi']] : [['↑ ↓', 'Scegli'], ['Invio', 'Conferma'], ['Esc', 'Indietro'], ['← →', 'Cambia'], ['Q E', 'Sezione']];
+    const T = this.$.tasti; T.textContent = ''; if (this.mezzo === 1) { this.tastiPad(T); return; } T.classList.toggle('hide', this.mezzo === 2); if (this.mezzo === 2) return;
+    const L = [['↑ ↓', 'Scegli'], ['Invio', 'Conferma'], ['Esc', 'Indietro'], ['← →', 'Cambia'], ['Q E', 'Sezione']];
     for (const [k, t] of L) { const s = el('span'); for (const q of k.split(' ')) s.appendChild(el('i', 'tasto', q)); s.append(t); T.appendChild(s); }
   }
 
@@ -357,14 +371,25 @@ export class Pausa {
   comandi() {
     const q = () => this.vediCom ?? this.mezzo;
     return { t: 'Comandi', voci: () => [
-      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Joypad'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, righe(this.X.modo(), this.X.volo()).slice(0, 6).concat(COM[COM.length - 1][2].slice(0, 2)), q()); } },
-      ...COM.map(([t, ico], i) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, righe(i, this.X.volo()), q()); } })),
+      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Controller'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, righe(this.X.modo(), this.X.volo()).slice(0, 6), q(), this.X.modo()); this.tabella(D, COM[COM.length - 1][2].slice(0, 2), q(), COM.length - 1); } },
+      { t: 'Controller', ico: 'comandi', sub: 'Il disegno coi tasti, contesto per contesto', pag: () => paginaPad(this.X, (t) => el('h3', '', t)) },
+      ...COM.map(([t, ico], i) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, righe(i, this.X.volo()), q(), i); } })),
     ] };
   }
-  tabella(D, R, k) {
+  // la cella del controller: '=gas+freno', '=marciaGiu marciaSu', '=caduta:apri', '=muovi giù'
+  cella(v, i, c) {
+    const J = this.X.joy, base = i === 1 && this.X.bici() ? 'bici' : CTX[i]; let n = 0, nota = '';
+    const uno = (t) => { const [x, y] = t.split(':'), a = y || x, q = J.scritta(a, y ? x : base); if (!q) return null; if (q.nota) nota = q.nota; return q.html; };
+    for (const alt of v.slice(1).split('|')) {
+      let h = ''; for (const p of alt.split(' ')) { const P = p.split('+').map((t) => (/^(giù|su|appena)$/.test(t) ? `<em>${t}</em>` : uno(t))); if (P.some((t) => !t)) continue; h += P.join('<em>+</em>'); }
+      if (!h) continue; if (n++) c.append(el('em', '', 'o')); c.insertAdjacentHTML('beforeend', h);
+    }
+    if (n && nota) c.append(el('em', '', nota)); return n > 0;
+  }
+  tabella(D, R, k, i) {
     const T = el('div', 'pzK');
     for (const r of R) {
-      const v = r[1 + k]; if (!v) continue; const w = el('div'), c = el('span', 'k'); w.append(el('span', 'a', r[0]), c);
+      const v = r[1 + k]; if (!v) continue; if (v[0] === '=') { const w = el('div'), c = el('span', 'k'); w.append(el('span', 'a', r[0]), c); if (this.cella(v, i, c)) T.append(w); continue; } const w = el('div'), c = el('span', 'k'); w.append(el('span', 'a', r[0]), c);
       if (k === 2 || v.length > 24 || /^(Cammina|Dal menu|Lascia)/.test(v)) { const m = /^@(\S+) ?(.*)$/.exec(v); if (m) { const i = el('i', 'tasto t'); i.innerHTML = icona(m[1]); c.append(i); if (m[2]) c.append(el('em', '', m[2])); } else c.append(el('em', '', v)); }
       else v.split('|').forEach((g, i) => { if (i) c.append(el('em', '', 'o')); g.split(/\+(?=.)/).forEach((x, j) => { if (j) c.append(el('em', '', '+')); const P = /^(Trascina|Tasto|Levetta|Clic|Rotella)/.test(x) ? [x] : x === '1 … 8' ? ['1-8'] : x.split(' '); for (const y of P) c.append(el('i', 'tasto', y)); }); });
       T.append(w);

@@ -66,6 +66,12 @@ export class Activities {
     if (this.offer && !this.st) { this.accept(); return true; }
     return false;
   }
+  // col controller (gt66): chiude l'esito, o toglie la proposta finché non ci si allontana da quel punto
+  rifiuta() {
+    if (this.st === 'res') { this.closeRes(); return true; }
+    if (this.offer && !this.st) { this.no = this.offer.m; this.offer = null; cls($('#actBox'), 'hide', true); return true; }
+    return false;
+  }
   big(t, secs = 1, cls = '') { const el = $('#actBig'); el.textContent = t; el.className = 'show ' + cls; this.bigT = secs; }
   // ---------- per mappe e minimappa
   poi() {
@@ -125,7 +131,7 @@ export class Activities {
     let o = null;
     if (!this.st && S.can && this.cd <= 0) {
       for (const m of this.marks) {
-        const d = Math.hypot(m.x - S.x, m.z - S.z); if (d > NEAR || (m.y !== null && Math.abs(m.y - S.y) > 4)) continue;
+        const d = Math.hypot(m.x - S.x, m.z - S.z); if (m === this.no) { if (d > NEAR + 6) this.no = null; else continue; } if (d > NEAR || (m.y !== null && Math.abs(m.y - S.y) > 4)) continue;
         if (m.k === 'gara') {
           if (S.mode !== 'car') { o = { m, t: m.o.n, s: 'Sali su ' + NEED[m.o.kind] + ' per partecipare', btn: '' }; break; }
           const why = this.vehOk(m.o, S); if (why) { o = { m, t: m.o.n, s: why, btn: '' }; break; }
@@ -147,7 +153,7 @@ export class Activities {
     const box = $('#actBox');
     if (!this.offer) { cls(box, 'hide', true); return; }
     cls(box, 'hide', false); txt($('#actT'), o.t); txt($('#actS'), o.s);
-    const go = $('#actGo'); cls(go, 'hide', !o.btn); txt(go, o.btn + (this.H.isTouch ? '' : ' (G)'));
+    const go = $('#actGo'); cls(go, 'hide', !o.btn); txt(go, o.btn + this.H.tasto());
   }
   vehOk(r, S) {
     const v = S.veh; if (v.dead) return 'Il veicolo è distrutto';
@@ -218,7 +224,7 @@ export class Activities {
     this.st = 'res'; this.res = res; this.cpA.visible = this.cpB.visible = this.cpF.visible = false;
     const el = $('#actRes'); el.classList.remove('hide'); el.classList.toggle('ok', res.ok);
     $('#actResT').textContent = res.t; $('#actResS').innerHTML = ''; for (const s of res.s) { const d = document.createElement('div'); d.textContent = s; $('#actResS').appendChild(d); }
-    $('#actRetry').classList.toggle('hide', !this.canRetry()); $('#actRetry').textContent = 'Riprova' + (this.H.isTouch ? '' : ' (G)');
+    $('#actRetry').classList.toggle('hide', !this.canRetry()); $('#actRetry').textContent = 'Riprova' + this.H.tasto();
     // navigatore: torna la destinazione di prima
     this.H.navClear(); if (this.navWas) this.H.navSet(this.navWas.x, this.navWas.z, this.navWas.n);
   }
