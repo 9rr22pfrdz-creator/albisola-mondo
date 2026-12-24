@@ -70,7 +70,7 @@ TRATTI = {
         fianco_ap=[dict(q=[('f', 1.22, .262, .004), ('f', -.86, .262, .004), ('f', -.86, .240, .004), ('f', 1.22, .240, .004)], col=METALLO, giu=-.004, vicina=1)],
         scarico=(), sportellino=None, antenna=dict(z=-1.10),
         interni=dict(sedile=(150, 134, 112), bordi=(176, 160, 136), pannello=(126, 112, 94), inserto=(70, 52, 38), bracciolo=(60, 56, 52)),
-        ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=1.75, corda=.018, tol=.005, torce=6), vicina=dict(corda=.056, tol=.018, passo=3.6), ala=None),
+        ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=1.75, corda=.018, tol=.005, torce=6), vicina=dict(corda=.062, tol=.019, passo=3.8), ala=None),
 }
 # ---- la gran turismo italiana: muso basso, cofano lunghissimo, un'onda sola che scende sulla porta e risale sulla ruota dietro, montante spesso, coda alta con un filo di becco
 TRATTI['spiffero'] = variante(TRATTI['lusso'],
@@ -100,7 +100,7 @@ TRATTI['spiffero'] = variante(TRATTI['lusso'],
     muso_ap=[
         dict(q=[('d', 0, .195), ('d', .5, .195), ('f', 1.95, .207), ('f', 1.95, .14), ('d', 0, .14)], col=PLAST, tutto=1),
         dict(curva=[('d', 0, .612), ('d', .21, .602), ('d', .38, .558), ('d', .482, .482), ('d', .38, .428), ('d', .21, .398), ('d', 0, .390)], col=METALLO, giu=-.006, vicina=1),
-        dict(curva=[('d', 0, .596), ('d', .205, .586), ('d', .365, .545), ('d', .456, .483), ('d', .365, .441), ('d', .205, .413), ('d', 0, .406)], col=BOCCA, giu=.050, ombra=.75, lontana=1, stecche=[(.440, .010), (.479, .010), (.518, .010), (.557, .010)], scol=(104, 106, 111), sgiu=.30, freccia=-.012),
+        dict(curva=[('d', 0, .596), ('d', .205, .586), ('d', .365, .545), ('d', .456, .483), ('d', .365, .441), ('d', .205, .413), ('d', 0, .406)], col=BOCCA, giu=.050, ombra=.75, lontana=1, stecche=[(.449, .010), (.483, .010), (.517, .010), (.551, .010)], scol=(104, 106, 111), sgiu=.30, freccia=-.012),
         dict(q=[('d', 0, .252), ('d', .47, .258, .03), ('d', .52, .205, .02), ('d', 0, .200)], col=BOCCA, giu=.026, ombra=.8, vicina=1),
         dict(q=[('d', .545, .372, .02), ('d', .80, .452, .03), ('d', .790, .345, .04), ('d', .70, .262, .03), ('d', .575, .258, .03)], col=BOCCA, giu=.034, ombra=.85, lontana=1),
         dict(q=[('d', .560, .318, .008), ('d', .785, .372, .008), ('d', .783, .352, .008), ('d', .565, .300, .008)], col=METALLO, giu=.006, vicina=1),
@@ -112,8 +112,8 @@ TRATTI['spiffero'] = variante(TRATTI['lusso'],
     fanali=[dict(q=[('r', .607, .926, .01), ('r', .72, .946, .05), ('f', -2.14, .938, .04), ('f', -2.00, .898, .01), ('f', -2.14, .826, .05), ('r', .73, .770, .05), ('r', .607, .768, .01)], sporge=.010, pezzo=0, col=(96, 8, 12), strisce=[   # la foglia: filo rosso tutt'attorno, nervatura chiara in mezzo; il portellone la taglia in due
             dict(lungo=(('r', .610, .926), ('f', -2.02, .903)), da=.008, a=.030, col=(232, 32, 38)), dict(lungo=(('f', -2.02, .892), ('r', .612, .768)), da=.008, a=.030, col=(232, 32, 38)), dict(q=[('r', .622, .858, .004), ('r', .76, .872, .02), ('f', -2.11, .884, .004), ('r', .76, .846, .02), ('r', .622, .832, .004)], col=(204, 88, 18), pm=20)]),
         dict(q=[('r', .589, .922, .01), ('r', .50, .900, .06), ('r', .372, .838, .01), ('r', .50, .786, .06), ('r', .589, .768, .01)], sporge=.010, pezzo=8, col=(96, 8, 12), strisce=[
-            dict(lungo=(('r', .587, .922), ('r', .377, .842)), da=.008, a=.028, col=(232, 32, 38)), dict(lungo=(('r', .377, .834), ('r', .587, .768)), da=.008, a=.028, col=(232, 32, 38)), dict(q=[('r', .577, .860, .005), ('r', .460, .846, .005), ('r', .460, .834, .005), ('r', .577, .830, .005)], col=(224, 220, 216), pm=0)])],
+            dict(lungo=(('r', .587, .922), ('r', .377, .842)), da=.008, a=.028, col=(232, 32, 38)), dict(lungo=(('r', .377, .834), ('r', .587, .768)), da=.008, a=.028, col=(232, 32, 38)), dict(q=[('r', .577, .860, .005), ('r', .460, .846, .005), ('r', .460, .834, .005), ('r', .577, .830, .005)], col=(224, 220, 216), pm=0, solo='minuti')])],
     fianco_ap=[dict(q=[('f', 1.150, .706, .010), ('f', .972, .764, .010), ('f', .962, .730, .010), ('f', 1.138, .672, .010)], copie=[(0, 0), (.020, -.066)], col=BOCCA, giu=.018, ombra=.4, vicina=1), dict(q=[('f', 1.146, .714, .004), ('f', .974, .771, .004), ('f', .972, .764, .004), ('f', 1.143, .707, .004)], copie=[(0, 0), (.020, -.066)], col=METALLO, giu=-.004, solo='minuti')],
     scarico=[dict(x=.60, y=.235, z=.085, r=.038, doppio=1), dict(x=.505, y=.235, z=.062, r=.038, doppio=1)],
     interni=dict(sedile=(112, 68, 44), bordi=(136, 88, 60), pannello=(86, 52, 34), inserto=(40, 38, 37), bracciolo=(52, 48, 46)),
-    guidata=dict(passo=1.9, corda=.019, tol=.0053, torce=6.5), vicina=dict(corda=.060, tol=.020, passo=3.6), ruota='coppie7_a', larga_ruota=.25, ruota_dentro=(.120, .112), luce=.036)
+    guidata=dict(passo=2.1, corda=.0195, tol=.0046, torce=7), vicina=dict(corda=.066, tol=.021, passo=3.9, torce=21), ruota='coppie7_a', larga_ruota=.25, ruota_dentro=(.120, .112), luce=.036)
