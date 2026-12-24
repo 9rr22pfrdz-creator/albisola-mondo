@@ -23,7 +23,7 @@ TRATTI = {
         smusso=[(-2.2, .06), (-1.3, .07), (0, .07), (.3, .058), (.8, .055), (1.0, .080), (1.4, .115), (2.2, .13)],
         archi=(.012, .024, .042), labbro=(.016, .007),
         piega=dict(z=[(-2.0, 1.010), (-1.3, .985), (-.5, .945), (.3, .915), (1.25, .880)], forte=.014, da=-2.02, a=1.35),
-        solchi=[dict(z=[(-1.0, .660), (-.2, .600), (.85, .540)], forte=-.020, alto=.120, da=-1.02, a=.90, sfuma=.40)],
+        solchi=[dict(z=[(-1.0, .500), (.85, .500)], forte=-.013, alto=.055, da=-1.00, a=.92, sfuma=.22)],   # basso, stretto e in piano come le file di punti: largo o di sbieco faceva macchie in mezzo alle porte
         fondo=.225,
         cofano_filo=dict(d=[(.9, .080), (1.3, .088), (1.62, .092)], punti=[('t', .705, 1.76, .1), ('t', .640, 1.88, .1), ('t', .545, 1.985, .08), ('t', .425, 2.050, .03), ('t', .22, 2.084, .2), ('t', 0, 2.096)], punta=1.62, angolo=('t', .425, 2.050)),
         montante=[(-2.2, .080), (0, .080), (.25, .058), (1.02, .056)],
@@ -60,10 +60,10 @@ TRATTI = {
         ala=dict(x=.575, davanti=.10, lungo=.20, scende=.012, h=.034, sotto=1.52, stop=.15),
         tergilunotto=dict(y=1.165, su=.02, l=.36), antenna=-1.36, sportellino=(-1.60, .905, .066),
         ruota='doppie5c', larga_ruota=.22, ruota_dentro=(.118, .100), luce=.050,
-        guidata=dict(passo=1.5, anelli=(.030, .060, .110, .180, .265)), lontana=dict(tol=.052, piatta=True),
+        guidata=dict(passo=1.65, anelli=(.030, .060, .110, .180, .265), file=(.26, .34, .44, .50, .56, .66, .95)), lontana=dict(tol=.052, piatta=True, coda=(1.33,)),
         ),
 }
-# in servizio: vernice bianca, livrea sua (tagli obliqui blu che crescono verso la coda e uno giallo acceso), barra dei lampeggianti, plastiche e ferro da flotta
+# in servizio: vernice bianca, livrea sua (tagli obliqui blu che crescono verso la coda e uno verde acqua), barra dei lampeggianti, plastiche e ferro da flotta
 BLU, ACQUA = (24, 58, 140), (40, 182, 168)
 def taglio(z, largo, y0, y1, pende=.24): return [('f', z, y0), ('f', z - largo, y0), ('f', z - largo + pende * (y1 - y0) / .68, y1), ('f', z + pende * (y1 - y0) / .68, y1)]   # una fetta della fiancata coi lati che salendo vanno avanti
 LIVREA = dict(
@@ -79,7 +79,7 @@ TRATTI['pattuglia'] = variante(TRATTI['suv'], **LIVREA,
     faro_dentro=dict(fondo='antracite', pezzi=[   # stesso contorno, una parabola sola su fondo antracite: l'allestimento da flotta
         dict(t='zona', linea=[('f', 1.850, .770), ('f', 1.815, .930)], lato='fuori', fondo='ambra', giu=.012),
         dict(t='parabola', p=(.625, .874), r=.046), dict(t='guida', linea=[('d', .460, .838), ('d', .745, .812, .02), ('d', .785, .715)], largo=.012, lontana=1)]),
-    barra_luci=dict(z=-.28), barre=dict(lontana=0), maniglia_col=NERO, specchio=dict(col=PLAST), ruota='servizio', antenna=-1.10)
+    barra_luci=dict(z=-.28), barre=dict(lontana=0), maniglie=[(.165, .975), (.165, 1.005, BLU)], maniglia_col=NERO, specchio=dict(col=PLAST), ruota='servizio', antenna=-1.10)
 CERCHI = {
     'servizio': dict(n=10, lati=16, mozzo=.62, dentro=.22, fuori=.34, tappo=.34, col=(58, 60, 64), lato=(30, 31, 33), bordo=(66, 68, 72), piatta=True, misure=dict(r=.348, larg=.22, quota=.66)),   # acciaio scuro, dieci fori, coprimozzo largo
     'doppie5c': dict(n=5, lati=16, coppia=.40, mozzo=.25, dentro=.165, fuori=.225, tappo=.15, col=(182, 185, 189), lato=(56, 58, 62), bordo=(190, 193, 197), misure=dict(r=.348, larg=.22, quota=.70)),   # cinque razze doppie, chiare
