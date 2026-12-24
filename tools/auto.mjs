@@ -68,6 +68,7 @@ function controlla(v) {
   const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
   const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
+  for (const [nome, pm] of [['fari', 2], ['fanali', 3]]) { const q = lo.attributes.pm.array; let n = 0; for (let i = 0; i < q.length; i++) if (Math.abs(q[i] - pm) < 0.01) n++; si(n > 0, `lontana: niente ${nome}`); }   // blocchi troppo sottili spariscono quando la maglia si sfoltisce
   const tetto = { ...TETTI, vicina: PIENE[qui] || TETTI.vicina }; console.log(`${qui} (${v.k})  triangoli ` + Object.entries(conta).map(([k, n]) => `${k} ${n}/${tetto[k]}`).join('  '));
   for (const k in conta) si(conta[k] <= tetto[k], `${k}: ${conta[k]} triangoli, tetto ${tetto[k]}`);
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi

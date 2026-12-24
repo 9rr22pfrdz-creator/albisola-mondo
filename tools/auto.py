@@ -15,7 +15,7 @@
 #   cofano_filo: con sopra=1 la fuga fra cofano e parafango è scavata nel cofano e non nel parafango (parafanghi alti, col filo sulla cresta)
 #   gonna, nervatura, muso_piega, coda_piega, sottoporta; angolo_vetro: x dell'angolo basso del parabrezza
 #   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
-#   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi). coda_fuga: (dz, dy) del gomito della fuga del paraurti
+#   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi); da_lontano=[punti]: il contorno solo che nel modello lontano prende il posto di blocchi sottili, che lì sparirebbero). coda_fuga: (dz, dy) del gomito della fuga del paraurti
 #   coda_paraurti [('r', x, y)...]: fanali alti: il filo alto del paraurti dietro, dal portellone allo spigolo. Sopra resta parafango (pezzo 0), e la fuga comincia da lì invece che dal fanale
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
@@ -600,7 +600,7 @@ class Auto:
     # ---- fanale: guscio bombato che sporge dalla lamiera, dentro un bordo nero
     def fanale(s, f):
         T = s.T; base = dict(col=(116, 9, 14), bordo=.0045, sporge=.014, strisce=(), anelli=()); L = [(unisci(s.fn1, s.fn2), s.fnd, {'pezzo': 0, **T['fanale_dentro']})] if T.get('fanale') else []
-        L += [(s.giro(q, s.VC), s.lin(q, s.VC, True, .01)[:-1], a) for a in T.get('fanali', ()) for q in s.giri(a, s.VC)]   # fanali staccati dal portellone, o in più blocchi: contorno come nelle aperture, più le voci di fanale_dentro. pezzo: a chi restano attaccati (senza, a quello su cui stanno)
+        L += [(s.giro(q, s.VC), s.lin(q, s.VC, True, .01)[:-1], a) for a in T.get('fanali', ()) for q in s.giri(dict(q=a['da_lontano']) if 'da_lontano' in a and s.K.get('lontana') else a, s.VC)]   # da_lontano: il contorno solo che prende il posto di blocchi troppo sottili per il modello lontano. Fanali staccati dal portellone, o in più blocchi: contorno come nelle aperture, più le voci di fanale_dentro. pezzo: a chi restano attaccati (senza, a quello su cui stanno)
         for con, fitto, D in L: s.un_fanale(f, con, fitto, {**base, **D})
     def un_fanale(s, f, con, fitto, L):
         K, T = s.K, s.T; s.fanali_.append(con.mean(0)); 'pezzo' in L and f.pezzo(con, L['pezzo'])
