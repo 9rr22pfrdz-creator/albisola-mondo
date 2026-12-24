@@ -17,7 +17,7 @@
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None)
-import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile
+import argparse, glob, os, pickle, runpy, subprocess, sys, tempfile, traceback
 from concurrent.futures import ThreadPoolExecutor
 QUI = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, QUI)
 from auto_base import *
@@ -83,15 +83,23 @@ LIVELLI = {
 }
 FI, DA, RE, AL = Vista('fianco'), Vista('davanti'), Vista('dietro'), Vista('alto')
 
+class Contorno(list): pass   # punti di un contorno; fine: quanto stringere la tolleranza con cui si semplifica
 class Auto:
     """Una carrozzeria a un livello: Z metà da specchiare, I pezzi interi, A alettone di serie, M maniglie (nella metà, ma il loro buio sulla porta farebbe una stella: i triangoli attorno sono grandi), V vetri dei fari."""
     def __init__(s, P, T, livello):
-        s.P, s.T, s.K, s.S = P, T, LIVELLI[livello], DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_ = [], []; s.S.corda, s.S.torce, s.S.liscia = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015); s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = Vista('giro', 1.0), Vista('giro', -1.2); s.file(); s.linee(); s.fianco(); s.sopra_(); s.muso(); s.coda(); s.specchio(); s.barre(); T.get('ala') and s.alettone(); s.K['minuti'] and (s.minuti(), s.vani())
+        s.P, s.T, s.K, s.S = P, T, LIVELLI[livello], DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi = [], [], []; s.S.corda, s.S.torce, s.S.liscia = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015); s.Z, s.I, s.A, s.M, s.V = [Zuppa() for _ in range(5)]; s.VM, s.VC = Vista('giro', 1.0), Vista('giro', -1.2); s.file(); s.linee(); s.fianco(); s.sopra_(); s.muso(); s.coda(); s.specchio(); s.barre(); T.get('ala') and s.alettone(); s.K['minuti'] and (s.minuti(), s.vani())
     def file(s):   # le quote delle file: fiancata (rf, funzioni di z), muso (rm) e coda (rc)
         S, K, T = s.S, s.K, s.T; s.rf = [(lambda z, q=q: S.dy + (.6 + (q - .6) * (S.cint(z) - S.dy - .6) / .4 if q > .6 else q)) for q in K['file']] + [(lambda z, d=d: S.pz(z) + d) for d in ((0, *K['piega']) if K['piega'] else ())]
         g = lambda k, L: [s.q(T[k]['y'] + T[k]['alto'] * u) for u in L] if k in T else []; s.rm = [s.q(y) for y in K['muso']] + g('muso_piega', K['muso_linee']); s.rc = [s.q(y) for y in K['coda']] + g('coda_piega', K['coda_piega'])
     # punti e linee sulla pelle
-    def p(s, q): return s.S.punto(dict(f=FI, d=DA, r=RE, t=AL)[q[0]], [q[1:3] if q[0] == 't' else (q[1], s.q(q[2]))])[0]
+    def p(s, q):
+        V = dict(f=FI, d=DA, r=RE, t=AL)[q[0]]; P = s.S.punto(V, [q[1:3] if q[0] == 't' else (q[1], s.q(q[2]))], vuoto=True)[0]; di_striscio = lambda P: np.abs(s.S.normale(P)[:, 2]) < .10
+        if np.isnan(P[0]) or q[0] in 'dr' and di_striscio(P[None])[0]:   # un punto dato da dietro o da davanti che manca la coda o il muso finirebbe a metà fiancata
+            t = ''
+            if q[0] in 'dr': X = np.arange(0, s.P['W'] + .02, .004); G = s.S.punto(V, np.stack([X, X * 0 + s.q(q[2])], 1), vuoto=True); k = ~np.isnan(G[:, 0]); k[k] = ~di_striscio(G[k]); t = f": a quella quota {'la coda' if q[0] == 'r' else 'il muso'} arriva a x {X[k].max():.3f}; più in là si dà di fianco, ('f', z, y)" if k.any() else ''
+            raise ValueError(f'il punto {tuple(q)} cade fuori dalla scocca{t}')
+        return P
+    def avviso(s, t): s.K['minuti'] and t not in s.avvisi and s.avvisi.append(t)
     def lin(s, L, vista, chiusa=False, passo=.012):   # punti di controllo -> linea fitta sulla pelle
         q = [(*(vista.a2([s.p(a)])[0] if not isinstance(a[0], (int, float)) else a[:2]), a[3] if len(a) > 3 else 0) if not isinstance(a[0], (int, float)) else a for a in L]
         u = infittisci(arrotonda(q + ([q[0]] if chiusa else []), False), passo); P = s.S.punto(vista, u)
@@ -158,7 +166,10 @@ class Auto:
         c = s.cl; f.regione(np.concatenate([dentro_, fuga[1:], s.sf(s.S.punto(FI, q))]), col=c['col'], giu=-c['sporge'] if s.K['pareti'] else 0, muro=dict(col=c['col'], buio=.8))
     # punti sparsi in modo regolare dentro una falda: colonne U, file V (di una vista); r = distanza minima da contorni e altri punti
     def semina(s, f, vista, U, V, r=.03): g = np.stack(np.meshgrid(U, V), -1); f.trama(s.S.punto(vista, g.reshape(-1, 2), vuoto=True).reshape(g.shape[:2] + (3,)), r)
-    def giro(s, L, vista, passo=.01): return s.sf(s.lin(L, vista, True, passo))[:-1]
+    def giro(s, L, vista, passo=.01):
+        p = s.lin(L, vista, True, passo); c = sfoltisci(p, s.K['tol'] * getattr(L, 'fine', 1.))[:-1]
+        if s.K['minuti'] and annodato(vista.a2(c)): s.avviso(f'contorno che si incrocia: {[tuple(round(v, 3) if isinstance(v, float) else v for v in q) for q in list(L)[:5]]}...')
+        return c
     def fuga(s, f, p, lato, larga=1., **k): s.K['fuga'] and len(p) > 1 and f.fuga(p, s.K['fuga'] * larga, lato, prof=s.K['solco'], col=FUGA if s.K['solco'] else FILO, **k)   # larga: dove la si guarda di striscio
     def q(s, y): return y + s.S.dy   # quota legata al fondo della scocca
     # ---- vetri di lato: filo alto e basso in funzione di z
@@ -204,14 +215,14 @@ class Auto:
         if s.cieca: zr = bz - V.get('cieco', .035)   # furgonetta: dietro la porta lamiera
         if K.get('lontana'): f.regione(s.fascia(zr, zf, .005, .005, 60), pm=12, col=VETRO); f.fai(s.Z); return s.archi_()
         # vetri: una fascia nera, e dentro una lastra fra un montante e l'altro. divisori: montanti in più (z, largo[, 1 in tinta])
-        f.regione(s.fascia(zr, zf, 0, 0, 60), col=LUCIDO); a, b = V['cornice']; m = V['montante']; gv = .004 if pv else 0; w = dict(col=LUCIDO, buio=.8); ve = dict(col=VETRO, giu=gv, muro=w); zs, inc = (V['specchio'], V['inclina']) if V.get('specchio') else (zf, 0)
+        f.regione(s.fascia(zr, zf, 0, 0, 60), col=LUCIDO); a, b = V['cornice']; m = V['montante']; gv = .004 if pv else 0; w = dict(col=LUCIDO, buio=.8); ve = dict(col=VETRO, giu=gv, muro=w); tri = V.get('specchio') and zf - V['specchio'] - V['barra'] > .06; zs, inc = (V['specchio'], V['inclina']) if tri else (zf, 0)
         M = sorted([(bz, m, m, 0), *([] if s.p3 else [(z2, .024, .028, 0)]), *[(d[0], d[1] / 2, d[1] / 2, len(d) > 2 and d[2]) for d in V.get('divisori', ())]], reverse=True); cima = zs
         for z, dietro, davanti, tinta in [*M, (zr, 0, 0, 0)]:
             z0 = max(z + davanti, zr)
             if cima - z0 > .06 and not (s.cieca and cima < bz): f.regione(s.fascia(z0, cima, a, b, i1=inc if cima == zs else 0), pm=11 if z0 >= bz else 12, **ve)
             if tinta and z > zr: f.regione(s.fascia(z - dietro, z + davanti, 0, 0), pm=1, col=BIANCO)
             cima = z - dietro
-        if hi and V.get('specchio'): f.regione(s.fascia(V['specchio'] + V['barra'], zf, a, b, i0=inc), pm=11, **ve)   # triangolo fisso davanti allo specchio
+        if hi and tri: f.regione(s.fascia(V['specchio'] + V['barra'], zf, a, b, i0=inc), pm=11, **ve)   # triangolo fisso davanti allo specchio
         for h, (pz, *_, zb, _) in zip(T['maniglie'] if K['fuga'] else (), s.telai): h and s.maniglia(f, zb + h[0], s.q(h[1]), pz)   # None: quella porta ha la maniglia nascosta
         for g, l, e in tagli:   # sulla vernice il taglio ha i bordi del suo colore, fra i vetri è nero
             i = np.nonzero(g[:, 1] < s.lo(g[:, 2]) + .004)[0]; j, k = (max(i[0] - 1, 0), len(g)) if e == 0 else (0, i[-1] + 2); h = g[j:k].copy()
@@ -253,7 +264,7 @@ class Auto:
             z = z1 - .30; p = S.punto(FI, [(z + a, float(s.lo(z)) - .085 + b) for a in (-.055, .055) for b in (-.012, 0, .012)]).reshape(2, 3, 3); p[..., 0] -= D + np.array([.024, .046, .024]); s.Z.rete(p[::-1], pm=8, col=(150, 152, 155), pez=pz)
         # dietro la fuga fra le porte e i tagli fra un vetro e l'altro una striscia nera: di sbieco non si vede il cielo dalla fessura, né i puntini chiari del bordo della porta
         for z in (s.bz,) if s.p3 else (s.bz, s.zd):
-            y0 = s.q(s.T['porta']['y']) + .01 if z == s.bz else float(s.lo(z)) - .02; yy = np.linspace(y0, float(s.up(z)) + .01, 9 if z == s.bz else 4); p = S.punto(FI, np.stack([yy * 0 + z, yy], 1)) - S.normale(S.punto(FI, np.stack([yy * 0 + z, yy], 1))) * .011; s.Z.rete(np.stack([p - [0, 0, .017], p + [0, 0, .017]], 1), liscia=20, col=NERO, buio=.6)
+            y0 = s.q(s.T['porta']['y']) + .01 if z == s.bz else float(s.lo(z)) - .02; yy = np.linspace(y0, float(s.up(z)) + .01, 9 if z == s.bz else 4); p = S.punto(FI, np.stack([yy * 0 + z, yy], 1)) - S.normale(S.punto(FI, np.stack([yy * 0 + z, yy], 1))) * (.016 if s.p3 else .011); s.Z.rete(np.stack([p - [0, 0, .017], p + [0, 0, .017]], 1), liscia=20, col=NERO, buio=.6)
         # montante centrale dietro le porte
         yy = np.linspace(s.q(s.T['porta']['y']), float(s.up(s.bz)), 6); p = S.punto(FI, np.stack([yy * 0 + s.bz, yy], 1)) - [D + .012, 0, 0]; G = np.stack([p + [-.05, 0, -.06], p + [0, 0, -.045], p + [0, 0, .045], p + [-.05, 0, .06]], 1); s.Z.rete(G, liscia=20, col=NERO, buio=.7)
     # ---- quello che si vede con cofano e baule aperti: vano motore (piano, coperchio grigio, batteria, traversa e bordo in tinta) e bagagliaio col suo piano di moquette
@@ -295,7 +306,8 @@ class Auto:
             v = T.get('nervatura') or dict(davanti=.36, dietro=.56); hi = K['minuti']; d = np.linspace(.17, .97, 9 if hi else 5); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
             if 'nervatura' in T: f.linea(S.punto(AL, np.stack([x, S.F - d], 1)), viva=True)
             X_ = np.stack([*(x * u for u in ((0, .25, .5, .75, .9) if hi else (0, .4, .8))), x + .035, *((x + .085, x + .16) if hi else (x + .12,))], 1); f.trama(S.punto(AL, np.stack([X_, np.broadcast_to(S.F - d[:, None], X_.shape)], 2).reshape(-1, 2), vuoto=True).reshape(X_.shape + (3,)), .016 * n)
-        for a in T.get('cofano_ap', ()): f.regione(s.giro(a['q'], AL), pm=a.get('pm', 0), col=a.get('col', NERO), giu=a.get('giu', 0), muro=dict(col=NERO))
+        for a in T.get('cofano_ap', ()):
+            for q in s.giri(a, AL): f.regione(s.giro(q, AL), pm=a.get('pm', 0), col=a.get('col', NERO), giu=a.get('giu', 0), muro=dict(col=NERO))
         f.fai(s.Z)
         # parabrezza: fascia nera attorno, vetro, griglia sotto i tergicristalli
         pa = unisci(s.ce[::-1], s.asse(s.ce[0][2], s.vs[0][2]), s.vs, s.mo1[::-1]); f = Falda(S, AL, pa, (1, .8), pm=0, col=LUCIDO, centro=True); s.semina(f, AL, X, np.arange(round(S.F - P['dB'] - .11, 4), S.F - P['dA'] + .19, .15 * n), .05 * n)
@@ -322,7 +334,7 @@ class Auto:
                 x, y, rx, ry, k = (*a['ovale'], 2.)[:5]; mezza = abs(x + dx) < 1e-9 and t in 'dr'; w = np.linspace(math.pi / 2, -math.pi / 2, 17) if mezza else np.arange(32) / 32 * 2 * math.pi; e = lambda v: np.sign(v) * np.abs(v)**(2 / k); q = [(t, max(0., x + dx + rx * float(e(np.cos(u)))) if mezza else x + dx + rx * float(e(np.cos(u))), y + dy + ry * float(e(np.sin(u)))) for u in w]
             else: q = [(p[0], p[1] + dx, p[2] + dy, *p[3:]) for p in a.get('q') or a['curva']]
             if 'curva' in a: q = s.morbida(np.array([vista.a2([s.p(p)])[0] for p in q]), vista, abs(q[0][1]) < 1e-9 and abs(q[-1][1]) < 1e-9 and t in 'dr')
-            out.append(q)
+            q = Contorno(q); q.fine = .4 if 'ovale' in a or 'curva' in a else 1.; out.append(q)   # il tondo si vede: più punti
         return out
     def morbida(s, q, vista, mezza):   # curva morbida per i punti dati (Catmull-Rom); mezza: agli estremi arriva dritta sulla mezzeria
         u = math.pi if vista.c < 0 else 0.; g = np.concatenate([[[2 * u - q[1][0], q[1][1]]], q, [[2 * u - q[-2][0], q[-2][1]]]]) if mezza else np.concatenate([q[-1:], q, q[:2]]); out = []
@@ -467,7 +479,7 @@ class Auto:
         if T.get('antenna') is not None: z = T['antenna']; p = S.punto(AL, [(0, z)])[0]; s.asta(s.I, [p + [0, -.004, .03], p + [0, .022, 0], p + [0, .11, -.11]], [.016, .009, .003], col=NERO)
         for e in T.get('scarico') or ():   # terminali: tubo e bocca scura
             n = 12; a = np.arange(n) / n * 2 * math.pi; r, x, y, z = e['r'], e['x'], s.q(e['y']), -F + e['z']; ov = e.get('ovale', 1); giu = e.get('giu', 0); C = lambda k, dz: np.stack([x + r * ov * k * np.cos(a), y + r * k * np.sin(a) + giu * dz, 0 * a + z + dz - giu * r * k * np.sin(a)], 1)
-            fa = next((q.get('giu', 0) for q in T['coda_ap'] if q['q'][-1][2] < .2), 0); w = S.punto(RE, np.stack([x + (r * ov + .014) * np.cos(a), y + (r + .012) * np.sin(a)], 1)); w = w + S.normale(w) * (.003 - fa); wo = w.mean(0)   # l'incavo: un'ombra nella fascia attorno al tubo
+            fa = next((q.get('giu', 0) for q in T['coda_ap'] if q.get('q', q.get('curva', ((0, 0, 9),)))[-1][2] < .2), 0); w = S.punto(RE, np.stack([x + (r * ov + .014) * np.cos(a), y + (r + .012) * np.sin(a)], 1)); w = w + S.normale(w) * (.003 - fa); wo = w.mean(0)   # l'incavo: un'ombra nella fascia attorno al tubo
             for sx in ((1, -1) if e.get('doppio') else (1,)): m = [sx, 1, 1]; s.I.add([[wo * m, w[i] * m, w[(i + 1) % n] * m][::1 if sx < 0 else -1] for i in range(n)], col=(9, 9, 10), buio=.3)
             for sx in ((1, -1) if e.get('doppio') else (1,)): G = [C(k, d) * [sx, 1, 1] for k, d in ((1, .14), (1, .0), (.82, .0))]; G = np.array(G); s.I.rete(G[:, ::-1] if sx > 0 else G, chiusa=True, liscia=30, col=METALLO if e.get('doppio') else (148, 150, 154), buio=np.array(1.)); q = C(.83, .012) * [sx, 1, 1]; s.I.add([[q[0], q[i], q[i + 1]][::-1 if sx > 0 else 1] for i in range(1, n - 1)], col=NERO, buio=.4)
         for x in T.get('alette', ()):   # lame verticali sotto il paraurti dietro
@@ -514,18 +526,18 @@ def ruota_cotta(k, l, r, larg, quota, **_):
 def una_ruota(k): F = File(); m = {**dict(r=.31, larg=.205, quota=.66, pinza=(74, 76, 80)), **CERCHI[k].get('misure', {})}; return F, dict(r=m['r'], larg=m['larg'], scala=SCALA, livelli={l: blocco(F, ruota_cotta(k, l, **m)) for l in LIVELLI}, pinza=blocco(F, pinza(m['r'], m['larg'], m['quota'], m['pinza'])))
 def fai(P, T, livello, cotto=True):   # un livello completo: carrozzeria, abitacolo, buio
     A = Auto(P, T, livello); hi = livello == 'guidata'
-    if livello != 'lontana': abitacolo(P, A.Z, A.I, hi, larga=round(P['W'] - .125, 4), pelle=lambda x, z: float(A.S.sopra(x, z)))
+    if livello != 'lontana': abitacolo(P, A.Z, A.I, hi, larga=round(P['W'] - .125, 4), pelle=lambda x, z: float(A.S.sopra(x, z)), fianco=lambda y, z: float(A.S.largo(y, z)))
     if cotto:
         R = Zuppa()
         for z in (A.S.za, A.S.zp): W = ruota(T['ruota'], 'vicina', P['wr'], T['larga_ruota'], CERCHI[T['ruota']]['misure']['quota']); W.sposta(lambda p: p + np.array([P['W'] - T['ruota_dentro'], P['wr'], z])); R.unisci(W)
         buio([(A.Z, 1), (A.I, 0), (A.A, 1)], ombra=[(R, 1)], lungo=.5, forza=.72)
     A.Z.unisci(A.M); return A
 def una_forma(k):   # quello che va nel file di tutte, e a parte la guidata
-    P, T = SHAPES[k], TRATTI[k]; F, G = File(), File(); liv = {}; detto = []
+    P, T = SHAPES[k], TRATTI[k]; F, G = File(), File(); liv = {}; detto = []; avvisi = []
     for l in LIVELLI:
-        A = fai(P, T, l); H = G if l == 'guidata' else F; B = A if l == 'guidata' else B
+        A = fai(P, T, l); H = G if l == 'guidata' else F; avvisi += A.avvisi; B = A if l == 'guidata' else B
         liv[l] = dict(corpo=coppia(H, A.Z, A.I), parti=dict(ala=coppia(H, A.A, None), **({'lenti': coppia(H, A.V, None, tutto_vetro=True)} if len(A.V) else {}))); detto.append(f"{k} {l}: {2 * (len(A.Z) + len(A.A) + len(A.V)) + len(A.I)} triangoli (corpo {len(A.Z) * 2}, interi {len(A.I)}, alettone {len(A.A) * 2}, lenti {len(A.V) * 2})")
-    return F, dict(P=P, impronta=impronta(P), scala=SCALA, ruota=T['ruota'], livelli=liv, altezza=B.altezza(F), att=B.att()), G, detto
+    return F, dict(P=P, impronta=impronta(P), scala=SCALA, ruota=T['ruota'], livelli=liv, altezza=B.altezza(F), att=B.att()), G, detto + [f'  avviso {k}: {t}' for t in avvisi]
 def lavoro(che, k, extra):   # una forma o una ruota in un processo suo (bpy non sopporta i processi figli di multiprocessing): il risultato passa per un file provvisorio
     with tempfile.TemporaryDirectory() as d:
         f = os.path.join(d, 'pezzo'); q = subprocess.run([sys.executable, os.path.abspath(__file__), f, '--pezzo', f'{che}:{k}', *[a for e in extra for a in ('--forme', e)]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
@@ -538,7 +550,7 @@ def esporta(out=OUT, solo=None, processi=2, extra=()):
     with ThreadPoolExecutor(max(1, processi)) as pool:
         for (che, k, _), r in zip(L, pool.map(lambda t: lavoro(*t), L)):
             if che == 'ruota': J['ruote'][k] = F.unisci(*r); continue
-            f, q, g, detto = r; print('\n'.join(detto), flush=True); q = F.unisci(f, q); gu = q['livelli'].pop('guidata')
+            f, q, g, detto = r; print('\n'.join(detto), flush=True); gu = q['livelli'].pop('guidata'); q = F.unisci(f, q)
             if solo: q['livelli'] = {'guidata': F.unisci(g, gu), **q['livelli']}   # nel file di prova sta tutto insieme
             else: H = File(); peso[k] = scrivi(os.path.join(os.path.splitext(out)[0], k + '.bin'), H, dict(ver=1, forma=k, impronta=q['impronta'], guidata=H.unisci(g, gu)))
             J['forme'][k] = q
@@ -548,6 +560,10 @@ def esporta(out=OUT, solo=None, processi=2, extra=()):
 if __name__ == '__main__':
     a = argparse.ArgumentParser(description='Costruisce le auto disegnate.'); a.add_argument('uscita', nargs='?', help='file da scrivere (senza: data/auto.bin e data/auto/<forma>.bin)'); a.add_argument('--solo', help='solo queste forme, separate da virgole: tutto in un file di prova'); a.add_argument('--processi', type=int, default=2)
     a.add_argument('--forme', action='append', default=[], help='un file di forme in più, fuori da tools/forme (per provare)'); a.add_argument('--pezzo', help=argparse.SUPPRESS); a = a.parse_args(); extra = tuple(os.path.abspath(f) for f in a.forme)
-    if a.pezzo: raccogli(extra); che, k = a.pezzo.split(':'); pickle.dump(una_ruota(k) if che == 'ruota' else una_forma(k), open(a.uscita, 'wb')); sys.exit()
+    if a.pezzo:
+        raccogli(extra); che, k = a.pezzo.split(':')
+        try: q = una_ruota(k) if che == 'ruota' else una_forma(k)
+        except Exception as e: sys.exit(f'{type(e).__name__}: {e}\n  in ' + ' < '.join(f'{t.name} (riga {t.lineno} di {os.path.basename(t.filename)})' for t in reversed(traceback.extract_tb(e.__traceback__))))
+        pickle.dump(q, open(a.uscita, 'wb')); sys.exit()
     if a.solo and not a.uscita: sys.exit('con --solo serve il file di prova da scrivere: python tools/auto.py --solo citycar /cartella/prova.bin')
     esporta(a.uscita or OUT, a.solo.split(',') if a.solo else None, a.processi, extra)

@@ -26,7 +26,7 @@ export function leggiAuto(buf) {
   return FILE;
 }
 // impronta delle misure P sulle chiavi usate da chi ha costruito la forma
-export const improntaAuto = (P, chiavi) => chiavi.slice().sort().map((k) => k + P[k]).join('|');
+export const improntaAuto = (P, chiavi) => chiavi.slice().sort().map((k) => k + (typeof P[k] === 'boolean' ? +P[k] : P[k])).join('|');
 // la forma disegnata di un veicolo di misure P (P.mod: il suo nome nel file), o null: allora si usa il generatore
 export function autoDi(P) {
   if (!FILE || !P || !P.mod) return null; let m = VISTI.get(P); if (m !== undefined) return m;

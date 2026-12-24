@@ -25,17 +25,24 @@ def sedile(Z, x, y, z, w, rec, hi):
     if hi:   # i fianchetti, più chiari: sono il bordo che si legge da fuori
         for a, b in ((-.46, -.36), (.36, .46)): cuscino(Z, cassa(z - .165, z - .120, y + .02, y + .43, .012, rec, (z - .2, y - .08)), x + w * a, x + w * b, SED2, hi=False)
     s, c = math.sin(rec), math.cos(rec); yy, zz = y - .08 + .575 * c, z - .21 - .575 * s; cuscino(Z, cassa(zz - .045, zz + .045, yy, yy + .17, .03, rec, (zz, yy)), x - .125, x + .125, SED, hi=False)
-def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9.):   # Z a specchio, I interi. coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z)
+def divano(P, Z, S, yf, zr, larga, *_):   # sedile di dietro, poggiatesta e cappelliera
+    zq = S['z'] - .84; hq = min(S['h'] + .02, P['hr'] - .98); cuscino(Z, cassa(zq - .24, zq + .24, hq - .18, hq - .035, .05, .06, (zq, hq)), 0, larga * .92, SED, hi=False); cuscino(Z, cassa(zq - .30, zq - .18, hq - .1, hq + .46, .04, .24, (zq - .24, hq - .08)), 0, larga * .88, SED, hi=False)
+    zz = zq - .37; cuscino(Z, cassa(zz - .04, zz + .04, hq + .44, hq + .58, .02, .24, (zz, hq + .44)), S['x'] - .12, S['x'] + .12, SED, hi=False)
+    ys = min(P['hb'] - .02, hq + .50); zs = zq - .36; xs = larga * .97
+    if zs - zr > .12: Z.quad((0, ys, zs), (xs, ys, zs), (xs * .93, ys, zr), (0, ys, zr), col=SCURO, pm=8)   # cappelliera
+def vano(P, Z, S, yf, zr, larga, pelle, fianco):   # furgonetta: un tramezzo dietro i sedili e il pavimento di carico
+    z = S['z'] - .52; yp = max(yf + .06, P['y0'] + .22); Y = np.linspace(yf, pelle(0, z) - .03, 7); X = [min(larga, (fianco(y, z) if fianco else larga) - .06) for y in Y]; Y = [min(y, pelle(x, z) - .03) for x, y in zip(X, Y)]
+    for a, c in ((1, (58, 59, 61)), (-1, (84, 86, 89))):   # dalla parte dei sedili e dalla parte del carico
+        for x0, y0, x1, y1 in zip(X, Y, X[1:], Y[1:]): q = [(0, y0, z + .01 * a), (x0, y0, z + .01 * a), (x1, y1, z + .01 * a), (0, y1, z + .01 * a)]; Z.quad(*(q if a > 0 else q[::-1]), pm=8, col=c)
+    Z.quad((0, yp, z), (larga * .8, yp, z), (larga * .8, yp, zr), (0, yp, zr), pm=8, col=(66, 67, 69))
+def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=None):   # Z a specchio, I interi. coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z); fianco: semilarghezza a (y, z), per il tramezzo delle furgonette
     S, W = posto(P), volante(P); yd = cruscotto(P); yf = max(P['y0'] + .1, S['h'] - .3); F = P['L'] / 2; zr = -F + (P['eC'] + P['eD']) / 2 + .10 if coda is None else coda; zt = S['zf'] + .24
     b = dict(pm=8); lam = lambda T, c: Z.add(T, col=c, **b)
     Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=NEROI, **b); yt = min(yd, pelle(larga, zt) - .03); Z.quad((0, yf, zt), (0, yt, zt), (larga, yt, zt), (larga, yf, zt), col=NEROI, **b)
     d0, d1 = S['zf'] - .24, S['zf'] + .22; cuscino(Z, [(d1, min(yd - .02, pelle(larga, d1) - .03)), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, SCURO, hi=False)
     g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, SCURO, hi=False)   # tunnel fra i sedili
     sw = stringi(P['W'] * .56, .4, .52); sedile(Z, S['x'], S['h'], S['z'], sw, S['rec'], hi)
-    zq = S['z'] - .84; hq = min(S['h'] + .02, P['hr'] - .98); cuscino(Z, cassa(zq - .24, zq + .24, hq - .18, hq - .035, .05, .06, (zq, hq)), 0, larga * .92, SED, hi=False); cuscino(Z, cassa(zq - .30, zq - .18, hq - .1, hq + .46, .04, .24, (zq - .24, hq - .08)), 0, larga * .88, SED, hi=False)
-    zz = zq - .37; cuscino(Z, cassa(zz - .04, zz + .04, hq + .44, hq + .58, .02, .24, (zz, hq + .44)), S['x'] - .12, S['x'] + .12, SED, hi=False)
-    ys = min(P['hb'] - .02, hq + .50); zs = zq - .36; xs = larga * .97
-    if zs - zr > .12: Z.quad((0, ys, zs), (xs, ys, zs), (xs * .93, ys, zr), (0, ys, zr), col=SCURO, **b)   # cappelliera
+    dietro_ = vano if P.get('panel') else divano; dietro_(P, Z, S, yf, zr, larga, pelle, fianco)
     # palpebra e strumenti, schermo, volante: da un lato solo
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, SCURO, hi=False)
     I.quad((x + .14, yd - .015, zc - .064), (x - .14, yd - .015, zc - .064), (x - .13, yd + .038, zc - .072), (x + .13, yd + .038, zc - .072), col=STRUM, **b)
