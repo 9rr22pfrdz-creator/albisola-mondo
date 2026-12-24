@@ -16,9 +16,10 @@
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
 #     oppure, con coda, fine=(z, inclina): non a punta ma con un lato netto, a quella z in basso, che per ogni mezzo metro d'altezza va indietro di `inclina` (negativo: in avanti, come il lunotto)
+#     filo=(largo, colore): un profilo (cromo, alluminio) tutto attorno ai vetri
 #   maniglie: una coppia per porta, None = non c'è, dict = nascosta: l'incavo, dato come un'apertura; maniglia_col: colore (senza: in tinta)
 #   porta: con `stacco` (gradi) il taglio dietro dell'ultima porta lascia l'arco della ruota a quell'angolo e va dritto fino al vetro in zd, di sbieco; con `cima` lì accanto al vetro sale in avanti di tanti metri
-#   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra
+#   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap: aperture e finiture; i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra, rombi=(largo, alto, filo): rete a rombi (col: il colore del filo)
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, col): come sono fatti archi e barre, quando la forma ha clad e rails
 #   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli)
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
@@ -282,6 +283,7 @@ class Auto:
             s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1); f.fai(s.Z); s.archi_(); return pv and s.spessori()
         if K.get('lontana'): f.regione(s.fascia(zr, zf, .005, .005, 60, i0=s.fi), pm=12, col=VETRO); f.fai(s.Z); return s.archi_()
         # vetri: una fascia nera, e dentro una lastra fra un montante e l'altro. divisori: montanti in più (z, largo[, 1 in tinta])
+        if V.get('filo'): e = -V['filo'][0]; f.regione(s.fascia(zr, zf, e, e, 240 if 'chiude' in V else 60, i0=s.fi), col=V['filo'][1])   # il profilo chiaro tutto attorno ai vetri
         f.regione(s.fascia(zr, zf, 0, 0, 240 if 'chiude' in V else 60, i0=s.fi), col=LUCIDO); a, b = V['cornice']; zv = zr + (a if s.fi else 0); m = V['montante']; gv = .004 if pv else 0; w = dict(col=LUCIDO, buio=.8); ve = dict(col=VETRO, giu=gv, muro=w); tri = V.get('specchio') and zf - V['specchio'] - V['barra'] > .06; zs, inc = (V['specchio'], V['inclina']) if tri else (zf, 0)
         M = sorted([(bz, m, m, 0), *([] if s.p3 else [(z2, .024, .028, 0)]), *[(d[0], d[1] / 2, d[1] / 2, len(d) > 2 and d[2]) for d in V.get('divisori', ())]], reverse=True); cima = zs
         for z, dietro, davanti, tinta in [*M, (zv, 0, 0, 0)]:
@@ -490,7 +492,26 @@ class Auto:
                     for x, h in a.get('pali', ())[::s.K['stecche']]:
                         x0, x1 = (x - h * alt / 2, x + h * alt / 2) if vista is AL else [float(vista.a2([s.S.punto(FI if vista is FI else DA if vista.c > 0 else RE, [(x + k * h * alt / 2, (l[1] + u[1]) / 2)])[0]])[0][0]) for k in (-1, 1)]; yy = np.linspace(l[1], u[1], 80); m = dentro(np.stack([yy * 0 + (x0 + x1) / 2, yy + 1e-4], 1), uv)
                         if m.any(): e = np.linspace(yy[m].min() + .003, yy[m].max() - .003, 4 if s.K['minuti'] else 2); f.regione(s.S.punto(vista, np.concatenate([np.stack([e * 0 + x0, e], 1), np.stack([e * 0 + x1, e], 1)[::-1]])), **listello)
+                if 'rombi' in a and s.K['minuti']: s.rombi(q, vista, g, *a['rombi'], pez=6 if vista.c > 0 else 7)
                 if 'fendi' in a and s.K['fuga']: x, y, r = a['fendi']; s.conca(f, DA, x, s.q(y), r, g, pez=6)
+    def rombi(s, con, vista, g, w, h, filo, col=NERO, pez=0):   # rete a rombi sul fondo di una griglia: la voce `col` è il filo, qui si posano i buchi scuri, larghi w e alti h, tagliati sul contorno. Due triangoli l'uno, niente tagli nella lamiera
+        uv = vista.a2(s.dentro_(con, .004, vista)); l, u = uv.min(0), uv.max(0); i, j = uv[:, 0].argmin(), uv[:, 0].argmax(); p = s.S.punto(vista, uv[[i, j]]); w = w * (u[0] - l[0]) / max(np.linalg.norm((p[1] - p[0])[[0, 2]]), .01); k = 1 - filo * math.hypot(1 / w, 1 / h); R = np.array([(w / 2 * k, 0), (0, h / 2 * k), (-w / 2 * k, 0), (0, -h / 2 * k)])
+        y0 = (l[1] + u[1]) / 2; n = int((u[1] - l[1]) / h) + 2
+        for r in range(-n, n + 1):
+            for c in range(0, int((u[0] - max(l[0], 0)) / w) + 3):
+                q = [np.array(v) for v in uv]; C = R + [max(l[0], 0) + (c + r % 2 / 2) * w, y0 + r * h / 2]
+                for a, b in zip(C, np.roll(C, -1, 0)):   # il contorno tagliato dai quattro lati del rombo
+                    d = b - a; e = [d[0] * (v[1] - a[1]) - d[1] * (v[0] - a[0]) for v in q]; o = []
+                    for v, x, v2, x2 in zip(q, e, q[1:] + q[:1], e[1:] + e[:1]):
+                        if x >= 0: o.append(v)
+                        if x * x2 < 0: o.append(v + (v2 - v) * x / (x - x2))
+                    q = o
+                    if len(q) < 3: break
+                if len(q) < 3: continue
+                q = np.array(q); q = q[np.linalg.norm(q - np.roll(q, 1, 0), axis=1) > w * .03]
+                if len(q) < 3: continue
+                P = s.S.punto(vista, q); N = s.S.normale(P); P = P - N * (g - .005); T = np.array([[P[0], P[m], P[m + 1]] for m in range(1, len(P) - 1)]); K = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); T = T[np.linalg.norm(K, axis=1) > 4e-5]
+                if len(T): s.Z.add(T if K.sum(0) @ N[0] > 0 else T[:, ::-1], np.broadcast_to(N[0], (len(T), 3, 3)), col=col, pez=pez)
     # ---- parabola: ghiera chiara, conca che specchia, lampada. g0: la quota del fondo attorno; davanti l'asse guarda un po' più avanti della lamiera
     def conca(s, f, vista, x, y, r, g0, su=.012, fondo=.030, pm=2, col=(METALLO, PARABOLA, LAMPADA), alta=1., pez=0):
         S = s.S; hi = s.K['minuti']; n = 14 if hi else 12 if r > .045 else 10; t = np.linspace(0, 2 * math.pi, n, endpoint=False); C = lambda k: S.punto(vista, np.stack([x + r * k * np.cos(t), y + r * alta * k * np.sin(t)], 1)); R = C(1.); f.regione(R, via=True); d = -S.normale(C(0.))[0] * .8 + np.array([0, 0, -.35 if vista is DA else .35]); d /= np.linalg.norm(d); su = min(su, g0); f_ = min(fondo, r * .75)
