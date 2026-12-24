@@ -918,7 +918,7 @@ function guidate(dt) {
   if ((guidT -= dt) > 0) return; guidT = 0.25; const x = ST.mode === 'car' ? car.x : hero.x, z = ST.mode === 'car' ? car.z : hero.z;
   for (const M of modelli()) {
     const P = VEHICLES[M.veh].P; if (!M.dis || !chiediGuidata(P) || !M.bozza || M.dead || (M.dmg && (M.dmg.dead || M.dmg.fireT >= 0)) || BOARD.tiene(M)) continue;
-    rifaiModello(M); break;   // uno per giro
+    rifaiModello(M); if (M === NOW && SV.st === 'menu') OFF.mark(); break;   // uno per giro. In officina si rimette il pezzo che si stava guardando
   }
   for (const c of traffic.cars) if (!c.two && !c.own && Math.hypot(c.x - x, c.z - z) < 25) chiediGuidata(VEHICLES[c.k].P);
   world.parkedIn(x, z, 25, (c) => chiediGuidata(VEHICLES[c._v].P));
