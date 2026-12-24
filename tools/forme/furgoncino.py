@@ -13,7 +13,8 @@ STAMPI = [   # i due riquadri stampati al posto dei vetri: sulla porta scorrevol
 SCORREVOLE = [   # taglio dietro, sopra e sotto; la rotaia; la maniglia coricata nel suo incavo
     dict(aste=[('f', -.935, .010, .300, 1.690)], col=FUGA, giu=.004), dict(q=[('f', .070, 1.700, 0), ('f', -.940, 1.690, 0), ('f', -.940, 1.682, 0), ('f', .070, 1.692, 0)], col=FUGA, giu=.004, solo='minuti'),
     dict(q=[('f', .070, .300, 0), ('f', -.940, .300, 0), ('f', -.940, .292, 0), ('f', .070, .292, 0)], col=FUGA, giu=.004, solo='minuti'),
-    dict(q=[('f', -.940, .994, 0), ('f', -2.02, .994, .010), ('f', -2.02, .966, .010), ('f', -.940, .966, 0)], col=NERO, giu=.012, ombra=.6, lontana=1),
+    dict(q=[('f', -.940, .994, 0), ('f', -2.02, .994, .010), ('f', -2.02, .966, .010), ('f', -.940, .966, 0)], col=NERO, giu=.012, ombra=.6),
+    dict(q=[('f', -.940, .998), ('f', -1.90, .998), ('f', -1.90, .962), ('f', -.940, .962)], col=NERO, solo='lontana', lontana=1),   # da lontano si ferma prima del fanale: a toccarlo aprirebbe una fessura
     dict(q=[('f', -.055, .925, .015), ('f', -.245, .925, .015), ('f', -.245, .870, .015), ('f', -.055, .870, .015)], col=NERO, giu=.014, stecche=[(.902, .020)], scol=PLAST, sgiu=.1)]
 PARACOLPI = [   # due listelli di gomma, quello della scorrevole più alto di quello della porta
     dict(q=[('f', .10, .455, .012), ('f', .93, .455, .012), ('f', .93, .520, .012), ('f', .10, .520, .012)], col=GREZZO, giu=-.010, vicina=1),
@@ -42,13 +43,13 @@ TRATTI = {
         archi=(.012, .018, .022), labbro=(.016, .007),
         piega=dict(z=[(-2.1, .980), (.2, .980), (1.2, .930)], forte=.006, da=-2.10, a=1.20),
         solchi=(),
-        fondo=.205,
+        fondo=.205, mezzeria=70,
         cofano_filo=dict(d=[(.88, .075), (1.2, .082), (1.64, .090)], punti=[('t', .700, 1.77, .10), ('t', .610, 1.885, .10), ('t', .45, 1.955, .10), ('t', .2, 1.992, .2), ('t', 0, 1.998)], punta=1.64, angolo=('t', .45, 1.955)),
         montante=[(-2.2, .066), (0, .066), (.25, .056), (1.0, .054)],
         faro=None, muso_giunto=52,
         fari=[dict(q=[('d', .430, .800, .025), ('d', .66, .842, .03), ('f', 1.71, .885, .03), ('f', 1.79, .685, .04), ('d', .66, .672, .03), ('d', .505, .678, .035)], fondo='cromo', giu=.034, cornice=dict(larga=.016, sporge=.008, col=GREZZO), pezzi=[   # un trapezio in piedi cerchiato di plastica nera: dentro cromo, una parabola sola e l'angolo arancio
             dict(t='parabola', p=(.635, .755), r=.066), dict(t='zona', linea=[('f', 1.825, .68), ('f', 1.795, .87)], lato='fuori', fondo='ambra', giu=.012)])],
-        portellone=[('r', .690, 1.700), ('r', .716, 1.60, .05), ('r', .724, 1.350)], portellone_giu=[('r', .730, .75, .10), ('r', .726, .580, .05), ('r', .690, .545, .03), ('r', 0, .540)],
+        portellone=[('r', .722, 1.60, .05), ('r', .726, 1.350)], portellone_giu=[('r', .730, .75, .10), ('r', .726, .580, .05), ('r', .690, .545, .03), ('r', 0, .540)],
         # una colonna sola accanto ai battenti, con la fascia bianca in mezzo
         fanale=[('r', .729, 1.10, .01), ('r', .732, .790, .02), ('f', -2.095, .765, .03), ('f', -2.020, .790, .03), ('f', -1.985, 1.330, .03)], fanale_giunto=2, coda_giunto=138, coda_fuga=(.030, -.230),
         fanale_dentro=dict(col=(120, 10, 15), sporge=.010, strisce=[
@@ -75,7 +76,7 @@ TRATTI = {
         ruota='lamiera_grigia', larga_ruota=.21, ruota_dentro=.115, luce=.050,
         # sopra la cintura e in coda c'è lamiera e non vetro: file di punti anche lì, senza i riflessi si spezzano
         guidata=dict(file=(.26, .34, .42, .52, .62, .72, .95, 1.10, 1.24, 1.38, 1.50), coda=(.215, .26, .32, .38, .56, .60, .67, .75, .85, .98, 1.10, 1.22, 1.35, 1.48, 1.60)),
-        vicina=dict(file=(.38, .60, .94, 1.20, 1.42), coda=(.28, .385, .58, .70, .90, 1.15, 1.42)), lontana=dict(liscia=.03, corda=.05, tol=.020),
+        vicina=dict(file=(.38, .60, .94, 1.20, 1.42), coda=(.28, .385, .58, .70, .90, 1.15, 1.42)), lontana=dict(liscia=.03, corda=.05, tol=.020, passo=3, file=(1.45,)),
         ),
 }
 CERCHI = {
