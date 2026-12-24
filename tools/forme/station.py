@@ -23,17 +23,16 @@ TRATTI = {
         tetto=[(.95, .828), (1.16, .936), (1.4, 1.080), (1.66, 1.229), (1.90, 1.352), (2.10, 1.424), (2.30, 1.458), (2.55, 1.472), (2.85, 1.476), (3.2, 1.471), (3.55, 1.461), (3.85, 1.448), (4.11, 1.432), (4.4, 1.41), (4.74, 1.37)],
         coda=[(.10, .13), (.15, .078), (.20, .044), (.28, .016), (.38, .003), (.50, 0), (.60, .004), (.68, .012), (.76, .024), (.84, .042), (.91, .068), (.97, .108), (1.03, .166), (1.10, .238), (1.20, .342), (1.30, .447), (1.40, .552), (1.5, .657)],
         coda_piega=dict(y=.540, alto=.020, fondo=.022), coda_curva=.13, coda_angolo=[(.2, .20), (.6, .20), (.95, .17), (1.1, .12), (1.4, .10)],
-        smusso=[(-2.37, .060), (-1.3, .068), (0, .066), (.45, .055), (.97, .050), (1.22, .058), (1.67, .062), (2.37, .060)], spigolo_coda=None,
+        smusso=[(-2.37, .060), (-1.3, .068), (0, .066), (.45, .055), (.97, .050), (1.22, .058), (1.67, .062), (2.07, .050), (2.37, .022)], spigolo_coda=None,
         piega=dict(z=[(-1.05, .400), (-.35, .378), (.37, .362), (1.27, .350)], da=-1.23, a=1.49),
         spigoli=[dict(z=[(-2.3, .912), (-1.7, .902), (-1.23, .892), (-.45, .866), (.36, .842), (1.07, .825), (1.49, .818), (1.82, .804), (2.07, .790)], forte=.015, su=.075, giu=.050, da=-2.24, a=2.09, sfuma=.20)],
         cofano_filo=dict(d=curva(B['cofano_filo']['d']), punti=fila(B['cofano_filo']['punti']), punta=B['cofano_filo']['punta'] + AV, angolo=avanti(B['cofano_filo']['angolo'])),
         montante=[(-2.3, .080), (0, .076), (.32, .054), (1.07, .054)],
-        faro=fila(B['faro']),
         muso_ap=[{**a, 'q': fila(a['q'])} for a in B['muso_ap']],
         # cubetti in fila su fondo grigio, la riga di luce sotto; la freccia sta nella riga e di giorno non si vede
-        faro_dentro=dict(fondo='fumo', giu=.034, pezzi=[
-            dict(t='cubi', linea=[('d', .478, .706), ('d', .700, .716)], n=5, lato=(.030, .034), base=NERO, lontana=1),
-            dict(t='guida', lungo=(('d', .440, .651), ('f', 2.115, .742), ('d', .60, .655)), dentro=.011, largo=.013)]),
+        fari=[dict(q=fila(U['FARO']), fondo='fumo', giu=.034, pezzi=[
+            dict(t='cubi', linea=[('d', .478, .688), ('d', .700, .698)], n=5, lato=(.032, .042), base=NERO, lontana=1),
+            dict(t='guida', lungo=(('d', .440, .625), ('f', 2.03, .738), ('d', .60, .630)), dentro=.011, largo=.013)])],
         dorso=None, coperchio=None, viste=None, coda_fuga=(.24, -.03), tetto_fine=-1.75,
         portellone=[('r', .600, 1.348), ('r', .668, 1.15, .1), ('r', .692, 1.045)], portellone_giu=[('r', .618, .705, .05), ('r', .596, .590, .05), ('r', .40, .572, .10), ('r', 0, .568)],
         # fanali alti che girano sul fianco, con la C coricata della casa ripresa sul portellone
@@ -49,7 +48,7 @@ TRATTI = {
         coda_ap=[*B['coda_ap'][:3]], targa_post=dict(y=.690, tasca=[('r', 0, .768), ('r', .288, .766, .02), ('r', .304, .618, .02), ('r', 0, .616)], pm=1, col=BIANCO, listello=(.255, .752, .010, METALLO)),
         barre=dict(col=(176, 179, 183), alte=.040, larghe=.030, dentro=.045), antenna=dict(z=-1.42),
         tergilunotto=dict(y=1.048, su=.02, l=.40), sportellino=(-1.58, .825, .064),
-        ruota='dieci_station',
+        ruota='dieci_station', lontana=dict(tol=.042),
         ala=dict(x=.585, davanti=.10, lungo=.16, scende=.018, h=.028, sotto=1.342, stop=.17)),
 }
 T = TRATTI['station']; T['vetri'] = {a: b for a, b in T['vetri'].items() if b is not None}
