@@ -665,7 +665,7 @@ class Auto:
         for x, y, r in L.get('anelli', ()):   # lampada tonda: un anello vivo in una conca, che verso il bordo e verso il centro sfuma nella plastica scura
             n = 20 if K['minuti'] else 12; t = np.arange(n) / n * 2 * math.pi; C = lambda k: s.S.punto(RE, np.stack([x + r * k * np.cos(t), s.q(y) + r * 1.1 * k * np.sin(t)], 1)); R = C(1.); f.regione(R, via=True); sc = np.array(L['col']); vi = np.array(L.get('vivo', (222, 34, 38))); G = []; e = f.piega(R)
             for k, h in ((1, 0), (.86, .003), (.62, .009), (.46, .012), (.02, .005)): q = C(k); G.append(q - s.S.normale(q) * ((e if k == 1 else e.mean()) + h + 0 * e)[:, None])
-            s.Z.rete(np.array(G)[:, ::-1], chiusa=True, liscia=70, pm=3, tinte=[sc, vi, vi, sc, sc * .8])
+            s.Z.rete(np.array(G)[:, ::-1], chiusa=True, liscia=70, pm=3, tinte=[sc, vi, vi, sc, sc * .8], pez=f.di_chi(R.mean(0)))   # sul portellone si alza con lui
     # ---- pezzi riportati: specchi, tergicristalli, antenna, scarico, sportellino, alettone di serie
     def specchio(s):
         S, T = s.S, s.T; hi = s.K['minuti']; m = T['specchio']; c = np.array(m['p']); c[1] = s.q(c[1]); lx, ly, lz = m['l']; n = 12 if hi else 8

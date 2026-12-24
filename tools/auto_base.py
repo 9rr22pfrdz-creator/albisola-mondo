@@ -153,6 +153,7 @@ class Falda:
         s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.tra = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False; s.onde = []; s.luce = []; s.torce = pelle.torce
     def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir)); return s
     def pezzo(s, p3, pez): s.pez.append((np.asarray(p3, float), pez)); return s
+    def di_chi(s, p3): return [z for q, z in s.pez if q is None or dentro(s.v.a2(np.array([p3], float)), s.v.a2(q))[0]][-1]   # il pezzo mobile su cui sta un punto della pelle
     def linea(s, p3, viva=False): p3 = np.asarray(p3, float); s.lin.append(p3); viva and s.vive.append(p3); return s   # viva: spigolo della superficie, le normali si prendono ben separate dalle due parti
     def punti(s, p3, r=.03): s.pun.append((np.asarray(p3, float).reshape(-1, 3), r)); return s   # punti della superficie dentro la falda: si tengono quelli a più di r (3D) dai contorni e dagli altri
     def trama(s, G, r=.03): G = np.asarray(G, float); s.tra.append((G, np.broadcast_to(np.asarray(r, float), G.shape[:2]).reshape(-1))); return s   # griglia di punti [righe][colonne] della superficie, legati in fila per riga e per colonna: è l'ordito che tiene continui i riflessi. Cade chi sta a meno di r dai contorni
