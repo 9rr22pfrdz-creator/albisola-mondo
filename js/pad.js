@@ -27,9 +27,10 @@ const SCHERMATE = {
   mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb|rt', zoomMeno: 'lb|lt', centra: 'y', togli: 'x', chiudi: 'vista' },
   camera: { muovi: 'L', guarda: 'R', alza: 'rt', abbassa: 'lt', succ: 'rb', prec: 'lb', vieni: 'a', fine: 'b', mappa: 'vista', menu: 'start' },
 };
+// le marce restano anche in bici: col cambio manuale è l'unico modo di andare indietro
 const PREDEFINITO = {
   piedi: PIEDI, mira: { ...togli(PIEDI, 'sali', 'strada', 'scatto'), scambia: 'y', bersSx: 'sx', bersDx: 'dx' },
-  auto: AUTO, moto: { ...AUTO, impenna: 'L' }, bici: { ...togli(AUTO, 'nos', 'fari', 'marciaSu', 'marciaGiu', ...Object.keys(RADIO)), gas: 'rt|a', mano: 'x', impenna: 'L' },
+  auto: AUTO, moto: { ...AUTO, impenna: 'L' }, bici: { ...togli(AUTO, 'nos', 'fari', ...Object.keys(RADIO)), gas: 'rt|a', mano: 'x', impenna: 'L' },
   barca: togli(AUTO, 'mano', 'marciaSu', 'marciaGiu'), aereo: VOLO, elicottero: VOLO,
   caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', frenoSx: 'lt', frenoDx: 'rt', dietro: 'r3', camera: 'giu:tocco', mappa: 'vista', menu: 'start' },
   ...SCHERMATE,
@@ -45,7 +46,7 @@ const P_AUTO = { gas: 'rt', freno: 'lt', mano: 'a', nos: 'x', clacson: 'l3', mar
 const P_VOLO = { ...togli(P_AUTO, 'mano', 'nos', 'clacson', 'marciaSu', 'marciaGiu'), timoneSx: 'lb', timoneDx: 'rb' };
 const P_PIEDI = { scatto: 'a', salta: 'x', mira: 'lt', spara: 'rt', ricarica: 'rb', armaSucc: 'lb|dx', armaPrec: 'sx', ...P_SEMPRE };
 const PRIMA = {
-  piedi: P_PIEDI, mira: { ...P_PIEDI, armaSucc: 'dx', armaBers: 'lb' }, auto: P_AUTO, moto: { ...P_AUTO, impenna: 'lt+rt' }, bici: { ...togli(P_AUTO, 'nos', 'marciaSu', 'marciaGiu', 'radioPrec', 'radioSucc'), impenna: 'lt+rt' },
+  piedi: P_PIEDI, mira: { ...P_PIEDI, armaSucc: 'dx', armaBers: 'lb' }, auto: P_AUTO, moto: { ...P_AUTO, impenna: 'lt+rt' }, bici: { ...togli(P_AUTO, 'nos', 'radioPrec', 'radioSucc'), impenna: 'lt+rt' },
   barca: togli(P_AUTO, 'mano', 'marciaSu', 'marciaGiu'), aereo: P_VOLO, elicottero: P_VOLO,
   caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', dietro: 'b', camera: 'vista', mappa: 'su', menu: 'start' }, ...SCHERMATE,
   mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb', zoomMeno: 'lb', centra: 'y' }, camera: { ...SCHERMATE.camera, mappa: 'su' },

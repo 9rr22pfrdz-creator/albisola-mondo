@@ -14,7 +14,7 @@ const auto = { ...comuni, su: ['accetta?'], giu: ['rifiuta?camera', 'rifiuta?rit
 const volo = { ...auto, a: [''], b: ['timoneDx'], x: ['timoneSx'], lb: [''], rb: [''], l3: [''] };
 const scambia = (o) => { const r = { ...o }; for (const [p, q] of [['lt', 'rt'], ['l3', 'r3'], ['lb', 'rb']]) { r[p] = o[q]; r[q] = o[p]; } return r; };
 const caduta = { start: ['menu'], vista: ['mappa'], giu: ['camera', ''], su: [''], dx: [''], sx: [''], a: ['apri'], y: ['apri'], b: [''], x: [''], lb: [''], rb: [''], l3: [''], r3: ['dietro'], lt: ['frenoSx'], rt: ['frenoDx'] };
-const D = { piedi, mira, auto, moto: auto, bici: { ...auto, a: ['gas'], x: ['mano'], b: [''], lb: [''], rb: [''], sx: [''] }, barca: { ...auto, a: [''], lb: [''], rb: [''] }, aereo: volo, elicottero: volo, caduta };
+const D = { piedi, mira, auto, moto: auto, bici: { ...auto, a: ['gas'], x: ['mano'], b: [''], sx: [''] }, barca: { ...auto, a: [''], lb: [''], rb: [''] }, aereo: volo, elicottero: volo, caduta };
 const pComuni = { start: ['menu'], vista: ['camera'], su: ['accetta?mappa'], giu: ['strada'], y: ['sali'], b: ['dietro'], r3: [''] };
 const pPiedi = { ...pComuni, a: ['scatto'], x: ['salta'], lt: ['mira'], rt: ['spara'], rb: ['ricarica'], lb: ['arma+'], dx: ['arma+'], sx: ['arma-'], l3: [''] };
 const pAuto = { ...pComuni, a: ['mano'], x: ['nos'], l3: ['clacson'], lb: ['marciaGiu'], rb: ['marciaSu'], sx: ['radioPrec'], dx: ['radioSucc'], lt: ['freno'], rt: ['gas'] };
@@ -22,8 +22,8 @@ const pVolo = { ...pAuto, a: [''], x: [''], l3: [''], lb: ['timoneSx'], rb: ['ti
 const ATTESI = {
   predefinito: D,
   classico: { ...D, piedi: { ...piedi, a: ['scatto'], x: ['salta'], b: ['pugno'], l3: ['ricarica'] }, mira: { ...mira, a: [''], x: ['salta'], b: ['pugno'], l3: ['ricarica'] }, auto: { ...auto, b: [''], x: ['fari'] }, moto: { ...auto, b: [''], x: ['fari'] }, barca: { ...D.barca, b: [''], x: ['fari'] } },
-  mancino: { ...D, piedi: scambia(piedi), mira: { ...scambia(mira) }, auto: { ...scambia(auto), lb: ['marciaGiu'], rb: ['marciaSu'] }, moto: { ...scambia(auto), lb: ['marciaGiu'], rb: ['marciaSu'] }, bici: scambia(D.bici), barca: scambia(D.barca), aereo: scambia(volo), elicottero: scambia(volo), caduta: { ...scambia(caduta), lt: ['frenoSx'], rt: ['frenoDx'] } },
-  prima: { piedi: pPiedi, mira: { ...pPiedi, lb: ['bersDx'], lt: null, a: [''] }, auto: pAuto, moto: pAuto, bici: { ...pAuto, x: [''], lb: [''], rb: [''], sx: [''], dx: [''] }, barca: { ...pAuto, a: [''], lb: [''], rb: [''] }, aereo: pVolo, elicottero: pVolo,
+  mancino: { ...D, piedi: scambia(piedi), mira: { ...scambia(mira) }, auto: { ...scambia(auto), lb: ['marciaGiu'], rb: ['marciaSu'] }, moto: { ...scambia(auto), lb: ['marciaGiu'], rb: ['marciaSu'] }, bici: { ...scambia(D.bici), lb: ['marciaGiu'], rb: ['marciaSu'] }, barca: scambia(D.barca), aereo: scambia(volo), elicottero: scambia(volo), caduta: { ...scambia(caduta), lt: ['frenoSx'], rt: ['frenoDx'] } },
+  prima: { piedi: pPiedi, mira: { ...pPiedi, lb: ['bersDx'], lt: null, a: [''] }, auto: pAuto, moto: pAuto, bici: { ...pAuto, x: [''], sx: [''], dx: [''] }, barca: { ...pAuto, a: [''], lb: [''], rb: [''] }, aereo: pVolo, elicottero: pVolo,
     caduta: { start: ['menu'], vista: ['camera'], su: ['mappa'], giu: [''], dx: [''], sx: [''], a: ['apri'], y: ['apri'], b: ['dietro'], x: [''], lb: [''], rb: [''], l3: [''], r3: [''], lt: [''], rt: [''] } },
 };
 
