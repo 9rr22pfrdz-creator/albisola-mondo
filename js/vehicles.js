@@ -1,6 +1,7 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
+import { tintaStrada } from './tinte.js?v=gt64';
 import { carMaterial, CAR_MAT, GLASS, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt64';
 import { cabinGeo } from './cabin.js?v=gt64';
 import { CAR_SPEC } from './car.js?v=gt64';
@@ -173,20 +174,13 @@ const hash01 = (h) => { let x = (h | 0) * 0x9E3779B1; x ^= x >>> 15; x = Math.im
 const DUE = VEHICLES.filter((v) => v.two && !v.bici && v.w >= 1).sort((a, b) => b.w - a.w).map((v) => v.i);   // (gt62) posti moto (tools/suoli.py): dal tipo 10 in su lo scooter o la moto, mai un'auto
 export const vehicleFor = (t, h) => (t > 9 && DUE.length ? DUE[(t - 10) % DUE.length] : pick(TAB_P, hash01(h * 4 + (t & 3))));
 export const trafficVehicle = (rnd = Math.random(), small = false) => { for (let k = 0; k < 6; k++) { const i = pick(TAB_T, k ? Math.random() : rnd); if (!small || !VEHICLES[i].big) return i; } return VEH.libeccio; };
-// colore: i veicoli con livrea hanno il loro; le vecchie sono spente, le sportive vivaci, le ammiraglie scure
-const VIVID = ['#c41616', '#e8c21a', '#1a56c4', '#e86a12', '#f2f2f2', '#141518', '#1f9a4a', '#c41616'];
-const SOBER = ['#17181b', '#2a2d33', '#c9cbcd', '#1b2a44', '#3b3d42', '#f0f0ee'];
-const PALE = ['#f2f2ee', '#f2f2ee', '#e9e9e4', '#c9cbcd', '#f2f2ee', '#2d4f8a', '#b8b8b0'];
-const _c = new THREE.Color();
+// colore: i veicoli con livrea hanno il loro; le vecchie prendono quello della mappa, spento; tutti gli altri la tavolozza delle strade (js/tinte.js)
+const _c = new THREE.Color(), _hsl = {};
 export function vehicleColor(i, hex, h = 0) {   // hex: colore proposto dalla mappa (numero); restituisce un numero
   const v = VEHICLES[i];
   if (v.col) return _c.set(v.col).getHex();
-  const u = Math.floor(hash01(h + 77) * 97);
-  if (v.vivid) return _c.set(VIVID[u % VIVID.length]).getHex();
-  if (v.sober) return _c.set(SOBER[u % SOBER.length]).getHex();
-  if (v.pale) return _c.set(PALE[u % PALE.length]).getHex();
-  if (v.old) { _c.setHex(hex); const hsl = {}; _c.getHSL(hsl); _c.setHSL(hsl.h, hsl.s * 0.55, Math.min(0.62, hsl.l * 0.8 + 0.08)); return _c.getHex(); }
-  return hex;
+  if (v.old && !v.pale) { _c.setHex(hex); _c.getHSL(_hsl); _c.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(0.62, _hsl.l * 0.8 + 0.08)); return _c.getHex(); }
+  return tintaStrada(v, Math.floor(h));
 }
 
 // ---- generatore
@@ -441,7 +435,7 @@ export const loKey = (i) => vehLo(i).key;
 export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P; if (P.air) return airModel(P, i, colorHex);   // velivoli: le parti mobili le tiene il loro rig (js/aerei.js)
   const mat = carMaterial();
-  mat.userData.u.uPaint.value.setHex(colorHex);
+  mat.userData.u.uPaint.value.per(v).setHex(colorHex);
   const geo = driveGeo(i);
   const group = new THREE.Group(), bodyM = new THREE.Mesh(geo, geo.groups.length ? [mat, GLASS] : mat); bodyM.castShadow = true; bodyM.renderOrder = 4; group.add(bodyM);   // renderOrder: i vetri dopo mare e strisce, come in js/glass.js
   const wheels = [], F = P.L / 2;

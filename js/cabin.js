@@ -23,8 +23,8 @@ export function wheelAt(P) {
 }
 const dashY = (P) => Math.min(P.hb - 0.04, (P.hc ?? Math.max(P.hh + 0.04, P.hb - 0.035)) - 0.03, P.hr - 0.3);
 
-// colori degli interni: chiari nelle auto di lusso, scuri o grigi nelle altre (a turno)
-const TONES = [['#7c7f88', '#3d3f46', '#24262a'], ['#8d8273', '#46423b', '#27251f'], ['#5f646e', '#383b42', '#212327'], ['#94703f', '#403830', '#262220'], ['#6e7680', '#3b4047', '#23262a']];
+// colori degli interni (gt64): antracite, come quasi tutte; una su cinque ha i sedili grigi o cuoio [sedili, cruscotto e fianchi, fondo]
+const TONES = [['#25272b', '#1b1c1f', '#131416'], ['#2c2d30', '#1e1f22', '#141517'], ['#6b665d', '#2a2826', '#181716'], ['#2a2c33', '#1c1e22', '#131417'], ['#303236', '#212226', '#151618']];
 // geometria (posizioni, normali, colori) dell'abitacolo; tone sceglie i colori
 const DONE = new Map();
 export function cabinGeo(P, tone = 0) {
