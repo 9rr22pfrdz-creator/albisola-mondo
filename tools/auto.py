@@ -17,6 +17,7 @@
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
 #     oppure, con coda, fine=(z, inclina): non a punta ma con un lato netto, a quella z in basso, che per ogni mezzo metro d'altezza va indietro di `inclina` (negativo: in avanti, come il lunotto)
+#     sul_dorso=1: il terzo vetro di `chiude` va oltre la fine del tetto, e il suo filo alto segue il dorso
 #     filo=(largo, colore): un filo chiaro tutto attorno ai vetri di lato, fuori dalla cornice nera
 #   targa_ant (y, mezza altezza[, x]): con x la targa davanti sta da una parte, su una piastra. antenna: z della bacchetta, o dict(z[, col]) per la pinna, in tinta
 #   maniglie: una coppia per porta, None = non c'è, dict = nascosta: l'incavo, dato come un'apertura; maniglia_col: colore (senza: in tinta)
@@ -236,7 +237,7 @@ class Auto:
     # ---- vetri di lato: filo alto e basso in funzione di z
     def vetrata(s):
         if s.ap: q = s.alto_a[::-1]; s.up = Curva([tuple(p) for p in q[:, [2, 1]]], 0); s.lo = lambda z: s.up(z) - .02; s.vz = (0, 0); s.fi = 0; return   # senza tetto: niente vetri, la porta finisce col bordo alto del fianco
-        S, V = s.S, s.T['vetri']; e = Curva(V['sopra'], .1); a, b = round(s.T['tetto_fine'] - .165, 4), round(S.F - s.P['dA'] + .04, 4); z = np.linspace(a, b, int(round((b - a) / .01)) + 1); y = np.full_like(z, 1.3)
+        S, V = s.S, s.T['vetri']; e = Curva(V['sopra'], .1); a, b = round(s.T['tetto_fine'] - .165, 4), round(S.F - s.P['dA'] + .04, 4); a = min(a, V['chiude'][0] - .02) if V.get('sul_dorso') else a; z = np.linspace(a, b, int(round((b - a) / .01)) + 1); y = np.full_like(z, 1.3)
         for _ in range(40): y = S.sopra(S.largo(y, z), z) - e(z)
         if 'chiude' in V: (zb, zt) = V['chiude']; yb = float(S.cint(zb)); y = np.where(z < zt, np.minimum(y, yb + (z - zb) * (np.interp(zt, z, y) - yb) / (zt - zb)), y)   # il vetro in coda finisce con un lato dritto che in alto pende in avanti, come la coda
         up = Curva(list(zip(z, y)), .02 if 'chiude' not in V else V.get('spigolo', .012)); (z1, y1), (z0, y0) = V.get('coda') or ((zb - .10, 0), (zb, 0)); zz = np.linspace(z0 + .10, b - .05, 40); fine = [(z1 - .3, float(up(z1)) - y1 + .3), (z1, float(up(z1)) - y1), (z0, float(S.cint(z0)) + y0 + .012)] if 'chiude' not in V else [(q, float(S.cint(q))) for q in (z1 - .3, z1, z0)]
@@ -519,7 +520,7 @@ class Auto:
             for j in range(3):
                 for k in range(2): v = SEGNI[(i * 6 + j * 2 + k * 3 + i * i) % len(SEGNI)]; macchia(x - w + w * k, x + w * k, b + (a - b) * j / 3, b + (a - b) * (j + 1) / 3, v)
     def targa_lato(s, y, h, x):   # la targa davanti non in mezzo: una piastra appoggiata sul muso, da una parte sola (x: il suo centro)
-        S = s.S; g = .008; hi = s.K['minuti']; P0 = lambda a, b, d: (lambda p: p + S.normale(p) * d)(S.punto(DA, [(x + a, s.q(y) + b)]))[0]; A, B = [np.array([[P0(a, b, d) for b in (-h - e, h + e)] for a in (-.26 - e, -.216, 0, .216, .26 + e)]) for d, e in ((g, .006), (g + .003, 0))]; c = dict(pez=6)
+        S = s.S; g = .015; hi = s.K['minuti']; P0 = lambda a, b, d: (lambda p: p + S.normale(p) * d)(S.punto(DA, [(x + a, s.q(y) + b)]))[0]; A, B = [np.array([[P0(a, b, d) for b in (-h - e, h + e)] for a in (-.26 - e, -.216, 0, .216, .26 + e)]) for d, e in ((g, .006), (g + .003, 0))]; c = dict(pez=6)
         if s.K.get('lontana'): s.I.quad(B[0, 0], B[-1, 0], B[-1, 1], B[0, 1], col=(210, 212, 210), **c); return
         s.I.rete(A[:, ::-1], liscia=60, col=PLAST, **c); s.I.rete(B[1:4, ::-1], liscia=60, col=TARGA, **c); [s.I.rete(q[:, ::-1], col=(34, 66, 140), **c) for q in (B[:2], B[3:])]; q = np.concatenate([A[:, 0], A[::-1, 1]]); s.I.rete(np.stack([q - S.normale(q) * (g + .004), q]), chiusa=True, liscia=20, col=PLAST, **c)
         for i, k in enumerate([a * .0405 + b for b, n in ((-.142, 2), (0, 3), (.142, 2)) for a in np.arange(n) - (n - 1) / 2]):
