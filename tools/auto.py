@@ -13,7 +13,7 @@
 #   gonna dict(y, fuori[, filo, netta]): lama sotto le porte; netta: il suo filo resta pulito anche accanto alle ruote
 #   muso_piega, coda_piega, sottoporta; angolo_vetro: x dell'angolo basso del parabrezza
 #   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
-#   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi). coda_fuga: (dz, dy) del gomito della fuga del paraurti
+#   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi). coda_fuga: (dz, dy) del gomito della fuga del paraurti; muso_fuga: lo stesso davanti, dal faro all'arco (nelle versioni alzate dy va dato: meno l'alzata)
 #   coda_paraurti [('r', x, y)...]: fanali alti: il filo alto del paraurti dietro, dal portellone allo spigolo. Sopra resta parafango (pezzo 0), e la fuga comincia da lì invece che dal fanale
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
@@ -55,7 +55,7 @@ from auto_dentro import abitacolo, cuscino, posto
 import auto_fari
 from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
-VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
+VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
     fianchi baule baule_bombe gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista""".split())
@@ -220,7 +220,7 @@ class Auto:
         if T.get('faro'): fa = s.lin([('t', *s.fk[-1][[0, 2]]), *T['faro'], ('t', *s.fd[0][[0, 2]])], s.VM); fa[0], fa[-1] = s.fk[-1], s.fd[0]; g = s.p(T['faro'][T['faro_giunto']]); i = int(np.linalg.norm(fa - g, axis=1).argmin()); s.fb1, s.fb2 = s.sf(fa[:i + 1]), s.sf(fa[i:])
         g = s.fb1[-1]
         A = lambda zc, a, b: S.punto(FI, s.arco(zc, a, b)); s.a1, s.a2 = A(S.za, g0, T['muso_giunto']), A(S.za, T['muso_giunto'], 180 - g0); s.a3, s.a4 = A(S.zp, g0, T['coda_giunto']), A(S.zp, T['coda_giunto'], 180 - g0)
-        c2 = s.lin([('f', *g[[2, 1]]), ('f', *(s.a1[-1][[2, 1]] * .45 + g[[2, 1]] * .55 + [.012, 0]), .05), ('f', *s.a1[-1][[2, 1]])], FI); s.c2 = s.sf(c2); s.c2[0], s.c2[-1] = g, s.a1[-1]
+        c2 = s.lin([('f', *g[[2, 1]]), ('f', *(s.a1[-1][[2, 1]] * .45 + g[[2, 1]] * .55 + T.get('muso_fuga', (.012, 0))), .05), ('f', *s.a1[-1][[2, 1]])], FI); s.c2 = s.sf(c2); s.c2[0], s.c2[-1] = g, s.a1[-1]
         q = np.linspace(0, 1, 60); th = s.VM.a2(s.a1[:1])[0][0]; s.gm = s.sf(S.punto(s.VM, np.stack([th * q, yb + 0 * q], 1))); s.gm[0][0] = 0; s.gm[-1] = s.a1[0]
         zz = np.linspace(s.a2[-1][2], s.a3[0][2], 30); s.so = s.sf(S.punto(FI, np.stack([zz, yb + 0 * zz], 1))); s.so[0], s.so[-1] = s.a2[-1], s.a3[0]
         # dietro: lato del portellone, fanale, fuga del paraurti
