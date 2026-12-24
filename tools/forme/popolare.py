@@ -44,15 +44,16 @@ TRATTI = {
         specchio=dict(p=(.960, 1.012, .76), l=(.205, .145, .165)),
         muso_ap=[
             dict(q=[('d', 0, .225), ('d', .5, .225), ('f', 1.62, .235), ('f', 1.62, .170), ('d', 0, .170)], col=PLAST, tutto=1),
-            dict(q=[('d', 0, .716), ('d', .20, .720, .2), ('d', .385, .738, .01), ('d', .385, .712, .01), ('d', .20, .690, .2), ('d', 0, .682)], col=BOCCA, giu=.022, ombra=.6, lontana=1),
+            # il sorriso della casa: basso in mezzo, con gli angoli che salgono verso i fari
+            dict(q=[('d', 0, .700), ('d', .16, .702, .25), ('d', .375, .746, .008), ('d', .372, .720, .02), ('d', .17, .668, .25), ('d', 0, .666)], col=BOCCA, giu=.024, ombra=.6, lontana=1),
             # in basso una fascia larga da un capo all'altro del paraurti: feritoie in piedi in mezzo, i fendinebbia ai due capi
             dict(q=[('d', 0, .470), ('d', .56, .464, .06), ('d', .690, .492, .04), ('d', .790, .488, .03), ('d', .790, .372, .05), ('d', .700, .318, .05), ('d', .560, .270, .10), ('d', 0, .262)], col=PLAST, giu=.010, lontana=1),
-            dict(q=[('d', .022, .440, .006), ('d', .054, .440, .006), ('d', .054, .292, .006), ('d', .022, .292, .006)], col=BOCCA, giu=.026, ombra=.8, copie=[(.076 * i, 0) for i in range(7)], solo='fuga'),
+            dict(q=[('d', .020, .438, .014), ('d', .072, .438, .014), ('d', .072, .292, .014), ('d', .020, .292, .014)], col=FILO, giu=.030, ombra=.8, copie=[(.096 * i, 0) for i in range(6)], solo='fuga'),
             dict(ovale=(.695, .405, .052, .050), col=NERO, giu=.014, fendi=(.695, .405, .038)),
             ], targa_ant=(.560, .055),
         # triangolo lungo che sale sul parafango: grigio fumo, una lente e una parabola, la freccia è tutta la fascia di sotto
         faro_dentro=dict(fondo='fumo', giu=.036, pezzi=[
-            dict(t='zona', linea=[('d', .40, .708), ('d', .60, .712), ('d', .76, .738), ('f', 1.56, .795)], lato='giu', fondo='ambra', giu=.010),
+            dict(t='zona', linea=[('d', .40, .708), ('d', .60, .706), ('d', .76, .730), ('f', 1.56, .785)], lato='giu', fondo='ambra', giu=.010),
             dict(t='lente', p=(.672, .772), r=.044, lontana=1), dict(t='parabola', p=(.555, .757), r=.040)]),
         # e il trattino di luce staccato, sotto
         fari=[dict(q=[('d', .585, .655, .010), ('d', .755, .667, .010), ('d', .755, .637, .010), ('d', .585, .625, .010)], fondo='nero', giu=.008, filo=None, pezzi=[dict(t='guida', lontana=1, linea=[('d', .600, .640), ('d', .742, .652)], largo=.014)])],
