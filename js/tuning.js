@@ -114,6 +114,10 @@ export function stMax(q, v) {
 }
 // le posizioni di un kit che oggi si possono scegliere: chi porta roba va da serie a rialzato, i SUV mai rasoterra
 export function posti(q, v) { const g = genDi(v); if (q.id !== 'alt' || !g) return q.set; const min = g === 'lavoro' || cassa(v) ? 0 : alta(v, g) ? -1 : -2; return q.set.filter((p) => p[0] >= min); }
+// tutto quello che l'officina offre per quel veicolo, allo stadio più alto (modalità sviluppatore, tools/elabora.mjs), senza le voci date
+export function tutto(v, senza = []) {
+  const t = {}; for (const q of TUNE) { const m = q.of || senza.includes(q.id) ? 0 : stMax(q, v); if (!m) continue; t[q.id] = m; if (q.set) { const P = posti(q, v); t[q.id + 'S'] = (P.find((p) => p[0] === q.def) || P[P.length - 1])[0]; } } return t;
+}
 // la stessa voce si chiama in un altro modo su certi generi
 const NOMI = {
   classica: { ecu: { n: 'Messa a punto', d: 'Anticipo e carburazione fatti a mano: più coppia a tutti i giri.', st: ['Candele e anticipo', 'Carburazione fine', 'Mappa da gara'] } },
@@ -231,7 +235,7 @@ export function applyTune(S0, tune, v) {
   if (K && !t.pre && !S0.ev && MOTORE.some(has)) { const p = powerOf(S) / powerOf(S0), q = riduci(p, K, pieno(S0, v)); if (q < p) S.tq *= q / p; }   // il tetto del genere (gt65)
   if (S0.ev) {   // elettriche: coppia e potenza, ognuna col suo guadagno; il tetto è sulla potenza e riduce tutte e due
     const pT = (1 + at('inv', 0.04, 0.08, 0.12)) * (1 + at('bat', 0.03, 0.06)) * (1 + at('mel', 0.1, 0.2)) * (1 + at('mo2', 0.25));
-    const due = stMax(TUNE_BY.mo2, v) > 0, pP = (1 + at('inv', 0.05, 0.1, 0.15)) * (1 + at('raf', 0.05, 0.1)) * (1 + at('bat', 0.05, 0.1)) * (1 + at('mel', 0.07, 0.14)) * (1 + at('mo2', 0.22));
+    const due = has('mo2') || stMax(TUNE_BY.mo2, v) > 0, pP = (1 + at('inv', 0.05, 0.1, 0.15)) * (1 + at('raf', 0.05, 0.1)) * (1 + at('bat', 0.05, 0.1)) * (1 + at('mel', 0.07, 0.14)) * (1 + at('mo2', 0.22));
     const M = 1.15 * 1.1 * 1.1 * 1.14 * (due ? 1.22 : 1), k = M > K ? (K - 1) / (M - 1) : 1;
     S.ev = { ...S0.ev, T: S0.ev.T * (1 + (pT - 1) * k), P: S0.ev.P * (1 + (pP - 1) * k) }; if (S0.tq) S.tq = S0.tq * S.ev.T / S0.ev.T;
     if (has('rec')) S.eb = (S0.eb || 4) * (t.recS < 0 ? 0.35 : t.recS > 0 ? 1.8 : 1);

@@ -7,7 +7,7 @@ import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LE
 import { Glass } from './glass.js?v=gt64';
 import { VEHICLES, VEH, specOf, driveModel, vehHi, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt64';
 import { Sgommate } from './sgommate.js?v=gt64';   // segni e fumo delle gomme (gt63)
-import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune } from './tuning.js?v=gt64';
+import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt64';
 import { caricaAuto, quandoAuto, autoDi } from './auto.js?v=gt64';   // auto disegnate a parte (gt64)
 import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt64';
 import { Officina } from './officina.js?v=gt64';
@@ -241,6 +241,8 @@ G.look = normLook(G.look);   // aspetto dell'eroe (js/look.js): i salvataggi di 
 G.wardrobe = normWardrobe(G.wardrobe, G.look);   // i capi comprati nei negozi di vestiti (js/clothes.js), con quelli che si hanno addosso
 // elaborazioni (gt58, js/tuning.js): quella della Maestrale sta in G.heroT, quelle dei registrati nel garage (e.t), quella di un veicolo
 // guidato senza documenti in G.vt; sul modello vivo è M.tune. Dal salvataggio si tengono solo voci e stadi che esistono
+// (gt65) col tetto di potenza per genere: i motori elaborati salvati prima si segnano una volta sola e restano com'erano
+if (!(G.tuneV >= 2)) { for (const t of [G.heroT, G.vt, ...G.garage.map((e) => e && e.t), ...Object.values(G.homes).map((H) => H && H.car && H.car.t)]) segnaPrima(t); G.tuneV = 2; }
 G.heroT = cleanTune(G.heroT, VEHICLES[VEH.maestrale]);
 for (const e of G.garage) if (e && VEH[e.k] !== undefined) e.t = packTune(cleanTune(e.t, VEHICLES[VEH[e.k]]));
 const specFor = (M) => applyTune(specOf(M.veh), M.tune, VEHICLES[M.veh]);   // la fisica del veicolo com'è elaborato (di serie: proprio specOf)
@@ -806,7 +808,8 @@ function svOpen(g) {
   help.tip('officina2', 'In officina puoi elaborare, riparare, riverniciare o registrare a tuo nome il veicolo. Un veicolo registrato si fa portare dal menu, sezione Garage, con le sue elaborazioni.', 9);
 }
 function svClose() {
-  if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
+  if (car.S.nos && car.S.ev) { car.nosK = 1; help.tip('spunto', isTouch ? 'Spunto montato: tieni premuto il pulsante col fulmine mentre dai gas. Si ricarica guidando, e prima quando rallenti.' : 'Spunto montato: tieni premuto Maiusc (o N) mentre dai gas. Si ricarica guidando, e prima quando rallenti.', 8); }
+  else if (car.S.nos) { car.nosK = 1; help.tip('nos', isTouch ? 'NOS montato: tieni premuto il pulsante con la bombola mentre dai gas. Si ricarica da solo guidando.' : `NOS montato: tieni premuto ${NOW.two ? 'N' : 'Maiusc (o N)'} mentre dai gas. Si ricarica da solo guidando.`, 8); }   // si esce con la bombola piena
   OFF.hide(); SV.st = ''; SV.armed = false; SV.job = null;
   document.body.classList.remove('svc'); $('#svc').classList.add('hide'); $('#svFade').classList.remove('on');
 }
@@ -843,7 +846,7 @@ function svDo(job) {
   const v = VEHICLES[NOW.veh];
   if (job.id === 'repair') { rebuildNow(NOW.color, false); addMoney(-job.price, 'riparazione'); G.st.repairs = (G.st.repairs || 0) + 1; }
   else if (job.id === 'paint') { rebuildNow(job.arg, true); addMoney(-job.price, 'verniciatura'); }
-  else if (job.id === 'stock') { const b = resale(NOW.tune, v); setTune(NOW, {}); addMoney(b, 'pezzi resi'); }
+  else if (job.id === 'stock') { const b = resale(NOW.tune, v); setTune(NOW, NOW.tune.pre ? { pre: 1 } : {}); addMoney(b, 'pezzi resi'); }
   else if (job.id === 'reg') {
     G.garN = (G.garN || 0) + 1; const e = { id: G.garN, k: v.k, c: NOW.color, t: packTune(NOW.tune), vd: null }; G.garage.push(e); NOW.reg = e.id; regSync(NOW);
     addMoney(-job.price, 'registrazione'); help.tip('garage', 'Registrato! Dal menu, sezione Garage, te lo fai portare dove sei, come la Maestrale.', 9);
@@ -2313,7 +2316,7 @@ function updateCmd(dt) {
   if ((cmdT += dt) < 0.1) return; dt = Math.min(cmdT, 0.3); cmdT = 0;
   const alla = ST.mode === 'car', S = car.S, C = CS; C.car = alla; C.v = VEHICLES[NOW.veh]; C.dead = LIFE.dead; C.dentro = INT.shown || !!SV.st; C.sale = !!BOARD.on; C.menu = ST.paused;
   C.vela = VOL.para.on; C.cade = C.vela && !VOL.para.fase; C.vicino = !alla && NEAR && !C.vela ? nearVeh(NEAR) : null; C.manuale = !car.auto && !S.pedal && !S.cvt && !S.boat && !S.plane; C.sirena = ST.siren; C.vola = car.fly; C.libero = OPT.volo === 'libero'; C.v0 = car.speed;
-  C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1);
+  C.nos = S.nos && !NOW.dead ? NOSS : null; NOSS.k = clamp(car.nosK ?? 1, 0, 1); NOSS.ev = !!S.ev;
   C.offerta = (ACT.st === 'res' || !!(ACT.offer && ACT.offer.btn && !ACT.st)) && !C.dentro; C.bloccato = FERMO.passo(dt, car, inp, alla && !SV.st && !ACT.hold(), !alla && hero.swim);   // alla partenza di una gara e in officina il gas a vuoto non conta
   CMD.stato(dt, C); if (!RADIO.air && RADIO.aperta) radioApri(false);
 }
@@ -2807,7 +2810,7 @@ const _scr = $('#grandi').children, scrittaSu = () => { for (const e of _scr) if
 help.max = () => (isTouch ? Math.max(90, Math.floor(clamp($('#info').clientWidth - 28, 170, 352) / 6.3) * (innerHeight < 380 ? 3.2 : 4)) : 0);   // telefono: quante lettere stanno nella colonna
 // i consigli sulla guida e sulla strada aspettano che si esca dal negozio
 const OUTTIPS = new Set(['start', 'steal', 'foot3', 'far', 'nav', 'officina', 'lucciola', 'garage', 'armaVicina', 'rapina', 'ambulanza', 'swim', 'botte', 'esplosivi']);   // quelli che dentro un negozio non c'entrano
-const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
+const PIEDITIPS = new Set(['foot', 'pugni', 'foot3', 'steal', 'tired', 'armi', 'mira', 'botte', 'rapina']), GUIDATIPS = new Set(['start', 'nos', 'spunto', 'barca', 'aereo']);   // (gt58) come si cammina e si colpisce solo a piedi, come si guida solo alla guida: parlano di pulsanti che se no non ci sono
 help.hold = (m) => (VOL.para.on && m.id !== 'para' && m.id !== 'caduta') || (INT.shown && OUTTIPS.has(m.id)) || (ST.mode === 'car' ? PIEDITIPS.has(m.id) || ((BOARD.on || !!car.S.volo) && m.id === 'start') || (m.id === 'officina' && isSea(NOW.veh)) : GUIDATIPS.has(m.id));   // delle officine non si parla in barca o in volo
 let zoneT = 0, zoneNow = '', zonePre = '', saveT = 5, moneyShown = null, footSnap = 0, noSave = false, nearCarT = 0;
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
@@ -2936,8 +2939,8 @@ const SVI = new Sviluppo({ $, meta, world, traffic, crowd, hero, car, scene, ren
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
   elabora: (max) => {   // js/tuning.js: ogni voce allo stadio più alto (i kit che si regolano restano alla loro posizione); quelle che il veicolo non monta le scarta setTune
-    if (NOW.gone || NOW.dead) return 'Non hai un veicolo'; const W = window.__game, t = {}; if (max) for (const q of W.TUNE || []) if (!['dri', 'vet', 'neo', 'cer'].includes(q.id) && !q.of) t[q.id] = q.st ? q.st.length : 1;
-    const o = W.setTune(NOW, t); writeSave(); return !max ? 'Riportato di serie' : o && Object.keys(o).length ? 'Elaborato al massimo' : 'Questo veicolo non si elabora'; }, dev: (v) => devModo(v) });
+    if (NOW.gone || NOW.dead) return 'Non hai un veicolo'; const W = window.__game, A = NOW.tune, t = max ? tutto(VEHICLES[NOW.veh], ['dri', 'vet', 'neo', 'cer', 'fin', 'dis', 'suo', 'rec']) : {}; if (max) for (const q of TUNE) if (A[q.id] > (t[q.id] || 0)) { t[q.id] = A[q.id]; if (q.set) t[q.id + 'S'] = A[q.id + 'S']; } if (A.pre) t.pre = 1;   // fin dove l'officina la monta su quel genere; quello che c'è resta
+    const o = W.setTune(NOW, t); writeSave(); return !max ? 'Riportato di serie' : o && !isStock(o) ? 'Elaborato al massimo' : 'Questo veicolo non si elabora'; }, dev: (v) => devModo(v) });
 function devModo(v) { OPT.dev = v; if (v) OPT.devVisto = true; saveOpt(); if (v) SVI.accendi(); else SVI.spegni(); }
 const tuneDi = (t) => { const f = window.__game.tuneSummary, r = f && t ? f(t, 20) : ''; return r ? String(r).replace(/^Elaborata: /, '').split(', ').map((q) => q[0].toUpperCase() + q.slice(1)) : []; };   // elaborazioni montate, se le officine le fanno (js/tuning.js)
 const condiz = (vd, dead) => (dead ? 'Distrutto: ne arriva uno nuovo' : !vd || vd.hp > HP.MAX * 0.95 ? 'Come nuovo' : vd.hp > HP.MAX * 0.6 ? 'Ammaccato' : 'Malridotto');
@@ -2973,7 +2976,7 @@ const SGOMME = new Sgommate(scene, world, FX3, isTouch || OPT.q === 'low', (x, z
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
 window.__game = { luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
-Object.assign(window.__game, { TUNE, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
+Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, inp, NAV, takeAway });   // attività (prove)
@@ -3213,7 +3216,7 @@ function updateSea(dt) {
 // elaborazioni in marcia (gt58): fiamme dagli scarichi col NOS e negli scoppiettii. Chi non le ha non paga niente
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, FLAMES = new Flames(); let popSeen = 0;
 function tuneFx(dt) {
-  const S = car.S, k = SV.st ? (SV.fire && SV.st === 'menu' ? 0.7 : 0) : ST.mode === 'car' ? car.nosF || 0 : 0;
+  const S = car.S, k = S.ev ? 0 : SV.st ? (SV.fire && SV.st === 'menu' ? 0.7 : 0) : ST.mode === 'car' ? car.nosF || 0 : 0;   // le elettriche non hanno scarichi
   if (audio.popN !== popSeen) { popSeen = audio.popN; if (S.exh && ST.mode === 'car' && !NOW.dead) FLAMES.burst(0.6 + 0.3 * S.exh); }
   if (k < 0.02 && !FLAMES.on && FLAMES.pop <= 0) return;
   FLAMES.update(dt, k, flameColor(SV.fire ? OFF.shown : NOW.tune), exhaustOf(NOW.veh, NOW.tune), NOW.group, NOW.two ? 0.75 : 1);
@@ -3312,7 +3315,7 @@ function frame(now) {
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; w.spin.rotation.x = car.wheelRot + (w.front ? 0 : car.rotR); if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
   NOW.night(ST.mode === 'car' || CORSA.on ? DN.lamps : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
-  NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand), car.gear === -1);
+  NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo
   const [px, pz] = SVI.cam ? SVI.cam.p : herePos();   // con la camera libera il mondo si carica attorno a lei

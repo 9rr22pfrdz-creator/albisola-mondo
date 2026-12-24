@@ -7,7 +7,7 @@
 //     services() → righe dell'officina, service(id, colore) fa un lavoro, buy(next, costo) → true se pagato, look(tune | null) anteprima,
 //     paint(colore | null) anteprima della vernice, colors: [esadecimali], paintPrice, close(), click(k) suono, shift(sx, giù) inquadratura }
 import { icona } from './icone.js?v=gt64';
-import { catsOf, itemsOf, TUNE_BY, choices, stageName, perfTune, tunable, isStock } from './tuning.js?v=gt64';
+import { catsOf, itemsOf, voceDi, TUNE_BY, choices, stageName, stMax, diPrima, perfTune, tunable, isStock } from './tuning.js?v=gt64';
 
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €', n1 = (v, d = 1) => v.toFixed(d).replace('.', ',');
@@ -21,7 +21,7 @@ const ROWS = [
   { k: 'cv', n: 'Potenza', f: (p) => p.cv + ' cv', q: (p) => Math.sqrt(p.cv / 1250) },
   { k: 'g', n: 'Tenuta', f: (p) => n1(p.g, 2) + ' g', q: (p) => (p.g - 0.5) / 2.0 },
   { k: 'brk', n: 'Frenata', f: (p) => n1(p.brk) + ' m', q: (p) => (p.goal / 3.6) ** 2 / 2 / p.brk / 26, low: true },
-  { k: 'nos', n: 'NOS', f: (p) => (p.nos ? n1(p.nos).replace(',0', '') + ' s' : 'no'), q: (p) => p.nos / 6.6 },
+  { k: 'nos', n: (p) => (p.ev ? 'Spunto' : 'NOS'), f: (p) => (p.nos ? n1(p.nos).replace(',0', '') + ' s' : 'no'), q: (p) => p.nos / 6.6 },
 ];
 
 export class Officina {
@@ -40,14 +40,14 @@ export class Officina {
   // il veicolo sta nello spazio libero: a destra delle voci e sopra il confronto
   frame() { const a = $('#soMain').getBoundingClientRect(), b = $('#soCmp').getBoundingClientRect(); this.H.shift(a.right / innerWidth, b.height ? (innerHeight - b.top) / innerHeight : 0); }
 
-  cats() { const v = this.H.veh(); return [{ id: 'srv', n: 'Lavori', ico: 'chiave' }, ...(tunable(v) ? catsOf(v) : [])]; }
+  cats() { const v = this.H.veh(); return [{ id: 'srv', n: 'Lavori', ico: 'chiave' }, ...(tunable(v) ? catsOf(v, this.H.tune()) : [])]; }
   // le righe della pagina: [{ id, n, sub, right, dots, off }]
   list() {
     const c = this.cats()[this.cat], v = this.H.veh(), t = this.H.tune();
     if (c.id === 'srv') return this.H.services();
-    return itemsOf(v, c.id).map((q) => {
+    return itemsOf(v, c.id, t).map((q) => {
       const l = t[q.id] || 0, on = q.of ? t[q.of] > 0 : l > 0, up = q.of ? [] : choices(v, t, q.id).filter((o) => o.cost > 0);
-      return { id: q.id, n: q.n, sub: stageName(v, t, q.id), dots: q.st && q.st.length > 1 ? [l, q.st.length] : null, on, c: q.set && q.set[0][2] !== undefined && on ? (q.set.find((p) => p[0] === (t[q.id + 'S'] ?? q.def)) || [])[2] : undefined,
+      return { id: q.id, n: q.n, sub: stageName(v, t, q.id), dots: q.st && Math.max(stMax(q, v), l) > 1 ? [l, Math.max(stMax(q, v), l)] : null, on, c: q.set && q.set[0][2] !== undefined && on ? (q.set.find((p) => p[0] === (t[q.id + 'S'] ?? q.def)) || [])[2] : undefined,
         right: up.length ? (up.length > 1 && q.st ? 'da ' : '') + euro(Math.min(...up.map((o) => o.cost))) : '' };
     });
   }
@@ -60,9 +60,9 @@ export class Officina {
     }
     [...R.children].forEach((b, i) => { const s = i === this.cat; b.classList.toggle('sel', s); if (s && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
     const L = $('#soList'); L.textContent = ''; L.className = ''; L.scrollTop = 0; this.btn = [];
-    const q = this.id && TUNE_BY[this.id], paint = this.id === 'paint';
+    const q = this.id && TUNE_BY[this.id] && voceDi(this.id, v), paint = this.id === 'paint';
     $('#soBack').classList.toggle('hide', !this.id); $('#soT').textContent = paint ? 'Vernice' : q ? q.n : C[this.cat].n;
-    $('#soD').textContent = paint ? 'Il colore della carrozzeria. Le elaborazioni restano montate.' : q ? q.d : C[this.cat].id === 'srv' ? '' : isStock(t) ? 'Tutto di serie.' : '';
+    $('#soD').textContent = paint ? 'Il colore della carrozzeria. Le elaborazioni restano montate.' : q ? q.d + (diPrima(v, t, q.id) ? ' Il pezzo che hai su questo veicolo oggi non si monta più: se lo smonti non torna.' : '') : C[this.cat].id === 'srv' ? '' : isStock(t) ? 'Tutto di serie.' : t.pre && C[this.cat].id === 'mot' ? 'Motore elaborato prima dei limiti di oggi: tiene tutta la sua potenza.' : '';
     if (!this.id) {
       this.rows = this.list();
       this.rows.forEach((r, i) => {

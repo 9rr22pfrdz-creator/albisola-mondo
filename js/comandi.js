@@ -27,7 +27,7 @@ export class Comandi {
   misura() { const r = $('#info').getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }
   classe(k, on) { on = !!on; if (this.cls[k] !== on) { this.cls[k] = on; document.body.classList.toggle(k, on); } }
   // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola, libero (modo di volo),
-  //      nos (null o { k: quanto ne resta }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto, vela (lanciati: in caduta o appesi), cade (paracadute ancora chiuso) }
+  //      nos (null o { k: quanto ne resta, ev: è lo spunto di un'elettrica }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto, vela (lanciati: in caduta o appesi), cade (paracadute ancora chiuso) }
   stato(dt, s) {
     const V = s.v, g = s.car && !s.dead, mare = g && (V.boat || (V.plane && !V.air)), volo = g && V.plane;
     this.classe('mare', mare); this.classe('volo', volo); this.classe('bici', g && V.bici); this.classe('marce', g && s.manuale); this.classe('morto', s.dead); this.classe('vela', s.vela && !s.car); this.classe('cade', s.cade && !s.car);   // appesi al paracadute (gt59): niente salto, scatto e pugni
@@ -45,7 +45,7 @@ export class Comandi {
     }
     // NOS: il pulsante solo se c'è la bombola; l'anello è quanto ne resta (sotto l'8% non riparte: js/car.js)
     const N = g && s.nos, b = $('#bNos'); b.classList.toggle('none', !N);
-    if (N) { const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.08); } }
+    if (N) { metti(b, N.ev ? 'spunto' : 'nos', N.ev ? 'SPUNTO' : 'NOS'); const k = Math.round(N.k * 50) / 50; if (k !== this.nosV) { this.nosV = k; b.style.setProperty('--k', k); b.classList.toggle('vuoto', k < 0.08); } }
     this.suggerisci(dt, s, g, sali, str, N);
   }
   // suggerimenti col tasto (computer e joypad): compaiono quando servono e poi si tolgono da soli
@@ -57,7 +57,7 @@ export class Comandi {
     if (s.cade) L.push([t('apri'), 'Apri il paracadute']);
     if (sali) L.push([t('sali'), 'Sali su ' + sali.n]);
     if (g && !s.sale && !(s.v.plane && s.vola) && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
-    if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), 'NOS (tieni premuto)']);
+    if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), (N.ev ? 'Spunto' : 'NOS') + ' (tieni premuto)']);
     if (str) L.push([t('strada'), s.v.boat || (s.v.plane && !s.v.air) ? 'Rimetti in acqua' : s.v.air ? 'Riporta al campo di volo' : 'Rimetti in strada']);
     const h = s.menu ? '' : L.map(([k, x]) => `<div><span class="tasto">${k}</span>${testo(x)}</div>`).join('');
     if (h !== this.sug) { this.sug = h; $('#sug').innerHTML = h; }
