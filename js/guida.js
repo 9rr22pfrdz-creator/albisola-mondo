@@ -46,7 +46,7 @@ export function sgommata(c, dt, inp, thr, brk) {
 export function sterza(c, dt, inp) {
   const S = c.S, sp = Math.abs(c.u), kM = c.kM, want = clamp(inp.steer || 0, -1, 1), ai = c.assist ? 0 : 1;
   const cresce = Math.abs(want) > Math.abs(c.dem) && want * c.dem >= 0;
-  const k = (inp.analog ? 15 : cresce ? 4.6 - 1.7 * clamp(sp / 45, 0, 1) : want * c.dem < 0 ? 11 : 7.5) * (S.steerK || 1) * Math.sqrt(kM);
+  const k = (inp.analog ? 15 : cresce ? 5.2 - 1.8 * clamp(sp / 45, 0, 1) : want * c.dem < 0 ? 11 : 7.5) * (S.steerK || 1) * Math.sqrt(kM);
   c.dem = vai(c.dem, want, k * dt);
   let t = -c.dem * sterzoMax(c, S.mu * (c.inWater ? 0.3 : 1));
   if (sp > 3 && !c.air && c.u > 0) {

@@ -19,6 +19,7 @@ const COM = [
     ['Freno e retromarcia', 'S|↓', 'LT', 'FRENO, accanto al gas'],
     ['Sterzo', 'A D|← →', 'Levetta sinistra', 'Pollice a sinistra e scorri'],
     ['Freno a mano', 'Spazio', 'A', '@freno'],
+    ['Sgommata da fermo: sterza per girarti', 'W+S', 'RT+LT', 'GAS e FRENO insieme'],
     ['NOS, se è montato', 'N|Maiusc', 'X', '@nos tieni premuto'],
     ['Marce, col cambio manuale', 'Q E', 'LB RB', '+ e −'],
     ['Scendi', 'F|Invio', 'Y', '@scendi'],
