@@ -131,7 +131,7 @@ export class Andatura {
     const corre = w.sprinting && sp > 6; this.aff = clamp(this.aff + dt * (corre ? 0.14 : -0.085), 0, 1); const a = Math.max(this.aff, w.stamina !== undefined ? 0.8 * (1 - w.stamina) : 0) * (aria ? 0.3 : 1), k = lerp(0.35, 1, still); this.fi = (this.fi || 0) + dt * (0.26 + 0.75 * a) * PI2; const r = Math.sin(this.fi) + 0.25 * Math.sin(2 * this.fi - 0.6), h = (0.012 + 0.045 * a) * k;
     this.gira(A, 'sp3', 1, 0, 0, -h * r); this.gira(A, 'head', 1, 0, 0, h * r * 0.8); this.gira(A, 'clavR', 0, 0, 1, -h * 0.9 * r); this.gira(A, 'clavL', 0, 0, 1, h * 0.9 * r); if (a > 0.1 && still > 0 && !mira) { const g = sst(0.15, 0.7, a) * still; this.gira(A, 'sp1', 1, 0, 0, 0.13 * g); this.gira(A, 'head', 1, 0, 0, -0.09 * g); this.gira(A, 'uarmR', 0, 0, 1, -0.06 * g); this.gira(A, 'uarmL', 0, 0, 1, 0.06 * g); }
     // molla dell'atterraggio: le gambe cedono, il busto va avanti, le braccia scendono dopo
-    this.iv += (-196 * this.iy - 21 * this.iv) * dt; this.iy += this.iv * dt; if (Math.abs(this.iy) + Math.abs(this.iv) < 1e-4) this.iy = this.iv = 0; if (this.iy) { this.gira(A, 'sp1', 1, 0, 0, -this.iy * 1.4); this.gira(A, 'uarmR', 1, 0, 0, this.iv * 0.12); this.gira(A, 'uarmL', 1, 0, 0, this.iv * 0.12); }
+    this.iv = (this.iv - 196 * this.iy * dt) / (1 + 21 * dt + 196 * dt * dt); this.iy += this.iv * dt; if (Math.abs(this.iy) + Math.abs(this.iv) < 1e-4) this.iy = this.iv = 0; if (this.iy) { this.gira(A, 'sp1', 1, 0, 0, -this.iy * 1.4); this.gira(A, 'uarmR', 1, 0, 0, this.iv * 0.12); this.gira(A, 'uarmL', 1, 0, 0, this.iv * 0.12); }
   }
   // inclinazione di tutto il corpo verso dove accelera (in assetti di mondo: girandosi su un perno resta piegato dalla parte giusta)
   piega(w, dt, on) {
