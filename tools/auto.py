@@ -569,8 +569,8 @@ class Auto:
         if K['anelli']: s.anelli(f, S.za, s.g0, T['muso_giunto'])
         s.semina(f, s.VM, th, s.q(np.array(K['muso'])), .020 * n) if K['muso'] else None
         s.aperture(f, T['muso_ap'], s.VM); s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.cl and s.archi_clad(f, s.a1, s.c2, s.i2, S.za); s.faro(f); s.fuga(f, s.fd if T.get('faro') else unisci(s.fa, s.fd), 1, larga=.8, smusso=(0, LUCIDO)); f.fai(s.Z)
-    def dentro_(s, con, d, vista):   # contorno rientrato di d; una mezza figura (che comincia e finisce in x = 0) si fa intera e poi se ne tiene metà, così sulla mezzeria non rientra
-        con = np.asarray(con, float); m = np.abs(con[:, 0]) < 1e-6; u = vista.a2(con); v = np.roll(u, -1, 0); w = abs((u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum()) / np.linalg.norm(u - v, axis=1).sum(); d = min(d, .3 * w)   # w: quanto è larga una striscia; una barretta stretta rientra di meno
+    def dentro_(s, con, d, vista, esatto=False):   # contorno rientrato di d (esatto: proprio di d, per chi misura una zona dal bordo; se no una barretta stretta rientra di meno); una mezza figura (che comincia e finisce in x = 0) si fa intera e poi se ne tiene metà, così sulla mezzeria non rientra
+        con = np.asarray(con, float); m = np.abs(con[:, 0]) < 1e-6; u = vista.a2(con); v = np.roll(u, -1, 0); w = abs((u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum()) / np.linalg.norm(u - v, axis=1).sum(); d = d if esatto else min(d, .3 * w)   # w: quanto è larga una striscia
         if m.sum() > 1:
             c = con[~(m & np.roll(m, 1) & np.roll(m, -1))]; m = np.abs(c[:, 0]) < 1e-6; k = int(np.nonzero(m & np.roll(m, 1))[0][0]); c = np.roll(c, -k, 0); w = np.concatenate([c, c[1:-1][::-1] * [-1, 1, 1]]); n = s.S.normale(w); t = np.roll(w, -1, 0) - np.roll(w, 1, 0); b = np.cross(n, t); b /= np.linalg.norm(b, axis=1)[:, None]; e = lambda v: np.where(np.abs(c[:, :1]) < 1e-6, v[:len(c)] * [0, 1, 1], v[:len(c)])
             a = [e(w + b * d * i) for i in (1, -1)]; q = a[0] if dentro(vista.a2(a[0][1:-1]), vista.a2(c)).mean() > .5 else a[1]; return s.S.punto(vista, vista.a2(q)) * np.where(np.abs(c[:, :1]) < 1e-6, [[0, 1, 1]], [[1, 1, 1]])
@@ -625,7 +625,7 @@ class Auto:
             if not bordo: return f.regione(q, **z)
             f.regione(q, pm=3, **filo); f.regione(s.dentro_(q, d if K['minuti'] else .004, s.VC), **z)
         def lungo(a):
-            i, j = [int(np.linalg.norm(fitto - s.p(q), axis=1).argmin()) for q in a['lungo']]; A, B = [s.dentro_(fitto, a[k], s.VC)[i:j + 1] for k in ('da', 'a')]; return np.concatenate([s.sf(A), s.sf(B)[::-1]])
+            i, j = [int(np.linalg.norm(fitto - s.p(q), axis=1).argmin()) for q in a['lungo']]; A, B = [s.dentro_(fitto, a[k], s.VC, True)[i:j + 1] for k in ('da', 'a')]; np.linalg.norm(A - B, axis=1).mean() < .5 * (a['a'] - a['da']) and s.avviso(f"striscia del fanale schiacciata: {a['lungo']}"); return np.concatenate([s.sf(A), s.sf(B)[::-1]])
         for a in L['strisce']:
             if not (a.get('solo') and not K[a['solo']]):
                 for q in [lungo(a)] if 'lungo' in a else [s.giro(q, s.VC) for q in s.giri(a, s.VC)]: zona(q, pm=a.get('pm', 3), col=a['col'], bordo=a.get('filo', 1))

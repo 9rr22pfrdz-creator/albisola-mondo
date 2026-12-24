@@ -180,10 +180,10 @@ class Falda:
         n = s.S.normale(P3); q2 = uv * s.k2; ar = lambda a, b, c: (q2[b, 0] - q2[a, 0]) * (q2[c, 1] - q2[a, 1]) - (q2[b, 1] - q2[a, 1]) * (q2[c, 0] - q2[a, 0]); f = f.copy(); w = ar(*f.T) < 0; f[w] = f[w][:, ::-1]; viva = np.zeros(len(uv), bool); memo = {}
         for l in s.vive:
             for a, b in zip(l, l[1:]): e = b - a; L = e @ e; t = np.clip((P3 - a) @ e / max(L, 1e-14), 0, 1); viva |= np.linalg.norm(P3 - a - np.outer(t, e), axis=1) < 6e-4
-        def errore(E):   # gradi fra la normale vera a metà del lato e la media dei capi
+        def errore(E):   # gradi fra la normale vera a metà del lato e la media dei capi, e quanto lì il lato sta lontano dalla pelle
             nuovi = [e for e in dict.fromkeys(E) if e not in memo]
-            if nuovi: i, j = np.array(nuovi).T; m = s.S.punto(s.v, (uv[i] + uv[j]) / 2, vuoto=True); k = ~np.isnan(m).any(1); h = n[i] + n[j]; h /= np.linalg.norm(h, axis=1)[:, None]; r = np.full(len(i), 99.); r[k] = np.degrees(np.arccos(np.clip((s.S.normale(m[k]) * h[k]).sum(1), -1, 1))); memo.update(zip(nuovi, r))
-            return np.array([memo[e] for e in E])
+            if nuovi: i, j = np.array(nuovi).T; m = s.S.punto(s.v, (uv[i] + uv[j]) / 2, vuoto=True); k = ~np.isnan(m).any(1); h = n[i] + n[j]; h /= np.linalg.norm(h, axis=1)[:, None]; r = np.full((len(i), 2), 99.); r[k, 0] = np.degrees(np.arccos(np.clip((s.S.normale(m[k]) * h[k]).sum(1), -1, 1))); r[k, 1] = np.linalg.norm(m[k] - (P3[i] + P3[j])[k] / 2, axis=1); memo.update(zip(nuovi, r))
+            return np.array([memo[e] for e in E]).T
         for _ in range(4):
             lati = {}; [lati.setdefault((min(t[j], t[j - 1]), max(t[j], t[j - 1])), []).append(i) for i, t in enumerate(f.tolist()) for j in range(3)]; C = []
             for (a, b), t in lati.items():
@@ -192,9 +192,9 @@ class Falda:
                 if viva[c] or viva[d] or ar(c, d, a) * ar(c, d, b) >= 0 or min(k[2:]) < .6 * min(k[:2]) or (min(c, d), max(c, d)) in lati: continue
                 C.append((a, b, c, d, *t))
             if not C: break
-            e0, e1 = errore([(a, b) for a, b, *_ in C]), errore([(min(c, d), max(c, d)) for _, _, c, d, *_ in C]); g = e0 - e1; presi = set(); fatti = 0
+            (e0, l0), (e1, l1) = errore([(a, b) for a, b, *_ in C]), errore([(min(c, d), max(c, d)) for _, _, c, d, *_ in C]); g = e0 - e1; presi = set(); fatti = 0
             for i in np.argsort(-g):
-                if g[i] < .3 or e1[i] > .8 * e0[i]: continue
+                if g[i] < .3 or e1[i] > .8 * e0[i] or l1[i] > l0[i] + .2 * s.corda: continue   # nelle file strette di una piega la diagonale lunga taglierebbe la curva del paraurti per dentro: una mensola, cioè un filo scuro lungo la piega
                 a, b, c, d, t, u = C[i]
                 if t in presi or u in presi: continue
                 presi |= {t, u}; fatti += 1
