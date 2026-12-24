@@ -9,6 +9,7 @@ import { DN, lightMaterial } from './daynight.js?v=gt62';
 import { MANOVRE } from './manovre.js?v=gt62';
 import { pendenza } from './ombre.js?v=gt62';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt62';
+import { ballo } from './urti.js?v=gt62';
 
 const PD = [0, 0];   // pendenza sotto un'auto urtata
 const RB = 1, PRIV = 8, LINK = 32, AISLE = 64, URB = 128;   // bandiere dei tratti
@@ -743,7 +744,8 @@ export class Traffic {
     pushOut(c, this.world, null, this.onParked);
     c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = Math.max(0, c.vx * c.hx + c.vz * c.hz); c.brk = 1;
     const ty = this.world.surfaceAt(c.x, c.z, c.y + 0.5); c.y += (ty - c.y) * Math.min(1, dt * 12);
-    if (c.stillT < 1) c.pitch += (pendenza(this.world, c.x, c.z, ty, c.yaw, c.L, c.W, PD)[0] - c.pitch) * (1 - Math.exp(-8 * dt));   // (gt60) segue la pendenza: in salita restava in bolla, con le ruote davanti nell'asfalto
+    c.pitch -= c.bp || 0; if (c.stillT < 1) c.pitch += (pendenza(this.world, c.x, c.z, ty, c.yaw, c.L, c.W, PD)[0] - c.pitch) * (1 - Math.exp(-8 * dt));   // (gt60) segue la pendenza: in salita restava in bolla, con le ruote davanti nell'asfalto
+    ballo(c, dt); c.pitch += c.bp || 0; if (!c.two) c.roll = -(c.br || 0);   // (gt63) la scocca balla sulle molle
     if (sp < 0.25 && Math.abs(c.w) < 0.08) { c.vx = c.vz = c.w = 0; c.stillT += dt; } else c.stillT = 0;
     if (c.stall || c.burn) {
       c.idle += dt; if (c.storta > 0 && !c.burn && !c.fled && !c.hold && !c.dying && !c.fallen && (c.storta -= dt) <= 0) this.raddrizza(c);

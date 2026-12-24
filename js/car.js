@@ -1,4 +1,5 @@
 import { stepVolo, placeVolo } from './volo.js?v=gt62';   // velivoli (gt59)
+import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt62';   // scarpate che fanno da muro (gt63)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
@@ -53,7 +54,7 @@ export class Car {
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
     this.dS = 0; this.vS = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
-    this.impact = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt51; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
+    this.impact = 0; this.colpo = this.botta = 0; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt51; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
   // il NOS spinge solo col gas giù, in marcia avanti, con le ruote a terra e un po' di velocità (gt58)
   get nosReady() { return !!this.S.nos && this.nosK > 0.02 && this.gear > 0 && !this.air && this.power > 0.1 && !this.inWater; }
@@ -79,7 +80,7 @@ export class Car {
   }
   // scocca ferma sulle molle alla quota di adesso (messo giù, rimesso in strada, sceso)
   get yS() { return this.y + this.dS; }   // si ricorda lo scarto, non la quota: chi sposta l'auto cambiando y la scocca se la porta dietro
-  sosta() { this.dS = 0; this.zr = undefined; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = 0; }
+  sosta() { this.dS = 0; this.zr = undefined; this.colpo = this.botta = 0; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = 0; }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
@@ -250,6 +251,9 @@ export class Car {
     const hR = w.surfaceAt(this.x + rx * ps, this.z + rz * ps, yRef, SU), hL = w.surfaceAt(this.x - rx * ps, this.z - rz * ps, yRef, SU);
     const ground = (hF + hB + hR + hL) / 4;
     const pitch = Math.atan2(hF - hB, pw * 2), roll = Math.atan2(hR - hL, ps * 2);
+    // (gt63) su una scarpata oltre i 32 gradi le gomme mollano e si scivola giù (oltre i 42 del tutto): né di muso né di fianco ci si arrampica
+    const gL = this.air ? 0 : minmod(hF - yRef, yRef - hB) / pw, gS = this.air ? 0 : minmod(hR - yRef, yRef - hL) / ps, sciv = scivolo(Math.hypot(gL, gS));
+    this.spinge = this.gear > 0 && thr > 0.3 && sp < 9;
     // --- carichi e forze pneumatici
     const L = S.a + S.b;
     const ax = this.lastAx || 0;
@@ -260,7 +264,7 @@ export class Car {
     if (!onGround) { Fzf = Fzr = 0; }
     const u = this.u, v = this.v, r = this.r;
     let Fyf = 0, Fyr = 0;
-    const mu = S.mu * (this.inWater ? 0.3 : 1), fF = S.awd || 0;
+    const mu = S.mu * (this.inWater ? 0.3 : 1) * (1 - 0.85 * sciv), fF = S.awd || 0;
     if (Math.abs(u) > 1.0) {
       const af = Math.atan2(v + S.a * r, Math.abs(u)) - this.steer * Math.sign(u);
       const ar = Math.atan2(v - S.b * r, Math.abs(u));
@@ -298,6 +302,7 @@ export class Car {
     const Fres = -S.drag * u * Math.abs(u) - S.roll * Math.sign(u) * Math.min(1, Math.abs(u)) - (this.inWater ? 1800 * u : 0);
     const Fgrav = -S.m * G * Math.sin(pitch);
     // equazioni del moto (sistema solidale all'auto)
+    if (this.colpo > 0) this.colpo = Math.max(0, this.colpo - 25 * dt);
     let du = (Fx + Fres + Fgrav + (onGround ? Fb * brakeDir : 0) - Fyf * Math.sin(this.steer)) / S.m + v * r;
     if (Math.abs(u) < 0.3 && brakeDir === 0 && Math.abs(Fx + Fgrav) < Fb) du = -u / dt;   // fermo coi freni
     this.lastAx = du - v * r;
@@ -306,6 +311,11 @@ export class Car {
       // r = g·tan(piega)/v, entro la presa delle gomme), da quasi fermi si gira col manubrio. Gas e freno non c'entrano
       // con lo sterzo (prima, accelerando, il carico passava dietro e la gomma davanti non teneva più)
       this.u += du * dt; this.twoTurn(dt, inp, mu); this.wheelie(dt, inp, thr, brk);
+    } else if (this.botta > 0 && onGround) {
+      // subito dopo un urto forte (gt63): corpo che striscia. Di traverso l'attrito pieno delle gomme, l'imbardata si consuma, lo sterzo torna
+      // a contare appena l'auto si è fermata di girare e di scivolare
+      this.botta = Math.abs(v) < 0.9 && Math.abs(r) < 0.6 ? 0 : this.botta - dt; const vs = v - u * r * dt;
+      this.u += du * dt; this.v = vs - Math.sign(vs) * Math.min(Math.abs(vs), mu * 0.75 * G * dt); this.r = r - Math.sign(r) * Math.min(Math.abs(r), 3.2 * dt) - r * 0.9 * dt;
     } else if (Math.abs(u) > 1.0 && onGround) {
       const dv = (Fyf * Math.cos(this.steer) + Fyr) / S.m - u * r;
       let dr = (S.a * Fyf * Math.cos(this.steer) - S.b * Fyr) / S.Iz;
@@ -336,10 +346,12 @@ export class Car {
       if (!onGround) { this.r *= 1 - dt * 0.5; }
     }
     if (brakeDir !== 0 && Math.sign(this.u) !== Math.sign(u) && Math.abs(Fx) < Fb) this.u = 0;
+    if (sciv > 0) this.v += G * Math.sin(Math.atan(gS)) * sciv * dt;   // giù verso il lato basso
     // integrazione posizione
     const vx = fx * this.u + fz * this.v, vz = fz * this.u - fx * this.v;   // sinistra = (fz, -fx)
     const px0 = this.x, pz0 = this.z;
     this.x += vx * dt; this.z += vz * dt; this.yaw += this.r * dt;
+    this.pareti(dt);
     // verticale: segue il terreno, può staccarsi sui dossi
     const gnew = w.surfaceAt(this.x, this.z, this.y, SU);
     if (this.air) {
@@ -347,14 +359,25 @@ export class Car {
       if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy * (S.landK || 1) }); } this.y = gnew; this.vy = 0; this.air = false; }
     } else if (gnew > this.y + 2.5 && (this.wallT = (this.wallT || 0) + dt) < 1.5) {
       // gradino enorme (il monte sopra una galleria, una scarpata): è un muro, non si viene sbalzati in cima.
-      // Se dopo 1.5 s si è ancora "sotto" (riquadro caricato in ritardo) si sale lo stesso per non restare incastrati
+      // Se dopo 1.5 s si è ancora "sotto" si torna sul posto più vicino alla propria quota (gt63: stretti fra una parete e un muro si
+      // finiva di colpo in cima); se non c'è (riquadro caricato in ritardo) si sale lo stesso per non restare incastrati
       this.x = px0; this.z = pz0; this.u *= -0.15; this.v = 0; this.r *= 0.5;
+      if (this.wallT + dt >= 1.5) for (let q = 0.5, k = 0; q < 5; q += 0.5) for (k = 0; k < 12; k++) { const a = k * Math.PI / 6, x = px0 + Math.sin(a) * q, z = pz0 + Math.cos(a) * q; if (Math.abs(w.surfaceAt(x, z, this.y, SU) - this.y) < 0.8) { this.x = x; this.z = z; this.wallT = 0; q = 9; break; } }
     } else {
       if (gnew <= this.y + 2.5) this.wallT = 0;
-      const want = gnew; const vyTerrain = (want - this.y) / dt;
+      const want = gnew; const vyTerrain = (want - this.y) / dt, V = Math.hypot(vx, vz);
       if (want < this.y - 0.25 && this.vy > vyTerrain + 2.5 && Math.abs(this.u) > 12) { this.air = true; }
-      else { this.vy = clamp(vyTerrain, -30, 30); this.y = want; }
-      if (want > this.y + 1.2) { this.y = want; }
+      // (gt63) quanto si stacca lo decide la salita vera, mai più di quella di una rampa (20 gradi) e di 12 m/s (17 dai salti veri), e sempre meno se è una
+      // scarpata: lì il muso picchia e si perde strada. Un gradino (il bordo di un solaio, il fianco di una rampa) alza le ruote ma non
+      // dà slancio. Prima qui arrivavano 30 m/s: 46 m di volo
+      else {
+        const s = vyTerrain / Math.max(V, 1);
+        if (vyTerrain < V * 0.95 + 4) {
+          if (s > 0.4 && V > 5) { const ds = Math.min(s, 0.9) - Math.max(0.4, this.salita || 0); if (ds > 0) { this.u *= 1 - 0.7 * ds; this.v *= 1 - 0.7 * ds; if (ds * V > 4) this.events.push({ t: 'land', v: Math.min(8, ds * V * 0.5) }); } }
+          this.salita = Math.max(s, (this.salita || 0) - 3 * dt); this.vy = clamp(vyTerrain, -30, Math.min(this.par.spec ? 17 : 12, 0.36 * V + 0.3) * (1 - 1.4 * clamp(s - 0.4, 0, 0.5)));
+        } else this.vy = Math.min(this.vy, 0.36 * V);
+        this.y = want;
+      }
     }
     this.hF = hF - this.y; this.hB = hB - this.y; this.molla(dt, yRef, ground - yRef, pitch, roll);
     // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
@@ -451,6 +474,54 @@ export class Car {
     }
     if (hit > 1.5) this.events.push({ t: 'hit', v: hit, o: hO, nx: hN[0], nz: hN[1], rad: this.S.W / 2, c: null });
   }
+  // le scarpate ripide (js/pareti.js, gt63): ogni cerchio dell'asse contro il suolo che si alza. Vero se tocca
+  pareti(dt) {
+    const w = this.w, W = this.par || (this.par = { spec: false, n: 0, q: 0, P: { nx: 0, nz: 0, pen: 0, g: 0 } }), P = W.P;
+    if (--W.n < 0) { W.n = 12; W.spec = speciale(w, this.x, this.z); }
+    if (!this.air && Math.abs(this.u) < 0.05 && Math.abs(this.v) < 0.05 && ++W.q % 16) return false;   // in sosta non serve guardare a ogni passo
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw); let hit = 0, hO = 0, hR = 0, nx = 0, nz = 0, tocca = false;
+    for (const [o, rad] of this.circles) {
+      if (!parete(w, this.x + fx * o, this.z + fz * o, rad, o, fx, fz, this.y, this.air, W.spec, P)) continue;
+      tocca = true; let k = Math.min(P.pen, 3.5 * dt);
+      const V = Math.hypot(this.u, this.v), va = this.u * (fx * P.nx + fz * P.nz) + this.v * (fz * P.nx - fx * P.nz);
+      if (va < -1.5 && va < -0.4 * V && this.asfalto(P, o, rad, fx, fz)) k = Math.min(P.pen, Math.max(3.5, V * 0.4) * dt);
+      this.x += P.nx * k; this.z += P.nz * k;   // rientra in fretta ma senza scatti
+      const v = this.muro(o, rad, P.nx, P.nz); if (v > hit) { hit = v; hO = o; hR = rad; nx = P.nx; nz = P.nz; }
+    }
+    if (hit > 1.5) this.events.push({ t: 'hit', v: hit, o: hO, nx, nz, rad: hR, c: null });
+    return tocca;
+  }
+  // chi va lungo la carreggiata non trova mai una parete di fronte: se un dente di terreno sporge sull'asfalto si viene scostati verso il
+  // centro della strada senza perdere velocità (gt63). Vero se era quello il caso (e gira la normale di P)
+  asfalto(P, o, rad, fx, fz) {
+    const W = this.par; if (!this.w.nearestRoad) return false;
+    if (!W.via || Math.hypot(W.vx - this.x, W.vz - this.z) > 4) { W.via = this.w.nearestRoad(this.x, this.z, 7) || {}; W.vx = this.x; W.vz = this.z; }
+    const r = W.via; if (!r.hw) return false; const tx = Math.sin(r.a), tz = Math.cos(r.a); if (Math.abs(tx * fx + tz * fz) < 0.85) return false;
+    const lat = (x, z) => (x - r.x) * tz - (z - r.z) * tx, l0 = lat(this.x, this.z), sg = P.nx * tz - P.nz * tx, l1 = lat(this.x + fx * o - P.nx * rad, this.z + fz * o - P.nz * rad); if (Math.abs(l0) > r.hw || Math.abs(l1) > r.hw + 0.3) return false;
+    const q = Math.abs(sg) > 0.2 ? Math.sign(sg) : l1 > l0 ? -1 : 1; P.nx = tz * q; P.nz = -tx * q; return true;
+  }
+  // urto contro qualcosa che non si sposta, sul cerchio a 'o' metri dal centro, normale (nx, nz) verso l'auto (gt63): impulso nel punto
+  // toccato con massa e inerzia dell'auto, quasi senza rimbalzo, e attrito della lamiera sul muro. Di striscio il muso si allinea e si
+  // prosegue perdendo poco, di spigolo l'auto gira, di fronte ci si pianta. Restituisce la velocità con cui il centro andava contro,
+  // una volta sola per colpo (0 se si allontana o se sta ancora strisciando)
+  muro(o, rad, nx, nz) {
+    const S = this.S, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), iM = 1 / S.m, iJ = 1 / (S.Iz * 1.25), rX = fx * o - nx * rad, rZ = fz * o - nz * rad;
+    const vx = fx * this.u + fz * this.v, vz = fz * this.u - fx * this.v, px = vx + this.r * rZ, pz = vz - this.r * rX, vn = px * nx + pz * nz; if (vn >= 0) return 0;
+    const vc = -(vx * nx + vz * nz), ca = rZ * nx - rX * nz, j = -(vn < -3 ? 1.07 : 1) * vn / (iM + ca * ca * iJ);
+    let tx = px - vn * nx, tz = pz - vn * nz, jt = 0; const tl = Math.hypot(tx, tz);
+    if (tl > 1e-3) { tx /= tl; tz /= tl; const ct = rZ * tx - rX * tz; jt = Math.min(tl / (iM + ct * ct * iJ), (0.04 + 0.18 * Math.min(1, -vn / 2) + 0.2 * Math.min(1, -vn / 12)) * j); }
+    const Jx = nx * j - tx * jt, Jz = nz * j - tz * jt, wx = vx + Jx * iM, wz = vz + Jz * iM;
+    this.u = wx * fx + wz * fz; this.v = wx * fz - wz * fx; this.r = clamp(this.r + (rZ * Jx - rX * Jz) * iJ, -5, 5); this.scuoti(Jx * iM, Jz * iM);
+    if (this.spinge && vn > -2 && fx * nx + fz * nz > -0.96) this.r += Math.sign(fz * nx - fx * nz) * 0.045;   // col gas giù contro un muro preso di traverso il muso gira piano e si riparte
+    const nuovo = vc > this.colpo + 1.5; this.colpo = Math.max(this.colpo, vc); return nuovo ? vc : 0;
+  }
+  // la botta arriva alla scocca (gt63): muso giù davanti, si corica di lato, sobbalza. Se è forte per un attimo le gomme strisciano e basta
+  // (this.botta, in step): l'auto gira e scivola col suo peso invece di tornare subito sui binari
+  scuoti(dx, dz) {
+    const d = Math.hypot(dx, dz); if (d < 0.8) return; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), k = 0.3 * clamp(1500 / this.S.m, 0.45, 1.2);
+    this.pV = clamp(this.pV + (dx * fx + dz * fz) * k, -3.4, 3.4); if (!this.S.two) this.rV = clamp(this.rV - (dx * fz - dz * fx) * k * 1.2, -3.6, 3.6); this.vS = clamp(this.vS + Math.min(1, d * 0.07), -1.2, 1.2);
+    if (d > 4 && !this.S.two) this.botta = Math.max(this.botta, Math.min(0.9, d * 0.07));
+  }
   // urti: auto = 3 cerchi lungo l'asse
   collide() {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
@@ -504,24 +575,7 @@ export class Car {
         }
         if (pen <= 0) continue;
         this.x += nx * pen; this.z += nz * pen; cx += nx * pen; cz += nz * pen;
-        // risposta in velocità
-        const fxw = Math.sin(this.yaw), fzw = Math.cos(this.yaw), rxw = fzw, rzw = -fxw;   // r* = sinistra
-        let vx = fxw * this.u + rxw * this.v, vz = fzw * this.u + rzw * this.v;
-        const vn = vx * nx + vz * nz;
-        if (vn < 0) {
-          // muro: toglie la componente contro il muro (poco rimbalzo) e lascia scorrere quella lungo il muro
-          const e = 0.15; vx -= (1 + e) * vn * nx; vz -= (1 + e) * vn * nz;
-          const keep = 1 - Math.min(0.25, -vn * 0.02); vx *= keep; vz *= keep;
-          this.u = vx * fxw + vz * fzw; this.v = vx * rxw + vz * rzw;
-          this.r += (o * (nx * rzw - nz * rxw)) * vn * 0.03;
-          // arcade: il muso si gira lungo il muro così si riparte strisciando invece di restare piantati
-          const sp2 = Math.hypot(vx, vz);
-          if (sp2 > 2 && this.u > 0) {
-            let dyaw = Math.atan2(vx, vz) - this.yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-            if (Math.abs(dyaw) < 1.4) this.yaw += dyaw * Math.min(0.6, -vn * 0.08);
-          }
-          if (-vn > hit) { hit = -vn; hO = o; hN = [nx, nz]; hC = c; hR = rad; }
-        }
+        const vn = this.muro(o, rad, nx, nz); if (vn > hit) { hit = vn; hO = o; hN = [nx, nz]; hC = c; hR = rad; }
       }
     }
     if (hit > 1.5) this.events.push({ t: 'hit', v: hit, o: hO, nx: hN[0], nz: hN[1], rad: hR, c: hC });
