@@ -367,14 +367,14 @@ class Auto:
             G = np.array(G); c = np.cross(G[0, 1] - G[0, 0], G[1, 0] - G[0, 0]); out = G[0].mean(0) - G[0, 0]; G = G[:, ::-1] if (np.cross(G[0, 1] - G[0, 0], out) @ -d) < 0 else G; Z = Zuppa().rete(G, chiusa=True, liscia=80, pez=pez, **k); return s.Z.unisci(Z)
         g = pm if pm == 3 else 0; su > 0 and anello([A, B], col=(150, 153, 157), buio=.8); anello([B, B1], pm=g, col=col[0]); anello([B1, *W], pm=pm, col=col[1]); anello(L, pm=pm, col=col[2])
         q = L[-1]; T = np.array([[q[0], q[i], q[i + 1]] for i in range(1, n - 1)]); m = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]) @ -d; s.Z.add(T if m > 0 else T[:, ::-1], pm=pm, col=col[2], pez=pez)
-    def targa(s, f, y, h, vista, tasca=0.):   # y centro, h mezza altezza
+    def targa(s, f, y, h, vista, tasca=0., pez=None):   # y centro, h mezza altezza; pez: a chi sta attaccata (dietro di norma al portellone)
         q = lambda x0, x1, e=0: s.S.punto(vista, np.array([(x0, y - h - e), (x1, y - h - e), (x1, y + h + e), (x0, y + h + e)], float)); g = tasca - .006 if s.K['pareti'] else 0
         if s.K['minuti']: f.regione(q(0, .268, .008), col=PLAST, giu=tasca - .002)
         if s.K.get('lontana'): f.regione(q(0, .26), col=(210, 212, 210)); return
         f.regione(q(0, .216), col=TARGA, giu=g, muro=dict(col=PLAST)); f.regione(q(.216, .260), col=(34, 66, 140), giu=g, muro=dict(col=PLAST))
         # segni finti a gruppi di due, tre e due: macchie di grigio a scacchi, che da qualche metro sembrano caratteri fuori fuoco e da vicino non sono lettere
         X = [k * .0405 + c for c, n in ((-.142, 2), (0, 3), (.142, 2)) for k in np.arange(n) - (n - 1) / 2]; hi = s.K['minuti']
-        def macchia(x0, x1, y0, y1, col): p = s.S.punto(vista, np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], float)); p = p + s.S.normale(p) * (.0035 - g); s.I.quad(*(p if vista is DA else p[::-1]), col=col, pez=6 if vista is DA else 8)
+        def macchia(x0, x1, y0, y1, col): p = s.S.punto(vista, np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], float)); p = p + s.S.normale(p) * (.0035 - g); s.I.quad(*(p if vista is DA else p[::-1]), col=col, pez=pez or (6 if vista is DA else 8))
         for i, x in enumerate(X):
             w = .0125 + .0022 * ((i * 5 + 2) % 3 - 1); a = y + .031; b = y - .031 + .003 * ((i * 7) % 3 - 1)
             if not hi: macchia(x - w, x + w, b, a, (126, 128, 131)); continue
@@ -420,7 +420,7 @@ class Auto:
         # lunotto: fascia nera e vetro
         if K['minuti']: x, y = T['lunotto'][-1][1:3]; xl = max(a[1] for a in T['lunotto']); f.linea(s.sf(s.lin([('r', x, y - .035), ('r', round(xl * .3345, 2), y - .034), ('r', round(xl * .7023, 2), y - .022)], s.VC)))   # sotto il vetro una fila di punti: senza, la luce fa una piega a V sulla mezzeria
         lu = s.giro(T['lunotto'], s.VC); f.regione(lu, col=LUCIDO) if K['fuga'] else f.regione(lu, pm=13, col=VETRO); ym = (min(a[2] for a in T['lunotto']) + max(a[2] for a in T['lunotto'])) / 2; vi = [('r', a[1] - .028 * (a[1] > .1), a[2] + (.026 if a[2] < ym else -.030), *a[3:]) for a in T['lunotto']]; K['fuga'] and f.regione(s.giro(vi, s.VC), pm=13, col=VETRO)
-        s.aperture(f, T['coda_ap'], s.VC); t = T['targa_post']; g = t.get('giu', .014) if K['pareti'] else 0; K['fuga'] and f.regione(s.giro(t['tasca'], s.VC), pm=t.get('pm', 1), col=t.get('col', BIANCO), giu=g, buio=.75, muro=dict(pm=t.get('pm', 1), col=t.get('col', BIANCO), buio=.6)); s.targa(f, s.q(t['y']), .055, RE, g)
+        s.aperture(f, T['coda_ap'], s.VC); t = T['targa_post']; g = t.get('giu', .014) if K['pareti'] else 0; K['fuga'] and f.regione(s.giro(t['tasca'], s.VC), pm=t.get('pm', 1), col=t.get('col', BIANCO), giu=g, buio=.75, muro=dict(pm=t.get('pm', 1), col=t.get('col', BIANCO), buio=.6)); s.targa(f, s.q(t['y']), .055, RE, g, t.get('pezzo'))
         if t.get('listello') and K['fuga']: x, y, h, col = t['listello']; f.regione(s.giro([('r', 0, y + h), ('r', x, y + h, .004), ('r', x, y - h, .004), ('r', 0, y - h)], s.VC), col=col, giu=g - .020 if K['pareti'] else 0, muro=dict(col=PLAST))   # il listello sopra la targa, con la maniglia sotto
         s.cl and s.archi_clad(f, s.a4, s.c3, s.i3, S.zp); s.fuga(f, gi, 1); s.fanale(f); f.fai(s.Z)
     # ---- fanale: guscio bombato che sporge dalla lamiera, dentro un bordo nero
