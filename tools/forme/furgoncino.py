@@ -2,11 +2,11 @@
 # toglie `panel` da SHAPES e da fianco_ap i riquadri stampati (STAMPI), e mette `lunotto` e i `divisori` dei vetri (il vetro di dietro finisce già a `chiude`).
 # Una porta per lato a cerniera (van): la scorrevole è disegnata nel fianco, coi suoi tagli e la rotaia (SCORREVOLE). Misure uguali a js/vehicles.js (SHAPES), tratti descritti in tools/auto.py.
 from auto_tinte import *
-GREZZO, LAMIERA = (46, 47, 50), (128, 131, 135)   # plastica non verniciata; acciaio verniciato di grigio
+GREZZO, LAMIERA = (46, 47, 50), (102, 104, 108)   # plastica non verniciata; acciaio verniciato di grigio
 SHAPES = {
     'furgoncino': dict(L=4.40, W=.915, hh=1.0, hb=1.10, hr=1.835, dA=.97, dB=1.90, eC=.16, eD=.06, yD=1.10, fa=.80, ra=.86, wr=.317, y0=.19, tw=.86, nose=.2, tail=.06, bz=.08, zf=.98, van=True, panel=True, cap=True),
 }
-STAMPO = dict(pm=1, col=BIANCO, giu=.009, mpm=1, muro=BIANCO)   # lamiera appena scavata, dello stesso colore
+STAMPO = dict(pm=1, col=BIANCO, giu=.012, mpm=1, muro=BIANCO)   # lamiera appena scavata, dello stesso colore
 STAMPI = [   # i due riquadri stampati al posto dei vetri: sulla porta scorrevole e dietro
     dict(q=[('f', -.03, 1.165, .05), ('f', -.86, 1.165, .05), ('f', -.86, 1.610, .06), ('f', -.03, 1.625, .06)], vicina=1, **STAMPO),
     dict(q=[('f', -1.01, 1.165, .05), ('f', -1.88, 1.165, .05), ('f', -1.84, 1.590, .06), ('f', -1.01, 1.606, .06)], vicina=1, **STAMPO)]
@@ -43,11 +43,11 @@ TRATTI = {
         piega=dict(z=[(-2.1, .980), (.2, .980), (1.2, .930)], forte=.006, da=-2.10, a=1.20),
         solchi=[dict(z=[(-1.0, .690), (.95, .670)], forte=-.010, alto=.080, da=-.96, a=.90)],
         fondo=.205,
-        cofano_filo=dict(d=[(.88, .075), (1.2, .082), (1.52, .090)], punti=[('t', .720, 1.66, .10), ('t', .690, 1.78, .10), ('t', .610, 1.885, .10), ('t', .45, 1.955, .10), ('t', .2, 1.992, .2), ('t', 0, 1.998)], punta=1.52, angolo=('t', .45, 1.955)),
+        cofano_filo=dict(d=[(.88, .075), (1.2, .082), (1.64, .090)], punti=[('t', .700, 1.77, .10), ('t', .610, 1.885, .10), ('t', .45, 1.955, .10), ('t', .2, 1.992, .2), ('t', 0, 1.998)], punta=1.64, angolo=('t', .45, 1.955)),
         montante=[(-2.2, .066), (0, .066), (.25, .056), (1.0, .054)],
         faro=None, muso_giunto=52,
         fari=[dict(q=[('d', .430, .800, .025), ('d', .66, .842, .03), ('f', 1.71, .885, .03), ('f', 1.79, .685, .04), ('d', .66, .672, .03), ('d', .505, .678, .035)], fondo='cromo', giu=.034, cornice=dict(larga=.016, sporge=.008, col=GREZZO), pezzi=[   # un trapezio in piedi cerchiato di plastica nera: dentro cromo, una parabola sola e l'angolo arancio
-            dict(t='parabola', p=(.635, .755), r=.066), dict(t='zona', linea=[('f', 1.855, .68), ('f', 1.835, .87)], lato='fuori', fondo='ambra', giu=.012)])],
+            dict(t='parabola', p=(.635, .755), r=.066), dict(t='zona', linea=[('f', 1.825, .68), ('f', 1.795, .87)], lato='fuori', fondo='ambra', giu=.012)])],
         portellone=[('r', .690, 1.700), ('r', .716, 1.60, .05), ('r', .724, 1.350)], portellone_giu=[('r', .730, .75, .10), ('r', .726, .580, .05), ('r', .690, .545, .03), ('r', 0, .540)],
         # una colonna sola accanto ai battenti, con la fascia bianca in mezzo
         fanale=[('r', .729, 1.10, .01), ('r', .732, .790, .02), ('f', -2.095, .765, .03), ('f', -2.020, .790, .03), ('f', -1.985, 1.330, .03)], fanale_giunto=2, coda_giunto=138, coda_fuga=(.030, -.230),
@@ -64,7 +64,7 @@ TRATTI = {
             dict(q=[('d', 0, .655), ('d', .44, .655, .05), ('d', .50, .672, .03), ('d', .70, .664), ('f', 1.79, .672), ('f', 1.58, .640), ('f', 1.58, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
             dict(q=[('d', 0, .812), ('d', .405, .822, .012), ('d', .418, .782, .012), ('d', 0, .766)], col=NERO, giu=.024, ombra=.5, lontana=1),   # il sorriso piatto: una feritoia dritta sotto il filo del cofano, da faro a faro
             dict(q=[('d', 0, .452), ('d', .54, .452, .03), ('d', .60, .315, .04), ('d', 0, .305)], col=NERO, giu=.030, ombra=.8, stecche=[(.345, .014), (.385, .014), (.425, .014)], scol=(62, 64, 68)),
-            dict(q=[('d', .615, .560, .02), ('d', .735, .565, .02), ('d', .735, .490, .02), ('d', .615, .485, .02)], col=NERO, giu=.016, ombra=.6, solo='fuga'),
+            dict(q=[('d', .590, .600, .03), ('d', .755, .615, .03), ('d', .755, .470, .03), ('d', .640, .440, .04)], col=NERO, giu=.020, ombra=.6, vicina=1),
         ], targa_ant=(.560, .055),
         coda_ap=[dict(q=[('r', 0, .520), ('r', .72, .520, .04), ('f', -1.98, .530), ('f', -1.55, .530), ('f', -1.55, .10), ('r', 0, .14)], col=GREZZO, lontana=1), *BATTENTI,
             dict(q=[('r', .56, .435, .01), ('r', .72, .435, .01), ('r', .72, .398, .01), ('r', .56, .398, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
@@ -73,8 +73,9 @@ TRATTI = {
         fianco_ap=[*SCORREVOLE, *STAMPI, *PARACOLPI],
         antenna=.10, sportellino=(-1.62, .800, .062),
         ruota='lamiera_grigia', larga_ruota=.21, ruota_dentro=.115, luce=.050,
+        lontana=dict(liscia=.03, corda=.06),
         ),
 }
 CERCHI = {
-    'lamiera_grigia': dict(n=8, lati=16, mozzo=.58, dentro=.25, fuori=.47, tappo=.24, col=LAMIERA, lato=(54, 55, 58), bordo=(136, 139, 143), piatta=True, misure=dict(r=.317, larg=.21, quota=.60)),   # acciaio grigio: disco pieno e otto fori larghi
+    'lamiera_grigia': dict(n=8, lati=16, mozzo=.58, dentro=.25, fuori=.47, tappo=.24, col=LAMIERA, lato=(40, 41, 44), bordo=(110, 112, 116), piatta=True, misure=dict(r=.317, larg=.21, quota=.60)),   # acciaio grigio: disco pieno e otto fori larghi
 }
