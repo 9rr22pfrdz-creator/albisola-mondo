@@ -136,7 +136,7 @@ function controlla(v) {
     }
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
-    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails ? 0.12 : P.spoiler === 'wing' ? 0.2 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
+    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails || P.sign ? 0.12 : P.spoiler === 'wing' ? 0.2 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
     si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < (m.att.specchio_uno ? 0.18 : 0.02), `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
@@ -195,7 +195,7 @@ function controlla(v) {
     si(vuoti < n * 0.02, `ruota ${liv} lato ${s}: ${(vuoti / n * 100).toFixed(0)}% senza facce verso l'esterno`); si(cer > disco * 0.25, `ruota ${liv} lato ${s}: il metallo copre solo ${(cer / disco * 100).toFixed(0)}% del cerchio`);
   }
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
-  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false); if (h[0]) hh = P.bar ? h.map((q) => q.point.y).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] : h[0].point.y;   // sotto la barra dei lampeggianti c'è il tetto
+  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false); if (h[0]) hh = P.bar || P.sign ? h.map((q) => q.point.y).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] : h[0].point.y;   // sotto la barra dei lampeggianti (o l'insegna) c'è il tetto
     if (x === 0 && hh - y > 0.09) { RC.set(new THREE.Vector3(0.06, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); const q = RC.intersectObject(mesh, false)[0]; if (q) hh = q.point.y; }   // sulla mezzeria una pinna (una lama in piedi) non è il cielo dell'abitacolo: si misura accanto
     if (P.aperta && [[-0.07, 0], [0.07, 0], [0, -0.07], [0, 0.07]].some(([a, b]) => A.cieloAuto(m, x + a, z + b) === null)) continue;   // sul bordo dell'abitacolo aperto: lì finisce la lamiera
     if (y !== null && hh !== null) { if (Math.abs(hh - y) > dmax) { dmax = Math.abs(hh - y); dove = `x ${x} z ${f3(z)}`; } } else si(!!P.aperta && y === null, `altezza: niente a x ${x} z ${f3(z)}`); }
