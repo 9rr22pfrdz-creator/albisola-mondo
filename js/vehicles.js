@@ -1,16 +1,16 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { tintaStrada } from './tinte.js?v=gt66';
-import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt66';
-import { cabinGeo } from './cabin.js?v=gt66';
-import { CAR_SPEC } from './car.js?v=gt66';
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt66';
-import { segnaRuota, perTraffico } from './ruote.js?v=gt66';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt66';
-import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt66';   // velivoli (gt59)
-import { VOLO } from './volo.js?v=gt66';
-import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt66';   // forme disegnate a parte (gt64)
+import { tintaStrada } from './tinte.js?v=gt67';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt67';
+import { cabinGeo } from './cabin.js?v=gt67';
+import { CAR_SPEC } from './car.js?v=gt67';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt67';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt67';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt67';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt67';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt67';
+import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt67';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -539,7 +539,9 @@ const HI = new Map(), LO = new Map();
 const BASE = {}; for (const v of VEHICLES) if (v.s && !v.mod && !v.o && !BASE[v.s]) BASE[v.s] = v;
 const propria = (v) => { const B = BASE[v.s], o = v.o; if (!B || v === B) return false; if (!v.mod) return !!(o && (o.L || o.bar || o.stripe || o.cargoCol)); return !(!v.P.p3 !== !B.P.p3 && v.casa === B.casa && v.gen === B.gen && ['hr', 'y0', 'L', 'W'].every((k) => v.P[k] === B.P[k])); };
 const modelGeo = (P, hi, wheels = true, rider = null) => (P.air ? airGeo(P.k, hi) : P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : autoDi(P) ? scoccaAuto(autoDi(P), P, hi ? (wheels ? 'vicina' : 'guidata') : 'lontana', VETRI) : carModelGeo(P, hi, wheels));
-// (gt67) la vicina di una disegnata arriva quando serve (js/main.js, guidate): finché non c'è fa le sue veci la lontana, che ha i vetri opachi e non si tiene qui
+// (gt67) la vicina di una disegnata arriva quando serve (js/main.js, guidate): finché non c'è fa le sue veci la lontana, che ha i vetri opachi e non si
+// tiene qui. vicinaPronta: arrivata e già fatta. Farla costa qualche millisecondo: chi disegna a ogni fotogramma aspetta che main.js trovi un momento libero
+export const vicinaPronta = (i) => HI.has(i) || !autoDi(VEHICLES[i].P);
 export function vehHi(i) { let g = HI.get(i); if (!g) { if (!haVicina(VEHICLES[i].P)) return vehLo(i); g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
 export function vehLo(i) { const v = VEHICLES[i], sua = propria(v), key = sua ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.mod && !sua ? BASE[v.s].P : v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)

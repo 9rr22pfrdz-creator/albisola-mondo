@@ -6,8 +6,8 @@
 //     view(id) che voce si guarda (il veicolo si gira se il pezzo sta dietro),
 //     services() → righe dell'officina, service(id, colore) fa un lavoro, buy(next, costo) → true se pagato, look(tune | null) anteprima,
 //     paint(colore | null) anteprima della vernice, colors: [esadecimali], paintPrice, close(), click(k) suono, shift(sx, giù) inquadratura }
-import { icona } from './icone.js?v=gt66';
-import { catsOf, itemsOf, voceDi, TUNE_BY, choices, stageName, stMax, diPrima, perfTune, tunable, isStock } from './tuning.js?v=gt66';
+import { icona } from './icone.js?v=gt67';
+import { catsOf, itemsOf, voceDi, TUNE_BY, choices, stageName, stMax, diPrima, perfTune, tunable, isStock } from './tuning.js?v=gt67';
 
 const $ = (s) => document.querySelector(s), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €', n1 = (v, d = 1) => v.toFixed(d).replace('.', ',');

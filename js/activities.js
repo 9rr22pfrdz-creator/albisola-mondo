@@ -3,7 +3,7 @@
 // del Ricettatore. Posti e percorsi vengono da data/attivita.json (tools/attivita.mjs).
 // Niente parte da sola: arrivati al segno compare la proposta («Partecipa alla gara», «Senti cosa cerca») e si sceglie.
 // Il gioco (main.js) passa le sue funzioni in H: così questo modulo non dipende da main.
-import { metti } from './icone.js?v=gt66';
+import { metti } from './icone.js?v=gt67';
 const cls = (el, k, on) => { if (el.classList.contains(k) !== !!on) el.classList.toggle(k, !!on); }, txt = (el, t) => { if (el.textContent !== t) el.textContent = t; };   // si scrive solo quello che cambia (gt58)
 import * as THREE from 'three';
 

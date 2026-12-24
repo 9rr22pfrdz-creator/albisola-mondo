@@ -3,15 +3,15 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt66';
-import { carMaterial, freeCarMat } from './models.js?v=gt66';
-import { tintaIstanza } from './tinte.js?v=gt66';
-import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt66';
-import { MANOVRE } from './manovre.js?v=gt66';
-import { pendenza } from './ombre.js?v=gt66';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt66';
-import { ballo } from './urti.js?v=gt66';
-import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt66';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt67';
+import { carMaterial, freeCarMat } from './models.js?v=gt67';
+import { tintaIstanza } from './tinte.js?v=gt67';
+import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt67';
+import { MANOVRE } from './manovre.js?v=gt67';
+import { pendenza } from './ombre.js?v=gt67';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt67';
+import { ballo } from './urti.js?v=gt67';
+import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt67';
 
 // le ruote di una geometria del traffico: di chi è ogni vertice, e il colore che le fa vedere girare. Restituisce il passo più lungo (js/ruote.js)
 const girevole = (g, geo) => { const Q = perTraffico(geo); g.setAttribute('ruota', Q.ruota); g.setAttribute('color', Q.color); return Q.passo; };
@@ -342,7 +342,7 @@ export class Traffic {
   }
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
   reride() { this.shapes.forEach((sh, k) => { if (sh && VEHICLES[k].two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); sh.giro = girevole(g, geo); }); }); }
-  rifaiAuto() { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); sh.giro = girevole(g, geo); }); }); }   // (gt64) forme disegnate arrivate dopo
+  rifaiAuto(solo) { this.shapes.forEach((sh, k) => { const V = VEHICLES[k]; if (sh && !V.two && (solo === undefined || solo === k)) vehTraffic(k).forEach(({ geo }, i) => { const g = sh.meshes[i].m.geometry; if (g.attributes.position === geo.attributes.position) return; g.setIndex(geo.index); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); sh.giro = girevole(g, geo); }); }); }   // (gt64) forme disegnate arrivate dopo; solo: è pronta la vicina di quel veicolo (gt67)
   paint(c) { const m = this.shapes[c.k].meshes.find((o) => o.colored).m; tintaIstanza(this._c, c.col, VEHICLES[c.k]); m.instanceColor.setXYZ(c.slot, this._c.r, this._c.g, this._c.b); m.instanceColor.needsUpdate = true; }
   // clacson con misura (gt60): uno ogni tanto in tutta la strada, non un coro; forte: quello che non può mancare (chi muore al volante)
   honk(c, forte = false) { if (!forte && this.honkT > 0) return; this.honkT = 2.5 + Math.random() * 2.5; const V = VEHICLES[c.k]; this.events.push({ t: 'honk', x: c.x, z: c.z, p: V.big ? 0.62 : V.old ? 1.14 : V.m < 1000 ? 1.26 : 1 }); }

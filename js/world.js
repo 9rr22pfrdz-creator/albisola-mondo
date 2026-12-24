@@ -1,31 +1,31 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt66';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt66';
-import { buildScale } from './scale.js?v=gt66';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt67';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt67';
+import { buildScale } from './scale.js?v=gt67';
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt66';
-import { propGeos, umbrellaGeos } from './models.js?v=gt66';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt66';
-import { VEHICLES, RARE, vehHi, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt66';
-import { autoDi, haVicina } from './auto.js?v=gt66';
-import { tintaIstanza } from './tinte.js?v=gt66';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt66';
-import { PorticoBuilder } from './portici.js?v=gt66';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt66';
-import { garageRoom } from './workshop.js?v=gt66';
-import { pendenza } from './ombre.js?v=gt66';
-import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt66';
-import { Lontano } from './lontano.js?v=gt66';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt66';
-import { buildCaselli } from './caselli.js?v=gt66';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt66';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt66';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt66';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt66';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt66';
+import { solida } from './solida.js?v=gt67';
+import { propGeos, umbrellaGeos } from './models.js?v=gt67';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt67';
+import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt67';
+import { autoDi } from './auto.js?v=gt67';
+import { tintaIstanza } from './tinte.js?v=gt67';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt67';
+import { PorticoBuilder } from './portici.js?v=gt67';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt67';
+import { garageRoom } from './workshop.js?v=gt67';
+import { pendenza } from './ombre.js?v=gt67';
+import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt67';
+import { Lontano } from './lontano.js?v=gt67';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt67';
+import { buildCaselli } from './caselli.js?v=gt67';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt67';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt67';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt67';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt67';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt67';
 
-const V = 'gt66';
+const V = 'gt67';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -767,7 +767,7 @@ export class World {
       const nh = new Map(); let nl = 0;
       for (const c of S.items) {
         if (c._gone) continue;
-        const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = !(dis && !haVicina(VEHICLES[c._v].P)) && dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli. (gt67) Finché la vicina non è arrivata resta la lontana, dov'è
+        const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = vicinaPronta(c._v) && dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli. (gt67) Finché la vicina non è pronta resta la lontana
         let set, slot;
         if (near) {
           set = S.hi.get(c._v);
@@ -791,7 +791,8 @@ export class World {
   // fin dove le auto in sosta disegnate hanno il modello vicino (carLod): chi le chiede guarda un po' più in là
   get vicino() { return this.opts.bassa ? 23 : 41; }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
-  rifaiAuto() { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
+  // k: è pronta solo la vicina di quel veicolo
+  rifaiAuto(k) { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { if (k === undefined) vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
   // f(auto) per ogni auto in sosta entro r da un punto
   parkedIn(x, z, r, f) { let dd;   // f(auto, distanza)
     for (const t of this.tiles.values()) {

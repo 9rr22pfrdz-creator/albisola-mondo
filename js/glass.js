@@ -5,9 +5,8 @@
 // torna al vetro opaco della sua geometria senza che si noti. I veicoli col modello proprio (guidati, ammaccati, lasciati) hanno i vetri
 // nel loro modello, perché si incrinano e si rompono (js/damage.js).
 import * as THREE from 'three';
-import { VEHICLES, vehHi } from './vehicles.js?v=gt66';
-import { haVicina } from './auto.js?v=gt66';
-import { GLASS_B } from './models.js?v=gt66';
+import { VEHICLES, vehHi, vicinaPronta } from './vehicles.js?v=gt67';
+import { GLASS_B } from './models.js?v=gt67';
 
 const IN = 40, OUT = 44;   // traffico: da qui in qua vetri trasparenti (il vetro è già opaco dai 36 m)
 const MAX = 420, VERTS = 60000;
@@ -19,7 +18,7 @@ export class Glass {
   // la parte vetrata di un modello, copiata una volta sola nella mesh comune (o -1: niente vetri o posto finito)
   geoId(i) {
     let id = this.geo.get(i); if (id !== undefined) return id; id = -1;
-    const v = VEHICLES[i]; if (!haVicina(v.P)) return -1;   // (gt67) finché c'è la lontana il vetro è opaco, nella sua geometria
+    const v = VEHICLES[i]; if (!vicinaPronta(i)) return -1;   // (gt67) finché c'è la lontana il vetro è opaco, nella sua geometria
     const src = v.hero || v.two || v.boat || v.plane ? null : vehHi(i)[0].geo, s = src ? src.userData.gStart : undefined;
     const I = src && src.index;   // (gt64) forme disegnate: indicizzate, i vetri sono gli ultimi indici; la mesh comune non ha indici e si aprono
     if (s !== undefined && (I ? I.count : src.attributes.position.count) > s) {

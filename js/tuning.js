@@ -5,7 +5,7 @@
 //   pre: 1 → il motore era già elaborato prima del tetto di potenza (gt65): quest'auto tiene tutta la potenza che aveva
 // I veicoli si passano come voci di VEHICLES (js/vehicles.js): qui servono val, two, cvt, bici, boat, plane, big, P (forma) e, da gt65, i
 // campi gen (genere), tr (trazione), ev (elettrica); dove mancano genDi li ricava dagli altri.
-import { Car, evT } from './car.js?v=gt66';
+import { Car, evT } from './car.js?v=gt67';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const RESO = 0.5;   // tornando di serie l'officina ridà metà del prezzo del pezzo
@@ -22,7 +22,7 @@ export const TUNE_CAT = [
 // ---- colori che si possono scegliere
 export const RIMS = [['Di serie', null], ['Nero', '#17181b'], ['Antracite', '#4a4e55'], ['Bianco', '#eef0f1'], ['Oro', '#c79a3a'], ['Bronzo', '#8a5a34'], ['Rosso', '#b3201c'], ['Cobalto', '#1f4fa8'], ['Verde acido', '#8fc62a']];
 export const NEON = [['Azzurro', '#38b6ff'], ['Blu', '#2f55ff'], ['Bianco', '#f2f5ff'], ['Verde', '#35f06a'], ['Giallo', '#ffc52e'], ['Rosso', '#ff3030'], ['Viola', '#b44bff']];
-// disegni dei cerchi: quelli di data/auto.bin (tools/auto_ruote.py), buoni per tutte le auto. Un disegno nuovo nel file è una riga in più qui, in fondo
+// disegni dei cerchi: quelli di data/auto/cerchi.bin (tools/auto_ruote.py; quali, in OFFICINA di tools/pacchi.py), buoni per tutte le auto. Un disegno nuovo nel file è una riga in più qui, in fondo
 export const DISEGNI = [['Di serie', null], ['Dieci razze', 'razze10'], ['Sette razze', 'razze7'], ['Cinque razze doppie', 'doppie5'], ['Copricerchi pieni', 'coppa'], ['Acciaio nudo', 'ferro'], ['Cinque petali', 'petali5'], ['A raggi', 'raggi'], ['Disco', 'disco']];
 export const FLAME = [['Azzurra', '#4fb2ff'], ['Blu', '#3b5bff'], ['Verde', '#46ff8a'], ['Arancio', '#ff8a2a'], ['Rossa', '#ff3a2e'], ['Bianca', '#e8f1ff']];
 

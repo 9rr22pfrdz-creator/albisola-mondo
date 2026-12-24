@@ -10,7 +10,7 @@
 // Le geometrie sono indicizzate e finiscono coi vetri (userData.gStart: primo indice dei vetri); userData.pz dice di ogni triangolo a quale
 // pezzo dei danni appartiene (0 scocca, 1 cofano, 2-5 portiere, 6-7 paraurti, 8 portellone), così js/damage.js non deve tagliare niente.
 import * as THREE from 'three';
-import { segnaRuota } from './ruote.js?v=gt66';
+import { segnaRuota } from './ruote.js?v=gt67';
 
 const LIN = new Float32Array(256).map((_, i) => { const v = i / 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);

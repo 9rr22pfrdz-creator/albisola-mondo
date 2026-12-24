@@ -1,6 +1,6 @@
 // Pagina «Controller» del menu di pausa (gt66): il disegno di un controller qualsiasi, coi tasti che nel contesto scelto fanno
 // qualcosa accesi, e ai lati che cosa fanno. Le azioni e i tasti vengono tutti da js/pad.js (joy.tavola): qui non c'è nessuna tabella.
-import { NOMI_SCHEMI, CONTESTI } from './pad.js?v=gt66';
+import { NOMI_SCHEMI, CONTESTI } from './pad.js?v=gt67';
 
 const el = (tag, cls = '', html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 const testo = (t) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);

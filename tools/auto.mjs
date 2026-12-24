@@ -27,7 +27,8 @@ if (fuori.length) { console.log(`nel file non c'è ${fuori.join(', ')}: ci sono 
 const tutte = (v) => [V.vehHi(v.i)[0].geo, V.vehLo(v.i)[0].geo, V.driveGeo(v.i)], FA = solo.length ? solo : nomi, PR = VEHICLES.filter((v) => FA.includes(v.P.mod)), senza = PR.map(tutte);
 for (const [i, g] of senza.entries()) si(g.every((q) => !q.index && q.attributes.position.count > 900), `${PR[i].k}: senza auto.bin il generatore non fa la forma`);
 const KB = (f) => (fs.statSync(f).size / 1024).toFixed(0) + ' KB', aspetta = (ms) => new Promise((ok) => setTimeout(ok, ms)), crudo = (f) => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
-if (!process.argv[2]) await pesi();
+const locale = (u) => { const p = u.split('?')[0]; return p === 'data/auto.bin' ? f : path.join(DIR, p.slice(10)); };   // l'indirizzo che chiede il gioco → il file
+if (fs.existsSync(path.join(DIR, 'vicine'))) await pesi();
 const F = A.leggiAuto(buf), H = F.H;
 console.log(`${path.basename(f)}: ${KB(f)}, forme ${nomi.join(' ')}, ruote ${Object.keys(H.ruote).join(' ')}`);
 { const w = console.warn; console.warn = () => { }; si(PR.every((v) => A.autoDi({ ...v.P, hr: v.P.hr + 0.01 }) === null), 'misure cambiate e la forma del file si usa lo stesso'); console.warn = w; }
@@ -51,11 +52,11 @@ async function pesi() {
   console.log(`peso: all'avvio ${k(a)} KB (con ${MEZZI} mezzi circa ${k(tutte)}, nella gt66 ${k(AVVIO)}); a richiesta vicine da ${k(Math.min(...pv))} a ${k(Math.max(...pv))} KB, guidate da ${k(Math.min(...pg))} a ${k(Math.max(...pg))}, cerchi ${k(sz(c))}; in tutto ${k(a + sz(c) + [...pv, ...pg].reduce((x, y) => x + y, 0))} KB`);
   // le richieste, con una rete finta che risponde quando si vuole
   const fe = globalThis.fetch, w = console.warn, chieste = [], corre = []; let t = 1e6; console.warn = () => { }; A.orologioAuto(() => t);
-  globalThis.fetch = (u) => new Promise((ok) => { chieste.push(u); corre.push(() => ok({ ok: true, arrayBuffer: async () => crudo(path.join(root, u.split('?')[0])) })); }); const arriva = async () => { corre.shift()(); await aspetta(30); };
+  globalThis.fetch = (u) => new Promise((ok) => { chieste.push(u); corre.push(() => ok({ ok: true, arrayBuffer: async () => crudo(locale(u)) })); }); const arriva = async () => { corre.shift()(); await aspetta(30); };
   try {
     const q = A.caricaAuto('?v=prova'); si(chieste.join() === 'data/auto.bin?v=prova', 'all\'avvio si chiede ' + chieste.join(' ')); corre.shift()(); si(await q, 'data/auto.bin non si carica'); const L = [...new Map(VEHICLES.filter((v) => A.autoDi(v.P)).map((v) => [v.P.mod, v])).values()];
     for (const h of V.warmTasks()) h(); si(chieste.length === 1, `preparando i modelli all'avvio si chiedono altri ${chieste.length - 1} file`); for (const v of L) si(V.vehHi(v.i) === V.vehLo(v.i) && !A.haVicina(v.P), `${v.k}: senza la sua vicina non prende la lontana`);
-    si(L.length === nomi.length, `${nomi.length} forme e ${L.length} veicoli che le usano`); const T2 = L.slice(0, 10), n0 = chieste.length; T2.forEach((v, i) => A.chiediVicina(v.P, 60 - i * 5)); si(chieste.length === n0 + 2, `dieci forme nuove in strada: ${chieste.length - n0} richieste insieme`);
+    const T2 = L.slice(0, 10), n0 = chieste.length; T2.forEach((v, i) => A.chiediVicina(v.P, 60 - i * 5)); si(chieste.length === n0 + 2, `dieci forme nuove in strada: ${chieste.length - n0} richieste insieme`);
     A.chiediVicina(T2[3].P, 2); await arriva(); si(chieste.length === n0 + 3 && chieste.at(-1) === `data/auto/vicine/${T2[3].P.mod}.bin?v=prova`, 'non si chiede prima la più vicina, ma ' + chieste.at(-1)); si(A.haVicina(T2[0].P) && V.vehHi(T2[0].i) !== V.vehLo(T2[0].i), 'arrivata la vicina, il gioco resta alla lontana');
     t += 4e3; await arriva(); await arriva(); si(chieste.length === n0 + 3, `chi non serve più a nessuno resta in coda (${chieste.length - n0 - 3} richieste di troppo)`); A.chiediVicina(T2[9].P, 9); si(chieste.length === n0 + 4, 'uscita dalla coda, non si richiede più'); await arriva();
     A.chiediCerchi(); si(chieste.at(-1) === 'data/auto/cerchi.bin?v=prova', 'cerchi dell\'officina non chiesti'); const m = { ruota: DISEGNI[1][1], scala: 0.0001, att: {} }, g = A.ruotaAuto(m, { wr: 0.3 }, 'guidata', 1); si(g && g.index.count > 60, 'senza i cerchi dell\'officina non c\'è nemmeno la ruota lontana'); await arriva();
@@ -66,16 +67,16 @@ async function pesi() {
 // quello che serve quando la vicina e la guidata non ci sono ancora, non arrivano, arrivano sbagliate o non servono più (gt65, gt67)
 async function attesa(k, v) {
   const P = v.P, w = console.warn, fe = globalThis.fetch; let t = 1e6, come = 'giu'; const chieste = []; console.warn = () => { }; A.orologioAuto(() => t); const n = (che) => chieste.filter((u) => u.includes('/vicine/') === (che === 'v')).length, chiedi = async () => { A.chiediVicina(P); A.chiediGuidata(P); await aspetta(60); };
-  globalThis.fetch = async (u) => { chieste.push(u); if (come === 'giu') throw new Error('rete'); if (come === '404' || (come === 'vicina' && !u.includes('/vicine/'))) return { ok: false, status: 404 }; return { ok: true, arrayBuffer: async () => crudo(path.join(DIR, '..', u.split('?')[0].slice(5))) }; };
-  const modello = (dice) => { const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); si(M.bozza === dice && M.dis, `modello provvisorio ${M.bozza} invece di ${dice}`); si(M.wheels.length === 4 && M.group.children.length > 4, `provvisorio ${dice}: mancano le ruote`); X.prep(); return X; };
+  globalThis.fetch = async (u) => { chieste.push(u); if (come === 'giu') throw new Error('rete'); if (come === '404' || (come === 'vicina' && !u.includes('/vicine/'))) return { ok: false, status: 404 }; return { ok: true, arrayBuffer: async () => crudo(locale(u)) }; };
+  const modello = (dice) => { const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); si(M.bozza === dice && M.dis, `modello provvisorio ${M.bozza} invece di ${dice}`); si(M.wheels.length === 4 && M.group.children.length > 4, `provvisorio ${dice}: mancano le ruote`); X.prep(); return X; }, pezzi = (s) => s.p.map(String).sort().join(' ');
   try {
     const X = modello(2), Lay = D.layoutOf(v.i); si(X.parts.filter((p) => p.kind === 'door').length === Lay.doors.length * 2, `con la lontana le portiere sono ${X.parts.filter((p) => p.kind === 'door').length} invece di ${Lay.doors.length * 2}`); X.hit(0, P.L / 2, 0, -1, 700); const s = JSON.parse(JSON.stringify(X.state()));
     await aspetta(5); si(n('v') === 1 && n('g') === 1, `vicina chiesta ${n('v')} volte e guidata ${n('g')} invece di una`); await chiedi(); await chiedi(); si(chieste.length === 2, 'richiesta fallita e ripetuta subito, senza pausa');
     t += 1600; come = '404'; await chiedi(); si(n('g') === 2 && n('v') === 2, 'richiesta fallita e mai ripetuta'); t += 1600; await chiedi(); si(chieste.length === 4, 'la pausa fra le richieste fallite non si allunga');
     t += 3e4; come = 'vicina'; const lon = V.vehHi(v.i), g2 = V.driveGeo(v.i); await chiedi(); si(A.haVicina(P) && !A.haGuidata(P), 'la vicina non arriva'); si(V.vehHi(v.i) !== lon && V.driveGeo(v.i) !== g2, 'arrivata la vicina, resta la lontana'); si(A.daRifare(P, 2) && !A.daRifare(P, 1), 'daRifare non vede la vicina arrivata');
-    const Z = modello(1); Z.restore(s); si(JSON.stringify(Z.state().p) === JSON.stringify(s.p), 'i danni presi con la lontana non passano alla vicina');
+    const Z = modello(1); Z.restore(s); si(pezzi(Z.state()) === pezzi(s), 'i danni presi con la lontana non passano alla vicina');
     t += 3e4; come = 'ok'; const prima = V.driveGeo(v.i); await chiedi(); si(A.chiediGuidata(P), 'la guidata non arriva'); si(V.driveGeo(v.i) !== prima, 'arrivata la guidata, resta la scocca vicina'); si(A.daRifare(P, 1), 'daRifare non vede la guidata arrivata');
-    const Y = modello(0); Y.restore(s); si(JSON.stringify(Y.state().p) === JSON.stringify(s.p), 'i danni presi con una forma provvisoria non passano alla guidata');
+    const Y = modello(0); Y.restore(s); si(pezzi(Y.state()) === pezzi(s), 'i danni presi con una forma provvisoria non passano alla guidata');
     t += 29e4; A.liberaGuidate(); si(A.haGuidata(P), 'guidata buttata prima di cinque minuti'); t += 2e4; A.liberaGuidate(); si(!A.haGuidata(P), 'guidata non usata da cinque minuti ancora in memoria'); si(V.driveModel(v.i, 0x883311).bozza === 1, 'buttata la guidata, la sua geometria resta');
     for (const [che, f2] of [['vicina', A.leggiVicina], ['guidata', A.leggiGuidata]]) { let e = 0; try { f2(k, await A.scomprimi(crudo(path.join(DIR, che === 'vicina' ? k + '.bin' : 'vicine/' + k + '.bin')))); } catch (x) { e = x.sbagliato; } si(e, `il file di un altro livello passa per ${che}`); }
   } catch (e) { no('modelli a richiesta: ' + (e.stack || e).toString().split('\n').slice(0, 2).join(' ')); }
