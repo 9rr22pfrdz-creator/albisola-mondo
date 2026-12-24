@@ -14,7 +14,7 @@ def cuscino(Z, sez, x0, x1, col, tondo=.018, hi=True, **k):   # sezione (z, y) a
     Z.rete(np.array(G), chiusa=True, liscia=55, pm=8, col=col, **k)
     for g, v in ((G[0], 1), (G[-1], -1)): t = [[g[0], g[i + 1], g[i]][::-1 if v > 0 else 1] for i in range(1, len(g) - 1)]; Z.add([q[::-1] for q in t], pm=8, col=col, **k)
 def cassa(z0, z1, y0, y1, r, a=0, piv=None, n=1):   # rettangolo con gli angoli smussati, girato di a attorno a piv
-    p = [(z0 + r, y0), (z1 - r, y0), (z1, y0 + r), (z1, y1 - r), (z1 - r, y1), (z0 + r, y1), (z0, y1 - r), (z0, y0 + r)]
+    p = [(z0, y0), (z1, y0), (z1, y1 - r), (z1 - r, y1), (z0 + r, y1), (z0, y1 - r)]
     if a: c, s = math.cos(a), math.sin(a); o = piv; p = [(o[0] + (z - o[0]) * c - (y - o[1]) * s, o[1] + (z - o[0]) * s + (y - o[1]) * c) for z, y in p]
     return p[::-1]
 def sedile(Z, x, y, z, w, rec, hi):
@@ -22,11 +22,11 @@ def sedile(Z, x, y, z, w, rec, hi):
     cuscino(Z, cassa(z - .27, z - .15, y - .10, y + .47, .045, rec, (z - .2, y - .08)), x - w * .46, x + w * .46, SED, **k)
     if hi: cuscino(Z, cassa(z - .165, z - .135, y - .02, y + .40, .012, rec, (z - .2, y - .08)), x - w * .27, x + w * .27, SED2, hi=False)
     s, c = math.sin(rec), math.cos(rec); yy, zz = y - .08 + .575 * c, z - .21 - .575 * s; cuscino(Z, cassa(zz - .045, zz + .045, yy, yy + .17, .03, rec, (zz, yy)), x - .125, x + .125, SED, hi=False)
-def abitacolo(P, Z, I, hi, larga=.74, coda=None):   # Z a specchio, I interi. coda: dove finisce il bagagliaio (z)
+def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9.):   # Z a specchio, I interi. coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z)
     S, W = posto(P), volante(P); yd = cruscotto(P); yf = max(P['y0'] + .1, S['h'] - .3); F = P['L'] / 2; zr = -F + (P['eC'] + P['eD']) / 2 + .10 if coda is None else coda; zt = S['zf'] + .24
     b = dict(pm=8); lam = lambda T, c: Z.add(T, col=c, **b)
-    Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=NEROI, **b); Z.quad((0, yf, zt), (0, yd, zt), (larga, yd, zt), (larga, yf, zt), col=NEROI, **b)
-    d0, d1 = S['zf'] - .24, S['zf'] + .22; cuscino(Z, [(d1, yd - .02), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, SCURO, hi=False)
+    Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=NEROI, **b); yt = min(yd, pelle(larga, zt) - .03); Z.quad((0, yf, zt), (0, yt, zt), (larga, yt, zt), (larga, yf, zt), col=NEROI, **b)
+    d0, d1 = S['zf'] - .24, S['zf'] + .22; cuscino(Z, [(d1, min(yd - .02, pelle(larga, d1) - .03)), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, SCURO, hi=False)
     g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, SCURO, hi=False)   # tunnel fra i sedili
     sw = stringi(P['W'] * .56, .4, .52); sedile(Z, S['x'], S['h'], S['z'], sw, S['rec'], hi)
     zq = S['z'] - .84; hq = min(S['h'] + .02, P['hr'] - .98); cuscino(Z, cassa(zq - .24, zq + .24, hq - .18, hq - .035, .05, .06, (zq, hq)), 0, larga * .92, SED, hi=False); cuscino(Z, cassa(zq - .30, zq - .18, hq - .1, hq + .46, .04, .24, (zq - .24, hq - .08)), 0, larga * .88, SED, hi=False)
@@ -35,12 +35,12 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None):   # Z a specchio, I interi. co
     if zs - zr > .12: Z.quad((0, ys, zs), (xs, ys, zs), (xs * .93, ys, zr), (0, ys, zr), col=SCURO, **b)   # cappelliera
     # palpebra e strumenti, schermo, volante: da un lato solo
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, SCURO, hi=False)
-    I.quad((x - .14, yd - .015, zc - .064), (x + .14, yd - .015, zc - .064), (x + .13, yd + .038, zc - .072), (x - .13, yd + .038, zc - .072), col=STRUM, **b)
-    I.quad((-.115, yd - .10, d0 - .004), (.115, yd - .10, d0 - .004), (.115, yd + .02, d0 + .012), (-.115, yd + .02, d0 + .012), col=(28, 40, 50), **b)
+    I.quad((x + .14, yd - .015, zc - .064), (x - .14, yd - .015, zc - .064), (x - .13, yd + .038, zc - .072), (x + .13, yd + .038, zc - .072), col=STRUM, **b)
+    I.quad((.115, yd - .10, d0 - .004), (-.115, yd - .10, d0 - .004), (-.115, yd + .02, d0 + .012), (.115, yd + .02, d0 + .012), col=(28, 40, 50), **b)
     n, m = (15, 3) if hi else (9, 3); c, s = math.cos(W['tilt']), math.sin(W['tilt']); R = lambda a, r, h: (x + r * math.cos(a), W['y'] + r * math.sin(a) * c - h * s, W['z'] + r * math.sin(a) * s + h * c)
-    G = [[R(i / n * 2 * math.pi, W['r'] + .016 * math.cos(j / m * 2 * math.pi), .016 * math.sin(j / m * 2 * math.pi)) for j in range(m)] for i in range(n)]; G = np.array(G + G[:1]); T = Zuppa().rete(G, chiusa=True, liscia=70, col=NEROI, **b)
+    G = [[R(i / n * 2 * math.pi, W['r'] + .016 * math.cos(j / m * 2 * math.pi), .016 * math.sin(j / m * 2 * math.pi)) for j in range(m)] for i in range(n)]; G = np.array(G + G[:1])[::-1]; T = Zuppa().rete(G, chiusa=True, liscia=70, col=NEROI, **b)
     p, q = T.p[0], T.n[0]; I.add(p, q, 8, NEROI)
     for a in (math.pi / 2, -math.pi / 2, .0, math.pi)[1 if hi else 2:]:
-        t = lambda u, v, h: np.array(R(a, u, h)) + (np.array(R(a + math.pi / 2, v, 0)) - np.array(R(0, 0, 0))); I.quad(t(.02, -.03, -.012), t(W['r'], -.016, -.004), t(W['r'], .016, -.004), t(.02, .03, -.012), col=NEROI, **b)
-    k = [R(i / 6 * 2 * math.pi + .3, .058, -.02) for i in range(6)]; I.add([[k[0], k[i], k[i + 1]] for i in range(1, 5)], col=(40, 41, 44), **b)
-    a0, a1 = np.array(R(0, 0, .0)), np.array((x, yd - .10, d0 + .10)); h = [(-.03, .02), (.03, .02), (0, -.035)]; I.rete([[a0 + (u, v, 0) for u, v in h], [a1 + (u, v, 0) for u, v in h]], chiusa=True, col=NEROI, **b)
+        t = lambda u, v, h: np.array(R(a, u, h)) + (np.array(R(a + math.pi / 2, v, 0)) - np.array(R(0, 0, 0))); I.quad(t(.02, .03, -.012), t(W['r'], .016, -.004), t(W['r'], -.016, -.004), t(.02, -.03, -.012), col=NEROI, **b)
+    k = [R(i / 6 * 2 * math.pi + .3, .058, -.02) for i in range(6)]; I.add([[k[0], k[i + 1], k[i]] for i in range(1, 5)], col=(40, 41, 44), **b)
+    a0, a1 = np.array(R(0, 0, .0)), np.array((x, yd - .10, d0 + .10)); h = [(-.03, .02), (.03, .02), (0, -.035)]; I.rete([[a1 + (u, v, 0) for u, v in h], [a0 + (u, v, 0) for u, v in h]], chiusa=True, col=NEROI, **b)

@@ -216,7 +216,9 @@ def buio(pezzi, ombra=(), lungo=.6, forza=.85, n=96, strada=True, dentro_min=.5)
                 mn = dentro_min if pm[i] == 8 else .12
                 cen = p[i].mean(0)
                 for j in range(3):
-                    u = nn[i, j]; v = p[i, j] + (cen - p[i, j]) * .04; k = (*np.round(v / 1e-3).astype(int), *np.round(u * 20).astype(int)); r = memo.get(k)
+                    u = nn[i, j]
+                    if not u @ u > .5: continue
+                    v = p[i, j] + (cen - p[i, j]) * .04; k = (*np.round(v / 1e-3).astype(int), *np.round(u * 20).astype(int)); r = memo.get(k)
                     if r is None:
                         s = np.array([1., 0, 0]) if abs(u[0]) < .8 else np.array([0, 1., 0]); x = np.cross(u, s); x /= np.linalg.norm(x); y = np.cross(u, x); d = D[:, :1] * x + D[:, 1:2] * y + D[:, 2:] * u; o = Vector(v + u * .004); s = 0.
                         for w in d:

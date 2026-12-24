@@ -11,7 +11,7 @@ CERCHI = {
     'ferro': dict(n=9, mozzo=.60, dentro=.24, fuori=.44, col=(30, 31, 33), lato=(18, 18, 19), bordo=(30, 31, 33), piatta=True),
 }
 def giro(Z, prof, n, liscia=45, **k):   # profilo (x, raggio) attorno all'asse x; il verso va da fuori a dentro lungo il profilo
-    a = np.arange(n) / n * 2 * math.pi; G = np.array([[(x, r * math.sin(t), r * math.cos(t)) for t in a] for x, r in prof]); return Z.rete(G[:, ::-1], chiusa=True, liscia=liscia, **k)
+    a = np.arange(n) / n * 2 * math.pi; G = np.array([[(x, r * math.sin(t), r * math.cos(t)) for t in a] for x, r in prof]); return Z.rete(G, chiusa=True, liscia=liscia, **k)
 def ruota(nome, liv, r=.31, larg=.205, quota=.66):
     D = CERCHI[nome]; Z = Zuppa(); h = larg / 2; c = r * quota; f = lambda t, q, x: (x, q * math.sin(t), q * math.cos(t))
     if liv == 'lontana':
@@ -37,9 +37,9 @@ def ruota(nome, liv, r=.31, larg=.205, quota=.66):
         for u in k:
             q = R0 + (R1 - R0) * u; w = W0 + (W1 - W0) * u; tt = t0 + (t - t0) * u if sp else t; x = xf - cav * math.sin(math.pi * u) - .004 * (1 - u); A, C = np.array(f(tt, q, x)), np.array((0, math.cos(tt), -math.sin(tt)))
             F.append([A + C * w / 2, A - C * w / 2]); B.append([A + C * w * .42 - [.022, 0, 0], A - C * w * .42 - [.022, 0, 0]])
-        F, B = np.array(F), np.array(B); Z.rete(F, col=D['col'], pez=1, liscia=60)
+        F, B = np.array(F), np.array(B); Z.rete(F[:, ::-1], col=D['col'], pez=1, liscia=60)
         if hi or not D.get('piatta'):
-            if hi: Z.rete(np.stack([F[:, 1], B[:, 1]], 1), col=D['lato'], pez=1 if 'coppia' not in D else 0, liscia=20); Z.rete(np.stack([B[:, 0], F[:, 0]], 1), col=D['lato'], pez=1 if 'coppia' not in D else 0, liscia=20)
+            if hi: Z.rete(np.stack([B[:, 1], F[:, 1]], 1), col=D['lato'], pez=1 if 'coppia' not in D else 0, liscia=20); Z.rete(np.stack([F[:, 0], B[:, 0]], 1), col=D['lato'], pez=1 if 'coppia' not in D else 0, liscia=20)
     # mozzo
     nm = 10 if hi else 6; q = D['mozzo'] * c; a = np.arange(nm) / nm * 2 * math.pi; p = [f(t, q, xf - .003) for t in a]; o = (xf + (.006 if hi else .002), 0, 0); T = [[o, p[(i + 1) % nm], p[i]] for i in range(nm)]; Z.add(T, ammorbidisci(T, 40), col=D['col'], pez=1)
     if hi: a = np.arange(8) / 8 * 2 * math.pi; p = [f(t, c * .13, xf + .0075) for t in a]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, 7)], col=(40, 41, 44))
