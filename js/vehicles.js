@@ -1,15 +1,15 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { tintaStrada } from './tinte.js?v=gt64';
-import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt64';
-import { cabinGeo } from './cabin.js?v=gt64';
-import { CAR_SPEC } from './car.js?v=gt64';
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt64';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt64';
-import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt64';   // velivoli (gt59)
-import { VOLO } from './volo.js?v=gt64';
-import { autoDi, quandoAuto, quandoGuidata, chiediGuidata, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt64';   // forme disegnate a parte (gt64)
+import { tintaStrada } from './tinte.js?v=gt65';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt65';
+import { cabinGeo } from './cabin.js?v=gt65';
+import { CAR_SPEC } from './car.js?v=gt65';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt65';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt65';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt65';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt65';
+import { autoDi, quandoAuto, quandoGuidata, chiediGuidata, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt65';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -44,10 +44,10 @@ const SHAPES = {
   // bz, zf, zd: piani delle portiere (fra le due, davanti, dietro) quando non sono quelli calcolati
   utilitaria: { L: 4.02, W: 0.865, hh: 0.86, hb: 0.98, hr: 1.47, dA: 1.0, dB: 1.8, eC: 0.46, eD: 0.1, yD: 1.02, fa: 0.75, ra: 0.69, wr: 0.31, y0: 0.17, tw: 0.72, nose: 0.18, tail: 0.16, bz: -0.29, zf: 0.79, zd: -1.27, hl: 'wedge', st: 'wide' },
   // (gt65) piccole di città. p3: due porte sole (di lato, dietro, vetri fissi)
-  citycar: { L: 3.65, W: 0.82, hh: 0.93, hb: 0.99, hr: 1.56, dA: 0.97, dB: 1.92, eC: 0.33, eD: 0.1, yD: 0.98, fa: 0.76, ra: 0.57, wr: 0.285, y0: 0.18, tw: 0.8, nose: 0.2, tail: 0.16, bz: -0.315, zf: 0.7, hl: 'wedge', st: 'vert' },
-  morbida: { L: 3.99, W: 0.85, hh: 0.87, hb: 1, hr: 1.5, dA: 1.11, dB: 2, eC: 0.53, eD: 0.13, yD: 1.02, fa: 0.84, ra: 0.66, wr: 0.302, y0: 0.18, tw: 0.72, nose: 0.2, tail: 0.16, bz: -0.185, zf: 0.77, hl: 'wedge', st: 'vert' },
-  moderna: { L: 4.05, W: 0.875, hh: 0.85, hb: 0.97, hr: 1.45, dA: 1.03, dB: 2, eC: 0.57, eD: 0.14, yD: 1, fa: 0.83, ra: 0.66, wr: 0.315, y0: 0.16, tw: 0.7, nose: 0.2, tail: 0.16, bz: -0.135, zf: 0.8, hl: 'wedge', st: 'wide' },
-  economica: { L: 4.05, W: 0.87, hh: 0.91, hb: 1, hr: 1.52, dA: 1.06, dB: 1.95, eC: 0.59, eD: 0.13, yD: 1.02, fa: 0.82, ra: 0.65, wr: 0.308, y0: 0.19, tw: 0.76, nose: 0.2, tail: 0.16, bz: -0.145, zf: 0.82, hl: 'square', st: 'wide' },
+  citycar: { L: 3.65, W: 0.82, hh: 0.93, hb: 0.99, hr: 1.56, dA: 0.97, dB: 1.92, eC: 0.33, eD: 0.1, yD: 0.98, fa: 0.76, ra: 0.57, wr: 0.285, y0: 0.18, tw: 0.8, nose: 0.2, tail: 0.16, bz: -0.315, zf: 0.7, zd: -1.16, hl: 'wedge', st: 'vert' },
+  morbida: { L: 3.99, W: 0.85, hh: 0.87, hb: 1, hr: 1.5, dA: 1.11, dB: 2, eC: 0.53, eD: 0.13, yD: 1.02, fa: 0.84, ra: 0.66, wr: 0.302, y0: 0.18, tw: 0.72, nose: 0.2, tail: 0.16, bz: -0.185, zf: 0.72, zd: -1.2, hl: 'wedge', st: 'vert' },
+  moderna: { L: 4.05, W: 0.875, hh: 0.85, hb: 0.97, hr: 1.43, dA: 1.02, dB: 1.95, eC: 0.55, eD: 0.15, yD: 0.99, fa: 0.83, ra: 0.66, wr: 0.32, y0: 0.155, tw: 0.7, nose: 0.2, tail: 0.16, bz: -0.135, zf: 0.77, zd: -1.27, hl: 'wedge', st: 'wide' },
+  economica: { L: 4.05, W: 0.87, hh: 0.91, hb: 1, hr: 1.535, dA: 1.08, dB: 1.91, eC: 0.56, eD: 0.13, yD: 1.02, fa: 0.82, ra: 0.65, wr: 0.308, y0: 0.19, tw: 0.76, nose: 0.2, tail: 0.16, bz: -0.145, zf: 0.82, zd: -1.235, hl: 'square', st: 'wide' },
 };
 // due ruote: k tipo (scooter, vintage = scooter a marce, maxi, naked, sport, enduro); W semilarghezza (manubrio)
 const TWO = {
@@ -142,15 +142,15 @@ export const VEHICLES = [
   { k: 'maretta_3', n: 'Sagra Tre Porte', casa: 'Guado', d: 'utilitaria a tre porte', s: 'utilitaria', mod: 'maretta_3', o: { p3: true, bz: -0.42 }, gen: 'piccola', w: 1.2, tw: 1.21, m: 1080, tq: 0.312, fin: 5.71, cx: 0.9, mu: 1.05, br: 0.85, val: 9500, pal: 'piccole' },
   { k: 'pulce_4', n: 'Procione Quattro Zampe', casa: 'Fiaccola', d: 'citycar a trazione integrale', s: 'citycar', mod: 'pulce_4', o: { y0: 0.235, hr: 1.615, wr: 0.305, clad: true, rails: true }, gen: 'piccola', w: 1.05, tw: 1.06, zo: { centro: 0.6, porto: 0.6, colline: 2.6 }, m: 1120, tq: 0.342, fin: 5.73, cx: 1.01, mu: 1, br: 0.82, tr: 'int', val: 10500, pal: 'bosco' },
   { k: 'virgola', n: 'Virgola', casa: 'Fiaccola', d: 'utilitaria a cinque porte', s: 'morbida', gen: 'piccola', w: 4.35, tw: 4.39, m: 1090, tq: 0.293, fin: 5.74, cx: 0.91, mu: 1.03, br: 0.84, val: 7000, pal: 'piccole' },
-  { k: 'virgola_3', n: 'Virgola Tre Porte', casa: 'Fiaccola', d: 'utilitaria a tre porte', s: 'morbida', mod: 'virgola_3', o: { p3: true, bz: -0.29 }, gen: 'piccola', w: 1.5, tw: 1.51, m: 1050, tq: 0.262, fin: 5.92, cx: 0.89, mu: 1.02, br: 0.83, val: 5500, pal: 'piccole' },
-  { k: 'virgola_f', n: 'Virgola Consegne', casa: 'Fiaccola', d: 'furgonetta', s: 'morbida', mod: 'virgola_f', o: { p3: true, bz: -0.29, panel: true, cap: true }, gen: 'lavoro', w: 0.68, tw: 1.04, m: 1130, tq: 0.285, fin: 6, cx: 1.01, mu: 1, br: 0.83, voce: 'gasolio', val: 6500, pal: 'chiare' },
+  { k: 'virgola_3', n: 'Virgola Tre Porte', casa: 'Fiaccola', d: 'utilitaria a tre porte', s: 'morbida', mod: 'virgola_3', o: { p3: true, bz: -0.5 }, gen: 'piccola', w: 1.5, tw: 1.51, m: 1050, tq: 0.262, fin: 5.92, cx: 0.89, mu: 1.02, br: 0.83, val: 5500, pal: 'piccole' },
+  { k: 'virgola_f', n: 'Virgola Consegne', casa: 'Fiaccola', d: 'furgonetta', s: 'morbida', mod: 'virgola_f', o: { p3: true, bz: -0.5, panel: true, cap: true }, gen: 'lavoro', w: 0.68, tw: 1.04, m: 1130, tq: 0.285, fin: 6, cx: 1.01, mu: 1, br: 0.83, voce: 'gasolio', val: 6500, pal: 'chiare' },
   { k: 'clizia', n: 'Clizia', casa: 'Rinaldo', d: 'utilitaria moderna', s: 'moderna', gen: 'piccola', w: 3.6, tw: 3.63, m: 1110, tq: 0.361, fin: 5.42, cx: 0.86, mu: 1.09, br: 0.89, cyl: 3, val: 13000, pal: 'piccole' },
-  { k: 'clizia_e', n: 'Clizia Sottovoce', casa: 'Rinaldo', d: 'utilitaria elettrica', s: 'moderna', mod: 'clizia_e', gen: 'elettrica', w: 0.34, tw: 0.41, m: 1480, ev: { T: 260, P: 100 }, vl: 150, fin: 8.6, cx: 0.72, mu: 1.1, br: 0.95, cyl: 0, val: 21000, pal: 'elettriche' },
+  { k: 'clizia_e', n: 'Clizia Sottovoce', casa: 'Rinaldo', d: 'utilitaria elettrica', s: 'moderna', mod: 'clizia_e', gen: 'elettrica', w: 0.34, tw: 0.41, m: 1480, ev: { T: 260, P: 100 }, vl: 150, fin: 11.4, cx: 0.72, mu: 1.1, br: 0.95, cyl: 0, val: 21000, pal: 'elettriche' },
   { k: 'ciabatta', n: 'Ciabatta', casa: 'Focaccia', d: 'utilitaria economica', s: 'economica', gen: 'piccola', w: 2.93, tw: 2.95, m: 1080, tq: 0.342, fin: 5.61, cx: 0.93, mu: 1.02, br: 0.83, cyl: 3, val: 8000, pal: 'piccole' },
-  { k: 'ciabatta_r', n: 'Ciabatta Scarpone', casa: 'Focaccia', d: 'utilitaria rialzata', s: 'economica', mod: 'ciabatta_r', o: { y0: 0.235, hr: 1.585, wr: 0.32, clad: true, rails: true }, gen: 'piccola', w: 1.28, tw: 1.29, zo: { centro: 0.8, porto: 0.9, colline: 1.6 }, m: 1130, tq: 0.38, fin: 5.82, cx: 1, mu: 1.02, br: 0.85, cyl: 3, val: 10500, pal: 'cross' },
-  { k: 'refolo', n: 'Refolo', casa: 'WurstMobil', d: 'utilitaria seria', s: 'moderna', mod: 'refolo', o: { hr: 1.46, tw: 0.75 }, gen: 'piccola', w: 2.4, tw: 2.42, m: 1105, tq: 0.342, fin: 5.48, cx: 0.83, mu: 1.09, br: 0.89, cyl: 3, val: 13500, pal: 'base' },
-  { k: 'iarda', n: 'Iarda', casa: 'Tortora', d: 'utilitaria parca', s: 'morbida', mod: 'iarda', o: { hr: 1.51, tw: 0.76 }, gen: 'piccola', w: 1.8, tw: 1.82, m: 1090, tq: 0.38, fin: 5.57, cx: 1.12, mu: 1.05, br: 0.87, val: 12500, pal: 'piccole' },
-  { k: 'passeggiata', n: 'Passeggiata', casa: 'Opalina', d: 'utilitaria tranquilla', s: 'utilitaria', mod: 'passeggiata', o: { hr: 1.485, tw: 0.75 }, gen: 'piccola', w: 1.35, tw: 1.36, m: 1110, tq: 0.285, fin: 5.89, cx: 0.88, mu: 1.04, br: 0.85, val: 8500, pal: 'piccole' },
+  { k: 'ciabatta_r', n: 'Ciabatta Scarpone', casa: 'Focaccia', d: 'utilitaria rialzata', s: 'economica', mod: 'ciabatta_r', o: { y0: 0.235, hr: 1.6, wr: 0.32, clad: true, rails: true }, gen: 'piccola', w: 1.28, tw: 1.29, zo: { centro: 0.8, porto: 0.9, colline: 1.6 }, m: 1130, tq: 0.38, fin: 5.82, cx: 1, mu: 1.02, br: 0.85, cyl: 3, val: 10500, pal: 'cross' },
+  { k: 'refolo', n: 'Refolo', casa: 'WurstMobil', d: 'utilitaria seria', s: 'moderna', mod: 'refolo', o: { hr: 1.475, tw: 0.75, dA: 1.1, dB: 1.86, eC: 0.42, eD: 0.09, yD: 1.02, wr: 0.31, y0: 0.165, zd: -1.32 }, gen: 'piccola', w: 2.4, tw: 2.42, m: 1105, tq: 0.342, fin: 5.48, cx: 0.83, mu: 1.09, br: 0.89, cyl: 3, val: 13500, pal: 'base' },
+  { k: 'iarda', n: 'Iarda', casa: 'Tortora', d: 'utilitaria parca', s: 'morbida', mod: 'iarda', o: { hr: 1.53, tw: 0.76, dA: 0.88, dB: 1.76, eC: 0.36, fa: 0.78, bz: -0.13, zf: 0.8, zd: -1.29 }, gen: 'piccola', w: 1.8, tw: 1.82, m: 1090, tq: 0.38, fin: 5.57, cx: 1.12, mu: 1.05, br: 0.87, val: 12500, pal: 'piccole' },
+  { k: 'passeggiata', n: 'Passeggiata', casa: 'Opalina', d: 'utilitaria tranquilla', s: 'utilitaria', mod: 'passeggiata', o: { hr: 1.485, tw: 0.75, dA: 0.92 }, gen: 'piccola', w: 1.35, tw: 1.36, m: 1110, tq: 0.285, fin: 5.89, cx: 0.88, mu: 1.04, br: 0.85, val: 8500, pal: 'piccole' },
 ];
 // nome per intero, con la casa davanti: solo al concessionario (js/dealer.js); in strada, in garage e nelle missioni resta v.n
 export const nomeCasa = (v) => (v.casa && !v.n.startsWith(v.casa) ? v.casa + ' ' + v.n : v.n);
@@ -175,9 +175,9 @@ export function specOf(i) {
     drag: 0.5 * (P.W * 2 * P.hr) / (1.86 * 1.42) * (v.cx ?? (v.s === 'sport' || v.s === 'super' ? 0.82 : P.van || P.cargo ? 1.25 : 1)), roll: 190 * v.m / 1280,
     shiftTime: v.old ? 0.3 : v.big ? 0.4 : v.tq > 1.3 ? 0.09 : 0.18, L: v.L, W: v.W, H: v.H,
     // (gt65) solo se la voce li ha, così la scheda delle altre resta identica. Elettriche: una marcia, coppia piena da ferme (S.ev, js/car.js),
-    // recupero quando si alza il piede; tq vale solo per chi non legge S.ev (coppia riferita a quella del motore di serie, 345 Nm)
+    // recupero quando si alza il piede (lo stesso, 0,22 g, a ogni peso e rapporto); tq vale solo per chi non legge S.ev (coppia riferita a quella del motore di serie, 345 Nm)
     ...(v.rl && { redline: v.rl, limiter: v.rl + 200 }), ...(v.tr === 'int' && { awd: 0.42 }), ...(v.cyl !== undefined && { cyl: v.cyl }), ...(v.voce && { voce: v.voce }), ...(v.vl && { vlim: v.vl / 3.6 }),
-    ...(v.ev && { ev: v.ev, gears: [1], final: v.fin, rev: 1, idle: 0, redline: 16000, limiter: 16300, cvt: true, eb: 4, tq: v.ev.T / 345, used: 0.75, trac: 1.05, shiftTime: 0.01 }),
+    ...(v.ev && { ev: v.ev, gears: [1], final: v.fin, rev: 1, idle: 0, redline: 16000, limiter: 16300, cvt: true, eb: 0.0185 * v.m / v.fin, tq: v.ev.T / 345, used: 0.75, trac: 1.05, shiftTime: 0.01 }),
   });
 }
 

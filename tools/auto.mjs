@@ -30,7 +30,7 @@ console.log(`${path.basename(f)}: ${KB(f)}, forme ${nomi.join(' ')}, ruote ${Obj
 { const w = console.warn; console.warn = () => { }; si(PR.every((v) => A.autoDi({ ...v.P, hr: v.P.hr + 0.01 }) === null), 'misure cambiate e la forma del file si usa lo stesso'); console.warn = w; }
 PR.forEach((v, i) => { if (A.autoDi(v.P)) si(tutte(v).every((g, k) => g !== senza[i][k]), `${v.k}: arrivato il file, resta la forma del generatore`); });
 // chi prova ogni forma: i veicoli che la usano; se nessuno la usa, o le misure sono cambiate, un veicolo finto con le misure scritte nel file
-const usa = (v, k) => !v.hero && !v.two && !v.boat && !v.plane && v.P.mod === k, giusto = (v, k) => Object.entries(H.forme[k].P).every(([q, x]) => x === (typeof v.P[q] === 'boolean' ? +v.P[q] : v.P[q]));
+const usa = (v, k) => !v.hero && !v.two && !v.boat && !v.plane && v.P.mod === k, num = (x) => (typeof x === 'boolean' ? +x : x), giusto = (v, k) => Object.entries(H.forme[k].P).every(([q, x]) => num(x) === num(v.P[q]));
 function finto(k) {
   const b = VEHICLES[VEH.maretta], Pf = H.forme[k].P, P = { ...b.P, ...Pf, mod: k }; for (const q of ['p3', 'panel', 'clad', 'rails']) if (!(q in Pf)) delete P[q];
   const v = { ...b, k: 'prova di ' + k, P, mod: k, s: k, o: null, i: VEHICLES.length, L: P.L, W: P.W * 2, H: P.hr + 0.04 }; delete v.layout; delete v.spec; VEHICLES.push(v); return v;
@@ -58,7 +58,7 @@ const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davant
 const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
 for (const nome of FA) {
   qui = nome; const chi = VEHICLES.filter((v) => usa(v, nome)), buoni = chi.filter((v) => giusto(v, nome)), Pf = H.forme[nome].P;
-  for (const v of chi) if (!buoni.includes(v)) no(`${v.k} ha misure diverse da quelle del file, nel gioco resta il generatore: ` + Object.entries(Pf).filter(([k, x]) => x !== (typeof v.P[k] === 'boolean' ? +v.P[k] : v.P[k])).map(([k, x]) => `${k} file ${x} gioco ${v.P[k]}`).join(', '));
+  for (const v of chi) if (!buoni.includes(v)) no(`${v.k} ha misure diverse da quelle del file, nel gioco resta il generatore: ` + Object.entries(Pf).filter(([k, x]) => num(x) !== num(v.P[k])).map(([k, x]) => `${k} file ${x} gioco ${v.P[k]}`).join(', '));
   if (!chi.length && !process.argv[2]) no('nessun veicolo la usa');
   if (!buoni.length) buoni.push(finto(nome));
   if (!H.forme[nome].livelli.guidata) { const g = path.join(DIR, nome + '.bin'); if (!fs.existsSync(g)) { no(`manca la guidata ${path.relative(root, g)}`); continue; } if (nome === FA[0]) await attesa(nome, buoni[0]); try { A.leggiGuidata(nome, await leggi(g)); } catch (e) { no('guidata: ' + e.message); continue; } }
