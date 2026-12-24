@@ -3,7 +3,7 @@
 // velo di polvere e tetto nero si ricavano quindi dal colore stesso, con una regola sola, uguale per la stessa auto in sosta, nel traffico,
 // guidata o ammaccata. I colori scelti dal giocatore e quelli salvati restano come sono: qui si legge soltanto.
 
-export const PASTELLO = 0, METALLO = 1, OPACA = 2, PERLA = 3;   // opaca e perlata solo dalle elaborazioni (Tinta.finitura, js/models.js)
+export const PASTELLO = 0, METALLO = 1, OPACA = 2, PERLA = 3;   // perlata solo dalle elaborazioni (Tinta.finitura, js/models.js), opaca anche in qualche tavolozza
 // [colore, peso, finitura]
 const P = PASTELLO, M = METALLO;
 const STRADA = [['#eceae2', 20, P], ['#f2f4f5', 11, P], ['#0c0d10', 14, M], ['#141a22', 7, M], ['#b7babd', 14, M], ['#7b8084', 5, M], ['#43474c', 6, M], ['#a5191d', 4, P], ['#651a26', 4, M],
@@ -11,18 +11,30 @@ const STRADA = [['#eceae2', 20, P], ['#f2f4f5', 11, P], ['#0c0d10', 14, M], ['#1
 const VIVACI = [['#b5161a', 26, P], ['#0c0d10', 17, M], ['#f2f4f5', 14, P], ['#43474c', 11, M], ['#e0bc2a', 9, P], ['#1f4f9e', 12, M], ['#b7babd', 5, M], ['#c35a22', 4, P], ['#24402f', 2, M]];   // sportive e moto
 const SCURE = [['#0c0d10', 34, M], ['#43474c', 18, M], ['#b7babd', 14, M], ['#1b2a48', 14, M], ['#141a22', 10, M], ['#f2f4f5', 10, P]];                                                                   // ammiraglie
 const LAVORO = [['#f2f4f5', 45, P], ['#eceae2', 40, P], ['#b7babd', 6, M], ['#2b5a96', 3, M], ['#a5191d', 2, P], ['#7b8084', 4, M]];                                                                     // furgoni e cassonati
+// tavolozze delle auto disegnate (gt65, campo pal in js/vehicles.js): peso su 100 di ogni tinta
+const T0 = { bianco: ['#eceae2', P], freddo: ['#f2f4f5', P], nero: ['#0c0d10', M], neroblu: ['#141a22', M], argento: ['#b7babd', M], grigio: ['#7b8084', M], antracite: ['#43474c', M], rosso: ['#a5191d', P], scuro: ['#651a26', M], notte: ['#1b2a48', M],
+  blu: ['#2b5a96', M], polvere: ['#7fa6bd', M], giallo: ['#e0bc2a', P], lime: ['#b7c23a', M], bronzo: ['#b0a287', M], verde: ['#24402f', M], arancio: ['#c35a22', P], vivo: ['#c4141a', P], acceso: ['#2f78c8', M], sabbia: ['#c2b28c', P], militare: ['#4b5338', OPACA] };
+const PAL = Object.fromEntries(Object.entries({
+  base: { bianco: 15, freddo: 11, grigio: 9, antracite: 9, nero: 13, neroblu: 6, argento: 14, notte: 8, blu: 3, rosso: 4, scuro: 3, bronzo: 3, polvere: 2 },
+  piccole: { bianco: 22, freddo: 11, argento: 12, grigio: 6, antracite: 4, nero: 9, rosso: 9, scuro: 3, notte: 5, blu: 4, polvere: 7, giallo: 3, lime: 2, bronzo: 2, arancio: 1 },
+  cross: { bianco: 17, freddo: 8, grigio: 13, nero: 12, antracite: 8, arancio: 8, rosso: 7, blu: 7, lime: 3, bronzo: 9, polvere: 8 },
+  bosco: { bianco: 24, verde: 20, sabbia: 14, militare: 12, rosso: 10, argento: 12, polvere: 8 },
+  chiare: { bianco: 60, freddo: 25, argento: 6, grigio: 4, notte: 3, rosso: 2 },
+  elettriche: { freddo: 34, antracite: 18, nero: 18, acceso: 14, vivo: 10, argento: 6 },
+}).map(([k, q]) => [k, Object.entries(q).map(([c, w]) => [T0[c][0], w, T0[c][1]])]));
 const VERNICI = [[0x0b0c0f, M], [0xf2f2ee, P], [0xb3b6ba, M], [0x4b5056, M], [0xc41616, P], [0x7a1222, M], [0x1d4fa3, M], [0x8fc6e8, P], [0x1e6b3a, M], [0xe8b818, P], [0xe0661c, P], [0x5a2a6e, M]];   // quelle dell'officina e del concessionario
 const BICOLORI = new Set(['mini', 'crossover', 'suv']);   // forme che escono anche col tetto nero, una volta su sei
 
 const num = (s) => parseInt(s.slice(1), 16), somma = (T) => T.reduce((s, q) => s + q[1], 0);
 const h01 = (h) => { let x = Math.imul(h | 0, 0x9E3779B1); x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B); x ^= x >>> 13; x = Math.imul(x, 0xC2B2AE35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 const TAV = new Map(); for (const [s, , f] of [...STRADA, ...VIVACI, ...LAVORO]) TAV.set(num(s), f);
+for (const L of Object.values(PAL)) for (const [s, , f] of L) if (!TAV.has(num(s))) TAV.set(num(s), f);
 const FISSE = new Map(VERNICI);
 
 // colore di un veicolo nato in strada. h: numero dell'auto (la posizione, in sosta). Ogni canale si scosta al più di 1 su 255: non si vede,
 // ma due bianche hanno numeri diversi, e da lì polvere e tetto diversi. Il punto di mezzo (13: tinta esatta) è la vernice appena uscita dall'officina
 export function tintaStrada(v, h = 0) {
-  const T = v.vivid ? VIVACI : v.sober ? SCURE : v.pale ? LAVORO : STRADA; let x = h01(h * 3 + 11) * somma(T), c = T[0]; for (const q of T) if ((x -= q[1]) < 0) { c = q; break; }
+  const T = PAL[v.pal] || (v.vivid ? VIVACI : v.sober ? SCURE : v.pale ? LAVORO : STRADA); let x = h01(h * 3 + 11) * somma(T), c = T[0]; for (const q of T) if ((x -= q[1]) < 0) { c = q; break; }
   let n = Math.floor(h01(h * 5 + 71) * 26); if (n > 12) n++; const a = num(c[0]), k = (s, d) => { const y = ((a >> s) & 255) + d; return Math.min(255, Math.max(0, y)) << s; };
   return k(16, n % 3 - 1) | k(8, Math.floor(n / 3) % 3 - 1) | k(0, Math.floor(n / 9) - 1);
 }
@@ -38,7 +50,7 @@ function leggi(hex) {
 // v (voce di VEHICLES, facoltativa): le vecchie e i mezzi da lavoro sono più impolverati; tetto = quota sopra la quale la vernice è nera
 export function aspetto(hex, v = null) {
   const q = leggi(hex); _r.f = q.f; _r.tetto = 0;
-  _r.pol = v && v.old ? 0.17 + 0.18 * q.u : q.n < 0 || q.n === 13 ? 0.03 : v && (v.pale || v.big) ? 0.06 + 0.26 * q.u : 0.02 + 0.17 * q.u * q.u;
+  _r.pol = v && v.old ? 0.17 + 0.18 * q.u : q.n < 0 || q.n === 13 ? 0.03 : v && (v.pale || v.big || v.gen === 'lavoro') ? 0.06 + 0.26 * q.u : 0.02 + 0.17 * q.u * q.u;
   if (v && v.bici) _r.pol = 0;
   if (v && v.tettoNero && !v.col && Math.max(hex >> 16 & 255, hex >> 8 & 255, hex & 255) > 110 && (q.n < 0 || q.n % 5 !== 0)) _r.tetto = v.P.mod ? 9 : v.P.hr - 0.13;   // versioni sportive: il tetto nero è di serie su tutte le tinte chiare e accese, meno una su cinque. Nelle forme disegnate lo segna il file, lungo la fuga: 9 è una quota che la lamiera non raggiunge
   else if (v && BICOLORI.has(v.s) && !v.col && q.n >= 0 && q.n % 6 === 0) { const l = (hex >> 16 & 255) + (hex >> 8 & 255) + (hex & 255); if (l > 150) _r.tetto = v.P.hr - 0.13; }

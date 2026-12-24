@@ -6,7 +6,7 @@
 // menu e la scheda della mappa), il menu Compra / Vendi e lo sportello (dealDesk) che, con gli agganci di main.js, consegna il
 // veicolo comprato sulla strada davanti alla porta, registrato a tuo nome, e fa sparire quello venduto.
 import * as THREE from 'three';
-import { VEHICLES, VEH, specOf, driveModel, vehHi } from './vehicles.js?v=gt64';
+import { VEHICLES, VEH, specOf, driveModel, vehHi, nomeCasa } from './vehicles.js?v=gt64';
 import { carMatOwn } from './models.js?v=gt64';
 import { autoDi, chiediGuidata } from './auto.js?v=gt64';
 import { Car } from './car.js?v=gt64';
@@ -28,8 +28,8 @@ const POOL = {
   tutto: BUY.filter((v) => v.two),
 };
 export const TYPEN = { nuovo: 'Auto nuove', usato: 'Auto usate e d\'epoca', sport: 'Auto sportive e di lusso', moto: 'Moto', scooter: 'Scooter e moto', tutto: 'Moto e scooter' };
-const SEATS = { sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5 };
-export const seats = (i) => (VEHICLES[i].two ? 2 : SEATS[VEHICLES[i].s] || 5);
+const SEATS = { virgola_f: 2, sportm: 2, citycar: 4, mini: 4, scatola: 4, micro: 2, compatta: 5, berlina: 5, vecchia: 5, lusso: 5, coupe: 4, sport: 2, super: 2, muscle: 4, monovolume: 7, suv: 5, suvxl: 7, fuoristrada: 4, station: 5, giardinetta: 5, pickup: 5, pickup1: 2, formica: 2, furgone: 3, pulmino: 9, utilitaria: 5, morbida: 5, moderna: 5, economica: 5 };   // per scocca; una versione che ne ha un altro numero, con la sua chiave
+export const seats = (i) => (VEHICLES[i].two ? 2 : SEATS[VEHICLES[i].k] || SEATS[VEHICLES[i].s] || 5);
 // velocità massima indicativa (km/h, a passi di 5): una prova su un rettilineo piatto senza fine con la fisica vera di
 // js/car.js (gas a fondo, cambio automatico) finché la velocità non cresce più; fatta una volta per modello
 const VMAX = new Map(), FLAT = { surfaceAt: () => 0, groundAt: () => 0, nearColliders: () => [], smash: () => null, smashWall: () => null }, GAS = { thr: 1, brk: 0, steer: 0, hand: 0 };
@@ -46,24 +46,26 @@ export function topSpeed(i) {
 // colori: i dodici dell'officina, con il nome; otto proposti per stile (sportive vivaci, ammiraglie scure, furgoni chiari, d'epoca)
 export const COLS = [[0x0b0c0f, 'Nero'], [0xf2f2ee, 'Bianco'], [0xb3b6ba, 'Argento'], [0x4b5056, 'Grigio antracite'], [0xc41616, 'Rosso'], [0x7a1222, 'Bordeaux'],
   [0x1d4fa3, 'Blu'], [0x8fc6e8, 'Azzurro'], [0x1e6b3a, 'Verde'], [0xe8b818, 'Giallo'], [0xe0661c, 'Arancio'], [0x5a2a6e, 'Viola']];
-const STYLE = { vivid: [4, 9, 10, 6, 1, 0, 8, 7], sober: [0, 3, 2, 1, 6, 5, 8, 7], pale: [1, 2, 3, 6, 4, 0, 9, 8], old: [1, 7, 8, 5, 9, 10, 4, 2], base: [1, 0, 2, 3, 4, 6, 7, 8] };
-export const colorsOf = (i) => { const v = VEHICLES[i]; return STYLE[v.vivid ? 'vivid' : v.sober ? 'sober' : v.pale ? 'pale' : v.old ? 'old' : 'base'].map((k) => COLS[k][0]); };
+const STYLE = { vivid: [4, 9, 10, 6, 1, 0, 8, 7], sober: [0, 3, 2, 1, 6, 5, 8, 7], pale: [1, 2, 3, 6, 4, 0, 9, 8], old: [1, 7, 8, 5, 9, 10, 4, 2], base: [1, 0, 2, 3, 4, 6, 7, 8],
+  piccole: [1, 4, 7, 2, 0, 3, 9, 6], cross: [1, 3, 10, 4, 6, 7, 0, 2], bosco: [1, 8, 7, 4, 2, 3, 0, 10], chiare: [1, 2, 3, 6, 4, 0, 9, 8], elettriche: [1, 3, 0, 6, 4, 2, 7, 8] };   // le ultime: tavolozze delle auto disegnate (pal, js/tinte.js)
+export const colorsOf = (i) => { const v = VEHICLES[i]; return (STYLE[v.pal] || STYLE[v.vivid ? 'vivid' : v.sober ? 'sober' : v.pale ? 'pale' : v.old ? 'old' : 'base']).map((k) => COLS[k][0]); };
 export const colorName = (c) => (COLS.find((q) => q[0] === c) || [0, 'Su misura'])[1];
 const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
 // prezzi da listino: 14.490 €, 990 €
 const tag = (x, s) => Math.max(s * 3 - 10, Math.ceil(x / s) * s - 10);
 
 // l'assortimento di un concessionario, sempre lo stesso (seme dal negozio): tipo, veicoli con prezzo e colore in vetrina; il
-// primo è quello di punta (il più caro), che sta sulla pedana girevole
-export function stock(d) {
-  if (d._stock) return d._stock;
+// primo è quello di punta (il più caro), che sta sulla pedana girevole. visti (gt65): i modelli già esposti dai saloni prima di lui
+export function stock(d, visti = null) {
+  if (d._stock) return d._stock; if (SALONI.has(d.id)) return (d._stock = SALONI.get(d.id));
   const R = rng(d.id + '/stock'), moto = d.k === 'motorcycle', u = R();
   const type = moto ? (u < 0.35 ? 'moto' : u < 0.65 ? 'scooter' : 'tutto') : u < 0.16 ? 'sport' : u < 0.46 ? 'usato' : 'nuovo';
   const pool = POOL[type].slice(), n = Math.min(pool.length, moto ? 4 + Math.floor(R() * 3) : type === 'sport' ? 4 + Math.floor(R() * 3) : 5 + Math.floor(R() * 3)), got = [];
   while (got.length < n && pool.length) {   // per rarità: le più diffuse più spesso (ma qualcuna rara c'è)
-    let s = 0; for (const v of pool) s += v.w + 0.6; let x = R() * s, k = 0;
-    for (; k < pool.length - 1; k++) { x -= pool[k].w + 0.6; if (x <= 0) break; }
-    got.push(pool.splice(k, 1)[0]);
+    const L = visti && pool.some((v) => !visti.has(v)) ? pool.filter((v) => !visti.has(v)) : pool;
+    let s = 0; for (const v of L) s += v.w + 0.6; let x = R() * s, k = 0;
+    for (; k < L.length - 1; k++) { x -= L[k].w + 0.6; if (x <= 0) break; }
+    got.push(L[k]); if (visti) visti.add(L[k]); pool.splice(pool.indexOf(L[k]), 1);
   }
   const list = got.map((v) => {
     const used = type === 'usato', epoca = used && !!v.old, f = epoca ? span(R, 1.0, 1.4) : used ? span(R, 0.62, 0.8) : span(R, 0.98, 1.06), x = v.val * f;
@@ -71,6 +73,10 @@ export function stock(d) {
   }).sort((a, b) => b.p - a.p);
   return (d._stock = { type, n: TYPEN[type], moto, list: [list[0], ...list.slice(1).sort((a, b) => a.p - b.p)] });
 }
+// (gt65) i saloni di auto si dividono il catalogo, in ordine di id: ognuno espone prima i modelli che nessuno ha ancora, così con tante auto
+// ogni modello in vendita si trova da qualche parte. I saloni di moto restano com'erano. Una volta, all'avvio (js/main.js)
+const SALONI = new Map();
+export function saloni(L) { const visti = new Set(); for (const d of L.filter((q) => q.c === 'auto' && q.k !== 'motorcycle').sort((a, b) => (a.id < b.id ? -1 : 1))) SALONI.set(d.id, stock(d, visti)); }
 // valore dell'usato: registrato a tuo nome circa metà del valore, senza documenti un quarto; meno i danni (s: stato di js/damage.js).
 // L'usato in vendita parte da 0.62 del valore: comprare e rivendere subito non fa mai guadagnare
 // t: le elaborazioni montate (gt58): contano per un terzo di quanto sono costate (un sesto senza documenti)
@@ -85,7 +91,7 @@ export const specLine = (i) => `${VEHICLES[i].d} · ${topSpeed(i)} km/h · ${sea
 export function dealerCard(d) {
   const S = stock(d);
   return ['Ci entri a piedi dalla porta: alla scrivania il venditore ti fa vedere uno per uno i veicoli del salone.',
-    S.n + ': ' + S.list.map((q) => VEHICLES[q.i].n + ' ' + euro(q.p)).join(', ') + '.',
+    S.n + ': ' + S.list.map((q) => nomeCasa(VEHICLES[q.i]) + ' ' + euro(q.p)).join(', ') + '.',
     'Scegli il colore: il veicolo te lo consegnano sulla strada davanti alla porta, registrato a tuo nome (garage fino a 6).',
     `Compra anche il tuo ${S.moto ? 'scooter o la tua moto' : 'usato'}: circa metà del valore se è registrato a tuo nome, un quarto senza documenti, meno i danni.`];
 }
@@ -184,8 +190,8 @@ export function posterArt(g, W, H, S, q, sl, bg) {
   g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(sx, H * 0.865, W * (v.two ? 0.27 : 0.37), H * 0.035, 0, 0, 7); g.fill();
   silhouette(g, q.i, W * (v.two ? 0.3 : 0.17), H * 0.86, W * (v.two ? 0.5 : 0.72), hex(q.c), 'rgba(20,28,36,.88)', '#16181b');
   g.fillStyle = '#ffffff'; g.textBaseline = 'top'; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 6;
-  let fs = 54; const font = () => (g.font = `italic 800 ${fs}px system-ui,sans-serif`); font(); while (g.measureText(v.n).width > W - 48 && fs > 30) { fs -= 4; font(); }
-  g.fillText(v.n, 24, 20 + (54 - fs) * 0.5);
+  let fs = 54; const font = () => (g.font = `italic 800 ${fs}px system-ui,sans-serif`); font(); const nome = nomeCasa(v); while (g.measureText(nome).width > W - 48 && fs > 24) { fs -= 2; font(); }
+  g.fillText(nome, 24, 20 + (54 - fs) * 0.5);
   g.font = '600 26px system-ui,sans-serif'; g.globalAlpha = 0.9; g.fillText(sl, 26, 84); g.globalAlpha = 1;
   g.textAlign = 'right'; g.font = '800 38px system-ui,sans-serif'; g.fillStyle = '#ffe08a'; g.fillText((q.used ? '' : 'da ') + euro(q.p), W - 22, H - 58);
   g.shadowBlur = 0; g.textAlign = 'left'; g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6);
@@ -200,8 +206,8 @@ function priceTag(room, S, q, x, z, ny) {
   B.cyl(x, 0.01, z, 0.16, 0.02, '#2a2c30', false, 14); B.cyl(x, 0.5, z, 0.018, 1.0, '#b9bcc0', false, 8); room.round(x, z, 0.16);
   const m = canvasPlane(room, 256, 320, 0.36, 0.45, (g, W, H) => {
     g.fillStyle = '#f7f7f5'; g.fillRect(0, 0, W, H); g.fillStyle = '#1d232b'; g.fillRect(0, 0, W, 64);
-    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 800 34px system-ui,sans-serif'; g.fillText(v.n, W / 2, 34);
-    g.fillStyle = '#3a4048'; g.font = '600 21px system-ui,sans-serif'; g.fillText(v.d, W / 2, 96); g.fillText(topSpeed(q.i) + ' km/h · ' + seats(q.i) + ' posti', W / 2, 128);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = 34; const nf = () => (g.font = `italic 800 ${fs}px system-ui,sans-serif`), casa = v.casa && nomeCasa(v) !== v.n; nf(); while (g.measureText(v.n).width > W - 20 && fs > 18) { fs -= 2; nf(); } g.fillText(v.n, W / 2, casa ? 42 : 34); if (casa) { g.font = '600 17px system-ui,sans-serif'; g.fillText(v.casa, W / 2, 16); }
+    g.fillStyle = '#3a4048'; g.font = '600 21px system-ui,sans-serif'; g.fillText(v.d, W / 2, 96, W - 16); g.fillText(topSpeed(q.i) + ' km/h · ' + seats(q.i) + ' posti', W / 2, 128);
     g.fillText(q.epoca ? 'd\'epoca' : q.used ? 'usato garantito' : 'km zero', W / 2, 160);
     g.fillStyle = '#c41616'; g.font = '800 40px system-ui,sans-serif'; g.fillText(euro(q.p), W / 2, 230);
     g.fillStyle = '#8a9099'; g.font = '500 18px system-ui,sans-serif'; g.fillText('chiedi in sala', W / 2, 286);
@@ -540,7 +546,7 @@ export function dealerMenu(C, shop) {
   return {
     title: shop.n,
     tip: ['conc2', 'Scegli un veicolo: la camera te lo mostra. ' + (C.touch ? 'Toccando i cerchi' : 'Con ←→') + ' cambi colore; comprato, ti aspetta sulla strada davanti alla porta, registrato a tuo nome.', 10],
-    caption: () => (page === 'list' ? (done || S.n + ' · in vendita') : page === 'veh' ? VEHICLES[S.list[cur].i].n + ' · ' + colorName(cols[col]) : page === 'sell' ? 'Vendi un veicolo' : 'Vuoi venderlo?'),
+    caption: () => (page === 'list' ? (done || S.n + ' · in vendita') : page === 'veh' ? nomeCasa(VEHICLES[S.list[cur].i]) + ' · ' + colorName(cols[col]) : page === 'sell' ? 'Vendi un veicolo' : 'Vuoi venderlo?'),
     hint: () => (page === 'veh' ? '←→ colore · Invio compra · Esc indietro' : page === 'list' ? '↑↓ scegli · Invio guarda · Esc esci' : '↑↓ scegli · Invio conferma · Esc indietro'),
     back() { if (page === 'list') return false; if (page === 'sell1') page = 'sell'; else toList(); return true; },
     pal: () => (page === 'veh' ? { list: cols.map((c) => ({ c: hex(c), n: colorName(c) })), sel: col, pick: (k) => { col = k; const B = room(); if (B && B.paint) B.paint(cur, cols[col]); } } : null),
@@ -557,7 +563,7 @@ export function dealerMenu(C, shop) {
         L.push({ id: 'back', t: 'Indietro', p: 0, sub: 'Torna ai veicoli in vendita' }); return L;
       }
       if (page === 'sell1') { const r = sellRow(sel); return [{ id: 'sellok', t: 'Vendi ' + r.t, p: r.p, plus: true, sub: r.sub }, { id: 'sellno', t: 'Annulla', p: 0, sub: 'Lo tieni' }]; }
-      const L = S.list.map((q, n) => ({ id: 'v:' + n, t: VEHICLES[q.i].n, p: q.p, sub: specLine(q.i) + (q.epoca ? ' · d\'epoca' : q.used ? ' · usato' : '') }));
+      const L = S.list.map((q, n) => ({ id: 'v:' + n, t: nomeCasa(VEHICLES[q.i]), p: q.p, sub: specLine(q.i) + (q.epoca ? ' · d\'epoca' : q.used ? ' · usato' : '') }));
       L.push({ id: 'sell', t: 'Vendi un veicolo', p: 0, sub: S.moto ? 'Il tuo scooter o la tua moto' : 'Quello con cui sei arrivato o uno del garage' }, { id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
       return L;
     },

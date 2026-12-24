@@ -48,7 +48,7 @@ import { Heist } from './heist.js?v=gt64';
 import { holdItem, dropItem, sipArm } from './rooms.js?v=gt64';
 import { ShopMenu } from './shopmenu.js?v=gt64';
 import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt64';
-import { dealDesk, dealerCard } from './dealer.js?v=gt64';
+import { dealDesk, dealerCard, saloni } from './dealer.js?v=gt64';
 import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt64';
 import { SALONN, salonKind, salonInfo } from './salon.js?v=gt64';
 import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt64';
@@ -104,6 +104,7 @@ const GUNS = await fetch('data/armerie.json?v=' + V).then(r => r.ok ? r.json() :
 const DOORS = await fetch('data/negozi.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
 // case (tools/case.mjs, gt53): appartamenti in vendita e un rifugio per città; il portone si apre come le porte dei negozi
 const HOMES = await fetch('data/case.json?v=' + V).then(r => r.ok ? r.json() : []).catch(() => []);
+saloni(DOORS);   // che cosa vende ogni concessionario (js/dealer.js)
 DOORS.push(...HOMES);
 // attività (tools/attivita.mjs): gare, rampe dei salti unici, ceramiche nascoste, il cortile del Ricettatore
 const ACTD = await fetch('data/attivita.json?v=' + V).then(r => r.ok ? r.json() : null).catch(() => null);
