@@ -48,7 +48,9 @@ class Faro:
             if not (a.get('solo') and not s.K[a['solo']]): getattr(s, a['t'])(a)
         if hi and L.get('vetro', True): v = Falda(s.S, s.V, c1, (.7, 1), pm=10, col=VETRO); v.torce = 7; v.gonfia(c1, L.get('bombato', .006), .05); A.semina(v, s.V, np.arange(0, 1.5, .05), np.arange(.25, 1.3, .035), .03); v.fai(A.V)
     # ---- punti e linee sulla pelle
-    def scuro(s, col, pm=0): return col if pm in (1, 20, 23) or s.fume == 1 else tuple(c * s.fume for c in col)
+    def scuro(s, col, pm=0):   # col vetro fumé. Fra 135 e 165 un grigio con codice 2 di notte si accende tutto (è il faro intero del modello lontano): si passa sotto o sopra
+        if pm in (1, 20, 23) or s.fume == 1: return col
+        c = [x * s.fume for x in col]; m = max(c); k = (134 if m < 150 else 166) / m if pm == 2 and 134 < m < 166 else 1; return tuple(x * k for x in c)
     def pt(s, p): return s.A.p(p if isinstance(p[0], str) else ('d', *p[:2]))
     def sulla(s, P): return s.S.punto(s.V, s.V.a2(P))
     def linea(s, L, passo=.006):
