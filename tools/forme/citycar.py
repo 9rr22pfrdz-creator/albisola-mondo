@@ -25,10 +25,10 @@ TRATTI = {
         archi=(.014, .028, .032), labbro=(.016, .007),
         piega=dict(z=[(-1.7, .875), (-.6, .862), (.2, .850), (1.1, .820)], forte=.010, da=-1.74, a=1.12), solchi=[dict(z=[(-1.2, .68), (1.1, .66)], forte=-.007, alto=.085, da=-.95, a=.82)],
         fondo=.195,
-        cofano_filo=dict(d=[(.80, .075), (1.0, .082), (1.555, .082)], punti=[('t', .640, 1.618, .05), ('t', .545, 1.655, .08), ('t', .435, 1.690, .03), ('t', .22, 1.722, .2), ('t', 0, 1.735)], punta=1.555, angolo=('t', .435, 1.690)),
+        cofano_filo=dict(d=[(.80, .075), (1.0, .082), (1.545, .082)], punti=[('t', .640, 1.585, .05), ('t', .545, 1.648, .08), ('t', .435, 1.690, .03), ('t', .22, 1.722, .2), ('t', 0, 1.735)], punta=1.545, angolo=('t', .435, 1.690)),
         montante=[(-2, .074), (0, .074), (.25, .056), (.9, .054)],
         faro=[('f', 1.552, .690, .03), ('d', .68, .668, .04), ('d', .525, .668, .012), ('d', .430, .752, .012)],   # una scatola in piedi con un angolo solo tagliato, quello basso verso il centro
-        faro_giunto=1, muso_giunto=50,
+        faro_giunto=0, muso_giunto=50,
         faro_dentro=dict(giu=.030, fondo='cromo', pezzi=[   # riflettore a righe con la lampadina in vista e la freccia arancio nell'angolo (tools/auto_fari.py)
             dict(t='righe', n=9, dentro=.011), dict(t='perla', p=(.555, .752), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
             dict(t='zona', linea=[('d', .664, .69), ('d', .648, .80)], lato='fuori', fondo='ambra', giu=.010)]),
@@ -68,7 +68,7 @@ TRATTI = {
 }
 # la rialzata: archi, paraurti e cornici dei fari di plastica grigia, piastre chiare davanti e dietro, barre sul tetto, gomme scolpite
 _b = TRATTI['citycar']
-TRATTI['pulce_4'] = variante(_b, faro_dentro=dict(giu=.040, fondo='antracite', pezzi=[   # stesso contorno, dentro un proiettore solo, grande, su fondo scuro, e l'angolo di vetro chiaro
+TRATTI['pulce_4'] = variante(_b, muso_fuga=(.012, -.055), faro_dentro=dict(giu=.040, fondo='antracite', pezzi=[   # stesso contorno, dentro un proiettore solo, grande, su fondo scuro, e l'angolo di vetro chiaro
         dict(t='lente', p=(.560, .750), r=.058), dict(t='zona', linea=[('d', .672, .69), ('d', .655, .80)], lato='fuori', fondo='chiara', giu=.010)]),
     clad=dict(col=GRIGIO, largo=.046, sporge=.012), porta=dict(arco=.060), barre=dict(col=(204, 206, 210), alte=.068, larghe=.034), maniglia_col=GRIGIO, sottoporta=(.345, .340),
     muso_ap=[

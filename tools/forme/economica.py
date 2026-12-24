@@ -39,7 +39,7 @@ TRATTI = {
         faro=None, muso_giunto=50,
         fari=[dict(q=RETTANGOLO, fondo='antracite', giu=.034, pezzi=[   # riflettore a righe coricate con la lampadina in vista, le due barrette della casa verso il centro, freccia arancio nell'angolo
             dict(t='righe', linea=[('d', .560, .62), ('d', .553, .85)], lato='fuori', n=6, gira=90, dentro=.018), dict(t='perla', p=(.655, .735), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
-            dict(t='zona', linea=[('f', 1.648, .67), ('f', 1.638, .81)], lato='fuori', fondo='ambra', giu=.010),
+            dict(t='zona', linea=[('f', 1.648, .67), ('f', 1.638, .81)], lato='fuori', fondo='ambra', giu=.015),
             dict(t='guida', linea=[('d', .440, .768), ('d', .540, .770)], largo=.017, lontana=1), dict(t='guida', linea=[('d', .443, .708), ('d', .542, .706)], largo=.017, lontana=1)])],
         fanale=[('r', .62, .985, .02), ('r', .465, .975, .03), ('r', .452, .815, .03), ('r', .66, .795, .05), ('f', -1.80, .795, .05), ('f', -1.665, .820, .04), ('f', -1.655, .960, .04), ('f', -1.72, .985, .05)],
         portellone=[('r', .575, 1.400), ('r', .632, 1.22, .1), ('r', .655, .988)], portellone_giu=[('r', .642, .93, .05), ('r', .630, .80, .05), ('r', .605, .685, .06), ('r', .50, .612, .08), ('r', 0, .604)],
@@ -51,7 +51,7 @@ TRATTI = {
         sottoporta=(.250, .240),
         specchio=dict(p=(.940, 1.035, .715), l=(.205, .150, .160), col=PLAST),
         muso_ap=[
-            dict(q=[('d', 0, .575), ('d', .36, .575, .06), ('d', .43, .640, .04), ('d', .72, .650), ('f', 1.45, .664), ('f', 1.40, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
+            dict(q=[('d', 0, .575), ('d', .36, .575, .06), ('d', .43, .640, .04), ('d', .72, .650), ('f', 1.38, .664), ('f', 1.38, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
             dict(ovale=(0, .688, .038, .034), copie=[(dx, dy) for dx in (0, .142, .284) for dy in (.046, -.046)], col=BOCCA, giu=.026, ombra=.75),
             dict(q=[('d', 0, .392), ('d', .47, .390, .03), ('d', .53, .275, .03), ('d', 0, .270)], col=NERO, giu=.030, ombra=.8, stecche=[(.300, .012), (.332, .012), (.364, .012)], scol=(60, 62, 66)),
             dict(ovale=(.685, .395, .050, .046), col=NERO, giu=.018, ombra=.6),
@@ -70,7 +70,7 @@ TRATTI = {
         ),
 }
 # rialzata: paraurti in tinta con la fascia bassa nera e la piastra argento, archi squadrati e sottoporta di plastica, inserto sulle porte, barre dritte, cinque razze larghe
-TRATTI['ciabatta_r'] = variante(TRATTI['economica'],
+TRATTI['ciabatta_r'] = variante(TRATTI['economica'], muso_fuga=(.012, -.045),
     clad=dict(largo=.060, sporge=.014, quadro=3.2, col=GREZZO), barre=dict(col=(176, 178, 182), alte=.076, larghe=.032), sottoporta=(.335, .335),
     fianco_ap=[dict(q=[('f', -1.10, .28, .01), ('f', .80, .28, .01), ('f', .80, .395, .02), ('f', -.10, .470, .10), ('f', -.90, .520, .03), ('f', -.99, .50, .03)], col=GREZZO, giu=-.007, vicina=1)],
     muso_ap=[
