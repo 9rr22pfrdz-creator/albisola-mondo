@@ -49,7 +49,7 @@ TRATTI = {
         solchi=[dict(z=[(-1.0, .62), (-.3, .57), (.6, .52)], forte=-.024, alto=.13, da=-1.10, a=.70, sfuma=.55)],
         dorso_ap=[dict(q=[('t', 0, -1.39), ('t', .345, -1.375, .02), ('t', .318, -1.60, .05), ('t', 0, -1.63)], col=NERO, giu=.03, lontana=1, stecche=[(-1.445, .030), (-1.51, .030), (-1.575, .030)], spm=1, scol=BIANCO, sgiu=.05)],
         ala=dict(tipo='labbro', x=.75, lungo=.024, alto=.018, largo=.10, punta=1),
-        viste=((-.7, 3.1), -1.2),
+        viste=((-.7, 3.1), -1.2), creste=1,
         guidata=dict(torce=3.2, corda=.013, file=(.26, .34, .42, .52, .62, .72, .80, .87, .94)),
         ruota='sole5', larga_ruota=(.235, .295), ruota_dentro=(.142, .150), luce=.045, posti=2, motore='cen', canalina=0,
         lontana=dict(piatta=True, tol=.06, corda=.16)),
@@ -69,4 +69,4 @@ TRATTI['solleone_a'] = variante(TRATTI['solleone'], tetto_fine=-.395, vetri=None
         dict(q=[('t', 0, -1.30), ('t', .20, -1.29, .03), ('t', .155, -1.62, .05), ('t', 0, -1.64)], col=NERO, giu=.03, stecche=[(-1.35 - .058 * i, .028) for i in range(5)], spm=1, scol=BIANCO, sgiu=.05)],
     coperchio=[('t', 0, -.80), ('t', .40, -.86, .20), ('t', .72, -.655, .05), ('t', .62, -1.72, .12), ('t', 0, -1.78)],
     vicina=dict(torce=22, corda=.060),
-    guidata=dict(torce=6.6, corda=.023, tol=.0045, passo=2, arco=17, file=(.26, .36, .48, .62, .75, .90), muso=(.23, .31, .40, .50, .58, .67, .76, .84), coda=(.23, .32, .42, .52, .60, .67, .75, .84, .94, 1.1)))
+    guidata=dict(torce=6, corda=.021, tol=.0045, passo=2, arco=17, file=(.26, .36, .48, .62, .75, .90), muso=(.23, .31, .40, .50, .58, .67, .76, .84), coda=(.23, .32, .42, .52, .60, .67, .75, .84, .94, 1.1)))
