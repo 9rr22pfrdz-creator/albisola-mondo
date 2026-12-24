@@ -20,7 +20,7 @@ TRATTI = {
         coda=[(.12, .27), (.17, .18), (.24, .11), (.34, .062), (.46, .034), (.58, .022), (.70, .028), (.80, .038), (.90, .032), (.98, .008), (1.04, 0), (1.3, .2)], coda_curva=.22, coda_angolo=[(.2, .16), (.6, .17), (1.2, .15)],
         smusso=[(-2.33, .035), (-1.2, .05), (0, .055), (.8, .05), (1.2, .07), (1.7, .12), (2.3, .12)], spigolo_coda=.018, archi=(.008, .016, .022), labbro=(.014, .006),
         piega=dict(z=[(-2.05, .895), (-1.45, .838), (-.6, .775), (.3, .725), (1.1, .690), (1.9, .66)], forte=.011, da=-2.35, a=1.45),
-        solchi=[dict(z=[(-1.0, .50), (0, .44), (1.0, .40)], forte=-.020, alto=.13, da=-1.1, a=1.1, sfuma=.55)],
+        solchi=[dict(z=[(-1.0, .50), (0, .44), (1.0, .40)], forte=-.020, alto=.13, da=-1.9, a=1.9, sfuma=.5)],
         fondo=.15,
         cofano_filo=dict(d=[(.9, .085), (1.2, .095), (1.46, .115)], punti=[('t', .745, 1.62, .15), ('t', .665, 1.87, .15), ('t', .52, 2.045, .10), ('t', .28, 2.115, .15), ('t', 0, 2.135)], punta=1.46, angolo=('t', .52, 2.045)),
         montante=[(-2.33, .06), (-1.0, .055), (0, .045), (.9, .045)], muso_giunto=54, coda_giunto=126, coda_fuga=(.09, -.11),
@@ -43,5 +43,5 @@ TRATTI = {
         ruota='fessure3', larga_ruota=.24, ruota_dentro=.13, luce=.05, motore='ele', canalina=0,
         interni=dict(sedile=(168, 166, 160), bordi=(196, 194, 188), pannello=(150, 148, 143), inserto=(40, 41, 44), bracciolo=(120, 119, 115)),
         ala=[dict(tipo='labbro', x=.66, lungo=.034, alto=.030, largo=.10), dict(tipo='labbro', x=.42, z=-1.64, lungo=.030, alto=.012, largo=.12, col=LUCIDO)],
-        lontana=dict(piatta=True, tol=.045, corda=.11)),
+        lontana=dict(piatta=True, tol=.045, corda=.11, vano=.13)),
 }
