@@ -3,7 +3,7 @@
 // normali lisce calcolate dalla forma. Si disegna tutto nel sistema del velivolo (z avanti, y su, x a sinistra); i pezzi che si
 // muovono vanno in un raccoglitore a parte col loro perno, e per la versione ferma o lontana si fondono con il resto.
 import * as THREE from 'three';
-import { lin, GLASS_PM } from './models.js?v=gt63';
+import { lin, GLASS_PM } from './models.js?v=gt64';
 
 export const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, mix: (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k] };
 const { sub, add, mul, dot, cross, norm } = v3, mix = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), DEG = Math.PI / 180;

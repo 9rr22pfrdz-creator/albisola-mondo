@@ -4,9 +4,9 @@
 // veicolo: niente shader nuovi da compilare. L'altezza: tutto il modello scende di rideY (chi lo posiziona somma M.rideY alla quota) e
 // le ruote salgono di altrettanto, così restano a terra e chi è seduto dentro scende con la scocca.
 import * as THREE from 'three';
-import { VEHICLES, wheelGeo } from './vehicles.js?v=gt63';
-import { lin, GLASS, GLASS_T } from './models.js?v=gt63';
-import { cleanTune, RIMS, NEON, FLAME } from './tuning.js?v=gt63';
+import { VEHICLES, wheelGeo } from './vehicles.js?v=gt64';
+import { lin, GLASS, GLASS_T } from './models.js?v=gt64';
+import { cleanTune, RIMS, NEON, FLAME } from './tuning.js?v=gt64';
 
 const RIDE = { '-2': -0.07, '-1': -0.04, 0: 0, 1: 0.07 };   // l'arco ruota ha 9 cm di gioco: rasoterra la gomma ci sta ancora
 const HERO = { L: 4.22, W: 0.89, hr: 1.4, yD: 1.0, eC: 0.52, eD: 0.1, y0: 0.2, spoiler: 'roof' };   // la Maestrale (js/models.js) nella forma delle altre

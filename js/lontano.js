@@ -7,10 +7,10 @@
 // Passaggio: segna(i, j, true) fa sparire il riquadro lontano a retino in mezzo secondo sopra quello vero già pronto (this.data, un byte per
 // riquadro: 0 si vede, 255 non c'è più). Le mesh gemelle che sfumano si disegnano solo in quel mezzo secondo: il resto del tempo niente discard.
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt63';
-import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt63';
-import { chiomaDi, SPECIE } from './alberi.js?v=gt63';
-import { seme } from './facciate.js?v=gt63';
+import { DN } from './daynight.js?v=gt64';
+import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt64';
+import { chiomaDi, SPECIE } from './alberi.js?v=gt64';
+import { seme } from './facciate.js?v=gt64';
 
 // le ombre del sole arrivano a 70 m: negli ultimi 10 si spengono piano invece di finire su una riga netta che corre davanti all'auto
 { const C = THREE.ShaderChunk, r = 'return mix( 1.0, shadow, shadowIntensity );'; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(r, 'vec2 orlo = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.14, min( orlo.x, orlo.y ) ) );'); }
