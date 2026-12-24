@@ -1743,7 +1743,7 @@ export class World {
       // insegna col nome della marca: sulla fascia (lato lungo) e sul totem
       const tex = this._signTex(txt, c1, c2);
       const sign = (pts) => { const gq = new THREE.BufferGeometry(); gq.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); gq.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)); gq.computeVertexNormals(); const m = new THREE.Mesh(gq, tex.mat); group.add(m); };
-      const sw = Math.min(L * 0.5, 7), sh = Math.min(0.6, sw / tex.asp);
+      const sw = Math.min(L * 0.5, 7, 0.6 * tex.asp), sh = sw / tex.asp, th = Math.min(1.2, 1.5 / tex.asp) / 2, yt = 5.2;   // le lettere non si allargano né si schiacciano (gt64)
       for (const s of [-1, 1]) {   // due facce lunghe, testo leggibile da fuori
         const v0 = s * (hW + 0.03), u0 = s * sw / 2, u1 = -s * sw / 2, y0 = y + 0.35 - sh / 2, y1 = y + 0.35 + sh / 2;
         sign([...P0(u0, v0, y0), ...P0(u1, v0, y0), ...P0(u1, v0, y1), ...P0(u0, v0, y0), ...P0(u1, v0, y1), ...P0(u0, v0, y1)]);
@@ -1753,8 +1753,8 @@ export class World {
         prism(tx - ux * 0.8, tz - uz * 0.8, tx + ux * 0.8, tz + uz * 0.8, 0.2, g - 0.2, g + 6.0, g - 0.2, g + 6.0, col, col, true, true);
         for (const s of [-1, 1]) {
           const ox = vx * s * 0.22, oz = vz * s * 0.22, a0 = s * 0.75, a1 = -s * 0.75;
-          sign([tx + ux * a0 + ox, g + 4.6, tz + uz * a0 + oz, tx + ux * a1 + ox, g + 4.6, tz + uz * a1 + oz, tx + ux * a1 + ox, g + 5.8, tz + uz * a1 + oz,
-            tx + ux * a0 + ox, g + 4.6, tz + uz * a0 + oz, tx + ux * a1 + ox, g + 5.8, tz + uz * a1 + oz, tx + ux * a0 + ox, g + 5.8, tz + uz * a0 + oz]);
+          sign([tx + ux * a0 + ox, g + yt - th, tz + uz * a0 + oz, tx + ux * a1 + ox, g + yt - th, tz + uz * a1 + oz, tx + ux * a1 + ox, g + yt + th, tz + uz * a1 + oz,
+            tx + ux * a0 + ox, g + yt - th, tz + uz * a0 + oz, tx + ux * a1 + ox, g + yt + th, tz + uz * a1 + oz, tx + ux * a0 + ox, g + yt + th, tz + uz * a0 + oz]);
         }
         t.coll.push({ c: [tx, tz, 0.8] });
       }
