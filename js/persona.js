@@ -163,10 +163,11 @@ export class Body {
     const hb = qnl([0, 0, 0, 1], I, hq, 0.85); W[BI.hips] = hb; W[BI.sp3] = cq; W[BI.sp1] = qnl([0, 0, 0, 1], hb, cq, 0.35); W[BI.sp2] = qnl([0, 0, 0, 1], hb, cq, 0.7); W[BI.head] = dq; W[BI.neck] = qnl([0, 0, 0, 1], cq, dq, 0.45);
     // posizioni del busto con queste rotazioni
     const P = this.PP || (this.PP = this.LQ.map(() => [0, 0, 0])), fk = (n) => { const b = B[BI[n]]; P[BI[n]] = add(P[b.p], qrot(W[b.p], b.o)); }; P[BI.hips] = H; fk('sp1'); fk('sp2'); fk('sp3'); const C0 = add(P[BI.sp3], qrot(cq, this.chestK));
-    this.CU = [C0, cq]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else this.dk = 0;
+    const PT = w && w.clip && w.porta; this.CU = [C0, cq]; if (PT && this.bs) for (const i of [0, 2]) H[i] += this.bs[i]; if (w && w.roof) this.duck(w.roof, H, W, fk, P); else { this.dk = 0; if (PT) { P[BI.hips] = H; for (const n of ['sp1', 'sp2', 'sp3', 'neck', 'head']) fk(n); } } if (PT) this.busto(PT, H, W, fk, P); else this.bs = null;
+    if (!PT) this.sc = null;
     for (const [a, f, s, sx] of [['la', 'lf', 'R', -1], ['ra', 'rf', 'L', 1]]) {   // braccia: il pugno va dove lo tiene il burattino
       W[BI['clav' + s]] = W[BI.sp3]; fk('clav' + s); fk('uarm' + s); const uq = m(cq, e(J[a])), fist = add(add([sx * OLD.sh[0], OLD.sh[1], 0], qrot(e(J[a]), [0, -OLD.up, 0])), qrot(m(e(J[a]), e(J[f])), [0, -OLD.fore, 0])), T = add(C0, qrot(cq, fist));
-      const hx = qrot(uq, [1, 0, 0]), r = ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, hx, -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
+      const hx = qrot(uq, [1, 0, 0]), r = PT ? this.scosta(PT, s, P[BI['uarm' + s]], T, hx) : ik2(P[BI['uarm' + s]], T, this.l('fore' + s), this.l('hand' + s) + PALM, hx, -1); W[BI['uarm' + s]] = r[0]; W[BI['fore' + s]] = W[BI['hand' + s]] = r[1];
       const mn = w && w.clip && w.mani && w.mani[sx]; if (mn) {   // (gt60) mano appoggiata su un bordo (js/parkour.js): p centro del palmo, F verso delle dita, N verso del palmo, k quanto
         const F = nrm(mn.F), x = nrm(sub(mn.N, F.map((v) => v * dot(mn.N, F)))).map((v) => v * -sx), y = [-F[0], -F[1], -F[2]], q = qbas(x, y, cross(x, y)), v = ik2(P[BI['uarm' + s]], add(mn.p, F, -PALM), this.l('fore' + s), this.l('hand' + s), hx, -1);
         qnl(W[BI['uarm' + s]], W[BI['uarm' + s]], v[0], mn.k); W[BI['fore' + s]] = qnl([0, 0, 0, 1], r[1], v[1], mn.k); W[BI['hand' + s]] = qnl([0, 0, 0, 1], r[1], q, mn.k); }
@@ -183,6 +184,24 @@ export class Body {
     }
     for (let i = 0; i < this.n; i++) { const b = B[i]; if (/^(fing|tip|thumb)/.test(b.n)) continue; if (b.p < 0) copyq(O.Q[i], W[i]); else qmul(O.Q[i], qinv(W[b.p]), W[i]); }
     O.H[0] = H[0] / this.legL; O.H[1] = (H[1] - this.hipY) / this.legL; O.H[2] = H[2] / this.legL; return O;
+  }
+  // (gt66) la testa e le spalle non passano la portiera aperta O (js/board.js, pannello): il bacino si sposta di qua, coi piedi fermi dove sono
+  busto(O, H, W, fk, P) {
+    let e = O.oltre(add(P[BI.head], qrot(W[BI.head], [0, 0.09, 0.02])), 0.13, true); for (const s of ['R', 'L']) { fk('clav' + s); fk('uarm' + s); e = Math.max(e, O.oltre(P[BI['uarm' + s]], 0.075, true)); }
+    const b0 = this.bs || (this.bs = [0, 0, 0]), n = O.n, s0 = b0[0] * n[0] + b0[2] * n[2], b = clamp((s0 + e) * O.k, 0, 0.35), k = this.first ? 1 : Math.min(1, 0.03 / (Math.hypot(n[0] * b - b0[0], n[2] * b - b0[2]) || 1)); let d = 0;
+    for (const i of [0, 2]) { const q = (n[i] * b - b0[i]) * k; b0[i] += q; H[i] += q; d += Math.abs(q); } if (d > 0) { P[BI.hips] = H; for (const q of ['sp1', 'sp2', 'sp3', 'neck', 'head']) fk(q); }
+  }
+  // e un braccio non ne passa mai il pannello: se il palmo o le dita ci finiscono dentro tornano di qua
+  // quanto basta, e il gomito gira attorno alla linea spalla-mano fino a dove trova posto. Pugno in T, spalla in A, h asse del gomito
+  scosta(O, s, A, T, h) {
+    const L1 = this.l('fore' + s), L2 = this.l('hand' + s), M = this.sc || (this.sc = {}), m = M[s] || (M[s] = { d: [0, 0, 0], g: 0 }), n = O.n;
+    const prova = (d, g) => {   // quanto resta oltre, col pugno riportato indietro di d e il gomito girato di g
+      const q = add(T, d), r = ik2(A, q, L1, L2 + PALM, g ? qrot(qax(...nrm(sub(q, A)), g), h) : h, -1), a = qrot(r[0], [0, -1, 0]), b = qrot(r[1], [0, -1, 0]), E = add(A, a, L1), pt = (k, r) => O.oltre(add(E, b, k), r);
+      return { r, mano: Math.max(pt(L2, 0.035), pt(L2 + PALM, 0.035), pt(L2 + 0.17, 0.02)), gomito: Math.max(O.oltre(E, 0.05), pt(L2 * 0.33, 0.045), pt(L2 * 0.66, 0.04), O.oltre(add(A, a, L1 * 0.6), 0.05)) };
+    };
+    const v3 = (k) => [n[0] * k, 0, n[2] * k]; let d = 0, g = 0, e = prova(v3(0), 0); for (let i = 0; i < 4 && e.mano > 0.002; i++) { d = Math.min(0.45, d + e.mano); e = prova(v3(d), 0); }
+    if (e.gomito > 0.002) { let best = e.gomito; for (let i = 1; i <= 12 && best > 0.002; i++) for (const q of [i * 0.15, -i * 0.15]) { const v = Math.max(prova(v3(d), q).gomito, 0); if (v < best - 0.004) { best = v; g = q; } } }
+    const v = this.first ? 9 : 1, D = sub(v3(d * O.k), m.d), l = len(D); if (l > 0) m.d = add(m.d, D, Math.min(1, 0.07 * v / l)); m.g += clamp(g * O.k - m.g, -0.2 * v, 0.2 * v); return prova(m.d, m.g).r;
   }
   // la testa (coi capelli o il cappello) non passa mai il tetto di un veicolo. R (js/occupants.js, roofOver): at(x, z) = quota del
   // soffitto nello spazio dell'eroe, sit 0..1. In piedi ci si china: bacino e schiena in avanti, mento al petto; da seduti ci si reclina e

@@ -93,6 +93,15 @@ for (const k of CHI.filter((k) => !VEHICLES[VEH[k]].big)) {
   for (const [S, a] of [[S0, 0], [applyTune(S0, { dri: 2 }, v), 1]]) { const c = mk(S, { v: 70, a }), A = []; for (let i = 1; i <= 180; i++) { passo(c, { thr: 1, steer: -1 }); if (i % 60 === 0) A.push(der(c)); } let t = 0; while (t < 4 && der(c) < -6 && c.kmh > 20) { passo(c, { thr: 0.6, steer: 1 }); t += DT; } r += A.map((q) => n1(q, 0)).join('') + ' chiusa in' + n1(t, 2) + ' a' + n1(c.kmh, 0) + ' km/h     '; }
   console.log('     ' + k.padEnd(12) + r);
 }
+console.log('\n   (gt66) coda con gli aiuti, gas e sterzo a fondo da 60 / 100 / 150 km/h: deriva massima in 4 s, poi secondi per tornare dritta alzando il gas o solo raddrizzando; deriva massima in un minuto di comandi a caso');
+for (const k of CHI) {   // le trazioni posteriori sopra i 240 W/kg si allargano di una decina di gradi e rientrano da sole; quelle normali no; nessuna si gira
+  const S = specOf(VEH[k]), forti = ['solleone', 'solleone_a'].includes(k); let r = '', ok = true;
+  for (const v of [60, 100, 150]) { let mx = 0; const T = []; for (const g of [0, 1]) { const c = mk(S, { v }); for (let i = 0; i < 240; i++) { passo(c, { thr: 1, steer: -1 }); mx = Math.max(mx, Math.abs(der(c))); } let t = 0; while (t < 3 && (Math.abs(der(c)) > 3 || Math.abs(c.r) > 0.15)) { passo(c, { thr: g }); t += DT; } T.push(t); }
+    if (forti ? mx < 7.5 || mx > 14 : mx > 7) ok = false; if (Math.max(...T) > 0.8) ok = false; r += n1(mx, 0) + n1(T[0], 2) + n1(T[1], 2) + '   '; }
+  const c = mk(S, { v: 60 }), o = {}; let s = 7, mx = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 3600; i++) { if (i % 19 === 0) { const q = rnd(), w = rnd(); o.thr = q < 0.75 ? 1 : q < 0.85 ? rnd() : 0; o.brk = q > 0.92 ? 1 : 0; o.steer = w < 0.25 ? 0 : w < 0.85 ? Math.sign(rnd() - 0.5) : rnd() * 2 - 1; } passo(c, o); if (c.u > 5) mx = Math.max(mx, Math.abs(der(c))); }
+  if (mx > 22) ok = false; console.log(esito(ok, k.padEnd(12)) + r + n1(mx, 0));
+}
 console.log('\n   sgommata da fermi, gas e freno, sterzo a sinistra: gradi/s dopo 0,5 / 1 / 2 s, giri %, metri spostati in 3 s; poi via il freno: km/h dopo 0,5 / 1 / 2 s (e da fermi senza sgommare)');
 for (const k of CHI.concat(CHI.includes('ponente') ? ['ponente+awd'] : [])) {
   const [q, w] = k.split('+'), v = VEHICLES[VEH[q]], S = w ? applyTune(specOf(VEH[q]), { awd: 1 }, v) : specOf(VEH[q]), c = mk(S); let A = [], ok = true, g = 0; for (let i = 0; i < 30; i++) passo(c, {});

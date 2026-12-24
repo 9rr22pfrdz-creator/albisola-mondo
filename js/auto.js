@@ -64,7 +64,7 @@ function parti() {
 }
 // quelle che nessuno usa da cinque minuti se ne vanno (con le geometrie: quandoGuidata)
 export function liberaGuidate() {
-  for (const [k, q] of GUIDE) if (q.F && ORA() - q.usata > SCADE) { GUIDE.delete(k); const m = FILE.H.forme[k]; for (const [c, g] of FILE.g) if (c.endsWith('|g|' + m.impronta)) { g.dispose(); FILE.g.delete(c); } avvisa(CAMBI, k); }
+  for (const [k, q] of GUIDE) if (q.F && ORA() - q.usata > SCADE) { GUIDE.delete(k); for (const [c, g] of FILE.g) if (c.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(c); } avvisa(CAMBI, k); }
 }
 export const orologioAuto = (f) => { ORA = f; };   // per le prove
 export const statoGuidate = () => [...GUIDE].map(([k, q]) => [k, q.F ? 'c\'è' : q.no ? 'sbagliata' : q.va ? 'in arrivo' : 'aspetta', q.prove || 0]);
@@ -121,15 +121,18 @@ function monta(E, vetri) {
 }
 // i pezzi di un gruppo { meta, intero }: la metà che c'è, il suo specchio, e quello che non è simmetrico
 function gruppo(q, scala, F) { if (!q) return []; const m = blocco(q.meta, scala, F), n = blocco(q.intero, scala, F), E = [], extra = {}; if (m) E.push({ b: m, ...extra }, { b: m, s: true, ...extra }); if (n) E.push({ b: n, ...extra }); return E; }
+// le geometrie già montate, per nome. (gt66) Nella chiave c'è tutto quello che le cambia: di quale forma sono (m.k, il nome nel file: due
+// versioni con le stesse misure hanno la stessa impronta ma non lo stesso alettone), il livello, il lato, le scale, il colore
 const una = (k, f) => { let g = FILE.g.get(k); if (!g) FILE.g.set(k, g = f()); return g; };
 
 // ruota di una forma: cerchio di serie o colorato (rim, esadecimale), lato side; centrata nell'origine, asse x
 // post: ruota dietro, che può essere più larga di quella davanti (m.att.ruote)
-const ruotaE = (m, P, liv, side, rim, t, post) => { const R = FILE.H.ruote[m.ruota]; return { b: blocco(R.livelli[liv], R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, rim: rim ? new THREE.Color(rim) : null, t, asse: !!t, fermo: true }; };
+const scalaR = (m) => FILE.H.ruote[m.ruota].scala || m.scala;
+const ruotaE = (m, P, liv, side, rim, t, post) => { const R = FILE.H.ruote[m.ruota]; return { b: blocco(R.livelli[liv], scalaR(m)), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, rim: rim ? new THREE.Color(rim) : null, t, asse: !!t, fermo: true }; };
 const largoRuota = (m, post) => { const R = m.att.ruote || {}, q = (post && R.post) || R.ant; return (q && q.larg) || 0.2; };
-export const ruotaAuto = (m, P, liv, side, rim, post = false) => una(['r', m.ruota, P.wr, largoRuota(m, post), liv, side, rim || ''].join('|'), () => monta([ruotaE(m, P, liv, side, rim, undefined, post)], []));
+export const ruotaAuto = (m, P, liv, side, rim, post = false) => una(['r', m.ruota, scalaR(m), P.wr, largoRuota(m, post), liv, side, rim || ''].join('|'), () => monta([ruotaE(m, P, liv, side, rim, undefined, post)], []));
 // la pinza del freno: sterza con la ruota ma non gira; null se il disegno non ce l'ha
-export function pinzaAuto(m, P, side, post = false) { const R = FILE.H.ruote[m.ruota]; return R.pinza && R.pinza.ni ? una(['p', m.ruota, P.wr, largoRuota(m, post), side].join('|'), () => monta([{ b: blocco(R.pinza, R.scala || m.scala), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, fermo: true }], [])) : null; }
+export function pinzaAuto(m, P, side, post = false) { const R = FILE.H.ruote[m.ruota]; return R.pinza && R.pinza.ni ? una(['p', m.ruota, scalaR(m), P.wr, largoRuota(m, post), side].join('|'), () => monta([{ b: blocco(R.pinza, scalaR(m)), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, fermo: true }], [])) : null; }
 // scocca di un livello. guidata: da sola (ruote e alettone di serie sono oggetti a parte), e finché il suo file non c'è è la vicina; vicina e
 // lontana: tutto in un pezzo
 export function scoccaAuto(m, P, liv, vetri) {
@@ -139,9 +142,9 @@ export function scoccaAuto(m, P, liv, vetri) {
   return monta(E, vetri);
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è
-export function alaDiSerie(m) { const F = guida(m), L = F ? livello(m, 'guidata') : m.livelli.vicina, E = gruppo(L.parti && L.parti.ala, m.scala, F || FILE); return E.length ? una('ala|' + (F ? 'g|' : 'v|') + m.impronta, () => monta(E, [])) : null; }
+export function alaDiSerie(m) { const F = guida(m), L = F ? livello(m, 'guidata') : m.livelli.vicina, E = gruppo(L.parti && L.parti.ala, m.scala, F || FILE); return E.length ? una('ala|' + (F ? 'g|' : 'v|') + m.k, () => monta(E, [])) : null; }
 // i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro e un codice che non è di finestrino. [] se la forma non li ha
-export function lentiAuto(m) { const F = guida(m), L = F && livello(m, 'guidata'), E = F ? gruppo(L.parti && L.parti.lenti, m.scala, F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.impronta, () => monta([e], { 10: 7.2 }))); }
+export function lentiAuto(m) { const F = guida(m), L = F && livello(m, 'guidata'), E = F ? gruppo(L.parti && L.parti.lenti, m.scala, F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.k, () => monta([e], { 10: 7.2 }))); }
 // mezza carreggiata davanti e dietro
 export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || x, post: (R && R.post && R.post.x) || x }; }
 
