@@ -28,7 +28,7 @@ export function layoutOf(i) {
   if (v.layout) return v.layout;
   const P = v.P, F = P.L / 2, R = -F, W = P.W, hf = P.hh - P.nose * 0.55, tt = P.yD - P.tail * 0.5 - (P.bed ? 0.1 : 0);
   const bz = P.bz ?? F - (P.dB + (P.L - P.eC - P.dB) * (P.van ? (P.bus ? 0.06 : 0.2) : P.bed ? 0.9 : 0.42)), d1 = P.zf ?? F - P.dA - 0.12, d3 = P.zd ?? R + P.eC + 0.2;
-  const doors = P.two ? [] : P.van || P.bed ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
+  const doors = P.two ? [] : P.van || P.bed || P.p3 ? [[bz, d1]] : [[bz, d1], [Math.min(d3, bz - 0.9), bz]];
   const L = { F, R, W, y0: P.y0, hb: P.hb, hr: P.hr, eng: [0, Math.max(P.hh, P.hb) * 0.95, P.dA > 0.5 ? F - Math.min(1.0, P.dA * 0.55) : F - 0.5],
     hood: P.dA > 0.45 && !P.two ? { z0: F - P.dA + 0.04, z1: F - 0.06, y: P.hh - 0.14 } : null,
     doors: doors.filter(([a, b]) => b - a > 0.4), dy: [P.y0 + (P.clad ? 0.21 : 0.14), P.hr - 0.08],   // sotto la portiera resta il sottoporta (js/vehicles.js)
