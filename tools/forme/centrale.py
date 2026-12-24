@@ -33,7 +33,7 @@ TRATTI = {
         vetri=dict(sopra=[(-1.2, .016), (-.3, .014), (.1, .014), (.45, .040), (1.0, .045)], coda=[(-1.02, .012), (-.88, .004)], cornice=(.013, .040), montante=.03, telaio=.004, divisori=[]),
         porta=dict(y=.235, raggio=.05, arco=.05), maniglie=[dict(filo=(.13, .745, .17, .028))], sottoporta=(.212, .200), specchio=dict(p=(1.0, .935, .60), l=(.20, .11, .15)),
         fianco_ap=[
-            dict(q=[('f', -.270, .772, .01), ('f', -.60, .806, .3), ('f', -.930, .808, .07), ('f', -.980, .68, .09), ('f', -.935, .53, .12), ('f', -.80, .392, .10), ('f', -.560, .345, .01), ('f', -.665, .56, .16), ('f', -.50, .705, .25)], pm=1, col=BIANCO, giu=.070, rampa=('z', -.27, -.78), mpm=1, muro=BIANCO, lontana=1),
+            dict(q=[('f', -.270, .772, .01), ('f', -.60, .806, .3), ('f', -.930, .808, .07), ('f', -.980, .68, .09), ('f', -.935, .53, .12), ('f', -.80, .392, .10), ('f', -.560, .345, .01), ('f', -.665, .56, .16), ('f', -.50, .705, .25)], pm=1, col=BIANCO, giu=.070, rampa=('z', -.27, -.78), mpm=1, muro=BIANCO),
             dict(q=[('f', -.735, .725, .05), ('f', -.800, .785, .05), ('f', -.900, .780, .06), ('f', -.950, .68, .08), ('f', -.905, .54, .12), ('f', -.78, .418, .12), ('f', -.620, .378, .01), ('f', -.735, .53, .12)], col=BOCCA, giu=.13, ombra=.6, lontana=1)],
         muso_ap=[
             dict(q=[('d', 0, .150), ('d', .72, .150), ('f', 1.62, .160), ('f', 1.62, .09), ('d', 0, .09)], col=PLAST),
@@ -48,17 +48,17 @@ TRATTI = {
         scarico=[dict(x=.460, y=.435, z=.02, r=.050, doppio=True, fondo=0)],
         solchi=[dict(z=[(-1.0, .62), (-.3, .57), (.6, .52)], forte=-.024, alto=.13, da=-1.10, a=.70, sfuma=.55)],
         dorso_ap=[dict(q=[('t', 0, -1.39), ('t', .345, -1.375, .02), ('t', .318, -1.60, .05), ('t', 0, -1.63)], col=NERO, giu=.03, lontana=1, stecche=[(-1.445, .030), (-1.51, .030), (-1.575, .030)], spm=1, scol=BIANCO, sgiu=.05)],
-        ala=dict(tipo='labbro', x=.72, lungo=.022, alto=.016, largo=.10),
+        ala=dict(tipo='labbro', x=.75, lungo=.024, alto=.018, largo=.10, punta=1),
         viste=(.1, -1.2),
         guidata=dict(torce=2.8, corda=.011, file=(.26, .34, .42, .52, .62, .72, .80, .87, .94)),
         ruota='sole5', larga_ruota=(.235, .295), ruota_dentro=(.142, .150), luce=.045, posti=2, motore='cen', canalina=0,
-        lontana=dict(piatta=True, tol=.045, corda=.11)),
+        lontana=dict(piatta=True, tol=.06, corda=.11)),
 }
 
 TRATTI['solleone_a'] = variante(TRATTI['solleone'], tetto_fine=-.395, vetri=None, lunotto=None, motore_vista=None, cabina=None, baule=None,
     interni=dict(sportivi=1, sedile=(154, 96, 54), bordi=(182, 122, 74), pannello=(128, 78, 44), inserto=(154, 96, 54), bracciolo=(52, 50, 49), plancia=(50, 49, 49), fondo=(38, 37, 37), volante=(44, 43, 43)),
     aperta=dict(bordo=[(1.0, .79), (1.23, .80), (1.5, .815), (2.0, .840), (2.6, .864), (2.9, .876), (3.3, .888), (3.76, .891), (4.1, .880), (4.35, .866), (4.55, .872)], bombe=-.02, montante=[(-2.3, .10), (-1.0, .10), (-.6, .07), (0, .030), (1.0, .030)],
-        vasca=[('t', 0, .70), ('t', .60, .67, .06), ('t', .765, .55, .10), ('t', .765, -.30, .12), ('t', .55, -.375, .05), ('t', 0, -.385)], gobbe=[dict(x=.40, piatta=.06, largo=.27, alta=[(-1.95, 0), (-1.25, .062), (-.75, .148), (-.54, .175), (-.45, .150), (-.392, 0)])], telaio=dict(largo=.046, alto=.030, piede=.012, col=NERO)),
+        vasca=[('t', 0, .70), ('t', .60, .67, .06), ('t', .765, .55, .10), ('t', .765, -.30, .12), ('t', .55, -.375, .05), ('t', 0, -.385)], gobbe=[dict(x=.40, piatta=.06, largo=.27, alta=[(-1.95, 0), (-1.25, .062), (-.75, .148), (-.55, .175), (-.465, .150), (-.404, 0)])], telaio=dict(largo=.046, alto=.030, piede=.012, col=NERO)),
     fari=[dict(q=[('d', .505, .556, .012), ('d', .68, .602, .12), ('d', .872, .680, .02), ('d', .848, .782, .02), ('d', .735, .744, .10), ('d', .625, .698, .04), ('d', .535, .612, .02)], fondo='fumo', giu=.036, pezzi=[
         dict(t='divisorio', linea=[('d', .54, .634), ('d', .72, .694), ('d', .87, .753)], largo=.020),
         dict(t='lente', p=(.645, .625), rx=.044, ry=.021, quadro=5, lati=12, lontana=1), dict(t='lente', p=(.768, .672), rx=.044, ry=.021, quadro=5, lati=12),
@@ -68,4 +68,5 @@ TRATTI['solleone_a'] = variante(TRATTI['solleone'], tetto_fine=-.395, vetri=None
         dict(q=[('t', 0, -.52), ('t', .30, -.53), ('t', .60, -.51), ('t', .60, -.525), ('t', .30, -.546), ('t', 0, -.536)], col=(42, 42, 45), giu=-.010, solo='minuti'),
         dict(q=[('t', 0, -1.30), ('t', .20, -1.29, .03), ('t', .155, -1.62, .05), ('t', 0, -1.64)], col=NERO, giu=.03, lontana=1, stecche=[(-1.35 - .058 * i, .028) for i in range(5)], spm=1, scol=BIANCO, sgiu=.05)],
     coperchio=[('t', 0, -.80), ('t', .40, -.86, .20), ('t', .72, -.655, .05), ('t', .62, -1.72, .12), ('t', 0, -1.78)],
+    vicina=dict(torce=22, corda=.060),
     guidata=dict(torce=6, corda=.020, tol=.0045, passo=2, arco=17, file=(.26, .36, .48, .62, .75, .90), muso=(.23, .31, .40, .50, .58, .67, .76, .84), coda=(.23, .32, .42, .52, .60, .67, .75, .84, .94, 1.1)))
