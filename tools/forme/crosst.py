@@ -37,7 +37,7 @@ TRATTI = {
         # contorno a gradino: basso accanto alla fascia nera, poi uno scalino in su e uno in giù e il faro prende tutta l'altezza
         faro=[('f', 1.665, .872, .02), ('f', 1.725, .730, .03), ('d', .745, .690, .03), ('d', .575, .690, .018), ('d', .565, .755, .012), ('d', .430, .764, .01)], faro_giunto=1, muso_giunto=50,
         faro_dentro=dict(fondo='nero', giu=.038, pezzi=[
-            dict(t='lente', p=(.660, .806), rx=.062, ry=.028, quadro=5), dict(t='lente', p=(.660, .736), rx=.062, ry=.028, quadro=5),
+            dict(t='cubi', linea=[('d', .606, .770), ('f', 1.762, .770)], n=3, lato=(.036, .032), file=2, passo=.060),   # sei tasselli a scacchiera: nessun'altra li ha
             dict(t='guida', linea=[('d', .440, .818), ('d', .556, .816, .006), ('d', .564, .870, .006), ('f', 1.700, .856)], largo=.013, lontana=1)]),
         portellone=[('r', .570, 1.465), ('r', .625, 1.29, .1), ('r', .655, 1.110)], portellone_giu=[('r', .650, .92, .05), ('r', .640, .80, .05), ('r', .600, .700, .05), ('r', .48, .660, .08), ('r', 0, .652)],
         # goccia coricata: grossa sul parafango, si assottiglia verso il centro; la luce corre in orizzontale e si interrompe

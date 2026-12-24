@@ -56,8 +56,8 @@ function alaSu(at, st, P) {
   const h = st > 1 ? (tetto ? 0.13 : 0.27) : (tetto ? 0.03 : 0.07), z = pz - (tetto ? ch * (st > 1 ? 0.35 : 0.42) : 0.02), giu = (q) => py + (pz - q) * Math.tan(inc);   // giu: quota della lamiera lungo z
   L.push([blade(w, ch, 0.018, 0, py + h, z, st > 1 ? 0.18 : 0.1 + inc * 0.5), st > 1 ? BLACK : '#ffffff', st > 1 ? 0 : 1]);
   for (const s of [1, -1]) {
-    const zp = pz + 0.01, d = st > 1 ? 0.13 : 0.09, y0 = Math.min(giu(zp + d / 2), giu(zp - d / 2)) - 0.015;
-    L.push([box(0.026, py + h - y0, d, s * Math.min(px, w * 0.36), (py + h + y0) / 2, zp), BLACK]);
+    const zp = pz + 0.01, d = st > 1 ? 0.13 : 0.09, piede = box(0.026, 1, d, s * Math.min(px, w * 0.36), 0, zp), q = piede.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) > 0 ? py + h : giu(q.getZ(i)) - 0.015);   // (gt67) il sotto è di sbieco come la lamiera: sui tetti che scendono in fretta un angolo finiva nell'abitacolo
+    L.push([piede, BLACK]);
     if (st > 1) L.push([box(0.016, tetto ? 0.13 : 0.17, ch * 1.2, s * w / 2, py + h + 0.01, z - 0.01, -0.1), '#ffffff', 1]);
   }
   if (st > 1) L.push([blade(w * 0.98, ch * 0.42, 0.012, 0, py + h + 0.07, z - ch * 0.5, 0.5), BLACK]);

@@ -133,10 +133,11 @@ TRATTI['ofelia'] = variante(_v,
         dict(t='guida', linea=[('d', .440, .652), ('d', .462, .704)], largo=.013), dict(t='guida', linea=[('d', .722, .655), ('d', .752, .728)], largo=.013)]),
     coda_ap=[
         dict(q=[('r', 0, .345), ('r', .50, .330, .10), ('r', .70, .265, .05), ('r', .73, .14), ('r', 0, .14)], col=PLAST, giu=.012, lontana=1),
-        dict(q=[('r', 0, .914), ('r', .385, .914), ('r', .385, .890), ('r', 0, .890)], pm=3, col=(214, 22, 30), giu=.002, lontana=1),   # il filo rosso che unisce i fanali
+        dict(q=[('r', 0, .922), ('r', .385, .922), ('r', .385, .882), ('r', 0, .882)], col=LUCIDO, giu=.002, vicina=1),   # una lista nera, e dentro il filo rosso che unisce i fanali: si legge anche sul rosso
+        dict(q=[('r', 0, .914), ('r', .385, .914), ('r', .385, .890), ('r', 0, .890)], pm=3, col=(214, 22, 30), giu=-.001, lontana=1),
     ], targa_post=dict(y=.745, tasca=[('r', 0, .815), ('r', .30, .813, .02), ('r', .318, .678, .03), ('r', 0, .674)], pm=1, col=BIANCO, listello=None),
-    fanali=[dict(q=[('r', .36, .902, .01), ('r', .60, .945, .03), ('f', -2.02, .985, .02), ('f', -1.98, .955, .02), ('f', -2.07, .875, .04), ('r', .60, .845, .04)], sporge=.010, pezzo=0, col=(58, 8, 12), lontano=(196, 18, 26), strisce=[
-            dict(lungo=(('r', .40, .905), ('f', -2.03, .982)), da=.009, a=.042, col=(236, 34, 40)), dict(q=[('r', .64, .885, .01), ('f', -2.10, .915, .01), ('f', -2.12, .893, .01), ('r', .64, .862, .01)], col=(204, 88, 18), pm=20)])],
+    fanali=[dict(q=[('r', .36, .902, .01), ('r', .60, .945, .03), ('f', -2.02, .985, .02), ('f', -1.98, .955, .02), ('f', -2.07, .875, .04), ('r', .60, .845, .04)], sporge=.010, pezzo=0, col=(104, 8, 13), lontano=(196, 18, 26), strisce=[
+            dict(lungo=(('r', .40, .905), ('f', -2.03, .982)), da=.009, a=.046, col=(236, 34, 40)), dict(q=[('r', .64, .885, .01), ('f', -2.10, .915, .01), ('f', -2.12, .893, .01), ('r', .64, .862, .01)], col=(204, 88, 18), pm=20)])],
     scarico=[dict(x=.52, y=.225, z=.068, r=.040, doppio=1)], ruota_dentro=(.128, .112), ruota='doppie_l')
 # ---- le versioni cattive: più basse e più larghe, con un'altra faccia
 # la prima: nera e larga, senza cromo. Due nervature sul cofano, bocca più alta, presa bassa a trapezio fra due lame, labbro sul baule, fascia nera con quattro uscite a trapezio
@@ -186,7 +187,7 @@ TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), la
     ], alette=(.0, .13, .25), alette_su=.365, specchio=dict(col=LUCIDO), scarico=[dict(x=.535, y=.255, z=.050, r=.045, doppio=1), dict(x=.418, y=.255, z=.034, r=.045, doppio=1)],
     ruota='incroci_s', guidata=dict(torce=7., tol=.0062, corda=.021, file=(.279, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.030, alto=.026, largo=.12))
 # la terza: due feritoie oblique sul cofano, sfogo sul parafango, bocca più fonda col labbro nero, estrattore con quattro scarichi, cerchi scuri, pinze gialle
-TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036, netta=1), porta=dict(y=.295), sottoporta=(.234, .232),
+TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], fanali=[{**TRATTI['ofelia']['fanali'][0], 'col': (58, 8, 12)}], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036, netta=1), porta=dict(y=.295), sottoporta=(.234, .232),
     muso=[(.10, .04), (.14, -.002), (.18, -.034), (.205, -.036), (.235, .002), (.32, 0), (.42, .002), (.52, .012), (.58, .026), (.64, .050), (.69, .080), (.74, .125), (.80, .20), (.92, .40)],
     cofano_ap=[dict(q=[('t', .30, 1.62, .01), ('t', .44, 1.44, .01), ('t', .49, 1.44, .01), ('t', .37, 1.64, .01)], col=BOCCA, giu=.018)],
     muso_ap=[
