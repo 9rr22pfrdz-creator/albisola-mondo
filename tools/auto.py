@@ -64,7 +64,7 @@ from auto_dentro import abitacolo, cuscino, posto
 import auto_fari
 from auto_tinte import *
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
-VOCI = set("""base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
+VOCI = set("""giri_archi base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari mezzeria mezzo_punti coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
     passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga""".split())
@@ -94,6 +94,7 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #     taglio fra fianco e parete dietro della cabina; da: la z della sponda davanti; x: mezza larghezza; y: il piano; alto: le sponde; spessa; gole: quante nervature; cabina: mezza larghezza della cabina; pareti=(z davanti ai piedi, z dietro ai sedili): fin dove arriva l'abitacolo; x_ruota; parafanghi;
 #     luci=(x0, x1, y0, y1); targa: quota; ganci: x). La sponda dietro è il pezzo 7
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
+#   giri_archi=m: attorno alle ruote si tengono solo i giri di punti entro quella distanza dall'arco (musi bassi: un giro che finisce nella spalla del parafango ci lascia due denti di luce)
 #   cofano_filo fino=z: la fuga del cofano di fianco si disegna solo da quella z in avanti (sotto un gradino di lamiera; il pezzo resta intero)
 #   paraurti_fuga=0: niente tagli fra il muso o la coda e i parafanghi (lamiera saldata di una volta, coi paraurti riportati)
 #   cofano_chiuso=1: sotto il parabrezza non si apre niente: né fughe né vano. tergicristalli=[(perno, da x, a x, quanto alti)]: di norma due
@@ -215,7 +216,7 @@ class Auto:
     def arco(s, zc, a0, a1): n = max(2, int(round(abs(a1 - a0) / 220 * s.K['arco'] * 2))); a = np.radians(np.linspace(a0, a1, n + 1)); y, r = s.S.vano(zc); return np.stack([zc + r * np.cos(a), y + r * np.sin(a)], 1)
     def anelli(s, f, zc, a0, a1):   # attorno agli archi: giri concentrici con gli stessi raggi del contorno: il parafango allargato piega in 25 cm, e i riflessi lo seguono solo se le file girano con lui
         if s.S.vano(zc)[1] < .1: return
-        S, K = s.S, s.K; n = max(2, int(round(abs(a1 - a0) / 220 * K['arco'] * 2))); a = np.radians(np.linspace(a0, a1, n + 1)); D = np.array(K['anelli']); R = S.arco + D[:, None]; q = np.stack([zc + R * np.cos(a), s.P['wr'] + R * np.sin(a)], 2); p = S.punto(FI, q.reshape(-1, 2), vuoto=True).reshape(q.shape[:2] + (3,)); p[q[:, :, 1] < s.yb + .012] = np.nan
+        S, K = s.S, s.K; n = max(2, int(round(abs(a1 - a0) / 220 * K['arco'] * 2))); a = np.radians(np.linspace(a0, a1, n + 1)); D = np.array([v for v in K['anelli'] if v <= S.T.get('giri_archi', 9)]); R = S.arco + D[:, None]; q = np.stack([zc + R * np.cos(a), s.P['wr'] + R * np.sin(a)], 2); p = S.punto(FI, q.reshape(-1, 2), vuoto=True).reshape(q.shape[:2] + (3,)); p[q[:, :, 1] < s.yb + .012] = np.nan
         k = S.T.get('gonna') or {}; v = q[:, :, 1] - S.dy
         if k.get('netta'): p[(v > k['y'] + .002) & (v < k['y'] + .034)] = np.nan   # un punto dei giri a mezza rampa tira su la lama a dente
         f.trama(p, np.minimum(D * .7, .022 * K['passo'])[:, None])
