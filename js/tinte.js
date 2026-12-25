@@ -29,6 +29,7 @@ const PAL = Object.fromEntries(Object.entries({
   nere: { nero: 58, antracite: 16, canna: 14, freddo: 12 },
   italiane: { vivo: 24, scuro: 12, freddo: 16, nero: 17, antracite: 12, argento: 7, notte: 12 },
   bosco: { bianco: 24, verde: 20, sabbia: 14, militare: 12, rosso: 10, argento: 12, polvere: 8 },
+  fatica: { bianco: 34, argento: 14, antracite: 14, nero: 14, militare: 8, rosso: 8, notte: 8 },
   chiare: { bianco: 60, freddo: 25, argento: 6, grigio: 4, notte: 3, rosso: 2 },
   acide: { acido: 24, arancio: 22, giallo: 20, freddo: 16, nero: 12, canna: 6 },
   rosse: { vivo: 62, giallo: 9, nero: 10, freddo: 9, canna: 10 },
