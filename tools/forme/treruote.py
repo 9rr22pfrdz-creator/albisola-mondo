@@ -31,7 +31,7 @@ TRATTI = {
         montante=[(-1.5, .060), (.2, .060), (.7, .052), (1.2, .050)], angolo_vetro=.470,
         faro=None, muso_giunto=112, muso_fuga=(.012, 0, .010),
         fari=[dict(ovale=(.322, .705, .053, .053), fondo='cromo', giu=.026, bombato=.012, cornice=dict(larga=.012, sporge=.010, col=(196, 199, 203)), pezzi=[dict(t='rigato', n=7, dentro=.004, bordo=(196, 198, 198))]),
-            dict(ovale=(.466, .705, .013, .017), fondo='ambra', giu=.004, bombato=.006, lontano=(190, 104, 26), pezzi=[])],
+            dict(ovale=(.466, .705, .021, .024), fondo='ambra', giu=.004, bombato=.006, lontano=(190, 104, 26), pezzi=[])],
         portellone=[('r', .455, 1.500), ('r', .500, 1.30), ('r', .530, .98)],
         fanale=None, fanale_giunto=2, coda_giunto=90, coda_fuga=(.008, -.40), fanali=[],
         lunotto=[('r', 0, 1.440), ('r', .380, 1.430, .05), ('r', .430, 1.080, .05), ('r', 0, 1.070)], tetto_fine=.040,
