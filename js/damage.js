@@ -240,10 +240,10 @@ function tocca(p, i0, i1, E, x, y, z, ky, R2, n) {
   for (let i = i0; i < i1; i += 3) { const u = p[i], v = p[i + 1], w = p[i + 2], ex = a * u + b * v + c * w + d - x, ey = (e * u + f * v + g * w + h - y) * ky, ez = k * u + l * v + m * w + o - z; if (ex * ex + ey * ey + ez * ez < R2) TI[n++] = i; }
   return n;
 }
-// spinta verso l'interno, un po' schiacciata in basso, con grinze morbide, non punte; mai oltre mx dalla forma originale
-function piega(p, rest, n, E, M, x, y, z, ky, R2, dx, dz, depth, mx, dis) {
+// spinta verso l'interno, un po' schiacciata in basso, con grinze morbide, non punte; mai oltre mx dalla forma originale (mv: vertice per vertice)
+function piega(p, rest, n, E, M, x, y, z, ky, R2, dx, dz, depth, mx, mv, dis) {
   for (let q = 0; q < n; q++) {
-    const i = TI[q], u = p[i], v = p[i + 1], w = p[i + 2], gx = E[0] * u + E[4] * v + E[8] * w + E[12], gy = E[1] * u + E[5] * v + E[9] * w + E[13], gz = E[2] * u + E[6] * v + E[10] * w + E[14];
+    const i = TI[q]; if (mv) mx = mv[i / 3]; const u = p[i], v = p[i + 1], w = p[i + 2], gx = E[0] * u + E[4] * v + E[8] * w + E[12], gy = E[1] * u + E[5] * v + E[9] * w + E[13], gz = E[2] * u + E[6] * v + E[10] * w + E[14];
     const ex = gx - x, ey = (gy - y) * ky, ez = gz - z, d2 = ex * ex + ey * ey + ez * ez, f = (1 - d2 / R2) * (1 - d2 / R2), s = 0.5 * Math.sin(gx * 6.1 + gz * 2.3) * Math.sin(gy * 7.3 + gz * 4.9 + gx * 1.7), k = depth * f * (1 + 0.7 * s);
     let nx = gx + dx * k, ny = gy - k * 0.25 * (0.5 + s), nz = gz + dz * k;
     const r0 = rest[i], r1 = rest[i + 1], r2 = rest[i + 2], rx = E[0] * r0 + E[4] * r1 + E[8] * r2 + E[12], ry = E[1] * r0 + E[5] * r1 + E[9] * r2 + E[13], rz = E[2] * r0 + E[6] * r1 + E[10] * r2 + E[14];
@@ -261,10 +261,24 @@ function piatte(p, n, i0, i1, x, y, z, D2) {
   }
   return m;
 }
+// (gt68) forme disegnate: fin dove può rientrare ogni vertice di un paraurti (pg), che è più duro della scocca (sc). Dove le due lamiere si
+// toccano quanto lei, e in 8 cm si torna al suo limite: se no, attorno ai fari che restano sulla scocca, il paraurti si strappava in schegge nere
+function* cuci(pg, sc, mx) {
+  const a = pg.attributes.position.array, b = sc.attributes.position.array, N = a.length / 3, out = new Float32Array(N).fill(mx), K = (x, y, z) => Math.round(x * 500) * 4e8 + Math.round(y * 500) * 2e4 + Math.round(z * 500), k = new Float64Array(N), S = new Set(), B = [], fatti = new Map(), r = 0.08;
+  let z0 = 1e9, z1 = -1e9, n = 0; for (let v = 0; v < N; v++) { const z = a[v * 3 + 2]; if (z < z0) z0 = z; if (z > z1) z1 = z; S.add(k[v] = K(a[v * 3], a[v * 3 + 1], z)); if (v % 3000 === 2999) yield; } yield;
+  for (let i = 0; i < b.length; i += 3) { if (i % 15000 === 14997) yield; const z = b[i + 2]; if (z < z0 - 0.002 || z > z1 + 0.002) continue; const q = K(b[i], b[i + 1], z); if (S.has(q)) { S.delete(q); B.push(b[i], b[i + 1], b[i + 2]); } } yield;
+  for (let v = 0; v < N; v++) {
+    let l = fatti.get(k[v]); if (l === undefined) {
+      const x = a[v * 3], y = a[v * 3 + 1], z = a[v * 3 + 2]; let m = r * r; for (let j = 0; j < B.length; j += 3) { const dx = B[j] - x, dy = B[j + 1] - y, dz = B[j + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < m) m = d; }
+      const t = Math.sqrt(m) / r; fatti.set(k[v], l = DURI[0] + (mx - DURI[0]) * t * t * (3 - 2 * t)); if (++n % 400 === 0) yield;
+    } out[v] = l;
+  }
+  return out;
+}
 function* taglia(geo0, rel, L, dis) {
   let geo = geo0, mia = !uguale(rel, I4); if (mia) { geo = geo0.clone(); geo.applyMatrix4(rel); geo.userData = { pz: geo0.userData.pz }; }
   const cg = L.doors.length && !geo.userData.pz ? yield* cutGeo(geo, L) : geo, parti = yield* splitGeo(cg, L); if (cg !== geo) cg.dispose(); if (mia) geo.dispose();
-  for (const [id, pg] of parti) { yield; if (dis) { pg.userData.grp = yield* gruppi(pg); yield; pg.userData.tg = yield* segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + (dis ? DURI[id] : MAX) + 0.01); pg.userData.bl = blocchi(pg, dis ? DURI[id] : MAX); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
+  const Q = new Map(parti); for (const [id, pg] of parti) { yield; let mx = dis ? DURI[id] : MAX; if (dis && KIND[id] === 'bump' && Q.has(0)) { pg.userData.mv = yield* cuci(pg, Q.get(0), mx); mx = DURI[0]; yield; } if (dis) { pg.userData.grp = yield* gruppi(pg); yield; pg.userData.tg = yield* segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + mx + 0.01); pg.userData.bl = blocchi(pg, mx); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
   return parti;
 }
 // il taglio della geometria geo0, messa a rel nel sistema dell'auto: i pezzi, o null se era solo una tappa (ms: tempo a disposizione)
@@ -352,7 +366,7 @@ export class Dmg {
         for (const [id, pg] of pezziDi(m.geometry, rel, L, !!this.M.dis)) {
           const mm = new THREE.Mesh(copia(pg), m.material); mm.castShadow = m.castShadow; mm.renderOrder = m.renderOrder;
           if (id === 0) G.add(mm); else { const p = pivot(id); mm.position.copy(p.position).negate(); p.add(mm); }   // i vertici restano quelli del modello, nel sistema dell'auto: si sposta la mesh
-          this.def.push({ m: mm, rest: pg.attributes.position.array, toG: I4, toM: I4, rn: pg.attributes.normal.array, grp: pg.userData.grp, tg: pg.userData.tg, bl: pg.userData.bl, max: this.M.dis ? DURI[id] : MAX, sf: pg.boundingSphere });
+          this.def.push({ m: mm, rest: pg.attributes.position.array, toG: I4, toM: I4, rn: pg.attributes.normal.array, grp: pg.userData.grp, tg: pg.userData.tg, bl: pg.userData.bl, max: this.M.dis ? DURI[id] : MAX, mv: pg.userData.mv || null, sf: pg.boundingSphere });
         }
         m.parent.remove(m);
       } else this.small(m, rel, inv, pivot);   // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
@@ -425,7 +439,7 @@ export class Dmg {
       if (TI.length < rest.length / 3) { TI = new Int32Array(rest.length / 3); TF = new Float64Array(rest.length / 3); }
       if (bl) { const nb = vicini(bl, P.x, P.y, P.z, Math.max(R, RY)); for (let b = 0; b < nb; b++) { const i0 = V32[b] * BL; n = tocca(a.array, i0, Math.min(rest.length, i0 + BL), toG, P.x, P.y, P.z, R / RY, R2, n); } } else n = tocca(a.array, 0, rest.length, toG, P.x, P.y, P.z, R / RY, R2, 0);
       if (!n) continue; a = mio(g, 'position');
-      piega(a.array, rest, n, toG, e.toM.elements, P.x, P.y, P.z, R / RY, R2, Dg.x, Dg.z, depth, e.max || MAX, !!this.M.dis);
+      piega(a.array, rest, n, toG, e.toM.elements, P.x, P.y, P.z, R / RY, R2, Dg.x, Dg.z, depth, e.max || MAX, e.mv || null, !!this.M.dis);
       for (let q = 0; q < n; q++) { const i = TI[q], f = TF[q]; if (i < lo) lo = i; if (i > hi) hi = i; if (mo) mo[(i / 9) | 0] = 1;
         // vernice graffiata e vetri incrinati
         if (!col || f <= 0.25) continue; if (!graffi) { graffi = true; col = mio(g, 'color'); } const c = col.array, pm = PM ? g.attributes.pm.array[i / 3] : 1;
