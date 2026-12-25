@@ -540,7 +540,8 @@ class Auto:
         G = np.array(G); G[0, :, 2] = np.maximum(G[0, :, 2], S.retro(G[0, :, 0], G[0, :, 1]) + .03)   # una coda scavata o molto girata resta davanti alla vasca
         s.Z.rete(G[:, :3], pm=8, col=MOQ); s.Z.rete(G[:, 2:], pm=8, col=POR, liscia=50)
         if carico:   # furgoni coi battenti: sopra, la lamiera verniciata fino al tetto
-            Y = np.linspace(P['hb'] - .06, float(S.sopra(.5 * P['W'], (zq + zs) / 2)) - .13, 4); s.Z.rete(np.array([[S.punto(FI, [(z, y)])[0] - [.075, 0, 0] for y in Y] for z in np.linspace(zs, zq, 4)]), pm=1, buio=.6, liscia=50)
+            Y = np.linspace(P['hb'] - .06, float(S.sopra(.5 * P['W'], (zq + zs) / 2)) - .13, 4); La = lambda y, z: float(S.largo(y, z)) - .075; in_fondo = [max(zq, float(S.retro(La(y, zq), y)) + .05) for y in Y]
+            s.Z.rete(np.array([[(La(y, z), y, z) for y, z in zip(Y, [zs + (e - zs) * u for e in in_fondo])] for u in (0, .33, .67, 1)]), pm=1, buio=.6, liscia=50)   # la larghezza del fianco, non il punto: in coda il raggio troverebbe già l'angolo di dietro
         gi = sfoltisci(s.gi, .012); a, b = gi - [0, .010, 0] + [0, 0, .008], gi * [.93, 1, 1] + [0, -.012, .075]; b[:, 1] = np.maximum(b[:, 1], yp + .004) if len(b) else b[:, 1]; s.Z.rete(np.stack([a, b], 1), col=PLAST, buio=.8)
     # ---- archi: labbro in tinta, vano scuro; fondo
     def archi_(s):
