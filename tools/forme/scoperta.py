@@ -46,7 +46,7 @@ TRATTI = {
             dict(t='lente', p=(.690, .606), r=.031, lontana=1), dict(t='guida', linea=[('d', .485, .550), ('d', .60, .552, .08), ('d', .715, .588, .06), ('d', .782, .640)], largo=.009), dict(t='perla', p=(.765, .648), r=.012, col=(222, 122, 28))])],
         coda_ap=[dict(q=[('r', 0, .330), ('r', .46, .330, .05), ('r', .60, .250, .06), ('f', -1.62, .215), ('f', -1.62, .11), ('r', 0, .11)], col=PLAST, giu=.012, lontana=1)],
         fanali=[dict(ovale=(.585, .728, .080, .066, 4.), sporge=.014, pezzo=0, col=(110, 8, 14), strisce=[dict(ovale=(.585, .728, .064, .050, 4.), col=(236, 34, 40)), dict(ovale=(.585, .728, .042, .029, 4.), col=(70, 7, 11), filo=0), dict(ovale=(.585, .728, .026, .014, 4.), col=(206, 208, 211), pm=0, filo=0)]),
-            dict(q=[('r', .55, .392, .012), ('r', .70, .410, .012), ('r', .69, .374, .012), ('r', .57, .354, .012)], sporge=.004, col=(150, 12, 18), pezzo=0)],
+            dict(q=[('r', .55, .392, .012), ('r', .70, .410, .012), ('r', .69, .374, .012), ('r', .57, .354, .012)], sporge=.004, col=(150, 12, 18), pezzo=7)],   # i catarifrangenti stanno nel paraurti e cadono con lui
         targa_post=dict(y=.520, tasca=[('r', 0, .600), ('r', .29, .598, .02), ('r', .305, .445, .02), ('r', 0, .443)], pm=1, col=BIANCO),
         scarico=[dict(x=-.40, y=.225, z=.040, r=.034, vicina=1), dict(x=-.31, y=.225, z=.040, r=.034, vicina=1)], sportellino=(-1.30, .79, .055),
         interni=dict(sportivi=1, sedile=(164, 156, 142), bordi=(196, 188, 172), pannello=(62, 58, 55), inserto=(164, 156, 142), bracciolo=(50, 48, 47), plancia=(47, 46, 45), fondo=(36, 35, 35), volante=(44, 43, 43)),
