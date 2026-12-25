@@ -66,7 +66,7 @@ TRATTI = {
             dict(q=[('r', 0, 1.062), ('r', .42, 1.062, .02), ('r', .40, 1.005, .02), ('r', 0, 1.000)], pm=1, mpm=1, col=BIANCO, giu=-.012, vicina=1),
             dict(q=[('r', .52, .330, .01), ('r', .68, .330, .01), ('r', .68, .293, .01), ('r', .52, .293, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
             dict(q=[('r', 0, 1.720), ('r', .15, 1.718, .006), ('r', .15, 1.694, .006), ('r', 0, 1.696)], pm=3, col=(150, 12, 18), solo='fuga')],
-        targa_post=dict(y=.770, tasca=[('r', 0, .850), ('r', .290, .848, .02), ('r', .305, .695, .02), ('r', 0, .693)], pm=1, col=BIANCO),
+        battenti=None, vetro_lontano=1, targa_post=dict(y=.770, tasca=[('r', 0, .850), ('r', .290, .848, .02), ('r', .305, .695, .02), ('r', 0, .693)], pm=1, col=BIANCO),
         fianco_ap=[*SCORREVOLE, *PARACOLPI],
         antenna=.10, sportellino=(-1.46, .880, .070),
         interni=dict(sedile=(98, 100, 106), bordi=(70, 72, 78), pannello=(112, 114, 118), inserto=(86, 98, 116)), ruota='coppa7', larga_ruota=.22, ruota_dentro=.124,

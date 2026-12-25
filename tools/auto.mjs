@@ -156,6 +156,8 @@ function controlla(v) {
   for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n || P.bus && Q[a].n < Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   if (Q[9]) si(Q[8] && Q[8].x > 0 && Q[9].x < 0 && Math.min(Q[8].n, Q[9].n) > Math.max(Q[8].n, Q[9].n) * 0.6, 'i due battenti non sono uno per lato');
   Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
+  if (Q[9]) { const c = drive.attributes.color.array, I = drive.index.array, fondo = new THREE.Color(222 / 255, 223 / 255, 219 / 255).convertSRGBToLinear().toArray(); let t = 0, v = 0; for (const f of faccie(drive)) { if (f.pz < 8 || !f.P.some((q) => Math.abs(q[0]) < 0.004)) continue; if (f.pm.every(vetro)) v++; else if (fondo.every((k, i) => Math.abs(c[I[f.i] * 3 + i] - k) < 0.004)) t++; }
+    si(!t && !v, `${t ? 'la targa' : 'il lunotto'} sta a cavallo dei due battenti: aprendoli si divide in due (serve un portellone solo, o la targa su un battente)`); }   // (gt69)
   // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
   for (const k of ['W', ...(P.aperta ? [] : ['S+', 'S-']), ...(P.panel || P.bed && !P.doppia || P.aperta || m.att.posti === 2 ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
   if (P.aperta) for (const k of lastre.keys()) si(k === 'W', `senza tetto, ma c'è la lastra ${k}`);
