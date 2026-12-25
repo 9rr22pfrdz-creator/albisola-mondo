@@ -465,7 +465,7 @@ class Auto:
             z0 = max(z + davanti, zv)
             if cima - z0 > .06 and not (s.cieca and cima < bz): f.regione(s.fascia(z0, cima, a, b, i0=s.fi if z0 == zv else 0, i1=inc if cima == zs else 0), pm=11 if z0 >= bz else 12, **ve)
             if tinta and z > zr: f.regione(s.fascia(z - dietro, z + davanti, -.0025, -.0025), pm=1, col=BIANCO)   # un pelo più alto della fascia nera, che se no spunta a puntini lungo i due bordi
-            cima = z - dietro
+            cima = min(cima, z - dietro)   # due montanti uno sull'altro (uno largo in tinta sopra il taglio fra le porte): il vetro dopo comincia dove finisce il più largo
         if hi and tri: f.regione(s.fascia(V['specchio'] + V['barra'], zf, a, b, i0=inc), pm=11, **ve)   # triangolo fisso davanti allo specchio
         s.maniglie(f)
         for g, l, e in tagli:   # sulla vernice il taglio ha i bordi del suo colore, fra i vetri è nero
