@@ -221,18 +221,22 @@ TRATTI['vaniglia_s'] = variante(TRATTI['vaniglia'], archi=(.016, .046, .056), la
         dict(q=[('r', .74, .425, .01), ('f', -2.04, .425, .01), ('f', -2.06, .280, .02), ('r', .775, .255, .01)], col=BOCCA, giu=.022, ombra=.6, vicina=1),
     ], alette=(.0, .13, .25), alette_su=.365, specchio=dict(col=LUCIDO), scarico=[dict(x=.535, y=.255, z=.050, r=.045, doppio=1, vicina=1), dict(x=.418, y=.255, z=.034, r=.045, doppio=1, vicina=1)],
     ruota='incroci_s', vicina=dict(muso=(.19, .25, .54, .80)), guidata=dict(muso=(.185, .215, .27, .50, .58, .79, .84), torce=7., tol=.0062, corda=.021, file=(.279, .36, .42, .52, .62, .72, .95)), lontana=dict(piatta=True, tol=.040), ala=dict(tipo='labbro', x=.62, lungo=.030, alto=.026, largo=.12))
-# la terza: due feritoie oblique sul cofano, sfogo sul parafango, bocca più fonda col labbro nero, estrattore con quattro scarichi, cerchi scuri, pinze gialle
+# la terza: due feritoie oblique sul cofano, sfogo sul parafango, sotto il becco una bocca nera sola da guancia a guancia con la targa dentro e due lame in tinta, labbro nero, estrattore con quattro scarichi, cerchi scuri, pinze gialle
 TRATTI['ofelia_s'] = variante(TRATTI['ofelia'], fanali=[{**TRATTI['ofelia']['fanali'][0], 'col': (58, 8, 12)}], archi=(.012, .036, .046), larga_ruota=(.235, .26), ruota_dentro=(.126, .124), luce=.034, gonna=dict(y=.230, fuori=.036, netta=1), porta=dict(y=.295), sottoporta=(.234, .232),
-    muso=[(.10, .04), (.14, -.002), (.18, -.034), (.205, -.036), (.235, .002), (.32, 0), (.42, .002), (.52, .012), (.58, .026), (.64, .050), (.69, .080), (.74, .125), (.80, .20), (.92, .40)],
+    # lo stesso becco, ma lo spigolo sotto diventa un sopracciglio che esce di tre dita sopra la bocca, la guancia si ferma a uno spigolo in piedi e il labbro sotto sporge staccato
+    muso=[(.10, .06), (.13, .010), (.155, -.020), (.18, -.026), (.202, -.004), (.23, .020), (.30, .016), (.36, .008), (.42, .002), (.46, 0), (.50, .008), (.56, .027), (.61, .050), (.66, .084), (.71, .13), (.77, .20), (.90, .42)],
+    muso_pianta=[(.18, [(0, .012, .10), (.30, .030, .08), (.72, .092, .03), (.925, .25)]), (.385, [(0, .012, .10), (.30, .040, .08), (.72, .112, .03), (.925, .265)]), (.45, [(0, -.032, .035), (.17, .025, .06), (.70, .126, .04), (.925, .29)]), (.56, [(0, -.027, .04), (.15, .028, .06), (.64, .134, .06), (.925, .33)]), (.68, [(0, -.010, .06), (.12, .026, .08), (.61, .150, .10), (.92, .38)])],
+    muso_spigoli=[dict(p=[(0, .414), (.24, .438), (.46, .494), (.72, .524), (.90, .514)], forte=.032, su=.11, giu=.018, sfuma=(.10, .06))],
     cofano_ap=[dict(q=[('t', .30, 1.62, .01), ('t', .44, 1.44, .01), ('t', .49, 1.44, .01), ('t', .37, 1.64, .01)], col=BOCCA, giu=.018)],
     muso_ap=[
-        dict(q=[('d', 0, .214), ('d', .5, .214), ('f', 1.80, .226), ('f', 1.80, .14), ('d', 0, .14)], col=LUCIDO, tutto=1),
-        dict(q=[('d', 0, .345), ('d', .10, .355, .06), ('d', .46, .492, .05), ('d', .73, .480, .05), ('d', .775, .330, .05), ('d', .60, .222, .04), ('d', .10, .232, .08), ('d', 0, .234)], col=BOCCA, giu=.045, ombra=.85, lontana=1, stecche=[(.300, .009), (.360, .009), (.420, .009)], scol=GRIGLIA),
-        dict(q=[('d', .565, .440, .01), ('d', .600, .445, .01), ('d', .640, .270, .01), ('d', .605, .255, .01)], pm=1, mpm=1, col=BIANCO, giu=.006, vicina=1),
-        dict(q=[('d', 0, .478), ('d', .012, .478, .006), ('d', .036, .37), ('d', .036, .215), ('d', 0, .215)], pm=1, mpm=1, col=BIANCO, giu=-.022, lontana=1),
-    ], targa_ant=(.550, .055),
-    faro_dentro=dict(fondo='nero', giu=.032, pezzi=[dict(t='lente', p=(.590, .702), rx=.060, ry=.016, quadro=5, lontana=1), dict(t='lente', p=(.590, .663), rx=.060, ry=.016, quadro=5),
-        dict(t='guida', linea=[('d', .455, .652), ('d', .477, .706)], largo=.013), dict(t='guida', linea=[('d', .712, .652), ('d', .742, .728)], largo=.013), dict(t='guida', lungo=(('d', .46, .650), ('f', 1.88, .690)), dentro=.010, largo=.008, luce='ambra')]),
+        dict(q=[('d', 0, .204), ('d', .5, .204), ('f', 1.80, .216), ('f', 1.80, .14), ('d', 0, .14)], col=LUCIDO, tutto=1),
+        dict(q=[('d', 0, .400), ('d', .290, .400), ('d', .290, .236), ('d', 0, .236)], col=LUCIDO, giu=.006, lontana=1),   # il mezzo della bocca, dove sta la targa
+        dict(q=[('d', .290, .402), ('d', .47, .462, .05), ('d', .690, .490, .02), ('d', .722, .470, .02), ('d', .690, .270, .03), ('d', .62, .236, .03), ('d', .290, .236)], col=(40, 42, 46), giu=.046, ombra=.8, lontana=1, rombi=(.114, .068, .0065)),
+        dict(q=[('d', .560, .476), ('d', .592, .480), ('d', .562, .236), ('d', .524, .236)], pm=1, mpm=1, col=BIANCO, giu=.004, vicina=1),   # la lama in tinta che taglia la bocca prima dell'angolo
+        dict(q=[('d', 0, .432), ('d', .24, .455), ('d', .46, .508), ('d', .71, .533), ('d', .71, .522), ('d', .46, .497), ('d', .24, .443), ('d', 0, .419)], col=LUCIDO, giu=-.003, vicina=1),   # un filo nero lucido sul ciglio, dove la sorella ce l'ha chiaro
+    ], targa_ant=(.324, .055),
+    fari=[dict(q=TRATTI['ofelia']['fari'][0]['q'], fondo='nero', giu=.034, pezzi=[dict(t='lente', p=(.560, .620), rx=.062, ry=.013, quadro=5), dict(t='lente', p=(.575, .590), rx=.062, ry=.013, quadro=5),
+        dict(t='guida', lungo=(('d', .345, .603), ('f', 1.850, .716), ('d', .56, .655)), dentro=.012, largo=.012), dict(t='cubi', linea=[('d', .470, .616), ('d', .690, .660)], n=2, lato=(.095, .017), solo='lontana', lontana=1), dict(t='guida', linea=[('d', .690, .592), ('d', .728, .690)], largo=.013), dict(t='zona', linea=[('f', 1.876, .56), ('f', 1.840, .78)], lato='fuori', fondo='ambra', giu=.012)])],
     fianco_ap=[dict(q=[('f', 1.09, .640, .01), ('f', .960, .715, .02), ('f', .905, .700, .01), ('f', 1.00, .590, .01)], col=BOCCA, giu=.020, ombra=.5, vicina=1)],
     coda_ap=TRATTI['ofelia']['coda_ap'][1:] + [dict(q=[('r', .765, .585, .01), ('r', .800, .590, .01), ('r', .790, .400, .01), ('r', .745, .385, .01)], col=BOCCA, giu=.022, ombra=.6, vicina=1),
         dict(ovale=(.585, .238, .040, .040), col=(128, 130, 134), vicina=1), dict(ovale=(.480, .238, .040, .040), col=(128, 130, 134), vicina=1)],
