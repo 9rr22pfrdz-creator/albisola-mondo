@@ -520,7 +520,7 @@ export class Dmg {
     }
   }
   // forme disegnate: dietro il paraurti la plastica scura dei passaruota (la sua stessa pelle a riposo, tirata dentro tutta insieme: faccia per
-  // faccia verrebbe un riccio) e, davanti a lei, la traversa di lamiera grigia con le due staffe. Prendono i colpi già presi
+  // faccia verrebbe un riccio) e, davanti a lei, la traversa di lamiera grigia con le due staffe (gt68: larga quanto il muso, che sui trabiccoli è stretto). Prendono i colpi già presi
   sottoParaurti(p) {
     const G = this.M.group, L = this.L, av = p.id === 6, z0 = av ? L.F : L.R, s = Math.sign(z0), I = new THREE.Matrix4(), monta = (pos, mat, max) => {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.boundingSphere.radius += max; const m = new THREE.Mesh(g, mat); G.add(m); (this.unders || (this.unders = [])).push(m);
@@ -536,12 +536,12 @@ export class Dmg {
       for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } const k1 = F.length ? vicino(x, y) : 1, k0 = 1 - k1; pos.push(x * (0.93 * k1 + k0), (0.42 + (y - 0.42) * 0.88) * k1 + y * k0, (z + (z0 - z) * 0.10 - s * 0.20) * k1 + (z - s * 0.035) * k0); }
       if (pos.length) monta(pos, GUSCIO, 0.24);
     }
-    const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, X = [-0.6, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.6], pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, mezza = bordo.size ? Math.min(0.6, Math.max(...bordo.keys()) / 10 - 0.08) : 0.6, X = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((q) => q * mezza), pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
     const zt = (x) => (Z(x) + Z(0)) / 2 - s * (0.085 + 0.12 * x * x), m = autoDi(VEHICLES[this.M.veh].P);
     const yt = Math.min(0.5, ...(m ? X.map((x) => (cieloAuto(m, x, zt(x)) ?? 9) - 0.07) : []));   // a mezzo metro da terra, o più giù se il muso è così basso che sbucherebbe dal cofano
     const sez = (x) => { const z = zt(x); return [[x, yt - 0.05, z], [x, yt + 0.05, z], [x, yt + 0.05, z - s * 0.05], [x, yt - 0.05, z - s * 0.05]]; };   // scatolato alto 10 cm
-    for (let i = 0; i + 1 < X.length; i++) { const A = sez(X[i]), B = sez(X[i + 1]); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); } quad(...sez(-0.6)); quad(...sez(0.6));
-    for (const x of [-0.42, 0.42]) { const [a, , , b] = sez(x), z = b[2], z1 = z - s * 0.32, S = (q) => [[x - 0.04, yt - 0.04, q], [x + 0.04, yt - 0.04, q], [x + 0.04, yt + 0.04, q], [x - 0.04, yt + 0.04, q]], A = S(z), B = S(z1); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); }
+    for (let i = 0; i + 1 < X.length; i++) { const A = sez(X[i]), B = sez(X[i + 1]); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); } quad(...sez(-mezza)); quad(...sez(mezza));
+    for (const x of [-0.7 * mezza, 0.7 * mezza]) { const [a, , , b] = sez(x), z = b[2], z1 = z - s * 0.32, S = (q) => [[x - 0.04, yt - 0.04, q], [x + 0.04, yt - 0.04, q], [x + 0.04, yt + 0.04, q], [x - 0.04, yt + 0.04, q]], A = S(z), B = S(z1); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); }
     monta(pos, TELAIO, 0.24);
   }
   // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
