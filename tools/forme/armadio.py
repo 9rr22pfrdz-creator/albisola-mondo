@@ -7,7 +7,7 @@ SHAPES = {
     'armadio': dict(L=4.6, W=.89, hr=1.95, hh=1.17, hb=1.25, fa=.80, ra=.95, dA=1.26, dB=1.58, eC=.31, eD=.25, yD=1.26, wr=.395, y0=.27, nose=.05, tail=.04, tw=.93, bz=-.06, zf=.92, zd=-.93, clad=True),
 }
 def striscia(z0, z1, y=.935, h=.019, **k): return dict(q=[('f', z0, y + h, .004), ('f', z1, y + h, .004), ('f', z1, y - h, .004), ('f', z0, y - h, .004)], **k)
-STACCHI = ((1.960, .935), (.905, -.045), (-.075, -.915), (-.945, -1.960))   # il paracolpi si ferma alle porte
+STACCHI = ((1.960, .935), (.905, -.045), (-.075, -.915), (-.945, -1.810))   # il paracolpi si ferma alle porte
 TRATTI = {
     'armadio': dict(
         base=dict(y0=.27, hr=1.95),
@@ -27,8 +27,8 @@ TRATTI = {
         coda_curva=(.012, 2), coda_angolo=[(.3, .045), (1.0, .045), (1.9, .045)],
         smusso=[(-2.3, .036), (-1.0, .038), (0, .038), (.6, .036), (1.0, .028), (1.4, .024), (2.3, .022)],
         archi=(.004, .003, .003), labbro=(.010, .004),
-        piega=dict(z=[(-2.0, 1.135), (0, 1.135), (2.0, 1.110)], forte=.010, da=-2.26, a=2.10),
-        spigoli=[dict(z=[(-2.2, .700), (0, .700), (2.2, .700)], forte=.007, su=.10, giu=.02, da=-2.26, a=2.26)],
+        piega=dict(z=[(-2.0, 1.135), (0, 1.135), (2.0, 1.110)], forte=.010, da=-2.24, a=2.10, coda=1),
+        spigoli=[dict(z=[(-2.2, .700), (0, .700), (2.2, .700)], forte=.007, su=.10, giu=.02, da=-1.25, a=1.42, sfuma=.10)],
         solchi=(), fondo=.285,
         cofano_filo=dict(sopra=1, fitto=.0015, d=[(1.0, .055), (1.5, .055), (2.08, .055)], punti=[('t', .782, 2.095, .010), ('t', .765, 2.110, .008), ('t', .30, 2.145, .1), ('t', 0, 2.148)], punta=2.06, angolo=('t', .782, 2.095)),
         montante=[(-2.3, .055), (-1.0, .055), (0, .055), (.25, .050), (1.1, .050)], angolo_vetro=.745, mezzo_punti=30,
@@ -37,7 +37,7 @@ TRATTI = {
                 dict(t='parabola', p=(.4915, .904), r=.055), dict(t='guida', linea=[('d', .425, .930), ('d', .425, .982), ('d', .561, .982)], largo=.012)]),
             dict(q=[('d', .587, .996, .012), ('d', .746, .996, .012), ('d', .746, .834, .012), ('d', .587, .834, .012)], fondo='cromo', giu=.034, bombato=.006, cornice=dict(larga=.009, sporge=.004, col=CROMO), pezzi=[
                 dict(t='parabola', p=(.6665, .904), r=.055), dict(t='guida', linea=[('d', .597, .982), ('d', .733, .982), ('d', .733, .930)], largo=.012)])],
-        portellone=[('r', .690, 1.850), ('r', .705, 1.50), ('r', .722, 1.25)], portellone_giu=[('r', .725, .860, .03), ('r', .710, .805, .03), ('r', 0, .802)],
+        portellone=[('r', .752, 1.850), ('r', .745, 1.50), ('r', .732, 1.25)], portellone_giu=[('r', .725, .860, .03), ('r', .710, .805, .03), ('r', 0, .802)],
         fanale=None, fanale_giunto=1, coda_giunto=134, coda_fuga=(.06, -.10), paraurti_fuga=0,
         fanali=[dict(q=[('r', .545, .775, .010), ('r', .790, .775, .010), ('r', .790, .675, .010), ('r', .545, .675, .010)], pezzo=7, col=(118, 10, 14), sporge=.014, strisce=[
             dict(q=[('r', .554, .767, .006), ('r', .604, .767, .006), ('r', .604, .683, .006), ('r', .554, .683, .006)], col=(222, 218, 214), pm=0),
@@ -63,11 +63,11 @@ TRATTI = {
         fianco_ap=[striscia(*z, col=GOMMA, giu=-.010, vicina=1) for z in STACCHI] + [striscia(z0 - .012, z1 + .012, h=.005, col=CROMO, giu=-.013, solo='minuti') for z0, z1 in STACCHI]
             + [dict(q=[('f', a, y + .024, .004), ('f', a + .040, y + .024, .004), ('f', a + .040, y - .024, .004), ('f', a, y - .024, .004)], col=GOMMA, giu=-.014, solo='minuti') for a in (.900, -.080) for y in (1.09, .62)],
         coda_ap=[dict(q=[('r', 0, .505), ('r', .70, .505), ('f', -1.95, .505), ('f', -1.60, .505), ('f', -1.60, .10), ('r', 0, .10)], col=PLAST, tutto=1, lontana=1)], targa_post=dict(y=.714, tasca=[('r', 0, .780), ('r', .280, .780, .006), ('r', .280, .648, .006), ('r', 0, .648)], giu=.006),
-        tergilunotto=None, antenna=.55, scarico=[dict(x=-.45, y=.465, z=.100, r=.018, giu=.10)], sportellino=(-1.62, 1.040, .066),
+        tergilunotto=None, antenna=.55, scarico=[dict(x=-.45, y=.465, z=.100, r=.018, giu=.10)], portellone_fuga=1, sportellino=(-1.62, 1.040, .066),
         scorta=dict(x=.105, y=1.185, r=.375, larg=.215, su=.022, coperta=dict(anello=CROMO), cerniere=(1.30, .92), maniglia=1.03, cern_x=(.655, .775), man_x=(-.67, -.53)), cardine='lato',
         pedana=dict(z=(.955, -.805), y=.365, x=.900, larga=.115, alta=.045, tonda=1, col=SATINO, pianta=(GOMMA, .030), bracci=(.60, -.45), lontana=0, tubi=dict(z=(-.58, -.70), y=-.052, r=.032, fuori=-.015)),
         ruota='cinque_armadio', larga_ruota=.24, ruota_dentro=.120, luce=.050, passaruota=.425,
-        guidata=dict(torce=8, corda=.024, tol=.006, passo=1.8), vicina=dict(tol=.028, corda=.095, torce=30), lontana=dict(piatta=True, stacchi=1, versi=1, vano=1, tol=.085, corda=.15),
+        guidata=dict(torce=8, corda=.025, tol=.006, passo=1.8), vicina=dict(tol=.028, corda=.095, torce=30), lontana=dict(piatta=True, stacchi=1, versi=1, vano=1, tol=.085, corda=.15),
         ),
 }
 CERCHI = {
