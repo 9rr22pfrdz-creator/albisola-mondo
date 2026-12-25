@@ -28,7 +28,7 @@ TRATTI = {
         cofano_filo=dict(d=[(.8, .034), (1.2, .034), (1.56, .034)], punti=[('t', .676, 1.588, .02), ('t', .655, 1.600, .02), ('t', .40, 1.608, .1), ('t', .20, 1.606, .3), ('t', 0, 1.604)], punta=1.54, angolo=('t', .655, 1.600)),
         montante=[(-2, .052), (0, .052), (.25, .046), (.9, .046)], angolo_vetro=.640,
         faro=None, muso_giunto=52, muso_fuga=(.112, -.096),
-        fari=[dict(q=[('d', .420, .688, .010), ('d', .580, .688, .010), ('d', .580, .564, .010), ('d', .420, .564, .010)], fondo='cromo', giu=.024, bombato=.004, cornice=dict(larga=.007, sporge=.003, col=LUCIDO), pezzi=[dict(t='rigato', n=9, dentro=.004, bordo=(205, 206, 206))]),
+        fari=[dict(q=[('d', .420, .688, .010), ('d', .580, .688, .010), ('d', .580, .564, .010), ('d', .420, .564, .010)], fondo='cromo', lontano=(240, 240, 234), giu=.024, bombato=.004, cornice=dict(larga=.007, sporge=.003, col=LUCIDO), pezzi=[dict(t='rigato', n=11, dentro=.004, col=(255, 252, 242), bordo=(242, 242, 238))]),
             dict(q=[('d', .594, .688, .008), ('d', .665, .690, .010), ('f', 1.555, .690, .010), ('f', 1.555, .566, .010), ('d', .665, .564, .010), ('d', .594, .564, .008)], fondo='ambra', giu=.012, bombato=.004, lontano=(190, 104, 26), pezzi=[])],
         portellone=[('r', .580, 1.375), ('r', .605, 1.20), ('r', .628, .96)], portellone_giu=[('r', .628, .90), ('r', .560, .78, .02), ('r', .548, .60, .02), ('r', .540, .548, .02), ('r', 0, .546)],
         fanale=None, fanale_giunto=2, coda_giunto=128, coda_fuga=(-.030, -.425), coda_paraurti=[('r', .540, .548), ('r', .69, .532)],
