@@ -5,7 +5,7 @@ import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt67';
 import { CarAudio } from './audio.js?v=gt67';
 import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt67';
 import { Glass } from './glass.js?v=gt67';
-import { VEHICLES, VEH, specOf, driveModel, driveGeo, vehTraffic, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt67';
+import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt67';
 import { Sgommate } from './sgommate.js?v=gt67';   // segni e fumo delle gomme (gt63)
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt67';
 import { perTraffico, passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt67';
@@ -17,7 +17,8 @@ import { Mare } from './mare.js?v=gt67';
 import { Traffic } from './traffic.js?v=gt67';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt67';
 import { ballo, Spinta } from './urti.js?v=gt67';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar } from './damage.js?v=gt67';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni } from './damage.js?v=gt67';
+import { Scalda } from './scalda.js?v=gt67'; import * as LAV from './lavori.js?v=gt67';   // il tempo del fotogramma e i lavori a tappe (gt67)
 import { FX, Flames } from './fx.js?v=gt67';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt67';
 import { riporta, fuori } from './vecchi.js?v=gt67';
@@ -410,7 +411,7 @@ function crashFx(e) {
   const dv = Math.max(e.dvP, e.dvC); if (dv < 1.2) return;
   if (crashCD <= 0) { audio.thud(Math.min(5, 0.8 + dv * 0.45)); if (dv > 6) audio.smash(dv, 0.16); crashCD = 0.12; }
   if (dv > 7) FX3.sparks(e.px, car.y + 0.6, e.pz, Math.round(dv), car.u * Math.sin(car.yaw) * 0.3, car.u * Math.cos(car.yaw) * 0.3);
-  if (dv > 8) crowd.alarm(e.px, e.pz, 10 + dv, 0.6);   // un botto forte spaventa chi è vicino
+  if (dv > 8) { const { px, pz } = e; LAV.fra(2, () => crowd.alarm(px, pz, 10 + dv, 0.6)); }   // un botto forte spaventa chi è vicino (gt67: un attimo dopo, non nello stesso fotogramma del colpo)
   const sc = Math.max(e.dvP, (e.dvP + e.dvC) / 2); SPINTA.dai(-e.nx * sc, -e.nz * sc, SCOSSE());   // chi pesa di più rallenta poco, ma il botto si sente lo stesso
   hurtMe(e.px, e.pz, -e.nx, -e.nz, crashHp(e.dvP, NOW.veh));
   if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12);
@@ -920,24 +921,33 @@ function rifaiModello(M) {
 // (gt65) il modello intero delle auto disegnate arriva quando serve: si chiede per quelle entro 25 metri (e, facendo il modello, per ogni auto che ne
 // prende uno suo); appena c'è, chi guidava o urtava una forma provvisoria prende il suo. Mai con una portiera in mano o mentre brucia.
 // (gt67) Così anche la vicina, quella della sosta e del traffico: si chiede un po' prima che serva, tanto prima quanto più si va forte, e prima delle
-// intere (da: metri; quelle in mano vengono davanti a tutte). Le geometrie si fanno nei momenti liberi, una per volta
-let guidT = 0, guidL = 0; const LIBERI = [];
-function libero(f) { LIBERI.push(f); if (LIBERI.length === 1) giraLibero(); }
-function giraLibero() { const f = () => { try { LIBERI[0](); } catch (e) { console.warn('auto:', e.message); } LIBERI.shift(); if (LIBERI.length) giraLibero(); }; if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 60); }
+// intere (da: metri; quelle in mano vengono davanti a tutte). Le geometrie si fanno a tappe, un pezzetto per fotogramma (js/lavori.js)
+let guidT = 0, guidL = 0;
 const diForma = (mod) => VEHICLES.filter((v) => v.P.mod === mod && autoDi(v.P));
-quandoGuidata((mod) => libero(() => { for (const v of diForma(mod)) if (haGuidata(v.P)) driveGeo(v.i); }));   // pronta al primo urto
-const faiVicina = (v) => libero(() => { vehTraffic(v.i).forEach((q) => perTraffico(q.geo)); traffic.rifaiAuto(v.i); world.rifaiAuto(v.i); });   // chi era in strada con la lontana prende la sua
+quandoGuidata((mod) => { for (const v of diForma(mod)) if (haGuidata(v.P)) LAV.metti(() => driveGeoA(v.i), 1, 'g' + v.i); });
+// (gt67) pronta al primo urto: il modello di chi sta vicino si monta una volta a vuoto e la sua scocca si taglia nei pezzi dei danni, a tappe.
+// Farlo al momento del botto erano 60-90 ms tutti in un fotogramma
+const SCALDA = new Scalda(scene), PRONTE = new Set(), montata = (k) => PRONTE.has(k) && haDrive(k) && danniPronti(k);
+function* monta(k) {
+  yield* driveGeoA(k); yield;
+  const M = driveModel(k, 0x808080); M.veh = k; try { yield; while (!preparaDanni(k, 0.8, M)) yield; for (const [g, vettori] of geoDanni(M)) SCALDA.metti(g, vettori); PRONTE.add(k); } finally { freeCarMat(M.mat); }
+}
+const mia = (M) => { if (!M.pronta) LAV.metti(function* () { while (!preparaDanni(M.veh ?? VEH.maestrale, 0.8, M)) yield; for (const [g, vettori] of geoDanni(M)) SCALDA.metti(g, vettori); M.pronta = true; }, 0, 'mia'); };   // la Maestrale e i velivoli hanno un modello loro
+function prepara(k, pr = 1) { const v = VEHICLES[k]; if (v.hero || v.P.air || montata(k) || (pr && autoDi(v.P) && !haGuidata(v.P))) return; LAV.metti(() => monta(k), pr, 'm' + k); }
+const faiVicina = (v) => LAV.metti(function* () { yield* vicinaA(v.i); const G = vehTraffic(v.i); yield; for (const q of G) { perTraffico(q.geo); yield; } traffic.rifaiAuto(v.i); yield; world.rifaiAuto(v.i); }, 0, 'v' + v.i);   // chi era in strada con la lontana prende la sua
 quandoVicina((mod) => diForma(mod).forEach(faiVicina)); quandoAuto(() => { for (const v of VEHICLES) if (autoDi(v.P) && haVicina(v.P)) faiVicina(v); });   // il file di prova ha già tutti i livelli
 quandoCerchi(() => { for (const M of tutti()) if (M.tune && M.tune.dis) lookOf(M); if (SV.st === 'menu') OFF.mark(); });   // chi aveva la ruota provvisoria, anche in anteprima
 function guidate(dt) {
   if ((guidT -= dt) > 0) return; guidT = 0.25; const A = ST.mode === 'car', x = A ? car.x : hero.x, z = A ? car.z : hero.z, R = world.vicino + 14 + (A ? 1.6 * car.speed : 0);
   for (const M of modelli()) {
     if (!M.dis || !daRifare(VEHICLES[M.veh].P, M.bozza) || M.dead || (M.dmg && (M.dmg.dead || M.dmg.fireT >= 0)) || BOARD.tiene(M)) continue;
+    if (!montata(M.veh)) { prepara(M.veh, 0); continue; }   // prima si prepara tutto, poi si scambia in un colpo
     rifaiModello(M); if (M === NOW && SV.st === 'menu') OFF.mark(); break;   // uno per giro. In officina si rimette il pezzo che si stava guardando
   }
-  const serve = (P, d) => { if (d < R) chiediVicina(P, 1 + d); if (d < 25) chiediGuidata(P, 100 + d); };
-  for (const c of traffic.cars) if (!c.two && !c.own) serve(VEHICLES[c.k].P, Math.hypot(c.x - x, c.z - z));
-  world.parkedIn(x, z, R, (c, d) => serve(VEHICLES[c._v].P, d));
+  const V = A ? 0.8 * car.speed : 0, serve = (k, d) => { const P = VEHICLES[k].P; if (d < R) chiediVicina(P, 1 + d); if (d < 25 + V) { chiediGuidata(P, 100 + d); prepara(k, d < 18 + V ? 0 : 1); } };   // V: chi corre arriva addosso prima
+  for (const M of tutti()) if (!M.dmg || !M.dmg.ready) { if (M.H || VEHICLES[M.veh].P.air) mia(M.H || M); else prepara(M.veh, 0); }
+  for (const c of traffic.cars) if (!c.own) serve(c.k, Math.hypot(c.x - x, c.z - z));
+  world.parkedIn(x, z, R, (c, d) => serve(c._v, d));
   if ((guidL -= 0.25) <= 0) { guidL = 20; liberaGuidate(); }
 }
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
@@ -2148,17 +2158,15 @@ function warmShaders() {
   // (gt53) gli stessi materiali disegnati nel cubo della vista dalle finestre delle case: un'altra uscita (senza tone mapping), altri shader
   try { renderer.setRenderTarget(viewRT()); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { /* si faranno entrando */ } finally { renderer.setRenderTarget(null); }
 }
-// (gt52) le scocche dei veicoli si preparano una per volta: di filato con la schermata d'inizio o il gioco in pausa, poi
-// solo nei momenti liberi del browser (la prima auto del traffico che si urta o si ruba non blocca più il gioco)
-const PREP = warmTasks();
-function warmDrives(i = 0) {
-  if (i >= PREP.length) return;
-  const run = (ms) => { const t0 = performance.now(); do { try { PREP[i](); } catch (e) { /* si farà quando serve */ } i++; } while (i < PREP.length && performance.now() - t0 < ms); warmDrives(i); };
-  if (!ST.started || ST.paused) setTimeout(() => run(120), 0);   // schermata d'inizio, menu o mappa aperti: il gioco è fermo, si va di filato
-  else if (window.requestIdleCallback) requestIdleCallback((d) => (d.timeRemaining() > 30 ? run(0) : warmDrives(i)), { timeout: 1000 });
-  else setTimeout(() => warmDrives(i), 1000);   // senza momenti liberi (Safari) si aspetta la prossima pausa
-}
-setTimeout(warmDrives, 500);
+// (gt52) i modelli dei veicoli si preparano uno per volta: di filato con la schermata d'inizio o il gioco in pausa, poi a pezzetti in fondo ai
+// fotogrammi (js/lavori.js: uguale in tutti i browser). Prima la mia auto coi suoi danni e una prova a vuoto dei colpi: il primo urto trova
+// geometrie e codice già caldi
+LAV.metti(function* () {
+  if (NOW.H || VEHICLES[NOW.veh].P.air) mia(NOW.H || NOW); else prepara(NOW.veh, 0);
+  const auto = VEHICLES.filter((v) => !v.hero && !v.two && !v.P.air && !v.boat && !v.plane).sort((a, b) => (b.tw || 0) - (a.tw || 0)), prova = [auto.find((v) => !autoDi(v.P)), auto.find((v) => autoDi(v.P) && !haVicina(v.P) && !haGuidata(v.P))];
+  for (const v of prova) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
+}, 0, 'prove');
+setTimeout(() => { for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2); }, 500);
 function startGame() {
   if (ST.started) return; ST.started = true; $('#start').classList.add('hide');
   setTimeout(warmShaders, 1200);
@@ -2987,7 +2995,7 @@ status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
 const SGOMME = new Sgommate(scene, world, FX3, isTouch || OPT.q === 'low', (x, z) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && car.y - world.groundAt(x, z) < 0.6; });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { LAV, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
@@ -3273,7 +3281,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
-  let dt = Math.min(0.05, (now - last) / 1000); last = now; ST.t += dt;
+  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; ST.t += dt; LAV.scaduti();
   padTick(dt); RUOTA.passo(dt);
   radioAir(dt);
   if (!ST.paused) {
@@ -3357,7 +3365,8 @@ function frame(now) {
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  else { cityLights(); SCALDA.passo(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  if (!ST.started || ST.paused) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); }
 }
 requestAnimationFrame(frame);

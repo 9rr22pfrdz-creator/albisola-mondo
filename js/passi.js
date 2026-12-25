@@ -205,19 +205,21 @@ export class Passi {
     if (this.camp && (this.camp.x - x) ** 2 + (this.camp.z - z) ** 2 < 36) return this.camp;
     if (this.camp) return this.campi[this.campi.length - 1] || this.camp;   // uno alla volta: intanto si usa quello di prima
     const c = this.campi.length < 3 ? { F: new Float32Array(LG * LG), O: new Uint8Array(LG * LG) } : this.campi.shift();
-    Object.assign(c, { x, z, t: ora, ox: this.gx(x) - LG / 2, oz: this.gz(z) - LG / 2, ok: false }); c.F.fill(1e9); c.O.fill(0); this.camp = c;
+    Object.assign(c, { x, z, t: ora, ox: this.gx(x) - LG / 2, oz: this.gz(z) - LG / 2, ok: false, g: this.semina(c) }); c.F.fill(1e9); c.O.fill(0); this.camp = c; return c;
+  }
+  // (gt67) la preparazione del campo, a tappe: era mezzo fotogramma tutto nel momento del botto
+  *semina(c) {
     // cosa si vede dal pericolo: raggi fino a 55 m; quello che resta fuori è coperto
-    const m = LG / 2, L = 70; for (let a = 0; a < 440; a++) { const s = Math.sin(a * Math.PI / 220), q = Math.cos(a * Math.PI / 220); for (let r = 0; r < L; r++) { const i = Math.floor(m + 0.5 + s * r), j = Math.floor(m + 0.5 + q * r), k = this.cella(c.ox + i, c.oz + j); if (k > 0 && (k & 15) === MURO) break; c.O[j * LG + i] = 1; } }
+    const m = LG / 2, L = 70; for (let a = 0; a < 440; a++) { if (a % 55 === 54) yield; const s = Math.sin(a * Math.PI / 220), q = Math.cos(a * Math.PI / 220); for (let r = 0; r < L; r++) { const i = Math.floor(m + 0.5 + s * r), j = Math.floor(m + 0.5 + q * r), k = this.cella(c.ox + i, c.oz + j); if (k > 0 && (k & 15) === MURO) break; c.O[j * LG + i] = 1; } }
     const H = this.HF; H.n = 0;
-    for (let j = 2; j < LG - 2; j++) for (let i = 2; i < LG - 2; i++) {
+    for (let j = 2; j < LG - 2; j++) { if (j % 24 === 0) yield; for (let i = 2; i < LG - 2; i++) {
       const d = Math.hypot(i - m, j - m) * CS; if (d > 60 || d < 13) continue; const k = this.cella(c.ox + i, c.oz + j); if (k < 0 || !FUGA[k & 15] || (k & 15) === VIET || (k & 15) === CARR) continue;
       const q = j * LG + i; let f = -1; if (d >= 57) f = 0; else if (!c.O[q]) f = 4 + (57 - d) * 0.95;   // coperto va bene, ma più lontano è meglio; dentro l'ombra non si torna verso l'angolo
       if (f >= 0) { c.F[q] = f; H.metti(f, q); }
-    }
-    return c;
+    } }
   }
   campoPasso(n) {
-    const c = this.camp, H = this.HF, F = c.F, m = LG / 2;
+    const c = this.camp, H = this.HF, F = c.F, m = LG / 2; if (c.g) { if (c.g.next().done) c.g = null; return; }
     while (n-- > 0) {
       if (!H.n) { c.ok = true; this.camp = null; this.campi.push(c); return; }
       const u = H.togli(), f = F[u]; if (H.k0 > f + 0.001) continue; const ui = u % LG, uj = (u / LG) | 0; if (ui < 2 || uj < 2 || ui > LG - 3 || uj > LG - 3) continue; const cu = FUGA[this.cella(c.ox + ui, c.oz + uj) & 15] || 1;

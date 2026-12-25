@@ -118,6 +118,7 @@ function* cutGeo(geo, L) {
 // divide una mesh (anche con più materiali) in pezzi: elenco [id, geometria] (posizioni a riposo, nel sistema del gruppo), a triangoli sciolti.
 // le forme disegnate (js/auto.js) dicono già di ogni triangolo a che pezzo appartiene (userData.pz)
 // (gt67) a tappe (yield): ogni pezzo si copia dritto dagli indici in vettori già della misura giusta
+const pesca = (src, V, dst, z, k0, k1) => { if (z === 1) for (let k = k0; k < k1; k++) dst[k] = src[V[k]]; else if (z === 3) for (let k = k0, o = k0 * 3; k < k1; k++, o += 3) { const q = V[k] * 3; dst[o] = src[q]; dst[o + 1] = src[q + 1]; dst[o + 2] = src[q + 2]; } else for (let k = k0, o = k0 * z; k < k1; k++) for (let q = V[k] * z, e = q + z; q < e; q++) dst[o++] = src[q]; };
 function* splitGeo(geo, L) {
   const I = geo.index && geo.index.array, PZ = geo.userData.pz, pos = geo.attributes.position.array, nT = (I ? I.length : pos.length / 3) / 3, at = I ? (k) => I[k] : (k) => k;
   const mat = new Uint8Array(nT); for (const gr of geo.groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) mat[t] = gr.materialIndex;
@@ -134,8 +135,7 @@ function* splitGeo(geo, L) {
     yield; let n = 0; const da = [], ng = new THREE.BufferGeometry(); for (let m = 0; m < 8; m++) { da[m] = n; const q = conta[id * 8 + m]; if (q && geo.groups.length) ng.addGroup(n * 3, q * 3, m); n += q; }
     const V = new Uint32Array(n * 3); for (let t = 0; t < nT; t++) if (pid[t] === id) { const k = da[mat[t]]++ * 3, q = t * 3; V[k] = at(q); V[k + 1] = at(q + 1); V[k + 2] = at(q + 2); }
     for (const name in geo.attributes) {
-      const A = geo.attributes[name], z = A.itemSize, src = A.array, N = V.length, dst = new src.constructor(N * z);
-      if (z === 1) for (let k = 0; k < N; k++) dst[k] = src[V[k]]; else for (let k = 0, o = 0; k < N; k++) for (let q = V[k] * z, e = q + z; q < e; q++) dst[o++] = src[q];
+      const A = geo.attributes[name], z = A.itemSize, dst = new A.array.constructor(V.length * z); for (let k = 0; k < V.length; k += 12000) { pesca(A.array, V, dst, z, k, Math.min(V.length, k + 12000)); if (V.length > 6000) yield; }
       ng.setAttribute(name, new THREE.BufferAttribute(dst, z));
     }
     out.push([id, ng]);
@@ -156,18 +156,24 @@ const UNDER = new THREE.MeshLambertMaterial({ color: '#141416', side: THREE.Doub
 const TELAIO = new THREE.MeshLambertMaterial({ color: '#6c7074', side: THREE.DoubleSide }), GUSCIO = new THREE.MeshLambertMaterial({ color: '#36373a', side: THREE.DoubleSide });   // forme disegnate: traversa e staffe dietro il paraurti, e la plastica del passaruota
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
 
-// vertici che a riposo stanno nello stesso punto (mezzo millimetro) con la stessa normale: { id per vertice, n gruppi, r normale media a riposo }.
-// (gt67) tabella con chiavi numeriche: una stringa per ognuno dei 42.000 vertici costava da sola 20 millisecondi
-function gruppi(g) {
-  const p = g.attributes.position.array, n = g.attributes.normal.array, NV = p.length / 3, id = new Uint32Array(NV); let N = 0, C = 64; while (C < NV * 2) C <<= 1;
-  const T = new Int32Array(C).fill(-1), A = new Float64Array(NV), B = new Int32Array(NV), R = Math.round;
-  for (let v = 0, i = 0; v < NV; v++, i += 3) {   // a: x e y in passi di mezzo millimetro (entro 32 m), b: z e la normale in dodicesimi
+function numera(p, n, id, T, A, B, C, v0, v1, N) {
+  const R = Math.round;
+  for (let v = v0, i = v0 * 3; v < v1; v++, i += 3) {   // a: x e y in passi di mezzo millimetro (entro 32 m), b: z e la normale in dodicesimi
     const a = (R(p[i] * 2e3) + 65536) * 131072 + R(p[i + 1] * 2e3) + 65536, b = ((R(p[i + 2] * 2e3) + 65536) * 32768 + (R(n[i] * 12) + 12) * 1024 + (R(n[i + 1] * 12) + 12) * 32 + R(n[i + 2] * 12) + 12) | 0;
     let h = Math.imul(a % 4294967296 | 0, 0x9E3779B1) ^ Math.imul((a / 4294967296) | 0, 0x85EBCA6B) ^ Math.imul(b, 0xC2B2AE35); h = (h ^ h >>> 15) & (C - 1);
     for (;;) { const q = T[h]; if (q < 0) { T[h] = N; A[N] = a; B[N] = b; id[v] = N++; break; } if (A[q] === a && B[q] === b) { id[v] = q; break; } h = (h + 1) & (C - 1); }
   }
+  return N;
+}
+// vertici che a riposo stanno nello stesso punto (mezzo millimetro) con la stessa normale: { id per vertice, n gruppi, r normale media a riposo }.
+// (gt67) tabella con chiavi numeriche: una stringa per ognuno dei 42.000 vertici costava da sola 20 millisecondi
+// Va a tappe: cinquemila vertici per volta
+function* gruppi(g) {
+  const p = g.attributes.position.array, n = g.attributes.normal.array, NV = p.length / 3, id = new Uint32Array(NV); let N = 0, C = 64; while (C < NV * 2) C <<= 1;
+  const T = new Int32Array(C).fill(-1), A = new Float64Array(NV), B = new Int32Array(NV);
+  for (let v0 = 0; v0 < NV; v0 += 5000) { N = numera(p, n, id, T, A, B, C, v0, Math.min(NV, v0 + 5000), N); yield; }
   const r = new Float32Array(N * 3); for (let o = 0; o < p.length; o += 9) { const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; for (let k = 0; k < 3; k++) { const i = id[o / 3 + k] * 3; r[i] += x; r[i + 1] += y; r[i + 2] += z; } }
-  for (let i = 0; i < r.length; i += 3) { const l = Math.sqrt(r[i] * r[i] + r[i + 1] * r[i + 1] + r[i + 2] * r[i + 2]) || 1; r[i] /= l; r[i + 1] /= l; r[i + 2] /= l; }
+  yield; for (let i = 0; i < r.length; i += 3) { const l = Math.sqrt(r[i] * r[i] + r[i + 1] * r[i + 1] + r[i + 2] * r[i + 2]) || 1; r[i] /= l; r[i + 1] /= l; r[i + 2] /= l; }
   return { id, n: N, r };
 }
 // i segni scuri della targa sono quadretti appoggiati sul fondo chiaro, che ha pochi vertici: a piegarsi per conto loro finirebbero sotto. Per
@@ -204,10 +210,53 @@ function mio(g, k) { let a = g.attributes[k]; if (a && COMUNI.has(a)) g.setAttri
 function manda(a, lo = 0, hi = a.array.length) { a.addUpdateRange(lo, hi - lo); a.needsUpdate = true; }
 // una geometria che se ne va: i vettori di tutti restano alle altre auto
 export function viaGeo(g) { for (const k of Object.keys(g.attributes)) if (COMUNI.has(g.attributes[k])) g.deleteAttribute(k); g.dispose(); }
+// blocchi di 32 triangoli di fila: [centro, raggio] ciascuno, già largo quanto può spostarsi la lamiera. Un colpo guarda solo quelli a portata
+const BL = 288;
+function blocchi(g, mx) {
+  const p = g.attributes.position.array, n = Math.ceil(p.length / BL), B = new Float32Array(n * 4);
+  for (let b = 0; b < n; b++) {
+    const i0 = b * BL, i1 = Math.min(p.length, i0 + BL); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = i0; i < i1; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    B[b * 4] = (x0 + x1) / 2; B[b * 4 + 1] = (y0 + y1) / 2; B[b * 4 + 2] = (z0 + z1) / 2; B[b * 4 + 3] = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2 + (z1 - z0) ** 2) / 2 + mx * 1.15 + 0.01;
+  }
+  return B;
+}
+// i blocchi di un pezzo che un colpo in x, y, z può toccare fino a R metri, in V (restituisce quanti)
+let V32 = new Uint32Array(1024);
+function vicini(B, x, y, z, R) { const n = B.length / 4; if (V32.length < n) V32 = new Uint32Array(n * 2); let m = 0; for (let b = 0, k = 0; b < n; b++, k += 4) { const dx = B[k] - x, dy = B[k + 1] - y, dz = B[k + 2] - z, q = B[k + 3] + R; if (dx * dx + dy * dy + dz * dz < q * q) V32[m++] = b; } return m; }
+// I conti di un colpo, in funzioni piccole che toccano solo vettori di numeri: il motore JavaScript le compila subito e non lasciano rifiuti (in un
+// metodo solo, il primo colpo vero restava interpretato: 20 ms e 8 MB di numeri da buttare). E: matrice mesh → auto; TI: vertici toccati, TF: quanto
+let TI = new Int32Array(8192), TF = new Float64Array(8192);
+function tocca(p, i0, i1, E, x, y, z, ky, R2, n) {
+  const a = E[0], b = E[4], c = E[8], d = E[12], e = E[1], f = E[5], g = E[9], h = E[13], k = E[2], l = E[6], m = E[10], o = E[14];
+  for (let i = i0; i < i1; i += 3) { const u = p[i], v = p[i + 1], w = p[i + 2], ex = a * u + b * v + c * w + d - x, ey = (e * u + f * v + g * w + h - y) * ky, ez = k * u + l * v + m * w + o - z; if (ex * ex + ey * ey + ez * ez < R2) TI[n++] = i; }
+  return n;
+}
+// spinta verso l'interno, un po' schiacciata in basso, con grinze morbide, non punte; mai oltre mx dalla forma originale
+function piega(p, rest, n, E, M, x, y, z, ky, R2, dx, dz, depth, mx, dis) {
+  for (let q = 0; q < n; q++) {
+    const i = TI[q], u = p[i], v = p[i + 1], w = p[i + 2], gx = E[0] * u + E[4] * v + E[8] * w + E[12], gy = E[1] * u + E[5] * v + E[9] * w + E[13], gz = E[2] * u + E[6] * v + E[10] * w + E[14];
+    const ex = gx - x, ey = (gy - y) * ky, ez = gz - z, d2 = ex * ex + ey * ey + ez * ez, f = (1 - d2 / R2) * (1 - d2 / R2), s = 0.5 * Math.sin(gx * 6.1 + gz * 2.3) * Math.sin(gy * 7.3 + gz * 4.9 + gx * 1.7), k = depth * f * (1 + 0.7 * s);
+    let nx = gx + dx * k, ny = gy - k * 0.25 * (0.5 + s), nz = gz + dz * k;
+    const r0 = rest[i], r1 = rest[i + 1], r2 = rest[i + 2], rx = E[0] * r0 + E[4] * r1 + E[8] * r2 + E[12], ry = E[1] * r0 + E[5] * r1 + E[9] * r2 + E[13], rz = E[2] * r0 + E[6] * r1 + E[10] * r2 + E[14];
+    const ox = nx - rx, oy = ny - ry, oz = nz - rz, ol = Math.sqrt(ox * ox + oy * oy + oz * oz); if (ol > mx) { nx = rx + ox * mx / ol; ny = ry + oy * mx / ol; nz = rz + oz * mx / ol; }
+    if (dis) { const t = (ry - 0.25) / 0.3, lim = ry - 0.05 * (t < 0 ? 0 : t > 1 ? 1 : t); if (ny < lim) ny = lim; }   // la lamiera rientra, non cola: il fondo e i bordi bassi non scendono verso la strada
+    p[i] = M[0] * nx + M[4] * ny + M[8] * nz + M[12]; p[i + 1] = M[1] * nx + M[5] * ny + M[9] * nz + M[13]; p[i + 2] = M[2] * nx + M[6] * ny + M[10] * nz + M[14]; TF[q] = f;
+  }
+}
+// normali piatte ai triangoli col primo vertice entro √D2 metri da x, y, z; restituisce quanti
+function piatte(p, n, i0, i1, x, y, z, D2) {
+  let m = 0; for (let o = i0; o < i1; o += 9) {
+    const ax = p[o], ay = p[o + 1], az = p[o + 2], ex = ax - x, ey = ay - y, ez = az - z; if (ex * ex + ey * ey + ez * ez > D2) continue;
+    const bx = p[o + 3], by = p[o + 4], bz = p[o + 5], ux = p[o + 6] - bx, uy = p[o + 7] - by, uz = p[o + 8] - bz, wx = ax - bx, wy = ay - by, wz = az - bz, X = uy * wz - uz * wy, Y = uz * wx - ux * wz, Z = ux * wy - uy * wx, l = 1 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1);
+    if (X !== X || X * l === Infinity) continue; n[o] = n[o + 3] = n[o + 6] = X * l; n[o + 1] = n[o + 4] = n[o + 7] = Y * l; n[o + 2] = n[o + 5] = n[o + 8] = Z * l; m++;
+  }
+  return m;
+}
 function* taglia(geo0, rel, L, dis) {
   let geo = geo0, mia = !uguale(rel, I4); if (mia) { geo = geo0.clone(); geo.applyMatrix4(rel); geo.userData = { pz: geo0.userData.pz }; }
   const cg = L.doors.length && !geo.userData.pz ? yield* cutGeo(geo, L) : geo, parti = yield* splitGeo(cg, L); if (cg !== geo) cg.dispose(); if (mia) geo.dispose();
-  for (const [id, pg] of parti) { yield; if (dis) { pg.userData.grp = gruppi(pg); yield; pg.userData.tg = segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + (dis ? DURI[id] : MAX) + 0.01); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
+  for (const [id, pg] of parti) { yield; if (dis) { pg.userData.grp = yield* gruppi(pg); yield; pg.userData.tg = segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + (dis ? DURI[id] : MAX) + 0.01); pg.userData.bl = blocchi(pg, dis ? DURI[id] : MAX); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
   return parti;
 }
 // il taglio della geometria geo0, messa a rel nel sistema dell'auto: i pezzi, o null se era solo una tappa (ms: tempo a disposizione)
@@ -223,7 +272,17 @@ const scocca = (m) => (m.userData.scocca || m.geometry.attributes.position.count
 export function preparaDanni(veh, ms, M = null) {
   const L = layoutOf(veh); if (!M) { const v = VEHICLES[veh], g = driveGeo(veh); return !!pezziDi(g, I4, L, !!autoDi(v.P), ms); }
   const G = M.group, t0 = performance.now(), rel = new THREE.Matrix4(), W = new Set(); for (const w of M.wheels || []) w.steer.traverse((o) => W.add(o)); G.updateMatrixWorld(true); const inv = G.matrixWorld.clone().invert(); let ok = true;
-  G.traverse((m) => { if (!ok || !m.isMesh || W.has(m) || m.userData.fx || (M.dmg && M.dmg.ready)) return; if (performance.now() - t0 > ms) { ok = false; return; } if (scocca(m)) ok = !!pezziDi(m.geometry, rel.multiplyMatrices(inv, m.matrixWorld), L, !!M.dis, ms); else sciolto(m.geometry); }); return ok;
+  let fatto = false; G.traverse((m) => {   // almeno un pezzo di lavoro a chiamata, poi si guarda l'orologio
+    if (!ok || !m.isMesh || W.has(m) || m.userData.fx || (M.dmg && M.dmg.ready)) return; const intera = scocca(m); if (!intera && SCIOLTI.has(m.geometry)) return;
+    if (fatto && performance.now() - t0 > ms) { ok = false; return; }
+    if (!intera) { fatto = true; sciolto(m.geometry); return; } rel.multiplyMatrices(inv, m.matrixWorld); const q = SPLIT.get(m.geometry); if (q && q.parti && q.L === L && uguale(q.rel, rel)) return; fatto = true; ok = !!pezziDi(m.geometry, rel, L, !!M.dis, ms);
+  }); return ok;
+}
+// le geometrie che compaiono col primo urto di M (già preparato): [geometria, vettori] (vettori: contano solo quelli, di tutti; js/scalda.js)
+export function geoDanni(M) {
+  const out = [], W = new Set(); for (const w of M.wheels || []) w.steer.traverse((o) => { W.add(o); if (o.isMesh && !out.some((q) => q[0] === o.geometry)) out.push([o.geometry, false]); });
+  M.group.traverse((m) => { if (!m.isMesh || W.has(m) || m.userData.fx) return; const q = scocca(m) && SPLIT.get(m.geometry); if (q && q.parti) for (const [, pg] of q.parti) out.push([pg, true]); else if (SCIOLTI.has(m.geometry)) out.push([SCIOLTI.get(m.geometry), true]); });
+  return out;
 }
 export const danniPronti = (veh) => { const q = SPLIT.get(driveGeo(veh)); return !!(q && q.parti); };
 // materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
@@ -282,7 +341,7 @@ export class Dmg {
         for (const [id, pg] of pezziDi(m.geometry, rel, L, !!this.M.dis)) {
           const mm = new THREE.Mesh(copia(pg), m.material); mm.castShadow = m.castShadow; mm.renderOrder = m.renderOrder;
           if (id === 0) G.add(mm); else { const p = pivot(id); mm.position.copy(p.position).negate(); p.add(mm); }   // i vertici restano quelli del modello, nel sistema dell'auto: si sposta la mesh
-          this.def.push({ m: mm, rest: pg.attributes.position.array, toG: I4, toM: I4, rn: pg.attributes.normal.array, grp: pg.userData.grp, tg: pg.userData.tg, max: this.M.dis ? DURI[id] : MAX, sf: pg.boundingSphere });
+          this.def.push({ m: mm, rest: pg.attributes.position.array, toG: I4, toM: I4, rn: pg.attributes.normal.array, grp: pg.userData.grp, tg: pg.userData.tg, bl: pg.userData.bl, max: this.M.dis ? DURI[id] : MAX, sf: pg.boundingSphere });
         }
         m.parent.remove(m);
       } else this.small(m, rel, inv, pivot);   // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
@@ -335,46 +394,31 @@ export class Dmg {
       const g = e.m.geometry, rest = e.rest;
       if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
       if (e.sf) { const S = e.sf.center, m = Math.max(R, RY) + e.sf.radius; if ((S.x - P.x) ** 2 + (S.y - P.y) ** 2 + (S.z - P.z) ** 2 > m * m) continue; }   // (gt67) fuori portata: non si guarda vertice per vertice
-      const mx = e.max || MAX, toM = e.toM, toG = e.toG, PM = g.attributes.pm; let a = g.attributes.position, arr = a.array, col = g.attributes.color, mia = !COMUNI.has(a), graffi = false, lo = 1e9, hi = -1;
-      const mo = e.grp ? e.mo || (e.mo = new Uint8Array(arr.length / 9)) : null;   // triangoli mossi finora
-      for (let i = 0; i < arr.length; i += 3) {
-        const gx = toG.elements[0] * arr[i] + toG.elements[4] * arr[i + 1] + toG.elements[8] * arr[i + 2] + toG.elements[12];
-        const gy = toG.elements[1] * arr[i] + toG.elements[5] * arr[i + 1] + toG.elements[9] * arr[i + 2] + toG.elements[13];
-        const gz = toG.elements[2] * arr[i] + toG.elements[6] * arr[i + 1] + toG.elements[10] * arr[i + 2] + toG.elements[14];
-        const ex = gx - P.x, ey = (gy - P.y) * (R / RY), ez = gz - P.z, d2 = ex * ex + ey * ey + ez * ez; if (d2 >= R2) continue;
-        const f = (1 - d2 / R2) ** 2, n = 0.5 * Math.sin(gx * 6.1 + gz * 2.3) * Math.sin(gy * 7.3 + gz * 4.9 + gx * 1.7), k = depth * f * (1 + 0.7 * n);   // grinze morbide, non punte
-        // spinta verso l'interno, un po' schiacciata in basso, con grinze; mai oltre 32 cm dalla forma originale
-        let nx = gx + Dg.x * k, ny = gy - k * 0.25 * (0.5 + n), nz = gz + Dg.z * k;
-        const r0x = toG.elements[0] * rest[i] + toG.elements[4] * rest[i + 1] + toG.elements[8] * rest[i + 2] + toG.elements[12], r0y = toG.elements[1] * rest[i] + toG.elements[5] * rest[i + 1] + toG.elements[9] * rest[i + 2] + toG.elements[13], r0z = toG.elements[2] * rest[i] + toG.elements[6] * rest[i + 1] + toG.elements[10] * rest[i + 2] + toG.elements[14];
-        const ox = nx - r0x, oy = ny - r0y, oz = nz - r0z, ol = Math.hypot(ox, oy, oz); if (ol > mx) { nx = r0x + ox * mx / ol; ny = r0y + oy * mx / ol; nz = r0z + oz * mx / ol; }
-        if (this.M.dis) ny = Math.max(ny, r0y - 0.05 * clamp((r0y - 0.25) / 0.3, 0, 1));   // la lamiera rientra, non cola: il fondo e i bordi bassi non scendono verso la strada
-        if (!mia) { mia = true; a = mio(g, 'position'); arr = a.array; }
-        arr[i] = toM.elements[0] * nx + toM.elements[4] * ny + toM.elements[8] * nz + toM.elements[12];
-        arr[i + 1] = toM.elements[1] * nx + toM.elements[5] * ny + toM.elements[9] * nz + toM.elements[13];
-        arr[i + 2] = toM.elements[2] * nx + toM.elements[6] * ny + toM.elements[10] * nz + toM.elements[14];
+      const toG = e.toG.elements, PM = g.attributes.pm; let a = g.attributes.position, col = g.attributes.color, graffi = false, lo = 1e9, hi = -1, n = 0;
+      const mo = e.grp ? e.mo || (e.mo = new Uint8Array(rest.length / 9)) : null, bl = e.restMio ? null : e.bl;   // mo: triangoli mossi finora. restMio: i vetri rotti hanno altre posizioni di riposo, si guarda tutto
+      if (TI.length < rest.length / 3) { TI = new Int32Array(rest.length / 3); TF = new Float64Array(rest.length / 3); }
+      if (bl) { const nb = vicini(bl, P.x, P.y, P.z, Math.max(R, RY)); for (let b = 0; b < nb; b++) { const i0 = V32[b] * BL; n = tocca(a.array, i0, Math.min(rest.length, i0 + BL), toG, P.x, P.y, P.z, R / RY, R2, n); } } else n = tocca(a.array, 0, rest.length, toG, P.x, P.y, P.z, R / RY, R2, 0);
+      if (!n) continue; a = mio(g, 'position');
+      piega(a.array, rest, n, toG, e.toM.elements, P.x, P.y, P.z, R / RY, R2, Dg.x, Dg.z, depth, e.max || MAX, !!this.M.dis);
+      for (let q = 0; q < n; q++) { const i = TI[q], f = TF[q]; if (i < lo) lo = i; if (i > hi) hi = i; if (mo) mo[(i / 9) | 0] = 1;
         // vernice graffiata e vetri incrinati
-        if (col && f > 0.25) { if (!graffi) { graffi = true; col = mio(g, 'color'); } const c = col.array, pm = PM ? g.attributes.pm.array[i / 3] : 1;
-          if (pm > 0.5 && pm < 1.5) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
-          else if (isGlass(pm)) { if (f > 0.3) { const j = Math.floor(i / 9) * 9, k0 = paneOf(pm, (rest[j] + rest[j + 3] + rest[j + 6]) / 3 + toG.elements[12], (rest[j + 2] + rest[j + 5] + rest[j + 8]) / 3 + toG.elements[14]); hurt.set(k0, Math.max(hurt.get(k0) || 0, f)); } }
-          else if (this.M.dis && pm >= 2 && pm <= 3) { if (f > 0.3) { const s = pm === 2 ? 0.62 : pm < 2.5 ? 0.15 : 0.5; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; } }   // luci disegnate: la parabola resta una parabola, ma spenta e sporca
-          else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; const b = mio(g, 'pm'); b.array[i / 3] = 0; manda(b, i / 3, i / 3 + 1); } }
-        if (mo) mo[(i / 9) | 0] = 1; if (i < lo) lo = i; hi = i;
+        if (!col || f <= 0.25) continue; if (!graffi) { graffi = true; col = mio(g, 'color'); } const c = col.array, pm = PM ? g.attributes.pm.array[i / 3] : 1;
+        if (pm > 0.5 && pm < 1.5) { const s = 1 - 0.22 * f; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; }
+        else if (isGlass(pm)) { if (f > 0.3) { const j = Math.floor(i / 9) * 9, k0 = paneOf(pm, (rest[j] + rest[j + 3] + rest[j + 6]) / 3 + toG[12], (rest[j + 2] + rest[j + 5] + rest[j + 8]) / 3 + toG[14]); hurt.set(k0, Math.max(hurt.get(k0) || 0, f)); } }
+        else if (this.M.dis && pm >= 2 && pm <= 3) { if (f > 0.3) { const s = pm === 2 ? 0.62 : pm < 2.5 ? 0.15 : 0.5; c[i] *= s; c[i + 1] *= s; c[i + 2] *= s; } }   // luci disegnate: la parabola resta una parabola, ma spenta e sporca
+        else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; const b = mio(g, 'pm'); b.array[i / 3] = 0; manda(b, i / 3, i / 3 + 1); }
       }
-      if (hi < 0) continue; if (graffi) manda(col, lo, hi + 3);
+      if (graffi) manda(col, lo, hi + 3);
       manda(a, lo, hi + 3); if (!e.grp) this.creases(e, lx, ly, lz, R); else if (this.dopo) this.dopo.add(e); else { this.targa(e); this.liscia(e); }
     }
     for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k, [lx, ly, lz]);   // vetri: un colpo li incrina, uno forte li manda in pezzi
   }
   // normali piatte nei triangoli toccati: la lamiera accartocciata prende la luce a spigoli
   creases(e, lx, ly, lz, R) {
-    const g = e.m.geometry, toG = e.toG, N = mio(g, 'normal'), p = g.attributes.position.array, n = N.array, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
-    const L = new THREE.Vector3(lx, ly, lz).applyMatrix4(new THREE.Matrix4().copy(toG).invert()), R2 = (R * 1.05) ** 2;
-    if (!g.index) for (let o = 0; o < p.length; o += 9) {
-      a.set(p[o], p[o + 1], p[o + 2]); if (a.distanceToSquared(L) > R2 * 2.2) continue;
-      b.set(p[o + 3], p[o + 4], p[o + 5]); c.set(p[o + 6], p[o + 7], p[o + 8]); q.subVectors(c, b).cross(a.clone().sub(b)).normalize();
-      if (!Number.isFinite(q.x)) continue; for (let k = 0; k < 3; k++) { n[o + k * 3] = q.x; n[o + k * 3 + 1] = q.y; n[o + k * 3 + 2] = q.z; }
-    }
-    manda(N);
+    const g = e.m.geometry, toG = e.toG, N = mio(g, 'normal'), p = g.attributes.position.array, n = N.array, L = new THREE.Vector3(lx, ly, lz).applyMatrix4(new THREE.Matrix4().copy(toG).invert()), R2 = (R * 1.05) ** 2;
+    const bl = e.restMio ? null : e.bl, nb = bl ? vicini(bl, L.x, L.y, L.z, R * 1.56) : 1; let lo = 1e9, hi = -1;
+    if (!g.index) for (let b = 0; b < nb; b++) { const o = bl ? V32[b] * BL : 0; if (piatte(p, n, o, bl ? Math.min(p.length, o + BL) : p.length, L.x, L.y, L.z, R2 * 2.2)) { lo = Math.min(lo, o); hi = Math.max(hi, bl ? Math.min(p.length, o + BL) : p.length); } }
+    if (hi >= 0) manda(N, lo, hi);
   }
   // forme disegnate: i segni della targa seguono il triangolo del fondo su cui stanno (segni)
   targa(e) {
