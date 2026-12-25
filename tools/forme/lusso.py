@@ -70,7 +70,7 @@ TRATTI = {
             dict(q=[('r', .558, .784, .01), ('r', .74, .866, .05), ('f', -2.225, .884, .008), ('f', -2.25, .858, .01), ('r', .74, .838, .05), ('r', .555, .756, .01)], col=(232, 30, 36)),
             dict(q=[('r', .553, .734, .01), ('r', .76, .815, .04), ('f', -2.265, .832, .008), ('f', -2.28, .808, .01), ('r', .76, .787, .04), ('r', .549, .706, .01)], col=(204, 88, 18), pm=20)])],
         fianco_ap=[dict(q=[('f', 1.22, .262, .004), ('f', -.86, .262, .004), ('f', -.86, .240, .004), ('f', 1.22, .240, .004)], col=METALLO, giu=-.004, vicina=1)],
-        scarico=(), sportellino=None, antenna=dict(z=-1.10),
+        scarico=(), scarico_comprato=[dict(x=.542, y=.254, r=.036, doppio=1)], sportellino=None, antenna=dict(z=-1.10),
         interni=dict(sedile=(150, 134, 112), bordi=(176, 160, 136), pannello=(126, 112, 94), inserto=(70, 52, 38), bracciolo=(60, 56, 52)),
         ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=2.4, corda=.0215, tol=.006, torce=7.4), vicina=dict(corda=.062, tol=.019, passo=3.8), ala=None),
 }
@@ -116,6 +116,6 @@ TRATTI['spiffero'] = variante(TRATTI['lusso'],
         dict(q=[('r', .589, .922, .01), ('r', .50, .900, .06), ('r', .372, .838, .01), ('r', .50, .786, .06), ('r', .589, .768, .01)], sporge=.010, pezzo=8, col=(96, 8, 12), strisce=[
             dict(lungo=(('r', .587, .922), ('r', .400, .852)), da=.008, a=.028, col=(232, 32, 38)), dict(lungo=(('r', .400, .824), ('r', .587, .768)), da=.008, a=.028, col=(232, 32, 38)), dict(q=[('r', .577, .860, .005), ('r', .460, .846, .005), ('r', .460, .834, .005), ('r', .577, .830, .005)], col=(224, 220, 216), pm=0, solo='minuti')])],
     fianco_ap=[dict(q=[('f', 1.150, .706, .010), ('f', .972, .764, .010), ('f', .962, .730, .010), ('f', 1.138, .672, .010)], copie=[(0, 0), (.020, -.066)], col=BOCCA, giu=.018, ombra=.4, vicina=1), dict(q=[('f', 1.146, .714, .004), ('f', .974, .771, .004), ('f', .972, .764, .004), ('f', 1.143, .707, .004)], copie=[(0, 0), (.020, -.066)], col=METALLO, giu=-.004, solo='minuti')],
-    scarico=[dict(x=.60, y=.235, z=.085, r=.038, doppio=1), dict(x=.505, y=.235, z=.062, r=.038, doppio=1)],
+    scarico=[dict(x=.60, y=.235, z=.085, r=.038, doppio=1), dict(x=.505, y=.235, z=.062, r=.038, doppio=1)], scarico_comprato=None,
     interni=dict(sedile=(112, 68, 44), bordi=(136, 88, 60), pannello=(86, 52, 34), inserto=(40, 38, 37), bracciolo=(52, 48, 46)),
     guidata=dict(passo=2.4, corda=.0202, tol=.0043, torce=7.5), vicina=dict(corda=.066, tol=.021, passo=3.9, torce=21), ruota='coppie7_a', larga_ruota=.25, ruota_dentro=(.120, .112), luce=.036)

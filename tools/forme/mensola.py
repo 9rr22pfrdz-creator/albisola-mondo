@@ -56,7 +56,7 @@ TRATTI = {
         coda_ap=[dict(q=[('r', 0, .520), ('r', .60, .520), ('f', -1.90, .520), ('f', -1.60, .520), ('f', -1.60, .05), ('r', 0, .10)], col=GREZZO, giu=-.004, lontana=1)],
         targa_post=dict(y=.880, tasca=[('r', 0, .960), ('r', .300, .960, .015), ('r', .300, .800, .015), ('r', 0, .800)], giu=.010, listello=(.130, .990, .012, NERO)),
         fianco_ap=[dict(q=[('f', -1.02, .560, .010), ('f', .835, .560, .010), ('f', .835, .612, .010), ('f', -1.02, .612, .010)], col=FASCIA, giu=-.008, lontana=1)],
-        portellone_fuga=1, tergilunotto=dict(y=1.080, su=.03, l=.46), antenna=.30, scarico=[dict(x=-.55, y=.235, z=.050, r=.026, giu=.25)], sportellino=(-1.36, .93, .070),
+        portellone_fuga=1, tergilunotto=dict(y=1.080, su=.03, l=.46), antenna=.30, scarico=[dict(x=-.55, y=.235, z=.050, r=.026, giu=.25)], scarico_comprato=[dict(x=-.55, y=.242, r=.030)], sportellino=(-1.36, .93, .070),
         ruota='coppa_mensola', larga_ruota=.215, ruota_dentro=.118, luce=.052,
         ),
 }

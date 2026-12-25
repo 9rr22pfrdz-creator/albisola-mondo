@@ -20,7 +20,7 @@ _f = dict(
     tetto=[(1.15, .826), (1.35, .930), (1.6, 1.068), (1.85, 1.203), (2.1, 1.328), (2.30, 1.413), (2.50, 1.449), (2.74, 1.459), (3.05, 1.459), (3.35, 1.451), (3.65, 1.434), (3.90, 1.414), (4.10, 1.394), (4.35, 1.360), (4.7, 1.30)],
     tetto_bombe=.046, tetto_fine=-1.70, dorso=None, coperchio=None, spigolo_coda=None, viste=None,
     antenna=dict(z=-1.42), barre=dict(col=BARRA, alte=.036, larghe=.026, dentro=.040),
-    specchio=dict(p=(.965, .980, .76), l=(.205, .135, .165)), scarico=(), sportellino=(-1.66, .840, .066),
+    specchio=dict(p=(.965, .980, .76), l=(.205, .135, .165)), scarico=(), scarico_comprato=[dict(x=.525, y=.250, r=.034, doppio=1)], sportellino=(-1.66, .840, .066),
     tergilunotto=dict(y=1.050, su=.02, l=.36), guidata=dict(torce=5.6, tol=.0045, corda=.0165, passo=1.6), vicina=None)
 # ---- la prima casa: elegante. Tetto ad arco, vetri bordati di chiaro che finiscono a punta, fanali a goccia coi petali, una lista chiara sul portellone da un fanale all'altro
 TRATTI = {'signora_f': variante(variante(avanti(_B['signora'], .02), **_f),
@@ -98,5 +98,5 @@ TRATTI['vaniglia_f'] = variante(variante(avanti(_B['vaniglia'], .02), **_f),
         dict(q=[('r', 0, .310), ('r', .58, .310, .03), ('r', .69, .265, .04), ('r', .72, .14), ('r', 0, .14)], col=PLAST, giu=.010, lontana=1),
         dict(q=[('r', .58, .420, .01), ('r', .78, .428, .01), ('r', .78, .405, .01), ('r', .59, .397, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
     ], targa_ant=(.440, .055), targa_post=dict(y=.785, tasca=[('r', 0, .870), ('r', .285, .868, .02), ('r', .31, .716, .02), ('r', 0, .712)], pm=1, col=BIANCO),
-    scarico=[dict(x=.50, y=.240, z=.052, r=.034), dict(x=.410, y=.240, z=.038, r=.034)],
+    scarico=[dict(x=.50, y=.240, z=.052, r=.034), dict(x=.410, y=.240, z=.038, r=.034)], scarico_comprato=None,
     ala=dict(x=.540, davanti=.08, lungo=.17, scende=.016, h=.030, sotto=1.345, stop=.16))

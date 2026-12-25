@@ -51,7 +51,7 @@ TRATTI = {
             dict(q=[('r', 0, .440), ('r', .60, .440), ('f', -1.60, .440), ('f', -1.45, .440), ('f', -1.45, .424), ('f', -1.60, .424), ('r', .60, .424), ('r', 0, .424)], col=RIGA, giu=-.002, vicina=1),
         ], targa_post=dict(y=.690, tasca=[('r', 0, .770), ('r', .285, .770, .010), ('r', .285, .625, .010), ('r', 0, .625)], giu=.008, listello=(.120, .800, .010, NERO)),
         cofano_ap=[dict(q=[('t', 0, .905 + .024 * i), ('t', .150, .905 + .024 * i, .004), ('t', .150, .917 + .024 * i, .004), ('t', 0, .917 + .024 * i)], col=NERO, giu=.006, solo='fuga', lontana=0) for i in range(5)],   # la presa d'aria della cabina
-        tergilunotto=None, portellone_fuga=1, antenna=.62, scarico=[dict(x=-.40, y=.262, z=.040, r=.022, giu=.25)], sportellino=None,
+        tergilunotto=None, portellone_fuga=1, antenna=.62, scarico=[dict(x=-.40, y=.262, z=.040, r=.022, giu=.25)], scarico_comprato=[dict(x=-.40, y=.262, r=.030)], sportellino=None,
         ruota='latta12', larga_ruota=.17, ruota_dentro=.092, luce=.050,
         ),
 }
