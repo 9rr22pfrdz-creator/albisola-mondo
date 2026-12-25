@@ -99,9 +99,9 @@ TRATTI['biglia_x'] = variante(TRATTI['crosst'],
         (.64, [(0, -.020, .20), (.39, 0, .02), (.45, .045, .03), (.92, .300)]),
         (.88, [(0, -.016, .20), (.35, .012, .02), (.42, .056, .03), (.92, .330)]),
         (1.12, [(0, 0, .20), (.35, .023, .02), (.42, .035, .03), (.92, .194)])]),   # sopra il cofano, il giro dei montanti di sempre
-    muso_spigoli=strette(
-        dict(p=[(0, .872), (.24, .876), (.44, .890)], forte=.016, su=.09, giu=.012, sfuma=.22),   # l'orlo del cofano, che gira sopra il grugno
-        dict(p=[(0, .254), (.50, .259), (.84, .314)], forte=.022, su=.026, giu=.03, sfuma=.30)),
+    muso_spigoli=creste(
+        (dict(p=[(0, .872), (.24, .876), (.44, .890)], forte=.016, su=.09, giu=.012, sfuma=.22), (), ()),   # l'orlo del cofano, che gira sopra il grugno
+        (dict(p=[(0, .254), (.50, .259), (.84, .314)], forte=.022, su=.026, giu=.03, sfuma=.30), (), (-.022, .022))),
     cofano=[(0, .745), (.045, .826), (.10, .890), (.19, .950), (.32, .998), (.50, 1.034), (.78, 1.058), (1.11, 1.068), (1.42, 1.085)], cofano_bombe=.110, nervatura=dict(davanti=.10, dietro=.18, alta=.012, alta_vetro=.008), gobbe=None,
     tetto=[(.90, .930), (1.11, 1.070), (1.33, 1.226), (1.55, 1.374), (1.76, 1.485), (1.97, 1.552), (2.20, 1.584), (2.48, 1.590), (2.8, 1.583), (3.1, 1.560), (3.35, 1.524), (3.55, 1.482), (4.1, 1.34)], tetto_bombe=.075,
     coda=[(.16, .17), (.20, .11), (.25, .062), (.33, .022), (.43, .003), (.53, 0), (.63, .004), (.74, .016), (.86, .036), (.96, .062), (1.05, .100), (1.13, .155), (1.23, .250), (1.34, .375), (1.45, .510), (1.6, .71)],
@@ -130,7 +130,7 @@ TRATTI['biglia_x'] = variante(TRATTI['crosst'],
         dict(aste=[('d', .592, .186, .592, .636)], col=NERO),   # la cornice del trattino di luce
     ], targa_ant=(.485, .055), targa_post=dict(listello=(.270, .902, .012, PLAST)),
     fianco_ap=[dict(q=[('f', .74, .355), ('f', .70, .425, .02), ('f', -.83, .425, .02), ('f', -.93, .355)], col=GREZZO, giu=-.008)],
-    ruota='raggi10', guidata=dict(passo=1.95, muso=(.30, .40, .48, .545, .575, .60, .65, .71, .78, .84)), vicina=dict(muso=(.30, .46, .54, .62, .76)), lontana=dict(tol=.070, corda=.12),
+    ruota='raggi10', guidata=dict(passo=1.95, muso=(.30, .40, .48, .545, .575, .60, .65, .71, .78, .84)), vicina=dict(muso=(.32, .54, .76)), lontana=dict(tol=.070, corda=.12),
     )
 # Giuggiola (casa Nespola): bassa di tetto e gonfia di parafanghi. Luce ad angolo in alto, faro squadrato sotto nella plastica nera, trapezio stretto con due traverse, gomiti spezzati dietro
 TRATTI['giuggiola'] = variante(TRATTI['crosst'],

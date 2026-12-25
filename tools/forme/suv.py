@@ -23,9 +23,9 @@ TRATTI = {
             (.50, [(0, 0, .12), (.40, .032, .03), (.710, .128, .018), (.915, .285)]),
             (.72, [(0, 0, .10), (.30, .024, .03), (.700, .140, .018), (.915, .290)]),
             (.92, [(0, 0, .10), (.30, .022, .03), (.705, .165, .025), (.910, .340)])],
-        muso_spigoli=strette(
-            dict(p=[(0, .888), (.28, .894), (.60, .918), (.90, .950)], forte=.028, su=.10, giu=.012),   # il labbro a onda del cofano
-            dict(p=[(.24, .606), (.46, .662), (.70, .714), (.92, .765)], forte=.030, su=.03, giu=.19, sfuma=(.16, .08))),   # la guancia: sopra è spalla, sotto rientra e si spegne piano sul fendinebbia (un versante piano, col piede netto a metà guancia, ci lasciava tre ammaccature)
+        muso_spigoli=creste(
+            (dict(p=[(0, .888), (.28, .894), (.60, .918), (.90, .950)], forte=.028, su=.10, giu=.012), (), (-.012,)),   # il labbro a onda del cofano
+            (dict(p=[(.24, .606), (.46, .662), (.70, .714), (.92, .765)], forte=.030, su=.03, giu=.19, sfuma=(.16, .08)), (), (-.022,))),   # la guancia: sopra è spalla, sotto rientra e si spegne piano sul fendinebbia (un versante piano, col piede netto a metà guancia, ci lasciava tre ammaccature)
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .820), (.04, .880), (.08, .922), (.14, .956), (.24, .984), (.42, 1.010), (.70, 1.038), (1.00, 1.060), (1.19, 1.072), (1.5, 1.09)],
         cofano_bombe=.070, nervatura=dict(davanti=.36, dietro=.60, alta=.030, alta_vetro=.022),
@@ -63,7 +63,7 @@ TRATTI = {
             dict(q=[('d', 0, .452), ('d', .76, .396), ('f', 1.60, .450), ('f', 1.60, .10), ('d', 0, .14)], col=GREZZO, solo='lontana', lontana=1),
             dict(q=[('d', 0, .864), ('d', .372, .870, .010), ('d', .452, .790, .03), ('d', .255, .700, .04), ('d', 0, .690)], col=BOCCA, giu=.030, ombra=.7, lontana=1, stecche=[(.812, .018), (.752, .018)], scol=PIASTRA),
             dict(q=[('d', 0, .444), ('d', .345, .444, .03), ('d', .430, .345, .03), ('d', 0, .335)], col=NERO, giu=.030, ombra=.8, stecche=[(.392, .013)], scol=(60, 62, 66)),
-            dict(q=TONDO(.064), col=METALLO, solo='minuti', fine=.8), dict(q=TONDO(.050), col=NERO, giu=.018, fine=.5), dict(q=TONDO(.034), pm=2, col=(226, 227, 229), giu=.010, fine=.6),   # il fendinebbia cerchiato
+            dict(q=TONDO(.064), col=METALLO, solo='minuti', fine=.8), dict(q=TONDO(.050), col=NERO, giu=.018, fine=.8), dict(q=TONDO(.034), pm=2, col=(226, 227, 229), giu=.010, fine=.6),   # il fendinebbia cerchiato
             dict(q=[('d', 0, .312), ('d', .42, .314, .02), ('d', .50, .292, .02), ('d', .42, .252, .02), ('d', 0, .248)], col=PIASTRA, giu=-.008, vicina=1),
             
         ], targa_ant=(.520, .055),
@@ -76,7 +76,7 @@ TRATTI = {
         ala=dict(x=.575, davanti=.10, lungo=.20, scende=.012, h=.034, sotto=1.52, stop=.15),
         tergilunotto=dict(y=1.165, su=.02, l=.36), antenna=-1.36, sportellino=(-1.60, .905, .066),
         ruota='doppie5c', larga_ruota=.22, ruota_dentro=(.118, .100), luce=.050,
-        guidata=dict(passo=1.65, anelli=(.030, .060, .110, .180, .265), file=(.26, .34, .44, .50, .56, .66, .95), muso=(.42, .50, .58, .82)), vicina=dict(muso=(.33, .46, .56, .82)), lontana=dict(tol=.052, piatta=True, coda=(1.33,), versi=1),   # versi: sotto il labbro del cofano un triangolo si girava e da lontano restava un cuneo nero sopra il faro
+        guidata=dict(passo=1.65, anelli=(.030, .060, .110, .180, .265), file=(.26, .34, .44, .50, .56, .66, .95), muso=(.42, .50, .58, .82)), vicina=dict(muso=(.33, .56, .82)), lontana=dict(tol=.052, piatta=True, coda=(1.33,), versi=1),   # versi: sotto il labbro del cofano un triangolo si girava e da lontano restava un cuneo nero sopra il faro
         ),
 }
 # in servizio: vernice bianca, livrea sua (tagli obliqui blu che crescono verso la coda e uno verde acqua), barra dei lampeggianti, plastiche e ferro da flotta

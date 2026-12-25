@@ -88,9 +88,9 @@ TRATTI['strofinaccio'] = variante(TRATTI['crossq'],
         (.68, [(0, 0, .20), (.50, .022, .03), (.71, .070, .03), (.93, .260)]),
         (.90, [(0, 0, .20), (.50, .028, .03), (.70, .085, .03), (.92, .330)]),
         (1.14, [(0, 0, .20), (.50, .039, .03), (.70, .083, .03), (.92, .152)])],   # sopra il cofano, il giro dei montanti di sempre
-    muso_spigoli=strette(
-        dict(p=[(0, .902), (.48, .902), (.72, .914), (.90, .950)], forte=.024, su=.07, giu=.013),   # l'orlo del cofano
-        dict(p=[(0, .618), (.50, .622), (.74, .632), (.92, .650)], forte=.012, su=.010, giu=.09)),   # la mensola
+    muso_spigoli=creste(
+        (dict(p=[(0, .902), (.48, .902), (.72, .914), (.90, .950)], forte=.024, su=.07, giu=.013), (), (-.013,)),   # l'orlo del cofano
+        (dict(p=[(0, .618), (.50, .622), (.74, .632), (.92, .650)], forte=.012, su=.010, giu=.09), (), ())),   # la mensola
     muso_fuga=(.012, 0, .024),
     cofano=[(0, .820), (.05, .882), (.11, .925), (.20, .957), (.34, .987), (.54, 1.013), (.82, 1.042), (1.16, 1.072), (1.45, 1.09)],
     cofano_bombe=.080, nervatura=dict(davanti=.44, dietro=.521, alta=.026, alta_vetro=.020),
@@ -109,7 +109,7 @@ TRATTI['strofinaccio'] = variante(TRATTI['crossq'],
         dict(t='zona', linea=[('d', .655, .66), ('d', .657, .90)], lato='fuori', fondo='nero'),
         dict(t='parabola', p=(.574, .817), r=.041, lati=12), dict(t='parabola', p=(.574, .724), r=.041, lati=12),
         dict(t='zona', linea=[('f', 1.945, .66), ('f', 1.912, .92)], lato='fuori', fondo='ambra', giu=.012),
-        dict(t='zona', q=[('d', .676, .832), ('d', .736, .835), ('d', .736, .819), ('d', .676, .816)], fine=.2, fondo='led', giu=.005, lontana=1), dict(t='zona', q=[('d', .676, .742), ('d', .742, .745), ('d', .742, .729), ('d', .676, .726)], fine=.2, fondo='led', giu=.005)])],   # ritagliate nel fondo, non posate dentro: nel modello vicino il fondo le copriva a triangoli
+        dict(t='guida', linea=[('d', .676, .824), ('d', .736, .8275)], largo=.016, giu=.001, lontana=1), dict(t='guida', linea=[('d', .676, .734), ('d', .744, .7375)], largo=.016, giu=.001)])],   # a filo del vetro: più in dentro, nel modello vicino il fondo le copriva a triangoli
     portellone=[('r', .580, 1.530), ('r', .610, 1.33, .1), ('r', .620, 1.165)], portellone_giu=[('r', .622, .90, .05), ('r', .612, .77, .06), ('r', .56, .695, .07), ('r', .40, .676, .06), ('r', 0, .672)],
     fanale=None, fanale_dentro=None, coda_giunto=130, coda_fuga=(.190, -.190), coda_paraurti=[('r', .590, .715), ('r', .72, .712)],
     fanali=[dict(q=[('r', .645, 1.105, .02), ('r', .775, 1.105, .03), ('r', .785, .985, .03), ('r', .645, .985, .02)], pezzo=0, col=(116, 9, 14), sporge=.014, strisce=[dict(q=[('r', .668, 1.082, .01), ('r', .756, 1.082, .01), ('r', .760, 1.010, .01), ('r', .668, 1.010, .01)], col=(222, 28, 34))]),
@@ -137,7 +137,7 @@ TRATTI['strofinaccio'] = variante(TRATTI['crossq'],
     fianco_ap=[dict(q=[('f', -.80, .318, .01), ('f', .86, .318, .01), ('f', .86, .352, .01), ('f', -.80, .352, .01)], col=PIASTRA, giu=-.012, vicina=1)],   # la pedana
     clad=dict(largo=.045, sporge=.010, quadro=2.3), barre=dict(col=(150, 153, 157), alte=.092, larghe=.060, spesse=.052, dentro=.045),
     ala=None, tergilunotto=dict(y=1.185, su=.02, l=.36), antenna=-.02, sportellino=(-1.60, .925, .072), maniglia_col=NERO,
-    ruota='ferro8', larga_ruota=.22, ruota_dentro=.095, guidata=dict(muso=(.225, .28, .36, .44, .53, .59, .664, .70, .78, .84)), vicina=dict(corda=.060, tol=.020, passo=3.6, muso=(.30, .46, .59, .78)), lontana=dict(tol=.058))
+    ruota='ferro8', larga_ruota=.22, ruota_dentro=.095, guidata=dict(muso=(.225, .28, .36, .44, .53, .59, .664, .70, .78, .84)), vicina=dict(corda=.060, tol=.020, passo=3.6, muso=(.40,)), lontana=dict(tol=.058))
 CERCHI = {
     'tozze5': dict(n=5, lati=16, mozzo=.38, dentro=.38, fuori=.54, tappo=.17, col=(84, 87, 92), lato=(30, 31, 34), smusso=(186, 189, 193), bordo=(150, 153, 157), piatta=True, misure=dict(r=.345, larg=.22, quota=.68)),   # cinque razze tozze scure col filo chiaro
     'ferro8': dict(n=8, lati=16, mozzo=.56, dentro=.26, fuori=.42, tappo=.30, col=(102, 104, 108), lato=(40, 41, 44), bordo=(110, 112, 116), piatta=True, misure=dict(r=.345, larg=.22, quota=.66)),   # acciaio a vista, otto fori grandi
