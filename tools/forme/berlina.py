@@ -83,7 +83,7 @@ banda = lambda z0, z1, a, b: [('f', z0, a(z0)), ('f', z1, a(z1)), ('f', z1, b(z1
 # da piazza: bianca senza un filo chiaro, fascia gialla a dadi sotto le porte, insegna a dadi sopra il parabrezza, copricerchi, fari a una parabola sola con la freccia ambra
 B = TRATTI['berlina']; GIU, MEZZO, SU = [lambda z, y=y: y + .010 * z for y in (.440, .480, .520)]
 SHAPES['taxi'] = dict(SHAPES['berlina'])
-TRATTI['taxi'] = variante(B, vetri=dict(filo=None),
+TRATTI['taxi'] = variante(B, vetri=dict(filo=None), lontana=dict(tol=.045),
     muso_ap=senza(grigie(B['muso_ap']), 5, 6, 7), coda_ap=senza(B['coda_ap'], 1, 3),
     fianco_ap=[
         dict(q=banda(.92, -1.02, GIU, SU), col=NOLO, vicina=1, lontana=1),
