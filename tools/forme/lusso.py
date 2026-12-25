@@ -104,7 +104,7 @@ TRATTI['spiffero'] = variante(TRATTI['lusso'],
     muso_ap=[
         dict(q=[('d', 0, .195), ('d', .5, .195), ('f', 1.95, .207), ('f', 1.95, .14), ('d', 0, .14)], col=PLAST, tutto=1),
         dict(q=[('d', 0, .614), ('d', .20, .610, .10), ('d', .372, .590, .05), ('d', .462, .552, .015), ('d', .405, .430, .09), ('d', .24, .388, .10), ('d', 0, .380)], col=METALLO, giu=-.006, vicina=1),
-        dict(q=[('d', 0, .600), ('d', .20, .596, .10), ('d', .362, .577, .05), ('d', .440, .547, .012), ('d', .392, .441, .08), ('d', .235, .403, .10), ('d', 0, .395)], col=BOCCA, giu=.050, ombra=.75, lontana=1, pali=[(.0205 + .041 * i, .009) for i in range(10)], scol=(118, 120, 125), sgiu=.30),
+        dict(q=[('d', 0, .600), ('d', .20, .596, .10), ('d', .362, .577, .05), ('d', .440, .547, .012), ('d', .392, .441, .08), ('d', .235, .403, .10), ('d', 0, .395)], col=BOCCA, giu=.050, ombra=.75, lontana=1, pali=[(.024 + .048 * i, .010) for i in range(9)], scol=(118, 120, 125), sgiu=.30),
         dict(q=[('d', 0, .296), ('d', .50, .300, .05), ('d', .60, .372, .04), ('d', .790, .432, .025), ('d', .790, .345, .04), ('d', .70, .262, .04), ('d', 0, .240)], col=BOCCA, giu=.034, ombra=.85, lontana=1),   # sotto, una bocca sola da guancia a guancia, che ai lati si apre a triangolo
     ], targa_ant=(.330, .055),
     coda_ap=[
@@ -118,4 +118,4 @@ TRATTI['spiffero'] = variante(TRATTI['lusso'],
     fianco_ap=[dict(q=[('f', 1.150, .706, .010), ('f', .972, .764, .010), ('f', .962, .730, .010), ('f', 1.138, .672, .010)], copie=[(0, 0), (.020, -.066)], col=BOCCA, giu=.018, ombra=.4, vicina=1), dict(q=[('f', 1.146, .714, .004), ('f', .974, .771, .004), ('f', .972, .764, .004), ('f', 1.143, .707, .004)], copie=[(0, 0), (.020, -.066)], col=METALLO, giu=-.004, solo='minuti')],
     scarico=[dict(x=.60, y=.235, z=.085, r=.038, doppio=1), dict(x=.505, y=.235, z=.062, r=.038, doppio=1)], scarico_comprato=None,
     interni=dict(sedile=(112, 68, 44), bordi=(136, 88, 60), pannello=(86, 52, 34), inserto=(40, 38, 37), bracciolo=(52, 48, 46)),
-    guidata=dict(passo=2.4, corda=.0202, tol=.0043, torce=7.5), vicina=dict(corda=.066, tol=.021, passo=3.9, torce=21), ruota='coppie7_a', larga_ruota=.25, ruota_dentro=(.120, .112), luce=.036)
+    guidata=dict(passo=2.4, corda=.0212, tol=.005, torce=7.6), vicina=dict(corda=.066, tol=.021, passo=3.9, torce=21), ruota='coppie7_a', larga_ruota=.25, ruota_dentro=(.120, .112), luce=.036)
