@@ -6,8 +6,8 @@
 // grossi, volte, due piani d'altezza), 1 archi ribassati, 2 pilastri e travi, 3 passaggio pedonale sotto un palazzo.
 // Le torri (b.k === 'torre') ricevono la scarpa, il coronamento sporgente su beccatelli e i merli.
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt67';
-import { glow } from './daynight.js?v=gt67';
+import { solidaA } from './solida.js?v=gt68';
+import { glow } from './daynight.js?v=gt68';
 
 const s2l = (x) => Math.pow(x, 2.2);
 function lin(c) { if (typeof c === 'string') c = parseInt(c.replace('#', ''), 16); return [s2l(((c >> 16) & 255) / 255), s2l(((c >> 8) & 255) / 255), s2l((c & 255) / 255)]; }
@@ -388,12 +388,12 @@ export class PorticoBuilder {
   *finish(group, M) {
     porticoMaterials(M);
     if (this.P.length) {
-      const g = solida({ position: [this.P, 3], normal: [this.N, 3], color: [this.C, 3] });
+      const g = yield* solidaA({ position: [this.P, 3], normal: [this.N, 3], color: [this.C, 3] });
       const m = new THREE.Mesh(g, M.porWall); m.castShadow = true; m.receiveShadow = true; m.name = 'portici'; group.add(m);
     }
     for (const [pat, o] of this.F) {
       if (!o.P.length) continue; yield;
-      const g = solida({ position: [o.P, 3], uv: [o.U, 2] });
+      const g = yield* solidaA({ position: [o.P, 3], uv: [o.U, 2] });
       const m = new THREE.Mesh(g, M.porFloor[pat]); m.receiveShadow = true; m.name = 'pavimento'; group.add(m);
     }
   }

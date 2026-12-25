@@ -15,7 +15,7 @@ CERCHI = {
 }
 TRATTI = {
     'moderna': dict(
-        base=dict(y0=.155, hr=1.43),
+        base=dict(y0=.155, hr=1.43), vetro_lontano=0,
         guidata=dict(torce=2.6, file=(.26, .34, .42, .52, .62, .72, .80, .88, .96)),   # la porta dietro sta fra la cintura che sale e il parafango largo: file più fitte, se no il riflesso si spezza
         cintura=[(-1.95, 1.115), (-1.3, 1.068), (-.7, 1.012), (-.1, .968), (.5, .938), (1.0, .915), (2.0, .85)],
         fianco=[(.13, .865), (.17, .912), (.215, .950), (.26, .968), (.31, .972), (.37, .970), (.46, .977), (.58, .992), (.70, 1.0), (.80, .997), (.87, .983), (.93, .958), (1.0, .920), (1.06, .884), (1.2, .808), (1.35, .720), (1.47, .645), (1.65, .53)],

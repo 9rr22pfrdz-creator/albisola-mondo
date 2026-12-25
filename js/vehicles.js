@@ -1,16 +1,17 @@
 // Veicoli: catalogo (forme, nomi di fantasia senza marche, rarità, prestazioni) e generatore dei modelli.
 // Ogni veicolo è una scocca "a sezioni" (anelli lungo l'asse) con vetri, fari e dettagli proiettati sopra.
 import * as THREE from 'three';
-import { tintaStrada } from './tinte.js?v=gt67';
-import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt67';
-import { cabinGeo } from './cabin.js?v=gt67';
-import { CAR_SPEC } from './car.js?v=gt67';
-import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt67';
-import { segnaRuota, perTraffico } from './ruote.js?v=gt67';
-import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt67';
-import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt67';   // velivoli (gt59)
-import { VOLO } from './volo.js?v=gt67';
-import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt67';   // forme disegnate a parte (gt64)
+import { tintaStrada } from './tinte.js?v=gt68';
+import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt68';
+import { cabinGeo } from './cabin.js?v=gt68';
+import { CAR_SPEC } from './car.js?v=gt68';
+import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt68';
+import { segnaRuota, perTraffico } from './ruote.js?v=gt68';
+import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt68';
+import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt68';   // velivoli (gt59)
+import { VOLO } from './volo.js?v=gt68';
+import { proiettore } from './proietta.js?v=gt68';
+import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, scoccaA, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt68';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
 // tetto (dal muso), eC fine tetto ed eD base del lunotto (dalla coda), yD quota sotto il lunotto (baule o sponde),
@@ -476,10 +477,9 @@ function carModelGeo(P, hi, wheels = true) {
   const addGeo = (g, hex, pm = 0) => { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
     for (let i = 0; i < p.length; i++) { L.p.push(p[i]); L.n.push(n[i]); } for (let i = 0; i < p.length / 3; i++) { L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
   // decalcomanie proiettate sulla scocca
-  const body = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); body.updateMatrixWorld(true);
-  const RC = new THREE.Raycaster(); const DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0], t: [0, -1, 0] };
+  const posa = proiettore(bg), DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0], t: [0, -1, 0] };
   const hitP = (dir, u, v) => { const dd = DIRS[dir], o = dir === 'f' ? [u, v, F + 2] : dir === 'r' ? [u, v, R - 2] : dir === 'L' ? [4, v, u] : dir === 'R' ? [-4, v, u] : [u, 6, v];
-    RC.set(new THREE.Vector3(...o), new THREE.Vector3(...dd)); const h = RC.intersectObject(body, false)[0]; return h ? h.point : null; };
+    return posa(o, dd); };
   const decal = (f, nu, nv, dir, hex, off = 0.008, pm = 0) => {
     const dd = DIRS[dir]; let last = null; const grid = [];
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
@@ -573,7 +573,7 @@ function carModelGeo(P, hi, wheels = true) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere(); g.userData.gStart = gStart; g.userData.cStart = gStart;
   if (giri.length) { g.userData.ruota = new Int16Array(L.m.length * 4); for (const q of giri) segnaRuota(g.userData.ruota, ...q); }
-  bg.dispose(); body.material.dispose();
+  bg.dispose();
   return g;
 }
 // quanto sono scuri i vetri: parabrezza chiaro, finestrini davanti un po' meno, dietro e lunotto fumé
@@ -611,14 +611,19 @@ const propria = (v) => { const B = BASE[v.s], o = v.o; if (!B || v === B) return
 const modelGeo = (P, hi, wheels = true, rider = null) => (P.air ? airGeo(P.k, hi) : P.boat || P.plane ? boatGeo(P.k, hi) : P.two ? bikeModelGeo(P, hi, wheels, rider) : autoDi(P) ? scoccaAuto(autoDi(P), P, hi ? (wheels ? 'vicina' : 'guidata') : 'lontana', VETRI) : carModelGeo(P, hi, wheels));
 // (gt67) la vicina di una disegnata arriva quando serve (js/main.js, guidate): finché non c'è fa le sue veci la lontana, che ha i vetri opachi e non si
 // tiene qui. vicinaPronta: arrivata e già fatta. Farla costa qualche millisecondo: chi disegna a ogni fotogramma aspetta che main.js trovi un momento libero
+const vicinaFatta = (i, geo) => { const g = [{ geo, colored: true, mat: CAR_MAT }], s = geo.userData.gStart; if (s) geo.setDrawRange(0, s); HI.set(i, g); return g; };
 export const vicinaPronta = (i) => HI.has(i) || !autoDi(VEHICLES[i].P);
-export function vehHi(i) { let g = HI.get(i); if (!g) { if (!haVicina(VEHICLES[i].P)) return vehLo(i); g = [{ geo: modelGeo(VEHICLES[i].P, true), colored: true, mat: CAR_MAT }]; const s = g[0].geo.userData.gStart; if (s) g[0].geo.setDrawRange(0, s); HI.set(i, g); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
+export function vehHi(i) { let g = HI.get(i); if (!g) { if (!haVicina(VEHICLES[i].P)) return vehLo(i); g = vicinaFatta(i, modelGeo(VEHICLES[i].P, true)); } return g; }   // senza vetri: vicino li disegna js/glass.js, tutti insieme
 export function vehLo(i) { const v = VEHICLES[i], sua = propria(v), key = sua ? v.k : v.s; let g = LO.get(key); if (!g) { g = [{ geo: modelGeo(v.mod && !sua ? BASE[v.s].P : v.P, false), colored: true, mat: CAR_MAT }]; g.key = key; LO.set(key, g); } return g; }
 // nel traffico gli scooter e le moto hanno chi li guida (sempre lo stesso per tipo: le istanze condividono la geometria)
 const RIDER = new Map();
 export const clearRiders = () => RIDER.clear();   // i piloti cambiano corpo (js/main.js)
 export function vehTraffic(i) { const v = VEHICLES[i]; if (!v.two) return vehHi(i); let g = RIDER.get(i); if (!g) { g = [{ geo: bikeModelGeo(v.P, true, true, i * 7 + 3), colored: true, mat: CAR_MAT }]; RIDER.set(i, g); } return g; }
 export const loKey = (i) => vehLo(i).key;
+
+// (gt67) ruota e pedivelle di moto e biciclette: una volta per modello, come le ruote delle auto. Prima si rifacevano a ogni moto urtata o presa, e restavano
+// nella scheda grafica per sempre
+const RUOTE2 = new Map(), ruote2 = (i) => { let g = RUOTE2.get(i); if (!g) { const P = VEHICLES[i].P; RUOTE2.set(i, g = [bikeWheelGeo(P, true), P.bici ? biciCrankGeo(P, true) : null]); } return g; };
 
 // ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
 export function driveModel(i, colorHex) {
@@ -635,11 +640,11 @@ export function driveModel(i, colorHex) {
   }
   if (P.two) {   // due ruote in mezzo: davanti sterza
     for (const [z, front] of [[F - P.fa, true], [-F + P.ra, false]]) {
-      const steer = new THREE.Group(), spin = new THREE.Mesh(bikeWheelGeo(P, true), mat); spin.castShadow = true;
+      const steer = new THREE.Group(), spin = new THREE.Mesh(ruote2(i)[0], mat); spin.castShadow = true;
       steer.position.set(0, P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
     }
     let crank = null;   // bicicletta: le pedivelle girano a parte (js/bicycles.js)
-    if (P.bici) { const D = biciDims(P); crank = new THREE.Mesh(biciCrankGeo(P, true), mat); crank.castShadow = true; crank.position.set(0, D.yB, D.zB); group.add(crank); }
+    if (P.bici) { const D = biciDims(P); crank = new THREE.Mesh(ruote2(i)[1], mat); crank.castShadow = true; crank.position.set(0, D.yB, D.zB); group.add(crank); }
     return { group, wheels, mat, u: mat.userData.u, veh: i, two: true, crank };
   }
   const m = autoDi(P), X = assiDi(m, P);
@@ -653,13 +658,18 @@ export function driveModel(i, colorHex) {
   return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m, bozza };
 }
 driveModel.cache = new Map();
+export const haDrive = (i) => driveModel.cache.has(i);   // la geometria guidabile è già fatta
 // geometria della scocca guidabile: due gruppi, la carrozzeria (materiale suo) e i vetri (GLASS, uno per tutte)
-export function driveGeo(i) {
-  let geo = driveModel.cache.get(i); if (geo) return geo;
-  geo = modelGeo(VEHICLES[i].P, true, false); const n = geo.index ? geo.index.count : geo.attributes.position.count, s = geo.userData.gStart;
+export function driveGeo(i) { return driveModel.cache.get(i) || guidabile(i, modelGeo(VEHICLES[i].P, true, false)); }
+function guidabile(i, geo) {
+  const n = geo.index ? geo.index.count : geo.attributes.position.count, s = geo.userData.gStart;
   if (s !== undefined && s < n) { geo.addGroup(0, s, 0); geo.addGroup(s, n - s, 1); }
   driveModel.cache.set(i, geo); return geo;
 }
+// (gt67) le stesse a tappe, per chi le prepara prima che servano: la guidabile e la vicina di una forma disegnata (le altre costano poco). Se intanto
+// qualcuno l'ha fatta di filato, o è arrivato un livello migliore, resta quella
+export function* driveGeoA(i) { const P = VEHICLES[i].P, m = autoDi(P); if (driveModel.cache.has(i)) return; if (!m) return void driveGeo(i); const buona = provvisorio(P), g = yield* scoccaA(m, P, 'guidata', VETRI); if (!driveModel.cache.has(i) && provvisorio(P) === buona) guidabile(i, g); }
+export function* vicinaA(i) { const P = VEHICLES[i].P, m = autoDi(P); if (HI.has(i) || !m || !haVicina(P)) return; const g = yield* scoccaA(m, P, 'vicina', VETRI); if (!HI.has(i)) vicinaFatta(i, g); }
 // (gt52) i modelli di ogni tipo (guidabile, traffico, in sosta da lontano) da preparare in anticipo, uno per volta:
 // la prima volta ognuno costa decine di millisecondi, meglio a gioco fermo che alla prima auto urtata o incrociata
 export function warmTasks() {
@@ -667,12 +677,13 @@ export function warmTasks() {
   const order = VEHICLES.map((v, i) => i).sort((a, b) => (VEHICLES[b].tw || 0) - (VEHICLES[a].tw || 0));   // prima i più comuni nel traffico
   for (const i of order) {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
-    if (v.P.air) { out.push(...airWarm(v.P.k)); continue; }
-    out.push(() => { if (haGuidata(v.P)) driveGeo(i); });   // (gt67) i livelli non ancora arrivati si preparano quando arrivano (js/main.js)
-    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo)), () => vehLo(i));   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
+    if (v.P.air) { for (const f of airWarm(v.P.k)) { f.pesante = true; out.push(f); } continue; }   // pesante: decine di millisecondi in un colpo, solo a gioco fermo
+    out.push(() => { if (haGuidata(v.P)) driveGeo(i); if (v.two) ruote2(i); });   // (gt67) i livelli non ancora arrivati si preparano quando arrivano (js/main.js)
+    if (!v.P.boat && !v.P.plane) out.push(...warmTraffico(i), () => vehLo(i));
   }
   return out;
 }
+export const warmTraffico = (i) => [() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo))];   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
 // (gt64) è arrivato il file delle auto disegnate: via le geometrie fatte intanto col generatore, si rifanno alla prossima richiesta. Chi le
 // ha già in scena le cambia da sé (js/main.js). Restano in memoria solo quelle ancora in uso
 quandoAuto(() => { for (const v of VEHICLES) if (v.P.L && !v.hero && !v.two && !v.boat && !v.plane && autoDi(v.P)) { HI.delete(v.i); LO.delete(v.s); LO.delete(v.k); driveModel.cache.delete(v.i); } });

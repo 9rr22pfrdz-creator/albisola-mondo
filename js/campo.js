@@ -5,7 +5,7 @@
 // le scritte, una per l'arredo (solo da vicino), una nuvola di punti per tutte le luci, una striscia per la pista vista
 // da lontano (dove il riquadro vero non è caricato). Gli ingombri restano sempre nel mondo (indice spC), anche senza riquadri.
 import * as THREE from 'three';
-import { DN, glow, lightMaterial, SUOLO, MACCHIE } from './daynight.js?v=gt67';
+import { DN, glow, lightMaterial, SUOLO, MACCHIE } from './daynight.js?v=gt68';
 
 const VISTA = 3600, VICINO = 320, LUCI = 5200;   // metri: costruzioni, arredo e interni, luci e pista lontana
 const lin = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255].map((v) => Math.pow(v / 255, 2.2));
@@ -310,7 +310,7 @@ export class Campi {
     S.g.attributes.position.needsUpdate = true; S.g.attributes.normal.needsUpdate = true;
   }
 
-  // un oggetto per materiale, per preparare gli shader prima che servano (warmShaders)
+  // un oggetto per materiale, per preparare gli shader prima che servano (js/provini.js)
   scorte(geo) { if (!this.L.length) return []; SPOT = SPOT || lightMaterial('#ffffff', 0.55); return [...[this.solido, this.vetri, this.testiMat, SPOT].map((m) => new THREE.Mesh(geo, m)), new THREE.Points(geo, luciMat())]; }
   // cam = { x, y, z } o [x, y, z]; h = altezza dello schermo in pixel veri (per la grandezza delle luci)
   update(dt, cam, h) {

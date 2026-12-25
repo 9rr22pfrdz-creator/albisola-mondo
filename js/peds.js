@@ -10,10 +10,11 @@
 // I corpi li disegna js/gente.js: una mesh sola per tutta la folla, con ossa e mosse vere. Finché i suoi file non arrivano (o se non
 // arrivano) restano quelli a blocchi, in un pugno di mesh a istanze: un segnaposto per pezzo (js/foot.js, makeHero con rig).
 import * as THREE from 'three';
-import { makeHero } from './foot.js?v=gt67';
-import { polyPush } from './car.js?v=gt67';
-import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt67';
-import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt67';
+import { quota, speso } from './lavori.js?v=gt68';
+import { makeHero } from './foot.js?v=gt68';
+import { polyPush } from './car.js?v=gt68';
+import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt68';
+import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt68';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -109,7 +110,7 @@ export class Crowd {
     const mat = new THREE.MeshLambertMaterial({ color: '#ffffff' }), mat2 = new THREE.MeshLambertMaterial({ color: '#ffffff', side: THREE.DoubleSide });
     this.meshes = tpl.parts.map((p) => {
       const m = new THREE.InstancedMesh(p.userData.g, p.userData.s === 'skirtC' ? mat2 : mat, ALL);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = true; m.frustumCulled = false; m.count = 0;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = true; m.frustumCulled = m.matrixAutoUpdate = false; m.count = 0;
       for (let i = 0; i < ALL; i++) m.setMatrixAt(i, ZERO);
       m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m;
     });
@@ -121,9 +122,9 @@ export class Crowd {
     this.cashM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.06, 0.15), new THREE.MeshLambertMaterial({ color: '#43a047', emissive: '#1b5e20' }), 24);
     this.bloodM = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2),
       new THREE.MeshLambertMaterial({ color: '#4a0707', transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 32);
-    for (const m of [this.cashM, this.bloodM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m); }
+    for (const m of [this.cashM, this.bloodM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = m.matrixAutoUpdate = false; m.count = 0; scene.add(m); }
     this.bloodM.renderOrder = 1; this.cashM.castShadow = true;
-    this.fo = null; genteReady(() => this.modern());
+    this.fo = null; this.salti = this.nudi = 0; genteReady(() => this.modern());
   }
   // arrivano i corpi nuovi: una mesh sola al posto di quelle a blocchi, anche per chi è già in strada
   modern() {
@@ -408,7 +409,9 @@ export class Crowd {
     const W = this.world;
     if (this.lx !== undefined && Math.hypot(C.x - this.lx, C.z - this.lz) > 60) { this.clear(); this.vx = this.vz = 0; }   // teletrasporto
     else if (this.lx !== undefined && dt > 0) { const k = Math.min(1, dt * 2); this.vx += ((C.x - this.lx) / dt - this.vx) * k; this.vz += ((C.z - this.lz) / dt - this.vz) * k; }
-    this.lx = C.x; this.lz = C.z; this.now += dt; this.passi.lavora(C.x, C.z, this.fill ? 5 : 0.45);
+    this.lx = C.x; this.lz = C.z; this.now += dt; 
+    // (gt67) i percorsi si fanno nei fotogrammi in cui nessun altro lavora di grosso (js/lavori.js); dopo cinque saltati tocca a loro comunque
+    if (this.fill || quota(0.18, 1.5, 6) > 0.8 || ++this.salti > 5) { this.salti = 0; const t0 = performance.now(); this.passi.lavora(C.x, C.z, this.fill ? Math.max(1, quota(0.3, 2, 6)) : 0.45); speso(performance.now() - t0); }
     // veicoli: scatole orientate con la loro velocità
     const B = this.boxes; B.length = 0;
     const box = (x, z, y, yaw, L, W2, vx, vz, player, by) => { if ((x - C.x) ** 2 + (z - C.z) ** 2 < 120 * 120) B.push({ x, z, y, yaw, L, W: W2, vx, vz, sp: Math.hypot(vx, vz), player, by: by || (player ? 'player' : '') }); };
@@ -1032,8 +1035,14 @@ export class Crowd {
   // mai per chi è fuori campo. Il burattino a blocchi si muove solo per le pose che decide lui (mani in alto, sella, ginocchio…)
   drawNew(dt, C) {
     const F = this.fo, cam = C.cam, ox = Math.round(cam.x / 64) * 64, oz = Math.round(cam.z / 64) * 64; F.position.set(ox, 0, oz);
-    // vestizione: subito chi è vicino o tenuto, gli altri uno per fotogramma (più in fretta se sono tanti, dopo un salto altrove)
-    if (this.wait.length) { const t0 = performance.now(), many = this.wait.length > 6; for (let i = this.wait.length - 1; i >= 0; i--) { const p = this.wait[i]; if (p.gone) this.wait.splice(i, 1); else if (p.held || (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < 900) this.body(p, true); } while (this.wait.length) { this.body(this.wait[0], true); if (!many || performance.now() - t0 > 6) break; } }
+    // vestizione: subito chi è tenuto, poi chi è vicino, poi gli altri uno per fotogramma (più in fretta se sono tanti, dopo un salto altrove); (gt67) due o tre millisecondi a testa: mai tutti insieme
+    if (this.wait.length) {
+      const t0 = performance.now(), W = this.wait, ms = this.fill || W.length > 14 ? Math.max(1, quota(0.3, 2, 6)) : quota(0.18, 1.5, 6), dopo = () => performance.now() - t0 > ms; let n = 0;
+      for (let i = W.length - 1; i >= 0; i--) { const p = W[i]; if (p.gone) W.splice(i, 1); else if (p.held) { this.body(p, true); n++; } }
+      for (let i = W.length - 1; i >= 0 && !(n && dopo()); i--) { const p = W[i]; if (p && (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < 900) { this.body(p, true); n++; } }
+      if (ms > 0.5 || ++this.nudi > 5) while (W.length && !(n && (W.length <= 6 || dopo()))) { this.body(W[0], true); n++; this.nudi = 0; }
+      speso(performance.now() - t0);
+    }
     for (const p of this.peds) {
       const S = F.slot[p.i]; S.hide = !S.on || (p.inCar && !p.held); if (S.hide) continue;
       const A = p.an, dx = p.x - cam.x, dz = p.z - cam.z, d2 = dx * dx + dz * dz, s = (A.s = placeScale(p.sex, p.h)); p.anT += dt;

@@ -5,7 +5,7 @@
 //   pre: 1 → il motore era già elaborato prima del tetto di potenza (gt65): quest'auto tiene tutta la potenza che aveva
 // I veicoli si passano come voci di VEHICLES (js/vehicles.js): qui servono val, two, cvt, bici, boat, plane, big, P (forma) e, da gt65, i
 // campi gen (genere), tr (trazione), ev (elettrica); dove mancano genDi li ricava dagli altri.
-import { Car, evT } from './car.js?v=gt67';
+import { Car, evT } from './car.js?v=gt68';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const RESO = 0.5;   // tornando di serie l'officina ridà metà del prezzo del pezzo

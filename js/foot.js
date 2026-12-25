@@ -2,10 +2,10 @@
 // Cammina, corre, scatta finché ha fiato, salta, nuota; urta palazzi, pilastri, muri, alberi, arredi e veicoli; passa sotto
 // i portici e i corpi sospesi; sale i gradini bassi (cordoli, marciapiedi) e non le pareti; cade dai bordi alti.
 import * as THREE from 'three';
-import { polyPush } from './car.js?v=gt67';
-import { dress } from './wear.js?v=gt67';
-import { PERSONA, Body } from './persona.js?v=gt67';
-import { spingi, gira, stima, CARICA } from './andatura.js?v=gt67';
+import { polyPush } from './car.js?v=gt68';
+import { dress } from './wear.js?v=gt68';
+import { PERSONA, Body } from './persona.js?v=gt68';
+import { spingi, gira, stima, CARICA } from './andatura.js?v=gt68';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = 0.3;                     // raggio del corpo

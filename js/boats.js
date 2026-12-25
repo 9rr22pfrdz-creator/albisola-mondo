@@ -3,8 +3,8 @@
 // z verso prua, x verso sinistra. Poi: barche ormeggiate ai moli e gozzi in secca sulle spiagge (data/barche.json, da
 // tools/barche.mjs), le barche che girano al largo lungo due rotte parallele alla costa, le scie bianche sull'acqua.
 import * as THREE from 'three';
-import { lin, carMaterial, freeCarMat } from './models.js?v=gt67';
-import { seaWave } from './car.js?v=gt67';
+import { lin, carMaterial, freeCarMat } from './models.js?v=gt68';
+import { seaWave } from './car.js?v=gt68';
 export { seaWave };
 
 const WHITE = '#f1f0ea', DARK = '#17181a', GREY = '#4a4d52', METAL = '#b3b7bc', GLASS = '#26323a', TEAK = '#a8784a', WOOD = '#8a5a30', ANTI = '#6e2019', CUSH = '#e6e0d0';
@@ -254,7 +254,7 @@ export class Marina {
     for (const k of Object.keys(BOAT_SHAPES)) {
       if (k === 'idrovolante') continue;
       const mat = carMaterial(), im = new THREE.InstancedMesh(boatGeo(k, true), mat, 160); mat.side = THREE.DoubleSide; mat.needsUpdate = true; mat.userData.u.uShell.value = 0;
-      im.count = 0; im.castShadow = true; im.frustumCulled = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
+      im.count = 0; im.castShadow = true; im.frustumCulled = im.matrixAutoUpdate = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
     }
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
   }

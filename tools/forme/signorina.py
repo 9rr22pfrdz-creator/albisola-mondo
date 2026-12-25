@@ -141,6 +141,6 @@ TRATTI['bottone_a'] = dict(
         dict(lungo=(('r', .636, .925), ('f', -1.940, 1.100)), da=.014, a=.040, col=(230, 30, 36)),
         dict(q=[('r', .688, 1.046, .008), ('r', .688, .996, .008), ('r', .778, .996, .008), ('r', .768, 1.046, .008)], col=(204, 88, 18), pm=20),
         dict(q=[('r', .690, .972, .008), ('r', .704, .918, .008), ('r', .782, .918, .008), ('r', .782, .972, .008)], col=(224, 220, 216), pm=0)]),
-    tergilunotto=dict(y=1.122, su=.02, l=.34), antenna=dict(z=-1.36), scarico=(), sportellino=None,
+    tergilunotto=dict(y=1.122, su=.02, l=.34), antenna=dict(z=-1.36), scarico=(), scarico_comprato=[dict(x=-.56, y=.290, r=.030)], sportellino=None,
     ruota='ipsilon_sig', larga_ruota=.225, ruota_dentro=(.110, .095), luce=.045, vicina=None,
     ala=dict(x=.535, davanti=.10, lungo=.20, scende=.034, h=.026, sotto=1.368, stop=.15))

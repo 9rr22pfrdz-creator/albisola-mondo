@@ -5,6 +5,7 @@
 //    riquadri nuovi (arriverebbero alle spalle) e si tengono quelli che ci sono
 //  - dall'alto si vede lontano: la nebbia si apre fin quasi al bordo di quello che si disegna
 //  - traffico e pedoni si fermano, i dettagli minuti si nascondono, le ombre non si rifanno: a quella distanza sono sotto il pixel
+import { quota } from './lavori.js?v=gt68';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const QUOTA = { traffico: 150, pedoni: 70, corsa: 62, piccoli: 130, ombre: 160, costruiti: 1.5 };   // metri sul suolo; corsa: m/s oltre cui niente traffico; costruiti: riquadri al secondo che si riescono a fare
 export class Quota {
@@ -22,12 +23,12 @@ export class Quota {
     const sm = oltre(this.small, h, QUOTA.piccoli, QUOTA.piccoli * 0.8); if (sm !== this.small || sm) { this.small = sm; this.dettagli(sm); }
   }
   // (gt63) chi cade a 55 m/s chiede già i riquadri di dove sarà fra cinque secondi: il mondo sotto si carica prima di arrivarci
-  // i riquadri: al posto di world.update(x, z, 5) mentre si vola
+  // i riquadri: al posto di world.update mentre si vola
   riquadri(x, z, vx, vz) {
     const W = this.w, R0 = this.Q.near, T = W.TILE, v = this.v, h = Math.max(0, this.h + Math.min(0, this.vy + 12) * 5), sfera = Math.sqrt(Math.max(0, R0 * R0 - (h * 0.85) ** 2));
     // quanti riquadri al secondo entrerebbero nel cerchio: se sono più di quelli che si costruiscono, il cerchio si stringe
     const cap = v > 25 ? QUOTA.costruiti * T * T / (2 * v) + 60 : R0; let R = Math.min(sfera, Math.max(cap, h < 90 ? 230 : 0)); if (R < 150) R = 0;
-    const lead = R ? Math.min(v * 1.7, R * 0.62) : 0, l = v || 1; W.nearR = R || 1; W.keepR = Math.max(R0 * (h > R0 ? 0.9 : 1) + 160, R + 160); W.update(x + vx / l * lead, z + vz / l * lead, v > 40 ? 6 : 5);
+    const lead = R ? Math.min(v * 1.7, R * 0.62) : 0, l = v || 1; W.nearR = R || 1; W.keepR = Math.max(R0 * (h > R0 ? 0.9 : 1) + 160, R + 160); W.update(x + vx / l * lead, z + vz / l * lead, quota(v > 40 ? 0.24 : 0.2, 1.8, 6));
   }
   terra() { const W = this.w; W.nearR = this.Q.near; W.keepR = 0; }
   // di ogni riquadro, le istanze di cose piccole (arredi, segnali, panchine, auto in sosta): sotto i 2,6 m non si vedono da lassù

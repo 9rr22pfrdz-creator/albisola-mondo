@@ -10,7 +10,7 @@
 // Le geometrie sono indicizzate e finiscono coi vetri (userData.gStart: primo indice dei vetri); userData.pz dice di ogni triangolo a quale
 // pezzo dei danni appartiene (0 scocca, 1 cofano, 2-5 portiere, 6-7 paraurti, 8 portellone; con due battenti 8 il sinistro e 9 il destro), così js/damage.js non deve tagliare niente.
 import * as THREE from 'three';
-import { segnaRuota } from './ruote.js?v=gt67';
+import { segnaRuota } from './ruote.js?v=gt68';
 
 const LIN = new Float32Array(256).map((_, i) => { const v = i / 255; return v < 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -87,9 +87,15 @@ export const chiediCerchi = () => !FILE || chiedi('c|', 0);
 export const provvisorio = (P) => { const m = autoDi(P); return m ? LIVELLI.indexOf(migliore(m, 'guidata').liv) : 0; };
 // un modello guidabile fatto quando era `bozza` provvisorio: chiede quello che gli manca, prima la vicina che pesa un quarto, e dice se adesso c'è di meglio
 export function daRifare(P, bozza, da = 0) { if (bozza > 1) chiediVicina(P, da); chiediGuidata(P, bozza > 1 ? da + 0.5 : da); return provvisorio(P) < bozza; }
-// le guidate che nessuno usa da cinque minuti se ne vanno (con le geometrie: quandoGuidata)
+// le guidate che nessuno usa da cinque minuti se ne vanno (con le geometrie e i pezzi dei danni: quandoGuidata). (gt68) E mai più di `tetto` tutte insieme:
+// oltre, una per chiamata, quella ferma da più tempo, purché da venti secondi (chi è appena passato può tornare). Ognuna pesa 2-3 MB nella scheda grafica
+const FERMA = 20e3; let TETTO = 24;
+export const tettoGuidate = (n) => { TETTO = n; };
+const buttaGuidata = (c) => { const k = c.slice(2); RICH.delete(c); for (const [n, g] of FILE.g) if (n.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(n); } avvisa(CAMBI.g, k); };
 export function liberaGuidate() {
-  for (const [c, q] of RICH) if (c[0] === 'g' && q.F && ORA() - q.usata > SCADE) { const k = c.slice(2); RICH.delete(c); for (const [n, g] of FILE.g) if (n.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(n); } avvisa(CAMBI.g, k); }
+  const t = ORA(); let n = 0, v = null, tv = t - FERMA;
+  for (const [c, q] of RICH) if (c[0] === 'g' && q.F) { if (t - q.usata > SCADE) { buttaGuidata(c); continue; } n++; if (q.usata < tv) { tv = q.usata; v = c; } }
+  if (n > TETTO && v) buttaGuidata(v);
 }
 export const orologioAuto = (f) => { ORA = f; };   // per le prove
 export const statoGuidate = () => [...RICH].map(([c, q]) => [nomeDi(c), q.F ? 'c\'è' : q.no ? 'sbagliata' : q.va ? 'in arrivo' : 'aspetta', q.prove || 0]);
@@ -116,38 +122,46 @@ function blocco(b, scala, F = FILE) {   // le viste sui dati di un pezzo del fil
 const SPECCHIO = [0, 1, 3, 2, 5, 4, 6, 7, 8];
 // E: elenco di { b blocco, s specchiato, t [x, y, z] spostamento, kx, kr scale di lato e di raggio (ruote), rim colore del cerchio, asse: è una ruota
 // col centro in t (js/ruote.js), fermo:
-// niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14, 16) → attributo pm (js/models.js, GLASS_PM).
-// due: dietro ci sono due battenti (att.pezzi.baule.battenti), e quello che nel file è il pezzo 8 si divide in mezzo
-function monta(E, vetri, due) {
-  let nv = 0, ni = 0; for (const e of E) { nv += e.b.nv * 2; ni += e.b.ni; }
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3), ruo = E.some((e) => e.asse) ? new Int16Array(nv * 4) : null;
-  let v = 0, i = 0, g = 0, gv = 0;
-  for (const giro of [0, 1]) {
-    if (giro) { g = i; gv = v; }
-    for (const { b, s, t = [0, 0, 0], kx = 1, kr = 1, rim = null, fermo, asse } of E) {
-      const a = giro ? b.g0 : 0, z = giro ? b.ni : b.g0, visto = new Int32Array(b.nv).fill(-1), sx = s ? -1 : 1;
-      for (let q = a; q < z; q += 3) {
-        const pez = b.pez[b.idx[q]]; pz[i / 3] = fermo ? 0 : due && pez === 8 ? (sx * (b.pos[b.idx[q] * 3] + b.pos[b.idx[q + 1] * 3] + b.pos[b.idx[q + 2] * 3]) < 0 ? 9 : 8) : s ? SPECCHIO[pez] : pez;
-        for (let c = 0; c < 3; c++) {
-          const j = b.idx[q + (s ? 2 - c : c)]; let k = visto[j];
-          if (k < 0) {
-            k = visto[j] = v++; const o = k * 3; if (asse) segnaRuota(ruo, k, k + 1, t[0], t[1], t[2]);
-            pos[o] = sx * b.pos[j * 3] * b.k * kx + t[0]; pos[o + 1] = b.pos[j * 3 + 1] * b.k * kr + t[1]; pos[o + 2] = b.pos[j * 3 + 2] * b.k * kr + t[2];
-            let x = b.nor[j * 2] / 32767, y = b.nor[j * 2 + 1] / 32767; const w = 1 - Math.abs(x) - Math.abs(y); if (w < 0) { const X = x; x = (1 - Math.abs(y)) * (X < 0 ? -1 : 1); y = (1 - Math.abs(X)) * (y < 0 ? -1 : 1); }
-            const l = Math.hypot(x, y, w) || 1; nor[o] = sx * x / l; nor[o + 1] = y / l; nor[o + 2] = w / l;
-            const m = b.pm[j]; pm[k] = m < 10 ? m : m === 15 ? 1.25 : m === 17 ? 0.25 : m === 23 ? 2.25 : vetri[m] ?? 0;   // 17: linea sottile sulla vernice, 23: lente di un faro (js/models.js); 15: vernice del tetto, che nelle versioni col tetto nero cambia colore lungo la sua fuga
-            bui[k] = 1 - b.col[j * 4 + 3] / 255;   // buio cotto: a parte dal colore, da cui il materiale riconosce gomma, metallo e nero lucido (js/models.js)
-            if (rim && b.pez[j] === 1) { col[o] = rim.r; col[o + 1] = rim.g; col[o + 2] = rim.b; } else for (let c = 0; c < 3; c++) col[o + c] = LIN[b.col[j * 4 + c]];
-          }
-          idx[i++] = k;
-        }
+// niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14, 16) → attributo pm (js/models.js, GLASS_PM)
+// due: dietro ci sono due battenti (att.pezzi.baule.battenti), e quello che nel file è il pezzo 8 si divide in mezzo: 8 a sinistra, 9 a destra
+// (gt67) a tappe: un modello intero sono 21.000 triangoli, troppi per un fotogramma solo (js/lavori.js). di filato: chi ne ha bisogno subito
+export const difilato = (g) => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+const monta = (E, vetri) => difilato(montaA(E, vetri));
+// gli indici da a a z del blocco e.b, in coda ai vettori di S (S.v vertici e S.i indici già scritti)
+function tratto(S, e, visto, a, z, vetri, due) {
+  const { b, s, t = ZERO3, kx = 1, kr = 1, rim = null, fermo, asse } = e, { pos, nor, col, pm, bui, idx, pz, ruo } = S, sx = s ? -1 : 1, bi = b.idx, bp = b.pos, bn = b.nor, bc = b.col, bk = b.k; let v = S.v, i = S.i;
+  for (let q = a; q < z; q += 3) {
+    const pez = b.pez[bi[q]]; pz[i / 3] = fermo ? 0 : due && pez === 8 ? (sx * (bp[bi[q] * 3] + bp[bi[q + 1] * 3] + bp[bi[q + 2] * 3]) < 0 ? 9 : 8) : s ? SPECCHIO[pez] : pez;
+    for (let c = 0; c < 3; c++) {
+      const j = bi[q + (s ? 2 - c : c)]; let k = visto[j];
+      if (k < 0) {
+        k = visto[j] = v++; const o = k * 3; if (asse) segnaRuota(ruo, k, k + 1, t[0], t[1], t[2]);
+        pos[o] = sx * bp[j * 3] * bk * kx + t[0]; pos[o + 1] = bp[j * 3 + 1] * bk * kr + t[1]; pos[o + 2] = bp[j * 3 + 2] * bk * kr + t[2];
+        let x = bn[j * 2] / 32767, y = bn[j * 2 + 1] / 32767; const w = 1 - Math.abs(x) - Math.abs(y); if (w < 0) { const X = x; x = (1 - Math.abs(y)) * (X < 0 ? -1 : 1); y = (1 - Math.abs(X)) * (y < 0 ? -1 : 1); }
+        const l = Math.hypot(x, y, w) || 1; nor[o] = sx * x / l; nor[o + 1] = y / l; nor[o + 2] = w / l;
+        const m = b.pm[j]; pm[k] = m < 10 ? m : m === 15 ? 1.25 : m === 17 ? 0.25 : m === 23 ? 2.25 : vetri[m] ?? 0;   // 17: linea sottile sulla vernice, 23: lente di un faro (js/models.js); 15: vernice del tetto, che nelle versioni col tetto nero cambia colore lungo la sua fuga
+        bui[k] = 1 - bc[j * 4 + 3] / 255;   // buio cotto: a parte dal colore, da cui il materiale riconosce gomma, metallo e nero lucido (js/models.js)
+        if (rim && b.pez[j] === 1) { col[o] = rim.r; col[o + 1] = rim.g; col[o + 2] = rim.b; } else for (let c = 0; c < 3; c++) col[o + c] = LIN[bc[j * 4 + c]];
       }
+      idx[i++] = k;
     }
   }
+  S.v = v; S.i = i;
+}
+const ZERO3 = [0, 0, 0];
+function* montaA(E, vetri, due) {
+  let nv = 0, ni = 0; for (const e of E) { nv += e.b.nv * 2; ni += e.b.ni; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3), ruo = E.some((e) => e.asse) ? new Int16Array(nv * 4) : null;
+  const S = { pos, nor, col, pm, bui, idx, pz, ruo, v: 0, i: 0 }; let g = 0, gv = 0, fatti = 0;
+  for (const giro of [0, 1]) {
+    if (giro) { g = S.i; gv = S.v; }
+    for (const e of E) { const b = e.b, z = giro ? b.ni : b.g0, visto = new Int32Array(b.nv).fill(-1); for (let q = giro ? b.g0 : 0; q < z; q += 6144) { const z1 = Math.min(z, q + 6144); tratto(S, e, visto, q, z1, vetri, due); if ((fatti += z1 - q) >= 6144) { fatti = 0; yield; } } }
+  }
+  const v = S.v, i = S.i; yield;
   const G = new THREE.BufferGeometry(), A = (a, n) => new THREE.BufferAttribute(a.slice(0, v * n), n);
-  G.setAttribute('position', A(pos, 3)); G.setAttribute('normal', A(nor, 3)); G.setAttribute('color', A(col, 3)); G.setAttribute('pm', A(pm, 1)); G.setAttribute('buio', A(bui, 1));
+  G.setAttribute('position', A(pos, 3)); G.setAttribute('normal', A(nor, 3)); G.setAttribute('color', A(col, 3)); G.setAttribute('pm', A(pm, 1)); G.setAttribute('buio', A(bui, 1)); yield;
   G.setIndex(new THREE.BufferAttribute(v < 65536 ? Uint16Array.from(idx) : idx, 1)); G.computeBoundingSphere();
-  if (g < i) G.userData.gStart = g; G.userData.gVert = gv; G.userData.pz = pz; if (ruo) G.userData.ruota = ruo.slice(0, v * 4); return G;
+  yield; if (g < i) G.userData.gStart = g; G.userData.gVert = gv; G.userData.pz = pz; if (ruo) G.userData.ruota = ruo.slice(0, v * 4); return G;
 }
 // i pezzi di un gruppo { meta, intero }: la metà che c'è, il suo specchio, e quello che non è simmetrico
 function gruppo(q, scala, F) { if (!q) return []; const m = blocco(q.meta, scala, F), n = blocco(q.intero, scala, F), E = [], extra = {}; if (m) E.push({ b: m, ...extra }, { b: m, s: true, ...extra }); if (n) E.push({ b: n, ...extra }); return E; }
@@ -174,11 +188,12 @@ export const ruotaAuto = (m, P, liv, side, rim, post = false) => { const D = dis
 export function pinzaAuto(m, P, side, post = false) { const R = FILE.H.ruote[m.ruota], D = disegnoR(m, 'guidata'); return D.pinza && D.pinza.ni ? una(['p', m.ruota, scalaR(m), P.wr, largoRuota(m, post), side].join('|'), () => monta([{ b: blocco(D.pinza, scalaR(m), D.F), s: side < 0, kr: P.wr / R.r, kx: largoRuota(m, post) / R.larg, fermo: true }], [])) : null; }
 // scocca di un livello, o di quello sotto finché il suo file non c'è. guidata: da sola (ruote e alettone di serie sono oggetti a parte); vicina e
 // lontana: tutto in un pezzo. La lontana non ha le portiere divise: chi la guida intanto le ha tagliate sulle misure, come quelle del generatore (js/damage.js)
-export function scoccaAuto(m, P, liv, vetri) {
-  const c = migliore(m, liv), due = !!(m.att.pezzi.baule || {}).battenti; if (liv === 'guidata') { const g = monta(gruppo(c.L.corpo, m.scala, c.F), vetri, due); if (c.liv === 'lontana') delete g.userData.pz; return g; }
+export const scoccaAuto = (m, P, liv, vetri) => difilato(scoccaA(m, P, liv, vetri));
+export function* scoccaA(m, P, liv, vetri) {
+  const c = migliore(m, liv), due = !!(m.att.pezzi.baule || {}).battenti; if (liv === 'guidata') { const g = yield* montaA(gruppo(c.L.corpo, m.scala, c.F), vetri, due); if (c.liv === 'lontana') delete g.userData.pz; return g; }
   const E = [...gruppo(c.L.corpo, m.scala, c.F), ...gruppo(c.L.parti && c.L.parti.ala, m.scala, c.F)], D = disegnoR(m, c.liv);
   for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, D, s, null, [s * assiDi(m, P)[a], P.wr, z], a === 'post'));
-  const g = monta(E, vetri, due); return c.liv === 'lontana' ? lampada(g, m) : g;
+  const g = yield* montaA(E, vetri, due); return c.liv === 'lontana' ? lampada(g, m) : g;
 }
 // (gt68) da lontano un faro chiaro è il suo contorno pieno di un grigio solo: acceso tutto, di notte era un pannello bianco, mentre da vicino si
 // accendono lenti e strisce. Qui gli si scrive nel codice (2.4-2.5) quanto è larga dalla mezzeria la sua lampada: js/models.js accende lì attorno e

@@ -2,17 +2,17 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt67';
-import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt67';
-import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt67';
-import { VOLO, abbandona, startAir } from './volo.js?v=gt67';
-import { CameraVolo } from './volocam.js?v=gt67';
-import { VoloAudio } from './voloaudio.js?v=gt67';
-import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt67';
-import { Altimetro } from './lancio.js?v=gt67';
-import { Quota } from './quota.js?v=gt67';
-import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt67';
-import { dannoCaduta } from './rotola.js?v=gt67';
+import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt68';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt68';
+import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt68';
+import { VOLO, abbandona, startAir } from './volo.js?v=gt68';
+import { CameraVolo } from './volocam.js?v=gt68';
+import { VoloAudio } from './voloaudio.js?v=gt68';
+import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt68';
+import { Altimetro } from './lancio.js?v=gt68';
+import { Quota } from './quota.js?v=gt68';
+import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt68';
+import { dannoCaduta } from './rotola.js?v=gt68';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini

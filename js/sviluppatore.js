@@ -3,14 +3,15 @@
 // funzioni che toccano il suo stato. Regole: a modalità spenta nessuno di questi pezzi lavora (main.js guarda solo «on» e «cam»);
 // uscendo ogni effetto si spegne; soldi, armi e veicoli presi da qui restano nella partita.
 import * as THREE from 'three';
-import { icona, metti } from './icone.js?v=gt67';
+import { icona, metti } from './icone.js?v=gt68';
+import { Scatti } from './scatti.js?v=gt68';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const leggi = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const liscio = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const REPK = 'albisola-segnalazioni', FOTOK = 'albisola-segnalazioni-foto', POSTIK = 'albisola-posti';
+const REPK = 'albisola-segnalazioni', FOTOK = 'albisola-segnalazioni-foto', POSTIK = 'albisola-posti', SCATTIK = 'albisola-scatti';
 export const CATEG = ['Geometria', 'Strada', 'Palazzo', 'Negozio', 'Veicolo', 'Grafica', 'Altro'];
 const ROSA = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
 export const verso = (a) => { const d = ((180 - a * 180 / Math.PI) % 360 + 360) % 360; return ROSA[Math.round(d / 45) % 8] + ' ' + Math.round(d) + '°'; };   // a = 0 guarda verso +z, cioè a sud
@@ -32,12 +33,13 @@ export class Sviluppo {
     this.G = G; this.on = false; this.cam = null; this.attesa = null; this.lento = 1; this.fn = this.ft = this.fr = 0; this.tempo = null; this.ult = null; this.arrivo = 'auto'; this.cerca = ''; this.coord = ''; this.colore = -1; this.sali = false; this.trafK = 1; this.pedK = 1;
     this.fx = { inv: false, ferro: false, colpi: false, fiato: false, nos: false }; this.diag = false; this.linee = null; this.kd = {}; this.lt = this.dt = 0;
     this.segna = null;   // la segnalazione che si sta scrivendo
+    this.reg = this.regV = null;   // (gt67) il registratore di scatti acceso, e l'ultimo spento (il resoconto resta)
     this.modulo();
   }
-  accendi() { this.on = true; document.body.classList.add('dev'); }
+  accendi() { this.on = true; document.body.classList.add('dev'); if (leggi(SCATTIK, false)) this.setReg(true); }
   // tutto quello che è acceso si spegne e il gioco torna com'era
   spegni() {
-    this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.fn = this.ft = this.fr = 0; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false);
+    this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.fn = this.ft = this.fr = 0; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false); this.setReg(false);
   }
 
   // ---------------- a ogni fotogramma col gioco in moto: gli effetti accesi, l'arrivo di un teletrasporto; rende il passo di tempo
@@ -252,9 +254,10 @@ export class Sviluppo {
   scriviDiag() {
     const G = this.G, p = this.testoPos(), I = G.renderer.info, W = G.world, v = G.VEHICLES[G.NOW().veh], D = G.NOW().dmg, f = this.fr || G.fps(), foot = G.ST.mode === 'foot', n = this.G.contati();
     const L = [`${f.toFixed(0)} fps · ${(1000 / Math.max(1, f)).toFixed(1)} ms · ${G.V}`, `${(n.tri / 1000).toFixed(0)}k triangoli · ${n.calls} draw`, `${I.memory.geometries} geometrie · ${I.memory.textures} trame`, `riquadri ${W.tiles.size} · in arrivo ${W.pending() + W.buildQueue.length}`, `x ${p.x.toFixed(1)}  z ${p.z.toFixed(1)}  quota ${p.y.toFixed(1)}`, `${p.la.toFixed(6)}, ${p.ln.toFixed(6)}`, p.via || '—', p.dir,
-      foot ? `a piedi ${(G.hero.speed * 3.6).toFixed(0)} km/h` : `${v.n} ${(G.car.kmh || 0).toFixed(0)} km/h` + (D ? ` · salute ${Math.round(D.hp)}` : ''), `auto ${G.traffic.cars.length} · pedoni ${G.crowd.peds.length}`];
+      foot ? `a piedi ${(G.hero.speed * 3.6).toFixed(0)} km/h` : `${v.n} ${(G.car.kmh || 0).toFixed(0)} km/h` + (D ? ` · salute ${Math.round(D.hp)}` : ''), `auto ${G.traffic.cars.length} · pedoni ${G.crowd.peds.length}`, ...(this.reg ? [`scatti ${this.reg.lunghi.length}` + (this.reg.lunghi.length ? ` · ultimo ${Math.round(this.reg.lunghi[this.reg.lunghi.length - 1].raw)} ms` : '')] : [])];
     const E = G.$('#diag'); while (E.children.length < L.length) E.appendChild(el('span')); L.forEach((t, i) => { if (E.children[i].textContent !== t) E.children[i].textContent = t; });
   }
+  setReg(v) { if (!!v === !!this.reg) return; if (v) this.reg = new Scatti(this.G); else { this.reg.spegni(); this.regV = this.reg; this.reg = null; } }
   setLinee(v) {
     if (!v) { if (this.linee) { this.G.scene.remove(this.linee); this.linee.geometry.dispose(); this.linee.material.dispose(); this.linee = null; } return; } if (this.linee) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9000 * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(9000 * 3), 3));
@@ -284,6 +287,8 @@ export class Sviluppo {
     const G = this.G, area = (D, v, ro) => { const t = el('textarea'); t.value = v; t.readOnly = !!ro; t.rows = 4; t.style.cssText = 'width:100%;resize:none;border:0;border-radius:5px;padding:8px;font:12px/1.4 var(--cifre);background:var(--smalto);color:var(--notte);user-select:text;-webkit-user-select:text'; t.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); t.blur(); } }); D.append(t); return t; };
     return { t: 'Dati e prove', voci: () => [
       { t: 'Dati sullo schermo', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.diag, set: (v) => this.setDiag(v) }, d: 'Un riquadro a sinistra con fotogrammi, triangoli, riquadri di mondo, posizione, via, direzione e velocità.' }, { t: 'Linee d\'urto', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.linee, set: (v) => this.setLinee(v) }, d: 'Disegna dove si sbatte, nel giro di 45 metri: giallo i palazzi, azzurro pali, alberi e veicoli, rosso muretti e parapetti.' },
+      { t: 'Registratore di scatti', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.reg, set: (v) => { scrivi(SCATTIK, !!v); this.setReg(v); } }, d: 'Accendilo e gioca: per cinque minuti segna ogni fotogramma in ritardo e che cosa succedeva (un urto, un pezzo di città, la scheda grafica). Poi torna qui e copia il resoconto. Resta acceso anche alla prossima partita.' },
+      { t: 'Copia il resoconto degli scatti', ico: 'copia', d: 'Il testo da incollare in chat: computer, fluidità, cause e scatti peggiori. Niente di personale.', act: async (M) => { const R = this.reg || this.regV; if (!R) { M.nota('Prima accendi il registratore e gioca un po\''); return; } M.nota(await copia(R.testo()) ? 'Resoconto copiato' : 'Copia non riuscita'); }, det: (D) => { const R = this.reg || this.regV; D.append(el('h3', '', 'Resoconto degli scatti'), el('p', '', R ? '' : 'Il registratore è spento.')); if (R) area(D, R.testo(), true).rows = 14; } },
       { t: 'Copia posizione', ico: 'copia', d: 'Coordinate, via e direzione, da incollare in chat.', act: async (M) => { const p = this.testoPos(); M.nota(await copia(`${p.la.toFixed(6)}, ${p.ln.toFixed(6)} (x ${p.x.toFixed(1)}, z ${p.z.toFixed(1)}, quota ${p.y.toFixed(1)} m${p.via ? ', ' + p.via : ''}, guardo a ${p.dir}, ${G.V})`) ? 'Posizione copiata' : 'Copia non riuscita'); } },
       { t: 'Ricarica questo riquadro', ico: 'raddrizza', d: 'Toglie e ricostruisce il pezzo di città sotto di te.', act: (M) => { const [x, z] = this.cam ? [this.cam.x, this.cam.z] : G.qui(), t = G.world.tileAt(x, z); if (!t) { M.nota('Qui non c\'è nessun riquadro caricato'); return; } G.world.unload(t.k); if (!this.cam) this.attesa = { x, z, t: 0, fn: () => G.rientra() }; M.chiudi(); G.flash('Riquadro ' + t.k.replace('_', ', ') + ' ricaricato'); } },
       { t: 'Svuota la cache e ricarica', ico: 'cestino', conf: { t: 'Riscaricare il gioco?', d: 'Partita, opzioni e segnalazioni restano. Serve la rete.', si: 'Riscarica', k: '' }, act: (M) => this.svuotaCache(M) },
@@ -300,7 +305,7 @@ export class Sviluppo {
       { t: 'Veicoli', ico: 'auto', d: 'Fai comparire un veicolo, riparalo, rendilo indistruttibile.', pag: () => this.pagVeicoli() }, { t: 'Personaggio', ico: 'cuore', d: 'Salute, armi, fiato, soldi.', pag: () => this.pagPersona() }, { t: 'Mondo', ico: 'orologio', d: 'Ora, tempo, rallentatore, traffico, pedoni, ambulanza, consigli.', pag: () => this.pagMondo() },
       { t: this.cam ? 'Torna al gioco dalla camera' : 'Camera libera', ico: 'camera', d: 'Vola in giro senza veicolo. «Vieni qui» porta il personaggio dov\'è la camera.', act: () => { if (this.cam) this.camFine(); else this.camInizio(); M.chiudi(); } },
       { t: 'Nascondi l\'interfaccia', ico: 'dietro', d: 'Solo la scena, per le schermate. Un tocco o un tasto la rimette.', act: () => { M.chiudi(); this.nudo(true); } },
-      { t: 'Dati e prove', ico: 'statistiche', d: 'Fotogrammi e posizione sullo schermo, linee degli ingombri, cache, esporta e importa il salvataggio.', pag: () => this.pagDiag() },
+      { t: 'Dati e prove', ico: 'statistiche', d: 'Fotogrammi e posizione sullo schermo, registratore di scatti, linee degli ingombri, cache, esporta e importa il salvataggio.', pag: () => this.pagDiag() },
     ], fondo: () => ({ t: 'Esci dalla modalità sviluppatore', ico: 'chiudi', d: 'Spegne tutti gli strumenti accesi. Segnalazioni e posti salvati restano.', act: () => { G.dev(false); M.rifai('partita'); M.nota('Modalità sviluppatore spenta'); } }) };
   }
 }

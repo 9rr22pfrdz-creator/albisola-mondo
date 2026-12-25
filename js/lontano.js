@@ -7,10 +7,10 @@
 // Passaggio: segna(i, j, true) fa sparire il riquadro lontano a retino in mezzo secondo sopra quello vero già pronto (this.data, un byte per
 // riquadro: 0 si vede, 255 non c'è più). Le mesh gemelle che sfumano si disegnano solo in quel mezzo secondo: il resto del tempo niente discard.
 import * as THREE from 'three';
-import { DN } from './daynight.js?v=gt67';
-import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt67';
-import { chiomaDi, SPECIE } from './alberi.js?v=gt67';
-import { seme } from './facciate.js?v=gt67';
+import { DN } from './daynight.js?v=gt68';
+import { lontani, senzaDi, corpiDi, sgombra } from './luoghi.js?v=gt68';
+import { chiomaDi, SPECIE } from './alberi.js?v=gt68';
+import { seme } from './facciate.js?v=gt68';
 
 // le ombre del sole arrivano a 70 m: negli ultimi 10 si spengono piano invece di finire su una riga netta che corre davanti all'auto
 { const C = THREE.ShaderChunk, r = 'return mix( 1.0, shadow, shadowIntensity );'; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(r, 'vec2 orlo = min( shadowCoord.xy, 1.0 - shadowCoord.xy ); return mix( 1.0, shadow, shadowIntensity * smoothstep( 0.0, 0.14, min( orlo.x, orlo.y ) ) );'); }
@@ -92,7 +92,7 @@ export class Lontano {
       }
       if (!g[k]) { const I = new Uint16Array(a * b * 6); let e = 0; for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const p = j * (a + 1) + i, t = p + a + 1; I[e++] = p; I[e++] = t; I[e++] = p + 1; I[e++] = p + 1; I[e++] = t; I[e++] = t + 1; } g[k] = new THREE.BufferAttribute(I, 1); }
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); G.setIndex(g[k]); G.computeBoundingSphere();
-      const M = new THREE.Mesh(G, m); M.name = 'suolo lontano'; M.matrixAutoUpdate = false; this.scene.add(M);
+      const M = new THREE.Mesh(G, m); M.name = 'suolo lontano'; M.matrixAutoUpdate = false; this.scene.add(M); this.w.inFila(M);
     }
   }
   // materiali dei palazzi: quello di sempre (toglie i riquadri appena cominciano a sfumare) e il gemello che si vede solo mentre sfumano
@@ -193,7 +193,7 @@ export class Lontano {
     }, 'tintaLontana');
     const metti = (k, G, mat, nome) => {
       G.computeBoundingSphere(); const a = new THREE.Mesh(G, mat[0]), b = new THREE.Mesh(G, mat[1]); a.name = nome; b.name = nome + ' che sfuma'; b.visible = false; b.renderOrder = -1;
-      for (const m of [a, b]) { m.matrixAutoUpdate = false; this.scene.add(m); } this.pezzi.push({ k, b });
+      for (const m of [a, b]) { m.matrixAutoUpdate = false; this.scene.add(m); } this.w.inFila(a); this.pezzi.push({ k, b });
     };
     for (const [k, p] of P) {
       const att = (G, n, l, s, nz) => G.setAttribute(n, new THREE.BufferAttribute(l.fine(), s, nz)), ind = (l, n) => new THREE.BufferAttribute(n < 65536 ? new Uint16Array(l.fine()) : l.fine(), 1);

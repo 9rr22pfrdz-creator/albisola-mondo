@@ -59,7 +59,7 @@ TRATTI = {
         ], targa_post=dict(y=.760, tasca=[('r', 0, .840), ('r', .278, .838, .02), ('r', .292, .682, .02), ('r', 0, .680)], pm=1, col=BIANCO),
         fianco_ap=[dict(q=[('f', .75, .300), ('f', .70, .440, .03), ('f', -.72, .440, .03), ('f', -.77, .300), ('f', -.77, .165), ('f', .75, .165)], col=FASCIA, lontana=1),
             dict(q=[('f', -.660, .905, .012), ('f', -.560, .905, .012), ('f', -.600, .765, .012), ('f', -.700, .765, .012)], col=BOCCA, giu=.018, ombra=.7, vicina=1, stecche=[(.798, .010), (.834, .010), (.870, .010)], scol=GRIGLIA)],   # la presa del motore, dietro la porta
-        tergilunotto=dict(y=1.030, su=.02, l=.34), antenna=-.90, scarico=[dict(x=0, y=.262, z=.055, r=.024, giu=.25)], posti=2, motore='ele',   # il motore è sotto il piano del bagagliaio: non si vede, e davanti c'è un vano di moquette
+        tergilunotto=dict(y=1.030, su=.02, l=.34), antenna=-.90, scarico=[dict(x=0, y=.262, z=.055, r=.024, giu=.25)], scarico_comprato=[dict(x=0, y=.262, r=.030)], posti=2, motore='ele',   # il motore è sotto il piano del bagagliaio: non si vede, e davanti c'è un vano di moquette
         ruota='doppie3', larga_ruota=(.19, .21), ruota_dentro=(.108, .116), luce=.047, vicina=dict(tol=.019, corda=.058, torce=20), lontana=dict(piatta=True),
         ala=dict(x=.50, davanti=.08, lungo=.10, scende=.014, h=.024, sotto=1.412, stop=.14)),
 }

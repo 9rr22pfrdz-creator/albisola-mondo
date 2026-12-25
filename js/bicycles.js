@@ -8,9 +8,9 @@
 // due bici appoggiate al muro accanto alla porta, con una rastrelliera se sono due; solo se il posto è libero (niente pali,
 // panchine, spigoli) e piano. Si disegnano con un pugno di istanze; prenderne una la trasforma in un veicolo vero (main.js).
 import * as THREE from 'three';
-import { VEHICLES, VEH, vehHi } from './vehicles.js?v=gt67';
-import { biciDims, legIK, pedalAt } from './bikes.js?v=gt67';
-import { Walker } from './foot.js?v=gt67';
+import { VEHICLES, VEH, vehHi } from './vehicles.js?v=gt68';
+import { biciDims, legIK, pedalAt } from './bikes.js?v=gt68';
+import { Walker } from './foot.js?v=gt68';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -133,7 +133,7 @@ export class BikeRacks {
     const n = new Map(); let nr = 0; const racks = new Set();
     for (const b of vis) {
       let M = this.mesh.get(b.veh);
-      if (!M) { const part = vehHi(b.veh)[0]; M = new THREE.InstancedMesh(part.geo, part.mat, CAP); M.castShadow = true; M.receiveShadow = true; M.count = 0; M.frustumCulled = false; this.scene.add(M); this.mesh.set(b.veh, M); }
+      if (!M) { const part = vehHi(b.veh)[0]; M = new THREE.InstancedMesh(part.geo, part.mat, CAP); M.castShadow = true; M.receiveShadow = true; M.count = 0; M.frustumCulled = M.matrixAutoUpdate = false; this.scene.add(M); this.mesh.set(b.veh, M); }
       const i = n.get(b.veh) || 0; if (i >= CAP) continue; n.set(b.veh, i + 1);
       _e.set(0, b.yaw, b.lean); _q.setFromEuler(_e); M.setMatrixAt(i, _m.compose(_p.set(b.x, b.y + 0.01, b.z), _q, _s.set(1, 1, 1)));
       _c.setHex(b.col); M.setColorAt(i, _c);

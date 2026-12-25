@@ -110,7 +110,7 @@ TRATTI['volante'] = variante(B, vetri=dict(filo=None), muso_ap=senza(grigie(B['m
         dict(q=[*fetta(.54, -1.10)[:1], ('f', -1.00, A1(-1.0)), ('f', -1.10, .800), ('f', .54, A2(.54))], col=BLU, vicina=1),
         dict(q=banda(.62, -1.00, lambda z: .500, lambda z: .530), col=ACQUA, vicina=1),
         dict(q=[('f', .95, .53), ('f', -1.0, .53), ('f', -1.10, .800), ('f', .98, .745)], col=BLU, solo='lontana', lontana=1)],
-    cofano_ap=[dict(q=[('t', .360, 1.10), ('t', .455, 1.10), ('t', .405, 2.200), ('t', .200, 2.226)], col=BLU, solo='fuga')],
+    cofano_ap=[dict(q=[('t', .360, 1.10), ('t', .455, 1.10), ('t', .405, 2.200), ('t', .200, 2.226)], col=BLU, solo='fuga'), dict(q=[('t', .355, 1.12), ('t', .465, 1.12), ('t', .410, 2.190), ('t', .195, 2.215)], col=BLU, solo='lontana', lontana=1)],
     fari=[dict(q=FARO, fondo='antracite', giu=.030, pezzi=[
         dict(t='zona', linea=[('f', 2.130, .640), ('f', 2.095, .748)], lato='fuori', fondo='fumo', giu=.014),
         dict(t='lente', p=(.515, .689), r=.040), dict(t='lente', p=(.645, .694), r=.040, lontana=1),

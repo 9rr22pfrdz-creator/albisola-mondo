@@ -12,7 +12,7 @@ def nido(r, passo, righe):   # celle chiuse di un nido, a file sfalsate, solo la
     return [dict(q=[('d', x + r * a, y + r * b) for a, b in (c if x else c[:4])], col=NIDO, solo='minuti') for y, s, n in righe for x in [(i + .5 * s) * passo for i in range(n)]]
 TRATTI = {
     'crossq': dict(
-        base=dict(y0=.22, hr=1.685),
+        base=dict(y0=.22, hr=1.685), vetro_lontano=0,
         cintura=[(-2.1, 1.180), (-1.3, 1.166), (-.1, 1.150), (.5, 1.138), (1.0, 1.118), (2.1, 1.03)],
         fianco=[(.17, .925), (.21, .952), (.26, .970), (.31, .979), (.37, .983), (.46, .987), (.58, .993), (.70, .998), (.82, 1.0), (.90, .995), (.96, .984), (1.0, .972), (1.06, .950), (1.2, .902), (1.35, .850), (1.47, .808), (1.65, .74)],
         pianta=[(-2.12, .955), (-1.8, .985), (-1.4, 1.0), (0, 1.0), (1.0, 1.0), (1.5, .988), (1.8, .968), (2.12, .935)],

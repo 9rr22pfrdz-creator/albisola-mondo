@@ -3,7 +3,7 @@
 // nel verso della via, così fra piano e rialzo il disegno continua. Quale materiale c'è in ogni punto lo dice una mappa di 256 x 256 per
 // riquadro. STOP, BUS, triangoli, tombini e caditoie stanno in un foglio unico sul materiale delle strisce: nessuna chiamata di disegno in più.
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt67';
+import { solida, solidaA } from './solida.js?v=gt68';
 
 export const MATERIALI = ['lastre grigie', 'piastrelle vecchie', 'fasce di pietra e porfido', 'autobloccanti rossi', 'piastrelle rosse rigate', 'porfido ad archi', 'ardesia in diagonale', 'ciottoli', 'mosaico di ciottoli',
   'asfalto chiaro screpolato', 'mattoncini ocra e rosa', 'asfalto di marciapiede', 'terra e prato', 'porfido a lastre', 'rossi con la striscia di prato', '', 'autobloccanti grigi', 'asfalto rosso scuro', 'ghiaia', 'quadrotti di cemento'];
@@ -175,11 +175,14 @@ export function unisci(d) {
 // ---------------------------------------------------------------- marciapiedi rialzati: H alto 13 cm, cordolo di pietra di 18, aiuole col bordo tutt'attorno
 // strisce [materiale, larghezze, punti, verso in gradi, 1 scivolo all'inizio + 2 alla fine + 4 chiusa]; larghezza sotto zero = lì il bordo
 // lontano scende a terra (di là la piazza continua). Riempie t.swGrid e torna la funzione che fa la mesh (o null)
-export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
+export function marciapiedi(...a) { const g = marciapiediA(...a); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+export function* marciapiediA(t, sw, quota0, mat, C3 = THREE) {   // (gt67) a tappe
+  let fatti = 0;
   const X1 = t.ox + 199.99, Z1 = t.oz + 199.99, quota = (x, z) => quota0(Math.max(t.ox, Math.min(X1, x)), Math.max(t.oz, Math.min(Z1, z)));   // mai la quota grossolana di un riquadro che non c'è ancora
   t.swGrid = null; if (!sw || !sw.length) return null; const H = 0.13, KW = 0.18, CELL = 8, grid = new Map(), segs = [], P = [], A = [];
   const v = (p, m, a, d) => { P.push(p[0], p[1], p[2]); A.push(m, a, d); }, quad = (a, b, c, e, m, g, da = m === 15 ? 0.5 : 9, db = da, dc = db, de = da) => { v(a, m, g, da); v(b, m, g, db); v(c, m, g, dc); v(a, m, g, da); v(c, m, g, dc); v(e, m, g, de); };   // a, e vicino al cordolo; b, c lontano
   for (const [m, W, p0, an = 0, fl = 0] of sw) {
+    if (P.length - fatti > 9000) { fatti = P.length; yield; }
     const Q = []; for (let q = 0; q * 2 < p0.length; q++) Q.push([p0[q * 2], p0[q * 2 + 1], Array.isArray(W) ? W[q] : W, 1]); if (Q.length < 2) continue;
     // scivoli: l'ultimo metro scende fino a due dita, dove cominciano le strisce o un passo
     const scivolo = (L) => { L[0][3] = 0.12; let r = 0.95; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > r + 0.1) { const k = r / l; L.splice(i, 0, [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] < 0 || b[2] < 0 ? -(Math.abs(a[2]) * (1 - k) + Math.abs(b[2]) * k) : a[2] * (1 - k) + b[2] * k, 1]); return; } r -= l; if (r < 0.1) return; b[3] = Math.min(1, 0.12 + 0.88 * (1 - r / 0.95)); } };
@@ -204,13 +207,13 @@ export function marciapiedi(t, sw, quota0, mat, C3 = THREE) {
     if (!chiusa) for (const [E, s, q] of [[V[0], 1, 0], [V[n - 1], 0, n - 1]]) { const k = Q[q][3] < 0.5 ? m : 15; s ? quad(E.k0, E.lo, E.ol, E.o, k, an) : quad(E.k0, E.o, E.ol, E.lo, k, an); }   // testate: in fondo agli scivoli del colore del marciapiede, se no resta un filo chiaro
   }
   t.swGrid = { grid, segs, CELL, H }; if (!mat) return null;
-  return () => new C3.Mesh(solida({ position: [P, 3], aM: [A, 3] }), mat);
+  yield; return function* () { return new C3.Mesh(yield* solidaA({ position: [P, 3], aM: [A, 3] }), mat); };
 }
 // quanto il marciapiede rialza il punto (0 se fuori)
 export function rialzo(t, x, z) {
   const S = t.swGrid; if (!S) return 0; const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return 0; let h = 0;
   for (const id of l) {
-    const [ax, az, ux, uz, rx, rz, L, wa, wb, ha, hb] = S.segs[id], px = x - ax, pz = z - az, al = px * ux + pz * uz, ac = px * rx + pz * rz; if (al < -0.05 || al > L + 0.05 || ac < 0) continue;
+    const q = S.segs[id], L = q[6], px = x - q[0], pz = z - q[1], al = px * q[2] + pz * q[3], ac = px * q[4] + pz * q[5]; if (al < -0.05 || al > L + 0.05 || ac < 0) continue; const wa = q[7], wb = q[8], ha = q[9], hb = q[10];
     const k = Math.max(0, Math.min(1, al / L)), w = Math.abs(wa) * (1 - k) + Math.abs(wb) * k; if (ac > w) continue;
     const f = ac / w, v = S.H * (ha + (hb - ha) * k) * (1 - f * ((wa < 0 ? 1 - k : 0) + (wb < 0 ? k : 0))); if (v > h) h = v;
   }
