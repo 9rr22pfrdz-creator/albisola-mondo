@@ -65,6 +65,7 @@ class Pelle:
         if not ok.all() and not vuoto: raise ValueError(f'raggio a vuoto ({vista.t}): {q[~ok][:4].tolist()}')
         return np.where(ok[:, None], o + d * hi[:, None], np.nan)
     def dentro(s, P, d=.003):   # quanto dentro il triangolo si prende la normale di un vertice: 3 mm; attorno allo spigolo vivo fra fianco e coda (voce angolo di un livello) 16, perché il contorno gli passa a un centimetro e la normale presa lì guarderebbe dall'altra parte
+        if getattr(s, 'rientro', 0): return np.full(np.shape(P)[:-1] + (1,), s.rientro if d else 0.)   # rientro: così tanto per tutti i vertici
         if not getattr(s, 'vivo', 0): return d
         x, y, z = np.moveaxis(np.asarray(P, float), -1, 0); x = np.abs(x); q = (np.abs(z - s.retro(x, y)) < .035) * 1 + (np.abs(s.largo(y, z) - x) < .035) + (np.abs(s.sopra(x, z) - y) < .035) * getattr(s, 'vivo_alto', 0); return np.where(q > 1, .016 + .008 * getattr(s, 'vivo_alto', 0), d)[..., None]   # vivo_alto: anche lungo l'orlo del cassone
     def normale(s, p, h=.0015):
@@ -289,7 +290,7 @@ class Falda:
                 e = b - a; L = np.linalg.norm(e); e = e / max(L, 1e-9); w = P3 - a; t = np.clip(w @ e, 0, L); k = (np.linalg.norm(w - t[:, None] * e, axis=1) < 6e-4)[f]
                 hh[k] = .0015
                 if k.any(): q = (cc - p)[k]; q = q - (q @ e)[:, None] * e; d[k] = q / np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None] * .85
-        ns = s.normale((p + d * S.dentro(p)).reshape(-1, 3), largo=hh.ravel()).reshape(-1, 3, 3); n0 = s.normale(P3, largo=S.liscia); lato = np.ravel(S.dentro(P3) * np.ones((len(P3), 1))) > .003; fuse = {}
+        q = S.dentro(p); q = q if np.ndim(q) == 0 else np.minimum(q, np.maximum(.003, .7 * np.linalg.norm(cc - p, axis=2, keepdims=True))); ns = s.normale((p + d * q).reshape(-1, 3), largo=hh.ravel()).reshape(-1, 3, 3); n0 = s.normale(P3, largo=S.liscia); lato = np.ravel(S.dentro(P3) * np.ones((len(P3), 1))) > .003; fuse = {}
         for t in range(len(f)):
             for j in range(3): fuse.setdefault(int(f[t, j]), []).append((t, j))
         for v, L in fuse.items():
