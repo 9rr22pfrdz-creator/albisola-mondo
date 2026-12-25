@@ -857,12 +857,12 @@ class Auto:
         z = float(S.punto(RE, np.stack([x + .80 * r * np.sin(a), y + .80 * r * np.cos(a)], 1))[:, 2].min()) - c['su']; mette = lambda p: np.stack([p[..., 2] + x, p[..., 1] + y, z - l / 2 - p[..., 0]], -1)   # dalla ruota che guarda di lato a quella che guarda indietro
         if c['ferro']: Z = ruota(c['ferro'], 'lontana' if lo else 'vicina', r, l, c.get('quota', CERCHI[c['ferro']]['misure']['quota']))
         else:
-            q = {**dict(col=None, anello=METALLO, gola=FUGA, cupola=.016), **(c['coperta'] or {})}; Z = Zuppa(); n = 28 if hi else 18 if not lo else 8; ti = dict(pm=1) if q['col'] is None else dict(col=q['col'])
-            if lo: giro_(Z, [(-h, r), (h, r)], n, col=q['anello'], liscia=60); p = [(h, r * math.sin(t), r * math.cos(t)) for t in np.arange(n) / n * 2 * math.pi]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], **ti)
+            q = {**dict(col=None, anello=METALLO, gola=FUGA, cupola=.016), **(c['coperta'] or {})}; Z = Zuppa(); n = 28 if hi else 16 if not lo else 8; ti = dict(pm=1) if q['col'] is None else dict(col=q['col'])
+            if lo: giro_(Z, [(h, r), (-h, r)], n, col=q['anello'], liscia=60); p = [(h, r * math.sin(t), r * math.cos(t)) for t in np.arange(n) / n * 2 * math.pi]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], **ti)
             else:
-                giro_(Z, [(h - .004, r * .86), (h + .002, r * .90), (h - .002, r * .965), (h - .020, r), (-h + .02, r), (-h, r * .97)] if hi else [(h - .002, r * .86), (h, r * .95), (h - .022, r), (-h, r)], n, col=q['anello'], liscia=50)
+                giro_(Z, [(h - .004, r * .86), (h + .002, r * .90), (h - .002, r * .965), (h - .020, r), (-h + .02, r), (-h, r * .97)] if hi else [(h - .002, r * .86), (h, r * .96), (-h, r)], n, col=q['anello'], liscia=50)
                 if hi: giro_(Z, [(h - .010, r * .835), (h - .004, r * .86)], n, col=q['gola'], liscia=30)
-                giro_(Z, [(h + q['cupola'] * (1 - k * k), r * .84 * k) for k in ((.06, .45, .80, .96, 1) if hi else (.08, .62, 1))] + [(h - .012, r * .84)] * hi, n, liscia=40, **ti); p = [(h + q['cupola'], r * .84 * (.06 if hi else .08) * math.sin(t), r * .84 * (.06 if hi else .08) * math.cos(t)) for t in np.arange(n) / n * 2 * math.pi]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], **ti)
+                giro_(Z, [(h + q['cupola'] * (1 - k * k), r * .84 * k) for k in ((.06, .45, .80, .96, 1) if hi else (.60, 1))] + [(h - .012, r * .84)] * hi, n, liscia=40, **ti); p = [(h + q['cupola'] * (1 if hi else .64), r * .84 * (.06 if hi else .60) * math.sin(t), r * .84 * (.06 if hi else .60) * math.cos(t)) for t in np.arange(n) / n * 2 * math.pi]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], **ti)
         if not lo: m = 10 if hi else 6; giro_(Z, [(-h + .004, r * .42), (-h - c['su'] - .02, r * .42)], m, col=(26, 27, 29), liscia=60)   # il braccio che la tiene
         if not lo and (c.get('cerniere') or c.get('maniglia')):   # due cerniere dalla parte del cardine e la maniglia dall'altra: mattoncini scuri appoggiati alla lamiera
             k = s.cardine() or 1
@@ -883,7 +883,7 @@ class Auto:
         if c['pianta'] and not lo: col, d = c['pianta']; s.Z.quad((X - 2 * w + d, y + h + .002, z0 + e * 1.4), (X - 2 * w + d, y + h + .002, z1 - e * 1.4), (X - d, y + h + .002, z1 - e * 1.4), (X - d, y + h + .002, z0 + e * 1.4), col=col)
         if c.get('tubi') and not lo:   # gli scarichi corti che escono di lato sotto la pedana
             q = {**dict(z=(), y=-.05, r=.030, fuori=-.01, lungo=.20, col=METALLO), **c['tubi']}; m = 10 if hi else 6
-            for z in q['z']: g = [[(X + q['fuori'] - d, y + q['y'] + q['r'] * k * math.sin(t), z + q['r'] * k * math.cos(t)) for t in np.arange(m) / m * 2 * math.pi] for d, k in ((q['lungo'], 1), (0, 1), (0, .80))]; g = np.array(g); s.Z.rete(g[::-1], chiusa=True, liscia=40, col=q['col']); w = g[2] - [.004, 0, 0]; s.Z.add([[w[0], w[i], w[i + 1]][::-1] for i in range(1, m - 1)], col=(10, 10, 11))
+            for z in q['z']: g = [[(X + q['fuori'] - d, y + q['y'] + q['r'] * k * math.sin(t), z + q['r'] * k * math.cos(t)) for t in np.arange(m) / m * 2 * math.pi] for d, k in ((q['lungo'], 1), (0, 1), (0, .80))]; g = np.array(g); s.Z.rete(g[::-1], chiusa=True, liscia=40, col=q['col']); b = g[2] - [.004, 0, 0]; s.Z.add([[b[0], b[i], b[i + 1]][::-1] for i in range(1, m - 1)], col=(10, 10, 11))
         if hi:
             for z in c['bracci']: s.asta(s.Z, [(X - 2 * w - .10, y + .06, z), (X - 1.4 * w, y, z)], .016, col=(26, 27, 29))
     def riportati(s):   # paraurti a barra: una sezione che corre lungo la lamiera, a distanza, dalla mezzeria al fianco
