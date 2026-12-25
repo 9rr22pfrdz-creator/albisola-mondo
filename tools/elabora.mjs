@@ -123,7 +123,8 @@ const prima = (() => {
 {
   let casi = 0; const uguali = (a, b) => { const k = new Set([...Object.keys(a), ...Object.keys(b)]); for (const x of k) if (JSON.stringify(a[x]) !== JSON.stringify(b[x])) return x; return null; };
   for (const v of VV) {
-    if (v.ev) continue; const S0 = spec(v), voci = prima.VOCI.filter((q) => prima.monta(q, v)); si(applyTune(S0, {}, v) === S0 && applyTune(S0, { pre: 1 }, v) === S0, `${v.k}: senza elaborazioni non è la scheda di serie`);
+    if (v.ev || v.vl) continue;   // elettriche e velocità limitata (gt69, la Bugiarda): nei salvataggi di allora non ce n'erano
+    const S0 = spec(v), voci = prima.VOCI.filter((q) => prima.monta(q, v)); si(applyTune(S0, {}, v) === S0 && applyTune(S0, { pre: 1 }, v) === S0, `${v.k}: senza elaborazioni non è la scheda di serie`);
     for (let i = 0; i < 25; i++) {   // il primo è tutto al massimo, gli altri a caso; qualcuno senza motore
       const t = {}; for (const q of voci) { if (q.of || (i && caso() < 0.5) || (i % 5 === 4 && MOTORE.includes(q.id))) continue; t[q.id] = q.set ? 1 : i ? 1 + Math.floor(caso() * q.st.length) : q.st.length; if (q.set) t[q.id + 'S'] = uno(q.set)[0]; } casi++;
       const c = cleanTune(segnaPrima(JSON.parse(JSON.stringify(t))), v), pezzi = Object.keys(t).filter((k) => c[k] !== t[k]); si(!pezzi.length, () => `${v.k}: dal salvataggio di prima mancano ${pezzi}`);
