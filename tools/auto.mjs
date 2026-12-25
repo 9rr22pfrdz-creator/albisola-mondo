@@ -83,6 +83,7 @@ async function attesa(k, v) {
   } catch (e) { no('modelli a richiesta: ' + (e.stack || e).toString().split('\n').slice(0, 2).join(' ')); }
   await scende(0); console.warn = w; globalThis.fetch = fe; A.orologioAuto(() => performance.now());
 }
+const area = (g) => { const p = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : p.length / 3, v = (k) => (I ? I[k] : k) * 3; let s = 0; for (let k = 0; k < n; k += 3) { const a = v(k), b = v(k + 1), c = v(k + 2), x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], X = p[c] - p[a], Y = p[c + 1] - p[a + 1], Z = p[c + 2] - p[a + 2]; s += Math.hypot(y * Z - z * Y, z * X - x * Z, x * Y - y * X) / 2; } return s; };
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), vetro = (pm) => pm > 5.5 && pm < 7;
 // triangoli [ax..cz, pm, pezzo] di una geometria indicizzata
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
@@ -155,9 +156,9 @@ function controlla(v) {
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
   for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n || P.bus && Q[a].n < Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   if (Q[9]) si(Q[8] && Q[8].x > 0 && Q[9].x < 0 && Math.min(Q[8].n, Q[9].n) > Math.max(Q[8].n, Q[9].n) * 0.6, 'i due battenti non sono uno per lato');
-  Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
   if (Q[9]) { const c = drive.attributes.color.array, I = drive.index.array, fondo = new THREE.Color(222 / 255, 223 / 255, 219 / 255).convertSRGBToLinear().toArray(); let t = 0, v = 0; for (const f of faccie(drive)) { if (f.pz < 8 || !f.P.some((q) => Math.abs(q[0]) < 0.004)) continue; if (f.pm.every(vetro)) v++; else if (fondo.every((k, i) => Math.abs(c[I[f.i] * 3 + i] - k) < 0.004)) t++; }
     si(!t && !v, `${t ? 'la targa' : 'il lunotto'} sta a cavallo dei due battenti: aprendoli si divide in due (serve un portellone solo, o la targa su un battente)`); }   // (gt69)
+  Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
   // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
   for (const k of ['W', ...(P.aperta ? [] : ['S+', 'S-']), ...(P.panel || P.bed && !P.doppia || P.aperta || m.att.posti === 2 ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
   if (P.aperta) for (const k of lastre.keys()) si(k === 'W', `senza tetto, ma c'è la lastra ${k}`);
@@ -213,7 +214,8 @@ function controlla(v) {
   const S = C.seatFit(P), testa = S.h + 0.92 * Math.cos(S.rec), zt = S.z - 0.92 * Math.sin(S.rec); si(V.headRoom(v.i, S.x, zt, true) > testa - 0.045, `chi guida: testa a ${f3(testa)}, soffitto a ${f3(V.headRoom(v.i, S.x, zt, true))}`);
   // danni: si divide, si ammacca, si salva e si riprende
   const M = V.driveModel(v.i, 0x883311), X = new D.Dmg(M); X.prep(); const ids = X.parts.map((p) => p.id).sort().join(' '); si(vuole.every((k) => ids.includes(k)), `pezzi montati ${ids}`);
-  let n0 = 0; for (const e of X.def) { si(!e.m.geometry.index, 'pezzo indicizzato: non si può ammaccare'); n0 += e.m.geometry.attributes.position.count / 3; } si(n0 === tri(drive) + tri(ala) + lenti, `triangoli dopo la divisione ${n0}, prima ${tri(drive) + tri(ala) + lenti}`);
+  let n0 = 0, a0 = 0, a1 = 0; for (const e of X.def) { si(!e.m.geometry.index, 'pezzo indicizzato: non si può ammaccare'); n0 += e.m.geometry.attributes.position.count / 3; a0 += area(e.m.geometry); }
+  for (const g of [drive, ala, ...A.lentiAuto(m)]) if (g) a1 += area(g); const n1 = tri(drive) + tri(ala) + lenti; si(n0 >= n1 && n0 < n1 * 1.75 && Math.abs(a0 / a1 - 1) < 1e-3, `dopo la divisione ${n0} triangoli e ${f3(a0)} m2, prima ${n1} e ${f3(a1)}`);   // (gt69) i pannelli lunghi si dividono (js/damage.js, fitta): qualche faccia in più, la stessa lamiera
   X.hit(0, L / 2, 0, -1, 700); X.hit(P.W, 0.2, -1, 0, 500); X.crack('W'); const lato = P.aperta ? 'W' : 'S+'; X.smash(lato, 1, 0); const s = JSON.parse(JSON.stringify(X.state())), M2 = V.driveModel(v.i, 0x883311), Y = new D.Dmg(M2); Y.restore(s);
   si(JSON.stringify(Y.state().p) === JSON.stringify(s.p) && Y.broken.has(lato) && Y.state().d.length === s.d.length, 'danni salvati e ripresi diversi'); si(s.g.includes(lato), 'il vetro non si rompe');
   const ray = D.rayCar(v.i, null, 3, P.hb + Math.min(0.2, (P.hr - P.hb) * 0.5), S.z, -1, 0, 0); if (P.aperta) { const z = S.z - 0.5 * Math.sin(S.rec); for (const [o, d, s] of [[[3, P.hb + 0.15, z], [-1, 0, 0], 'di lato'], [[S.x, 3, z], [0, -1, 0], 'dall\'alto']]) { const q = D.rayCar(v.i, null, ...o, ...d)[0]; si(!q || q.t > (s === 'di lato' ? 3 - S.x : 3 - P.hb), `il colpo ${s} non arriva a chi guida`); } } else si(ray.some((q) => q.glass && q.pane === 'S+'), 'il colpo di lato non incontra il finestrino');

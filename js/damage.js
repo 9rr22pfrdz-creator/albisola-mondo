@@ -201,6 +201,44 @@ function posa(r, F, S, j0, j1, out) {
     if (q && m < 0.05) out.push(q);
   }
 }
+// (gt69) lo stesso per ogni strato sottile posato su una lamiera a facce grandi (fasce, serrande, cornici sul cassone di un camion): piegati ognuno per
+// conto suo si passavano attraverso. Uno strato è un pezzo staccato dagli altri che per un quarto almeno sta da mezzo millimetro a 2 cm sopra una faccia
+// larga, girato come lei: a un colpo la segue tutto intero. Con più strati uno sull'altro tutti seguono il più profondo. gia: i segni della targa
+const LARGA = 0.3, CELLA = 0.25, cella = (x, y, z) => (Math.floor(x / CELLA) + 40) * 1e4 + (Math.floor(y / CELLA) + 40) * 100 + Math.floor(z / CELLA) + 40;
+function* strati(g, grp, gia) {
+  const p = g.attributes.position.array, pm = g.attributes.pm.array, N = p.length / 3, B = [], cel = new Map(), out = [];
+  for (let o = 0; o < p.length; o += 9) { if (o % 27000 === 26991) yield; if (!isGlass(pm[o / 3])) larga(p, o, B, cel); }
+  if (!B.length) return out; yield;
+  // i punti (senza guardare la normale) e i pezzi staccati: chi è attaccato a chi
+  let C = 64, M = 0; while (C < N * 2) C <<= 1; const ip = new Uint32Array(N), z0 = new Float32Array(p.length), T = new Int32Array(C).fill(-1), A = new Float64Array(N), Q = new Int32Array(N);
+  for (let v = 0; v < N; v += 5000) { M = numera(p, z0, ip, T, A, Q, C, v, Math.min(N, v + 5000), M); yield; }
+  const su = new Int32Array(M); for (let k = 0; k < M; k++) su[k] = k; const capo = (k) => { while (su[k] !== k) k = su[k] = su[su[k]]; return k; };
+  for (let v = 0; v < N; v += 3) { const a = capo(ip[v]); su[capo(ip[v + 1])] = a; su[capo(ip[v + 2])] = capo(a); } yield;
+  const F = new Array(M), conta = new Int32Array(M), visto = new Uint8Array(grp.n); let n = 0; for (let k = 0; k < M; k++) conta[capo(k)]++;
+  const sopra = new Int32Array(M); for (let v = 0; v < N; v++) {
+    const h = grp.id[v]; if (visto[h] || isGlass(pm[v]) || pm[v] === 8) continue; visto[h] = 1; if (++n % 1500 === 0) yield; const f = posato(p, v * 3, B, cel, grp.r, h * 3); if (!f) continue; const k = ip[v]; if (!F[k]) sopra[capo(k)]++; if (!F[k] || f[4] > F[k][4]) F[k] = f;
+  }
+  yield; const fermi = new Set(gia.map((q) => q[0])), prova = new Uint8Array(M);
+  for (let v = 0; v < N; v++) { const k = ip[v], c = capo(k); if (sopra[c] * 4 < conta[c] || !sopra[c]) continue; if (!F[k] && !prova[k]) { prova[k] = 1; F[k] = posato(p, v * 3, B, cel); } if (F[k] && !fermi.has(v * 3)) out.push([v * 3, F[k][0], F[k][1], F[k][2], F[k][3]]); if (out.length % 3000 === 2999) yield; }
+  return out;
+}
+// una faccia larga in B [vertice, normale] e nelle celle che tocca; le striscioline sotto i 60 cm2 non portano niente
+function larga(p, o, B, cel) {
+  const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], q = LARGA * LARGA; if (ax * ax + ay * ay + az * az < q && bx * bx + by * by + bz * bz < q && (ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2 < q) return;
+  const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.sqrt(x * x + y * y + z * z); if (l < 0.012) return; const j = B.length / 4, m = 0.03, lim = (c) => [Math.floor((Math.min(p[o + c], p[o + 3 + c], p[o + 6 + c]) - m) / CELLA), Math.floor((Math.max(p[o + c], p[o + 3 + c], p[o + 6 + c]) + m) / CELLA)], X = lim(0), Y = lim(1), Z = lim(2); B.push(o, x / l, y / l, z / l);
+  for (let u = X[0]; u <= X[1]; u++) for (let v = Y[0]; v <= Y[1]; v++) for (let w = Z[0]; w <= Z[1]; w++) { const k = (u + 40) * 1e4 + (v + 40) * 100 + w + 40, q = cel.get(k); if (q) q.push(j); else cel.set(k, [j]); }
+}
+// il vertice i su quale faccia sta: [faccia, a, b, c, quanto sopra], o null. Con le normali R: girato come lei e sopra di poco; senza: basta che le stia accosto
+function posato(p, i, B, cel, R, h) {
+  const q = cel.get(cella(p[i], p[i + 1], p[i + 2])); if (!q) return null; let e = R ? 0.0005 : -0.03, f = null;
+  for (const j of q) {
+    const o = B[j * 4], a = B[j * 4 + 1], b = B[j * 4 + 2], c = B[j * 4 + 3]; if (R && a * R[h] + b * R[h + 1] + c * R[h + 2] < 0.95) continue;
+    const x = p[i] - p[o], y = p[i + 1] - p[o + 1], z = p[i + 2] - p[o + 2], d = x * a + y * b + z * c; if (d <= e || d > (R ? 0.02 : 0.03)) continue;
+    const ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], aa = ax * ax + ay * ay + az * az, ab = ax * bx + ay * by + az * bz, bb = bx * bx + by * by + bz * bz, D = aa * bb - ab * ab, q1 = x * ax + y * ay + z * az, q2 = x * bx + y * by + z * bz, s = (q1 * bb - q2 * ab) / D, t = (q2 * aa - q1 * ab) / D;
+    if (s < -0.02 || t < -0.02 || s + t > 1.02) continue; e = d; f = [o, 1 - s - t, s, t, d];
+  }
+  return f;
+}
 // quanto si può spostare la lamiera di ogni pezzo di una forma disegnata, in metri: le portiere hanno il pannello interno, cofano e portellone
 // sono lastre rigide, che più che accartocciarsi si aprono; un paraurti è di plastica: cede di sette centimetri, poi si strappa e cade
 const DURI = [0.28, 0.17, 0.11, 0.11, 0.11, 0.11, 0.07, 0.07, 0.10, 0.10];
@@ -278,10 +316,35 @@ function* cuci(pg, sc, mx) {
   }
   return out;
 }
+// (gt69) forme disegnate: un pannello lungo coi vertici solo ai capi (il cassone di un camion, la fiancata di una corriera, la parete di dentro di un
+// furgone) a un colpo in mezzo non si piega, e la lamiera attorno gli passa attraverso. Prima di tagliare, ogni lato più lungo di LATO si divide a metà
+// finché basta: a riposo la forma è la stessa, e due facce vicine dividono il lato in comune negli stessi punti. I vetri no: si incrinano e cadono interi
+const LATO = 0.8;
+function* fitta(geo) {
+  const I = geo.index.array, p = geo.attributes.position.array, PM = geo.attributes.pm.array, nT = I.length / 3, NV = p.length / 3, pz = geo.userData.pz, M2 = LATO * LATO, X = [], V = [], mezzi = new Map();   // V: vertici nuovi [a, b], a metà fra due che ci sono già; X: dove
+  const x = (i) => i < NV ? p[i * 3] : X[(i - NV) * 3], y = (i) => i < NV ? p[i * 3 + 1] : X[(i - NV) * 3 + 1], z = (i) => i < NV ? p[i * 3 + 2] : X[(i - NV) * 3 + 2], d2 = (a, b) => (x(a) - x(b)) ** 2 + (y(a) - y(b)) ** 2 + (z(a) - z(b)) ** 2;
+  const mezzo = (a, b) => { const k = Math.min(a, b) * 4e6 + Math.max(a, b); let m = mezzi.get(k); if (m === undefined) { m = NV + V.length; X.push((x(a) + x(b)) / 2, (y(a) + y(b)) / 2, (z(a) + z(b)) / 2); V.push([a, b]); mezzi.set(k, m); } return m; };
+  const out = [], opz = [], G = [], S = []; let larghe = 0;   // facce in più sulla pelle: tante solo dove ci sono pareti grandi
+  for (const g of geo.groups.length ? geo.groups : [{ start: 0, count: I.length, materialIndex: 0 }]) {
+    const da = out.length; for (let t = g.start / 3, fine = (g.start + g.count) / 3; t < fine; t++) {
+      if (t % 1500 === 1499) yield; S.push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]); const intero = isGlass(PM[I[t * 3]]), pelle = PM[I[t * 3]] < 2, prima = out.length;
+      while (S.length) {
+        const c = S.pop(), b = S.pop(), a = S.pop(), l0 = d2(a, b), l1 = d2(b, c), l2 = d2(c, a), l = Math.max(l0, l1, l2); if (intero || l <= M2) { out.push(a, b, c); if (pz) opz.push(pz[t]); continue; }
+        if (l === l0) { const m = mezzo(a, b); S.push(a, m, c, m, b, c); } else if (l === l1) { const m = mezzo(b, c); S.push(a, b, m, a, m, c); } else { const m = mezzo(c, a); S.push(a, b, m, m, b, c); }
+      } if (pelle) larghe += (out.length - prima) / 3 - 1;
+    } G.push([da, out.length - da, g.materialIndex]);
+  }
+  if (!V.length) return geo; yield; const ng = new THREE.BufferGeometry(); for (const k in geo.attributes) {
+    const A = geo.attributes[k], n = A.itemSize, dst = new A.array.constructor((NV + V.length) * n); dst.set(A.array);
+    for (let i = 0; i < V.length; i++) { const a = V[i][0] * n, b = V[i][1] * n, o = (NV + i) * n; for (let c = 0; c < n; c++) dst[o + c] = k === 'pm' ? dst[a + c] : (dst[a + c] + dst[b + c]) / 2; if (k === 'normal') { const l = Math.sqrt(dst[o] ** 2 + dst[o + 1] ** 2 + dst[o + 2] ** 2) || 1; dst[o] /= l; dst[o + 1] /= l; dst[o + 2] /= l; } } ng.setAttribute(k, new THREE.BufferAttribute(dst, n)); yield;
+  }
+  ng.setIndex(new THREE.BufferAttribute(Uint32Array.from(out), 1)); if (geo.groups.length) for (const g of G) ng.addGroup(...g); ng.userData = { ...geo.userData, larghe }; if (pz) ng.userData.pz = Uint8Array.from(opz); return ng;
+}
 function* taglia(geo0, rel, L, dis) {
   let geo = geo0, mia = !uguale(rel, I4); if (mia) { geo = geo0.clone(); geo.applyMatrix4(rel); geo.userData = { pz: geo0.userData.pz }; }
-  const cg = L.doors.length && !geo.userData.pz ? yield* cutGeo(geo, L) : geo, parti = yield* splitGeo(cg, L); if (cg !== geo) cg.dispose(); if (mia) geo.dispose();
-  const Q = new Map(parti); for (const [id, pg] of parti) { yield; let mx = dis ? DURI[id] : MAX; if (dis && KIND[id] === 'bump' && Q.has(0)) { pg.userData.mv = yield* cuci(pg, Q.get(0), mx); mx = DURI[0]; yield; } if (dis) { pg.userData.grp = yield* gruppi(pg); yield; pg.userData.tg = yield* segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + mx + 0.01); pg.userData.bl = blocchi(pg, mx); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
+  const cg = L.doors.length && !geo.userData.pz ? yield* cutGeo(geo, L) : dis && geo.index ? yield* fitta(geo) : geo, larghe = cg.userData.larghe || 0, parti = yield* splitGeo(cg, L); if (cg !== geo) cg.dispose(); if (mia) geo.dispose();
+  const Q = new Map(parti); for (const [id, pg] of parti) { yield; let mx = dis ? DURI[id] : MAX; if (dis && KIND[id] === 'bump' && Q.has(0)) { pg.userData.mv = yield* cuci(pg, Q.get(0), mx); mx = DURI[0]; yield; } if (dis) { pg.userData.grp = yield* gruppi(pg); yield; const T = yield* segni(pg); pg.userData.tg = larghe > 400 ? [...yield* strati(pg, pg.userData.grp, T), ...T] : T; yield; }   // gli strati si cercano solo sui mezzi con le pareti grandi: sulle auto non ce ne sono, e il taglio durerebbe il doppio
+    pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + mx + 0.01); pg.userData.bl = blocchi(pg, mx); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
   return parti;
 }
 // il taglio della geometria geo0, messa a rel nel sistema dell'auto: i pezzi, o null se era solo una tappa (ms: tempo a disposizione)
@@ -464,11 +527,11 @@ export class Dmg {
     if (!g.index) for (let b = 0; b < nb; b++) { const o = bl ? V32[b] * BL : 0; if (piatte(p, n, o, bl ? Math.min(p.length, o + BL) : p.length, L.x, L.y, L.z, R2 * 2.2)) { lo = Math.min(lo, o); hi = Math.max(hi, bl ? Math.min(p.length, o + BL) : p.length); } }
     if (hi >= 0) manda(N, lo, hi);
   }
-  // forme disegnate: i segni della targa seguono il triangolo del fondo su cui stanno (segni)
+  // forme disegnate: i segni della targa e gli strati sottili seguono il triangolo del fondo su cui stanno (segni, strati)
   targa(e) {
     const T = e.tg; if (!T.length) return; const p = e.m.geometry.attributes.position.array, r = e.rest; let lo = 1e9, hi = -1;
-    for (const [i, t, a, b, d] of T) { e.mo[(i / 9) | 0] = 1; if (i < lo) lo = i; if (i > hi) hi = i; for (let k = 0; k < 3; k++) p[i + k] = r[i + k] + (p[t + k] - r[t + k]) * a + (p[t + 3 + k] - r[t + 3 + k]) * b + (p[t + 6 + k] - r[t + 6 + k]) * d; }
-    manda(e.m.geometry.attributes.position, lo, hi + 3);
+    for (const [i, t, a, b, d] of T) { if (!e.mo[t / 9] && !e.mo[(i / 9) | 0]) continue; e.mo[(i / 9) | 0] = 1; if (i < lo) lo = i; if (i > hi) hi = i; for (let k = 0; k < 3; k++) p[i + k] = r[i + k] + (p[t + k] - r[t + k]) * a + (p[t + 3 + k] - r[t + 3 + k]) * b + (p[t + 6 + k] - r[t + 6 + k]) * d; }
+    if (hi >= 0) manda(e.m.geometry.attributes.position, lo, hi + 3);
   }
   // forme disegnate: la lamiera si piega morbida. La normale di ogni vertice gira quanto girano in media le facce attorno (nello stesso
   // gruppo a riposo, così gli spigoli veri restano spigoli), con un po' della faccia sola per far vedere le grinze

@@ -43,18 +43,40 @@ class Riporti:
             if x0 < 1e-6 and u == 0: p = [(a0, b0), *p[1:5], (a0, b1)]
             def pt(q, w): o = np.zeros(3); o[u], o[v], o[k] = q[0], q[1], w; return o
             G = np.array([[pt(q, w) for q in p] for w in L[k]]); T = rete(G, True); T = [t for t in T if not (x0 < 1e-6 and (np.abs(t[:, 0]) < 1e-9).all())]; T += [(g[0], g[i], g[i + 1])[::e] for g, e in ((G[0], 1), (G[1], -1)) for i in range(1, len(p) - 1)]; T = np.array(T); c = np.array([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); r = (n * (T.mean(1) - c)).sum(1) < 0; T[r] = T[r][:, ::-1]
-            return s.metti(a, T + d)
+            return s.metti(a, s.cornice(a, T, x1, (y0 + sm, y1 - sm, z0, z1)) + d)
         V = np.array([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], float)[[0, 1, 2, 3, 4, 5, 6, 7]]; V[V[:, 1] > (y0 + y1) / 2] += a.get('pende', (0, 0, 0)); c = V.mean(0); T = []
         for f, (_, q) in FACCE.items():
             if f in via: continue
             p = V[list(q)]; n = np.cross(p[1] - p[0], p[2] - p[0]); p = p if n @ (p.mean(0) - c) > 0 else p[::-1]; T += [(p[0], p[1], p[2]), (p[0], p[2], p[3])]
-        s.metti(a, np.array(T) + d if T else T)
+        s.metti(a, s.cornice(a, np.array(T), x1, (y0, y1, z0, z1)) + d if T else T)
+    def cornice(s, a, T, X, f):   # (gt69) vuoto=b: della faccia di fuori resta un bordo largo b. In mezzo ci sta sopra una serranda: la lamiera non si vede, e a un colpo la bucherebbe
+        b = a.get('vuoto')
+        if not b: return T
+        (y0, y1, z0, z1), (p0, p1, q0, q1) = f, (f[0] + b, f[1] - b, f[2] + b, f[3] - b); E, I = [(X, y0, z0), (X, y1, z0), (X, y1, z1), (X, y0, z1)], [(X, p0, q0), (X, p1, q0), (X, p1, q1), (X, p0, q1)]
+        return np.concatenate([T[~(np.abs(T[:, :, 0] - X) < 1e-6).all(1)], [t for i in range(4) for j in [(i + 1) % 4] for t in ((E[i], E[j], I[j]), (E[i], I[j], I[i]))]])
+    # (gt69) la parete piana di una cassa a riquadri suoi. livrea: fasce [(y0 dietro, y0 davanti), (y1 dietro, y1 davanti), colore], dentro la lamiera e non
+    # posate sopra: a un colpo si piegano con lei. vuoti: [z0, z1, y0, y1] dietro serrande e sportelli, dove la lamiera non si vede e bucherebbe fuori
+    def parete(s, a, T, X, ya, yb, za, zb, d):
+        C = T - d; via = (np.abs(C[:, :, 0] - X) < 1e-6).all(1) & (C[:, :, 1] > ya - 1e-6).all(1) & (C[:, :, 1] < yb + 1e-6).all(1) & (C[:, :, 2] > za - 1e-6).all(1) & (C[:, :, 2] < zb + 1e-6).all(1); assert via.any(), 'cassa: parete non trovata'
+        L, V = a.get('livrea', []), a.get('vuoti', []); Z = sorted({za, zb, *[z for v in V for z in v[:2]]}); R = sorted({(ya, ya), (yb, yb), *[tuple(q) for l in L for q in l[:2]], *[(y, y) for v in V for y in v[2:4]]}); y = lambda q, z: q[0] + (q[1] - q[0]) * (z - za) / (zb - za)
+        for p, q in zip(R, R[1:]):
+            k = next((l[2] for l in L if tuple(l[0]) <= p and q <= tuple(l[1])), {}); t = []
+            for u, w in zip(Z, Z[1:]):
+                if any(v[0] <= u and w <= v[1] and v[2] <= p[0] and q[0] <= v[3] for v in V): continue
+                A = [(X, y(p, u), u), (X, y(q, u), u), (X, y(q, w), w), (X, y(p, w), w)]; t += [(A[0], A[1], A[2]), (A[0], A[2], A[3])]
+            if t: s.metti(a, np.array(t) + d, n=np.tile([1., 0, 0], (len(t), 3, 1)), **k)
+        return T[~via]
     def cassa(s, a, d):   # sezioni lungo z, che davanti (e dietro, con rd) si stringono sull'arco dello spigolo
         (_, X), (y0, y1), (z0, z1) = a['x'], a['y'], a['z']; r, rd, m = a.get('r', .08), a.get('rd', 0), 5 if s.hi else 0 if s.lo else 2; w = np.linspace(0, math.pi / 2, m + 1) if m else np.array([math.pi / 4])
         giro = [(q * (1 - math.cos(v)), z0 + q * (1 - math.sin(v))) for q in (rd,) for v in w] if rd and not s.lo else [(0, z0)]; giro += [(r * (1 - math.cos(v)), z1 - r * (1 - math.sin(v))) for v in w] if not s.lo else [(0, z1)]; e = .02; giro += [(0, z1 - r - e), (0, z0 + rd + e + .02)] * bool(m); giro = sorted(giro, key=lambda q: q[1])   # un filo in piano prima di ogni curva e accanto agli orli, o la loro ombra si spande su tutta la parete
-        G = np.array([[(X - i, y0, z), (X - i, y0 + e + .02, z), (X - i, y1 - i - r - e, z), *[(X - i - r + r * math.cos(v), y1 - i - r + r * math.sin(v), z) for v in w], (X - i - r - e, y1 - i, z), (0, y1 - i, z)] if m else [(X, y0, z), (X, y1 - r, z), (X - r, y1, z), (0, y1, z)] for i, z in giro]) + d; T = rete(G); q = T[0]; T = T if np.cross(q[1] - q[0], q[2] - q[0])[0] > 0 else T[:, ::-1]; s.metti(a, T, liscia=40 if m else 0); via = a.get('via', '')
+        G = np.array([[(X - i, y0, z), (X - i, y0 + e + .02, z), (X - i, y1 - i - r - e, z), *[(X - i - r + r * math.cos(v), y1 - i - r + r * math.sin(v), z) for v in w], (X - i - r - e, y1 - i, z), (0, y1 - i, z)] if m else [(X, y0, z), (X, y1 - r, z), (X - r, y1, z), (0, y1, z)] for i, z in giro]) + d; T = rete(G); q = T[0]; T = T if np.cross(q[1] - q[0], q[2] - q[0])[0] > 0 else T[:, ::-1]; via = a.get('via', '')
+        if m and (a.get('livrea') or a.get('vuoti')): T = s.parete(a, T, X, y0 + e + .02, y1 - r - e, z0 + (rd + e + .02 if rd else e + .02), z1 - r - e, d)
+        s.metti(a, T, liscia=40 if m else 0)
         for g, e, k in ((G[0], -1, 'z'), (G[-1], 1, 'Z')):
             if k in via: continue
+            if k == 'z' and m and a.get('vuoto_dietro'):   # la parete dietro col vano della serranda: [x, y0, y1]
+                x, p, q = a['vuoto_dietro']; z = g[0][2]; h = [v - d for v in g]; A, B, O = np.array([x, p, z - d[2]]), np.array([x, q, z - d[2]]), lambda y: np.array([0, y, z - d[2]])
+                t = np.array([(h[0], O(y0), O(p)), (h[0], O(p), A), *[(A if i < 2 else B, h[i], h[i + 1]) for i in range(len(h) - 1)], (A, h[2], B), (B, h[-1], O(q))]); n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 2]; t = t[np.abs(n) > 1e-9]; n = n[np.abs(n) > 1e-9]; t[n > 0] = t[n > 0][:, ::-1]; s.metti(a, t + d); continue
             g = np.concatenate([g, [[0, g[0][1], g[0][2]]]]); s.metti(a, np.array([(g[-1], g[i], g[i + 1])[::e] for i in range(len(g) - 2)]))
         if 'y' not in via: s.metti(a, [((0, y0, z0) + d, (X, y0, z0) + d, (X, y0, z1) + d), ((0, y0, z0) + d, (X, y0, z1) + d, (0, y0, z1) + d)], col=a.get('sotto', SOTTO))
     def lastra(s, a, d): p = np.array(a['p'], float) + d; T = np.array([(p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1)]); n = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]); n = n / np.linalg.norm(n) * .003 if a.get('doppia') else 0 * n; s.metti(a, T + n); a.get('doppia') and s.metti(a, T[:, ::-1] - n)
