@@ -74,7 +74,7 @@ TRATTI = {
                 dict(q=[('r', .652, .834, .004), ('f', -2.07, .834, .01), ('f', -2.06, .814, .01), ('r', .652, .816, .004)], col=(232, 30, 36)),
                 dict(q=[('r', .656, .880, .004), ('f', -2.05, .884, .01), ('f', -2.04, .845, .01), ('r', .656, .843, .004)], col=(204, 88, 18), pm=20)])],
         scarico=[dict(x=-.50, y=.232, z=.066, r=.026, giu=.25)], sportellino=None, antenna=dict(z=-1.00),
-        ruota='dieci_b', larga_ruota=.22, ruota_dentro=.112, luce=.040, guidata=dict(torce=6., corda=.0174, tol=.0046, file=(.265, .50, .61, .72, .82, .955), piega=(.045, -.045), coda=(.215, .26, .32, .38, .505, .55, .60, .67, .74, .81, .87, .915, .955, 1.00, 1.14)), vicina=dict(file=(.42, .66, .955), piega=()), lontana=dict(tol=.038), ala=None),
+        ruota='dieci_b', larga_ruota=.22, ruota_dentro=.112, luce=.040, guidata=dict(torce=6.4, corda=.0182, tol=.0048, file=(.265, .50, .61, .72, .82, .955), piega=(.045, -.045), coda=(.215, .26, .32, .38, .505, .55, .60, .67, .74, .81, .87, .915, .955, 1.00, 1.14)), vicina=dict(file=(.42, .66, .955), piega=()), lontana=dict(tol=.038), ala=None),
 }
 NOLO, SCURO = (242, 194, 58), (30, 31, 34)
 senza = lambda L, *via: [v for i, v in enumerate(L) if i not in via]   # le stesse aperture, tolte quelle ai posti dati

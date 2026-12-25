@@ -38,7 +38,7 @@ TRATTI = {'signora_f': variante(variante(avanti(_B['signora'], .02), **_f),
     piega=dict(z=[(-1.7, .690), (-.9, .735), (-.3, .775), (.4, .808), (1.1, .814), (1.8, .784)], forte=.016, da=-1.62, a=1.80),
     cofano_filo=dict(d=[(.88, .070), (1.3, .083), (1.70, .080), (1.95, .074)], punti=[('t', .705, 2.040, .08), ('t', .600, 2.122, .08), ('t', .455, 2.204, .03), ('t', .22, 2.243, .2), ('t', 0, 2.252)], punta=1.92, angolo=('t', .455, 2.204)),
     faro=[('f', 1.945, .730, .05), ('d', .800, .668, .07), ('d', .620, .606, .08), ('d', .464, .616, .015)], faro_giunto=1,
-    faro_dentro=dict(fondo='antracite', giu=.034, cornice=dict(larga=.006, sporge=.003), pezzi=[dict(t='lente', p=(.566, .672), r=.034, lontana=1), dict(t='lente', p=(.672, .694), r=.034),
+    faro_dentro=dict(fondo='antracite', giu=.034, cornice=dict(larga=.006, sporge=.003), pezzi=[dict(t='lente', p=(.570, .672), r=.040, lontana=1), dict(t='lente', p=(.686, .700), r=.037),
         dict(t='guida', lungo=(('t', .470, 2.196), ('t', .595, 2.118)), dentro=.013, largo=.013), dict(t='guida', lungo=(('t', .628, 2.098), ('t', .750, 1.955)), dentro=.013, largo=.013)]),
     portellone=[('r', .560, 1.350), ('r', .640, 1.16, .1), ('r', .670, 1.05, .05), ('r', .632, .955)], portellone_giu=[('r', .590, .735, .06), ('r', .555, .640, .06), ('r', .46, .600, .08), ('r', 0, .592)],
     lunotto=[('r', 0, 1.352), ('r', .43, 1.347, .1), ('r', .520, 1.328, .03), ('r', .610, 1.085, .05), ('r', .46, 1.040, .2), ('r', 0, 1.028)],
@@ -48,7 +48,9 @@ TRATTI = {'signora_f': variante(variante(avanti(_B['signora'], .02), **_f),
         dict(q=[('r', .638, .880, .01), ('r', .74, .908, .04), ('f', -2.06, .918, .02), ('f', -1.995, .900, .006), ('f', -2.07, .888, .02), ('r', .74, .880, .04), ('r', .633, .852, .01)], col=(232, 30, 36)),
         dict(q=[('r', .625, .800, .01), ('r', .75, .822, .03), ('f', -2.09, .845, .006), ('f', -2.11, .820, .01), ('r', .75, .794, .03), ('r', .620, .774, .01)], col=(204, 88, 18), pm=20)]),
     vetri=dict(sopra=[(-1.9, .058), (-1.0, .048), (-.3, .044), (.2, .042), (.6, .046), (1.0, .046)], chiude=(-1.96, -1.50), spigolo=.05, sul_dorso=None, filo=(.011, METALLO), divisori=[(-1.045, .034)]),
-    muso_ap=[*avanti(_B['signora']['muso_ap'], .02), dict(ovale=(0, .614, .023, .023), col=METALLO, giu=-.012, solo='minuti'), dict(ovale=(.122, .612, .023, .023), col=METALLO, giu=-.012, solo='minuti')],   # i tre bottoni chiari come quelli della Dogaressa: sulle tinte scure quelli neri sparivano
+    muso_ap=[*avanti(_B['signora']['muso_ap'], .02)[:7],
+        dict(q=[('d', .548, .372, .05), ('d', .690, .418, .10), ('d', .815, .432, .03), ('d', .825, .300, .05), ('d', .690, .232, .06), ('d', .585, .216, .03)], col=BOCCA, giu=.028, ombra=.8, lontana=1, stecche=[(.290, .011), (.345, .011)], scol=GRIGLIA),   # due prese ad ala, che si allargano verso il fianco
+        dict(ovale=(0, .614, .023, .023), col=METALLO, giu=-.012, solo='minuti'), dict(ovale=(.122, .612, .023, .023), col=METALLO, giu=-.012, solo='minuti')],   # i tre bottoni chiari come quelli della Dogaressa: sulle tinte scure quelli neri sparivano
     coda_ap=[
         dict(q=[('r', 0, .330), ('r', .60, .330, .06), ('r', .745, .275, .04), ('r', .76, .14), ('r', 0, .14)], col=PLAST, giu=.010, lontana=1),
         dict(q=[('r', .395, .292, .02), ('r', .655, .292, .03), ('r', .630, .208, .03), ('r', .42, .208, .03)], col=METALLO, giu=-.010, vicina=1),

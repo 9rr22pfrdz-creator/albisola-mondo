@@ -10,7 +10,7 @@ CERCHI = {
 TRATTI = {
     'popolare_f': dict(
         base=dict(y0=.17, hr=1.51),
-        guidata=dict(torce=5.6, corda=.0172, tol=.0044), lontana=dict(tol=.036),
+        guidata=dict(torce=6.4, corda=.0195, tol=.005), lontana=dict(tol=.036),
         cintura=[(-2.28, 1.082), (-1.6, 1.056), (-1.1, 1.032), (-.6, 1.006), (0, .978), (.6, .954), (1.14, .932), (2.285, .84)],
         fianco=[(.13, .890), (.17, .934), (.215, .966), (.26, .981), (.31, .985), (.37, .983), (.46, .985), (.58, .995), (.70, 1.0), (.80, .999), (.88, .990), (.94, .970), (1.0, .938), (1.06, .904), (1.2, .836), (1.35, .762), (1.51, .685), (1.65, .59)],
         pianta=[(-2.285, .935), (-1.8, .982), (-1.3, 1.0), (-.7, .996), (.1, .992), (.7, .994), (1.3, .994), (1.7, .980), (2.0, .952), (2.285, .905)],
@@ -51,9 +51,9 @@ TRATTI = {
             dict(q=[('d', .640, .505, .02), ('d', .815, .525, .02), ('d', .815, .505, .008), ('d', .660, .486, .02), ('d', .656, .372, .02), ('d', .800, .390, .008), ('d', .800, .370, .02), ('d', .636, .350, .02)], col=METALLO, giu=-.007, vicina=1),   # la cornice a C, aperta verso il fianco
             dict(q=[('d', .666, .478, .015), ('d', .806, .496, .015), ('d', .795, .398, .015), ('d', .666, .380, .015)], col=PLAST, giu=.016, lontana=1, fendi=(.726, .438, .032)),
         ], targa_ant=(.545, .055),
-        # la fascia: griglia e fari nella stessa striscia, che dal mezzo sale verso fuori sotto l'orlo del cofano. Dentro il cromo quattro cubetti in fila, sul fianco la freccia
+        # la fascia: griglia e fari nella stessa striscia, che dal mezzo sale verso fuori sotto l'orlo del cofano. Dentro il cromo quattro cubetti in fila, sul fianco la punta scura
         fari=[dict(q=[('d', .418, .751, .008), ('d', .64, .782, .06), ('d', .800, .803, .02), ('f', 1.900, .815, .02), ('f', 1.960, .742, .04), ('d', .800, .706, .04), ('d', .64, .690, .08), ('d', .418, .674, .008)], fondo='cromo', giu=.034, pezzi=[
-            dict(t='zona', linea=[('f', 2.005, .690), ('f', 1.965, .830)], lato='fuori', fondo='ambra', giu=.012),
+            dict(t='zona', linea=[('f', 2.005, .690), ('f', 1.965, .830)], lato='fuori', fondo='antracite', giu=.016),
             dict(t='cubi', linea=[('d', .520, .736), ('d', .770, .764)], n=4, lato=(.040, .034), base=(40, 42, 46), lontana=1)]),
             dict(q=[('d', .625, .632, .010), ('d', .780, .646, .010), ('d', .780, .616, .010), ('d', .625, .602, .010)], fondo='nero', giu=.006, filo=None, pezzi=[dict(t='guida', lontana=1, linea=[('d', .645, .619), ('d', .760, .629)], largo=.014)])],
         coda_ap=[
