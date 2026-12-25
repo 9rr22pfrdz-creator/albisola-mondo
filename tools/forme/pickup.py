@@ -56,11 +56,13 @@ TRATTI = {
             dict(q=[('d', .625, .668, .008), ('d', .770, .680, .008), ('d', .776, .620, .008), ('d', .640, .608, .008)], pm=2, col=(206, 208, 206), giu=.010, vicina=1),
             dict(q=[('d', 0, .440), ('d', .44, .446, .03), ('d', .52, .395, .03), ('d', .42, .345, .03), ('d', 0, .340)], col=PIASTRA, giu=-.010, vicina=1)],   # la piastra
         targa_ant=(.690, .055), targa_post=dict(y=.600),
-        coda_ap=(), fianco_ap=(), tergilunotto=None, antenna=dict(z=-.55), scarico=[dict(x=-.60, y=.350, z=.080, r=.030, giu=.10, libero=1)], sportellino=None,
+        coda_ap=(), fianco_ap=[   # la branchia sul parafango, fra l'arco e la porta
+            dict(q=[('f', 1.405, 1.085, .008), ('f', 1.165, 1.092, .008), ('f', 1.165, 1.030, .008), ('f', 1.300, 1.024, .014)], col=LUCIDO, giu=.005, solo='fuga'),
+            dict(q=[('f', 1.375, 1.076, .004), ('f', 1.180, 1.082, .004), ('f', 1.180, 1.066, .004), ('f', 1.355, 1.061, .004)], col=SATINO, giu=-.002, solo='minuti')], tergilunotto=None, antenna=dict(z=-.55), scarico=[dict(x=-.60, y=.385, z=.080, r=.030, giu=.10, libero=1)], sportellino=None,
         clad=dict(largo=.052, sporge=.012, col=PLAST, quadro=2.5),
         pedana=dict(z=(1.03, -.84), y=.375, x=.965, larga=.125, alta=.040, col=GREZZO, pianta=(PIASTRA, .030), lontana=0),
-        cassone=dict(chiude=-.905, cabina=.935, pareti=(1.225, -.895), letto=dict(viste=(1.0, -1.15), da=-.952, orlo=1.222, angolo=.050, giu_angolo=.790, sponda=(.740, .716), spessa=.050, piano=.740, vasca=(.41, .570, .960), col_orlo=PLAST, nervi=6,
-            coda=[(.05, .150), (.28, .145), (.34, .120), (.40, .050), (.46, .012), (.54, 0), (.64, .001), (.682, .008), (.698, .050), (.715, .092), (.80, .098), (1.0, .100), (1.16, .104), (1.215, .112), (1.3, .14)], coda_curva=(.030, 2.4),
+        cassone=dict(chiude=-.905, cabina=.935, pareti=(1.225, -.895), letto=dict(viste=(1.0, -1.15), da=-.952, orlo=1.222, angolo=.050, giu_angolo=.790, sponda=(.740, .716), spessa=.050, piano=.740, vasca=(.41, .570, .960), col_orlo=PLAST, nervi=6, fondo=.400,
+            coda=[(.05, .160), (.30, .155), (.39, .125), (.44, .050), (.485, .012), (.55, 0), (.64, .001), (.682, .008), (.698, .050), (.715, .092), (.80, .098), (1.0, .100), (1.16, .104), (1.215, .112), (1.3, .14)], coda_curva=(.030, 2.4),
             coda_giunto=150, coda_fuga=(.030, -.100), coda_paraurti=[('r', .740, .702), ('r', .84, .702)], targa_post=dict(y=.592, tasca=[('r', 0, .668), ('r', .290, .668, .02), ('r', .310, .520, .02), ('r', 0, .516)], pm=0, col=NERO),
             fanali=[dict(q=[('r', .752, 1.150, .012), ('f', -2.420, 1.150, .02), ('f', -2.365, 1.080, .02), ('f', -2.400, .830, .02), ('r', .752, .815, .012)], pezzo=0, col=(104, 8, 13), sporge=.014, strisce=[   # la virgola rovesciata
                 dict(q=[('r', .764, 1.138, .006), ('f', -2.430, 1.138, .01), ('f', -2.385, 1.080, .008), ('f', -2.400, 1.050, .006), ('r', .800, 1.090, .006), ('r', .800, .900, .006), ('r', .764, .900, .006)], col=(236, 32, 38)),
