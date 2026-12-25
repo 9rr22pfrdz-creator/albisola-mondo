@@ -74,7 +74,7 @@ TRATTI = {
             prismi=[([(-1.000, 1.215), (-1.000, 1.560), (-1.040, 1.630), (-1.110, 1.665), (-1.190, 1.640), (-1.560, 1.290), (-1.660, 1.215)], .690, .775, ARCO, 'fuga'), ([(-1.000, 1.215), (-1.040, 1.650), (-1.170, 1.650), (-1.600, 1.215)], .690, .775, ARCO, 'lontana'), ([(r(.42), .44), (r(.42), .50), (r(.30), .50), (r(.30), .44)], .20, .26, NERO, 'minuti')],
             traverse=[([(-1.050, 1.600), (-1.050, 1.640), (-1.110, 1.662), (-1.180, 1.640), (-1.180, 1.590)], .692, ARCO, 'fuga')])),
         ruota='tozze5_pickup', larga_ruota=.245, ruota_dentro=.125, luce=.055, passaruota=(.43, .345),
-        guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.026, corda=.080, torce=26, angolo=.004, angolo_letto=.004), lontana=dict(tol=.070, piatta=True, corda=.15, arco=2, soglia=0, angolo=.004, angolo_letto=.004),
+        guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.026, corda=.080, torce=26, angolo=.004, angolo_letto=.004), lontana=dict(tol=.070, piatta=True, corda=.15, arco=2, soglia=0, angolo=.004, rientro_letto=.12),
         ),
 }
 CERCHI = {
