@@ -133,6 +133,8 @@ export class Passi {
     if (this.camp) { while (this.camp && performance.now() - t0 < ms) this.campoPasso(300); if (this.camp) return; }
     while ((this.cer || this.fila.length) && performance.now() - t0 < ms) this.cerca(160);
   }
+  // (gt67) sulla schermata d'inizio: tutte le griglie attorno a chi gioca, a tappe
+  *prepara(x, z) { do { this.lavora(x, z, 4); yield; } while (this.R && (this.job || performance.now() >= this.giroT)); }
   // ---- lettura: classe della casella (gi, gj caselle globali) o del punto; -1 se la griglia non c'è
   cella(gi, gj) {
     const i = gi >> 8, j = gj >> 8, q = (i & 7) << 3 | (j & 7), n = i * 4096 + j; let t = this.CT[q];

@@ -612,10 +612,11 @@ export function warmTasks() {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
     if (v.P.air) { for (const f of airWarm(v.P.k)) { f.pesante = true; out.push(f); } continue; }   // pesante: decine di millisecondi in un colpo, solo a gioco fermo
     out.push(() => { if (haGuidata(v.P)) driveGeo(i); });   // (gt67) i livelli non ancora arrivati si preparano quando arrivano (js/main.js)
-    if (!v.P.boat && !v.P.plane) out.push(() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo)), () => vehLo(i));   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
+    if (!v.P.boat && !v.P.plane) out.push(...warmTraffico(i), () => vehLo(i));
   }
   return out;
 }
+export const warmTraffico = (i) => [() => vehTraffic(i), () => vehTraffic(i).forEach((q) => perTraffico(q.geo))];   // (gt66) anche le ruote che girano: contare le razze costa qualche millisecondo
 // (gt64) è arrivato il file delle auto disegnate: via le geometrie fatte intanto col generatore, si rifanno alla prossima richiesta. Chi le
 // ha già in scena le cambia da sé (js/main.js). Restano in memoria solo quelle ancora in uso
 quandoAuto(() => { for (const v of VEHICLES) if (v.P.L && !v.hero && !v.two && !v.boat && !v.plane && autoDi(v.P)) { HI.delete(v.i); LO.delete(v.s); LO.delete(v.k); driveModel.cache.delete(v.i); } });

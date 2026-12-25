@@ -5,7 +5,7 @@ import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt67';
 import { CarAudio } from './audio.js?v=gt67';
 import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt67';
 import { Glass } from './glass.js?v=gt67';
-import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks } from './vehicles.js?v=gt67';
+import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks, warmTraffico } from './vehicles.js?v=gt67';
 import { Sgommate } from './sgommate.js?v=gt67';   // segni e fumo delle gomme (gt63)
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt67';
 import { perTraffico, passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt67';
@@ -905,7 +905,7 @@ function hornSet(on) {
 }
 function sirenOff() { if (ST.siren) { ST.siren = false; audio.siren(0); } ST.horn = false; NOW.siren(0); audio.horn(false); }
 const traffic = new Traffic(scene, world); traffic.obst = LEFT; traffic.onParked = looseParked; traffic.onBail = (c) => flee(c); traffic.load('data/net.json?v=' + V).then(netReady);   // i veicoli lasciati in strada sono ostacoli per il traffico   // traffico sporadico attorno al giocatore
-genteReady(() => { clearRiders(); traffic.reride(); });   // piloti già fatti a blocchi: si rifanno
+genteReady(() => { clearRiders(); traffic.reride(); for (const v of VEHICLES) if (v.two) for (const f of warmTraffico(v.i)) LAV.metti(f, 2); });   // piloti già fatti a blocchi: si rifanno
 // (gt64) le auto disegnate sono arrivate a mondo già fatto (rete lenta): si cambia la forma a quelle in giro, coi loro danni
 function rifaiAuto() {
   world.rifaiAuto(); traffic.rifaiAuto(); GLASSES.rifai(VEHICLES.filter((v) => autoDi(v.P)).map((v) => v.i));
@@ -1991,7 +1991,7 @@ function navSet(x, z, n) {
 function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').classList.add('hide'); }
 // la rete stradale è arrivata (insieme al traffico): strade sulla mappa e navigatore
 function netReady() {
-  const j = traffic.raw; if (!j) return; traffic.raw = null; crowd.passi.j = j; NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
+  const j = traffic.raw; if (!j) return; traffic.raw = null; crowd.passi.j = j; LAV.metti(function* () { yield* crowd.passi.prepara(...herePos()); }, 1, 'passi'); NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
   MAPV.setNet(j); NAV.router = new Router(j);
   if (G.nav && Array.isArray(G.nav)) {   // il nome si rilegge dal posto: nelle partite salvate prima di gt64 è ancora quello di allora
     const [x, z, n] = G.nav, L = poiAll().filter((q) => Math.abs(q.x - x) < 1 && Math.abs(q.z - z) < 1); navSet(x, z, n && n !== 'Punto scelto' && L.length && !L.some((q) => q.n === n) ? L[0].n : n);
@@ -2174,7 +2174,7 @@ function provaAuto(M) {
 }
 // (gt53) la vista dalle finestre delle case si disegna su un'altra tela, con altri shader: (gt67) si preparano a tappe a gioco fermo o avvicinandosi a un portone, non
 // tutti insieme appena si gioca (erano 86 programmi in un colpo)
-const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT()), pr, 'vista'); setTimeout(() => vistaPronta(3), 1500);
+const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT()), pr, 'vista');
 // (gt52) i modelli dei veicoli si preparano uno per volta: di filato con la schermata d'inizio o il gioco in pausa, poi a pezzetti in fondo ai
 // fotogrammi (js/lavori.js: uguale in tutti i browser). Prima la mia auto coi suoi danni e una prova a vuoto dei colpi: il primo urto trova
 // geometrie e codice già caldi
@@ -2183,13 +2183,20 @@ LAV.metti(function* () {
   const auto = VEHICLES.filter((v) => !v.hero && !v.two && !v.P.air && !v.boat && !v.plane).sort((a, b) => (b.tw || 0) - (a.tw || 0)), campioni = [auto.find((v) => !autoDi(v.P)), auto.find((v) => autoDi(v.P) && !haVicina(v.P) && !haGuidata(v.P))];
   for (const v of campioni) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } prova(N.group); } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
 }, 0, 'prove');
-setTimeout(() => { for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2); }, 500);
+for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2); vistaPronta(3);
+// chi preme «Gioca» appena compare trova i preparativi a metà: si finiscono qui, un secondo o due (mai più di quattro), e non a scatti in partita
+let premuto = 0;
 function startGame() {
-  if (ST.started) return; ST.started = true; $('#start').classList.add('hide');
-  setTimeout(provaTutto, 1200); setTimeout(provaTutto, 9000);
-  audio.start(); audio.setVolume(OPT.vol);
+  if (ST.started || premuto) return; premuto = performance.now();
+  audio.start(); audio.setVolume(OPT.vol);   // suono, radio e sensori si accendono solo dentro il clic
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
+  parti();
+}
+function parti() {
+  if (LAV.inCoda() && performance.now() - premuto < 4000) { $('#go').textContent = 'Preparo le auto…'; $('#newGame').classList.add('hide'); setTimeout(parti, 30); return; }
+  ST.started = true; const n = LAV.TEMPO.n, t = performance.now(), scopri = () => { if (LAV.TEMPO.n - n > 14 || performance.now() - t > 600) $('#start').classList.add('hide'); else setTimeout(scopri, 16); }; scopri();   // i primi fotogrammi, con tutto da fare per la prima volta, stanno ancora sotto la schermata
+  setTimeout(provaTutto, 1200); setTimeout(provaTutto, 9000);
   if (G.hero) { const h = G.hero; ST.mode = 'foot'; hero.place(h[0], h[1], h[2], h[3]); if (PICK.blocked(hero.x, hero.z, hero.y, 0.3)) { const q = freeSpot(hero.x, hero.z); if (q) { hero.place(q[0], q[1], q[2]); h[2] = q[2]; } } ST.fyaw = h[2]; ST.fpitch = 0.22; HERO.visible = ST.fcam !== 3; document.body.classList.add('foot'); footSnap = 2; }
   intSnap = true;   // (gt60) la camera parte già al suo posto: ripresa sotto un solaio restava un attimo sul piano di sopra
   help.tip('start', isTouch ? (OPT.steer === 'tilt' ? 'Inclina il telefono per sterzare: FRENO col pollice sinistro, GAS col destro.' : 'Pollice sinistro per sterzare, a destra GAS e FRENO.') + ' Sopra i pedali freno a mano, clacson e SCENDI (anche in corsa, ma ti butti). [menu] in alto a destra apre il menu.' : 'Frecce o WASD per guidare, F per scendere dall\'auto (anche in corsa: ti butti), C cambia camera, Esc apre il menu.', 9);

@@ -40,7 +40,7 @@ export const SPIA = { f: null };   // chi vuole sapere che cosa si è fatto e in
 // una tappa; falso se non c'è niente da fare
 function tappa(fermo = false) {
   if (ora && ora.pr > 0 && CODE[0].length) { CODE[ora.pr].unshift(ora); ora = null; }   // arriva qualcosa di urgente: quello di prima aspetta a metà
-  if (!ora) { ora = CODE[0].shift() || (fermo && CODE[3].shift()) || CODE[1].shift() || CODE[2].shift(); if (!ora) return false; }
+  if (!ora) { ora = CODE[0].shift() || CODE[1].shift() || CODE[2].shift() || (fermo && CODE[3].shift()); if (!ora) return false; }
   const J = ora, t = SPIA.f ? performance.now() : 0; try { if (!J.it) { const r = J.f(); if (r && typeof r.next === 'function') J.it = r; else ora = null; } else if (J.it.next().done) ora = null; } catch (e) { ora = null; if (GUASTI.length < 20) GUASTI.push(`${J.chiave || ''}: ${e && e.message}`); console.warn('lavoro', J.chiave || '', e && e.message); }
   if (t && SPIA.f) SPIA.f(J.chiave, performance.now() - t);
   return true;
