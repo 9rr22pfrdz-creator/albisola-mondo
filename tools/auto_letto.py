@@ -95,7 +95,7 @@ def vano(s, b, L, t, h, zt, z1, fr):   # l'orlo, le pareti di dentro, il pavimen
     y = b.q(b.T['targa_post']['y']); s.targa_p = S.punto(RE, [(0, y)])[0]; s.pick = dict(X=X + w, y0=yp, y1=h, z0=zt, z1=z0, sp=w, ril=ril, vasca=va and (xv, c, a, yv)); s.sponda_ = dict(z0=round(zt, 3), z1=round(zi, 3), y=round(giu, 3), alto=round(h, 3), sponda=1)
 def sopra(k, g, y):   # la quota di quello che sta sopra il cassone (l'arco dietro la cabina, i passaruota) nella tabella dell'altezza
     for x0, x1, s in k.get('ril', ()):
-        q = np.array(s + s[:1], float)
+        q = np.array(s + s[:1], float); z0, z1 = q[:, 0].min(), q[:, 0].max(); gz = np.where((g[:, 1] > z0 - .055) & (g[:, 1] < z1 + .055) & (z1 - z0 < .06), (z0 + z1) / 2, g[:, 1])   # un tubo più sottile del passo della tabella si allarga alle due file accanto
         for i in np.nonzero((np.abs(g[:, 0]) >= x0 - .001) & (np.abs(g[:, 0]) <= x1 + .001))[0]:
-            Y = [a[1] + (c[1] - a[1]) * (g[i, 1] - a[0]) / (c[0] - a[0]) for a, c in zip(q, q[1:]) if min(a[0], c[0]) <= g[i, 1] <= max(a[0], c[0]) and abs(a[0] - c[0]) > 1e-6]; y[i] = max([y[i], *(v + .012 for v in Y)])
+            Y = [a[1] + (c[1] - a[1]) * (gz[i] - a[0]) / (c[0] - a[0]) for a, c in zip(q, q[1:]) if min(a[0], c[0]) <= gz[i] <= max(a[0], c[0]) and abs(a[0] - c[0]) > 1e-6]; y[i] = max([y[i], *(v + .012 for v in Y)])
     if k.get('vasca'): xv, a, c, yv = k['vasca']; m = (np.abs(g[:, 0]) > xv) & (np.abs(g[:, 0]) < k['X'] - k['sp']) & (g[:, 1] > a + .03) & (g[:, 1] < c - .03); y[m] = np.maximum(y[m], yv + .012)

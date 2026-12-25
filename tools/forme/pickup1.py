@@ -5,7 +5,7 @@ GREZZO, FASCIA, FERRO, TUBO = (50, 51, 54), (40, 41, 44), (204, 203, 197), (36, 
 P = dict(L=5.0, W=.90, hr=1.66, hh=1.0, hb=1.10, fa=.86, ra=1.10, dA=1.20, dB=1.72, eC=2.36, eD=2.24, yD=1.14, wr=.36, y0=.28, nose=.10, tail=.04, tw=.82, bed=.44, box=True, cap=True, bz=-.02, zf=1.13)
 F, H = P['L'] / 2, P['hr']; a = lambda d: round(F - d, 3); r = lambda e: round(e - F, 3)
 SHAPES = {'pickup1': P}
-gancio = lambda z: ([(z - .030, 1.022), (z - .030, 1.034), (z + .030, 1.034), (z + .030, 1.022)], .868, .905, NERO, 'minuti')   # i ganci per la corda del telo
+gancio = lambda z: ([(z - .016, 1.040), (z - .016, 1.054), (z + .016, 1.054), (z + .016, 1.040)], .860, .897, NERO, 'minuti')   # i ganci per la corda del telo
 TRATTI = {
     'pickup1': dict(
         base=dict(y0=.28, hr=H),
@@ -35,9 +35,9 @@ TRATTI = {
                 dict(t='rigato', n=9), dict(t='parabola', p=(.609, .797), rx=.050, ry=.046, lontana=1)]),
             dict(q=[('d', .730, .868, .010), ('f', a(.300), .868, .012), ('f', a(.310), .726, .012), ('d', .730, .726, .010)], fondo='chiara', giu=.016, bombato=.004, lontano=(206, 150, 96), pezzi=[   # la freccia d'angolo: vetro chiaro in alto, arancio sotto
                 dict(t='zona', q=[('d', .738, .806, .004), ('f', a(.306), .806, .008), ('f', a(.316), .734, .008), ('d', .738, .734, .006)], fondo='ambra', giu=.012)])],
-        portellone=[('r', .600, 1.52), ('r', .690, 1.32), ('r', .770, 1.12)],
+        portellone=[('r', .688, 1.46), ('r', .735, 1.30), ('r', .780, 1.12)],
         fanale=None, fanale_giunto=2, coda_giunto=90, coda_fuga=(.006, -.40), fanali=[],
-        lunotto=[('r', 0, 1.520), ('r', .50, 1.512, .05), ('r', .580, 1.190, .05), ('r', 0, 1.180)], tetto_fine=-.165,
+        lunotto=[('r', 0, 1.520), ('r', .50, 1.512, .05), ('r', .580, 1.190, .05), ('r', 0, 1.180)], tetto_fine=-.135,
         vetri=dict(sopra=[(-.4, .062), (0, .060), (.5, .054), (1.2, .050)], chiude=(.020, .048), spigolo=.035, cornice=(.014, .018), montante=.040, telaio=.013, specchio=1.02, inclina=.10, barra=.036),
         porta=dict(y=.440, raggio=.05, arco=.060), maniglie=[(.120, .985)], maniglia_col=NERO,
         sottoporta=(.380, .380),
@@ -61,9 +61,9 @@ TRATTI = {
             coda_ap=[dict(q=[('r', 0, .599), ('r', .80, .599), ('f', -2.390, .599), ('f', -2.330, .54), ('f', -2.270, .10), ('r', 0, .10)], col=GREZZO, lontana=1),
                 dict(q=[('r', 0, 1.010), ('r', .110, 1.010, .012), ('r', .110, .955, .012), ('r', 0, .955)], col=NERO, giu=.016, ombra=.4, vicina=1),   # la maniglia
                 dict(q=[('r', 0, .915), ('r', .610, .915, .02), ('r', .610, .690, .02), ('r', 0, .690)], pm=1, col=BIANCO, giu=.008, muro=(90, 92, 96), vicina=1)],
-            prismi=[([(-.300, 1.092), (-.300, 1.640), (-.340, 1.640), (-.340, 1.092)], .560, .600, TUBO), *[gancio(z) for z in (-.45, -.95, -1.85, -2.25)],
+            prismi=[([(-.300, 1.092), (-.300, 1.640), (-.335, 1.640), (-.335, 1.092)], .560, .595, TUBO), *[gancio(z) for z in (-.45, -.95, -1.85, -2.25)],
                 ([(-2.440, .600), (-2.440, .640), (-2.404, .640), (-2.404, .600)], .40, .47, (120, 121, 124), 'minuti')],   # telaietto, ganci, cerniere della sponda
-            traverse=[([(-.300, 1.600), (-.300, 1.640), (-.340, 1.640), (-.340, 1.600)], .562, TUBO), ([(-.305, 1.330), (-.305, 1.360), (-.335, 1.360), (-.335, 1.330)], .562, TUBO, 'fuga')])),
+            traverse=[([(-.300, 1.605), (-.300, 1.640), (-.335, 1.640), (-.335, 1.605)], .562, TUBO), ([(-.305, 1.330), (-.305, 1.360), (-.335, 1.360), (-.335, 1.330)], .562, TUBO, 'fuga')])),
         ruota='ferro_pickup1', larga_ruota=.215, ruota_dentro=.112, luce=.055, passaruota=(.42, .345), posti=2,
         guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.022, corda=.072, torce=23), lontana=dict(tol=.040, piatta=True, corda=.10),
         ),
