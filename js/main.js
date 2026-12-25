@@ -913,7 +913,7 @@ function rifaiAuto() {
 const tutti = () => [NOW, ...LEFT.map((o) => o.M), ...traffic.cars.map((c) => c.own)].filter(Boolean), modelli = () => tutti().filter((M) => !M.H);
 // lo stesso veicolo con la forma nuova: danni, portiere aperte, elaborazione e colore restano
 function rifaiModello(M) {
-  const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => p.kind === 'door' && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c); N.wheels.forEach((w, i) => { const q = M.wheels[i]; if (q && !w.prop) { w.spin.rotation.x = q.spin.rotation.x; w.steer.rotation.y = q.steer.rotation.y; } });
+  const G = M.group, s = M.dmg && M.dmg.state(), aperte = M.dmg ? M.dmg.parts.filter((p) => (p.kind === 'door' || p.hand) && p.ang > 0.02 && p.st !== 2).map((p) => [p.id, p.ang]) : [], t = M.tune, old = M.mat, c = M.mat.userData.u.uPaint.value.getHex(), N = driveModel(M.veh, c); N.wheels.forEach((w, i) => { const q = M.wheels[i]; if (q && !w.prop) { w.spin.rotation.x = q.spin.rotation.x; w.steer.rotation.y = q.steer.rotation.y; } });
   G.clear(); for (const o of N.group.children.slice()) G.add(o); G.traverse((o) => { if (o.isMesh) o.castShadow = true; }); G.userData.look = {};
   const u = M.dmg; Object.assign(M, vehBase(M.veh, M.color ?? c, { ...N, group: G }), { dmg: null }); if (M.u) M.u = N.u; M.tune = t; if (t) lookOf(M); PARTS.vernice(old, M.mat); freeCarMat(old); if (s) dmgOf(M).restore(s);
   for (const [id, a] of aperte) { const p = dmgOf(M).door(id); if (p) { p.ang = a; p.piv.rotation[p.h.ax] = a * p.h.s; } }
@@ -955,7 +955,7 @@ const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
 quandoAuto(rifaiAuto); rifaiAuto();
 const crowd = new Crowd(scene, world, OPT.q); traffic.crossers = crowd.crossers; traffic.pedBod = crowd.onRoad;   // pedoni (js/peds.js)
-const RESCUE = new Rescue({ scene, world, crowd, traffic }, VEH.ambulanza);   // l'ambulanza: solo dopo una strage (js/rescue.js)
+const RESCUE = new Rescue({ scene, world, crowd, traffic, dmgOf, prepara: (k, subito) => { chiediGuidata(VEHICLES[k].P, subito ? 0 : 60); prepara(k, subito ? 0 : 1); } }, VEH.ambulanza);   // l'ambulanza: solo dopo una strage (js/rescue.js)
 const HIRE = { p: null, st: '', t: 0, still: 0, paid: 0, pay: 0, told: false };   // lucciola in auto (più avanti, updateHire)
 
 // ---------------- personaggio (a piedi): modello, animazione e fisica in js/foot.js

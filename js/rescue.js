@@ -2,13 +2,14 @@
 // e nello spazio. Per meno non viene nessuno. La sirena si sente solo da vicino (main.js) e tace appena il mezzo resta fermo.
 // La manda il traffico (Traffic.dispatch) da fuori vista, a sirena accesa; si ferma accostata vicino al corpo coi lampeggianti,
 // scendono due soccorritori in divisa (pedoni veri della folla, in modo 'job': js/peds.js), uno si inginocchia accanto al corpo,
-// l'altro apre i portelloni e porta fuori la barella; lo girano, lo caricano, lo coprono, lo portano dentro, chiudono, risalgono
+// l'altro apre i portelloni (quelli del modello: gt69) e porta fuori la barella; lo girano, lo caricano, lo coprono, lo portano dentro, chiudono, risalgono
 // e l'ambulanza riparte a sirena spenta. Più corpi vicini: una sola ambulanza ne prende fino a tre; un'altra strage, un'altra ambulanza.
 // Se l'ambulanza resta bloccata, viene rubata o esplode, se il giocatore si teletrasporta o se ne va, o se i soccorritori vengono
 // colpiti (diventano pedoni qualunque), la missione si chiude senza errori.
 import * as THREE from 'three';
 import { VEHICLES } from './vehicles.js?v=gt68';
 import { polyPush } from './car.js?v=gt68';
+import { layoutOf } from './damage.js?v=gt68';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -16,34 +17,12 @@ const sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const MAXM = 1, MAXB = 3, JOIN = 35;           // missioni insieme, corpi per ambulanza, raggio entro cui un corpo si aggiunge
 const STRAGE = 10, ST_T = 300, ST_R = 300;     // si parte dal morto dopo il decimo, contando quelli degli ultimi 5 minuti entro 300 m
 const TOP = 0.84, SL = 1.9, SH = SL / 2;        // barella: altezza del materasso, lunghezza
-const HX = 0.62, DW = 0.615, DY0 = 0.47, DY1 = 2.17;   // portelloni: cerniere, larghezza di un'anta, da terra fino a
+const APERTI = 2.4;                            // portelloni spalancati (rad): oltre il fermo di chi li trova allentati, così la barella passa larga
 
-// ---------------------------------------------------------------- disegni (tela): portellone e interno del vano
+// ---------------------------------------------------------------- disegni (tela): interno del vano
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-// fuori: bianco, finestrino, fascia arancione all'altezza di quella sulle fiancate, bande rifrangenti rosse e gialle in basso,
-// maniglia sul bordo interno (mirror: anta destra)
-function doorTex(mirror) {
-  return canvasTex(128, 256, (g, w, h) => {
-    if (mirror) { g.translate(w, 0); g.scale(-1, 1); }
-    const v = (y) => h * (1 - (y - DY0) / (DY1 - DY0));   // quota (m) -> riga
-    g.fillStyle = '#f3f3ef'; g.fillRect(0, 0, w, h);
-    const gr = g.createLinearGradient(0, v(2.02), 0, v(1.5)); gr.addColorStop(0, '#2c3846'); gr.addColorStop(1, '#141a21');
-    g.fillStyle = '#0e1114'; g.fillRect(14, v(2.05), w - 22, v(1.47) - v(2.05)); g.fillStyle = gr; g.fillRect(18, v(2.02), w - 30, v(1.5) - v(2.02));
-    g.fillStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(26, v(2.0)); g.lineTo(50, v(2.0)); g.lineTo(30, v(1.55)); g.lineTo(20, v(1.55)); g.fill();
-    g.fillStyle = '#e8641b'; g.fillRect(0, v(1.04), w, v(0.86) - v(1.04));
-    g.save(); g.beginPath(); g.rect(0, v(0.75), w, v(0.5) - v(0.75)); g.clip();
-    for (let x = -h; x < w + h; x += 26) { g.fillStyle = (x / 26) % 2 ? '#d81e1e' : '#f2c21a'; g.beginPath(); g.moveTo(x, v(0.75)); g.lineTo(x + 13, v(0.75)); g.lineTo(x + 13 + 40, v(0.5)); g.lineTo(x + 40, v(0.5)); g.fill(); }
-    g.restore();
-    g.fillStyle = '#5a6068'; g.fillRect(w - 12, v(1.3), 6, v(1.16) - v(1.3));   // maniglia
-    const px = w * (1 - 0.26 / DW);   // targa: metà per anta, la banda blu sulla metà di sinistra
-    g.fillStyle = '#f4f4f0'; g.fillRect(px, v(0.82), w - px, v(0.71) - v(0.82)); g.strokeStyle = '#30343a'; g.lineWidth = 1.5; g.strokeRect(px, v(0.82), w - px + 2, v(0.71) - v(0.82));
-    if (!mirror) { g.fillStyle = '#1f3c9a'; g.fillRect(px, v(0.82), 6, v(0.71) - v(0.82)); }
-    g.fillStyle = '#26292e'; for (let k = 0; k < 3; k++) g.fillRect(px + (mirror ? 4 : 11) + k * 9, v(0.8), 6, v(0.73) - v(0.8));
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(w - 2, 0, 2, h); g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2);
-  });
 }
 // dentro: il vano sanitario visto da dietro (pareti chiare, armadietti, la luce sul soffitto, il pavimento scuro)
 function roomTex() {
@@ -157,19 +136,15 @@ class Walk {
 }
 
 export class Rescue {
-  // VEHI: indice dell'ambulanza in VEHICLES; O: { scene, world, crowd, traffic }
+  // VEHI: indice dell'ambulanza in VEHICLES; O: { scene, world, crowd, traffic, dmgOf: i danni di un modello, coi pezzi sui cardini, prepara(k, subito): il
+  // modello intero di k fatto a tappe prima che serva (js/main.js) }
   constructor(O, VEHI) {
-    Object.assign(this, O); this.k = VEHI; this.V = VEHICLES[VEHI]; this.list = []; this.vitt = []; this.tv = 0; this.props = []; this.events = []; this.n = 0;   // vitt: i morti recenti { p, x, z, t }, per contare la strage
+    Object.assign(this, O); this.k = VEHI; this.V = VEHICLES[VEHI]; this.list = []; this.vitt = []; this.tv = 0; this.props = []; this.porte = []; this.events = []; this.n = 0;   // vitt: i morti recenti { p, x, z, t }, per contare la strage
     this.st = { calls: 0, arrived: 0, loaded: 0, aborted: 0, why: {} };   // conteggi (e perché si è lasciato perdere)
     const L = this.V.L;
     this.R = -L / 2;   // coda del furgone (z del modello)
     // materiali e geometrie condivisi
-    this.mDoor = [new THREE.MeshStandardMaterial({ map: doorTex(false), roughness: 0.45, metalness: 0.1 }), new THREE.MeshStandardMaterial({ map: doorTex(true), roughness: 0.45, metalness: 0.1 })];
-    this.mSide = new THREE.MeshStandardMaterial({ color: '#e9e9e4', roughness: 0.5 });
-    this.mIn = new THREE.MeshStandardMaterial({ color: '#b9bec4', roughness: 0.7 });
     this.mRoom = new THREE.MeshBasicMaterial({ map: roomTex(), toneMapped: false });
-    this.gDoor = new THREE.BoxGeometry(DW, DY1 - DY0, 0.06);
-    this.gRoom = new THREE.PlaneGeometry(2 * HX - 0.02, DY1 - DY0 - 0.02).rotateY(Math.PI);
     // barella: materasso, cuscino, telaio, gambe a X che si richiudono, ruote; la coperta compare col corpo sopra
     const metal = new THREE.MeshStandardMaterial({ color: '#a7adb4', roughness: 0.35, metalness: 0.7 }), dark = new THREE.MeshStandardMaterial({ color: '#202326', roughness: 0.8 });
     this.mat = { mattress: new THREE.MeshStandardMaterial({ color: '#2f3c52', roughness: 0.6 }), pillow: new THREE.MeshStandardMaterial({ color: '#eef0f1', roughness: 0.9 }),
@@ -180,14 +155,13 @@ export class Rescue {
   }
 
   // ---------------------------------------------------------------- pezzi in scena
-  makeDoors() {
-    const g = new THREE.Group(), R = this.R, mk = (sx) => {
-      const piv = new THREE.Group(); piv.position.set(sx * HX, 0, R + 0.015); g.add(piv);
-      const mats = [this.mSide, this.mSide, this.mSide, this.mSide, this.mIn, this.mDoor[sx > 0 ? 0 : 1]];   // +z dentro, -z fuori
-      const d = new THREE.Mesh(this.gDoor, mats); d.position.set(-sx * DW / 2, (DY0 + DY1) / 2, -0.012); d.castShadow = true; piv.add(d); return piv;
-    };
-    const room = new THREE.Mesh(this.gRoom, this.mRoom.clone()); room.position.set(0, (DY0 + DY1) / 2, R - 0.004); room.visible = false; g.add(room);
-    const D = { g, l: mk(1), r: mk(-1), room, o: 0, want: 0 }; this.scene.add(g); return D;
+  // i portelloni (gt69) sono i battenti del modello, i pezzi 8 e 9 sui loro cardini (js/damage.js): appena si aprono l'ambulanza ferma passa dall'istanza al
+  // modello intero (Traffic.promote), come un'auto ammaccata. Di qui viene solo l'interno illuminato, un dito dentro il vano: la barella lo attraversa
+  makeDoors(c) {
+    const h = layoutOf(this.k).hatch, b = h && h.battenti, W = b ? b[0] : 0.7, y0 = h ? h.y : 0.6, y1 = h ? h.hy : 2.1;
+    const room = new THREE.Mesh(this.gRoom || (this.gRoom = new THREE.PlaneGeometry(1, 1).rotateY(Math.PI)), this.mRoom.clone()), g = new THREE.Group();
+    room.scale.set(2 * W, y1 - y0, 1); room.position.set(0, (y0 + y1) / 2, b ? b[1] + 0.07 : this.R - 0.004); g.add(room); g.visible = false; this.scene.add(g);
+    const D = { c, g, room, M: null, suo: false, o: 0, want: 0, fine: false }; this.porte.push(D); return D;
   }
   makeStretcher() {
     const G = this.gS, M = this.mat, g = new THREE.Group(), mesh = (geo, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; return o; };
@@ -250,10 +224,10 @@ export class Rescue {
       else if (m.st === 'drive') this.drive(m, C, dt);
       else if (m.st === 'scene') this.onScene(m, C, dt);
       else if (m.st === 'leave') { const c = m.c; if (!c || c.dead || !this.traffic.cars.includes(c) || (Math.hypot(c.x - C.cam.x, c.z - C.cam.z) > 120 && !this.see(C, c.x, c.z)) || m.tt > 90) this.end(m); }
-      if (m.D) this.placeDoors(m, dt);
       if (m.S) this.placeStretcher(m.S);
     }
     for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].st === 'end') this.list.splice(i, 1);
+    for (let i = this.porte.length - 1; i >= 0; i--) if (this.placeDoors(this.porte[i], C, dt)) this.porte.splice(i, 1);
     // barelle lasciate lì (missione interrotta): spariscono quando nessuno guarda
     for (let i = this.props.length - 1; i >= 0; i--) { const o = this.props[i]; o.t = (o.t || 0) + dt; if ((o.t > 20 && !this.see(C, o.x, o.z)) || Math.hypot(o.x - C.cam.x, o.z - C.cam.z) > 90) { this.dropProp(o); this.props.splice(i, 1); } }
   }
@@ -271,7 +245,7 @@ export class Rescue {
     const A = D.A, L = this.V.L, inLane = Math.abs(D.lat - A.lane) < 1.6 && Math.abs(D.lat) < A.hw + 0.3;
     const s0 = clamp(inLane ? D.sb - L / 2 - 3 : D.sb + L / 2 + 2.2, A.c0 + 4.5, A.L - A.c1 - 4.5), dest = m.dest || (m.dest = this.spot(A, s0));
     const c = this.traffic.dispatch(this.k, dest); if (!c) return;
-    m.c = c; m.st = 'drive'; m.tt = 0; m.x = p.x; m.z = p.z; m.D = this.makeDoors(); this.st.calls++;
+    m.c = c; m.st = 'drive'; m.tt = 0; m.x = p.x; m.z = p.z; m.D = this.makeDoors(c); this.st.calls++;
     this.events.push({ t: 'call', x: p.x, z: p.z, d: c.len0 });
   }
   // dove fermarsi davvero, vicino a s0: accostati al bordo se lì non c'è niente (auto in sosta, pali, alberi, panchine),
@@ -300,7 +274,7 @@ export class Rescue {
   }
   // ---- in viaggio a sirena accesa
   drive(m, C, dt) {
-    const c = m.c;
+    const c = m.c; if ((m.tp = (m.tp || 0) - dt) <= 0) { m.tp = 1; this.prepara(this.k, false); }   // il modello coi portelloni si fa per strada
     m.bodies = m.bodies.filter((p) => !p.gone && !p.sunk);
     if (!this.live(c) || c.lost || (c.free && c.stall) || m.tt > 75 || m.still > 25) { this.abort(m, !this.live(c) ? 'lost' : 'stuck'); return; }
     if (!m.bodies.length) { this.abort(m, 'nobody'); return; }
@@ -412,7 +386,7 @@ export class Rescue {
           const sb = body && this.loc(c, body.x, body.z)[0] > 0 ? 1 : -1;   // chi va dal corpo scende dal suo lato
           m.med = [this.newMedic(m, sb * (this.V.W / 2 + 0.5), R - 1.45, C), this.newMedic(m, -sb * (this.V.W / 2 + 0.5), R - 1.45, C)];
           if (!m.med[0] || !m.med[1]) { this.abort(m, 'slots'); return; }
-          m.S = this.makeStretcher(); this.inside(m); this.go(m, 'out');
+          m.S = this.makeStretcher(); this.inside(m); this.prepara(this.k, true); this.go(m, 'out');
         }
         break;
       case 'out': {   // uno va dal corpo, l'altro dietro, ai portelloni
@@ -637,23 +611,34 @@ export class Rescue {
   // un corpo sollevato rimesso a terra
   drop(p) { p.carried = false; p.keep = false; const g = this.world.surfaceAt(p.x, p.z, p.by + 0.5); p.y = g; p.by = g + 0.12; p.mode = 'dead'; }
   end(m) {
-    if (m.D) { this.scene.remove(m.D.g); m.D = null; }
+    if (m.D) { m.D.want = 0; m.D.fine = true; m.D = null; }   // si chiudono da soli (placeDoors), anche se l'ambulanza adesso la guida il giocatore
     this.removeStretcher(m);
     for (const p of m.bodies) if (!p.gone) { p.keep = false; if (p.carried) this.drop(p); }
     m.st = 'end';
   }
 
   // ---------------------------------------------------------------- pose dei pezzi
-  placeDoors(m, dt) {
-    const D = m.D, c = m.c;
-    if (!c || c.dead || c.fly) { D.g.visible = false; return; }
-    const was = D.o; D.o = clamp(D.o + (D.want ? dt / 0.95 : -dt / 0.75), 0, 1);
-    if (was > 0 && D.o === 0) this.events.push({ t: 'door', x: c.x, z: c.z, v: 1.3 });   // sbattuti
+  // vero quando di questi portelloni non c'è più niente da fare
+  placeDoors(D, C, dt) {
+    const c = D.c, T = this.traffic, qui = this.live(c); let M = D.M;
+    if (M && c.own !== M && !(c.dead && M.group.parent)) M = D.M = null;   // sparita, o tornata un'istanza
+    if (D.want && !M && qui) { D.suo = !c.own; M = D.M = T.promote(c, true); }
+    const Dm = M && this.dmgOf(M), was = D.o; D.o = clamp(D.o + (D.want ? dt / 0.95 : -dt / 0.75), 0, 1);
+    if (was > 0 && D.o === 0 && M) this.events.push({ t: 'door', x: M.group.position.x, z: M.group.position.z, v: 1.3 });   // sbattuti
     // apertura: veloce all'inizio, poi rallenta; in chiusura accelera e sbatte, con un piccolo rimbalzo
-    const k = D.want ? 1 - (1 - D.o) ** 2.2 : D.o ** 1.6 - 0.04 * Math.sin(D.o * Math.PI) * (D.o < 0.2 ? 1 : 0), a = 2.5 * k;
-    D.l.rotation.y = -a; D.r.rotation.y = a; D.room.visible = D.o > 0.01;
-    D.g.visible = true; D.g.position.set(c.x, c.y + (c.fy || 0), c.z); D.g.rotation.set(-c.pitch, c.yaw, c.roll || 0, 'YXZ');
-    D.room.material.color.setScalar(0.62 + 0.38 * (this.night || 0));
+    const k = D.want ? 1 - (1 - D.o) ** 2.2 : D.o ** 1.6 - 0.04 * Math.sin(D.o * Math.PI) * (D.o < 0.2 ? 1 : 0), via = !!c.fly || c.wreck || !!c.burn;
+    if (Dm && !Dm.dead && (was > 0 || D.o > 0)) {
+      if (!Dm.ready) Dm.door(8);   // la prima volta: i pezzi sui cardini
+      for (const p of Dm.parts) if (p.kind === 'trunk' && p.st !== 2) {
+        if (via) { if (p.hand) { p.hand = false; p.st = 1; } continue; }   // volata via: restano a sbattere
+        p.hand = D.o > 0; p.av = 0; p.ang = Math.max(0, APERTI * k); p.piv.rotation[p.h.ax] = p.ang * p.h.s;
+      }
+    }
+    D.g.visible = D.o > 0.01 && qui; if (D.g.visible) { D.g.position.set(c.x, c.y + (c.fy || 0), c.z); D.g.rotation.set(-c.pitch, c.yaw, c.roll || 0, 'YXZ'); D.room.material.color.setScalar(0.62 + 0.38 * (this.night || 0)); }
+    if (!D.fine || (D.o > 0 && M && !via)) return false;
+    // finito: torna un'istanza come le altre, quando nessuno guarda
+    if (qui && M && D.suo && !c.dmg) { if (this.see(C, c.x, c.z)) return false; T.unpromote(c); }
+    this.scene.remove(D.g); D.room.material.dispose(); return true;
   }
   placeStretcher(S) {
     const g = S.g; g.visible = S.vis; if (!S.vis) return;
