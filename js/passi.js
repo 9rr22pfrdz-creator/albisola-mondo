@@ -53,7 +53,7 @@ export class Passi {
     // superfici, acqua e dirupi
     const rip = new Uint8Array(C * C); for (let j = 0; j < C - 1; j++) for (let i = 0; i < C - 1; i++) { const q = j * C + i, a = h[q], b = h[q + 1], d = h[q + C], e = h[q + C + 1], lo = Math.min(a, b, d, e); rip[q] = lo < -0.35 ? 2 : Math.max(a, b, d, e) - lo > 0.95 * GS ? 1 : 0; }
     for (let j = 0; j < N; j++) {
-      const cj = Math.min(C - 2, Math.floor((j + 0.5) * CS / GS)) * C; if ((j & 63) === 63) yield;
+      const cj = Math.min(C - 2, Math.floor((j + 0.5) * CS / GS)) * C; if ((j & 15) === 15) yield;
       for (let i = 0; i < N; i++) {
         const q = j * N + i, g = G[q], u = cj + Math.min(C - 2, Math.floor((i + 0.5) * CS / GS)), k = rip[u]; let v;
         if (g >= 150) v = PAV; else if (g >= 120 && R[q] < 140) v = BORDO; else if (R[q] >= 122) v = ASF; else if (k === 2) v = CHIUSO; else if (k === 1) v = CHIUSO; else if (lc && lc.charCodeAt(u) === 52) v = SAB; else v = B[q] > 150 ? PRATO : TERRA;
@@ -64,16 +64,17 @@ export class Passi {
     const T = W.TILE, box = (x0, z0, x1, z1, m) => [clamp(Math.floor((x0 - m - ox) / CS), 0, N - 1), clamp(Math.floor((z0 - m - oz) / CS), 0, N - 1), clamp(Math.floor((x1 + m - ox) / CS), 0, N - 1), clamp(Math.floor((z1 + m - oz) / CS), 0, N - 1)];
     // carreggiate col traffico e autostrade
     const RT = this.rete();
-    if (RT) for (const s of RT.seg.get(t.k) || []) {
+    let ns = 0; if (RT) for (const s of RT.seg.get(t.k) || []) {
+      if ((++ns & 15) === 0) yield;
       const mot = s[7] === 10, hw = s[4] + (mot ? 1.2 : 0.5), dx = s[2] - s[0], dz = s[3] - s[1], L2 = dx * dx + dz * dz || 1, b = box(Math.min(s[0], s[2]), Math.min(s[1], s[3]), Math.max(s[0], s[2]), Math.max(s[1], s[3]), hw); if (b[0] >= b[2] && b[1] >= b[3]) continue;
       const mx = (s[0] + s[2]) / 2, mz = (s[1] + s[3]) / 2; if ((s[5] + s[6]) / 2 - W.groundAt(mx, mz) > 3.5) continue;   // un viadotto: sotto si passa
       for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const q = j * N + i, x = ox + (i + 0.5) * CS - s[0], z = oz + (j + 0.5) * CS - s[1], u = clamp((x * dx + z * dz) / L2, 0, 1); const d2 = (x - dx * u) ** 2 + (z - dz * u) ** 2; if (d2 > hw * hw) continue; if (mot) c[q] = VIET; else if (c[q] === ASF) c[q] = CARR; else if (d2 < s[8] * s[8] && c[q] !== CHIUSO && c[q] !== CARR) c[q] = s[7] < 6 ? ASF : CARR; }   // dove le auto passano davvero non è marciapiede, anche se la mappa lo colora così; nei vicoli si cammina lo stesso, ma non ci si ferma
     }
     yield;
     // gallerie: la carreggiata dentro il tubo e gli imbocchi, dove il terreno è alla sua quota
-    for (const tu of t.tunnels) { const p = tu.p, hw = tu.w / 2 + 1; for (let k = 0; k + 5 < p.length; k += 3) { const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, b = box(Math.min(ax, ax + dx), Math.min(az, az + dz), Math.max(ax, ax + dx), Math.max(az, az + dz), hw); for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const x = ox + (i + 0.5) * CS, z = oz + (j + 0.5) * CS, u = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1); if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && W.groundAt(x, z) - (p[k + 1] + (p[k + 4] - p[k + 1]) * u) < 6) c[j * N + i] = VIET; } } }
+    for (const tu of t.tunnels) { const p = tu.p, hw = tu.w / 2 + 1; for (let k = 0; k + 5 < p.length; k += 3) { if (k % 18 === 15) yield; const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, b = box(Math.min(ax, ax + dx), Math.min(az, az + dz), Math.max(ax, ax + dx), Math.max(az, az + dz), hw); for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const x = ox + (i + 0.5) * CS, z = oz + (j + 0.5) * CS, u = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1); if ((x - ax - dx * u) ** 2 + (z - az - dz * u) ** 2 < hw * hw && W.groundAt(x, z) - (p[k + 1] + (p[k + 4] - p[k + 1]) * u) < 6) c[j * N + i] = VIET; } } }
     // ferrovie e autostrade su un impalcato (gt62): alle spallette, dove sotto non ci si sta in piedi, è chiuso; chi ci nasceva restava lì a girare su sé stesso
-    for (const u of t.bridges) if (/^(rail|motorway|trunk)/.test(u.hw || '')) { const p = u.p, hw = u.w / 2 + 0.6; for (let k = 0; k + 5 < p.length; k += 3) { const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, b = box(Math.min(ax, ax + dx), Math.min(az, az + dz), Math.max(ax, ax + dx), Math.max(az, az + dz), hw); for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const x = ox + (i + 0.5) * CS, z = oz + (j + 0.5) * CS, v = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1); if ((x - ax - dx * v) ** 2 + (z - az - dz * v) ** 2 < hw * hw && W.groundAt(x, z) > p[k + 1] + (p[k + 4] - p[k + 1]) * v - 2.2) c[j * N + i] = CHIUSO; } } }
+    for (const u of t.bridges) if (/^(rail|motorway|trunk)/.test(u.hw || '')) { const p = u.p, hw = u.w / 2 + 0.6; for (let k = 0; k + 5 < p.length; k += 3) { if (k % 18 === 15) yield; const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, b = box(Math.min(ax, ax + dx), Math.min(az, az + dz), Math.max(ax, ax + dx), Math.max(az, az + dz), hw); for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const x = ox + (i + 0.5) * CS, z = oz + (j + 0.5) * CS, v = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1); if ((x - ax - dx * v) ** 2 + (z - az - dz * v) ** 2 < hw * hw && W.groundAt(x, z) > p[k + 1] + (p[k + 4] - p[k + 1]) * v - 2.2) c[j * N + i] = CHIUSO; } } }
     // isole delle rotonde
     if (RT) for (const r of RT.rot) if (r.x1 > ox && r.x0 < ox + T && r.z1 > oz && r.z0 < oz + T) { const b = box(r.x0, r.z0, r.x1, r.z1, 0); for (let j = b[1]; j <= b[3]; j++) for (let i = b[0]; i <= b[2]; i++) { const q = j * N + i; if (c[q] === CARR || c[q] === ASF || !dentro(ox + (i + 0.5) * CS, oz + (j + 0.5) * CS, r.r)) { if (c[q] === ASF && dentro(ox + (i + 0.5) * CS, oz + (j + 0.5) * CS, r.r)) c[q] = VIET; continue; } c[q] = VIET; } }
     yield;
@@ -88,7 +89,7 @@ export class Passi {
     const linea = (ax, az, bx, bz, r, v) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 0.45)); for (let e = 0; e <= n; e++) { const x = ax + (bx - ax) * e / n, z = az + (bz - az) * e / n; if (x > ox - 1 && z > oz - 1 && x < ox + T + 1 && z < oz + T + 1) segna(x, z, r, v); } };
     let nc = 0; const X = [];
     for (const L of [t.coll, S || []]) for (const e of L) {
-      const k = L === t.coll ? e : e.c; if (!k || k.veh) continue; if ((++nc & 63) === 0) yield;
+      const k = L === t.coll ? e : e.c; if (!k || k.veh) continue; if ((++nc & 15) === 0) yield;
       if (k.c) { const x = k.c[0], z = k.c[1]; if (x < ox - 2 || z < oz - 2 || x > ox + T + 2 || z > oz + T + 2) continue; if (k.b && k.b.dead) continue; segna(x, z, k.c[2] + 0.75, STRETTO); if (k.c[2] >= 0.45 || (k.b && k.b.car)) segna(x, z, k.c[2] + 0.12, CHIUSO); }
       else if (k.seg) { const s = k.seg, g = W.groundAt((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); if (k.tun || (k.w && k.w.dead) || g > k.y + 2.5 || g < k.y - 2.3) continue; linea(s[0], s[1], s[2], s[3], 0.9, STRETTO); linea(s[0], s[1], s[2], s[3], 0.52, CHIUSO); }
       else if (k.r && k.bb) {
@@ -102,11 +103,11 @@ export class Passi {
     // spartitraffico e aiuole in mezzo alla strada: pezzi piccoli circondati solo da carreggiata, senza un palazzo accanto
     const vis = new Uint8Array(N * N), Q = new Int32Array(N * N);
     for (let j0 = 0; j0 < N; j0++) {
-      if ((j0 & 63) === 63) yield;
+      if ((j0 & 15) === 15) yield;
       for (let i0 = 0; i0 < N; i0++) {
         const s = j0 * N + i0, k0 = c[s] & 15; if (vis[s] || !(k0 === PAV || k0 === BORDO || k0 === TERRA || k0 === PRATO)) continue;
         let a = 0, b = 0, bordo = false, casa = false, strada = false; Q[b++] = s; vis[s] = 1;
-        while (a < b) { const q = Q[a++], i = q & 255, j = q >> 8; if (i === 0 || j === 0 || i === 255 || j === 255) { bordo = true; continue; } for (const o of [q - 1, q + 1, q - N, q + N]) { const k = c[o] & 15; if (k === MURO) casa = true; else if (k === CARR || k === STR) strada = true; else if (k === ASF || k === SAB) casa = true; if (!vis[o] && (k === PAV || k === BORDO || k === TERRA || k === PRATO)) { vis[o] = 1; Q[b++] = o; } } }
+        while (a < b) { if ((a & 4095) === 4095) yield; const q = Q[a++], i = q & 255, j = q >> 8; if (i === 0 || j === 0 || i === 255 || j === 255) { bordo = true; continue; } for (const o of [q - 1, q + 1, q - N, q + N]) { const k = c[o] & 15; if (k === MURO) casa = true; else if (k === CARR || k === STR) strada = true; else if (k === ASF || k === SAB) casa = true; if (!vis[o] && (k === PAV || k === BORDO || k === TERRA || k === PRATO)) { vis[o] = 1; Q[b++] = o; } } }
         if (!bordo && !casa && strada && b < 260) for (let e = 0; e < b; e++) c[Q[e]] = VIET;   // fino a 160 m²
       }
     }
