@@ -522,6 +522,7 @@ export class Dmg {
   }
   // normali piatte nei triangoli toccati: la lamiera accartocciata prende la luce a spigoli
   creases(e, lx, ly, lz, R) {
+    if (e.m.userData.lente) return;   // il vetro del faro resta liscio: un triangolo piatto da solo specchia il cielo e pare una scheggia bianca (gt70)
     const g = e.m.geometry, toG = e.toG, N = mio(g, 'normal'), p = g.attributes.position.array, n = N.array, L = new THREE.Vector3(lx, ly, lz).applyMatrix4(new THREE.Matrix4().copy(toG).invert()), R2 = (R * 1.05) ** 2;
     const bl = e.restMio ? null : e.bl, nb = bl ? vicini(bl, L.x, L.y, L.z, R * 1.56) : 1; let lo = 1e9, hi = -1;
     if (!g.index) for (let b = 0; b < nb; b++) { const o = bl ? V32[b] * BL : 0; if (piatte(p, n, o, bl ? Math.min(p.length, o + BL) : p.length, L.x, L.y, L.z, R2 * 2.2)) { lo = Math.min(lo, o); hi = Math.max(hi, bl ? Math.min(p.length, o + BL) : p.length); } }
