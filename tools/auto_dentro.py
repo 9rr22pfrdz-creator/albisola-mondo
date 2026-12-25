@@ -2,7 +2,7 @@
 # di js/cabin.js (seatFit, wheelAt, dashY): chi guida siede e impugna lì. Tutto con codice 8.
 from auto_base import *
 SED, SED2, SCURO, NEROI, VOL, STRUM = (37, 37, 38), (60, 59, 58), (25, 25, 26), (17, 17, 18), (52, 52, 54), (104, 112, 114)   # si guarda sempre da fuori: scuro, e un tono più chiari solo il volante e il bordo dei sedili
-BASE = dict(sedile=SED, bordi=SED2, plancia=SCURO, fondo=NEROI, volante=VOL, sportivi=0); C = dict(BASE)   # i colori di questo abitacolo: tratto `interni` (chi si guarda dall'alto li vuole più chiari)
+BASE = dict(sedile=SED, bordi=SED2, plancia=SCURO, fondo=NEROI, volante=VOL, sportivi=0, poggiatesta=1); C = dict(BASE)   # i colori di questo abitacolo: tratto `interni` (chi si guarda dall'alto li vuole più chiari)
 stringi = lambda v, a, b: max(a, min(b, v))
 def posto(P):
     F = P['L'] / 2; zb, zf = piani(P)[:2]; h = stringi(min(P['hb'] - .42, P['hr'] - .98), P['y0'] + .13, 1.6); rec = stringi(math.acos(stringi((P['hr'] - .05 - h) / .92, .7, 1)), .1, .62)
@@ -25,6 +25,7 @@ def sedile(Z, x, y, z, w, rec, hi, yf=-9.):   # yf: il pavimento, che nelle auto
     cuscino(Z, cassa(z - .27, z - .15, y - .10, y + .47, .045, rec, (z - .2, y - .08)), x - w * .46, x + w * .46, C['sedile'], **k)
     if hi:   # i fianchetti, più chiari: sono il bordo che si legge da fuori
         for a, b in ((-.46, -.36), (.36, .46)): cuscino(Z, cassa(z - .165, z - .120, y + .02, y + .43, .012, rec, (z - .2, y - .08)), x + w * a, x + w * b, C['bordi'], hi=False)
+    if not C['poggiatesta']: return   # schienali bassi delle scoperte di una volta
     s, c = math.sin(rec), math.cos(rec); yy, zz = y - .08 + .575 * c, z - .21 - .575 * s; cuscino(Z, cassa(zz - .045, zz + .045, yy, yy + .17, .03, rec, (zz, yy)), x - .125, x + .125, C['sedile'], hi=False)
 def guscio(Z, x, y, z, w, rec, hi, yf=-9.):   # interni=dict(sportivi=1): sedile a guscio, poggiatesta tutt'uno con lo schienale, fianchi alti, in mezzo le cuciture di traverso
     s, c, k = math.sin(rec), math.cos(rec), w / .52; scuro = lambda v, q: tuple(int(a * q) for a in v); me, cu, gu = scuro(C['sedile'], .80), scuro(C['sedile'], .45), C['fondo']

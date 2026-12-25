@@ -48,15 +48,15 @@
 #   dorso=1  dalla fine del tetto (tetto_fine) allo spigolo della coda è tutta pelle vista dall'alto: cofano del motore, coda spiovente, baule. Lo spigolo si trova da solo (spigolo_coda: il suo raggio) e `portellone` comincia da lì.
 #     Lì sopra: `lunotto` in punti 't' (lunotto_bordo: larghezza del bordo nero); `coperchio` in punti 't' (il pezzo 8), dal mezzo davanti al fianco: o arriva allo spigolo, e portellone_giu lo continua sulla coda, o si richiude sulla mezzeria; coperchio_fine: di quanto stringere la tolleranza del suo orlo (.4: più punti, dove scavalca le gobbe; per una voce delle aperture lo stesso fa `fine`);
 #     dorso_ap aperture in punti 't' (lamelle, vetro sul motore; prima=1: disegnata sotto il lunotto)
-#   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. canalina=0: tetto senza canalina; canalina=dict(larga, col, sporge): gocciolatoio nero riportato delle auto vecchie
+#   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. tetto_pm=1: tutto il tetto della tinta del corpo, e nelle bicolori (`bic` in js/vehicles.js) cambiano solo le fasce disegnate con pm=15. canalina=0: tetto senza canalina; canalina=dict(larga, col, sporge): gocciolatoio nero riportato delle auto vecchie
 #   motore   'ant' (di norma), 'cen', 'post', 'ele': dove sta: davanti c'è allora un baule di moquette. Senza dorso il motore dietro sta sotto il portellone, fino alla quota motore_alto. motore_col=(testa, blocco): i colori; motore_vista=1: sotto un vetro, si tiene anche nella vicina
-#   posti=2  una paratia al posto del divano. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro; sportivi=1: sedili a guscio e plancia a due colori
+#   posti=2  una paratia al posto del divano. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro; sportivi=1: sedili a guscio e plancia a due colori; poggiatesta=0: schienali bassi senza (i sedili normali)
 #   aperta=dict(...) si usa solo se la forma ha aperta: True in SHAPES. bordo=[(d, y)...] e bombe: la pelle dietro il parabrezza al posto del tetto; montante=[(z, d)...]: il filo alto del fianco da lì in poi;
-#     vasca: il bordo dell'abitacolo in punti 't', dal mezzo davanti al mezzo dietro; gobbe: solo di questa; telaio=dict(largo, alto, col, piede): del parabrezza (piede: di quanto passa sotto il filo del cofano); ap: aperture attorno alla vasca.
+#     vasca: il bordo dell'abitacolo in punti 't', dal mezzo davanti al mezzo dietro; gobbe: solo di questa; telaio=dict(largo, alto, col, piede): del parabrezza (piede: di quanto passa sotto il filo del cofano); ap: aperture attorno alla vasca. archi=[dict(x, z, larga, alta[, r, tondo, inclina, lunga, col, dentro])]: archetti a U dietro i sedili (Auto.archetto).
 #     Il parabrezza viene dalle voci di sempre (cofano, tetto fino a dB, montante, vetro_curva), e la stessa tabella regge la chiusa e l'aperta
 #   aperture: rampa=('x'|'y'|'z', a, b): fondo a filo in a e profondo `giu` in b (prese scavate); verso=(x, y, z): da che parte si scava; stecche dall'alto: (z, altezza); freccia: listelli di sbieco; spm, sgiu: codice e profondità dei listelli
 #   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
-#   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio; con uno=1 c'è solo quello del guidatore; con pm=15 il guscio ha la vernice del tetto e nelle bicolori cambia con lui (vale anche per l'alettone 'tetto'). estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
+#   maniglie dict(filo=(z, y, lunga, alta)): a filo della porta. specchio con camera=1: una telecamera al posto dello specchio; con uno=1 c'è solo quello del guidatore; piede=(col, quanto): il gambo d'un altro colore e più magro (1: nero, com'è di norma); con pm=15 il guscio ha la vernice del tetto e nelle bicolori cambia con lui (vale anche per l'alettone 'tetto'). estrattore=dict(q in punti 'r', giu, pinne=(x...), fuori, spessa, col, pcol)
 #   mezzeria=1: anche il filo di mezzo del cofano tiene un punto a ogni fila (cofano senza nervatura che riflette da vicino). mezzo_punti (12): in quanti punti si misura quella linea, su cofano, vetro e tetto: di più se il tetto gira tutto in pochi centimetri (furgoni), o in mezzo resta una tacca. In `lontana` vano=1: il giro del passaruota (48 triangoli), se no da 30 m di tre quarti si vede il cielo sopra la ruota
 #   ala      una voce o una lista: tipo 'tetto' (di norma); 'alta' (x mezza larghezza, y, z, corda, spessa, inclina, cala, montanti=(x...), paratie, col, mcol, largo_m, sotto); 'labbro' sullo spigolo della coda (x, lungo, alto, largo, col; z: un secondo labbro più avanti; punta=1: ai capi si spegne nella lamiera);
 #            'pinna' una lama in piedi per il lungo (x, filo=[(z, y[, z al piede])...] l'orlo alto dal davanti all'indietro, spessa, col)
@@ -77,7 +77,7 @@ OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""giri_archi base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto muso_pianta muso_spigoli fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari mezzeria mezzo_punti coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
-    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna""".split())
+    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap tetto_pm canalina aperta interni estrattore posti motore motore_col motore_vista creste barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -106,12 +106,13 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
 #   giri_archi=m: attorno alle ruote si tengono solo i giri di punti entro quella distanza dall'arco (musi bassi: un giro che finisce nella spalla del parafango ci lascia due denti di luce)
 #   cofano_filo fitto=.0015: tolleranza sua per il filo di fianco. Dove il parafango in alto è quasi piano, un lato lungo passa mezzo centimetro sotto la lamiera, e di fianco al cofano resta aperta una fessura
+#   cofano_filo trama=(file, fin dove dal muso): le file di traverso del cofano, di norma (9, .97). Un cofano lungo ne vuole fino al parabrezza, se no lì i riflessi sulle creste fanno le punte
 #   cofano_filo fino=z: la fuga del cofano di fianco si disegna solo da quella z in avanti (sotto un gradino di lamiera; il pezzo resta intero)
 #   paraurti_fuga=0: niente tagli fra il muso o la coda e i parafanghi (lamiera saldata di una volta, coi paraurti riportati)
 #   cofano_chiuso=1: sotto il parabrezza non si apre niente: né fughe né vano. tergicristalli=[(perno, da x, a x, quanto alti)]: di norma due
 #   passaruota=(davanti, dietro) con mezza larghezza davanti: niente parete in mezzo, la ruota è una sola e sta sulla mezzeria (ruota_dentro la mette lì: due mezze ruote affiancate). Il muso si stringe con `fianchi`
 #   paraurti [dict(dove='muso' o 'coda', y=quota del mezzo, alto, fino=la z a cui finisce sul fianco, ...)]: paraurti a barra delle auto di una volta, riportati e staccati dalla lamiera, che girano sugli angoli (il muso o la coda lì sotto vanno
-#     tenuti indietro di `sporge`). sporge: dalla lamiera alla faccia; raggio: dello spigolo; bombato; col; punta: gli ultimi centimetri, dove si stringe e torna verso la lamiera; fascia=(alta, col, sporge): una striscia sulla faccia, la gomma o il
+#     tenuti indietro di `sporge`). sporge: dalla lamiera alla faccia; raggio: dello spigolo; bombato; col; punta: gli ultimi centimetri, dove si stringe e torna verso la lamiera; da=la x a cui comincia (di norma 0, la mezzeria): due mezzi paraurti staccati, uno per lato; fascia=(alta, col, sporge): una striscia sulla faccia, la gomma o il
 #     filo chiaro; capi=(da che x, col): i cantonali; luci=[dict(x=(da, a), y=(giù, su) dal mezzo, col, pm)]: frecce nella barra; rostri=dict(x, largo, alto, sporge, col, gomma): i due blocchetti in piedi
 class DueVolumi(Pelle):
     def __init__(s, P, T, scoperta=None):
@@ -412,7 +413,7 @@ class Auto:
         if s.ap:   # senza tetto: solo maniglie, tagli e bordi
             s.maniglie(f)
             for g, l, e in tagli: s.fuga(f, g, l)
-            s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1); f.fai(s.Z); s.archi_(); return pv and s.spessori()
+            s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1); s.f_fia = f.fai(s.Z); s.archi_(); return pv and s.spessori()
         if K.get('lontana'): f.regione(s.fascia(zr, zf, .005, .005, 60, i0=s.fi), pm=12, col=VETRO); f.fai(s.Z); return s.archi_()
         # vetri: una fascia nera, e dentro una lastra fra un montante e l'altro. divisori: montanti in più (z, largo[, 1 in tinta])
         l = 0
@@ -543,10 +544,10 @@ class Auto:
     def asse(s, a, b, S=None, file=()):   # la mezzeria vista dall'alto; file: le z che tengono un punto comunque
         z = np.unique(np.concatenate([np.linspace(a, b, s.T.get('mezzo_punti', 12)), [f for f in file if min(a, b) + .02 < f < max(a, b) - .02]])); z = z if a < b else z[::-1]; p = (S or s.S).punto(AL, np.stack([0 * z, z], 1)) * [0, 1, 1]; return s.sf(p, *[p[np.abs(z - f).argmin()] for f in file if min(a, b) + .02 < f < max(a, b) - .02])
     def sopra_(s):
-        S, K, P, T = s.S, s.K, s.P, s.T; n = K['passo']; X = np.arange(0, P['W'] - .015, .13 * n)
-        co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2], file=S.F - np.linspace(.17, .97, 9 if K['minuti'] else 5) if T.get('mezzeria') and K['fuga'] else ())); f = Falda(S, AL, co, (1, .8), pez=0 if T.get('cofano_chiuso') else 1, centro=True)
+        S, K, P, T = s.S, s.K, s.P, s.T; n = K['passo']; X = np.arange(0, P['W'] - .015, .13 * n); nf, df = T['cofano_filo'].get('trama', (9, .97)); nf = nf if K['minuti'] else nf // 2 + 1
+        co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2], file=S.F - np.linspace(.17, df, nf) if T.get('mezzeria') and K['fuga'] else ())); f = Falda(S, AL, co, (1, .8), pez=0 if T.get('cofano_chiuso') else 1, centro=True)
         if K['fuga']:   # file di traverso e colonne che stringono verso il muso come la nervatura; il suo spigolo è vivo
-            v = (nervature(T) or [dict(davanti=.36, dietro=.56)])[0]; hi = K['minuti']; d = np.linspace(.17, .97, 9 if hi else 5); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
+            v = (nervature(T) or [dict(davanti=.36, dietro=.56)])[0]; hi = K['minuti']; d = np.linspace(.17, df, nf); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
             for q in nervature(T) or ([v] if 'nervatura' in T else []): f.linea(S.punto(AL, np.stack([q['davanti'] + (q['dietro'] - q['davanti']) * (d - .1) / .9, S.F - d], 1)), viva=True)
             X_ = np.stack([*(x * u for u in ((0, .25, .5, .75, .9) if hi else (0, .4, .8))), x + .035, *((x + .085, x + .16) if hi else (x + .12,))], 1); f.trama(S.punto(AL, np.stack([X_, np.broadcast_to(S.F - d[:, None], X_.shape)], 2).reshape(-1, 2), vuoto=True).reshape(X_.shape + (3,)), .016 * n)
         if T['cofano_filo'].get('sopra') and K['fuga'] and not s.ap: s.fuga(f, s.fk, -1)   # sopra=1: dove il filo corre sulla cresta del parafango la fuga sta dalla parte del cofano, che da lì si vede
@@ -569,7 +570,7 @@ class Auto:
                     w = s.Z.pm[a] == 10
                     if w.any(): d = distanza(s.Z.p[a][w].reshape(-1, 3), c[:-1], c[1:]).reshape(-1, 3); s.Z.b[a][w] = 1 - .85 * np.clip(1 - d / .11, 0, 1)
         if s.ap: return
-        te = unisci(s.vs[::-1], s.asse(s.vs[0][2], s.tf[0][2]), s.tf, s.mo2[::-1]); f = Falda(S, AL, te, (1, .6), pm=15, centro=True);   # 15: la vernice del tetto, che le versioni bicolori hanno nera
+        te = unisci(s.vs[::-1], s.asse(s.vs[0][2], s.tf[0][2]), s.tf, s.mo2[::-1]); f = Falda(S, AL, te, (1, .6), pm=T.get('tetto_pm', 15), centro=True);   # 15: la vernice del tetto, che le versioni bicolori hanno nera
         s.semina(f, AL, X, np.arange(round(T['tetto_fine'] - .115, 4), S.F - P['dB'] + .19, .2 * n), .06 * n)
         s.aperture(f, T.get('tetto_ap', ()), AL)   # tetto di vetro (pm=16), nastri, prese
         c = T.get('canalina', 1)
@@ -605,7 +606,13 @@ class Auto:
             dt = por[i] and por[i + 1]; g = [q[i:i + 2] for q in (H, A, B, C)]; z = 2 if dt else 0
             if dt and pv: D = g[2].copy(); D[:, 1] = ys + .02; s.Z.rete(np.stack([g[3], D])[:, ::-1], pm=8, col=s.co['pannello']); continue   # coi pannelli veri delle porte resta solo la soglia
             s.Z.rete(np.stack([g[1], g[0]])[:, ::-1], col=PLAST, pez=z); s.Z.rete(np.stack([g[2], g[1]])[:, ::-1], col=PLAST, pez=z); s.Z.rete(np.stack([g[3], g[2]])[:, ::-1], pm=8, col=s.co['pannello'] if H[i][2] < h1[2] - .02 else NERO, pez=z)
+        for q in s.ap.get('archi', ()): s.archetto(**q)
         s.telaio()
+    def archetto(s, x, z, larga, alta, r=.02, tondo=.09, inclina=.10, lunga=1.6, col=PLAST, dentro=None):   # tratto aperta, voce archi: un tubo a U rovescia piantato nella pelle dietro ogni sedile. x il mezzo, alta: quota da terra della cima, tondo: raggio degli angoli, inclina: quanto pende indietro, lunga: sezione più lunga che larga, dentro: il colore del pannello che lo chiude
+        hi = s.K['minuti']; y0 = float(s.S.punto(AL, [(x, z)])[0][1]) - .05; y1 = s.q(alta) - r; h = larga / 2; a = np.radians(np.linspace(180, 90, 6 if hi else 3)); g = np.concatenate([[(-h, y0)], np.stack([-h + tondo + tondo * np.cos(a), y1 - tondo + tondo * np.sin(a)], 1)]); g = np.concatenate([g, (g * [-1, 1])[::-1]]); P = np.stack([x + g[:, 0], g[:, 1], z - (g[:, 1] - y0) * inclina], 1)
+        t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; b = np.array([0, inclina, 1.]) / math.hypot(1, inclina); n = np.cross(t, b); m = 8 if hi else 4; u = np.arange(m) / m * 2 * math.pi + (0 if hi else math.pi / 4)
+        G = np.stack([P + n * r * math.cos(v) + b * r * lunga * math.sin(v) for v in u], 1); o = np.cross(G[1, 1] - G[1, 0], G[2, 0] - G[1, 0]) @ (G[1, 0] - P[1]); s.Z.rete(G if o > 0 else G[:, ::-1], chiusa=True, liscia=60, pm=0, col=col)
+        if dentro: c = P.mean(0); T = np.array([[c, P[i], P[(i + 1) % len(P)]] for i in range(len(P))]); s.Z.add(T, pm=0, col=dentro); s.Z.add(T[:, ::-1], pm=0, col=dentro)
     def telaio(s):   # del parabrezza: un tubo schiacciato lungo i montanti e in cima
         K = s.K; hi = K['minuti']
         te = {**dict(largo=.050, alto=.030, col=None), **s.ap.get('telaio', {})}; L = unisci(s.pi, s.vs[::-1]) if not K.get('lontana') else np.array([s.pi[0], s.pi[-1], s.vs[0]]); L = np.concatenate([[L[0] + (L[0] - L[1]) / np.linalg.norm(L[0] - L[1]) * te.get('piede', .05)], L]); N = s.SV.normale(L); t = np.gradient(L, axis=0); b = np.cross(N, t); b /= np.linalg.norm(b, axis=1)[:, None]; b *= np.sign((b * (L - s.vs[0] * .5 - s.cv[0] * .5)).sum(1))[:, None]; w, h = te['largo'], te['alto']; sez = [(-.40, .15), (.05, .30), (.50, .15), (.66, -.45), (.40, -1), (-.30, -1)] if hi else [(-.4, .2), (.55, .2), (.55, -1), (-.3, -1)] if K['fuga'] else [(-.4, .2), (.6, .2), (.1, -1)]
@@ -829,9 +836,9 @@ class Auto:
         if hi: Vv = W + [0, 0, .008]; Z.rete(np.stack([W, q]), chiusa=True, pez=2, **mc); Z.rete(np.stack([Vv, W]), chiusa=True, col=NERO, pez=2)
         else: Vv = q
         Z.add([[o + [0, 0, .008 if hi else 0], Vv[(i + 1) % n], Vv[i]] for i in range(n)], pez=2, **(dict(pm=22, col=(150, 162, 176)) if not m.get('camera') else dict(col=LUCIDO)))
-        zb = c[2] + .012; b = S.punto(FI, [(zb, float(s.lo(zb)) + (.024 if not s.ap else 0))])[0]; e_ = np.array([c[0] - lx * .24, c[1] - ly * .36, c[2] + .006]); g = []   # piede: largo sulla portiera, sottile sotto il guscio
-        for p, hh, ll in ((b - [.012, 0, 0], .026, .062), (b * .55 + e_ * .45 + [0, -.010, 0], .017, .040), (e_, .015, .040)): t = np.arange(8 if hi else 4) / (8 if hi else 4) * 2 * math.pi + math.pi / 4; g.append(np.stack([p[0] + 0 * t, p[1] + hh * np.sin(t), p[2] + ll * np.cos(t)], 1))
-        Z.rete(np.array(g if hi else g[::2])[:, ::-1], chiusa=True, liscia=50, col=LUCIDO, pez=2)
+        zb = c[2] + .012; b = S.punto(FI, [(zb, float(s.lo(zb)) + (.024 if not s.ap else 0))])[0]; e_ = np.array([c[0] - lx * .24, c[1] - ly * .36, c[2] + .006]); g = []; pc, pk = m.get('piede', (LUCIDO, 1))   # piede: largo sulla portiera, sottile sotto il guscio
+        for p, hh, ll in ((b - [.012, 0, 0], .026, .062), (b * .55 + e_ * .45 + [0, -.010, 0], .017, .040), (e_, .015, .040)): t = np.arange(8 if hi else 4) / (8 if hi else 4) * 2 * math.pi + math.pi / 4; g.append(np.stack([p[0] + 0 * t, p[1] + hh * pk * np.sin(t), p[2] + ll * pk * np.cos(t)], 1))
+        Z.rete(np.array(g if hi else g[::2])[:, ::-1], chiusa=True, liscia=50, col=pc, pez=2)
     def barre(s):   # barre sul tetto: nascono dal tetto, corrono parallele alla canalina e ci tornano. z: dove cominciano e finiscono; spesse: quanto è alta la barra (le massicce)
         if not s.P.get('rails') or s.K.get('lontana') and not s.T.get('barre', {}).get('lontana', 1): return   # lontana=0: a trenta metri costano 36 triangoli, e chi ha altro sul tetto ne fa a meno
         S, K = s.S, s.K; zt = s.T['tetto_fine']; b = {**dict(z=(zt + .10, s.mo2[0][2] - .12), dentro=.045, alte=.052, larghe=.026, spesse=.022, col=(166, 168, 172)), **s.T.get('barre', {})}; z0, z1 = b['z']; n = 9 if K['minuti'] else 5; e = .10 / (z1 - z0); t = np.array([0, .25 * e, .7 * e, *np.linspace(1.5 * e, 1 - 1.5 * e, n - 6), 1 - .7 * e, 1 - .25 * e, 1]) if K['minuti'] else np.array([0, e * .6, .5, 1 - e * .6, 1]) if K['fuga'] else np.array([0, .02, .98, 1])
@@ -841,24 +848,26 @@ class Auto:
     def riportati(s):   # paraurti a barra: una sezione che corre lungo la lamiera, a distanza, dalla mezzeria al fianco
         S, K, Z = s.S, s.K, s.Z; hi, lo = K['minuti'], K.get('lontana')
         for a in s.T.get('paraurti', ()):
-            a = {**dict(alto=.10, sporge=.055, raggio=.016, bombato=.004, col=METALLO, punta=.05, fascia=None, capi=None, luci=(), rostri=None), **a}; av = a['dove'] == 'muso'; V = s.VM if av else s.VC; y = s.q(a['y']); pz = 6 if av else 7; t0 = 0. if av else math.pi
+            a = {**dict(alto=.10, sporge=.055, raggio=.016, bombato=.004, col=METALLO, punta=.05, fascia=None, capi=None, luci=(), rostri=None, da=0), **a}; av = a['dove'] == 'muso'; V = s.VM if av else s.VC; y = s.q(a['y']); pz = 6 if av else 7; t0 = 0. if av else math.pi
             th = V.a2(S.punto(FI, [(a['fino'], y)]))[0][0]; u = np.linspace(t0, th, 360); p = S.punto(V, np.stack([u, y + 0 * u], 1)); p[0][0] = 0; l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]); x = np.arange(0, l[-1], .006); x = np.append(x[:-1], l[-1]); p = np.stack([np.interp(x, l, p[:, i]) for i in range(3)], 1)
             n = S.normale(p); n[:, 1] = 0; k = np.hanning(13)[1:-1]; k /= k.sum(); m = np.concatenate([n[1:6][::-1] * [-1, 1, 1], n, np.repeat(n[-1:], 5, 0)]); n = np.stack([np.convolve(m[:, i], k, 'valid') for i in range(3)], 1); n /= np.linalg.norm(n, axis=1)[:, None]
-            h, sp, r, b = a['alto'] / 2, a['sporge'], a['raggio'], a['bombato']; v = np.clip((x[-1] - x) / a['punta'], 0, 1); v = np.sqrt(1 - (1 - v)**2); out = .010 + (sp - .010) * v; al = h * (.72 + .28 * v)   # in punta torna verso la lamiera, tondo
+            if a['da']: j = int(np.abs(p[:, 0] - a['da']).argmin()); p, n, x = p[j:], n[j:], x[j:] - x[j]   # mezzo paraurti: comincia a quella x, con la punta tonda anche lì
+            h, sp, r, b = a['alto'] / 2, a['sporge'], a['raggio'], a['bombato']; v = np.clip((np.minimum(x[-1] - x, x) if a['da'] else x[-1] - x) / a['punta'], 0, 1); v = np.sqrt(1 - (1 - v)**2); out = .010 + (sp - .010) * v; al = h * (.72 + .28 * v)   # in punta torna verso la lamiera, tondo
             G = lambda i, q: np.array([[p[j] + n[j] * (out[j] + d * min(1, out[j] / sp)) + [0, e * al[j], 0] for d, e in q] for j in i])
             def posa(g, liscia=55, **k):   # la rete guarda in fuori: il verso si trova da solo; sulla mezzeria la normale non va di lato
                 g = np.array(g); i = len(g) // 2; i = min(i, len(g) - 2); j = (g.shape[1] - 1) // 2; q = np.cross(g[i, j + 1] - g[i, j], g[i + 1, j] - g[i, j]); f = p[np.linalg.norm(p - g[i, j], axis=1).argmin()]; g = g[:, ::-1] if q @ n[np.linalg.norm(p - g[i, j], axis=1).argmin()] < 0 else g; Z.rete(g, liscia=liscia, pez=pz, **k)
                 w = np.abs(Z.p[-1][:, :, 0]) < 1e-6; Z.n[-1][w, 0] = 0; Z.n[-1] /= np.maximum(np.linalg.norm(Z.n[-1], axis=2), 1e-9)[:, :, None]
             tagli = [np.interp(q, p[:, 0], x) for e in a['luci'] for q in e['x']] + ([np.interp(a['capi'][0], p[:, 0], x)] if a['capi'] else []); tagli = [int(np.abs(x - t).argmin()) for t in tagli]
-            c = p + n * out[:, None]; fine = [int(np.abs(x - (x[-1] - a['punta'] * q)).argmin()) for q in ((1, .5, .18) if hi else (.8,) if not lo else ())]; T = sfoltisci(c, max(K['tol'], .006) if not lo else .05, [*(tagli if not lo else ()), *fine]); I = sorted({int(np.linalg.norm(c - q, axis=1).argmin()) for q in T})
+            c = p + n * out[:, None]; fine = [int(np.abs(x - (x[-1] - a['punta'] * q)).argmin()) for q in ((1, .5, .18) if hi else (.8,) if not lo else ())]; fine += [len(x) - 1 - i for i in fine] if a['da'] else []; T = sfoltisci(c, max(K['tol'], .006) if not lo else .05, [*(tagli if not lo else ()), *fine]); I = sorted({int(np.linalg.norm(c - q, axis=1).argmin()) for q in T})
             if lo: sez = [(-sp * .7, 1), (0, .3), (0, -.7), (-sp * .7, -1)][:3 if a.get('basso') else 4]
             elif hi: sez = [(-sp + .004, 1), (-r, 1), (-r * .3, 1 - r * .3 / h), (0, 1 - r / h), (b, .0), (0, -1 + r / h), (-r * .3, -1 + r * .3 / h), (-r, -1), (-sp + .004, -1)]
             else: sez = [(-sp + .004, 1), (-r * .4, 1 - r * .2 / h), (b, .30), (b, -.30), (-r * .4, -1 + r * .2 / h), (-sp + .004, -1)]
             ic = I.index(tagli[-1]) if a['capi'] and tagli[-1] in I and not lo else None
             for i, col in ((I, a['col']),) if ic is None else ((I[:ic + 1], a['col']), (I[ic:], a['capi'][1])): posa(G(i, sez), col=col)
             e = G(I[-1:], sez)[0]; o = e.mean(0); q = np.array([[o, e[i], e[i + 1]] for i in range(len(e) - 1)]); w = np.cross(q[0, 1] - q[0, 0], q[0, 2] - q[0, 0]) @ (c[-1] - c[-6]); not lo and Z.add(q if w > 0 else q[:, ::-1], col=a['capi'][1] if a['capi'] else a['col'], pez=pz)
+            if a['da'] and not lo: e = G(I[:1], sez)[0]; o = e.mean(0); q = np.array([[o, e[i], e[i + 1]] for i in range(len(e) - 1)]); w = np.cross(q[0, 1] - q[0, 0], q[0, 2] - q[0, 0]) @ (c[0] - c[5]); Z.add(q if w > 0 else q[:, ::-1], col=a['col'], pez=pz)
             if a['fascia'] and not lo:
-                fa, col, fs = a['fascia']; fh = fa / 2 / h; J = [i for i in I if x[-1] - x[i] > a['punta'] * .45]; q = [(b - .002, fh), (b + fs, fh * .72), (b + fs, -fh * .72), (b - .002, -fh)] if hi else [(b + fs * .7, fh), (b + fs * .7, -fh)]; posa(G(J, q), liscia=30, col=col)
+                fa, col, fs = a['fascia']; fh = fa / 2 / h; J = [i for i in I if x[-1] - x[i] > a['punta'] * .45 and (x[i] > a['punta'] * .45 or not a['da'])]; q = [(b - .002, fh), (b + fs, fh * .72), (b + fs, -fh * .72), (b - .002, -fh)] if hi else [(b + fs * .7, fh), (b + fs * .7, -fh)]; posa(G(J, q), liscia=30, col=col)
             for e in a['luci']:
                 i0, i1 = [int(np.abs(x - np.interp(q, p[:, 0], x)).argmin()) for q in e['x']]; J = [i0, *[i for i in I if i0 < i < i1], i1]; g, su = [q / h for q in e['y']]; f = b + (a['fascia'][2] if a['fascia'] else 0) + .002
                 if hi: d = .006; J2 = [int(np.abs(x - (x[i0] - d)).argmin()), *J, int(np.abs(x - (x[i1] + d)).argmin())]; posa(G(J2, [(f - .008, su + d / h), (f, su + d / h), (f, g - d / h), (f - .008, g - d / h)]), liscia=20, col=e.get('bordo', LUCIDO))
