@@ -2152,13 +2152,14 @@ for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev,
 // può (KHR_parallel_shader_compile), senza fermare il gioco; prima nascevano al primo urto e sul Mac lo bloccavano
 // (gt67) e provati davvero, disegnati una volta dove non si vede niente: js/provini.js. Parte sulla schermata d'inizio, si ripassa quando arriva la gente
 // e poco dopo l'inizio per quello che è nato nel frattempo
+const postoProva = () => campione(new THREE.MeshLambertMaterial({ map: world.M.deckAsph.map, transparent: true, depthWrite: false }), 'position:f3 normal:f3 uv:f2');   // il posto auto di casa, che si vede anche dalle finestre
 const PROV = new Provini(scene), provaTutto = () => LAV.metti(() => PROV.giro(renderer, camera), ST.started ? 2 : 0, 'provini2'), prova = (G, al) => PROV.prepara(renderer, camera, PROV.raccogli(G, al));
 LAV.metti(function* () {
   world.fac.prepara(); yield; yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
   const cm = carMaterial(), W = new THREE.Group(), V = 'position:f3 normal:f3 pm:f1'; for (const m of [GLASS, GLASS_AEREI, LENTE, DMG_MATS[5]]) W.add(campione(m, V, 'r')); W.add(campione(cm, V + ' color:f3', 'rc'));
   for (const m of [DMG_MATS[2], DMG_MATS[3], DMG_MATS[4]]) W.add(campione(m, 'position:f3 normal:f3'));   // quello che si vede sotto un pezzo staccato
   for (const m of [new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })]) for (const o of ['', 'c', 'rc']) W.add(campione(m, 'position:f3 normal:f3 uv:f2', o));   // scatole e cilindri: armi, casse, soldi
-  W.add(campione(new THREE.MeshLambertMaterial({ map: world.M.deckAsph.map, transparent: true, depthWrite: false }), 'position:f3 normal:f3 uv:f2'));   // il posto auto di casa
+  W.add(postoProva());
   for (const m of CAMPI.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m);   // (gt59 campo)
   prova(PICK.scorte()); yield; prova(W); freeCarMat(cm);   // la vernice va in riserva: il suo shader resta vivo
 }, 0, 'provini');
@@ -2174,7 +2175,7 @@ function provaAuto(M) {
 }
 // (gt53) la vista dalle finestre delle case si disegna su un'altra tela, con altri shader: (gt67) si preparano a tappe a gioco fermo o avvicinandosi a un portone, non
 // tutti insieme appena si gioca (erano 86 programmi in un colpo)
-const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT(), [world.campioni()]), pr, 'vista');
+const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT(), [world.campioni(), postoProva()]), pr, 'vista');
 // (gt52) i modelli dei veicoli si preparano uno per volta: di filato con la schermata d'inizio o il gioco in pausa, poi a pezzetti in fondo ai
 // fotogrammi (js/lavori.js: uguale in tutti i browser). Prima la mia auto coi suoi danni e una prova a vuoto dei colpi: il primo urto trova
 // geometrie e codice già caldi
