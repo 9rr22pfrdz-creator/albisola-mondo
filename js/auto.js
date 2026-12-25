@@ -177,7 +177,14 @@ export function scoccaAuto(m, P, liv, vetri) {
   const c = migliore(m, liv); if (liv === 'guidata') { const g = monta(gruppo(c.L.corpo, m.scala, c.F), vetri); if (c.liv === 'lontana') delete g.userData.pz; return g; }
   const E = [...gruppo(c.L.corpo, m.scala, c.F), ...gruppo(c.L.parti && c.L.parti.ala, m.scala, c.F)], D = disegnoR(m, c.liv);
   for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, D, s, null, [s * assiDi(m, P)[a], P.wr, z], a === 'post'));
-  return monta(E, vetri);
+  const g = monta(E, vetri); return c.liv === 'lontana' ? lampada(g, m) : g;
+}
+// (gt68) da lontano un faro chiaro è il suo contorno pieno di un grigio solo: acceso tutto, di notte era un pannello bianco, mentre da vicino si
+// accendono lenti e strisce. Qui gli si scrive nel codice (2.4-2.5) quanto è larga dalla mezzeria la sua lampada: js/models.js accende lì attorno e
+// lascia al resto la luce di una parabola. Di giorno non cambia niente
+const FARO_INTERO = [150, 153, 158].map((v) => LIN[v]);   // tools/auto_fari.py
+function lampada(g, m) {
+  const x = m.att.luci && m.att.luci.fari[0][0], c = g.attributes.color.array, pm = g.attributes.pm.array; if (x) for (let i = 0; i < pm.length; i++) if (pm[i] === 2 && FARO_INTERO.every((v, k) => c[i * 3 + k] === v)) pm[i] = 2.4 + Math.min(0.99, x) / 10; return g;
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è
 export function alaDiSerie(m) { const c = migliore(m, 'guidata'), E = gruppo(c.L.parti && c.L.parti.ala, m.scala, c.F); return E.length ? una('ala|' + c.liv[0] + '|' + m.k, () => monta(E, [])) : null; }
