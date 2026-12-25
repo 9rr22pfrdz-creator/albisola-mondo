@@ -40,11 +40,11 @@ TRATTI = {
         porta=dict(y=.235, raggio=.09, arco=.05), maniglie=[(.17, .74), (.17, .755)], sottoporta=(.205, .200), specchio=dict(p=(.955, .965, .60), l=(.205, .12, .16)),
         muso_ap=[
             dict(q=[('d', 0, .180), ('d', .62, .184), ('f', 1.64, .215), ('f', 1.60, .10), ('d', 0, .10)], col=PLAST, tutto=1),
-            dict(q=[('d', .395, .388, .02), ('d', .725, .410, .03), ('d', .775, .285, .04), ('d', .70, .215, .03), ('d', .465, .205, .03)], col=BOCCA, giu=.06, ombra=.7, lontana=1, stecche=[(.250, .012), (.295, .012), (.340, .012)], scol=GRIGLIA, vicina=1),
-            dict(q=[('d', 0, .246), ('d', .335, .246, .01), ('d', .375, .210, .01), ('d', 0, .210)], col=BOCCA, giu=.03, ombra=.7, solo='fuga')],
+            dict(q=[('d', .395, .392, .015), ('d', .725, .414, .02), ('d', .790, .300, .03), ('d', .72, .222, .02), ('d', .465, .212, .02)], col=BOCCA, giu=.06, ombra=.7, lontana=1, stecche=[(.252, .012), (.298, .012), (.344, .012)], scol=GRIGLIA, vicina=1),
+            dict(q=[('d', 0, .252), ('d', .345, .252, .008), ('d', .395, .212, .008), ('d', 0, .212)], col=BOCCA, giu=.03, ombra=.7, solo='fuga')],
         targa_ant=(.315, .05),
         coda_ap=[dict(q=[('r', 0, .338), ('r', .60, .338, .03), ('r', .72, .270, .05), ('f', -1.80, .235, .03), ('f', -1.78, .13), ('r', 0, .13)], col=PLAST, lontana=1),
-            dict(q=[('r', .665, .560, .012), ('r', .700, .575, .012), ('r', .735, .400, .012), ('r', .690, .392, .012)], pm=3, col=BOCCA, giu=.03, ombra=.6, vicina=1)],
+            dict(q=[('r', .665, .560, .012), ('r', .700, .575, .012), ('r', .735, .400, .012), ('r', .690, .392, .012)], col=BOCCA, giu=.03, ombra=.6, vicina=1)],
         fanali=[dict(q=[('r', .055, .796, .006), ('r', .415, .796, .006), ('r', .415, .768, .006), ('r', .055, .768, .006)], sporge=.004, strisce=[], col=(190, 20, 28), lontano=(190, 20, 28)),
             dict(q=[('r', .435, .796, .006), ('r', .66, .802, .03), ('f', -1.98, .800, .02), ('f', -1.82, .775, .008), ('f', -1.93, .738, .03), ('r', .68, .708, .05), ('r', .435, .766, .006)], sporge=.004, col=(104, 8, 13), lontano=(170, 16, 24), strisce=[
                 dict(q=[('r', .440, .792, .004), ('r', .66, .797, .03), ('f', -1.98, .794, .02), ('f', -1.86, .775, .004), ('f', -1.96, .772, .02), ('r', .66, .776, .02), ('r', .440, .772, .004)], col=(232, 30, 36)),
@@ -53,5 +53,7 @@ TRATTI = {
         scarico=[dict(x=.33, y=.240, z=.075, r=.042, doppio=True, vicina=1), dict(x=.435, y=.240, z=.070, r=.042, doppio=True, vicina=1)],
         ruota='doppie5_p', larga_ruota=(.235, .285), ruota_dentro=(.142, .145), luce=.045, motore='post', canalina=0, sportellino=None, vicina=None, ala=None,
         lontana=dict(piatta=True, tol=.05, corda=.14),
-        creste=1),
+        creste=1,
+        muso_spigoli=[dict(p=[(0, .478), (.40, .474), (.72, .492), (.86, .520)], forte=.014, su=.045, giu=.14, sfuma=(.001, .16), vicina=1),   # il filo del paraurti sotto i fari: sopra la lamiera sale, sotto cade dritta
+            dict(p=[(0, .205), (.62, .208), (.88, .238)], forte=.016, su=.08, giu=.03, sfuma=.12)]),
 }
