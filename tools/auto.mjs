@@ -125,8 +125,8 @@ function controlla(v) {
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi
   const vetri = Object.values(V.TINT).map((t) => 6 + t / 2);
   for (const [k, g] of Object.entries(G)) {
-    const n = g.attributes.normal.array, c = g.attributes.color.array, p = g.attributes.position.array, bb = new THREE.Box3().setFromBufferAttribute(g.attributes.position); let nn = 0, cc = 0, nul = 0, ord = 0, cod = new Set(), rov = 0, tot = 0, alto = 0;
-    for (let i = 0; i < n.length; i += 3) { if (Math.abs(p[i]) > 0.08) alto = Math.max(alto, p[i + 1]);   // l'antenna sta nel mezzo e non conta
+    const n = g.attributes.normal.array, c = g.attributes.color.array, p = g.attributes.position.array, bb = new THREE.Box3().setFromBufferAttribute(g.attributes.position); let nn = 0, cc = 0, nul = 0, ord = 0, cod = new Set(), rov = 0, tot = 0, alto = 0, basso = 9; const cima = P.cargo || P.hr, gem = m.att.ruote.post, twin = (x, y, z) => (P.cargo || P.bus) && Math.hypot(y - gem.y, z - gem.z) < gem.r && Math.abs(x) < gem.x - gem.larg / 2;   // un camion: il più alto è il cassone; e di camion e corriere le gomme di dentro delle gemelle stanno nella scocca
+    for (let i = 0; i < n.length; i += 3) { if (Math.abs(p[i]) > 0.08) alto = Math.max(alto, p[i + 1]); if (!twin(p[i], p[i + 1], p[i + 2])) basso = Math.min(basso, p[i + 1]);   // l'antenna sta nel mezzo e non conta
       if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 0.01)) nn++; if (!(c[i] >= 0 && c[i] <= 1.001) || !(p[i] === p[i])) cc++; }
     const s = g.userData.gStart ?? g.index.count, a = new THREE.Vector3(), q = new THREE.Vector3(), I = g.index.array;
     for (const t of faccie(g)) {
@@ -136,8 +136,8 @@ function controlla(v) {
     }
     si(!nn, `${k}: ${nn} normali sbagliate`); si(!cc, `${k}: ${cc} colori o posizioni sbagliati`); si(!ord, `${k}: ${ord} triangoli di vetro fuori dalla coda (o viceversa)`); si(!cod.size, `${k}: codici pm sconosciuti ${[...cod]}`);
     si(nul <= tot * 0.01, `${k}: ${nul} triangoli nulli`); si(rov <= tot * 0.01, `${k}: ${rov} triangoli con la normale rovesciata su ${tot}`);
-    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > P.hr - 0.08 && alto < P.hr + (P.rails || P.sign ? 0.12 : P.spoiler === 'wing' ? 0.2 : 0.08), `${k}: alto ${f3(alto)}, atteso ${P.hr}`);
-    si(bb.min.y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(bb.min.y)}`); si(Math.abs(bb.max.x + bb.min.x) < (m.att.specchio_uno ? 0.18 : 0.02), `${k}: non centrata`);
+    si(Math.abs(bb.max.z - L / 2) < 0.06 && Math.abs(bb.min.z + L / 2) < 0.06, `${k}: lungo ${f3(bb.min.z)}..${f3(bb.max.z)}, atteso ±${L / 2}`); si(bb.max.x < P.W + 0.18 && bb.max.x > P.W - 0.03, `${k}: mezza larghezza ${f3(bb.max.x)}, atteso ${P.W}`); si(alto > cima - 0.08 && alto < cima + (P.ladder ? 0.32 : P.rails || P.sign ? 0.12 : P.spoiler === 'wing' ? 0.2 : 0.08), `${k}: alto ${f3(alto)}, atteso ${cima}`);
+    { const y = k === 'guidata' ? basso : bb.min.y; si(y > (k === 'guidata' ? P.y0 - 0.06 : -0.012), `${k}: scende a ${f3(y)}`); } si(Math.abs(bb.max.x + bb.min.x) < (m.att.specchio_uno ? 0.18 : 0.02), `${k}: non centrata`);
   }
   // pezzi: ci sono tutti, uguali sui due lati, ognuno fra i suoi piani
   const Q = {}, Lay = D.layoutOf(v.i), lastre = new Map();
@@ -148,7 +148,7 @@ function controlla(v) {
   si(Object.keys(Q).every((k) => k <= 9), 'numero di pezzo oltre 9');
   const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed && !m.att.pezzi.baule ? [] : [8]), ...(Lay.hatch && Lay.hatch.battenti ? [9] : []), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
-  for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
+  for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n || P.bus && Q[a].n < Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   if (Q[9]) si(Q[8] && Q[8].x > 0 && Q[9].x < 0 && Math.min(Q[8].n, Q[9].n) > Math.max(Q[8].n, Q[9].n) * 0.6, 'i due battenti non sono uno per lato');
   Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
   // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
@@ -180,7 +180,7 @@ function controlla(v) {
   // (senza tetto il parabrezza si vede anche da dietro: lì è giusto che la sua faccia di fuori sia girata)
   // facce rovesciate: da fuori, nei cinque versi, la prima faccia che si incontra guarda chi guarda (il gioco non disegna le altre). Vetri e ruote coprono
   for (const [liv, g0, max] of [['guidata', drive, 0.01], ['vicina', hi, 0.01], ['lontana', lo, 0.02], ...(ala ? [['alettone di serie sulla scocca', insieme(drive, ala), 0.01]] : [])]) {
-    const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = I.length, S = 0.03, N = 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
+    const p = g0.attributes.position.array, I = g0.index.array, pm = g0.attributes.pm.array, nv = I.length, S = 0.03, N = L > 6.5 ? Math.ceil(L / S / 32 + 1) * 32 : 160, z = new Float32Array(N * N), chi = new Int32Array(N * N); let n = 0, rov = 0; const dove = {};
     for (const [ax, vs] of [[1, 1], [0, 1], [0, -1], [2, 1], [2, -1]]) {   // proiezione dritta su una griglia di 3 cm: in ogni casella resta la faccia più vicina a chi guarda (che sta dal lato vs)
       const u = (ax + 1) % 3, w = (ax + 2) % 3; z.fill(-1e9); chi.fill(-1);
       for (let i = 0; i < nv; i += 3) { const [a, b2, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], au = p[a + u] / S + N / 2, aw = p[a + w] / S + N / 2, bu = p[b2 + u] / S + N / 2, bw = p[b2 + w] / S + N / 2, cu = p[c + u] / S + N / 2, cw = p[c + w] / S + N / 2, D2 = (bu - au) * (cw - aw) - (bw - aw) * (cu - au); if (Math.abs(D2) < 1e-6) continue;
@@ -196,8 +196,9 @@ function controlla(v) {
     si(vuoti < n * 0.02, `ruota ${liv} lato ${s}: ${(vuoti / n * 100).toFixed(0)}% senza facce verso l'esterno`); si(cer > disco * 0.25, `ruota ${liv} lato ${s}: il metallo copre solo ${(cer / disco * 100).toFixed(0)}% del cerchio`);
   }
   // altezza interna: la tabella contro la lamiera vera, e chi guida ci sta
-  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false); if (h[0]) hh = P.bar || P.sign || P.aperta ? h.map((q) => q.point.y).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] : h[0].point.y;   // sotto la barra dei lampeggianti (o l'insegna) c'è il tetto, e sotto gli archetti di una scoperta la pelle
-    if (x === 0 && hh - y > 0.09) { RC.set(new THREE.Vector3(0.06, 3, z + 0.003), new THREE.Vector3(0, -1, 0)); const q = RC.intersectObject(mesh, false)[0]; if (q) hh = q.point.y; }   // sulla mezzeria una pinna (una lama in piedi) non è il cielo dell'abitacolo: si misura accanto
+  const alto0 = Math.max(3, (P.cargo || P.hr) + 0.4), vuoto = (z) => P.cargo && z + L / 2 > P.eD - 0.12 && z + L / 2 < P.eC + 0.12;   // fra cassone e cabina si vede la strada
+  let dmax = 0, dove = ''; for (let z = -L / 2 + 0.3; z < L / 2 - 0.3; z += 0.17) for (const x of [0, 0.3, 0.5]) { if (vuoto(z)) continue; const y = A.cieloAuto(m, x, z); let hh = null; RC.set(new THREE.Vector3(x + 0.003, alto0, z + 0.003), new THREE.Vector3(0, -1, 0)); RC.far = 9; const h = RC.intersectObject(mesh, false); if (h[0]) hh = P.bar || P.sign || P.aperta || P.cargo ? h.map((q) => q.point.y).sort((a, b) => Math.abs(a - y) - Math.abs(b - y))[0] : h[0].point.y;   // sotto la barra dei lampeggianti (o l'insegna, o il deflettore di un camion) c'è il tetto, e sotto gli archetti di una scoperta la pelle
+    if (x === 0 && hh - y > 0.09) { RC.set(new THREE.Vector3(0.06, alto0, z + 0.003), new THREE.Vector3(0, -1, 0)); const q = RC.intersectObject(mesh, false)[0]; if (q) hh = q.point.y; }   // sulla mezzeria una pinna (una lama in piedi) non è il cielo dell'abitacolo: si misura accanto
     if (P.aperta && [[-0.07, 0], [0.07, 0], [0, -0.07], [0, 0.07]].some(([a, b]) => A.cieloAuto(m, x + a, z + b) === null)) continue;   // sul bordo dell'abitacolo aperto: lì finisce la lamiera
     if (y !== null && hh !== null) { if (Math.abs(hh - y) > dmax) { dmax = Math.abs(hh - y); dove = `x ${x} z ${f3(z)}`; } } else si(!!P.aperta && y === null, `altezza: niente a x ${x} z ${f3(z)}`); }
   si(dmax < 0.09, `altezza: la tabella dista fino a ${(dmax * 100).toFixed(1)} cm dalla lamiera (${dove})`);
