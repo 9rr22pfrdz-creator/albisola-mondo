@@ -861,7 +861,7 @@ class Auto:
     def scorta(s):   # la ruota appesa alla porta di dietro: gira la faccia all'indietro, e sta fra i pezzi interi perché di solito è fuori asse
         S, lo, hi = s.S, s.K.get('lontana'), s.K['minuti']; c = {**dict(x=0., r=.34, larg=.19, su=.022, ferro=None, coperta=None), **s.T['scorta']}; x, y, r, l = c['x'], s.q(c['y']), c['r'], c['larg']; h = l / 2; a = np.linspace(0, 2 * math.pi, 24, endpoint=False)
         z = float(S.punto(RE, np.stack([x + .80 * r * np.sin(a), y + .80 * r * np.cos(a)], 1))[:, 2].min()) - c['su']; mette = lambda p: np.stack([p[..., 2] + x, p[..., 1] + y, z - l / 2 - p[..., 0]], -1)   # dalla ruota che guarda di lato a quella che guarda indietro
-        if c['ferro']: Z = ruota(c['ferro'], 'lontana' if lo else 'vicina', r, l, c.get('quota', CERCHI[c['ferro']]['misure']['quota']))
+        if c['ferro']: Z = ruota(c['ferro'], 'lontana' if lo else 'guidata' if hi else 'vicina', r, l, c.get('quota', CERCHI[c['ferro']]['misure']['quota']))
         else:
             q = {**dict(col=None, anello=METALLO, quanto=.62, cupola=.016), **(c['coperta'] or {})}; Z = Zuppa(); n = 28 if hi else 14 if not lo else 8; ti = dict(pm=1) if q['col'] is None else dict(col=q['col'])
             if lo: giro_(Z, [(h, r), (-h, r)], n, liscia=60, **ti); p = [(h, r * math.sin(t), r * math.cos(t)) for t in np.arange(n) / n * 2 * math.pi]; Z.add([[p[0], p[i + 1], p[i]] for i in range(1, n - 1)], **ti)
@@ -873,7 +873,7 @@ class Auto:
         if not lo and (c.get('cerniere') or c.get('maniglia')):   # due cerniere dalla parte del cardine e la maniglia dall'altra: mattoncini scuri appoggiati alla lamiera
             k = s.cardine() or 1
             for m, (x0, x1, y0, hh, f) in enumerate([*((*c.get('cern_x', (.60, .74)), q, .022, .022) for q in c.get('cerniere', ())), *([(*c.get('man_x', (-.66, -.54)), c['maniglia'], .016, .030)] if c.get('maniglia') else [])]):
-                y0 = s.q(y0); q = S.punto(RE, [(abs(x0), y0), (abs(x1), y0)]); e = [np.array([k * v, y0, w[2]]) for v, w in zip((x0, x1), q)]; g = np.array([[p + [0, u * hh, .004 - d * f] for u, d in ((1, 0), (1, 1), (-1, 1), (-1, 0))] for p in e]); g = g if k > 0 else g[::-1]
+                y0 = s.q(y0); q = S.punto(RE, [(abs(x0), y0), (abs(x1), y0)]); e = [np.array([k * v, y0, w[2]]) for v, w in zip((x0, x1), q)]; g = np.array([[p + [0, u * hh, .004 - d * f] for u, d in ((1, 0), (1, 1), (-1, 1), (-1, 0))] for p in e]); g = g if k < 0 else g[::-1]
                 s.I.rete(g, liscia=10, col=c.get('ccol', (30, 31, 33)), pez=8); [s.I.add([[w[0], w[1], w[2]], [w[0], w[2], w[3]]][::1] if d > 0 else [[w[0], w[2], w[1]], [w[0], w[3], w[2]]], col=c.get('ccol', (30, 31, 33)), pez=8) for w, d in ((g[0], -1), (g[-1], 1))]
         Z.p = [mette(p) for p in Z.p]; Z.n = [np.stack([p[..., 2], p[..., 1], -p[..., 0]], -1) for p in Z.n]; Z.z = [0 * p + 8 for p in Z.z]; s.I.unisci(Z)
     def cardine(s):   # da che parte sta il cardine della porta di dietro, se si apre di lato: 1 sinistra, -1 destra, 0 si alza
