@@ -54,6 +54,6 @@ TRATTI = {
             dict(q=[('f', 1.04, .985, .012), ('f', .915, 1.015, .012), ('f', .955, .845, .012)], col=NERO, giu=.02, vicina=1)],
         ruota='spicchi_cuneo', larga_ruota=.30, ruota_dentro=(.150, .150), luce=.055, antenna=dict(z=-1.05),
         interni=dict(sportivi=1, sedile=(52, 51, 52), bordi=(206, 168, 40), pannello=(48, 48, 49), inserto=(70, 70, 72), bracciolo=(46, 46, 47)),
-        ala=[dict(x=.60, davanti=.06, lungo=.16, scende=.020, h=.030, stop=.15), dict(tipo='labbro', x=.74, lungo=.045, alto=.026, largo=.10)],
+        ala=[dict(tipo='labbro', x=.74, lungo=.045, alto=.026, largo=.10)],
         guidata=dict(passo=1.8, tol=.007, corda=.03, anelli=(.030, .060, .110, .180, .265)), lontana=dict(piatta=True, tol=.078, corda=.24)),
 }
