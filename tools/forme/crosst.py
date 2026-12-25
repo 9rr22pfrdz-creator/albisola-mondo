@@ -158,7 +158,7 @@ TRATTI['giuggiola'] = variante(TRATTI['crosst'],
     faro=None, faro_dentro=None, muso_fuga=(.012, 0, .024),
     fari=[dict(q=[('t', .588, 1.850, .01), ('t', .690, 1.750, .03), ('t', .732, 1.552, .01), ('t', .668, 1.585, .02), ('t', .618, 1.720, .02)], fondo='antracite', giu=.014, pezzi=[   # la scheggia coricata sulla cresta: si vede dal posto di guida
             dict(t='guida', linea=[('t', .612, 1.822), ('t', .672, 1.735, .02), ('t', .710, 1.575)], largo=.018, lontana=1)]),
-        dict(q=[('d', .540, .688, .04), ('d', .715, .692, .05), ('d', .715, .530, .05), ('d', .540, .526, .05)], fondo='antracite', giu=.042, cornice=dict(larga=.012, sporge=.006, col=PLAST), pezzi=[   # sta sulla scocca col suo vetro: quando cadeva col paraurti il vetro restava per aria
+        dict(q=[('d', .540, .688, .04), ('d', .715, .692, .05), ('d', .715, .530, .05), ('d', .540, .526, .05)], fondo='antracite', giu=.042, cornice=dict(larga=.012, sporge=.006, col=PLAST), pezzi=[   # sta sulla scocca, come sulle altre: se cade il paraurti il faro resta, intero e col suo vetro
             dict(t='lente', p=(.628, .648), rx=.066, ry=.032, quadro=5, lati=12), dict(t='lente', p=(.628, .570), rx=.066, ry=.032, quadro=5, lati=12)])],
     portellone=[('r', .530, 1.360), ('r', .590, 1.24, .1), ('r', .622, 1.090)], portellone_giu=[('r', .630, .92, .05), ('r', .620, .80, .05), ('r', .585, .700, .05), ('r', .46, .660, .08), ('r', 0, .652)],
     # il gomito della casa, spezzato in due: un braccio coricato sul parafango, uno in piedi sullo spigolo, e fra i due la lamiera

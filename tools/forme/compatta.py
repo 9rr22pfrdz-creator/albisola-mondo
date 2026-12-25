@@ -1,15 +1,5 @@
 # Scocca `compatta`: due volumi seria, cinque porte: tetto piatto, cintura quasi dritta, montante dietro largo e piegato in avanti. Le misure sono gli stessi numeri di js/vehicles.js (SHAPES), i tratti sono descritti in tools/auto.py.
 from auto_tinte import *
-# Le creste del muso (muso_spigoli). Dove una cresta attraversa uno spigolo in piedi di muso_pianta il punto dell'incrocio non è sul suo filo, e il riflesso ci fa un dente: allora la si taglia lì in due pezzi della stessa curva, che
-# finiscono tutt'e due in quel punto. Ogni voce è (cresta, x degli incroci, file): gli x stanno fra i punti della cresta, a una quota dove lo spigolo in piedi ha già un punto (fondo - .02, poi uno ogni 8 mm). Le file sono righe di punti
-# parallele alla cresta, tanto più su o più giù: non spostano la lamiera, ma nel modello vicino tengono l'ombra del gradino attaccata al filo invece di spargerla in triangoli lunghi
-def creste(*voci):
-    pezzi, file = [], []
-    for k, tagli, righe in voci:
-        s = k.get('sfuma', .12); a, b = s if isinstance(s, tuple) else (s, s); n = len(tagli); T = [-9, *tagli, 9]
-        pezzi += [{**k, 'p': [q for q in k['p'] if T[i] <= q[0] <= T[i + 1]], 'sfuma': (1e-9 if i else a, 0 if i < n else b)} for i in range(n + 1)]
-        file += [dict(p=[(x, round(y + d, 4)) for x, y in k['p']], forte=1e-6, su=9, giu=9, sfuma=s, curva=k.get('curva', .02), vicina=1) for d in righe]
-    return pezzi + file
 SHAPES = {
     'compatta': dict(L=4.28, W=.9, hh=.83, hb=.97, hr=1.46, dA=1.13, dB=2.08, eC=.55, eD=.17, yD=1.0, fa=.86, ra=.79, wr=.318, y0=.16, tw=.72, nose=.2, tail=.16, bz=-.15, zf=.88, zd=-1.33),
 }

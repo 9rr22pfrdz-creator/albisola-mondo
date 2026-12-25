@@ -1,15 +1,5 @@
 # Scocca `signora`: tre volumi a trazione dietro (ruota davanti avanzata, cofano lungo, abitacolo arretrato, coda corta). Tre case sulla stessa scocca: tre facce, tre fiancate, tre code. Le misure sono gli stessi numeri di js/vehicles.js (SHAPES), i tratti sono descritti in tools/auto.py.
 from auto_tinte import *
-# Le creste del muso (muso_spigoli). Dove una cresta attraversa uno spigolo in piedi di muso_pianta il punto dell'incrocio non è sul suo filo, e il riflesso ci fa un dente: allora la si taglia lì in due pezzi della stessa curva, che
-# finiscono tutt'e due in quel punto. Ogni voce è (cresta, x degli incroci, file): gli x stanno fra i punti della cresta, a una quota dove lo spigolo in piedi ha già un punto (fondo - .02, poi uno ogni 8 mm). Le file sono righe di punti
-# parallele alla cresta, tanto più su o più giù: non spostano la lamiera, ma nel modello vicino tengono l'ombra del gradino attaccata al filo invece di spargerla in triangoli lunghi
-def creste(*voci):
-    pezzi, file = [], []
-    for k, tagli, righe in voci:
-        s = k.get('sfuma', .12); a, b = s if isinstance(s, tuple) else (s, s); n = len(tagli); T = [-9, *tagli, 9]
-        pezzi += [{**k, 'p': [q for q in k['p'] if T[i] <= q[0] <= T[i + 1]], 'sfuma': (1e-9 if i else a, 0 if i < n else b)} for i in range(n + 1)]
-        file += [dict(p=[(x, round(y + d, 4)) for x, y in k['p']], forte=1e-6, su=9, giu=9, sfuma=s, curva=k.get('curva', .02), vicina=1) for d in righe]
-    return pezzi + file
 SHAPES = {
     'signora': dict(L=4.66, W=.91, hr=1.435, hh=.8, hb=.96, fa=.745, yD=1.03, eD=.55, wr=.33, y0=.145, tw=.68, nose=.2, tail=.16, ra=1.1, dA=1.35, dB=2.35, eC=1.31, bz=-.19, zf=.86),
 }
