@@ -5,6 +5,7 @@ import os, runpy
 from auto_tinte import *
 GREZZO = (46, 47, 50)
 B = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'furgoncino.py')); B['TRATTI']['furgoncino']['specchio'].pop('col')   # gli specchi qui sono in tinta
+B['TRATTI']['furgoncino'].pop('muso_fuga'); B['TRATTI']['furgoncino']['nervatura'].pop('alta_vetro')   # voci del muso della cieca che qui non servono
 SHAPES = {
     'furgoncino_c': dict(L=4.40, W=.915, hh=1.0, hb=1.10, hr=1.835, dA=.97, dB=1.90, eC=.19, eD=.06, yD=1.10, fa=.80, ra=.86, wr=.317, y0=.18, tw=.86, nose=.2, tail=.06, bz=.08, zf=.98, van=True, rails=True),
 }
