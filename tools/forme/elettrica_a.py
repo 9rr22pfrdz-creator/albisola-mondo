@@ -27,7 +27,7 @@ TRATTI = {
         montante=[(-2.38, .06), (-1.3, .055), (0, .045), (.9, .045)], muso_giunto=54, muso_fuga=(.012, 0, .024), coda_giunto=126, coda_fuga=(.045, -.12),
         fari=[dict(q=[('d', 0, .772), ('d', .43, .780, .03), ('d', .62, .850, .04), ('f', 1.89, .918, .012), ('f', 1.985, .795, .02), ('d', .60, .734, .04), ('d', .43, .750, .03), ('d', 0, .748)], fondo='nero', giu=.03, pezzi=[
             dict(t='guida', linea=[('d', 0, .760), ('d', .42, .767, .03), ('d', .61, .833, .05), ('f', 1.905, .902)], largo=.012, lontana=1),
-            dict(t='zona', q=[('d', .520, .770, .004), ('d', .700, .836, .004), ('d', .690, .764, .006), ('d', .60, .748, .02)], fondo='tinta', giu=.012),
+            dict(t='zona', q=[('d', .500, .768, .004), ('d', .690, .840, .004), ('d', .700, .762, .006), ('d', .60, .748, .02)], fondo='fumo', giu=.020),
             dict(t='lente', p=('d', .772, .838), rx=.050, ry=.0175, quadro=5), dict(t='lente', p=('d', .770, .797), rx=.050, ry=.0175, quadro=5)])],
         portellone=[('f', -1.95, 1.090), ('f', -1.985, .99, .02), ('f', -1.99, .90)], portellone_giu=[('r', .63, .60, .05), ('r', 0, .59)], tetto_fine=-1.34,
         dorso=1, coperchio=[('t', 0, -1.375), ('t', .60, -1.385, .04), ('t', .62, -1.70, .2), ('t', .69, -2.05, .2), ('t', .72, -2.25)],
@@ -43,6 +43,6 @@ TRATTI = {
             dict(lungo=(('r', .32, .910), ('f', -2.03, .825)), da=.010, a=.030, col=(196, 12, 18), filo=0),
             dict(q=[('r', .585, .880, .003), ('r', .735, .884, .003), ('r', .735, .862, .003), ('r', .585, .860, .003)], pm=20, col=(204, 88, 18)), dict(q=[('r', .42, .879, .003), ('r', .57, .880, .003), ('r', .57, .860, .003), ('r', .42, .860, .003)], pm=0, col=(224, 220, 216))])],
         targa_post=dict(y=.88, pezzo=8, giu=.008, tasca=[('r', 0, .945), ('r', .280, .944, .012), ('r', .280, .814, .012), ('r', 0, .813)]), scarico=[],
-        ruota='turbina10a', larga_ruota=.24, ruota_dentro=.13, luce=.05, motore='ele', canalina=0, mezzeria=1, ala=None, lontana=dict(piatta=True, tol=.065, corda=.14, vano=1), guidata=dict(corda=.0160, muso=(.25, .31, .40, .47, .54, .61, .68, .73, .80, .85), coda=(.215, .27, .33, .40, .47, .55, .68, .74, .80, .88, .95, 1.02, 1.09, 1.14))),
+        ruota='turbina10a', larga_ruota=.24, ruota_dentro=.13, luce=.05, motore='ele', canalina=0, mezzeria=1, ala=None, lontana=dict(piatta=True, tol=.070, corda=.15, vano=1), guidata=dict(corda=.0155, passo=1.45, muso=(.25, .31, .40, .47, .54, .61, .68, .73, .80, .85), coda=(.215, .27, .33, .40, .47, .55, .68, .74, .80, .88, .95, 1.02, 1.09, 1.14))),
 }
 TRATTI['elettrica_a'] = {k: v for k, v in TRATTI['elettrica_a'].items() if v is not None}
