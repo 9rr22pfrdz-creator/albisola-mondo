@@ -32,7 +32,7 @@ TRATTI = {
         montante=[(-F, .060), (-.1, .058), (.4, .050), (1.1, .048)],
         faro=None, muso_giunto=48, muso_fuga=(.012, 0, .020),
         fari=[dict(q=[('d', .500, .868, .010), ('d', .718, .868, .010), ('d', .718, .726, .010), ('d', .500, .726, .010)], fondo='cromo', giu=.034, bombato=.005, pezzi=[   # rettangolo di vetro rigato
-                dict(t='rigato', n=11, dentro=.005, bordo=(170, 174, 178), col=(255, 251, 236))]),
+                dict(t='rigato', n=11, dentro=.005, bordo=(160, 164, 168), col=(228, 227, 222))]),
             dict(q=[('d', .730, .868, .010), ('f', a(.300), .868, .012), ('f', a(.310), .726, .012), ('d', .730, .726, .010)], fondo='chiara', giu=.016, bombato=.004, lontano=(206, 150, 96), pezzi=[   # la freccia d'angolo: vetro chiaro, con uno spicchio d'arancio in piedi verso il fianco
                 dict(t='zona', q=[('f', a(.222), .858, .004), ('f', a(.291), .858, .006), ('f', a(.301), .736, .006), ('f', a(.180), .736, .004)], fondo='ambra', giu=.012)])],
         portellone=[('r', .688, 1.46), ('r', .735, 1.30), ('r', .780, 1.12)],
