@@ -623,7 +623,7 @@ class Auto:
         s.semina(f, AL, X, np.arange(round(T['tetto_fine'] - .115, 4), S.F - P['dB'] + .19, .2 * n), .06 * n)
         s.aperture(f, T.get('tetto_ap', ()), AL)   # tetto di vetro (pm=16), nastri, prese
         c = T.get('canalina', 1)
-        if isinstance(c, dict) and K['fuga']: f.fuga(s.mo2, c.get('larga', .02), 1, smusso=(0, BIANCO), col=c.get('col', FUGA), giu=-c.get('sporge', .004))   # gocciolatoio: una striscia nera riportata
+        if isinstance(c, dict) and K['fuga']: f.fuga(s.mo2, c.get('larga', .02), 1, smusso=(0, BIANCO), col=c.get('col', FUGA), giu=-c.get('sporge', .004), orlo=True)   # gocciolatoio: una striscia nera riportata, con la sponda verso il fianco
         elif c and K['minuti']: f.fuga(s.mo2, .013, 1, prof=.007, smusso=(15, BIANCO), col=FUGA)   # canalina
         f.fai(s.Z)
     # ---- dorso: quello che sta fra il tetto e lo spigolo della coda, visto dall'alto. Lunotto, coperchio (del motore, del baule, o il portellone di una coda spiovente), lamelle

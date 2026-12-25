@@ -158,7 +158,7 @@ def ammorbidisci(t, ang=40, n0=None):   # normali per spigolo: media pesata dell
 class Falda:
     def __init__(s, pelle, vista, contorno, scala=(1., 1.), pm=1, col=BIANCO, pez=0, buio=1., centro=False):
         s.S = pelle; s.v = vista; s.con = np.asarray(contorno, float); s.k2 = np.array(scala, float); s.reg = [dict(q=None, pm=pm, col=col, giu=0., buio=buio, muro=None, via=False)]; s.pez = [(None, pez)]; s.lin = []; s.pun = []; s.tra = []; s.vive = []; s.corda = pelle.corda; s.centro = centro; s.unico = False; s.onde = []; s.luce = []; s.torce = pelle.torce; s.dopo = []; s.facce = {}; s.alberi = {}   # dopo: cose da posare quando i triangoli della falda ci sono già
-    def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir)); return s
+    def regione(s, p3, pm=0, col=(12, 12, 13), giu=0., buio=1., muro=None, via=False, dir=None, orlo=False): s.reg.append(dict(q=np.asarray(p3, float), pm=pm, col=col, giu=giu, buio=buio, muro=muro, via=via, dir=dir, orlo=orlo)); return s   # orlo: una zona riportata in fuori che arriva al bordo della falda ha la sua sponda anche lì, fino alla pelle; se no da sotto si vede attraverso l'auto
     def pezzo(s, p3, pez): s.pez.append((np.asarray(p3, float), pez)); return s
     def di_chi(s, p3): return [z for q, z in s.pez if q is None or dentro(s.v.a2(np.array([p3], float)), s.v.a2(q))[0]][-1]   # il pezzo mobile su cui sta un punto della pelle
     def linea(s, p3, viva=False): p3 = np.asarray(p3, float); s.lin.append(p3); viva and s.vive.append(p3); return s   # viva: spigolo della superficie, le normali si prendono ben separate dalle due parti
@@ -318,7 +318,10 @@ class Falda:
             for j in range(3): a, b = int(f[t, j]), int(f[t, (j + 1) % 3]); ed[(a, b)] = t
         for (a, b), t in ed.items():
             o = ed.get((b, a))
-            if o is None: continue
+            if o is None:
+                i = rid[t]; g_ = giu[i][[a, b]]
+                if R[i].get('orlo') and g_.sum() < -2e-6: lo_, hi_ = [[P3[q] + dirv(i, np.array([q]))[0] * h for q, h in zip((a, b), H)] for H in ((0., 0.), g_)]; Z.quad(lo_[0], lo_[1], hi_[1], hi_[0], pm=0, col=R[i]['col'], buio=.7, pez=int(pid[t]))
+                continue
             i, j = rid[t], rid[o]
             gi, gj = giu[i][[a, b]], giu[j][[a, b]]
             if i == j or R[i]['via'] or R[j]['via'] or gi.sum() <= gj.sum() + 2e-6 or R[j].get('conca') == R[i].get('da', i): continue   # t è il lato più basso
