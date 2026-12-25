@@ -43,6 +43,6 @@ TRATTI = {
             dict(lungo=(('r', .32, .910), ('f', -2.03, .825)), da=.010, a=.030, col=(196, 12, 18), filo=0),
             dict(q=[('r', .585, .880, .003), ('r', .735, .884, .003), ('r', .735, .862, .003), ('r', .585, .860, .003)], pm=20, col=(204, 88, 18)), dict(q=[('r', .42, .879, .003), ('r', .57, .880, .003), ('r', .57, .860, .003), ('r', .42, .860, .003)], pm=0, col=(224, 220, 216))])],
         targa_post=dict(y=.88, pezzo=8, giu=.008, tasca=[('r', 0, .945), ('r', .280, .944, .012), ('r', .280, .814, .012), ('r', 0, .813)]), scarico=[],
-        ruota='turbina10a', larga_ruota=.24, ruota_dentro=.13, luce=.05, motore='ele', canalina=0, mezzeria=1, ala=None, lontana=dict(piatta=True, tol=.070, corda=.15, vano=1), guidata=dict(corda=.0155, passo=1.45, muso=(.25, .31, .375, .43, .49, .55, .61, .68, .73, .80, .85), coda=(.215, .27, .33, .40, .47, .55, .68, .74, .80, .88, .95, 1.02, 1.09, 1.14))),
+        ruota='turbina10a', larga_ruota=.24, ruota_dentro=.13, luce=.05, motore='ele', canalina=0, mezzeria=1, ala=None, lontana=dict(piatta=True, tol=.070, corda=.15, vano=1), vicina=dict(muso=(.25, .30, .39, .48, .57, .68, .73, .80)), guidata=dict(corda=.0155, passo=1.40, muso=(.25, .31, .375, .43, .49, .55, .61, .68, .73, .80, .85), coda=(.215, .27, .33, .40, .47, .55, .68, .74, .80, .88, .95, 1.02, 1.09, 1.14))),
 }
 TRATTI['elettrica_a'] = {k: v for k, v in TRATTI['elettrica_a'].items() if v is not None}
