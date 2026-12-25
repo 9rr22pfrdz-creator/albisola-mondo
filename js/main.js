@@ -2168,7 +2168,7 @@ LAV.metti(function* () {
   const W = autoProva();
   W.add(postoProva());
   for (const m of CAMPI.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m);   // (gt59 campo)
-  prova(PICK.scorte()); yield; prova(W);
+  prova(PICK.scorte()); prova(RESCUE.scorte()); yield; prova(W);
 }, 0, 'provini');
 genteReady(provaTutto);   // corpi della gente arrivati dopo
 // un modello coi suoi danni pronti: com'è, coi pezzi tagliati, col vetro dei fari scheggiato, bruciato

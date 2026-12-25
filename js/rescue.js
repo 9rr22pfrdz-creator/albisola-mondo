@@ -177,6 +177,8 @@ export class Rescue {
     return { g, und, blanket, x: 0, y: 0, z: 0, yaw: 0, fold: 1, body: null, vis: false };
   }
   dropProp(o) { this.scene.remove(o.g); }
+  // barella e interno del vano, per la prova degli shader sulla schermata d'inizio (js/provini.js): si vedono di rado e mai prima di allora
+  scorte() { const W = new THREE.Group(), S = this.makeStretcher(), D = this.makeDoors(null); this.porte.pop(); W.add(S.g, D.g); return W; }
 
   // ---------------------------------------------------------------- dal gioco
   // un morto (evento 'dead' della folla). C: { inside, traffic: traffico acceso, subito: senza contare (modalità sviluppatore) }
