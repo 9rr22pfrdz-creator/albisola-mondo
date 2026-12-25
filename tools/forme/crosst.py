@@ -28,7 +28,7 @@ TRATTI = {
             (.90, [(0, 0, .25), (.42, .014, .14), (.885, .250)])]),
         muso_spigoli=[
             dict(p=[(0, .700), (.18, .716), (.40, .758), (.56, .772)], forte=.020, su=.016, giu=.16, sfuma=.14),   # il baffo: dal mezzo sale e muore nel faro
-            dict(p=[(0, .388), (.50, .392), (.62, .430), (.88, .470)], forte=.014, su=.10, giu=.012)],   # lo scalino sulla plastica
+            dict(p=[(0, .388), (.50, .392), (.62, .422), (.88, .460)], forte=.014, su=.10, giu=.012)],   # lo scalino sulla plastica
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .780), (.045, .848), (.10, .900), (.19, .946), (.33, .980), (.54, 1.008), (.80, 1.030), (1.11, 1.050), (1.42, 1.07)],
         cofano_bombe=.080, nervatura=dict(davanti=.34, dietro=.62, alta=.026, alta_vetro=.022),
@@ -63,7 +63,8 @@ TRATTI = {
         sottoporta=(.365, .365),
         specchio=dict(p=(.955, 1.120, .74), l=(.200, .155, .170), pm=15),
         muso_ap=[
-            dict(q=[('d', 0, .376), ('d', .50, .380, .05), ('d', .62, .418, .05), ('d', .80, .450), ('f', 1.70, .474), ('f', 1.50, .490), ('f', 1.50, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
+            # la plastica sale un centimetro sopra lo scalino e lo segue: se finisce sotto, il risvolto resta in tinta e fa un filo d'ombra a denti
+            dict(q=[('d', 0, .400), ('d', .44, .403), ('d', .49, .406), ('d', .53, .4125), ('d', .57, .422), ('d', .61, .432), ('d', .66, .443), ('d', .72, .452), ('d', .77, .459), ('f', 1.70, .468), ('f', 1.636, .474), ('f', 1.50, .490), ('f', 1.50, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
             dict(q=[('d', 0, .846), ('d', .425, .866), ('d', .425, .784), ('d', .20, .740, .10), ('d', 0, .722)], col=LUCIDO, giu=.016, lontana=1, stecche=[(.826, .011), (.796, .006)], scol=METALLO),
             dict(q=[('d', 0, .864), ('d', .140, .866, .008), ('d', .098, .720, .015), ('d', 0, .710)], pm=1, mpm=1, col=BIANCO, giu=-.008, lontana=1),
             dict(q=[('d', 0, .362), ('d', .46, .366, .03), ('d', .50, .340, .02), ('d', .46, .304, .02), ('d', 0, .300)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.331, .012)], scol=(60, 62, 66)),
@@ -157,7 +158,7 @@ TRATTI['giuggiola'] = variante(TRATTI['crosst'],
     faro=None, faro_dentro=None, muso_fuga=(.012, 0, .024),
     fari=[dict(q=[('t', .588, 1.850, .01), ('t', .690, 1.750, .03), ('t', .732, 1.552, .01), ('t', .668, 1.585, .02), ('t', .618, 1.720, .02)], fondo='antracite', giu=.014, pezzi=[   # la scheggia coricata sulla cresta: si vede dal posto di guida
             dict(t='guida', linea=[('t', .612, 1.822), ('t', .672, 1.735, .02), ('t', .710, 1.575)], largo=.018, lontana=1)]),
-        dict(q=[('d', .540, .688, .04), ('d', .715, .692, .05), ('d', .715, .530, .05), ('d', .540, .526, .05)], fondo='antracite', giu=.042, pezzo=6, cornice=dict(larga=.012, sporge=.006, col=PLAST), pezzi=[
+        dict(q=[('d', .540, .688, .04), ('d', .715, .692, .05), ('d', .715, .530, .05), ('d', .540, .526, .05)], fondo='antracite', giu=.042, cornice=dict(larga=.012, sporge=.006, col=PLAST), pezzi=[   # sta sulla scocca col suo vetro: quando cadeva col paraurti il vetro restava per aria
             dict(t='lente', p=(.628, .648), rx=.066, ry=.032, quadro=5, lati=12), dict(t='lente', p=(.628, .570), rx=.066, ry=.032, quadro=5, lati=12)])],
     portellone=[('r', .530, 1.360), ('r', .590, 1.24, .1), ('r', .622, 1.090)], portellone_giu=[('r', .630, .92, .05), ('r', .620, .80, .05), ('r', .585, .700, .05), ('r', .46, .660, .08), ('r', 0, .652)],
     # il gomito della casa, spezzato in due: un braccio coricato sul parafango, uno in piedi sullo spigolo, e fra i due la lamiera
