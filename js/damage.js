@@ -38,7 +38,7 @@ export function layoutOf(i) {
   const m = autoDi(P), q = m && m.att.pezzi;   // (gt64) forma disegnata: i pezzi sono già divisi nel file, qui servono cerniere e misure
   if (q) {
     if (q.porte && q.porte[0]) L.dy = q.porte[0].y; if (q.cofano) L.hood = { z0: q.cofano.z0, z1: q.cofano.z1, y: q.cofano.y };
-    if (q.baule) { L.trunk = null; L.hatch = { z: q.baule.z1, y: q.baule.y, hy: q.baule.alto }; }
+    if (q.baule) { L.trunk = null; L.hatch = { z: q.baule.z1, y: q.baule.y, hy: q.baule.alto, lato: q.baule.lato }; }
     if (m.att.motore) L.eng = m.att.motore;
   }
   return (v.layout = L);
@@ -149,6 +149,7 @@ function splitGeo(geo, L) {
 // cardine di ogni pezzo (dove ruota quando è allentato) e verso di apertura
 function hingeOf(L, id, side, dis) {
   if (id === 1) return { p: new THREE.Vector3(0, L.hood.y + 0.12, L.hood.z0), ax: 'x', s: -1, max: 1.1 };
+  if (id === 8 && L.hatch && L.hatch.lato) { const [x, z] = L.hatch.lato; return { p: new THREE.Vector3(x, 0, z), ax: 'y', s: x > 0 ? -1 : 1, max: 1.5 }; }   // porta di dietro che si apre di lato, con la ruota di scorta (cardine, tools/auto.py)
   if (id === 8) return L.hatch ? { p: new THREE.Vector3(0, L.hatch.hy, L.hatch.z), ax: 'x', s: 1, max: 1.2 } : { p: new THREE.Vector3(0, L.trunk.y + 0.1, L.trunk.z1), ax: 'x', s: 1, max: 1.0 };
   if (id >= 2 && id <= 5) { const [, z1] = L.doors[(id - 2) >> 1], x = id % 2 === 0 ? L.W : -L.W; return { p: new THREE.Vector3(x * 0.98, 0, z1), ax: 'y', s: x > 0 ? -1 : 1, max: 1.25 }; }
   const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: dis ? 0.05 : 0.5, giu: dis ? 0.04 : 0.2 };   // allentato pende da un lato: quello di una forma disegnata resta agganciato di qua e di là scende di sei o sette centimetri, senza scoprire la ruota
