@@ -23,6 +23,12 @@ export function fondi(L) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); return { g, dove };
 }
 
+// Stessa forma in più mesh a istanze (auto in sosta, alberi, arredo): three.js ricorda i collegamenti dei dati per geometria, e con mesh che
+// si danno il cambio sulla stessa li rifaceva tutti a ogni disegno, un migliaio di chiamate a fotogramma. Ognuna prende un guscio suo, con
+// dentro gli stessi dati (una copia sola in memoria e nella scheda grafica). Un guscio si butta solo con viaGemella: dispose porterebbe via i dati a tutti
+export function gemella(g) { const e = new THREE.BufferGeometry(); e.name = g.name; e.attributes = g.attributes; e.index = g.index; e.groups = g.groups; e.boundingSphere = g.boundingSphere; e.boundingBox = g.boundingBox; e.drawRange = { ...g.drawRange }; e.userData.gemella = true; return e; }
+export function viaGemella(g) { if (!g.userData.gemella) return; g.attributes = {}; g.index = null; g.dispose(); }
+
 const VIVE = new Set();   // chi ha dettagli uniti (riferimenti deboli: un'auto buttata via se ne va da sola)
 const FERMA = 40;         // fotogrammi senza cambiamenti prima di riunire
 export class Uniti {

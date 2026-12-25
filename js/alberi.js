@@ -7,6 +7,7 @@
 // stessi di tools/alberate.py (SP) e tools/lontano.py (CHIOMA): se cambiano qui, cambiano anche là.
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt67';
+import { gemella } from './uniti.js?v=gt67';
 
 export const LATIFOGLIA = 0, PINO = 1, PALMA = 2, CIPRESSO = 3, LECCIO = 4, ARBUSTO = 5, OLIVO = 6, OLEANDRO = 7, PLATANO = 8, PERO = 9, CEDRO = 10, MAGNOLIA = 11, MARITTIMO = 12, NANA = 13, QUERCIA = 14, MACCHIA = 15, SIEPE = 16;   // la siepe squadrata non sta nei dati: la piantano i luoghi simbolo (piantaVerde)
 //            nome, altezza, raggio della chioma, tronco (raggio dell'urto; 0 = si attraversa), massa quando lo si abbatte
@@ -203,7 +204,7 @@ export function piantaAlberi(W, t, d, group, brk) {
   t.alb = []; if (!d.trees.length) return; const T = W.TILE, Q = d.trees.length > 120 ? [[], [], [], []] : [[]], o = new THREE.Object3D();
   for (const tr of d.trees) Q[Q.length > 1 ? (tr[0] > t.ox + T / 2 ? 1 : 0) + (tr[1] > t.oz + T / 2 ? 2 : 0) : 0].push(tr);
   for (const L of Q) {
-    if (!L.length) continue; const m = new THREE.InstancedMesh(geometria(), W.M.tree, L.length), C = new Float32Array(L.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
+    if (!L.length) continue; const m = new THREE.InstancedMesh(gemella(geometria()), W.M.tree, L.length), C = new Float32Array(L.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
     L.forEach((tr, k) => {
       const [x, z, ty, s] = tr, S = SPECIE[ty] || SPECIE[0], g = W.groundAt(x, z); R[0] = Math.min(R[0], x); R[1] = Math.min(R[1], z); R[2] = Math.max(R[2], x); R[3] = Math.max(R[3], z);
       o.position.set(x, g - 0.1, z); forma(o, x, z, ty, s); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = SPECIE[ty] ? ty : 0; C[k * 3 + 1] = chiaro(x, z); C[k * 3 + 2] = caldo(x, z);
@@ -217,7 +218,7 @@ export function piantaAlberi(W, t, d, group, brk) {
 // cespugli e siepi dei luoghi simbolo (js/luoghi.js, S.pianta): stessi modelli e stessa mesh degli alberi, una sola per riquadro
 // voci [specie, x, z, quota del piede, larghezza, altezza, profondità (scale), giro, chiaro/scuro]
 export function piantaVerde(W, t, V, group) {
-  if (!V || !V.length) return; const o = new THREE.Object3D(), m = new THREE.InstancedMesh(geometria(), W.M.tree, V.length), C = new Float32Array(V.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
+  if (!V || !V.length) return; const o = new THREE.Object3D(), m = new THREE.InstancedMesh(gemella(geometria()), W.M.tree, V.length), C = new Float32Array(V.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
   V.forEach(([ty, x, z, y, sx, sy, sz, a = (x * 13.1 + z) % 6.28, l = chiaro(x, z)], k) => { R[0] = Math.min(R[0], x); R[1] = Math.min(R[1], z); R[2] = Math.max(R[2], x); R[3] = Math.max(R[3], z); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, a, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = ty; C[k * 3 + 1] = l; C[k * 3 + 2] = caldo(x, z); });
   m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere();
   m.onBeforeRender = (r, s, c, g) => g.setDrawRange(u.vicino ? 0 : NV * 3, (u.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3); group.add(m); (t.alb || (t.alb = [])).push(m);

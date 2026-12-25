@@ -5,6 +5,7 @@ import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from 
 import { buildScale } from './scale.js?v=gt67';
 import * as THREE from 'three';
 import { solidaA } from './solida.js?v=gt67';
+import { gemella, viaGemella } from './uniti.js?v=gt67';
 import { propGeos, umbrellaGeos } from './models.js?v=gt67';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt67';
 import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt67';
@@ -487,6 +488,7 @@ const sopra = (a, A, b, B) => {
   return Math.abs(dx * s + dz * k) < (A.L + B.L * K + B.W * S) / 2 + (A.two ? -0.1 : 0.25) && Math.abs(dx * k - dz * s) < (A.W + B.W * K + B.L * S) / 2 - 0.1;
 };
 const SPICCHIO = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];   // dove si prova il suolo sotto uno spicchio delle macchie di luce: il centro e i mezzi dei lati
+const cambia = (m, g) => { const v = m.geometry; m.geometry = gemella(g); viaGemella(v); };   // forma nuova a una mesh a istanze
 const FERMO = function (forza) { if (forza) THREE.Object3D.prototype.updateMatrixWorld.call(this, true); };
 export class World {
   constructor(scene, meta, far, M, opts) {
@@ -785,7 +787,7 @@ export class World {
           set = S.hi.get(c._v);
           if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
             const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
-            set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(part.geo, part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
+            set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(gemella(part.geo), part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
               if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); m.matrixAutoUpdate = false; S.group.add(m); return m; });
             S.hi.set(c._v, set);
           }
@@ -804,7 +806,7 @@ export class World {
   get vicino() { return this.opts.bassa ? 23 : 41; }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   // k: è pronta solo la vicina di quel veicolo
-  rifaiAuto(k) { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { if (k === undefined) vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
+  rifaiAuto(k) { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { if (k === undefined) vehLo(S.items[0]._v).forEach((p, i) => { cambia(S.lo[i], p.geo); }); for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); } }
   // f(auto) per ogni auto in sosta entro r da un punto
   parkedIn(x, z, r, f) { let dd;   // f(auto, distanza)
     for (const t of this.tiles.values()) {
@@ -830,7 +832,7 @@ export class World {
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
     t.dead = true; this.aloni.vecchi = true; this.scene.remove(t.group);
-    t.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
+    t.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); viaGemella(o.geometry); } else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
     for (const [M, key, it] of t.spill || []) { const L = M.get(key); if (!L) continue; const i = L.indexOf(it); if (i >= 0) L.splice(i, 1); if (!L.length) M.delete(key); }
@@ -1346,7 +1348,7 @@ export class World {
       // geoList: [{geo, mat?, colored}] ; items: array
       if (!items.length) return []; const made = [];
       for (const part of geoList) {
-        const m = new THREE.InstancedMesh(part.geo, part.mat || this.M.inst, items.length);
+        const m = new THREE.InstancedMesh(gemella(part.geo), part.mat || this.M.inst, items.length);
         items.forEach((it, k) => {
           place(it, dummy); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); if (part.colored && colorFn) { colorFn(it, col); m.setColorAt(k, col); }
           const b = it._b; if (b) { b.parts.push([m, k]); if (b.parts.length === 1) { b.p0 = dummy.position.clone(); b.q0 = dummy.quaternion.clone(); b.s0 = dummy.scale.clone(); } }
