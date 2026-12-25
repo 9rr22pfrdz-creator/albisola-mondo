@@ -745,7 +745,8 @@ class Auto:
         p = s.T.get(k)
         for u in linee if p else (): t = x1 if hasattr(x1, '__len__') else np.linspace(0, x1, 40); q = s.S.punto(vista, np.stack([t, t * 0 + s.q(p['y'] + p['alto'] * u)], 1), vuoto=True); f.linea(q[~np.isnan(q).any(1)])
     def muso(s):
-        S, K, T = s.S, s.K, s.T; y0, y1 = s.gm[0][1], s.fd[-1][1]; yy = np.linspace(y0, y1, 60); ce = s.tagli(S.punto(s.VM, np.stack([0 * yy, yy], 1)) * [0, 1, 1], s.rm if not hasattr(s, 'smy') else [*s.rm, *s.smy]); ce[-1] = s.fd[-1]; ce[0] = s.gm[0]; n = K['passo']
+        S, K, T = s.S, s.K, s.T; y0, y1 = s.gm[0][1], s.fd[-1][1]; yy = np.linspace(y0, y1, 60); ce = s.tagli(S.punto(s.VM, np.stack([0 * yy, yy], 1)) * [0, 1, 1], s.rm if not hasattr(s, 'smy') else [*s.rm, *s.smy])
+        pe = S.punto(s.VM, np.stack([0 * ce[:, 1], ce[:, 1]], 1)) * [0, 1, 1]; k = np.abs(pe[:, 2] - ce[:, 2]) > .0012; ce[k] = pe[k]; ce[-1] = s.fd[-1]; ce[0] = s.gm[0]; n = K['passo']   # i punti presi in linea retta fra due campioni tagliano gli spigoli che passano in mezzo (muso_spigoli): tornano sulla pelle, o lì il labbro si spiana e il riflesso si rompe
         con = unisci(ce, s.fd[::-1], s.fa[::-1], s.fb1, s.c2, s.a1[::-1], s.gm[::-1]); f = Falda(S, s.VM, con, (.7, 1), pez=6, centro=True); f.unico = not K['fuga']; th = np.arange(0, 1.4, .085 * n)
         if K['pareti']: f.onda(S.labbro, .55)
         for q, vivo in getattr(s, 'sm', ()): f.linea(q, viva=vivo)
