@@ -5,6 +5,7 @@ import { arredoProps } from './arredo.js?v=gt67';
 import { cabinMesh, HERO_P } from './cabin.js?v=gt67';
 import { DN, LAMPS } from './daynight.js?v=gt67';
 import { aspetto } from './tinte.js?v=gt67';
+import { proiettore } from './proietta.js?v=gt67';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]
@@ -272,10 +273,10 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   const plate = (pts, d) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) s.lineTo(p[0], p[1]); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); };
   // "decalcomanie": griglie proiettate sulla carrozzeria (raycast), così fari e dettagli seguono le curve
   grp.updateMatrixWorld(true);
-  const RC = new THREE.Raycaster(); const DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0] };
+  const posa = proiettore(bg), DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0] };
   const hitZ = (dir, u, v) => { // f/r: (u,v)=(x,y); L/R: (u,v)=(z,y)
     const d = DIRS[dir], o = dir === 'f' ? [u, v, 4] : dir === 'r' ? [u, v, -4] : dir === 'L' ? [4, v, u] : [-4, v, u];
-    RC.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); const h = RC.intersectObject(body, false)[0]; return h ? h.point : null; };
+    return posa(o, d); };
   const decal = (f, nu, nv, dir, mat, off = 0.006) => {
     const P = [], I = [], d = DIRS[dir]; let last = null;
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {

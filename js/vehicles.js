@@ -10,6 +10,7 @@ import { segnaRuota, perTraffico } from './ruote.js?v=gt67';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt67';
 import { AIR_SHAPES, airGeo, airModel, airWarm } from './aerei.js?v=gt67';   // velivoli (gt59)
 import { VOLO } from './volo.js?v=gt67';
+import { proiettore } from './proietta.js?v=gt67';
 import { autoDi, quandoAuto, quandoGuidata, quandoVicina, haGuidata, haVicina, chiediGuidata, chiediVicina, provvisorio, scoccaAuto, alaDiSerie, lentiAuto, ruotaAuto, pinzaAuto, assiDi, cieloAuto, bordoAuto } from './auto.js?v=gt67';   // forme disegnate a parte (gt64)
 
 // ---- forme base. L lunghezza, W semilarghezza, hh muso, hb linea di cintura, hr tetto, dA base del parabrezza e dB inizio
@@ -413,10 +414,9 @@ function carModelGeo(P, hi, wheels = true) {
   const addGeo = (g, hex, pm = 0) => { const q = g.index ? g.toNonIndexed() : g; q.computeVertexNormals(); const p = q.attributes.position.array, n = q.attributes.normal.array, c = lin(hex);
     for (let i = 0; i < p.length; i++) { L.p.push(p[i]); L.n.push(n[i]); } for (let i = 0; i < p.length / 3; i++) { L.c.push(c.r, c.g, c.b); L.m.push(pm); } };
   // decalcomanie proiettate sulla scocca
-  const body = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); body.updateMatrixWorld(true);
-  const RC = new THREE.Raycaster(); const DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0], t: [0, -1, 0] };
+  const posa = proiettore(bg), DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0], t: [0, -1, 0] };
   const hitP = (dir, u, v) => { const dd = DIRS[dir], o = dir === 'f' ? [u, v, F + 2] : dir === 'r' ? [u, v, R - 2] : dir === 'L' ? [4, v, u] : dir === 'R' ? [-4, v, u] : [u, 6, v];
-    RC.set(new THREE.Vector3(...o), new THREE.Vector3(...dd)); const h = RC.intersectObject(body, false)[0]; return h ? h.point : null; };
+    return posa(o, dd); };
   const decal = (f, nu, nv, dir, hex, off = 0.008, pm = 0) => {
     const dd = DIRS[dir]; let last = null; const grid = [];
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
@@ -510,7 +510,7 @@ function carModelGeo(P, hi, wheels = true) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(L.n, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.setAttribute('pm', new THREE.Float32BufferAttribute(L.m, 1)); g.computeBoundingSphere(); g.userData.gStart = gStart; g.userData.cStart = gStart;
   if (giri.length) { g.userData.ruota = new Int16Array(L.m.length * 4); for (const q of giri) segnaRuota(g.userData.ruota, ...q); }
-  bg.dispose(); body.material.dispose();
+  bg.dispose();
   return g;
 }
 // quanto sono scuri i vetri: parabrezza chiaro, finestrini davanti un po' meno, dietro e lunotto fumé
