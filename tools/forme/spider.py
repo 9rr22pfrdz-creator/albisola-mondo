@@ -8,7 +8,7 @@ CERCHI = {
     'ferro_spider': dict(n=16, lati=16, mozzo=.66, dentro=.14, fuori=.19, tappo=.44, col=(176, 179, 183), lato=(44, 45, 48), bordo=(196, 199, 203), piatta=True, misure=dict(r=.30, larg=.17, quota=.60)),   # acciaio lucido forato, sedici fori e la coppa cromata
 }
 CROMO, TELA = (190, 193, 198), (40, 38, 38)
-MEZZO = dict(alto=.044, sporge=.046, raggio=.016, bombato=.006, col=CROMO, punta=.05)
+MEZZO = dict(alto=.052, sporge=.054, raggio=.019, bombato=.006, col=CROMO, punta=.05)
 TRATTI = {
     'spider': dict(
         base=dict(y0=.16, hr=1.25),
@@ -27,7 +27,7 @@ TRATTI = {
         piega=dict(z=[(-1.95, .555), (-1.4, .600), (-.7, .612), (0, .605), (.8, .592), (1.35, .570), (1.75, .530)], forte=.007, da=-1.95, a=1.75),
         spigoli=[dict(z=[(-1.95, .555), (-1.4, .600), (-.7, .612), (0, .605), (.8, .592), (1.35, .570), (1.75, .530)], forte=.011, su=.050, giu=.045, da=-1.95, a=1.72, sfuma=.35)],
         fondo=.175,
-        cofano_filo=dict(d=[(.47, .110), (.6, .110), (.9, .108), (1.3, .108)], punti=[('t', .605, 1.42, .06), ('t', .520, 1.56, .08), ('t', .32, 1.72, .16), ('t', 0, 1.785)], punta=1.30, angolo=('t', .520, 1.56)),
+        cofano_filo=dict(fitto=.002, d=[(.47, .110), (.6, .110), (.9, .108), (1.3, .108)], punti=[('t', .605, 1.42, .06), ('t', .525, 1.56, .10), ('t', .36, 1.705, .18), ('t', .15, 1.775, .2), ('t', 0, 1.785)], punta=1.30, angolo=('t', .525, 1.56)),
         montante=[(-2.075, .09), (-.9, .08), (-.4, .05), (0, .045), (.25, .040), (.9, .040)], muso_giunto=44, muso_fuga=(.012, 0, .024), coda_giunto=130, coda_fuga=(.12, -.05),
         tetto_fine=-.625, dorso=1, viste=((-.7, 3.1), -1.0), creste=1,
         aperta=dict(bordo=[(1.30, .735), (1.55, .770), (1.9, .782), (2.4, .790), (2.9, .800), (3.2, .800), (3.5, .787), (3.77, .752), (3.98, .700), (4.15, .625)], bombe=.026, montante=[(-2.075, .10), (-.9, .08), (-.5, .055), (0, .030), (1.0, .030)],
@@ -39,7 +39,7 @@ TRATTI = {
             dict(q=[('t', 0, -.880), ('t', .38, -.870, .1), ('t', .56, -.835), ('t', .56, -.846), ('t', .38, -.883, .1), ('t', 0, -.893)], col=(22, 21, 21), giu=-.010, solo='minuti')],
         vetri=dict(sopra=[(-1.2, .05), (-.4, .05), (.1, .045), (.45, .040), (1.0, .040)], cornice=(.013, .013), montante=.03, telaio=.004, divisori=[]),
         porta=dict(y=.245, raggio=.06, arco=.05), maniglie=[(.15, .700)], maniglia_col=CROMO, sottoporta=(.215, .210),
-        specchio=dict(p=(.790, .885, .335), l=(.120, .100, .100), col=CROMO, uno=1),
+        specchio=dict(p=(.790, .885, .335), l=(.120, .100, .100), col=CROMO, uno=1, piede=(CROMO, .5)),
         muso_ap=[
             dict(ovale=(0, .340, .252, .072, 2.4), col=CROMO, giu=-.004, solo='fuga'),
             dict(ovale=(0, .340, .236, .058, 2.4), col=BOCCA, giu=.05, ombra=.7, lontana=1, stecche=[(.309, .011), (.340, .011), (.371, .011)], scol=CROMO, sgiu=.2),
@@ -47,12 +47,12 @@ TRATTI = {
             dict(q=[('d', .455, .338, .012), ('d', .625, .352, .015), ('d', .625, .312, .015), ('d', .455, .298, .012)], pm=20, col=(206, 112, 26), giu=.002)], targa_ant=(.216, .048),
         fari=[dict(ovale=(.592, .628, .085, .085), fondo='cromo', giu=.030, cornice=dict(larga=.011, sporge=.010, col=CROMO), pezzi=[
             dict(t='parabola', p=(.592, .624), r=.062, lontana=1), dict(t='palpebra', linea=[('d', .48, .678), ('d', .70, .684)], lato='su')])],
-        paraurti=[dict(dove='muso', y=.405, da=.265, fino=1.58, **MEZZO), dict(dove='coda', y=.405, da=.30, fino=-1.62, **MEZZO, rostri=dict(x=.335, largo=.055, alto=.13, sporge=.022))],
+        paraurti=[dict(dove='muso', y=.405, da=.265, fino=1.58, **MEZZO), dict(dove='coda', y=.405, da=.30, fino=-1.62, **MEZZO, rostri=dict(x=.330, largo=.046, alto=.105, sporge=.018))],
         coda_ap=[],
         fanali=[dict(q=[('r', .400, .560, .015), ('r', .560, .572, .02), ('r', .600, .540, .02), ('r', .580, .488, .02), ('r', .405, .478, .015)], sporge=.016, pezzo=0, col=(196, 18, 24), strisce=[dict(q=[('r', .505, .560, .006), ('r', .556, .564, .02), ('r', .590, .538, .02), ('r', .572, .496, .02), ('r', .505, .490, .006)], col=(214, 110, 26), pm=20)])],
         targa_post=dict(y=.385, tasca=[('r', 0, .450), ('r', .27, .448, .02), ('r', .28, .322, .02), ('r', 0, .320)], pm=1, col=BIANCO),
         scarico=[dict(x=-.26, y=.215, z=.055, r=.024, giu=.1, vicina=1)], sportellino=(-1.28, .69, .050),
-        interni=dict(poggiatesta=0, sedile=(134, 84, 52), bordi=(160, 108, 72), pannello=(112, 70, 44), inserto=(134, 84, 52), bracciolo=(50, 40, 38), plancia=(40, 39, 39), fondo=(40, 36, 34), volante=(122, 76, 40)),
+        interni=dict(poggiatesta=0, sedile=(134, 84, 52), bordi=(160, 108, 72), pannello=(112, 70, 44), inserto=(134, 84, 52), bracciolo=(50, 40, 38), plancia=(54, 51, 50), fondo=(40, 36, 34), volante=(122, 76, 40)),
         ruota='ferro_spider', larga_ruota=.17, ruota_dentro=(.130, .110), luce=.052, posti=2, canalina=0,
-        guidata=dict(torce=6, corda=.017, tol=.0036, passo=1.8, arco=17, piega=(-.05, -.022, .022, .055), file=(.26, .36, .46, .74)), vicina=dict(torce=22, corda=.058), lontana=dict(piatta=True, tol=.055, corda=.14)),
+        guidata=dict(torce=6, corda=.015, tol=.0026, passo=1.35, arco=17, piega=(-.05, -.022, .022, .055), file=(.26, .36, .46, .74)), vicina=dict(torce=22, corda=.058), lontana=dict(piatta=True, tol=.055, corda=.14)),
 }
