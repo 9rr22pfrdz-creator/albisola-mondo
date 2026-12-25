@@ -90,7 +90,7 @@ class Riporti:
         s.lo or a.get('chiuso') and gira([C(x0, r), C(x0, r - a['chiuso'])], lambda p: np.array([1., 0, 0]), col=VANO, buio=.5)
         for i in (0, -1) if not s.lo else (): q = [C(x, h)[i] for x, h in ((x0, r), (x1, r), (x1, r - sp), (x0, r - sp))]; t = np.array([(q[0], q[1], q[2]), (q[0], q[2], q[3])]); tg = (C(x0, r)[0] - C(x0, r)[1]) * (1 if i == 0 else 1); tg = tg if i == 0 else C(x0, r)[-1] - C(x0, r)[-2]; s.metti(a, t if np.cross(t[0, 1] - t[0, 0], t[0, 2] - t[0, 0]) @ tg > 0 else t[:, ::-1])
     def gomma(s, a, d):
-        c = np.array(a['c'], float) + d; r, h, fo, m = a['r'], a['l'] / 2, a.get('foro', .58), 24 if s.hi else 8 if s.lo else 14; k = 'xyz'.index(a.get('asse', 'x')); u, v = (k + 1) % 3, (k + 2) % 3; w = np.arange(m) / m * 2 * math.pi
+        c = np.array(a['c'], float) + d; r, h, fo, m = a['r'], a['l'] / 2, a.get('foro', .58), 18 if s.hi else 8 if s.lo else 10; k = 'xyz'.index(a.get('asse', 'x')); u, v = (k + 1) % 3, (k + 2) % 3; w = np.arange(m) / m * 2 * math.pi
         def cer(q, x): g = np.zeros((m, 3)); g[:, k] = x; g[:, u] = q * np.cos(w); g[:, v] = q * np.sin(w); return g + c
         G = np.array([cer(q * r, x * h) for q, x in ((fo, -.9), (.80, -1), (.985, -.82), (1, -.7), (1, .7), (.985, .82), (.80, 1), (fo, .9))[slice(None) if s.hi else slice(1, 7, 1)]][::1 if s.hi else 1]); T = rete(G, True); q = T[len(T) // 2]; T = T if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - c) > 0 else T[:, ::-1]; s.metti({**a, 'col': a['col'] if a['col'] != PLAST else (24, 24, 25)}, T, liscia=50)
         if a.get('disco'):
