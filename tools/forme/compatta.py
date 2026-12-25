@@ -81,24 +81,25 @@ SHAPES['libeccio_c'] = {**SHAPES['compatta'], 'hr': 1.445, 'y0': .14, 'wr': .32}
 CERCHI['girandola7'] = dict(lati=16, n=7, mozzo=.27, dentro=.150, fuori=.215, gira=.20, cava=.016, col=(50, 52, 56), lato=(24, 24, 26), smusso=(182, 185, 190), bordo=(58, 60, 64), misure=dict(r=.32, larg=.235, quota=.77, pinza=(176, 20, 26)))
 TRATTI['libeccio_c'] = variante(TRATTI['compatta'],
     luce=.038, archi=(.018, .036, .046), gonna=dict(y=.270, fuori=.036), sottoporta=(.286, .286), porta=dict(y=.318),
-    # sopra lo spigolo a mezza faccia è la sorella; sotto è un altro paraurti: due montanti in piedi fra la rete e le prese, l'angolo quadro e lo spoiler che esce
+    # sopra lo spigolo a mezza faccia è la sorella; sotto è un altro paraurti: la bocca aperta fino al labbro nero, due montanti in piedi, e fuori dai montanti tre tagli che lasciano tre lame in tinta e girano l'angolo
     muso=[(.12, .06), (.16, .024), (.20, -.004), (.232, -.010), (.262, .012), (.31, .020), (.38, .020), (.44, .016), (.52, .010), (.60, .006), (.66, .028), (.72, .048),  (.76, .062), (.80, .090), (.85, .17), (.92, .34)],
     muso_angolo=[(.2, .05), (.5, .07), (.8, .13)],
     muso_pianta=[(.22, [(0, 0, .20), (.50, .026, .03), (.80, .080, .02), (.91, .20)]), (.46, [(0, 0, .20), (.48, .030, .05), (.79, .098, .02), (.91, .215)]), (.60, [(0, 0, .20), (.47, .032, .08), (.78, .102, .025), (.91, .225)]), (.76, [(0, 0, .20), (.45, .050, .10), (.70, .150, .05), (.88, .33)])],
-    muso_spigoli=[*TRATTI['compatta']['muso_spigoli'][:2], dict(p=[(0, .226), (.55, .230), (.88, .262)], forte=.022, su=.045, giu=.03), dict(p=[(.535, .265), (.507, .52)], forte=.028, dentro=.055, fuori=.12, sfuma=(.06, .09))],
+    muso_spigoli=[*TRATTI['compatta']['muso_spigoli'][:2], dict(p=[(0, .226), (.55, .230), (.88, .262)], forte=.022, su=.045, giu=.03), dict(p=[(.535, .265), (.507, .52)], forte=.028, dentro=.055, fuori=.12, sfuma=(.06, .16))],
     muso_fuga=(.012, 0, .024, 1),
-    fari=[dict(q=[('d', .405, .748), ('d', .62, .766, .04), ('f', 1.80, .800, .025), ('f', 1.85, .705, .03), ('d', .64, .644, .06), ('d', .405, .655)], fondo='nero', giu=.036, pezzi=[
-        dict(t='lente', p=(.505, .702), r=.032, lati=12), dict(t='lente', p=(.640, .712), r=.032, lati=12),
-        dict(t='guida', lungo=(('d', .415, .66), ('f', 1.845, .76), ('d', .60, .65)), dentro=.011, largo=.012, lontana=1)])],
+    fari=[dict(q=[('d', .398, .738), ('d', .62, .772, .04), ('f', 1.780, .812, .02), ('f', 1.850, .712, .03), ('d', .66, .640, .05), ('d', .398, .664)], fondo='nero', giu=.036, pezzi=[
+        dict(t='lente', p=(.520, .706), r=.038, lati=12), dict(t='lente', p=(.665, .716), r=.038, lati=12),
+        dict(t='guida', lungo=(('d', .415, .665), ('f', 1.845, .775), ('d', .60, .65)), dentro=.010, largo=.013, lontana=1)])],
     muso_ap=[
-        dict(q=[('d', 0, .216), ('d', .56, .220), ('f', 1.58, .240), ('f', 1.58, .135), ('d', 0, .135)], col=LUCIDO, tutto=1),
-        dict(q=[('d', 0, .748), ('d', .394, .748, .01), ('d', .394, .656, .01), ('d', 0, .655)], col=LUCIDO, giu=.004, lontana=1),
-        dict(q=[('d', 0, .738), ('d', .112, .738), ('d', .108, .666), ('d', 0, .665)], col=BOCCA, giu=.026, ombra=.6, stecche=[(.702, .007)], scol=GRIGLIA),
-        dict(q=[('d', .136, .738), ('d', .384, .738), ('d', .384, .667), ('d', .132, .666)], col=BOCCA, giu=.026, ombra=.6, stecche=[(.702, .007)], scol=GRIGLIA),
-        dict(aste=[(.123, .010, .660, .744)], col=(126, 129, 134), giu=.001, solo='fuga'),
-        dict(q=[('d', 0, .470), ('d', .470, .468, .02), ('d', .500, .286, .02), ('d', 0, .282)], col=(46, 48, 52), giu=.030, ombra=.45, lontana=1, rombi=(.114, .068, .0065)),
-        dict(q=[('d', .552, .480, .015), ('d', .765, .512, .015), ('d', .772, .330), ('d', .73, .288), ('d', .578, .284, .02)], col=BOCCA, giu=.034, ombra=.8, lontana=1, stecche=[(.345, .020), (.420, .020)], scol=(70, 72, 77), sgiu=.10, freccia=.05),
-        dict(q=[('d', 0, .250), ('d', .56, .254), ('f', 1.70, .282), ('f', 1.70, .270), ('d', .56, .242), ('d', 0, .238)], col=ROSSO, giu=-.002, solo='fuga'),
+        dict(q=[('d', 0, .240), ('d', .56, .244), ('f', 1.58, .262), ('f', 1.58, .135), ('d', 0, .135)], col=LUCIDO, tutto=1),
+        dict(q=[('d', 0, .748), ('d', .392, .748), ('d', .392, .654), ('d', 0, .653)], col=LUCIDO, giu=.004, lontana=1),   # una fascia nera sola da faro a faro, con dentro una rete bassa
+        dict(q=[('d', 0, .732), ('d', .372, .732, .012), ('d', .372, .670, .012), ('d', 0, .669)], col=(52, 54, 58), giu=.022, ombra=.5, rombi=(.058, .036, .005)),
+        dict(q=[('d', 0, .468), ('d', .455, .466, .02), ('d', .505, .252), ('d', 0, .248)], col=(46, 48, 52), giu=.034, ombra=.5, lontana=1, rombi=(.114, .068, .0065)),
+        dict(q=[('d', .562, 0.300), ('d', .775, 0.314), ('f', 1.755, 0.334), ('f', 1.765, 0.364), ('d', .775, 0.347), ('d', .548, 0.334)], col=BOCCA, giu=.030, ombra=.7),
+        dict(q=[('d', .562, 0.364), ('d', .775, 0.378), ('f', 1.755, 0.398), ('f', 1.765, 0.428), ('d', .775, 0.411), ('d', .548, 0.398)], col=BOCCA, giu=.030, ombra=.7),
+        dict(q=[('d', .562, 0.428), ('d', .775, 0.442), ('f', 1.755, 0.462), ('f', 1.765, 0.492), ('d', .775, 0.475), ('d', .548, 0.462)], col=BOCCA, giu=.030, ombra=.7),
+        dict(q=[('d', .556, .310), ('d', .775, .330), ('f', 1.755, .360), ('f', 1.765, .480), ('d', .775, .465), ('d', .548, .452)], col=(44, 45, 50), solo='lontana', lontana=1),   # da lontano i tre tagli sono una macchia sola
+        dict(q=[('d', 0, .222), ('d', .56, .226), ('f', 1.70, .250), ('f', 1.70, .238), ('d', .56, .214), ('d', 0, .210)], col=ROSSO, giu=-.002, solo='fuga'),
     ], targa_ant=(.530, .055),
     coda_ap=[
         dict(q=[('r', 0, .352), ('r', .44, .352, .04), ('r', .52, .318, .04), ('r', .74, .330, .03), ('f', -1.80, .30, .03), ('f', -1.80, .135), ('r', 0, .135)], col=LUCIDO, giu=.012, lontana=1),
