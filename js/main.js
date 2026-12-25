@@ -413,7 +413,7 @@ function crashFx(e) {
   const dv = Math.max(e.dvP, e.dvC); if (dv < 1.2) return;
   if (crashCD <= 0) { audio.thud(Math.min(5, 0.8 + dv * 0.45)); if (dv > 6) audio.smash(dv, 0.16); crashCD = 0.12; }
   if (dv > 7) FX3.sparks(e.px, car.y + 0.6, e.pz, Math.round(dv), car.u * Math.sin(car.yaw) * 0.3, car.u * Math.cos(car.yaw) * 0.3);
-  if (dv > 8) { const { px, pz } = e; LAV.fra(2, () => crowd.alarm(px, pz, 10 + dv, 0.6)); }   // un botto forte spaventa chi è vicino (gt67: un attimo dopo, non nello stesso fotogramma del colpo)
+  if (dv > 8) { const { px, pz } = e; LAV.fra(6, () => crowd.alarm(px, pz, 10 + dv, 0.6)); }   // un botto forte spaventa chi è vicino (gt67: un attimo dopo, quando la lamiera è fatta)
   const sc = Math.max(e.dvP, (e.dvP + e.dvC) / 2); SPINTA.dai(-e.nx * sc, -e.nz * sc, SCOSSE());   // chi pesa di più rallenta poco, ma il botto si sente lo stesso
   hurtMe(e.px, e.pz, -e.nx, -e.nz, crashHp(e.dvP, NOW.veh));
   if (NOW.two && e.dvP > 4.5) fallOff(e.dvP / 12);
@@ -2154,10 +2154,11 @@ for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev,
 // e poco dopo l'inizio per quello che è nato nel frattempo
 const PROV = new Provini(scene), provaTutto = () => LAV.metti(() => PROV.giro(renderer, camera), ST.started ? 2 : 0, 'provini2'), prova = (G, al) => PROV.prepara(renderer, camera, PROV.raccogli(G, al));
 LAV.metti(function* () {
-  yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
+  world.fac.prepara(); yield; yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
   const cm = carMaterial(), W = new THREE.Group(), V = 'position:f3 normal:f3 pm:f1'; for (const m of [GLASS, GLASS_AEREI, LENTE, DMG_MATS[5]]) W.add(campione(m, V, 'r')); W.add(campione(cm, V + ' color:f3', 'rc'));
   for (const m of [DMG_MATS[2], DMG_MATS[3], DMG_MATS[4]]) W.add(campione(m, 'position:f3 normal:f3'));   // quello che si vede sotto un pezzo staccato
   for (const m of [new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })]) for (const o of ['', 'c', 'rc']) W.add(campione(m, 'position:f3 normal:f3 uv:f2', o));   // scatole e cilindri: armi, casse, soldi
+  W.add(campione(new THREE.MeshLambertMaterial({ map: world.M.deckAsph.map, transparent: true, depthWrite: false }), 'position:f3 normal:f3 uv:f2'));   // il posto auto di casa
   for (const m of CAMPI.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m);   // (gt59 campo)
   prova(PICK.scorte()); yield; prova(W); freeCarMat(cm);   // la vernice va in riserva: il suo shader resta vivo
 }, 0, 'provini');
@@ -2173,7 +2174,7 @@ function provaAuto(M) {
 }
 // (gt53) la vista dalle finestre delle case si disegna su un'altra tela, con altri shader: (gt67) si preparano a tappe a gioco fermo o avvicinandosi a un portone, non
 // tutti insieme appena si gioca (erano 86 programmi in un colpo)
-const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT()), pr, 'vista');
+const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT(), [world.campioni()]), pr, 'vista');
 // (gt52) i modelli dei veicoli si preparano uno per volta: di filato con la schermata d'inizio o il gioco in pausa, poi a pezzetti in fondo ai
 // fotogrammi (js/lavori.js: uguale in tutti i browser). Prima la mia auto coi suoi danni e una prova a vuoto dei colpi: il primo urto trova
 // geometrie e codice già caldi
@@ -2182,7 +2183,11 @@ LAV.metti(function* () {
   const auto = VEHICLES.filter((v) => !v.hero && !v.two && !v.P.air && !v.boat && !v.plane).sort((a, b) => (b.tw || 0) - (a.tw || 0)), campioni = [auto.find((v) => !autoDi(v.P)), auto.find((v) => autoDi(v.P) && !haVicina(v.P) && !haGuidata(v.P))];
   for (const v of campioni) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } prova(N.group); } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
 }, 0, 'prove');
-for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2); vistaPronta(3);
+for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2);
+// nel traffico ogni veicolo è disegnato a istanze, con ruote e luci sue: un tipo per ogni forma dei dati si mette in scena subito (vuoto), e si prova con gli altri
+LAV.metti(function* () { const V = new Set(); for (const v of VEHICLES) { if (!(v.tw > 0) || v.hero || v.boat || v.plane || v.P.air) continue; for (const { geo, mat } of vehTraffic(v.i)) { const A = geo.attributes, s = Object.keys(A).sort().map((n) => n + A[n].array.constructor.name + A[n].itemSize).join(); if (V.has(s)) continue; V.add(s); traffic.shape(v.i);
+  const q = new THREE.InstancedMesh(geo, mat, 1); q.setColorAt(0, new THREE.Color(1, 1, 1)); q.castShadow = q.receiveShadow = true; prova(q); q.dispose(); } yield; }   // ferme: in sosta e alle rastrelliere
+  if (!traffic.beams) (traffic.beams = traffic.makeBeams()).visible = false; yield* PROV.giro(renderer, camera); }, 2, 'traffico'); vistaPronta(3);
 // chi preme «Gioca» appena compare trova i preparativi a metà: si finiscono qui, un secondo o due (mai più di quattro), e non a scatti in partita
 let premuto = 0;
 function startGame() {

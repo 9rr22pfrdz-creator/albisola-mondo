@@ -29,14 +29,14 @@ export class Provini {
   // con `al` si prende la forma dell'oggetto e il materiale dato (la carrozzeria bruciata: stessi pezzi, altra vernice)
   raccogli(radice, al = null, fatti = this.fatti) {
     const nuovi = []; radice.traverse((o) => {
-      if (!(o.isMesh || o.isPoints || o.isLine) || o.userData.provino || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position) return; const L = disposizione(o.geometry), ist = o.isBatchedMesh ? 'B' : o.isInstancedMesh ? (o.instanceColor ? 'IC' : 'I') : '';
+      if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || o.userData.provino || o.isSkinnedMesh || !o.geometry || !o.geometry.attributes.position) return; const L = disposizione(o.geometry), ist = o.isBatchedMesh ? 'B' : o.isInstancedMesh ? (o.instanceColor ? 'IC' : 'I') : '';
       for (const m of [].concat(al || o.material)) {
         if (!m || (!m.visible && m.blending !== THREE.AdditiveBlending)) continue; const pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '', tipo = m.isShaderMaterial ? m.id : m.type + m.side + m.transparent + m.vertexColors + !!m.map + !!m.normalMap + !!m.emissiveMap + !!m.alphaMap + !!m.envMap + m.fog + m.toneMapped + m.flatShading + (m.clearcoat > 0) + m.alphaTest + m.blending + m.forceSinglePass + (/^(on|function|\()/.test(pk) && pk.length > 60 ? m.id : pk);
-        const k = [tipo, L, ist, o.receiveShadow, o.castShadow && (o.customDepthMaterial ? o.customDepthMaterial.id : 1), o.isPoints ? 'P' : o.isLine ? 'L' : ''].join('|'); if (fatti.has(k)) continue; fatti.add(k);
+        const k = [tipo, L, ist, o.receiveShadow, o.castShadow && (o.customDepthMaterial ? o.customDepthMaterial.id : 1), o.isPoints ? 'P' : o.isLine ? 'L' : o.isSprite ? 'S' : ''].join('|'); if (fatti.has(k)) continue; fatti.add(k);
         let g = this.geo.get(L); if (!g) this.geo.set(L, g = geoFinta(o.geometry));
         // un materiale spento (le luci, di giorno) si prova con un suo doppione acceso: stesse proprietà, stesso programma, e l'originale resta spento
         const M = m.visible ? m : Object.create(m, { visible: { value: true, writable: true } });
-        const p = ist === 'B' ? vetri(g, M) : o.isInstancedMesh ? new THREE.InstancedMesh(g, M, 1) : o.isPoints ? new THREE.Points(g, M) : o.isLine ? new THREE.Line(g, M) : new THREE.Mesh(g, M);
+        const p = ist === 'B' ? vetri(g, M) : o.isInstancedMesh ? new THREE.InstancedMesh(g, M, 1) : o.isPoints ? new THREE.Points(g, M) : o.isLine ? new THREE.Line(g, M) : o.isSprite ? new THREE.Sprite(M) : new THREE.Mesh(g, M);
         if (ist === 'IC') p.setColorAt(0, new THREE.Color(1, 1, 1)); p.receiveShadow = o.receiveShadow; p.castShadow = o.castShadow; if (o.customDepthMaterial) p.customDepthMaterial = o.customDepthMaterial;
         p.frustumCulled = false; p.position.set(0, -9e4, 0); p.updateMatrix(); p.matrixAutoUpdate = false; p.matrixWorldNeedsUpdate = true; p.userData.provino = true; nuovi.push(p);
       }
@@ -50,8 +50,9 @@ export class Provini {
   // tutto quello che c'è in scena, un figlio per tappa
   *giro(renderer, camera) { for (const c of this.scene.children.slice()) { const n = this.raccogli(c); if (!n.length) { yield; continue; } for (let i = 0; i < n.length; i += 4) { this.prepara(renderer, camera, n.slice(i, i + 4)); yield; } } }
   // gli stessi materiali per un'altra tela (il cubo della vista dalle finestre: altra uscita dei colori, altri shader), solo compilati, uno per tappa
-  *vista(renderer, camera, tela) {
-    for (const c of this.scene.children.slice()) {
+  // altri: campioni di quello che in scena non c'è ancora
+  *vista(renderer, camera, tela, altri = []) {
+    for (const c of this.scene.children.concat(altri)) {
       const n = this.raccogli(c, null, this.viste); for (const p of n) { const W = new THREE.Scene(), prima = renderer.getRenderTarget(); W.add(p); try { renderer.setRenderTarget(tela); renderer.compile(W, camera, this.scene); } finally { renderer.setRenderTarget(prima); } if (p.isInstancedMesh) p.dispose(); yield; }
       yield;
     }
