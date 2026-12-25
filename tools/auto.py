@@ -39,6 +39,8 @@
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, spesse, col; lontana=0: non nella lontana): come sono fatti archi e barre, quando la forma ha clad e rails
 #   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli); paratia=z: una parete scura di traverso, che chiude la vista da un passaruota all'altro
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
+#   scarico_comprato [dict(x, y, r[, doppio=1])]: dove l'officina monta il terminale comprato, se quello di serie sta nascosto sotto il paraurti o è solo disegnato; quanto sporge lo dà la lamiera. Senza: al posto di quelli di `scarico`
+#   vetro_lontano=0: il parabrezza della lontana tiene ai bordi la luce del cofano e del tetto (le forme fatte prima di gt68); di norma prende la sua, se no nei triangoli grandi resta uno spicchio chiaro
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None). Un terminale di scarico con vicina=1 c'è anche nel modello vicino (le sportive, che da dietro si riconoscono da lì)
 # Voci per le forme basse, a coda spiovente, a tre volumi e senza tetto (tutte facoltative; chi non le scrive resta com'era):
 #   gobbe    [dict(x, piatta, largo, alta=[(z, h)...])]: creste (o avvallamenti, h < 0) in lungo su cofano, tetto e dietro i sedili: cima piatta larga il doppio di `piatta` attorno a x, che muore in `largo`;
@@ -76,7 +78,7 @@ from pacchi import impacca
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""giri_archi base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto muso_pianta muso_spigoli fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
-    muso_ap targa_ant faro_dentro fari mezzeria mezzo_punti coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
+    muso_ap targa_ant faro_dentro fari mezzeria mezzo_punti coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro scarico_comprato vetro_lontano luce ala guidata vicina lontana
     passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
@@ -556,7 +558,11 @@ class Auto:
         pa = unisci(s.cv[::-1], s.asse(s.cv[0][2], s.vs[0][2], S, (zz[i],) if i else ()), s.vs, s.pi[::-1]); f = Falda(S, AL, pa, (1, .8), pm=0, col=LUCIDO, centro=True); s.semina(f, AL, X, np.arange(round(S.F - P['dB'] - .11, 4), S.F - P['dA'] + .19, .15 * n), .05 * n)
         x1 = np.linspace(0, 1, 16); zb = P['dA'] + .045; k = lambda x: T['vetro_curva'] * (x / P['W'])**2; xa = np.interp(S.F - zb - .10, s.pi[::-1, 2], s.pi[::-1, 0]) - .026; b = S.punto(AL, np.stack([xa * x1, S.F - zb - k(xa * x1)], 1)); t = s.vs[-1]; xt = t[0] - .022; c = S.punto(AL, np.stack([xt * x1, s.zv + .024 - k(xt * x1)], 1)); m = s.pi; m = m[(m[:, 2] < b[-1][2] - .02) & (m[:, 2] > c[-1][2] + .02)] - [.024, 0, 0]; m = S.punto(AL, m[:, [0, 2]]) if len(m) else m
         if K['minuti']: f.regione(np.concatenate([s.cv[:-1], S.punto(AL, np.stack([xa * x1, S.F - zb + .018 - k(xa * x1)], 1))[::-1]]), col=NERO)
-        if K.get('lontana'): f = Falda(S, AL, pa, (1, .8), pm=10, col=VETRO, centro=True); f.fai(s.Z)
+        if K.get('lontana'):
+            f = Falda(S, AL, pa, (1, .8), pm=10, col=VETRO, centro=True); a = len(s.Z.p); f.fai(s.Z); cu = lambda x: T['vetro_curva'] * (x / P['W'])**2
+            for q, m in zip(s.Z.p[a:], s.Z.n[a:]) if T.get('vetro_lontano', 1) else ():   # ai bordi la luce del vetro, presa 15 cm più dentro, e non quella del cofano o del tetto: con due triangoli grandi restava uno spicchio chiaro
+                g = q.reshape(-1, 3); x = np.abs(g[:, 0]); zb = S.F - P['dA'] - .045 - cu(x) - .15; zt = s.zv - cu(x) + .12; zb = np.where(g[:, 2] > zb, zb, zt); j = np.where((g[:, 2] > zb) == (zb != zt))[0]
+                if len(j): w = S.normale(S.punto(AL, np.stack([np.minimum(x[j], .85 * x.max()), zb[j]], 1))); w[:, 0] *= np.where(g[j, 0] < 0, -1, 1); w[x[j] < 1e-6, 0] = 0; m.reshape(-1, 3)[j] = w / np.linalg.norm(w, axis=1)[:, None]
         else:
             s.vb = b; f.regione(unisci(s.sf(b), m, s.sf(c)[::-1]), pm=10, col=VETRO)
             if K['minuti']: g = S.punto(AL, np.stack([(xt - .012) * x1, s.zv + .024 + .115 - k(xt * x1)], 1)); f.linea(s.sf(g))

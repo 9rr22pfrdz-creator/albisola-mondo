@@ -8,7 +8,7 @@ SHAPES['utilitaria_s'] = {**SHAPES['utilitaria'], 'hr': 1.44, 'y0': .14, 'wr': .
 # ---- tratti: quote y da terra; z misurate come in SHAPES (d = distanza dal muso, e = dalla coda) o assolute dove è scritto; larghezze in quote di W
 TRATTI = {
     'utilitaria': dict(
-        base=dict(y0=.17, hr=1.47),
+        base=dict(y0=.17, hr=1.47), vetro_lontano=0,
         cintura=[(-1.95, 1.128), (-1.3, 1.088), (-.32, 1.014), (.5, .955), (1.0, .920), (2.0, .85)],                   # z, y: filo basso dei vetri
         fianco=[(.13, .885), (.17, .928), (.215, .964), (.26, .981), (.31, .984), (.37, .980), (.46, .984), (.58, .996), (.70, 1.0), (.80, .997), (.88, .985), (.94, .966), (1.0, .938), (1.06, .904), (1.2, .836), (1.35, .756), (1.47, .686), (1.65, .57)],   # y (con la cintura a 1), larghezza
         pianta=[(-2.01, .95), (-1.6, .982), (-1.2, 1.0), (-.3, 1.0), (.6, .996), (1.2, .984), (1.6, .955), (2.01, .90)],   # z: quanto si stringe in pianta

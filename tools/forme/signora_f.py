@@ -15,7 +15,7 @@ def avanti(o, dz):   # sposta in avanti le quote prese dal mezzo dell'auto: il m
 _B['vaniglia']['vetri'] = {k: v for k, v in _B['vaniglia']['vetri'].items() if k not in ('coda', 'fine')}   # il terzo vetro è un altro
 # quello che è della familiare e non della casa: tetto, profilo e pianta della coda, lunotto, portellone, barre
 _f = dict(
-    base=dict(y0=.145, hr=1.455),
+    base=dict(y0=.145, hr=1.455), vetro_lontano=1,
     pianta_alta=[(-2.35, .835), (-1.9, .895), (-1.4, .945), (-.8, .980), (0, 1.0), (.5, .988), (1.0, .955), (1.6, .915), (2.35, .83)],
     tetto=[(1.15, .826), (1.35, .930), (1.6, 1.068), (1.85, 1.203), (2.1, 1.328), (2.30, 1.413), (2.50, 1.449), (2.74, 1.459), (3.05, 1.459), (3.35, 1.451), (3.65, 1.434), (3.90, 1.414), (4.10, 1.394), (4.35, 1.360), (4.7, 1.30)],
     tetto_bombe=.046, tetto_fine=-1.70, dorso=None, coperchio=None, spigolo_coda=None, viste=None,
