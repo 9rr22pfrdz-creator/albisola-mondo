@@ -11,9 +11,10 @@ from auto_base import *
 from auto_tinte import *
 FI, RE, AL = Vista('fianco'), Vista('dietro'), Vista('alto')
 SUE = 'da orlo angolo giu_angolo sponda spessa piano vasca col_orlo dentro nervi prismi traverse'.split()
-def prisma(Z, sez, x0, x1, **k):   # una sezione (z, y) qualunque tirata lungo x, chiusa ai due capi (non sulla mezzeria)
+def prisma(Z, sez, x0, x1, lo=False, **k):   # una sezione (z, y) qualunque tirata lungo x, chiusa ai due capi (non sulla mezzeria); da lontano senza le facce davanti e sotto, contro la cabina e sul bordo
     s = np.array(sez, float); q = np.roll(s, -1, 0); s = s if (s[:, 0] * q[:, 1] - q[:, 0] * s[:, 1]).sum() > 0 else s[::-1]; A, B = [np.array([(x, y, z) for z, y in s]) for x in (x0, x1)]; n = len(s)
-    for i in range(n): j = (i + 1) % n; Z.quad(A[i], B[i], B[j], A[j], **k)
+    for i in range(n):
+        j = (i + 1) % n; dz, dy = s[j] - s[i]; lo and (dz > abs(dy) or dy > abs(dz) * 2 and s[i][0] > s[:, 0].mean()) or Z.quad(A[i], B[i], B[j], A[j], **k)
     from mathutils import Vector; from mathutils.geometry import tessellate_polygon
     for a, b, c in tessellate_polygon([[Vector((z, y, 0)) for z, y in s]]):
         if (s[b][0] - s[a][0]) * (s[c][1] - s[a][1]) - (s[b][1] - s[a][1]) * (s[c][0] - s[a][0]) < 0: b, c = c, b
@@ -46,8 +47,7 @@ def letto(s):
     pa = s.T.get('passaruota', .405); xi = round(P['W'] - (pa[1] if isinstance(pa, (tuple, list)) else pa), 4); b.arco_(np.concatenate([b.a3, b.a4[1:]]), S.zp, xi)
     # sotto: il bordo che gira in dentro e il fondo scuro, come nelle altre
     y1 = yb + .02; zr, re = S.zp, S.arco; X = round(P['W'] - .125, 4)
-    if lo: b.Z.quad((0, y1, min(za_, zb_)), (0, y1, -F + .15), (X - .05, y1, -F + .25), (X, y1, min(za_, zb_)), pm=0, col=NERO, buio=.5)
-    else:
+    if not lo:
         k = dict(pm=0, col=SOTTO, buio=.8); gc = sfoltisci(b.gc[::-1], .03); q = np.stack([gc[:, 0] * .93, 0 * gc[:, 0] + y1, gc[:, 2] + np.minimum(zr - re + .01 - gc[:, 2], .20)], 1); b.Z.rete(np.stack([q, gc]), pez=7, **k); b.Z.rete(np.stack([np.stack([np.minimum(q[:, 0], xi), q[:, 1], 0 * q[:, 0] + zr - re + .01], 1), q]), **k)
         o = sfoltisci(so, .03); b.Z.rete(np.stack([np.stack([0 * o[:, 0] + xi, 0 * o[:, 0] + y1, o[:, 2]], 1), o]), **k); b.Z.quad((0, y1, zb_), (0, y1, zr - re), (xi, y1, zr - re), (xi, y1, zb_), **k)
     vano(s, b, L, t, h, zt, max(za_, zb_), fr); s.fanali_ += b.fanali_; s.letto = b
@@ -57,12 +57,13 @@ def gira(Z, q, punto, segno=1):   # versa una zuppa nell'altra girando ogni pezz
         if (n * (np.array(punto, float) - p.mean(1))).sum() * segno < 0: q.p[i], q.n[i], q.c[i], q.b[i] = p[:, ::-1], -q.n[i][:, ::-1], q.c[i][:, ::-1], q.b[i][:, ::-1]
     Z.unisci(q)
 def vano(s, b, L, t, h, zt, z1, fr):   # l'orlo, le pareti di dentro, il pavimento, i passaruota, la faccia di dentro della sponda
-    K, S, P = s.K, b.S, s.P; hi, lo = K['minuti'], K.get('lontana'); w = L['spessa']; yp = b.q(L['piano']); xs = L['sponda'][0]; tinta = dict(pm=1); lamiera = L['col_orlo'] is None or lo; co = tinta if L['col_orlo'] is None else dict(pm=0, col=L['col_orlo']); de = dict(pm=1) if L['dentro'] is None else dict(pm=0, col=L['dentro'])
+    K, S, P = s.K, b.S, s.P; hi, lo = K['minuti'], K.get('lontana'); w = 0 if lo else L['spessa']; yp = b.q(L['piano']); xs = L['sponda'][0]; tinta = dict(pm=1); lamiera = L['col_orlo'] is None or lo; co = tinta if L['col_orlo'] is None else dict(pm=0, col=L['col_orlo']); de = dict(pm=1) if L['dentro'] is None else dict(pm=0, col=L['dentro'])
     M = b.sf(t); M = M[[0, len(M) // 2, -1]] if lo else M; zi = zt + w; z0 = float(M[0][2]); q = z0 - w; Mz = np.interp(np.clip(M[:, 2], zi, q), M[::-1, 2], M[::-1, 0]); D = np.stack([Mz - w, M[:, 1], np.clip(M[:, 2], zi, q)], 1); X = float(D[:, 0].min()) - .012; cen = (0, h, (zi + q) / 2); su, dentro_, fuori = Zuppa(), Zuppa(), Zuppa()
     # il bordo in alto: lamiera piegata, o un mancorrente di plastica che la copre
-    if lamiera: su.rete(np.stack([M, D], 1), **co)
+    if lo: pass   # da lontano pareti senza spessore
+    elif lamiera: su.rete(np.stack([M, D], 1), **co)
     else: sez = [(.004, -.012), (.006, .004), (0, .008), (-w, .008), (-w - .004, -.030)] if hi else [(.006, -.012), (.002, .008), (-w, .008), (-w - .004, -.030)]; su.rete(np.array([[(m[0] + (D[j][0] + w - m[0] if a < -.01 else 0) + a, m[1] + u, D[j][2] if a < -.01 else m[2] + .002 * (j == len(M) - 1)) for a, u in sez] for j, m in enumerate(M)]), liscia=30, **co)
-    x0 = float(M[0][0]); x1 = float(D[0][0]); su.quad((0, h, z0), (x0, h, z0), (x1, h, q), (0, h, q), **co)
+    x0 = float(M[0][0]); x1 = float(D[0][0]); lo or su.quad((0, h, z0), (x0, h, z0), (x1, h, q), (0, h, q), **co)
     # le pareti: di lato (interrotte sopra il passaruota, se no ci passa la gomma) e davanti
     va = L.get('vasca') if not lo else None; T = np.interp
     if va: l, xv, yv = va; yv = b.q(yv); a, c = min(S.zp + l, q - .01), max(S.zp - l, zi + .01)
@@ -82,7 +83,7 @@ def vano(s, b, L, t, h, zt, z1, fr):   # l'orlo, le pareti di dentro, il pavimen
         gira(s.Z, fuori, (X, yp, (a + c) / 2), -1)
     # la sponda in alto e dentro, e i due montanti che restano
     tf = b.fc if not lo else b.fc[[0, int(np.abs(b.fc[:, 0] - b.sp[0][0]).argmin()), -1]]; i = int(np.abs(tf[:, 0] - b.sp[0][0]).argmin()); p, r = tf[:i + 1], tf[i:]; g = 0 if lo else .004; xt = float(p[-1][0]) - g; zo = float(p[-1][2]); giu = float(b.sp[-1][1]); su, dentro_ = Zuppa(), Zuppa(); H = 0 if lamiera else .008
-    bordo = lambda r, xm, **k: su.rete(np.stack([np.stack([np.minimum(r[:, 0], xm), 0 * r[:, 0] + h + H, 0 * r[:, 0] + zi], 1), r + [0, H, .001]], 1), **k); bordo(p, xt, pez=8, **co); bordo(r, x1, **co); gira(s.Z, su, (0, 50, zt))
+    bordo = lambda r, xm, **k: su.rete(np.stack([np.stack([np.minimum(r[:, 0], xm), 0 * r[:, 0] + h + H, 0 * r[:, 0] + zi], 1), r + [0, H, .001]], 1), **k); lo or (bordo(p, xt, pez=8, **co), bordo(r, x1, **co)); gira(s.Z, su, (0, 50, zt))
     dentro_.quad((0, yp, zi), (xt, yp, zi), (xt, h + H, zi), (0, h + H, zi), pez=8, buio=.75, **de); dentro_.quad((xt + g, yp, zi), (X, yp, zi), (x1, h + H, zi), (xt + g, h + H, zi), buio=.75, **de); gira(s.Z, dentro_, cen)
     if not lo:
         fi, me, bu = Zuppa(), Zuppa(), Zuppa(); fi.quad((xt, giu, zi), (xt, giu, zo), (xt, h, zo), (xt, h, zi), pez=8, buio=.6, **tinta); gira(s.Z, fi, (9, h, zi)); me.quad((xt + g, giu, zo + .004), (xt + g, giu, zi), (xt + g, h, zi), (xt + g, h, zo + .004), buio=.6, **tinta); gira(s.Z, me, (0, h, zi))
@@ -91,7 +92,7 @@ def vano(s, b, L, t, h, zt, z1, fr):   # l'orlo, le pareti di dentro, il pavimen
     ril = []
     for x0, sez, x1, col, *l in [(p[1], p[0], *p[2:]) for p in L['prismi']] + [(0, *p) for p in L['traverse']]:
         if l and not K.get(l[0]): continue   # 'fuga': guidata e vicina; 'minuti': solo guidata; 'lontana': solo da lontano
-        sez = [(z, b.q(y)) for z, y in sez]; prisma(s.Z, sez, x0, x1, **(tinta if col is None else dict(pm=0, col=col))); (not l or l[0] == 'fuga') and ril.append((x0, x1, sez))
+        sez = [(z, b.q(y)) for z, y in sez]; prisma(s.Z, sez, x0, x1, lo, **(tinta if col is None else dict(pm=0, col=col))); (not l or l[0] == 'fuga') and ril.append((x0, x1, sez))
     y = b.q(b.T['targa_post']['y']); s.targa_p = S.punto(RE, [(0, y)])[0]; s.pick = dict(X=X + w, y0=yp, y1=h, z0=zt, z1=z0, sp=w, ril=ril, vasca=va and (xv, c, a, yv)); s.sponda_ = dict(z0=round(zt, 3), z1=round(zi, 3), y=round(giu, 3), alto=round(h, 3), sponda=1)
 def sopra(k, g, y):   # la quota di quello che sta sopra il cassone (l'arco dietro la cabina, i passaruota) nella tabella dell'altezza
     for x0, x1, s in k.get('ril', ()):

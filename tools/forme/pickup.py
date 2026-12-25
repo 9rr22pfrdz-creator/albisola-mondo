@@ -31,8 +31,8 @@ TRATTI = {
         montante=[(-F, .070), (-.2, .066), (.4, .056), (1.2, .054)],
         faro=None, muso_giunto=48, muso_fuga=(.012, 0, .024),
         # il contorno a gancio: una gamba in dentro che scende lungo la calandra, poi il filo di sotto risale verso fuori e gira sul parafango
-        fari=[dict(q=[('d', .556, 1.050, .012), ('d', .76, 1.052, .02), ('f', a(.40), 1.030, .012), ('f', a(.40), .985, .014), ('d', .840, .915, .03), ('d', .660, .880, .016), ('d', .632, .832, .014), ('d', .560, .828, .012)], fondo='nero', giu=.036, bombato=.007, cornice=dict(larga=.007, sporge=.003, col=LUCIDO), pezzi=[
-            dict(t='lente', p=(.655, .975), rx=.044, ry=.040, quadro=5), dict(t='lente', p=(.765, .985), rx=.040, ry=.036, quadro=5),
+        fari=[dict(q=[('d', .556, 1.050, .012), ('d', .76, 1.052, .02), ('f', a(.40), 1.030, .012), ('f', a(.40), .985, .014), ('d', .840, .915, .03), ('d', .660, .880, .016), ('d', .632, .832, .014), ('d', .560, .828, .012)], da_lontano=[('d', .556, 1.050), ('f', a(.40), 1.020), ('d', .840, .915), ('d', .556, .845)], fondo='nero', giu=.036, bombato=.007, cornice=dict(larga=.007, sporge=.003, col=LUCIDO), pezzi=[
+            dict(t='lente', p=(.655, .975), rx=.044, ry=.040, quadro=5, lati=14), dict(t='lente', p=(.765, .985), rx=.040, ry=.036, quadro=5, lati=14),
             dict(t='zona', q=[('d', .850, 1.018, .006), ('f', a(.375), 1.012, .008), ('f', a(.375), .985, .008), ('d', .850, .955, .006)], fondo='ambra', giu=.012),
             dict(t='guida', linea=[('d', .582, 1.030), ('d', .582, .850, .006), ('d', .622, .852, .008), ('d', .652, .900, .010), ('d', .835, .935)], largo=.013, lontana=1)])],
         portellone=[('r', .715, 1.56), ('r', .775, 1.42), ('r', .845, 1.26)],
@@ -43,11 +43,13 @@ TRATTI = {
         sottoporta=(.420, .420),
         specchio=dict(p=(.990, 1.255, .98), l=(.225, .185, .175), col=LUCIDO),
         muso_ap=[
-            dict(q=[('d', 0, .480), ('d', .56, .484, .03), ('d', .80, .545, .04), ('f', a(.40), .560, .03), ('f', a(.50), .480), ('f', a(.62), .10), ('d', 0, .10)], col=GREZZO, lontana=1),
-            dict(q=[('d', 0, 1.050), ('d', .455, 1.046, .03), ('d', .532, .975, .03), ('d', .470, .784, .03), ('d', 0, .778)], col=SATINO, giu=-.014, lontana=1),   # la cornice della calandra, grossa
-            dict(q=[('d', 0, 1.026), ('d', .438, 1.022, .02), ('d', .492, .966, .02), ('d', .482, .925, .012), ('d', 0, .925)], col=NERO, giu=.030, ombra=.5, stecche=[(.976, .014)], scol=GRIGLIA, vicina=1, lontana=1),   # sopra la larga
-            dict(q=[('d', 0, .872), ('d', .464, .872, .012), ('d', .442, .808, .02), ('d', 0, .804)], col=NERO, giu=.030, ombra=.5, stecche=[(.838, .014)], scol=GRIGLIA, vicina=1, lontana=1),   # sotto la stretta
-            dict(q=[('d', 0, .925), ('d', .482, .925, .01), ('d', .464, .872, .01), ('d', 0, .872)], pm=1, col=BIANCO, giu=-.004, lontana=1),   # la traversa in tinta
+            dict(q=[('d', 0, .480), ('d', .56, .484, .03), ('d', .80, .545, .04), ('f', a(.40), .560, .03), ('f', a(.50), .480), ('f', a(.62), .10), ('d', 0, .10)], col=GREZZO),
+            dict(q=[('d', 0, 1.022), ('d', .470, 1.015), ('d', .470, .930), ('d', 0, .930)], col=NERO, solo='lontana', lontana=1, fine_lontano=.4), dict(q=[('d', 0, .876), ('d', .460, .876), ('d', .445, .820), ('d', 0, .820)], col=NERO, solo='lontana', lontana=1, fine_lontano=.4),
+            dict(q=[('d', 0, .485), ('d', .75, .520), ('f', a(.44), .540), ('f', a(.62), .10), ('d', 0, .10)], col=GREZZO, solo='lontana', lontana=1),
+            dict(q=[('d', 0, 1.050), ('d', .455, 1.046, .03), ('d', .532, .975, .03), ('d', .470, .784, .03), ('d', 0, .778)], col=SATINO, giu=-.014),   # la cornice della calandra, grossa
+            dict(q=[('d', 0, 1.026), ('d', .438, 1.022, .02), ('d', .492, .966, .02), ('d', .482, .925, .012), ('d', 0, .925)], col=NERO, giu=.030, ombra=.5, stecche=[(.976, .014)], scol=GRIGLIA, vicina=1),   # sopra la larga
+            dict(q=[('d', 0, .872), ('d', .464, .872, .012), ('d', .442, .808, .02), ('d', 0, .804)], col=NERO, giu=.030, ombra=.5, stecche=[(.838, .014)], scol=GRIGLIA, vicina=1),   # sotto la stretta
+            dict(q=[('d', 0, .925), ('d', .482, .925, .01), ('d', .464, .872, .01), ('d', 0, .872)], pm=1, col=BIANCO, giu=-.004),   # la traversa in tinta
             dict(q=[('d', 0, .600), ('d', .36, .600, .02), ('d', .40, .500, .02), ('d', 0, .496)], col=NERO, giu=.030, ombra=.7, stecche=[(.548, .012)], scol=GRIGLIA, vicina=1),
             dict(q=[('d', .560, .706, .015), ('d', .800, .722, .02), ('d', .815, .580, .02), ('d', .600, .560, .015)], col=SATINO, giu=-.003, solo='fuga'),   # la cornice chiara del fendinebbia
             dict(q=[('d', .582, .686, .010), ('d', .788, .700, .014), ('d', .798, .598, .014), ('d', .614, .580, .010)], col=NERO, giu=.022, ombra=.6, vicina=1),
@@ -70,7 +72,7 @@ TRATTI = {
             prismi=[([(-1.000, 1.215), (-1.000, 1.560), (-1.040, 1.630), (-1.110, 1.665), (-1.190, 1.640), (-1.560, 1.290), (-1.660, 1.215)], .690, .775, ARCO, 'fuga'), ([(-1.000, 1.215), (-1.040, 1.650), (-1.170, 1.650), (-1.600, 1.215)], .690, .775, ARCO, 'lontana'), ([(r(.42), .44), (r(.42), .50), (r(.30), .50), (r(.30), .44)], .20, .26, NERO, 'minuti')],
             traverse=[([(-1.050, 1.600), (-1.050, 1.640), (-1.110, 1.662), (-1.180, 1.640), (-1.180, 1.590)], .692, ARCO, 'fuga')])),
         ruota='tozze5_pickup', larga_ruota=.245, ruota_dentro=.125, luce=.055, passaruota=(.43, .345),
-        guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.022, corda=.072, torce=23), lontana=dict(tol=.040, piatta=True, corda=.10),
+        guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.026, corda=.080, torce=26), lontana=dict(tol=.062, piatta=True, corda=.15, arco=2, soglia=0),
         ),
 }
 CERCHI = {
