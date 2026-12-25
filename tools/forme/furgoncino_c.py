@@ -4,7 +4,7 @@
 import os, runpy
 from auto_tinte import *
 GREZZO = (46, 47, 50)
-B = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'furgoncino.py'))
+B = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'furgoncino.py')); B['TRATTI']['furgoncino']['specchio'].pop('col')   # gli specchi qui sono in tinta
 SHAPES = {
     'furgoncino_c': dict(L=4.40, W=.915, hh=1.0, hb=1.10, hr=1.835, dA=.97, dB=1.90, eC=.19, eD=.06, yD=1.10, fa=.80, ra=.86, wr=.317, y0=.18, tw=.86, nose=.2, tail=.06, bz=.08, zf=.98, van=True, rails=True),
 }
@@ -15,7 +15,7 @@ SCORREVOLE = [   # taglio dietro, sotto; la rotaia sotto il terzo vetro; la mani
     dict(aste=[('f', -.935, .010, .290, 1.120)], col=FUGA, giu=.004), dict(aste=[('f', -.935, .010, 1.625, 1.690)], col=FUGA, giu=.004, solo='fuga'),
     dict(q=[('f', .070, 1.700, 0), ('f', -.940, 1.690, 0), ('f', -.940, 1.682, 0), ('f', .070, 1.692, 0)], col=FUGA, giu=.004, solo='minuti'),
     dict(q=[('f', .070, .290, 0), ('f', -.940, .290, 0), ('f', -.940, .282, 0), ('f', .070, .282, 0)], col=FUGA, giu=.004, solo='minuti'),
-    dict(q=[('f', -.940, 1.044, 0), ('f', -1.93, 1.044, .010), ('f', -1.93, 1.018, .010), ('f', -.940, 1.018, 0)], col=NERO, giu=.012, ombra=.6),
+    dict(q=[('f', -.940, 1.048, 0), ('f', -1.93, 1.048, 0), ('f', -1.93, 1.014, 0), ('f', -.940, 1.014, 0)], col=NERO, giu=.012, ombra=.6),
     dict(q=[('f', -.940, 1.048), ('f', -1.88, 1.048), ('f', -1.88, 1.012), ('f', -.940, 1.012)], col=NERO, solo='lontana', lontana=1),
     dict(q=[('f', -.660, .935, .015), ('f', -.850, .935, .015), ('f', -.850, .880, .015), ('f', -.660, .880, .015)], col=NERO, giu=.014, stecche=[(.912, .020)], scol=PLAST, sgiu=.1)]
 PARACOLPI = [   # un listello di gomma solo, che attraversa le due porte
@@ -37,7 +37,7 @@ TRATTI = {
         piega=dict(z=[(-2.1, .985), (.2, .975), (1.2, .930)], forte=.008, da=-1.95, a=1.20), solchi=[dict(z=[(-.9, .66), (.9, .62)], forte=-.012, alto=.15, da=-.85, a=.90, sfuma=.35)],
         cofano_filo=dict(d=[(.88, .075), (1.2, .082), (1.55, .100)], punti=[('t', .735, 1.66, .10), ('t', .660, 1.785, .10), ('d', .565, .850, .03), ('d', .30, .822, .1), ('d', 0, .814)], punta=1.55, angolo=('d', .565, .850)),
         fari=(), faro=[('f', 1.70, .870, .10), ('f', 1.795, .760, .05), ('d', .725, .722, .05), ('d', .575, .738, .02)], faro_giunto=1,
-        faro_dentro=dict(giu=.044, fondo='cromo', bombato=.010, pezzi=[   # metà nero e metà cromo: accanto alla bocca il fondo scuro, dietro il riflettore a righe con la sua lampada; la freccia ha il posto suo in cima all'angolo
+        faro_dentro=dict(giu=.044, fondo=(124, 128, 133), muro=(92, 95, 100), lontano=(74, 77, 82), bombato=.010, pezzi=[   # metà nero e metà cromo: accanto alla bocca il fondo scuro, dietro il riflettore a righe con la sua lampada; la freccia ha il posto suo in cima all'angolo
             dict(t='zona', linea=[('d', .640, .715), ('d', .668, .915)], lato='dentro', fondo='nero', giu=.034),
             dict(t='righe', linea=[('d', .650, .715), ('d', .678, .915)], lato='fuori', n=6, dentro=.012, solo='minuti'),
             dict(t='parabola', p=(.728, .832), r=.050, lontana=1),
@@ -51,13 +51,14 @@ TRATTI = {
             dict(q=[('r', .740, 1.012, .01), ('f', -2.015, 1.012, .01), ('f', -2.030, .905, .03), ('r', .742, .890, .01)], col=(204, 88, 18), pm=20)]),
         lunotto=[('r', 0, 1.675), ('r', .56, 1.660, .1), ('r', .655, 1.630, .05), ('r', .690, 1.180, .05), ('r', .60, 1.130, .08), ('r', 0, 1.120)], tergilunotto=dict(y=1.150, su=.02, l=.36), portellone_fuga=1,
         vetri=dict(sopra=[(-1.8, .150), (-.3, .140), (.3, .100), (.7, .056), (.95, .085), (1.15, .16)], chiude=(-1.915, -1.840), spigolo=.075, divisori=[(-.935, .078)], specchio=.760, inclina=.10, barra=.050),
-        maniglie=[(.165, .925)], specchio=dict(p=(.990, 1.200, .840), l=(.185, .235, .150), col=PLAST),
-        barre=dict(z=(-1.88, -.22), alte=.072, larghe=.050, spesse=.042, dentro=.060, col=(168, 171, 175), lontana=0),
+        maniglie=[(.165, .925)], specchio=dict(p=(.990, 1.200, .840), l=(.185, .235, .150)),
+        barre=dict(z=(-1.88, -.22), alte=.072, larghe=.050, spesse=.042, dentro=.060, col=(196, 199, 203), lontana=0),
         muso_ap=[
             dict(q=[('d', 0, .505), ('d', .44, .505, .04), ('d', .585, .345, .05), ('d', .74, .318, .03), ('f', 1.62, .320), ('f', 1.62, .15), ('d', 0, .15)], col=GREZZO, lontana=1),
             dict(q=[('d', 0, .474), ('d', .415, .474, .03), ('d', .505, .330, .04), ('d', .46, .275, .03), ('d', 0, .270)], col=BOCCA, giu=.032, ombra=.85, stecche=[(.318, .014), (.366, .014), (.414, .014)], scol=GRIGLIA),
-            dict(q=[('d', 0, .806), ('d', .30, .813, .1), ('d', .545, .838, .006), ('d', .560, .742, .02), ('d', .40, .690, .12), ('d', 0, .656)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.700, .016), (.742, .016), (.782, .012)], scol=GRIGLIA),   # il sorriso: dritto in alto, tondo in basso
+            dict(q=[('d', 0, .806), ('d', .30, .813, .1), ('d', .545, .838, .006), ('d', .560, .742, .02), ('d', .40, .690, .12), ('d', 0, .656)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.742, .016), (.782, .012), (.702, .016)], scol=GRIGLIA),   # il sorriso: dritto in alto, tondo in basso
             dict(q=[('d', .625, .485, .02), ('d', .800, .505, .02), ('d', .815, .410, .03), ('d', .660, .392, .02)], col=NERO, giu=.024, ombra=.6, vicina=1, fendi=(.755, .450, .034)),
+            dict(aste=[('d', .690, .166, .664, .706)], col=NERO, vicina=1),
             dict(aste=[('d', .690, .150, .672, .698)], pm=23, col=(236, 242, 255), giu=.002, vicina=1, lontana=1),
         ], targa_ant=(.570, .055),
         coda_ap=[dict(q=[('r', 0, .345), ('r', .66, .345, .04), ('r', .78, .400, .04), ('f', -1.90, .400), ('f', -1.56, .330), ('f', -1.56, .15), ('r', 0, .15)], col=GREZZO, lontana=1),
@@ -68,6 +69,6 @@ TRATTI = {
         targa_post=dict(y=.770, tasca=[('r', 0, .850), ('r', .290, .848, .02), ('r', .305, .695, .02), ('r', 0, .693)], pm=1, col=BIANCO),
         fianco_ap=[*SCORREVOLE, *PARACOLPI],
         antenna=.10, sportellino=(-1.46, .880, .070),
-        ruota='coppa7', larga_ruota=.22, ruota_dentro=.124,
+        interni=dict(sedile=(98, 100, 106), bordi=(70, 72, 78), pannello=(112, 114, 118), inserto=(86, 98, 116)), ruota='coppa7', larga_ruota=.22, ruota_dentro=.124,
         guidata=dict(corda=.0165, tol=.0040, file=(.26, .34, .42, .52, .62, .72, .95), coda=(.215, .26, .32, .38, .56, .60, .67, .75, .85, .98, 1.10)), vicina=dict(file=(.38, .60, .94), coda=(.28, .385, .58, .70, .90)), lontana=dict(corda=.09, tol=.036, passo=9, file=())),
 }
