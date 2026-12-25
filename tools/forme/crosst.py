@@ -111,7 +111,7 @@ TRATTI['biglia_x'] = variante(TRATTI['crosst'],
     faro=None, faro_dentro=None, muso_fuga=(.012, 0, .024),
     fari=[dict(ovale=(.603, .782, .108, .086), fondo='cromo', giu=.046, bombato=.012, cornice=dict(larga=.018, sporge=.004, col=LUCIDO), pezzi=[   # ovale coricato: guarda, non strabuzza
             dict(t='lente', p=(.562, .786), r=.046, lontana=1, lati=14), dict(t='parabola', p=(.655, .776), r=.044, lati=14)]),
-        dict(aste=[('d', .592, .170, .600, .628)], fondo='led', filo=None, bordo=False, giu=.003, lontano=(228, 239, 255), pezzi=[]),
+        dict(aste=[('d', .592, .170, .600, .628)], fondo='led', filo=None, bordo=False, giu=.003, lontano=(228, 239, 255), pezzo=6, pezzi=[]),
         dict(ovale=(.700, .432, .034, .026), fondo='ambra', giu=.004, pezzo=6, pezzi=[])],
     fanale=None, fanale_dentro=None, coda_giunto=130, coda_fuga=(.300, .060), coda_paraurti=[('r', .590, .665), ('r', .72, .662)],
     fanali=[dict(ovale=(.707, .982, .084, .086), pezzo=0, col=(120, 9, 14), sporge=.018, anelli=[(.707, .982, .058)]),
