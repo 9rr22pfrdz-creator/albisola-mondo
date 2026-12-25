@@ -32,11 +32,13 @@ export function metti(f, pr = 1, chiave = null) {
 }
 export const inCoda = () => CODE[0].length + CODE[1].length + CODE[2].length + CODE[3].length + (ora ? 1 : 0);
 export const stato = () => CODE.map((q) => q.length).join('/') + (ora ? ' ' + (ora.chiave || '·') : '');   // per le prove e il registratore degli scatti
+export const SPIA = { f: null };   // chi vuole sapere che cosa si è fatto e in quanti ms (js/scatti.js, solo a registratore acceso)
 // una tappa; falso se non c'è niente da fare
 function tappa(fermo = false) {
   if (ora && ora.pr > 0 && CODE[0].length) { CODE[ora.pr].unshift(ora); ora = null; }   // arriva qualcosa di urgente: quello di prima aspetta a metà
   if (!ora) { ora = CODE[0].shift() || (fermo && CODE[3].shift()) || CODE[1].shift() || CODE[2].shift(); if (!ora) return false; }
-  const J = ora; try { if (!J.it) { const r = J.f(); if (r && typeof r.next === 'function') J.it = r; else ora = null; } else if (J.it.next().done) ora = null; } catch (e) { ora = null; console.warn('lavoro', J.chiave || '', e && e.message); }
+  const J = ora, t = SPIA.f ? performance.now() : 0; try { if (!J.it) { const r = J.f(); if (r && typeof r.next === 'function') J.it = r; else ora = null; } else if (J.it.next().done) ora = null; } catch (e) { ora = null; console.warn('lavoro', J.chiave || '', e && e.message); }
+  if (t && SPIA.f) SPIA.f(J.chiave, performance.now() - t);
   return true;
 }
 // in partita, a fine fotogramma: poche tappe, solo se ci stanno. Chi non ne trova mai il posto (gioco pesante) ne fa comunque una ogni tanto; quello
