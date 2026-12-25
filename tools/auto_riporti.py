@@ -7,12 +7,12 @@
 #   pm, col, buio   codice, colore e ombra come nel resto della ricetta (pm=1: la vernice; pm=3 fanale; pm=20 freccia; 4 e 5 i lampeggianti: con pm=4 il lato destro prende 5)
 #   copie   [(dx, dy, dz), ...]: lo stesso pezzo ripetuto
 # I pezzi:
-#   scatola  x=(a, b), y=(a, b), z=(a, b); via='xXyYzZ': le facce che non si vedono e non si fanno (minuscola: quella verso i valori piccoli); smusso: gli spigoli lunghi tagliati (solo nella guidata), lungo='x'|'y'|'z'; pende=(dx, dy, dz): di quanto la faccia alta è spostata rispetto alla bassa
+#   scatola  x=(a, b), y=(a, b), z=(a, b); via='xXyYzZ': le facce che non si vedono e non si fanno (minuscola: quella verso i valori piccoli); smusso: gli spigoli lunghi tagliati (solo nella guidata), lungo='x'|'y'|'z'; pende=(dx, dy, dz): di quanto la faccia alta è spostata rispetto alla bassa; vuoto=b: della faccia di fuori resta solo un bordo largo b (sopra ci sta una serranda)
 #   lastra   p=[quattro punti, in senso antiorario per chi la guarda]; doppia=1: si vede dalle due parti
 #   tubo     p=[punti], r: raggio (o (r, r2): schiacciato, il secondo in altezza); lati (guidata, vicina); tappi=0: capi aperti; giro=1: chiuso ad anello
 #   cilindro c=centro, r, l=lunghezza, asse 'x'|'y'|'z'; r2: raggio all'altro capo; lati; bordo=(quanto, col): uno smusso ai due capi; tappo: colore delle due basse; via: 'a' o 'b', una base che non si vede
 #   onda     una parete a doghe (serrande, sponde, lamiera grecata): x=la x del piano (o x=(a, b) con z una sola: parete di traverso), y=(a, b), z=(a, b); n doghe, fondo: quanto rientra il solco, dorso: quota di doga piena, verso='y' doghe coricate o 'z' in piedi; semplice=1: nella vicina righe dipinte al posto dei solchi (col2)
-#   cassa    una furgonatura intera: x=(0, mezza larghezza), y, z; r: raggio degli spigoli in alto e dei due davanti (0 dietro, se non c'è rd); via come nella scatola ('y' il fondo, 'z' la parete dietro)
+#   cassa    una furgonatura intera: x=(0, mezza larghezza), y, z; r: raggio degli spigoli in alto e dei due davanti (0 dietro, se non c'è rd); via come nella scatola ('y' il fondo, 'z' la parete dietro); livrea=[[(y0 dietro, y0 davanti), (y1 dietro, y1 davanti), dict(pm, col)]]: fasce di colore nella lamiera di fianco; vuoti=[(z0, z1, y0, y1)] e vuoto_dietro=(x, y0, y1): niente lamiera dietro serrande e sportelli
 #   arco     un guscio attorno a una ruota: c=(y, z), r, da, a (gradi da davanti in su), x=(a, b), spessa; orlo: quanto scende il labbro di fuori
 #   gomma    una ruota ferma di gomma nera (la gemella di dentro, la scorta): c=(x, y, z), r, l, foro, asse; piena=1: chiusa e con meno giri (se ne vede solo il battistrada)
 #   pelle    un pannello curvo: p=[[punti], [punti]...], file di punti tutte lunghe uguali, date in modo che si guardi in antiorario (la fila dopo sta sopra, i punti vanno da sinistra a destra di chi guarda); liscia: gradi (40); doppia=1: si vede dalle due parti (col2: il colore di dietro)
