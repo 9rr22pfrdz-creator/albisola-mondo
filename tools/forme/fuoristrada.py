@@ -24,7 +24,7 @@ TRATTI = {
         coda_curva=(.010, 2), coda_angolo=[(.3, .040), (1.0, .042), (1.8, .044)],
         smusso=[(-1.95, .036), (-1.0, .035), (0, .034), (.5, .032), (.85, .026), (1.2, .022), (1.95, .020)],
         archi=(.006, .004, .004), labbro=(.010, .004),
-        piega=dict(z=[(-1.7, .905), (0, .905), (1.8, .905)], forte=.010, da=-1.94, a=1.80),   # il filo piatto che corre dritto dal parafango alla coda
+        piega=dict(z=[(-1.7, .905), (0, .905), (1.8, .905)], forte=.010, da=-1.90, a=1.80, coda=1),   # il filo piatto che corre dritto dal parafango alla coda
         solchi=(), fondo=.345,
         cofano_filo=dict(sopra=1, fitto=.0015, d=[(.9, .040), (1.05, .044), (1.25, .056), (1.70, .056)], punti=[('t', .729, 1.738, .010), ('t', .605, 1.748, .008), ('t', .570, 1.802, .008), ('t', .30, 1.816, .1), ('t', 0, 1.818)], punta=1.71, angolo=('t', .729, 1.738)),
         montante=[(-1.95, .060), (-1.0, .056), (0, .056), (.25, .050), (.9, .050)], angolo_vetro=.690,

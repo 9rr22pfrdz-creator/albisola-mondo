@@ -66,7 +66,7 @@ TRATTI = {
         pedana=dict(z=(1.05, -.86), y=.330, x=.975, larga=.110, alta=.034, col=GREZZO, pianta=(PIASTRA, .030), lontana=0),
         tergilunotto=dict(y=1.236, su=.02, l=.40), portellone_fuga=1, antenna=dict(z=-1.70), scarico=[dict(x=.56, y=.300, z=.045, r=.036, ovale=1.5, doppio=True)], sportellino=(-1.86, .930, .068),
         ruota='razze_suvxl', larga_ruota=.25, ruota_dentro=.128, luce=.048, passaruota=.43,
-        guidata=dict(torce=7.5, corda=.023, passo=1.7, tol=.006, anelli=(.030, .060, .110, .180, .265)), vicina=dict(tol=.021, corda=.070, torce=22), lontana=dict(tol=.035, piatta=True, corda=.11, vano=1, versi=1),
+        guidata=dict(torce=7.5, corda=.023, passo=1.7, tol=.006, anelli=(.030, .060, .110, .180, .265)), vicina=dict(tol=.021, corda=.070, torce=22), lontana=dict(tol=.040, piatta=True, corda=.11, vano=1, versi=1),
         ),
 }
 CERCHI = {
