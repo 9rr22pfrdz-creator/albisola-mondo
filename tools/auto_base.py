@@ -64,6 +64,9 @@ class Pelle:
                 if ok.all(): return P
         if not ok.all() and not vuoto: raise ValueError(f'raggio a vuoto ({vista.t}): {q[~ok][:4].tolist()}')
         return np.where(ok[:, None], o + d * hi[:, None], np.nan)
+    def dentro(s, P, d=.003):   # quanto dentro il triangolo si prende la normale di un vertice: 3 mm; attorno allo spigolo vivo fra fianco e coda (voce angolo di un livello) 16, perché il contorno gli passa a un centimetro e la normale presa lì guarderebbe dall'altra parte
+        if not getattr(s, 'vivo', 0): return d
+        x, y, z = np.moveaxis(np.asarray(P, float), -1, 0); x = np.abs(x); q = (np.abs(z - s.retro(x, y)) < .035) * 1 + (np.abs(s.largo(y, z) - x) < .035) + (np.abs(s.sopra(x, z) - y) < .035) * getattr(s, 'vivo_alto', 0); return np.where(q > 1, .016 + .008 * getattr(s, 'vivo_alto', 0), d)[..., None]   # vivo_alto: anche lungo l'orlo del cassone
     def normale(s, p, h=.0015):
         x, y, z = np.asarray(p, float).T; g = -np.stack([s.G(x + h, y, z) - s.G(x - h, y, z), s.G(x, y + h, z) - s.G(x, y - h, z), s.G(x, y, z + h) - s.G(x, y, z - h)], 1)
         return g / np.maximum(np.linalg.norm(g, axis=1), 1e-12)[:, None]
@@ -257,7 +260,7 @@ class Falda:
             um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
             if s.torce and prova < 4:
                 g = ~np.isnan(m).any(1); l = np.linalg.norm(P3[e[:, 1]] - P3[e[:, 0]], axis=1); g &= (l > .055) & (distanza(np.nan_to_num(m), A3, B3) > .016); w = np.zeros(len(e))
-                if g.any(): na, nb, nm = [s.normale(q) for q in (P3[e[g, 0]], P3[e[g, 1]], m[g])]; q = na + nb; q /= np.linalg.norm(q, axis=1)[:, None]; w[g] = np.degrees(np.arccos(np.clip((q * nm).sum(1), -1, 1)))
+                if g.any(): qa, qb = [P3[e[g, i]] + (m[g] - P3[e[g, i]]) * 2 / l[g][:, None] * S.dentro(P3[e[g, i]], 0) for i in (0, 1)]; na, nb, nm = [s.normale(q) for q in (qa, qb, m[g])]; q = na + nb; q /= np.linalg.norm(q, axis=1)[:, None]; w[g] = np.degrees(np.arccos(np.clip((q * nm).sum(1), -1, 1)))
                 k |= w > s.torce
             k &= ~(d > .02 + .5 * np.linalg.norm(P3[e[:, 1]] - P3[e[:, 0]], axis=1))   # il punto di mezzo è scappato oltre il profilo, su un'altra parte della scocca (dal fianco al parabrezza): farebbe una punta
             if not k.any() or prova == 4: break
@@ -286,12 +289,12 @@ class Falda:
                 e = b - a; L = np.linalg.norm(e); e = e / max(L, 1e-9); w = P3 - a; t = np.clip(w @ e, 0, L); k = (np.linalg.norm(w - t[:, None] * e, axis=1) < 6e-4)[f]
                 hh[k] = .0015
                 if k.any(): q = (cc - p)[k]; q = q - (q @ e)[:, None] * e; d[k] = q / np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None] * .85
-        ns = s.normale((p + d * .003).reshape(-1, 3), largo=hh.ravel()).reshape(-1, 3, 3); n0 = s.normale(P3, largo=S.liscia); fuse = {}
+        ns = s.normale((p + d * S.dentro(p)).reshape(-1, 3), largo=hh.ravel()).reshape(-1, 3, 3); n0 = s.normale(P3, largo=S.liscia); lato = np.ravel(S.dentro(P3) * np.ones((len(P3), 1))) > .003; fuse = {}
         for t in range(len(f)):
             for j in range(3): fuse.setdefault(int(f[t, j]), []).append((t, j))
         for v, L in fuse.items():
             while L:
-                a0 = ns[L[0][0], L[0][1]]; g1 = [(t, j) for t, j in L if ns[t, j] @ a0 > .985]; L = [q for q in L if q not in g1]; m = n0[v] if not L and len(g1) == len(fuse[v]) else sum(ns[t, j] for t, j in g1); m = m / np.linalg.norm(m)
+                a0 = ns[L[0][0], L[0][1]]; g1 = [(t, j) for t, j in L if ns[t, j] @ a0 > .985]; L = [q for q in L if q not in g1]; m = n0[v] if not L and len(g1) == len(fuse[v]) and not lato[v] else sum(ns[t, j] for t, j in g1); m = m / np.linalg.norm(m)
                 for t, j in g1: ns[t, j] = m
         if s.centro: q = np.abs(p[:, :, 0]) < 1e-6; ns[q, 0] = 0; ns /= np.linalg.norm(ns, axis=2, keepdims=True); p[q, 0] = 0
         giu = np.stack([r['giu'](P3) if callable(r['giu']) else np.full(len(P3), float(r['giu'])) for r in R]); nv_ = S.normale(P3); ond = s.piega(P3) if s.onde else np.zeros(len(P3))
