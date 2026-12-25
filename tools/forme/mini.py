@@ -1,13 +1,13 @@
 # Scocca `mini`: due volumi, tre porte: la piccola tonda. Cofano corto a guscio, tetto ad arco, coda tronca, montante dietro spesso con un oblò. Le misure sono gli stessi numeri di js/vehicles.js (SHAPES),
 # i tratti sono descritti in tools/auto.py.
 from auto_tinte import *
-AVORIO, SMALTO, CROMO = (232, 227, 212), (120, 9, 14), (212, 213, 215)   # cerchi e finiture chiare; plastica dei fanali; liste lucide
+SMALTO, CROMO = (120, 9, 14), (212, 213, 215)   # plastica dei fanali; liste lucide
 SHAPES = {
     'mini': dict(L=3.57, W=.815, hr=1.48, hh=.85, hb=.95, fa=.7, yD=.97, eD=.14, wr=.288, y0=.17, tw=.74, p3=True, nose=.2, tail=.16, ra=.55, dA=.94, dB=1.81, eC=.67, bz=-.455, zf=.72),
 }
 SHAPES['biglia_s'] = {**SHAPES['mini'], 'W': .83, 'hr': 1.455, 'y0': .145, 'wr': .295}
 CERCHI = {
-    'petali5_m': dict(n=5, lati=16, mozzo=.34, dentro=.34, fuori=.47, pancia=.27, cava=.012, tappo=.22, col=AVORIO, lato=(120, 117, 108), bordo=(204, 207, 211), misure=dict(r=.288, larg=.19, quota=.70)),   # cinque petali pieni color avorio, col bordo lucido
+    'petali5_m': dict(n=5, lati=16, mozzo=.30, dentro=.30, fuori=.40, pancia=.06, cava=.014, tappo=.19, col=(190, 192, 195), lato=(84, 86, 90), bordo=(204, 207, 211), misure=dict(r=.288, larg=.19, quota=.70)),   # cinque razze larghe e tonde, chiare, col bordo lucido
     'stella5_m': dict(n=5, lati=16, mozzo=.28, dentro=.24, fuori=.13, cava=.014, tappo=.16, col=(52, 54, 58), lato=(24, 25, 27), bordo=(66, 68, 73), smusso=(150, 153, 158), misure=dict(r=.295, larg=.205, quota=.76, pinza=(196, 24, 28))),   # cinque punte larghe al mozzo e sottili al bordo
 }
 TRATTI = {
