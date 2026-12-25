@@ -58,7 +58,7 @@ TRATTI = {
         ], targa_ant=(.392, .055),
         # mandorla piccola con la punta verso la bocca: cromata, una lente e una parabola, sopra il sopracciglio spezzato in due
         faro_dentro=dict(fondo='cromo', giu=.034, pezzi=[
-            dict(t='lente', p=(.590, .684), r=.037, lontana=1), dict(t='parabola', p=(.694, .696), r=.036),
+            dict(t='lente', p=(.590, .684), r=.037, lontana=1, lati=12), dict(t='parabola', p=(.694, .696), r=.036, lati=12),
             dict(t='guida', lungo=(('t', .490, 1.948), ('t', .610, 1.862)), dentro=.013, largo=.013), dict(t='guida', lungo=(('t', .640, 1.838), ('t', .762, 1.715)), dentro=.013, largo=.013)]),
         coda_ap=[
             dict(q=[('r', 0, .345), ('r', .56, .345, .05), ('r', .68, .300, .05), ('r', .75, .215, .03), ('r', .75, .14), ('r', 0, .14)], col=PLAST, giu=.012, lontana=1),

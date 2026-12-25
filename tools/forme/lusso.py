@@ -72,7 +72,7 @@ TRATTI = {
         fianco_ap=[dict(q=[('f', 1.22, .262, .004), ('f', -.86, .262, .004), ('f', -.86, .240, .004), ('f', 1.22, .240, .004)], col=METALLO, giu=-.004, vicina=1)],
         scarico=(), sportellino=None, antenna=dict(z=-1.10),
         interni=dict(sedile=(150, 134, 112), bordi=(176, 160, 136), pannello=(126, 112, 94), inserto=(70, 52, 38), bracciolo=(60, 56, 52)),
-        ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=1.75, corda=.018, tol=.005, torce=6), vicina=dict(corda=.062, tol=.019, passo=3.8), ala=None),
+        ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=2.2, corda=.0202, tol=.0056, torce=6.8), vicina=dict(corda=.062, tol=.019, passo=3.8), ala=None),
 }
 # ---- la gran turismo italiana: muso basso, cofano lunghissimo, un'onda sola che scende sulla porta e risale sulla ruota dietro, montante spesso, coda alta con un filo di becco
 TRATTI['spiffero'] = variante(TRATTI['lusso'],
