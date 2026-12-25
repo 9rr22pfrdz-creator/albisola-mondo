@@ -28,13 +28,13 @@ TRATTI = {
         piega=dict(z=[(-2.5, .900), (0, .900), (1.3, .892), (2.2, .872)], forte=.010, da=-2.46, a=a(.30)),
         spigoli=[dict(z=[(-2.5, .565), (0, .565), (1.6, .570)], forte=.008, su=.08, giu=.05, da=-.10, a=1.16, sfuma=.12)],
         fondo=.330,
-        cofano_filo=dict(fitto=.0015, d=[(.8, .070), (1.2, .074), (1.8, .080), (2.15, .086)], punti=[('t', .790, a(.30), .05), ('t', .765, a(.170), .04), ('t', .60, a(.128), .06), ('t', .30, a(.112), .2), ('t', 0, a(.108))], punta=a(.34), angolo=('t', .790, a(.30))),
+        cofano_filo=dict(fitto=.0015, d=[(.8, .070), (1.2, .074), (1.8, .080), (2.15, .086)], punti=[('t', .790, a(.30), .05), ('t', .778, a(.218), .03), ('t', .742, a(.156), .03), ('t', .70, a(.140), .05), ('t', .58, a(.116), .06), ('t', .30, a(.105), .2), ('t', 0, a(.101))], punta=a(.34), angolo=('t', .790, a(.30))),
         montante=[(-F, .060), (-.1, .058), (.4, .050), (1.1, .048)],
         faro=None, muso_giunto=48, muso_fuga=(.012, 0, .020),
         fari=[dict(q=[('d', .500, .868, .010), ('d', .718, .868, .010), ('d', .718, .726, .010), ('d', .500, .726, .010)], fondo='cromo', giu=.034, bombato=.005, pezzi=[   # rettangolo di vetro rigato
-                dict(t='rigato', n=9), dict(t='parabola', p=(.609, .797), rx=.050, ry=.046, lontana=1)]),
-            dict(q=[('d', .730, .868, .010), ('f', a(.300), .868, .012), ('f', a(.310), .726, .012), ('d', .730, .726, .010)], fondo='chiara', giu=.016, bombato=.004, lontano=(206, 150, 96), pezzi=[   # la freccia d'angolo: vetro chiaro in alto, arancio sotto
-                dict(t='zona', q=[('d', .738, .806, .004), ('f', a(.306), .806, .008), ('f', a(.316), .734, .008), ('d', .738, .734, .006)], fondo='ambra', giu=.012)])],
+                dict(t='rigato', n=11, dentro=.005, bordo=(170, 174, 178), col=(255, 251, 236))]),
+            dict(q=[('d', .730, .868, .010), ('f', a(.300), .868, .012), ('f', a(.310), .726, .012), ('d', .730, .726, .010)], fondo='chiara', giu=.016, bombato=.004, lontano=(206, 150, 96), pezzi=[   # la freccia d'angolo: vetro chiaro, con uno spicchio d'arancio in piedi verso il fianco
+                dict(t='zona', q=[('f', a(.222), .858, .004), ('f', a(.291), .858, .006), ('f', a(.301), .736, .006), ('f', a(.180), .736, .004)], fondo='ambra', giu=.012)])],
         portellone=[('r', .688, 1.46), ('r', .735, 1.30), ('r', .780, 1.12)],
         fanale=None, fanale_giunto=2, coda_giunto=90, coda_fuga=(.006, -.40), fanali=[],
         lunotto=[('r', 0, 1.520), ('r', .50, 1.512, .05), ('r', .580, 1.190, .05), ('r', 0, 1.180)], tetto_fine=-.135,
@@ -50,7 +50,7 @@ TRATTI = {
             dict(q=[('d', 0, .478), ('d', .50, .478, .016), ('d', .46, .420, .016), ('d', 0, .418)], col=NERO, giu=.026, ombra=.7, vicina=1),
             dict(q=[('d', .565, .612, .006), ('d', .735, .612, .006), ('d', .735, .560, .006), ('d', .565, .560, .006)], pm=20, col=(212, 108, 24), giu=.008, vicina=1)],   # le frecce nel paraurti
         targa_ant=(.525, .055), targa_post=dict(y=.52),
-        coda_ap=(), fianco_ap=(), tergilunotto=None, antenna=None, scarico=[dict(x=-.55, y=.330, z=.075, r=.024, giu=.08, libero=1)], sportellino=None,
+        coda_ap=(), fianco_ap=(), tergilunotto=None, antenna=None, scarico=[dict(x=-.55, y=.352, z=.075, r=.024, giu=.08, libero=1)], sportellino=None,
         cassone=dict(chiude=-.212, cabina=.895, pareti=(1.205, -.20), letto=dict(viste=(.9, -1.2), da=-.262, orlo=1.092, angolo=.040, giu_angolo=.660, sponda=(.700, .612), spessa=.045, piano=.655, vasca=(.38, .545, .860), dentro=None, nervi=7, fondo=.400,
             coda=[(.05, .165), (.28, .160), (.38, .135), (.42, .020), (.46, 0), (.55, .002), (.578, .012), (.592, .062), (.610, .086), (.70, .090), (.90, .091), (1.05, .092), (1.10, .098), (1.2, .12)], coda_curva=(.012, 2.4),
             coda_giunto=150, coda_fuga=(.030, -.080), coda_paraurti=[('r', .700, .600), ('r', .82, .600)], targa_post=dict(y=.505, tasca=[('r', 0, .572), ('r', .290, .572, .015), ('r', .290, .436, .015), ('r', 0, .436)], pm=0, col=NERO, giu=.006),
