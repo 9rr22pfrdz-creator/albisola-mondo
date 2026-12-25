@@ -72,7 +72,7 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=N
     basso = lambda z: min(pelle(x, z) for x in (larga, larga * .8, larga * .6, larga * .4, larga * .2, 0.)) - .03   # sotto il cofano, anche dove in mezzo scende
     b = dict(pm=8); lam = lambda T, c: Z.add(T, col=c, **b)
     Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=C['fondo'], **b); yt = min(yd, basso(zt)); Z.quad((0, yf, zt), (0, yt, zt), (larga, yt, zt), (larga, yf, zt), col=C['fondo'], **b)
-    d0, d1 = S['zf'] - .24, S['zf'] + .22; cuscino(Z, [(d1, min(yd - .02, basso(d1))), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, C['plancia'], hi=False)
+    d0, d1 = S['zf'] - .24, S['zf'] + .22; d1 = min(d1, pareti[0]) if pareti and P.get('cargo') else d1; cuscino(Z, [(d1, min(yd - .02, basso(d1))), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, C['plancia'], hi=False)
     if not P.get('bus'): g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, C['plancia'], hi=False)   # tunnel fra i sedili
     sw = stringi(P['W'] * .56, .4, .52); C['fitto'] = hi; (guscio if C['sportivi'] else sedile)(I if P.get('bus') else Z, S['x'], S['h'], S['z'], sw, S['rec'], hi, yf)
     if C['sportivi']:   # plancia a due colori, bocchette tonde, tunnel foderato

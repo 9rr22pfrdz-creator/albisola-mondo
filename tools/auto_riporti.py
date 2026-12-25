@@ -12,6 +12,7 @@
 #   tubo     p=[punti], r: raggio (o (r, r2): schiacciato, il secondo in altezza); lati (guidata, vicina); tappi=0: capi aperti; giro=1: chiuso ad anello
 #   cilindro c=centro, r, l=lunghezza, asse 'x'|'y'|'z'; r2: raggio all'altro capo; lati; bordo=(quanto, col): uno smusso ai due capi; tappo: colore delle due basse; via: 'a' o 'b', una base che non si vede
 #   onda     una parete a doghe (serrande, sponde, lamiera grecata): x=la x del piano (o x=(a, b) con z una sola: parete di traverso), y=(a, b), z=(a, b); n doghe, fondo: quanto rientra il solco, dorso: quota di doga piena, verso='y' doghe coricate o 'z' in piedi; semplice=1: nella vicina righe dipinte al posto dei solchi (col2)
+#   cassa    una furgonatura intera: x=(0, mezza larghezza), y, z; r: raggio degli spigoli in alto e dei due davanti (0 dietro, se non c'è rd); via come nella scatola ('y' il fondo, 'z' la parete dietro)
 #   arco     un guscio attorno a una ruota: c=(y, z), r, da, a (gradi da davanti in su), x=(a, b), spessa; orlo: quanto scende il labbro di fuori
 #   gomma    una ruota ferma di gomma nera (la gemella di dentro, la scorta): c=(x, y, z), r, l, foro, asse
 from auto_base import *
@@ -47,6 +48,14 @@ class Riporti:
             if f in via: continue
             p = V[list(q)]; n = np.cross(p[1] - p[0], p[2] - p[0]); p = p if n @ (p.mean(0) - c) > 0 else p[::-1]; T += [(p[0], p[1], p[2]), (p[0], p[2], p[3])]
         s.metti(a, np.array(T) + d if T else T)
+    def cassa(s, a, d):   # sezioni lungo z, che davanti (e dietro, con rd) si stringono sull'arco dello spigolo
+        (_, X), (y0, y1), (z0, z1) = a['x'], a['y'], a['z']; r, rd, m = a.get('r', .08), a.get('rd', 0), 5 if s.hi else 0 if s.lo else 2; w = np.linspace(0, math.pi / 2, m + 1) if m else np.array([math.pi / 4])
+        giro = [(q * (1 - math.cos(v)), z0 + q * (1 - math.sin(v))) for q in (rd,) for v in w] if rd and not s.lo else [(0, z0)]; giro += [(r * (1 - math.cos(v)), z1 - r * (1 - math.sin(v))) for v in w] if not s.lo else [(0, z1)]; giro = sorted(giro, key=lambda q: q[1])
+        G = np.array([[(X - i, y0, z), *[(X - i - r + r * math.cos(v), y1 - i - r + r * math.sin(v), z) for v in w], (0, y1 - i, z)] if m else [(X, y0, z), (X, y1 - r, z), (X - r, y1, z), (0, y1, z)] for i, z in giro]) + d; T = rete(G); q = T[0]; T = T if np.cross(q[1] - q[0], q[2] - q[0])[0] > 0 else T[:, ::-1]; s.metti(a, T, liscia=40); via = a.get('via', '')
+        for g, e, k in ((G[0], -1, 'z'), (G[-1], 1, 'Z')):
+            if k in via: continue
+            g = np.concatenate([g, [[0, g[0][1], g[0][2]]]]); s.metti(a, np.array([(g[-1], g[i], g[i + 1])[::e] for i in range(len(g) - 2)]))
+        if 'y' not in via: s.metti(a, [((0, y0, z0) + d, (X, y0, z0) + d, (X, y0, z1) + d), ((0, y0, z0) + d, (X, y0, z1) + d, (0, y0, z1) + d)], col=a.get('sotto', SOTTO))
     def lastra(s, a, d): p = np.array(a['p'], float) + d; T = np.array([(p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1)]); s.metti(a, T); a.get('doppia') and s.metti(a, T[:, ::-1])
     def tubo(s, a, d):
         P = np.array(a['p'], float) + d; r = a['r']; r, r2 = r if isinstance(r, tuple) else (r, r); m = a.get('lati', (6, 4)); m = 3 if s.lo else m[0 if s.hi else 1]; G = []; gi = a.get('giro'); n = len(P); su = np.array(a.get('su', (0, 1., 0)))
