@@ -33,13 +33,15 @@ def smin(a, b, r, m=2.3):
 # ---- viste: come si proietta un punto del piano sulla superficie. a3: piano -> raggio (origine, direzione verso dentro); a2: punto -> piano
 class Vista:
     avanti = 0.   # da dietro: di quanto si parte più avanti, per una coda che finisce a metà macchina (tratto `cassone`)
+    cima = 2.4   # dall'alto: da che quota si parte (di più per i tetti rialzati)
+    capo = 3.5   # davanti e dietro: da che z si parte (di più per i mezzi oltre i sei metri e mezzo)
     def __init__(s, tipo, c=0.): s.t = tipo; s.c, s.l = c if isinstance(c, tuple) else (c, 2.2); s.fronte, s.dietro = s.c > 0, s.c < 0   # l: quanto sono lunghi i raggi del giro (di più, se l'asse sta lontano dal muso)
     def raggio(s, q):
         u, v = np.asarray(q, float).T; o = np.zeros(len(u)); i = np.ones(len(u))
         if s.t == 'fianco': return np.stack([o + 1.3, v, u], 1), np.stack([-i, o, o], 1), 1.3      # (z, y)
-        if s.t == 'davanti': return np.stack([u, v, o + 3.5], 1), np.stack([o, o, -i], 1), 3.
-        if s.t == 'dietro': return np.stack([u, v, o - 3.5 + s.avanti], 1), np.stack([o, o, i], 1), 3.
-        if s.t == 'alto': return np.stack([u, o + 2.4, v], 1), np.stack([o, -i, o], 1), 2.2          # (x, z)
+        if s.t == 'davanti': return np.stack([u, v, o + s.capo], 1), np.stack([o, o, -i], 1), 3.
+        if s.t == 'dietro': return np.stack([u, v, o - s.capo + s.avanti], 1), np.stack([o, o, i], 1), 3.
+        if s.t == 'alto': return np.stack([u, o + s.cima, v], 1), np.stack([o, -i, o], 1), s.cima - .2          # (x, z)
         if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * s.l, -d, s.l   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
     def a2(s, p):
         x, y, z = np.asarray(p, float).T
@@ -377,9 +379,10 @@ def fondi(Q, n, b, stretto=.9994, chiaro=14):   # gli spigoli nello stesso punto
         while len(L) > 1:
             k = (n[L] @ n[L[0]] > stretto) & (b[L] - b[L[0]] <= chiaro); k[0] = True; u = L[k]; L = L[~k]; m = n[u].sum(0); n[u] = m / max(np.linalg.norm(m), 1e-9); b[u] = b[u].mean()
     return n, b
+class Passo: scala = SCALA   # il passo delle posizioni della forma che si sta scrivendo: 16 bit bastano fino a 3,27 metri dal centro, chi è più lungo lo raddoppia
 def blocco(F, Z, tutto_vetro=False):   # una Zuppa in vertici unici e indici; i vetri in coda
     if Z is None or not len(Z): return None
-    p, n, pm, c, b, z = Z.uni(); q = np.round(p / SCALA).astype(int)
+    p, n, pm, c, b, z = Z.uni(); q = np.round(p / Passo.scala).astype(int)
     ar = np.cross((q[:, 1] - q[:, 0]).astype(float), (q[:, 2] - q[:, 0]).astype(float)); ok = np.linalg.norm(ar, axis=1) > 60   # via i triangoli nulli (meno di 0,3 mm²), ma non le schegge fra tre punti diversi: senza, lì resta una fessura dove si vede sotto
     ok |= np.min([np.abs(q[:, i] - q[:, i - 1]).max(1) for i in range(3)], 0) > 4
     q, n, pm, c, b, z = [a[ok] for a in (q, n, pm, c, b, z)]

@@ -6,10 +6,10 @@ BASE = dict(sedile=SED, bordi=SED2, plancia=SCURO, fondo=NEROI, volante=VOL, spo
 stringi = lambda v, a, b: max(a, min(b, v))
 def posto(P):
     F = P['L'] / 2; zb, zf = piani(P)[:2]; h = stringi(min(P['hb'] - .42, P['hr'] - .98), P['y0'] + .13, 1.6); rec = stringi(math.acos(stringi((P['hr'] - .05 - h) / .92, .7, 1)), .1, .62)
-    return dict(x=P['W'] * .45, z=zb + .3 * (zf - zb), h=h, zb=zb, zf=zf, rec=rec)
+    return dict(x=P['W'] * (.62 if P.get('bus') else .45), z=zb + .3 * (zf - zb), h=h, zb=zb, zf=zf, rec=rec)
 def cruscotto(P): return min(P['hb'] - .04, max(P['hh'] + .04, P['hb'] - .035) - .03, P['hr'] - .3)
 def volante(P):
-    S = posto(P); s = math.sin(S['rec']); return dict(x=S['x'], y=min(cruscotto(P), S['h'] + .42 - .2 * max(0, s - .1)), z=min(S['zf'] - .3, S['z'] + max(.3, .56 - .6 * s)), r=.175, tilt=-.42)
+    S = posto(P); s = math.sin(S['rec']); g = bool(P.get('bus') or P.get('cargo')); return dict(x=S['x'], y=min(cruscotto(P) + (.1 if P.get('bus') else 0), S['h'] + .42 - .2 * max(0, s - .1)), z=min(S['zf'] - .3, S['z'] + max(.3, .56 - .6 * s)), r=.23 if g else .175, tilt=-.95 if g else -.42)   # camion e corriere: largo e quasi coricato
 def cuscino(Z, sez, x0, x1, col, tondo=.018, hi=True, **k):   # sezione (z, y) in un verso qualunque, tirata lungo x coi bordi rientrati
     s = np.array(sez, float); q = np.roll(s, -1, 0); s = s[::-1] if (s[:, 0] * q[:, 1] - q[:, 0] * s[:, 1]).sum() > 0 else s; c = s.mean(0); X = [x0, x0 + tondo, x1 - tondo, x1] if hi else [x0, x1]; G = [[(x, *(c + (s - c) * f)[i][::-1]) for i in range(len(s))] for x, f in zip(X, (.86, 1, 1, .86) if hi else (1, 1))]
     Z.rete(np.array(G), chiusa=True, liscia=55, pm=8, col=col, **k)
@@ -50,6 +50,22 @@ def vano(P, Z, S, yf, zr, larga, pelle, fianco):   # furgonetta: un tramezzo die
     for a, c in ((1, (58, 59, 61)), (-1, (84, 86, 89))):   # dalla parte dei sedili e dalla parte del carico
         for x0, y0, x1, y1 in zip(X, Y, X[1:], Y[1:]): q = [(0, y0, z + .01 * a), (x0, y0, z + .01 * a), (x1, y1, z + .01 * a), (0, y1, z + .01 * a)]; Z.quad(*(q if a > 0 else q[::-1]), pm=8, col=c)
     Z.quad((0, yp, z), (larga * .8, yp, z), (larga * .8, yp, zr), (0, yp, zr), pm=8, col=(66, 67, 69))
+def cassetta(P, Z, S, yf, zr, larga, pelle, fianco):   # cabina di un camion: dietro i sedili la parete fino al cielo, coi fianchi e il soffitto che la chiudono
+    z = S['parete']; za = S['zb'] + .02; Y = np.linspace(yf, pelle(0, z) - .06, 7); X = [min(larga, fianco(y, z) - .07) for y in Y]; X = [x if pelle(x, z) - .05 > y else larga * .8 for x, y in zip(X, Y)]; b = dict(pm=8, col=(74, 76, 80))
+    for x0, y0, x1, y1 in zip(X, Y, X[1:], Y[1:]): Z.quad((0, y0, z), (x0, y0, z), (x1, y1, z), (0, y1, z), **b); Z.quad((x0, y0, za), (x1, y1, za), (x1, y1, z), (x0, y0, z), **{**b, 'col': (66, 68, 72)})
+    zt = S['zf'] - .22; x, y = X[-1], Y[-1]; Z.quad((0, y, zt), (0, y, z), (x, y, z), (x, y, zt), **{**b, 'col': (96, 98, 101)})
+def corsia(P, Z, S, yf, zr, larga, pelle, fianco):   # corriera (js/cabin.js): pavimento rialzato, coppie di sedili ai lati del corridoio, parete sotto i finestrini, soffitto coi portapacchi
+    W, R = P['W'], -P['L'] / 2; hi = C['fitto']; y0 = P['y0'] + .5; hs = max(P['hb'] - .12, y0 + .42); z0 = S['zb'] - .7; z1 = R + .30; xl = fianco(P['hb'], 0.) - .07; b = lambda col: dict(pm=8, col=col); yt = pelle(0, 0.) - .07
+    Z.quad((0, y0, z0 + .35), (xl, y0, z0 + .35), (xl, y0, z1), (0, y0, z1), **b((58, 60, 64))); Z.quad((0, yf, z0 + .35), (xl, yf, z0 + .35), (xl, y0, z0 + .35), (0, y0, z0 + .35), **b((48, 50, 54)))
+    Z.quad((xl, y0, z0 + .35), (xl, P['hb'] + .03, z0 + .35), (xl, P['hb'] + .03, z1), (xl, y0, z1), **b(C['bordi'])); Z.quad((0, y0, z1), (xl, y0, z1), (xl, yt - .05, z1), (0, yt - .05, z1), **b((52, 54, 58)))   # fianco e parete in fondo
+    x = xl * .52; zt = S['zf'] - .30; Z.quad((0, yt, zt), (0, yt, z1), (x, yt, z1), (x, yt, zt), **b((150, 152, 154))); Z.quad((x, yt, zt), (x, yt, z1), (xl - .02, yt - .20, z1), (xl - .02, yt - .20, zt), **b((112, 114, 118)))   # soffitto e cappelliere
+    zz = z0 - .1; x0, x1 = W * .25, min(W * .99, xl - .01)
+    while zz > R + .7:
+        if hi:
+            for a, c in ((x0, (x0 + x1) / 2 - .012), ((x0 + x1) / 2 + .012, x1)): cuscino(Z, cassa(zz - .30, zz - .19, hs - .08, hs + .62, .045, .20, (zz - .25, hs - .08)), a, c, C['sedile'], hi=False)
+            cuscino(Z, cassa(zz - .23, zz + .23, hs - .18, hs - .02, .04), x0, x1, C['bordi'], hi=False)
+        else: cuscino(Z, [(zz - .20, hs - .08), (zz - .34, hs + .60), (zz - .43, hs + .60), (zz - .30, hs - .08)], x0, x1, C['sedile'], hi=False)
+        zz -= .92
 def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=None, posti=5, aperta=False, colori=None, pareti=None):   # Z a specchio, I interi. pareti=(z davanti, z dietro): una cabina corta, dove i piedi e la parete dei sedili non vanno oltre. posti: 2 niente divano; aperta: le pareti le fa la vasca (tools/auto.py). coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z); fianco: semilarghezza a (y, z), per il tramezzo delle furgonette
     C.update({**BASE, **{k: v for k, v in (colori or {}).items() if k in BASE}}); S, W = posto(P), volante(P); yd = cruscotto(P); yf = max(P['y0'] + .1, S['h'] - .3); F = P['L'] / 2; zr = -F + (P['eC'] + P['eD']) / 2 + .10 if coda is None else coda; zt = S['zf'] + .24
     if pareti: zt = min(zt, pareti[0]); S['parete'] = pareti[1]
@@ -57,15 +73,15 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=N
     b = dict(pm=8); lam = lambda T, c: Z.add(T, col=c, **b)
     Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=C['fondo'], **b); yt = min(yd, basso(zt)); Z.quad((0, yf, zt), (0, yt, zt), (larga, yt, zt), (larga, yf, zt), col=C['fondo'], **b)
     d0, d1 = S['zf'] - .24, S['zf'] + .22; cuscino(Z, [(d1, min(yd - .02, basso(d1))), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, C['plancia'], hi=False)
-    g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, C['plancia'], hi=False)   # tunnel fra i sedili
-    sw = stringi(P['W'] * .56, .4, .52); (guscio if C['sportivi'] else sedile)(Z, S['x'], S['h'], S['z'], sw, S['rec'], hi, yf)
+    if not P.get('bus'): g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, C['plancia'], hi=False)   # tunnel fra i sedili
+    sw = stringi(P['W'] * .56, .4, .52); C['fitto'] = hi; (guscio if C['sportivi'] else sedile)(I if P.get('bus') else Z, S['x'], S['h'], S['z'], sw, S['rec'], hi, yf)
     if C['sportivi']:   # plancia a due colori, bocchette tonde, tunnel foderato
         e = .004; r = lambda u: np.array((d0 + .07 * u - e, yd - .09 - .15 * u)); (za, ya), (zb, yb) = r(.10), r(.72); Z.quad((0, yb, zb), (0, ya, za), (larga, ya, za), (larga, yb, zb), col=C['sedile'], **b)
         g = [(S['zf'] - .165, yd - .155), (S['zf'] - .40, yf + .197), (S['z'] - .28, yf + .177)]; [Z.quad((0, p[1], p[0]), (.075, p[1], p[0]), (.075, q[1], q[0]), (0, q[1], q[0]), col=C['sedile'], **b) for p, q in zip(g, g[1:])]
         for xc in (.215, larga - .075) if hi else ():
             o = np.array((xc, yd - .058, d0 + .004)); cer = lambda q, f: [o + (q * math.cos(i / 10 * 2 * math.pi), q * math.sin(i / 10 * 2 * math.pi), -f) for i in range(10)]; A, B, D = cer(.040, .006), cer(.031, .012), cer(.030, .004)
             Z.rete([A, B, D], chiusa=True, liscia=30, col=(128, 130, 134), **b); Z.add([[D[0], D[i + 1], D[i]] for i in range(1, 9)], col=(12, 12, 13), **b)
-    dietro_ = vano if P.get('panel') else paratia if posti == 2 else divano; aperta and posti == 2 or dietro_(P, Z, S, yf, zr, larga, pelle, fianco)
+    dietro_ = corsia if P.get('bus') else cassetta if P.get('cargo') else vano if P.get('panel') else paratia if posti == 2 else divano; aperta and posti == 2 or dietro_(P, Z, S, yf, zr, larga, pelle, fianco)
     # palpebra e strumenti, schermo, volante: da un lato solo
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, C['plancia'], hi=False)
     I.quad((x + .14, yd - .015, zc - .064), (x - .14, yd - .015, zc - .064), (x - .13, yd + .038, zc - .072), (x + .13, yd + .038, zc - .072), col=STRUM, **b)
