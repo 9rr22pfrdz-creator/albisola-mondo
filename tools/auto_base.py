@@ -41,7 +41,7 @@ class Vista:
         if s.t == 'fianco': return np.stack([o + 1.3, v, u], 1), np.stack([-i, o, o], 1), 1.3      # (z, y)
         if s.t == 'davanti': return np.stack([u, v, o + s.capo], 1), np.stack([o, o, -i], 1), 3.
         if s.t == 'dietro': return np.stack([u, v, o - s.capo + s.avanti], 1), np.stack([o, o, i], 1), 3.
-        if s.t == 'alto': return np.stack([u, o + s.cima, v], 1), np.stack([o, -i, o], 1), s.cima - .2          # (x, z)
+        if s.t == 'alto': return np.stack([u, o + s.cima, v], 1), np.stack([o, -i, o], 1), s.cima - .2 if s.cima > 2.4 else 2.2          # (x, z)
         if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * s.l, -d, s.l   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
     def a2(s, p):
         x, y, z = np.asarray(p, float).T
