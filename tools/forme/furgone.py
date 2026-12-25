@@ -110,15 +110,15 @@ TRATTI['mulo_l'] = lungo(TRATTI['mulo_l'], SHAPES['mulo_l'])
 def soccorso(T, P):   # Ambulanza: la banda arancione da coda a muso, sotto gli scacchi rifrangenti, vetri dietro opachi a metà, lampeggianti. In coda le stesse quote delle porte aperte di js/rescue.js
     F = P['L'] / 2; a = lambda d: round(F - d, 3); r = lambda e: round(e - F, 3); bz, zc = P['bz'], round(P['bz'] - 1.27, 3); q4 = lambda t, u1, u0, y0, y1, R=0: [(t, u1, y0, R), (t, u0, y0, R), (t, u0, y1, R), (t, u1, y1, R)]
     tende = lambda t, u1, u0, y0, y1: [dict(q=q4(t, u1, u0, y0, y1, .05), col=LUCIDO, giu=.004, vicina=1), dict(q=q4(t, u1 - .02 * (u1 > u0) + .02 * (u1 < u0), u0 + .02 * (u1 > u0) - .02 * (u1 < u0), y0 + .02, (y0 + y1) / 2 + .03, .03), col=SATINATO, vicina=1)]   # il vetro scuro, e la metà di sotto satinata
-    tieni = [q for q in T['fianco_ap'] if 'mpm' not in q and q.get('col') != GREZZO]
+    tieni = [q for q in T['fianco_ap'] if 'mpm' not in q and q.get('col') != GREZZO and q.get('solo') != 'lontana']
     return variante(T, guidata={**T['guidata'], 'passo': 1.9, 'tol': .0045}, vicina={**T['vicina'], 'tol': .020}, lontana={**T['lontana'], 'tol': .045}, barra_luci=dict(z=a(2.18), x=.62, alta=.085, lunga=.26, luce=.012, mezzo=.12),
         fianco_ap=[dict(q=[('f', a(.52), .885, 0), ('f', r(.215), .860, 0), ('f', r(.215), 1.040, 0), ('f', a(.42), 1.020, 0)], col=ARANCIO, vicina=1, lontana=1),
             dict(q=q4('f', bz - .02, r(P['ra'] + .47), .505, .640), col=ARANCIO, vicina=1),
             *[dict(q=[('f', bz - .02 - .20 * i, .505), ('f', bz - .12 - .20 * i, .505), ('f', bz - .05 - .20 * i, .640), ('f', bz + .05 - .20 * i, .640)], col=GIALLO, solo='fuga') for i in range(1, 10)],
-            *tende('f', bz - .14, zc + .10, 1.30, 1.84), *tende('f', zc - .12, zc - 1.05, 1.30, 1.84), *tieni],
+            *tende('f', bz - .14, zc + .10, 1.30, 1.84), *tende('f', zc - .12, zc - 1.05, 1.30, 1.84), dict(q=q4('f', bz - .14, zc - 1.05, 1.36, 1.82), col=(46, 48, 52), solo='lontana', lontana=1), *tieni],
         coda_ap=[T['coda_ap'][0], dict(q=[('r', 0, .860), ('r', .815, .860), ('r', .815, 1.040), ('r', 0, 1.040)], col=ARANCIO, vicina=1, lontana=1), dict(q=[('r', 0, .600), ('r', .80, .600), ('r', .80, .750), ('r', 0, .750)], col=(200, 30, 34), vicina=1),
             *[dict(q=[('r', .02 + .18 * i, .600), ('r', .11 + .18 * i, .600), ('r', .17 + .18 * i, .750), ('r', .08 + .18 * i, .750)], col=GIALLO, solo='fuga') for i in range(4)],
-            T['coda_ap'][1], *tende('r', .10, .68, 1.47, 2.05), *T['coda_ap'][4:]])
+            T['coda_ap'][1], *tende('r', .10, .68, 1.47, 2.05), dict(q=q4('r', 0, .68, 1.55, 2.03), col=(46, 48, 52), solo='lontana', lontana=1), *T['coda_ap'][4:]])
 TRATTI['ambulanza'] = soccorso(TRATTI['ambulanza'], SHAPES['ambulanza'])
 CERCHI = {
     'ferro_furgone': dict(n=8, lati=16, mozzo=.62, dentro=.32, fuori=.46, tappo=.27, col=(98, 100, 104), lato=(34, 35, 38), bordo=(116, 118, 122), piatta=True, misure=dict(r=.345, larg=.215, quota=.57)),   # acciaio grigio, otto fori, coppetta in mezzo
