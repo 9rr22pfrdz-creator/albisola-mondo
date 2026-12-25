@@ -14,7 +14,8 @@
 #   onda     una parete a doghe (serrande, sponde, lamiera grecata): x=la x del piano (o x=(a, b) con z una sola: parete di traverso), y=(a, b), z=(a, b); n doghe, fondo: quanto rientra il solco, dorso: quota di doga piena, verso='y' doghe coricate o 'z' in piedi; semplice=1: nella vicina righe dipinte al posto dei solchi (col2)
 #   cassa    una furgonatura intera: x=(0, mezza larghezza), y, z; r: raggio degli spigoli in alto e dei due davanti (0 dietro, se non c'è rd); via come nella scatola ('y' il fondo, 'z' la parete dietro)
 #   arco     un guscio attorno a una ruota: c=(y, z), r, da, a (gradi da davanti in su), x=(a, b), spessa; orlo: quanto scende il labbro di fuori
-#   gomma    una ruota ferma di gomma nera (la gemella di dentro, la scorta): c=(x, y, z), r, l, foro, asse
+#   gomma    una ruota ferma di gomma nera (la gemella di dentro, la scorta): c=(x, y, z), r, l, foro, asse; piena=1: chiusa e con meno giri (se ne vede solo il battistrada)
+#   pelle    un pannello curvo: p=[[punti], [punti]...], file di punti tutte lunghe uguali, date in modo che si guardi in antiorario (la fila dopo sta sopra, i punti vanno da sinistra a destra di chi guarda); liscia: gradi (40); doppia=1: si vede dalle due parti (col2: il colore di dietro)
 from auto_base import *
 from auto_tinte import *
 FACCE = dict(x=((0, 0), (0, 3, 7, 4)), X=((0, 1), (1, 5, 6, 2)), y=((1, 0), (0, 4, 5, 1)), Y=((1, 1), (3, 2, 6, 7)), z=((2, 0), (0, 1, 2, 3)), Z=((2, 1), (4, 7, 6, 5)))
@@ -57,6 +58,9 @@ class Riporti:
             g = np.concatenate([g, [[0, g[0][1], g[0][2]]]]); s.metti(a, np.array([(g[-1], g[i], g[i + 1])[::e] for i in range(len(g) - 2)]))
         if 'y' not in via: s.metti(a, [((0, y0, z0) + d, (X, y0, z0) + d, (X, y0, z1) + d), ((0, y0, z0) + d, (X, y0, z1) + d, (0, y0, z1) + d)], col=a.get('sotto', SOTTO))
     def lastra(s, a, d): p = np.array(a['p'], float) + d; T = np.array([(p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1)]); n = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]); n = n / np.linalg.norm(n) * .003 if a.get('doppia') else 0 * n; s.metti(a, T + n); a.get('doppia') and s.metti(a, T[:, ::-1] - n)
+    def pelle(s, a, d):
+        T = rete(np.array(a['p'], float) + d); w = a.get('liscia', 40); s.metti(a, T, liscia=w)
+        if a.get('doppia'): n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); n = n / np.linalg.norm(n, axis=1)[:, None] * .004; s.metti(a, T[:, ::-1] - n[:, None], liscia=w, col=a.get('col2', a['col']))
     def tubo(s, a, d):
         P = np.array(a['p'], float) + d; r = a['r']; r, r2 = r if isinstance(r, tuple) else (r, r); m = a.get('lati', (6, 4)); m = 3 if s.lo else m[0 if s.hi else 1]; G = []; gi = a.get('giro'); n = len(P); su = np.array(a.get('su', (0, 1., 0)))
         for i, p in enumerate(P):
@@ -90,8 +94,8 @@ class Riporti:
         s.lo or a.get('chiuso') and gira([C(x0, r), C(x0, r - a['chiuso'])], lambda p: np.array([1., 0, 0]), col=VANO, buio=.5)
         for i in (0, -1) if not s.lo else (): q = [C(x, h)[i] for x, h in ((x0, r), (x1, r), (x1, r - sp), (x0, r - sp))]; t = np.array([(q[0], q[1], q[2]), (q[0], q[2], q[3])]); tg = (C(x0, r)[0] - C(x0, r)[1]) * (1 if i == 0 else 1); tg = tg if i == 0 else C(x0, r)[-1] - C(x0, r)[-2]; s.metti(a, t if np.cross(t[0, 1] - t[0, 0], t[0, 2] - t[0, 0]) @ tg > 0 else t[:, ::-1])
     def gomma(s, a, d):
-        c = np.array(a['c'], float) + d; r, h, fo, m = a['r'], a['l'] / 2, a.get('foro', .58), 18 if s.hi else 8 if s.lo else 10; k = 'xyz'.index(a.get('asse', 'x')); u, v = (k + 1) % 3, (k + 2) % 3; w = np.arange(m) / m * 2 * math.pi
+        c = np.array(a['c'], float) + d; r, h, fo, m = a['r'], a['l'] / 2, a.get('foro', .58), (14 if a.get('piena') else 18) if s.hi else 8 if s.lo else 10; hi = s.hi and not a.get('piena'); k = 'xyz'.index(a.get('asse', 'x')); u, v = (k + 1) % 3, (k + 2) % 3; w = np.arange(m) / m * 2 * math.pi
         def cer(q, x): g = np.zeros((m, 3)); g[:, k] = x; g[:, u] = q * np.cos(w); g[:, v] = q * np.sin(w); return g + c
-        G = np.array([cer(q * r, x * h) for q, x in (((fo, -.9), (.80, -1), (.985, -.82), (1, -.7), (1, .7), (.985, .82), (.80, 1), (fo, .9)) if s.hi else ((.80, -1), (1, -.76), (1, .76), (.80, 1)))]); T = rete(G, True); q = T[len(T) // 2]; T = T if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - c) > 0 else T[:, ::-1]; s.metti({**a, 'col': a['col'] if a['col'] != PLAST else (24, 24, 25)}, T, liscia=50)
+        G = np.array([cer(q * r, x * h) for q, x in (((fo, -.9), (.80, -1), (.985, -.82), (1, -.7), (1, .7), (.985, .82), (.80, 1), (fo, .9)) if hi else ((.80, -1), (1, -.76), (1, .76), (.80, 1)))]); T = rete(G, True); q = T[len(T) // 2]; T = T if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - c) > 0 else T[:, ::-1]; s.metti({**a, 'col': a['col'] if a['col'] != PLAST else (24, 24, 25)}, T, liscia=50)
         if a.get('disco'):
-            for e in (1, -1): p = cer(r * (fo if s.hi else .80), .55 * h * e if s.hi else h * e); s.metti({**a, 'col': a['disco']}, np.array([(p[0], p[i], p[i + 1])[::e] for i in range(1, m - 1)]))
+            for e in (1, -1): p = cer(r * (fo if hi else .80), .55 * h * e if hi else h * e); s.metti({**a, 'col': a['disco']}, np.array([(p[0], p[i], p[i + 1])[::e] for i in range(1, m - 1)]))
