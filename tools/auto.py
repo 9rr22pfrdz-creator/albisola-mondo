@@ -106,6 +106,7 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
 #   giri_archi=m: attorno alle ruote si tengono solo i giri di punti entro quella distanza dall'arco (musi bassi: un giro che finisce nella spalla del parafango ci lascia due denti di luce)
 #   cofano_filo fitto=.0015: tolleranza sua per il filo di fianco. Dove il parafango in alto è quasi piano, un lato lungo passa mezzo centimetro sotto la lamiera, e di fianco al cofano resta aperta una fessura
+#   cofano_filo trama=(file, fin dove dal muso): le file di traverso del cofano, di norma (9, .97). Un cofano lungo ne vuole fino al parabrezza, se no lì i riflessi sulle creste fanno le punte
 #   cofano_filo fino=z: la fuga del cofano di fianco si disegna solo da quella z in avanti (sotto un gradino di lamiera; il pezzo resta intero)
 #   paraurti_fuga=0: niente tagli fra il muso o la coda e i parafanghi (lamiera saldata di una volta, coi paraurti riportati)
 #   cofano_chiuso=1: sotto il parabrezza non si apre niente: né fughe né vano. tergicristalli=[(perno, da x, a x, quanto alti)]: di norma due
@@ -540,10 +541,10 @@ class Auto:
     def asse(s, a, b, S=None, file=()):   # la mezzeria vista dall'alto; file: le z che tengono un punto comunque
         z = np.unique(np.concatenate([np.linspace(a, b, s.T.get('mezzo_punti', 12)), [f for f in file if min(a, b) + .02 < f < max(a, b) - .02]])); z = z if a < b else z[::-1]; p = (S or s.S).punto(AL, np.stack([0 * z, z], 1)) * [0, 1, 1]; return s.sf(p, *[p[np.abs(z - f).argmin()] for f in file if min(a, b) + .02 < f < max(a, b) - .02])
     def sopra_(s):
-        S, K, P, T = s.S, s.K, s.P, s.T; n = K['passo']; X = np.arange(0, P['W'] - .015, .13 * n)
-        co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2], file=S.F - np.linspace(.17, .97, 9 if K['minuti'] else 5) if T.get('mezzeria') and K['fuga'] else ())); f = Falda(S, AL, co, (1, .8), pez=0 if T.get('cofano_chiuso') else 1, centro=True)
+        S, K, P, T = s.S, s.K, s.P, s.T; n = K['passo']; X = np.arange(0, P['W'] - .015, .13 * n); nf, df = T['cofano_filo'].get('trama', (9, .97)); nf = nf if K['minuti'] else nf // 2 + 1
+        co = unisci(s.ce, s.fk, s.fa, s.fd, s.asse(s.fd[-1][2], s.ce[0][2], file=S.F - np.linspace(.17, df, nf) if T.get('mezzeria') and K['fuga'] else ())); f = Falda(S, AL, co, (1, .8), pez=0 if T.get('cofano_chiuso') else 1, centro=True)
         if K['fuga']:   # file di traverso e colonne che stringono verso il muso come la nervatura; il suo spigolo è vivo
-            v = (nervature(T) or [dict(davanti=.36, dietro=.56)])[0]; hi = K['minuti']; d = np.linspace(.17, .97, 9 if hi else 5); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
+            v = (nervature(T) or [dict(davanti=.36, dietro=.56)])[0]; hi = K['minuti']; d = np.linspace(.17, df, nf); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
             for q in nervature(T) or ([v] if 'nervatura' in T else []): f.linea(S.punto(AL, np.stack([q['davanti'] + (q['dietro'] - q['davanti']) * (d - .1) / .9, S.F - d], 1)), viva=True)
             X_ = np.stack([*(x * u for u in ((0, .25, .5, .75, .9) if hi else (0, .4, .8))), x + .035, *((x + .085, x + .16) if hi else (x + .12,))], 1); f.trama(S.punto(AL, np.stack([X_, np.broadcast_to(S.F - d[:, None], X_.shape)], 2).reshape(-1, 2), vuoto=True).reshape(X_.shape + (3,)), .016 * n)
         if T['cofano_filo'].get('sopra') and K['fuga'] and not s.ap: s.fuga(f, s.fk, -1)   # sopra=1: dove il filo corre sulla cresta del parafango la fuga sta dalla parte del cofano, che da lì si vede
