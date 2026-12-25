@@ -4,7 +4,7 @@
 // i danni (js/damage.js) e le elaborazioni (js/tunelook.js) continuano a lavorare su di loro senza saperne niente. A ogni fotogramma si
 // guarda chi è cambiato (ammaccato, rotto, staccato, dipinto): esce dal gruppo e si disegna da sé, e quando tutto è fermo si riuniscono.
 import * as THREE from 'three';
-import { metti } from './lavori.js?v=gt69';
+import { metti } from './lavori.js?v=gt70';
 
 const _n = new THREE.Matrix3(), _v = new THREE.Vector3();
 // più geometrie in una, ognuna con la sua matrice: solo posizioni e normali. Dà anche dove comincia e quanti indici ha ogni pezzo

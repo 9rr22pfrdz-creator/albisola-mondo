@@ -3,7 +3,7 @@
 // stoffa a cassoni, con le funi) di lato gira, avanti fa scendere e correre di più, indietro frena: tirandola poco prima di toccare si arriva in punta di
 // piedi. Si evitano i palazzi (il corpo resta fuori dai muri), sui tetti piani ci si posa. Le pose sono in js/lancio.js.
 import * as THREE from 'three';
-import { Corpo, zaino } from './lancio.js?v=gt69';
+import { Corpo, zaino } from './lancio.js?v=gt70';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, G = 9.81;
 // minH: quota sotto cui da un velivolo si scende e basta; attesa: secondi dal lancio prima che la maniglia risponda; vt: velocità limite a pancia in giù, frena e picchia quanto

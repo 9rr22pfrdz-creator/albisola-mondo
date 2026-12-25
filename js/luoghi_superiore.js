@@ -1,8 +1,8 @@
 // Luoghi simbolo di Albisola Superiore dalle foto fatte sul posto (vedi js/luoghi.js): San Nicolò col sagrato, la casa dipinta,
 // piazza della Libertà, l'ingresso del borgo, via Turati, corso Mazzini al casello (gt62). Piante dal rilievo e dall'ortofoto;
 // statue, pannelli, meridiana e pitture sono disegni originali e generici, non copie. s = metri lungo il muro, t = verso fuori, y = quota.
-import { asse } from './luoghi_centro.js?v=gt69';
-import { lato, sc, tondo, tornio, vaso, ingombro, suolo } from './luoghi_paesi.js?v=gt69';
+import { asse } from './luoghi_centro.js?v=gt70';
+import { lato, sc, tondo, tornio, vaso, ingombro, suolo } from './luoghi_paesi.js?v=gt70';
 
 const PI = Math.PI, caso = (a, b = 0) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
 const BIANCO = 0xf1e8d6, MARMO = 0xc9c7c1, SALMONE = 0xdca182, FERRO = 0x2f3133;

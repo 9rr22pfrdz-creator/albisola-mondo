@@ -3,7 +3,7 @@
 // sella, armi lunghe, ginocchio…) si riportano sullo scheletro, e tutto quello che gli è appeso (armi, cibo, cappelli, casco) segue le
 // ossa nuove. Spazio delle ossa: quello del gruppo dell'eroe (guarda verso +z); a riposo, braccia lungo il corpo, rotazioni tutte a zero.
 import * as THREE from 'three';
-import { Andatura } from './andatura.js?v=gt69';
+import { Andatura } from './andatura.js?v=gt70';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI2 = Math.PI * 2, sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export const PERSONA = { on: true, ready: false, D: null };

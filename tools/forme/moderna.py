@@ -119,7 +119,7 @@ TRATTI['clizia_e'] = variante(TRATTI['moderna'],
     fanale_dentro=dict(col=(58, 8, 13)), fanali=[{**TRATTI['moderna']['fanali'][0], 'col': (58, 8, 13)}],
     fianco_ap=[*TRATTI['moderna']['fianco_ap'][:1], dict(q=[('f', .78, .250, .004), ('f', -.94, .262, .004), ('f', -.94, .246, .004), ('f', .78, .234, .004)], col=AZZURRO, giu=-.002, vicina=1)],
     scarico=(), sportellino=(-1.50, .925, .078), ruota='pale5', ala=dict(col=LUCIDO, lungo=.20))
-# il Refolo: più squadrato, tetto lungo, coda ritta, montante dietro largo in tinta; davanti tutto in tinta con tre fessure corte e il faro a trapezio, diviso in due stanze da un montantino in tinta: una lente e una riga di luce per stanza, un filo teso lungo tutta la fiancata
+# il Refolo: più squadrato, tetto lungo, coda ritta, montante dietro largo in tinta; davanti una fessura sola da un faro all'altro, coi tre trattini della casa in fila dentro, e il faro a trapezio, diviso in due stanze da un montantino in tinta: una lente e una riga di luce per stanza, un filo teso lungo tutta la fiancata
 TRATTI['refolo'] = variante(TRATTI['moderna'], base=dict(y0=.165, hr=1.475),
     cintura=[(-1.95, 1.052), (-1.3, 1.026), (-.7, .999), (0, .972), (.5, .952), (1.0, .928), (2.0, .86)],
     fianco=[(.13, .885), (.17, .928), (.215, .962), (.26, .978), (.31, .982), (.37, .981), (.46, .985), (.58, .995), (.70, 1.0), (.80, .998), (.87, .989), (.93, .970), (1.0, .938), (1.06, .908), (1.2, .845), (1.35, .775), (1.46, .715), (1.65, .61)],

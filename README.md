@@ -191,5 +191,5 @@ python tools/mosse.py <UAL1.glb> <UAL2.glb> data/persona.bin   # le sue mosse (d
 python tools/auto.py             # auto disegnate (data/auto.bin e data/auto/, un'ora e mezza con 103 forme e due processi, --memoria /cartella rifà solo quelle cambiate; prova.bin --solo <forma> per una sola); serve bpy
 node tools/pad.cjs               # controller finto: ogni tasto di ogni schema in ogni contesto (computer o telefono; PARTE=schemi|menu|gioco); serve Playwright
 node tools/auto.mjs              # controllo delle auto disegnate: misure, pezzi, triangoli, posto guida, attacchi delle elaborazioni, peso all'avvio, file chiesti quando servono, che mancano o arrivano tardi
-tools/version.sh gt69   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt70   # nuova versione per svuotare la cache dei browser
 ```
