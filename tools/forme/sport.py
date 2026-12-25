@@ -4,8 +4,10 @@ from auto_tinte import *
 SHAPES = {
     'sport': dict(L=4.46, W=.91, hr=1.3, hh=.6, hb=.9, fa=1.04, ra=.97, dA=1.49, dB=2.15, eC=1.6, eD=.8, yD=.88, wr=.343, y0=.12, tw=.66, p3=True, nose=.12, tail=.1, bz=-.50, zf=.66),
 }
+SHAPES['lampo_s'] = {**SHAPES['sport'], 'W': .94, 'y0': .115, 'wr': .347}   # la larga col compressore: tre prese a spigoli davanti, prese sul fianco, ala alta
 CERCHI = {
-    'doppie5_p': dict(n=5, lati=16, coppia=.44, mozzo=.27, dentro=.165, fuori=.200, cava=.014, tappo=.15, col=(190, 193, 198), lato=(34, 36, 39), bordo=(104, 107, 112), smusso=(214, 217, 221), misure=dict(r=.343, larg=.26, quota=.75, pinza=(188, 24, 28))),   # cinque razze sdoppiate, larghe e piatte
+    'doppie5_p': dict(n=5, lati=16, coppia=.44, mozzo=.27, dentro=.165, fuori=.200, cava=.014, tappo=.15, col=(190, 193, 198), lato=(34, 36, 39), bordo=(156, 159, 164), smusso=(214, 217, 221), misure=dict(r=.343, larg=.26, quota=.75, pinza=(188, 24, 28))),   # cinque razze sdoppiate, larghe e piatte
+    'lame10_p': dict(n=10, lati=16, mozzo=.30, dentro=.105, fuori=.175, gira=.11, tappo=.19, cava=.018, col=(70, 73, 78), lato=(26, 27, 30), bordo=(150, 153, 158), smusso=(196, 199, 204), misure=dict(r=.347, larg=.27, quota=.78, pinza=(214, 158, 20))),   # dieci lame scure girate, col dado solo in mezzo
 }
 import math
 def palpebra(x, y, rx, ry, g0, g1, r=.012, n=15): return [('d', round(x + rx * math.cos(math.radians(g)), 4), round(y + ry * math.sin(math.radians(g)), 4), *([r] if g in (g0, g1) else [])) for g in (g0 + (g1 - g0) * i / n for i in range(n + 1))]   # un tondo da g0 a g1 gradi, chiuso sopra da una palpebra dritta
@@ -57,3 +59,29 @@ TRATTI = {
         muso_spigoli=[dict(p=[(0, .478), (.40, .474), (.72, .492), (.86, .520)], forte=.014, su=.045, giu=.14, sfuma=(.001, .16), vicina=1),   # il filo del paraurti sotto i fari: sopra la lamiera sale, sotto cade dritta
             dict(p=[(0, .205), (.62, .208), (.88, .238)], forte=.016, su=.08, giu=.03, sfuma=.12)]),
 }
+# Lampo S: più larga e più bassa, davanti è tutta presa d'aria (tre bocche a spigoli e la lama in fuori), una bocca ritta davanti alla ruota dietro, lastra di luce intera in coda e ala su due gambe
+TRATTI['lampo_s'] = variante(TRATTI['sport'],
+    pianta=[(-2.23, .895), (-1.95, .955), (-1.6, .995), (-1.26, 1.0), (-.9, .982), (-.4, .942), (.1, .932), (.6, .944), (1.0, .970), (1.25, .985), (1.6, .980), (1.9, .955), (2.23, .89)],
+    muso=[(.10, .05), (.13, .012), (.16, -.020), (.19, -.026), (.215, .004), (.28, .010), (.38, .006), (.45, .006), (.50, .022), (.54, .048), (.58, .088), (.63, .145), (.68, .205), (.74, .285), (.80, .38), (.90, .55)],
+    muso_spigoli=[dict(p=[(0, .470), (.34, .466), (.72, .500), (.86, .540)], forte=.020, su=.045, giu=.06, sfuma=(.001, .16), vicina=1),
+        dict(p=[(.335, .47), (.300, .20)], forte=.020, dentro=.05, fuori=.05, sfuma=.05, vicina=1)],
+    fari=[dict(q=palpebra(.664, .650, .118, .100, 182, 412), fondo='nero', giu=.040, bombato=.012, pezzi=[
+            dict(t='cubi', linea=[('d', .592, .634), ('d', .735, .662)], n=3, lato=(.036, .036), inclina=0, file=1, lontana=1),
+            dict(t='guida', arco=(.664, .650, (.097, .081), 192, 398), largo=.014)]),
+        dict(q=[('d', .420, .408, .006), ('d', .765, .440, .010), ('d', .768, .420, .010), ('d', .428, .388, .006)], fondo='nero', giu=.012, pezzi=[dict(t='guida', linea=[('d', .440, .399), ('d', .752, .429)], largo=.010, luce='ambra')])],
+    muso_ap=[
+        dict(q=[('d', 0, .205), ('d', .66, .205), ('f', 1.62, .235), ('f', 1.58, .09), ('d', 0, .09)], col=PLAST, tutto=1),
+        dict(q=[('d', .372, .382, .01), ('d', .755, .416, .012), ('d', .815, .330, .02), ('d', .770, .238, .012), ('d', .345, .226, .01)], col=BOCCA, giu=.07, ombra=.7, lontana=1, stecche=[(.288, .012), (.340, .012)], scol=GRIGLIA, vicina=1),
+        dict(q=[('d', 0, .420), ('d', .290, .420, .012), ('d', .262, .226, .012), ('d', 0, .226)], col=BOCCA, giu=.07, ombra=.7, lontana=1, stecche=[(.262, .012)], scol=GRIGLIA, vicina=1)],
+    targa_ant=(.345, .05),
+    fianco_ap=[dict(q=[('f', -.668, .738, .012), ('f', -.812, .760, .015), ('f', -.852, .655, .02), ('f', -.795, .455, .012), ('f', -.758, .455, .012)], col=BOCCA, giu=.07, rampa=('z', -.64, -.84), ombra=.7, lontana=1)],
+    fanali=[dict(q=[('r', 0, .800), ('r', .40, .800, .006), ('r', .66, .806, .03), ('f', -1.98, .804, .02), ('f', -1.82, .780, .008), ('f', -1.93, .742, .03), ('r', .68, .716, .04), ('r', .52, .766, .03), ('r', 0, .766)], sporge=.004, col=(92, 7, 12), lontano=(170, 16, 24), strisce=[
+            dict(q=[('r', 0, .792), ('r', .40, .792, .004), ('r', .66, .798, .03), ('f', -1.98, .796, .02), ('f', -1.86, .778, .004), ('f', -1.96, .775, .02), ('r', .66, .778, .02), ('r', 0, .774)], col=(232, 30, 36)),
+            dict(q=[('r', .60, .756, .004), ('r', .74, .756, .01), ('r', .73, .734, .01), ('r', .635, .744, .004)], col=(204, 88, 18), pm=20)])],
+    coda_ap=[dict(q=[('r', .640, .600, .012), ('r', .715, .620, .012), ('r', .770, .400, .02), ('r', .680, .386, .012)], col=BOCCA, giu=.05, ombra=.6, vicina=1, stecche=[(.455, .010), (.52, .010)], scol=GRIGLIA)],
+    estrattore=dict(q=[('r', 0, .372), ('r', .50, .372, .03), ('r', .66, .335, .04), ('r', .74, .13), ('r', 0, .13)], giu=.09, pinne=(.0, .115), fuori=.02, col=NERO, pcol=PLAST),
+    scarico=[dict(x=.285, y=.262, z=.030, r=.050, doppio=True, vicina=1), dict(x=.420, y=.262, z=.026, r=.050, doppio=True, vicina=1)],
+    ala=dict(tipo='alta', x=.735, y=1.090, z=-1.885, corda=.265, spessa=.030, inclina=6, cala=.022, montanti=(.52,), sotto=.42, paratie=.060, mcol=LUCIDO, largo_m=.026),
+    ruota='lame10_p', larga_ruota=(.240, .300), ruota_dentro=(.150, .152), luce=.036,
+        passaruota=(.425, .405),
+        guidata=dict(corda=.016, tol=.004))
