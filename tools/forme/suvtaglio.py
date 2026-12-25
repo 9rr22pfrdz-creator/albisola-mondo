@@ -53,7 +53,7 @@ TRATTI = {
         muso_ap=[
             dict(q=[('d', 0, .470), ('d', .47, .470, .03), ('d', .62, .395, .04), ('d', .85, .395, .03), ('f', 1.80, .415), ('f', 1.55, .415), ('f', 1.55, .10), ('d', 0, .14)], col=GREZZO, lontana=1),
             # la griglia: larga, alta quanto i fari, tre barre coricate
-            dict(q=[('d', 0, .932), ('d', .452, .930, .006), ('d', .452, .812, .010), ('d', .405, .792, .02), ('d', 0, .790)], col=BOCCA, giu=.045, ombra=.8, lontana=1, stecche=[(.822, .017), (.860, .017), (.898, .017)], scol=(116, 119, 124)),
+            dict(q=[('d', 0, .932), ('d', .452, .930, .006), ('d', .452, .812, .010), ('d', .405, .792, .02), ('d', 0, .790)], col=BOCCA, giu=.045, ombra=.8, lontana=1, stecche=[(.822, .017), (.860, .017), (.898, .017)], scol=(116, 119, 124), vicina=1),
             dict(q=[('d', 0, .452), ('d', .42, .452, .02), ('d', .49, .392, .02), ('d', 0, .386)], col=NERO, giu=.030, ombra=.8, stecche=[(.420, .010)], scol=(60, 62, 66)),
             dict(q=[('d', 0, .362), ('d', .50, .364, .02), ('d', .58, .330, .02), ('d', .47, .262, .03), ('d', 0, .258)], col=PIASTRA, giu=-.008, vicina=1),
             # le prese ad ala, agli angoli
@@ -74,5 +74,5 @@ TRATTI = {
         ala=dict(x=.585, davanti=.10, lungo=.31, scende=.012, h=.038, sotto=1.470, stop=.15, pm=15),
         tergilunotto=dict(y=1.260, su=.02, l=.34), antenna=dict(z=-1.36, col=LUCIDO), sportellino=(-1.52, 1.000, .066),
         ruota='lame5_taglio', larga_ruota=.25, ruota_dentro=(.128, .122), luce=.050,
-        guidata=dict(passo=1.9, tol=.005, corda=.019, anelli=(.030, .060, .110, .180, .265)), lontana=dict(tol=.072, corda=.15, piatta=True)),
+        guidata=dict(passo=1.9, tol=.005, corda=.019, anelli=(.030, .060, .110, .180, .265)), vicina=dict(tol=.0175, corda=.055, torce=20), lontana=dict(tol=.072, corda=.15, piatta=True)),
 }
