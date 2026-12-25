@@ -87,9 +87,15 @@ export const chiediCerchi = () => !FILE || chiedi('c|', 0);
 export const provvisorio = (P) => { const m = autoDi(P); return m ? LIVELLI.indexOf(migliore(m, 'guidata').liv) : 0; };
 // un modello guidabile fatto quando era `bozza` provvisorio: chiede quello che gli manca, prima la vicina che pesa un quarto, e dice se adesso c'è di meglio
 export function daRifare(P, bozza, da = 0) { if (bozza > 1) chiediVicina(P, da); chiediGuidata(P, bozza > 1 ? da + 0.5 : da); return provvisorio(P) < bozza; }
-// le guidate che nessuno usa da cinque minuti se ne vanno (con le geometrie: quandoGuidata)
+// le guidate che nessuno usa da cinque minuti se ne vanno (con le geometrie e i pezzi dei danni: quandoGuidata). (gt68) E mai più di `tetto` tutte insieme:
+// oltre, una per chiamata, quella ferma da più tempo, purché da mezzo minuto (chi è appena passato può tornare). Ognuna pesa 2-3 MB nella scheda grafica
+const FERMA = 30e3; let TETTO = 24;
+export const tettoGuidate = (n) => { TETTO = n; };
+const buttaGuidata = (c) => { const k = c.slice(2); RICH.delete(c); for (const [n, g] of FILE.g) if (n.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(n); } avvisa(CAMBI.g, k); };
 export function liberaGuidate() {
-  for (const [c, q] of RICH) if (c[0] === 'g' && q.F && ORA() - q.usata > SCADE) { const k = c.slice(2); RICH.delete(c); for (const [n, g] of FILE.g) if (n.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(n); } avvisa(CAMBI.g, k); }
+  const t = ORA(); let n = 0, v = null, tv = t - FERMA;
+  for (const [c, q] of RICH) if (c[0] === 'g' && q.F) { if (t - q.usata > SCADE) { buttaGuidata(c); continue; } n++; if (q.usata < tv) { tv = q.usata; v = c; } }
+  if (n > TETTO && v) buttaGuidata(v);
 }
 export const orologioAuto = (f) => { ORA = f; };   // per le prove
 export const statoGuidate = () => [...RICH].map(([c, q]) => [nomeDi(c), q.F ? 'c\'è' : q.no ? 'sbagliata' : q.va ? 'in arrivo' : 'aspetta', q.prove || 0]);

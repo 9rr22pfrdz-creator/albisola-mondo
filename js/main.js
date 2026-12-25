@@ -9,7 +9,7 @@ import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicina
 import { Sgommate } from './sgommate.js?v=gt68';   // segni e fumo delle gomme (gt63)
 import { TUNE, applyTune, cleanTune, packTune, tuneSummary, isStock, resale, tuneValue, perfTune, segnaPrima, genDi, tutto } from './tuning.js?v=gt68';
 import { perTraffico, passoVisto, passoMax, posaRuote, rotolaModello, strada } from './ruote.js?v=gt68';
-import { caricaAuto, quandoAuto, autoDi, haGuidata, haVicina, chiediGuidata, chiediVicina, chiediCerchi, daRifare, liberaGuidate, quandoGuidata, quandoVicina, quandoCerchi, statoGuidate } from './auto.js?v=gt68';   // auto disegnate a parte (gt64)
+import { caricaAuto, quandoAuto, autoDi, haGuidata, haVicina, chiediGuidata, chiediVicina, chiediCerchi, daRifare, liberaGuidate, tettoGuidate, quandoGuidata, quandoVicina, quandoCerchi, statoGuidate } from './auto.js?v=gt68';   // auto disegnate a parte (gt64)
 import { applyLook, neonLevel, exhaustOf, flameColor, LOOK_MATS } from './tunelook.js?v=gt68';
 import { Officina } from './officina.js?v=gt68';
 import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from './boats.js?v=gt68';
@@ -923,7 +923,7 @@ function rifaiModello(M) {
 // prende uno suo); appena c'è, chi guidava o urtava una forma provvisoria prende il suo. Mai con una portiera in mano o mentre brucia.
 // (gt67) Così anche la vicina, quella della sosta e del traffico: si chiede un po' prima che serva, tanto prima quanto più si va forte, e prima delle
 // intere (da: metri; quelle in mano vengono davanti a tutte). Le geometrie si fanno a tappe, un pezzetto per fotogramma (js/lavori.js)
-let guidT = 0, guidL = 0;
+let guidT = 0, guidL = 0; if (isTouch) tettoGuidate(16);
 const diForma = (mod) => VEHICLES.filter((v) => v.P.mod === mod && autoDi(v.P));
 quandoGuidata((mod) => { for (const v of diForma(mod)) if (haGuidata(v.P)) LAV.metti(() => driveGeoA(v.i), 1, 'g' + v.i); });
 // (gt67) pronta al primo urto: il modello di chi sta vicino si monta una volta a vuoto e la sua scocca si taglia nei pezzi dei danni, a tappe.
@@ -949,7 +949,7 @@ function guidate(dt) {
   for (const M of tutti()) if (!M.dmg || !M.dmg.ready) { if (M.H || VEHICLES[M.veh].P.air) mia(M.H || M); else prepara(M.veh, 0); }
   for (const c of traffic.cars) if (!c.own) serve(c.k, Math.hypot(c.x - x, c.z - z));
   world.parkedIn(x, z, R, (c, d) => serve(c._v, d));
-  if ((guidL -= 0.25) <= 0) { guidL = 20; liberaGuidate(); }
+  if ((guidL -= 0.25) <= 0) { guidL = 3; liberaGuidate(); }   // (gt68) una per volta: buttarne molte insieme si sente
 }
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
