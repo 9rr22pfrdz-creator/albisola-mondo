@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { polyPush } from './car.js?v=gt67';
 import { armMesh } from './weapons.js?v=gt67';
+import { quota, speso } from './lavori.js?v=gt67';
 
 const BACK = 150;      // secondi prima che una raccolta torni
 const SEE = 90;        // si vedono entro questa distanza
@@ -102,7 +103,7 @@ export class Pickups {
   // ---- un fotogramma. C: { hero (a piedi) o null, want(kind): se serve, x, z (giocatore) }
   update(dt, C) {
     this.t += dt; this.events.length = 0;
-    for (const t of this.world.tiles.values()) if (!t._pk && t.ready) { this.scan(t); break; }   // un riquadro nuovo per volta
+    if (quota(0.18, 1.5, 6) > 0.7) for (const t of this.world.tiles.values()) if (!t._pk && t.ready) { const t0 = performance.now(); this.scan(t); speso(performance.now() - t0); break; }   // un riquadro nuovo per volta, mai insieme a un altro lavoro lungo
     for (const [k, o] of this.spots) if (o.t.dead) this.spots.delete(k);
     const used = {}, h = C.hero; for (const k in this.pool) used[k] = 0;
     for (const o of this.spots.values()) {
