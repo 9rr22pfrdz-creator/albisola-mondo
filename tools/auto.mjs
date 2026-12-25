@@ -85,7 +85,7 @@ async function attesa(k, v) {
 const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) / 3 : 0), vetro = (pm) => pm > 5.5 && pm < 7;
 // triangoli [ax..cz, pm, pezzo] di una geometria indicizzata
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
-const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davanti destra', 'portiera dietro sinistra', 'portiera dietro destra', 'paraurti davanti', 'paraurti dietro', 'portellone'], LASTRE = { W: 'parabrezza', R: 'lunotto', S: 'vetro davanti', Q: 'vetro dietro', T: 'tetto di vetro' };
+const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davanti destra', 'portiera dietro sinistra', 'portiera dietro destra', 'paraurti davanti', 'paraurti dietro', 'portellone', 'battente destro'], LASTRE = { W: 'parabrezza', R: 'lunotto', S: 'vetro davanti', Q: 'vetro dietro', T: 'tetto di vetro' };
 const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
 for (const nome of FA) {
   qui = nome; const chi = VEHICLES.filter((v) => usa(v, nome)), buoni = chi.filter((v) => giusto(v, nome)), Pf = H.forme[nome].P;
@@ -145,16 +145,17 @@ function controlla(v) {
     const c = [0, 1, 2].map((k) => (t.P[0][k] + t.P[1][k] + t.P[2][k]) / 3), q = Q[t.pz] || (Q[t.pz] = { n: 0, v: 0, z0: 9, z1: -9, y0: 9, x: 0 }); q.n++; if (t.pm.every(vetro)) { q.v++; const pn = D.paneOf(t.pm[0], c[0], c[2]); if (!lastre.has(pn)) lastre.set(pn, new Map()); lastre.get(pn).set(t.pz, (lastre.get(pn).get(t.pz) || 0) + 1); }
     for (const p of t.P) { q.z0 = Math.min(q.z0, p[2]); q.z1 = Math.max(q.z1, p[2]); q.y0 = Math.min(q.y0, p[1]); q.x += Math.sign(p[0]); }
   }
-  si(Object.keys(Q).every((k) => k <= 8), 'numero di pezzo oltre 8');
-  const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed ? [] : [8]), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
+  si(Object.keys(Q).every((k) => k <= 9), 'numero di pezzo oltre 9');
+  const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed ? [] : [8]), ...(Lay.hatch && Lay.hatch.battenti ? [9] : []), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
   for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
+  if (Q[9]) si(Q[8] && Q[8].x > 0 && Q[9].x < 0 && Math.min(Q[8].n, Q[9].n) > Math.max(Q[8].n, Q[9].n) * 0.6, 'i due battenti non sono uno per lato');
   Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
   // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
   for (const k of ['W', ...(P.aperta ? [] : ['S+', 'S-']), ...(P.panel || P.bed || P.aperta || m.att.posti === 2 ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);
   if (P.aperta) for (const k of lastre.keys()) si(k === 'W', `senza tetto, ma c'è la lastra ${k}`);
   if (P.panel) for (const k of ['Q+', 'Q-']) si(!lastre.has(k), `fianchi ciechi, ma c'è la lastra ${k}`);
-  for (const [k, w] of [['S+', 2], ['S-', 3], ['Q+', 4], ['Q-', 5], ['W', 0], ['T', 0], ['R', 8]]) if (lastre.has(k)) si(lastre.get(k).has(Q[w] ? w : 0) || (k === 'R' && Lay.hatch && lastre.get(k).has(0)), `la lastra ${k} (${LASTRE[k[0]]}) non sta sul pezzo ${Q[w] ? w : 0} ma su ${[...lastre.get(k).keys()]}`);
+  for (const [k, w] of [['S+', 2], ['S-', 3], ['Q+', 4], ['Q-', 5], ['W', 0], ['T', 0], ['R', 8]]) if (lastre.has(k)) si(lastre.get(k).has(Q[w] ? w : 0) || (k === 'R' && Lay.hatch && (lastre.get(k).has(0) || lastre.get(k).has(9))), `la lastra ${k} (${LASTRE[k[0]]}) non sta sul pezzo ${Q[w] ? w : 0} ma su ${[...lastre.get(k).keys()]}`);
   // punti di attacco sulla lamiera
   const mesh = new THREE.Mesh(drive, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), RC = new THREE.Raycaster(), tira = (o, d, max = 9) => { RC.set(new THREE.Vector3(...o), new THREE.Vector3(...d).normalize()); RC.far = max; return RC.intersectObject(mesh, false)[0]; };
   mesh.updateMatrixWorld(true); const at = m.att, su = (nome, p, n, tol) => { const h = tira(p.map((x, k) => x + n[k] * 0.12), n.map((x) => -x), 0.4), d = h ? h.distance - 0.12 : null; si(d !== null && Math.abs(d) <= tol, `att ${nome}: ${d === null ? 'nessuna lamiera sotto' : 'a ' + (d * 100).toFixed(1) + ' cm dalla lamiera'}`); };

@@ -38,7 +38,7 @@ export function layoutOf(i) {
   const m = autoDi(P), q = m && m.att.pezzi;   // (gt64) forma disegnata: i pezzi sono già divisi nel file, qui servono cerniere e misure
   if (q) {
     if (q.porte && q.porte[0]) L.dy = q.porte[0].y; if (q.cofano) L.hood = { z0: q.cofano.z0, z1: q.cofano.z1, y: q.cofano.y };
-    if (q.baule) { L.trunk = null; L.hatch = { z: q.baule.z1, y: q.baule.y, hy: q.baule.alto, lato: q.baule.lato }; }
+    if (q.baule) { L.trunk = null; L.hatch = { z: q.baule.z1, y: q.baule.y, hy: q.baule.alto, lato: q.baule.lato, battenti: q.baule.battenti }; }
     if (m.att.motore) L.eng = m.att.motore;
   }
   return (v.layout = L);
@@ -55,7 +55,7 @@ function partOf(L, cx, cy, cz, nx, ny, nz) {
     for (let k = 0; k < L.doors.length; k++) { const [a, b] = L.doors[k]; if (cz > a + 0.01 && cz < b - 0.01) return 2 + k * 2 + (cx > 0 ? 0 : 1); }
   return 0;
 }
-const KIND = [null, 'hood', 'door', 'door', 'door', 'door', 'bump', 'bump', 'trunk'];
+const KIND = [null, 'hood', 'door', 'door', 'door', 'door', 'bump', 'bump', 'trunk', 'trunk'];   // 9: il battente destro, dove dietro ce ne sono due
 
 // tagli netti lungo i bordi delle portiere: i triangoli delle fiancate che stanno a cavallo di un bordo (davanti, dietro, sotto,
 // sopra) vengono tagliati in due lungo quel piano, con tutti gli attributi interpolati. Senza, ogni triangolo va per intero da
@@ -150,6 +150,7 @@ function splitGeo(geo, L) {
 function hingeOf(L, id, side, dis) {
   if (id === 1) return { p: new THREE.Vector3(0, L.hood.y + 0.12, L.hood.z0), ax: 'x', s: -1, max: 1.1 };
   if (id === 8 && L.hatch && L.hatch.lato) { const [x, z] = L.hatch.lato; return { p: new THREE.Vector3(x, 0, z), ax: 'y', s: x > 0 ? -1 : 1, max: 1.5 }; }   // porta di dietro che si apre di lato, con la ruota di scorta (cardine, tools/auto.py)
+  if (id >= 8 && L.hatch && L.hatch.battenti) { const [x, z] = L.hatch.battenti, k = id === 8 ? 1 : -1; return { p: new THREE.Vector3(x * k, 0, z), ax: 'y', s: -k, max: 1.9 }; }   // due battenti: ognuno gira attorno al suo spigolo
   if (id === 8) return L.hatch ? { p: new THREE.Vector3(0, L.hatch.hy, L.hatch.z), ax: 'x', s: 1, max: 1.2 } : { p: new THREE.Vector3(0, L.trunk.y + 0.1, L.trunk.z1), ax: 'x', s: 1, max: 1.0 };
   if (id >= 2 && id <= 5) { const [, z1] = L.doors[(id - 2) >> 1], x = id % 2 === 0 ? L.W : -L.W; return { p: new THREE.Vector3(x * 0.98, 0, z1), ax: 'y', s: x > 0 ? -1 : 1, max: 1.25 }; }
   const x = side * L.W; return { p: new THREE.Vector3(x, L.y0 + 0.25, id === 6 ? L.F - 0.1 : L.R + 0.1), ax: 'z', s: x > 0 ? 1 : -1, max: dis ? 0.05 : 0.5, giu: dis ? 0.04 : 0.2 };   // allentato pende da un lato: quello di una forma disegnata resta agganciato di qua e di là scende di sei o sette centimetri, senza scoprire la ruota
@@ -171,7 +172,7 @@ function gruppi(g) {
 }
 // quanto si può spostare la lamiera di ogni pezzo di una forma disegnata, in metri: le portiere hanno il pannello interno, cofano e portellone
 // sono lastre rigide, che più che accartocciarsi si aprono; un paraurti è di plastica: cede di sette centimetri, poi si strappa e cade
-const DURI = [0.28, 0.17, 0.11, 0.11, 0.11, 0.11, 0.07, 0.07, 0.10];
+const DURI = [0.28, 0.17, 0.11, 0.11, 0.11, 0.11, 0.07, 0.07, 0.10, 0.10];
 const SPLIT = new WeakMap(), I4 = new THREE.Matrix4();   // scocche già tagliate, per geometria di modello (gt52)
 // materiali che compaiono solo coi danni: main.js ne prepara gli shader all'avvio (gt52), così il primo urto non si blocca
 export const DMG_MATS = [BROKEN_LAMP, BURNT, UNDER, TELAIO, GUSCIO, LENTE_ROTTA];
@@ -508,6 +509,7 @@ export class Dmg {
       let acc;
       if (p.kind === 'door') { const sideK = p.id % 2 === 0 ? 1 : -1; acc = -ax * 1.4 + lat * sideK * 1.1 - sp * sp * 0.012 * Math.sign(p.ang + 0.05) * (p.ang > 0.05 ? 1 : 0) - p.av * 2.2; }
       else if (p.kind === 'hood') { const tgt = Math.min(0.95, 0.12 + sp * 0.03) + Math.sin(this.t * 14) * 0.04 * Math.min(1, sp / 15); acc = (tgt - p.ang) * 40 - p.av * 6; }
+      else if (p.kind === 'trunk' && p.h.ax === 'y') acc = ax * 1.4 - lat * p.h.s * 1.1 + (0.7 - p.ang) * 3 - p.av * 2.2;   // in piedi su un cardine: resta socchiusa, si spalanca quando si parte e sbatte in frenata
       else if (p.kind === 'trunk') { acc = (0.55 - p.ang) * 25 - ax * 2 - p.av * 4; }
       else { acc = (p.h.giu * (1 + Math.sin(this.t * 9) * 0.15 * Math.min(1, sp / 10)) - p.ang) * 30 - p.av * 5; }
       p.av += acc * dt; p.ang += p.av * dt;
