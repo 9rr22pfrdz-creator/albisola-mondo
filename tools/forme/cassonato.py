@@ -51,14 +51,14 @@ TRATTI = {
             dict(q=[('d', .590, .540, .02), ('d', .715, .545, .02), ('d', .700, .420, .02), ('d', .610, .415, .02)], col=NERO, giu=.022, ombra=.6, vicina=1)],
         targa_ant=(.350, .055), coda_ap=(), targa_post=dict(y=.60),
         fianco_ap=[dict(q=[('f', .60, .462), ('f', a(1.30), .462), ('f', a(1.30), .20), ('f', .60, .20)], col=GREZZO, lontana=1)], tergilunotto=None, antenna=None, scarico=(), sportellino=None,
-        cassone=dict(chiude=.590, da=.480, x=.995, y=.900, alto=.40, spessa=.028, gole=3, cava=.008, cabina=.945, pareti=(a(.88), .61), luci=(.600, .880, .680, .785), targa=.600, ganci=.80, col=ALLUMINIO, dentro=(98, 80, 64), ferro=TELAIO,
+        cassone=dict(chiude=.590, da=.480, x=.995, y=.900, alto=.40, spessa=.028, gole=3, cava=.008, cabina=.945, pareti=(a(.88), .61), luci=(.600, .880, .680, .785), targa=.600, ganci=.80, sponda=1, col=ALLUMINIO, dentro=(98, 80, 64), ferro=TELAIO,
             scatole=[(.895, .945, 1.30, 2.09, .420, .465, FERRO_SCURO), (0, .945, 2.09, 2.135, .420, .465, FERRO_SCURO), (0, .895, 1.70, 1.735, .430, .455, FERRO_SCURO, 'fuga'),   # il cavalletto portascale dietro la cabina
                 montante(.455), montante(-1.15), montante(-2.775),
                 (.36, .43, .60, .80, r(.06), .95, TELAIO, 'fuga'), (0, .36, .62, .74, r(.10), r(.04), TELAIO, 'fuga'), (0, .36, .62, .74, r(2.4), r(2.32), TELAIO, 'minuti'),   # longheroni e traverse
                 (.50, .86, .46, .80, -.62, -.02, (30, 31, 33), 'fuga'), (.52, .84, .52, .80, .06, .40, (58, 60, 64), 'fuga'),   # serbatoio, cassetta della batteria
                 (.905, .930, .690, .760, -.98, .42, ALLUMINIO, 'fuga'), (.905, .930, .500, .570, -.98, .42, ALLUMINIO, 'fuga'), (.88, .906, .47, .88, -.80, -.76, TELAIO, 'fuga'), (.88, .906, .47, .88, .20, .24, TELAIO, 'fuga'),   # paraciclisti
-                (0, .92, .470, .560, r(.10), r(.05), TELAIO, 'fuga'), (.50, .54, .54, .86, r(.10), r(.06), TELAIO, 'fuga'),   # la barra paraincastro
-                *[(x, x + .06, .868, .935, -2.822, -2.800, FERRO_SCURO, 'fuga') for x in (.16, .72)],   # le cerniere della sponda dietro
+                (0, .92, .470, .560, r(.10), r(.05), TELAIO, 'fuga', 7), (.50, .54, .54, .86, r(.10), r(.06), TELAIO, 'fuga', 7),   # la barra paraincastro: è il paraurti dietro
+                *[(x, x + .06, .868, .935, -2.822, -2.800, FERRO_SCURO, 'fuga', 8) for x in (.16, .72)],   # le cerniere della sponda dietro
                 (.52, .925, .230, .480, r(.795), r(.785), (26, 27, 28), 'fuga'),   # il paraspruzzi
                 *[(.94, .972, .820, .855, z, z + .10, (206, 112, 26), 'fuga') for z in (-2.45, -.35)],   # i catadiottri di lato
                 (.36, .93, .46, .80, -.98, .40, TELAIO, 'lontana')]),

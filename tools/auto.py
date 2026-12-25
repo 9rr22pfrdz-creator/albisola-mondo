@@ -117,10 +117,10 @@ def gradini(L, x):   # valori che cambiano lungo x: da un punto all'altro con un
 def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else list(n or ())   # una o più d'una (la prima guida le colonne di punti del cofano)
 #   cassone  dietro la cabina un cassoncino a sponde al posto della coda (camioncini, tre ruote): la pelle finisce dove dice `coda` (che allora ha un avanzamento grande), senza baule né passaruota dietro. dict(chiude: la z del
 #     taglio fra fianco e parete dietro della cabina; da: la z della sponda davanti; x: mezza larghezza; y: il piano; alto: le sponde; spessa; gole: quante nervature; cabina: mezza larghezza della cabina; pareti=(z davanti ai piedi, z dietro ai sedili): fin dove arriva l'abitacolo; x_ruota; parafanghi;
-#     luci=(x0, x1, y0, y1); targa: quota; ganci: x; nudo=1: niente sponde, le fanno i `riporti`: qui restano piano, luci e targa). La sponda dietro è il pezzo 7
+#     luci=(x0, x1, y0, y1); targa: quota; ganci: x; nudo=1: niente sponde, le fanno i `riporti`: qui restano piano, luci e targa). La sponda dietro è il pezzo 7; con sponda=1 è il pezzo 8, incernierata in basso, e si apre in giù (il paraurti, se c'è, lo fanno le scatole di pezzo 7)
 #     vetri_luci=[(da, a, codice, colore)...]: come si divide il fanalino, da dentro (0) a fuori (1); senza: rosso e arancio
 #     letto=dict(...): il cassone di un pick-up, con le fiancate stampate, l'arco della ruota, la sponda che si apre in giù e il paraurti: voci in tools/auto_letto.py. Allora di qui valgono solo chiude, cabina, pareti
-#     col: il colore delle sponde, se non sono in tinta (alluminio); scatole=[(x0, x1, y0, y1, z0, z1, colore[, livello])]: pezzi squadrati in più, uno per lato (montanti, telaio,
+#     col: il colore delle sponde, se non sono in tinta (alluminio); scatole=[(x0, x1, y0, y1, z0, z1, colore[, livello[, pezzo]])]: pezzi squadrati in più, uno per lato (montanti, telaio,
 #     serbatoio, paraciclisti); livello: 'fuga' guidata e vicina, 'minuti' solo guidata, 'lontana' solo da lontano, niente ovunque
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
 #   giri_archi=m: attorno alle ruote si tengono solo i giri di punti entro quella distanza dall'arco (musi bassi: un giro che finisce nella spalla del parafango ci lascia due denti di luce)
@@ -755,15 +755,15 @@ class Auto:
             if not hi: macchia(x - w, x + w, b, a, (126, 128, 131)); continue
             for j in range(3):
                 for k in range(2): v = SEGNI[(i * 6 + j * 2 + k * 3 + i * i) % len(SEGNI)]; macchia(x - w + w * k, x + w * k, b + (a - b) * j / 3, b + (a - b) * (j + 1) / 3, v)
-    # ---- cassoncino a sponde: sponde nervate, sponda dietro che si stacca (pezzo 7), piano, longheroni, ponte, parafanghi piccoli, luci e targa su staffe
+    # ---- cassoncino a sponde: sponde nervate, sponda dietro che si stacca (pezzo 7) o si apre in giù (sponda=1: pezzo 8), piano, longheroni, ponte, parafanghi piccoli, luci e targa su staffe
     def cassone_(s):
-        S, P, K, F = s.S, s.P, s.K, s.S.F; c = {**dict(x=P['W'], alto=.28, spessa=.022, gole=2, cava=.010, x_ruota=None, parafanghi=1, nudo=0, luci=None, vetri_luci=None, targa=None, ganci=None, ponte=1, dentro=(98, 100, 104), ferro=(52, 53, 57)), **s.T['cassone']}
+        S, P, K, F = s.S, s.P, s.K, s.S.F; c = {**dict(x=P['W'], alto=.28, spessa=.022, gole=2, cava=.010, x_ruota=None, parafanghi=1, nudo=0, luci=None, vetri_luci=None, targa=None, ganci=None, sponda=0, ponte=1, dentro=(98, 100, 104), ferro=(52, 53, 57)), **s.T['cassone']}
         Z, hi, lo = s.Z, K['minuti'], K.get('lontana'); X, y0, y1, sp = c['x'], s.q(c['y']), s.q(c['y']) + c['alto'], c['spessa']; yb, z0, z1 = y0 - .020, -F, c['da']; tinta = dict(pm=1) if 'col' not in c else dict(col=c['col']); n = c['gole'] if K['fuga'] else 0; e = .004 if K['fuga'] else 0
         def gole(g, a, b):   # quote e rientri di una sponda da a a b: n nervature stampate
             p = [(a, 0)]; h = (b - a) / (n * 2 + 1) if n else 0
             for i in range(n): u = a + h * (2 * i + 1); w = .010 if hi else 0; p += [(u, 0), (u + w, g), (u + h - w, g), (u + h, 0)] if hi else [(u, 0), (u + h * .5, g), (u + h, 0)]
             return p + [(b, 0)]
-        fuori = [(X - d, y) for y, d in gole(c['cava'], yb, y1)]; L = lambda q, z: [(x, y, z) for x, y in q]; x = X - sp - 2 * e; zt = z0 - .002
+        fuori = [(X - d, y) for y, d in gole(c['cava'], yb, y1)]; L = lambda q, z: [(x, y, z) for x, y in q]; x = X - sp - 2 * e; zt = z0 - .002; ps = 8 if c['sponda'] else 7
         if not c['nudo']:   # nudo=1: niente sponde, il cassone lo fanno i `riporti` (furgonature, attrezzature)
             Z.rete([L(fuori, z0), L(fuori, z1)], liscia=25, **tinta); orlo = [(X, y1), (X - sp, y1)]; Z.rete([L(orlo, z0), L(orlo, z1)], **tinta)   # sponda di lato, orlo
             Z.rete([L([(X - sp, y1), (X - sp, y0)], z0), L([(X - sp, y1), (X - sp, y0)], z1 - sp)], buio=.72, **tinta)   # dentro: la vernice consumata
@@ -772,7 +772,8 @@ class Auto:
                 for u, v in zip(gz, gz[1:]): Z.quad((a, y0, u), (a, y0, v), (b, y0, v), (b, y0, u), col=c['dentro'], buio=.70)
             Z.quad((0, yb, z1), (X, yb, z1), (X, y1, z1), (0, y1, z1), buio=.8, **tinta); Z.quad((0, y1, z1 - sp), (0, y1, z1), (X, y1, z1), (X, y1, z1 - sp), **tinta); Z.quad((X - sp, y0, z1 - sp), (0, y0, z1 - sp), (0, y1, z1 - sp), (X - sp, y1, z1 - sp), buio=.72, **tinta)   # sponda davanti
             Z.quad((X, yb, z0), (X - sp - e, yb, z0), (X - sp - e, y1, z0), (X, y1, z0), **tinta); Z.quad((0, yb, z0), (X, yb, z0), (X, yb, z1), (0, yb, z1), col=SOTTO, buio=.6)   # testa della sponda, sotto
-            t = [(y, zt + d) for y, d in gole(c['cava'], yb + e, y1)]; Z.rete([[(0, y, z) for y, z in t], [(x, y, z) for y, z in t]], liscia=25, pez=7, **tinta); Z.quad((0, y1, zt), (0, y1, zt + sp), (x, y1, zt + sp), (x, y1, zt), pez=7, **tinta); Z.quad((0, y0, zt + sp), (x, y0, zt + sp), (x, y1, zt + sp), (0, y1, zt + sp), pez=7, buio=.72, **tinta)   # sponda dietro
+            t = [(y, zt + d) for y, d in gole(c['cava'], yb + e, y1)]; Z.rete([[(0, y, z) for y, z in t], [(x, y, z) for y, z in t]], liscia=25, pez=ps, **tinta); Z.quad((0, y1, zt), (0, y1, zt + sp), (x, y1, zt + sp), (x, y1, zt), pez=ps, **tinta); Z.quad((0, y0, zt + sp), (x, y0, zt + sp), (x, y1, zt + sp), (0, y1, zt + sp), pez=ps, buio=.72, **tinta)   # sponda dietro
+            if ps == 8: s.sponda_ = dict(z0=round(zt, 3), z1=round(zt + sp + .01, 3), y=round(yb + e, 3), alto=round(y1, 3), sponda=1)
         def mattone(x0, x1, ya, yb_, za, zb, **k):   # sei facce, meno quella sulla mezzeria
             q = lambda *v: Z.quad(*v, **k); q((x1, ya, za), (x1, yb_, za), (x1, yb_, zb), (x1, ya, zb)); q((x0, yb_, za), (x0, yb_, zb), (x1, yb_, zb), (x1, yb_, za)); q((x0, ya, zb), (x0, ya, za), (x1, ya, za), (x1, ya, zb)); q((x0, ya, zb), (x1, ya, zb), (x1, yb_, zb), (x0, yb_, zb)); q((x1, ya, za), (x0, ya, za), (x0, yb_, za), (x1, yb_, za)); x0 > 1e-6 and q((x0, ya, zb), (x0, yb_, zb), (x0, yb_, za), (x0, ya, za))
         zr = -F + P['ra']; de, la = due(s.T['ruota_dentro'])[1], due(s.T['larga_ruota'])[1]; xr = P['W'] - de
@@ -789,12 +790,12 @@ class Auto:
                 mattone(a - .008, b + .008, u - .008, v + .008, z0 + .004, z0 + .055, col=PLAST); mattone((a + b) / 2 - .012, (a + b) / 2 + .012, v, yb + .001, z0 + .02, z0 + .04, col=c['ferro'])
                 for i, j, pm, col in c['vetri_luci'] or ((0, .62, 3, (196, 20, 28)), (.62, 1, 20, (208, 98, 20))): mattone(a + (b - a) * i + .003 * (i > 0), a + (b - a) * j - .003 * (j < 1), u, v, z0 - .006, z0 + .006, pm=pm, col=col, pez=0)
         if c['ganci'] and K['fuga']:   # i due ganci che tengono su la sponda
-            x = c['ganci']; mattone(x, x + .022, y1 - .085, y1 + .010, zt - .014, zt + .002, col=METALLO, pez=7)
+            x = c['ganci']; mattone(x, x + .022, y1 - .085, y1 + .010, zt - .014, zt + .002, col=METALLO, pez=ps)
         y = s.q(c['targa']); h = .055; q = lambda x0, x1, ya, yb_, d, **k: Z.quad((x1, ya, z0 - d), (x0, ya, z0 - d), (x0, yb_, z0 - d), (x1, yb_, z0 - d), **k); s.targa_p = np.array([0, y, z0])   # targa sotto la sponda, su un lamierino
         if lo: q(0, .26, y - h, y + h, 0, col=(210, 212, 210))
         else: mattone(0, .268, y - h - .008, y + h + .008, z0 + .002, z0 + .010, col=PLAST); mattone(.10, .13, y, yb + .001, z0 + .010, z0 + .022, col=c['ferro']); q(0, .216, y - h, y + h, 0, col=TARGA); q(.216, .260, y - h, y + h, 0, col=(34, 66, 140)); s.segni(y, lambda x0, x1, ya, yb_, col: s.I.quad((x1, ya, z0 - .0035), (x0, ya, z0 - .0035), (x0, yb_, z0 - .0035), (x1, yb_, z0 - .0035), col=col, pez=0))
         for q in c.get('scatole', ()):
-            if len(q) < 8 or K.get(q[7]): mattone(*q[:2], s.q(q[2]), s.q(q[3]), *sorted(q[4:6]), col=q[6])
+            if len(q) < 8 or K.get(q[7]): mattone(*q[:2], s.q(q[2]), s.q(q[3]), *sorted(q[4:6]), col=q[6], pez=q[8] if len(q) > 8 else 0)
         s.pick = dict(X=X, y0=y0, y1=y1, z0=z0, z1=z1, sp=sp) if not (c['nudo'] and P.get('cargo')) else dict(X=X, y0=P['cargo'], y1=P['cargo'], z0=z0, z1=z1, sp=0.)
     def righe(s, f, vista, k, linee, x1):   # le quote di un gradino: due fili e il mezzo, dove la lamiera guarda in su
         p = s.T.get(k)
@@ -1101,8 +1102,8 @@ class Auto:
     def altezza(s, F):
         S, P = s.S, s.P; f = P['L'] / 2; dx = dz = .05; nx = int(P['W'] / dx) + 2; nz = int(round(P['L'] / dz)) + 1; X = np.arange(nx) * dx; Zz = -f + np.arange(nz) * dz; g = np.stack(np.meshgrid(X, Zz), -1).reshape(-1, 2)
         y = S.punto(AL, g, vuoto=True)[:, 1]; y = np.where(dentro(g, s.hd[:, [0, 2]] + [[-1e-3, 0]]), np.nan, y) if s.ap else y; v = dentro(g, unisci(s.cv, s.pi, s.vs[::-1])[:, [0, 2]] + [[-1e-3, 0]]) if s.ap else g[:, 0] < -9; y[v] = s.SV.punto(AL, g[v])[:, 1] if v.any() else 0   # senza tetto: niente sopra i sedili, il vetro dov'è il parabrezza
-        if S.pick: k = s.pick; m = (g[:, 1] < (S.pick['chiude'] + .03 if s.sponda_ else k['z1'] + .026)) & np.isnan(y); y[m] = np.where((np.abs(g[m, 0]) < k['X'] - k['sp'] / 2) & (g[m, 1] < k['z1'] - k['sp'] / 2) & (g[m, 1] > k['z0'] + k['sp'] / 2), k['y0'], k['y1']) + .012   # il cassone: il piano, e l'orlo delle sponde
-        if S.pick and s.sponda_: sopra(s.pick, g, y)
+        if S.pick: k = s.pick; m = (g[:, 1] < (S.pick['chiude'] + .03 if 'letto' in S.pick else k['z1'] + .026)) & np.isnan(y); y[m] = np.where((np.abs(g[m, 0]) < k['X'] - k['sp'] / 2) & (g[m, 1] < k['z1'] - k['sp'] / 2) & (g[m, 1] > k['z0'] + k['sp'] / 2), k['y0'], k['y1']) + .012   # il cassone: il piano, e l'orlo delle sponde
+        if S.pick and 'letto' in S.pick: sopra(s.pick, g, y)
         lam = np.where(np.abs(g[:, 0]) < .55, .012, .008); H = np.where(np.isnan(y), 0, np.round((y - lam) * 1000)).astype('<u2'); B = np.zeros((nz, 2), '<u2'); m = Curva(s.T['montante'], .05)
         for i, z in enumerate(Zz):
             if s.T['tetto_fine'] - .02 <= z <= s.mo2[0][2]: p = s.bordo([z], m([z]))[0]; B[i] = round(p[0] * 1000), round((p[1] - .012) * 1000)

@@ -48,7 +48,7 @@ TRATTI = {
             dict(q=[('d', .425, .558, .012), ('d', .565, .558, .012), ('d', .565, .500, .012), ('d', .425, .500, .012)], pm=20, col=(214, 104, 22), giu=.006, vicina=1)],   # la freccia, a parte, nel paraurti
         targa_ant=(.395, .055), coda_ap=(), targa_post=dict(y=.44),
         fianco_ap=(), tergilunotto=None, antenna=None, scarico=[dict(x=-.28, y=.494, z=.085, r=.020, giu=.10, libero=1)], sportellino=None,
-        cassone=dict(chiude=.325, da=.212, x=.700, y=.700, alto=.280, spessa=.024, gole=2, cava=.008, cabina=.655, pareti=(a(.52), .345), luci=(.400, .640, .550, .622), vetri_luci=((0, .26, 0, (206, 206, 202)), (.26, .64, 3, (196, 20, 28)), (.64, 1, 20, (208, 98, 20))), targa=.545, ganci=.600, col=ALLUMINIO, dentro=(118, 104, 86), ferro=TELAIO,
+        cassone=dict(chiude=.325, da=.212, x=.700, y=.700, alto=.280, spessa=.024, gole=2, cava=.008, cabina=.655, pareti=(a(.52), .345), luci=(.400, .640, .550, .622), vetri_luci=((0, .26, 0, (206, 206, 202)), (.26, .64, 3, (196, 20, 28)), (.64, 1, 20, (208, 98, 20))), targa=.545, ganci=.600, sponda=1, col=ALLUMINIO, dentro=(118, 104, 86), ferro=TELAIO,
             scatole=[(.600, .636, .980, 1.700, .150, .186, ALLUMINIO), (0, .636, 1.700, 1.736, .150, .186, ALLUMINIO), (0, .600, 1.340, 1.366, .156, .180, ALLUMINIO, 'fuga'), (0, .600, 1.160, 1.186, .156, .180, ALLUMINIO, 'fuga'),   # il telaietto portascale dietro la cabina
                 montante(.186), montante(-1.684),
                 (.25, .31, .52, .68, -1.60, a(1.2), TELAIO, 'fuga'),   # i longheroni

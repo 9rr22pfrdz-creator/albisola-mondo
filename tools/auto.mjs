@@ -150,7 +150,8 @@ function controlla(v) {
     for (const p of t.P) { q.z0 = Math.min(q.z0, p[2]); q.z1 = Math.max(q.z1, p[2]); q.y0 = Math.min(q.y0, p[1]); q.x += Math.sign(p[0]); }
   }
   si(Object.keys(Q).every((k) => k <= 9), 'numero di pezzo oltre 9');
-  const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed && !m.att.pezzi.baule ? [] : [8]), ...(Lay.hatch && Lay.hatch.battenti ? [9] : []), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
+  // sotto la sponda di un cassoncino il paraurti può non esserci
+  const vuole = [...(Lay.hood ? [1] : []), 6, ...(Lay.hatch && Lay.hatch.sponda && !Q[7] ? [] : [7]), ...(P.bed && !m.att.pezzi.baule ? [] : [8]), ...(Lay.hatch && Lay.hatch.battenti ? [9] : []), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
   for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n || P.bus && Q[a].n < Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   if (Q[9]) si(Q[8] && Q[8].x > 0 && Q[9].x < 0 && Math.min(Q[8].n, Q[9].n) > Math.max(Q[8].n, Q[9].n) * 0.6, 'i due battenti non sono uno per lato');
