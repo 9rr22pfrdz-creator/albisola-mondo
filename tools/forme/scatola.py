@@ -63,7 +63,7 @@ TRATTI['nessuno'] = variante(TRATTI['scatola'],
     cintura=[(-1.83, .938), (-1.2, .922), (-.27, .898), (.70, .884), (1.2, .866), (1.83, .80)],
     pianta=[(-1.83, .955), (-1.4, .990), (-.9, 1.0), (.5, 1.0), (1.0, 1.0), (1.45, .986), (1.83, .945)],
     muso=[(.17, .06), (.21, .025), (.25, .007), (.30, 0), (.46, 0), (.54, .005), (.60, .022), (.66, .042), (.70, .056), (.76, .080), (.86, .12)],
-    muso_piega=dict(y=.488, alto=.012, fondo=.040), muso_curva=(.030, 2), muso_pianta=[(.30, [(0, 0, .12), (.61, .022, .015), (.80, .120)]), (.66, [(0, 0, .12), (.61, .022, .015), (.80, .130)])], muso_angolo=[(.2, .07), (.48, .07), (.54, .055), (.9, .055)],
+    muso_piega=dict(y=.488, alto=.012, fondo=.040), muso_curva=(.030, 2), muso_pianta=[(.30, [(0, 0, .12), (.61, .022, .040), (.80, .120)]), (.66, [(0, 0, .12), (.61, .022, .040), (.80, .130)])], muso_angolo=[(.2, .07), (.48, .07), (.54, .055), (.9, .055)],
     cofano=[(0, .672), (.05, .690), (.15, .716), (.36, .760), (.73, .825), (1.12, .882), (1.35, .915)], nervatura=dict(davanti=.30, dietro=.44, alta=.006),
     tetto=[(.96, .72), (1.12, .882), (1.28, 1.042), (1.46, 1.214), (1.60, 1.336), (1.68, 1.382), (1.78, 1.406), (1.95, 1.422), (2.25, 1.434), (2.6, 1.435), (3.0, 1.426), (3.25, 1.416), (3.65, 1.39)],
     coda=[(.17, .06), (.21, .025), (.25, .007), (.30, 0), (.46, 0), (.54, .003), (.70, .012), (.86, .030), (.93, .050), (1.10, .118), (1.26, .192), (1.36, .242), (1.44, .286), (1.6, .38)],
@@ -95,7 +95,7 @@ TRATTI['nessuno'] = variante(TRATTI['scatola'],
     ], targa_post=dict(y=.660, tasca=[('r', 0, .740), ('r', .285, .740, .010), ('r', .285, .595, .010), ('r', 0, .595)], listello=(.120, .772, .010, NERO)),
     giri_archi=.17, smusso=[(-1.8, .035), (-1.2, .045), (0, .045), (.4, .042), (.7, .030), (1.0, .028), (1.8, .028)],
     fianco_ap=[dict(q=[('f', -.80, .488, .006), ('f', .745, .488, .006), ('f', .745, .528, .006), ('f', -.80, .528, .006)], col=STINTO, giu=-.008, lontana=1)],
-    tergilunotto=dict(y=.995, su=.03, l=.40), antenna=.55, ruota='ferro_scatola', larga_ruota=.17, ruota_dentro=.092)
+    vicina=dict(tol=.014, muso=(.28, .43, .478, .57, .71, .80)), tergilunotto=dict(y=.995, su=.03, l=.40), antenna=.55, ruota='ferro_scatola', larga_ruota=.17, ruota_dentro=.092)
 CERCHI = {
     'ferro_scatola': dict(n=8, lati=16, mozzo=.60, dentro=.30, fuori=.44, tappo=.20, col=(112, 114, 118), lato=(38, 39, 42), bordo=(122, 125, 129), piatta=True, misure=dict(r=.265, larg=.17, quota=.64)),   # ferro a vista: otto fori, il mozzo piccolo
     'latta12': dict(n=14, lati=16, mozzo=.58, dentro=.17, fuori=.30, tappo=.34, col=LATTA, lato=(58, 60, 64), bordo=(126, 129, 133), piatta=True, misure=dict(r=.265, larg=.17, quota=.62)),   # coppa grigia piatta: un giro di feritoie strette sul bordo
