@@ -725,7 +725,7 @@ export class World {
       const cx = t.ox + T / 2, cz = t.oz + T / 2;
       if (Math.hypot(cx - px, cz - pz) > tieni) this.unload(k);
     }
-    const t0 = performance.now(); let lim = 0; this.speso = 0;
+    const t0 = performance.now(); let lim = 0, fatto = false; this.speso = 0;
     { const h = this.tileAt(px, pz); if ((!h || !h.ready) && !this.keepR) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
     this.corsa = budgetMs >= 40; lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
       let J = this._job;
@@ -736,14 +736,14 @@ export class World {
         J = this._job = { job, it: this.buildSteps(job) };
       }
       const job = J.job; lim = budgetMs * (Math.hypot(job.ox + T / 2 - px, job.oz + T / 2 - pz) < 140 ? 1.5 : 1);   // (gt67) quello che si ha davanti ha più tempo
-      try { const o = J.it.next(); if (o.done) this._job = null; else if (o.value === 1 && budgetMs < 40) break; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
+      try { fatto = true; const o = J.it.next(); if (o.done) this._job = null; else if (o.value === 1 && budgetMs < 40) break; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
         this._job = null;
         console.warn('tile', job.k, 'costruzione', e && e.message); this.loading.delete(job.k);
         if (this.tiles.has(job.k)) this.unload(job.k);
         const f = this.fails.get(job.k) || { n: 0, at: 0 }; f.n++; f.at = performance.now() + 5000 * f.n; this.fails.set(job.k, f); if (f.n >= 3) this.exists.delete(job.k);
       }
     }
-    if (lim !== budgetMs || this._job) this.speso = performance.now() - t0;
+    if (fatto) this.speso = performance.now() - t0;
   }
   // (gt67) prima di disegnare: i pezzi in fila si mandano alla scheda grafica, fino a max byte a fotogramma
   arriva(max) {
@@ -1386,7 +1386,7 @@ export class World {
       const cf = (c, cc) => { tintaIstanza(cc, c[3], VEHICLES[c._v]); };
       cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
-    t.cars = cars;
+    t.cars = cars; for (const S of cars) vehLo(S.items[0]._v).forEach((p, i) => { if (S.lo[i].geometry.attributes.position !== p.geo.attributes.position) cambia(S.lo[i], p.geo); });   // (gt67) le forme disegnate possono essere arrivate mentre questo riquadro si faceva: rifaiAuto non lo vedeva
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null; yield;
     // arredo: un oggetto solo per tutto il riquadro (gt62, js/arredo.js), coi cavi tesi e le loro lampade
     const luci = [], tesi = cavi(d.ca, luci, (x, z) => this.surfaceAt(x, z));
