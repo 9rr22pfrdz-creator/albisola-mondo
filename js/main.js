@@ -17,7 +17,7 @@ import { Mare } from './mare.js?v=gt67';
 import { Traffic } from './traffic.js?v=gt67';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt67';
 import { ballo, Spinta } from './urti.js?v=gt67';
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni } from './damage.js?v=gt67';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti } from './damage.js?v=gt67';
 import { Provini, campione } from './provini.js?v=gt67';
 import { Scalda } from './scalda.js?v=gt67'; import * as LAV from './lavori.js?v=gt67';
 import { passoUniti } from './uniti.js?v=gt67';   // il tempo del fotogramma e i lavori a tappe (gt67)
@@ -484,8 +484,7 @@ function hurtModel(M, x, z, yaw, px, pz, nx, nz, amount, cap = 0, vx = 0, vz = 0
   if (amount <= 0 || !M || M.dead || (SVI.fx.ferro && M === NOW)) return null;
   const D = dmgOf(M); if (cap) loss = Math.min(loss, Math.max(0, D.hp - cap));
   const fx = Math.sin(yaw), fz = Math.cos(yaw), dx = px - x, dz = pz - z;
-  D.hit(dx * fz - dz * fx, dx * fx + dz * fz, nx * fz - nz * fx, nx * fx + nz * fz, amount, undefined, loss);
-  PARTS.launch(D, vx, vz, yaw);
+  D.hit(dx * fz - dz * fx, dx * fx + dz * fz, nx * fz - nz * fx, nx * fx + nz * fz, amount, undefined, loss, () => PARTS.launch(D, vx, vz, yaw));   // (gt67) la salute subito, la lamiera nei fotogrammi dopo
   return D;
 }
 function hurtMe(px, pz, nx, nz, amount, cap = 0, loss) {
@@ -3021,7 +3020,7 @@ status('Pronto', 1);
 $('#loading').classList.add('done'); $('#start').classList.remove('hide');
 const SGOMME = new Sgommate(scene, world, FX3, isTouch || OPT.q === 'low', (x, z) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && car.y - world.groundAt(x, z) < 0.6; });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { LAV, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { LAV, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
@@ -3308,7 +3307,7 @@ function frame(now) {
   if (ST.bg) { last = now; return; }
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   if (SVI.reg) SVI.reg.inizio(now - last);   // registratore di scatti (js/scatti.js)
-  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; ST.t += dt; LAV.scaduti();
+  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(1, LAV.quota(0.3, 2, 8))));
   padTick(dt); RUOTA.passo(dt);
   radioAir(dt);
   if (!ST.paused) {

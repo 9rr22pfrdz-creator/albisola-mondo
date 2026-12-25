@@ -321,6 +321,9 @@ export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
   return out.sort((a, b) => a.t - b.t);
 }
 
+// (gt67) i colpi in corso: a ogni fotogramma se ne fa quanto ce ne sta in ms, una tappa almeno, prima l'auto colpita per prima
+const URTI = [];
+export function passoUrti(ms) { if (!URTI.length) return 0; const t = performance.now(); do URTI[0].tappa(); while (URTI.length && performance.now() - t < ms); return performance.now() - t; }
 // stato dei danni di un modello guidabile (M: { group, wheels, veh, ... } come lo crea main.js o il traffico)
 export class Dmg {
   constructor(M) {
@@ -360,20 +363,34 @@ export class Dmg {
   }
   // un pezzo montato dopo (alettone, scarico: js/tunelook.js) su una scocca già divisa
   adopt(m) {
-    const G = this.M.group; G.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.matrixWorld).invert();
+    this.pari(); const G = this.M.group; G.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(G.matrixWorld).invert();
     this.small(m, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), inv, (id) => { const p = this.parts.find((q) => q.id === id); return p && p.st !== 2 ? p.piv : null; });
   }
   // un colpo: (lx, lz) punto d'urto e (dx, dz) direzione verso l'interno, nel sistema del modello; amount = forza del colpo
   // (ammaccature e pezzi), loss = salute tolta (di solito amount / TOUGH)
-  hit(lx, lz, dx, dz, amount, ly, loss) {
+  // (gt67) poi: in partita la salute si toglie subito, ma lamiera e pezzi si fanno a tappe nei fotogrammi dopo (passoUrti): due auto intere nel
+  // fotogramma dell'urto erano dieci millisecondi. poi() si chiama a cose fatte. Il risultato è lo stesso, e chi ha bisogno dell'auto com'è
+  // davvero (salvataggio, portiere, scoppio) chiama prima pari()
+  hit(lx, lz, dx, dz, amount, ly, loss, poi = null) {
     if (this.dead || amount <= 0) return;
     this.hp = Math.max(0, this.hp - (loss ?? amount / TOUGH));
     if (this.v.bici) { this.hp = Math.max(this.hp, HP.SMOKE + 1); return; }   // una bicicletta non fuma, non brucia e non si ammacca: cade
     if (amount < 6) return;
-    this.prep();
+    if (!poi) { this.pari(); for (const _ of this.botta(lx, lz, dx, dz, amount, ly)); return; }
+    const C = this.corso || (this.corso = []); while (C.length > 2) this.tappa(true); C.push({ g: this.botta(lx, lz, dx, dz, amount, ly), poi }); if (!URTI.includes(this)) URTI.push(this);
+  }
+  // una tappa dei colpi in corso (tutto: il primo fino in fondo)
+  tappa(tutto = false) {
+    const C = this.corso, c = C && C[0]; if (!c || this.gira) return; this.gira = true;
+    try { let q; do q = c.g.next(); while (tutto && !q.done); if (q.done) { C.shift(); c.poi(this); } } catch (e) { if (C[0] === c) C.shift(); console.warn('urto', e && e.message); }
+    this.gira = false; if (!C.length) { const i = URTI.indexOf(this); if (i >= 0) URTI.splice(i, 1); }
+  }
+  pari() { while (!this.gira && this.corso && this.corso.length) this.tappa(true); }
+  *botta(lx, lz, dx, dz, amount, ly) {
+    this.prep(); yield;
     const L = this.L, depth = Math.min(0.26, 0.012 + amount * 0.00045), R = clamp(0.35 + amount * 0.0012, 0.35, 1.1);
     const y = ly ?? clamp((L.y0 + L.hb) * 0.55, 0.35, 1.3);
-    this.dent(lx, y, lz, dx, dz, depth, R); this.dents.push([+lx.toFixed(2), +y.toFixed(2), +lz.toFixed(2), +dx.toFixed(2), +dz.toFixed(2), +depth.toFixed(3), +R.toFixed(2)]);
+    yield* this.dentA(lx, y, lz, dx, dz, depth, R); this.dents.push([+lx.toFixed(2), +y.toFixed(2), +lz.toFixed(2), +dx.toFixed(2), +dz.toFixed(2), +depth.toFixed(3), +R.toFixed(2)]);
     if (this.dents.length > 24) this.dents.shift();
     // pezzi vicini all'urto (gt47b): prima solo ammaccature, poi si allentano, poi si staccano. Conta quanto il pezzo è
     // vicino al punto d'urto (pieno sotto il colpo, poco ai bordi) e la forza: i colpetti (sotto 25) non lo allentano mai.
@@ -384,14 +401,15 @@ export class Dmg {
       if (d > reach) continue;
       const w = d <= 0 ? 1 : (1 - d / reach) ** 1.5, add = Math.max(0, amount - 25) * w; p.hp += add;
       const [loose, off] = p.kind === 'bump' ? [160, this.M.dis ? 330 : 380] : p.kind === 'door' ? [220, 520] : [190, 450];
-      if ((p.hp > off && p.st === 1) || add > off * 0.8) this.detach(p, dx, dz, amount);
-      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') this.under(p); }
+      if ((p.hp > off && p.st === 1) || add > off * 0.8) { this.detach(p, dx, dz, amount); yield; }
+      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') { this.under(p); yield; } }
     }
     if (lz > L.F - 0.8 && amount > 60) this.lampF = true;
     if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
   }
-  dent(lx, ly, lz, dx, dz, depth, R, solo) {   // solo: su un pezzo nato dopo (la traversa dietro il paraurti)
-    const P = _v.set(lx, ly, lz), Dg = _w.set(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7, hurt = new Map();
+  dent(...a) { for (const _ of this.dentA(...a)); }
+  *dentA(lx, ly, lz, dx, dz, depth, R, solo) {   // solo: su un pezzo nato dopo (la traversa dietro il paraurti). A tappe: pezzo per pezzo
+    const P = new THREE.Vector3(lx, ly, lz), Dg = new THREE.Vector3(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7, hurt = new Map();
     for (const e of solo ? [solo] : this.def) {
       const g = e.m.geometry, rest = e.rest;
       if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
@@ -411,9 +429,10 @@ export class Dmg {
         else if (pm >= 2 && pm <= 3 && f > 0.35) { c[i] = c[i + 1] = c[i + 2] = 0.03; const b = mio(g, 'pm'); b.array[i / 3] = 0; manda(b, i / 3, i / 3 + 1); }
       }
       if (graffi) manda(col, lo, hi + 3);
-      manda(a, lo, hi + 3); if (!e.grp) this.creases(e, lx, ly, lz, R); else if (this.dopo) this.dopo.add(e); else { this.targa(e); this.liscia(e); }
+      manda(a, lo, hi + 3); if (!e.grp) this.creases(e, lx, ly, lz, R); else if (this.dopo) this.dopo.add(e); else { yield; this.targa(e); this.liscia(e); }
+      yield;
     }
-    for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) this.smash(k, dx, dz); else if (depth * f > 0.02) this.crack(k, [lx, ly, lz]);   // vetri: un colpo li incrina, uno forte li manda in pezzi
+    for (const [k, f] of hurt) if (depth * f > 0.075 || (this.cracked.has(k) && depth * f > 0.03)) { this.smash(k, dx, dz); yield; } else if (depth * f > 0.02) { this.crack(k, [lx, ly, lz]); yield; }   // vetri: un colpo li incrina, uno forte li manda in pezzi
   }
   // normali piatte nei triangoli toccati: la lamiera accartocciata prende la luce a spigoli
   creases(e, lx, ly, lz, R) {
@@ -506,7 +525,7 @@ export class Dmg {
   // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dal vano si vede l'abitacolo (js/cabin.js)
   door(id) {
     if (!this.L.doors.length || this.dead) return null;
-    this.prep(); const p = this.parts.find((q) => q.id === id); if (!p || p.st === 2) return null;
+    this.pari(); this.prep(); const p = this.parts.find((q) => q.id === id); if (!p || p.st === 2) return null;
     return p;
   }
   // (gt66) il pannello di una portiera p com'è davvero, chiusa: per caselle di 4 cm in z e y la faccia di dentro (la |x| più piccola fra lamiera, vetro
@@ -538,7 +557,7 @@ export class Dmg {
   // incrinato. Le crepe partono a ragnatela dal punto della lastra più vicino al colpo (qui, nel sistema del modello): a ogni vertice
   // si scrive quanto dista da lì (attributo colpo, js/models.js). Senza punto, crepe sparse
   crack(key, qui = null) {
-    if (this.cracked.has(key) || this.broken.has(key)) return; this.prep(); this.cracked.add(key); const L = this.pane(key); let c = null;
+    this.pari(); if (this.cracked.has(key) || this.broken.has(key)) return; this.prep(); this.cracked.add(key); const L = this.pane(key); let c = null;
     if (qui) {
       let m = 1e9; for (const { e, tri } of L) { const r = e.rest, T = e.toG.elements; for (const t of tri) { let u = 0, v = 0; const at = (i, k) => r[(t + i) * 3 + k] + T[12 + k], d = () => Math.hypot(...[0, 1, 2].map((k) => at(0, k) * (1 - u - v) + at(1, k) * u + at(2, k) * v - qui[k]));
         for ([u, v] of [[1 / 3, 1 / 3], [0.5, 0], [0, 0.5], [0.5, 0.5], [0.15, 0.15], [0.7, 0.15], [0.15, 0.7]]) { const q = d(); if (q < m) { m = q; c = [0, 1, 2].map((k) => at(0, k) * (1 - u - v) + at(1, k) * u + at(2, k) * v); } } } }
@@ -552,7 +571,7 @@ export class Dmg {
   }
   // un vetro in pezzi: lungo la cornice restano schegge, il resto è un buco. (dx, dz): da che parte volano i frammenti
   smash(key, dx = 0, dz = 0) {
-    if (this.broken.has(key)) return false; this.prep(); const L = this.pane(key); if (!L.length) return false; this.broken.add(key);
+    this.pari(); if (this.broken.has(key)) return false; this.prep(); const L = this.pane(key); if (!L.length) return false; this.broken.add(key);
     let seed = key.length * 7 + key.charCodeAt(0); const rnd = () => { seed = (seed * 16807 + 11) % 2147483647; return (seed % 1000) / 1000; };
     for (const { e, tri } of L) {
       const g = e.m.geometry, A0 = mio(g, 'position'), pos = A0.array, r = e.restMio ? e.rest : (e.restMio = true, e.rest = e.rest.slice()), edges = new Map(), kv = (i) => `${Math.round(pos[i] * 500)},${Math.round(pos[i + 1] * 500)},${Math.round(pos[i + 2] * 500)}`;
@@ -576,7 +595,7 @@ export class Dmg {
     return true;
   }
   // un proiettile su un vetro: i finestrini vanno in pezzi, il parabrezza (stratificato) prima si incrina
-  shotGlass(key, dx, dz, qui = null) { this.prep(); if (key === 'W' && !this.cracked.has(key)) { this.crack(key, qui); return 'crack'; } return this.smash(key, dx, dz) ? 'smash' : null; }
+  shotGlass(key, dx, dz, qui = null) { this.pari(); this.prep(); if (key === 'W' && !this.cracked.has(key)) { this.crack(key, qui); return 'crack'; } return this.smash(key, dx, dz) ? 'smash' : null; }
   // vetri andati in pezzi da poco, per chi fa schegge e rumore
   takeShatter() { if (!this.shatter.length) return null; const o = this.shatter; this.shatter = []; return o; }
   // pezzi staccati da questo fotogramma (li prende chi li fa volare)
@@ -600,7 +619,7 @@ export class Dmg {
   smashAll() { const K = new Set(); for (const e of this.def || []) { const P = e.m.geometry.attributes.pm; if (!P || e.m.geometry.index) continue; for (let i = 0; i < P.array.length; i += 3) if (isGlass(P.array[i])) K.add(paneOf(P.array[i], (e.rest[i * 3] + e.rest[i * 3 + 3] + e.rest[i * 3 + 6]) / 3 + e.toG.elements[12], (e.rest[i * 3 + 2] + e.rest[i * 3 + 5] + e.rest[i * 3 + 8]) / 3 + e.toG.elements[14])); } for (const k of K) this.smash(k); }
   // fiamme e scoppio: tutto annerito, gomme bruciate
   char() {
-    this.prep(); this.dead = true; this.hp = 0; this.smashAll();
+    this.pari(); this.prep(); this.dead = true; this.hp = 0; this.smashAll();
     for (const e of this.def) {
       const m = e.m, mats = Array.isArray(m.material) ? m.material : [m.material];
       if (m.geometry.attributes.color && m.geometry.attributes.pm) { const C = mio(m.geometry, 'color'), P = mio(m.geometry, 'pm'), c = C.array, pm = P.array; for (let i = 0; i < c.length; i++) c[i] = c[i] * 0.12 + 0.035; for (let i = 0; i < pm.length; i++) if (pm[i] >= 2 && pm[i] < 5.5) pm[i] = 0; manda(C); manda(P); }
@@ -611,9 +630,9 @@ export class Dmg {
     for (const p of this.parts) if (p.st === 1) { p.ang = p.h.max * 0.7; p.piv.rotation[p.h.ax] = p.ang * p.h.s; }
   }
   // per il salvataggio e per rifare gli stessi danni alla ripresa
-  state() { return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
+  state() { this.pari(); return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => [p.id, p.st]), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
   restore(s) {
-    if (!s) return; this.hp = s.hp ?? HP.MAX; if (!(s.d && s.d.length) && !(s.g && s.g.length) && !(s.c && s.c.length)) return;
+    if (!s) return; this.pari(); this.hp = s.hp ?? HP.MAX; if (!(s.d && s.d.length) && !(s.g && s.g.length) && !(s.c && s.c.length)) return;
     this.prep(); this.dopo = new Set(); for (const [x, y, z, dx, dz, dep, R] of s.d || []) this.dent(x, y, z, dx, dz, dep, R); { const Q = this.dopo; this.dopo = null; for (const e of Q) { this.targa(e); this.liscia(e); } }   // (gt67) targa e normali una volta sola, alla fine
     this.dents = (s.d || []).slice();
     for (const k of s.c || []) this.crack(k, s.cq && s.cq[k]); for (const k of s.g || []) this.smash(k); this.shatter = [];
@@ -625,7 +644,7 @@ export class Dmg {
   // punto del motore nel mondo (per fumo e fiamme)
   engineAt(out) { const e = this.L.eng; return out.set(e[0], e[1], e[2]).applyMatrix4(this.M.group.matrixWorld); }
   dispose() {
-    for (const e of this.def || []) viaGeo(e.m.geometry);
+    this.pari(); for (const e of this.def || []) viaGeo(e.m.geometry);
     for (const m of this.unders || []) m.geometry.dispose();
   }
 }

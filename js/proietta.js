@@ -17,7 +17,7 @@ export function proiettore(geo, C = 0.08) {
     return { U, V, u0, v0, nu, nv, B };
   };
   return (o, d) => {
-    const asse = d[0] ? 'x' : d[1] ? 'y' : 'z', S = viste[asse] || (viste[asse] = vista(asse)), x = Math.floor((o[S.U] - S.u0) / C), y = Math.floor((o[S.V] - S.v0) / C); if (x < 0 || y < 0 || x >= S.nu || y >= S.nv) return null;
+    const asse = d[0] ? 'x' : d[1] ? 'y' : 'z', S = viste[asse] || (viste[asse] = vista(asse)), x = Math.floor((o[S.U] - S.u0) / C), y = Math.floor((o[S.V] - S.v0) / C); if (!(x >= 0 && y >= 0 && x < S.nu && y < S.nv)) return null;
     R.origin.fromArray(o); R.direction.fromArray(d); let m = Infinity, out = null;
     for (const t of S.B[y * S.nu + x]) {
       a.fromArray(p, I[t * 3] * 3); b.fromArray(p, I[t * 3 + 1] * 3); c.fromArray(p, I[t * 3 + 2] * 3); if (!R.intersectTriangle(a, b, c, false, q)) continue;
