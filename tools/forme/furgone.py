@@ -36,7 +36,9 @@ def tratti(P):
         pianta_alta=[(-F, .980), (r(.4), .992), (r(1.2), 1.0), (a(2.2), 1.0), (a(1.7), .990), (a(1.2), .955), (a(.7), .90)],
         # il muso: la faccia pende all'indietro, il paraurti le sta davanti sei centimetri con un gradino netto che sale agli angoli, sotto i fari
         muso=[(.16, .130), (.20, .085), (.25, .048), (.32, .024), (.40, .014), (.50, .022), (.60, .036), (.70, .052), (.77, .064), (.82, .078), (.88, .097), (.95, .126), (1.02, .172), (1.10, .25)],
-        muso_curva=(.060, 2.6), muso_angolo=[(.2, .24), (.5, .26), (.8, .24), (1.0, .26)],
+        # larga e piatta in mezzo, poi gli angoli tagliati a tre quarti
+        muso_curva=(.012, 2), muso_pianta=[(.20, [(0, 0, .14), (.60, .026, .035), (.93, .190)]), (.50, [(0, 0, .14), (.655, .030, .030), (.93, .170)]), (.78, [(0, 0, .14), (.60, .030, .05), (.93, .200)]), (1.0, [(0, 0, .14), (.52, .020, .12), (.93, .170)])],
+        muso_angolo=[(.2, .24), (.5, .26), (.8, .24), (1.0, .26)],
         muso_spigoli=[dict(p=[(0, .765), (.34, .768), (.52, .790), (.70, .845), (.90, .880)], forte=.060, su=.020, giu=.38, pieno=1, sfuma=(0, .10), curva=.04)],
         cofano=[(0, .80), (.05, .870), (.10, .925), (.17, .985), (.26, 1.040), (.40, 1.110), (.55, 1.175), (.62, 1.205), (1.0, 1.36)],
         cofano_bombe=.060, nervatura=dict(davanti=.50, dietro=.62, alta=.014),
@@ -49,13 +51,13 @@ def tratti(P):
         piega=dict(z=[(r(.1), 1.215), (bz, 1.215), (a(1.0), 1.10)], forte=.008, da=r(.14), a=bz + .05),
         solchi=(),
         fondo=.215, mezzo_punti=70,
-        cofano_filo=dict(d=[(a(1.0), .085), (a(.62), .092), (a(.38), .115)], punti=[('t', .74, a(.33), .06), ('t', .60, a(.27), .08), ('t', .46, a(.165), .06), ('t', .40, a(.115), .05), ('t', .2, a(.095), .2), ('t', 0, a(.092))], punta=a(.38), angolo=('t', .40, a(.115))),
+        cofano_filo=dict(d=[(a(1.0), .085), (a(.70), .092), (a(.52), .105)], punti=[('t', .72, a(.465), .06), ('t', .60, a(.375), .08), ('t', .47, a(.215), .06), ('t', .40, a(.120), .05), ('t', .2, a(.095), .2), ('t', 0, a(.092))], punta=a(.52), angolo=('t', .40, a(.120))),
         montante=[(-F, .078), (bz, .078), (a(1.42), .070), (a(1.0), .060), (F, .056)],
         # un rettangolo morbido coricato, sull'angolo, subito sopra il gradino: due parabole affiancate e in basso la fascia arancio
         faro=None, muso_giunto=50, muso_fuga=(.012, 0, .024),
-        fari=[dict(q=[('d', .515, .840, .04), ('d', .535, .990, .06), ('d', .68, 1.036, .10), ('d', .82, 1.040, .06), ('f', a(.378), .992, .06), ('f', a(.275), .916, .05), ('d', .72, .880, .10)], fondo='cromo', giu=.036, pezzi=[
-            dict(t='parabola', p=(.618, .938), r=.057), dict(t='parabola', p=(.758, .972), r=.054),
-            dict(t='zona', linea=[('d', .49, .852), ('d', .60, .866), ('d', .74, .900), ('f', a(.25), .938)], lato='giu', fondo='ambra', giu=.014)])],
+        fari=[dict(q=[('d', .515, .840, .04), ('d', .530, 1.005, .06), ('d', .68, 1.062, .10), ('d', .81, 1.078, .06), ('f', a(.445), 1.020, .06), ('f', a(.300), .925, .05), ('d', .72, .880, .10)], fondo='cromo', giu=.036, pezzi=[
+            dict(t='parabola', p=(.618, .955), r=.060), dict(t='parabola', p=(.757, .996), r=.057),
+            dict(t='zona', linea=[('d', .49, .864), ('d', .60, .880), ('d', .74, .916), ('d', .87, .972)], lato='giu', fondo='ambra', giu=.014)])],
         portellone=[('r', w(.815), H - .20, .05), ('r', .822, 1.310)], portellone_giu=[('r', .824, .95, .10), ('r', .822, .62, .05), ('r', .790, .575, .03), ('r', 0, .572)],
         # una colonna accanto ai battenti, più larga a metà: tre vetri in piedi
         fanale=[('r', .824, 1.05, .01), ('r', .826, .830, .02), ('f', r(.10), .795, .03), ('f', r(.170), .830, .04), ('f', r(.200), 1.10, .10), ('f', r(.135), 1.295, .03)], fanale_giunto=2, coda_giunto=138, coda_fuga=(.030, -.230),
@@ -72,7 +74,7 @@ def tratti(P):
             dict(q=[('d', 0, .786), ('d', .34, .789, .06), ('d', .52, .811, .06), ('d', .70, .866, .08), ('f', a(.25), .888, .06), ('f', a(.42), .806), ('f', a(.80), .67), ('f', a(.80), .10), ('d', 0, .14)], col=GREZZO, lontana=1),
             dict(q=[('d', 0, .722), ('d', .36, .728, .03), ('d', .44, .742, .012), ('d', .425, .692, .012), ('d', .34, .672, .03), ('d', 0, .664)], col=NERO, giu=.026, ombra=.5, stecche=[(.694, .010)], scol=(70, 72, 76)),   # la mascherina ridotta a una feritoia, col suo sorriso piatto
             dict(q=[('d', 0, .412), ('d', .50, .412, .03), ('d', .555, .300, .04), ('d', 0, .290)], col=NERO, giu=.030, ombra=.8, stecche=[(.330, .013), (.370, .013)], scol=(62, 64, 68)),
-            dict(q=[('d', .665, .600, .02), ('d', .815, .618, .02), ('d', .815, .560, .02), ('d', .690, .540, .02)], col=NERO, giu=.018, ombra=.6, vicina=1),
+            dict(q=[('d', .690, .610, .02), ('d', .860, .655, .02), ('d', .872, .530, .03), ('d', .735, .465, .03)], col=NERO, giu=.026, ombra=.6, stecche=[(.545, .012), (.590, .012)], scol=(62, 64, 68)),
         ], targa_ant=(.520, .055),
         coda_ap=[dict(q=[('r', 0, .545), ('r', .72, .545, .04), ('f', r(.10), .548), ('f', r(.80), .548), ('f', r(.80), .10), ('r', 0, .14)], col=GREZZO, lontana=1),
             dict(aste=[(0, .012, .575, H - .115)], col=FUGA, giu=.004),   # i due battenti: il taglio, i riquadri stampati, le cerniere, le maniglie in piedi
@@ -100,8 +102,8 @@ def lungo(T, P):   # Mulo Lungo: fari e paraurti dell'ultimo aggiornamento, arch
     F = P['L'] / 2; a = lambda d: round(F - d, 3); r = lambda e: round(e - F, 3); f = T['fari'][0]
     return variante(T, guidata={**T['guidata'], 'passo': 1.9}, spigoli=[dict(z=[(r(.2), 2.02), (a(2.0), 2.02)], forte=.010, su=.10, giu=.05, da=r(.14), a=a(1.75), sfuma=.3)],
         fari=[{**f, 'fondo': 'fumo', 'pezzi': [
-            dict(t='cubi', linea=[('d', .585, .935), ('d', .70, .962), ('d', .83, .995)], n=3, lato=(.062, .058), luce='led', giu=.018, lontana=1),
-            dict(t='zona', linea=[('d', .49, .852), ('d', .60, .866), ('d', .74, .900), ('f', a(.25), .938)], lato='giu', fondo='ambra', giu=.014)]}],
+            dict(t='cubi', linea=[('d', .575, .950), ('d', .69, .982), ('d', .82, 1.018)], n=3, lato=(.062, .058), luce='led', giu=.018, lontana=1),
+            dict(t='zona', linea=[('d', .49, .864), ('d', .60, .880), ('d', .74, .916), ('d', .87, .972)], lato='giu', fondo='ambra', giu=.014)]}],
         muso_ap=[*T['muso_ap'], dict(q=[('d', .64, .738, .010), ('d', .80, .770, .010), ('d', .80, .748, .010), ('d', .64, .716, .010)], pm=2, col=(228, 239, 255), giu=.006, solo='fuga', muro=(90, 92, 96))])   # il trattino di luce, staccato sotto il faro
 TRATTI['mulo_l'] = lungo(TRATTI['mulo_l'], SHAPES['mulo_l'])
 
@@ -109,7 +111,7 @@ def soccorso(T, P):   # Ambulanza: la banda arancione da coda a muso, sotto gli 
     F = P['L'] / 2; a = lambda d: round(F - d, 3); r = lambda e: round(e - F, 3); bz, zc = P['bz'], round(P['bz'] - 1.27, 3); q4 = lambda t, u1, u0, y0, y1, R=0: [(t, u1, y0, R), (t, u0, y0, R), (t, u0, y1, R), (t, u1, y1, R)]
     tende = lambda t, u1, u0, y0, y1: [dict(q=q4(t, u1, u0, y0, y1, .05), col=LUCIDO, giu=.004, vicina=1), dict(q=q4(t, u1 - .02 * (u1 > u0) + .02 * (u1 < u0), u0 + .02 * (u1 > u0) - .02 * (u1 < u0), y0 + .02, (y0 + y1) / 2 + .03, .03), col=SATINATO, vicina=1)]   # il vetro scuro, e la metà di sotto satinata
     tieni = [q for q in T['fianco_ap'] if 'mpm' not in q and q.get('col') != GREZZO]
-    return variante(T, guidata={**T['guidata'], 'passo': 1.9, 'tol': .0045}, barra_luci=dict(z=a(2.18), x=.62, alta=.085, lunga=.26, luce=.012, mezzo=.12),
+    return variante(T, guidata={**T['guidata'], 'passo': 1.9, 'tol': .0045}, vicina={**T['vicina'], 'tol': .020}, lontana={**T['lontana'], 'tol': .045}, barra_luci=dict(z=a(2.18), x=.62, alta=.085, lunga=.26, luce=.012, mezzo=.12),
         fianco_ap=[dict(q=[('f', a(.52), .885, 0), ('f', r(.215), .860, 0), ('f', r(.215), 1.040, 0), ('f', a(.42), 1.020, 0)], col=ARANCIO, vicina=1, lontana=1),
             dict(q=q4('f', bz - .02, r(P['ra'] + .47), .505, .640), col=ARANCIO, vicina=1),
             *[dict(q=[('f', bz - .02 - .20 * i, .505), ('f', bz - .12 - .20 * i, .505), ('f', bz - .05 - .20 * i, .640), ('f', bz + .05 - .20 * i, .640)], col=GIALLO, solo='fuga') for i in range(1, 10)],
@@ -119,5 +121,5 @@ def soccorso(T, P):   # Ambulanza: la banda arancione da coda a muso, sotto gli 
             T['coda_ap'][1], *tende('r', .10, .68, 1.47, 2.05), *T['coda_ap'][4:]])
 TRATTI['ambulanza'] = soccorso(TRATTI['ambulanza'], SHAPES['ambulanza'])
 CERCHI = {
-    'ferro_furgone': dict(n=10, lati=16, mozzo=.66, dentro=.20, fuori=.40, tappo=.30, col=LAMIERA, lato=(40, 41, 44), bordo=(118, 120, 124), piatta=True, misure=dict(r=.345, larg=.215, quota=.57)),   # acciaio grigio, dieci fori piccoli, coppetta in mezzo
+    'ferro_furgone': dict(n=8, lati=16, mozzo=.62, dentro=.32, fuori=.46, tappo=.27, col=(98, 100, 104), lato=(34, 35, 38), bordo=(116, 118, 122), piatta=True, misure=dict(r=.345, larg=.215, quota=.57)),   # acciaio grigio, otto fori, coppetta in mezzo
 }
