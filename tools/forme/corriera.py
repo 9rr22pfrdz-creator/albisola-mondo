@@ -27,7 +27,7 @@ MUSO = [
 FIANCO = [
     dict(q=[('f', -3.42, 1.02), ('f', -4.16, 1.385), ('f', -5.09, 1.385), ('f', -5.09, 1.02)], col=VERDE, lontana=0), dict(q=[('f', -3.20, 1.02), ('f', -3.94, 1.385), ('f', -4.06, 1.385), ('f', -3.32, 1.02)], col=SCURO, solo='fuga'),   # dietro la fascia sale di sbieco fino ai vetri
     dict(q=[('f', 5.09, 1.02), ('f', -5.09, 1.02), ('f', -5.09, .885), ('f', 5.09, .885)], col=VERDE, lontana=1), dict(q=[('f', 4.98, .845), ('f', -5.06, .845), ('f', -5.06, .810), ('f', 4.98, .810)], col=VERDE, solo='fuga'),
-    dict(aste=[('f', z, .008, .37, .79) for z in (2.10, .85, -1.64, -3.10, -4.55)], col=FUGA, solo='fuga'),   # gli sportelli bassi
+    dict(aste=[('f', z, .008, .37, .79) for z in (2.10, .85, -1.64, -3.10, -4.55)], col=FUGA, solo='minuti'),   # gli sportelli bassi
 ]
 CODA = [dict(q=[('r', 0, 1.285), ('r', .62, 1.285, .03), ('r', .62, .93, .03), ('r', 0, .93)], col=NERO, giu=.02, stecche=[(.965 + .045 * i, .026) for i in range(7)], scol=(196, 198, 194), lontana=0)]
 # ---- quello che sta fuori dalla pelle
@@ -46,9 +46,9 @@ def cartello(parola, y=2.545, alto=.145, passo=.21, s=.012):   # il cartello lum
     return P
 def spazzola(perno, gomito, x0, x1, y, lato): f = lambda x, h, su: davanti(x, h, -su); return [dict(t='tubo', p=[f(*perno, .030), f(*gomito, .045)], r=.012, col=NERO, lato=lato), dict(t='tubo', p=[f(x0, y, .022), f((x0 + x1) / 2, y + .02, .022), f(x1, y, .022)], r=.010, col=NERO, lato=lato)]
 RIPORTI = [
-    dict(t='cilindro', c=(.33, 1.86, 0), r=.017, l=2.04, lati=(5, 3, 3), via='ab', pm=8, col=(222, 172, 34), copie=[(0, 0, z) for z in (3.55, 2.35, .55, -1.65, -3.45)], liv='gv'), dict(t='tubo', p=[(.70, 1.95, 3.52), (.70, 1.95, 4.05), (.98, 1.95, 4.05)], r=.017, tappi=0, lati=(5, 3), pm=8, col=(222, 172, 34), lato=-1, liv='g'),   # i mancorrenti gialli
+    dict(t='cilindro', c=(.33, 1.86, 0), r=.017, l=2.04, lati=(5, 3, 3), via='ab', pm=8, col=(222, 172, 34), copie=[(0, 0, z) for z in (3.55, 2.35, .55, -1.65, -3.45)], liv='g'), dict(t='cilindro', c=(.33, 1.86, 3.55), r=.020, l=2.04, lati=(5, 3, 3), via='ab', pm=8, col=(222, 172, 34), copie=[(0, 0, 0), (0, 0, -3.0)], liv='v'), dict(t='tubo', p=[(.70, 1.95, 3.52), (.70, 1.95, 4.05), (.98, 1.95, 4.05)], r=.017, tappi=0, lati=(5, 3), pm=8, col=(222, 172, 34), lato=-1, liv='g'),   # i mancorrenti gialli
     dict(t='lastra', p=[(0, .885, 5.212), (0, .832, 5.212), (.66, .872, 5.196), (.66, .890, 5.196)], col=NERO, liv='l'),   # la fessura del coperchio, da lontano
-    *[p for z0, z1 in ((4.15, 4.945),) for p in (*anta(z0, z1, .49, 2.70, LUCIDO, .005, .085, lato=-1, pez=2, liv='gvl'), *anta(z0 + .05, z1 - .05, .60, 2.64, VETRO, .009, .085, pm=11, lato=-1, pez=2))],   # a destra la porta davanti è tutta di vetro
+    *[p for z0, z1 in ((4.15, 4.945),) for p in (*anta(z0, z1, .49, 2.70, LUCIDO, .005, .085, lato=-1, pez=2, liv='gvl'), *anta(z0 + .05, z1 - .05, .60, 2.64, VETRO, .009, .085, pm=11, lato=-1, pez=2))], dict(t='tubo', lato=-1, p=[(1.258, .95, 4.28), (1.262, 1.65, 4.28)], r=.012, col=(196, 160, 40), pez=2, liv='g'),   # a destra la porta davanti è tutta di vetro
     *anta(-1.48, -.42, .45, 2.70, LUCIDO, .005, lato=-1, liv='gvl'), *anta(-1.43, -.985, .56, 2.64, VETRO, .009, pm=12, lato=-1), *anta(-.915, -.47, .56, 2.64, VETRO, .009, pm=12, lato=-1),   # e quella in mezzo, a due ante
     dict(t='tubo', lato=-1, p=[(1.262, .95, -.89), (1.262, 1.55, -.89)], r=.012, col=(196, 160, 40), copie=[(0, 0, 0), (0, 0, -.12)], liv='g'),
     *cartello('MARE'), *spazzola((.98, 1.27), (.44, 1.44), .02, .86, 1.41, 1), *spazzola((.74, 1.27), (.16, 1.42), .0, .60, 1.44, -1),
@@ -88,7 +88,7 @@ TRATTI = {
         specchio=dict(p=(1.22, 1.83, 3.235), l=(.17, .34, .11), col=PLA, nudo=1),
         muso_ap=MUSO, targa_ant=(.505, .055),
         coda_ap=CODA, targa_post=dict(y=.73, tasca=[('r', 0, .805), ('r', .30, .805, .02), ('r', .30, .655, .02), ('r', 0, .655)], giu=.014, pezzo=8), fianco_ap=FIANCO, tergilunotto=None, antenna=None, scarico=[], sportellino=None, tergicristalli=(), riporti=RIPORTI,
-        passaruota=(.62, .62), lontana=dict(piatta=True, tol=.046, vetro=[(.92, .150), (.92, .250), (.35, .160)]), guidata=dict(corda=.020, passo=1.55, muso=(.45, .56, .70, .82, .95, 1.05, 1.15, 1.23), file=(.30, .42, .54, .66, .78, .90), coda=(.45, .60, .95, 1.45, 2.0, 2.6, 2.8)), vicina=dict(corda=.056, muso=(.45, .75, 1.0, 1.2), file=(.45, .72, .94), coda=(.5, 1.0, 1.5, 2.7)),
+        passaruota=(.62, .62), lontana=dict(piatta=True, tol=.046, vetro=[(.92, .150), (.92, .250), (.35, .160)]), guidata=dict(corda=.020, passo=1.55, muso=(.45, .56, .70, .82, .95, 1.05, 1.15, 1.23), file=(.30, .42, .54, .66, .78, .90), coda=(.45, .60, .95, 1.45, 2.0, 2.6, 2.8)), vicina=dict(corda=.062, tol=.019, passo=4.8, anelli=(.04, .17), muso=(.45, .75, 1.0, 1.2), file=(.5, .92), coda=(.5, 1.5, 2.7)),
         ruota='ferro_corriera', larga_ruota=(.28, .27), ruota_dentro=(.178, .168), luce=.055, motore='post',
         ),
 }
