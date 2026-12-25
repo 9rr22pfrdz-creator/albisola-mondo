@@ -6,6 +6,7 @@
 /* distacco ai passaggi, accanto al tempo */
 #actDis{display:none;font:700 20px/1 var(--cifre);font-style:normal;font-variant-numeric:tabular-nums}
 #actDis.meno,#actDis.piu{display:block}#actDis.meno{color:var(--verde)}#actDis.piu{color:#ff8a78}
+@media (max-width:900px),(max-height:480px){#actDis.meno~#actInfo,#actDis.piu~#actInfo{display:none}}   /* telefono: per quei tre secondi il distacco sta al posto della riga */
 /* ali della tuta, accanto ad APRI: solo per chi l'ha, in caduta libera */
 body:not(.ali) #bAli{display:none}
 body.touch #azP #bAli{--x:126;--y:10;width:calc(78*var(--p));height:calc(78*var(--p))}body.touch #bAli .ico{font-size:calc(32*var(--p))}

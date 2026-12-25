@@ -157,8 +157,8 @@ export class Joy {
     const nuovo = !c.o; this.arrivato = nuovo; this.id = c.id; this.act = c.g; if (this.nome !== c.g.id) { this.nome = c.g.id; this.tipo = tipoPad(c.g.id); } const r = this.r = c.r, q = this.q = c.o || r;
     this.usato = TASTI.some((k) => preme(r, k)) || Math.hypot(r.lx, r.ly) > 0.3 || Math.hypot(r.rx, r.ry) > 0.3;
     // cambiando contesto, un tasto già giù che di là faceva una cosa e di qua ne fa un'altra tace finché non lo si lascia: chi chiude
-    // un menu non salta, chi scende col gas premuto non spara. Se di qua non fa niente resta com'è: gas e mira tenuti durante una pausa valgono ancora
-    if (ctx !== this.ctx) { const A = this.perTasto(this.ctx), B = this.perTasto(ctx); for (const k of TASTI) if (preme(r, k) && A[k] && B[k] && A[k] !== B[k]) this.muti.add(k); this.ctx = ctx; this.resta = {}; }
+    // un menu non salta, chi scende col gas premuto non spara. Zittito non vale nemmeno come rilasciato: se no Vista, che chiude la mappa, la riaprirebbe col suo «tocco» (gt71). Se di qua non fa niente resta com'è: gas e mira tenuti durante una pausa valgono ancora
+    if (ctx !== this.ctx) { const A = this.perTasto(this.ctx), B = this.perTasto(ctx); for (const k of TASTI) if (preme(r, k) && A[k] && B[k] && A[k] !== B[k]) { this.muti.add(k); if (this.giu_[k]) this.giu_[k].on = false; } this.ctx = ctx; this.resta = {}; }
     this.S = this.schema[ctx] || {}; this.att = this.legami(ctx);
     for (const k of TASTI) {
       const on = preme(r, k), g = this.giu_[k] || (this.giu_[k] = { t: 0, su: false, on: false, da: false, dopo: false, usato: false });

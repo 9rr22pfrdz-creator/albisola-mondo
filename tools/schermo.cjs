@@ -43,7 +43,7 @@ const prova = (touch, ppi, mg, pad) => {
   const tocca = (a, b, m = 0) => a.left < b.right + m - 0.5 && a.right > b.left - m + 0.5 && a.top < b.bottom + m - 0.5 && a.bottom > b.top - m + 0.5;
   const base = [...document.body.classList]; let n = 0, nasc = {}, mis = {};
   for (const tilt of touch ? [false, true] : [false]) for (const [sn, [s0, ...cl]] of Object.entries(SIT)) for (const [an, f] of Object.entries(AGG)) {
-    if (tilt && !s0.car) continue; if (/radio|stazioni/.test(an) && (!s0.car || s0.v.bici || s0.dentro)) continue; if (/gara|via/.test(an) && !s0.car) continue;
+    if (tilt && !s0.car) continue; if (/radio|stazioni/.test(an) && (!s0.car || s0.v.bici || s0.dentro)) continue; if (/gara|via/.test(an) && !s0.car) continue; if (/^sfida/.test(an) && !s0.car && !s0.vela) continue;
     // si rimette tutto a zero
     document.body.className = base.filter((k) => !/^(dev|foot|tilt|svc|inside|aim|radio|stazioni)/.test(k)).join(' '); g.radioApri(false);
     for (const k of ['#nav', '#actHud', '#actBox', '#actRes', '#svc']) $(k).classList.add('hide'); for (const k of ['#flash', '#banner', '#luogo', '#help']) $(k).classList.remove('show'); $('#actBig').className = $('#stunt').className = ''; $('#mini').classList.remove('hide'); g.help.clear();

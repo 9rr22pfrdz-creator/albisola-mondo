@@ -7,13 +7,13 @@
 const { chromium } = require('playwright'); const URL = process.env.GT_URL || 'http://localhost:8703', CHI = process.argv[2] || 'computer', OUT = process.argv[3] || '', TEL = CHI === 'telefono';
 
 // che cosa deve succedere: tasto: [col colpetto, tenendolo un secondo]. Scritto a mano, apposta: non si legge dallo schema
-const comuni = { start: ['menu'], vista: ['mappa'], su: ['accetta?mappa'], giu: ['rifiuta?camera', 'rifiuta?'], dx: ['', 'strada'], r3: ['dietro'] };
+const comuni = { start: ['menu'], vista: ['mappa', 'foto'], su: ['accetta?mappa'], giu: ['rifiuta?camera', 'rifiuta?'], dx: ['', 'strada'], r3: ['dietro'] };
 const piedi = { ...comuni, su: ['accetta?'], a: ['salta'], b: ['ricarica'], x: ['pugno'], y: ['sali'], lb: ['fondina', 'ruota'], rb: ['ricarica'], lt: ['mira'], rt: ['spara'], l3: ['scatto'], sx: [''] };
 const mira = { ...piedi, y: ['scambia'], dx: ['bersDx'], sx: ['bersSx'], l3: [''], lt: null };
 const auto = { ...comuni, su: ['accetta?'], giu: ['rifiuta?camera', 'rifiuta?ritirati?'], a: ['mano'], b: ['fari'], x: [''], y: ['sali'], lb: ['marciaGiu'], rb: ['marciaSu'], lt: ['freno'], rt: ['gas'], l3: ['clacson'], sx: ['radioVia', 'radio'] };
 const volo = { ...auto, a: [''], b: ['timoneDx'], x: ['timoneSx'], lb: [''], rb: [''], l3: [''] };
 const scambia = (o) => { const r = { ...o }; for (const [p, q] of [['lt', 'rt'], ['l3', 'r3'], ['lb', 'rb']]) { r[p] = o[q]; r[q] = o[p]; } return r; };
-const caduta = { start: ['menu'], vista: ['mappa'], giu: ['camera', ''], su: [''], dx: [''], sx: [''], a: ['apri'], y: ['apri'], b: [''], x: [''], lb: [''], rb: [''], l3: [''], r3: ['dietro'], lt: ['frenoSx'], rt: ['frenoDx'] };
+const caduta = { start: ['menu'], vista: ['mappa', 'foto'], giu: ['rifiuta?camera', 'rifiuta?'], su: ['accetta?'], dx: [''], sx: [''], a: ['apri'], y: ['apri'], b: [''], x: ['ali'], lb: [''], rb: [''], l3: [''], r3: ['dietro'], lt: ['frenoSx'], rt: ['frenoDx'] };
 const D = { piedi, mira, auto, moto: auto, bici: { ...auto, a: ['gas'], x: ['mano'], b: [''], sx: [''] }, barca: { ...auto, a: [''], lb: [''], rb: [''] }, aereo: volo, elicottero: volo, caduta };
 const pComuni = { start: ['menu'], vista: ['camera'], su: ['accetta?mappa'], giu: ['strada'], y: ['sali'], b: ['dietro'], r3: [''] };
 const pPiedi = { ...pComuni, a: ['scatto'], x: ['salta'], lt: ['mira'], rt: ['spara'], rb: ['ricarica'], lb: ['arma+'], dx: ['arma+'], sx: ['arma-'], l3: [''] };
@@ -24,7 +24,7 @@ const ATTESI = {
   classico: { ...D, piedi: { ...piedi, a: ['scatto'], x: ['salta'], b: ['pugno'], l3: ['ricarica'] }, mira: { ...mira, a: [''], x: ['salta'], b: ['pugno'], l3: ['ricarica'] }, auto: { ...auto, b: [''], x: ['fari'] }, moto: { ...auto, b: [''], x: ['fari'] }, barca: { ...D.barca, b: [''], x: ['fari'] } },
   mancino: { ...D, piedi: scambia(piedi), mira: { ...scambia(mira) }, auto: { ...scambia(auto), lb: ['marciaGiu'], rb: ['marciaSu'] }, moto: { ...scambia(auto), lb: ['marciaGiu'], rb: ['marciaSu'] }, bici: { ...scambia(D.bici), lb: ['marciaGiu'], rb: ['marciaSu'] }, barca: scambia(D.barca), aereo: scambia(volo), elicottero: scambia(volo), caduta: { ...scambia(caduta), lt: ['frenoSx'], rt: ['frenoDx'] } },
   prima: { piedi: pPiedi, mira: { ...pPiedi, lb: ['bersDx'], lt: null, a: [''] }, auto: pAuto, moto: pAuto, bici: { ...pAuto, x: [''], sx: [''], dx: [''] }, barca: { ...pAuto, a: [''], lb: [''], rb: [''] }, aereo: pVolo, elicottero: pVolo,
-    caduta: { start: ['menu'], vista: ['camera'], su: ['mappa'], giu: [''], dx: [''], sx: [''], a: ['apri'], y: ['apri'], b: ['dietro'], x: [''], lb: [''], rb: [''], l3: [''], r3: [''], lt: [''], rt: [''] } },
+    caduta: { start: ['menu'], vista: ['camera'], su: ['accetta?mappa'], giu: [''], dx: [''], sx: [''], a: ['apri'], y: ['apri'], b: ['dietro'], x: ['ali'], lb: [''], rb: [''], l3: [''], r3: [''], lt: [''], rt: [''] } },
 };
 
 // controller finto: P.g è quello che vede il gioco
@@ -43,6 +43,7 @@ const SPIE = () => {
   for (const [k, n] of Object.entries({ toggleMenu: 'menu', toggleFoot: 'sali', cycleCam: 'camera', resetCar: 'strada', mapOpen: 'mappa', fari: 'fari' })) { const f = H[k]; H[k] = (...a) => { F.add(n); if (vero) f(...a); }; }
   { const f = H.hornSet; H.hornSet = (on) => { if (on) F.add('clacson'); if (vero) f(on); }; const q = H.radioApri; H.radioApri = (on) => { if (on) F.add('radio'); if (vero) q(on); }; }
   for (const [s, n] of [['#rNext', 'radioSucc'], ['#rPrev', 'radioPrec'], ['#rPlay', 'radioVia']]) $(s).click = () => F.add(n);
+  { const f = H.fotoVai; H.fotoVai = () => { F.add('foto'); return vero && f(); }; const t = g.SFIDE.tuta, q = t.tasto; t.tasto = () => { F.add('ali'); return vero && q.call(t); }; }   // (gt71)
   const A = g.ACT; A.key = () => { F.add('accetta?'); return false; }; A.rifiuta = () => { F.add('rifiuta?'); return false; }; { const b = A.busy.bind(A); A.busy = () => { F.add('ritirati?'); return b(); }; window.__busy = b; }
   g.car.shift = (d) => F.add(d > 0 ? 'marciaSu' : 'marciaGiu');
   const U = g.hero.update; g.hero.update = (t, w) => { if (vero) return U.call(g.hero, t, w); if (w.sprint) F.add('scatto'); if (w.jump) F.add('salta'); };
@@ -125,12 +126,12 @@ const CONTESTO = ([ctx, att]) => {
     await ev(() => { const g = window.__game; g.ACT.no = null; g.ST.bg = false; }); await attesa(300);
     // menu: si apre, si gira, si chiude, e i tasti che lo chiudono non fanno altro
     await premi('start'); dice(await ev(() => window.__game.PAUSA.open), 'Start apre il menu'); await foto('2-menu');
-    for (let i = 0; i < 4; i++) await premi('rb'); dice(await ev(() => window.__game.PAUSA.fatte[window.__game.PAUSA.s].id === 'opzioni'), 'dorsale destro: sezione dopo');
+    for (let i = 0; i < 5; i++) await premi('rb'); dice(await ev(() => window.__game.PAUSA.fatte[window.__game.PAUSA.s].id === 'opzioni'), 'dorsale destro: sezione dopo');
     dice(await ev(() => { const M = window.__game.PAUSA; const i = M.V.findIndex((v) => v.g === 'Controller' && v.t === 'Schema'); M.segna(i); return i > 0; }), 'opzioni del controller'); await foto('3-opzioni');
     await premi('dx'); dice(await ev(() => window.__game.JOY.opt().padS === 'classico'), 'croce destra cambia lo schema'); await premi('sx'); dice(await ev(() => window.__game.JOY.opt().padS === 'predefinito'), 'croce sinistra torna indietro');
     await premi('rb'); await foto('4-comandi'); await premi('giu'); await premi('a'); dice(await ev(() => window.__game.PAUSA.cima.p.t === 'Controller'), 'pagina Controller'); await foto('5-controller');
     { const lunga = () => ev(() => { const D = document.querySelector('#pzDet'); return [D.scrollHeight > D.clientHeight + 6, /Scorri/.test(document.querySelector('#pzTasti').textContent), D.scrollTop]; }), [l, sc] = await lunga(); await ev(() => window.__P.leva(0, 0, 0, 1)); await attesa(400); const t = (await lunga())[2]; await ev(() => window.__P.leva(0, 0, 0, 0)); dice(l === sc && t > 0 === l, 'scheda lunga: si dice con che cosa si scorre, e scorre'); }
-    for (const [i, n] of [[1, 'piedi'], [3, 'auto'], [7, 'aereo'], [11, 'menu']]) { await ev((k) => window.__game.PAUSA.segna(k), i); await attesa(80); await foto('5-' + n); }
+    for (const [i, n] of [[1, 'piedi'], [3, 'auto'], [7, 'aereo'], [12, 'menu']]) { await ev((k) => window.__game.PAUSA.segna(k), i); await attesa(80); await foto('5-' + n); }
     await ev(() => { window.__game.JOY.opt().padG = 'forme'; window.__game.PAUSA.segna(1); window.__game.PAUSA.disegna(); }); await foto('6-forme'); await ev(() => { window.__game.JOY.opt().padG = 'posizione'; window.__game.PAUSA.disegna(); }); await foto('6-posizione'); await ev(() => { window.__game.JOY.opt().padG = 'auto'; });
     if (TEL) { await ev(() => { window.__game.PAUSA.segna(1); window.__P.leva(0, 0, 0, 1); }); await attesa(500); dice(await ev(() => document.querySelector('#pzDet').scrollTop > 30), 'la levetta destra scorre il riquadro lungo'); await ev(() => window.__P.via()); }
     dice(await ev(() => { const E = document.querySelector('#pzDet'); return E.scrollWidth <= E.clientWidth + 1; }), 'il riquadro del controller sta nella sua colonna');
