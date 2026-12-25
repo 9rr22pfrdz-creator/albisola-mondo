@@ -59,7 +59,7 @@ TRATTI = {
         coda_ap=(), fianco_ap=(), tergilunotto=None, antenna=dict(z=-.55), scarico=[dict(x=-.60, y=.350, z=.080, r=.030, giu=.10, libero=1)], sportellino=None,
         clad=dict(largo=.052, sporge=.012, col=PLAST, quadro=2.5),
         pedana=dict(z=(1.03, -.84), y=.375, x=.965, larga=.125, alta=.040, col=GREZZO, pianta=(PIASTRA, .030), lontana=0),
-        cassone=dict(chiude=-.905, cabina=.935, letto=dict(viste=(1.0, -1.15), da=-.952, orlo=1.222, angolo=.050, giu_angolo=.790, sponda=(.740, .716), spessa=.050, piano=.740, vasca=(.41, .570, .960), col_orlo=PLAST, nervi=6,
+        cassone=dict(chiude=-.905, cabina=.935, pareti=(1.225, -.895), letto=dict(viste=(1.0, -1.15), da=-.952, orlo=1.222, angolo=.050, giu_angolo=.790, sponda=(.740, .716), spessa=.050, piano=.740, vasca=(.41, .570, .960), col_orlo=PLAST, nervi=6,
             coda=[(.05, .150), (.28, .145), (.34, .120), (.40, .050), (.46, .012), (.54, 0), (.64, .001), (.682, .008), (.698, .050), (.715, .092), (.80, .098), (1.0, .100), (1.16, .104), (1.215, .112), (1.3, .14)], coda_curva=(.030, 2.4),
             coda_giunto=150, coda_fuga=(.030, -.100), coda_paraurti=[('r', .740, .702), ('r', .84, .702)], targa_post=dict(y=.592, tasca=[('r', 0, .668), ('r', .290, .668, .02), ('r', .310, .520, .02), ('r', 0, .516)], pm=0, col=NERO),
             fanali=[dict(q=[('r', .752, 1.150, .012), ('f', -2.420, 1.150, .02), ('f', -2.365, 1.080, .02), ('f', -2.400, .830, .02), ('r', .752, .815, .012)], pezzo=0, col=(104, 8, 13), sporge=.014, strisce=[   # la virgola rovesciata
