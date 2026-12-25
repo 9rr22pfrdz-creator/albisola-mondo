@@ -250,9 +250,9 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.vcolDS = matMuri(DN.u.uWin);   // (gt62) muri, luoghi simbolo e caselli: stesso materiale, con le trame di js/trame.js dove servono
   M.decal = consuma(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: foglioSegni(), alphaTest: 0.4 }), T.grass);   // la mappa: segni a terra (gt62); le righe usano la casella bianca
-  M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85 });
+  M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85, forceSinglePass: true });   // (gt67) uno specchio d'acqua è piatto: disegnarlo due volte (dietro e davanti) non cambia niente
   // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
-  M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6' });
   M.concrete = new THREE.MeshLambertMaterial({ color: '#b5b0a6' });
   M.inst = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -777,7 +777,7 @@ export class World {
           if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
             const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
             set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(part.geo, part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
-              if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); S.group.add(m); return m; });
+              if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); m.matrixAutoUpdate = false; S.group.add(m); return m; });
             S.hi.set(c._v, set);
           }
           slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
@@ -912,6 +912,7 @@ export class World {
     for (const o of group.children) if (o.isMesh && !o.isInstancedMesh && !o.renderOrder && o.name !== 'arredo' && !o.material.transparent) o.renderOrder = SUOLO;   // (gt66) prima il mondo fermo, poi le macchie di luce, poi quello che ci sta sopra
     const L = [...group.children], sue = new Set(t.own), peso = (o) => { let n = 60000; const g = o.geometry, F = o.material && sue.has(o.material) && o.material.map && o.material.map.image; if (o === tm) n += 1.4e6; if (F) n += F.width * F.height * 5.3;   // (gt67) anche le immagini sue
       if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
+    group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; });   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola
     for (const o of L) { o._vp = o.visible; o.visible = false; } this.scene.add(group); let w = 0;
     for (const o of L) { const p = peso(o); if (w && w + p > 900000) { w = 0; yield 1; if (t.dead) return; } o.visible = o._vp; if ((w += p) > 700000) { w = 0; yield 1; if (t.dead) return; } }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }

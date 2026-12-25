@@ -213,7 +213,7 @@ export function* marciapiediA(t, sw, quota0, mat, C3 = THREE) {   // (gt67) a ta
 export function rialzo(t, x, z) {
   const S = t.swGrid; if (!S) return 0; const l = S.grid.get(Math.floor((x - t.ox) / S.CELL) * 1000 + Math.floor((z - t.oz) / S.CELL)); if (!l) return 0; let h = 0;
   for (const id of l) {
-    const [ax, az, ux, uz, rx, rz, L, wa, wb, ha, hb] = S.segs[id], px = x - ax, pz = z - az, al = px * ux + pz * uz, ac = px * rx + pz * rz; if (al < -0.05 || al > L + 0.05 || ac < 0) continue;
+    const q = S.segs[id], L = q[6], px = x - q[0], pz = z - q[1], al = px * q[2] + pz * q[3], ac = px * q[4] + pz * q[5]; if (al < -0.05 || al > L + 0.05 || ac < 0) continue; const wa = q[7], wb = q[8], ha = q[9], hb = q[10];
     const k = Math.max(0, Math.min(1, al / L)), w = Math.abs(wa) * (1 - k) + Math.abs(wb) * k; if (ac > w) continue;
     const f = ac / w, v = S.H * (ha + (hb - ha) * k) * (1 - f * ((wa < 0 ? 1 - k : 0) + (wb < 0 ? k : 0))); if (v > h) h = v;
   }

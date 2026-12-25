@@ -18,7 +18,8 @@ import { Traffic } from './traffic.js?v=gt67';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt67';
 import { ballo, Spinta } from './urti.js?v=gt67';
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni } from './damage.js?v=gt67';
-import { Scalda } from './scalda.js?v=gt67'; import * as LAV from './lavori.js?v=gt67';   // il tempo del fotogramma e i lavori a tappe (gt67)
+import { Scalda } from './scalda.js?v=gt67'; import * as LAV from './lavori.js?v=gt67';
+import { passoUniti } from './uniti.js?v=gt67';   // il tempo del fotogramma e i lavori a tappe (gt67)
 import { FX, Flames } from './fx.js?v=gt67';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt67';
 import { riporta, fuori } from './vecchi.js?v=gt67';
@@ -139,7 +140,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = QUAL.shadow > 0 && Q.get('shadows') !== '0'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene();
+const scene = new THREE.Scene(); scene.matrixAutoUpdate = false;   // (gt67) sta nell'origine: se rifacesse la sua matrice, a ogni fotogramma three.js rifarebbe quelle di tutto il mondo, anche di chi non si muove mai
 const FOG = new THREE.Color('#c9dbe8');
 scene.fog = new THREE.Fog(FOG, 250, QUAL.far * 0.9);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, QUAL.far + 2000);
@@ -3366,7 +3367,7 @@ function frame(now) {
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); SCALDA.passo(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  else { cityLights(); SCALDA.passo(); passoUniti(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
   if (!ST.started || ST.paused) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); }
 }

@@ -314,7 +314,7 @@ export function rayCar(veh, D, ox, oy, oz, dx, dy, dz, max = 14) {
     }
   };
   if (D && D.ready) {
-    for (const e of D.def) { const g = e.m.geometry; if (g.index || !e.m.visible || !e.m.parent || !e.m.parent.visible) continue; e.m.updateMatrix(); const T = _m.copy(e.m.matrix); if (e.m.parent !== D.M.group) { e.m.parent.updateMatrix(); T.premultiply(e.m.parent.matrix); } scan(g.attributes.position.array, g.attributes.pm && g.attributes.pm.array, T.clone().invert(), e.toG.elements[12], e.toG.elements[14]); }
+    for (const e of D.def) { const g = e.m.geometry; if (g.index || !(e.m.visible || e.m.userData.unito) || !e.m.parent || !e.m.parent.visible) continue; e.m.updateMatrix(); const T = _m.copy(e.m.matrix); if (e.m.parent !== D.M.group) { e.m.parent.updateMatrix(); T.premultiply(e.m.parent.matrix); } scan(g.attributes.position.array, g.attributes.pm && g.attributes.pm.array, T.clone().invert(), e.toG.elements[12], e.toG.elements[14]); }
   } else if (!v.hero && !v.two && !v.boat && !v.plane) { const g = driveGeo(veh); scan(g.attributes.position.array, g.attributes.pm.array, null, 0, 0, g.index && g.index.array); }
   return out.sort((a, b) => a.t - b.t);
 }
