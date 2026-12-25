@@ -52,7 +52,7 @@
 #   motore   'ant' (di norma), 'cen', 'post', 'ele': dove sta: davanti c'è allora un baule di moquette. Senza dorso il motore dietro sta sotto il portellone, fino alla quota motore_alto. motore_col=(testa, blocco): i colori; motore_vista=1: sotto un vetro, si tiene anche nella vicina
 #   posti=2  una paratia al posto del divano. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro; sportivi=1: sedili a guscio e plancia a due colori
 #   aperta=dict(...) si usa solo se la forma ha aperta: True in SHAPES. bordo=[(d, y)...] e bombe: la pelle dietro il parabrezza al posto del tetto; montante=[(z, d)...]: il filo alto del fianco da lì in poi;
-#     vasca: il bordo dell'abitacolo in punti 't', dal mezzo davanti al mezzo dietro; gobbe: solo di questa; telaio=dict(largo, alto, col, piede): del parabrezza (piede: di quanto passa sotto il filo del cofano); ap: aperture attorno alla vasca.
+#     vasca: il bordo dell'abitacolo in punti 't', dal mezzo davanti al mezzo dietro; gobbe: solo di questa; telaio=dict(largo, alto, col, piede): del parabrezza (piede: di quanto passa sotto il filo del cofano); ap: aperture attorno alla vasca. archi=[dict(x, z, larga, alta[, r, tondo, inclina, lunga, col, dentro])]: archetti a U dietro i sedili (Auto.archetto).
 #     Il parabrezza viene dalle voci di sempre (cofano, tetto fino a dB, montante, vetro_curva), e la stessa tabella regge la chiusa e l'aperta
 #   aperture: rampa=('x'|'y'|'z', a, b): fondo a filo in a e profondo `giu` in b (prese scavate); verso=(x, y, z): da che parte si scava; stecche dall'alto: (z, altezza); freccia: listelli di sbieco; spm, sgiu: codice e profondità dei listelli
 #   fari/fanali da lato a lato: un contorno che comincia e finisce in x = 0; nelle strisce aste=[(x, larga, sotto, sopra) o ('f', z, larga, sotto, sopra)]: segmenti in piedi; filo=0: senza il filetto scuro attorno
@@ -412,7 +412,7 @@ class Auto:
         if s.ap:   # senza tetto: solo maniglie, tagli e bordi
             s.maniglie(f)
             for g, l, e in tagli: s.fuga(f, g, l)
-            s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1); f.fai(s.Z); s.archi_(); return pv and s.spessori()
+            s.fuga(f, s.fk, 1); s.fuga(f, s.c2, 1); s.fuga(f, s.c3[s.ip:], -1); s.f_fia = f.fai(s.Z); s.archi_(); return pv and s.spessori()
         if K.get('lontana'): f.regione(s.fascia(zr, zf, .005, .005, 60, i0=s.fi), pm=12, col=VETRO); f.fai(s.Z); return s.archi_()
         # vetri: una fascia nera, e dentro una lastra fra un montante e l'altro. divisori: montanti in più (z, largo[, 1 in tinta])
         l = 0
@@ -602,7 +602,13 @@ class Auto:
             dt = por[i] and por[i + 1]; g = [q[i:i + 2] for q in (H, A, B, C)]; z = 2 if dt else 0
             if dt and pv: D = g[2].copy(); D[:, 1] = ys + .02; s.Z.rete(np.stack([g[3], D])[:, ::-1], pm=8, col=s.co['pannello']); continue   # coi pannelli veri delle porte resta solo la soglia
             s.Z.rete(np.stack([g[1], g[0]])[:, ::-1], col=PLAST, pez=z); s.Z.rete(np.stack([g[2], g[1]])[:, ::-1], col=PLAST, pez=z); s.Z.rete(np.stack([g[3], g[2]])[:, ::-1], pm=8, col=s.co['pannello'] if H[i][2] < h1[2] - .02 else NERO, pez=z)
+        for q in s.ap.get('archi', ()): s.archetto(**q)
         s.telaio()
+    def archetto(s, x, z, larga, alta, r=.02, tondo=.09, inclina=.10, lunga=1.6, col=PLAST, dentro=None):   # tratto aperta, voce archi: un tubo a U rovescia piantato nella pelle dietro ogni sedile. x il mezzo, alta: quota da terra della cima, tondo: raggio degli angoli, inclina: quanto pende indietro, lunga: sezione più lunga che larga, dentro: il colore del pannello che lo chiude
+        hi = s.K['minuti']; y0 = float(s.S.punto(AL, [(x, z)])[0][1]) - .05; y1 = s.q(alta) - r; h = larga / 2; a = np.radians(np.linspace(180, 90, 6 if hi else 3)); g = np.concatenate([[(-h, y0)], np.stack([-h + tondo + tondo * np.cos(a), y1 - tondo + tondo * np.sin(a)], 1)]); g = np.concatenate([g, (g * [-1, 1])[::-1]]); P = np.stack([x + g[:, 0], g[:, 1], z - (g[:, 1] - y0) * inclina], 1)
+        t = np.gradient(P, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; b = np.array([0, inclina, 1.]) / math.hypot(1, inclina); n = np.cross(t, b); m = 8 if hi else 4; u = np.arange(m) / m * 2 * math.pi + (0 if hi else math.pi / 4)
+        G = np.stack([P + n * r * math.cos(v) + b * r * lunga * math.sin(v) for v in u], 1); o = np.cross(G[1, 1] - G[1, 0], G[2, 0] - G[1, 0]) @ (G[1, 0] - P[1]); s.Z.rete(G if o > 0 else G[:, ::-1], chiusa=True, liscia=60, pm=0, col=col)
+        if dentro: c = P.mean(0); T = np.array([[c, P[i], P[(i + 1) % len(P)]] for i in range(len(P))]); s.Z.add(T, pm=0, col=dentro); s.Z.add(T[:, ::-1], pm=0, col=dentro)
     def telaio(s):   # del parabrezza: un tubo schiacciato lungo i montanti e in cima
         K = s.K; hi = K['minuti']
         te = {**dict(largo=.050, alto=.030, col=None), **s.ap.get('telaio', {})}; L = unisci(s.pi, s.vs[::-1]) if not K.get('lontana') else np.array([s.pi[0], s.pi[-1], s.vs[0]]); L = np.concatenate([[L[0] + (L[0] - L[1]) / np.linalg.norm(L[0] - L[1]) * te.get('piede', .05)], L]); N = s.SV.normale(L); t = np.gradient(L, axis=0); b = np.cross(N, t); b /= np.linalg.norm(b, axis=1)[:, None]; b *= np.sign((b * (L - s.vs[0] * .5 - s.cv[0] * .5)).sum(1))[:, None]; w, h = te['largo'], te['alto']; sez = [(-.40, .15), (.05, .30), (.50, .15), (.66, -.45), (.40, -1), (-.30, -1)] if hi else [(-.4, .2), (.55, .2), (.55, -1), (-.3, -1)] if K['fuga'] else [(-.4, .2), (.6, .2), (.1, -1)]
