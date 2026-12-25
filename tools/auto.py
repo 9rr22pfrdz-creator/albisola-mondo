@@ -52,7 +52,7 @@
 #     dorso_ap aperture in punti 't' (lamelle, vetro sul motore; prima=1: disegnata sotto il lunotto)
 #   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. tetto_pm=1: tutto il tetto della tinta del corpo, e nelle bicolori (`bic` in js/vehicles.js) cambiano solo le fasce disegnate con pm=15. canalina=0: tetto senza canalina; canalina=dict(larga, col, sporge): gocciolatoio nero riportato delle auto vecchie
 #   motore   'ant' (di norma), 'cen', 'post', 'ele': dove sta: davanti c'è allora un baule di moquette. Senza dorso il motore dietro sta sotto il portellone, fino alla quota motore_alto. motore_col=(testa, blocco): i colori; motore_vista=1: sotto un vetro, si tiene anche nella vicina
-#   posti=2  una paratia al posto del divano. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro; sportivi=1: sedili a guscio e plancia a due colori; poggiatesta=0: schienali bassi senza (i sedili normali)
+#   posti=2  una paratia al posto del divano. file_posti=(d, ...): pulmini, altri divani a d metri dietro il primo, senza cappelliera. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro; sportivi=1: sedili a guscio e plancia a due colori; poggiatesta=0: schienali bassi senza (i sedili normali)
 #   aperta=dict(...) si usa solo se la forma ha aperta: True in SHAPES. bordo=[(d, y)...] e bombe: la pelle dietro il parabrezza al posto del tetto; montante=[(z, d)...]: il filo alto del fianco da lì in poi;
 #     vasca: il bordo dell'abitacolo in punti 't', dal mezzo davanti al mezzo dietro; gobbe: solo di questa; telaio=dict(largo, alto, col, piede): del parabrezza (piede: di quanto passa sotto il filo del cofano); ap: aperture attorno alla vasca. archi=[dict(x, z, larga, alta[, r, tondo, inclina, lunga, col, dentro])]: archetti a U dietro i sedili (Auto.archetto).
 #     Il parabrezza viene dalle voci di sempre (cofano, tetto fino a dB, montante, vetro_curva), e la stessa tabella regge la chiusa e l'aperta
@@ -85,7 +85,7 @@ OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""giri_archi base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto muso_pianta muso_spigoli fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari mezzeria mezzo_punti coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
-    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap tetto_pm canalina aperta interni estrattore posti motore motore_col motore_vista creste scorta pedana barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna cardine battenti""".split())
+    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap tetto_pm canalina aperta interni estrattore posti motore motore_col motore_vista creste scorta pedana barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna cardine battenti file_posti""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -1105,7 +1105,7 @@ def una_ruota(k):   # le voci senza dati, e a parte ogni livello nel suo File: {
     return dict(r=m['r'], larg=m['larg'], scala=SCALA), L, []
 def fai(P, T, livello, cotto=True):   # un livello completo: carrozzeria, abitacolo, buio
     A = Auto(P, T, livello); hi = livello == 'guidata'
-    if livello != 'lontana': abitacolo(P, A.Z, A.I, hi, larga=round((T.get('cassone') or {}).get('cabina', P['W']) - .125, 4), posti=T.get('posti', 5), aperta=bool(A.ap), colori=T.get('interni'), pareti=(T.get('cassone') or {}).get('pareti'), pelle=lambda x, z: float(A.S.sopra(x, z)), fianco=lambda y, z: float(A.S.largo(y, z)))
+    if livello != 'lontana': abitacolo(P, A.Z, A.I, hi, larga=round((T.get('cassone') or {}).get('cabina', P['W']) - .125, 4), posti=T.get('posti', 5), file=T.get('file_posti', ()), aperta=bool(A.ap), colori=T.get('interni'), pareti=(T.get('cassone') or {}).get('pareti'), pelle=lambda x, z: float(A.S.sopra(x, z)), fianco=lambda y, z: float(A.S.largo(y, z)))
     if cotto:
         R = Zuppa()
         for z, l, d in zip((A.S.za, -A.S.F + P['ra']), due(T['larga_ruota']), due(T['ruota_dentro'])): W = ruota(T['ruota'], 'vicina', P['wr'], l, CERCHI[T['ruota']]['misure']['quota']); W.sposta(lambda p: p + np.array([P['W'] - d, P['wr'], z])); R.unisci(W)

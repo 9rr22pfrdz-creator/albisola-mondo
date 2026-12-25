@@ -50,7 +50,7 @@ def vano(P, Z, S, yf, zr, larga, pelle, fianco):   # furgonetta: un tramezzo die
     for a, c in ((1, (58, 59, 61)), (-1, (84, 86, 89))):   # dalla parte dei sedili e dalla parte del carico
         for x0, y0, x1, y1 in zip(X, Y, X[1:], Y[1:]): q = [(0, y0, z + .01 * a), (x0, y0, z + .01 * a), (x1, y1, z + .01 * a), (0, y1, z + .01 * a)]; Z.quad(*(q if a > 0 else q[::-1]), pm=8, col=c)
     Z.quad((0, yp, z), (larga * .8, yp, z), (larga * .8, yp, zr), (0, yp, zr), pm=8, col=(66, 67, 69))
-def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=None, posti=5, aperta=False, colori=None, pareti=None):   # Z a specchio, I interi. pareti=(z davanti, z dietro): una cabina corta, dove i piedi e la parete dei sedili non vanno oltre. posti: 2 niente divano; aperta: le pareti le fa la vasca (tools/auto.py). coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z); fianco: semilarghezza a (y, z), per il tramezzo delle furgonette
+def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=None, posti=5, aperta=False, colori=None, pareti=None, file=()):   # file: altri divani dietro il primo, a quanti metri da lui (allora niente cappelliera). Z a specchio, I interi. pareti=(z davanti, z dietro): una cabina corta, dove i piedi e la parete dei sedili non vanno oltre. posti: 2 niente divano; aperta: le pareti le fa la vasca (tools/auto.py). coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z); fianco: semilarghezza a (y, z), per il tramezzo delle furgonette
     C.update({**BASE, **{k: v for k, v in (colori or {}).items() if k in BASE}}); S, W = posto(P), volante(P); yd = cruscotto(P); yf = max(P['y0'] + .1, S['h'] - .3); F = P['L'] / 2; zr = -F + (P['eC'] + P['eD']) / 2 + .10 if coda is None else coda; zt = S['zf'] + .24
     if pareti: zt = min(zt, pareti[0]); S['parete'] = pareti[1]
     basso = lambda z: min(pelle(x, z) for x in (larga, larga * .8, larga * .6, larga * .4, larga * .2, 0.)) - .03   # sotto il cofano, anche dove in mezzo scende
@@ -65,7 +65,8 @@ def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=N
         for xc in (.215, larga - .075) if hi else ():
             o = np.array((xc, yd - .058, d0 + .004)); cer = lambda q, f: [o + (q * math.cos(i / 10 * 2 * math.pi), q * math.sin(i / 10 * 2 * math.pi), -f) for i in range(10)]; A, B, D = cer(.040, .006), cer(.031, .012), cer(.030, .004)
             Z.rete([A, B, D], chiusa=True, liscia=30, col=(128, 130, 134), **b); Z.add([[D[0], D[i + 1], D[i]] for i in range(1, 9)], col=(12, 12, 13), **b)
-    dietro_ = vano if P.get('panel') else paratia if posti == 2 else divano; aperta and posti == 2 or dietro_(P, Z, S, yf, zr, larga, pelle, fianco)
+    dietro_ = vano if P.get('panel') else paratia if posti == 2 else divano; aperta and posti == 2 or dietro_(P, Z, S, yf, 9 if file else zr, larga, pelle, fianco)
+    for d in file: divano(P, Z, {**S, 'z': S['z'] - d}, yf, 9, larga)
     # palpebra e strumenti, schermo, volante: da un lato solo
     x = W['x']; zc = max(W['z'] + .13, S['zf'] - .20); cuscino(I, [(zc + .09, yd - .02), (zc + .05, yd + .055), (zc - .07, yd + .05), (zc - .06, yd - .02)], x - .17, x + .17, C['plancia'], hi=False)
     I.quad((x + .14, yd - .015, zc - .064), (x - .14, yd - .015, zc - .064), (x - .13, yd + .038, zc - .072), (x + .13, yd + .038, zc - .072), col=STRUM, **b)
