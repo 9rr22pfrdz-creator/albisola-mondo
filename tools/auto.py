@@ -79,7 +79,7 @@ from auto_base import *
 from auto_ruote import CERCHI, ruota, pinza, giro as giro_
 from auto_dentro import abitacolo, cuscino, posto
 import auto_fari
-from auto_letto import letto, prisma
+from auto_letto import letto, sopra
 from auto_tinte import *
 from pacchi import impacca
 OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
@@ -1082,7 +1082,8 @@ class Auto:
     def altezza(s, F):
         S, P = s.S, s.P; f = P['L'] / 2; dx = dz = .05; nx = int(P['W'] / dx) + 2; nz = int(round(P['L'] / dz)) + 1; X = np.arange(nx) * dx; Zz = -f + np.arange(nz) * dz; g = np.stack(np.meshgrid(X, Zz), -1).reshape(-1, 2)
         y = S.punto(AL, g, vuoto=True)[:, 1]; y = np.where(dentro(g, s.hd[:, [0, 2]] + [[-1e-3, 0]]), np.nan, y) if s.ap else y; v = dentro(g, unisci(s.cv, s.pi, s.vs[::-1])[:, [0, 2]] + [[-1e-3, 0]]) if s.ap else g[:, 0] < -9; y[v] = s.SV.punto(AL, g[v])[:, 1] if v.any() else 0   # senza tetto: niente sopra i sedili, il vetro dov'è il parabrezza
-        if S.pick: k = s.pick; m = (g[:, 1] < k['z1'] + .026) & np.isnan(y); y[m] = np.where((np.abs(g[m, 0]) < k['X'] - k['sp'] / 2) & (g[m, 1] < k['z1'] - k['sp'] / 2) & (g[m, 1] > k['z0'] + k['sp'] / 2), k['y0'], k['y1']) + .012   # il cassone: il piano, e l'orlo delle sponde
+        if S.pick: k = s.pick; m = (g[:, 1] < (S.pick['chiude'] + .03 if s.sponda_ else k['z1'] + .026)) & np.isnan(y); y[m] = np.where((np.abs(g[m, 0]) < k['X'] - k['sp'] / 2) & (g[m, 1] < k['z1'] - k['sp'] / 2) & (g[m, 1] > k['z0'] + k['sp'] / 2), k['y0'], k['y1']) + .012   # il cassone: il piano, e l'orlo delle sponde
+        if S.pick and s.sponda_: sopra(s.pick, g, y)
         lam = np.where(np.abs(g[:, 0]) < .55, .012, .008); H = np.where(np.isnan(y), 0, np.round((y - lam) * 1000)).astype('<u2'); B = np.zeros((nz, 2), '<u2'); m = Curva(s.T['montante'], .05)
         for i, z in enumerate(Zz):
             if s.T['tetto_fine'] - .02 <= z <= s.mo2[0][2]: p = s.bordo([z], m([z]))[0]; B[i] = round(p[0] * 1000), round((p[1] - .012) * 1000)
