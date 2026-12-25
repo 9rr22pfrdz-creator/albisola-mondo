@@ -411,7 +411,7 @@ export class Crowd {
     else if (this.lx !== undefined && dt > 0) { const k = Math.min(1, dt * 2); this.vx += ((C.x - this.lx) / dt - this.vx) * k; this.vz += ((C.z - this.lz) / dt - this.vz) * k; }
     this.lx = C.x; this.lz = C.z; this.now += dt; 
     // (gt67) i percorsi si fanno nei fotogrammi in cui nessun altro lavora di grosso (js/lavori.js); dopo cinque saltati tocca a loro comunque
-    if (this.fill || quota(0.18, 1.5, 6) > 0.8 || ++this.salti > 5) { this.salti = 0; const t0 = performance.now(); this.passi.lavora(C.x, C.z, this.fill ? 5 : 0.45); speso(performance.now() - t0); }
+    if (this.fill || quota(0.18, 1.5, 6) > 0.8 || ++this.salti > 5) { this.salti = 0; const t0 = performance.now(); this.passi.lavora(C.x, C.z, this.fill ? Math.max(1, quota(0.3, 2, 6)) : 0.45); speso(performance.now() - t0); }
     // veicoli: scatole orientate con la loro velocità
     const B = this.boxes; B.length = 0;
     const box = (x, z, y, yaw, L, W2, vx, vz, player, by) => { if ((x - C.x) ** 2 + (z - C.z) ** 2 < 120 * 120) B.push({ x, z, y, yaw, L, W: W2, vx, vz, sp: Math.hypot(vx, vz), player, by: by || (player ? 'player' : '') }); };
@@ -1037,7 +1037,7 @@ export class Crowd {
     const F = this.fo, cam = C.cam, ox = Math.round(cam.x / 64) * 64, oz = Math.round(cam.z / 64) * 64; F.position.set(ox, 0, oz);
     // vestizione: subito chi è tenuto, poi chi è vicino, poi gli altri uno per fotogramma (più in fretta se sono tanti, dopo un salto altrove); (gt67) due o tre millisecondi a testa: mai tutti insieme
     if (this.wait.length) {
-      const t0 = performance.now(), W = this.wait, ms = this.fill || W.length > 14 ? 6 : quota(0.18, 1.5, 6), dopo = () => performance.now() - t0 > ms; let n = 0;
+      const t0 = performance.now(), W = this.wait, ms = this.fill || W.length > 14 ? Math.max(1, quota(0.3, 2, 6)) : quota(0.18, 1.5, 6), dopo = () => performance.now() - t0 > ms; let n = 0;
       for (let i = W.length - 1; i >= 0; i--) { const p = W[i]; if (p.gone) W.splice(i, 1); else if (p.held) { this.body(p, true); n++; } }
       for (let i = W.length - 1; i >= 0 && !(n && dopo()); i--) { const p = W[i]; if (p && (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < 900) { this.body(p, true); n++; } }
       if (ms > 0.5 || ++this.nudi > 5) while (W.length && !(n && (W.length <= 6 || dopo()))) { this.body(W[0], true); n++; this.nudi = 0; }
