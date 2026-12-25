@@ -48,7 +48,7 @@
 #   dorso=1  dalla fine del tetto (tetto_fine) allo spigolo della coda è tutta pelle vista dall'alto: cofano del motore, coda spiovente, baule. Lo spigolo si trova da solo (spigolo_coda: il suo raggio) e `portellone` comincia da lì.
 #     Lì sopra: `lunotto` in punti 't' (lunotto_bordo: larghezza del bordo nero); `coperchio` in punti 't' (il pezzo 8), dal mezzo davanti al fianco: o arriva allo spigolo, e portellone_giu lo continua sulla coda, o si richiude sulla mezzeria; coperchio_fine: di quanto stringere la tolleranza del suo orlo (.4: più punti, dove scavalca le gobbe; per una voce delle aperture lo stesso fa `fine`);
 #     dorso_ap aperture in punti 't' (lamelle, vetro sul motore; prima=1: disegnata sotto il lunotto)
-#   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. canalina=0: tetto senza canalina; canalina=dict(larga, col, sporge): gocciolatoio nero riportato delle auto vecchie
+#   tetto_ap aperture sul tetto in punti 't': tetto di vetro (pm=16, col=VETRO, lontana=1), fasce. tetto_pm=1: tutto il tetto della tinta del corpo, e nelle bicolori (`bic` in js/vehicles.js) cambiano solo le fasce disegnate con pm=15. canalina=0: tetto senza canalina; canalina=dict(larga, col, sporge): gocciolatoio nero riportato delle auto vecchie
 #   motore   'ant' (di norma), 'cen', 'post', 'ele': dove sta: davanti c'è allora un baule di moquette. Senza dorso il motore dietro sta sotto il portellone, fino alla quota motore_alto. motore_col=(testa, blocco): i colori; motore_vista=1: sotto un vetro, si tiene anche nella vicina
 #   posti=2  una paratia al posto del divano. interni=dict(sedile, bordi, plancia, fondo, volante, pannello, inserto, bracciolo): i colori dentro; sportivi=1: sedili a guscio e plancia a due colori
 #   aperta=dict(...) si usa solo se la forma ha aperta: True in SHAPES. bordo=[(d, y)...] e bombe: la pelle dietro il parabrezza al posto del tetto; montante=[(z, d)...]: il filo alto del fianco da lì in poi;
@@ -77,7 +77,7 @@ OUT = os.path.join(QUI, '..', 'data', 'auto.bin'); SHAPES, TRATTI = {}, {}
 VOCI = set("""giri_archi base cintura fianco pianta pianta_alta muso muso_piega muso_curva muso_angolo muso_fuga cofano cofano_bombe nervatura tetto tetto_bombe vetro_curva coda coda_piega coda_curva coda_angolo smusso archi labbro piega solchi gonna
     fondo cofano_filo angolo_vetro montante faro faro_giunto muso_giunto muso_pianta muso_spigoli fanale portellone portellone_giu fanale_giunto coda_giunto coda_fuga coda_paraurti lunotto tetto_fine vetri porta maniglie maniglia_col sottoporta specchio
     muso_ap targa_ant faro_dentro fari mezzeria mezzo_punti coda_ap targa_post fanale_dentro fanali fianco_ap cofano_ap clad barre tergilunotto antenna scarico sportellino alette alette_su portellone_fuga ruota larga_ruota ruota_dentro luce ala guidata vicina lontana
-    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap canalina aperta interni estrattore posti motore motore_col motore_vista creste barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna""".split())
+    passaruota spigoli fianchi baule baule_bombe cabina gobbe spigolo_coda viste dorso dorso_ap coperchio coperchio_fine lunotto_bordo tetto_ap tetto_pm canalina aperta interni estrattore posti motore motore_col motore_vista creste barra_luci cassone cofano_chiuso tergicristalli motore_alto paraurti_fuga paraurti insegna""".split())
 def raccogli(extra=()):   # le tabelle di tutte le scocche, in ordine di nome; extra: file di prova fuori da tools/forme
     if SHAPES: return
     for f in [*sorted(glob.glob(os.path.join(QUI, 'forme', '*.py'))), *extra]:
@@ -566,7 +566,7 @@ class Auto:
                     w = s.Z.pm[a] == 10
                     if w.any(): d = distanza(s.Z.p[a][w].reshape(-1, 3), c[:-1], c[1:]).reshape(-1, 3); s.Z.b[a][w] = 1 - .85 * np.clip(1 - d / .11, 0, 1)
         if s.ap: return
-        te = unisci(s.vs[::-1], s.asse(s.vs[0][2], s.tf[0][2]), s.tf, s.mo2[::-1]); f = Falda(S, AL, te, (1, .6), pm=15, centro=True);   # 15: la vernice del tetto, che le versioni bicolori hanno nera
+        te = unisci(s.vs[::-1], s.asse(s.vs[0][2], s.tf[0][2]), s.tf, s.mo2[::-1]); f = Falda(S, AL, te, (1, .6), pm=T.get('tetto_pm', 15), centro=True);   # 15: la vernice del tetto, che le versioni bicolori hanno nera
         s.semina(f, AL, X, np.arange(round(T['tetto_fine'] - .115, 4), S.F - P['dB'] + .19, .2 * n), .06 * n)
         s.aperture(f, T.get('tetto_ap', ()), AL)   # tetto di vetro (pm=16), nastri, prese
         c = T.get('canalina', 1)
