@@ -9,6 +9,7 @@ import { VEHICLES, aperta } from './vehicles.js?v=gt68';
 import { HERO_P, seatFit, wheelAt } from './cabin.js?v=gt68';
 import { seatOf, seatedPose, roofOver } from './occupants.js?v=gt68';
 import { placeScale } from './gente.js?v=gt68';
+import { autoDi } from './auto.js?v=gt68';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const NEAR = 37, FAR = 41, VIEW = 34;   // si siede, sparisce; fin dove lo si può mirare (dove il vetro lascia ancora vedere)
@@ -36,12 +37,18 @@ function foot(T, side, x, y, z) {
   const [a, b] = unrot(y - T.hy, z, T.lean), r = bend(side * 0.1, -0.02, 0.44, 0.4, x, a, b, 1);
   if (side < 0) { T.ll = r[0]; T.llz = r[1]; T.lk = r[2]; } else { T.rl = r[0]; T.rlz = r[1]; T.rk = r[2]; }
 }
+// (gt68) le caviglie: [quanto sotto l'anca, quanto avanti, quanto verso il mezzo]. La suola sta sul pavimento anche nelle auto basse, e le punte dietro al
+// passaruota, che nelle auto corte arriva fin lì: ci si tira un po' indietro e, dove non basta, la pedaliera si sposta verso il mezzo, come dal vero
+function pedali(P, S, giu, fz) {
+  const m = P.sola ? null : autoDi(P), R = m && m.att.ruote.ant; giu = Math.min(giu, S.h - P.y0 - 0.12); if (!R) return [giu, fz, 0];
+  const lim = R.z - R.arco - 0.19 - S.z, z = Math.min(fz, Math.max(lim, 0.48)); return [giu, z, clamp((z - lim) / 0.06, 0, 1) * Math.max(0, S.x + 0.19 - P.W + 0.405)];
+}
 // al volante del veicolo veh, partendo dalla posa da seduto di js/occupants.js: schiena sullo schienale (nelle auto basse più sdraiata, la
 // testa resta sotto il tetto), piedi sui pedali, mani sulla corona del volante girato di st, testa verso la strada (look: di quanto si gira)
 export function drivePose(veh, st = 0, look = 0) {
   const P = formOf(veh), S = seatFit(P), { ry, hip } = seatRoot(S), T = seatedPose(hip, false, veh), W = wheelAt(P);
   if (T.cu === undefined) { T.lean = -S.rec; T.head = S.rec * 0.85; }
-  const fz = Math.min(0.62, 0.7 * (S.zf - S.zb) + 0.06, S.piedi); foot(T, -1, -0.1, hip - 0.15, fz); foot(T, 1, 0.13, hip - 0.15, fz - 0.05);
+  const [giu, fz, dx] = pedali(P, S, 0.15, Math.min(0.62, 0.7 * (S.zf - S.zb) + 0.06, S.piedi)); foot(T, -1, -0.1 - dx, hip - giu, fz); foot(T, 1, 0.13 - dx, hip - giu, fz - 0.05);
   const c = Math.cos(W.tilt), s = Math.sin(W.tilt), k = clamp(st, -1.1, 1.1);
   for (const side of [-1, 1]) { const a = (side < 0 ? Math.PI - 0.25 : 0.25) - k, u = W.r * Math.cos(a), v = W.r * Math.sin(a) + 0.01; hand(T, side, W.x - S.x + u, W.y - ry + v * c + 0.035 * s, W.z - S.z + v * s - 0.035 * c); }
   T.hdy = look; T.r = 14; return T;
@@ -49,7 +56,7 @@ export function drivePose(veh, st = 0, look = 0) {
 // passeggero: mani in grembo
 export function ridePassenger(veh) {
   const P = formOf(veh), S = seatFit(P), { hip } = seatRoot(S), T = seatedPose(hip, false, veh); if (T.cu === undefined) { T.lean = -S.rec; T.head = S.rec * 0.85; }
-  const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04, S.piedi); foot(T, -1, -0.1, hip - 0.16, fz); foot(T, 1, 0.1, hip - 0.16, fz); hand(T, -1, -0.1, hip + 0.1, 0.24); hand(T, 1, 0.1, hip + 0.1, 0.24); T.r = 14; return T;
+  const [giu, fz, dx] = pedali(P, S, 0.16, Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04, S.piedi)); foot(T, -1, -0.1 + dx, hip - giu, fz); foot(T, 1, 0.1 + dx, hip - giu, fz); hand(T, -1, -0.1, hip + 0.1, 0.24); hand(T, 1, 0.1, hip + 0.1, 0.24); T.r = 14; return T;
 }
 // morto al volante: accasciato in avanti e di lato, la testa giù, le braccia molli
 export function slumpPose(veh, side = 1) {
@@ -58,7 +65,7 @@ export function slumpPose(veh, side = 1) {
   const F = S.F, zt = F - P.dB, zc = F - P.dA, yc = P.hc ?? P.hb, top = (z) => (z <= zt ? P.hr : lerp(P.hr, yc, clamp((z - zt) / (zc - zt), 0, 1))) - 0.05;
   let L = clamp(Math.asin(clamp(room / 0.42, -0.2, 0.7)), 0.05, 0.6); while (L > -S.rec && S.h + 0.74 * Math.cos(L) + 0.13 > top(S.z + 0.74 * Math.sin(L) + 0.2)) L -= 0.05;
   T.lean = L; T.cu = 0; T.head = 0.7; T.hz = 0.16 * side; T.hdy = 0.35 * side; T.chestZ = 0.12 * side;
-  const fz = Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04, S.piedi); foot(T, -1, -0.12, hip - 0.16, fz); foot(T, 1, 0.14, hip - 0.16, fz - 0.06);
+  const [giu, fz, dx] = pedali(P, S, 0.16, Math.min(0.6, 0.7 * (S.zf - S.zb) + 0.04, S.piedi)); foot(T, -1, -0.12 - dx, hip - giu, fz); foot(T, 1, 0.14 - dx, hip - giu, fz - 0.06);
   hand(T, -1, -0.24, hip + 0.02, 0.2); hand(T, 1, 0.24, hip + 0.02, 0.24); T.r = 6; return T;
 }
 const NOPE = {}, UNI = { shirt: '#22345c', sleeve: '#22345c', fore: '#22345c', pants: '#6b7078', thigh: '#6b7078', shin: '#6b7078', capC: '#1b2540', brimC: '#111624' }, FIRE = { shirt: '#5a4a2a', sleeve: '#5a4a2a', fore: '#5a4a2a', pants: '#2b2c30', thigh: '#2b2c30', shin: '#2b2c30' }, BUS = { shirt: '#a9c4de', sleeve: '#a9c4de', fore: '#a9c4de', pants: '#25304a', thigh: '#25304a', shin: '#25304a' };
