@@ -22,7 +22,7 @@
 #   muso_spigoli [dict(p=[(x, y)...], forte, ...)]: creste, valli (forte < 0) e scalini sul muso, lungo una linea vista da davanti: la lamiera viene in avanti di `forte` sul filo e ne riscende. Se la linea è coricata (o a V: il labbro del cofano sulla griglia, il filo del paraurti) i due
 #     versanti sono `su` e `giu`; se è in piedi, `dentro` e `fuori` (verso la mezzeria e verso il fianco). Un versante di 1-3 cm è uno scalino: paraurti a mensola, cofano che copre la griglia. pieno: 2 di norma (versante cavo, come negli spigoli del fianco), 1 = facce piane,
 #     .5 = gonfio. sfuma: gli ultimi metri dove si spegne, uno o (inizio, fine) (.12; sulla mezzeria non si spegne); curva: quanto è morbida la linea (.02). Il filo prende una fila di punti sua e il riflesso si spezza lì; vicina=1: anche nel modello vicino se è basso (da 12 mm in su c'è da solo)
-#   cofano_filo: con sopra=1 la fuga fra cofano e parafango è scavata nel cofano e non nel parafango (parafanghi alti, col filo sulla cresta)
+#   cofano_filo: con sopra=1 la fuga fra cofano e parafango è scavata nel cofano e non nel parafango (parafanghi alti, col filo sulla cresta); sopra=2: anche accanto ai fari e davanti (cofano in una valle, dove visto dal muso il versante di dentro del parafango è nascosto)
 #   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
 #   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi; da_lontano=[punti]: il contorno solo che nel modello lontano prende il posto di blocchi sottili, che lì sparirebbero). coda_fuga: (dz, dy) del gomito della fuga del paraurti; muso_fuga: lo stesso davanti, dal faro all'arco (nelle versioni alzate dy va dato: meno l'alzata). Un terzo numero: passo dei punti lungo la fuga (.024), per i fari staccati dal cofano: lì scavalca il parafango tondo, e coi punti radi fra muso e fianco resta un buco
 #   coda_paraurti [('r', x, y)...]: fanali alti: il filo alto del paraurti dietro, dal portellone allo spigolo. Sopra resta parafango (pezzo 0), e la fuga comincia da lì invece che dal fanale
@@ -550,7 +550,7 @@ class Auto:
             v = (nervature(T) or [dict(davanti=.36, dietro=.56)])[0]; hi = K['minuti']; d = np.linspace(.17, df, nf); x = v['davanti'] + (v['dietro'] - v['davanti']) * (d - .1) / .9
             for q in nervature(T) or ([v] if 'nervatura' in T else []): f.linea(S.punto(AL, np.stack([q['davanti'] + (q['dietro'] - q['davanti']) * (d - .1) / .9, S.F - d], 1)), viva=True)
             X_ = np.stack([*(x * u for u in ((0, .25, .5, .75, .9) if hi else (0, .4, .8))), x + .035, *((x + .085, x + .16) if hi else (x + .12,))], 1); f.trama(S.punto(AL, np.stack([X_, np.broadcast_to(S.F - d[:, None], X_.shape)], 2).reshape(-1, 2), vuoto=True).reshape(X_.shape + (3,)), .016 * n)
-        if T['cofano_filo'].get('sopra') and K['fuga'] and not s.ap: s.fuga(f, s.fk, -1)   # sopra=1: dove il filo corre sulla cresta del parafango la fuga sta dalla parte del cofano, che da lì si vede
+        if T['cofano_filo'].get('sopra') and K['fuga'] and not s.ap: s.fuga(f, s.fk if T['cofano_filo']['sopra'] == 1 else unisci(s.fk, s.fa, s.fd), -1)   # sopra=1: dove il filo corre sulla cresta del parafango la fuga sta dalla parte del cofano, che da lì si vede
         for a in T.get('cofano_ap', ()):
             if a.get('solo') and not K.get(a['solo']) or K.get('lontana') and not a.get('lontana', 1): continue
             for q in s.giri(a, AL): f.regione(s.giro(q, AL), pm=a.get('pm', 0), col=a.get('col', NERO), giu=a.get('giu', 0), muro=dict(col=NERO))
@@ -752,7 +752,7 @@ class Auto:
         s.righe(f, s.VM, 'muso_piega', K['muso_linee'], th[th < 1.2])
         if K['anelli']: s.anelli(f, S.za, s.g0, T['muso_giunto'])
         s.semina(f, s.VM, th, s.q(np.array(K['muso'])), .020 * n) if K['muso'] else None
-        s.aperture(f, T['muso_ap'], s.VM); T['targa_ant'] and s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.cl and s.archi_clad(f, s.a1, s.c2, s.i2, S.za); s.faro(f); T.get('cofano_chiuso') or s.fuga(f, s.fd if T.get('faro') else unisci(s.fa, s.fd), 1, larga=.8, smusso=(0, LUCIDO)); f.fai(s.Z)
+        s.aperture(f, T['muso_ap'], s.VM); T['targa_ant'] and s.targa(f, s.q(T['targa_ant'][0]), T['targa_ant'][1], DA); s.cl and s.archi_clad(f, s.a1, s.c2, s.i2, S.za); s.faro(f); T.get('cofano_chiuso') or T['cofano_filo'].get('sopra') == 2 or s.fuga(f, s.fd if T.get('faro') else unisci(s.fa, s.fd), 1, larga=.8, smusso=(0, LUCIDO)); f.fai(s.Z)
     def dentro_(s, con, d, vista, esatto=False):   # contorno rientrato di d (esatto: proprio di d, per chi misura una zona dal bordo; se no una barretta stretta rientra di meno); una mezza figura (che comincia e finisce in x = 0) si fa intera e poi se ne tiene metà, così sulla mezzeria non rientra
         con = np.asarray(con, float); m = np.abs(con[:, 0]) < 1e-6; u = vista.a2(con); v = np.roll(u, -1, 0); w = abs((u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]).sum()) / np.linalg.norm(u - v, axis=1).sum(); d = d if esatto else min(d, .3 * w)   # w: quanto è larga una striscia
         if m.sum() > 1:
