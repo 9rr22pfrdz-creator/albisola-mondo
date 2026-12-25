@@ -8,7 +8,7 @@ SHAPES = {
 SHAPES['biglia_l'] = {**SHAPES['monovolume'], 'L': 4.15, 'W': .89, 'hr': 1.665, 'hh': 1.0, 'hb': 1.10, 'dA': .92, 'dB': 1.74, 'eC': .30, 'eD': .10, 'yD': 1.11, 'fa': .82, 'ra': .72, 'y0': .17, 'tw': .80, 'bz': -.165, 'zf': .86, 'zd': -1.18}
 CERCHI = {
     'larghe5_n': dict(n=5, lati=16, mozzo=.30, dentro=.22, fuori=.36, tappo=.17, cava=.012, col=(178, 181, 185), lato=(66, 68, 72), bordo=(190, 193, 197), misure=dict(r=.32, larg=.22, quota=.68)),   # cinque razze larghe che si aprono verso il bordo
-    'forchette6': dict(n=6, lati=12, coppia=.46, mozzo=.27, dentro=.095, fuori=.145, tappo=.18, col=(150, 153, 158), lato=(52, 54, 58), bordo=(188, 191, 195), misure=dict(r=.32, larg=.22, quota=.70)),   # dodici razze a due a due
+    'forchette5': dict(n=5, lati=12, coppia=.50, mozzo=.27, dentro=.105, fuori=.165, tappo=.18, col=(150, 153, 158), lato=(52, 54, 58), bordo=(188, 191, 195), misure=dict(r=.32, larg=.22, quota=.70)),   # dieci razze a due a due
 }
 TRATTI = {
     'monovolume': dict(
@@ -71,7 +71,7 @@ TRATTI = {
         fianco_ap=[dict(q=[('f', -.215, .372, .010), ('f', .800, .372, .010), ('f', .800, .452, .010), ('f', -.215, .452, .010)], col=GREZZO, giu=-.008, vicina=1),
             dict(q=[('f', -.90, .372, .030), ('f', -.232, .372, .010), ('f', -.232, .452, .010), ('f', -.955, .452, .010)], col=GREZZO, giu=-.008, vicina=1)],
         tergilunotto=dict(y=1.108, su=.02, l=.36), antenna=-1.50, scarico=[dict(x=-.46, y=.250, z=.055, r=.025, giu=.25)], sportellino=(-1.52, .900, .064),
-        ruota='larghe5_n', larga_ruota=.22, ruota_dentro=.110, luce=.048,
+        guidata=dict(corda=.0165, tol=.0040), ruota='larghe5_n', larga_ruota=.22, ruota_dentro=.110, luce=.048,
         ala=dict(x=.575, davanti=.10, lungo=.14, scende=.022, h=.026, sotto=1.500, stop=.15),
         ),
 }
@@ -130,5 +130,5 @@ TRATTI['biglia_l'] = variante(TRATTI['monovolume'],
         dict(q=[('f', -.180, .398), ('f', .785, .398), ('f', .785, .414), ('f', -.180, .414)], col=METALLO, giu=-.013, solo='minuti'), dict(q=[('f', -.855, .398), ('f', -.197, .398), ('f', -.197, .414), ('f', -.855, .414)], col=METALLO, giu=-.013, solo='minuti')],
     tergilunotto=dict(y=1.200, su=.02, l=.34), antenna=-1.42, scarico=[dict(x=-.44, y=.235, z=.055, r=.024, giu=.25)], sportellino=(-1.46, 1.000, .062),
     ala=dict(x=.580, davanti=.10, lungo=.17, scende=.012, h=.030, sotto=1.560, stop=.15, pm=15),
-    guidata=dict(passo=1.5, corda=.0185, torce=5.8, tol=.0045), lontana=dict(tol=.050), ruota='forchette6', interni=dict(sedile=(120, 104, 86), bordi=(214, 206, 188), pannello=(104, 92, 78), inserto=(214, 206, 188)),
+    guidata=dict(passo=1.75, corda=.023, torce=7.0, tol=.0056, arco=17), lontana=dict(tol=.050), ruota='forchette5', interni=dict(sedile=(120, 104, 86), bordi=(214, 206, 188), pannello=(104, 92, 78), inserto=(214, 206, 188)),
     )
