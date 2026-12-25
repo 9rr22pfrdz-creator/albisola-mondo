@@ -497,7 +497,7 @@ class Auto:
         else: s.motore_davanti(z0, z1, xs, yb, y)
         s.motore_dietro() if mot in ('cen', 'post') else s.bagagliaio() if s.gi is not None and len(s.gi) > 1 else None
     def motore_davanti(s, z0, z1, xs, yb, y):
-        s.Z.quad((0, yb, z0), (0, yb, z1 - .02), (xs, yb, z1 - .02), (xs, yb, z0), col=SOTTO, buio=.8)
+        s.Z.quad((0, yb, z0), (0, yb, z1 - .02), (xs, yb, min(z1 - .02, float(s.S.fronte(xs, yb)) - .03)), (xs, yb, z0), col=SOTTO, buio=.8)   # coi musi a freccia l'angolo del piano non esce dalla lamiera
         zc = z0 + (z1 - z0) * .44; cuscino(s.Z, [(zc - .19, yb), (zc - .19, y(0, zc - .19, .13)), (zc - .15, y(0, zc - .15, .10)), (zc + .13, y(0, zc + .13, .10)), (zc + .19, y(0, zc + .19, .14)), (zc + .19, yb)], -.05, .27, (84, 86, 90), tondo=.03)
         for x in (.06, .15): cuscino(s.Z, [(zc - .12, y(0, zc - .12, .102)), (zc - .12, y(0, zc - .12, .092)), (zc + .12, y(0, zc + .12, .092)), (zc + .12, y(0, zc + .12, .102))], x, x + .05, (112, 114, 118), hi=False)
         zb = z0 + .24; cuscino(s.I, [(zb - .09, yb), (zb - .09, y(.45, zb - .09, .10)), (zb + .09, y(.45, zb + .09, .10)), (zb + .09, yb)], .36, .58, (46, 47, 50), hi=False)

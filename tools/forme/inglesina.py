@@ -70,7 +70,7 @@ TRATTI = {
 }
 # la cattiva: palpebre nere oblique che scendono verso il centro, bocca aperta fino in basso, prese alte agli angoli, presa sul cofano, due scarichi in mezzo, aletta a due piani
 TRATTI['minestrina_s'] = variante(TRATTI['inglesina'],
-    luce=.036, vicina=dict(stecche=1, file=(.30, .44, .60, .76, .94)), lontana=dict(piatta=True, tol=.040), archi=(.014, .036, .044), clad=dict(largo=.054, sporge=.009, col=LUCIDO), sottoporta=(.255, .255), gonna=dict(y=.262, fuori=.032, netta=1),
+    luce=.036, vicina=dict(stecche=1, file=(.30, .44, .60, .76, .94)), lontana=dict(piatta=True, tol=.046), archi=(.014, .036, .044), clad=dict(largo=.054, sporge=.009, col=LUCIDO), sottoporta=(.255, .255), gonna=dict(y=.262, fuori=.032, netta=1),
     muso=[(.10, .055), (.14, .012), (.18, -.024), (.215, -.032), (.25, -.010), (.32, 0), (.50, .002), (.62, .006), (.70, .014), (.76, .030), (.80, .056), (.85, .110), (.89, .18), (.95, .32)], muso_pianta=[(.20, [(0, 0, .12), (.46, .004, .02), (.60, .014, .02), (.72, .050, .03), (.88, .140)]), (.30, [(0, 0, .12), (.44, .004, .02), (.51, .055, .02), (.70, .058, .03), (.88, .140)]), (.52, [(0, 0, .12), (.43, .004, .02), (.50, .055, .02), (.70, .056, .03), (.88, .140)]), (.70, [(0, 0, .12), (.46, .004, .02), (.52, .034, .03), (.70, .080, .03), (.88, .150)]), (.80, [(0, .010, .12), (.46, .014, .03), (.53, .026, .04), (.70, .080, .03), (.88, .160)])],
     gobbe=[dict(x=0, piatta=.12, largo=.27, alta=[(.95, 0), (1.20, .018), (1.52, .022), (1.74, 0)])],
     fari=[dict(TRATTI['inglesina']['fari'][0], fondo='nero', pezzi=[
