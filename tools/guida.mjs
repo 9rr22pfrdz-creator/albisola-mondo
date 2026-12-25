@@ -14,7 +14,7 @@ const VER = (fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/js\/m
 const { Car, DRIVE } = await js('car.js'), { applyTune, perfOf } = await js('tuning.js');
 const ha = (n) => process.argv.includes('--' + n), arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]; };
 const FLAT = { x0: 0, z0: 0, TILE: 240, tiles: new Map(), surfaceAt: () => 0, groundAt: () => 0, nearColliders: () => [], smash: () => null, smashWall: () => null }, DT = 1 / 60, G = 9.81, GR = 180 / Math.PI;
-const CHI = arg('v', 'ponente,maestrale,lampo,squalo,squalo_x,solleone,solleone_a,camomilla,camomilla_s,anguilla,colle,mulo,pulce,autocarro').split(','), DR = arg('drive', 'gt63');
+const CHI = arg('v', 'ponente,maestrale,lampo,squalo,squalo_x,solleone,solleone_a,camomilla,camomilla_s,anguilla,lungomare,bugiarda,colle,mulo,pulce,autocarro').split(','), DR = arg('drive', 'gt63');
 let male = 0; const esito = (ok, t) => { if (!ok) male++; return (ok ? '     ' : 'MALE ') + t; }, n1 = (v, n = 1) => (Number.isFinite(v) ? v.toFixed(n) : '--').padStart(6);
 const mk = (S, o = {}) => { const c = new Car(FLAT, S); c.drive = DRIVE[o.d || DR]; c.assist = o.a !== 0; c.place(0, 0, 0); if (o.v) { c.u = o.v / 3.6; let g = 1; while (g < S.gears.length && c.u / S.r * S.gears[g - 1] * S.final * 9.55 > S.redline * 0.75) g++; c.gear = g; c.rpm = c.u / S.r * S.gears[g - 1] * S.final * 9.55; } return c; };
 const I = { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, passo = (c, o) => { Object.assign(I, { thr: 0, brk: 0, steer: 0, hand: 0, analog: false, wh: 0, nos: 0 }, o); c.update(DT, I); c.events.length = 0; };
@@ -45,7 +45,7 @@ const frena = (S, d, v, a) => { const c = mk(S, { d, v, a }); while (c.u > 0.3) 
 console.log('\n2) rettilineo (gt51 > ' + DR + ')        0-100 s          senza aiuti      punta km/h       frenata 100-0 m   150-0 m');
 for (const k of CHI) {
   const S = specOf(VEH[k]), R = [[scatto(S, 'gt51'), scatto(S, DR)], [scatto(S, 'gt51', 0), scatto(S, DR, 0)], [punta(S, 'gt51'), punta(S, DR)], [frena(S, 'gt51', 100), frena(S, DR, 100)], [frena(S, 'gt51', 150), frena(S, DR, 150)]];
-  const ok = R.slice(0, 3).every(([a, b]) => b / a < 1.031 && b / a > (S.awd ? 0.9 : 0.969))   /* con quattro ruote motrici la gt63 parte un po' meglio */ && R.slice(3).every(([a, b]) => b / a < 1.05); console.log(esito(ok, k.padEnd(12)) + R.map(([a, b]) => n1(a) + ' >' + n1(b) + '  ').join(' '));
+  const ok = R.slice(0, 3).every(([a, b]) => b / a < 1.031 && b / a > (S.awd ? (S.tq > 4 ? 0.85 : 0.9) : 0.969))   /* con quattro ruote motrici la gt63 parte un po' meglio, tanto di più quanto più c'è da tenere a terra (la Bugiarda) */ && R.slice(3).every(([a, b]) => b / a < 1.05); console.log(esito(ok, k.padEnd(12)) + R.map(([a, b]) => n1(a) + ' >' + n1(b) + '  ').join(' '));
 }
 
 // ---------------------------------------------------------------- 3) frenata e cambio di direzione. Per ogni caso: secondi perché
@@ -94,8 +94,8 @@ for (const k of CHI.filter((k) => !VEHICLES[VEH[k]].big)) {
   console.log('     ' + k.padEnd(12) + r);
 }
 console.log('\n   (gt66) coda con gli aiuti, gas e sterzo a fondo da 60 / 100 / 150 km/h: deriva massima in 4 s, poi secondi per tornare dritta alzando il gas o solo raddrizzando; deriva massima in un minuto di comandi a caso');
-for (const k of CHI) {   // le trazioni posteriori sopra i 240 W/kg si allargano di una decina di gradi e rientrano da sole; quelle normali no; nessuna si gira
-  const S = specOf(VEH[k]), forti = ['solleone', 'solleone_a'].includes(k); let r = '', ok = true;
+for (const k of CHI) {   // chi porta dietro più di 240 W/kg (anche la Bugiarda, che pure le muove tutte e quattro) si allarga di una decina di gradi e rientra da solo; quelle normali no; nessuna si gira
+  const S = specOf(VEH[k]), forti = ['solleone', 'solleone_a', 'lungomare', 'bugiarda'].includes(k); let r = '', ok = true;
   for (const v of [60, 100, 150]) { let mx = 0; const T = []; for (const g of [0, 1]) { const c = mk(S, { v }); for (let i = 0; i < 240; i++) { passo(c, { thr: 1, steer: -1 }); mx = Math.max(mx, Math.abs(der(c))); } let t = 0; while (t < 3 && (Math.abs(der(c)) > 3 || Math.abs(c.r) > 0.15)) { passo(c, { thr: g }); t += DT; } T.push(t); }
     if (forti ? mx < 7.5 || mx > 14 : mx > 7) ok = false; if (Math.max(...T) > 0.8) ok = false; r += n1(mx, 0) + n1(T[0], 2) + n1(T[1], 2) + '   '; }
   const c = mk(S, { v: 60 }), o = {}; let s = 7, mx = 0; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;

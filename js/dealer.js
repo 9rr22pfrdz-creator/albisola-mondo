@@ -70,7 +70,7 @@ export function stock(d, visti = null, lusso = false) {
   const pool = POOL[type].slice(), n = Math.min(pool.length, moto ? 4 + Math.floor(R() * 3) : type === 'sport' ? 4 + Math.floor(R() * 3) : 5 + Math.floor(R() * 3)), got = [];
   while (got.length < n && pool.length) {   // per rarità: le più diffuse più spesso (ma qualcuna rara c'è)
     let L = visti && pool.some((v) => !visti.has(v)) ? pool.filter((v) => !visti.has(v)) : pool;
-    if (visti && type === 'usato' && got.length % 2 === 0 && L.some(USATA)) L = L.filter(USATA);   // (gt68) una sì e una no è di quelle che hanno solo gli usati: se no a qualche vecchia non tocca mai
+    if (visti && type === 'usato' && L.some(USATA)) L = L.filter(USATA);   // (gt68) prima quelle che hanno solo gli usati, se no a qualche vecchia non tocca mai (gt69: tutte, che sono dodici per due saloni)
     let s = 0; for (const v of L) s += v.w + 0.6; let x = R() * s, k = 0;
     for (; k < L.length - 1; k++) { x -= L[k].w + 0.6; if (x <= 0) break; }
     got.push(L[k]); if (visti) visti.add(L[k]); pool.splice(pool.indexOf(L[k]), 1);
