@@ -3312,7 +3312,7 @@ function frame(now) {
   if (ST.bg) { last = now; return; }
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   if (SVI.reg) SVI.reg.inizio(now - last);   // registratore di scatti (js/scatti.js)
-  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(1, LAV.quota(0.3, 2, 8))));
+  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(0.8, LAV.quota(0.17, 1, 6))));
   padTick(dt); RUOTA.passo(dt);
   radioAir(dt);
   if (!ST.paused) {
