@@ -177,20 +177,26 @@ function* gruppi(g) {
   return { id, n: N, r };
 }
 // i segni scuri della targa sono quadretti appoggiati sul fondo chiaro, che ha pochi vertici: a piegarsi per conto loro finirebbero sotto. Per
-// ogni loro vertice, il triangolo del fondo su cui sta e dove: [vertice, triangolo, a, b, d]. I colori sono quelli di tools/auto.py (targa)
-function segni(g) {
-  const r = g.attributes.position.array, out = [], F = []; if (!g.attributes.color || !g.attributes.pm) return out;
-  const c = g.attributes.color.array, pm = g.attributes.pm.array, di = (i, k) => Math.abs(c[i] - k[0]) + Math.abs(c[i + 1] - k[1]) + Math.abs(c[i + 2] - k[2]) < 0.004;
-  for (let t = 0; t < r.length; t += 9) if (pm[t / 3] === 0 && di(t, FONDO)) F.push(t);
-  if (F.length) for (let i = 0; i < r.length; i += 3) if (pm[i / 3] === 0 && SEGNI.some((k) => di(i, k))) {
-    let m = 1e9, q = null;
+// ogni loro vertice, il triangolo del fondo su cui sta e dove: [vertice, triangolo, a, b, d]. I colori sono quelli di tools/auto.py (targa).
+// (gt68) A tappe: ogni segno si confronta con tutti i triangoli chiari, e fra i pezzi c'è chi ne ha tanti
+function* segni(g) {
+  const out = []; if (!g.attributes.color || !g.attributes.pm) return out; const r = g.attributes.position.array, c = g.attributes.color.array, pm = g.attributes.pm.array, F = [], S = [], T = 12000;
+  for (let a = 0; a < r.length; a += T * 3) { scegli(c, pm, a, Math.min(r.length, a + T * 3), F, S); yield; }
+  if (F.length) for (let j = 0, n = Math.max(1, Math.ceil(4000 / F.length)); j < S.length; j += n) { posa(r, F, S, j, Math.min(S.length, j + n), out); yield; }
+  return out;
+}
+const eDi = (c, i, k) => Math.abs(c[i] - k[0]) + Math.abs(c[i + 1] - k[1]) + Math.abs(c[i + 2] - k[2]) < 0.004;
+// fra a e z (tre numeri per vertice): i triangoli del fondo in F, i vertici dei segni in S
+function scegli(c, pm, a, z, F, S) { for (let i = a; i < z; i += 3) { if (pm[i / 3] !== 0) continue; if (i % 9 === 0 && eDi(c, i, FONDO)) F.push(i); for (let q = 0; q < SEGNI.length; q++) if (eDi(c, i, SEGNI[q])) { S.push(i); break; } } }
+function posa(r, F, S, j0, j1, out) {
+  for (let j = j0; j < j1; j++) {
+    const i = S[j]; let m = 1e9, q = null;
     for (const t of F) {   // coordinate baricentriche viste di faccia (x, y)
       const x1 = r[t + 3] - r[t], y1 = r[t + 4] - r[t + 1], x2 = r[t + 6] - r[t], y2 = r[t + 7] - r[t + 1], D = x1 * y2 - x2 * y1; if (Math.abs(D) < 1e-7) continue;
       const x = r[i] - r[t], y = r[i + 1] - r[t + 1], u = (x * y2 - x2 * y) / D, v = (x1 * y - x * y1) / D, f = Math.max(-u, -v, u + v - 1); if (f < m) { m = f; q = [i, t, 1 - u - v, u, v]; }
     }
     if (q && m < 0.05) out.push(q);
   }
-  return out;
 }
 // quanto si può spostare la lamiera di ogni pezzo di una forma disegnata, in metri: le portiere hanno il pannello interno, cofano e portellone
 // sono lastre rigide, che più che accartocciarsi si aprono; un paraurti è di plastica: cede di sette centimetri, poi si strappa e cade
@@ -258,7 +264,7 @@ function piatte(p, n, i0, i1, x, y, z, D2) {
 function* taglia(geo0, rel, L, dis) {
   let geo = geo0, mia = !uguale(rel, I4); if (mia) { geo = geo0.clone(); geo.applyMatrix4(rel); geo.userData = { pz: geo0.userData.pz }; }
   const cg = L.doors.length && !geo.userData.pz ? yield* cutGeo(geo, L) : geo, parti = yield* splitGeo(cg, L); if (cg !== geo) cg.dispose(); if (mia) geo.dispose();
-  for (const [id, pg] of parti) { yield; if (dis) { pg.userData.grp = yield* gruppi(pg); yield; pg.userData.tg = segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + (dis ? DURI[id] : MAX) + 0.01); pg.userData.bl = blocchi(pg, dis ? DURI[id] : MAX); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
+  for (const [id, pg] of parti) { yield; if (dis) { pg.userData.grp = yield* gruppi(pg); yield; pg.userData.tg = yield* segni(pg); yield; } pg.computeBoundingBox(); const b = pg.boundingBox; pg.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + (dis ? DURI[id] : MAX) + 0.01); pg.userData.bl = blocchi(pg, dis ? DURI[id] : MAX); daParte(pg); }   // la sfera è già larga quanto può spostarsi la lamiera: dopo un colpo non si rifà
   return parti;
 }
 // il taglio della geometria geo0, messa a rel nel sistema dell'auto: i pezzi, o null se era solo una tappa (ms: tempo a disposizione)

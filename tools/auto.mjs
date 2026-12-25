@@ -87,6 +87,7 @@ const tri = (g) => (g ? (g.index ? g.index.count : g.attributes.position.count) 
 function* faccie(g) { const p = g.attributes.position.array, I = g.index.array, m = g.attributes.pm.array, z = g.userData.pz; for (let i = 0; i < I.length; i += 3) yield { i, P: [0, 1, 2].map((k) => [p[I[i + k] * 3], p[I[i + k] * 3 + 1], p[I[i + k] * 3 + 2]]), pm: [0, 1, 2].map((k) => m[I[i + k]]), pz: z[i / 3] }; }
 const PEZZI = ['scocca', 'cofano', 'portiera davanti sinistra', 'portiera davanti destra', 'portiera dietro sinistra', 'portiera dietro destra', 'paraurti davanti', 'paraurti dietro', 'portellone'], LASTRE = { W: 'parabrezza', R: 'lunotto', S: 'vetro davanti', Q: 'vetro dietro', T: 'tetto di vetro' };
 const insieme = (a, b) => { const n = a.attributes.position.count, u = (k) => ({ array: [...a.attributes[k].array, ...b.attributes[k].array] }); return { attributes: { position: u('position'), pm: u('pm') }, index: { array: [...a.index.array, ...Array.from(b.index.array, (i) => i + n)] } }; };
+const DISPOSTI = ['buio 1', 'color 3', 'normal 3', 'pm 1', 'position 3'].map((q) => q.replace(' ', ' Float32Array')).join(', ');
 for (const nome of FA) {
   qui = nome; const chi = VEHICLES.filter((v) => usa(v, nome)), buoni = chi.filter((v) => giusto(v, nome)), Pf = H.forme[nome].P;
   for (const v of chi) if (!buoni.includes(v)) no(`${v.k} ha misure diverse da quelle del file, nel gioco resta il generatore: ` + A.misureDiverse(v.P, H.forme[nome]));
@@ -117,6 +118,8 @@ function daLontano(a, b) {
 function controlla(v) {
   const m = A.autoDi(v.P), P = v.P, L = P.L; if (!si(m, `${v.k}: impronta diversa a parità di misure`)) return;
   const drive = V.driveGeo(v.i), hi = V.vehHi(v.i)[0].geo, lo = V.vehLo(v.i)[0].geo, ala = A.alaDiSerie(m), lenti = A.lentiAuto(m).reduce((n, g) => n + tri(g), 0), R = V.wheelGeo(P, true, 1), pinza = A.pinzaAuto(m, P, 1), G = { guidata: drive, vicina: hi, lontana: lo };
+  // (gt68) dati disposti come quelli di tutte le altre, ruote e alettone compresi: una disposizione nuova sarebbe uno shader che nasce in partita (js/main.js, autoProva)
+  for (const g of [drive, hi, lo, R, ala, pinza, ...A.lentiAuto(m)]) if (g) { const s = Object.keys(g.attributes).sort().map((n) => n + ' ' + g.attributes[n].array.constructor.name + g.attributes[n].itemSize).join(', '); si(s === DISPOSTI && g.index, `dati disposti in un altro modo: ${s}`); }
   const conta = { guidata: tri(drive) + tri(ala) + lenti + 4 * tri(R) + 4 * tri(pinza), vicina: tri(hi), lontana: tri(lo) };
   for (const [nome, pm] of [['fari', 2], ['fanali', 3]]) { const q = lo.attributes.pm.array; let n = 0; for (let i = 0; i < q.length; i++) if (Math.abs(q[i] - pm) < 0.01 || (pm === 2 && q[i] > 2.4 && q[i] < 2.5)) n++; si(n > 0, `lontana: niente ${nome}`); }   // blocchi troppo sottili spariscono quando la maglia si sfoltisce
   if (V.loKey(v.i) !== v.k && v.mod) { const d = daLontano(A.scoccaAuto(m, P, 'lontana', Object.fromEntries([10, 11, 12, 13, 14, 16].map((k) => [k, 6.25]))), lo); si(d < 0.08, `da lontano il gioco le dà la forma di ${V.loKey(v.i)}, ma il ${(d * 100).toFixed(0)}% di quello che si vede è diverso: serve la sua (propria in js/vehicles.js)`); }
