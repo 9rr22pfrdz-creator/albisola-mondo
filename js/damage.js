@@ -733,13 +733,13 @@ export class Dmg {
     for (const p of this.parts) if (p.st === 1) { p.ang = p.h.max * 0.7; p.piv.rotation[p.h.ax] = p.ang * p.h.s; }
   }
   // per il salvataggio e per rifare gli stessi danni alla ripresa
-  state() { this.pari(); return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => (p.st === 1 ? [p.id, 1, +p.ang.toFixed(3)] : [p.id, p.st])), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
+  state() { this.pari(); return { hp: Math.round(this.hp), d: this.dents, p: this.parts.filter((p) => p.st).map((p) => (p.st === 1 ? [p.id, 1, +(p.ang * p.h.s).toFixed(3)] : [p.id, p.st])), lf: this.lampF ? 1 : 0, lr: this.lampR ? 1 : 0, g: [...this.broken], c: [...this.cracked], cq: this.dove }; }
   restore(s) {
     if (!s) return; this.pari(); this.hp = s.hp ?? HP.MAX; if (!(s.d && s.d.length) && !(s.g && s.g.length) && !(s.c && s.c.length)) return;
     this.prep(); this.dopo = new Set(); for (const [x, y, z, dx, dz, dep, R] of s.d || []) this.dent(x, y, z, dx, dz, dep, R); { const Q = this.dopo; this.dopo = null; for (const e of Q) { this.targa(e); this.liscia(e); } }   // (gt67) targa e normali una volta sola, alla fine
     this.dents = (s.d || []).slice();
     for (const k of s.c || []) this.crack(k, s.cq && s.cq[k]); for (const k of s.g || []) this.smash(k); this.shatter = [];
-    for (const [id, st, ang] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind !== 'door') this.under(p); } else { p.st = 1; p.ang = clamp(ang ?? p.h.giu ?? 0.12, 0, p.h.max); p.piv.rotation[p.h.ax] = p.ang * p.h.s; if (this.M.dis && p.kind === 'bump') this.under(p); } }   // allentato, e aperto quanto lo era: un'auto ferma non lo muove più da sola (gt70; i salvataggi di prima non hanno l'angolo)
+    for (const [id, st, ang] of s.p || []) { const p = this.parts.find((q) => q.id === id); if (!p) continue; if (st === 2) { p.st = 2; p.piv.visible = false; if (p.kind !== 'door') this.under(p); } else { p.st = 1; p.ang = clamp(Math.abs(ang ?? p.h.giu ?? 0.12), 0, p.h.max); if (ang && p.kind === 'bump') p.h.s = Math.sign(ang); p.piv.rotation[p.h.ax] = p.ang * p.h.s; if (this.M.dis && p.kind === 'bump') this.under(p); } }   // allentato, aperto quanto lo era e, il paraurti, giù dallo stesso lato: un'auto ferma non lo muove più da sola (gt70; i salvataggi di prima non hanno l'angolo)
     this.lampF = !!s.lf; this.lampR = !!s.lr;
   }
   // quanto spinge ancora il motore
