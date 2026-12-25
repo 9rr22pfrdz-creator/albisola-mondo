@@ -45,7 +45,7 @@ export function cabinGeo(P, tone = 0) {
   const yd = dashY(P), yf = Math.max(P.y0 + 0.1, S.h - 0.3), Wh = wheelAt(P);
   // fino a dove arriva l'abitacolo dietro e cosa c'è: paratia (furgoni), parete della cabina (cassoni), cappelliera o ripiano
   const zBack = S.z - 0.2 - 0.6 * Math.sin(S.rec) - 0.1, zEnd = P.bed ? R + P.eC + 0.03 : R + ((P.eC ?? 0.4) + (P.eD ?? 0.2)) / 2;
-  const wall = P.panel || P.bed, zr = wall ? Math.max(zEnd, Math.min(zBack, S.zb - (P.panel ? 0.04 : 0))) : zEnd, bench = !wall && !P.bus && zBack - zr > 0.62 && P.hr > 1.25 && P.eC < 1.8;
+  const wall = P.panel || P.bed && !P.doppia, zr = wall ? Math.max(zEnd, Math.min(zBack, S.zb - (P.panel ? 0.04 : 0))) : zEnd, bench = !wall && !P.bus && zBack - zr > 0.62 && P.hr > 1.25 && P.eC < 1.8;
   box(W * 2, 0.05, S.zf + 0.24 - zr, 0, yf - 0.05, (S.zf + 0.24 + zr) / 2, TRIM);                                   // tappeto
   box(W * 2, yd - yf - 0.02, 0.05, 0, yf, S.zf + 0.2, TRIM);                                                        // paratia del motore
   box(W * 1.98, 0.17, 0.44, 0, yd - 0.17, S.zf - 0.0, DARK, 0, 1, 0.8);                                             // cruscotto
