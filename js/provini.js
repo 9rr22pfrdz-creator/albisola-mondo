@@ -48,11 +48,12 @@ export class Provini {
     const via = () => { for (const p of nuovi) { W.remove(p); this.attesa.push(p); } }; renderer.compileAsync(W, camera, this.scene).then(via, via);
   }
   // tutto quello che c'è in scena, un figlio per tappa
-  *giro(renderer, camera) { for (const c of this.scene.children.slice()) { const n = this.raccogli(c); if (!n.length) continue; for (let i = 0; i < n.length; i += 4) { this.prepara(renderer, camera, n.slice(i, i + 4)); yield; } } }
+  *giro(renderer, camera) { for (const c of this.scene.children.slice()) { const n = this.raccogli(c); if (!n.length) { yield; continue; } for (let i = 0; i < n.length; i += 4) { this.prepara(renderer, camera, n.slice(i, i + 4)); yield; } } }
   // gli stessi materiali per un'altra tela (il cubo della vista dalle finestre: altra uscita dei colori, altri shader), solo compilati, uno per tappa
   *vista(renderer, camera, tela) {
     for (const c of this.scene.children.slice()) {
       const n = this.raccogli(c, null, this.viste); for (const p of n) { const W = new THREE.Scene(), prima = renderer.getRenderTarget(); W.add(p); try { renderer.setRenderTarget(tela); renderer.compile(W, camera, this.scene); } finally { renderer.setRenderTarget(prima); } if (p.isInstancedMesh) p.dispose(); yield; }
+      yield;
     }
   }
   // prima di disegnare un fotogramma: fuori quelli già disegnati, dentro altri n

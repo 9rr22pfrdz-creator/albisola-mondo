@@ -28,7 +28,10 @@ export const speso = (ms) => { TEMPO.pesante += ms; };
 const CODE = [[], [], [], []]; let ora = null;
 export const GUASTI = [];   // lavori finiti in errore: il gioco va avanti lo stesso, ma non devono essercene (lo guardano tools/pad.cjs e tools/schermo.cjs)
 export function metti(f, pr = 1, chiave = null) {
-  if (chiave) { if (ora && ora.chiave === chiave) return; for (let q = 0; q < 4; q++) { const i = CODE[q].findIndex((j) => j.chiave === chiave); if (i >= 0) { if (q <= pr) return; const [j] = CODE[q].splice(i, 1); CODE[pr].push(j); return; } } }
+  if (chiave) {   // passa davanti anche chi è a metà, e ci resta se qualcosa di urgente lo interrompe
+    if (ora && ora.chiave === chiave) { if (pr < ora.pr) ora.pr = pr; return; }
+    for (let q = 0; q < 4; q++) { const i = CODE[q].findIndex((j) => j.chiave === chiave); if (i >= 0) { if (q > pr) { const [j] = CODE[q].splice(i, 1); j.pr = pr; CODE[pr].push(j); } return; } }
+  }
   CODE[pr].push({ f, chiave, pr });
 }
 export const inCoda = () => CODE[0].length + CODE[1].length + CODE[2].length + CODE[3].length + (ora ? 1 : 0);
@@ -46,6 +49,7 @@ function tappa(fermo = false) {
 // che serve subito va avanti di una tappa per fotogramma in ogni caso
 let fame = 0;
 export function passo() {
+  if (ora && ora.pr === 3) { CODE[3].unshift(ora); ora = null; }   // cominciato a gioco fermo: riprende alla prossima pausa
   if (!ora && !CODE[0].length && !CODE[1].length && !CODE[2].length) return;
   const t = performance.now(), ms = Math.min(quota(0.2, 1, 4), TEMPO.periodo * 0.7 - (t - TEMPO.t0)); if (ms < 0.4 && !CODE[0].length && !(ora && ora.pr === 0) && ++fame < 8) return; fame = 0;
   do { if (!tappa()) break; } while (performance.now() - t < ms * 0.6); speso(performance.now() - t);
