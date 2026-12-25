@@ -88,9 +88,9 @@ TRATTI['strofinaccio'] = variante(TRATTI['crossq'],
         (.68, [(0, 0, .20), (.50, .022, .03), (.71, .070, .03), (.93, .260)]),
         (.90, [(0, 0, .20), (.50, .028, .03), (.70, .085, .03), (.92, .330)]),
         (1.14, [(0, 0, .20), (.50, .039, .03), (.70, .083, .03), (.92, .152)])],   # sopra il cofano, il giro dei montanti di sempre
-    muso_spigoli=[
+    muso_spigoli=strette(
         dict(p=[(0, .902), (.48, .902), (.72, .914), (.90, .950)], forte=.024, su=.07, giu=.013),   # l'orlo del cofano
-        dict(p=[(0, .618), (.50, .622), (.74, .632), (.92, .650)], forte=.012, su=.010, giu=.09)],   # la mensola
+        dict(p=[(0, .618), (.50, .622), (.74, .632), (.92, .650)], forte=.012, su=.010, giu=.09)),   # la mensola
     muso_fuga=(.012, 0, .024),
     cofano=[(0, .820), (.05, .882), (.11, .925), (.20, .957), (.34, .987), (.54, 1.013), (.82, 1.042), (1.16, 1.072), (1.45, 1.09)],
     cofano_bombe=.080, nervatura=dict(davanti=.44, dietro=.521, alta=.026, alta_vetro=.020),

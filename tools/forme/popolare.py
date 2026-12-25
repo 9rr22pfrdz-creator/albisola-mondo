@@ -21,10 +21,10 @@ TRATTI = {
             (.46, [(0, 0, .14), (.55, .044, .08), (.9, .25)]),
             (.6, [(0, 0, .14), (.46, .038, .06), (.9, .275)]),
             (.76, [(0, 0, .14), (.4, .04, .03), (.89, .33)])],
-        muso_spigoli=[   # il sorriso: la punta dell'auto sta lì, basso in mezzo e su sotto i fari; il ciglio sopra i fendinebbia; la lama del mento
+        muso_spigoli=strette(   # il sorriso: la punta dell'auto sta lì, basso in mezzo e su sotto i fari; il ciglio sopra i fendinebbia; la lama del mento
             dict(p=[(0, .56), (.22, .572), (.38, .626), (.6, .66), (.88, .7)], forte=.02, su=.014, giu=.17),
             dict(p=[(.53, .418), (.66, .458), (.86, .480)], forte=.016, su=.10, giu=.016, sfuma=(.16, .1)),
-            dict(p=[(0, .232), (.58, .24), (.86, .29)], forte=.014, su=.06, giu=.03)],
+            dict(p=[(0, .232), (.58, .24), (.86, .29)], forte=.014, su=.06, giu=.03)),
         muso_curva=(.03, 2), muso_angolo=[(.2, .14), (.5, .15), (.8, .18)], muso_fuga=(.012, 0, .024),
         cofano=[(0, .69), (.04, .735), (.08, .772), (.14, .806), (.25, .842), (.42, .879), (.65, .915), (.9, .946), (1.15, .971), (1.4, .995)],
         cofano_bombe=.078, nervatura=[dict(davanti=.42, dietro=.611, alta=.018, alta_vetro=.018), dict(davanti=.2, dietro=.36, alta=.008, alta_vetro=0)],

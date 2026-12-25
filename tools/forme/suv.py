@@ -23,9 +23,9 @@ TRATTI = {
             (.50, [(0, 0, .12), (.40, .032, .03), (.710, .128, .018), (.915, .285)]),
             (.72, [(0, 0, .10), (.30, .024, .03), (.700, .140, .018), (.915, .290)]),
             (.92, [(0, 0, .10), (.30, .022, .03), (.705, .165, .025), (.910, .340)])],
-        muso_spigoli=[
+        muso_spigoli=strette(
             dict(p=[(0, .888), (.28, .894), (.60, .918), (.90, .950)], forte=.028, su=.10, giu=.012),   # il labbro a onda del cofano
-            dict(p=[(.24, .606), (.46, .662), (.70, .714), (.92, .765)], forte=.030, su=.03, giu=.19, sfuma=(.16, .08))],   # la guancia: sopra è spalla, sotto rientra e si spegne piano sul fendinebbia (un versante piano, col piede netto a metà guancia, ci lasciava tre ammaccature)
+            dict(p=[(.24, .606), (.46, .662), (.70, .714), (.92, .765)], forte=.030, su=.03, giu=.19, sfuma=(.16, .08))),   # la guancia: sopra è spalla, sotto rientra e si spegne piano sul fendinebbia (un versante piano, col piede netto a metà guancia, ci lasciava tre ammaccature)
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .820), (.04, .880), (.08, .922), (.14, .956), (.24, .984), (.42, 1.010), (.70, 1.038), (1.00, 1.060), (1.19, 1.072), (1.5, 1.09)],
         cofano_bombe=.070, nervatura=dict(davanti=.36, dietro=.60, alta=.030, alta_vetro=.022),

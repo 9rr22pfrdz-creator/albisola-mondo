@@ -21,3 +21,5 @@ def creste(*voci):
         pezzi += [{**k, 'p': [q for q in k['p'] if T[i] <= q[0] <= T[i + 1]], 'sfuma': (1e-9 if i else a, 0 if i < n else b)} for i in range(n + 1)]
         file += [dict(p=[(x, round(y + d, 4)) for x, y in k['p']], forte=1e-6, su=9, giu=9, sfuma=s, curva=k.get('curva', .02), vicina=1) for d in righe]
     return pezzi + file
+def strette(*K):   # le stesse creste con una fila di punti a 22 mm da tutt'e due le parti del filo (meno, dove un versante è più corto): nel modello vicino l'ombra resta sul filo invece di spargersi in macchie sulla guancia e sul labbro
+    return creste(*((k, (), () if 'fuori' in k or abs(k['forte']) < .012 else (-min(.022, k.get('giu', .1)), min(.022, k.get('su', .1)))) for k in K))

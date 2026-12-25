@@ -129,8 +129,8 @@ TRATTI['maretta_3'] = variante(U['TRATTI']['utilitaria'], vicina=None,
         dict(t='lente', p=(.648, .728), r=.046), dict(t='guida', lontana=1, linea=[('d', .455, .655), ('d', .54, .648, .06), ('d', .70, .682, .08), ('f', 1.60, .752, .08), ('f', 1.50, .80)], largo=(.024, .020, .013, .008, .004), giu=.008)])],
     # allestimento sportivo: il labbro in tinta sporge due centimetri sotto la bocca e davanti alla ruota sale con un gradino; i fendinebbia stanno in tasche ovali
     muso=[(.1, .07), (.14, .014), (.175, -.02), (.21, -.024), (.24, -.006), (.27, .016), (.31, .024), (.4, .026), (.5, .016), (.57, .005), (.615, 0), (.645, .008), (.67, .026), (.7, .062), (.75, .15), (.85, .38), (1.4, 1.05)],
-    muso_spigoli=[U['TRATTI']['utilitaria']['muso_spigoli'][0],
-        dict(p=[(.36, .268), (.50, .285), (.62, .325), (.74, .385), (.87, .455)], forte=.022, su=.10, giu=.022, sfuma=(.2, .1))], nervatura=dict(alta=.020),
+    muso_spigoli=strette(U['TRATTI']['utilitaria']['muso_spigoli'][0],
+        dict(p=[(.36, .268), (.50, .285), (.62, .325), (.74, .385), (.87, .455)], forte=.022, su=.10, giu=.022, sfuma=(.2, .1))), nervatura=dict(alta=.020),
     muso_ap=[*U['TRATTI']['utilitaria']['muso_ap'][:2],
         dict(q=[('d', 0, .532), ('d', .296, .528, .02), ('d', .366, .432, .05), ('d', .486, .352, .04), ('d', .474, .308, .03), ('d', .38, .288, .05), ('d', 0, .284)], col=(92, 95, 100), giu=.004),   # la cornice di plastica grigia
         dict(q=[('d', 0, .518), ('d', .288, .514, .02), ('d', .353, .420, .05), ('d', .468, .346, .03), ('d', .462, .318, .02), ('d', .38, .301, .05), ('d', 0, .297)], col=BOCCA, giu=.032, ombra=.85, lontana=1, stecche=[(.328, .012), (.358, .012)], scol=GRIGLIA),

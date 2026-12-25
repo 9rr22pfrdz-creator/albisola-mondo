@@ -19,10 +19,10 @@ TRATTI = {
             (.24, [(0, 0, .14), (.54, .012, .06), (.84, .115)]),
             (.5, [(0, 0, .14), (.56, .012, .06), (.84, .105)]),
             (.76, [(0, 0, .14), (.50, .014, .06), (.84, .155)])],
-        muso_spigoli=[   # l'orlo del cofano che fa ombra sulla fessura, la mensola del paraurti, il mento
+        muso_spigoli=strette(   # l'orlo del cofano che fa ombra sulla fessura, la mensola del paraurti, il mento
             dict(p=[(0, .796), (.40, .804), (.50, .826), (.62, .874)], forte=.024, su=.06, giu=.012),
             dict(p=[(0, .625), (.44, .632), (.82, .664)], forte=.028, su=.014, giu=.12),
-            dict(p=[(0, .262), (.5, .268), (.8, .3)], forte=.016, su=.05, giu=.03)],
+            dict(p=[(0, .262), (.5, .268), (.8, .3)], forte=.016, su=.05, giu=.03)),
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .80), (.05, .855), (.10, .888), (.16, .912), (.30, .936), (.54, .958), (.78, .974), (.97, .991), (1.3, 1.01)],
         cofano_bombe=.075, nervatura=dict(davanti=.44, dietro=.56, alta=.014, alta_vetro=0),

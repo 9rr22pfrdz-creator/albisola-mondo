@@ -24,10 +24,10 @@ TRATTI = {
             (.62, [(0, 0, .18), (.42, .050, .03), (.60, .155, .05), (.88, .400)]),
             (.78, [(0, 0, .20), (.34, .060, .05), (.56, .170, .06), (.86, .420)]),
             (1.05, [(0, 0, .20), (.34, .022, .05), (.56, .066, .06), (.86, .172)])]),   # sopra il cofano, il giro dei montanti di sempre
-        muso_spigoli=[
+        muso_spigoli=strette(
             dict(p=[(0, .604), (.34, .613), (.47, .630)], forte=.019, su=.10, giu=.014, sfuma=.32),   # la punta: l'orlo sopra la feritoia
             dict(p=[(.28, .486), (.40, .508), (.62, .574), (.86, .670)], forte=.020, su=.03, giu=.15, sfuma=(.17, .10)),   # la piega che dalla feritoia sale sotto il faro e va all'arco
-            dict(p=[(0, .208), (.52, .213), (.80, .243), (.92, .272)], forte=.024, su=.028, giu=.02, sfuma=.36)],   # la lama in basso
+            dict(p=[(0, .208), (.52, .213), (.80, .243), (.92, .272)], forte=.024, su=.028, giu=.02, sfuma=.36)),   # la lama in basso
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .592), (.03, .650), (.08, .715), (.15, .775), (.34, .866), (.67, .936), (.96, .982), (1.3, 1.01)],
         cofano_bombe=.085, nervatura=[dict(davanti=.46, dietro=.66, alta=.022, alta_vetro=0), dict(davanti=.20, dietro=.50, alta=.018, alta_vetro=.024)],

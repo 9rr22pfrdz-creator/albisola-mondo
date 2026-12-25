@@ -24,9 +24,9 @@ TRATTI = {
             (.54, [(0, -.024, .16), (.275, -.012, .014), (.330, .024, .035), (.6015, .144, .14), (.90, .375)]),
             (.66, [(0, -.028, .16), (.325, -.012, .014), (.380, .024, .035), (.6015, .160, .14), (.90, .420)]),
             (.80, [(0, -.026, .16), (.360, .002, .014), (.420, .036, .035), (.64, .200, .14), (.90, .480)])]),
-        muso_spigoli=[
+        muso_spigoli=strette(
             dict(p=[(0, .224), (.50, .230), (.80, .264), (.92, .296)], forte=.024, su=.030, giu=.02, sfuma=.36),   # il labbro a prua, che agli angoli sale e si spegne
-            dict(p=[(.27, .5588), (.42, .5868), (.56, .6088), (.72, .6368), (.90, .6708)], forte=.036, su=.026, giu=.13, sfuma=(.10, .24))],   # la spalla: parte dal bordo della lama, passa sopra le ali e sotto il faro, e muore sul parafango. Incrocia il vertice a x .60 della pianta proprio su un suo punto: due centimetri più in là il riflesso fa una tacca
+            dict(p=[(.27, .5588), (.42, .5868), (.56, .6088), (.72, .6368), (.90, .6708)], forte=.036, su=.026, giu=.13, sfuma=(.10, .24))),   # la spalla: parte dal bordo della lama, passa sopra le ali e sotto il faro, e muore sul parafango. Incrocia il vertice a x .60 della pianta proprio su un suo punto: due centimetri più in là il riflesso fa una tacca
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .610), (.05, .682), (.11, .741), (.20, .797), (.36, .854), (.60, .906), (.85, .940), (1.14, .969), (1.4, .993)],
         cofano_bombe=.095, nervatura=dict(davanti=.34, dietro=.572, alta=.045, alta_vetro=.026), gobbe=[dict(x=.66, largo=.22, alta=[(1.0, 0), (1.35, .024), (1.75, .024), (2.05, 0)])],   # i parafanghi stanno più alti del cofano: due creste che si vedono anche da dietro il volante
