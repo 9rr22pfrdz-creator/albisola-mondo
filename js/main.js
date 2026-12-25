@@ -3269,7 +3269,7 @@ function gommeFx(dt) {
   if (on && ST.started && inp.brk > 0.5 && !(inp.thr > 0.1) && car.drive.nuova && !car.S.pedal && !car.S.boat && !car.S.volo && Math.abs(car.u) < 0.4 && !car.air) help.tip(NOW.two ? 'sgommaM' : 'sgomma', NOW.two ? (isTouch ? 'Da fermo tieni GAS e FRENO insieme, anche con un pollice a cavallo: la ruota dietro sgomma, e sterzando la moto si gira attorno a quella davanti. In corsa gli stessi due pedali fanno impennare.' : 'Da fermo tieni W e S insieme: la ruota dietro sgomma, e con A o D la moto si gira attorno a quella davanti. In corsa gli stessi due tasti fanno impennare.') : isTouch ? 'Da fermo tieni GAS e FRENO insieme, anche con un pollice a cavallo: le gomme sgommano, e sterzando l\'auto si gira sul posto. Lascia il freno per partire.' : 'Da fermo tieni W e S insieme: le gomme sgommano, e con A o D l\'auto si gira sul posto. Lascia S per partire.', 9);
 }
 function carEvents() {
-  for (const e of car.events) {
+  for (const e of car.events.splice(0)) {   // (gt67) tolti prima di gestirli: se uno dà errore non torna a ogni fotogramma
     if (ST.mode === 'car' && JOY.inUso) { if (e.t === 'hit' || e.t === 'crash') PAD.evento('urto', e.v || 14); else if (e.t === 'smash' || e.t === 'whland') PAD.evento('botta'); else if (e.t === 'land') PAD.evento('salto', e.v); }
     if (VOL.evento(e)) continue;   // (gt59 velivoli)
     if (e.t === 'takeoff') { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; audio.thud(0.6); continue; }   // idrovolante (js/car.js)

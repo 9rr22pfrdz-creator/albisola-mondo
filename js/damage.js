@@ -208,8 +208,10 @@ function copia(pg) { const g = new THREE.BufferGeometry(); for (const k in pg.at
 function mio(g, k) { let a = g.attributes[k]; if (a && COMUNI.has(a)) g.setAttribute(k, a = new THREE.BufferAttribute(a.array.slice(), a.itemSize)); return a; }
 // da rimandare alla scheda solo i numeri da lo a hi (tutti se non si dice)
 function manda(a, lo = 0, hi = a.array.length) { a.addUpdateRange(lo, hi - lo); a.needsUpdate = true; }
-// una geometria che se ne va: i vettori di tutti restano alle altre auto
-export function viaGeo(g) { for (const k of Object.keys(g.attributes)) if (COMUNI.has(g.attributes[k])) g.deleteAttribute(k); g.dispose(); }
+// una geometria che la scheda grafica può dimenticare: i vettori di tutti restano alle altre auto. Alla geometria non si toglie niente (si nascondono
+// solo per il tempo di dispose): un pezzo sparito da terra è ancora nei danni della sua auto, che può prendere altri colpi, e un paraurti
+// per strada si vede ancora quando la sua auto non c'è più
+export function viaGeo(g) { const A = g.attributes, M = {}; for (const k in A) if (!COMUNI.has(A[k])) M[k] = A[k]; g.attributes = M; g.dispose(); g.attributes = A; }
 // blocchi di 32 triangoli di fila: [centro, raggio] ciascuno, già largo quanto può spostarsi la lamiera. Un colpo guarda solo quelli a portata
 const BL = 288;
 function blocchi(g, mx) {
