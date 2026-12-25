@@ -67,7 +67,7 @@ TRATTI = {
         muso_ap=[
             dict(q=[('d', 0, .586), ('d', .42, .594, .06), ('d', .62, .648, .06), ('d', .78, .682), ('f', 1.38, .700), ('f', 1.38, .10), ('d', 0, .14)], col=GREZZO, lontana=1),   # la plastica grezza finisce sullo spigolo del paraurti
             dict(q=[('d', 0, .778), ('d', .386, .781, .01), ('d', .424, .628, .01), ('d', 0, .612)], col=GREZZO, giu=.012, lontana=1), {**FORI[1], 'col': (20, 21, 23)},   # la mascherina è della stessa plastica, coi dieci fori
-            dict(q=[('d', 0, .404), ('d', .40, .402, .03), ('d', .475, .285, .03), ('d', 0, .280)], col=NERO, giu=.030, ombra=.8, stecche=[(.311, .012), (.342, .012), (.373, .012)], scol=(60, 62, 66)),
+            dict(q=[('d', 0, .404), ('d', .40, .402, .03), ('d', .475, .285, .03), ('d', 0, .280)], col=NERO, giu=.030, ombra=.8, lontana=1, stecche=[(.311, .012), (.342, .012), (.373, .012)], scol=(60, 62, 66)),
             dict(q=[('d', .556, .384, .02), ('d', .780, .424, .02), ('d', .770, .318, .03), ('d', .596, .296, .04)], col=NERO, giu=.014, ombra=.6),   # tasche a cuneo, col fendinebbia cieco
             dict(ovale=(.688, .356, .037, .035), col=(66, 68, 72), giu=.008, solo='minuti'),
         ], targa_ant=(.488, .055),
@@ -92,15 +92,15 @@ TRATTI['ciabatta_r'] = variante(TRATTI['economica'], muso_fuga=(.012, 0, .024, 1
         (.25, [(0, 0, .2), (.5, .018, .05), (.72, .08, .05), (.88, .23)]),
         (.5, [(0, 0, .2), (.5, .018, .05), (.74, .075, .05), (.88, .2)]), *FASCIA],
     muso_spigoli=[ORLO,   # tre piani a scala: sotto la fascia il guscio in tinta, che finisce a tettoia sulla plastica nera, e in fondo la piastra che torna fuori
-        dict(p=MENSOLA, forte=.026, su=.014, giu=.12), dict(p=[(0, .412), (.4, .416), (.62, .462), (.88, .494)], forte=.024, su=.12, giu=.014)],   # (la piastra è nel profilo: due centimetri e mezzo più avanti della plastica)
+        dict(p=MENSOLA, forte=.026, su=.014, giu=.12), dict(p=[(.40, .414), (.62, .462), (.88, .494)], forte=.026, su=.12, giu=.014, sfuma=(.10, .06))],   # la tettoia c'è solo ai lati: in mezzo la plastica sale attorno alla targa (la piastra è nel profilo: due centimetri e mezzo più avanti della plastica)
     clad=dict(largo=.060, sporge=.014, quadro=3.2, col=GREZZO), barre=dict(col=(176, 178, 182), alte=.076, larghe=.032), sottoporta=(.335, .335),
     fianco_ap=[dict(q=[('f', -1.10, .28, .01), ('f', .80, .28, .01), ('f', .80, .395, .02), ('f', -.10, .470, .10), ('f', -.90, .520, .03), ('f', -.99, .50, .03)], col=GREZZO, giu=-.007, vicina=1)],
     muso_ap=[
-        dict(q=[('d', 0, .410), ('d', .40, .414, .05), ('d', .62, .460, .05), ('d', .80, .484), ('f', 1.40, .500), ('f', 1.40, .10), ('d', 0, .14)], col=GREZZO, lontana=1),   # la plastica nera comincia sotto la tettoia
-        {**FORI[0], 'solo': 'minuti', 'vicina': 0}, {**FORI[1], 'giu': .014, 'col': (52, 54, 58)},   # nella vicina i fori restano senza pareti
-        dict(q=[('d', 0, .392), ('d', .40, .390, .03), ('d', .455, .312, .03), ('d', 0, .306)], col=NERO, giu=.030, ombra=.8, stecche=[(.335, .012), (.362, .012)], scol=(60, 62, 66)),
+        dict(q=[('d', 0, .562), ('d', .300, .560, .03), ('d', .440, .420, .04), ('d', .72, .473, .05), ('f', 1.40, .500), ('f', 1.40, .10), ('d', 0, .14)], col=GREZZO, giu=.010, rampa=('y', .485, .53), lontana=1),   # la plastica nera: ai lati sotto la tettoia, in mezzo sale a trapezio attorno alla targa, scavata di un centimetro
+        dict(q=[('d', 0, .780), ('d', .384, .783, .01), ('d', .418, .640, .02), ('d', .355, .608, .03), ('d', 0, .602)], col=NERO, giu=.024, ombra=.7, lontana=1, stecche=[(.660, .020), (.722, .020)], scol=PIASTRA),   # la mascherina: scura, larga da faro a faro, con due barre chiare
+        dict(q=[('d', 0, .418), ('d', .375, .416, .03), ('d', .448, .312, .03), ('d', 0, .306)], col=NERO, giu=.030, ombra=.8, stecche=[(.343, .012), (.380, .012)], scol=(60, 62, 66)),
         dict(q=[('d', 0, .284), ('d', .45, .286, .02), ('d', .56, .288, .02), ('d', .43, .200, .03), ('d', 0, .196)], col=PIASTRA, giu=-.004, lontana=1),
-        dict(ovale=(.665, .386, .058, .052, 2.6), col=NERO, giu=.022, ombra=.5, fendi=(.665, .386, .040)),
+        dict(q=[('d', .545, .426, .02), ('d', .775, .458, .02), ('d', .765, .352, .03), ('d', .655, .332, .03)], col=PIASTRA, giu=-.003, solo='fuga'), dict(ovale=(.690, .392, .050, .046), col=NERO, giu=.022, ombra=.5, fendi=(.690, .392, .040)),   # il fendinebbia in una placca chiara a punta
     ], targa_ant=(.496, .053), maniglia_col=None,
     fari=[dict(q=CUNEO, fondo='cromo', giu=.038, cornice=dict(larga=.015, sporge=0, col=CORNICE), bordo=False, filo=None, pezzi=[   # cromo dentro una cornice nera: due moduli quadri verso il centro, le due barrette fuori, su una piastra scura che gira sul parafango, e la freccia lunga sotto
         *[dict(t='lente', p=p, rx=.050, ry=.040, quadro=5, ghiera=(66, 68, 73), lati=10) for p in ((.512, .732), (.642, .758))],
