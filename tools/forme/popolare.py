@@ -59,12 +59,13 @@ TRATTI = {
             dict(q=[('d', .020, .368, .012), ('d', .072, .368, .012), ('d', .072, .290, .012), ('d', .020, .290, .012)], col=FILO, giu=.030, ombra=.8, copie=[(.092 * i, 0) for i in range(5)], solo='fuga'),
             dict(q=[('d', .575, .392, .03), ('d', .66, .436, .03), ('d', .795, .452, .02), ('d', .800, .392, .03), ('d', .715, .328, .04), ('d', .600, .322, .04)], col=PLAST, giu=.012, lontana=1),
             dict(ovale=(.695, .388, .044, .043), col=NERO, giu=.012, fendi=(.695, .388, .035)),
+            dict(q=[('d', .590, .616, .010), ('d', .765, .634, .010), ('d', .765, .600, .010), ('d', .590, .582, .010)], col=NERO),   # la cornice del trattino di luce
             ], targa_ant=(.500, .055),
         fari=[   # sottile e attaccato alla griglia: grigio fumo, una lente e una parabola, la freccia è tutta la fascia di sotto; e il trattino di luce staccato, sotto il sorriso
             dict(q=[('d', .4, .738, .012), ('d', .62, .772, .06), ('f', 1.735, .802, .015), ('f', 1.79, .742, .04), ('d', .74, .690, .08), ('d', .42, .664, .02)], fondo='fumo', giu=.036, pezzi=[
                 dict(t='zona', linea=[('d', .39, .682), ('d', .60, .694), ('d', .75, .714), ('f', 1.76, .752)], lato='giu', fondo='ambra', giu=.010),
                 dict(t='lente', p=(.668, .742), r=.037, lontana=1), dict(t='parabola', p=(.560, .727), r=.033)]),
-            dict(q=[('d', .590, .616, .010), ('d', .765, .634, .010), ('d', .765, .600, .010), ('d', .590, .582, .010)], pezzo=6, fondo='nero', giu=.006, filo=None, pezzi=[dict(t='guida', lontana=1, linea=[('d', .610, .601), ('d', .745, .616)], largo=.015)])],
+            dict(q=[('d', .598, .614), ('d', .757, .6305), ('d', .757, .6025), ('d', .598, .586)], fine=.2, fondo='led', filo=None, bordo=False, giu=.003, lontano=(228, 239, 255), pezzo=6, pezzi=[])],   # la luce è il fondo stesso, non una striscia posata dentro: nel modello vicino il fondo la copriva
         coda_ap=[
             dict(q=[('r', 0, .330), ('r', .50, .330, .06), ('r', .66, .300, .05), ('r', .74, .215, .03), ('r', .74, .170), ('r', 0, .170)], col=PLAST, giu=.012, lontana=1),
             dict(q=[('r', .56, .405, .01), ('r', .72, .412, .01), ('r', .725, .378, .01), ('r', .57, .370, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),

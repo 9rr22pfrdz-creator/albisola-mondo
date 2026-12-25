@@ -108,8 +108,8 @@ TRATTI['strofinaccio'] = variante(TRATTI['crossq'],
     fari=[dict(q=[('d', .485, .861, .03), ('d', .68, .870, .03), ('f', 1.895, .884, .035), ('f', 1.925, .715, .035), ('d', .68, .678, .03), ('d', .540, .676, .02), ('d', .487, .738, .02)], fondo='cromo', giu=.040, pezzi=[   # due parabole tonde sovrapposte nel cromo, fuori il nero con le due barrette della casa e l'angolo arancio
         dict(t='zona', linea=[('d', .655, .66), ('d', .657, .90)], lato='fuori', fondo='nero'),
         dict(t='parabola', p=(.574, .817), r=.041, lati=12), dict(t='parabola', p=(.574, .724), r=.041, lati=12),
-        dict(t='guida', linea=[('d', .676, .824), ('d', .748, .828)], largo=.016, lontana=1), dict(t='guida', linea=[('d', .676, .734), ('d', .756, .738)], largo=.016),
-        dict(t='zona', linea=[('f', 1.945, .66), ('f', 1.912, .92)], lato='fuori', fondo='ambra', giu=.012)])],
+        dict(t='zona', linea=[('f', 1.945, .66), ('f', 1.912, .92)], lato='fuori', fondo='ambra', giu=.012),
+        dict(t='zona', q=[('d', .676, .832), ('d', .736, .835), ('d', .736, .819), ('d', .676, .816)], fine=.2, fondo='led', giu=.005, lontana=1), dict(t='zona', q=[('d', .676, .742), ('d', .742, .745), ('d', .742, .729), ('d', .676, .726)], fine=.2, fondo='led', giu=.005)])],   # ritagliate nel fondo, non posate dentro: nel modello vicino il fondo le copriva a triangoli
     portellone=[('r', .580, 1.530), ('r', .610, 1.33, .1), ('r', .620, 1.165)], portellone_giu=[('r', .622, .90, .05), ('r', .612, .77, .06), ('r', .56, .695, .07), ('r', .40, .676, .06), ('r', 0, .672)],
     fanale=None, fanale_dentro=None, coda_giunto=130, coda_fuga=(.190, -.190), coda_paraurti=[('r', .590, .715), ('r', .72, .712)],
     fanali=[dict(q=[('r', .645, 1.105, .02), ('r', .775, 1.105, .03), ('r', .785, .985, .03), ('r', .645, .985, .02)], pezzo=0, col=(116, 9, 14), sporge=.014, strisce=[dict(q=[('r', .668, 1.082, .01), ('r', .756, 1.082, .01), ('r', .760, 1.010, .01), ('r', .668, 1.010, .01)], col=(222, 28, 34))]),
