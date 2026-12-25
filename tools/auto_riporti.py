@@ -92,6 +92,6 @@ class Riporti:
     def gomma(s, a, d):
         c = np.array(a['c'], float) + d; r, h, fo, m = a['r'], a['l'] / 2, a.get('foro', .58), 18 if s.hi else 8 if s.lo else 10; k = 'xyz'.index(a.get('asse', 'x')); u, v = (k + 1) % 3, (k + 2) % 3; w = np.arange(m) / m * 2 * math.pi
         def cer(q, x): g = np.zeros((m, 3)); g[:, k] = x; g[:, u] = q * np.cos(w); g[:, v] = q * np.sin(w); return g + c
-        G = np.array([cer(q * r, x * h) for q, x in ((fo, -.9), (.80, -1), (.985, -.82), (1, -.7), (1, .7), (.985, .82), (.80, 1), (fo, .9))[slice(None) if s.hi else slice(1, 7, 1)]][::1 if s.hi else 1]); T = rete(G, True); q = T[len(T) // 2]; T = T if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - c) > 0 else T[:, ::-1]; s.metti({**a, 'col': a['col'] if a['col'] != PLAST else (24, 24, 25)}, T, liscia=50)
+        G = np.array([cer(q * r, x * h) for q, x in (((fo, -.9), (.80, -1), (.985, -.82), (1, -.7), (1, .7), (.985, .82), (.80, 1), (fo, .9)) if s.hi else ((.80, -1), (1, -.76), (1, .76), (.80, 1)))]); T = rete(G, True); q = T[len(T) // 2]; T = T if np.cross(q[1] - q[0], q[2] - q[0]) @ (q.mean(0) - c) > 0 else T[:, ::-1]; s.metti({**a, 'col': a['col'] if a['col'] != PLAST else (24, 24, 25)}, T, liscia=50)
         if a.get('disco'):
             for e in (1, -1): p = cer(r * (fo if s.hi else .80), .55 * h * e if s.hi else h * e); s.metti({**a, 'col': a['disco']}, np.array([(p[0], p[i], p[i + 1])[::e] for i in range(1, m - 1)]))

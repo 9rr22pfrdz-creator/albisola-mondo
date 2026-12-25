@@ -125,7 +125,7 @@ function controlla(v) {
   // geometria: numeri sani, normali unitarie, ingombro, vetri in coda, codici ammessi
   const vetri = Object.values(V.TINT).map((t) => 6 + t / 2);
   for (const [k, g] of Object.entries(G)) {
-    const n = g.attributes.normal.array, c = g.attributes.color.array, p = g.attributes.position.array, bb = new THREE.Box3().setFromBufferAttribute(g.attributes.position); let nn = 0, cc = 0, nul = 0, ord = 0, cod = new Set(), rov = 0, tot = 0, alto = 0, basso = 9; const cima = P.cargo || P.hr, gem = m.att.ruote.post, twin = (x, y, z) => P.cargo && Math.hypot(y - gem.y, z - gem.z) < gem.r && Math.abs(x) < gem.x - gem.larg / 2;   // un camion: il più alto è il cassone, e le gomme di dentro delle gemelle stanno nella scocca
+    const n = g.attributes.normal.array, c = g.attributes.color.array, p = g.attributes.position.array, bb = new THREE.Box3().setFromBufferAttribute(g.attributes.position); let nn = 0, cc = 0, nul = 0, ord = 0, cod = new Set(), rov = 0, tot = 0, alto = 0, basso = 9; const cima = P.cargo || P.hr, gem = m.att.ruote.post, twin = (x, y, z) => (P.cargo || P.bus) && Math.hypot(y - gem.y, z - gem.z) < gem.r && Math.abs(x) < gem.x - gem.larg / 2;   // un camion: il più alto è il cassone; e di camion e corriere le gomme di dentro delle gemelle stanno nella scocca
     for (let i = 0; i < n.length; i += 3) { if (Math.abs(p[i]) > 0.08) alto = Math.max(alto, p[i + 1]); if (!twin(p[i], p[i + 1], p[i + 2])) basso = Math.min(basso, p[i + 1]);   // l'antenna sta nel mezzo e non conta
       if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 0.01)) nn++; if (!(c[i] >= 0 && c[i] <= 1.001) || !(p[i] === p[i])) cc++; }
     const s = g.userData.gStart ?? g.index.count, a = new THREE.Vector3(), q = new THREE.Vector3(), I = g.index.array;
@@ -148,7 +148,7 @@ function controlla(v) {
   si(Object.keys(Q).every((k) => k <= 8), 'numero di pezzo oltre 8');
   const vuole = [...(Lay.hood ? [1] : []), 6, 7, ...(P.bed ? [] : [8]), ...Lay.doors.flatMap((_, k) => [2 + k * 2, 3 + k * 2])]; for (const k of vuole) si(Q[k] && Q[k].n > 8, `manca il pezzo ${k} (${PEZZI[k]})`);
   for (const k in Q) if (+k && !vuole.includes(+k)) no(`c'è il pezzo ${k} (${PEZZI[k]}), che queste misure non hanno`);
-  for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
+  for (const [a, z] of [[2, 3], [4, 5]]) if (Q[a] || Q[z]) si(Q[a] && Q[z] && (Q[a].n === Q[z].n || a === 2 && m.att.specchio_uno && Q[a].n > Q[z].n || P.bus && Q[a].n < Q[z].n) && Q[a].x > 0 && Q[z].x < 0, `portiere ${a} e ${z} diverse o dal lato sbagliato`);
   Lay.doors.forEach(([z0, z1], k) => { const q = Q[2 + k * 2]; if (q) si(q.z0 > z0 - 0.03 && q.z1 < z1 + 0.05, `portiera ${2 + k * 2}: z ${f3(q.z0)}..${f3(q.z1)}, piani ${f3(z0)}..${f3(z1)}`); if (q && !P.aperta) si(q.v > 0, `portiera ${2 + k * 2} senza vetro`); });
   // senza tetto c'è solo il parabrezza; a due posti dietro può esserci lamiera, o lamelle
   for (const k of ['W', ...(P.aperta ? [] : ['S+', 'S-']), ...(P.panel || P.bed || P.aperta || m.att.posti === 2 ? [] : ['R', 'Q+', 'Q-'])]) si(lastre.has(k), `manca la lastra ${k} (${LASTRE[k[0]]})`);

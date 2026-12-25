@@ -69,10 +69,11 @@ def corsia(P, Z, S, yf, zr, larga, pelle, fianco):   # corriera (js/cabin.js): p
 def abitacolo(P, Z, I, hi, larga=.74, coda=None, pelle=lambda x, z: 9., fianco=None, posti=5, aperta=False, colori=None, pareti=None):   # Z a specchio, I interi. pareti=(z davanti, z dietro): una cabina corta, dove i piedi e la parete dei sedili non vanno oltre. posti: 2 niente divano; aperta: le pareti le fa la vasca (tools/auto.py). coda: dove finisce il bagagliaio (z); pelle: quota della lamiera sopra (x, z); fianco: semilarghezza a (y, z), per il tramezzo delle furgonette
     C.update({**BASE, **{k: v for k, v in (colori or {}).items() if k in BASE}}); S, W = posto(P), volante(P); yd = cruscotto(P); yf = max(P['y0'] + .1, S['h'] - .3); F = P['L'] / 2; zr = -F + (P['eC'] + P['eD']) / 2 + .10 if coda is None else coda; zt = S['zf'] + .24
     if pareti: zt = min(zt, pareti[0]); S['parete'] = pareti[1]
+    if P.get('bus'): zt = min(zt, F - .14)   # i piedi restano dietro la faccia
     basso = lambda z: min(pelle(x, z) for x in (larga, larga * .8, larga * .6, larga * .4, larga * .2, 0.)) - .03   # sotto il cofano, anche dove in mezzo scende
     b = dict(pm=8); lam = lambda T, c: Z.add(T, col=c, **b)
     Z.quad((0, yf, zt), (larga, yf, zt), (larga, yf, S['z'] - .75), (0, yf, S['z'] - .75), col=C['fondo'], **b); yt = min(yd, basso(zt)); Z.quad((0, yf, zt), (0, yt, zt), (larga, yt, zt), (larga, yf, zt), col=C['fondo'], **b)
-    d0, d1 = S['zf'] - .24, S['zf'] + .22; d1 = min(d1, pareti[0]) if pareti and P.get('cargo') else d1; cuscino(Z, [(d1, min(yd - .02, basso(d1))), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, C['plancia'], hi=False)
+    d0, d1 = S['zf'] - .24, S['zf'] + .22; d1 = min(d1, pareti[0]) if pareti and P.get('cargo') else min(d1, F - .16) if P.get('bus') else d1; cuscino(Z, [(d1, min(yd - .02, basso(d1))), (d0 + .10, yd), (d0 + .02, yd - .03), (d0, yd - .09), (d0 + .07, yd - .24), (d1, yd - .26)], 0, larga, C['plancia'], hi=False)
     if not P.get('bus'): g = [(S['zf'] - .16, yf), (S['zf'] - .16, yd - .16), (S['zf'] - .40, yf + .19), (S['z'] - .30, yf + .17), (S['z'] - .30, yf)][::-1]; cuscino(Z, g, 0, .105, C['plancia'], hi=False)   # tunnel fra i sedili
     sw = stringi(P['W'] * .56, .4, .52); C['fitto'] = hi; (guscio if C['sportivi'] else sedile)(I if P.get('bus') else Z, S['x'], S['h'], S['z'], sw, S['rec'], hi, yf)
     if C['sportivi']:   # plancia a due colori, bocchette tonde, tunnel foderato

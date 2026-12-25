@@ -38,7 +38,7 @@
 #   muso_ap, coda_ap, fianco_ap (paracolpi: giu negativo = sporge), cofano_ap (questa nella lontana c'è sempre, se non ha solo='minuti' o lontana=0): aperture e finiture; solo: si disegna quando il livello ha quella voce ('minuti' guidata, 'fuga' guidata e vicina, 'lontana', con lontana=1, solo da lontano: una livrea in una macchia sola); i contorni si danno con q, curva, ovale, copie (Auto.giri); dentro: stecche, pali, ombra, rombi=(largo, alto, filo): rete a rombi (col: il colore del filo)
 #     vicina=1: nel modello vicino le stecche e i pali ci sono tutti, e una voce con solo='minuti' (i rombi di una rete) c'è anche lì: sono figure posate sul fondo, senza tagliare la lamiera, due triangoli per rombo
 #   clad=dict(largo, sporge, col, quadro) e barre=dict(z, dentro, alte, larghe, spesse, col; lontana=0: non nella lontana): come sono fatti archi e barre, quando la forma ha clad e rails
-#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli); paratia=z: una parete scura di traverso, che chiude la vista da un passaruota all'altro
+#   guidata, vicina, lontana=dict(...): voci di LIVELLI diverse per questa forma (più dettaglio o meno); in più piatta=True nella lontana: prese e griglie senza pareti (una trentina di triangoli); paratia=z: una parete scura di traverso, che chiude la vista da un passaruota all'altro; vetro=[(x, metri dal muso)...]: punti in più dentro il parabrezza (un vetro grande coi bordi che girano: senza, da lontano riflette a spicchi)
 #   portellone_fuga=1: il filo del portellone si vede anche in alto, dal tetto ai fanali (serve a chi non ha l'alettone)
 #   ala, tergilunotto, antenna, scarico, sportellino, alette: chi non li ha non li scrive (o None). Un terminale di scarico con vicina=1 c'è anche nel modello vicino (le sportive, che da dietro si riconoscono da lì)
 # Voci per le forme basse, a coda spiovente, a tre volumi e senza tetto (tutte facoltative; chi non le scrive resta com'era):
@@ -566,7 +566,7 @@ class Auto:
         pa = unisci(s.cv[::-1], s.asse(s.cv[0][2], s.vs[0][2], S, (zz[i],) if i else ()), s.vs, s.pi[::-1]); f = Falda(S, AL, pa, (1, .8), pm=0, col=LUCIDO, centro=True); s.semina(f, AL, X, np.arange(round(S.F - P['dB'] - .11, 4), S.F - P['dA'] + .19, .15 * n), .05 * n)
         x1 = np.linspace(0, 1, 16); zb = P['dA'] + .045; k = lambda x: T['vetro_curva'] * (x / P['W'])**2; xa = np.interp(S.F - zb - .10, s.pi[::-1, 2], s.pi[::-1, 0]) - .026; b = S.punto(AL, np.stack([xa * x1, S.F - zb - k(xa * x1)], 1)); t = s.vs[-1]; xt = t[0] - .022; c = S.punto(AL, np.stack([xt * x1, s.zv + .024 - k(xt * x1)], 1)); m = s.pi; m = m[(m[:, 2] < b[-1][2] - .02) & (m[:, 2] > c[-1][2] + .02)] - [.024, 0, 0]; m = S.punto(AL, m[:, [0, 2]]) if len(m) else m
         if K['minuti']: f.regione(np.concatenate([s.cv[:-1], S.punto(AL, np.stack([xa * x1, S.F - zb + .018 - k(xa * x1)], 1))[::-1]]), col=NERO)
-        if K.get('lontana'): f = Falda(S, AL, pa, (1, .8), pm=10, col=VETRO, centro=True); f.fai(s.Z)
+        if K.get('lontana'): f = Falda(S, AL, pa, (1, .8), pm=10, col=VETRO, centro=True); K.get('vetro') and f.punti(S.punto(AL, [(x, S.F - d) for x, d in K['vetro']])); f.fai(s.Z)
         else:
             s.vb = b; f.regione(unisci(s.sf(b), m, s.sf(c)[::-1]), pm=10, col=VETRO)
             if K['minuti']: g = S.punto(AL, np.stack([(xt - .012) * x1, s.zv + .024 + .115 - k(xt * x1)], 1)); f.linea(s.sf(g))
