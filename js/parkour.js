@@ -7,9 +7,9 @@
 //   oltre, se le mani arrivano al bordo saltando: resta appeso; avanti o salto si tira su, indietro si lascia, di lato si sposta.
 // Le pose sono procedurali, da pose chiave scritte nel sistema del bordo: mani e caviglie hanno posizioni nel mondo e le ossa ci
 // arrivano da sole (cinematica inversa), col corpo nuovo e col «Classico». Solo per il protagonista: gli altri Walker non cambiano.
-import { VEHICLES, headRoom } from './vehicles.js?v=gt68';
-import { quandoAuto } from './auto.js?v=gt68';
-import { legTo, handTo } from './occupants.js?v=gt68';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt69';
+import { quandoAuto } from './auto.js?v=gt69';
+import { legTo, handTo } from './occupants.js?v=gt69';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const INF = Infinity, R = 0.3, GR = 9.8;

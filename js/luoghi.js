@@ -9,11 +9,11 @@
 // fai disegna i pezzi in più nella mesh dei muri del riquadro (colori lineari nei vertici): nessuna chiamata di disegno e
 // nessuno shader in più. S = { quad(a, b, c, d, col), tri(a, b, c, col), prism, post, ground(x, z), lin(0xrrggbb), coll, t, d,
 // lato(b, q) -> { a, b, u, n, L } (estremi, direzione lungo il lato, normale verso fuori, lunghezza), scatola(o, u, n, s0, s1, t0, t1, y0, y1, col) }
-import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt68';
-import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt68';
-import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt68';
-import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt68';
-import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt68';
+import { PORTO, LONTANI as PORTO_LONTANI, OGGETTI, murata } from './luoghi_porto.js?v=gt69';
+import { CENTRO, CENTRO_PUNTI } from './luoghi_centro.js?v=gt69';
+import { PAESI, PAESI_PUNTI, PAESI_LONTANI } from './luoghi_paesi.js?v=gt69';
+import { SUPERIORE, SUPERIORE_PUNTI, SUPERIORE_LONTANI } from './luoghi_superiore.js?v=gt69';
+import { CAPO, CAPO_PUNTI, CAPO_LONTANI } from './luoghi_capo.js?v=gt69';
 
 export { murata };   // colore delle muraglie di fortezza (0 = non farle)
 const TUTTI = { ...PORTO, ...CENTRO, ...PAESI, ...SUPERIORE, ...CAPO };

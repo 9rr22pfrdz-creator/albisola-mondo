@@ -5,13 +5,13 @@
 // torna com'era. I capi comprati restano suoi (G.wardrobe) e in ogni negozio di vestiti li rimette gratis («Il tuo guardaroba»).
 // L'aspetto passa solo dall'API di js/look.js (C.preview prova, C.wear tiene e salva).
 import * as THREE from 'three';
-import { Room, Person, board, plant, pick, span, shade, rng } from './rooms.js?v=gt68';
-import { makeHero } from './foot.js?v=gt68';
-import { GENTE } from './gente.js?v=gt68';
-import { Figura, lookWear } from './figura.js?v=gt68';
-import { Mirror } from './mirror.js?v=gt68';
-import { LAMPS } from './daynight.js?v=gt68';
-import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt68';
+import { Room, Person, board, plant, pick, span, shade, rng } from './rooms.js?v=gt69';
+import { makeHero } from './foot.js?v=gt69';
+import { GENTE } from './gente.js?v=gt69';
+import { Figura, lookWear } from './figura.js?v=gt69';
+import { Mirror } from './mirror.js?v=gt69';
+import { LAMPS } from './daynight.js?v=gt69';
+import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt69';
 
 // ---------------------------------------------------------------- cosa vende ogni tipo di negozio
 // n: nome del tipo; x: ricarico sui prezzi del catalogo; sell: capi per posto (top, bottom, shoes, hat, glasses);

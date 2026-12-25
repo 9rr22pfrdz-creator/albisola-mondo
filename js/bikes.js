@@ -3,8 +3,8 @@
 // colore e attributo pm (1 vernice, 0 dettagli, 2 faro, 3 fanale), così valgono materiale, istanze, luci e danni.
 // Il pilota (casco, giubbotto, braccia sul manubrio) c'è solo nei mezzi del traffico.
 import * as THREE from 'three';
-import { lin } from './models.js?v=gt68';
-import { segnaRuota } from './ruote.js?v=gt68';
+import { lin } from './models.js?v=gt69';
+import { segnaRuota } from './ruote.js?v=gt69';
 
 const PAINT = '#ffffff', DARK = '#17181a', GREY = '#4a4d52', METAL = '#a9adb2', GLASS = '#2a343c', SEAT = '#151515', LAMP = '#fffbe8', TAIL = '#c01414';
 const JACKETS = ['#202327', '#3a4250', '#6b2a24', '#2f4a32', '#c9c4b8', '#1d3557'], HELMETS = ['#e8e8e4', '#151618', '#b81d1d', '#1f4fa0', '#d8b21c'];
