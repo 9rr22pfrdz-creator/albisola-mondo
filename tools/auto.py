@@ -712,7 +712,10 @@ class Auto:
             return p + [(b, 0)]
         fuori = [(X - d, y) for y, d in gole(c['cava'], yb, y1)]; L = lambda q, z: [(x, y, z) for x, y in q]
         Z.rete([L(fuori, z0), L(fuori, z1)], liscia=25, **tinta); orlo = [(X, y1), (X - sp, y1)]; Z.rete([L(orlo, z0), L(orlo, z1)], **tinta)   # sponda di lato, orlo
-        Z.rete([L([(X - sp, y1), (X - sp, y0)], z0), L([(X - sp, y1), (X - sp, y0)], z1 - sp)], buio=.72, **tinta); Z.quad((0, y0, z0), (0, y0, z1 - sp), (X - sp, y0, z1 - sp), (X - sp, y0, z0), col=c['dentro'], buio=.70)   # dentro: la vernice consumata
+        Z.rete([L([(X - sp, y1), (X - sp, y0)], z0), L([(X - sp, y1), (X - sp, y0)], z1 - sp)], buio=.72, **tinta)   # dentro: la vernice consumata
+        gx, gz = np.linspace(0, X - sp, 2 if lo else 5), np.linspace(z0, z1 - sp, 2 if lo else 7)   # il piano a riquadri: l'ombra si calcola ai vertici, e con due triangoli soli diventava due spicchi
+        for a, b in zip(gx, gx[1:]):
+            for u, v in zip(gz, gz[1:]): Z.quad((a, y0, u), (a, y0, v), (b, y0, v), (b, y0, u), col=c['dentro'], buio=.70)
         Z.quad((0, yb, z1), (X, yb, z1), (X, y1, z1), (0, y1, z1), buio=.8, **tinta); Z.quad((0, y1, z1 - sp), (0, y1, z1), (X, y1, z1), (X, y1, z1 - sp), **tinta); Z.quad((X - sp, y0, z1 - sp), (0, y0, z1 - sp), (0, y1, z1 - sp), (X - sp, y1, z1 - sp), buio=.72, **tinta)   # sponda davanti
         Z.quad((X, yb, z0), (X - sp - e, yb, z0), (X - sp - e, y1, z0), (X, y1, z0), **tinta); Z.quad((0, yb, z0), (X, yb, z0), (X, yb, z1), (0, yb, z1), col=SOTTO, buio=.6)   # testa della sponda, sotto
         x = X - sp - 2 * e; zt = z0 - .002; t = [(y, zt + d) for y, d in gole(c['cava'], yb + e, y1)]; Z.rete([[(0, y, z) for y, z in t], [(x, y, z) for y, z in t]], liscia=25, pez=7, **tinta); Z.quad((0, y1, zt), (0, y1, zt + sp), (x, y1, zt + sp), (x, y1, zt), pez=7, **tinta); Z.quad((0, y0, zt + sp), (x, y0, zt + sp), (x, y1, zt + sp), (0, y1, zt + sp), pez=7, buio=.72, **tinta)   # sponda dietro
