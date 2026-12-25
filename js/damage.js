@@ -526,11 +526,14 @@ export class Dmg {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.boundingSphere.radius += max; const m = new THREE.Mesh(g, mat); G.add(m); (this.unders || (this.unders = [])).push(m);
       const e = { m, rest: g.attributes.position.array.slice(), toG: I, toM: I, col: null, max, sotto: true }; for (const d of this.dents) this.dent(...d, e); this.def.push(e);
     };
+    // (gt68) i vetri dei fari restano sulla scocca: lì attorno il guscio arretra di 3 cm e mezzo invece di 20, se no il faro resta sospeso
+    const F = [], w = new THREE.Vector3(); for (const c of G.children) { if (!c.userData.lente || !c.geometry.attributes.position) continue; const q = c.geometry.attributes.position, ix = c.geometry.index; c.updateMatrix(); for (let i = 0, n = ix ? ix.count : q.count; i < n; i++) { w.fromBufferAttribute(q, ix ? ix.getX(i) : i).applyMatrix4(c.matrix); if (w.z * s > 0) F.push(w.x, w.y); } }
+    const vicino = (x, y) => { let m = 9; for (let i = 0; i < F.length; i += 2) { const h = (F[i] - x) ** 2 + (F[i + 1] - y) ** 2; if (h < m) m = h; } const t = clamp((Math.sqrt(m) - 0.02) / 0.12, 0, 1); return t * t * (3 - 2 * t); };
     const bordo = new Map();   // per fette di 10 cm di larghezza, quanto sporge il paraurti alla quota della traversa
     for (const e of this.def.slice()) {
       if (e.small || e.m.parent !== p.piv) continue;
       const pm = e.m.geometry.attributes.pm.array, T = e.toG.elements, r = e.rest, pos = [];
-      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } pos.push(x * 0.93, 0.42 + (y - 0.42) * 0.88, z + (z0 - z) * 0.10 - s * 0.20); }
+      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } const k1 = F.length ? vicino(x, y) : 1, k0 = 1 - k1; pos.push(x * (0.93 * k1 + k0), (0.42 + (y - 0.42) * 0.88) * k1 + y * k0, (z + (z0 - z) * 0.10 - s * 0.20) * k1 + (z - s * 0.035) * k0); }
       if (pos.length) monta(pos, GUSCIO, 0.24);
     }
     const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, X = [-0.6, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.6], pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
