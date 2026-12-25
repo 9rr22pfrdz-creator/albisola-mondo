@@ -53,7 +53,7 @@ TRATTI = {
         coda_ap=(), fianco_ap=(), tergilunotto=None, antenna=None, scarico=[dict(x=-.55, y=.352, z=.075, r=.024, giu=.08, libero=1)], sportellino=None,
         cassone=dict(chiude=-.212, cabina=.895, pareti=(1.205, -.20), letto=dict(viste=(.9, -1.2), da=-.262, orlo=1.092, angolo=.040, giu_angolo=.660, sponda=(.700, .612), spessa=.045, piano=.655, vasca=(.38, .545, .860), dentro=None, nervi=7, fondo=.400,
             coda=[(.05, .165), (.28, .160), (.38, .135), (.42, .020), (.46, 0), (.55, .002), (.578, .012), (.592, .062), (.610, .086), (.70, .090), (.90, .091), (1.05, .092), (1.10, .098), (1.2, .12)], coda_curva=(.012, 2.4),
-            coda_giunto=150, coda_fuga=(.030, -.080), coda_paraurti=[('r', .700, .600), ('r', .82, .600)], targa_post=dict(y=.505, tasca=[('r', 0, .572), ('r', .290, .572, .015), ('r', .290, .436, .015), ('r', 0, .436)], pm=0, col=NERO, giu=.006),
+            coda_piega=dict(y=1.046, alto=.014, fondo=0), coda_giunto=150, coda_fuga=(.030, -.080), coda_paraurti=[('r', .700, .600), ('r', .82, .600)], targa_post=dict(y=.505, tasca=[('r', 0, .572), ('r', .290, .572, .015), ('r', .290, .436, .015), ('r', 0, .436)], pm=0, col=NERO, giu=.006),
             fanali=[dict(q=[('r', .714, .930, .010), ('f', -2.362, .930, .010), ('f', -2.362, .690, .010), ('r', .714, .690, .010)], pezzo=0, col=(120, 10, 14), sporge=.010, strisce=[   # tre vetri uno sull'altro
                 dict(q=[('r', .722, .922, .004), ('f', -2.370, .922, .004), ('f', -2.370, .850, .004), ('r', .722, .850, .004)], col=(212, 102, 22), pm=20),
                 dict(q=[('r', .722, .842, .004), ('f', -2.370, .842, .004), ('f', -2.370, .768, .004), ('r', .722, .768, .004)], col=(228, 28, 34)),
