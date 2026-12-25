@@ -8,7 +8,7 @@
 // Qui si legge il file e si montano le geometrie: tre livelli (guidata; vicina, per la sosta e il traffico; lontana), le ruote, la tabella
 // dell'altezza interna e i punti di attacco delle elaborazioni. Il file ha mezza auto: l'altra metà nasce a specchio.
 // Le geometrie sono indicizzate e finiscono coi vetri (userData.gStart: primo indice dei vetri); userData.pz dice di ogni triangolo a quale
-// pezzo dei danni appartiene (0 scocca, 1 cofano, 2-5 portiere, 6-7 paraurti, 8 portellone), così js/damage.js non deve tagliare niente.
+// pezzo dei danni appartiene (0 scocca, 1 cofano, 2-5 portiere, 6-7 paraurti, 8 portellone; con due battenti 8 il sinistro e 9 il destro), così js/damage.js non deve tagliare niente.
 import * as THREE from 'three';
 import { segnaRuota } from './ruote.js?v=gt67';
 
@@ -116,8 +116,9 @@ function blocco(b, scala, F = FILE) {   // le viste sui dati di un pezzo del fil
 const SPECCHIO = [0, 1, 3, 2, 5, 4, 6, 7, 8];
 // E: elenco di { b blocco, s specchiato, t [x, y, z] spostamento, kx, kr scale di lato e di raggio (ruote), rim colore del cerchio, asse: è una ruota
 // col centro in t (js/ruote.js), fermo:
-// niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14, 16) → attributo pm (js/models.js, GLASS_PM)
-function monta(E, vetri) {
+// niente pezzo }. Prima tutti i triangoli opachi, poi tutti i vetri. vetri: codice del file (10-14, 16) → attributo pm (js/models.js, GLASS_PM).
+// due: dietro ci sono due battenti (att.pezzi.baule.battenti), e quello che nel file è il pezzo 8 si divide in mezzo
+function monta(E, vetri, due) {
   let nv = 0, ni = 0; for (const e of E) { nv += e.b.nv * 2; ni += e.b.ni; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), pm = new Float32Array(nv), bui = new Float32Array(nv), idx = new Uint32Array(ni), pz = new Uint8Array(ni / 3), ruo = E.some((e) => e.asse) ? new Int16Array(nv * 4) : null;
   let v = 0, i = 0, g = 0, gv = 0;
@@ -126,7 +127,7 @@ function monta(E, vetri) {
     for (const { b, s, t = [0, 0, 0], kx = 1, kr = 1, rim = null, fermo, asse } of E) {
       const a = giro ? b.g0 : 0, z = giro ? b.ni : b.g0, visto = new Int32Array(b.nv).fill(-1), sx = s ? -1 : 1;
       for (let q = a; q < z; q += 3) {
-        const pez = b.pez[b.idx[q]]; pz[i / 3] = fermo ? 0 : s ? SPECCHIO[pez] : pez;
+        const pez = b.pez[b.idx[q]]; pz[i / 3] = fermo ? 0 : due && pez === 8 ? (sx * (b.pos[b.idx[q] * 3] + b.pos[b.idx[q + 1] * 3] + b.pos[b.idx[q + 2] * 3]) < 0 ? 9 : 8) : s ? SPECCHIO[pez] : pez;
         for (let c = 0; c < 3; c++) {
           const j = b.idx[q + (s ? 2 - c : c)]; let k = visto[j];
           if (k < 0) {
@@ -174,10 +175,10 @@ export function pinzaAuto(m, P, side, post = false) { const R = FILE.H.ruote[m.r
 // scocca di un livello, o di quello sotto finché il suo file non c'è. guidata: da sola (ruote e alettone di serie sono oggetti a parte); vicina e
 // lontana: tutto in un pezzo. La lontana non ha le portiere divise: chi la guida intanto le ha tagliate sulle misure, come quelle del generatore (js/damage.js)
 export function scoccaAuto(m, P, liv, vetri) {
-  const c = migliore(m, liv); if (liv === 'guidata') { const g = monta(gruppo(c.L.corpo, m.scala, c.F), vetri); if (c.liv === 'lontana') delete g.userData.pz; return g; }
+  const c = migliore(m, liv), due = !!(m.att.pezzi.baule || {}).battenti; if (liv === 'guidata') { const g = monta(gruppo(c.L.corpo, m.scala, c.F), vetri, due); if (c.liv === 'lontana') delete g.userData.pz; return g; }
   const E = [...gruppo(c.L.corpo, m.scala, c.F), ...gruppo(c.L.parti && c.L.parti.ala, m.scala, c.F)], D = disegnoR(m, c.liv);
   for (const [z, a] of [[P.L / 2 - P.fa, 'ant'], [P.ra - P.L / 2, 'post']]) for (const s of [1, -1]) E.push(ruotaE(m, P, D, s, null, [s * assiDi(m, P)[a], P.wr, z], a === 'post'));
-  const g = monta(E, vetri); return c.liv === 'lontana' ? lampada(g, m) : g;
+  const g = monta(E, vetri, due); return c.liv === 'lontana' ? lampada(g, m) : g;
 }
 // (gt68) da lontano un faro chiaro è il suo contorno pieno di un grigio solo: acceso tutto, di notte era un pannello bianco, mentre da vicino si
 // accendono lenti e strisce. Qui gli si scrive nel codice (2.4-2.5) quanto è larga dalla mezzeria la sua lampada: js/models.js accende lì attorno e

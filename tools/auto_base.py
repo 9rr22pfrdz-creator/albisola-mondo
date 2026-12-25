@@ -33,13 +33,14 @@ def smin(a, b, r, m=2.3):
 # ---- viste: come si proietta un punto del piano sulla superficie. a3: piano -> raggio (origine, direzione verso dentro); a2: punto -> piano
 class Vista:
     avanti = 0.   # da dietro: di quanto si parte più avanti, per una coda che finisce a metà macchina (tratto `cassone`)
+    cima = 2.4   # dall'alto: da che quota si parte (di più per i tetti rialzati)
     def __init__(s, tipo, c=0.): s.t = tipo; s.c, s.l = c if isinstance(c, tuple) else (c, 2.2); s.fronte, s.dietro = s.c > 0, s.c < 0   # l: quanto sono lunghi i raggi del giro (di più, se l'asse sta lontano dal muso)
     def raggio(s, q):
         u, v = np.asarray(q, float).T; o = np.zeros(len(u)); i = np.ones(len(u))
         if s.t == 'fianco': return np.stack([o + 1.3, v, u], 1), np.stack([-i, o, o], 1), 1.3      # (z, y)
         if s.t == 'davanti': return np.stack([u, v, o + 3.5], 1), np.stack([o, o, -i], 1), 3.
         if s.t == 'dietro': return np.stack([u, v, o - 3.5 + s.avanti], 1), np.stack([o, o, i], 1), 3.
-        if s.t == 'alto': return np.stack([u, o + 2.4, v], 1), np.stack([o, -i, o], 1), 2.2          # (x, z)
+        if s.t == 'alto': return np.stack([u, o + s.cima, v], 1), np.stack([o, -i, o], 1), s.cima - .2          # (x, z)
         if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * s.l, -d, s.l   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
     def a2(s, p):
         x, y, z = np.asarray(p, float).T
@@ -63,6 +64,10 @@ class Pelle:
                 if ok.all(): return P
         if not ok.all() and not vuoto: raise ValueError(f'raggio a vuoto ({vista.t}): {q[~ok][:4].tolist()}')
         return np.where(ok[:, None], o + d * hi[:, None], np.nan)
+    def dentro(s, P, d=.003):   # quanto dentro il triangolo si prende la normale di un vertice: 3 mm; attorno allo spigolo vivo fra fianco e coda (voce angolo di un livello) 16, perché il contorno gli passa a un centimetro e la normale presa lì guarderebbe dall'altra parte
+        if getattr(s, 'rientro', 0): return np.full(np.shape(P)[:-1] + (1,), s.rientro if d else 0.)   # rientro: così tanto per tutti i vertici
+        if not getattr(s, 'vivo', 0): return d
+        x, y, z = np.moveaxis(np.asarray(P, float), -1, 0); x = np.abs(x); q = (np.abs(z - s.retro(x, y)) < .035) * 1 + (np.abs(s.largo(y, z) - x) < .035) + (np.abs(s.sopra(x, z) - y) < .035) * getattr(s, 'vivo_alto', 0); return np.where(q > 1, .016 + .008 * getattr(s, 'vivo_alto', 0), d)[..., None]   # vivo_alto: anche lungo l'orlo del cassone
     def normale(s, p, h=.0015):
         x, y, z = np.asarray(p, float).T; g = -np.stack([s.G(x + h, y, z) - s.G(x - h, y, z), s.G(x, y + h, z) - s.G(x, y - h, z), s.G(x, y, z + h) - s.G(x, y, z - h)], 1)
         return g / np.maximum(np.linalg.norm(g, axis=1), 1e-12)[:, None]
@@ -256,7 +261,7 @@ class Falda:
             um = uv[e].mean(1); m = S.punto(s.v, um, vuoto=True); d = np.linalg.norm(m - P3[e].mean(1), axis=1); k = d > s.corda
             if s.torce and prova < 4:
                 g = ~np.isnan(m).any(1); l = np.linalg.norm(P3[e[:, 1]] - P3[e[:, 0]], axis=1); g &= (l > .055) & (distanza(np.nan_to_num(m), A3, B3) > .016); w = np.zeros(len(e))
-                if g.any(): na, nb, nm = [s.normale(q) for q in (P3[e[g, 0]], P3[e[g, 1]], m[g])]; q = na + nb; q /= np.linalg.norm(q, axis=1)[:, None]; w[g] = np.degrees(np.arccos(np.clip((q * nm).sum(1), -1, 1)))
+                if g.any(): qa, qb = [P3[e[g, i]] + (m[g] - P3[e[g, i]]) * 2 / l[g][:, None] * S.dentro(P3[e[g, i]], 0) for i in (0, 1)]; na, nb, nm = [s.normale(q) for q in (qa, qb, m[g])]; q = na + nb; q /= np.linalg.norm(q, axis=1)[:, None]; w[g] = np.degrees(np.arccos(np.clip((q * nm).sum(1), -1, 1)))
                 k |= w > s.torce
             k &= ~(d > .02 + .5 * np.linalg.norm(P3[e[:, 1]] - P3[e[:, 0]], axis=1))   # il punto di mezzo è scappato oltre il profilo, su un'altra parte della scocca (dal fianco al parabrezza): farebbe una punta
             if not k.any() or prova == 4: break
@@ -276,7 +281,7 @@ class Falda:
             for j in np.unique(w[w > 0]):
                 if R[j]['pm'] == 0 or r['pm'] == 17 and R[j]['pm'] not in (1, 15): R.append(dict(r, pm=0, **(dict(col=R[j]['col'], giu=R[j]['giu']) if r['pm'] != 17 else dict(da=i)))); rid[k[w == j]] = len(R) - 1
         # verso dei triangoli: fuori secondo la normale della superficie
-        p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; u = uv[f]; u = (u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 1, 1] - u[:, 0, 1]) * (u[:, 2, 0] - u[:, 0, 0]); x = np.linalg.norm(nf, axis=1); m = x > 2e-5; x = x < 2e-6; w[x] = (u[x] < 0) ^ bool(np.median(w[m] ^ (u[m] < 0)) > .5) if m.any() else w[x]; f[w] = f[w][:, ::-1]; p = P3[f]   # una scheggia non ha un verso suo: prende quello delle altre
+        p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; u = uv[f]; u = (u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 1, 1] - u[:, 0, 1]) * (u[:, 2, 0] - u[:, 0, 0]); x = np.linalg.norm(nf, axis=1); m = x > 2e-5; x = x < 2e-6 if not getattr(S, 'versi', 0) else x < 9; w[x] = (u[x] < 0) ^ bool(np.median(w[m] ^ (u[m] < 0)) > .5) if m.any() else w[x]; f[w] = f[w][:, ::-1]; p = P3[f]   # una scheggia non ha un verso suo: prende quello delle altre
         # normali per spigolo prese appena dentro il triangolo: sulle pieghe si dividono, altrove si fondono
         cc = p.mean(1, keepdims=True); d = cc - p; d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-9)
         hh = np.full(p.shape[:2], S.liscia)
@@ -285,12 +290,12 @@ class Falda:
                 e = b - a; L = np.linalg.norm(e); e = e / max(L, 1e-9); w = P3 - a; t = np.clip(w @ e, 0, L); k = (np.linalg.norm(w - t[:, None] * e, axis=1) < 6e-4)[f]
                 hh[k] = .0015
                 if k.any(): q = (cc - p)[k]; q = q - (q @ e)[:, None] * e; d[k] = q / np.maximum(np.linalg.norm(q, axis=1), 1e-9)[:, None] * .85
-        ns = s.normale((p + d * .003).reshape(-1, 3), largo=hh.ravel()).reshape(-1, 3, 3); n0 = s.normale(P3, largo=S.liscia); fuse = {}
+        q = S.dentro(p); q = q if np.ndim(q) == 0 else np.minimum(q, np.maximum(.003, .7 * np.linalg.norm(cc - p, axis=2, keepdims=True))); ns = s.normale((p + d * q).reshape(-1, 3), largo=hh.ravel()).reshape(-1, 3, 3); n0 = s.normale(P3, largo=S.liscia); lato = np.ravel(S.dentro(P3) * np.ones((len(P3), 1))) > .003; fuse = {}
         for t in range(len(f)):
             for j in range(3): fuse.setdefault(int(f[t, j]), []).append((t, j))
         for v, L in fuse.items():
             while L:
-                a0 = ns[L[0][0], L[0][1]]; g1 = [(t, j) for t, j in L if ns[t, j] @ a0 > .985]; L = [q for q in L if q not in g1]; m = n0[v] if not L and len(g1) == len(fuse[v]) else sum(ns[t, j] for t, j in g1); m = m / np.linalg.norm(m)
+                a0 = ns[L[0][0], L[0][1]]; g1 = [(t, j) for t, j in L if ns[t, j] @ a0 > .985]; L = [q for q in L if q not in g1]; m = n0[v] if not L and len(g1) == len(fuse[v]) and not lato[v] else sum(ns[t, j] for t, j in g1); m = m / np.linalg.norm(m)
                 for t, j in g1: ns[t, j] = m
         if s.centro: q = np.abs(p[:, :, 0]) < 1e-6; ns[q, 0] = 0; ns /= np.linalg.norm(ns, axis=2, keepdims=True); p[q, 0] = 0
         giu = np.stack([r['giu'](P3) if callable(r['giu']) else np.full(len(P3), float(r['giu'])) for r in R]); nv_ = S.normale(P3); ond = s.piega(P3) if s.onde else np.zeros(len(P3))
