@@ -93,9 +93,13 @@ TRATTI['virgola_3'] = variante(TRATTI['morbida'],
 # furgonetta: dietro la porta il finestrino è di lamiera, stampato nel fianco; paraurti, specchi e maniglie di plastica nera, cerchi di ferro
 TRATTI['virgola_f'] = variante(TRATTI['virgola_3'],
     fianco_ap=[dict(q=[('f', -1.10, 1.100, .05), ('f', -.59, 1.070, .03), ('f', -.59, 1.374, .03), ('f', -1.18, 1.338, .05)], pm=1, col=BIANCO, giu=.010, muro=BIANCO, mpm=1)],
-    muso_ap=[dict(q=[('d', 0, .610), ('d', .48, .598, .06), ('d', .60, .640, .05), ('f', 1.42, .705), ('f', 1.30, .600), ('f', 1.30, .165), ('d', 0, .165)], col=PLAST, lontana=1), *TRATTI['virgola_3']['muso_ap'][1:3]],
-    faro_dentro=dict(fondo='cromo', giu=.040, pezzi=[   # il più povero: una parabola sola e la freccia nella fascia sotto
-        dict(t='parabola', p=(.612, .768), r=.076), dict(t='zona', linea=[('d', .42, .706), ('d', .55, .680, .15), ('d', .72, .704, .15), ('f', 1.45, .790)], lato='giu', fondo='ambra', giu=.010)]),
+    # il paraurti è un pezzo solo di plastica nera, in piedi, un centimetro e mezzo davanti alla lamiera: il gradino gira tutto il muso e sale verso la ruota, e il nero finisce lì
+    muso=[(.12, .13), (.17, .062), (.21, .026), (.27, .002), (.35, -.012), (.44, -.016), (.52, -.013), (.56, -.004), (.58, .014), (.63, .036), (.68, .07), (.73, .12), (.8, .22), (.92, .45)], muso_angolo=[(.2, .17), (.5, .19), (.8, .28), (1.1, .31), (1.5, .35)],
+    muso_pianta=TRATTI['morbida']['muso_pianta'], muso_spigoli=[dict(p=[(0, .566), (.4, .572), (.62, .600), (.84, .655)], forte=.024, su=.012, giu=.12)],
+    muso_ap=[dict(q=[('d', 0, .579), ('d', .40, .585, .05), ('d', .62, .613, .05), ('d', .80, .657), ('f', 1.42, .668, .05), ('f', 1.29, .590), ('f', 1.29, .165), ('d', 0, .165)], col=PLAST, lontana=1),
+        dict(q=[('d', 0, .388), ('d', .46, .394, .03), ('d', .58, .378, .03), ('d', .53, .290, .04), ('d', 0, .278)], col=BOCCA, giu=.030, ombra=.85, lontana=1, stecche=[(.312, .012), (.350, .012)], scol=GRIGLIA)], targa_ant=(.492, .055),
+    fari=[dict(q=[('d', .44, .655, .03), ('t', .5, 1.765, .1), ('t', .585, 1.668, .15), ('t', .700, 1.425, .09), ('f', 1.46, .748, .06), ('d', .735, .685, .08), ('d', .57, .628, .06)], fondo='cromo', giu=.036, pezzi=[   # il più povero: una parabola sola e la freccia nella fascia sotto
+        dict(t='parabola', p=(.622, .708), r=.052, lontana=1), dict(t='zona', linea=[('d', .42, .652), ('d', .57, .652, .15), ('d', .74, .705, .15), ('f', 1.42, .790)], lato='giu', fondo='ambra', giu=.010)])],
     coda_ap=[dict(q=[('r', 0, .676), ('r', .55, .676), ('r', .66, .732), ('f', -1.80, .740), ('f', -1.52, .600), ('f', -1.52, .165), ('r', 0, .165)], col=PLAST, lontana=1), *TRATTI['morbida']['coda_ap'][1:]],
     targa_post=dict(col=NERO), maniglia_col=NERO, specchio=dict(col=PLAST), sottoporta=(.262, .256), ruota='ferro_scuro')
 # faccia sua: muso corto col becco in tinta che scende su una presa ovale, tre trattini di luce, vetri più grandi, fanali ad ala piegata sotto il lunotto
