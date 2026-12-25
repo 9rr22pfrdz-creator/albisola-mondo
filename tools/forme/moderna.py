@@ -16,15 +16,23 @@ CERCHI = {
 TRATTI = {
     'moderna': dict(
         base=dict(y0=.155, hr=1.43), vetro_lontano=0,
-        guidata=dict(torce=2.6, file=(.26, .34, .42, .52, .62, .72, .80, .88, .96)),   # la porta dietro sta fra la cintura che sale e il parafango largo: file più fitte, se no il riflesso si spezza
+        guidata=dict(torce=2.6, file=(.26, .34, .42, .52, .62, .72, .80, .88, .96), muso=(.215, .25, .30, .35, .40, .45, .50, .545, .585, .625, .66, .70, .74, .78, .82, .86)),   # la porta dietro sta fra la cintura che sale e il parafango largo: file più fitte, se no il riflesso si spezza
         cintura=[(-1.95, 1.115), (-1.3, 1.068), (-.7, 1.012), (-.1, .968), (.5, .938), (1.0, .915), (2.0, .85)],
         fianco=[(.13, .865), (.17, .912), (.215, .950), (.26, .968), (.31, .972), (.37, .970), (.46, .977), (.58, .992), (.70, 1.0), (.80, .997), (.87, .983), (.93, .958), (1.0, .920), (1.06, .884), (1.2, .808), (1.35, .720), (1.47, .645), (1.65, .53)],
         pianta=[(-2.025, .93), (-1.7, .985), (-1.35, 1.0), (-.7, .986), (0, .980), (.6, .985), (1.15, .990), (1.5, .966), (1.8, .915), (2.025, .85)],
         pianta_alta=[(-2.0, .74), (-1.6, .845), (-1.2, .920), (-.6, .978), (0, 1.0), (.5, .985), (1.0, .95), (1.5, .90)],
-        muso=[(.12, .21), (.16, .135), (.20, .075), (.26, .032), (.34, .010), (.44, 0), (.54, 0), (.62, .008), (.68, .022), (.73, .042), (.78, .078), (.84, .150), (.92, .30)],
-        muso_curva=.205, muso_angolo=[(.2, .28), (.5, .34), (.8, .36)],
-        cofano=[(0, .665), (.05, .728), (.11, .780), (.20, .826), (.36, .872), (.60, .913), (.85, .941), (1.03, .957), (1.3, .985)],
-        cofano_bombe=.078, nervatura=dict(davanti=.30, dietro=.60, alta=.014),
+        # la prua: una chiglia stretta in mezzo e due ali che scappano; a mezza faccia una mensola ad ali di gabbiano, bassa nel mezzo e alta verso i fari, sotto cui il paraurti è pieno; il labbro del cofano fa ombra sulla fascia nera
+        muso=[(.12, .15), (.16, .075), (.2, .03), (.26, .006), (.33, 0), (.42, .002), (.5, .008), (.56, .018), (.62, .034), (.68, .046), (.73, .058), (.78, .088), (.84, .16), (.92, .31)],
+        muso_curva=(.03, 2), muso_angolo=[(.2, .16), (.5, .18), (.8, .22)],
+        muso_pianta=[
+            (.24, [(0, 0, .12), (.3, .02, .05), (.7, .115, .08), (.88, .27)]), (.5, [(0, 0, .16), (.26, .016, .05), (.7, .135, .08), (.88, .3)]),
+            (.68, [(0, -.024, .05), (.15, .012, .03), (.66, .14, .08), (.86, .34)]), (.8, [(0, -.02, .06), (.17, .016, .05), (.62, .15, .08), (.86, .38)])],
+        muso_spigoli=[
+            dict(p=[(0, .574), (.16, .596), (.42, .64), (.8, .662)], forte=.028, su=.016, giu=.2, sfuma=.1),
+            dict(p=[(0, .772), (.16, .764), (.42, .772), (.66, .83), (.8, .876)], forte=.018, su=.09, giu=.014),
+            dict(p=[(0, .234), (.5, .24), (.84, .29)], forte=.012, su=.05, giu=.03)],
+        cofano=[(0, .69), (.05, .75), (.11, .793), (.2, .834), (.36, .876), (.6, .913), (.85, .941), (1.03, .957), (1.3, .985)],
+        cofano_bombe=.078, nervatura=dict(davanti=.12, dietro=.596, alta=.02, alta_vetro=.014),
         tetto=[(.80, .848), (1.02, .953), (1.25, 1.066), (1.5, 1.186), (1.75, 1.307), (1.95, 1.381), (2.15, 1.419), (2.4, 1.436), (2.6, 1.434), (2.85, 1.419), (3.1, 1.394), (3.3, 1.364), (3.5, 1.330), (4.05, 1.21)],
         tetto_bombe=.052, vetro_curva=.18,
         coda=[(.12, .24), (.17, .155), (.22, .09), (.30, .038), (.42, .006), (.52, 0), (.58, .008), (.66, .032), (.74, .052), (.84, .070), (.92, .090), (.98, .116), (1.04, .168), (1.2, .340), (1.34, .490), (1.5, .66)],
@@ -35,11 +43,14 @@ TRATTI = {
         piega=dict(z=[(-1.0, .530), (-.4, .490), (.2, .455), (.8, .425)], forte=.014, da=-1.35, a=1.10),
         solchi=[dict(z=[(-1.95, .950), (-1.3, .935), (-.7, .895), (0, .86)], forte=.026, alto=.090, da=-2.3, a=.10, sfuma=1.1)],
         fondo=.178,
-        # il faro è un cuneo: basso accanto alla fascia, alto e tagliato di sbieco sul parafango
-        cofano_filo=dict(d=[(.86, .072), (1.0, .076), (1.20, .078), (1.43, .082)], punti=[('t', .640, 1.605, .08), ('t', .540, 1.752, .10), ('t', .43, 1.864, .02), ('t', .22, 1.906, .2), ('t', 0, 1.918)], punta=1.43, angolo=('t', .43, 1.864)),
+        cofano_filo=dict(d=[(.86, .072), (1.0, .076), (1.20, .078), (1.46, .084)], punti=[('t', .692, 1.500, .05), ('t', .655, 1.575, .08), ('t', .555, 1.715, .08), ('t', .420, 1.808, .05), ('t', .22, 1.868, .2), ('t', 0, 1.888)], punta=1.46, angolo=('t', .420, 1.808)),
         montante=[(-2, .080), (0, .078), (.25, .054), (.9, .054)],
-        faro=[('f', 1.60, .690, .035), ('d', .70, .660, .10), ('d', .425, .690, .010)],
-        faro_giunto=0, muso_giunto=50,
+        faro=None, muso_giunto=50, muso_fuga=(.012, 0, .024),
+        # il faro è un cuneo posato sulla mensola: basso accanto alla fascia, la coda alta sul parafango sotto il labbro del cofano. Verso il centro nero, come la fascia; fuori cromato, con la lente in piedi sul confine e l'angolo di vetro chiaro; la luce entra dalla fascia, scende di un gradino e passa sotto la lente
+        fari=[dict(q=[('d', .42, .742, .01), ('d', .6, .778, .06), ('f', 1.565, .828, .015), ('f', 1.69, .728, .06), ('d', .72, .690, .05), ('d', .56, .664, .05), ('d', .42, .672, .01)], giu=.036, fondo='cromo', lontano=(206, 208, 211), pezzi=[   # lontano: resta cromo anche nel modello lontano, se no di notte si accende tutto
+            dict(t='zona', linea=[('d', .556, .62), ('d', .600, .85)], lato='dentro', fondo='nero', giu=.034, lontana=1),
+            dict(t='lente', p=(.652, .752), r=.040, lontana=1), dict(t='zona', linea=[('f', 1.70, .64), ('f', 1.61, .86)], lato='fuori', fondo='chiara', giu=.008),
+            dict(t='guida', linea=[('d', .432, .716), ('d', .578, .726, .005), ('d', .568, .686, .005), ('d', .725, .708)], largo=.012)])],
         fanale=[('r', .612, .835, .02), ('r', .70, .822, .06), ('f', -1.84, .826, .05), ('f', -1.66, .895, .03), ('f', -1.80, .962, .08)],
         portellone=[('r', .560, 1.290), ('r', .640, 1.14, .1), ('r', .660, 1.04, .06), ('r', .640, .965)], portellone_giu=[('r', .590, .720, .06), ('r', .560, .630, .05), ('r', .40, .612, .1), ('r', 0, .608)],
         fanale_giunto=2, coda_giunto=122,
@@ -51,15 +62,10 @@ TRATTI = {
         specchio=dict(p=(.945, .990, .69), l=(.205, .145, .165), col=LUCIDO),
         muso_ap=[
             dict(q=[('d', 0, .212), ('d', .5, .212), ('f', 1.46, .222), ('f', 1.46, .155), ('d', 0, .155)], col=PLAST, tutto=1),
-            dict(q=[('d', 0, .744), ('d', .11, .745), ('d', .27, .750, .25), ('d', .4265, .757), ('d', .4265, .691), ('d', .25, .674, .25), ('d', 0, .662)], col=LUCIDO, giu=.012, lontana=1, stecche=[(.729, .009)], scol=METALLO),   # il listello prosegue nella luce del faro
-            dict(q=[('d', 0, .760), ('d', .112, .760, .008), ('d', .094, .648, .018), ('d', 0, .643)], pm=1, mpm=1, col=BIANCO, giu=-.006, lontana=1),
-            dict(q=[('d', 0, .490), ('d', .52, .482, .05), ('d', .70, .425, .05), ('d', .715, .345, .05), ('d', .56, .258, .06), ('d', 0, .250)], col=BOCCA, giu=.030, ombra=.85, lontana=1, fendi=(.635, .372, .040), stecche=[(.292, .012), (.332, .012), (.372, .012), (.412, .012), (.452, .012)], scol=GRIGLIA, fino=.565),
+            dict(q=[('d', 0, .743), ('d', .16, .738, .1), ('d', .30, .742, .2), ('d', .4165, .739), ('d', .4165, .673), ('d', .28, .646, .2), ('d', .16, .624, .1), ('d', 0, .604)], col=LUCIDO, giu=.012, lontana=1, stecche=[(.712, .009)], scol=METALLO),   # l'ala nera segue la mensola, e il suo listello prosegue nella luce del faro
+            dict(q=[('d', 0, .743), ('d', .070, .740, .006), ('d', .050, .628, .016), ('d', 0, .614)], pm=1, mpm=1, col=BIANCO, giu=-.006, lontana=1),
+            dict(q=[('d', 0, .482), ('d', .36, .484, .2), ('d', .56, .494, .1), ('d', .715, .512, .035), ('d', .735, .440, .05), ('d', .62, .325, .08), ('d', .36, .264, .1), ('d', 0, .256)], col=BOCCA, giu=.030, ombra=.85, lontana=1, fendi=(.655, .430, .038), stecche=[(.334, .012), (.374, .012), (.414, .012), (.454, .012)], scol=GRIGLIA, fino=.575),
         ], targa_ant=(.420, .055),
-        # verso il centro nero, come la fascia; fuori cromato, con la lente in piedi sul confine e l'angolo di vetro chiaro; la luce entra dalla fascia, scende di un gradino e passa sotto la lente
-        faro_dentro=dict(giu=.036, fondo='cromo', lontano=(206, 208, 211), pezzi=[   # lontano: resta cromo anche nel modello lontano, se no di notte si accende tutto
-            dict(t='zona', linea=[('d', .566, .66), ('d', .612, .85)], lato='dentro', fondo='nero', giu=.034, lontana=1),
-            dict(t='lente', p=(.668, .768), r=.044, lontana=1), dict(t='zona', linea=[('f', 1.655, .67), ('f', 1.535, .82)], lato='fuori', fondo='chiara', giu=.008),
-            dict(t='guida', lontana=1, linea=[('d', .434, .729), ('d', .584, .736, .005), ('d', .574, .690, .005), ('d', .765, .696)], largo=.012)]),
         coda_ap=[
             dict(q=[('r', 0, .548), ('r', .34, .545, .06), ('r', .50, .440, .08), ('r', .68, .345, .05), ('r', .74, .155), ('r', 0, .155)], col=PLAST, giu=.012, lontana=1),
             dict(q=[('r', .11, .905, .004), ('r', .46, .905), ('r', .46, .872), ('r', .11, .872, .004)], col=LUCIDO, giu=.006, vicina=1),
