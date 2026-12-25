@@ -56,7 +56,7 @@ class Riporti:
             if k in via: continue
             g = np.concatenate([g, [[0, g[0][1], g[0][2]]]]); s.metti(a, np.array([(g[-1], g[i], g[i + 1])[::e] for i in range(len(g) - 2)]))
         if 'y' not in via: s.metti(a, [((0, y0, z0) + d, (X, y0, z0) + d, (X, y0, z1) + d), ((0, y0, z0) + d, (X, y0, z1) + d, (0, y0, z1) + d)], col=a.get('sotto', SOTTO))
-    def lastra(s, a, d): p = np.array(a['p'], float) + d; T = np.array([(p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1)]); s.metti(a, T); a.get('doppia') and s.metti(a, T[:, ::-1])
+    def lastra(s, a, d): p = np.array(a['p'], float) + d; T = np.array([(p[0], p[i], p[i + 1]) for i in range(1, len(p) - 1)]); n = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0]); n = n / np.linalg.norm(n) * .003 if a.get('doppia') else 0 * n; s.metti(a, T + n); a.get('doppia') and s.metti(a, T[:, ::-1] - n)
     def tubo(s, a, d):
         P = np.array(a['p'], float) + d; r = a['r']; r, r2 = r if isinstance(r, tuple) else (r, r); m = a.get('lati', (6, 4)); m = 3 if s.lo else m[0 if s.hi else 1]; G = []; gi = a.get('giro'); n = len(P); su = np.array(a.get('su', (0, 1., 0)))
         for i, p in enumerate(P):
