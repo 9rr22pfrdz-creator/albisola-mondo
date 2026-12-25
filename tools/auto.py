@@ -825,7 +825,7 @@ class Auto:
         for con, D in L: s.un_faro(f, con, {**base, **D}, con is L[0][0] and bool(T.get('faro')))
     def un_faro(s, f, con, L, unito):
         if L.get('pezzi') is not None: return auto_fari.faro(s, f, con, L, unito)   # fatto a pezzi (tools/auto_fari.py): lenti, guide di luce, cubetti, lamelle, vetri rigati, palpebre
-        K = s.K; p = L['proiettori']; s.fari_.append(s.S.punto(DA, [(p[0][0], s.q(p[0][1]))])[0] if p else con.mean(0)); unito and f.pezzo(con, 0)
+        K = s.K; p = L['proiettori']; s.fari_.append(s.S.punto(DA, [(p[0][0], s.q(p[0][1]))])[0] if p else con.mean(0)); f.pezzo(con, L.get('pezzo', 0))
         if K.get('lontana'): f.regione(con, pm=2, col=L.get('lontano') or ((150, 153, 158) if sum(L['fondo']) > 300 else (70, 72, 76))); return
         hi = K['pareti']; f.regione(con, col=FUGA if hi else FILO); c1 = s.dentro_(con, .0045 if hi else .008, s.VM); g = L['giu'] * (1 if hi else .55)
         if hi: f.regione(c1, col=L.get('filo', METALLO), giu=.002); f.regione(s.dentro_(con, .0095, s.VM), pm=2 if sum(L['fondo']) > 300 else 0, col=L['fondo'], giu=g, muro=dict(col=L['muro'], buio=.85))
