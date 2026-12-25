@@ -59,7 +59,7 @@ TRATTI = {
         sottoporta=(.232, .222),
         specchio=dict(p=(.965, 1.025, .76), l=(.205, .145, .165)),
         muso_ap=[
-            dict(q=[('d', 0, .187), ('d', .55, .192), ('d', .80, .220), ('f', 1.70, .238), ('f', 1.56, .155), ('d', 0, .155)], col=PLAST, tutto=1),
+            dict(q=[('d', 0, .187), ('d', .55, .192), ('d', .80, .220), ('f', 1.70, .234), ('f', 1.50, .234), ('f', 1.50, .155), ('d', 0, .155)], col=PLAST, tutto=1),
             dict(q=[('d', 0, .574), ('d', .30, .577, .15), ('d', .402, .587, .012), ('d', .384, .511, .025), ('d', .30, .502, .15), ('d', 0, .500)], col=BOCCA, giu=.030, ombra=.7, lontana=1, stecche=[(.538, .010)], scol=METALLO),   # la feritoia, all'ombra della punta
             dict(q=[('d', 0, .352), ('d', .428, .356, .03), ('d', .446, .278, .03), ('d', 0, .272)], col=BOCCA, giu=.032, ombra=.8, lontana=1, stecche=[(.299, .012), (.328, .012)], scol=GRIGLIA, fino=.44),
             # la virgola del fendinebbia, scavata nella guancia: la punta sale verso l'arco
