@@ -88,8 +88,8 @@ export const provvisorio = (P) => { const m = autoDi(P); return m ? LIVELLI.inde
 // un modello guidabile fatto quando era `bozza` provvisorio: chiede quello che gli manca, prima la vicina che pesa un quarto, e dice se adesso c'è di meglio
 export function daRifare(P, bozza, da = 0) { if (bozza > 1) chiediVicina(P, da); chiediGuidata(P, bozza > 1 ? da + 0.5 : da); return provvisorio(P) < bozza; }
 // le guidate che nessuno usa da cinque minuti se ne vanno (con le geometrie e i pezzi dei danni: quandoGuidata). (gt68) E mai più di `tetto` tutte insieme:
-// oltre, una per chiamata, quella ferma da più tempo, purché da mezzo minuto (chi è appena passato può tornare). Ognuna pesa 2-3 MB nella scheda grafica
-const FERMA = 30e3; let TETTO = 24;
+// oltre, una per chiamata, quella ferma da più tempo, purché da venti secondi (chi è appena passato può tornare). Ognuna pesa 2-3 MB nella scheda grafica
+const FERMA = 20e3; let TETTO = 24;
 export const tettoGuidate = (n) => { TETTO = n; };
 const buttaGuidata = (c) => { const k = c.slice(2); RICH.delete(c); for (const [n, g] of FILE.g) if (n.endsWith('|g|' + k)) { g.dispose(); FILE.g.delete(n); } avvisa(CAMBI.g, k); };
 export function liberaGuidate() {
