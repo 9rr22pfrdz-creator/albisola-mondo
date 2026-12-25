@@ -53,8 +53,7 @@ TRATTI = {
             dict(q=[('d', 0, .212), ('d', .5, .212), ('f', 1.50, .222), ('f', 1.50, .165), ('d', 0, .165)], col=PLAST, tutto=1),
             dict(q=[('d', 0, .680), ('d', .28, .680, .05), ('d', .385, .674, .01), ('d', .398, .650, .01), ('d', .28, .642, .05), ('d', 0, .641)], col=BOCCA, giu=.016, ombra=.6, stecche=[(.661, .007)], scol=METALLO),   # sopra il becco solo una fessura
             dict(q=[('d', 0, .520), ('d', .280, .516, .02), ('d', .345, .420, .05), ('d', .470, .340, .04), ('d', .462, .292, .03), ('d', .38, .272, .05), ('d', 0, .268)], col=BOCCA, giu=.032, ombra=.85, lontana=1, stecche=[(.300, .012), (.332, .012), (.364, .012)], scol=GRIGLIA),
-            dict(q=[('d', 0, .516), ('d', .270, .512, .01), ('d', .270, .394, .01), ('d', 0, .394)], col=PLAST, giu=.010, solo='minuti'),
-            dict(q=[('d', .565, .438, .03), ('d', .70, .468, .03), ('d', .770, .464, .03), ('d', .766, .402, .03), ('d', .68, .350, .04), ('d', .590, .326, .04)], col=BOCCA, giu=.024, ombra=.8, lontana=1, fendi=(.678, .407, .036)),
+            dict(q=[('d', .565, .438, .03), ('d', .770, .468, .03), ('d', .766, .402), ('d', .68, .350, .04), ('d', .590, .326)], col=BOCCA, giu=.024, ombra=.8, lontana=1, fendi=(.678, .407, .036)),
         ], targa_ant=(.453, .055),
         # faro: incassato, col fondo chiaro, due parabole a conca con la lampada, la freccia arancio nella punta; sopra, un vetro bombato
         fari=[dict(q=VELA, giu=.030, fondo=(206, 208, 211), muro=(112, 115, 119), proiettori=[(.648, .722, .050), (.532, .672, .034)], strisce=[
@@ -72,7 +71,7 @@ TRATTI = {
         tergilunotto=dict(y=1.096, su=.02, l=.36), antenna=-1.43, scarico=[dict(x=-.46, y=.246, z=.050, r=.026, giu=.25)], sportellino=(-1.44, .955, .066),
         ruota='razze10', larga_ruota=.205, ruota_dentro=.108, luce=.042,
         ala=dict(x=.545, davanti=.10, lungo=.14, scende=.018, h=.026, sotto=1.345, stop=.15),
-        vicina=dict(corda=.030, torce=10, tol=.009, passo=2.2, arco=12, stecche=2, anelli=(.030, .075, .135, .21), piega=(-.030, -.085), muso=(.30, .46, .57, .76)),   # la prima auto disegnata è più fitta delle altre: chi parte da qui mette vicina=None
+        vicina=dict(corda=.030, torce=10, tol=.009, passo=2.2, arco=12, stecche=2, anelli=(.030, .075, .135, .21), piega=(-.030, -.085), muso=(.34, .50)),   # la prima auto disegnata è più fitta delle altre: chi parte da qui mette vicina=None
         guidata=dict(muso=(.215, .25, .31, .38, .46, .54, .69, .78)),   # le file di punti fra gli spigoli del muso: dove c'è già uno spigolo non servono
         ),
 }
@@ -95,10 +94,9 @@ TRATTI['utilitaria_s'] = variante(TRATTI['utilitaria'],
         dict(q=[('d', 0, .208), ('d', .56, .208), ('f', 1.50, .232), ('f', 1.50, .165), ('d', 0, .165)], col=LUCIDO, tutto=1),
         dict(q=[('d', 0, .222), ('d', .56, .222), ('f', 1.56, .240), ('f', 1.56, .229), ('d', .56, .210), ('d', 0, .210)], col=ROSSO, solo='fuga'),
         dict(q=[('d', 0, .681), ('d', .28, .681, .05), ('d', .388, .675, .01), ('d', .400, .649, .01), ('d', .28, .641, .05), ('d', 0, .640)], col=LUCIDO, giu=.012, lontana=1),
-        dict(q=[('d', 0, .530), ('d', .330, .524, .02), ('d', .372, .432, .02), ('d', 0, .426)], col=BOCCA, giu=.030, ombra=.85, stecche=[(.460, .011), (.494, .011)], scol=GRIGLIA),   # piccola quella sopra, con la targa
+        dict(q=[('d', 0, .530), ('d', .330, .524, .02), ('d', .372, .432, .02), ('d', 0, .426)], col=BOCCA, giu=.030, ombra=.85, stecche=[(.477, .013)], scol=GRIGLIA),   # piccola quella sopra, con la targa
         dict(q=[('d', 0, .394), ('d', .425, .390, .02), ('d', .474, .266, .03), ('d', 0, .256)], col=BOCCA, giu=.036, ombra=.85, lontana=1, stecche=[(.306, .013), (.346, .013)], scol=GRIGLIA),   # larga e bassa quella fra i denti
-        dict(q=[('d', .552, .450, .025), ('d', .70, .468, .03), ('d', .805, .480, .03), ('d', .805, .322, .04), ('d', .72, .264, .03), ('d', .588, .252, .03)], col=LUCIDO, solo='fuga'),   # la presa: un bordo sottile, il vano e due lamelle vere
-        dict(q=[('d', .562, .441, .02), ('d', .70, .459, .03), ('d', .795, .471, .03), ('d', .795, .328, .04), ('d', .72, .273, .03), ('d', .597, .261, .03)], col=BOCCA, giu=.034, ombra=.8, lontana=1, stecche=[(.325, .013), (.392, .013)], scol=GRIGLIA, fino=.728),
+        dict(q=[('d', .558, .444, .02), ('d', .800, .475, .03), ('d', .800, .326, .04), ('d', .72, .269, .03), ('d', .593, .257, .02)], col=BOCCA, giu=.034, ombra=.8, lontana=1, stecche=[(.325, .013), (.392, .013)], scol=GRIGLIA, fino=.728),   # la presa: il vano e due lamelle vere
         dict(q=[('d', .738, .446), ('d', .760, .449), ('d', .760, .328), ('d', .738, .312)], pm=2, col=LAMPADA, giu=.010, solo='fuga'),
     ], targa_ant=(.478, .055),
     fari=[dict(q=VELA, giu=.030, fondo=(30, 31, 34), muro=(40, 41, 45), filo=(96, 99, 104), pezzi=[   # scuro: due lenti e una lama di luce che segue tutto il bordo basso, la freccia in punta
