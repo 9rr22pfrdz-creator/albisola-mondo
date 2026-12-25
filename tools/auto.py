@@ -785,14 +785,14 @@ class Auto:
             Z.rete([A(x1 + .004, R - .014), A(x1, R), A(x0, R)], liscia=40, **g); Z.rete([A(x0, R - .004), A(x1 - .004, R - .004), A(x1 + .003, R - .014)], liscia=40, buio=.5, col=VANO)
         if c['luci']:   # lampade quadre su una staffa sotto la sponda: rosso dentro, arancio fuori
             a, b, u, v = c['luci']; u, v = s.q(u), s.q(v); w = a + (b - a) * .62; s.fanali_.append(np.array([(a + b) / 2, (u + v) / 2, z0]))
-            if lo: Z.quad((b, u, z0), (a, u, z0), (a, v, z0), (b, v, z0), pm=3, col=(170, 16, 22))
+            if lo: k = max(0, yb - v); Z.quad((b, u + k, z0), (a, u + k, z0), (a, v + k, z0), (b, v + k, z0), pm=3, col=(170, 16, 22))   # senza staffa: accostate al cassone, se no da lontano restano a mezz'aria
             else:
                 mattone(a - .008, b + .008, u - .008, v + .008, z0 + .004, z0 + .055, col=PLAST); mattone((a + b) / 2 - .012, (a + b) / 2 + .012, v, yb + .001, z0 + .02, z0 + .04, col=c['ferro'])
                 for i, j, pm, col in c['vetri_luci'] or ((0, .62, 3, (196, 20, 28)), (.62, 1, 20, (208, 98, 20))): mattone(a + (b - a) * i + .003 * (i > 0), a + (b - a) * j - .003 * (j < 1), u, v, z0 - .006, z0 + .006, pm=pm, col=col, pez=0)
         if c['ganci'] and K['fuga']:   # i due ganci che tengono su la sponda
             x = c['ganci']; mattone(x, x + .022, y1 - .085, y1 + .010, zt - .014, zt + .002, col=METALLO, pez=ps)
         y = s.q(c['targa']); h = .055; q = lambda x0, x1, ya, yb_, d, **k: Z.quad((x1, ya, z0 - d), (x0, ya, z0 - d), (x0, yb_, z0 - d), (x1, yb_, z0 - d), **k); s.targa_p = np.array([0, y, z0])   # targa sotto la sponda, su un lamierino
-        if lo: q(0, .26, y - h, y + h, 0, col=(210, 212, 210))
+        if lo: y = max(y, yb - h); q(0, .26, y - h, y + h, 0, col=(210, 212, 210))
         else: mattone(0, .268, y - h - .008, y + h + .008, z0 + .002, z0 + .010, col=PLAST); mattone(.10, .13, y, yb + .001, z0 + .010, z0 + .022, col=c['ferro']); q(0, .216, y - h, y + h, 0, col=TARGA); q(.216, .260, y - h, y + h, 0, col=(34, 66, 140)); s.segni(y, lambda x0, x1, ya, yb_, col: s.I.quad((x1, ya, z0 - .0035), (x0, ya, z0 - .0035), (x0, yb_, z0 - .0035), (x1, yb_, z0 - .0035), col=col, pez=0))
         for q in c.get('scatole', ()):
             if len(q) < 8 or K.get(q[7]): mattone(*q[:2], s.q(q[2]), s.q(q[3]), *sorted(q[4:6]), col=q[6], pez=q[8] if len(q) > 8 else 0)
