@@ -130,7 +130,7 @@ function controlla(v) {
       if (!(Math.abs(Math.hypot(n[i], n[i + 1], n[i + 2]) - 1) < 0.01)) nn++; if (!(c[i] >= 0 && c[i] <= 1.001) || !(p[i] === p[i])) cc++; }
     const s = g.userData.gStart ?? g.index.count, a = new THREE.Vector3(), q = new THREE.Vector3(), I = g.index.array;
     for (const t of faccie(g)) {
-      const gl = t.pm.map(vetro); if (gl.some((x) => x !== (t.i >= s))) ord++; for (const x of t.pm) if (![0, 0.25, 1, 1.25, 2, 2.25, 3, 4, 5, 8].includes(x) && !vetri.some((w) => Math.abs(w - x) < 1e-4)) cod.add(x);
+      const gl = t.pm.map(vetro); if (gl.some((x) => x !== (t.i >= s))) ord++; for (const x of t.pm) if (![0, 0.25, 1, 1.25, 2, 2.25, 3, 4, 5, 8].includes(x) && !vetri.some((w) => Math.abs(w - x) < 1e-4) && !(k === 'lontana' && x > 2.4 && x < 2.5)) cod.add(x);   // 2.4-2.5: il faro intero della lontana (lampada, js/auto.js)
       a.set(t.P[1][0] - t.P[0][0], t.P[1][1] - t.P[0][1], t.P[1][2] - t.P[0][2]); q.set(t.P[2][0] - t.P[0][0], t.P[2][1] - t.P[0][1], t.P[2][2] - t.P[0][2]); a.cross(q); if (a.length() < 1e-9) { nul++; continue; }
       const j = I[t.i] * 3, k2 = I[t.i + 1] * 3, k3 = I[t.i + 2] * 3; tot++; if (a.x * (n[j] + n[k2] + n[k3]) + a.y * (n[j + 1] + n[k2 + 1] + n[k3 + 1]) + a.z * (n[j + 2] + n[k2 + 2] + n[k3 + 2]) < 0) rov++;
     }
