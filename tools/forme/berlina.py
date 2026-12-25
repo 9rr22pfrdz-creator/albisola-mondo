@@ -57,7 +57,7 @@ TRATTI = {
         fari=[dict(q=FARO, fondo='cromo', giu=.034, pezzi=[
             dict(t='zona', linea=[('d', .575, .62), ('d', .600, .82)], lato='fuori', fondo='nero'),
             dict(t='lente', p=(.514, .688), rx=.040, ry=.034, quadro=5), dict(t='lente', p=(.650, .693), rx=.040, ry=.034, quadro=5, lontana=1),
-            dict(t='zona', linea=[('f', 2.130, .640), ('f', 2.095, .748)], lato='fuori', fondo='chiara', giu=.014),
+            dict(t='zona', linea=[('f', 2.130, .640), ('f', 2.095, .748)], lato='fuori', fondo='antracite', giu=.016),   # dietro lo spigolo il faro si fa scuro, e gira sul fianco come una lama
             dict(t='guida', lungo=(('d', .440, .625), ('f', 1.960, .738), ('d', .60, .630)), dentro=.011, largo=.012)])],
         coda_ap=[
             dict(q=[('r', 0, .292), ('r', .62, .292, .04), ('r', .76, .252, .03), ('f', -1.95, .222, .03), ('f', -1.50, .218), ('f', -1.50, .15), ('r', 0, .15)], col=PLAST, lontana=1),
@@ -112,7 +112,7 @@ TRATTI['volante'] = variante(B, vetri=dict(filo=None), muso_ap=senza(grigie(B['m
         dict(q=[('f', .95, .53), ('f', -1.0, .53), ('f', -1.10, .800), ('f', .98, .745)], col=BLU, solo='lontana', lontana=1)],
     cofano_ap=[dict(q=[('t', .360, 1.10), ('t', .455, 1.10), ('t', .405, 2.200), ('t', .200, 2.226)], col=BLU, solo='fuga')],
     fari=[dict(q=FARO, fondo='antracite', giu=.030, pezzi=[
-        dict(t='zona', linea=[('f', 2.130, .640), ('f', 2.095, .748)], lato='fuori', fondo='chiara', giu=.014),
+        dict(t='zona', linea=[('f', 2.130, .640), ('f', 2.095, .748)], lato='fuori', fondo='fumo', giu=.014),
         dict(t='lente', p=(.515, .689), r=.040), dict(t='lente', p=(.645, .694), r=.040, lontana=1),
         dict(t='guida', lungo=(('d', .440, .625), ('f', 1.960, .738), ('d', .60, .630)), dentro=.011, largo=.012)])],
     barra_luci=dict(z=-.20, x=.52, alta=.060, luce=.014, lunga=.24), ruota='ferro_berlina', larga_ruota=.22, lontana=dict(tol=.052))
