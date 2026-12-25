@@ -276,7 +276,7 @@ class Falda:
             for j in np.unique(w[w > 0]):
                 if R[j]['pm'] == 0 or r['pm'] == 17 and R[j]['pm'] not in (1, 15): R.append(dict(r, pm=0, **(dict(col=R[j]['col'], giu=R[j]['giu']) if r['pm'] != 17 else dict(da=i)))); rid[k[w == j]] = len(R) - 1
         # verso dei triangoli: fuori secondo la normale della superficie
-        p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; u = uv[f]; u = (u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 1, 1] - u[:, 0, 1]) * (u[:, 2, 0] - u[:, 0, 0]); x = np.linalg.norm(nf, axis=1); m = x > 2e-5; x = x < 2e-6; w[x] = (u[x] < 0) ^ bool(np.median(w[m] ^ (u[m] < 0)) > .5) if m.any() else w[x]; f[w] = f[w][:, ::-1]; p = P3[f]   # una scheggia non ha un verso suo: prende quello delle altre
+        p = P3[f]; g = S.normale(p.mean(1)); nf = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]); w = (nf * g).sum(1) < 0; u = uv[f]; u = (u[:, 1, 0] - u[:, 0, 0]) * (u[:, 2, 1] - u[:, 0, 1]) - (u[:, 1, 1] - u[:, 0, 1]) * (u[:, 2, 0] - u[:, 0, 0]); x = np.linalg.norm(nf, axis=1); m = x > 2e-5; x = x < 2e-6 if not getattr(S, 'versi', 0) else x < 9; w[x] = (u[x] < 0) ^ bool(np.median(w[m] ^ (u[m] < 0)) > .5) if m.any() else w[x]; f[w] = f[w][:, ::-1]; p = P3[f]   # una scheggia non ha un verso suo: prende quello delle altre
         # normali per spigolo prese appena dentro il triangolo: sulle pieghe si dividono, altrove si fondono
         cc = p.mean(1, keepdims=True); d = cc - p; d /= np.maximum(np.linalg.norm(d, axis=2, keepdims=True), 1e-9)
         hh = np.full(p.shape[:2], S.liscia)
