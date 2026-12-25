@@ -310,7 +310,7 @@ export class Campi {
     S.g.attributes.position.needsUpdate = true; S.g.attributes.normal.needsUpdate = true;
   }
 
-  // un oggetto per materiale, per preparare gli shader prima che servano (warmShaders)
+  // un oggetto per materiale, per preparare gli shader prima che servano (js/provini.js)
   scorte(geo) { if (!this.L.length) return []; SPOT = SPOT || lightMaterial('#ffffff', 0.55); return [...[this.solido, this.vetri, this.testiMat, SPOT].map((m) => new THREE.Mesh(geo, m)), new THREE.Points(geo, luciMat())]; }
   // cam = { x, y, z } o [x, y, z]; h = altezza dello schermo in pixel veri (per la grandezza delle luci)
   update(dt, cam, h) {

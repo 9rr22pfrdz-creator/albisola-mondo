@@ -44,6 +44,8 @@ export class Pickups {
     this.glowGeo = new THREE.CircleGeometry(0.6, 20).rotateX(-Math.PI / 2);
     for (const k in this.K) this.K[k].gmat = new THREE.MeshBasicMaterial({ color: this.K[k].glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
+  // (gt67) un oggetto per tipo, per la prova degli shader (js/provini.js)
+  scorte() { const G = new THREE.Group(); for (const k of ['health', 'armor']) { const K = this.K[k]; G.add(new THREE.Mesh(K.geo, K.mat), new THREE.Mesh(this.glowGeo, K.gmat)); G.children[G.children.length - 2].castShadow = true; } return G; }
   // ---- dove: per ogni riquadro caricato, una volta
   scan(t) {
     t._pk = true; const W = this.world, out = [];

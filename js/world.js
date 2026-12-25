@@ -11,10 +11,11 @@ import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleC
 import { autoDi } from './auto.js?v=gt67';
 import { tintaIstanza } from './tinte.js?v=gt67';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt67';
-import { PorticoBuilder } from './portici.js?v=gt67';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt67';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt67';
 import { garageRoom } from './workshop.js?v=gt67';
 import { pendenza } from './ombre.js?v=gt67';
+import { campione } from './provini.js?v=gt67';
 import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt67';
 import { Lontano } from './lontano.js?v=gt67';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt67';
@@ -1540,6 +1541,15 @@ export class World {
     }
   }
 
+  // (gt67) un campione di ogni combinazione di materiale e attributi che si incontra nei riquadri, comprese quelle rare (gallerie, ponti, portici, moli,
+  // piscine): si provano sulla schermata d'inizio (js/provini.js) e la scheda grafica non le scopre a 130 all'ora
+  campioni() {
+    const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
+    for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C, 'rc'], [M.porWall, B + K, 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
+      [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [M.lampLight || (M.lampLight = lightMaterial('#ffffff', 1)), P + C + U], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N],
+      [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
+    return G;
+  }
   matTunnel() { return this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill')); }
   matLampada() { return this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide })); }
 

@@ -18,6 +18,7 @@ import { Traffic } from './traffic.js?v=gt67';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt67';
 import { ballo, Spinta } from './urti.js?v=gt67';
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni } from './damage.js?v=gt67';
+import { Provini, campione } from './provini.js?v=gt67';
 import { Scalda } from './scalda.js?v=gt67'; import * as LAV from './lavori.js?v=gt67';
 import { passoUniti } from './uniti.js?v=gt67';   // il tempo del fotogramma e i lavori a tappe (gt67)
 import { FX, Flames } from './fx.js?v=gt67';
@@ -931,9 +932,9 @@ quandoGuidata((mod) => { for (const v of diForma(mod)) if (haGuidata(v.P)) LAV.m
 const SCALDA = new Scalda(scene), PRONTE = new Set(), montata = (k) => PRONTE.has(k) && haDrive(k) && danniPronti(k);
 function* monta(k) {
   yield* driveGeoA(k); yield;
-  const M = driveModel(k, 0x808080); M.veh = k; try { yield; while (!preparaDanni(k, 0.8, M)) yield; for (const [g, vettori] of geoDanni(M)) SCALDA.metti(g, vettori); PRONTE.add(k); } finally { freeCarMat(M.mat); }
+  const M = driveModel(k, 0x808080); M.veh = k; try { yield; while (!preparaDanni(k, 0.8, M)) yield; for (const [g, vettori] of geoDanni(M)) SCALDA.metti(g, vettori); provaAuto(M); PRONTE.add(k); } finally { freeCarMat(M.mat); }
 }
-const mia = (M) => { if (!M.pronta) LAV.metti(function* () { while (!preparaDanni(M.veh ?? VEH.maestrale, 0.8, M)) yield; for (const [g, vettori] of geoDanni(M)) SCALDA.metti(g, vettori); M.pronta = true; }, 0, 'mia'); };   // la Maestrale e i velivoli hanno un modello loro
+const mia = (M) => { if (!M.pronta) LAV.metti(function* () { while (!preparaDanni(M.veh ?? VEH.maestrale, 0.8, M)) yield; for (const [g, vettori] of geoDanni(M)) SCALDA.metti(g, vettori); provaAuto(M); M.pronta = true; }, 0, 'mia'); };   // la Maestrale e i velivoli hanno un modello loro
 function prepara(k, pr = 1) { const v = VEHICLES[k]; if (v.hero || v.P.air || montata(k) || (pr && autoDi(v.P) && !haGuidata(v.P))) return; LAV.metti(() => monta(k), pr, 'm' + k); }
 const faiVicina = (v) => LAV.metti(function* () { yield* vicinaA(v.i); const G = vehTraffic(v.i); yield; for (const q of G) { perTraffico(q.geo); yield; } traffic.rifaiAuto(v.i); yield; world.rifaiAuto(v.i); }, 0, 'v' + v.i);   // chi era in strada con la lontana prende la sua
 quandoVicina((mod) => diForma(mod).forEach(faiVicina)); quandoAuto(() => { for (const v of VEHICLES) if (autoDi(v.P) && haVicina(v.P)) faiVicina(v); });   // il file di prova ha già tutti i livelli
@@ -1090,8 +1091,8 @@ function updateHomes(dt) {
   if ((HSPOT.t -= dt) > 0) return; HSPOT.t = 1;
   const [px, pz] = herePos(); let k = 0;
   for (const d of HOMES) {
+    const dd = Math.hypot(d.x - px, d.z - pz); if (dd < 70 && !d.vista) { d.vista = true; vistaPronta(2); }
     const H = G.homes[d.id]; if (!H) continue;
-    const dd = Math.hypot(d.x - px, d.z - pz);
     if (dd > 260) { if (HLIVE.has(d.id)) { const o = LEFT.find((q) => q.casa === d.id); if (o) dropLeft(o); HLIVE.delete(d.id); } continue; }   // lontano: il veicolo resta scritto, il modello va via
     const sp = homeSpot(d); if (!sp) continue;
     if (dd < 160 && k < 4) homeDeco(k++, sp);
@@ -2148,29 +2149,42 @@ for (const ev of ['touchstart', 'pointerdown']) $('#radio').addEventListener(ev,
 // shader pronti prima che servano (gt52): tutto quel che c'è nella scena (anche fumo, fuoco, scintille che non si vedono
 // ancora), la vernice delle auto del traffico ammaccate e i materiali dei danni. Compilati in parallelo dal driver dove si
 // può (KHR_parallel_shader_compile), senza fermare il gioco; prima nascevano al primo urto e sul Mac lo bloccavano
-let warmed = false; genteReady(() => { if (warmed) warmShaders(); });   // corpi della gente arrivati dopo: si prepara anche il loro shader
-function warmShaders() {
-  warmed = true;
-  const W = new THREE.Scene(), box = new THREE.BoxGeometry(0.1, 0.1, 0.1), cm = carMaterial();
-  for (const m of [cm, GLASS, GLASS_AEREI, LENTE, ...DMG_MATS]) W.add(new THREE.Mesh(box, m));
-  for (const m of CAMPI.scorte(box)) W.add(m);   // (gt59 campo)
-  const done = () => { freeCarMat(cm); box.dispose(); };   // la vernice va in riserva: il suo shader resta vivo
-  try { renderer.compileAsync(W, camera, scene).then(done, done); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { done(); }
-  // (gt53) gli stessi materiali disegnati nel cubo della vista dalle finestre delle case: un'altra uscita (senza tone mapping), altri shader
-  try { renderer.setRenderTarget(viewRT()); renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { /* si faranno entrando */ } finally { renderer.setRenderTarget(null); }
+// (gt67) e provati davvero, disegnati una volta dove non si vede niente: js/provini.js. Parte sulla schermata d'inizio, si ripassa quando arriva la gente
+// e poco dopo l'inizio per quello che è nato nel frattempo
+const PROV = new Provini(scene), provaTutto = () => LAV.metti(() => PROV.giro(renderer, camera), ST.started ? 2 : 0, 'provini2'), prova = (G, al) => PROV.prepara(renderer, camera, PROV.raccogli(G, al));
+LAV.metti(function* () {
+  yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
+  const cm = carMaterial(), W = new THREE.Group(), V = 'position:f3 normal:f3 pm:f1'; for (const m of [GLASS, GLASS_AEREI, LENTE, DMG_MATS[5]]) W.add(campione(m, V, 'r')); W.add(campione(cm, V + ' color:f3', 'rc'));
+  for (const m of [DMG_MATS[2], DMG_MATS[3], DMG_MATS[4]]) W.add(campione(m, 'position:f3 normal:f3'));   // quello che si vede sotto un pezzo staccato
+  for (const m of [new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })]) for (const o of ['', 'c', 'rc']) W.add(campione(m, 'position:f3 normal:f3 uv:f2', o));   // scatole e cilindri: armi, casse, soldi
+  for (const m of CAMPI.scorte(new THREE.BoxGeometry(0.1, 0.1, 0.1))) W.add(m);   // (gt59 campo)
+  prova(PICK.scorte()); yield; prova(W); freeCarMat(cm);   // la vernice va in riserva: il suo shader resta vivo
+}, 0, 'provini');
+genteReady(provaTutto);   // corpi della gente arrivati dopo
+// un modello coi suoi danni pronti: com'è, coi pezzi tagliati, col vetro dei fari scheggiato, bruciato
+function provaAuto(M) {
+  prova(M.group); const W = new THREE.Group(), L = new Set(), metti1 = (g) => { for (const m of [M.mat, GLASS]) { const q = new THREE.Mesh(g, m); q.castShadow = true; W.add(q); } };
+  if (M.mat) for (const [g, v] of geoDanni(M)) {
+    const k = Object.keys(g.attributes).join(); if (!v || L.has(k)) continue; L.add(k); metti1(g);
+    const c = new THREE.BufferGeometry(); for (const n in g.attributes) c.setAttribute(n, g.attributes[n]); c.setAttribute('colpo', new THREE.BufferAttribute(new Float32Array(16), 4)); metti1(c);   // i vetri incrinati hanno un attributo in più
+  }
+  M.group.traverse((o) => { if (o.isMesh && o.userData.lente) W.add(new THREE.Mesh(o.geometry, DMG_MATS[5])); }); prova(W); for (const w of M.wheels || []) prova(w.steer, DMG_MATS[1]);
 }
+// (gt53) la vista dalle finestre delle case si disegna su un'altra tela, con altri shader: (gt67) si preparano a tappe a gioco fermo o avvicinandosi a un portone, non
+// tutti insieme appena si gioca (erano 86 programmi in un colpo)
+const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT()), pr, 'vista'); setTimeout(() => vistaPronta(3), 1500);
 // (gt52) i modelli dei veicoli si preparano uno per volta: di filato con la schermata d'inizio o il gioco in pausa, poi a pezzetti in fondo ai
 // fotogrammi (js/lavori.js: uguale in tutti i browser). Prima la mia auto coi suoi danni e una prova a vuoto dei colpi: il primo urto trova
 // geometrie e codice già caldi
 LAV.metti(function* () {
   if (NOW.H || VEHICLES[NOW.veh].P.air) mia(NOW.H || NOW); else prepara(NOW.veh, 0);
   const auto = VEHICLES.filter((v) => !v.hero && !v.two && !v.P.air && !v.boat && !v.plane).sort((a, b) => (b.tw || 0) - (a.tw || 0)), prova = [auto.find((v) => !autoDi(v.P)), auto.find((v) => autoDi(v.P) && !haVicina(v.P) && !haGuidata(v.P))];
-  for (const v of prova) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
+  for (const v of prova) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } prova(N.group); } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
 }, 0, 'prove');
 setTimeout(() => { for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2); }, 500);
 function startGame() {
   if (ST.started) return; ST.started = true; $('#start').classList.add('hide');
-  setTimeout(warmShaders, 1200);
+  setTimeout(provaTutto, 1200); setTimeout(provaTutto, 9000);
   audio.start(); audio.setVolume(OPT.vol);
   try { radioAutostart(); } catch (e) { /* senza radio si gioca lo stesso */ }
   if (OPT.steer === 'tilt' && isTouch) enableTilt();
@@ -3367,7 +3381,7 @@ function frame(now) {
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); passoUniti(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
   if (!ST.started || ST.paused) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); }
 }
