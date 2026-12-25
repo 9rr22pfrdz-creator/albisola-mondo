@@ -72,16 +72,24 @@ TRATTI = {
         ruota='larghe5', larga_ruota=.19, ruota_dentro=.106, luce=.045,
         ),
 }
+_taglio = [('d', .42, .640), ('d', .58, .672, .12), ('f', 1.56, .722, .12), ('f', 1.40, .760)]
 # tre porte: porta lunga, dietro un vetro piccolo a trapezio, paracolpi neri, niente fendinebbia, copricerchio
 TRATTI['virgola_3'] = variante(TRATTI['morbida'],
     vetri=dict(coda=[(-1.190, .05), (-1.080, .012)]), maniglie=[(.165, .915)],
     fianco_ap=[dict(q=[('f', -.86, .470, .015), ('f', .700, .455, .015), ('f', .700, .512, .015), ('f', -.90, .527, .015)], col=PLAST, giu=-.009, lontana=1)],
-    muso_ap=[a for a in TRATTI['morbida']['muso_ap'] if 'fendi' not in a],
-    # la stessa foglia tagliata in due da una fascia in tinta: sotto un riflettore a righe con la lampadina in vista, sopra una striscia scura e la freccia col vetro chiaro
-    faro_dentro=dict(fondo='cromo', giu=.034, pezzi=[
-        dict(t='righe', n=9, linea=[('d', .42, .736), ('d', .58, .760, .12), ('f', 1.60, .797, .12), ('f', 1.40, .822)], lato='giu', dentro=.008), dict(t='perla', p=(.590, .705), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008),
-        dict(t='zona', linea=[('d', .42, .736), ('d', .58, .760, .12), ('f', 1.60, .797, .12), ('f', 1.40, .822)], lato='su', fondo='fumo', giu=.016), dict(t='zona', linea=[('f', 1.44, .74), ('f', 1.36, .95)], lato='fuori', fondo='chiara', giu=.010),
-        dict(t='divisorio', linea=[('d', .42, .736), ('d', .58, .760, .12), ('f', 1.60, .797, .12), ('f', 1.40, .822)], largo=.026)]), ruota='coppa8')
+    # il paraurti sportivo: sotto la griglia la faccia non scappa, scende dritta fino a un labbro che sporge di tre centimetri, larga come un grembiule, e risale tesa verso la ruota
+    muso=[(.12, .090), (.16, .040), (.20, .010), (.245, -.004), (.29, -.002), (.36, .002), (.44, 0), (.52, .003), (.58, .015), (.63, .036), (.68, .070), (.73, .120), (.80, .220), (.92, .45)],
+    muso_pianta=[(.22, [(0, 0, .16), (.50, .030, .05), (.86, .235)]), (.48, [(0, 0, .16), (.43, .040, .05), (.85, .310)]), (.72, [(0, 0, .18), (.35, .046, .06), (.84, .340)])],
+    muso_spigoli=[dict(p=[(0, .288), (.42, .300), (.64, .345), (.84, .425)], forte=.022, su=.030, giu=.060)],
+    # sotto il cofano una narice stretta con le punte in su, la bocca è quella bassa, larga, appoggiata sul labbro. Non più lontana di così da `morbida`: oltre i trenta metri il gioco le presta il modello lontano di quella
+    muso_ap=[TRATTI['morbida']['muso_ap'][0], dict(q=[('d', 0, .580), ('d', .30, .586, .03), ('d', .428, .600, .006), ('d', .345, .526, .03), ('d', 0, .512)], col=BOCCA, giu=.026, ombra=.8, lontana=1, stecche=[(.547, .010)], scol=GRIGLIA, fino=.35),
+        dict(q=[('d', 0, .386), ('d', .42, .390, .03), ('d', .562, .436, .012), ('d', .49, .334, .05), ('d', .30, .306, .05), ('d', 0, .303)], col=BOCCA, giu=.034, ombra=.85, lontana=1, stecche=[(.331, .010), (.360, .010)], scol=GRIGLIA, fino=.47),
+        dict(q=[('d', .585, .425, .02), ('d', .700, .470, .03), ('d', .755, .500, .02), ('d', .748, .448, .03), ('d', .660, .388, .03)], col=BOCCA, giu=.030, ombra=.8, vicina=1)], targa_ant=(.449, .055),
+    # la stessa goccia tagliata in due da una fascia in tinta: sotto un riflettore a righe con la lampadina in vista, sopra una striscia scura e la freccia col vetro chiaro
+    fari=[{**TRATTI['morbida']['fari'][0], 'fondo': 'cromo', 'giu': .034, 'pezzi': [
+        dict(t='righe', n=9, linea=_taglio, lato='giu', dentro=.008), dict(t='perla', p=(.600, .620), r=.026, ghiera=(120, 123, 128), luce='calda', sotto=.008, lontana=1),
+        dict(t='zona', linea=_taglio, lato='su', fondo='fumo', giu=.016), dict(t='zona', linea=[('f', 1.535, .60), ('f', 1.475, .90)], lato='fuori', fondo='chiara', giu=.010),
+        dict(t='divisorio', linea=_taglio, largo=.024)]}], ruota='coppa8')
 # furgonetta: dietro la porta il finestrino è di lamiera, stampato nel fianco; paraurti, specchi e maniglie di plastica nera, cerchi di ferro
 TRATTI['virgola_f'] = variante(TRATTI['virgola_3'],
     fianco_ap=[dict(q=[('f', -1.10, 1.100, .05), ('f', -.59, 1.070, .03), ('f', -.59, 1.374, .03), ('f', -1.18, 1.338, .05)], pm=1, col=BIANCO, giu=.010, muro=BIANCO, mpm=1)],
