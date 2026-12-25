@@ -24,8 +24,8 @@
 #     versanti sono `su` e `giu`; se è in piedi, `dentro` e `fuori` (verso la mezzeria e verso il fianco). Un versante di 1-3 cm è uno scalino: paraurti a mensola, cofano che copre la griglia. pieno: 2 di norma (versante cavo, come negli spigoli del fianco), 1 = facce piane,
 #     .5 = gonfio. sfuma: gli ultimi metri dove si spegne, uno o (inizio, fine) (.12; sulla mezzeria non si spegne); curva: quanto è morbida la linea (.02). Il filo prende una fila di punti sua e il riflesso si spezza lì; vicina=1: anche nel modello vicino se è basso (da 12 mm in su c'è da solo)
 #   cofano_filo: con sopra=1 la fuga fra cofano e parafango è scavata nel cofano e non nel parafango (parafanghi alti, col filo sulla cresta); sopra=2: anche accanto ai fari e davanti (cofano in una valle, dove visto dal muso il versante di dentro del parafango è nascosto)
-#   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti). Senza `faro` il cofano finisce dritto
-#   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi; da_lontano=[punti]: il contorno solo che nel modello lontano prende il posto di blocchi sottili, che lì sparirebbero). coda_fuga: (dz, dy) del gomito della fuga del paraurti; muso_fuga: lo stesso davanti, dal faro all'arco (nelle versioni alzate dy va dato: meno l'alzata). Un terzo numero: passo dei punti lungo la fuga (.024), per i fari staccati dal cofano: lì scavalca il parafango tondo, e coi punti radi fra muso e fianco resta un buco
+#   faro + faro_dentro (tocca il cofano) e/o fari=[dict(contorno, voci di faro_dentro)] (staccati: tondi, squadrati, nel paraurti; da_lontano=[punti]: il contorno del modello lontano, preso così com'è: un tondo che lì diventerebbe un rombo). Senza `faro` il cofano finisce dritto
+#   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi; da_lontano=[punti]: il contorno solo che nel modello lontano prende il posto di blocchi sottili, che lì sparirebbero; con fine_lontano=.1 i suoi punti restano tutti). coda_fuga: (dz, dy) del gomito della fuga del paraurti; muso_fuga: lo stesso davanti, dal faro all'arco (nelle versioni alzate dy va dato: meno l'alzata). Un terzo numero: passo dei punti lungo la fuga (.024), per i fari staccati dal cofano: lì scavalca il parafango tondo, e coi punti radi fra muso e fianco resta un buco
 #   coda_paraurti [('r', x, y)...]: fanali alti: il filo alto del paraurti dietro, dal portellone allo spigolo. Sopra resta parafango (pezzo 0), e la fuga comincia da lì invece che dal fanale
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
@@ -646,7 +646,7 @@ class Auto:
                 x, y, rx, ry, k = (*a['ovale'], 2.)[:5]; mezza = abs(x + dx) < 1e-9 and t in 'dr'; w = np.linspace(math.pi / 2, -math.pi / 2, 17) if mezza else np.arange(32) / 32 * 2 * math.pi; e = lambda v: np.sign(v) * np.abs(v)**(2 / k); q = [(t, max(0., x + dx + rx * float(e(np.cos(u)))) if mezza else x + dx + rx * float(e(np.cos(u))), y + dy + ry * float(e(np.sin(u)))) for u in w]
             else: q = [(p[0], p[1] + dx, p[2] + dy, *p[3:]) for p in a.get('q') or a['curva']]
             if 'curva' in a: q = s.morbida(np.array([vista.a2([s.p(p)])[0] for p in q]), vista, abs(q[0][1]) < 1e-9 and abs(q[-1][1]) < 1e-9 and t in 'dr')
-            q = Contorno(q); q.fine = a['fine'] if 'fine' in a and not s.K.get('lontana') else .4 if 'ovale' in a or 'curva' in a else 1.; out.append(q)   # il tondo si vede: più punti
+            q = Contorno(q); q.fine = a['fine_lontano'] if 'fine_lontano' in a and s.K.get('lontana') else a['fine'] if 'fine' in a and not s.K.get('lontana') else .4 if 'ovale' in a or 'curva' in a else 1.; out.append(q)   # il tondo si vede: più punti
         return out
     def morbida(s, q, vista, mezza):   # curva morbida per i punti dati (Catmull-Rom); mezza: agli estremi arriva dritta sulla mezzeria
         u = math.pi if vista.dietro else 0.; g = np.concatenate([[[2 * u - q[1][0], q[1][1]]], q, [[2 * u - q[-2][0], q[-2][1]]]]) if mezza else np.concatenate([q[-1:], q, q[:2]]); out = []
@@ -775,7 +775,7 @@ class Auto:
         return s.S.punto(vista, vista.a2(q if dentro(vista.a2(q), u0).mean() > .5 else con - b * d))
     # ---- faro: la fessura attorno, un filo chiaro, il vano con le pareti e il fondo, le parabole, la freccia; il vetro sta a parte (V), a filo della lamiera
     def faro(s, f):   # quello che tocca il cofano (`faro` e `faro_dentro`) e quelli staccati (`fari`: contorno come nelle aperture, più le voci di faro_dentro)
-        T = s.T; base = dict(giu=.030, fondo=(206, 208, 211), muro=(112, 115, 119), strisce=(), proiettori=()); L = [(unisci(s.fa, s.fb2[::-1], s.fb1[::-1]), T['faro_dentro'])] if T.get('faro') else []; L += [(s.giro(q, s.VM), a) for a in T.get('fari', ()) for q in s.giri(a, s.VM)]
+        T = s.T; base = dict(giu=.030, fondo=(206, 208, 211), muro=(112, 115, 119), strisce=(), proiettori=()); L = [(unisci(s.fa, s.fb2[::-1], s.fb1[::-1]), T['faro_dentro'])] if T.get('faro') else []; L += [(s.giro(q, s.VM), a) for a in T.get('fari', ()) for q in s.giri(dict(q=a['da_lontano'], fine_lontano=.1) if 'da_lontano' in a and s.K.get('lontana') else a, s.VM)]
         for con, D in L: s.un_faro(f, con, {**base, **D}, con is L[0][0] and bool(T.get('faro')))
     def un_faro(s, f, con, L, unito):
         if L.get('pezzi') is not None: return auto_fari.faro(s, f, con, L, unito)   # fatto a pezzi (tools/auto_fari.py): lenti, guide di luce, cubetti, lamelle, vetri rigati, palpebre
@@ -813,7 +813,7 @@ class Auto:
     # ---- fanale: guscio bombato che sporge dalla lamiera, dentro un bordo nero
     def fanale(s, f):
         T = s.T; base = dict(col=(116, 9, 14), bordo=.0045, sporge=.014, strisce=(), anelli=()); L = [(unisci(s.fn1, s.fn2), s.fnd, {'pezzo': 0, **T['fanale_dentro']})] if T.get('fanale') else []
-        L += [(s.giro(q, s.VC), s.lin(q, s.VC, True, .01)[:-1], a) for a in T.get('fanali', ()) for q in s.giri(dict(q=a['da_lontano']) if 'da_lontano' in a and s.K.get('lontana') else a, s.VC)]   # da_lontano: il contorno solo che prende il posto di blocchi troppo sottili per il modello lontano. Fanali staccati dal portellone, o in più blocchi: contorno come nelle aperture, più le voci di fanale_dentro. pezzo: a chi restano attaccati (senza, a quello su cui stanno)
+        L += [(s.giro(q, s.VC), s.lin(q, s.VC, True, .01)[:-1], a) for a in T.get('fanali', ()) for q in s.giri(dict(q=a['da_lontano'], fine_lontano=a.get('fine_lontano', 1.)) if 'da_lontano' in a and s.K.get('lontana') else a, s.VC)]   # da_lontano: il contorno solo che prende il posto di blocchi troppo sottili per il modello lontano. Fanali staccati dal portellone, o in più blocchi: contorno come nelle aperture, più le voci di fanale_dentro. pezzo: a chi restano attaccati (senza, a quello su cui stanno)
         for con, fitto, D in L: s.un_fanale(f, con, fitto, {**base, **D})
     def un_fanale(s, f, con, fitto, L):
         K, T = s.K, s.T; s.fanali_.append(con.mean(0)); 'pezzo' in L and f.pezzo(con, L['pezzo'])
