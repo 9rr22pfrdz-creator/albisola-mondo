@@ -36,8 +36,8 @@ TRATTI = {
         montante=[(-2.54, .075), (-1.1, .070), (0, .064), (.25, .052), (1.1, .052)],
         faro=[('f', 2.105, .800, .04), ('d', .850, .752, .05), ('d', .690, .688, .08), ('d', .552, .652, .02)], faro_giunto=1, muso_giunto=52,   # un quadrilatero coricato, che dalla calandra sale sul parafango
         faro_dentro=dict(fondo='antracite', giu=.034, cornice=dict(larga=.006, sporge=.003), pezzi=[
-            dict(t='lente', p=(.622, .752), rx=.036, ry=.032, quadro=4, lontana=1, lati=12), dict(t='lente', p=(.724, .778), rx=.036, ry=.032, quadro=4, lati=12),
-            dict(t='guida', lungo=(('t', .545, 2.381), ('t', .785, 2.140)), dentro=.012, largo=.012), dict(t='guida', lungo=(('d', .575, .664), ('d', .820, .742)), dentro=.012, largo=.011)]),   # due moduli in un guscio scuro, fra due fili di luce che seguono l'orlo di sopra e quello di sotto
+            dict(t='lente', p=(.622, .752), rx=.036, ry=.032, quadro=4, lontana=1, lati=12), dict(t='lente', p=(.724, .778), rx=.036, ry=.032, quadro=4, lati=12, lontana=1),
+            dict(t='guida', lungo=(('t', .545, 2.381), ('t', .785, 2.140)), dentro=.012, largo=.012, lontana=1), dict(t='guida', lungo=(('d', .575, .664), ('d', .820, .742)), dentro=.012, largo=.011)]),   # due moduli in un guscio scuro, fra due fili di luce che seguono l'orlo di sopra e quello di sotto
         dorso=1, tetto_fine=-1.075, viste=(1.2, -1.2),
         coperchio=[('t', 0, -1.895), ('t', .52, -1.875, .05), ('t', .625, -2.02, .08), ('t', .640, -2.27)],
         portellone=[('f', -2.12, .940, .03), ('f', -2.17, .82)], portellone_giu=[('r', .615, .82, .10), ('r', .540, .700, .05), ('r', .500, .640, .05), ('r', 0, .625)],
