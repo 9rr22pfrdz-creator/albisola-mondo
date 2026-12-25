@@ -558,6 +558,10 @@ export const clearRiders = () => RIDER.clear();   // i piloti cambiano corpo (js
 export function vehTraffic(i) { const v = VEHICLES[i]; if (!v.two) return vehHi(i); let g = RIDER.get(i); if (!g) { g = [{ geo: bikeModelGeo(v.P, true, true, i * 7 + 3), colored: true, mat: CAR_MAT }]; RIDER.set(i, g); } return g; }
 export const loKey = (i) => vehLo(i).key;
 
+// (gt67) ruota e pedivelle di moto e biciclette: una volta per modello, come le ruote delle auto. Prima si rifacevano a ogni moto urtata o presa, e restavano
+// nella scheda grafica per sempre
+const RUOTE2 = new Map(), ruote2 = (i) => { let g = RUOTE2.get(i); if (!g) { const P = VEHICLES[i].P; RUOTE2.set(i, g = [bikeWheelGeo(P, true), P.bici ? biciCrankGeo(P, true) : null]); } return g; };
+
 // ---- veicolo guidabile (non la Maestrale, che ha il suo modello): scocca + quattro ruote che girano e sterzano
 export function driveModel(i, colorHex) {
   const v = VEHICLES[i], P = v.P; if (P.air) return airModel(P, i, colorHex);   // velivoli: le parti mobili le tiene il loro rig (js/aerei.js)
@@ -573,11 +577,11 @@ export function driveModel(i, colorHex) {
   }
   if (P.two) {   // due ruote in mezzo: davanti sterza
     for (const [z, front] of [[F - P.fa, true], [-F + P.ra, false]]) {
-      const steer = new THREE.Group(), spin = new THREE.Mesh(bikeWheelGeo(P, true), mat); spin.castShadow = true;
+      const steer = new THREE.Group(), spin = new THREE.Mesh(ruote2(i)[0], mat); spin.castShadow = true;
       steer.position.set(0, P.wr, z); steer.add(spin); group.add(steer); wheels.push({ steer, spin, front });
     }
     let crank = null;   // bicicletta: le pedivelle girano a parte (js/bicycles.js)
-    if (P.bici) { const D = biciDims(P); crank = new THREE.Mesh(biciCrankGeo(P, true), mat); crank.castShadow = true; crank.position.set(0, D.yB, D.zB); group.add(crank); }
+    if (P.bici) { const D = biciDims(P); crank = new THREE.Mesh(ruote2(i)[1], mat); crank.castShadow = true; crank.position.set(0, D.yB, D.zB); group.add(crank); }
     return { group, wheels, mat, u: mat.userData.u, veh: i, two: true, crank };
   }
   const m = autoDi(P), X = assiDi(m, P);
@@ -611,7 +615,7 @@ export function warmTasks() {
   for (const i of order) {
     const v = VEHICLES[i]; if (v.hero) continue;   // la Maestrale ha il suo modello (js/models.js)
     if (v.P.air) { for (const f of airWarm(v.P.k)) { f.pesante = true; out.push(f); } continue; }   // pesante: decine di millisecondi in un colpo, solo a gioco fermo
-    out.push(() => { if (haGuidata(v.P)) driveGeo(i); });   // (gt67) i livelli non ancora arrivati si preparano quando arrivano (js/main.js)
+    out.push(() => { if (haGuidata(v.P)) driveGeo(i); if (v.two) ruote2(i); });   // (gt67) i livelli non ancora arrivati si preparano quando arrivano (js/main.js)
     if (!v.P.boat && !v.P.plane) out.push(...warmTraffico(i), () => vehLo(i));
   }
   return out;
