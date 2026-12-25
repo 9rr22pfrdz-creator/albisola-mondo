@@ -111,6 +111,7 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #   cofano_filo trama=(file, fin dove dal muso): le file di traverso del cofano, di norma (9, .97). Un cofano lungo ne vuole fino al parabrezza, se no lì i riflessi sulle creste fanno le punte
 #   cofano_filo fino=z: la fuga del cofano di fianco si disegna solo da quella z in avanti (sotto un gradino di lamiera; il pezzo resta intero)
 #   paraurti_fuga=0: niente tagli fra il muso o la coda e i parafanghi (lamiera saldata di una volta, coi paraurti riportati)
+#   specchio nudo=1: niente specchio d'auto (lo fanno i `riporti`)
 #   cofano_chiuso=1: sotto il parabrezza non si apre niente: né fughe né vano. tergicristalli=[(perno, da x, a x, quanto alti)]: di norma due
 #   passaruota=(davanti, dietro) con mezza larghezza davanti: niente parete in mezzo, la ruota è una sola e sta sulla mezzeria (ruota_dentro la mette lì: due mezze ruote affiancate). Il muso si stringe con `fianchi`
 #   paraurti [dict(dove='muso' o 'coda', y=quota del mezzo, alto, fino=la z a cui finisce sul fianco, ...)]: paraurti a barra delle auto di una volta, riportati e staccati dalla lamiera, che girano sugli angoli (il muso o la coda lì sotto vanno
@@ -831,6 +832,7 @@ class Auto:
             s.Z.rete(np.array(G)[:, ::-1], chiusa=True, liscia=70, pm=3, tinte=[sc, vi, vi, sc, sc * .8], pez=f.di_chi(R.mean(0)))   # sul portellone si alza con lui
     # ---- pezzi riportati: specchi, tergicristalli, antenna, scarico, sportellino, alettone di serie
     def specchio(s):
+        if s.T['specchio'].get('nudo'): return   # quelli dei camion e delle corriere stanno fra i `riporti`
         S, T = s.S, s.T; hi = s.K['minuti']; m = T['specchio']; Z = s.I if m.get('uno') else s.Z; c = np.array(m['p']); c[1] = s.q(c[1]); lx, ly, lz = m['l']; n = 12 if hi else 8
         if s.K.get('lontana'):
             p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; Z.add([[a, p, d], [a, d, b], [b, d, p]], **(dict(pm=m.get('pm', 1)) if 'col' not in m else dict(pm=0, col=m['col']))); Z.add([[p, a, b]], pm=0, col=NERO); return

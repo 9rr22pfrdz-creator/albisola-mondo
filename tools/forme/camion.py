@@ -10,7 +10,7 @@ def riga(p, largo=.007):   # una riga sottile lungo i punti dati ('d', x, y): il
 def specchi(x, col=PLA, pez=2):   # i due specchi neri, grande e grandangolare, su due bracci di tubo che escono dal montante della porta
     return [dict(t='scatola', x=(1.135, 1.305), y=(1.66, 2.00), z=(3.18, 3.29), smusso=.034, lungo='y', col=col, pez=pez), dict(t='scatola', x=(1.135, 1.300), y=(2.035, 2.215), z=(3.18, 3.28), smusso=.034, lungo='y', col=col, pez=pez),
         dict(t='lastra', p=[(1.150, 1.68, 3.176), (1.150, 1.98, 3.176), (1.290, 1.98, 3.176), (1.290, 1.68, 3.176)], pm=22, col=(150, 162, 176), pez=pez), dict(t='lastra', p=[(1.150, 2.05, 3.176), (1.150, 2.20, 3.176), (1.285, 2.20, 3.176), (1.285, 2.05, 3.176)], pm=22, col=(150, 162, 176), pez=pez),
-        dict(t='tubo', p=[(x - .06, 1.50, 3.20), (1.16, 1.50, 3.25), (1.215, 1.56, 3.25), (1.215, 1.68, 3.24)], r=.016, col=col, pez=pez), dict(t='tubo', p=[(x - .12, 2.27, 3.16), (1.14, 2.29, 3.23), (1.215, 2.25, 3.23), (1.215, 2.19, 3.23)], r=.016, col=col, pez=pez)]
+        dict(t='scatola', x=(1.135, 1.302), y=(1.66, 2.21), z=(3.18, 3.285), via='xyY', col=col, liv='l'), dict(t='tubo', p=[(x - .06, 1.50, 3.20), (1.16, 1.50, 3.25), (1.215, 1.56, 3.25), (1.215, 1.68, 3.24)], r=.016, col=col, pez=pez), dict(t='tubo', p=[(x - .12, 2.27, 3.16), (1.14, 2.29, 3.23), (1.215, 2.25, 3.23), (1.215, 2.19, 3.23)], r=.016, col=col, pez=pez)]
 def faccia(col, su=0, altro=()):   # mascherina e paraurti: col la tinta del paraurti, su: di quanto è più alto
     return [dict(q=[('d', 0, .978 + su), ('d', .80, .978 + su), ('f', 3.36, .985 + su), ('f', 3.30, .985), ('f', 2.70, .985), ('f', 2.70, .40), ('d', 0, .43)], col=col, lontana=1),
         dict(q=[('d', 0, .982 + su), ('d', .575, .982 + su, .01), ('d', .600, 1.050 + su, .02), ('d', 0, 1.045 + su)], col=NERO, giu=.02, buio=.7),   # la fessura scura fra paraurti e scudo
@@ -44,11 +44,11 @@ TRATTI = {
         portellone=[('r', .900, 2.35), ('r', .960, 1.80), ('r', .960, 1.0)], fanale=None, fanale_giunto=2, coda_giunto=90, coda_fuga=(.008, -.40), fanali=[], lunotto=None, tetto_fine=1.82,
         vetri=dict(sopra=[(1.8, .135), (2.8, .130), (3.4, .105)], chiude=(2.060, 2.110), spigolo=.030, inclina=0, barra=.036, cornice=(.016, .018), montante=.030, telaio=.014),
         porta=dict(y=1.02, raggio=.06, arco=.045), maniglie=[(.120, 1.22)], maniglia_col=NERO, sottoporta=None,
-        specchio=dict(p=(1.22, 1.83, 3.235), l=(.17, .34, .11), col=PLA),
+        specchio=dict(p=(1.22, 1.83, 3.235), l=(.17, .34, .11), col=PLA, nudo=1),
         muso_ap=faccia(PLA), targa_ant=(.70, .055),
-        coda_ap=(), targa_post=dict(y=.70), fianco_ap=lato(PLA), tergilunotto=None, antenna=None, scarico=[], sportellino=None, tergicristalli=((.62, .55, -.02, .075), (-.10, -.15, -.72, .075)),
+        coda_ap=(dict(q=[('r', 0, .44), ('r', .985, .44), ('r', .985, .93), ('r', 0, .93)], col=PLA, lontana=1),), targa_post=dict(y=.70), fianco_ap=lato(PLA), tergilunotto=None, antenna=None, scarico=[], sportellino=None, tergicristalli=((.70, .62, -.04, .020), (-.02, -.10, -.76, .020)),
         cassone=dict(chiude=1.80, da=1.58, x=1.12, y=1.08, alto=.04, nudo=1, parafanghi=0, ponte=0, cabina=.98, pareti=(3.36, 1.80), luci=(.62, 1.0, .66, .78), targa=.70),
-        passaruota=(.62, .62), lontana=dict(piatta=True), guidata=dict(muso=(.50, .60, .72, .85, .905, .935, .960, 1.0, 1.12, 1.22, 1.32, 1.42), file=(.30, .42, .54, .66, .78, .90), coda=(.6, 1.0, 1.4, 1.8, 2.2)), vicina=dict(muso=(.60, .85, 1.10, 1.35), file=(.45, .72, .94), coda=(1.2, 2.0)),
+        passaruota=(.62, .62), lontana=dict(piatta=True, tol=.024), guidata=dict(muso=(.50, .60, .72, .85, .905, .935, .960, 1.0, 1.12, 1.22, 1.32, 1.42), file=(.30, .42, .54, .66, .78, .90), coda=(.6, 1.0, 1.4, 1.8, 2.2)), vicina=dict(muso=(.47, .60, .85, 1.10, 1.35), file=(.45, .72, .94), coda=(1.2, 2.0)),
         ruota='ferro_camion', larga_ruota=(.26, .25), ruota_dentro=(.235, .155), luce=.055, posti=2, motore='ant', riporti=None,
         ),
 }
@@ -75,15 +75,15 @@ AUTOCARRO = [*telaio(-3.46, 3.0), *FARI_DIETRO, *paraciclisti(-1.28, 1.42), *par
 TRATTI['camion']['riporti'] = [*AUTOCARRO, *specchi(1.03)]
 # ---- l'autopompa: serrande d'argento sui fianchi e dietro, sportelli bassi, parafanghi e paraurti chiari, scala d'alluminio, barra e lampeggianti
 CHIARO, ARGENTO, SCURO = (238, 238, 232), (190, 193, 197), (118, 122, 127)
-def serranda(z0, z1, y0, y1, n, x=1.1395): return [dict(t='onda', x=x, y=(y0, y1), z=(z0, z1), n=n, fondo=.005, dorso=.78, col=ARGENTO, col2=SCURO, semplice=1, liv='gvl'), dict(t='scatola', x=(x - .002, x + .012), y=(y0 + .015, y0 + .045), z=((z0 + z1) / 2 - .22, (z0 + z1) / 2 + .22), col=GRIGIO, liv='g')]
-def sportello(z0, z1, y0, y1): return [dict(t='scatola', x=(1.02, 1.135), y=(y0, y1), z=(z0, z1), smusso=.012, col=BIANCO, pm=1, liv='gv'), dict(t='lastra', p=[(1.135, y1, z0), (1.135, y1, z1), (1.135, y0, z1), (1.135, y0, z0)], pm=1, col=BIANCO, liv='l'), dict(t='onda', x=1.139, y=(y0 + .05, y1 - .05), z=(z0 + .06, z1 - .06), n=6, fondo=.006, dorso=.78, col=ARGENTO, col2=SCURO, semplice=1, liv='gv')]
+def serranda(z0, z1, y0, y1, n, x=1.140): return [dict(t='onda', x=x, y=(y0, y1), z=(z0, z1), n=n, fondo=.006, dorso=.78, col=ARGENTO, col2=SCURO, semplice=1, liv='gvl'), dict(t='scatola', x=(x - .002, x + .012), y=(y0 + .015, y0 + .045), z=((z0 + z1) / 2 - .22, (z0 + z1) / 2 + .22), col=GRIGIO, liv='g')]
+def sportello(z0, z1, y0, y1): return [dict(t='scatola', x=(1.02, 1.132), y=(y0, y1), z=(z0, z1), smusso=.012, col=BIANCO, pm=1, liv='gv'), dict(t='lastra', p=[(1.130, y1, z0), (1.130, y1, z1), (1.130, y0, z1), (1.130, y0, z0)], pm=1, col=BIANCO, liv='l'), dict(t='onda', x=1.139, y=(y0 + .05, y1 - .05), z=(z0 + .06, z1 - .06), n=6, fondo=.006, dorso=.78, col=ARGENTO, col2=SCURO, semplice=1, liv='gv')]
 BAIE = [(.42, 1.40), (-.76, .30), (-1.94, -.88), (-3.42, -2.06)]
-AUTOPOMPA = [*telaio(-3.46, 3.0, CHIARO), *FARI_DIETRO, *parafango(CHIARO),
-    dict(t='cassa', x=(0, 1.132), y=(1.02, 2.88), z=(-3.545, 1.52), r=.050, pm=1, col=BIANCO, liv='gvl'),
+AUTOPOMPA = [*telaio(-3.46, 3.0, CHIARO)[:-1], *FARI_DIETRO[:2], FARI_DIETRO[-1], *parafango(CHIARO),
+    dict(t='cassa', x=(0, 1.126), y=(1.02, 2.88), z=(-3.540, 1.52), r=.050, pm=1, col=BIANCO, liv='gvl'),
     *[p for z0, z1 in BAIE for p in serranda(z0, z1, 1.36, 2.60, 20)], *sportello(.36, 1.46, .50, 1.02), *sportello(-1.26, .24, .50, 1.02), *sportello(-3.50, -2.50, .56, 1.02),
-    dict(t='lastra', p=[(1.1375, 1.285, -3.545), (1.1375, 1.285, 1.47), (1.1375, 1.115, 1.47), (1.1375, 1.115, -3.545)], col=CHIARO, liv='gvl'),   # la fascia chiara, in fila con quella della cabina
-    dict(t='onda', x=(0, .74), y=(1.10, 2.46), z=-3.551, n=20, fondo=.004, dorso=.78, guarda=-1, col=ARGENTO, col2=SCURO, semplice=1, liv='gvl'), dict(t='scatola', x=(0, .24), y=(1.12, 1.15), z=(-3.565, -3.548), col=GRIGIO, liv='g'),
-    *[dict(t='lastra', p=[(.80, y, -3.5475), (.80, y + .17, -3.5475), (1.10, y + .42, -3.5475), (1.10, y + .25, -3.5475)], col=c) for y, c in ((1.12, (216, 170, 38)), (1.46, (216, 170, 38)), (1.80, (216, 170, 38)))],   # le bande di sbieco dietro
+    dict(t='lastra', p=[(1.134, 1.285, -3.540), (1.134, 1.285, 1.47), (1.134, 1.115, 1.47), (1.134, 1.115, -3.540)], col=CHIARO, liv='gvl'),   # la fascia chiara, in fila con quella della cabina
+    dict(t='onda', x=(0, .74), y=(1.10, 2.46), z=-3.554, n=20, fondo=.006, dorso=.78, guarda=-1, col=ARGENTO, col2=SCURO, semplice=1, liv='gvl'), dict(t='scatola', x=(0, .24), y=(1.12, 1.15), z=(-3.568, -3.550), col=GRIGIO, liv='g'), dict(t='scatola', x=(0, 1.126), y=(.60, 1.03), z=(-3.538, -3.50), via='xYZ', pm=1, col=BIANCO),
+    *[dict(t='lastra', p=[(.80, y, -3.546), (.80, y + .17, -3.546), (1.10, y + .42, -3.546), (1.10, y + .25, -3.546)], col=c) for y, c in ((1.12, (216, 170, 38)), (1.46, (216, 170, 38)), (1.80, (216, 170, 38)))],   # le bande di sbieco dietro
     dict(t='tubo', p=[(1.095, 2.875, -3.42), (1.095, 2.985, -3.36), (1.095, 2.985, 1.30), (1.095, 2.875, 1.36)], r=.017, col=ALLU), dict(t='tubo', p=[(1.095, 2.87, 0), (1.095, 2.985, 0)], r=.014, col=ALLU, tappi=0, copie=[(0, 0, z) for z in (-2.3, -1.1, .15)], liv='g'),   # il corrimano sul tetto
     dict(t='scatola', x=(.235, .275), y=(3.06, 3.15), z=(-3.50, 1.42), col=ALLU, liv='gv'), dict(t='scatola', x=(.175, .205), y=(3.00, 3.06), z=(-3.30, 1.10), col=(156, 160, 165), liv='g'), dict(t='lastra', p=[(.275, 3.15, -3.50), (.275, 3.15, 1.42), (.275, 3.03, 1.42), (.275, 3.03, -3.50)], col=ALLU, doppia=1, liv='l'),
     dict(t='cilindro', c=(0, 3.105, -3.38), r=.016, l=.48, asse='x', lati=(4, 4, 3), via='ab', col=ALLU, lato=1, copie=[(0, 0, .30 * i) for i in range(16)], liv='g'), dict(t='lastra', p=[(0, 3.12, -3.36), (.24, 3.12, -3.36), (.24, 3.12, -3.40), (0, 3.12, -3.40)], col=ALLU, copie=[(0, 0, .60 * i) for i in range(8)], liv='v'),
@@ -93,7 +93,7 @@ AUTOPOMPA = [*telaio(-3.46, 3.0, CHIARO), *FARI_DIETRO, *parafango(CHIARO),
 SHAPES['autopompa'] = {**SHAPES['camion'], 'cargo': 2.9}
 _c = TRATTI['camion']; _b = [(0, 0, .20), (.895, .026, .0), (1.05, .185)]
 TRATTI['autopompa'] = variante(_c, muso=[(.42, .030), (.47, .008), (.52, 0), (.93, 0), (.975, .008), (1.0, .040), (1.022, .086), *_c['muso'][7:]], muso_pianta=dict(sezioni=[(.44, _b), (.97, _b), *_c['muso_pianta']['sezioni'][2:]], curva=.02),
-    muso_ap=faccia(CHIARO, .050, [dict(q=[('d', .335, 1.236, .012), ('d', .405, 1.236, .012), ('d', .405, 1.256, .012), ('d', .335, 1.256, .012)], pm=4, col=(42, 89, 216), solo='minuti')]), fianco_ap=lato(CHIARO, dict(q=[('f', 3.072, 1.115), ('f', 3.072, 1.285), ('f', 1.712, 1.285), ('f', 1.712, 1.115)], col=CHIARO, lontana=1)), maniglie=[(.120, 1.375)], lontana=dict(tol=.040), guidata=dict(muso=(.50, .60, .72, .85, .950, .985, 1.010, 1.05, 1.12, 1.22, 1.32, 1.42)),
+    muso_ap=faccia(CHIARO, .050, [dict(q=[('d', .335, 1.236, .012), ('d', .405, 1.236, .012), ('d', .405, 1.256, .012), ('d', .335, 1.256, .012)], pm=4, col=(42, 89, 216), solo='minuti')]), fianco_ap=lato(CHIARO, dict(q=[('f', 3.072, 1.115), ('f', 3.072, 1.285), ('f', 1.712, 1.285), ('f', 1.712, 1.115)], col=CHIARO, lontana=1)), maniglie=[(.120, 1.375)], lontana=dict(tol=.044), guidata=dict(muso=(.50, .60, .72, .85, .950, .985, 1.010, 1.05, 1.12, 1.22, 1.32, 1.42)),
     riporti=[*AUTOPOMPA, *specchi(1.03)], barra_luci=dict(z=2.62, x=.86, alta=.105, lunga=.27, mezzo=.20, luce=.03, moduli=3))
 CERCHI = {
     'ferro_camion': dict(n=10, lati=16, mozzo=.60, dentro=.20, fuori=.36, tappo=.34, col=(196, 197, 196), lato=(60, 62, 65), bordo=(186, 188, 188), piatta=True, misure=dict(r=.46, larg=.26, quota=.56)),   # cerchio di ferro chiaro, dieci asole, il mozzo che sporge
