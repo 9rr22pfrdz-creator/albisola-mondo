@@ -13,7 +13,7 @@ TRATTI = {
         # il faro: vetro scuro, una lente sola con la sua ghiera che sporge, e l'angolo di fuori chiaro con la freccia; il trattino di luce sta staccato, sotto, nel paraurti
         fari=[{**T['fari'][0], 'fondo': 'nero', 'pezzi': [
             dict(t='zona', linea=[('d', .775, .86), ('d', .735, 1.10)], lato='fuori', fondo='chiara', giu=.016),
-            dict(t='lente', p=(.640, .957), r=.050), dict(t='parabola', p=(.800, 1.005), r=.040)]}],
+            dict(t='lente', p=(.640, .957), r=.050), dict(t='parabola', p=(.812, 1.022), r=.032)]}],
         muso_ap=[
             dict(q=[*FILO, *[(t, u, round(y + .007, 3)) for t, u, y, *_ in FILO[::-1]]], col=FUGA, giu=.004, vicina=1),   # la fuga fra paraurti e cofano, sul gradino
             dict(q=[('d', 0, .270), ('d', .60, .275, .04), ('d', .74, .330, .04), ('f', a(.42), .345, .04), ('f', a(.80), .330), ('f', a(.80), .10), ('d', 0, .14)], col=GREZZO, lontana=1),   # solo la bavetta è grezza
@@ -21,7 +21,7 @@ TRATTI = {
             dict(q=[('d', 0, .425), ('d', .52, .425, .03), ('d', .585, .300, .04), ('d', 0, .290)], col=NERO, giu=.030, ombra=.8, lontana=1, stecche=[(.334, .013), (.378, .013)], scol=(62, 64, 68)),
             dict(q=[('d', .700, .560, .02), ('d', .862, .595, .02), ('d', .868, .480, .03), ('d', .735, .440, .03)], col=NERO, giu=.024, ombra=.6, vicina=1, fendi=(.800, .515, .036)),
             dict(q=[('d', .640, .742, .010), ('d', .820, .786, .010), ('d', .820, .764, .010), ('d', .640, .720, .010)], pm=2, col=(228, 239, 255), giu=.006, solo='fuga', muro=(90, 92, 96))],
-        portellone_fuga=1,
+        portellone_fuga=1, file_posti=(.90,), interni=dict(sedile=(104, 110, 120), bordi=(78, 83, 92)),
         lunotto=[('r', 0, H - .235), ('r', .58, H - .250, .10), ('r', .690, H - .280, .05), ('r', .730, 1.300, .05), ('r', .64, 1.255, .08), ('r', 0, 1.245)], tergilunotto=dict(y=1.275, su=.02, l=.42),
         coda_ap=[dict(q=[('r', 0, .330), ('r', .74, .335, .04), ('f', r(.10), .345), ('f', r(.80), .335), ('f', r(.80), .10), ('r', 0, .14)], col=GREZZO, lontana=1),
             dict(q=[('r', 0, .548), ('r', .74, .546, .02), ('r', .74, .520, .02), ('r', 0, .522)], col=GREZZO, giu=.004, solo='fuga'),   # la soglia zigrinata del paraurti
