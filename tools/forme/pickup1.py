@@ -65,7 +65,7 @@ TRATTI = {
                 ([(-2.440, .600), (-2.440, .640), (-2.404, .640), (-2.404, .600)], .40, .47, (120, 121, 124), 'minuti')],   # telaietto, ganci, cerniere della sponda
             traverse=[([(-.300, 1.605), (-.300, 1.640), (-.335, 1.640), (-.335, 1.605)], .562, TUBO), ([(-.305, 1.330), (-.305, 1.360), (-.335, 1.360), (-.335, 1.330)], .562, TUBO, 'fuga')])),
         ruota='ferro_pickup1', larga_ruota=.215, ruota_dentro=.112, luce=.055, passaruota=(.42, .345), posti=2,
-        guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.022, corda=.072, torce=23), lontana=dict(tol=.044, piatta=True, corda=.11),
+        guidata=dict(torce=7.5, corda=.021, passo=1.7, tol=.0055), vicina=dict(tol=.022, corda=.072, torce=23, angolo=.004, angolo_letto=.004), lontana=dict(tol=.044, piatta=True, corda=.11, angolo=.004, angolo_letto=.004),
         ),
 }
 CERCHI = {

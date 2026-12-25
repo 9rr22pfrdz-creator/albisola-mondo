@@ -53,7 +53,7 @@ TRATTI = {
                 montante(.186), montante(-1.684),
                 (.25, .31, .52, .68, -1.60, a(1.2), TELAIO, 'fuga'),   # i longheroni
                 (.36, .640, .360, .600, -.36, -.02, (30, 31, 33), 'fuga'), (.38, .62, .400, .590, .02, .20, (58, 60, 64), 'fuga')]),   # serbatoio, cassetta
-        lontana=dict(tol=.036), ruota='ferro_formica', larga_ruota=(.155, .165), ruota_dentro=(.095, .100), luce=.050, posti=2, motore='cen',
+        vicina=dict(angolo=.004), lontana=dict(tol=.036, angolo=.004), ruota='ferro_formica', larga_ruota=(.155, .165), ruota_dentro=(.095, .100), luce=.050, posti=2, motore='cen',
         ),
 }
 CERCHI = {
