@@ -86,25 +86,25 @@ TRATTI = {
 }
 # rialzata: paraurti in tinta con la fascia bassa nera e la piastra argento, archi squadrati e sottoporta di plastica, inserto sulle porte, barre dritte, cinque razze larghe
 TRATTI['ciabatta_r'] = variante(TRATTI['economica'], muso_fuga=(.012, 0, .024, 1),
-    muso=[(.13, .10), (.165, .03), (.195, -.010), (.235, -.016), (.268, -.006), (.29, .010), (.32, .015), (.37, .012), (.43, .008), (.52, .010), (.56, .016), (.60, .030), (.68, .050), (.75, .060), (.8, .078), (.85, .124), (.9, .2), (.96, .32)],
+    muso=[(.13, .10), (.165, .03), (.195, -.010), (.235, -.016), (.268, -.006), (.29, .010), (.32, .015), (.37, .012), (.42, .010), (.455, .004), (.495, .002), (.535, .008), (.56, .016), (.60, .030), (.68, .050), (.75, .060), (.8, .078), (.85, .124), (.9, .2), (.96, .32)],
     muso_angolo=[(.2, .12), (.5, .13), (.8, .16)],
     muso_pianta=[
         (.25, [(0, 0, .2), (.5, .018, .05), (.72, .08, .05), (.88, .23)]),
         (.5, [(0, 0, .2), (.5, .018, .05), (.74, .075, .05), (.88, .2)]), *FASCIA],
     muso_spigoli=[ORLO,   # tre piani a scala: sotto la fascia il guscio in tinta, che finisce a tettoia sulla plastica nera, e in fondo la piastra che torna fuori
-        dict(p=MENSOLA, forte=.026, su=.014, giu=.12), dict(p=[(0, .412), (.4, .416), (.62, .462), (.88, .494)], forte=.026, su=.12, giu=.014)],   # (la piastra è nel profilo: due centimetri e mezzo più avanti della plastica)
+        dict(p=MENSOLA, forte=.026, su=.014, giu=.12), dict(p=[(0, .412), (.4, .416), (.62, .462), (.88, .494)], forte=.024, su=.12, giu=.014)],   # (la piastra è nel profilo: due centimetri e mezzo più avanti della plastica)
     clad=dict(largo=.060, sporge=.014, quadro=3.2, col=GREZZO), barre=dict(col=(176, 178, 182), alte=.076, larghe=.032), sottoporta=(.335, .335),
     fianco_ap=[dict(q=[('f', -1.10, .28, .01), ('f', .80, .28, .01), ('f', .80, .395, .02), ('f', -.10, .470, .10), ('f', -.90, .520, .03), ('f', -.99, .50, .03)], col=GREZZO, giu=-.007, vicina=1)],
     muso_ap=[
         dict(q=[('d', 0, .410), ('d', .40, .414, .05), ('d', .62, .460, .05), ('d', .80, .484), ('f', 1.40, .500), ('f', 1.40, .10), ('d', 0, .14)], col=GREZZO, lontana=1),   # la plastica nera comincia sotto la tettoia
-        {**FORI[0], 'vicina': 0}, FORI[1],
+        {**FORI[0], 'solo': 'minuti', 'vicina': 0}, {**FORI[1], 'giu': .014, 'col': (52, 54, 58)},   # nella vicina i fori restano senza pareti
         dict(q=[('d', 0, .392), ('d', .40, .390, .03), ('d', .455, .312, .03), ('d', 0, .306)], col=NERO, giu=.030, ombra=.8, stecche=[(.335, .012), (.362, .012)], scol=(60, 62, 66)),
         dict(q=[('d', 0, .284), ('d', .45, .286, .02), ('d', .56, .288, .02), ('d', .43, .200, .03), ('d', 0, .196)], col=PIASTRA, giu=-.004, lontana=1),
         dict(ovale=(.665, .386, .058, .052, 2.6), col=NERO, giu=.022, ombra=.5, fendi=(.665, .386, .040)),
-    ], maniglia_col=None,
+    ], targa_ant=(.496, .053), maniglia_col=None,
     fari=[dict(q=CUNEO, fondo='cromo', giu=.038, cornice=dict(larga=.015, sporge=0, col=CORNICE), bordo=False, filo=None, pezzi=[   # cromo dentro una cornice nera: due moduli quadri verso il centro, le due barrette fuori, su una piastra scura che gira sul parafango, e la freccia lunga sotto
         *[dict(t='lente', p=p, rx=.050, ry=.040, quadro=5, ghiera=(66, 68, 73), lati=10) for p in ((.512, .732), (.642, .758))],
-        dict(t='zona', q=[('d', .712, .820, .010), ('f', 1.668, .834, .010), ('f', 1.690, .782, .010), ('d', .712, .738, .010)], fondo='nero', giu=.014),
+        dict(t='zona', q=[('d', .712, .820), ('f', 1.668, .834), ('f', 1.690, .782), ('d', .712, .738)], fondo='nero', giu=.014),
         *[dict(t='guida', linea=[('d', .722, a), ('f', 1.690, b)], largo=.013) for a, b in ((.803, .818), (.759, .790))],
         dict(t='zona', linea=[('d', .40, .648), ('d', .70, .724, .05), ('f', 1.60, .80)], lato='giu', fondo='ambra', giu=.008)])],
     coda_ap=[
@@ -112,7 +112,7 @@ TRATTI['ciabatta_r'] = variante(TRATTI['economica'], muso_fuga=(.012, 0, .024, 1
         dict(q=[('r', 0, .325), ('r', .42, .325, .02), ('r', .50, .300, .02), ('r', .40, .205, .03), ('r', 0, .200)], col=PIASTRA, giu=-.008, vicina=1),
         dict(q=[('r', .56, .425, .01), ('r', .70, .431, .01), ('r', .70, .393, .01), ('r', .57, .389, .01)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
         dict(q=[('r', 0, 1.438), ('r', .14, 1.436, .005), ('r', .14, 1.420, .005), ('r', 0, 1.422)], pm=3, col=(150, 12, 18), solo='fuga'),
-    ], ruota='razze5', larga_ruota=.205, ruota_dentro=.100, guidata=dict(tol=.0042, muso=(.215, .25, .31, .38, .46, .54, .69, .76, .84)), vicina=dict(muso=(.34, .52)), lontana=dict(tol=.040))
+    ], ruota='razze5', larga_ruota=.205, ruota_dentro=.100, guidata=dict(tol=.0042, muso=(.22, .27, .33, .39, .46, .53, .69, .78)), vicina=dict(muso=(.50,)), lontana=dict(tol=.040))
 
 # Sagra a tre porte: una porta lunga, dietro un vetro solo che scende a punta seguendo il tetto; paracolpi nero e copricerchio
 TRATTI['maretta_3'] = variante(U['TRATTI']['utilitaria'], vicina=None,
@@ -130,7 +130,6 @@ TRATTI['maretta_3'] = variante(U['TRATTI']['utilitaria'], vicina=None,
     muso_ap=[*U['TRATTI']['utilitaria']['muso_ap'][:2],
         dict(q=[('d', 0, .532), ('d', .296, .528, .02), ('d', .366, .432, .05), ('d', .486, .352, .04), ('d', .474, .308, .03), ('d', .38, .288, .05), ('d', 0, .284)], col=(92, 95, 100), giu=.004),   # la cornice di plastica grigia
         dict(q=[('d', 0, .518), ('d', .288, .514, .02), ('d', .353, .420, .05), ('d', .468, .346, .03), ('d', .462, .318, .02), ('d', .38, .301, .05), ('d', 0, .297)], col=BOCCA, giu=.032, ombra=.85, lontana=1, stecche=[(.328, .012), (.358, .012)], scol=GRIGLIA),
-        U['TRATTI']['utilitaria']['muso_ap'][3],
         dict(ovale=(.684, .430, .062, .046), col=BOCCA, giu=.022, ombra=.7, lontana=1, fendi=(.684, .430, .036))],
     fianco_ap=[dict(q=[('f', -.93, .492, .010), ('f', .745, .478, .010), ('f', .745, .520, .010), ('f', -.95, .534, .010)], col=PLAST, giu=-.009)],
     maniglie=[(.165, .872)], ruota='coppa_sette')
