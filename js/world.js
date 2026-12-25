@@ -252,10 +252,10 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.vcolDS = matMuri(DN.u.uWin);   // (gt62) muri, luoghi simbolo e caselli: stesso materiale, con le trame di js/trame.js dove servono
   M.decal = consuma(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: foglioSegni(), alphaTest: 0.4 }), T.grass);   // la mappa: segni a terra (gt62); le righe usano la casella bianca
-  M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85, forceSinglePass: true });   // (gt67) uno specchio d'acqua è piatto: disegnarlo due volte (dietro e davanti) non cambia niente
+  M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85, side: THREE.DoubleSide, forceSinglePass: true });   // (gt67) uno specchio d'acqua è piatto: disegnarlo due volte (dietro e davanti) non cambia niente
   // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
   M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6' });
+  M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6', side: THREE.DoubleSide });
   M.concrete = new THREE.MeshLambertMaterial({ color: '#b5b0a6' });
   M.inst = new THREE.MeshLambertMaterial({ vertexColors: true });
   materialiAlberi(M);   // M.tree, M.treeV, M.treeO (js/alberi.js)
@@ -1954,7 +1954,7 @@ export class World {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
       // forza la normale in su
       const nn = g.attributes.normal; for (let q = 0; q < nn.count; q++) nn.setXYZ(q, 0, 1, 0);
-      const m = new THREE.Mesh(g, pool ? this.M.pool : this.M.water); m.material.side = THREE.DoubleSide; group.add(m);
+      const m = new THREE.Mesh(g, pool ? this.M.pool : this.M.water); group.add(m);
     }
     for (const [kind, ring, tri] of d.pi) {
       yield;       const P = [], C = [], top = kind === 'pier' ? 1.3 : 0.9, n = ring.length / 2;
