@@ -424,8 +424,8 @@ export class Dmg {
       if (d > reach) continue;
       const w = d <= 0 ? 1 : (1 - d / reach) ** 1.5, add = Math.max(0, amount - 25) * w; p.hp += add;
       const [loose, off] = p.kind === 'bump' ? [160, this.M.dis ? 330 : 380] : p.kind === 'door' ? [220, 520] : [190, 450];
-      if ((p.hp > off && p.st === 1) || add > off * 0.8) { this.detach(p, dx, dz, amount); yield; }
-      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') { this.under(p); yield; } }
+      if ((p.hp > off && p.st === 1) || add > off * 0.8) { yield* this.detachA(p, dx, dz, amount); yield; }
+      else if (p.hp > loose && p.st === 0) { p.st = 1; p.av = (2 + Math.random() * 3) * (p.h.giu && p.h.giu < 0.1 ? 0.2 : 1); if (this.M.dis && p.kind === 'bump') { yield* this.underA(p); yield; } }
     }
     if (lz > L.F - 0.8 && amount > 60) this.lampF = true;
     if (lz < L.R + 0.8 && amount > 60) this.lampR = true;
@@ -497,17 +497,19 @@ export class Dmg {
     const name = m.material && m.material.color ? m.material.color.getHexString() : '';
     if (m.material && (m.material.isMeshBasicMaterial || /fffbe8|f4f8ff|7a0d0d|c77a1c/.test(name))) m.material = BROKEN_LAMP;
   }
-  detach(p, dx, dz, amount) {
+  detach(...a) { for (const _ of this.detachA(...a)); }
+  *detachA(p, dx, dz, amount) {
     if (p.st === 2) return; p.st = 2;
     (this.off || (this.off = [])).push({ p, dx, dz, k: Math.min(1.6, 0.6 + amount / 300) });
-    if (p.kind !== 'door') this.under(p);   // da una portiera persa si vede l'abitacolo
+    if (p.kind !== 'door') yield* this.underA(p);   // da una portiera persa si vede l'abitacolo
   }
   // sotto il pezzo che manca (gt47b): una lamiera scura un po' più dentro, con la forma del pezzo a riposo, così dal buco
   // si vede il nero del vano e non la strada attraverso l'auto
-  under(p) {
+  under(p) { for (const _ of this.underA(p)); }
+  *underA(p) {
     if (p.under) return; p.under = true;
     const G = this.M.group;
-    if (this.M.dis) { if (p.kind === 'bump') this.sottoParaurti(p); return; }   // forme disegnate: sotto cofano e portellone c'è già il vano
+    if (this.M.dis) { if (p.kind === 'bump') yield* this.sottoParaurti(p); return; }   // forme disegnate: sotto cofano e portellone c'è già il vano
     for (const e of this.def) {
       if (e.small || e.m.parent !== p.piv) continue;
       const g = new THREE.BufferGeometry(), pos = new Float32Array(e.rest.length), nrm = e.m.geometry.attributes.normal;
@@ -524,31 +526,31 @@ export class Dmg {
   }
   // forme disegnate: dietro il paraurti la plastica scura dei passaruota (la sua stessa pelle a riposo, tirata dentro tutta insieme: faccia per
   // faccia verrebbe un riccio) e, davanti a lei, la traversa di lamiera grigia con le due staffe (gt68: larga quanto il muso, che sui trabiccoli è stretto). Prendono i colpi già presi
-  sottoParaurti(p) {
-    const G = this.M.group, L = this.L, av = p.id === 6, z0 = av ? L.F : L.R, s = Math.sign(z0), I = new THREE.Matrix4(), monta = (pos, mat, max) => {
+  *sottoParaurti(p) {
+    const G = this.M.group, L = this.L, av = p.id === 6, z0 = av ? L.F : L.R, s = Math.sign(z0), I = new THREE.Matrix4(), monta = function* (pos, mat, max) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.boundingSphere.radius += max; const m = new THREE.Mesh(g, mat); G.add(m); (this.unders || (this.unders = [])).push(m);
-      const e = { m, rest: g.attributes.position.array.slice(), toG: I, toM: I, col: null, max, sotto: true }; for (const d of this.dents) this.dent(...d, e); this.def.push(e);
-    };
+      const e = { m, rest: g.attributes.position.array.slice(), toG: I, toM: I, col: null, max, sotto: true }; yield; for (const d of this.dents) { yield* this.dentA(...d, e); yield; } this.def.push(e);
+    }.bind(this);
     // (gt68) i vetri dei fari restano sulla scocca: lì attorno il guscio arretra di 3 cm e mezzo invece di 20, se no il faro resta sospeso
-    const F = [], w = new THREE.Vector3(); for (const c of G.children) { if (!c.userData.lente || !c.geometry.attributes.position) continue; const q = c.geometry.attributes.position, ix = c.geometry.index; c.updateMatrix(); for (let i = 0, n = ix ? ix.count : q.count; i < n; i++) { w.fromBufferAttribute(q, ix ? ix.getX(i) : i).applyMatrix4(c.matrix); if (w.z * s > 0) F.push(w.x, w.y); } }
-    const vicino = (x, y) => { let m = 9; for (let i = 0; i < F.length; i += 2) { const h = (F[i] - x) ** 2 + (F[i + 1] - y) ** 2; if (h < m) m = h; } const t = clamp((Math.sqrt(m) - 0.02) / 0.12, 0, 1); return t * t * (3 - 2 * t); };
-    const bordo = new Map();   // per fette di 10 cm di larghezza, quanto sporge il paraurti alla quota della traversa
+    const F = [], w = new THREE.Vector3(), gia = new Set(); let fx0 = 9, fx1 = -9, fy0 = 9, fy1 = -9; for (const c of G.children) { if (!c.userData.lente || !c.geometry.attributes.position) continue; const q = c.geometry.attributes.position, ix = c.geometry.index; c.updateMatrix(); for (let i = 0, n = ix ? ix.count : q.count; i < n; i++) { w.fromBufferAttribute(q, ix ? ix.getX(i) : i).applyMatrix4(c.matrix); if (w.z * s <= 0) continue; const h = Math.round(w.x * 500) * 1e4 + Math.round(w.y * 500); if (gia.has(h)) continue; gia.add(h); F.push(w.x, w.y); fx0 = Math.min(fx0, w.x); fx1 = Math.max(fx1, w.x); fy0 = Math.min(fy0, w.y); fy1 = Math.max(fy1, w.y); } }
+    const vicino = (x, y) => { if (x < fx0 - 0.14 || x > fx1 + 0.14 || y < fy0 - 0.14 || y > fy1 + 0.14) return 1; let m = 0.0196; for (let i = 0; i < F.length; i += 2) { const h = (F[i] - x) ** 2 + (F[i + 1] - y) ** 2; if (h < m) m = h; } const t = clamp((Math.sqrt(m) - 0.02) / 0.12, 0, 1); return t * t * (3 - 2 * t); };
+    yield; const bordo = new Map();   // per fette di 10 cm di larghezza, quanto sporge il paraurti alla quota della traversa
     for (const e of this.def.slice()) {
       if (e.small || e.m.parent !== p.piv) continue;
       const pm = e.m.geometry.attributes.pm.array, T = e.toG.elements, r = e.rest, pos = [];
-      for (let i = 0; i < r.length; i += 9) if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } const k1 = F.length ? vicino(x, y) : 1, k0 = 1 - k1; pos.push(x * (0.93 * k1 + k0), (0.42 + (y - 0.42) * 0.88) * k1 + y * k0, (z + (z0 - z) * 0.10 - s * 0.20) * k1 + (z - s * 0.035) * k0); }
-      if (pos.length) monta(pos, GUSCIO, 0.24);
+      for (let i = 0; i < r.length; i += 9) { if (i % 2700 === 2691) yield; if (pm[i / 3] === 1) for (let k = i; k < i + 9; k += 3) { const x = r[k] + T[12], y = r[k + 1] + T[13], z = r[k + 2] + T[14]; if (Math.abs(y - 0.5) < 0.16) { const b = Math.round(Math.abs(x) * 10); if (!(bordo.get(b) * s > z * s)) bordo.set(b, z); } const k1 = F.length ? vicino(x, y) : 1, k0 = 1 - k1; pos.push(x * (0.93 * k1 + k0), (0.42 + (y - 0.42) * 0.88) * k1 + y * k0, (z + (z0 - z) * 0.10 - s * 0.20) * k1 + (z - s * 0.035) * k0); } }
+      yield; if (pos.length) yield* monta(pos, GUSCIO, 0.24); yield;
     }
     const Z = (x) => { const b = Math.round(Math.abs(x) * 10); for (let k = 0; k < 9; k++) for (const q of [b - k, b + k]) if (bordo.has(q)) return bordo.get(q); return z0; }, mezza = bordo.size ? Math.min(0.6, Math.max(...bordo.keys()) / 10 - 0.08) : 0.6, X = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((q) => q * mezza), pos = [], quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
     const zt = (x) => (Z(x) + Z(0)) / 2 - s * (0.085 + 0.12 * x * x), m = autoDi(VEHICLES[this.M.veh].P);
     const yt = Math.min(0.5, ...(m ? X.map((x) => (cieloAuto(m, x, zt(x)) ?? 9) - 0.07) : []));   // a mezzo metro da terra, o più giù se il muso è così basso che sbucherebbe dal cofano
     // la lamiera che resta alla quota della traversa: lei sta 2 cm più dentro anche dove il paraurti copriva la carrozzeria, se no ci passava davanti; dove la prima lamiera è molto più indietro (parafanghi dietro un muso stretto) resta dov'è (gt68)
     const Q = []; for (const e of this.def) { if (e.small || !e.grp || e.m.parent === p.piv) continue; const r = e.rest, T = e.toG.elements, pm = e.m.geometry.attributes.pm.array, y0 = yt - 0.05 - T[13], y1 = yt + 0.05 - T[13], zl = Math.abs(z0) - 0.9; for (let i = 0; i < r.length; i += 9) { if (pm[i / 3] !== 1 || (r[i + 2] + T[14]) * s < zl) continue; const a = r[i + 1], b = r[i + 4], d = r[i + 7]; if ((a < y0 && b < y0 && d < y0) || (a > y1 && b > y1 && d > y1)) continue; for (let k = 0; k < 9; k += 3) Q.push(r[i + k] + T[12], r[i + k + 1] + T[13], (r[i + k + 2] + T[14]) * s); } }
-    const pelle = (x) => { let g = 9; for (let j = -1; j <= 1; j++) { const y = yt + j * 0.045; let m = -9; for (let i = 0; i < Q.length; i += 9) { const ux = Q[i + 3] - Q[i], uy = Q[i + 4] - Q[i + 1], vx = Q[i + 6] - Q[i], vy = Q[i + 7] - Q[i + 1], D = ux * vy - vx * uy; if (Math.abs(D) < 1e-9) continue; const a = ((x - Q[i]) * vy - vx * (y - Q[i + 1])) / D, b = (ux * (y - Q[i + 1]) - (x - Q[i]) * uy) / D; if (a < 0 || b < 0 || a + b > 1) continue; const z = Q[i + 2] + (Q[i + 5] - Q[i + 2]) * a + (Q[i + 8] - Q[i + 2]) * b; if (z > m) m = z; } if (m > -9 && m < g) g = m; } return g; };
-    const sez = (x) => { const a = s * zt(x), b = pelle(x) - 0.02, z = s * (a - b < 0.25 ? Math.min(a, b) : a); return [[x, yt - 0.05, z], [x, yt + 0.05, z], [x, yt + 0.05, z - s * 0.05], [x, yt - 0.05, z - s * 0.05]]; };   // scatolato alto 10 cm
-    for (let i = 0; i + 1 < X.length; i++) { const A = sez(X[i]), B = sez(X[i + 1]); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); } quad(...sez(-mezza)); quad(...sez(mezza));
+    yield; const pelle = (x) => { let g = 9; for (let j = -1; j <= 1; j++) { const y = yt + j * 0.045; let m = -9; for (let i = 0; i < Q.length; i += 9) { const ux = Q[i + 3] - Q[i], uy = Q[i + 4] - Q[i + 1], vx = Q[i + 6] - Q[i], vy = Q[i + 7] - Q[i + 1], D = ux * vy - vx * uy; if (Math.abs(D) < 1e-9) continue; const a = ((x - Q[i]) * vy - vx * (y - Q[i + 1])) / D, b = (ux * (y - Q[i + 1]) - (x - Q[i]) * uy) / D; if (a < 0 || b < 0 || a + b > 1) continue; const z = Q[i + 2] + (Q[i + 5] - Q[i + 2]) * a + (Q[i + 8] - Q[i + 2]) * b; if (z > m) m = z; } if (m > -9 && m < g) g = m; } return g; };
+    const SZ = new Map(), sez = (x) => { let q = SZ.get(x); if (!q) SZ.set(x, q = sez0(x)); return q; }, sez0 = (x) => { const a = s * zt(x), b = pelle(x) - 0.02, z = s * (a - b < 0.25 ? Math.min(a, b) : a); return [[x, yt - 0.05, z], [x, yt + 0.05, z], [x, yt + 0.05, z - s * 0.05], [x, yt - 0.05, z - s * 0.05]]; };   // scatolato alto 10 cm
+    for (const x of X) { sez(x); yield; } for (let i = 0; i + 1 < X.length; i++) { const A = sez(X[i]), B = sez(X[i + 1]); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); } quad(...sez(-mezza)); quad(...sez(mezza));
     for (const x of [-0.7 * mezza, 0.7 * mezza]) { const [a, , , b] = sez(x), z = b[2], z1 = z - s * 0.32, S = (q) => [[x - 0.04, yt - 0.04, q], [x + 0.04, yt - 0.04, q], [x + 0.04, yt + 0.04, q], [x - 0.04, yt + 0.04, q]], A = S(z), B = S(z1); for (let k = 0; k < 4; k++) quad(A[k], B[k], B[(k + 1) % 4], A[(k + 1) % 4]); }
-    monta(pos, TELAIO, 0.24);
+    yield; yield* monta(pos, TELAIO, 0.24);
   }
   // una portiera da aprire a mano (salire, scendere, tirare fuori chi guida): id 2 davanti lato guida (+x), 3 davanti dall'altro
   // lato. null se il veicolo non ne ha (bus, moto) o se è stata strappata. Dal vano si vede l'abitacolo (js/cabin.js)
