@@ -1,6 +1,6 @@
 // Partita e interfaccia: salvataggio, statistiche, soldi, nomi delle zone, messaggi d'aiuto.
 // Tutto resta nel browser (localStorage); niente dati mandati fuori.
-import { icona, NOMI } from './icone.js?v=gt67';
+import { icona, NOMI } from './icone.js?v=gt68';
 const KEY = 'albgt.save';
 const blank = () => ({ v: 1, money: 0, t: 0, car: null, hero: null, st: { car: 0, foot: 0, swim: 0, vmax: 0, jumps: 0, smash: 0, splash: 0, exits: 0, air: 0, stolen: 0, peds: 0, ko: 0, deaths: 0, shots: 0, downed: 0, blasts: 0, meals: 0, robbed: 0, shops: 0, clothes: 0, killed: 0, rescues: 0 }, zones: [], tips: [], hp: 100, armor: 0 });
 export function newGame() { return blank(); }

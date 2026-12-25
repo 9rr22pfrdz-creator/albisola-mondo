@@ -10,7 +10,7 @@
 // Vicino alla camera (U.uBalR metri) i balconi disegnati spariscono e al loro posto ci sono quelli veri, con cornicioni, pilastrini fra
 // le vetrine, ringhiere delle terrazze, tende, vasi e condizionatori: una mesh sola per tutto il giro, rifatta ogni tanto.
 import * as THREE from 'three';
-import { quota, speso } from './lavori.js?v=gt67';
+import { quota, speso } from './lavori.js?v=gt68';
 
 const cl = (c) => [Math.pow(((c >> 16) & 255) / 255, 2.2), Math.pow(((c >> 8) & 255) / 255, 2.2), Math.pow((c & 255) / 255, 2.2)];
 const SOLETTA = [0xd8d3c8, 0xe8ab78, 0xd98f78, 0xe5c983, 0xeeeae1, 0xbb9b82].map(cl), FERRO = [0x2b2c2e, 0x8fb4c9, 0x26272a, 0x2f4a3a, 0xe9e8e2, 0x5b4030].map(cl);

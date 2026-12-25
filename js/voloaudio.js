@@ -1,7 +1,7 @@
 // Suoni dei velivoli (gt59), sintetizzati come quelli delle auto (js/audio.js) sullo stesso mixer: elica (passo delle pale più scarico),
 // turbina (fischio e soffio, boato col postbruciatore), rotore col suo battito, vento con la velocità, cicalino di stallo.
 // Le sorgenti nascono la prima volta che si sente un velivolo e restano: poi si muovono solo i volumi. Il motore dell'auto tace.
-import { VOLO } from './volo.js?v=gt67';
+import { VOLO } from './volo.js?v=gt68';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // pale: quante; hz: giri al secondo dell'elica (o del rotore) a regime; el, tu, ro: quanto si sentono elica, turbina, rotore
 const VOCI = {

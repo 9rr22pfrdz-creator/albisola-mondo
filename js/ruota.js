@@ -1,8 +1,8 @@
 // Ruota delle armi col controller (gt66): si apre tenendo premuto il tasto delle armi, il tempo rallenta, la levetta della visuale
 // punta l'arma e lasciando il tasto la si prende. Otto spicchi, uno per arma, sempre allo stesso posto: quelle che non si hanno restano
 // in ombra. Si disegna una volta, poi cambiano solo le classi. Le armi e i loro dati li dà js/weapons.js.
-import { ARMS, ORDER, ICON } from './weapons.js?v=gt67';
-import { icona } from './icone.js?v=gt67';
+import { ARMS, ORDER, ICON } from './weapons.js?v=gt68';
+import { icona } from './icone.js?v=gt68';
 
 const N = ORDER.length, R1 = 74, R2 = 158, RM = 118, GAP = 0.022;
 const xy = (r, a) => `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`;

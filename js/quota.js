@@ -5,7 +5,7 @@
 //    riquadri nuovi (arriverebbero alle spalle) e si tengono quelli che ci sono
 //  - dall'alto si vede lontano: la nebbia si apre fin quasi al bordo di quello che si disegna
 //  - traffico e pedoni si fermano, i dettagli minuti si nascondono, le ombre non si rifanno: a quella distanza sono sotto il pixel
-import { quota } from './lavori.js?v=gt67';
+import { quota } from './lavori.js?v=gt68';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const QUOTA = { traffico: 150, pedoni: 70, corsa: 62, piccoli: 130, ombre: 160, costruiti: 1.5 };   // metri sul suolo; corsa: m/s oltre cui niente traffico; costruiti: riquadri al secondo che si riescono a fare
 export class Quota {
