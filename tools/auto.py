@@ -8,7 +8,7 @@
 #   CERCHI   (se serve) disegni di ruota in più, come in tools/auto_ruote.py
 # Voci dei tratti che si possono lasciare fuori (le altre sono in tools/forme/utilitaria.py, coi commenti):
 #   base     dict(y0, hr): altezza da terra e tetto della scocca su cui sono prese le quote; una versione più alta o più bassa si sposta da sola. Senza: quelle della forma
-#   solchi   [dict(z=[(z, y)...], forte, alto, da, a[, sfuma])]: incavi (forte < 0) o rilievi larghi lungo la fiancata, oltre alla piega. piega=dict(forte=0): fianco liscio
+#   solchi   [dict(z=[(z, y)...], forte, alto, da, a[, sfuma])]: incavi (forte < 0) o rilievi larghi lungo la fiancata, oltre alla piega. piega=dict(forte=0): fianco liscio; piega=dict(..., coda=1): il filo passa la fuga del paraurti e finisce sulla coda, invece di fermarsi lì
 #   nervatura: dict(davanti, dietro, alta), una piega del cofano che stringe verso il muso, o un elenco di pieghe (la più fuori per prima); None: nessun rilievo, ma la sua fila di punti c'è
 #     nasce=(.05, .35): fra quali distanze dal muso il rilievo cresce ((-.4, -.2): c'è già tutto sul filo davanti: il coperchio stretto dei fuoristrada). cala (.55): quanto verso il bordo il rilievo si abbassa: .1 = un coperchio piatto con lo scalino netto
 #   gonna dict(y, fuori[, filo, netta]): lama sotto le porte; netta: il suo filo resta pulito anche accanto alle ruote
@@ -300,7 +300,9 @@ class Auto:
         s.fn1 = s.fn2 = s.po[-1:]; g = s.po[-1]; e = s.a3[-1]
         if T.get('fanale'):
             fn = s.lin([T['portellone'][-1], *T['fanale'], T['portellone'][-1]], s.VC); fn[0] = fn[-1] = s.po[-1]; s.fnd = fn[:-1]; j = int(np.linalg.norm(fn - s.p(T['fanale'][T['fanale_giunto']]), axis=1).argmin()); s.fn1, s.fn2 = s.sf(fn[:j + 1]), s.sf(fn[j:]); g = fn[j]   # fn1 dentro, fn2 fuori (da sotto a sopra)
-        dz, dy = T.get('coda_fuga', (.075, -.13)); s.c3 = s.tagli(s.lin([('f', *(g[[2, 1]] - su)), ('f', *(g[[2, 1]] + [dz, dy] - su), .06), ('f', *(e[[2, 1]] - su))], FI), s.rc); s.c3[0], s.c3[-1] = g, e; s.ip, s.pb = 0, None
+        dz, dy = T.get('coda_fuga', (.075, -.13)); s.c3 = s.tagli(s.lin([('f', *(g[[2, 1]] - su)), ('f', *(g[[2, 1]] + [dz, dy] - su), .06), ('f', *(e[[2, 1]] - su))], FI), s.rc + ([S.pz] if s.K['piega'] and T['piega'].get('coda') else [])); s.c3[0], s.c3[-1] = g, e; s.pc = None
+        if s.K['piega'] and T['piega'].get('coda'): d = np.abs(s.c3[:, 1] - S.pz(s.c3[:, 2])); i = int(d.argmin()); s.pc = s.c3[i] if d[i] < 1e-3 else None   # dove la piega attraversa la fuga: lo stesso punto nelle due falde
+        s.ip, s.pb = 0, None
         gi0 = lambda: s.lin([T['portellone'][-1] if not s.do else ('t', *s.cp[[0, 2]]), *T['portellone_giu']], s.VC); s.gi = s.df[:1] if s.do and s.cp is None else s.po[-1:].copy() if not T.get('portellone_giu') else s.sf(gi0()); s.gi[0] = s.gi[0] if s.do and s.cp is None else s.cp if s.do else s.po[-1]   # lato e bordo basso del portellone (o del baule); un coperchio che finisce prima dello spigolo non ne ha
         if T.get('coda_paraurti'):   # il filo alto del paraurti: un capo sul bordo del portellone, l'altro sulla fuga c3: lì i due punti entrano nelle linee
             L = T['coda_paraurti']; y = s.q(L[-1][2])
@@ -404,9 +406,9 @@ class Auto:
             for g, _, e in tagli: g[e] = s.pd[int(np.abs(s.pd[:, 2] - g[e][2]).argmin())]
         for pz, a, b, u, *_ in s.telai: f.pezzo(unisci(a, b, u) if not s.ap else np.concatenate([a, b, u[1:-1] + [0, .04, 0]]) if len(u) > 2 else unisci(a, b), pz)
         # file di punti lungo la fiancata: seguono piega, spalla e soglia, così i riflessi corrono dritti
-        n = K['passo']; Zc = np.arange(round(.06 - S.F, 4), round(S.F - .11, 4), .125 * n); da, a = T['piega']['da'] + .24, T['piega']['a'] - .10; giunti = [(z2 if zc and g is tagli[-1][0] else g[e][2], l) for g, l, e in tagli]
+        n = K['passo']; Zc = np.arange(round(.06 - S.F, 4), round(S.F - .11, 4), .125 * n); da, a = T['piega']['da'] + .24, T['piega']['a'] - .10; da = max(da, float(s.pc[2])) if s.pc is not None else da; giunti = [(z2 if zc and g is tagli[-1][0] else g[e][2], l) for g, l, e in tagli]
         if K['piega']:   # la piega: uno spigolo vivo, e file parallele sotto e sopra. Dove una fuga la attraversa i punti sono gli stessi
-            z = np.unique(np.round(np.concatenate([[da, a], Zc[(Zc > da + .05) & (Zc < a - .05)], *[[zg - l * K['fuga'] * k for k in ((0, .24, .72, 1) if K['solco'] else (0, 1))] for zg, l in giunti]]), 6)); f.linea(S.punto(FI, np.stack([z, S.pz(z)], 1)), viva=T['piega']['forte'] > 0)
+            z = np.unique(np.round(np.concatenate([[da, a], Zc[(Zc > da + .05) & (Zc < a - .05)], *[[zg - l * K['fuga'] * k for k in ((0, .24, .72, 1) if K['solco'] else (0, 1))] for zg, l in giunti]]), 6)); p = S.punto(FI, np.stack([z, S.pz(z)], 1)); s.pc is not None and z[0] == round(da, 6) and p.__setitem__(0, s.pc); f.linea(p, viva=T['piega']['forte'] > 0)
         if K['fuga']:
             for c, k in S.spi:   # gli altri spigoli vivi: il loro filo, e due file dove la lamiera finisce di scendere
                 z0, z1 = k['da'] + .2 * k['sfuma'], k['a'] - .2 * k['sfuma']; z = np.unique(np.round(np.concatenate([[z0, z1], Zc[(Zc > z0 + .05) & (Zc < z1 - .05)], *[[zg - l * K['fuga'] * u for u in ((0, .24, .72, 1) if K['solco'] else (0, 1))] for zg, l in giunti if z0 < zg < z1]]), 6)); p = S.punto(FI, np.stack([z, c(z)], 1), vuoto=True); f.linea(p[~np.isnan(p).any(1)], viva=k['forte'] > 0)
@@ -794,6 +796,7 @@ class Auto:
         con = unisci(ce, s.gc, s.a4[::-1], s.c3[::-1], s.fn2, s.po[::-1], s.fc[::-1]); f = Falda(S, s.VC, con, (.6, 1), pez=7 if not S.pick else 0, centro=True); f.unico = not K['fuga']; th = math.pi - np.arange(0, 1.7, .10 * n)
         if K['pareti']: f.onda(S.labbro, .55)
         s.righe(f, s.VC, 'coda_piega', K['coda_piega'], th[th > math.pi - 1.2])
+        if s.pc is not None: z = np.linspace(float(s.pc[2]), max(T['piega']['da'] + .12, float(S.retro(.3, float(s.pc[1]))) + .05), 4); p = S.punto(FI, np.stack([z, S.pz(z)], 1)); p[0] = s.pc; f.linea(p, viva=T['piega']['forte'] > 0)   # la piega che continua sulla coda
         if K['anelli']: s.anelli(f, S.zp, T['coda_giunto'], 180 - s.g0)
         if s.do and K['fuga']: f.linea(s.d2)
         s.semina(f, s.VC, th, s.q(np.array(K['coda'])), .020 * n) if K['coda'] else None
