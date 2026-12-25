@@ -859,7 +859,7 @@ class Auto:
     def battenti_(s):   # la faccia di dentro dei due battenti: bordo in tinta, pannello scuro fino alla cintura, lamiera sopra (o il vuoto del vetro)
         S, lu = s.S, s.T.get('lunotto'); y0, y1 = float(s.gi[-1][1]) + .022, float(s.po[0][1]) - .030; o = np.argsort(s.po[:, 1]); xf = lambda y: np.interp(y, s.po[o, 1], s.po[o, 0]) - .020
         ym = s.P['hb'] + s.S.dy - .04; g0, g1 = (min(s.q(a[2]) for a in lu) - .012, max(s.q(a[2]) for a in lu) + .012) if lu else (ym, ym); Y = [*np.linspace(y0, g0, 5), *(np.linspace(g1, y1, 2 if lu else 4)[0 if lu else 1:])]
-        tf = s.tf[np.argsort(s.tf[:, 0])]; A = np.array([[S.punto(RE, [(x, y if y < Y[-1] else max(y, float(np.interp(x, tf[:, 0], tf[:, 1])) - .028))])[0] for x in (.014 + (xf(y) - .014) * k for k in (0, .5, 1))] for y in Y]); B = A + [0, 0, .030]; B[:, 0, 0] += .010; B[:, 2, 0] -= .016
+        tf = s.tf[np.argsort(s.tf[:, 0])]; A = np.array([[S.punto(RE, [(x, y if y < Y[-1] else max(y, float(np.interp(x, tf[:, 0], tf[:, 1])) - .028))])[0] for x in (.014 + (xf(y) - .014) * k for k in (0, .5, 1))] for y in Y]); B = A + [0, 0, .046]; B[:, 0, 0] += .010; B[:, 2, 0] -= .016   # tre centimetri dietro la lamiera dei riquadri stampati, che stanno un centimetro e mezzo più in dentro
         for i in range(len(Y) - 1):
             if lu and i == 4: continue
             s.Z.rete(B[i:i + 2], liscia=30, pez=8, **(dict(pm=8, col=POR) if i < 4 else dict(pm=1, buio=.72)))
