@@ -19,7 +19,7 @@ TRATTI = {
         muso=[(.10, .12), (.14, .068), (.18, .036), (.24, .020), (.32, .018), (.42, .018), (.54, .020), (.64, .025), (.72, .031), (.78, .038), (.82, .048), (.86, .080), (.91, .15), (.97, .26)],   # una faccia alta e ritta, dal mento al cofano
         muso_curva=(.030, 2), muso_angolo=[(.2, .12), (.5, .14), (.8, .16)],
         # in mezzo lo scudo della calandra, che sta in piedi quattro centimetri davanti al resto; ai lati due guance che scappano verso il fianco
-        muso_pianta=[(.22, [(0, 0, .10), (.42, .016, .02), (.51, .026, .03), (.90, .215)]), (.46, [(0, 0, .10), (.41, .015, .02), (.50, .028, .03), (.90, .205)]), (.54, [(0, -.018, .10), (.42, -.005, .02), (.49, .042, .03), (.90, .225)]), (.78, [(0, -.018, .10), (.46, -.003, .02), (.53, .056, .03), (.90, .265)]), (.86, [(0, -.010, .10), (.44, .006, .02), (.53, .058, .03), (.90, .28)])],
+        muso_pianta=[(.22, [(0, 0, .10), (.42, .016, .02), (.51, .026, .03), (.90, .215)]), (.44, [(0, 0, .10), (.41, .015, .02), (.50, .030, .04), (.90, .218)]), (.56, [(0, -.018, .10), (.42, -.005, .02), (.50, .038, .04), (.90, .232)]), (.78, [(0, -.018, .10), (.46, -.003, .02), (.53, .052, .04), (.90, .262)]), (.86, [(0, -.010, .10), (.44, .006, .02), (.53, .058, .03), (.90, .28)])],
         muso_spigoli=[dict(p=[(0, .212), (.60, .218), (.92, .255)], forte=.018, su=.07, giu=.035)],
         cofano=[(0, .800), (.05, .832), (.12, .853), (.26, .878), (.50, .902), (.85, .924), (1.2, .947), (1.48, .968), (1.7, .988)],
         cofano_bombe=.060, nervatura=dict(davanti=.44, dietro=.62, alta=.022),
@@ -34,11 +34,10 @@ TRATTI = {
         fondo=.170,
         cofano_filo=dict(d=[(.9, .070), (1.4, .076), (1.8, .074), (2.17, .056)], punti=[('t', .755, 2.185, .04), ('t', .64, 2.305, .06), ('t', .54, 2.385, .03), ('t', .455, 2.450, .03), ('t', .22, 2.466, .2), ('t', 0, 2.473)], punta=2.11, angolo=('t', .54, 2.385)),
         montante=[(-2.54, .075), (-1.1, .070), (0, .064), (.25, .052), (1.1, .052)],
-        faro=[('f', 2.150, .772, .03), ('d', .82, .728, .05), ('d', .640, .704, .025), ('d', .606, .634, .03), ('d', .545, .628, .02)], faro_giunto=1, muso_giunto=52,
-        faro_dentro=dict(fondo='antracite', giu=.034, cornice=dict(larga=.007, sporge=.003), pezzi=[
-            dict(t='cubi', linea=[('d', .590, .772), ('d', .762, .789)], n=5, lato=(.017, .032), lontana=1), dict(t='cubi', linea=[('d', .612, .736), ('d', .750, .749)], n=3, lato=(.034, .013)),   # una corona: cinque tacche in piedi sopra tre trattini coricati
-            dict(t='guida', lungo=(('t', .545, 2.381), ('t', .615, 2.326)), dentro=.011, largo=.010), dict(t='guida', lungo=(('t', .640, 2.305), ('t', .712, 2.232)), dentro=.011, largo=.010), dict(t='guida', lungo=(('t', .735, 2.207), ('t', .790, 2.135)), dentro=.011, largo=.010),
-            dict(t='guida', linea=[('d', .566, .704), ('d', .568, .648)], largo=.011)]),
+        faro=[('f', 2.105, .800, .04), ('d', .850, .752, .05), ('d', .690, .688, .08), ('d', .552, .652, .02)], faro_giunto=1, muso_giunto=52,   # un quadrilatero coricato, che dalla calandra sale sul parafango
+        faro_dentro=dict(fondo='antracite', giu=.034, cornice=dict(larga=.006, sporge=.003), pezzi=[
+            dict(t='lente', p=(.622, .752), rx=.036, ry=.032, quadro=4, lontana=1, lati=12), dict(t='lente', p=(.724, .778), rx=.036, ry=.032, quadro=4, lati=12, lontana=1),
+            dict(t='guida', lungo=(('t', .545, 2.381), ('t', .785, 2.140)), dentro=.012, largo=.012, lontana=1), dict(t='guida', lungo=(('d', .575, .664), ('d', .820, .742)), dentro=.012, largo=.011)]),   # due moduli in un guscio scuro, fra due fili di luce che seguono l'orlo di sopra e quello di sotto
         dorso=1, tetto_fine=-1.075, viste=(1.2, -1.2),
         coperchio=[('t', 0, -1.895), ('t', .52, -1.875, .05), ('t', .625, -2.02, .08), ('t', .640, -2.27)],
         portellone=[('f', -2.12, .940, .03), ('f', -2.17, .82)], portellone_giu=[('r', .615, .82, .10), ('r', .540, .700, .05), ('r', .500, .640, .05), ('r', 0, .625)],
@@ -56,7 +55,7 @@ TRATTI = {
             dict(q=[('d', 0, .701), ('d', .411, .694), ('d', .403, .640), ('d', 0, .640)], pm=1, mpm=1, col=BIANCO, giu=-.003, vicina=1),
             *[dict(ovale=(x, y, .036, .036), col=LUCIDO, giu=.004) for x, y in ((0, .670), (.128, .668))], *[dict(ovale=(x, y, .027, .027), col=METALLO, giu=-.010) for x, y in ((0, .670), (.128, .668))],   # i tre bottoni: borchie piene e chiare in un'asola nera, che si leggono anche sulla vernice nera
             dict(q=[('d', 0, .340), ('d', .46, .342, .04), ('d', .52, .235, .04), ('d', 0, .225)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.262, .010), (.302, .010)], scol=GRIGLIA),
-            dict(q=[('d', .575, .392, .02), ('d', .765, .412, .03), ('d', .780, .300, .03), ('d', .600, .262, .03)], col=BOCCA, giu=.026, ombra=.8, lontana=1, stecche=[(.330, .010)], scol=METALLO, sgiu=0),
+            dict(q=[('d', .572, .374, .02), ('d', .815, .402, .03), ('d', .835, .306, .03), ('d', .612, .254, .03)], col=BOCCA, giu=.026, ombra=.8, lontana=1, stecche=[(.330, .010)], scol=METALLO, sgiu=0),
             dict(q=[('d', 0, .220), ('d', .60, .226), ('d', .84, .254), ('d', .84, .243), ('d', .60, .213), ('d', 0, .207)], col=METALLO, giu=-.004, vicina=1),
         ], targa_ant=(.430, .055),
         coda_ap=[
@@ -73,7 +72,7 @@ TRATTI = {
         fianco_ap=[dict(q=[('f', 1.22, .262, .004), ('f', -.86, .262, .004), ('f', -.86, .240, .004), ('f', 1.22, .240, .004)], col=METALLO, giu=-.004, vicina=1)],
         scarico=(), sportellino=None, antenna=dict(z=-1.10),
         interni=dict(sedile=(150, 134, 112), bordi=(176, 160, 136), pannello=(126, 112, 94), inserto=(70, 52, 38), bracciolo=(60, 56, 52)),
-        ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=1.75, corda=.018, tol=.005, torce=6), vicina=dict(corda=.062, tol=.019, passo=3.8), ala=None),
+        ruota='coppie9_a', larga_ruota=.235, ruota_dentro=.118, luce=.040, guidata=dict(passo=2.4, corda=.0215, tol=.006, torce=7.4), vicina=dict(corda=.062, tol=.019, passo=3.8), ala=None),
 }
 # ---- la gran turismo italiana: muso basso, cofano lunghissimo, un'onda sola che scende sulla porta e risale sulla ruota dietro, montante spesso, coda alta con un filo di becco
 TRATTI['spiffero'] = variante(TRATTI['lusso'],
