@@ -145,13 +145,14 @@ TRATTI['refolo'] = variante(TRATTI['moderna'], base=dict(y0=.165, hr=1.475),
         dict(t='lente', p=(.512, .708), r=.034, lati=12, lontana=1), dict(t='lente', p=(.672, .724), r=.048, lati=12, lontana=1),
         dict(t='divisorio', linea=[('d', .592, .60), ('d', .575, .82)], lato='fuori', largo=.022),
         dict(t='zona', linea=[('d', .60, .652), ('f', 1.68, .690)], lato='giu', fondo='ambra', giu=.006),
-        dict(t='guida', linea=[('d', .462, .651), ('d', .572, .653)], largo=.012), dict(t='guida', linea=[('d', .606, .668), ('f', 1.70, .700)], largo=.012)])],
+        dict(t='guida', linea=[('d', .464, .662), ('d', .572, .664)], largo=.012), dict(t='guida', linea=[('d', .606, .668), ('f', 1.70, .700)], largo=.012)])],
     muso_ap=[
         dict(q=[('d', 0, .222), ('d', .5, .222), ('f', 1.46, .232), ('f', 1.46, .155), ('d', 0, .155)], col=PLAST, tutto=1),
-        dict(q=[('d', 0, .748), ('d', .108, .748, .010), ('d', .108, .664, .010), ('d', 0, .664)], col=BOCCA, giu=.024, ombra=.7, lontana=1, stecche=[(.706, .009)], scol=METALLO),
-        dict(q=[('d', .136, .748, .010), ('d', .402, .750, .010), ('d', .432, .664, .010), ('d', .136, .664, .010)], col=BOCCA, giu=.024, ombra=.7, lontana=1, stecche=[(.706, .009)], scol=METALLO),
+        # la griglia è una fessura sola che tocca i due fari; in basso tre trattini chiari in fila, un listello che continua la riga di luce dei fari
+        dict(q=[('d', 0, .750), ('d', .427, .752, .003), ('d', .458, .650, .003), ('d', 0, .648)], col=BOCCA, giu=.028, ombra=.75, lontana=1, stecche=[(.712, .010)], scol=GRIGLIA),
+        dict(q=[('d', 0, .677), ('d', .128, .677, .003), ('d', .128, .664, .003), ('d', 0, .664)], col=METALLO, giu=.004, solo='fuga'), dict(q=[('d', .152, .677, .003), ('d', .438, .678, .003), ('d', .442, .665, .003), ('d', .152, .664, .003)], col=METALLO, giu=.004, solo='fuga'),
         # la fascia scura da parte a parte, con le punte ad ala e i fendinebbia dentro
-        dict(q=[('d', 0, .418), ('d', .60, .418, .05), ('d', .790, .438, .012), ('d', .772, .345, .04), ('d', .60, .290, .06), ('d', 0, .284)], col=BOCCA, giu=.028, ombra=.8, lontana=1, stecche=[(.352, .016)], scol=GRIGLIA, fendi=(.700, .372, .034), fino=.63),
+        dict(q=[('d', 0, .430), ('d', .58, .430, .05), ('d', .792, .460, .012), ('d', .772, .352, .04), ('d', .60, .290, .06), ('d', 0, .284)], col=BOCCA, giu=.028, ombra=.8, lontana=1, stecche=[(.352, .016)], scol=GRIGLIA, fendi=(.700, .372, .034), fino=.63),
     ], targa_ant=(.510, .055),
     fanale=[('r', .650, .985, .03), ('r', .465, .965, .03), ('r', .452, .815, .035), ('r', .62, .790, .06), ('f', -1.88, .796, .05), ('f', -1.748, .826, .05), ('f', -1.742, .965, .05), ('f', -1.81, .995, .03)],
     portellone=[('r', .610, 1.392), ('r', .656, 1.22, .1), ('r', .680, 1.06, .04), ('r', .665, .990)], portellone_giu=[('r', .645, .90, .05), ('r', .635, .76, .05), ('r', .605, .650, .05), ('r', .42, .628, .08), ('r', 0, .624)],
