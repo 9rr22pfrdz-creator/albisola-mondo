@@ -25,6 +25,7 @@ TRATTI = {
         piega=dict(z=[(-1.2, .46), (-.4, .37), (.4, .33), (1.0, .36)], forte=.010, da=-1.0, a=1.0),
         spigoli=[dict(z=[(-1.75, .800), (-1.2, .822), (-.8, .800), (-.35, .745)], forte=.012, su=.055, giu=.070, da=-1.85, a=-.25, sfuma=.40)],
         fondo=.155,
+        nervatura=dict(davanti=.42, dietro=.56, alta=0),   # non si vede: mette le file del cofano per lungo sulla scarpa del parafango, dove i riflessi facevano le punte
         cofano_filo=dict(fitto=.002, trama=(13, 1.42), d=[(.53, .085), (.9, .120), (1.3, .160)], punti=[('t', .655, 1.36, .05), ('t', .56, 1.58, .12), ('t', .41, 1.735, .16), ('t', .17, 1.822, .2), ('t', 0, 1.835)], punta=1.28, angolo=('t', .56, 1.58)),
         montante=[(-1.99, .10), (-.9, .09), (-.4, .06), (0, .05), (.25, .045), (.9, .045)], muso_giunto=48, muso_fuga=(.012, 0, .024), coda_giunto=128, coda_fuga=(.10, -.06),
         tetto_fine=-.625, dorso=1, viste=((-.7, 3.1), -1.1), creste=1,
