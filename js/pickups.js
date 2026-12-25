@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { polyPush } from './car.js?v=gt67';
 import { armMesh } from './weapons.js?v=gt67';
+import { quota, speso } from './lavori.js?v=gt67';
 
 const BACK = 150;      // secondi prima che una raccolta torni
 const SEE = 90;        // si vedono entro questa distanza
@@ -43,6 +44,8 @@ export class Pickups {
     this.glowGeo = new THREE.CircleGeometry(0.6, 20).rotateX(-Math.PI / 2);
     for (const k in this.K) this.K[k].gmat = new THREE.MeshBasicMaterial({ color: this.K[k].glow, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
+  // (gt67) un oggetto per tipo, per la prova degli shader (js/provini.js)
+  scorte() { const G = new THREE.Group(); for (const k of ['health', 'armor']) { const K = this.K[k]; G.add(new THREE.Mesh(K.geo, K.mat), new THREE.Mesh(this.glowGeo, K.gmat)); G.children[G.children.length - 2].castShadow = true; } return G; }
   // ---- dove: per ogni riquadro caricato, una volta
   scan(t) {
     t._pk = true; const W = this.world, out = [];
@@ -102,7 +105,7 @@ export class Pickups {
   // ---- un fotogramma. C: { hero (a piedi) o null, want(kind): se serve, x, z (giocatore) }
   update(dt, C) {
     this.t += dt; this.events.length = 0;
-    for (const t of this.world.tiles.values()) if (!t._pk && t.ready) { this.scan(t); break; }   // un riquadro nuovo per volta
+    if (quota(0.18, 1.5, 6) > 0.7) for (const t of this.world.tiles.values()) if (!t._pk && t.ready) { const t0 = performance.now(); this.scan(t); speso(performance.now() - t0); break; }   // un riquadro nuovo per volta, mai insieme a un altro lavoro lungo
     for (const [k, o] of this.spots) if (o.t.dead) this.spots.delete(k);
     const used = {}, h = C.hero; for (const k in this.pool) used[k] = 0;
     for (const o of this.spots.values()) {

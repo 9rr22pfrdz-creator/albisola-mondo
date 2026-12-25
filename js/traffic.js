@@ -332,7 +332,7 @@ export class Traffic {
       girevole(g, geo);
       const lamp = new THREE.InstancedBufferAttribute(new Float32Array(PER * 3), 3); lamp.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iLamp', lamp);
       const m = new THREE.InstancedMesh(g, this.mat, PER);
-      m.count = 0; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.count = 0; m.matrixAutoUpdate = false; m.boundingSphere = new THREE.Sphere(); m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (colored) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PER * 3), 3);
       this.scene.add(m); return { m, colored, lamp };
     });
@@ -1174,7 +1174,7 @@ export class Traffic {
     const U = this.mat.userData.u.uLamp.value, night = DN.lamps; U.z = (this.t * 2.2) % 1 + 0.001; U.x = 2.4 * night; U.y = 0.3 + 0.8 * night;
     // di sera: la macchia dei fari sulla strada davanti a ogni auto
     const B = this.beams || (this.beams = this.makeBeams()); let nb = 0;
-    for (const sh of this.made) for (const m of sh.meshes) m.m.count = 0;
+    for (const sh of this.made) { for (const m of sh.meshes) m.m.count = 0; sh.x0 = sh.y0 = sh.z0 = 1e9; sh.x1 = sh.y1 = sh.z1 = -1e9; }
     for (const c of this.cars) {
       rotola(c, VEHICLES[c.k], this.shapes[c.k].giro, this.dt);
       if (c.two && !c.fly) {   // scooter e moto si piegano in curva; a terra se sono cadute
@@ -1190,13 +1190,19 @@ export class Traffic {
         const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; u.z = (c.call || c.beacon) && lit ? (this.t * 2.2) % 1 + 0.001 : 0;
         this._m.makeScale(0, 0, 0);
       }
-      for (const m of this.shapes[c.k].meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
+      const sh = this.shapes[c.k]; if (!c.own) { if (c.x < sh.x0) sh.x0 = c.x; if (c.x > sh.x1) sh.x1 = c.x; if (c.y < sh.y0) sh.y0 = c.y; if (c.y > sh.y1) sh.y1 = c.y; if (c.z < sh.z0) sh.z0 = c.z; if (c.z > sh.z1) sh.z1 = c.z; }
+      for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
       if (night > 0.01 && !c.fly && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
     B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
     for (const sh of this.made) {
       for (const slot of sh.free) for (const m of sh.meshes) if (slot < m.m.count) m.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0));   // posti liberi in mezzo: invisibili
-      for (const m of sh.meshes) { m.m.instanceMatrix.needsUpdate = true; m.lamp.needsUpdate = true; m.m.visible = m.m.count > 0; }
+      // (gt67) la sfera attorno alle sue auto: i tipi che stanno tutti alle spalle, o fuori dalla portata dell'ombra, non si disegnano. E si manda solo quello che c'è
+      const dx = sh.x1 - sh.x0, dy = sh.y1 - sh.y0, dz = sh.z1 - sh.z0;
+      for (const m of sh.meshes) {
+        const M = m.m, n = M.count; M.visible = n > 0 && dx >= 0; if (!M.visible) continue; M.boundingSphere.center.set(sh.x0 + dx / 2, sh.y0 + dy / 2 + sh.L * 0.25, sh.z0 + dz / 2); M.boundingSphere.radius = Math.sqrt(dx * dx + dy * dy + dz * dz) / 2 + sh.L * 0.9 + 2;
+        for (const [a, k] of [[M.instanceMatrix, 16], [m.lamp, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; }
+      }
     }
   }
 
@@ -1217,7 +1223,7 @@ export class Traffic {
   }
   makeBeams() {
     const g = new THREE.PlaneGeometry(8, 15).rotateX(-Math.PI / 2).translate(0, 0.06, 8.3); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
+    const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
   }
   // toglie tutte le auto (traffico spento)
   clear() { for (const c of this.cars) { c.dead = true; this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }

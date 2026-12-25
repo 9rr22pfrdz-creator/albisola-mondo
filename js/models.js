@@ -1,10 +1,12 @@
 // Modelli low-poly costruiti in codice (gli alberi sono in js/alberi.js): arredo urbano, auto parcheggiate, ombrelloni, auto del giocatore.
+import { Uniti, fondi } from './uniti.js?v=gt67';
 import * as THREE from 'three';
 import { fontiProps } from './fonti.js?v=gt67';
 import { arredoProps } from './arredo.js?v=gt67';
 import { cabinMesh, HERO_P } from './cabin.js?v=gt67';
 import { DN, LAMPS } from './daynight.js?v=gt67';
 import { aspetto } from './tinte.js?v=gt67';
+import { proiettore } from './proietta.js?v=gt67';
 
 const lin = (hex) => new THREE.Color(hex);   // THREE.Color porta già i colori in lineare: niente seconda conversione (fino a gt55 usciva tutto più scuro, i verdi quasi neri)
 // unisce geometrie colorandole (vertex color); ognuna: [geometry, hex]
@@ -195,8 +197,9 @@ function halfProfile(s, N) {
   }
   out[0][0] = 0; out[N][0] = 0; return out;
 }
+const zDi = (u) => { const n = ST.length, i = Math.min(n - 2, Math.floor(u)); return cr(ST[Math.max(0, i - 1)][0], ST[i][0], ST[i + 1][0], ST[Math.min(n - 1, i + 2)][0], u - i); };   // solo la quota z, senza creare niente
 // stazione della Maestrale alla quota z (null davanti e dietro): serve a sapere dove sta il tetto
-export function heroStation(z) { let a = 0, b = ST.length - 1; if (z > ST[0][0] || z < ST[b][0]) return null; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (stationAt(m)[0] > z) a = m; else b = m; } return stationAt((a + b) / 2); }
+export function heroStation(z) { let a = 0, b = ST.length - 1; if (z > ST[0][0] || z < ST[b][0]) return null; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (zDi(m) > z) a = m; else b = m; } return stationAt((a + b) / 2); }
 const AX_F = 1.25, AX_R = -1.33, WR = 0.315, TRK = 0.765;
 
 export function playerCar(color = '#0b0c0f', renderer = null) {
@@ -272,10 +275,10 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   const plate = (pts, d) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) s.lineTo(p[0], p[1]); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); };
   // "decalcomanie": griglie proiettate sulla carrozzeria (raycast), così fari e dettagli seguono le curve
   grp.updateMatrixWorld(true);
-  const RC = new THREE.Raycaster(); const DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0] };
+  const posa = proiettore(bg), DIRS = { f: [0, 0, -1], r: [0, 0, 1], L: [-1, 0, 0], R: [1, 0, 0] };
   const hitZ = (dir, u, v) => { // f/r: (u,v)=(x,y); L/R: (u,v)=(z,y)
     const d = DIRS[dir], o = dir === 'f' ? [u, v, 4] : dir === 'r' ? [u, v, -4] : dir === 'L' ? [4, v, u] : [-4, v, u];
-    RC.set(new THREE.Vector3(...o), new THREE.Vector3(...d)); const h = RC.intersectObject(body, false)[0]; return h ? h.point : null; };
+    return posa(o, d); };
   const decal = (f, nu, nv, dir, mat, off = 0.006) => {
     const P = [], I = [], d = DIRS[dir]; let last = null;
     for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) {
@@ -360,22 +363,20 @@ export function playerCar(color = '#0b0c0f', renderer = null) {
   const hub = new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12).rotateZ(Math.PI / 2);
   const spokeG = new THREE.BoxGeometry(0.03, 0.17, 0.035);
   const brakeM = new THREE.MeshStandardMaterial({ color: '#3a3c40', metalness: 0.7, roughness: 0.45 });
+  const FERMI = [1, -1].map((sxo) => {   // (gt67) tre mesh per ruota (gomma, disco, cerchio) invece di quindici, uguali davanti e dietro
+    const M4 = (x, y, z, rx = 0) => new THREE.Matrix4().makeRotationX(rx).setPosition(x, y, z), rim = [[new THREE.TorusGeometry(0.205, 0.014, 6, 28).rotateY(Math.PI / 2), M4(sxo * 0.07, 0, 0)], [hub, M4(sxo * 0.06, 0, 0)]];
+    for (let k = 0; k < 5; k++) for (const off of [-0.11, 0.11]) { const a = k / 5 * Math.PI * 2 + off; rim.push([spokeG, M4(sxo * 0.07, Math.cos(a) * 0.12, Math.sin(a) * 0.12, a)]); }
+    return [[fondi([[tyre], [tread]]).g, tyreM], [fondi([[disc, M4(-sxo * 0.03, 0, 0)]]).g, brakeM], [fondi(rim).g, rimM]];
+  });
   for (const [x, z, front] of [[TRK, AX_F, 1], [-TRK, AX_F, 1], [TRK, AX_R, 0], [-TRK, AX_R, 0]]) {
     const steer = new THREE.Group(); steer.position.set(x, WR, z); const spin = new THREE.Group(); steer.add(spin);
-    const sxo = x > 0 ? 1 : -1;
-    const t = new THREE.Mesh(tyre, tyreM); t.castShadow = true; spin.add(t); spin.add(new THREE.Mesh(tread, tyreM));
-    const dk = new THREE.Mesh(disc, brakeM); dk.position.x = -sxo * 0.03; spin.add(dk);
-    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.014, 6, 28).rotateY(Math.PI / 2), rimM); rimRing.position.x = sxo * 0.07; spin.add(rimRing);
-    const hb = new THREE.Mesh(hub, rimM); hb.position.x = sxo * 0.06; spin.add(hb);
-    for (let k = 0; k < 5; k++) for (const off of [-0.11, 0.11]) {
-      const s = new THREE.Mesh(spokeG, rimM); const a = k / 5 * Math.PI * 2 + off;
-      s.position.set(sxo * 0.07, Math.cos(a) * 0.12, Math.sin(a) * 0.12); s.rotation.x = a; spin.add(s);
-    }
+    for (const [g, m] of FERMI[x > 0 ? 0 : 1]) spin.add(new THREE.Mesh(g, m)); spin.children[0].castShadow = true;
     grp.add(steer); wheels.push({ steer, spin, front: !!front });
   }
   // pinza freno (non gira)
   const cal = [], calM = new THREE.MeshLambertMaterial({ color: '#2a2a2a' });
   for (const [x, z] of [[TRK, AX_F], [-TRK, AX_F], [TRK, AX_R], [-TRK, AX_R]]) cal.push(add(new THREE.BoxGeometry(0.05, 0.12, 0.1), calM, x - Math.sign(x) * 0.02, WR + 0.12, z - 0.12));
+  new Uniti(grp, wheels, cal);   // (gt67) i dettagli si disegnano insieme, un materiale per volta (js/uniti.js)
   return { group: grp, wheels, lights: { tail: tailM, rev: revM, head: headM }, paint, rimM, cal, calM };   // rimM, cal, calM: per le elaborazioni (js/tunelook.js)
 }
 

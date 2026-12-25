@@ -4,17 +4,19 @@ import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt67';
 import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt67';
 import { buildScale } from './scale.js?v=gt67';
 import * as THREE from 'three';
-import { solida } from './solida.js?v=gt67';
+import { solidaA } from './solida.js?v=gt67';
+import { gemella, viaGemella } from './uniti.js?v=gt67';
 import { propGeos, umbrellaGeos } from './models.js?v=gt67';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt67';
 import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt67';
 import { autoDi } from './auto.js?v=gt67';
 import { tintaIstanza } from './tinte.js?v=gt67';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt67';
-import { PorticoBuilder } from './portici.js?v=gt67';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt67';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt67';
 import { garageRoom } from './workshop.js?v=gt67';
 import { pendenza } from './ombre.js?v=gt67';
+import { campione } from './provini.js?v=gt67';
 import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt67';
 import { Lontano } from './lontano.js?v=gt67';
 import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt67';
@@ -22,7 +24,7 @@ import { buildCaselli } from './caselli.js?v=gt67';
 import { matMuri, TR as TRAMA } from './trame.js?v=gt67';
 import { buildAutostrada, imbocco } from './autostrada.js?v=gt67';
 import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt67';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiedi, rialzo } from './suoli.js?v=gt67';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt67';
 import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt67';
 
 const V = 'gt67';
@@ -250,10 +252,10 @@ export function makeMaterials(T, atlas, atlasTint) {
   M.vcol = new THREE.MeshLambertMaterial({ vertexColors: true });
   M.vcolDS = matMuri(DN.u.uWin);   // (gt62) muri, luoghi simbolo e caselli: stesso materiale, con le trame di js/trame.js dove servono
   M.decal = consuma(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: foglioSegni(), alphaTest: 0.4 }), T.grass);   // la mappa: segni a terra (gt62); le righe usano la casella bianca
-  M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85 });
+  M.water = new THREE.MeshLambertMaterial({ color: '#3d7fa8', transparent: true, opacity: 0.85, side: THREE.DoubleSide, forceSinglePass: true });   // (gt67) uno specchio d'acqua è piatto: disegnarlo due volte (dietro e davanti) non cambia niente
   // torrenti: acqua verde-grigia poco profonda, sempre sopra il letto (polygonOffset contro lo z-fighting nei rii stretti)
-  M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6' });
+  M.river = new THREE.MeshLambertMaterial({ color: '#4f7f86', transparent: true, opacity: 0.88, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  M.pool = new THREE.MeshLambertMaterial({ color: '#4fc3d6', side: THREE.DoubleSide });
   M.concrete = new THREE.MeshLambertMaterial({ color: '#b5b0a6' });
   M.inst = new THREE.MeshLambertMaterial({ vertexColors: true });
   materialiAlberi(M);   // M.tree, M.treeV, M.treeO (js/alberi.js)
@@ -486,6 +488,8 @@ const sopra = (a, A, b, B) => {
   return Math.abs(dx * s + dz * k) < (A.L + B.L * K + B.W * S) / 2 + (A.two ? -0.1 : 0.25) && Math.abs(dx * k - dz * s) < (A.W + B.W * K + B.L * S) / 2 - 0.1;
 };
 const SPICCHIO = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];   // dove si prova il suolo sotto uno spicchio delle macchie di luce: il centro e i mezzi dei lati
+const cambia = (m, g) => { const v = m.geometry; m.geometry = gemella(g); viaGemella(v); };   // forma nuova a una mesh a istanze
+const FERMO = function (forza) { if (forza) THREE.Object3D.prototype.updateMatrixWorld.call(this, true); };
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts; this.aloni = new Aloni(scene);
@@ -501,6 +505,7 @@ export class World {
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
     this.alberiR = { low: 0, mid: 62, high: 100 }[opts.q] ?? 62;   // fin dove i gruppi hanno gli alberi ricchi (js/alberi.js)
     this.pg = propGeos(); prepara(this.pg); this.ug = umbrellaGeos();
+    this.arrivi = []; this.inArrivo = []; this.corsa = false;
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
@@ -620,16 +625,18 @@ export class World {
   }
   // ---------- dove si cammina (per i pedoni): la mappa delle superfici del riquadro letta una volta, a metà risoluzione.
   // G pavimentazione e R asfalto: 0,5 sul bordo, 1 a 1,2 m dentro, 0 a 1,2 m fuori. -1 se il riquadro non c'è.
-  walkGrid(t) {
+  walkGrid(t) { if (t.wg) return t.wg; const g = this.walkGridA(t); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+  // (gt67) a fette, ultima tappa della costruzione di un riquadro: fatta tutta quando serviva fermava il gioco 4-14 ms
+  *walkGridA(t) {
     if (t.wg) return t.wg;
     const N = 256, cv = this._wcv || (this._wcv = Object.assign(document.createElement('canvas'), { width: N, height: N }));
     const cx = this._wcx || (this._wcx = cv.getContext('2d', { willReadFrequently: true }));
     cx.clearRect(0, 0, N, N); cx.drawImage(t.im, 0, 0, N, N); const px = cx.getImageData(0, 0, N, N).data;
-    const G = new Uint8Array(N * N), R = new Uint8Array(N * N), B = new Uint8Array(N * N);
+    const G = new Uint8Array(N * N), R = new Uint8Array(N * N), B = new Uint8Array(N * N); yield; if (t.wg) return t.wg;
     for (let q = 0; q < N * N; q++) { R[q] = px[q * 4]; G[q] = px[q * 4 + 1]; B[q] = px[q * 4 + 2]; }
     if (t.cor) { const [pal, r] = t.cor; let q = 0; for (let e = 0; e < r.length; e += 2) { const n = r[e + 1]; if (pal[r[e]][2]) for (let k = q; k < q + n; k++) if (G[k] < 150) G[k] = 0; q += n; } }   // (gt62) cortili e spiazzi: il fondo è pavimentato ma per chi cammina restano terra
     // sotto i portici è tutto pavimento
-    const cs = this.TILE / N;
+    yield; const cs = this.TILE / N;
     for (const r of t.porF || []) {
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); z0 = Math.min(z0, r[k + 1]); z1 = Math.max(z1, r[k + 1]); }
       const i0 = Math.max(0, Math.floor((x0 - t.ox) / cs)), i1 = Math.min(N - 1, Math.floor((x1 - t.ox) / cs)), j0 = Math.max(0, Math.floor((z0 - t.oz) / cs)), j1 = Math.min(N - 1, Math.floor((z1 - t.oz) / cs));
@@ -639,10 +646,10 @@ export class World {
         if (inside) { G[j * N + i] = 255; R[j * N + i] = 0; }
       }
     }
-    if (t.piani) solaiGrid(t, G, R, N, cs);
+    if (t.piani) yield* solaiGrid(t, G, R, N, cs);
     // passerelle dove vanno i passanti (br.cm): l'impalcato è pavimento, sfumato sui bordi come nella mappa
     for (const br of t.bridges) {
-      if (!br.cm) continue; const p = br.p, hw = br.w / 2 + 0.3;
+      if (!br.cm) continue; yield; const p = br.p, hw = br.w / 2 + 0.3;
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], az = p[k + 2], dx = p[k + 3] - ax, dz = p[k + 5] - az, L2 = dx * dx + dz * dz || 1, m = hw + 1.2;
         const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - m - t.ox) / cs)), i1 = Math.min(N - 1, Math.floor((Math.max(ax, ax + dx) + m - t.ox) / cs)), j0 = Math.max(0, Math.floor((Math.min(az, az + dz) - m - t.oz) / cs)), j1 = Math.min(N - 1, Math.floor((Math.max(az, az + dz) + m - t.oz) / cs));
@@ -652,7 +659,7 @@ export class World {
         }
       }
     }
-    return (t.wg = { G, R, B, N });
+    return t.wg || (t.wg = { G, R, B, N });
   }
   _wq(x, z, ch) {
     const t = this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE)); if (!t) return -1;
@@ -718,9 +725,9 @@ export class World {
       const cx = t.ox + T / 2, cz = t.oz + T / 2;
       if (Math.hypot(cx - px, cz - pz) > tieni) this.unload(k);
     }
-    const t0 = performance.now();
+    const t0 = performance.now(); let lim = 0, fatto = false; this.speso = 0;
     { const h = this.tileAt(px, pz); if ((!h || !h.ready) && !this.keepR) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
-    while ((this._job || this.buildQueue.length) && performance.now() - t0 < budgetMs) {
+    this.corsa = budgetMs >= 40; lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
       let J = this._job;
       if (!J) {
         const di = (a) => Math.hypot(a.ox + T / 2 - px, a.oz + T / 2 - pz) - verso(a.ox + T / 2, a.oz + T / 2); this.buildQueue.sort((a, b) => di(a) - di(b));
@@ -728,15 +735,22 @@ export class World {
         if (this.loading.get(job.k) !== job.ctl) continue;
         J = this._job = { job, it: this.buildSteps(job) };
       }
-      const job = J.job;
-      try { const o = J.it.next(); if (o.done) this._job = null; else if (o.value === 1 && budgetMs < 40) break; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
+      const job = J.job; lim = budgetMs * (Math.hypot(job.ox + T / 2 - px, job.oz + T / 2 - pz) < 140 ? 1.5 : 1);   // (gt67) quello che si ha davanti ha più tempo
+      try { fatto = true; const o = J.it.next(); if (o.done) this._job = null; else if (o.value === 1 && budgetMs < 40) break; } catch (e) {   // un riquadro che non si costruisce non deve bloccare gli altri: si butta e si riprova più tardi
         this._job = null;
         console.warn('tile', job.k, 'costruzione', e && e.message); this.loading.delete(job.k);
         if (this.tiles.has(job.k)) this.unload(job.k);
         const f = this.fails.get(job.k) || { n: 0, at: 0 }; f.n++; f.at = performance.now() + 5000 * f.n; this.fails.set(job.k, f); if (f.n >= 3) this.exists.delete(job.k);
       }
     }
+    if (fatto) this.speso = performance.now() - t0;
   }
+  // (gt67) prima di disegnare: i pezzi in fila si mandano alla scheda grafica, fino a max byte a fotogramma
+  arriva(max) {
+    const V = this.inArrivo; for (const o of V) o.frustumCulled = true; V.length = 0; if (!this.arrivi.length) return;
+    let w = 0; while (this.arrivi.length && w < max) { const [o, t, p] = this.arrivi.shift(); if (t.dead || !o.parent) continue; o.frustumCulled = false; V.push(o); w += p; }
+  }
+  inFila(o, t = o) { const g = o.geometry; let p = g.index ? g.index.array.byteLength : 0; for (const k in g.attributes) p += g.attributes[k].array.byteLength; this.arrivi.push([o, t, p]); }   // anche le case e i terreni lontani
   pending() { return this.loading.size + (this._job ? 1 : 0); }
   load(i, j, k) {
     // più tentativi falliti, più tempo per finire (rete lenta ma viva)
@@ -773,8 +787,8 @@ export class World {
           set = S.hi.get(c._v);
           if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
             const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
-            set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(part.geo, part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
-              if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); S.group.add(m); return m; });
+            set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(gemella(part.geo), part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
+              if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); m.matrixAutoUpdate = false; S.group.add(m); return m; });
             S.hi.set(c._v, set);
           }
           slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
@@ -792,7 +806,7 @@ export class World {
   get vicino() { return this.opts.bassa ? 23 : 41; }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   // k: è pronta solo la vicina di quel veicolo
-  rifaiAuto(k) { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { if (k === undefined) vehLo(S.items[0]._v).forEach((p, i) => { S.lo[i].geometry = p.geo; }); for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { L[i].geometry = p.geo; }); } }
+  rifaiAuto(k) { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { if (k === undefined) vehLo(S.items[0]._v).forEach((p, i) => { cambia(S.lo[i], p.geo); }); for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); } }
   // f(auto) per ogni auto in sosta entro r da un punto
   parkedIn(x, z, r, f) { let dd;   // f(auto, distanza)
     for (const t of this.tiles.values()) {
@@ -818,7 +832,7 @@ export class World {
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
     t.dead = true; this.aloni.vecchi = true; this.scene.remove(t.group);
-    t.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
+    t.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); viaGemella(o.geometry); } else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
     for (const [M, key, it] of t.spill || []) { const L = M.get(key); if (!L) continue; const i = L.indexOf(it); if (i >= 0) L.splice(i, 1); if (!L.length) M.delete(key); }
@@ -839,9 +853,9 @@ export class World {
     if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
     this.tiles.set(k, t); this.impalca(t);
     this.clearWays(d);
-    // terreno
-    const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
-    for (let jj = 0; jj < n; jj++) for (let ii = 0; ii < n; ii++) {
+    // terreno (gt67: anche lui a tappe)
+    yield; if (t.dead) return; const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
+    for (let jj = 0; jj < n; jj++) { if (jj % 27 === 26) { yield; if (t.dead) return; } for (let ii = 0; ii < n; ii++) {
       const q = jj * n + ii; const y = h[q];
       pos[q * 3] = d.ox + ii * GS; pos[q * 3 + 1] = y; pos[q * 3 + 2] = d.oz + jj * GS;
       let c = LC_COL[d.lc.charCodeAt(q) - 48];
@@ -851,9 +865,10 @@ export class World {
       if (y < 0.45 && d.lc[q] !== '4') { const f = Math.min(1, (0.45 - y) / 0.45) * 0.85; r += (0.66 - r) * f; g += (0.62 - g) * f; b += (0.53 - b) * f; }   // a pelo d'acqua e sotto: ghiaia e sassi, mai prato (gt59)
       if (y < 0) { const f = Math.min(1, -y / 7); r = r * (1 - f) + 0.08 * f; g = g * (1 - f) + 0.25 * f; b = b * (1 - f) + 0.32 * f; }
       col[q * 3] = srgb2lin(r); col[q * 3 + 1] = srgb2lin(g); col[q * 3 + 2] = srgb2lin(b);
-    }
-    const idx = [];
+    } }
+    yield; if (t.dead) return; const idx = [];
     const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    if (fill) { yield; if (t.dead) return; }
     for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if ((hole && hole.has(jj * C + ii)) || velo.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
     // marciapiedi, tra le pareti e fino al portale (prima tutta la cella restava vuota e dai buchi si vedeva il mare sotto)
@@ -864,18 +879,18 @@ export class World {
       for (let q = 0; q < fill.n; q++) idx.push(N0 + q);
       tg.setAttribute('position', new THREE.BufferAttribute(P2, 3)); tg.setAttribute('color', new THREE.BufferAttribute(C2, 3)); tg.setAttribute('suv', new THREE.BufferAttribute(U2, 2));
     } else { tg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tg.setAttribute('color', new THREE.BufferAttribute(col, 3)); tg.setAttribute('suv', new THREE.BufferAttribute(suv, 2)); }
-    tg.setIndex(idx);
+    tg.setIndex(idx); yield; if (t.dead) return;
     // normali coerenti tra riquadri: differenze centrali con le altezze globali
     const nor = new Float32Array(n * n * 3);
-    for (let jj = 0; jj < n; jj++) for (let ii = 0; ii < n; ii++) {
+    for (let jj = 0; jj < n; jj++) { if (jj % 27 === 26) { yield; if (t.dead) return; } for (let ii = 0; ii < n; ii++) {
       const q = jj * n + ii; const x = d.ox + ii * GS, z = d.oz + jj * GS;
       const hl = ii > 0 ? h[q - 1] : this.groundAtOr(x - GS, z, h[q]), hr = ii < C ? h[q + 1] : this.groundAtOr(x + GS, z, h[q]);
       const hu = jj > 0 ? h[q - n] : this.groundAtOr(x, z - GS, h[q]), hd = jj < C ? h[q + n] : this.groundAtOr(x, z + GS, h[q]);
       let nx_ = hl - hr, ny_ = 2 * GS, nz_ = hu - hd; const L = Math.hypot(nx_, ny_, nz_); nor[q * 3] = nx_ / L; nor[q * 3 + 1] = ny_ / L; nor[q * 3 + 2] = nz_ / L;
-    }
+    } }
     if (fill && fill.n) { const N2 = new Float32Array((n * n + fill.n) * 3); N2.set(nor); for (let q = 0; q < fill.n; q++) { const a = fill.k[q * 3], b = fill.k[q * 3 + 1], w = fill.k[q * 3 + 2]; for (let e = 0; e < 3; e++) N2[(n * n + q) * 3 + e] = nor[a * 3 + e] * (1 - w) + nor[b * 3 + e] * w; } tg.setAttribute('normal', new THREE.BufferAttribute(N2, 3)); }
     else tg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    tg.computeBoundingSphere();
+    tg.computeBoundingSphere(); yield; if (t.dead) return;
     const splat = new THREE.Texture(im); splat.needsUpdate = true; splat.flipY = true; splat.colorSpace = THREE.NoColorSpace;
     splat.wrapS = splat.wrapT = THREE.ClampToEdgeWrapping; splat.anisotropy = 4;
     const tmat = M.terrainBase.clone();
@@ -885,7 +900,8 @@ export class World {
     const tm = new THREE.Mesh(tg, tmat); tm.receiveShadow = true; group.add(tm);
     // (gt60) il terreno lontano ha maglie di 20 m e questo di 2,5: sul bordo scartano anche di metri (in su o in giù) e fra i due restava una
     // fessura da cui si vedeva il cielo. Una balza per lato va dall'uno all'altro; si vede solo finché di là c'è quello lontano (orlo)
-    t.balze = [[0, 1], [n * C, 1], [0, n], [C, n]].map(([q0, dq]) => {
+    const balze = []; for (const [q0, dq] of [[0, 1], [n * C, 1], [0, n], [C, n]]) {
+      yield; if (t.dead) return;
       const P = [], K = [], U = [], N = [], I = [];
       for (let e = 0; e <= C; e++) {
         const q = q0 + dq * e, x = pos[q * 3], z = pos[q * 3 + 2], F = this.farHeight(x, z), f = F < -0.3 ? F - 0.5 : F - 0.25;   // come lo disegna js/lontano.js suolo
@@ -893,20 +909,30 @@ export class World {
         if (e < C) { const v = e * 2; I.push(v, v + 1, v + 2, v + 2, v + 1, v + 3, v, v + 2, v + 1, v + 2, v + 3, v + 1); }   // tutte e due le facce
       }
       const g = new THREE.BufferGeometry(); for (const [k, a, m] of [['position', P, 3], ['color', K, 3], ['suv', U, 2], ['normal', N, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, m)); g.setIndex(I); g.computeBoundingSphere();
-      const o = new THREE.Mesh(g, tmat); o.name = 'balza'; o.visible = false; group.add(o); return o;
-    });
+      const o = new THREE.Mesh(g, tmat); o.name = 'balza'; o.visible = false; group.add(o); balze.push(o);
+    }
+    t.balze = balze;
     const steps = [
       () => this.buildBuildings(t, d, group), () => this.buildPorticoes(t, group), () => this.buildDecals(t, d, group),
-      () => this.buildSidewalks(t, d, group, true), () => { if (t.rooms) this.buildRooms(t, group); }, () => this.buildInstances(t, d, group),
-      () => this.buildBridges(t, d, group), () => { if (d.tu) this.buildTunnels(t, d, group); }, () => this.buildWater(t, d, group),
-      () => this.buildWalls(t, d, group), () => { if (d.cx) buildComplesso(this, t, d.cx, group); }, () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t)];
+      () => this.buildSidewalks(t, d, group, true), () => (t.rooms ? this.buildRooms(t, group) : null), () => this.buildInstances(t, d, group),
+      () => this.buildBridges(t, d, group), () => (d.tu ? this.buildTunnels(t, d, group) : null), () => this.buildWater(t, d, group),
+      () => this.buildWalls(t, d, group), () => { if (d.cx) buildComplesso(this, t, d.cx, group); }, () => this.buildSports(t, d, group), () => this.buildShopSigns(t, d, group), () => this.spillOut(t), () => (im.naturalWidth ? this.walkGridA(t) : null)];
     // (gt60) le tappe lunghe (portici, insegne) si fermano anche in mezzo; poi il riquadro finito entra in scena a pezzi, uno o due per
     // fotogramma: è lì che la scheda grafica riceve geometrie e trame, e tutte insieme facevano uno scatto. Intanto si vede quello lontano
     for (const f of steps) { yield; if (t.dead) return; const g = f(); if (g && g.next) for (const _ of g) { yield; if (t.dead) return; } }
     for (const o of group.children) if (o.isMesh && !o.isInstancedMesh && !o.renderOrder && o.name !== 'arredo' && !o.material.transparent) o.renderOrder = SUOLO;   // (gt66) prima il mondo fermo, poi le macchie di luce, poi quello che ci sta sopra
-    const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry; if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
+    const L = [...group.children], sue = new Set(t.own), peso = (o) => { let n = 60000; const g = o.geometry, F = o.material && sue.has(o.material) && o.material.map && o.material.map.image; if (o === tm) n += 1.4e6; if (F) n += F.width * F.height * 5.3;   // (gt67) anche le immagini sue
+      if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
+    group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; }); group.updateMatrixWorld = FERMO;   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola, e chi le rifà a ogni fotogramma non ci passa nemmeno
+    // (gt67) nel fotogramma in cui entra un pezzo si disegna anche se è alle spalle: se no la scheda grafica lo riceveva quando ci si girava, e a ogni
+    // ottavo di giro arrivavano fino a 20 MB. Se si costruisce di corsa (avvio, teletrasporto) i pezzi si mettono in fila: arriva()
+    const viste = [], posate = () => { for (const q of viste) if (this.corsa) this.arrivi.push(q); else q[0].frustumCulled = true; viste.length = 0; };
     for (const o of L) { o._vp = o.visible; o.visible = false; } this.scene.add(group); let w = 0;
-    for (const o of L) { o.visible = o._vp; if ((w += peso(o)) > 700000) { w = 0; yield 1; if (t.dead) return; } }
+    for (const o of L) {
+      const p = peso(o); if (w && w + p > 900000) { w = 0; yield 1; posate(); if (t.dead) return; }
+      o.visible = o._vp; if (o.visible && o.frustumCulled) { o.frustumCulled = this.corsa; viste.push([o, t, p]); } if ((w += p) > 700000) { w = 0; yield 1; posate(); if (t.dead) return; }
+    }
+    if (viste.length) { yield 1; posate(); if (t.dead) return; }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
     t.ready = true; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
@@ -1060,7 +1086,7 @@ export class World {
     t.gar = GAR.length ? GAR : null; t.rooms = t.gar;
     let bi = -1;
     for (const b of d.b) {
-      if (++bi % 30 === 29) yield; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
+      if (++bi % 6 === 5) yield; const gb = garB.get(bi), bdoors = DB && DB.get(b.id);
       const r = b.r, n = r.length / 2, senza = senzaDi(b); if (n < 3) continue;
       let area = 0; for (let q = 0; q < n; q++) { const a = q * 2, c = ((q + 1) % n) * 2; area += r[a] * r[c + 1] - r[c] * r[a + 1]; }
       const sgn = area > 0 ? 1 : -1;
@@ -1202,7 +1228,7 @@ export class World {
       }
     }
     yield; if (P.length) {
-      const g = solida({ position: [P, 3], normal: [N, 3], fuv: [FU, 2], finfo: [FI, 4], cwall: [CW, 3], cgf: [CG, 3], csh: [CS, 3], csign: [CN, 3] });
+      const g = yield* solidaA({ position: [P, 3], normal: [N, 3], fuv: [FU, 2], finfo: [FI, 4], cwall: [CW, 3], cgf: [CG, 3], csh: [CS, 3], csign: [CN, 3] });
       const m = new THREE.Mesh(g, this.M.facade); m.castShadow = true; m.receiveShadow = true; group.add(m);
       if (SP.length) {
         const gs = new THREE.BufferGeometry(); gs.setAttribute('position', new THREE.Float32BufferAttribute(SP, 3)); gs.computeVertexNormals();
@@ -1210,14 +1236,15 @@ export class World {
       }
     }
     if (RP.length) { yield;
-      const g = solida({ position: [RP, 3], color: [RC, 3], uv: [RU, 2] });
+      const g = yield* solidaA({ position: [RP, 3], color: [RC, 3], uv: [RU, 2] });
       const m = new THREE.Mesh(g, this.M.roof); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
   }
 
   // officine: la quota del marciapiede davanti alla porta decide il pavimento; poi la stanza arredata (js/workshop.js)
-  buildRooms(t, group) {
+  *buildRooms(t, group) {
     for (const g of t.rooms) {
+      yield;
       const x = g.x + g.ox * 0.8, z = g.z + g.oz * 0.8;
       g.out = this.groundAt(x, z) + this.sidewalkLift(t, x, z); g.fl = Math.max(g.fl, g.out + 0.01); g.t = t;
       group.add(garageRoom(g));
@@ -1258,8 +1285,8 @@ export class World {
     t.porB = t.towB = null;
   }
 
-  buildDecals(t, d, group) {
-    const P = [], C = [];
+  *buildDecals(t, d, group) {
+    const P = [], C = []; let fatti = 0;
     const COL = [[0.88, 0.88, 0.86], [0.2, 0.37, 0.7], [0.88, 0.71, 0.2], [0.43, 0.40, 0.37], [0.36, 0.30, 0.25], [0.55, 0.53, 0.5], [0.52, 0.40, 0.31], [0.36, 0.27, 0.2]].map(a => a.map(srgb2lin));
     const YO = [0.035, 0.035, 0.035, 0.03, 0.06, 0.13, 0.022, 0.027];   // 6-7 cubetti e fughe delle strade lastricate   // massicciata, traversine, rotaie un po' più su
     let hf = (x, z) => this.groundAt(x, z);   // a terra; sull'impalcato solo i segni marcati 'dk'
@@ -1278,6 +1305,7 @@ export class World {
       }
     };
     for (const [ci, w, dl, gl, ph, pts, dk] of d.dec) {
+      if (P.length - fatti > 9000) { fatti = P.length; yield; }
       const col = COL[ci] || COL[0], y0 = YO[ci] || 0.035; t.dkO = dk;
       hf = dk ? (x, z) => this.surfaceAt(x, z) : (x, z) => this.groundAt(x, z);
       if (!dl) { strip(pts, w, col, y0); continue; }
@@ -1295,14 +1323,15 @@ export class World {
     }
     hf = (x, z) => this.groundAt(x, z); t.dkO = 0;
     for (const [x, z, a, w] of d.zeb) {   // strisce pedonali
+      if (P.length - fatti > 9000) { fatti = P.length; yield; }
       const fx = Math.sin(a), fz = Math.cos(a), rx = -fz, rz = fx;
       for (let o = -w / 2 + 0.35; o <= w / 2 - 0.3; o += 1.0) {
         const cx = x + rx * o, cz = z + rz * o;
         strip([cx - fx * 1.5, cz - fz * 1.5, cx + fx * 1.5, cz + fz * 1.5], 0.5, COL[0], 0.04);
       }
     }
-    const UV = []; posaSegni(d.su && d.su.sg, P, C, UV, (x, z) => this.groundAt(x, z)); if (!P.length) return;
-    const g = solida({ position: [P, 3], color: [C, 3], uv: [UV, 2] }, !!t.fuori);
+    yield; const UV = []; posaSegni(d.su && d.su.sg, P, C, UV, (x, z) => this.groundAt(x, z)); if (!P.length) return;
+    yield; const g = yield* solidaA({ position: [P, 3], color: [C, 3], uv: [UV, 2] }, !!t.fuori);
     const m = new THREE.Mesh(g, this.M.decal); m.receiveShadow = true; group.add(m); t.dec = g;
   }
   // (gt60) binari, strisce e cubetti che sporgono sul riquadro accanto quando quello non c'era ancora stavano alla quota grossolana del
@@ -1319,7 +1348,7 @@ export class World {
       // geoList: [{geo, mat?, colored}] ; items: array
       if (!items.length) return []; const made = [];
       for (const part of geoList) {
-        const m = new THREE.InstancedMesh(part.geo, part.mat || this.M.inst, items.length);
+        const m = new THREE.InstancedMesh(gemella(part.geo), part.mat || this.M.inst, items.length);
         items.forEach((it, k) => {
           place(it, dummy); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix); if (part.colored && colorFn) { colorFn(it, col); m.setColorAt(k, col); }
           const b = it._b; if (b) { b.parts.push([m, k]); if (b.parts.length === 1) { b.p0 = dummy.position.clone(); b.q0 = dummy.quaternion.clone(); b.s0 = dummy.scale.clone(); } }
@@ -1336,7 +1365,7 @@ export class World {
     // ogni auto ha il suo veicolo del catalogo (scelto dalla posizione, secondo la rarità); da lontano i veicoli della
     // stessa forma condividono un modello semplice, da vicino ognuno ha il suo (creato alla prima occorrenza, in carLod)
     const byLo = new Map(), vetrina = this.inVetrina(t, d), nr = Math.round(((t.ox - this.x0) * 211 + t.oz - this.z0) / this.TILE);
-    d.cars.forEach((c, ci) => {
+    const auto = (c, ci) => {
       if (this.taken.has(t.k + ':' + ci) || this.sullaPorta(c) || this.nelMuro(t, d, c)) return;
       const h = Math.floor(Math.abs(c[0] * 7.31 + c[1] * 3.17)), ci0 = d.nc ?? 1e9; let v = vehicleFor(c[4], h, nr);
       if (vetrina.has(ci)) v = vetrina.get(ci);
@@ -1347,21 +1376,24 @@ export class World {
       const lk = loKey(v); if (!byLo.has(lk)) byLo.set(lk, []); byLo.get(lk).push(c);
       const fx = Math.sin(c[2]), fz = Math.cos(c[2]), V = VEHICLES[v], cr = V.two ? V.W / 2 + 0.08 : 0.95, hl = V.two ? V.L / 2 - cr : Math.max(0.55, V.L / 2 - 1.05);   // scooter e moto: ingombri stretti
       c._b = brk(t, 'fly', 0.16, 0.75, 0); c._b.car = 1; c._b.item = c; t.coll.push(c._c1 = { c: [c[0] + fx * hl, c[1] + fz * hl, cr], b: c._b }, c._c2 = { c: [c[0] - fx * hl, c[1] - fz * hl, cr], b: c._b });
-    });
-    t.cars = [];
+    };
+    for (let ci = 0; ci < d.cars.length; ci++) { auto(d.cars[ci], ci); if (ci % 12 === 11) yield; }
+    const cars = [];
     for (const items of byLo.values()) {
+      yield;
       const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] !== undefined ? c[5] + 0.3 : c._n ? this.groundAt(c[0], c[1]) + 0.3 : 1e9); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
         o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
       const cf = (c, cc) => { tintaIstanza(cc, c[3], VEHICLES[c._v]); };
-      t.cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
+      cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
     }
+    t.cars = cars; for (const S of cars) vehLo(S.items[0]._v).forEach((p, i) => { if (S.lo[i].geometry.attributes.position !== p.geo.attributes.position) cambia(S.lo[i], p.geo); });   // (gt67) le forme disegnate possono essere arrivate mentre questo riquadro si faceva: rifaiAuto non lo vedeva
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null; yield;
     // arredo: un oggetto solo per tutto il riquadro (gt62, js/arredo.js), coi cavi tesi e le loro lampade
     const luci = [], tesi = cavi(d.ca, luci, (x, z) => this.surfaceAt(x, z));
     for (const c of d.ca || []) (t.cavi || (t.cavi = [])).push(['C', c[0], c[1], c[2] - c[6] / 2, c[3], c[4], c[5] - c[6] / 2, 1, 0, 0]);   // chi vola ci può finire contro
     appendi(d.props);
-    for (const p of d.props) {
-      const k = p[3], g = this.pg[k]; if (!g) continue; p._y = this.surfaceAt(p[0], p[1]);
+    let np = 0; for (const p of d.props) {
+      if (++np % 60 === 0) yield; const k = p[3], g = this.pg[k]; if (!g) continue; p._y = this.surfaceAt(p[0], p[1]);
       const fm = k >= 60 ? ARREDO_FERMI[k] : FERMI[k - TIPO0]; if (fm) t.coll.push(p._c = { c: [p[0], p[1], fm] });   // edicole, lapidi, fanali, fioriere: fermano
       const bk = BREAKABLE[k]; if (bk) { p._b = brk(t, bk[0], bk[2], bk[3], bk[4]); t.coll.push(p._c = { c: [p[0], p[1], bk[1]], b: p._b }); }
       if (p._c) { p._c.o = this.misure(k, g); p._c.a = p[2]; p._c.y0 = p._y; }   // (gt60) misure vere, per scavalcarlo
@@ -1413,8 +1445,8 @@ export class World {
 
   // gallerie: tubo (pareti, volta smussata), carreggiata con le righe, luci in volta, portali agli imbocchi.
   // Ogni tratto lo disegna il riquadro che ne contiene il punto medio (le gallerie lunghe attraversano più riquadri).
-  buildTunnels(t, d, group) {
-    const P = [], C = [], E = [], AS = [], ASU = [];   // AS, ASU: asfalto (stessa texture e coordinate del mondo delle strade e dei ponti)
+  *buildTunnels(t, d, group) {
+    let prossima = 9000; const P = [], C = [], E = [], AS = [], ASU = [];   // AS, ASU: asfalto (stessa texture e coordinate del mondo delle strade e dei ponti)
     const asph = (a, b, c, e) => { AS.push(...a, ...b, ...c, ...a, ...c, ...e); for (const v of [a, b, c, a, c, e]) ASU.push(v[0] * 0.17, v[2] * 0.17); };
     const CONC = [0.78, 0.77, 0.73], ROAD = [0.09, 0.095, 0.10], LINE = [0.85, 0.85, 0.82], PORT = [0.70, 0.68, 0.63];
     const push = (a, b, c, e, col, P_ = P, C_ = C) => { P_.push(...a, ...b, ...c, ...a, ...c, ...e); for (let q = 0; q < 6; q++) C_.push(...col); };
@@ -1427,7 +1459,7 @@ export class World {
       // pareti di quella sopra non scendono in quella sotto
       const PF = [];
       for (let k = 0; k < np; k++) {
-        const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2]; let top = tu.vh ? Math.min(HR, tu.vh[k]) : HR, lo = -3;   // vh (gt60): volta più bassa dove sopra passa una via o il terreno è vicino
+        if (k % 12 === 11) yield; const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2]; let top = tu.vh ? Math.min(HR, tu.vh[k]) : HR, lo = -3;   // vh (gt60): volta più bassa dove sopra passa una via o il terreno è vicino
         for (const u of d.tu) {
           if (u === tu) continue; const q = u.p; let bd = (tu.w + u.w) / 2 + 3, by = null;
           for (let i = 0; i + 5 < q.length; i += 3) { const dx = q[i + 3] - q[i], dz = q[i + 5] - q[i + 2], f = Math.max(0, Math.min(1, ((x - q[i]) * dx + (z - q[i + 2]) * dz) / (dx * dx + dz * dz || 1))), e = Math.hypot(x - q[i] - dx * f, z - q[i + 2] - dz * f); if (e < bd) { bd = e; by = q[i + 1] + (q[i + 4] - q[i + 1]) * f; } }
@@ -1446,6 +1478,7 @@ export class World {
         const cs = Math.max(0.5, mx * b[0] + mz * b[1]); VN.push([mx / cs, mz / cs]);
       }
       for (let k = 0; k + 1 < np; k++) {
+        if (P.length + AS.length + E.length > prossima) { yield; prossima = P.length + AS.length + E.length + 9000; }
         const ax = p[k * 3], ay = p[k * 3 + 1], az = p[k * 3 + 2], bx = p[k * 3 + 3], by = p[k * 3 + 4], bz = p[k * 3 + 5];
         if (!mine((ax + bx) / 2, (az + bz) / 2)) continue;
         const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
@@ -1501,7 +1534,7 @@ export class World {
       }
     }
     if (P.length) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+      yield; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, this.matTunnel()); m.castShadow = true; m.receiveShadow = true; group.add(m);
     }
     if (AS.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(AS, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(ASU, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, this.M.deckAsph); m.receiveShadow = true; group.add(m); }
@@ -1511,13 +1544,22 @@ export class World {
     }
   }
 
+  // (gt67) un campione di ogni combinazione di materiale e attributi che si incontra nei riquadri, comprese quelle rare (gallerie, ponti, portici, moli,
+  // piscine): si provano sulla schermata d'inizio (js/provini.js) e la scheda grafica non le scopre a 130 all'ora
+  campioni() {
+    const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
+    for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C, 'rc'], [M.porWall, B + K, 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
+      [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [M.lampLight || (M.lampLight = lightMaterial('#ffffff', 1)), P + C + U], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N],
+      [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
+    return G;
+  }
   matTunnel() { return this.M.tunnel || (this.M.tunnel = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: new THREE.Color(0.06, 0.055, 0.05) }), 0.3, 'fill')); }
   matLampada() { return this.M.tlamp || (this.M.tlamp = new THREE.MeshBasicMaterial({ color: '#ffd98a', side: THREE.DoubleSide })); }
 
-  buildBridges(t, d, group) {
+  *buildBridges(t, d, group) {
     const P = [];
     for (const br of d.br) {
-      const p = br.p; const hw = br.w / 2 + (br.hw === 'rail' ? 0.6 : 0.8);
+      yield; const p = br.p; const hw = br.w / 2 + (br.hw === 'rail' ? 0.6 : 0.8);
       for (let k = 0; k + 5 < p.length; k += 3) {
         const ax = p[k], ay = p[k + 1], az = p[k + 2], bx = p[k + 3], by = p[k + 4], bz = p[k + 5];
         const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.05) continue;
@@ -1577,7 +1619,7 @@ export class World {
     if (!P.length) return;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: '#8f8c86', side: THREE.DoubleSide })); m.castShadow = true; m.receiveShadow = true; group.add(m);
-    // asfalto sull'impalcato: stessa texture del terreno, coordinate dal mondo (nessuno stacco salendo sul ponte)
+    yield; // asfalto sull'impalcato: stessa texture del terreno, coordinate dal mondo (nessuno stacco salendo sul ponte)
     const A = [], AU = [];
     for (const br of d.br) {
       if (br.hw === 'rail') continue;
@@ -1611,7 +1653,7 @@ export class World {
     const STUCCO = [[0.82, 0.78, 0.70], [0.86, 0.80, 0.66], [0.76, 0.73, 0.68], [0.84, 0.74, 0.62], [0.70, 0.68, 0.64]];
     const IRON = [0.17, 0.19, 0.19], FENCE = [0.22, 0.30, 0.26], HEDGE = [0.24, 0.38, 0.19], pieces = [];
     for (const w of (d.wl || [])) {
-      if (P.length - fatti > 60000) { fatti = P.length; yield; }   // (gt62) una tappa ogni qualche migliaio di facce
+      if (P.length - fatti > 12000) { fatti = P.length; yield; }   // (gt62) una tappa ogni qualche migliaio di facce
       if (w[0] >= 11 && w[0] <= 13) { buildAutostrada(this, t, w, { quad, prism, post }); continue; }   // bordi dell'autostrada dal vero (js/autostrada.js)
       if (w[0] === 9 || w[0] === 10) {   // guardrail (paletti + nastro a doppia onda) e New Jersey in cemento, alla quota della strada (x, z, y): bloccano
         const k = w[0], p3 = w[2], n3 = p3.length / 3; let acc = 0;
@@ -1713,11 +1755,11 @@ export class World {
       }
     }
     yield; buildCaselli(this, t, d, group, { quad, prism, post });   // caselli autostradali (js/caselli.js)
-    this.buildFuel(t, d, quad, prism, post, group);
-    buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
+    yield; this.buildFuel(t, d, quad, prism, post, group);
+    yield; buildFonti(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl });
     buildScale((this.opts.scale || {})[t.k], { quad, post, ground: (x, z) => this.groundAt(x, z) });   // scalinate all'aperto
     const verde = yield* buildLuoghi(t, d, { quad, prism, post, tri: (a, b, c, col) => { P.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) C.push(...col); }, ground: (x, z) => this.groundAt(x, z), lin: cl, trama: (k) => TR.push(P.length / 3, k) });   // luoghi simbolo
-    piantaVerde(this, t, verde, group); yield;
+    yield; piantaVerde(this, t, verde, group); yield;
     TR.push(P.length / 3, 0);
     // sculture in ceramica (piedistallo + forme colorate) e statue (piedistallo + figura chiara)
     for (const [x, z, a, ty, c] of (d.ar || [])) {
@@ -1735,7 +1777,7 @@ export class World {
     if (!P.length) return;
     yield; const V = { position: [P, 3], color: [C, 3] };
     if (TR.length > 2) { const A = new Float32Array(P.length / 3); for (let q = 0; q < TR.length; q += 2) if (TR[q + 1]) A.fill(TR[q + 1], TR[q], TR[q + 2]); V.trama = [A, 1]; }
-    const g = solida(V, true), K = g.userData.dove; g.userData.dove = null;
+    const g = yield* solidaA(V, true), K = g.userData.dove; g.userData.dove = null;
     const m = new THREE.Mesh(g, this.M.vcolDS);
     m.castShadow = true; m.receiveShadow = true; group.add(m);
     for (const wb of pieces) { wb.g = g; wb.v0 = K[wb.v0]; wb.v1 = K[wb.v1]; }
@@ -1805,10 +1847,8 @@ export class World {
   }
 
   // marciapiedi rialzati di 13 cm col cordolo di pietra (js/suoli.js): l'auto ci sale e scende (surfaceAt), senza urto
-  buildSidewalks(t, d, group, tappe = false) {
-    const f = marciapiedi(t, d.sw, (x, z) => this.groundAt(x, z), this.M.marciapiede), fine = () => { const m = f(); m.receiveShadow = true; group.add(m); };
-    if (f) { if (tappe) return (function* () { yield; fine(); })(); fine(); }
-  }
+  buildSidewalks(t, d, group, tappe = false) { const g = this.marciapiedi(t, d, group); if (tappe) return g; while (!g.next().done); }
+  *marciapiedi(t, d, group) { const f = yield* marciapiediA(t, d.sw, (x, z) => this.groundAt(x, z), this.M.marciapiede); if (!f) return; const m = yield* f(); m.receiveShadow = true; group.add(m); }
   sidewalkLift(t, x, z) { return rialzo(t, x, z); }
 
   // insegna testuale (cache per testo e colori): fondo c1, scritta c2
@@ -1897,27 +1937,27 @@ export class World {
     }
   }
 
-  buildWater(t, d, group) {
+  *buildWater(t, d, group) {
     if (d.rv && d.rv.length) {
       // (gt62) dove l'alveo del terreno è quasi alla quota della strada l'acqua copriva i ponti bassi (Letimbro, Sansobbia): lì il pelo scende
       // mezzo metro sotto l'impalcato, senza andare sotto il fondo, e risale piano allontanandosi
-      const R = d.rv; for (const b of d.br || []) for (let p = b.p, k = 0; k + 5 < p.length; k += 3) {
+      const R = d.rv; for (const b of d.br || []) { yield; for (let p = b.p, k = 0; k + 5 < p.length; k += 3) {
         const [ax, ay, az, bx, by, bz] = p.slice(k, k + 6), dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, m = b.w / 2 + 16, x0 = Math.min(ax, bx) - m, x1 = Math.max(ax, bx) + m, z0 = Math.min(az, bz) - m, z1 = Math.max(az, bz) + m;
         for (let q = 0; q < R.length; q += 3) { const x = R[q], z = R[q + 2]; if (x < x0 || x > x1 || z < z0 || z > z1) continue; const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)), y = ay + (by - ay) * f - 0.5 + 0.06 * Math.max(0, Math.hypot(x - ax - dx * f, z - az - dz * f) - b.w / 2); if (R[q + 1] > y) { const gr = this.groundAt(x, z), sp = gr > ay + (by - ay) * f - 0.3; R[q + 1] = Math.min(R[q + 1], sp ? y : Math.max(y, gr + 0.04)); } }   // alle spalle il terreno è già la strada: l'acqua ci passa sotto
-      }
+      } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.rv, 3)); g.computeVertexNormals();
       const nn = g.attributes.normal; for (let q = 0; q < nn.count; q++) { if (nn.getY(q) < 0) nn.setXYZ(q, -nn.getX(q), -nn.getY(q), -nn.getZ(q)); }
       const m = new THREE.Mesh(g, this.M.river); m.receiveShadow = true; group.add(m);
     }
     for (const [hq, pool, tri] of d.wa) {
-      const P = []; for (let k = 0; k + 1 < tri.length; k += 2) P.push(tri[k], hq, tri[k + 1]);
+      yield;       const P = []; for (let k = 0; k + 1 < tri.length; k += 2) P.push(tri[k], hq, tri[k + 1]);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
       // forza la normale in su
       const nn = g.attributes.normal; for (let q = 0; q < nn.count; q++) nn.setXYZ(q, 0, 1, 0);
-      const m = new THREE.Mesh(g, pool ? this.M.pool : this.M.water); m.material.side = THREE.DoubleSide; group.add(m);
+      const m = new THREE.Mesh(g, pool ? this.M.pool : this.M.water); group.add(m);
     }
     for (const [kind, ring, tri] of d.pi) {
-      const P = [], C = [], top = kind === 'pier' ? 1.3 : 0.9, n = ring.length / 2;
+      yield;       const P = [], C = [], top = kind === 'pier' ? 1.3 : 0.9, n = ring.length / 2;
       molo(P, C, ring, tri, top, kind !== 'pier', this.opts.bassa);
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, this.M.molo || (this.M.molo = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); m.receiveShadow = true; m.castShadow = true; group.add(m);

@@ -254,7 +254,7 @@ export class Marina {
     for (const k of Object.keys(BOAT_SHAPES)) {
       if (k === 'idrovolante') continue;
       const mat = carMaterial(), im = new THREE.InstancedMesh(boatGeo(k, true), mat, 160); mat.side = THREE.DoubleSide; mat.needsUpdate = true; mat.userData.u.uShell.value = 0;
-      im.count = 0; im.castShadow = true; im.frustumCulled = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
+      im.count = 0; im.castShadow = true; im.frustumCulled = im.matrixAutoUpdate = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
     }
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
   }

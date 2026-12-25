@@ -170,5 +170,6 @@ const CONTESTO = ([ctx, att]) => {
       const o = [0, 0]; rotonda(0.08, 0.08, 0.12, o); if (o[0]) e.push('zona morta'); rotonda(0.7, 0.7, 0.12, o); if (Math.abs(Math.hypot(...o) - 1) > 0.001) e.push('fondo corsa in diagonale'); rotonda(0.13, 0, 0.12, o); if (o[0] > 0.02) e.push('uscita dalla zona morta con uno scalino');
       if (tipoPad('Un controller qualsiasi') !== 'lettere' || tipoPad('054c-0ce6-Wireless Controller') !== 'forme' || tipoPad('057e-2009-Wireless') !== 'posizione') e.push('riconoscimento'); if (e.length) console.log(e.join()); return e.length === 0; }), 'disposizioni non standard, zona morta, riconoscimento');
   }
+  { const G = await p.evaluate(() => window.__game.LAV.GUASTI); dice(!G.length, 'preparativi del gioco (js/lavori.js) senza errori' + (G.length ? ': ' + G.join('; ') : '')); }
   console.log(`${CHI}: ${tot} prove, ${bad} problemi`); await b.close(); process.exit(bad ? 1 : 0);
 })();

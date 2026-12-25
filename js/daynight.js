@@ -100,7 +100,7 @@ export function dnMaterials() { for (const m of _lm) { const v = DN.lamps * m.us
 // Stanno fra le cose trasparenti: velano quello che hanno dietro. Di giorno la mesh non si disegna
 export class Aloni {
   constructor(scene) {
-    const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = 0; this.max = 0;
+    const g = this.g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('lampada', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); g.instanceCount = 0; this.max = 0;
     this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { map: { value: spotTexture() }, uLampK: DN.u.uLampK }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `attribute vec4 lampada; varying vec2 vU;   // centro, mezza larghezza
         void main() { vU = position.xy * 0.5 + 0.5; vec4 mv = viewMatrix * vec4(lampada.xyz, 1.0); mv.xy += position.xy * lampada.w;
@@ -129,6 +129,9 @@ export class Aloni {
 // nessun materiale va toccato. Quelli più lontani restano con la loro macchia a terra e l'alone (lightMaterial).
 // lampSetup(n) va chiamata prima del primo disegno; lampUpdate(camera, lista) prima di ogni disegno.
 export const LAMPS = { n: 0, P: null, Q: null };
+// (gt67) una luce spenta (gli scoppi quasi sempre, i fari di giorno) non si calcola: colore nero, conto saltato per ogni punto dello schermo. Il risultato
+// è lo stesso, erano fra il 12 e il 18% delle operazioni. Toglierla dalla scena costerebbe di più: tutti gli shader si rifarebbero
+{ const C = THREE.ShaderChunk; for (const [k, l] of [['getPointLightInfo', 'pointLight'], ['getSpotLightInfo', 'spotLight']]) { const a = C.lights_fragment_begin; C.lights_fragment_begin = a.replace(new RegExp(k + '\\([\\s\\S]*?RE_Direct\\([^;]*;'), (t) => `if ( ${l}.color != vec3( 0.0 ) ) {\n\t\t${t}\n\t\t}`); if (a === C.lights_fragment_begin) console.error('luci spente: three.js è cambiato'); } }
 export function lampSetup(n) {
   if (LAMPS.n || !(n > 0)) return;
   LAMPS.n = n; LAMPS.P = new Float32Array(n * 4); LAMPS.Q = new Float32Array(n * 4);

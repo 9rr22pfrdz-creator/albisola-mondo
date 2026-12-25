@@ -20,11 +20,11 @@ export function solaioAt(P, x, z, y, g) {
   for (const p of P) { if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue; const h = p.a * x + p.b * z + p.c; if (h > g && h < y + 0.85 && dentro(x, z, p.r)) g = h; }
   return g;
 }
-// dove si cammina e dove passano le auto (World.walkGrid): vale il solaio più alto
-export function solaiGrid(t, G, R, N, cs) {
+// dove si cammina e dove passano le auto (World.walkGridA, a tappe): vale il solaio più alto
+export function* solaiGrid(t, G, R, N, cs) {
   for (const p of [...t.piani].sort((a, b) => a.c + a.a * a.x0 + a.b * a.z0 - (b.c + b.a * b.x0 + b.b * b.z0))) {
     const i0 = Math.max(0, Math.floor((p.x0 - t.ox) / cs)), i1 = Math.min(N - 1, Math.floor((p.x1 - t.ox) / cs)), j0 = Math.max(0, Math.floor((p.z0 - t.oz) / cs)), j1 = Math.min(N - 1, Math.floor((p.z1 - t.oz) / cs));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (dentro(t.ox + (i + 0.5) * cs, t.oz + (j + 0.5) * cs, p.r)) { G[j * N + i] = p.gente ? 255 : 0; R[j * N + i] = p.gente || p.k === 'erba' || p.k === 'niente' ? 0 : 255; }
+    for (let j = j0; j <= j1; j++) { if ((j - j0) % 24 === 0) yield; for (let i = i0; i <= i1; i++) if (dentro(t.ox + (i + 0.5) * cs, t.oz + (j + 0.5) * cs, p.r)) { G[j * N + i] = p.gente ? 255 : 0; R[j * N + i] = p.gente || p.k === 'erba' || p.k === 'niente' ? 0 : 255; } }
   }
 }
 

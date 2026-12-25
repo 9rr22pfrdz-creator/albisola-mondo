@@ -10,6 +10,7 @@
 // Vicino alla camera (U.uBalR metri) i balconi disegnati spariscono e al loro posto ci sono quelli veri, con cornicioni, pilastrini fra
 // le vetrine, ringhiere delle terrazze, tende, vasi e condizionatori: una mesh sola per tutto il giro, rifatta ogni tanto.
 import * as THREE from 'three';
+import { quota, speso } from './lavori.js?v=gt67';
 
 const cl = (c) => [Math.pow(((c >> 16) & 255) / 255, 2.2), Math.pow(((c >> 8) & 255) / 255, 2.2), Math.pow((c & 255) / 255, 2.2)];
 const SOLETTA = [0xd8d3c8, 0xe8ab78, 0xd98f78, 0xe5c983, 0xeeeae1, 0xbb9b82].map(cl), FERRO = [0x2b2c2e, 0x8fb4c9, 0x26272a, 0x2f4a3a, 0xe9e8e2, 0x5b4030].map(cl);
@@ -254,12 +255,15 @@ export class Facciate {
     this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.cap = 0; this.posti = new Map(); this.liberi = []; this.giro = 0;
   }
   raggio() { return U.uBalR.value; }
+  // (gt67) il posto per i balconi si prende tutto sulla schermata d'inizio, quanti ne servono in centro a Savona: allargarlo in partita rimandava alla
+  // scheda dieci megabyte in un fotogramma
+  prepara() { if (!this.mesh) { this.allarga(0); this.n = 0; this.mesh.visible = false; } }
   // chiamata da buildBuildings per ogni palazzo coi lati da rivestire
   registra(t, R) { if (!R.lati.length) return; (t.fac || (t.fac = [])).push(R); }
   dist(R, x, y, z) { const b = R.bb; return Math.hypot(Math.max(0, b[0] - x, x - b[2]), Math.max(0, z < b[1] ? b[1] - z : z - b[3]), Math.max(0, y - R.y1 - 1)); }
   // a ogni fotogramma, dalla camera: prepara i palazzi vicini un po' per volta, rifà la mesh quando serve; subito: tutto adesso (foto, prove)
   passo(x, y, z, subito = false) {
-    const w = this.w, RM = this.R + 22, now = performance.now(), T = w.TILE; let manca = this.R;
+    const w = this.w, RM = this.R + 22, now = performance.now(), T = w.TILE, ms = Math.max(0.4, quota(0.2, 1, 1.6)); let manca = this.R;   // ms: meno, se in questo fotogramma si sta già facendo un riquadro
     const V = []; let nuovo = false;
     for (const t of w.tiles.values()) {
       if (!t.fac || !t.ready) continue; const lontano = Math.hypot(Math.max(0, Math.abs(x - t.ox - T / 2) - T / 2), Math.max(0, Math.abs(z - t.oz - T / 2) - T / 2)) > RM + 40;
@@ -269,14 +273,14 @@ export class Facciate {
     }
     V.sort((a, b) => a[0] - b[0]);
     for (const [d, R] of V) if (!R.g) {
-      const it = R.it || (R.it = costruisci(w, R)); let o = null; while ((subito || performance.now() - now < 1.6) && !(o = it.next()).done);
+      const it = R.it || (R.it = costruisci(w, R)); let o = null; while ((subito || performance.now() - now < ms) && !(o = it.next()).done);
       if (!o || !o.done) { manca = Math.min(manca, d - 1); break; } R.g = o.value; R.it = null; nuovo = true;
     }
     // quando la camera si è spostata, o sono pronti palazzi nuovi, si aggiungono e si tolgono solo quelli che cambiano
     const C = this.C, mosso = !C || Math.hypot(x - C[0], z - C[2], y - C[1]) > 14;
     if (subito || mosso || nuovo || this.resta) { const f = manca < this.R ? manca : RM; this.fino = this.monta(V, f, subito); this.C = [x, y, z]; this.resta = this.fino < f || manca < this.R; }
     const lim = this.C ? Math.min(this.R, this.fino - Math.hypot(x - this.C[0], z - this.C[2], y - this.C[1])) : 0, u = U.uBalR;
-    u.value = Math.max(0, subito ? lim : lim < u.value ? lim : Math.min(lim, u.value + 1.5)); if (this.mesh) this.mesh.visible = u.value > 1 && this.n > 0;
+    u.value = Math.max(0, subito ? lim : lim < u.value ? lim : Math.min(lim, u.value + 1.5)); if (this.mesh) this.mesh.visible = u.value > 1 && this.n > 0; if (!subito) speso(performance.now() - now);
   }
   // Una mesh sola, tutta di rettangoli (4 vertici, 6 indici): ogni palazzo ha il suo posto e alla scheda grafica vanno solo i pezzi cambiati
   // (rifarla intera ogni 14 m voleva dire 20 MB al secondo guidando). Al massimo 5000 rettangoli a fotogramma; torna fin dove è completa
@@ -305,7 +309,7 @@ export class Facciate {
   }
   // non ci sta: geometria più grande, coi palazzi già montati rimessi in fila
   allarga(n) {
-    let tot = n; for (const s of this.posti.values()) tot += s[1]; const cap = this.cap = Math.max(8000, Math.ceil(tot * 1.4)), g = new THREE.BufferGeometry();
+    let tot = n; for (const s of this.posti.values()) tot += s[1]; const cap = this.cap = Math.max({ low: 8000, mid: 24000 }[this.q] || 60000, Math.ceil(tot * 1.4)), g = new THREE.BufferGeometry();
     for (const [k, Z, s, nz] of [['position', Float32Array, 3], ['normal', Int8Array, 4, true], ['uv', Float32Array, 2], ['color', Uint16Array, 4, true]]) { const a = new THREE.BufferAttribute(new Z(cap * 4 * s), s, nz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(cap * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
     if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; }
