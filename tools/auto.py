@@ -28,6 +28,7 @@
 #   fanale + fanale_dentro (tocca lo spigolo del portellone) e/o fanali=[dict(contorno, voci di fanale_dentro)] (in più blocchi, tondi, larghi; da_lontano=[punti]: il contorno solo che nel modello lontano prende il posto di blocchi sottili, che lì sparirebbero). coda_fuga: (dz, dy) del gomito della fuga del paraurti; muso_fuga: lo stesso davanti, dal faro all'arco (nelle versioni alzate dy va dato: meno l'alzata). Un terzo numero: passo dei punti lungo la fuga (.024), per i fari staccati dal cofano: lì scavalca il parafango tondo, e coi punti radi fra muso e fianco resta un buco
 #   coda_paraurti [('r', x, y)...]: fanali alti: il filo alto del paraurti dietro, dal portellone allo spigolo. Sopra resta parafango (pezzo 0), e la fuga comincia da lì invece che dal fanale
 #   vetri: specchio assente = niente triangolo davanti; divisori [(z, largo[, 1 in tinta])] montanti in più; coda: dove il vetro finisce, anche prima di zd (allora il terzo vetro non c'è);
+#     davanti=z: il primo vetro finisce lì con un lato dritto in piedi, e non a punta contro il montante (furgoni, col parabrezza molto più avanti della porta)
 #     al posto di coda, chiude=(z in basso, z in alto): il lato dietro è dritto e in alto pende in avanti (terzo vetro a trapezio); spigolo: quanto sono morbidi i suoi angoli
 #     oppure, con coda, fine=(z, inclina): non a punta ma con un lato netto, a quella z in basso, che per ogni mezzo metro d'altezza va indietro di `inclina` (negativo: in avanti, come il lunotto)
 #     sul_dorso=1: il terzo vetro di `chiude` va oltre la fine del tetto, e il suo filo alto segue il dorso
@@ -204,6 +205,7 @@ class Contorno(list): pass   # punti di un contorno; fine: quanto stringere la t
 class Auto:
     """Una carrozzeria a un livello: Z metà da specchiare, I pezzi interi, A alettone di serie, M maniglie (nella metà, ma il loro buio sulla porta farebbe una stella: i triangoli attorno sono grandi), V vetri dei fari."""
     def __init__(s, P, T, livello):
+        AL.cima = max(2.4, P['hr'] + .12)
         s.P, s.T, s.K, s.S = P, T, {**LIVELLI[livello], **(T.get(livello) or {})}, DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3') or P.get('van') or P.get('bed')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi, s.sbieco = [], [], [], None; s.ap = T['aperta'] if P.get('aperta') else None; s.SV = s.S; s.do = T.get('dorso'); s.co = {**dict(pannello=POR, inserto=INS, bracciolo=BRA), **T.get('interni', {})}
         if s.ap: s.S = DueVolumi(P, T, s.ap)   # senza tetto: SV, la pelle chiusa, resta solo per il parabrezza
         for q in (s.S, s.SV): q.corda, q.torce, q.liscia, q.creste, q.versi = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015), T.get('creste', 0), s.K.get('versi', 0)
@@ -377,7 +379,7 @@ class Auto:
         for _ in range(40): y = S.sopra(S.largo(y, z), z) - e(z)
         if 'chiude' in V: (zb, zt) = V['chiude']; yb = float(S.cint(zb)); y = np.where(z < zt, np.minimum(y, yb + (z - zb) * (np.interp(zt, z, y) - yb) / (zt - zb)), y)   # il vetro in coda finisce con un lato dritto che in alto pende in avanti, come la coda
         up = Curva(list(zip(z, y)), .02 if 'chiude' not in V else V.get('spigolo', .012)); (z1, y1), (z0, y0) = V.get('coda') or ((zb - .10, 0), (zb, 0)); zz = np.linspace(z0 + .10, b - .05, 40); fine = [(z1 - .3, float(up(z1)) - y1 + .3), (z1, float(up(z1)) - y1), (z0, float(S.cint(z0)) + y0 + .012)] if 'chiude' not in V else [(q, float(S.cint(q))) for q in (z1 - .3, z1, z0)]
-        lo = Curva([*fine, *zip(zz, S.cint(zz))], .022); g = np.linspace(s.zf - .29, b, 400); d = up(g) - lo(g); zf = float(g[np.argmax(d < .016)]); g = np.linspace(z1 - .1, V['chiude'][1] if 'chiude' in V else z0, 400); d = up(g) - lo(g); zr = float(g[np.argmax(d > .03)]); zr, s.fi = V.get('fine', (zr, 0)); s.up, s.lo, s.vz = up, lo, (zr, zf)
+        lo = Curva([*fine, *zip(zz, S.cint(zz))], .022); g = np.linspace(s.zf - .29, b, 400); d = up(g) - lo(g); zf = float(g[np.argmax(d < .016)]); g = np.linspace(z1 - .1, V['chiude'][1] if 'chiude' in V else z0, 400); d = up(g) - lo(g); zr = float(g[np.argmax(d > .03)]); zr, s.fi = V.get('fine', (zr, 0)); zf = V.get('davanti', zf); s.up, s.lo, s.vz = up, lo, (zr, zf)
     def fascia(s, z0, z1, a, b, n=24, i0=0., i1=0.):   # poligono sulla pelle fra z0 e z1, rientrato di a sotto e b sopra; i0, i1: di quanto i due lati corti pendono all'indietro salendo
         k = lambda c, z: np.sqrt(1 + ((c(z + .01) - c(z - .01)) / .02)**2); L = lambda z: s.lo(z) + a * k(s.lo, z); U = lambda z: s.up(z) - b * k(s.up, z); g = np.linspace(z0 - .3, z1, 600); h = np.where((g >= z0 - i0) & (U(g) - L(g) > .008)); fine = g[h[0][-1]]
         def lato(z, inc):   # dove il lato corto inclinato incontra il filo alto
@@ -530,10 +532,12 @@ class Auto:
         cuscino(s.Z, q(zc - k, zc + k, .11), -.02 if hi else 0, .13, a, tondo=.02, hi=hi); cuscino(s.Z, q(zc - k * .85, zc + k * .85, .15), .17, .31, b, tondo=.02, hi=hi)
         if hi: cuscino(s.Z, [(zc - k * .5, y(zc - k * .5, .115)), (zc - k * .5, y(zc - k * .5, .075)), (zc + k * .5, y(zc + k * .5, .075)), (zc + k * .5, y(zc + k * .5, .115))], .02, .20, (40, 41, 44), tondo=.02)
     def bagagliaio(s):   # piano all'altezza della soglia, fianchi fino alla cintura, soglia nera
-        S, P, F = s.S, s.P, s.S.F; p = posto(P); zs = p['z'] - .84 - .34; yp = s.q(s.T['portellone_giu'][-1][2]) - .035; zq = -F + .13 if not s.T.get('scorta') else float(S.retro(.5 * P['W'], yp + .15)) + .05; X = lambda z: .60 * P['W']; Zc = np.linspace(zq, zs, 4); G = []
-        for z in Zc: x = X(z); yf = min(yp + .30, float(S.sopra(0, z)) - .10) if s.do else yp + .30; w = float(S.punto(FI, [(z, yf)])[0][0]) - .075; G.append([(0, yp, z), (x * .5, yp, z), (x, yp, z), (min(w, x + .05), yp + .05, z), (w, yf, z)])
+        S, P, F = s.S, s.P, s.S.F; p = posto(P); carico = s.T.get('battenti') and s.cieca; zs = p['z'] - (.53 if carico else .84 + .34); yp = s.q(s.T['portellone_giu'][-1][2]) - .035; zq = -F + .13 if not s.T.get('scorta') else float(S.retro(.5 * P['W'], yp + .15)) + .05; X = lambda z: (.60 if not carico else .80) * P['W']; Zc = np.linspace(zq, zs, 4); G = []
+        for z in Zc: x = X(z); yf = min(yp + .30, float(S.sopra(0, z)) - .10) if s.do else yp + .30 if not carico else P['hb'] - .06; w = float(S.punto(FI, [(z, yf)])[0][0]) - .075; G.append([(0, yp, z), (x * .5, yp, z), (x, yp, z), (min(w, x + .05), yp + .05, z), (w, yf, z)])
         G = np.array(G); G[0, :, 2] = np.maximum(G[0, :, 2], S.retro(G[0, :, 0], G[0, :, 1]) + .03)   # una coda scavata o molto girata resta davanti alla vasca
         s.Z.rete(G[:, :3], pm=8, col=MOQ); s.Z.rete(G[:, 2:], pm=8, col=POR, liscia=50)
+        if carico:   # furgoni coi battenti: sopra, la lamiera verniciata fino al tetto
+            Y = np.linspace(P['hb'] - .06, float(S.sopra(.5 * P['W'], (zq + zs) / 2)) - .13, 4); s.Z.rete(np.array([[S.punto(FI, [(z, y)])[0] - [.075, 0, 0] for y in Y] for z in np.linspace(zs, zq, 4)]), pm=1, buio=.6, liscia=50)
         gi = sfoltisci(s.gi, .012); a, b = gi - [0, .010, 0] + [0, 0, .008], gi * [.93, 1, 1] + [0, -.012, .075]; b[:, 1] = np.maximum(b[:, 1], yp + .004) if len(b) else b[:, 1]; s.Z.rete(np.stack([a, b], 1), col=PLAST, buio=.8)
     # ---- archi: labbro in tinta, vano scuro; fondo
     def archi_(s):

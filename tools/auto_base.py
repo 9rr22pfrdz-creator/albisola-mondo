@@ -33,13 +33,14 @@ def smin(a, b, r, m=2.3):
 # ---- viste: come si proietta un punto del piano sulla superficie. a3: piano -> raggio (origine, direzione verso dentro); a2: punto -> piano
 class Vista:
     avanti = 0.   # da dietro: di quanto si parte più avanti, per una coda che finisce a metà macchina (tratto `cassone`)
+    cima = 2.4   # dall'alto: da che quota si parte (di più per i tetti rialzati)
     def __init__(s, tipo, c=0.): s.t = tipo; s.c, s.l = c if isinstance(c, tuple) else (c, 2.2); s.fronte, s.dietro = s.c > 0, s.c < 0   # l: quanto sono lunghi i raggi del giro (di più, se l'asse sta lontano dal muso)
     def raggio(s, q):
         u, v = np.asarray(q, float).T; o = np.zeros(len(u)); i = np.ones(len(u))
         if s.t == 'fianco': return np.stack([o + 1.3, v, u], 1), np.stack([-i, o, o], 1), 1.3      # (z, y)
         if s.t == 'davanti': return np.stack([u, v, o + 3.5], 1), np.stack([o, o, -i], 1), 3.
         if s.t == 'dietro': return np.stack([u, v, o - 3.5 + s.avanti], 1), np.stack([o, o, i], 1), 3.
-        if s.t == 'alto': return np.stack([u, o + 2.4, v], 1), np.stack([o, -i, o], 1), 2.2          # (x, z)
+        if s.t == 'alto': return np.stack([u, o + s.cima, v], 1), np.stack([o, -i, o], 1), s.cima - .2          # (x, z)
         if s.t == 'giro': d = np.stack([np.sin(u), o, np.cos(u)], 1); return np.stack([o, v, o + s.c], 1) + d * s.l, -d, s.l   # (angolo da z avanti, y) attorno all'asse x = 0, z = c
     def a2(s, p):
         x, y, z = np.asarray(p, float).T
