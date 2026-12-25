@@ -1,0 +1,2 @@
+/* Modalità foto (gt71): mentre è aperta l'interfaccia del gioco sparisce. Il resto è di js/foto.js */
+body.foto #hud,body.foto #info,body.foto #topbtns,body.foto #touch,body.foto #radio,body.foto #actBox,body.foto #actRes,body.foto #xhair,body.foto #vign,body.foto #grandi,body.foto #cad,body.foto #diag,body.foto #sug{visibility:hidden!important}

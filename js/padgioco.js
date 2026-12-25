@@ -21,7 +21,7 @@ export class Controller {
   // sul telefono, giocando senza toccare lo schermo, non lo si lascia spegnere
   async sveglio(on) { this.sveglia = on; try { if (on && navigator.wakeLock && !this.wl) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); if (!this.sveglia) this.sveglio(false); } else if (!on && this.wl) { const w = this.wl; this.wl = null; await w.release(); } } catch (e) { this.wl = null; } }
   contesto() {
-    const H = this.H, ST = H.ST; if (!ST.started) return 'inizio'; if (document.body.classList.contains('nudo')) return 'nudo'; if (vista('#rep')) return 'nota'; if (vista('#menu')) return 'menu'; if (H.MAP().open) return 'mappa';
+    const H = this.H, ST = H.ST; if (!ST.started) return 'inizio'; if (document.body.classList.contains('nudo')) return 'nudo'; if (vista('#rep')) return 'nota'; if (vista('#menu')) return 'menu'; if (H.FOTO().on) return 'foto'; if (H.MAP().open) return 'mappa';
     if (H.SV.st) return 'officina'; if (H.MENU().open) return 'negozio'; if (H.SVI().cam) return 'camera'; if (H.VOL.para.on) return 'caduta'; if (ST.mode === 'foot') return ST.mira ? 'mira' : 'piedi';
     const v = H.veicolo(); return v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boat ? 'barca' : v.bici ? 'bici' : v.two ? 'moto' : 'auto';
   }
@@ -29,12 +29,12 @@ export class Controller {
     const J = this.J, H = this.H, C = H.CMD(), ctx = this.contesto(); this.p = null; J.zitto = false;
     const c = J.passo(dt, ctx); if (J.perso) this.scollegato(); if (!c) { this.ferma(); return; } if (J.arrivato) this.collegato();
     if (J.usato && !C.pad) { C.pad = true; if (H.isTouch) { H.miraVia(); this.sveglio(true); } this.inizio(); H.mezzo(); } J.inUso = C.pad; C.classe('pad', C.pad);
-    const gioco = !(ctx in { inizio: 1, nudo: 1, nota: 1, menu: 1, mappa: 1, officina: 1, negozio: 1 }); if (!gioco || ctx === 'camera') this.ferma();
+    const gioco = !(ctx in { inizio: 1, nudo: 1, nota: 1, menu: 1, mappa: 1, officina: 1, negozio: 1, foto: 1 }); if (!gioco || ctx === 'camera') this.ferma();
     if (gioco) { this.k = ''; this.gioco(dt, ctx); return; }
     const r = J.r, q = J.q, giu = (k) => r[k] && !q[k];
     if (ctx === 'inizio') this.avvio(); else if (ctx === 'menu') H.PAUSA().joypad(this.croce(r), this.croce(q), dt, r.ry);
     else if (ctx === 'nudo') { if (Object.keys(r).some((k) => r[k] === true && !q[k])) { this.zittisci(); H.SVI().nudo(false); } }   // interfaccia nascosta: un tasto la rimette e non fa altro
-    else if (ctx === 'nota') { if (giu('b') || giu('start')) { this.zittisci(); H.repClose(); } } else if (ctx === 'mappa') this.mappa(dt); else this.negozio(dt, ctx);
+    else if (ctx === 'nota') { if (giu('b') || giu('start')) { this.zittisci(); H.repClose(); } } else if (ctx === 'mappa') this.mappa(dt); else if (ctx === 'foto') H.FOTO().joypad(J, dt); else this.negozio(dt, ctx);
   }
   zittisci() { const J = this.J; for (const k in J.giu_) if (J.giu_[k].on) { J.muti.add(k); J.giu_[k].on = false; } }   // quello che è premuto adesso non conta più finché non lo si lascia
   // la croce, o una levetta qualsiasi spinta a fondo: nei menu valgono uguale
@@ -71,10 +71,11 @@ export class Controller {
     if (ctx === 'camera') { const S = H.SVI(); if (J.premuto('vieni')) S.vieni(); else if (J.premuto('fine')) S.camFine(); else if (J.premuto('prec')) S.velocita(-1); else if (J.premuto('succ')) S.velocita(1); else if (J.premuto('mappa')) H.mapOpen(); return; }   // camera libera: levette e grilletti li legge js/sviluppatore.js
     if (ctx === 'piedi' || ctx === 'mira') this.armi(dt); else if (H.RUOTA.on) H.RUOTA.chiudi(false);
     if (H.RUOTA.on) { this.guida(dt, ctx); return; }
+    if (J.premuto('foto') && H.fotoVai()) { this.p = null; this.ferma(); return; }   // (gt71)
     if (J.premuto('sali')) H.toggleFoot(); if (J.premuto('camera')) H.cycleCam();
     // una proposta o un esito davanti: accetta e rifiuta valgono prima delle altre cose che fanno gli stessi tasti
     if (J.premuto('accetta') && A.key()) J.usa('accetta'); else if (J.premuto('mappa') && !H.LIFE.dead && !H.INT.st) { this.p = null; this.ferma(); H.mapOpen(); return; }
-    if (J.premuto('rifiuta') && A.rifiuta()) J.usa('rifiuta'); if (J.premuto('ritirati') && A.busy()) A.fail('Ti sei ritirato');
+    if (J.premuto('rifiuta') && A.rifiuta()) J.usa('rifiuta'); if (J.premuto('ritirati')) { if (A.busy()) A.fail('Ti sei ritirato'); else A.esci(); }
     if (J.premuto('strada')) H.resetCar();
     this.guida(dt, ctx);
   }

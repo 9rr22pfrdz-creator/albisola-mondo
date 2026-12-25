@@ -9,7 +9,7 @@ export function loadGame() {
   return null;
 }
 export function saveGame(g) { try { localStorage.setItem(KEY, JSON.stringify(g)); return true; } catch (e) { return false; } }
-export function clearGame() { try { localStorage.removeItem(KEY); } catch (e) { /* niente */ } }
+export function clearGame() { try { localStorage.removeItem(KEY); for (const k of Object.keys(localStorage)) if (k.startsWith('albgt.fant.')) localStorage.removeItem(k); } catch (e) { /* niente */ } }
 
 // zona in cui ci si trova (gt63): il quartiere o la frazione che contiene il punto, dentro il comune che lo contiene (confini veri);
 // fuori da tutti, il comune. zones = [{ n, x, z, r, c, p }]: r 0 comune, 1 quartiere, 2 frazione; p i poligoni (tools/build_zones.py).

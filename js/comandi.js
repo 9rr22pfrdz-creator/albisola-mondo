@@ -11,14 +11,14 @@ export const tipoVeh = (v) => (v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boa
 export const colpetto = (ms = 10) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* niente */ } };
 
 // tasto della tastiera accanto al suggerimento; quello del controller lo dice js/pad.js secondo lo schema scelto. pad: usato per ultimo il controller
-const TASTI = { apri: 'F', sali: 'F', nos: 'N', strada: 'R', accetta: 'G' };
+const TASTI = { apri: 'F', sali: 'F', nos: 'N', strada: 'R', accetta: 'G', ali: 'E' };
 
 export class Comandi {
   constructor(joy) {
     this.joy = joy; this.cls = {}; this.pad = false; this.nosT = 0; this.nosV = null; this.fermo = 0; this.ferma = 0; this.via = 0; this.sug = '';
     metti($('#bMenu'), 'menu'); metti($('#bCam'), 'camera'); metti($('#bRadio'), 'radio'); metti($('#bBack'), 'dietro'); metti($('#bRep'), 'segnale'); metti($('#actQuit'), 'chiudi');
     metti($('#rPrev'), 'prec'); metti($('#rNext'), 'succ'); metti($('#rPlay'), 'gioca');
-    metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA'); metti($('#bApri'), 'paracadute', 'APRI');
+    metti($('#bRun'), 'scatto', 'SCATTO'); metti($('#bJump'), 'salta', 'SALTA'); metti($('#bAim'), 'mira', 'MIRA'); metti($('#bArma'), 'scambia', 'ARMA'); metti($('#bApri'), 'paracadute', 'APRI'); metti($('#bAli'), 'ali', 'ALI');
     metti($('#bNos'), 'nos', 'NOS'); metti($('#gUp'), 'piu'); metti($('#gDn'), 'meno'); metti($('#bReset'), 'raddrizza', 'Rimetti<br>in strada');
     if (document.body.classList.contains('touch')) $('#mini').after($('#gauge'));   // sul telefono gli strumenti stanno in colonna sotto la minimappa (gt63, comandi.css)
     // le scritte in mezzo stanno sotto la colonna delle informazioni, quanto alta sia: lo si sa quando cambia, senza misurare a ogni fotogramma
@@ -27,10 +27,10 @@ export class Comandi {
   misura() { const r = $('#info').getBoundingClientRect(); $('#grandi').style.setProperty('--infoB', (r.height > 8 ? Math.round(r.bottom) : 0) + 'px'); }
   classe(k, on) { on = !!on; if (this.cls[k] !== on) { this.cls[k] = on; document.body.classList.toggle(k, on); } }
   // s: { car (alla guida), v (veicolo), dead, dentro, sale (clip in corso), vicino (veicolo a portata o null), manuale, sirena, vola, libero (modo di volo),
-  //      nos (null o { k: quanto ne resta, ev: è lo spunto di un'elettrica }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto, vela (lanciati: in caduta o appesi), cade (paracadute ancora chiuso) }
+  //      nos (null o { k: quanto ne resta, ev: è lo spunto di un'elettrica }), offerta, bloccato (serve rimettere in strada), v0 (velocità), nuoto, vela (lanciati: in caduta o appesi), cade (paracadute ancora chiuso), ali (ha la tuta alare e può usarla), aliSu (sono aperte) }
   stato(dt, s) {
     const V = s.v, g = s.car && !s.dead, mare = g && (V.boat || (V.plane && !V.air)), volo = g && V.plane;
-    this.classe('mare', mare); this.classe('volo', volo); this.classe('bici', g && V.bici); this.classe('marce', g && s.manuale); this.classe('morto', s.dead); this.classe('vela', s.vela && !s.car); this.classe('cade', s.cade && !s.car);   // appesi al paracadute (gt59): niente salto, scatto e pugni
+    this.classe('mare', mare); this.classe('volo', volo); this.classe('bici', g && V.bici); this.classe('marce', g && s.manuale); this.classe('morto', s.dead); this.classe('vela', s.vela && !s.car); this.classe('cade', s.cade && !s.car); this.classe('ali', s.ali && !s.car); if (s.ali) metti($('#bAli'), 'ali', s.aliSu ? 'CHIUDI' : 'ALI');   // appesi al paracadute (gt59): niente salto, scatto e pugni
     const sali = !s.car && !s.dead && !s.dentro && !s.sale && s.vicino, str = !s.dead && !s.dentro && !s.sale && s.bloccato && !sali && !s.offerta;
     this.classe('sali', sali); this.classe('offerta', s.offerta); this.classe('ctx', g && (str || s.offerta));
     $('#bSali').classList.toggle('none', !sali); $('#bReset').classList.toggle('none', !str); if (str) metti($('#bReset'), 'raddrizza', mare ? 'Rimetti<br>in acqua' : volo ? 'Riporta<br>al campo' : 'Rimetti<br>in strada');
@@ -57,6 +57,7 @@ export class Comandi {
     const P = this.pad, L = [], t = (k) => k, tieni = (a) => { const q = P && this.joy.scritta(a); return q && q.nota ? ' (tieni premuto)' : ''; };
     if (P && s.offerta) { if (!s.esito || s.riprova) L.push(['accetta', s.esito ? 'Riprova' : 'Accetta']); L.push(['rifiuta', s.esito ? 'Chiudi' : 'Lascia stare']); }   // sul controller non c'è un pulsante da toccare
     if (s.cade) L.push([t('apri'), 'Apri il paracadute']);
+    if (s.ali && !s.car) L.push([t('ali'), s.aliSu ? 'Chiudi le ali' : 'Apri le ali']);
     if (sali) L.push([t('sali'), 'Sali su ' + sali.n]);
     if (g && !s.sale && !(s.v.plane && s.vola) && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
     if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), (N.ev ? 'Spunto' : 'NOS') + (P && this.joy.stessoTasto('nos', 'clacson') ? ' (tieni premuto, col gas)' : ' (tieni premuto)')]);

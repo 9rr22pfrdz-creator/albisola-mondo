@@ -13,7 +13,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- schemi
 const togli = (o, ...k) => { const r = { ...o }; for (const q of k) delete r[q]; return r; };
-const SEMPRE = { accetta: 'su', rifiuta: 'giu', camera: 'giu:tocco', strada: 'dx:lungo', mappa: 'vista', menu: 'start' };
+const SEMPRE = { accetta: 'su', rifiuta: 'giu', camera: 'giu:tocco', strada: 'dx:lungo', mappa: 'vista:tocco', foto: 'vista:lungo', menu: 'start' };   // (gt71) Vista: un tocco la mappa, tenuto la modalità foto
 const RADIO = { radio: 'sx:tieni', radioPrec: 'sx+lb', radioSucc: 'sx+rb', radioVia: 'sx:tocco' };
 const PIEDI = { muovi: 'L', guarda: 'R', scatto: 'l3:resta', salta: 'a', colpisci: 'x', sali: 'y', ricarica: 'b|rb', mira: 'lt', spara: 'rt', fondina: 'lb:tocco', ruota: 'lb:tieni', dietro: 'r3', ...SEMPRE };
 const AUTO = { gas: 'rt', freno: 'lt', muovi: 'L', guarda: 'R', mano: 'a', sali: 'y', clacson: 'l3', nos: 'l3', fari: 'b', marciaSu: 'rb', marciaGiu: 'lb', dietro: 'r3', ritirati: 'giu:lungo', ...RADIO, ...SEMPRE };
@@ -25,6 +25,7 @@ const SCHERMATE = {
   negozio: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
   officina: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
   mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb|rt', zoomMeno: 'lb|lt', centra: 'y', togli: 'x', chiudi: 'vista' },
+  foto: { muovi: 'L', guarda: 'R', scatta: 'a', indietro: 'b', nascondi: 'y', rimetti: 'x', zoomPiu: 'rt', zoomMeno: 'lt', alza: 'rb', abbassa: 'lb', vocePrec: 'su', voceSucc: 'giu', meno: 'sx', piu: 'dx', dritta: 'r3', chiudi: 'vista|start' },   // (gt71) modalità foto (js/foto.js)
   camera: { muovi: 'L', guarda: 'R', alza: 'rt', abbassa: 'lt', succ: 'rb', prec: 'lb', vieni: 'a', fine: 'b', mappa: 'vista', menu: 'start' },
 };
 // le marce restano anche in bici: col cambio manuale è l'unico modo di andare indietro
@@ -32,7 +33,7 @@ const PREDEFINITO = {
   piedi: PIEDI, mira: { ...togli(PIEDI, 'sali', 'strada', 'scatto'), scambia: 'y', bersSx: 'sx', bersDx: 'dx' },
   auto: AUTO, moto: { ...AUTO, impenna: 'L' }, bici: { ...togli(AUTO, 'nos', 'fari', ...Object.keys(RADIO)), gas: 'rt|a', mano: 'x', impenna: 'L' },
   barca: togli(AUTO, 'mano', 'marciaSu', 'marciaGiu'), aereo: VOLO, elicottero: VOLO,
-  caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', frenoSx: 'lt', frenoDx: 'rt', dietro: 'r3', camera: 'giu:tocco', mappa: 'vista', menu: 'start' },
+  caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', frenoSx: 'lt', frenoDx: 'rt', dietro: 'r3', ali: 'x', ...togli(SEMPRE, 'strada') },
   ...SCHERMATE,
 };
 const con = (S, C) => { const r = {}; for (const k in S) r[k] = C[k] ? { ...S[k], ...C[k] } : S[k]; return r; };
@@ -48,7 +49,7 @@ const P_PIEDI = { scatto: 'a', salta: 'x', mira: 'lt', spara: 'rt', ricarica: 'r
 const PRIMA = {
   piedi: P_PIEDI, mira: { ...P_PIEDI, armaSucc: 'dx', armaBers: 'lb' }, auto: P_AUTO, moto: { ...P_AUTO, impenna: 'lt+rt' }, bici: { ...togli(P_AUTO, 'nos', 'radioPrec', 'radioSucc'), impenna: 'lt+rt' },
   barca: togli(P_AUTO, 'mano', 'marciaSu', 'marciaGiu'), aereo: P_VOLO, elicottero: P_VOLO,
-  caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', dietro: 'b', camera: 'vista', mappa: 'su', menu: 'start' }, ...SCHERMATE,
+  caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', dietro: 'b', ali: 'x', accetta: 'su', camera: 'vista', mappa: 'su', menu: 'start' }, ...SCHERMATE,
   mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb', zoomMeno: 'lb', centra: 'y' }, camera: { ...SCHERMATE.camera, mappa: 'su' },
 };
 export const SCHEMI = {
@@ -58,7 +59,7 @@ export const SCHEMI = {
 };
 for (const S of Object.values(SCHEMI)) if (S !== PRIMA) S.negozio = { ...S.negozio, mira: S.piedi.mira };   // al banco si può sempre puntare l'arma (rapine), col tasto della mira dello schema
 export const NOMI_SCHEMI = [['predefinito', 'Predefinito'], ['classico', 'Classico'], ['mancino', 'Mancino'], ['prima', 'Come prima']];
-export const CONTESTI = [['piedi', 'A piedi'], ['mira', 'Mirando'], ['auto', 'In auto'], ['moto', 'In moto'], ['bici', 'In bici'], ['barca', 'In barca'], ['aereo', 'In aereo'], ['elicottero', 'In elicottero'], ['caduta', 'In caduta e col paracadute'], ['mappa', 'Sulla mappa'], ['menu', 'Nei menu']];
+export const CONTESTI = [['piedi', 'A piedi'], ['mira', 'Mirando'], ['auto', 'In auto'], ['moto', 'In moto'], ['bici', 'In bici'], ['barca', 'In barca'], ['aereo', 'In aereo'], ['elicottero', 'In elicottero'], ['caduta', 'In caduta e col paracadute'], ['mappa', 'Sulla mappa'], ['foto', 'Modalità foto'], ['menu', 'Nei menu']];
 // che cosa fa ogni azione, in parole; con contesto.azione dove la parola cambia
 const PAROLE = {
   muovi: 'Sterzo', guarda: 'Visuale', gas: 'Gas', freno: 'Freno e retromarcia', mano: 'Freno a mano', sali: 'Scendi', clacson: 'Clacson o sirena', nos: 'NOS, se montato, mentre dai gas', fari: 'Fari: accesi, spenti, automatici',
@@ -66,6 +67,8 @@ const PAROLE = {
   accetta: 'Accetta, riprova', rifiuta: 'Rifiuta, chiudi', camera: 'Cambia camera', strada: 'Rimetti in strada', mappa: 'Mappa', menu: 'Menu', impenna: 'Impennata, col gas',
   scatto: 'Scatto', salta: 'Salta, scavalca', colpisci: 'Pugni e calci', ricarica: 'Ricarica', mira: 'Mira, o guardia', spara: 'Spara, lancia, colpisci', fondina: 'Fondina, o riprendi l\'arma', ruota: 'Ruota delle armi', scambia: 'Arma di prima', bersSx: 'Bersaglio a sinistra', bersDx: 'Bersaglio a destra',
   armaSucc: 'Arma dopo', armaPrec: 'Arma prima', armaBers: 'Bersaglio dopo', timoneSx: 'Timone a sinistra', timoneDx: 'Timone a destra', apri: 'Apri il paracadute', frenoSx: 'Freno della vela, a sinistra', frenoDx: 'Freno della vela, a destra',
+  ali: 'Tuta alare: apri e chiudi le ali', foto: 'Modalità foto',
+  'foto.muovi': 'Sposta la camera', 'foto.guarda': 'Gira la camera', 'foto.scatta': 'Scatta', 'foto.indietro': 'Esci', 'foto.nascondi': 'Nascondi i comandi', 'foto.rimetti': 'Come prima', 'foto.zoomPiu': 'Avvicina', 'foto.zoomMeno': 'Allarga', 'foto.alza': 'Su', 'foto.abbassa': 'Giù', 'foto.vocePrec': 'Regolazione prima', 'foto.voceSucc': 'Regolazione dopo', 'foto.meno': 'Meno', 'foto.piu': 'Più', 'foto.dritta': 'Raddrizza',
   conferma: 'Conferma', indietro: 'Indietro', prec: 'Sezione prima', succ: 'Sezione dopo', chiudi: 'Chiudi', scorri: 'Scorri il testo', zoomPiu: 'Ingrandisci', zoomMeno: 'Rimpicciolisci', centra: 'Centra su di te', togli: 'Togli il percorso',
   'piedi.muovi': 'Muoviti', 'mira.muovi': 'Muoviti', 'piedi.sali': 'Sali, ruba un veicolo', 'piedi.menu': 'Menu', 'mira.guarda': 'Sposta la mira', 'moto.muovi': 'Sterzo e piega', 'bici.gas': 'Pedala', 'bici.mano': 'Derapa', 'bici.clacson': 'Campanello', 'moto.clacson': 'Clacson',
   'barca.gas': 'Avanti', 'barca.freno': 'Indietro', 'barca.muovi': 'Timone', 'barca.clacson': 'Clacson', 'barca.strada': 'Torna al largo', 'barca.sali': 'Scendi, o tuffati', 'aereo.gas': 'Più manetta', 'aereo.freno': 'Meno manetta, freno', 'aereo.muovi': 'Cloche', 'aereo.sali': 'Lanciati; a terra scendi', 'aereo.strada': 'Riporta al campo',
@@ -162,7 +165,7 @@ export class Joy {
       if (!on) this.muti.delete(k); const vivo = on && !this.muti.has(k); g.da = vivo && !preme(q, k) && !nuovo; g.su = !vivo && g.on; g.dt = g.t; if (g.da) { g.t = 0; g.usato = false; } else if (vivo) g.t += dt; if (nuovo && on) this.muti.add(k); g.on = vivo && !nuovo; g.pt = g.da ? 0 : g.t - dt;
     }
     const st = (n) => (this.S[n] === 'R' ? [r.rx, r.ry] : [r.lx, r.ly]), M = st('muovi'), o = this.opt(); this.lx = M[0]; this.ly = M[1];
-    const V = this.S.guarda || this.S.scorri ? (this.S.guarda || this.S.scorri) === 'L' ? [r.lx, r.ly] : [r.rx, r.ry] : [0, 0], m = Math.hypot(V[0], V[1]), v = (ctx === 'mira' ? o.padVM : ctx === 'piedi' || ctx === 'caduta' || ctx === 'camera' ? o.padVP : o.padVA) ?? 1, k = o.padS === 'prima' ? v * 0.86 : m > 0 ? m ** 1.7 / m * v : 0;   // più fine al centro; «Come prima»: dritta, alla velocità di allora
+    const V = this.S.guarda || this.S.scorri ? (this.S.guarda || this.S.scorri) === 'L' ? [r.lx, r.ly] : [r.rx, r.ry] : [0, 0], m = Math.hypot(V[0], V[1]), v = (ctx === 'mira' ? o.padVM : ctx === 'piedi' || ctx === 'caduta' || ctx === 'camera' || ctx === 'foto' ? o.padVP : o.padVA) ?? 1, k = o.padS === 'prima' ? v * 0.86 : m > 0 ? m ** 1.7 / m * v : 0;   // più fine al centro; «Come prima»: dritta, alla velocità di allora
     this.vx = V[0]; this.vy = V[1]; this.gx = V[0] * k; this.gy = V[1] * k * (o.padY ? -1 : 1);
     for (const a in this.S) if (this.S[a].endsWith(':resta')) { if (Math.hypot(this.lx, this.ly) < 0.3) this.resta[a] = false; else if (this.prima(a)) this.resta[a] = !this.resta[a]; }
     return true;

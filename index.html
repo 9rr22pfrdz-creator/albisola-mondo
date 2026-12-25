@@ -18,6 +18,8 @@
 <link rel="stylesheet" href="menu.css?v=gt70">
 <link rel="stylesheet" href="officina.css?v=gt70">
 <link rel="stylesheet" href="pad.css?v=gt70">
+<link rel="stylesheet" href="sfide.css?v=gt70">
+<link rel="stylesheet" href="foto.css?v=gt70">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js?v=gt70"}}</script>
 </head>
 <body>
@@ -49,8 +51,8 @@
 </div>
 <div id="info">
   <div id="nav" class="hide"><canvas id="navA" width="96" height="96"></canvas><div><b id="navD"></b><span id="navT"></span><small id="navR"></small></div></div>
-  <div id="actHud" class="hide"><b id="actTime"></b><span id="actInfo"></span><button id="actQuit" title="Ritirati dalla gara"></button></div>
-  <div id="actBox" class="hide"><b id="actT"></b><span id="actS"></span><button id="actGo"></button></div>
+  <div id="actHud" class="hide"><b id="actTime"></b><i id="actDis"></i><span id="actInfo"></span><button id="actQuit" title="Ritirati"></button></div>
+  <div id="actBox" class="hide"><b id="actT"></b><span id="actS"></span><button id="actGo"></button><i id="actTic"></i></div>
   <div id="actRes" class="hide"><b id="actResT"></b><div id="actResS"></div><div class="rbtns"><button id="actRetry">Riprova</button><button id="actClose">Chiudi</button></div></div>
   <div id="help"></div>
 </div>
@@ -72,7 +74,7 @@
 </div>
 <div id="map" class="hide">
   <canvas id="mapC"></canvas>
-  <div id="mapTop"><b>Mappa</b><div id="mapLeg"></div></div>
+  <div id="mapTop"><b>Mappa</b><button id="mapFil" title="Che cosa si vede sulla mappa"></button><div id="mapLeg"></div></div>
   <div id="mapList" class="hide"></div>
   <div id="mapLato"><button id="mapClose" title="Chiudi (Esc o M)"></button><button id="mapDest"></button><div id="mapZoom"><button id="mapIn" title="Ingrandisci (+)"></button><button id="mapOut" title="Rimpicciolisci (−)"></button><button id="mapMe" title="Centra su di te (C)"></button></div></div>
   <div id="mapInfo" class="hide"><canvas id="mapInfoI" width="88" height="88"></canvas><div><b id="mapInfoT"></b><small id="mapInfoS"></small><ul id="mapInfoL"></ul><table id="mapInfoP" class="hide"></table></div><button id="mapInfoX" title="Chiudi la scheda (Esc)"></button></div>
@@ -105,6 +107,7 @@
     <button id="bJump" class="tondo" title="Salta"></button>
     <button id="bAim" class="tondo none" title="Mira: un tocco la tiene accesa, un altro la spegne (o tienilo premuto)"></button>
     <button id="bApri" class="tondo" title="Apri il paracadute"></button>
+    <button id="bAli" class="tondo" title="Tuta alare: apri e chiudi le ali"></button>
     <button id="bArma" class="tondo none" title="Cambia arma (mirando: bersaglio successivo)"></button>
   </div>
   <div id="gears"><button id="gUp" class="tondo" title="Marcia su"></button><button id="gDn" class="tondo" title="Marcia giù"></button></div>

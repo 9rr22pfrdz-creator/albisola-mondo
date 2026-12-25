@@ -108,6 +108,15 @@ const COM = [
     ['Cambia camera', 'C', '=camera', '@camera'],
     ['Riporta all\'eliporto', 'R', '=strada', '@raddrizza quando compare'],
   ]],
+  ['In caduta', 'paracadute', [   // (gt71) il quinto valore: la riga c'è solo se quella parte del gioco c'è
+    ['Vira, picchiata, frena', 'A D W S', '=muovi', 'Levetta a sinistra'],
+    ['Apri il paracadute: da solo non si apre', 'F|Spazio', '=apri', '@paracadute APRI'],
+    ['Tuta alare, se ce l\'hai: apri e chiudi le ali', 'E', '=ali', '@ali ALI', 'tuta'],
+    ['Appeso alla vela: gira, scendi, frena', 'A D W S', '=muovi', 'Levetta a sinistra'],
+    ['Freni della vela, uno per lato', '', '=frenoSx frenoDx', ''],
+    ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
+    ['Cambia camera', 'C', '=camera', '@camera'],
+  ]],
   ['Mappa e menu', 'mappa', [
     ['Menu di pausa', 'Esc', '=auto:menu', '@menu'],
     ['Mappa grande', 'M', '=auto:mappa', 'Tocca la minimappa'],
@@ -115,15 +124,17 @@ const COM = [
     ['Ingrandisci', '+ −|Rotella', '=zoomPiu zoomMeno', 'Due dita'],
     ['Portami lì', 'Clic, poi Invio', '=conferma', 'Tocca un punto, poi Portami qui'],
     ['Centra su di te', 'C', '=centra', '@mira'],
+    ['Modalità foto', 'P', '=auto:foto', 'Dal menu, in Partita', 'foto'],
+    ['Accetta una proposta, riprova', 'G', '=auto:accetta', 'Il pulsante giallo'],
     ['Rifiuta una proposta, chiudi l\'esito', '', '=auto:rifiuta', ''],
-    ['Ritirati da una gara', '', '=auto:ritirati', ''],
+    ['Ritirati da una gara o da una sfida', '', '=auto:ritirati', 'La crocetta accanto al tempo'],
     ['Cambia sezione del menu', 'Q E|Tab', '=menu:prec menu:succ', 'Tocca il titolo'],
   ]],
 ];
 
-const CTX = ['auto', 'moto', 'piedi', 'barca', 'aereo', 'elicottero', 'mappa'];   // i contesti di js/pad.js, nello stesso ordine
+const CTX = ['auto', 'moto', 'piedi', 'barca', 'aereo', 'elicottero', 'caduta', 'mappa'];   // i contesti di js/pad.js, nello stesso ordine
 // le righe dei velivoli dipendono dalle opzioni «Volo»: su e giù scambiati, e nel modo Libero la levetta sposta di lato l'elicottero e i due pulsanti lo girano
-const righe = (i, o) => COM[i][2].map((r) => {
+const righe = (i, o, pronta) => COM[i][2].filter((r) => !r[4] || !pronta || pronta(r[4])).map((r) => {
   if (i === 4 && o.inverti && /^(Alza|Abbassa) il muso$/.test(r[0])) return [r[0] === 'Alza il muso' ? 'Abbassa il muso' : 'Alza il muso', ...r.slice(1)];
   if (i === 5 && o.libero) { if (r[0] === 'Gira') return ['Spostati di lato', ...r.slice(1)]; if (r[0] === 'Spostati di lato') return ['Gira su te stesso', r[1], r[2], 'I due pulsanti TIMONE, tenuti premuti']; }
   return r;
@@ -162,7 +173,7 @@ export class Pausa {
   // ---------------- sezioni
   sezioni() {
     const L = [
-      { id: 'partita', t: 'Partita', ico: 'gioca', pag: () => this.partita() }, { id: 'mappa', t: 'Mappa', ico: 'mappa', pag: () => this.mappa() }, { id: 'garage', t: 'Garage', ico: 'garage', pag: () => this.garage() },
+      { id: 'partita', t: 'Partita', ico: 'gioca', pag: () => this.partita() }, { id: 'mappa', t: 'Mappa', ico: 'mappa', pag: () => this.mappa() }, { id: 'garage', t: 'Garage', ico: 'garage', pag: () => this.garage() }, { id: 'sfide', t: 'Sfide', ico: 'sfide', pag: () => this.sfide() },
       { id: 'statistiche', t: 'Statistiche', ico: 'statistiche', pag: () => this.statistiche() }, { id: 'opzioni', t: 'Opzioni', ico: 'opzioni', pag: () => this.opzioni() }, { id: 'comandi', t: 'Comandi', ico: 'comandi', pag: () => this.comandi() },
     ];
     if (this.X.dev.on()) L.push({ id: 'sviluppatore', t: 'Sviluppatore', ico: 'sviluppatore', pag: () => this.X.dev.pagina(this) });
@@ -308,6 +319,7 @@ export class Pausa {
       { t: 'Riprendi', ico: 'gioca', act: () => this.chiudi(), det: riass },
       { t: 'Mappa', ico: 'mappa', act: () => X.mappa(), det: (D) => this.anteprima(D) },
       X.campo() ? { t: 'Riporta al campo di volo', ico: 'raddrizza', d: 'Riporta te e il velivolo al campo più vicino, fermi in testa alla pista. Gli elicotteri tornano su una piazzola libera.', act: () => X.rimetti() } : { t: 'Rimetti in strada', ico: 'raddrizza', d: 'Riporta te e il veicolo sulla strada più vicina, dritti e fermi.', act: () => X.rimetti() },
+      X.pronta('foto') && { t: 'Modalità foto', ico: 'foto', d: 'Il mondo si ferma e la camera è tua: scegli inquadratura, ora e colori, e scatta.', act: () => X.foto() },
       { t: 'Salva', ico: 'spunta', d: 'La partita si salva da sola ogni pochi secondi e quando esci. Qui la salvi subito.', act: () => { X.salva(); this.nota('Partita salvata'); } },
       { t: 'Ricomincia da capo', ico: 'cestino', ko: 1, act: () => X.nuova(), conf: { t: 'Ricominciare da capo?', d: 'Posizione, soldi, garage, case e statistiche si azzerano. Le opzioni restano.', si: 'Ricomincia' } },
     ], fondo: () => (X.dev.on() ? null : { t: 'Entra in modalità sviluppatore', ico: 'sviluppatore', act: () => { X.dev.entra(); this.rifai('sviluppatore'); },
@@ -349,6 +361,19 @@ export class Pausa {
     ]; } };
   }
 
+  // ---------------- SFIDE (gt71): i record, una voce per tipo di sfida. Quelle nuove le dà js/sfide.js: { t, ico, n, tot, righe: [[nome, record, fatta]], d, extra: [voci] }
+  sfide() {
+    const X = this.X, S = X.statistiche(), F = X.sfide();
+    const L = [{ t: 'Gare a tempo', ico: 'orologio', n: S.gare.filter((g) => g.vinta).length, tot: S.gare.length, righe: S.gare.map((g) => [g.n.replace(/^Gara (in )?/, '').replace(/^./, (c) => c.toUpperCase()), g.r, g.vinta]), d: 'Partono dalle colonne gialle con la bandiera: ti fermi e scegli «Partecipa alla gara».' }, ...F.pagine];
+    return { t: 'Sfide', voci: () => [
+      ...L.filter((p) => p.tot).flatMap((p) => [{ t: p.t, ico: p.ico, sub: `${p.n} su ${p.tot}`, det: (D) => {
+        D.append(el('h3', '', p.t)); if (p.d) D.append(el('p', '', p.d)); const w = el('div', 'pzR'); w.append(el('span', '', p.cosa || 'Vinte'), el('b', '', p.n + ' su ' + p.tot), this.barra(p.n / p.tot)); D.append(w);
+        const T = el('table'); for (const [n, r, ok] of p.righe) { const q = T.insertRow(); q.insertCell().textContent = n; q.insertCell().textContent = r; if (ok) q.className = 'ok'; } D.append(T);
+      } }, ...(p.extra || [])]),
+      { t: 'Sulla mappa', opt: { l: F.filtri, get: F.filtro, set: F.metti }, d: 'Che cosa si vede sulla mappa grande e sulla minimappa.' },
+    ] };
+  }
+
   // ---------------- STATISTICHE
   statistiche() {
     const X = this.X, S = X.statistiche(), M = new Map(S.righe), usate = new Set(), tab = (D, K) => { const T = el('dl', 'due'); for (const k of K) { if (!M.has(k)) continue; const w = el('div'); w.append(el('dt', '', k), el('dd', '', M.get(k) || '0')); T.append(w); } D.append(T); };
@@ -373,9 +398,9 @@ export class Pausa {
   comandi() {
     const q = () => this.vediCom ?? this.mezzo;
     return { t: 'Comandi', voci: () => [
-      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Controller'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, righe(this.X.modo(), this.X.volo()).slice(0, 6), q(), this.X.modo()); this.tabella(D, COM[COM.length - 1][2].slice(0, 2), q(), COM.length - 1); } },
+      { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Controller'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, righe(this.X.modo(), this.X.volo(), this.X.pronta).slice(0, 6), q(), this.X.modo()); this.tabella(D, COM[COM.length - 1][2].slice(0, 2), q(), COM.length - 1); } },
       { t: 'Controller', ico: 'comandi', sub: 'Il disegno coi tasti, contesto per contesto', pag: () => paginaPad(this.X, (t) => el('h3', '', t)) },
-      ...COM.map(([t, ico], i) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, righe(i, this.X.volo()), q(), i); } })),
+      ...COM.map(([t, ico], i) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, righe(i, this.X.volo(), this.X.pronta), q(), i); } })),
     ] };
   }
   // la cella del controller: '=gas+freno', '=marciaGiu marciaSu', '=caduta:apri', '=muovi giù'
