@@ -111,6 +111,8 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #   cassone  dietro la cabina un cassoncino a sponde al posto della coda (camioncini, tre ruote): la pelle finisce dove dice `coda` (che allora ha un avanzamento grande), senza baule né passaruota dietro. dict(chiude: la z del
 #     taglio fra fianco e parete dietro della cabina; da: la z della sponda davanti; x: mezza larghezza; y: il piano; alto: le sponde; spessa; gole: quante nervature; cabina: mezza larghezza della cabina; pareti=(z davanti ai piedi, z dietro ai sedili): fin dove arriva l'abitacolo; x_ruota; parafanghi;
 #     luci=(x0, x1, y0, y1); targa: quota; ganci: x). La sponda dietro è il pezzo 7
+#     col: il colore delle sponde, se non sono in tinta (alluminio); scatole=[(x0, x1, y0, y1, z0, z1, colore[, livello])]: pezzi squadrati in più, uno per lato (montanti, telaio,
+#     serbatoio, paraciclisti); livello: 'fuga' guidata e vicina, 'minuti' solo guidata, 'lontana' solo da lontano, niente ovunque
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
 #   giri_archi=m: attorno alle ruote si tengono solo i giri di punti entro quella distanza dall'arco (musi bassi: un giro che finisce nella spalla del parafango ci lascia due denti di luce)
 #   cofano_filo fitto=.0015: tolleranza sua per il filo di fianco. Dove il parafango in alto è quasi piano, un lato lungo passa mezzo centimetro sotto la lamiera, e di fianco al cofano resta aperta una fessura
@@ -206,6 +208,7 @@ class Auto:
     """Una carrozzeria a un livello: Z metà da specchiare, I pezzi interi, A alettone di serie, M maniglie (nella metà, ma il loro buio sulla porta farebbe una stella: i triangoli attorno sono grandi), V vetri dei fari."""
     def __init__(s, P, T, livello):
         AL.cima = max(2.4, P['hr'] + .12)
+        if T.get('cassone'): v = P['L'] / 2 + T['cassone']['chiude']; DI_LA.avanti = 1.6 if v < 2 else 2.1 + T['cassone']['chiude']   # la parete dietro la cabina si guarda da un metro e mezzo
         s.P, s.T, s.K, s.S = P, T, {**LIVELLI[livello], **(T.get(livello) or {})}, DueVolumi(P, T); s.bz, s.zf, s.zd = piani(P); s.p3 = bool(P.get('p3') or P.get('van') or P.get('bed')); s.cieca = bool(P.get('panel')); s.fari_, s.fanali_, s.avvisi, s.sbieco = [], [], [], None; s.ap = T['aperta'] if P.get('aperta') else None; s.SV = s.S; s.do = T.get('dorso'); s.co = {**dict(pannello=POR, inserto=INS, bracciolo=BRA), **T.get('interni', {})}
         if s.ap: s.S = DueVolumi(P, T, s.ap)   # senza tetto: SV, la pelle chiusa, resta solo per il parabrezza
         for q in (s.S, s.SV): q.corda, q.torce, q.liscia, q.creste, q.versi = s.K['corda'], s.K['torce'], s.K.get('liscia', .0015), T.get('creste', 0), s.K.get('versi', 0)
@@ -731,7 +734,7 @@ class Auto:
     # ---- cassoncino a sponde: sponde nervate, sponda dietro che si stacca (pezzo 7), piano, longheroni, ponte, parafanghi piccoli, luci e targa su staffe
     def cassone_(s):
         S, P, K, F = s.S, s.P, s.K, s.S.F; c = {**dict(x=P['W'], alto=.28, spessa=.022, gole=2, cava=.010, x_ruota=None, parafanghi=1, luci=None, targa=None, ganci=None, ponte=1, dentro=(98, 100, 104), ferro=(52, 53, 57)), **s.T['cassone']}
-        Z, hi, lo = s.Z, K['minuti'], K.get('lontana'); X, y0, y1, sp = c['x'], s.q(c['y']), s.q(c['y']) + c['alto'], c['spessa']; yb, z0, z1 = y0 - .020, -F, c['da']; tinta = dict(pm=1); n = c['gole'] if K['fuga'] else 0; e = .004 if K['fuga'] else 0
+        Z, hi, lo = s.Z, K['minuti'], K.get('lontana'); X, y0, y1, sp = c['x'], s.q(c['y']), s.q(c['y']) + c['alto'], c['spessa']; yb, z0, z1 = y0 - .020, -F, c['da']; tinta = dict(pm=1) if 'col' not in c else dict(col=c['col']); n = c['gole'] if K['fuga'] else 0; e = .004 if K['fuga'] else 0
         def gole(g, a, b):   # quote e rientri di una sponda da a a b: n nervature stampate
             p = [(a, 0)]; h = (b - a) / (n * 2 + 1) if n else 0
             for i in range(n): u = a + h * (2 * i + 1); w = .010 if hi else 0; p += [(u, 0), (u + w, g), (u + h - w, g), (u + h, 0)] if hi else [(u, 0), (u + h * .5, g), (u + h, 0)]
@@ -762,6 +765,8 @@ class Auto:
         y = s.q(c['targa']); h = .055; q = lambda x0, x1, ya, yb_, d, **k: Z.quad((x1, ya, z0 - d), (x0, ya, z0 - d), (x0, yb_, z0 - d), (x1, yb_, z0 - d), **k); s.targa_p = np.array([0, y, z0])   # targa sotto la sponda, su un lamierino
         if lo: q(0, .26, y - h, y + h, 0, col=(210, 212, 210))
         else: mattone(0, .268, y - h - .008, y + h + .008, z0 + .002, z0 + .010, col=PLAST); mattone(.10, .13, y, yb + .001, z0 + .010, z0 + .022, col=c['ferro']); q(0, .216, y - h, y + h, 0, col=TARGA); q(.216, .260, y - h, y + h, 0, col=(34, 66, 140)); s.segni(y, lambda x0, x1, ya, yb_, col: s.I.quad((x1, ya, z0 - .0035), (x0, ya, z0 - .0035), (x0, yb_, z0 - .0035), (x1, yb_, z0 - .0035), col=col, pez=0))
+        for q in c.get('scatole', ()):
+            if len(q) < 8 or K.get(q[7]): mattone(*q[:2], s.q(q[2]), s.q(q[3]), *sorted(q[4:6]), col=q[6])
         s.pick = dict(X=X, y0=y0, y1=y1, z0=z0, z1=z1, sp=sp)
     def righe(s, f, vista, k, linee, x1):   # le quote di un gradino: due fili e il mezzo, dove la lamiera guarda in su
         p = s.T.get(k)
@@ -1076,8 +1081,9 @@ class Auto:
         zt = T['tetto_fine'] + .04 if not s.do else float(s.df[0][2]) + .16; p = S.punto(AL, [(.42, zt)]); n = S.normale(p)[0]
         while not s.do and n[2] < -.40 * n[1] and zt < T['tetto_fine'] + .30: zt += .01; p = S.punto(AL, [(.42, zt)]); n = S.normale(p)[0]   # dove il tetto già gira verso la coda i piedi di un alettone non si posano: più avanti
         c = S.punto(RE, [(0, s.q(T['targa_post']['y']))])[0] if not S.pick else s.targa_p; d = T['targa_ant'] and S.punto(DA, [(0, s.q(T['targa_ant'][0]))])[0]; fan = s.fn1.mean(0) if T.get('fanale') else s.fanali_[0]; y0 = s.q(T['porta']['y']); z = np.linspace(s.telai[-1][4], s.zf, 40); ala = next((a for a in s.ali() if a.get('tipo', 'tetto') == 'tetto'), None) or dict(x=round(P['W'] * (.63 if not s.do else .84), 3)); sca = T.get('scarico') or (); yt = float(s.up(z).max()); co = S.punto(AL, [(0, F - P['dA'] - .0)])[0]
+        mi = S.punto(FI, [(0, s.q(.24))], vuoto=True)[0]; mi = mi if mi[0] == mi[0] else S.punto(FI, [(S.zp + S.arco + .10, s.yb + .06)])[0]   # cabine corte e alte da terra: a metà macchina lì sotto non c'è lamiera
         return dict(ruote=dict(ant=ru(S.za, 0), post=ru(-F + P['ra'], 1), su=.05, giu=.09, cerchio=T['ruota'], diam=round(2 * P['wr'] * CERCHI[T['ruota']]['misure']['quota'], 3)), terra=P['y0'], ala=[dict(id='tetto' if not s.do else 'coda', p=r3(p[0]), n=r3(n), largo=round(2 * ala['x'], 2), corda=.24, serie='roof' if not s.do else 'deck')], **{q: T[k] for k, q in (('posti', 'posti'), ('motore', 'motore_dove')) if k in T}, **(dict(specchio_uno=1) if T['specchio'].get('uno') else {}), **(dict(aperta=dict(z0=round(float(s.hd[:, 2].min()), 3), z1=round(float(s.hd[:, 2].max()), 3), x=round(float(s.hd[:, 0].max()), 3))) if s.ap else {}),
-            min=dict(z0=round(S.zp + S.arco + .03, 3), z1=round(S.za - S.arco - .03, 3), x=r3(S.punto(FI, [(0, s.q(.24))])[0])[0], y=round(s.yb, 3), h=.09), sca=[dict(p=r3([e['x'] * k, s.q(e['y']), -F + e['z']]), dir=[0, 0, -1], r=e['r'], forma='tondo' if e.get('ovale', 1) == 1 else 'ovale', solo=len(sca) == 1 and not e.get('doppio')) for e in sca for k in ((1, -1) if e.get('doppio') else (1,))],
+            min=dict(z0=round(S.zp + S.arco + .03, 3), z1=round(S.za - S.arco - .03, 3), x=r3(mi)[0], y=round(s.yb, 3), h=.09), sca=[dict(p=r3([e['x'] * k, s.q(e['y']), -F + e['z']]), dir=[0, 0, -1], r=e['r'], forma='tondo' if e.get('ovale', 1) == 1 else 'ovale', solo=len(sca) == 1 and not e.get('doppio')) for e in sca for k in ((1, -1) if e.get('doppio') else (1,))],
             neon=dict(L=round(P['L'] - .12, 2), W=round(P['W'] * 2 - .13, 2), y=round(s.yb - .01, 3)), targa=dict(**(dict(ant=dict(p=r3(d), n=[0, 0, 1], w=.52)) if T['targa_ant'] else {}), post=dict(p=r3(c), n=[0, 0, -1], w=.52)), luci=dict(fari=[r3(s.fari_[0])], fanali=[r3(fan)], stop3=r3(S.punto(RE, [(0, s.q(T['lunotto'][0][2] - .012 if T.get('lunotto') else T['portellone'][0][2]) if not s.do else float(s.df[0][1]) - .03)])[0])),
             pezzi=dict(**({} if T.get('cofano_chiuso') else dict(cofano=dict(z0=round(float(s.ce[0][2]), 3), z1=round(float(s.fd[-1][2]), 3), y=round(float(s.fd[-1][1]), 3), cern='dietro'))), **({} if S.pick else dict(baule=s.att_baule())), porte=[dict(z=[t[4], t[5]], y=[round(y0, 3), round(yt, 3)], tipo='cerniera') for t in s.telai]), motore=[0, round(float(co[1]) - .25, 2), round(S.za - .05, 2)] if T.get('motore', 'ant') in ('ant', 'ele') else [0, round(float(S.sopra(0, S.zp + .25)) - .15, 2), round(S.zp + .25, 2)], presa=None)
     def att_cardine(s):   # se si apre di lato: dove sta il cardine; coi due battenti, quello di sinistra (l'altro è il suo specchio)
