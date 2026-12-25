@@ -108,6 +108,8 @@ const prova = (touch, ppi, mg, pad) => {
       if (process.env.MISURE) console.log('   ' + JSON.stringify(r.mis));
       for (const e of E) { bad++; console.log(`   ${e.t}   [${e.dove}; ${e.n} volte]`); }
     }
+    // (gt67) i preparativi a tappe (js/lavori.js) girano anche in pausa: devono finire tutti senza errori
+    { const [n, G] = await p.evaluate(async () => { const L = window.__game.LAV, t = performance.now(); while (L.inCoda() && performance.now() - t < 60000) await new Promise((ok) => setTimeout(ok, 200)); return [L.inCoda(), L.GUASTI]; }); if (n) console.log(`   (${n} preparativi non ancora finiti)`); for (const g of G) { bad++; console.log('   preparativo in errore: ' + g); } }
     await b.close();
   }
   console.log(`${tot} combinazioni in tutto, ${bad} problemi`); process.exit(bad ? 1 : 0);

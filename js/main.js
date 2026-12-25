@@ -2180,8 +2180,8 @@ const vistaPronta = (pr) => LAV.metti(() => PROV.vista(renderer, camera, viewRT(
 // geometrie e codice già caldi
 LAV.metti(function* () {
   if (NOW.H || VEHICLES[NOW.veh].P.air) mia(NOW.H || NOW); else prepara(NOW.veh, 0);
-  const auto = VEHICLES.filter((v) => !v.hero && !v.two && !v.P.air && !v.boat && !v.plane).sort((a, b) => (b.tw || 0) - (a.tw || 0)), prova = [auto.find((v) => !autoDi(v.P)), auto.find((v) => autoDi(v.P) && !haVicina(v.P) && !haGuidata(v.P))];
-  for (const v of prova) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } prova(N.group); } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
+  const auto = VEHICLES.filter((v) => !v.hero && !v.two && !v.P.air && !v.boat && !v.plane).sort((a, b) => (b.tw || 0) - (a.tw || 0)), campioni = [auto.find((v) => !autoDi(v.P)), auto.find((v) => autoDi(v.P) && !haVicina(v.P) && !haGuidata(v.P))];
+  for (const v of campioni) if (v) { yield* monta(v.i); for (let g = 0; g < 2; g++) { const N = vehBase(v.i, 0x808080), D = new Dmg(N); try { for (let i = 0; i < 12; i++) { const a = i * 2.4 + g; D.hit(Math.sin(a), 2 * Math.cos(a), -Math.sin(a), -Math.cos(a), 60 + i * 30, undefined, 1); yield; } prova(N.group); } finally { D.dispose(); freeCarMat(N.mat); } } }   // la disegnata si prova con la forma di lontano, che è leggera
 }, 0, 'prove');
 setTimeout(() => { for (const f of warmTasks()) LAV.metti(f, f.pesante ? 3 : 2); }, 500);
 function startGame() {

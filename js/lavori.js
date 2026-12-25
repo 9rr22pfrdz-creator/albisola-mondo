@@ -26,6 +26,7 @@ export const speso = (ms) => { TEMPO.pesante += ms; };
 // ---- la coda: prima quello che serve subito (0), poi quello che servirà (1), poi il resto (2); quello che non si sa spezzare (3) solo a gioco fermo. f: funzione o generatore; chiave: chi c'è già non si
 // rimette, al massimo passa davanti
 const CODE = [[], [], [], []]; let ora = null;
+export const GUASTI = [];   // lavori finiti in errore: il gioco va avanti lo stesso, ma non devono essercene (lo guardano tools/pad.cjs e tools/schermo.cjs)
 export function metti(f, pr = 1, chiave = null) {
   if (chiave) { if (ora && ora.chiave === chiave) return; for (let q = 0; q < 4; q++) { const i = CODE[q].findIndex((j) => j.chiave === chiave); if (i >= 0) { if (q <= pr) return; const [j] = CODE[q].splice(i, 1); CODE[pr].push(j); return; } } }
   CODE[pr].push({ f, chiave, pr });
@@ -37,7 +38,7 @@ export const SPIA = { f: null };   // chi vuole sapere che cosa si è fatto e in
 function tappa(fermo = false) {
   if (ora && ora.pr > 0 && CODE[0].length) { CODE[ora.pr].unshift(ora); ora = null; }   // arriva qualcosa di urgente: quello di prima aspetta a metà
   if (!ora) { ora = CODE[0].shift() || (fermo && CODE[3].shift()) || CODE[1].shift() || CODE[2].shift(); if (!ora) return false; }
-  const J = ora, t = SPIA.f ? performance.now() : 0; try { if (!J.it) { const r = J.f(); if (r && typeof r.next === 'function') J.it = r; else ora = null; } else if (J.it.next().done) ora = null; } catch (e) { ora = null; console.warn('lavoro', J.chiave || '', e && e.message); }
+  const J = ora, t = SPIA.f ? performance.now() : 0; try { if (!J.it) { const r = J.f(); if (r && typeof r.next === 'function') J.it = r; else ora = null; } else if (J.it.next().done) ora = null; } catch (e) { ora = null; if (GUASTI.length < 20) GUASTI.push(`${J.chiave || ''}: ${e && e.message}`); console.warn('lavoro', J.chiave || '', e && e.message); }
   if (t && SPIA.f) SPIA.f(J.chiave, performance.now() - t);
   return true;
 }
