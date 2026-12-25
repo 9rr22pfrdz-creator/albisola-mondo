@@ -68,7 +68,25 @@ _v = dict(
         fianco_ap=[dict(q=[('f', 1.14, .246, .004), ('f', -.80, .246, .004), ('f', -.80, .228, .004), ('f', 1.14, .228, .004)], col=METALLO, giu=-.004, vicina=1)],
         scarico=(), sportellino=None, antenna=dict(z=-1.02),
         ruota='dieci_l', larga_ruota=.22, ruota_dentro=.112, luce=.038, vicina=None, ala=None)
-TRATTI = {'signora': variante(_v, vetri=dict(chiude=(-1.43, -1.17), spigolo=.075, sul_dorso=1))}   # il terzo vetro ad arco è suo
+TRATTI = {'signora': variante(_v, vetri=dict(chiude=(-1.43, -1.17), spigolo=.075, sul_dorso=1),   # il terzo vetro ad arco è suo
+    # il muso: una cupola larga e piena, la bocca in piedi dentro il cofano e un filo solo, chiaro, che gira tutto il basso e agli angoli risale
+    muso=[(.10, .13), (.14, .065), (.18, .028), (.22, .012), (.27, .016), (.33, .016), (.39, .010), (.44, 0), (.50, .016), (.56, .034), (.62, .052), (.68, .072), (.73, .092), (.77, .118), (.82, .185), (.90, .36)],
+    muso_curva=(.028, 2), muso_angolo=[(.2, .16), (.5, .20), (.8, .20)],
+    muso_pianta=[(.22, [(0, 0, .14), (.47, .012, .05), (.62, .034, .035), (.90, .18)]), (.36, [(0, 0, .14), (.46, .014, .05), (.62, .044, .04), (.90, .186)]), (.50, [(0, -.006, .14), (.42, .006, .04), (.68, .072, .04), (.90, .20)]), (.64, [(0, -.018, .14), (.40, -.004, .03), (.78, .120, .04), (.90, .225)]), (.74, [(0, -.018, .14), (.40, -.002, .03), (.80, .150, .04), (.90, .262)])],
+    muso_spigoli=[dict(p=[(0, .232), (.46, .236), (.66, .262), (.88, .345)], forte=.020, su=.055, giu=.03)], guidata=dict(muso=(.38, .44, .50, .58, .68, .75, .84)), vicina=dict(muso=(.38, .44, .55, .71, .80)),   # le file di punti della faccia non tagliano lo spigolo che sale
+    cofano=[(0, .640), (.03, .692), (.07, .730), (.14, .768), (.28, .806), (.55, .846), (.90, .886), (1.2, .9178), (1.35, .930), (1.6, .950)], nervatura=dict(davanti=.41, dietro=.518, alta=.032, alta_vetro=.014),
+    cofano_filo=dict(d=[(.86, .070), (.95, .073), (1.3, .083), (1.70, .080), (1.93, .074)], punti=[('t', .705, 2.006, .06), ('t', .600, 2.094, .08), ('t', .455, 2.183, .03), ('t', .22, 2.223, .2), ('t', 0, 2.232)], punta=1.925, angolo=('t', .455, 2.183)),
+    faro=[('f', 1.930, .716, .05), ('d', .800, .640, .07), ('d', .630, .578, .08), ('d', .472, .600, .015)],
+    faro_dentro=dict(fondo='cromo', giu=.034, pezzi=[dict(t='zona', linea=[('d', .575, .56), ('d', .650, .82)], lato='fuori', fondo='nero'), dict(t='lente', p=(.570, .652), r=.046, lati=14), dict(t='lente', p=(.702, .682), r=.042, lati=14, lontana=1),
+        dict(t='guida', lungo=(('t', .470, 2.174), ('t', .595, 2.090)), dentro=.014, largo=.013), dict(t='guida', lungo=(('t', .628, 2.068), ('t', .744, 1.948)), dentro=.014, largo=.013)]),
+    muso_ap=[_v['muso_ap'][0],
+        dict(q=[('d', 0, .744), ('d', .335, .734, .05), ('d', .428, .664, .07), ('d', .340, .496, .06), ('d', 0, .482)], col=METALLO, giu=-.006, lontana=1),   # la mascherina larga in alto e stretta in basso: due barre chiare e i tre tondi in mezzo
+        dict(q=[('d', 0, .728), ('d', .328, .718, .045), ('d', .407, .658, .06), ('d', .329, .511, .05), ('d', 0, .498)], col=BOCCA, giu=.040, ombra=.75, lontana=1, stecche=[(.652, .020), (.572, .020)], scol=METALLO, sgiu=.15, vicina=1),
+        dict(ovale=(0, .612, .022, .022), col=METALLO, giu=-.006, vicina=1), dict(ovale=(.078, .612, .022, .022), col=METALLO, giu=-.006, vicina=1),
+        dict(q=[('d', 0, .372), ('d', .315, .372, .03), ('d', .468, .268, .03), ('d', 0, .262)], col=BOCCA, giu=.040, ombra=.8, lontana=1, stecche=[(.292, .011), (.326, .011)], scol=GRIGLIA),   # la presa in mezzo si apre in basso, quelle di lato in fuori: resta una zampa di lamiera che scende dalla mascherina
+        dict(q=[('d', .505, .410, .03), ('d', .705, .446, .04), ('d', .822, .450, .03), ('d', .800, .335, .05), ('d', .580, .280, .04)], col=BOCCA, giu=.036, ombra=.8, lontana=1, stecche=[(.365, .012)], scol=GRIGLIA),
+        dict(q=[('d', 0, .230), ('d', .46, .234), ('d', .66, .260, .05), ('d', .82, .318), ('d', .82, .306), ('d', .66, .247, .05), ('d', .46, .221), ('d', 0, .217)], col=METALLO, giu=-.003, vicina=1),
+    ])}
 # ---- la seconda casa: tesa. Muso basso e largo, due fessure unite da un trattino, quattro pieghe sul cofano che stringono verso il muso, un filo teso alle maniglie da faro a fanale, coda con lo spigolo netto
 TRATTI['vaniglia'] = variante(_v,
     cintura=[(-2.33, .985), (-1.78, .982), (-1.1, .962), (-.4, .942), (.3, .926), (.98, .908), (1.6, .850), (2.33, .72)],
