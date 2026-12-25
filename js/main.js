@@ -949,7 +949,7 @@ function guidate(dt) {
   for (const M of tutti()) if (!M.dmg || !M.dmg.ready) { if (M.H || VEHICLES[M.veh].P.air) mia(M.H || M); else prepara(M.veh, 0); }
   for (const c of traffic.cars) if (!c.own) serve(c.k, Math.hypot(c.x - x, c.z - z));
   world.parkedIn(x, z, R, (c, d) => serve(c._v, d));
-  if ((guidL -= 0.25) <= 0) { guidL = 3; liberaGuidate(); }   // (gt68) una per volta: buttarne molte insieme si sente
+  if ((guidL -= 0.25) <= 0) { guidL = 1; liberaGuidate(); }   // (gt68) una per volta: buttarne molte insieme si sente
 }
 const audio = new CarAudio(); audio.setVolume(OPT.vol);
 const GLASSES = new Glass(scene);   // i vetri trasparenti dei veicoli vicini (js/glass.js)
