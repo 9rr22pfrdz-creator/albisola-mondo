@@ -111,6 +111,7 @@ def nervature(T): n = T.get('nervatura'); return [n] if isinstance(n, dict) else
 #   cassone  dietro la cabina un cassoncino a sponde al posto della coda (camioncini, tre ruote): la pelle finisce dove dice `coda` (che allora ha un avanzamento grande), senza baule né passaruota dietro. dict(chiude: la z del
 #     taglio fra fianco e parete dietro della cabina; da: la z della sponda davanti; x: mezza larghezza; y: il piano; alto: le sponde; spessa; gole: quante nervature; cabina: mezza larghezza della cabina; pareti=(z davanti ai piedi, z dietro ai sedili): fin dove arriva l'abitacolo; x_ruota; parafanghi;
 #     luci=(x0, x1, y0, y1); targa: quota; ganci: x). La sponda dietro è il pezzo 7
+#     vetri_luci=[(da, a, codice, colore)...]: come si divide il fanalino, da dentro (0) a fuori (1); senza: rosso e arancio
 #     col: il colore delle sponde, se non sono in tinta (alluminio); scatole=[(x0, x1, y0, y1, z0, z1, colore[, livello])]: pezzi squadrati in più, uno per lato (montanti, telaio,
 #     serbatoio, paraciclisti); livello: 'fuga' guidata e vicina, 'minuti' solo guidata, 'lontana' solo da lontano, niente ovunque
 #   targa_ant=None: davanti la targa non c'è (tre ruote)
@@ -407,7 +408,7 @@ class Auto:
             return s.tagli(sfoltisci(s.lin([(z0, ys), (ar(ys + .06), ys, .05), *arc, *sb, *cima], FI), tl * .5), s.rf[-3:])
         zm = (z1 + bz) / 2 if s.p3 else bz; h1 = S.arco**2 - (z1 - S.za)**2; s.sopra_ruota = h1 > 0 and P['wr'] + math.sqrt(h1) > ys + .12
         if s.sopra_ruota:   # la porta comincia sopra la ruota davanti (musi corti): il suo bordo scende fino all'arco e gli gira attorno
-            a0, a1 = math.acos((z1 - S.za) / ra), math.pi - math.asin((ys + .06 - P['wr']) / ra); arc = [(S.za + ra * math.cos(a), P['wr'] + ra * math.sin(a)) for a in np.linspace(a0, a1, 14)]
+            a0, a1 = math.acos((z1 - S.za) / ra), math.pi - math.asin((ys + .06 - P['wr']) / ra); arc = [(S.za + ra * math.cos(a), P['wr'] + ra * math.sin(a)) for a in np.linspace(a0, a1, 14)]; zm = min(zm, arc[-1][0] - .06)   # il filo di sotto riparte sempre da dietro la ruota
             g1 = s.tagli(sfoltisci(s.lin([(z1, float(su(z1))), (*arc[0], .06), *arc[2:], (arc[-1][0], ys, .05), (zm, ys)], FI), tl * .5), s.rf[-3:])
         else: g1 = s.tagli(s.lin([(z1, float(su(z1))), (z1, ys, pp['raggio']), (zm, ys)], FI), s.rf)
         zc = pp.get('cima', 0); alto = lambda a, b, n: (lambda zz: s.sf(S.punto(FI, np.stack([zz, su(zz)], 1))))(np.linspace(a, b, n)); u1 = alto(z1, bz + (zc if s.p3 else 0), 30)
@@ -736,7 +737,7 @@ class Auto:
                 for k in range(2): v = SEGNI[(i * 6 + j * 2 + k * 3 + i * i) % len(SEGNI)]; macchia(x - w + w * k, x + w * k, b + (a - b) * j / 3, b + (a - b) * (j + 1) / 3, v)
     # ---- cassoncino a sponde: sponde nervate, sponda dietro che si stacca (pezzo 7), piano, longheroni, ponte, parafanghi piccoli, luci e targa su staffe
     def cassone_(s):
-        S, P, K, F = s.S, s.P, s.K, s.S.F; c = {**dict(x=P['W'], alto=.28, spessa=.022, gole=2, cava=.010, x_ruota=None, parafanghi=1, luci=None, targa=None, ganci=None, ponte=1, dentro=(98, 100, 104), ferro=(52, 53, 57)), **s.T['cassone']}
+        S, P, K, F = s.S, s.P, s.K, s.S.F; c = {**dict(x=P['W'], alto=.28, spessa=.022, gole=2, cava=.010, x_ruota=None, parafanghi=1, luci=None, vetri_luci=None, targa=None, ganci=None, ponte=1, dentro=(98, 100, 104), ferro=(52, 53, 57)), **s.T['cassone']}
         Z, hi, lo = s.Z, K['minuti'], K.get('lontana'); X, y0, y1, sp = c['x'], s.q(c['y']), s.q(c['y']) + c['alto'], c['spessa']; yb, z0, z1 = y0 - .020, -F, c['da']; tinta = dict(pm=1) if 'col' not in c else dict(col=c['col']); n = c['gole'] if K['fuga'] else 0; e = .004 if K['fuga'] else 0
         def gole(g, a, b):   # quote e rientri di una sponda da a a b: n nervature stampate
             p = [(a, 0)]; h = (b - a) / (n * 2 + 1) if n else 0
@@ -762,7 +763,7 @@ class Auto:
             if lo: Z.quad((b, u, z0), (a, u, z0), (a, v, z0), (b, v, z0), pm=3, col=(170, 16, 22))
             else:
                 mattone(a - .008, b + .008, u - .008, v + .008, z0 + .004, z0 + .055, col=PLAST); mattone((a + b) / 2 - .012, (a + b) / 2 + .012, v, yb + .001, z0 + .02, z0 + .04, col=c['ferro'])
-                mattone(a, w - .003, u, v, z0 - .006, z0 + .006, pm=3, col=(196, 20, 28), pez=0); mattone(w + .003, b, u, v, z0 - .006, z0 + .006, pm=20, col=(208, 98, 20), pez=0)
+                for i, j, pm, col in c['vetri_luci'] or ((0, .62, 3, (196, 20, 28)), (.62, 1, 20, (208, 98, 20))): mattone(a + (b - a) * i + .003 * (i > 0), a + (b - a) * j - .003 * (j < 1), u, v, z0 - .006, z0 + .006, pm=pm, col=col, pez=0)
         if c['ganci'] and K['fuga']:   # i due ganci che tengono su la sponda
             x = c['ganci']; mattone(x, x + .022, y1 - .085, y1 + .010, zt - .014, zt + .002, col=METALLO, pez=7)
         y = s.q(c['targa']); h = .055; q = lambda x0, x1, ya, yb_, d, **k: Z.quad((x1, ya, z0 - d), (x0, ya, z0 - d), (x0, yb_, z0 - d), (x1, yb_, z0 - d), **k); s.targa_p = np.array([0, y, z0])   # targa sotto la sponda, su un lamierino
