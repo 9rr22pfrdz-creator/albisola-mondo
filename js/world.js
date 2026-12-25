@@ -505,6 +505,7 @@ export class World {
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
     this.alberiR = { low: 0, mid: 62, high: 100 }[opts.q] ?? 62;   // fin dove i gruppi hanno gli alberi ricchi (js/alberi.js)
     this.pg = propGeos(); prepara(this.pg); this.ug = umbrellaGeos();
+    this.cambi = 0;   // (gt71) quante volte è cambiato quello che c'è attorno: js/contatto.js rilegge
     this.arrivi = []; this.inArrivo = []; this.corsa = false;
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
@@ -831,7 +832,7 @@ export class World {
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
-    t.dead = true; this.aloni.vecchi = true; this.scene.remove(t.group);
+    t.dead = true; this.cambi++; this.aloni.vecchi = true; this.scene.remove(t.group);
     t.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); viaGemella(o.geometry); } else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
@@ -934,7 +935,7 @@ export class World {
     }
     if (viste.length) { yield 1; posate(); if (t.dead) return; }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
-    t.ready = true; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
+    t.ready = true; this.cambi++; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
@@ -1998,7 +1999,7 @@ export class World {
   }
   // muretti, recinzioni e siepi: il pezzo urtato sparisce e al suo posto volano frammenti (pietre o foglie)
   smashWall(c, vx, vz) {
-    const wb = c.w; if (wb.dead || !wb.g) return; wb.dead = true;
+    const wb = c.w; if (wb.dead || !wb.g) return; wb.dead = true; this.cambi++;
     const pa = wb.g.attributes.position, a = pa.array, o = wb.v0 * 3;
     for (let q = o; q < wb.v1 * 3; q += 3) { a[q] = a[o]; a[q + 1] = a[o + 1] - 3; a[q + 2] = a[o + 2]; }
     if (pa.addUpdateRange) pa.addUpdateRange(o, (wb.v1 - wb.v0) * 3); pa.needsUpdate = true;

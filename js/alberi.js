@@ -238,4 +238,11 @@ export function chiomaDi(s) {
   }
   const M = (S) => S.slice(0, 3).map((q) => q / (S[3] || 1)); return (_C[s] = { r: m[2], y0: m[0], y1: m[1], cy: (m[0] + m[1]) / 2, tinta: M(c), tronco: M(k), rt: SPECIE[s][3] * 0.6 });
 }
+// (gt71) l'albero ricco com'è disegnato da vicino, a triangoli sciolti: ci si urta davvero (js/contatto.js). K: 0 legno, 1 foglie
+const _T = [];
+export function formaAlbero(s) {
+  if (_T[s]) return _T[s]; const A = dati().t.image.data, P = [], K = []; let r = 0, y1 = 0;
+  for (let i = 0; i < NV; i++) { const o = (s * (NV + NL) + i) * 36, q = [0, 12, 24].map((e) => [A[o + e], A[o + e + 1], A[o + e + 2]]); if (q[0].join() === q[1].join()) continue; P.push(...q.flat()); K.push(A[o + 3] > 0.5 ? 1 : 0); for (const v of q) { r = Math.max(r, Math.hypot(v[0], v[2])); y1 = Math.max(y1, v[1]); } }
+  return (_T[s] = { P: new Float32Array(P), K: new Uint8Array(K), n: K.length, r, y1 });
+}
 export const contaTriangoli = () => dati().conta;
