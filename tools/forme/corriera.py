@@ -10,15 +10,22 @@ def riga(p, largo=.007):   # una riga sottile lungo i punti dati (vista, x, y)
     n = []
     for i in range(len(p)): a, b = p[max(i - 1, 0)], p[min(i + 1, len(p) - 1)]; dx, dy = b[1] - a[1], b[2] - a[2]; l = (dx * dx + dy * dy)**.5 * 2 / largo; n.append((-dy / l, dx / l))
     return [(v, x + a, y + b) for (v, x, y), (a, b) in zip(p, n)] + [(v, x - a, y - b) for (v, x, y), (a, b) in [*zip(p, n)][::-1]]
-SORRISO = [('d', 1.085, 1.215), ('d', 1.04, 1.09), ('d', .95, .985), ('d', .84, .920), ('d', .74, .894), ('d', .655, .881)]   # il taglio del coperchio, dall'angolo del vetro a sopra il faro
+def morbida(P, m=3):   # gli stessi punti, con m tratti fra l'uno e l'altro (curva che ci passa)
+    n = []
+    for i in range(len(P) - 1):
+        a, b, c, d = [P[max(0, min(len(P) - 1, j))][1:] for j in (i - 1, i, i + 1, i + 2)]
+        for q in range(m): u = q / m; n.append((P[0][0], *[.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u**3) for k in (0, 1)]))
+    return n + [P[-1]]
+SORRISO = morbida([('d', 1.085, 1.215), ('d', 1.045, 1.090), ('d', .955, .985), ('d', .840, .920), ('d', .655, .881)])   # il taglio del coperchio, dall'angolo del vetro a sopra il faro
 MUSO = [
     dict(q=[('d', 0, .834), ('d', .45, .843), ('d', .665, .876, .004), ('d', .665, .886, .004), ('d', .50, .882), ('d', 0, .877)], col=NERO, giu=.03, buio=.7, lontana=0),   # la fessura scura sotto il coperchio
     dict(q=riga(SORRISO, .009), col=FUGA, solo='fuga'),
-    dict(q=riga([('d', .735, .625), ('d', .735, .42)]), col=FUGA, solo='fuga'),
+    dict(q=riga([('d', .700, .622), ('d', .700, .42)]), col=FUGA, solo='fuga'),
     dict(ovale=(.985, .505, .045, .045), col=NERO, giu=.012, solo='fuga'),   # i fendinebbia
-    dict(q=[('d', 1.003, 1.02), ('d', .925, .945), ('d', .845, .902), ('d', .805, .885), ('f', 4.98, .885), ('f', 4.98, 1.02)], col=VERDE, lontana=1),   # la fascia della linea arriva fin sul taglio del coperchio
+    dict(q=[('d', 1.000, 1.02), ('d', .957, .973), ('d', .925, .954), ('d', .885, .932), ('d', .840, .908), ('d', .775, .885), ('f', 4.98, .885), ('f', 4.98, 1.02)], col=VERDE, lontana=1),   # la fascia della linea arriva fin sul taglio del coperchio
 ]
 FIANCO = [
+    dict(q=[('f', -3.42, 1.02), ('f', -4.16, 1.385), ('f', -5.09, 1.385), ('f', -5.09, 1.02)], col=VERDE, lontana=0), dict(q=[('f', -3.20, 1.02), ('f', -3.94, 1.385), ('f', -4.06, 1.385), ('f', -3.32, 1.02)], col=SCURO, solo='fuga'),   # dietro la fascia sale di sbieco fino ai vetri
     dict(q=[('f', 5.09, 1.02), ('f', -5.09, 1.02), ('f', -5.09, .885), ('f', 5.09, .885)], col=VERDE, lontana=1), dict(q=[('f', 4.98, .845), ('f', -5.06, .845), ('f', -5.06, .810), ('f', 4.98, .810)], col=VERDE, solo='fuga'),
     dict(aste=[('f', z, .008, .37, .79) for z in (2.10, .85, -1.64, -3.10, -4.55)], col=FUGA, solo='fuga'),   # gli sportelli bassi
 ]
@@ -39,6 +46,7 @@ def cartello(parola, y=2.545, alto=.145, passo=.21, s=.012):   # il cartello lum
     return P
 def spazzola(perno, gomito, x0, x1, y, lato): f = lambda x, h, su: davanti(x, h, -su); return [dict(t='tubo', p=[f(*perno, .030), f(*gomito, .045)], r=.012, col=NERO, lato=lato), dict(t='tubo', p=[f(x0, y, .022), f((x0 + x1) / 2, y + .02, .022), f(x1, y, .022)], r=.010, col=NERO, lato=lato)]
 RIPORTI = [
+    dict(t='cilindro', c=(.33, 1.86, 0), r=.017, l=2.04, lati=(5, 3, 3), via='ab', pm=8, col=(222, 172, 34), copie=[(0, 0, z) for z in (3.55, 2.35, .55, -1.65, -3.45)], liv='gv'), dict(t='tubo', p=[(.70, 1.95, 3.52), (.70, 1.95, 4.05), (.98, 1.95, 4.05)], r=.017, tappi=0, lati=(5, 3), pm=8, col=(222, 172, 34), lato=-1, liv='g'),   # i mancorrenti gialli
     dict(t='lastra', p=[(0, .885, 5.212), (0, .832, 5.212), (.66, .872, 5.196), (.66, .890, 5.196)], col=NERO, liv='l'),   # la fessura del coperchio, da lontano
     *[p for z0, z1 in ((4.15, 4.945),) for p in (*anta(z0, z1, .49, 2.70, LUCIDO, .005, .085, lato=-1, pez=2, liv='gvl'), *anta(z0 + .05, z1 - .05, .60, 2.64, VETRO, .009, .085, pm=11, lato=-1, pez=2))],   # a destra la porta davanti è tutta di vetro
     *anta(-1.48, -.42, .45, 2.70, LUCIDO, .005, lato=-1, liv='gvl'), *anta(-1.43, -.985, .56, 2.64, VETRO, .009, pm=12, lato=-1), *anta(-.915, -.47, .56, 2.64, VETRO, .009, pm=12, lato=-1),   # e quella in mezzo, a due ante
@@ -48,7 +56,7 @@ RIPORTI = [
     dict(t='lastra', p=[(1.20, 2.04, 5.057), (1.20, 2.43, 5.057), (1.325, 2.43, 5.057), (1.325, 2.04, 5.057)], pm=22, col=(150, 162, 176)), dict(t='tubo', p=[(1.06, 2.80, 4.86), (1.19, 2.76, 5.02), (1.26, 2.58, 5.13)], r=.032, col=PLA),
     dict(t='scatola', x=(0, .72), y=(2.96, 3.082), z=(-1.75, .45), smusso=.04, lungo='z', pm=1), dict(t='scatola', x=(0, .62), y=(3.081, 3.085), z=(-1.45, .15), col=(150, 152, 154), via='y', liv='g'), dict(t='scatola', x=(0, .72), y=(2.96, 3.082), z=(-1.75, .45), via='y', pm=1, liv='l'),   # il condizionatore
     dict(t='scatola', x=(0, .30), y=(2.99, 3.055), z=(-.30, .30), smusso=.02, lungo='z', col=(206, 208, 205), copie=[(0, 0, 2.6), (0, 0, -3.4)], liv='g'),   # le botole
-    dict(t='gomma', c=(.735, .48, -2.3), r=.472, l=.25), dict(t='scatola', x=(1.236, 1.246), y=(.60, .635), z=(-.045, .045), pm=20, col=(208, 98, 20), copie=[(0, 0, z) for z in (1.45, -3.55, -4.75)], liv='g'),
+    dict(t='gomma', c=(.735, .48, -2.3), r=.472, l=.25, piena=1), dict(t='scatola', x=(1.236, 1.246), y=(.60, .635), z=(-.045, .045), pm=20, col=(208, 98, 20), copie=[(0, 0, z) for z in (1.45, -3.55, -4.75)], liv='g'),
     dict(t='scatola', x=(0, .86), y=(.42, 1.44), z=(-4.72, -4.70), col=(20, 20, 22), buio=.7, liv='g'), dict(t='scatola', x=(0, .42), y=(.42, 1.12), z=(-5.05, -4.72), smusso=.03, col=(84, 86, 90), buio=.8, liv='g'), dict(t='scatola', x=(.48, .76), y=(.50, 1.25), z=(-5.02, -4.72), smusso=.02, col=(112, 114, 118), buio=.8, liv='g'),   # il motore dietro lo sportello
 ]
 TRATTI = {
@@ -67,10 +75,10 @@ TRATTI = {
         coda=[(.34, .05), (.40, .015), (.48, 0), (1.40, 0), (1.60, .006), (2.6, .05), (2.85, .07), (3.02, .11)], coda_curva=(.035, 2.4), coda_angolo=[(.4, .12), (3.0, .13)],
         smusso=[(-5.2, .12), (4.4, .12), (5.0, .12), (5.2, .13)],
         archi=(.006, .008, .008), labbro=(.014, .006), piega=dict(z=[(-5.0, .92), (5.0, .92)], forte=0, da=-4.9, a=4.6), solchi=(), fondo=.36,
-        cofano_filo=dict(d=[(4.6, .125), (5.07, .125), (5.10, .130)], punti=[('t', 1.00, 5.122, .05), ('t', .85, 5.134, .08), ('t', .60, 5.145, .08), ('t', .30, 5.153, .10), ('t', 0, 5.155)], punta=5.090, angolo=('t', .85, 5.134)), cofano_chiuso=1,
+        cofano_filo=dict(d=[(4.6, .125), (5.07, .125), (5.10, .130)], punti=[('t', 1.00, 5.122, .05), ('t', .85, 5.134, .08), ('t', .60, 5.145, .08), ('t', .30, 5.153, .10), ('t', 0, 5.155)], punta=5.090, angolo=('t', .85, 5.134)), cofano_chiuso=1, vetro_basso=-.020, interni=dict(sedile=(50, 72, 104), bordi=(76, 98, 128), plancia=(34, 35, 38)),
         montante=[(-5.2, .10), (4.6, .10), (4.9, .085), (5.1, .055)], angolo_vetro=1.125,
         faro=None, muso_giunto=-7, muso_fuga=(.692, -.506, .02),
-        fari=[dict(q=[('d', .735, .640, .02), ('d', 1.10, .640, .02), ('d', 1.12, .815, .025), ('d', .735, .815, .025)], fondo='antracite', giu=.030, pezzo=6, pezzi=[dict(t='parabola', p=(.812, .727), r=.062, lontana=1), dict(t='parabola', p=(.948, .727), r=.062), dict(t='guida', linea=[('d', 1.028, .672), ('d', 1.028, .785)], largo=.016), dict(t='zona', linea=[('d', 1.050, .63), ('d', 1.050, .83)], lato='fuori', fondo='ambra', giu=.012)])],
+        fari=[dict(q=[('d', .700, .634, .02), ('d', 1.125, .634, .02), ('d', 1.145, .822, .025), ('d', .700, .822, .025)], fondo='antracite', giu=.030, pezzo=6, pezzi=[dict(t='parabola', p=(.782, .728), r=.066, lontana=1), dict(t='parabola', p=(.927, .728), r=.066), dict(t='guida', linea=[('d', 1.018, .668), ('d', 1.018, .792)], largo=.017), dict(t='zona', linea=[('d', 1.045, .62), ('d', 1.045, .84)], lato='fuori', fondo='ambra', giu=.012)])],
         portellone=[('r', 1.08, 2.80), ('r', 1.10, 2.4), ('r', 1.10, .90)], fanale=None, fanale_giunto=2, coda_giunto=187, coda_fuga=(.04, -.48), coda_paraurti=[('r', 0, .560), ('r', 1.10, .560)], coda_sportello=[('r', 0, 1.38), ('r', .80, 1.38, .05), ('r', .80, .60, .05), ('r', 0, .60)],
         fanali=[dict(q=[('r', .945, .700, .025), ('r', 1.090, .700, .025), ('r', 1.090, 1.240, .025), ('r', .945, 1.240, .025)], pezzo=0, col=(150, 14, 20), sporge=.010, strisce=[   # la colonna: freccia in alto, posizione e freno in mezzo, retromarcia in basso
             dict(q=[('r', .955, 1.230, .015), ('r', 1.080, 1.230, .015), ('r', 1.080, 1.075, .010), ('r', .955, 1.075, .010)], col=(214, 96, 20), pm=20), dict(q=[('r', .955, .865, .010), ('r', 1.080, .865, .010), ('r', 1.080, .710, .015), ('r', .955, .710, .015)], col=(226, 222, 218), pm=0, filo=0)])],
