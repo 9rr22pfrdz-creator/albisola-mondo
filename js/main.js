@@ -1750,6 +1750,8 @@ const POIV = {
   casa: { n: 'Casa tua', near: 'Casa tua più vicina', s: 0, lab: 1.2, far: 1e9, edge: 1 },
   vendesi: { n: 'Casa in vendita', near: 'Casa in vendita più vicina', s: 0.2, lab: 1.5, far: 300 },
 };
+// (gt67) la minimappa si ridisegna venti volte al secondo: l'elenco dei punti (qualche centinaio di oggetti) si rifà ogni mezzo secondo
+const POIM = { t: -1e9, L: null }, poiMini = () => { const t = performance.now(); if (t - POIM.t > 500) { POIM.t = t; POIM.L = poiAll(); } return POIM.L; };
 function poiAll() {
   const L = SHOPP.slice();
   for (const q of GARS) L.push({ k: 'officina', x: q[0], z: q[1], n: q[3], t: q[2] ? 'Gommista' : 'Officina' });
@@ -2308,7 +2310,7 @@ function drawMini(x, z, a) {
   { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = '#081226'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#f3f1ea'; c.font = "700 18px 'GT Titoli',system-ui,sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
   // servizi: officine, armerie e pronto soccorso anche da lontano (al bordo), farmacie e distributori solo vicini, bar e ristoranti
   // entro 120 m (POIV)
-  for (const q of poiAll()) {
+  for (const q of poiMini()) {
     const v = POIV[q.k], dx = q.x - x, dz = q.z - z, far = v.far || span * 0.7;
     if (dx * dx + dz * dz > far * far) continue; const [bx, by, edge] = blip(dx, dz, R - 13); if (edge && !v.edge) continue;
     poiIcon(c, q.k, bx, by, edge ? 0.85 : v.sm ? 0.75 : 1.1);

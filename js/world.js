@@ -487,6 +487,7 @@ const sopra = (a, A, b, B) => {
   return Math.abs(dx * s + dz * k) < (A.L + B.L * K + B.W * S) / 2 + (A.two ? -0.1 : 0.25) && Math.abs(dx * k - dz * s) < (A.W + B.W * K + B.L * S) / 2 - 0.1;
 };
 const SPICCHIO = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];   // dove si prova il suolo sotto uno spicchio delle macchie di luce: il centro e i mezzi dei lati
+const FERMO = function (forza) { if (forza) THREE.Object3D.prototype.updateMatrixWorld.call(this, true); };
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts; this.aloni = new Aloni(scene);
@@ -920,7 +921,7 @@ export class World {
     for (const o of group.children) if (o.isMesh && !o.isInstancedMesh && !o.renderOrder && o.name !== 'arredo' && !o.material.transparent) o.renderOrder = SUOLO;   // (gt66) prima il mondo fermo, poi le macchie di luce, poi quello che ci sta sopra
     const L = [...group.children], sue = new Set(t.own), peso = (o) => { let n = 60000; const g = o.geometry, F = o.material && sue.has(o.material) && o.material.map && o.material.map.image; if (o === tm) n += 1.4e6; if (F) n += F.width * F.height * 5.3;   // (gt67) anche le immagini sue
       if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
-    group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; });   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola
+    group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; }); group.updateMatrixWorld = FERMO;   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola, e chi le rifà a ogni fotogramma non ci passa nemmeno
     // (gt67) nel fotogramma in cui entra un pezzo si disegna anche se è alle spalle: se no la scheda grafica lo riceveva quando ci si girava, e a ogni
     // ottavo di giro arrivavano fino a 20 MB. Se si costruisce di corsa (avvio, teletrasporto) i pezzi si mettono in fila: arriva()
     const viste = [], posate = () => { for (const q of viste) if (this.corsa) this.arrivi.push(q); else q[0].frustumCulled = true; viste.length = 0; };
