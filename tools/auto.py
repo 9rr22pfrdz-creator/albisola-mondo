@@ -492,12 +492,14 @@ class Auto:
         c = np.array([0, 0, (z0 + z1) / 2]); t = L - c; t[:, 1] = 0; t /= np.linalg.norm(t, axis=1)[:, None]; A, B, C = L - [0, .016, 0], L - t * .055 - [0, .034, 0], L - t * .060 - [0, .12, 0]; A[-1][0] = B[-1][0] = C[-1][0] = 0
         q = (S.arco + .012)**2 - (C[:, 2] - S.za)**2; r = (q > 0) & (C[:, 0] > P['W'] - .34); C[r, 1] = np.maximum(C[r, 1], P['wr'] + np.sqrt(q[r])); B[:, 1] = np.maximum(B[:, 1], C[:, 1] + .004); B[:, 1] = np.minimum(B[:, 1], A[:, 1] - .004); C[:, 1] = np.minimum(C[:, 1], B[:, 1] - .004)   # il bordo in tinta non scende dentro il passaruota
         s.Z.rete(np.stack([A, B, C], 1), liscia=30, pm=1, buio=.72); xs = .60 * P['W']; yb = su(0, z1 - .1) - .22
-        if mot != 'ant':   # davanti c'è il baule: una vasca di moquette
-            C = np.concatenate([C, C[:1] * [0, 1, 1]]); r = np.abs(C[:, 2] - S.za) < S.arco + .03; C[r, 0] = np.minimum(C[r, 0], P['W'] - .43); C[r, 1] = np.minimum(C[r, 1], np.min([S.sopra(C[r, 0] + d, C[r, 2]) for d in (0, .06, .12)], 0) - .035); E = C * [.94, 0, 1] + [0, yb, 0]; E[:, 2] = np.clip(E[:, 2], z0 + .03, z1 - .16); s.Z.rete(np.stack([C, E], 1), liscia=40, pm=8, col=POR); o = np.array([0, yb, (z0 + z1) / 2]); s.Z.add([[o, a, b] for a, b in zip(E, E[1:])], pm=8, col=MOQ)
+        if mot != 'ant':   # davanti c'è il baule: una vasca di moquette. Il giro parte dal mezzo in fondo, così la parete chiude dietro e il piano è intero
+            C = np.concatenate([C[:1] * [0, 1, 1], C]); r = np.abs(C[:, 2] - S.za) < S.arco + .03; C[r, 0] = np.minimum(C[r, 0], P['W'] - .43); C[r, 1] = np.minimum(C[r, 1], np.min([S.sopra(C[r, 0] + d, C[r, 2]) for d in (0, .06, .12)], 0) - .035); E = C * [.94, 0, 1] + [0, yb, 0]; E[:, 2] = np.clip(E[:, 2], z0 + .03, z1 - .16); s.Z.rete(np.stack([C, E], 1), liscia=40, pm=8, col=POR); o = np.array([0, yb, (z0 + z1) / 2]); s.Z.add([[o, a, b] for a, b in zip(E, E[1:])], pm=8, col=MOQ)
         else: s.motore_davanti(z0, z1, xs, yb, y)
         s.motore_dietro() if mot in ('cen', 'post') else s.bagagliaio() if s.gi is not None and len(s.gi) > 1 else None
     def motore_davanti(s, z0, z1, xs, yb, y):
-        s.Z.quad((0, yb, z0), (0, yb, z1 - .02), (xs, yb, z1 - .02), (xs, yb, z0), col=SOTTO, buio=.8)
+        x = np.linspace(0, xs, 5); e = s.S.fronte(x, x * 0 + yb) - .03   # un muso a cuneo che rientra sotto il filo: il piano si ferma prima della lamiera, se no la buca
+        if (e + .03 < z1 - .02).any(): o = np.ones(5); s.Z.rete(np.stack([np.stack([x, o * yb, o * z0], 1), np.stack([x, o * yb, np.minimum(z1 - .02, e)], 1)], 1), col=SOTTO, buio=.8)
+        else: s.Z.quad((0, yb, z0), (0, yb, z1 - .02), (xs, yb, z1 - .02), (xs, yb, z0), col=SOTTO, buio=.8)
         zc = z0 + (z1 - z0) * .44; cuscino(s.Z, [(zc - .19, yb), (zc - .19, y(0, zc - .19, .13)), (zc - .15, y(0, zc - .15, .10)), (zc + .13, y(0, zc + .13, .10)), (zc + .19, y(0, zc + .19, .14)), (zc + .19, yb)], -.05, .27, (84, 86, 90), tondo=.03)
         for x in (.06, .15): cuscino(s.Z, [(zc - .12, y(0, zc - .12, .102)), (zc - .12, y(0, zc - .12, .092)), (zc + .12, y(0, zc + .12, .092)), (zc + .12, y(0, zc + .12, .102))], x, x + .05, (112, 114, 118), hi=False)
         zb = z0 + .24; cuscino(s.I, [(zb - .09, yb), (zb - .09, y(.45, zb - .09, .10)), (zb + .09, y(.45, zb + .09, .10)), (zb + .09, yb)], .36, .58, (46, 47, 50), hi=False)
