@@ -894,8 +894,8 @@ class Auto:
     def specchio(s):
         if s.T['specchio'].get('nudo'): return   # quelli dei camion e delle corriere stanno fra i `riporti`
         S, T = s.S, s.T; hi = s.K['minuti']; m = T['specchio']; Z = s.I if m.get('uno') else s.Z; c = np.array(m['p']); c[1] = s.q(c[1]); lx, ly, lz = m['l']; n = 12 if hi else 8
-        if s.K.get('lontana'):
-            p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; Z.add([[a, p, d], [a, d, b], [b, d, p]], **(dict(pm=m.get('pm', 1)) if 'col' not in m else dict(pm=0, col=m['col']))); Z.add([[p, a, b]], pm=0, col=NERO); return
+        if s.K.get('lontana'):   # senza piede: se il guscio è a più di 6 cm dalla lamiera la sua punta di dentro va a toccarla, sulla cintura; se no da lontano resta sospeso
+            p, a, b, d = [c + np.array(q) * [lx, ly, lz] for q in ((-.5, 0, -.3), (.45, .45, -.7), (.45, -.35, -.7), (.1, .05, .6))]; r = S.punto(FI, [(p[2], float(s.lo(p[2])))])[0]; p = r if np.linalg.norm(p - r) > .06 else p; Z.add([[a, p, d], [a, d, b], [b, d, p]], **(dict(pm=m.get('pm', 1)) if 'col' not in m else dict(pm=0, col=m['col']))); Z.add([[p, a, b]], pm=0, col=NERO); return
         # guscio a goccia: dietro un taglio netto col vetro, davanti una punta tonda che piega verso la portiera; sotto, il piede nero nel triangolo del finestrino
         n = 16 if hi else 9; a = np.arange(n) / n * 2 * math.pi; e = lambda t, k: np.sign(t) * np.abs(t)**k; x = e(np.cos(a), .60) * lx / 2; y = e(np.sin(a), .60) * ly / 2; y = y * (1.04 - .34 * (x / lx + .5)) + .012 * (x / lx + .5); G = []   # verso fuori si stringe
         for u in (0, .08, .28, .52, .74, .90, .98) if hi else (0, .45, .85): k = (1 - u**2.3)**.5; G.append(np.stack([c[0] + x * k - .06 * u * lx, c[1] + y * k - .010 * u, c[2] - lz * .42 + lz * u - .26 * (x * k + lx / 2) * (1 - .3 * u)], 1))
