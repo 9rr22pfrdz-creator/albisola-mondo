@@ -3367,7 +3367,7 @@ function frame(now) {
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); SCALDA.passo(); passoUniti(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); passoUniti(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
   if (!ST.started || ST.paused) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); }
 }

@@ -501,6 +501,7 @@ export class World {
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
     this.alberiR = { low: 0, mid: 62, high: 100 }[opts.q] ?? 62;   // fin dove i gruppi hanno gli alberi ricchi (js/alberi.js)
     this.pg = propGeos(); prepara(this.pg); this.ug = umbrellaGeos();
+    this.arrivi = []; this.inArrivo = []; this.corsa = false;
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
     this.maskTex.magFilter = this.maskTex.minFilter = THREE.NearestFilter; this.maskTex.needsUpdate = true;
@@ -722,7 +723,7 @@ export class World {
     }
     const t0 = performance.now(); let lim = 0; this.speso = 0;
     { const h = this.tileAt(px, pz); if ((!h || !h.ready) && !this.keepR) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
-    lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
+    this.corsa = budgetMs >= 40; lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
       let J = this._job;
       if (!J) {
         const di = (a) => Math.hypot(a.ox + T / 2 - px, a.oz + T / 2 - pz) - verso(a.ox + T / 2, a.oz + T / 2); this.buildQueue.sort((a, b) => di(a) - di(b));
@@ -740,6 +741,12 @@ export class World {
     }
     if (lim !== budgetMs || this._job) this.speso = performance.now() - t0;
   }
+  // (gt67) prima di disegnare: i pezzi in fila si mandano alla scheda grafica, fino a max byte a fotogramma
+  arriva(max) {
+    const V = this.inArrivo; for (const o of V) o.frustumCulled = true; V.length = 0; if (!this.arrivi.length) return;
+    let w = 0; while (this.arrivi.length && w < max) { const [o, t, p] = this.arrivi.shift(); if (t.dead || !o.parent) continue; o.frustumCulled = false; V.push(o); w += p; }
+  }
+  inFila(o, t = o) { const g = o.geometry; let p = g.index ? g.index.array.byteLength : 0; for (const k in g.attributes) p += g.attributes[k].array.byteLength; this.arrivi.push([o, t, p]); }   // anche le case e i terreni lontani
   pending() { return this.loading.size + (this._job ? 1 : 0); }
   load(i, j, k) {
     // più tentativi falliti, più tempo per finire (rete lenta ma viva)
@@ -913,8 +920,15 @@ export class World {
     const L = [...group.children], sue = new Set(t.own), peso = (o) => { let n = 60000; const g = o.geometry, F = o.material && sue.has(o.material) && o.material.map && o.material.map.image; if (o === tm) n += 1.4e6; if (F) n += F.width * F.height * 5.3;   // (gt67) anche le immagini sue
       if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
     group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; });   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola
+    // (gt67) nel fotogramma in cui entra un pezzo si disegna anche se è alle spalle: se no la scheda grafica lo riceveva quando ci si girava, e a ogni
+    // ottavo di giro arrivavano fino a 20 MB. Se si costruisce di corsa (avvio, teletrasporto) i pezzi si mettono in fila: arriva()
+    const viste = [], posate = () => { for (const q of viste) if (this.corsa) this.arrivi.push(q); else q[0].frustumCulled = true; viste.length = 0; };
     for (const o of L) { o._vp = o.visible; o.visible = false; } this.scene.add(group); let w = 0;
-    for (const o of L) { const p = peso(o); if (w && w + p > 900000) { w = 0; yield 1; if (t.dead) return; } o.visible = o._vp; if ((w += p) > 700000) { w = 0; yield 1; if (t.dead) return; } }
+    for (const o of L) {
+      const p = peso(o); if (w && w + p > 900000) { w = 0; yield 1; posate(); if (t.dead) return; }
+      o.visible = o._vp; if (o.visible && o.frustumCulled) { o.frustumCulled = this.corsa; viste.push([o, t, p]); } if ((w += p) > 700000) { w = 0; yield 1; posate(); if (t.dead) return; }
+    }
+    if (viste.length) { yield 1; posate(); if (t.dead) return; }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
     t.ready = true; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
