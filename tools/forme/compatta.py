@@ -168,15 +168,21 @@ SHAPES['ascolta_s'] = {**SHAPES['ascolta'], 'W': .91, 'hr': 1.43, 'y0': .125, 'w
 CERCHI['vanghe5'] = dict(lati=16, n=5, mozzo=.30, dentro=.23, fuori=.42, cava=.020, col=(204, 206, 209), lato=(96, 98, 102), bordo=(208, 211, 214), misure=dict(r=.324, larg=.245, quota=.79, pinza=(30, 31, 34)))
 TRATTI['ascolta_s'] = variante(TRATTI['ascolta'],
     luce=.036, archi=(.022, .056, .048), gonna=dict(y=.255, fuori=.040), sottoporta=(.262, .262),
-    muso=[(.12, .05), (.16, .016), (.20, -.010), (.232, -.018), (.262, 0), (.31, .008), (.38, .004), (.46, 0), (.54, .001), (.62, .006), (.68, .014), (.73, .026), (.765, .044), (.80, .085), (.85, .165), (.93, .33)],
-    faro_dentro=dict(fondo='nero', giu=.036, pezzi=[
-        dict(t='lente', p=(.500, .748), r=.026, quadro=5, ghiera=(84, 87, 92)), dict(t='lente', p=(.572, .755), r=.026, quadro=5, ghiera=(84, 87, 92)),
-        dict(t='cubi', linea=PETTINE, barre=[(.020 + .046 * i, .018, h) for i, h in enumerate((.080, .086, .080, .062, .040))], lato=(.018, .060), giu=.010, lontana=1)]),
+    # la stessa lastra, con due valli in piedi ai lati dove stanno le prese, e fuori una lama per angolo che torna a filo della faccia; sotto, lo spoiler piatto
+    muso=[(.12, .05), (.16, .012), (.20, -.016), (.232, -.022), (.262, .002), (.31, .015), (.38, .016), (.46, .012), (.53, .003), (.585, 0), (.64, .008), (.70, .022), (.74, .036), (.78, .061), (.82, .11), (.88, .23), (.94, .38)],
+    muso_angolo=[(.2, .04), (.5, .05), (.8, .11)],
+    muso_pianta=[(.22, [(0, 0, .12), (.36, .010, .015), (.58, .045, .03), (.81, .095, .02), (.92, .20)]), (.40, [(0, -.012, .12), (.40, .008, .015), (.56, .095, .03), (.81, .110, .02), (.92, .23)]), (.655, [(0, -.014, .12), (.41, .008, .015), (.60, .092, .03), (.80, .128, .03), (.92, .25)]), (.74, [(0, -.014, .12), (.40, .010, .015), (.62, .118, .03), (.80, .24, .05), (.92, .40)])],
+    muso_spigoli=[dict(p=[(0, .214), (.60, .216), (.92, .236)], forte=.026, su=.03, giu=.025), TRATTI['ascolta']['muso_spigoli'][0], TRATTI['ascolta']['muso_spigoli'][2]], muso_fuga=(.012, 0, .024, 1),
+    nervatura=dict(davanti=.40, dietro=.613, alta=.026, alta_vetro=.018),
+    fari=[dict(q=[('d', .465, .700, .010), ('d', .64, .735, .05), ('f', 1.76, .784, .02), ('f', 1.80, .712, .02), ('d', .77, .664, .015), ('d', .640, .652, .012), ('d', .610, .666, .012), ('d', .47, .668, .010)], fondo='nero', giu=.036, pezzi=[
+        dict(t='cubi', linea=[('d', .530, .686), ('d', .561, .690)], n=1, lato=(.032, .032), giu=.012), dict(t='lente', p=(.612, .696), r=.022, quadro=5, ghiera=(84, 87, 92)),
+        dict(t='cubi', linea=PETTINE, barre=[(.020 + .046 * i, .018, h) for i, h in enumerate((.052, .058, .060, .056, .046))], lato=(.018, .060), giu=.010, lontana=1)])],
     muso_ap=[
-        dict(q=[('d', 0, .210), ('d', .56, .210), ('f', 1.58, .226), ('f', 1.58, .120), ('d', 0, .120)], col=LUCIDO, tutto=1),
-        dict(q=[('d', 0, .738), ('d', .383, .727, .006), ('d', .374, .690, .006), ('d', 0, .696)], col=BOCCA, giu=.030, ombra=.8, lontana=1),
-        dict(q=[('d', 0, .484), ('d', .58, .490, .03), ('d', .665, .566, .03), ('d', .800, .584, .03), ('d', .820, .335, .05), ('d', .70, .262, .04), ('d', 0, .250)], col=GRIGLIA, giu=.034, ombra=.5, lontana=1, rombi=(.070, .080, .0065)),
-    ], targa_ant=(.568, .055),
+        dict(q=[('d', 0, .204), ('d', .56, .204), ('f', 1.58, .222), ('f', 1.58, .120), ('d', 0, .120)], col=LUCIDO, tutto=1),
+        dict(q=[('d', 0, .738), ('d', .378, .730, .006), ('d', .374, .690, .006), ('d', 0, .696)], col=BOCCA, giu=.030, ombra=.8, lontana=1),
+        dict(q=[('d', 0, .490), ('d', .388, .490, .012), ('d', .385, .420, .02), ('d', .345, .262, .02), ('d', 0, .258)], col=(46, 48, 52), giu=.034, ombra=.5, lontana=1, rombi=(.070, .080, .0065)),
+        dict(q=[('d', .438, .470, .015), ('d', .770, .560, .03), ('d', .780, .300, .03), ('d', .74, .264, .02), ('d', .400, .262, .02)], col=(46, 48, 52), giu=.034, ombra=.5, lontana=1, rombi=(.070, .080, .0065)),
+    ], targa_ant=(.560, .055),
     coda_ap=[
         dict(q=[('r', 0, .372), ('r', .60, .372, .05), ('r', .74, .345, .03), ('f', -1.80, .30, .03), ('f', -1.80, .120), ('r', 0, .120)], col=LUCIDO, giu=.012, lontana=1),
         dict(q=[('r', .52, .452, .008), ('r', .775, .464, .008), ('r', .778, .444, .008), ('r', .525, .430, .008)], pm=3, col=(116, 10, 15), giu=.003, vicina=1),
@@ -185,4 +191,4 @@ TRATTI['ascolta_s'] = variante(TRATTI['ascolta'],
     fanali=[{**TRATTI['ascolta']['fanali'][0], 'col': (40, 6, 10), 'strisce': [
         dict(aste=[(.583 - .042 * k, .022, .832 + .002 * k, .898 - .0034 * k) for k in range(5)], col=(236, 30, 36), filo=0), TRATTI['ascolta']['fanali'][0]['strisce'][1]]}],
     scarico=[dict(x=.530, y=.258, z=.016, r=.050, ovale=1.55, doppio=True, vicina=1)], ala=dict(x=.575, lungo=.23, scende=-.004, h=.034, davanti=.12, col=LUCIDO, stop=.17),
-    specchio=dict(p=(.975, .985, .795), col=(172, 175, 179)), guidata=dict(corda=.0155), ruota='vanghe5', larga_ruota=.245, ruota_dentro=.090)
+    specchio=dict(p=(.975, .985, .795), col=(172, 175, 179)), guidata=dict(corda=.0155, muso=(.185, .27, .36, .46, .53, .73, .79, .84)), vicina=dict(muso=(.185, .27, .52, .72, .80)), ruota='vanghe5', larga_ruota=.245, ruota_dentro=.090)
