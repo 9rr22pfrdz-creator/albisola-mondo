@@ -2,7 +2,7 @@
 # lunotto molto inclinato, terzo vetro lungo con l'angolo vivo, fanali della casa più tozzi. I fari sono più piccoli e più bassi di quelli delle berline. Le misure sono gli stessi numeri di js/vehicles.js (SHAPES), i tratti sono descritti in tools/auto.py.
 import os, runpy
 from auto_tinte import *
-_B = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'signora.py'))['TRATTI']
+_M = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'signora.py')); _B = _M['TRATTI']
 BARRA = (178, 181, 185)
 SHAPES = {
     'signora_f': dict(L=4.7, W=.91, hr=1.455, hh=.8, hb=.96, fa=.745, yD=1.01, eD=.16, wr=.33, y0=.145, tw=.7, rails=True, nose=.2, tail=.16, ra=1.14, dA=1.35, dB=2.4, eC=.65, bz=-.17, zf=.88, zd=-1.09),
@@ -13,6 +13,8 @@ def avanti(o, dz):   # sposta in avanti le quote prese dal mezzo dell'auto: il m
     if isinstance(o, tuple) and o and o[0] == 't': return ('t', o[1], round(o[2] + dz, 3), *o[3:])
     return type(o)(avanti(v, dz) for v in o) if isinstance(o, (list, tuple)) else {k: avanti(v, dz) for k, v in o.items()} if isinstance(o, dict) else o
 _B['vaniglia']['vetri'] = {k: v for k, v in _B['vaniglia']['vetri'].items() if k not in ('coda', 'fine')}   # il terzo vetro è un altro
+for k in ('signora', 'vaniglia'): _B[k]['guidata'] = {a: b for a, b in _B[k].get('guidata', {}).items() if a != 'muso'}   # e le file di punti del muso delle berline seguono la loro faccia, non questa
+_B['signora'].pop('nervatura')
 # quello che è della familiare e non della casa: tetto, profilo e pianta della coda, lunotto, portellone, barre
 _f = dict(
     base=dict(y0=.145, hr=1.455), vetro_lontano=1,
@@ -48,7 +50,8 @@ TRATTI = {'signora_f': variante(variante(avanti(_B['signora'], .02), **_f),
         dict(q=[('r', .638, .880, .01), ('r', .74, .908, .04), ('f', -2.06, .918, .02), ('f', -1.995, .900, .006), ('f', -2.07, .888, .02), ('r', .74, .880, .04), ('r', .633, .852, .01)], col=(232, 30, 36)),
         dict(q=[('r', .625, .800, .01), ('r', .75, .822, .03), ('f', -2.09, .845, .006), ('f', -2.11, .820, .01), ('r', .75, .794, .03), ('r', .620, .774, .01)], col=(204, 88, 18), pm=20)]),
     vetri=dict(sopra=[(-1.9, .058), (-1.0, .048), (-.3, .044), (.2, .042), (.6, .046), (1.0, .046)], chiude=(-1.96, -1.50), spigolo=.05, sul_dorso=None, filo=(.011, METALLO), divisori=[(-1.045, .034)]),
-    muso_ap=[*avanti(_B['signora']['muso_ap'], .02)[:7],
+    muso_ap=[*avanti(_M['_v']['muso_ap'][:6], .02),   # la mascherina è quella della casa (_v): quella della berlina è un'altra
+        dict(q=[('d', 0, .345), ('d', .44, .345, .04), ('d', .50, .225, .04), ('d', 0, .215)], col=BOCCA, giu=.030, ombra=.8, lontana=1, stecche=[(.258, .012), (.300, .012)], scol=GRIGLIA),
         dict(q=[('d', .548, .372, .05), ('d', .690, .418, .10), ('d', .815, .432, .03), ('d', .825, .300, .05), ('d', .690, .232, .06), ('d', .585, .216, .03)], col=BOCCA, giu=.028, ombra=.8, lontana=1, stecche=[(.290, .011), (.345, .011)], scol=GRIGLIA),   # due prese ad ala, che si allargano verso il fianco
         dict(ovale=(0, .614, .023, .023), col=METALLO, giu=-.012, solo='minuti'), dict(ovale=(.122, .612, .023, .023), col=METALLO, giu=-.012, solo='minuti')],   # i tre bottoni chiari come quelli della Dogaressa: sulle tinte scure quelli neri sparivano
     coda_ap=[
