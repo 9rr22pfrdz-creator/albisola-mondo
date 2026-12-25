@@ -46,7 +46,7 @@ class Faro:
         else: f.regione(c1, giu=s.g, muro=s.muro, **s.fondo)
         for a in P:
             if not (a.get('solo') and not s.K.get(a['solo'])): getattr(s, a['t'])(a)
-        if hi and L.get('vetro', True): v = Falda(s.S, s.V, c1, (.7, 1), pm=10, col=VETRO); v.torce = 7; v.gonfia(c1, L.get('bombato', .006), .05); A.semina(v, s.V, np.arange(0, 1.5, .05), np.arange(.25, 1.3, .035), .03); v.fai(A.V)
+        if hi and L.get('vetro', True): v = Falda(s.S, s.V, c1, (.7, 1), pm=10, col=VETRO, pez=s.pez); v.torce = 7; v.gonfia(c1, L.get('bombato', .006), .05); A.semina(v, s.V, np.arange(0, 1.5, .05), np.arange(.25, 1.3, .035), .03); v.fai(A.V)
     # ---- punti e linee sulla pelle
     def scuro(s, col, pm=0):   # col vetro fumé. Fra 135 e 165 un grigio con codice 2 di notte si accende tutto (è il faro intero del modello lontano): si passa sotto o sopra
         if pm in (1, 20, 23) or s.fume == 1: return col

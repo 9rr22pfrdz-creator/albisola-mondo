@@ -204,8 +204,13 @@ function lampada(g, m) {
 }
 // l'alettone di serie della guidata: a sé, perché l'officina lo toglie quando ne monta un altro; null se non c'è
 export function alaDiSerie(m) { const c = migliore(m, 'guidata'), E = gruppo(c.L.parti && c.L.parti.ala, m.scala, c.F); return E.length ? una('ala|' + c.liv[0] + '|' + m.k, () => monta(E, [])) : null; }
-// i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro e un codice che non è di finestrino. [] se la forma non li ha
-export function lentiAuto(m) { const c = casa(m, 'guidata'), E = c ? gruppo(c.L.parti && c.L.parti.lenti, m.scala, c.F) : []; return E.map((e, i) => una('lente' + i + '|g|' + m.k, () => monta([e], { 10: 7.2 }))); }
+// i vetri dei fari della guidata, uno per lato: lastre a parte, col materiale loro e un codice che non è di finestrino. [] se la forma non li ha.
+// (gt69) Sui mezzi coi fari dentro il paraurti il vetro è del paraurti (userData.pz) e cade con lui, se no restava sospeso: una lastra per lato e per pezzo
+export function lentiAuto(m) {
+  const c = casa(m, 'guidata'), E = c ? gruppo(c.L.parti && c.L.parti.lenti, m.scala, c.F) : [];
+  return E.flatMap((e, i) => { const g = una('lente' + i + '|g|' + m.k, () => monta([e], { 10: 7.2 })), P = g.userData.pezzi || (g.userData.pezzi = [...new Set(g.userData.pz)]); return P.length < 2 ? [g] : P.map((id) => una('lente' + i + '_' + id + '|g|' + m.k, () => soloPezzo(g, id))); });
+}
+function soloPezzo(g, id) { const pz = g.userData.pz, ix = g.index.array, I = [], q = g.clone(); for (let t = 0; t < pz.length; t++) if (pz[t] === id) I.push(ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]); q.setIndex(I); q.userData = { pz: new Uint8Array(I.length / 3).fill(id) }; return q; }
 // mezza carreggiata davanti e dietro. Con una ruota sola davanti (sola, js/vehicles.js) sono due mezze ruote affiancate sulla mezzeria
 export function assiDi(m, P) { const R = m && m.att.ruote, x = P.W - 0.13; return { ant: (R && R.ant && R.ant.x) || (P.sola ? 0.022 : x), post: (R && R.post && R.post.x) || x }; }
 

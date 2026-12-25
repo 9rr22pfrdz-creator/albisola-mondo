@@ -654,7 +654,7 @@ export function driveModel(i, colorHex) {
     const pinza = m && pinzaAuto(m, P, x, !front); if (pinza) { steer.add(new THREE.Mesh(pinza, mat)); }   // sterza ma non gira
   }
   const g = m && alaDiSerie(m); let ala = null; if (g) { ala = new THREE.Mesh(g, mat); ala.castShadow = true; ala.userData.pezzo = g.userData.pz[0]; group.add(ala); }   // alettone di serie: l'officina lo toglie per montarne un altro (js/tunelook.js)
-  for (const q of m ? lentiAuto(m) : []) { const l = new THREE.Mesh(q, LENTE); l.renderOrder = 4; l.userData.pezzo = 0; l.userData.lente = true; group.add(l); }   // vetri dei fari
+  for (const q of m ? lentiAuto(m) : []) { const l = new THREE.Mesh(q, LENTE); l.renderOrder = 4; l.userData.pezzo = q.userData.pz[0]; l.userData.lente = true; group.add(l); }   // vetri dei fari
   return { group, wheels, mat, u: mat.userData.u, veh: i, ala, dis: !!m, bozza };
 }
 driveModel.cache = new Map();
