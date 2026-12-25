@@ -23,7 +23,7 @@ TRATTI = {
         tetto=[(.32, .775), (.55, .948), (.72, 1.080), (.90, 1.215), (1.08, 1.340), (1.25, 1.436), (1.40, 1.490), (1.58, 1.520), (1.82, 1.530), (2.1, 1.527), (2.35, 1.512), (2.56, 1.486), (2.78, 1.44)],
         tetto_bombe=.048, vetro_curva=.15,
         coda=[(.12, .15), (.17, .085), (.22, .045), (.30, .014), (.40, .001), (.50, 0), (.60, .005), (.72, .013), (.84, .023), (.95, .035), (1.05, .050), (1.15, .070), (1.25, .097), (1.35, .134), (1.44, .180), (1.53, .25)],
-        coda_piega=dict(y=.520, alto=.020, fondo=.014), coda_curva=.105, coda_angolo=[(.2, .13), (.45, .15), (.65, .18), (.95, .17), (1.1, .15), (1.45, .12)],
+        coda_piega=dict(y=.520, alto=.016, fondo=.028), coda_curva=(.075, 2.4), coda_angolo=[(.2, .10), (.45, .11), (.65, .12), (.95, .12), (1.1, .12), (1.45, .11)],
         smusso=[(-2, .075), (-1.1, .080), (0, .078), (.3, .060), (.6, .055), (.8, .060), (1.1, .050), (1.3, .034), (1.5, .030)],
         archi=(.010, .018, .024), labbro=(.016, .007),
         piega=dict(z=[(-1.3, .800), (0, .772), (1.0, .745)], forte=.010, da=-1.30, a=1.16),
@@ -60,6 +60,6 @@ TRATTI = {
         fianco_ap=[dict(q=[('f', .75, .300), ('f', .70, .440, .03), ('f', -.72, .440, .03), ('f', -.77, .300), ('f', -.77, .165), ('f', .75, .165)], col=FASCIA, lontana=1),
             dict(q=[('f', -.660, .905, .012), ('f', -.560, .905, .012), ('f', -.600, .765, .012), ('f', -.700, .765, .012)], col=BOCCA, giu=.018, ombra=.7, vicina=1, stecche=[(.798, .010), (.834, .010), (.870, .010)], scol=GRIGLIA)],   # la presa del motore, dietro la porta
         tergilunotto=dict(y=1.030, su=.02, l=.34), antenna=-.90, scarico=[dict(x=0, y=.262, z=.055, r=.024, giu=.25)], posti=2, motore='ele',   # il motore è sotto il piano del bagagliaio: non si vede, e davanti c'è un vano di moquette
-        ruota='doppie3', larga_ruota=(.19, .21), ruota_dentro=(.108, .116), luce=.047, lontana=dict(piatta=True),
+        ruota='doppie3', larga_ruota=(.19, .21), ruota_dentro=(.108, .116), luce=.047, vicina=dict(tol=.019, corda=.058, torce=20), lontana=dict(piatta=True),
         ala=dict(x=.50, davanti=.08, lungo=.10, scende=.014, h=.024, sotto=1.412, stop=.14)),
 }

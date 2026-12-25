@@ -84,7 +84,7 @@ TRATTI['biglia_s'] = variante(TRATTI['mini'],
         dict(q=[('d', 0, .418), ('d', .43, .416, .03), ('d', .475, .262, .03), ('d', 0, .258)], col=BOCCA, giu=.036, ombra=.85, lontana=1, stecche=[(.298, .012), (.338, .012), (.378, .012)], scol=GRIGLIA),
         dict(q=[('d', .490, .416, .02), ('d', .640, .418, .02), ('d', .660, .330, .03), ('d', .635, .268, .03), ('d', .530, .262, .02)], col=BOCCA, giu=.034, ombra=.8, lontana=1, stecche=[(.336, .012)], scol=GRIGLIA),
         dict(q=[('d', 0, .690), ('d', .30, .702, .1), ('d', .478, .734, .004), ('d', .478, .706, .004), ('d', .30, .672, .1), ('d', 0, .658)], col=LUCIDO, giu=.012, lontana=1),   # la fessura della casa scende in mezzo e unisce i due sopraccigli: fronte aggrottata
-    ], targa_ant=(.515, .055), lontana=dict(piatta=True, tol=.037), vetri=dict(filo=(.009, LUCIDO)),
+    ], targa_ant=(.515, .055), vicina=dict(tol=.019, corda=.058, torce=20), lontana=dict(piatta=True, tol=.037), vetri=dict(filo=(.009, LUCIDO)),
     fianco_ap=[*TRATTI['mini']['fianco_ap'], *[dict(q=[('f', .74, y), ('f', -.86, y + .012), ('f', -.86, y + .012 - h), ('f', .74, y - h)], col=ANTRACITE, solo='fuga') for y, h in ((.372, .040), (.322, .010))]],
     coda=[(.12, .10), (.17, .045), (.22, .015), (.30, .004), (.40, 0), (.50, .002), (.58, .010), (.66, .022), (.74, .036), (.82, .053), (.90, .078), (.97, .112), (1.04, .164), (1.12, .240), (1.22, .350), (1.34, .496), (1.44, .628), (1.55, .78)],
     coda_ap=[
