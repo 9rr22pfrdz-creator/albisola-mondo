@@ -63,7 +63,7 @@ TRATTI = {
             dict(q=[('d', 0, .452), ('d', .76, .396), ('f', 1.60, .450), ('f', 1.60, .10), ('d', 0, .14)], col=GREZZO, solo='lontana', lontana=1),
             dict(q=[('d', 0, .864), ('d', .372, .870, .010), ('d', .452, .790, .03), ('d', .255, .700, .04), ('d', 0, .690)], col=BOCCA, giu=.030, ombra=.7, lontana=1, stecche=[(.812, .018), (.752, .018)], scol=PIASTRA),
             dict(q=[('d', 0, .444), ('d', .345, .444, .03), ('d', .430, .345, .03), ('d', 0, .335)], col=NERO, giu=.030, ombra=.8, stecche=[(.392, .013)], scol=(60, 62, 66)),
-            dict(q=TONDO(.064), col=METALLO, solo='minuti', fine=.8), dict(q=TONDO(.050), col=NERO, giu=.018, fine=.8), dict(q=TONDO(.034), pm=2, col=(226, 227, 229), giu=.010, fine=.6),   # il fendinebbia cerchiato
+            dict(q=TONDO(.064), col=METALLO, solo='minuti', fine=.8), dict(q=TONDO(.050), col=NERO, giu=.018, fine=.5), dict(q=TONDO(.034), pm=2, col=(226, 227, 229), giu=.010, fine=.6),   # il fendinebbia cerchiato
             dict(q=[('d', 0, .312), ('d', .42, .314, .02), ('d', .50, .292, .02), ('d', .42, .252, .02), ('d', 0, .248)], col=PIASTRA, giu=-.008, vicina=1),
             
         ], targa_ant=(.520, .055),
