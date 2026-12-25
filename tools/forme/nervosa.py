@@ -19,15 +19,17 @@ TRATTI = {
         muso=[(.12, .14), (.16, .075), (.20, .030), (.25, .004), (.30, 0), (.38, .004), (.48, .010), (.56, .020), (.62, .034), (.68, .058), (.73, .095), (.78, .150), (.84, .240), (.94, .42)],
         muso_curva=(.04, 2.2), muso_angolo=[(.2, .20), (.5, .26), (.8, .30)],
         muso_pianta=dict(curva=.05, sezioni=[
-            (.262, [(0, 0, .14), (.050, .003, .014), (.105, .037, .035), (.62, .114, .16), (.90, .284)]),
-            (.38, [(0, -.008, .14), (.135, -.002, .014), (.190, .034, .035), (.62, .130, .16), (.90, .320)]),
-            (.54, [(0, -.024, .16), (.275, -.012, .014), (.330, .024, .035), (.62, .152, .14), (.90, .375)]),
-            (.66, [(0, -.028, .16), (.325, -.012, .014), (.380, .024, .035), (.62, .172, .14), (.90, .420)]),
+            (.262, [(0, 0, .14), (.050, .003, .014), (.105, .037, .035), (.6015, .111, .16), (.90, .284)]),
+            (.38, [(0, -.008, .14), (.135, -.002, .014), (.190, .034, .035), (.6015, .126, .16), (.90, .320)]),
+            (.54, [(0, -.024, .16), (.275, -.012, .014), (.330, .024, .035), (.6015, .144, .14), (.90, .375)]),
+            (.66, [(0, -.028, .16), (.325, -.012, .014), (.380, .024, .035), (.6015, .160, .14), (.90, .420)]),
             (.80, [(0, -.026, .16), (.360, .002, .014), (.420, .036, .035), (.64, .200, .14), (.90, .480)])]),
-        muso_spigoli=[dict(p=[(0, .224), (.50, .230), (.80, .264), (.92, .296)], forte=.024, su=.030, giu=.02, sfuma=.36)],   # il labbro a prua, che agli angoli sale e si spegne
+        muso_spigoli=[
+            dict(p=[(0, .224), (.50, .230), (.80, .264), (.92, .296)], forte=.024, su=.030, giu=.02, sfuma=.36),   # il labbro a prua, che agli angoli sale e si spegne
+            dict(p=[(.27, .5588), (.42, .5868), (.56, .6088), (.72, .6368), (.90, .6708)], forte=.036, su=.026, giu=.13, sfuma=(.10, .24))],   # la spalla: parte dal bordo della lama, passa sopra le ali e sotto il faro, e muore sul parafango. Incrocia il vertice a x .60 della pianta proprio su un suo punto: due centimetri più in là il riflesso fa una tacca
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .610), (.05, .682), (.11, .741), (.20, .797), (.36, .854), (.60, .906), (.85, .940), (1.14, .969), (1.4, .993)],
-        cofano_bombe=.095, nervatura=dict(davanti=.34, dietro=.572, alta=.030, alta_vetro=.022), gobbe=[dict(x=.66, largo=.22, alta=[(1.0, 0), (1.35, .024), (1.75, .024), (2.05, 0)])],   # i parafanghi stanno più alti del cofano: due creste che si vedono anche da dietro il volante
+        cofano_bombe=.095, nervatura=dict(davanti=.34, dietro=.572, alta=.045, alta_vetro=.026), gobbe=[dict(x=.66, largo=.22, alta=[(1.0, 0), (1.35, .024), (1.75, .024), (2.05, 0)])],   # i parafanghi stanno più alti del cofano: due creste che si vedono anche da dietro il volante
         tetto=[(.90, .838), (1.14, .964), (1.38, 1.095), (1.62, 1.223), (1.86, 1.338), (2.08, 1.417), (2.3, 1.459), (2.52, 1.471), (2.75, 1.468), (3.0, 1.452), (3.25, 1.427), (3.5, 1.392), (3.7, 1.356), (4.33, 1.215)],
         tetto_bombe=.056, vetro_curva=.18,
         coda=[(.12, .24), (.17, .155), (.22, .09), (.30, .036), (.40, .007), (.50, 0), (.58, .003), (.66, .015), (.74, .032), (.84, .056), (.92, .082), (.98, .110), (1.04, .152), (1.10, .215), (1.2, .340), (1.32, .495), (1.44, .650), (1.55, .79)],
@@ -103,8 +105,8 @@ TRATTI['capuleta_s'] = variante(TRATTI['nervosa'],
     muso_fuga=(.012, 0, .024, 1), nervatura=dict(davanti=.34, dietro=.572, alta=.034, alta_vetro=.022),
     muso_ap=[
         dict(q=[('d', 0, .246), ('d', .55, .249), ('d', .80, .272), ('f', 1.75, .290), ('f', 1.61, .290), ('f', 1.56, .150), ('d', 0, .150)], col=LUCIDO, tutto=1),   # il vassoio, nero fino al piede del suo scalino
-        # le ali scendono fino al vassoio; la lama in tinta le divide
-        dict(q=[('d', .280, .474, .012), ('d', .40, .510, .30), ('d', .582, .592, .008), ('d', .512, .268, .02), ('d', .150, .264, .012)], col=BOCCA, giu=.042, ombra=.9, lontana=1, stecche=[(.302, .012), (.348, .012), (.394, .012), (.440, .012), (.486, .012)], scol=NERO),
+        # le ali scendono fino al vassoio; la lama in tinta le divide. Il fondo sta a due centimetri: più in dentro, dopo un colpo, ci passava davanti la traversa dietro il paraurti
+        dict(q=[('d', .280, .474, .012), ('d', .40, .510, .30), ('d', .582, .592, .008), ('d', .512, .268, .02), ('d', .150, .264, .012)], col=BOCCA, giu=.022, ombra=.9, lontana=1, stecche=[(.302, .012), (.348, .012), (.394, .012), (.440, .012), (.486, .012)], scol=NERO),
         # le branchie: in piedi nella valle, contro la lama d'angolo
         dict(q=[('d', .628, .512, .015), ('d', .776, .536, .02), ('d', .782, .306, .04), ('d', .600, .280, .03)], col=BOCCA, giu=.034, ombra=.85, lontana=1),
         dict(q=[('d', .616, .408, .006), ('d', .780, .432, .006), ('d', .780, .406, .006), ('d', .614, .382, .006)], pm=1, mpm=1, col=BIANCO, giu=.002, solo='fuga'),

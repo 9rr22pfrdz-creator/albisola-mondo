@@ -7,7 +7,7 @@ SHAPES = {
     'suv': dict(L=4.42, W=.915, hh=.99, hb=1.11, hr=1.64, dA=1.19, dB=2.13, eC=.67, eD=.15, yD=1.12, fa=.88, ra=.88, wr=.348, y0=.21, tw=.72, nose=.2, tail=.16, bz=-.11, zf=.90, zd=-1.32, clad=True, rails=True),
 }
 FARO = [('d', .415, .862, .006), ('d', .600, .878, .04), ('d', .740, .894, .03), ('f', 1.80, .936, .012), ('f', 1.88, .850, .03), ('d', .780, .770, .04), ('d', .600, .742, .02), ('d', .505, .795, .03)]   # il contorno del faro, uguale per le due
-TONDO = lambda r, n=12: [('d', round(.700 + r * math.cos(a), 3), round(.446 + .96 * r * math.sin(a), 3)) for a in [math.pi * (.25 + 2 * i / n) for i in range(n)]]   # il fendinebbia tondo, a dodici lati (un ovale coi suoi pezzi pesa quattro volte tanto). Si parte dai 45 gradi: ridotto a quattro punti nel modello vicino resta dritto
+TONDO = lambda r: [('d', round(.700 + r * math.cos(a), 4), round(.446 + .96 * r * math.sin(a), 4)) for a in [math.pi * (.25 + i / 8) for i in range(16)]]   # il fendinebbia tondo, a sedici lati; nel modello vicino ne restano otto (lo dice `fine`), e un ovale coi suoi pezzi pesa quattro volte tanto
 TRATTI = {
     'suv': dict(
         base=dict(y0=.21, hr=1.64), vetro_lontano=0,
@@ -25,7 +25,7 @@ TRATTI = {
             (.92, [(0, 0, .10), (.30, .022, .03), (.705, .165, .025), (.910, .340)])],
         muso_spigoli=[
             dict(p=[(0, .888), (.28, .894), (.60, .918), (.90, .950)], forte=.028, su=.10, giu=.012),   # il labbro a onda del cofano
-            dict(p=[(.24, .606), (.46, .662), (.70, .714), (.92, .765)], forte=.030, su=.03, giu=.13, sfuma=(.16, .08), pieno=1)],   # la guancia: sopra è spalla, sotto rientra
+            dict(p=[(.24, .606), (.46, .662), (.70, .714), (.92, .765)], forte=.030, su=.03, giu=.19, sfuma=(.16, .08))],   # la guancia: sopra è spalla, sotto rientra e si spegne piano sul fendinebbia (un versante piano, col piede netto a metà guancia, ci lasciava tre ammaccature)
         muso_fuga=(.012, 0, .024),
         cofano=[(0, .820), (.04, .880), (.08, .922), (.14, .956), (.24, .984), (.42, 1.010), (.70, 1.038), (1.00, 1.060), (1.19, 1.072), (1.5, 1.09)],
         cofano_bombe=.070, nervatura=dict(davanti=.36, dietro=.60, alta=.030, alta_vetro=.022),
@@ -63,7 +63,7 @@ TRATTI = {
             dict(q=[('d', 0, .452), ('d', .76, .396), ('f', 1.60, .450), ('f', 1.60, .10), ('d', 0, .14)], col=GREZZO, solo='lontana', lontana=1),
             dict(q=[('d', 0, .864), ('d', .372, .870, .010), ('d', .452, .790, .03), ('d', .255, .700, .04), ('d', 0, .690)], col=BOCCA, giu=.030, ombra=.7, lontana=1, stecche=[(.812, .018), (.752, .018)], scol=PIASTRA),
             dict(q=[('d', 0, .444), ('d', .345, .444, .03), ('d', .430, .345, .03), ('d', 0, .335)], col=NERO, giu=.030, ombra=.8, stecche=[(.392, .013)], scol=(60, 62, 66)),
-            dict(q=TONDO(.064), col=METALLO, solo='minuti'), dict(q=TONDO(.050), col=NERO, giu=.018, vicina=1), dict(q=TONDO(.034, 8), pm=2, col=(226, 227, 229), giu=.010, vicina=1),   # il fendinebbia cerchiato
+            dict(q=TONDO(.064), col=METALLO, solo='minuti', fine=.8), dict(q=TONDO(.050), col=NERO, giu=.018, fine=.8), dict(q=TONDO(.034), pm=2, col=(226, 227, 229), giu=.010, fine=.6),   # il fendinebbia cerchiato
             dict(q=[('d', 0, .312), ('d', .42, .314, .02), ('d', .50, .292, .02), ('d', .42, .252, .02), ('d', 0, .248)], col=PIASTRA, giu=-.008, vicina=1),
             
         ], targa_ant=(.520, .055),
@@ -76,7 +76,7 @@ TRATTI = {
         ala=dict(x=.575, davanti=.10, lungo=.20, scende=.012, h=.034, sotto=1.52, stop=.15),
         tergilunotto=dict(y=1.165, su=.02, l=.36), antenna=-1.36, sportellino=(-1.60, .905, .066),
         ruota='doppie5c', larga_ruota=.22, ruota_dentro=(.118, .100), luce=.050,
-        guidata=dict(passo=1.65, anelli=(.030, .060, .110, .180, .265), file=(.26, .34, .44, .50, .56, .66, .95), muso=(.42, .50, .58, .82)), vicina=dict(muso=(.33, .46, .56, .82)), lontana=dict(tol=.052, piatta=True, coda=(1.33,)),
+        guidata=dict(passo=1.65, anelli=(.030, .060, .110, .180, .265), file=(.26, .34, .44, .50, .56, .66, .95), muso=(.42, .50, .58, .82)), vicina=dict(muso=(.33, .46, .56, .82)), lontana=dict(tol=.052, piatta=True, coda=(1.33,), versi=1),   # versi: sotto il labbro del cofano un triangolo si girava e da lontano restava un cuneo nero sopra il faro
         ),
 }
 # in servizio: vernice bianca, livrea sua (tagli obliqui blu che crescono verso la coda e uno verde acqua), barra dei lampeggianti, plastiche e ferro da flotta
