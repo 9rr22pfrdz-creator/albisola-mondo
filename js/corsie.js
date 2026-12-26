@@ -137,7 +137,7 @@ export const CORSIE = {
     for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; this.corsia(A, e - p0, 0, _a);
       for (const q1 of PEZZI) { const p1 = Math.min(q1, fb); if (q1 > p1 + 1.5) break; this.corsia(B, B.c0 + p1, 0, _b);
         const ch = Math.hypot(_b.x - _a.x, _b.z - _a.z), gi = _a.tx * _b.tx + _a.tz * _b.tz, c0 = gi < -0.3 ? Math.max(ch, 9) : ch; for (const m of MANICI) {   // tornanti: maniglie lunghe anche se i capi sono vicini
-          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
+          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 22 * Math.max(0, Math.min(km, 1.2) - 0.27) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
         }
       }
     }
@@ -175,4 +175,4 @@ export const CORSIE = {
   },
   tcap(T, u) { const C = T.C, w = clamp((u + T.p0) / C.h, 0, C.n - 1.0001), i = w | 0; return C.V[i] + (C.V[i + 1] - C.V[i]) * (w - i); },
 };
-const PEZZI = [0, 2, 4, 6, 8.5], MANICI = [0.95, 1.15, 1.35, 1.6, 1.9], PX = new Float64Array(80), PZ = new Float64Array(80), PS = new Float64Array(80);
+const PEZZI = [0, 2, 4, 6, 8.5, 11], MANICI = [0.8, 0.95, 1.15, 1.35, 1.6, 1.9], PX = new Float64Array(80), PZ = new Float64Array(80), PS = new Float64Array(80);

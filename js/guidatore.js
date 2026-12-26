@@ -5,13 +5,13 @@
 // si impongono più: si leggono da dove l'auto è arrivata davvero. Da fermi, quindi, non ci si sposta.
 import { VEHICLES } from './vehicles.js?v=gt70';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), o = {}, w = {};
-export const VOLANTE = { giro: 0.62, grande: 0.72, due: 0.62, svelto: 0.95 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
+export const VOLANTE = { giro: 0.68, grande: 0.74, due: 0.68, svelto: 1.05 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
 
 export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
   assetta(c) {
     const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
-    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.tp = null; c.rientro = false;
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.tp = null; c.rientro = false; c.cede = false; c.posto = 0;
     c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)

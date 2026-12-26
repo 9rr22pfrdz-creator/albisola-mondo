@@ -776,7 +776,7 @@ export class Traffic {
   // incrociandosi ci si tiene larghi (gt60): dove i due percorsi passano troppo vicini (gomiti, strade strette, spartitraffico) ci si
   // sposta a destra di quel che manca, metà per uno (tutto, se l'altro è fermo)
   largo(c) {
-    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0; const o = this._o, w = this._o2 || (this._o2 = {});
+    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0, cede = false; const o = this._o, w = this._o2 || (this._o2 = {});
     for (const q of this.cars) {
       if (q === c || q.free || q.fly || q.man || q.dead) continue; const dx = q.x - c.x, dz = q.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 900 || c.hx * q.hx + c.hz * q.hz > 0.1 || Math.abs(q.y - c.y) > 2 || dx * c.hx + dz * c.hz < 1) continue;
       const D = Math.sqrt(d2), v = Math.max(0, q.v), d = D * c.v / (c.v + v + 0.01); this.ahead(q, D - d, w, q.latT > 0 ? 0 : undefined); let m = 0;
@@ -785,7 +785,10 @@ export class Traffic {
         for (const e of q.offs) { const ex = w.x + w.tx * e - o.x, ez = w.z + w.tz * e - o.z, al = ex * o.tx + ez * o.tz, sx = ex * o.tz - ez * o.tx; if (al < 1.6 && al > -1.6 && sx > -0.7) m = Math.max(m, (c.W + q.W) / 2 + 0.35 - sx); }   // sx: quanto l'altro passa alla mia sinistra
       }
       if (m > 0.04) k = Math.max(k, Math.min(1, v < 0.5 ? m : m / 2 + 0.05));
+      // nemmeno stringendosi ci si passa in due (gomiti stretti): uno rallenta e aspetta prima, chi è già in curva passa (gt72)
+      if (v > 0.5 && m - c.posto - q.posto > 0.1 && d > c.L / 2) { const a = Math.abs(c.pk) > 0.07, b = Math.abs(q.pk) > 0.07; if (a === b ? c.id > q.id : b) cede = true; }
     }
+    c.cede = cede;
     return c.lg = k > (c.lg || 0) ? k : Math.max(k, (c.lg || 0) - 0.12);
   }
   // ---- un passo di un'auto
@@ -838,6 +841,7 @@ export class Traffic {
       }
       base = Dl + T.len; s0 = B.c0; i++;
     }
+    if (c.cede) v0 = Math.min(v0, Math.max(0, c.v - 2.2 * 0.5));
     if (c.rientro) v0 = Math.min(v0, 3.5);   // sto rientrando in corsia dopo una botta
 
     // --- il giocatore: contromano, clacson e sirena, urto imminente
@@ -962,14 +966,14 @@ export class Traffic {
     // --- spostamento laterale: accostare, schivare, aggirare
     // (per accostare si usa anche il bordo; per schivare, in emergenza, si sale un poco sul marciapiede)
     let latT = c.ovLat || (c.bici ? clamp(rightMax - 0.3, 0, T0 ? 0.9 : 1.6) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }
-    if (!c.ovB && c.v > 0.5 && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
+    if (!c.ovB && (c.v > 0.5 || c.cede) && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
-    if (!c.ovB && !T0) {   // quanto posto c'è a destra, qui e poco più avanti: né a filo dei muri né addosso a un'auto in sosta che sporge
-      const mr = Math.min(this.margine(A0, c.s, c.W), this.margine(A0, c.s + 3 + c.v * 0.6, c.W), this.margine(A0, c.s + 5 + c.v * 1.2, c.W)); if (latT > 0.1) latT = Math.min(latT, Math.max(0, mr)); if (mr < 0.12 && !toll) latT = Math.min(latT, Math.max(mr - 0.15, leftMax - 0.4));
+    let mr0 = 9; if (!c.ovB && !T0) {   // quanto posto c'è a destra, qui e poco più avanti: né a filo dei muri né addosso a un'auto in sosta che sporge
+      const mr = Math.min(this.margine(A0, c.s, c.W), this.margine(A0, c.s + 3 + c.v * 0.6, c.W), this.margine(A0, c.s + 5 + c.v * 1.2, c.W)); mr0 = mr; if (latT > 0.1) latT = Math.min(latT, Math.max(0, mr)); if (mr < 0.12 && !toll) latT = Math.min(latT, Math.max(mr - 0.15, leftMax - 0.4));
     }
     const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
-    c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
+    c.posto = clamp(mr0, 0, Math.max(0, rightMax)); c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
     const umano = c.ovB || c.dodge > 0 || toll || c.v < 3 ? 0 : clamp(c.mio + Math.sin(this.t * 0.45 + c.mif) * c.mia, A0.ow ? leftMax : Math.min(0, c.W / 2 + 0.05 - asse), Math.max(rightMax - 0.6, 0));   // nessuno tiene la riga al centimetro
     this.piano(c, latT + umano, c.dodge > 0 ? 6 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, c.ovB ? 0.9 : c.dodge > 0 || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
     this.muovi(c, dt);
