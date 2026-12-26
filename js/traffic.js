@@ -889,9 +889,9 @@ export class Traffic {
   // incrociandosi ci si tiene larghi (gt60): dove i due percorsi passano troppo vicini (gomiti, strade strette, spartitraffico) ci si
   // sposta a destra di quel che manca, metà per uno (tutto, se l'altro è fermo)
   largo(c) {
-    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0, cede = false; const o = this._o, w = this._o2 || (this._o2 = {});
+    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0, cede = false; const o = this._o, w = this._o2 || (this._o2 = {}), R0 = c.route[0], gomito = c.turn !== null || c.s > R0.L - R0.c1 - 18;   // gomito: chi mi verrà incontro dopo la curva adesso può essere di fianco e guardare come me
     for (const q of this.cars) {
-      if (q === c || q.free || q.fly || q.man || q.dead) continue; const dx = q.x - c.x, dz = q.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 900 || c.hx * q.hx + c.hz * q.hz > 0.1 || Math.abs(q.y - c.y) > 2 || dx * c.hx + dz * c.hz < 1) continue;
+      if (q === c || q.free || q.fly || q.man || q.dead) continue; const dx = q.x - c.x, dz = q.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 900 || Math.abs(q.y - c.y) > 2 || (c.hx * q.hx + c.hz * q.hz > 0.1 || dx * c.hx + dz * c.hz < 1) && (!gomito || q.route[0] === R0 || q.who === c || d2 > 500)) continue;
       const D = Math.sqrt(d2), v = Math.max(0, q.v), d = D * c.v / (c.v + v + 0.01); this.ahead(q, D - d, w, q.latT > 0 ? 0 : undefined); let m = 0;
       for (let t = -4; t <= 2; t += 2) {
         if (d + t < 0) continue; this.ahead(c, d + t, o, 0); if (o.tx * w.tx + o.tz * w.tz > -0.3) continue; const ob = 0.35 + Math.min(0.7, Math.abs(o.tx * w.tz - o.tz * w.tx) * 1.1);   // di traverso si è più larghi
