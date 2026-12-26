@@ -1732,7 +1732,7 @@ function mapOpen() {
   if (NAV.dest) mapFit(px, pz, NAV.dest.x, NAV.dest.z);
   mapTela(); $('#map').classList.remove('hide'); $('#mapList').classList.add('hide'); ST.paused = true; mapBar(); mapDraw();
 }
-const mapTela = () => { $('#map').classList.toggle('tela', M3.pronta); document.body.classList.toggle('mappa', MAP.open && M3.pronta); };   // (gt73) mappa 3D sulla tela del gioco: lo schermo di gioco si nasconde
+const mapTela = () => { if (MAP.open && M3.pronta) M3.apri(true); $('#map').classList.toggle('tela', M3.pronta); document.body.classList.toggle('mappa', MAP.open && M3.pronta); };   // (gt73) mappa 3D sulla tela del gioco: lo schermo di gioco si nasconde
 function mapClose() { MAP.open = false; M3.chiudi(); mapTela(); mapSel(null); $('#map').classList.add('hide'); $('#mapMira').classList.add('hide'); ST.paused = false; if (MAP.dalMenu) { MAP.dalMenu = false; PAUSA.tieni = true; toggleMenu(true); } }   // aperta dal menu: si torna lì, sulla stessa sezione
 // inquadra due punti e, se c'è, tutto il percorso, lasciando libere la barra in alto e quella in basso
 function mapFit(ax, az, bx, bz) {
