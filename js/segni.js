@@ -3,6 +3,7 @@
 // Nessuna luce, nessuna ombra, niente profondità scritta. Nascosti non costano niente.
 import * as THREE from 'three';
 
+export const SEGNI = new Set();   // tutti i segni che ci sono: la modalità foto li toglie dall'inquadratura
 // colonna di luce che sale dal suolo con un anello a terra (segni di partenza e checkpoint)
 export function beam(col, r = 2.2, h = 26, op = 0.32) {
   const g = new THREE.Group();
@@ -10,12 +11,12 @@ export function beam(col, r = 2.2, h = 26, op = 0.32) {
   const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24, 1, true), m); c.position.y = h / 2; g.add(c);
   const rm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: Math.min(1, op * 2.4), depthWrite: false, side: THREE.DoubleSide });
   const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r * 1.12, 32), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
-  g.userData = { m, rm, c, ring }; g.renderOrder = 2; return g;
+  g.userData = { m, rm, c, ring }; g.renderOrder = 2; SEGNI.add(g); return g;
 }
 
 // un segno: un gruppo in scena coi suoi materiali. forza(k) da 0 a 1 moltiplica l'opacità di ognuno
 class Segno {
-  constructor(scene, col) { this.g = new THREE.Group(); this.g.visible = false; this.g.renderOrder = 2; this.g.rotation.order = 'YXZ'; this.L = []; this.x = this.y = this.z = 0; this.col = col; scene.add(this.g); }
+  constructor(scene, col) { this.g = new THREE.Group(); this.g.visible = false; this.g.renderOrder = 2; this.g.rotation.order = 'YXZ'; this.L = []; this.x = this.y = this.z = 0; this.col = col; scene.add(this.g); SEGNI.add(this.g); }
   mat(op, col = this.col, fisso) { const m = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }); this.L.push([m, op, fisso]); return m; }
   get visibile() { return this.g.visible; }
   // yaw: verso dove si guarda passandoci (come car.yaw); su: quanto l'asse punta in alto

@@ -443,7 +443,7 @@ function poseRider(dt) {
   const v = VEHICLES[NOW.veh], sea = !!(v.boat || v.plane), on = ST.mode === 'car' && (!!v.two || sea);
   if (!on || !v.bici) PEDAL.off(); if (!on || v.bici || sea || !car.drive.nuova) MOTO.off();
   CABS.passenger(HIRE.p, NOW);
-  if (ST.mode === 'car' && !on) { if (hero.ride && !SEATED.on) { hero.ride = null; HM.helmet(false); } if (!NOW.dead) { SEATED.ride(dt, NOW, clamp(-car.steer * 2.2, -1, 1), ST.cam !== 2); return; } }   // al volante di un'auto: si vede dai vetri
+  if (ST.mode === 'car' && !on) { if (hero.ride && !SEATED.on) { hero.ride = null; HM.helmet(false); } if (!NOW.dead) { SEATED.ride(dt, NOW, clamp(-car.steer * 2.2, -1, 1), FOTO.on ? FOTO.eroe : ST.cam !== 2); return; } }   // al volante di un'auto: si vede dai vetri
   SEATED.off();
   if (!on) { if (hero.ride && !VOL.para.on) { hero.ride = null; HM.helmet(false); } return; }   // (appesi alla vela la posa è di updatePara)
   if (sea) {   // al timone (o ai comandi): seduto al suo posto, senza casco
@@ -1460,7 +1460,12 @@ function repClose() { $('#rep').classList.add('hide'); $('#rText').blur(); ST.pa
 tapBtn('#bRep', () => { if (OPT.dev && ST.started) repOpen(); });
 $('#rClose').addEventListener('click', repClose);
 $('#rSave').addEventListener('click', () => { const t = $('#rText').value.trim(); if (!t) { $('#rText').focus(); return; } flash(SVI.segnalaSalva(t) ? 'Segnalazione salvata' : 'Memoria del telefono piena: segnalazione non salvata'); repClose(); });
-tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bSali', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
+tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bSali', () => toggleFoot());
+{   // (gt71 foto) il pulsante del menu: un tocco lo apre, tenuto premuto apre la modalità foto (il tasto P del telefono)
+  const b = $('#bMenu'); let t = 0; const via = () => { const era = t; clearTimeout(t); t = 0; b.classList.remove('on'); return era; };
+  b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); via(); b.classList.add('on'); colpetto(); t = setTimeout(() => { via(); if (PAUSA.open || !fotoVai()) toggleMenu(); else colpetto(); }, 420); }, { passive: false });
+  b.addEventListener('touchend', (e) => { e.preventDefault(); if (via()) toggleMenu(); }); b.addEventListener('touchcancel', via); b.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); }); LASCIA.push(via);
+}
 // trascinamento per guardarsi intorno (zona libera dello schermo) + joystick a piedi
 const drag = { id: null, x: 0, y: 0, x0: 0, y0: 0, t0: 0 };
 // mouse a piedi: tasto destro MIRA, sinistro SPARA (alla pressione; tenuto, alla cadenza dell'arma). Trascinare col sinistro gira
@@ -2910,7 +2915,8 @@ const SFIDE = new Sfide({ ...ACTH, scene, world, car, hero, HERO, HM, VOL, camer
   tastoDi: (a, ctx, t) => { if (!CMD.pad) return isTouch ? '' : t; const q = JOY.scritta(a, ctx); return q ? q.testo : ''; } }, SFD);
 VOL.para.ali = SFIDE.tuta;
 // modalità foto (js/foto.js): da P, dal menu e dal controller si passa di qui
-const FOTO = new Foto({ scene, world, car, hero, HERO, HM, VOL, camera, camPos, camLook, renderer, DN, OPT, saveOpt, ST, K, audio, isTouch, JOY, CMD: () => CMD, INT, NOW: () => NOW, flash: (t) => flash(t), luogo: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z); return q ? q.name : ''; } });
+const FOTO = new Foto({ scene, world, car, hero, HERO, HM, VOL, camera, camPos, camLook, renderer, DN, OPT, saveOpt, ST, K, audio, isTouch, JOY, CMD: () => CMD, INT, NOW: () => NOW, flash: (t) => flash(t), luogo: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z); return q ? q.name : ''; },
+  veicolo: () => VEHICLES[NOW.veh], luci: () => { dnUpdate(0); traffic.luci(DN.lamps); }, segniVari: () => [NFX.strip, ...NFX.arrows.map((A) => A.grp), ...INT.pool.flatMap((q) => [q.sp, q.pl]), ARM.mark] });
 function fotoVai() { if (!FOTO.pronta || FOTO.on || !ST.started || ST.paused || LIFE.dead || INT.st || SV.st || MENU.open || MAP.open || SVI.cam) return false; writeSave(); lasciaTutto(); return FOTO.apri(); }
 // consegnato al Ricettatore: scendi, e il veicolo se lo porta via lui (sparisce appena sei sceso)
 let awayT = -1, awayM = null;
@@ -3355,7 +3361,7 @@ function frame(now) {
   if (ST.bg) { last = now; return; }
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   if (SVI.reg) SVI.reg.inizio(now - last);   // registratore di scatti (js/scatti.js)
-  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(0.8, LAV.quota(0.17, 1, 6))));
+  LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; if (!FOTO.on) ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(0.8, LAV.quota(0.17, 1, 6))));
   padTick(dt); RUOTA.passo(dt);
   radioAir(dt);
   if (!ST.paused) {
@@ -3393,6 +3399,7 @@ function frame(now) {
     }
     dt = rdt;
   } else { audio.nosHiss(0); VOL.son.update(dt, car, 0); }   // in pausa il sibilo del NOS non resta acceso, e nemmeno elica, rotore e cicalino di stallo (gt59)
+  if (FOTO.on) dt = 0;   // (gt71 foto) in posa: anche ruote, pieghe e pose restano a metà gesto. La camera della foto ha il suo orologio
   // auto: posa e ruote
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
   const PCg = NOW.group; PCg.position.set(car.x, car.yS + 0.02 + (NOW.rideY || 0), car.z);
@@ -3440,7 +3447,7 @@ function frame(now) {
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); renderer.render(scene, camera); }
+  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }

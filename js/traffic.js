@@ -1206,6 +1206,16 @@ export class Traffic {
     }
   }
 
+  // (gt71 foto) a traffico fermo è cambiata l'ora: fari e macchie sull'asfalto. Al primo fotogramma di gioco li rifà update
+  luci(night) {
+    const U = this.mat.userData.u.uLamp.value, B = this.beams; U.x = 2.4 * night; U.y = 0.3 + 0.8 * night; if (!B) return; let nb = 0;
+    for (const c of this.cars) {
+      if (c.own) { const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; }
+      if (night > 0.01 && !c.fly && nb < CAP) { this._e.set(-c.pitch + (c.tuf || 0), c.yaw, c.roll || 0); this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q.setFromEuler(this._e), this._s); B.setMatrixAt(nb++, this._m); }
+    }
+    B.count = nb; B.visible = nb > 0; B.instanceMatrix.needsUpdate = true;
+  }
+
   // un'auto ammaccata prende il suo modello (le istanze sono tutte uguali); al massimo 10 alla volta
   promote(c, force = false) {
     if (c.own || (this.owned >= 10 && !force)) return c.own;

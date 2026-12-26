@@ -115,6 +115,22 @@ const prova = (touch, ppi, mg, pad) => {
       if (process.env.MISURE) console.log('   ' + JSON.stringify(r.mis));
       for (const e of E) { bad++; console.log(`   ${e.t}   [${e.dove}; ${e.n} volte]`); }
     }
+    // (gt71 foto) modalità foto: ogni regolazione, a ogni misura; niente si copre o esce, i bersagli bastano, le scritte si leggono
+    for (const [w, h, , sic] of misure[touch ? 'tocco' : 'computer'].concat(touch ? [[390, 700, 153]] : [])) {
+      const mg = sic || [0, 0, 0]; await p.setViewportSize({ width: w, height: h }); await p.evaluate(([l, b, t]) => { for (const [k, v] of [['--sL', l], ['--sR', l], ['--sB', b], ['--sT', t]]) document.documentElement.style.setProperty(k, v + 'px'); }, mg);
+      const r = await p.evaluate((touch) => {
+        const g = window.__game, F = g.FOTO, E = [], W = innerWidth, H = innerHeight, q = (s) => [...document.querySelectorAll('#foto ' + s)].filter((e) => e.getClientRects().length), R = (e) => e.getBoundingClientRect(), tocca = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5; if (!F.on) { g.ST.paused = false; if (!g.fotoVai()) return { n: 0, err: ['la modalità foto non si apre'] }; } const P = F.pan; let n = 0; P.viaT = 0; P.R.classList.remove('via', 'regola'); P.aiuto.classList.add('on'); P.incornicia();
+        const cor = F.T.cornice, sf = F.T.sfoca, fi = F.T.filtro; F.T.cornice = 6; F.T.sfoca = 0.5; F.T.filtro = 2;
+        for (let i = 0; i < F.voci.length; i++) {
+          P.voce(i, true); n++; const id = F.voci[i].id, B = [['scatto', q('.fScatto')], ['regolazione', q('.fReg')], ['voci', q('.fVoci')], ['aiuto', q('.fAiuto')], ...q('.fTondo').map((e, k) => ['tondo ' + k, [e]])].filter((b) => b[1].length).map(([k, l]) => [k, R(l[0])]);
+          for (const [k, a] of B) if (a.left < -0.5 || a.top < -0.5 || a.right > W + 0.5 || a.bottom > H + 0.5) E.push(id + ': ' + k + ' esce dallo schermo'); for (let a = 0; a < B.length; a++) for (let b = a + 1; b < B.length; b++) if (tocca(B[a][1], B[b][1])) E.push(id + ': ' + B[a][0] + ' × ' + B[b][0]);
+          if (P.pill[i].hidden) E.push(id + ': pastiglia assente'); for (const e of q('button').concat(q('.fCorsa'))) { const a = R(e); if (e.closest('.fScheda,.fStampa')) continue; if (touch && (a.width < 43.5 || a.height < 43.5)) E.push(id + ': bersaglio di ' + Math.round(a.width) + '×' + Math.round(a.height) + ' ' + e.className + ' ' + e.textContent); }
+          for (const e of q('*')) if ([...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 11) E.push(id + ': testo piccolo ' + e.textContent); { const a = P.aiuto; if (a.scrollHeight > a.clientHeight + 1) E.push('aiuto tagliato'); } const f = P.foto; if (f.x < -1 || f.y < -1 || f.x + f.w > W + 1 || f.y + f.h > H + 1) E.push(id + ': cornice fuori');
+        }
+        F.T.cornice = cor; F.T.sfoca = sf; F.T.filtro = fi; return { n, err: [...new Set(E)] };
+      }, touch); tot += r.n; console.log(`foto ${touch ? 'tocco' : 'computer'} ${w}x${h}: ${r.n} regolazioni, ${r.err.length ? r.err.length + ' problemi' : 'a posto'}`); for (const e of r.err) { bad++; console.log('   ' + e); }
+    }
+    await p.evaluate(() => { const g = window.__game; g.FOTO.chiudi(); if (g.FOTO.on || document.body.classList.contains('foto')) throw new Error('la modalità foto non si chiude'); });
     // (gt67) i preparativi a tappe (js/lavori.js) girano anche in pausa: devono finire tutti senza errori
     { const [n, G] = await p.evaluate(async () => { const L = window.__game.LAV, t = performance.now(); while (L.inCoda() && performance.now() - t < 60000) await new Promise((ok) => setTimeout(ok, 200)); return [L.inCoda(), L.GUASTI]; }); if (n) console.log(`   (${n} preparativi non ancora finiti)`); for (const g of G) { bad++; console.log('   preparativo in errore: ' + g); } }
     await b.close();
