@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Corpo, zaino } from './lancio.js?v=gt70';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, G = 9.81;
+const sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, G = 9.81, AL = [];
 // minH: quota sotto cui da un velivolo si scende e basta; attesa: secondi dal lancio prima che la maniglia risponda; vt: velocità limite a pancia in giù, frena e picchia quanto
 // cambia a braccia larghe e di testa; sink, fwd: discesa e avanzamento della vela a levetta ferma (m/s)
 export const PARA = { minH: 3.5, attesa: 0.35, vt: 55, frena: 10, picchia: 20, sink: 4.4, fwd: 8.5 };
@@ -32,7 +32,7 @@ function velaGeo() {
 // il sistema: fase 0 si cade (vira, picchiata, frena), 1 si apre (maniglia, funi tese, gonfiaggio), 2 si plana. stato: 'vola' coi comandi, 'molle' morto a
 // mezz'aria, 'schianto' e 'acqua' dopo l'urto (fino a che si è a terra); con questi tre non è più on, resta solo la posa (js/lancio.js)
 export class Paracadute {
-  constructor(scene) { this.scene = scene; this.g = null; this.ali = null; this.da = this.sA = -1; this.on = false; this.t = 0; this.open = 0; this.roll = 0; this.pit = 0; this.giu = -1; this.k = 0; this.br = 0; this.fase = 0; this.ta = 0; this.e = 0; this.u = 0; this.stato = ''; this.ts = 0; this.vx = this.vy = this.vz = this.ha = 0; this.suolo = 0; this.urto = 0; this.pend = 0; this.guarda = this.alzo = 0; this.scossa = 0; this.su = 0; this.corpo = new Corpo(this); }
+  constructor(scene) { this.scene = scene; this.g = null; this.ali = null; this.da = this.sA = -1; this.on = false; this.t = 0; this.open = 0; this.roll = 0; this.pit = 0; this.giu = -1; this.k = 0; this.br = 0; this.fase = 0; this.ta = 0; this.e = 0; this.u = 0; this.stato = ''; this.ts = 0; this.vx = this.vy = this.vz = this.ha = 0; this.suolo = 0; this.urto = 0; this.pend = 0; this.guarda = this.alzo = 0; this.scossa = 0; this.su = 0; this.botta = 0; this.corpo = new Corpo(this); }
   // la vela in scena già dall'inizio, nascosta: così il suo materiale si compila col resto (progs) e lanciarsi non blocca
   prepara() {
     if (this.g) return; const [a, b] = velaGeo(); this.g = new THREE.Group(); this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); const m = new THREE.Mesh(a, this.mat); m.castShadow = true;
@@ -40,13 +40,13 @@ export class Paracadute {
   }
   // via: h eroe (Walker), con la velocità del velivolo
   lancia(h, vx, vy, vz) {
-    this.prepara(); this.on = true; this.stato = 'vola'; this.t = this.ta = 0; this.fase = 0; this.vuole = false; this.open = this.e = this.u = 0; this.roll = this.pit = this.k = this.br = 0; this.giu = -1; this.g.visible = false; this.vx = vx; this.vy = vy; this.vz = vz; if (Math.hypot(vx, vz) > 5) h.a = Math.atan2(vx, vz); this.ha = h.a; this.y0 = h.y; this.da = this.sA = -1; if (this.ali) this.ali.via(); this.cad = 0; this.suolo = 99; this.scossa = 0; this.sulT = 0;
+    this.prepara(); this.on = true; this.stato = 'vola'; this.t = this.ta = 0; this.fase = 0; this.vuole = false; this.open = this.e = this.u = 0; this.roll = this.pit = this.k = this.br = 0; this.giu = -1; this.g.visible = false; this.vx = vx; this.vy = vy; this.vz = vz; if (Math.hypot(vx, vz) > 5) h.a = Math.atan2(vx, vz); this.ha = h.a; this.y0 = h.y; this.da = this.sA = -1; if (this.ali) this.ali.via(); this.cad = 0; this.suolo = 99; this.scossa = 0; this.sulT = 0; this.botta = this.tr = 0; this.albero = false;
     h.ground = false; h.swim = false; h.stun = 0; h.down = 0; h.rise = -1; h.capriola = -1; this.corpo.via(); h.lancio = this.corpo;
   }
   // la maniglia: torna true se adesso si apre. Il doppio colpetto di chi si è appena lanciato non vale; se però si è bassi viene ricordato e si apre appena si può (js/velivoli.js)
   apri() { if (!this.on || this.fase) return false; if (this.t < PARA.attesa) { this.vuole = true; return false; } if (this.ali) this.ali.aperte = false; this.sA = this.suolo; this.fase = 1; this.ta = 0; this.cad = this.y0 - this.y; this.va = Math.hypot(this.vx, this.vy, this.vz); return true; }
   // metri che servono ad aprire e trovarsi appesi, alla velocità di adesso: le funi, poi si frena a circa cinque volte il peso
-  serve() { const v = Math.hypot(this.vx, this.vy, this.vz); return 18 + v * 0.42 + v * v * 0.0048; }
+  serve() { if (this.ali && this.ali.aperte) return 10 + Math.max(0, -this.vy); const v = Math.hypot(this.vx, this.vy, this.vz); return 18 + v * 0.42 + v * v * 0.0048; }
   // w: mondo; ix, iy levetta (iy + = avanti). Torna null, o { v: velocità verso il basso, vo: in piano, acqua, vela } quando si tocca
   step(dt, h, w, ix, iy) {
     this.t += dt; if (this.fase) this.ta += dt; const F = this.fase, R = F ? 3 : 2.6; this.k += (ix - this.k) * Math.min(1, dt * R); this.br += (clamp(-iy, -1, 1) - this.br) * Math.min(1, dt * (F ? 3.2 : 2.2)); const br = this.br, tk = Math.abs(this.k), V = Math.hypot(this.vx, this.vy, this.vz);
@@ -69,10 +69,12 @@ export class Paracadute {
       const q = Math.min(1, dt * 1.9 * pl); this.vx += (Math.sin(this.ha) * fw - this.vx) * q; this.vz += (Math.cos(this.ha) * fw - this.vz) * q; this.vy += (-(sk + tk * 1.3) - this.vy) * q;
     }
     // piccoli passi vicino ai palazzi: il corpo resta fuori dai muri; su un tetto piano si posa, su uno a falde scivola giù. In alto non c'è niente da urtare
-    const alto = h.y - Math.max(0, w.groundAt(h.x, h.z)) > 170, v = Math.hypot(this.vx, this.vz, this.vy), n = alto ? 1 : Math.max(1, Math.ceil(v * dt / 0.4)), d = dt / n; let fine = null;
+    const alto = h.y - Math.max(0, w.groundAt(h.x, h.z)) > 170, v = Math.hypot(this.vx, this.vz, this.vy), n = alto ? 1 : Math.max(1, Math.ceil(v * dt / 0.4)), d = dt / n; let fine = null; const rami = !F && this.ali && this.ali.volo && this.suolo < 16; if (rami) { AL.length = 0; w.nearColliders(h.x, h.z, 5 + v * dt, AL); }
     for (let i = 0; i < n && !fine; i++) {
       let nx = h.x + this.vx * d, nz = h.z + this.vz * d; if (alto) { h.x = nx; h.z = nz; h.y += this.vy * d; break; } const roof = tetto(w, nx, nz, h.y);
-      if (!roof) { const [px, pz] = h.pushOut(nx, nz), l = Math.hypot(px - nx, pz - nz); if (l > 0.002) { const ux = (px - nx) / l, uz = (pz - nz) / l, vn = this.vx * ux + this.vz * uz; if (vn < 0) { this.vx -= ux * vn * 1.3; this.vz -= uz * vn * 1.3; } if (l < 2.5) { nx = px; nz = pz; } if (h.murato(nx, nz) && !h.murato(h.x, h.z)) { nx = h.x; nz = h.z; } } }   // la spinta di un muro non porta dentro quello accanto (come in js/foot.js)
+      if (!roof) { const [px, pz] = h.pushOut(nx, nz), l = Math.hypot(px - nx, pz - nz); if (l > 0.002) { const ux = (px - nx) / l, uz = (pz - nz) / l, vn = this.vx * ux + this.vz * uz; if (vn < 0) { if (vn < -11 && this.ali && this.ali.volo) this.sbatte(-vn); this.vx -= ux * vn * 1.3; this.vz -= uz * vn * 1.3; } if (l < 2.5) { nx = px; nz = pz; } if (h.murato(nx, nz) && !h.murato(h.x, h.z)) { nx = h.x; nz = h.z; } } }   // la spinta di un muro non porta dentro quello accanto (come in js/foot.js)
+      if (this.ali && this.ali.volo && w.farHit && w.farHit(nx, h.y, nz)) { this.sbatte(Math.hypot(this.vx, this.vz)); nx = h.x; nz = h.z; this.vx *= -0.2; this.vz *= -0.2; }   // un palazzo non ancora caricato è duro lo stesso
+      if (rami) { this.alberi(d, nx, h.y, nz, w); nx = h.x + this.vx * d; nz = h.z + this.vz * d; }
       const x0 = h.x, z0 = h.z, y0 = h.y; h.x = nx; h.z = nz; h.y += this.vy * d; let g = w.surfaceAt(nx, nz, y0 + 1);
       if (roof && roof.y1 > g) {
         if ((roof.yr ?? roof.y1) - roof.y1 < 1.3 || this.vy < -14) { g = roof.y1; if (h.y <= g) posaSuTetto(w, roof); }
@@ -80,8 +82,8 @@ export class Paracadute {
         else if (h.y <= roof.y1 + 0.4) { const [ox, oz] = bordo(nx, nz, roof.r, w, h.y); h.x += ox * 3 * d; h.z += oz * 3 * d; h.y = Math.max(h.y, roof.y1 + 0.4); this.vy = Math.max(this.vy, -1); g = -99; }
       }
       if (g < -1.1) { if (h.y <= -1) fine = this.tocca(true); }
-      else if (h.y <= g) { h.y = g; fine = this.tocca(false); }
-      else if (g > y0 + 0.6) { h.x = x0; h.z = z0; this.vx *= -0.2; this.vz *= -0.2; }
+      else if (h.y <= g) { h.y = g; fine = this.tocca(false, w, h); }
+      else if (g > y0 + 0.6) { if (this.ali && this.ali.volo) this.sbatte(Math.hypot(this.vx, this.vz) * 0.85); h.x = x0; h.z = z0; this.vx *= -0.2; this.vz *= -0.2; }
       this.suolo = h.y - Math.max(-1, g > -99 ? g : roof ? roof.y1 : 0);
     }
     if (alto) this.suolo = h.y - Math.max(0, w.groundAt(h.x, h.z));
@@ -90,7 +92,21 @@ export class Paracadute {
     this.roll += (this.k * (0.42 * e) - this.roll) * Math.min(1, dt * 3); this.pit += ((br > 0 ? -br * 0.28 : -br * 0.2) * e - this.pit) * Math.min(1, dt * 3);
     this.posa(h, e); if (fine) this.arriva(h, w, fine); return fine;
   }
-  tocca(acqua) { return { v: -this.vy, vo: Math.hypot(this.vx, this.vz), acqua, vela: this.u > 0.55 }; }
+  tocca(acqua, w, h) {
+    let v = -this.vy; if (w && this.ali && this.ali.volo && this.u < 0.55) { const q = 1.2, a = (w.surfaceAt(h.x + q, h.z, h.y + 2) - w.surfaceAt(h.x - q, h.z, h.y + 2)) / (2 * q), b = (w.surfaceAt(h.x, h.z + q, h.y + 2) - w.surfaceAt(h.x, h.z - q, h.y + 2)) / (2 * q); if (Math.hypot(a, b) < 2.5) v = Math.max(0, (this.vx * a + this.vz * b - this.vy) / Math.hypot(a, 1, b)); }   // (gt71) con la tuta conta il pendio: radendo una discesa si striscia, contro una salita ci si stampa
+    return { v, vo: Math.hypot(this.vx, this.vz), acqua, vela: this.u > 0.55 };
+  }
+  // (gt71) contro un muro con la velocità della tuta: le ali si chiudono e js/velivoli.js conta il danno
+  sbatte(v) { this.ali.aperte = false; this.botta = Math.max(this.botta, v); }
+  // (gt71) gli alberi, come per gli aerei (js/volo.js): il tronco è un muro; tra le fronde si perde velocità, si prende qualche botta e le ali si scompongono
+  alberi(d, x, y, z, w) {
+    for (let i = 0; i < AL.length; i++) {
+      const c = AL[i], b = c.b; if (!c.c || !b || b.dead || b.mode !== 'topple') continue; const g = c.y0 ?? (c.y0 = w.groundAt(c.c[0], c.c[1])), H = Math.max(1.5, b.len); if (y > g + H || y + 0.6 < g) continue;
+      const dx = x - c.c[0], dz = z - c.c[1], l = Math.hypot(dx, dz) || 1e-3; if (l > H * 0.24 + 0.5) continue; const vn = -(this.vx * dx + this.vz * dz) / l;
+      if (l < c.c[2] + 0.4 && y < g + H * 0.8) { if (vn > 0) { if (vn > 6) { this.sbatte(vn); this.albero = true; } this.vx += dx / l * vn * 1.25; this.vz += dz / l * vn * 1.25; } }
+      else if (H > 3.5 && y > g + H * 0.3) { const v = Math.hypot(this.vx, this.vy, this.vz), k = Math.exp(-d * 2.6); this.vx *= k; this.vy *= k; this.vz *= k; if (v > 14 && this.t - (this.tr || 0) > 0.35) { this.tr = this.t; this.botta = Math.max(this.botta, 11.6 + v * 0.03); this.ali.fronde(dx * this.vz - dz * this.vx); } }
+    }
+  }
   // toccato: la vela si sgancia; con la velocità che resta si corre via, si fa la capriola o ci si schianta (lo decide js/velivoli.js)
   arriva(h, w, f) {
     this.on = false; if (this.ali) this.ali.aperte = false; this.cad = this.cad || this.y0 - h.y; this.giu = this.fase ? 0 : -1; h.lancio = null; this.stato = ''; h.vy = 0; const k = Math.min(1, 6.5 / Math.max(0.1, f.vo)); h.vx = this.vx * k; h.vz = this.vz * k; h.speed = f.vo * k; if (!f.acqua) { h.ground = true; h.airT = 0; if (chiuso(h, h.x, h.z)) fuori(h, w); } else { h.swim = true; h.y = -1.28; h.vx *= 0.3; h.vz *= 0.3; }

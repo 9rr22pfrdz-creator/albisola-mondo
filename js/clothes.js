@@ -11,6 +11,8 @@ import { GENTE } from './gente.js?v=gt70';
 import { Figura, lookWear } from './figura.js?v=gt70';
 import { Mirror } from './mirror.js?v=gt70';
 import { LAMPS } from './daynight.js?v=gt70';
+import { ALI } from './tuta.js?v=gt70';
+import { TINTE, tutaLook } from './ali.js?v=gt70';
 import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt70';
 
 // ---------------------------------------------------------------- cosa vende ogni tipo di negozio
@@ -29,6 +31,7 @@ const TYPE = {
   leather: { n: 'Pelletteria', x: 1.1, room: 'leather', sell: { top: ['pelle'], shoes: ['stivali', 'eleganti'] }, maybe: [[0.6, 'hat', ['coppola']]] },
   bag: { n: 'Borse e pelletteria', x: 1.1, room: 'leather', sell: { top: ['pelle'] }, maybe: [[0.6, 'hat', ['paglia', 'coppola']], [0.6, 'glasses', ['sole']]] },
 };
+export const CON_TUTA = new Set(['sports', 'outdoor']);   // (gt71) dove si vende la tuta alare: sta in js/tuta.js, non nel guardaroba (non si porta in città)
 const ORDER = ['top', 'bottom', 'shoes', 'hat', 'glasses'];
 const CATN = { top: 'Sopra', bottom: 'Pantaloni', shoes: 'Scarpe', hat: 'Cappelli', glasses: 'Occhiali' };
 const typeOf = (def) => TYPE[def.k] || TYPE.clothes;
@@ -66,7 +69,7 @@ const worn = (L, e) => sameEntry(entryOf(L, e.s), e);
 const VIEW = { all: { d: 2.9, y: 1.0, up: 0.3 }, top: { d: 2.05, y: 1.28, up: 0.18 }, bottom: { d: 2.2, y: 0.68, up: 0.32 }, shoes: { d: 1.55, y: 0.28, up: 0.42 }, hat: { d: 1.25, y: 1.7, up: 0.06 }, glasses: { d: 1.1, y: 1.66, up: 0.04 } };
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 export function modaMenu(C, shop) {
-  const { G } = C, ST = stock(shop); let page = 'home', slot = '', V = null;   // V: il capo in prova { s, id, ci, c2i, c3i }
+  const { G } = C, ST = stock(shop), TA = CON_TUTA.has(shop.k) && C.tuta && C.tuta.pronta ? C.tuta : null; let page = 'home', slot = '', V = null, tc = TA ? TA.R.tinta | 0 : 0;   // V: il capo in prova { s, id, ci, c2i, c3i }
   const W = () => (G.wardrobe = normWardrobe(G.wardrobe, G.look));
   const vLook = () => { const I = item(V.s, V.id), S = SLOTS[V.s]; let L = withItem(G.look, V.s, V.id, V.ci); if (I.c2) L = withColor(L, S.c2, I.c2[V.c2i][0]); if (I.c3) L = withColor(L, S.c3, I.c3[V.c3i][0]); return L; };
   const vEntry = () => entryOf(vLook(), V.s);
@@ -85,19 +88,25 @@ export function modaMenu(C, shop) {
       : 'Scegli un capo e te lo provi subito davanti allo specchio (←→ cambia colore, A e D o il mouse ti girano attorno). «Compra» lo tiene, uscendo senza comprare torni come prima. Quello che compri resta nel tuo guardaroba.', 11],
     caption: () => {
       if (page === 'cat') return CATN[slot];
-      if (page === 'ward') return 'Il tuo guardaroba';
+      if (page === 'ward') return 'Il tuo guardaroba'; if (page === 'tuta') return 'Tuta alare · ' + cap(TINTE[tc][0]);
       if (page === 'item') { const cn = colorName(V.s, V.id, vLook()[SLOTS[V.s].c]); return item(V.s, V.id).n + (cn ? ' · ' + cn : ''); }
       return 'Cosa vuoi provare?';
     },
-    hint: () => (page === 'item' ? '←→ colore · Invio conferma · A D gira · Esc indietro' : page === 'home' ? '↑↓ scegli · Invio apri · A D gira · Esc esci' : '↑↓ scegli e prova · Invio apri · A D gira · Esc indietro'),
+    hint: () => (page === 'item' || page === 'tuta' ? '←→ colore · Invio conferma · A D gira · Esc indietro' : page === 'home' ? '↑↓ scegli · Invio apri · A D gira · Esc esci' : '↑↓ scegli e prova · Invio apri · A D gira · Esc indietro'),
     back: () => { if (page === 'item') { page = 'cat'; return true; } if (page !== 'home') { page = 'home'; return true; } return false; },
     items() {
       const L = G.look, money = G.money;
       if (page === 'home') {
         const out = ST.map(({ s, ids }) => { const lo = Math.min(...ids.map((id) => price(shop, s, id))); return { id: 'cat:' + s, t: CATN[s], sub: names(ids, s) + ' · da ' + lo + ' €' }; });
+        if (TA) out.push({ id: 'tuta', t: 'Tuta alare', p: TA.ha ? 0 : ALI.prezzo, sub: TA.ha ? 'Ce l\'hai: qui le cambi colore' : 'Per planare dopo un lancio' });
         const n = W().length; out.push({ id: 'ward', t: 'Il tuo guardaroba', sub: n === 1 ? 'Un capo: lo rimetti gratis' : n + ' capi: li rimetti gratis' });
         out.push({ id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
         return out;
+      }
+      if (page === 'tuta') {
+        const ha = TA.ha, out = []; if (!ha) out.push({ id: 'ali', t: 'Compra', p: ALI.prezzo, sub: money < ALI.prezzo ? 'Non hai abbastanza soldi' : 'La trovi addosso a ogni lancio', off: money < ALI.prezzo });
+        else out.push({ id: 'tinta', t: tc === (TA.R.tinta | 0) ? 'È la tua' : 'Prendi questo colore', p: 0, sub: tc === (TA.R.tinta | 0) ? 'Scegli un altro colore' : 'Gratis', off: tc === (TA.R.tinta | 0) });
+        out.push({ id: 'back', t: 'Indietro', p: 0, sub: 'Le altre cose del negozio' }); return out;
       }
       if (page === 'cat') {
         const out = [], ids = (ST.find((q) => q.s === slot) || { ids: [] }).ids;
@@ -130,14 +139,14 @@ export function modaMenu(C, shop) {
     },
     // la riga scelta si prova subito (nelle pagine dei capi e del guardaroba)
     hover(it) {
-      const id = it ? it.id : '';
-      if (page === 'item') C.preview(vLook());
+      const id = it ? it.id : ''; if (TA) TA.prova(page === 'tuta' ? tc : -1);
+      if (page === 'item') C.preview(vLook()); else if (page === 'tuta') C.preview(tutaLook(G.look, tc));
       else if (id.startsWith('it:')) C.preview(vLookOf(variant(slot, id.slice(3))));
       else if (id.startsWith('w:')) C.preview(wearEntry(G.look, G.wardrobe[+id.slice(2)]));
       else if (id.startsWith('off:')) C.preview(bare(id.slice(4)));
       else C.preview(null);
     },
-    pal: () => (page === 'item' ? { list: item(V.s, V.id).c.map((q) => ({ c: q[0], n: cap(q[1]) })), sel: V.ci, pick: (i) => { V.ci = i; } } : null),
+    pal: () => (page === 'tuta' ? { list: TINTE.map((t) => ({ c: t[1], n: cap(t[0]) })), sel: tc, pick: (i) => { tc = i; } } : page === 'item' ? { list: item(V.s, V.id).c.map((q) => ({ c: q[0], n: cap(q[1]) })), sel: V.ci, pick: (i) => { V.ci = i; } } : null),
     key(c) { if (c === 'KeyA' || c === 'KeyQ') C.turn(0.4); else if (c === 'KeyD' || c === 'KeyE') C.turn(-0.4); },
     // inquadratura: il pezzo che si sta provando nelle pagine di un reparto,
     // tutto il corpo altrove (nel guardaroba le righe mescolano i reparti e
@@ -149,6 +158,12 @@ export function modaMenu(C, shop) {
     pick(it, M) {
       const [op, k] = it.id.split(':');
       if (op === 'cat') { page = 'cat'; slot = k; M.sel = 0; return; }
+      if (it.id === 'tuta') { page = 'tuta'; tc = TA.R.tinta | 0; M.sel = 0; return; }
+      if (it.id === 'ali') {   // (gt71)
+        if (TA.ha || G.money < ALI.prezzo) { C.flash('Non hai abbastanza soldi (' + ALI.prezzo + ' €)'); return; } TA.R.ha = 1; TA.R.tinta = tc; C.addMoney(-ALI.prezzo, 'tuta alare'); C.audio.cash(); G.st.clothes = (G.st.clothes || 0) + 1; C.talk(1.6); C.writeSave(); M.sel = 0;
+        C.help.tip('tuta0', C.touch ? 'La tuta alare è tua: buttati da un aereo o da un elicottero e in caduta libera tocca ALI.' : 'La tuta alare è tua: buttati da un aereo o da un elicottero e in caduta libera premi E.', 9); return;
+      }
+      if (it.id === 'tinta') { TA.R.tinta = tc; C.audio.pickup('arm'); C.talk(0.8); C.writeSave(); return; }
       if (it.id === 'ward') { page = 'ward'; M.sel = 0; return; }
       if (it.id === 'back') { page = page === 'item' ? 'cat' : 'home'; M.sel = 0; return; }
       if (op === 'it') { V = variant(slot, k); page = 'item'; M.sel = 0; return; }
@@ -165,7 +180,7 @@ export function modaMenu(C, shop) {
         C.help.tip('moda3', 'Comprato! Il capo è nel tuo guardaroba: in qualunque negozio di vestiti lo rimetti gratis, da «Il tuo guardaroba».', 8);
       }
     },
-    onClose() { C.preview(null); },
+    onClose() { C.preview(null); if (TA) TA.prova(-1); },
   };
   function vLookOf(v) { const keep = V; V = v; const L = vLook(); V = keep; return L; }
 }
@@ -174,6 +189,7 @@ export function modaMenu(C, shop) {
 export function modaInfo(def) {
   const L = ['Ci entri a piedi dalla porta: davanti allo specchio ti provi i capi prima di comprarli.'];
   for (const { s, ids } of stock(def)) L.push(CATN[s] + ': ' + ids.map((id) => item(s, id).n.toLowerCase() + ' ' + price(def, s, id) + ' €').join(', ') + '.');
+  if (CON_TUTA.has(def.k)) L.push(`Tuta alare: ${ALI.prezzo.toLocaleString('it-IT')} €.`);
   L.push('Quello che compri resta nel tuo guardaroba: in ogni negozio di vestiti lo rimetti gratis.');
   return { ty: modaType(def), L };
 }
