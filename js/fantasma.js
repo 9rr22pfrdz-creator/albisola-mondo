@@ -145,10 +145,10 @@ export class Fantasma {
     const ds = (X[0] - px) * Math.sin(X[3]) + (X[2] - pz) * Math.cos(X[3]); if (dt && Math.abs(ds) < 8) this.giro = (this.giro + ds / this.raggio) % GIRO; this.u.uGiro.value.set(this.giro, X[6]);
     this.G.position.set(X[0], X[1], X[2]); this.G.quaternion.setFromEuler(_e.set(X[4], X[3], X[5], 'YXZ')); this.sfuma(t >= T.t ? Math.max(0, 1 - (t - T.t) / 1.2) : 1);
   }
-  // quasi niente quando ci sei dentro o ce l'hai addosso alla camera, pieno da qualche metro in là; di notte più scuro
+  // quasi niente quando ci sei dentro o ce l'hai addosso alla camera, pieno da qualche metro in là; di notte più scuro. Le due ruote sono sottili: un po' più piene
   sfuma(k) {
     const S = this.H.car, c = this.H.camera.position, g = this.G.position, d = Math.hypot(g.x - S.x, g.y - S.y, g.z - S.z), q = Math.hypot(g.x - c.x, g.y + 0.7 - c.y, g.z - c.z);
-    const a = k * (0.1 + 0.9 * clamp((d - 2.5) / 6, 0, 1)) * clamp((d - 0.6) / 1.5, 0, 1) * clamp((q - 3) / 5, 0, 1) * clamp((VEDI - q) / 80, 0, 1); this.u.uA.value = a; this.d = d; const si = a > 0.01 && this.L[0].geometry !== this.g0; if (this.G.visible !== si) this.G.visible = si;
+    const a = k * (0.1 + 0.9 * clamp((d - 2.5) / 6, 0, 1)) * clamp((d - 0.6) / 1.5, 0, 1) * clamp((q - 3) / 5, 0, 1) * clamp((VEDI - q) / 80, 0, 1); this.u.uA.value = a * (VEHICLES[this.v] && VEHICLES[this.v].two ? 1.4 : 1); this.d = d; const si = a > 0.01 && this.L[0].geometry !== this.g0; if (this.G.visible !== si) this.G.visible = si;
     if (si && this.col) this.u.uCol.value.copy(this.col).multiplyScalar(0.35 + 0.65 * this.H.DN.level);
   }
   nascondi() { this.G.visible = false; this.T = null; this.quale = -1; }
