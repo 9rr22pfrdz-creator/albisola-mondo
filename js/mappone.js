@@ -101,7 +101,8 @@ export class Mappone {
     if (cat) { const i = this.C.findIndex((c) => c.id === cat); if (i >= 0) { this.apriMenu(i); this.fis = { c: i, t: -1 }; this.accendi(); this.va = null; const L = this.C[i].L, P = [px, pz]; for (const q of L) P.push(q.x, q.z); this.M3.inquadra(this, this.W, this.Ht, P, [40, 60, 50, this.lib + 30]); } }
     this.dV = this.ora = true;
   }
-  chiudi() { if (!this.open) return; this.open = false; this.M3.M.accendi(null); this.M3.chiudi(); this.el.classList.add('hide'); document.body.classList.remove('mappa'); this.K = {}; this.H.chiusa(this.dalMenu); this.dalMenu = false; }
+  chiudi() { if (!this.open) return; this.open = false; this.M3.M.accendi(null); this.M3.chiudi(); this.el.classList.add('hide'); document.body.classList.remove('mappa'); this.K = {}; this.fr = ''; this.P.ap = this.P.hov = false; this.ptrs.clear(); this.$.c.width = this.$.c.height = 1; this.W = 0; this.L = this.A = this.C = []; this.visti.length = 0;   // chiusa non tiene memoria
+    this.H.chiusa(this.dalMenu); this.dalMenu = false; }
   // qualcosa è cambiato da fuori (la mappa 3D è pronta, il percorso, il veicolo): si rifà al prossimo fotogramma
   tocca() { if (!this.open) return; if (this.M3.pronta) this.M3.apri(true); this.dV = this.dR = true; }
 
@@ -153,12 +154,12 @@ export class Mappone {
     const c = this.$.c.getContext('2d'), { W, Ht: H, dpr, s, o } = this, v = this.M3.v, V = this.visti; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); V.length = 0; const S = [], N = [], occ = [];
     for (const a of this.A) {
       const e = a.n || a.q, su = s >= a.s * (e.v > 0 ? 0.97 : 1) && s < a.b * (e.v > 0 ? 1 : 0.97); let al = e.v || 0; if (su ? al < 1 : al > 0) { al = e.v = this.ora ? +su : clamp(al + (su ? dt : -dt) / 0.16, 0, 1); if (al > 0 && al < 1) this.sfuma = true; } if (al <= 0 && !a.si) continue; v.aSchermo(a.x, a.z, o); const x = o[0], y = o[1]; if (x < -a.w || y < -20 || x > W + a.w || y > H + 24) continue;
-      if (a.n) { N.push([a.n, x, y, al]); if (al > 0.3) occ.push([x - a.w / 2, y - a.h / 2, x + a.w / 2, y + a.h / 2]); } else { a.q.X = x; a.q.Y = y; a.q.al = al; S.push(a.q); if (al > 0.5) occ.push([x - 15, y - 15, x + 15, y + 15]); if (al > 0.5 || a.si) V.push(a.q); }
+      if (a.n) { N.push([a.n, x, y, al]); if (al > 0.3) occ.push([x - a.w / 2, y - a.h / 2, x + a.w / 2, y + a.h / 2]); } else { a.q.X = x; a.q.Y = y; a.q.al = al; a.q.si = a.si; S.push(a.q); if (al > 0.5) occ.push([x - 15, y - 15, x + 15, y + 15]); if (al > 0.5 || a.si) V.push(a.q); }
     }
     if (this.M3.pronta) this.M3.M.scritte(c, v, { occupato: occ });
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; for (const [n, x, y, al] of N) { c.globalAlpha = al; c.font = n.f; c.lineWidth = n.r ? 3.5 : 4.5; c.strokeStyle = 'rgba(12,24,54,.82)'; c.strokeText(n.t, x, y); c.fillStyle = '#fff'; c.fillText(n.t, x, y); } c.globalAlpha = 1;
     S.sort((a, b) => a.Y - b.Y); const met = (q, k, al = 1) => { const l = 34 * k; c.globalAlpha = al; c.drawImage(this.bollo(q.ico, this.stile(q)), q.X - l / 2, q.Y - l / 2, l, l); c.globalAlpha = 1; };
-    for (const q of S) if (q.al < 1 && q.p > 0) { c.beginPath(); c.arc(q.X, q.Y, 4.2, 0, 7); c.fillStyle = '#f3f1ea'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = 'rgba(8,18,38,.9)'; c.stroke(); }   // accesi ma troppo fitti: un puntino
+    for (const q of S) if (q.si && q.al < 1 && q.p > 0) { c.beginPath(); c.arc(q.X, q.Y, 4.2, 0, 7); c.fillStyle = '#f3f1ea'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = 'rgba(8,18,38,.9)'; c.stroke(); }   // accesi ma troppo fitti: un puntino
     for (const q of S) if (q.al > 0 && q !== this.hov) met(q, (q.p > 0 ? 0.94 : 1.06) * (0.8 + 0.2 * q.al), q.al);
     for (const b of this.H.passaggi()) { v.aSchermo(b.x, b.z, o); c.beginPath(); c.arc(o[0], o[1], b.next ? 12 : 8, 0, 7); c.fillStyle = b.last ? '#fff' : '#f6c62f'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#081226'; c.stroke(); if (b.next) { c.fillStyle = '#081226'; c.font = '700 13px "GT Cifre",sans-serif'; c.fillText(String(b.n), o[0], o[1] + 1); } }   // in gara: i prossimi passaggi
     const h = this.hov; if (h) {

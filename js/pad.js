@@ -24,7 +24,7 @@ const SCHERMATE = {
   menu: { conferma: 'a', indietro: 'b', prec: 'lb', succ: 'rb', chiudi: 'start', scorri: 'R' },
   negozio: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
   officina: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
-  mappa: { muovi: 'L', conferma: 'a', segna: 'x', teletrasporto: 'y', indietro: 'b|start', zoomMeno: 'lt|lb', zoomPiu: 'rt|rb', centra: 'l3', vista3d: 'r3', categorie: 'su|giu|sx|dx', chiudi: 'vista' },   // (gt73) js/mappone.js
+  mappa: { muovi: 'L', conferma: 'a', segna: 'x', teletrasporto: 'y', indietro: 'b|start', zoomMeno: 'lt', zoomPiu: 'rt', centra: 'l3', vista3d: 'r3', categorie: 'su|giu', chiudi: 'vista' },   // (gt73) js/mappone.js
   foto: { muovi: 'L', guarda: 'R', scatta: 'a', indietro: 'b', nascondi: 'y', rimetti: 'x', zoomPiu: 'rt', zoomMeno: 'lt', alza: 'rb', abbassa: 'lb', vocePrec: 'su', voceSucc: 'giu', meno: 'sx', piu: 'dx', dritta: 'r3', chiudi: 'vista|start' },   // (gt71) modalità foto (js/foto.js)
   camera: { muovi: 'L', guarda: 'R', alza: 'rt', abbassa: 'lt', succ: 'rb', prec: 'lb', vieni: 'a', fine: 'b', mappa: 'vista', menu: 'start' },
 };
