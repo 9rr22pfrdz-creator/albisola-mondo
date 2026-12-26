@@ -302,7 +302,7 @@ export class Traffic {
       this.scene.add(m); return { m, colored, lamp };
     });
     const n = Math.max(2, Math.round(V.L / V.W / 0.75)), e = V.L / 2 - V.W / 2, offs = []; for (let i = 0; i < n; i++) offs.push(e - 2 * e * i / (n - 1));
-    sh = this.shapes[k] = { meshes, giro: perTraffico(vehTraffic(k)[0].geo).passo, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), L: V.L, W: V.W, offs };
+    sh = this.shapes[k] = { meshes, giro: perTraffico(vehTraffic(k)[0].geo).passo, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), usati: new Uint8Array(PER).fill(1), L: V.L, W: V.W, offs };
     this.made.push(sh); return sh;
   }
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
@@ -515,16 +515,15 @@ export class Traffic {
 
   // ---- chi ho davanti lungo il mio percorso: distanza libera, sua velocità nel mio verso
   lead(c, maxD) {
-    const o = this._o, sx = this.sx, sz = this.sz, stx = this.stx, stz = this.stz, sd = this.sd; let n = 0;
-    for (let d = c.L / 2 - 0.3; d < maxD && n < 48; d += d < 14 ? 1.5 : 3) { this.ahead(c, d, o); sx[n] = o.x; sz[n] = o.z; stx[n] = o.tx; stz[n] = o.tz; sd[n] = d; n++; }
-    let gap = 1e9, vl = 0, who = null; const far = (maxD + 9) * (maxD + 9);
-    for (const b of this.bod) {
-      if (b === c || b === c.skip) continue;
-      const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > far || Math.abs(b.y - c.y) > 3) continue;
+    const o = this._o, sx = this.sx, sz = this.sz, stx = this.stx, stz = this.stz, sd = this.sd, V = this._vic || (this._vic = []); let n = 0, gap = 1e9, vl = 0, who = null; const far = (maxD + 9) * (maxD + 9), A0 = c.route[0], diritto = !c.turn && !(A0.f & RB) && c.s + maxD < A0.L;
+    // prima chi c'è attorno (sul dritto, solo chi non è già dietro); se non c'è nessuno il percorso non serve guardarlo (gt72)
+    V.length = 0; for (const b of this.bod) { if (b === c || b === c.skip) continue; const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > far || b.y - c.y > 3 || b.y - c.y < -3 || diritto && dx * c.hx + dz * c.hz < -7) continue; V.push(b); }
+    if (V.length) for (let d = c.L / 2 - 0.3; d < maxD && n < 48; d += d < 14 ? 1.5 : 3) { this.ahead(c, d, o); sx[n] = o.x; sz[n] = o.z; stx[n] = o.tx; stz[n] = o.tz; sd[n] = d; n++; }
+    for (const b of V) {
       const npc = b.npc === true;
       if (npc && c.ghost > 0 && b.hx * c.hx + b.hz * c.hz < 0.6) continue;
-      const thr0 = c.W / 2 + b.r + 0.2, offs = b.offs;
-      scan: for (let k = 0; k < n; k++) {
+      const thr0 = c.W / 2 + b.r + 0.2, offs = b.offs, dm = Math.hypot(b.x - c.x, b.z - c.z) - thr0 - Math.abs(offs[0]) - Math.abs(offs[offs.length - 1]) - 1; let k = 0; while (k < n && sd[k] < dm) k++;   // i punti più vicini di così non lo possono toccare
+      scan: for (; k < n; k++) {
         const tx = stx[k], tz = stz[k], hd = b.hx * tx + b.hz * tz;
         const thr = npc && hd < -0.3 ? thr0 - 0.6 : thr0;   // chi viene incontro nella sua corsia non è un ostacolo
         for (let e = 0; e < offs.length; e++) {
@@ -1105,12 +1104,12 @@ export class Traffic {
         this._m.makeScale(0, 0, 0);
       }
       const sh = this.shapes[c.k]; if (!c.own) { if (c.x < sh.x0) sh.x0 = c.x; if (c.x > sh.x1) sh.x1 = c.x; if (c.y < sh.y0) sh.y0 = c.y; if (c.y > sh.y1) sh.y1 = c.y; if (c.z < sh.z0) sh.z0 = c.z; if (c.z > sh.z1) sh.z1 = c.z; }
-      for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
+      sh.usati[c.slot] = 1; for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
       if (night > 0.01 && !c.fly && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
     B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
     for (const sh of this.made) {
-      for (const slot of sh.free) for (const m of sh.meshes) if (slot < m.m.count) m.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0));   // posti liberi in mezzo: invisibili
+      for (const slot of sh.free) if (sh.usati[slot]) { sh.usati[slot] = 0; for (const m of sh.meshes) m.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0)); }   // posti liberi in mezzo: invisibili (scritti una volta sola)
       // (gt67) la sfera attorno alle sue auto: i tipi che stanno tutti alle spalle, o fuori dalla portata dell'ombra, non si disegnano. E si manda solo quello che c'è
       const dx = sh.x1 - sh.x0, dy = sh.y1 - sh.y0, dz = sh.z1 - sh.z0;
       for (const m of sh.meshes) {
