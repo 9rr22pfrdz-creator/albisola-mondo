@@ -37,10 +37,10 @@ export const COLONNA = {
   giro(c, b, A, asse, leftMax, rightMax) {
     const S = b.str, g = this._og, si = this._os, hw = this._ow, hl = this._ol, da = c.L / 2 + Math.max(0.2, g - 0.6), a = c.L / 2 + g + 2 * hl + 1.5; let esito = 0;
     if (S.hx === undefined) { S.hx = o.tx; S.hz = o.tz; } S.hl = hl; const la = o.tx * S.hx + o.tz * S.hz > 0 ? 1 : -1; if (la < 0) S.due = true; const alt = A.ml && leftMax < -3 ? 0.6 : 0;   // con due corsie nello stesso senso si va volentieri a sinistra
-    const sx = si - hw - c.W / 2, dx = si + hw + c.W / 2, prima = Math.abs(sx) - alt <= Math.abs(dx) ? 0 : 1;
+    const sx = si - hw - c.W / 2, dx = si + hw + c.W / 2, fl = S.fv === la ? S.fl : 0, fr = S.fv === la ? S.fr : 0, prima = Math.abs(sx) - alt <= Math.abs(dx) ? 0 : 1;
     for (let k = 0; k < 4; k++) {
-      const m = k < 2 ? 0.6 : 0.36, dest = (k + prima) % 2, lat = dest ? dx + m : sx - m; if (lat < leftMax || lat > rightMax) continue;
-      this._fm = 1; const posto = this.free(c, lat, da, a); this._fm = 0; if (!posto) continue;
+      const m = k < 2 ? 0.6 : 0.36, dest = (k + prima) % 2, lat = dest ? dx + m : sx - m; if (lat < leftMax - fl || lat > rightMax + fr) continue;
+      this._fm = 1; const posto = this.free(c, lat, da, a, 0, lat < leftMax || lat > rightMax); this._fm = 0; if (!posto) continue;
       const contro = !A.ow && asse + lat - c.W / 2 < -0.1; if (contro) { if (la > 0) S.su = this.t; else S.giu = this.t; if (S.turno !== la || S.al !== la && this.t - S.att < 0.4) { esito = 1; continue; } }
       this._fm = 2; this._fb = b; const via = this.free(c, lat, da, a, contro ? a + this.contro(A, g + 2 * hl) : 0); this._fm = 0; if (!via) { esito = 1; continue; }
       c.ovB = b; c.ovLat = lat; c.ovS = 0; c.ovG = true; c.ovW = contro; c.ovI = false; c.ovA = la; return 2;

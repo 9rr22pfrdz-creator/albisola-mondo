@@ -74,14 +74,14 @@ export function nasce(o, perche, F = formaDi(o)) {
   if (!R) { if (RIB.attivi.length >= MAX) return null; else R = new Corpo(); }
   const auto = o.S !== undefined && o.step !== undefined, S = auto ? o.S : null, m = auto ? S.m : o.m || F.m;
   R.F = F; R.o = o; R.auto = auto; R.m = m; R.im = 1 / m; if (Math.abs(m - F.m) > 1) { const k = F.m / m; R.F = F = { ...F, m, ix: F.ix * k, iy: F.iy * k, iz: F.iz * k }; }
-  const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), pit = auto ? o.pitch + o.bodyPitch : o.pitch !== undefined ? o.pitch : (o.pit || 0) + (o.bp || 0), rol = auto ? -clamp(-o.roll, -0.3, 0.3) + o.bodyRoll : o.roll !== undefined ? -(o.roll || 0) : (o.rol || 0) + (o.br || 0);
+  const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), pit = auto ? o.pitch + o.bodyPitch : o.pitch !== undefined ? o.pitch - (o.tuf || 0) : (o.pit || 0) + (o.bp || 0), rol = auto ? -clamp(-o.roll, -0.3, 0.3) + o.bodyRoll : o.roll !== undefined ? -(o.roll || 0) : (o.rol || 0) + (o.br || 0);
   R.q.setFromEuler(_e.set(-pit, o.yaw, -rol, 'YXZ')); assi(R); const y = o.y + (auto ? o.dS || 0 : 0);
   R.p[0] = o.x + R.R[3] * F.h; R.p[1] = y + R.R[4] * F.h; R.p[2] = o.z + R.R[5] * F.h; R.p0.set(R.p); R.q0.copy(R.q); R.buono.set(R.p);
   R.v[0] = auto ? fx * o.u + fz * o.v : o.vx || 0; R.v[2] = auto ? fz * o.u - fx * o.v : o.vz || 0; R.v[1] = auto ? clamp(o.vy || 0, -40, 20) : 0;
   if (auto && !o.air) R.v[1] = clamp(R.v[1], -3, 3);
   R.w[0] = 0; R.w[1] = auto ? o.r : o.w || 0; R.w[2] = 0;
   R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = R.ancT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.cop = R.regge = R.lato_ = false; R.pav = y; R.sol = 1e9; R.rz = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
-  R.yaw = o.yaw; R.o = o; R.W0 = o.W; o.rib = R; if (auto) { o.vy = 0; } else { o.vy = 0; o.balla = false; }
+  R.yaw = o.yaw; R.o = o; R.W0 = o.W; o.rib = R; o.vy = 0; if (!auto) { o.balla = false; if (o.tuf) o.tuf = 0; }
   RIB.attivi.push(R); RIB.nati++; RIB.perche[perche] = (RIB.perche[perche] || 0) + 1; mostra(R, 1); scrivi(R); return R;
 }
 // il corpo se ne va (rimessa sulle ruote, tolta, rimessa in strada)

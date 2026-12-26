@@ -16,7 +16,7 @@ export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
   assetta(c) {
     const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
-    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.gr = null; c.tol = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0;
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.gr = null; c.tol = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0; c.kt = c.mol ? 0.0085 * c.mol.kp : 0; c.kc = c.mol ? 0.0125 * c.mol.kr : 0;   // kt, kc: quanto si tuffa e si corica (rad per m/s²)
     c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
@@ -103,7 +103,7 @@ export const GUIDATORE = {
       c.yaw += dy; if (c.yaw > Math.PI) c.yaw -= 2 * Math.PI; else if (c.yaw < -Math.PI) c.yaw += 2 * Math.PI; fx = c.hx = Math.sin(c.yaw); fz = c.hz = Math.cos(c.yaw); c.x = rx + fx * c.bd; c.z = rz + fz * c.bd;
       if (!this.avanza(c, ds)) return;
     }
-    if (!c.two && !c.bici) c.roll = (c.roll || 0) + (clamp(-v * v * Math.tan(c.gs) / c.wb * (c.big ? 0.014 : 0.009), -0.045, 0.045) - (c.roll || 0)) * Math.min(1, dt * 4);   // la scocca si inclina appena in fuori
+    if (!c.two && !c.bici) c.roll = (c.roll || 0) + (clamp(-v * v * Math.tan(c.gs) / c.wb * c.kc, -0.045, 0.045) - (c.roll || 0)) * Math.min(1, dt * 4);   // la scocca si inclina appena in fuori, secondo le sue molle
     const p = this.aggancia(c); if (c.rientro && Math.abs(c.lat - c.latP) < 0.4 && Math.abs(c.lat - c.latT) < 0.6) c.rientro = false; this.quota(c, dt, p, ds);
   },
   // il conto dei metri lungo il percorso, da un tratto all'incrocio e al tratto dopo. false: la strada è finita

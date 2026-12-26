@@ -226,11 +226,14 @@ function matrice(x, y, z, yaw, p, r) {   // come rotation (-p, yaw, -r) 'YXZ' di
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(-p), sx = Math.sin(-p), cz = Math.cos(-r), sz = Math.sin(-r), M = M16;
   M[0] = cy * cz + sy * sx * sz; M[1] = cx * sz; M[2] = cy * sx * sz - sy * cz; M[3] = sy * sx * cz - cy * sz; M[4] = cx * cz; M[5] = sy * sz + cy * sx * cz; M[6] = sy * cx; M[7] = -sx; M[8] = cy * cx; M[9] = x; M[10] = y; M[11] = z;
 }
+function corpo(R) {   // (gt72) un'auto che rotola o sta lì rovesciata: com'è davvero, non dritta sulle ruote
+  const { x, y, z, w } = R.quat, p = R.pos, M = M16; M[0] = 1 - 2 * (y * y + z * z); M[1] = 2 * (x * y + z * w); M[2] = 2 * (x * z - y * w); M[3] = 2 * (x * y - z * w); M[4] = 1 - 2 * (x * x + z * z); M[5] = 2 * (y * z + x * w); M[6] = 2 * (x * z + y * w); M[7] = 2 * (y * z - x * w); M[8] = 1 - 2 * (x * x + y * y); M[9] = p.x; M[10] = p.y; M[11] = p.z;
+}
 const VEI = -1000000, OGG = -1;   // di chi è un candidato: >= 0 blocco, sotto oggetto o veicolo
 function veicolo(Z, w, b, R, ox, oy, oz, car) {   // b: un cerchio di world.dyn o dynT; o: la scheda del veicolo di chi è
   const o = b.o; if (!o || o === Z.vis || Math.abs(b.c[0] - ox) > R + 9 || Math.abs(b.c[1] - oz) > R + 9 || Math.abs(b.y0 - oy) > R + 9) return; Z.vis = o;
   const k = o.M ? o.M.veh : o.k, L = w.formaVeicolo && w.formaVeicolo(k); if (!L || (o.M && o.M === Z.mio)) return; const i = Z.X.indexOf(o) < 0 ? Z.X.push(o) - 1 : Z.X.indexOf(o);
-  const g = o.M && o.M.group && o.M.group.matrix, e = g && g.elements; if (e) { o.M.group.updateMatrix(); const M = M16; M[0] = e[0]; M[1] = e[1]; M[2] = e[2]; M[3] = e[4]; M[4] = e[5]; M[5] = e[6]; M[6] = e[8]; M[7] = e[9]; M[8] = e[10]; M[9] = e[12]; M[10] = e[13]; M[11] = e[14]; } else matrice(o.x, o.y, o.z, o.yaw, o.pitch || 0, 0);
+  const g = o.M && o.M.group && o.M.group.matrix, e = g && g.elements; if (e) { o.M.group.updateMatrix(); const M = M16; M[0] = e[0]; M[1] = e[1]; M[2] = e[2]; M[3] = e[4]; M[4] = e[5]; M[5] = e[6]; M[6] = e[8]; M[7] = e[9]; M[8] = e[10]; M[9] = e[12]; M[10] = e[13]; M[11] = e[14]; } else if (o.rib) corpo(o.rib); else matrice(o.x, o.y, o.z, o.yaw, o.pitch || 0, 0);
   inPosa(L.P, L.n, ox, oy, oz, Z, VEI - i);
 }
 // Muove il velivolo dalla posa del passo prima a quella di adesso e dice che cosa ha toccato. Contatti in Z.t (Z.n): parte, normale verso il

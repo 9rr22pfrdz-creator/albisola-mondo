@@ -75,12 +75,19 @@ export const MANOVRE = {
   // indietro oltre l'inizio della svolta: di nuovo prima della linea, e quell'uscita la si evita
   rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; if (c.tre !== null) { if (T === c.tre.T2 && !T.n.junc) c.ku = c.tre.km; else { c.tre = null; c.ku = 0; } } if (T.n.junc) { c.evita = T.B; c.route.length = 0; c.route.push(A); c.back = Math.min(c.back, 0.6); } c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; A.cars.push(c); this.tA.push(A); },
   // la svolta T è sbarrata da qualcosa che non se ne andrà da solo?
-  sbarrata(c, T) {
-    const x = T.X[4], z = T.Z[4], o = this._o; for (const b of this.fissi) {
-      if (b === c || Math.abs(b.x - x) + Math.abs(b.z - z) > T.len + 14 || Math.abs(b.y - c.y) > 3) continue; const t = c.W / 2 + b.r + 0.15;
-      for (let k = 0; k < 9; k++) for (const e of b.offs) if ((b.x + b.hx * e - T.X[k]) ** 2 + (b.z + b.hz * e - T.Z[k]) ** 2 < t * t) return true;
-      for (let d = 1; d < c.L + 2.5; d += 1) { this.net.corsia(T.B, T.B.c0 + d, 0, o); for (const e of b.offs) if ((b.x + b.hx * e - o.x) ** 2 + (b.z + b.hz * e - o.z) ** 2 < t * t) return true; }   // o subito dopo, dove non c'è posto per aggirarla
+  // lat: passandoci scostati di tanto. Restituisce che cosa, o null
+  sbarrata(c, T, lat = 0) {
+    const x = T.X[4], z = T.Z[4], o = this._o, n = this.net; for (const b of this.fissi) {
+      if (b === c || Math.abs(b.x - x) + Math.abs(b.z - z) > T.len + 14 || Math.abs(b.y - c.y) > 3) continue; const t = (c.W / 2 + b.r + (lat ? 0.45 : 0.15)) ** 2;
+      for (let k = 0; k < 9; k++) { if (lat) n.tpos(T, T.len * k / 8, lat, o); else { o.x = T.X[k]; o.z = T.Z[k]; } for (const e of b.offs) if ((b.x + b.hx * e - o.x) ** 2 + (b.z + b.hz * e - o.z) ** 2 < t) return b; }
+      for (let d = 1; d < c.L + 2.5; d += 1) { n.corsia(T.B, T.B.c0 + d, lat, o); for (const e of b.offs) if ((b.x + b.hx * e - o.x) ** 2 + (b.z + b.hz * e - o.z) ** 2 < t) return b; }   // o subito dopo, dove non c'è posto per aggirarla
     }
+    return null;
+  },
+  // in mezzo all'incrocio c'è b, ma di fianco ci si passa (gt72)? Il primo ci pensa qualche secondo, chi viene dopo ha visto fare
+  scostato(c, T, b) {
+    if (c.sba < (this.t - (b.scoT || -99) < 25 ? 0.8 : 4)) return false; const A = T.A, q = this.net.asse(A, A.L - A.c1), h = Math.min(A.hw, T.B.hw) - c.W / 2;
+    for (let k = 1; k <= 5; k++) for (let e = -1; e < 2; e += 2) { const l = e * k * 0.7; if (l < -h - q || l > h + 0.45 - q || this.sbarrata(c, T, l)) continue; b.scoT = this.t; return true; }
     return false;
   },
   // dietrofront appena la strada è libera dietro e dall'altra parte

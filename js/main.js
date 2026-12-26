@@ -3173,7 +3173,7 @@ function cityLights(cam = camera) {   // cam: anche quelle della vista dalle fin
     world.lampsNear(cx, cz, 95, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d));
     CAMPI.lampade(cx, cz, (x, y, z, R, I, d) => add(x, y, z, R, I, WARM, d * 0.8));   // (gt59 campo)
     if (OPT.traffic !== 'off') for (const c of traffic.cars) {
-      if (c.dead || c.fly || c.burn || c.wreck) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
+      if (c.dead || c.fly || c.burn || c.wreck || c.rib) continue; const d = Math.hypot(c.x - cx, c.z - cz); if (d > 70) continue;
       const f = c.L / 2 + 4; add(c.x + Math.sin(c.yaw) * f, c.y + 2.2, c.z + Math.cos(c.yaw) * f, 11, 0.6, HEAD, d * 1.25 + 4);
     }
     RESCUE.lights(add, ST.t, cp);
