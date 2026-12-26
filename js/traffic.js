@@ -580,7 +580,7 @@ export class Traffic {
         if (b === c || Math.abs(b.y - c.y) > 3) continue;
         if (this._fm && b.npc && !b.free && !b.park && !b.fled && (this._fm === 1 || b.strB === this._fb || b.hx * o.tx + b.hz * o.tz > 0.3)) continue;   // js/colonna.js: solo ciò che non si muoverà, oppure anche chi viene incontro
         if (d >= to && !((b.v > 1 || this._fm === 2 && b.npc && d < to + 14) && b.hx * o.tx + b.hz * o.tz < -0.3)) continue;
-        const thr = c.W / 2 + b.r + 0.4;
+        const thr = c.W / 2 + b.r + (b.walker && c.block < 9 ? 0.85 : 0.4);   // da una persona si passa più larghi
         for (let e = 0; e < b.offs.length; e++) { const ax = b.x + b.hx * b.offs[e] - o.x, az = b.z + b.hz * b.offs[e] - o.z; if (ax * ax + az * az < thr * thr) return false; }
       }
       if (d < muri && (this.solid(o.x, o.z, o.y, c.W / 2 + 0.1) || Math.abs(this.world.surfaceAt(o.x, o.z, o.y + 0.5) - o.y) > 1)) return false;   // né una scarpata o un monte accanto alla strada
@@ -978,7 +978,9 @@ export class Traffic {
     c.ovT -= dt;
     // chi mi sta davanti deve arretrare per girare attorno a qualcosa e non ha posto: arretro io, e così via lungo la fila (gt60)
     if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); if (!(c.back > 0)) c.back = 5.5 - gap; }
-    if (still && !who.npc && !who.corpse && c.block > 4.5 && c.honk <= 0) { this.honk(c); c.honk = 14 + Math.random() * 14; }
+    if (still && !who.npc && !who.corpse && c.block > (who.walker ? 2.4 : 4.5) && c.honk <= 0 && !(who.walker && this.t - (who.suona || -99) < 22)) { who.suona = this.t; this.honk(c); c.honk = 14 + Math.random() * 14; }
+    // chi ciondola in mezzo alla strada (gt72): si aspetta, un colpetto di clacson, poi gli si passa accanto larghi e a passo d'uomo; chi segue ha già visto e aspetta meno
+    const uomo = still && !!who.walker && !pan; if (uomo && c.block > 3.2) who.lento = this.t;
     // un ostacolo che non se ne andrà (gt72, js/colonna.js): il primo lo guarda un momento, chi segue lo sa già e si allarga da lontano
     let turno = 0; if (this.fissi.length) {
       const l = this.lascia(c); if (l < stopD) stopD = l;
@@ -991,8 +993,9 @@ export class Traffic {
       }
       turno = c.ovB ? 0 : c.ovQ || 0; if (turno === 1) { const b = this.davanti(c, 42), l = b && b.str ? this.riga(c, b) : 1e9; if (l < stopD) stopD = l; }
     }
+    if (c.ovB && c.ovB.walker && !pan) v0 = Math.min(v0, 2.6);
     if (c.ovB && c.ovG) v0 = Math.min(v0, this.segue(c, A0, fr2)); if (!c.ovB) { c.ovG = false; c.ovD = 0; } if (c.strR !== null && !c.ovB) this.torna(c);
-    if (still && turno !== 1 && c.block > (who.walker && !pan ? 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
+    if (still && turno !== 1 && c.block > (uomo ? this.t - (who.lento || -99) < 5 ? 1.4 : 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
       c.ovT = pan ? 0.4 : 1;
       // il passaggio più vicino alla mia linea che sia libero lungo il percorso vero (curve comprese); dal lato dove l'ostacolo sporge meno
       const first = (who.z - c.z) * c.hx - (who.x - c.x) * c.hz > 0 ? -1 : 1;
@@ -1013,7 +1016,7 @@ export class Traffic {
       if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
     }
     if (c.vuoi > 0 && !c.ovB) stopD = Math.min(stopD, 0.1);
-    if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > 4) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
+    if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > (uomo ? 1.4 : 4)) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
     if (c.ovB) {
       const b = c.ovB, rel = (b.x - c.x) * c.hx + (b.z - c.z) * c.hz;
       if (rel < -(c.L / 2 + b.L / 2 + 0.8) || rel > 45 || (b.v > 2.5 && !b.bici) || b.dead || b.fly || this.bod.indexOf(b) < 0) { c.ovB = null; c.ovLat = 0; c.rv = 0; }
