@@ -14,6 +14,7 @@ const CP = 800, TP = 20;                              // lato di un pezzo (strad
 const NOTTE = [0.066, 0.094, 0.205];
 const GRID = 50;                                      // indice dei palazzi, per il cursore
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
+const cx16 = (v) => (v < 0 ? 0 : v > 65535 ? 65535 : v) + 0.5;   // chi sta fuori dal mondo si ferma al bordo (sfuma nel blu), non rientra dall'altra parte
 export const impronta = (s) => { let c = -1; for (let q = 0; q < s.length; q++) c = crcT[(c ^ s.charCodeAt(q)) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; };   // id di un palazzo -> quello di data/lontano.bin
 // tipi di pezzo (4 bit): colore di pareti e tetti
 export const TIPO = { normale: 0, entra: 1, acceso: 2, scelto: 3, molo: 4, pila: 5, via: 15 };
@@ -100,10 +101,11 @@ const VIA_F = FS + `flat in vec3 vL; in vec2 vU; in vec2 vP; in float vM; flat i
 void main() {
   float u = vU.x, d = length(vec2(max(max(-u, u - vL.x), 0.0), vU.y)), aa = vM * 0.75, a = 1.0 - smoothstep(vL.y - aa, vL.y + aa, d); vec3 c = cA.rgb; float gal = step(0.5, vR);
   if (uModo > 0.5 && uModo < 1.5) {   // manto: chiaro quello comune, giallo tenue quello delle vie principali, con le corsie da vicino
-    c = vT < 2.5 ? cV[2] : vT < 3.5 ? cV[1] : cV[0];
+    c = vT < 1.5 ? cV[5] * 1.18 : vT < 2.5 ? cV[2] : vT < 3.5 ? cV[1] : cV[0];
     if (vT > 6.5 && vT < 12.5) { float n = max(1.0, floor(vL.z / 1.75 + 0.35)), f = fract((vU.y / vL.z * 0.5 + 0.5) * n), s = vL.z * 2.0 / n, w = clamp(aa / s, 0.0, 0.5), b = smoothstep(0.17 - w, 0.17 + w, f) * (1.0 - smoothstep(0.83 - w, 0.83 + w, f)); c = mix(mix(cV[3], cV[4], 0.6), mix(cV[3], cV[4], b), smoothstep(1.3, 0.4, vM)); }
-    if (vT < 2.5) a *= 0.75; if (vT < 3.5) a *= clamp(1.5 - vM * 0.16, 0.25, 1.0);
+    if (vT > 1.5 && vT < 2.5) a *= 0.75; if (vT < 3.5) a *= clamp(1.5 - vM * 0.16, 0.25, 1.0);
   }
+  if (uModo > 0.1 && uModo < 0.5) a *= step(0.0, u) * step(u, vL.x);   // bordi, fianchi e ombre dei ponti finiscono netti: niente mezzelune dove il ponte tocca terra
   if (uModo > 1.5 && uModo < 2.5) {   // binari: una riga scura, da vicino le traversine
     float t = abs(fract(u / 4.0) - 0.5) * 4.0, w = smoothstep(0.9, 0.35, vM); a *= mix(1.0, max(1.0 - smoothstep(0.35, 0.35 + vM, abs(abs(vU.y) - 0.55) ), 1.0 - smoothstep(0.35, 0.35 + vM, t)), w); }
   if (uModo > 2.5 && vK < uDa) discard;   // percorso già fatto
@@ -145,10 +147,10 @@ const DISCO_F = `precision highp float; in vec2 vU; out vec4 col; uniform sample
 
 const rgb = (h) => new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255);
 export const COLORI = {
-  suolo: { terra: 0xb9bec9, piazza: 0xc4c8d2, prato: 0x9fc4a0, bosco: 0x7fb08e, campi: 0xbcc999, sabbia: 0xe6d3a0, largo: 0x3796b5, sotto: 0x429fbd, basso: 0x7cc3d6, fiume: 0x4aa5c1 },
-  vie: { comune: 0xe2e2ea, minore: 0xd6d7e0, sterrata: 0xd5cfc0, chiara: 0xebead9, gialla: 0xe6d6a0, orlo: 0x7d869c },
+  suolo: { terra: 0xb9bfc8, piazza: 0xc6cad2, prato: 0xa3c9a8, bosco: 0x84b597, campi: 0xbccaa0, sabbia: 0xe4d6a6, largo: 0x409eba, sotto: 0x4aa7c2, basso: 0x80c8da, fiume: 0x54abc5 },
+  vie: { comune: 0xe4e4eb, minore: 0xd8d9e1, sterrata: 0xd5cfc0, chiara: 0xebead9, gialla: 0xe6d6a0, orlo: 0x7d869c },
   // parete e tetto: normale, dove si entra, acceso, scelto, molo, pilone
-  palazzi: [0x9db1d3, 0xb4c5e1, 0x7189b9, 0x8aa1cc, 0x5f7fd0, 0x7f9ee6, 0xe8eefc, 0xffffff, 0xa9adb8, 0xc3c6cf, 0xb3b6c2, 0xc9ccd6],
+  palazzi: [0xa3b4cd, 0xb7c7dd, 0x7a90b5, 0x90a6c8, 0x5f7fd0, 0x7f9ee6, 0xe8eefc, 0xffffff, 0xa9adb8, 0xc3c6cf, 0xb3b6c2, 0xc9ccd6],
   percorso: 0x8a3ffc,
 };
 
@@ -165,7 +167,7 @@ export class Mappa3D {
     this.tr = { tA: { value: null }, tB: { value: null }, tC: { value: null }, uMis: { value: new THREE.Vector4() }, cT: { value: [S.terra, S.piazza, S.prato, S.bosco, S.campi, S.sabbia, S.largo, S.sotto, S.basso, S.fiume, 0, 0].map(rgb) } }; const cP = { value: [...COLORI.palazzi, 0, 0].map(rgb) };
     const M = this.mat = {
       suolo: mat('suolo', SUOLO_V, SUOLO_F, this.tr, pieno), binari: via('binari', 2, [0, 0, 0, 30], 0x8d95a8, 0.8), orlo: via('orlo vie', 0, [1.1, 0, 0, 30], W.orlo, 0.34), minori: via('vie', 1, [0, 0, 0, 30], 0, 1), maggiori: via('vie grandi', 1, [0, 0, 0, 30], 0, 1),
-      ombraP: via('ombra ponti', 0, [0, 0, 1, 26], 0x1c2f52, 0.24), fianchi: via('fianchi ponti', 0, [0.3, 2.2, 0, 4], 0x8f97ab, 1), ponti: via('ponti', 1, [0, 0, 0, 5], 0, 1), orloP: via('orlo ponti', 0, [0.9, 0, 0, 4.5], W.orlo, 0.5),
+      ombraP: via('ombra ponti', 0.2, [0, 0, 1, 26], 0x1c2f52, 0.24), fianchi: via('fianchi ponti', 0.2, [0.3, 2.2, 0, 4], 0x8f97ab, 1), ponti: via('ponti', 1, [0, 0, 0, 5], 0, 1), orloP: via('orlo ponti', 0.2, [0.9, 0, 0, 4.5], W.orlo, 0.5),
       percB: via('bordo percorso', 3, [2.2, 0, 0, 32], 0x2b1466, 1), perc: via('percorso', 3, [0, 0, 0, 33], COLORI.percorso, 1), percS: via('percorso dietro', 3, [0, 0, 0, 0], COLORI.percorso, 0.5, { depthWrite: false, depthTest: false }),
       ombre: mat('ombre', ORLO_V, ORLO_F, { uOmbra: { value: 0.62 }, cA: { value: v4(0x2a3658, 0.17) } }, vel), muri: mat('muri', MURO_V, MURO_F, { cP }, pieno), tetti: mat('tetti', TETTO_V, TETTO_F, { cP }, pieno), orli: mat('orli', ORLO_V, ORLO_F, { uOmbra: { value: 0 }, cA: { value: v4(0x4d5f8c, 0.5) } }, vel), luoghi: mat('luoghi', LUOGO_V, LUOGO_F, {}, pieno),
     };
@@ -215,8 +217,8 @@ export class Mappa3D {
     let e = 0, v = 0, t = 0; const pz = Array.from({ length: this.ncx * this.ncz }, () => []); const E0 = new Uint32Array(nb), V0 = new Uint32Array(nb), T0 = new Uint32Array(nb);
     for (let q = 0; q < nb; q++) { E0[q] = e; V0[q] = v; T0[q] = t; const W = bf[q * 6 + 2]; pz[this.pezzo(bf[q * 6] + W * ring[e * 2] / 255, bf[q * 6 + 1] + W * ring[e * 2 + 1] / 255)].push(q); e += bn[q * 8 + 2]; v += bn[q * 8 + 3]; t += bn[q * 8 + 4]; }
     const moli = this.moli(S), pile = this.pile(S), nm = moli.lati + pile.length * 4, L = new Uint16Array((e + nm) * 8), R = B.rx = new Float32Array(e * 2), VT = new Uint16Array((v + moli.vert) * 4), IT = new Uint32Array(t * 3 + moli.tri); let o = 0, w = 0, k = 0; const tl = [], tt = [];
-    this.LM = L; this.VTM = VT; this.primo = { l: B.ld, v: B.vd }; const lato = (x0, z0, x1, z1, y0, g, h, tp) => { const c = o * 8; L[c] = (x0 - this.x0) / Q + 0.5; L[c + 1] = (z0 - this.z0) / Q + 0.5; L[c + 2] = (x1 - this.x0) / Q + 0.5; L[c + 3] = (z1 - this.z0) / Q + 0.5; L[c + 4] = (y0 + Y0) / QY; L[c + 5] = (g + Y0) / QY; L[c + 6] = 0; L[c + 7] = tp * 4096 + Math.min(4095, Math.max(0, h) * 20); o++; };
-    const vert = (x, z, g, h, tp) => { const c = w * 4; VT[c] = (x - this.x0) / Q + 0.5; VT[c + 1] = (z - this.z0) / Q + 0.5; VT[c + 2] = (g + Y0) / QY; VT[c + 3] = tp * 4096 + Math.min(4095, Math.max(0, h) * 20); return w++; };
+    this.LM = L; this.VTM = VT; this.primo = { l: B.ld, v: B.vd }; const lato = (x0, z0, x1, z1, y0, g, h, tp) => { const c = o * 8; L[c] = cx16((x0 - this.x0) / Q); L[c + 1] = cx16((z0 - this.z0) / Q); L[c + 2] = cx16((x1 - this.x0) / Q); L[c + 3] = cx16((z1 - this.z0) / Q); L[c + 4] = (y0 + Y0) / QY; L[c + 5] = (g + Y0) / QY; L[c + 6] = 0; L[c + 7] = tp * 4096 + Math.min(4095, Math.max(0, h) * 20); o++; };
+    const vert = (x, z, g, h, tp) => { const c = w * 4; VT[c] = cx16((x - this.x0) / Q); VT[c + 1] = cx16((z - this.z0) / Q); VT[c + 2] = (g + Y0) / QY; VT[c + 3] = tp * 4096 + Math.min(4095, Math.max(0, h) * 20); return w++; };
     this.gr = new Map(); let fatti = 0;
     for (let p = 0; p < pz.length; p++) {
       const l0 = o, i0 = k;
@@ -272,14 +274,18 @@ export class Mappa3D {
       }
       V.push(via); if (!(++fatti % 500)) yield;
     }
+    // ponti che non sono nella rete delle auto: ferrovia e passerelle, dagli impalcati di data/lontano.bin
+    { const S = F.S; let o = 0; for (let q = 0; q * 6 < S.brn.length; q++) { const m = S.brn[q * 6 + 2], fl = S.brn[q * 6 + 4] & 1, np = S.brn[q * 6 + 5], A = S.brp.subarray(o, o + m * 3), w = S.brf[q * 2], c = Math.floor(m / 2) * 3; o += (m + np) * 3;
+      if (!fl) { let su = false; for (let i = -1; i <= 1 && !su; i++) for (let j = -1; j <= 1 && !su; j++) for (const s of this.pg.get((Math.floor(A[c] / 20) + i) * 4096 + Math.floor(A[c + 2] / 20) + j) || []) if (segm(A[c], A[c + 2], s.x0, s.z0, s.x1, s.z1) < 3) { su = true; break; } if (su || w > 4.5) continue; }
+      for (let i = 1; i < m; i++) { const [x0, h0, z0, x1, h1, z1] = A.subarray(i * 3 - 3, i * 3 + 3), g0 = this.quota(x0, z0), g1 = this.quota(x1, z1), a0 = Math.max(0, h0 - vero(x0, z0)), a1 = Math.max(0, h1 - vero(x1, z1)); seg[2].push({ x0, z0, x1, z1, y0: g0 + a0, y1: g1 + a1, h0: a0, h1: a1, hw: w / 2 + 0.3, r: fl ? 1 : 3, fl: 0 }); } } }
     const [a, b, c] = seg.map((s) => this.nastri(s)); yield;
     this.strato('orloA', 2, this.mat.orlo, a.att, null, a.tr, true); this.strato('orloB', 2, this.mat.orlo, b.att, null, b.tr, true); this.strato('vieA', 3, this.mat.minori, a.att, null, a.tr, true); this.strato('vieB', 4, this.mat.maggiori, b.att, null, b.tr, true);
     this.strato('ombraP', 5, this.mat.ombraP, c.att, null, c.tr, true); this.strato('fianchi', 13, this.mat.fianchi, c.att, null, c.tr, true); this.strato('orloP', 14, this.mat.orloP, c.att, null, c.tr, true); this.strato('ponti', 15, this.mat.ponti, c.att, null, c.tr, true);
     this.VG = new Map(); V.forEach((r, i) => { for (let gi = Math.floor(r.b[0] / 400); gi <= Math.floor(r.b[2] / 400); gi++) for (let gj = Math.floor(r.b[1] / 400); gj <= Math.floor(r.b[3] / 400); gj++) { const k = gi * 4096 + gj, l = this.VG.get(k); if (l) l.push(i); else this.VG.set(k, [i]); } }); yield;
   }
   nastri(S) {   // tratti -> vettore compatto ordinato per pezzo, dentro ogni pezzo dalle vie minori alle maggiori
-    for (const s of S) s.p = this.pezzo((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2); S.sort((a, b) => a.p - b.p || a.r - b.r); const D = new ArrayBuffer(S.length * 20), U = new Uint16Array(D), I = new Int16Array(D), tr = Array.from({ length: this.ncx * this.ncz }, () => [0, 0]);
-    S.forEach((s, q) => { const c = q * 10; U[c] = (s.x0 - this.x0) / Q + 0.5; U[c + 1] = (s.z0 - this.z0) / Q + 0.5; U[c + 2] = (s.x1 - this.x0) / Q + 0.5; U[c + 3] = (s.z1 - this.z0) / Q + 0.5; U[c + 4] = (s.y0 + Y0) / QY; U[c + 5] = (s.y1 + Y0) / QY; U[c + 6] = s.hw * 20; U[c + 7] = s.r + 16 * s.fl; U[c + 8] = Math.max(0, s.h0) / QY; U[c + 9] = s.h1 / QY; const t = tr[s.p]; if (!t[1]) t[0] = q; t[1]++; }); void I;
+    for (const s of S) s.p = this.pezzo((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2); S.sort((a, b) => a.p - b.p || a.r - b.r); const D = new ArrayBuffer(S.length * 20), U = new Uint16Array(D), tr = Array.from({ length: this.ncx * this.ncz }, () => [0, 0]);
+    S.forEach((s, q) => { const c = q * 10; U[c] = cx16((s.x0 - this.x0) / Q); U[c + 1] = cx16((s.z0 - this.z0) / Q); U[c + 2] = cx16((s.x1 - this.x0) / Q); U[c + 3] = cx16((s.z1 - this.z0) / Q); U[c + 4] = (s.y0 + Y0) / QY; U[c + 5] = (s.y1 + Y0) / QY; U[c + 6] = s.hw * 20; U[c + 7] = s.r + 16 * s.fl; U[c + 8] = Math.max(0, s.h0) / QY; U[c + 9] = s.h1 / QY; const t = tr[s.p]; if (!t[1]) t[0] = q; t[1]++; });
     const ib = new THREE.InstancedInterleavedBuffer(U, 10, 1); return { att: { a: [ib, 4, 0], b: [ib, 4, 4], k: [ib, 2, 8] }, tr };
   }
   binari(L) { const S = []; for (const p of L) for (let i = 2; i < p.length; i += 2) S.push({ x0: p[i - 2], z0: p[i - 1], x1: p[i], z1: p[i + 1], y0: this.quota(p[i - 2], p[i - 1]), y1: this.quota(p[i], p[i + 1]), h0: 0, h1: 0, hw: 1.2, r: 1, fl: 0 }); const a = this.nastri(S); this.strato('binari', 1, this.mat.binari, a.att, null, a.tr, true); }
@@ -289,7 +295,7 @@ export class Mappa3D {
   percorso(P, da = 0, a = null) {
     const N = this.leggera ? 2500 : 5000; if (!this.pr) { const U = new Uint16Array(N * 8), K = new Float32Array(N * 2), ib = new THREE.InstancedInterleavedBuffer(U, 8, 1), ik = new THREE.InstancedInterleavedBuffer(K, 2, 1); ib.setUsage(THREE.DynamicDrawUsage); ik.setUsage(THREE.DynamicDrawUsage); this.pr = { U, K, ib, ik, P: null, S: [['percB', 7], ['perc', 8], ['percS', 20]].map(([n, o]) => this.strato(n, o, this.mat[n], { a: [ib, 4, 0], b: [ib, 4, 4], k: [ik, 2, 0] }, null, [[0, 1]], true)) }; for (const s of this.pr.S) { s.tutto.geometry.instanceCount = 0; s.fisso = true; } }
     const R = this.pr; this.mat.perc.uniforms.uDa.value = this.mat.percB.uniforms.uDa.value = this.mat.percS.uniforms.uDa.value = da; if (P === R.P && (a ? a.x : null) === R.ax) return; R.P = P; R.ax = a ? a.x : null; let n = 0;
-    if (P && P.length >= 4) { let L = 0, y0 = this.quotaVia(P[0], P[1]); const metti = (x0, z0, x1, z1, y1, hw) => { const d = Math.hypot(x1 - x0, z1 - z0), c = n * 8, U = R.U; U[c] = (x0 - this.x0) / Q; U[c + 1] = (z0 - this.z0) / Q; U[c + 2] = (x1 - this.x0) / Q; U[c + 3] = (z1 - this.z0) / Q; U[c + 4] = (y0 + Y0) / QY; U[c + 5] = (y1 + Y0) / QY; U[c + 6] = hw * 20; U[c + 7] = 7; R.K[n * 2] = L; L += d; R.K[n * 2 + 1] = L; y0 = y1; n++; };
+    if (P && P.length >= 4) { let L = 0, y0 = this.quotaVia(P[0], P[1]); const metti = (x0, z0, x1, z1, y1, hw) => { const d = Math.hypot(x1 - x0, z1 - z0), c = n * 8, U = R.U; U[c] = cx16((x0 - this.x0) / Q); U[c + 1] = cx16((z0 - this.z0) / Q); U[c + 2] = cx16((x1 - this.x0) / Q); U[c + 3] = cx16((z1 - this.z0) / Q); U[c + 4] = (y0 + Y0) / QY; U[c + 5] = (y1 + Y0) / QY; U[c + 6] = hw * 20; U[c + 7] = 7; R.K[n * 2] = L; L += d; R.K[n * 2 + 1] = L; y0 = y1; n++; };
       const m = P.length / 2, salto = Math.max(1, Math.ceil(m / (N - 40))); for (let i = salto; i < m + salto - 1 && n < N - 40; i += salto) { const j = Math.min(i, m - 1), k = i - salto; if (Math.hypot(P[j * 2] - P[k * 2], P[j * 2 + 1] - P[k * 2 + 1]) > 0.05) metti(P[k * 2], P[k * 2 + 1], P[j * 2], P[j * 2 + 1], this.quotaVia(P[j * 2], P[j * 2 + 1]), 2.2); }
       if (a) { let x = P[P.length - 2], z = P[P.length - 1]; const D = Math.hypot(a.x - x, a.z - z), q = Math.min(30, Math.floor(D / 9)); for (let i = 0; i < q; i++) { const t0 = (i + 0.3) / q, t1 = (i + 0.7) / q, x0 = x + (a.x - x) * t0, z0 = z + (a.z - z) * t0, x1 = x + (a.x - x) * t1, z1 = z + (a.z - z) * t1; y0 = this.quota(x0, z0); metti(x0, z0, x1, z1, this.quota(x1, z1), 1); } } }
     for (const s of R.S) s.tutto.geometry.instanceCount = n; if (n) { R.ib.clearUpdateRanges(); R.ib.addUpdateRange(0, n * 8); R.ib.needsUpdate = true; R.ik.clearUpdateRanges(); R.ik.addUpdateRange(0, n * 2); R.ik.needsUpdate = true; } this.sporco = true;

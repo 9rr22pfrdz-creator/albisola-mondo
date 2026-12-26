@@ -115,14 +115,15 @@ sab = cella(TER == SABBIA) > 0.5
 sab &= cv2.dilate(MOLI, np.ones((5, 5), np.uint8)) == 0                                     # moli, pennelli e scogliere non sono spiaggia
 alto = cella(cv2.dilate(np.where(land, Hv, 0), np.ones((3, 3)))); sab &= (alto < 5.0) & (TERRAFERMA > 0)           # e nemmeno le scarpate
 riva = cv2.distanceTransform((mare < 0.5).astype(np.uint8), cv2.DIST_L2, 5) * GS; vera = apri(sab & (riva < 160), 4)
-A = [distanza(mare, 2.2, 5), distanza(apri(ACQ > 110, 2.6) & (mare < 0.5), 2.5, 5), distanza(pulisci(vera, 500), 3, 5)]
+_dm = cv2.distanceTransform((mare > 0.5).astype(np.uint8), cv2.DIST_L2, 5) * GS; vera &= cv2.distanceTransform((_dm < 130).astype(np.uint8), cv2.DIST_L2, 5) * GS < 230   # la spiaggia guarda il mare aperto: la rena in fondo a una darsena no
+A = [distanza(mare, 2.2, 5), distanza(apri(ACQ > 110, 2.6) & (mare < 0.5), 4.5, 5), distanza(pulisci(vera, 500), 3, 5)]
 # ---------------------------------------------------------------- B: verde, bosco, campi
 fer = np.zeros((HH, W), np.uint8)
 for p in BIN: cv2.polylines(fer, [px(p)], False, 1, round(18 / GS), shift=4)                  # fasci di binari: grigi, non prato
 cl = cella(TER == BOSCO), cella(TER == PRATO), cella(TER == CAMPI), cella(TER == INCOLTO)
 pav = cv2.GaussianBlur((SP[..., :2].max(-1) > 128).astype(np.float32), (0, 0), 14 / GS)       # quanto è costruito attorno: l'incolto fra le case resta grigio
 bosco = cl[0] > 0.5; campi = cl[2] > 0.5; verde = (bosco | campi | (cl[1] > 0.5) | ((cl[3] > 0.5) & (pav < 0.3) & (fer == 0))) & (TERRAFERMA > 0)
-B = [distanza(pulisci(verde, 700), 7, 8), distanza(pulisci(bosco, 1500), 9, 8), distanza(pulisci(campi, 1500), 9, 8)]
+B = [distanza(pulisci(apri(verde, 7.5), 900), 7, 8), distanza(pulisci(apri(bosco & (TERRAFERMA > 0), 7.5), 1500), 9, 8), distanza(pulisci(campi, 1500), 9, 8)]
 # ---------------------------------------------------------------- C: piazzali, rilievo, bassifondi
 piaz = apri(SP[..., 0] > 128, 8) | apri(SP[..., 1] > 200, 6)
 piaz = distanza(pulisci(piaz, 350), 2.5, 8)
