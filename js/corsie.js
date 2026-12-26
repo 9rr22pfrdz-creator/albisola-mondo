@@ -75,7 +75,7 @@ export const CORSIE = {
   corsiaDi(A) {
     if (A.via) return A.via; const m = Math.max(3, Math.ceil(A.L / (A.rank >= 9 ? 2.5 : 1.5)) + 1), h = A.L / (m - 1), k0 = [], k1 = [];
     // strada attorno: quella che si percorre davvero proseguendo
-    const av = (Y, dopo) => (dopo ? Y.dopo : Y.prima) || (Y.f & RB ? null : (dopo ? this.nodes[Y.b].out : this.nodes[Y.a].inn).find((B) => B.f & RB) || null);   // entrando e uscendo da una rotonda la strada continua sull'anello
+    const av = (Y, dopo) => (dopo ? Y.dopo : Y.prima) || (Y.f & RB ? null : (dopo ? this.nodes[Y.b].out : this.nodes[Y.a].inn).find((B) => B.f & RB && (dopo ? Y.ex * B.sx + Y.ez * B.sz : B.ex * Y.sx + B.ez * Y.sz) > 0.25) || null);   // entrando e uscendo da una rotonda la strada continua sull'anello
     let l = 0, X = A, Y; while (l < FUORI && k0.length < 24 && (Y = av(X, false))) { X = Y; k0.push(X); l += X.L; } const pre = Math.min(l, FUORI);
     l = 0; X = A; while (l < FUORI && k1.length < 24 && (Y = av(X, true))) { X = Y; k1.push(X); l += X.L; } const post = Math.min(l, FUORI);
     const n0 = Math.floor(pre / h), n1 = Math.floor(post / h), n = n0 + m + n1; let vicino = 0; spazio(n);
@@ -137,14 +137,14 @@ export const CORSIE = {
     for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; this.corsia(A, e - p0, 0, _a);
       for (const q1 of PEZZI) { const p1 = Math.min(q1, fb); if (q1 > p1 + 1.5) break; this.corsia(B, B.c0 + p1, 0, _b);
         const ch = Math.hypot(_b.x - _a.x, _b.z - _a.z), gi = _a.tx * _b.tx + _a.tz * _b.tz, c0 = gi < -0.3 ? Math.max(ch, 9) : ch; for (const m of MANICI) {   // tornanti: maniglie lunghe anche se i capi sono vicini
-          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
+          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
         }
       }
     }
     const [p0, p1, H] = best; this.corsia(A, e - p0, 0, _a); this.corsia(B, B.c0 + p1, 0, _b); const N = 64; this.quinto(_a, _b, H, N);
     let W = 0; for (let i = 1; i <= N; i++) { W += Math.hypot(PX[i] - PX[i - 1], PZ[i] - PZ[i - 1]); PS[i] = W; }
-    W = Math.max(W, p0 + p1 + 0.5); const n = Math.max(4, Math.ceil(W / 0.9) + 1), C = fila(n); C.h = W / (n - 1); C.W = W; C.p0 = p0; C.p1 = p1;
-    for (let i = 0, j = 0; i < n; i++) { const s = Math.min(PS[N], i * C.h); while (j < N - 1 && PS[j + 1] < s) j++; const f = (s - PS[j]) / (PS[j + 1] - PS[j] || 1); C.X[i] = PX[j] + (PX[j + 1] - PX[j]) * f; C.Z[i] = PZ[j] + (PZ[j + 1] - PZ[j]) * f; }
+    const vero = W; W = Math.max(W, p0 + p1 + 0.5); const n = Math.max(4, Math.ceil(W / 0.9) + 1), C = fila(n); C.h = W / (n - 1); C.W = W; C.p0 = p0; C.p1 = p1;   // svolta stretta a destra: tagliando si fa meno strada dei metri che si contano, i punti si stringono in proporzione
+    for (let i = 0, j = 0; i < n; i++) { const s = i * vero / (n - 1); while (j < N - 1 && PS[j + 1] < s) j++; const f = (s - PS[j]) / (PS[j + 1] - PS[j] || 1); C.X[i] = PX[j] + (PX[j + 1] - PX[j]) * f; C.Z[i] = PZ[j] + (PZ[j + 1] - PZ[j]) * f; }
     piega(C); C.TX[0] = _a.tx; C.TZ[0] = _a.tz; C.TX[n - 1] = _b.tx; C.TZ[n - 1] = _b.tz; C.K[0] = _a.k; C.K[n - 1] = _b.k; return C;
   },
   // quanto la curva in PX, PZ sale sullo spigolo del marciapiede (a destra di tutte e due le strade) o taglia nell'altra corsia prima e dopo l'incrocio
