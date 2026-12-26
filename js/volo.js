@@ -92,10 +92,11 @@ function under(car, A, x, z, y) {
   let g = car.w.surfaceAt(x, z, y - 0.5, 0.85, car.fly ? 2 : 1); const wet = g < ACQUA; if (wet) g = 0;
   A.wet = wet; A.roof = null; const Z = A.vic, d = Z && Z.nb ? piano(Z, x, z, g + 0.3, y + 0.35) : -1e9; if (d < g) return g;
   // un tetto, una pensilina, una piazzola: si sta sulla faccia che si vede; di chi è lo dice l'ingombro, se c'è
-  g = d; A.wet = false; for (const c of A.near) if (c.r && c.y1 !== undefined && Math.abs(c.y1 - d) < 1.5 && c.bb && x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inRing(x, z, c.r) && (!A.roof || Math.abs(c.y1 - d) < Math.abs(A.roof.y1 - d))) A.roof = c;
+  g = d; A.wet = false; for (const c of A.near) if (c.r && c.y1 !== undefined && c.y1 > d - 1.5 && !(c.y0 > d) && c.bb && x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inRing(x, z, c.r) && (!A.roof || Math.abs(c.y1 - d) < Math.abs(A.roof.y1 - d))) A.roof = c;
   if (!A.roof) { const q = A.appo; if (q && Math.abs(q.y1 - d) < 0.05 && x > q.bb[0] && x < q.bb[2] && z > q.bb[1] && z < q.bb[3]) A.roof = q; else A.roof = finto(A, x, z, d); }
   A.tettoY = d; return g;
 }
+const sul = (A, x, z, g) => { if (A.roof && A.roof !== A.appo && A.roof.y1 > g - 1.5) A.tettoY = g; else A.roof = finto(A, x, z, g); };   // il palazzo sotto resta quello, anche dove il tetto è più basso dei muri (gt71)
 const finto = (A, x, z, y1, e = 3) => (A.tettoY = y1, A.appo = { r: [x - e, z - e, x + e, z - e, x + e, z + e, x - e, z + e], bb: [x - e, z - e, x + e, z + e], y1 });
 const pancia = (A, P) => (P.gear && A.gear < 0.5 ? sagoma(P.k).pancia : 0);   // a carrello chiuso tocca la fusoliera, non le ruote
 function inRing(x, z, r) { let k = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const xi = r[i * 2], zi = r[i * 2 + 1], xj = r[j * 2], zj = r[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) k = !k; } return k; }
@@ -319,7 +320,7 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   A.spool = clamp(A.spool + (on && !(A.solo && (A.solo.posa || A.solo.rotto)) ? dt / P.sp : -dt / 6), 0, 1); A.eng += ((car.fly ? 0.55 + thr * 0.45 : A.spool * 0.3) - A.eng) * Math.min(1, dt * 3); A.lev = thr; A.gear = 1;
   if (car.sink) return;
   if (!car.fly) {   // posato: sta fermo, segue il pendio; parte quando il rotore è a regime
-    let g = under(car, A, car.x, car.z, car.y); if (g < A.sost - 0.05 && Math.abs(car.x - A.sostX) + Math.abs(car.z - A.sostZ) < 0.1) { g = A.sost; A.wet = false; if (!A.roof || Math.abs(A.roof.y1 - g) > 0.3) A.roof = finto(A, car.x, car.z, g); } const c = 1.2, hs = (dx, dz) => (A.roof ? g : w.surfaceAt(car.x + dx, car.z + dz, car.y + 0.4)), fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    let g = under(car, A, car.x, car.z, car.y); if (g < A.sost - 0.05 && Math.abs(car.x - A.sostX) + Math.abs(car.z - A.sostZ) < 0.1) { g = A.sost; A.wet = false; sul(A, car.x, car.z, g); } const c = 1.2, hs = (dx, dz) => (A.roof ? g : w.surfaceAt(car.x + dx, car.z + dz, car.y + 0.4)), fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
     if (A.wet && w.groundAt(car.x, car.z) < ACQUA) { car.sink = 0.01; A.off = true; car.events.push({ t: 'crash', v: 4, how: 'mare', soft: true }); return; }
     const pt = Math.atan2(hs(fx * c, fz * c) - hs(-fx * c, -fz * c), 2 * c), rl = Math.atan2(hs(-fz * c, fx * c) - hs(fz * c, -fx * c), 2 * c), k = Math.min(1, dt * 8);
     car.pitch += (pt - car.pitch) * k; car.bodyRoll += (-rl - car.bodyRoll) * k; car.y += (g - car.y) * Math.min(1, dt * 14); if (car.y < g) car.y = g; car.u = car.v = car.r = car.vy = 0; A.h = 0; A.vsi = 0; A.n = 1; A.stall = 0; V[0] = V[1] = V[2] = 0;
@@ -359,7 +360,7 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   A.n = T * U[1] / G; car.x += V[0] * dt; car.y += V[1] * dt; car.z += V[2] * dt; hold(car, A);
   pose(car, A); car.u = V[0] * Math.sin(car.yaw) + V[2] * Math.cos(car.yaw); car.v = V[0] * Math.cos(car.yaw) - V[2] * Math.sin(car.yaw); car.vy = V[1]; car.r = A.W[2] + wob;
   A.sopraY = -1e9; A.sopraV = 0; if (urtaInVolo(car, A, P, dt)) return;
-  let f2 = under(car, A, car.x, car.z, Math.max(y0, car.y)); if (A.sopra && A.sopraY > f2 && A.sopraY < y0 + 0.35) { f2 = A.sopraY; A.wet = false; if (!A.roof || Math.abs(A.roof.y1 - f2) > 0.3) A.roof = finto(A, car.x, car.z, f2); }   // un pattino su un gradino più alto: si sta su quello
+  let f2 = under(car, A, car.x, car.z, Math.max(y0, car.y)); if (A.sopra && A.sopraY > f2 && A.sopraY < y0 + 0.35) { f2 = A.sopraY; A.wet = false; sul(A, car.x, car.z, f2); }   // un pattino su un gradino più alto: si sta su quello
   if (car.y > f2 && !(A.sopra && V[1] < 0)) return;
   const vs = -V[1], hv = Math.hypot(V[0], V[2]), tilt = Math.acos(clamp(U[1], -1, 1));
   if (A.wet && w.groundAt(car.x, car.z) < ACQUA) { car.y = 0; car.fly = car.air = false; car.sink = 0.01; A.off = true; car.u = car.v = 0; V[0] = V[1] = V[2] = 0; car.events.push({ t: 'crash', v: Math.max(4, vs, hv), how: 'mare', soft: vs < 6 && hv < 12 && !(A.solo && !A.solo.posa) }); return; }

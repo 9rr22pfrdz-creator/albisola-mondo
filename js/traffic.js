@@ -1077,7 +1077,7 @@ export class Traffic {
   update(dt, car, active = true, walker = null, X = null) {
     if (dt <= 0 || !this.net) return;
     this.dt = this.ds = dt; this.t += dt; this.nf++; this.events.length = 0; if (this.honkT > 0) this.honkT -= dt;
-    this.lightsUpdate(); if (this.caduti && this.caduti.length) this.caduta(dt, car.x, car.z);
+    this.lightsUpdate();
     const net = this.net, P = this.P, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
     P.active = active; P.driving = active && !walker; P.walker = walker; P.car = car;
     if (walker) { P.x = walker.x; P.y = walker.y; P.z = walker.z; P.hx = Math.sin(walker.a); P.hz = Math.cos(walker.a); P.vx = P.vz = P.sp = P.v = 0; P.offs = this._w0 || (this._w0 = [0]); P.r = 0.38; P.L = 0.7; P.W = 0.7; }

@@ -10,7 +10,7 @@ import { Car } from './car.js?v=gt70';
 import { VOLO, abbandona, startAir } from './volo.js?v=gt70';
 import { CameraVolo } from './volocam.js?v=gt70';
 import { VoloAudio } from './voloaudio.js?v=gt70';
-import { Paracadute, PARA, tetto, posaSuTetto } from './para.js?v=gt70';
+import { Paracadute, PARA, tetto, posaSuTetto, viaTetti } from './para.js?v=gt70';
 import { Altimetro } from './lancio.js?v=gt70';
 import { Quota } from './quota.js?v=gt70';
 import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt70';
@@ -166,7 +166,7 @@ export class Velivoli {
     if (car.S.volo && car.sink) { if (ST.mode === 'car' && car.sink > 3.2 && !N.dead) S.fuori(); if (car.sink > 10 && !N.gone && ST.mode === 'foot') { N.gone = true; N.dead = true; S.scene.remove(N.group); car.u = car.v = car.r = 0; } }
     // il mondo: da lassù e in corsa
     const p = this.para.on, on = (here && (car.fly || Math.abs(car.u) > 30)) || p, V = here ? car.A.V : [this.para.vx || 0, 0, this.para.vz || 0]; this.q.update(dt, on ? { on, x: p ? hero.x : car.x, y: p ? hero.y : car.y, z: p ? hero.z : car.z, vx: V[0], vy: p ? this.para.vy : 0, vz: V[2], interno: p ? ST.fcam === 3 : here && ST.cam === 2 } : { on: false });
-    this.para.dopo(dt, hero, world, this.C.morto()); this.para.update(dt); this.strumenti(dt); if (!p && ST.mode === 'foot' && world.tetti && world.tetti.length && !world.tetti.some((r) => hero.x > r.bb[0] - 60 && hero.x < r.bb[2] + 60 && hero.z > r.bb[1] - 60 && hero.z < r.bb[3] + 60)) world.tetti.length = 0;
+    this.para.dopo(dt, hero, world, this.C.morto()); this.para.update(dt); this.strumenti(dt); if (!p && ST.mode === 'foot' && world.tetti && world.tetti.length && !world.tetti.some((r) => hero.x > r.bb[0] - 60 && hero.x < r.bb[2] + 60 && hero.z > r.bb[1] - 60 && hero.z < r.bb[3] + 60)) viaTetti(world);
     // un elicottero posato su un tetto: il tetto diventa un piano su cui si cammina
     if (here && car.A.roof && !car.fly) posaSuTetto(world, car.A.roof, car.A.tettoY);
     let ode = 0; if (v && !N.gone && !N.dead) { const dx = Math.hypot(camPos.x - car.x, camPos.y - car.y, camPos.z - car.z); ode = here ? 1 : car.fly || (N.rpm || 0) > 0.05 ? clamp(1 - dx / 700, 0, 1) ** 2 : 0; } this.son.update(dt, car, ST.paused ? 0 : ode, ST.cam === 2 && here);

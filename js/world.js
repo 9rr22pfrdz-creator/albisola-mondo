@@ -558,7 +558,7 @@ export class World {
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
     const pk = this.pierK && this.pierK.get(k);
-    if (pk) for (const p of pk.values()) if (!(veri && p.finto) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + 1.6 && inRing(x, z, p.r)) g = p.top;
+    if (pk) for (const p of pk.values()) if (!(veri && p.finto) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + (p.finto ? 0.5 : 1.6) && inRing(x, z, p.r)) g = p.top;   // la terrazza finta non solleva chi sta sul tetto vero, più basso (gt71)
     if (t && t.piani) g = solaioAt(t.piani, x, z, y, g);   // (gt60) piazze pensili, parcheggi sopra e sotto (js/complesso.js)
     const rp = this.ramps && this.ramps.get(k);
     if (rp) for (const r of rp) {   // rampe dei salti (js/stunts.js): cuneo pieno che sale lungo la sua direzione

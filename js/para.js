@@ -129,5 +129,6 @@ function bordo(x, z, r, w, y) {
   return b < 1e9 ? o : o1;
 }
 // un tetto su cui si è arrivati dall'alto diventa un piano calpestabile (world.tetti, letto da surfaceAt): gli ultimi quattro
-export function posaSuTetto(w, c, top = c.y1) { const L = w.tetti || (w.tetti = []), q0 = L.find((q) => q.r === c.r); if (q0) { q0.top = Math.max(q0.top, top); return; } L.push({ r: c.r, top, bb: c.bb || box(c.r) }); if (L.length > 4) L.shift(); }
+export function posaSuTetto(w, c, top = c.y1) { const L = w.tetti || (w.tetti = []), q0 = L.find((q) => q.r === c.r); c.yt = top; if (q0) { q0.top = top; return; } L.push({ r: c.r, top, bb: c.bb || box(c.r), c }); if (L.length > 4) L.shift().c.yt = undefined; }   // yt: a piedi il palazzo finisce lì, anche se i muri attorno sono più alti (Walker.pushOut, gt71)
+export function viaTetti(w) { for (const q of w.tetti) q.c.yt = undefined; w.tetti.length = 0; }
 const box = (r) => { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return b; };
