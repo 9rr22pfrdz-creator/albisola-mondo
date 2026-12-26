@@ -41,7 +41,7 @@ for (const k in VOLO) VOLO[k].k = k;   // la sua sagoma, js/sagome.js
 const nuovo = () => ({
   F: [0, 0, 1], U: [0, 1, 0], V: [0, 0, 0], W: [0, 0, 0],   // muso, cielo, velocità, velocità angolare comandata (rollio, richiamata, imbardata)
   lev: 0, eng: 0, ab: 0, air: 0, gear: 1, gearT: 1, flap: 0, chute: 0, chT: 0, spool: 0, n: 1, al: 0, stall: 0, buf: 0, h: 0, vsi: 0, edge: 0, free: false, nose: 0,
-  st: { p: 0, r: 0, y: 0 }, near: [], nx: 1e9, nz: 1e9, ny: 1e9, drop: 0, t: 0, solo: false, flying: 0, roof: null, rgh: 0, sost: -1e9, sostX: 0, sostZ: 0,
+  st: { p: 0, r: 0, y: 0 }, near: [], nx: 1e9, nz: 1e9, ny: 1e9, drop: 0, t: 0, solo: false, flying: 0, roof: null, rgh: 0, sost: -1e9, prep: false, sostX: 0, sostZ: 0,
 });
 export const VMARGIN = 370;   // margine dal bordo del mondo, oltre allo spazio che serve per girarsi
 
@@ -109,8 +109,9 @@ export function stepVolo(car, dt, inp) {
   if (Math.abs(car.x - A.nx) + Math.abs(car.z - A.nz) > 5 || Math.abs(car.y - A.ny) > 12 || A.t - (A.nt || 0) > 0.5) {
     A.nx = car.x; A.nz = car.z; A.ny = car.y; A.nt = A.t; A.near.length = 0; const g = w.groundAt(car.x, car.z);
     if (car.y - g < 120) w.nearColliders(car.x, car.z, Math.max(P.len, P.span, (P.ro || 0) * 2) / 2 + 8, A.near);
-    if (car.y - g < 260) prepara(w, car.x, car.z);   // gli indici dei muri attorno, un po' per volta prima che servano (gt71)
+    A.prep = car.y - g < 260;
   }
+  if (A.prep) A.prep = !prepara(w, car.x, car.z);   // gli indici dei muri attorno, un po' per volta prima che servano (gt71)
   if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
   else wingStep(car, A, P, dt, thr, brk, pw, inp);
   if (car.sink) { car.sink += dt; const g = w.groundAt(car.x, car.z); car.y = Math.max(-car.sink * 0.45, g - 0.4); car.pitch += (-0.16 - car.pitch) * Math.min(1, dt * 0.5); car.u *= 1 - Math.min(1, dt); }
@@ -297,7 +298,7 @@ function hold(car, A) {   // muro invisibile, solo se la virata non è bastata
 function touchdown(car, A, P, f, v) {
   const w = car.w, V = A.V, hx = Math.sin(car.yaw), hz = Math.cos(car.yaw), d = Math.max(1.5, P.wb / 2), gF = w.surfaceAt(car.x + hx * d, car.z + hz * d, f + 0.4, 0.85), gB = w.surfaceAt(car.x - hx * d, car.z - hz * d, f + 0.4, 0.85), sl = A.wet || A.roof ? 0 : (gF - gB) / (2 * d);
   const vs = -(V[1] - sl * (V[0] * hx + V[2] * hz)), tilt = Math.abs(car.bodyRoll), nose = car.pitch - Math.atan(sl), slip = Math.abs(car.v);
-  const crash = (how) => { car.y = Math.max(f, car.y); car.fly = car.air = false; car.u *= 0.15; car.vy = 0; car.bank = 0; A.V = [0, 0, 0]; A.lev = A.eng = 0; car.events.push({ t: 'crash', v: Math.max(vs, v * (how === 'mare' ? 0.6 : 0.5)), how }); };
+  const crash = (how) => { if (A.solo && A.wet) how = 'mare'; car.y = Math.max(f, car.y); car.fly = car.air = false; car.u *= 0.15; car.vy = 0; car.bank = 0; A.V = [0, 0, 0]; A.lev = A.eng = 0; car.events.push({ t: 'crash', v: Math.max(vs, v * (how === 'mare' ? 0.6 : 0.5)), how }); };
   if (P.float ? !A.wet && (Math.abs(sl) > 0.25 || v > 40) : A.wet) { if (A.wet && !P.float && !A.solo && vs < 5 && v < P.vs * 1.4 && tilt < 0.4) { car.sink = 0.01; A.off = true; car.y = 0; car.fly = car.air = false; car.u = v * 0.3; car.vy = 0; A.V = [0, 0, 0]; car.events.push({ t: 'crash', v: 6, how: 'mare', soft: true }); return; } return crash(A.wet ? 'mare' : 'terra'); }
   const lim = A.solo ? 2.6 : P.float ? 5.5 : 7;   // senza pilota nessuno richiama: o arriva piatto e adagio per puro caso, o è la fine
   if (vs > lim || tilt > 0.42 || nose < -0.16 || Math.abs(sl) > 0.3 || (P.gear && A.gear < 0.7) || slip > 14) return crash('terra');
@@ -393,7 +394,9 @@ function urtaInVolo(car, A, P, dt) {
   if (A.h < 60) { const lx = U[1] * F[2] - U[2] * F[1], ly = U[2] * F[0] - U[0] * F[2], lz = U[0] * F[1] - U[1] * F[0]; for (const p of sagoma(P.k).punte) {
     const f = p[0], u = p[1], l = p[2], part = p[3], x = car.x + F[0] * f + U[0] * u + lx * l, y = car.y + F[1] * f + U[1] * u + ly * l, z = car.z + F[2] * f + U[2] * u + lz * l; if (part === 'rotore' && A.spool < 0.05) continue;
     let g = w.surfaceAt(x, z, y - 0.5, 0.85); const mare = g < ACQUA; if (mare) g = P.float && part !== 'muso' ? -0.5 : 0; if (y >= g || (A.flying < 1.5 && part !== 'muso')) continue;
-    if (v > 11 || part === 'rotore' || A.solo) { if (part === 'ala' && !A.solo && y > g - 1.1 && v < P.vs * 1.5) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[0] = Math.sign(l) * 0.8; continue; } A.V[1] = Math.max(0, V[1]); return schiantaInVolo(car, A, P, v, mare ? 'mare' : 'terra', null); }
+    if (v > 11 || part === 'rotore' || A.solo) { if (part === 'ala' && !A.solo && y > g - 1.1 && v < P.vs * 1.5) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[0] = Math.sign(l) * 0.8; continue; }
+      if ((part === 'coda' || part === 'corpo') && !A.solo && !mare && A.gear > 0.5 && y > g - 0.6 && V[1] > -6 && U[1] > 0.85 && F[1] > 0) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[1] = Math.min(A.W[1], -0.35); continue; }   // la coda che gratta la pista quando si richiama troppo: scintille, non la fine
+      A.V[1] = Math.max(0, V[1]); return schiantaInVolo(car, A, P, v, mare ? 'mare' : 'terra', null); }
   } }
   const n = tocca(car, A, P.k, dt); if (!n) return false; const Z = A.vic; let peggio = null, solo = !!A.solo;
   for (let i = 0; i < n; i++) {

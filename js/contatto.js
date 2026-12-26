@@ -24,16 +24,19 @@ export function sagoma(k) {
 
 // ---- indice di una mesh: scatole di trentadue triangoli, fatte una volta sola
 const INDICI = new WeakMap();
-function indice(P, I, n) {   // P posizioni, I indici (o null), n quanti vertici/indici contano
-  const nt = n / 3 | 0, nb = Math.ceil(nt / BL), B = new Float32Array(nb * 6), s = { P, I, nt, nb, B, x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9 };
-  for (let b = 0; b < nb; b++) {
+function indice(P, I, n, max = 1e9) {   // P posizioni, I indici (o null), n quanti vertici/indici contano
+  const nt = n / 3 | 0, nb = Math.ceil(nt / BL); return avanti({ P, I, nt, nb, B: new Float32Array(nb * 6), fatti: 0, x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9 }, max);
+}
+function avanti(s, max) {   // al più max triangoli, da dove si era rimasti
+  const { P, I, nt, nb, B } = s, fin = Math.min(nb, s.fatti + Math.ceil(max / BL));
+  for (let b = s.fatti; b < fin; b++) {
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (let q = b * BL * 3, e = Math.min(nt, (b + 1) * BL) * 3; q < e; q++) { const o = (I ? I[q] : q) * 3, x = P[o], y = P[o + 1], z = P[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const o = b * 6; B[o] = x0; B[o + 1] = y0; B[o + 2] = z0; B[o + 3] = x1; B[o + 4] = y1; B[o + 5] = z1;
     if (x0 < s.x0) s.x0 = x0; if (y0 < s.y0) s.y0 = y0; if (z0 < s.z0) s.z0 = z0; if (x1 > s.x1) s.x1 = x1; if (y1 > s.y1) s.y1 = y1; if (z1 > s.z1) s.z1 = z1;
   }
-  return s;
+  s.fatti = fin; return s;
 }
-function diGeo(g) { let s = INDICI.get(g); const p = g.attributes.position; if (!s) { if (!p || !p.array) return null; s = indice(p.array, g.index ? g.index.array : null, g.index ? g.index.count : p.count); s.g = g; INDICI.set(g, s); } return s; }
+function diGeo(g, max = 1e9) { let s = INDICI.get(g); const p = g.attributes.position; if (!s) { if (!p || !p.array) return null; s = indice(p.array, g.index ? g.index.array : null, g.index ? g.index.count : p.count, max); s.g = g; INDICI.set(g, s); } else if (s.fatti < s.nb) avanti(s, max); return s; }
 
 // ---- cosa è solido in un riquadro, per regola: tutto quello che si disegna in volume. Non lo sono il terreno (c'è la sua quota), quello che ci sta
 // steso sopra (segni, marciapiedi, pavimenti, acqua) e le luci; alberi, auto e arredo vanno oggetto per oggetto
@@ -92,11 +95,16 @@ function raccogli(w, Z, R, x, y, z, vx, vy, vz) {
     const p = b.parts && b.parts[0]; if (p && p[0].isInstancedMesh && p[0].name === 'alberi' && w.formaAlbero) { const s = p[0].instanceColor.array[p[1] * 3], A = w.formaAlbero(s), M = p[0].instanceMatrix.array, q = p[1] * 16, sx = Math.hypot(M[q], M[q + 1], M[q + 2]), sy = Math.hypot(M[q + 4], M[q + 5], M[q + 6]), sz = Math.hypot(M[q + 8], M[q + 9], M[q + 10]); const o = oggetto(Z, 1, M[q + 12], M[q + 13] - 0.3, M[q + 13] + A.y1 * sy + 0.4, M[q + 14], A.r * Math.max(sx, sz) + 0.4); o.a = p[0]; o.k = p[1]; o.c = b; o.A = A; o.col = c; }
   }
 }
-// un po' alla volta, volando basso: gli indici dei riquadri attorno e delle mesh lontane
-export function prepara(w, x, z, max = 9000) {
-  const T = w.TILE, i = Math.floor((x - w.x0) / T), j = Math.floor((z - w.z0) / T); let n = 0;
-  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const t = w.tiles.get(a + '_' + b); if (!t || !t.ready || t.indici) continue; for (const g of solidi(t, w)) if (!INDICI.has(g)) { n += diGeo(g).nt; if (n > max) return false; } for (const f of t.solidi.fusi) if (f.tesi) fili(f); t.indici = true; }
-  if (w.lon && w.lon.volumi) for (const q of w.lon.volumi) if (!INDICI.has(q.g) && Math.abs(q.x - x) < 1800 && Math.abs(q.z - z) < 1800) { n += diGeo(q.g).nt; if (n > max) return false; }
+// un po' alla volta, volando basso: gli indici dei riquadri attorno e delle mesh lontane. Al più max triangoli per volta, anche a metà di una mesh:
+// false se ne resta da fare
+export function prepara(w, x, z, max = 3000) {
+  const T = w.TILE, i = Math.floor((x - w.x0) / T), j = Math.floor((z - w.z0) / T);
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+    const t = w.tiles.get(a + '_' + b); if (!t || !t.ready || t.indici) continue; const L = solidi(t, w);
+    for (let q = 0; q < L.length; q++) { const o = INDICI.get(L[q]); if (o && o.fatti === o.nb) continue; const p = o ? o.fatti : 0, s = diGeo(L[q], max); if (!s) continue; max -= (s.fatti - p) * BL; if (max <= 0) return false; }
+    for (let q = 0; q < L.fusi.length; q++) if (L.fusi[q].tesi) fili(L.fusi[q]); t.indici = true;
+  }
+  if (w.lon && w.lon.volumi) for (const q of w.lon.volumi) if (Math.abs(q.x - x) < 1800 && Math.abs(q.z - z) < 1800) { const o = INDICI.get(q.g); if (o && o.fatti === o.nb) continue; const p = o ? o.fatti : 0, s = diGeo(q.g, max); max -= (s.fatti - p) * BL; if (max <= 0) return false; }
   return true;
 }
 
