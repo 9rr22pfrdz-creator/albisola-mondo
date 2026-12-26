@@ -149,7 +149,8 @@ export const CORSIE = {
       }
     }
     // la curva liscia non ci sta (tratti corti, angoli chiusi: farebbe un ricciolo o uno spigolo): la si fa al volante, girando quanto si può e poi rientrando in corsia
-    if (bc > 2.2) for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; for (const la of [2.2, 3.2, 4.4]) { this.corsia(A, e - p0, 0, _a); const p1 = this.volante(_a, B, fb, la, M, volta); if (p1 < 0) continue; this.corsia(B, B.c0 + p1, 0, _b); const c = costo(GIRO, p0, p1, 0, 1.15) + 0.5 * _v.err; if (c < bc) { bc = c; best = [p0, p1, 0, la]; } } }
+    if (bc > 2.2) for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; for (const la of [2.2, 3.2, 4.4]) { this.corsia(A, e - p0, 0, _a); const p1 = this.volante(_a, B, fb, la, M, volta); if (p1 < 0) continue; this.corsia(B, B.c0 + p1, 0, _b); const c = costo(GIRO, p0, p1, 0, 1.15) + 0.5 * _v.err + 0.15 * p1;   // si rientra in corsia presto
+      if (c < bc) { bc = c; best = [p0, p1, 0, la]; } } }
     const [p0, p1, H, la] = best, N = 64; this.corsia(A, e - p0, 0, _a); if (la) this.volante(_a, B, fb, la, N, volta); else { this.corsia(B, B.c0 + p1, 0, _b); this.quinto(_a, _b, H, N); } this.corsia(B, B.c0 + p1, 0, _b);
     let W = 0; for (let i = 1; i <= N; i++) { W += Math.hypot(PX[i] - PX[i - 1], PZ[i] - PZ[i - 1]); PS[i] = W; }
     const vero = W; W = Q ? p0 + p1 + Q.len : Math.max(W, p0 + p1 + 0.5); const n = Math.max(4, Math.ceil(W / 0.9) + 1), C = fila(n); C.h = W / (n - 1); C.W = W; C.p0 = p0; C.p1 = p1; C.costo = bc; if (Q) { this.fuoriTre(A, B, N, Q.M); C.erba = _v.erba; }   // svolta stretta a destra: tagliando si fa meno strada dei metri che si contano, i punti si stringono in proporzione

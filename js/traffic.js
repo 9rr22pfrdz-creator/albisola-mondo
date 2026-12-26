@@ -696,6 +696,11 @@ export class Traffic {
     }
     return false;
   }
+  // gli incroci attaccati a n (tratti corti: js/corsie.js), o null
+  gemelli(n) {
+    if (n.gem !== undefined) return n.gem; const G = [], N = this.net.nodes; for (const X of n.out) if (X.corto && N[X.b] !== n && N[X.b].junc && G.indexOf(N[X.b]) < 0) G.push(N[X.b]); for (const X of n.inn) if (X.corto && N[X.a] !== n && N[X.a].junc && G.indexOf(N[X.a]) < 0) G.push(N[X.a]);
+    return n.gem = G.length ? G : null;
+  }
   // strada a doppio senso in cui due auto non passano (più stretta di 3,7 m): si percorre uno per volta, come al senso unico alternato (gt72).
   // I tratti da B fino al primo incrocio, o null se ci si passa in due
   stretta(B) {
@@ -728,16 +733,21 @@ export class Traffic {
     // un posto ceduto (gt60): chi aspetta da troppo passa, chi può ancora frenare con calma glielo lascia. Così nessuna coda è eterna
     let g = n.ced; if (g && (g.t < this.t || g.c.dead || g.c.free || g.c.man || g.c.turn || g.c.route[0].b !== n.i)) { n.ced = g = null; n.cedT = this.t + 5; }
     if (g && g.c !== c && !c.call && D > fr && net.conflict(T, g.T)) return false;
+    // incroci gemelli: due incroci uniti da un tratto più corto di un'auto sono uno solo, chi passa di là mi taglia la strada anche se il nodo è un altro (gt72)
+    const gem = this.gemelli(n), agem = D / Math.max(c.v, 2.5); if (gem !== null && !c.call) for (const m of gem) {
+      for (const q of m.inside) if (q !== c && q.turn.A !== A && q.turn.B !== A && q.turn.A !== B && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < agem - 0.5) && !this.aspettaMe(q, c)) return false;
+      if (!(A.f & RB)) for (let k = 0; k < m.book.length; k += 2) { const q = m.book[k], T2 = m.book[k + 1]; if (q === c || q.turn === T2 || T2.A === B || T2.B === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue; if (q.v < 0.5 && q.idle > 1.5 || q.route[0] === T2.A && !q.turn && (T2.A.L - T2.A.c1 - q.s - q.L / 2) / Math.max(q.v, 3) > agem + 1.5) continue; return false; }
+    }
     if (A.f & RB) {   // chi è in rotonda ha la precedenza (ma non esce se poi resterebbe di traverso)
-      if (!(B.f & RB)) { if (!this.spazio(c, i)) { if (c.v < 2.5) this.altroGiro(c, i); return false; } return tiny ? this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true) : true; }
+      if (!(B.f & RB)) { if (!this.spazio(c, i)) { if (c.v < 2.5) this.altroGiro(c, i); return false; } if (B.rev && !pan && !c.call && c.wait < 7 && this.ingombra(c, T)) return false; return tiny ? this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true) : true; }
       return true;
     }
     // quanto mi serve per passare: partenza vera, più un margine (con l'attesa ci si accontenta di meno). ta: quando ci arrivo (gt72)
     const pz = Math.min(1, c.wait / 7), ta = D / Math.max(c.v, 2.5), tme = this.tempo(c, T, Math.max(0, D)) + (pan ? 0.1 : (c.v < 0.5 ? 0.6 : 0.7) - 0.35 * c.ind - 0.55 * pz);
-    for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < ta - (q.turn.B === B ? -0.5 : 0.2)) && !this.aspettaMe(q, c)) return false;   // chi è già dentro passa, se non sarà già fuori quando arrivo (se va dove vado io, gli sto dietro)
+    for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < ta - (q.turn.B === B ? -0.5 : 0.5)) && !this.aspettaMe(q, c)) return false;   // chi è già dentro passa, se non sarà già fuori quando arrivo (se va dove vado io, gli sto dietro)
     for (let k = 0; k < n.book.length; k += 2) {   // e chi ha già deciso di entrare pure, uno per volta: a meno che sia ancora lontano, o che faccia in tempo a togliersi
       const q = n.book[k], T2 = n.book[k + 1]; if (q === c || T2.A === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue;
-      const dq = q.route[0] === T2.A && !q.turn ? T2.A.L - T2.A.c1 - q.s - q.L / 2 : 0; if (dq / Math.max(q.v, 3) > tme + 0.6 || q.v > 0.5 && this.tempo(q, T2, dq) < ta - (T2.B === B ? -0.5 : 0.2)) continue; return false;
+      const dq = q.route[0] === T2.A && !q.turn ? T2.A.L - T2.A.c1 - q.s - q.L / 2 : 0; if (dq / Math.max(q.v, 3) > tme + 0.9 || q.v > 0.5 && this.tempo(q, T2, dq) < ta - (T2.B === B ? -0.5 : 0.7)) continue; return false;
     }
     if (!c.bici && c.wait < 40 && this.occupata(c, B)) return false;
     if (!this.spazio(c, i)) return false;   // non si occupa l'incrocio se l'uscita è piena
@@ -760,7 +770,7 @@ export class Traffic {
         if (q.man || q.back > 0 || mio && dq > q.v * q.v / 4.5 + 2) continue;   // il posto è mio: ma chi non fa più in tempo a fermarsi passa ancora
         const vq = Math.max(q.v, 3), vu = Math.min(vq, T.v * c.cf + 1.5), mis = B2 === B ? 0.4 + (vq - vu) ** 2 / (7 * vq) : 0;   // chi prende la mia stessa strada non deve inchiodare: gli serve anche il tempo che ci metto a prendere velocità
         if ((dq + (T2 ? T2.len * 0.3 : 3)) / vq < tme + mis * (1 - 0.6 * pz)) {
-          if (c.wait > (corsa ? 3 : A2.f & RB ? 8 : 6) && !n.ced && n.cedT < this.t) { n.ced = { c, T, t: this.t + 6 }; }   // il prossimo che può fermarsi mi fa passare
+          if (c.wait > (corsa ? 3 : R[0].f & RB ? 2.5 : A2.f & RB ? 8 : 6) && !n.ced && n.cedT < this.t) { n.ced = { c, T, t: this.t + 6 }; }   // il prossimo che può fermarsi mi fa passare
           return false;
         }
         }
@@ -884,7 +894,7 @@ export class Traffic {
         if (d + t < 0) continue; this.ahead(c, d + t, o, 0); if (o.tx * w.tx + o.tz * w.tz > -0.3) continue; const ob = 0.35 + Math.min(0.7, Math.abs(o.tx * w.tz - o.tz * w.tx) * 1.1);   // di traverso si è più larghi
         for (const e of q.offs) { const ex = w.x + w.tx * e - o.x, ez = w.z + w.tz * e - o.z, al = ex * o.tx + ez * o.tz, sx = ex * o.tz - ez * o.tx; if (al < 1.6 && al > -1.6 && sx > -0.7) m = Math.max(m, (c.W + q.W) / 2 + ob - sx); }   // sx: quanto l'altro passa alla mia sinistra
       }
-      if (m > 0.04) k = Math.max(k, Math.min(1, v < 0.5 ? m : m / 2 + 0.05));
+      if (m > 0.04) k = Math.max(k, Math.min(1, v < 0.5 ? m : Math.max(m / 2, m - q.posto) + 0.05));   // se di là c'è un muro, il posto che manca lo faccio io
       // nemmeno stringendosi ci si passa in due (gomiti stretti): uno rallenta e aspetta prima, chi è già in curva passa (gt72)
       if (v > 0.5 && m - c.posto - q.posto > 0.1 && d > c.L / 2) { const a = Math.abs(c.pk) > 0.07, b = Math.abs(q.pk) > 0.07; if (a === b ? c.id > q.id : b) cede = true; }
     }
@@ -1092,6 +1102,7 @@ export class Traffic {
     // (per accostare si usa anche il bordo; per schivare, in emergenza, si sale un poco sul marciapiede)
     let latT = c.ovLat || (c.bici ? clamp(rightMax - 0.3, 0, T0 ? 0.9 : 1.6) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }
     if (!c.ovB && (c.v > 0.5 || c.cede) && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
+    if (!T0 && !c.ovB && !A0.ow && !toll && A0.ln > 1.5 && c.s > A0.L - A0.c1 - 32) latT = Math.max(latT, Math.min(0.9, rightMax * 0.9));   // si va ad aspettare dove chi svolta passa stretto: tutti a destra già arrivando (gt72)
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
     let mr0 = 9; if (!c.ovB && !T0) {   // quanto posto c'è a destra, qui e poco più avanti: né a filo dei muri né addosso a un'auto in sosta che sporge

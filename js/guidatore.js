@@ -62,6 +62,15 @@ export const GUIDATORE = {
     }
     return 1e9;
   },
+  // posso arretrare di d metri? Con le sagome vere: da chi mi sta accanto o addosso ci si può sempre staccare
+  dietroLibero(c, d) {
+    const k = Math.tan(c.gs) / c.wb; for (const b of this.bod) {
+      if (b === c || b.y - c.y > 3 || b.y - c.y < -3) continue; const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > ((c.L + (b.L || 1)) / 2 + d + 2) ** 2) continue;
+      if (b.L === undefined || b.walker) { const al = dx * c.hx + dz * c.hz; if (al < 0 && al > -c.L / 2 - d - 0.6 && Math.abs(dz * c.hx - dx * c.hz) < c.W / 2 + 0.7) return false; continue; }
+      let p = stacca(c, c.x, c.z, c.yaw, b); for (let e = 0.3; e <= d + 0.31; e += 0.3) { const y = c.yaw + e * k, q = stacca(c, c.x - Math.sin((c.yaw + y) / 2) * e, c.z - Math.cos((c.yaw + y) / 2) * e, y, b); if (q < 0.12 && q < p - 0.003) return false; p = q; }
+    }
+    return true;
+  },
   // rimessa sulla strada dopo una manovra, una botta, un salto: si riparte da come si è messi
   riprende(c) { c.tp = null; c.tre = null; c.ku = 0; this.aggancia(c, 2); c.kr = c.pk; c.latP = c.lat; c.latV = 0; c.latT = 0; c.gs = clamp(-(c.st || 0), -c.gm, c.gm); c.rientro = Math.abs(c.lat) > 0.8; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); },
   // la riga da tenere va verso latT: di lato si accelera e si rallenta piano (am, m/s²), e mai più in fretta di quanto l'auto avanza (pend)
