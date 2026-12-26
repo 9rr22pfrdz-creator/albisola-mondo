@@ -27,6 +27,6 @@ export function molle(S) {
     k, q, kp: Math.min(max, k * clamp(Math.sqrt(2.6 / wb), 0.85, 1.12)), kr: Math.min(max, k * clamp(Math.sqrt(1.8 / S.W), 0.9, 1.1)),   // corte: più tuffo; strette: più rollio
     w: 1 + 1.1 * q, z: 0.55 + 0.4 * q + (S.ev ? 0.12 : 0),   // prontezza (per quella di prima) e smorzamento della scocca
     v: 90 * (1 + 0.8 * q), c: 15 * (1 + 0.55 * q), corsa: 0.14 - 0.055 * q,   // molla verticale, ammortizzatore, corsa (m)
-    uk: clamp(0.4 + 0.6 * k, 0.45, 1.05), uw: 13 * (1 + 0.45 * q), uz: 0.21 + 0.4 * q,   // ballo dopo una botta: ampiezza, prontezza, smorzamento
+    uk: clamp(0.55 + 0.45 * k, 0.6, 1), uw: 13 * (1 + 0.35 * q), uz: 0.21 + 0.3 * q,   // ballo dopo una botta: ampiezza, prontezza, smorzamento
   };
 }
