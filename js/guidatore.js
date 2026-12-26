@@ -16,7 +16,7 @@ export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
   assetta(c) {
     const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
-    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.gr = null; c.tol = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0; c.kt = c.mol ? 0.0085 * c.mol.kp : 0; c.kc = c.mol ? 0.0125 * c.mol.kr : 0;   // kt, kc: quanto si tuffa e si corica (rad per m/s²)
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.ult = null; c.gr = null; c.tol = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0; c.kt = c.mol ? 0.0085 * c.mol.kp : 0; c.kc = c.mol ? 0.0125 * c.mol.kr : 0;   // kt, kc: quanto si tuffa e si corica (rad per m/s²)
     c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
@@ -113,11 +113,11 @@ export const GUIDATORE = {
       c.u += ds; const T = c.turn;
       if (c.u >= T.len) {   // fuori dall'incrocio: sono sul tratto nuovo
         const ins = T.n.inside, k = ins.indexOf(c); if (k >= 0) ins.splice(k, 1);
-        ds = c.u - T.len; c.turn = null; const K = c.tre; if (K !== null && T === K.T1) { c.ku = K.km; c.tp = null; } else { c.tp = K !== null ? K : T.p1 > 0 ? T : null; c.tre = null; c.ku = 0; } c.u = 0; R.shift(); c.s = R[0].c0 + ds; c.commit = -1; if (c.cm2 !== R[0].id) { c.cm2 = -1; c.res.length = 0; } c.stopDone = -1; if (!(R[0].f & 1)) c.giri = 0; R[0].cars.push(c); this.tA.push(R[0]);
+        ds = c.u - T.len; c.turn = null; const K = c.tre; c.ult = K === null ? T : null; if (K !== null && T === K.T1) { c.ku = K.km; c.tp = null; } else { c.tp = K !== null ? K : T.p1 > 0 ? T : null; c.tre = null; c.ku = 0; } c.u = 0; R.shift(); c.s = R[0].c0 + ds; c.commit = -1; if (c.cm2 !== R[0].id) { c.cm2 = -1; c.res.length = 0; } c.stopDone = -1; if (!(R[0].f & 1)) c.giri = 0; R[0].cars.push(c); this.tA.push(R[0]);
       } else if (c.u <= 0 && ds < 0) this.rientra(c, T);
     } else {
-      c.s += ds; const A = R[0], end = A.L - A.c1; if (ds < 0 && c.s < A.c0 + 0.05 && this.dietro(A)) {   // retromarcia oltre l'inizio del tratto, dove la strada è la stessa
-        const P = A.prima, T = net.turn(P, A), k = A.cars.indexOf(c); if (k >= 0) A.cars.splice(k, 1); R.unshift(P); c.turn = T; c.tp = null; c.tre = null; c.ku = 0; c.u = T.len + c.s - A.c0; T.n.inside.push(c); this.tN.push(T.n); return true;
+      c.s += ds; const A = R[0], end = A.L - A.c1; if (ds < 0 && c.s < A.c0 + 0.05 && this.appena(c, A) !== null) {   // retromarcia oltre l'inizio del tratto, dove la strada è la stessa o nella svolta da cui sono appena uscito
+        const T = this.appena(c, A), k = A.cars.indexOf(c); if (k >= 0) A.cars.splice(k, 1); R.unshift(T.A); c.turn = T; c.tp = null; if (c.tre !== null && T !== c.tre.T1) c.tre = null; c.ku = 0; c.u = T.len + c.s - A.c0; T.n.inside.push(c); this.tN.push(T.n); return true;
       }
       if (c.tp !== null && c.s > A.c0 + c.tp.p1) c.tp = null;
       if (c.s >= end) {   // dentro l'incrocio
@@ -137,9 +137,12 @@ export const GUIDATORE = {
   // metri che servono davanti al muso per spostarsi di q metri: una esse a ruote sterzate
   esse(c, q) { return 0.86 * Math.sqrt(Math.max(0, 4 * q * (c.wb / Math.tan(c.gm * 0.9) + 0.3) - q * q)) + 0.4; },
   // a che distanza fermarsi da b, che non si muoverà: abbastanza indietro da poterci girare attorno sterzando
-  stacco(c, b) { const se = Math.abs((b.x - c.x) * c.hz - (b.z - c.z) * c.hx), co = Math.abs(b.hx * c.hx + b.hz * c.hz), si = Math.sqrt(Math.max(0, 1 - co * co)); return clamp(this.esse(c, Math.min(3.8, Math.max(0, co * b.W / 2 + si * b.L / 2 + c.W / 2 + 0.5 - se))), c.s0, c.big ? 9 : 7.5); },
+  // (di quanto mi ci devo scostare si guarda lungo la strada, non dal muso: in curva o in rotonda lo si vede di lato ma ci si va addosso)
+  stacco(c, b) { this.misura(c, b); return clamp(this.esse(c, Math.min(3.8, Math.max(0, this._ow + c.W / 2 + 0.5 + Math.abs(this._os)))), c.s0, c.big ? 9 : 7.5); },
   // da qui si può tornare indietro sul tratto prima? (nessun incrocio in mezzo)
   dietro(A) { const P = A.prima; return P !== null && !this.net.nodes[A.a].junc && !((P.f | A.f) & 1) && !P.toll; },
+  // arretrando oltre l'inizio di A, in che svolta rientro: quella da cui sono appena uscito (anche se è un incrocio o una rotonda), o quella col tratto prima. null: di qui non si torna
+  appena(c, A) { return c.tre !== null ? (c.tre.M === A ? c.tre.T1 : null) : c.ult !== null && c.ult.B === A && c.s < A.c0 + 8 ? c.ult : this.dietro(A) ? this.net.turn(A.prima, A) : null; },
   // la quota sotto le ruote e la pendenza
   quota(c, dt, o, ds) {
     const W = this.world, A = c.turn ? c.turn.B : c.route[0], y0 = c.y, loaded = W.tiles.get(Math.floor((c.x - W.x0) / W.TILE) + '_' + Math.floor((c.z - W.z0) / W.TILE));

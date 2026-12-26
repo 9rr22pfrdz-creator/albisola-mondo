@@ -723,7 +723,7 @@ function recallVeh(id = 'mae') {
   const mae = id === 'mae', E = mae ? null : G.garage.find((e) => e.id === id); if (!mae && !E) return;
   const isIt = (M) => (mae ? !!VEHICLES[M.veh].hero : M.reg === id), name = mae ? 'La Maestrale GT' : VEHICLES[VEH[E.k]].n;
   const onFoot = ST.mode === 'foot', px = onFoot ? hero.x : car.x, pz = onFoot ? hero.z : car.z, a0 = onFoot ? hero.a : car.yaw;
-  if (!onFoot && isIt(NOW) && !NOW.dead) { flash('Ci sei già sopra'); return; }
+  if (!onFoot && isIt(NOW) && !NOW.dead) { if (car.rib && car.rib.rovesciata) { toggleMenu(false); resetCar(); } else flash('Ci sei già sopra'); return; }   // (gt72) da ribaltati chiederla vale come rimettersi in strada
   // un punto della strada vicino e libero da altri veicoli: provo più avanti, poi dietro
   const busy = (x, z) => (!isIt(NOW) && Math.hypot(x - car.x, z - car.z) < 6) || LEFT.some((o) => !isIt(o.M) && Math.hypot(x - o.x, z - o.z) < 6) || traffic.cars.some((c) => !c.dead && Math.hypot(x - c.x, z - c.z) < 7);
   let r = null;
@@ -1285,7 +1285,7 @@ const PEDAL = new HeroPedal(hero, HM), MOTO = new HeroMoto(hero, HM), RACKS = ne
 const CABS = new Drivers({ crowd, traffic, world, OCC, cam: () => camPos, empty: (c) => RESCUE.list.some((m) => m.c === c && m.med.some((p) => p && !p.gone)) });
 OCC.cabs = CABS; OCC.ajar = (q) => { const M = q.dead ? null : traffic.promote(q, true); if (M) { M.group.position.set(q.x, q.y, q.z); M.group.rotation.set(0, q.yaw, 0); BOARD.ajar(M); } };
 const SEATED = new HeroSeat({ hero, HM, HERO });
-const BOARD = new Board({ car, MOTO, toccato: (...a) => CORSA.toccato(...a), urtato: (w, q) => CORSA.urtato(w, q), posto: (x, z) => CORSA.posto(x, z), hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, traffic, ARM, LEFT, placeLeft, dmgOf, NOW: () => NOW, camK: camBlocked, helmet: (on) => HM.helmet(on), vol: (x, z) => volAt(x, z, 45),
+const BOARD = new Board({ car, MOTO, toccato: (...a) => CORSA.toccato(...a), urtato: (w, q) => CORSA.urtato(w, q), muro: (...a) => muroFra(...a), posto: (x, z) => CORSA.posto(x, z), hero, HM, HERO, crowd, OCC, audio, ST, RIDE, world, traffic, ARM, LEFT, placeLeft, dmgOf, NOW: () => NOW, camK: camBlocked, helmet: (on) => HM.helmet(on), vol: (x, z) => volAt(x, z, 45),
   frameOf: (t) => (t.kind === 'own' ? { x: car.x, y: car.y, z: car.z, yaw: car.yaw } : t.kind === 'left' ? (LEFT.includes(t.o) ? { x: t.o.x, y: t.o.y, z: t.o.z, yaw: t.o.yaw } : null) : t.c.dead ? null : { x: t.c.x, y: t.c.y, z: t.c.z, yaw: t.c.yaw }),
   modelOf: (t) => { if (t.kind === 'own') return NOW; if (t.kind === 'left') return t.o.M; const c = t.c, M = traffic.promote(c, true); if (M && !M.group.userData.placed) { M.group.position.set(c.x, c.y, c.z); M.group.rotation.set(0, c.yaw, 0); M.group.userData.placed = true; } return M; } });
 { const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); camPos.set(car.x - fx * 8, car.y + 3.5, car.z - fz * 8); camLook.set(car.x, car.y + 1, car.z); }
@@ -1617,16 +1617,24 @@ function vehBoxes(bx) {
   return bx;
 }
 // un posto libero accanto all'auto dove mettere i piedi: lato guida, poi passeggero, poi dietro
-function exitSpot() {
-  const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), rx = -fz, rz = fx;
-  hero.y = car.y; vehBoxes(hero.boxes);
-  const v = VEHICLES[NOW.veh], sd = (car.rib ? car.rib.W : v.W) / 2 + 0.57, bk = v.L / 2 + 0.8;
+function exitSpot(o = car, W = car.rib ? car.rib.W : VEHICLES[NOW.veh].W, L = VEHICLES[NOW.veh].L) {
+  const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), rx = -fz, rz = fx;
+  hero.y = o.y; vehBoxes(hero.boxes);
+  const sd = W / 2 + 0.57, bk = L / 2 + 0.8;
   for (const [s, f] of [[-sd, 0.1], [sd, 0.1], [0, -bk], [-sd, -1.4], [sd, -1.4], [0, bk]]) {
-    const x = car.x + rx * s + fx * f, z = car.z + rz * s + fz * f, [px, pz] = hero.pushOut(x, z);
-    if (Math.hypot(px - x, pz - z) < 0.25 && Math.abs(world.surfaceAt(px, pz, car.y + 0.4) - car.y) < 0.9) return [px, pz];
+    const x = o.x + rx * s + fx * f, z = o.z + rz * s + fz * f, [px, pz] = hero.pushOut(x, z);
+    if (Math.hypot(px - x, pz - z) < 0.25 && Math.abs(world.surfaceAt(px, pz, o.y + 0.4) - o.y) < 0.9 && !muroFra(o.x + fx * f, o.z + fz * f, px, pz, o.y)) return [px, pz];
   }
-  return [car.x + rx * -sd, car.z + rz * -sd];
+  return [o.x + rx * -sd, o.z + rz * -sd];
 }
+// (gt72) fra due punti vicini, alla quota y, passa una parete (galleria, muro, muretto alto)? Scendendo o spingendo un'auto non si finisce di là
+const muroFra = (ax, az, bx, bz, y) => {
+  for (const c of world.nearColliders((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 0.2, [], true)) {
+    if (!c.seg || y > c.y + 2.5 || y < c.y - 2.3 || c.w && (c.w.dead || y > c.y + (c.h || c.w.h || 1) - 0.12)) continue; const [px, pz, qx, qz] = c.seg, f = (x, z, u, v, m, n) => (u - x) * (n - z) - (v - z) * (m - x);
+    if (f(ax, az, bx, bz, px, pz) * f(ax, az, bx, bz, qx, qz) < 0 && f(px, pz, qx, qz, ax, az) * f(px, pz, qx, qz, bx, bz) < 0) return true;
+  }
+  return false;
+};
 const capovolta = (t) => { const o = t && (t.kind === 'own' ? car : t.kind === 'left' ? t.o : t.kind === 'traffic' ? t.c : null); return !!(o && o.rib && o.rib.su < 0.7); };   // (gt72) il veicolo a portata è su un fianco o sul tetto
 function toggleFoot() {
   if (LIFE.dead || BOARD.on || SVI.fermo || hero.pk.on || hero.rot.on) return;
@@ -2920,7 +2928,7 @@ let zoneT = 0, zoneNow = '', zonePre = '', saveT = 5, moneyShown = null, footSna
 // ---------------- attività (gt49): gare, auto su commissione, salti e acrobazie, ceramiche nascoste
 const vehState = () => { const v = VEHICLES[NOW.veh]; return { idx: NOW.veh, n: v.n, two: !!v.two, bici: !!v.bici, sea: !!(v.boat || v.plane), volo: !!v.volo, dead: !!NOW.dead, fallen: !!NOW.fallen || !!car.rib, cond: NOW.dmg ? clamp(NOW.dmg.hp / HP.MAX, 0, 1) : 1 }; };
 const actState = () => { const [x, z] = herePos(); const car_ = ST.mode === 'car';
-  return { mode: ST.mode, x, z, y: car_ ? car.y : hero.y, yaw: car_ ? car.yaw : hero.a, speed: car_ ? car.speed : hero.speed, veh: vehState(), dead: LIFE.dead, hitT: ST.hitT ?? 9, aria: car_ ? (car.fly && car.S.volo ? 'volo' : '') : VOL.para.on ? (VOL.para.fase ? 'vela' : 'caduta') : '', ali: SFIDE.tuta.aperte, salto: false,   // (gt71) aria, ali, salto: js/sfide.js
+  return { mode: ST.mode, x, z, y: car_ ? car.y : hero.y, yaw: car_ ? car.yaw : hero.a, speed: car_ ? car.speed : hero.speed, veh: vehState(), dead: LIFE.dead, hitT: ST.hitT ?? 9, aria: car_ ? (car.fly && car.S.volo ? 'volo' : '') : VOL.para.on ? (VOL.para.fase ? 'vela' : 'caduta') : '', ali: SFIDE.tuta.aperte, salto: false, capo: !!(car.rib && car.rib.su < 0.7 || CAPO.sp),   // (gt71) aria, ali, salto: js/sfide.js
     can: ST.started && !LIFE.dead && !INT.st && !MENU.open && !SV.st && !MAP.open && !BOARD.on && !HIRE.p }; };
 const ACTH = { G, help, audio, flash: (t) => flash(t), banner: (a, b, s) => banner.show(a, b, s), money: (v, why) => addMoney(v, why), isTouch, tasto: () => (CMD.pad ? ' (' + JOY.scritta('accetta', 'auto').testo + ')' : isTouch ? '' : ' (G)'),
   state: actState, navGet: () => NAV.dest ? { ...NAV.dest } : null, navSet: (x, z, n, gara) => navSet(x, z, n, gara), navClear: () => navClear(),
@@ -3096,7 +3104,8 @@ $('#loading').classList.add('done'); $('#start').classList.remove('hide');
 const SGOMME = new Sgommate(scene, world, FX3, isTouch || OPT.q === 'low', (x, z) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && car.y - world.groundAt(x, z) < 0.6; });
 // ribaltamenti (gt72): quello che si vede e si sente (js/cappotto.js); il corpo rigido è di js/ribalta.js
 const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, VEHICLES, specOf, pendenza, HP, TOUGH, LAV, FX: FX3, audio, crowd, crashHp, dmgOf, volAt, flash, spinta: SPINTA, scosse: SCOSSE, touch: isTouch,
-  sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
+  sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
+  tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
 window.__game = { LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe

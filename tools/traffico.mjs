@@ -1,10 +1,10 @@
 // Banco di prova del traffico (gt60): fa girare la classe Traffic vera, senza disegnare, in una quindicina di posti e per molti
-// minuti di gioco, col giocatore fermo, che guida, che lascia l'auto di traverso o nella corsia, che tampona o che spara, e misura quantità, code, stalli,
+// minuti di gioco, col giocatore fermo, che guida, che lascia l'auto di traverso, nella corsia o dentro una rotonda, che tampona o che spara, e misura quantità, code, stalli,
 // contatti, nascite in vista, frenate, velocità e costo. Uso:
-//   node tools/traffico.mjs [--js cartella/js] [--min 6] [--posti savona,aurelia] [--modi fermo,guida,traverso,lasciata,rovescia,rovinc,pedone,urti,spari] [--k 1] [--ora 12] [--seme 1] [--json file] [--stalli] [--moto [--top 8] [--scie file] [--vero --maschere dir]] [--dec]
+//   node tools/traffico.mjs [--js cartella/js] [--min 6] [--posti savona,aurelia] [--modi fermo,guida,traverso,lasciata,anello,rovescia,rovinc,pedone,urti,spari] [--k 1] [--ora 12] [--seme 1] [--json file] [--stalli] [--moto [--top 8] [--scie file] [--vero --maschere dir]] [--dec]
 // Il mondo qui è finto (niente muri né auto in sosta, la strada alla sua quota): quello che dipende da loro va guardato nel gioco.
 import { register } from 'node:module';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import path from 'node:path';
@@ -24,18 +24,18 @@ let sd = SEME >>> 0; const semina = (n) => { sd = (SEME * 7919 + n * 104729) >>>
 Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const mod = (f) => import(pathToFileURL(path.join(JS, f)).href + versione); const versione = (readFileSync(path.join(JS, 'traffic.js'), 'utf8').match(/bodies\.js(\?v=\w+)/) || [])[1] || '';
-const { Traffic, Net } = await mod('traffic.js'), { contact, inertia } = await mod('bodies.js'), { VEHICLES } = await mod('vehicles.js'), { DN } = await mod('daynight.js'), { RIB, strappo } = await mod('ribalta.js');
+const { Traffic, Net } = await mod('traffic.js'), { contact, inertia } = await mod('bodies.js'), { VEHICLES } = await mod('vehicles.js'), { DN } = await mod('daynight.js'), { RIB, strappo } = existsSync(path.join(JS, 'ribalta.js')) ? await mod('ribalta.js') : { RIB: {} };   // (--js di una versione di prima della gt72: niente ribaltamenti)
 { const { specOf } = await mod('vehicles.js'); RIB.spec = specOf; RIB.veicoli = VEHICLES; }
 const { Movimento } = await import('./movimento.mjs'), MOTO = process.argv.includes('--moto'), VERO = process.argv.includes('--vero'), TOP = +arg('top', 0), { Decisioni } = await import('./decisioni.mjs'), DEC = process.argv.includes('--dec'), VM = VERO ? await mondoVero() : null;   // (gt72) come si muovono: tools/movimento.mjs
 const RETE = readFileSync(path.join(ROOT, 'data/net.json'), 'utf8');
 
 // i posti: nome, punto vicino al quale si comincia (si prende il tratto più vicino)
-const POSTI = { savona: [-2900, 3700, 'Savona, corso Mazzini'], saffi: [-2815, 2941, 'Savona, piazza Saffi (rotonda)'], ricci: [-3450, 2350, 'Savona, corso Ricci'], folconi: [-3374, 3570, 'Savona, largo dei Folconi (rotonda)'], londra: [-2301, 3505, 'porto di Savona, rotonda Londra'], legino: [-4023, 4288, 'Savona, rotonda di via Stalingrado'], nizza: [-4900, 5250, 'via Nizza (Aurelia)'], casello: [-5380, 5579, 'rotonda del casello di Savona'],
+const POSTI = { savona: [-2900, 3700, 'Savona, corso Mazzini'], saffi: [-2815, 2941, 'Savona, piazza Saffi (rotonda)'], ricci: [-3450, 2350, 'Savona, corso Ricci'], folconi: [-3374, 3570, 'Savona, largo dei Folconi (rotonda)'], londra: [-2301, 3505, 'porto di Savona, rotonda Londra'], legino: [-4023, 4288, 'Savona, rotonda di via Stalingrado'], nizza: [-4900, 5250, 'via Nizza (Aurelia)'], casello: [-5380, 5579, 'rotonda del casello di Savona'], spotorno: [-1861, 2003, 'Savona, rotonda di via Valloria'], famagosta: [-2096, 2844, 'Savona, via Famagosta'],
   autostrada: [-1182, 801, 'autostrada, galleria Pasasco'], marina: [-1050, 1560, 'Albissola Marina, Aurelia'], capo: [300, 640, 'Albisola Capo, corso Ferrari'], superiore: [-222, -150, 'Albisola Superiore (rotonda)'], grana: [-967, -763, 'Grana, via Saettone (rotonda)'], gialle: [4167, -1819, 'Celle, largo Fiamme Gialle (rotonda)'], celle: [3150, -900, 'Celle, Aurelia'], collina: [3005, -1855, 'Celle, via Belvedere (collina)'], sanda: [1750, -1830, 'via Sanda (collina)'], mare: [1800, 315, 'Aurelia fra Albisola e Celle'], pace: [-380, -2050, 'via della Pace, verso i monti'] };
 const posti = arg('posti', Object.keys(POSTI).join(',')).split(','), modi = arg('modi', 'fermo,guida,traverso,urti').split(',');
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), angolo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const mondo = () => ({ x0: -6800, z0: -2800, TILE: 200, tiles: { get: () => 1 }, dynT: [], surfaceAt: (x, z, y) => (y > 1e8 ? 0 : y - 0.5), groundAt: () => 0, nearColliders: (x, z, r, o = []) => o, smash() {}, smashWall() {}, roadAt: () => 1, paveAt: () => 0, isWater: () => false });
+const mondo = () => ({ x0: -6800, z0: -2800, TILE: 200, tiles: { get: () => 1 }, dynT: [], surfaceAt: (x, z, y) => (y > 1e8 ? 0 : y - 0.5), groundAt: () => 0, nearColliders: (x, z, r, o = []) => o, smash() {}, smashWall() {}, roadAt: () => 0, paveAt: () => 0, isWater: () => false });
 // (gt72) --vero: il mondo del gioco (tools/mondo_nodo.mjs), coi riquadri attorno al posto. Le maschere di strada e marciapiede stanno nelle immagini
 // dei riquadri: servono decodificate, 256x256x2 byte l'una (--maschere cartella, file k.rg)
 async function mondoVero() { const M = (await import('./mondo_nodo.mjs')).apri(), W = M.world, D = arg('maschere'); W.walkGrid = (t) => { if (t.wg) return t.wg; const N = 256, G = new Uint8Array(N * N), R = new Uint8Array(N * N); try { const b = readFileSync(path.join(D, t.k + '.rg')); for (let i = 0; i < N * N; i++) { R[i] = b[i * 2]; G[i] = b[i * 2 + 1]; } } catch { /* senza maschere: niente marciapiedi */ } return t.wg = { G, R, B: R, N }; }; return M; }
@@ -83,6 +83,7 @@ function prova(posto, modo, k) {
       va += angolo(car.yaw - va) * 0.08; X.view.x = car.x - Math.sin(va) * 7; X.view.z = car.z - Math.cos(va) * 7;
     } else {
       if ((modo === 'traverso' || modo === 'lasciata') && t >= 40 && !C.n) { C.n = 1; lato(Math.min(18, A.L - A.c1 - s - 3), modo === 'lasciata' ? A.lane : 0); car.x = o.x; car.z = o.z; car.y = o.y; car.yaw = Math.atan2(o.tx, o.tz) + (modo === 'lasciata' ? 0.12 : Math.PI / 2); ost = { x: o.x, y: o.y, z: o.z, hx: o.tx, hz: o.tz, r: modo === 'lasciata' ? 2.2 : 0.9 }; }
+      if (modo === 'anello' && t >= 40 && !C.n) { C.n = 1; hero.x += 25; hero.z -= 15; let Y = null, d = 1e9; for (const X of net.arcs) if (X.f & 1 && X.L > 7) { net.pos(X, X.L / 2, 0, o); const q = Math.hypot(o.x - px, o.z - pz); if (q < d) { d = q; Y = X; } } net.pos(Y, Y.L / 2, Y.lane, o); car.x = o.x; car.z = o.z; car.y = o.y; car.yaw = Math.atan2(o.tx, o.tz); ost = { x: o.x, y: o.y, z: o.z, hx: o.tx, hz: o.tz, r: 2.2 }; }   // nella corsia di un anello
       if (modo === 'pedone' && t >= 40) {   // uno che ciondola in mezzo alla corsia: qualche passo, una pausa, e ancora
         const q = C.p || (C.p = { v: 0, L: 0.6, W: 0.6, r: 0.35, offs: [0], stat: true, walker: true, ped: {}, a: 0, b: 0, x: 0, y: 0, z: 0, hx: 0, hz: 1 }); q.a = Math.sin(t * 0.21) * 1.6 + Math.sin(t * 0.83) * 0.3; q.b = Math.sin(t * 0.17 + 1) * 1.1;
         lato(Math.min(18, A.L - A.c1 - s - 3) + q.a, A.lane + q.b); q.x = o.x; q.z = o.z; q.y = o.y; q.hx = o.tx; q.hz = o.tz; T.pedBod.length = 0; T.pedBod.push(q); ost = ost || { x: o.x, y: o.y, z: o.z, hx: o.tx, hz: o.tz, r: 0.35 };
@@ -99,6 +100,7 @@ function prova(posto, modo, k) {
       }
       va = t * 0.12 + Math.sin(t * 0.31) * 0.8; X.view.x = hero.x - Math.sin(va) * 4; X.view.z = hero.z - Math.cos(va) * 4;
     }
+    if (C.n === 1) { C.n = 2; for (const c of T.cars) if (Math.hypot(c.x - car.x, c.z - car.z) < c.L / 2 + 3.5) c.dead = true; }   // dove si lascia l'auto non c'era nessuno
     X.view.dx = Math.sin(va); X.view.dz = Math.cos(va); car.prev.x = car.x; car.prev.z = car.z; car.prev.yaw = car.yaw;
     const t0 = performance.now(); T.update(DT, car, true, foot ? hero : null, X); const dt = performance.now() - t0; if (f > 60) { M.ms += dt; M.fot++; if (dt > M.tmax) M.tmax = dt; }
     if (mv) mv.passo(DT); if (dc) dc.passo(DT);

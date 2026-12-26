@@ -67,13 +67,18 @@ export class Cappotto {
   // ---- da fuori: spingerla finché torna sulle ruote. Muoversi annulla, come salendo
   comincia(o) {
     const R = o.rib, h = this.hero; if (!R || this.sp) return false; if (Math.hypot(R.v[0], R.v[2]) > 1.2) { this.flash('Aspetta che si fermi'); return true; }
-    if (!spingi(R, h.x, h.z)) raddrizza(R); this.sp = { R, o, t: 0, a: Math.atan2(R.p[0] - h.x, R.p[2] - h.z) }; h.clip = this.clip; h.speed = 0; this.audio.step(1.2); return true;
+    if (!spingi(R, h.x, h.z)) raddrizza(R); this.sp = { R, o, t: 0, tira: R.verso < 0, a: Math.atan2(R.p[0] - h.x, R.p[2] - h.z) }; h.clip = this.clip; h.speed = 0; this.audio.step(1.2); return true;
   }
   // l'eroe mentre spinge: vero se a comandarlo ci pensa questo (js/main.js, updateFoot)
   spinta1(dt) {
     const S = this.sp; if (!S) return; const h = this.hero; if (this.ST.mode !== 'foot' || this.LIFE.dead || h.down > 0 || Math.hypot(S.R.p[0] - h.x, S.R.p[2] - h.z) > 8) { this.ferma(); return; } const R = S.R, u = Math.min(1, (S.t += dt) / 0.25), f = Math.min(1, S.t / 0.9); const T = this.T;
-    for (const k in SPINGE) T[k] = SPINGE[k]; T.lean = 0.3 + 0.28 * f; T.hy = 0.88 - 0.05 * f + 0.008 * Math.sin(S.t * 9); T.la = T.ra = -1.25 - 0.3 * (1 - Math.max(0, R.su)) - 0.05 * Math.sin(S.t * 9); h.a += giro(S.a - h.a) * u;
-    if (R.o !== S.o || !R.spinta || S.t > 8) { const su = !S.o.rib || S.o.rib.su > 0.7; this.ferma(false); if (su) { this.audio.thud(1.5); this.fatto = 1; } }
+    for (const k in SPINGE) T[k] = SPINGE[k]; T.lean = S.tira ? 0.12 - 0.4 * f : 0.3 + 0.28 * f; T.hy = 0.88 - 0.05 * f + 0.008 * Math.sin(S.t * 9); T.la = T.ra = -1.25 - 0.3 * (1 - Math.max(0, R.su)) - 0.05 * Math.sin(S.t * 9); h.a += giro(S.a - h.a) * u;
+    if (R.o !== S.o || !R.spinta || S.t > 8) { const su = !S.o.rib || S.o.rib.su > 0.7; this.ferma(false); if (su) { this.audio.thud(1.5); this.fatto = 1; } this.scosta(S.o); }
+  }
+  // tornata giù l'auto, chi spingeva dev'essere in un posto da cui può muoversi e risalire: non dentro la fiancata, non dall'altra parte di un muro
+  scosta(o) {
+    const h = this.hero, s = Math.sin(o.yaw), c = Math.cos(o.yaw), dx = h.x - o.x, dz = h.z - o.z, F = formaDi(o), W = o.rib ? o.rib.W : F && F.W; if (!F || !this.bloccato(o, F.L / 2 + 0.2 - Math.abs(dx * s + dz * c), W / 2 + 0.2 - Math.abs(dx * c - dz * s))) return;
+    const [x, z] = this.posto(o, W, F.L), a = h.a; h.place(x, z, a, o.y); h.a = Math.atan2(o.x - x, o.z - z);
   }
   ferma(via = true) { const S = this.sp; if (!S) return; if (via && S.R.o === S.o) S.R.spinta = 0; this.sp = null; if (this.hero.clip === this.clip) this.hero.clip = null; }
   // è lì che spinge: chi si muove smette

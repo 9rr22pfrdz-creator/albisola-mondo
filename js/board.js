@@ -333,6 +333,7 @@ export class Board {
       this.path = this.clear(h.x, h.z, G.x, G.z) && !stuck ? [] : this.plan(h.x, h.z, G.x, G.z);
       if (!this.path) {   // da qui non si arriva: l'altro lato, se c'è posto
         const o = this.otherSide(F); this.path = o ? null : []; if (o) return false;
+        if (Math.abs(hx) < this.v.W / 2 + 1 && Math.abs(hz) < this.v.L / 2 + 0.6 && this.goT > 0.9 && !this.muro(F.x, F.z, h.x, h.z, h.y)) { this.begin(F); return this.foot(0, false); }   // (gt72) stretto fra la fiancata e un muro, è già lì accanto: sale da dov'è
       }
       this.bestT = this.goT;
     }

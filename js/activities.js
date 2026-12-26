@@ -205,7 +205,8 @@ export class Activities {
     const r = this.R; this.t += dt; this.dillo('passo', dt, S, this.t);
     if (S.dead) return this.fail('Sei finito al pronto soccorso');
     if (S.veh.dead) return this.fail('Veicolo distrutto');
-    if (S.mode !== 'car') { this.outT += dt; if (this.outT > 6) return this.fail('Sei sceso dal veicolo'); } else this.outT = 0;
+    // sei secondi per risalire; ribaltati (gt72) sono dodici e si contano da quando l'auto è di nuovo sulle ruote: il tempo della gara intanto corre
+    if (S.mode !== 'car') { this.outT = S.capo ? -6 : this.outT + dt; if (this.outT > 6) return this.fail('Sei sceso dal veicolo'); } else this.outT = 0;
     if (this.t > r.time) return this.fail('Tempo scaduto');
     const c = r.cp[this.i];
     if (S.mode === 'car' && Math.hypot(c[0] - S.x, c[1] - S.z) < CP_R) {

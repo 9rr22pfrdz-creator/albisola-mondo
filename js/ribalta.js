@@ -80,7 +80,7 @@ export function nasce(o, perche, F = formaDi(o)) {
   R.v[0] = auto ? fx * o.u + fz * o.v : o.vx || 0; R.v[2] = auto ? fz * o.u - fx * o.v : o.vz || 0; R.v[1] = auto ? clamp(o.vy || 0, -40, 20) : 0;
   if (auto && !o.air) R.v[1] = clamp(R.v[1], -3, 3);
   R.w[0] = 0; R.w[1] = auto ? o.r : o.w || 0; R.w[2] = 0;
-  R.qx = o.x; R.qz = o.z; R.t = R.quiT = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = R.ancT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.cop = R.regge = R.lato_ = false; R.pav = y; R.sol = 1e9; R.rz = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
+  R.qx = o.x; R.qz = o.z; R.t = R.quiT = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = R.ancT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.cop = R.regge = R.lato_ = false; R.pav = y; R.sol = 1e9; R.rz = 0; R.slancio = R.prova = R.colpi = R.verso = 0; R.mu = F.mu; R.spintaT = 0;
   R.yaw = o.yaw; R.o = o; R.W0 = o.W; o.rib = R; o.vy = 0; if (!auto) { o.balla = false; if (o.tuf) o.tuf = 0; }
   RIB.attivi.push(R); RIB.nati++; RIB.perche[perche] = (RIB.perche[perche] || 0) + 1; mostra(R, 1); scrivi(R); return R;
 }
@@ -254,15 +254,18 @@ const E = { lx: 0, ly: 0, lz: 0, dx: 0, dy: 0, dz: 0, v: 0, dv: 0, x: 0, y: 0, z
 function segna(R, c, v, dv) { if (dv * Math.min(v, 8) <= R.botto) return; R.botto = dv * Math.min(v, 8); const M = R.R, e = R.E || (R.E = { ...E }); e.lx = M[0] * c.rx + M[1] * c.ry + M[2] * c.rz; e.ly = M[3] * c.rx + M[4] * c.ry + M[5] * c.rz + R.F.h; e.lz = M[6] * c.rx + M[7] * c.ry + M[8] * c.rz; e.dx = c.nx; e.dy = c.ny; e.dz = c.nz; e.v = v; e.dv = dv; e.x = R.p[0] + c.rx; e.y = R.p[1] + c.ry; e.z = R.p[2] + c.rz; e.su = c.veh; e.i = c.i; }
 
 // sterzando a destra e a sinistra l'auto sul tetto o su un fianco dondola: chi tiene il ritmo prende lo slancio e si rimette sulle ruote. Tenendo
-// premuto da una parte sola non basta: la spinta dura un attimo e poi va ridata dall'altra
+// premuto da una parte sola non basta: la spinta dura un attimo e poi va ridata dall'altra. Chi ci prova da INSISTE secondi, a qualunque ritmo, ce la fa:
+// al colpo dopo l'auto ci arriva da sola, come spinta a mano
+const INSISTE = 6;
 function dondola(R, h) {
   const M = R.R, F = R.F, w = R.w;
   if (R.spinta) {   // a mano, da fuori: la si rialza spingendo, piano e senza strappi
     const su = R.spinta, vuole = (F.grosso ? 0.95 : 1.7) * clamp((R.spintaT += h) * 3, 0.2, 1) * (M[4] > 0.35 ? 0.75 : 1), wz = M[6] * w[0] + M[7] * w[1] + M[8] * w[2], a = clamp((su * vuole - wz) * 14, -26, 26) * h; w[0] += M[6] * a; w[1] += M[7] * a; w[2] += M[8] * a;
     if (M[4] > 0.82) R.spinta = 0; else if (R.spintaT > 4.5) raddrizza(R); else if (R.spintaT > 2.2 && !R.voltata) { R.voltata = true; if (M[4] < R.su0 + 0.25) R.spinta = -su; } return;   // non viene: si prova dall'altra parte
   }
-  const s = Math.abs(R.st) > 0.25 ? segno(R.st) : 0; R.stT += h; if (M[4] > 0.6 || F.grosso || R.t < 0.8) { R.st0 = R.slancio = 0; return; }
-  if (R.stT > 1.3) R.slancio = 0; if (!s) return; if (s !== R.st0) { R.slancio = R.stT > 0.24 && R.stT < 1.3 && R.st0 ? Math.min(9, R.slancio + 1) : 0; R.st0 = s; R.stT = 0; } if (R.stT > 0.32 || !R.n) return;
+  const s = Math.abs(R.st) > 0.25 ? segno(R.st) : 0; R.stT += h; if (M[4] > 0.6 || F.grosso || R.t < 0.8) { R.st0 = R.slancio = R.prova = R.colpi = 0; return; }
+  if (R.stT > 2.5) R.prova = R.colpi = 0; else if (R.st0) R.prova += h;
+  if (R.stT > 1.3) R.slancio = 0; if (!s) return; if (s !== R.st0) { if (++R.colpi > 4 && R.prova > INSISTE) { R.spinta = Math.abs(M[1]) > 0.35 ? -segno(M[1]) : s; R.spintaT = 0; R.voltata = false; R.su0 = M[4]; R.prova = R.colpi = 0; return; } R.slancio = R.stT > 0.24 && R.stT < 1.3 && R.st0 ? Math.min(9, R.slancio + 1) : 0; R.st0 = s; R.stT = 0; } if (R.stT > 0.32 || !R.n) return;
   // quanto pesa sullo spigolo su cui dovrebbe girare: il primo colpo la solleva appena, ognuno dato a tempo vale di più
   const l = Math.hypot(M[6], M[8]) || 1, dx = -M[8] / l * s, dz = M[6] / l * s; let b = 0.1; for (let i = 0; i < R.n; i++) { const c = R.C[i], q = c.rx * dx + c.rz * dz; if (q > b) b = q; }
   const a = s * (1.2 + 0.4 * R.slancio) * G * b * F.m * F.iz * h; w[0] += M[6] * a; w[1] += M[7] * a; w[2] += M[8] * a;
@@ -273,10 +276,10 @@ export function raddrizza(R) {
   R.ya = R.p[1]; R.yb = g + R.F.h + 0.06; R.rd = R.rz = 0.35 + 0.3 * R.qa.angleTo(R.qb); R.spinta = R.spinta || 1; sveglia(R);
 }
 function rialza(R, h) { R.rz -= h; const k = liscia(0, 1, 1 - R.rz / R.rd); R.q.slerpQuaternions(R.qa, R.qb, k); R.p[1] = R.ya + (R.yb - R.ya) * k + 0.2 * Math.sin(Math.PI * k); if (R.rz <= 0) { R.rz = 0; R.spinta = 0; } }
-// a piedi, spingendola: gira dalla parte più corta; se è proprio sul tetto, via da chi spinge (hx, hz)
+// a piedi, spingendola: gira dalla parte più corta; se è proprio sul tetto, via da chi spinge (hx, hz).
 export function spingi(R, hx, hz) {
-  if (!R || R.o === null || R.R[4] > 0.7) return false; const M = R.R; let s; if (Math.abs(M[1]) > 0.35) s = -segno(M[1]); else s = segno((hx - R.p[0]) * M[0] + (hz - R.p[2]) * M[2]);
-  R.spinta = s; R.spintaT = 0; R.voltata = false; R.su0 = M[4]; sveglia(R); return true;
+  if (!R || R.o === null || R.R[4] > 0.7) return false; const M = R.R; let s; if (Math.abs(M[1]) > 0.35) s = -segno(M[1]); else s = segno(M[8] * (hx - R.p[0]) - M[6] * (hz - R.p[2]));
+  R.spinta = s; R.spintaT = 0; R.voltata = false; R.su0 = M[4]; sveglia(R); R.verso = s * (M[8] * (hx - R.p[0]) - M[6] * (hz - R.p[2])); return true;   // verso > 0: da come sta girando si allontana da chi spinge; < 0: gli scende incontro (chi è dalla parte delle ruote la tira giù)
 }
 // uno scoppio (o qualunque strappo): velocità in più e giro in più
 export function strappo(R, vx, vy, vz, wx, wy, wz) { const v = R.v, w = R.w; v[0] += vx; v[1] = Math.max(v[1], 0) + vy; v[2] += vz; w[0] += wx; w[1] += wy; w[2] += wz; sveglia(R); }

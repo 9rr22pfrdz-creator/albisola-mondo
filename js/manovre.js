@@ -62,7 +62,7 @@ export const MANOVRE = {
   },
   // ---- retromarcia lungo la propria corsia (c.back: metri che mancano). false: finita o impossibile
   indietro(c, dt, pan) {
-    const T = c.turn, A = T ? T.A : c.route[0], d = 0.6 + (pan ? 4.5 : 0.2 + Math.max(0, -c.v)) * 0.8; let v = pan ? 4.5 : 1.6, ok = T !== null || c.s >= A.c0 + 1.2 || this.dietro(A);
+    const T = c.turn, A = T ? T.A : c.route[0], d = 0.6 + (pan ? 4.5 : 0.2 + Math.max(0, -c.v)) * 0.8; let v = pan ? 4.5 : 1.6, ok = T !== null || c.s >= A.c0 + 1.2 || this.appena(c, A) !== null;
     if (ok && !(ok = this.dietroLibero(c, d, c.gr === null ? c.gs : c.gr))) {
       if (this.dietroLibero(c, 0.4, c.gr === null ? c.gs : c.gr)) { ok = c.v > -0.6; v = 0.5; }   // poco posto: a passo d'uomo
       else if (c.v > -0.1) { c.gr = null; for (const g of STERZI) if (Math.abs(g) < c.gm && this.dietroLibero(c, 0.7, g)) { c.gr = g; ok = true; break; } }   // con le ruote così andrei addosso a chi mi sta accanto: le giro dove c'è posto, da fermo
@@ -97,8 +97,10 @@ export const MANOVRE = {
     return this.gira(c, B, pan);
   },
   // chi c'è in testa alla fila in cui sono fermo? true: qualcosa che non si muoverà (un'auto lasciata, un relitto, un corpo)
+  // (gt72) dove qualcuno è appena passato non si torna indietro: si aspetta il proprio turno
   chiusa(c) {
-    let q = c; for (let k = 0; k < 25; k++) { const w = q.who; if (!w) return q.fuori > 25 || q.sba > 4; if (!w.npc) return w !== this.P || !this.rosso(w); if (w.free || w.park || w.fled || w.stall) return true; if (w.v > 0.6 || w === c) return false; q = w; }
+    const passa = (w) => !!w.str && this.t - w.str.pas < 40 && c.idle < 45;
+    let q = c; for (let k = 0; k < 25; k++) { const w = q.who; if (!w) return q.fuori > 25 || q.sba > 4; if (!w.npc) return (w !== this.P || !this.rosso(w)) && !passa(w); if (w.free || w.park || w.fled || w.stall) return !passa(w); if (w.v > 0.6 || w === c) return false; q = w; }
     return true;
   },
   // il giocatore fermo è in coda come tutti (un rosso poco più avanti, o altri fermi davanti a lui)?
