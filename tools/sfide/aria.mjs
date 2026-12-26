@@ -12,10 +12,11 @@ const { OGGETTI } = await js('luoghi_porto.js');
 export const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot;
 export const caso = (s) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };   // sempre gli stessi numeri: lo strumento rifà gli stessi percorsi
 export const inR = (x, z, r) => { let k = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const zi = r[i * 2 + 1], zj = r[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (r[j * 2] - r[i * 2]) * (z - zi) / (zj - zi) + r[i * 2]) k = !k; } return k; };
-export function prepara(M) {   // quello che nel gioco aggiunge js/velivoli.js
-  const W = M.world; W.bounds = [W.x0, W.z0, W.x0 + W.ntx * W.TILE, W.z0 + W.ntz * W.TILE];
+export async function prepara(M) {   // quello che nel gioco aggiungono js/velivoli.js e js/campo.js. Chi vola urta le forme disegnate (js/contatto.js): i riquadri caricati prima, senza forme, si rifanno
+  const W = M.world; if (!M.tieni) { vuota(M); M.tieni = true; W.formaVeicolo = (await js('velivoli.js')).formaVeicolo; W.formaAlbero = (await js('alberi.js')).formaAlbero; const { Campi } = await js('campo.js'), C = new Campi(W.scene, W, M.J('piste.json')); for (const c of C.L) C.costruisci(c); } W.bounds = [W.x0, W.z0, W.x0 + W.ntx * W.TILE, W.z0 + W.ntz * W.TILE];
   W.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = W.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; }; return W;
 }
+export const vuota = (M) => { for (const k of [...M.world.tiles.keys()]) M.world.unload(k); };   // fra un percorso e l'altro: le forme pesano
 // campo a quadretti di PASSO metri: suolo, tetti, chiome, pali, muri, cavi, e le gru del porto, che si vedono ma non si urtano. sotto: quota oltre la quale un impalcato
 // non conta come suolo (si passa sotto il viadotto; i piloni restano)
 const PASSO = 2;

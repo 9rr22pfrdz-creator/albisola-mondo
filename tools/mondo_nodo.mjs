@@ -24,7 +24,7 @@ export function apri(dir = path.join(root, 'data')) {
   const carica = (i, j) => {
     const k = i + '_' + j; if (world.tiles.has(k) || !world.exists.has(k)) return world.tiles.get(k) || null;
     const d = J('t/' + k + '.json'); dec.set(k, d.dec); world.build({ d, im: { width: 512, height: 512 }, k, i, j }); const t = world.tiles.get(k);
-    t.group.traverse((o) => o.geometry && o.geometry.dispose()); t.group.clear(); t.im = null; return t;
+    t.im = null; if (fuori.tieni) return t; t.group.traverse((o) => o.geometry && o.geometry.dispose()); t.group.clear(); return t;
   };
-  return { world, meta, J, dec, carica, attorno: (x, z, r = 1) => { const a = Math.floor((x - meta.x0) / meta.tile), b = Math.floor((z - meta.z0) / meta.tile); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) carica(a + i, b + j); }, tutto: () => { for (const [i, j] of meta.tiles) carica(i, j); } };
+  const fuori = { tieni: false, world, meta, J, dec, carica, attorno: (x, z, r = 1) => { const a = Math.floor((x - meta.x0) / meta.tile), b = Math.floor((z - meta.z0) / meta.tile); for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) carica(a + i, b + j); }, tutto: () => { for (const [i, j] of meta.tiles) carica(i, j); } }; return fuori;   // tieni: le forme disegnate restano (gt71: chi vola urta quelle)
 }

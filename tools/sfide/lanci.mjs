@@ -2,7 +2,7 @@
 // sfera; lo strumento cerca lì attorno il punto più sgombro e più piano, poi prova ogni lancio con la caduta e la vela vere (js/para.js): da un elicottero fermo, da un
 // aereo lento e da uno veloce, in otto direzioni, e con la tuta. Da ognuno si deve poter arrivare entro tre metri dal centro, vivi. Il pilota di prova sta solo qui.
 // Un bersaglio già pubblicato resta dov'è finché il posto è buono; RIFAI=1 lo ricerca, SOLO=id uno solo.
-import { prepara, buttati, tetto, Tuta, inR, hyp, cl, wrap } from './aria.mjs';
+import { prepara, vuota, buttati, tetto, Tuta, inR, hyp, cl, wrap } from './aria.mjs';
 export const POSTI = [];
 const D = (id, n, dove, tipo, x, z, su, off, x1 = {}) => POSTI.push({ id, n, dove, tipo, x, z, su, off, ...x1 });   // su: metri della sfera sopra il bersaglio; off: [verso, metri] di quanto è spostata
 D('priamar', 'Il piazzale del castellano', 'Priamar, Savona', 'suolo', -2124, 3672, 420, [2.4, 160]);
@@ -20,10 +20,10 @@ D('cotoletta', 'La zattera Cotoletta', 'Al largo delle Fornaci', 'zattera', -365
 export const ZATTERA = { r: 9, su: 0.3 };   // metri: raggio e altezza del piano (js/lanci.js la disegna così)
 
 export default async (M, prima) => {
-  const W = prepara(M), out = []; prima = Array.isArray(prima) ? prima : [];
+  const W = await prepara(M), out = []; prima = Array.isArray(prima) ? prima : [];
   for (const d of POSTI) {
     const v = prima.find((q) => q.id === d.id); if (process.env.SOLO && process.env.SOLO !== d.id) { if (v) out.push(v); continue; }
-    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) M.carica(Math.floor((d.x - W.x0) / W.TILE) + a, Math.floor((d.z - W.z0) / W.TILE) + b);
+    vuota(M); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) M.carica(Math.floor((d.x - W.x0) / W.TILE) + a, Math.floor((d.z - W.z0) / W.TILE) + b);
     W.tetti = []; const E = []; let P = null, libero = 0;
     const bordo = (x, z, r) => { let m = 1e9; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const ax = r[j * 2], az = r[j * 2 + 1], dx = r[i * 2] - ax, dz = r[i * 2 + 1] - az, t = cl(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); m = Math.min(m, hyp(ax + dx * t - x, az + dz * t - z)); } return m; };
     // metri sgombri attorno, sopra la quota y: pali, alberi, muri, palazzi

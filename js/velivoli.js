@@ -25,7 +25,7 @@ const VISTA = 1500, VICINO = 150, FINO = 42;   // metri: si vede il modello semp
 
 // (gt71) la forma semplice di un veicolo, triangoli sciolti: chi vola urta quella (js/contatto.js)
 const FORME = new Map();
-function formaVeicolo(k) {
+export function formaVeicolo(k) {
   let f = FORME.get(k); if (f) return f; const g = vehLo(k)[0].geo, p = g.attributes.position, I = g.index, n = I ? I.count : p.count, P = new Float32Array(n * 3); let r = 0;
   for (let i = 0; i < n; i++) { const v = I ? I.getX(i) : i; P[i * 3] = p.getX(v); P[i * 3 + 1] = p.getY(v); P[i * 3 + 2] = p.getZ(v); r = Math.max(r, Math.hypot(P[i * 3], P[i * 3 + 2])); }
   FORME.set(k, f = { P, n: n / 3, r }); return f;

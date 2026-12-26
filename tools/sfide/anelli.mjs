@@ -3,9 +3,9 @@
 // che lascia libera una sfera attorno alla linea, dal primo all'ultimo anello (più la rincorsa e l'uscita), poi fa volare il pilota di prova con ogni mezzo adatto:
 // tutti devono passare in tutti gli anelli senza toccare niente. Le medaglie vengono dal suo tempo.
 // Un percorso già pubblicato resta com'è finché è libero e volabile (i record salvati lo ricordano). RIFAI=1 lo ricalcola; SOLO=id un percorso solo.
-import { Campo, prepara, linea, raggioMin, lunga, vola, plana, Tuta, caso, hyp, cl } from './aria.mjs';
+import { Campo, prepara, vuota, linea, raggioMin, lunga, vola, plana, Tuta, caso, hyp, cl } from './aria.mjs';
 export const CLASSI = {   // r anello; sf sfera libera lungo la linea; mezzi del pilota, con le velocità che prova (altri: si prova e si dice, ma il bimotore e il caccia girano largo); giro: raggio minimo della curva
-  aereo: { r: 13, sf: 15, giro: 95, sale: 0.13, prove: { rondine: [36, 42, 48, 54], saetta_a: [42, 50, 58, 66], albatro: [36, 42] }, altri: { gabbiano_a: [50, 58], falco_a: [76, 90] }, par: ['saetta_a', 'rondine'] },
+  aereo: { r: 12, sf: 13, giro: 95, sale: 0.13, prove: { rondine: [36, 42, 48, 54], saetta_a: [42, 50, 58, 66], albatro: [36, 42] }, altri: { gabbiano_a: [50, 58], falco_a: [76, 90] }, par: ['saetta_a', 'rondine'] },
   elicottero: { r: 9, sf: 11.5, giro: 34, sale: 0.22, prove: { libellula: [30, 36, 44, 52, 60], calabrone: [28, 34, 44, 52] }, par: ['libellula'] },
   tuta: { r: 10, sf: 12, giro: 90, sale: 0.9, prove: { tuta: [0] }, par: ['tuta'] },   // solo giù, con le ali vere (js/tuta.js): le quote sono quelle del disegno, più alte dove serve
 };
@@ -23,10 +23,10 @@ D('valle', 'A capofitto sulla valle', 'tuta', 'Dalla cresta alla piana di Luceto
 D('torri', 'Giù fra i grattacieli', 'tuta', 'Dalle colline al porto di Savona', [[-1985, 2040, 0, 498], [-2045, 2230, 30, 428], [-2105, 2410, 30, 362], [-2150, 2590, 30, 298], [-2180, 2760, 30, 236], [-2205, 2920, 20, 178], [-2213, 3080, 12, 122], [-2120, 3240, 20, 78], [-1990, 3330, 0, 45]]);
 
 export default async (M, prima) => {
-  const W = prepara(M), out = []; prima = Array.isArray(prima) ? prima : [];
+  const W = await prepara(M), out = []; prima = Array.isArray(prima) ? prima : [];
   for (const d of DISEGNI) {
     const C = CLASSI[d.cl], v = prima.find((q) => q.id === d.id); if (process.env.SOLO && process.env.SOLO !== d.id) { if (v) out.push(v); continue; }
-    const F = new Campo(M, d.p, 160, d.sotto || 1e4), N = d.p.length, R = caso(d.p[0][0] * 7 + d.p[0][1]), sf = d.sf || C.sf;
+    vuota(M); const F = new Campo(M, d.p, 160, d.sotto || 1e4), N = d.p.length, R = caso(d.p[0][0] * 7 + d.p[0][1]), sf = d.sf || C.sf;
     const quote = (P) => {   // quota di ogni punto: la più bassa che lascia libera la sfera su tutta la linea, senza salite più ripide di così
       const Q = P.map((p, i) => [p[0], p[1], F.serve(p[0], p[1], sf, d.p[i][3] || 0)]);
       for (let g = 0; g < 60; g++) {
