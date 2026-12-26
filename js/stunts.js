@@ -103,7 +103,7 @@ export class Stunts {
         } else this.text('Salto unico già fatto', `${n1(d)} m · ${this.A.jumps.length} su ${this.R.length}`, 3);
         st.stunts++; return;
       }
-      this.text('SALTO UNICO FALLITO', wet ? 'In acqua…' : fell ? 'Sei caduto' : `${n1(d)} m: ci vuole più velocità`, 3, 'ko'); return;
+      this.text('SALTO UNICO FALLITO', wet ? 'In acqua…' : fell ? (S.veh.two ? 'Sei caduto' : 'Ribaltato') : `${n1(d)} m: ci vuole più velocità`, 3, 'ko'); return;
     }
     // volo qualsiasi: si paga da un secondo in aria e dieci metri in su
     if (A.t < 0.9 || d < 10 || wet || fell || S.veh.dead) return;
@@ -131,7 +131,7 @@ export class Stunts {
     this.text('IMPENNATA!', `${n1(W.t)} s · ${Math.round(W.d)} m · ${euro(pay)}`, 3);
   }
   drift(dt, S, car) {
-    if (S.veh.two || car.air) { if (car.air) return; this.dr = null; return; }
+    if (S.veh.two || S.veh.fallen || car.air) { if (car.air) return; this.dr = null; return; }
     const sp = car.speed, beta = Math.abs(Math.atan2(car.v, Math.abs(car.u)));
     if (sp > 9 && beta > 0.28 && car.u > 0) { if (!this.dr) this.dr = { t: 0, low: 0, d: 0 }; this.dr.t += dt; this.dr.d += sp * dt; this.dr.low = 0; if (this.dr.t > 0.8) { const el = $('#stunt'); this.txtT = 0.4; el.className = 'show live'; el.innerHTML = `<b>DERAPATA</b><span>${n1(this.dr.t)} s</span>`; } return; }
     if (!this.dr) return;

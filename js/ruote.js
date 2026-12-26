@@ -79,7 +79,7 @@ export function strada(c, prev) { const dx = c.x - prev.x, dz = c.z - prev.z; re
 export function rotola(c, V, max, dt) {
   const P = V.P, pv = c.prev; if (c.ra === undefined) { c.ra = Math.random() * GIRO; c.st = 0; }
   let d;
-  if (c.fly || c.fallen) d = (c.vr || 0) * (1 - Math.min(1, 0.7 * dt));   // per aria, o su un fianco: gira ancora, sempre meno
+  if (c.fly || c.fallen || c.rib) d = (c.vr || 0) * (1 - Math.min(1, 0.7 * dt));   // per aria, o su un fianco: gira ancora, sempre meno
   else {
     const s = pv ? strada(c, pv) : 0; d = s / P.wr; if (c.ap < -6.6 && !c.free && s > 0) d *= 0.12;   // inchiodata: quasi bloccate
     let y = pv ? c.yaw - pv.yaw : 0; y -= GIRO * Math.round(y / GIRO);

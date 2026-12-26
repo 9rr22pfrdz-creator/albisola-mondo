@@ -34,7 +34,7 @@ export class Comandi {
     const sali = !s.car && !s.dead && !s.dentro && !s.sale && s.vicino, str = !s.dead && !s.dentro && !s.sale && s.bloccato && !sali && !s.offerta;
     this.classe('sali', sali); this.classe('offerta', s.offerta); this.classe('ctx', g && (str || s.offerta));
     $('#bSali').classList.toggle('none', !sali); $('#bReset').classList.toggle('none', !str); if (str) metti($('#bReset'), 'raddrizza', mare ? 'Rimetti<br>in acqua' : volo ? 'Riporta<br>al campo' : 'Rimetti<br>in strada');
-    if (sali) scrivi($('#bSali'), 'sali', `${icona(tipoVeh(sali))}<span><b>SALI</b><small>${testo(sali.n)}</small></span>`);
+    if (sali) scrivi($('#bSali'), 'sali', `${icona(tipoVeh(sali))}<span><b>${s.capp ? 'RADDRIZZA' : 'SALI'}</b><small>${testo(sali.n)}</small></span>`);
     if (g) {
       metti($('#bFoot'), volo && s.vola ? 'paracadute' : 'scendi', volo && s.vola ? 'LANCIO' : 'SCENDI');
       metti($('#bHorn'), V.siren ? 'sirena' : V.bici ? 'campanello' : 'clacson'); $('#bHorn').classList.toggle('suona', !!s.sirena);
@@ -58,7 +58,7 @@ export class Comandi {
     if (P && s.offerta) { if (!s.esito || s.riprova) L.push(['accetta', s.esito ? 'Riprova' : 'Accetta']); L.push(['rifiuta', s.esito ? 'Chiudi' : 'Lascia stare']); }   // sul controller non c'è un pulsante da toccare
     if (s.cade) L.push([t('apri'), 'Apri il paracadute']);
     if (s.ali && !s.car) L.push([t('ali'), s.aliSu ? 'Chiudi le ali' : 'Apri le ali']);
-    if (sali) L.push([t('sali'), 'Sali su ' + sali.n]);
+    if (sali) L.push([t('sali'), (s.capp ? 'Raddrizza ' : 'Sali su ') + sali.n]);
     if (g && !s.sale && !(s.v.plane && s.vola) && this.fermo > 0.8 && this.fermo < 6) L.push([t('sali'), 'Scendi']);
     if (N && this.nosT < 9 && N.k > 0.05) L.push([t('nos'), (N.ev ? 'Spunto' : 'NOS') + (P && this.joy.stessoTasto('nos', 'clacson') ? ' (tieni premuto, col gas)' : ' (tieni premuto)')]);
     if (str) L.push([t('strada'), s.v.boat || (s.v.plane && !s.v.air) ? 'Rimetti in acqua' : s.v.air ? 'Riporta al campo di volo' : 'Rimetti in strada'].map((x, i) => (i ? x + tieni('strada') : x)));

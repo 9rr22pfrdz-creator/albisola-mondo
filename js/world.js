@@ -580,6 +580,16 @@ export class World {
     if (V) for (const q of V) if (q.v.proibito && sullaVia(q.v, q.k, x, z) && q.v.r.y > y - 1 && q.v.r.y < b) b = q.v.r.y;
     return b < 1e9 ? this.surfaceAt(x, z, b - 1.7) : y;
   }
+  // (gt72) il soffitto sopra chi sta in (x, z) su un piano a quota y circa: la volta di una galleria o il sotto dell'impalcato più basso; 1e9 all'aperto
+  soffitto(x, z, y) {
+    const V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC)); if (!V) return 1e9; let c = 1e9, g = null;
+    for (const q of V) {
+      const v = q.v, r = v.r; if (!sullaVia(v, q.k, x, z)) continue;
+      if (!v.tubo) { if (r.w > 0.5 && r.y > y + 1.6 && r.y - 0.9 < c) c = r.y - 0.9; continue; }
+      if (r.e > 0 || y > r.y + 3.5 || y < r.y - 3) continue; if (g === null) g = this.groundAt(x, z); if (sullaVolta(r.y, x, z, y, g, 0.6, null)) continue; const h = r.y + 4.6 + Math.min(1.6, Math.max(0, v.hw - 0.5 - r.d)); if (h < c) c = h;
+    }
+    return c;
+  }
   // ponti e gallerie di un riquadro nell'indice del piano di guida (una volta sola: ogni riquadro toccato li ripete)
   impalca(t) {
     const V = this.vie || (this.vie = new Map()), S = this.vieN || (this.vieN = new Set());

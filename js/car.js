@@ -2,6 +2,7 @@ import { stepVolo, placeVolo } from './volo.js?v=gt72';   // velivoli (gt59)
 import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt72';   // guida nuova (gt63)
 import { molle } from './molle.js?v=gt72';   // quanto è rigida la scocca (gt72)
 import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt72';   // scarpate che fanno da muro (gt63)
+import { passo, togli, urtato, guarda, inciampo, alzata, atterra, ciglio, RIB } from './ribalta.js?v=gt72';   // ribaltamento (gt72)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
 const G = 9.81, SU = 0.7;   // SU: di quanto le ruote salgono da sole su un impalcato (gt60)
@@ -69,6 +70,7 @@ export class Car {
   get nosReady() { return !!this.S.nos && this.nosK > 0.02 && this.gear > 0 && !this.air && this.power > 0.1 && !this.inWater; }
   // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
   setSpec(spec) {
+    if (this.rib) togli(this);
     this.S = spec; this.mo = molle(spec); this.rk = spec.redline / 7200; this.tq = spec.tq || 1; this.H = spec.H || 1.5;
     const L = spec.L || 4.45, W = spec.W || 1.86, rad = Math.min(1.3, W / 2 + 0.02), n = Math.max(3, Math.ceil(L / 1.7)), e = Math.max(0.4, L / 2 - rad + 0.14);
     this.circles = []; for (let i = 0; i < n; i++) this.circles.push([e - 2 * e * i / (n - 1), i === 0 || i === n - 1 ? rad - 0.01 : rad + 0.02]);
@@ -80,6 +82,7 @@ export class Car {
     if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
   place(x, z, yaw, yq = 1e9) {   // yq: la quota di prima, per ritrovarsi sotto un ponte e non sopra (salvataggi, gt60)
+    if (this.rib) togli(this); this.ribU = this.rA = this.atr = this.rAt = 0; this.calma();
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
     this.der = this.coda = this.bo = this.ws = this.axT = this.skF = this.skR = this.pbV = this.rbV = this.ayG = this.ayD = 0; this.boOn = false;
     this.y = this.w.surfaceAt(x, z, yq + 0.4); this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
@@ -93,7 +96,7 @@ export class Car {
   get yC() { return this.y + this.dC; }   // la stessa cosa per la camera (gt72)
   sosta() { this.dS = this.dC = this.vC = 0; this.zr = undefined; this.colpo = this.botta = 0; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = 0; }
   get speed() { return Math.hypot(this.u, this.v); }
-  get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
+  get kmh() { const A = this.A; if (this.rib) return this.speed * 3.6; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
     if (this.S.volo) return;
     if (this.shiftT > 0) return;
@@ -148,9 +151,41 @@ export class Car {
   // input: thr 0..1, brk 0..1, steer -1..1 (destra positiva), hand 0/1
   update(dt, inp) {
     const P = this.prev || (this.prev = {}); P.x = this.x; P.z = this.z; P.yaw = this.yaw;   // posa di prima (per gli urti tra veicoli)
+    if (this.rib) return this.ruzzola(dt, inp);
     if (this.colpo > 0) this.colpo = Math.max(0, this.colpo - 25 * dt);   // vale anche per barche e aerei
     const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
-    for (let i = 0; i < n; i++) this.step(h, inp);
+    for (let i = 0; i < n; i++) { this.step(h, inp); if (this.rib) return; }
+    if (this.speed > 5 || this.ribU || this.atr) this.cause(dt); else this.calma();
+  }
+  calma() { this.rAm = this.rAv = this.rAd = 0; this.rH = undefined; }
+  // (gt72, js/ribalta.js) c'è un motivo per ribaltarsi? Solo guardando quello che il passo ha già misurato: la guida non cambia
+  cause(dt) {
+    const S = this.S; if (S.two || S.volo || S.boat || S.plane) { this.ribU = this.atr = 0; return; }
+    const w = this.w, dh = (this.hSx || 0) - (this.hDx || 0), a = Math.atan2(dh, 2 * this.ps), va = this.speed, vy = this.atr || 0; this.atr = 0;   // a > 0: il fianco sinistro sta più in alto
+    if (this.ribU && guarda(this, dt, w, 0, 0)) return;
+    if (vy > 0) { if (!atterra(this, vy, this.v, a + this.roll)) { this.rA = a; this.calma(); this.rAt = 1; } return; }   // appena atterrati le molle sono ancora giù: per un secondo il terreno storto non conta
+    if (this.air) { this.rA = -this.roll; this.calma(); return; }
+    const alto = Math.max(this.hSx, this.hDx), da = alto - (this.rH ?? alto) > dt ? clamp((a - (this.rA || 0)) / dt, -6, 6) : 0; this.rH = alto; this.rA = a;   // conta il fianco che sale, non l'altro che finisce nel vuoto
+    // un'alzata vera, non un dente: la scocca sta sulle molle, un gradino o uno spicchio di scarpata sotto le ruote di un lato lo mangiano loro. Alla scocca il giro
+    // arriva con calma (due passa-basso a 10 rad/s) e solo se si inclina sempre di più per almeno 3 m di strada, come su una rampa
+    const k = Math.min(1, dt * 10); this.rAm += (da - this.rAm) * k; this.rAv += (this.rAm - this.rAv) * k; this.rAd = da * a > 0 && Math.abs(da) > 0.5 ? this.rAd + va * dt : 0;
+    if (this.rAt > 0) this.rAt -= dt; else if (this.rAd > 3 && alzata(this, a, this.rAv, va)) return;
+    const l = Math.abs(this.v); if (l < 7) return; const gr = this.hSx + this.hDx - 2 * this.y, su = (this.v > 0 ? this.hSx : this.hDx) - this.y;
+    if (gr > 0.07 && su > 0.07) inciampo(this, this.v, this.u, su, false); else if (RIB.molle && RIB.molle(this.x, this.z, this.y)) inciampo(this, this.v, this.u, 0, true);
+  }
+  // il suolo sparisce sotto: in corsa e di fronte (la fine di una rampa, un dosso) si vola come sempre; si cade di peso solo se si va piano o se
+  // il bordo si prende di sbieco, con le ruote di un lato già nel vuoto
+  orlo(w, giu) {
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), v = Math.max(1, this.speed), l = this.v / v, a = Math.sign(this.u || 1) * 0.65; if (Math.abs(this.u) <= 12 || Math.abs(l) > 0.5) return true;
+    const x = this.x - s * a, z = this.z - c * a, q = this.ps + 0.12, H = (k) => w.surfaceAt(x + c * k, z - s * k, this.y, SU); return H(q) < this.y - 0.9 || H(-q) < this.y - 0.9;
+  }
+  // mentre si ribalta la muove il suo corpo rigido; il motore gira a vuoto e le ruote anche
+  ruzzola(dt, inp) {
+    const S = this.S, R = this.rib, g = this.power > 0.05 ? inp.thr : 0; R.st = clamp(inp.steer || 0, -1, 1); R.gas = R.t < 0.6 ? 0 : g > 0.1 ? g : inp.brk > 0.1 && Math.hypot(R.v[0], R.v[2]) < 3 ? -inp.brk : 0; this.throttle = g; this.brake = inp.brk; this.shiftT = 0;
+    const rt = S.idle + (S.redline * 0.9 - S.idle) * g; this.rpm += (rt - this.rpm) * Math.min(1, dt * 5); if (this.gear < 1) this.gear = 1;
+    this.girV = (this.girV ?? this.u / S.r) + ((g * 55 - (this.girV || 0)) * Math.min(1, dt * (g ? 1.6 : 0.5))); this.wheelRot += this.girV * dt; this.wheelSpin = 0; this.steer += (-R.st * 0.5 - this.steer) * Math.min(1, dt * 8);
+    this.slipF = this.slipR = this.skF = this.skR = 0; this.lastAx = 0; this.hand = 0; const r = passo(R, this.w, dt); this.dS = this.rib ? 0 : this.dS;
+    if (r === 2) { this.girV = undefined; this.ribU = this.rA = this.atr = 0; this.calma(); this.rAt = 1; this.events.push({ t: 'ruote' }); } else this.inWater = R.acqua > 0.3 ? Math.min(3, this.inWater + dt) : 0;
   }
   // sospensioni (gt60): car.y resta la quota della strada sotto l'auto (la fisica della guida, i salti e gli urti sono quelli di
   // prima), la scocca (yS) ci sta sopra su molle smorzate e la camera segue la scocca. La strada che sentono le molle è la media
@@ -378,7 +413,7 @@ export class Car {
     const gnew = w.surfaceAt(this.x, this.z, this.y, SU);
     if (this.air) {
       this.vy -= G * dt; this.y += this.vy * dt;
-      if (this.y <= gnew) { if (this.vy < -4) { this.events.push({ t: 'land', v: -this.vy * (S.landK || 1) }); } this.y = gnew; this.vy = 0; this.air = false; }
+      if (this.y <= gnew) { if (this.vy < -4) { this.atr = -this.vy; this.events.push({ t: 'land', v: -this.vy * (S.landK || 1) }); } this.y = gnew; this.vy = 0; this.air = false; }
     } else if (gnew > this.y + 2.5 && (this.wallT = (this.wallT || 0) + dt) < 1.5) {
       // gradino enorme (il monte sopra una galleria, una scarpata): è un muro, non si viene sbalzati in cima.
       // Se dopo 1.5 s si è ancora "sotto" si torna sul posto più vicino alla propria quota (gt63: stretti fra una parete e un muro si
@@ -387,6 +422,7 @@ export class Car {
       if (this.wallT + dt >= 1.5) for (let q = 0.5, k = 0; q < 5; q += 0.5) for (k = 0; k < 12; k++) { const a = k * Math.PI / 6, x = px0 + Math.sin(a) * q, z = pz0 + Math.cos(a) * q; if (Math.abs(w.surfaceAt(x, z, this.y, SU) - this.y) < 0.8) { this.x = x; this.z = z; this.wallT = 0; q = 9; break; } }
     } else {
       if (gnew <= this.y + 2.5) this.wallT = 0;
+      if (gnew < this.y - 1.1 && !S.two && this.orlo(w, gnew) && ciglio(this, this.y - gnew, (hF - hB) / 3, (hR - hL) / 3)) return;   // (gt72) il ciglio di un muro o di una scarpata: prima si finiva in fondo di colpo
       const want = gnew; const vyTerrain = (want - this.y) / dt, V = Math.hypot(vx, vz);
       if (want < this.y - 0.25 && this.vy > vyTerrain + 2.5 && Math.abs(this.u) > 12) { this.air = true; }
       // (gt63) quanto si stacca lo decide la salita vera, mai più di quella di una rampa (20 gradi) e di 10 m/s (17 dai salti veri), e sempre meno se è una
@@ -401,7 +437,7 @@ export class Car {
         this.y = want;
       }
     }
-    this.hF = hF - this.y; this.hB = hB - this.y; this.molla(dt, yRef, ground - yRef, pitch, roll);
+    this.hSx = hL; this.hDx = hR; this.hF = hF - this.y; this.hB = hB - this.y; this.molla(dt, yRef, ground - yRef, pitch, roll);
     if (nu) assetto(this, dt, thr); else {
     // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
     const lat = -this.u * this.r;   // >0 curva a destra
@@ -536,13 +572,14 @@ export class Car {
     let tx = px - vn * nx, tz = pz - vn * nz, jt = 0; const tl = Math.hypot(tx, tz);
     if (tl > 1e-3) { tx /= tl; tz /= tl; const ct = rZ * tx - rX * tz; jt = Math.min(tl / (iM + ct * ct * iJ), (0.04 + 0.18 * Math.min(1, -vn / 2) + 0.2 * Math.min(1, -vn / 12)) * j); }
     const Jx = nx * j - tx * jt, Jz = nz * j - tz * jt, wx = vx + Jx * iM, wz = vz + Jz * iM;
-    this.u = wx * fx + wz * fz; this.v = wx * fz - wz * fx; this.r = clamp(this.r + (rZ * Jx - rX * Jz) * iJ, -5, 5); this.scuoti(Jx * iM, Jz * iM);
+    this.u = wx * fx + wz * fz; this.v = wx * fz - wz * fx; this.r = clamp(this.r + (rZ * Jx - rX * Jz) * iJ, -5, 5); this.scuoti(Jx * iM, Jz * iM, 0.5);
     if (this.spinge && vn > -2) { const st = this.steer, k = Math.abs(st) > 0.08 ? Math.sign(st) * this.spinge : this.spinge > 0 && fx * nx + fz * nz > -0.96 ? Math.sign(fz * nx - fx * nz) : 0; this.r += k * 0.06; }   // spingendo piano contro un muro il muso gira dalla parte dello sterzo (o, a sterzo dritto, da quella libera) e si riparte: niente incastri fra un guard rail e una scarpata
     const nuovo = vc > this.colpo + 1.5; this.colpo = Math.max(this.colpo, vc); return nuovo ? vc : 0;
   }
   // la botta arriva alla scocca (gt63): muso giù davanti, si corica di lato, sobbalza. Se è forte per un attimo le gomme strisciano e basta
   // (this.botta, in step): l'auto gira e scivola col suo peso invece di tornare subito sui binari
-  scuoti(dx, dz) {
+  scuoti(dx, dz, peso = 1) {
+    if (!this.S.two && !this.S.boat && !this.S.volo) urtato(this, dx, dz, peso);
     const d = Math.hypot(dx, dz); if (d < 0.8) return; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), q = this.mo ? this.mo.uk : 1, k = 0.3 * clamp(1500 / this.S.m, 0.45, 1.2) * q, su = Math.min(1, d * 0.07);   // q: le rigide sussultano meno (gt72)
     this.pV = clamp(this.pV + (dx * fx + dz * fz) * k, -3.4 * q, 3.4 * q); if (!this.S.two) this.rV = clamp(this.rV - (dx * fz - dz * fx) * k * 1.2, -3.6 * q, 3.6 * q); this.vS = clamp(this.vS + su, -1.2, 1.2); this.vC = clamp(this.vC + su, -1.2, 1.2);
     if (d > 4 && !this.S.two) this.botta = Math.max(this.botta, Math.min(0.9, d * 0.07));

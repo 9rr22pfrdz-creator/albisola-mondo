@@ -72,6 +72,11 @@ const NOPE = {}, UNI = { shirt: '#22345c', sleeve: '#22345c', fore: '#22345c', p
 // chi guida cosa: divise sui mezzi di servizio, chi lavora sui furgoni
 const CREW = { volante: ['worker', UNI], pattuglia: ['worker', UNI], autopompa: ['worker', FIRE], ambulanza: ['medic', null], corriera: ['worker', BUS], mulo: ['worker', null], mulo_l: ['worker', null], facchino: ['worker', null], virgola_f: ['worker', null], bottega: ['worker', null], autocarro: ['worker', null], formica: ['worker', null], bombo: ['worker', null], mulattiera_l: ['worker', null] };
 
+// (gt72) attorno a un'auto rovesciata, il primo posto (di fianco, avanti) dove si sta in piedi: suolo alla stessa quota e niente muri o pali
+function fuori(W, c, L, s, q) {
+  for (const [l, f] of L) { const x = c.x + q * l + s * f, z = c.z - s * l + q * f; if (Math.abs(W.surfaceAt(x, z, c.y + 0.8) - c.y) > 1) continue; if (!W.nearColliders(x, z, 0.4).some((k) => !k.veh && !(k.b && k.b.dead) && (k.c ? Math.hypot(k.c[0] - x, k.c[1] - z) < k.c[2] + 0.3 : k.r ? k.bb && x > k.bb[0] - 0.2 && x < k.bb[2] + 0.2 && z > k.bb[1] - 0.2 && z < k.bb[3] + 0.2 : false))) return [x, z]; }
+  return [c.x + q * L[0][0], c.z - s * L[0][0]];
+}
 export class Drivers {
   // o: { crowd, traffic, world, OCC, cam: () => posizione della camera, empty: (c) => nell'auto non c'è nessuno (soccorritori scesi) }
   constructor(o) { Object.assign(this, o); this.set = new Map(); this.out = []; this.mate = null; }
@@ -155,6 +160,7 @@ export class Drivers {
   }
   // ---- chi scende di corsa dal suo lato (fiamme, spari, l'auto presa): in mezzo secondo è fuori, poi è un pedone come gli altri
   leave(c, open) {
+    if (c.rib) { const p = this.set.get(c); if (!p || p.dead || !p.held) return null; this.set.delete(c); this.free(c, p); const w = c.W / 2 + 0.6, s = Math.sin(c.yaw), q = Math.cos(c.yaw), [x, z] = fuori(this.world, c, [[w, 0], [-w, 0], [0, -c.L / 2 - 0.7], [0, c.L / 2 + 0.7]], s, q); p.x = x; p.z = z; p.y = this.world.surfaceAt(x, z, c.y + 0.6); this.crowd.knock(p, 0, 0, 0, 0, 0); p.a = Math.atan2(x - c.x, z - c.z) + Math.PI / 2; p.rx = 1.35; p.by = p.y + 0.2; return p; }   // (gt72) da un'auto rovesciata si striscia fuori dal lato libero, a terra; ci si rialza e si scappa (js/peds.js, ragStep)
     const p = this.set.get(c); if (!p || p.dead || !p.held) return null;
     this.set.delete(c); p.vol = null; p.at = null; const V = VEHICLES[c.k], S = seatFit(formOf(c.k)), { ry } = seatRoot(S);
     if (open) open(c);
