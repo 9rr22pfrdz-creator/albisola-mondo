@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt72';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt72';
 import { CarAudio } from './audio.js?v=gt72';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, LENTE } from './models.js?v=gt72';
+import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE } from './models.js?v=gt72';
 import { Glass } from './glass.js?v=gt72';
 import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks, warmTraffico } from './vehicles.js?v=gt72';
 import { Sgommate } from './sgommate.js?v=gt72';   // segni e fumo delle gomme (gt63)
@@ -2193,7 +2193,7 @@ const postoProva = () => campione(new THREE.MeshLambertMaterial({ map: world.M.d
 // (gt68) quello di cui sono fatte le auto, disegnate e del generatore, sane e rotte. I pezzi speciali (lampeggianti, insegna, fasce, tetto bicolore, ruota
 // sola davanti) sono tutti qui dentro: un'auto nuova cambia i numeri di questi materiali, mai lo shader né la disposizione dei dati (lo controlla tools/auto.mjs)
 function autoProva() {
-  const cm = carMaterial(), W = new THREE.Group(), V = 'position:f3 normal:f3 pm:f1'; for (const m of [GLASS, GLASS_AEREI, LENTE, DMG_MATS[5]]) W.add(campione(m, V, 'r')); W.add(campione(cm, V + ' color:f3', 'rc'));
+  const cm = carMaterial(), W = new THREE.Group(), V = 'position:f3 normal:f3 pm:f1'; for (const m of [GLASS, GLASS_AEREI, LENTE, DMG_MATS[5]]) W.add(campione(m, V, 'r')); W.add(campione(cm, V + ' color:f3', 'rc')); W.add(campione(GLASS_B, V, 'r', 3));   // 3: la mesh comune dei vetri vicini (js/glass.js), che finché non passa un'auto è vuota (gt72)
   for (const o of ['', 'c']) W.add(campione(cm, V + ' color:f3 buio:f1', o)); for (const m of [LENTE, DMG_MATS[5]]) W.add(campione(m, V + ' color:f3 buio:f1'));
   for (const m of [DMG_MATS[2], DMG_MATS[3], DMG_MATS[4]]) W.add(campione(m, 'position:f3 normal:f3'));   // quello che si vede sotto un pezzo staccato
   for (const m of [new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })]) for (const o of ['', 'c', 'rc']) W.add(campione(m, 'position:f3 normal:f3 uv:f2', o));   // scatole e cilindri: armi, casse, soldi

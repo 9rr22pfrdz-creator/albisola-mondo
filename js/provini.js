@@ -18,11 +18,11 @@ function geoFinta(g) {
 }
 // un oggetto finto con gli attributi scritti in breve ('color:u3n position:f3': tipo f u b h, quanti, n = normalizzato; tre byte vanno a passo di quattro, come in js/solida.js); ombra: 'r' la riceve, 'c' la fa
 const TIPI = { f: Float32Array, u: Uint8Array, b: Int8Array, h: Uint16Array };
+const vetri = (g, m) => { const b = new THREE.BatchedMesh(1, VUOTO, 0, m), q = g.clone(); q.setIndex(null); q.setDrawRange(0, Infinity); b.addInstance(b.addGeometry(q)); q.dispose(); b.perObjectFrustumCulled = b.sortObjects = false; return b; };
 export function campione(m, attr, ombra = '', ist = 0) {
   const g = new THREE.BufferGeometry(); for (const x of attr.split(' ')) { const [n, t] = x.split(':'), k = +t[1]; if (t === 'b3n' || t === 'u3n') { g.setAttribute(n, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new TIPI[t[0]](4 * VUOTO), 4), 3, 0, true)); continue; } g.setAttribute(n, new THREE.BufferAttribute(new TIPI[t[0]](k * VUOTO), k, t[2] === 'n')); }
-  const o = ist ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (ist === 2) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = ombra.includes('r'); o.castShadow = ombra.includes('c'); return o;
+  const o = ist === 3 ? vetri(g, m) : ist ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (ist === 2) o.setColorAt(0, new THREE.Color(1, 1, 1)); o.receiveShadow = ombra.includes('r'); o.castShadow = ombra.includes('c'); return o;
 }
-const vetri = (g, m) => { const b = new THREE.BatchedMesh(1, VUOTO, 0, m), q = g.clone(); q.setIndex(null); q.setDrawRange(0, Infinity); b.addInstance(b.addGeometry(q)); q.dispose(); b.perObjectFrustumCulled = b.sortObjects = false; return b; };
 export class Provini {
   constructor(scene) { this.scene = scene; this.fatti = new Set(); this.viste = new Set(); this.attesa = []; this.fuori = []; this.geo = new Map(); this.n = 0; }
   // raccoglie quello che c'è sotto un oggetto (la scena, un'auto ammaccata, un campionario): solo le combinazioni mai viste
