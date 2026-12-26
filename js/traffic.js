@@ -11,6 +11,7 @@ import { MANOVRE } from './manovre.js?v=gt70';
 import { pendenza } from './ombre.js?v=gt70';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt70';
 import { ballo } from './urti.js?v=gt70';
+import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt70';
 import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt70';
 
 // le ruote di una geometria del traffico: di chi è ogni vertice, e il colore che le fa vedere girare. Restituisce il passo più lungo (js/ruote.js)
@@ -747,6 +748,7 @@ export class Traffic {
     c.ox = c.oz = c.pvx = c.pvz = 0; c.ovB = null; c.dodge = 0;
   }
   freeStep(c, dt) {
+    if (c.rib || causa(c, this.world)) { this.ruzzola(c, dt); return; }   // (gt72) si sta ribaltando, o sta lì rovesciata
     const sp = slide(c, dt, 1);   // il guidatore inchioda
     pushOut(c, this.world, null, this.onParked);
     c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.v = Math.max(0, c.vx * c.hx + c.vz * c.hz); c.brk = 1;
@@ -759,6 +761,13 @@ export class Traffic {
       return;
     }
     if (c.stillT > 1.3 && !this.resume(c)) c.storta = 0.9 + Math.random() * 1.6;   // è di traverso: fra un attimo si raddrizza manovrando (gt60)
+  }
+  // (gt72) la muove il suo corpo rigido (js/ribalta.js). Tornata sulle ruote chi guida riprende come dopo un urto; se resta rovesciata scende e se ne
+  // va, e l'auto è un ostacolo finché nessuno guarda
+  ruzzola(c, dt) {
+    c.stall = true; c.brk = c.fled ? 0 : 1; c.idle += dt; c.stillT = 0; const q = rovescia(c.rib, this.world, dt);
+    if (q === 2) { c.stall = !!(c.fled || c.wreck || c.burn); c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); c.idle = c.posT = 0; }
+    else if (q === 1 && !c.fled && !c.wreck && c.rib.rovesciata && (c.posT = (c.posT || 0) + dt) > 1.6) { c.fled = true; this.events.push({ t: 'sottosopra', c, x: c.x, z: c.z }); }
   }
   // fermo di traverso dopo una botta: riparte con una manovra vera, verso la corsia (di qua o di là) più vicina a come è girato
   raddrizza(c) {
@@ -1156,7 +1165,7 @@ export class Traffic {
 
     this.pvx1 = P.driving ? P.vx : 0; this.pvz1 = P.driving ? P.vz : 0;
     // pulizia
-    let dead = false; for (const c of this.cars) if (c.dead) { this.shapes[c.k].free.push(c.slot); dead = true; if (c.own && !c.keepOwn) this.unpromote(c); }
+    let dead = false; for (const c of this.cars) if (c.dead) { this.shapes[c.k].free.push(c.slot); dead = true; togli(c); if (c.own && !c.keepOwn) this.unpromote(c); }
     if (dead) this.cars = this.cars.filter((c) => !c.dead);
     // ingombri solidi per l'auto del giocatore: le auto vicine
     const dyn = this.world.dynT; let nd = 0;
@@ -1183,8 +1192,8 @@ export class Traffic {
         c.roll = (c.roll || 0) + (want - (c.roll || 0)) * Math.min(1, this.dt * (c.fallen ? 9 : 5));
         c.fy = c.fallen ? 0.12 * Math.abs(c.roll) / 1.45 : 0;
       }
-      if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch + c.tuf, c.yaw, c.roll || 0); this._q.setFromEuler(this._e); }
-      this._m.compose(this._p.set(c.x, c.y + (c.fy || 0), c.z), this._q, this._s);
+      if (c.rib) this._q.copy(c.rib.quat); else if (c.fly) this._q.copy(c.fly.q); else { this._e.set(-c.pitch + c.tuf, c.yaw, c.roll || 0); this._q.setFromEuler(this._e); }
+      if (c.rib) this._p.copy(c.rib.pos); else this._p.set(c.x, c.y + (c.fy || 0), c.z); this._m.compose(this._p, this._q, this._s);
       if (c.own) {   // ammaccata: ha il suo modello, l'istanza resta vuota
         const G = c.own.group; G.position.copy(this._p); G.quaternion.copy(this._q); posaRuote(c.own, c.ra, c.st);
         const u = c.own.u.uLamp.value, lit = !c.fly && !c.burn; u.x = lit ? 2.4 * night : 0; u.y = lit ? (c.brk ? 2.6 : 0.3 + 0.8 * night) : 0; u.z = (c.call || c.beacon) && lit ? (this.t * 2.2) % 1 + 0.001 : 0;
@@ -1192,7 +1201,7 @@ export class Traffic {
       }
       const sh = this.shapes[c.k]; if (!c.own) { if (c.x < sh.x0) sh.x0 = c.x; if (c.x > sh.x1) sh.x1 = c.x; if (c.y < sh.y0) sh.y0 = c.y; if (c.y > sh.y1) sh.y1 = c.y; if (c.z < sh.z0) sh.z0 = c.z; if (c.z > sh.z1) sh.z1 = c.z; }
       for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
-      if (night > 0.01 && !c.fly && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
+      if (night > 0.01 && !c.fly && !c.rib && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
     B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
     for (const sh of this.made) {
@@ -1216,7 +1225,7 @@ export class Traffic {
   adopt(c) { const D = c.own; if (D) { c.own = null; this.owned--; } c.dead = true; return D; }
   // spinta da un'esplosione o da un urto: l'auto vola e gira
   launch(c, vx, vy, vz, spin = 2) {
-    const rnd = (a) => (Math.random() * 2 - 1) * a;
+    const rnd = (a) => (Math.random() * 2 - 1) * a; if (!c.fly && !c.two) { this.freeze(c); if (scoppio(c, vx, vy, vz, spin * 3)) return; }   // (gt72) le auto col corpo rigido vero, le due ruote come prima
     if (c.fly) { c.fly.vel.set(c.fly.vel.x + vx, Math.max(c.fly.vel.y, 0) + vy, c.fly.vel.z + vz); c.fly.w.set(rnd(spin), rnd(spin * 0.6), rnd(spin)); c.fly.still = false; c.fly.t = 0; return; }
     c.fly = { vel: new THREE.Vector3(vx, vy, vz), w: new THREE.Vector3(rnd(spin), rnd(spin * 0.6), rnd(spin)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(-c.pitch, c.yaw, 0, 'YXZ')), t: 0 };
     c.y += 0.15;
@@ -1226,6 +1235,6 @@ export class Traffic {
     const m = new THREE.InstancedMesh(g, lightMaterial('#fff0d2', 0.5), CAP); m.count = 0; m.frustumCulled = m.matrixAutoUpdate = false; m.renderOrder = MACCHIE; this.scene.add(m); return m;
   }
   // toglie tutte le auto (traffico spento)
-  clear() { for (const c of this.cars) { c.dead = true; this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
+  clear() { for (const c of this.cars) { c.dead = true; togli(c); this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
 }
 Object.assign(Traffic.prototype, MANOVRE);   // manovre e paura (js/manovre.js)

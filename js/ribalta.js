@@ -37,7 +37,7 @@ export const RIB = {
   colpo: null,                          // (R, e): un colpo della carrozzeria (e: lx, ly, lz nel modello, dx, dy, dz verso cui va la lamiera, v m/s, x, y, z, su: contro un altro veicolo)
   striscia: null,                       // (R, x, y, z, v, i): la lamiera striscia (v m/s)
   sosta: null,                          // (b): auto in sosta toccata → diventa un corpo libero (js/main.js looseParked)
-  molle: null,                          // (x, z): vero sull'erba, sulla terra, sulla sabbia
+  molle: null,                          // (x, z, y): vero sull'erba, sulla terra, sulla sabbia
   attivi: [], acceso: true, nati: 0, perche: {},
 };
 const LIBERI = [];
@@ -79,7 +79,7 @@ export function nasce(o, perche, F = formaDi(o)) {
   R.v[0] = auto ? fx * o.u + fz * o.v : o.vx || 0; R.v[2] = auto ? fz * o.u - fx * o.v : o.vz || 0; R.v[1] = auto ? clamp(o.vy || 0, -40, 20) : 0;
   if (auto && !o.air) R.v[1] = clamp(R.v[1], -3, 3);
   R.w[0] = 0; R.w[1] = auto ? o.r : o.w || 0; R.w[2] = 0;
-  R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
+  R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
   R.yaw = o.yaw; R.o = o; R.W0 = o.W; o.rib = R; if (auto) { o.vy = 0; } else { o.vy = 0; o.balla = false; }
   RIB.attivi.push(R); RIB.nati++; RIB.perche[perche] = (RIB.perche[perche] || 0) + 1; mostra(R, 1); scrivi(R); return R;
 }
@@ -94,7 +94,7 @@ export function eredita(da, a) { const R = da.rib; if (!R) return null; da.rib =
 // da dentro il corpo a chi lo possiede: posizione, quota del punto più basso, direzione, velocità (gli urti nel piano di js/bodies.js leggono queste)
 function scrivi(R) {
   const o = R.o, M = R.R, F = R.F, L = R.L, hh = Math.hypot(M[6], M[8]); if (hh > 0.35) R.yaw = Math.atan2(M[6], M[8]);
-  let b = 1e9; for (let i = 0; i < F.n; i++) { const j = i * 3, y = M[1] * F.l[j] + M[4] * F.l[j + 1] + M[7] * F.l[j + 2]; if (y < b) b = y; } R.basso = b;
+  let b = 1e9, a = -1e9; for (let i = 0; i < F.n; i++) { const j = i * 3, y = M[1] * F.l[j] + M[4] * F.l[j + 1] + M[7] * F.l[j + 2]; if (y < b) b = y; if (y > a) a = y; } R.basso = b; R.alto = a - b;
   const k = 1 - liscia(0.25, 0.9, M[4]); o.x = L.x = R.pos.x + R.quat2x * k; o.z = L.z = R.pos.z + R.quat2z * k;   // il baricentro; quando torna dritta, il punto della strada sotto l'auto
   o.y = R.pos.y + R.quat2y + b; o.yaw = L.yaw = R.yaw;
   const s = Math.sin(R.yaw), c = Math.cos(R.yaw), lh = Math.abs(M[0] * c - M[2] * s), uh = Math.abs(M[3] * c - M[5] * s); R.W = Math.max(F.W * 0.75, lh * F.W + uh * F.H * 0.94);
@@ -132,7 +132,7 @@ function terreno(R, W, i, x, y, z, lx) {
   }
   let nx = T[j], ny = T[j + 1], nz = T[j + 2]; const p = R.p, rx = x - p[0], ry = y - p[1], rz = z - p[2]; let pen = d * ny;
   if (d > 0.8 && ny > 0.6) { const l = Math.hypot(rx, rz) || 1; nx = -rx / l; nz = -rz / l; ny = 0; pen = 0.25; }   // dentro un salto di quota verticale: è un muro, si torna indietro
-  R.toc[i] = 1; const soffice = RIB.molle && !ruota && RIB.molle(x, z) ? 1 : 0;
+  R.toc[i] = 1; const soffice = RIB.molle && !ruota && RIB.molle(x, z, y) ? 1 : 0;
   if (ruota) {
     const gira = R.R[4] > 0.5, c = contatto(R, i, rx, ry, rz, nx, ny, nz, 0, gira ? 0.12 + (R.auto ? 0 : 0.35) : 0.6, 0.85 * Math.min(1.15, R.mu || 1)); if (!c) return; if (gira && R.gas) { c.vt = R.gas * 6; c.m1 = 0.55; }
     if (pen < 0.2 && ny > 0.5) { const m = R.m / 4, k = m * WM * WM, b = 2 * WZ * m * WM; c.molla = true; c.g = 1 / (PASSO * (b + PASSO * k)); c.bias = pen * PASSO * k * c.g; c.kn = 1 / (1 / c.kn + c.g); } else c.pen = pen - 0.12;
@@ -339,5 +339,5 @@ export function causa(b, W) {
   const s = Math.sin(b.yaw), c = Math.cos(b.yaw), vl = b.vx * c - b.vz * s, vf = b.vx * s + b.vz * c, y = b.y, g = W.surfaceAt(b.x, b.z, y + 0.3, 0.7), q = b.W / 2 - 0.1;
   if (y - g > 1.1) { const e = b.L * 0.3, H = (x, z) => W.surfaceAt(x, z, y + 0.3, 0.7); return !!ciglio(b, y - g, (H(b.x + s * e, b.z + c * e) - H(b.x - s * e, b.z - c * e)) / 3, (H(b.x - c * q, b.z + s * q) - H(b.x + c * q, b.z - s * q)) / 3); }
   if (Math.abs(vl) < 7) return false; const hl = W.surfaceAt(b.x + c * q, b.z - s * q, y + 0.3, 0.7), hr = W.surfaceAt(b.x - c * q, b.z + s * q, y + 0.3, 0.7), su = (vl > 0 ? hl : hr) - g;
-  if (su > 0.07 && hl + hr - 2 * g > 0.07) return !!inciampo(b, vl, vf, su, false); return !!(RIB.molle && RIB.molle(b.x, b.z) && inciampo(b, vl, vf, 0, true));
+  if (su > 0.07 && hl + hr - 2 * g > 0.07) return !!inciampo(b, vl, vf, su, false); return !!(RIB.molle && RIB.molle(b.x, b.z, b.y) && inciampo(b, vl, vf, 0, true));
 }

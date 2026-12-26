@@ -282,11 +282,11 @@ function tocca(p, i0, i1, E, x, y, z, ky, R2, n) {
   return n;
 }
 // spinta verso l'interno, un po' schiacciata in basso, con grinze morbide, non punte; mai oltre mx dalla forma originale (mv: vertice per vertice)
-function piega(p, rest, n, E, M, x, y, z, ky, R2, dx, dz, depth, mx, mv, dis) {
+function piega(p, rest, n, E, M, x, y, z, ky, R2, dx, dz, depth, mx, mv, dis, dy = 0) {   // dy (gt72): -1 il tetto schiacciato, ribaltandosi
   for (let q = 0; q < n; q++) {
     const i = TI[q]; if (mv) mx = mv[i / 3]; const u = p[i], v = p[i + 1], w = p[i + 2], gx = E[0] * u + E[4] * v + E[8] * w + E[12], gy = E[1] * u + E[5] * v + E[9] * w + E[13], gz = E[2] * u + E[6] * v + E[10] * w + E[14];
     const ex = gx - x, ey = (gy - y) * ky, ez = gz - z, d2 = ex * ex + ey * ey + ez * ez, f = (1 - d2 / R2) * (1 - d2 / R2), s = 0.5 * Math.sin(gx * 6.1 + gz * 2.3) * Math.sin(gy * 7.3 + gz * 4.9 + gx * 1.7), k = depth * f * (1 + 0.7 * s);
-    let nx = gx + dx * k, ny = gy - k * 0.25 * (0.5 + s), nz = gz + dz * k;
+    let nx = gx + dx * k, ny = gy + dy * k - k * 0.25 * (0.5 + s), nz = gz + dz * k;
     const r0 = rest[i], r1 = rest[i + 1], r2 = rest[i + 2], rx = E[0] * r0 + E[4] * r1 + E[8] * r2 + E[12], ry = E[1] * r0 + E[5] * r1 + E[9] * r2 + E[13], rz = E[2] * r0 + E[6] * r1 + E[10] * r2 + E[14];
     const ox = nx - rx, oy = ny - ry, oz = nz - rz, ol = Math.sqrt(ox * ox + oy * oy + oz * oz); if (ol > mx) { nx = rx + ox * mx / ol; ny = ry + oy * mx / ol; nz = rz + oz * mx / ol; }
     if (dis) { const t = (ry - 0.25) / 0.3, lim = ry - 0.05 * (t < 0 ? 0 : t > 1 ? 1 : t); if (ny < lim) ny = lim; }   // la lamiera rientra, non cola: il fondo e i bordi bassi non scendono verso la strada
@@ -475,14 +475,14 @@ export class Dmg {
   *botta(lx, lz, dx, dz, amount, ly) {
     this.prep(); yield;
     const L = this.L, depth = Math.min(0.26, 0.012 + amount * 0.00045), R = clamp(0.35 + amount * 0.0012, 0.35, 1.1);
-    const y = ly ?? clamp((L.y0 + L.hb) * 0.55, 0.35, 1.3);
-    yield* this.dentA(lx, y, lz, dx, dz, depth, R); this.dents.push([+lx.toFixed(2), +y.toFixed(2), +lz.toFixed(2), +dx.toFixed(2), +dz.toFixed(2), +depth.toFixed(3), +R.toFixed(2)]);
+    const giu = ly < 0, y = giu ? -ly : ly ?? clamp((L.y0 + L.hb) * 0.55, 0.35, 1.3);   // ly negativo (gt72): colpo dall'alto, sul tetto; l'ammaccatura si scrive con la profondità negativa
+    yield* this.dentA(lx, y, lz, dx, dz, giu ? -depth : depth, R); this.dents.push([+lx.toFixed(2), +y.toFixed(2), +lz.toFixed(2), +dx.toFixed(2), +dz.toFixed(2), +(giu ? -depth : depth).toFixed(3), +R.toFixed(2)]);
     if (this.dents.length > 24) this.dents.shift();
     // pezzi vicini all'urto (gt47b): prima solo ammaccature, poi si allentano, poi si staccano. Conta quanto il pezzo è
     // vicino al punto d'urto (pieno sotto il colpo, poco ai bordi) e la forza: i colpetti (sotto 25) non lo allentano mai.
     // Un pezzo si stacca solo se era già allentato, salvo un colpo enorme proprio lì (uno scoppio, un frontale lanciati)
     for (const p of this.parts) {
-      if (p.st === 2) continue;
+      if (p.st === 2 || giu && p.kind === 'bump') continue;
       const d = Math.hypot(p.c.x - lx, p.c.z - lz) - (p.kind === 'door' ? 0.45 : p.kind === 'bump' ? 0.8 : 0.5), reach = R + 0.4;
       if (d > reach) continue;
       const w = d <= 0 ? 1 : (1 - d / reach) ** 1.5, add = Math.max(0, amount - 25) * w; p.hp += add;
@@ -495,7 +495,7 @@ export class Dmg {
   }
   dent(...a) { for (const _ of this.dentA(...a)); }
   *dentA(lx, ly, lz, dx, dz, depth, R, solo) {   // solo: su un pezzo nato dopo (la traversa dietro il paraurti). A tappe: pezzo per pezzo
-    const P = new THREE.Vector3(lx, ly, lz), Dg = new THREE.Vector3(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7, hurt = new Map();
+    const giu = depth < 0; if (giu) { depth = -depth; dx = dz = 0; } const P = new THREE.Vector3(lx, ly, lz), Dg = new THREE.Vector3(dx, 0, dz).normalize(), R2 = R * R, RY = 0.7, hurt = new Map();
     for (const e of solo ? [solo] : this.def) {
       const g = e.m.geometry, rest = e.rest;
       if (e.small) { const dd = Math.hypot(e.c.x - lx, (e.c.y - ly) / RY * R, e.c.z - lz); if (dd < R * 0.8 && depth > 0.06) this.breakLamp(e.m); }
@@ -505,7 +505,7 @@ export class Dmg {
       if (TI.length < rest.length / 3) { TI = new Int32Array(rest.length / 3); TF = new Float64Array(rest.length / 3); }
       if (bl) { const nb = vicini(bl, P.x, P.y, P.z, Math.max(R, RY)); for (let b = 0; b < nb; b++) { const i0 = V32[b] * BL; n = tocca(a.array, i0, Math.min(rest.length, i0 + BL), toG, P.x, P.y, P.z, R / RY, R2, n); } } else n = tocca(a.array, 0, rest.length, toG, P.x, P.y, P.z, R / RY, R2, 0);
       if (!n) continue; a = mio(g, 'position');
-      piega(a.array, rest, n, toG, e.toM.elements, P.x, P.y, P.z, R / RY, R2, Dg.x, Dg.z, depth, e.max || MAX, e.mv || null, !!this.M.dis);
+      piega(a.array, rest, n, toG, e.toM.elements, P.x, P.y, P.z, R / RY, R2, Dg.x, Dg.z, depth, e.max || MAX, e.mv || null, !!this.M.dis && !giu, giu ? -1 : 0);
       for (let q = 0; q < n; q++) { const i = TI[q], f = TF[q]; if (i < lo) lo = i; if (i > hi) hi = i; if (mo) mo[(i / 9) | 0] = 1;
         // vernice graffiata e vetri incrinati
         if (!col || f <= 0.25) continue; if (!graffi) { graffi = true; col = mio(g, 'color'); } const c = col.array, pm = PM ? g.attributes.pm.array[i / 3] : 1;

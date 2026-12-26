@@ -165,7 +165,7 @@ export class Car {
     const da = clamp((a - (this.rA || 0)) / dt, -6, 6); this.rA = a; this.rAv = (this.rAv || 0) + (da - (this.rAv || 0)) * Math.min(1, dt * 14);
     if (alzata(this, a, this.rAv, va)) return;
     const l = Math.abs(this.v); if (l < 7) return; const gr = this.hSx + this.hDx - 2 * this.y, su = (this.v > 0 ? this.hSx : this.hDx) - this.y;
-    if (gr > 0.07 && su > 0.07) inciampo(this, this.v, this.u, su, false); else if (RIB.molle && RIB.molle(this.x, this.z)) inciampo(this, this.v, this.u, 0, true);
+    if (gr > 0.07 && su > 0.07) inciampo(this, this.v, this.u, su, false); else if (RIB.molle && RIB.molle(this.x, this.z, this.y)) inciampo(this, this.v, this.u, 0, true);
   }
   // mentre si ribalta la muove il suo corpo rigido; il motore gira a vuoto e le ruote anche
   ruzzola(dt, inp) {

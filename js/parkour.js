@@ -83,7 +83,7 @@ export class Parkour {
     if (c.o) { const s = Math.sin(c.a), k = Math.cos(c.a), dx = x - c.c[0], dz = z - c.c[1], lf = dx * s + dz * k, ls = dx * k - dz * s, o = c.o; return ls > o[0] - e && ls < o[1] + e && lf > o[2] - e && lf < o[3] + e ? c.y0 + o[4] : -INF; }
     return -INF;
   }
-  cimaV(b, x, z, e = 0) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, lf = dx * s + dz * k, ls = dx * k - dz * s; return Math.abs(lf) < b.L / 2 + e && Math.abs(ls) < b.W / 2 + e ? b.y + altoVeic(tipoV(b), lf, ls) : -INF; }
+  cimaV(b, x, z, e = 0) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z, lf = dx * s + dz * k, ls = dx * k - dz * s; return Math.abs(lf) < b.L / 2 + e && Math.abs(ls) < b.W / 2 + e ? b.y + (b.rib ? b.rib.alto : altoVeic(tipoV(b), lf, ls)) : -INF; }
   // suolo più appoggi (Walker.surf): contano solo le cime che i piedi hanno già raggiunto
   piano(x, z, g) {
     if (!this.attivo) return g; const y = this.h.y; for (const c of this.alti) { if (c.b && c.b.dead) continue; const t = this.cima(c, x, z); if (t > g && t < y + (c.r ? 0.45 : 0.3)) g = t; }
@@ -97,7 +97,7 @@ export class Parkour {
     return !!c.o && oggetto(c) && y > c.y0 + c.o[4] - 0.12;
   }
   sopraV(b, x, z, y) { const v = VEHICLES[tipoV(b)]; return !!v && !(v.P && (v.P.boat || v.P.plane)) && y > b.y + 0.45 && y > b.y + this.vicinoV(b, x, z) - (v.two ? 0.05 : 0.4); }   // sulle moto non si sta in piedi
-  vicinoV(b, x, z) { const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z; return altoVeic(tipoV(b), clamp(dx * s + dz * k, -b.L / 2, b.L / 2), dx * k - dz * s); }
+  vicinoV(b, x, z) { if (b.rib) return b.rib.alto; const s = Math.sin(b.yaw), k = Math.cos(b.yaw), dx = x - b.x, dz = z - b.z; return altoVeic(tipoV(b), clamp(dx * s + dz * k, -b.L / 2, b.L / 2), dx * k - dz * s); }
   // parapetto dei tetti piani: da sopra si resta dentro, si esce solo scavalcandolo (o saltandoci sopra)
   parapetto(c, nx, nz) {
     const h = this.h, y = h.y; if (!(c.par > 0.3) || y < c.y1 - 0.3 || y > c.y1 + c.par - 0.1) return null; const r = c.ed ? c.ed.r : c.r, n = r.length; if (!dentro(h.x, h.z, r) && !dentro(nx, nz, r)) return null;
