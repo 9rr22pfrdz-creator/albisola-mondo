@@ -138,6 +138,7 @@ const CONTESTO = ([ctx, att]) => {
     await premi('b'); await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await attesa(500); dice(await ev(() => !window.__game.PAUSA.open && !window.__F.has('fari') && !window.__game.ST.paused), 'il tasto che chiude il menu, tenuto, non tocca i fari'); await ev(() => window.__P.via()); await attesa(200);
     // mappa
     await premi('vista'); dice(await ev(() => window.__game.MAP.open), 'Vista apre la mappa'); const z0 = await ev(() => [window.__game.MAP.s, window.__game.MAP.x]); await ev(() => window.__P.leva(1, 0)); await attesa(400); await ev(() => window.__P.via()); await premi('rt', 200); const z1 = await ev(() => [window.__game.MAP.s, window.__game.MAP.x]); dice(z1[0] > z0[0] && z1[1] > z0[1], 'mappa: levetta sposta, grilletto ingrandisce'); await foto('7-mappa');
+    { const fil = () => ev(() => document.querySelector('#mapFil').textContent), o = [await fil()]; for (let k = 0; k < 3; k++) { await premi('l3'); o.push(await fil()); } dice(/sfide/i.test(o[1]) && /senza/i.test(o[2]) && o[3] === o[0] && /\[/.test(o[0]), 'L3 gira il filtro della mappa: ' + o.join(' > ')); }   // (gt71)
     await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await attesa(400); dice(await ev(() => !window.__game.MAP.open && !window.__F.has('fari')), 'il tasto indietro chiude la mappa e basta'); await ev(() => window.__P.via()); await attesa(150);
     await premi('vista'); await premi('vista'); dice(await ev(() => !window.__game.MAP.open), 'Vista richiude la mappa');
   }
