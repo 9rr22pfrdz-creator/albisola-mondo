@@ -3,13 +3,13 @@
 //   menu       tre livelli: categoria → tipo → posto. Con le frecce o la croce; col mouse si apre passandoci sopra (un clic lo fissa), col dito toccando.
 //   simboli    ognuno ha un ingrandimento da cui si vede, calcolato una volta sola (posa): ingrandendo ne compaiono e basta, senza coprirsi e senza sfarfallio
 //   passo(dt)  a ogni fotogramma a mappa aperta: sposta, scivola, ingrandisce; ridisegna solo se qualcosa è cambiato
-import { icona, tracciati } from './icone.js?v=gt72';
-import { foodList, KINDN } from './menus.js?v=gt72';
-import { stock as salone } from './dealer.js?v=gt72';
-import { stock as capi, price } from './clothes.js?v=gt72';
-import { salonOffer } from './salon.js?v=gt72';
-import { SIZEN } from './home.js?v=gt72';
-import { fmtDist } from './nav.js?v=gt72';
+import { icona, tracciati } from './icone.js?v=gt73';
+import { foodList, KINDN } from './menus.js?v=gt73';
+import { stock as salone } from './dealer.js?v=gt73';
+import { stock as capi, price } from './clothes.js?v=gt73';
+import { salonOffer } from './salon.js?v=gt73';
+import { SIZEN } from './home.js?v=gt73';
+import { fmtDist } from './nav.js?v=gt73';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 const testo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

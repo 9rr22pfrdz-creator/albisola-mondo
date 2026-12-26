@@ -1,33 +1,33 @@
 // Mondo a riquadri: carica i riquadri vicini (data/t/i_j.json + .png), costruisce terreno, edifici,
 // strisce, alberi, auto, arredo; tiene il mondo lontano (js/lontano.js) e fornisce altezze e collisioni.
-import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt72';
-import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt72';
-import { buildScale } from './scale.js?v=gt72';
+import { TIPO0, FERMI, fontiUrti, buildFonti } from './fonti.js?v=gt73';
+import { appendi, arredoUrti, prepara, Fuso, cavi, LAMPADE, ARREDO_FERMI } from './arredo.js?v=gt73';
+import { buildScale } from './scale.js?v=gt73';
 import * as THREE from 'three';
-import { solidaA } from './solida.js?v=gt72';
-import { gemella, viaGemella } from './uniti.js?v=gt72';
-import { propGeos, umbrellaGeos } from './models.js?v=gt72';
-import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt72';
-import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt72';
-import { autoDi } from './auto.js?v=gt72';
-import { tintaIstanza } from './tinte.js?v=gt72';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt72';
-import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt72';
-import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt72';
-import { garageRoom } from './workshop.js?v=gt72';
-import { pendenza } from './ombre.js?v=gt72';
-import { campione } from './provini.js?v=gt72';
-import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt72';
-import { Lontano } from './lontano.js?v=gt72';
-import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt72';
-import { buildCaselli } from './caselli.js?v=gt72';
-import { matMuri, TR as TRAMA } from './trame.js?v=gt72';
-import { buildAutostrada, imbocco } from './autostrada.js?v=gt72';
-import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt72';
-import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt72';
-import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt72';
+import { solidaA } from './solida.js?v=gt73';
+import { gemella, viaGemella } from './uniti.js?v=gt73';
+import { propGeos, umbrellaGeos } from './models.js?v=gt73';
+import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt73';
+import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt73';
+import { autoDi } from './auto.js?v=gt73';
+import { tintaIstanza } from './tinte.js?v=gt73';
+import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt73';
+import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt73';
+import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt73';
+import { garageRoom } from './workshop.js?v=gt73';
+import { pendenza } from './ombre.js?v=gt73';
+import { campione } from './provini.js?v=gt73';
+import { DN, glow, lightMaterial, Aloni, SUOLO, MACCHIE } from './daynight.js?v=gt73';
+import { Lontano } from './lontano.js?v=gt73';
+import { senzaDi, corpiDi, murata, sgombra, buildLuoghi } from './luoghi.js?v=gt73';
+import { buildCaselli } from './caselli.js?v=gt73';
+import { matMuri, TR as TRAMA } from './trame.js?v=gt73';
+import { buildAutostrada, imbocco } from './autostrada.js?v=gt73';
+import { Facciate, GLSL as FGLSL, GLSL_CELLA, GLSL_BALCONE, U as FU_, seme, semeDi } from './facciate.js?v=gt73';
+import { lastrico, matMarciapiede, GLSL as GSUOLI, GLSL_MAPPA, mappaMateriali, foglioSegni, posaSegni, consuma, unisci, marciapiediA, rialzo } from './suoli.js?v=gt73';
+import { solai, solaioAt, solaiGrid, buildComplesso } from './complesso.js?v=gt73';
 
-const V = 'gt72';
+const V = 'gt73';
 const LC_COL = [[163, 159, 149], [74, 96, 54], [116, 120, 74], [140, 134, 86], [214, 198, 158], [140, 136, 128], [152, 130, 98], [196, 196, 186], [170, 160, 140], [122, 136, 78]];
 
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
