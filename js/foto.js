@@ -31,7 +31,7 @@ export class Foto {
   // ---------- si entra e si esce
   apri() {
     const { H } = this, { ST, DN, camera: c, renderer: r } = H; this.ora0 = DN.hour; const h = DN.mode === 'day' ? 13 : DN.mode === 'night' ? 23.5 : DN.hour;
-    this.prima = { ora: DN.hour, pos: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, near: c.near, eroe: H.HERO.visible, ombre: [r.shadowMap.autoUpdate, r.shadowMap.needsUpdate] };
+    this.prima = { ora: DN.hour, pos: c.position.clone(), q: c.quaternion.clone(), fov: c.fov, near: c.near, eroe: H.HERO.visible, vela: H.VOL.para.g.visible, ombre: [r.shadowMap.autoUpdate, r.shadowMap.needsUpdate] };
     DN.hour = this.ora = this.oraEra = h; this.on = true; ST.paused = true; document.body.classList.add('foto'); if (document.pointerLockElement) document.exitPointerLock(); H.audio.foto(true); r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
     // si parte da dove si stava guardando, attorno al soggetto; dalla prima persona, da dietro
     const C = this.C, s = this.soggetto(), f = c.getWorldDirection(_d), v = _w.set(s.x - c.position.x, s.y - c.position.y, s.z - c.position.z), d = v.length(), avanti = v.dot(f); C.mm = clamp(12 / Math.tan(c.fov / 2 / GRADI), ...MM); C.roll = 0; this.fuoco = { k: 'auto' }; this.t = performance.now(); this.v.fill(0); this.gv.fill(0); this.kd = {};
@@ -41,7 +41,7 @@ export class Foto {
   }
   chiudi() {   // stampa: il file sta nascendo, è questione di un attimo
     if (!this.on || this.stampa) return; if (this.lavoro) { this.lavoro = null; this.pan.progresso(0); } const { H, prima: p } = this, c = H.camera, r = H.renderer; this.on = false; H.DN.hour = this.ora0; if (c.view) { c.clearViewOffset(); c.view = null; } c.position.copy(p.pos); c.quaternion.copy(p.q); c.fov = p.fov; c.near = p.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
-    H.HERO.visible = p.eroe; this.riaccendi(); r.shadowMap.autoUpdate = p.ombre[0]; r.shadowMap.needsUpdate = true; this.lab.via(); this.pan.chiudi(); document.body.classList.remove('foto'); H.audio.foto(false); H.luci(this.ora0); H.ST.paused = false;
+    H.HERO.visible = p.eroe; H.VOL.para.g.visible = p.vela; this.riaccendi(); r.shadowMap.autoUpdate = p.ombre[0]; r.shadowMap.needsUpdate = true; this.lab.via(); this.pan.chiudi(); document.body.classList.remove('foto'); H.audio.foto(false); H.luci(this.ora0); H.ST.paused = false;
   }
   soggetto() {
     const { H } = this, s = this.S || (this.S = {}); if (H.ST.mode === 'foot') { const h = H.hero; s.x = h.x; s.y = h.y + 1.15; s.z = h.z; s.yaw = h.a; s.r = 0.9; s.f = 0; }
@@ -155,7 +155,7 @@ export class Foto {
     if (this.lab.misura()) { this.n = 0; this.pieno = false; this.pan.incornicia(); }
     if (!this.lavoro) this.lab.uE.value = 0.5 + 0.38 * H.DN.lamps;
     if (H.DN.hour !== this.ora) { H.DN.hour = this.ora; } if (this.dopoOra > 0) { this.dopoOra--; this.n = 0; } if (this.ora !== this.oraEra) { this.oraEra = this.ora; this.n = 0; this.pieno = false; this.fermoT = 0; this.dopoOra = 2; H.luci(this.ora); H.renderer.shadowMap.needsUpdate = true; }
-    if (H.ST.mode === 'foot') H.HERO.visible = this.T.eroe; else if (H.veicolo().two || H.veicolo().boat || H.veicolo().plane) H.HERO.visible = this.T.eroe && (this.prima.eroe || H.ST.cam === 2);
+    H.VOL.para.g.visible = this.prima.vela && this.T.eroe; if (H.ST.mode === 'foot') H.HERO.visible = this.T.eroe; else if (H.veicolo().two || H.veicolo().boat || H.veicolo().plane) H.HERO.visible = this.T.eroe && (this.prima.eroe || H.ST.cam === 2);
     this.assi(); const F = this.fuocoD(), fv = ORO(C.mm), r = this.T.sfoca ? Math.min(1.6, this.T.sfoca ** 1.5 * 0.034 * 2 * F * Math.tan(fv / 2)) : 0, sg = this.sg || (this.sg = new Float64Array(8)), ora = [C.x, C.y, C.z, C.yaw, C.pitch, C.roll, C.mm, c.aspect]; let mosso = false; for (let i = 0; i < 8; i++) if (Math.abs(ora[i] - sg[i]) > 1e-6) { mosso = true; sg[i] = ora[i]; }
     if (mosso) { this.n = 0; this.pieno = false; this.fermoT = 0; this.miniature = false; } else if (!this.lavoro) this.fermoT += dt; this.mosso = mosso;
     L.pos.set(C.x, C.y, C.z); L.fuoco = F; if (r !== L.raggio0) { L.raggio0 = r; L.raggio = this.stringi(r); }

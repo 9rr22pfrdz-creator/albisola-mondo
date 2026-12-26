@@ -58,8 +58,8 @@ const sulla = (i, n, o) => { const r = Math.sqrt((i + 0.35) / n), a = i * 2.3999
 const PX = [0, 2, 1, 3], BORDO = 4, scarto = (i, a) => (i ? PX[(a ? i >> 2 : i) & 3] - 1 : 0);
 const _o = [0, 0, 0, 0], _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _v = new THREE.Vector2(), FERMO = { x: 0, y: 0, w: 1, h: 1 };
 export const LISCIO = 16;   // senza sfocato servono solo i mezzi pixel
-// quanti punti della lente per cerchi di r pixel: pochi se sono piccoli, tanti se sono grandi, sennò una luce lontana diventa una manciata di puntini. A gruppi di 16, per il retino
-export const punti = (r, max) => Math.max(32, Math.min(max, Math.ceil(r * r * 0.11 / 16) * 16));
+// quanti punti della lente per cerchi di r pixel: pochi se sono piccoli, tanti se sono grandi, sennò una luce lontana diventa una manciata di puntini e un filo lucido un pettine. A gruppi di 16, per il retino
+export const punti = (r, max) => Math.max(48, Math.min(max, Math.ceil(r * r * 0.4 / 16) * 16));
 
 export class Laboratorio {
   constructor(renderer) {
