@@ -974,6 +974,7 @@ export class Traffic {
     }
     const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
     c.posto = clamp(mr0, 0, Math.max(0, rightMax)); c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
+    if (c.L > 6.5 && !c.ovB && !toll) latT = clamp(latT + this.allarga(c), Math.max(leftMax - 0.4, c.lg > 0 ? 0 : -9), Math.max(room, 0) + 0.3);
     const umano = c.ovB || c.dodge > 0 || toll || c.v < 3 ? 0 : clamp(c.mio + Math.sin(this.t * 0.45 + c.mif) * c.mia, A0.ow ? leftMax : Math.min(0, c.W / 2 + 0.05 - asse), Math.max(rightMax - 0.6, 0));   // nessuno tiene la riga al centimetro
     this.piano(c, latT + umano, c.dodge > 0 ? 6 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, c.ovB ? 0.9 : c.dodge > 0 || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
     this.muovi(c, dt);

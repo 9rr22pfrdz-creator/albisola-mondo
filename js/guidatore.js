@@ -81,6 +81,12 @@ export const GUIDATORE = {
     }
     return true;
   },
+  // mezzi lunghi: la coda taglia in dentro, chi guida lo sa e prima della svolta si tiene largo dalla parte opposta
+  allarga(c) {
+    if ((this.nf + c.id) % 6) return c.larga || 0; let k = 0;
+    for (let i = 0; i < 3; i++) { this.ahead(c, 1 + i * c.L * 0.45, w, 0); if (Math.abs(w.k) > Math.abs(k)) k = w.k; }
+    return c.larga = Math.abs(k) < 0.03 ? 0 : clamp(-k * c.bd * c.bd * 0.45, -0.7, 0.7);
+  },
   // metri che servono davanti al muso per spostarsi di q metri: una esse a ruote sterzate
   esse(c, q) { return 0.86 * Math.sqrt(Math.max(0, 4 * q * (c.wb / Math.tan(c.gm * 0.9) + 0.3) - q * q)) + 0.4; },
   // a che distanza fermarsi da b, che non si muoverà: abbastanza indietro da poterci girare attorno sterzando
