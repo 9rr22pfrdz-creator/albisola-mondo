@@ -3433,7 +3433,7 @@ function frame(now) {
   else { VOL.q.terra(); const lead = ST.mode === 'car' && !SVI.cam ? Math.min(110, 2.8 * car.speed) : 0; world.update(px + fx * lead, pz + fz * lead, LAV.quota(0.18, 1.5, 6)); }
   LAV.speso(world.speso);
   updateCamera(dt); updateOmbre(); if (!ST.paused) SPINTA.passo(dt, camera);
-  if (ST.shake > 0) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35 * SCOSSE(); camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
+  if (ST.shake > 0 && !FOTO.on) { ST.shake -= dt * 1.5; const k = Math.max(0, ST.shake) * 0.35 * SCOSSE(); camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }
   if (car.nosF > 0.02 && ST.mode === 'car' && !ST.paused && !CALM) { const k = 0.022 * car.nosF; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; camera.position.z += (Math.random() - 0.5) * k; }   // NOS: trema appena
   // sole e ombre seguono il giocatore
   const py = SVI.cam ? SVI.cam.suolo : ST.mode === 'car' ? car.y : hero.y;

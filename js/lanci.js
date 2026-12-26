@@ -37,6 +37,7 @@ export class Lanci {
   molo(q) {
     const W = this.H.world, r = [], T = W.TILE; for (let k = 0; k < 12; k++) r.push(q.x + Math.sin(k * Math.PI / 6) * ZR, q.z + Math.cos(k * Math.PI / 6) * ZR); const p = { r, top: ZY, x0: q.x - ZR, x1: q.x + ZR, z0: q.z - ZR, z1: q.z + ZR }, K = W.pierK || (W.pierK = new Map());
     for (let i = Math.floor((p.x0 - W.x0) / T); i <= Math.floor((p.x1 - W.x0) / T); i++) for (let j = Math.floor((p.z0 - W.z0) / T); j <= Math.floor((p.z1 - W.z0) / T); j++) { const k = i + '_' + j; if (!K.has(k)) K.set(k, new Map()); K.get(k).set('zattera ' + q.id, p); }
+    if (W.solidiVari) { const m = new THREE.Mesh(this.zat.geometry, this.zat.material); m.position.set(q.x, 0, q.z); m.updateMatrixWorld(true); W.solidiVari().push(m); W.cambi++; }   // e chi vola le urta dove si vedono, bordi compresi (js/contatto.js)
   }
   zattere(S) { let b = null, bd = 1600; for (const q of this.D) if (q.zat) { const d = Math.hypot(q.x - S.x, q.z - S.z); if (d < bd) { bd = d; b = q; } } if (b !== this.zq) { this.zq = b; this.zat.visible = !!b; if (b) this.zat.position.set(b.x, 0, b.z); } }
   // ---------- ogni fotogramma

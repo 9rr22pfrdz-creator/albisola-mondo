@@ -4,6 +4,7 @@
 // piedi. Si evitano i palazzi (il corpo resta fuori dai muri), sui tetti piani ci si posa. Le pose sono in js/lancio.js.
 import * as THREE from 'three';
 import { Corpo, zaino } from './lancio.js?v=gt70';
+import { manca, tagliaLontano } from './contatto.js?v=gt70';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, G = 9.81, AL = [];
 // minH: quota sotto cui da un velivolo si scende e basta; attesa: secondi dal lancio prima che la maniglia risponda; vt: velocità limite a pancia in giù, frena e picchia quanto
@@ -69,11 +70,11 @@ export class Paracadute {
       const q = Math.min(1, dt * 1.9 * pl); this.vx += (Math.sin(this.ha) * fw - this.vx) * q; this.vz += (Math.cos(this.ha) * fw - this.vz) * q; this.vy += (-(sk + tk * 1.3) - this.vy) * q;
     }
     // piccoli passi vicino ai palazzi: il corpo resta fuori dai muri; su un tetto piano si posa, su uno a falde scivola giù. In alto non c'è niente da urtare
-    const alto = h.y - Math.max(0, w.groundAt(h.x, h.z)) > 170, v = Math.hypot(this.vx, this.vz, this.vy), n = alto ? 1 : Math.max(1, Math.ceil(v * dt / 0.4)), d = dt / n; let fine = null; const rami = !F && this.ali && this.ali.volo && this.suolo < 16; if (rami) { AL.length = 0; w.nearColliders(h.x, h.z, 5 + v * dt, AL); }
+    const alto = h.y - Math.max(0, w.groundAt(h.x, h.z)) > 170, v = Math.hypot(this.vx, this.vz, this.vy), n = alto ? 1 : Math.max(1, Math.ceil(v * dt / 0.4)), d = dt / n; let fine = null; const rami = !F && this.ali && this.ali.volo && this.suolo < 16; if (rami) { AL.length = 0; w.nearColliders(h.x, h.z, 5 + v * dt, AL); } const lon = !alto && this.ali && this.ali.volo && manca(w, h.x, h.z);
     for (let i = 0; i < n && !fine; i++) {
       let nx = h.x + this.vx * d, nz = h.z + this.vz * d; if (alto) { h.x = nx; h.z = nz; h.y += this.vy * d; break; } const roof = tetto(w, nx, nz, h.y);
       if (!roof) { const [px, pz] = h.pushOut(nx, nz), l = Math.hypot(px - nx, pz - nz); if (l > 0.002) { const ux = (px - nx) / l, uz = (pz - nz) / l, vn = this.vx * ux + this.vz * uz; if (vn < 0) { if (vn < -11 && this.ali && this.ali.volo) this.sbatte(-vn); this.vx -= ux * vn * 1.3; this.vz -= uz * vn * 1.3; } if (l < 2.5) { nx = px; nz = pz; } if (h.murato(nx, nz) && !h.murato(h.x, h.z)) { nx = h.x; nz = h.z; } } }   // la spinta di un muro non porta dentro quello accanto (come in js/foot.js)
-      if (this.ali && this.ali.volo && w.farHit && w.farHit(nx, h.y, nz)) { this.sbatte(Math.hypot(this.vx, this.vz)); nx = h.x; nz = h.z; this.vx *= -0.2; this.vz *= -0.2; }   // un palazzo non ancora caricato è duro lo stesso
+      if (lon && tagliaLontano(w, h.x, h.y + 0.4, h.z, nx + this.vx / (v || 1) * 0.6, h.y + 0.4 + this.vy * d, nz + this.vz / (v || 1) * 0.6)) { this.sbatte(Math.hypot(this.vx, this.vz)); nx = h.x; nz = h.z; this.vx *= -0.2; this.vz *= -0.2; }   // un palazzo non ancora caricato è duro lo stesso
       if (rami) { this.alberi(d, nx, h.y, nz, w); nx = h.x + this.vx * d; nz = h.z + this.vz * d; }
       const x0 = h.x, z0 = h.z, y0 = h.y; h.x = nx; h.z = nz; h.y += this.vy * d; let g = w.surfaceAt(nx, nz, y0 + 1);
       if (roof && roof.y1 > g) {

@@ -123,6 +123,25 @@ export function prepara(w, x, z, max = 3000) {
   return true;
 }
 
+// (gt71) chi plana con la tuta, di passo in passo: fra i due punti c'è una faccia del mondo lontano ancora in vista? Un palazzo non ancora caricato è duro lo stesso.
+// Fa lavoro solo dove attorno manca un riquadro; gli indici delle mesh lontane si completano un po' per volta, come in prepara
+export function manca(w, x, z) { return !!(w.lon && w.lon.volumi) && !(w.tileAt(x - 60, z - 60) && w.tileAt(x + 60, z - 60) && w.tileAt(x - 60, z + 60) && w.tileAt(x + 60, z + 60)); }
+export function tagliaLontano(w, x0, y0, z0, x1, y1, z1) {
+  const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
+  for (const q of w.lon.volumi) {
+    const c = q.g.boundingSphere; if (Math.hypot(c.center.x - x0, c.center.z - z0) > c.radius + 5) continue; const s = diGeo(q.g, 3000), B = s.B, P = s.P, I = s.I;
+    for (let b = 0, o = 0; b < s.fatti; b++, o += 6) {
+      if (B[o] > bx || B[o + 3] < ax || B[o + 1] > by || B[o + 4] < ay || B[o + 2] > bz || B[o + 5] < az) continue;
+      for (let k = b * BL * 3, e = Math.min(s.nt * 3, k + BL * 3); k < e; k += 3) {
+        const i = I ? I[k] : k, p = i * 3, u = (I ? I[k + 1] : k + 1) * 3, v = (I ? I[k + 2] : k + 2) * 3, ex = P[u] - P[p], ey = P[u + 1] - P[p + 1], ez = P[u + 2] - P[p + 2], fx = P[v] - P[p], fy = P[v + 1] - P[p + 1], fz = P[v + 2] - P[p + 2];
+        const hx = dy * fz - dz * fy, hy = dz * fx - dx * fz, hz = dx * fy - dy * fx, D = ex * hx + ey * hy + ez * hz; if (Math.abs(D) < 1e-9) continue; const sx = x0 - P[p], sy = y0 - P[p + 1], sz = z0 - P[p + 2], m = (sx * hx + sy * hy + sz * hz) / D; if (m < 0 || m > 1) continue;
+        const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, n = (dx * qx + dy * qy + dz * qz) / D; if (n < 0 || m + n > 1) continue; const t = (fx * qx + fy * qy + fz * qz) / D; if (t >= 0 && t <= 1 && !pronto(w, q.g, q.f, i)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // ---- distanza fra due convessi (GJK). A: nuvola di punti (il pezzo, prima e dopo il passo), B: un triangolo
 const SX = new Float64Array(4), SY = new Float64Array(4), SZ = new Float64Array(4); let sn = 0, vx = 0, vy = 0, vz = 0;
 const tieni = (a, b, c) => { const x0 = SX[a], y0 = SY[a], z0 = SZ[a], x1 = b < 0 ? 0 : SX[b], y1 = b < 0 ? 0 : SY[b], z1 = b < 0 ? 0 : SZ[b], x2 = c < 0 ? 0 : SX[c], y2 = c < 0 ? 0 : SY[c], z2 = c < 0 ? 0 : SZ[c]; SX[0] = x0; SY[0] = y0; SZ[0] = z0; SX[1] = x1; SY[1] = y1; SZ[1] = z1; SX[2] = x2; SY[2] = y2; SZ[2] = z2; sn = b < 0 ? 1 : c < 0 ? 2 : 3; };

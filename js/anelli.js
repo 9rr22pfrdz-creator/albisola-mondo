@@ -18,7 +18,7 @@ export class Anelli {
     this.d = null; this.gara = false; this.i = 0; this.t = 0; this.tab = { t: '', s: '', tardi: false, esci: () => this.S.smetti('Ti sei ritirato') }; this.cT = 0; this.vedo = null; this.px = this.py = this.pz = 0; this.pv = false; this.pulsa = 0; this.subito = ''; this.subT = 0; this.tagli = []; this.segnaI = -2; this.attendi = 0; this.chiede = false; this.vicino = false; this.f = 0; this.alza = 0; this.tk = this.sk = -1; this.chiuse = 0;
   }
   // con che cosa si sta volando, per scegliere i percorsi
-  classe(S) { return S.aria === 'volo' ? (VEHICLES[S.veh.idx].heli ? 'elicottero' : 'aereo') : S.aria === 'caduta' && S.ali ? 'tuta' : ''; }
+  classe(S) { return S.aria === 'volo' ? this.H.NOW().dead ? '' : (VEHICLES[S.veh.idx].heli ? 'elicottero' : 'aereo') : S.aria === 'caduta' && S.ali ? 'tuta' : ''; }
   // accende i segni da un anello in poi (da: indice del prossimo; −1: niente)
   segna(da) {
     if (da === this.segnaI) return; this.segnaI = da; const A = this.d && this.d.a;
