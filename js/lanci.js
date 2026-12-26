@@ -83,9 +83,9 @@ export class Lanci {
   atterrato(f) {
     if (this.stato !== 'giu') return; document.querySelector('#flash').classList.remove('show'); const q = this.q, H = this.H, R = this.R, p = punti(q, f), ali = !!f.ali, T = ali ? R.ali : R.rec, pr = T[q.id] || 0, soldi = Math.max(0, p.tot - pr) * EURO, s = []; this.stato = ''; this.S.finisci(this);
     if (f.morto) s.push(f.vela ? 'Troppo forte' : 'Il paracadute non era aperto'); else if (f.acqua && !q.zat) s.push('In acqua non vale'); else if (!p.base) s.push(`Fuori dal bersaglio: ${metri(p.d)} dal centro`);
-    else { s.push(`A ${metri(p.d)} dal centro: ${p.base}`); s.push(`Tocco ${p.dolce > 20 ? 'morbido' : p.dolce > 8 ? 'discreto' : 'pesante'}: ${p.dolce} su 25`); s.push(`Vela aperta a ${Math.round(f.quota)} m: ${p.bassa} su 25`); }
+    else { s.push(`A ${metri(p.d)} dal centro: ${p.base}`); s.push(`Tocco ${p.dolce > 20 ? 'morbido' : p.dolce > 8 ? 'discreto' : 'pesante'}: ${p.dolce} · vela a ${Math.round(f.quota)} m: ${p.bassa}`); }
     if (p.tot > pr) { T[q.id] = p.tot; s.push(pr ? `Nuovo record${ali ? ' con la tuta' : ''}! (prima ${pr})` : ali ? 'Primo punteggio con la tuta' : 'Primo punteggio qui'); } else if (pr) s.push(`Record${ali ? ' con la tuta' : ''} ${pr}`);
-    let extra = 0; if (!R.tutti && this.D.length && this.D.every((e) => Math.max(R.rec[e.id] || 0, R.ali[e.id] || 0) >= BUONO)) { R.tutti = 1; extra = TUTTI; } if (soldi) s.push(`Premio ${euro(soldi)}`); if (extra) s.push(`Tutti i bersagli da almeno ${BUONO} punti: + ${euro(extra)}`);
+    let extra = 0; if (!R.tutti && this.D.length && this.D.every((e) => Math.max(R.rec[e.id] || 0, R.ali[e.id] || 0) >= BUONO)) { R.tutti = 1; extra = TUTTI; } if (soldi || extra) s.push('Premio ' + [soldi && euro(soldi), extra && euro(extra) + ' per tutti i bersagli'].filter(Boolean).join(' e '));
     if (soldi + extra) { H.money(soldi + extra); H.audio.cash(); H.salva(); } this.resta = 14;
     H.ACT().esito({ ok: p.tot > 0, t: p.tot ? `${p.tot} PUNTI` : 'NIENTE PUNTI', s, secs: 12, raggio: 400, piedi: true, riprova: f.morto ? undefined : () => this.riprova(q) });
   }
@@ -103,7 +103,7 @@ export class Lanci {
   blips() { return this.stato === 'giu' && this.q ? [{ x: this.q.x, z: this.q.z, n: 1, next: true, last: true }] : []; }
   obiettivo() { return this.stato === 'giu' && this.q ? { t: 'Lancio di precisione', s: this.q.n, d: 'Atterra più vicino che puoi al centro' } : null; }
   pagina() {
-    return { t: 'Lanci di precisione', ico: 'lanci', n: this.D.filter((q) => this.meglio(q) >= BUONO).length, tot: this.D.length, cosa: `Da ${BUONO} punti`, d: 'Le sfere rosa in quota: passaci dentro in volo, accetta e centra il bersaglio.',
+    return { t: 'Lanci di precisione', ico: 'bersaglio', n: this.D.filter((q) => this.meglio(q) >= BUONO).length, tot: this.D.length, cosa: `Da ${BUONO} punti`, d: 'Le sfere rosa in quota: passaci dentro in volo, accetta e centra il bersaglio.',
       righe: this.D.map((q) => { const r = this.R.rec[q.id], a = this.R.ali[q.id]; return [q.n, [r ? r + ' punti' : '', a ? a + ' con la tuta' : ''].filter(Boolean).join(' · '), this.meglio(q) >= BUONO]; }) };
   }
 }
