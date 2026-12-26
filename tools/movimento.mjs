@@ -8,7 +8,7 @@ class Isto { constructor(m, n = 4000) { this.m = m; this.h = new Float64Array(n 
 export class Movimento {
   constructor(T, VEH, W = null, nomi = []) {
     this.T = T; this.V = VEH; this.W = W; this.nomi = nomi; this.o = {}; this.posti = new Map(); this.tr = null;
-    this.I = { lato: new Isto(4), scivolo: new Isto(1), sterzo: new Isto(1.6), rapid: new Isto(12), strappo: new Isto(60), acc: new Isto(10), alat: new Isto(12), corsia: new Isto(4) };
+    this.I = { lato: new Isto(4), scivolo: new Isto(1), sterzo: new Isto(1.6), rapid: new Isto(12), strappo: new Isto(60), acc: new Isto(10), alat: new Isto(12), corsia: new Isto(4), errore: new Isto(4) };
     this.n = { tempo: 0, metri: 0, invasa: 0, bordo: 0, mura: 0, sosta: 0, marcia: 0, moto: 0 }; this.rot = { n: 0, inv: 0, sx: 0, prima: 0, sxTot: 0 }; this.usc = { n: 0, inv: 0 }; this.svolta = { n: 0, inv: 0, inut: 0 }; this.dritto = { n: 0, inv: 0, gira: 0 }; this.f = 0;
   }
   // un punto dei peggiori: tipo di difetto, posto (celle di 8 m) e quanto pesa
@@ -31,6 +31,7 @@ export class Movimento {
         if (Math.abs(st) > 0.66) this.segna('sterzo', c.x, c.z, t, c); if (rp > 1.2) this.segna('rapido', c.x, c.z, rp * t, c); if (al > 4) this.segna('alat', c.x, c.z, al * t, c); q.st = st;
         this.eventi(c, q, st, dy, ds);
       }
+      if (c.latP !== undefined && !c.rientro && !c.ovB) { const e = c.lat - c.latP; I.errore.add(e, t); if (Math.abs(e) > 0.35) this.segna('errore', c.x, c.z, Math.abs(e) * t, c); }   // quanto è lontano dalla riga che vuole tenere
       // corsia: a metà fra mezzeria e bordo, nel tratto dove si trova (non mentre aggira o sorpassa)
       if (!c.turn && !(c.route[0].f & RB) && !c.ovB && !c.ovLat && !(c.pull > 0) && !c.bici && !c.fear && !(c.dodge > 0)) {
         const A = c.route[0]; T.net.pos(A, c.s, 0, o); const d = (c.z - o.z) * o.tx - (c.x - o.x) * o.tz, e = d - A.lane; I.corsia.add(e, t); const rel = Math.abs(ang(Math.atan2(o.tx, o.tz) - c.yaw)), h = c.W / 2 * Math.cos(rel) + c.L / 2 * Math.sin(rel);
@@ -74,6 +75,7 @@ export class Movimento {
     R.push(`sterzo (gradi): 95% ${g(I.sterzo.q(0.95))}, 99% ${g(I.sterzo.q(0.99))}, oltre 38°: ${p(I.sterzo.oltre(38 * PI / 180))}; rapidità (gradi/s): 95% ${g(I.rapid.q(0.95))}, 99% ${g(I.rapid.q(0.99))}, oltre 60: ${p(I.rapid.oltre(PI / 3))}`);
     R.push(`strappi (m/s³): 95% ${I.strappo.q(0.95).toFixed(1)}, 99% ${I.strappo.q(0.99).toFixed(1)}, oltre 8: ${p(I.strappo.oltre(8))}; accelerazione 95% ${I.acc.q(0.95).toFixed(2)}; di lato (m/s²): 95% ${I.alat.q(0.95).toFixed(2)}, 99% ${I.alat.q(0.99).toFixed(2)}, oltre 4: ${p(I.alat.oltre(4))}`);
     R.push(`dal centro della corsia (m): metà ${I.corsia.q(0.5).toFixed(2)}, 95% ${I.corsia.q(0.95).toFixed(2)}, 99% ${I.corsia.q(0.99).toFixed(2)}; nell'altra corsia ${p(N.invasa / N.moto)}, oltre il bordo ${p(N.bordo / N.moto)}${this.W ? `; ruote sul marciapiede ${p(N.marcia / N.moto)}, contro muri e pali ${p(N.mura / N.moto)}, contro auto in sosta ${p(N.sosta / N.moto)}` : ''}`);
+    if (I.errore.t) R.push(`dalla riga che vuole tenere (m): 95% ${I.errore.q(0.95).toFixed(2)}, 99% ${I.errore.q(0.99).toFixed(2)}, 99,9% ${I.errore.q(0.999).toFixed(2)}`);
     const d = (a, n) => (a / Math.max(1, n)).toFixed(2);
     R.push(`entrate in rotonda ${this.rot.n}: inversioni di sterzo ${d(this.rot.inv, this.rot.n)}, prima a sinistra ${(100 * this.rot.sx / Math.max(1, this.rot.n)).toFixed(0)}% (in media ${g(this.rot.sxTot / Math.max(1, this.rot.n))}°); uscite ${this.usc.n}: ${d(this.usc.inv, this.usc.n)}`);
     R.push(`svolte ${this.svolta.n}: inversioni ${d(this.svolta.inv, this.svolta.n)}, sterzate inutili ${g(this.svolta.inut / Math.max(1, this.svolta.n))}°; incroci passati dritti ${this.dritto.n}: inversioni ${d(this.dritto.inv, this.dritto.n)}, sterzate inutili ${g(this.dritto.gira / Math.max(1, this.dritto.n))}°`);

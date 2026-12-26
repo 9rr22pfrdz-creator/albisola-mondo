@@ -964,9 +964,11 @@ export class Traffic {
     if (!c.ovB && c.v > 0.5 && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
-    const sM = T0 ? A0.c0 : c.s; if (!c.ovB && latT > 0.1) latT = Math.min(latT, Math.max(0, this.margine(A0, sM, c.W)), Math.max(0, this.margine(A0, sM + 3 + c.v * 0.6, c.W)));
+    if (!c.ovB && !T0) {   // quanto posto c'è a destra, qui e poco più avanti: né a filo dei muri né addosso a un'auto in sosta che sporge
+      const mr = Math.min(this.margine(A0, c.s, c.W), this.margine(A0, c.s + 3 + c.v * 0.6, c.W), this.margine(A0, c.s + 5 + c.v * 1.2, c.W)); if (latT > 0.1) latT = Math.min(latT, Math.max(0, mr)); if (mr < 0.12 && !toll) latT = Math.min(latT, Math.max(mr - 0.15, leftMax - 0.4));
+    }
     const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
-    c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
+    c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
     const umano = c.ovB || c.dodge > 0 || toll || c.v < 3 ? 0 : clamp(c.mio + Math.sin(this.t * 0.45 + c.mif) * c.mia, leftMax, Math.max(rightMax - 0.1, 0));   // nessuno tiene la riga al centimetro
     this.piano(c, latT + umano, c.dodge > 0 ? 6 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, c.dodge > 0 || c.ovB || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
     this.muovi(c, dt);
