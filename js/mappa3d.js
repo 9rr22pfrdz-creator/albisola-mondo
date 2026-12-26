@@ -252,7 +252,7 @@ export class Mappa3D {
       for (const m of pile) if (m.p === p) for (let i = 0; i < 4; i++) { const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]], u = c[i], s = c[(i + 1) % 4]; lato(m.x + u[0] * 1.3, m.z + u[1] * 1.3, m.x + s[0] * 1.3, m.z + s[1] * 1.3, m.g, m.g, m.h, 5); }
       tl.push([l0, o - l0]); tt.push([i0, k - i0]);
     }
-    B.ld[nb] = o; for (const [x, z] of this.entr.punti) { const i = this.palazzo(x, z, 14); if (i >= 0) this.tipo(i, 1); }   // officine, pronto soccorso: si conosce la porta, non l'id
+    B.ld[nb] = o; for (const [x, z] of this.entr.punti) { const i = this.palazzo(x, z, 14); if (i >= 0) this.tipo(i, 1); }   // officine: si conosce il portone, non l'id
     const ib = this.ibL = new THREE.InstancedInterleavedBuffer(L.subarray(0, o * 8), 8, 1), att = { a: [ib, 4, 0], b: [ib, 4, 4] }; this.aV = new THREE.BufferAttribute(VT.subarray(0, w * 4), 4);
     this.strato('ombre', 6, this.mat.ombre, att, null, tl, true); this.strato('muri', 10, this.mat.muri, att, null, tl, true); this.strato('tetti', 11, this.mat.tetti, { a: [this.aV] }, new THREE.BufferAttribute(IT.subarray(0, k), 1), tt); this.strato('orli', 12, this.mat.orli, att, null, tl, true);
     yield;

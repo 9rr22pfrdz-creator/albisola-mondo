@@ -2289,7 +2289,7 @@ const mini = $('#mini').getContext('2d'), MINIC = { W: 300, k: 1 };   // W: lato
 { const cv = $('#mini'), mis = () => { const w = cv.clientWidth; if (!w) return; const d = Math.min(3, devicePixelRatio || 1), px = Math.min(480, Math.round(w * d)); MINIC.W = clamp(w * 2, 215, 320); MINIC.k = px / MINIC.W; if (cv.width !== px) cv.width = cv.height = px; };
   if (window.ResizeObserver) new ResizeObserver(mis).observe(cv); mis(); }
 const M3 = new Mappe3D({ renderer, meta, V, LAV, leggera: isTouch || OPT.q === 'low', mini: $('#mini'), opz: { inclinata: () => OPT.mappa3d !== 'alto', mini3d: () => OPT.mini3d !== 'piatta' },   // (gt73) le mappe in 3D (js/mappe3d.js)
-  entrabili: { id: [...DOORS, ...HOMES].map((d) => d.b).filter(Boolean), punti: [...GARS, ...HOSP.map((h) => [h.x, h.z])] } });
+  entrabili: { id: DOORS.map((d) => d.b).filter(Boolean), punti: GARS } });
 const MAPV = new MapView(V);
 // icone delle mappe: officina (chiave inglese), pronto soccorso, farmacia, distributore, la tua auto, destinazione, luogo
 function poiIcon(c, k, x, y, s = 1) {
@@ -3070,7 +3070,7 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 const SVI = new Sviluppo({ LAV, Dmg, OPT: () => ({ q: OPT.q, traffic: OPT.traffic === 'off' ? 'spento' : 'acceso', peds: OPT.peds === 'off' ? 'spenti' : 'accesi' }),
-  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [MAPV, 'draw', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
+  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
   $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, PISTE, ora: () => dnClock(),
   zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
