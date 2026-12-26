@@ -125,11 +125,12 @@ export function prepara(w, x, z, max = 3000) {
 
 // (gt71) chi plana con la tuta, di passo in passo: fra i due punti c'è una faccia del mondo lontano ancora in vista? Un palazzo non ancora caricato è duro lo stesso.
 // Fa lavoro solo dove attorno manca un riquadro; gli indici delle mesh lontane si completano un po' per volta, come in prepara
-export function manca(w, x, z) { return !!(w.lon && w.lon.volumi) && !(w.tileAt(x - 60, z - 60) && w.tileAt(x + 60, z - 60) && w.tileAt(x - 60, z + 60) && w.tileAt(x + 60, z + 60)); }
+let resta = 0;   // triangoli da mettere in indice che restano a questo fotogramma
+export function manca(w, x, z) { resta = 4000; return !!(w.lon && w.lon.volumi) && !(w.tileAt(x - 60, z - 60) && w.tileAt(x + 60, z - 60) && w.tileAt(x - 60, z + 60) && w.tileAt(x + 60, z + 60)); }
 export function tagliaLontano(w, x0, y0, z0, x1, y1, z1) {
   const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1), az = Math.min(z0, z1), bz = Math.max(z0, z1);
   for (const q of w.lon.volumi) {
-    const c = q.g.boundingSphere; if (Math.hypot(c.center.x - x0, c.center.z - z0) > c.radius + 5) continue; const s = diGeo(q.g, 3000), B = s.B, P = s.P, I = s.I;
+    const c = q.g.boundingSphere; if (Math.hypot(c.center.x - x0, c.center.z - z0) > c.radius + 5) continue; const o0 = INDICI.get(q.g), f0 = o0 ? o0.fatti : 0, s = diGeo(q.g, resta), B = s.B, P = s.P, I = s.I; resta = Math.max(0, resta - (s.fatti - f0) * BL);
     for (let b = 0, o = 0; b < s.fatti; b++, o += 6) {
       if (B[o] > bx || B[o + 3] < ax || B[o + 1] > by || B[o + 4] < ay || B[o + 2] > bz || B[o + 5] < az) continue;
       for (let k = b * BL * 3, e = Math.min(s.nt * 3, k + BL * 3); k < e; k += 3) {
