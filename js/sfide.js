@@ -34,12 +34,13 @@ export class Sfide {
   // ---------- proposta: { id, t, s, btn, secs, x, z, raggio, si(), no() }. Chi l'ha vista non se la rivede subito, né finché resta lì
   proponi(o) {
     const S = this.S, A = this.H.ACT(); if (!S || !S.can || this.attiva || A.busy() || A.ext) return false;
-    const v = this.viste.get(o.id); if (v && (this.t - v.t < PAUSA || v.dentro)) return false;
+    if (!this.libera(o.id)) return false;
     const fine = (t, f) => () => { const q = this.viste.get(o.id); if (q) q.t = t ?? this.t; if (f) f(); };   // chi accetta può riprovare appena torna; chi la lascia andare aspetta
     if (!A.proponi({ id: o.id, t: o.t, s: o.s, btn: o.btn, secs: o.secs || 6, si: fine(-1e9, o.si), no: fine(null, o.no) })) return false;
     this.viste.set(o.id, { t: this.t, x: o.x ?? S.x, z: o.z ?? S.z, r: o.raggio || 60, dentro: true }); return true;
   }
   ritira(id) { this.H.ACT().ritira(id); }
+  libera(id) { const v = this.viste.get(id); return !v || !v.dentro && this.t - v.t >= PAUSA; }   // (gt71 aria) se adesso la proposta tornerebbe: finché no, il suo segno non si accende
   // ---------- ogni fotogramma
   update(dt, S) {
     this.t += dt; this.S = S; S.salto = this.px !== null && Math.hypot(S.x - this.px, S.z - this.pz) > SALTO; this.px = S.x; this.pz = S.z;

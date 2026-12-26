@@ -3,7 +3,7 @@
 // al centro, più qualcosa se si tocca piano e se la vela si è aperta tardi. Due record per bersaglio, senza e con la tuta alare; il premio è solo per i punti in
 // più. Dati: data/sfide.json, lanci: { id, n nome, dove, x, y, z bersaglio, s [x, y, z] sfera, zat 1 se è una zattera }, fatti e provati da tools/sfide/lanci.mjs.
 import * as THREE from 'three';
-const ROSA = '#ff4fc3', VEDI = 1500, PRENDI = 20, DECIDI = 5, LONTANO = 320, ZITTO = 20;   // metri da cui si vede la sfera; quanto ci si deve passare vicini; secondi per decidere; quanto allontanarsi (e quanto aspettare) perché torni
+const ROSA = '#ff4fc3', VEDI = 1500, PRENDI = 20, DECIDI = 5, LONTANO = 320;   // metri da cui si vede la sfera; quanto ci si deve passare vicini; secondi per decidere; quanto allontanarsi perché torni
 const ANELLI = [[3, 100], [8, 75], [18, 50], [35, 25]], EURO = 5, TUTTI = 2000, BUONO = 100, ZR = 9, ZY = 0.3;   // metri dal centro e punti; euro a punto; premio per tutti i bersagli con almeno tanti punti; zattera: raggio e piano (come in tools/sfide/lanci.mjs)
 const cl = (v) => Math.max(0, Math.min(1, v)), euro = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €', metri = (d) => (d < 10 ? d.toFixed(1).replace('.', ',') : String(Math.round(d))) + ' m';
 // punti di un atterraggio: { base, dolce, bassa, tot, d }. Accanto a un palazzo, giù in strada, si resta all'ultimo cerchio
@@ -30,24 +30,27 @@ export class Lanci {
   static ramo = 'lanci'; static base = { rec: {}, ali: {}, tutti: 0 }; static pronta = true;   // record in punti: senza tuta e con la tuta; tutti: 1 se il premio finale è già stato preso
   constructor(H, D, S) {
     this.H = H; this.S = S; this.D = Array.isArray(D) ? D : []; this.sf = [0, 1].map(() => H.segni.sfera({ col: ROSA, r: 9 })); this.vic = [null, null]; this.B = H.segni.bersaglio({ h: 320 });
-    this.zat = new THREE.Mesh(zattera(), new THREE.MeshLambertMaterial({ vertexColors: true })); this.zat.visible = false; this.zat.receiveShadow = true; H.scene.add(this.zat); this.zq = null; this.zt = null;
-    this.q = null; this.stato = ''; this.arma = null; this.fuori = 0; this.zitti = new Map(); this.t = 0; this.cT = 0; this.resta = 0; this.st = 0; this.px = this.py = this.pz = 0; this.pv = false; this.tab = { t: '', s: '', tardi: false, esci: null }; this.tk = -1; this.puls = 0;
+    this.zat = new THREE.Mesh(zattera(), new THREE.MeshLambertMaterial({ vertexColors: true })); this.zat.visible = false; this.zat.receiveShadow = true; H.scene.add(this.zat); this.zq = null; for (const q of this.D) if (q.zat) this.molo(q);
+    this.q = null; this.stato = ''; this.arma = null; this.fuori = 0; this.cT = 0; this.resta = 0; this.st = 0; this.px = this.py = this.pz = 0; this.pv = false; this.tab = { t: '', s: '', tardi: false, esci: null }; this.tk = -1; this.puls = 0;
   }
-  // ---------- le zattere: si vedono da lontano, ci si sta sopra da vicino (world.tetti, letto da surfaceAt)
-  zattere(S) {
-    let b = null, bd = 1600; for (const q of this.D) if (q.zat) { const d = Math.hypot(q.x - S.x, q.z - S.z); if (d < bd) { bd = d; b = q; } } if (b !== this.zq) { this.zq = b; this.zat.visible = !!b; if (b) this.zat.position.set(b.x, 0, b.z); }
-    const W = this.H.world, L = W.tetti || (W.tetti = []), i = this.zt ? L.indexOf(this.zt) : -1; if (b && bd < 300) { if (!this.zt || this.zt.q !== b) { if (i >= 0) L.splice(i, 1); const r = []; for (let k = 0; k < 12; k++) r.push(b.x + Math.sin(k * Math.PI / 6) * ZR, b.z + Math.cos(k * Math.PI / 6) * ZR); L.push(this.zt = { q: b, r, top: ZY, bb: [b.x - ZR, b.z - ZR, b.x + ZR, b.z + ZR] }); } else if (i < 0) L.push(this.zt); } else if (this.zt) { if (i >= 0) L.splice(i, 1); this.zt = null; }
+  // ---------- le zattere: per il resto del gioco sono moli (js/world.js, pierK): ci si sta sopra, le barche ci sbattono, dall'acqua ci si aggrappa
+  molo(q) {
+    const W = this.H.world, r = [], T = W.TILE; for (let k = 0; k < 12; k++) r.push(q.x + Math.sin(k * Math.PI / 6) * ZR, q.z + Math.cos(k * Math.PI / 6) * ZR); const p = { r, top: ZY, x0: q.x - ZR, x1: q.x + ZR, z0: q.z - ZR, z1: q.z + ZR }, K = W.pierK || (W.pierK = new Map());
+    for (let i = Math.floor((p.x0 - W.x0) / T); i <= Math.floor((p.x1 - W.x0) / T); i++) for (let j = Math.floor((p.z0 - W.z0) / T); j <= Math.floor((p.z1 - W.z0) / T); j++) { const k = i + '_' + j; if (!K.has(k)) K.set(k, new Map()); K.get(k).set('zattera ' + q.id, p); }
   }
+  zattere(S) { let b = null, bd = 1600; for (const q of this.D) if (q.zat) { const d = Math.hypot(q.x - S.x, q.z - S.z); if (d < bd) { bd = d; b = q; } } if (b !== this.zq) { this.zq = b; this.zat.visible = !!b; if (b) this.zat.position.set(b.x, 0, b.z); } }
   // ---------- ogni fotogramma
   update(dt, S) {
-    this.t += dt; if (this.arma && !S.salto) { const q = this.arma; this.arma = null; if (S.aria === 'caduta' && this.S.inizia(this)) { this.stato = 'giu'; this.fuori = 0; this.bersaglio(q); this.tabella(); } } if ((this.cT -= dt) <= 0) { this.cT = 0.4; this.cerca(S); }
+    if (this.arma && !S.salto) { const q = this.arma; this.arma = null; if (S.aria === 'caduta' && this.S.inizia(this)) { this.stato = 'giu'; this.fuori = 0; this.bersaglio(q); this.tabella(); } } if ((this.cT -= dt) <= 0) { this.cT = 0.4; this.cerca(S); }
     if (this.vic[0]) { this.puls += dt * 2.6; this.brilla(this.sf[0], this.vic[0], S); if (this.vic[1]) this.brilla(this.sf[1], this.vic[1], S); if (this.pv && !S.salto && S.aria === 'volo' && !this.stato) for (const q of this.vic) if (q && this.presa(q, S)) { this.prendi(q, S); break; } }
-    if (this.stato === 'giu') this.scende(dt, S); else if (this.stato === 'chiede' && (S.aria !== 'volo' || !this.H.ACT().ext)) this.spegni();   // è uscito con F per conto suo, o la proposta se n'è andata
+    if (this.stato === 'giu') this.scende(dt, S); else if (this.stato === 'chiede') {   // buttarsi con F mentre il bersaglio è acceso è già una risposta; se no la proposta se n'è andata
+      const q = this.q, si = S.aria === 'caduta' && !!this.H.ACT().ext; if (S.aria !== 'volo') this.S.ritira('lanci-' + q.id); if (si && this.S.inizia(this)) { this.stato = 'giu'; this.fuori = 0; this.tabella(); } else if (S.aria !== 'volo' || !this.H.ACT().ext) this.spegni();
+    }
     if (this.resta > 0 && (this.resta -= dt) <= 0) { this.B.via(); this.q = null; }
     this.pv = S.aria === 'volo'; this.px = S.x; this.py = S.y; this.pz = S.z;
   }
   cerca(S) {
-    this.zattere(S); let a = null, b = null, da = VEDI, db = VEDI; if (S.aria === 'volo' && !S.dead && !this.S.attiva && !this.stato) for (const q of this.D) { const d = Math.hypot(q.s[0] - S.x, q.s[2] - S.z), z = this.zitti.get(q.id); if (z !== undefined) { if (d < LONTANO || this.t < z) continue; this.zitti.delete(q.id); } if (d < da) { b = a; db = da; a = q; da = d; } else if (d < db) { b = q; db = d; } }
+    this.zattere(S); let a = null, b = null, da = VEDI, db = VEDI; if (S.aria === 'volo' && !S.dead && !this.S.attiva && !this.stato) for (const q of this.D) { const d = Math.hypot(q.s[0] - S.x, q.s[2] - S.z); if (d >= db || !this.S.libera('lanci-' + q.id)) continue; if (d < da) { b = a; db = da; a = q; da = d; } else { b = q; db = d; } }
     if (a) this.H.help.tip('lanci', 'La sfera rosa è un lancio di precisione: passaci dentro e, se accetti, ti butti giù verso il bersaglio.', 8, { ok: () => !!this.vic[0] || this.stato === 'chiede' }); this.sfera(0, a); this.sfera(1, b);
     if (this.B.visibile && this.q && this.st < 4) { const w = this.H.world, q = this.q; if (w.tileAt(q.x, q.z) && w.tileAt(q.x + 35, q.z + 35) && w.tileAt(q.x - 35, q.z - 35)) { this.st++; this.B.stendi(); } }   // il terreno è arrivato: i cerchi ci si appoggiano
   }
@@ -58,7 +61,7 @@ export class Lanci {
     const [x, y, z] = q.s, dx = S.x - this.px, dy = S.y - this.py, dz = S.z - this.pz, l = dx * dx + dy * dy + dz * dz, t = l ? cl(((x - this.px) * dx + (y - this.py) * dy + (z - this.pz) * dz) / l) : 0; return Math.hypot(this.px + dx * t - x, this.py + dy * t - y, this.pz + dz * t - z) < PRENDI;
   }
   prendi(q) {
-    const r = this.R.rec[q.id], a = this.R.ali[q.id]; this.zitti.set(q.id, this.t + ZITTO);
+    const r = this.R.rec[q.id], a = this.R.ali[q.id];
     const ok = this.S.proponi({ id: 'lanci-' + q.id, t: q.n, s: `Bersaglio ${Math.round(q.s[1] - q.y)} m più giù${r || a ? ` · record ${r || a}${a && r ? `, con la tuta ${a}` : a ? ' con la tuta' : ''}` : ''}`, btn: 'Lanciati', secs: DECIDI, x: q.s[0], z: q.s[2], raggio: LONTANO, si: () => this.giu(q), no: () => this.spegni() });
     if (!ok) return; this.stato = 'chiede'; this.bersaglio(q); this.cT = 0; this.H.audio.sfera();
   }
