@@ -345,4 +345,4 @@ export class Campi {
   }
 }
 // misure di un hangar dalla scheda (w larghezza, d profondità, h altezza al colmo del portone): muro, colmo, semiluce e altezza del varco
-function sagoma(h) { return { muro: h.h * 0.62, colmo: h.h * 1.28, porta: h.w / 2 - 2.1, varco: h.h * 0.8 }; }
+function sagoma(h) { return { muro: h.h * 0.62, colmo: h.h * 1.28, porta: h.w / 2 - 2.1, varco: Math.max(5.05, h.h * 0.8) }; }   // sotto il binario passa la deriva più alta, 4,76 m (gt71)
