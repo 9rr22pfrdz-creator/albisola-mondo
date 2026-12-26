@@ -98,7 +98,7 @@ export function modaMenu(C, shop) {
       const L = G.look, money = G.money;
       if (page === 'home') {
         const out = ST.map(({ s, ids }) => { const lo = Math.min(...ids.map((id) => price(shop, s, id))); return { id: 'cat:' + s, t: CATN[s], sub: names(ids, s) + ' · da ' + lo + ' €' }; });
-        if (TA) out.push({ id: 'tuta', t: 'Tuta alare', p: TA.ha ? 0 : ALI.prezzo, sub: TA.ha ? 'Ce l\'hai: qui le cambi colore' : 'Per planare dopo un lancio, prima del paracadute' });
+        if (TA) out.push({ id: 'tuta', t: 'Tuta alare', p: TA.ha ? 0 : ALI.prezzo, sub: TA.ha ? 'Ce l\'hai: qui le cambi colore' : 'Per planare dopo un lancio' });
         const n = W().length; out.push({ id: 'ward', t: 'Il tuo guardaroba', sub: n === 1 ? 'Un capo: lo rimetti gratis' : n + ' capi: li rimetti gratis' });
         out.push({ id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
         return out;

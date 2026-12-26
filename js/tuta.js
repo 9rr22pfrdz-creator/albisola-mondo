@@ -3,7 +3,7 @@
 //
 // Il volo: portanza e resistenza vere, sul vettore velocità. La levetta di lato inclina (e la virata la fa la portanza inclinata), avanti toglie portanza e si
 // picchia, indietro la aumenta: la velocità presa in picchiata si ritrova tutta nella richiamata. A tirare troppo a lungo si rallenta e le ali smettono di
-// reggere (stallo): ci vuole muso giù e velocità. Nessun aiuto: né vicino a terra, né contro i palazzi. La posa è in js/lancio.js, le ali di stoffa in js/ali.js.
+// reggere (stallo): ci vuole muso giù e velocità. Prima di mollare le ali fremono (fre). Nessun aiuto: né vicino a terra, né contro i palazzi. La posa è in js/lancio.js, le ali di stoffa in js/ali.js.
 import { Stoffa } from './ali.js?v=gt70';
 import { Corpo } from './lancio.js?v=gt70';
 const G = 9.81, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -14,7 +14,7 @@ const L = [], bordo = (x, z, r) => { let b = 1e9; for (let i = 0, n = r.length, 
 export class Tuta {
   static ramo = 'tuta'; static base = { ha: 0, tinta: 0, lung: 0, raso: 0, vel: 0 }; static pronta = true;   // lung, raso: metri della planata più lunga e di quella più lunga rasente; vel: km/h
   constructor(H) { this.H = H; this.aperte = false; this.volo = false; this.detto = false; this.azzera(); this.stoffa = H.scene && H.HERO ? new Stoffa(H, this) : null; }   // volo: in questo lancio le ali si sono aperte almeno una volta
-  azzera() { this.ap = this.vis = 0; this.v = 0; this.phi = 0; this.tira = 0; this.st = 0; this.gam = 1.5; this.car = 1; this.vic = 0; this.lato = 0; this.met = this.ras = this.rasM = this.vmax = 0; this.tv = 0; }
+  azzera() { this.ap = this.vis = 0; this.v = 0; this.phi = 0; this.tira = 0; this.st = this.fre = 0; this.gam = 1.5; this.car = 1; this.vic = 0; this.lato = 0; this.met = this.ras = this.rasM = this.vmax = 0; this.tv = 0; }
   get ha() { return !!(this.pronta && this.R && this.R.ha); }
   via() { this.aperte = this.volo = this.detto = false; this.azzera(); }   // un lancio nuovo, o finito male
   tasto() {   // E, il tasto del controller o ALI: torna true se è cambiato qualcosa
@@ -75,8 +75,8 @@ export class Tuta {
       if (S.aria === 'volo') { if ((this.att = (this.att || 0) + dt) > 3) { this.att = 0; s.prepara(); } }   // la tuta è pronta prima di buttarsi
       else if (s.prima && (S.mode === 'car' || !S.can || this.via_ && !S.dead)) s.spoglia(); if (!S.dead) this.via_ = false; return;   // la si toglie dove non si vede: in macchina, in un locale, dietro un menu, dal pronto soccorso
     }
-    if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.via_ = false; this.H.HM.helmet(true); s.mesh.visible = true; }
-    const a = this.aperte && on && !P.fase ? this.ap : 0; this.vis += clamp(a - this.vis, -dt / ALI.chiude, dt / (ALI.apre * 0.6)); this.v = Math.hypot(P.vx, P.vy, P.vz); s.t += dt; s.sporco = true;
+    if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.via_ = false; this.H.HM.helmet(true); s.mesh.visible = true; } else if (!on) { const B = this.H.HM.body(); if (B && !B.helm) this.H.HM.helmet(true); }   // chi si schianta il casco ce l'ha ancora in testa
+    const a = this.aperte && on && !P.fase ? this.ap : 0; this.vis += clamp(a - this.vis, -dt / ALI.chiude, dt / (ALI.apre * 0.6)); this.v = Math.hypot(P.vx, P.vy, P.vz); this.fre = a * clamp((ALI.vs + 11 - this.v) / 7, 0, 1) * clamp(this.tira * 1.4, 0, 1) * (1 - this.st); s.t += dt; s.sporco = true;
     if (on && !P.fase && P.t > 0.7 && !this.detto) { this.detto = true; this.H.help.tip('tuta', this.H.isTouch ? 'Tuta alare: ALI apre e chiude le ali. La levetta di lato inclina e vira, avanti è picchiata, indietro tira su; a tirare troppo si stalla. APRI apre il paracadute.' : 'Tuta alare: E apre e chiude le ali. A e D inclinano e virano, W picchiata, S tira su; a tirare troppo si stalla. F o Spazio aprono il paracadute.', 10, { first: true, ok: () => P.on && !P.fase }); }
     this.vicino(dt, P);
     if (!this.aperte) { const q = Math.min(1, dt * 5); this.phi -= this.phi * q; this.tira -= this.tira * q; this.st -= this.st * q; }

@@ -50,7 +50,7 @@ export class Stoffa {
   }
   tinta(i) { if (i === this.fatta) return; this.fatta = i; const t = TINTE[i] || TINTE[0], C = [lin(t[1]), lin(t[2]), lin(t[3]), lin(SCURO)]; for (const f of this.F) f.colora(C, this.aC.array); this.aC.needsUpdate = true; }
   cuci(M) {
-    const T = this.T, k = sst(0, 1, T.vis), v = T.v, t = this.t, aer = Math.min(1.7, (v / 44) ** 2), st = T.st, gonf = (0.55 + 0.45 * clamp(T.car, 0, 2.4)) * (1 - 0.7 * st), tr = (0.10 + 0.9 * k) * aer, mo = st * 0.055 + (1 - k) * 0.012;
+    const T = this.T, k = sst(0, 1, T.vis), v = T.v, t = this.t, aer = Math.min(1.7, (v / 44) ** 2), st = T.st, gonf = (0.55 + 0.45 * clamp(T.car, 0, 2.4)) * (1 - 0.7 * st), tr = (0.10 + 0.9 * k) * aer, mo = st * 0.055 + T.fre * 0.03 + (1 - k) * 0.012;
     const e = M[BI.sp3].elements, nx = -e[8], ny = -e[9], nz = -e[10], { a, b, c, d, br, fi, pl } = this, w1 = 34 + v * 0.45;   // n: verso la schiena, dove l'aria spinge la stoffa
     for (let s = 0; s < 2; s++) {
       const x = s ? -1 : 1, q = s ? 'R' : 'L', f = this.F[s], U = f.U, W = f.W, p = f.p; let o = 0;

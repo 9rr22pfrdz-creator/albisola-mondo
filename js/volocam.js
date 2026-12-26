@@ -85,7 +85,7 @@ export class CameraVolo {
     if (this.rk < 1) { this.rk = Math.min(1, this.rk + dt / 1.1); const s = sst(0, 1, this.rk); Q1.copy(c.quaternion); c.quaternion.copy(this.r0.q).slerp(Q1, s); O.set(h.x, h.y, h.z).add(this.r0.p); c.position.copy(O.lerp(P_, s)); }
     // l'aria: campo più largo e un tremolio di pochi centesimi di grado, che crescono con la velocità
     const vk = sst(12, 78, v) * (1 - ek); this.lens(dt, (prima ? 70 : 60) + (calmo ? 3 : 17) * vk + (al > 0 && !calmo ? al * (3 + 6 * W.vic) : 0), 2.2); this.tr += dt; this.botta = Math.max(0, (this.botta || 0) - dt * 1.7);
-    if (!calmo) { const t = this.tr, s = 0.0021 * vk * vk + 0.0075 * this.botta * this.botta + (al > 0 ? al * (0.0011 * W.vic * W.vic + 0.0035 * W.st) : 0); if (s > 1e-5) c.quaternion.multiply(Q2.setFromEuler(E.set(Math.sin(t * 67) * s + Math.sin(t * 41) * s * 0.6, Math.sin(t * 59 + 2) * s, Math.sin(t * 47 + 4) * s * 0.8))); }
+    if (!calmo) { const t = this.tr, s = 0.0021 * vk * vk + 0.0075 * this.botta * this.botta + (al > 0 ? al * (0.0011 * W.vic * W.vic + 0.0035 * W.st + 0.0016 * W.fre) : 0); if (s > 1e-5) c.quaternion.multiply(Q2.setFromEuler(E.set(Math.sin(t * 67) * s + Math.sin(t * 41) * s * 0.6, Math.sin(t * 59 + 2) * s, Math.sin(t * 47 + 4) * s * 0.8))); }
     this.fine(pos, lookAt);
   }
   lens(dt, f, k = 2.5) { this.fov = this.fresh ? f : this.fov + (f - this.fov) * Math.min(1, dt * k); if (Math.abs(this.cam.fov - this.fov) > 0.03) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); } }
