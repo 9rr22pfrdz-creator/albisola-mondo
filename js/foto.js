@@ -3,7 +3,7 @@
 // Qui stanno camera, regolazioni ed entrata e uscita; js/fotolab.js sviluppa (sfocato vero, toni, scatto a pezzi), js/fotocornici.js incornicia,
 // js/fotopannello.js disegna i comandi. La camera gira attorno al punto che ha davanti (P, D metri più in là): un dito gira, spostandosi lo si porta con sé.
 import * as THREE from 'three';
-import { Laboratorio, FILTRI, LENTE, LISCIO } from './fotolab.js?v=gt70';
+import { Laboratorio, FILTRI, LISCIO, punti } from './fotolab.js?v=gt70';
 import { CORNICI, posto, incornicia } from './fotocornici.js?v=gt70';
 import { Pannello } from './fotopannello.js?v=gt70';
 import { SEGNI } from './segni.js?v=gt70';
@@ -107,7 +107,7 @@ export class Foto {
     const C = this.C, num = (k, o) => ({ tipo: 'corsa', get: () => this.T[k], set: (v) => { this.T[k] = v; }, ...o }), pc = (v) => Math.round(v * 100) + '', seg = (v, k = 100) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v * k));
     return [
       { id: 'filtro', t: 'Filtro', tipo: 'scelte', L: FILTRI, foto: true, get: () => this.T.filtro, set: (v) => { this.T.filtro = v; } },
-      num('forza', { id: 'forza', t: 'Quanto', min: 0, max: 1, base: 1, fmt: pc, se: () => this.T.filtro > 0 }),
+      num('forza', { id: 'forza', t: 'Intensità', min: 0, max: 1, base: 1, fmt: pc, se: () => this.T.filtro > 0 }),
       { id: 'ora', t: 'Ora', tipo: 'corsa', min: 0, max: 24, passo: 1 / 60, gira: true, cielo: true, get: () => this.ora, set: (v) => { this.ora = (v + 24) % 24; this.cambia(true); }, torna: () => { this.ora = this.base.ora; this.cambia(true); }, fmt: (v) => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); } },
       ...(this.lab && !this.lab.f ? [] : [num('sfoca', { id: 'sfoca', t: 'Sfocato', min: 0, max: 1, base: 0, fmt: pc, dopo: () => this.cambia() }),
         { id: 'fuoco', t: 'Fuoco', tipo: 'corsa', min: 0, max: 1, get: () => Math.log(this.fuocoD() / 0.4) / Math.log(FMAX / 0.4), set: (v) => { this.fuoco = { k: 'mano', d: 0.4 * (FMAX / 0.4) ** clamp(v, 0, 1) }; this.cambia(); }, torna: () => { this.fuoco = { k: 'auto' }; this.cambia(); }, fmt: () => { const d = this.fuocoD(); return (this.fuoco.k === 'auto' ? 'auto ' : '') + (d >= FMAX - 2 ? '∞' : d < 10 ? d.toFixed(1).replace('.', ',') + ' m' : Math.round(d) + ' m'); }, se: () => this.T.sfoca > 0 }]),
@@ -159,7 +159,7 @@ export class Foto {
     this.assi(); const F = this.fuocoD(), fv = ORO(C.mm), r = this.T.sfoca ? Math.min(1.6, this.T.sfoca ** 1.5 * 0.034 * 2 * F * Math.tan(fv / 2)) : 0, sg = this.sg || (this.sg = new Float64Array(8)), ora = [C.x, C.y, C.z, C.yaw, C.pitch, C.roll, C.mm, c.aspect]; let mosso = false; for (let i = 0; i < 8; i++) if (Math.abs(ora[i] - sg[i]) > 1e-6) { mosso = true; sg[i] = ora[i]; }
     if (mosso) { this.n = 0; this.pieno = false; this.fermoT = 0; this.miniature = false; } else if (!this.lavoro) this.fermoT += dt; this.mosso = mosso;
     L.pos.set(C.x, C.y, C.z); L.fuoco = F; if (r !== L.raggio0) { L.raggio0 = r; L.raggio = this.stringi(r); }
-    c.fov = fv * GRADI; c.up.set(0, 1, 0); c.position.copy(L.pos); c.lookAt(_c.copy(L.pos).add(_d)); if (C.roll) c.rotateZ(C.roll); this.punti = L.raggio > 0.0015 ? LENTE : LISCIO; if (mosso && L.raggio0) L.raggio = this.stringi(r);
+    c.fov = fv * GRADI; c.up.set(0, 1, 0); c.position.copy(L.pos); c.lookAt(_c.copy(L.pos).add(_d)); if (C.roll) c.rotateZ(C.roll); if (mosso && L.raggio0) L.raggio = this.stringi(r); this.cerchi = L.raggio > 0.0008 ? L.raggio / (2 * F * Math.tan(fv / 2)) : 0; this.punti = this.cerchi ? punti(this.cerchi * this.lab.h, 144) : LISCIO;
     if (!this.lavoro) { this.lab.punta(c, L, mosso ? 0 : this.quale(this.n), this.punti); if (mosso) c.position.copy(L.pos); }
     // quanti disegni per fotogramma reggono i 60 al secondo
     if (vero < 18.5) this.agio = Math.min(1, (this.agio || 0) + 0.05); else if (vero > 24) this.agio = Math.max(0, (this.agio || 0) - 0.4);
@@ -185,14 +185,14 @@ export class Foto {
     if (this.lavoro || this.stampa) return; const { H, pan } = this, q = pan.foto, ar = q.w / q.h, C = CORNICI[this.T.cornice], P = this.prove || {}, lato = (P.lato || (H.isTouch ? ((navigator.deviceMemory || 4) < 4 ? 2560 : 3072) : 3840)) * this.tetto, area = H.isTouch ? 8.6e6 : 16e6;
     let W = ar >= 1 ? lato : lato * ar, h = W / ar; const k = Math.min(1, Math.sqrt(area / (W * h * (C.m ? 1.35 : 1)))); W = Math.round(W * k / 2) * 2; h = Math.round(h * k / 2) * 2; { const a = this.lab.adatta(W, h); W = Math.round(W * a); h = Math.round(h * a); }
     if (!ancora) { H.audio.scatto(); pan.lampo(); } pan.progresso(0.01); this.assi(); const t = { x: q.x / innerWidth, y: q.y / innerHeight, w: q.w / innerWidth, h: q.h / innerHeight };
-    this.lavoro = { g: this.lab.scatta({ cam: H.camera, scena: H.scene, lente: { ...this.lente, pos: this.lente.pos.clone() }, W, H: h, taglio: t, tono: { ...this.tono() }, sfoca: this.punti === LENTE, secondi: this.punti === LENTE ? 5.5 : 2.5, punti: P.punti }), C, info: this.info(), W, h, t0: performance.now() };
+    this.lavoro = { g: this.lab.scatta({ cam: H.camera, scena: H.scene, lente: { ...this.lente, pos: this.lente.pos.clone() }, W, H: h, taglio: t, tono: { ...this.tono() }, sfoca: this.cerchi, secondi: this.cerchi ? 6 : 2.5, punti: P.punti }), C, info: this.info(), W, h, t0: performance.now() };
   }
   svolgi() {
     const L = this.lavoro, { pan, lab } = this, gl = this.H.renderer.getContext(), sm = this.H.renderer.shadowMap; let s; sm.needsUpdate = false;
     try { if (gl.isContextLost()) throw new Error('contesto'); s = L.g.next(); } catch (e) { this.lavoro = null; this.tetto *= 0.6; lab.lastra = null; lab.deciso = false; pan.progresso(0); pan.nota('Questa era troppo grande: riprova, la faccio più piccola'); return; }
     if (!s.done) pan.progresso(s.value);
     else if (s.value.piu) { this.tetto *= s.value.piu; this.lavoro = null; this.scatta(true); }
-    else { this.lavoro = null; this.ultima = { ...s.value, W: L.W, H: L.h, s: (performance.now() - L.t0) / 1000 }; this.consegna(incornicia(L.C, s.value.tela, L.info), L.info); }
+    else { this.lavoro = null; this.tetto = Math.min(1, this.tetto * 1.12); this.ultima = { ...s.value, W: L.W, H: L.h, s: (performance.now() - L.t0) / 1000 }; this.consegna(incornicia(L.C, s.value.tela, L.info), L.info); }
     this.n = 0; this.pieno = false; this.fermoT = 0; if (this.on) lab.sviluppa(this.tono(), null, lab.media, undefined, this.taglio01(), this.lati());
   }
   consegna(tela, I) {

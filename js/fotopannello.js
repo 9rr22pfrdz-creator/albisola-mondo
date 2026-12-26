@@ -18,7 +18,7 @@ export class Pannello {
     this.not = el('div', 'fNota', R); this.st = el('button', 'fStampa', R); this.st.type = 'button'; this.st.onclick = () => this.apriScheda(); this.sch = el('div', 'fScheda hide', R); this.pill = F.voci.map((v, i) => { const p = el('button', 'fVoce', this.fila, '<small></small><b></b>'); p.type = 'button'; p.firstChild.textContent = v.t; p.onclick = () => this.voce(i); return p; });
     this.gesti();
   }
-  apri() { const H = this.F.H; this.R.className = H.isTouch ? 'tocco' : ''; this.spoglio = false; this.scheda = false; this.sch.classList.add('hide'); this.aiutoT = this.volte++ < 3 ? 11 : 5; this.mezzo = ''; this.usaMezzo(H.CMD().pad ? 'pad' : H.isTouch ? 'dita' : 'tasti'); this.incornicia(); this.tutto(); this.viaT = 0; }
+  apri() { const H = this.F.H; this.R.className = H.isTouch ? 'tocco' : ''; this.spoglio = false; this.scheda = false; this.sch.classList.add('hide'); this.aiutoT = this.volte++ < 3 ? 11 : 5; this.mezzo = ''; this.usaMezzo(H.CMD().pad ? 'pad' : H.isTouch ? 'dita' : 'tasti'); this.incornicia(); this.tutto(); this.viaT = 0; this.nuova = 3; }
   chiudi() { this.R.classList.add('hide'); this.presa = null; this.P.clear(); if (this.scheda) this.posa(); }
   tutto() { this.voce(this.F.voce, true); this.incornicia(); }
   usaMezzo(m) {
@@ -30,7 +30,7 @@ export class Pannello {
   // ---------- voci
   c() { return this.F.voci[this.F.voce]; }
   voce(i, forza) {
-    const F = this.F, V = F.voci; if (V[i].se && !V[i].se()) i = 0; const nuova = F.voce !== i; F.voce = i; if (!nuova && !forza) return; const v = V[i]; this.reg.innerHTML = ''; this.reg.dataset.k = v.id; this.corsa = this.scelte = null;
+    const F = this.F, V = F.voci; if (V[i].se && !V[i].se()) i = 0; const nuova = F.voce !== i; F.voce = i; if (!nuova && !forza) return; const v = V[i]; this.reg.innerHTML = ''; this.reg.dataset.k = v.id; this.corsa = this.scelte = this.sN = null;
     if (v.tipo === 'corsa') {
       const c = this.corsa = el('div', 'fCorsa' + (v.cielo ? ' cielo' : ''), this.reg, '<div><u></u><i></i><b></b></div>'); this.val = el('output', '', this.reg); if (v.base !== undefined && v.min < v.base) c.querySelector('u').style.left = (v.base - v.min) / (v.max - v.min) * 100 + '%'; else c.querySelector('u').remove();
       let id = null, t0 = 0; const da = (e) => { const r = c.firstChild.getBoundingClientRect(); let k = clamp((e.clientX - r.left) / r.width, 0, 1), x = v.min + k * (v.max - v.min); if (v.base !== undefined && v.min < v.base && Math.abs(x - v.base) < (v.max - v.min) * 0.018) x = v.base; if (v.passo) x = Math.round(x / v.passo) * v.passo; this.metti(v, v.gira ? Math.min(x, v.max - 0.01) : x); };
@@ -50,20 +50,20 @@ export class Pannello {
   valori() {
     const V = this.F.voci; for (let i = 0; i < V.length; i++) { const v = V[i], p = this.pill[i], c = !v.se || v.se(), t = v.tipo === 'corsa' ? v.fmt(v.get()) : v.L[v.get()].t; if (p.hidden === c) p.hidden = !c; if (p.lastChild.textContent !== t) p.lastChild.textContent = t; p.classList.toggle('on', i === this.F.voce); p.classList.toggle('mod', v.base !== undefined ? Math.abs(v.get() - v.base) > 1e-3 && !(v.id === 'forza') : v.tipo === 'scelte' && v.get() > 0); }
     const v = this.c(); if (this.corsa && v.tipo === 'corsa') { const k = (v.get() - v.min) / (v.max - v.min) * 100, b = this.corsa.querySelector('b'), i = this.corsa.querySelector('i'), z = v.base !== undefined && v.min < v.base ? (v.base - v.min) / (v.max - v.min) * 100 : 0; b.style.left = k + '%'; i.style.left = Math.min(k, z) + '%'; i.style.width = Math.abs(k - z) + '%'; const t = v.fmt(v.get()); if (this.val.textContent !== t) this.val.textContent = t; }
-    if (this.scelte && v.L) { const n = v.get(); this.scelte.forEach((p, k) => p.classList.toggle('on', k === n)); const p = this.scelte[n], s = p.parentNode; if (this.sN !== p) { this.sN = p; s.scrollTo({ left: p.offsetLeft - (s.clientWidth - p.offsetWidth) / 2, behavior: 'smooth' }); } }
+    if (this.scelte && v.L) { const n = v.get(); this.scelte.forEach((p, k) => p.classList.toggle('on', k === n)); const p = this.scelte[n], s = p.parentNode; if (this.sN !== p) { s.scrollTo({ left: p.offsetLeft - (s.clientWidth - p.offsetWidth) / 2, behavior: this.sN ? 'smooth' : 'auto' }); this.sN = p; } }
   }
   // i filtri si scelgono guardando la propria foto, non un nome
   vuoleMini(F) { return !F.miniature && F.fermoT > 0.18 && F.n >= 6 && this.c().foto && !this.spoglio; }
   miniature(lab, F) {
     if (!this.vuoleMini(F)) return; F.miniature = true; const r = lab.r, pr = r.getPixelRatio(), w = MINI[0] * 2, h = MINI[1] * 2, D = r.domElement, col = Math.max(1, Math.floor(D.width / w)), T = F.tono(), q = this.foto, W = innerWidth, H = innerHeight; let a = q.w, b = q.w * MINI[1] / MINI[0]; if (b > q.h) { b = q.h; a = b * MINI[0] / MINI[1]; } a *= 0.8; b *= 0.8;
-    const t = { x: (q.x + (q.w - a) / 2) / W, y: 1 - (q.y + (q.h + b) / 2) / H, w: a / W, h: b / H }; this.scelte.forEach((p, k) => { const x = k % col * w, y = Math.floor(k / col) * h; r.setViewport(x / pr, y / pr, w / pr, h / pr); lab.sviluppa({ ...T, filtro: FILTRI[k], k: 1 }, null, lab.media, t, t, MINI); });
+    const t = { x: (q.x + (q.w - a) / 2) / W, y: 1 - (q.y + (q.h + b) / 2) / H, w: a / W, h: b / H }; this.scelte.forEach((p, k) => { const x = k % col * w, y = Math.floor(k / col) * h; r.setViewport(x / pr, y / pr, w / pr, h / pr); lab.sviluppa({ ...T, filtro: { ...FILTRI[k], grana: 0 }, k: 1 }, null, lab.media, t, t, MINI); });
     this.scelte.forEach((p, k) => { const x = k % col * w, y = Math.floor(k / col) * h; p.firstChild.getContext('2d').drawImage(D, x, D.height - y - h, w, h, 0, 0, w, h); }); r.setViewport(0, 0, W, H);
   }
   incornicia() { const C = CORNICI[this.F.T.cornice]; this.foto = anteprima(this.cor, C, innerWidth, innerHeight, Math.min(2, devicePixelRatio || 1), innerHeight < 480 ? 8 : 26, this.F.info()).foto; this.F.sporco = true; this.F.miniature = false; if (this.sN) this.valori(); }
 
   // ---------- quando si vedono: niente mentre si inquadra, solo il cursore mentre si regola
   tempo(dt) {
-    const F = this.F, C = this.R.classList; if (this.tiene > 0) this.tiene -= dt; const reg = !!this.presa || this.tiene > 0; if (F.mosso && !reg || this.P.size && this.gesto) this.viaT = 0.45; else if (this.viaT > 0) this.viaT -= dt;
+    const F = this.F, C = this.R.classList; if (this.tiene > 0) this.tiene -= dt; const reg = !!this.presa || this.tiene > 0; if (this.nuova > 0) this.nuova--; else if (F.mosso && !reg || this.P.size && this.gesto) this.viaT = 0.45; else if (this.viaT > 0) this.viaT -= dt;
     C.toggle('via', this.viaT > 0 || this.spoglio); C.toggle('regola', reg); const o = F.C.roll && F.mosso ? 1 : 0; this.oriz.classList.toggle('on', !!o || (reg && this.c().id === 'inclina')); if (this.aiutoT > 0 && !this.viaT) this.aiutoT -= dt; this.aiuto.classList.toggle('on', this.aiutoT > 0);
     if ((this.t += dt) > 0.12) { this.t = 0; if (!this.spoglio && this.viaT <= 0) this.valori(); if (this.oraS !== F.ora) { this.oraS = F.ora; if (CORNICI[F.T.cornice].testo) this.incornicia(); F.miniature = false; } } if (this.stT > 0 && (this.stT -= dt) <= 0) this.st.classList.remove('on'); if (this.notT > 0 && (this.notT -= dt) <= 0) this.not.classList.remove('on');
   }

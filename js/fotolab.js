@@ -15,7 +15,7 @@ export const FILTRI = [
   tono('naturale', 'Naturale', 'Com\'è', {}),
   tono('maiolica', 'Maiolica', 'Blu cobalto e bianchi di smalto', { m: per(bil(0.95, 1.0, 1.1), sat(1.02)), ombre: [-0.055, -0.015, 0.085], luci: [0.03, 0.025, 0.005], k: 0.4, vig: 0.1 }),
   tono('focaccia', 'Focaccia', 'Calda, dorata, un filo unta', { m: per(bil(1.05, 1.0, 0.88), sat(1.12)), ombre: [0.03, 0.004, -0.005], luci: [0.045, 0.022, -0.03], k: 0.26, alone: 0.13, tAlone: [1, 0.82, 0.55], vig: 0.12 }),
-  tono('farinata', 'Farinata', 'Una stampa rimasta trent\'anni nel cassetto', { m: per(bil(1.07, 1.0, 0.8), sat(0.66)), ombre: [0.05, 0.015, 0.01], luci: [0.015, 0.0, -0.065], k: 0.06, nero: 0.105, bianco: 0.95, grana: 0.5, vig: 0.22 }),
+  tono('farinata', 'Farinata', 'Una stampa rimasta trent\'anni nel cassetto', { m: per(bil(1.07, 1.0, 0.8), sat(0.66)), ombre: [0.05, 0.015, 0.01], luci: [0.015, 0.0, -0.065], k: 0.06, nero: 0.105, bianco: 0.95, grana: 0.34, vig: 0.22 }),
   tono('villeggiatura', 'Villeggiatura', 'La cartolina dell\'estate del \'62', { m: per([1.1, -0.06, -0.04, -0.03, 1.04, -0.01, -0.1, 0.12, 0.98], sat(1.24)), ombre: [0.02, 0.012, 0.06], luci: [0.035, 0.015, -0.035], k: 0.2, nero: 0.045, bianco: 0.985, grana: 0.22 }),
   tono('pesto', 'Pesto', 'Verdi pieni, ombre d\'olio', { m: per([1.0, 0.04, -0.04, -0.05, 1.1, -0.05, 0.02, -0.04, 0.88], sat(1.08)), ombre: [-0.025, 0.03, -0.02], luci: [0.035, 0.03, -0.035], k: 0.3, vig: 0.14 }),
   tono('chinotto', 'Chinotto', 'Scuro, ambrato, da retrobottega', { m: per(bil(1.04, 0.95, 0.82), sat(0.74)), ombre: [0.012, -0.012, -0.02], luci: [0.055, 0.015, -0.06], k: 0.5, alone: 0.14, tAlone: [1, 0.62, 0.3], grana: 0.25, vig: 0.38 }),
@@ -23,7 +23,7 @@ export const FILTRI = [
   tono('libeccio', 'Libeccio', 'Aria di burrasca, metallo e schiuma', { m: per(bil(0.93, 1.02, 1.05), sat(0.44)), ombre: [-0.012, 0.016, 0.034], luci: [0.015, 0.02, 0.0], k: 0.52, grana: 0.18, vig: 0.24 }),
   tono('lunapark', 'Luna park', 'Neon, magenta e zucchero filato', { m: per([1.1, -0.05, 0.03, -0.02, 0.97, 0.05, 0.02, 0.02, 1.08], sat(1.26)), ombre: [0.018, -0.022, 0.055], luci: [0.03, -0.012, 0.03], k: 0.36, alone: 0.42, tAlone: [1, 0.55, 0.88], vig: 0.18 }),
   tono('bottega', 'Bottega', 'Bianco e nero morbido, di camera oscura', { m: bn(0.38, 0.5, 0.12), ombre: [0.012, 0.004, -0.006], luci: [0.008, 0.002, -0.012], k: 0.2, nero: 0.035, bianco: 0.985, grana: 0.32, vig: 0.16 }),
-  tono('contrabbando', 'Contrabbando', 'Bianco e nero duro, notte e lampioni', { m: bn(0.72, 0.5, -0.02), k: 0.85, nero: 0.012, alone: 0.26, grana: 0.6, vig: 0.42 }),
+  tono('contrabbando', 'Contrabbando', 'Bianco e nero duro, notte e lampioni', { m: bn(0.72, 0.5, -0.02), k: 0.85, nero: 0.012, alone: 0.26, grana: 0.42, vig: 0.42 }),
 ];
 
 const VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -57,7 +57,9 @@ const sulla = (i, n, o) => { const r = Math.sqrt((i + 0.35) / n), a = i * 2.3999
 // il gioco sfuma le cose lontane (ringhiere, boschi) con un retino di 4×4 pixel fisso sullo schermo: ogni disegno si sposta di qualche pixel intero e si rimette a posto sommando, così la media lo scioglie
 const PX = [0, 2, 1, 3], BORDO = 4, scarto = (i, a) => (i ? PX[(a ? i >> 2 : i) & 3] - 1 : 0);
 const _o = [0, 0, 0, 0], _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _v = new THREE.Vector2(), FERMO = { x: 0, y: 0, w: 1, h: 1 };
-export const LENTE = 72, LISCIO = 16;   // punti della lente nell'anteprima; senza sfocato servono solo i mezzi pixel
+export const LISCIO = 16;   // senza sfocato servono solo i mezzi pixel
+// quanti punti della lente per cerchi di r pixel: pochi se sono piccoli, tanti se sono grandi, sennò una luce lontana diventa una manciata di puntini. A gruppi di 16, per il retino
+export const punti = (r, max) => Math.max(32, Math.min(max, Math.ceil(r * r * 0.11 / 16) * 16));
 
 export class Laboratorio {
   constructor(renderer) {
@@ -100,17 +102,17 @@ export class Laboratorio {
   // la foto si stringe di poco se così le basta una fila di pezzi in meno
   adatta(W, H) { let k = 1; for (const [a, b] of [[W, this.w], [H, this.h]]) { const p = b - 2 * BORDO, n = Math.floor(a / p); if (n && a / p - n < 0.12) k = Math.min(k, n * p / a); } return k; }
   // ---------- scatto a piastrelle: la foto è più grande dello schermo, la si disegna a pezzi. Un generatore: ogni yield (0..1) lascia respirare il telefono.
-  // o: { cam, scena, lente, W, H, taglio (0..1, y dall'alto), tono, sfoca, secondi, punti, dis(cam) } → torna la tela 2D
+  // o: { cam, scena, lente, W, H, taglio (0..1, y dall'alto), tono, sfoca (raggio dei cerchi, in altezze di inquadratura; 0 = tutto a fuoco), secondi, punti, dis(cam) } → torna la tela 2D
   *scatta(o) {
     const { r, w, h } = this, gl = r.getContext(), px = new Uint8Array(4), { cam, W, H, taglio: t } = o, FW = W / t.w, FH = H / t.h, B = BORDO, pw = w - 2 * B, ph = h - 2 * B, nx = Math.ceil(W / pw), ny = Math.ceil(H / ph), T = nx * ny;   // B: un orlo che si butta, per lo spostamento qui sopra
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); if (!g || c.width !== W) throw new Error('tela'); this.lastra = this.lastra || this.tela(w, h, false); const tag = { x: t.x, y: 1 - t.y - t.h, w: t.w, h: t.h };
-    let n = o.sfoca ? (o.punti || 128) : Math.min(o.punti || LISCIO, LISCIO), ms = 0, fatti = 0, passo = 1;
+    let n = o.sfoca ? (o.punti || punti(o.sfoca * FH, 192)) : Math.min(o.punti || LISCIO, LISCIO), ms = 0, fatti = 0, passo = 1;
     for (let k = 0; k < T; k++) {
       const X = (k % nx) * pw, Y = Math.floor(k / nx) * ph, x = t.x * FW + X - B, y = t.y * FH + Y - B;
       for (let i = 0; i < n;) {
         const t0 = performance.now(), da = i; while (i < n && i < da + passo) { this.punta(cam, o.lente, i, n, { W: FW, H: FH, x, y }); r.render(o.scena, cam); this.prendi(1 / (i + 1), this.lastra); i++; }
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const q = (performance.now() - t0) / (i - da); ms = ms ? ms * 0.6 + q * 0.4 : q; passo = Math.max(1, Math.min(16, Math.floor(45 / ms)));   // si aspetta la scheda: così il tempo è vero e non le si accoda troppo
-        if (!k && i >= 3 && !o.punti && !this.deciso) { this.deciso = true; const max = Math.floor(o.secondi * 1000 / (ms * T)), m = Math.max(o.sfoca ? 56 : 8, Math.min(n, max)); if (ms * T * m > o.secondi * 2600 && Math.max(W, H) > 1500) { this.deciso = false; return { piu: 0.7 }; } if (m !== n) { n = m; i = 0; } }
+        if (!k && i >= 3 && !o.punti && !this.deciso) { this.deciso = true; const max = Math.floor(o.secondi * 1000 / (ms * T)), m = Math.max(o.sfoca ? Math.min(n, 64) : 8, Math.min(n, max)); if (ms * T * m > o.secondi * 2600 && Math.max(W, H) > 1500) { this.deciso = false; return { piu: 0.7 }; } if (m !== n) { n = m; i = 0; } }
         yield Math.min(0.99, (k + i / n) / T);
       }
       this.sviluppa(o.tono, null, this.lastra, { x: x / FW, y: 1 - (y + h) / FH, w: w / FW, h: h / FH }, tag, [W, H]); g.drawImage(r.domElement, B, B, pw, ph, X, Y, pw, ph); fatti++;

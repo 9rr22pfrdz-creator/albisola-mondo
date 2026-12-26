@@ -1460,7 +1460,12 @@ function repClose() { $('#rep').classList.add('hide'); $('#rText').blur(); ST.pa
 tapBtn('#bRep', () => { if (OPT.dev && ST.started) repOpen(); });
 $('#rClose').addEventListener('click', repClose);
 $('#rSave').addEventListener('click', () => { const t = $('#rText').value.trim(); if (!t) { $('#rText').focus(); return; } flash(SVI.segnalaSalva(t) ? 'Segnalazione salvata' : 'Memoria del telefono piena: segnalazione non salvata'); repClose(); });
-tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bSali', () => toggleFoot()); tapBtn('#bMenu', () => toggleMenu());
+tapBtn('#bCam', () => cycleCam()); tapBtn('#bReset', () => resetCar()); tapBtn('#bFoot', () => toggleFoot()); tapBtn('#bSali', () => toggleFoot());
+{   // (gt71 foto) il pulsante del menu: un tocco lo apre, tenuto premuto apre la modalità foto (il tasto P del telefono)
+  const b = $('#bMenu'); let t = 0; const via = () => { const era = t; clearTimeout(t); t = 0; b.classList.remove('on'); return era; };
+  b.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); via(); b.classList.add('on'); colpetto(); t = setTimeout(() => { via(); if (PAUSA.open || !fotoVai()) toggleMenu(); else colpetto(); }, 420); }, { passive: false });
+  b.addEventListener('touchend', (e) => { e.preventDefault(); if (via()) toggleMenu(); }); b.addEventListener('touchcancel', via); b.addEventListener('click', (e) => { e.stopPropagation(); toggleMenu(); }); LASCIA.push(via);
+}
 // trascinamento per guardarsi intorno (zona libera dello schermo) + joystick a piedi
 const drag = { id: null, x: 0, y: 0, x0: 0, y0: 0, t0: 0 };
 // mouse a piedi: tasto destro MIRA, sinistro SPARA (alla pressione; tenuto, alla cadenza dell'arma). Trascinare col sinistro gira
