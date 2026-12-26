@@ -17,7 +17,7 @@ const scatola = (w, h, d, y, x = 0, z = 0) => new THREE.BoxGeometry(w, h, d).tra
 // un palo a strisce e in cima una testa quadrata con due occhi tondi per faccia. Alta tre metri e mezzo: spunta sopra le auto in sosta e si nota da lontano
 function forme() {
   const AR = '#ff6200', CH = '#f6f1e6', NE = '#14161b', GI = '#ffd21f';
-  const corpo = [[scatola(0.62, 0.7, 0.62, -0.25), '#8b8a86']]; for (let k = 0; k < 6; k++) corpo.push([tubo(0.13, 0.28, 0.24 + k * 0.28), k % 2 ? CH : AR]);
+  const corpo = [[new THREE.SphereGeometry(0.27, 16, 10), '#5c5e63']]; for (let k = 0; k < 6; k++) corpo.push([tubo(0.13, 0.28, 0.24 + k * 0.28), k % 2 ? CH : AR]);
   corpo.push([scatola(0.98, 0.7, 0.42, TESTA0), AR], [scatola(0.84, 0.5, 0.46, TESTA0 + 0.05), NE], [scatola(1.06, 0.06, 0.5, TESTA0 + 0.38), CH], [scatola(0.5, 0.12, 0.3, TESTA0 - 0.4), NE]);
   const luce = [[new THREE.SphereGeometry(0.11, 14, 7, 0, 7, 0, Math.PI / 2).translate(0, TESTA0 + 0.41, 0), GI]];
   for (const s of [1, -1]) for (const x of [-0.2, 0.2]) {
@@ -41,6 +41,9 @@ export class Velox {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.18, 'rgba(255,255,255,.62)'); r.addColorStop(0.5, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64);
     this.aloni = M(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), POOL + 1); this.aloni.renderOrder = 3; for (let i = 0; i <= POOL; i++) this.aloni.setColorAt(i, C.set('#000'));
   }
+  // il ramo salvato, anche da una partita rovinata
+  get R() { return this.r; }
+  set R(r) { for (const k of ['rec', 'stelle']) if (!r[k] || typeof r[k] !== 'object' || Array.isArray(r[k])) r[k] = {}; r.tutte = +r.tutte || 0; this.r = r; }
   // le più vicine da disegnare, quattro volte al secondo: solo se il loro pezzo di mondo c'è
   cerca(S) {
     const V = this.vicine, w = this.H.world; V.length = 0;
@@ -50,10 +53,11 @@ export class Velox {
   disegna() {
     const V = this.vicine; let n = 0;
     for (let i = 0; i < POOL; i++) {
-      const o = V[i]; if (!o) { this.corpo.setMatrixAt(i, VIA); this.luci.setMatrixAt(i, VIA); for (let k = 0; k < 6; k++) this.spie.setMatrixAt(n++, VIA); continue; }
+      const o = V[i]; if (!o) break;
       Q.setFromAxisAngle(SU, o.q.a); if (o.th) Q.premultiply(Q2.setFromAxisAngle(AX.set(o.dz, 0, -o.dx), o.th)); M4.compose(P.set(o.q.x, o.y, o.q.z), Q, S1); this.corpo.setMatrixAt(i, M4); this.luci.setMatrixAt(i, M4);
       const st = this.R.stelle[o.q.id] || 0; for (let k = 0; k < 6; k++) { const s = k < 3 ? 1 : -1; P.set((k % 3 - 1) * 0.15 * s, TESTA0 - 0.26, s * 0.215).multiplyScalar(GRANDE).applyQuaternion(Q); M4.makeTranslation(o.q.x + P.x, o.y + P.y, o.q.z + P.z); this.spie.setMatrixAt(n, M4); this.spie.setColorAt(n++, C.set(k % 3 < st ? '#ffd21f' : '#3a3d45')); }
     }
+    this.corpo.count = this.luci.count = V.length; this.spie.count = n;
     this.corpo.instanceMatrix.needsUpdate = this.luci.instanceMatrix.needsUpdate = this.spie.instanceMatrix.needsUpdate = this.spie.instanceColor.needsUpdate = true;
   }
   update(dt, S) {
@@ -78,11 +82,16 @@ export class Velox {
     o.th = Math.max(o.th, Math.min(1.4, 0.5 + v * 0.06)); o.om = Math.max(0, o.om);
   }
   scatta(o) { this.lampo = LAMPO; this.chi = o; this.H.audio.scatto(); }
-  // di notte un alone giallo, di giorno la luce in cima dà un guizzo ogni tanto: da lontano è quello che si nota
+  // un alone in cima: di notte resta acceso, di giorno dà un guizzo ogni secondo e mezzo; da lontano cresce, ed è quello che si nota. Sta un passo verso la camera, se no
+  // la testa se lo mangia. Il lampo è bianco e dura un attimo
+  alone(i, o, h, g, col, k) {
+    const c = this.H.camera, a = Math.sin(o.th) * h; P.set(o.q.x + o.dx * a, o.y + h * Math.cos(o.th), o.q.z + o.dz * a); AX.copy(c.position).sub(P); P.addScaledVector(AX, Math.min(0.5, 0.8 / Math.max(1, AX.length())));
+    M4.compose(P, c.quaternion, AX.set(g, g, g)); this.aloni.setMatrixAt(i, M4); this.aloni.setColorAt(i, C.set(col).multiplyScalar(k));
+  }
   brilla(dt) {
-    const A = this.aloni, q = this.H.camera.quaternion, notte = this.H.DN.lamps, V = this.vicine; if (this.lampo > 0) this.lampo -= dt; const L = this.lampo > 0 ? this.lampo / LAMPO : 0; this.fase = (this.fase + dt) % 1.5; const g0 = Math.max(0, 1 - this.fase / 0.28);
-    for (let i = 0; i < POOL; i++) { const o = V[i], k = o ? Math.max(notte * 0.55, g0 * 0.9) * Math.min(1, o.d / 25) : 0; if (k < 0.01) { A.setMatrixAt(i, VIA); continue; } const g = 1.6 + Math.min(3.2, o.d * 0.014); M4.compose(P.set(o.q.x, o.y + (TESTA + 0.6) * Math.cos(o.th), o.q.z), q, AX.set(g, g, g)); A.setMatrixAt(i, M4); A.setColorAt(i, C.set('#ffb01c').multiplyScalar(k)); }
-    if (L && this.chi) { const o = this.chi.q, g = 4; M4.compose(P.set(o.x, this.chi.y + TESTA, o.z), q, AX.set(g, g, g)); A.setMatrixAt(POOL, M4); A.setColorAt(POOL, C.set('#fff6dc').multiplyScalar(1.6 * L)); } else A.setMatrixAt(POOL, VIA);
+    const A = this.aloni, notte = this.H.DN.lamps, V = this.vicine; if (this.lampo > 0) this.lampo -= dt; const L = this.lampo > 0 ? this.lampo / LAMPO : 0; this.fase = (this.fase + dt) % 1.5; const g0 = Math.max(0, 1 - this.fase / 0.4);
+    for (let i = 0; i < POOL; i++) { const o = V[i], k = o ? Math.max(notte * 0.6, g0) * Math.min(1, 0.25 + o.d / 40) : 0; if (k < 0.01) A.setMatrixAt(i, VIA); else this.alone(i, o, TESTA + 0.58, 1.5 + Math.min(6, o.d * 0.035), '#ff9d0a', k * 1.3); }
+    if (L && this.chi) this.alone(POOL, this.chi, TESTA, 6.5, '#fff6dc', 1.8 * L); else A.setMatrixAt(POOL, VIA);
     A.instanceMatrix.needsUpdate = A.instanceColor.needsUpdate = true;
   }
   // il conto di un passaggio: record, stelle nuove, premi. Una riga sola, di lato

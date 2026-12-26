@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Car, specOf, VEH, root } from '../mondo_nodo.mjs';
+import { Car, specOf, VEH, VEHICLES, root } from '../mondo_nodo.mjs';
 const { zoneAt } = await import(pathToFileURL(path.join(root, 'js/hud.js')).href), hyp = Math.hypot, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), R1 = (v) => Math.round(v * 10) / 10;
 const RB = 1, TUN = 2, PRIV = 8, DEAD = 16, LINK = 32, AISLE = 64, URB = 128;
 const QUANTE = 24, LONTANE = 650, LUNGA = { 10: 2600, 8: 1100, 7: 1000 }, MEDIA = 'ponente', FORTE = 'maestrale';
@@ -80,9 +80,12 @@ export default async (M, prima) => {
   const alto = (x, z, y) => W.surfaceAt(x, z, y) - W.groundAt(x, z) > 0.04 && Math.abs(W.groundAt(x, z) - y) < 1;   // sul marciapiede
   const STR = new Map(), CC = 30; for (const e of E) for (let k = 1; k < e.X.length; k++) { const n = Math.ceil((e.S[k] - e.S[k - 1]) / 15); const v = new Set(); for (let q = 0; q <= n; q++) v.add(Math.floor((e.X[k - 1] + (e.X[k] - e.X[k - 1]) * q / n) / CC) + ',' + Math.floor((e.Z[k - 1] + (e.Z[k] - e.Z[k - 1]) * q / n) / CC)); for (const c of v) { if (!STR.has(c)) STR.set(c, []); STR.get(c).push([e, k]); } }
   const daStrada = (x, z, y) => { let b = 1e9; const i = Math.floor(x / CC), j = Math.floor(z / CC); for (let a = i - 1; a <= i + 1; a++) for (let c = j - 1; c <= j + 1; c++) for (const [e, k] of STR.get(a + ',' + c) || []) { if (Math.abs(e.Y[k] - y) > 5) continue; b = Math.min(b, distS(x, z, [e.X[k - 1], e.Z[k - 1], e.X[k], e.Z[k]]) - e.hw); } return b; };   // metri dal bordo di carreggiata più vicino, di qualunque strada
-  const vista = (x, z, y, O, i0, passo) => { let m = 0; for (let k = 5; k < 90; k++) { const q = O[i0 + k * passo]; if (!q) break; const d = hyp(q[0] - x, q[1] - z), n = Math.ceil(d / 2); for (let i = 1; i < n; i++) { const f = i / n, X = q[0] + (x - q[0]) * f, Z = q[1] + (z - q[1]) * f, Y = q[2] + 1.3 + (y + 2.9 - q[2] - 1.3) * f; if (W.surfaceAt(X, Z, Y + 5) > Y) return m; if (i < n - 1) for (const c of W.nearColliders(X, Z, 0.1)) { if (c.b) continue; if (c.r && (c.y1 === undefined || c.y1 > Y) && !(c.y0 > Y) && distR(X, Z, c.r) < 0.05) return m; if (c.seg && c.y < Y && c.y + (c.h || 1) > Y && distS(X, Z, c.seg) < 1.1) return m; } } m = d; } return m; };
+  // la sosta fa muro: una fila di furgoni davanti alla colonnina e non la si vede più
+  let fila = []; const sosta = (X, Z, Y) => fila.some((c) => hyp(c.x - X, c.z - Z) < 1.2 && c.y > Y);
+  const vista = (x, z, y, O, i0, passo) => { let m = 0; for (let k = 5; k < 90; k++) { const q = O[i0 + k * passo]; if (!q) break; const d = hyp(q[0] - x, q[1] - z), n = Math.ceil(d / 2); for (let i = 1; i < n; i++) { const f = i / n, X = q[0] + (x - q[0]) * f, Z = q[1] + (z - q[1]) * f, Y = q[2] + 1.3 + (y + 2.9 - q[2] - 1.3) * f; if (W.surfaceAt(X, Z, Y + 5) > Y || sosta(X, Z, Y)) return m; if (i < n - 1) for (const c of W.nearColliders(X, Z, 0.1)) { if (c.b) continue; if (c.r && (c.y1 === undefined || c.y1 > Y) && !(c.y0 > Y) && distR(X, Z, c.r) < 0.05) return m; if (c.seg && c.y < Y && c.y + (c.h || 1) > Y && distS(X, Z, c.seg) < 1.1) return m; } } m = d; } return m; };
   function posto(e, s, verso) {
     const [px, pz, py, tx, tz] = inPunto(e, s); M.attorno(px, pz, 1); const { O, qui } = pista(e, s, 1, 200, 200); const y0 = W.surfaceAt(px, pz, py + 1.5); if (Math.abs(y0 - py) > 1.2) return { no: 'quota strada' };
+    fila = []; W.parkedIn(px, pz, 110, (c) => fila.push({ x: c[0], z: c[1], y: W.surfaceAt(c[0], c[1], y0 + 6) + VEHICLES[c._v].P.hr }));
     let no = 'occupato';
     for (const lato of [verso, -verso]) for (let d = 0.95; d <= 3.4; d += 0.15) {   // lato +1: a destra di chi va da a a b
       const x = px - tz * lato * (e.hw + d), z = pz + tx * lato * (e.hw + d), y = W.surfaceAt(x, z, y0 + 1); if (Math.abs(y - y0) > (e.rank === 10 ? 0.9 : 0.6)) { no = 'dislivello'; continue; }

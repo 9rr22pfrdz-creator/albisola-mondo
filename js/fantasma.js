@@ -88,7 +88,7 @@ const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _m = ne
 export class Fantasma {
   static ramo = 'tempi'; static base = {}; static pronta = true;
   constructor(H, D) {
-    this.H = H; this.D = D || {}; this.r = null; this.T = null; this.forme = new Map(); this.vuole = -1; this.asp = 0; this.fine_ = 0;
+    this.H = H; this.D = D || {}; this.r = null; this.T = null; this.forme = new Map(); this.vuole = -1; this.asp = 0; this.coda = 0;
     // registrazione: tutto il posto che serve, una volta sola, alla prima gara
     this.P = null; this.n = 0; this.pass = []; this.veh = []; this.a = new Float64Array(CAN); this.b = new Float64Array(CAN); this.ta = 0; this.tb = 0;
     this.pos = new Float64Array(CAN); this.giro = 0; this.quale = -1;
@@ -103,7 +103,7 @@ export class Fantasma {
   aggancia() { const A = this.H.ACT(); if (A && A.osserva !== this) A.osserva = this; }
   // ---------- quello che dicono le gare
   inizio(r) {
-    this.r = r; this.n = 0; this.pass.length = 0; this.veh.length = 0; this.tb = this.ta = -1; this.quale = -1; this.giro = 0; this.fine_ = 0; if (!this.P) this.P = new Int32Array(MAX * CAN);
+    this.r = r; this.n = 0; this.pass.length = 0; this.veh.length = 0; this.tb = this.ta = -1; this.quale = -1; this.giro = 0; this.coda = 0; if (!this.P) this.P = new Int32Array(MAX * CAN);
     this.T = null; if (this.modo !== 1) { const s = LS.get(CH + r.id); if (s) try { this.T = leggi(s, firma(r)); } catch (e) { this.T = null; } }
     this.G.visible = false; if (this.T && !this.modo) { this.vesti(0); this.H.help.tip('fantasma', 'Il fantasma è la tua prova migliore su questa gara: ai checkpoint leggi di quanto sei avanti (verde) o indietro (rosso). Si spegne dal menu, in Sfide.', 9); }
   }
@@ -111,7 +111,7 @@ export class Fantasma {
   passo(dt, S, t) { this.campiona(t - dt); if (this.tb > this.ta && this.n * (1 / HZ) <= this.tb) this.registra(this.tb); if (this.T && !this.modo) this.mostra(t, dt); }
   passaggio(i, t) { this.pass.push(t); const T = this.T; if (T && T.pass[i] > 0) this.H.ACT().distacco(t - T.pass[i]); }
   fine({ ok, t }) {
-    const r = this.r; if (ok && r) this.salva(r, t); this.r = null; this.fine_ = this.G.visible ? 1.2 : 0; if (!this.fine_) this.nascondi();
+    const r = this.r; if (ok && r) this.salva(r, t); this.r = null; this.coda = this.G.visible ? 1.2 : 0; if (!this.coda) this.nascondi();
   }
   // ---------- registrare: la posa disegnata, portata su un passo fisso di un decimo
   campiona(t) {
@@ -154,7 +154,7 @@ export class Fantasma {
   nascondi() { this.G.visible = false; this.T = null; this.quale = -1; }
   update(dt) {
     this.aggancia(); if (this.vuole >= 0) this.prepara(dt);
-    if (this.fine_ > 0) { this.fine_ -= dt; if (this.fine_ <= 0 || !this.T) this.nascondi(); else this.sfuma(this.fine_ / 1.2); }
+    if (this.coda > 0) { this.coda -= dt; if (this.coda <= 0 || !this.T) this.nascondi(); else this.sfuma(this.coda / 1.2); }
   }
   punto() { return this.r && this.T && !this.modo && this.H.ACT().st === 'run' ? this.G.position : null; }   // per la minimappa
   // ---------- menu
