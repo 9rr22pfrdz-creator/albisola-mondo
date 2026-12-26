@@ -106,7 +106,8 @@ const prova = (touch, ppi, mg, pad) => {
     await p.goto(URL + '/index.html?q=low'); await p.waitForFunction(() => window.__game); await (touch ? p.tap('#go') : p.click('#go')); await p.waitForFunction(() => window.__game.ST.started);
     await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}' });
     await p.evaluate(() => { const g = window.__game; g.ST.paused = true; window.__stato = g.CMD.stato; g.CMD.stato = () => {}; });
-    for (const [w, h, ppi, sic] of misure[touch ? 'tocco' : 'computer']) for (const mg of sic ? [[0, 0, 0], sic] : [[0, 0, 0]]) {
+    const PARTE = process.env.PARTE || '';   // PARTE=mappa: solo quella
+    if (!PARTE) for (const [w, h, ppi, sic] of misure[touch ? 'tocco' : 'computer']) for (const mg of sic ? [[0, 0, 0], sic] : [[0, 0, 0]]) {
       const tacca = mg !== sic ? '' : ' coi margini di sicurezza';
       await p.setViewportSize({ width: w, height: h }); await p.evaluate(([l, b, t]) => { for (const [k, v] of [['--sL', l], ['--sR', l], ['--sB', b], ['--sT', t]]) document.documentElement.style.setProperty(k, v + 'px'); }, mg);
       const r = await p.evaluate(`(${prova.toString()})(${touch}, ${ppi || 0}, ${JSON.stringify(mg)}, ${!!process.env.PAD})`); tot += r.n;
@@ -116,7 +117,7 @@ const prova = (touch, ppi, mg, pad) => {
       for (const e of E) { bad++; console.log(`   ${e.t}   [${e.dove}; ${e.n} volte]`); }
     }
     // (gt71 foto) modalità foto: ogni regolazione, a ogni misura; niente si copre o esce, i bersagli bastano, le scritte si leggono
-    for (const [w, h, , sic] of misure[touch ? 'tocco' : 'computer'].concat(touch ? [[390, 700, 153]] : [])) {
+    if (!PARTE) for (const [w, h, , sic] of misure[touch ? 'tocco' : 'computer'].concat(touch ? [[390, 700, 153]] : [])) {
       const mg = sic || [0, 0, 0]; await p.setViewportSize({ width: w, height: h }); await p.evaluate(([l, b, t]) => { for (const [k, v] of [['--sL', l], ['--sR', l], ['--sB', b], ['--sT', t]]) document.documentElement.style.setProperty(k, v + 'px'); }, mg);
       const r = await p.evaluate((touch) => {
         const g = window.__game, F = g.FOTO, E = [], W = innerWidth, H = innerHeight, q = (s) => [...document.querySelectorAll('#foto ' + s)].filter((e) => e.getClientRects().length), R = (e) => e.getBoundingClientRect(), tocca = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5; if (!F.on) { g.ST.paused = false; if (!g.fotoVai()) return { n: 0, err: ['la modalità foto non si apre'] }; } const P = F.pan; let n = 0; P.viaT = 0; P.R.classList.remove('via', 'regola'); P.aiuto.classList.add('on'); P.incornicia();
@@ -131,6 +132,29 @@ const prova = (touch, ppi, mg, pad) => {
       }, touch); tot += r.n; console.log(`foto ${touch ? 'tocco' : 'computer'} ${w}x${h}: ${r.n} regolazioni, ${r.err.length ? r.err.length + ' problemi' : 'a posto'}`); for (const e of r.err) { bad++; console.log('   ' + e); }
     }
     await p.evaluate(() => { const g = window.__game; g.FOTO.chiudi(); if (g.FOTO.on || document.body.classList.contains('foto')) throw new Error('la modalità foto non si chiude'); });
+    // (gt73) mappa a tutto schermo: a ogni misura, menu chiuso e aperto, tutti i simboli che si vedono. La scheda sta nello schermo e non copre il suo simbolo, i pannelli non si coprono, i simboli non si coprono fra loro
+    if (!await p.evaluate(async () => { const g = window.__game, t = performance.now(); while (!g.M3.pronta && performance.now() - t < 150000) await new Promise((ok) => setTimeout(ok, 200)); return g.M3.pronta; })) { bad++; console.log('   la mappa 3D non è pronta'); }
+    else for (const [w, h, , sic] of misure[touch ? 'tocco' : 'computer']) for (const pad of touch ? [false] : [false, true]) {
+      const mg = sic || [0, 0, 0]; await p.setViewportSize({ width: w, height: h }); await p.evaluate(([l, b, t]) => { for (const [k, v] of [['--sL', l], ['--sR', l], ['--sB', b], ['--sT', t]]) document.documentElement.style.setProperty(k, v + 'px'); }, mg);
+      const r = await p.evaluate(([touch, pad, mg]) => {
+        const g = window.__game, M = g.MAP, E = new Map(), dice = (t) => E.set(t, (E.get(t) || 0) + 1), W = innerWidth, H = innerHeight, $ = (s) => [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'), R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }, su = (a, b, k = 0.5) => a[0] < b[2] - k && b[0] < a[2] - k && a[1] < b[3] - k && b[1] < a[3] - k; let n = 0;
+        const grande = g.M3.grande; g.M3.grande = () => {}; g.CMD.pad = pad; g.mapOpen(); M.misura(); g.NAV.dest = { x: M.x + 300, z: M.z, n: 'Prova' }; const giri = (k = 3) => { for (let i = 0; i < k; i++) M.passo(0.05); }; giri();
+        const pannelli = (dove) => {
+          n++; const B = [...$('#mapCat button').map((e, i) => ['categoria ' + i, R(e)]), ...['#mapPan', '#mapPill', '#mapCom', '#mapScala'].flatMap((s) => $(s).map((e) => [s, R(e)])), ...$('#mapTasti button').map((e) => ['pulsante ' + e.dataset.a, R(e)])];
+          for (const [k, a] of B) if (a[0] < mg[0] - 0.5 || a[1] < mg[2] - 0.5 || a[2] > W - mg[0] + 0.5 || a[3] > H - mg[1] + 0.5) dice(dove + ': ' + k + ' esce dallo schermo'); for (let a = 0; a < B.length; a++) for (let b = a + 1; b < B.length; b++) if (su(B[a][1], B[b][1])) dice(dove + ': ' + B[a][0] + ' × ' + B[b][0]);
+          if (touch) for (const e of $('#map button')) { const a = R(e); if (a[2] - a[0] < 43.5 || a[3] - a[1] < 43.5) dice(dove + ': bersaglio di ' + Math.round(a[2] - a[0]) + '×' + Math.round(a[3] - a[1]) + ' ' + (e.id || e.dataset.a || e.textContent)); }
+          for (const e of $('#map *')) if ([...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 11) dice(dove + ': testo piccolo ' + e.textContent);
+        };
+        const scheda = (dove) => { const q = M.hov, e = $('#mapScheda')[0]; if (!q || !e) { dice(dove + ': niente scheda'); return; } n++; const a = R(e); if (a[0] < mg[0] || a[1] < mg[2] || a[2] > W - mg[0] || a[3] > H - mg[1]) dice(dove + ': scheda fuori dallo schermo'); if (su(a, [q.X - 17, q.Y - 17, q.X + 17, q.Y + 17])) dice(dove + ': la scheda copre il simbolo'); if (touch) for (const s of ['#mapTasti button', '#mapPan', '#mapPill']) for (const o of $(s)) if (su(a, R(o))) dice(dove + ': scheda × ' + s); };
+        pannelli('chiusa');
+        for (const alto of [0, 1]) { if (alto !== +M.H.alto()) M.inclina(); giri(14); for (const s of [0.09, 0.2, 0.4, 0.62, 1.1, 2, 4]) {
+          M.s = Math.max(s, M.smin); M.dV = true; giri(5); n++; const V = M.visti.filter((q) => q.p > 0 && q.X > 0 && q.X < W && q.Y > 0 && q.Y < H); let c = 0; for (let a = 0; a < V.length; a++) for (let b = 0; b < a; b++) if (Math.abs(V[a].X - V[b].X) < 21 && Math.abs(V[a].Y - V[b].Y) < 21) c++; if (c > V.length * 0.04) dice((alto ? 'alto ' : 'inclinata ') + s + ': ' + c + ' simboli su ' + V.length + ' si coprono');
+          const x = M.x, z = M.z; for (const q of pad ? V.slice(0, 12) : V) { M.x = x; M.z = z; M.dV = true; giri(1); if (touch) { M.tocco(q.X, q.Y); giri(1); for (let i = 0; i < 60 && M.va; i++) giri(1); if (M.hov !== q) continue; } else if (pad) { M.vai(q.x, q.z); for (let i = 0; i < 60 && M.va; i++) giri(1); giri(2); } else { M.su = false; M.sel = null; M.muovi(q.X, q.Y); giri(1); } scheda('scheda'); } M.sel = null; M.hov = null; M.x = x; M.z = z; M.s = s; M.dV = true; giri(1); } }
+        M.inclina(); giri(14); M.pin = M.punto(M.x + 40, M.z + 40); M.aggiorna(); if (touch) { M.sel = M.pin; giri(); scheda('segnaposto'); }
+        for (let c = 0; c < M.C.length; c++) { M.sel = null; M.apriMenu(c); giri(2); pannelli('categoria'); M.passoMenu('dx'); if (!M.solo()) { giri(2); pannelli('tipo'); M.passoMenu('dx'); } for (let i = 0; i < 4; i++) { giri(1); for (let k = 0; k < 90 && M.va; k++) giri(1); giri(1); if (i === 0) pannelli('elenco'); scheda('elenco'); M.passoMenu('giu'); } M.fis = { c, t: 0 }; M.chiudiMenu(); giri(2); pannelli('tipo fissato'); M.fis = null; }
+        g.navClear(); g.M3.grande = grande; g.MAP.H.chiudi(); g.CMD.pad = false; g.ST.paused = true; return { n, err: [...E].map(([t, k]) => t + ` (${k} volte)`) };
+      }, [touch, pad, mg]); tot += r.n; console.log(`mappa ${touch ? 'tocco' : pad ? 'controller' : 'computer'} ${w}x${h}: ${r.n} casi, ${r.err.length ? r.err.length + ' problemi' : 'a posto'}`); for (const e of r.err) { bad++; console.log('   ' + e); }
+    }
     // (gt67) i preparativi a tappe (js/lavori.js) girano anche in pausa: devono finire tutti senza errori
     { const [n, G] = await p.evaluate(async () => { const L = window.__game.LAV, t = performance.now(); while (L.inCoda() && performance.now() - t < 60000) await new Promise((ok) => setTimeout(ok, 200)); return [L.inCoda(), L.GUASTI]; }); if (n) console.log(`   (${n} preparativi non ancora finiti)`); for (const g of G) { bad++; console.log('   preparativo in errore: ' + g); } }
     await b.close();

@@ -14,8 +14,6 @@ import { Tuta } from './tuta.js?v=gt72';
 const MODULI = [['velox', Velox], ['fantasma', Fantasma], ['anelli', Anelli], ['lanci', Lanci], ['tuta', Tuta]];
 const PAUSA = 60;         // secondi prima che una proposta già vista possa tornare
 const SALTO = 45;         // metri in un fotogramma: è un teletrasporto (o il pronto soccorso), non un movimento
-export const POI_SFIDE = new Set(['gara', 'velox', 'anelli', 'lanci']);   // quelli che il filtro della mappa conta come sfide
-export const FILTRI = [['', 'Tutto'], ['sfide', 'Solo le sfide'], ['senza', 'Senza le sfide']];
 export const PRONTE = new Set(MODULI.filter(([, M]) => M.pronta).map(([n]) => n));   // le sfide che funzionano già: le altre non compaiono
 const oggetto = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 
@@ -50,13 +48,10 @@ export class Sfide {
   }
   // arrivati a terra (o in acqua) dopo un lancio, anche male: main la chiama una volta sola
   atterrato(f, S) { this.S = S; for (const m of this.L) if (m.atterrato) m.atterrato(f, S); }
-  // ---------- mappe: il filtro vale per la mappa grande, la minimappa e il menu
+  // ---------- mappe: i posti delle sfide
   poi() { const L = []; for (const m of this.L) if (m.poi) for (const q of m.poi()) { q.m = m; L.push(q); } return L; }
   info(q) { return q.m && q.m.info ? q.m.info(q) : []; }
   blips() { return this.attiva && this.attiva.blips ? this.attiva.blips() : []; }
-  get filtro() { const f = this.H.OPT.mappaF; return FILTRI.some((q) => q[0] === f) ? f : ''; }
-  set filtro(v) { this.H.OPT.mappaF = v; this.H.saveOpt(); }
-  passa(q) { const f = this.filtro; return !f || POI_SFIDE.has(q.k) === (f === 'sfide'); }
   // ---------- menu
   pronta(n) { return !n || !!(this[n] && this[n].pronta); }
   pagine() { return this.L.filter((m) => m.pagina).map((m) => m.pagina()).filter(Boolean); }

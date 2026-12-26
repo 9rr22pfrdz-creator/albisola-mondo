@@ -120,11 +120,13 @@ const COM = [
   ['Mappa e menu', 'mappa', [
     ['Menu di pausa', 'Esc', '=auto:menu', '@menu'],
     ['Mappa grande', 'M', '=auto:mappa', 'Tocca la minimappa'],
-    ['Sposta la mappa', '← ↑ ↓ →|Trascina', '=muovi', 'Trascina con un dito'],
-    ['Ingrandisci', '+ −|Rotella', '=zoomPiu zoomMeno', 'Due dita'],
-    ['Portami lì', 'Clic, poi Invio', '=conferma', 'Tocca un punto, poi Portami qui'],
-    ['Centra su di te', 'C', '=centra', '@mira'],
-    ['Mappa: tutto, solo sfide, senza sfide', 'F', '=filtro', 'Il pulsante in alto'],
+    ['Mappa: cursore', 'Mouse|W A S D', '=muovi', 'Trascina con un dito'],
+    ['Mappa: zoom', 'Rotella|+ −', '=zoomPiu zoomMeno', 'Due dita'],
+    ['Portami qui, togli percorso', 'X|Invio', '=conferma', 'Tocca un posto, poi Portami qui'],
+    ['Segnaposto', 'Clic', '=segna', 'Tocca un punto vuoto'],
+    ['Categorie', '← ↑ ↓ →', '=categorie', 'Le icone a sinistra'],
+    ['Dall\'alto o inclinata', 'V', '=vista3d', 'Due dita su o giù'],
+    ['Torna su di te', 'C', '=centra', '@mira'],
     ['Modalità foto', 'P', '=auto:foto', '@menu tieni premuto', 'foto'],
     ['Accetta una proposta, riprova', 'G', '=auto:accetta', 'Il pulsante giallo'],
     ['Rifiuta una proposta, chiudi l\'esito', '', '=auto:rifiuta', ''],
@@ -371,7 +373,7 @@ export class Pausa {
         D.append(el('h3', '', p.t)); if (p.d) D.append(el('p', '', p.d)); const w = el('div', 'pzR'); w.append(el('span', '', p.cosa || 'Vinte'), el('b', '', p.n + ' su ' + p.tot), this.barra(p.n / p.tot)); D.append(w);
         const T = el('table'); for (const [n, r, ok] of p.righe) { const q = T.insertRow(); q.insertCell().textContent = n; q.insertCell().textContent = r; if (ok) q.className = 'ok'; } D.append(T);
       } }, ...(p.extra || [])]),
-      { t: 'Sulla mappa', opt: { l: F.filtri, get: F.filtro, set: F.metti }, d: 'Che cosa si vede sulla mappa grande e sulla minimappa.' },
+      { t: 'Sulla mappa', act: () => X.mappa('sfide'), d: 'Gare e sfide sulla mappa.' },
     ] };
   }
 
