@@ -443,3 +443,11 @@ export class CarAudio {
     this.windG.gain.setTargetAtTime(Math.min(0.2, sp * sp * 0.00006), t, 0.1);
   }
 }
+// (gt71 aria) anelli e lanci: note brevi e basse di volume, pizzicate. Ogni anello di fila sale di un gradino, mai due volte lo stesso colpo secco
+const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+Object.assign(CarAudio.prototype, {
+  nota(hz, d, vol, dt = 0, ty = 'triangle') { const c = this.ctx, t = c.currentTime + dt, o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = ty; o.frequency.value = hz; f.type = 'lowpass'; f.frequency.setValueAtTime(hz * 5, t); f.frequency.exponentialRampToValueAtTime(hz * 1.4, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(f); f.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + 0.02); },
+  anello(n, centro) { if (!this.ctx) return; const hz = 294 * 2 ** (PENTA[Math.min(n, PENTA.length - 1)] / 12); this.whoosh(0.45); this.nota(hz, 0.42, 0.085); if (centro) this.nota(hz * 1.5, 0.5, 0.05, 0.05); },
+  mancato() { if (!this.ctx) return; this.nota(165, 0.38, 0.09, 0, 'sine'); this.nota(139, 0.5, 0.08, 0.09, 'sine'); },
+  sfera() { if (!this.ctx) return; this.whoosh(0.6); this.nota(392, 0.6, 0.06); this.nota(587, 0.7, 0.05, 0.07); this.nota(784, 0.8, 0.035, 0.14); },
+});

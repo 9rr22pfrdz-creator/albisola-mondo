@@ -5,7 +5,7 @@
 import { prepara, buttati, tetto, Tuta, inR, hyp, cl, wrap } from './aria.mjs';
 export const POSTI = [];
 const D = (id, n, dove, tipo, x, z, su, off, x1 = {}) => POSTI.push({ id, n, dove, tipo, x, z, su, off, ...x1 });   // su: metri della sfera sopra il bersaglio; off: [verso, metri] di quanto è spostata
-D('priamar', 'Il prato del castellano', 'Priamar, Savona', 'suolo', -2124, 3672, 420, [2.4, 160]);
+D('priamar', 'Il piazzale del castellano', 'Priamar, Savona', 'suolo', -2124, 3672, 420, [2.4, 160]);
 D('deposito', 'Il tetto del deposito', 'Porto di Savona', 'tetto', -1440, 3075, 380, [-2.2, 150]);
 D('palazzetto', 'Canestro da fuori area', 'Corso Ricci, Savona', 'tetto', -3221, 2756, 340, [0.3, 130]);
 D('foce', 'La foce del Letimbro', 'Savona', 'suolo', -2824, 4076, 460, [1.2, 190]);

@@ -14,7 +14,7 @@
 {"id":"torri","n":"Giù fra i grattacieli","cl":"tuta","tuta":1,"dove":"Dalle colline al porto di Savona","r":10,"x":-2045,"z":2230,"len":1488,"m":[39.7,31,26.1],"a":[[-2045,428,2230,-0.315,-0.336],[-2105,362,2410,-0.285,-0.333],[-2150,298,2590,-0.21,-0.338],[-2180,236,2760,-0.166,-0.345],[-2205,178,2920,-0.114,-0.341],[-2213,122,3080,0.255,-0.292],[-2120,78,3240,0.741,-0.223]],"i":[-1985,2040,498],"f":[-1990,3330,45]}
 ],
 "lanci":[
-{"id":"priamar","n":"Il prato del castellano","dove":"Priamar, Savona","x":-2124,"y":5,"z":3672,"s":[-2015.9,425,3554]},
+{"id":"priamar","n":"Il piazzale del castellano","dove":"Priamar, Savona","x":-2124,"y":5,"z":3672,"s":[-2015.9,425,3554]},
 {"id":"deposito","n":"Il tetto del deposito","dove":"Porto di Savona","x":-1440,"y":12.03,"z":3075,"s":[-1561.3,392,2986.7]},
 {"id":"palazzetto","n":"Canestro da fuori area","dove":"Corso Ricci, Savona","x":-3221,"y":20.09,"z":2756,"s":[-3182.6,360.1,2880.2]},
 {"id":"foce","n":"La foce del Letimbro","dove":"Savona","x":-2830,"y":4.6,"z":4076,"s":[-2652.9,464.6,4144.8]},
