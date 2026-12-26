@@ -139,7 +139,7 @@ export function modaMenu(C, shop) {
     },
     // la riga scelta si prova subito (nelle pagine dei capi e del guardaroba)
     hover(it) {
-      const id = it ? it.id : '';
+      const id = it ? it.id : ''; if (TA) TA.prova(page === 'tuta' ? tc : -1);
       if (page === 'item') C.preview(vLook()); else if (page === 'tuta') C.preview(tutaLook(G.look, tc));
       else if (id.startsWith('it:')) C.preview(vLookOf(variant(slot, id.slice(3))));
       else if (id.startsWith('w:')) C.preview(wearEntry(G.look, G.wardrobe[+id.slice(2)]));
@@ -180,7 +180,7 @@ export function modaMenu(C, shop) {
         C.help.tip('moda3', 'Comprato! Il capo è nel tuo guardaroba: in qualunque negozio di vestiti lo rimetti gratis, da «Il tuo guardaroba».', 8);
       }
     },
-    onClose() { C.preview(null); },
+    onClose() { C.preview(null); if (TA) TA.prova(-1); },
   };
   function vLookOf(v) { const keep = V; V = v; const L = vLook(); V = keep; return L; }
 }

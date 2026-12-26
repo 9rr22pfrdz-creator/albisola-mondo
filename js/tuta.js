@@ -5,6 +5,7 @@
 // picchia, indietro la aumenta: la velocità presa in picchiata si ritrova tutta nella richiamata. A tirare troppo a lungo si rallenta e le ali smettono di
 // reggere (stallo): ci vuole muso giù e velocità. Nessun aiuto: né vicino a terra, né contro i palazzi. La posa è in js/lancio.js, le ali di stoffa in js/ali.js.
 import { Stoffa } from './ali.js?v=gt70';
+import { Corpo } from './lancio.js?v=gt70';
 const G = 9.81, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // v0: velocità a levetta ferma (m/s); cd0, cdi: resistenza della sagoma e delle ali (planata = 1 / (cd0 + cdi) a levetta ferma); max: portanza massima rispetto a
 // quella di crociera; phi: inclinazione massima; vs: sotto questa velocità, tirando, si stalla; carico: accelerazione massima delle ali (g); apre, chiude: secondi
@@ -21,6 +22,13 @@ export class Tuta {
     this.aperte = !this.aperte; this.tv = 0; if (this.aperte) { this.volo = true; this.tira = 0; this.phi = 0; } const a = this.H.audio; if (a && a.whoosh) a.whoosh(this.aperte ? 0.8 : 0.4); return true;
   }
   fronde(l) { this.st = Math.min(1, this.st + 0.45); this.phi += l > 0 ? -0.5 : 0.5; }   // un ramo preso con un'ala: si perde l'assetto per un momento
+  // in negozio (js/clothes.js): chi la guarda se la vede addosso, in piedi a braccia aperte con le ali che si tendono. i: il colore; -1: basta
+  prova(i) {
+    const s = this.stoffa, h = this.H.hero; if (!s || !s.mesh || !(i >= 0) && !this.pv) return;
+    if (!(i >= 0)) { this.pv = false; if (h.lancio === this.pc) h.lancio = null; s.mesh.visible = false; this.azzera(); return; }
+    s.tinta(i); if (this.pv) return; this.pv = true; this.azzera(); this.v = 7; this.car = 0.2; s.mesh.visible = true;
+    this.pc = this.pc || new Corpo({ stato: 'prova', vx: 0, vy: 0, vz: 0, ha: 0, fase: 0, t: 9, ta: 0, ts: 0, e: 0, u: 0, k: 0, br: 0, roll: 0, pit: 0, suolo: 9, guarda: 0, alzo: 0, pend: 0, su: 0, urto: 0, passa: (dt) => { this.vis = Math.min(1, this.vis + dt / 0.9); s.t += dt; s.sporco = true; } }); this.pc.via(); h.lancio = this.pc;
+  }
   passo(P, dt, ix, iy, h, w) {   // aggiorna P.vx, P.vy, P.vz (m/s) e P.ha (rotta): spostamento e urti li fa para.js
     this.tv += dt; this.phi += (ix * ALI.phi - this.phi) * Math.min(1, dt * 4.4); this.tira += (-iy - this.tira) * Math.min(1, dt * (iy > 0 ? 3.6 : 4.2)); this.ap = Math.min(1, this.ap + dt / ALI.apre);
     const n = Math.max(1, Math.ceil(dt * 120)), d = dt / n, ap = this.ap * this.ap * (3 - 2 * this.ap), T = this.tira, cb = Math.cos(this.phi), sb = Math.sin(this.phi), giu = Math.max(0, -T), su = Math.max(0, T);
@@ -61,13 +69,13 @@ export class Tuta {
   }
   // ogni fotogramma (js/sfide.js), dopo la fisica: la stoffa, il vestito, quanto si è vicini a qualcosa
   update(dt, S) {
-    const s = this.stoffa; if (!this.ha || !s) return; const P = this.H.VOL.para, on = P.on;
+    const s = this.stoffa; if (!this.ha || !s) return; const P = this.H.VOL.para, on = P.on; if (S.dead || S.salto) this.via_ = true;
     if (!on && !P.stato) {
       if (s.mesh.visible) { s.mesh.visible = false; this.H.HM.helmet(false); this.azzera(); }
       if (S.aria === 'volo') { if ((this.att = (this.att || 0) + dt) > 3) { this.att = 0; s.prepara(); } }   // la tuta è pronta prima di buttarsi
-      else if (s.prima && (S.mode === 'car' || S.salto || !S.can)) s.spoglia(); return;   // la si toglie dove non si vede: in macchina, in un locale, dietro un menu
+      else if (s.prima && (S.mode === 'car' || !S.can || this.via_ && !S.dead)) s.spoglia(); if (!S.dead) this.via_ = false; return;   // la si toglie dove non si vede: in macchina, in un locale, dietro un menu, dal pronto soccorso
     }
-    if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.H.HM.helmet(true); s.mesh.visible = true; }
+    if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.via_ = false; this.H.HM.helmet(true); s.mesh.visible = true; }
     const a = this.aperte && on && !P.fase ? this.ap : 0; this.vis += clamp(a - this.vis, -dt / ALI.chiude, dt / (ALI.apre * 0.6)); this.v = Math.hypot(P.vx, P.vy, P.vz); s.t += dt; s.sporco = true;
     if (on && !P.fase && P.t > 0.7 && !this.detto) { this.detto = true; this.H.help.tip('tuta', this.H.isTouch ? 'Tuta alare: ALI apre e chiude le ali. La levetta di lato inclina e vira, avanti è picchiata, indietro tira su; a tirare troppo si stalla. APRI apre il paracadute.' : 'Tuta alare: E apre e chiude le ali. A e D inclinano e virano, W picchiata, S tira su; a tirare troppo si stalla. F o Spazio aprono il paracadute.', 10, { first: true, ok: () => P.on && !P.fase }); }
     this.vicino(dt, P);
