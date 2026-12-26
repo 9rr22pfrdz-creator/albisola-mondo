@@ -735,17 +735,18 @@ export class Traffic {
     // un posto ceduto (gt60): chi aspetta da troppo passa, chi può ancora frenare con calma glielo lascia. Così nessuna coda è eterna
     let g = n.ced; if (g && (g.t < this.t || g.c.dead || g.c.free || g.c.man || g.c.turn || g.c.route[0].b !== n.i)) { n.ced = g = null; n.cedT = this.t + 5; }
     if (g && g.c !== c && !c.call && D > fr && net.conflict(T, g.T)) return false;
+    const pz = Math.min(1, c.wait / 7);
     // incroci gemelli: due incroci uniti da un tratto più corto di un'auto sono uno solo, chi passa di là mi taglia la strada anche se il nodo è un altro (gt72)
     const gem = this.gemelli(n), agem = D / Math.max(c.v, 2.5); if (gem !== null && !c.call) for (const m of gem) {
       for (const q of m.inside) if (q !== c && q.turn.A !== A && q.turn.B !== A && q.turn.A !== B && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < agem - 0.5) && !this.aspettaMe(q, c)) return false;
-      if (!(A.f & RB)) for (let k = 0; k < m.book.length; k += 2) { const q = m.book[k], T2 = m.book[k + 1]; if (q === c || q.turn === T2 || T2.A === B || T2.B === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue; if (q.v < 0.5 && q.idle > 1.5 || q.route[0] === T2.A && !q.turn && (T2.A.L - T2.A.c1 - q.s - q.L / 2) / Math.max(q.v, 3) > agem + 1.5) continue; return false; }
+      if (!(A.f & RB)) for (let k = 0; k < m.book.length; k += 2) { const q = m.book[k], T2 = m.book[k + 1]; if (q === c || q.turn === T2 || T2.A === B || T2.B === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue; if (q.v < 0.5 && q.idle > 1.5 || q.route[0] === T2.A && !q.turn && (T2.A.L - T2.A.c1 - q.s - q.L / 2) / Math.max(q.v, 3) > agem + 1.5 - pz) continue; return false; }
     }
     if (A.f & RB) {   // chi è in rotonda ha la precedenza (ma non esce se poi resterebbe di traverso)
       if (!(B.f & RB)) { if (!this.spazio(c, i)) { if (c.v < 2.5) this.altroGiro(c, i); return false; } if (B.rev && !pan && !c.call && c.wait < 7 && this.ingombra(c, T)) return false; return tiny ? this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true) : true; }
       return true;
     }
     // quanto mi serve per passare: partenza vera, più un margine (con l'attesa ci si accontenta di meno). ta: quando ci arrivo (gt72)
-    const pz = Math.min(1, c.wait / 7), ta = D / Math.max(c.v, 2.5), tme = this.tempo(c, T, Math.max(0, D)) + (pan ? 0.1 : (c.v < 0.5 ? 0.6 : 0.7) - 0.35 * c.ind - 0.55 * pz);
+    const ta = D / Math.max(c.v, 2.5), tme = this.tempo(c, T, Math.max(0, D)) + (pan ? 0.1 : (c.v < 0.5 ? 0.6 : 0.7) - 0.35 * c.ind - 0.55 * pz);
     for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < ta - (q.turn.B === B ? -0.5 : 0.5)) && !this.aspettaMe(q, c)) return false;   // chi è già dentro passa, se non sarà già fuori quando arrivo (se va dove vado io, gli sto dietro)
     for (let k = 0; k < n.book.length; k += 2) {   // e chi ha già deciso di entrare pure, uno per volta: a meno che sia ancora lontano, o che faccia in tempo a togliersi
       const q = n.book[k], T2 = n.book[k + 1]; if (q === c || T2.A === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue;

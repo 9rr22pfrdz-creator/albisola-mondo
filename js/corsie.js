@@ -50,6 +50,7 @@ export const CORSIE = {
   // chi prosegue chi, a ogni nodo: a due a due, dal più dritto (in rotonda l'anello segue l'anello). A.dopo e B.prima, sempre reciproci
   prosegue() {
     for (const A of this.arcs) { A.dopo = A.prima = null; A.via = null; A.corto = A.L - A.c0 - A.c1 < CORTO && this.nodes[A.a].junc && this.nodes[A.b].junc; }
+    for (const A of this.arcs) if (A.corto && !(A.f & 1) && !A.yt && this.nodes[A.a].inn.some((X) => X.f & 1)) A.pri += 1000;   // l'uscita di rotonda che sbuca subito su un'altra strada è ancora rotonda: se dovesse aspettare lì, la rotonda si pianterebbe
     for (const n of this.nodes) {
       const P = []; for (const A of n.inn) for (const B of n.out) {
         if (B === A.rev) continue; const c = A.ex * B.sx + A.ez * B.sz, anello = A.f & RB && B.f & RB;
