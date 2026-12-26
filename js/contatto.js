@@ -91,7 +91,8 @@ function raccogli(w, Z, R, x, y, z, vx, vy, vz) {
   NEAR.length = 0; w.nearColliders(x + fx / 2, z + fz / 2, Math.max(Z.x1 - Z.x0, Z.z1 - Z.z0) / 2, NEAR);
   for (const c of NEAR) {
     const b = c.b; if (!b || b.dead || c.veh) continue;
-    if (b.car) { if (b.item && b.item._c1 === c && w.formaVeicolo) { const it = b.item, L = w.formaVeicolo(it._v); if (L) { const o = oggetto(Z, 3, it[0], it._y, it._y + 4, it[1], L.r); o.c = b; o.a = L; o.y = it._y; o.yaw = it[2]; o.p = it._p || 0; o.ro = it._r || 0; } } continue; }
+    if (b.car) { if (b.item && b.item._c1 === c && b.item._y !== undefined && w.formaVeicolo) {   // senza quota: il suo riquadro si sta ancora montando, si rifà tutto appena è pronto
+      const it = b.item, L = w.formaVeicolo(it._v); if (L) { const o = oggetto(Z, 3, it[0], it._y, it._y + 4, it[1], L.r); o.c = b; o.a = L; o.y = it._y; o.yaw = it[2]; o.p = it._p || 0; o.ro = it._r || 0; } } continue; }
     const p = b.parts && b.parts[0]; if (p && p[0].isInstancedMesh && p[0].name === 'alberi' && w.formaAlbero) { const s = p[0].instanceColor.array[p[1] * 3], A = w.formaAlbero(s), M = p[0].instanceMatrix.array, q = p[1] * 16, sx = Math.hypot(M[q], M[q + 1], M[q + 2]), sy = Math.hypot(M[q + 4], M[q + 5], M[q + 6]), sz = Math.hypot(M[q + 8], M[q + 9], M[q + 10]); const o = oggetto(Z, 1, M[q + 12], M[q + 13] - 0.3, M[q + 13] + A.y1 * sy + 0.4, M[q + 14], A.r * Math.max(sx, sz) + 0.4); o.a = p[0]; o.k = p[1]; o.c = b; o.A = A; o.col = c; }
   }
 }
