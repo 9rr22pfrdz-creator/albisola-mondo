@@ -4,9 +4,9 @@
 // fotogramma e l'altro. Mancarne uno costa cinque secondi, prenderlo nel mezzo ne toglie mezzo; dopo tre mancati di fila, o quaranta secondi a vuoto, è finita.
 // Dati: data/sfide.json, anelli: { id, n nome, cl aereo|elicottero|tuta, dove, r raggio, x, z, len, m [bronzo, argento, oro] secondi, a [[x, y, z, verso, su]…],
 // i, f rincorsa e uscita [x, z, y] }, fatti e volati da tools/sfide/anelli.mjs. Contratto dei moduli: js/sfide.js.
-import { VEHICLES } from './vehicles.js?v=gt70';
-import { startAir } from './volo.js?v=gt70';
-import { rilancia } from './lanci.js?v=gt70';
+import { VEHICLES } from './vehicles.js?v=gt71';
+import { startAir } from './volo.js?v=gt71';
+import { rilancia } from './lanci.js?v=gt71';
 const VEDI = 900, DECIDI = 8, MANCA = 5, CENTRO = 0.5, VUOTO = 40, FUORI = 90;   // metri da cui si vede il primo; secondi per decidere; penalità e sconto; secondi senza anelli; metri oltre cui tagliare il piano non conta
 const PREMI = [400, 800, 1500], POI_ = 100, REC = 300, MED = ['', 'BRONZO', 'ARGENTO', 'ORO'], ADATTI = { aereo: 'da fare con un aereo', elicottero: 'da fare con un elicottero', tuta: 'da fare con la tuta alare aperta' };
 const ORO = '#ffc21c', ALI = '#62d8ff', ORA = '#ff8a1f', POI = '#ffd98a', FINE = '#46ff9c', ROSSO = '#ff3b30', FORZE = [1, 0.75, 0.45];

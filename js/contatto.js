@@ -3,7 +3,7 @@
 // del mondo lontano, che sono quelli disegnati. Si urta quando si tocca, mai prima, e niente si attraversa: fra un passo e l'altro si
 // prova tutto il volume spazzato, quindi non ci sono buchi né lungo l'ala né nel tempo, anche a 1200 all'ora.
 // Solo numeri, senza three.js. Quello che è fuori portata costa un confronto; nei passi non nasce nessun oggetto.
-import { SAGOME } from './sagome.js?v=gt70';
+import { SAGOME } from './sagome.js?v=gt71';
 
 const BL = 32, TOC = 0.004;   // triangoli per blocco dell'indice; distanza (m) sotto cui due facce si toccano
 // ---- sagome pronte: vertici in metri [a sinistra, su, avanti], dove comincia ogni pezzo, che parte è

@@ -3,10 +3,10 @@
 // Qui stanno camera, regolazioni ed entrata e uscita; js/fotolab.js sviluppa (sfocato vero, toni, scatto a pezzi), js/fotocornici.js incornicia,
 // js/fotopannello.js disegna i comandi. La camera gira attorno al punto che ha davanti (P, D metri più in là): un dito gira, spostandosi lo si porta con sé.
 import * as THREE from 'three';
-import { Laboratorio, FILTRI, LISCIO, punti } from './fotolab.js?v=gt70';
-import { CORNICI, posto, incornicia } from './fotocornici.js?v=gt70';
-import { Pannello } from './fotopannello.js?v=gt70';
-import { SEGNI } from './segni.js?v=gt70';
+import { Laboratorio, FILTRI, LISCIO, punti } from './fotolab.js?v=gt71';
+import { CORNICI, posto, incornicia } from './fotocornici.js?v=gt71';
+import { Pannello } from './fotopannello.js?v=gt71';
+import { SEGNI } from './segni.js?v=gt71';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const RAGGIO = 60, R = 0.32;            // quanto ci si può allontanare dal soggetto; quanto si sta lontani da muri e suolo

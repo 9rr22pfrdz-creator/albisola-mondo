@@ -2,7 +2,7 @@
 // si gonfiano col carico, tremano al bordo d'uscita e sbattono quando stallano; chiuse stanno arrotolate sui fianchi. Il materiale è quello della vela: nessun
 // programma grafico in più. Finché dura il lancio il corpo porta la tuta e il casco; poi resta la tuta finché si è a piedi all'aperto. Il volo è in js/tuta.js.
 import * as THREE from 'three';
-import { BI, PERSONA, buildLook } from './persona.js?v=gt70';
+import { BI, PERSONA, buildLook } from './persona.js?v=gt71';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // nome, stoffa, bordo, riga, calzoni
 export const TINTE = [

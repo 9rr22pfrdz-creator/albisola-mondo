@@ -5,9 +5,9 @@
 // La traccia: dieci pose al secondo (posizione, assetto, sterzo) in numeri interi, di cui si scrive solo quanto cambia il passo da una all'altra, con
 // pochi bit ciascuno: 30-40 byte al secondo. Oltre il tetto se ne tiene una su due.
 import * as THREE from 'three';
-import { VEHICLES, VEH, vehTraffic, vicinaA } from './vehicles.js?v=gt70';
-import { haVicina, chiediVicina } from './auto.js?v=gt70';
-import { metti } from './lavori.js?v=gt70';
+import { VEHICLES, VEH, vehTraffic, vicinaA } from './vehicles.js?v=gt71';
+import { haVicina, chiediVicina } from './auto.js?v=gt71';
+import { metti } from './lavori.js?v=gt71';
 const CH = 'albgt.fant.', CAN = 7, HZ = 10, MAX = 6200, TETTO = 24 * 1024, TUTTE = 200 * 1024;   // canali; pose al secondo; pose al massimo; caratteri per gara e in tutto
 const Q = [50, 100, 50, 1000, 250, 250, 60];   // finezza di ogni canale: x, y, z (2 cm e 1 cm), imbardata, beccheggio, rollio, sterzo
 const VEDI = 330, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), GIRO = Math.PI * 2, tempo = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };

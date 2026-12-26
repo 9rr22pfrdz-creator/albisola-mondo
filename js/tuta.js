@@ -4,8 +4,8 @@
 // Il volo: portanza e resistenza vere, sul vettore velocità. La levetta di lato inclina (e la virata la fa la portanza inclinata), avanti toglie portanza e si
 // picchia, indietro la aumenta: la velocità presa in picchiata si ritrova tutta nella richiamata. A tirare troppo a lungo si rallenta e le ali smettono di
 // reggere (stallo): ci vuole muso giù e velocità. Prima di mollare le ali fremono (fre). Nessun aiuto: né vicino a terra, né contro i palazzi. La posa è in js/lancio.js, le ali di stoffa in js/ali.js.
-import { Stoffa } from './ali.js?v=gt70';
-import { Corpo } from './lancio.js?v=gt70';
+import { Stoffa } from './ali.js?v=gt71';
+import { Corpo } from './lancio.js?v=gt71';
 const G = 9.81, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // v0: velocità a levetta ferma (m/s); cd0, cdi: resistenza della sagoma e delle ali (planata = 1 / (cd0 + cdi) a levetta ferma); max: portanza massima rispetto a
 // quella di crociera; phi: inclinazione massima; vs: sotto questa velocità, tirando, si stalla; carico: accelerazione massima delle ali (g); apre, chiude: secondi

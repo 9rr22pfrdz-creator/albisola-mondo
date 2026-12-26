@@ -6,8 +6,8 @@
 // (gt71) Proposta, tabellone ed esito servono anche alle sfide (js/sfide.js), che non fermano nessuno: proponi e ritira, tabellone,
 // distacco, esito. Una gara a checkpoint ha sempre la precedenza. osserva: chi guarda le gare (il fantasma) senza cambiarle:
 // { inizio(r), via(r), passo(dt, S, t), passaggio(i, t), fine({ ok, t, rec }) }, tutte facoltative.
-import { metti } from './icone.js?v=gt70';
-import { beam } from './segni.js?v=gt70';
+import { metti } from './icone.js?v=gt71';
+import { beam } from './segni.js?v=gt71';
 const cls = (el, k, on) => { if (el.classList.contains(k) !== !!on) el.classList.toggle(k, !!on); }, txt = (el, t) => { if (el.textContent !== t) el.textContent = t; };   // si scrive solo quello che cambia (gt58)
 import * as THREE from 'three';
 
