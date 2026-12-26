@@ -84,9 +84,10 @@ export function rotola(c, V, max, dt) {
     const s = pv ? strada(c, pv) : 0; d = s / P.wr; if (c.ap < -6.6 && !c.free && s > 0) d *= 0.12;   // inchiodata: quasi bloccate
     let y = pv ? c.yaw - pv.yaw : 0; y -= GIRO * Math.round(y / GIRO);
     // sterzo: l'angolo che con questo passo fra gli assi dà la curva fatta. Quasi fermo resta com'è, chi striscia di traverso va a ruote dritte
+    if (c.gs !== undefined && !c.free && !c.man && !c.park) c.st = clamp(-c.gs, -0.6, 0.6); else {   // (gt72) nel traffico lo sterzo è quello con cui sta guidando
     const v = Math.abs(s) / Math.max(dt, 1e-3); let a = c.st;
     if (c.free || c.park) a = c.free && v > 0.5 ? 0 : a; else if (v > 0.35) a = clamp(Math.atan((P.L - P.fa - P.ra) * y / s), -0.5, 0.5);
-    c.st += clamp((a - c.st) * Math.min(1, dt * 7), -1.8 * dt, 1.8 * dt);   // il volante non scatta
+    c.st += clamp((a - c.st) * Math.min(1, dt * 7), -1.8 * dt, 1.8 * dt); }   // il volante non scatta
   }
   c.vr = d; c.ra = (c.ra + passoVisto(d, max)) % GIRO;
 }

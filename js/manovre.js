@@ -57,24 +57,23 @@ export const MANOVRE = {
   },
   // di nuovo sul binario della corsia di B, da dove si trova: lo scarto si riassorbe guidando
   inCorsia(c, B, s) {
-    const o = this._o; c.man = null; c.free = false; c.stall = false; c.storta = 0; c.route.length = 0; c.route.push(B); c.turn = null; c.s = clamp(s, B.c0, B.L - B.c1 - 0.02); c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1;
-    this.net.pos(B, c.s, B.lane, o); c.lat = (c.z - o.z) * o.tx - (c.x - o.x) * o.tz; c.latV = 0; c.ox = c.x - o.x + o.tz * c.lat; c.oz = c.z - o.z - o.tx * c.lat; c.pvx = c.pvz = 0; c.v = Math.max(0, c.v); c.idle = c.block = c.wait = 0; c.ovB = null; c.ovLat = 0; c.ghost = 0;
+    c.man = null; c.free = false; c.stall = false; c.storta = 0; c.route.length = 0; c.route.push(B); c.turn = null; c.s = clamp(s, B.c0, B.L - B.c1 - 0.02); c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1;
+    this.riprende(c); c.v = Math.max(0, c.v); c.idle = c.block = c.wait = 0; c.ovB = null; c.ovLat = 0; c.ghost = 0;
   },
   // ---- retromarcia lungo la propria corsia (c.back: metri che mancano). false: finita o impossibile
   indietro(c, dt, pan) {
     const T = c.turn, A = T ? T.A : c.route[0], v = pan ? 4.5 : 1.6; if (!T && c.s < A.c0 + 1.2 || !this.free(c, c.lat, -(c.L / 2 + 0.6 + v * 0.8), -(c.L / 2) + 0.3)) { if (c.back > 0.8 && !(c.vuoi > 0)) c.vuoi = 3; c.back = 0; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
-    c.v += clamp(-v - c.v, -(pan ? 4 : 2) * dt, 6 * dt); if (c.back < c.v * c.v / 4) c.v = Math.min(-0.3, c.v + 4 * dt); c.back += c.v * dt; c.latT = c.lat; c.latV *= 0.8; c.brk = 0;
-    if (T) {   // rientro dalla svolta: di nuovo prima della linea, e quell'uscita la si evita
-      c.u += c.v * dt; if (c.u <= 0) { const n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.evita = T.B; c.route.length = 0; c.route.push(A); c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; c.back = Math.min(c.back, 0.6); A.cars.push(c); this.tA.push(A); }
-    } else c.s += c.v * dt;
-    if (c.back <= 0.02) { c.back = 0; c.v = 0; if (c.ovB) c.rv = (c.rv || 0) + 1; } return true;
+    c.v += clamp(-v - c.v, -(pan ? 4 : 2) * dt, 6 * dt); if (c.back < c.v * c.v / 4) c.v = Math.min(-0.3, c.v + 4 * dt); c.back += c.v * dt; c.latT = c.latP = c.lat; c.latV = 0; c.brk = 0;
+    if (c.back <= 0.02) { c.back = 0; c.v = 0; if (c.ovB) c.rv = (c.rv || 0) + 1; } return true;   // a muovere l'auto ci pensa muovi (js/guidatore.js), a ruote sterzate anche all'indietro
   },
+  // indietro oltre l'inizio della svolta: di nuovo prima della linea, e quell'uscita la si evita
+  rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; c.evita = T.B; c.route.length = 0; c.route.push(A); c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; c.back = Math.min(c.back, 0.6); A.cars.push(c); this.tA.push(A); },
   // la svolta T è sbarrata da qualcosa che non se ne andrà da solo?
   sbarrata(c, T) {
     const x = T.X[4], z = T.Z[4], o = this._o; for (const b of this.fissi) {
       if (b === c || Math.abs(b.x - x) + Math.abs(b.z - z) > T.len + 14 || Math.abs(b.y - c.y) > 3) continue; const t = c.W / 2 + b.r + 0.15;
       for (let k = 0; k < 9; k++) for (const e of b.offs) if ((b.x + b.hx * e - T.X[k]) ** 2 + (b.z + b.hz * e - T.Z[k]) ** 2 < t * t) return true;
-      for (let d = 1; d < c.L + 2.5; d += 1) { this.net.pos(T.B, T.B.c0 + d, T.B.lane, o); for (const e of b.offs) if ((b.x + b.hx * e - o.x) ** 2 + (b.z + b.hz * e - o.z) ** 2 < t * t) return true; }   // o subito dopo, dove non c'è posto per aggirarla
+      for (let d = 1; d < c.L + 2.5; d += 1) { this.net.corsia(T.B, T.B.c0 + d, 0, o); for (const e of b.offs) if ((b.x + b.hx * e - o.x) ** 2 + (b.z + b.hz * e - o.z) ** 2 < t * t) return true; }   // o subito dopo, dove non c'è posto per aggirarla
     }
     return false;
   },

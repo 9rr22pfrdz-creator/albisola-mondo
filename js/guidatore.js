@@ -1,0 +1,87 @@
+// Al volante nel traffico (gt72): metodi in più della classe Traffic (js/traffic.js li aggiunge al suo prototipo).
+// Regola sola: l'auto va dove puntano le sue ruote. Chi guida ha davanti una traiettoria (js/corsie.js) e una riga da tenere di fianco ad essa
+// (accostare, aggirare, sorpassare: c.latP, che si sposta con dolcezza verso c.latT); guarda dov'è e come è girato, sterza (angolo e
+// rapidità hanno un massimo) e l'asse dietro segue senza mai scivolare. Il posto lungo la strada (c.s, c.u) e lo scarto di lato (c.lat) non
+// si impongono più: si leggono da dove l'auto è arrivata davvero. Da fermi, quindi, non ci si sposta.
+import { VEHICLES } from './vehicles.js?v=gt70';
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), o = {}, w = {};
+export const VOLANTE = { giro: 0.62, grande: 0.72, due: 0.62, svelto: 0.95 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
+
+export const GUIDATORE = {
+  // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
+  assetta(c) {
+    const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.tp = null; c.rientro = false;
+    c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
+  },
+  // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
+  ahead(c, d, o, off) {
+    let lat = off; if (lat === undefined) { const k = (c.ovB ? 0.5 : 0.25) * d, q = c.latT - c.lat; lat = c.lat + (q > k ? k : q < -k ? -k : q); }
+    const T = c.turn; if (T === null) return this.lungo(c, 0, c.s + d, c.tp, lat, o);
+    const u = c.u + d; return u <= T.len ? this.net.tpos(T, u, lat, o) : this.lungo(c, 1, c.route[1].c0 + u - T.len, T, lat, o);
+  },
+  // punto a s metri dall'inizio del tratto i del percorso (o più in là); T0: la svolta da cui ci si arriva, che finisce già dentro il tratto
+  lungo(c, i, s, T0, lat, o) {
+    const net = this.net, R = c.route;
+    for (;;) {
+      const A = R[i], B = R[i + 1]; if (T0 !== null && s < A.c0 + T0.p1) return net.tpos(T0, T0.len + s - A.c0, lat, o); if (B === undefined) return net.corsia(A, s, lat, o);
+      const end = A.L - A.c1; if (s < end - 8.6) return net.corsia(A, s, lat, o); const T = net.turn(A, B);
+      if (s <= end) return T.p0 > 0 && s > end - T.p0 ? net.tpos(T, s - end, lat, o) : net.corsia(A, s, lat, o);
+      s -= end; if (s <= T.len) return net.tpos(T, s, lat, o); s += B.c0 - T.len; T0 = T; i++;
+    }
+  },
+  // sono qui: posto lungo il percorso e scarto di lato, dalla posizione vera. n: quante volte affinare
+  aggancia(c, n = 1) {
+    for (let k = 0; k < n; k++) { this.ahead(c, 0, o, 0); const al = clamp((c.x - o.x) * o.tx + (c.z - o.z) * o.tz, -3, 3); if (c.turn) c.u += al; else c.s += al; }
+    this.ahead(c, 0, o, 0); c.lat = (c.z - o.z) * o.tx - (c.x - o.x) * o.tz; c.ptx = o.tx; c.ptz = o.tz; c.pk = o.k; return o;
+  },
+  // rimessa sulla strada dopo una manovra, una botta, un salto: si riparte da come si è messi
+  riprende(c) { c.tp = null; this.aggancia(c, 2); c.latP = c.lat; c.latV = 0; c.latT = 0; c.gs = clamp(-(c.st || 0), -c.gm, c.gm); c.rientro = Math.abs(c.lat) > 0.8; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); },
+  // la riga da tenere va verso latT: di lato si accelera e si rallenta piano (am, m/s²), e mai più in fretta di quanto l'auto avanza (pend)
+  piano(c, latT, am, pend, dt) {
+    const e = latT - c.latP, v = Math.abs(c.v), vm = Math.min(pend * v, 2.6), a = Math.abs(e); if (a < 0.002 && Math.abs(c.latV) < 0.01) { c.latV = 0; return; }
+    const vd = Math.min(vm, Math.sqrt(1.4 * am * a), a * 3) * (e < 0 ? -1 : 1), da = am * dt; c.latV = clamp(c.latV + clamp(vd - c.latV, -da * 1.6, da * 1.6), -vm, vm); c.latP += c.latV * dt;
+  },
+  // ---- un passo: sterza, avanza, e guarda dove è arrivato
+  muovi(c, dt) {
+    const v = c.v, ds = v * dt, dir = v < 0 ? -1 : 1, av = v < 0 ? -v : v; let fx = c.hx, fz = c.hz;
+    if (av > 0.02) {
+      const si = fz * c.ptx - fx * c.ptz, co = fx * c.ptx + fz * c.ptz, th = Math.atan2(si, co);   // quanto è girato a destra della strada
+      this.ahead(c, dir > 0 ? 0.25 + av * 0.17 : 0, w, 0); const kp = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6), la = clamp(av * 0.8, c.lm, 24);
+      const e = clamp((c.lat - c.latP) / (2 * la), -0.62, 0.62), fi = clamp(c.latV / (av + 0.3), -0.6, 0.6), cu = th + c.bd * Math.tan(c.gs) / c.wb;   // direzione in cui va il centro dell'auto
+      const g = clamp(Math.atan(c.wb * (kp - dir * 2 / la * (cu - fi + dir * e))), -c.gm, c.gm), gr = VOLANTE.svelto / (1 + av * 0.06) * dt;
+      c.gs += clamp((g - c.gs) * Math.min(1, dt * 10), -gr, gr);
+      const dy = -ds * Math.tan(c.gs) / c.wb, m = c.yaw + dy / 2, rx = c.x - fx * c.bd + ds * Math.sin(m), rz = c.z - fz * c.bd + ds * Math.cos(m);
+      c.yaw += dy; if (c.yaw > Math.PI) c.yaw -= 2 * Math.PI; else if (c.yaw < -Math.PI) c.yaw += 2 * Math.PI; fx = c.hx = Math.sin(c.yaw); fz = c.hz = Math.cos(c.yaw); c.x = rx + fx * c.bd; c.z = rz + fz * c.bd;
+      if (!this.avanza(c, ds)) return;
+    }
+    if (!c.two && !c.bici) c.roll = (c.roll || 0) + (clamp(-v * v * Math.tan(c.gs) / c.wb * (c.big ? 0.014 : 0.009), -0.045, 0.045) - (c.roll || 0)) * Math.min(1, dt * 4);   // la scocca si inclina appena in fuori
+    const p = this.aggancia(c); if (c.rientro && Math.abs(c.lat - c.latP) < 0.4 && Math.abs(c.lat - c.latT) < 0.6) c.rientro = false; this.quota(c, dt, p, ds);
+  },
+  // il conto dei metri lungo il percorso, da un tratto all'incrocio e al tratto dopo. false: la strada è finita
+  avanza(c, ds) {
+    const net = this.net, R = c.route;
+    if (c.turn) {
+      c.u += ds; const T = c.turn;
+      if (c.u >= T.len) {   // fuori dall'incrocio: sono sul tratto nuovo
+        const ins = T.n.inside, k = ins.indexOf(c); if (k >= 0) ins.splice(k, 1);
+        ds = c.u - T.len; c.turn = null; c.tp = T.p1 > 0 ? T : null; c.u = 0; R.shift(); c.s = R[0].c0 + ds; c.commit = -1; if (c.cm2 !== R[0].id) { c.cm2 = -1; c.res.length = 0; } c.stopDone = -1; if (!(R[0].f & 1)) c.giri = 0; R[0].cars.push(c); this.tA.push(R[0]);
+      } else if (c.u <= 0 && ds < 0) this.rientra(c, T);
+    } else {
+      c.s += ds; const A = R[0], end = A.L - A.c1; if (c.tp !== null && c.s > A.c0 + c.tp.p1) c.tp = null;
+      if (c.s >= end) {   // dentro l'incrocio
+        const k = A.cars.indexOf(c); if (k >= 0) A.cars.splice(k, 1);
+        const B = R[1]; if (!B) { c.dead = true; return false; }
+        c.turn = net.turn(A, B); c.tp = null; c.u = c.s - end; c.turn.n.inside.push(c); this.tN.push(c.turn.n); const r = c.res.indexOf(c.turn); if (r >= 0) c.res.splice(r, 1);
+      }
+    }
+    return true;
+  },
+  // la quota sotto le ruote e la pendenza
+  quota(c, dt, o, ds) {
+    const W = this.world, A = c.turn ? c.turn.B : c.route[0], y0 = c.y, loaded = W.tiles.get(Math.floor((c.x - W.x0) / W.TILE) + '_' + Math.floor((c.z - W.z0) / W.TILE));
+    let ty = loaded ? W.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 0.5) : A.noY ? c.y : o.y;
+    if (!A.noY && ty < o.y - 2.5) ty = o.y;   // fessura fra impalcato e imbocco di una galleria: non si cade al terreno sotto il viadotto
+    c.y += (ty - c.y) * Math.min(1, dt * 12); if (ds > 0.02 || ds < -0.02) c.pitch += (Math.atan2(ds < 0 ? y0 - c.y : c.y - y0, Math.abs(ds)) - c.pitch) * Math.min(1, dt * 5);
+  },
+};
