@@ -10,7 +10,7 @@
 // prossimo avvio. La scrittura originale resta anche dopo, da parte (chiave BACK).
 const KEY = 'albgt.save', BACK = 'albgt.save.prima';
 const NEAR = 60;   // m: una casa sparita passa a quella più vicina entro questa distanza
-const euro = (v) => Math.round(v).toLocaleString('it-IT') + ' €';
+const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 const obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 
 async function scarica(url) {   // tre tentativi: senza questi dati non si converte

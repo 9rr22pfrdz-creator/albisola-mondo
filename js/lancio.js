@@ -120,6 +120,6 @@ export class Altimetro {
   // avviso: 0 niente, 1 è ora, 2 subito
   mostra(dt, on, q, v, avviso, tasto) {
     if (!this.el) { if (!on) return; this.crea(); } if ((this.t -= dt) > 0 && on === this.on) return; this.t = 0.09; this.on = on; q = Math.max(0, q); q = q > 300 ? Math.round(q / 10) * 10 : Math.round(q); v = Math.round(v * 3.6);
-    const k = on ? q + '|' + v + '|' + avviso + tasto : ''; if (k === this.k) return; this.k = k; this.el.className = !on ? '' : 'show' + (avviso === 2 ? ' subito' : avviso ? ' ora' : ''); if (!on) return; this.b[0].textContent = q.toLocaleString('it-IT'); this.b[1].textContent = v; if (this.tt !== tasto) { this.tt = tasto; this.ta.innerHTML = tasto; }
+    const k = on ? q + '|' + v + '|' + avviso + tasto : ''; if (k === this.k) return; this.k = k; this.el.className = !on ? '' : 'show' + (avviso === 2 ? ' subito' : avviso ? ' ora' : ''); if (!on) return; this.b[0].textContent = q.toLocaleString('it-IT', { useGrouping: 'always' }); this.b[1].textContent = v; if (this.tt !== tasto) { this.tt = tasto; this.ta.innerHTML = tasto; }
   }
 }

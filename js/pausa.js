@@ -320,7 +320,7 @@ export class Pausa {
       { t: 'Riprendi', ico: 'gioca', act: () => this.chiudi(), det: riass },
       { t: 'Mappa', ico: 'mappa', act: () => X.mappa(), det: (D) => this.anteprima(D) },
       X.campo() ? { t: 'Riporta al campo di volo', ico: 'raddrizza', d: 'Riporta te e il velivolo al campo più vicino, fermi in testa alla pista. Gli elicotteri tornano su una piazzola libera.', act: () => X.rimetti() } : { t: 'Rimetti in strada', ico: 'raddrizza', d: 'Riporta te e il veicolo sulla strada più vicina, dritti e fermi.', act: () => X.rimetti() },
-      X.pronta('foto') && { t: 'Modalità foto', ico: 'foto', d: 'Il mondo si ferma e la camera è tua: scegli inquadratura, ora e colori, e scatta.', act: () => X.foto() },
+      X.pronta('foto') && { t: 'Modalità foto', ico: 'foto', off: X.fotoNo() ? 'Qui al chiuso la foto non si può fare' : '', d: 'Il mondo si ferma e la camera è tua: scegli inquadratura, ora e colori, e scatta.', act: () => X.foto() },
       { t: 'Salva', ico: 'spunta', d: 'La partita si salva da sola ogni pochi secondi e quando esci. Qui la salvi subito.', act: () => { X.salva(); this.nota('Partita salvata'); } },
       { t: 'Ricomincia da capo', ico: 'cestino', ko: 1, act: () => X.nuova(), conf: { t: 'Ricominciare da capo?', d: 'Posizione, soldi, garage, case e statistiche si azzerano. Le opzioni restano.', si: 'Ricomincia' } },
     ], fondo: () => (X.dev.on() ? null : { t: 'Entra in modalità sviluppatore', ico: 'sviluppatore', act: () => { X.dev.entra(); this.rifai('sviluppatore'); },

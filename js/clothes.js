@@ -189,7 +189,7 @@ export function modaMenu(C, shop) {
 export function modaInfo(def) {
   const L = ['Ci entri a piedi dalla porta: davanti allo specchio ti provi i capi prima di comprarli.'];
   for (const { s, ids } of stock(def)) L.push(CATN[s] + ': ' + ids.map((id) => item(s, id).n.toLowerCase() + ' ' + price(def, s, id) + ' €').join(', ') + '.');
-  if (CON_TUTA.has(def.k)) L.push(`Tuta alare: ${ALI.prezzo.toLocaleString('it-IT')} €.`);
+  if (CON_TUTA.has(def.k)) L.push(`Tuta alare: ${ALI.prezzo.toLocaleString('it-IT', { useGrouping: 'always' })} €.`);
   L.push('Quello che compri resta nel tuo guardaroba: in ogni negozio di vestiti lo rimetti gratis.');
   return { ty: modaType(def), L };
 }

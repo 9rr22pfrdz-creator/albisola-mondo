@@ -34,12 +34,12 @@ function cartolina(g, P, F, I) {
   foglio(g, P, F, '#f6efdc', P.w * 0.004); ruga(g, P, F, 500, '#7d6a45', 1);
   if (!I.scritta) return; const s = F.w * 0.042; g.save(); g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip(); g.translate(F.x + F.w * 0.045, F.y + F.h * 0.93); g.rotate(-0.055); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
   const due = (t, f, px, x, y, max) => { riga(g, t, max, f, px); const q = parseFloat(g.font.match(/([\d.]+)px/)[1]) * 0.052; g.strokeStyle = g.fillStyle = 'rgba(150,26,20,1)'; g.lineWidth = q * 1.5; g.fillText(t, x + q, y + q); g.strokeText(t, x + q, y + q); g.fillStyle = '#fff6df'; g.fillText(t, x, y); return q; };
-  due('Saluti da', "400 #px Lobster, Pacifico, cursive", s, F.w * 0.004, -F.w * 0.096, F.w * 0.4); due(I.luogo, "400 #px Lobster, Pacifico, cursive", s * 2.25, 0, 0, F.w * 0.7); g.restore();
+  due('Saluti da', "400 #px Lobster, Pacifico, cursive", s, F.w * 0.004, -F.w * 0.096, F.w * 0.4); due(I.citta, "400 #px Lobster, Pacifico, cursive", s * 2.25, 0, 0, F.w * 0.7); g.restore();
 }
 function pellicola(g, P, F, I) {
   foglio(g, P, F, '#14100d'); const h = (P.h - F.h) / 2, n = 12, p = P.w / n, a = h * 0.4, b = p * 0.42; g.fillStyle = '#efe9dc'; g.globalAlpha = 0.93;
   for (let i = 0; i < n; i++) for (const y of [P.y + h * 0.2, P.y + P.h - h * 0.2 - a]) { g.beginPath(); if (g.roundRect) g.roundRect(P.x + (i + 0.5) * p - b / 2, y, b, a, a * 0.22); else g.rect(P.x + (i + 0.5) * p - b / 2, y, b, a); g.fill(); }
-  g.globalAlpha = 1; if (!I.scritta) return; g.fillStyle = '#f0a03a'; g.font = `700 ${(h * 0.2).toFixed(1)}px 'Roboto Condensed', 'Arial Narrow', sans-serif`; g.textBaseline = 'middle'; const y0 = P.y + h * 0.8, y1 = P.y + P.h - h * 0.8; g.textAlign = 'left'; g.fillText('MACCAIA 400 · ' + I.luogo.toUpperCase(), F.x + F.w * 0.02, y0); g.textAlign = 'right'; g.fillText(I.quando, F.x + F.w * 0.98, y0); g.textAlign = 'left'; g.fillText('▸ ' + I.numero, F.x + F.w * 0.02, y1); g.fillText('▸ ' + I.numero + 'A', F.x + F.w * 0.52, y1);
+  g.globalAlpha = 1; if (!I.scritta) return; g.fillStyle = '#f0a03a'; riga(g, 'MACCAIA 400 · ' + I.luogo.toUpperCase() + '   ' + I.quando, F.w * 0.95, "700 #px 'Roboto Condensed', 'Arial Narrow', sans-serif", h * 0.2); g.textBaseline = 'middle'; const y0 = P.y + h * 0.8, y1 = P.y + P.h - h * 0.8; g.textAlign = 'left'; g.fillText('MACCAIA 400 · ' + I.luogo.toUpperCase(), F.x + F.w * 0.02, y0); g.textAlign = 'right'; g.fillText(I.quando, F.x + F.w * 0.98, y0); g.textAlign = 'left'; g.fillText('▸ ' + I.numero, F.x + F.w * 0.02, y1); g.fillText('▸ ' + I.numero + 'A', F.x + F.w * 0.52, y1);
 }
 
 // l'anteprima: fuori dalla cornice si abbuia, dentro c'è lo schermo del gioco

@@ -103,7 +103,7 @@ body.touch #cadA .tasto{display:none}body.touch #cadA{padding:7px 14px}
 #help .ico{font-size:1.25em;vertical-align:-.24em}
 
 /* ---- scritte in mezzo: conto alla rovescia, messaggi brevi, acrobazie, ceramiche (zona e veicolo: #luogo) */
-#grandi{position:absolute;left:0;right:0;top:27%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#grandi{position:absolute;left:0;right:0;top:max(27%,calc(var(--infoB,0px) + 8px));display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
 #grandi>*{display:none;white-space:nowrap}
 #grandi>.show{display:block;animation:entra .22s ease-out}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

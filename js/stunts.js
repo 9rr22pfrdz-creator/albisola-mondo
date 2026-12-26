@@ -8,7 +8,7 @@ import * as THREE from 'three';
 const SEE = 600;                 // da quanto lontano si vede una rampa
 const UNIQUE_PAY = 500;          // prima volta di un salto unico (più un tanto al metro)
 const SLOW = 0.3;                // tempo rallentato in volo dopo una rampa
-const euro = (v) => Math.round(v).toLocaleString('it-IT') + ' €';
+const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 const n1 = (v) => v.toFixed(1).replace('.', ',');
 const $ = (s) => document.querySelector(s);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

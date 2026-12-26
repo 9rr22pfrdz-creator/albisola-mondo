@@ -188,7 +188,7 @@ export class Sviluppo {
     return { t: 'Personaggio', voci: () => [
       { t: 'Salute e giubbotto pieni', ico: 'cuore', act: (M) => { G.hero.hp = 100; G.hero.armor = 100; M.nota('Salute e giubbotto pieni'); } }, this.si('Invincibile', 'inv', 'Colpi, cadute, fuoco e scoppi non tolgono salute.'), this.si('Fiato infinito', 'fiato', 'Scatti e nuoti senza stancarti.'),
       { tit: 'Armi' }, { t: 'Tutte le armi', ico: 'mira', act: (M) => { for (const k of G.ORDER) { if (k === 'fist') continue; const A = G.ARMS[k]; G.ARM.inv[k] = A.max || 1; if (A.clip) G.ARM.clip[k] = A.clip; } M.nota('Hai tutte le armi, coi colpi al massimo'); } }, this.si('Colpi infiniti', 'colpi', 'L\'arma in mano ha sempre il caricatore pieno.'),
-      { tit: 'Soldi: ' + Math.round(G.partita().money).toLocaleString('it-IT') + ' €' }, ...[1000, 10000].map((v) => ({ t: '+ ' + (v / 1000 + '.000') + ' €', ico: 'soldi', act: (M) => { G.soldi(v); M.testa(); M.disegna(); } })), { t: 'Azzera i soldi', ico: 'cestino', ko: 1, conf: { t: 'Azzerare i soldi?', d: 'Restano garage, case e armi.', si: 'Azzera' }, act: (M) => { G.partita().money = 0; M.testa(); M.disegna(); } },
+      { tit: 'Soldi: ' + Math.round(G.partita().money).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' }, ...[1000, 10000].map((v) => ({ t: '+ ' + (v / 1000 + '.000') + ' €', ico: 'soldi', act: (M) => { G.soldi(v); M.testa(); M.disegna(); } })), { t: 'Azzera i soldi', ico: 'cestino', ko: 1, conf: { t: 'Azzerare i soldi?', d: 'Restano garage, case e armi.', si: 'Azzera' }, act: (M) => { G.partita().money = 0; M.testa(); M.disegna(); } },
     ] };
   }
   setTempo(v) { const D = this.G.DN; this.tempo = v; D.speed = v === 'fermo' ? 0 : v === 'veloce' ? 0.5 : 1 / 60; }

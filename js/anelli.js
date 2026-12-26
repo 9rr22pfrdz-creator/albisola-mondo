@@ -1,5 +1,6 @@
 // Anelli in volo (gt71): percorsi bassi fra i tetti. Il primo anello è dorato e si vede volando lì attorno; passarci fa già partire il tempo e chiede, finché si
-// vola, se si vuole continuare: accettando il resto del percorso resta acceso, se no sparisce. Conta il punto in cui si taglia il piano dell'anello fra un
+// vola, se si vuole continuare: accettando il resto del percorso resta acceso, se no sparisce. Chi ha la tuta alare vede già dal velivolo, e cadendo ad ali
+// chiuse, il primo anello dei percorsi da fare con quella: celeste, vale solo ad ali aperte. Conta il punto in cui si taglia il piano dell'anello fra un
 // fotogramma e l'altro. Mancarne uno costa cinque secondi, prenderlo nel mezzo ne toglie mezzo; dopo tre mancati di fila, o quaranta secondi a vuoto, è finita.
 // Dati: data/sfide.json, anelli: { id, n nome, cl aereo|elicottero|tuta, dove, r raggio, x, z, len, m [bronzo, argento, oro] secondi, a [[x, y, z, verso, su]…],
 // i, f rincorsa e uscita [x, z, y] }, fatti e volati da tools/sfide/anelli.mjs. Contratto dei moduli: js/sfide.js.
@@ -8,17 +9,19 @@ import { startAir } from './volo.js?v=gt70';
 import { rilancia } from './lanci.js?v=gt70';
 const VEDI = 900, DECIDI = 8, MANCA = 5, CENTRO = 0.5, VUOTO = 40, FUORI = 90;   // metri da cui si vede il primo; secondi per decidere; penalità e sconto; secondi senza anelli; metri oltre cui tagliare il piano non conta
 const PREMI = [400, 800, 1500], POI_ = 100, REC = 300, MED = ['', 'BRONZO', 'ARGENTO', 'ORO'], ADATTI = { aereo: 'da fare con un aereo', elicottero: 'da fare con un elicottero', tuta: 'da fare con la tuta alare aperta' };
-const ORO = '#ffc21c', ORA = '#ff8a1f', POI = '#ffd98a', FINE = '#46ff9c', ROSSO = '#ff3b30', FORZE = [1, 0.75, 0.45];
+const ORO = '#ffc21c', ALI = '#62d8ff', ORA = '#ff8a1f', POI = '#ffd98a', FINE = '#46ff9c', ROSSO = '#ff3b30', FORZE = [1, 0.75, 0.45];
 const fmtT = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60 + 1e-6), r = Math.max(0, s - m * 60); return m + ':' + (r < 9.95 ? '0' : '') + r.toFixed(1).replace('.', ','); }, euro = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 
 export class Anelli {
   static ramo = 'anelli'; static base = { rec: {}, med: {}, parz: {} }; static pronta = true;   // rec: id → secondi; med: id → medaglia già pagata, 1-3; parz: id → tempi del record a ogni anello
   constructor(H, D, S) {
-    this.H = H; this.S = S; this.D = Array.isArray(D) ? D : []; this.L = FORZE.map(() => H.segni.anello({ r: 1, spesso: 0.05, velo: 0.06, alone: 0.17 })); this.eco = H.segni.anello({ r: 1, spesso: 0.05, velo: 0.2 }); this.ecoT = 0; this.ecoR = 1;
+    this.H = H; this.S = S; this.D = Array.isArray(D) ? D : []; this.L = FORZE.map(() => H.segni.anello({ r: 1, spesso: 0.05, velo: 0.06, alone: 0.17 })); this.eco = H.segni.anello({ r: 1, spesso: 0.05, velo: 0.2 }); this.ecoT = 0; this.ecoR = 1; this.perAli = H.segni.anello({ r: 1, spesso: 0.05, velo: 0.06, alone: 0.17 }); this.pa = null; this.paT = 0;
     this.d = null; this.gara = false; this.i = 0; this.t = 0; this.tab = { t: '', s: '', tardi: false, esci: () => this.S.smetti('Ti sei ritirato') }; this.cT = 0; this.vedo = null; this.px = this.py = this.pz = 0; this.pv = false; this.pulsa = 0; this.subito = ''; this.subT = 0; this.tagli = []; this.segnaI = -2; this.attendi = 0; this.chiede = false; this.vicino = false; this.f = 0; this.alza = 0; this.tk = this.sk = -1; this.chiuse = 0;
   }
   // con che cosa si sta volando, per scegliere i percorsi
   classe(S) { return S.aria === 'volo' ? this.H.NOW().dead ? '' : (VEHICLES[S.veh.idx].heli ? 'elicottero' : 'aereo') : S.aria === 'caduta' && S.ali ? 'tuta' : ''; }
+  // il velivolo su cui si è seduti, anche posato: da lì si può riprovare
+  bordo(S) { return S.mode === 'car' && this.H.car.S.volo && !this.H.NOW().dead && !this.H.car.sink ? (VEHICLES[S.veh.idx].heli ? 'elicottero' : 'aereo') : ''; }
   // accende i segni da un anello in poi (da: indice del prossimo; −1: niente)
   segna(da) {
     if (da === this.segnaI) return; this.segnaI = da; const A = this.d && this.d.a;
@@ -36,6 +39,7 @@ export class Anelli {
     if (this.attendi > 0) { if (S.aria !== 'caduta') this.attendi = 0; else if ((this.attendi -= dt) <= 0 && !S.ali) this.S.tuta.tasto(); }   // si riprova la tuta: le ali si riaprono, com'erano
     const cl = this.classe(S); this.alza = S.aria === 'volo' ? 1 : 0;
     if (this.gara || this.chiede) this.corri(dt, S, cl); else this.cerca(dt, S, cl);
+    if ((this.paT -= dt) <= 0) { this.paT = 0.5; this.mostraAli(S, cl); }
     this.pv = !!cl && !S.salto; this.px = S.x; this.py = S.y + this.alza; this.pz = S.z;
   }
   // in giro: il primo anello più vicino fra i percorsi adatti, due volte al secondo; da vicino si guarda se ci si passa dentro
@@ -47,6 +51,12 @@ export class Anelli {
     }
     if (!this.d) return; this.pulsa += dt * 3.2; this.L[0].forza(0.78 + 0.22 * Math.sin(this.pulsa));
     if (!this.vicino || !this.pv || S.salto) return; const q = this.taglia(this.d.a[0], S); if (q < 0 || q > this.d.r) return; this.passaPrimo(dt, S, q);
+  }
+  // il primo anello più vicino fra i percorsi della tuta, finché le ali non sono aperte (poi è quello dorato di cerca)
+  mostraAli(S, cl) {
+    let b = null, bd = VEDI; const tu = this.S.tuta; if (!this.gara && !this.chiede && !this.S.attiva && !S.dead && tu && tu.ha && cl !== 'tuta' && (cl || S.aria === 'caduta')) for (const d of this.D) { if (d.cl !== 'tuta') continue; const a = d.a[0], q = Math.hypot(a[0] - S.x, a[2] - S.z, (a[1] - S.y) * 0.5); if (q < bd) { bd = q; b = d; } }
+    if (b === this.pa) return; this.pa = b; const s = this.perAli; if (!b) { s.via(); return; } const a = b.a[0]; s.g.scale.setScalar(b.r); s.metti(a[0], a[1], a[2], a[3], a[4]).tinta(ALI).forza(0.8);
+    this.H.help.tip('anelliali', 'L\'anello celeste è l\'inizio di un percorso per la tuta alare: lanciati, apri le ali e passaci dentro.', 8, { ok: () => !!this.pa });
   }
   passaPrimo(dt, S, q) {
     const d = this.d, sub = this.subito === d.id, via = () => { this.t = (1 - this.f) * dt; this.i = 1; this.mancati = this.fila = this.centri = this.serie = 0; this.vuoto = 0; this.tagli.length = 0; this.tagli.push(0); this.risuona(d.a[0], true); this.segna(1); this.H.audio.anello(0, false); };
@@ -82,13 +92,13 @@ export class Anelli {
     if (pr) s.push(rec ? `Nuovo record! (prima ${fmtT(pr)})` : `Record ${fmtT(pr)}`); if (med < 3) s.push(`${MED[med + 1][0] + MED[med + 1].slice(1).toLowerCase()} a ${fmtT(d.m[med])}`); s.push(`Premio ${euro(soldi)}`);
     H.money(soldi); H.audio.cash(); this.gara = false; this.S.finisci(this); H.ACT().esito({ ok: true, t: med ? MED[med] : 'ARRIVATO', s, riprova: () => this.riprova(d), secs: 9, raggio: 3000, piedi: d.cl === 'tuta' }); this.spegni(); H.salva();
   }
-  chiude(perche) { const S = this.H.state(), d = this.d, g = this.gara; if (!g) { this.S.ritira('anelli-' + d.id); return this.spegni(); } this.gara = false; this.S.finisci(this); this.H.ACT().esito({ ok: false, t: 'INTERROTTO', s: [perche, (n => `${n === 1 ? '1 anello' : n + ' anelli'} su ${d.a.length}`)(Math.max(0, this.i - this.mancati))], riprova: d.cl === 'tuta' || S.aria === 'volo' ? () => this.riprova(d) : undefined, secs: 7, raggio: 3000, piedi: d.cl === 'tuta' }); this.spegni(); }
+  chiude(perche) { const S = this.H.state(), d = this.d, g = this.gara; if (!g) { this.S.ritira('anelli-' + d.id); return this.spegni(); } this.gara = false; this.S.finisci(this); this.H.ACT().esito({ ok: false, t: 'INTERROTTO', s: [perche, (n => `${n === 1 ? '1 anello' : n + ' anelli'} su ${d.a.length}`)(Math.max(0, this.i - this.mancati))], riprova: d.cl === 'tuta' || this.bordo(S) === d.cl ? () => this.riprova(d) : undefined, secs: 7, raggio: 3000, piedi: d.cl === 'tuta' }); this.spegni(); }
   smetti(perche) { if (this.gara && perche) this.H.flash(perche); this.spegni(); }
   // da capo: si è già in volo alla rincorsa, verso il primo anello
   riprova(d) {
-    const H = this.H, S = H.state(), [x, z, y] = d.i, a = d.a[0], yaw = Math.atan2(a[0] - x, a[2] - z), cl = this.classe({ ...S, ali: true }); if (S.dead || !S.can) return;
+    const H = this.H, S = H.state(), [x, z, y] = d.i, a = d.a[0], yaw = Math.atan2(a[0] - x, a[2] - z); if (S.dead || !S.can) return;
     if (d.cl === 'tuta') { if (S.mode !== 'foot' && !S.aria) return H.flash('Prima scendi'); if (!rilancia(H, x, y + 12, z, yaw, 45)) return; this.attendi = 0.6; }
-    else { if (cl !== d.cl) return H.flash('Per riprovare devi essere in volo, ' + ADATTI[d.cl].slice(8)); const P = H.car.S.volo; startAir(H.car, x, y - 1, z, yaw, P.heli ? 26 : Math.max(P.vs * 1.7, 44)); H.VOL.cam.reset(); }
+    else { if (this.bordo(S) !== d.cl) return H.flash('Per riprovare devi stare su un ' + d.cl); const P = H.car.S.volo; startAir(H.car, x, y - 1, z, yaw, P.heli ? 26 : Math.max(P.vs * 1.7, 44)); H.VOL.cam.reset(); }
     this.subito = d.id; this.subT = 30; this.cT = 0; this.pv = false;
   }
   // ---------- mappa e menu

@@ -24,8 +24,8 @@ export function homeLines(d, own) {
   const L = [`${SIZEN[d.sz]} al ${d.fo} piano, ${d.st}.`];
   if (d.sea) L.push('Vista mare: dal lungomare, costa di più.'); if (d.cen) L.push('In centro: negozi e bar sotto casa.');
   if (d.free) L.push('Il tuo rifugio in ' + d.town + ': è tuo dall\'inizio. Dormi per salvare la partita e far passare il tempo.');
-  else if (own) L.push('È tua: dormi per salvare la partita e far passare il tempo. La rivendi a ' + sellPrice(d).toLocaleString('it-IT') + ' €.');
-  else L.push('In vendita a ' + d.p.toLocaleString('it-IT') + ' €: entra dal portone, l\'agente ti aspetta.');
+  else if (own) L.push('È tua: dormi per salvare la partita e far passare il tempo. La rivendi a ' + sellPrice(d).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €.');
+  else L.push('In vendita a ' + d.p.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €: entra dal portone, l\'agente ti aspetta.');
   L.push('Davanti al portone c\'è il tuo posto auto (quando è tua): il veicolo che lasci lì resta.');
   return L;
 }

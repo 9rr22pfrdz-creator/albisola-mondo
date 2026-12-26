@@ -59,12 +59,12 @@ export class Tuta {
   }
   // arrivati: i record valgono solo per chi lo può raccontare. La riga di lato dice quanto si è planato
   atterrato(f) {
-    const R = this.R, m = Math.round(this.met), r = Math.round(this.rasM), v = Math.round(this.vmax * 3.6), L = []; if (!this.volo) { if (!this.ha && f.vela && !f.morto) this.H.help.tip('tutadove', `Nei negozi di articoli sportivi c'è la tuta alare (${ALI.prezzo.toLocaleString('it-IT')} €): chi ce l'ha, prima del paracadute, plana.`, 9); return; }
+    const R = this.R, m = Math.round(this.met), r = Math.round(this.rasM), v = Math.round(this.vmax * 3.6), L = []; if (!this.volo) { if (!this.ha && f.vela && !f.morto) this.H.help.tip('tutadove', `Nei negozi di articoli sportivi c'è la tuta alare (${ALI.prezzo.toLocaleString('it-IT', { useGrouping: 'always' })} €): chi ce l'ha, prima del paracadute, plana.`, 9); return; }
     if (f.morto || m < 60) return; const n = R.lung || R.raso; if (m > R.lung) { R.lung = m; if (n) L.push('record'); } if (r > R.raso) { R.raso = r; if (n && r > 40 && !L.length) L.push('record rasente'); } if (v > R.vel) R.vel = v;
-    this.H.flash(`Planata di ${m.toLocaleString('it-IT')} m` + (r > 40 ? `, ${r.toLocaleString('it-IT')} rasente` : '') + (L.length ? ': ' + L[0] : '')); this.H.salva();
+    this.H.flash(`Planata di ${m.toLocaleString('it-IT', { useGrouping: 'always' })} m` + (r > 40 ? `, ${r.toLocaleString('it-IT', { useGrouping: 'always' })} rasente` : '') + (L.length ? ': ' + L[0] : '')); this.H.salva();
   }
   pagina() {
-    const R = this.R, q = [['Planata più lunga', R.lung, 2000, 'm'], ['Tratto rasente più lungo (sotto i 10 m)', R.raso, 400, 'm'], ['Velocità massima', R.vel, 220, 'km/h']], F = (v) => v.toLocaleString('it-IT');
+    const R = this.R, q = [['Planata più lunga', R.lung, 2000, 'm'], ['Tratto rasente più lungo (sotto i 10 m)', R.raso, 400, 'm'], ['Velocità massima', R.vel, 220, 'km/h']], F = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' });
     return { t: 'Tuta alare', ico: 'ali', n: q.filter((x) => x[1] >= x[2]).length, tot: 3, cosa: 'Traguardi', d: R.ha ? `Lanciati da un velivolo e apri le ali. Traguardi: ${F(2000)} m di planata, 400 m rasente tetti e colline, 220 km/h.` : `Si compra nei negozi di articoli sportivi e da montagna: ${F(ALI.prezzo)} €.`, righe: q.map(([n, v, t, u]) => [n, v ? F(v) + ' ' + u : 'Ancora niente', v >= t]) };
   }
   // ogni fotogramma (js/sfide.js), dopo la fisica: la stoffa, il vestito, quanto si è vicini a qualcosa

@@ -40,9 +40,11 @@ export class Foto {
     this.base = { ...C, ora: h }; c.near = 0.12; this.spegni(); this.lab.misura(); this.n = 0; this.pieno = false; this.fermoT = 0; this.sporco = true; this.pan = this.pan || new Pannello(this); this.pan.apri(); return true;
   }
   chiudi() {   // stampa: il file sta nascendo, è questione di un attimo
-    if (!this.on || this.stampa) return; if (this.lavoro) { this.lavoro = null; this.pan.progresso(0); } const { H, prima: p } = this, c = H.camera, r = H.renderer; this.on = false; H.DN.hour = this.ora0; if (c.view) { c.clearViewOffset(); c.view = null; } c.position.copy(p.pos); c.quaternion.copy(p.q); c.fov = p.fov; c.near = p.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    if (!this.on || this.stampa) return; this.rifa = false; if (this.lavoro) { this.lavoro = null; this.lab.deciso = false; this.pan.progresso(0); } const { H, prima: p } = this, c = H.camera, r = H.renderer; this.on = false; H.DN.hour = this.ora0; this.intera(); c.view = null; c.position.copy(p.pos); c.quaternion.copy(p.q); c.fov = p.fov; c.near = p.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
     H.HERO.visible = p.eroe; H.VOL.para.g.visible = p.vela; this.riaccendi(); r.shadowMap.autoUpdate = p.ombre[0]; r.shadowMap.needsUpdate = true; this.lab.via(); this.pan.chiudi(); document.body.classList.remove('foto'); H.audio.foto(false); H.luci(this.ora0); H.ST.paused = false;
   }
+  // lo scatto a pezzi lascia alla camera la forma della foto: finito, interrotto o fallito, torna quella dello schermo
+  intera() { const c = this.H.camera; if (c.view && c.view.enabled) c.clearViewOffset(); c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   soggetto() {
     const { H } = this, s = this.S || (this.S = {}); if (H.ST.mode === 'foot') { const h = H.hero; s.x = h.x; s.y = h.y + 1.15; s.z = h.z; s.yaw = h.a; s.r = 0.9; s.f = 0; }
     else { const v = H.veicolo(); s.x = H.car.x; s.y = H.car.y + v.H * 0.5; s.z = H.car.z; s.yaw = H.car.yaw; s.r = v.L * 0.55; s.f = (Math.abs(Math.cos(s.yaw - this.C.yaw)) * v.L + Math.abs(Math.sin(s.yaw - this.C.yaw)) * v.W) * 0.42; } return s;
@@ -121,7 +123,10 @@ export class Foto {
     ];
   }
   tono() { return { filtro: FILTRI[this.T.filtro], k: this.T.forza, ev: this.T.ev, c: this.T.contrasto, vig: this.T.vig }; }
-  info() { const l = this.H.luogo() || 'Riviera'; return { luogo: l.replace(/ \(.*\)$/, ''), quando: this.voci.find((v) => v.id === 'ora').fmt(this.ora), scritta: this.T.scritta, numero: this.numero }; }
+  info() {   // dove: il paese per la cartolina, quartiere e paese per le altre cornici e per il nome del file
+    const q = this.H.luogo() || { name: 'Riviera', town: '' }, l = q.name.replace(/ \(.*\)$/, ''), c = (q.town || q.name).replace(/ \(.*\)$/, '');
+    return { luogo: l.includes(c) ? l : l + ', ' + c, citta: c, quando: this.voci.find((v) => v.id === 'ora').fmt(this.ora), scritta: this.T.scritta, numero: this.numero };
+  }
   // qualcosa nella scena è cambiato a camera ferma: la media riparte senza buttare quella di prima; tutto: anche ombre e luci
   cambia(tutto) { this.n = tutto ? 0 : Math.min(this.n, 7); this.pieno = false; this.fermoT = 0; if (tutto) this.H.renderer.shadowMap.needsUpdate = true; }
   rimetti() { const b = this.base; if (this.lavoro) return; Object.assign(this.T, NEUTRO); const { ora, ...c } = b; Object.assign(this.C, c); this.Dv = 0; this.ora = ora; this.fuoco = { k: 'auto' }; this.spegni(); this.cambia(true); this.sporco = true; this.pan.tutto(); }
@@ -152,7 +157,7 @@ export class Foto {
   // ---------- il fotogramma: camera prima del disegno, sviluppo dopo
   camera() {
     const t = performance.now(), dt = Math.min(0.05, (t - this.t) / 1000), vero = t - this.t; this.t = t; const { H, C, lente: L } = this, c = H.camera; if (!this.lavoro) { this.muovi(dt); this.pan.tempo(dt); }
-    if (this.lab.misura()) { this.n = 0; this.pieno = false; this.pan.incornicia(); }
+    if (this.lab.misura()) { this.n = 0; this.pieno = false; this.pan.incornicia(); if (this.lavoro) { this.lavoro = null; this.lab.deciso = false; this.intera(); this.rifa = true; } }   // schermo girato a metà dello scatto: si rifà da capo
     if (!this.lavoro) this.lab.uE.value = 0.5 + 0.38 * H.DN.lamps;
     if (H.DN.hour !== this.ora) { H.DN.hour = this.ora; } if (this.dopoOra > 0) { this.dopoOra--; this.n = 0; } if (this.ora !== this.oraEra) { this.oraEra = this.ora; this.n = 0; this.pieno = false; this.fermoT = 0; this.dopoOra = 2; H.luci(this.ora); H.renderer.shadowMap.needsUpdate = true; }
     H.VOL.para.g.visible = this.prima.vela && this.T.eroe; if (H.ST.mode === 'foot') H.HERO.visible = this.T.eroe; else if (H.veicolo().two || H.veicolo().boat || H.veicolo().plane) H.HERO.visible = this.T.eroe && (this.prima.eroe || H.ST.cam === 2);
@@ -168,7 +173,7 @@ export class Foto {
   stringi(r) { const C = this.C; for (let k = 0; k < 4 && r > 0.03; k++) { let ok = true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.pieno_(C.x + (_r.x * a + _u.x * b) * r, C.y + _u.y * b * r, C.z + (_r.z * a + _u.z * b) * r)) { ok = false; break; } if (ok) break; r *= 0.55; } return r; }
   quale(n) { return n < this.punti ? n : (n * 29) % this.punti; }   // finito il primo giro si continua a salti: chi cambia lo sfocato non vede l'immagine tornare nitida
   dopo() {
-    const { lab, H } = this, r = H.renderer, c = H.camera; if (this.lavoro) { this.svolgi(); return; }
+    const { lab, H } = this, r = H.renderer, c = H.camera; if (this.rifa) { this.rifa = false; if (!this.lavoro) this.scatta(true); } if (this.lavoro) { this.svolgi(); return; }
     if (!this.pieno) {
       lab.prendi(1 / Math.min(++this.n, this.punti)); if (!this.mosso) for (let k = Math.floor((this.agio || 0) * 3); k-- > 0 && this.n < this.punti;) { lab.punta(c, this.lente, this.quale(this.n), this.punti); r.shadowMap.needsUpdate = false; r.render(H.scene, c); lab.prendi(1 / ++this.n); }
       if (this.fermoT > 0.5 && !this.ombreT) { this.ombreT = 1; r.shadowMap.needsUpdate = true; } else if (this.mosso) this.ombreT = 0;   // il mondo attorno arriva a riquadri
@@ -189,10 +194,13 @@ export class Foto {
   }
   svolgi() {
     const L = this.lavoro, { pan, lab } = this, gl = this.H.renderer.getContext(), sm = this.H.renderer.shadowMap; let s; sm.needsUpdate = false;
-    try { if (gl.isContextLost()) throw new Error('contesto'); s = L.g.next(); } catch (e) { this.lavoro = null; this.tetto *= 0.6; lab.lastra = null; lab.deciso = false; pan.progresso(0); pan.nota('Questa era troppo grande: riprova, la faccio più piccola'); return; }
+    try { if (gl.isContextLost()) throw new Error('contesto'); s = L.g.next(); } catch (e) {
+      const pieno = gl.isContextLost() || e instanceof RangeError || e.message === 'tela'; this.lavoro = null; if (lab.lastra) { lab.lastra.dispose(); lab.lastra = null; } lab.deciso = false; this.intera(); pan.progresso(0); if (pieno) this.tetto *= 0.6; else console.warn('foto', e);
+      pan.nota(pieno ? 'Questa era troppo grande: riprova, la faccio più piccola' : 'Questa non è riuscita: riprova'); return;
+    }
     if (!s.done) pan.progresso(s.value);
-    else if (s.value.piu) { this.tetto *= s.value.piu; this.lavoro = null; this.scatta(true); }
-    else { this.lavoro = null; this.tetto = Math.min(1, this.tetto * 1.12); this.ultima = { ...s.value, W: L.W, H: L.h, s: (performance.now() - L.t0) / 1000 }; this.consegna(incornicia(L.C, s.value.tela, L.info), L.info); }
+    else if (s.value.piu) { this.tetto *= s.value.piu; this.lavoro = null; this.intera(); this.scatta(true); }
+    else { this.lavoro = null; this.intera(); this.tetto = Math.min(1, this.tetto * 1.12); this.ultima = { ...s.value, W: L.W, H: L.h, s: (performance.now() - L.t0) / 1000 }; this.consegna(incornicia(L.C, s.value.tela, L.info), L.info); }
     this.n = 0; this.pieno = false; this.fermoT = 0; if (this.on) lab.sviluppa(this.tono(), null, lab.media, undefined, this.taglio01(), this.lati());
   }
   consegna(tela, I) {

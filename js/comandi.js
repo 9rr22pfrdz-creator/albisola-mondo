@@ -68,7 +68,7 @@ export class Comandi {
   // soldi che cambiano: per un paio di secondi al posto dell'ora si legge quanto (le variazioni ravvicinate si sommano)
   soldi(d) {
     if (!d) return; const el = $('#delta'); this.dv = (this.dT > 0 ? this.dv : 0) + d; this.dT = 2.4; if (!this.dv) return;
-    el.textContent = (this.dv > 0 ? '+' : '−') + Math.abs(Math.round(this.dv)).toLocaleString('it-IT'); el.className = this.dv > 0 ? 'su' : 'giu'; $('#borsa').classList.add('var');
+    el.textContent = (this.dv > 0 ? '+' : '−') + Math.abs(Math.round(this.dv)).toLocaleString('it-IT', { useGrouping: 'always' }); el.className = this.dv > 0 ? 'su' : 'giu'; $('#borsa').classList.add('var');
   }
   passa(dt) { if (this.dT > 0 && (this.dT -= dt) <= 0) $('#borsa').classList.remove('var'); }
 }

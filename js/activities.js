@@ -18,7 +18,7 @@ const COUNT = 3;          // secondi del conto alla rovescia
 const KIND = { strada: 'Gara in auto', moto: 'Gara per due ruote', sterrato: 'Gara su sterrato' };
 const NEED = { strada: 'un veicolo a motore', moto: 'una moto o uno scooter', sterrato: 'un veicolo a motore (meglio da sterrato)' };
 const fmtT = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };
-const euro = (v) => Math.round(v).toLocaleString('it-IT') + ' €';
+const euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 const $ = (s) => document.querySelector(s);
 
 // bandiera a scacchi (traguardo e segno delle gare)

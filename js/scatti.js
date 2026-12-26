@@ -4,7 +4,7 @@
 // avvolge le funzioni del gioco solo mentre è acceso, e spegnendolo rimette le originali: spento non c'è niente da pagare. Nel resoconto non c'è niente di personale:
 // schermo, scheda grafica, programma con cui si naviga, e dove si era nel gioco.
 const DURATA = 300, FETTA = 10, MAX = 500, PASSO = 0.25, CASE = 400;   // secondi tenuti, secondi per fetta, scatti tenuti, istogrammi a quarti di ms fino a 100
-const n1 = (v) => (Math.round(v * 10) / 10).toLocaleString('it-IT', { maximumFractionDigits: 1, useGrouping: false }), n0 = (v) => Math.round(v).toLocaleString('it-IT');
+const n1 = (v) => (Math.round(v * 10) / 10).toLocaleString('it-IT', { maximumFractionDigits: 1, useGrouping: false }), n0 = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' });
 const peso = (b) => (b > 1e6 ? n1(b / 1048576) + ' MB' : Math.round(b / 1024) + ' KB'), quanti = (n, uno, tanti) => n + ' ' + (n === 1 ? uno : tanti), min = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const segna = (H, v) => { H[Math.min(CASE - 1, Math.max(0, Math.floor(v / PASSO)))]++; };
 const quanto = (H, p) => { let n = 0, s = 0; for (const v of H) n += v; if (!n) return 0; for (let i = 0; i < CASE; i++) if ((s += H[i]) >= n * p) return (i + 0.5) * PASSO; return CASE * PASSO; }, detto = (H, p) => { const v = quanto(H, p); return v > CASE * PASSO - 1 ? 'oltre ' + CASE * PASSO : n1(v); };
