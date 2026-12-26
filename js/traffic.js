@@ -709,10 +709,16 @@ export class Traffic {
     if (B.alt !== undefined) return B.alt; B.alt = null; if (B.ow || !B.rev || B.f & RB) return null; const L = []; let hw = 9;
     for (let X = B; X && L.length < 12 && L.indexOf(X) < 0; X = this.net.nodes[X.b].junc ? null : X.dopo) { L.push(X); hw = Math.min(hw, X.hw); } return B.alt = hw < 1.85 && L.every((X) => X.rev) ? L : null;
   }
-  // qualcuno la sta facendo in senso opposto, o l'ha già presa dall'altro capo? Si aspetta fuori che esca
-  occupata(c, B) {
-    const L = this.stretta(B); if (L === null) return false; const N = this.net.nodes;
-    for (const X of L) { const Y = X.rev, n = N[X.b]; for (const q of Y.cars) if (q !== c && !q.bici && !(q.park || q.fled) && !this.aspettaMe(q, c)) return true; for (const q of n.inside) if (q !== c && q.turn.B === Y && !q.bici) return true; for (let k = 0; k < n.book.length; k += 2) if (n.book[k] !== c && n.book[k + 1].B === Y && !n.book[k].bici) return true; }
+  // qualcuno la sta facendo in senso opposto, o l'ha già presa dall'altro capo? Si aspetta fuori che esca. Le strette una dietro l'altra sono una sola: si guarda
+  // fin dove c'è posto per due, se no ci si trova muso contro muso a metà. verso: la strada da cui vengo (null alla nascita): chi non ci torna non dà fastidio
+  occupata(c, B, verso = null) {
+    const L = this.stretta(B); if (L === null) return false; const N = this.net.nodes, viene = (q) => verso === null || q.route.length < 3 || q.route.indexOf(verso) >= 0;
+    for (const X of L) { const Y = X.rev, n = N[X.b]; for (const q of Y.cars) if (q !== c && !q.bici && !(q.park || q.fled) && viene(q) && !this.aspettaMe(q, c)) return true; for (const q of n.inside) if (q !== c && q.turn.B === Y && !q.bici && viene(q)) return true; for (let k = 0; k < n.book.length; k += 2) if (n.book[k] !== c && n.book[k + 1].B === Y && !n.book[k].bici && viene(n.book[k])) return true; }
+    return false;
+  }
+  strette(c, i) {
+    const R = c.route; if (this.stretta(R[i + 1]) === null) return false; const dentro = this.stretta(R[i]) !== null; if (this.occupata(c, R[i + 1])) return !dentro || c.wait < 12;
+    if (!dentro) for (let j = i + 2; j < i + 9; j++) { if (!R[j] && !this.extend(c) || !R[j] || this.stretta(R[j]) === null) return false; if (this.occupata(c, R[j], R[j - 1].rev)) return true; }
     return false;
   }
   // in rotonda, e l'uscita che volevo è piena: si fa un altro pezzo di giro e si esce dalla prossima
@@ -752,7 +758,7 @@ export class Traffic {
       const q = n.book[k], T2 = n.book[k + 1]; if (q === c || T2.A === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue;
       const dq = q.route[0] === T2.A && !q.turn ? T2.A.L - T2.A.c1 - q.s - q.L / 2 : 0; if (dq / Math.max(q.v, 3) > tme + 0.9 || q.v > 0.5 && this.tempo(q, T2, dq) < ta - (T2.B === B ? -0.5 : 0.7)) continue; return false;
     }
-    if (!c.bici && c.wait < 40 && this.occupata(c, B)) return false;
+    if (!c.bici && c.wait < 40 && this.strette(c, i)) return false;
     if (!this.spazio(c, i)) return false;   // non si occupa l'incrocio se l'uscita è piena
     if (B.rev && !pan && c.wait < 7 && this.ingombra(c, T)) return false;   // svolta stretta e qualcuno fermo proprio dove dovrei allargarmi: lo lascio uscire (gt72)
     if (this.fissi.length && c.sba < 45 && this.sbarrata(c, T)) { c.ostr = 1; return false; }   // né se in mezzo c'è un'auto piantata: si cambia strada
