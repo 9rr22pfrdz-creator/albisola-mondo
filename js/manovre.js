@@ -67,7 +67,7 @@ export const MANOVRE = {
     if (c.back <= 0.02) { c.back = 0; c.v = 0; if (c.ovB) c.rv = (c.rv || 0) + 1; } return true;   // a muovere l'auto ci pensa muovi (js/guidatore.js), a ruote sterzate anche all'indietro
   },
   // indietro oltre l'inizio della svolta: di nuovo prima della linea, e quell'uscita la si evita
-  rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; if (T.n.junc) { c.evita = T.B; c.route.length = 0; c.route.push(A); c.back = Math.min(c.back, 0.6); } c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; A.cars.push(c); this.tA.push(A); },
+  rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; if (c.tre !== null) { if (T === c.tre.T2 && !T.n.junc) c.ku = c.tre.km; else { c.tre = null; c.ku = 0; } } if (T.n.junc) { c.evita = T.B; c.route.length = 0; c.route.push(A); c.back = Math.min(c.back, 0.6); } c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; A.cars.push(c); this.tA.push(A); },
   // la svolta T è sbarrata da qualcosa che non se ne andrà da solo?
   sbarrata(c, T) {
     const x = T.X[4], z = T.Z[4], o = this._o; for (const b of this.fissi) {

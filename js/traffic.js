@@ -40,7 +40,7 @@ const dentro = (P, i, Q, j, g = 0) => {
 export class Net {
   constructor(j) {
     const N = this.nodes = j.nodes.map(([x, z, y, f], i) => ({ i, x, z, y, f, out: [], inn: [], junc: false, rb: false, sig: null, inside: [], book: [], ced: null, cedT: 0 }));
-    this.turns = new Map(); this.conf = new Map(); this.nT = 0; this._o = {};
+    this.turns = new Map(); this.terne = new Map(); this.conf = new Map(); this.nT = 0; this._o = {};
     let arcs = [];
     for (let ei = 0; ei < j.edges.length; ei++) {
       const e = j.edges[ei];
@@ -230,33 +230,45 @@ export class Net {
     if (c === undefined) {
       c = false;
       // (gt72) si guarda anche qualche metro prima e dopo: chi svolta stretto esce largo, e sulla bocca della via incontra chi ne sta uscendo
-      const P1 = this.orma(T1), P2 = this.orma(T2), l = opp ? 0.8 : bocca ? 2.6 : 3.2; for (let i = 0; i < P1.length && !c; i += 4) for (let k = 0; k < P2.length; k += 4) { const dx = P1[i] - P2[k], dz = P1[i + 1] - P2[k + 1], d = dx * dx + dz * dz; if (d < l || !opp && d < 18 && (dentro(P1, i, P2, k) || dentro(P2, k, P1, i))) { c = true; break; } }
+      const P1 = this.orma(T1), P2 = this.orma(T2), U1 = T1.ou, U2 = T2.ou, m1 = T1.len + 7, m2 = T2.len + 7, l = opp ? 0.8 : bocca ? 2.6 : 3.2; for (let i = 0; i < P1.length && !c; i += 4) if (U1[i >> 2] < m1) for (let k = 0; k < P2.length; k += 4) { if (U2[k >> 2] > m2) continue; const dx = P1[i] - P2[k], dz = P1[i + 1] - P2[k + 1], d = dx * dx + dz * dz; if (d < l || !opp && d < 18 && (dentro(P1, i, P2, k) || dentro(P2, k, P1, i))) { c = true; break; } }
       this.conf.set(key, c);
     }
     return c;
   }
-  // dove passa davvero il centro di un'auto che fa la svolta T, da 4 m prima a 7 m dopo: x e z di fila, ogni metro circa, con la direzione. Dove la curva è più
-  // stretta di quanto le ruote possano girare si esce larghi: si prova una volta, col modello di chi guida (js/guidatore.js), e si tiene la scia
+  // dove passa davvero il centro di un'auto che fa la svolta T, da 4 m prima fin dove è di nuovo in corsia: x e z di fila, ogni metro circa, con la
+  // direzione; in T.ou i metri dalla linea. Se T è un pezzo di una curva a cavallo di un tratto corto, tutte le curve di cui fa parte
   orma(T) {
-    if (T.orma) return T.orma; const o = this._o, L = T.orma = [], e = T.A.L - T.A.c1, fine = Math.min(T.len + 7, T.len + T.B.L - T.B.c0), a = Math.max(-4, -e); let km = 0; for (const k of T.C.K) km = Math.max(km, Math.abs(k));
-    const pt = (u) => { if (u < 0) T.p0 >= -u ? this.tpos(T, u, 0, o) : this.corsia(T.A, Math.max(0, e + u), 0, o); else if (u <= T.len + T.p1) this.tpos(T, u, 0, o); else this.corsia(T.B, Math.min(T.B.L, T.B.c0 + u - T.len), 0, o); };
-    if (km < 0.22) { for (let u = a; u <= fine; u += 1) { pt(u); L.push(o.x, o.z, o.tx, o.tz); } return L; }
-    pt(a); let x = o.x, z = o.z, y = Math.atan2(o.tx, o.tz), g = 0, kr = o.k, u = a; const wb = 2.6, bd = 1.3, ds = 0.2;
-    for (let i = 0; i < 160 && u < fine; i++) {
-      const fx = Math.sin(y), fz = Math.cos(y); if (!(i % 5)) L.push(x, z, fx, fz); pt(u); u += clamp((x - o.x) * o.tx + (z - o.z) * o.tz, -0.5, 0.5); pt(u); const lat = (z - o.z) * o.tx - (x - o.x) * o.tz, v = Math.max(2.1, this.tcap(T, u)), dt = ds / v; kr += (o.k - kr) * ds / bd;
+    if (T.orma) return T.orma; const L = T.orma = [], U = T.ou = [], A = T.A, B = T.B, N = this.nodes; let base = false;
+    const pezzo = (Q, da, a, k) => { this.scia(Q); for (let i = 0; i < Q.scia.length; i += 4) { const u = Q.su[i >> 2]; if (u < da || u > a) continue; L.push(Q.scia[i], Q.scia[i + 1], Q.scia[i + 2], Q.scia[i + 3]); U.push(u - k); } };
+    if (B.corto) for (const Y of N[B.b].out) if (Y !== B.rev) { const K = this.tre(A, B, Y); if (K) pezzo(K, -9, T.len + 7, 0); else base = true; }
+    if (A.corto) for (const X of N[A.a].inn) if (X !== A.rev) { const K = this.tre(X, A, B); if (K) pezzo(K, K.ku - 4, 1e9, K.ku); else base = true; }
+    if (base || !L.length) pezzo(T, -9, 1e9, 0); return L;
+  }
+  // la scia di chi segue la curva Q. Dove è più stretta di quanto le ruote possano girare si esce larghi: si prova una volta, col modello di chi guida (js/guidatore.js)
+  scia(Q) {
+    if (Q.scia) return; const o = this._o, L = Q.scia = [], U = Q.su = [], e = Q.A.L - Q.A.c1, dopo = Q.B.L - Q.B.c0, fine = Q.len + Math.min(dopo, clamp(Q.p1 + 2, 7, 13)), a = Math.max(-4, -e); let km = 0; for (const k of Q.C.K) km = Math.max(km, Math.abs(k));
+    const pt = (u) => { if (u < 0) Q.p0 >= -u ? this.tpos(Q, u, 0, o) : this.corsia(Q.A, Math.max(0, e + u), 0, o); else if (u <= Q.len + Q.p1) this.tpos(Q, u, 0, o); else this.corsia(Q.B, Math.min(Q.B.L, Q.B.c0 + u - Q.len), 0, o); };
+    if (km < 0.22) { for (let u = a; u <= fine; u += 1) { pt(u); L.push(o.x, o.z, o.tx, o.tz); U.push(u); } return; }
+    pt(a); let x = o.x, z = o.z, y = Math.atan2(o.tx, o.tz), g = 0, kr = o.k, u = a, um = a, fermo = 0; const wb = 2.6, bd = 1.3, ds = 0.2;
+    for (let i = 0; i < 260 && u < fine; i++) {
+      const fx = Math.sin(y), fz = Math.cos(y); if (!(i % 5)) { L.push(x, z, fx, fz); U.push(u); } pt(u); u += clamp((x - o.x) * o.tx + (z - o.z) * o.tz, -0.5, 0.5); if (u > um + 0.02) { um = u; fermo = 0; } else if (++fermo > 6) break; pt(u); const lat = (z - o.z) * o.tx - (x - o.x) * o.tz, v = Math.max(2.1, this.tcap(Q, u)), dt = ds / v; kr += (o.k - kr) * ds / bd;
       const cu = Math.atan2(fz * o.tx - fx * o.tz, fx * o.tx + fz * o.tz) + bd * Math.tan(g) / wb, la = Math.max(2.8, v * 0.8), q = clamp(Math.atan(wb * (kr - 2 / la * (cu + clamp(lat / (2 * la), -0.62, 0.62)))), -0.76, 0.76), gr = 1.6 / (1 + v * 0.06) * dt; g += clamp((q - g) * Math.min(1, dt * 10), -gr, gr);
       const dy = -ds * Math.tan(g) / wb, m = y + dy / 2, rx = x - fx * bd + ds * Math.sin(m), rz = z - fz * bd + ds * Math.cos(m); y += dy; x = rx + Math.sin(y) * bd; z = rz + Math.cos(y) * bd; u += ds;
     }
-    return L;
   }
-  // quanto prima della linea ci si ferma su A, perché chi svolta nella nostra via non ci prenda il muso (si misura la prima volta che serve)
+  // quanto prima della linea ci si ferma su A, perché chi svolta nella nostra via non ci prenda il muso (si misura la prima volta che serve). Se nessun posto è
+  // del tutto fuori dalla sua strada, quello che ne tocca meno: per il resto ci si dà il turno (ingombra)
   linea(A) {
-    if (A.ln !== undefined) return A.ln; A.ln = 0; const n = this.nodes[A.b], B = A.rev, e = A.L - A.c1, o = this._o, Q = []; let max = Math.min(6, e - A.c0 - 3); if (!n.junc || A.f & RB) return 0;
-    if (B) for (const X of n.inn) if (X !== A) Q.push(this.orma(this.turn(X, B)));
+    if (A.ln !== undefined) return A.ln; A.ln = 0; const n = this.nodes[A.b], B = A.rev, e = A.L - A.c1, o = this._o, Q = []; let max = Math.min(11, e - A.c0 - 3), imm = false; if (!n.junc || A.f & RB) return 0;
+    if (B) for (const X of n.inn) if (X !== A && !this.scomoda(null, X, B)) Q.push(this.orma(this.turn(X, B)));
     // immissione: la strada più importante corre già accanto alla mia da prima dell'incrocio, si aspetta dove c'è ancora posto per due
-    for (const X of n.inn) if (X !== A && X.pri > A.pri && X.ex * A.ex + X.ez * A.ez > 0.8) { const P = []; max = Math.min(26, e - A.c0 - 3); for (let d = 0; d < Math.min(34, X.L - X.c1); d += 1) { this.corsia(X, X.L - X.c1 - d, 0, o); P.push(o.x, o.z, o.tx, o.tz); } Q.push(P); }
-    for (let g = max > 7 ? 0.45 : 0.4; g > -0.1; g -= 0.25) for (let q = 0; q < max; q += 0.5) { this.corsia(A, e - q - 2.5, 0, o); F[0] = o.x; F[1] = o.z; F[2] = o.tx; F[3] = o.tz; let m = 0; for (const P of Q) for (let i = 0; i < P.length; i += 4) if ((P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2 < 22 && (dentro(F, 0, P, i, g) || dentro(P, i, F, 0, g))) { m = 1; break; } if (!m) return A.ln = q; }
-    return 0;
+    for (const X of n.inn) if (X !== A && X.pri > A.pri && X.ex * A.ex + X.ez * A.ez > 0.8) { const P = []; imm = true; max = Math.min(26, e - A.c0 - 3); for (let d = 0; d < Math.min(34, X.L - X.c1); d += 1) { this.corsia(X, X.L - X.c1 - d, 0, o); P.push(o.x, o.z, o.tx, o.tz); } Q.push(P); }
+    let best = 0, bc = 1e9; for (let q = 0; q < Math.max(0.5, max) && q < bc; q += 0.5) {   // il palmo di margine vale qualche metro d'arretramento, non toccarsi li vale tutti
+      this.corsia(A, e - q - 2.5, 0, o); F[0] = o.x; F[1] = o.z; F[2] = o.tx; F[3] = o.tz; let c = 0, toc = 0;
+      for (const P of Q) for (let i = 0; i < P.length; i += 4) if ((P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2 < 24) for (let g = 2; g >= 0; g--) { const m = g * 0.25 - 0.1 + (imm ? 0.05 : 0); if (dentro(F, 0, P, i, m) || dentro(P, i, F, 0, m)) { c = Math.max(c, imm ? (3 - g) * 9 : [12, 4, 1.5][g]); if (g === 0) toc++; } else break; }
+      c += q + toc * 3; if (c < bc) { bc = c; best = q; }
+    }
+    return A.ln = best;
   }
   // semaforo d'incrocio visto dal ramo A: 0 rosso, 1 giallo, 2 verde (due fasi, una per asse)
   sigState(n, A, t) {
@@ -417,7 +429,7 @@ export class Traffic {
       const ind = call ? 0.9 : Math.random(), vf = (0.96 + 0.15 * ind) * (V.old ? 0.94 : 1) * (V.big ? 0.9 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
-        bici: false, lento: false, vtop: 0, dest: null, park: false, zitta: false, beacon: false, evita: null, keep: false, keepT: 0, lost: false, nodo: 0, lasc: 0, dleft: 0, fer: false, gp: 0, vlp: 0, ovQ: 0, rv: 0, rt: 0, rvt: 0, tp: null, larga: 0,   // (gt72) tutti i campi fin dalla nascita: le auto hanno la stessa forma e il codice resta veloce
+        bici: false, lento: false, vtop: 0, dest: null, park: false, zitta: false, beacon: false, evita: null, keep: false, keepT: 0, lost: false, nodo: 0, lasc: 0, dleft: 0, fer: false, gp: 0, vlp: 0, ovQ: 0, rv: 0, rt: 0, rvt: 0, tp: null, tre: null, ku: 0, larga: 0,   // (gt72) tutti i campi fin dalla nascita: le auto hanno la stessa forma e il codice resta veloce
         res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, ovG: false, ovW: false, ovI: false, ovD: 0, ovA: 1, strB: null, strR: null, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
@@ -510,6 +522,7 @@ export class Traffic {
         if (c.fear) q *= this.lontano(B, c.fear);
         if (B === c.evita) q *= 0.02;
         if ((B.f & LINK) && !(A.f & LINK) && A.rank >= 9) q *= 0.5;
+        if (q > 0.02 && outs.length > 1 && (dot < 0.2 || A.corto || B.corto) && this.net.scomoda(c.route[c.route.length - 2], A, B)) q *= 0.01;
       }
       w[k] = q; tot += q;
     }
@@ -531,7 +544,7 @@ export class Traffic {
         let q = X.rank >= 8 ? 3 : X.rank >= 6 ? 2 : X.rank === 5 ? 1 : 0.3;
         if (X === A.rev || X.b === A.a) q *= 0.06;                 // tornare da dove si è venuti: quasi mai
         if (c.big && X.rank < 6 && X.hw < 2.7 || c.lento && X.vmax > 20) q *= 0.04;
-        if (this.jammed(X)) q *= 0.1; if (c.fear) q *= this.lontano(X, c.fear); if (X === c.evita) q *= 0.02;
+        if (this.jammed(X)) q *= 0.1; if (c.fear) q *= this.lontano(X, c.fear); if (X === c.evita) q *= 0.02; if (this.net.scomoda(ring[ring.length - 2] || A, cur, X)) q *= 0.01;
         ex.push(X, ring.length); w[ex.length / 2 - 1] = q; tot += q;
       }
       if (!nxt || nxt === B) break; ring.push(nxt); cur = nxt;
@@ -552,7 +565,7 @@ export class Traffic {
     const o = this._o, sx = this.sx, sz = this.sz, stx = this.stx, stz = this.stz, sd = this.sd, V = this._vic || (this._vic = []); let n = 0, gap = 1e9, vl = 0, who = null; const far = (maxD + 9) * (maxD + 9), A0 = c.route[0], diritto = !c.turn && !(A0.f & RB) && c.s + maxD < A0.L;
     // prima chi c'è attorno (sul dritto, solo chi non è già dietro); se non c'è nessuno il percorso non serve guardarlo (gt72)
     V.length = 0; for (const b of this.bod) { if (b === c || b === c.skip) continue; const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > far || b.y - c.y > 3 || b.y - c.y < -3 || diritto && dx * c.hx + dz * c.hz < -7) continue; V.push(b); }
-    if (V.length) for (let d = c.L / 2 - 0.3; d < maxD && n < 64; d += d < 14 ? 1.5 : d < 60 ? 3 : 4) { this.ahead(c, d, o); sx[n] = o.x; sz[n] = o.z; stx[n] = o.tx; stz[n] = o.tz; sd[n] = d; n++; }
+    if (V.length) for (let d = c.L / 2 - 0.3; d < maxD && n < 64; d += d < 14 ? 1.5 : d < 60 ? 3 : 4) { this.ahead(c, d, o); sx[n] = o.x; sz[n] = o.z; stx[n] = o.tx; stz[n] = o.tz; sd[n] = n > 0 ? sd[n - 1] + Math.sqrt((o.x - sx[n - 1]) ** 2 + (o.z - sz[n - 1]) ** 2) : d; n++; }   // metri veri: tagliando una curva sono meno di quelli che si contano lungo la strada
     for (const b of V) {
       const npc = b.npc === true;
       if (npc && c.ghost > 0 && b.hx * c.hx + b.hz * c.hz < 0.6) continue;
@@ -676,7 +689,7 @@ export class Traffic {
   // qualcuno sulla via dove svolto, in senso opposto, sta (o starà fra un attimo) dove passa la mia auto?
   ingombra(c, T) {
     const A2 = T.B.rev; for (const q of A2.cars) {
-      if (q === c || q.s < A2.L - 24 || q.bici || q.two) continue; const P = this.net.orma(T); for (let t = 0; t < (q.v > 0.5 ? 2 : 1); t++) { const d = Math.min(q.v * 1.2, Math.max(0, A2.L - A2.c1 - q.L / 2 - q.s)) * t; F[0] = q.x + q.hx * d; F[1] = q.z + q.hz * d; F[2] = q.hx; F[3] = q.hz; for (let i = 20; i < P.length; i += 4) if ((P[i] - F[0]) ** 2 + (P[i + 1] - F[1]) ** 2 < 22 && (dentro(F, 0, P, i, 0.1) || dentro(P, i, F, 0, 0.1))) return true; }
+      if (q === c || q.s < A2.L - 24 || q.bici || q.two) continue; const P = this.net.orma(T), U = T.ou; for (let t = 0; t < (q.v > 0.5 ? 2 : 1); t++) { const d = Math.min(q.v * 1.2, Math.max(0, A2.L - A2.c1 - q.L / 2 - q.s)) * t; F[0] = q.x + q.hx * d; F[1] = q.z + q.hz * d; F[2] = q.hx; F[3] = q.hz; for (let i = 0; i < P.length; i += 4) if (U[i >> 2] > 1 && (P[i] - F[0]) ** 2 + (P[i + 1] - F[1]) ** 2 < 24 && (dentro(F, 0, P, i, 0.1) || dentro(P, i, F, 0, 0.1))) return true; }
     }
     return false;
   }
@@ -875,17 +888,17 @@ export class Traffic {
     if (c.turn && c.idle > c.paz && !c.dest && !c.call && !c.bici && (c.rit -= dt) <= 0) { c.rit = 1; if (this.chiusa(c) && this.free(c, c.lat, -(c.L / 2 + 2.6), -(c.L / 2) + 0.3)) c.back = c.u + 0.6; }
     if (c.ostr) { c.sba += dt; if (c.v > 2) c.sba = 0; } c.ostr = 0;
     while (R.length < 5 && this.extend(c)) { /* allungo il percorso */ }
-    const T0 = c.turn, A0 = T0 ? T0.B : R[0];
+    if (c.tre !== null) this.curvaGiusta(c); const T0 = c.turn, A0 = T0 ? T0.B : R[0], K0 = c.tre;
 
     // --- velocità libera: limite, curve, svolte; punti dove devo fermarmi: precedenze, semafori, strisce
     let v0, stopD = 1e9, red = false, i, base, s0;
-    if (T0) { v0 = Math.min(net.tcap(T0, c.u) * c.cf, Math.max(T0.A.vmax, T0.B.vmax) * c.vf); i = 1; base = T0.len - c.u; s0 = R[1].c0; }
-    else { v0 = Math.min(R[0].vmax * c.vf, (c.tp ? net.tcap(c.tp, c.tp.len + c.s - R[0].c0) : net.capAt(R[0], c.s)) * c.cf); i = 0; base = 0; s0 = c.s; }
+    if (T0) { v0 = Math.min((K0 !== null ? net.tcap(K0, c.ku + c.u) : net.tcap(T0, c.u)) * c.cf, Math.max(T0.A.vmax, T0.B.vmax) * c.vf); i = 1; base = T0.len - c.u; s0 = R[1].c0; }
+    else { v0 = Math.min(R[0].vmax * c.vf, (K0 !== null ? net.tcap(K0, c.ku + c.s - R[0].c0) : c.tp ? net.tcap(c.tp, c.tp.len + c.s - R[0].c0) : net.capAt(R[0], c.s)) * c.cf); i = 0; base = 0; s0 = c.s; }
     if (pan) v0 *= 1.42;   // chi scappa non guarda i limiti
     if (vF >= 0) v0 = Math.min(v0, vF);
     if (c.vtop) v0 = Math.min(v0, c.vtop * (pan ? 1.35 : 1));   // in bici non si va più forte delle gambe
     const H = c.v * c.v / 3 + 18, fr2 = c.fre * 2, vfk = c.vf * (pan ? 1.42 : 1), cfk = c.cf * (pan ? 1.16 : 1); if (c.dest) c.dleft = 1e9;
-    for (let n = 0; n < 6; n++) {
+    let fatta = K0 !== null ? K0.T2 : null; for (let n = 0; n < 6; n++) {
       const A = R[i]; if (!A) break;
       if (base > 0) v0 = Math.min(v0, Math.sqrt((A.vmax * vfk) ** 2 + fr2 * base));
       for (const q of A.ctl) {
@@ -899,8 +912,10 @@ export class Traffic {
       }
       if (c.dest && A === c.dest.A) { const fq = base + c.dest.s - s0; if (fq > -1.5) { stopD = Math.min(stopD, fq); c.dleft = fq; } }   // mandato qui: ci si ferma
       const B = R[i + 1], Dl = base + A.L - A.c1 - s0; if (!B || Dl > H + 10) break;
-      const T = net.turn(A, B), dt0 = Dl - T.p0, vt = (dt0 > 0 ? T.C.V[0] : net.tcap(T, -Dl)) * cfk, vb = net.capAt(B, B.c0 + T.p1) * cfk;
-      v0 = Math.min(v0, Math.sqrt(vt * vt + fr2 * Math.max(0, dt0)), Math.sqrt(vb * vb + fr2 * Math.max(0, Dl + T.len + T.p1)));   // si rallenta prima della curva, non dentro
+      const T = net.turn(A, B); if (T !== fatta) {   // (fatta: la seconda svolta di una curva sola, a cavallo di un tratto corto, già contata)
+        const Q = this.curvaDa(R, i), dt0 = Dl - Q.p0, vt = (dt0 > 0 ? Q.C.V[0] : net.tcap(Q, -Dl)) * cfk, vb = net.capAt(Q.B, Q.B.c0 + Q.p1) * cfk; if (Q !== T) fatta = Q.T2;
+        v0 = Math.min(v0, Math.sqrt(vt * vt + fr2 * Math.max(0, dt0)), Math.sqrt(vb * vb + fr2 * Math.max(0, Dl + Q.len + Q.p1)));   // si rallenta prima della curva, non dentro
+      }
       if (!c.call && !pan && T.n.junc) { const ce = this.cede(T); if (ce) { const vg = ce === 2 ? 6.2 + 1.6 * c.ind : 8 + 2 * c.ind; v0 = Math.min(v0, Math.sqrt(vg * vg + fr2 * Math.max(0, Dl - c.L / 2 - 4))); } }   // chi deve cedere rallenta un poco e guarda (gt72)
       if (T.n.junc && c.commit !== A.id && c.cm2 !== A.id && Dl < H) {
         const ln = net.linea(A); if (!this.go(c, i, Dl)) { const q = Dl - c.L / 2 - 0.4, d = q > ln ? q - ln : c.v < 0.6 && q > -0.3 ? 0 : q; if (d < stopD) { stopD = d; red = this._red; } break; }
