@@ -12,7 +12,7 @@ export const FARI = { auto: 'Fari automatici', on: 'Fari accesi', off: 'Fari spe
 
 export class Controller {
   constructor(joy, H) {
-    this.J = joy; this.H = H; this.p = null; this.k = ''; this.kT = 0; this.zT = 0; this.l3 = ''; this.suona = false; this.nos = false; this.cur = ''; this.ult = ''; this.radio = false; this.vT = 0;
+    this.J = joy; this.H = H; this.p = null; this.k = ''; this.kT = 0; this.l3 = ''; this.suona = false; this.nos = false; this.cur = ''; this.ult = ''; this.radio = false; this.vT = 0;
     // il primo dito sullo schermo riporta i pulsanti e le zone di tocco; il mouse e la tastiera i loro suggerimenti (main.js per i tasti)
     addEventListener('touchstart', () => this.via(2), { passive: true, capture: true }); addEventListener('mousedown', () => this.via(0), true); addEventListener('wheel', () => this.via(0), { passive: true, capture: true });
     if (H.isTouch) document.addEventListener('visibilitychange', () => { if (!document.hidden && H.CMD().pad) this.sveglio(true); });
@@ -48,15 +48,7 @@ export class Controller {
     const J = this.J, H = this.H; if (!$('#loading').classList.contains('done')) return; const st = (r) => (r.su || r.sx ? -1 : r.giu || r.dx ? 1 : 0), d = st(this.croce(J.r)); if (d && d !== st(this.croce(J.q))) H.inizioSel(d);
     if (J.premuto('conferma')) { H.inizioOk(); this.audio(); } else if (J.premuto('indietro')) H.inizioNo();
   }
-  // la levetta sposta la mappa sotto il mirino al centro, il tasto di conferma sceglie il punto e poi ci porta (come Invio)
-  mappa(dt) {
-    const J = this.J, H = this.H, M = H.MAP(), tasto = (code) => H.mapKey({ code, preventDefault() {} }), x = piu(J.r.lx, J.r.rx), y = piu(J.r.ly, J.r.ry); H.mapMira(true);
-    if (Math.hypot(x, y) > 0.05) { M.x += x * dt * 620 / M.s; M.z += y * dt * 620 / M.s; H.mapVia(); H.mapDraw(); }
-    const z = J.tenuto('zoomPiu') ? 1 : J.tenuto('zoomMeno') ? -1 : 0; this.zT = z ? this.zT + dt : 0; if (z && this.zT > 0.35) H.mapZoom(1 + z * dt * 1.8);   // tenuto, continua
-    const r = J.r, q = J.q; for (const [k, c] of [['su', 'ArrowUp'], ['giu', 'ArrowDown'], ['sx', 'ArrowLeft'], ['dx', 'ArrowRight']]) if (r[k] && !q[k]) tasto(c);
-    for (const [a, c] of [['zoomPiu', 'Equal'], ['zoomMeno', 'Minus'], ['centra', 'KeyC'], ['togli', 'Delete'], ['filtro', 'KeyF'], ['conferma', 'Enter'], ['indietro', 'Escape']]) if (J.premuto(a)) { tasto(c); if (!M.open) return; }
-    if (J.premuto('chiudi')) H.mapClose();
-  }
+  mappa(dt) { this.H.MAP().joypad(this.J, dt); }   // (gt73) js/mappone.js
   negozio(dt, ctx) {
     const J = this.J, H = this.H, f = ctx === 'officina' ? H.svKey : (e) => H.MENU().key(e), manda = (code) => f({ code, repeat: false, preventDefault() {} }); this.direzione(dt, manda);
     const gira = ctx === 'negozio' && (J.tenuto('prec') ? 'KeyQ' : J.tenuto('succ') ? 'KeyE' : ''); this.gT = gira ? (this.gT || 0) - dt : 0;   // davanti allo specchio i dorsali girano la persona, tenuti continuano

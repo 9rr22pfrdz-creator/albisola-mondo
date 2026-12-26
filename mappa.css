@@ -1,0 +1,53 @@
+/* Mappa a tutto schermo (gt73, js/mappone.js). La mappa 3D sta sulla tela del gioco, sotto; qui cursore, scheda, menu a sinistra, comandi a destra.
+   Stessi colori del menu di pausa: notte per i pannelli, giallo per la scelta. --t: lato di un'icona della colonnina */
+#map{position:fixed;inset:0;z-index:20;touch-action:none;color:var(--smalto);font-family:var(--testo);overflow:hidden;-webkit-user-select:none;user-select:none;--t:46px}
+#map button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+#map button:disabled{opacity:.4;cursor:default}
+body.mappa #hud,body.mappa #info,body.mappa #topbtns,body.mappa #touch,body.mappa #radio,body.mappa #actBox,body.mappa #actRes,body.mappa #xhair,body.mappa #vign,body.mappa #dead{visibility:hidden}
+#mapC{position:absolute;inset:0;width:100%;height:100%;cursor:none;touch-action:none}
+#mapSic{position:absolute;top:calc(var(--sT) + 8px);right:calc(var(--sR) + 8px);bottom:calc(var(--sB) + 8px);left:calc(var(--sL) + 8px);pointer-events:none;visibility:hidden}
+#mapAttesa{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin-top:-70px;font:600 20px/1 var(--titoli);background:var(--notte);border-radius:6px;padding:14px 20px;pointer-events:none}
+#map.attesa{background:#1f5d86}#map.attesa #mapAttesa{display:block}
+
+/* cursore: un cerchio spezzato in quattro archi; il puntino dice dov'è davvero il mouse */
+#mapMira{position:absolute;left:-28px;top:-28px;width:56px;height:56px;pointer-events:none}#mapMira.hide{display:none}
+#mapMira svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 1.5px var(--notte)) drop-shadow(0 1px 2px rgba(8,18,38,.8));transform:scale(.62);transition:transform .14s ease-out}
+#mapMira g{stroke:#fff;stroke-width:4.6;stroke-linecap:round}#mapMira.su svg{transform:scale(1) rotate(45deg)}#mapMira.su g{stroke-width:3.6}
+#mapDito{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px var(--notte);pointer-events:none}
+@media (prefers-reduced-motion:reduce){#mapMira svg{transition:none}}
+
+/* scheda */
+#mapScheda{position:absolute;left:0;top:0;box-sizing:border-box;width:max-content;min-width:150px;max-width:min(270px,58vw);background:var(--notte);border-radius:6px;padding:10px 14px 11px;box-shadow:0 3px 14px rgba(8,18,38,.45);pointer-events:none}
+#mapScheda.hide{display:block;visibility:hidden}#mapScheda.fissa{min-width:196px}#mapScheda.fissa button{pointer-events:auto}
+#mapScheda b{display:block;font:600 18px/1.2 var(--titoli);overflow-wrap:anywhere}#mapScheda small{display:block;font-size:13px;line-height:1.35;color:var(--spento);margin-top:2px}
+#mapScheda p{margin:7px 0 0;font:600 15px/1.25 var(--cifre);color:var(--giallo)}
+#mapScheda .mAz{display:flex;gap:6px;margin-top:10px}#mapScheda .gbtn{font:600 15px/1 var(--titoli);min-height:44px;color:var(--notte);background:var(--giallo);padding:0 16px;flex:1;white-space:nowrap}
+#mapScheda .gbtn.b2{background:rgba(243,241,234,.1);color:var(--smalto)}#mapScheda .gbtn[aria-label]{flex:none;width:46px;padding:0;font-size:20px}#mapScheda .gbtn.dev{box-shadow:inset 0 0 0 2px var(--cielo);color:var(--cielo)}
+
+/* menu a sinistra: colonnina di icone (due file se lo schermo è basso) e pannello */
+#mapMenu{position:absolute;left:calc(var(--sL) + 10px);top:calc(var(--sT) + 10px);bottom:calc(var(--sB) + 10px);display:flex;gap:6px;align-items:flex-start;pointer-events:none}
+#mapMenu>*{pointer-events:auto}
+#mapCat{flex:none;max-height:100%;height:100%;display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,var(--t));grid-auto-columns:var(--t);align-content:start;gap:4px;pointer-events:none}
+#mapCat button{pointer-events:auto;width:var(--t);height:var(--t);border-radius:6px;background:var(--lastra);font-size:24px;display:flex;align-items:center;justify-content:center}
+#mapCat button.on{background:var(--giallo);color:var(--notte)}#mapCat button.qui{background:var(--smalto);color:var(--notte)}
+#mapPan{display:flex;flex-direction:column;width:288px;max-height:100%;background:var(--notte);border-radius:6px;overflow:hidden;box-shadow:0 3px 14px rgba(8,18,38,.4)}#mapPan.hide{display:none}
+#mapPan header{flex:none;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 14px 0 16px;border-bottom:1px solid var(--filo)}#mapPan header b{flex:1;font:600 18px/1.1 var(--titoli)}
+#map #mapInd{display:none;width:44px;height:44px;margin-left:-14px;font-size:21px}#mapPan.posti #mapInd{display:block}
+#mapPan em{font:600 16px/1 var(--cifre);font-style:normal;color:var(--spento);white-space:nowrap}
+#mapVoci{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 0;scrollbar-width:thin;scrollbar-color:var(--filo-2) transparent}
+#map #mapVoci button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;text-align:left;padding:5px 14px 5px 16px;font:500 16px/1.2 var(--titoli)}
+#mapVoci button>.ico{font-size:21px}#mapVoci button>em~.ico{font-size:15px;opacity:.5;margin:0 -4px 0 -5px}#mapVoci span{flex:1;min-width:0}#mapVoci small{display:block;font:600 14px/1.25 var(--cifre);color:var(--giallo)}
+#map #mapVoci button.on{background:var(--giallo);color:var(--notte)}#mapVoci button.on em,#mapVoci button.on small{color:var(--notte)}
+#map #mapPill{flex:none;display:flex;align-items:center;gap:10px;min-height:var(--t);border-radius:6px;padding:0 14px 0 16px;background:var(--smalto);color:var(--notte);font:600 16px/1 var(--titoli);white-space:nowrap}#map #mapPill.hide{display:none}#mapPill .ico{font-size:17px;pointer-events:auto}
+
+/* scala, comandi in uso, pulsanti per il dito */
+#mapScala{position:absolute;left:0;bottom:calc(var(--sB) + 12px);display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none;font:700 14px/1 var(--cifre);text-shadow:0 0 3px var(--notte),0 1px 2px var(--notte)}
+#mapScala b{font-weight:700}#mapScala i{height:5px;border:2px solid #fff;border-top:0;box-sizing:border-box;filter:drop-shadow(0 0 1.5px var(--notte))}
+#mapCom{position:absolute;right:calc(var(--sR) + 12px);bottom:calc(var(--sB) + 12px);display:flex;flex-direction:column;align-items:stretch;background:var(--lastra);border-radius:6px;padding:6px 4px;font:500 15px/1 var(--titoli)}#mapCom:empty{display:none}
+#mapCom button{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-height:28px;padding:0 10px;border-radius:4px;white-space:nowrap}#mapCom span{margin-right:6px}#mapCom .tasto{font-size:13px;min-width:1.35em}#mapCom .dev{color:var(--cielo)}
+#mapTasti{position:absolute;right:calc(var(--sR) + 10px);top:calc(var(--sT) + 10px);bottom:calc(var(--sB) + 10px);display:flex;flex-direction:column;gap:6px;pointer-events:none}#mapTasti:empty{display:none}
+#mapTasti button{pointer-events:auto;flex:none;width:46px;height:46px;border-radius:6px;background:var(--lastra);font-size:23px;display:flex;align-items:center;justify-content:center}#mapTasti button:first-child{margin-bottom:auto}
+@media (max-width:900px),(max-height:480px){#map{--t:44px}#mapPan{width:min(256px,46vw)}#mapScheda{max-width:min(240px,46vw);padding:8px 12px 9px}#mapScheda b{font-size:16px}#mapScheda .mAz{margin-top:8px}#mapTasti button{width:44px;height:44px}#mapTasti{gap:5px}
+  #mapCom{font-size:13px;padding:4px 2px}#mapCom button{min-height:22px;padding:0 7px}#mapCom .tasto{font-size:11px}#mapPan header{min-height:44px}#map #mapVoci button{min-height:44px;font-size:15px}}
+@media (pointer:coarse){#map #mapVoci button{min-height:44px}}
+@media (hover:hover){#mapCat button:not(.on):not(.qui):hover,#mapTasti button:hover,#mapCom button:not(:disabled):hover{background:var(--cobalto)}#mapVoci button:not(.on):hover{background:rgba(143,185,255,.18)}#map #mapInd:hover{color:var(--giallo)}}

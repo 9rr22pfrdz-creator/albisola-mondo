@@ -20,7 +20,7 @@ import { ballo, Spinta } from './urti.js?v=gt72'; import { molle } from './molle
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti } from './damage.js?v=gt72';
 import { Provini, campione } from './provini.js?v=gt72';
 import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt72'; import { Cappotto } from './cappotto.js?v=gt72';
-import { Mappe3D } from './mappe3d.js?v=gt72'; import { Scalda } from './scalda.js?v=gt72'; import * as LAV from './lavori.js?v=gt72';
+import { Mappe3D } from './mappe3d.js?v=gt72'; import { Mappone } from './mappone.js?v=gt72'; import { Scalda } from './scalda.js?v=gt72'; import * as LAV from './lavori.js?v=gt72';
 import { passoUniti } from './uniti.js?v=gt72';   // il tempo del fotogramma e i lavori a tappe (gt67)
 import { FX, Flames } from './fx.js?v=gt72';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, fmtTime, Help, Banner } from './hud.js?v=gt72';
@@ -52,11 +52,11 @@ import { Interior } from './interior.js?v=gt72';
 import { Heist } from './heist.js?v=gt72';
 import { holdItem, dropItem, sipArm } from './rooms.js?v=gt72';
 import { ShopMenu } from './shopmenu.js?v=gt72';
-import { MENUS, GUNP, GUNSUB, AMMON, KINDN, foodList } from './menus.js?v=gt72';
-import { dealDesk, dealerCard, saloni, saloniLusso } from './dealer.js?v=gt72';
-import { normWardrobe, modaInfo, modaType } from './clothes.js?v=gt72';
-import { SALONN, salonKind, salonInfo } from './salon.js?v=gt72';
-import { homeLines, sellPrice, SIZEN, wakeHour } from './home.js?v=gt72';
+import { MENUS, KINDN } from './menus.js?v=gt72';
+import { dealDesk, saloni, saloniLusso } from './dealer.js?v=gt72';
+import { normWardrobe, modaType } from './clothes.js?v=gt72';
+import { SALONN, salonKind } from './salon.js?v=gt72';
+import { sellPrice, SIZEN, wakeHour } from './home.js?v=gt72';
 import { MapView } from './mapview.js?v=gt72';
 import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt72';
 import { NavFX } from './navfx.js?v=gt72';
@@ -65,7 +65,7 @@ import { Ombre, pendenza } from './ombre.js?v=gt72';
 import { Activities } from './activities.js?v=gt72';
 import { Stunts } from './stunts.js?v=gt72';
 import { Ceramics } from './ceramics.js?v=gt72';
-import { Sfide, FILTRI, PRONTE as SFIDE_PRONTE } from './sfide.js?v=gt72';   // (gt71) sfide e modalità foto
+import { Sfide } from './sfide.js?v=gt72';   // (gt71) sfide e modalità foto
 import { Segni } from './segni.js?v=gt72';
 import { Foto } from './foto.js?v=gt72';
 import { leggiLontano } from './lontano.js?v=gt72';
@@ -1312,7 +1312,7 @@ addEventListener('keydown', (e) => {
   if (SV.st) { svKey(e); return; }   // in officina i tasti vanno al menu dei servizi
   if (MENU.open) { MENU.key(e); return; }   // al bancone di un negozio i tasti vanno al menu
   if (SVI.cam && !MAP.open && e.code !== 'Escape' && e.code !== 'KeyM') { if (SVI.tasto(e.code, true)) e.preventDefault(); return; }   // camera libera (modalità sviluppatore)
-  if (MAP.open) { mapKey(e); return; }   // mappa grande aperta: Esc o M la chiudono, frecce e +/− la muovono
+  if (MAP.open) { MAP.tasto(e); return; }   // mappa grande aperta: i tasti vanno a lei
   if (e.code === 'KeyP' && FOTO.pronta) { fotoTasto(); return; }
   K[e.code] = true;
   if (e.code === 'KeyC') cycleCam();
@@ -1538,7 +1538,7 @@ async function enableTilt() {
 // premuto, sempre per nome dell'azione: readPad() è null finché il controller non sta comandando il gioco (menu aperti, nessuno collegato)
 const JOY = new Joy(() => OPT), RUOTA = new Ruota({ arm: ARM, scatto: () => PAD.evento('scatto') });
 const PAD = new Controller(JOY, { isTouch, ST, SV, VOL, LIFE, INT, ARM, ORDER, BOARD, get RADIO() { return RADIO; }, RUOTA, audio, car, svKey, flash: (t) => flash(t), CMD: () => CMD, PAUSA: () => PAUSA, MAP: () => MAP, MENU: () => MENU, SVI: () => SVI, ACT: () => ACT, FOTO: () => FOTO, fotoVai: () => fotoTasto(), NOW: () => NOW, veicolo: () => VEHICLES[NOW.veh],
-  toggleMenu, toggleFoot, cycleCam, resetCar, hornSet, mapOpen, mapClose, mapKey, mapVia, mapDraw, mapZoom, mapMira: (v) => mapMira(v), radioApri: (on) => radioMostra(on), radioRiprova: () => { if (!RADIO.on && !OPT.radioOff) radioAutostart(); }, repClose: () => repClose(), miraVia: () => { if (TAIM.on) aimOff(); }, fari: () => fariGira(),
+  toggleMenu, toggleFoot, cycleCam, resetCar, hornSet, mapOpen, radioApri: (on) => radioMostra(on), radioRiprova: () => { if (!RADIO.on && !OPT.radioOff) radioAutostart(); }, repClose: () => repClose(), miraVia: () => { if (TAIM.on) aimOff(); }, fari: () => fariGira(),
   mezzo: () => { MENU.tasti(); OFF.tasti(); },   // è cambiato chi comanda: i tasti scritti al banco e in officina
   inizioSel: (d) => inizioSel(inizioI + d), inizioOk: () => inizioBtn()[inizioI].click(), inizioNo: () => { if (!$('#stConf').classList.contains('hide')) inizioConf(false); } });
 const readPad = () => PAD.p, padTick = (dt) => PAD.passo(dt);
@@ -1722,44 +1722,17 @@ const opzioni = () => [
 ].filter(Boolean);
 let QSCELTA = OPT.q;
 
-// ---------------- mappa grande: la mappa 3D (js/mappa3d.js), nomi delle vie e delle zone,
-// punti d'interesse, percorso del navigatore. Si apre toccando la minimappa o con M; si chiude con Esc, M o ✕. Si trascina,
-// si ingrandisce con due dita, la rotella o + e −. Toccando un punto: «Portami qui» ti ci guida; in modalità sviluppatore «Vai qui» ti ci porta subito.
-const MAP = { s: 1, x: 0, z: 0, pin: null, sel: null, hits: [], ptrs: new Map(), moved: 0, open: false };
-function mapOpen() {
-  const [px, pz] = navPos();
-  MAP.x = px; MAP.z = pz; MAP.s = 0.5; MAP.pin = null; MAP.open = true; mapSel(null);
-  if (NAV.dest) mapFit(px, pz, NAV.dest.x, NAV.dest.z);
-  mapTela(); $('#map').classList.remove('hide'); $('#mapList').classList.add('hide'); ST.paused = true; mapBar(); mapDraw();
-}
-const mapTela = () => { if (MAP.open && M3.pronta) M3.apri(true); $('#map').classList.toggle('tela', M3.pronta); document.body.classList.toggle('mappa', MAP.open && M3.pronta); };   // (gt73) mappa 3D sulla tela del gioco: lo schermo di gioco si nasconde
-function mapClose() { MAP.open = false; M3.chiudi(); mapTela(); mapSel(null); $('#map').classList.add('hide'); $('#mapMira').classList.add('hide'); ST.paused = false; if (MAP.dalMenu) { MAP.dalMenu = false; PAUSA.tieni = true; toggleMenu(true); } }   // aperta dal menu: si torna lì, sulla stessa sezione
-// inquadra due punti e, se c'è, tutto il percorso, lasciando libere la barra in alto e quella in basso
-function mapFit(ax, az, bx, bz) {
-  const cv = $('#mapC'), W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
-  let x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), z0 = Math.min(az, bz), z1 = Math.max(az, bz);
-  if (NAV.R) { const P = NAV.R.P; for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); } }
-  const top = 64, bot = 84, side = 70;
-  if (M3.pronta) { M3.inquadra(MAP, W, H, NAV.R ? [ax, az, bx, bz, ...NAV.R.P] : [ax, az, bx, bz], [top + 12, side, bot + 12, side]); return; }
-  MAP.s = clamp(Math.min((W - 2 * side) / (x1 - x0 + 1), (H - top - bot) / (z1 - z0 + 1)), 0.06, 1.6);
-  MAP.x = (x0 + x1) / 2; MAP.z = (z0 + z1) / 2 + (bot - top) / 2 / MAP.s;
-}
-const legendaSi = (k) => k === 'auto' || k === 'dest' || SFIDE.passa({ k });   // (gt71) nella legenda e sulla mappa quello che il filtro lascia
-function mapFiltro() { SFIDE.filtro = FILTRI[(FILTRI.findIndex((q) => q[0] === SFIDE.filtro) + 1) % FILTRI.length][0]; POIM.t = -1e9; mapSel(null); mapBar(); mapDraw(); }
-function mapBar() {
-  { const t = CMD.pad ? (JOY.scritta('filtro', 'mappa') || {}).testo : isTouch ? '' : 'F'; $('#mapFil').textContent = FILTRI.find((q) => q[0] === SFIDE.filtro)[1] + (t ? ` [${t}]` : ''); }
-  for (const e of $('#mapLeg').children) e.hidden = !legendaSi(e.dataset.k);
-  $('#mapFil').classList.toggle('on', !!SFIDE.filtro);
-  const p = !!MAP.pin; $('#mapNav').disabled = !p; $('#mapGo').disabled = !p; $('#mapDest').classList.toggle('on', !$('#mapList').classList.contains('hide')); $('#mapUn').classList.toggle('hide', !NAV.dest);
-  $('#mapHint').textContent = MAP.sel ? MAP.sel.n : p ? 'Punto scelto' : NAV.dest ? 'Verso ' + NAV.dest.n : 'Tocca un punto della mappa';
-}
-// ingrandisce tenendo fermo il punto sotto (mx, my) sullo schermo
-function mapZoom(f, mx, my) {
-  const cv = $('#mapC'), W = cv.clientWidth, H = cv.clientHeight; if (mx === undefined) { mx = W / 2; my = H / 2; }
-  if (M3.pronta) { M3.zoom(MAP, W, H, clamp(MAP.s * f, 0.05, 6) / MAP.s, mx, my); mapDraw(); return; }
-  const wx = MAP.x + (mx - W / 2) / MAP.s, wz = MAP.z + (my - H / 2) / MAP.s;
-  MAP.s = clamp(MAP.s * f, 0.05, 4); MAP.x = wx - (mx - W / 2) / MAP.s; MAP.z = wz - (my - H / 2) / MAP.s; mapDraw();
-}
+// ---------------- mappa grande (gt73): tutto in js/mappone.js. Si apre con M, toccando la minimappa, dal menu di pausa; qui solo quello che le serve del gioco
+const MAP = new Mappone($('#map'), { isTouch, OPT, JOY, meta, ZONES, places: meta.places, M3: () => M3, NAV: () => NAV, ACT: () => ACT, CMD: () => CMD, poi: () => poiAll(), pos: () => navPos(), zona: (x, z) => zoneAt(ZONES, x, z), dev: () => !!OPT.dev, gara: () => ACT.busy(), passaggi: () => ACT.blips().concat(SFIDE.blips()),
+  veicoli: () => { const L = LEFT.filter((o) => o.call > performance.now() && !VEHICLES[o.M.veh].hero).map((o) => ({ x: o.x, z: o.z, n: VEHICLES[o.M.veh].n, call: true })), m = myCar(); if (m) L.unshift(m); return L; },
+  raccolte: () => { const L = []; for (const o of PICK.spots.values()) if (o.kind !== 'health' && PICK.live(o)) { const k = pickIcon(o.kind); L.push({ k, x: o.x, z: o.z, n: k === 'arma' ? ARMS[o.kind].n : 'Giubbotto antiproiettile' }); } return L; },   // armi e giubbotti, dove il mondo è caricato
+  alto: () => OPT.mappa3d === 'alto', inclina: () => optSet('mappa3d')(OPT.mappa3d === 'alto' ? 'inclinata' : 'alto'), navTo: (x, z, n) => navSet(x, z, n), navClear: () => navClear(), flash: (t) => flash(t), chiudi: () => mapClose(), padVia: (m) => PAD.via(m),
+  tele: (x, z) => { MAP.dalMenu = false; mapClose(); SVI.vai({ x, z, n: 'Teletrasporto…' }, ST.mode === 'foot' ? 'piedi' : 'auto'); },
+  chiusa: (dalMenu) => { ST.paused = false; if (dalMenu) { PAUSA.tieni = true; toggleMenu(true); } } });   // aperta dal menu: si torna lì, sulla stessa sezione
+function mapOpen(cat) { ST.paused = true; MAP.apri(typeof cat === 'string' ? cat : ''); }
+function mapClose() { MAP.chiudi(); }
+$('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
+$('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
 // punti d'interesse: i negozi in cui si entra (data/negozi.json; bar e ristoranti per primi, così le altre icone ci stanno sopra),
 // officine e gommisti, armerie, pronto soccorso, farmacie, distributori. t: il tipo (Pizzeria, Barbiere, Concessionario di moto…);
 // food: il tipo di locale, che dà il listino (js/menus.js, lo stesso del menu al bancone); d: la porta (schede della mappa)
@@ -1768,35 +1741,33 @@ const SHOPP = DOORS.filter((d) => d.c !== 'armi' && d.c !== 'casa').sort((a, b) 
   const t = d.c === 'bar' || d.c === 'cibo' ? KINDN[d.k] || (d.c === 'bar' ? 'Bar' : 'Ristorante') : d.c === 'moda' ? modaType(d) : d.c === 'cura' ? SALONN[salonKind(d)] : d.k === 'motorcycle' ? 'Concessionario di moto' : 'Concessionario di auto';
   return { k, x: d.x, z: d.z, n: d.n || t, t, d, food: d.k };
 });
-// per tipo, una sola tabella per mappe, legenda e navigatore: n il nome nella legenda, near la voce del navigatore. Mappa grande:
-// da che ingrandimento si vede (s), da quale ha il nome sotto (lab; con le icone piccole che crescono con lo zoom: sm).
-// Minimappa: entro che distanza (far; 0: quanto la minimappa) e se fuori resta al bordo (edge)
+// per tipo: near la voce nel menu di pausa; minimappa: entro che distanza (far; 0: quanto la minimappa) e se fuori resta al bordo (edge); sm: segno piccolo
 const POIV = {
-  officina: { n: 'Officina', near: 'Officina più vicina', s: 0, lab: 1.2, far: 650, edge: 1 },
-  armeria: { n: 'Armeria', near: 'Armeria più vicina', s: 0, lab: 1.2, far: 650, edge: 1 },
-  bar: { n: 'Bar', near: 'Bar più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
-  cibo: { n: 'Ristorante', near: 'Ristorante più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
-  moda: { n: 'Vestiti', near: 'Negozio di vestiti più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
-  cura: { n: 'Parrucchiere', near: 'Parrucchiere più vicino', s: 0.6, lab: 2, far: 120, sm: 1 },
-  conc: { n: 'Concessionario', near: 'Concessionario più vicino', s: 0.25, lab: 1.5, far: 400 },
-  concm: { n: 'Concessionario di moto', near: 'Concessionario di moto più vicino', s: 0.25, lab: 1.5, far: 400 },
-  ps: { n: 'Pronto soccorso', near: 'Pronto soccorso', s: 0, lab: 1.2, far: 1e9, edge: 1 },
-  farmacia: { n: 'Farmacia', near: 'Farmacia più vicina', s: 0.12, lab: 99, far: 0 },
-  benzina: { n: 'Distributore', near: 'Distributore più vicino', s: 0.12, lab: 99, far: 0 },
-  gara: { n: 'Gara', near: 'Gara più vicina', s: 0, lab: 1.2, far: 500, edge: 1 },
-  ricettatore: { n: 'Ricettatore', near: 'Il Ricettatore', s: 0, lab: 1.0, far: 650, edge: 1 },
-  porto: { n: 'Barche', near: 'Barche più vicine', s: 0, lab: 1.2, far: 650, edge: 1 },
-  idro: { n: 'Idrovolante', near: 'L\'idrovolante', s: 0, lab: 1.0, far: 1e9, edge: 1 },
-  pista: { n: 'Campo di volo', near: 'Campo di volo più vicino', s: 0, lab: 1.0, far: 1e9, edge: 1 },   // (gt59 campo)
-  eliporto: { n: 'Eliporto', near: 'Eliporto più vicino', s: 0, lab: 1.2, far: 900, edge: 1 },
-  casa: { n: 'Casa tua', near: 'Casa tua più vicina', s: 0, lab: 1.2, far: 1e9, edge: 1 },
-  vendesi: { n: 'Casa in vendita', near: 'Casa in vendita più vicina', s: 0.2, lab: 1.5, far: 300 },
-  velox: { n: 'Autovelox', near: 'Autovelox trovato più vicino', s: 0.12, lab: 1.2, far: 300 },   // (gt71) le sfide: js/sfide.js
-  anelli: { n: 'Anelli in volo', near: 'Anelli in volo più vicini', s: 0, lab: 1.0, far: 900, edge: 1 },
-  lanci: { n: 'Lancio di precisione', near: 'Lancio di precisione più vicino', s: 0, lab: 1.0, far: 900, edge: 1 },
+  officina: { near: 'Officina più vicina', far: 650, edge: 1 },
+  armeria: { near: 'Armeria più vicina', far: 650, edge: 1 },
+  bar: { near: 'Bar più vicino', far: 120, sm: 1 },
+  cibo: { near: 'Ristorante più vicino', far: 120, sm: 1 },
+  moda: { near: 'Negozio di vestiti più vicino', far: 120, sm: 1 },
+  cura: { near: 'Parrucchiere più vicino', far: 120, sm: 1 },
+  conc: { near: 'Concessionario più vicino', far: 400 },
+  concm: { near: 'Concessionario di moto più vicino', far: 400 },
+  ps: { near: 'Pronto soccorso', far: 1e9, edge: 1 },
+  farmacia: { near: 'Farmacia più vicina', far: 0 },
+  benzina: { near: 'Distributore più vicino', far: 0 },
+  gara: { near: 'Gara più vicina', far: 500, edge: 1 },
+  ricettatore: { near: 'Il Ricettatore', far: 650, edge: 1 },
+  porto: { near: 'Barche più vicine', far: 650, edge: 1 },
+  idro: { near: 'L\'idrovolante', far: 1e9, edge: 1 },
+  pista: { near: 'Campo di volo più vicino', far: 1e9, edge: 1 },   // (gt59 campo)
+  eliporto: { near: 'Eliporto più vicino', far: 900, edge: 1 },
+  casa: { near: 'Casa tua più vicina', far: 1e9, edge: 1 },
+  vendesi: { near: 'Casa in vendita più vicina', far: 300 },
+  velox: { near: 'Autovelox trovato più vicino', far: 300 },   // (gt71) le sfide: js/sfide.js
+  anelli: { near: 'Anelli in volo più vicini', far: 900, edge: 1 },
+  lanci: { near: 'Lancio di precisione più vicino', far: 900, edge: 1 },
 };
 // (gt67) la minimappa si ridisegna venti volte al secondo: l'elenco dei punti (qualche centinaio di oggetti) si rifà ogni mezzo secondo
-const POIM = { t: -1e9, L: null }, poiMini = () => { const t = performance.now(); if (t - POIM.t > 500) { POIM.t = t; POIM.L = poiAll().filter((q) => SFIDE.passa(q)); } return POIM.L; };
+const POIM = { t: -1e9, L: null }, poiMini = () => { const t = performance.now(); if (t - POIM.t > 500) { POIM.t = t; POIM.L = poiAll(); } return POIM.L; };
 function poiAll() {
   const L = SHOPP.slice();
   for (const q of GARS) L.push({ k: 'officina', x: q[0], z: q[1], n: q[3], t: q[2] ? 'Gommista' : 'Officina' });
@@ -1818,210 +1789,7 @@ function myCar() {
   const o = LEFT.find((q) => !q.wreck && VEHICLES[q.M.veh].hero); return o ? { x: o.x, z: o.z, n: 'Maestrale GT' } : null;
 }
 function tuFreccia(c, x, y, a) { c.save(); c.translate(x, y); c.rotate(-a + Math.PI); c.fillStyle = '#e5412d'; c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore(); }
-function mapTilt() { optSet('mappa3d')(OPT.mappa3d === 'alto' ? 'inclinata' : 'alto'); mapDraw(); }   // (gt73) dall'alto o inclinata
-function mapDraw() {
-  const D3 = M3.pronta; if (D3 && !M3.tocca()) return;
-  const cv = $('#mapC'), dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight;
-  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (D3) { c.clearRect(0, 0, W, H); const v = M3.vai(MAP, W, H), R = NAV.R; M3.M.percorso(R ? R.P : null, 0, NAV.dest); M3.grande(); M3.M.scritte(c, v); }
-  else { MAPV.draw(c, { cx: MAP.x, cz: MAP.z, s: MAP.s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() }); }
-  const s = MAP.s, scr = (x, z) => D3 ? M3.v.aSchermo(x, z, []) : [W / 2 + (x - MAP.x) * s, H / 2 + (z - MAP.z) * s], out = (x, y, m = 30) => x < -m || y < -m || x > W + m || y > H + m;
-  const label = (t, x, y, font, col = '#fff') => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(8,12,16,.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
-  // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze. Prima i nomi più
-  // importanti: uno che coprirebbe un altro si salta e torna ingrandendo; si scrivono sopra le icone, che prima li coprivano (gt63). zn.e: posto della scritta se il centro è fuori dal mondo
-  const presi = [], scritta = (t, x, z, font, col, h) => {
-    const [x0, y] = scr(x, z); if (out(x0, y, 80)) return; c.font = font; const w = c.measureText(t).width / 2 + 5;
-    if (presi.some((r) => Math.abs(r[0] - x0) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) return; presi.push([x0, y, w, h, t, font, col]);
-  };
-  for (const zn of ZONES) {   // già in ordine di rango
-    const r = zn.r | 0, show = r === 0 ? s < 0.7 : r === 1 ? s >= 0.1 && s < 1.6 : s >= 0.35 && s < 2.6; if (!show || zn.e === 0) continue;
-    const [x, z] = zn.e || [zn.x, zn.z];
-    scritta(r === 0 ? zn.n.toUpperCase() : zn.n, x, z, r === 0 ? '700 22px "GT Titoli",sans-serif' : r === 1 ? '600 16px "GT Titoli",sans-serif' : '500 14px "GT Titoli",sans-serif', r === 0 ? '#fff' : '#e6eef5', r === 0 ? 12 : 9);
-  }
-  if (s >= 1.1) for (const p of meta.places) if (!ZONES.some((q) => q.n === p.n)) scritta(p.n, p.x, p.z, '500 13px "GT Titoli",sans-serif', '#ffe9b0', 8);
-  // punti d'interesse, col nome da vicino; ognuno si può toccare per la sua scheda (MAP.hits)
-  const ik = s > 0.5 ? 1 : 0.8, hits = MAP.hits = [];
-  const put = (q, x, y, sc) => { poiIcon(c, q.k, x, y, sc); hits.push([x, y, q]); };
-  if (s >= 0.12 && SFIDE.filtro !== 'sfide') for (const o of PICK.spots.values()) {   // raccolte (dove il mondo è caricato, come sulla minimappa)
-    if (!PICK.live(o)) continue; const [x, y] = scr(o.x, o.z); if (out(x, y)) continue;
-    const k = pickIcon(o.kind); put({ k, x: o.x, z: o.z, w: k === 'arma' ? o.kind : '', n: k === 'arma' ? ARMS[o.kind].n : k === 'cuore' ? 'Cuore' : 'Giubbotto antiproiettile' }, x, y, ik * 0.8);
-  }
-  const labs = [];
-  for (const q of poiAll()) {
-    const v = POIV[q.k]; if (s < v.s || !SFIDE.passa(q)) continue;
-    const [x, y] = scr(q.x, q.z); if (out(x, y)) continue; const sc = v.sm ? clamp(0.5 + (s - v.s) * 0.45, 0.5, 0.95) : ik; put(q, x, y, sc);
-    if (s > v.lab) labs.push([v.sm ? 1 : 0, q.n, x, y + 11 + 10 * sc]);
-  }
-  // i nomi dopo le icone, prima quelli dei servizi; un nome che coprirebbe uno già scritto si salta (nei centri i locali sono fitti)
-  for (const q of presi) label(q[4], q[0], q[1], q[5], q[6]);
-  labs.sort((a, b) => a[0] - b[0]); const took = []; c.font = '600 13px "GT Cifre",sans-serif';
-  for (const [, t, x, y] of labs) {
-    const w = c.measureText(t).width / 2 + 4; if (took.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < 14) || presi.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < r[3] + 7)) continue;
-    took.push([x, y, w]); label(t, x, y, '600 13px "GT Cifre",sans-serif', '#ffe08a');
-  }
-  const mc = myCar(); if (mc) { const [x, y] = scr(mc.x, mc.z); put({ k: 'auto', ...mc }, x, y, ik); }
-  for (const o of LEFT) if (o.call > performance.now() && !VEHICLES[o.M.veh].hero) { const [x, y] = scr(o.x, o.z); put({ k: 'auto', x: o.x, z: o.z, n: VEHICLES[o.M.veh].n, call: true }, x, y, ik * 0.85); }
-  if (NAV.dest) { const [x, y] = scr(NAV.dest.x, NAV.dest.z); put({ k: 'dest', x: NAV.dest.x, z: NAV.dest.z, n: NAV.dest.n }, x, y, 1.1); }
-  if (MAP.sel) { const [x, y] = scr(MAP.sel.x, MAP.sel.z); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 15, 0, 7); c.stroke(); }
-  // tu
-  const [px, pz] = navPos(), pa = ST.mode === 'car' ? car.yaw : hero.a;
-  let [sx, sy] = scr(px, pz); tuFreccia(c, sx, sy, pa);
-  if (MAP.pin && !MAP.sel) { [sx, sy] = scr(MAP.pin[0], MAP.pin[1]); c.fillStyle = '#46d778'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy - 18, 10, 0, 7); c.fill(); c.stroke();
-    c.beginPath(); c.moveTo(sx - 6, sy - 12); c.lineTo(sx, sy); c.lineTo(sx + 6, sy - 12); c.fill(); }
-  // scala
-  const m = [20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * s > 70) || 5000, bw = m * s;
-  const sx0 = Math.round($('#mapBar').offsetLeft), sy0 = $('#mapBar').offsetTop + 24;   // in basso a sinistra, alla stessa altezza dei pulsanti
-  c.fillStyle = 'rgba(8,18,38,.78)'; c.fillRect(sx0, sy0 - 4, bw + 16, 28); c.fillStyle = '#f3f1ea'; c.fillRect(sx0 + 8, sy0 + 15, bw, 3); c.fillRect(sx0 + 8, sy0 + 9, 2, 9); c.fillRect(sx0 + 6 + bw, sy0 + 9, 2, 9);
-  c.font = '600 13px "GT Cifre",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', sx0 + 8 + bw / 2, sy0 + 11);
-}
-// elenco delle destinazioni: la tua auto, il servizio più vicino di ogni tipo, poi i luoghi
-function mapListFill() {
-  const el = $('#mapList'); el.textContent = ''; const [px, pz] = navPos();
-  const dist = (q) => Math.hypot(q.x - px, q.z - pz);
-  const head = (t) => { const h = document.createElement('h5'); h.textContent = t; el.appendChild(h); };
-  const add = (k, t, q) => {
-    const b = document.createElement('button'), cv = document.createElement('canvas'); cv.width = cv.height = 56; const cx = cv.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 14, 14, 0.95);
-    // sotto: la distanza, poi il tipo e il nome se non sono già scritti (Pizzeria · Da Gino; niente «Bar» sotto «Bar più vicino»)
-    const has = (a, b) => a.toLowerCase().includes(b.toLowerCase()), more = [];
-    if (q.t && !has(t, q.t) && !(q.n && has(q.n, q.t))) more.push(q.t); if (q.n && !has(t, q.n)) more.push(q.n);
-    const sp = document.createElement('span'); sp.textContent = t; const sm = document.createElement('small'); sm.textContent = [fmtDist(dist(q)), ...more].join(' · ');
-    sp.appendChild(sm); b.append(cv, sp); b.addEventListener('click', () => { $('#mapList').classList.add('hide'); navTo(q.x, q.z, q.n || t); }); el.appendChild(b);
-  };
-  head('Navigatore: dove vuoi andare?');
-  const mc = myCar(); if (mc) add('auto', 'La tua auto', mc);
-  const L = poiAll(), near = (k) => L.filter((q) => q.k === k).sort((a, b) => dist(a) - dist(b))[0];
-  for (const [k, v] of Object.entries(POIV)) { const q = near(k); if (q) add(k, v.near, q); }
-  head('Luoghi');
-  for (const p of meta.places.slice().sort((a, b) => dist(a) - dist(b))) add('luogo', p.n, { x: p.x, z: p.z, n: p.n });
-}
-function navTo(x, z, n) {
-  if (!navSet(x, z, n)) return; const [px, pz] = navPos(); mapFit(px, pz, x, z); MAP.pin = null; mapSel(null); mapBar(); mapDraw();
-}
-// ---------------- schede dei punti sulla mappa: cos'è, cosa offre, quanto costa (i prezzi sono quelli veri del gioco)
 const pickIcon = (kind) => (kind === 'health' ? 'cuore' : kind === 'armor' ? 'giubbotto' : 'arma');
-const WDESC = { bat: 'Per il corpo a corpo.', pistol: 'Precisa, un colpo alla volta.', smg: 'Raffiche veloci, meno precisa.', shotgun: 'Una rosa di pallini: fortissimo da vicino.',
-  grenade: 'Si lanciano e scoppiano dopo due secondi e mezzo.', molotov: 'Si rompono appena toccano e lasciano fuoco.', rocket: 'Razzi che fanno saltare anche i veicoli.' };
-const euro = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
-function poiInfo(q) {
-  const [px, pz] = navPos(), zn = zoneAt(ZONES, q.x, q.z), BACKT = 'Torna al suo posto due minuti e mezzo dopo la raccolta.';
-  const where = fmtDist(Math.hypot(q.x - px, q.z - pz)) + ' da te' + (zn ? ' · ' + zn.name + (zn.town ? ', ' + zn.town : '') : '');
-  const foot = 'Si prende a piedi passandoci sopra';
-  let ty = q.t || '', L = [], P = null;
-  if (q.k === 'officina') L = ['Ci entri col veicolo dal portone aperto e ti fermi sul ponte sollevatore: si apre il menu.',
-    'Elabora: motore, turbina, NOS, cambio, assetto, gomme, freni, peso e aspetto. Prezzi secondo il veicolo; tornando di serie ti ridanno metà.',
-    'Ripara: il prezzo dipende dal danno (carrozzeria, pezzi, fari, fumo e fuoco).', 'Rivernicia: 40 €, scegli il colore.',
-    `Registra a tuo nome: 60 € scooter e moto, 120 € auto, 200 € mezzi grandi. Poi te lo fai portare dal menu, sezione Garage (fino a ${GAR_MAX} veicoli).`];
-  else if (q.k === 'armeria') L = ['Ci entri a piedi dalla porta a vetri: al bancone l\'armiere ti mostra la merce.',
-    'Armi: ' + Object.keys(GUNP).map((k) => ARMS[k].n + ' ' + euro(GUNP[k][0])).join(', ') + '.',
-    'Munizioni per le armi che hai: ' + Object.keys(GUNP).filter((k) => GUNP[k][1]).map((k) => AMMON[k].toLowerCase() + ' ' + euro(GUNP[k][1])).join(', ') + '.',
-    'Giubbotto antiproiettile: fino a 120 €, secondo quanto è consumato il tuo.', 'Ti compra anche le armi che hai, a circa un terzo del prezzo da nuove.'];
-  else if (q.k === 'bar' || q.k === 'cibo') {   // il listino è quello del menu al bancone
-    L = ['Ci entri a piedi dalla porta a vetri: al bancone ordini da mangiare e da bere.', 'Mangiando e bevendo recuperi la salute scritta nel listino, fino al massimo; se sei già in forma non puoi ordinare.'];
-    P = foodList(q.food).map(([t, p, h]) => [t, euro(p), h >= 100 ? 'piena' : '+' + h]);
-  }
-  else if (q.k === 'conc' || q.k === 'concm') L = dealerCard(q.d);
-  else if (q.k === 'moda') ({ ty, L } = modaInfo(q.d));
-  else if (q.k === 'cura') L = salonInfo(q.d);
-  else if (q.k === 'ps') { ty = (HOSP.find((h) => h.n === q.n) || HOSP[0]).s; L = ['Se finisci a terra ti risvegli qui, con la salute piena ma senza giubbotto.', 'Le spese mediche sono 100 € (o quello che hai).']; }
-  else if (q.k === 'farmacia') L = ['Davanti gira un cuore: passaci sopra a piedi e torni in piena salute.', 'Il cuore ricompare dopo due minuti e mezzo.'];
-  else if (q.k === 'benzina') L = ['Distributore di carburante.', 'Per ora i veicoli non consumano, quindi il pieno non serve: è un punto di riferimento sulla strada.'];
-  else if (q.k === 'cuore') { ty = 'Da raccogliere'; L = ['Salute al massimo.', foot + ', solo se sei ferito.', BACKT]; }
-  else if (q.k === 'giubbotto') { ty = 'Da raccogliere'; L = ['Protezione piena: prende i colpi al posto tuo finché regge.', 'Non protegge dalle cadute né dal fuoco.', foot + ', se il tuo non è già intero.', BACKT]; }
-  else if (q.k === 'arma') { ty = 'Arma da raccogliere'; const A = ARMS[q.w], more = q.w === 'bat' ? ', se non ne hai già una' : '; se ce l\'hai già ti dà ' + (A.throw ? 'altre ' + A.n.toLowerCase() : A.rocket ? 'altri razzi' : 'altri colpi') + ', fino al massimo';
-    L = [GUNSUB[q.w] + '. ' + WDESC[q.w], foot + more + '.', BACKT]; }
-  else if (q.k === 'auto') { ty = q.call ? 'Dal tuo garage' : 'Il tuo veicolo'; L = [CMD.pad ? `Avvicinati e premi ${JOY.scritta('sali', 'piedi').testo} per salire.` : isTouch ? 'Avvicinati e tocca SALI.' : 'Avvicinati e premi F per salire.']; }
-  else if (q.k === 'gara' || q.k === 'ricettatore') L = ACT.info(q); else if (q.m) L = SFIDE.info(q);
-  else if (q.k === 'porto') L = [(q.cnt ? q.cnt + ' barche ormeggiate ai moli' : 'Barche ormeggiate ai moli') + ': gozzi, gommoni, motoscafi, cabinati e moto d\'acqua. Chi ha la barca ha spesso anche l\'auto da sogno, in sosta qui attorno.', 'Vai sul molo, accanto a una barca, e ' + (CMD.pad ? 'premi ' + JOY.scritta('sali', 'piedi').testo + ' per salire' : isTouch ? 'tocca SALI' : 'premi F per salire') + '. Sulle spiagge ci sono anche i gozzi in secca: si mettono in acqua da soli.', 'Gas avanti, freno indietro, sterzo per il timone.'];
-  else if (q.k === 'idro') L = ['Un idrovolante ormeggiato: decolla dall\'acqua.', 'Tutta manetta in un tratto di mare libero: oltre i 100 km/h si stacca. In volo si guida come gli aerei del campo di Luceto: la levetta inclina e alza il muso.', 'Per posarti scendi piano sull\'acqua, con le ali in piano. Se lo perdi ne torna uno qui.'];
-  else if (q.k === 'pista' || q.k === 'eliporto') L = CAMPI.scheda(q);   // (gt59 campo)
-  else if (q.k === 'casa' || q.k === 'vendesi') { ty = SIZEN[q.d.sz] + ' · ' + q.d.fo + ' piano'; L = homeLines(q.d, q.d.own); }
-  else if (q.k === 'dest') { ty = 'Destinazione del navigatore'; L = ['Segui la striscia blu sulla strada e le frecce sopra le svolte.', '«Togli percorso» la cancella.']; }
-  return { t: q.n || ty, ty, where, L, P };
-}
-// scheda ed elenco partono sotto la barra in alto (la legenda può andare a capo)
-const belowTop = (el) => { el.style.top = innerHeight > 480 && innerWidth > 900 ? Math.round($('#mapTop').getBoundingClientRect().bottom - $('#map').getBoundingClientRect().top + 8) + 'px' : ''; };
-function mapSel(q) {
-  MAP.sel = q; const el = $('#mapInfo'); if (!q) { el.classList.add('hide'); return; }
-  belowTop(el);
-  const I = poiInfo(q), cv = $('#mapInfoI'), cx = cv.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); cx.scale(cv.width / 28, cv.width / 28); poiIcon(cx, q.k, 14, 14, 1.05);
-  $('#mapInfoT').textContent = I.t; $('#mapInfoS').textContent = (I.ty && I.ty !== I.t ? I.ty + ' · ' : '') + I.where;
-  const ul = $('#mapInfoL'); ul.textContent = ''; for (const t of I.L) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
-  const tb = $('#mapInfoP'); tb.textContent = ''; tb.classList.toggle('hide', !I.P);   // listino: cosa, prezzo, salute
-  if (I.P) { tb.createCaption().textContent = 'Listino'; for (const r of [['', 'Prezzo', 'Salute'], ...I.P]) { const tr = tb.insertRow(); for (const v of r) tr.insertCell().textContent = v; } tb.rows[0].className = 'h'; }
-  el.classList.remove('hide'); $('#mapList').classList.add('hide');
-  const cv2 = $('#mapC'), W = cv2.clientWidth, rr = el.getBoundingClientRect(), cr = cv2.getBoundingClientRect(), right = rr.right - cr.left + 24;
-  const [sx, sy] = M3.pronta ? M3.vai(MAP, W, cv2.clientHeight).aSchermo(q.x, q.z, []) : [W / 2 + (q.x - MAP.x) * MAP.s, cv2.clientHeight / 2 + (q.z - MAP.z) * MAP.s];
-  if (W - right > 160 && sx < right && sy > rr.top - cr.top - 20 && sy < rr.bottom - cr.top + 20) MAP.x -= (right + (W - right) / 2 - sx) / MAP.s;
-}
-{
-  const cv = $('#mapC'); let pinch = null;
-  const pts = () => [...MAP.ptrs.values()];
-  cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]); MAP.moved = 0; if (!$('#mapList').classList.contains('hide')) { $('#mapList').classList.add('hide'); mapBar(); }
-    if (MAP.ptrs.size === 2) { const [a, b] = pts(); pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: MAP.s }; } });
-  cv.addEventListener('pointermove', (e) => {
-    const o = MAP.ptrs.get(e.pointerId); if (!o) return; const dx = e.clientX - o[0], dy = e.clientY - o[1]; MAP.ptrs.set(e.pointerId, [e.clientX, e.clientY]);
-    if (MAP.ptrs.size === 2 && pinch) { const [a, b] = pts(), r = cv.getBoundingClientRect(); mapZoom(clamp(pinch.s * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, 0.05, 4) / MAP.s, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); MAP.moved += 99; return; }
-    if (M3.pronta) { const r = cv.getBoundingClientRect(); M3.trascina(MAP, r.width, r.height, o[0] - r.left, o[1] - r.top, e.clientX - r.left, e.clientY - r.top); } else { MAP.x -= dx / MAP.s; MAP.z -= dy / MAP.s; }
-    MAP.moved += Math.abs(dx) + Math.abs(dy);
-    mapDraw();
-  });
-  const up = (e) => {
-    if (!MAP.ptrs.has(e.pointerId)) return; MAP.ptrs.delete(e.pointerId); if (MAP.ptrs.size < 2) pinch = null;
-    if (MAP.ptrs.size === 0 && MAP.moved < 8) {
-      const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, lim = e.pointerType === 'touch' ? 26 : 17;
-      let best = null, bd = lim; for (const [hx, hy, q] of MAP.hits) { const d = Math.hypot(hx - mx, hy - my); if (d < bd) { bd = d; best = q; } }
-      if (best) { MAP.pin = [best.x, best.z]; mapSel(best); }
-      else { const w = M3.pronta && M3.vai(MAP, r.width, r.height).daSchermo(mx, my, []); MAP.pin = w ? [w[0], w[1]] : [MAP.x + (mx - r.width / 2) / MAP.s, MAP.z + (my - r.height / 2) / MAP.s]; mapSel(null); }
-      mapBar(); mapDraw();
-    }
-  };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); mapZoom(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
-  $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
-  $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
-  for (const [q, n] of [['#mapClose', 'chiudi'], ['#mapDest', 'segnale'], ['#mapIn', 'piu'], ['#mapOut', 'meno'], ['#mapMe', 'mira'], ['#mapInfoX', 'chiudi']]) metti($(q), n);
-  $('#mapDest').title = 'Navigatore: scegli una destinazione'; $('#mapClose').addEventListener('click', mapClose);
-  $('#mapIn').addEventListener('click', () => mapZoom(1.6));
-  $('#mapOut').addEventListener('click', () => mapZoom(1 / 1.6));
-  $('#mapMe').addEventListener('click', () => { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); });
-  $('#mapDest').addEventListener('click', () => { const l = $('#mapList'); const via = l.classList.toggle('hide'); if (!via) { mapSel(null); MAP.pin = null; mapListFill(); l.scrollTop = 0; } mapBar(); });
-  $('#mapNav').addEventListener('click', () => { if (MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto'); });
-  $('#mapInfoX').addEventListener('click', () => { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); });
-  $('#mapUn').addEventListener('click', () => { navClear(); mapBar(); mapDraw(); });
-  $('#mapFil').addEventListener('click', mapFiltro);
-  $('#mapGo').addEventListener('click', () => {
-    if (!MAP.pin || !OPT.dev) return; const [x, z] = MAP.pin; MAP.dalMenu = false; mapClose(); SVI.vai({ x, z, n: 'Teletrasporto…' }, ST.mode === 'foot' ? 'piedi' : 'auto');
-  });
-  addEventListener('resize', () => { if (MAP.open) mapDraw(); });
-  // legenda: le stesse icone della mappa
-  for (const [k, t] of [...Object.entries(POIV).filter(([k]) => !(k in { velox: 1, anelli: 1, lanci: 1 }) || SFIDE_PRONTE.has(k)).map(([k, v]) => [k, v.n]), ['cuore', 'Cuore'], ['giubbotto', 'Giubbotto'], ['arma', 'Arma'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
-    const sp = document.createElement('span'), ic = document.createElement('canvas'); sp.dataset.k = k; ic.width = ic.height = 48; const cx = ic.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 12, 12, 0.8);
-    sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
-  }
-}
-const mapMira = (v) => $('#mapMira').classList.toggle('hide', !v);   // mirino al centro: solo con tastiera e controller
-function mapVia() { if (MAP.pin) { mapSel(null); MAP.pin = null; mapBar(); } }   // ci si sposta: il punto scelto non vale più
-function mapCentro() {   // sceglie quello che sta sotto il mirino: il simbolo più vicino, o il punto
-  const cv = $('#mapC'), h = MAP.hits.map((o) => [Math.hypot(o[0] - cv.clientWidth / 2, o[1] - cv.clientHeight / 2), o[2]]).sort((m, n) => m[0] - n[0])[0];
-  if (h && h[0] < 22) { MAP.pin = [h[1].x, h[1].z]; mapSel(h[1]); } else MAP.pin = [MAP.x, MAP.z]; mapBar(); mapDraw();
-}
-function mapKey(e) {
-  const c = e.code; e.preventDefault(); if (/^Arrow|^Key[WASD]$|^Enter$/.test(c)) { if (c !== 'Enter' && !$('#mapMira').classList.contains('hide')) mapVia(); mapMira(true); }
-  if (c === 'Escape' || c === 'KeyM') { if (!$('#mapList').classList.contains('hide')) { $('#mapList').classList.add('hide'); mapBar(); } else if (MAP.sel && c === 'Escape') { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); } else mapClose(); return; }
-  if (c === 'Equal' || c === 'NumpadAdd' || c === 'BracketRight') mapZoom(1.4);
-  else if (c === 'Minus' || c === 'NumpadSubtract' || c === 'Slash') mapZoom(1 / 1.4);
-  else if (c === 'ArrowLeft' || c === 'KeyA') { MAP.x -= 90 / MAP.s; mapDraw(); }
-  else if (c === 'ArrowRight' || c === 'KeyD') { MAP.x += 90 / MAP.s; mapDraw(); }
-  else if (c === 'ArrowUp' || c === 'KeyW') { MAP.z -= 90 / MAP.s; mapDraw(); }
-  else if (c === 'ArrowDown' || c === 'KeyS') { MAP.z += 90 / MAP.s; mapDraw(); }
-  else if (c === 'Enter' && !MAP.pin) mapCentro();
-  else if ((c === 'Enter' || c === 'KeyN') && MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto');
-  else if (c === 'Backspace' || c === 'Delete') { navClear(); mapBar(); mapDraw(); }
-  else if (c === 'KeyF') mapFiltro();
-  else if (c === 'KeyV') mapTilt();
-  else if (c === 'KeyC') { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); }
-}
 // ---------------- navigatore (js/nav.js): percorso sulla rete stradale verso la destinazione, indicazioni in alto
 const NAV = { router: null, R: null, dest: null, pos: 0, off: 0, reT: 0, t: 0, mode: '', m: null };
 const navCtx = $('#navA').getContext('2d');
@@ -2045,11 +1813,11 @@ function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').cla
 // la rete stradale è arrivata (insieme al traffico): strade sulla mappa e navigatore
 function netReady() {
   const j = traffic.raw; if (!j) return; traffic.raw = null; crowd.passi.j = j; LAV.metti(function* () { yield* crowd.passi.prepara(...herePos()); }, 1, 'passi'); NAV.caselli = (j.tolls || []).map((t) => t.slice(0, 3));
-  MAPV.setNet(j); M3.prepara(far, j, () => { if (MAP.open) { mapTela(); mapDraw(); } }); NAV.router = new Router(j);
+  MAPV.setNet(j); M3.prepara(far, j, () => MAP.tocca()); NAV.router = new Router(j);
   if (G.nav && Array.isArray(G.nav)) {   // il nome si rilegge dal posto: nelle partite salvate prima di gt64 è ancora quello di allora
     const [x, z, n] = G.nav, L = poiAll().filter((q) => Math.abs(q.x - x) < 1 && Math.abs(q.z - z) < 1); navSet(x, z, n && n !== 'Punto scelto' && L.length && !L.some((q) => q.n === n) ? L[0].n : n);
   }
-  if (MAP.open) mapDraw();
+  MAP.tocca();
 }
 // ---------------- suoni della città (gt45): il traffico vicino (rombo e l'auto che passa, col Doppler), il brusio di fondo
 // dove c'è gente e traffico, la risacca vicino al mare. A piedi si sentono pieni, alla guida restano sotto al motore
@@ -2396,7 +2164,7 @@ function drawMini(x, z, a) {
     poiIcon(c, q.k, bx, by, edge ? 0.85 : v.sm ? 0.75 : 1.1);
   }
   { const [nx, ny] = blip(0, -1e6, R - 17); c.fillStyle = '#081226'; c.beginPath(); c.arc(nx, ny, 13, 0, 7); c.fill(); c.fillStyle = '#f3f1ea'; c.font = "700 18px 'GT Titoli',system-ui,sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); }
-  if (SFIDE.filtro !== 'sfide') for (const o of PICK.spots.values()) {   // raccolte entro 150 m: cuore, giubbotto, arma
+  for (const o of PICK.spots.values()) {   // raccolte entro 150 m: cuore, giubbotto, arma
     const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue;
     const [bx, by] = blip(dx, dz, R); poiIcon(c, pickIcon(o.kind), bx, by, 0.72);
   }
@@ -3096,11 +2864,11 @@ const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bic
   obiettivi: () => [ACT.busy() && ACT.R && { t: 'Gara', s: ACT.R.n || 'In corso' }, SFIDE.obiettivo(), G.act.ord && { t: 'Ordine', s: G.act.ord.n, d: 'Per il Ricettatore' }, NAV.dest && { t: 'Navigatore', s: NAV.dest.n, d: NAV.R ? fmtDist(NAV.R.len - NAV.pos) : '' }].filter(Boolean),
   statistiche: () => ({ righe: statRows(G, ZONES.length, actStat()), gare: actStat().races.map((r) => ({ n: r.n, r: (statRows(G, 0, { races: [r] }).find((q) => q[0] === r.n) || [0, '—'])[1], vinta: !!(G.act.wins || {})[r.id] })) }),
   pronta: (k) => (k === 'foto' ? FOTO.pronta : SFIDE.pronta(k)), fotoNo: () => fotoNo(), foto: () => { toggleMenu(false); if (!fotoVai()) flash('Qui la foto non si può fare'); },   // (gt71)
-  sfide: () => ({ pagine: SFIDE.pagine(), filtri: FILTRI, filtro: () => SFIDE.filtro, metti: (v) => { SFIDE.filtro = v; POIM.t = -1e9; } }),
+  sfide: () => ({ pagine: SFIDE.pagine() }),
   posti: GAR_MAX, garage: garageVoci, porta: (id) => recallVeh(id), togli: (id) => { G.garage = G.garage.filter((q) => q.id !== id); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === id) M.reg = 0; writeSave(); },
-  mappa: () => { PAUSA.ricorda(); toggleMenu(false); mapOpen(); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
+  mappa: (cat) => { PAUSA.ricorda(); toggleMenu(false); mapOpen(cat); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
   disegnaMappa: (cv, W, H) => { const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.36, o = [0, 0, 0]; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); let v = null; if (M3.pronta) v = M3.veduta(c, x, z, W, H, d, NAV); else MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() });
-    for (const q of poiAll()) if (!POIV[q.k].s && SFIDE.passa(q) && Math.hypot(q.x - x, q.z - z) < 3000) { if (v) v.aSchermo(q.x, q.z, o); else { o[0] = W / 2 + (q.x - x) * s; o[1] = H / 2 + (q.z - z) * s; } if (o[0] > -10 && o[1] > -10 && o[0] < W + 10 && o[1] < H + 10) poiIcon(c, q.k, o[0], o[1], 0.75); } tuFreccia(c, W / 2, H / 2, ST.mode === 'car' ? car.yaw : hero.a); },   // (gt73) la stessa mappa 3D, inclinata o dall'alto come quella grande
+    for (const q of poiAll()) if (POIV[q.k].edge && Math.hypot(q.x - x, q.z - z) < 3000) { if (v) v.aSchermo(q.x, q.z, o); else { o[0] = W / 2 + (q.x - x) * s; o[1] = H / 2 + (q.z - z) * s; } if (o[0] > -10 && o[1] > -10 && o[0] < W + 10 && o[1] < H + 10) poiIcon(c, q.k, o[0], o[1], 0.75); } tuFreccia(c, W / 2, H / 2, ST.mode === 'car' ? car.yaw : hero.a); },   // (gt73) la stessa mappa 3D, inclinata o dall'alto come quella grande
   icona: (cv, k) => { const c = cv.getContext('2d'); c.scale(cv.width / 28, cv.width / 28); poiIcon(c, k, 14, 14, 1.05); }, destinazione: () => (NAV.dest ? NAV.dest.n : ''), togliPercorso: () => navClear(), portami: (q) => navSet(q.x, q.z, q.n),
   vicini: () => { const [x, z] = herePos(), d = (q) => Math.hypot(q.x - x, q.z - z), L = poiAll(), m = myCar(), R = m ? [{ k: 'auto', t: 'La tua auto', n: m.n, x: m.x, z: m.z, s: fmtDist(d(m)) + ' · ' + m.n }] : []; for (const [k, v] of Object.entries(POIV)) { let b = null; for (const q of L) if (q.k === k && (!b || d(q) < d(b))) b = q; if (b) R.push({ k, t: v.near, n: b.n, x: b.x, z: b.z, s: fmtDist(d(b)) + (b.n && !v.near.toLowerCase().includes(b.n.toLowerCase()) ? ' · ' + b.n : '') }); } return R; },
   dev: { on: () => !!OPT.dev, visto: () => !!OPT.devVisto, entra: () => devModo(true), pagina: (M) => SVI.pagina(M) },
@@ -3119,10 +2887,10 @@ const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, 
   sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
   tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { M3, MAP, NAV, navTo, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapDraw, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
-Object.assign(window.__game, { SHOPC, poiAll, poiInfo, mapSel, mapListFill, drawMini });
+Object.assign(window.__game, { SHOPC, poiAll, drawMini, mapOpen });
 Object.assign(window.__game, { HOMES, HSPOT, HLIVE, updateHomes, homeSpot, windowView });   // case (prove)   // negozi di vestiti (prove)
 Object.assign(window.__game, { ACT, STUNT, CER, ACTD, SFIDE, FOTO, SFD, fotoVai, updateActs, actState, inp, NAV, takeAway });   // attività (prove)
 Object.assign(window.__game, { JOY, RUOTA, VOL, BOARD, readInput, updateFoot, carEvents, CMD, STR, PAD, padTick, updateCmd, FERMO, radioApri, radioStazioni, lasciaTutto, toggleMenu, flash });   // schermo e comandi (gt58)
@@ -3495,7 +3263,7 @@ function frame(now) {
   if (car.inWater > 2.5 && !SVI.fermo && ST.mode === 'car') { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
-  if (MAP.open && M3.pronta) { if (M3.passo(dt)) mapDraw(); }   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
+  if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
   else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
   if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra(!ST.paused, DN.lamps);
