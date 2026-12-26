@@ -21,15 +21,15 @@ export const TIPO = { normale: 0, entra: 1, acceso: 2, scelto: 3, molo: 4, pila:
 
 // ---------------------------------------------------------------- vista
 export class Vista {
-  constructor() { this.cx = 0; this.cz = 0; this.s = 1; this.inc = 0; this.rot = 0; this.w = 100; this.h = 100; this.oy = 0; this.alt = 1; this.M = null; this.V = new THREE.Matrix4(); this.P = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.o = [0, 0, 0]; this.e = [0, 0, 0]; this.uQ = 0; this.uH = 0; this.bb = [0, 0, 0, 0]; this._t = [0, 0, 0]; }
+  constructor() { this.cx = 0; this.cz = 0; this.s = 1; this.inc = 0; this.rot = 0; this.w = 100; this.h = 100; this.oy = 0; this.alt = 1; this.M = null; this.V = new THREE.Matrix4(); this.P = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.o = [0, 0, 0]; this.e = [0, 0, 0]; this.uQ = 0; this.uH = 0; this.bb = [0, 0, 0, 0]; this._t = [0, 0, 0]; this.b = [0, 0, 0]; this.u = [0, 0, 0]; this.r = [1, 0]; this.lieve = false; }
   aggiorna(M) {
     if (M) this.M = M; const m = this.M, { cx, cz, s, w, h, rot } = this, i = this.inc * INC, ci = Math.cos(i), si = Math.sin(i), cr = Math.cos(rot), sr = Math.sin(rot);
     const k = this.inc * (2 - this.inc); this.uQ = KT * k; this.uH = k * this.alt;   // inclinando, quote e palazzi crescono insieme
     const D = h / 2 / (Math.tan(FOV / 2) * s), ty = m ? m.liscia(cx, cz) * this.uQ : 0; this.D = D;
-    const b = [sr * si, ci, cr * si], u = [-sr * ci, si, -cr * ci], e = this.e; e[0] = cx + b[0] * D; e[1] = ty + b[1] * D; e[2] = cz + b[2] * D;
+    const b = this.b, u = this.u, e = this.e; b[0] = sr * si; b[1] = ci; b[2] = cr * si; u[0] = -sr * ci; u[1] = si; u[2] = -cr * ci; this.r[0] = cr; this.r[1] = -sr; e[0] = cx + b[0] * D; e[1] = ty + b[1] * D; e[2] = cz + b[2] * D;
     this.V.set(cr, 0, -sr, -(cr * e[0] - sr * e[2]), u[0], u[1], u[2], -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), b[0], b[1], b[2], -(b[0] * e[0] + b[1] * e[1] + b[2] * e[2]), 0, 0, 0, 1);
     const f = 1 / Math.tan(FOV / 2), n = Math.max(1, D * 0.3), a = D * 3.4 + 900; this.P.set(f * h / w, 0, 0, 0, 0, f, 2 * this.oy, 0, 0, 0, -(a + n) / (a - n), -2 * a * n / (a - n), 0, 0, -1, 0);
-    this.VP.multiplyMatrices(this.P, this.V); this.b = b; this.u = u; this.r = [cr, -sr];
+    this.VP.multiplyMatrices(this.P, this.V);
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const t = this._t; for (let q = 0; q < 8; q++) { this.raggio((q & 1) * w, (q >> 1 & 1) * h, t); this.piano(t, q & 4 ? 160 * this.uQ : 0, t); x0 = Math.min(x0, t[0]); x1 = Math.max(x1, t[0]); z0 = Math.min(z0, t[1]); z1 = Math.max(z1, t[1]); }
     this.bb[0] = x0; this.bb[1] = z0; this.bb[2] = x1; this.bb[3] = z1; return this;
   }
@@ -151,7 +151,7 @@ void main() { float a = cA.a * vA * (1.0 - smoothstep(0.45, 1.0, abs(vV))) * bor
 const LUOGO_V = VS + `in vec4 a; in vec4 t; out vec3 vC; out vec3 vN; out vec2 vP; void main() { vec2 p = dove(a.xy); float h = a.w * 0.05; gl_Position = verso(vec3(p.x, uK.x * alto(a.z) + uK.y * h, p.y), uK.z * 0.1 + 0.5); vC = t.rgb; vN = vec3(p.x, h, p.y); vP = p; }`;
 const LUOGO_F = FS + `in vec3 vC; in vec3 vN; in vec2 vP; void main() { vec3 n = cross(dFdx(vN), dFdy(vN)); float q = length(n); n = q > 1e-9 ? n / q : vec3(0.0, 1.0, 0.0); float l = dot(n, vec3(-0.66, 0.55, -0.3)); col = vec4(mix(NOTTE, vC * (0.9 + 0.22 * l) + 0.03, bordo(vP)), 1.0); }`;
 const DISCO_V = `precision highp float; in vec2 c; out vec2 vU; uniform vec4 uR; void main() { vU = c; gl_Position = vec4(uR.xy + c * uR.zw, 0.0, 1.0); }`;
-const DISCO_F = `precision highp float; in vec2 vU; out vec4 col; uniform sampler2D tM; uniform float uTondo; void main() { float a = 1.0; if (uTondo > 0.0) { float d = length(vU), w = fwidth(d); a = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, d); } col = vec4(texture(tM, vU * 0.5 + 0.5).rgb, a); }`;
+const DISCO_F = `precision highp float; in vec2 vU; out vec4 col; uniform sampler2D tM; uniform float uTondo, uLuce; void main() { float a = 1.0; if (uTondo > 0.0) { float d = length(vU), w = fwidth(d); a = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, d); } col = vec4(texture(tM, vU * 0.5 + 0.5).rgb * uLuce, a); }`;
 
 const rgb = (h) => new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255);
 export const COLORI = {
@@ -180,8 +180,9 @@ export class Mappa3D {
       ombre: mat('ombre', ORLO_V, ORLO_F, { uOmbra: { value: 0.62 }, cA: { value: v4(0x2a3658, 0.17) } }, vel), muri: mat('muri', MURO_V, MURO_F, { cP }, pieno), tetti: mat('tetti', TETTO_V, TETTO_F, { cP }, pieno), orli: mat('orli', ORLO_V, ORLO_F, { uOmbra: { value: 0 }, cA: { value: v4(0x4d5f8c, 0.5) } }, vel), luoghi: mat('luoghi', LUOGO_V, LUOGO_F, {}, pieno),
     };
     for (const k of ['percB', 'perc', 'percS']) M[k].uniforms.uMin = { value: new THREE.Vector4(2.6, 2.6, 2.6, 2.6) };
-    this.disco = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('c', this.quad).setIndex(this.quadI), new THREE.RawShaderMaterial({ name: 'mappa disco', glslVersion: THREE.GLSL3, vertexShader: DISCO_V, fragmentShader: DISCO_F, uniforms: { tM: { value: null }, uR: { value: new THREE.Vector4() }, uTondo: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    this.disco.frustumCulled = false; this.scD = new THREE.Scene(); this.scD.matrixWorldAutoUpdate = false; this.scD.add(this.disco); this.stato = { rt: null, big: null, da: 0 }; this._c = new THREE.Color(); this._vp = new THREE.Vector4(); this._o = [0, 0, 0];
+    this.disco = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('c', this.quad).setIndex(this.quadI), new THREE.RawShaderMaterial({ name: 'mappa disco', glslVersion: THREE.GLSL3, vertexShader: DISCO_V, fragmentShader: DISCO_F, uniforms: { tM: { value: null }, uR: { value: new THREE.Vector4() }, uTondo: { value: 1 }, uLuce: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.disco.frustumCulled = false; this.scD = new THREE.Scene(); this.scD.matrixWorldAutoUpdate = false; this.scD.add(this.disco); this.stato = { rt: null, big: null, da: 0 }; this.si = {}; this.costo = { calls: 0, tri: 0 };   // costo: disegni e triangoli dell'ultima mappa
+    this._c = new THREE.Color(); this._vp = new THREE.Vector4(); this._o = [0, 0, 0];
   }
   // ---- quote: la stessa superficie che si vede (celle da 40 m tagliate in diagonale)
   quota(x, z) { const q = this.q; if (!q) return 0; const n = this.qnx; let i = (x - this.x0) / 40, j = (z - this.z0) / 40; i = i < 0 ? 0 : i > n - 1.001 ? n - 1.001 : i; j = j < 0 ? 0 : j > this.qnz - 1.001 ? this.qnz - 1.001 : j; const a = i | 0, b = j | 0, f = i - a, g = j - b, k = b * n + a; return f + g < 1 ? q[k] + (q[k + 1] - q[k]) * f + (q[k + n] - q[k]) * g : q[k + n + 1] + (q[k + n] - q[k + n + 1]) * (1 - f) + (q[k + 1] - q[k + n + 1]) * (1 - g); }
@@ -195,7 +196,10 @@ export class Mappa3D {
     const [j, A, B, C, lu] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); yield* this.binari(j.bin); yield; if (lu) yield* this.simboli(lu[0], lu[1]); else this.metti([{ x: 0, z: 0, P: [], C: [], I: [] }]); yield;
     this.percorso(null); this.compila(); yield; for (const t of [A, B, C]) { this.R.initTexture(t); yield; }
     // un colpo a vuoto per strato: i vettori vanno alla scheda grafica adesso, uno alla volta, non alla prima apertura
-    { const t = new THREE.WebGLRenderTarget(8, 8, { samples: 0 }), v = new Vista(); v.cx = this.x0 + this.WW / 2; v.cz = this.z0 + this.HH / 2; v.s = 0.01; for (let q = 0; q < this.scena.children.length; q++) { const S = this.strati[q], m = S ? S.tutto : this.mL; v.aggiorna(this); this.scegliPezzi(v, true); if (q >= this.strati.length + 1) break; for (const o of this.scena.children) o.visible = false; m.visible = true; this.rendi(this.scena, t, 0, 0, 0, 0, true); yield; } t.dispose(); }
+    // Si disegna in una telina come quella della minimappa (stessi campioni) e in un pixel d'angolo della tela del gioco, che al prossimo fotogramma si ridisegna: la scheda
+    // prepara così anche la combinazione di programma e tela, che se no nascerebbe alla prima minimappa e alla prima apertura
+    { const t = this.tela(8, 8), v = new Vista(), aa = this.R.getContext().getContextAttributes().antialias, P = this.pr.S.map((S) => S.tutto); v.cx = this.x0 + this.WW / 2; v.cz = this.z0 + this.HH / 2; v.s = 0.01; const O = [...this.scena.children].filter((o) => o === this.mL || P.includes(o) || this.strati.some((S) => S.tutto === o)); for (const m of P) m.geometry.instanceCount = 1;
+      this.prepVista(v, 8, false); for (const m of O) for (const k of aa ? [0, 1] : [0]) { for (const o of this.scena.children) o.visible = false; m.visible = true; this.rendi(this.scena, k ? null : t, 0, 0, 1, 1, true); yield; } for (const m of P) m.geometry.instanceCount = 0; this.riporta(t, 0, 0, 1, 1, 1); t.dispose(); }
     this.pronta = true; this.ms = performance.now() - T0; if (this.onpronta) this.onpronta();
   }
   async trama(k) {
@@ -327,7 +331,7 @@ export class Mappa3D {
   // ---- disegno
   scegliPezzi(v, mini) {   // che cosa si disegna: tutto in un colpo da lontano, solo i pezzi in vista da vicino; quello che sarebbe meno di un pixel no
     const [x0, z0, x1, z1] = v.bb, m = 60, a = Math.max(0, Math.floor((x0 - m - this.x0) / CP)), b = Math.min(this.ncx - 1, Math.floor((x1 + m - this.x0) / CP)), c = Math.max(0, Math.floor((z0 - m - this.z0) / CP)), d = Math.min(this.ncz - 1, Math.floor((z1 + m + 60 - this.z0) / CP)), quanti = Math.max(0, b - a + 1) * Math.max(0, d - c + 1), tutto = quanti > this.ncx * this.ncz * 0.3, s = v.s, piatta = v.inc < 0.02;
-    const si = { orli: s > (mini && !piatta ? 0.5 : piatta ? 0.2 : 0.32), ombre: s > (mini ? 0.2 : 0.3) && (piatta || !mini), muri: !piatta && s > (this.leggera ? 0.15 : 0.11), fianchi: !piatta && s > 0.12, binari: s > 0.07, orloA: s > 0.16, orloB: s > 0.1, tetti: s > 0.055 };
+    const si = this.si, li = v.lieve; si.orli = !li && s > (mini && !piatta ? 0.5 : piatta ? 0.2 : 0.32); si.ombre = !li && s > (mini ? 0.2 : 0.3) && (piatta || !mini); si.muri = !li && !piatta && s > (this.leggera ? 0.15 : 0.11); si.fianchi = !li && !piatta && s > 0.12; si.binari = s > 0.07; si.orloA = s > 0.16; si.orloB = s > 0.1; si.tetti = s > 0.055;
     for (const S of this.strati) { if (S.fisso) { S.tutto.visible = S.tutto.geometry.instanceCount > 0; continue; } const on = S.on && si[S.n] !== false; S.tutto.visible = on && tutto; for (let i = 0; i < S.pezzi.length; i++) { const p = S.pezzi[i]; if (p) { const h = i % this.ncx, k = (i - h) / this.ncx; p.visible = on && !tutto && h >= a && h <= b && k >= c && k <= d; } } }
     if (this.mL) this.mL.visible = s > 0.1;
   }
@@ -341,7 +345,8 @@ export class Mappa3D {
     const R = this.R, ac = R.autoClear, c = this._c, sh = R.shadowMap.autoUpdate; R.getClearColor(c); const a = R.getClearAlpha(), rt = R.getRenderTarget(); R.shadowMap.autoUpdate = false; R.autoClear = false; R.setRenderTarget(dove);
     if (!dove) { R.getViewport(this._vp); R.setViewport(x, y, w, h); R.setScissor(x, y, w, h); R.setScissorTest(true); }
     if (pulisci) this.pulita(NOTTE);
-    R.render(sc, this.cam); if (!dove) { R.setScissorTest(false); R.setViewport(this._vp); } R.setRenderTarget(rt); R.setClearColor(c, a); R.autoClear = ac; R.shadowMap.autoUpdate = sh;
+    const I = R.info.render, ca = I.calls, tr = I.triangles; R.render(sc, this.cam); if (sc === this.scena) { this.costo.calls = I.calls; this.costo.tri = I.triangles; } I.calls = ca; I.triangles = tr;   // i conti del gioco (modalità sviluppatore) restano quelli della città
+    if (!dove) { R.setScissorTest(false); R.setViewport(this._vp); } R.setRenderTarget(rt); R.setClearColor(c, a); R.autoClear = ac; R.shadowMap.autoUpdate = sh;
   }
   pulita(n) { const g = this.R.getContext(), s = this.R.state.buffers; s.color.setMask(true); s.depth.setMask(true); s.color.setClear(n[0], n[1], n[2], 1, false); s.depth.setClear(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); }
   tela(w, h, vecchia) { if (vecchia && vecchia.width === w && vecchia.height === h) return vecchia; if (vecchia) vecchia.dispose(); return new THREE.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); }
@@ -352,11 +357,11 @@ export class Mappa3D {
     else { const t = this.stato.big = this.tela(Math.round(v.w * pr), Math.round(v.h * pr), this.stato.big); this.rendi(this.scena, t, 0, 0, 0, 0, true); this.riporta(t, x, y, v.w, v.h, 0); }   // qualità bassa: la tela del gioco non smussa i bordi, la mappa sì
     this.sporco = false;
   }
-  riporta(t, x, y, w, h, tondo) { const R = this.R, pr = R.getPixelRatio(), H = R.domElement.height / pr, u = this.disco.material.uniforms; u.tM.value = t.texture; u.uTondo.value = tondo; u.uR.value.set(0, 0, 1, 1); this.rendi(this.scD, null, x, H - y - h, w, h, false); }
+  riporta(t, x, y, w, h, tondo, luce = 1) { const R = this.R, pr = R.getPixelRatio(), H = R.domElement.height / pr, u = this.disco.material.uniforms; u.tM.value = t.texture; u.uTondo.value = tondo; u.uLuce.value = luce; u.uR.value.set(0, 0, 1, 1); this.rendi(this.scD, null, x, H - y - h, w, h, false); }
   // minimappa tonda: si ridisegna nella sua telina quando serve, a ogni fotogramma si riporta
-  mini(v, x, y, d, ridisegna = true) {
-    const px = Math.min(this.leggera ? 320 : 480, Math.round(d * Math.min(2, window.devicePixelRatio || 1))), S = this.stato; if (!S.rt || S.rt.width !== px) { S.rt = this.tela(px, px, S.rt); ridisegna = true; }
-    if (ridisegna) { v.w = v.h = d; this.prepVista(v, px, true); this.rendi(this.scena, S.rt, 0, 0, 0, 0, true); } this.riporta(S.rt, x, y, d, d, 1);
+  mini(v, x, y, d, ridisegna = true, luce = 1) {
+    const px = Math.min(v.lieve ? 240 : this.leggera ? 320 : 480, Math.round(d * Math.min(2, window.devicePixelRatio || 1))), S = this.stato; if (!S.rt || S.rt.width !== px) { S.rt = this.tela(px, px, S.rt); ridisegna = true; }
+    if (ridisegna) { v.w = v.h = d; this.prepVista(v, px, true); this.rendi(this.scena, S.rt, 0, 0, 0, 0, true); } this.riporta(S.rt, x, y, d, d, 1, luce);
   }
   libera() { if (this.stato.big) { this.stato.big.dispose(); this.stato.big = null; } }
   memoria() { let t = 0, v = 0; const vis = new Set(); for (const k of ['tA', 'tB', 'tC']) { const i = this.tr[k].value && this.tr[k].value.image; if (i) t += i.width * i.height * 4 * 1.33; } for (const s of [this.stato.rt, this.stato.big]) if (s) t += s.width * s.height * (4 + 4 * 8); this.scena.traverse((o) => { if (!o.geometry) return; for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) { if (!a) continue; const b = a.data || a; if (!vis.has(b)) { vis.add(b); v += b.array.byteLength; } } }); return { trame: Math.round(t), vettori: v }; }

@@ -4,12 +4,12 @@
 // dove fermarsi), si fa prima che serva, e a ogni fotogramma se ne fa quanto ce ne sta (quota), poco a 120 Hz e di più a 60 o a 30.
 export const TEMPO = {
   periodo: 1000 / 60, certo: false,   // quanto dura un fotogramma di questo schermo (ms), stimato; certo: si è visto abbastanza regolare
-  t0: 0, pesante: 0, n: 0,            // quando è cominciato questo fotogramma, quanti ms se ne sono già andati in lavori pesanti, quanti ne sono passati
+  t0: 0, pesante: 0, n: 0, raw: 16,   // raw: quanto è durato quello prima; quando è cominciato questo fotogramma, quanti ms se ne sono già andati in lavori pesanti, quanti ne sono passati
 };
 const D = new Float64Array(48); let di = 0, resto = 0; const _s = new Float64Array(48);
 // inizio di un fotogramma: raw è quanto è passato dal precedente (ms, dall'orario del browser)
 export function inizia(raw) {
-  TEMPO.t0 = performance.now(); TEMPO.pesante = 0; TEMPO.n++; D[di++ % 48] = raw;
+  TEMPO.t0 = performance.now(); TEMPO.pesante = 0; TEMPO.n++; TEMPO.raw = raw; D[di++ % 48] = raw;
   if (di % 24 || di < 48) return; _s.set(D); _s.sort(); const b = _s[14]; let s = 0, n = 0; for (const v of D) if (Math.abs(v - b) < 1.3) { s += v; n++; }   // il passo di base è quello dei fotogrammi andati bene; la media toglie l'arrotondamento
   TEMPO.certo = n >= 28 && b > 3.5 && b < 42; TEMPO.periodo = Math.min(42, Math.max(4, s / n));
 }

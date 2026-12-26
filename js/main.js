@@ -1705,7 +1705,7 @@ const optGet = (k, d) => () => OPT[k] ?? d, optSet = (k) => (v) => { OPT[k] = v;
 const opzioni = () => [
   { g: 'Gioco', t: 'Giorno e notte', d: 'Il giorno dura 24 minuti; oppure resta sempre giorno o sempre notte.', opt: { l: [['auto', 'Si alternano'], ['day', 'Sempre giorno'], ['night', 'Sempre notte']], get: optGet('time', 'auto'), set: optSet('time') } },
   { g: 'Gioco', t: 'Traffico', opt: { l: [['on', 'Sì'], ['off', 'No']], get: () => (OPT.traffic === 'off' ? 'off' : 'on'), set: optSet('traffic') }, d: 'Auto, moto e autobus nelle strade.' },
-  { g: 'Gioco', t: 'Minimappa', opt: { l: [[true, 'Sì'], [false, 'No']], get: () => !!OPT.mini, set: optSet('mini') } },
+  { g: 'Gioco', t: 'Minimappa', opt: { l: [['inclinata', 'Inclinata'], ['piatta', 'Piatta'], ['no', 'No']], get: () => (!OPT.mini ? 'no' : OPT.mini3d === 'piatta' ? 'piatta' : 'inclinata'), set: (v) => { if (v !== 'no') optSet('mini3d')(v); optSet('mini')(v !== 'no'); } } },   // (gt73)
   { g: 'Gioco', t: 'Personaggio', opt: { l: [['new', 'Nuovo'], ['old', 'Classico']], get: () => (OPT.hero === 'old' ? 'old' : 'new'), set: optSet('hero') }, d: 'Classico è quello di prima, a blocchi.' },
   isTouch && { g: 'Guida', t: 'Sterzo', opt: { l: [['slider', 'Col pollice'], ['tilt', 'Inclinando']], get: optGet('steer'), set: optSet('steer') }, d: 'Col pollice: appoggi il dito a sinistra e scorri. Inclinando: giri il telefono come un volante. In volo c\'è sempre la levetta.' },
   { g: 'Guida', t: 'Cambio', opt: { l: [['auto', 'Automatico'], ['manual', 'Manuale']], get: optGet('gear'), set: optSet('gear') }, d: 'Col cambio manuale le marce le metti tu.' },
@@ -2377,7 +2377,7 @@ function poiIcon(c, k, x, y, s = 1) {
   c.restore();
 }
 // la minimappa gira col veicolo; più vai veloce, più si allarga
-const MINI = { span: 420 };
+const MINI = { span: 420, b: [0, 0, false] };
 function drawMini(x, z, a) {
   const c = mini, W = MINIC.W, R = W / 2; c.setTransform(MINIC.k, 0, 0, MINIC.k, 0, 0); c.save(); c.clearRect(0, 0, W, W);
   const D3 = M3.pronta; if (!D3) { c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, W); }
@@ -2387,7 +2387,7 @@ function drawMini(x, z, a) {
   c.restore();
   // punti sulla mappa: scostamento nel mondo -> schermo (la mappa è ruotata di a + 180°)
   const th = a + Math.PI, co = Math.cos(th), si = Math.sin(th);
-  const VM = M3.vm, MK = W / 200, blip = (dx, dz, lim) => { let sx = (dx * co - dz * si) * sc, sy = (dx * si + dz * co) * sc; if (D3) { if (dx * dx + dz * dz < span * span * 2.2) { const o = VM.aSchermo(x + dx, z + dz); sx = o[0] * MK - R; sy = o[1] * MK - R; } else sy += VM.oy * W; } const d = Math.hypot(sx, sy); const edge = d > lim; if (edge) { sx *= lim / d; sy *= lim / d; } return [R + sx, R + sy, edge]; };
+  const VM = M3.vm, MK = W / 200, BL = MINI.b, blip = (dx, dz, lim) => { let sx = (dx * co - dz * si) * sc, sy = (dx * si + dz * co) * sc; if (D3) { if (dx * dx + dz * dz < span * span * 2.2) { const o = VM.aSchermo(x + dx, z + dz); sx = o[0] * MK - R; sy = o[1] * MK - R; } else sy += VM.oy * W; } const d = Math.hypot(sx, sy); const edge = d > lim; if (edge) { sx *= lim / d; sy *= lim / d; } BL[0] = R + sx; BL[1] = R + sy; BL[2] = edge; return BL; };   // sempre lo stesso vettore: si legge subito
   // servizi: officine, armerie e pronto soccorso anche da lontano (al bordo), farmacie e distributori solo vicini, bar e ristoranti
   // entro 120 m (POIV)
   for (const q of poiMini()) {
@@ -3488,7 +3488,7 @@ function frame(now) {
   // HUD
   if (ST.started) updateCmd(dt);
   streetT -= dt; if (streetT <= 0 && !INT.shown) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); const nv = tn || (r ? r.name : ''); if (nv !== $('#street').textContent) $('#street').textContent = nv; }
-  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown) { miniT = 0.05; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
+  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown && M3.ora(-miniT)) { miniT = M3.passoMini; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge();
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
   if (car.inWater > 2.5 && !SVI.fermo && ST.mode === 'car') { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
@@ -3497,7 +3497,7 @@ function frame(now) {
   if (MAP.open && M3.pronta) { if (M3.passo(dt)) mapDraw(); }   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
   else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
-  if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra();
+  if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra(!ST.paused, DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }

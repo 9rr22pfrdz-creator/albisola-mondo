@@ -10,6 +10,7 @@ export class Mappe3D {
   constructor({ renderer, meta, V, LAV, leggera, entrabili, mini, opz }) {
     this.M = new Mappa3D({ renderer, meta, V, leggera, entrabili }); this.LAV = LAV; this.opz = opz; this.v = new Vista(); this.vm = new Vista(); this.v.M = this.vm.M = this.M; this.v.inc = opz.inclinata() ? 1 : 0; this.vm.inc = opz.mini3d() ? MINC : 0; this.vm.alt = 0.4;   // sulla minimappa i palazzi sono più bassi: la strada davanti deve restare scoperta
    
+    this.ult = { x: 1e9, z: 0, rot: 0, s: 0, inc: 0, P: null, pos: 0 }; this.lenta = 0; this.media = 16; this.via = 0; this.aspetta = 20;
     this.el = mini; this.r = { x: 0, y: 0, d: 0, t: -1e9, cl: '' }; this.fresca = false; this.chiusa = true; this.n = -1; this.dopo = false; const mis = () => { this.r.t = -1e9; }; addEventListener('resize', mis); if (window.ResizeObserver) new ResizeObserver(mis).observe(mini);
     LAV.metti(() => this.M.compila(), 2, 'mappa3d programmi');
   }
@@ -30,9 +31,23 @@ export class Mappe3D {
   passo(dt) { const v = this.v, a = this.opz.inclinata() ? 1 : 0; let si = this.dopo || this.M.sporco || this.chiusa; if (v.inc !== a) { const k = this.k = Math.min(1, (this.k || 0) + dt / 0.45); if (k >= 1) { v.inc = a; this.k = 0; } else { if (this.da === undefined || this.da === null) this.da = v.inc; v.inc = this.da + (a - this.da) * k * k * (3 - 2 * k); } if (v.inc === a) this.da = null; si = true; } this.chiusa = false; return si; }
   chiudi() { this.chiusa = true; this.apri(false); this.M.libera(); this.M.scegli(-1); }
   // ---- minimappa: segna(…) la vista (venti volte al secondo), mostra() a ogni fotogramma dopo il disegno del gioco
-  segna(x, z, rot, span, NAV) { const v = this.vm; v.w = v.h = 200; v.cx = x; v.cz = z; v.rot = rot; v.s = 200 / span; v.oy = v.inc * 0.2; const a = this.opz.mini3d() ? MINC : 0; v.inc += (a - v.inc) * 0.3; if (Math.abs(a - v.inc) < 0.01) v.inc = a; v.aggiorna(this.M); this.fresca = true; this.M.percorso(NAV.R ? NAV.R.P : null, NAV.R ? NAV.pos : 0, NAV.dest); }
-  mostra() {
-    const r = this.r, cl = document.body.className, t = performance.now(); if (cl !== r.cl || t - r.t > 1500) { r.cl = cl; r.t = t; const b = this.el.getBoundingClientRect(), q = this.el.clientLeft; r.x = b.left + q; r.y = b.top + q; r.d = b.width - 2 * q; if (r.d > 20 && getComputedStyle(this.el).visibility === 'hidden') r.d = 0; }
-    if (r.d < 20 || !this.vm.D) return; this.M.mini(this.vm, r.x, r.y, r.d, this.fresca); this.fresca = false;
+  // è ora di rifarla? Se il fotogramma ha già dovuto montare un pezzo di città aspetta il prossimo, al massimo tre centesimi di secondo
+  ora(ritardo) { return this.LAV.TEMPO.pesante < 2.5 || ritardo > 0.03; }
+  get passoMini() { return this.lenta ? 0.075 : 0.05; }
+  segna(x, z, rot, span, NAV) {
+    const v = this.vm, u = this.ult, P = NAV.R ? NAV.R.P : null, pos = NAV.R ? NAV.pos : 0; v.w = v.h = 200; v.cx = x; v.cz = z; v.rot = rot; v.s = 200 / span; const a = this.opz.mini3d() ? MINC : 0; v.inc += (a - v.inc) * 0.3; if (Math.abs(a - v.inc) < 0.01) v.inc = a; v.oy = v.inc * 0.2;
+    const le = this.lenta > 0 && v.inc > 0; if (le !== v.lieve) { v.lieve = le; v.alt = le ? 0.1 : 0.4; u.x = 1e9; } v.aggiorna(this.M); this.M.percorso(P, pos, NAV.dest);
+    if (this.M.sporco || Math.abs(x - u.x) + Math.abs(z - u.z) > 0.1 || Math.abs(rot - u.rot) > 0.002 || Math.abs(v.s - u.s) > u.s * 0.001 || v.inc !== u.inc || pos !== u.pos) { this.fresca = true; this.M.sporco = false; u.x = x; u.z = z; u.rot = rot; u.s = v.s; u.inc = v.inc; u.pos = pos; }   // da fermi non si ridisegna
+  }
+  // Dispositivo che non ce la fa: se per tre secondi il gioco sta sotto i 37 fotogrammi al secondo, la minimappa inclinata diventa leggera (palazzi a terra senza
+  // pareti né bordi, telina più piccola, 13 volte al secondo). Torna piena dopo 20 s sopra i 53; se ricade, l'attesa raddoppia. La scelta nelle opzioni non cambia
+  sforzo(raw) {
+    if (raw > 250) return; const dt = raw / 1000; this.media += (raw - this.media) * Math.min(1, dt / 1.5);
+    if (!this.lenta) { this.via = this.media > 27 ? this.via + dt : 0; if (this.via > 3) { this.lenta = 1; this.via = 0; } }
+    else { this.via = this.media < 19 ? this.via + dt : 0; if (this.via > this.aspetta) { this.lenta = 0; this.via = 0; this.aspetta *= 2; } }
+  }
+  mostra(gioco = true, buio = 0) {
+    if (gioco) this.sforzo(this.LAV.TEMPO.raw); const r = this.r, cl = document.body.className, t = performance.now(); if (cl !== r.cl || t - r.t > 1500) { r.cl = cl; r.t = t; const b = this.el.getBoundingClientRect(), q = this.el.clientLeft; r.x = b.left + q; r.y = b.top + q; r.d = b.width - 2 * q; if (r.d > 20 && getComputedStyle(this.el).visibility === 'hidden') r.d = 0; }
+    if (r.d < 20 || !this.vm.D) return; this.M.mini(this.vm, r.x, r.y, r.d, this.fresca, 1 - 0.18 * buio); this.fresca = false;   // di notte appena più scura: non abbaglia
   }
 }
