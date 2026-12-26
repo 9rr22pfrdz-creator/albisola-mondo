@@ -81,7 +81,7 @@ export class Car {
     if (this.gear !== undefined) { this.gear = 1; this.rpm = spec.idle; this.shiftT = 0; }
   }
   place(x, z, yaw, yq = 1e9) {   // yq: la quota di prima, per ritrovarsi sotto un ponte e non sopra (salvataggi, gt60)
-    if (this.rib) togli(this); this.ribU = this.rA = this.rAv = this.atr = 0;
+    if (this.rib) togli(this); this.ribU = this.rA = this.rAv = this.atr = 0; this.rH = undefined;
     this.x = x; this.z = z; this.yaw = yaw; this.u = this.v = this.r = 0; this.vy = 0; this.lean = this.leanV = this.dem = 0; this.wh = this.whV = 0; this.whLoop = false;
     this.der = this.coda = this.bo = this.ws = this.axT = this.skF = this.skR = this.pbV = this.rbV = this.ayG = this.ayD = 0; this.boOn = false;
     this.y = this.w.surfaceAt(x, z, yq + 0.4); this.gear = 1; this.rpm = this.S.idle; this.inWater = 0;
@@ -153,19 +153,26 @@ export class Car {
     if (this.colpo > 0) this.colpo = Math.max(0, this.colpo - 25 * dt);   // vale anche per barche e aerei
     const n = Math.max(1, Math.ceil(dt / (1 / 120))); const h = dt / n;
     for (let i = 0; i < n; i++) { this.step(h, inp); if (this.rib) return; }
-    if (this.speed > 5 || this.ribU || this.atr) this.cause(dt); else this.rAv = 0;
+    if (this.speed > 5 || this.ribU || this.atr) this.cause(dt); else { this.rAv = 0; this.rH = undefined; }
   }
   // (gt72, js/ribalta.js) c'è un motivo per ribaltarsi? Solo guardando quello che il passo ha già misurato: la guida non cambia
   cause(dt) {
     const S = this.S; if (S.two || S.volo || S.boat || S.plane) { this.ribU = this.atr = 0; return; }
     const w = this.w, dh = (this.hSx || 0) - (this.hDx || 0), a = Math.atan2(dh, 2 * this.ps), va = this.speed, vy = this.atr || 0; this.atr = 0;   // a > 0: il fianco sinistro sta più in alto
     if (this.ribU && guarda(this, dt, w, 0, 0)) return;
-    if (vy > 0 && atterra(this, vy, this.v, a + this.roll)) return;
-    if (this.air) { this.rA = -this.roll; this.rAv = 0; return; }
-    const da = clamp((a - (this.rA || 0)) / dt, -6, 6); this.rA = a; this.rAv = (this.rAv || 0) + (da - (this.rAv || 0)) * Math.min(1, dt * 14);
+    if (vy > 0) { if (!atterra(this, vy, this.v, a + this.roll)) { this.rA = a; this.rAv = 0; this.rH = undefined; } return; }
+    if (this.air) { this.rA = -this.roll; this.rAv = 0; this.rH = undefined; return; }
+    const alto = Math.max(this.hSx, this.hDx), da = alto - (this.rH ?? alto) > dt ? clamp((a - (this.rA || 0)) / dt, -6, 6) : 0; this.rH = alto; this.rA = a;   // conta il fianco che sale, non l'altro che finisce nel vuoto
+    this.rAv = (this.rAv || 0) + (da - (this.rAv || 0)) * Math.min(1, dt * 14);
     if (alzata(this, a, this.rAv, va)) return;
     const l = Math.abs(this.v); if (l < 7) return; const gr = this.hSx + this.hDx - 2 * this.y, su = (this.v > 0 ? this.hSx : this.hDx) - this.y;
     if (gr > 0.07 && su > 0.07) inciampo(this, this.v, this.u, su, false); else if (RIB.molle && RIB.molle(this.x, this.z, this.y)) inciampo(this, this.v, this.u, 0, true);
+  }
+  // il suolo sparisce sotto: in corsa e di fronte (la fine di una rampa, un dosso) si vola come sempre; si cade di peso solo se si va piano o se
+  // il bordo si prende di sbieco, con le ruote di un lato già nel vuoto
+  orlo(w, giu) {
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), v = Math.max(1, this.speed), l = this.v / v, a = Math.sign(this.u || 1) * 0.65; if (Math.abs(this.u) <= 12 || Math.abs(l) > 0.5) return true;
+    const x = this.x - s * a, z = this.z - c * a, q = this.ps + 0.12, H = (k) => w.surfaceAt(x + c * k, z - s * k, this.y, SU); return H(q) < this.y - 0.9 || H(-q) < this.y - 0.9;
   }
   // mentre si ribalta la muove il suo corpo rigido; il motore gira a vuoto e le ruote anche
   ruzzola(dt, inp) {
@@ -405,7 +412,7 @@ export class Car {
       if (this.wallT + dt >= 1.5) for (let q = 0.5, k = 0; q < 5; q += 0.5) for (k = 0; k < 12; k++) { const a = k * Math.PI / 6, x = px0 + Math.sin(a) * q, z = pz0 + Math.cos(a) * q; if (Math.abs(w.surfaceAt(x, z, this.y, SU) - this.y) < 0.8) { this.x = x; this.z = z; this.wallT = 0; q = 9; break; } }
     } else {
       if (gnew <= this.y + 2.5) this.wallT = 0;
-      if (gnew < this.y - 1.1 && !S.two && ciglio(this, this.y - gnew, (hF - hB) / 3, (hR - hL) / 3)) return;   // (gt72) il ciglio di un muro o di una scarpata: prima si finiva in fondo di colpo
+      if (gnew < this.y - 1.1 && !S.two && this.orlo(w, gnew) && ciglio(this, this.y - gnew, (hF - hB) / 3, (hR - hL) / 3)) return;   // (gt72) il ciglio di un muro o di una scarpata: prima si finiva in fondo di colpo
       const want = gnew; const vyTerrain = (want - this.y) / dt, V = Math.hypot(vx, vz);
       if (want < this.y - 0.25 && this.vy > vyTerrain + 2.5 && Math.abs(this.u) > 12) { this.air = true; }
       // (gt63) quanto si stacca lo decide la salita vera, mai più di quella di una rampa (20 gradi) e di 10 m/s (17 dai salti veri), e sempre meno se è una

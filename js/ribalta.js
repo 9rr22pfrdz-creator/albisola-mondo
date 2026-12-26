@@ -141,15 +141,15 @@ function terreno(R, W, i, x, y, z, lx) {
 const dentro = (x, z, r) => { let k = false; const n = r.length; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
 // un'asta verticale in (x, z) fra y0 e y1, raggio r, contro la scatola del veicolo
 function asta(R, x, z, r, y0, y1, veh) {
-  const M = R.R, F = R.F, p = R.p, hw = F.W / 2, hl = F.L / 2; let best = 1e9, by = 0, bx = 0, bz = 0, bn = 0;
+  const M = R.R, F = R.F, p = R.p, hw = F.W / 2, hl = F.L / 2; let best = 1e9, by = 0, bx = 0, bz = 0;
   for (let k = -2; k <= 2; k++) {
     const y = clamp(p[1] + k * 0.45, y0, y1), ex = x - p[0], ey = y - p[1], ez = z - p[2], lx = M[0] * ex + M[1] * ey + M[2] * ez, ly = M[3] * ex + M[4] * ey + M[5] * ez + F.h, lz = M[6] * ex + M[7] * ey + M[8] * ez;
-    const a = hw + r - Math.abs(lx), b = hl + r - Math.abs(lz), c = Math.min(F.H - ly, ly - 0.1) + r; if (a <= 0 || b <= 0 || c <= 0) continue; const q = Math.min(a, b, Math.abs(M[4]) < 0.6 ? c : 1e9); if (q < best) { best = q; by = y; const s = q === a ? segno(lx) : q === b ? segno(lz) : ly > F.H / 2 ? 1 : -1, j = q === a ? 0 : q === b ? 6 : 3; bx = -M[j] * s; bz = -M[j + 2] * s; bn = -M[j + 1] * s; }
+    const a = hw + r - Math.abs(lx), b = hl + r - Math.abs(lz), c = Math.min(F.H - ly, ly - 0.1) + r; if (a <= 0 || b <= 0 || c <= 0) continue; const q = Math.min(a, b, Math.abs(M[4]) < 0.6 ? c : 1e9); if (q < best) { best = q; by = y; const s = q === a ? segno(lx) : q === b ? segno(lz) : ly > F.H / 2 ? 1 : -1, j = q === a ? 0 : q === b ? 6 : 3; bx = -M[j] * s; bz = -M[j + 2] * s; }
   }
   if (best > 1e8) return false; const l = Math.hypot(bx, bz); if (l < 0.15) return false; contatto(R, 99, x - bx / l * r - p[0], by - p[1], z - bz / l * r - p[2], bx / l, 0, bz / l, Math.min(best, 0.4), 0.35, 0.35, veh); return true;
 }
 function muri(R, W) {
-  const F = R.F, M = R.R, p = R.p, v = R.v, sp = Math.hypot(v[0], v[2]);
+  const F = R.F, p = R.p, v = R.v, sp = Math.hypot(v[0], v[2]);
   for (const c of R.near) {
     if (c.veh || c.b && c.b.dead || c.w && c.w.dead) continue;
     if (c.r) {
@@ -228,7 +228,7 @@ function passo1(R, W) {
   if (sw > 11) { const k = 11 / sw; w[0] *= k; w[1] *= k; w[2] *= k; } if (sv > 75) { const k = 75 / sv; v[0] *= k; v[1] *= k; v[2] *= k; }
   p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h; gira(R, w[0] * h, w[1] * h, w[2] * h); if (R.n) fuori(R); assi(R);
   // mai sotto il suolo: se il baricentro ci finisce (una parete verticale presa in pieno) si torna all'ultimo posto buono
-  const g = W.surfaceAt(p[0], p[2], p[1], 0.6); if (g > p[1] + 0.05) { if (g > p[1] + 0.8) { const B = R.buono, y = W.surfaceAt(B[0], B[2], B[1], 0.6); ex = B[0] - p[0], ez = B[2] - p[2], l = Math.hypot(ex, ez), k = Math.min(1, 0.09 / (l || 1)); p[0] += ex * k; p[2] += ez * k; if (l < 0.1) p[1] = Math.min(Math.max(p[1], y + 0.45), p[1] + 0.09); const e = (v[0] * ex + v[2] * ez) / (l * l || 1); if (e < 0) { v[0] -= 1.15 * e * ex; v[2] -= 1.15 * e * ez; } } else { p[1] += Math.min(g - p[1] + 0.05, 0.08); if (v[1] < 0) v[1] = 0; } } else R.buono.set(p);
+  const g = W.surfaceAt(p[0], p[2], p[1], 0.6); if (g > p[1] + 0.05) { if (g > p[1] + 0.8) { const B = R.buono, y = W.surfaceAt(B[0], B[2], B[1], 0.6), ex = B[0] - p[0], ez = B[2] - p[2], l = Math.hypot(ex, ez), k = Math.min(1, 0.09 / (l || 1)); p[0] += ex * k; p[2] += ez * k; if (l < 0.1) p[1] = Math.min(Math.max(p[1], y + 0.45), p[1] + 0.09); const e = (v[0] * ex + v[2] * ez) / (l * l || 1); if (e < 0) { v[0] -= 1.15 * e * ex; v[2] -= 1.15 * e * ez; } } else { p[1] += Math.min(g - p[1] + 0.05, 0.08); if (v[1] < 0) v[1] = 0; } } else R.buono.set(p);
   for (let i = 0; i < R.n; i++) { const c = R.C[i], dv = c.jn * R.im * (c.molla ? 0.4 : 1); if (c.vn < -1.3 && dv > 0.5) segna(R, c, -c.vn, dv); }
   return sv + sw * 0.6;
 }
@@ -320,8 +320,8 @@ export function inciampo(o, vl, vf, hs, molle) {
 }
 // due ruote su per una rampa, un muretto o una scarpata: inclinazione ang (rad, > 0 fianco sinistro in su) che cresce a wr rad/s
 export function alzata(o, ang, wr, v) {
-  if (v < 7 || Math.abs(ang) < 0.24 || wr * ang <= 0) return null; const F = formaDi(o); if (!F) return null; const a0 = Math.atan2(F.t, F.h), a = Math.abs(ang), su = F.r * Math.cos(a0 - Math.min(a, a0)) - F.h, w = Math.min(Math.abs(wr), 4);
-  if (0.5 * F.io * w * w + G * su < 0.92 * G * (F.r - F.h)) return null; const R = nasce(o, 'rampa'); if (!R) return null; const M = R.R, q = segno(ang) * w; R.w[0] += M[6] * q; R.w[1] += M[7] * q; R.w[2] += M[8] * q; R.v[1] += clamp(w * F.t, 0, 3.5); return R;
+  if (v < 12.5 || Math.abs(ang) < 0.3 || wr * ang <= 0) return null; const F = formaDi(o); if (!F) return null; const a0 = Math.atan2(F.t, F.h), a = Math.abs(ang), su = F.r * Math.cos(a0 - Math.min(a, a0)) - F.h, w = Math.min(Math.abs(wr), 4);
+  if (0.5 * F.io * w * w + G * su < 1.05 * G * (F.r - F.h)) return null; const R = nasce(o, 'rampa'); if (!R) return null; const M = R.R, q = segno(ang) * w; R.w[0] += M[6] * q; R.w[1] += M[7] * q; R.w[2] += M[8] * q; R.v[1] += clamp(w * F.t, 0, 3.5); return R;
 }
 // atterraggio: vy di caduta (> 0), vl velocità di traverso, storto: rollio dell'auto meno quello del terreno (rad, > 0 fianco destro più basso del dovuto)
 export function atterra(o, vy, vl, storto) {

@@ -4,7 +4,7 @@
 // H: quello che gli dà js/main.js (audio, FX, dmgOf, promuovi, …). Un esemplare solo: CAPO
 import { RIB, spingi, raddrizza, formaDi } from './ribalta.js?v=gt70';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), giro = (a) => Math.atan2(Math.sin(a), Math.cos(a)), CONTRO = 0.45;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), giro = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SPINGE = { lean: 0.5, hy: 0.84, head: -0.28, la: -1.42, ra: -1.42, lf: -0.3, rf: -0.3, az: 0.16, ll: -0.72, rl: 0.42, lk: 0.95, rk: 0.4, chestZ: 0, r: 14 };
 
 export class Cappotto {
@@ -29,7 +29,6 @@ export class Cappotto {
     const mia = R.o === this.car, v = Math.min(e.v, 22), dv = Math.min(e.dv, 14), vol = this.vol(R), T = R.t, ruota = e.i < 4, vicino = vol > 0.02;
     if (vicino && T - (R.tonfoT ?? -9) > 0.09) { R.tonfoT = T; this.audio.thud(Math.min(5, 0.6 + dv * 0.5) * vol); if (!ruota && dv > 2.2) this.audio.smash(Math.min(16, 3 + dv * 1.3) * vol, 0.14); }
     if (mia && this.ST.mode === 'car') { if (dv > 3) { this.spinta.dai(e.dx * dv * 1.3, e.dz * dv * 1.3, this.scosse() * 0.7); this.ST.shake = Math.max(this.ST.shake || 0, clamp(dv * 0.045, 0, 0.45)); } this.pad(dv); }
-    const V = this.VEHICLES[this.modello(R.o) ? this.modello(R.o).veh : R.o.k];
     if (!ruota && vicino) { if (this.molle(e.x, e.z, e.y)) this.FX.dust(e.x, e.y + 0.1, e.z, 0, 0, 4); else if (v > 2.5) this.FX.sparks(e.x, e.y + 0.05, e.z, Math.min(16, 2 + Math.round(v)), R.v[0] * 0.35, R.v[2] * 0.35); }
     if (v > 6 && vicino && T - (R.paura ?? -9) > 1) { R.paura = T; this.crowd.alarm(R.p[0], R.p[2], 9 + dv, 0.6); }
     if (ruota || dv < 1.6 || T - (R.latta ?? -9) < 0.1) return; R.latta = T;
