@@ -898,7 +898,8 @@ export class Traffic {
     if (toll && c.ovB) { c.ovB = null; c.ovLat = 0; }
     const pass = who !== null && who.bici && !c.bici && gap < 9 && c.v < who.v + 1;   // dietro a una bicicletta: la si sorpassa appena c'è posto
     let still = (who !== null && gap < 8 && who.v < 0.6 && who.v > -0.2 && (!who.npc || who.park || who.free || who.fled || (pan && !who.man) || (who.fear && who.fear.st === 'fermo'))) || pass;
-    if (still && who === P && c.block < 0.1 && this.rosso(P)) still = false;   // il giocatore è in coda come tutti: si aspetta
+    const fisso = who !== null && !pass && !who.walker && who.v < 0.6 && who.v > -0.2 && (!who.npc || who.park || who.free || who.fled) && !(who === P && this.rosso(P));   // qualcosa che non si muoverà: ci si ferma lontano quanto basta per sterzare
+    if (still && who === P && c.block < 0.1 && !fisso) still = false;   // il giocatore è in coda come tutti: si aspetta
     if (still && (c.v < 0.8 || pass)) c.block += pan ? dt * 2.5 : dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
     c.ovT -= dt;
     // chi mi sta davanti deve arretrare per girare attorno a qualcosa e non ha posto: arretro io, e così via lungo la fila (gt60)
@@ -921,7 +922,8 @@ export class Traffic {
     }
     // troppo sotto per sterzare: prima un po' di retromarcia. Finché dietro non c'è posto lo si chiede (vuoi) e non ci si infila di più
     if (c.ovB && who === c.ovB && c.v < 0.3 && !(c.back > 0) && !T0) {
-      const serve = Math.abs(c.ovLat - c.lat) * 1.5 + 1.1; if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
+      const q = Math.abs(c.ovLat - c.lat), serve = this.esse(c, q) - 0.2;
+      if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
     }
     if (c.vuoi > 0 && !c.ovB) stopD = Math.min(stopD, 0.1);
     if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > 4) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
@@ -936,9 +938,9 @@ export class Traffic {
       else if (c.lc <= 0) { c.lc = 1; if (this.free(c, 0, -10, 32)) c.ovLat = 0; }
     } else if (c.ovLat !== 0 && !T0) c.ovLat = 0;
 
-    // --- acceleratore e freno (modello a distanza di sicurezza)
+    // --- acceleratore e freno (modello a distanza di sicurezza). Dietro a qualcosa che non si muoverà ci si ferma più indietro: per girarci attorno serve spazio
     const Am = c.acc * (pan ? 1.5 : 1); let a = c.v < v0 ? Am * (1 - (c.v / Math.max(v0, 0.5)) ** 4) : Math.max(-4.5, (v0 - c.v) / 0.5);
-    if (who) { const ss = (who === c.ovB ? 0.6 : c.s0) + Math.max(0, c.v * (pan ? 0.7 : c.th) + c.v * (c.v - vl) / (2 * Math.sqrt(Am * 2.4))); a -= Am * (ss / Math.max(gap, 0.05)) ** 2; }
+    if (who) { const ss = (who === c.ovB ? 0.6 : fisso ? this.stacco(c, who) : c.s0) + Math.max(0, c.v * (pan ? 0.7 : c.th) + c.v * (c.v - vl) / (2 * Math.sqrt(Am * 2.4))); a -= Am * (ss / Math.max(gap, 0.05)) ** 2; }
     if (stopD < 1e8) { const af = c.v * c.v / (1.5 * Math.max(0.05, stopD - 0.12)); if (af > c.fre * 0.9 || stopD < 1 || c.fer && af > c.fre * 0.45) { a = Math.min(a, stopD < 0.2 ? -3 : -af); c.fer = true; } else { c.fer = false; a = Math.min(a, Am * 0.6); } } else c.fer = false;   // ci si ferma mollando il freno negli ultimi metri: decelerazione che cala con la radice della velocità
     if (hard) a = Math.min(a, -7.5);
     if (noBrake) a = Math.max(a, 0.6);
@@ -969,7 +971,7 @@ export class Traffic {
     const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
     c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
     const umano = c.ovB || c.dodge > 0 || toll || c.v < 3 ? 0 : clamp(c.mio + Math.sin(this.t * 0.45 + c.mif) * c.mia, A0.ow ? leftMax : Math.min(0, c.W / 2 + 0.05 - asse), Math.max(rightMax - 0.6, 0));   // nessuno tiene la riga al centimetro
-    this.piano(c, latT + umano, c.dodge > 0 ? 6 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, c.dodge > 0 || c.ovB || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
+    this.piano(c, latT + umano, c.dodge > 0 ? 6 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, c.ovB ? 0.9 : c.dodge > 0 || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
     this.muovi(c, dt);
   }
 

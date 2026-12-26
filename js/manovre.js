@@ -62,12 +62,12 @@ export const MANOVRE = {
   },
   // ---- retromarcia lungo la propria corsia (c.back: metri che mancano). false: finita o impossibile
   indietro(c, dt, pan) {
-    const T = c.turn, A = T ? T.A : c.route[0], v = pan ? 4.5 : 1.6; if (!T && c.s < A.c0 + 1.2 || !this.free(c, c.lat, -(c.L / 2 + 0.6 + v * 0.8), -(c.L / 2) + 0.3)) { if (c.back > 0.8 && !(c.vuoi > 0)) c.vuoi = 3; c.back = 0; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
+    const T = c.turn, A = T ? T.A : c.route[0], v = pan ? 4.5 : 1.6; if (!T && c.s < A.c0 + 1.2 && !this.dietro(A) || !this.free(c, c.lat, -(c.L / 2 + 0.6 + v * 0.8), -(c.L / 2) + 0.3)) { if (c.back > 0.8 && !(c.vuoi > 0)) c.vuoi = 3; c.back = 0; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
     c.v += clamp(-v - c.v, -(pan ? 4 : 2) * dt, 6 * dt); if (c.back < c.v * c.v / 4) c.v = Math.min(-0.3, c.v + 4 * dt); c.back += c.v * dt; c.latT = c.latP = c.lat; c.latV = 0; c.brk = 0;
     if (c.back <= 0.02) { c.back = 0; c.v = 0; if (c.ovB) c.rv = (c.rv || 0) + 1; } return true;   // a muovere l'auto ci pensa muovi (js/guidatore.js), a ruote sterzate anche all'indietro
   },
   // indietro oltre l'inizio della svolta: di nuovo prima della linea, e quell'uscita la si evita
-  rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; c.evita = T.B; c.route.length = 0; c.route.push(A); c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; c.back = Math.min(c.back, 0.6); A.cars.push(c); this.tA.push(A); },
+  rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; if (T.n.junc) { c.evita = T.B; c.route.length = 0; c.route.push(A); c.back = Math.min(c.back, 0.6); } c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; A.cars.push(c); this.tA.push(A); },
   // la svolta T è sbarrata da qualcosa che non se ne andrà da solo?
   sbarrata(c, T) {
     const x = T.X[4], z = T.Z[4], o = this._o; for (const b of this.fissi) {

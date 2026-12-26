@@ -16,7 +16,7 @@ export const GUIDATORE = {
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
   ahead(c, d, o, off) {
-    let lat = off; if (lat === undefined) { const k = (c.ovB ? 0.5 : 0.25) * d, q = c.latT - c.lat; lat = c.lat + (q > k ? k : q < -k ? -k : q); }
+    let lat = off; if (lat === undefined) { const k = (c.ovB ? 0.6 : 0.25) * d, q = c.latT - c.lat; lat = c.lat + (q > k ? k : q < -k ? -k : q); }
     const T = c.turn; if (T === null) return this.lungo(c, 0, c.s + d, c.tp, lat, o);
     const u = c.u + d; return u <= T.len ? this.net.tpos(T, u, lat, o) : this.lungo(c, 1, c.route[1].c0 + u - T.len, T, lat, o);
   },
@@ -47,7 +47,7 @@ export const GUIDATORE = {
     const v = c.v, ds = v * dt, dir = v < 0 ? -1 : 1, av = v < 0 ? -v : v; let fx = c.hx, fz = c.hz;
     if (av > 0.02) {
       const si = fz * c.ptx - fx * c.ptz, co = fx * c.ptx + fz * c.ptz, th = Math.atan2(si, co);   // quanto è girato a destra della strada
-      this.ahead(c, dir > 0 ? 0.25 + av * 0.17 : 0, w, 0); const kp = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6), la = clamp(av * 0.8, c.lm, 24);
+      this.ahead(c, dir > 0 ? 0.25 + av * 0.17 : 0, w, 0); const kp = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6), la = c.ovB && av < 3 ? c.lm * 0.75 : clamp(av * 0.8, c.lm, 24);
       const e = clamp((c.lat - c.latP) / (2 * la), -0.62, 0.62), fi = clamp(c.latV / (av + 0.3), -0.6, 0.6), cu = th + c.bd * Math.tan(c.gs) / c.wb;   // direzione in cui va il centro dell'auto
       const g = clamp(Math.atan(c.wb * (kp - dir * 2 / la * (cu - fi + dir * e))), -c.gm, c.gm), gr = VOLANTE.svelto / (1 + av * 0.06) * dt;
       c.gs += clamp((g - c.gs) * Math.min(1, dt * 10), -gr, gr);
@@ -68,7 +68,10 @@ export const GUIDATORE = {
         ds = c.u - T.len; c.turn = null; c.tp = T.p1 > 0 ? T : null; c.u = 0; R.shift(); c.s = R[0].c0 + ds; c.commit = -1; if (c.cm2 !== R[0].id) { c.cm2 = -1; c.res.length = 0; } c.stopDone = -1; if (!(R[0].f & 1)) c.giri = 0; R[0].cars.push(c); this.tA.push(R[0]);
       } else if (c.u <= 0 && ds < 0) this.rientra(c, T);
     } else {
-      c.s += ds; const A = R[0], end = A.L - A.c1; if (c.tp !== null && c.s > A.c0 + c.tp.p1) c.tp = null;
+      c.s += ds; const A = R[0], end = A.L - A.c1; if (ds < 0 && c.s < A.c0 + 0.05 && this.dietro(A)) {   // retromarcia oltre l'inizio del tratto, dove la strada è la stessa
+        const P = A.prima, T = net.turn(P, A), k = A.cars.indexOf(c); if (k >= 0) A.cars.splice(k, 1); R.unshift(P); c.turn = T; c.tp = null; c.u = T.len + c.s - A.c0; T.n.inside.push(c); this.tN.push(T.n); return true;
+      }
+      if (c.tp !== null && c.s > A.c0 + c.tp.p1) c.tp = null;
       if (c.s >= end) {   // dentro l'incrocio
         const k = A.cars.indexOf(c); if (k >= 0) A.cars.splice(k, 1);
         const B = R[1]; if (!B) { c.dead = true; return false; }
@@ -77,6 +80,12 @@ export const GUIDATORE = {
     }
     return true;
   },
+  // metri che servono davanti al muso per spostarsi di q metri: una esse a ruote sterzate
+  esse(c, q) { return 0.86 * Math.sqrt(Math.max(0, 4 * q * (c.wb / Math.tan(c.gm * 0.9) + 0.3) - q * q)) + 0.4; },
+  // a che distanza fermarsi da b, che non si muoverà: abbastanza indietro da poterci girare attorno sterzando
+  stacco(c, b) { const se = Math.abs((b.x - c.x) * c.hz - (b.z - c.z) * c.hx), co = Math.abs(b.hx * c.hx + b.hz * c.hz), si = Math.sqrt(Math.max(0, 1 - co * co)); return clamp(this.esse(c, Math.min(3.8, Math.max(0, co * b.W / 2 + si * b.L / 2 + c.W / 2 + 0.5 - se))), c.s0, c.big ? 5 : 7.5); },
+  // da qui si può tornare indietro sul tratto prima? (nessun incrocio in mezzo)
+  dietro(A) { const P = A.prima; return P !== null && !this.net.nodes[A.a].junc && !((P.f | A.f) & 1) && !P.toll; },
   // la quota sotto le ruote e la pendenza
   quota(c, dt, o, ds) {
     const W = this.world, A = c.turn ? c.turn.B : c.route[0], y0 = c.y, loaded = W.tiles.get(Math.floor((c.x - W.x0) / W.TILE) + '_' + Math.floor((c.z - W.z0) / W.TILE));
