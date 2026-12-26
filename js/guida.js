@@ -148,8 +148,9 @@ export function forze(c, dt, inp, thr, brk, Fd, Fnos, pitch) {
 
 // scocca: il muso scende frenando e si alza accelerando (fino alla gt62 faceva il contrario); beccheggio e rollio sono molle vive ma smorzate, più ampie sui mezzi alti e lente sui pesanti; ruote dietro che girano da sole
 export function assetto(c, dt, thr) {
-  const S = c.S, kB = (S.rollK || 1) * clamp((S.h / 0.5) ** 0.5, 0.9, 1.35) * (S.pedal ? 0.25 : S.two ? 0.7 : 1), w = 9.5 * Math.sqrt(c.kM), z = 2 * 0.55 * w, lat = -c.u * c.r, trema = c.boOn ? 0.004 * Math.sin((c.boT || 0) * 55) : 0;
-  const pT = clamp((c.lastAx || 0) * 0.0072, -0.075, 0.075) * kB + trema, rT = clamp(lat * 0.0068, -0.082, 0.082) * kB + (c.boOn ? clamp(c.r, -1, 1) * 0.02 : 0) + trema * 0.6;
+  const S = c.S, M = c.mo, k2 = M ? 0 : (S.rollK || 1) * clamp((S.h / 0.5) ** 0.5, 0.9, 1.35) * (S.pedal ? 0.25 : S.two ? 0.7 : 1), kP = M ? M.kp : k2, kR = M ? M.kr : k2;   // (gt72) quanto, quanto in fretta e con che rimbalzo lo dice il mezzo (js/molle.js); due ruote come prima
+  const w = 9.5 * Math.sqrt(c.kM) * (M ? M.w : 1), z = 2 * (M ? M.z : 0.55) * w, lat = -c.u * c.r, trema = c.boOn ? 0.004 * Math.sin((c.boT || 0) * 55) : 0;
+  const pT = clamp((c.lastAx || 0) * 0.0072, -0.075, 0.075) * kP + trema, rT = clamp(lat * 0.0068, -0.082, 0.082) * kR + (c.boOn ? clamp(c.r, -1, 1) * 0.02 * (M ? kR : 1) : 0) + trema * 0.6;
   c.pbV += ((pT - c.bodyPitch) * w * w - z * c.pbV) * dt; c.bodyPitch += c.pbV * dt; c.rbV += ((rT - c.bodyRoll) * w * w - z * c.rbV) * dt; c.bodyRoll += c.rbV * dt;
   c.wheelRot += c.u / S.r * dt; c.rotR += ((c.ws || 0) + (c.hand && c.u > 2 && !c.boOn ? -c.u * 0.92 : 0)) / S.r * dt + (c.wheelSpin > 0.2 && !c.bo ? thr * 40 * dt : 0);
 }

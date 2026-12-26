@@ -3,7 +3,7 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel } from './vehicles.js?v=gt70';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt70';
 import { carMaterial, freeCarMat } from './models.js?v=gt70';
 import { tintaIstanza } from './tinte.js?v=gt70';
 import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt70';
@@ -424,7 +424,7 @@ export class Traffic {
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
-      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); if (V.big) c.th += 0.25; c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
+      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); if (V.big) c.th += 0.25; c.I = inertia(c.m, c.L, c.W); c.mol = molleDi(k); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
       if (V.bici) { c.bici = true; c.vtop = 4.2 + Math.random() * 3.6; c.acc = 1.1; c.s0 = 1.3; }   // ciclisti: 15-28 km/h, partenze lente
       if (V.lento) { c.lento = true; c.vtop = 12.5 + Math.random() * 3; c.acc = 1.2; }   // il tre ruote: 45-56 km/h, e se può la strada veloce non la prende
       c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf, c.vtop || 1e9) * 0.85;

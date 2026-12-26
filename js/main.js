@@ -16,7 +16,7 @@ import { Marina, Wakes, SeaTraffic, HELM, BOAT_SHAPES, boatColor, seaWave } from
 import { Mare } from './mare.js?v=gt70';
 import { Traffic } from './traffic.js?v=gt70';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt70';
-import { ballo, Spinta } from './urti.js?v=gt70';
+import { ballo, Spinta } from './urti.js?v=gt70'; import { molle } from './molle.js?v=gt70';   // quanto è rigida la scocca (gt72)
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti } from './damage.js?v=gt70';
 import { Provini, campione } from './provini.js?v=gt70';
 import { Scalda } from './scalda.js?v=gt70'; import * as LAV from './lavori.js?v=gt70';
@@ -292,7 +292,7 @@ const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
   M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) { if (w.spin.position) w.spin.position.y = 0; if (w.front) w.steer.rotation.y = 0; } M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
-  return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
+  return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, mol: molle(specFor(M)), vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
     coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
 }
 const posa = (o) => { if (!isSea(o.M.veh) && !isTerra(o.M.veh)) placeLeft(o); };   // (gt60) appena comparso segue già la pendenza: restava in bolla finché non lo si urtava
@@ -2494,13 +2494,13 @@ function updateCamera(dt) {
       // (gt63) l'inquadratura segue la pendenza della strada: in discesa sale e guarda più giù, davanti all'auto (prima la strada
       // spariva dietro il tetto), in salita scende un po' meno di quanto scende la strada dietro
       const gp = camPend(dt, d) * Math.cos(a - car.yaw), g = gp < 0 ? gp : gp * 0.65;
-      tx = car.x - fx * d; tz = car.z - fz * d; pendQ = -g * d; if (g < 0) pendQ = Math.min(6, pendQ + Math.min(1.4, pendQ * 0.6 * Math.min(1, hk))); ty = car.yS + hgt + pendQ;   // furgoni e corriere: un po' più su, il tetto copre di più
-      lx = car.x + fx * 4; ly = car.yS + (near ? 0.8 : 0.9) + g * 4; lz = car.z + fz * 4; rate = near ? 7 : 6;
+      tx = car.x - fx * d; tz = car.z - fz * d; pendQ = -g * d; if (g < 0) pendQ = Math.min(6, pendQ + Math.min(1.4, pendQ * 0.6 * Math.min(1, hk))); ty = car.yC + hgt + pendQ;   // furgoni e corriere: un po' più su, il tetto copre di più
+      lx = car.x + fx * 4; ly = car.yC + (near ? 0.8 : 0.9) + g * 4; lz = car.z + fz * 4; rate = near ? 7 : 6;
       if (ST.look) { const k2 = ST.look === 1 ? 0.5 : 0.25; lx = car.x + fx * 4 * k2; lz = car.z + fz * 4 * k2; }
     } else if (ST.cam === 2) {
       const [ez, ey] = NOW.eye; tx = car.x + fx * ez; tz = car.z + fz * ez; ty = car.yS + ey; lx = car.x + fx * 20; ly = car.yS + ey - 0.22 + Math.tan(car.pitch) * 20; lz = car.z + fz * 20; rate = 40;
     } else {
-      const t = ST.t * 0.12; const d = 12 * clamp(VEHICLES[NOW.veh].L / 4.45, 1, 2.2); tx = car.x + Math.sin(t) * d; tz = car.z + Math.cos(t) * d; ty = car.yS + 3; lx = car.x; ly = car.yS + 0.8; lz = car.z; rate = 4;
+      const t = ST.t * 0.12; const d = 12 * clamp(VEHICLES[NOW.veh].L / 4.45, 1, 2.2); tx = car.x + Math.sin(t) * d; tz = car.z + Math.cos(t) * d; ty = car.yC + 3; lx = car.x; ly = car.yC + 0.8; lz = car.z; rate = 4;
     }
     if (ST.cam !== 2) {
       // il raggio parte dal centro dell'auto: il punto guardato, 4 m più avanti, può già essere dentro un muro
@@ -2510,14 +2510,14 @@ function updateCamera(dt) {
   }
   let s = 1 - Math.exp(-rate * dt);
   if (intSnap) { intSnap = false; s = 1; }   // uscito da un negozio: stacco dietro al personaggio
-  if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.yS : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
+  if (ST.look !== ST.lookPrev) { ST.lookPrev = ST.look; s = 1; lookOff.set(lx - (ST.mode === 'car' ? car.x : hero.x), ly - (ST.mode === 'car' ? car.yC : hero.y), lz - (ST.mode === 'car' ? car.z : hero.z)); }
   if (ST.mode === 'car' && ST.cam !== 2) {
     // smorza la posizione RELATIVA all'auto: niente ritardo che cresce con la velocità,
     // resta solo l'effetto di rotazione in curva e un minimo di elasticità
     const ox = camPos.x - car.x, oz = camPos.z - car.z;
     let nx = ox + (tx - car.x - ox) * s, nz = oz + (tz - car.z - oz) * s;
     const dmax = Math.hypot(tx - car.x, tz - car.z) + 0.6, dn = Math.hypot(nx, nz);
-    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; if (ST.cam < 2 && dn > dmax + 0.3) { const l = car.yS + lookOff.y; camPos.y = l + (camPos.y - l) * (dmax + 4) / (dn + 4); } }   // (gt63) accorciata di colpo da un muro: si avvicina lungo lo sguardo, l'inclinazione non scatta
+    if (dn > dmax) { nx *= dmax / dn; nz *= dmax / dn; if (ST.cam < 2 && dn > dmax + 0.3) { const l = car.yC + lookOff.y; camPos.y = l + (camPos.y - l) * (dmax + 4) / (dn + 4); } }   // (gt63) accorciata di colpo da un muro: si avvicina lungo lo sguardo, l'inclinazione non scatta
     camPos.x = car.x + nx; camPos.z = car.z + nz; if (ST.cam < 2 && !car.air) camPos.y += clamp(camG * car.u, -12, 12) * dt * (camG < 0 ? 0.5 : 1); camPos.y += (ty - camPos.y) * Math.min(1, s * 1.5);   // (gt63) la discesa costante non la lascia indietro
   } else { camPos.x += (tx - camPos.x) * s; camPos.z += (tz - camPos.z) * s; camPos.y += (ty - camPos.y) * s; }
   const by = ST.mode === 'car' ? car.y + 3 : 1e9, gmin = Math.max(world.surfaceAt(camPos.x, camPos.z, Math.min(camPos.y, by - 2), 1.61) + 0.6, 0.3);   // (gt60) by - 2: sotto un cavalcavia basso non salta sull'impalcato
@@ -2525,7 +2525,7 @@ function updateCamera(dt) {
   if (camPos.y < gmin) camPos.y = gmin;   // mai sotto il terreno né sotto il mare
   if (!(ST.cam === 2 && ST.mode === 'car') && !(ST.fcam === 3 && ST.mode === 'foot')) { const top = ceilAt(camPos.x, camPos.z, (ST.mode === 'car' ? car.y : hero.y)) - 0.45; if (camPos.y > top) camPos.y = Math.max(gmin, top); }
   { // anche il punto guardato è smorzato rispetto all'auto (o al pedone), non nel mondo
-    const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero, by_ = ST.mode === 'car' ? car.yS : hero.y;   // in auto segue la scocca sulle molle, non la strada (gt60)
+    const k = Math.min(1, s * 2), b = ST.mode === 'car' ? car : hero, by_ = ST.mode === 'car' ? car.yC : hero.y;   // in auto segue la scocca sulle molle, non la strada (gt60)
     lookOff.x += (lx - b.x - lookOff.x) * k; lookOff.y += (ly - by_ - lookOff.y) * k; lookOff.z += (lz - b.z - lookOff.z) * k;
     camLook.set(b.x + lookOff.x, by_ + lookOff.y, b.z + lookOff.z); }
   if ((ST.cam === 2 && ST.mode === 'car') || (ST.fcam === 3 && ST.mode === 'foot')) { camPos.set(tx, ty, tz); camLook.set(lx, ly, lz); }
