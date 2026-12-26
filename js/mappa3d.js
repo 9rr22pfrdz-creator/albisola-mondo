@@ -189,9 +189,9 @@ export class Mappa3D {
   // ---- costruzione a tappe
   * prepara(F, net) {
     const T0 = performance.now(), W = Promise.all([fetch(`data/mappa3d_luoghi.json?v=${this.V}`).then((r) => r.json()), fetch(`data/mappa3d_luoghi.bin?v=${this.V}`).then((r) => r.arrayBuffer())]).catch(() => null), J = fetch(`data/mappa3d.json?v=${this.V}`).then((r) => r.json()), img = 'abc'.split('').map((k) => this.trama(k)); let dati = null; Promise.all([J, ...img, W]).then((r) => { dati = r; }, (e) => { console.warn('mappa 3D', e); dati = 0; });
-    this.far = F; this.terreno(F); yield; yield* this.palazzi(F); yield* this.vie(net);
+    this.far = F; yield* this.terreno(F); yield; yield* this.palazzi(F); yield* this.vie(net);
     while (dati === null) yield; if (!dati) return;
-    const [j, A, B, C, lu] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); this.binari(j.bin); yield; if (lu) this.simboli(lu[0], lu[1]); else this.metti([{ x: 0, z: 0, P: [], C: [], I: [] }]); yield;
+    const [j, A, B, C, lu] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); yield* this.binari(j.bin); yield; if (lu) yield* this.simboli(lu[0], lu[1]); else this.metti([{ x: 0, z: 0, P: [], C: [], I: [] }]); yield;
     this.percorso(null); this.compila(); yield; for (const t of [A, B, C]) { this.R.initTexture(t); yield; }
     // un colpo a vuoto per strato: i vettori vanno alla scheda grafica adesso, uno alla volta, non alla prima apertura
     { const t = new THREE.WebGLRenderTarget(8, 8, { samples: 0 }), v = new Vista(); v.cx = this.x0 + this.WW / 2; v.cz = this.z0 + this.HH / 2; v.s = 0.01; for (let q = 0; q < this.scena.children.length; q++) { const S = this.strati[q], m = S ? S.tutto : this.mL; v.aggiorna(this); this.scegliPezzi(v, true); if (q >= this.strati.length + 1) break; for (const o of this.scena.children) o.visible = false; m.visible = true; this.rendi(this.scena, t, 0, 0, 0, 0, true); yield; } t.dispose(); }
@@ -202,14 +202,14 @@ export class Mappa3D {
     if (this.leggera) { const c = document.createElement('canvas'), f = k === 'a' ? 0.625 : 0.75; c.width = Math.round(im.width * f); c.height = Math.round(im.height * f); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im.close(); im = c; }
     const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t;
   }
-  terreno(F) {
+  * terreno(F) {
     const nx = this.qnx = Math.floor(this.WW / 40) + 1, nz = this.qnz = Math.floor(this.HH / 40) + 1, q = this.q = new Float32Array(nx * nz), h = F.h, N = F.nx, at = (i, j) => Math.max(-30, h[Math.min(F.nz - 1, Math.max(0, j)) * N + Math.min(N - 1, Math.max(0, i))]) / 10;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = i * 2, b = j * 2; q[j * nx + i] = Math.max(0, (4 * at(a, b) + 2 * (at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) + at(a - 1, b - 1) + at(a + 1, b - 1) + at(a - 1, b + 1) + at(a + 1, b + 1)) / 16); }
+    for (let j = 0; j < nz; j++) { if (j % 75 === 74) yield; for (let i = 0; i < nx; i++) { const a = i * 2, b = j * 2; q[j * nx + i] = Math.max(0, (4 * at(a, b) + 2 * (at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) + at(a - 1, b - 1) + at(a + 1, b - 1) + at(a - 1, b + 1) + at(a + 1, b + 1)) / 16); } }
     const lx = this.lnx = Math.ceil(this.WW / 200) + 1, lz = this.lnz = Math.ceil(this.HH / 200) + 1, l = this.ql = new Float32Array(lx * lz);
-    for (let j = 0; j < lz; j++) for (let i = 0; i < lx; i++) { let s = 0; for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) s += this.quota(this.x0 + i * 200 + a * 50, this.z0 + j * 200 + b * 50); l[j * lx + i] = s / 121; }
+    for (let j = 0; j < lz; j++) { if (j % 12 === 0) yield; for (let i = 0; i < lx; i++) { let s = 0; for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) s += this.quota(this.x0 + i * 200 + a * 50, this.z0 + j * 200 + b * 50); l[j * lx + i] = s / 121; } } yield;
     // un vettore solo per tutta la griglia; ogni pezzo ha i suoi indici (stesso vettore di indici, tratto diverso)
     const P = new Uint16Array(nx * nz * 4); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4; P[k] = i * 40 / Q; P[k + 1] = j * 40 / Q; P[k + 2] = Math.round((q[j * nx + i] + Y0) / QY); }
-    const I = new Uint32Array((nx - 1) * (nz - 1) * 6), px = this.ncx, pz = this.ncz, tratti = []; let o = 0;
+    const I = new Uint32Array((nx - 1) * (nz - 1) * 6), px = this.ncx, pz = this.ncz, tratti = []; let o = 0; yield;
     for (let b = 0; b < pz; b++) for (let a = 0; a < px; a++) { const da = o; for (let j = b * TP; j < Math.min(nz - 1, (b + 1) * TP); j++) for (let i = a * TP; i < Math.min(nx - 1, (a + 1) * TP); i++) { const k = j * nx + i; I[o++] = k; I[o++] = k + nx; I[o++] = k + 1; I[o++] = k + 1; I[o++] = k + nx; I[o++] = k + nx + 1; } tratti.push([da, o - da]); }
     this.strato('suolo', 0, this.mat.suolo, { a: [new THREE.BufferAttribute(P, 4)] }, new THREE.BufferAttribute(I, 1), tratti);
   }
@@ -288,17 +288,17 @@ export class Mappa3D {
     { const S = F.S; let o = 0; for (let q = 0; q * 6 < S.brn.length; q++) { const m = S.brn[q * 6 + 2], fl = S.brn[q * 6 + 4] & 1, np = S.brn[q * 6 + 5], A = S.brp.subarray(o, o + m * 3), w = S.brf[q * 2], c = Math.floor(m / 2) * 3; o += (m + np) * 3;
       if (!fl) { let su = false; for (let i = -1; i <= 1 && !su; i++) for (let j = -1; j <= 1 && !su; j++) for (const s of this.pg.get((Math.floor(A[c] / 20) + i) * 4096 + Math.floor(A[c + 2] / 20) + j) || []) if (segm(A[c], A[c + 2], s.x0, s.z0, s.x1, s.z1) < 3) { su = true; break; } if (su || w > 4.5) continue; }
       for (let i = 1; i < m; i++) { const [x0, h0, z0, x1, h1, z1] = A.subarray(i * 3 - 3, i * 3 + 3), g0 = this.quota(x0, z0), g1 = this.quota(x1, z1), a0 = Math.max(0, h0 - vero(x0, z0)), a1 = Math.max(0, h1 - vero(x1, z1)); seg[2].push({ x0, z0, x1, z1, y0: g0 + a0, y1: g1 + a1, h0: a0, h1: a1, hw: w / 2 + 0.3, r: fl ? 1 : 3, fl: 0 }); } } }
-    const [a, b, c] = seg.map((s) => this.nastri(s)); yield;
+    const N = []; for (const s of seg) { yield; N.push(yield* this.nastri(s)); } const [a, b, c] = N; yield;
     this.strato('orloA', 2, this.mat.orlo, a.att, null, a.tr, true); this.strato('orloB', 2, this.mat.orlo, b.att, null, b.tr, true); this.strato('vieA', 3, this.mat.minori, a.att, null, a.tr, true); this.strato('vieB', 4, this.mat.maggiori, b.att, null, b.tr, true);
     this.strato('ombraP', 5, this.mat.ombraP, c.att, null, c.tr, true); this.strato('fianchi', 13, this.mat.fianchi, c.att, null, c.tr, true); this.strato('orloP', 14, this.mat.orloP, c.att, null, c.tr, true); this.strato('ponti', 15, this.mat.ponti, c.att, null, c.tr, true);
-    this.VG = new Map(); V.forEach((r, i) => { for (let gi = Math.floor(r.b[0] / 400); gi <= Math.floor(r.b[2] / 400); gi++) for (let gj = Math.floor(r.b[1] / 400); gj <= Math.floor(r.b[3] / 400); gj++) { const k = gi * 4096 + gj, l = this.VG.get(k); if (l) l.push(i); else this.VG.set(k, [i]); } }); yield;
+    yield; this.VG = new Map(); V.forEach((r, i) => { for (let gi = Math.floor(r.b[0] / 400); gi <= Math.floor(r.b[2] / 400); gi++) for (let gj = Math.floor(r.b[1] / 400); gj <= Math.floor(r.b[3] / 400); gj++) { const k = gi * 4096 + gj, l = this.VG.get(k); if (l) l.push(i); else this.VG.set(k, [i]); } }); yield;
   }
-  nastri(S) {   // tratti -> vettore compatto ordinato per pezzo, dentro ogni pezzo dalle vie minori alle maggiori
-    for (const s of S) s.p = this.pezzo((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2); S.sort((a, b) => a.p - b.p || a.r - b.r); const D = new ArrayBuffer(S.length * 20), U = new Uint16Array(D), tr = Array.from({ length: this.ncx * this.ncz }, () => [0, 0]);
-    S.forEach((s, q) => { const c = q * 10; U[c] = cx16((s.x0 - this.x0) / Q); U[c + 1] = cx16((s.z0 - this.z0) / Q); U[c + 2] = cx16((s.x1 - this.x0) / Q); U[c + 3] = cx16((s.z1 - this.z0) / Q); U[c + 4] = (s.y0 + Y0) / QY; U[c + 5] = (s.y1 + Y0) / QY; U[c + 6] = s.hw * 20; U[c + 7] = s.r + 16 * s.fl; U[c + 8] = Math.max(0, s.h0) / QY; U[c + 9] = s.h1 / QY; const t = tr[s.p]; if (!t[1]) t[0] = q; t[1]++; });
+  * nastri(S) {   // tratti -> vettore compatto ordinato per pezzo, dentro ogni pezzo dalle vie minori alle maggiori
+    for (const s of S) s.p = this.pezzo((s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2); yield; S.sort((a, b) => a.p - b.p || a.r - b.r); yield; const D = new ArrayBuffer(S.length * 20), U = new Uint16Array(D), tr = Array.from({ length: this.ncx * this.ncz }, () => [0, 0]);
+    for (let q = 0; q < S.length; q++) { if (q % 5000 === 4999) yield; const s = S[q], c = q * 10; U[c] = cx16((s.x0 - this.x0) / Q); U[c + 1] = cx16((s.z0 - this.z0) / Q); U[c + 2] = cx16((s.x1 - this.x0) / Q); U[c + 3] = cx16((s.z1 - this.z0) / Q); U[c + 4] = (s.y0 + Y0) / QY; U[c + 5] = (s.y1 + Y0) / QY; U[c + 6] = s.hw * 20; U[c + 7] = s.r + 16 * s.fl; U[c + 8] = Math.max(0, s.h0) / QY; U[c + 9] = s.h1 / QY; const t = tr[s.p]; if (!t[1]) t[0] = q; t[1]++; }
     const ib = new THREE.InstancedInterleavedBuffer(U, 10, 1); return { att: { a: [ib, 4, 0], b: [ib, 4, 4], k: [ib, 2, 8] }, tr };
   }
-  binari(L) { const S = []; for (const p of L) for (let i = 2; i < p.length; i += 2) S.push({ x0: p[i - 2], z0: p[i - 1], x1: p[i], z1: p[i + 1], y0: this.quota(p[i - 2], p[i - 1]), y1: this.quota(p[i], p[i + 1]), h0: 0, h1: 0, hw: 1.2, r: 1, fl: 0 }); const a = this.nastri(S); this.strato('binari', 1, this.mat.binari, a.att, null, a.tr, true); }
+  * binari(L) { const S = []; for (const p of L) for (let i = 2; i < p.length; i += 2) S.push({ x0: p[i - 2], z0: p[i - 1], x1: p[i], z1: p[i + 1], y0: this.quota(p[i - 2], p[i - 1]), y1: this.quota(p[i], p[i + 1]), h0: 0, h1: 0, hw: 1.2, r: 1, fl: 0 }); const a = yield* this.nastri(S); this.strato('binari', 1, this.mat.binari, a.att, null, a.tr, true); }
   // quota della strada in un punto: il ponte se ce n'è uno sotto i piedi, se no il terreno
   quotaVia(x, z) { const c = this.pg && this.pg.get(Math.floor(x / 20) * 4096 + Math.floor(z / 20)); let y = this.quota(x, z); if (c) for (const s of c) if (segm(x, z, s.x0, s.z0, s.x1, s.z1) < s.hw + 1) { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, t = Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / (dx * dx + dz * dz || 1))); y = Math.max(y, s.y0 + (s.y1 - s.y0) * t); } return y; }
   // ---- luoghi simbolo: modelli leggeri coi colori veri (data/mappa3d_luoghi.*, tools/mappa3d_luoghi.mjs) al posto dei blocchi con lo stesso id.
@@ -309,10 +309,10 @@ export class Mappa3D {
     if (this.mL) { this.mL.geometry.dispose(); this.scena.remove(this.mL); } const G = new THREE.BufferGeometry(); G.setAttribute('a', new THREE.BufferAttribute(A, 4)); G.setAttribute('t', new THREE.BufferAttribute(T, 4, true)); G.setIndex(new THREE.BufferAttribute(I, 1));
     const m = this.mL = new THREE.Mesh(G, this.mat.luoghi); m.name = 'mappa luoghi'; m.frustumCulled = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.renderOrder = 9; m.visible = nv > 0; this.scena.add(m); this.sporco = true;
   }
-  simboli(j, buf) {   // file del tool -> modelli
+  * simboli(j, buf) {   // file del tool -> modelli
     const V = new Uint16Array(buf, 0, j.nv * 4), I = new Uint16Array(buf, j.nv * 8, j.ni), [qx, qh, h0] = j.q, L = []; this.simb = [];
-    for (const l of j.luoghi) { let cima = 0; l.parti.forEach(([x, z, v0, nv, i0, ni, vere], k) => { const P = new Float32Array(nv * 3), C = new Array(nv); for (let q = 0; q < nv; q++) { const c = (v0 + q) * 4; P[q * 3] = this.x0 + V[c] * qx; P[q * 3 + 1] = V[c + 2] * qh - h0; P[q * 3 + 2] = this.z0 + V[c + 1] * qx; C[q] = j.colori[V[c + 3]]; if (!vere) cima = Math.max(cima, P[q * 3 + 1]); } L.push({ x, z, P, C, I: I.subarray(i0, i0 + ni), vere, ids: k ? [] : l.ids }); }); this.simb.push({ n: l.n, x: l.x, z: l.z, h: cima }); }
-    this.metti(L);
+    for (const l of j.luoghi) { let cima = 0; l.parti.forEach(([x, z, v0, nv, i0, ni, vere], k) => { const P = new Float32Array(nv * 3), C = new Array(nv); for (let q = 0; q < nv; q++) { const c = (v0 + q) * 4; P[q * 3] = this.x0 + V[c] * qx; P[q * 3 + 1] = V[c + 2] * qh - h0; P[q * 3 + 2] = this.z0 + V[c + 1] * qx; C[q] = j.colori[V[c + 3]]; if (!vere) cima = Math.max(cima, P[q * 3 + 1]); } L.push({ x, z, P, C, I: I.subarray(i0, i0 + ni), vere, ids: k ? [] : l.ids }); }); yield; this.simb.push({ n: l.n, x: l.x, z: l.z, h: cima }); }
+    yield; this.metti(L);
   }
   // ---- percorso del navigatore: si riscrive solo quando cambia; quanto se n'è già fatto è un numero dello shader
   percorso(P, da = 0, a = null) {
@@ -325,8 +325,8 @@ export class Mappa3D {
   }
   // ---- disegno
   scegliPezzi(v, mini) {   // che cosa si disegna: tutto in un colpo da lontano, solo i pezzi in vista da vicino; quello che sarebbe meno di un pixel no
-    const [x0, z0, x1, z1] = v.bb, m = 60, a = Math.max(0, Math.floor((x0 - m - this.x0) / CP)), b = Math.min(this.ncx - 1, Math.floor((x1 + m - this.x0) / CP)), c = Math.max(0, Math.floor((z0 - m - this.z0) / CP)), d = Math.min(this.ncz - 1, Math.floor((z1 + m + 60 - this.z0) / CP)), quanti = Math.max(0, b - a + 1) * Math.max(0, d - c + 1), tutto = quanti > this.ncx * this.ncz * 0.45, s = v.s, piatta = v.inc < 0.02;
-    const si = { orli: s > (mini && !piatta ? 0.5 : piatta ? 0.2 : 0.32), ombre: s > (mini ? 0.2 : 0.3) && (piatta || !mini), muri: !piatta && s > 0.09, fianchi: !piatta && s > 0.12, binari: s > 0.07, orloA: s > 0.16, orloB: s > 0.1, tetti: s > 0.055 };
+    const [x0, z0, x1, z1] = v.bb, m = 60, a = Math.max(0, Math.floor((x0 - m - this.x0) / CP)), b = Math.min(this.ncx - 1, Math.floor((x1 + m - this.x0) / CP)), c = Math.max(0, Math.floor((z0 - m - this.z0) / CP)), d = Math.min(this.ncz - 1, Math.floor((z1 + m + 60 - this.z0) / CP)), quanti = Math.max(0, b - a + 1) * Math.max(0, d - c + 1), tutto = quanti > this.ncx * this.ncz * 0.3, s = v.s, piatta = v.inc < 0.02;
+    const si = { orli: s > (mini && !piatta ? 0.5 : piatta ? 0.2 : 0.32), ombre: s > (mini ? 0.2 : 0.3) && (piatta || !mini), muri: !piatta && s > (this.leggera ? 0.15 : 0.11), fianchi: !piatta && s > 0.12, binari: s > 0.07, orloA: s > 0.16, orloB: s > 0.1, tetti: s > 0.055 };
     for (const S of this.strati) { if (S.fisso) { S.tutto.visible = S.tutto.geometry.instanceCount > 0; continue; } const on = S.on && si[S.n] !== false; S.tutto.visible = on && tutto; for (let i = 0; i < S.pezzi.length; i++) { const p = S.pezzi[i]; if (p) { const h = i % this.ncx, k = (i - h) / this.ncx; p.visible = on && !tutto && h >= a && h <= b && k >= c && k <= d; } } }
     if (this.mL) this.mL.visible = s > 0.1;
   }
