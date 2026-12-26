@@ -1014,6 +1014,7 @@ export class Traffic {
     // troppo sotto per sterzare: prima un po' di retromarcia. Finché dietro non c'è posto lo si chiede (vuoi) e non ci si infila di più
     if (c.ovB && who === c.ovB && c.v < 0.3 && !(c.back > 0) && !T0) {
       const q = Math.abs(c.ovLat - c.lat), serve = this.esse(c, q) - 0.2;
+      if (c.rv >= 4 && (c.rvt = (c.rvt || 0) + dt) > 4) { c.rv = 2; c.rvt = 0; }   // (gt72) non ci si arrende: dopo un po' si riprova a fare spazio
       if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
     }
     if (c.vuoi > 0 && !c.ovB) stopD = Math.min(stopD, 0.1);
