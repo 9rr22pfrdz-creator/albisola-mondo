@@ -140,8 +140,8 @@ void main() {
 const ORLO_F = FS + `in vec2 vP; in float vA; in float vV; uniform vec4 cA;
 void main() { float a = cA.a * vA * (1.0 - smoothstep(0.45, 1.0, abs(vV))) * bordo(vP); if (a < 0.004) discard; col = vec4(cA.rgb, a); }`;
 // luoghi simbolo: modelli coi colori loro (tools/mappa3d_luoghi.mjs)
-const LUOGO_V = VS + `in vec4 a; in vec4 t; out vec3 vC; out vec3 vN; out vec2 vP; void main() { vec2 p = dove(a.xy); float h = a.w * 0.05 - 10.0; gl_Position = verso(vec3(p.x, uK.x * alto(a.z) + uK.y * h, p.y), uK.z * 0.1 + 0.5); vC = t.rgb; vN = vec3(p.x, h, p.y); vP = p; }`;
-const LUOGO_F = FS + `in vec3 vC; in vec3 vN; in vec2 vP; void main() { vec3 n = normalize(cross(dFdx(vN), dFdy(vN))); if (n.y < 0.0) n = -n; float l = dot(n, vec3(-0.6, 0.55, 0.3)); col = vec4(mix(NOTTE, vC * (0.86 + 0.26 * l), bordo(vP)), 1.0); }`;
+const LUOGO_V = VS + `in vec4 a; in vec4 t; out vec3 vC; out vec3 vN; out vec2 vP; void main() { vec2 p = dove(a.xy); float h = a.w * 0.05; gl_Position = verso(vec3(p.x, uK.x * alto(a.z) + uK.y * h, p.y), uK.z * 0.1 + 0.5); vC = t.rgb; vN = vec3(p.x, h, p.y); vP = p; }`;
+const LUOGO_F = FS + `in vec3 vC; in vec3 vN; in vec2 vP; void main() { vec3 n = cross(dFdx(vN), dFdy(vN)); float q = length(n); n = q > 1e-9 ? n / q : vec3(0.0, 1.0, 0.0); float l = dot(n, vec3(-0.66, 0.55, -0.3)); col = vec4(mix(NOTTE, vC * (0.9 + 0.22 * l) + 0.03, bordo(vP)), 1.0); }`;
 const DISCO_V = `precision highp float; in vec2 c; out vec2 vU; uniform vec4 uR; void main() { vU = c; gl_Position = vec4(uR.xy + c * uR.zw, 0.0, 1.0); }`;
 const DISCO_F = `precision highp float; in vec2 vU; out vec4 col; uniform sampler2D tM; uniform float uTondo; void main() { float a = 1.0; if (uTondo > 0.0) { float d = length(vU), w = fwidth(d); a = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, d); } col = vec4(texture(tM, vU * 0.5 + 0.5).rgb, a); }`;
 
@@ -180,10 +180,10 @@ export class Mappa3D {
   liscia(x, z) { const q = this.ql; if (!q) return 0; const n = this.lnx; let i = (x - this.x0) / 200, j = (z - this.z0) / 200; i = i < 0 ? 0 : i > n - 1.001 ? n - 1.001 : i; j = j < 0 ? 0 : j > this.lnz - 1.001 ? this.lnz - 1.001 : j; const a = i | 0, b = j | 0; let f = i - a, g = j - b; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const k = b * n + a; return (q[k] * (1 - f) + q[k + 1] * f) * (1 - g) + (q[k + n] * (1 - f) + q[k + n + 1] * f) * g; }
   // ---- costruzione a tappe
   * prepara(F, net) {
-    const T0 = performance.now(), J = fetch(`data/mappa3d.json?v=${this.V}`).then((r) => r.json()), img = 'abc'.split('').map((k) => this.trama(k)); let dati = null; Promise.all([J, ...img]).then((r) => { dati = r; }, (e) => { console.warn('mappa 3D', e); dati = 0; });
+    const T0 = performance.now(), W = Promise.all([fetch(`data/mappa3d_luoghi.json?v=${this.V}`).then((r) => r.json()), fetch(`data/mappa3d_luoghi.bin?v=${this.V}`).then((r) => r.arrayBuffer())]).catch(() => null), J = fetch(`data/mappa3d.json?v=${this.V}`).then((r) => r.json()), img = 'abc'.split('').map((k) => this.trama(k)); let dati = null; Promise.all([J, ...img, W]).then((r) => { dati = r; }, (e) => { console.warn('mappa 3D', e); dati = 0; });
     this.far = F; this.terreno(F); yield; yield* this.palazzi(F); yield* this.vie(net);
     while (dati === null) yield; if (!dati) return;
-    const [j, A, B, C] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); this.binari(j.bin); yield;
+    const [j, A, B, C, lu] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); this.binari(j.bin); yield; if (lu) this.simboli(lu[0], lu[1]); else this.metti([{ x: 0, z: 0, P: [], C: [], I: [] }]); yield;
     this.percorso(null); this.R.compile(this.scena, this.cam); this.R.compile(this.scD, this.cam); yield; for (const t of [A, B, C]) { this.R.initTexture(t); yield; }
     this.pronta = true; this.ms = performance.now() - T0; if (this.onpronta) this.onpronta();
   }
@@ -291,6 +291,19 @@ export class Mappa3D {
   binari(L) { const S = []; for (const p of L) for (let i = 2; i < p.length; i += 2) S.push({ x0: p[i - 2], z0: p[i - 1], x1: p[i], z1: p[i + 1], y0: this.quota(p[i - 2], p[i - 1]), y1: this.quota(p[i], p[i + 1]), h0: 0, h1: 0, hw: 1.2, r: 1, fl: 0 }); const a = this.nastri(S); this.strato('binari', 1, this.mat.binari, a.att, null, a.tr, true); }
   // quota della strada in un punto: il ponte se ce n'è uno sotto i piedi, se no il terreno
   quotaVia(x, z) { const c = this.pg && this.pg.get(Math.floor(x / 20) * 4096 + Math.floor(z / 20)); let y = this.quota(x, z); if (c) for (const s of c) if (segm(x, z, s.x0, s.z0, s.x1, s.z1) < s.hw + 1) { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, t = Math.max(0, Math.min(1, ((x - s.x0) * dx + (z - s.z0) * dz) / (dx * dx + dz * dz || 1))); y = Math.max(y, s.y0 + (s.y1 - s.y0) * t); } return y; }
+  // ---- luoghi simbolo: modelli leggeri coi colori veri (data/mappa3d_luoghi.*, tools/mappa3d_luoghi.mjs) al posto dei blocchi con lo stesso id.
+  // Si può passare anche un modello fatto a mano: { n, x, z, ids, P: [x, y, z, …] con y da terra, C: [0xrrggbb per vertice], I: [indici] }
+  metti(L) {
+    let nv = 0, ni = 0; for (const l of L) { nv += l.P.length / 3; ni += l.I.length; } const A = new Uint16Array(nv * 4), T = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, i = 0;
+    for (const l of L) { const g0 = this.quota(l.x, l.z), n = l.P.length / 3; for (let q = 0; q < n; q++) { const x = l.P[q * 3], z = l.P[q * 3 + 2], c = (v + q) * 4, vero = l.vere, g = vero ? this.quota(x, z) : g0; A[c] = cx16((x - this.x0) / Q); A[c + 1] = cx16((z - this.z0) / Q); A[c + 2] = (g + Y0) / QY; A[c + 3] = Math.max(0, (l.P[q * 3 + 1] - (vero ? g : 0)) / 0.05); const h = l.C[q]; T[c] = h >> 16; T[c + 1] = h >> 8 & 255; T[c + 2] = h & 255; } for (const k of l.I) I[i++] = v + k; v += n; this.nascondi((l.ids || []).filter((d) => this.indice(d) >= 0)); }
+    if (this.mL) { this.mL.geometry.dispose(); this.scena.remove(this.mL); } const G = new THREE.BufferGeometry(); G.setAttribute('a', new THREE.BufferAttribute(A, 4)); G.setAttribute('t', new THREE.BufferAttribute(T, 4, true)); G.setIndex(new THREE.BufferAttribute(I, 1));
+    const m = this.mL = new THREE.Mesh(G, this.mat.luoghi); m.name = 'mappa luoghi'; m.frustumCulled = false; m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.renderOrder = 9; m.visible = nv > 0; this.scena.add(m); this.sporco = true;
+  }
+  simboli(j, buf) {   // file del tool -> modelli
+    const V = new Uint16Array(buf, 0, j.nv * 4), I = new Uint16Array(buf, j.nv * 8, j.ni), [qx, qh, h0] = j.q, L = []; this.simb = [];
+    for (const l of j.luoghi) { let cima = 0; l.parti.forEach(([x, z, v0, nv, i0, ni, vere], k) => { const P = new Float32Array(nv * 3), C = new Array(nv); for (let q = 0; q < nv; q++) { const c = (v0 + q) * 4; P[q * 3] = this.x0 + V[c] * qx; P[q * 3 + 1] = V[c + 2] * qh - h0; P[q * 3 + 2] = this.z0 + V[c + 1] * qx; C[q] = j.colori[V[c + 3]]; if (!vere) cima = Math.max(cima, P[q * 3 + 1]); } L.push({ x, z, P, C, I: I.subarray(i0, i0 + ni), vere, ids: k ? [] : l.ids }); }); this.simb.push({ n: l.n, x: l.x, z: l.z, h: cima }); }
+    this.metti(L);
+  }
   // ---- percorso del navigatore: si riscrive solo quando cambia; quanto se n'è già fatto è un numero dello shader
   percorso(P, da = 0, a = null) {
     const N = this.leggera ? 2500 : 5000; if (!this.pr) { const U = new Uint16Array(N * 8), K = new Float32Array(N * 2), ib = new THREE.InstancedInterleavedBuffer(U, 8, 1), ik = new THREE.InstancedInterleavedBuffer(K, 2, 1); ib.setUsage(THREE.DynamicDrawUsage); ik.setUsage(THREE.DynamicDrawUsage); this.pr = { U, K, ib, ik, P: null, S: [['percB', 7], ['perc', 8], ['percS', 20]].map(([n, o]) => this.strato(n, o, this.mat[n], { a: [ib, 4, 0], b: [ib, 4, 4], k: [ik, 2, 0] }, null, [[0, 1]], true)) }; for (const s of this.pr.S) { s.tutto.geometry.instanceCount = 0; s.fisso = true; } }
