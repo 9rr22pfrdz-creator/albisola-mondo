@@ -14,16 +14,16 @@ const tono = (id, t, d, o) => ({ id, t, d, m: sat(1), ombre: O3, luci: O3, k: 0,
 export const FILTRI = [
   tono('naturale', 'Naturale', 'Com\'è', {}),
   tono('maiolica', 'Maiolica', 'Blu cobalto e bianchi di smalto', { m: per(bil(0.95, 1.0, 1.1), sat(1.02)), ombre: [-0.055, -0.015, 0.085], luci: [0.03, 0.025, 0.005], k: 0.4, vig: 0.1 }),
-  tono('focaccia', 'Focaccia', 'Calda, dorata, un filo unta', { m: per(bil(1.05, 1.0, 0.88), sat(1.12)), ombre: [0.03, 0.004, -0.005], luci: [0.045, 0.022, -0.03], k: 0.24, alone: 0.2, tAlone: [1, 0.82, 0.55], vig: 0.12 }),
+  tono('focaccia', 'Focaccia', 'Calda, dorata, un filo unta', { m: per(bil(1.05, 1.0, 0.88), sat(1.12)), ombre: [0.03, 0.004, -0.005], luci: [0.045, 0.022, -0.03], k: 0.26, alone: 0.13, tAlone: [1, 0.82, 0.55], vig: 0.12 }),
   tono('farinata', 'Farinata', 'Una stampa rimasta trent\'anni nel cassetto', { m: per(bil(1.07, 1.0, 0.8), sat(0.66)), ombre: [0.05, 0.015, 0.01], luci: [0.015, 0.0, -0.065], k: 0.06, nero: 0.105, bianco: 0.95, grana: 0.5, vig: 0.22 }),
   tono('villeggiatura', 'Villeggiatura', 'La cartolina dell\'estate del \'62', { m: per([1.1, -0.06, -0.04, -0.03, 1.04, -0.01, -0.1, 0.12, 0.98], sat(1.24)), ombre: [0.02, 0.012, 0.06], luci: [0.035, 0.015, -0.035], k: 0.2, nero: 0.045, bianco: 0.985, grana: 0.22 }),
   tono('pesto', 'Pesto', 'Verdi pieni, ombre d\'olio', { m: per([1.0, 0.04, -0.04, -0.05, 1.1, -0.05, 0.02, -0.04, 0.88], sat(1.08)), ombre: [-0.025, 0.03, -0.02], luci: [0.035, 0.03, -0.035], k: 0.3, vig: 0.14 }),
-  tono('chinotto', 'Chinotto', 'Scuro, ambrato, da retrobottega', { m: per(bil(1.04, 0.95, 0.82), sat(0.74)), ombre: [0.012, -0.012, -0.02], luci: [0.055, 0.015, -0.06], k: 0.62, alone: 0.14, tAlone: [1, 0.62, 0.3], grana: 0.25, vig: 0.38 }),
+  tono('chinotto', 'Chinotto', 'Scuro, ambrato, da retrobottega', { m: per(bil(1.04, 0.95, 0.82), sat(0.74)), ombre: [0.012, -0.012, -0.02], luci: [0.055, 0.015, -0.06], k: 0.5, alone: 0.14, tAlone: [1, 0.62, 0.3], grana: 0.25, vig: 0.38 }),
   tono('maccaia', 'Maccaia', 'Cielo basso, luce di latte, scirocco', { m: per(bil(0.955, 1.0, 1.03), sat(0.5)), ombre: [0.0, 0.015, 0.032], luci: [-0.01, 0.0, 0.008], k: -0.32, nero: 0.09, bianco: 0.965, alone: 0.34, tAlone: [0.9, 0.97, 1] }),
-  tono('libeccio', 'Libeccio', 'Aria di burrasca, metallo e schiuma', { m: per(bil(0.93, 1.02, 1.05), sat(0.44)), ombre: [-0.03, 0.006, 0.024], luci: [0.015, 0.02, 0.0], k: 0.74, grana: 0.18, vig: 0.28 }),
+  tono('libeccio', 'Libeccio', 'Aria di burrasca, metallo e schiuma', { m: per(bil(0.93, 1.02, 1.05), sat(0.44)), ombre: [-0.012, 0.016, 0.034], luci: [0.015, 0.02, 0.0], k: 0.52, grana: 0.18, vig: 0.24 }),
   tono('lunapark', 'Luna park', 'Neon, magenta e zucchero filato', { m: per([1.1, -0.05, 0.03, -0.02, 0.97, 0.05, 0.02, 0.02, 1.08], sat(1.26)), ombre: [0.018, -0.022, 0.055], luci: [0.03, -0.012, 0.03], k: 0.36, alone: 0.42, tAlone: [1, 0.55, 0.88], vig: 0.18 }),
   tono('bottega', 'Bottega', 'Bianco e nero morbido, di camera oscura', { m: bn(0.38, 0.5, 0.12), ombre: [0.012, 0.004, -0.006], luci: [0.008, 0.002, -0.012], k: 0.2, nero: 0.035, bianco: 0.985, grana: 0.32, vig: 0.16 }),
-  tono('contrabbando', 'Contrabbando', 'Bianco e nero duro, notte e lampioni', { m: bn(0.62, 0.42, -0.04), k: 1, alone: 0.26, grana: 0.6, vig: 0.42 }),
+  tono('contrabbando', 'Contrabbando', 'Bianco e nero duro, notte e lampioni', { m: bn(0.72, 0.5, -0.02), k: 0.85, nero: 0.012, alone: 0.26, grana: 0.6, vig: 0.42 }),
 ];
 
 const VS = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -37,7 +37,7 @@ const SOMMA = `uniform sampler2D tS; uniform float uA, uF; uniform vec2 uS; vary
 const SVILUPPA = `uniform sampler2D tM, tG; uniform float uF, uEv, uC, uK, uKf, uNero, uBianco, uAl, uGr, uV, uVf; uniform vec4 uTes, uTag; uniform vec2 uGra; uniform vec3 uOmb, uLuc, uTal; uniform mat3 uM; varying vec2 vUv; ${LUCE}
   float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float grana(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y) - 0.5; }
-  vec3 curva(vec3 c, float k) { return k > 0.0 ? mix(c, c * c * (3.0 - 2.0 * c), k) : mix(c, c * 0.62 + 0.2, -k); }
+  vec3 curva(vec3 c, float k) { float p = 0.34, a = 1.0 + max(k, 0.0) * 0.85; return k > 0.0 ? mix(p * pow(c / p, vec3(a)), 1.0 - (1.0 - p) * pow((1.0 - c) / (1.0 - p), vec3(a)), step(p, c)) : mix(c, c * 0.62 + 0.2, -k); }   // il perno sta in basso: col contrasto le scene di notte non annegano
   vec3 velo(vec2 g, float l) { l = max(0.0, l + log2(float(textureSize(tG, 0).y) / 1080.0)); vec2 d = exp2(l) / vec2(textureSize(tG, 0)) * 0.75; return 0.25 * (textureLod(tG, g + d * vec2(1.0, 0.35), l).rgb + textureLod(tG, g + d * vec2(-0.35, 1.0), l).rgb + textureLod(tG, g + d * vec2(-1.0, -0.35), l).rgb + textureLod(tG, g + d * vec2(0.35, -1.0), l).rgb); }
   void main() {
     vec2 g = uTes.xy + vUv * uTes.zw, f = (g - uTag.xy) / uTag.zw; vec3 c = texture2D(tM, vUv).rgb;

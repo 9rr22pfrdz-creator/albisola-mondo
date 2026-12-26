@@ -21,6 +21,7 @@ export class Foto {
     this.H = H; this.on = false; this.ora0 = 0; this.pronta = Foto.pronta; this.T = { ...NEUTRO }; this.n = 0; this.kd = {}; this.v = [0, 0, 0]; this.gv = [0, 0]; this.numero = 1; this.tetto = 1;
     this.C = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, mm: 24, D: 5 }; this.lente = { pos: new THREE.Vector3(), fuoco: 5, raggio: 0 }; this.lab = new Laboratorio(H.renderer); this.rc = new THREE.Raycaster();
     this.voci = this.regolazioni(); this.voce = 0;
+    const via = () => { if (this.on) { this.kd = {}; this.sporco = true; } }; addEventListener('blur', via); document.addEventListener('visibilitychange', via);   // tornando dalla condivisione o da un'altra finestra: nessun tasto rimasto giù, e l'immagine si ridà allo schermo
   }
   // il personaggio si vede? (main.js lo chiede per chi guida)
   get eroe() { return this.T.eroe; }
