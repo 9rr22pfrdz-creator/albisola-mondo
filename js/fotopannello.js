@@ -63,7 +63,7 @@ export class Pannello {
 
   // ---------- quando si vedono: niente mentre si inquadra, solo il cursore mentre si regola
   tempo(dt) {
-    const F = this.F, C = this.R.classList; if (this.tiene > 0) this.tiene -= dt; const reg = !!this.presa || this.tiene > 0; if (this.nuova > 0) this.nuova--; else if (F.mosso && !reg || this.P.size && this.gesto) this.viaT = 0.45; else if (this.viaT > 0) this.viaT -= dt;
+    const F = this.F, C = this.R.classList; if (this.tiene > 0) this.tiene -= dt; const reg = !!this.presa || this.tiene > 0; if (this.nuova > 0) this.nuova--; if (F.mosso && !reg && !this.nuova || this.P.size && this.gesto) this.viaT = 0.45; else if (this.viaT > 0) this.viaT -= dt;
     C.toggle('via', this.viaT > 0 || this.spoglio); C.toggle('regola', reg); const o = F.C.roll && F.mosso ? 1 : 0; this.oriz.classList.toggle('on', !!o || (reg && this.c().id === 'inclina')); if (this.aiutoT > 0 && !this.viaT) this.aiutoT -= dt; this.aiuto.classList.toggle('on', this.aiutoT > 0);
     if ((this.t += dt) > 0.12) { this.t = 0; if (!this.spoglio && this.viaT <= 0) this.valori(); if (this.oraS !== F.ora) { this.oraS = F.ora; if (CORNICI[F.T.cornice].testo) this.incornicia(); F.miniature = false; } } if (this.stT > 0 && (this.stT -= dt) <= 0) this.st.classList.remove('on'); if (this.notT > 0 && (this.notT -= dt) <= 0) this.not.classList.remove('on');
   }
