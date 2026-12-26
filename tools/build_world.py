@@ -11,7 +11,7 @@ e con il DB Topografico della Regione (quote 3D di strade, ponti e binari). Scri
   data/t/<i>_<j>.json     riquadro vicino: altezze 2.5 m, edifici, tetti, strisce, alberi, auto, arredo
   data/t/<i>_<j>.png      riquadro vicino: mappa superfici (R asfalto e G pavimentazione come distanza dal bordo, B prato)
 
-Poi tools/mappa.py ricava dai riquadri la mappa (data/map/) e, per ultimo di tutti, tools/lontano.py il mondo visto da lontano (data/lontano.bin,
+Poi tools/mappa.py ricava dai riquadri farmacie e distributori (data/map/), tools/mappa3d.py le superfici della mappa e, per ultimo di tutti, tools/lontano.py il mondo visto da lontano (data/lontano.bin,
 alberi.bin, suolo.webp, fondo.jpg, luci.png): va rifatto a ogni cambio di data/t, se no da lontano si vede un'altra versione (--prova lo controlla).
 """
 import json, math, os, sys, glob, hashlib, collections, time
@@ -4234,7 +4234,7 @@ FS = 20.0; fk = int(FS / GS)
 Hf = H[::fk, ::fk]
 far = dict(step=FS, nx=Hf.shape[1], nz=Hf.shape[0], h=[int(round(v * 10)) for v in Hf.ravel()], b=far_b)
 json.dump(far, open(os.path.join(OUT, 'far.json'), 'w'), separators=(',', ':'))
-# le immagini della mappa (data/map/) e il mondo lontano si fanno dopo,
+# la mappa (data/map/, data/mappa3d*) e il mondo lontano si fanno dopo,
 # dai riquadri appena scritti: python3 tools/spianate.py (campi di volo, gt59), python3 tools/mappa.py e per ultimo python3 tools/lontano.py (gt60)
 
 # ------------------------------------------------------------------ meta

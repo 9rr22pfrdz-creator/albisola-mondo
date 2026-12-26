@@ -358,6 +358,10 @@ export class Mappa3D {
     this.sporco = false;
   }
   riporta(t, x, y, w, h, tondo, luce = 1) { const R = this.R, pr = R.getPixelRatio(), H = R.domElement.height / pr, u = this.disco.material.uniforms; u.tM.value = t.texture; u.uTondo.value = tondo; u.uLuce.value = luce; u.uR.value.set(0, 0, 1, 1); this.rendi(this.scD, null, x, H - y - h, w, h, false); }
+  // una veduta ferma dentro una tela 2D (menu di pausa): passa da una telina e dalla tela del gioco, che al fotogramma dopo si ridisegna per conto suo
+  veduta(v, c, d) {
+    const R = this.R, E = R.domElement, pr = R.getPixelRatio(), W = Math.min(E.width, Math.round(v.w * d)), H = Math.min(E.height, Math.round(v.h * d)), t = this.tela(W, H), sp = this.sporco; this.prepVista(v, H, false); this.rendi(this.scena, t, 0, 0, 0, 0, true); this.riporta(t, 0, 0, W / pr, H / pr, 0); c.drawImage(E, 0, 0, W, H, 0, 0, v.w, v.h); t.dispose(); this.sporco = sp;
+  }
   // minimappa tonda: si ridisegna nella sua telina quando serve, a ogni fotogramma si riporta
   mini(v, x, y, d, ridisegna = true, luce = 1) {
     const px = Math.min(v.lieve ? 240 : this.leggera ? 320 : 480, Math.round(d * Math.min(2, window.devicePixelRatio || 1))), S = this.stato; if (!S.rt || S.rt.width !== px) { S.rt = this.tela(px, px, S.rt); ridisegna = true; }

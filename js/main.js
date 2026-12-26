@@ -1722,7 +1722,7 @@ const opzioni = () => [
 ].filter(Boolean);
 let QSCELTA = OPT.q;
 
-// ---------------- mappa grande: sfondo ricavato dai riquadri del gioco (tools/mappa.py), strade, nomi delle vie e delle zone,
+// ---------------- mappa grande: la mappa 3D (js/mappa3d.js), nomi delle vie e delle zone,
 // punti d'interesse, percorso del navigatore. Si apre toccando la minimappa o con M; si chiude con Esc, M o ✕. Si trascina,
 // si ingrandisce con due dita, la rotella o + e −. Toccando un punto: «Portami qui» ti ci guida; in modalità sviluppatore «Vai qui» ti ci porta subito.
 const MAP = { s: 1, x: 0, z: 0, pin: null, sel: null, hits: [], ptrs: new Map(), moved: 0, open: false };
@@ -1825,7 +1825,7 @@ function mapDraw() {
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (D3) { c.clearRect(0, 0, W, H); const v = M3.vai(MAP, W, H), R = NAV.R; M3.M.percorso(R ? R.P : null, 0, NAV.dest); M3.grande(); M3.M.scritte(c, v); }
-  else { c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, H); MAPV.draw(c, { cx: MAP.x, cz: MAP.z, s: MAP.s, w: W, h: H, names: true, route: NAV.R, from: NAV.pos, me: navPos() }); }
+  else { MAPV.draw(c, { cx: MAP.x, cz: MAP.z, s: MAP.s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() }); }
   const s = MAP.s, scr = (x, z) => D3 ? M3.v.aSchermo(x, z, []) : [W / 2 + (x - MAP.x) * s, H / 2 + (z - MAP.z) * s], out = (x, y, m = 30) => x < -m || y < -m || x > W + m || y > H + m;
   const label = (t, x, y, font, col = '#fff') => { c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(8,12,16,.85)'; c.strokeText(t, x, y); c.fillStyle = col; c.fillText(t, x, y); };
   // nomi delle zone: le città da lontano, i quartieri a metà, le frazioni da vicino; da vicinissimo le piazze. Prima i nomi più
@@ -2290,7 +2290,7 @@ const mini = $('#mini').getContext('2d'), MINIC = { W: 300, k: 1 };   // W: lato
   if (window.ResizeObserver) new ResizeObserver(mis).observe(cv); mis(); }
 const M3 = new Mappe3D({ renderer, meta, V, LAV, leggera: isTouch || OPT.q === 'low', mini: $('#mini'), opz: { inclinata: () => OPT.mappa3d !== 'alto', mini3d: () => OPT.mini3d !== 'piatta' },   // (gt73) le mappe in 3D (js/mappe3d.js)
   entrabili: { id: [...DOORS, ...HOMES].map((d) => d.b).filter(Boolean), punti: [...GARS, ...HOSP.map((h) => [h.x, h.z])] } });
-const MAPV = new MapView(meta, V); MAPV.onload = () => { if (MAP.open) mapDraw(); };
+const MAPV = new MapView(V);
 // icone delle mappe: officina (chiave inglese), pronto soccorso, farmacia, distributore, la tua auto, destinazione, luogo
 function poiIcon(c, k, x, y, s = 1) {
   c.save(); c.translate(x, y); c.scale(s, s); c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.75)';
@@ -2380,7 +2380,7 @@ function poiIcon(c, k, x, y, s = 1) {
 const MINI = { span: 420, b: [0, 0, false] };
 function drawMini(x, z, a) {
   const c = mini, W = MINIC.W, R = W / 2; c.setTransform(MINIC.k, 0, 0, MINIC.k, 0, 0); c.save(); c.clearRect(0, 0, W, W);
-  const D3 = M3.pronta; if (!D3) { c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, W); }
+  const D3 = M3.pronta; if (!D3) { c.beginPath(); c.arc(R, R, R, 0, 7); c.clip(); }
   const want = ST.mode === 'car' ? 400 + clamp(Math.abs(car.speed) * 10, 0, 450) + (car.fly && car.S.volo ? clamp(car.speed * 9 + car.y * 1.5, 0, 2200) : 0) : 300; MINI.span += (want - MINI.span) * 0.06;
   const span = MINI.span * (W + 60) / 360 * (D3 ? 1 + 0.2 * M3.vm.inc : 1), sc = W / span;   // inclinata: un po' più larga, così davanti si vede lontano e di lato resta quello di prima
   if (D3) M3.segna(x, z, a + Math.PI, span, NAV); else MAPV.draw(c, { cx: x, cz: z, s: sc, rot: a + Math.PI, w: W, h: W, route: NAV.R, from: NAV.pos, me: [x, z] });
@@ -3099,7 +3099,8 @@ const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bic
   sfide: () => ({ pagine: SFIDE.pagine(), filtri: FILTRI, filtro: () => SFIDE.filtro, metti: (v) => { SFIDE.filtro = v; POIM.t = -1e9; } }),
   posti: GAR_MAX, garage: garageVoci, porta: (id) => recallVeh(id), togli: (id) => { G.garage = G.garage.filter((q) => q.id !== id); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === id) M.reg = 0; writeSave(); },
   mappa: () => { PAUSA.ricorda(); toggleMenu(false); mapOpen(); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
-  disegnaMappa: (cv, W, H) => { const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.32; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#1a3a58'; c.fillRect(0, 0, W, H); MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, names: false, route: NAV.R, from: NAV.pos, me: navPos() }); for (const q of poiAll()) if (!POIV[q.k].s && SFIDE.passa(q)) { const X = W / 2 + (q.x - x) * s, Y = H / 2 + (q.z - z) * s; if (X > -10 && Y > -10 && X < W + 10 && Y < H + 10) poiIcon(c, q.k, X, Y, 0.75); } tuFreccia(c, W / 2, H / 2, ST.mode === 'car' ? car.yaw : hero.a); },
+  disegnaMappa: (cv, W, H) => { const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.36, o = [0, 0, 0]; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); let v = null; if (M3.pronta) v = M3.veduta(c, x, z, W, H, d, NAV); else MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() });
+    for (const q of poiAll()) if (!POIV[q.k].s && SFIDE.passa(q) && Math.hypot(q.x - x, q.z - z) < 3000) { if (v) v.aSchermo(q.x, q.z, o); else { o[0] = W / 2 + (q.x - x) * s; o[1] = H / 2 + (q.z - z) * s; } if (o[0] > -10 && o[1] > -10 && o[0] < W + 10 && o[1] < H + 10) poiIcon(c, q.k, o[0], o[1], 0.75); } tuFreccia(c, W / 2, H / 2, ST.mode === 'car' ? car.yaw : hero.a); },   // (gt73) la stessa mappa 3D, inclinata o dall'alto come quella grande
   icona: (cv, k) => { const c = cv.getContext('2d'); c.scale(cv.width / 28, cv.width / 28); poiIcon(c, k, 14, 14, 1.05); }, destinazione: () => (NAV.dest ? NAV.dest.n : ''), togliPercorso: () => navClear(), portami: (q) => navSet(q.x, q.z, q.n),
   vicini: () => { const [x, z] = herePos(), d = (q) => Math.hypot(q.x - x, q.z - z), L = poiAll(), m = myCar(), R = m ? [{ k: 'auto', t: 'La tua auto', n: m.n, x: m.x, z: m.z, s: fmtDist(d(m)) + ' · ' + m.n }] : []; for (const [k, v] of Object.entries(POIV)) { let b = null; for (const q of L) if (q.k === k && (!b || d(q) < d(b))) b = q; if (b) R.push({ k, t: v.near, n: b.n, x: b.x, z: b.z, s: fmtDist(d(b)) + (b.n && !v.near.toLowerCase().includes(b.n.toLowerCase()) ? ' · ' + b.n : '') }); } return R; },
   dev: { on: () => !!OPT.dev, visto: () => !!OPT.devVisto, entra: () => devModo(true), pagina: (M) => SVI.pagina(M) },

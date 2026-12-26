@@ -30,6 +30,8 @@ export class Mappe3D {
   // a mappa aperta, ogni fotogramma: porta avanti l'inclinazione; vero se c'è da ridisegnare
   passo(dt) { const v = this.v, a = this.opz.inclinata() ? 1 : 0; let si = this.dopo || this.M.sporco || this.chiusa; if (v.inc !== a) { const k = this.k = Math.min(1, (this.k || 0) + dt / 0.45); if (k >= 1) { v.inc = a; this.k = 0; } else { if (this.da === undefined || this.da === null) this.da = v.inc; v.inc = this.da + (a - this.da) * k * k * (3 - 2 * k); } if (v.inc === a) this.da = null; si = true; } this.chiusa = false; return si; }
   chiudi() { this.chiusa = true; this.apri(false); this.M.libera(); this.M.scegli(-1); }
+  // ---- miniatura del menu di pausa, centrata su (x, z): disegna nel contesto 2D (già in pixel CSS, d pixel veri per punto) e torna la vista per i segni
+  veduta(c, x, z, W, H, d, NAV) { const v = this.vf || (this.vf = new Vista()); v.w = W; v.h = H; v.inc = this.opz.inclinata() ? 1 : 0; v.s = v.inc ? 0.5 : 0.36; v.M = this.M; v.mira(x, z); this.M.percorso(NAV.R ? NAV.R.P : null, NAV.R ? NAV.pos : 0, NAV.dest); this.M.veduta(v, c, d); return v; }
   // ---- minimappa: segna(…) la vista (venti volte al secondo), mostra() a ogni fotogramma dopo il disegno del gioco
   // è ora di rifarla? Se il fotogramma ha già dovuto montare un pezzo di città aspetta il prossimo, al massimo tre centesimi di secondo
   ora(ritardo) { return this.LAV.TEMPO.pesante < 2.5 || ritardo > 0.03; }
