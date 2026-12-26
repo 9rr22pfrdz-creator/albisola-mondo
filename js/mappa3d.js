@@ -333,8 +333,8 @@ export class Mappa3D {
   }
   prepVista(v, pxh, mini) {
     v.aggiorna(this); this.scegliPezzi(v, mini); const u = this.u; u.uVP.value.copy(v.VP); u.uE.value.set(v.e[0], v.e[1], v.e[2]); u.uK.value.set(v.uQ, v.uH, 1); u.uPx.value = 2 * Math.tan(FOV / 2) / pxh; u.uSp.value = Math.min(1, Math.max(0, (v.s - 0.35) * 2.5));
-    const d = pxh / v.h, m = this.minimi.value, z = Math.min(1, Math.max(0, (v.s - 0.05) * 4)); if (mini) m.set(0.7, 1.5, 2.1, 2.5).multiplyScalar(d); else m.set(0.35 + 0.25 * z, 0.45 + 0.35 * z, 0.75 + 0.5 * z, 0.9 + 0.6 * z).multiplyScalar(d); for (const k of ['percB', 'perc', 'percS']) this.mat[k].uniforms.uMin.value.setScalar((mini ? 2.6 : 2.4) * d); this.mat.percB.uniforms.uQ.value.x = 1.5 * d;
-    this.mat.orlo.uniforms.uQ.value.x = 0.9 * d; const pi = v.inc < 0.02 ? 1 : 0; this.mat.orli.uniforms.cA.value.w = 0.5 * Math.min(1, Math.max(pi * 0.8, (v.s - 0.3) * 2)); this.mat.ombre.uniforms.cA.value.w = 0.17 * Math.min(1, Math.max(pi, (v.s - 0.28) * 4));
+    const d = pxh / v.h, m = this.minimi.value, z = Math.min(1, Math.max(0, (v.s - 0.05) * 4)); if (mini) m.set(0.9, 2.1, 2.9, 3.3).multiplyScalar(d); else m.set(0.35 + 0.25 * z, 0.45 + 0.35 * z, 0.75 + 0.5 * z, 0.9 + 0.6 * z).multiplyScalar(d); for (const k of ['percB', 'perc', 'percS']) this.mat[k].uniforms.uMin.value.setScalar((mini ? 2.6 : 2.4) * d); this.mat.percB.uniforms.uQ.value.x = 1.5 * d;
+    this.mat.orlo.uniforms.uQ.value.x = (mini ? 1 : 0.9) * d; this.mat.orlo.uniforms.cA.value.w = mini ? 0.62 : 0.34;  const pi = v.inc < 0.02 ? 1 : 0; this.mat.orli.uniforms.cA.value.w = 0.5 * Math.min(1, Math.max(pi * 0.8, (v.s - 0.3) * 2)); this.mat.ombre.uniforms.cA.value.w = 0.17 * Math.min(1, Math.max(pi, (v.s - 0.28) * 4));
     { const S = this.pr.S, su = v.inc < 0.3; S[0].tutto.renderOrder = su ? 18 : 7; S[1].tutto.renderOrder = su ? 19 : 8; if (su) S[2].tutto.visible = false; }   // dall'alto il percorso sta sopra a tutto; inclinando passa dietro ai palazzi e lì si vede velato
   }
   rendi(sc, dove, x, y, w, h, pulisci) {   // disegna senza lasciare tracce nello stato del renderer
