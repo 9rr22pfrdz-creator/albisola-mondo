@@ -53,6 +53,7 @@ export const COLONNA = {
     c.ovD = Math.max(0, g - Math.max(this.esse(c, Math.min(q, 3.8)) + 1.5, c.v * 2.2 + 2));
     if (c.ovW) {
       if (g > -1) { if (c.ovA > 0) S.su = this.t; else S.giu = this.t; }
+      if (c.ovI && S.turno !== c.ovA && Math.abs(c.lat) < 0.7) c.ovI = false;   // non mi ero ancora mosso, e intanto è toccato agli altri
       if (!c.ovI && (S.turno !== c.ovA || c.ovD <= 0)) {   // l'ultima occhiata prima di spostarsi
         this._fm = 2; this._fb = b; const via = S.turno === c.ovA && !(S.al !== c.ovA && this.t - S.att < 0.4) && this.free(c, c.ovLat, c.L / 2 + Math.max(0.2, g - 0.6), c.L / 2 + g + 2 * this._ol + 1.5, c.L / 2 + g + 2 * this._ol + this.contro(A, g + 2 * this._ol) * 0.92); this._fm = 0;
         if (!via) { c.ovB = null; c.ovLat = 0; c.ovT = 0.3; return 99; } c.ovI = true;

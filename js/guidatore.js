@@ -90,7 +90,7 @@ export const GUIDATORE = {
   // metri che servono davanti al muso per spostarsi di q metri: una esse a ruote sterzate
   esse(c, q) { return 0.86 * Math.sqrt(Math.max(0, 4 * q * (c.wb / Math.tan(c.gm * 0.9) + 0.3) - q * q)) + 0.4; },
   // a che distanza fermarsi da b, che non si muoverà: abbastanza indietro da poterci girare attorno sterzando
-  stacco(c, b) { const se = Math.abs((b.x - c.x) * c.hz - (b.z - c.z) * c.hx), co = Math.abs(b.hx * c.hx + b.hz * c.hz), si = Math.sqrt(Math.max(0, 1 - co * co)); return clamp(this.esse(c, Math.min(3.8, Math.max(0, co * b.W / 2 + si * b.L / 2 + c.W / 2 + 0.5 - se))), c.s0, c.big ? 5 : 7.5); },
+  stacco(c, b) { const se = Math.abs((b.x - c.x) * c.hz - (b.z - c.z) * c.hx), co = Math.abs(b.hx * c.hx + b.hz * c.hz), si = Math.sqrt(Math.max(0, 1 - co * co)); return clamp(this.esse(c, Math.min(3.8, Math.max(0, co * b.W / 2 + si * b.L / 2 + c.W / 2 + 0.5 - se))), c.s0, c.big ? 9 : 7.5); },
   // da qui si può tornare indietro sul tratto prima? (nessun incrocio in mezzo)
   dietro(A) { const P = A.prima; return P !== null && !this.net.nodes[A.a].junc && !((P.f | A.f) & 1) && !P.toll; },
   // la quota sotto le ruote e la pendenza
