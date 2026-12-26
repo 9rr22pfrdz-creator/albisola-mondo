@@ -8,6 +8,9 @@ import { carMaterial, freeCarMat } from './models.js?v=gt72';
 import { tintaIstanza } from './tinte.js?v=gt72';
 import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt72';
 import { MANOVRE } from './manovre.js?v=gt72';
+import { GUIDATORE } from './guidatore.js?v=gt72';
+import { CORSIE } from './corsie.js?v=gt72';
+import { COLONNA } from './colonna.js?v=gt72';
 import { pendenza } from './ombre.js?v=gt72';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt72';
 import { ballo } from './urti.js?v=gt72';
@@ -28,10 +31,17 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // ---------------------------------------------------------------------------------------------------------
 // Rete: nodi (incroci) e archi orientati (un tratto a doppio senso dà due archi, ognuno con la sua corsia)
 // ---------------------------------------------------------------------------------------------------------
+const F = [0, 0, 0, 1];
+// uno spigolo dell'auto che sta in Q (da j: x, z, direzione) è dentro quella che sta in P (da i)? g: quanto tenersi larghi
+const dentro = (P, i, Q, j, g = 0) => {
+  const x = Q[j] - P[i], z = Q[j + 1] - P[i + 1], sx = Q[j + 2], sz = Q[j + 3], fx = P[i + 2], fz = P[i + 3];
+  for (let a = -2.1; a < 3; a += 4.2) for (let b = -0.85; b < 1; b += 0.85) { const px = x + sx * a - sz * b, pz = z + sz * a + sx * b, f = px * fx + pz * fz, l = pz * fx - px * fz; if (f < 2.1 + g && f > -2.1 - g && l < 0.85 + g && l > -0.85 - g) return true; }
+  return false;
+};
 export class Net {
   constructor(j) {
     const N = this.nodes = j.nodes.map(([x, z, y, f], i) => ({ i, x, z, y, f, out: [], inn: [], junc: false, rb: false, sig: null, inside: [], book: [], ced: null, cedT: 0 }));
-    this.turns = new Map(); this.conf = new Map(); this.nT = 0; this._o = {};
+    this.turns = new Map(); this.terne = new Map(); this.conf = new Map(); this.nT = 0; this._o = {};
     let arcs = [];
     for (let ei = 0; ei < j.edges.length; ei++) {
       const e = j.edges[ei];
@@ -92,6 +102,7 @@ export class Net {
       for (const B of n.out) if (B !== A.rev && B.rank >= A.rank && A.ex * B.sx + A.ez * B.sz > 0.8) thru = true;
       A.pri = A.rank * 10 + (A.f & RB ? 1000 : 0) - (A.f & LINK ? 3 : 0) + (thru ? 4 : 0) - (A.yt === 2 ? 300 : A.yt === 1 ? 200 : 0);
     }
+    this.prosegue();   // chi continua chi, e dove si incontrano le corsie (js/corsie.js)
     // griglia per trovare i tratti vicini
     this.grid = new Map();
     for (const A of arcs) { const seen = new Set(); for (let s = 0; s <= A.L; s += 60) { this.pos(A, s, 0, o); const k = this.cell(o.x, o.z); if (seen.has(k)) continue; seen.add(k); let g = this.grid.get(k); if (!g) this.grid.set(k, g = []); g.push(A); } }
@@ -174,13 +185,13 @@ export class Net {
     let lane = 0, ml = false;
     if (!ow) lane = Math.min(1.95, hw * 0.5, Math.max(0.9, hw - 1.0));
     else if (!rb && lanes >= 2 && hw >= 3.3) { ml = true; lane = Math.min(1.9, hw * 0.45); }   // carreggiata a due corsie: si sta a destra
-    let v = kmh / 3.6 * 0.92;
-    if (rank >= 10) v = Math.min(v, 27); else if (rank === 9) v = Math.min(v, 22);
-    else if (rank >= 7) v = Math.min(v, f & URB ? 12.5 : 16);
-    else if (rank === 6) v = Math.min(v, hw < 2.6 ? 8.5 : f & URB ? 11 : 13);
-    else if (rank === 5) v = Math.min(v, 6.5 + clamp((hw - 1.6) / 1.8, 0, 1) * 4);
-    else v = Math.min(v, 4.5);
-    if (rb) v = Math.min(v, 7.5); if (f & LINK) v = Math.min(v, 15);
+    let sor = -lane; if (ml && rank >= 10 && !(f & LINK) && hw > 4.8 && hw < 5.3) { lane = hw - 2.275; sor = lane - 3.75; }   // (gt72) autostrada: in mezzo alle corsie disegnate, non a cavallo del tratteggio; sor: dove si sorpassa
+    let v = kmh / 3.6;   // (gt72) si va al limite della strada, ognuno col suo passo (c.vf); solo nelle vie strette ci si tiene sotto
+    if (rank >= 10) v = Math.min(v, 32); else if (rank >= 7) v = hw < 2.9 ? Math.min(v, 11.5) : v;
+    else if (rank === 6) v = Math.min(v, hw < 2.6 ? 11 : 13.9);
+    else if (rank === 5) v = Math.min(v, 8.2 + clamp((hw - 1.6) / 1.4, 0, 1) * 4.8);
+    else v = Math.min(v, 5.5);
+    if (rb) v = Math.min(v, 8.5); if (f & LINK) v = Math.min(v, 17);
     const cl = [];
     for (let k = 0; k + 2 < ctl.length; k += 3) {
       const s = fwd ? ctl[k] : L - ctl[k], t = ctl[k + 1], d = ctl[k + 2];
@@ -189,7 +200,7 @@ export class Net {
       cl.push([s, t, d]);
     }
     cl.sort((p, q) => p[0] - q[0]);
-    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, q: null, c0: 0, c1: 0, pri: 0, yt: 0, cap: null, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
+    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, sor, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, q: null, c0: 0, c1: 0, pri: 0, yt: 0, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
   }
 
   // punto della corsia a distanza s lungo l'arco, spostato di off metri a destra
@@ -209,58 +220,58 @@ export class Net {
     const r = tr * (1 - w) + q * dw * tf, l = Math.hypot(tf, r) || 1; o.tx = (T.fx * tf + T.rx * r) / l; o.tz = (T.fz * tf + T.rz * r) / l;
   }
 
-  // velocità massima in curva lungo l'arco (ogni 4 m), con la frenata anticipata già dentro
-  capAt(A, s) {
-    let c = A.cap;
-    if (!c) {
-      const n = Math.max(2, Math.ceil(A.L / 4) + 1), o = this._o; c = A.cap = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const s1 = Math.min(A.L, i * 4), sa = Math.max(0, s1 - 6), sb = Math.min(A.L, s1 + 6);
-        this.pos(A, sa, 0, o); const ax = o.x, az = o.z; this.pos(A, s1, 0, o); const mx = o.x, mz = o.z; this.pos(A, sb, 0, o);
-        const ux = mx - ax, uz = mz - az, wx = o.x - mx, wz = o.z - mz, lu = Math.hypot(ux, uz), lw = Math.hypot(wx, wz);
-        let v = 99;
-        if (lu > 1 && lw > 1) { const th = Math.acos(clamp((ux * wx + uz * wz) / (lu * lw), -1, 1)), k = th / ((lu + lw) / 2); if (k > 0.004) v = Math.max(3, Math.sqrt(2.6 / k)); }
-        if (A.toll) { this.pos(A, s1, 0, o); const T = A.toll.T, f = Math.abs((o.x - T.cx) * T.fx + (o.z - T.cz) * T.fz); v = Math.min(v, Math.sqrt(20 + 3.2 * Math.max(0, f - 9))); }   // al casello si passa piano
-        c[i] = v;
-      }
-      for (let i = n - 2; i >= 0; i--) c[i] = Math.min(c[i], Math.sqrt(c[i + 1] * c[i + 1] + 2 * 1.8 * 4));
-    }
-    const u = clamp(s / 4, 0, c.length - 1), i = Math.min(c.length - 2, Math.floor(u)), f = u - i;
-    return c[i] * (1 - f) + c[i + 1] * f;
-  }
-
-  // svolta: raccordo fra la fine della corsia di A e l'inizio di quella di B
-  turn(A, B) {
-    const key = A.id * 65536 + B.id; let T = this.turns.get(key); if (T) return T;
-    const o = this._o; this.pos(A, A.L - A.c1, A.lane, o); const x0 = o.x, z0 = o.z, y0 = o.y, ax = o.tx, az = o.tz;
-    this.pos(B, B.c0, B.lane, o); const x1 = o.x, z1 = o.z, y1 = o.y, bx = o.tx, bz = o.tz;
-    const d = Math.hypot(x1 - x0, z1 - z0), k = d * 0.38, c1x = x0 + ax * k, c1z = z0 + az * k, c2x = x1 - bx * k, c2z = z1 - bz * k;
-    const X = new Float32Array(9), Z = new Float32Array(9), S = new Float32Array(9), TX = new Float32Array(9), TZ = new Float32Array(9);
-    for (let i = 0; i < 9; i++) { const t = i / 8, u = 1 - t, w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t; X[i] = w0 * x0 + w1 * c1x + w2 * c2x + w3 * x1; Z[i] = w0 * z0 + w1 * c1z + w2 * c2z + w3 * z1; if (i) S[i] = S[i - 1] + Math.max(1e-3, Math.hypot(X[i] - X[i - 1], Z[i] - Z[i - 1])); }
-    for (let i = 0; i < 9; i++) { let tx = i === 0 ? ax : i === 8 ? bx : X[i + 1] - X[i - 1], tz = i === 0 ? az : i === 8 ? bz : Z[i + 1] - Z[i - 1]; const l = Math.hypot(tx, tz) || 1; TX[i] = tx / l; TZ[i] = tz / l; }
-    const len = S[8], th = Math.acos(clamp(ax * bx + az * bz, -1, 1)), cr = bz * ax - bx * az;   // cr > 0: B piega a destra
-    T = { id: this.nT++, A, B, n: this.nodes[A.b], X, Z, S, TX, TZ, len, y0, y1, v: th < 0.2 ? 99 : clamp(Math.sqrt(2.4 * len / th), 2.4, 15), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0 };
-    this.turns.set(key, T); return T;
-  }
   // vicino alla barriera di un casello lo scarto dalla propria corsia si assorbe (0 = lontano, 1 = fra le isole)
   tollW(A, x, z) { const T = A.toll && A.toll.T; if (!T) return 0; return clamp((T.full + 14 - Math.abs((x - T.cx) * T.fx + (z - T.cz) * T.fz)) / 14, 0, 1); }
-  tpos(T, u, off, o) {
-    const S = T.S; u = clamp(u, 0, T.len); if (T.A.toll && (off > 0.6 || off < -0.6)) off += (clamp(off, -0.6, 0.6) - off) * this.tollW(T.A, T.X[4], T.Z[4]); let i = 0; while (i < 7 && S[i + 1] < u) i++;
-    const f = (u - S[i]) / (S[i + 1] - S[i]); let tx = T.TX[i] + (T.TX[i + 1] - T.TX[i]) * f, tz = T.TZ[i] + (T.TZ[i + 1] - T.TZ[i]) * f; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
-    o.x = T.X[i] + (T.X[i + 1] - T.X[i]) * f - tz * off; o.z = T.Z[i] + (T.Z[i + 1] - T.Z[i]) * f + tx * off; o.y = T.y0 + (T.y1 - T.y0) * (u / T.len); o.tx = tx; o.tz = tz; return o;
-  }
   // due svolte nello stesso incrocio si intralciano?
   conflict(T1, T2) {
     if (T1 === T2 || T1.A === T2.A) return false;          // stesso ramo: uno segue l'altro
     if (T1.B === T2.B) return true;                        // stessa uscita
-    const opp = T1.A.rev === T2.B && T1.B.rev === T2.A;   // sensi opposti della stessa strada: di solito ci si passa, a meno che la curva sia così stretta che i percorsi si toccano
+    const opp = T1.A.rev === T2.B && T1.B.rev === T2.A, bocca = T1.A.rev === T2.B || T1.B.rev === T2.A;   // sensi opposti della stessa strada: di solito ci si passa, a meno che la curva sia così stretta che i percorsi si toccano
     const key = T1.id < T2.id ? T1.id * 65536 + T2.id : T2.id * 65536 + T1.id; let c = this.conf.get(key);
     if (c === undefined) {
       c = false;
-      for (let i = 0; i < 9 && !c; i++) for (let k = 0; k < 9; k++) { const dx = T1.X[i] - T2.X[k], dz = T1.Z[i] - T2.Z[k]; if (dx * dx + dz * dz < (opp ? 0.8 : 2.4)) { c = true; break; } }
+      // (gt72) si guarda anche qualche metro prima e dopo: chi svolta stretto esce largo, e sulla bocca della via incontra chi ne sta uscendo
+      const P1 = this.orma(T1), P2 = this.orma(T2), U1 = T1.ou, U2 = T2.ou, m1 = T1.len + 7, m2 = T2.len + 7, l = opp ? 0.8 : bocca ? 2.6 : 3.2; for (let i = 0; i < P1.length && !c; i += 4) if (U1[i >> 2] < m1) for (let k = 0; k < P2.length; k += 4) { if (U2[k >> 2] > m2) continue; const dx = P1[i] - P2[k], dz = P1[i + 1] - P2[k + 1], d = dx * dx + dz * dz; if (d < l || d < 18 && (dentro(P1, i, P2, k, opp ? -0.15 : 0) || dentro(P2, k, P1, i, opp ? -0.15 : 0))) { c = true; break; } }
       this.conf.set(key, c);
     }
     return c;
+  }
+  // dove passa davvero il centro di un'auto che fa la svolta T, da 4 m prima fin dove è di nuovo in corsia: x e z di fila, ogni metro circa, con la
+  // direzione; in T.ou i metri dalla linea. Se T è un pezzo di una curva a cavallo di un tratto corto, tutte le curve di cui fa parte
+  orma(T) {
+    if (T.orma) return T.orma; const L = T.orma = [], U = T.ou = [], A = T.A, B = T.B, N = this.nodes; let base = false;
+    const pezzo = (Q, da, a, k) => { this.scia(Q); for (let i = 0; i < Q.scia.length; i += 4) { const u = Q.su[i >> 2]; if (u < da || u > a) continue; L.push(Q.scia[i], Q.scia[i + 1], Q.scia[i + 2], Q.scia[i + 3]); U.push(u - k); } };
+    if (B.corto) for (const Y of N[B.b].out) if (Y !== B.rev) { const K = this.tre(A, B, Y); if (K) pezzo(K, -9, T.len + 7, 0); else base = true; }
+    if (A.corto) for (const X of N[A.a].inn) if (X !== A.rev) { const K = this.tre(X, A, B); if (K) pezzo(K, K.ku - 4, 1e9, K.ku); else base = true; }
+    if (base || !L.length) pezzo(T, -9, 1e9, 0); return L;
+  }
+  // la scia di chi segue la curva Q. Dove è più stretta di quanto le ruote possano girare si esce larghi: si prova una volta, col modello di chi guida (js/guidatore.js)
+  scia(Q) {
+    if (Q.scia) return; const o = this._o, L = Q.scia = [], U = Q.su = [], e = Q.A.L - Q.A.c1, dopo = Q.B.L - Q.B.c0, fine = Q.len + Math.min(dopo, clamp(Q.p1 + 2, 7, 13)), a = Math.max(-4, -e); let km = 0; for (const k of Q.C.K) km = Math.max(km, Math.abs(k));
+    const pt = (u) => { if (u < 0) Q.p0 >= -u ? this.tpos(Q, u, 0, o) : this.corsia(Q.A, Math.max(0, e + u), 0, o); else if (u <= Q.len + Q.p1) this.tpos(Q, u, 0, o); else this.corsia(Q.B, Math.min(Q.B.L, Q.B.c0 + u - Q.len), 0, o); };
+    if (km < 0.22) { for (let u = a; u <= fine; u += 1) { pt(u); L.push(o.x, o.z, o.tx, o.tz); U.push(u); } return; }
+    pt(a); let x = o.x, z = o.z, y = Math.atan2(o.tx, o.tz), g = 0, kr = o.k, u = a, um = a, fermo = 0; const wb = 2.6, bd = 1.3, ds = 0.2;
+    for (let i = 0; i < 260 && u < fine; i++) {
+      const fx = Math.sin(y), fz = Math.cos(y); if (!(i % 5)) { L.push(x, z, fx, fz); U.push(u); } pt(u); u += clamp((x - o.x) * o.tx + (z - o.z) * o.tz, -0.5, 0.5); if (u > um + 0.02) { um = u; fermo = 0; } else if (++fermo > 6) break; pt(u); const lat = (z - o.z) * o.tx - (x - o.x) * o.tz, v = Math.max(2.1, this.tcap(Q, u)), dt = ds / v; kr += (o.k - kr) * ds / bd;
+      const cu = Math.atan2(fz * o.tx - fx * o.tz, fx * o.tx + fz * o.tz) + bd * Math.tan(g) / wb, la = Math.max(2.8, v * 0.8), q = clamp(Math.atan(wb * (kr - 2 / la * (cu + clamp(lat / (2 * la), -0.62, 0.62)))), -0.76, 0.76), gr = 1.6 / (1 + v * 0.06) * dt; g += clamp((q - g) * Math.min(1, dt * 10), -gr, gr);
+      const dy = -ds * Math.tan(g) / wb, m = y + dy / 2, rx = x - fx * bd + ds * Math.sin(m), rz = z - fz * bd + ds * Math.cos(m); y += dy; x = rx + Math.sin(y) * bd; z = rz + Math.cos(y) * bd; u += ds;
+    }
+  }
+  // quanto prima della linea ci si ferma su A, perché chi svolta nella nostra via non ci prenda il muso (si misura la prima volta che serve). Se nessun posto è
+  // del tutto fuori dalla sua strada, quello che ne tocca meno: per il resto ci si dà il turno (ingombra)
+  // A.ld: e quanto a destra ci si tiene, se dal centro della corsia si darebbe più fastidio
+  linea(A) {
+    if (A.ln !== undefined) return A.ln; A.ln = A.ld = 0; const n = this.nodes[A.b], B = A.rev, e = A.L - A.c1, o = this._o, Q = []; let max = Math.min(11, e - A.c0 - 3), imm = false; if (!n.junc || A.f & RB) return 0;
+    if (B) for (const X of n.inn) if (X !== A && !this.scomoda(null, X, B)) Q.push(this.orma(this.turn(X, B)));
+    // immissione: la strada più importante corre già accanto alla mia da prima dell'incrocio, si aspetta dove c'è ancora posto per due
+    for (const X of n.inn) if (X !== A && X.pri > A.pri && X.ex * A.ex + X.ez * A.ez > 0.8) { const P = []; imm = true; max = Math.min(26, e - A.c0 - 3); for (let d = 0; d < Math.min(34, X.L - X.c1); d += 1) { this.corsia(X, X.L - X.c1 - d, 0, o); P.push(o.x, o.z, o.tx, o.tz); } Q.push(P); }
+    const ds = imm || A.ow || A.toll !== null || !Q.length ? 0 : clamp((A.hw - 0.43 - this.asse(A, e - 3)) * 0.9, 0, 0.9);
+    let best = 0, bc = 1e9; for (const ld of ds > 0.2 ? [0, ds] : [0]) for (let q = 0, b0 = ld ? 2 : 0; q < Math.max(0.5, max) && q + b0 < bc; q += 0.5) {   // il palmo di margine vale qualche metro d'arretramento, non toccarsi li vale tutti
+      this.corsia(A, e - q - 2.5, ld, o); F[0] = o.x; F[1] = o.z; F[2] = o.tx; F[3] = o.tz; let c = 0, toc = 0;
+      for (const P of Q) for (let i = 0; i < P.length; i += 4) if ((P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2 < 24) for (let g = 2; g >= 0; g--) { const m = g * 0.25 - 0.1 + (imm ? 0.05 : 0); if (dentro(F, 0, P, i, m) || dentro(P, i, F, 0, m)) { c = Math.max(c, imm ? (3 - g) * 9 : [12, 4, 1.5][g]); if (g === 0) toc++; } else break; }
+      c += q + b0 + toc * 3; if (c < bc) { bc = c; best = q; A.ld = ld; }
+    }
+    return A.ln = best;
   }
   // semaforo d'incrocio visto dal ramo A: 0 rosso, 1 giallo, 2 verde (due fasi, una per asse)
   sigState(n, A, t) {
@@ -284,7 +295,7 @@ export class Traffic {
     this.view = { x: 0, z: 0, dx: 0, dz: 1 };
     this.mat = carMaterial(true); this.mat.userData.u.uLamp.value.set(0, 0.3, 0.001);
     world.dynT = []; this.pool = [];
-    this._o = {}; this._w = []; this.sx = new Float32Array(48); this.sz = new Float32Array(48); this.stx = new Float32Array(48); this.stz = new Float32Array(48); this.sd = new Float32Array(48);
+    this._o = {}; this._w = []; this.sx = new Float32Array(64); this.sz = new Float32Array(64); this.stx = new Float32Array(64); this.stz = new Float32Array(64); this.sd = new Float32Array(64);
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(0, 0, 0, 'YXZ'); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
   }
   async load(url) { try { const j = await (await fetch(url)).json(); this.raw = j; this.net = new Net(j); this.lights(); } catch (e) { console.warn('rete stradale non caricata', e); } }   // raw: la rete com'è nel file, per la mappa e il navigatore
@@ -351,7 +362,7 @@ export class Traffic {
       this.scene.add(m); return { m, colored, lamp };
     });
     const n = Math.max(2, Math.round(V.L / V.W / 0.75)), e = V.L / 2 - V.W / 2, offs = []; for (let i = 0; i < n; i++) offs.push(e - 2 * e * i / (n - 1));
-    sh = this.shapes[k] = { meshes, giro: perTraffico(vehTraffic(k)[0].geo).passo, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), L: V.L, W: V.W, offs };
+    sh = this.shapes[k] = { meshes, giro: perTraffico(vehTraffic(k)[0].geo).passo, free: Array.from({ length: PER }, (_, i) => PER - 1 - i), usati: new Uint8Array(PER).fill(1), L: V.L, W: V.W, offs };
     this.made.push(sh); return sh;
   }
   // piloti rifatti (corpi nuovi arrivati a gioco avviato): stesse istanze, geometria nuova
@@ -418,8 +429,10 @@ export class Traffic {
       const w = this.world; if (!w.tiles.get(Math.floor((o.x - w.x0) / w.TILE) + '_' + Math.floor((o.z - w.z0) / w.TILE))) continue;
       const lib = 14 + A.vmax * 0.7; let busy = false; for (const q of this.cars) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < (q.idle > 6 ? 26 : lib)) { busy = true; break; } if (busy) continue;
       for (const L of [this.obst, this.obst2]) for (const q of L) if (Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 14) { busy = true; break; } if (busy) continue;
+      const nb = net.nodes[A.b]; if (!first && nb.junc && A.L - A.c1 - s < A.vmax * 4 && (nb.book.length || nb.inside.some((q) => q.turn.A !== A))) continue;   // non a ridosso di chi ha appena deciso di passare
+      if (first && nb.junc && A.L - A.c1 - s < 14 || this.occupata(P, A)) continue;
       const k = trafficVehicle(Math.random(), A.rank < 7 || A.hw < 3), V = VEHICLES[k]; if (V.big && (A.rank < 6 || A.hw < 2.7)) continue;
-      if (V.bici && A.rank >= 9 || V.lento && A.vmax > 17) continue;   // biciclette e tre ruote: non sulle strade veloci
+      if (V.bici && A.rank >= 9 || V.lento && A.vmax > 20) continue;   // biciclette e tre ruote: non sulle strade veloci
       const sh = this.shape(k); if (!sh.free.length) continue;
       const c = this.make(k, A, s), v = this.vie.get(this.via(A)); if (v) v.n++; return !!c;   // polizia, pompieri e ambulanze girano a sirena spenta: in servizio solo se mandati (dispatch)
     }
@@ -428,20 +441,22 @@ export class Traffic {
   // un'auto nuova del tipo k sul tratto A, a distanza s; o.call: mezzo di soccorso in servizio (sirena, lampeggianti, precedenza)
   make(k, A, s, o = {}) {
     const net = this.net, V = VEHICLES[k], sh = this.shape(k); if (!sh.free.length) return null;
-    const p = net.pos(A, s, A.lane, {}), call = !!o.call;
+    const p = net.corsia(A, s, 0, {}), call = !!o.call;
     {
-      const ind = call ? 0.9 : Math.random(), vf = (0.88 + 0.2 * ind) * (V.old ? 0.93 : 1) * (V.big ? 0.92 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
+      const ind = call ? 0.9 : Math.random(), vf = (0.96 + 0.15 * ind) * (V.old ? 0.94 : 1) * (V.big ? 0.9 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
-        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
+        bici: false, lento: false, vtop: 0, dest: null, park: false, zitta: false, beacon: false, evita: null, keep: false, keepT: 0, lost: false, nodo: 0, lasc: 0, dleft: 0, fer: false, gp: 0, vlp: 0, ovQ: 0, rv: 0, rt: 0, rvt: 0, tp: null, tre: null, ku: 0, larga: 0,   // (gt72) tutti i campi fin dalla nascita: le auto hanno la stessa forma e il codice resta veloce
+        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, vuoiD: 0, giri: 0, fy: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
-        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
-        who: null, skip: null, skipT: 0, stun: 0, ox: 0, oz: 0, pvx: 0, pvz: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
+        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, ovG: false, ovW: false, ovI: false, ovD: 0, ovA: 1, strB: null, strR: null, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
+        who: null, skip: null, skipT: 0, stun: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
-      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); if (V.big) c.th += 0.25; c.I = inertia(c.m, c.L, c.W); c.mol = molleDi(k); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw };
+      c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); if (V.big) c.th += 0.25; c.I = inertia(c.m, c.L, c.W); c.mol = molleDi(k); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw }; this.assetta(c);
+      c.fre = (1.45 + 0.75 * ind) * (V.big ? 0.85 : 1); c.ju = 1.8 + 2 * ind * Math.random(); c.rea = call ? 0 : 0.1 + 0.55 * Math.random() * (1.2 - ind); c.reaT = 0;   // come frena, come affonda il gas, quanto ci mette a ripartire
       if (V.bici) { c.bici = true; c.vtop = 4.2 + Math.random() * 3.6; c.acc = 1.1; c.s0 = 1.3; }   // ciclisti: 15-28 km/h, partenze lente
       if (V.lento) { c.lento = true; c.vtop = 12.5 + Math.random() * 3; c.acc = 1.2; }   // il tre ruote: 45-56 km/h, e se può la strada veloce non la prende
-      c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf, c.vtop || 1e9) * 0.85;
+      c.v = Math.min(A.vmax * c.vf, net.capAt(A, s) * c.cf, c.vtop || 1e9) * 0.85; this.aggancia(c);
       this.cars.push(c); A.cars.push(c); this.tA.push(A); this.paint(c); return c;
     }
   }
@@ -494,13 +509,13 @@ export class Traffic {
       while (s > R[i].L - R[i].c1 - 2) { if (i + 1 >= R.length) { ok = false; break; } s = R[i + 1].c0 + 2 + s - (R[i].L - R[i].c1); i++; }
       if (!ok) return false;
       if (c.dest && R[i] === c.dest.A) s = Math.min(s, c.dest.s); if (i === 0 && s < c.s + 3) return false;
-      net.pos(R[i], s, R[i].lane, o);
+      net.corsia(R[i], s, 0, o);
       let busy = P.active && Math.abs(P.x - o.x) + Math.abs(P.z - o.z) < 9;
       for (const q of this.cars) if (q !== c && !q.dead && Math.abs(q.x - o.x) + Math.abs(q.z - o.z) < 9) { busy = true; break; }
       if (busy) continue;
-      R.splice(0, i); c.s = s; c.lat = c.latV = c.ox = c.oz = c.pvx = c.pvz = 0; c.v = 0; c.idle = c.block = c.wait = 0; c.ovB = null;
+      R.splice(0, i); c.s = s; c.v = 0; c.st = 0; c.idle = c.block = c.wait = 0; c.ovB = null;
       c.commit = c.cm2 = c.stopDone = -1; c.x = o.x; c.z = o.z; c.hx = o.tx; c.hz = o.tz; c.yaw = Math.atan2(o.tx, o.tz);
-      c.y = this.world.surfaceAt(o.x, o.z, (R[0].noY ? c.y : o.y) + 0.5); c.prev = { x: c.x, z: c.z, yaw: c.yaw }; return true;
+      c.y = this.world.surfaceAt(o.x, o.z, (R[0].noY ? c.y : o.y) + 0.5); c.prev = { x: c.x, z: c.z, yaw: c.yaw }; this.riprende(c); return true;
     }
     return false;
   }
@@ -516,14 +531,15 @@ export class Traffic {
       if (B !== A.rev) {
         const dot = A.ex * B.sx + A.ez * B.sz;
         q = B.rank >= 8 ? 3 : B.rank >= 6 ? 2 : B.rank === 5 ? 0.9 : 0.3;
-        if (dot > 0.7) q *= 2.2; else if (dot < -0.5) q *= 0.12;
+        if (dot > 0.7) q *= 2.2; else if (dot < -0.5) q *= dot < -0.75 ? 0.002 : 0.05;   // tornanti fra due strade quasi parallele: solo se non c'è altro
         if (B.name === A.name) q *= 1.4;
         if (A.f & RB) q = B.f & RB ? (ring > 5 ? 0.15 : 1.6) : (ring < 2 ? 0.6 : 2) * (B.rank >= 6 ? 1.5 : 0.7);   // in rotonda si esce presto
-        if (c.big && B.rank < 6 && B.hw < 2.7 || c.lento && B.vmax > 17) q *= 0.04;
+        if (c.big && B.rank < 6 && B.hw < 2.7 || c.lento && B.vmax > 20) q *= 0.04;
         if (this.jammed(B)) q *= 0.03;   // via bloccata: meglio un'altra
         if (c.fear) q *= this.lontano(B, c.fear);
         if (B === c.evita) q *= 0.02;
         if ((B.f & LINK) && !(A.f & LINK) && A.rank >= 9) q *= 0.5;
+        if (q > 0.02 && outs.length > 1 && (dot < 0.2 || A.corto || B.corto) && this.net.scomoda(c.route[c.route.length - 2], A, B)) q *= 0.01;
       }
       w[k] = q; tot += q;
     }
@@ -544,8 +560,8 @@ export class Traffic {
         if (X.f & RB) { nxt = X; continue; }
         let q = X.rank >= 8 ? 3 : X.rank >= 6 ? 2 : X.rank === 5 ? 1 : 0.3;
         if (X === A.rev || X.b === A.a) q *= 0.06;                 // tornare da dove si è venuti: quasi mai
-        if (c.big && X.rank < 6 && X.hw < 2.7 || c.lento && X.vmax > 17) q *= 0.04;
-        if (this.jammed(X)) q *= 0.1; if (c.fear) q *= this.lontano(X, c.fear); if (X === c.evita) q *= 0.02;
+        if (c.big && X.rank < 6 && X.hw < 2.7 || c.lento && X.vmax > 20) q *= 0.04;
+        if (this.jammed(X)) q *= 0.1; if (c.fear) q *= this.lontano(X, c.fear); if (X === c.evita) q *= 0.02; if (this.net.scomoda(ring[ring.length - 2] || A, cur, X)) q *= 0.01;
         ex.push(X, ring.length); w[ex.length / 2 - 1] = q; tot += q;
       }
       if (!nxt || nxt === B) break; ring.push(nxt); cur = nxt;
@@ -561,32 +577,18 @@ export class Traffic {
   // un tratto è bloccato se qualcuno è fermo da un pezzo vicino al suo inizio
   jammed(B) { for (const q of B.cars) if (q.idle > 10 && q.s < B.c0 + 35) return true; return false; }
 
-  // ---- punto del percorso previsto a distanza d dall'auto (off: spostamento laterale imposto, altrimenti quello che sta facendo)
-  ahead(c, d, o, off) {
-    const net = this.net, R = c.route; let lat;
-    if (off === undefined) { const k = c.ovB ? 0.5 : 0.25; lat = c.lat + clamp(c.latT - c.lat, -k * d, k * d); } else lat = off;
-    let i = 0, s = c.s;
-    if (c.turn) { const T = c.turn; if (d <= T.len - c.u) return net.tpos(T, c.u + d, lat, o); d -= T.len - c.u; i = 1; s = R[1].c0; }
-    for (;;) {
-      const A = R[i], B = R[i + 1], end = A.L - A.c1;
-      if (!B || s + d <= end) return net.pos(A, s + d, A.lane + lat, o);
-      d -= end - s; const T = net.turn(A, B); if (d <= T.len) return net.tpos(T, d, lat, o);
-      d -= T.len; i++; s = B.c0;
-    }
-  }
-
   // ---- chi ho davanti lungo il mio percorso: distanza libera, sua velocità nel mio verso
   lead(c, maxD) {
-    const o = this._o, sx = this.sx, sz = this.sz, stx = this.stx, stz = this.stz, sd = this.sd; let n = 0;
-    for (let d = c.L / 2 - 0.3; d < maxD && n < 48; d += d < 14 ? 1.5 : 3) { this.ahead(c, d, o); sx[n] = o.x; sz[n] = o.z; stx[n] = o.tx; stz[n] = o.tz; sd[n] = d; n++; }
-    let gap = 1e9, vl = 0, who = null; const far = (maxD + 9) * (maxD + 9);
-    for (const b of this.bod) {
-      if (b === c || b === c.skip) continue;
-      const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > far || Math.abs(b.y - c.y) > 3) continue;
+    const o = this._o, sx = this.sx, sz = this.sz, stx = this.stx, stz = this.stz, sd = this.sd, V = this._vic || (this._vic = []); let n = 0, gap = 1e9, vl = 0, who = null; const far = (maxD + 9) * (maxD + 9), A0 = c.route[0], diritto = !c.turn && !(A0.f & RB) && c.s + maxD < A0.L;
+    // prima chi c'è attorno (sul dritto, solo chi non è già dietro); se non c'è nessuno il percorso non serve guardarlo (gt72)
+    const vic = c.vicini; vic.length = 0; V.length = 0; for (const b of this.bod) { if (b === c) continue; const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > far || b.y - c.y > 3 || b.y - c.y < -3) continue; if (b.npc === true && dx * dx + dz * dz < 64 && dx * dx + dz * dz < (c.L + b.L) ** 2 / 4 + 4) vic.push(b); if (diritto && dx * c.hx + dz * c.hz < -7) continue; V.push(b); }
+    if (V.length) for (let d = c.L / 2 - 0.3; d < maxD && n < 64; d += d < 14 ? 1.5 : d < 60 ? 3 : 4) { this.ahead(c, d, o); sx[n] = o.x; sz[n] = o.z; stx[n] = o.tx; stz[n] = o.tz; sd[n] = n > 0 ? sd[n - 1] + Math.sqrt((o.x - sx[n - 1]) ** 2 + (o.z - sz[n - 1]) ** 2) : d; n++; }   // metri veri: tagliando una curva sono meno di quelli che si contano lungo la strada
+    for (const b of V) {
       const npc = b.npc === true;
-      if (npc && c.ghost > 0 && b.hx * c.hx + b.hz * c.hz < 0.6) continue;
-      const thr0 = c.W / 2 + b.r + 0.2, offs = b.offs;
-      scan: for (let k = 0; k < n; k++) {
+      // incastrati da un momento (ghost), o tocca a me passare (skip): si guardano le sagome vere, al centimetro. Nessuno passa attraverso nessuno (gt72)
+      if (npc && (b === c.skip || c.ghost > 0 && b.hx * c.hx + b.hz * c.hz < 0.6)) { if (Math.abs(b.x - c.x) + Math.abs(b.z - c.z) < 18) { const g = this.filo(c, b, 0.08 - c.tol); if (g < gap) { gap = g; vl = Math.max(0, b.v * (b.hx * c.hx + b.hz * c.hz)); who = b; } } continue; }
+      const thr0 = c.W / 2 + b.r + (b.bici ? 0.4 : 0.2), offs = b.offs, dm = Math.hypot(b.x - c.x, b.z - c.z) - thr0 - Math.abs(offs[0]) - Math.abs(offs[offs.length - 1]) - 1; let k = 0; while (k < n && sd[k] < dm) k++;   // i punti più vicini di così non lo possono toccare
+      scan: for (; k < n; k++) {
         const tx = stx[k], tz = stz[k], hd = b.hx * tx + b.hz * tz;
         const thr = npc && hd < -0.3 ? thr0 - 0.6 : thr0;   // chi viene incontro nella sua corsia non è un ostacolo
         for (let e = 0; e < offs.length; e++) {
@@ -599,6 +601,7 @@ export class Traffic {
         }
       }
     }
+    if (c.urta !== null) { if (this.t - c.urtaT > 0.6 || c.urta.dead) c.urta = null; else if (gap > 0.3) { gap = 0.3; vl = 0; who = c.urta; } }   // appena fermato a un palmo da lui (js/guidatore.js, scansa)
     this._gap = gap; this._vl = vl; this._who = who;
   }
   // corsia libera a uno spostamento laterale dato, da 'from' a 'to' metri; oltre, fino a 'far', conta solo chi mi viene incontro.
@@ -609,8 +612,9 @@ export class Traffic {
       this.ahead(c, Math.max(0, d), o, lat); if (d < 0) { o.x += o.tx * d; o.z += o.tz * d; }
       for (const b of this.bod) {
         if (b === c || Math.abs(b.y - c.y) > 3) continue;
-        if (d >= to && !(b.v > 1 && b.hx * o.tx + b.hz * o.tz < -0.3)) continue;
-        const thr = c.W / 2 + b.r + 0.4;
+        if (this._fm && b.npc && !b.free && !b.park && !b.fled && (this._fm === 1 || b.strB === this._fb || b.hx * o.tx + b.hz * o.tz > 0.3)) continue;   // js/colonna.js: solo ciò che non si muoverà, oppure anche chi viene incontro
+        if (d >= to && !((b.v > 1 || this._fm === 2 && b.npc && d < to + 14) && b.hx * o.tx + b.hz * o.tz < -0.3)) continue;
+        const thr = c.W / 2 + b.r + (b.walker && c.block < 9 ? 0.85 : 0.4);   // da una persona si passa più larghi
         for (let e = 0; e < b.offs.length; e++) { const ax = b.x + b.hx * b.offs[e] - o.x, az = b.z + b.hz * b.offs[e] - o.z; if (ax * ax + az * az < thr * thr) return false; }
       }
       if (d < muri && (this.solid(o.x, o.z, o.y, c.W / 2 + 0.1) || Math.abs(this.world.surfaceAt(o.x, o.z, o.y + 0.5) - o.y) > 1)) return false;   // né una scarpata o un monte accanto alla strada
@@ -646,7 +650,7 @@ export class Traffic {
   margine(A, s, w) {
     const k = Math.max(0, Math.round(s / 3)), M = A.mg || (A.mg = new Float32Array(Math.round(A.L / 3) + 1).fill(-1)); if (k >= M.length) return 9; let m = M[k];
     if (m < 0) {
-      const o = this._om || (this._om = {}), W = this.world; this.net.pos(A, k * 3, A.lane, o); if (!W.tiles.get(Math.floor((o.x - W.x0) / W.TILE) + '_' + Math.floor((o.z - W.z0) / W.TILE))) return 9;
+      const o = this._om || (this._om = {}), W = this.world; this.net.corsia(A, k * 3, 0, o); if (!W.tiles.get(Math.floor((o.x - W.x0) / W.TILE) + '_' + Math.floor((o.z - W.z0) / W.TILE))) return 9;
       const near = this._nc || (this._nc = []); near.length = 0; W.nearColliders(o.x, o.z, 4.6, near); m = 0; while (m < 4.2 && !this.solid(o.x - o.tz * m, o.z + o.tx * m, o.y, 0.2, near)) m += 0.3; M[k] = m = Math.max(0, m - 0.35);
     }
     return m - w / 2;
@@ -662,6 +666,22 @@ export class Traffic {
       if (!best) for (const X of n0.inn) for (const q of X.cars) if (q.route[1] === A2) { const d = X.L - X.c1 - q.s + end; if (d < bd) { bd = d; best = q; } }
     }
     this._fd = bd; return best;
+  }
+  // tutti quelli che stanno arrivando in fondo ad A2, anche dai tratti prima, fino a maxD metri: in _arr auto e distanza, a due a due (gt72)
+  arrivi(A2, maxD) {
+    const V = this._arr || (this._arr = []), N = this.net.nodes; let X = A2, b = A2.L - A2.c1; V.length = 0; for (const q of A2.cars) V.push(q, b - q.s - q.L / 2); b -= A2.c0;
+    for (let k = 0; k < 7 && b < maxD; k++) {
+      const n0 = N[X.a]; for (const q of n0.inside) if (q.turn.B === X) V.push(q, q.turn.len - q.u + b - q.L / 2);
+      for (const Y of n0.inn) for (const q of Y.cars) if (q.route[1] === X) V.push(q, Y.L - q.s + X.c0 + b - q.L / 2);
+      const P = X.prima; if (!P) break; b += P.L - P.c0 + X.c0; X = P;
+    }
+    return V;
+  }
+  // la svolta T deve cedere a qualcuno? 2: c'è il cartello, la rotonda o una strada più importante; 1: solo la destra; 0: ho io la precedenza
+  cede(T) {
+    if (T.ced !== undefined) return T.ced; const n = T.n, A = T.A; let k = 0;
+    if (n.junc && !n.sig && !(A.f & RB)) { if (A.yt || T.B.f & RB) k = 2; else for (const X of n.inn) if (X !== A && X !== T.B.rev) for (const Y of n.out) if (Y !== X.rev && k < 2) { const T2 = this.net.turn(X, Y); if (this.net.conflict(T, T2) && this.yields(A, T, X, T2)) k = X.pri > A.pri ? 2 : 1; } }
+    return T.ced = k;
   }
   // devo dare la precedenza a chi arriva da A2? (a parità: precedenza a destra, e chi svolta a sinistra aspetta chi viene di fronte)
   yields(A, T, A2, T2) {
@@ -685,6 +705,36 @@ export class Traffic {
     }
     return true;
   }
+  // qualcuno sulla via dove svolto, in senso opposto, sta (o starà fra un attimo) dove passa la mia auto?
+  ingombra(c, T) {
+    const A2 = T.B.rev; for (const q of A2.cars) {
+      if (q === c || q.s < A2.L - 24 || q.bici || q.two) continue; const P = this.net.orma(T), U = T.ou; for (let t = 0; t < (q.v > 0.5 ? 2 : 1); t++) { const d = Math.min(q.v * 1.2, Math.max(0, A2.L - A2.c1 - q.L / 2 - q.s)) * t; F[0] = q.x + q.hx * d; F[1] = q.z + q.hz * d; F[2] = q.hx; F[3] = q.hz; for (let i = 0; i < P.length; i += 4) if (U[i >> 2] > 1 && (P[i] - F[0]) ** 2 + (P[i + 1] - F[1]) ** 2 < 24 && (dentro(F, 0, P, i, 0.1) || dentro(P, i, F, 0, 0.1))) return true; }
+    }
+    return false;
+  }
+  // gli incroci attaccati a n (tratti corti: js/corsie.js), o null
+  gemelli(n) {
+    if (n.gem !== undefined) return n.gem; const G = [], N = this.net.nodes; for (const X of n.out) if (X.corto && N[X.b] !== n && N[X.b].junc && G.indexOf(N[X.b]) < 0) G.push(N[X.b]); for (const X of n.inn) if (X.corto && N[X.a] !== n && N[X.a].junc && G.indexOf(N[X.a]) < 0) G.push(N[X.a]);
+    return n.gem = G.length ? G : null;
+  }
+  // strada a doppio senso in cui due auto non passano (più stretta di 3,7 m): si percorre uno per volta, come al senso unico alternato (gt72).
+  // I tratti da B fino al primo incrocio, o null se ci si passa in due
+  stretta(B) {
+    if (B.alt !== undefined) return B.alt; B.alt = null; if (B.ow || !B.rev || B.f & RB) return null; const L = []; let hw = 9;
+    for (let X = B; X && L.length < 12 && L.indexOf(X) < 0; X = this.net.nodes[X.b].junc ? null : X.dopo) { L.push(X); hw = Math.min(hw, X.hw); } return B.alt = hw < 1.85 && L.every((X) => X.rev) ? L : null;
+  }
+  // qualcuno la sta facendo in senso opposto, o l'ha già presa dall'altro capo? Si aspetta fuori che esca. Le strette una dietro l'altra sono una sola: si guarda
+  // fin dove c'è posto per due, se no ci si trova muso contro muso a metà. verso: la strada da cui vengo (null alla nascita): chi non ci torna non dà fastidio
+  occupata(c, B, verso = null) {
+    const L = this.stretta(B); if (L === null) return false; const N = this.net.nodes, viene = (q) => verso === null || q.route.length < 3 || q.route.indexOf(verso) >= 0;
+    for (const X of L) { const Y = X.rev, n = N[X.b]; for (const q of Y.cars) if (q !== c && !q.bici && !(q.park || q.fled) && viene(q) && !this.aspettaMe(q, c)) return true; for (const q of n.inside) if (q !== c && q.turn.B === Y && !q.bici && viene(q)) return true; for (let k = 0; k < n.book.length; k += 2) if (n.book[k] !== c && n.book[k + 1].B === Y && !n.book[k].bici && viene(n.book[k])) return true; }
+    return false;
+  }
+  strette(c, i) {
+    const R = c.route; if (this.stretta(R[i + 1]) === null) return false; const dentro = this.stretta(R[i]) !== null; if (this.occupata(c, R[i + 1])) return !dentro || c.wait < 12;
+    if (!dentro) for (let j = i + 2; j < i + 9; j++) { if (!R[j] && !this.extend(c) || !R[j] || this.stretta(R[j]) === null) return false; if (this.occupata(c, R[j], R[j - 1].rev)) return true; }
+    return false;
+  }
   // in rotonda, e l'uscita che volevo è piena: si fa un altro pezzo di giro e si esce dalla prossima
   altroGiro(c, i) {
     const R = c.route, A = R[i], N = this.net.nodes; if ((c.giri || 0) > 3) return; let X = null; for (const q of N[A.b].out) if (q.f & RB) { X = q; break; }
@@ -698,27 +748,40 @@ export class Traffic {
     let passa = false;   // chi scappa e i soccorsi passano col rosso, ma guardando
     if (n.sig && !c.call) { const st = net.sigState(n, A, this.t); if (st === 0 || (st === 1 && D - c.L / 2 > c.v * c.v / 6 + 1.5)) { if (pan) passa = true; else { this._red = true; return false; } } }
     if (A.yt === 2 && c.stopDone !== A.id && !c.call && !pan) {   // stop: ci si ferma sempre
-      if (c.v < 0.4 && D < c.L / 2 + 4) { c.stopT += this.ds; if (c.stopT > 0.7) { c.stopDone = A.id; c.stopT = 0; } }
+      if (c.v < 0.4 && D < c.L / 2 + 4 + net.linea(A)) { c.stopT += this.ds; if (c.stopT > 0.6) { c.stopDone = A.id; c.stopT = 0; c.reaT = -this.t; } }   // (mentre è fermo ha già guardato: se è libero parte subito)
       return false;
     }
     const tiny = !deep && B.L - B.c0 - B.c1 < c.L + 1 && net.nodes[B.b].junc && (R[i + 2] || (i + 2 === R.length && this.extend(c)));   // tratto cortissimo dopo l'incrocio (spartitraffico, isole, uscita di rotonda attaccata a un'altra strada)
     // un posto ceduto (gt60): chi aspetta da troppo passa, chi può ancora frenare con calma glielo lascia. Così nessuna coda è eterna
     let g = n.ced; if (g && (g.t < this.t || g.c.dead || g.c.free || g.c.man || g.c.turn || g.c.route[0].b !== n.i)) { n.ced = g = null; n.cedT = this.t + 5; }
     if (g && g.c !== c && !c.call && D > fr && net.conflict(T, g.T)) return false;
+    const pz = Math.min(1, c.wait / 7);
+    // incroci gemelli: due incroci uniti da un tratto più corto di un'auto sono uno solo, chi passa di là mi taglia la strada anche se il nodo è un altro (gt72)
+    const gem = this.gemelli(n), agem = D / Math.max(c.v, 2.5); if (gem !== null && !c.call) for (const m of gem) {
+      for (const q of m.inside) if (q !== c && q.turn.A !== A && q.turn.B !== A && q.turn.A !== B && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < agem - 0.5) && !this.aspettaMe(q, c)) return false;
+      if (!(A.f & RB)) for (let k = 0; k < m.book.length; k += 2) { const q = m.book[k], T2 = m.book[k + 1]; if (q === c || q.turn === T2 || T2.A === B || T2.B === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue; if (q.v < 0.5 && q.idle > 1.5 || q.route[0] === T2.A && !q.turn && (T2.A.L - T2.A.c1 - q.s - q.L / 2) / Math.max(q.v, 3) > agem + 1.5 - pz) continue; return false; }
+    }
     if (A.f & RB) {   // chi è in rotonda ha la precedenza (ma non esce se poi resterebbe di traverso)
-      if (!(B.f & RB)) { if (!this.spazio(c, i)) { if (c.v < 2.5) this.altroGiro(c, i); return false; } return tiny ? this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true) : true; }
+      if (!(B.f & RB)) { if (!this.spazio(c, i)) { if (c.v < 2.5) this.altroGiro(c, i); return false; } if (B.rev && !pan && !c.call && c.wait < 7 && this.ingombra(c, T)) return false; return tiny ? this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true) : true; }
       return true;
     }
-    for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !this.aspettaMe(q, c)) return false;   // chi è già dentro passa
-    for (let k = 0; k < n.book.length; k += 2) if (n.book[k] !== c && n.book[k + 1].A !== A && net.conflict(T, n.book[k + 1]) && !this.aspettaMe(n.book[k], c)) return false;   // e chi ha già deciso di entrare pure: uno per volta
+    // quanto mi serve per passare: partenza vera, più un margine (con l'attesa ci si accontenta di meno). ta: quando ci arrivo (gt72)
+    const ta = D / Math.max(c.v, 2.5), tme = this.tempo(c, T, Math.max(0, D)) + (pan ? 0.1 : (c.v < 0.5 ? 0.6 : 0.7) - 0.35 * c.ind - 0.55 * pz);
+    for (const q of n.inside) if (q !== c && q.turn.A !== A && net.conflict(T, q.turn) && !(q.v > 1 && this.tempo(q, q.turn, -q.u) < ta - (q.turn.B === B ? -0.5 : 0.5)) && !this.aspettaMe(q, c)) return false;   // chi è già dentro passa, se non sarà già fuori quando arrivo (se va dove vado io, gli sto dietro)
+    for (let k = 0; k < n.book.length; k += 2) {   // e chi ha già deciso di entrare pure, uno per volta: a meno che sia ancora lontano, o che faccia in tempo a togliersi
+      const q = n.book[k], T2 = n.book[k + 1]; if (q === c || T2.A === A || !net.conflict(T, T2) || this.aspettaMe(q, c)) continue;
+      const dq = q.route[0] === T2.A && !q.turn ? T2.A.L - T2.A.c1 - q.s - q.L / 2 : 0; if (dq / Math.max(q.v, 3) > tme + 0.9 || q.v > 0.5 && this.tempo(q, T2, dq) < ta - (T2.B === B ? -0.5 : 0.7)) continue; return false;
+    }
+    if (!c.bici && c.wait < 40 && this.strette(c, i)) return false;
     if (!this.spazio(c, i)) return false;   // non si occupa l'incrocio se l'uscita è piena
+    if (B.rev && !pan && c.wait < 7 && this.ingombra(c, T)) return false;   // svolta stretta e qualcuno fermo proprio dove dovrei allargarmi: lo lascio uscire (gt72)
     if (this.fissi.length && c.sba < 45 && this.sbarrata(c, T)) { c.ostr = 1; return false; }   // né se in mezzo c'è un'auto piantata: si cambia strada
     const corsa = A.rank === 10 && B.rank === 10;   // in autostrada ci si immette quasi subito, o in fondo alla rampa si forma la coda
-    if (!(g && g.c === c) && !(corsa && c.wait > 1.2 && this.liberoDietro(c, n, A))) {
-      const pz = Math.min(1, c.wait / 7), tme = (D + T.len * 0.7) / Math.max(c.v, 3.5) + (pan ? 0.35 : 1.35 - 0.35 * c.ind - 0.75 * pz);   // tempo che mi serve per passare, più un margine: con l'attesa ci si accontenta di meno
-      for (const A2 of n.inn) {
-        if (A2 === A) continue;
-        const q = this.firstOn(A2); if (!q || q === c) continue; const dq = this._fd;
+    const mio = g !== null && g.c === c; if (!(corsa && c.wait > 1.2 && this.liberoDietro(c, n, A))) {
+      const giri = this.cede(T) || passa || n.sig || c.wait > 0; if (giri) for (const A2 of n.inn) {
+        if (A2 === A) continue; const V = this.arrivi(A2, Math.min(110, (A2.vmax + 2) * tme + 6));
+        for (let e = 0; e < V.length; e += 2) {
+        const q = V[e], dq = V[e + 1]; if (q === c) continue;
         const k = q.route.indexOf(A2), B2 = k >= 0 ? q.route[k + 1] : null, T2 = B2 ? net.turn(A2, B2) : null;
         if (T2 && !net.conflict(T, T2)) continue;
         if (q.call) { if (c.call) continue; }
@@ -727,10 +790,12 @@ export class Traffic {
         else if (n.sig) { if (net.sigState(n, A2, this.t) === 0) continue; if (!(A.ex * A2.ex + A.ez * A2.ez < -0.5 && T.dir < 0 && (!T2 || T2.dir >= 0))) continue; }
         else if (!this.yields(A, T, A2, T2)) continue;
         if (q.v < 0.5 && (dq > 7 || q.wait > 2 || q.idle > 3)) continue;
-        if (q.man || q.back > 0) continue;
-        if (dq / Math.max(q.v, 3) < tme) {
-          if (c.wait > (corsa ? 3 : A2.f & RB ? 8 : 6) && !n.ced && n.cedT < this.t) { n.ced = { c, T, t: this.t + 6 }; }   // il prossimo che può fermarsi mi fa passare
+        if (q.man || q.back > 0 || mio && dq > q.v * q.v / 4.5 + 2) continue;   // il posto è mio: ma chi non fa più in tempo a fermarsi passa ancora
+        const vq = Math.max(q.v, 3), vu = Math.min(vq, T.v * c.cf + 1.5), mis = B2 === B ? 0.4 + (vq - vu) ** 2 / (7 * vq) : 0;   // chi prende la mia stessa strada non deve inchiodare: gli serve anche il tempo che ci metto a prendere velocità
+        if ((dq + (T2 ? T2.len * 0.3 : 3)) / vq < tme + mis * (1 - 0.6 * pz)) {
+          if (c.wait > (corsa ? 3 : R[0].f & RB ? 2.5 : A2.f & RB ? 8 : 6) && !n.ced && n.cedT < this.t) { n.ced = { c, T, t: this.t + 6 }; }   // il prossimo che può fermarsi mi fa passare
           return false;
+        }
         }
       }
       // il giocatore che arriva lanciato da un altro ramo: meglio aspettare
@@ -745,6 +810,11 @@ export class Traffic {
     if (tiny) return this.go(c, i + 1, D + T.len + B.L - B.c0 - B.c1, true);   // serve via libera anche all'incrocio dopo
     return true;
   }
+  // secondi che servono a c per togliersi dall'incrocio che fa con la svolta T, se il muso è a d metri dalla linea: partenza vera, fino alla sua velocità in curva
+  tempo(c, T, d) {
+    const x = Math.max(0.5, d + T.len * 0.75 + c.L * 0.5), vm = Math.max(2.4, T.vm * c.cf), ac = c.acc * 0.85, tv = Math.max(0, (vm - c.v) / ac), xa = (c.v + vm) / 2 * tv;
+    return (c.v < 0.5 ? 0.5 : 0) + (c.v >= vm ? x / vm : x < xa ? (Math.sqrt(c.v * c.v + 2 * ac * x) - c.v) / ac : tv + (x - xa) / vm);
+  }
   // è fermo proprio per colpa mia (ho il muso sulla sua strada)? Allora tocca a me togliermi di lì
   aspettaMe(q, c) { for (let k = 0; k < 5 && q && q.v < 0.4; k++) { q = q.who; if (q === c) return true; } return false; }
   liberoDietro(c, n, A) { for (const A2 of n.inn) { if (A2 === A) continue; const q = this.firstOn(A2); if (q && q.v > 5 && this._fd < 8 + q.v * 1.1) return false; } return true; }
@@ -757,8 +827,8 @@ export class Traffic {
     if (c.free && by === 'player') c.freeBy = 'player';
     if (c.free || c.fly || c.dead) return;
     c.man = null; c.back = 0; c.res.length = 0; c.commit = c.cm2 = -1; c.storta = 0;
-    c.vx = c.hx * c.v + (c.pvx || 0); c.vz = c.hz * c.v + (c.pvz || 0); c.w = 0; c.free = true; c.freeBy = by || 'player'; c.stillT = 0; c.stall = false; c.brk = 1;
-    c.ox = c.oz = c.pvx = c.pvz = 0; c.ovB = null; c.dodge = 0;
+    c.vx = c.hx * c.v; c.vz = c.hz * c.v; c.w = 0; c.free = true; c.freeBy = by || 'player'; c.stillT = 0; c.stall = false; c.brk = 1;
+    c.ovB = null; c.dodge = 0;
   }
   freeStep(c, dt) {
     if (c.rib || causa(c, this.world)) { this.ruzzola(c, dt); return; }   // (gt72) si sta ribaltando, o sta lì rovesciata
@@ -793,17 +863,10 @@ export class Traffic {
   // fermo dopo l'urto: se è ancora più o meno sulla sua corsia e nel suo verso riparte piano e ci rientra;
   // altrimenti resta lì (ostacolo per gli altri) e sparisce quando nessuno guarda
   resume(c, forza = false) {
-    const net = this.net, o = this._o, R = c.route, pos = () => (c.turn ? net.tpos(c.turn, c.u, c.lat, o) : net.pos(R[0], c.s, R[0].lane + c.lat, o));
-    pos();
-    const along = (c.x - o.x) * o.tx + (c.z - o.z) * o.tz;
-    if (c.turn) c.u = clamp(c.u + along, 0, c.turn.len - 0.01); else c.s = clamp(c.s + along, R[0].c0 || 0, R[0].L - R[0].c1 - 0.01);
-    pos();
-    let dy = Math.atan2(o.tx, o.tz) - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    const ox = c.x - o.x, oz = c.z - o.z;
-    if (Math.abs(dy) > (forza ? 2 : 0.6) || Math.hypot(ox, oz) > (forza ? 5 : 3.4)) { c.stall = true; return false; }
-    // lo scarto di lato si riassorbe guidando (c.lat), quello che resta per lungo è quasi niente
-    const sd = oz * o.tx - ox * o.tz; c.lat += sd; c.free = c.stall = false; c.ox = ox + o.tz * sd; c.oz = oz - o.tx * sd; c.v = 0; c.stun = 0.4; c.idle = 0; c.block = 0; c.wait = 0; c.ghost = 1.5;
-    return true;
+    const R = c.route; this.aggancia(c, 3); if (c.turn) c.u = clamp(c.u, 0, c.turn.len - 0.01); else c.s = clamp(c.s, R[0].c0 || 0, R[0].L - R[0].c1 - 0.01); const o = this.aggancia(c, 0);
+    const dy = Math.atan2(Math.sin(Math.atan2(o.tx, o.tz) - c.yaw), Math.cos(Math.atan2(o.tx, o.tz) - c.yaw)), al = (c.x - o.x) * o.tx + (c.z - o.z) * o.tz;
+    if (Math.abs(dy) > (forza ? 2 : 0.6) || Math.hypot(al, c.lat) > (forza ? 5 : 3.4)) { c.stall = true; return false; }
+    c.free = c.stall = false; c.v = 0; c.stun = 0.4; c.idle = 0; c.block = 0; c.wait = 0; c.ghost = 1.5; this.riprende(c); return true;   // da qui rientra guidando
   }
   // l'auto del giocatore contro il traffico
   collidePlayer(car) {
@@ -854,23 +917,26 @@ export class Traffic {
   // incrociandosi ci si tiene larghi (gt60): dove i due percorsi passano troppo vicini (gomiti, strade strette, spartitraffico) ci si
   // sposta a destra di quel che manca, metà per uno (tutto, se l'altro è fermo)
   largo(c) {
-    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0; const o = this._o, w = this._o2 || (this._o2 = {});
+    if ((this.nf + c.id) % 3) return c.lg || 0; let k = 0, cede = false; const o = this._o, w = this._o2 || (this._o2 = {}), R0 = c.route[0], gomito = c.turn !== null || c.s > R0.L - R0.c1 - 18;   // gomito: chi mi verrà incontro dopo la curva adesso può essere di fianco e guardare come me
     for (const q of this.cars) {
-      if (q === c || q.free || q.fly || q.man || q.dead) continue; const dx = q.x - c.x, dz = q.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 900 || c.hx * q.hx + c.hz * q.hz > 0.1 || Math.abs(q.y - c.y) > 2 || dx * c.hx + dz * c.hz < 1) continue;
+      if (q === c || q.free || q.fly || q.man || q.dead) continue; const dx = q.x - c.x, dz = q.z - c.z, d2 = dx * dx + dz * dz; if (d2 > 900 || Math.abs(q.y - c.y) > 2 || (c.hx * q.hx + c.hz * q.hz > 0.1 || dx * c.hx + dz * c.hz < 1) && (!gomito || q.route[0] === R0 || q.who === c || d2 > 500)) continue;
       const D = Math.sqrt(d2), v = Math.max(0, q.v), d = D * c.v / (c.v + v + 0.01); this.ahead(q, D - d, w, q.latT > 0 ? 0 : undefined); let m = 0;
       for (let t = -4; t <= 2; t += 2) {
-        if (d + t < 0) continue; this.ahead(c, d + t, o, 0); if (o.tx * w.tx + o.tz * w.tz > -0.3) continue;
-        for (const e of q.offs) { const ex = w.x + w.tx * e - o.x, ez = w.z + w.tz * e - o.z, al = ex * o.tx + ez * o.tz, sx = ex * o.tz - ez * o.tx; if (al < 1.6 && al > -1.6 && sx > -0.7) m = Math.max(m, (c.W + q.W) / 2 + 0.35 - sx); }   // sx: quanto l'altro passa alla mia sinistra
+        if (d + t < 0) continue; this.ahead(c, d + t, o, 0); if (o.tx * w.tx + o.tz * w.tz > -0.3) continue; const ob = 0.35 + Math.min(0.7, Math.abs(o.tx * w.tz - o.tz * w.tx) * 1.1);   // di traverso si è più larghi
+        for (const e of q.offs) { const ex = w.x + w.tx * e - o.x, ez = w.z + w.tz * e - o.z, al = ex * o.tx + ez * o.tz, sx = ex * o.tz - ez * o.tx; if (al < 1.6 && al > -1.6 && sx > -0.7) m = Math.max(m, (c.W + q.W) / 2 + ob - sx); }   // sx: quanto l'altro passa alla mia sinistra
       }
-      if (m > 0.04) k = Math.max(k, Math.min(1, v < 0.5 ? m : m / 2 + 0.05));
+      if (m > 0.04) k = Math.max(k, Math.min(1, v < 0.5 ? m : Math.max(m / 2, m - q.posto) + 0.05));   // se di là c'è un muro, il posto che manca lo faccio io
+      // nemmeno stringendosi ci si passa in due (gomiti stretti): uno rallenta e aspetta prima, chi è già in curva passa (gt72)
+      if (v > 0.5 && m - c.posto - q.posto > 0.1 && d > c.L / 2) { const a = Math.abs(c.pk) > 0.07, b = Math.abs(q.pk) > 0.07; if (a === b ? c.id > q.id : b) cede = true; }
     }
+    c.cede = cede;
     return c.lg = k > (c.lg || 0) ? k : Math.max(k, (c.lg || 0) - 0.12);
   }
   // ---- un passo di un'auto
   step(c, dt) {
     const net = this.net, P = this.P, o = this._o, R = c.route; this.ds = dt;
     const f = c.fear, vF = f ? this.pauraStep(c, f, dt) : -1; if (c.free || c.man) return; const pan = f !== null && c.fear !== null && f.st === 'via';
-    if (c.back > 0) { if (this.indietro(c, dt, pan)) { this.posa(c, dt); return; } } else if (c.v < 0) c.v = Math.min(0, c.v + 6 * dt);
+    if (c.back > 0) { if (this.indietro(c, dt, pan)) { this.muovi(c, dt); return; } } else if (c.v < 0) c.v = Math.min(0, c.v + 6 * dt);
     // in coda prima di un incrocio, se la via che volevo prendere è bloccata ne scelgo un'altra
     if (c.idle > 4 && !c.turn && R.length > 1 && !c.dest && c.commit !== R[0].id && (c.rp -= dt) <= 0) { c.rp = 3; if (this.jammed(R[1]) || c.ostr || (c.idle > 9 && c.fuori > 6)) { c.evita = R[1]; R.length = 1; c.commit = -1; c.res.length = 0; } }
     // fermo da troppo dietro qualcosa che non si muoverà: chi può fa dietrofront e cambia strada, uno per volta dalla fine della fila (gt60)
@@ -879,19 +945,19 @@ export class Traffic {
     if (c.turn && c.idle > c.paz && !c.dest && !c.call && !c.bici && (c.rit -= dt) <= 0) { c.rit = 1; if (this.chiusa(c) && this.free(c, c.lat, -(c.L / 2 + 2.6), -(c.L / 2) + 0.3)) c.back = c.u + 0.6; }
     if (c.ostr) { c.sba += dt; if (c.v > 2) c.sba = 0; } c.ostr = 0;
     while (R.length < 5 && this.extend(c)) { /* allungo il percorso */ }
-    const T0 = c.turn, A0 = T0 ? T0.B : R[0];
+    if (c.tre !== null) this.curvaGiusta(c); const T0 = c.turn, A0 = T0 ? T0.B : R[0], K0 = c.tre;
 
     // --- velocità libera: limite, curve, svolte; punti dove devo fermarmi: precedenze, semafori, strisce
     let v0, stopD = 1e9, red = false, i, base, s0;
-    if (T0) { v0 = Math.min(T0.v * c.cf, Math.max(T0.A.vmax, T0.B.vmax) * c.vf); i = 1; base = T0.len - c.u; s0 = R[1].c0; }
-    else { v0 = Math.min(R[0].vmax * c.vf, net.capAt(R[0], c.s) * c.cf); i = 0; base = 0; s0 = c.s; }
+    if (T0) { v0 = Math.min((K0 !== null ? net.tcap(K0, c.ku + c.u) : net.tcap(T0, c.u)) * c.cf, Math.max(T0.A.vmax, T0.B.vmax) * c.vf); i = 1; base = T0.len - c.u; s0 = R[1].c0; }
+    else { v0 = Math.min(R[0].vmax * c.vf, (K0 !== null ? net.tcap(K0, c.ku + c.s - R[0].c0) : c.tp ? net.tcap(c.tp, c.tp.len + c.s - R[0].c0) : net.capAt(R[0], c.s)) * c.cf); i = 0; base = 0; s0 = c.s; }
     if (pan) v0 *= 1.42;   // chi scappa non guarda i limiti
     if (vF >= 0) v0 = Math.min(v0, vF);
     if (c.vtop) v0 = Math.min(v0, c.vtop * (pan ? 1.35 : 1));   // in bici non si va più forte delle gambe
-    const H = c.v * c.v / 4 + 18, vfk = c.vf * (pan ? 1.42 : 1), cfk = c.cf * (pan ? 1.16 : 1); if (c.dest) c.dleft = 1e9;
-    for (let n = 0; n < 6; n++) {
+    const H = c.v * c.v / 3 + 18, fr2 = c.fre * 2, vfk = c.vf * (pan ? 1.42 : 1), cfk = c.cf * (pan ? 1.16 : 1); if (c.dest) c.dleft = 1e9;
+    let fatta = K0 !== null ? K0.T2 : null; for (let n = 0; n < 6; n++) {
       const A = R[i]; if (!A) break;
-      if (base > 0) v0 = Math.min(v0, Math.sqrt((A.vmax * vfk) ** 2 + 4 * base));
+      if (base > 0) v0 = Math.min(v0, Math.sqrt((A.vmax * vfk) ** 2 + fr2 * base));
       for (const q of A.ctl) {
         const fq = base + q[0] - s0 - c.L / 2; if (fq < -0.5) continue; if (fq > H) break;
         if (q[1] === 1) { if (!c.call && !pan) { const st = net.soloSig(A, this.t); if (st === 0 || (st === 1 && fq > c.v * c.v / 6 + 1.5)) { if (fq - 1.5 < stopD) { stopD = fq - 1.5; red = true; } } } }
@@ -903,20 +969,24 @@ export class Traffic {
       }
       if (c.dest && A === c.dest.A) { const fq = base + c.dest.s - s0; if (fq > -1.5) { stopD = Math.min(stopD, fq); c.dleft = fq; } }   // mandato qui: ci si ferma
       const B = R[i + 1], Dl = base + A.L - A.c1 - s0; if (!B || Dl > H + 10) break;
-      const T = net.turn(A, B), vt = Math.min(T.v * cfk, net.capAt(B, B.c0) * cfk);
-      v0 = Math.min(v0, Math.sqrt(vt * vt + 4 * Math.max(0, Dl - 0.5)));
+      const T = net.turn(A, B); if (T !== fatta) {   // (fatta: la seconda svolta di una curva sola, a cavallo di un tratto corto, già contata)
+        const Q = this.curvaDa(R, i), dt0 = Dl - Q.p0, vt = (dt0 > 0 ? Q.C.V[0] : net.tcap(Q, -Dl)) * cfk, vb = net.capAt(Q.B, Q.B.c0 + Q.p1) * cfk; if (Q !== T) fatta = Q.T2;
+        v0 = Math.min(v0, Math.sqrt(vt * vt + fr2 * Math.max(0, dt0)), Math.sqrt(vb * vb + fr2 * Math.max(0, Dl + Q.len + Q.p1)));   // si rallenta prima della curva, non dentro
+      }
+      if (!c.call && !pan && T.n.junc) { const ce = this.cede(T); if (ce) { const vg = ce === 2 ? 6.2 + 1.6 * c.ind : 8 + 2 * c.ind; v0 = Math.min(v0, Math.sqrt(vg * vg + fr2 * Math.max(0, Dl - c.L / 2 - 4))); } }   // chi deve cedere rallenta un poco e guarda (gt72)
       if (T.n.junc && c.commit !== A.id && c.cm2 !== A.id && Dl < H) {
-        if (!this.go(c, i, Dl)) { const d = Dl - c.L / 2 - 0.4; if (d < stopD) { stopD = d; red = this._red; } break; }
+        const ln = net.linea(A); if (!this.go(c, i, Dl)) { const q = Dl - c.L / 2 - 0.4, d = q > ln ? q - ln : c.v < 0.6 && q > -0.3 ? 0 : q; if (d < stopD) { stopD = d; red = this._red; } break; }
         if (R[i + 1] !== B) { R.length = Math.min(R.length, i + 1); break; }
         // deciso (gt60): da qui non si potrebbe più frenare con calma, quindi si va, e gli altri lo sanno (n.book)
-        if (Dl - c.L / 2 < Math.max(1.4, c.v * c.v / 5.2)) {
+        if (Dl - c.L / 2 - ln < Math.max(1.4, c.v * c.v / (this.cede(T) && c.v < 8.5 ? 4 : 6) + (c.v > 2 ? 1 : 0))) {
           c.commit = A.id; c.res.push(T); T.n.book.push(c, T); this.tN.push(T.n);
           if (R[i + 2] && B.L - B.c0 - B.c1 < c.L + 1 && net.nodes[B.b].junc) { c.cm2 = B.id; const T2 = net.turn(B, R[i + 2]); c.res.push(T2); T2.n.book.push(c, T2); this.tN.push(T2.n); }   // incrocio doppio: impegnato tutto insieme
         }
       }
       base = Dl + T.len; s0 = B.c0; i++;
     }
-    if (c.ox || c.oz) v0 = Math.min(v0, 3.5);   // sto rientrando in corsia dopo una botta
+    if (c.cede) v0 = Math.min(v0, Math.max(0, c.v - 2.2 * 0.5));
+    if (c.rientro) v0 = Math.min(v0, 3.5);   // sto rientrando in corsia dopo una botta
 
     // --- il giocatore: contromano, clacson e sirena, urto imminente
     let pull = false, hard = false, noBrake = false;
@@ -958,31 +1028,51 @@ export class Traffic {
     }
 
     // --- chi ho davanti
-    const look = clamp(c.v * 2.8 + 9, 12, 46);
+    const look = clamp(c.v * 1.6 + c.v * c.v / 5 + 9, 12, 140);   // tanto lontano quanto serve per fermarsi con calma (gt72)
     if (c.skip && (c.skipT -= dt) <= 0) c.skip = null;
-    this.lead(c, look);
+    // se chi ho davanti è lontano si guarda un fotogramma sì e uno no, e in mezzo si tiene il conto della distanza (gt72)
+    if ((this.nf + c.id) & 1 && c.gp > 14 + c.v * 1.3 && c.urta === null) { this._gap = c.gp - (c.v - c.vlp) * dt; this._vl = c.vlp; this._who = c.who; } else this.lead(c, look);
+    c.gp = this._gap; c.vlp = this._vl;
     // stallo: due auto (o un giro di auto) che si aspettano a vicenda. Passa per prima quella col numero più basso
     if (this._who && this._who.npc && this._gap < 4) {
       let q = this._who, low = c.id, loop = false;
       for (let k = 0; k < 8 && q && q.npc && (q === this._who || q.v < 0.5); k++) { if (q === c) { loop = true; break; } if (q.id < low) low = q.id; q = q.who; }
-      if (loop && (c.nodo = (c.nodo || 0) + dt) > 1.2) {   // prima uno dei due si fa indietro; se non può (o non basta) passa quello col numero più basso
-        if (low !== c.id && c.volte < 2 && !c.turn && c.s > R[0].c0 + 3) { c.volte++; c.back = 4; c.nodo = 0; } else if (low === c.id && c.nodo > 4) { c.skip = this._who; c.skipT = 2; c.nodo = 0; this.lead(c, look); }
+      if (loop && (c.nodo = (c.nodo || 0) + dt) > 1.2) {   // passa quello col numero più basso, guardando al centimetro; gli altri si fanno indietro. Se non basta, si fa indietro lui
+        if (low === c.id && c.skip !== this._who) { c.skip = this._who; c.skipT = 3; this.lead(c, look); }
+        if (!(c.back > 0) && !(c.vuoi > 0) && c.nodo > (low === c.id ? 6 : 1.2)) { c.volte++; c.back = 2.5 + (c.volte % 3); c.nodo = low === c.id ? 0 : -1.5; }
       }
     } else c.nodo = 0;
     const gap = this._gap, vl = this._vl, who = this._who; c.who = who;
     // ostacolo fermo (un veicolo lasciato lì, il giocatore fermo, un'auto appena urtata): aspetto, suono, poi lo aggiro se c'è spazio
-    const hwA = A0.hw, toll = A0.toll !== null && net.tollW(A0, c.x, c.z) > 0;   // in arrivo a un casello: in fila nella propria corsia, senza sorpassi
-    const rightMax = Math.min(toll ? 0.5 : 99, Math.max(0, hwA - c.W / 2 + 0.45 - A0.lane)), leftMax = Math.max(toll ? -0.5 : -99, Math.min(0, -(hwA - c.W / 2 - 0.1) - A0.lane));
+    const hwA = A0.hw, asse = net.asse(A0, T0 ? A0.c0 : c.s), toll = A0.toll !== null && net.tollW(A0, c.x, c.z) > 0;   // in arrivo a un casello: in fila nella propria corsia, senza sorpassi
+    const rightMax = Math.min(toll ? 0.5 : 99, Math.max(0, hwA - c.W / 2 + 0.45 - asse)), leftMax = Math.max(toll ? -0.5 : -99, Math.min(0, -(hwA - c.W / 2 - 0.1) - asse));
     if (toll && c.ovB) { c.ovB = null; c.ovLat = 0; }
     const pass = who !== null && who.bici && !c.bici && gap < 9 && c.v < who.v + 1;   // dietro a una bicicletta: la si sorpassa appena c'è posto
     let still = (who !== null && gap < 8 && who.v < 0.6 && who.v > -0.2 && (!who.npc || who.park || who.free || who.fled || (pan && !who.man) || (who.fear && who.fear.st === 'fermo'))) || pass;
-    if (still && who === P && c.block < 0.1 && this.rosso(P)) still = false;   // il giocatore è in coda come tutti: si aspetta
+    const fisso = who !== null && !pass && !who.walker && who.v < 0.6 && who.v > -0.2 && (!who.npc || who.park || who.free || who.fled) && !(who === P && this.rosso(P));   // qualcosa che non si muoverà: ci si ferma lontano quanto basta per sterzare
+    if (still && who === P && c.block < 0.1 && !fisso) still = false;   // il giocatore è in coda come tutti: si aspetta
     if (still && (c.v < 0.8 || pass)) c.block += pan ? dt * 2.5 : dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
     c.ovT -= dt;
     // chi mi sta davanti deve arretrare per girare attorno a qualcosa e non ha posto: arretro io, e così via lungo la fila (gt60)
-    if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); if (!(c.back > 0)) c.back = 5.5 - gap; }
-    if (still && !who.npc && !who.corpse && c.block > 4.5 && c.honk <= 0) { this.honk(c); c.honk = 14 + Math.random() * 14; }
-    if (still && c.block > (who.walker && !pan ? 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
+    if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call && (c.x - who.x) * who.hx + (c.z - who.z) * who.hz < 0) { const d = Math.min(4.5, who.vuoiD - Math.max(0.2, gap - 1)); if (d > 0.5) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); c.vuoiD = d; if (!(c.back > 0)) c.back = d; } }   // solo i metri che servono: la colonna non arretra tutta
+    if (still && !who.npc && !who.corpse && c.block > (who.walker ? 2.4 : 4.5) && c.honk <= 0 && !(who.walker && this.t - (who.suona || -99) < 22)) { who.suona = this.t; this.honk(c); c.honk = 14 + Math.random() * 14; }
+    // chi ciondola in mezzo alla strada (gt72): si aspetta, un colpetto di clacson, poi gli si passa accanto larghi e a passo d'uomo; chi segue ha già visto e aspetta meno
+    const uomo = still && !!who.walker && !pan; if (uomo && c.block > 3.2) who.lento = this.t;
+    // un ostacolo che non se ne andrà (gt72, js/colonna.js): il primo lo guarda un momento, chi segue lo sa già e si allarga da lontano
+    let turno = 0; if (this.fissi.length) {
+      const l = this.lascia(c); if (l < stopD) stopD = l;
+      if (!c.ovB && !toll && !T0 && !c.bici && c.ovT <= 0 && (this.nf + c.id) % 3 === 0) {
+        const b = this.davanti(c, 42); c.ovQ = 0; if (b) {
+          const S = b.str && this.t - b.str.t < 8 ? b.str : (b.str = { noto: false, val: 0, turno: -1, tt: -99, su: -9, giu: -9, att: -9, al: 1, due: false, t: 0 }); S.t = this.t;
+          if (!S.noto && who === b && c.v < 3.5 && gap < 13 && (S.val += dt * 3) > (pan ? 0.2 : 0.9 + 0.5 * (1 - c.ind))) S.noto = true;
+          if (S.noto) c.ovQ = this.giro(c, b, A0, asse, leftMax, rightMax);
+        }
+      }
+      turno = c.ovB ? 0 : c.ovQ || 0; if (turno === 1) { const b = this.davanti(c, 42), l = b && b.str ? this.riga(c, b) : 1e9; if (l < stopD) stopD = l; }
+    }
+    if (c.ovB && c.ovB.walker && !pan) v0 = Math.min(v0, 2.6);
+    if (c.ovB && c.ovG) v0 = Math.min(v0, this.segue(c, A0, fr2)); if (!c.ovB) { c.ovG = false; c.ovD = 0; } if (c.strR !== null && !c.ovB) this.torna(c);
+    if (still && turno !== 1 && c.block > (uomo ? this.t - (who.lento || -99) < 5 ? 1.4 : 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
       c.ovT = pan ? 0.4 : 1;
       // il passaggio più vicino alla mia linea che sia libero lungo il percorso vero (curve comprese); dal lato dove l'ostacolo sporge meno
       const first = (who.z - c.z) * c.hx - (who.x - c.x) * c.hz > 0 ? -1 : 1;
@@ -990,19 +1080,21 @@ export class Traffic {
       const edge = c.block > 17 ? 3.8 : c.block > 11 ? 2.4 : c.block > 6 ? 0.9 : 0;   // in fondo in fondo si passa sul marciapiede, se è libero (gt60)
       find: for (let k = 1; k <= (edge > 3 ? 14 : 9); k++) for (let e = 0; e < 2; e++) {
         const lat = c.lat + (e ? -first : first) * k * 0.45; if (lat < leftMax - edge || lat > rightMax + edge) continue;
-        const wrong = !A0.ow && A0.lane + lat - c.W / 2 < 0;   // invado l'altra corsia: solo se non arriva nessuno
-        if (this.free(c, lat, c.L / 2 + Math.min(1.2, gap * 0.5), c.L / 2 + gap + (who.L || 1) + 3, wrong ? (pan ? 32 : 70) : 0, lat < leftMax - 0.05 || lat > rightMax + 0.05)) {
-          c.ovB = who; c.ovLat = lat; c.ovS = 0;
+        const wrong = !A0.ow && asse + lat - c.W / 2 < 0;   // invado l'altra corsia: solo se non arriva nessuno
+        if (this.free(c, lat, c.L / 2 + Math.min(1.2, gap * 0.5), c.L / 2 + gap + (who.L || 1) + 3, wrong ? (pan ? 32 : Math.max(60, c.L / 2 + gap + this.contro(A0, gap + 4))) : 0, lat < leftMax - 0.05 || lat > rightMax + 0.05)) {
+          c.ovB = who; c.ovLat = lat; c.ovS = 0; if (who.str && who.str.hl !== undefined && this.fissi.indexOf(who) >= 0) { c.ovG = c.ovI = true; c.ovW = wrong; c.ovA = c.hx * who.str.hx + c.hz * who.str.hz > 0 ? 1 : -1; }
           break find;
         }
       }
     }
     // troppo sotto per sterzare: prima un po' di retromarcia. Finché dietro non c'è posto lo si chiede (vuoi) e non ci si infila di più
     if (c.ovB && who === c.ovB && c.v < 0.3 && !(c.back > 0) && !T0) {
-      const serve = Math.abs(c.ovLat - c.lat) * 1.5 + 1.1; if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
+      const q = Math.abs(c.ovLat - c.lat), serve = this.esse(c, q) - 0.2;
+      if (c.rv >= 4 && (c.rvt = (c.rvt || 0) + dt) > 4) { c.rv = 2; c.rvt = 0; }   // (gt72) non ci si arrende: dopo un po' si riprova a fare spazio
+      if (gap < serve - 0.4 && (c.rv || 0) < 4) { if ((c.rt = (c.rt || 0) - dt) <= 0) { c.rt = 0.6; c.back = Math.min(6, serve - gap + 0.3); } if (c.vuoi > 0) c.ovS = Math.min(c.ovS, 2); stopD = 0; }
     }
     if (c.vuoi > 0 && !c.ovB) stopD = Math.min(stopD, 0.1);
-    if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > 4) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
+    if (c.ovB && c.v < 0.3 && who === c.ovB) { if ((c.ovS += dt) > (uomo ? 1.4 : 4)) { c.ovB = null; c.ovT = 0.5; } } else c.ovS = 0;   // il passaggio scelto non basta: ne cerco un altro
     if (c.ovB) {
       const b = c.ovB, rel = (b.x - c.x) * c.hx + (b.z - c.z) * c.hz;
       if (rel < -(c.L / 2 + b.L / 2 + 0.8) || rel > 45 || (b.v > 2.5 && !b.bici) || b.dead || b.fly || this.bod.indexOf(b) < 0) { c.ovB = null; c.ovLat = 0; c.rv = 0; }
@@ -1010,76 +1102,51 @@ export class Traffic {
       c.lc -= dt;
       const toEnd = A0.L - A0.c1 - c.s, nearJ = toEnd < 45 && net.nodes[A0.b].junc;   // prima di un incrocio si torna a destra
       if (nearJ) c.ovLat = 0;
-      else if (c.ovLat === 0) { if (c.lc <= 0 && who && who.npc && gap < 14 + c.v * 1.1 && c.v > 4.5 && toEnd > 75 && vl < A0.vmax * c.vf - 1.6 - 1.4 * (1 - c.ind)) { c.lc = 1; if (this.free(c, -2 * A0.lane, -10 - c.v * 0.5, 20 + c.v)) { c.ovLat = -2 * A0.lane; c.lc = 4; } } }
+      else if (c.ovLat === 0) { if (c.lc <= 0 && who && who.npc && gap < 14 + c.v * 1.1 && c.v > 4.5 && toEnd > 75 && vl < A0.vmax * c.vf - 1.6 - 1.4 * (1 - c.ind)) { c.lc = 1; if (this.free(c, A0.sor - asse, -10 - c.v * 0.5, 20 + c.v)) { c.ovLat = A0.sor - asse; c.lc = 4; } } }
       else if (c.lc <= 0) { c.lc = 1; if (this.free(c, 0, -10, 32)) c.ovLat = 0; }
     } else if (c.ovLat !== 0 && !T0) c.ovLat = 0;
 
-    // --- acceleratore e freno (modello a distanza di sicurezza)
-    const Am = c.acc * (pan ? 1.5 : 1); let a = c.v < v0 ? Am * (1 - (c.v / Math.max(v0, 0.5)) ** 4) : Math.max(-4.5, (v0 - c.v) / 0.4);
-    if (who) { const ss = (who === c.ovB ? 0.6 : c.s0) + Math.max(0, c.v * (pan ? 0.7 : c.th) + c.v * (c.v - vl) / (2 * Math.sqrt(Am * 2.4))); a -= Am * (ss / Math.max(gap, 0.05)) ** 2; }
-    if (stopD < 1e8) a = Math.min(a, (Math.sqrt(4.6 * Math.max(0, stopD - 0.15)) - c.v) / 0.35);
+    // --- acceleratore e freno (modello a distanza di sicurezza). Dietro a qualcosa che non si muoverà ci si ferma più indietro: per girarci attorno serve spazio
+    const Am = c.acc * (pan ? 1.5 : 1); let a = c.v < v0 ? Am * (1 - (c.v / Math.max(v0, 0.5)) ** 4) : Math.max(-4.5, (v0 - c.v) / 0.5);
+    if (who) { const ss = (who === c.ovB ? 0.6 : fisso ? this.stacco(c, who) : c.s0) + Math.max(0, c.v * (pan ? 0.7 : c.th) + c.v * (c.v - vl) / (2 * Math.sqrt(Am * 2.4))); let ai = a - Am * (ss / Math.max(gap, 0.05)) ** 2;
+      // (gt72) si frena quanto serve per non arrivargli addosso, non di più: chi s'infila davanti o rallenta non fa inchiodare tutta la fila
+      const al = who.npc ? clamp(who.ap || 0, -6, 1) : 0, dv = c.v - vl, g = Math.max(gap - 0.4, 0.25), ac = al < 0 && vl * dv <= -2 * g * al ? c.v * c.v * al / (vl * vl - 2 * g * al) : al - (dv > 0 ? dv * dv / (2 * g) : 0); if (ai < ac) ai = ac + 1.2 * Math.tanh((ai - ac) / 1.2); a = Math.min(a, ai); }
+    if (stopD < 1e8) { const af = c.v * c.v / (1.5 * Math.max(0.05, stopD - 0.12)); if (af > c.fre * 0.9 || stopD < 1 || c.fer && af > c.fre * 0.45) { a = Math.min(a, stopD < 0.2 ? -3 : -af); c.fer = true; } else { c.fer = false; a = Math.min(a, Am * 0.6); } } else c.fer = false;   // ci si ferma mollando il freno negli ultimi metri: decelerazione che cala con la radice della velocità
     if (hard) a = Math.min(a, -7.5);
     if (noBrake) a = Math.max(a, 0.6);
     if (c.stun > 0) { c.stun -= dt; a = -6; }
     if (c.dying && (!who || gap > 6)) a = -2.6;   // nessuno più ai pedali: si spegne piano
     a = clamp(a, -8.5, Am);
     // il piede è dolce (gt60): si comincia a frenare e ad accelerare per gradi, a meno che non ci sia da inchiodare davvero
-    const urge = hard || (who && gap < 2 + c.v * c.v / 11) || stopD < c.v * c.v / 11; if (!urge) a = clamp(a, Math.min(c.ap, 0) - 7 * dt, Math.max(c.ap, 0) + (pan ? 9 : 4) * dt); c.ap = a;
+    const urge = hard || (who && gap < 2 + c.v * c.v / 11) || stopD < c.v * c.v / 11; if (!urge) a = clamp(a, c.ap - 5 * dt, c.ap + (c.ap < -0.05 ? 6 : pan ? 9 : c.ju) * dt);
+    if (c.reaT < 0) { if (this.t + c.reaT > 0.8 || c.v > 0.05 && a > 0) c.reaT = 0; } else if (c.v > 0.05 || a <= 0) c.reaT = 0; else if (!pan && (c.reaT += dt) < c.rea && c.idle > 0.6) a = 0;   // fermo: un attimo prima di ripartire
+    if (c.v <= 0 && a < 0) a = 0; c.ap = a;
     if (!c.two && !c.bici) c.tuf += (clamp(-a * 0.0055, -0.014, 0.035) * (c.v > 0.05 ? 1 : 0) - c.tuf) * Math.min(1, dt * 6);   // il muso si abbassa in frenata, si alza partendo
     c.v = Math.max(c.v < 0 ? c.v : 0, c.v + a * dt);
     if (a < -0.7 || c.v < 0.15) { c.brk = 1; c.bt = 0.25; } else if ((c.bt -= dt) <= 0) c.brk = 0;
     // attese: alla linea, in coda, incastrati
+    c.tol = c.idle > 20 ? Math.max(c.tol, Math.min(1.2, (c.idle - 20) * 0.03)) : Math.max(0, c.tol - 0.06 * dt);   // incastrate da più di 20 s senza che nessuna riesca a farsi indietro: ci si struscia, un palmo alla volta, piuttosto che restare lì per sempre
     if (c.v < 0.3) { if (!red) { c.idle += dt; if (stopD < 3) { c.wait += dt; c.fuori += dt; } } } else if (c.v > 1.5) { c.idle = 0; c.wait = 0; c.fuori = 0; if (c.v > 5) { c.volte = 0; c.rv = 0; c.evita = null; } }
-    if (c.v < 0.3 && who && who.npc && who.v < 0.3 && gap < 3 && who.hx * c.hx + who.hz * c.hz < 0.6) { c.jam += dt; if (c.jam > 3 + (c.id % 3) * 1.5) { c.ghost = 3; c.jam = 0; } } else c.jam = 0;
+    if (c.v < 0.3 && who && who.npc && who.v < 0.3 && gap < 3 && who.hx * c.hx + who.hz * c.hz < 0.6) { c.jam += dt; if (c.jam > 1 + (c.id % 3) * 0.5) { c.ghost = 3; c.jam = 0; } } else c.jam = 0;
     if (c.ghost > 0) c.ghost -= dt; if (c.honk > 0) c.honk -= dt; if (c.bump > 0) c.bump -= dt;
 
     // --- spostamento laterale: accostare, schivare, aggirare
     // (per accostare si usa anche il bordo; per schivare, in emergenza, si sale un poco sul marciapiede)
     let latT = c.ovLat || (c.bici ? clamp(rightMax - 0.3, 0, T0 ? 0.9 : 1.6) : 0), room = rightMax; if (pull) { room = rightMax + 0.25; latT = Math.max(latT, room); }
-    if (!c.ovB && c.v > 0.5 && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
+    if (!c.ovB && (c.v > 0.5 || c.cede) && !toll) { const l = this.largo(c); if (l > latT) { latT = l; room = Math.max(room, l); } }   // le bici tengono la destra
+    if (!T0 && !c.ovB && !toll && !(A0.f & RB) && c.s > A0.L - A0.c1 - 32) { net.linea(A0); if (A0.ld > 0) latT = Math.max(latT, Math.min(A0.ld, rightMax * 0.9)); }   // si va ad aspettare dove chi svolta passa stretto: tutti a destra già arrivando (gt72)
     if (c.dodge > 0) { c.dodge -= dt; latT = c.dodgeLat; room = rightMax + 0.7; }
     if (c.dying) { latT = c.lat + (c.veer || 0) * 3; room = rightMax + 0.5; }   // chi guidava è morto: scarta di lato mentre si ferma
-    const sM = T0 ? A0.c0 : c.s; if (!c.ovB && latT > 0.1) latT = Math.min(latT, Math.max(0, this.margine(A0, sM, c.W)), Math.max(0, this.margine(A0, sM + 3 + c.v * 0.6, c.W)));
-    const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
-    c.latT = latT = c.ovB ? latT : clamp(latT, leftMax, Math.max(room, 0));
-    const rate = c.dying ? c.v * 0.1 : c.dodge > 0 ? clamp(c.v * 0.45, 1.2, 4) : c.ovB ? Math.max(0.05, c.v * 0.5) : Math.max(0.03, c.v * (fuori ? 0.5 : pan || c.lg > 0 ? 0.4 : 0.22)), dl = clamp(latT - c.lat, -rate * dt, rate * dt);
-    c.lat += dl; c.latV += (dl / dt - c.latV) * Math.min(1, dt * 6);
-
-    // --- avanti lungo il percorso
-    let ds = c.v * dt;
-    if (c.turn) {
-      c.u += ds;
-      if (c.u >= c.turn.len) {   // fuori dall'incrocio: sono sul tratto nuovo
-        const ins = c.turn.n.inside, k = ins.indexOf(c); if (k >= 0) ins.splice(k, 1);
-        ds = c.u - c.turn.len; c.turn = null; c.u = 0; R.shift(); c.s = R[0].c0 + ds; c.commit = -1; if (c.cm2 !== R[0].id) { c.cm2 = -1; c.res.length = 0; } c.stopDone = -1; if (!(R[0].f & RB)) c.giri = 0; R[0].cars.push(c); this.tA.push(R[0]);
-      }
-    } else {
-      c.s += ds; const A = R[0], end = A.L - A.c1;
-      if (c.s >= end) {   // dentro l'incrocio
-        const k = A.cars.indexOf(c); if (k >= 0) A.cars.splice(k, 1);
-        const B = R[1]; if (!B) { c.dead = true; return; }
-        c.turn = net.turn(A, B); c.u = c.s - end; c.turn.n.inside.push(c); this.tN.push(c.turn.n); const r = c.res.indexOf(c.turn); if (r >= 0) c.res.splice(r, 1);
-      }
+    let mr0 = 9; if (!c.ovB && !T0) {   // quanto posto c'è a destra, qui e poco più avanti: né a filo dei muri né addosso a un'auto in sosta che sporge
+      const mr = Math.min(this.margine(A0, c.s, c.W), this.margine(A0, c.s + 3 + c.v * 0.6, c.W), this.margine(A0, c.s + 5 + c.v * 1.2, c.W)); mr0 = mr; if (latT > 0.1) latT = Math.min(latT, Math.max(0, mr)); if (mr < 0.12 && !toll) latT = Math.min(latT, Math.max(mr - 0.15, leftMax - 0.4));
     }
-    // botta ricevuta: scivola di lato, poi torna piano sulla sua linea
-    if (c.pvx || c.pvz) { c.ox += c.pvx * dt; c.oz += c.pvz * dt; const k = Math.exp(-3.5 * dt); c.pvx *= k; c.pvz *= k; if (Math.abs(c.pvx) + Math.abs(c.pvz) < 0.05) c.pvx = c.pvz = 0; }
-    else if (c.stun <= 0 && (c.ox || c.oz)) { const k = Math.exp(-c.v * 0.4 * dt); c.ox *= k; c.oz *= k; if (Math.abs(c.ox) + Math.abs(c.oz) < 0.03) c.ox = c.oz = 0; }
-
-    this.posa(c, dt);
-  }
-  // --- posa: dal punto della corsia al mondo
-  posa(c, dt) {
-    const net = this.net, R = c.route, o = this._o;
-    if (c.turn) net.tpos(c.turn, c.u, c.lat, o); else net.pos(R[0], c.s, R[0].lane + c.lat, o);
-    c.hx = o.tx; c.hz = o.tz; const px = c.x, pz = c.z; c.x = o.x + c.ox; c.z = o.z + c.oz;
-    let dy = Math.atan2(o.tx, o.tz) - clamp(c.latV * 0.95 / Math.max(c.v, 1.1), -0.5, 0.5) - c.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
-    c.yaw += dy * Math.min(1, dt * Math.min(7, 0.15 + Math.abs(c.v) * 1.7));   // da ferma non gira su se stessa
-    const w = this.world, A = c.turn ? c.turn.B : R[0], y0 = c.y;
-    const loaded = w.tiles.get(Math.floor((c.x - w.x0) / w.TILE) + '_' + Math.floor((c.z - w.z0) / w.TILE));
-    let ty = loaded ? w.surfaceAt(c.x, c.z, (A.noY ? c.y : o.y) + 0.5) : A.noY ? c.y : o.y;
-    if (!A.noY && ty < o.y - 2.5) ty = o.y;   // fessura fra impalcato e imbocco di una galleria: non si cade al terreno sotto il viadotto
-    c.y += (ty - c.y) * Math.min(1, dt * 12);
-    const moved = Math.hypot(c.x - px, c.z - pz); if (moved > 0.02) c.pitch += (Math.atan2(c.y - y0, moved) - c.pitch) * Math.min(1, dt * 5);
+    const fuori = !c.ovB && (c.lat > rightMax + 0.8 || c.lat < leftMax - 0.8 && !A0.ml); if (fuori) c.v = Math.min(c.v, Math.max(4.5, c.v - 5 * dt));   // passato l'ostacolo dal bordo: si rientra subito, e piano
+    c.posto = clamp(mr0, 0, Math.max(0, rightMax)); c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
+    if (c.L > 6.5 && !c.ovB && !toll) latT = clamp(latT + this.allarga(c), Math.max(leftMax - 0.4, c.lg > 0 ? 0 : -9), Math.max(room, 0) + 0.3);
+    const umano = c.ovB || c.dodge > 0 || toll || c.v < 3 ? 0 : clamp(c.mio + Math.sin(this.t * 0.45 + c.mif) * c.mia, A0.ow ? leftMax : Math.min(0, c.W / 2 + 0.05 - asse), Math.max(rightMax - 0.6, 0));   // nessuno tiene la riga al centimetro
+    if (c.ovD > 0 && c.ovB) latT = 0;   // l'ostacolo è ancora lontano
+    const largo = c.ovB && c.ovG && c.v > 4; this.piano(c, latT + umano, c.dodge > 0 ? 6 : largo ? 1.7 : c.ovB || c.rientro || c.v < 4 ? 2.4 : c.strR !== null ? 1.7 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, largo ? 0.45 : c.ovB ? 0.9 : c.dodge > 0 || c.rientro ? 0.6 : c.strR !== null ? 0.45 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
+    this.muovi(c, dt);
   }
 
   // ---- ogni fotogramma. X: { horn, siren, L, W, m, view: {x, z, dx, dz} }
@@ -1121,7 +1188,7 @@ export class Traffic {
     }
     // quelli che non se ne andranno da soli: veicoli lasciati, relitti, il giocatore piantato lì da un po' (js/manovre.js, sbarrata)
     P.fermoT = P.driving && P.sp < 0.4 ? (P.fermoT || 0) + dt : 0; const fissi = this.fissi; fissi.length = 0;
-    for (const b of bod) if (b.npc ? (b.free && b.stall || b.fled) && Math.abs(b.v) < 0.3 : b !== P ? true : P.fermoT > 4 && !this.rosso(P)) fissi.push(b);
+    for (const b of bod) if (b.npc ? (b.free && b.stall || b.fled) && Math.abs(b.v) < 0.3 : b !== P ? true : P.fermoT > 4 && !this.rosso(P)) fissi.push(b); if (fissi.length) this.turni();
     for (const b of this.pedBod) bod.push(b);
 
     // quante auto: in proporzione alle strade vicine; nuove auto solo lontano e fuori vista
@@ -1213,12 +1280,12 @@ export class Traffic {
         this._m.makeScale(0, 0, 0);
       }
       const sh = this.shapes[c.k]; if (!c.own) { if (c.x < sh.x0) sh.x0 = c.x; if (c.x > sh.x1) sh.x1 = c.x; if (c.y < sh.y0) sh.y0 = c.y; if (c.y > sh.y1) sh.y1 = c.y; if (c.z < sh.z0) sh.z0 = c.z; if (c.z > sh.z1) sh.z1 = c.z; }
-      for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
+      sh.usati[c.slot] = 1; for (const m of sh.meshes) { m.m.setMatrixAt(c.slot, this._m); m.m.count = Math.max(m.m.count, c.slot + 1); const a = m.lamp.array, i = c.slot * 3; a[i] = (c.fly ? 0 : c.brk) + ((c.call || c.beacon) && !c.fly ? 2 : 0); a[i + 1] = c.ra; a[i + 2] = c.two ? c.st * 0.5 : c.st; }
       if (night > 0.01 && !c.fly && !c.rib && nb < CAP) { this._m.compose(this._p.set(c.x + Math.sin(c.yaw) * c.L * 0.5, c.y, c.z + Math.cos(c.yaw) * c.L * 0.5), this._q, this._s); B.setMatrixAt(nb++, this._m); }
     }
     B.count = nb; B.visible = nb > 0; if (nb) B.instanceMatrix.needsUpdate = true;
     for (const sh of this.made) {
-      for (const slot of sh.free) for (const m of sh.meshes) if (slot < m.m.count) m.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0));   // posti liberi in mezzo: invisibili
+      for (const slot of sh.free) if (sh.usati[slot]) { sh.usati[slot] = 0; for (const m of sh.meshes) m.m.setMatrixAt(slot, this._m.makeScale(0, 0, 0)); }   // posti liberi in mezzo: invisibili (scritti una volta sola)
       // (gt67) la sfera attorno alle sue auto: i tipi che stanno tutti alle spalle, o fuori dalla portata dell'ombra, non si disegnano. E si manda solo quello che c'è
       const dx = sh.x1 - sh.x0, dy = sh.y1 - sh.y0, dz = sh.z1 - sh.z0;
       for (const m of sh.meshes) {
@@ -1260,4 +1327,7 @@ export class Traffic {
   // toglie tutte le auto (traffico spento)
   clear() { for (const c of this.cars) { c.dead = true; togli(c); this.unpromote(c); this.shapes[c.k].free.push(c.slot); } this.cars = []; this.filled = false; this.world.dynT.length = 0; for (const sh of this.made) for (const m of sh.meshes) { m.m.count = 0; m.m.visible = false; } if (this.beams) { this.beams.count = 0; this.beams.visible = false; } }
 }
+Object.assign(Net.prototype, CORSIE);   // corsie distese e svolte (js/corsie.js)
+Object.assign(Traffic.prototype, GUIDATORE);   // sterzo, asse dietro, punto del percorso (js/guidatore.js)
+Object.assign(Traffic.prototype, COLONNA);   // attorno a un ostacolo, in colonna (js/colonna.js)
 Object.assign(Traffic.prototype, MANOVRE);   // manovre e paura (js/manovre.js)
