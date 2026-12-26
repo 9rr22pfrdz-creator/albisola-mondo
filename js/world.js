@@ -456,11 +456,13 @@ const _sv = { y: 0, tubo: false };
 function sullaVolta(ty, x, z, y, g, su, t) {
   if (su < 1 && ty < y - 0.8 && g < y + 0.4 && g > y - 0.4) return true;
   if (su > 1.6 || g < ty + 1.2 || y < g - 0.65 || (su < 1 ? y < g : y > g + 0.9)) return false;
-  return !(t && t.ho && t.ho.has(Math.floor((z - t.oz) / t.gs) * t.cpt + Math.floor((x - t.ox) / t.gs)));
+  return !bucato(t, x, z);
 }
+const VOLTA = 6.2, bucato = (t, x, z) => !!(t && t.ho && t.ho.has(Math.floor((z - t.oz) / t.gs) * t.cpt + Math.floor((x - t.ox) / t.gs)));   // altezza della volta (buildTunnels); dove il terreno è aperto per l'imbocco
 function suVia(V, x, z, y, g, su, t) {
-  let top = -1e9, tb = 0, ty = 0;
-  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !sullaVolta(v.r.y, x, z, y, g, su, t); }
+  let top = -1e9, tb = 0, ty = 0, alta = -1e9;
+  for (const q of V) { const v = q.v; v.on = sullaVia(v, q.k, x, z); if (!v.on) continue; if (v.tubo) { v.on = y < 1e8 && y < v.r.y + 3.5 && y > v.r.y - 3 && !sullaVolta(v.r.y, x, z, y, g, su, t);
+    if (!v.on && y > v.r.y && y < v.r.y + VOLTA && v.r.y > alta && (g > y + 0.4 && v.r.e <= 0 || bucato(t, x, z))) alta = v.r.y; }   // (gt71) fra la carreggiata e la volta, col monte sopra la testa: ci sta chi vola, e sotto ha la strada
     else if (v.r.y >= y + su) v.on = false; else if (v.r.y > top && v.r.y > g - 0.6) top = v.r.y; }
   if (top > -1e8) {
     let W = 0, S = 0, m = 0; for (const q of V) { const v = q.v; if (!v.on || v.tubo || v.r.y < top - 0.7) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 1.5) + 1e-6; W += w; S += w * v.r.y; if (v.r.w > m) m = v.r.w; }
@@ -468,6 +470,7 @@ function suVia(V, x, z, y, g, su, t) {
   }
   let W = 0, S = 0; for (const q of V) { const v = q.v; if (!v.on || !v.tubo) continue; const w = v.r.w * Math.min(1, 0.05 + (v.hw - v.r.d) / 2) + 1e-6, yv = v.r.e > 0 && g < v.r.y ? v.r.y + (g - v.r.y) * liscio(v.r.e / 3) : v.r.y,   // uscita in cima a una salita: fuori dal tubo il piano non continua a salire in aria, scende con la strada (in Via Tissoni si cadeva da 2 m)
     dy = Math.abs(yv - y) + 0.3; W += w / dy; S += w / dy * yv; if (v.r.w > tb) tb = v.r.w; }
+  if (!W && alta > -1e8) { _sv.y = alta; _sv.tubo = true; return _sv; }
   if (W) { ty = S / W; const d = g - ty; _sv.tubo = tb > 0.999; _sv.y = tb > 0.999 || Math.abs(d) > 0.8 ? ty : ty + d * (1 - tb); if (Math.abs(d) > 0.8) _sv.tubo = true; return _sv; }
   _sv.y = g; _sv.tubo = false; return _sv;
 }
@@ -612,6 +615,11 @@ export class World {
       }
     }
     return null;
+  }
+  // (gt71) quota della carreggiata se (x, y, z) è dentro una galleria, se no null: per chi ci vola
+  canna(x, z, y) {
+    const V = this.vie && this.vie.get(Math.floor((x - this.x0) / VIAC) * 65536 + Math.floor((z - this.z0) / VIAC)); if (!V) return null;
+    const s = suVia(V, x, z, y, this.groundAt(x, z), 0.85, this.tileAt(x, z)); return s.tubo ? s.y : null;
   }
   isWater(x, z) { return this.groundAt(x, z) < -0.6; }
   // moli, dighe e pennelli entro r (per le barche: sono muri): [{ r: anello, top }]

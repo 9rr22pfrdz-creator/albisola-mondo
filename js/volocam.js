@@ -40,7 +40,8 @@ export class CameraVolo {
       cam.position.copy(P); cam.quaternion.copy(this.q); Q2.setFromAxisAngle(Y, oy); cam.quaternion.multiply(Q2); Q2.setFromAxisAngle(T.set(1, 0, 0), -op * 0.8 - 0.05); cam.quaternion.multiply(Q2);
       this.lens(dt, 66 + 6 * sst(110, 270, v)); this.scossa(dt, A, v, 0.5); return this.fine(pos, lookAt);
     }
-    if (st.cam === 3) {   // da terra: ferma, col velivolo che arriva, passa e si allontana; poi si sposta più avanti
+    const gal = this.w.canna ? this.w.canna(car.x, car.z, car.y + 0.5) : null;   // (gt71) in galleria: la quota della carreggiata; la camera resta fra quella e la volta
+    if (st.cam === 3 && gal === null) {   // da terra: ferma, col velivolo che arriva, passa e si allontana; poi si sposta più avanti
       if (!this.fl || cut || this.fl.distanceTo(P.set(car.x, car.y, car.z)) > this.fr) {
         const s = Math.random() < 0.5 ? -1 : 1, go = Math.max(14, v * 2.6), side = 9 + len * 0.8 + v * 0.12, hx = v > 4 ? A.V[0] / v : F.x, hz = v > 4 ? A.V[2] / v : F.z;
         this.fl = new V3(car.x + hx * go - hz * side * s, 0, car.z + hz * go + hx * side * s); const g = Math.max(0, this.w.surfaceAt(this.fl.x, this.fl.z, car.y + 4)); this.fl.y = Math.max(g + 2.2, car.y + A.V[1] * 2 + (Math.random() - 0.6) * 10); this.fr = go * 1.5 + 60; this.fresh = true;
@@ -60,9 +61,9 @@ export class CameraVolo {
     // la posizione è quella del velivolo, senza ritardo: la distanza non si allunga con la velocità, resta solo l'elastico degli angoli
     const near = st.cam === 0, d = (near ? 3.4 + len * 1.02 : 5 + len * 1.75) * (1 + 0.1 * clamp(v / 100, 0, 1)), up = (near ? 0.2 : 0.27) * d;
     Q2.copy(this.q); cam.quaternion.setFromAxisAngle(Y, this.oy); Q2.multiply(cam.quaternion); cam.quaternion.setFromAxisAngle(T.set(1, 0, 0), -this.op); Q2.multiply(cam.quaternion);
-    const c0 = P.set(car.x, car.y + S.up * 0.45, car.z); T.set(0, up, d).applyQuaternion(Q2);
-    if (car.y - this.w.groundAt(car.x, car.z) < 45 && this.ost) { const k = this.ost(c0.x, c0.z, c0.x + T.x, c0.z + T.z, car.y); this.k = k < this.k ? k : Math.min(k, this.k + dt * 0.8); if (this.k < 1) T.multiplyScalar(Math.max(0.35, this.k - 0.05)); } else this.k = Math.min(1, this.k + dt);
-    cam.position.copy(c0).add(T); const g = Math.max(this.w.surfaceAt(cam.position.x, cam.position.z, car.y + 3) + 1, 0.8); if (cam.position.y < g) cam.position.y = g;
+    const c0 = P.set(car.x, car.y + S.up * 0.45, car.z); T.set(0, up, d).applyQuaternion(Q2); if (gal !== null && T.length() > 9) T.multiplyScalar(9 / T.length());
+    if (car.y - this.w.groundAt(car.x, car.z) < 45 && this.ost) { const k = this.ost(c0.x, c0.z, c0.x + T.x, c0.z + T.z, gal ?? car.y); this.k = k < this.k ? k : Math.min(k, this.k + dt * 0.8); if (this.k < 1) T.multiplyScalar(Math.max(0.35, this.k - 0.05)); } else this.k = Math.min(1, this.k + dt);
+    cam.position.copy(c0).add(T); const g = Math.max(this.w.surfaceAt(cam.position.x, cam.position.z, gal === null ? car.y + 3 : gal + 3) + 1, 0.8); if (cam.position.y < g) cam.position.y = g; else if (gal !== null) cam.position.y = Math.min(cam.position.y, Math.max(g, gal + 3.6, car.y + 0.6));
     // guarda poco sopra il velivolo, più avanti: il velivolo sta sotto il centro e davanti resta lo spazio per vedere dove si va
     T.set(0, 0.35 + len * 0.1, -len * 1.4).applyQuaternion(Q2).add(c0); O.set(0, 1, 0).applyQuaternion(Q2); cam.up.copy(O); cam.lookAt(T); cam.up.copy(Y);
     this.lens(dt, fov0 + (near ? 0 : 3)); this.scossa(dt, A, v, 1); this.fine(pos, lookAt);

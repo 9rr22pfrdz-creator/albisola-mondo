@@ -287,9 +287,16 @@ function edgeOf(car, A, P, v, Vh) {
   if (!A.edge) { let c = hx * sz - hz * sx; if (Math.abs(c) < 0.15) c = hx * ((B[1] + B[3]) / 2 - car.z) - hz * ((B[0] + B[2]) / 2 - car.x); A.edge = c >= 0 ? 1 : -1; }
   return A.edge;
 }
+// un elicottero sta su un piano se lo regge da tutti e due i lati, o davanti e dietro: con un pattino solo sul ciglio e il vuoto sotto la pancia scivola giù
+function regge(car, A, P, y) {
+  const Z = A.vic, sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), a = Math.max(0.7, P.tr / 2), b = Math.max(0.8, P.wb * 0.35); let m = 0;
+  for (let i = 0; i < 4; i++) { const l = i & 1 ? a : -a, f = i & 2 ? b : -b, x = car.x + sy * f + cy * l, z = car.z + cy * f - sy * l; if (Math.abs(piano(Z, x, z, y - 0.6, y + 0.4) - y) < 1 || Math.abs(suolo(car.w, x, z, y + 0.4) - y) < 0.6) m |= 1 << i; }
+  return (m & 5) > 0 && (m & 10) > 0;   // pattino destro (0, 2) e sinistro (1, 3)
+}
 // le ruote su un piano che non è sotto il velivolo (un bordo, il tetto di un furgone): un salto; troppo forte, a pezzi
 function rimbalza(car, A, P, v) {
-  const vs = A.sopraV; if (vs > 7 || (A.solo && !A.solo.posa)) return schiantaInVolo(car, A, P, v, 'palazzo', null); if (vs > 3.2) car.events.push({ t: 'duro', v: vs }); if (A.V[1] < 0.6) A.V[1] = 0.6 + vs * 0.2; car.y += 0.03; return false;
+  const vs = A.sopraV; if (vs > 7 || (A.solo && !A.solo.posa)) return schiantaInVolo(car, A, P, v, 'palazzo', null); if (vs > 3.2) car.events.push({ t: 'duro', v: vs }); if (A.V[1] < 0.6) A.V[1] = 0.6 + vs * 0.2; car.y += 0.03;
+  if (P.heli) { const dx = car.x - A.sopraX, dz = car.z - A.sopraZ, d = Math.hypot(dx, dz) || 1; A.V[0] += dx / d * 1.2; A.V[2] += dz / d * 1.2; } return false;
 }
 function hold(car, A) {   // muro invisibile, solo se la virata non è bastata
   const B = car.w.bounds; if (!B) return; const e = 1500;
@@ -360,8 +367,8 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   A.n = T * U[1] / G; car.x += V[0] * dt; car.y += V[1] * dt; car.z += V[2] * dt; hold(car, A);
   pose(car, A); car.u = V[0] * Math.sin(car.yaw) + V[2] * Math.cos(car.yaw); car.v = V[0] * Math.cos(car.yaw) - V[2] * Math.sin(car.yaw); car.vy = V[1]; car.r = A.W[2] + wob;
   A.sopraY = -1e9; A.sopraV = 0; if (urtaInVolo(car, A, P, dt)) return;
-  let f2 = under(car, A, car.x, car.z, Math.max(y0, car.y)); if (A.sopra && A.sopraY > f2 && A.sopraY < y0 + 0.35) { f2 = A.sopraY; A.wet = false; sul(A, car.x, car.z, f2); }   // un pattino su un gradino più alto: si sta su quello
-  if (car.y > f2 && !(A.sopra && V[1] < 0)) return;
+  let f2 = under(car, A, car.x, car.z, Math.max(y0, car.y)), orlo = false; if (A.sopra && A.sopraY > f2 && A.sopraY < y0 + 0.35) { orlo = A.sopraY > f2 + 1.2 && !regge(car, A, P, A.sopraY); f2 = A.sopraY; A.wet = false; sul(A, car.x, car.z, f2); }   // un pattino su un gradino più alto: si sta su quello
+  if (car.y > f2 && !(A.sopra && V[1] < 0)) return; if (orlo || car.y > f2 + 0.35) return rimbalza(car, A, P, Math.hypot(V[0], V[1], V[2]));   // un pattino su un bordo mentre sotto non c'è niente: non si è posato, si scivola via di lato
   const vs = -V[1], hv = Math.hypot(V[0], V[2]), tilt = Math.acos(clamp(U[1], -1, 1));
   if (A.wet && w.groundAt(car.x, car.z) < ACQUA) { car.y = 0; car.fly = car.air = false; car.sink = 0.01; A.off = true; car.u = car.v = 0; V[0] = V[1] = V[2] = 0; car.events.push({ t: 'crash', v: Math.max(4, vs, hv), how: 'mare', soft: vs < 6 && hv < 12 && !(A.solo && !A.solo.posa) }); return; }
   const c = 1.4, e = suolo(w, car.x + sy * c, car.z + cy * c, f2 + 0.4), e2 = suolo(w, car.x - sy * c, car.z - cy * c, f2 + 0.4), steep = A.roof ? (A.roof.yr ?? A.roof.y1) - A.roof.y1 > 1.2 : Math.abs(e - e2) / (2 * c) > 0.45;
@@ -434,7 +441,7 @@ function urtaInVolo(car, A, P, dt) {
     }
     if (t.piano > 0.85 && t.alto < suolo(w, t.x, t.z, t.alto) + 0.12) continue;   // un pavimento a filo del suolo, lì dove si tocca, è il suolo: ci pensano le punte e chi posa. Un tetto no: l'ala lo urta
     // le ruote su un piano: ci pensa chi posa il velivolo; un gradino basso si salta
-    if ((chi === RUOTE || chi === CARRELLO) && ((t.piano > 0.85 && t.ny > 0.3) || t.alto < car.y + 0.35)) { if (t.piano > 0.85 && t.alto > (A.sopraY ?? -1e9)) { A.sopra = 1; A.sopraY = t.alto; } if (t.vn > A.sopraV) A.sopraV = t.vn; continue; }
+    if ((chi === RUOTE || chi === CARRELLO) && ((t.piano > 0.85 && t.ny > 0.3) || t.alto < car.y + 0.35)) { if (t.piano > 0.85 && t.alto > (A.sopraY ?? -1e9)) { A.sopra = 1; A.sopraY = t.alto; A.sopraX = t.x; A.sopraZ = t.z; } if (t.vn > A.sopraV) A.sopraV = t.vn; continue; }
     if (t.gia && t.vn < 1 && chi !== ROTORE) continue; if (!peggio || t.vn > peggio.vn) peggio = t;
     // contro un muro ci si schianta; a sfiorarlo di striscio si perde vernice, non la vita. Senza pilota nessuno rimedia
     if (t.vn > (chi === ROTORE ? 13 : P.heli ? 7 : ala ? 5 : 3.5) || (solo && t.vn > 0.3 && !A.solo.posa)) return schiantaInVolo(car, A, P, v, 'palazzo', t);

@@ -292,8 +292,10 @@ function prova(Z, s, A, p0, ox, oy, oz, dt, terra) {
       const ex = (yb - ya) * (zc - za) - (zb - za) * (yc - ya), ey = (zb - za) * (xc - xa) - (xb - xa) * (zc - za), ez = (xb - xa) * (yc - ya) - (yb - ya) * (xc - xa), piano = Math.abs(ey) / (Math.hypot(ex, ey, ez) || 1);
       const S = Z.CS[q]; let t = null; for (let e = 0; e < Z.n; e++) if (Z.t[e].S === S && Z.t[e].chi === chi) { t = Z.t[e]; break; } if (t && t.vn >= vn) continue;
       if (!t) { if (Z.n >= 48) return; t = Z.t[Z.n] || (Z.t[Z.n] = { S: 0, chi: 0, nx: 0, ny: 0, nz: 0, vn: 0, x: 0, y: 0, z: 0, lx: 0, lz: 0, alto: 0, piano: 0, gia: false, v: 0, d: 0 }); Z.n++; }
-      t.S = S; t.chi = chi; t.nx = nx; t.ny = ny; t.nz = nz; t.vn = vn; t.gia = gia; t.v = Z.CV[q]; t.piano = piano; t.alto = Math.max(ya, yb, yc) + oy; t.d = d;
-      const cx = s.V[s.da[i] * 3], cz = s.V[s.da[i] * 3 + 2]; t.lx = cx; t.lz = cz; t.x = Math.max(Math.min(xa, xb, xc), Math.min(Math.max(xa, xb, xc), (x0 + x1) / 2)) + ox; t.y = Math.max(Math.min(ya, yb, yc), Math.min(t.alto - oy, (y0 + y1) / 2)) + oy; t.z = Math.max(Math.min(za, zb, zc), Math.min(Math.max(za, zb, zc), (z0 + z1) / 2)) + oz;
+      t.S = S; t.chi = chi; t.nx = nx; t.ny = ny; t.nz = nz; t.vn = vn; t.gia = gia; t.v = Z.CV[q]; t.piano = piano; t.d = d; const cima = Math.max(ya, yb, yc);
+      const cx = s.V[s.da[i] * 3], cz = s.V[s.da[i] * 3 + 2]; t.lx = cx; t.lz = cz; t.x = Math.max(Math.min(xa, xb, xc), Math.min(Math.max(xa, xb, xc), (x0 + x1) / 2)) + ox; t.y = Math.max(Math.min(ya, yb, yc), Math.min(cima, (y0 + y1) / 2)) + oy; t.z = Math.max(Math.min(za, zb, zc), Math.min(Math.max(za, zb, zc), (z0 + z1) / 2)) + oz;
+      // quota della faccia lì dove si tocca: un impalcato in salita ha triangoli lunghi, e la loro cima può stare metri più su
+      t.alto = oy + (piano > 0.5 ? Math.max(Math.min(ya, yb, yc), Math.min(cima, ya - (ex * (t.x - ox - xa) + ez * (t.z - oz - za)) / ey)) : cima);
     }
   }
 }
