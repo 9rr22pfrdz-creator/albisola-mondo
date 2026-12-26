@@ -171,7 +171,7 @@ export class Mappone {
     if (this.M3.pronta) this.M3.M.scritte(c, v, { occupato: occ });
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const i = this.hov; if (i) v.aSchermo(i.x, i.z, o); for (const [n, x, y, al] of N) { if (i && !i.muto && Math.abs(x - o[0]) < c.measureText(n.t).width / 2 + 60 && Math.abs(y - o[1] - 20) < 34) continue; c.globalAlpha = al; c.font = n.f; c.lineWidth = n.r ? 3.5 : 4.5; c.strokeStyle = 'rgba(12,24,54,.82)'; c.strokeText(n.t, x, y); c.fillStyle = '#fff'; c.fillText(n.t, x, y); } c.globalAlpha = 1;
     S.sort((a, b) => a.Y - b.Y); const met = (q, k, al = 1) => { const l = 34 * k; c.globalAlpha = al; c.drawImage(this.bollo(q.ico, this.stile(q)), q.X - l / 2, q.Y - l / 2, l, l); c.globalAlpha = 1; };
-    for (const q of S) if (q.si && q.al < 1 && q.p > 0) { c.beginPath(); c.arc(q.X, q.Y, 4.2, 0, 7); c.fillStyle = '#f3f1ea'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = 'rgba(8,18,38,.9)'; c.stroke(); }   // accesi ma troppo fitti: un puntino
+    for (const q of S) if (q.si && q.al < 1 && q.p > 0 && !(i && q !== i && Math.abs(q.X - o[0]) < 32 && Math.abs(q.Y - o[1] - 12) < 34)) { c.beginPath(); c.arc(q.X, q.Y, 4.2, 0, 7); c.fillStyle = '#f3f1ea'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = 'rgba(8,18,38,.9)'; c.stroke(); }   // accesi ma troppo fitti: un puntino
     for (const q of S) if (q.al > 0 && q !== this.hov) met(q, (q.p > 0 ? 0.94 : 1.06) * (0.8 + 0.2 * q.al), q.al);
     for (const b of this.H.passaggi()) { v.aSchermo(b.x, b.z, o); c.beginPath(); c.arc(o[0], o[1], b.next ? 12 : 8, 0, 7); c.fillStyle = b.last ? '#fff' : '#f6c62f'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#081226'; c.stroke(); if (b.next) { c.fillStyle = '#081226'; c.font = '700 13px "GT Cifre",sans-serif'; c.fillText(String(b.n), o[0], o[1] + 1); } }   // in gara: i prossimi passaggi
     const h = this.hov; if (h) {
@@ -204,12 +204,13 @@ export class Mappone {
   }
   posti() { const r = (e) => { const b = e.getBoundingClientRect(); return b.width > 1 ? [b.left, b.top, b.right, b.bottom] : null; }; this.sic = r(this.$.sic) || [8, 8, this.W - 8, this.Ht - 8]; const p = r(this.$.pan), t = r(this.$.cat); this.lib = p ? p[2] : [...this.$.cat.children].reduce((m, b) => Math.max(m, b.getBoundingClientRect().right), 0); this.$.scala.style.left = this.lib + 14 + 'px'; this.ost = [r(this.$.com), r(this.$.tasti), r(this.$.scala), t && [t[0], t[1], this.lib, t[3]], r(this.$.pill), p].filter(Boolean); }
   // da lontano la mappa resta in mezzo allo schermo: tutta fuori non si può portare. Col controller no: il cursore è al centro e deve arrivare dappertutto
-  limita() { const M = this.M3.M, f = (l, w, k) => l / 2 * clamp((l * this.s * k / w - 0.9) / 0.9, 0, 1), a = f(M.WW, this.W, 1), b = f(M.HH, this.Ht, this.H.alto() ? 1 : 0.75), x = M.x0 + M.WW / 2, z = M.z0 + M.HH / 2; this.x = clamp(this.x, x - a, x + a); this.z = clamp(this.z, z - b, z + b); }
+  limita(q = this, X = 'x', Z = 'z', s = this.s) { const M = this.M3.M, f = (l, w, k) => l / 2 * clamp((l * s * k / w - 0.9) / 0.9, 0, 1), a = f(M.WW, this.W, 1), b = f(M.HH, this.Ht, this.H.alto() ? 1 : 0.75), x = M.x0 + M.WW / 2, z = M.z0 + M.HH / 2; q[X] = clamp(q[X], x - a, x + a); q[Z] = clamp(q[Z], z - b, z + b); }
   sposta(dx, dy) { this.M3.trascina(this, this.W, this.Ht, this.W / 2, this.Ht / 2, this.W / 2 + dx, this.Ht / 2 + dy); this.dV = true; }
   zoom(f, x = this.cx, y = this.cy) { const s = clamp((this.zm ? this.zm.s : this.s) * f, this.smin, SMAX); this.va = this.ine = null; this.zm = { s, x, y }; }
   vai(x, z, s) { this.ine = this.zm = null; this.va = { x, z, s: s || (this.va && this.va.s) || 0 }; }   // un posto nuovo prende il posto del vecchio: scorrendo in fretta il movimento non si accumula
   scivola(dt, C) {
     const g = this.va, v = this.M3.v, o = this.o, k = 1 - Math.exp(-dt * 8), sT = g.s || this.s; v.w = this.W; v.h = this.Ht; v.s = sT; v.cx = g.x; v.cz = g.z; for (let q = 0; q < 3; q++) { v.aggiorna(this.M3.M); v.aSchermo(g.x, g.z, o); v.sposta(C[0] - o[0], C[1] - o[1]); }
+    if (this.m !== 1) this.limita(v, 'cx', 'cz', sT);   // anche la meta sta nei limiti: un posto sul bordo, da lontano, al centro non ci arriva e la scivolata non finirebbe mai
     const dx = v.cx - this.x, dz = v.cz - this.z, l = Math.log(sT / this.s); if (Math.hypot(dx, dz) * sT < 0.5 && Math.abs(l) < 0.003) { this.x = v.cx; this.z = v.cz; this.s = sT; this.va = null; } else { this.x += dx * k; this.z += dz * k; this.s *= Math.exp(l * k); } this.dV = true;
   }
   // tasti tenuti: W A S D muovono il cursore, che al bordo trascina la mappa; le frecce ripetono
@@ -368,7 +369,7 @@ export class Mappone {
   // clic o tocco: il simbolo più vicino fissa la scheda, un punto vuoto mette il segnaposto; se c'era una scheda aperta col dito, prima si chiude quella
   tocco(x, y) {
     const r = this.sr; if (r && this.sel && x > r[0] && x < r[2] && y > r[1] && y < r[3]) return;   // sulla scheda: solo i suoi pulsanti
-    let b = null, bd = this.m === 2 ? 28 : 20; for (const q of this.visti) { const d = Math.hypot(q.X - x, q.Y - y); if (d < bd) { bd = d; b = q; } } this.foc = null; const era = this.sel; if (this.m === 2 && this.P.ap && this.W < 1000) { this.chiudiMenu(); if (!b) return; }
+    this.va = null; let b = null, bd = this.m === 2 ? 28 : 20; for (const q of this.visti) { const d = Math.hypot(q.X - x, q.Y - y); if (d < bd) { bd = d; b = q; } } this.foc = null; const era = this.sel; if (this.m === 2 && this.P.ap && this.W < 1000) { this.chiudiMenu(); if (!b) return; }
     if (b) { if (b === this.pin && b === era && this.m === 0) { this.hov = b; this.segna(); return; } this.sel = b; this.punta(); this.dS = true; if (this.m === 2) { this.scheda(); if (this.sc > 0 || x < 60 || y < 40 || x > this.W - 110 || y > this.Ht - 60) this.vai(b.x, b.z); } }
     else if (era && this.m === 2 && era !== this.pin) { this.sel = null; this.dP = true; } else { const o = this.M3.vai(this, this.W, this.Ht).daSchermo(x, y, [0, 0, -1]); this.hov = null; this.segna(o[0], o[1]); }
   }
