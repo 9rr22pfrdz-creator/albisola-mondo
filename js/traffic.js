@@ -250,11 +250,11 @@ export class Net {
   }
   // quanto prima della linea ci si ferma su A, perché chi svolta nella nostra via non ci prenda il muso (si misura la prima volta che serve)
   linea(A) {
-    if (A.ln !== undefined) return A.ln; A.ln = 0; const n = this.nodes[A.b], B = A.rev, e = A.L - A.c1, o = this._o, Q = []; let max = Math.min(4.6, e - A.c0 - 3); if (!n.junc || A.f & RB) return 0;
+    if (A.ln !== undefined) return A.ln; A.ln = 0; const n = this.nodes[A.b], B = A.rev, e = A.L - A.c1, o = this._o, Q = []; let max = Math.min(6, e - A.c0 - 3); if (!n.junc || A.f & RB) return 0;
     if (B) for (const X of n.inn) if (X !== A) Q.push(this.orma(this.turn(X, B)));
     // immissione: la strada più importante corre già accanto alla mia da prima dell'incrocio, si aspetta dove c'è ancora posto per due
     for (const X of n.inn) if (X !== A && X.pri > A.pri && X.ex * A.ex + X.ez * A.ez > 0.8) { const P = []; max = Math.min(26, e - A.c0 - 3); for (let d = 0; d < Math.min(34, X.L - X.c1); d += 1) { this.corsia(X, X.L - X.c1 - d, 0, o); P.push(o.x, o.z, o.tx, o.tz); } Q.push(P); }
-    for (let g = max > 5 ? 0.45 : 0.2; g > -0.1; g -= 0.25) for (let q = 0; q < max; q += 0.5) { this.corsia(A, e - q - 2.5, 0, o); F[0] = o.x; F[1] = o.z; F[2] = o.tx; F[3] = o.tz; let m = 0; for (const P of Q) for (let i = 0; i < P.length; i += 4) if ((P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2 < 22 && (dentro(F, 0, P, i, g) || dentro(P, i, F, 0, g))) { m = 1; break; } if (!m) return A.ln = q; }
+    for (let g = max > 7 ? 0.45 : 0.4; g > -0.1; g -= 0.25) for (let q = 0; q < max; q += 0.5) { this.corsia(A, e - q - 2.5, 0, o); F[0] = o.x; F[1] = o.z; F[2] = o.tx; F[3] = o.tz; let m = 0; for (const P of Q) for (let i = 0; i < P.length; i += 4) if ((P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2 < 22 && (dentro(F, 0, P, i, g) || dentro(P, i, F, 0, g))) { m = 1; break; } if (!m) return A.ln = q; }
     return 0;
   }
   // semaforo d'incrocio visto dal ramo A: 0 rosso, 1 giallo, 2 verde (due fasi, una per asse)
