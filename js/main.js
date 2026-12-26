@@ -1726,7 +1726,7 @@ let QSCELTA = OPT.q;
 const MAP = new Mappone($('#map'), { isTouch, OPT, JOY, meta, ZONES, places: meta.places, M3: () => M3, NAV: () => NAV, ACT: () => ACT, CMD: () => CMD, poi: () => poiAll(), pos: () => navPos(), zona: (x, z) => zoneAt(ZONES, x, z), dev: () => !!OPT.dev, gara: () => ACT.busy(), passaggi: () => ACT.blips().concat(SFIDE.blips()),
   veicoli: () => { const L = LEFT.filter((o) => o.call > performance.now() && !VEHICLES[o.M.veh].hero).map((o) => ({ x: o.x, z: o.z, n: VEHICLES[o.M.veh].n, call: true })), m = myCar(); if (m) L.unshift(m); return L; },
   raccolte: () => { const L = []; for (const o of PICK.spots.values()) if (o.kind !== 'health' && PICK.live(o)) { const k = pickIcon(o.kind); L.push({ k, x: o.x, z: o.z, n: k === 'arma' ? ARMS[o.kind].n : 'Giubbotto antiproiettile' }); } return L; },   // armi e giubbotti, dove il mondo è caricato
-  alto: () => OPT.mappa3d === 'alto', inclina: () => optSet('mappa3d')(OPT.mappa3d === 'alto' ? 'inclinata' : 'alto'), navTo: (x, z, n) => navSet(x, z, n), navClear: () => navClear(), flash: (t) => flash(t), chiudi: () => mapClose(),
+  alto: () => OPT.mappa3d === 'alto', inclina: () => optSet('mappa3d')(OPT.mappa3d === 'alto' ? 'inclinata' : 'alto'), navTo: (x, z, n) => navSet(x, z, n), navClear: () => navClear(), flash: (t) => flash(t), chiudi: () => mapClose(), padVia: (m) => PAD.via(m),
   tele: (x, z) => { MAP.dalMenu = false; mapClose(); SVI.vai({ x, z, n: 'Teletrasporto…' }, ST.mode === 'foot' ? 'piedi' : 'auto'); },
   chiusa: (dalMenu) => { ST.paused = false; if (dalMenu) { PAUSA.tieni = true; toggleMenu(true); } } });   // aperta dal menu: si torna lì, sulla stessa sezione
 function mapOpen(cat) { ST.paused = true; MAP.apri(typeof cat === 'string' ? cat : ''); }

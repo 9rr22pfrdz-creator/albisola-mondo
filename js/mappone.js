@@ -96,7 +96,7 @@ export class Mappone {
   apri(cat) {
     const H = this.H, [px, pz] = H.pos(); this.open = true; this.el.classList.remove('hide'); document.body.classList.add('mappa'); this.m = H.CMD().pad ? 1 : H.isTouch ? 2 : 0; this.sig = this.sch = '';
     this.x = px; this.z = pz; this.s = 0.62; this.pin = this.sel = this.foc = this.hov = this.fis = this.va = this.zm = this.ine = null; this.K = {}; this.ptrs.clear(); this.fr = ''; Object.assign(this.P, { ap: false, hov: false, liv: 0, c: 0, t: -1, q: -1 });
-    if (this.M3.pronta) this.M3.apri(true); this.misura(); this.cx = this.rx = this.W / 2; this.cy = this.ry = this.Ht / 2; this.rifai(true); this.menu();
+    if (this.M3.pronta) this.M3.apri(true); this.misura(); this.cx = this.rx = this.W / 2; this.cy = this.ry = this.Ht / 2; this.su = this.m === 0; this.rifai(true); this.menu();
     const D = H.NAV().dest, R = H.NAV().R; if (D) this.M3.inquadra(this, this.W, this.Ht, R ? [px, pz, D.x, D.z, ...R.P] : [px, pz, D.x, D.z], [40, 70, 60, 90]);
     if (cat) { const i = this.C.findIndex((c) => c.id === cat); if (i >= 0) { this.apriMenu(i); this.fis = { c: i, t: -1 }; this.accendi(); this.va = null; const L = this.C[i].L, P = [px, pz]; for (const q of L) P.push(q.x, q.z); this.M3.inquadra(this, this.W, this.Ht, P, [40, 60, 50, this.lib + 30]); } }
     this.dV = this.ora = true;
@@ -117,10 +117,10 @@ export class Mappone {
       this.C = CAT.map(([id, t, ico]) => { const tipi = [...T].filter(([k]) => k.startsWith(id + '/')).map(([k, l]) => ({ t: k.slice(id.length + 1), ico: l[0].ico, L: l.sort((a, b) => a.d2 - b.d2) })).sort((a, b) => ORDINE.indexOf(a.t) - ORDINE.indexOf(b.t)); return { id, t, ico, tipi, L: tipi.flatMap((q) => q.L) }; }).filter((c) => c.L.length);
     }
     this.L = L = L.filter((q) => q.k !== 'dest' && q.k !== 'segna'); let su = null; for (const q of L) { q.dest = !!D && !D.gara && !q.muto && Math.abs(q.x - D.x) < 1.5 && Math.abs(q.z - D.z) < 1.5; if (q.dest) su = q; }
-    if (D && !su) L.push({ k: 'dest', x: D.x, z: D.z, n: D.n, ico: 'traguardo', p: -1, s0: 0, dest: true, c: '', tp: '' }); if (this.pin) L.push(this.pin); this.cD = D; this.posa();
+    if (D && !su) L.push({ k: 'dest', x: D.x, z: D.z, n: D.n, ico: 'traguardo', p: -1, s0: 0, v: 1, dest: true, c: '', tp: '' }); if (this.pin) L.push(this.pin); this.cD = D; this.posa();
   }
   // punto fuori dai simboli: il nome è quello della via accanto
-  punto(x, z) { return { k: 'segna', x, z, n: this.via(x, z) || 'Punto scelto', ico: 'spilla', p: -1, s0: 0, c: '', tp: '' }; }
+  punto(x, z) { return { k: 'segna', x, z, n: this.via(x, z) || 'Punto scelto', ico: 'spilla', p: -1, s0: 0, v: 1, c: '', tp: '' }; }
   via(x, z, max = 60) { const M = this.M3.M; if (!M.VG) return ''; let b = max, n = ''; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of M.VG.get((Math.floor(x / 400) + i) * 4096 + Math.floor(z / 400) + j) || []) { const r = M.VR[q]; if (!r.n) continue; for (let k = 1; k < r.X.length; k++) { const ax = r.X[k - 1], az = r.Z[k - 1], dx = r.X[k] - ax, dz = r.Z[k] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < b) { b = d; n = r.n; } } } return n; }
   zona(x, z) { const q = this.H.zona(x, z); return q ? q.name + (q.town && /^Centro/.test(q.name) ? ' di ' + q.town : '') : ''; }
 
@@ -161,9 +161,10 @@ export class Mappone {
     for (const q of S) if (q.al < 1 && q.p > 0) { c.beginPath(); c.arc(q.X, q.Y, 4.2, 0, 7); c.fillStyle = '#f3f1ea'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = 'rgba(8,18,38,.9)'; c.stroke(); }   // accesi ma troppo fitti: un puntino
     for (const q of S) if (q.al > 0 && q !== this.hov) met(q, (q.p > 0 ? 0.94 : 1.06) * (0.8 + 0.2 * q.al), q.al);
     for (const b of this.H.passaggi()) { v.aSchermo(b.x, b.z, o); c.beginPath(); c.arc(o[0], o[1], b.next ? 12 : 8, 0, 7); c.fillStyle = b.last ? '#fff' : '#f6c62f'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#081226'; c.stroke(); if (b.next) { c.fillStyle = '#081226'; c.font = '700 13px "GT Cifre",sans-serif'; c.fillText(String(b.n), o[0], o[1] + 1); } }   // in gara: i prossimi passaggi
-    { const [px, pz, ax, az] = this.H.pos(); v.aSchermo(px, pz, o); const x = o[0], y = o[1]; v.aSchermo(px + ax * 20, pz + az * 20, o); c.save(); c.translate(x, y); c.rotate(Math.atan2(o[1] - y, o[0] - x) + Math.PI / 2); c.beginPath(); c.moveTo(0, -14); c.lineTo(10.5, 11.5); c.lineTo(0, 5.500); c.lineTo(-10.5, 11.5); c.closePath(); c.lineWidth = 6; c.strokeStyle = 'rgba(8,18,38,.35)'; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); c.fillStyle = '#e5412d'; c.fill(); c.restore(); }   // tu
     const h = this.hov; if (h) {
-      v.aSchermo(h.x, h.z, o); h.X = o[0]; h.Y = o[1]; if (!h.muto) met(h, 1.22); const [px, pz] = this.H.pos(), t = fmtDist(Math.hypot(h.x - px, h.z - pz)); c.font = '700 15px "GT Cifre",sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(8,18,38,.9)'; c.strokeText(t, h.X, h.Y + 37); c.fillStyle = '#fff'; c.fillText(t, h.X, h.Y + 37);
+      v.aSchermo(h.x, h.z, o); h.X = o[0]; h.Y = o[1]; if (!h.muto) met(h, 1.22); }
+    { const [px, pz, ax, az] = this.H.pos(); v.aSchermo(px, pz, o); const x = o[0], y = o[1]; v.aSchermo(px + ax * 20, pz + az * 20, o); c.save(); c.translate(x, y); c.rotate(Math.atan2(o[1] - y, o[0] - x) + Math.PI / 2); c.beginPath(); c.moveTo(0, -14); c.lineTo(10.5, 11.5); c.lineTo(0, 5.500); c.lineTo(-10.5, 11.5); c.closePath(); c.lineWidth = 6; c.strokeStyle = 'rgba(8,18,38,.35)'; c.stroke(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke(); c.fillStyle = '#e5412d'; c.fill(); c.restore(); }   // tu
+    if (h) { const [px, pz] = this.H.pos(), t = fmtDist(Math.hypot(h.x - px, h.z - pz)); c.font = '700 15px "GT Cifre",sans-serif'; c.lineWidth = 4; c.strokeStyle = 'rgba(8,18,38,.9)'; c.strokeText(t, h.X, h.Y + 37); c.fillStyle = '#fff'; c.fillText(t, h.X, h.Y + 37);
     }
     const m = [20, 50, 100, 200, 500, 1000, 2000, 5000].find((q) => q * s > 64) || 5000, k = m >= 1000 ? m / 1000 + ' km' : m + ' m'; if (this.kS !== k + s) { this.kS = k + s; this.$.scala.firstChild.textContent = k; this.$.scala.lastChild.style.width = Math.round(m * s) + 'px'; }
   }
@@ -178,7 +179,7 @@ export class Mappone {
     if (this.va) this.scivola(dt, C); const inc = M3.v.inc;
     if (M3.pronta ? M3.passo(dt) || this.dV : this.dV) { this.dV = false; this.dS = true; const v = M3.vai(this, W, Ht); if (M3.pronta) { const R = H.NAV().R, D = H.NAV().dest; M3.M.percorso(R ? R.P : null, 0, D); M3.grande(); this.punta(); if (M3.M.sporco) { M3.grande(); } } this.scritta(); if (v.inc !== inc) this.freccia = ''; }
     else if (this.dP) this.punta(); this.dP = false;
-    if (this.dS) { this.dS = false; this.segni(dt); this.ora = false; this.dS = this.sfuma; if (this.rip) { this.rip = false; this.dP = true; } this.scheda(); } this.tasti(); this.cursore(dt);
+    if (this.dS) { this.dS = false; this.segni(dt); this.ora = false; this.dS = this.sfuma; if (this.rip && !this.sfuma) { this.rip = false; this.dP = true; } this.scheda(); } this.tasti(); this.cursore(dt);
     if (this.att !== !M3.pronta) { this.att = !M3.pronta; this.el.classList.toggle('attesa', this.att); }
   }
   scritta() {}
@@ -200,9 +201,10 @@ export class Mappone {
   tieni(dt) {
     const K = this.K, x = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), y = (K.KeyS ? 1 : 0) - (K.KeyW ? 1 : 0); this.vw = x || y ? Math.min(1, (this.vw || 0.35) + dt * 2.5) : 0;
     if (x || y) { const v = 720 * this.vw * dt / Math.hypot(x, y) * (this.hov ? 0.6 : 1), b = 54, l = this.lib + 30; let nx = this.cx + x * v, ny = this.cy + y * v, sx = 0, sy = 0; if (nx < l) { sx = l - nx; nx = l; } else if (nx > this.W - b) { sx = this.W - b - nx; nx = this.W - b; } if (ny < b) { sy = b - ny; ny = b; } else if (ny > this.Ht - b) { sy = this.Ht - b - ny; ny = this.Ht - b; } this.muovi(nx, ny); if (sx || sy) this.sposta(sx * 1.2, sy * 1.2); }
+    const z = (K.Equal || K.NumpadAdd || K.BracketRight ? 1 : 0) - (K.Minus || K.NumpadSubtract || K.Slash ? 1 : 0); this.zt = z ? (this.zt || 0) + dt : 0; if (this.zt > 0.3) this.zoom(Math.exp(z * dt * 2.2));   // tenuto, continua
     if (this.fr && (this.frT -= dt) <= 0) { this.frT = 0.085; this.passoMenu(this.fr); }
   }
-  muovi(x, y) { this.cx = x; this.cy = y; this.ine = null; if (this.foc) this.lascia(); this.dP = true; if (this.va) this.va = null; }
+  muovi(x, y) { this.su = false; this.cx = x; this.cy = y; this.ine = null; if (this.foc) this.lascia(); this.dP = true; if (this.va) this.va = null; }
   lascia() { this.foc = null; this.dS = true; if (this.P.liv === 3 && this.P.q >= 0) { this.P.q = -1; this.luci(); } }
 
   // ---------------- che cosa c'è sotto il cursore: ci si aggancia appena, e per staccarsi bisogna allontanarsi un po' di più
@@ -310,7 +312,7 @@ export class Mappone {
   }
   // ---------------- mouse e dito
   ascolta() {
-    const el = this.el, $ = this.$, cv = $.c, T = this.ptrs, di = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, tipoP = (e) => { const m = e.pointerType === 'touch' ? 2 : 0; if (this.m !== m && !this.H.CMD().pad) this.modo(m); return m; };
+    const el = this.el, $ = this.$, cv = $.c, T = this.ptrs, di = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, tipoP = (e) => { const m = e.pointerType === 'touch' ? 2 : 0; if (this.H.CMD().pad) { if (e.type === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return 1; this.H.padVia(m); } if (this.m !== m) this.modo(m); return m; };   // chi prende in mano il mouse, o tocca, lascia il controller
     addEventListener('keyup', (e) => { this.K[e.code] = false; if (/^Arrow/.test(e.code)) this.fr = ''; }); addEventListener('blur', () => { this.K = {}; this.fr = ''; }); addEventListener('resize', () => { if (this.open) { this.misura(); this.menu(); this.posa(); this.sig = this.sch = ''; } });
     let due = null, mosso = 0, ult = [0, 0, 0];
     cv.addEventListener('pointerdown', (e) => {
@@ -318,7 +320,7 @@ export class Mappone {
       if (T.size === 2) { const [a, b] = [...T.values()]; due = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: a.slice(), b: b.slice(), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, modo: '' }; mosso = 99; }
     });
     cv.addEventListener('pointermove', (e) => {
-      const p = di(e), o = T.get(e.pointerId); if (!o) { if (e.pointerType !== 'touch' && (e.movementX || e.movementY || this.m !== 0)) { tipoP(e); if (this.m === 0) this.muovi(...p); } return; } T.set(e.pointerId, p); const dx = p[0] - o[0], dy = p[1] - o[1];
+      const p = di(e), o = T.get(e.pointerId); if (!o) { if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) { tipoP(e); if (this.m === 0) this.muovi(...p); } return; } T.set(e.pointerId, p); const dx = p[0] - o[0], dy = p[1] - o[1];
       if (T.size === 2 && due) {
         const [a, b] = [...T.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, ya = a[1] - due.a[1], yb = b[1] - due.b[1];
         if (!due.modo) { if (ya * yb > 0 && Math.min(Math.abs(ya), Math.abs(yb)) > 22 && Math.abs(d - due.d) < 16 && Math.abs(x - due.x) < 24) due.modo = 'inclina'; else if (Math.abs(d - due.d) > 16 || Math.abs(x - due.x) > 24) { due.modo = 'zoom'; due.d = d; due.x = x; due.y = y; } else return; }
@@ -334,13 +336,13 @@ export class Mappone {
       const p = di(e); if (mosso < (this.m === 2 ? 9 : 4)) { this.tocco(...p); return; } if (mosso !== 99 && e.timeStamp - ult[2] < 70 && Math.hypot(ult[0], ult[1]) > 120) { const k = Math.min(1, 2600 / Math.hypot(ult[0], ult[1])); this.ine = { vx: ult[0] * k, vy: ult[1] * k }; }
     };
     cv.addEventListener('pointerup', via); cv.addEventListener('pointercancel', via); cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('wheel', (e) => { if (e.target.closest('#mapVoci')) return; e.preventDefault(); if (this.m !== 0 && !this.H.CMD().pad) this.modo(0); const p = di(e); this.foc = null; this.zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.009 : 0.0022)), ...p); }, { passive: false });
+    el.addEventListener('wheel', (e) => { if (e.target.closest('#mapVoci')) return; e.preventDefault(); tipoP(e); const p = di(e); this.foc = null; this.zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.009 : 0.0022)), ...p); }, { passive: false });
     // il mouse sopra un pannello non sta sulla mappa
-    cv.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') { this.su = false; this.dP = true; } }); cv.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { this.su = true; this.dP = true; } });
+    cv.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') { this.su = false; this.dP = true; if (this.m === 0 && !this.foc) [this.cx, this.cy] = di(e); } }); cv.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { this.su = true; this.dP = true; } });
     for (const b of [$.com, $.tasti, $.sch]) b.addEventListener('click', (e) => { const t = e.target.closest('[data-a]'); if (t && !t.disabled) this.fa(t.dataset.a); });
     // menu: passandoci sopra si apre, un clic fissa; col dito un tocco
     const N = (e, k) => { const b = e.target.closest(`[data-${k}]`); return b ? +b.dataset[k] : -1; }, ferma = (e) => !(e.movementX || e.movementY); let tAp = 0, tCh = 0, tPo = 0;
-    $.cat.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || ferma(e)) return; if (this.m !== 0) this.modo(0); const i = N(e, 'c'); clearTimeout(tCh); if (i < 0 || (this.P.ap && this.P.c === i && this.P.hov && !this.P.liv3)) return; clearTimeout(tAp); tAp = setTimeout(() => { if (this.open && !(this.P.ap && this.P.c === i)) this.apriMenu(i, true); }, this.P.ap ? 70 : 40); });
+    $.cat.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || ferma(e)) return; if (tipoP(e)) return; const i = N(e, 'c'); clearTimeout(tCh); if (i < 0 || (this.P.ap && this.P.c === i && this.P.hov && !this.P.liv3)) return; clearTimeout(tAp); tAp = setTimeout(() => { if (this.open && !(this.P.ap && this.P.c === i)) this.apriMenu(i, true); }, this.P.ap ? 70 : 40); });
     $.cat.addEventListener('click', (e) => { const i = N(e, 'c'), P = this.P; if (i < 0) return; clearTimeout(tAp); const era = this.fis && this.fis.c === i && this.fis.t < 0; if (P.ap && P.c === i && (era || this.m === 2)) { this.chiudiMenu(true); return; } if (this.m === 2) this.sel = null; if (P.ap && P.c === i) { P.liv = 1; P.t = this.solo() ? 0 : -1; P.q = -1; this.foc = null; } this.fis = { c: i, t: -1 }; this.apriMenu(i, this.m === 0); });
     $.pan.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || ferma(e)) return; clearTimeout(tCh); clearTimeout(tAp); const i = N(e, 'i'), P = this.P; if (i < 0) return; P.hov = true; if (this.posM) { if (i === P.q) return; clearTimeout(tPo); tPo = setTimeout(() => { if (this.open && P.ap && this.posM) this.indica(i); }, 90); } else if (P.t !== i) { P.t = i; P.liv = 2; this.luci(); this.accendi(); } });
     $.voci.addEventListener('click', (e) => { const i = N(e, 'i'), P = this.P; if (i < 0) return; clearTimeout(tPo); if (this.posM) { this.fis = { c: P.c, t: P.t }; this.indica(i); if (this.m === 2) { const q = this.foc; this.foc = null; this.sel = q; this.dP = true; if (this.W < 1000) this.chiudiMenu(); } return; } P.t = i; P.liv = 3; P.q = -1; this.fis = { c: P.c, t: i }; this.menu(); this.accendi(); });

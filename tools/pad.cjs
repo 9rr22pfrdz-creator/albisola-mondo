@@ -147,6 +147,8 @@ const CONTESTO = ([ctx, att]) => {
       await ev(() => window.__P.leva(0.3, 1)); await attesa(700); await ev(() => window.__P.via()); await attesa(500); if (!await ev(() => !!window.__game.MAP.hov)) { await premi('x'); const p1 = await M(); await premi('x'); dice(p1.pin && !(await M()).pin, 'X mette e toglie il segnaposto'); } }
     await ev(() => window.__F.clear()); await ev(() => window.__P.tasto('b', 1)); await attesa(400); dice(await ev(() => !window.__game.MAP.open && !window.__F.has('fari')), 'il tasto indietro chiude la mappa e basta'); await ev(() => window.__P.via()); await attesa(150);
     await premi('vista'); await premi('vista'); dice(await ev(() => !window.__game.MAP.open), 'Vista richiude la mappa');
+    // (gt73) lo stesso con la disposizione di prima: la mappa si apre con la croce in su, che poi scorre le categorie
+    await ev(() => { const g = window.__game; g.JOY.opt().padS = 'prima'; g.JOY.cache = {}; }); await premi('su'); { const L = () => ev(() => [window.__game.MAP.open, window.__game.MAP.P.ap ? window.__game.MAP.P.liv : 0]), a = await L(); await premi('giu'); await premi('dx'); const b = await L(); await premi('b'); const c = await L(); await premi('b'); const d = await L(); dice(a[0] && !a[1] && b[1] === 2 && c[0] && !c[1] && !d[0], 'come prima: la croce apre la mappa e poi il menu, B torna indietro: ' + JSON.stringify([a, b, c, d])); } await ev(() => { const g = window.__game; g.JOY.opt().padS = 'predefinito'; g.JOY.cache = {}; });
   }
   if (!process.env.SCHEMA && (!process.env.PARTE || process.env.PARTE === 'gioco')) {
     // a piedi, col gas tenuto: non spara. Poi la ruota delle armi

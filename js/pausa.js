@@ -373,7 +373,7 @@ export class Pausa {
         D.append(el('h3', '', p.t)); if (p.d) D.append(el('p', '', p.d)); const w = el('div', 'pzR'); w.append(el('span', '', p.cosa || 'Vinte'), el('b', '', p.n + ' su ' + p.tot), this.barra(p.n / p.tot)); D.append(w);
         const T = el('table'); for (const [n, r, ok] of p.righe) { const q = T.insertRow(); q.insertCell().textContent = n; q.insertCell().textContent = r; if (ok) q.className = 'ok'; } D.append(T);
       } }, ...(p.extra || [])]),
-      { t: 'Sulla mappa', act: () => X.mappa('sfide'), d: 'Gare e sfide sulla mappa.' },
+      { t: 'Sulla mappa', ico: 'mappa', act: () => X.mappa('sfide'), d: 'Gare e sfide sulla mappa.' },
     ] };
   }
 
