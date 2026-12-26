@@ -8,7 +8,7 @@ import { startAir } from './volo.js?v=gt70';
 import { rilancia } from './lanci.js?v=gt70';
 const VEDI = 900, DECIDI = 8, ZITTO = 60, MANCA = 5, CENTRO = 0.5, VUOTO = 40, FUORI = 90;   // metri da cui si vede il primo; secondi per decidere; quanto sta spento chi è stato rifiutato; penalità e sconto; secondi senza anelli; metri oltre cui tagliare il piano non conta
 const PREMI = [400, 800, 1500], POI_ = 100, REC = 300, MED = ['', 'BRONZO', 'ARGENTO', 'ORO'], ADATTI = { aereo: 'da fare con un aereo', elicottero: 'da fare con un elicottero', tuta: 'da fare con la tuta alare aperta' };
-const ORO = '#ffc21c', ORA = '#ff8a1f', POI = '#ffe3a0', FINE = '#46ff9c', ROSSO = '#ff3b30', FORZE = [1, 0.62, 0.36];
+const ORO = '#ffc21c', ORA = '#ff8a1f', POI = '#ffd98a', FINE = '#46ff9c', ROSSO = '#ff3b30', FORZE = [1, 0.75, 0.45];
 const fmtT = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60 + 1e-6), r = Math.max(0, s - m * 60); return m + ':' + (r < 9.95 ? '0' : '') + r.toFixed(1).replace('.', ','); }, euro = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 
 export class Anelli {
@@ -68,7 +68,7 @@ export class Anelli {
     }
     if (this.vuoto > VUOTO) return this.chiude('Quaranta secondi senza un anello'); this.mostra();
   }
-  perso(j) { this.mancati++; this.fila++; this.serie = 0; this.t += MANCA; this.tagli[j] = null; this.risuona(this.d.a[j], false); this.H.audio.mancato(); }
+  perso(j) { this.mancati++; this.fila++; this.serie = 0; this.t += MANCA; this.tagli[j] = null; this.risuona(this.d.a[j], false); this.H.audio.mancato(); if (this.gara) this.H.ACT().distacco(MANCA); }
   mostra(subito) {
     if (!this.gara) return; const k = Math.floor(this.t * 10); if (k === this.tk && !subito) return; this.tk = k; const T = this.tab, d = this.d; T.t = fmtT(this.t); T.tardi = this.t > d.m[0];
     if (subito || this.sk !== this.i * 100 + this.mancati) { this.sk = this.i * 100 + this.mancati; T.s = `${d.n} · anello ${Math.min(this.i + 1, d.a.length)}/${d.a.length}${this.mancati ? ` · ${this.mancati === 1 ? '1 mancato' : this.mancati + ' mancati'}` : ''}`; } if (subito) this.H.ACT().tabellone(T);
