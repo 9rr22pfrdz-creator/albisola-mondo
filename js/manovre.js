@@ -6,7 +6,7 @@
 //    bloccato, pochi scendono e scappano a piedi. Poi ci si calma.
 // Regole generali: valgono su qualunque strada della rete e per qualunque veicolo.
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const RB = 1;
+const RB = 1, STERZI = [0, 0.4, -0.4, 0.72, -0.72];
 
 export const MANOVRE = {
   // ---- comincia una manovra per mettersi sulla corsia di B (il verso opposto, o la propria). false: qui non si può
@@ -62,9 +62,15 @@ export const MANOVRE = {
   },
   // ---- retromarcia lungo la propria corsia (c.back: metri che mancano). false: finita o impossibile
   indietro(c, dt, pan) {
-    const T = c.turn, A = T ? T.A : c.route[0], v = pan ? 4.5 : 1.6; if (!T && c.s < A.c0 + 1.2 && !this.dietro(A) || !this.dietroLibero(c, 0.6 + (pan ? v : 0.2 + Math.max(0, -c.v)) * 0.8)) { if (c.back > 0.8 && !(c.vuoi > 0)) { c.vuoi = 3; c.vuoiD = c.back; } c.back = 0; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
+    const T = c.turn, A = T ? T.A : c.route[0], d = 0.6 + (pan ? 4.5 : 0.2 + Math.max(0, -c.v)) * 0.8; let v = pan ? 4.5 : 1.6, ok = T !== null || c.s >= A.c0 + 1.2 || this.dietro(A);
+    if (ok && !(ok = this.dietroLibero(c, d, c.gr === null ? c.gs : c.gr))) {
+      if (this.dietroLibero(c, 0.4, c.gr === null ? c.gs : c.gr)) { ok = c.v > -0.6; v = 0.5; }   // poco posto: a passo d'uomo
+      else if (c.v > -0.1) { c.gr = null; for (const g of STERZI) if (Math.abs(g) < c.gm && this.dietroLibero(c, 0.7, g)) { c.gr = g; ok = true; break; } }   // con le ruote così andrei addosso a chi mi sta accanto: le giro dove c'è posto, da fermo
+    }
+    if (ok && c.gr !== null && Math.abs(c.gs - c.gr) > 0.12 && c.v > -0.3) { c.v = 0; c.gs += clamp(c.gr - c.gs, -1.3 * dt, 1.3 * dt); return true; }
+    if (!ok) { if (c.back > 0.8 && !(c.vuoi > 0)) { c.vuoi = 3; c.vuoiD = c.back; } c.back = 0; c.gr = null; c.v = Math.min(0, c.v + 6 * dt); if (c.v > -0.05) return false; }
     c.v += clamp(-v - c.v, -(pan ? 4 : 2) * dt, 6 * dt); if (c.back < c.v * c.v / 4) c.v = Math.min(-0.3, c.v + 4 * dt); c.back += c.v * dt; c.latT = c.latP = c.lat; c.latV = 0; c.brk = 0;
-    if (c.back <= 0.02) { c.back = 0; c.v = 0; if (c.ovB) c.rv = (c.rv || 0) + 1; } return true;   // a muovere l'auto ci pensa muovi (js/guidatore.js), a ruote sterzate anche all'indietro
+    if (c.back <= 0.02) { c.back = 0; c.gr = null; c.v = 0; if (c.ovB) c.rv = (c.rv || 0) + 1; } return true;   // a muovere l'auto ci pensa muovi (js/guidatore.js), a ruote sterzate anche all'indietro
   },
   // indietro oltre l'inizio della svolta: di nuovo prima della linea, e quell'uscita la si evita
   rientra(c, T) { const A = T.A, n = T.n.inside, k = n.indexOf(c); if (k >= 0) n.splice(k, 1); c.s = A.L - A.c1 - 0.05 + c.u; c.u = 0; c.turn = null; c.tp = null; if (c.tre !== null) { if (T === c.tre.T2 && !T.n.junc) c.ku = c.tre.km; else { c.tre = null; c.ku = 0; } } if (T.n.junc) { c.evita = T.B; c.route.length = 0; c.route.push(A); c.back = Math.min(c.back, 0.6); } c.res.length = 0; c.commit = c.cm2 = c.stopDone = -1; A.cars.push(c); this.tA.push(A); },

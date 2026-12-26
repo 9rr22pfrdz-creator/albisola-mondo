@@ -16,7 +16,7 @@ export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
   assetta(c) {
     const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
-    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0;
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.gr = null; c.tol = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0;
     c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
@@ -63,8 +63,8 @@ export const GUIDATORE = {
     return 1e9;
   },
   // posso arretrare di d metri? Con le sagome vere: da chi mi sta accanto o addosso ci si può sempre staccare
-  dietroLibero(c, d) {
-    const k = Math.tan(c.gs) / c.wb; for (const b of this.bod) {
+  dietroLibero(c, d, g = c.gs) {
+    const k = Math.tan(g) / c.wb; for (const b of this.bod) {
       if (b === c || b.y - c.y > 3 || b.y - c.y < -3) continue; const dx = b.x - c.x, dz = b.z - c.z; if (dx * dx + dz * dz > ((c.L + (b.L || 1)) / 2 + d + 2) ** 2) continue;
       if (b.L === undefined || b.walker) { const al = dx * c.hx + dz * c.hz; if (al < 0 && al > -c.L / 2 - d - 0.6 && Math.abs(dz * c.hx - dx * c.hz) < c.W / 2 + 0.7) return false; continue; }
       let p = stacca(c, c.x, c.z, c.yaw, b); for (let e = 0.3; e <= d + 0.31; e += 0.3) { const y = c.yaw + e * k, q = stacca(c, c.x - Math.sin((c.yaw + y) / 2) * e, c.z - Math.cos((c.yaw + y) / 2) * e, y, b); if (q < 0.12 && q < p - 0.003) return false; p = q; }
@@ -83,9 +83,9 @@ export const GUIDATORE = {
   scansa(c, dt) {
     const V = c.vicini, k = c.v < 0 ? -1 : 1, d = Math.max(0.12, Math.abs(c.v) * 0.12) * k, y = c.yaw - d * Math.tan(c.gs) / c.wb, x = c.x + Math.sin((c.yaw + y) / 2) * d, z = c.z + Math.cos((c.yaw + y) / 2) * d;
     for (const b of V) {
-      if (b.dead || b.fly) continue; const s = stacca(c, x, z, y, b); if (s > 0.03 || s > stacca(c, c.x, c.z, c.yaw, b) - 0.002) continue;
+      if (b.dead || b.fly) continue; const s = stacca(c, x, z, y, b); if (s > 0.03 - c.tol || s > stacca(c, c.x, c.z, c.yaw, b) - 0.002) continue;
       if (Math.abs(c.v) > 1.6) { c.v -= k * 9 * dt; continue; }   // non ci si pianta di colpo
-      c.v = 0; c.ap = 0; if (k > 0) { c.urta = b; c.urtaT = this.t; } else c.back = 0; return false;
+      c.v = 0; c.ap = 0; if (k > 0) { c.urta = b; c.urtaT = this.t; } else if (c.gr === null) c.back = 0; return false;
     }
     return true;
   },
@@ -97,7 +97,7 @@ export const GUIDATORE = {
       this.ahead(c, dir > 0 ? av * 0.1 : 0, w, 0); const kq = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6); c.kr = dir > 0 ? c.kr + (kq - c.kr) * Math.min(1, ds / c.bd) : kq;   // a sterzare è l'asse dietro, che ci arriva dopo il centro dell'auto: se no si taglia in dentro
       const kp = c.kr, la = c.ovB && av < 3 ? c.lm * 0.75 : clamp(av * 0.8, c.lm, 24);
       const e = clamp((c.lat - c.latP) / (2 * la), -0.62, 0.62), fi = clamp(c.latV / (av + 0.3), -0.6, 0.6), cu = th + c.bd * Math.tan(c.gs) / c.wb;   // direzione in cui va il centro dell'auto
-      const g = clamp(Math.atan(c.wb * (kp - dir * 2 / la * (cu - fi + dir * e))), -c.gm, c.gm), gr = VOLANTE.svelto / (1 + av * 0.06) * dt;
+      const g = dir < 0 && c.gr !== null ? c.gr : clamp(Math.atan(c.wb * (kp - dir * 2 / la * (cu - fi + dir * e))), -c.gm, c.gm), gr = VOLANTE.svelto / (1 + av * 0.06) * dt;
       c.gs += clamp((g - c.gs) * Math.min(1, dt * 10), -gr, gr);
       const dy = -ds * Math.tan(c.gs) / c.wb, m = c.yaw + dy / 2, rx = c.x - fx * c.bd + ds * Math.sin(m), rz = c.z - fz * c.bd + ds * Math.cos(m);
       c.yaw += dy; if (c.yaw > Math.PI) c.yaw -= 2 * Math.PI; else if (c.yaw < -Math.PI) c.yaw += 2 * Math.PI; fx = c.hx = Math.sin(c.yaw); fz = c.hz = Math.cos(c.yaw); c.x = rx + fx * c.bd; c.z = rz + fz * c.bd;

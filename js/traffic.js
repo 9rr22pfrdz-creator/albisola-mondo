@@ -572,7 +572,7 @@ export class Traffic {
     for (const b of V) {
       const npc = b.npc === true;
       // incastrati da un momento (ghost), o tocca a me passare (skip): si guardano le sagome vere, al centimetro. Nessuno passa attraverso nessuno (gt72)
-      if (npc && (b === c.skip || c.ghost > 0 && b.hx * c.hx + b.hz * c.hz < 0.6)) { if (Math.abs(b.x - c.x) + Math.abs(b.z - c.z) < 18) { const g = this.filo(c, b, 0.08); if (g < gap) { gap = g; vl = Math.max(0, b.v * (b.hx * c.hx + b.hz * c.hz)); who = b; } } continue; }
+      if (npc && (b === c.skip || c.ghost > 0 && b.hx * c.hx + b.hz * c.hz < 0.6)) { if (Math.abs(b.x - c.x) + Math.abs(b.z - c.z) < 18) { const g = this.filo(c, b, 0.08 - c.tol); if (g < gap) { gap = g; vl = Math.max(0, b.v * (b.hx * c.hx + b.hz * c.hz)); who = b; } } continue; }
       const thr0 = c.W / 2 + b.r + (b.bici ? 0.4 : 0.2), offs = b.offs, dm = Math.hypot(b.x - c.x, b.z - c.z) - thr0 - Math.abs(offs[0]) - Math.abs(offs[offs.length - 1]) - 1; let k = 0; while (k < n && sd[k] < dm) k++;   // i punti più vicini di così non lo possono toccare
       scan: for (; k < n; k++) {
         const tx = stx[k], tz = stz[k], hd = b.hx * tx + b.hz * tz;
@@ -1026,7 +1026,7 @@ export class Traffic {
     if (still && (c.v < 0.8 || pass)) c.block += pan ? dt * 2.5 : dt; else if (!still) c.block = Math.max(0, c.block - dt * 2);
     c.ovT -= dt;
     // chi mi sta davanti deve arretrare per girare attorno a qualcosa e non ha posto: arretro io, e così via lungo la fila (gt60)
-    if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call) { const d = who.vuoiD - Math.max(0, gap) + 1.2; if (d > 0.5) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); c.vuoiD = d; if (!(c.back > 0)) c.back = d; } }   // solo i metri che servono: la colonna non arretra tutta
+    if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call && (c.x - who.x) * who.hx + (c.z - who.z) * who.hz < 0) { const d = Math.min(4.5, who.vuoiD - Math.max(0.2, gap - 1)); if (d > 0.5) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); c.vuoiD = d; if (!(c.back > 0)) c.back = d; } }   // solo i metri che servono: la colonna non arretra tutta
     if (still && !who.npc && !who.corpse && c.block > (who.walker ? 2.4 : 4.5) && c.honk <= 0 && !(who.walker && this.t - (who.suona || -99) < 22)) { who.suona = this.t; this.honk(c); c.honk = 14 + Math.random() * 14; }
     // chi ciondola in mezzo alla strada (gt72): si aspetta, un colpetto di clacson, poi gli si passa accanto larghi e a passo d'uomo; chi segue ha già visto e aspetta meno
     const uomo = still && !!who.walker && !pan; if (uomo && c.block > 3.2) who.lento = this.t;
@@ -1097,6 +1097,7 @@ export class Traffic {
     c.v = Math.max(c.v < 0 ? c.v : 0, c.v + a * dt);
     if (a < -0.7 || c.v < 0.15) { c.brk = 1; c.bt = 0.25; } else if ((c.bt -= dt) <= 0) c.brk = 0;
     // attese: alla linea, in coda, incastrati
+    c.tol = c.idle > 20 ? Math.max(c.tol, Math.min(1.2, (c.idle - 20) * 0.03)) : Math.max(0, c.tol - 0.06 * dt);   // incastrate da più di 20 s senza che nessuna riesca a farsi indietro: ci si struscia, un palmo alla volta, piuttosto che restare lì per sempre
     if (c.v < 0.3) { if (!red) { c.idle += dt; if (stopD < 3) { c.wait += dt; c.fuori += dt; } } } else if (c.v > 1.5) { c.idle = 0; c.wait = 0; c.fuori = 0; if (c.v > 5) { c.volte = 0; c.rv = 0; c.evita = null; } }
     if (c.v < 0.3 && who && who.npc && who.v < 0.3 && gap < 3 && who.hx * c.hx + who.hz * c.hz < 0.6) { c.jam += dt; if (c.jam > 1 + (c.id % 3) * 0.5) { c.ghost = 3; c.jam = 0; } } else c.jam = 0;
     if (c.ghost > 0) c.ghost -= dt; if (c.honk > 0) c.honk -= dt; if (c.bump > 0) c.bump -= dt;
