@@ -295,7 +295,7 @@ export class Traffic {
       if (A.rank >= 7) { net.pos(A, s, A.hw * (A.ow ? 0.25 : 0.42), o); g.b = Math.hypot(o.x - g.x, o.z - g.z); g.bx = (o.x - g.x) / g.b; g.bz = (o.z - g.z) / g.b; } L.push(g); };   // vie principali: il semaforo ha anche il braccio con la seconda lanterna sopra la corsia (gt62)
     for (const n of net.nodes) if (n.sig) for (const A of n.inn) add(A, A.L - A.c1 - 0.3, n);
     for (const A of net.arcs) for (const q of A.ctl) if (q[1] === 1) add(A, q[0], null);
-    if (!L.length) return; let nb = 0, nl = 0; for (const g of L) { g.i = nl; g.t = g.b ? 2 : 1; nb += g.b ? 5 : 2; nl += g.t * 3; }
+    if (!L.length) return; let nb = 0, nl = 0; for (const g of L) { g.i = nl; g.ib = nb; g.nb = g.b ? 5 : 2; g.mass = 0.06; g.dead = false; g.th = 0; g.t = g.b ? 2 : 1; nb += g.b ? 5 : 2; nl += g.t * 3; }
     const dark = new THREE.MeshStandardMaterial({ color: '#23262a', roughness: 0.7, metalness: 0.3 });
     const body = this.sigBody = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), dark, nb), lamp = this.sigLamp = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), nl);
     lamp.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(nl * 3), 3); body.frustumCulled = lamp.frustumCulled = false; body.castShadow = true;
@@ -309,7 +309,20 @@ export class Traffic {
       e.set(0, Math.atan2(g.bx, g.bz), 0); q.setFromEuler(e); body.setMatrixAt(ib++, m.compose(p.set(g.x + g.bx * g.b / 2, g.y + 5.86, g.z + g.bz * g.b / 2), q, sc.set(0.08, 0.08, g.b)));
       e.set(-0.85, Math.atan2(g.bx, g.bz), 0); q.setFromEuler(e); body.setMatrixAt(ib++, m.compose(p.set(g.x + g.bx * 0.35, g.y + 5.46, g.z + g.bz * 0.35), q, sc.set(0.06, 0.06, 1.05)));   // saetta del braccio
     }
-    this.scene.add(body, lamp);
+    this.scene.add(body, lamp); const W = this.world; (W.corpi || (W.corpi = [])).push(this); W.semaforo = (g, vx, vz) => this.giu(g, vx, vz); W.cambi++;
+  }
+  // (gt71) un velivolo che lo prende lo butta giù nel verso dell'urto, tutto intero; si rialza da sé quando non lo guarda più nessuno
+  corpi(x0, z0, x1, z1, f) { for (const g of this.sigs || []) if (g.x > x0 - 9 && g.x < x1 + 9 && g.z > z0 - 9 && g.z < z1 + 9) for (let i = 0; i < g.nb; i++) f(g, this.sigBody, g.ib + i); }
+  giu(g, vx, vz) {
+    if (g.dead) return; const l = Math.hypot(vx, vz) || 1; g.dead = true; g.th = 0; g.om = 0.6 + Math.min(4, l * 0.12); g.ax = vz / l; g.az = -vx / l; g.t0 = this.t; const a = this.sigBody.instanceMatrix.array, b = this.sigLamp.instanceMatrix.array;
+    g.A0 = a.slice(g.ib * 16, (g.ib + g.nb) * 16); g.B0 = b.slice(g.i * 16, (g.i + g.t * 3) * 16); (this.caduti || (this.caduti = [])).push(g);
+  }
+  caduta(dt, x, z) {
+    for (let i = this.caduti.length - 1; i >= 0; i--) {
+      const g = this.caduti[i], su = g.th >= 1.5, via = su && Math.hypot(g.x - x, g.z - z) > 700; if (su && !via) continue; if (via) { g.th = 0; g.dead = false; this.caduti.splice(i, 1); } else { g.om += dt * 5 * Math.sin(g.th + 0.1); g.th = Math.min(1.5, g.th + g.om * dt); }
+      const e = this._m2 || (this._m2 = new THREE.Matrix4()), m = this._m; e.makeRotationAxis(this._p.set(g.ax, 0, g.az), g.th).setPosition(g.x, g.y, g.z);
+      for (const [im, S, i0] of [[this.sigBody, g.A0, g.ib], [this.sigLamp, g.B0, g.i]]) { for (let k = 0; k < S.length / 16; k++) { m.fromArray(S, k * 16); const q = m.elements; q[12] -= g.x; q[13] -= g.y; q[14] -= g.z; im.setMatrixAt(i0 + k, m.premultiply(e)); } im.instanceMatrix.needsUpdate = true; }
+    }
   }
   lightsUpdate() {
     const L = this.sigs; if (!L || !L.length) return; const net = this.net, col = this.sigLamp.instanceColor; let ch = false;
@@ -1167,7 +1180,7 @@ export class Traffic {
       if (c.call && !c.zitta) { const ds = Math.hypot(c.x - P.x, c.z - P.z); if (!this.sirenNear || ds < this.sirenNear.d) this.sirenNear = { d: ds, kind: VEHICLES[c.k].siren }; }   // da chi ascolta (gt60): a piedi non dall'auto lasciata lontano
       if (d > 26) continue;
       const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
-      for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }
+      for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.o = c; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }
     }
     dyn.length = nd;
     // matrici e luci

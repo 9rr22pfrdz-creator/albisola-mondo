@@ -239,19 +239,21 @@ export class Fuso {
     const L = list.filter((o) => TIPI[o[3]] && TIPI[o[3]].p.length).map((o) => [o, TIPI[veste(o)]]).sort((a, b) => a[1].lv - b[1].lv); let nv = extra ? extra.p.length / 3 : 0, ni = nv; for (const [, T] of L) { nv += T.p.length / 3; ni += T.i.length; }
     const P = this.P = new Float32Array(nv * 3), Q = this.Q = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), I = nv < 65536 ? new Uint16Array(ni) : new Uint32Array(ni); this.lv = [0, 0, 0]; this.it = [];
     let v = 0, w0 = 0; const uv = (S) => { for (let i = 0; i < S.length; i++) U[v * 2 + i] = Math.round(Math.min(1, Math.max(0, S[i])) * 65535); };
-    if (extra) { P.set(extra.p); for (let i = 0; i < extra.n.length / 3; i++) for (let e = 0; e < 3; e++) Q[i * 4 + e] = Math.round(extra.n[i * 3 + e] * 127); uv(extra.u); v = w0 = extra.p.length / 3; for (let i = 0; i < v; i++) I[i] = i; this.lv.fill(w0); }
+    if (extra) { P.set(extra.p); this.tesi = extra.p.length / 3; for (let i = 0; i < extra.n.length / 3; i++) for (let e = 0; e < 3; e++) Q[i * 4 + e] = Math.round(extra.n[i * 3 + e] * 127); uv(extra.u); v = w0 = extra.p.length / 3; for (let i = 0; i < v; i++) I[i] = i; this.lv.fill(w0); }
     for (const [o, T] of L) {
       const s = Math.sin(o[2]), c = Math.cos(o[2]), n = T.p.length / 3; uv(T.u);
       for (let i = 0; i < n; i++) { const x = T.p[i * 3], z = T.p[i * 3 + 2], w = v + i; P[w * 3] = o[0] + x * c + z * s; P[w * 3 + 1] = o._y + T.p[i * 3 + 1]; P[w * 3 + 2] = o[1] - x * s + z * c;
         const a = T.n[i * 3], b = T.n[i * 3 + 2]; Q[w * 4] = Math.round((a * c + b * s) * 127); Q[w * 4 + 1] = Math.round(T.n[i * 3 + 1] * 127); Q[w * 4 + 2] = Math.round((-a * s + b * c) * 127); }
-      const k = this.it.push([T, v]) - 1; for (let i = 0; i < T.i.length; i++) I[w0 + i] = v + T.i[i]; v += n; w0 += T.i.length; for (let q = T.lv; q < 3; q++) this.lv[q] = w0;
+      const k = this.it.push([T, v, o._b || null, o[0], o[1], o._y]) - 1; for (let i = 0; i < T.i.length; i++) I[w0 + i] = v + T.i[i]; v += n; w0 += T.i.length; for (let q = T.lv; q < 3; q++) this.lv[q] = w0;
       const b = o._b; if (b) { b.parts.push([this, k]); b.p0 = new THREE.Vector3(o[0], o._y, o[1]); b.q0 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), o[2]); b.s0 = new THREE.Vector3(1, 1, 1); }
     }
     const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); g.boundingSphere.radius += 15;
-    const m = this.mesh = new THREE.Mesh(g, materiale()), lv = this.lv, D = { p: new THREE.Vector3() }; m.name = 'arredo'; m.castShadow = lv[0] > 0; m.receiveShadow = true; this.instanceMatrix = VUOTO;
+    const m = this.mesh = new THREE.Mesh(g, materiale()), lv = this.lv, D = { p: new THREE.Vector3() }; m.name = 'arredo'; m.userData.fuso = this; m.castShadow = lv[0] > 0; m.receiveShadow = true; this.instanceMatrix = VUOTO;
     m.onBeforeShadow = () => g.setDrawRange(0, lv[0]);   // l'ombra la fanno solo pali, pensiline e lampade
     m.onBeforeRender = (r, s, cam) => { D.p.setFromMatrixPosition(cam.matrixWorld); const dx = Math.max(box[0] - D.p.x, 0, D.p.x - box[2]), dz = Math.max(box[1] - D.p.z, 0, D.p.z - box[3]), d = Math.hypot(dx, dz, Math.max(0, D.p.y - g.boundingSphere.center.y - 60)); g.setDrawRange(0, lv[d < 140 ? 2 : d < 260 ? 1 : 0]); };
   }
+  // quanto è largo l'oggetto k attorno al suo piede, e quanto alto (gt71, js/contatto.js)
+  raggio(k) { const T = this.it[k][0]; if (T.lato === undefined) { let r = 0, a = 0, b = 0; for (let i = 0; i < T.p.length; i += 3) { r = Math.max(r, Math.hypot(T.p[i], T.p[i + 2])); a = Math.max(a, T.p[i + 1]); b = Math.min(b, T.p[i + 1]); } T.lato = r; T.alto = a; T.basso = b; } return T.lato; }
   // stessa firma di InstancedMesh: la usa updateDebris (js/world.js) quando un oggetto viene abbattuto
   setMatrixAt(k, M) {
     const [T, v] = this.it[k], e = M.elements, P = this.P, Q = this.Q, n = T.p.length / 3, G = this.g.attributes; M3.setFromMatrix4(M); const r = M3.elements;

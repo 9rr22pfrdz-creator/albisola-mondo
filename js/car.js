@@ -552,6 +552,7 @@ export class Car {
         let nx = 0, nz = 0, pen = 0;
         if (this.fly && (c.c || c.seg || (c.r && c.y1 === undefined)) && this.y > (c.y0 ?? c.y ?? -50) + 12) continue;   // in volo: alberi, pali e muri restano sotto
         if (c.r) {
+          if (this.S.volo && !this.S.volo.float) continue;   // i velivoli urtano i muri che si vedono, con la loro forma (gt71, js/contatto.js)
           if (c.y1 !== undefined && c.y1 < this.y + 0.3) continue;
           if (c.y0 !== undefined && c.y0 > this.y + (c.lin ? this.H : 2.5)) continue;   // palazzo sul monte sopra una galleria: l'auto passa sotto; sotto l'architrave di un portone solo chi ci sta
           const res = polyPush(cx, cz, rad, c.r); if (!res) continue; [nx, nz, pen] = res;

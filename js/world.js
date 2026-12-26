@@ -505,6 +505,7 @@ export class World {
     this.doorT = new Map(); for (const o of opts.doors || []) { let m = this.doorT.get(o.t); if (!m) this.doorT.set(o.t, m = new Map()); if (!m.has(o.b)) m.set(o.b, []); m.get(o.b).push(o); }
     this.alberiR = { low: 0, mid: 62, high: 100 }[opts.q] ?? 62;   // fin dove i gruppi hanno gli alberi ricchi (js/alberi.js)
     this.pg = propGeos(); prepara(this.pg); this.ug = umbrellaGeos();
+    this.cambi = 0;   // (gt71) quante volte è cambiato quello che c'è attorno: js/contatto.js rilegge
     this.arrivi = []; this.inArrivo = []; this.corsa = false;
     this.maskData = new Uint8Array(this.ntx * this.ntz);   // 0 riquadro lontano in vista, 255 sostituito da quello vero, in mezzo sta sfumando
     this.maskTex = new THREE.DataTexture(this.maskData, this.ntx, this.ntz, THREE.RedFormat); this.maskTex.unpackAlignment = 1;
@@ -541,7 +542,7 @@ export class World {
     return d + (c - d) * (1 - fi) + (b - d) * (1 - fj);
   }
   // superficie guidabile: terreno o impalcato di un ponte (il più alto sotto y+tolleranza)
-  surfaceAt(x, z, y = 1e9, su = 1.6) {   // su: di quanto si sale su un impalcato (l'auto poco: il ciglio della via di sopra non la solleva, gt60)
+  surfaceAt(x, z, y = 1e9, su = 1.6, veri = 0) {   // veri: senza i piani di comodo che non si vedono, 1 le terrazze finte, 2 anche i tetti su cui si è atterrati (chi vola tocca le facce disegnate, gt71). su: di quanto si sale su un impalcato (l'auto poco: il ciglio della via di sopra non la solleva, gt60)
     let g = this.groundAt(x, z);
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
     const k = ti + '_' + tj, t = this.tiles.get(k);
@@ -557,7 +558,7 @@ export class World {
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
     const pk = this.pierK && this.pierK.get(k);
-    if (pk) for (const p of pk.values()) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + 1.6 && inRing(x, z, p.r)) g = p.top;
+    if (pk) for (const p of pk.values()) if (!(veri && p.finto) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + (p.finto ? 0.5 : 1.6) && inRing(x, z, p.r)) g = p.top;   // la terrazza finta non solleva chi sta sul tetto vero, più basso (gt71)
     if (t && t.piani) g = solaioAt(t.piani, x, z, y, g);   // (gt60) piazze pensili, parcheggi sopra e sotto (js/complesso.js)
     const rp = this.ramps && this.ramps.get(k);
     if (rp) for (const r of rp) {   // rampe dei salti (js/stunts.js): cuneo pieno che sale lungo la sua direzione
@@ -566,7 +567,7 @@ export class World {
       const top = r.y + r.H * a / r.L; if (top > g && top < y + 1.6) g = top;
     }
     // (gt59) tetti piani su cui si è atterrati (js/para.js, js/velivoli.js): si calpestano; pochi e solo quando ci sono
-    if (this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
+    if (veri < 2 && this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
     return g;
   }
   // dove sta chi va a piedi in (x, z) senza sapere altro (gt60): la superficie più alta, ma mai sui binari né in autostrada: sotto quei
@@ -831,7 +832,7 @@ export class World {
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
-    t.dead = true; this.aloni.vecchi = true; this.scene.remove(t.group);
+    t.dead = true; this.cambi++; this.aloni.vecchi = true; this.scene.remove(t.group);
     t.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); viaGemella(o.geometry); } else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
@@ -934,7 +935,7 @@ export class World {
     }
     if (viste.length) { yield 1; posate(); if (t.dead) return; }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
-    t.ready = true; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
+    t.ready = true; this.cambi++; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
@@ -1998,7 +1999,7 @@ export class World {
   }
   // muretti, recinzioni e siepi: il pezzo urtato sparisce e al suo posto volano frammenti (pietre o foglie)
   smashWall(c, vx, vz) {
-    const wb = c.w; if (wb.dead || !wb.g) return; wb.dead = true;
+    const wb = c.w; if (wb.dead || !wb.g) return; wb.dead = true; this.cambi++;
     const pa = wb.g.attributes.position, a = pa.array, o = wb.v0 * 3;
     for (let q = o; q < wb.v1 * 3; q += 3) { a[q] = a[o]; a[q + 1] = a[o + 1] - 3; a[q + 2] = a[o + 2]; }
     if (pa.addUpdateRange) pa.addUpdateRange(o, (wb.v1 - wb.v0) * 3); pa.needsUpdate = true;

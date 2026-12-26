@@ -270,7 +270,7 @@ export class Marina {
   update(dt, cam, world) {
     this.t += dt;
     if ((this.scanT -= dt) <= 0) {
-      this.scanT = 0.6; this.near.length = 0;
+      this.scanT = 0.6; for (const it of this.near) it.i = -1; this.near.length = 0;
       this.each(cam.x, cam.z, VIS, (it) => { if (!it.gone && Math.hypot(it.x - cam.x, it.z - cam.z) < VIS) this.near.push(it); });
       this.near.sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z));
       for (const it of this.near) if (it.beach && it.y === null && world.tileAt(it.x, it.z)) it.y = world.groundAt(it.x, it.z) + 0.38;
@@ -282,11 +282,13 @@ export class Marina {
       if (it.beach) { if (it.y === null) continue; y = it.y; roll = 0.06; }
       else { const w = seaWave(it.x, it.z, this.t); y = w[0]; const fx = Math.sin(it.yaw), fz = Math.cos(it.yaw); pitch = (w[1] * fx + w[2] * fz) * 0.5; roll = (w[1] * -fz + w[2] * fx) * 0.5; }
       this._e.set(-pitch, it.yaw, roll, 'YXZ'); this._q.setFromEuler(this._e); this._p.set(it.x, y, it.z); this._m.compose(this._p, this._q, this._s);
-      im.setMatrixAt(i, this._m); im.setColorAt(i, this._c.setHex(boatColor(it.k, it.c))); n.set(it.k, i + 1);
+      it.im = im; it.i = i; im.setMatrixAt(i, this._m); im.setColorAt(i, this._c.setHex(boatColor(it.k, it.c))); n.set(it.k, i + 1);
     }
     for (const [k, im] of this.inst) { im.count = n.get(k); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   }
   poi() { return []; }
+  // quello che chi vola urta (gt71, js/contatto.js): le barche disegnate, ognuna dov'è adesso (im, i)
+  corpi(x0, z0, x1, z1, f) { this.each((x0 + x1) / 2, (z0 + z1) / 2, Math.max(x1 - x0, z1 - z0) / 2 + 8, (it) => f(it)); }
 }
 
 // ---- scie: strisce bianche sull'acqua dietro a chi va (la mia barca e quelle che girano), che si allargano e sbiadiscono
@@ -361,11 +363,11 @@ export class SeaTraffic {
   }
   update(dt, cam, world) {
     this.t += dt;
-    if ((this.spawnT -= dt) <= 0) { this.spawnT = 4; if (this.boats.length < 5) this.spawn(cam); }
+    if ((this.spawnT -= dt) <= 0) { this.spawnT = 4; if (this.boats.length < 5) { this.spawn(cam); world.cambi++; } }
     for (let n = this.boats.length - 1; n >= 0; n--) {
       const b = this.boats[n], P = this.lanes[b.lane];
       const d = Math.hypot(b.x - cam.x, b.z - cam.z);
-      if (d > 1700) { this.scene.remove(b.g); freeCarMat(b.mat); this.boats.splice(n, 1); continue; }
+      if (d > 1700) { this.scene.remove(b.g); freeCarMat(b.mat); this.boats.splice(n, 1); world.cambi++; continue; }
       // bersaglio: il punto della rotta, scostato di lato
       const p = P[b.i], q = P[clamp(b.i - b.dir, 0, P.length - 1)], ex = p[0] - q[0], ez = p[1] - q[1], el = Math.hypot(ex, ez) || 1;
       const tx = p[0] + ez / el * b.off, tz = p[1] - ex / el * b.off;
@@ -381,6 +383,7 @@ export class SeaTraffic {
       if (d < 600) this.wakes.add(b.id, b.x - fx * b.L * 0.45, b.z - fz * b.L * 0.45, b.yaw, b.W * 0.4, clamp(b.u / 12, 0.25, 1), this.t);
     }
   }
+  corpi(x0, z0, x1, z1, f) { for (const b of this.boats) f(b); }   // chi vola urta anche queste (gt71): si muovono, quindi tutte, e a ogni passo si guarda dove sono
   // ingombri per gli urti con la mia barca: cerchi lungo l'asse
   colliders() { const out = []; for (const b of this.boats) { const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw); for (const o of [-b.L * 0.3, 0, b.L * 0.3]) out.push({ x: b.x + fx * o, z: b.z + fz * o, r: b.W * 0.55, b }); } return out; }
 }

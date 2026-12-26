@@ -194,6 +194,7 @@ export class Lontano {
     const metti = (k, G, mat, nome) => {
       G.computeBoundingSphere(); const a = new THREE.Mesh(G, mat[0]), b = new THREE.Mesh(G, mat[1]); a.name = nome; b.name = nome + ' che sfuma'; b.visible = false; b.renderOrder = -1;
       for (const m of [a, b]) { m.matrixAutoUpdate = false; this.scene.add(m); } this.w.inFila(a); this.pezzi.push({ k, b });
+      const c = G.boundingSphere.center; (this.volumi || (this.volumi = [])).push({ g: G, f: G.attributes.finfo ? 2 : 3, x: c.x, z: c.z });   // (gt71) chi vola urta quello che vede, anche dove il riquadro vero non c'è ancora (js/contatto.js)
     };
     for (const [k, p] of P) {
       const att = (G, n, l, s, nz) => G.setAttribute(n, new THREE.BufferAttribute(l.fine(), s, nz)), ind = (l, n) => new THREE.BufferAttribute(n < 65536 ? new Uint16Array(l.fine()) : l.fine(), 1);

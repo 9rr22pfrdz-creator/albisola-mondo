@@ -120,6 +120,7 @@ export class Campi {
     this.vetri = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 1.15);   // finestre e lampade: di sera si accendono
     const testi = [], riga = (t, bg, fg, k = 9.6) => { let i = testi.findIndex((q) => q[0] === t && q[1] === bg); if (i < 0) { i = testi.length; testi.push([t, bg, fg, k]); } return i; };
     for (const c of this.L) { c.R = { nome: riga(c.nome.toUpperCase(), '#3a7ba6', '#ffffff', 5.4 / 0.62), carb: riga('CARBURANTE AVIO', '#c9372c', '#ffffff', 8), vol: riga('UFFICIO VOLI', '', '#1f5f8a', 8), h: (c.hangar || []).map((h) => riga(h.nome, '', '#ffffff')) }; }
+    this.S = []; world.solidiVari = () => this.S;   // (gt71) quello che si vede e che chi vola urta: hangar, torri, piazzole
     this.testi = testi; this.testiMat = new Scritte(testi).mat;
     for (const c of this.L) this.ingombri(c);
   }
@@ -135,8 +136,8 @@ export class Campi {
     const r = [...B.xz(a0, c0), ...B.xz(a1, c0), ...B.xz(a1, c1), ...B.xz(a0, c1)], bb = [Math.min(r[0], r[2], r[4], r[6]), Math.min(r[1], r[3], r[5], r[7]), Math.max(r[0], r[2], r[4], r[6]), Math.max(r[1], r[3], r[5], r[7])];
     this.urto({ r, bb, y0, y1 }, ...bb);
   }
-  piano(k, r, top) {   // piano che si calpesta, nella stessa tabella dei moli
-    const W = this.world, X = r.filter((_, i) => i % 2 === 0), Z = r.filter((_, i) => i % 2), pr = { r, top, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; if (!W.pierK) W.pierK = new Map();
+  piano(k, r, top) {   // piano che si calpesta, nella stessa tabella dei moli; finto: il tetto attorno alla piazzola, tutto alla stessa quota per chi va a piedi, che chi vola non conta (gt71)
+    const W = this.world, X = r.filter((_, i) => i % 2 === 0), Z = r.filter((_, i) => i % 2), pr = { r, top, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), finto: k === 'tetto' }; if (!W.pierK) W.pierK = new Map();
     for (let i = Math.floor((pr.x0 - W.x0) / W.TILE); i <= Math.floor((pr.x1 - W.x0) / W.TILE); i++) for (let j = Math.floor((pr.z0 - W.z0) / W.TILE); j <= Math.floor((pr.z1 - W.z0) / W.TILE); j++) { const q = i + '_' + j; if (!W.pierK.has(q)) W.pierK.set(q, new Map()); W.pierK.get(q).set(k + pr.x0 + ',' + pr.z0, pr); }
   }
   ingombri(c) {
@@ -174,6 +175,7 @@ export class Campi {
     if (D.P.length) { O.D = D.mesh(this.solido); g.add(O.D); }
     for (const m of g.children) m.renderOrder = SUOLO;
     if (L.P.length) { O.luci = L.mesh(); this.scene.add(O.luci); O.mac = L.macchie(); if (O.mac) g.add(O.mac); }
+    for (const m of [mA, mV, O.D]) if (m) this.S.push(m.geometry); this.world.cambi++;
     if (c.manica) { O.sock = this.manica(c.manica); g.add(O.sock.m); }
     this.scene.add(g); return O;
   }
@@ -343,4 +345,4 @@ export class Campi {
   }
 }
 // misure di un hangar dalla scheda (w larghezza, d profondità, h altezza al colmo del portone): muro, colmo, semiluce e altezza del varco
-function sagoma(h) { return { muro: h.h * 0.62, colmo: h.h * 1.28, porta: h.w / 2 - 2.1, varco: h.h * 0.8 }; }
+function sagoma(h) { return { muro: h.h * 0.62, colmo: h.h * 1.28, porta: h.w / 2 - 2.1, varco: Math.max(5.05, h.h * 0.8) }; }   // sotto il binario passa la deriva più alta, 4,76 m (gt71)

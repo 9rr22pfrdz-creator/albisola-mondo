@@ -106,16 +106,17 @@ export class FX {
       r: 1, g: 0.8, b: 0.4, r1: 1, g1: 0.35, b1: 0.05, a: 1, rise: -9, drag: 0.5, rot: 0, floor: y - 0.6 });
   }
   // esplosione: palla di fuoco, lampo, scintille, colonna di fumo
-  explode(x, y, z, k = 1) {
-    this.fireP.add({ x, y: y + 0.8, z, vx: 0, vy: 0, vz: 0, s0: 2 * k, s1: 9 * k, life: 0.35, r: 1, g: 0.85, b: 0.55, r1: 1, g1: 0.4, b1: 0.1, a: 1, rot: 0 });
-    for (let i = 0; i < 34 * k; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.2, v = 3 + Math.random() * 7;
+  explode(x, y, z, k = 1) {   // k oltre 1: il serbatoio di un velivolo (gt71), palla larga e lenta e fumo che resta: si vede da lontano
+    const n = Math.min(k, 1.7), f = Math.sqrt(Math.max(1, k)), lun = k > 1.5 ? 1.7 : 1;
+    this.fireP.add({ x, y: y + 0.8, z, vx: 0, vy: 0, vz: 0, s0: 2 * k, s1: 9 * k, life: 0.35 * lun, r: 1, g: 0.85, b: 0.55, r1: 1, g1: 0.4, b1: 0.1, a: 1, rot: 0 });
+    for (let i = 0; i < 34 * n; i++) { const a = Math.random() * 6.28, e = Math.random() * 1.2, v = (3 + Math.random() * 7) * f;
       this.fireP.add({ x: x + rnd(0.6), y: y + 0.6 + Math.random() * 0.6, z: z + rnd(0.6), vx: Math.cos(a) * Math.cos(e) * v, vy: Math.sin(e) * v + 1.5, vz: Math.sin(a) * Math.cos(e) * v, s0: (1.4 + Math.random() * 1.6) * k, s1: 0.4 * k,
-        life: 0.55 + Math.random() * 0.6, r: 1, g: 0.75, b: 0.3, r1: 0.7, g1: 0.12, b1: 0.02, a: 0.95, rise: 2.5, drag: 3.2, rot: Math.random() * 6.28, spin: rnd(2) }); }
-    for (let i = 0; i < 26 * k; i++) { const a = Math.random() * 6.28, v = 1 + Math.random() * 4;
-      this.smokeP.add({ x: x + rnd(1), y: y + 0.8 + Math.random() * 1.5, z: z + rnd(1), vx: Math.cos(a) * v, vy: 2 + Math.random() * 3.5, vz: Math.sin(a) * v, s0: 1.5 * k, s1: (4 + Math.random() * 3) * k, life: 3 + Math.random() * 2.5,
+        life: (0.55 + Math.random() * 0.6) * lun, r: 1, g: 0.75, b: 0.3, r1: 0.7, g1: 0.12, b1: 0.02, a: 0.95, rise: 2.5, drag: 3.2, rot: Math.random() * 6.28, spin: rnd(2) }); }
+    for (let i = 0; i < 26 * n; i++) { const a = Math.random() * 6.28, v = (1 + Math.random() * 4) * f;
+      this.smokeP.add({ x: x + rnd(1), y: y + 0.8 + Math.random() * 1.5, z: z + rnd(1), vx: Math.cos(a) * v, vy: (2 + Math.random() * 3.5) * f, vz: Math.sin(a) * v, s0: 1.5 * k, s1: (4 + Math.random() * 3) * k, life: (3 + Math.random() * 2.5) * lun,
         r: 0.12, g: 0.11, b: 0.1, r1: 0.3, g1: 0.29, b1: 0.28, a: 0.75, rise: 0.6, drag: 1.2, rot: Math.random() * 6.28, spin: rnd(0.4), lit: true, fade: 1.6 }); }
     this.sparks(x, y + 0.8, z, 30);
-    this.lights.push({ x, y: y + 2, z, i: 60, t: 0, life: 0.8 });
+    this.lights.push({ x, y: y + 2, z, i: 60 * f, t: 0, life: 0.8 * lun });
   }
   // scia: una fiammella e uno sbuffo di fumo chiaro (razzo); small: solo la fiammella (lo straccio acceso di una molotov)
   trail(x, y, z, k = 1, small = false) {

@@ -59,7 +59,7 @@ export class Walker {
         if (c.r) {
           if (pk && c.par) { const p = pk.parapetto(c, nx, nz); if (p) { [nx, nz] = p; continue; } }   // in piedi su un tetto piano: il parapetto tiene
           // sul terreno vale anche il tetto (falda che spunta a monte); su ponti e viadotti solo la gronda
-          if (c.y1 !== undefined && c.y1 < y + 0.3 && !(c.yr > y + 0.3 && y < this.w.groundAt(nx, nz) + 0.6)) continue;
+          if (c.y1 !== undefined && (c.y1 < y + 0.3 || c.yt < y + 0.3) && !(c.yr > y + 0.3 && y < this.w.groundAt(nx, nz) + 0.6)) continue;
           if (c.y0 !== undefined && c.y0 > y + 2.0) continue;            // corpo sospeso: portico, passaggio, palazzo sopra una galleria
           const r = polyPush(nx, nz, R, c.r); if (r) { nx += r[0] * r[2]; nz += r[1] * r[2]; }
         } else if (c.c) {
@@ -96,7 +96,7 @@ export class Walker {
     const y = this.y, pk = this.pk && this.pk.attivo ? this.pk : null;
     for (const c of this.w.nearColliders(x, z, 0.1, [], true)) {
       const r = c.r; if (!r || (pk && c.par)) continue;
-      if (c.y1 !== undefined && c.y1 < y + 0.3 && !(c.yr > y + 0.3 && y < this.w.groundAt(x, z) + 0.6)) continue;
+      if (c.y1 !== undefined && (c.y1 < y + 0.3 || c.yt < y + 0.3) && !(c.yr > y + 0.3 && y < this.w.groundAt(x, z) + 0.6)) continue;
       if (c.y0 !== undefined && c.y0 > y + 2.0) continue;
       let k = false; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k;
       if (k) return true;
