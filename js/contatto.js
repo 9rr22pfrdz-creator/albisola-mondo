@@ -170,7 +170,7 @@ function cand(Z, P, a, b, c, ox, oy, oz, S, v) {   // un triangolo che può cont
   const xa = P[a] - ox, xb = P[b] - ox, xc = P[c] - ox; if ((xa > ax1 && xb > ax1 && xc > ax1) || (xa < ax0 && xb < ax0 && xc < ax0)) return;
   const za = P[a + 2] - oz, zb = P[b + 2] - oz, zc = P[c + 2] - oz; if ((za > az1 && zb > az1 && zc > az1) || (za < az0 && zb < az0 && zc < az0)) return;
   const ya = P[a + 1] - oy, yb = P[b + 1] - oy, yc = P[c + 1] - oy; if ((ya > ay1 && yb > ay1 && yc > ay1) || (ya < ay0 && yb < ay0 && yc < ay0)) return;
-  if ((xa === xb && ya === yb && za === zb) || (xa === xc && ya === yc && za === zc)) return;   // spenti (un muretto abbattuto, un balcone smontato)
+  if ((xa === xb && ya === yb && za === zb) || (xa === xc && ya === yc && za === zc) || !Number.isFinite(xa + ya + za + xb + yb + zb + xc + yc + zc)) return;   // spenti (un muretto abbattuto, un balcone smontato) o senza un posto
   const n = Z.nc; if (n >= Z.CS.length) { Z.CS = cresci(Z.CS, n + 1); Z.CV = cresci(Z.CV, n + 1); Z.C = cresci(Z.C, (n + 1) * 9); } const C = Z.C, o = n * 9; C[o] = xa; C[o + 1] = ya; C[o + 2] = za; C[o + 3] = xb; C[o + 4] = yb; C[o + 5] = zb; C[o + 6] = xc; C[o + 7] = yc; C[o + 8] = zc; Z.CS[n] = S; Z.CV[n] = v; Z.nc++;
 }
 let TR = new Float32Array(9 * 512);   // oggetto messo in posa
@@ -245,7 +245,7 @@ function prova(Z, s, A, p0, ox, oy, oz, dt, terra) {
       const xa = C[c], xb = C[c + 3], xc = C[c + 6]; if ((xa > x1 && xb > x1 && xc > x1) || (xa < x0 && xb < x0 && xc < x0)) continue;
       const ya = C[c + 1], yb = C[c + 4], yc = C[c + 7]; if ((ya > y1 && yb > y1 && yc > y1) || (ya < y0 && yb < y0 && yc < y0)) continue;
       const za = C[c + 2], zb = C[c + 5], zc = C[c + 8]; if ((za > z1 && zb > z1 && zc > z1) || (za < z0 && zb < z0 && zc < z0)) continue;
-      if (gjk(VA, 0, 2 * m, C, c, TOC) > TOC) continue;
+      if (!(gjk(VA, 0, 2 * m, C, c, TOC) <= TOC)) continue;
       // tocca. La normale: da dove si veniva; se c'era già dentro, quella della faccia dalla parte del pezzo
       let d = gjk(VA, 0, m, C, c, 1e9), nx = vx, ny = vy, nz = vz, gia = false; if (d < 0.002) { gia = true; nx = (yb - ya) * (zc - za) - (zb - za) * (yc - ya); ny = (zb - za) * (xc - xa) - (xb - xa) * (zc - za); nz = (xb - xa) * (yc - ya) - (yb - ya) * (xc - xa); let mx = 0, my = 0, mz = 0; for (let e = 0; e < m * 3; e += 3) { mx += VA[e]; my += VA[e + 1]; mz += VA[e + 2]; } if (nx * (mx / m - xa) + ny * (my / m - ya) + nz * (mz / m - za) < 0) { nx = -nx; ny = -ny; nz = -nz; } }
       const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const vn = -(gx * nx + gy * ny + gz * nz);

@@ -571,7 +571,7 @@ function explodeVehicle(b) {
 // arm: scoppio di una granata o di un razzo ({ k, hit: cosa ha colpito }): i veicoli colpiti in pieno o a due passi saltano subito
 function explodeAt(x, y, z, src, arm) {
   const dc = Math.hypot(x - camPos.x, z - camPos.z), aer = src && VEHICLES[src.M.veh].volo ? (VEHICLES[src.M.veh].big ? 1.5 : 1) : 0, dl = Math.hypot(dc, y - camPos.y);   // aer: un velivolo, col serbatoio pieno: palla più grande, si sente fino a un chilometro e mezzo, e il botto arriva dopo il lampo (gt71)
-  FX3.explode(x, y + (arm ? 0.3 : 0.7), z, arm ? 0.9 : 1 + aer * 0.8); audio.boom(aer ? Math.max(clamp(1.15 - dl / 200, 0, 1), 0.55 * clamp(1 - dl / 1500, 0, 1) ** 1.5) : clamp(1.15 - dc / 140, 0, 1), aer && dl > 40 ? dl / 340 : 0); ST.shake = Math.max(ST.shake || 0, clamp(1.2 - dc / 40, 0, 1)); PAD.evento('scoppio', clamp(1.2 - dc / 40, 0, 1));
+  FX3.explode(x, y + (arm ? 0.3 : 0.7), z, arm ? 0.9 : 1 + aer * 1.7); audio.boom(aer ? Math.max(clamp(1.15 - dl / 200, 0, 1), 0.55 * clamp(1 - dl / 1500, 0, 1) ** 1.5) : clamp(1.15 - dc / 140, 0, 1), aer && dl > 40 ? dl / 340 : 0); ST.shake = Math.max(ST.shake || 0, clamp(1.2 - dc / 40, 0, 1)); PAD.evento('scoppio', clamp(1.2 - dc / 40, 0, 1));
   const R = 9 + 4 * aer, H = 4 + 3 * aer, dir = (px, pz) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d, d]; };
   // traffico
   for (const c of traffic.cars) {
