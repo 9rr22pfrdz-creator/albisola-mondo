@@ -2,9 +2,11 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH } from './vehicles.js?v=gt70';
+import { VEHICLES, VEH, AIR_VEH, vehLo } from './vehicles.js?v=gt70';
+import { formaAlbero } from './alberi.js?v=gt70';
 import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt70';
 import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt70';
+import { Car } from './car.js?v=gt70';
 import { VOLO, abbandona, startAir } from './volo.js?v=gt70';
 import { CameraVolo } from './volocam.js?v=gt70';
 import { VoloAudio } from './voloaudio.js?v=gt70';
@@ -21,15 +23,23 @@ export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a t
 const FINTI = { campi: [{ id: 'prova', nome: 'Campo di volo', pista: [], posti: [['rondine', -650, -150], ['saetta', -650, -168], ['gabbiano', -648, -190], ['falco', -648, -214]].map(([k, x, z]) => ({ k, x, z, yaw: 0 })), eliporti: [{ x: -628, z: -150, r: 7, k: 'libellula' }, { x: -628, z: -175, r: 8, k: 'calabrone' }] }] };
 const VISTA = 1500, VICINO = 150, FINO = 42;   // metri: si vede il modello semplice, c'è quello vero (solido, ci si sale), si vede quello vero
 
+// (gt71) la forma semplice di un veicolo, triangoli sciolti: chi vola urta quella (js/contatto.js)
+const FORME = new Map();
+function formaVeicolo(k) {
+  let f = FORME.get(k); if (f) return f; const g = vehLo(k)[0].geo, p = g.attributes.position, I = g.index, n = I ? I.count : p.count, P = new Float32Array(n * 3); let r = 0;
+  for (let i = 0; i < n; i++) { const v = I ? I.getX(i) : i; P[i * 3] = p.getX(v); P[i * 3 + 1] = p.getY(v); P[i * 3 + 2] = p.getZ(v); r = Math.max(r, Math.hypot(P[i * 3], P[i * 3 + 2])); }
+  FORME.set(k, f = { P, n: n / 3, r }); return f;
+}
 const CR = new THREE.Raycaster(), CM = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));   // per camPiedi
 CM.matrixAutoUpdate = CM.matrixWorldAutoUpdate = false;   // la posa è quella del velivolo in esame
+const SOLO = { thr: 0, brk: 0, steer: 0, hand: 1 };
 export class Velivoli {
   // C: { scene, world, car, hero, camera, camPos, camLook, sun, QUAL, ST, G, K, touch, OPT, LEFT, isTouch, help, flash, audio, now(), vehModel, parkAt, dropLeft, placeLeft, dmgOf, hurtHero, explode, camBlocked, piste }
   constructor(C) {
     this.C = C; const w = C.world; this.cam = new CameraVolo(w, C.camera, C.camBlocked); this.son = new VoloAudio(C.audio); this.para = new Paracadute(C.scene); this.alt = new Altimetro(); this.morbida = 12; this.q = new Quota(w, C.scene, C.camera, C.sun, C.QUAL);
-    w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.farHit = (x, y, z) => this.q.farHit(x, y, z);
+    w.bounds = [w.x0, w.z0, w.x0 + w.ntx * w.TILE, w.z0 + w.ntz * w.TILE]; w.sodo = (x, z) => this.sodo(x, z); w.formaVeicolo = formaVeicolo; w.formaAlbero = formaAlbero;
     w.caviNear = (x, z, r) => { const L = []; for (const o of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const t = w.tileAt(x + o[0], z + o[1]); if (t && t.cavi && !L.includes(t.cavi)) L.push(t.cavi); } return L.length ? L.flat() : null; };
-    this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.sparsi = new Map(); this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = [];
+    this.campi = (C.piste && C.piste.campi) || FINTI.campi; w.piste = this.campi.flatMap((c) => c.pista || []); this.posti = []; this.sparsi = new Map(); this.t = 0; this.lt = 0; this.sali_ = null; this.sg = { x: 1e9, z: 1e9, v: 0 }; this.avv = 0; this.hMax = 0; this.durata = 0; this.voloT = 0; this.wasFly = false; this.persi = []; this.vaganti = [];   // vaganti: velivoli che volano ancora da soli mentre il giocatore è già su un altro mezzo (gt71)
     for (const c of this.campi) for (const p of [...(c.posti || []), ...(c.eliporti || [])]) { const k = p.k && AIR_VEH[p.k]; if (k === undefined || VEH[k] === undefined) continue; this.posti.push({ x: p.x, z: p.z, y: p.y, yaw: p.yaw || 0, veh: VEH[k], c, M: null, o: null, lo: null, taken: false }); }
     // stessa macchina in più posti: tinte diverse, sempre le stesse
     const TINTE = [null, 0x2c7a4b, 0xd9822b, 0x7a3b8c], n = {}; for (const p of this.posti) { const v = VEHICLES[p.veh], i = (n[p.veh] = (n[p.veh] ?? -1) + 1); p.col = (i && TINTE[i % 4]) || v.col0; }
@@ -52,7 +62,7 @@ export class Velivoli {
   libero(p) {   // nessuno sopra (il mio, uno lasciato)
     const { car, LEFT } = this.C, N = this.C.now(); if (!N.gone && Math.hypot(car.x - p.x, car.z - p.z) < 11) return false; return !LEFT.some((o) => o !== p.o && Math.hypot(o.x - p.x, o.z - p.z) < 9);
   }
-  vivo(M) { const N = this.C.now(); return M && ((N === M && !N.dead && !N.gone) || this.C.LEFT.some((o) => o.M === M && !o.wreck)); }
+  vivo(M) { const N = this.C.now(); return M && (this.vaganti.some((g) => g.M === M && !M.dead) || (N === M && !N.dead && !N.gone) || this.C.LEFT.some((o) => o.M === M && !o.wreck)); }
   semplice(p, on) {
     if (on && !p.lo) { const g = airGeo(VEHICLES[p.veh].P.k, false), m = carMaterial(); m.userData.u.uPaint.value.setHex(p.col); m.userData.u.uShell.value = 1; p.lo = new THREE.Mesh(g, g.groups.length ? [m, GLASS] : m); p.lo.castShadow = false; p.lo.userData.m = m; this.C.scene.add(p.lo); }
     if (!on && p.lo) { this.C.scene.remove(p.lo); freeCarMat(p.lo.userData.m); p.lo = null; }
@@ -141,6 +151,7 @@ export class Velivoli {
     const S = this.C, { car, ST, G, world, LEFT, hero, camPos } = S, N = S.now(), v = car.S.volo, here = this.vola(); this.t += dt; if (this.morbida < 12) this.morbida = Math.min(12, this.morbida + dt * (this.morbida < 5 ? 3 : 9));
     if (this.warm && this.t > 6) { S.scene.remove(this.warm); this.warm = null; }
     if ((this.lt -= dt) <= 0) { this.lt = 0.5; this.aiPosti(); if (S.tilt) S.tilt(here); }   // in volo servono due assi: chi in auto sterza inclinando il telefono qui ha la levetta come tutti
+    if (this.vaganti.length) this.passaVaganti(dt);
     if (this.sali_) { const q = this.sali_; q.t += dt; if (hero && ST.mode === 'foot') hero.stun = Math.max(hero.stun, 0.12); if (q.t > 0.75) { this.sali_ = null; q.M.aperto = 0; q.fatto(); } }
     // le parti mobili: il mio e quelli lasciati da poco (l'elica si ferma, il tettuccio si chiude)
     if (N.rig) { const A = car.A, P = VOLO[VEHICLES[N.veh].volo], r = A ? (P.heli ? A.spool : clamp((car.rpm - car.S.idle * 0.2) / (car.S.redline - car.S.idle * 0.2), 0, 1)) : 0; N.rpm = N.dead ? 0 : r; N.rig.update(dt, { rpm: N.rpm, A, open: N.aperto || 0, fly: car.fly }); N.rig.lights(N.nt > 0.3 && !N.dead, r > 0.05 && !N.dead); if (N.dead) this.spegni(N); }
@@ -157,7 +168,7 @@ export class Velivoli {
     const p = this.para.on, on = (here && (car.fly || Math.abs(car.u) > 30)) || p, V = here ? car.A.V : [this.para.vx || 0, 0, this.para.vz || 0]; this.q.update(dt, on ? { on, x: p ? hero.x : car.x, y: p ? hero.y : car.y, z: p ? hero.z : car.z, vx: V[0], vy: p ? this.para.vy : 0, vz: V[2], interno: p ? ST.fcam === 3 : here && ST.cam === 2 } : { on: false });
     this.para.dopo(dt, hero, world, this.C.morto()); this.para.update(dt); this.strumenti(dt); if (!p && ST.mode === 'foot' && world.tetti && world.tetti.length && !world.tetti.some((r) => hero.x > r.bb[0] - 60 && hero.x < r.bb[2] + 60 && hero.z > r.bb[1] - 60 && hero.z < r.bb[3] + 60)) world.tetti.length = 0;
     // un elicottero posato su un tetto: il tetto diventa un piano su cui si cammina
-    if (here && car.A.roof && !car.fly) posaSuTetto(world, car.A.roof);
+    if (here && car.A.roof && !car.fly) posaSuTetto(world, car.A.roof, car.A.tettoY);
     let ode = 0; if (v && !N.gone && !N.dead) { const dx = Math.hypot(camPos.x - car.x, camPos.y - car.y, camPos.z - car.z); ode = here ? 1 : car.fly || (N.rpm || 0) > 0.05 ? clamp(1 - dx / 700, 0, 1) ** 2 : 0; } this.son.update(dt, car, ST.paused ? 0 : ode, ST.cam === 2 && here);
   }
   spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
@@ -170,31 +181,51 @@ export class Velivoli {
     else help.tip('volo1', isTouch ? 'Per atterrare: togli manetta col FRENO, punta ' + dove + ' e scendi piano. Poco prima di toccare lascia la levetta o tirala appena; con le ruote a terra tieni FRENO.' : 'Per atterrare: togli manetta con Spazio, punta ' + dove + ' e scendi piano. Poco prima di toccare lascia i tasti o tira appena il muso; con le ruote a terra tieni Spazio per frenare.', 10, q);
   }
   benvenuto(veh) {   // appena saliti
-    const v = VEHICLES[veh], { help, isTouch, car, OPT } = this.C; azzeraVolo(); this.q.lontani(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
+    const v = VEHICLES[veh], { help, isTouch, car, OPT } = this.C; azzeraVolo(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
     if (car.A) car.A.solo = false;   // uno lasciato in volo e atterrato da sé: di nuovo ai comandi
     if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni SU, il rotore va a regime e si sale; GIÙ scende. La levetta sinistra lo porta avanti e indietro' + (OPT.volo === 'libero' ? ' e di lato; i due pulsanti TIMONE lo girano.' : ' e lo gira; i due pulsanti DI LATO lo spostano di fianco.') : 'Elicottero: tieni Maiusc (o W), il rotore va a regime e si sale; Spazio scende. W e S avanti e indietro, ' + (OPT.volo === 'libero' ? 'A e D di lato, Q ed E girano.' : 'A e D girano, Q ed E di lato.'), 11, subito);
     else help.tip(v.air ? 'aereo2' : 'idro2', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, ' + (OPT.volY === 'inv' ? 'spinta in su' : 'tirata giù') + ' alza il muso. Tutta manetta su una pista, una strada o un prato lungo' + (v.air ? '' : ' (o in mare aperto)') + ' e, presa velocità, alza il muso.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. ' + (OPT.volY === 'inv' ? 'Freccia su (W) alza il muso, giù (S) lo abbassa,' : 'Freccia giù (S) alza il muso, su (W) lo abbassa,') + ' A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' su una pista, una strada o un prato lungo' : ' in mare aperto') + ' e, presa velocità, alza il muso.', 12, subito);
   }
   // ---------- eventi del volo (car.events): true se è tutto fatto qui
-  evento(e) {
-    const S = this.C, { car, flash, audio, G, ST, hero, world } = S, N = S.now(), mio = ST.mode === 'car';
+  evento(e, g) {   // g: un vagante, se non è il velivolo del giocatore
+    const S = this.C, { flash, audio, G, ST, camPos } = S, car = g ? g.car : S.car, N = g ? g.M : S.now(), mio = !g && ST.mode === 'car', sente = mio ? 1 : clamp(1.1 - Math.hypot(car.x - camPos.x, car.y - camPos.y, car.z - camPos.z) / 90, 0, 1);
     if (!car.S.volo) return false;
     if (e.t === 'takeoff') { if (!e.fall && mio) { flash('Decollo!'); G.st.flights = (G.st.flights || 0) + 1; } return true; }
-    if (e.t === 'splashdown') { if (mio) { flash('Ammarato'); G.st.lands = (G.st.lands || 0) + 1; } audio.thud(1.6); return true; }
-    if (e.t === 'land') { audio.thud(Math.min(2.5, 0.5 + e.v * 0.5)); if (mio && !e.soft && this.voloT > 3) { G.st.lands = (G.st.lands || 0) + 1; flash(e.v < 0.9 ? 'Atterraggio perfetto' : e.v < 2.2 ? 'Buon atterraggio' : 'Atterrato'); } return true; }
-    if (e.t === 'duro') { audio.thud(3); if (!N.dead) S.dmgOf(N).hp -= 45 * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash('Atterraggio duro'); } return true; }
+    if (e.t === 'splashdown') { if (mio) { flash('Ammarato'); G.st.lands = (G.st.lands || 0) + 1; } if (sente) audio.thud(1.6 * sente); return true; }
+    if (e.t === 'land') { if (sente) audio.thud(Math.min(2.5, 0.5 + e.v * 0.5) * sente); if (mio && !e.soft && this.voloT > 3) { G.st.lands = (G.st.lands || 0) + 1; flash(e.v < 0.9 ? 'Atterraggio perfetto' : e.v < 2.2 ? 'Buon atterraggio' : 'Atterrato'); } return true; }
+    if (e.t === 'duro') { if (sente) audio.thud(3 * sente); if (!N.dead) S.dmgOf(N).hp -= 45 * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash('Atterraggio duro'); } return true; }
     if (e.t === 'bordo') { if (mio) flash('Confine della zona: si torna indietro'); return true; }
     if (e.t === 'paracadute') { if (mio) flash('Paracadute freno'); audio.whoosh && audio.whoosh(0.8); return true; }
     if (e.t === 'sgancio') return true;
     if (e.t === 'crash') {
       if (N.dead) return true; const soft = e.soft;
-      if (soft && e.how === 'mare') { audio.splash ? audio.splash(8) : audio.thud(3); if (mio) flash('In acqua! Il velivolo affonda'); return true; }
+      if (soft && mio && e.how === 'mare') { audio.splash ? audio.splash(8) : audio.thud(3); if (mio) flash('In acqua! Il velivolo affonda'); return true; }
       if (e.v < 13 && e.how !== 'cavi' && mio && e.how !== 'mare') { { const D = S.dmgOf(N); D.hp = Math.min(D.hp - 420, D.hp * 0.45); } S.hurtHero(18 + e.v * 1.5, 'fall'); audio.smash(9, 0.2); ST.shake = 0.8; flash('Che botta!'); return true; }
-      if (mio) flash('Schianto!'); S.dmgOf(N); S.explode({ M: N, x: car.x, y: car.y, z: car.z, me: true }); if (e.how === 'mare') { car.sink = 0.01; car.A.off = true; } return true;
+      if (mio) flash('Schianto!'); S.dmgOf(N); S.explode({ M: N, x: car.x, y: car.y, z: car.z, me: !g, g }); if (e.how === 'mare') { car.sink = 0.01; car.A.off = true; } return true;
     }
     return false;
   }
-  scoppiato() { const { car } = this.C; if (car.A) { car.A.off = true; if (car.fly) abbandona(car); } }   // esploso in volo: il relitto va giù da sé
+  // ---------- senza pilota (gt71). Chi si è lanciato può salire su altro mentre il velivolo è ancora in aria: quello continua con un corpo suo, si
+  // schianta, scoppia e lascia il relitto come se ci si fosse rimasti accanto. Al più tre insieme: il più vecchio, il più lontano da tutto, sparisce
+  continua() {
+    const S = this.C, { car } = S, A = car.A, M = S.now(); if (!car.S.volo || !A || !car.fly || !A.solo || M.gone) return false;
+    const c = Object.assign(Object.create(Car.prototype), car); c.events = []; c.prev = null; car.A = null; car.fly = car.air = false; this.vaganti.push({ M, car: c, t: 0, fermo: 0 }); if (this.vaganti.length > 3) this.togli(this.vaganti[0]); return true;
+  }
+  togli(g) { const i = this.vaganti.indexOf(g); if (i >= 0) this.vaganti.splice(i, 1); this.C.scene.remove(g.M.group); freeCarMat(g.M.mat); if (g.M.dmg) g.M.dmg.dispose(); g.M.gone = true; }
+  passaVaganti(dt) {
+    const S = this.C;
+    for (let i = this.vaganti.length - 1; i >= 0; i--) {
+      const g = this.vaganti[i], c = g.car, M = g.M, A = c.A; g.t += dt; if (M.dead) c.power = 0; c.update(dt, SOLO); for (const e of c.events.splice(0)) this.evento(e, g);
+      const G = M.group; G.position.set(c.x, c.yS + 0.02, c.z); G.rotation.set(0, 0, 0); G.rotateY(c.yaw); G.rotateX(-c.pitch - (c.bodyPitch || 0)); G.rotateZ(-c.bodyRoll);
+      if (M.dead) this.spegni(M); else { const P = c.S.volo; M.rpm = P.heli ? A.spool : clamp((c.rpm - c.S.idle * 0.2) / (c.S.redline - c.S.idle * 0.2), 0, 1); M.rig.update(dt, { rpm: M.rpm, A, open: 0, fly: c.fly }); M.rig.lights(M.nt > 0.3, M.rpm > 0.05); if (M.dmg) M.dmg.update(dt, c.speed, 0, 0); }
+      if (M.dead && !c.sink && !c.fly && c.S.volo.float && c.y < 1 && S.world.groundAt(c.x, c.z) < -0.35) c.sink = 0.01;
+      if (c.sink > 10 || g.t > 420) { this.togli(g); continue; }
+      g.fermo = c.fly || c.sink || Math.abs(c.vy) > 0.3 || Math.abs(c.u) > 0.2 ? 0 : g.fermo + dt; if (g.fermo < 0.6) continue;
+      // fermo a terra: da qui è un veicolo lasciato lì come gli altri, o il suo relitto
+      this.vaganti.splice(i, 1); if (A.roof) posaSuTetto(S.world, A.roof, A.tettoY); const o = S.parkAt(M, c.x, c.y, c.z, c.yaw); S.world.dyn.push(...o.coll); S.LEFT.push(o); if (M.dead) { o.wreck = true; o.mine = false; G.rotation.set(-c.pitch, c.yaw, -c.bodyRoll, 'YXZ'); } else S.placeLeft(o);
+    }
+  }
+  scoppiato(car = this.C.car) { if (car.A) { car.A.off = true; if (car.fly) abbandona(car, true); } }   // esploso in volo: il relitto va giù da sé
   // ---------- lancio (gt63): F una volta e si è fuori, in caduta libera; il paracadute si apre solo con apri(). Mai da solo
   sopra() { const { car, world } = this.C, t = tetto(world, car.x, car.z, car.y + 1); return car.y - Math.max(0, world.surfaceAt(car.x, car.z, car.y + 1), t ? t.y1 : 0); }
   lancio(scendi) {   // scendi(): main mette il personaggio fuori, a piedi

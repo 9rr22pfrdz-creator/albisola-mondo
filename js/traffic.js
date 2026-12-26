@@ -1167,7 +1167,7 @@ export class Traffic {
       if (c.call && !c.zitta) { const ds = Math.hypot(c.x - P.x, c.z - P.z); if (!this.sirenNear || ds < this.sirenNear.d) this.sirenNear = { d: ds, kind: VEHICLES[c.k].siren }; }   // da chi ascolta (gt60): a piedi non dall'auto lasciata lontano
       if (d > 26) continue;
       const sx = Math.sin(c.yaw), sz = Math.cos(c.yaw);
-      for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }
+      for (const q of c.offs) { let b = this.pool[nd]; if (!b) b = this.pool[nd] = { c: [0, 0, 0], y0: 0, y1: 0, veh: true }; b.c[0] = c.x + sx * q; b.c[1] = c.z + sz * q; b.c[2] = c.r; b.o = c; b.y0 = c.y; b.y1 = c.y + 1.6; dyn[nd++] = b; }
     }
     dyn.length = nd;
     // matrici e luci

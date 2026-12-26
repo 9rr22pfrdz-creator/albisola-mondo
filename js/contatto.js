@@ -19,7 +19,7 @@ export function sagoma(k) {
   const no = (c) => c !== ROTORE && c !== ELICA && c !== CARRELLO, W = (c) => c === ALA || c === CORPO, metti = (j, n) => P.push([s.V[j * 3 + 2], s.V[j * 3 + 1], s.V[j * 3], n]);
   metti(est((x, y, z) => z - y * 0.4, no), 'muso'); metti(est((x, y, z) => -z - y * 0.4, no), 'coda'); if (L.some((p) => p[0] === 'ala')) { metti(est((x, y) => x - y * 0.2, W), 'ala'); metti(est((x, y) => -x - y * 0.2, W), 'ala'); }
   const el = L.find((p) => p[0] === 'rotore'); if (el) for (let q = 0; q < el[1].length; q += 6) P.push([el[1][q + 2] / 100, el[1][q + 1] / 100, el[1][q] / 100, 'rotore']); s.punte = P;
-  PRONTE.set(k, s); return s;
+  metti(est((x, y) => y, no), 'coda'); s.pancia = 1e9; for (let i = 0; i < s.n; i++) if (![RUOTE, CARRELLO, ELICA, ROTORE].includes(s.chi[i])) for (let q = s.da[i]; q < s.da[i + 1]; q++) s.pancia = Math.min(s.pancia, s.V[q * 3 + 1]); PRONTE.set(k, s); return s;
 }
 
 // ---- indice di una mesh: scatole di trentadue triangoli, fatte una volta sola

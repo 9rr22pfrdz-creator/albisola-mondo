@@ -15,6 +15,7 @@
 // thr 0..1 (GAS premuto), brk 0..1 (FRENO premuto). La manetta resta dove la si lascia: GAS la alza, FRENO la abbassa (A.lev 0..1), così
 // il pollice destro riposa e resta libero per guardarsi attorno. Con le ruote a terra il FRENO frena subito; in volo, a manetta a zero, apre gli aerofreni.
 // Sull'elicottero invece GAS sale e FRENO scende finché li si tiene; lasciati tutti e due, tiene la quota.
+import { tocca, sagoma, cheCosa, piano, prepara, ALA, ROTORE, RUOTE, CARRELLO } from './contatto.js?v=gt70';
 const G = 9.81, clamp = (v, a, b) => (v > a ? (v < b ? v : b) : a), mix = (a, b, k) => a + (b - a) * k, sst = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---- le macchine. Velocità in m/s, accelerazioni in m/s², angoli in radianti.
@@ -35,6 +36,7 @@ export const VOLO = {
   calabrone: { heli: true, vmax: 72, vb: 12, vl: 12, su: 8, giu: 7, ti: 0.42, ya: 0.95, ac: 0.5, ar: 3, ro: 6.6, hr: 4.0, cei: 1200, wb: 4.6, tr: 2.5, span: 2.6, len: 15, up: 4.4, eng: 0.6, sp: 4, ruvido: 0 },
 };
 
+for (const k in VOLO) VOLO[k].k = k;   // la sua sagoma, js/sagome.js
 // stato di volo nuovo, fermo a terra
 const nuovo = () => ({
   F: [0, 0, 1], U: [0, 1, 0], V: [0, 0, 0], W: [0, 0, 0],   // muso, cielo, velocità, velocità angolare comandata (rollio, richiamata, imbardata)
@@ -84,20 +86,17 @@ export const kmhOf = (car) => (car.A && car.fly ? Math.hypot(...car.A.V) : Math.
 
 // ---- il mondo sotto: la superficie guidabile, l'acqua, i tetti piani
 const ACQUA = -0.35;
+// il piano sotto il velivolo: niente che stia più in alto di y (dov'era un attimo fa) più un palmo, o l'impalcato sopra la testa farebbe da terra (gt71)
 function under(car, A, x, z, y) {
-  let g = car.w.surfaceAt(x, z, y + 1.5); const wet = g < ACQUA; if (wet) g = 0;
-  A.wet = wet; A.roof = null;
-  for (const c of A.near) if (c.r && c.y1 !== undefined && c.y1 > g && c.y1 < y + 0.6 && c.bb && x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inRing(x, z, c.r)) { g = c.y1; A.roof = c; A.wet = false; }
-  return g;
+  let g = car.w.surfaceAt(x, z, y - 0.5, 0.85); const wet = g < ACQUA; if (wet) g = 0;
+  A.wet = wet; A.roof = null; const Z = A.vic, d = Z && Z.nb ? piano(Z, x, z, g + 0.3, y + 0.35) : -1e9; if (d < g) return g;
+  // un tetto, una pensilina, una piazzola: si sta sulla faccia che si vede; di chi è lo dice l'ingombro, se c'è
+  g = d; A.wet = false; for (const c of A.near) if (c.r && c.y1 !== undefined && Math.abs(c.y1 - d) < 1.5 && c.bb && x > c.bb[0] && x < c.bb[2] && z > c.bb[1] && z < c.bb[3] && inRing(x, z, c.r) && (!A.roof || Math.abs(c.y1 - d) < Math.abs(A.roof.y1 - d))) A.roof = c;
+  if (!A.roof) { const q = A.appo; if (q && Math.abs(q.y1 - d) < 0.05 && x > q.bb[0] && x < q.bb[2] && z > q.bb[1] && z < q.bb[3]) A.roof = q; else { const e = 3; A.roof = A.appo = { r: [x - e, z - e, x + e, z - e, x + e, z + e, x - e, z + e], bb: [x - e, z - e, x + e, z + e], y1: d }; } }
+  A.tettoY = d; return g;
 }
+const pancia = (A, P) => (P.gear && A.gear < 0.5 ? sagoma(P.k).pancia : 0);   // a carrello chiuso tocca la fusoliera, non le ruote
 function inRing(x, z, r) { let k = false; for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const xi = r[i * 2], zi = r[i * 2 + 1], xj = r[j * 2], zj = r[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) k = !k; } return k; }
-// distanza di (x, z) dal bordo dell'anello, col verso per uscirne
-function ringDist(x, z, r) {
-  let b = 1e9, bx = 0, bz = 0;
-  for (let i = 0, n = r.length / 2, j = n - 1; i < n; j = i++) { const ax = r[j * 2], az = r[j * 2 + 1], dx = r[i * 2] - ax, dz = r[i * 2 + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < b) { b = d; bx = px; bz = pz; } }
-  return [b, bx, bz];
-}
-
 export function stepVolo(car, dt, inp) {
   const S = car.S, P = S.volo, A = car.A || (placeVolo(car), car.A), w = car.w;
   A.t += dt; car.T = (car.T || 0) + dt;
@@ -109,7 +108,7 @@ export function stepVolo(car, dt, inp) {
   if (Math.abs(car.x - A.nx) + Math.abs(car.z - A.nz) > 5 || Math.abs(car.y - A.ny) > 12 || A.t - (A.nt || 0) > 0.5) {
     A.nx = car.x; A.nz = car.z; A.ny = car.y; A.nt = A.t; A.near.length = 0; const g = w.groundAt(car.x, car.z);
     if (car.y - g < 120) w.nearColliders(car.x, car.z, Math.max(P.len, P.span, (P.ro || 0) * 2) / 2 + 8, A.near);
-    A.cavi = w.caviNear && car.y - g < 90 ? w.caviNear(car.x, car.z, 40) : null;
+    if (car.y - g < 260) prepara(w, car.x, car.z);   // gli indici dei muri attorno, un po' per volta prima che servano (gt71)
   }
   if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
   else wingStep(car, A, P, dt, thr, brk, pw, inp);
@@ -180,9 +179,10 @@ function groundStep(car, A, P, dt, thr, brk, pw, inp) {
   if (!thr && A.lev < 0.02 && Math.abs(u) < 0.05 && !back) u = 0;
   car.steer = -st * 0.5; const rT = -st * Math.min(Math.abs(u) / Math.max(1.6, P.wb * 0.75), 3.4 / Math.max(3, Math.abs(u))) * Math.sign(u || 1);
   car.r += (rT - car.r) * Math.min(1, dt * 5); car.u = u; car.v = 0;
-  const x0 = car.x, z0 = car.z, y0 = car.y; car.yaw += car.r * dt; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); car.x += fx * u * dt; car.z += fz * u * dt;
+  tieni(car, A); const x0 = car.x, z0 = car.z, y0 = car.y; car.yaw += car.r * dt; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw); car.x += fx * u * dt; car.z += fz * u * dt;
   // contatto delle ruote
-  const pwb = Math.max(1, P.wb / 2), ps = P.tr / 2, y = car.y, hs = (x, z) => w.surfaceAt(x, z, y), hF = hs(car.x + fx * pwb, car.z + fz * pwb), hB = hs(car.x - fx * pwb, car.z - fz * pwb), hR = hs(car.x - fz * ps, car.z + fx * ps), hL = hs(car.x + fz * ps, car.z - fx * ps), g = (hF + hB + hR + hL) / 4;
+  const pwb = Math.max(1, P.wb / 2), ps = P.tr / 2, y = car.y, hs = (x, z) => w.surfaceAt(x, z, y), hF = hs(car.x + fx * pwb, car.z + fz * pwb), hB = hs(car.x - fx * pwb, car.z - fz * pwb), hR = hs(car.x - fz * ps, car.z + fx * ps), hL = hs(car.x + fz * ps, car.z - fx * ps); let g = (hF + hB + hR + hL) / 4;
+  if (y > g + 0.3 && A.vic && A.vic.nb) { const d = piano(A.vic, car.x, car.z, y - 0.4, y + 0.25); if (d > g) { g = d; under(car, A, car.x, car.z, y); } }   // su un tetto o una pensilina si resta su quello che si vede (gt71)
   if (g < ACQUA && car.y < 0.4) { if (!P.float) { car.sink = 0.01; A.off = true; car.events.push({ t: 'crash', v: Math.min(5, V), how: 'mare', soft: true }); return; } car.y = 0; car.vy = 0; return; }
   if (Math.max(hF, hB, hR, hL) > y + 0.75) { car.x = x0; car.z = z0; if (V > 2) car.events.push({ t: 'hit', v: V, o: P.len / 2 * Math.sign(u), nx: -fx * Math.sign(u), nz: -fz * Math.sign(u), rad: 0.8, c: null }); car.u *= -0.1; return; }
   const vg = clamp((g - A.gy) / dt || 0, -30, 30); A.gy = g;
@@ -198,40 +198,22 @@ function groundStep(car, A, P, dt, thr, brk, pw, inp) {
   // si stacca: portanza più che pari al peso
   if (rot && (u / P.vs) ** 2 * A.nose / P.as > 1.02) return lift(car, A, P, -car.bodyRoll);
   if (car.y > g + 0.6 && u > P.vs * 0.5) { A.V[1] = car.vy; car.fly = car.air = true; car.events.push({ t: 'takeoff', fall: true }); return; }
-  // urti a terra: fusoliera come i veicoli di strada, le ali contro i muri
-  const ne = car.events.length; car.collide(); for (let i = ne; i < car.events.length; i++) { const e = car.events[i]; if (e.t === 'hit' && e.v > 17) { car.events.length = i; return schianta(car, A, Math.max(e.v, V), 'palazzo'); } }   // a tutta contro un palazzo
-  wingGround(car, A, P);
-}
-// le ali mentre si corre a terra: contro alberelli, pali e insegne li abbattono e tirano il muso da quella parte; contro un muro ad
-// andatura si va in pezzi, piano ci si ferma e si gira via
-function wingGround(car, A, P) {
-  const v = Math.abs(car.u); if (v < 0.3) return; const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), sg = Math.sign(car.u), y = car.y + (P.up > 2.5 && !P.jet ? 1.6 : 1);
-  A.hitCD = Math.max(0, (A.hitCD || 0) - 1 / 120);
-  for (const c of A.near) {   // pali, tronchi, cartelli lungo tutta l'ala
-    if (!c.c || !c.b || c.b.dead || c.b.car) continue; const dx = c.c[0] - car.x, dz = c.c[1] - car.z, a = dx * fx + dz * fz, l = dx * fz - dz * fx; if (Math.abs(a) > 0.7 + c.c[2] || Math.abs(l) > P.span / 2 + c.c[2]) continue;
-    const g = c.y0 ?? (c.y0 = car.w.groundAt(c.c[0], c.c[1])), H = c.y1 !== undefined ? c.y1 - g : c.b.mode === 'topple' ? Math.max(1.5, c.b.len) : 1.6; if (y > g + H || y < g - 1) continue;
-    if (car.w.smash) car.w.smash(c.b, fx * car.u, fz * car.u, c.c[0], c.c[1]); if (v > 4 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: clamp(v * 0.35, 2, 12), o: 0, nx: -fx * sg, nz: -fz * sg, rad: 1, c: null }); }
-    car.u *= 1 - Math.min(0.3, c.b.mass * 1.5); car.r += Math.sign(l) * sg * Math.min(0.9, v * 0.05) * Math.min(1, Math.abs(l) / 3);
-  }
-  for (const s of [-1, 1]) for (const h of [P.span / 2 - 0.2, P.span * 0.3]) {
-    const x = car.x + fz * h * s, z = car.z - fx * h * s, q = touch(car, A, x, y, z, 0.25); if (!q || q.crown || q.c.b && !q.c.b.car) continue;
-    if (q.small) { if (q.c.w && car.w.smashWall) car.w.smashWall(q.c, fx * car.u, fz * car.u); if (v > 4 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: clamp(v * 0.2, 2, 8), o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null }); } car.u *= 0.97; continue; }   // muretti e siepi
-    const vn = -(fx * q.nx + fz * q.nz) * car.u; if (v > 20 && vn > 8) return void schianta(car, A, v, 'palazzo');
-    if (v > 2 && !A.hitCD) { A.hitCD = 0.25; car.events.push({ t: 'hit', v: vn > 1 ? Math.min(16, v) : clamp(v * 0.3, 2, 7), o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null }); } car.u *= vn > 1 ? -0.15 : 0.985; car.r += s * sg * Math.min(1, v * 0.1); car.x += q.nx * Math.min(0.3, q.pen); car.z += q.nz * Math.min(0.3, q.pen); if (vn > 1) A.lev = 0; return;
-  }
+  // urti a terra: la forma vera contro muri, pali, muretti e veicoli; collide resta per quello che si sbalza via con la fusoliera (gt71)
+  const ne = car.events.length; car.collide(); for (let i = ne; i < car.events.length; i++) { const e = car.events[i]; if (e.t === 'hit' && e.v > 17) { car.events.length = i; return schianta(car, A, Math.max(e.v, V), 'palazzo'); } }
+  urtaATerra(car, A, P, dt);
 }
 function schianta(car, A, v, how) { car.fly = car.air = false; A.V = [0, 0, 0]; car.u *= 0.1; car.v = 0; A.lev = A.eng = 0; car.events.push({ t: 'crash', v: Math.max(9, v), how, x: car.x, z: car.z }); }
 
 // ---- in volo
 function flyStep(car, A, P, dt, thr, brk, pw) {
   const w = car.w, F = A.F, U = A.U, V = A.V, I = A.st, v = Math.max(0.5, Math.hypot(V[0], V[1], V[2])), Vh = [V[0] / v, V[1] / v, V[2] / v], R = leftOf(A).map((q) => -q);
-  A.flying += dt; A.roof = null;
+  const y0 = car.y; tieni(car, A); A.flying += dt; A.roof = null;
   const uu = dot(Vh, U), uf = dot(Vh, F), ur = dot(Vh, R), al = Math.atan2(-uu, uf), be = Math.asin(clamp(ur, -1, 1));   // incidenza e derapata
   const gam = Math.asin(clamp(Vh[1], -1, 1)), q2 = (v / P.vs) ** 2, bank = Math.atan2(-R[1], U[1]);
   const floor = under(car, A, car.x, car.z, car.y), h = car.y - floor; A.h = h; A.vsi = V[1];
   // ---- quello che si vuole: inclinazione o rollio, richiamata
   let pc = 0, nc = 1, x = I.r, y = I.p; const edge = edgeOf(car, A, P, v, Vh);
-  if (A.solo) { x = A.solo.x; y = A.solo.y; }
+  
   let free = A.free && !A.solo && !edge;
   if (free) {
     pc = (x + I.y * 0.12) * P.pr * clamp(v / P.vs / 1.3, 0.25, 1);
@@ -241,15 +223,16 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     if (edge) x = edge * 0.95;
     // non si chiede più di quanto le ali reggano a questa velocità: è quello che evita lo stallo in virata
     const nav = Math.min(P.nm, 0.9 * q2), fm = Math.min(P.fi, Math.acos(clamp(1 / Math.max(1.02, nav), 0, 1)));
-    if (!edge && !A.solo) x = clamp(x + I.y * 0.22, -1, 1);   // il timone tira giù anche un po' l'ala da quella parte
+    if (A.solo) { const s = A.solo; s.t += dt; const q = sst(6, 18, s.t); x = edge ? x : clamp(mix(s.bank, s.bank * 0.4 + s.lato * 0.16, q) / Math.max(0.2, fm), -1, 1); y = 0; }
+    else if (!edge) x = clamp(x + I.y * 0.22, -1, 1);   // il timone tira giù anche un po' l'ala da quella parte
     const db = near2(x * fm - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
-    let gT = y >= 0 ? y * P.gu : y * P.gd; const r = v / P.vs, tira = clamp(1 - y * 1.3, 0, 1);
+    let gT = A.solo ? mix(A.solo.gam, Math.min(A.solo.gam, -0.2 - 0.2 * sst(20, 60, A.solo.t)), sst(6, 18, A.solo.t)) : y >= 0 ? y * P.gu : y * P.gd; const r = v / P.vs, tira = clamp(1 - y * 1.3, 0, 1);
     if (A.su) { if (h > 15 || Math.abs(y) > 0.15 || A.lev < 0.6) A.su = 0; else gT = 0.08; }   // staccati a levetta ferma: la salita dolce di un aereo regolato per il decollo, per i primi metri
     if (gT > 0) gT *= sst(1.05, 1.45, r);   // piano non si sale: prima la velocità
     if (car.y > P.cei - 150) gT = Math.min(gT, clamp((P.cei - car.y) / 150, -0.2, 1) * P.gu);
     // troppo piano per reggersi: a levetta ferma si perde quota adagio (tolta manetta, è così che ci si posa), più piano ancora il muso cade;
     // tirando la si tiene su finché le ali reggono
-    if (r < 1.2) gT = Math.min(gT, y * P.gd * (y < 0 ? 1 : 0) - tira * (Math.min(0.12, clamp((1.2 - r) * 14, 0, 2.6) / v) + clamp((1.02 - r) * 1.4, 0, 0.25)));
+    if (r < 1.2) gT = Math.min(gT, A.solo && gT < 0 ? gT : y * P.gd * (y < 0 ? 1 : 0) - tira * (Math.min(0.12, clamp((1.2 - r) * 14, 0, 2.6) / v) + clamp((1.02 - r) * 1.4, 0, 0.25)));
     const gd = clamp((gT - gam) * 2.1, -0.9, 1.35) * Math.min(1.3, 34 / v + 0.45), cb = Math.max(0.2, Math.cos(bank));
     nc = Math.abs(bank) > 1.75 ? 0.3 : clamp((v * gd / G + Math.cos(gam)) / cb, -1, P.nm);
   }
@@ -285,8 +268,8 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
   A.flap += ((v < P.vs * 1.55 ? (h < 120 && A.lev < 0.6 ? 1 : 0.4) : 0) - A.flap) * Math.min(1, dt * 1.2);
   pose(car, A); car.u = V[0] * Math.sin(car.yaw) + V[2] * Math.cos(car.yaw); car.v = V[0] * Math.cos(car.yaw) - V[2] * Math.sin(car.yaw); car.vy = V[1]; car.r = om[1];
   // ---- contatto
-  if (A.flying > 0.3 || V[1] < -3) { if (hitWorld(car, A, P, dt)) return; }
-  const f2 = under(car, A, car.x, car.z, car.y + 1.5); if (car.y <= f2) touchdown(car, A, P, f2, v);
+  A.sopraY = -1e9; A.sopraV = 0; if (urtaInVolo(car, A, P, dt)) return;
+  const pa = pancia(A, P), f2 = under(car, A, car.x, car.z, Math.max(y0, car.y) + pa); if (car.y + pa <= f2 || (A.sopra && Math.abs(A.sopraY - f2) < 0.3 && V[1] < 0)) touchdown(car, A, P, f2, v); else if (A.sopra) rimbalza(car, A, P, v);
 }
 // i bordi del mondo: chi ci va incontro viene girato verso l'interno, prima quanto più va forte. Rende l'inclinazione chiesta, o 0
 function edgeOf(car, A, P, v, Vh) {
@@ -300,6 +283,10 @@ function edgeOf(car, A, P, v, Vh) {
   if (!A.edge) { let c = hx * sz - hz * sx; if (Math.abs(c) < 0.15) c = hx * ((B[1] + B[3]) / 2 - car.z) - hz * ((B[0] + B[2]) / 2 - car.x); A.edge = c >= 0 ? 1 : -1; }
   return A.edge;
 }
+// le ruote su un piano che non è sotto il velivolo (un bordo, il tetto di un furgone): un salto; troppo forte, a pezzi
+function rimbalza(car, A, P, v) {
+  const vs = A.sopraV; if (vs > 7 || (A.solo && !A.solo.posa)) return schiantaInVolo(car, A, P, v, 'palazzo', null); if (vs > 3.2) car.events.push({ t: 'duro', v: vs }); if (A.V[1] < 0.6) A.V[1] = 0.6 + vs * 0.2; car.y += 0.03; return false;
+}
 function hold(car, A) {   // muro invisibile, solo se la virata non è bastata
   const B = car.w.bounds; if (!B) return; const e = 1500;
   if (car.x < B[0] - e) { car.x = B[0] - e; A.V[0] = Math.max(0, A.V[0]); } if (car.x > B[2] + e) { car.x = B[2] + e; A.V[0] = Math.min(0, A.V[0]); }
@@ -307,18 +294,18 @@ function hold(car, A) {   // muro invisibile, solo se la virata non è bastata
 }
 // tocca terra (o acqua, o un tetto): si posa se arriva piano, con le ali in piano e il muso su
 function touchdown(car, A, P, f, v) {
-  const w = car.w, V = A.V, hx = Math.sin(car.yaw), hz = Math.cos(car.yaw), d = Math.max(1.5, P.wb / 2), gF = w.surfaceAt(car.x + hx * d, car.z + hz * d, f + 2), gB = w.surfaceAt(car.x - hx * d, car.z - hz * d, f + 2), sl = A.wet || A.roof ? 0 : (gF - gB) / (2 * d);
+  const w = car.w, V = A.V, hx = Math.sin(car.yaw), hz = Math.cos(car.yaw), d = Math.max(1.5, P.wb / 2), gF = w.surfaceAt(car.x + hx * d, car.z + hz * d, f + 0.4, 0.85), gB = w.surfaceAt(car.x - hx * d, car.z - hz * d, f + 0.4, 0.85), sl = A.wet || A.roof ? 0 : (gF - gB) / (2 * d);
   const vs = -(V[1] - sl * (V[0] * hx + V[2] * hz)), tilt = Math.abs(car.bodyRoll), nose = car.pitch - Math.atan(sl), slip = Math.abs(car.v);
   const crash = (how) => { car.y = Math.max(f, car.y); car.fly = car.air = false; car.u *= 0.15; car.vy = 0; car.bank = 0; A.V = [0, 0, 0]; A.lev = A.eng = 0; car.events.push({ t: 'crash', v: Math.max(vs, v * (how === 'mare' ? 0.6 : 0.5)), how }); };
-  if (P.float ? !A.wet && (Math.abs(sl) > 0.25 || v > 40) : A.wet) { if (A.wet && !P.float && vs < 5 && v < P.vs * 1.4 && tilt < 0.4) { car.sink = 0.01; A.off = true; car.y = 0; car.fly = car.air = false; car.u = v * 0.3; car.vy = 0; A.V = [0, 0, 0]; car.events.push({ t: 'crash', v: 6, how: 'mare', soft: true }); return; } return crash(A.wet ? 'mare' : 'terra'); }
-  const lim = P.float ? 5.5 : 7;
+  if (P.float ? !A.wet && (Math.abs(sl) > 0.25 || v > 40) : A.wet) { if (A.wet && !P.float && !A.solo && vs < 5 && v < P.vs * 1.4 && tilt < 0.4) { car.sink = 0.01; A.off = true; car.y = 0; car.fly = car.air = false; car.u = v * 0.3; car.vy = 0; A.V = [0, 0, 0]; car.events.push({ t: 'crash', v: 6, how: 'mare', soft: true }); return; } return crash(A.wet ? 'mare' : 'terra'); }
+  const lim = A.solo ? 2.6 : P.float ? 5.5 : 7;   // senza pilota nessuno richiama: o arriva piatto e adagio per puro caso, o è la fine
   if (vs > lim || tilt > 0.42 || nose < -0.16 || Math.abs(sl) > 0.3 || (P.gear && A.gear < 0.7) || slip > 14) return crash('terra');
   if (vs > (A.free ? 2.4 : 4) && A.flying > 0.4 && !A.wet) {   // rimbalza sul carrello
     if (vs > 3.2) car.events.push({ t: 'duro', v: vs }); else car.events.push({ t: 'land', v: vs, soft: true });
     V[1] = sl * v + vs * 0.22; car.y = f + 0.03; V[0] *= 0.97; V[2] *= 0.97; return;
   }
   car.fly = car.air = false; car.y = f; A.gy = f; car.vy = 0; car.u = V[0] * hx + V[2] * hz; car.v = 0; A.nose = Math.max(0, Math.min(P.as, nose)); car.bank = 0; A.W = [0, 0, 0]; A.n = 1;
-  if (A.lev < 0.4) A.lev = 0;   // toccato col motore quasi al minimo: manetta giù, non riparte
+  if (A.lev < 0.4 || A.solo) A.lev = 0;   // toccato col motore quasi al minimo: manetta giù, non riparte
   car.events.push(A.wet ? { t: 'splashdown', v: car.u } : { t: 'land', v: vs, u: car.u });
 }
 
@@ -326,10 +313,10 @@ function touchdown(car, A, P, f, v) {
 function heliStep(car, A, P, dt, thr, brk, pw) {
   const w = car.w, F = A.F, U = A.U, V = A.V, I = A.st;
   A.off = A.off || !!car.sink; const on = !A.off && pw > 0 && (car.fly || thr > 0.05 || A.on); if (thr > 0.05) A.on = 1;
-  A.spool = clamp(A.spool + (on && !A.solo ? dt / P.sp : -dt / 6), 0, 1); A.eng += ((car.fly ? 0.55 + thr * 0.45 : A.spool * 0.3) - A.eng) * Math.min(1, dt * 3); A.lev = thr; A.gear = 1;
+  A.spool = clamp(A.spool + (on && !(A.solo && (A.solo.posa || A.solo.rotto)) ? dt / P.sp : -dt / 6), 0, 1); A.eng += ((car.fly ? 0.55 + thr * 0.45 : A.spool * 0.3) - A.eng) * Math.min(1, dt * 3); A.lev = thr; A.gear = 1;
   if (car.sink) return;
   if (!car.fly) {   // posato: sta fermo, segue il pendio; parte quando il rotore è a regime
-    const g = under(car, A, car.x, car.z, car.y + 0.4), c = 1.2, hs = (dx, dz) => (A.roof ? g : w.surfaceAt(car.x + dx, car.z + dz, car.y + 0.4)), fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+    const g = under(car, A, car.x, car.z, car.y), c = 1.2, hs = (dx, dz) => (A.roof ? g : w.surfaceAt(car.x + dx, car.z + dz, car.y + 0.4)), fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
     if (A.wet && w.groundAt(car.x, car.z) < ACQUA) { car.sink = 0.01; A.off = true; car.events.push({ t: 'crash', v: 4, how: 'mare', soft: true }); return; }
     const pt = Math.atan2(hs(fx * c, fz * c) - hs(-fx * c, -fz * c), 2 * c), rl = Math.atan2(hs(-fz * c, fx * c) - hs(fz * c, -fx * c), 2 * c), k = Math.min(1, dt * 8);
     car.pitch += (pt - car.pitch) * k; car.bodyRoll += (-rl - car.bodyRoll) * k; car.y += (g - car.y) * Math.min(1, dt * 14); if (car.y < g) car.y = g; car.u = car.v = car.r = car.vy = 0; A.h = 0; A.vsi = 0; A.n = 1; A.stall = 0; V[0] = V[1] = V[2] = 0;
@@ -337,10 +324,10 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
     if (A.spool > 0.92 && thr > 0.15 && pw > 0.5) { car.fly = car.air = true; car.y = g + 0.04; V[1] = 0.5; A.flying = 0; car.events.push({ t: 'takeoff' }); }
     return;
   }
-  A.flying += dt;
+  A.flying += dt; const y0 = car.y; tieni(car, A);
   const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), floor = under(car, A, car.x, car.z, car.y), h = car.y - floor, vf = V[0] * sy + V[2] * cy, vl = V[0] * cy - V[2] * sy, vh = Math.hypot(V[0], V[2]); A.h = h; A.vsi = V[1];
   const edge = edgeOf(car, A, P, Math.max(vh, 1), [V[0] / Math.max(1, vh), 0, V[2] / Math.max(1, vh)]), free = A.free && !edge && !A.solo;
-  let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } if (A.solo) { const q = h > 6 ? 1 : 0; x = 0.5 * q; y = 0.15 * q; z = 0; }   // senza pilota: gira largo e scende, vicino a terra si ferma e si posa (prima strisciava sui pattini per sempre, gt59)
+  let x = I.r, y = -I.p, z = I.y; if (edge) { x = edge * 0.9; y = Math.max(0.45, y); z = 0; } const so = A.solo; if (so) { so.t += dt; x = y = z = 0; if (!so.posa) { const q = sst(1.5, 7, so.t); y = Math.sign(so.vf) * (Math.abs(so.vf) / (so.vf < 0 ? P.vb : P.vmax)) ** 0.8 * (1 - 0.3 * q); x = so.lato * 0.55 * q; } }   // senza pilota tiene la corsa che aveva, poi piega da una parte e viene giù sempre più in fretta; chi salta giù quasi da fermo lo lascia posarsi
  
   // velocità chiesta nel sistema del velivolo: avanti, di lato; e imbardata
   const cur = (q) => Math.sign(q) * Math.abs(q) ** 1.25; let fwd = y >= 0 ? cur(y) * P.vmax : cur(y) * P.vb, lat, yaw;
@@ -354,9 +341,9 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   // salire e scendere
   const lift = pw > 0.5 ? 1 : pw > 0 ? 0.45 : 0; let vT = thr * P.su - brk * P.giu; if (car.y > P.cei - 60) vT = Math.min(vT, clamp((P.cei - car.y) * 0.1, -3, P.su));
   if (!lift) vT = -6.5 - (h < 12 ? 0 : 1.5); else if (lift < 1) vT = Math.min(vT, 1.2) - 1.6;   // motore andato: autorotazione; motore zoppo: scende piano
-  const gm = -(h * (free ? 1.1 : 0.7) + (lift ? 0.55 : 1.8)); if (vT < gm) vT = gm;   // vicino a terra il cuscino d'aria rallenta la discesa
+  const gm = -(h * (free ? 1.1 : 0.7) + (lift ? 0.55 : 1.8)); if (vT < gm && !(so && !so.posa)) vT = gm;   // vicino a terra il cuscino d'aria rallenta la discesa
   if (edge && !A.solo && lift === 1 && h < 40) vT = Math.max(vT, 1.5);   // al bordo del mondo gira da sé: intanto non scende
-  if (A.solo) vT = Math.min(vT, -3.5);
+  if (so) vT = so.posa ? Math.min(vT, -3.5) : mix(Math.min(0, Math.sin(so.gam) * 30), -11, sst(1, 9, so.t));
   const az = clamp((vT - V[1]) * 1.7, -6, 6);
   // assetto: il disco si inclina dove deve spingere
   const wx = sy * (af + air) + cy * al, wz = cy * (af + air) - sy * al, uT = norm([wx, G + az * 0.4, wz]), tl = Math.min(1, dt * P.ar);
@@ -368,79 +355,90 @@ function heliStep(car, A, P, dt, thr, brk, pw) {
   if (vh < 0.6 && !fwd && !lat) { V[0] *= 1 - Math.min(1, dt * 1.5); V[2] *= 1 - Math.min(1, dt * 1.5); }
   A.n = T * U[1] / G; car.x += V[0] * dt; car.y += V[1] * dt; car.z += V[2] * dt; hold(car, A);
   pose(car, A); car.u = V[0] * Math.sin(car.yaw) + V[2] * Math.cos(car.yaw); car.v = V[0] * Math.cos(car.yaw) - V[2] * Math.sin(car.yaw); car.vy = V[1]; car.r = A.W[2] + wob;
-  if (hitWorld(car, A, P, dt)) return;
-  const f2 = under(car, A, car.x, car.z, car.y + 1); if (car.y > f2) return;
+  A.sopraY = -1e9; A.sopraV = 0; if (urtaInVolo(car, A, P, dt)) return;
+  const f2 = under(car, A, car.x, car.z, Math.max(y0, car.y)); if (car.y > f2 && !(A.sopra && Math.abs(A.sopraY - f2) < 0.3 && V[1] < 0)) { if (A.sopra) rimbalza(car, A, P, Math.hypot(V[0], V[1], V[2])); return; }
   const vs = -V[1], hv = Math.hypot(V[0], V[2]), tilt = Math.acos(clamp(U[1], -1, 1));
-  if (A.wet && w.groundAt(car.x, car.z) < ACQUA) { car.y = 0; car.fly = car.air = false; car.sink = 0.01; A.off = true; car.u = car.v = 0; V[0] = V[1] = V[2] = 0; car.events.push({ t: 'crash', v: Math.max(4, vs, hv), how: 'mare', soft: vs < 6 && hv < 12 }); return; }
-  const c = 1.4, e = w.surfaceAt(car.x + sy * c, car.z + cy * c, f2 + 1.5), e2 = w.surfaceAt(car.x - sy * c, car.z - cy * c, f2 + 1.5), steep = A.roof ? (A.roof.yr ?? A.roof.y1) - A.roof.y1 > 1.2 : Math.abs(e - e2) / (2 * c) > 0.45;
-  if (vs > 7.5 || tilt > 0.6 || hv > 16 || steep) { car.y = f2; car.fly = car.air = false; car.u = car.v = 0; car.events.push({ t: 'crash', v: Math.max(vs, hv, 9), how: 'terra' }); V[0] = V[1] = V[2] = 0; return; }
+  if (A.wet && w.groundAt(car.x, car.z) < ACQUA) { car.y = 0; car.fly = car.air = false; car.sink = 0.01; A.off = true; car.u = car.v = 0; V[0] = V[1] = V[2] = 0; car.events.push({ t: 'crash', v: Math.max(4, vs, hv), how: 'mare', soft: vs < 6 && hv < 12 && !(A.solo && !A.solo.posa) }); return; }
+  const c = 1.4, e = w.surfaceAt(car.x + sy * c, car.z + cy * c, f2 + 0.4, 0.85), e2 = w.surfaceAt(car.x - sy * c, car.z - cy * c, f2 + 0.4, 0.85), steep = A.roof ? (A.roof.yr ?? A.roof.y1) - A.roof.y1 > 1.2 : Math.abs(e - e2) / (2 * c) > 0.45;
+  if (vs > 7.5 || tilt > 0.6 || hv > 16 || steep || (A.solo && !A.solo.posa && (vs > 2 || hv > 3))) { car.y = f2; car.fly = car.air = false; car.u = car.v = 0; car.events.push({ t: 'crash', v: Math.max(vs, hv, 9), how: 'terra' }); V[0] = V[1] = V[2] = 0; return; }
   if (hv > 2.2 && thr + Math.abs(y) > 0.1 || hv > 4) { car.y = f2 + 0.02; V[1] = Math.max(0.2, vs * 0.2); V[0] *= 1 - 2 * dt; V[2] *= 1 - 2 * dt; if (vs > 3) car.events.push({ t: 'duro', v: vs }); return; }   // struscia coi pattini
   if (thr > 0.15 && lift) { car.y = f2 + 0.02; V[1] = 0.3; return; }
   car.y = f2; car.fly = car.air = false; car.u = car.v = 0; V[0] = V[1] = V[2] = 0; if (vs > 3.4) car.events.push({ t: 'duro', v: vs }); car.events.push({ t: 'land', v: vs });
 }
 
-// ================================================================ urti in volo
-// il punto (x, y, z), largo r, tocca qualcosa? Rende { nx, nz, small } (small: albero o palo, non un muro) o null
-function touch(car, A, x, y, z, r) {
-  for (const c of A.near) {
-    if (c.b && c.b.dead || c.w && c.w.dead) continue;
-    if (c.r) {
-      if (c.y1 === undefined || y - r > (c.yr ?? c.y1) || (c.y0 !== undefined && y + r < c.y0 - 2) || (c.bb && (x < c.bb[0] - r || x > c.bb[2] + r || z < c.bb[1] - r || z > c.bb[3] + r))) continue;
-      const q = inRing(x, z, c.r), [d, bx, bz] = ringDist(x, z, c.r); if (!q && d > r) continue;
-      const s = q ? -1 : 1, l = d || 1; return { nx: s * (x - bx) / l, nz: s * (z - bz) / l, pen: q ? d + r : r - d, top: c.y1, c };
-    }
-    if (c.c) {
-      const g = c.y0 ?? (c.y0 = car.w.groundAt(c.c[0], c.c[1])), tree = c.b && c.b.mode === 'topple', H = c.y1 !== undefined ? c.y1 - g : c.b ? (c.b.car ? 1.6 : tree ? Math.max(1.5, c.b.len) : 1.6) : c.veh ? 1.8 : 9; if (y - r > g + H || y + r < g) continue;
-      const dx = x - c.c[0], dz = z - c.c[1], d = Math.hypot(dx, dz), crown = tree && c.b.len > 3.5 && c.c[2] > 0.26 && y - g > 2 ? c.b.len * 0.24 : 0; if (d > r + c.c[2] + crown) continue;
-      return { nx: dx / (d || 1), nz: dz / (d || 1), small: !!c.b && !c.b.car, crown: d > r + c.c[2] + 0.35, pen: r + c.c[2] - d, c };
-    }
-    if (c.seg) {
-      if (c.tun || y - r > c.y + 1.15 || y + r < c.y - 0.9) continue; const s = c.seg, dx = s[2] - s[0], dz = s[3] - s[1], t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = x - s[0] - dx * t, pz = z - s[1] - dz * t, d = Math.hypot(px, pz); if (d > r) continue;
-      return { nx: px / (d || 1), nz: pz / (d || 1), small: !!c.w, pen: r - d, c };
-    }
-  }
-  return null;
+// ================================================================ urti (gt71): la forma vera contro quello che si vede (js/contatto.js)
+// Si urta quando si tocca, non prima: fra l'ala e il muro può esserci un palmo d'aria. Niente si attraversa: conta tutto il volume spazzato nel passo.
+const POSA = new Float64Array(12);   // la posa di prima del passo: era libera, ci si torna quando si struscia
+const tieni = (car, A) => { const Q = POSA; Q[0] = car.x; Q[1] = car.y; Q[2] = car.z; Q[3] = A.F[0]; Q[4] = A.F[1]; Q[5] = A.F[2]; Q[6] = A.U[0]; Q[7] = A.U[1]; Q[8] = A.U[2]; Q[9] = car.yaw; Q[10] = car.pitch; Q[11] = car.bodyRoll; };
+// torna alla posa libera di prima, scostandosi di un paio di centimetri lungo la normale se lì non si tocca altro
+function indietro(car, A, P, t, m) {
+  const Q = POSA; car.x = Q[0]; car.y = Q[1]; car.z = Q[2]; for (let i = 0; i < 3; i++) { A.F[i] = Q[3 + i]; A.U[i] = Q[6 + i]; } car.yaw = Q[9]; car.pitch = Q[10]; car.bodyRoll = Q[11]; car.bank = -car.bodyRoll;
+  const nx = t.nx, ny = t.ny, nz = t.nz; car.x += nx * m; car.y += ny * m; car.z += nz * m; if (tocca(car, A, P.k, 0)) { car.x -= nx * m; car.y -= ny * m; car.z -= nz * m; tocca(car, A, P.k, 0); }
 }
-// i punti che possono urtare: [avanti, su, a sinistra, raggio, parte]
-function points(P) {
-  if (P.pts) return P.pts; const L = P.len / 2, h = P.span / 2, m = P.up * 0.42, W = [];
-  if (P.heli) { W.push([L * 0.5, P.up * 0.35, 0, 0.9, 'muso'], [-L * 0.95, P.up * 0.6, 0, 0.4, 'coda'], [0, P.up * 0.4, 0, 1.1, 'corpo']); for (let i = 0; i < 8; i++) W.push([Math.cos(i * Math.PI / 4) * P.ro, P.hr, Math.sin(i * Math.PI / 4) * P.ro, 0.15, 'rotore']); }
-  else W.push([L, m, 0, 0.5, 'muso'], [-L * 0.95, P.up * 0.55, 0, 0.4, 'coda'], [0, m, 0, 0.7, 'corpo'], [0, m, h * 0.98, 0.25, 'ala'], [0, m, -h * 0.98, 0.25, 'ala'], [0, m, h * 0.55, 0.3, 'ala'], [0, m, -h * 0.55, 0.3, 'ala']);
-  return (P.pts = W);
+const COPIA = { nx: 0, ny: 0, nz: 0, vn: 0, x: 0, y: 0, z: 0, lx: 0, lz: 0, chi: 0, gia: false }, copia = (t) => { for (const k in COPIA) COPIA[k] = t[k]; return COPIA; };   // i contatti si riscrivono a ogni prova
+const latoDi = (t) => (t.lx > 0.4 ? 1 : t.lx < -0.4 ? -1 : 0);   // da che parte del velivolo: 1 a sinistra
+const botta = (car, t, v, rot) => car.events.push({ t: 'hit', v, o: t.lz, nx: t.nx, nz: t.nz, rad: 1, c: null, rot, px: t.x, py: t.y, pz: t.z });
+function schiantaInVolo(car, A, P, v, how, t) {
+  if (t) t = copia(t);
+  if (P.heli && A.h > 3 && how !== 'mare') { const V = A.V, k = t ? 4 : -0.25; V[0] = (t ? t.nx : V[0]) * k; V[2] = (t ? t.nz : V[2]) * k; V[1] = Math.min(V[1], 0); }   // l'elicottero in quota rimbalza e resta in aria: rotto continua zoppo, scoppiato viene giù (senza, compariva a terra di colpo, gt59)
+  else { car.fly = car.air = false; A.V[0] = A.V[1] = A.V[2] = 0; car.u *= 0.1; car.v = 0; A.lev = A.eng = 0; }
+  if (t) indietro(car, A, P, t, 0.03); car.events.push({ t: 'crash', v: Math.max(9, v), how, x: t ? t.x : car.x, z: t ? t.z : car.z }); return true;
 }
-function hitWorld(car, A, P, dt) {
-  const V = A.V, v = Math.hypot(V[0], V[1], V[2]), L = leftOf(A), F = A.F, U = A.U; A.hitCD = Math.max(0, (A.hitCD || 0) - dt);
-  const crash = (how, x, z, q) => {
-    if (P.heli && A.h > 3 && how !== 'mare') { const k = q ? 4 : -0.25; V[0] = (q ? q.nx : V[0]) * k; V[2] = (q ? q.nz : V[2]) * k; V[1] = Math.min(V[1], 0); }   // l'elicottero in quota rimbalza e resta in aria: rotto continua zoppo, scoppiato viene giù (senza, compariva a terra di colpo, gt59)
-    else { car.fly = car.air = false; A.V = [0, 0, 0]; car.u *= 0.1; car.v = 0; A.lev = A.eng = 0; }
-    car.events.push({ t: 'crash', v: Math.max(9, v), how, x, z }); return true;
-  };
-  const far = !A.near.length && car.w.farHit && A.h < 90;
-  if (!A.near.length && !far && !A.cavi && A.h > 3) return false;
-  for (const [f, u, l, r, part] of points(P)) {
-    const x = car.x + F[0] * f + U[0] * u + L[0] * l, y = car.y + F[1] * f + U[1] * u + L[1] * l, z = car.z + F[2] * f + U[2] * u + L[2] * l;
-    // il monte: muso o ala che affondano nel terreno
-    if (part !== 'corpo') { const g = car.w.surfaceAt(x, z, car.y + 1.5); if (y + r * 0.3 < g && !(A.flying < 1.5 && part !== 'muso')) { if (v > 11 || part === 'rotore') { if (part === 'ala' && y > g - 1.1 && v < P.vs * 1.5) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[0] = Math.sign(l) * 0.8; continue; } return crash(g < ACQUA ? 'mare' : 'terra', x, z); } } }
-    if (A.cavi) for (const c of A.cavi) if (cavo(c, x, y, z, r + 0.15)) return crash('cavi', x, z);
-    let q = touch(car, A, x, y, z, r); if (!q && far && car.w.farHit(x, y - r, z)) return crash('palazzo', x, z); if (!q) continue;
-    const vn = -(V[0] * q.nx + V[2] * q.nz);
-    if (part === 'rotore') { if (q.small && q.crown) { if (!A.hitCD) { A.hitCD = 0.35; car.events.push({ t: 'hit', v: 5, o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null, rot: true }); } V[0] += q.nx * 1.2; V[2] += q.nz * 1.2; continue; } if (vn > 13) return crash('palazzo', x, z, q); if (!A.hitCD) { A.hitCD = 0.4; A.W[2] += (l > 0 ? 1 : -1) * 0.8; car.events.push({ t: 'hit', v: 11, o: 0, nx: q.nx, nz: q.nz, rad: 1, c: null, rot: true }); } if (vn > -3) { V[0] += q.nx * (vn + 3); V[2] += q.nz * (vn + 3); } if (q.c.b && !q.c.b.car) car.w.smash && car.w.smash(q.c.b, V[0], V[2]); continue; }
-    if (q.small) {   // rami, pali, siepi: si va via col danno, e forte col tronco contro è la fine
-      if (!q.crown && v > 30 && part !== 'ala' && q.c.b && q.c.b.mass > 0.055) return crash('albero', x, z);
-      if (q.c.b) car.w.smash && car.w.smash(q.c.b, V[0], V[2], car.x, car.z); else if (q.c.w && car.w.smashWall) car.w.smashWall(q.c, V[0], V[2]);
-      if (!A.hitCD) { A.hitCD = 0.3; car.events.push({ t: 'hit', v: clamp(v * (q.crown ? 0.2 : 0.4), 3, 16), o: f, nx: q.nx, nz: q.nz, rad: 1, c: null }); }
-      const k = q.crown ? 0.96 : part === 'ala' ? 0.95 : 0.85; V[0] *= k; V[2] *= k; if (part === 'ala') { A.W[0] += -Math.sign(l) * 0.5; A.W[2] += -Math.sign(l) * 0.3; } continue;
+// true: schiantato
+function urtaInVolo(car, A, P, dt) {
+  const V = A.V, v = Math.hypot(V[0], V[1], V[2]), F = A.F, U = A.U, w = car.w; A.hitCD = Math.max(0, (A.hitCD || 0) - dt); A.sopra = 0;
+  // il monte e l'acqua: muso, ali, coda, pale che affondano
+  if (A.h < 60) { const lx = U[1] * F[2] - U[2] * F[1], ly = U[2] * F[0] - U[0] * F[2], lz = U[0] * F[1] - U[1] * F[0]; for (const p of sagoma(P.k).punte) {
+    const f = p[0], u = p[1], l = p[2], part = p[3], x = car.x + F[0] * f + U[0] * u + lx * l, y = car.y + F[1] * f + U[1] * u + ly * l, z = car.z + F[2] * f + U[2] * u + lz * l; if (part === 'rotore' && A.spool < 0.05) continue;
+    let g = w.surfaceAt(x, z, y - 0.5, 0.85); const mare = g < ACQUA; if (mare) g = P.float && part !== 'muso' ? -0.5 : 0; if (y >= g || (A.flying < 1.5 && part !== 'muso')) continue;
+    if (v > 11 || part === 'rotore' || A.solo) { if (part === 'ala' && !A.solo && y > g - 1.1 && v < P.vs * 1.5) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[0] = Math.sign(l) * 0.8; continue; } A.V[1] = Math.max(0, V[1]); return schiantaInVolo(car, A, P, v, mare ? 'mare' : 'terra', null); }
+  } }
+  const n = tocca(car, A, P.k, dt); if (!n) return false; const Z = A.vic; let peggio = null, solo = !!A.solo;
+  for (let i = 0; i < n; i++) {
+    const t = Z.t[i], c = cheCosa(w, Z, t), che = c.t, chi = t.chi, ala = chi === ALA, l = latoDi(t); if (che === 'niente') continue;
+    if (che === 'cavo') return schiantaInVolo(car, A, P, v, 'cavi', null);
+    if (che === 'chioma' || che === 'albero' || che === 'palo' || che === 'muretto') {   // rami, pali, siepi: si va via col danno, e forte col tronco contro è la fine
+      if (c.c && c.c === A.giaUrtato && A.t - A.giaT < 0.2 && che !== 'chioma') continue;
+      const m = che === 'chioma' ? 0 : c.c && c.c.mass || 0.03; if (che === 'albero' && t.vn > 0 && v > (solo ? 14 : 30) && !ala && m > 0.055) return schiantaInVolo(car, A, P, v, 'albero', null);
+      if (chi === ROTORE && che !== 'chioma' && t.vn > 13 && m > 0.055) return schiantaInVolo(car, A, P, v, 'palazzo', t);
+      if (che === 'muretto') { if (w.smashWall) w.smashWall(c.c, V[0], V[2]); } else if (che !== 'chioma' && c.c && w.smash) { A.giaUrtato = c.c; A.giaT = A.t; w.smash(c.c, V[0], V[2], car.x, car.z); }
+      if (!A.hitCD) { A.hitCD = 0.3; botta(car, t, chi === ROTORE ? 5 : clamp(v * (m ? 0.4 : 0.2), 3, 16), chi === ROTORE); }
+      if (A.frenoT !== A.t) { A.frenoT = A.t; const k = Math.pow(che === 'chioma' ? 0.96 : ala ? 0.95 : 0.85, dt * 120); V[0] *= k; V[2] *= k; if (ala) { A.W[0] -= l * 0.5 * dt * 120; A.W[2] -= l * 0.3 * dt * 120; } } continue;
     }
-    // contro un muro ci si schianta; a sfiorarlo di striscio si perde vernice, non la vita
-    if (vn > (P.heli ? 7 : part === 'ala' ? 5 : 3.5)) return crash('palazzo', x, z, q);
-    car.x += q.nx * Math.min(q.pen, 0.6); car.z += q.nz * Math.min(q.pen, 0.6); if (vn > 0) { V[0] += q.nx * vn * 1.3; V[2] += q.nz * vn * 1.3; if ((vn > 1.5 || v > 15) && !A.hitCD) { A.hitCD = 0.3; car.events.push({ t: 'hit', v: Math.max(vn * 1.6, Math.min(9, v * 0.12)), o: f, nx: q.nx, nz: q.nz, rad: 1, c: null }); } }
+    // le ruote su un piano: ci pensa chi posa il velivolo; un gradino basso si salta
+    if ((chi === RUOTE || chi === CARRELLO) && ((t.piano > 0.85 && t.ny > 0.3) || t.alto < car.y + 0.35)) { if (t.piano > 0.85 && t.alto > (A.sopraY ?? -1e9)) { A.sopra = 1; A.sopraY = t.alto; } if (t.vn > A.sopraV) A.sopraV = t.vn; continue; }
+    if (t.gia && t.vn < 1 && chi !== ROTORE) continue; if (!peggio || t.vn > peggio.vn) peggio = t;
+    // contro un muro ci si schianta; a sfiorarlo di striscio si perde vernice, non la vita. Senza pilota nessuno rimedia
+    if (t.vn > (chi === ROTORE ? 13 : P.heli ? 7 : ala ? 5 : 3.5) || (solo && t.vn > 0.3 && !A.solo.posa)) return schiantaInVolo(car, A, P, v, 'palazzo', t);
   }
+  if (!peggio) return false; const t = copia(peggio), vn = Math.max(0, t.vn);
+  if (t.chi === ROTORE) { if (!A.hitCD) { A.hitCD = 0.4; A.W[2] += (latoDi(t) || 1) * 0.8; botta(car, t, 11, true); } if (!t.gia) indietro(car, A, P, t, 0.03); V[0] += t.nx * (vn + 3); V[2] += t.nz * (vn + 3); return false; }
+  if (!t.gia) indietro(car, A, P, t, 0.03); const k = -(V[0] * t.nx + V[1] * t.ny + V[2] * t.nz), q = Math.max(k, 0) * 1.3 + (t.gia ? 0.4 : 0.05); V[0] += t.nx * q; V[1] += t.ny * q; V[2] += t.nz * q;
+  if (t.chi === ALA) { A.W[0] *= -0.2; A.W[2] += latoDi(t) * (t.nx * F[0] + t.nz * F[2] < 0 ? 0.25 : -0.05); }   // l'ala che struscia resta indietro
+  if ((vn > 1.5 || v > 15) && !A.hitCD) { A.hitCD = 0.3; botta(car, t, Math.max(vn * 1.6, Math.min(9, v * 0.12))); }
   return false;
 }
-// una fune tesa fra due punti (js/fonti.js, 'C'): [k, xa, za, ya, xb, zb, yb, n, nx, nz]
-function cavo(c, x, y, z, r) {
-  const dx = c[4] - c[1], dy = c[6] - c[3], dz = c[5] - c[2], t = clamp(((x - c[1]) * dx + (y - c[3]) * dy + (z - c[2]) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1), w = Math.hypot(c[8] || 0, c[9] || 0) + r;
-  return Math.abs(y - c[3] - dy * t) < r && Math.hypot(x - c[1] - dx * t, z - c[2] - dz * t) < w;
+// a terra: gli stessi volumi contro muri, pali, muretti, veicoli. Piano ci si ferma e si gira via, ad andatura si va in pezzi
+function urtaATerra(car, A, P, dt) {
+  const v = Math.abs(car.u), w = car.w; A.hitCD = Math.max(0, (A.hitCD || 0) - dt); if (v < 0.02 && Math.abs(car.r) < 0.01) return false;
+  const n = tocca(car, A, P.k, dt, true); if (!n) return false; const Z = A.vic, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), sg = Math.sign(car.u); let peggio = null;
+  for (let i = 0; i < n; i++) {
+    const t = Z.t[i], c = cheCosa(w, Z, t), che = c.t, chi = t.chi, l = latoDi(t); if (che === 'cavo' || che === 'chioma' || che === 'niente') continue;
+    if ((chi === RUOTE || chi === CARRELLO) && (t.piano > 0.5 || t.alto < car.y + 0.4)) continue;   // cordoli e gradini: ci pensano le ruote
+    if (che === 'palo' || che === 'albero' || che === 'muretto') {   // alberelli, insegne, siepi: vanno giù e tirano il muso da quella parte
+      if (che === 'muretto') { if (w.smashWall) w.smashWall(c.c, fx * car.u, fz * car.u); } else if (c.c && w.smash) w.smash(c.c, fx * car.u, fz * car.u, t.x, t.z); const m = che === 'muretto' ? 0.02 : c.c.mass;
+      if (v > 4 && !A.hitCD) { A.hitCD = 0.25; botta(car, t, clamp(v * (che === 'muretto' ? 0.2 : 0.35), 2, 12)); } car.u *= 1 - Math.min(0.3, m * 1.5); if (che !== 'muretto') car.r += l * sg * Math.min(0.9, v * 0.05) * Math.min(1, Math.abs(t.lx) / 3); continue;
+    }
+    if (t.gia && t.vn < 0.3) continue; if (!peggio || t.vn > peggio.vn) peggio = t;
+  }
+  if (!peggio) return false; const t = copia(peggio), vn = t.vn, ala = t.chi === ALA; if (v > (ala ? 20 : 17) && vn > (ala ? 8 : 17) || A.solo && v > 9 && vn > 3) { schianta(car, A, v, 'palazzo'); return true; }
+  if (t.gia) { if (vn > 0) { car.x += t.nx * 0.03; car.z += t.nz * 0.03; } return false; }
+  const l = latoDi(t); indietro(car, A, P, t, 0.03); if (v > 2 && !A.hitCD) { A.hitCD = 0.25; botta(car, t, vn > 1 ? Math.min(16, v) : clamp(v * 0.3, 2, 7)); }
+  if (vn > 1 || vn > v * 0.5) { car.u *= -0.15; A.lev = 0; } else car.u *= 0.985; car.r = l * sg * Math.min(0.6, v * 0.1) * (ala ? 1 : 0.4); return false;
 }
-// resta senza pilota (chi si è lanciato): continua per la sua strada e piano piano va giù
-export function abbandona(car) { const A = voloOf(car); A.solo = { x: (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * 0.2), y: -0.25 - Math.random() * 0.2 }; A.lev = Math.min(A.lev, 0.35); }
+// resta senza pilota (chi si è lanciato, gt71): tiene manetta, rotta, salita o discesa e inclinazione che aveva, quindi va dove era puntato; dopo un po',
+// senza nessuno che lo corregga, il muso scende e un'ala cala: prima o poi viene giù sempre. Un elicottero da cui si salta a terra quasi fermo si posa da sé
+export function abbandona(car, rotto) {
+  const A = voloOf(car), V = A.V, v = Math.hypot(V[0], V[1], V[2]), P = car.S.volo, L1 = A.U[2] * A.F[0] - A.U[0] * A.F[2], bank = clamp(Math.atan2(L1, A.U[1]), -1.4, 1.4);
+  A.solo = { t: rotto ? 60 : 0, gam: v > 3 ? Math.asin(clamp(V[1] / v, -1, 1)) : 0, bank, lato: bank ? Math.sign(bank) : car.x & 1 ? 1 : -1, vf: car.u, posa: !rotto && P.heli && A.h < 7 && v < 5, rotto: !!rotto }; if (rotto) A.lev = 0; A.st.p = A.st.r = A.st.y = 0;
+}

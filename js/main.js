@@ -292,8 +292,8 @@ const vehCircles = (veh) => { const o = {}; Car.prototype.setSpec.call(o, specOf
 function parkAt(M, x, y, z, yaw) {   // mette un modello fermo in un punto e ne restituisce la scheda con gli ingombri
   const v = VEHICLES[M.veh], fx = Math.sin(yaw), fz = Math.cos(yaw);
   M.group.position.set(x, y + 0.02 + (M.rideY || 0), z); M.group.rotation.set(0, yaw, 0); for (const w of M.wheels) { if (w.spin.position) w.spin.position.y = 0; if (w.front) w.steer.rotation.y = 0; } M.night(0); M.lamps(false, false); M.siren(0); neonLevel(M, 0);
-  return { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
-    coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) };
+  const o = { M, x, y, z, yaw, L: v.L, W: v.W, m: v.m, I: inertia(v.m, v.L, v.W) * 1.1, vx: 0, vz: 0, w: 0, prev: { x, z, yaw }, mine: true, born: ST.t,
+    coll: vehCircles(M.veh).map(([q, r]) => ({ c: [x + fx * q, z + fz * q, r], y0: y, veh: true, q })) }; for (const c of o.coll) c.o = o; return o;   // di chi è l'ingombro (gt71, js/contatto.js)
 }
 const posa = (o) => { if (!isSea(o.M.veh) && !isTerra(o.M.veh)) placeLeft(o); };   // (gt60) appena comparso segue già la pendenza: restava in bolla finché non lo si urtava
 function dropLeft(o, keepModel = false) {
@@ -303,6 +303,7 @@ function dropLeft(o, keepModel = false) {
 function leaveBehind() {   // il veicolo attuale resta dov'è, fermo e solido; ne tengo quattro (la Maestrale sempre)
   if (ST.siren) sirenOff();   // cambiando veicolo dal garage la sirena non resta a suonare (gt58)
   if (NOW.gone) return;   // consegnato al Ricettatore: non c'è più
+  if (VOL.continua()) return;   // (gt71) ci si è lanciati e vola ancora: va per la sua strada finché non si schianta
   if (car.S.volo && car.fly) { NOW.gone = NOW.dead = true; scene.remove(NOW.group); freeCarMat(NOW.mat); if (NOW.dmg) NOW.dmg.dispose(); return; }   // (gt59 velivoli) ancora in volo (ci si è lanciati, o si cambia posto): non resta appeso in cielo, torna al suo posto
   const o = parkAt(NOW, car.x, car.y, car.z, car.yaw); world.dyn.push(...o.coll); LEFT.push(o); if (isTerra(NOW.veh) ? !car.fly : !isSea(NOW.veh) && !car.air) placeLeft(o);
   if (CORSA.on) CORSA.passa(o);   // (gt63) lasciato mentre rotolava ancora da solo: continua
@@ -503,8 +504,8 @@ const _ev = new THREE.Vector3(), _fv = new THREE.Vector3();
 function carHitDamage(e) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), Xn = e.nx * fz - e.nz * fx, Fn = e.nx * fx + e.nz * fz;
   // punto d'urto sul bordo del cerchio colpito, nel mondo
-  const lx = -e.rad * Xn, lz = e.o - e.rad * Fn, px = car.x + fz * lx + fx * lz, pz = car.z - fx * lx + fz * lz;
-  if (e.t === 'hit') { SPINTA.dai(e.nx * e.v, e.nz * e.v, SCOSSE()); if (e.v > 7) FX3.sparks(px, car.y + 0.6, pz, Math.min(24, Math.round(e.v)), car.u * fx * 0.3, car.u * fz * 0.3); hurtMe(px, pz, e.nx, e.nz, crashHp(e.v, NOW.veh)); if (NOW.two && e.v > 6) fallOff(e.v / 14); }
+  const lx = -e.rad * Xn, lz = e.o - e.rad * Fn, px = e.px ?? car.x + fz * lx + fx * lz, pz = e.pz ?? car.z - fx * lx + fz * lz;   // px, py, pz: il punto vero (velivoli, gt71)
+  if (e.t === 'hit') { SPINTA.dai(e.nx * e.v, e.nz * e.v, SCOSSE()); if (e.v > 7) FX3.sparks(px, e.py ?? car.y + 0.6, pz, Math.min(24, Math.round(e.v)), car.u * fx * 0.3, car.u * fz * 0.3); hurtMe(px, pz, e.nx, e.nz, crashHp(e.v, NOW.veh)); if (NOW.two && e.v > 6) fallOff(e.v / 14); }
   else if (e.t === 'smash' && e.m >= 0.05) hurtMe(px, pz, e.nx, e.nz, 22 * e.m * Math.max(0, e.v - 3) ** 1.3 * robust(VEHICLES[NOW.veh]));
 }
 // tutto ciò che può bruciare: il mio veicolo, quelli lasciati in giro, quelli del traffico
@@ -513,6 +514,7 @@ function burnables() {
   if (NOW.dmg) L.push({ M: NOW, x: car.x, y: car.y, z: car.z, me: true });
   for (const o of LEFT) if (o.M.dmg) L.push({ M: o.M, x: o.x, y: o.y, z: o.z, o });
   for (const c of traffic.cars) if (c.dmg && !c.dead && c.own) L.push({ M: c.own, x: c.x, y: c.y, z: c.z, c });
+  for (const g of VOL.vaganti) if (g.M.dmg) L.push({ M: g.M, x: g.car.x, y: g.car.y, z: g.car.z, g });   // velivoli rimasti senza pilota (gt71)
   return L;
 }
 let fireLvl = 0;
@@ -522,12 +524,12 @@ function updateDamage(dt) {
   let near = 0;
   for (const c of traffic.cars) if (c.flip && !c.burn && !c.wreck && !c.dead) { const M = traffic.promote(c, true); if (M) { c.dmg = dmgOf(M); c.dmg.hp = Math.min(c.dmg.hp, HP.FIRE); } }   // ribaltata: prende fuoco
   for (const b of burnables()) {
-    const D = b.M.dmg, d = Math.hypot(b.x - camPos.x, b.z - camPos.z), see = d < 110;
+    const D = b.M.dmg, d = Math.hypot(b.x - camPos.x, b.z - camPos.z), relitto = D.dead && !!VEHICLES[b.M.veh].volo, see = d < (relitto ? 1400 : 110);   // la colonna di fumo di un velivolo caduto si vede da lontano (gt71)
     // le auto del traffico che prendono fuoco si fermano e chi guida scappa
     if (b.c && !b.c.burn && D.hp <= HP.FIRE) { const c = b.c; c.burn = true; traffic.freeze(c); c.stall = true; if (!c.fled) { c.fled = true; flee(c); } }
     { const S = D.takeShatter(); if (S) { audio.glass(volAt(b.x, b.z, 60)); if (see) for (const q of S) { q.m.updateWorldMatrix(true, false); _ev.set(...q.c).applyMatrix4(q.m.matrixWorld); const s = Math.sin(b.M.group.rotation.y), c = Math.cos(b.M.group.rotation.y); FX3.shards(_ev.x, _ev.y, _ev.z, q.dx * c + q.dz * s, q.dz * c - q.dx * s, q.k); } } }   // vetri appena rotti
     if (D.hp <= HP.FIRE && D.fireT < 0 && !D.dead) { D.fireT = 0; if (b.me && ST.mode === 'car') flash(car.fly ? 'Il motore è in fiamme: atterra o lanciati!' : 'Il motore è in fiamme: scendi subito!'); }
-    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); traffic.alarm(b.x, b.z, 18, 0.3); } if (D.fireT > (b.me && car.fly ? 20 : 6.5)) { explodeVehicle(b); continue; } }
+    if (D.fireT >= 0 && !D.dead) { D.fireT += dt; if ((D.alT = (D.alT || 0) - dt) <= 0) { D.alT = 1; crowd.alarm(b.x, b.z, 18, 0.7); traffic.alarm(b.x, b.z, 18, 0.3); } if (D.fireT > (b.me && car.fly || b.g && b.g.car.fly ? 20 : 6.5)) { explodeVehicle(b); continue; } }
     if (D.dead) D.smolder = (D.smolder || 0) + dt;
     if (D.fireT >= 0 && !D.dead && ST.mode === 'foot' && !LIFE.dead) { D.engineAt(_fv); if (Math.hypot(_fv.x - hero.x, _fv.z - hero.z) < 1.7 && Math.abs(_fv.y - hero.y) < 2.5) hurtHero(14 * dt, 'fire'); }   // troppo vicino alle fiamme ci si brucia
     if (!see) continue;
@@ -539,7 +541,7 @@ function updateDamage(dt) {
     const vx = b.me ? Math.sin(car.yaw) * car.u : 0, vz = b.me ? Math.cos(car.yaw) * car.u : 0;
     while (D.em > 1 / rate) {
       D.em -= 1 / rate; D.engineAt(_ev);
-      if (D.dead) FX3.smoke(_ev.x, _ev.y, _ev.z, true, 1.3, 0, 0);
+      if (D.dead) FX3.smoke(_ev.x, _ev.y, _ev.z, true, relitto ? 3 : 1.3, 0, 0);
       else if (D.fireT >= 0) { FX3.flame(_ev.x + (Math.random() - 0.5) * 0.6, _ev.y, _ev.z + (Math.random() - 0.5) * 0.6, 1 + Math.min(0.9, D.fireT / 3), vx, vz); if (Math.random() < 0.5) FX3.smoke(_ev.x, _ev.y + 0.6, _ev.z, true, 1.2, vx, vz); }
       else FX3.smoke(_ev.x, _ev.y, _ev.z, st, st === 1 ? 1.1 : st ? 0.9 : 0.7, vx, vz);
     }
@@ -553,12 +555,13 @@ function updateDamage(dt) {
 // scoppio di un veicolo in fiamme: palla di fuoco, onda d'urto che spinge e ammacca tutto attorno (senza catene:
 // chi viene colpito resta sotto la soglia del fuoco), il veicolo diventa un relitto annerito
 function explodeVehicle(b) {
-  if (SVI.fx.ferro && b.me) { b.M.dmg.fireT = -1; return; }   // indistruttibile (modalità sviluppatore)
+  const io = b.me ? car : b.g ? b.g.car : null;   // il corpo che vola (gt71: anche quello di un velivolo rimasto senza pilota)
+  if (SVI.fx.ferro && b.me && !(car.A && car.A.solo)) { b.M.dmg.fireT = -1; return; }   // indistruttibile (modalità sviluppatore)
   const D = b.M.dmg; D.char(); D.fireT = -1; D.smolder = 0; b.M.dead = true;
   const x = b.x, y = b.y, z = b.z;
   if (b.c) { const c = b.c; CABS.eject(c); c.wreck = true; traffic.launch(c, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 0.9); }
   if (b.o) { b.o.wreck = true; b.o.mine = false; b.o.vx += (Math.random() - 0.5) * 2; b.o.vz += (Math.random() - 0.5) * 2; b.o.w += (Math.random() - 0.5); }
-  if (b.me) { car.u *= 0.3; car.v *= 0.3; car.air = true; car.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(car.x, car.z) < -0.35 && !(car.fly && car.y > 3)) { car.sink = 0.01; car.fly = false; } if (car.S.volo) VOL.scoppiato(); }   // una barca (o l'idrovolante) che scoppia in mare affonda; in volo prima viene giù (js/velivoli.js)
+  if (io) { io.u *= 0.3; io.v *= 0.3; io.air = true; io.vy = 4.5; if (isSea(b.M.veh) && world.groundAt(io.x, io.z) < -0.35 && !(io.fly && io.y > 3)) { io.sink = 0.01; io.fly = false; } if (io.S.volo) VOL.scoppiato(io); }   // una barca (o l'idrovolante) che scoppia in mare affonda; in volo prima viene giù (js/velivoli.js)
   // la Maestrale bruciata resta un relitto: dal menu ne arriva una nuova (un modello nuovo, non quello bruciato)
   if (VEHICLES[b.M.veh].hero) newHeroCar();
   regSync(b.M);   // un veicolo registrato che scoppia: dal garage ne arriva uno nuovo
@@ -567,12 +570,12 @@ function explodeVehicle(b) {
 }
 // arm: scoppio di una granata o di un razzo ({ k, hit: cosa ha colpito }): i veicoli colpiti in pieno o a due passi saltano subito
 function explodeAt(x, y, z, src, arm) {
-  const dc = Math.hypot(x - camPos.x, z - camPos.z);
-  FX3.explode(x, y + (arm ? 0.3 : 0.7), z, arm ? 0.9 : 1); audio.boom(clamp(1.15 - dc / 140, 0, 1)); ST.shake = Math.max(ST.shake || 0, clamp(1.2 - dc / 40, 0, 1)); PAD.evento('scoppio', clamp(1.2 - dc / 40, 0, 1));
-  const R = 9, dir = (px, pz) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d, d]; };
+  const dc = Math.hypot(x - camPos.x, z - camPos.z), aer = src && VEHICLES[src.M.veh].volo ? (VEHICLES[src.M.veh].big ? 1.5 : 1) : 0, dl = Math.hypot(dc, y - camPos.y);   // aer: un velivolo, col serbatoio pieno: palla più grande, si sente fino a un chilometro e mezzo, e il botto arriva dopo il lampo (gt71)
+  FX3.explode(x, y + (arm ? 0.3 : 0.7), z, arm ? 0.9 : 1 + aer * 0.8); audio.boom(aer ? Math.max(clamp(1.15 - dl / 200, 0, 1), 0.55 * clamp(1 - dl / 1500, 0, 1) ** 1.5) : clamp(1.15 - dc / 140, 0, 1), aer && dl > 40 ? dl / 340 : 0); ST.shake = Math.max(ST.shake || 0, clamp(1.2 - dc / 40, 0, 1)); PAD.evento('scoppio', clamp(1.2 - dc / 40, 0, 1));
+  const R = 9 + 4 * aer, H = 4 + 3 * aer, dir = (px, pz) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz) || 1; return [dx / d, dz / d, d]; };
   // traffico
   for (const c of traffic.cars) {
-    if (c.dead || (src && c === src.c)) continue; const [dx, dz, d] = dir(c.x, c.z); if (d > R || Math.abs(c.y - y) > 4) continue;
+    if (c.dead || (src && c === src.c)) continue; const [dx, dz, d] = dir(c.x, c.z); if (d > R || Math.abs(c.y - y) > H) continue;
     const k = 1 - d / R; if (c.two && !c.fallen) bikeDown(c); traffic.freeze(c); if (c.free) { c.vx += dx * 9 * k * 1300 / c.m; c.vz += dz * 9 * k * 1300 / c.m; c.w += (Math.random() - 0.5) * 2 * k; }
     hurtTraffic(c, c.x - dx * c.W / 2, c.z - dz * c.W / 2, dx, dz, 420 * k, HP.FIRE + 15, 140 * k);   // uno scoppio vicino fa male, ma non fa scoppiare
   }
@@ -581,14 +584,14 @@ function explodeAt(x, y, z, src, arm) {
   near.length = 0; world.nearColliders(x, z, R, near);
   for (const q of near) if (q.b && !q.b.dead && q.b.car) looseParked(q.b);
   for (const o of LEFT) {
-    if (src && o === src.o) continue; const [dx, dz, d] = dir(o.x, o.z); if (d > R || Math.abs(o.y - y) > 4) continue;
+    if (src && o === src.o) continue; const [dx, dz, d] = dir(o.x, o.z); if (d > R || Math.abs(o.y - y) > H) continue;
     const k = 1 - d / R; o.vx += dx * 9 * k * 1300 / o.m; o.vz += dz * 9 * k * 1300 / o.m; o.w += (Math.random() - 0.5) * 2 * k;
     hurtModel(o.M, o.x, o.z, o.yaw, o.x - dx * o.W / 2, o.z - dz * o.W / 2, dx, dz, 420 * k, HP.FIRE + 15, 0, 0, 140 * k);
   }
   // la mia auto, se non è lei a scoppiare
   if (!(src && src.me)) {
     const [dx, dz, d] = dir(car.x, car.z);
-    if (d < R && Math.abs(car.y - y) < 4) {
+    if (d < R && Math.abs(car.y - y) < H) {
       const k = 1 - d / R, fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), px = dx * 8 * k * 1300 / car.S.m, pz = dz * 8 * k * 1300 / car.S.m;
       car.u += px * fx + pz * fz; car.v += px * fz - pz * fx; car.r += (Math.random() - 0.5) * 1.5 * k; if (k > 0.4) { car.air = true; car.vy = 3 * k; }
       const v = VEHICLES[NOW.veh]; hurtMe(car.x - dx * v.W / 2, car.z - dz * v.W / 2, dx, dz, 420 * k, HP.FIRE + 15, 140 * k); if (k > 0.25) fallOff(k);
@@ -597,13 +600,13 @@ function explodeAt(x, y, z, src, arm) {
   const dead = crowd.blast(x, y, z);   // i passanti vicini volano via, gli altri scappano
   if (arm) {
     G.st.downed = (G.st.downed || 0) + dead;
-    const H = arm.hit || {}; let direct = H.kind === 'veh' ? H.ref : null;
-    if (H.kind === 'parked') { const o = looseParked(H.ref.b); if (o) direct = { kind: 'left', ref: o }; }
+    const C = arm.hit || {}; let direct = C.kind === 'veh' ? C.ref : null;
+    if (C.kind === 'parked') { const o = looseParked(C.ref.b); if (o) direct = { kind: 'left', ref: o }; }
     if (direct) setAblaze(direct, x, z, true);
     for (const b of shotBoxes(_xb, x, z, 14)) if (b !== direct && (!direct || b.ref !== direct.ref) && Math.abs(b.y - y) < 3 && boxGap(b, x, z) < 2.2) setAblaze(b, x, z, true);
   }
   // a piedi: si finisce a terra
-  if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < 4) { if (BOARD.ph !== 'volo') knockDown(dx, dz, 1 - d / R); hurtHero(130 * (1 - d / R), 'boom'); } }
+  if (ST.mode === 'foot') { const [dx, dz, d] = dir(hero.x, hero.z); if (d < R * 0.9 && Math.abs(hero.y - y) < H) { if (BOARD.ph !== 'volo') knockDown(dx, dz, 1 - d / R); hurtHero(130 * (1 - d / R), 'boom'); } }
   // oggetti abbattibili
   for (const q of near) if (q.b && !q.b.dead && !q.b.car && q.c) { const [dx, dz, d] = dir(q.c[0], q.c[1]); if (d < R * 0.75) world.smash(q.b, dx * 12, dz * 12, x, z); }
 }
@@ -668,7 +671,7 @@ function boardVehicle(t) {
 // affondato o lasciato e poi tolto) e si è lontani dal posto
 function planeHome(dt) {
   const h = PLANE.home; if (!h || (PLANE.t -= dt) > 0) return; PLANE.t = 2;
-  const M = PLANE.M, here = M && ((NOW === M && !NOW.dead) || LEFT.some((o) => o.M === M && !o.wreck));
+  const M = PLANE.M, here = M && ((NOW === M && !NOW.dead) || LEFT.some((o) => o.M === M && !o.wreck) || VOL.vaganti.some((g) => g.M === M && !M.dead));
   if (here || (M && Math.hypot(camPos.x - h.x, camPos.z - h.z) < 500)) return;
   if (NOW !== PLANE.M && ST.mode === 'car' && isSea(NOW.veh) && Math.hypot(car.x - h.x, car.z - h.z) < 15) return;
   const P = vehModel(VEH.albatro, 0xf4f3ee); P.group.traverse((o) => { if (o.isMesh) o.castShadow = true; }); scene.add(P.group);
@@ -3378,7 +3381,7 @@ function frame(now) {
   for (const w of NOW.wheels) { if (!NOW.two && w.spin.position) w.spin.position.y = (w.front ? wF : wB) + (ferme ? 0 : w.steer.position.x * inR); else if (w.spin.position) w.spin.position.y = car.drive.nuova && !NOW.fallen ? -Math.sin(car.bodyPitch) * w.steer.position.z : 0; if (w.prop || car.S.volo) w.spin.rotation.x = car.wheelRot; else { const d = car.wheelRot - giroV[0] + (w.front ? 0 : car.rotR - giroV[1]); if (d) w.spin.rotation.x = (w.spin.rotation.x + passoVisto(d, passoMax(w.spin.geometry))) % (Math.PI * 2); } if (w.front) w.steer.rotation.y = car.steer * (NOW.two ? 0.5 : 1); }
   giroV[0] = car.wheelRot; giroV[1] = car.rotR;
   poseRider(dt); if (!ST.paused) { tuneFx(dt); gommeFx(dt); }
-  NOW.night(ST.mode === 'car' || CORSA.on ? luciMie() : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
+  NOW.night(ST.mode === 'car' || CORSA.on || (car.S.volo && car.fly) ? luciMie() : 0); neonLevel(NOW, NOW.dead || (ST.mode !== 'car' && !SV.st) ? 0 : SV.st ? 0.5 : 0.1 + 0.6 * DN.lamps);
   NOW.lamps(ST.mode === 'car' && (inp.brk > 0 && car.gear !== -1 || car.hand || car.reg > 0.08), car.gear === -1);   // reg: anche il recupero di un'elettrica accende gli stop (gt65)
   if (ST.siren) NOW.siren((ST.t * 2.4) % 1 + 0.001);
   // mondo

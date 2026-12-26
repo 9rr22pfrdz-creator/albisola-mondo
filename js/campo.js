@@ -120,6 +120,7 @@ export class Campi {
     this.vetri = glow(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 1.15);   // finestre e lampade: di sera si accendono
     const testi = [], riga = (t, bg, fg, k = 9.6) => { let i = testi.findIndex((q) => q[0] === t && q[1] === bg); if (i < 0) { i = testi.length; testi.push([t, bg, fg, k]); } return i; };
     for (const c of this.L) { c.R = { nome: riga(c.nome.toUpperCase(), '#3a7ba6', '#ffffff', 5.4 / 0.62), carb: riga('CARBURANTE AVIO', '#c9372c', '#ffffff', 8), vol: riga('UFFICIO VOLI', '', '#1f5f8a', 8), h: (c.hangar || []).map((h) => riga(h.nome, '', '#ffffff')) }; }
+    this.S = []; world.solidiVari = () => this.S;   // (gt71) quello che si vede e che chi vola urta: hangar, torri, piazzole
     this.testi = testi; this.testiMat = new Scritte(testi).mat;
     for (const c of this.L) this.ingombri(c);
   }
@@ -174,6 +175,7 @@ export class Campi {
     if (D.P.length) { O.D = D.mesh(this.solido); g.add(O.D); }
     for (const m of g.children) m.renderOrder = SUOLO;
     if (L.P.length) { O.luci = L.mesh(); this.scene.add(O.luci); O.mac = L.macchie(); if (O.mac) g.add(O.mac); }
+    for (const m of [mA, mV, O.D]) if (m) this.S.push(m.geometry); this.world.cambi++;
     if (c.manica) { O.sock = this.manica(c.manica); g.add(O.sock.m); }
     this.scene.add(g); return O;
   }
