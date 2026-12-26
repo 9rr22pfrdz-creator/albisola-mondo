@@ -64,12 +64,13 @@ function* daCatalogo(i) {
 function* daPezzi(H) {
   const G = H.group, inv = new THREE.Matrix4(), L = [], di = new Map(), M = new THREE.Matrix4(), v = new THREE.Vector3(), n3 = new THREE.Matrix3(), qui = (o) => { for (; o && o !== G; o = o.parent) if (!o.visible) return false; return true; };
   G.updateMatrixWorld(true); inv.copy(G.matrixWorld).invert(); for (const w of H.wheels) w.spin.traverse((o) => di.set(o, w));
-  G.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !qui(o) || !o.geometry.attributes.normal || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending) return; const w = di.get(o); if (w) { M.identity(); for (let q = o; q !== w.spin; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } M.premultiply(new THREE.Matrix4().makeTranslation(w.steer.position.x, w.steer.position.y, w.steer.position.z)); } else M.multiplyMatrices(inv, o.matrixWorld); L.push([o, M.clone(), w]); }); yield;
+  G.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !qui(o) || !o.geometry.attributes.normal || [].concat(o.material)[0].isShaderMaterial || o.material.blending === THREE.AdditiveBlending) return; const w = di.get(o); if (w) { M.identity(); for (let q = o; q !== w.spin; q = q.parent) { q.updateMatrix(); M.premultiply(q.matrix); } M.premultiply(new THREE.Matrix4().makeTranslation(w.steer.position.x, w.steer.position.y, w.steer.position.z)); } else M.multiplyMatrices(inv, o.matrixWorld); L.push([o, M.clone(), w]); }); yield;
   let nv = 0, ni = 0; for (const [o] of L) { nv += o.geometry.attributes.position.count; ni += o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; }
   const p = new Float32Array(nv * 3), n = new Float32Array(nv * 3), R = new Int16Array(nv * 4), t = new Float32Array(nv), I = new Uint32Array(ni); let a = 0, b = 0, z = 0;
   for (const [o, m, w] of L) {
-    const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, c = o.material.color, k = o.material === H.paint ? 1 : c ? CHIARO(c.r, c.g, c.b) : 0.5; n3.getNormalMatrix(m);
+    const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, ma = [].concat(o.material), tono = (q) => (q === H.paint ? 1 : q && q.color ? CHIARO(q.color.r, q.color.g, q.color.b) : 0.5), k = tono(ma[0]), I0 = g.index && g.index.array; n3.getNormalMatrix(m);
     for (let q = 0; q < P.count; q++) { v.fromBufferAttribute(P, q).applyMatrix4(m).toArray(p, (a + q) * 3); v.fromBufferAttribute(N, q).applyMatrix3(n3).normalize().toArray(n, (a + q) * 3); t[a + q] = k; if (w) { const S = w.steer.position, e = (a + q) * 4; R[e] = S.x * 1000; R[e + 1] = S.y * 1000; R[e + 2] = S.z * 1000; R[e + 3] = 1; } }
+    if (ma.length > 1) for (const z of g.groups) { const k = tono(ma[z.materialIndex]); for (let q = z.start; q < Math.min(z.start + z.count, I0 ? I0.length : P.count); q++) t[a + (I0 ? I0[q] : q)] = k; }   // la scocca: più materiali su una forma sola
     if (g.index) for (let q = 0; q < g.index.count; q++) I[b++] = g.index.array[q] + a; else for (let q = 0; q < P.count; q++) I[b++] = a + q; a += P.count; if (a - z > 9000) { z = a; yield; }
   }
   return forma(p, n, R, t, I);
@@ -78,12 +79,12 @@ const VS = `attribute vec4 ruota; attribute float tono; uniform vec2 uGiro; vary
 vec3 gira( vec3 v ) { float c = cos( uGiro.x ), s = sin( uGiro.x ); v.yz = vec2( c * v.y - s * v.z, s * v.y + c * v.z ); if ( ruota.z > 0.0 ) { c = cos( uGiro.y ); s = sin( uGiro.y ); v.xz = vec2( c * v.x + s * v.z, c * v.z - s * v.x ); } return v; }
 void main() { vec3 p = position, n = normal; if ( ruota.w > 0.5 ) { vec3 o = ruota.xyz * 0.001; p = gira( p - o ) + o; n = gira( n ); } vec4 m = modelViewMatrix * vec4( p, 1.0 ); vN = normalMatrix * n; vV = - m.xyz; vT = tono; gl_Position = projectionMatrix * m; }`;
 const FS = `uniform vec3 uCol; uniform float uA; varying vec3 vN, vV; varying float vT;
-void main() { vec3 n = normalize( vN ), v = normalize( vV ); float f = 1.0 - abs( dot( n, v ) ), o = f * f * f; gl_FragColor = vec4( uCol * ( 0.25 + 0.75 * vT ) * ( 0.75 + 0.35 * n.y ) + uCol * o * 0.9, uA * ( 0.42 + 0.25 * vT + 0.5 * o ) );
+void main() { vec3 n = normalize( vN ), v = normalize( vV ); float f = 1.0 - abs( dot( n, v ) ), o = f * f * f; gl_FragColor = vec4( uCol * ( 0.25 + 0.75 * vT ) * ( 0.75 + 0.35 * n.y ) + uCol * o * 0.9, uA * ( 0.5 + 0.24 * vT + 0.4 * o ) );
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
 
-const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), GHIACCIO = new THREE.Color('#bfe6ff');
+const _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), GHIACCIO = new THREE.Color('#f4ecff');
 export class Fantasma {
   static ramo = 'tempi'; static base = {}; static pronta = true;
   constructor(H, D) {
@@ -128,7 +129,7 @@ export class Fantasma {
   }
   // ---------- farlo vedere
   vesti(i) {   // prepara la forma del veicolo i dell'elenco, a pezzetti; finché non c'è non si vede
-    this.quale = i; const [, k, col] = this.T.veh[i], v = VEH[k]; this.u.uCol.value.setHex(col).lerp(GHIACCIO, 0.62); this.col = this.u.uCol.value.clone(); this.mette(v);
+    this.quale = i; const [, k, col] = this.T.veh[i], v = VEH[k]; this.u.uCol.value.setHex(col).lerp(GHIACCIO, 0.58); this.col = this.u.uCol.value.clone(); this.mette(v);
     if (!this.forme.has(k)) { this.vuole = v; this.asp = 0; if (!VEHICLES[v].hero && !VEHICLES[v].two && !haVicina(VEHICLES[v].P)) chiediVicina(VEHICLES[v].P, 0); }
   }
   mette(v) { const g = this.forme.get(VEHICLES[v].k) || this.g0; for (const o of this.L) o.geometry = g; this.raggio = VEHICLES[v].P.wr || 0.3; this.v = v; }

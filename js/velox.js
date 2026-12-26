@@ -3,6 +3,7 @@
 // un'auto qualunque e sulla Maestrale), un premio la prima volta per ogni stella. Sulla mappa vanno solo quelle già trovate: cercarle è metà del gioco.
 // Dati: data/sfide.json, vel: { id, n nome, x, z, y, a verso della strada, s [soglie km/h], w zona, v via }.
 import * as THREE from 'three';
+const GRANDE = 1.35, TESTA0 = 2.2, TESTA = TESTA0 * GRANDE;   // quanto è più grande del vero (si deve vedere da lontano), a che altezza stanno gli occhi
 const PREMI = [100, 250, 500], TROVATE = 1500, TUTTE = 5000;   // ogni stella; tutte trovate; tutte a tre stelle
 const VEDI = 420, LEGGE = 10, MINIMA = 20, POOL = 3, LAMPO = 0.16;   // metri da cui si disegna; metri in cui misura; km/h sotto cui non scatta; quante se ne disegnano insieme; secondi
 const euro = (v) => v.toLocaleString('it-IT') + ' €', stelle = (n) => (n === 1 ? '1 stella' : n + ' stelle'), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(), SU = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), VIA = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -13,23 +14,28 @@ function unisci(L) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeBoundingSphere(); return g;
 }
 const scatola = (w, h, d, y, x = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z), tubo = (r, h, y, seg = 14) => new THREE.CylinderGeometry(r, r, h, seg).translate(0, y, 0);
+// un palo a strisce e in cima una testa quadrata con due occhi tondi per faccia. Alta tre metri e mezzo: spunta sopra le auto in sosta e si nota da lontano
 function forme() {
-  const AR = '#ff6a00', CH = '#f4efe4', NE = '#15171c', GI = '#ffd21f';
-  const corpo = [[scatola(0.6, 0.62, 0.52, -0.21), '#8b8a86'], [tubo(0.2, 0.42, 0.31), AR], [tubo(0.203, 0.16, 0.6), CH], [tubo(0.2, 0.36, 0.86), AR], [scatola(0.5, 0.62, 0.4, 1.35), AR], [scatola(0.4, 0.4, 0.44, 1.38), NE], [scatola(0.56, 0.05, 0.46, 1.685), CH]];
-  for (const s of [1, -1]) corpo.push([new THREE.CylinderGeometry(0.115, 0.13, 0.07, 20).rotateX(Math.PI / 2).translate(0, 1.42, s * 0.24), '#2b303a'], [new THREE.CircleGeometry(0.085, 20).rotateY(s > 0 ? 0 : Math.PI).translate(0, 1.42, s * 0.278), '#7fb4d8']);
-  const luce = [[tubo(0.206, 0.045, 0.5), GI], [tubo(0.206, 0.045, 0.7), GI], [new THREE.SphereGeometry(0.13, 14, 8, 0, 7, 0, Math.PI / 2).translate(0, 1.71, 0), GI]];
-  for (const s of [1, -1]) for (const x of [-0.235, 0.235]) luce.push([scatola(0.035, 0.6, 0.03, 1.35, x, s * 0.2), GI]);
-  return [unisci(corpo), unisci(luce)];
+  const AR = '#ff6200', CH = '#f6f1e6', NE = '#14161b', GI = '#ffd21f';
+  const corpo = [[scatola(0.62, 0.7, 0.62, -0.25), '#8b8a86']]; for (let k = 0; k < 6; k++) corpo.push([tubo(0.13, 0.28, 0.24 + k * 0.28), k % 2 ? CH : AR]);
+  corpo.push([scatola(0.98, 0.7, 0.42, TESTA0), AR], [scatola(0.84, 0.5, 0.46, TESTA0 + 0.05), NE], [scatola(1.06, 0.06, 0.5, TESTA0 + 0.38), CH], [scatola(0.5, 0.12, 0.3, TESTA0 - 0.4), NE]);
+  const luce = [[new THREE.SphereGeometry(0.11, 14, 7, 0, 7, 0, Math.PI / 2).translate(0, TESTA0 + 0.41, 0), GI]];
+  for (const s of [1, -1]) for (const x of [-0.2, 0.2]) {
+    corpo.push([new THREE.CylinderGeometry(0.16, 0.175, 0.07, 24).rotateX(s * Math.PI / 2).translate(x, TESTA0 + 0.05, s * 0.25), '#cfd3d8'], [new THREE.CircleGeometry(0.135, 24).rotateY(s > 0 ? 0 : Math.PI).translate(x, TESTA0 + 0.05, s * 0.287), '#8fc6ea'], [new THREE.CircleGeometry(0.066, 18).rotateY(s > 0 ? 0 : Math.PI).translate(x, TESTA0 + 0.035, s * 0.29), '#0d1118']);
+    luce.push([new THREE.TorusGeometry(0.168, 0.016, 6, 24).translate(x, TESTA0 + 0.05, s * 0.285), GI]);
+  }
+  for (const s of [1, -1]) luce.push([scatola(0.98, 0.03, 0.03, TESTA0 - 0.33, 0, s * 0.21), GI]);
+  return [unisci(corpo), unisci(luce)].map((g) => g.scale(GRANDE, GRANDE, GRANDE));
 }
 
 export class Velox {
   static ramo = 'vel'; static base = { rec: {}, stelle: {}, tutte: 0 }; static pronta = true;   // rec: id → km/h; stelle: id → 0-3 già pagate; tutte: 1 le ha trovate tutte, 2 le ha tutte a tre stelle
   constructor(H, D) {
-    this.H = H; this.D = (Array.isArray(D) ? D : []).map((q) => ({ q, y: q.y, th: 0, om: 0, dx: 0, dz: 1, max: -1, via: true })); this.vicine = []; this.t = 0; this.lampo = 0; this.chi = null;
+    this.H = H; this.D = (Array.isArray(D) ? D : []).map((q) => ({ q, y: q.y, th: 0, om: 0, dx: 0, dz: 1, max: -1, via: true, conta: false })); this.vicine = []; this.t = 0; this.lampo = 0; this.fase = 0; this.chi = null;
     const [g, l] = forme(), M = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.visible = false; for (let i = 0; i < n; i++) m.setMatrixAt(i, VIA); H.scene.add(m); return m; };
     this.corpo = M(g, new THREE.MeshLambertMaterial({ vertexColors: true }), POOL); this.corpo.castShadow = true;
     this.luci = M(l, this.mL = new THREE.MeshBasicMaterial({ vertexColors: true }), POOL);
-    this.spie = M(new THREE.SphereGeometry(0.032, 8, 6), new THREE.MeshBasicMaterial(), POOL * 6);   // tre lucine per faccia: le stelle prese
+    this.spie = M(new THREE.SphereGeometry(0.058, 8, 6), new THREE.MeshBasicMaterial(), POOL * 6);   // tre lucine per faccia: le stelle prese
     for (let i = 0; i < POOL * 6; i++) this.spie.setColorAt(i, C.set('#000'));
     // aloni e lampo: macchie morbide rivolte alla camera, che si sommano a quello che c'è dietro
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.18, 'rgba(255,255,255,.62)'); r.addColorStop(0.5, 'rgba(255,255,255,.14)'); r.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = r; c.fillRect(0, 0, 64, 64);
@@ -46,7 +52,7 @@ export class Velox {
     for (let i = 0; i < POOL; i++) {
       const o = V[i]; if (!o) { this.corpo.setMatrixAt(i, VIA); this.luci.setMatrixAt(i, VIA); for (let k = 0; k < 6; k++) this.spie.setMatrixAt(n++, VIA); continue; }
       Q.setFromAxisAngle(SU, o.q.a); if (o.th) Q.premultiply(Q2.setFromAxisAngle(AX.set(o.dz, 0, -o.dx), o.th)); M4.compose(P.set(o.q.x, o.y, o.q.z), Q, S1); this.corpo.setMatrixAt(i, M4); this.luci.setMatrixAt(i, M4);
-      const st = this.R.stelle[o.q.id] || 0; for (let k = 0; k < 6; k++) { const s = k < 3 ? 1 : -1; P.set((k % 3 - 1) * 0.11 * s, 1.235, s * 0.225).applyQuaternion(Q); M4.makeTranslation(o.q.x + P.x, o.y + P.y, o.q.z + P.z); this.spie.setMatrixAt(n, M4); this.spie.setColorAt(n++, C.set(k % 3 < st ? '#ffd21f' : '#3a3d45')); }
+      const st = this.R.stelle[o.q.id] || 0; for (let k = 0; k < 6; k++) { const s = k < 3 ? 1 : -1; P.set((k % 3 - 1) * 0.15 * s, TESTA0 - 0.26, s * 0.215).multiplyScalar(GRANDE).applyQuaternion(Q); M4.makeTranslation(o.q.x + P.x, o.y + P.y, o.q.z + P.z); this.spie.setMatrixAt(n, M4); this.spie.setColorAt(n++, C.set(k % 3 < st ? '#ffd21f' : '#3a3d45')); }
     }
     this.corpo.instanceMatrix.needsUpdate = this.luci.instanceMatrix.needsUpdate = this.spie.instanceMatrix.needsUpdate = this.spie.instanceColor.needsUpdate = true;
   }
@@ -55,8 +61,9 @@ export class Velox {
     let mosse = false; const car = this.H.car, guida = S.mode === 'car' && !S.dead && !S.veh.dead && !S.veh.sea && !S.veh.volo && !S.salto;
     for (const o of V) {
       const dx = o.q.x - S.x, dz = o.q.z - S.z, d = o.d = Math.hypot(dx, dz), pari = Math.abs(S.y - o.y) < 3;
-      if (guida && pari && d < LEGGE) { const v = car.kmh; if (o.max < 0 && o.via && v > MINIMA) { o.max = v; o.via = false; this.scatta(o, d); } else if (o.max >= 0 && v > o.max) o.max = v; }
-      else { if (o.max >= 0) { if (guida) this.passato(o, Math.floor(o.max)); o.max = -1; } if (d > 25) o.via = true; }
+      if (guida && pari && o.via && d < LEGGE + S.speed * 0.12 && car.kmh > MINIMA && dx * Math.sin(S.yaw) + dz * Math.cos(S.yaw) > 0) { o.via = false; o.conta = true; this.scatta(o); }   // il lampo un attimo prima, che chi corre lo veda
+      if (guida && pari && d < LEGGE) { const v = car.kmh; if (o.conta && v > MINIMA && v > o.max) o.max = v; }
+      else { if (o.max >= 0) { if (guida) this.passato(o, Math.floor(o.max)); o.max = -1; o.conta = false; } if (d > 30) { o.via = true; o.conta = false; } }
       if (d < 4 && pari) this.tocca(o, S, dx, dz, dt);
       if (o.th || o.om) { o.om += (-120 * o.th - 5 * o.om) * dt; o.th += o.om * dt; if (Math.abs(o.th) > 1.45) { o.th = Math.sign(o.th) * 1.45; o.om *= -0.2; } if (Math.abs(o.th) + Math.abs(o.om) * 0.1 < 0.004) o.th = o.om = 0; mosse = true; }
     }
@@ -71,10 +78,11 @@ export class Velox {
     o.th = Math.max(o.th, Math.min(1.4, 0.5 + v * 0.06)); o.om = Math.max(0, o.om);
   }
   scatta(o) { this.lampo = LAMPO; this.chi = o; this.H.audio.scatto(); }
+  // di notte un alone giallo, di giorno la luce in cima dà un guizzo ogni tanto: da lontano è quello che si nota
   brilla(dt) {
-    const A = this.aloni, q = this.H.camera.quaternion, notte = this.H.DN.lamps, V = this.vicine; if (this.lampo > 0) this.lampo -= dt; const L = this.lampo > 0 ? this.lampo / LAMPO : 0; if (notte < 0.02 && !L) { if (A.visible) A.visible = false; return; } A.visible = true;
-    for (let i = 0; i < POOL; i++) { const o = V[i], k = o ? notte * Math.min(1, o.d / 25) * 0.5 : 0; if (!k) { A.setMatrixAt(i, VIA); continue; } const g = 1.5 + Math.min(2.5, o.d * 0.012); M4.compose(P.set(o.q.x, o.y + 1.6 * Math.cos(o.th), o.q.z), q, AX.set(g, g, g)); A.setMatrixAt(i, M4); A.setColorAt(i, C.set('#ffb524').multiplyScalar(k)); }
-    if (L && this.chi) { const o = this.chi.q, g = 3.2; M4.compose(P.set(o.x, this.chi.y + 1.42, o.z), q, AX.set(g, g, g)); A.setMatrixAt(POOL, M4); A.setColorAt(POOL, C.set('#fff6dc').multiplyScalar(1.6 * L)); } else A.setMatrixAt(POOL, VIA);
+    const A = this.aloni, q = this.H.camera.quaternion, notte = this.H.DN.lamps, V = this.vicine; if (this.lampo > 0) this.lampo -= dt; const L = this.lampo > 0 ? this.lampo / LAMPO : 0; this.fase = (this.fase + dt) % 1.5; const g0 = Math.max(0, 1 - this.fase / 0.28);
+    for (let i = 0; i < POOL; i++) { const o = V[i], k = o ? Math.max(notte * 0.55, g0 * 0.9) * Math.min(1, o.d / 25) : 0; if (k < 0.01) { A.setMatrixAt(i, VIA); continue; } const g = 1.6 + Math.min(3.2, o.d * 0.014); M4.compose(P.set(o.q.x, o.y + (TESTA + 0.6) * Math.cos(o.th), o.q.z), q, AX.set(g, g, g)); A.setMatrixAt(i, M4); A.setColorAt(i, C.set('#ffb01c').multiplyScalar(k)); }
+    if (L && this.chi) { const o = this.chi.q, g = 4; M4.compose(P.set(o.x, this.chi.y + TESTA, o.z), q, AX.set(g, g, g)); A.setMatrixAt(POOL, M4); A.setColorAt(POOL, C.set('#fff6dc').multiplyScalar(1.6 * L)); } else A.setMatrixAt(POOL, VIA);
     A.instanceMatrix.needsUpdate = A.instanceColor.needsUpdate = true;
   }
   // il conto di un passaggio: record, stelle nuove, premi. Una riga sola, di lato
