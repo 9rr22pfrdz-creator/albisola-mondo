@@ -15,7 +15,7 @@ export class Anelli {
   static ramo = 'anelli'; static base = { rec: {}, med: {}, parz: {} }; static pronta = true;   // rec: id → secondi; med: id → medaglia già pagata, 1-3; parz: id → tempi del record a ogni anello
   constructor(H, D, S) {
     this.H = H; this.S = S; this.D = Array.isArray(D) ? D : []; this.L = FORZE.map(() => H.segni.anello({ r: 1, spesso: 0.05, velo: 0.06, alone: 0.17 })); this.eco = H.segni.anello({ r: 1, spesso: 0.05, velo: 0.2 }); this.ecoT = 0; this.ecoR = 1;
-    this.d = null; this.gara = false; this.i = 0; this.t = 0; this.tab = { t: '', s: '', tardi: false, esci: () => this.smetti('Ti sei ritirato') }; this.cT = 0; this.vedo = null; this.px = this.py = this.pz = 0; this.pv = false; this.pulsa = 0; this.subito = ''; this.subT = 0; this.tagli = []; this.segnaI = -2; this.attendi = 0; this.chiede = false; this.vicino = false; this.f = 0; this.alza = 0; this.tk = this.sk = -1; this.chiuse = 0;
+    this.d = null; this.gara = false; this.i = 0; this.t = 0; this.tab = { t: '', s: '', tardi: false, esci: () => this.S.smetti('Ti sei ritirato') }; this.cT = 0; this.vedo = null; this.px = this.py = this.pz = 0; this.pv = false; this.pulsa = 0; this.subito = ''; this.subT = 0; this.tagli = []; this.segnaI = -2; this.attendi = 0; this.chiede = false; this.vicino = false; this.f = 0; this.alza = 0; this.tk = this.sk = -1; this.chiuse = 0;
   }
   // con che cosa si sta volando, per scegliere i percorsi
   classe(S) { return S.aria === 'volo' ? (VEHICLES[S.veh.idx].heli ? 'elicottero' : 'aereo') : S.aria === 'caduta' && S.ali ? 'tuta' : ''; }
