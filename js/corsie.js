@@ -8,7 +8,7 @@
 //    a destra, se ne esce larghi.
 // Chi guida le segue sterzando (js/guidatore.js). Misure lungo il tratto (s) come nella rete: precedenze, strisce e code restano dove sono.
 const RB = 1, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), morbido = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-const FUORI = 42, RAGGIO = 5;   // metri di strada guardati oltre i capi; raggio sotto il quale ci si allarga: verso la mezzeria, mai oltre il bordo
+const FUORI = 42, RAGGIO = 4.3;   // metri di strada guardati oltre i capi; raggio sotto il quale ci si allarga: verso la mezzeria, mai oltre il bordo
 const _p = {}, _a = {}, _b = {};
 
 // asta elastica: minimizza somma w·|p−q|² + g·|differenze seconde|² (sistema a cinque diagonali, risolto diretto). q sta in X, Z e diventa p
@@ -154,7 +154,7 @@ export const CORSIE = {
       const x = PX[i] - n.x, z = PZ[i] - n.z, da = z * ex - x * ez, db = z * sx - x * sz; if (!chiuso) d = Math.max(d, Math.min(da - ea, db - eb)); else if (x * ex + z * ez < 0) d = Math.max(d, da - ea); else d = Math.max(d, db - eb);
       if (x * ex + z * ez < za) s = Math.max(s, -da - la); if (x * sx + z * sz > zb) s = Math.max(s, -db - lb);
     }
-    return 1.5 * Math.max(0, d - 0.1) + Math.max(0, s);
+    return 3 * Math.max(0, d - 0.1) + Math.max(0, s);
   },
   // quinto grado da a a b (posizione, direzione, curvatura), maniglie lunghe H: M + 1 punti in PX, PZ; restituisce la curvatura più forte
   quinto(a, b, H, M) {

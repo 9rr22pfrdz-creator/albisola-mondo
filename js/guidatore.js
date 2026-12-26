@@ -11,7 +11,7 @@ export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
   assetta(c) {
     const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
-    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.tp = null; c.rientro = false; c.cede = false; c.posto = 0;
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.rientro = false; c.cede = false; c.posto = 0;
     c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
@@ -36,7 +36,7 @@ export const GUIDATORE = {
     this.ahead(c, 0, o, 0); c.lat = (c.z - o.z) * o.tx - (c.x - o.x) * o.tz; c.ptx = o.tx; c.ptz = o.tz; c.pk = o.k; return o;
   },
   // rimessa sulla strada dopo una manovra, una botta, un salto: si riparte da come si è messi
-  riprende(c) { c.tp = null; this.aggancia(c, 2); c.latP = c.lat; c.latV = 0; c.latT = 0; c.gs = clamp(-(c.st || 0), -c.gm, c.gm); c.rientro = Math.abs(c.lat) > 0.8; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); },
+  riprende(c) { c.tp = null; this.aggancia(c, 2); c.kr = c.pk; c.latP = c.lat; c.latV = 0; c.latT = 0; c.gs = clamp(-(c.st || 0), -c.gm, c.gm); c.rientro = Math.abs(c.lat) > 0.8; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); },
   // la riga da tenere va verso latT: di lato si accelera e si rallenta piano (am, m/s²), e mai più in fretta di quanto l'auto avanza (pend)
   piano(c, latT, am, pend, dt) {
     const e = latT - c.latP, v = Math.abs(c.v), vm = Math.min(pend * v, 2.6), a = Math.abs(e); if (a < 0.002 && Math.abs(c.latV) < 0.01) { c.latV = 0; return; }
@@ -47,7 +47,8 @@ export const GUIDATORE = {
     const v = c.v, ds = v * dt, dir = v < 0 ? -1 : 1, av = v < 0 ? -v : v; let fx = c.hx, fz = c.hz;
     if (av > 0.02) {
       const si = fz * c.ptx - fx * c.ptz, co = fx * c.ptx + fz * c.ptz, th = Math.atan2(si, co);   // quanto è girato a destra della strada
-      this.ahead(c, dir > 0 ? 0.25 + av * 0.17 : 0, w, 0); const kp = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6), la = c.ovB && av < 3 ? c.lm * 0.75 : clamp(av * 0.8, c.lm, 24);
+      this.ahead(c, dir > 0 ? av * 0.08 : 0, w, 0); const kq = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6); c.kr = dir > 0 ? c.kr + (kq - c.kr) * Math.min(1, ds / c.bd) : kq;   // a sterzare è l'asse dietro, che ci arriva dopo il centro dell'auto: se no si taglia in dentro
+      const kp = c.kr, la = c.ovB && av < 3 ? c.lm * 0.75 : clamp(av * 0.8, c.lm, 24);
       const e = clamp((c.lat - c.latP) / (2 * la), -0.62, 0.62), fi = clamp(c.latV / (av + 0.3), -0.6, 0.6), cu = th + c.bd * Math.tan(c.gs) / c.wb;   // direzione in cui va il centro dell'auto
       const g = clamp(Math.atan(c.wb * (kp - dir * 2 / la * (cu - fi + dir * e))), -c.gm, c.gm), gr = VOLANTE.svelto / (1 + av * 0.06) * dt;
       c.gs += clamp((g - c.gs) * Math.min(1, dt * 10), -gr, gr);
