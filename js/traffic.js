@@ -184,6 +184,7 @@ export class Net {
     let lane = 0, ml = false;
     if (!ow) lane = Math.min(1.95, hw * 0.5, Math.max(0.9, hw - 1.0));
     else if (!rb && lanes >= 2 && hw >= 3.3) { ml = true; lane = Math.min(1.9, hw * 0.45); }   // carreggiata a due corsie: si sta a destra
+    let sor = -lane; if (ml && rank >= 10 && !(f & LINK) && hw > 4.8 && hw < 5.3) { lane = hw - 2.275; sor = lane - 3.75; }   // (gt72) autostrada: in mezzo alle corsie disegnate, non a cavallo del tratteggio; sor: dove si sorpassa
     let v = kmh / 3.6;   // (gt72) si va al limite della strada, ognuno col suo passo (c.vf); solo nelle vie strette ci si tiene sotto
     if (rank >= 10) v = Math.min(v, 32); else if (rank >= 7) v = hw < 2.9 ? Math.min(v, 11.5) : v;
     else if (rank === 6) v = Math.min(v, hw < 2.6 ? 11 : 13.9);
@@ -198,7 +199,7 @@ export class Net {
       cl.push([s, t, d]);
     }
     cl.sort((p, q) => p[0] - q[0]);
-    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, q: null, c0: 0, c1: 0, pri: 0, yt: 0, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
+    return { id: 0, e: ei, a: fwd ? a : b, b: fwd ? b : a, n, X, Z, Y, S, TX, TZ, NX, NZ, L, hw, rank, ow: !!ow, fw: fwd, toll: null, f, name: ni, lane, sor, ml, vmax: v, ctl: cl, rev: null, cars: [], ok: true, q: null, c0: 0, c1: 0, pri: 0, yt: 0, noY, sx: 0, sz: 1, ex: 0, ez: 1 };
   }
 
   // punto della corsia a distanza s lungo l'arco, spostato di off metri a destra
@@ -413,7 +414,7 @@ export class Traffic {
     const net = this.net, V = VEHICLES[k], sh = this.shape(k); if (!sh.free.length) return null;
     const p = net.corsia(A, s, 0, {}), call = !!o.call;
     {
-      const ind = call ? 0.9 : Math.random(), vf = (0.93 + 0.16 * ind) * (V.old ? 0.94 : 1) * (V.big ? 0.9 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
+      const ind = call ? 0.9 : Math.random(), vf = (0.96 + 0.15 * ind) * (V.old ? 0.94 : 1) * (V.big ? 0.9 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
         res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
@@ -1024,7 +1025,7 @@ export class Traffic {
       c.lc -= dt;
       const toEnd = A0.L - A0.c1 - c.s, nearJ = toEnd < 45 && net.nodes[A0.b].junc;   // prima di un incrocio si torna a destra
       if (nearJ) c.ovLat = 0;
-      else if (c.ovLat === 0) { if (c.lc <= 0 && who && who.npc && gap < 14 + c.v * 1.1 && c.v > 4.5 && toEnd > 75 && vl < A0.vmax * c.vf - 1.6 - 1.4 * (1 - c.ind)) { c.lc = 1; if (this.free(c, -asse - A0.lane, -10 - c.v * 0.5, 20 + c.v)) { c.ovLat = -asse - A0.lane; c.lc = 4; } } }
+      else if (c.ovLat === 0) { if (c.lc <= 0 && who && who.npc && gap < 14 + c.v * 1.1 && c.v > 4.5 && toEnd > 75 && vl < A0.vmax * c.vf - 1.6 - 1.4 * (1 - c.ind)) { c.lc = 1; if (this.free(c, A0.sor - asse, -10 - c.v * 0.5, 20 + c.v)) { c.ovLat = A0.sor - asse; c.lc = 4; } } }
       else if (c.lc <= 0) { c.lc = 1; if (this.free(c, 0, -10, 32)) c.ovLat = 0; }
     } else if (c.ovLat !== 0 && !T0) c.ovLat = 0;
 
