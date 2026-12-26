@@ -224,7 +224,7 @@ function passo1(R, W) {
   if (R.acqua > 0) { const k = Math.exp(-2.2 * h), a = Math.exp(-2.5 * h); v[0] *= k; v[2] *= k; v[1] = v[1] * k + 7 * h * Math.min(1, R.acqua); w[0] *= a; w[1] *= a; w[2] *= a; }
   if (R.n) { R.aria = 0; risolvi(R); if (nt) R.terraT = 0; } else R.aria += h;
   // la lamiera che si piega mangia il rotolare quando è lento: ci si pianta, non si trema
-  const sv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), sw = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); if (R.n) { const k = Math.exp(-h * (0.35 + (R.n > 2 ? 3.2 : 0.3) * (1 - liscia(0.2, 1.3, sw + sv * 0.35)) * (R.st || R.spinta ? 0.15 : 1))); w[0] *= k; w[1] *= k; w[2] *= k; }
+  const sv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), sw = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); if (R.n) { const k = Math.exp(-h * (0.35 + (R.n > 2 ? 3.2 : 0.3) * (1 - liscia(0.2, 1.3, sw + sv * 0.35)) * (R.st || R.spinta || M[4] > 0.3 && M[4] < 0.88 ? 0.15 : 1))); w[0] *= k; w[1] *= k; w[2] *= k; }
   if (sw > 11) { const k = 11 / sw; w[0] *= k; w[1] *= k; w[2] *= k; } if (sv > 75) { const k = 75 / sv; v[0] *= k; v[1] *= k; v[2] *= k; }
   p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h; gira(R, w[0] * h, w[1] * h, w[2] * h); if (R.n) fuori(R); assi(R);
   // mai sotto il suolo: se il baricentro ci finisce (una parete verticale presa in pieno) si torna all'ultimo posto buono
@@ -274,7 +274,8 @@ export function passo(R, W, dt) {
   const piana = su > 0.72 && Math.abs(W.surfaceAt(R.pos.x, R.pos.z, R.pos.y + 0.5, 0.7) - R.pos.y) < 0.55;   // in bilico su un ciglio non è ancora sulla strada: col gas si tira fuori
   if (piana && ruote >= 3 && !R.spinta && Math.abs(v[1]) < 2.2 && Math.abs(w[0] * R.R[6] + w[1] * R.R[7] + w[2] * R.R[8]) < 1.3 && (ruote === 4 || R.t > 0.5)) { R.sopraT += dt; if (R.sopraT > 0.05) { rimessa(R, W); return 2; } } else R.sopraT = 0;
   scrivi(R); R.ruoteGiu = ruote;
-  if (R.quieto > 0.35 || R.salvaT > 2.5 && !R.st && !R.spinta && !R.gas) { v.fill(0); w.fill(0); R.p0.set(p); R.q0.copy(R.q); R.acc = 0; mostra(R, 1); scrivi(R); R.fermo = R.posata = true; if (piana) { rimessa(R, W); return 2; } return 1; }
+  const bil = su > 0.3 && su < 0.88;   // in bilico su due ruote non ci si ferma: o cade o è davvero appoggiata a qualcosa
+  if (R.quieto > (bil ? 1.5 : 0.35) || R.salvaT > (bil ? 6 : 2.5) && !R.st && !R.spinta && !R.gas) { v.fill(0); w.fill(0); R.p0.set(p); R.q0.copy(R.q); R.acc = 0; mostra(R, 1); scrivi(R); R.fermo = R.posata = true; if (piana) { rimessa(R, W); return 2; } return 1; }
   return 0;
 }
 // torna alla guida: stessa posa, stessa velocità; molle e assetto partono da dov'è e finiscono da soli
