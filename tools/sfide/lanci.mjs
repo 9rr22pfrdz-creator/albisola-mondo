@@ -47,7 +47,7 @@ export default async (M, prima) => {
     if (male.length) E.push('non si arriva al centro ' + male.join('; ')); const md = (k) => (L.reduce((s, f) => s + f[k], 0) / (L.length || 1)).toFixed(1);
     console.log(`${d.id}: ${d.tipo} in ${P.join(' ')}, sgombro ${libero.toFixed(0)} m, sfera a ${d.su} m; ${L.length} lanci su ${prove.length} al centro, in media ${md('d')} m, tocco a ${md('v')} m/s, ${md('t')} s, vela aperta a ${md('q')} m`);
     if (E.length) { console.error(`ERRORE lanci ${d.id}: ${E.join(', ')}`); if (!process.env.LASCIA) process.exitCode = 1; }
-    out.push({ id: d.id, n: d.n, dove: d.dove, x: +P[0].toFixed(1), y: P[1], z: +P[2].toFixed(1), s: S.map((q) => +q.toFixed(1)), ...(d.tipo === 'zattera' && { zat: 1 }) });
+    out.push({ id: d.id, n: d.n, dove: d.dove, x: +P[0].toFixed(1), y: +P[1].toFixed(2), z: +P[2].toFixed(1), s: S.map((q) => +q.toFixed(1)), ...(d.tipo === 'zattera' && { zat: 1 }) });
   }
   return out;
 };

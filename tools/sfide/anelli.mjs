@@ -6,7 +6,7 @@
 import { Campo, prepara, linea, raggioMin, lunga, vola, plana, Tuta, caso, hyp, cl } from './aria.mjs';
 export const CLASSI = {   // r anello; sf sfera libera lungo la linea; mezzi del pilota, con le velocità che prova (altri: si prova e si dice, ma il bimotore e il caccia girano largo); giro: raggio minimo della curva
   aereo: { r: 13, sf: 15, giro: 95, sale: 0.13, prove: { rondine: [36, 42, 48, 54], saetta_a: [42, 50, 58, 66], albatro: [36, 42] }, altri: { gabbiano_a: [50, 58], falco_a: [76, 90] }, par: ['saetta_a', 'rondine'] },
-  elicottero: { r: 9, sf: 11.5, giro: 34, sale: 0.22, prove: { libellula: [24, 30, 36, 44], calabrone: [22, 28, 34] }, par: ['libellula'] },
+  elicottero: { r: 9, sf: 11.5, giro: 34, sale: 0.22, prove: { libellula: [30, 36, 44, 52, 60], calabrone: [28, 34, 44, 52] }, par: ['libellula'] },
   tuta: { r: 10, sf: 12, giro: 90, sale: 0.9, prove: { tuta: [0] }, par: ['tuta'] },   // solo giù, con le ali vere (js/tuta.js): le quote sono quelle del disegno, più alte dove serve
 };
 // p: [x, z, quanto può spostarsi, quota minima]; il primo e l'ultimo non sono anelli ma la rincorsa e l'uscita
