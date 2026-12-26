@@ -169,7 +169,7 @@ export class Car {
   }
   // mentre si ribalta la muove il suo corpo rigido; il motore gira a vuoto e le ruote anche
   ruzzola(dt, inp) {
-    const S = this.S, R = this.rib, g = this.power > 0.05 ? inp.thr : 0; R.st = clamp(inp.steer || 0, -1, 1); this.throttle = g; this.brake = inp.brk; this.shiftT = 0;
+    const S = this.S, R = this.rib, g = this.power > 0.05 ? inp.thr : 0; R.st = clamp(inp.steer || 0, -1, 1); R.gas = R.t < 0.6 ? 0 : g > 0.1 ? g : inp.brk > 0.1 && Math.hypot(R.v[0], R.v[2]) < 3 ? -inp.brk : 0; this.throttle = g; this.brake = inp.brk; this.shiftT = 0;
     const rt = S.idle + (S.redline * 0.9 - S.idle) * g; this.rpm += (rt - this.rpm) * Math.min(1, dt * 5); if (this.gear < 1) this.gear = 1;
     this.girV = (this.girV ?? this.u / S.r) + ((g * 55 - (this.girV || 0)) * Math.min(1, dt * (g ? 1.6 : 0.5))); this.wheelRot += this.girV * dt; this.wheelSpin = 0; this.steer += (-R.st * 0.5 - this.steer) * Math.min(1, dt * 8);
     this.slipF = this.slipR = this.skF = this.skR = 0; this.lastAx = 0; this.hand = 0; const r = passo(R, this.w, dt); this.dS = this.rib ? 0 : this.dS;
