@@ -1,6 +1,6 @@
 // Prova della guida (gt63), senza browser, su un piano infinito, con la fisica vera (js/car.js, js/guida.js):
 //   node tools/guida.mjs [--v ponente,lampo] [--drive gt63] [--tutto] [--impronte]
-//  1) impronte: «Precedente» (gt51) e «Classica» (gt50) devono dare le traiettorie di sempre, bit per bit (auto, elaborate, moto)
+//  1) impronte: «Precedente» (gt51) e «Classica» (gt50) devono dare le traiettorie di sempre, bit per bit (auto, elaborate, moto). Tuffo e rollio della scocca delle auto non contano (gt72: js/molle.js, tools/assetto.mjs)
 //  2) rettilineo: 0-100, velocità massima e frenata, contro la gt51
 //  3) frenata con cambio di direzione (sinistra a fondo, poi tutto a destra): quando si inverte l'imbardata, quanto scivola il retro
 //  4) raggio di curva a sterzo pieno: dipende dalla velocità e quasi per niente dal gas; frenando si gira quasi uguale
@@ -26,7 +26,7 @@ function impronta(d, a, k, t) {
   const v = VEHICLES[VEH[k]], S = t ? applyTune(specOf(VEH[k]), { ...t, pre: 1 }, v) : specOf(VEH[k]), c = mk(S, { d, a }), h = createHash('sha1'), B = new Float64Array(14); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, o = { thr: 0, brk: 0, steer: 0, hand: 0, analog: 0, nos: 0, wh: 0 };
   for (let i = 0; i < 60 * 45; i++) {
     if (i % 23 === 0) { const q = rnd(); o.thr = q < 0.6 ? 1 : q < 0.75 ? rnd() : 0; o.brk = q > 0.8 ? 1 : 0; o.steer = rnd() < 0.4 ? 0 : rnd() < 0.7 ? Math.sign(rnd() - 0.5) : rnd() * 2 - 1; o.hand = rnd() < 0.08 ? 1 : 0; o.analog = rnd() < 0.3; o.nos = rnd() < 0.3 ? 1 : 0; }
-    c.update(DT, o); c.events.length = 0; B.set([c.x, c.z, c.yaw, c.u, c.v, c.r, c.rpm, c.steer, c.bodyPitch, c.bodyRoll, c.slipR, c.slipF, c.wheelRot, c.gear]); h.update(new Uint8Array(B.buffer));
+    c.update(DT, o); c.events.length = 0; B.set([c.x, c.z, c.yaw, c.u, c.v, c.r, c.rpm, c.steer, v.two ? c.bodyPitch : 0, v.two ? c.bodyRoll : 0, c.slipR, c.slipF, c.wheelRot, c.gear]); h.update(new Uint8Array(B.buffer));
   }
   return h.digest('hex').slice(0, 12);
 }

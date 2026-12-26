@@ -1,5 +1,6 @@
 import { stepVolo, placeVolo } from './volo.js?v=gt72';   // velivoli (gt59)
 import { sgommata, sterza, forze, assetto, piega, impenna, sgommaMoto } from './guida.js?v=gt72';   // guida nuova (gt63)
+import { molle } from './molle.js?v=gt72';   // quanto è rigida la scocca (gt72)
 import { parete, scivolo, minmod, speciale } from './pareti.js?v=gt72';   // scarpate che fanno da muro (gt63)
 // Fisica dell'auto stile racing arcade: motore con curva di coppia, cambio a 6 marce (automatico o manuale),
 // modello a bicicletta con aderenza degli pneumatici, trasferimento di carico, freno a mano, pendenze, salti, urti.
@@ -60,7 +61,7 @@ export class Car {
     this.steer = 0; this.throttle = 0; this.brake = 0; this.hand = 0; this.lean = 0; this.leanV = 0; this.dem = 0;
     this.pitch = 0; this.roll = 0; this.bodyPitch = 0; this.bodyRoll = 0; this.air = false; this.wh = 0; this.whV = 0; this.whLoop = false;
     this.slipF = 0; this.slipR = 0; this.wheelSpin = 0; this.wheelRot = 0;
-    this.dS = 0; this.vS = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
+    this.dS = this.dC = 0; this.vS = this.vC = 0; this.vR = 0; this.pV = 0; this.rV = 0; this.hF = this.hB = 0;   // scocca sulle molle (gt60)
     this.der = 0; this.coda = 0; this.bo = 0; this.boOn = false; this.ws = 0; this.rotR = 0; this.hs = 1; this.axT = 0; this.skF = this.skR = 0; this.pbV = this.rbV = 0; this.ayG = this.ayD = 0;   // guida nuova (gt63, js/guida.js)
     this.impact = 0; this.colpo = this.botta = 0; this.presa = 1; this.events = []; this.power = 1; this.assist = true; this.drive = DRIVE.gt63; this.reverseHold = 0; this.limiterT = 0; this.inWater = 0;
   }
@@ -68,7 +69,7 @@ export class Car {
   get nosReady() { return !!this.S.nos && this.nosK > 0.02 && this.gear > 0 && !this.air && this.power > 0.1 && !this.inWater; }
   // cambia veicolo: prestazioni e ingombri (cerchi d'urto lungo l'asse, in base a lunghezza e larghezza)
   setSpec(spec) {
-    this.S = spec; this.rk = spec.redline / 7200; this.tq = spec.tq || 1; this.H = spec.H || 1.5;
+    this.S = spec; this.mo = molle(spec); this.rk = spec.redline / 7200; this.tq = spec.tq || 1; this.H = spec.H || 1.5;
     const L = spec.L || 4.45, W = spec.W || 1.86, rad = Math.min(1.3, W / 2 + 0.02), n = Math.max(3, Math.ceil(L / 1.7)), e = Math.max(0.4, L / 2 - rad + 0.14);
     this.circles = []; for (let i = 0; i < n; i++) this.circles.push([e - 2 * e * i / (n - 1), i === 0 || i === n - 1 ? rad - 0.01 : rad + 0.02]);
     this.reach = L / 2 + 1.4; this.pw = Math.max(1.0, (spec.a + spec.b) / 2); this.ps = Math.max(0.6, W / 2 - 0.13);
@@ -89,7 +90,8 @@ export class Car {
   }
   // scocca ferma sulle molle alla quota di adesso (messo giù, rimesso in strada, sceso)
   get yS() { return this.y + this.dS; }   // si ricorda lo scarto, non la quota: chi sposta l'auto cambiando y la scocca se la porta dietro
-  sosta() { this.dS = 0; this.zr = undefined; this.colpo = this.botta = 0; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = 0; }
+  get yC() { return this.y + this.dC; }   // la stessa cosa per la camera (gt72)
+  sosta() { this.dS = this.dC = this.vC = 0; this.zr = undefined; this.colpo = this.botta = 0; this.vS = this.vR = this.pV = this.rV = 0; this.hF = this.hB = 0; }
   get speed() { return Math.hypot(this.u, this.v); }
   get kmh() { const A = this.A; return (A && this.fly ? Math.hypot(A.V[0], A.V[1], A.V[2]) : Math.abs(this.u)) * 3.6; }
   shift(d) {
@@ -155,14 +157,19 @@ export class Car {
   // delle quattro ruote; la sua velocità verticale entra già filtrata, così una salita costante non lascia indietro la scocca e
   // il cambio di pendenza fra due triangoli del terreno non arriva più come una botta. In aria la scocca va con l'auto
   molla(dt, y0, z, pitch, roll) {
-    let yS = y0 + this.dS; const e = yS - this.y; if (e > 0.6 || e < -0.6 || e !== e) { this.sosta(); return; }
+    const M = this.mo, yS = y0 + this.dS, e = y0 + this.dC - this.y; if (e > 0.6 || e < -0.6 || e !== e) { this.sosta(); return; }   // decide la molla media, uguale per tutte: sosta() tocca anche gomme e urti
     const zr = this.air ? this.y : this.y + clamp(z, -0.1, 0.1), v0 = this.zr === undefined || Math.abs(zr - this.zr) > 0.6 ? 0 : clamp((zr - this.zr) / dt, -12, 12); this.zr = zr;
     this.vR += (v0 - this.vR) * Math.min(1, dt * (this.air ? 60 : 22));
-    this.vS += (90 * (zr - yS) + 15 * (this.vR - this.vS)) * dt; yS += this.vS * dt;
-    let d = yS - this.y; if (d > 0.14) { d = 0.14; if (this.vS > this.vR) this.vS = this.vR; } else if (d < -0.14) { d = -0.14; if (this.vS < this.vR) this.vS = this.vR; }   // fine corsa
-    this.dS = d;
+    // (gt72) la scocca sta sulle molle del suo mezzo (js/molle.js); la camera su quelle medie di sempre, così un'auto rigida non la fa tremare
+    if (M) { this.dC = this.salto(dt, y0 + this.dC, zr, 90, 15, 0.14, 'vC'); this.dS = this.salto(dt, yS, zr, M.v, M.c, M.corsa, 'vS'); } else this.dC = this.dS = this.salto(dt, yS, zr, 90, 15, 0.14, 'vS');
     if (this.air && !this.volava) { this.pV = clamp(this.pV, -0.3, 0.3); this.rV = clamp(this.rV, -0.3, 0.3); } this.volava = this.air;   // al ciglio di una rampa il muso ha già il vuoto sotto: staccando non si porta dietro quella frustata (l'auto si tuffava di 60 gradi)
     const w = this.air ? 1.6 : 15; this.pV += ((pitch - this.pitch) * w * w - 2 * w * this.pV) * dt; this.pitch += this.pV * dt; this.rV += ((roll - this.roll) * w * w - 2 * w * this.rV) * dt; this.roll += this.rV * dt;
+  }
+  // una molla con ammortizzatore, da yS verso la strada zr; q: dove sta la sua velocità. Restituisce lo scarto dalla strada, entro la corsa C
+  salto(dt, yS, zr, k, c, C, q) {
+    let v = this[q]; v += (k * (zr - yS) + c * (this.vR - v)) * dt; let d = yS + v * dt - this.y;
+    if (d > C) { d = C; if (v > this.vR) v = this.vR; } else if (d < -C) { d = -C; if (v < this.vR) v = this.vR; }   // fine corsa
+    this[q] = v; return d;
   }
   step(dt, inp) {
     if (this.S.volo) return stepVolo(this, dt, inp);   // aerei, elicotteri e idrovolante: js/volo.js (gt59)
@@ -398,9 +405,9 @@ export class Car {
     if (nu) assetto(this, dt, thr); else {
     // inclinazione della carrozzeria (beccheggio in frenata, rollio in curva)
     const lat = -this.u * this.r;   // >0 curva a destra
-    const kB = S.rollK || 1;   // molle e barre più rigide: la scocca si muove meno
-    this.bodyPitch += (clamp(-(this.lastAx || 0) * 0.006, -0.06, 0.06) * kB - this.bodyPitch) * Math.min(1, dt * 6);
-    this.bodyRoll += (clamp(lat * 0.006, -0.07, 0.07) * kB - this.bodyRoll) * Math.min(1, dt * 6);
+    const M = this.mo, kB = S.rollK || 1, kP = M ? Math.min(0.93, M.kp) : kB, kR = M ? Math.min(0.93, M.kr) : kB, s = 6 * (M ? M.w : 1);   // molle e barre più rigide: la scocca si muove meno (gt72: secondo il mezzo, js/molle.js)
+    this.bodyPitch += (clamp(-(this.lastAx || 0) * 0.006, -0.06, 0.06) * kP - this.bodyPitch) * Math.min(1, dt * s);
+    this.bodyRoll += (clamp(lat * 0.006, -0.07, 0.07) * kR - this.bodyRoll) * Math.min(1, dt * s);
     this.wheelRot += this.u / S.r * dt * (this.hand && Math.abs(this.u) > 2 ? 0.2 : 1) + (this.wheelSpin > 0.2 ? thr * 40 * dt : 0);
     }
     // acqua
@@ -536,8 +543,8 @@ export class Car {
   // la botta arriva alla scocca (gt63): muso giù davanti, si corica di lato, sobbalza. Se è forte per un attimo le gomme strisciano e basta
   // (this.botta, in step): l'auto gira e scivola col suo peso invece di tornare subito sui binari
   scuoti(dx, dz) {
-    const d = Math.hypot(dx, dz); if (d < 0.8) return; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), k = 0.3 * clamp(1500 / this.S.m, 0.45, 1.2);
-    this.pV = clamp(this.pV + (dx * fx + dz * fz) * k, -3.4, 3.4); if (!this.S.two) this.rV = clamp(this.rV - (dx * fz - dz * fx) * k * 1.2, -3.6, 3.6); this.vS = clamp(this.vS + Math.min(1, d * 0.07), -1.2, 1.2);
+    const d = Math.hypot(dx, dz); if (d < 0.8) return; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), q = this.mo ? this.mo.uk : 1, k = 0.3 * clamp(1500 / this.S.m, 0.45, 1.2) * q, su = Math.min(1, d * 0.07);   // q: le rigide sussultano meno (gt72)
+    this.pV = clamp(this.pV + (dx * fx + dz * fz) * k, -3.4 * q, 3.4 * q); if (!this.S.two) this.rV = clamp(this.rV - (dx * fz - dz * fx) * k * 1.2, -3.6 * q, 3.6 * q); this.vS = clamp(this.vS + su, -1.2, 1.2); this.vC = clamp(this.vC + su, -1.2, 1.2);
     if (d > 4 && !this.S.two) this.botta = Math.max(this.botta, Math.min(0.9, d * 0.07));
   }
   // urti: auto = 3 cerchi lungo l'asse

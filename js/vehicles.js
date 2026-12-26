@@ -5,6 +5,7 @@ import { tintaStrada } from './tinte.js?v=gt72';
 import { carMaterial, CAR_MAT, GLASS, LENTE, GLASS_PM, lin, cr, heroStation } from './models.js?v=gt72';
 import { cabinGeo } from './cabin.js?v=gt72';
 import { CAR_SPEC } from './car.js?v=gt72';
+import { morbida, molle } from './molle.js?v=gt72';   // quanto è rigida la scocca (gt72)
 import { bikeModelGeo, bikeWheelGeo, biciCrankGeo, biciDims } from './bikes.js?v=gt72';
 import { segnaRuota, perTraffico } from './ruote.js?v=gt72';
 import { BOAT_SHAPES, boatGeo, propGeo, PROP_AT } from './boats.js?v=gt72';
@@ -113,6 +114,7 @@ const GEARS5 = [3.55, 2.05, 1.38, 1.03, 0.82];
 // js/tinte.js, con (gt66) di chi prende il posto per strada (gt67: anche da più chiavi, { chiave: [w, tw] }, e allora w e tw sono la somma), zo peso per zona della città (si userà con l'ultima sezione, vedi table), tr trazione ('int', 'post'; se manca davanti), mot
 // motore ('post', 'cen': js/damage.js), cyl cilindri, voce ('gasolio'; elettriche: 'doppia', 'futura', js/audio.js), ev motore elettrico { T coppia Nm, P potenza kW }, vl velocità limitata (km/h),
 // lento non tiene il passo delle strade veloci (js/traffic.js), rl zona rossa, cx aria (al posto del numero fisso per forma). fin e cx sono calcolati per avere la punta e lo scatto voluti: non si arrotondano
+// (gt72) mo: quanto la scocca è più (oltre 1) o meno morbida di quel che dicono peso, gomme, cavalli e altezza (js/molle.js); si vede e basta, la guida non cambia
 export const VEHICLES = [
   { k: 'maestrale', n: 'Maestrale GT', d: 'berlina sportiva', hero: true, w: 0, tw: 0, m: 1280, tq: 1, mu: 1.38, val: 38000 },
   { k: 'pulce', n: 'Procione', casa: 'Fiaccola', d: 'citycar a cinque porte', s: 'citycar', gen: 'piccola', w: 6.375, tw: 6.46, m: 950, tq: 0.3, mu: 1.0, br: 0.8, val: 6000, pal: 'piccole' },
@@ -123,14 +125,14 @@ export const VEHICLES = [
   { k: 'libeccio_c', n: 'Libeccio Burrasca', casa: 'WurstMobil', d: 'compatta sportiva', s: 'compatta', mod: 'libeccio_c', o: { hr: 1.445, y0: 0.14, wr: 0.32, spoiler: 'roof' }, gen: 'sportiva', w: 0.92, tw: 0.75, m: 1310, tq: 0.92, mu: 1.32, br: 1.05, val: 29000, pal: 'vivaci' },
   { k: 'ponente', n: 'Ponente', casa: 'WurstMobil', d: 'berlina', s: 'berlina', gen: 'famiglia', w: 1.05, tw: 0.975, m: 1400, tq: 0.6, mu: 1.12, br: 0.92, val: 17000, pal: 'base' },
   { k: 'corallo', n: 'Corallo 1300', casa: 'Fiaccola', d: 'vecchia berlina', s: 'vecchia', gen: 'classica', w: 0.3775, tw: 0.17, m: 990, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, tr: 'post', val: 1200, pal: 'spente' },
-  { k: 'doge', n: 'Dogaressa', casa: 'Merceria', d: 'ammiraglia', s: 'lusso', gen: 'premium', w: 0.21, tw: 0.247, m: 1900, tq: 1.15, mu: 1.2, br: 1.05, fin: 4.22, tr: 'post', cyl: 8, val: 62000, sober: true, pal: 'scure' },
+  { k: 'doge', n: 'Dogaressa', casa: 'Merceria', d: 'ammiraglia', s: 'lusso', gen: 'premium', w: 0.21, tw: 0.247, m: 1900, tq: 1.15, mu: 1.2, br: 1.05, mo: 1.25, fin: 4.22, tr: 'post', cyl: 8, val: 62000, sober: true, pal: 'scure' },
   { k: 'falesia', n: 'Falesia', casa: 'Bavarola', d: 'coupé', s: 'coupe', gen: 'sportiva', w: 0.305, tw: 0.22, m: 1350, tq: 0.85, mu: 1.28, br: 1.0, tr: 'post', val: 31000, pal: 'vivaci' },
   { k: 'lampo', n: 'Lampo', casa: 'Porchetta', d: 'sportiva col motore dietro', s: 'sport', gen: 'sportiva', w: 0.075, tw: 0.055, m: 1420, tq: 1.4, mu: 1.46, br: 1.2, tr: 'post', mot: 'post', cyl: 6, val: 85000, pal: 'vivaci' },
   { k: 'squalo', n: 'Squalo', casa: 'Lambrusca', d: 'supersportiva a cuneo', s: 'super', gen: 'super', w: 0.045, tw: 0.045, m: 1460, tq: 1.95, mu: 1.62, br: 1.4, h: 0.43, fin: 3.7, tr: 'int', mot: 'cen', cyl: 10, val: 240000, pal: 'acide' },
-  { k: 'cinghiale', n: 'Cinghiale', casa: 'Guado', d: 'coupé muscolosa', s: 'muscle', o: { stripe2: '#f0f0ea' }, gen: 'sportiva', w: 0.06, tw: 0.045, m: 1720, tq: 1.6, mu: 1.14, br: 0.95, fin: 3.5, tr: 'post', cyl: 8, val: 48000, pal: 'vivaci', bic: 1 },
+  { k: 'cinghiale', n: 'Cinghiale', casa: 'Guado', d: 'coupé muscolosa', s: 'muscle', o: { stripe2: '#f0f0ea' }, gen: 'sportiva', w: 0.06, tw: 0.045, m: 1720, tq: 1.6, mu: 1.14, br: 0.95, mo: 1.15, fin: 3.5, tr: 'post', cyl: 8, val: 48000, pal: 'vivaci', bic: 1 },
   { k: 'nido', n: 'Nido', casa: 'Rinaldo', d: 'monovolume', s: 'monovolume', gen: 'famiglia', w: 1.12, tw: 1.005, m: 1500, tq: 0.5, mu: 1.02, br: 0.88, h: 0.6, val: 15000, pal: 'base' },
   { k: 'colle', n: 'Colle', casa: 'Nespola', d: 'SUV medio', s: 'suv', gen: 'suv', w: 3.335, tw: 3.06, m: 1550, tq: 0.62, mu: 1.05, br: 0.92, h: 0.62, val: 24000, pal: 'base' },
-  { k: 'beigua', n: 'Beigua', casa: 'Randagia', d: 'grande SUV', s: 'suvxl', gen: 'suv', w: 0.535, tw: 0.515, zo: { porto: 2 }, m: 2150, tq: 1.0, mu: 1.06, br: 1.0, h: 0.68, tr: 'int', cyl: 6, val: 58000, sober: true, pal: 'scure' },
+  { k: 'beigua', n: 'Beigua', casa: 'Randagia', d: 'grande SUV', s: 'suvxl', gen: 'suv', w: 0.535, tw: 0.515, zo: { porto: 2 }, m: 2150, tq: 1.0, mu: 1.06, br: 1.0, mo: 1.1, h: 0.68, tr: 'int', cyl: 6, val: 58000, sober: true, pal: 'scure' },
   { k: 'camoscio', n: 'Camoscio', casa: 'Geppetto', d: 'vecchio fuoristrada', s: 'fuoristrada', gen: 'classica', w: 0.61, tw: 0.255, zo: { colline: 2.4 }, m: 1250, tq: 0.36, mu: 0.98, br: 0.7, h: 0.72, old: 0.35, g5: true, fin: 4.8, tr: 'int', val: 5500, pal: 'bosco' },
   { k: 'ponente_f', n: 'Ponente Familiare', casa: 'WurstMobil', d: 'familiare', s: 'station', gen: 'famiglia', w: 1.2, tw: 1.41, m: 1480, tq: 0.6, mu: 1.1, br: 0.92, val: 18500, pal: 'base' },
   { k: 'corallo_g', n: 'Corallo Giardinetta', casa: 'Fiaccola', d: 'vecchia familiare', s: 'giardinetta', gen: 'classica', w: 0.3, tw: 0.16, m: 1040, tq: 0.27, mu: 0.9, br: 0.62, old: 0.6, g5: true, tr: 'post', val: 1100, pal: 'spente' },
@@ -216,20 +218,20 @@ export const VEHICLES = [
   // (gt67) SUV e furgoncini, presi dal posto del Colle, delle monovolume, delle vecchie e dei furgoni di oggi. bic: col tetto di un altro colore una su tante (js/tinte.js, altroTetto)
   { k: 'acciuffa', n: 'Acciuffa', casa: 'Rinaldo', d: 'crossover piccolo', s: 'crosst', gen: 'suv', con: 'colle', w: 1.8, tw: 2.01, m: 1240, tq: 0.418, fin: 5.84, cx: 0.92, mu: 1.05, br: 0.9, h: 0.55, val: 15500, pal: 'cross', bic: 3 },
   { k: 'brigante', n: 'Brigante', casa: 'Geppetto', d: 'crossover squadrato', s: 'crossq', gen: 'suv', con: 'colle', w: 2.02, tw: 2.26, m: 1395, tq: 0.456, fin: 5.9, cx: 0.91, mu: 1.03, br: 0.9, h: 0.58, val: 18000, pal: 'cross' },
-  { k: 'strofinaccio', n: 'Strofinaccio', casa: 'Focaccia', d: 'crossover economico', s: 'crossq', mod: 'strofinaccio', o: { L: 4.3, ra: 0.89, hh: 1, dA: 1.16, dB: 1.84, eC: 0.42, eD: 0.14, y0: 0.23, rails: true }, gen: 'suv', con: 'corallo', w: 1.42, tw: 1.59, zo: { centro: 0.7, porto: 0.8, colline: 1.8 }, m: 1260, tq: 0.418, fin: 6.25, cx: 0.99, mu: 1, br: 0.86, h: 0.6, voce: 'gasolio', val: 12500, pal: 'cross' },
+  { k: 'strofinaccio', n: 'Strofinaccio', casa: 'Focaccia', d: 'crossover economico', s: 'crossq', mod: 'strofinaccio', o: { L: 4.3, ra: 0.89, hh: 1, dA: 1.16, dB: 1.84, eC: 0.42, eD: 0.14, y0: 0.23, rails: true }, gen: 'suv', con: 'corallo', w: 1.42, tw: 1.59, zo: { centro: 0.7, porto: 0.8, colline: 1.8 }, m: 1260, tq: 0.418, fin: 6.25, cx: 0.99, mu: 1, br: 0.86, mo: 1.08, h: 0.6, voce: 'gasolio', val: 12500, pal: 'cross' },
   { k: 'bottega', n: 'Zecchino Bottega', casa: 'Fiaccola', d: 'furgoncino', s: 'furgoncino', gen: 'lavoro', con: { mulo: [1.35, 2.3], mulo_c: [0.6, 0.7] }, m: 1420, tq: 0.38, fin: 6.12, cx: 0.95, mu: 0.98, br: 0.85, h: 0.65, voce: 'gasolio', val: 10500, pal: 'chiare' },
   { k: 'biglia_x', n: 'Cinquantona', casa: 'Fiaccola', d: 'crossover tondo', s: 'crosst', mod: 'biglia_x', o: { hr: 1.6, W: 0.9 }, gen: 'suv', con: { nido: [1.05, 1.17], scatolina: [1.05, 1.18] }, m: 1320, tq: 0.456, fin: 5.71, cx: 0.93, mu: 1.06, br: 0.91, h: 0.56, val: 16500, pal: 'cross', bic: 6 },
   { k: 'giuggiola', n: 'Giuggiola', casa: 'Nespola', d: 'crossover bizzarro', s: 'crosst', mod: 'giuggiola', o: { hr: 1.57, W: 0.885, tw: 0.66 }, gen: 'suv', con: 'nido', w: 0.9, tw: 1, m: 1230, tq: 0.445, fin: 5.9, cx: 1.05, mu: 1.07, br: 0.9, h: 0.54, val: 13500, pal: 'cross' },
   // (gt68) piccole e utilitarie, dal posto delle vecchie, delle berline e delle familiari di oggi (e della Falesia, le due sportive). bic: 1 = il tetto stacca su tutte; lento: non arriva
   // al limite delle strade veloci, e nel traffico non ci va (js/traffic.js)
-  { k: 'biglia_s', n: 'Cinquantina Pepe', casa: 'Fiaccola', d: 'piccola sportiva', s: 'mini', mod: 'biglia_s', o: { W: 0.83, hr: 1.455, y0: 0.145, wr: 0.295, spoiler: 'roof' }, gen: 'sportiva', con: 'falesia', w: 0.3, tw: 0.225, m: 1090, tq: 0.608, fin: 4.39, cx: 1.02, mu: 1.24, br: 1, val: 18500, pal: 'vivaci' },
+  { k: 'biglia_s', n: 'Cinquantina Pepe', casa: 'Fiaccola', d: 'piccola sportiva', s: 'mini', mod: 'biglia_s', o: { W: 0.83, hr: 1.455, y0: 0.145, wr: 0.295, spoiler: 'roof' }, gen: 'sportiva', con: 'falesia', w: 0.3, tw: 0.225, m: 1090, tq: 0.608, fin: 4.39, cx: 1.02, mu: 1.24, br: 1, mo: 0.88, val: 18500, pal: 'vivaci' },
   { k: 'vocale', n: 'Vocale', casa: 'Lancetta', d: 'piccola elegante', s: 'elegante', gen: 'piccola', con: { ranocchia: [0.425, 0.4], corallo: [1.15, 0.7], corallo_g: [0.975, 1.04] }, m: 1040, tq: 0.285, fin: 5.53, cx: 0.88, mu: 1.04, br: 0.85, val: 9000, pal: 'pastello', bic: 4 },
   { k: 'seimila', n: 'Seimila', casa: 'Fiaccola', d: 'vecchia citycar tonda', s: 'ovetto', gen: 'piccola', con: { scatolina: [2.075, 1.9], ranocchia: [0.475, 0.24] }, m: 810, tq: 0.218, rl: 6200, fin: 5.31, cx: 0.95, mu: 0.93, br: 0.7, old: 0.4, g5: true, val: 1400, pal: 'spente' },
   { k: 'smilza', n: 'Smilza', d: 'due posti da città', s: 'duepos', gen: 'piccola', con: { ponente: [0.845, 0.6], doge: [0.205, 0.2] }, zo: { centro: 1.8, porto: 1.3, colline: 0.3 }, m: 860, tq: 0.285, fin: 6.25, cx: 1.45, mu: 1, br: 0.85, tr: 'post', mot: 'post', cyl: 3, val: 6500, pal: 'duetinte' },
   { k: 'nessuno', n: 'Nessuno', casa: 'Fiaccola', d: 'vecchia utilitaria a cinque porte', s: 'scatola', mod: 'nessuno', o: { L: 3.65, W: 0.775, hr: 1.435, fa: 0.7, ra: 0.6, dA: 1.12, dB: 1.72, eC: 0.37, eD: 0.11, p3: false, bz: -0.33, zf: 0.58, zd: -1.17 }, gen: 'classica', con: 'scatolina', w: 0.675, tw: 0.3, m: 810, tq: 0.209, rl: 6000, fin: 5.19, cx: 0.96, mu: 0.9, br: 0.62, old: 0.5, g5: true, val: 1000, pal: 'spente' },
-  { k: 'minestrina', n: 'Minestrina', d: 'piccola di pregio col tetto bicolore', s: 'inglesina', gen: 'premium', con: 'ponente', w: 1.125, tw: 1.09, m: 1190, tq: 0.517, fin: 4.67, cx: 0.87, mu: 1.2, br: 0.98, cyl: 3, val: 18500, pal: 'duetinte', bic: 1 },
-  { k: 'minestrina_s', n: 'Minestrina Piccante', d: 'piccola di pregio sportiva', s: 'inglesina', mod: 'minestrina_s', o: { W: 0.88, hr: 1.4, y0: 0.13, wr: 0.315, spoiler: 'roof' }, gen: 'sportiva', con: 'falesia', w: 0.225, tw: 0.17, m: 1265, tq: 0.878, fin: 4.07, cx: 0.97, mu: 1.34, br: 1.1, val: 27500, pal: 'vivaci', tettoNero: true },
-  { k: 'veranda', n: 'Veranda', casa: 'Citronella', d: 'utilitaria tutta vetro', s: 'elegante', mod: 'veranda', o: { L: 3.94, W: 0.86, hr: 1.54, fa: 0.83, ra: 0.66, dA: 0.94, dB: 1.98, tw: 0.74, bz: -0.21, zf: 0.78 }, gen: 'piccola', con: { ponente_f: [1.4, 1.3], corallo_g: [0.325, 0.1], doge: [0.375, 0.36] }, m: 1060, tq: 0.312, fin: 5.34, cx: 0.85, mu: 1.03, br: 0.85, cyl: 3, val: 10000, pal: 'pastello' },
+  { k: 'minestrina', n: 'Minestrina', d: 'piccola di pregio col tetto bicolore', s: 'inglesina', gen: 'premium', con: 'ponente', w: 1.125, tw: 1.09, m: 1190, tq: 0.517, fin: 4.67, cx: 0.87, mu: 1.2, br: 0.98, mo: 0.88, cyl: 3, val: 18500, pal: 'duetinte', bic: 1 },
+  { k: 'minestrina_s', n: 'Minestrina Piccante', d: 'piccola di pregio sportiva', s: 'inglesina', mod: 'minestrina_s', o: { W: 0.88, hr: 1.4, y0: 0.13, wr: 0.315, spoiler: 'roof' }, gen: 'sportiva', con: 'falesia', w: 0.225, tw: 0.17, m: 1265, tq: 0.878, fin: 4.07, cx: 0.97, mu: 1.34, br: 1.1, mo: 0.92, val: 27500, pal: 'vivaci', tettoNero: true },
+  { k: 'veranda', n: 'Veranda', casa: 'Citronella', d: 'utilitaria tutta vetro', s: 'elegante', mod: 'veranda', o: { L: 3.94, W: 0.86, hr: 1.54, fa: 0.83, ra: 0.66, dA: 0.94, dB: 1.98, tw: 0.74, bz: -0.21, zf: 0.78 }, gen: 'piccola', con: { ponente_f: [1.4, 1.3], corallo_g: [0.325, 0.1], doge: [0.375, 0.36] }, m: 1060, tq: 0.312, fin: 5.34, cx: 0.85, mu: 1.03, br: 0.85, mo: 1.08, cyl: 3, val: 10000, pal: 'pastello' },
   { k: 'tabellina', n: 'Tabellina', casa: 'Fiaccola', d: 'sei posti a due piani', s: 'mensola', gen: 'famiglia', con: 'nido', w: 0.45, tw: 0.42, m: 1370, tq: 0.418, fin: 5.61, cx: 0.95, mu: 1.03, br: 0.85, voce: 'gasolio', val: 3500, pal: 'spente' },
   { k: 'bombo', n: 'Bombolone', casa: 'Battigia', d: 'tre ruote col cassoncino', s: 'treruote', gen: 'lavoro', con: { formica: [0.435, 0.23], mulattiera_l: [0.24, 0.63] }, zo: { centro: 1.2, porto: 1, colline: 3, periferia: 0.6 }, m: 420, tq: 0.05, rl: 6000, fin: 10.57, cx: 2.5, mu: 0.88, br: 0.6, h: 0.5, old: 0.3, g5: true, tr: 'post', cyl: 1, lento: true, val: 3000, pal: 'chiare' },
   // (gt68) berline e familiari, dal posto della Ponente e della Ponente Familiare; lo Spiffero da quello della Dogaressa, il Bicipite da quello della Corallo
@@ -254,7 +256,7 @@ export const VEHICLES = [
   { k: 'lungomare', n: 'Lungomare', casa: 'Ferragosto', d: 'gran turismo a dodici cilindri', s: 'gtlunga', gen: 'super', con: 'lampo', w: 0.015, tw: 0.01, m: 1640, tq: 2.209, rl: 8400, fin: 4.05, cx: 1.13, mu: 1.56, br: 1.4, h: 0.43, tr: 'post', cyl: 12, val: 330000, pal: 'rosse' },
   { k: 'vendemmia', n: 'Vendemmia', casa: 'Lambrusca', d: 'SUV cuneo', s: 'suvcuneo', gen: 'super', con: 'lampo', w: 0.025, tw: 0.01, m: 2200, tq: 2.329, rl: 7000, fin: 4.2, cx: 1.04, mu: 1.32, br: 1.36, h: 0.62, tr: 'int', cyl: 8, val: 215000, pal: 'acide' },
   { k: 'bugiarda', n: 'Bugiarda Mille', d: 'ipersportiva', s: 'iper', gen: 'super', w: 0, tw: 0, m: 1850, tq: 4.29, vl: 400, rl: 7600, fin: 3.3, cx: 0.6, mu: 1.75, br: 1.55, h: 0.43, tr: 'int', mot: 'cen', cyl: 16, val: 1900000, pal: 'duetinte', bic: 1 },
-  { k: 'micetta', n: 'Micetta', casa: 'Mazurca', d: 'due posti scoperta', s: 'scoperta', gen: 'sportiva', con: 'lampo', w: 0.26, tw: 0.21, zo: { porto: 3 }, m: 1060, tq: 0.557, rl: 7200, fin: 4.95, cx: 1.11, mu: 1.26, br: 1, tr: 'post', val: 19000, pal: 'vivaci' },
+  { k: 'micetta', n: 'Micetta', casa: 'Mazurca', d: 'due posti scoperta', s: 'scoperta', gen: 'sportiva', con: 'lampo', w: 0.26, tw: 0.21, zo: { porto: 3 }, m: 1060, tq: 0.557, rl: 7200, fin: 4.95, cx: 1.11, mu: 1.26, br: 1, mo: 1.15, tr: 'post', val: 19000, pal: 'vivaci' },
   { k: 'melissa', n: 'Melissa', casa: 'Tisana', d: 'SUV elettrico', s: 'elettrica_a', gen: 'elettrica', con: { lampo: [0.1, 0.155], cinghiale: [0.24, 0.255] }, m: 2000, ev: { T: 540, P: 324 }, vl: 217, fin: 9.5, cx: 0.72, mu: 1.2, br: 1.08, h: 0.5, tr: 'int', cyl: 0, voce: 'doppia', val: 43000, pal: 'elettriche' },
   { k: 'terzetto', n: 'Terzetto', casa: 'Alfonsina', d: 'scoperta d\'epoca', s: 'spider', gen: 'classica', con: 'camoscio', w: 0.055, tw: 0.02, zo: { porto: 3, colline: 0.6 }, m: 1020, tq: 0.456, rl: 6000, fin: 4.65, cx: 1.23, mu: 0.98, br: 0.72, old: 0.3, g5: true, tr: 'post', val: 27000, pal: 'epoca' },
   { k: 'biglia_l', n: 'Cinquantina Comitiva', casa: 'Fiaccola', d: 'piccola monovolume tonda', s: 'monovolume', mod: 'biglia_l', o: { L: 4.15, W: 0.89, hr: 1.665, hh: 1, hb: 1.1, dA: 0.92, dB: 1.74, eC: 0.3, eD: 0.1, yD: 1.11, fa: 0.82, ra: 0.72, y0: 0.17, tw: 0.8, bz: -0.165, zf: 0.86, zd: -1.18 }, gen: 'famiglia', con: 'nido', w: 1.48, tw: 1.405, m: 1315, tq: 0.361, fin: 5.85, cx: 0.87, mu: 1.04, br: 0.88, h: 0.54, voce: 'gasolio', val: 13000, pal: 'pastello', bic: 2 },
@@ -267,15 +269,17 @@ for (const [i, v] of VEHICLES.entries()) { v.i = i; if (typeof v.con === 'object
 
 // prestazioni di guida di un veicolo (stessa forma di CAR_SPEC)
 const EV_EB = 3.9186;   // freno motore delle elettriche (S.eb, js/car.js)
+const conMolle = (v, S) => { S.mol = morbida(v, S); return S; };
+export const molleDi = (i) => { const v = VEHICLES[i]; return v.mm === undefined ? (v.mm = molle(specOf(i))) : v.mm; };   // di serie, per il traffico (js/urti.js)
 export function specOf(i) {
   const v = VEHICLES[i]; if (v.spec) return v.spec;
-  if (v.hero) return (v.spec = { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H });
+  if (v.hero) return (v.spec = conMolle(v, { ...CAR_SPEC, tq: 1, L: v.L, W: v.W, H: v.H }));
   if (v.two) return (v.spec = { ...bikeSpec(v), H: v.H + 0.35 });   // con chi guida sopra
   if (v.boat || v.plane) return (v.spec = { ...CAR_SPEC, m: v.m, Iz: v.m * v.L * v.L / 12, a: v.L * 0.3, b: v.L * 0.3, h: 0.5, r: 0.3, gears: [1], final: 1, volo: v.volo && VOLO[v.volo], idle: Math.round(v.rpm * 0.25), redline: v.rpm, limiter: v.rpm + 200,
     L: v.L, W: v.W, H: v.H, boat: !!v.boat, plane: !!v.plane, planing: !!v.planing, jet: !!v.jet, vmax: v.vmax || 30, thrust: v.m * (v.acc || 3) * 1.25, turn: v.turn, draft: v.draft, top: v.P.top,
     air: !!v.air, heli: !!v.heli, cyl: v.cyl, cvt: true, shiftTime: 0.01, tq: 1, drag: 0.4, roll: 0 });
   const P = v.P, wb = P.L - P.fa - P.ra, a = wb * 0.47, b = wb * 0.53, br = v.br || 0.9;
-  return (v.spec = {
+  return (v.spec = conMolle(v, {
     ...CAR_SPEC, m: v.m, Iz: v.m * a * b * 0.84 * (v.big ? 1.25 : 1), a, b, h: v.h || 0.5, r: P.wr + 0.02,
     gears: v.g5 ? GEARS5 : CAR_SPEC.gears, final: v.fin || (v.tq >= 1.3 ? 3.9 : v.tq >= 0.8 ? 4.05 : 4.25),
     redline: v.old ? 6000 : v.big ? 4200 : v.tq > 1.3 ? 7600 : 6600, limiter: v.old ? 6200 : v.big ? 4400 : v.tq > 1.3 ? 7800 : 6800,
@@ -286,7 +290,7 @@ export function specOf(i) {
     // recupero quando si alza il piede (lo stesso, circa 0,18 g a 90 km/h, a ogni peso, ruota e rapporto: EV_EB); tq vale solo per chi non legge S.ev (coppia riferita a quella del motore di serie, 345 Nm)
     ...(v.rl && { redline: v.rl, limiter: v.rl + 200 }), ...(v.tr === 'int' && { awd: 0.42 }), ...(v.cyl !== undefined && { cyl: v.cyl }), ...(v.voce && { voce: v.voce }), ...(v.vl && { vlim: v.vl / 3.6 }),
     ...(v.ev && { ev: v.ev, gears: [1], final: v.fin, rev: 1, idle: 0, redline: 16000, limiter: 16300, cvt: true, eb: EV_EB * v.m * (P.wr + 0.02) / (v.fin * (12 + 1.79 * v.fin / (P.wr + 0.02))), tq: v.ev.T / 345, used: 0.75, trac: 1.05, shiftTime: 0.01 }),
-  });
+  }));
 }
 
 // prestazioni di un due ruote: dal regime massimo, dalla velocità massima e dalla ripresa voluta (acc, m/s² in prima)
