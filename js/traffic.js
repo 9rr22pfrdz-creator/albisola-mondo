@@ -10,6 +10,7 @@ import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt70';
 import { MANOVRE } from './manovre.js?v=gt70';
 import { GUIDATORE } from './guidatore.js?v=gt70';
 import { CORSIE } from './corsie.js?v=gt70';
+import { COLONNA } from './colonna.js?v=gt70';
 import { pendenza } from './ombre.js?v=gt70';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt70';
 import { ballo } from './urti.js?v=gt70';
@@ -417,7 +418,7 @@ export class Traffic {
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
         res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
-        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
+        lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, ovG: false, ovW: false, ovI: false, ovD: 0, strB: null, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
         col: vehicleColor(k, this._c.set(COLORS[Math.floor(Math.random() * COLORS.length)]).getHex(), Math.floor(Math.random() * 1e6)) };
       c.y = this.world.surfaceAt(p.x, p.z, A.noY ? 1e9 : p.y + 0.5); if (V.big) c.th += 0.25; c.I = inertia(c.m, c.L, c.W); c.vx = c.vz = c.w = 0; c.prev = { x: c.x, z: c.z, yaw: c.yaw }; this.assetta(c);
@@ -577,6 +578,7 @@ export class Traffic {
       this.ahead(c, Math.max(0, d), o, lat); if (d < 0) { o.x += o.tx * d; o.z += o.tz * d; }
       for (const b of this.bod) {
         if (b === c || Math.abs(b.y - c.y) > 3) continue;
+        if (this._fm && b.npc && !b.free && !b.park && !b.fled && (this._fm === 1 || b.strB === this._fb || b.hx * o.tx + b.hz * o.tz > 0.3)) continue;   // js/colonna.js: solo ciò che non si muoverà, oppure anche chi viene incontro
         if (d >= to && !(b.v > 1 && b.hx * o.tx + b.hz * o.tz < -0.3)) continue;
         const thr = c.W / 2 + b.r + 0.4;
         for (let e = 0; e < b.offs.length; e++) { const ax = b.x + b.hx * b.offs[e] - o.x, az = b.z + b.hz * b.offs[e] - o.z; if (ax * ax + az * az < thr * thr) return false; }
@@ -977,7 +979,20 @@ export class Traffic {
     // chi mi sta davanti deve arretrare per girare attorno a qualcosa e non ha posto: arretro io, e così via lungo la fila (gt60)
     if (c.vuoi > 0) c.vuoi -= dt; if (who && who.npc && who.vuoi > 0 && gap < 4.5 && c.v < 0.4 && !c.dest && !c.call) { c.vuoi = Math.max(c.vuoi, who.vuoi - 0.1); if (!(c.back > 0)) c.back = 5.5 - gap; }
     if (still && !who.npc && !who.corpse && c.block > 4.5 && c.honk <= 0) { this.honk(c); c.honk = 14 + Math.random() * 14; }
-    if (still && c.block > (who.walker && !pan ? 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
+    // un ostacolo che non se ne andrà (gt72, js/colonna.js): il primo lo guarda un momento, chi segue lo sa già e si allarga da lontano
+    let turno = 0; if (this.fissi.length) {
+      const l = this.lascia(c); if (l < stopD) stopD = l;
+      if (!c.ovB && !toll && !T0 && !c.bici && c.ovT <= 0 && (this.nf + c.id) % 3 === 0) {
+        const b = this.davanti(c, 42); c.ovQ = 0; if (b) {
+          const S = b.str && this.t - b.str.t < 2 ? b.str : (b.str = { noto: false, val: 0, turno: -1, tt: -99, su: -9, giu: -9, att: -9, t: 0 }); S.t = this.t;
+          if (!S.noto && who === b && c.v < 3.5 && gap < 13 && (S.val += dt * 3) > (pan ? 0.2 : 0.9 + 0.5 * (1 - c.ind))) S.noto = true;
+          if (S.noto) c.ovQ = this.giro(c, b, A0, asse, leftMax, rightMax);
+        }
+      }
+      turno = c.ovB ? 0 : c.ovQ || 0;
+    }
+    if (c.ovB && c.ovG) v0 = Math.min(v0, this.segue(c, A0, fr2)); if (!c.ovB) { c.ovG = false; c.ovD = 0; }
+    if (still && turno !== 1 && c.block > (who.walker && !pan ? 3.5 : 1.6) && !toll && !c.ovB && c.ovT <= 0) {
       c.ovT = pan ? 0.4 : 1;
       // il passaggio più vicino alla mia linea che sia libero lungo il percorso vero (curve comprese); dal lato dove l'ostacolo sporge meno
       const first = (who.z - c.z) * c.hx - (who.x - c.x) * c.hz > 0 ? -1 : 1;
@@ -1046,7 +1061,8 @@ export class Traffic {
     c.posto = clamp(mr0, 0, Math.max(0, rightMax)); c.latT = latT = c.ovB ? latT : clamp(latT, leftMax - 0.4, Math.max(room, 0));
     if (c.L > 6.5 && !c.ovB && !toll) latT = clamp(latT + this.allarga(c), Math.max(leftMax - 0.4, c.lg > 0 ? 0 : -9), Math.max(room, 0) + 0.3);
     const umano = c.ovB || c.dodge > 0 || toll || c.v < 3 ? 0 : clamp(c.mio + Math.sin(this.t * 0.45 + c.mif) * c.mia, A0.ow ? leftMax : Math.min(0, c.W / 2 + 0.05 - asse), Math.max(rightMax - 0.6, 0));   // nessuno tiene la riga al centimetro
-    this.piano(c, latT + umano, c.dodge > 0 ? 6 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, c.ovB ? 0.9 : c.dodge > 0 || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
+    if (c.ovD > 0 && c.ovB) latT = 0;   // l'ostacolo è ancora lontano
+    const largo = c.ovB && c.ovG && c.v > 4; this.piano(c, latT + umano, c.dodge > 0 ? 6 : largo ? 1.7 : c.ovB || c.rientro || c.v < 4 ? 2.4 : pan || fuori || c.lg > 0 ? 1.6 : 0.75, largo ? 0.45 : c.ovB ? 0.9 : c.dodge > 0 || c.rientro ? 0.6 : c.dying ? 0.1 : c.v < 8 ? 0.3 : 0.2, dt);
     this.muovi(c, dt);
   }
 
@@ -1089,7 +1105,7 @@ export class Traffic {
     }
     // quelli che non se ne andranno da soli: veicoli lasciati, relitti, il giocatore piantato lì da un po' (js/manovre.js, sbarrata)
     P.fermoT = P.driving && P.sp < 0.4 ? (P.fermoT || 0) + dt : 0; const fissi = this.fissi; fissi.length = 0;
-    for (const b of bod) if (b.npc ? (b.free && b.stall || b.fled) && Math.abs(b.v) < 0.3 : b !== P ? true : P.fermoT > 4 && !this.rosso(P)) fissi.push(b);
+    for (const b of bod) if (b.npc ? (b.free && b.stall || b.fled) && Math.abs(b.v) < 0.3 : b !== P ? true : P.fermoT > 4 && !this.rosso(P)) fissi.push(b); if (fissi.length) this.turni();
     for (const b of this.pedBod) bod.push(b);
 
     // quante auto: in proporzione alle strade vicine; nuove auto solo lontano e fuori vista
@@ -1220,4 +1236,5 @@ export class Traffic {
 }
 Object.assign(Net.prototype, CORSIE);   // corsie distese e svolte (js/corsie.js)
 Object.assign(Traffic.prototype, GUIDATORE);   // sterzo, asse dietro, punto del percorso (js/guidatore.js)
+Object.assign(Traffic.prototype, COLONNA);   // attorno a un ostacolo, in colonna (js/colonna.js)
 Object.assign(Traffic.prototype, MANOVRE);   // manovre e paura (js/manovre.js)

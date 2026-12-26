@@ -16,7 +16,7 @@ export const GUIDATORE = {
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
   ahead(c, d, o, off) {
-    let lat = off; if (lat === undefined) { const k = (c.ovB ? 0.6 : 0.25) * d, q = c.latT - c.lat; lat = c.lat + (q > k ? k : q < -k ? -k : q); }
+    let lat = off; if (lat === undefined) { const k = c.ovB ? (c.ovG && c.v > 4 ? 0.4 : 0.6) * Math.max(0, d - c.ovD) : 0.25 * d, q = c.latT - c.lat; lat = c.lat + (q > k ? k : q < -k ? -k : q); }
     const T = c.turn; if (T === null) return this.lungo(c, 0, c.s + d, c.tp, lat, o);
     const u = c.u + d; return u <= T.len ? this.net.tpos(T, u, lat, o) : this.lungo(c, 1, c.route[1].c0 + u - T.len, T, lat, o);
   },
