@@ -14,7 +14,7 @@ import { fmtDist } from './nav.js?v=gt72';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 const testo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const tempo = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };
-const SMAX = 6;
+const SMAX = 6, KZ = 0.62;   // ingrandimento massimo; di quanto si accorciano le distanze in profondità quando è inclinata
 
 // ---------------- categorie, nell'ordine della colonna. Missioni e Obiettivi non hanno ancora posti: una categoria vuota non si mostra
 const CAT = [
@@ -94,7 +94,7 @@ export class Mappone {
 
   // ---------------- aprire e chiudere. cat: si apre su quella categoria (pagina Sfide del menu)
   apri(cat) {
-    const H = this.H, [px, pz] = H.pos(); this.open = true; this.el.classList.remove('hide'); document.body.classList.add('mappa'); this.m = H.CMD().pad ? 1 : H.isTouch ? 2 : 0; this.sig = this.sch = '';
+    const H = this.H, [px, pz] = H.pos(); this.open = true; this.el.classList.remove('hide'); document.body.classList.add('mappa'); this.m = H.CMD().pad ? 1 : H.isTouch ? 2 : 0; this.sig = ''; this.sch = null;
     this.x = px; this.z = pz; this.s = 0.62; this.pin = this.sel = this.foc = this.hov = this.fis = this.va = this.zm = this.ine = null; this.K = {}; this.ptrs.clear(); this.fr = ''; Object.assign(this.P, { ap: false, hov: false, liv: 0, c: 0, t: -1, q: -1 });
     if (this.M3.pronta) this.M3.apri(true); this.misura(); this.cx = this.rx = this.W / 2; this.cy = this.ry = this.Ht / 2; this.su = this.m === 0; this.rifai(true); this.menu();
     const D = H.NAV().dest, R = H.NAV().R; if (D) this.M3.inquadra(this, this.W, this.Ht, R ? [px, pz, D.x, D.z, ...R.P] : [px, pz, D.x, D.z], [40, 70, 60, 90]);
@@ -128,13 +128,25 @@ export class Mappone {
   // ---------------- chi si vede e da quando. Dal più importante in giù, ognuno compare all'ingrandimento da cui non tocca nessuno di quelli già messi:
   // così, ingrandendo, i simboli si aggiungono e basta. Coi nomi dei paesi è lo stesso, solo che da vicino spariscono (b)
   posa() {
-    const on = this.accesi(), D = this.m === 2 ? 36 : 32, K = 0.62, A = [], pic = this.Ht < 480;
+    const on = this.accesi(), D = this.m === 2 ? 36 : 32, A = [], pic = this.Ht < 480;
     for (const q of this.L) { if (q.muto) continue; const si = !!on && on.has(q); if (on && !si && q.p > 0) { q.v = 0; continue; } A.push({ q, si, p: si && q.p > 0 ? 0.5 : q.p, s: si ? 0 : q.s0, b: 99, w: D, h: D, x: q.x, z: q.z }); }
     if (!this.nomi || this.nomi.pic !== pic) { const c = this.$.c.getContext('2d'), F = pic ? [18, 14, 13] : [22, 16, 14]; this.nomi = this.H.ZONES.filter((q) => q.e !== 0).map((q) => { const r = q.r | 0, f = `${r ? 500 + (2 - r) * 100 : 700} ${F[r]}px "GT Titoli",sans-serif`, t = r ? q.n : q.n.toUpperCase(); c.font = f; const [x, z] = q.e || [q.x, q.z]; return { t, r, f, x, z, w: c.measureText(t).width + 12, h: F[r] + 8 }; }); this.nomi.pic = pic; }
     for (const n of this.nomi) A.push({ n, p: [1.5, 4.5, 5.5][n.r], s: [0, 0.12, 0.4][n.r], b: [0.75, 1.6, 2.6][n.r], w: n.w, h: n.h, x: n.x, z: n.z });
     A.sort((a, b) => a.p - b.p || a.x - b.x);
-    for (let i = 0; i < A.length; i++) { const a = A[i]; let s = a.s; for (let j = 0; j < i; j++) { const b = A[j]; if (b.s >= b.b || b.b <= s) continue; const u = (a.w + b.w) / 2 / (Math.abs(a.x - b.x) + 1e-6), v = (a.h + b.h) / 2 / (Math.abs(a.z - b.z) * K + 1e-6), e = u < v ? u : v; if (e > b.s) { const g = e < b.b ? e : b.b; if (g > s) s = g; } } a.s = a.q && a.p > 0 ? Math.min(s, SMAX * 0.85) : a.p <= 0 ? 0 : s; }
+    for (let i = 0; i < A.length; i++) {
+      const a = A[i]; if (a.q || a.n.r) { a.s = a.q && a.p <= 0 ? 0 : this.libero(A, i, 0); if (a.q && a.p > 0) a.s = Math.min(a.s, SMAX * 0.85); continue; }
+      let b = 1e9, o = 0; for (const e of [0, -29, 29]) { const s = this.libero(A, i, e); if (s < b - 0.01) { b = s; o = e; } } a.s = b; a.o = o;   // i paesi grandi possono stare anche appena sopra o sotto un simbolo tuo
+    }
     this.A = A; this.dS = true;
+  }
+  // da che ingrandimento il pezzo i, spostato di o pixel in basso, non tocca più nessuno di quelli prima di lui
+  libero(A, i, o) {
+    const a = A[i]; let s = a.s; for (let j = 0; j < i; j++) {
+      const b = A[j]; if (b.s >= b.b || b.b <= s) continue; const u = (a.w + b.w) / 2 / (Math.abs(a.x - b.x) + 1e-6), H = (a.h + b.h) / 2, D = (a.z - b.z) * KZ, d = o - (b.o || 0); let e, l = 0;
+      if (!d) e = H / (Math.abs(D) + 1e-6); else { const q = Math.abs(D) < 1e-6 ? 1e-6 : D, m = (-H - d) / q, n = (H - d) / q; e = m > n ? m : n; l = m > n ? n : m; }
+      if (u < e) e = u; if (e <= 0 || e <= l || e <= b.s) continue; if (e > b.b) e = b.b; if (e > s) s = e;
+    }
+    return s;
   }
   accesi() { const P = this.P, f = P.ap && P.liv ? { c: P.c, t: P.liv > 1 || P.hov ? P.t : -1 } : this.fis; if (!f || !this.C[f.c]) return null; const c = this.C[f.c]; return new Set(f.t >= 0 && c.tipi[f.t] ? c.tipi[f.t].L : c.L); }
   accendi() { const k = this.P.ap && this.P.liv ? this.P.c + '/' + (this.P.liv > 1 || this.P.hov ? this.P.t : -1) : this.fis ? this.fis.c + '/' + this.fis.t : ''; if (k !== this.kA) { this.kA = k; this.posa(); this.pillola(); } }
@@ -153,11 +165,11 @@ export class Mappone {
     this.sfuma = false;
     const c = this.$.c.getContext('2d'), { W, Ht: H, dpr, s, o } = this, v = this.M3.v, V = this.visti; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); V.length = 0; const S = [], N = [], occ = [];
     for (const a of this.A) {
-      const e = a.n || a.q, su = s >= a.s * (e.v > 0 ? 0.97 : 1) && s < a.b * (e.v > 0 ? 1 : 0.97); let al = e.v || 0; if (su ? al < 1 : al > 0) { al = e.v = this.ora ? +su : clamp(al + (su ? dt : -dt) / 0.16, 0, 1); if (al > 0 && al < 1) this.sfuma = true; } if (al <= 0 && !a.si) continue; v.aSchermo(a.x, a.z, o); const x = o[0], y = o[1]; if (x < -a.w || y < -20 || x > W + a.w || y > H + 24) continue;
+      const e = a.n || a.q, su = s >= a.s * (e.v > 0 ? 0.97 : 1) && s < a.b * (e.v > 0 ? 1 : 0.97); let al = e.v || 0; if (su ? al < 1 : al > 0) { al = e.v = this.ora ? +su : clamp(al + (su ? dt : -dt) / 0.16, 0, 1); if (al > 0 && al < 1) this.sfuma = true; } if (al <= 0 && !a.si) continue; v.aSchermo(a.x, a.z, o); const x = o[0], y = o[1] + (a.o || 0); if (x < -a.w || y < -20 || x > W + a.w || y > H + 24) continue;
       if (a.n) { N.push([a.n, x, y, al]); if (al > 0.3) occ.push([x - a.w / 2, y - a.h / 2, x + a.w / 2, y + a.h / 2]); } else { a.q.X = x; a.q.Y = y; a.q.al = al; a.q.si = a.si; S.push(a.q); if (al > 0.5) occ.push([x - 15, y - 15, x + 15, y + 15]); if (al > 0.5 || a.si) V.push(a.q); }
     }
     if (this.M3.pronta) this.M3.M.scritte(c, v, { occupato: occ });
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; for (const [n, x, y, al] of N) { c.globalAlpha = al; c.font = n.f; c.lineWidth = n.r ? 3.5 : 4.5; c.strokeStyle = 'rgba(12,24,54,.82)'; c.strokeText(n.t, x, y); c.fillStyle = '#fff'; c.fillText(n.t, x, y); } c.globalAlpha = 1;
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const i = this.hov; if (i) v.aSchermo(i.x, i.z, o); for (const [n, x, y, al] of N) { if (i && !i.muto && Math.abs(x - o[0]) < c.measureText(n.t).width / 2 + 60 && Math.abs(y - o[1] - 20) < 34) continue; c.globalAlpha = al; c.font = n.f; c.lineWidth = n.r ? 3.5 : 4.5; c.strokeStyle = 'rgba(12,24,54,.82)'; c.strokeText(n.t, x, y); c.fillStyle = '#fff'; c.fillText(n.t, x, y); } c.globalAlpha = 1;
     S.sort((a, b) => a.Y - b.Y); const met = (q, k, al = 1) => { const l = 34 * k; c.globalAlpha = al; c.drawImage(this.bollo(q.ico, this.stile(q)), q.X - l / 2, q.Y - l / 2, l, l); c.globalAlpha = 1; };
     for (const q of S) if (q.si && q.al < 1 && q.p > 0) { c.beginPath(); c.arc(q.X, q.Y, 4.2, 0, 7); c.fillStyle = '#f3f1ea'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = 'rgba(8,18,38,.9)'; c.stroke(); }   // accesi ma troppo fitti: un puntino
     for (const q of S) if (q.al > 0 && q !== this.hov) met(q, (q.p > 0 ? 0.94 : 1.06) * (0.8 + 0.2 * q.al), q.al);
@@ -177,7 +189,7 @@ export class Mappone {
     this.tieni(dt); const C = this.centro(); if (this.m === 1) { this.cx += (C[0] - this.cx) * Math.min(1, dt * 12); this.cy += (C[1] - this.cy) * Math.min(1, dt * 12); }
     if (this.ine) { const i = this.ine, k = Math.exp(-dt * 4.2); this.sposta(i.vx * dt, i.vy * dt); i.vx *= k; i.vy *= k; if (Math.hypot(i.vx, i.vy) < 12) this.ine = null; }
     if (this.zm) { const z = this.zm, f = (z.s / this.s) ** (1 - Math.exp(-dt * 15)), fine = Math.abs(Math.log(z.s / this.s)) < 0.004; M3.zoom(this, W, Ht, fine ? z.s / this.s : f, z.x, z.y); if (fine) this.zm = null; this.dV = true; }
-    if (this.va) this.scivola(dt, C); const inc = M3.v.inc;
+    if (this.va) this.scivola(dt, C); if (this.dV && m !== 1) this.limita(); const inc = M3.v.inc;
     if (M3.pronta ? M3.passo(dt) || this.dV : this.dV) { this.dV = false; this.dS = true; const v = M3.vai(this, W, Ht); if (M3.pronta) { const R = H.NAV().R, D = H.NAV().dest; M3.M.percorso(R ? R.P : null, 0, D); M3.grande(); this.punta(); if (M3.M.sporco) { M3.grande(); } } this.scritta(); if (v.inc !== inc) this.freccia = ''; }
     else if (this.dP) this.punta(); this.dP = false;
     if (this.dS) { this.dS = false; this.segni(dt); this.ora = false; this.dS = this.sfuma; if (this.rip && !this.sfuma) { this.rip = false; this.dP = true; } this.scheda(); } this.tasti(); this.cursore(dt);
@@ -188,9 +200,11 @@ export class Mappone {
   centro() { const l = this.P.ap ? this.lib : 0; if (this.m === 2 && !l && this.W < 780) return [this.lib + (this.W - 54 - this.lib) * 0.4, this.Ht * 0.48]; return [Math.max(this.W / 2, l ? l + (this.W - l) * 0.38 : 0), this.Ht * 0.5]; }
   misura() {
     const W = this.el.clientWidth || innerWidth, H = this.el.clientHeight || innerHeight, dpr = Math.min(2, devicePixelRatio || 1), c = this.$.c; if (W !== this.W || H !== this.Ht || dpr !== this.dpr) { this.W = W; this.Ht = H; this.dpr = dpr; c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); this.dV = true; }
-    this.smin = clamp(Math.min(W / this.M3.M.WW, H / this.M3.M.HH) * 0.9, 0.045, 0.2); this.posti();
+    this.smin = clamp(Math.min(W / this.M3.M.WW, H / this.M3.M.HH / 0.8), 0.045, 0.2); this.posti();
   }
   posti() { const r = (e) => { const b = e.getBoundingClientRect(); return b.width > 1 ? [b.left, b.top, b.right, b.bottom] : null; }; this.sic = r(this.$.sic) || [8, 8, this.W - 8, this.Ht - 8]; const p = r(this.$.pan), t = r(this.$.cat); this.lib = p ? p[2] : [...this.$.cat.children].reduce((m, b) => Math.max(m, b.getBoundingClientRect().right), 0); this.$.scala.style.left = this.lib + 14 + 'px'; this.ost = [r(this.$.com), r(this.$.tasti), r(this.$.scala), t && [t[0], t[1], this.lib, t[3]], r(this.$.pill), p].filter(Boolean); }
+  // da lontano la mappa resta in mezzo allo schermo: tutta fuori non si può portare. Col controller no: il cursore è al centro e deve arrivare dappertutto
+  limita() { const M = this.M3.M, f = (l, w, k) => l / 2 * clamp((l * this.s * k / w - 0.9) / 0.9, 0, 1), a = f(M.WW, this.W, 1), b = f(M.HH, this.Ht, this.H.alto() ? 1 : 0.75), x = M.x0 + M.WW / 2, z = M.z0 + M.HH / 2; this.x = clamp(this.x, x - a, x + a); this.z = clamp(this.z, z - b, z + b); }
   sposta(dx, dy) { this.M3.trascina(this, this.W, this.Ht, this.W / 2, this.Ht / 2, this.W / 2 + dx, this.Ht / 2 + dy); this.dV = true; }
   zoom(f, x = this.cx, y = this.cy) { const s = clamp((this.zm ? this.zm.s : this.s) * f, this.smin, SMAX); this.va = this.ine = null; this.zm = { s, x, y }; }
   vai(x, z, s) { this.ine = this.zm = null; this.va = { x, z, s: s || (this.va && this.va.s) || 0 }; }   // un posto nuovo prende il posto del vecchio: scorrendo in fretta il movimento non si accumula
@@ -245,7 +259,7 @@ export class Mappone {
     if (H.navTo(q.x, q.z, q.n) && q === this.pin) this.pin = this.sel = null; this.aggiorna();
   }
   togli() { if (this.H.gara() || !this.H.NAV().dest) return; this.H.navClear(); this.aggiorna(); }
-  aggiorna() { this.rifai(); const q = this.hov; if (q && !this.L.includes(q)) { this.hov = null; if (this.sel === q) this.sel = null; } if (this.m === 2 && !this.sel) { const d = this.L.find((o) => o.k === 'dest'); if (d) this.sel = d; } this.sig = this.sch = ''; this.dV = this.dS = this.dP = this.rip = true; }
+  aggiorna() { this.rifai(); const q = this.hov; if (q && !this.L.includes(q)) { this.hov = null; if (this.sel === q) this.sel = null; } if (this.m === 2 && !this.sel) { const d = this.L.find((o) => o.k === 'dest'); if (d) this.sel = d; } this.sig = ''; this.sch = null; this.dV = this.dS = this.dP = this.rip = true; }
   segna(x, z) { const q = this.sotto(); if (q === this.pin && q) this.pin = this.sel = this.hov = null; else if (q && x === undefined) return; else { if (x === undefined) [x, z] = this.qui(); this.pin = this.punto(x, z); if (this.m !== 1) this.sel = this.pin; } this.aggiorna(); }
   inclina() { this.H.inclina(); this.sig = ''; this.dV = true; }
   me() { const [x, z] = this.H.pos(); this.foc = null; if (this.P.q >= 0) this.lascia(); this.vai(x, z, this.s < 0.4 ? 0.7 : 0); }
@@ -314,7 +328,7 @@ export class Mappone {
   // ---------------- mouse e dito
   ascolta() {
     const el = this.el, $ = this.$, cv = $.c, T = this.ptrs, di = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, tipoP = (e) => { const m = e.pointerType === 'touch' ? 2 : 0; if (this.H.CMD().pad) { if (e.type === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return 1; this.H.padVia(m); } if (this.m !== m) this.modo(m); return m; };   // chi prende in mano il mouse, o tocca, lascia il controller
-    addEventListener('keyup', (e) => { this.K[e.code] = false; if (/^Arrow/.test(e.code)) this.fr = ''; }); addEventListener('blur', () => { this.K = {}; this.fr = ''; }); addEventListener('resize', () => { if (this.open) { this.misura(); this.menu(); this.posa(); this.sig = this.sch = ''; } });
+    addEventListener('keyup', (e) => { this.K[e.code] = false; if (/^Arrow/.test(e.code)) this.fr = ''; }); addEventListener('blur', () => { this.K = {}; this.fr = ''; }); addEventListener('resize', () => { if (this.open) { this.misura(); this.menu(); this.posa(); this.sig = ''; this.sch = null; } });
     let due = null, mosso = 0, ult = [0, 0, 0];
     cv.addEventListener('pointerdown', (e) => {
       if (e.button > 0) return; const m = tipoP(e), p = di(e); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* dito già alzato */ } T.set(e.pointerId, p); this.va = this.ine = this.zm = null; if (T.size === 1) { mosso = 0; ult = [0, 0, e.timeStamp]; } if (m === 0) this.muovi(...p);
