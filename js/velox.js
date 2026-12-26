@@ -102,17 +102,17 @@ export class Velox {
     const su = s[Math.max(k, gia)]; if (su && !soldi) t += ` · ${Math.max(k, gia) + 1}ª stella a ${su}`; if (nuova) t = `${n}: ${t}`;
     const q = this.conta(); if (q.trovate === this.D.length && !(R.tutte & 1)) { R.tutte |= 1; soldi += TROVATE; t = `Autovelox trovati tutti! + ${euro(TROVATE)}`; } if (q.piene === this.D.length && !(R.tutte & 2)) { R.tutte |= 2; soldi += TUTTE; t = `Tre stelle a tutti gli autovelox! + ${euro(TUTTE)}`; }
     if (soldi) { H.money(soldi); H.audio.cash(); } H.flash(t); if (k > gia) this.disegna();
-    if (nuova) H.help.tip('velox', `Autovelox al contrario: più forte ci passi davanti e meglio è, da una parte o dall'altra. Tre soglie, tre stelle, un premio per ognuna. In giro ce ne sono ${this.D.length}: quelli che trovi finiscono sulla mappa.`, 10);
+    if (nuova) H.help.tip('velox', `Più forte ci passi, più stelle e soldi. In giro ce ne sono ${this.D.length}.`, 10);
   }
   conta() { let trovate = 0, st = 0, piene = 0; for (const { q } of this.D) { if (this.R.rec[q.id] !== undefined) trovate++; const k = this.R.stelle[q.id] || 0; st += k; if (k > 2) piene++; } return { trovate, st, piene }; }
   // ---- mappa e menu
   poi() { return this.D.filter((o) => this.R.rec[o.q.id] !== undefined).map(({ q }) => ({ k: 'velox', x: q.x, z: q.z, n: q.n, t: 'Autovelox al contrario', id: q.id })); }
   info(p) {
     const q = this.D.find((o) => o.q.id === p.id).q, r = this.R.rec[q.id], k = this.R.stelle[q.id] || 0;
-    return ['Passaci davanti più forte che puoi, da una parte o dall\'altra: conta la velocità accanto alla colonnina.', `Il tuo record: ${r} km/h, ${k ? stelle(k) + ' su 3' : 'ancora senza stelle'}.`, `Stelle a ${q.s[0]}, ${q.s[1]} e ${q.s[2]} km/h.${k < 3 ? ` La prossima vale ${euro(PREMI[k])}.` : ''}`];
+    return ['Passaci davanti più forte che puoi.', `Record ${r} km/h, ${k ? stelle(k) + ' su 3' : 'nessuna stella'}.`, `Stelle a ${q.s[0]}, ${q.s[1]} e ${q.s[2]} km/h.${k < 3 ? ` La prossima vale ${euro(PREMI[k])}.` : ''}`];
   }
   pagina() {
     const q = this.conta(), tot = this.D.length, righe = [], nuove = []; for (const { q: o } of this.D) { const r = this.R.rec[o.id], k = this.R.stelle[o.id] || 0; if (r === undefined) nuove.push(o.w); else righe.push([o.n, `${r} km/h · ${k} su 3`, k > 2]); }
-    return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni a bordo strada: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: nuove.length ? righe.concat([['Da trovare in zona: ' + [...new Set(nuove)].join(', ') + '.', '', false]]) : righe };
+    return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: nuove.length ? righe.concat([['Da trovare in zona: ' + [...new Set(nuove)].join(', ') + '.', '', false]]) : righe };
   }
 }

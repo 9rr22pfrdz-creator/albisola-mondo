@@ -73,8 +73,8 @@ function converti(G0, V, { homes, act }) {
   }
   G.homes = N; G.money = (+G.money || 0) + back;
   if (moved) say.push(moved === 1 ? 'una tua casa si è spostata lì vicino' : moved + ' tue case si sono spostate lì vicino');
-  if (gone) say.push((gone === 1 ? 'una tua casa non c\'è più' : gone + ' tue case non ci sono più') + ': ti è stato reso quello che avevi pagato');
-  if (back) say.push('in tutto hai riavuto ' + euro(back));
+  if (gone) say.push((gone === 1 ? 'una tua casa non c\'è più' : gone + ' tue case non ci sono più'));
+  if (back) say.push('hai riavuto ' + euro(back));
   if (cars) say.push(cars === 1 ? 'il veicolo che era lì davanti è nel tuo garage' : cars + ' veicoli che erano lì davanti sono nel tuo garage');
   // ---- gare: per nome (partenza – arrivo); quelle che non ci sono più si azzerano (le vittorie in tutto e i soldi restano)
   const A = G.act;
@@ -109,7 +109,7 @@ export async function riporta(G, had, { meta, homes, act, q = '' }) {
     return { G: R.G, note: 'La città è cambiata, la tua partita no.' + (R.say.length ? ' Solo questo: ' + R.say.join('; ') + '.' : ''), old: true };
   } catch (e) {
     console.warn('salvataggio di prima non convertito:', e.message);
-    return { G, note: 'La città è cambiata e non sono riuscito ad aggiornare case, gare e raccolte della tua partita: niente è perso, riprovo al prossimo avvio.', old: true };
+    return { G, note: 'La città è cambiata: case, gare e raccolte non sono aggiornate. Niente è perso, riprovo al prossimo avvio.', old: true };
   }
 }
 

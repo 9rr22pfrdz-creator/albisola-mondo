@@ -22,11 +22,11 @@ const LITM = new THREE.MeshBasicMaterial({ vertexColors: true });
 export const sellPrice = (d) => Math.round(d.p * 0.7 / 500) * 500;
 export function homeLines(d, own) {
   const L = [`${SIZEN[d.sz]} al ${d.fo} piano, ${d.st}.`];
-  if (d.sea) L.push('Vista mare: dal lungomare, costa di più.'); if (d.cen) L.push('In centro: negozi e bar sotto casa.');
-  if (d.free) L.push('Il tuo rifugio in ' + d.town + ': è tuo dall\'inizio. Dormi per salvare la partita e far passare il tempo.');
-  else if (own) L.push('È tua: dormi per salvare la partita e far passare il tempo. La rivendi a ' + sellPrice(d).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €.');
-  else L.push('In vendita a ' + d.p.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €: entra dal portone, l\'agente ti aspetta.');
-  L.push('Davanti al portone c\'è il tuo posto auto (quando è tua): il veicolo che lasci lì resta.');
+  if (d.sea) L.push('Vista mare.'); if (d.cen) L.push('In centro.');
+  if (d.free) L.push('Il tuo rifugio: dormi per salvare.');
+  else if (own) L.push('È tua: dormi per salvare. La rivendi a ' + sellPrice(d).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €.');
+  else L.push('In vendita a ' + d.p.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €.');
+  L.push('Posto auto davanti al portone.');
   return L;
 }
 
@@ -334,17 +334,16 @@ export function homeMenu(C, d) {
   const H = C.home, own = () => H.own(d);
   return {
     title: own() ? (d.free ? 'Il tuo rifugio' : 'Casa tua') : SIZEN[d.sz] + ' in vendita',
-    tip: ['casa', 'Le case si comprano dall\'agente; nella tua il cerchio è accanto al letto: dormendo passa il tempo e la partita si salva. Davanti al portone c\'è il tuo posto auto.', 10],
     caption: () => `${SIZEN[d.sz]} · ${d.fo} piano · ${d.st}` + (d.sea ? ' · vista mare' : '') + (d.cen ? ' · in centro' : ''),
     hint: () => '↑↓ scegli · Invio conferma · Esc esci',
     items() {
       if (!own()) {
         const short = C.G.money < d.p;
-        return [{ id: 'buy', t: 'Compra la casa', p: d.p, sub: short ? 'Non hai abbastanza soldi' : 'Rogito subito, chiavi in mano: è tua', off: short }, { id: 'exit', t: 'Esci', p: 0, sub: 'Torna sul pianerottolo' }];
+        return [{ id: 'buy', t: 'Compra la casa', p: d.p, sub: short ? 'Ti mancano ' + (d.p - C.G.money).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' : '', off: short }, { id: 'exit', t: 'Esci', p: 0, sub: '' }];
       }
-      const L = [{ id: 'sleep', t: 'Dormi', p: 0, sub: DNsleepSub(C) }, { id: 'save', t: 'Salva la partita', p: 0, sub: 'Senza dormire' }];
-      if (!d.free) L.push({ id: 'sell', t: 'Vendi la casa', p: sellPrice(d), plus: true, sub: 'L\'agenzia la ricompra subito' });
-      L.push({ id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
+      const L = [{ id: 'sleep', t: 'Dormi', p: 0, sub: DNsleepSub(C) }, { id: 'save', t: 'Salva la partita', p: 0, sub: '' }];
+      if (!d.free) L.push({ id: 'sell', t: 'Vendi la casa', p: sellPrice(d), plus: true, sub: '' });
+      L.push({ id: 'exit', t: 'Esci', p: 0, sub: '' });
       return L;
     },
     pick(it, M) {
@@ -357,4 +356,4 @@ export function homeMenu(C, d) {
 }
 // fino a quando si dorme (lo stesso calcolo di main.js wakeHour)
 export function wakeHour(h) { return h >= 19 || h < 5 ? 8 : (h + 6) % 24; }
-function DNsleepSub(C) { const h = C.hour(), w = wakeHour(h); return `Fino alle ${String(Math.floor(w)).padStart(2, '0')}:00 · salute piena e partita salvata`; }
+function DNsleepSub(C) { const h = C.hour(), w = wakeHour(h); return `Fino alle ${String(Math.floor(w)).padStart(2, '0')}:00 · salute piena · salva`; }

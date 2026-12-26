@@ -91,17 +91,17 @@ export class Activities {
   info(q) {
     if (q.k === 'gara') {
       const r = q.race, b = this.A.best[r.id], w = this.A.wins[r.id] || 0;
-      return ['A cronometro: passa per tutti i checkpoint (le colonne gialle, il navigatore ti porta al prossimo) prima che scada il tempo.',
-        `Ci vuole ${NEED[r.kind]}. Arrivato alla colonna con la bandiera ti fermi e scegli «Partecipa alla gara».`,
-        `${(r.len / 1000).toFixed(1).replace('.', ',')} km, ${r.cp.length} checkpoint, tempo massimo ${fmtT(r.time)}.`,
-        `Premio: ${euro(r.prize)} la prima volta, poi ${euro(this.again(r))}.`,
-        b ? `Il tuo record: ${fmtT(b)} (vinta ${w} ${w === 1 ? 'volta' : 'volte'}).` : 'Non l\'hai ancora vinta.'];
+      return ['Tutti i checkpoint prima che scada il tempo.',
+        `Serve ${NEED[r.kind]}. Si parte dalla colonna con la bandiera.`,
+        `${(r.len / 1000).toFixed(1).replace('.', ',')} km, ${r.cp.length} checkpoint, entro ${fmtT(r.time)}.`,
+        `Premio ${euro(r.prize)}, poi ${euro(this.again(r))}.`,
+        b ? `Record ${fmtT(b)}, vinta ${w} ${w === 1 ? 'volta' : 'volte'}.` : 'Mai vinta.'];
     }
     if (q.k === 'ricettatore') {
       const o = this.A.ord;
-      return ['Uno che compra auto senza fare domande. Vai da lui e senti cosa cerca: se accetti l\'ordine, trovi quel modello (in strada o in sosta), lo prendi e glielo porti qui.',
-        'Paga secondo il valore del veicolo, meno i danni: portalo intero.', o ? `Ordine in corso: ${o.n} (${o.d}), ${euro(o.pay)}.` : 'Nessun ordine in corso.',
-        `Consegne fatte: ${this.A.nOrd}.`];
+      return ['Ti dice che modello cerca: trovalo e portaglielo.',
+        'Paga il valore del veicolo, meno i danni.', o ? `Ordine in corso: ${o.n} (${o.d}), ${euro(o.pay)}.` : 'Nessun ordine in corso.',
+        `Consegne: ${this.A.nOrd}.`];
     }
     return [];
   }
@@ -144,7 +144,7 @@ export class Activities {
       for (const m of this.marks) {
         const d = Math.hypot(m.x - S.x, m.z - S.z); if (m === this.no) { if (d > NEAR + 6) this.no = null; else continue; } if (d > NEAR || (m.y !== null && Math.abs(m.y - S.y) > 4)) continue;
         if (m.k === 'gara') {
-          if (S.mode !== 'car') { o = { m, t: m.o.n, s: 'Sali su ' + NEED[m.o.kind] + ' per partecipare', btn: '' }; break; }
+          if (S.mode !== 'car') { o = { m, t: m.o.n, s: 'Serve ' + NEED[m.o.kind], btn: '' }; break; }
           const why = this.vehOk(m.o, S); if (why) { o = { m, t: m.o.n, s: why, btn: '' }; break; }
           if (S.speed > 7) { o = { m, t: m.o.n, s: 'Fermati per partecipare', btn: '' }; break; }
           const b = this.A.best[m.o.id];
@@ -152,10 +152,10 @@ export class Activities {
         } else {
           const ord = this.A.ord;
           if (ord) {
-            if (S.mode === 'car' && S.veh.idx === ord.v && !S.veh.dead) o = S.speed > 2.5 ? { m, t: m.o.n, s: 'Fermati nel cortile per consegnare', btn: '' } : { m, t: m.o.n, s: `«Bella. Fammi vedere com\'è messa…» · ${euro(this.payNow(ord, S))}`, btn: 'Consegna il veicolo' };
+            if (S.mode === 'car' && S.veh.idx === ord.v && !S.veh.dead) o = S.speed > 2.5 ? { m, t: m.o.n, s: 'Fermati per consegnare', btn: '' } : { m, t: m.o.n, s: `«Bella.» · ${euro(this.payNow(ord, S))}`, btn: 'Consegna il veicolo' };
             else o = { m, t: m.o.n, s: `«Allora, la ${ord.n}? Ti aspetto qui.»`, btn: 'Annulla l\'ordine', cancel: true };
-          } else if (this.A.ordT > 0) o = { m, t: m.o.n, s: '«Per ora niente. Ripassa più tardi.»', btn: '' };
-          else { const q = this.pickOrder(); o = { m, t: m.o.n, s: `«Mi serve ${q.art} ${q.n} (${q.d}). Portamela qui e ti do ${euro(q.pay)}.»`, btn: 'Accetta l\'ordine', q }; }
+          } else if (this.A.ordT > 0) o = { m, t: m.o.n, s: '«Per ora niente.»', btn: '' };
+          else { const q = this.pickOrder(); o = { m, t: m.o.n, s: `«Mi serve ${q.art} ${q.n} (${q.d}): ${euro(q.pay)}.»`, btn: 'Accetta l\'ordine', q }; }
         }
         break;
       }
@@ -168,16 +168,16 @@ export class Activities {
   }
   vehOk(r, S) {
     const v = S.veh; if (v.dead) return 'Il veicolo è distrutto';
-    if (v.sea) return 'Gara su strada: ci vuole un veicolo con le ruote';
-    if (v.bici) return 'In bicicletta no: ci vuole ' + NEED[r.kind];
-    if (r.kind === 'moto' && !v.two) return 'Gara per due ruote: ci vuole una moto o uno scooter';
+    if (v.sea) return 'Serve un veicolo con le ruote';
+    if (v.bici) return 'Serve ' + NEED[r.kind];
+    if (r.kind === 'moto' && !v.two) return 'Serve una moto o uno scooter';
     return '';
   }
   accept() {
     const o = this.offer; if (!o || !o.btn || this.st) return;
     if (o === this.ext) { this.ritira(); if (o.si) o.si(); return; }
     if (o.m.k === 'gara') this.start(o.m.o);
-    else if (o.q) { this.A.ord = o.q; this.H.flash('Ordine accettato: ' + o.q.n); this.H.help.tip('ordine', 'Ordine del Ricettatore: trova il modello che vuole (lo vedi in alto), prendilo e portaglielo nel cortile verde. Lo paga di più se è intero.', 9); this.H.audio.cash(); }
+    else if (o.q) { this.A.ord = o.q; this.H.flash('Ordine accettato: ' + o.q.n); this.H.help.tip('ordine', 'Trova il modello scritto in alto e portaglielo. Intero vale di più.', 9); this.H.audio.cash(); }
     else if (o.cancel) { this.A.ord = null; this.A.ordT = 60; this.H.flash('Ordine annullato'); }
     else if (o.btn === 'Consegna il veicolo') this.deliver();
     this.cd = 0.6;
@@ -189,7 +189,7 @@ export class Activities {
     if (!retry) this.navWas = this.H.navGet();
     this.dillo('inizio', r);
     this.H.placeCar(r.x, r.z, r.a); this.H.navSet(r.cp[0][0], r.cp[0][1], 'Checkpoint 1', true);
-    this.H.help.tip('gara', 'Gara: passa dentro le colonne gialle una dopo l\'altra (il navigatore ti porta alla prossima) prima che il tempo finisca. Scendere dal veicolo o distruggerlo la fa fallire; la crocetta accanto al tempo per ritirarti.', 9);
+    this.H.help.tip('gara', 'Passa nelle colonne gialle in tempo, senza scendere dal veicolo.', 9);
   }
   count(dt, S) {
     const r = this.R;
@@ -213,7 +213,7 @@ export class Activities {
       this.i++; this.H.audio.beep(0.5, 1.5); this.dillo('passaggio', this.i - 1, this.t);
       if (this.i >= r.cp.length) return this.win();
       const n = r.cp[this.i]; this.H.navSet(n[0], n[1], this.i === r.cp.length - 1 ? 'Traguardo' : 'Checkpoint ' + (this.i + 1), true);
-      this.H.flash(this.i === r.cp.length - 1 ? 'Ultimo tratto: il traguardo!' : `Checkpoint ${this.i} su ${r.cp.length - 1} · ${fmtT(this.t)}`);
+      this.H.flash(this.i === r.cp.length - 1 ? 'Ultimo tratto!' : `Checkpoint ${this.i} su ${r.cp.length - 1} · ${fmtT(this.t)}`);
     }
     this.showCp();
   }

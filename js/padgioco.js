@@ -107,7 +107,7 @@ export class Controller {
   collegato() { const H = this.H; if (H.ST.started) H.flash('Controller collegato'); this.inizio(); }
   scollegato() {
     const H = this.H, C = H.CMD(), era = C.pad; this.ferma(); C.pad = false; this.J.inUso = false; C.classe('pad', false); this.inizio(); if (era) H.mezzo(); if (H.isTouch) this.sveglio(false); if (!H.ST.started) return;
-    if (era && !H.ST.paused && !H.MAP().open && !H.SV.st && !H.MENU().open && !H.LIFE.dead) { H.toggleMenu(true); H.PAUSA().usa(H.isTouch ? 2 : 0); H.PAUSA().nota('Controller scollegato: gioco in pausa'); } else H.flash('Controller scollegato');
+    if (era && !H.ST.paused && !H.MAP().open && !H.SV.st && !H.MENU().open && !H.LIFE.dead) { H.toggleMenu(true); H.PAUSA().usa(H.isTouch ? 2 : 0); H.PAUSA().nota('Controller scollegato'); } else H.flash('Controller scollegato');
   }
   // schermata iniziale: i tasti del controller al posto di quelli di sempre
   inizio() {
@@ -117,7 +117,7 @@ export class Controller {
   }
   // partendo dal controller il browser può tenere muto l'audio finché non si tocca lo schermo (o non si fa clic): lo si dice, e al primo tocco si accende
   audio() {
-    const H = this.H; setTimeout(() => { const a = H.audio; if (!a.ctx || a.ctx.state === 'running') return; H.flash(H.isTouch ? 'Tocca una volta lo schermo per l\'audio' : 'Un clic o un tasto della tastiera per l\'audio');
+    const H = this.H; setTimeout(() => { const a = H.audio; if (!a.ctx || a.ctx.state === 'running') return; H.flash(H.isTouch ? 'Tocca lo schermo per l\'audio' : 'Clic o un tasto per l\'audio');
       const E = ['touchend', 'pointerup', 'keydown', 'click'], su = () => { for (const e of E) removeEventListener(e, su, true); a.ctx.resume(); H.radioRiprova(); }; for (const e of E) addEventListener(e, su, true); }, 700);
   }
 
@@ -130,14 +130,14 @@ export class Controller {
 
   // ---------------- opzioni (js/pausa.js le mostra fra le altre)
   opzioni(get, set) {
-    const J = this.J, bar = (k) => ({ a: 0.4, b: 2.2, p: 0.1, get: get(k, 1), set: set(k), f: (v) => Math.round(v * 100) + '%' }), g = 'Controller', S = { predefinito: 'Il più naturale per chi gioca oggi: grilletti per gas e freno, mira e spari, le levette premute per scatto, clacson e NOS, i dorsali per le armi.', classico: 'Scatto, salto e colpi sui tasti di destra, come una volta.', mancino: 'Levette, dorsali e grilletti scambiati fra destra e sinistra.', prima: 'La disposizione delle versioni passate, senza ruota delle armi.' };
+    const J = this.J, bar = (k) => ({ a: 0.4, b: 2.2, p: 0.1, get: get(k, 1), set: set(k), f: (v) => Math.round(v * 100) + '%' }), g = 'Controller', S = { predefinito: 'Grilletti per gas, freno, mira e spari; dorsali per le armi.', classico: 'Scatto, salto e colpi sui tasti di destra.', mancino: 'Destra e sinistra scambiate.', prima: 'Quello di prima, senza ruota delle armi.' };
     return [
-      { g, t: 'Schema', opt: { l: NOMI_SCHEMI, get: () => (NOMI_SCHEMI.some((q) => q[0] === J.opt().padS) ? J.opt().padS : 'predefinito'), set: set('padS') }, det: (D) => { const h = document.createElement('h3'), p = document.createElement('p'), k = J.opt().padS in S ? J.opt().padS : 'predefinito'; h.textContent = 'Schema ' + NOMI_SCHEMI.find((q) => q[0] === k)[1].toLowerCase(); p.textContent = S[k] + ' I tasti uno per uno sono in Comandi, alla voce Controller.'; D.append(h, p); } },
-      { g, t: 'Tasti mostrati', opt: { l: [['auto', 'Automatici'], ['lettere', 'A B X Y'], ['forme', '✕ ○ □ △'], ['posizione', 'Posizione']], get: () => (J.opt().padG in { lettere: 1, forme: 1, posizione: 1 } ? J.opt().padG : 'auto'), set: set('padG') }, d: 'Automatici: li sceglie il gioco riconoscendo il controller. Se non corrispondono ai tuoi, sceglili qui. Posizione: un rombo con acceso il tasto da premere, va bene per tutti.' },
-      { g, t: 'Visuale a piedi', bar: bar('padVP'), d: 'Quanto gira in fretta la visuale con la levetta.' }, { g, t: 'Visuale alla guida', bar: bar('padVA'), d: 'Quanto gira in fretta la visuale con la levetta, in auto, in barca e in volo.' }, { g, t: 'Mentre miri', bar: bar('padVM'), d: 'Quanto si sposta in fretta la mira con la levetta.' },
-      { g, t: 'Visuale su e giù', opt: { l: [[false, 'Normale'], [true, 'Invertita']], get: () => !!J.opt().padY, set: set('padY') }, d: 'Invertita: spingendo la levetta in su si guarda in giù. Gli aerei hanno la loro voce, in Volo.' },
-      { g, t: 'Zona morta', bar: { a: 0.04, b: 0.3, p: 0.02, get: get('padZ', 0.12), set: set('padZ'), f: (v) => Math.round(v * 100) + '%' }, d: 'Quanto si muovono le levette prima che il gioco se ne accorga. Se il personaggio o la visuale si spostano da soli, alzala.' },
-      { g, t: 'Vibrazione', opt: { l: [[true, 'Sì'], [false, 'No']], get: () => J.opt().padV !== false, set: (v) => { set('padV')(v); if (v) { J.inUso = true; J.vibra(0.6, 0.6, 180); } } }, d: 'Urti, spari, sgommate ed esplosioni. Non tutti i browser e i controller la danno: su iPhone di solito no.' },
+      { g, t: 'Schema', opt: { l: NOMI_SCHEMI, get: () => (NOMI_SCHEMI.some((q) => q[0] === J.opt().padS) ? J.opt().padS : 'predefinito'), set: set('padS') }, det: (D) => { const h = document.createElement('h3'), p = document.createElement('p'), k = J.opt().padS in S ? J.opt().padS : 'predefinito'; h.textContent = 'Schema ' + NOMI_SCHEMI.find((q) => q[0] === k)[1].toLowerCase(); p.textContent = S[k] + ' Tutti i tasti: Comandi, Controller.'; D.append(h, p); } },
+      { g, t: 'Tasti mostrati', opt: { l: [['auto', 'Automatici'], ['lettere', 'A B X Y'], ['forme', '✕ ○ □ △'], ['posizione', 'Posizione']], get: () => (J.opt().padG in { lettere: 1, forme: 1, posizione: 1 } ? J.opt().padG : 'auto'), set: set('padG') }, d: 'Automatici: secondo il controller. Posizione: il punto da premere, va bene per tutti.' },
+      { g, t: 'Visuale a piedi', bar: bar('padVP'), d: 'Velocità con la levetta.' }, { g, t: 'Visuale alla guida', bar: bar('padVA'), d: 'Velocità con la levetta: auto, barca e volo.' }, { g, t: 'Mentre miri', bar: bar('padVM'), d: 'Velocità della mira.' },
+      { g, t: 'Visuale su e giù', opt: { l: [[false, 'Normale'], [true, 'Invertita']], get: () => !!J.opt().padY, set: set('padY') }, d: 'Per gli aerei c\'è la voce in Volo.' },
+      { g, t: 'Zona morta', bar: { a: 0.04, b: 0.3, p: 0.02, get: get('padZ', 0.12), set: set('padZ'), f: (v) => Math.round(v * 100) + '%' }, d: 'Alzala se la visuale si sposta da sola.' },
+      { g, t: 'Vibrazione', opt: { l: [[true, 'Sì'], [false, 'No']], get: () => J.opt().padV !== false, set: (v) => { set('padV')(v); if (v) { J.inUso = true; J.vibra(0.6, 0.6, 180); } } }, d: 'Su iPhone e in alcuni browser non c\'è.' },
     ];
   }
 }

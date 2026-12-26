@@ -105,7 +105,7 @@ export class Fantasma {
   inizio(r) {
     this.r = r; this.n = 0; this.pass.length = 0; this.veh.length = 0; this.tb = this.ta = -1; this.quale = -1; this.giro = 0; this.coda = 0; if (!this.P) this.P = new Int32Array(MAX * CAN);
     this.T = null; if (this.modo !== 1) { const s = LS.get(CH + r.id); if (s) try { this.T = leggi(s, firma(r)); } catch (e) { this.T = null; } }
-    this.G.visible = false; if (this.T && !this.modo) { this.vesti(0); this.H.help.tip('fantasma', 'Il fantasma è la tua prova migliore su questa gara: ai checkpoint leggi di quanto sei avanti (verde) o indietro (rosso). Si spegne dal menu, in Sfide.', 9); }
+    this.G.visible = false; if (this.T && !this.modo) { this.vesti(0); this.H.help.tip('fantasma', 'Fantasma: la tua prova migliore. Verde sei avanti, rosso indietro.', 9); }
   }
   via() { this.campiona(0); this.registra(0); if (this.T && !this.modo) this.mostra(0); }
   passo(dt, S, t) { this.campiona(t - dt); if (this.tb > this.ta && this.n * (1 / HZ) <= this.tb) this.registra(this.tb); if (this.T && !this.modo) this.mostra(t, dt); }
@@ -160,9 +160,9 @@ export class Fantasma {
   // ---------- menu
   pagina() {
     const A = this.H.ACT(), R = A.D.races, pesi = LS.pesi(), righe = []; let n = 0, kb = 0;
-    for (const r of R) { const s = pesi[CH + r.id] ? tempoDi(LS.get(CH + r.id)) : null, ok = !!s && s.f === firma(r); if (ok) { n++; kb += pesi[CH + r.id]; } righe.push([r.n.replace(/^Gara (in )?/, '').replace(/^./, (c) => c.toUpperCase()), ok ? tempo(s.t) : A.A.best[r.id] ? 'Rifai la gara e nasce' : 'Vinci la gara e nasce', ok]); }
-    const via = { t: 'Cancella i fantasmi', conf: { t: 'Cancellare i fantasmi?', d: 'Le tracce registrate si perdono, i record restano.', si: 'Cancella' }, off: !n, act: () => { for (const k of Object.keys(LS.pesi())) LS.via(k); } };
-    return { t: 'Fantasma', ico: 'fantasma', n, tot: R.length, cosa: 'Registrati', d: `Nelle gare a tempo corre con te la tua prova migliore.${n ? ` Occupa ${Math.max(1, Math.round(kb / 1024))} KB.` : ''}`, righe,
-      extra: [{ t: 'Fantasma in gara', opt: { l: [[0, 'Si vede'], [2, 'Solo il distacco'], [1, 'Spento']], get: () => this.modo, set: (v) => { this.H.OPT.fantOff = v; this.H.saveOpt(); } }, d: 'La tua prova migliore, traslucida, e il distacco ai checkpoint. Vale dalla prossima partenza.' }, via] };
+    for (const r of R) { const s = pesi[CH + r.id] ? tempoDi(LS.get(CH + r.id)) : null, ok = !!s && s.f === firma(r); if (ok) { n++; kb += pesi[CH + r.id]; } righe.push([r.n.replace(/^Gara (in )?/, '').replace(/^./, (c) => c.toUpperCase()), ok ? tempo(s.t) : A.A.best[r.id] ? 'Rifai la gara' : 'Vinci la gara', ok]); }
+    const via = { t: 'Cancella i fantasmi', conf: { t: 'Cancellare i fantasmi?', d: 'I record restano.', si: 'Cancella' }, off: !n, act: () => { for (const k of Object.keys(LS.pesi())) LS.via(k); } };
+    return { t: 'Fantasma', ico: 'fantasma', n, tot: R.length, cosa: 'Registrati', d: `La tua prova migliore corre con te.${n ? ` ${Math.max(1, Math.round(kb / 1024))} KB.` : ''}`, righe,
+      extra: [{ t: 'Fantasma in gara', opt: { l: [[0, 'Si vede'], [2, 'Solo il distacco'], [1, 'Spento']], get: () => this.modo, set: (v) => { this.H.OPT.fantOff = v; this.H.saveOpt(); } }, d: 'Vale dalla prossima partenza.' }, via] };
   }
 }

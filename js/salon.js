@@ -47,11 +47,11 @@ export function salonOffer(d) {
 }
 // righe della scheda sulla mappa
 export function salonInfo(d) {
-  const O = salonOffer(d), r = (L) => Math.min(...L.map((q) => q.p)) + '-' + Math.max(...L.map((q) => q.p)) + ' €', L = ['Ci entri a piedi dalla porta: siediti sulla poltrona libera (il cerchio rosa) e scegli; lo vedi subito allo specchio e paghi solo se confermi.'];
+  const O = salonOffer(d), r = (L) => Math.min(...L.map((q) => q.p)) + '-' + Math.max(...L.map((q) => q.p)) + ' €', L = ['Siediti sulla poltrona libera: paghi solo se confermi.'];
   if (O.cut.length) L.push(`Taglio: ${O.cut.length} tagli, ${r(O.cut)}` + (O.kind === 'barbiere' ? ' (solo corti).' : '.'));
-  if (O.color.length) L.push(`Colore: ${O.color.length} tinte, ${r(O.color)}, anche colori vivaci.`);
-  if (O.beard.length) L.push(`Barba: rasatura, barbetta, baffi, pizzetto, barba piena; ${r(O.beard)}.`);
-  for (const q of O.care) L.push(`${q.n}: ${q.p} €, salute +${q.h}.`);
+  if (O.color.length) L.push(`Colore: ${O.color.length} tinte, ${r(O.color)}.`);
+  if (O.beard.length) L.push(`Barba: ${r(O.beard)}.`);
+  for (const q of O.care) L.push(`${q.n}: ${q.p} €, +${q.h} salute.`);
   return L;
 }
 
@@ -710,7 +710,7 @@ export function cureMenu(C, shop) {
   const show = (L) => C.preview(Object.assign({}, L, { hat: 'nessuno' }));   // in poltrona il cappello si toglie (resta tuo: torna uscendo)
   return {
     title: shop.n || SALONN[O.kind],
-    tip: ['cura2', 'Scegli taglio, colore o barba: li vedi subito allo specchio (trascina per girare la vista). Paghi solo con «Conferma»; se esci prima torni com\'eri.', 10],
+    tip: ['cura2', 'Provi allo specchio, paghi solo con «Conferma». Trascina per girare.', 10],
     caption: () => (page === 'main' ? '' : page === 'care' ? 'Trattamenti' : pageOf[page][2]),
     hint: () => (page === 'main' ? '↑↓ scegli · Invio apri · Esc esci' : '↑↓ prova · Invio scegli · Esc indietro'),
     back: () => (page !== 'main' ? ((page = 'main'), show(want), true) : false),
@@ -730,15 +730,15 @@ export function cureMenu(C, shop) {
         if (O.color.length) row('color', 'Colore', n0.hair === 'calvo' ? 'niente capelli' : (HAIRC.find((q) => q.id === n0.hairC) || { n: 'il tuo' }).n);
         if (O.beard.length) row('beard', 'Barba', item('beard', n0.beard).n);
         if (O.care.length) L.push({ id: 'p:care', t: 'Trattamenti', p: care ? care.p : 0, sub: care ? care.n + ' · scelto' : 'Viso, massaggi, relax' });
-        L.push({ id: 'ok', t: 'Conferma', p: tot, sub: !tot ? 'Scegli prima cosa fare' : money < tot ? 'Non hai abbastanza soldi' : P.map((q) => q[1]).join(', '), off: !tot || money < tot });
-        if (tot) L.push({ id: 'undo', t: 'Annulla le scelte', p: 0, sub: 'Torni com\'eri' });
-        L.push({ id: 'exit', t: 'Esci', p: 0, sub: tot ? 'Senza pagare: torni com\'eri' : 'Ti alzi e torni in strada' });
+        L.push({ id: 'ok', t: 'Conferma', p: tot, sub: !tot ? 'Niente di scelto' : money < tot ? 'Ti mancano ' + (tot - money) + ' €' : P.map((q) => q[1]).join(', '), off: !tot || money < tot });
+        if (tot) L.push({ id: 'undo', t: 'Annulla le scelte', p: 0, sub: '' });
+        L.push({ id: 'exit', t: 'Esci', p: 0, sub: tot ? 'Senza pagare, torni com\'eri' : '' });
         return L;
       }
       if (page === 'care') {
         const full = hero.hp >= 100;
-        const L = O.care.map((q) => ({ id: 'care|' + q.id, t: q.n, p: q.p, sub: (care && care.id === q.id ? 'Scelto · ' : '') + (full ? 'Ti rilassa' : `Salute +${q.h}`) }));
-        L.push({ id: 'care|', t: 'Nessun trattamento', p: 0, sub: care ? 'Togli quello scelto' : '' }); L.push({ id: 'back', t: 'Indietro', p: 0, sub: '' });
+        const L = O.care.map((q) => ({ id: 'care|' + q.id, t: q.n, p: q.p, sub: (care && care.id === q.id ? 'Scelto · ' : '') + (full ? 'Ti rilassa' : `+${q.h} salute`) }));
+        L.push({ id: 'care|', t: 'Nessun trattamento', p: 0, sub: care ? '' : '' }); L.push({ id: 'back', t: 'Indietro', p: 0, sub: '' });
         return L;
       }
       const [list, field] = pageOf[page], L = [];
@@ -747,7 +747,7 @@ export function cureMenu(C, shop) {
         let sub = mine ? 'Come adesso' : chosen ? 'Scelto' : '';
         if (page === 'cut' && !mine && longer(q.id)) sub = (sub ? sub + ' · ' : '') + 'con le extension';
         if (page === 'color' && q.v && !mine) sub = (sub ? sub + ' · ' : '') + 'colore vivace';
-        if (page === 'color' && want.hair === 'calvo') sub = 'Con la testa rasata non serve';
+        if (page === 'color' && want.hair === 'calvo') sub = 'Servono i capelli';
         L.push({ id: page + '|' + q.id, t: q.n, p: mine ? 0 : q.p, sub, col: page === 'color' ? q.id : null, off: page === 'color' && want.hair === 'calvo', peek: true });
       }
       L.push({ id: 'back', t: 'Indietro', p: 0, sub: '' });

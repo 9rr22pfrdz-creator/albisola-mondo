@@ -104,10 +104,10 @@ export const specLine = (i) => `${VEHICLES[i].d} · ${topSpeed(i)} km/h · ${sea
 // scheda della mappa (main.js poiInfo): righe con il listino vero
 export function dealerCard(d) {
   const S = stock(d);
-  return ['Ci entri a piedi dalla porta: alla scrivania il venditore ti fa vedere uno per uno i veicoli del salone.',
+  return ['Si compra e si vende alla scrivania.',
     S.n + ': ' + S.list.map((q) => nomeCasa(VEHICLES[q.i]) + ' ' + euro(q.p)).join(', ') + '.',
-    'Scegli il colore: il veicolo te lo consegnano sulla strada davanti alla porta, registrato a tuo nome (garage fino a 6).',
-    `Compra anche il tuo ${S.moto ? 'scooter o la tua moto' : 'usato'}: circa metà del valore se è registrato a tuo nome, un quarto senza documenti, meno i danni.`];
+    'Consegna davanti alla porta, già registrato (garage fino a 6).',
+    `Ritira ${S.moto ? 'scooter e moto' : 'l\'usato'}: metà del valore, un quarto senza documenti, meno i danni.`];
 }
 
 // ---- pezzi disegnati una volta: ombra morbida sotto i veicoli, riflesso delle plafoniere sul pavimento lucido
@@ -556,13 +556,12 @@ export function dealerMenu(C, shop) {
   const toList = () => { page = 'list'; C.frame(null); const B = room(); if (B && B.reset) B.reset(); };
   const sellRow = (c) => {
     const v = VEHICLES[c.i], where = c.far ? 'Nel tuo garage' : 'Qui fuori';
-    const no = v.hero ? 'È la tua auto di sempre: non si vende' : v.w === 0 ? (v.siren ? 'Veicolo di servizio: non lo compra nessuno' : v.bici ? 'Le biciclette qui non le trattano' : 'Mezzo da lavoro: qui non lo trattano')
-      : !!v.two !== S.moto ? (S.moto ? 'Qui trattano solo moto e scooter' : 'Qui trattano solo auto: le moto al concessionario di moto') : c.fire ? 'Sta bruciando!' : '';
-    return { id: 'sel', c, t: v.n, p: no ? 0 : usedPrice(c.i, c.s, c.reg, c.t), plus: !no, off: !!no, sub: no || where + ' · ' + (c.reg ? 'registrato a tuo nome' : 'senza documenti') + (tuneSummary(c.t || {}) ? ' · elaborato' : '') };
+    const no = v.hero ? 'Non si vende' : v.w === 0 ? (v.siren ? 'Veicolo di servizio: non si vende' : v.bici ? 'Niente biciclette' : 'Niente mezzi da lavoro')
+      : !!v.two !== S.moto ? (S.moto ? 'Solo moto e scooter' : 'Solo auto') : c.fire ? 'Sta bruciando!' : '';
+    return { id: 'sel', c, t: v.n, p: no ? 0 : usedPrice(c.i, c.s, c.reg, c.t), plus: !no, off: !!no, sub: no || where + ' · ' + (c.reg ? 'registrato' : 'senza documenti') + (tuneSummary(c.t || {}) ? ' · elaborato' : '') };
   };
   return {
     title: shop.n,
-    tip: ['conc2', 'Scegli un veicolo: la camera te lo mostra. ' + (C.touch ? 'Toccando i cerchi' : 'Con ←→') + ' cambi colore; comprato, ti aspetta sulla strada davanti alla porta, registrato a tuo nome.', 10],
     caption: () => (page === 'list' ? (done || S.n + ' · in vendita') : page === 'veh' ? nomeCasa(VEHICLES[S.list[cur].i]) + ' · ' + colorName(cols[col]) : page === 'sell' ? 'Vendi un veicolo' : 'Vuoi venderlo?'),
     hint: () => (page === 'veh' ? '←→ colore · Invio compra · Esc indietro' : page === 'list' ? '↑↓ scegli · Invio guarda · Esc esci' : '↑↓ scegli · Invio conferma · Esc indietro'),
     back() { if (page === 'list') return false; if (page === 'sell1') page = 'sell'; else toList(); return true; },
@@ -571,17 +570,17 @@ export function dealerMenu(C, shop) {
       const money = G().money;
       if (page === 'veh') {
         const q = S.list[cur], full = D.full(), short = q.p - money;
-        return [{ id: 'buy', t: 'Compra', p: q.p, off: full || short > 0, sub: full ? 'Garage pieno: vendine uno o toglilo dal menu, sezione Garage' : short > 0 ? 'Ti mancano ' + euro(short) : 'Ti aspetta qui fuori, registrato a tuo nome' },
-          { id: 'back', t: 'Indietro', p: 0, sub: 'Gli altri veicoli' }];
+        return [{ id: 'buy', t: 'Compra', p: q.p, off: full || short > 0, sub: full ? 'Garage pieno: vendine uno' : short > 0 ? 'Ti mancano ' + euro(short) : 'Ti aspetta qui fuori' },
+          { id: 'back', t: 'Indietro', p: 0, sub: '' }];
       }
       if (page === 'sell') {
         const L = cand.map(sellRow);
-        if (!L.length) L.push({ id: 'none', t: 'Niente da vendere', p: 0, off: true, sub: 'Vieni col veicolo e lascialo qui fuori, o registralo in officina' });
-        L.push({ id: 'back', t: 'Indietro', p: 0, sub: 'Torna ai veicoli in vendita' }); return L;
+        if (!L.length) L.push({ id: 'none', t: 'Niente da vendere', p: 0, off: true, sub: 'Lascialo qui fuori o registralo in officina' });
+        L.push({ id: 'back', t: 'Indietro', p: 0, sub: '' }); return L;
       }
-      if (page === 'sell1') { const r = sellRow(sel); return [{ id: 'sellok', t: 'Vendi ' + r.t, p: r.p, plus: true, sub: r.sub }, { id: 'sellno', t: 'Annulla', p: 0, sub: 'Lo tieni' }]; }
+      if (page === 'sell1') { const r = sellRow(sel); return [{ id: 'sellok', t: 'Vendi ' + r.t, p: r.p, plus: true, sub: r.sub }, { id: 'sellno', t: 'Annulla', p: 0, sub: '' }]; }
       const L = S.list.map((q, n) => ({ id: 'v:' + n, t: nomeCasa(VEHICLES[q.i]), p: q.p, sub: specLine(q.i) + (q.epoca ? ' · d\'epoca' : q.used ? ' · usato' : '') }));
-      L.push({ id: 'sell', t: 'Vendi un veicolo', p: 0, sub: S.moto ? 'Il tuo scooter o la tua moto' : 'Quello con cui sei arrivato o uno del garage' }, { id: 'exit', t: 'Esci', p: 0, sub: 'Torna in strada' });
+      L.push({ id: 'sell', t: 'Vendi un veicolo', p: 0, sub: S.moto ? 'Il tuo scooter o la tua moto' : 'Quello qui fuori o uno del garage' }, { id: 'exit', t: 'Esci', p: 0, sub: '' });
       return L;
     },
     pick(it, M) {
@@ -600,7 +599,7 @@ export function dealerMenu(C, shop) {
         const q = S.list[cur]; if (G().money < q.p || D.full()) return;
         const name = D.buy(q.i, cols[col], q.p, shop); if (B && B.reset) B.reset();
         toList(); M.sel = 0;
-        if (!name) { done = 'Qui davanti non c\'è dove consegnarlo'; return; }
+        if (!name) { done = 'Qui davanti non c\'è posto'; return; }
         done = 'Comprato! ' + name + ' ti aspetta qui fuori'; M.busy = 1.2; C.talk(1.6);
       }
     },
@@ -653,7 +652,7 @@ export function dealDesk(X) {
       const M = X.vehModel(i, c); M.reg = e.id; own(M); X.scene.add(M.group);
       X.leaveBehind(); X.setNow(M, s.x, s.y, s.z, s.a);
       G.st.vbuy = (G.st.vbuy || 0) + 1; X.writeSave();
-      X.help.tip('conc3', 'Il veicolo nuovo ti aspetta sulla strada davanti alla porta. È registrato a tuo nome: dal menu, sezione Garage, te lo fai portare dove sei.', 10);
+      X.help.tip('conc3', 'È tuo: te lo fai portare dal menu, sezione Garage.', 10);
       return v.n;
     },
     // i miei veicoli da vendere: quello che guidavo e quelli lasciati qui fuori (entro 30 m dalla porta), poi quelli del garage

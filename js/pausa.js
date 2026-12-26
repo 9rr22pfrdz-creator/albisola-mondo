@@ -18,16 +18,16 @@ export const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6
 // lo dice js/pad.js secondo lo schema scelto, e se lo schema non ha quell'azione la riga non c'è
 const COM = [
   ['In auto', 'auto', [
-    ['Gas', 'W|↑', '=gas', 'GAS, in basso a destra. Scorri in giù per dosarlo'],
-    ['Freno e retromarcia', 'S|↓', '=freno', 'FRENO, accanto al gas'],
+    ['Gas', 'W|↑', '=gas', 'GAS: scorri in giù per dosarlo'],
+    ['Freno e retromarcia', 'S|↓', '=freno', 'FRENO'],
     ['Sterzo', 'A D|← →', '=muovi', 'Pollice a sinistra e scorri'],
     ['Freno a mano', 'Spazio', '=mano', '@freno'],
-    ['Sgommata da fermo: sterza per girarti', 'W+S', '=gas+freno', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
+    ['Sgommata, da fermo', 'W+S', '=gas+freno', 'GAS e FRENO insieme'],
     ['NOS o spunto, se montato', 'N|Maiusc', '=nos', '@nos tieni premuto'],
     ['Marce, col cambio manuale', 'Q E', '=marciaGiu marciaSu', '+ e −'],
-    ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ci si butta'],
+    ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ti butti'],
     ['Clacson o sirena', 'H', '=clacson', '@clacson'],
-    ['Fari: accesi, spenti, automatici', 'L', '=fari', 'Dal menu, in Opzioni, Guida'],
+    ['Fari', 'L', '=fari', 'Opzioni, Guida'],
     ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
     ['Guarda di lato', 'Z X', '=guarda', 'Trascina in mezzo allo schermo'],
     ['Cambia camera', 'C', '=camera', '@camera'],
@@ -41,16 +41,16 @@ const COM = [
     ['Freno e retromarcia', 'S|↓', '=freno', 'FRENO'],
     ['Sterzo e piega', 'A D|← →', '=muovi', 'Pollice a sinistra e scorri'],
     ['Impennata, in corsa', 'Maiusc+W', '=impenna', 'GAS e FRENO insieme'],
-    ['Sgommata, da fermo', 'W+S', '=gas+freno', 'GAS e FRENO insieme, anche con un pollice a cavallo'],
+    ['Sgommata, da fermo', 'W+S', '=gas+freno', 'GAS e FRENO insieme'],
     ['NOS, se è montato', 'N', '=nos', '@nos tieni premuto'],
     ['Freno a mano', 'Spazio', '=mano', '@freno'],
-    ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ci si butta'],
+    ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ti butti'],
     ['Clacson o campanello', 'H', '=clacson', '@clacson'],
     ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
     ['Cambia camera', 'C', '=camera', '@camera'],
   ]],
   ['A piedi', 'scendi', [
-    ['Muoviti', 'W A S D|← ↑ ↓ →', '=muovi', 'Pollice a sinistra: a fondo corsa corri'],
+    ['Muoviti', 'W A S D|← ↑ ↓ →', '=muovi', 'Pollice a sinistra: a fondo corri'],
     ['Scatto', 'Maiusc', '=scatto', '@scatto'],
     ['Cammina piano', 'Alt', '=muovi appena', 'Sposta poco il pollice'],
     ['Salta', 'Spazio', '=salta', '@salta'],
@@ -59,7 +59,7 @@ const COM = [
     ['Mira o guardia', 'Z|Tasto destro', '=mira', '@mira tocca o tieni premuto'],
     ['Cambia arma o bersaglio', 'Q|1 … 8|Rotella', '=ruota|armaSucc', 'Pulsante ARMA'],
     ['Pugni e calci', '', '=colpisci', ''],
-    ['Rimetti l\'arma in fondina, o riprendila', '', '=fondina', ''],
+    ['Arma in fondina', '', '=fondina', ''],
     ['Mirando, l\'arma di prima', '', '=mira:scambia', ''],
     ['Bersaglio accanto', '', '=mira:bersSx mira:bersDx', ''],
     ['Ricarica', 'R', '=ricarica', 'Da sola, a caricatore vuoto'],
@@ -77,16 +77,16 @@ const COM = [
     ['Torna al largo, se incagliato', 'R', '=strada', '@raddrizza'],
   ]],
   ['In aereo', 'aereo', [
-    ['Più manetta: si decolla a tutta, si sale', 'Maiusc', '=gas', 'GAS: resta dov\'è quando lo lasci'],
-    ['Meno manetta, e freno a terra', 'Spazio', '=freno', 'FRENO'],
+    ['Più manetta', 'Maiusc', '=gas', 'GAS: resta dov\'è se lo lasci'],
+    ['Meno manetta, freno a terra', 'Spazio', '=freno', 'FRENO'],
     ['Alza il muso', 'S|↓', '=muovi giù', 'Levetta a sinistra, tirata giù'],
     ['Abbassa il muso', 'W|↑', '=muovi su', 'Levetta spinta in su'],
     ['Inclina e vira', 'A D|← →', '=muovi', 'Levetta di lato'],
-    ['Timone', 'Q E', '=timoneSx timoneDx', 'I due pulsanti TIMONE, tenuti premuti'],
-    ['Buttati giù, in caduta libera', 'F', '=sali', '@paracadute LANCIO'],
+    ['Timone', 'Q E', '=timoneSx timoneDx', 'I due pulsanti TIMONE'],
+    ['Lanciati in caduta libera', 'F', '=sali', '@paracadute LANCIO'],
     ['Cadendo: vira, picchiata, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
-    ['Apri il paracadute: da solo non si apre', 'F|Spazio', '=caduta:apri', '@paracadute APRI'],
-    ['Appeso alla vela: gira, scendi, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
+    ['Apri il paracadute', 'F|Spazio', '=caduta:apri', '@paracadute APRI'],
+    ['Con la vela: gira, scendi, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
     ['Scendi, da fermo', 'F|Invio', '=sali', '@scendi'],
     ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
     ['Cambia camera', 'C', '=camera', '@camera'],
@@ -98,11 +98,11 @@ const COM = [
     ['Resta alla tua quota', 'Lascia i due tasti', 'Lascia i grilletti', 'Lascia SU e GIÙ'],
     ['Avanti e indietro', 'W S|↑ ↓', '=muovi', 'Levetta a sinistra'],
     ['Gira', 'A D|← →', '=muovi', 'Levetta di lato'],
-    ['Spostati di lato', 'Q E', '=timoneSx timoneDx', 'I due pulsanti DI LATO, tenuti premuti'],
-    ['Buttati giù, in caduta libera', 'F', '=sali', '@paracadute LANCIO'],
+    ['Spostati di lato', 'Q E', '=timoneSx timoneDx', 'I due pulsanti DI LATO'],
+    ['Lanciati in caduta libera', 'F', '=sali', '@paracadute LANCIO'],
     ['Cadendo: vira, picchiata, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
-    ['Apri il paracadute: da solo non si apre', 'F|Spazio', '=caduta:apri', '@paracadute APRI'],
-    ['Appeso alla vela: gira, scendi, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
+    ['Apri il paracadute', 'F|Spazio', '=caduta:apri', '@paracadute APRI'],
+    ['Con la vela: gira, scendi, frena', 'A D W S', '=caduta:muovi', 'Levetta a sinistra'],
     ['Scendi, una volta posato', 'F|Invio', '=sali', '@scendi'],
     ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
     ['Cambia camera', 'C', '=camera', '@camera'],
@@ -110,9 +110,9 @@ const COM = [
   ]],
   ['In caduta', 'paracadute', [   // (gt71) il quinto valore: la riga c'è solo se quella parte del gioco c'è
     ['Vira, picchiata, frena', 'A D W S', '=muovi', 'Levetta a sinistra'],
-    ['Apri il paracadute: da solo non si apre', 'F|Spazio', '=apri', '@paracadute APRI'],
-    ['Tuta alare, se ce l\'hai: apri e chiudi le ali', 'E', '=ali', '@ali ALI', 'tuta'],
-    ['Appeso alla vela: gira, scendi, frena', 'A D W S', '=muovi', 'Levetta a sinistra'],
+    ['Apri il paracadute', 'F|Spazio', '=apri', '@paracadute APRI'],
+    ['Tuta alare: apri e chiudi le ali', 'E', '=ali', '@ali ALI', 'tuta'],
+    ['Con la vela: gira, scendi, frena', 'A D W S', '=muovi', 'Levetta a sinistra'],
     ['Freni della vela, uno per lato', '', '=frenoSx frenoDx', ''],
     ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
     ['Cambia camera', 'C', '=camera', '@camera'],
@@ -137,7 +137,7 @@ const CTX = ['auto', 'moto', 'piedi', 'barca', 'aereo', 'elicottero', 'caduta', 
 // le righe dei velivoli dipendono dalle opzioni «Volo»: su e giù scambiati, e nel modo Libero la levetta sposta di lato l'elicottero e i due pulsanti lo girano
 const righe = (i, o, pronta) => COM[i][2].filter((r) => !r[4] || !pronta || pronta(r[4])).map((r) => {
   if (i === 4 && o.inverti && /^(Alza|Abbassa) il muso$/.test(r[0])) return [r[0] === 'Alza il muso' ? 'Abbassa il muso' : 'Alza il muso', ...r.slice(1)];
-  if (i === 5 && o.libero) { if (r[0] === 'Gira') return ['Spostati di lato', ...r.slice(1)]; if (r[0] === 'Spostati di lato') return ['Gira su te stesso', r[1], r[2], 'I due pulsanti TIMONE, tenuti premuti']; }
+  if (i === 5 && o.libero) { if (r[0] === 'Gira') return ['Spostati di lato', ...r.slice(1)]; if (r[0] === 'Spostati di lato') return ['Gira su te stesso', r[1], r[2], 'I due pulsanti TIMONE']; }
   return r;
 });
 
@@ -319,13 +319,13 @@ export class Pausa {
     return { t: 'Partita', voci: () => [
       { t: 'Riprendi', ico: 'gioca', act: () => this.chiudi(), det: riass },
       { t: 'Mappa', ico: 'mappa', act: () => X.mappa(), det: (D) => this.anteprima(D) },
-      X.campo() ? { t: 'Riporta al campo di volo', ico: 'raddrizza', d: 'Riporta te e il velivolo al campo più vicino, fermi in testa alla pista. Gli elicotteri tornano su una piazzola libera.', act: () => X.rimetti() } : { t: 'Rimetti in strada', ico: 'raddrizza', d: 'Riporta te e il veicolo sulla strada più vicina, dritti e fermi.', act: () => X.rimetti() },
-      X.pronta('foto') && { t: 'Modalità foto', ico: 'foto', off: X.fotoNo() ? 'Qui al chiuso la foto non si può fare' : '', d: 'Il mondo si ferma e la camera è tua: scegli inquadratura, ora e colori, e scatta.', act: () => X.foto() },
-      { t: 'Salva', ico: 'spunta', d: 'La partita si salva da sola ogni pochi secondi e quando esci. Qui la salvi subito.', act: () => { X.salva(); this.nota('Partita salvata'); } },
-      { t: 'Ricomincia da capo', ico: 'cestino', ko: 1, act: () => X.nuova(), conf: { t: 'Ricominciare da capo?', d: 'Posizione, soldi, garage, case e statistiche si azzerano. Le opzioni restano.', si: 'Ricomincia' } },
+      X.campo() ? { t: 'Riporta al campo di volo', ico: 'raddrizza', d: 'Al campo più vicino, in testa alla pista.', act: () => X.rimetti() } : { t: 'Rimetti in strada', ico: 'raddrizza', d: 'Sulla strada più vicina, dritti e fermi.', act: () => X.rimetti() },
+      X.pronta('foto') && { t: 'Modalità foto', ico: 'foto', off: X.fotoNo() ? 'Non al chiuso' : '', d: 'Il gioco si ferma: scegli inquadratura, ora e colori.', act: () => X.foto() },
+      { t: 'Salva', ico: 'spunta', d: 'La partita si salva anche da sola.', act: () => { X.salva(); this.nota('Partita salvata'); } },
+      { t: 'Ricomincia da capo', ico: 'cestino', ko: 1, act: () => X.nuova(), conf: { t: 'Ricominciare da capo?', d: 'Perdi soldi, garage, case e statistiche. Le opzioni restano.', si: 'Ricomincia' } },
     ], fondo: () => (X.dev.on() ? null : { t: 'Entra in modalità sviluppatore', ico: 'sviluppatore', act: () => { X.dev.entra(); this.rifai('sviluppatore'); },
-      d: 'Teletrasporto, segnalazioni, veicoli, camera libera e tutti gli strumenti di prova. Finché resta accesa vedi «DEV» vicino al menu.',
-      conf: { se: () => !X.dev.visto(), t: 'Modalità sviluppatore', d: 'Aggiunge al menu teletrasporto, segnalazioni e strumenti di prova. Soldi, armi e veicoli presi da lì restano nella partita. Si spegne quando vuoi dal menu.', si: 'Entra', k: '' } }) };
+      d: 'Teletrasporto, veicoli, camera libera e strumenti di prova.',
+      conf: { se: () => !X.dev.visto(), t: 'Modalità sviluppatore', d: 'Soldi, armi e veicoli presi da lì restano nella partita.', si: 'Entra', k: '' } }) };
   }
   riassunto(D) {
     const X = this.X, s = X.stato(), R = X.raccolte(), pc = R.reduce((a, r) => a + (r.tot ? r.n / r.tot : 0), 0) / (R.length || 1) * 100;
@@ -357,21 +357,21 @@ export class Pausa {
         const h = el('div', 'pzG'); const s = el('i'); s.style.background = hex(g.col); h.append(s); const q = el('div'); q.append(el('h3', '', g.n), el('p', '', g.d)); h.append(q); D.append(h);
         const T = el('dl'); for (const [a, b] of g.righe) { const w = el('div'); w.append(el('dt', '', a), el('dd', '', b)); T.append(w); } D.append(T);
         if (g.tune && g.tune.length) { D.append(el('h4', '', 'Elaborazioni')); const u = el('ul'); for (const x of g.tune) u.append(el('li', '', x)); D.append(u); }
-      }, az: () => [{ t: 'Fatti portare', off: g.sopra, act: () => X.porta(g.id) }, g.id !== 'mae' && { t: 'Togli dal garage', k: 'b2', act: () => this.chiedi({ t: 'Togliere ' + g.n + '?', d: 'Esce dal garage: se è in giro resta dov\'è, ma non te lo potrai più far portare.', si: 'Togli' }, () => { X.togli(g.id); this.cima.sel = 0; this.disegna(); this.nota(g.n + ' tolta dal garage'); }) }] })),
-      { tit: `Posti occupati: ${L.length - 1} su ${X.posti}` }, { t: 'Come si registra', ico: 'chiave', d: 'Entra in un\'officina col veicolo che guidi e scegli «Registra a tuo nome». Poi lo trovi qui e te lo fai portare dove vuoi, com\'era.' },
+      }, az: () => [{ t: 'Fatti portare', off: g.sopra, act: () => X.porta(g.id) }, g.id !== 'mae' && { t: 'Togli dal garage', k: 'b2', act: () => this.chiedi({ t: 'Togliere ' + g.n + '?', d: 'Non te lo potrai più far portare.', si: 'Togli' }, () => { X.togli(g.id); this.cima.sel = 0; this.disegna(); this.nota(g.n + ' tolta dal garage'); }) }] })),
+      { tit: `Posti occupati: ${L.length - 1} su ${X.posti}` }, { t: 'Come si registra', ico: 'chiave', d: 'In officina: «Registra a tuo nome». Poi te lo fai portare da qui.' },
     ]; } };
   }
 
   // ---------------- SFIDE (gt71): i record, una voce per tipo di sfida. Quelle nuove le dà js/sfide.js: { t, ico, n, tot, righe: [[nome, record, fatta]], d, extra: [voci] }
   sfide() {
     const X = this.X, S = X.statistiche(), F = X.sfide();
-    const L = [{ t: 'Gare a tempo', ico: 'orologio', n: S.gare.filter((g) => g.vinta).length, tot: S.gare.length, righe: S.gare.map((g) => [g.n.replace(/^Gara (in )?/, '').replace(/^./, (c) => c.toUpperCase()), g.r, g.vinta]), d: 'Partono dalle colonne gialle con la bandiera: ti fermi e scegli «Partecipa alla gara».' }, ...F.pagine];
+    const L = [{ t: 'Gare a tempo', ico: 'orologio', n: S.gare.filter((g) => g.vinta).length, tot: S.gare.length, righe: S.gare.map((g) => [g.n.replace(/^Gara (in )?/, '').replace(/^./, (c) => c.toUpperCase()), g.r, g.vinta]), d: 'Fermati alla colonna gialla con la bandiera.' }, ...F.pagine];
     return { t: 'Sfide', voci: () => [
       ...L.filter((p) => p.tot).flatMap((p) => [{ t: p.t, ico: p.ico, sub: `${p.n} su ${p.tot}`, det: (D) => {
         D.append(el('h3', '', p.t)); if (p.d) D.append(el('p', '', p.d)); const w = el('div', 'pzR'); w.append(el('span', '', p.cosa || 'Vinte'), el('b', '', p.n + ' su ' + p.tot), this.barra(p.n / p.tot)); D.append(w);
         const T = el('table'); for (const [n, r, ok] of p.righe) { const q = T.insertRow(); q.insertCell().textContent = n; q.insertCell().textContent = r; if (ok) q.className = 'ok'; } D.append(T);
       } }, ...(p.extra || [])]),
-      { t: 'Sulla mappa', opt: { l: F.filtri, get: F.filtro, set: F.metti }, d: 'Che cosa si vede sulla mappa grande e sulla minimappa.' },
+      { t: 'Sulla mappa', opt: { l: F.filtri, get: F.filtro, set: F.metti }, d: 'Vale anche per la minimappa.' },
     ] };
   }
 
@@ -400,7 +400,7 @@ export class Pausa {
     const q = () => this.vediCom ?? this.mezzo;
     return { t: 'Comandi', voci: () => [
       { t: 'Mostra', opt: { l: [[0, 'Tastiera'], [1, 'Controller'], [2, 'Telefono']], get: q, set: (v) => { this.vediCom = v; } }, det: (D) => { D.append(el('h3', '', 'Adesso: ' + COM[this.X.modo()][0].toLowerCase())); this.tabella(D, righe(this.X.modo(), this.X.volo(), this.X.pronta).slice(0, 6), q(), this.X.modo()); this.tabella(D, COM[COM.length - 1][2].slice(0, 2), q(), COM.length - 1); } },
-      { t: 'Controller', ico: 'comandi', sub: 'Il disegno coi tasti, contesto per contesto', pag: () => paginaPad(this.X, (t) => el('h3', '', t)) },
+      { t: 'Controller', ico: 'comandi', sub: 'Il disegno coi tasti', pag: () => paginaPad(this.X, (t) => el('h3', '', t)) },
       ...COM.map(([t, ico], i) => ({ t, ico, det: (D) => { D.append(el('h3', '', t)); this.tabella(D, righe(i, this.X.volo(), this.X.pronta), q(), i); } })),
     ] };
   }

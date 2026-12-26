@@ -29,7 +29,7 @@ export class InCorsa {
     this.on = true; this.st = lancio || !V.two ? 'va' : 'frena'; this.t = 0; this.sg = clamp(-st / 0.4, -1, 1) * 0.7; this.giuT = lancio && V.two ? 0.55 + Math.random() * 0.5 : 0;
     this.aPiedi(f[0], f[1], c.y); this.BOARD.mare = this.isSea(N.veh); this.grazia(1.6);
     if (!this.BOARD.exit(f[0], f[1], lancio ? 'lancio' : 'passo', s)) { this.via(); c.u = c.v = c.r = 0; return; }
-    this.tip('corsa', 'Puoi scendere anche col veicolo in corsa: sotto i 15 km/h salti giù e corri, più forte ti butti e rotoli. Più vai, più fa male: oltre i 110 difficilmente ti rialzi.', 9);
+    this.tip('corsa', 'Oltre i 15 km/h ti butti e ti fai male. Oltre i 110 è fatale.', 9);
   }
   // un punto del mondo a d metri di fianco (s: +1 sinistra) e f metri avanti
   punto(s, d, f) { const c = this.car, a = Math.sin(c.yaw), b = Math.cos(c.yaw), P = this._p || (this._p = [0, 0]); P[0] = c.x + b * d * s + a * f; P[1] = c.z - a * d * s + b * f; return P; }

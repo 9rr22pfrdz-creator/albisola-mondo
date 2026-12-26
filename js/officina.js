@@ -62,7 +62,7 @@ export class Officina {
     const L = $('#soList'); L.textContent = ''; L.className = ''; L.scrollTop = 0; this.btn = [];
     const q = this.id && TUNE_BY[this.id] && voceDi(this.id, v), paint = this.id === 'paint';
     $('#soBack').classList.toggle('hide', !this.id); $('#soT').textContent = paint ? 'Vernice' : q ? q.n : C[this.cat].n;
-    $('#soD').textContent = paint ? 'Il colore della carrozzeria. Le elaborazioni restano montate.' : q ? q.d + (diPrima(v, t, q.id) ? ' Il pezzo che hai su questo veicolo oggi non si monta più: se lo smonti non torna.' : '') : C[this.cat].id === 'srv' ? '' : isStock(t) ? 'Tutto di serie.' : t.pre && C[this.cat].id === 'mot' ? 'Motore elaborato prima dei limiti di oggi: tiene tutta la sua potenza.' : '';
+    $('#soD').textContent = paint ? '' : q ? q.d + (diPrima(v, t, q.id) ? ' Il tuo non si monta più: se lo smonti non torna.' : '') : C[this.cat].id === 'srv' ? '' : isStock(t) ? '' : t.pre && C[this.cat].id === 'mot' ? 'Elaborazione di una volta: tiene la sua potenza.' : '';
     if (!this.id) {
       this.rows = this.list();
       this.rows.forEach((r, i) => {

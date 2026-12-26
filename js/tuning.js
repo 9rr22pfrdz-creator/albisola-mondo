@@ -30,49 +30,49 @@ export const FLAME = [['Azzurra', '#4fb2ff'], ['Blu', '#3b5bff'], ['Verde', '#46
 // due ruote; set: le posizioni di un kit che si regola [valore, nome, colore]; ok: quali veicoli
 const el = (v) => !!v.ev && !v.two;
 export const TUNE = [
-  { id: 'ecu', cat: 'mot', n: 'Centralina', d: 'Mappa nuova: più coppia a tutti i giri.', st: ['Mappa stradale', 'Mappa sportiva', 'Mappa da gara'], k: [0.06, 0.12, 0.2], due: true },
-  { id: 'asp', cat: 'mot', n: 'Aspirazione', d: 'Filtro e condotti: il motore respira meglio.', st: ['Filtro sportivo', 'Condotti da gara'], k: [0.04, 0.09], due: true },
-  { id: 'cam', cat: 'mot', n: 'Testata e camme', d: 'Più giri e più tiro in alto, un filo meno in basso.', st: ['Camme sportive', 'Testata da gara'], k: [0.1, 0.2], due: true },
-  { id: 'sca', cat: 'mot', n: 'Scarico', d: 'Più cavalli e voce più piena; in rilascio scoppietta e sputa fuoco.', st: ['Terminale sportivo', 'Scarico libero', 'Scarico da gara'], k: [0.04, 0.08, 0.13], due: true },
-  { id: 'tur', cat: 'mot', n: 'Turbina', d: 'Tanta coppia dai medi in su, dopo un attimo d\'attesa.', st: ['Turbina piccola', 'Turbina grande', 'Doppia turbina'], k: [0.16, 0.28, 0.42] },
-  { id: 'vol', cat: 'mot', n: 'Volano e frizione', d: 'Partenze più svelte e cambiate più corte.', st: ['Volano leggero', 'Frizione da gara'], k: [0.04, 0.08], due: true },
+  { id: 'ecu', cat: 'mot', n: 'Centralina', d: 'Più coppia a tutti i giri.', st: ['Mappa stradale', 'Mappa sportiva', 'Mappa da gara'], k: [0.06, 0.12, 0.2], due: true },
+  { id: 'asp', cat: 'mot', n: 'Aspirazione', d: 'Il motore respira meglio.', st: ['Filtro sportivo', 'Condotti da gara'], k: [0.04, 0.09], due: true },
+  { id: 'cam', cat: 'mot', n: 'Testata e camme', d: 'Più tiro in alto, un filo meno in basso.', st: ['Camme sportive', 'Testata da gara'], k: [0.1, 0.2], due: true },
+  { id: 'sca', cat: 'mot', n: 'Scarico', d: 'Più cavalli; in rilascio scoppietta.', st: ['Terminale sportivo', 'Scarico libero', 'Scarico da gara'], k: [0.04, 0.08, 0.13], due: true },
+  { id: 'tur', cat: 'mot', n: 'Turbina', d: 'Tanta coppia dai medi, dopo un attimo.', st: ['Turbina piccola', 'Turbina grande', 'Doppia turbina'], k: [0.16, 0.28, 0.42] },
+  { id: 'vol', cat: 'mot', n: 'Volano e frizione', d: 'Partenze e cambiate più svelte.', st: ['Volano leggero', 'Frizione da gara'], k: [0.04, 0.08], due: true },
 
-  { id: 'nos', cat: 'nos', n: 'Bombola', d: 'Uno scatto a comando. Si ricarica da sola guidando.', st: ['Piccola, 3 secondi', 'Media, 4,5 secondi', 'Grande, 6 secondi'], k: [0.08, 0.15, 0.24], due: true },
-  { id: 'fia', cat: 'nos', n: 'Fiammata', d: 'Il colore del fuoco dagli scarichi quando spingi.', of: 'nos', set: FLAME.map(([n, c], i) => [i, n, c]), def: 0, k: [0], due: true, ok: (v) => !v.ev },
+  { id: 'nos', cat: 'nos', n: 'Bombola', d: 'Scatto a comando, si ricarica guidando.', st: ['Piccola, 3 secondi', 'Media, 4,5 secondi', 'Grande, 6 secondi'], k: [0.08, 0.15, 0.24], due: true },
+  { id: 'fia', cat: 'nos', n: 'Fiammata', d: 'Il colore del fuoco dagli scarichi.', of: 'nos', set: FLAME.map(([n, c], i) => [i, n, c]), def: 0, k: [0], due: true, ok: (v) => !v.ev },
 
-  { id: 'cmb', cat: 'tra', n: 'Cambio rapido', d: 'Cambiate più veloci: meno tempo senza spinta.', st: ['Innesti corti', 'Cambio da gara'], k: [0.07, 0.15], due: true, ok: (v) => !v.cvt },
-  { id: 'rap', cat: 'tra', n: 'Rapporti', d: 'Corti: più scatto. Lunghi: più velocità di punta.', set: [[-1, 'Corti'], [0, 'Di serie'], [1, 'Lunghi']], def: -1, k: [0.08, 0.08], due: true, ora: 2 },   // ora (gt65): quelli rifatti, che si montano oggi; 1 sono quelli di prima, e su chi li ha restano com'erano
-  { id: 'lsd', cat: 'tra', n: 'Differenziale autobloccante', d: 'Non pattina in uscita di curva e in partenza.', st: ['Montato'], k: [0.1] },
-  { id: 'awd', cat: 'tra', n: 'Trazione integrale', d: 'La spinta va su quattro ruote: parte forte e tiene anche nell\'acqua bassa.', st: ['Montata'], k: [0.28], ok: (v) => !v.big },
+  { id: 'cmb', cat: 'tra', n: 'Cambio rapido', d: 'Meno tempo senza spinta.', st: ['Innesti corti', 'Cambio da gara'], k: [0.07, 0.15], due: true, ok: (v) => !v.cvt },
+  { id: 'rap', cat: 'tra', n: 'Rapporti', d: 'Corti: più scatto. Lunghi: più punta.', set: [[-1, 'Corti'], [0, 'Di serie'], [1, 'Lunghi']], def: -1, k: [0.08, 0.08], due: true, ora: 2 },   // ora (gt65): quelli rifatti, che si montano oggi; 1 sono quelli di prima, e su chi li ha restano com'erano
+  { id: 'lsd', cat: 'tra', n: 'Differenziale autobloccante', d: 'Non pattina in uscita di curva.', st: ['Montato'], k: [0.1] },
+  { id: 'awd', cat: 'tra', n: 'Trazione integrale', d: 'Parte forte, tiene anche nell\'acqua bassa.', st: ['Montata'], k: [0.28], ok: (v) => !v.big },
 
-  { id: 'alt', cat: 'ass', n: 'Altezza', d: 'Più basso tiene di più; più alto salta e guada meglio.', set: [[-2, 'Rasoterra'], [-1, 'Ribassato'], [0, 'Di serie'], [1, 'Rialzato']], def: -1, k: [0.07], ok: (v) => !v.big },
-  { id: 'mol', cat: 'ass', n: 'Molle e ammortizzatori', d: 'La scocca si corica e s\'impunta di meno, le gomme lavorano meglio.', st: ['Sportivi', 'Regolabili', 'Da gara'], k: [0.05, 0.1, 0.16], due: true },
-  { id: 'bar', cat: 'ass', n: 'Barre antirollio', d: 'Davanti rigide: va dritto e sicuro. Dietro rigide: gira il retro.', set: [[-2, 'Molto stabile'], [-1, 'Stabile'], [0, 'Neutro'], [1, 'Vivace'], [2, 'Molto vivace']], def: 0, k: [0.05] },
-  { id: 'ste', cat: 'ass', n: 'Sterzo diretto', d: 'Le ruote seguono il comando più in fretta.', st: ['Sportivo', 'Da gara'], k: [0.04, 0.09] },
-  { id: 'dri', cat: 'ass', n: 'Kit da derapata', d: 'Più angolo di sterzo e retro che scivola senza girarsi.', st: ['Leggero', 'Completo'], k: [0.08, 0.15], ok: (v) => !v.big },
+  { id: 'alt', cat: 'ass', n: 'Altezza', d: 'Basso tiene di più, alto salta e guada.', set: [[-2, 'Rasoterra'], [-1, 'Ribassato'], [0, 'Di serie'], [1, 'Rialzato']], def: -1, k: [0.07], ok: (v) => !v.big },
+  { id: 'mol', cat: 'ass', n: 'Molle e ammortizzatori', d: 'Meno rollio, più tenuta.', st: ['Sportivi', 'Regolabili', 'Da gara'], k: [0.05, 0.1, 0.16], due: true },
+  { id: 'bar', cat: 'ass', n: 'Barre antirollio', d: 'Rigide davanti: stabile. Dietro: gira il retro.', set: [[-2, 'Molto stabile'], [-1, 'Stabile'], [0, 'Neutro'], [1, 'Vivace'], [2, 'Molto vivace']], def: 0, k: [0.05] },
+  { id: 'ste', cat: 'ass', n: 'Sterzo diretto', d: 'Risponde più in fretta.', st: ['Sportivo', 'Da gara'], k: [0.04, 0.09] },
+  { id: 'dri', cat: 'ass', n: 'Kit da derapata', d: 'Più angolo, il retro scivola senza girarsi.', st: ['Leggero', 'Completo'], k: [0.08, 0.15], ok: (v) => !v.big },
 
-  { id: 'gom', cat: 'gom', n: 'Gomme', d: 'Più presa in curva, in frenata e in partenza.', st: ['Sportive', 'Semi da pista', 'Da pista'], k: [0.05, 0.1, 0.18], due: true },
-  { id: 'fre', cat: 'gom', n: 'Freni', d: 'Dischi e pinze più grandi: ti fermi prima.', st: ['Dischi sportivi', 'Pinze grandi', 'Da gara'], k: [0.05, 0.1, 0.17], due: true },
+  { id: 'gom', cat: 'gom', n: 'Gomme', d: 'Più presa in curva, frenata e partenza.', st: ['Sportive', 'Semi da pista', 'Da pista'], k: [0.05, 0.1, 0.18], due: true },
+  { id: 'fre', cat: 'gom', n: 'Freni', d: 'Ti fermi prima.', st: ['Dischi sportivi', 'Pinze grandi', 'Da gara'], k: [0.05, 0.1, 0.17], due: true },
 
-  { id: 'leg', cat: 'gom', n: 'Alleggerimento', d: 'Meno chili: accelera, frena e curva meglio.', st: ['Interni leggeri', 'Cofano e portiere leggeri', 'Da gara'], k: [0.07, 0.15, 0.26], due: true },
-  { id: 'ala', cat: 'ass', n: 'Alettone', d: 'Schiaccia l\'auto a terra in velocità; toglie un filo di punta.', st: ['Discreto', 'Da gara'], k: [0.05, 0.1], ok: (v) => !v.big && !(v.P && (v.P.bed || v.P.cargo)) },
+  { id: 'leg', cat: 'gom', n: 'Alleggerimento', d: 'Accelera, frena e curva meglio.', st: ['Interni leggeri', 'Cofano e portiere leggeri', 'Da gara'], k: [0.07, 0.15, 0.26], due: true },
+  { id: 'ala', cat: 'ass', n: 'Alettone', d: 'Più presa in velocità, un filo di punta in meno.', st: ['Discreto', 'Da gara'], k: [0.05, 0.1], ok: (v) => !v.big && !(v.P && (v.P.bed || v.P.cargo)) },
 
-  { id: 'cer', cat: 'asp', n: 'Cerchi', d: 'Verniciati del colore che vuoi.', set: RIMS.map(([n, c], i) => [i, n, c]), def: 1, k: [0.03] },
-  { id: 'vet', cat: 'asp', n: 'Vetri scuri', d: 'Pellicola sui vetri: dentro si vede meno.', st: ['Leggeri', 'Scuri', 'Neri'], k: [0.015, 0.02, 0.025] },
-  { id: 'neo', cat: 'asp', n: 'Luci sotto la scocca', d: 'Una luce colorata sull\'asfalto, di notte si vede da lontano.', set: NEON.map(([n, c], i) => [i, n, c]), def: 0, k: [0.03], ok: (v) => !v.big },
+  { id: 'cer', cat: 'asp', n: 'Cerchi', d: 'Il colore.', set: RIMS.map(([n, c], i) => [i, n, c]), def: 1, k: [0.03] },
+  { id: 'vet', cat: 'asp', n: 'Vetri scuri', d: 'Dentro si vede meno.', st: ['Leggeri', 'Scuri', 'Neri'], k: [0.015, 0.02, 0.025] },
+  { id: 'neo', cat: 'asp', n: 'Luci sotto la scocca', d: 'Di notte si vede da lontano.', set: NEON.map(([n, c], i) => [i, n, c]), def: 0, k: [0.03], ok: (v) => !v.big },
 
   // (gt65) da qui in giù le voci nuove, sempre in coda. Prima le elettriche: al posto di centralina, scarico, turbina e bombola
-  { id: 'inv', cat: 'mot', n: 'Mappa dell\'inverter', d: 'Più corrente al motore, e il limite di velocità un po\' più in là.', st: ['Mappa stradale', 'Mappa sportiva', 'Mappa da gara'], k: [0.06, 0.12, 0.2], ok: el },
-  { id: 'raf', cat: 'mot', n: 'Raffreddamento', d: 'Il motore scalda meno e tiene la potenza anche in alto.', st: ['Radiatore grande', 'Circuito da gara'], k: [0.05, 0.1], ok: el },
-  { id: 'bat', cat: 'mot', n: 'Pacco batteria', d: 'Celle che danno più corrente tutta insieme.', st: ['Celle sportive', 'Celle da gara'], k: [0.14, 0.26], ok: el },
-  { id: 'mel', cat: 'mot', n: 'Motore più grande', d: 'Più coppia da fermo e più potenza.', st: ['Maggiorato', 'Da gara'], k: [0.16, 0.3], ok: el },
-  { id: 'mo2', cat: 'mot', n: 'Secondo motore', d: 'Uno per asse: parte più forte e tira su quattro ruote, anche nell\'acqua bassa.', st: ['Montato'], k: [0.3], ok: el },
-  { id: 'spu', cat: 'nos', n: 'Spunto', d: 'Tutta la corrente in un colpo, a comando. Si ricarica guidando, e prima se rallenti.', st: ['Corto, 3 secondi', 'Medio, 4,5 secondi', 'Lungo, 6 secondi'], k: [0.08, 0.15, 0.24], ok: el },
-  { id: 'rec', cat: 'tra', n: 'Recupero', d: 'Quanto frena il motore quando alzi il piede: forte, in città il freno serve poco.', set: [[-1, 'Leggero'], [0, 'Di serie'], [1, 'Forte']], def: 1, k: [0.03], ok: el },
-  { id: 'suo', cat: 'mot', n: 'Suono di marcia', d: 'La voce che l\'auto fa mentre va.', set: [[0, 'Di serie'], [1, 'Silenzioso'], [2, 'Profondo'], [3, 'Stellare']], def: 0, k: [0.02], ok: el },
+  { id: 'inv', cat: 'mot', n: 'Mappa dell\'inverter', d: 'Più corrente e un po\' più di punta.', st: ['Mappa stradale', 'Mappa sportiva', 'Mappa da gara'], k: [0.06, 0.12, 0.2], ok: el },
+  { id: 'raf', cat: 'mot', n: 'Raffreddamento', d: 'Tiene la potenza anche in alto.', st: ['Radiatore grande', 'Circuito da gara'], k: [0.05, 0.1], ok: el },
+  { id: 'bat', cat: 'mot', n: 'Pacco batteria', d: 'Più corrente tutta insieme.', st: ['Celle sportive', 'Celle da gara'], k: [0.14, 0.26], ok: el },
+  { id: 'mel', cat: 'mot', n: 'Motore più grande', d: 'Più coppia da fermo.', st: ['Maggiorato', 'Da gara'], k: [0.16, 0.3], ok: el },
+  { id: 'mo2', cat: 'mot', n: 'Secondo motore', d: 'Uno per asse: quattro ruote motrici.', st: ['Montato'], k: [0.3], ok: el },
+  { id: 'spu', cat: 'nos', n: 'Spunto', d: 'Scatto a comando, si ricarica guidando.', st: ['Corto, 3 secondi', 'Medio, 4,5 secondi', 'Lungo, 6 secondi'], k: [0.08, 0.15, 0.24], ok: el },
+  { id: 'rec', cat: 'tra', n: 'Recupero', d: 'Quanto frena quando alzi il piede.', set: [[-1, 'Leggero'], [0, 'Di serie'], [1, 'Forte']], def: 1, k: [0.03], ok: el },
+  { id: 'suo', cat: 'mot', n: 'Suono di marcia', d: 'La voce dell\'auto.', set: [[0, 'Di serie'], [1, 'Silenzioso'], [2, 'Profondo'], [3, 'Stellare']], def: 0, k: [0.02], ok: el },
   // aspetto, per tutte
-  { id: 'fin', cat: 'asp', n: 'Finitura della vernice', d: 'Sul colore che hai: opaca non riflette, perlata cambia con la luce.', set: [[0, 'Di serie'], [2, 'Opaca'], [3, 'Perlata']], def: 2, k: [0.045], due: true },
-  { id: 'dis', cat: 'asp', n: 'Forma dei cerchi', d: 'Il disegno; il colore si sceglie alla voce Cerchi.', set: DISEGNI.map(([n], i) => [i, n]), def: 1, k: [0.045], ok: (v) => !v.big },
+  { id: 'fin', cat: 'asp', n: 'Finitura della vernice', d: 'Opaca non riflette, perlata cambia con la luce.', set: [[0, 'Di serie'], [2, 'Opaca'], [3, 'Perlata']], def: 2, k: [0.045], due: true },
+  { id: 'dis', cat: 'asp', n: 'Forma dei cerchi', d: 'Il disegno. Il colore è alla voce Cerchi.', set: DISEGNI.map(([n], i) => [i, n]), def: 1, k: [0.045], ok: (v) => !v.big },
 ];
 export const TUNE_BY = Object.fromEntries(TUNE.map((q) => [q.id, q]));
 
@@ -120,8 +120,8 @@ export function tutto(v, senza = []) {
 }
 // la stessa voce si chiama in un altro modo su certi generi
 const NOMI = {
-  classica: { ecu: { n: 'Messa a punto', d: 'Anticipo e carburazione fatti a mano: più coppia a tutti i giri.', st: ['Candele e anticipo', 'Carburazione fine', 'Mappa da gara'] } },
-  elettrica: { rap: { n: 'Rapporto finale', d: 'Corto: più scatto. Lungo: più velocità di punta.', set: [[-1, 'Corto'], [0, 'Di serie'], [1, 'Lungo']] } },
+  classica: { ecu: { n: 'Messa a punto', d: 'Più coppia a tutti i giri.', st: ['Candele e anticipo', 'Carburazione fine', 'Mappa da gara'] } },
+  elettrica: { rap: { n: 'Rapporto finale', d: 'Corto: più scatto. Lungo: più punta.', set: [[-1, 'Corto'], [0, 'Di serie'], [1, 'Lungo']] } },
 };
 export const voceDi = (id, v) => { const q = TUNE_BY[id], N = v && !v.two && NOMI[v.ev ? 'elettrica' : genDi(v)]; return N && N[id] ? { ...q, ...N[id] } : q; };
 // quello che si vede nel menu: ciò che si può montare e, con l'elaborazione t, anche i pezzi montati prima di queste regole

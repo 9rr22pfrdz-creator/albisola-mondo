@@ -196,7 +196,7 @@ export class Foto {
     const L = this.lavoro, { pan, lab } = this, gl = this.H.renderer.getContext(), sm = this.H.renderer.shadowMap; let s; sm.needsUpdate = false;
     try { if (gl.isContextLost()) throw new Error('contesto'); s = L.g.next(); } catch (e) {
       const pieno = gl.isContextLost() || e instanceof RangeError || e.message === 'tela'; this.lavoro = null; if (lab.lastra) { lab.lastra.dispose(); lab.lastra = null; } lab.deciso = false; this.intera(); pan.progresso(0); if (pieno) this.tetto *= 0.6; else console.warn('foto', e);
-      pan.nota(pieno ? 'Questa era troppo grande: riprova, la faccio più piccola' : 'Questa non è riuscita: riprova'); return;
+      pan.nota(pieno ? 'Troppo grande: riprova, la faccio più piccola' : 'Foto non riuscita: riprova'); return;
     }
     if (!s.done) pan.progresso(s.value);
     else if (s.value.piu) { this.tetto *= s.value.piu; this.lavoro = null; this.intera(); this.scatta(true); }
@@ -205,6 +205,6 @@ export class Foto {
   }
   consegna(tela, I) {
     const nome = 'albisola-' + (I.luogo + '-' + I.quando).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + String(this.numero++).padStart(2, '0') + '.jpg';
-    this.stampa = true; tela.toBlob((b) => { this.stampa = false; if (!b) { this.tetto *= 0.6; this.pan.progresso(0); this.pan.nota('Non c\'è abbastanza memoria: riprova, la faccio più piccola'); return; } this.ultima.blob = b; this.ultima.nome = nome; this.pan.progresso(0); this.pan.mostra(b, nome, tela.width, tela.height); tela.width = tela.height = 1; }, 'image/jpeg', 0.94);
+    this.stampa = true; tela.toBlob((b) => { this.stampa = false; if (!b) { this.tetto *= 0.6; this.pan.progresso(0); this.pan.nota('Poca memoria: riprova, la faccio più piccola'); return; } this.ultima.blob = b; this.ultima.nome = nome; this.pan.progresso(0); this.pan.mostra(b, nome, tela.width, tela.height); tela.width = tela.height = 1; }, 'image/jpeg', 0.94);
   }
 }

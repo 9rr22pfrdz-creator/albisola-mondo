@@ -59,13 +59,13 @@ export class Tuta {
   }
   // arrivati: i record valgono solo per chi lo può raccontare. La riga di lato dice quanto si è planato
   atterrato(f) {
-    const R = this.R, m = Math.round(this.met), r = Math.round(this.rasM), v = Math.round(this.vmax * 3.6), L = []; if (!this.volo) { if (!this.ha && f.vela && !f.morto) this.H.help.tip('tutadove', `Nei negozi di articoli sportivi c'è la tuta alare (${ALI.prezzo.toLocaleString('it-IT', { useGrouping: 'always' })} €): chi ce l'ha, prima del paracadute, plana.`, 9); return; }
+    const R = this.R, m = Math.round(this.met), r = Math.round(this.rasM), v = Math.round(this.vmax * 3.6), L = []; if (!this.volo) { if (!this.ha && f.vela && !f.morto) this.H.help.tip('tutadove', `Per planare c'è la tuta alare: negozi sportivi, ${ALI.prezzo.toLocaleString('it-IT', { useGrouping: 'always' })} €.`, 9); return; }
     if (f.morto || m < 60) return; const n = R.lung || R.raso; if (m > R.lung) { R.lung = m; if (n) L.push('record'); } if (r > R.raso) { R.raso = r; if (n && r > 40 && !L.length) L.push('record rasente'); } if (v > R.vel) R.vel = v;
     this.H.flash(`Planata di ${m.toLocaleString('it-IT', { useGrouping: 'always' })} m` + (r > 40 ? `, ${r.toLocaleString('it-IT', { useGrouping: 'always' })} rasente` : '') + (L.length ? ': ' + L[0] : '')); this.H.salva();
   }
   pagina() {
     const R = this.R, q = [['Planata più lunga', R.lung, 2000, 'm'], ['Tratto rasente più lungo (sotto i 10 m)', R.raso, 400, 'm'], ['Velocità massima', R.vel, 220, 'km/h']], F = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' });
-    return { t: 'Tuta alare', ico: 'ali', n: q.filter((x) => x[1] >= x[2]).length, tot: 3, cosa: 'Traguardi', d: R.ha ? `Lanciati da un velivolo e apri le ali. Traguardi: ${F(2000)} m di planata, 400 m rasente tetti e colline, 220 km/h.` : `Si compra nei negozi di articoli sportivi e da montagna: ${F(ALI.prezzo)} €.`, righe: q.map(([n, v, t, u]) => [n, v ? F(v) + ' ' + u : 'Ancora niente', v >= t]) };
+    return { t: 'Tuta alare', ico: 'ali', n: q.filter((x) => x[1] >= x[2]).length, tot: 3, cosa: 'Traguardi', d: R.ha ? `Traguardi: ${F(2000)} m di planata, 400 m rasente, 220 km/h.` : `Negozi di articoli sportivi: ${F(ALI.prezzo)} €.`, righe: q.map(([n, v, t, u]) => [n, v ? F(v) + ' ' + u : 'Ancora niente', v >= t]) };
   }
   // ogni fotogramma (js/sfide.js), dopo la fisica: la stoffa, il vestito, quanto si è vicini a qualcosa
   update(dt, S) {
@@ -77,7 +77,7 @@ export class Tuta {
     }
     if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.via_ = false; this.H.HM.helmet(true); s.mesh.visible = true; } else if (!on) { const B = this.H.HM.body(); if (B && !B.helm) this.H.HM.helmet(true); }   // chi si schianta il casco ce l'ha ancora in testa
     const a = this.aperte && on && !P.fase ? this.ap : 0; this.vis += clamp(a - this.vis, -dt / ALI.chiude, dt / (ALI.apre * 0.6)); this.v = Math.hypot(P.vx, P.vy, P.vz); this.fre = a * clamp((ALI.vs + 11 - this.v) / 7, 0, 1) * clamp(this.tira * 1.4, 0, 1) * (1 - this.st); s.t += dt; s.sporco = true;
-    if (on && !P.fase && P.t > 0.7 && !this.detto) { this.detto = true; this.H.help.tip('tuta', this.H.isTouch ? 'Tuta alare: ALI apre e chiude le ali. La levetta di lato inclina e vira, avanti è picchiata, indietro tira su; a tirare troppo si stalla. APRI apre il paracadute.' : 'Tuta alare: E apre e chiude le ali. A e D inclinano e virano, W picchiata, S tira su; a tirare troppo si stalla. F o Spazio aprono il paracadute.', 10, { first: true, ok: () => P.on && !P.fase }); }
+    if (on && !P.fase && P.t > 0.7 && !this.detto) { this.detto = true; this.H.help.tip('tuta', this.H.isTouch ? 'ALI apre e chiude le ali. Avanti picchiata, indietro sali; troppo, stalli.' : 'E apre e chiude le ali. W picchiata, S sale; troppo, stalli.', 10, { first: true, ok: () => P.on && !P.fase }); }
     this.vicino(dt, P);
     if (!this.aperte) { const q = Math.min(1, dt * 5); this.phi -= this.phi * q; this.tira -= this.tira * q; this.st -= this.st * q; }
   }
