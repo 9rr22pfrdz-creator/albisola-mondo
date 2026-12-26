@@ -5,7 +5,7 @@
 // si impongono più: si leggono da dove l'auto è arrivata davvero. Da fermi, quindi, non ci si sposta.
 import { VEHICLES } from './vehicles.js?v=gt70';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), o = {}, w = {};
-export const VOLANTE = { giro: 0.68, grande: 0.74, due: 0.68, svelto: 1.05 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
+export const VOLANTE = { giro: 0.76, grande: 0.78, due: 0.76, svelto: 1.6 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
 
 export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
@@ -47,7 +47,7 @@ export const GUIDATORE = {
     const v = c.v, ds = v * dt, dir = v < 0 ? -1 : 1, av = v < 0 ? -v : v; let fx = c.hx, fz = c.hz;
     if (av > 0.02) {
       const si = fz * c.ptx - fx * c.ptz, co = fx * c.ptx + fz * c.ptz, th = Math.atan2(si, co);   // quanto è girato a destra della strada
-      this.ahead(c, dir > 0 ? av * 0.08 : 0, w, 0); const kq = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6); c.kr = dir > 0 ? c.kr + (kq - c.kr) * Math.min(1, ds / c.bd) : kq;   // a sterzare è l'asse dietro, che ci arriva dopo il centro dell'auto: se no si taglia in dentro
+      this.ahead(c, dir > 0 ? av * 0.1 : 0, w, 0); const kq = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6); c.kr = dir > 0 ? c.kr + (kq - c.kr) * Math.min(1, ds / c.bd) : kq;   // a sterzare è l'asse dietro, che ci arriva dopo il centro dell'auto: se no si taglia in dentro
       const kp = c.kr, la = c.ovB && av < 3 ? c.lm * 0.75 : clamp(av * 0.8, c.lm, 24);
       const e = clamp((c.lat - c.latP) / (2 * la), -0.62, 0.62), fi = clamp(c.latV / (av + 0.3), -0.6, 0.6), cu = th + c.bd * Math.tan(c.gs) / c.wb;   // direzione in cui va il centro dell'auto
       const g = clamp(Math.atan(c.wb * (kp - dir * 2 / la * (cu - fi + dir * e))), -c.gm, c.gm), gr = VOLANTE.svelto / (1 + av * 0.06) * dt;

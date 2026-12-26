@@ -39,6 +39,7 @@ const fila = (n) => ({ n, X: new Float32Array(n), Z: new Float32Array(n), TX: ne
 // velocità con cui si può fare una fila di punti a passo h: accelerazione di lato al, con la frenata prima della curva già dentro
 function andature(C, h, al) {
   const c = C.V = new Float32Array(C.n); for (let i = 0; i < C.n; i++) { const k = Math.abs(C.K[i]); c[i] = k > 0.003 ? Math.max(2.1, Math.sqrt(al / k)) : 99; }
+  for (let i = 2; i < C.n - 2; i++) { const q = Math.abs(C.K[i + 2] - C.K[i - 2]) / (4 * h); if (q > 0.02) c[i] = Math.min(c[i], Math.max(2.1, 0.33 / q)); }   // e il volante si gira in un certo tempo: dove la curva stringe di colpo si va più piano (gt72)
   for (let i = C.n - 2; i >= 0; i--) c[i] = Math.min(c[i], Math.sqrt(c[i + 1] * c[i + 1] + 2 * 1.7 * h));
 }
 
@@ -99,7 +100,7 @@ export const CORSIE = {
     const C = fila(n); C.X.set(RX.subarray(0, n)); C.Z.set(RZ.subarray(0, n)); piega(C);
     const V = A.via = { n: m, h, X: C.X.slice(n0, n0 + m), Z: C.Z.slice(n0, n0 + m), TX: C.TX.slice(n0, n0 + m), TZ: C.TZ.slice(n0, n0 + m), K: C.K.slice(n0, n0 + m), Y: new Float32Array(m), D: new Float32Array(m), V: null };
     for (let i = 0; i < m; i++) { this.pos(A, i * h, 0, _p); V.Y[i] = _p.y; V.D[i] = (V.Z[i] - _p.z) * _p.tx - (V.X[i] - _p.x) * _p.tz; }
-    andature(V, h, 2.6);
+    andature(V, h, 3.2);
     if (A.toll) { const T = A.toll.T; for (let i = 0; i < m; i++) V.V[i] = Math.min(V.V[i], Math.sqrt(20 + 3.2 * Math.max(0, Math.abs((V.X[i] - T.cx) * T.fx + (V.Z[i] - T.cz) * T.fz) - 9))); }   // al casello si passa piano
     return V;
   },
@@ -120,8 +121,8 @@ export const CORSIE = {
     const e = A.L - A.c1, C = A.dopo === B ? this.dritto(A, B) : this.curva(A, B), n = 9;
     const X = new Float32Array(n), Z = new Float32Array(n), S = new Float32Array(n), TX = new Float32Array(n), TZ = new Float32Array(n), len = C.W - C.p0 - C.p1;
     this.corsia(A, e, 0, _a); this.corsia(B, B.c0, 0, _b); const ax = _a.tx, az = _a.tz, bx = _b.tx, bz = _b.tz, cr = bz * ax - bx * az;   // cr > 0: B piega a destra
-    let km = 0; for (let i = 0; i < C.n; i++) km = Math.max(km, Math.abs(C.K[i])); andature(C, C.h, 2.5);
-    T = { id: this.nT++, A, B, n: this.nodes[A.b], C, p0: C.p0, p1: C.p1, X, Z, S, TX, TZ, len, ya: 0, y0: _a.y, y1: _b.y, yb: 0, v: clamp(Math.sqrt(2.5 / Math.max(km, 0.003)), 2.4, 99), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0 };
+    let km = 0; for (let i = 0; i < C.n; i++) km = Math.max(km, Math.abs(C.K[i])); andature(C, C.h, 2.9);
+    T = { id: this.nT++, A, B, n: this.nodes[A.b], C, p0: C.p0, p1: C.p1, X, Z, S, TX, TZ, len, ya: 0, y0: _a.y, y1: _b.y, yb: 0, v: clamp(Math.sqrt(2.9 / Math.max(km, 0.003)), 2.4, 99), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0 };
     T.ya = C.p0 ? this.corsia(A, e - C.p0, 0, _p).y : T.y0; T.yb = C.p1 ? this.corsia(B, B.c0 + C.p1, 0, _p).y : T.y1;
     for (let i = 0; i < n; i++) { this.tpos(T, len * i / 8, 0, _p); X[i] = _p.x; Z[i] = _p.z; TX[i] = _p.tx; TZ[i] = _p.tz; S[i] = len * i / 8; }   // nove punti, per chi vuole sapere solo dove passa
     this.turns.set(key, T); return T;
@@ -137,7 +138,7 @@ export const CORSIE = {
     for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; this.corsia(A, e - p0, 0, _a);
       for (const q1 of PEZZI) { const p1 = Math.min(q1, fb); if (q1 > p1 + 1.5) break; this.corsia(B, B.c0 + p1, 0, _b);
         const ch = Math.hypot(_b.x - _a.x, _b.z - _a.z), gi = _a.tx * _b.tx + _a.tz * _b.tz, c0 = gi < -0.3 ? Math.max(ch, 9) : ch; for (const m of MANICI) {   // tornanti: maniglie lunghe anche se i capi sono vicini
-          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 22 * Math.max(0, Math.min(km, 1.2) - 0.27) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
+          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 18 * Math.max(0, Math.min(km, 1.2) - 0.31) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) && gi > -0.1 && _a.tx * _b.tz - _a.tz * _b.tx > -0.45 ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
         }
       }
     }
@@ -154,7 +155,7 @@ export const CORSIE = {
       const x = PX[i] - n.x, z = PZ[i] - n.z, da = z * ex - x * ez, db = z * sx - x * sz; if (!chiuso) d = Math.max(d, Math.min(da - ea, db - eb)); else if (x * ex + z * ez < 0) d = Math.max(d, da - ea); else d = Math.max(d, db - eb);
       if (x * ex + z * ez < za) s = Math.max(s, -da - la); if (x * sx + z * sz > zb) s = Math.max(s, -db - lb);
     }
-    return 3 * Math.max(0, d - 0.1) + Math.max(0, s);
+    return 3 * Math.max(0, d - 0.1) + 2.2 * Math.max(0, s);
   },
   // quinto grado da a a b (posizione, direzione, curvatura), maniglie lunghe H: M + 1 punti in PX, PZ; restituisce la curvatura più forte
   quinto(a, b, H, M) {
