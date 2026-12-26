@@ -2362,6 +2362,7 @@ function drawMini(x, z, a) {
   for (const o of LEFT) if (o.call > tnow) { const [bx, by, edge] = blip(o.x - x, o.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }   // il veicolo che ti sei fatto portare
   if (ST.mode === 'foot' && !NOW.gone) { const [bx, by, edge] = blip(car.x - x, car.z - z, R - 14); c.fillStyle = '#3d8bff'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(bx, by, edge ? 8 : 10, 0, 7); c.fill(); c.stroke(); }
   for (const o of STUNT.blips(x, z, 260)) { const [bx, by, edge] = blip(o.x - x, o.z - z, R - 12); if (!edge) { c.globalAlpha = o.done ? 0.5 : 1; poiIcon(c, 'rampa', bx, by, 0.8); c.globalAlpha = 1; } }   // rampe dei salti unici vicine
+  const FAN = SFIDE.fantasma.punto(); if (FAN) { const [bx, by, edge] = blip(FAN.x - x, FAN.z - z, R - 14); c.fillStyle = '#bfe6ff'; c.strokeStyle = '#1c2430'; c.lineWidth = 2; c.beginPath(); c.arc(bx, by, edge ? 5 : 7, 0, 7); c.fill(); c.stroke(); }   // (gt71 tempo) il fantasma della gara
   for (const o of ACT.busy() ? ACT.blips() : SFIDE.blips()) {   // gara (o anelli, gt71): il prossimo checkpoint (giallo, col numero) e quello dopo (più piccolo)
     const [bx, by, edge] = blip(o.x - x, o.z - z, R - 14); c.fillStyle = o.last ? '#fff' : '#f2c230'; c.strokeStyle = '#1c2430'; c.lineWidth = 3;
     c.beginPath(); c.arc(bx, by, o.next ? (edge ? 10 : 12) : 7, 0, 7); c.fill(); c.stroke();

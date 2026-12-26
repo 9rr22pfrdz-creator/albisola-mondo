@@ -442,4 +442,9 @@ export class CarAudio {
     this.roadF.frequency.setTargetAtTime(wet ? 650 + sp * 32 : 160 + sp * 6, t, 0.1);
     this.windG.gain.setTargetAtTime(Math.min(0.2, sp * sp * 0.00006), t, 0.1);
   }
+  // (gt71) otturatore degli autovelox: due scatti secchi e piccoli, senza note
+  scatto() {
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    for (const [d, v, fr] of [[0, 0.3, 3400], [0.055, 0.2, 2200]]) { const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fr; f.Q.value = 1.1; const g = c.createGain(); g.gain.setValueAtTime(v, t + d); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.035); s.connect(f); f.connect(g); g.connect(this.master); s.start(t + d, Math.random()); s.stop(t + d + 0.06); }
+  }
 }
