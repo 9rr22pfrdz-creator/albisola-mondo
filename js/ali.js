@@ -11,6 +11,7 @@ export const TINTE = [
   ['verde acqua e viola', '#0fa59b', '#5a2b8c', '#ffd23f', '#2b1b45'],
   ['gialla e nera', '#f5b90f', '#191a1e', '#f6f1e4', '#1c1d21'],
 ];
+export const tutaLook = (L, i) => { const t = TINTE[i] || TINTE[0]; return { ...L, top: 'felpa', topC: t[1], top2C: t[2], bottom: 'tuta', bottomC: t[4], bottom2C: t[2] }; };   // com'è il corpo con la tuta addosso
 const SCURO = '#101216', lin = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map((v) => Math.pow(v / 255, 2.2)); };
 // griglia di un'ala: colonne dal fianco alla mano, righe dal braccio al bordo; ogni riquadro ha il suo colore (0 stoffa, 1 bordo, 2 riga, 3 cuciture scure)
 const UB = [0, 0.1, 0.2, 0.315, 0.335, 0.44, 0.54, 0.645, 0.665, 0.78, 0.89, 1], WB = [0, 0.12, 0.27, 0.42, 0.56, 0.66, 0.80, 0.94, 1], UG = [0, 0.09, 0.2, 0.32, 0.34, 0.5, 0.66, 0.68, 0.8, 0.91, 1];
@@ -54,13 +55,13 @@ export class Stoffa {
     for (let s = 0; s < 2; s++) {
       const x = s ? -1 : 1, q = s ? 'R' : 'L', f = this.F[s], U = f.U, W = f.W, p = f.p; let o = 0;
       punto(br[0].p, M[BI['uarm' + q]], 0, -0.02, 0); punto(br[1].p, M[BI['fore' + q]], 0, 0, 0); punto(br[2].p, M[BI['hand' + q]], 0, 0, 0);
-      punto(fi[0].p, M[BI['uarm' + q]], -x * 0.02, -0.05, 0); punto(fi[1].p, M[BI.sp3], x * 0.115, -0.03, 0.01); punto(fi[2].p, M[BI.hips], x * 0.125, 0.02, 0); punto(fi[3].p, M[BI['thigh' + q]], x * 0.015, -0.31, 0);
-      const A = br[0].p, P = br[2].p, K = fi[3].p, g = M[BI['thigh' + q]].elements, dx = -g[4], dy = -g[5], dz = -g[6], tx = P[0] + dx * 0.20, ty = P[1] + dy * 0.20, tz = P[2] + dz * 0.20;   // la punta: dal polso verso i piedi
+      punto(fi[0].p, M[BI['uarm' + q]], -x * 0.02, -0.05, 0); punto(fi[1].p, M[BI.sp3], x * 0.115, -0.03, 0.01); punto(fi[2].p, M[BI.hips], x * 0.125, 0.02, 0); punto(fi[3].p, M[BI['thigh' + q]], x * 0.02, -0.36, 0);
+      const A = br[0].p, P = br[2].p, K = fi[3].p, g = M[BI['thigh' + q]].elements, dx = -g[4], dy = -g[5], dz = -g[6], tx = P[0] + dx * 0.27, ty = P[1] + dy * 0.27, tz = P[2] + dz * 0.27;   // la punta: dal polso verso i piedi
       const ex = e[0] * x, ey = e[1] * x, ez = e[2] * x;
       for (let j = 0; j < f.m; j++) {
         const w = W[j]; spezza(d, fi, w); const hx = P[0] + (tx - P[0]) * w, hy = P[1] + (ty - P[1]) * w, hz = P[2] + (tz - P[2]) * w;
         for (let i = 0; i < f.n; i++, o += 3) {
-          const u = U[i], u1 = 1 - u, w0 = 1 - w; spezza(c, br, u); const cv = 0.30 * u * u1;   // il bordo d'uscita rientra ad arco verso la spalla
+          const u = U[i], u1 = 1 - u, w0 = 1 - w; spezza(c, br, u); const cv = 0.15 * u * u1;   // il bordo d'uscita rientra ad arco verso la spalla
           const bx = K[0] + (tx - K[0]) * u + (A[0] - K[0]) * cv, by = K[1] + (ty - K[1]) * u + (A[1] - K[1]) * cv, bz = K[2] + (tz - K[2]) * u + (A[2] - K[2]) * cv;
           let X = c[0] * w0 + bx * w + d[0] * u1 + hx * u - (A[0] * u1 * w0 + P[0] * u * w0 + K[0] * u1 * w + tx * u * w), Y = c[1] * w0 + by * w + d[1] * u1 + hy * u - (A[1] * u1 * w0 + P[1] * u * w0 + K[1] * u1 * w + ty * u * w), Z = c[2] * w0 + bz * w + d[2] * u1 + hz * u - (A[2] * u1 * w0 + P[2] * u * w0 + K[2] * u1 * w + tz * u * w);
           const lib = Math.min(1, u * 5) * Math.min(1, u1 * 6 + 0.25 * w), on = (0.0035 + 0.017 * w * w) * tr * (Math.sin(t * w1 - w * 8 + u * 6 + s) + 0.6 * Math.sin(t * w1 * 1.63 + u * 13 - w * 5 + s * 2)) + mo * w * Math.sin(t * 21 - w * 5 + u * 4 + s * 1.3), h = lib * (0.085 * gonf * Math.sin(Math.PI * (0.04 + 0.92 * u)) * Math.sin(Math.PI * Math.min(1, 0.1 + w * 0.72)) + on);
@@ -86,8 +87,8 @@ export class Stoffa {
   }
   // ---------- il corpo con la tuta addosso: la forma è quella di js/persona.js coi colori della tuta. Si prepara in volo, un pezzo alla volta non serve: pochi millisecondi
   prepara() {
-    const B = this.H.HM.body(), G = this.H.G; if (!B || !PERSONA.ready) return false; const i = this.T.R.tinta | 0, k = B.lookK + i; if (k === this.miaK) return true; const t = TINTE[i] || TINTE[0]; if (this.mia && this.mia !== B.mesh.geometry) this.mia.dispose();
-    this.mia = buildLook({ ...G.look, top: 'felpa', topC: t[1], top2C: t[2], bottom: 'tuta', bottomC: t[4], bottom2C: t[2] }); this.miaK = k; return true;
+    const B = this.H.HM.body(), G = this.H.G; if (!B || !PERSONA.ready) return false; const i = this.T.R.tinta | 0, k = B.lookK + i; if (k === this.miaK) return true; if (this.mia && this.mia !== B.mesh.geometry) this.mia.dispose();
+    this.mia = buildLook(tutaLook(G.look, i)); this.miaK = k; return true;
   }
   veste() { const B = this.H.HM.body(); if (!B || !this.prepara() || B.mesh.geometry === this.mia) return; this.prima = B.mesh.geometry; B.mesh.geometry = this.mia; B.helmet(B.helm); }
   spoglia() { const B = this.H.HM.body(), p = this.prima; this.prima = null; if (!B || !p) return; if (B.mesh.geometry === this.mia) { B.mesh.geometry = p; B.helmet(B.helm); } else p.dispose(); }   // se intanto si è cambiato vestito vale quello nuovo

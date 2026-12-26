@@ -9,6 +9,7 @@ const G = 9.81, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sst = (a, b, x
 // v0: velocità a levetta ferma (m/s); cd0, cdi: resistenza della sagoma e delle ali (planata = 1 / (cd0 + cdi) a levetta ferma); max: portanza massima rispetto a
 // quella di crociera; phi: inclinazione massima; vs: sotto questa velocità, tirando, si stalla; carico: accelerazione massima delle ali (g); apre, chiude: secondi
 export const ALI = { v0: 42, cd0: 0.145, cdi: 0.170, picchia: 0.15, max: 1.95, phi: 1.17, vs: 23, carico: 3.8, apre: 0.75, chiude: 0.4, prezzo: 2900 };
+const L = [], bordo = (x, z, r) => { let b = 1e9; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) { const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t - x, pz = az + dz * t - z, d = px * px + pz * pz; if (d < b) b = d; } return Math.sqrt(b); };   // distanza da una pianta
 export class Tuta {
   static ramo = 'tuta'; static base = { ha: 0, tinta: 0, lung: 0, raso: 0, vel: 0 }; static pronta = true;   // lung, raso: metri della planata più lunga e di quella più lunga rasente; vel: km/h
   constructor(H) { this.H = H; this.aperte = false; this.volo = false; this.azzera(); this.stoffa = H.scene && H.HERO ? new Stoffa(H, this) : null; }   // volo: in questo lancio le ali si sono aperte almeno una volta
@@ -38,6 +39,25 @@ export class Tuta {
     }
     P.vx = vx; P.vy = vy; P.vz = vz; P.ha = ha; this.car += (car - this.car) * Math.min(1, dt * 5); this.gam = Math.atan2(-vy, Math.hypot(vx, vz));
   }
+  // vic: 0 lontani da tutto, 1 a due metri (suolo, tetti, pareti di fianco); i palazzi attorno si guardano dodici volte al secondo. Intanto si contano i metri
+  vicino(dt, P) {
+    const h = this.H.hero; let t = 0;
+    if (this.aperte && P.on && !P.fase) {
+      if ((this.lt = (this.lt || 0) - dt) <= 0) { this.lt = 0.08; this.lato = 99; if (P.suolo < 110) { L.length = 0; for (const c of this.H.world.nearColliders(h.x, h.z, 14, L)) if (c.r && c.y1 !== undefined && c.y1 > h.y - 2 && !(c.y0 > h.y + 3)) this.lato = Math.min(this.lato, bordo(h.x, h.z, c.r)); } }
+      const m = Math.min(P.suolo, this.lato), d = Math.hypot(P.vx, P.vz) * dt; t = 1 - sst(2, 26, m); this.met += d; if (this.tv > 1.5) this.vmax = Math.max(this.vmax, this.v); if (m < 10) this.rasM = Math.max(this.rasM, this.ras += d); else if (m > 16) this.ras = 0;
+    }
+    this.vic += (t - this.vic) * Math.min(1, dt * (t > this.vic ? 9 : 3));
+  }
+  // arrivati: i record valgono solo per chi lo può raccontare. La riga di lato dice quanto si è planato
+  atterrato(f) {
+    const R = this.R, m = Math.round(this.met), r = Math.round(this.rasM), v = Math.round(this.vmax * 3.6), L = []; if (!this.volo) { if (!this.ha && f.vela && !f.morto) this.H.help.tip('tutadove', `Nei negozi di articoli sportivi c'è la tuta alare (${ALI.prezzo.toLocaleString('it-IT')} €): chi ce l'ha, prima del paracadute, plana.`, 9); return; }
+    if (f.morto || m < 60) return; const n = R.lung || R.raso; if (m > R.lung) { R.lung = m; if (n) L.push('record'); } if (r > R.raso) { R.raso = r; if (n && r > 40 && !L.length) L.push('record rasente'); } if (v > R.vel) R.vel = v;
+    this.H.flash(`Planata di ${m.toLocaleString('it-IT')} m` + (r > 40 ? `, ${r.toLocaleString('it-IT')} rasente` : '') + (L.length ? ': ' + L[0] : '')); this.H.salva();
+  }
+  pagina() {
+    const R = this.R, q = [['Planata più lunga', R.lung, 2000, 'm'], ['Tratto rasente più lungo (sotto i 10 m)', R.raso, 400, 'm'], ['Velocità massima', R.vel, 220, 'km/h']], F = (v) => v.toLocaleString('it-IT');
+    return { t: 'Tuta alare', ico: 'ali', n: q.filter((x) => x[1] >= x[2]).length, tot: 3, cosa: 'Traguardi', d: R.ha ? `Lanciati da un velivolo e apri le ali. Traguardi: ${F(2000)} m di planata, 400 m rasente tetti e colline, 220 km/h.` : `Si compra nei negozi di articoli sportivi e da montagna: ${F(ALI.prezzo)} €.`, righe: q.map(([n, v, t, u]) => [n, v ? F(v) + ' ' + u : 'Ancora niente', v >= t]) };
+  }
   // ogni fotogramma (js/sfide.js), dopo la fisica: la stoffa, il vestito, quanto si è vicini a qualcosa
   update(dt, S) {
     const s = this.stoffa; if (!this.ha || !s) return; const P = this.H.VOL.para, on = P.on;
@@ -48,6 +68,8 @@ export class Tuta {
     }
     if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.H.HM.helmet(true); s.mesh.visible = true; }
     const a = this.aperte && on && !P.fase ? this.ap : 0; this.vis += clamp(a - this.vis, -dt / ALI.chiude, dt / (ALI.apre * 0.6)); this.v = Math.hypot(P.vx, P.vy, P.vz); s.t += dt; s.sporco = true;
+    if (on && !P.fase && P.t > 0.7) this.H.help.tip('tuta', this.H.isTouch ? 'Tuta alare: ALI apre e chiude le ali. La levetta di lato inclina e vira, avanti è picchiata, indietro tira su; a tirare troppo si stalla. APRI apre il paracadute.' : 'Tuta alare: E apre e chiude le ali. A e D inclinano e virano, W picchiata, S tira su; a tirare troppo si stalla. F o Spazio aprono il paracadute.', 10, { first: true, ok: () => P.on && !P.fase });
+    this.vicino(dt, P);
     if (!this.aperte) { const q = Math.min(1, dt * 5); this.phi -= this.phi * q; this.tira -= this.tira * q; this.st -= this.st * q; }
   }
 }

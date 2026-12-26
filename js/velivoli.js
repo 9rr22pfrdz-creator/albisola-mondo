@@ -127,7 +127,7 @@ export class Velivoli {
     const { car, ST, camPos, camLook, hero } = this.C, st = { cam: ST.cam, look: ST.look, yaw: ST.camYaw, pitch: ST.camPitch };
     if (this.para.vuole && this.para.t >= PARA.attesa) { this.para.vuole = false; if (this.para.suolo < 150) this.apri(); }   // la seconda F premuta subito: da bassi non si può perdere
     if (this.para.on) {   // (gt63) si guarda dove si vuole, e lo sguardo resta lì: torna piano dietro alla rotta solo se si vira e da un po' non lo si è girato
-      const P = this.para; if (this.camK !== 'para') { this.camK = 'para'; this.cam.lancia(camPos, hero, this.C.camera); } if (ST.lookT > 0) ST.lookT -= dt; else if (!ST.look) { const d = Math.atan2(Math.sin(P.ha - ST.fyaw), Math.cos(P.ha - ST.fyaw)); ST.fyaw += d * Math.min(1, dt * 1.3 * Math.min(1, Math.abs(P.k) * 1.6)); if (P.t < 2.2 && !P.fase && ST.fcam !== 3) ST.fpitch += (0.62 - ST.fpitch) * Math.min(1, dt * 1.8); }
+      const P = this.para; if (this.camK !== 'para') { this.camK = 'para'; this.cam.lancia(camPos, hero, this.C.camera); } if (ST.lookT > 0) ST.lookT -= dt; else if (!ST.look) { const d = Math.atan2(Math.sin(P.ha - ST.fyaw), Math.cos(P.ha - ST.fyaw)), al = P.ali && P.ali.aperte ? P.ali.vis : 0; if (al > 0) { const k = Math.min(1, dt * 3.4 * al); ST.fyaw += d * k; if (ST.fcam !== 3 || P.ali.tv < 1.5) ST.fpitch += (clamp(P.ali.gam * 0.72 + 0.02, -0.25, 1.05) - ST.fpitch) * Math.min(1, dt * 2.6 * al); else ST.fpitch += (P.ali.gam - ST.fpitch) * Math.min(1, dt * 2.6); } else ST.fyaw += d * Math.min(1, dt * 1.3 * Math.min(1, Math.abs(P.k) * 1.6)); if (P.t < 2.2 && !P.fase && ST.fcam !== 3) ST.fpitch += (0.62 - ST.fpitch) * Math.min(1, dt * 1.8); }
       P.guarda = Math.atan2(Math.sin(ST.fyaw - P.ha), Math.cos(ST.fyaw - P.ha)); P.alzo = ST.fpitch - 0.4; st.cam = ST.fcam; st.yaw = ST.fyaw; st.pitch = ST.fpitch; this.cam.para(dt, hero, P, st, camPos, camLook, this.C.calmo); return true;
     }
     if (!this.vola()) { if (this.camK) { if (this.camK === 'para') this.morbida = 2.2; this.camK = null; this.cam.reset(); } return false; }
@@ -211,12 +211,15 @@ export class Velivoli {
   }
   // altimetro, avviso «APRI» e vento
   strumenti(dt) {
-    const P = this.para, S = this.C, on = P.on, v = on ? Math.hypot(P.vx, P.vy, P.vz) : 0, s = on && !P.fase ? P.serve() : 0, a = !s || P.t < 0.4 ? 0 : P.suolo < s + v * 0.45 ? 2 : P.suolo < s + v * 1.7 + 8 ? 1 : 0;
-    this.alt.mostra(dt, on && !S.ST.paused, P.suolo, v, a, on && S.CMD ? S.CMD().tasto('apri') : ''); this.avviso = a; this.son.cade = v; this.son.vela = P.fase ? P.e : 0; this.son.sbatte = P.fase ? Math.max(0, 1 - P.u) * (P.ta > 0.2 ? 1 : 0) : 0;
+    const P = this.para, S = this.C, on = P.on, v = on ? Math.hypot(P.vx, P.vy, P.vz) : 0, s = on && !P.fase ? P.serve() : 0, al = P.ali && P.ali.aperte, g = al ? Math.max(3, -P.vy) : v, a = !s || P.t < 0.4 ? 0 : al ? (P.suolo > 0.6 * s && P.suolo < s + g * 1.5 ? 1 : 0) : P.suolo < s + g * 0.45 ? 2 : P.suolo < s + g * 1.7 + 8 ? 1 : 0;   // (gt71) in planata conta quanto si scende; troppo bassi per aprire l'avviso tace: chi rade i tetti lo sa
+    this.alt.mostra(dt, on && !S.ST.paused, P.suolo, v, a, on && S.CMD ? S.CMD().tasto('apri') : ''); this.avviso = a; this.son.cade = v; this.son.ali = P.ali ? P.ali.vis : 0; this.son.vicino = P.ali ? P.ali.vic : 0; this.son.vela = P.fase ? P.e : 0; this.son.sbatte = P.fase ? Math.max(0, 1 - P.u) * (P.ta > 0.2 ? 1 : 0) : 0;
   }
   // ogni fotogramma mentre si scende, al posto di updateFoot. ix, iy levetta (iy + avanti). Torna null, o com'è andata quando si tocca
   scende(dt, ix, iy) {
     const { hero, world, audio, flash, G, hurtHero, ST } = this.C, P = this.para, f = P.step(dt, hero, world, clamp(ix, -1, 1), clamp(iy, -1, 1)); if (this.tuono && P.u > 0.12) { this.tuono = false; audio.whoosh && audio.whoosh(1.3); audio.thud(1.4); if (!this.C.calmo) this.cam.botta = 1; }
+    if (P.botta) {   // (gt71) con la tuta contro un palazzo o una parete: chi resta vivo cade ad ali chiuse, e può ancora aprire il paracadute
+      const b = P.botta, d = 0.9 * Math.max(0, b - 9.8) ** 2; P.botta = 0; if (!this.C.morto() && !f) { audio.thud(3); audio.smash(6, 0.3); if (!this.C.calmo) ST.shake = Math.min(0.9, d / 120); if (hero.hp <= d) flash('Contro il muro'); hurtHero(d, 'fall'); }
+    }
     if (!f) return null; ST.fpitch = clamp(ST.fpitch, -0.3, 1.2); G.st.cadH = Math.max(G.st.cadH || 0, P.cad || 0);
     // quanto si batte: soprattutto la discesa, e quello che si striscia oltre una corsa. In acqua, da molto in alto, è come il cemento
     // chi arriva di striscio (lanciato basso da un mezzo che corre) rotola con la velocità che ha, col danno di chi si butta da un'auto (js/rotola.js)

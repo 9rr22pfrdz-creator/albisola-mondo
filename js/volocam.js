@@ -74,17 +74,18 @@ export class CameraVolo {
   para(dt, h, P, st, pos, lookAt, calmo) {
     const c = this.cam, e = P.e, v = Math.hypot(P.vx, P.vy, P.vz), a = st.yaw + (st.look === 1 ? Math.PI : 0), p = clamp(st.pitch, -1.3, 1.45), k = 1 - Math.exp(-3.4 * dt), prima = st.cam === 3;
     if (!this.rv) this.rv = new V3(P.vx, P.vy, P.vz); else { this.rv.x += (P.vx - this.rv.x) * k; this.rv.y += (P.vy - this.rv.y) * k; this.rv.z += (P.vz - this.rv.z) * k; }
-    F.set(Math.sin(a) * Math.cos(p), -Math.sin(p), Math.cos(a) * Math.cos(p)); this.ek = (this.ek ?? 0) + (e - (this.ek ?? 0)) * Math.min(1, dt * 2.2); const ek = this.ek;
+    F.set(Math.sin(a) * Math.cos(p), -Math.sin(p), Math.cos(a) * Math.cos(p)); this.ek = (this.ek ?? 0) + (e - (this.ek ?? 0)) * Math.min(1, dt * 2.2); const ek = this.ek, W = P.ali && P.ali.vis > 0 ? P.ali : null, al = W ? sst(0, 1, W.vis) * (1 - ek) : 0;   // al: ali della tuta aperte (gt71)
     if (prima) { const o = P.corpo.occhi, s = Math.sin(h.a), q = Math.cos(h.a); P_.set(h.x + o[0] * q + o[2] * s, h.y + o[1], h.z - o[0] * s + o[2] * q); T.copy(P_).add(F); }
     else {
       const d = ((st.cam === 0 ? 4.4 : st.cam === 1 ? 6.6 : 11) + 0.9 * sst(20, 70, v)) * (1 - ek) + (st.cam === 0 ? 10.5 : st.cam === 1 ? 14 : 19) * ek; O.set(this.rv.x - P.vx, this.rv.y - P.vy, this.rv.z - P.vz).multiplyScalar(0.075); const l = O.length(); if (l > 1.9) O.multiplyScalar(1.9 / l);
-      T.set(h.x, h.y + 1.15 + ek * 1.9, h.z).add(O); let D = d; if (P.suolo < 40 && this.ost) { const q = this.ost(T.x, T.z, T.x - F.x * d, T.z - F.z * d, h.y); this.k = q < this.k ? q : Math.min(q, this.k + dt * 0.8); if (this.k < 1) D *= Math.max(0.3, this.k - 0.05); } P_.copy(T).addScaledVector(F, -D);
+      T.set(h.x, h.y + 1.15 + ek * 1.9 + al * 0.55, h.z).add(O); let D = d; if (P.suolo < 40 && this.ost) { const q = this.ost(T.x, T.z, T.x - F.x * d, T.z - F.z * d, h.y); this.k = q < this.k ? q : Math.min(q, this.k + dt * 0.8); if (this.k < 1) D *= Math.max(0.3, this.k - 0.05); } P_.copy(T).addScaledVector(F, -D);
       const g = Math.max(this.w.surfaceAt(P_.x, P_.z, h.y + 3) + 0.7, 0.7); if (P_.y < g) P_.y = g;
     }
-    c.position.copy(P_); c.up.copy(Y); c.lookAt(T); if (this.rk < 1) { this.rk = Math.min(1, this.rk + dt / 1.1); const s = sst(0, 1, this.rk); Q1.copy(c.quaternion); c.quaternion.copy(this.r0.q).slerp(Q1, s); O.set(h.x, h.y, h.z).add(this.r0.p); c.position.copy(O.lerp(P_, s)); }
+    c.position.copy(P_); c.up.copy(Y); c.lookAt(T); if (al > 0) c.quaternion.multiply(Q2.setFromAxisAngle(O.set(0, 0, 1), -W.phi * al * (prima ? 0.75 : 0.34)));   // in virata l'orizzonte si inclina
+    if (this.rk < 1) { this.rk = Math.min(1, this.rk + dt / 1.1); const s = sst(0, 1, this.rk); Q1.copy(c.quaternion); c.quaternion.copy(this.r0.q).slerp(Q1, s); O.set(h.x, h.y, h.z).add(this.r0.p); c.position.copy(O.lerp(P_, s)); }
     // l'aria: campo più largo e un tremolio di pochi centesimi di grado, che crescono con la velocità
-    const vk = sst(12, 78, v) * (1 - ek); this.lens(dt, (prima ? 70 : 60) + (calmo ? 3 : 17) * vk, 2.2); this.tr += dt; this.botta = Math.max(0, (this.botta || 0) - dt * 1.7);
-    if (!calmo) { const t = this.tr, s = 0.0021 * vk * vk + 0.0075 * this.botta * this.botta; if (s > 1e-5) c.quaternion.multiply(Q2.setFromEuler(E.set(Math.sin(t * 67) * s + Math.sin(t * 41) * s * 0.6, Math.sin(t * 59 + 2) * s, Math.sin(t * 47 + 4) * s * 0.8))); }
+    const vk = sst(12, 78, v) * (1 - ek); this.lens(dt, (prima ? 70 : 60) + (calmo ? 3 : 17) * vk + (al > 0 && !calmo ? al * (3 + 6 * W.vic) : 0), 2.2); this.tr += dt; this.botta = Math.max(0, (this.botta || 0) - dt * 1.7);
+    if (!calmo) { const t = this.tr, s = 0.0021 * vk * vk + 0.0075 * this.botta * this.botta + (al > 0 ? al * (0.0011 * W.vic * W.vic + 0.0035 * W.st) : 0); if (s > 1e-5) c.quaternion.multiply(Q2.setFromEuler(E.set(Math.sin(t * 67) * s + Math.sin(t * 41) * s * 0.6, Math.sin(t * 59 + 2) * s, Math.sin(t * 47 + 4) * s * 0.8))); }
     this.fine(pos, lookAt);
   }
   lens(dt, f, k = 2.5) { this.fov = this.fresh ? f : this.fov + (f - this.fov) * Math.min(1, dt * k); if (Math.abs(this.cam.fov - this.fov) > 0.03) { this.cam.fov = this.fov; this.cam.updateProjectionMatrix(); } }

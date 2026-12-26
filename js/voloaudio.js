@@ -10,7 +10,7 @@ const VOCI = {
   libellula: { pale: 2, hz: 7.4, el: 0.25, tu: 0.3, ro: 1, tono: 1.5 }, calabrone: { pale: 4, hz: 4.6, el: 0.15, tu: 0.65, ro: 1.25, tono: 1.1 },
 };
 export class VoloAudio {
-  constructor(audio) { this.a = audio; this.n = null; this.k = null; this.v = 0; this.gear = 1; this.cade = this.vela = this.sbatte = 0; }
+  constructor(audio) { this.a = audio; this.n = null; this.k = null; this.v = 0; this.gear = 1; this.cade = this.vela = this.sbatte = this.ali = this.vicino = 0; }
   crea() {
     const c = this.a.ctx, m = this.a.master, N = this.n = { ctx: c }; const g = (v, to) => { const q = c.createGain(); q.gain.value = v; q.connect(to); return q; }, f = (t, hz, q, to) => { const b = c.createBiquadFilter(); b.type = t; b.frequency.value = hz; b.Q.value = q; b.connect(to); return b; }, o = (t, to) => { const q = c.createOscillator(); q.type = t; q.connect(to); q.start(); return q; };
     const nb = this.a.noiseBuf, rum = (to) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; s.connect(to); s.start(0, Math.random()); return s; };
@@ -27,14 +27,15 @@ export class VoloAudio {
   }
   // car: il velivolo; on 0..1: quanto lo si sente (dentro 1, da fuori secondo la distanza); dentro: vista dal posto di guida
   // vento addosso in caduta libera e sotto la vela, stoffa che sbatte mentre si apre (gt63). cade: m/s (js/velivoli.js li dà a ogni fotogramma di gioco, in pausa no)
-  vento(v, e, sb) {
+  // al, vi: ali della tuta aperte e quanto si è vicini a qualcosa (gt71): la stoffa tesa frulla piano, e l'aria che rimbalza su tetti e pareti si sente più piena
+  vento(v, e, sb, al = 0, vi = 0) {
     const c = this.a.ctx, m = this.a.master; if (!c || !m || (!this.w && v < 3)) return; let W = this.w;
     if (!W || W.ctx !== c) { const g = (x, to) => { const q = c.createGain(); q.gain.value = x; q.connect(to); return q; }, f = (t, hz, q, to) => { const b = c.createBiquadFilter(); b.type = t; b.frequency.value = hz; b.Q.value = q; b.connect(to); return b; }; W = this.w = { ctx: c, on: 0 }; const s = c.createBufferSource(); s.buffer = this.a.noiseBuf; s.loop = true; W.bG = g(0, m); W.bF = f('lowpass', 220, 0.6, W.bG); W.aG = g(0, m); W.aF = f('bandpass', 700, 0.5, W.aG); W.sG = g(0, m); W.sF = f('bandpass', 1300, 0.8, W.sG); W.am = g(0, W.sG.gain); W.o = c.createOscillator(); W.o.type = 'sawtooth'; W.o.frequency.value = 17; W.o.connect(W.am); W.o.start(); for (const q of [W.bF, W.aF, W.sF]) s.connect(q); s.start(0, Math.random()); }
     if (v < 0.5 && !W.on) return; W.on = v >= 0.5; const t = c.currentTime, set = (p, x, q = 0.09) => p.setTargetAtTime(x, t, q), k = Math.min(1.35, v / 55), r = 1 + 0.10 * Math.sin(t * 5.3) * Math.sin(t * 2.1);
-    set(W.bG.gain, (0.42 * k * k + 0.02 * e) * r); set(W.bF.frequency, 130 + 190 * k); set(W.aG.gain, (0.24 * k ** 2.4 + 0.028 * e) * r); set(W.aF.frequency, 420 + 760 * k); set(W.sG.gain, 0.20 * sb, 0.03); set(W.am.gain, 0.17 * sb, 0.03);
+    const n = al * vi; set(W.bG.gain, (0.42 * k * k + 0.02 * e) * r * (1 + 0.9 * n)); set(W.bF.frequency, 130 + 190 * k + 170 * n); set(W.aG.gain, (0.24 * k ** 2.4 + 0.028 * e) * r * (1 + 0.7 * n)); set(W.aF.frequency, 420 + 760 * k - 160 * n); set(W.sG.gain, 0.20 * sb + 0.018 * al * k, 0.03); set(W.am.gain, 0.17 * sb + 0.012 * al * k, 0.03);
   }
   update(dt, car, on, dentro) {
-    this.vento(this.cade, this.vela, this.sbatte); this.cade = this.vela = this.sbatte = 0;
+    this.vento(this.cade, this.vela, this.sbatte, this.ali, this.vicino); this.cade = this.vela = this.sbatte = this.ali = this.vicino = 0;
     const c = this.a.ctx; if (!c || !this.a.master) return; const P = car && car.S.volo, k = P ? car.S.voloK || (car.S.voloK = Object.keys(VOCI).find((q) => VOLO[q] === P)) : null;
     if (!k || on < 0.004) { if (this.n && this.v > 0) { this.n.out.gain.setTargetAtTime(0, c.currentTime, 0.12); this.v = 0; } return; }
     if (!this.n || this.n.ctx !== c) this.crea();
