@@ -51,7 +51,7 @@ export function formaDi(o) {
 // ---------------------------------------------------------------- il corpo
 class Corpo {
   constructor() {
-    this.p = new Float64Array(3); this.v = new Float64Array(3); this.w = new Float64Array(3); this.p0 = new Float64Array(3); this.q = new THREE.Quaternion(); this.q0 = new THREE.Quaternion(); this.R = new Float64Array(9);   // colonne: sinistra, su, avanti
+    this.p = new Float64Array(3); this.v = new Float64Array(3); this.w = new Float64Array(3); this.p0 = new Float64Array(3); this.anc = new Float64Array(8); this.q = new THREE.Quaternion(); this.q0 = new THREE.Quaternion(); this.R = new Float64Array(9);   // colonne: sinistra, su, avanti
     this.pos = new THREE.Vector3(); this.quat = new THREE.Quaternion();   // quello che si disegna (origine del modello)
     this.n = 0; this.C = []; for (let i = 0; i < NC; i++) this.C.push({ i: 0, rx: 0, ry: 0, rz: 0, nx: 0, ny: 0, nz: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, pen: 0, m1: 0, m2: 0, kn: 0, ka: 0, kb: 0, jn: 0, ja: 0, jb: 0, js: 0, g: 0, bias: 0, molla: false, veh: null, nuovo: true, vn: 0 });
     this.near = []; this.altri = []; this.tn = new Float64Array(NP * 3); this.tx = new Float64Array(NP); this.tz = new Float64Array(NP); this.toc = new Uint8Array(NP); this.L = {}; this.buono = new Float64Array(3);
@@ -80,7 +80,7 @@ export function nasce(o, perche, F = formaDi(o)) {
   R.v[0] = auto ? fx * o.u + fz * o.v : o.vx || 0; R.v[2] = auto ? fz * o.u - fx * o.v : o.vz || 0; R.v[1] = auto ? clamp(o.vy || 0, -40, 20) : 0;
   if (auto && !o.air) R.v[1] = clamp(R.v[1], -3, 3);
   R.w[0] = 0; R.w[1] = auto ? o.r : o.w || 0; R.w[2] = 0;
-  R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.cop = R.regge = R.lato_ = false; R.pav = y; R.sol = 1e9; R.rz = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
+  R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = R.ancT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.cop = R.regge = R.lato_ = false; R.pav = y; R.sol = 1e9; R.rz = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
   R.yaw = o.yaw; R.o = o; R.W0 = o.W; o.rib = R; if (auto) { o.vy = 0; } else { o.vy = 0; o.balla = false; }
   RIB.attivi.push(R); RIB.nati++; RIB.perche[perche] = (RIB.perche[perche] || 0) + 1; mostra(R, 1); scrivi(R); return R;
 }
@@ -110,7 +110,7 @@ function leggi(R) {
   const d = Math.hypot(ax, az); if (d > 1.5) { const k = Math.min(1.6, d * 0.12) * segno(R.basso + 0.5); R.w[0] += az / d * k * 0.6; R.w[2] -= ax / d * k * 0.6; R.sbattuto = 0.3; }
   if (d > 0.12 || Math.hypot(dx, dz) > 0.01) sveglia(R);
 }
-export function sveglia(R) { if (R.fermo) { R.fermo = false; } R.quieto = 0; }
+export function sveglia(R) { if (R.fermo) { R.fermo = false; } R.quieto = R.ancT = 0; }
 function mostra(R, a) {   // a: da dove era (0) a dov'è (1)
   const p = R.p, o = R.p0, F = R.F; R.quat.copy(R.q0).slerp(R.q, a); _v.set(0, F.h, 0).applyQuaternion(R.quat); R.quat2x = _v.x; R.quat2y = _v.y; R.quat2z = _v.z;
   R.pos.set(o[0] + (p[0] - o[0]) * a - _v.x, o[1] + (p[1] - o[1]) * a - _v.y, o[2] + (p[2] - o[2]) * a - _v.z);
@@ -296,7 +296,9 @@ export function passo(R, W, dt) {
   if (piana && ruote >= 3 && !R.spinta && Math.abs(v[1]) < 2.2 && Math.abs(w[0] * R.R[6] + w[1] * R.R[7] + w[2] * R.R[8]) < 1.3 && (ruote === 4 || R.t > 0.5)) { R.sopraT += dt; if (R.sopraT > 0.05) { rimessa(R, W); return 2; } } else R.sopraT = 0;
   scrivi(R); R.ruoteGiu = ruote;
   const bil = su > 0.3 && su < 0.88 && !R.lato_;   // in bilico su due ruote non ci si ferma: o cade o è davvero appoggiata a qualcosa
-  if (R.quieto > (bil ? 1.5 : 0.35) || R.salvaT > (bil ? 6 : 2.5) && !R.st && !R.spinta && !R.gas) { v.fill(0); w.fill(0); R.p0.set(p); R.q0.copy(R.q); R.acc = 0; mostra(R, 1); scrivi(R); R.fermo = R.posata = true; if (piana) { rimessa(R, W); return 2; } return 1; }
+  // se in qualche secondo non si è spostata (o striscia a pochi centimetri al secondo) è ferma, anche se fra due spigoli vibra ancora
+  const A = R.anc, M = R.R; if (!R.n || R.rz || Math.abs(p[0] - A[0]) + Math.abs(p[1] - A[1]) + Math.abs(p[2] - A[2]) > 0.06 + 0.05 * R.ancT || M[3] * A[3] + M[4] * A[4] + M[5] * A[5] < 0.9995 - 0.0004 * R.ancT || M[6] * A[6] + M[8] * A[7] < M[6] * M[6] + M[8] * M[8] - 0.03) { A[0] = p[0]; A[1] = p[1]; A[2] = p[2]; A[3] = M[3]; A[4] = M[4]; A[5] = M[5]; A[6] = M[6]; A[7] = M[8]; R.ancT = 0; } else R.ancT += dt;
+  if (R.quieto > (bil ? 1.5 : 0.35) || (R.salvaT > (bil ? 6 : 2.5) || R.ancT > (bil ? 6 : 4)) && !R.st && !R.spinta && !R.gas) { v.fill(0); w.fill(0); R.p0.set(p); R.q0.copy(R.q); R.acc = 0; mostra(R, 1); scrivi(R); R.fermo = R.posata = true; if (piana) { rimessa(R, W); return 2; } return 1; }
   return 0;
 }
 // torna alla guida: stessa posa, stessa velocità; molle e assetto partono da dov'è e finiscono da soli
