@@ -225,10 +225,10 @@ function flyStep(car, A, P, dt, thr, brk, pw) {
     if (edge) x = edge * 0.95;
     // non si chiede più di quanto le ali reggano a questa velocità: è quello che evita lo stallo in virata
     const nav = Math.min(P.nm, 0.9 * q2), fm = Math.min(P.fi, Math.acos(clamp(1 / Math.max(1.02, nav), 0, 1)));
-    if (A.solo) { const s = A.solo; s.t += dt; const q = sst(6, 18, s.t); x = edge ? x : clamp(mix(s.bank, s.bank * 0.4 + s.lato * 0.16, q) / Math.max(0.2, fm), -1, 1); y = 0; }
+    if (A.solo) { const s = A.solo; s.t += dt; const q = sst(12, 30, s.t); x = edge ? x : clamp(mix(s.bank, s.bank * 0.4 + s.lato * 0.16, q) / Math.max(0.2, fm), -1, 1); y = 0; }
     else if (!edge) x = clamp(x + I.y * 0.22, -1, 1);   // il timone tira giù anche un po' l'ala da quella parte
     const db = near2(x * fm - bank, 0); pc = clamp(db * P.ar * 0.55, -P.pr, P.pr) * (Math.abs(bank) > 1.9 ? 1.3 : 1);
-    let gT = A.solo ? mix(A.solo.gam, Math.min(A.solo.gam, -0.2 - 0.2 * sst(20, 60, A.solo.t)), sst(6, 18, A.solo.t)) : y >= 0 ? y * P.gu : y * P.gd; const r = v / P.vs, tira = clamp(1 - y * 1.3, 0, 1);
+    let gT = A.solo ? mix(A.solo.gam, Math.min(A.solo.gam, -0.2 - 0.2 * sst(30, 70, A.solo.t)), sst(12, 30, A.solo.t)) : y >= 0 ? y * P.gu : y * P.gd; const r = v / P.vs, tira = clamp(1 - y * 1.3, 0, 1);
     if (A.su) { if (h > 15 || Math.abs(y) > 0.15 || A.lev < 0.6) A.su = 0; else gT = 0.08; }   // staccati a levetta ferma: la salita dolce di un aereo regolato per il decollo, per i primi metri
     if (gT > 0) gT *= sst(1.05, 1.45, r);   // piano non si sale: prima la velocità
     if (car.y > P.cei - 150) gT = Math.min(gT, clamp((P.cei - car.y) / 150, -0.2, 1) * P.gu);
@@ -394,7 +394,7 @@ function urtaInVolo(car, A, P, dt) {
   if (A.h < 60) { const lx = U[1] * F[2] - U[2] * F[1], ly = U[2] * F[0] - U[0] * F[2], lz = U[0] * F[1] - U[1] * F[0]; for (const p of sagoma(P.k).punte) {
     const f = p[0], u = p[1], l = p[2], part = p[3], x = car.x + F[0] * f + U[0] * u + lx * l, y = car.y + F[1] * f + U[1] * u + ly * l, z = car.z + F[2] * f + U[2] * u + lz * l; if (part === 'rotore' && A.spool < 0.05) continue;
     let g = w.surfaceAt(x, z, y - 0.5, 0.85); const mare = g < ACQUA; if (mare) g = P.float && part !== 'muso' ? -0.5 : 0; if (y >= g || (A.flying < 1.5 && part !== 'muso')) continue;
-    if (v > 11 || part === 'rotore' || A.solo) { if (part === 'ala' && !A.solo && y > g - 1.1 && v < P.vs * 1.5) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[0] = Math.sign(l) * 0.8; continue; }
+    if (v > 11 || part === 'rotore' || (A.solo && !A.solo.posa)) { if (part === 'ala' && !A.solo && y > g - 1.1 && v < P.vs * 1.5) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[0] = Math.sign(l) * 0.8; continue; }
       if ((part === 'coda' || part === 'corpo') && !A.solo && !mare && A.gear > 0.5 && y > g - 0.6 && V[1] > -6 && U[1] > 0.85 && F[1] > 0) { if (!A.hitCD) { A.hitCD = 0.5; car.events.push({ t: 'duro', v: 4.5 }); } A.W[1] = Math.min(A.W[1], -0.35); continue; }   // la coda che gratta la pista quando si richiama troppo: scintille, non la fine
       A.V[1] = Math.max(0, V[1]); return schiantaInVolo(car, A, P, v, mare ? 'mare' : 'terra', null); }
   } }
