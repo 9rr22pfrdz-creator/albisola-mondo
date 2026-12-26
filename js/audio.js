@@ -104,7 +104,7 @@ export class CarAudio {
       this.pasNG.gain.setTargetAtTime(near * sp * 0.16, t, 0.08);
     } else { this.pasG.gain.setTargetAtTime(0, t, 0.3); this.pasNG.gain.setTargetAtTime(0, t, 0.3); }
   }
-  setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v * this.fxMul; }
+  setVolume(v) { this.vol = v; if (this.master && !this.zitta) this.master.gain.value = v * this.fxMul; }
   // bilanciamento con la radio: se la radio non si può abbassare (iPhone, flusso senza CORS) si alzano gli effetti
   setFxMul(m) { this.fxMul = m; this.setVolume(this.vol); }
   stop() { if (this.ctx) this.ctx.suspend(); }
@@ -113,6 +113,14 @@ export class CarAudio {
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 180 + Math.random() * 300; f.Q.value = 3;
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9 * level, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.12);
+  }
+  // (gt71 foto) modalità foto: il mondo fermo tace, e torna al volume di prima. L'otturatore passa da un'uscita sua: due scatti secchi, lo specchio che si alza e la tendina
+  foto(on) { if (!this.ctx || !this.master) return; const g = this.master.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0 : this.vol * this.fxMul, t + (on ? 0.12 : 0.3)); this.zitta = on; }
+  scatto() {
+    const c = this.ctx; if (!c) return; const t0 = c.currentTime + 0.005, out = c.createGain(); out.gain.value = Math.min(1, this.vol) * 0.5; out.connect(c.destination);
+    for (const [dt, hz, q, v, d] of [[0, 1500, 1.1, 0.5, 0.03], [0.004, 4200, 2.2, 0.28, 0.018], [0.075, 2300, 1.4, 0.42, 0.026], [0.082, 620, 1.2, 0.35, 0.05]]) {
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = t0 + dt; s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.012); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + d + 0.03);
+    } setTimeout(() => out.disconnect(), 400);
   }
   thud(v) {
     const c = this.ctx; if (!c) return; const t = c.currentTime; const lvl = Math.min(1, v / 12);

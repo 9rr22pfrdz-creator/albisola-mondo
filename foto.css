@@ -1,2 +1,70 @@
-/* Modalità foto (gt71): mentre è aperta l'interfaccia del gioco sparisce. Il resto è di js/foto.js */
+/* Modalità foto (gt71): mentre è aperta l'interfaccia del gioco sparisce. Il resto è di js/fotopannello.js */
 body.foto #hud,body.foto #info,body.foto #topbtns,body.foto #touch,body.foto #radio,body.foto #actBox,body.foto #actRes,body.foto #xhair,body.foto #vign,body.foto #grandi,body.foto #cad,body.foto #diag,body.foto #sug{visibility:hidden!important}
+#foto{position:fixed;inset:0;z-index:60;color:var(--smalto);font-family:var(--testo);user-select:none;-webkit-user-select:none;touch-action:none;overflow:hidden;--fV:52px;--fR:58px;--fD:calc(14px + var(--sR))}
+#foto button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#foto button:focus-visible{outline:2px solid var(--giallo);outline-offset:2px}
+#foto .fCor,#foto .fVetro,#foto .fLampo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#foto .fVetro{pointer-events:auto;cursor:grab;touch-action:none}#foto .fVetro:active{cursor:grabbing}
+/* i comandi svaniscono in fretta e tornano con calma */
+#foto .fUi{transition:opacity .28s ease .05s}
+#foto.via .fUi,#foto.regola .fSu,#foto.regola .fVoci,#foto.regola .fScatto{opacity:0!important;pointer-events:none;transition:opacity .12s}
+#foto.via .fUi *{pointer-events:none!important}
+#foto .fSu{position:absolute;top:calc(10px + var(--sT));left:calc(12px + var(--sL));right:var(--fD);display:flex;gap:10px;align-items:center;pointer-events:none}
+#foto .fTondo{width:44px;height:44px;border-radius:50%;background:var(--lastra);font-size:20px;line-height:1;pointer-events:auto;flex:none;display:grid;place-items:center}
+#foto .fTondo:hover{background:var(--cobalto)}
+#foto .fAiuto{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 16px;justify-content:center;font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000a,0 0 10px #0008;opacity:0;transition:opacity .6s;max-height:3em;overflow:hidden}#foto .fAiuto.on{opacity:.95}
+#foto .fAiuto span{white-space:nowrap}
+/* in basso: la regolazione e sotto la fila delle voci */
+#foto .fGiu{position:absolute;left:0;right:0;bottom:0;padding:26px calc(var(--fD) + 92px) calc(10px + var(--sB)) calc(12px + var(--sL));background:linear-gradient(to top,rgba(4,9,20,.78),rgba(4,9,20,.5) 58%,transparent);pointer-events:none;transition:opacity .28s ease .05s,background .15s}
+#foto.regola .fGiu{background:none}
+#foto .fReg{display:flex;align-items:center;gap:14px;height:var(--fR);pointer-events:auto;max-width:760px;margin:0 auto}
+#foto .fVoci{display:flex;gap:6px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto;touch-action:pan-x;max-width:max-content;margin:0 auto;position:relative}
+#foto .fVoci::-webkit-scrollbar,#foto .fScelte::-webkit-scrollbar{display:none}
+#foto .fVoce{flex:none;height:var(--fV);min-width:74px;padding:0 12px;border-radius:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;position:relative}
+#foto .fVoce[hidden]{display:none}
+#foto .fVoce small{font:500 12px/1 var(--titoli);letter-spacing:.03em;color:rgba(243,241,234,.78);white-space:nowrap}
+#foto .fVoce b{font:600 15px/1.1 var(--cifre);white-space:nowrap;color:var(--smalto)}
+#foto .fVoce.mod b{color:var(--giallo)}
+#foto .fVoce:hover{background:rgba(243,241,234,.1)}
+#foto .fVoce.on{background:var(--smalto)}#foto .fVoce.on small{color:#3a465f}#foto .fVoce.on b{color:var(--notte)}
+/* cursore: sottile, col segno dello zero */
+#foto .fCorsa{flex:1;height:44px;display:flex;align-items:center;cursor:pointer;touch-action:none;padding:0 12px}
+#foto .fCorsa div{position:relative;flex:1;height:5px;border-radius:3px;background:rgba(243,241,234,.34);box-shadow:0 0 0 1px rgba(4,9,20,.35)}
+#foto .fCorsa i{position:absolute;top:0;bottom:0;background:var(--giallo);border-radius:3px}
+#foto .fCorsa u{position:absolute;top:-5px;width:2px;height:15px;margin-left:-1px;background:var(--smalto);opacity:.75}
+#foto .fCorsa b{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:var(--smalto);box-shadow:0 1px 5px #000a}
+#foto .fCorsa.cielo div{height:12px;border-radius:6px;background:linear-gradient(to right,#0b1730 0,#13224a 19%,#39508f 24%,#eab08a 27%,#c9dbe8 33%,#5c9ad8 50%,#c9dbe8 77%,#f0a46a 84%,#7d4a72 87.500%,#13224a 92%,#0b1730 100%)}
+#foto .fCorsa.cielo i{display:none}
+#foto .fReg output{min-width:5.2em;text-align:right;font:600 19px/1 var(--cifre);font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #000c}
+#foto .fScelte{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-x;margin:0 auto;height:100%;align-items:center;padding:0 2px;position:relative}
+#foto .fScelte button{flex:none;height:40px;padding:0 16px;border-radius:8px;font:500 15px/1 var(--titoli);background:rgba(8,18,38,.62);box-shadow:inset 0 0 0 1px var(--filo-2)}
+#foto .fScelte button.on{background:var(--smalto);color:var(--notte)}
+#foto .fScelte.foto{gap:6px}#foto .fScelte.foto button{height:auto;padding:0;background:none;box-shadow:none;border-radius:5px;position:relative;overflow:hidden;width:78px}
+#foto .fScelte.foto canvas{display:block;width:78px;height:52px;background:#14203a}
+#foto .fScelte.foto span{position:absolute;left:0;right:0;bottom:0;padding:9px 3px 3px;font:600 11.500px/1 var(--cifre);text-align:center;background:linear-gradient(to top,rgba(4,9,20,.85),transparent);color:var(--smalto);white-space:nowrap}
+#foto .fScelte.foto button.on::after{content:'';position:absolute;inset:0;border:3px solid var(--giallo);border-radius:5px}
+#foto .fScelte.forme button{height:54px;min-width:66px;padding:4px 8px 5px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;font:600 12px/1 var(--cifre);background:none;box-shadow:none}#foto .fScelte.forme button.on{background:var(--smalto)}
+#foto .fScelte.forme i{display:block;border:2px solid currentColor;border-radius:2px;margin:auto}#foto .fScelte.forme i.carta{border-bottom-width:6px}
+/* scatto */
+#foto .fScatto{position:absolute;right:var(--fD);bottom:calc(22px + var(--sB));width:78px;height:78px;border-radius:50%}
+#foto .fScatto i{position:absolute;inset:11px;border-radius:50%;background:var(--smalto);transition:transform .12s;box-shadow:0 2px 12px #0007}
+#foto .fScatto:active i{transform:scale(.88)}
+#foto .fScatto svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--smalto);stroke-width:5;filter:drop-shadow(0 1px 3px #0008)}
+#foto .fScatto .q{stroke:var(--giallo);stroke-width:7;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:center}
+#foto .fScatto.lavora{pointer-events:none;opacity:1!important}#foto .fScatto.lavora i{transform:scale(.6);opacity:.6}
+#foto .fLampo{background:#fff;opacity:0}#foto .fLampo.on{animation:fLampo .42s ease-out}
+@keyframes fLampo{0%{opacity:0}8%{opacity:.92}100%{opacity:0}}
+/* dove si è messo a fuoco; riga dell'orizzonte mentre si inclina */
+#foto .fMira{position:absolute;width:66px;height:66px;margin:-33px 0 0 -33px;border:2px solid var(--giallo);border-radius:6px;opacity:0;pointer-events:none;box-shadow:0 0 6px #0006,inset 0 0 6px #0004}#foto .fMira.on{animation:fMira 1.3s ease-out}
+@keyframes fMira{0%{opacity:0;transform:scale(1.7)}16%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+#foto .fOriz{position:absolute;left:18%;right:18%;top:50%;height:0;border-top:1px solid rgba(243,241,234,.8);opacity:0;transition:opacity .3s;pointer-events:none;filter:drop-shadow(0 0 2px #000)}#foto .fOriz.on{opacity:1}
+#foto .fNota{position:absolute;left:50%;top:calc(16px + var(--sT));transform:translateX(-50%);padding:9px 16px;border-radius:8px;background:var(--lastra);font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:80vw;text-align:center}#foto .fNota.on{opacity:1}
+/* stampa nell'angolo (computer) e foto in grande */
+#foto .fStampa{position:absolute;left:calc(18px + var(--sL));bottom:calc(150px + var(--sB));display:flex;align-items:center;gap:12px;padding:7px 14px 7px 7px;background:#f4f1e8;color:#1d2537;border-radius:4px;box-shadow:0 6px 24px #0009;transform:translate(-120%,0) rotate(-7deg);opacity:0;transition:transform .5s cubic-bezier(.2,.9,.25,1),opacity .3s;pointer-events:none}
+#foto .fStampa.on{transform:rotate(-1.500deg);opacity:1;pointer-events:auto}#foto .fStampa img{max-width:150px;max-height:96px;display:block}#foto .fStampa span{font:500 13px/1.35 var(--cifre);text-align:left}#foto .fStampa b{display:block;font:600 16px/1.2 var(--titoli)}
+#foto .fScheda{position:absolute;inset:0;background:rgba(4,8,17,.93);display:flex;align-items:center;justify-content:center;gap:22px;padding:calc(14px + var(--sT)) calc(16px + var(--sR)) calc(14px + var(--sB)) calc(16px + var(--sL));touch-action:auto}#foto .fScheda.hide{display:none}
+#foto .fScheda img{max-width:min(100%,calc(100% - 200px));max-height:100%;object-fit:contain;box-shadow:0 8px 40px #000c;min-width:0;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+#foto .fAzioni{display:flex;flex-direction:column;gap:10px;width:172px;flex:none}#foto .fAzioni .gbtn{min-height:46px;background:var(--giallo);color:var(--notte);padding:12px 14px;font:600 15px/1.1 var(--titoli)}#foto .fAzioni .gbtn.b2{background:rgba(243,241,234,.12);color:var(--smalto)}#foto .fAzioni small{font:500 13px/1 var(--cifre);color:var(--spento)}#foto .fAzioni p{margin:2px 0 0;font-size:13px;line-height:1.35;color:var(--spento)}
+@media (max-height:480px){#foto{--fV:44px;--fR:54px}#foto .fGiu{padding-top:14px;padding-bottom:calc(6px + var(--sB))}#foto .fScatto{width:70px;height:70px;bottom:calc(14px + var(--sB))}#foto .fStampa{bottom:120px}#foto .fVoce{min-width:66px;padding:0 9px}}
+@media (orientation:portrait){#foto .fGiu{padding-right:calc(12px + var(--sR));padding-bottom:calc(104px + var(--sB))}#foto .fScatto{right:50%;margin-right:-39px}#foto .fAiuto{font-size:12px;gap:0 10px}#foto .fScheda{flex-direction:column}#foto .fScheda img{max-width:100%;max-height:calc(100% - 230px)}#foto .fAzioni{width:min(320px,100%)}#foto .fStampa{bottom:270px}}
+@media (prefers-reduced-motion:reduce){#foto .fLampo.on{animation-duration:.15s}#foto .fStampa{transition:opacity .3s}}
