@@ -12,7 +12,7 @@ body.foto #hud,body.foto #info,body.foto #topbtns,body.foto #touch,body.foto #ra
 #foto .fSu{position:absolute;top:calc(10px + var(--sT));left:calc(12px + var(--sL));right:var(--fD);display:flex;gap:10px;align-items:center;pointer-events:none}
 #foto .fTondo{width:44px;height:44px;border-radius:50%;background:var(--lastra);font-size:20px;line-height:1;pointer-events:auto;flex:none;display:grid;place-items:center}
 #foto .fTondo:hover{background:var(--cobalto)}
-#foto .fAiuto{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 16px;justify-content:center;font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000a,0 0 10px #0008;opacity:0;transition:opacity .6s;max-height:3em;overflow:hidden}#foto .fAiuto.on{opacity:.95}
+#foto .fAiuto{flex:0 1 auto;margin:0 auto;padding:6px 16px;border-radius:12px;background:var(--lastra);min-width:0;display:flex;flex-wrap:wrap;gap:2px 16px;justify-content:center;font-size:13px;line-height:1.5;opacity:0;transition:opacity .6s;max-height:5.2em;overflow:hidden}#foto .fAiuto.on{opacity:1}
 #foto .fAiuto span{white-space:nowrap}
 /* in basso: la regolazione e sotto la fila delle voci */
 #foto .fGiu{position:absolute;left:0;right:0;bottom:0;padding:26px calc(var(--fD) + 92px) calc(10px + var(--sB)) calc(12px + var(--sL));background:linear-gradient(to top,rgba(4,9,20,.78),rgba(4,9,20,.5) 58%,transparent);pointer-events:none;transition:opacity .28s ease .05s,background .15s}

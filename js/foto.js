@@ -38,13 +38,13 @@ export class Foto {
     else { C.x = c.position.x; C.y = c.position.y; C.z = c.position.z; C.yaw = Math.atan2(f.x, f.z); C.pitch = Math.asin(clamp(f.y, -1, 1)); C.D = avanti > d * 0.8 ? clamp(avanti, 1.2, 45) : 6; if (this.pieno_(C.x, C.y, C.z)) this.riparti(s); }
     this.base = { ...C, ora: h }; c.near = 0.12; this.spegni(); this.lab.misura(); this.n = 0; this.pieno = false; this.fermoT = 0; this.sporco = true; this.pan = this.pan || new Pannello(this); this.pan.apri(); return true;
   }
-  chiudi() {
-    if (!this.on) return; if (this.lavoro) this.lavoro = null; const { H, prima: p } = this, c = H.camera, r = H.renderer; this.on = false; H.DN.hour = this.ora0; if (c.view) { c.clearViewOffset(); c.view = null; } c.position.copy(p.pos); c.quaternion.copy(p.q); c.fov = p.fov; c.near = p.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
+  chiudi() {   // stampa: il file sta nascendo, è questione di un attimo
+    if (!this.on || this.stampa) return; if (this.lavoro) { this.lavoro = null; this.pan.progresso(0); } const { H, prima: p } = this, c = H.camera, r = H.renderer; this.on = false; H.DN.hour = this.ora0; if (c.view) { c.clearViewOffset(); c.view = null; } c.position.copy(p.pos); c.quaternion.copy(p.q); c.fov = p.fov; c.near = p.near; c.updateProjectionMatrix(); c.updateMatrixWorld();
     H.HERO.visible = p.eroe; this.riaccendi(); r.shadowMap.autoUpdate = p.ombre[0]; r.shadowMap.needsUpdate = true; this.lab.via(); this.pan.chiudi(); document.body.classList.remove('foto'); H.audio.foto(false); H.luci(this.ora0); H.ST.paused = false;
   }
   soggetto() {
-    const { H } = this, s = this.S || (this.S = {}); if (H.ST.mode === 'foot') { const h = H.hero; s.x = h.x; s.y = h.y + 1.15; s.z = h.z; s.yaw = h.a; s.r = 0.9; }
-    else { const v = H.veicolo(); s.x = H.car.x; s.y = H.car.y + v.H * 0.5; s.z = H.car.z; s.yaw = H.car.yaw; s.r = v.L * 0.55; } return s;
+    const { H } = this, s = this.S || (this.S = {}); if (H.ST.mode === 'foot') { const h = H.hero; s.x = h.x; s.y = h.y + 1.15; s.z = h.z; s.yaw = h.a; s.r = 0.9; s.f = 0; }
+    else { const v = H.veicolo(); s.x = H.car.x; s.y = H.car.y + v.H * 0.5; s.z = H.car.z; s.yaw = H.car.yaw; s.r = v.L * 0.55; s.f = (Math.abs(Math.cos(s.yaw - this.C.yaw)) * v.L + Math.abs(Math.sin(s.yaw - this.C.yaw)) * v.W) * 0.42; } return s;
   }
   // segni del gioco (colonne, anelli, frecce del navigatore, icone delle porte): in foto non ci sono, a meno di volerli
   spegni() { if (this.via) this.riaccendi(); if (this.T.segni) return; this.via = []; const L = [...SEGNI, ...this.H.segniVari()]; for (const o of L) if (o.visible) { o.visible = false; this.via.push(o); } }
@@ -98,7 +98,7 @@ export class Foto {
   }
   // distanza del piano di fuoco lungo l'obiettivo
   fuocoD() {
-    const f = this.fuoco, C = this.C; if (f.k === 'mano') return f.d; const s = f.k === 'punto' ? f : this.soggetto(), d = (s.x - C.x) * _d.x + (s.y - C.y) * _d.y + (s.z - C.z) * _d.z; if (f.k === 'auto' && (d < 0.4 || (d > 0 && Math.hypot(s.x - C.x, s.y - C.y, s.z - C.z) > d * 2))) return C.D; return clamp(d - (f.k === 'auto' ? Math.min(s.r * 0.35, d * 0.3) : 0), 0.35, FMAX);
+    const f = this.fuoco, C = this.C; if (f.k === 'mano') return f.d; const s = f.k === 'punto' ? f : this.soggetto(), d = (s.x - C.x) * _d.x + (s.y - C.y) * _d.y + (s.z - C.z) * _d.z; if (f.k === 'auto' && (d < 0.4 || (d > 0 && Math.hypot(s.x - C.x, s.y - C.y, s.z - C.z) > d * 2))) return C.D; return clamp(d - (f.k === 'auto' ? Math.min(s.f || 0, d * 0.45) : 0), 0.35, FMAX);
   }
 
   // ---------- regolazioni: una per pastiglia, in ordine di quanto si usano
@@ -152,7 +152,8 @@ export class Foto {
   camera() {
     const t = performance.now(), dt = Math.min(0.05, (t - this.t) / 1000), vero = t - this.t; this.t = t; const { H, C, lente: L } = this, c = H.camera; if (!this.lavoro) { this.muovi(dt); this.pan.tempo(dt); }
     if (this.lab.misura()) { this.n = 0; this.pieno = false; this.pan.incornicia(); }
-    if (H.DN.hour !== this.ora) { H.DN.hour = this.ora; } if (this.ora !== this.oraEra) { this.oraEra = this.ora; H.luci(this.ora); H.renderer.shadowMap.needsUpdate = true; }
+    if (!this.lavoro) this.lab.uE.value = 0.5 + 0.38 * H.DN.lamps;
+    if (H.DN.hour !== this.ora) { H.DN.hour = this.ora; } if (this.dopoOra > 0) { this.dopoOra--; this.n = 0; } if (this.ora !== this.oraEra) { this.oraEra = this.ora; this.n = 0; this.pieno = false; this.fermoT = 0; this.dopoOra = 2; H.luci(this.ora); H.renderer.shadowMap.needsUpdate = true; }
     if (H.ST.mode === 'foot') H.HERO.visible = this.T.eroe; else if (H.veicolo().two || H.veicolo().boat || H.veicolo().plane) H.HERO.visible = this.T.eroe && (this.prima.eroe || H.ST.cam === 2);
     this.assi(); const F = this.fuocoD(), fv = ORO(C.mm), r = this.T.sfoca ? Math.min(1.6, this.T.sfoca ** 1.5 * 0.034 * 2 * F * Math.tan(fv / 2)) : 0, sg = this.sg || (this.sg = new Float64Array(8)), ora = [C.x, C.y, C.z, C.yaw, C.pitch, C.roll, C.mm, c.aspect]; let mosso = false; for (let i = 0; i < 8; i++) if (Math.abs(ora[i] - sg[i]) > 1e-6) { mosso = true; sg[i] = ora[i]; }
     if (mosso) { this.n = 0; this.pieno = false; this.fermoT = 0; this.miniature = false; } else if (!this.lavoro) this.fermoT += dt; this.mosso = mosso;
@@ -180,10 +181,10 @@ export class Foto {
 
   // ---------- scatto
   scatta(ancora) {   // ancora: la stessa, più piccola, senza altri lampi
-    if (this.lavoro) return; const { H, pan } = this, q = pan.foto, ar = q.w / q.h, C = CORNICI[this.T.cornice], P = this.prove || {}, lato = (P.lato || (H.isTouch ? ((navigator.deviceMemory || 4) < 4 ? 2560 : 3072) : 3840)) * this.tetto, area = H.isTouch ? 8.6e6 : 16e6;
-    let W = ar >= 1 ? lato : lato * ar, h = W / ar; const k = Math.min(1, Math.sqrt(area / (W * h * (C.m ? 1.35 : 1)))); W = Math.round(W * k / 2) * 2; h = Math.round(h * k / 2) * 2;
+    if (this.lavoro || this.stampa) return; const { H, pan } = this, q = pan.foto, ar = q.w / q.h, C = CORNICI[this.T.cornice], P = this.prove || {}, lato = (P.lato || (H.isTouch ? ((navigator.deviceMemory || 4) < 4 ? 2560 : 3072) : 3840)) * this.tetto, area = H.isTouch ? 8.6e6 : 16e6;
+    let W = ar >= 1 ? lato : lato * ar, h = W / ar; const k = Math.min(1, Math.sqrt(area / (W * h * (C.m ? 1.35 : 1)))); W = Math.round(W * k / 2) * 2; h = Math.round(h * k / 2) * 2; { const a = this.lab.adatta(W, h); W = Math.round(W * a); h = Math.round(h * a); }
     if (!ancora) { H.audio.scatto(); pan.lampo(); } pan.progresso(0.01); this.assi(); const t = { x: q.x / innerWidth, y: q.y / innerHeight, w: q.w / innerWidth, h: q.h / innerHeight };
-    this.lavoro = { g: this.lab.scatta({ cam: H.camera, scena: H.scene, lente: { ...this.lente, pos: this.lente.pos.clone() }, W, H: h, taglio: t, tono: { ...this.tono() }, sfoca: this.punti === LENTE, secondi: H.isTouch ? 3.2 : 2.6, punti: P.punti }), C, info: this.info(), W, h, t0: performance.now() };
+    this.lavoro = { g: this.lab.scatta({ cam: H.camera, scena: H.scene, lente: { ...this.lente, pos: this.lente.pos.clone() }, W, H: h, taglio: t, tono: { ...this.tono() }, sfoca: this.punti === LENTE, secondi: this.punti === LENTE ? 5.5 : 2.5, punti: P.punti }), C, info: this.info(), W, h, t0: performance.now() };
   }
   svolgi() {
     const L = this.lavoro, { pan, lab } = this, gl = this.H.renderer.getContext(), sm = this.H.renderer.shadowMap; let s; sm.needsUpdate = false;
@@ -195,6 +196,6 @@ export class Foto {
   }
   consegna(tela, I) {
     const nome = 'albisola-' + (I.luogo + '-' + I.quando).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + String(this.numero++).padStart(2, '0') + '.jpg';
-    tela.toBlob((b) => { if (!b) { this.tetto *= 0.6; this.pan.progresso(0); this.pan.nota('Non c\'è abbastanza memoria: riprova, la faccio più piccola'); return; } this.ultima.blob = b; this.ultima.nome = nome; this.pan.progresso(0); this.pan.mostra(b, nome, tela.width, tela.height); tela.width = tela.height = 1; }, 'image/jpeg', 0.94);
+    this.stampa = true; tela.toBlob((b) => { this.stampa = false; if (!b) { this.tetto *= 0.6; this.pan.progresso(0); this.pan.nota('Non c\'è abbastanza memoria: riprova, la faccio più piccola'); return; } this.ultima.blob = b; this.ultima.nome = nome; this.pan.progresso(0); this.pan.mostra(b, nome, tela.width, tela.height); tela.width = tela.height = 1; }, 'image/jpeg', 0.94);
   }
 }
