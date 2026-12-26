@@ -120,6 +120,8 @@ body.pausa #hud,body.pausa #info,body.pausa #topbtns,body.pausa #touch,body.paus
 
 /* ---------- mappa grande */
 #map{position:fixed;inset:0;z-index:20;background:#1a3a58;touch-action:none;color:var(--smalto);font-family:var(--testo)}
+#map.tela{background:none}   /* (gt73) la mappa 3D sta sulla tela del gioco, sotto */
+body.mappa #hud,body.mappa #info,body.mappa #topbtns,body.mappa #touch,body.mappa #radio,body.mappa #actBox,body.mappa #actRes,body.mappa #xhair,body.mappa #vign,body.mappa #dead{visibility:hidden}
 #mapC{position:absolute;inset:0;width:100%;height:100%}
 #mapTop{position:absolute;top:calc(var(--sT) + 10px);left:calc(var(--sL) + 12px);right:calc(var(--sR) + 84px);display:flex;gap:16px;align-items:flex-start;pointer-events:none}
 #mapTop b{font:700 30px/1 var(--titoli);text-shadow:0 1px 6px var(--notte),0 0 2px var(--notte);padding-top:6px}

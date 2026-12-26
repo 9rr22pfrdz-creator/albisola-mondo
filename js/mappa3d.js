@@ -49,6 +49,13 @@ export class Vista {
   }
   mira(x, z) { this.cx = x; this.cz = z; const o = [0, 0, 0]; for (let q = 0; q < 4; q++) { this.aggiorna(); this.aSchermo(x, z, o); this.sposta(this.w / 2 - o[0], this.h * (0.5 + this.oy) - o[1]); } return this.aggiorna(); }
   sposta(dx, dy) { const k = 1 / this.s, c = Math.cos(this.inc * INC), X = -dx * k, Y = -dy * k / c, r = this.rot, co = Math.cos(r), si = Math.sin(r); this.cx += X * co + Y * si; this.cz += -X * si + Y * co; }
+  trascina(x0, y0, x1, y1) { const a = [0, 0, 0], o = [0, 0, 0]; this.aggiorna(); this.daSchermo(x0, y0, a); for (let q = 0; q < 3; q++) { this.aSchermo(a[0], a[1], o); this.sposta(x1 - o[0], y1 - o[1]); this.aggiorna(); } }   // il punto preso resta sotto il dito
+  // fa stare i punti P (x, z alternati) nel rettangolo coi margini m = [alto, destra, basso, sinistra] in pixel
+  inquadra(P, m, sMin = 0.06, sMax = 1.6) {
+    const o = [0, 0, 0], k = Math.max(2, Math.ceil(P.length / 800) * 2), W = this.w - m[1] - m[3], H = this.h - m[0] - m[2]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
+    this.cx = (x0 + x1) / 2; this.cz = (z0 + z1) / 2; this.s = Math.min(sMax, Math.max(sMin, Math.min(W / (x1 - x0 + 1), H / (z1 - z0 + 1))));
+    for (let q = 0; q < 7; q++) { this.aggiorna(); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < P.length + k; i += k) { const j = Math.min(i, P.length - 2); this.aSchermo(P[j], P[j + 1], o); a = Math.min(a, o[0]); c = Math.max(c, o[0]); b = Math.min(b, o[1]); d = Math.max(d, o[1]); } const f = Math.min(W / (c - a + 1), H / (d - b + 1)), s = Math.min(sMax, Math.max(sMin, this.s * f)); this.sposta(m[3] + W / 2 - (a + c) / 2, m[0] + H / 2 - (b + d) / 2); this.s = s; } this.aggiorna();
+  }
   zoom(f, mx, my) { const a = [0, 0, 0], o = [0, 0, 0]; this.aggiorna(); this.daSchermo(mx, my, a); this.s *= f; for (let q = 0; q < 3; q++) { this.aggiorna(); this.aSchermo(a[0], a[1], o); this.sposta(mx - o[0], my - o[1]); } this.aggiorna(); }
 }
 
@@ -178,13 +185,16 @@ export class Mappa3D {
   // ---- quote: la stessa superficie che si vede (celle da 40 m tagliate in diagonale)
   quota(x, z) { const q = this.q; if (!q) return 0; const n = this.qnx; let i = (x - this.x0) / 40, j = (z - this.z0) / 40; i = i < 0 ? 0 : i > n - 1.001 ? n - 1.001 : i; j = j < 0 ? 0 : j > this.qnz - 1.001 ? this.qnz - 1.001 : j; const a = i | 0, b = j | 0, f = i - a, g = j - b, k = b * n + a; return f + g < 1 ? q[k] + (q[k + 1] - q[k]) * f + (q[k + n] - q[k]) * g : q[k + n + 1] + (q[k + n] - q[k + n + 1]) * (1 - f) + (q[k + 1] - q[k + n + 1]) * (1 - g); }
   liscia(x, z) { const q = this.ql; if (!q) return 0; const n = this.lnx; let i = (x - this.x0) / 200, j = (z - this.z0) / 200; i = i < 0 ? 0 : i > n - 1.001 ? n - 1.001 : i; j = j < 0 ? 0 : j > this.lnz - 1.001 ? this.lnz - 1.001 : j; const a = i | 0, b = j | 0; let f = i - a, g = j - b; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const k = b * n + a; return (q[k] * (1 - f) + q[k + 1] * f) * (1 - g) + (q[k + n] * (1 - f) + q[k + n + 1] * f) * g; }
+  compila() { const s = new THREE.Scene(), g = new THREE.BufferGeometry(), v = new Set(); s.matrixWorldAutoUpdate = false; for (const k in this.mat) { const m = this.mat[k], c = m.vertexShader + m.fragmentShader; if (!v.has(c)) { v.add(c); s.add(new THREE.Mesh(g, m)); } } this.R.compile(s, this.cam); this.R.compile(this.scD, this.cam); }   // i programmi prima dei dati: nessuno nasce giocando
   // ---- costruzione a tappe
   * prepara(F, net) {
     const T0 = performance.now(), W = Promise.all([fetch(`data/mappa3d_luoghi.json?v=${this.V}`).then((r) => r.json()), fetch(`data/mappa3d_luoghi.bin?v=${this.V}`).then((r) => r.arrayBuffer())]).catch(() => null), J = fetch(`data/mappa3d.json?v=${this.V}`).then((r) => r.json()), img = 'abc'.split('').map((k) => this.trama(k)); let dati = null; Promise.all([J, ...img, W]).then((r) => { dati = r; }, (e) => { console.warn('mappa 3D', e); dati = 0; });
     this.far = F; this.terreno(F); yield; yield* this.palazzi(F); yield* this.vie(net);
     while (dati === null) yield; if (!dati) return;
     const [j, A, B, C, lu] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); this.binari(j.bin); yield; if (lu) this.simboli(lu[0], lu[1]); else this.metti([{ x: 0, z: 0, P: [], C: [], I: [] }]); yield;
-    this.percorso(null); this.R.compile(this.scena, this.cam); this.R.compile(this.scD, this.cam); yield; for (const t of [A, B, C]) { this.R.initTexture(t); yield; }
+    this.percorso(null); this.compila(); yield; for (const t of [A, B, C]) { this.R.initTexture(t); yield; }
+    // un colpo a vuoto per strato: i vettori vanno alla scheda grafica adesso, uno alla volta, non alla prima apertura
+    { const t = new THREE.WebGLRenderTarget(8, 8, { samples: 0 }), v = new Vista(); v.cx = this.x0 + this.WW / 2; v.cz = this.z0 + this.HH / 2; v.s = 0.01; for (let q = 0; q < this.scena.children.length; q++) { const S = this.strati[q], m = S ? S.tutto : this.mL; v.aggiorna(this); this.scegliPezzi(v, true); if (q >= this.strati.length + 1) break; for (const o of this.scena.children) o.visible = false; m.visible = true; this.rendi(this.scena, t, 0, 0, 0, 0, true); yield; } t.dispose(); }
     this.pronta = true; this.ms = performance.now() - T0; if (this.onpronta) this.onpronta();
   }
   async trama(k) {
