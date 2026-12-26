@@ -1,7 +1,7 @@
 // Banco di prova del traffico (gt60): fa girare la classe Traffic vera, senza disegnare, in una quindicina di posti e per molti
 // minuti di gioco, col giocatore fermo, che guida, che lascia l'auto di traverso, che tampona o che spara, e misura quantità, code, stalli,
 // contatti, nascite in vista, frenate, velocità e costo. Uso:
-//   node tools/traffico.mjs [--js cartella/js] [--min 6] [--posti savona,aurelia] [--modi fermo,guida,traverso,urti,spari] [--k 1] [--ora 12] [--seme 1] [--json file] [--stalli]
+//   node tools/traffico.mjs [--js cartella/js] [--min 6] [--posti savona,aurelia] [--modi fermo,guida,traverso,urti,spari] [--k 1] [--ora 12] [--seme 1] [--json file] [--stalli] [--moto [--top 8] [--scie file] [--vero --maschere dir]]
 // Il mondo qui è finto (niente muri né auto in sosta, la strada alla sua quota): quello che dipende da loro va guardato nel gioco.
 import { register } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -25,6 +25,7 @@ Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>>
 
 const mod = (f) => import(pathToFileURL(path.join(JS, f)).href + versione); const versione = (readFileSync(path.join(JS, 'traffic.js'), 'utf8').match(/bodies\.js(\?v=\w+)/) || [])[1] || '';
 const { Traffic, Net } = await mod('traffic.js'), { contact, inertia } = await mod('bodies.js'), { VEHICLES } = await mod('vehicles.js'), { DN } = await mod('daynight.js');
+const { Movimento } = await import('./movimento.mjs'), MOTO = process.argv.includes('--moto'), VERO = process.argv.includes('--vero'), TOP = +arg('top', 0), VM = VERO ? await mondoVero() : null;   // (gt72) come si muovono: tools/movimento.mjs
 const RETE = readFileSync(path.join(ROOT, 'data/net.json'), 'utf8');
 
 // i posti: nome, punto vicino al quale si comincia (si prende il tratto più vicino)
@@ -34,6 +35,9 @@ const posti = arg('posti', Object.keys(POSTI).join(',')).split(','), modi = arg(
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), angolo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const mondo = () => ({ x0: -6800, z0: -2800, TILE: 200, tiles: { get: () => 1 }, dynT: [], surfaceAt: (x, z, y) => (y > 1e8 ? 0 : y - 0.5), groundAt: () => 0, nearColliders: (x, z, r, o = []) => o, smash() {}, smashWall() {}, roadAt: () => 1, paveAt: () => 0, isWater: () => false });
+// (gt72) --vero: il mondo del gioco (tools/mondo_nodo.mjs), coi riquadri attorno al posto. Le maschere di strada e marciapiede stanno nelle immagini
+// dei riquadri: servono decodificate, 256x256x2 byte l'una (--maschere cartella, file k.rg)
+async function mondoVero() { const M = (await import('./mondo_nodo.mjs')).apri(), W = M.world, D = arg('maschere'); W.walkGrid = (t) => { if (t.wg) return t.wg; const N = 256, G = new Uint8Array(N * N), R = new Uint8Array(N * N); try { const b = readFileSync(path.join(D, t.k + '.rg')); for (let i = 0; i < N * N; i++) { R[i] = b[i * 2]; G[i] = b[i * 2 + 1]; } } catch { /* senza maschere: niente marciapiedi */ } return t.wg = { G, R, B: R, N }; }; return M; }
 const scena = { add() {}, remove() {} }, SPEC = { L: 4.4, W: 1.8, m: 1280, Iz: 2200 };
 const med = (L, q) => { if (!L.length) return 0; const S = L.slice().sort((a, b) => a - b); return S[Math.min(S.length - 1, Math.floor(q * S.length))]; };
 
@@ -53,7 +57,8 @@ function stato(T) {
 
 function prova(posto, modo, k) {
   semina(k); const M = { posto, modo, n80: [], n150: [], n225: [], want: [], ferme: 0, tot: 0, stalli: {}, lunghi: {}, punti: {}, nate: 0, sparite: 0, contatti: 0, inch: 0, vq: 0, vn: 0, ms: 0, fot: 0, clacson: 0, coda: 0, piedi: 0, tmax: 0, durate: [], ingh: 0, via: [], causa: {} };
-  const W = mondo(), T = new Traffic(scena, W); T.net = new Net(JSON.parse(RETE)); T.lights(); DN.hour = ORA; if (KT !== 1) T.K = KT;
+  const W = VERO ? VM.world : mondo(), T = new Traffic(scena, W); if (VERO) { VM.attorno(POSTI[posto][0], POSTI[posto][1], +arg('raggio', 2)); for (const t of W.tiles.values()) for (const q of t.coll) if (q.b && q.b.car) q.kk = 1; } T.net = new Net(JSON.parse(RETE)); T.lights(); DN.hour = ORA; if (KT !== 1) T.K = KT;
+  const mv = MOTO ? new Movimento(T, VEHICLES, VERO ? W : null, JSON.parse(RETE).names) : null; if (mv && arg('scie')) mv.tr = new Map(); M.mv = mv;
   const net = T.net, o = {}, [px, pz] = POSTI[posto]; let A = null, s = 0, bd = 1e9;
   for (const X of net.arcs) { if (X.f & 1 || X.L < 12 || X.rank < (posto === 'autostrada' ? 10 : 6)) continue; for (let q = X.c0 + 3; q < X.L - X.c1 - 3; q += 4) { net.pos(X, q, 0, o); const d = Math.hypot(o.x - px, o.z - pz); if (d < bd) { bd = d; A = X; s = q; } } }
   net.pos(A, s, A.lane, o);
@@ -85,6 +90,7 @@ function prova(posto, modo, k) {
     }
     X.view.dx = Math.sin(va); X.view.dz = Math.cos(va); car.prev.x = car.x; car.prev.z = car.z; car.prev.yaw = car.yaw;
     const t0 = performance.now(); T.update(DT, car, true, foot ? hero : null, X); const dt = performance.now() - t0; if (f > 60) { M.ms += dt; M.fot++; if (dt > M.tmax) M.tmax = dt; }
+    if (mv) mv.passo(DT);
     const P = T.P; for (const e of T.events) if (e.t === 'honk') M.clacson++; else if (e.t === 'fuori') M.piedi++;
     // chi è nato, chi è sparito, chi frena, chi è fermo
     const ora = new Set(); let n80 = 0, n150 = 0, n225 = 0, fermi = 0;
@@ -108,12 +114,13 @@ function prova(posto, modo, k) {
 const mm = (L) => `${Math.min(...L)}/${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)}/${Math.max(...L)}`, sdv = (L) => { const m = L.reduce((a, b) => a + b, 0) / L.length; return Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length); };
 const out = []; let k = 0; console.log('posto       modo      entro 80 m    entro 150 m   entro 225 m   volute ferme% v/lim  fermate>30s >60s inghiottite  peggiore coda contatti nate sparite inchiodate clacson  ms');
 for (const p of posti) for (const m of modi) {
-  k++; const M = prova(p, m, k); out.push(M); const somma = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+  k++; const M = prova(p, m, k); if (MOTO && TOP < 0) for (const r of M.mv.righe(-TOP)) console.log('  ', r); if (arg('scie')) { writeFileSync(`${arg('scie')}-${p}-${m}.json`, JSON.stringify([...M.mv.tr])); M.mv.tr = null; } out.push(M); const somma = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   console.log([p.padEnd(11), m.padEnd(9), mm(M.n80).padEnd(13), mm(M.n150).padEnd(13), mm(M.n225).padEnd(13), (M.want.reduce((a, b) => a + b, 0) / M.want.length).toFixed(0).padStart(5), (100 * M.ferme / Math.max(1, M.tot)).toFixed(0).padStart(4), (M.vq / Math.max(1, M.vn)).toFixed(2).padStart(6), String(somma(M.stalli)).padStart(9), String(somma(M.lunghi)).padStart(6), String(M.ingh).padStart(6), med(M.durate, 1).toFixed(0).padStart(9) + 's', String(M.coda).padStart(4), String(M.contatti).padStart(6), String(M.nate).padStart(6), String(M.sparite).padStart(6), String(M.inch).padStart(8), String(M.clacson).padStart(8), (M.ms / M.fot).toFixed(3).padStart(8)].join(' '));
   if (process.argv.includes('--stalli')) for (const [q, n] of Object.entries(M.punti).sort((a, b) => b[1] - a[1]).slice(0, 5)) console.log('      ', n, q);
 }
 const S = (f) => out.reduce((a, M) => a + f(M), 0), tutti = (f) => { const r = {}; for (const M of out) for (const q in M[f]) r[q] = (r[q] || 0) + M[f][q]; return Object.entries(r).sort((a, b) => b[1] - a[1]).map((q) => q.join(' ')).join(', '); }, ore = S((M) => M.tot) / 3600;
 console.log(`TOTALE ${out.length} prove, ${(MIN * out.length).toFixed(0)} min, ${ore.toFixed(1)} ore-auto | ferme ${(100 * S((M) => M.ferme) / S((M) => M.tot)).toFixed(1)}% | v/limite ${(S((M) => M.vq) / S((M) => M.vn)).toFixed(3)} | contatti ${S((M) => M.contatti)} | nate in vista ${S((M) => M.nate)} sparite in vista ${S((M) => M.sparite)} | inchiodate ${S((M) => M.inch)} | clacson ${S((M) => M.clacson)} | sparite perché bloccate ${S((M) => M.ingh)} | in una via sola ${(100 * S((M) => M.via.reduce((a, b) => a + b, 0) / M.via.length) / out.length).toFixed(0)}% | sbalzo medio (scarto tipo entro 150 m) ${(S((M) => sdv(M.n150)) / out.length).toFixed(2)} | ms ${(S((M) => M.ms) / S((M) => M.fot)).toFixed(3)}, per auto ${(S((M) => M.ms) / S((M) => M.fot) / (S((M) => M.tot) / (S((M) => M.fot) * DT)) * 1000).toFixed(1)} µs`);
 console.log('fermate oltre 30 s: ' + tutti('stalli')); console.log('fermate oltre 60 s: ' + tutti('lunghi')); console.log('sparite bloccate: ' + tutti('causa')); if (S((M) => M.piedi)) console.log('scappati a piedi: ' + S((M) => M.piedi));
+if (MOTO) { const T0 = out.map((M) => M.mv).reduce((a, b) => a.unisci(b)); console.log('MOVIMENTO'); for (const r of T0.righe(TOP)) console.log('  ' + r); for (const M of out) delete M.mv; }
 if (arg('json')) writeFileSync(arg('json'), JSON.stringify(out));
 process.exit(0);
