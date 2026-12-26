@@ -80,7 +80,7 @@ export function nasce(o, perche, F = formaDi(o)) {
   R.v[0] = auto ? fx * o.u + fz * o.v : o.vx || 0; R.v[2] = auto ? fz * o.u - fx * o.v : o.vz || 0; R.v[1] = auto ? clamp(o.vy || 0, -40, 20) : 0;
   if (auto && !o.air) R.v[1] = clamp(R.v[1], -3, 3);
   R.w[0] = 0; R.w[1] = auto ? o.r : o.w || 0; R.w[2] = 0;
-  R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
+  R.t = R.acc = R.quieto = R.sopraT = R.aria = R.strT = R.salvaT = 0; R.fermo = R.posata = R.posataDetta = false; R.dorme = 0; R.st = R.st0 = R.stT = 0; R.spinta = 0; R.acqua = 0; R.perche = perche; R.fumo = false; R.tonfoT = R.latta = R.raschia = R.paura = -9; R.n = 0; R.fatti = 0; R.sbattuto = 0; R.tn.fill(1e9); R.toc.fill(0); R.gas = 0; R.cop = R.regge = R.lato_ = false; R.pav = y; R.sol = 1e9; R.rz = 0; R.slancio = 0; R.mu = F.mu; R.spintaT = 0;
   R.yaw = o.yaw; R.o = o; R.W0 = o.W; o.rib = R; if (auto) { o.vy = 0; } else { o.vy = 0; o.balla = false; }
   RIB.attivi.push(R); RIB.nati++; RIB.perche[perche] = (RIB.perche[perche] || 0) + 1; mostra(R, 1); scrivi(R); return R;
 }
@@ -125,14 +125,22 @@ function contatto(R, i, rx, ry, rz, nx, ny, nz, pen, m1, m2, veh = null) {
   c.kn = 1 / massa(R, rx, ry, rz, nx, ny, nz); c.ka = 1 / massa(R, rx, ry, rz, ax, ay, az); c.kb = 1 / massa(R, rx, ry, rz, c.bx, c.by, c.bz);
   const v = R.v, w = R.w; c.vn = (v[0] + w[1] * rz - w[2] * ry) * nx + (v[1] + w[2] * rx - w[0] * rz) * ny + (v[2] + w[0] * ry - w[1] * rx) * nz; return c;
 }
+// sotto la volta di una galleria, un ponte o un solaio: il suolo degli spigoli in alto si cerca dalla quota della strada, se no è quello di sopra (il monte,
+// l'impalcato) che pare un muro; e in cima c'è un soffitto contro cui si sbatte. R.pav: la strada sotto il baricentro, R.cop: al coperto, R.sol: il solaio
+function copertura(R, W) {
+  const p = R.p, g = W.surfaceAt(p[0], p[2], quota(R, p[1]), 0.6); if (!R.cop || g < p[1] + 0.8) R.pav = g; let c = W.soffitto ? W.soffitto(p[0], p[2], R.pav + 0.6) : 1e9; R.sol = 1e9;
+  if (c > 1e8) { const s = W.surfaceAt(p[0], p[2], 1e9, 0.6); if (s > R.pav + 2.2 && s > p[1] + 0.3) c = R.sol = s - 0.4; } R.cop = c < 1e8;
+}
+const quota = (R, y) => (R.cop && y > R.pav + 1.5 ? R.pav + 1.5 : y);
 const WM = 12.5, WZ = 0.42, SAG = G / (WM * WM);   // molle delle ruote: frequenza (rad/s), smorzamento; quanto cedono da ferme
-function terreno(R, W, i, x, y, z, lx) {
-  const g = W.surfaceAt(x, z, y, 0.6), ruota = i < 4; let d = g - y; if (ruota) d += SAG * Math.max(0, R.R[4]); if (d <= 0) { R.toc[i] = 0; return; }
+function terreno(R, W, i, x, y, z) {
+  if (R.cop && y > R.pav + 1.8) { const c = Math.min(R.sol, W.soffitto ? W.soffitto(x, z, R.pav + 0.6) : 1e9); if (y > c) { const p = R.p; R.toc[i] = 0; contatto(R, i, x - p[0], y - p[1], z - p[2], 0, -1, 0, y - c, 0.4, 0.4); return; } }
+  const Y = quota(R, y), g = W.surfaceAt(x, z, Y, 0.6), ruota = i < 4; let d = g - y; if (ruota) d += SAG * Math.max(0, R.R[4]); if (d <= 0) { R.toc[i] = 0; return; }
   const T = R.tn, j = i * 3; if (Math.abs(R.tx[i] - x) + Math.abs(R.tz[i] - z) > 0.08 || T[j] > 1e8) {   // pendenza sotto il punto: si rifà solo se si è mosso
-    const e = 0.22, gx = (W.surfaceAt(x + e, z, y + 0.1, 0.6) - W.surfaceAt(x - e, z, y + 0.1, 0.6)) / (2 * e), gz = (W.surfaceAt(x, z + e, y + 0.1, 0.6) - W.surfaceAt(x, z - e, y + 0.1, 0.6)) / (2 * e), l = 1 / Math.sqrt(1 + gx * gx + gz * gz); T[j] = -gx * l; T[j + 1] = l; T[j + 2] = -gz * l; R.tx[i] = x; R.tz[i] = z;
+    const e = 0.22, q = Y + 0.1, gx = (W.surfaceAt(x + e, z, q, 0.6) - W.surfaceAt(x - e, z, q, 0.6)) / (2 * e), gz = (W.surfaceAt(x, z + e, q, 0.6) - W.surfaceAt(x, z - e, q, 0.6)) / (2 * e), l = 1 / Math.sqrt(1 + gx * gx + gz * gz); T[j] = -gx * l; T[j + 1] = l; T[j + 2] = -gz * l; R.tx[i] = x; R.tz[i] = z;
   }
   let nx = T[j], ny = T[j + 1], nz = T[j + 2]; const p = R.p, rx = x - p[0], ry = y - p[1], rz = z - p[2]; let pen = d * ny;
-  if (d > 0.8 && ny > 0.6) { const l = Math.hypot(rx, rz) || 1; nx = -rx / l; nz = -rz / l; ny = 0; pen = 0.25; }   // dentro un salto di quota verticale: è un muro, si torna indietro
+  if (d > 0.8 && ny > 0.6 || d > 2.5) { const l = Math.hypot(rx, rz) || 1; nx = -rx / l; nz = -rz / l; ny = 0; pen = 0.25; }   // dentro un salto di quota verticale: è un muro, si torna indietro
   R.toc[i] = 1; const soffice = RIB.molle && !ruota && RIB.molle(x, z, y) ? 1 : 0;
   if (ruota) {
     const gira = R.R[4] > 0.5, c = contatto(R, i, rx, ry, rz, nx, ny, nz, 0, gira ? 0.12 + (R.auto ? 0 : 0.35) : 0.6, 0.85 * Math.min(1.15, R.mu || 1)); if (!c) return; if (gira && R.gas) { c.vt = R.gas * 6; c.m1 = 0.55; }
@@ -140,6 +148,11 @@ function terreno(R, W, i, x, y, z, lx) {
   } else contatto(R, i, rx, ry, rz, nx, ny, nz, pen, soffice ? 0.7 : 0.56, soffice ? 0.7 : 0.56);
 }
 const dentro = (x, z, r) => { let k = false; const n = r.length; for (let i = 0, j = n - 2; i < n; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) k = !k; return k; };
+// una cresta che spunta in mezzo, fra uno spigolo e l'altro: ci si posa sopra col corpo
+function pancia(R, W) {
+  const p = R.p, x = p[0], z = p[2], y = quota(R, p[1]), d = W.surfaceAt(x, z, y, 0.6) - p[1] + 0.3; if (d <= 0 || d > 1.1) return;
+  const e = 0.3, gx = (W.surfaceAt(x + e, z, y, 0.6) - W.surfaceAt(x - e, z, y, 0.6)) / (2 * e), gz = (W.surfaceAt(x, z + e, y, 0.6) - W.surfaceAt(x, z - e, y, 0.6)) / (2 * e), l = 1 / Math.sqrt(1 + gx * gx + gz * gz); contatto(R, 98, 0, -0.3, 0, -gx * l, l, -gz * l, d * l, 0.56, 0.56);
+}
 // un'asta verticale in (x, z) fra y0 e y1, raggio r, contro la scatola del veicolo
 function asta(R, x, z, r, y0, y1, veh) {
   const M = R.R, F = R.F, p = R.p, hw = F.W / 2, hl = F.L / 2; let best = 1e9, by = 0, bx = 0, bz = 0;
@@ -168,7 +181,7 @@ function muri(R, W) {
       if (c.b && c.b.car) { const n0 = R.n; if (asta(R, x, z, c.c[2], y0, y1, null)) { R.n = n0; if (R.basso + p[1] < y1 && RIB.sosta) RIB.sosta(c.b); } continue; }
       asta(R, x, z, c.c[2], y0, y1, null);
     } else if (c.seg) {
-      const s = c.seg, top = c.h !== undefined ? Math.max(c.y + c.h, c.ya || -1e9, c.yb || -1e9) : c.y + (c.tun ? 5 : 2.6), y0 = c.y - 1; if (p[1] > top + 0.35 || p[1] + F.rag < y0) continue;
+      const s = c.seg, top = c.h !== undefined ? Math.max(c.y + c.h, c.ya || -1e9, c.yb || -1e9) : c.y + (c.tun ? 6.2 : 2.6), y0 = c.y - 1; if (p[1] > top + 0.35 || p[1] + F.rag < y0) continue;
       const dx = s[2] - s[0], dz = s[3] - s[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l, e = (p[0] - s[0]) * nx + (p[2] - s[1]) * nz, g = segno(e);
       for (let i = 0; i < F.n; i++) {
         const j = i * 3, y = p[1] + R.wp[j + 1]; if (y > top || y < y0) continue; const x = p[0] + R.wp[j] - s[0], z = p[2] + R.wp[j + 2] - s[1], d = (x * nx + z * nz) * g, t = (x * dx + z * dz) / l; if (d >= 0.08 || t < -0.05 || t > l + 0.05) continue;
@@ -218,18 +231,21 @@ function gira(R, x, y, z) { const q = R.q, a = x / 2, b = y / 2, c = z / 2, qx =
 
 // un passo fisso
 function passo1(R, W) {
-  const F = R.F, h = PASSO, p = R.p, v = R.v, w = R.w; R.p0.set(p); R.q0.copy(R.q); v[1] -= G * h; dondola(R, h); assi(R);
+  const F = R.F, h = PASSO, p = R.p, v = R.v, w = R.w; R.p0.set(p); R.q0.copy(R.q); const alza = R.rz > 0; if (alza) rialza(R, h); else { v[1] -= G * h; dondola(R, h); } assi(R);
   const M = R.R, l = F.l, P = R.wp || (R.wp = new Float64Array(NP * 3)); for (let i = 0; i < F.n; i++) { const j = i * 3, a = l[j], b = l[j + 1], c = l[j + 2]; P[j] = M[0] * a + M[3] * b + M[6] * c; P[j + 1] = M[1] * a + M[4] * b + M[7] * c; P[j + 2] = M[2] * a + M[5] * b + M[8] * c; }
-  R.n = 0; for (let i = 0; i < F.n; i++) terreno(R, W, i, p[0] + P[i * 3], p[1] + P[i * 3 + 1], p[2] + P[i * 3 + 2]); const nt = R.n;
+  if (alza) { R.n = 0; muri(R, W); const y = p[1]; v.fill(0); w.fill(0); fuori(R); p[1] = y; assi(R); return 9; }   // si scosta dal muro mentre gira
+  R.n = 0; for (let i = 0; i < F.n; i++) terreno(R, W, i, p[0] + P[i * 3], p[1] + P[i * 3 + 1], p[2] + P[i * 3 + 2]); pancia(R, W); const nt = R.n;
   if (R.near.length) muri(R, W); if (R.altri.length) sopra(R);
+  // qualcosa la regge da sotto? Toccando solo di lato si scivola giù, non si resta appesi; appoggiata di lato a un muro o a un'altra auto non è in bilico
+  R.regge = R.acqua > 0; R.lato_ = false; for (let i = 0; i < R.n; i++) { const c = R.C[i]; if (c.ny > 0.3) R.regge = true; else if (c.ny > -0.5) R.lato_ = true; } if (!R.regge) for (let i = 0; i < R.n; i++) R.C[i].m1 = R.C[i].m2 = 0.05;
   if (R.acqua > 0) { const k = Math.exp(-2.2 * h), a = Math.exp(-2.5 * h); v[0] *= k; v[2] *= k; v[1] = v[1] * k + 7 * h * Math.min(1, R.acqua); w[0] *= a; w[1] *= a; w[2] *= a; }
   if (R.n) { R.aria = 0; risolvi(R); if (nt) R.terraT = 0; } else R.aria += h;
   // la lamiera che si piega mangia il rotolare quando è lento: ci si pianta, non si trema
-  const sv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), sw = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); if (R.n) { const k = Math.exp(-h * (0.35 + (R.n > 2 ? 3.2 : 0.3) * (1 - liscia(0.2, 1.3, sw + sv * 0.35)) * (R.st || R.spinta || M[4] > 0.3 && M[4] < 0.88 ? 0.15 : 1))); w[0] *= k; w[1] *= k; w[2] *= k; }
+  const sv = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), sw = Math.sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]); if (R.n) { const k = Math.exp(-h * (0.35 + (R.n > 2 ? 3.2 : 0.3) * (1 - liscia(0.2, 1.3, sw + sv * 0.35)) * (R.st || R.spinta || !R.lato_ && M[4] > 0.3 && M[4] < 0.88 ? 0.15 : 1))); w[0] *= k; w[1] *= k; w[2] *= k; }
   if (sw > 11) { const k = 11 / sw; w[0] *= k; w[1] *= k; w[2] *= k; } if (sv > 75) { const k = 75 / sv; v[0] *= k; v[1] *= k; v[2] *= k; }
   p[0] += v[0] * h; p[1] += v[1] * h; p[2] += v[2] * h; gira(R, w[0] * h, w[1] * h, w[2] * h); if (R.n) fuori(R); assi(R);
   // mai sotto il suolo: se il baricentro ci finisce (una parete verticale presa in pieno) si torna all'ultimo posto buono
-  const g = W.surfaceAt(p[0], p[2], p[1], 0.6); if (g > p[1] + 0.05) { if (g > p[1] + 0.8) { const B = R.buono, y = W.surfaceAt(B[0], B[2], B[1], 0.6), ex = B[0] - p[0], ez = B[2] - p[2], l = Math.hypot(ex, ez), k = Math.min(1, 0.09 / (l || 1)); p[0] += ex * k; p[2] += ez * k; if (l < 0.1) p[1] = Math.min(Math.max(p[1], y + 0.45), p[1] + 0.09); const e = (v[0] * ex + v[2] * ez) / (l * l || 1); if (e < 0) { v[0] -= 1.15 * e * ex; v[2] -= 1.15 * e * ez; } } else { p[1] += Math.min(g - p[1] + 0.05, 0.08); if (v[1] < 0) v[1] = 0; } } else R.buono.set(p);
+  const g = W.surfaceAt(p[0], p[2], quota(R, p[1]), 0.6); if (g > p[1] + 0.05) { if (g > p[1] + 0.8) { const B = R.buono, y = W.surfaceAt(B[0], B[2], B[1], 0.6), ex = B[0] - p[0], ez = B[2] - p[2], l = Math.hypot(ex, ez), k = Math.min(1, 0.09 / (l || 1)); p[0] += ex * k; p[2] += ez * k; if (l < 0.1) p[1] = Math.min(Math.max(p[1], y + 0.45), p[1] + 0.09); const e = (v[0] * ex + v[2] * ez) / (l * l || 1); if (e < 0) { v[0] -= 1.15 * e * ex; v[2] -= 1.15 * e * ez; } } else { p[1] += Math.min(g - p[1] + 0.05, 0.08); if (v[1] < 0) v[1] = 0; } } else R.buono.set(p);
   for (let i = 0; i < R.n; i++) { const c = R.C[i], dv = c.jn * R.im * (c.molla ? 0.4 : 1); if (c.vn < -1.3 && dv > 0.5) segna(R, c, -c.vn, dv); }
   return sv + sw * 0.6;
 }
@@ -243,7 +259,7 @@ function dondola(R, h) {
   const M = R.R, F = R.F, w = R.w;
   if (R.spinta) {   // a mano, da fuori: la si rialza spingendo, piano e senza strappi
     const su = R.spinta, vuole = (F.grosso ? 0.95 : 1.7) * clamp((R.spintaT += h) * 3, 0.2, 1) * (M[4] > 0.35 ? 0.75 : 1), wz = M[6] * w[0] + M[7] * w[1] + M[8] * w[2], a = clamp((su * vuole - wz) * 14, -26, 26) * h; w[0] += M[6] * a; w[1] += M[7] * a; w[2] += M[8] * a;
-    if (M[4] > 0.82) R.spinta = 0; else if (R.spintaT > 5) { raddrizza(R); R.spinta = 0; } return;
+    if (M[4] > 0.82) R.spinta = 0; else if (R.spintaT > 4.5) raddrizza(R); else if (R.spintaT > 2.2 && !R.voltata) { R.voltata = true; if (M[4] < R.su0 + 0.25) R.spinta = -su; } return;   // non viene: si prova dall'altra parte
   }
   const s = Math.abs(R.st) > 0.25 ? segno(R.st) : 0; R.stT += h; if (M[4] > 0.6 || F.grosso || R.t < 0.8) { R.st0 = R.slancio = 0; return; }
   if (R.stT > 1.3) R.slancio = 0; if (!s) return; if (s !== R.st0) { R.slancio = R.stT > 0.24 && R.stT < 1.3 && R.st0 ? Math.min(9, R.slancio + 1) : 0; R.st0 = s; R.stT = 0; } if (R.stT > 0.32 || !R.n) return;
@@ -251,12 +267,16 @@ function dondola(R, h) {
   const l = Math.hypot(M[6], M[8]) || 1, dx = -M[8] / l * s, dz = M[6] / l * s; let b = 0.1; for (let i = 0; i < R.n; i++) { const c = R.C[i], q = c.rx * dx + c.rz * dz; if (q > b) b = q; }
   const a = s * (1.2 + 0.4 * R.slancio) * G * b * F.m * F.iz * h; w[0] += M[6] * a; w[1] += M[7] * a; w[2] += M[8] * a;
 }
-// ultima risorsa: di peso sulle ruote dov'è, senza scatti di posizione
-export function raddrizza(R) { R.q.setFromEuler(_e.set(0, R.yaw, 0, 'YXZ')); assi(R); const g = R.W_ ? R.W_.surfaceAt(R.p[0], R.p[2], R.p[1] + 0.5, 0.6) : R.p[1] - R.F.h; R.p[1] = g + R.F.h + 0.25; R.p0.set(R.p); R.q0.copy(R.q); R.v.fill(0); R.w.fill(0); sveglia(R); }
+// ultima risorsa (incastrata fra muri): la si gira di peso sulle ruote dov'è, in un secondo scarso e senza scatti
+export function raddrizza(R) {
+  (R.qa || (R.qa = new THREE.Quaternion())).copy(R.q); (R.qb || (R.qb = new THREE.Quaternion())).setFromEuler(_e.set(0, R.yaw, 0, 'YXZ')); const g = R.W_ ? R.W_.surfaceAt(R.p[0], R.p[2], quota(R, R.p[1] + 0.5), 0.6) : R.p[1] - R.F.h;
+  R.ya = R.p[1]; R.yb = g + R.F.h + 0.06; R.rd = R.rz = 0.35 + 0.3 * R.qa.angleTo(R.qb); R.spinta = R.spinta || 1; sveglia(R);
+}
+function rialza(R, h) { R.rz -= h; const k = liscia(0, 1, 1 - R.rz / R.rd); R.q.slerpQuaternions(R.qa, R.qb, k); R.p[1] = R.ya + (R.yb - R.ya) * k + 0.2 * Math.sin(Math.PI * k); if (R.rz <= 0) { R.rz = 0; R.spinta = 0; } }
 // a piedi, spingendola: gira dalla parte più corta; se è proprio sul tetto, via da chi spinge (hx, hz)
 export function spingi(R, hx, hz) {
   if (!R || R.o === null || R.R[4] > 0.7) return false; const M = R.R; let s; if (Math.abs(M[1]) > 0.35) s = -segno(M[1]); else s = segno((hx - R.p[0]) * M[0] + (hz - R.p[2]) * M[2]);
-  R.spinta = s; R.spintaT = 0; sveglia(R); return true;
+  R.spinta = s; R.spintaT = 0; R.voltata = false; R.su0 = M[4]; sveglia(R); return true;
 }
 // uno scoppio (o qualunque strappo): velocità in più e giro in più
 export function strappo(R, vx, vy, vz, wx, wy, wz) { const v = R.v, w = R.w; v[0] += vx; v[1] = Math.max(v[1], 0) + vy; v[2] += vz; w[0] += wx; w[1] += wy; w[2] += wz; sveglia(R); }
@@ -266,7 +286,7 @@ export function passo(R, W, dt) {
   const o = R.o; R.W_ = W; leggi(R); R.t += dt; if (R.fermo && !R.st && !R.spinta && !R.gas) return 1; if (R.fermo) sveglia(R);
   const p = R.p, v = R.v; R.near.length = 0; W.nearColliders(p[0], p[2], R.F.rag + 0.6 + Math.hypot(v[0], v[2]) * dt, R.near); R.altri.length = 0; if (RIB.vicini) RIB.vicini(R, R.altri);
   const gw = W.groundAt(p[0], p[2]); R.acqua = gw < -0.6 && p[1] < 0.9 ? clamp((0.9 - p[1]) / 1, 0, 1) : 0;
-  R.acc = Math.min(R.acc + dt, 0.1); R.botto = 0; let q = 9; while (R.acc >= PASSO) { R.acc -= PASSO; q = passo1(R, W); R.quieto = q < 0.32 && R.n > 2 ? R.quieto + PASSO : 0; R.salvaT = q < 1.2 ? R.salvaT + PASSO : 0; }
+  copertura(R, W); R.acc = Math.min(R.acc + dt, 0.1); R.botto = 0; let q = 9; while (R.acc >= PASSO) { R.acc -= PASSO; q = passo1(R, W); R.quieto = q < 0.32 && R.n > 2 && R.regge ? R.quieto + PASSO : 0; R.salvaT = q < 1.2 && R.regge ? R.salvaT + PASSO : 0; }
   mostra(R, R.acc / PASSO);
   if (R.botto > 1.2 && RIB.colpo) RIB.colpo(R, R.E);
   if (RIB.striscia && (R.strT -= dt) <= 0) { const sp = Math.hypot(v[0], v[2]); if (sp > 2.5) for (let i = 0; i < R.n; i++) { const c = R.C[(i + (R.fatti++ % 7)) % R.n]; if (c.i > 3 && c.i < 90 && c.jn > 0 && c.ny > 0.5) { RIB.striscia(R, p[0] + c.rx, p[1] + c.ry, p[2] + c.rz, sp); break; } } R.strT = 0.03; }
@@ -275,7 +295,7 @@ export function passo(R, W, dt) {
   const piana = su > 0.72 && Math.abs(W.surfaceAt(R.pos.x, R.pos.z, R.pos.y + 0.5, 0.7) - R.pos.y) < 0.55;   // in bilico su un ciglio non è ancora sulla strada: col gas si tira fuori
   if (piana && ruote >= 3 && !R.spinta && Math.abs(v[1]) < 2.2 && Math.abs(w[0] * R.R[6] + w[1] * R.R[7] + w[2] * R.R[8]) < 1.3 && (ruote === 4 || R.t > 0.5)) { R.sopraT += dt; if (R.sopraT > 0.05) { rimessa(R, W); return 2; } } else R.sopraT = 0;
   scrivi(R); R.ruoteGiu = ruote;
-  const bil = su > 0.3 && su < 0.88;   // in bilico su due ruote non ci si ferma: o cade o è davvero appoggiata a qualcosa
+  const bil = su > 0.3 && su < 0.88 && !R.lato_;   // in bilico su due ruote non ci si ferma: o cade o è davvero appoggiata a qualcosa
   if (R.quieto > (bil ? 1.5 : 0.35) || R.salvaT > (bil ? 6 : 2.5) && !R.st && !R.spinta && !R.gas) { v.fill(0); w.fill(0); R.p0.set(p); R.q0.copy(R.q); R.acc = 0; mostra(R, 1); scrivi(R); R.fermo = R.posata = true; if (piana) { rimessa(R, W); return 2; } return 1; }
   return 0;
 }
@@ -319,15 +339,17 @@ export function inciampo(o, vl, vf, hs, molle) {
   if (molle && F.ssf < 1.3 && a > 15) { const k = a / (F.vc * 3.3); return k > 1 ? avvia(o, 'erba', segno(vl), clamp(0.75 + (k - 1) * 0.8, 0.75, 1.2), 0.5) : null; }
   return null;
 }
-// due ruote su per una rampa, un muretto o una scarpata: inclinazione ang (rad, > 0 fianco sinistro in su) che cresce a wr rad/s
+// due ruote su per una rampa, un muretto o una scarpata: inclinazione ang (rad, > 0 fianco sinistro in su) che cresce a wr rad/s, molle già tolte (js/car.js, cause)
 export function alzata(o, ang, wr, v) {
-  if (v < 11.5 || Math.abs(ang) < 0.3 || wr * ang <= 0) return null; const F = formaDi(o); if (!F || v < 11.5 * clamp(F.ssf, 1, 1.7)) return null; const a0 = Math.atan2(F.t, F.h), a = Math.abs(ang), su = F.r * Math.cos(a0 - Math.min(a, a0)) - F.h, w = Math.min(Math.abs(wr), 4);
+  if (v < 11.5 || Math.abs(ang) < 0.42 || wr * ang <= 0) return null; const F = formaDi(o); if (!F || v < 11.5 * clamp(F.ssf, 1, 1.7)) return null; const a0 = Math.atan2(F.t, F.h), a = Math.abs(ang), su = F.r * Math.cos(a0 - Math.min(a, a0)) - F.h, w = Math.min(Math.abs(wr), 4);
   if (0.5 * F.io * w * w + G * su < 1.05 * G * (F.r - F.h)) return null; const R = nasce(o, 'rampa'); if (!R) return null; const M = R.R, q = segno(ang) * w; R.w[0] += M[6] * q; R.w[1] += M[7] * q; R.w[2] += M[8] * q; R.v[1] += clamp(w * F.t, 0, 3.5); return R;
 }
 // atterraggio: vy di caduta (> 0), vl velocità di traverso, storto: rollio dell'auto meno quello del terreno (rad, > 0 fianco destro più basso del dovuto)
 export function atterra(o, vy, vl, storto) {
-  if (vy < 4) return null; const F = formaDi(o); if (!F) return null; const a = Math.abs(storto), k = Math.abs(vl) * clamp((vy - 2) / 9, 0, 1) / (F.vc * 1.05);
-  if (a > 0.42) return avvia(o, 'atterraggio', storto > 0 ? -1 : 1, clamp(0.35 + a * 0.8 + vy * 0.03, 0.5, 1.4), Math.min(2, vy * 0.12)); return k > 0.8 ? avvia(o, 'atterraggio', segno(vl), clamp(0.55 + (k - 0.8) * 1.2, 0.55, 1.4), Math.min(2, vy * 0.12)) : null;
+  if (vy < 4) return null; const F = formaDi(o); if (!F) return null; const a = Math.abs(storto), l = Math.abs(vl), k = l * clamp((vy - 2) / 9, 0, 1) / (F.vc * 1.05), v = o.speed || 0;
+  // chi arriva dal volo dritto (poco di traverso rispetto a quanto corre, poco coricato di suo) si riassetta sulle molle: ci vuole un pendio ben più storto, o una deriva ben più forte
+  const dritto = l < 3 && Math.abs(o.roll || 0) < 0.4, da = dritto && Math.abs(storto - (o.roll || 0)) < 0.66 ? 0.64 : 0.42, ka = l < v * 0.3 ? 1.4 : 0.8;
+  if (a > da) return avvia(o, 'atterraggio', storto > 0 ? -1 : 1, clamp(0.35 + a * 0.8 + vy * 0.03, 0.5, 1.4), Math.min(2, vy * 0.12)); return k > ka ? avvia(o, 'atterraggio', segno(vl), clamp(0.55 + (k - 0.8) * 1.2, 0.55, 1.4), Math.min(2, vy * 0.12)) : null;
 }
 // il suolo sparisce sotto (il ciglio di una scarpata, il bordo di un muro o di un solaio): si cade col peso dalla parte del vuoto
 export function ciglio(o, salto, dBeccheggio, dRollio) {

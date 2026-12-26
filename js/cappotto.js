@@ -54,7 +54,8 @@ export class Cappotto {
     else { this.tr = 0; if (this.cam0 >= 0 && (this.suolo = (this.suolo || 0) + dt) > 0.7) { if (ST.cam === 0) ST.cam = this.cam0; this.cam0 = -1; } }
     if (!RIB.attivi.length && !this.sp) return;
     for (const r of RIB.attivi) if (r.posata && r.rovesciata && !r.fumo) { r.fumo = true; const M = this.modello(r.o), D = M && !M.dead && !(M === this.now() && this.ferro()) && (M.dmg || (r.o.npc ? null : this.dmgOf(M))); if (D && r.su < -0.3) { D.capo = r; r.dmg = D; } }   // sul tetto: un filo di fumo finché ci resta, senza togliere salute (js/main.js, updateDamage)
-    if (R && guida && R.posata && R.rovesciata && !R.F.grosso) this.tip('cappotto', this.touch ? 'Ti sei ribaltato: sterza a destra e a sinistra, a ritmo, per dondolare e rimetterti sulle ruote. Oppure tocca SCENDI: da fuori la raddrizzi spingendola.' : 'Ti sei ribaltato: sterza a destra e a sinistra, a ritmo, per dondolare e rimetterti sulle ruote (A e D). Oppure scendi con F: da fuori la raddrizzi spingendola.', 9);
+    if (R && guida && R.posata && R.rovesciata && R.F.grosso) this.tip('cappottone', this.touch ? 'Ti sei ribaltato, e questo pesa troppo per dondolare: tocca SCENDI, da fuori lo raddrizzi spingendolo.' : 'Ti sei ribaltato, e questo pesa troppo per dondolare: scendi con F, da fuori lo raddrizzi spingendolo.', 9);
+    else if (R && guida && R.posata && R.rovesciata && !R.F.grosso) this.tip('cappotto', this.touch ? 'Ti sei ribaltato: sterza a destra e a sinistra, a ritmo, per dondolare e rimetterti sulle ruote. Oppure tocca SCENDI: da fuori la raddrizzi spingendola.' : 'Ti sei ribaltato: sterza a destra e a sinistra, a ritmo, per dondolare e rimetterti sulle ruote (A e D). Oppure scendi con F: da fuori la raddrizzi spingendola.', 9);
     this.spinta1(dt);
   }
   // quanto la camera guarda da un'altra parte rispetto al muso: mentre l'auto si gira sottosopra resta in piano e segue piano la corsa, non i giri
@@ -72,7 +73,7 @@ export class Cappotto {
   spinta1(dt) {
     const S = this.sp; if (!S) return; const h = this.hero; if (this.ST.mode !== 'foot' || this.LIFE.dead || h.down > 0 || Math.hypot(S.R.p[0] - h.x, S.R.p[2] - h.z) > 8) { this.ferma(); return; } const R = S.R, u = Math.min(1, (S.t += dt) / 0.25), f = Math.min(1, S.t / 0.9); const T = this.T;
     for (const k in SPINGE) T[k] = SPINGE[k]; T.lean = 0.3 + 0.28 * f; T.hy = 0.88 - 0.05 * f + 0.008 * Math.sin(S.t * 9); T.la = T.ra = -1.25 - 0.3 * (1 - Math.max(0, R.su)) - 0.05 * Math.sin(S.t * 9); h.a += giro(S.a - h.a) * u;
-    if (R.o !== S.o || !R.spinta || S.t > 6.5) { const su = !S.o.rib || S.o.rib.su > 0.7; this.ferma(false); if (su) { this.audio.thud(1.5); this.fatto = 1; } }
+    if (R.o !== S.o || !R.spinta || S.t > 8) { const su = !S.o.rib || S.o.rib.su > 0.7; this.ferma(false); if (su) { this.audio.thud(1.5); this.fatto = 1; } }
   }
   ferma(via = true) { const S = this.sp; if (!S) return; if (via && S.R.o === S.o) S.R.spinta = 0; this.sp = null; if (this.hero.clip === this.clip) this.hero.clip = null; }
   // è lì che spinge: chi si muove smette
