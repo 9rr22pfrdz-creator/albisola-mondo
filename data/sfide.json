@@ -13,6 +13,19 @@
 {"id":"valle","n":"A capofitto sulla valle","cl":"tuta","tuta":1,"dove":"Dalla cresta alla piana di Luceto","r":10,"x":-2560,"z":-620,"len":1403,"m":[39.3,30.7,25.8],"a":[[-2560,402,-620,1.653,-0.34],[-2390,340,-630,1.61,-0.262],[-2200,303.2,-634.5,1.598,-0.341],[-2040,215.2,-641.8,1.821,-0.473],[-1911.3,155.1,-706.2,1.879,-0.301],[-1732,114,-736.1,1.589,-0.227],[-1608.8,84.2,-715.6,1.675,-0.214]],"i":[-2760,-600,470],"f":[-1460,-765,54.6]},
 {"id":"torri","n":"Giù fra i grattacieli","cl":"tuta","tuta":1,"dove":"Dalle colline al porto di Savona","r":10,"x":-2045,"z":2230,"len":1488,"m":[39.7,31,26.1],"a":[[-2045,428,2230,-0.315,-0.336],[-2105,362,2410,-0.285,-0.333],[-2150,298,2590,-0.21,-0.338],[-2180,236,2760,-0.166,-0.345],[-2205,178,2920,-0.114,-0.341],[-2213,122,3080,0.255,-0.292],[-2120,78,3240,0.741,-0.223]],"i":[-1985,2040,498],"f":[-1990,3330,45]}
 ],
-"lanci":[],
+"lanci":[
+{"id":"priamar","n":"Il prato del castellano","dove":"Priamar, Savona","x":-2124,"y":5,"z":3672,"s":[-2015.9,425,3554]},
+{"id":"deposito","n":"Il tetto del deposito","dove":"Porto di Savona","x":-1440,"y":12.03,"z":3075,"s":[-1561.3,392,2986.7]},
+{"id":"palazzetto","n":"Canestro da fuori area","dove":"Corso Ricci, Savona","x":-3221,"y":20.09,"z":2756,"s":[-3182.6,360.1,2880.2]},
+{"id":"foce","n":"La foce del Letimbro","dove":"Savona","x":-2830,"y":4.6,"z":4076,"s":[-2652.9,464.6,4144.8]},
+{"id":"fornaci","n":"Asciugamano prenotato","dove":"Spiaggia delle Fornaci","x":-4363,"y":0.48,"z":4925,"s":[-4164.3,520.5,4857.1]},
+{"id":"luceto","n":"In mezzo alla pista","dove":"Campo di volo di Luceto","x":-640,"y":7.22,"z":-100,"s":[-600.3,487.2,96]},
+{"id":"marina","n":"Terza fila, ombrellone sette","dove":"Spiaggia di Albissola","x":16,"y":0.83,"z":936,"s":[-142.4,400.8,997.6]},
+{"id":"isolotto","n":"Lo scoglio dei signori","dove":"Isolotto di Albissola","x":-572,"y":0.9,"z":1188,"s":[-666,360.9,1262.6]},
+{"id":"celle","n":"La battigia di Celle","dove":"Celle Ligure","x":2633,"y":0.9,"z":-431,"s":[2715.5,440.9,-568.1]},
+{"id":"terrazza","n":"Aperitivo in terrazza","dove":"Colline di Celle","x":3862,"y":67.07,"z":-1292,"s":[3959,387.1,-1362.6]},
+{"id":"sardina","n":"La zattera Sardina","dove":"Al largo di Albissola","x":330,"y":0.3,"z":1130,"s":[549.9,560.3,1123.6],"zat":1},
+{"id":"cotoletta","n":"La zattera Cotoletta","dove":"Al largo delle Fornaci","x":-3650,"y":0.3,"z":4760,"s":[-3886.5,600.3,4800.8],"zat":1}
+],
 "tuta":{}
 }
