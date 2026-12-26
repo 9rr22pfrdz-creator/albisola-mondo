@@ -9,14 +9,14 @@ export class Movimento {
   constructor(T, VEH, W = null, nomi = []) {
     this.T = T; this.V = VEH; this.W = W; this.nomi = nomi; this.o = {}; this.posti = new Map(); this.tr = null;
     this.I = { lato: new Isto(4), scivolo: new Isto(1), sterzo: new Isto(1.6), rapid: new Isto(12), strappo: new Isto(60), acc: new Isto(10), alat: new Isto(12), corsia: new Isto(4), errore: new Isto(4) };
-    this.n = { tempo: 0, metri: 0, invasa: 0, bordo: 0, mura: 0, sosta: 0, marcia: 0, moto: 0, guard: 0 }; this.rot = { n: 0, inv: 0, sx: 0, prima: 0, sxTot: 0, lordo: 0, sl: 0 }; this.usc = { n: 0, inv: 0 }; this.svolta = { n: 0, inv: 0, inut: 0 }; this.dritto = { n: 0, inv: 0, gira: 0 }; this.f = 0;
+    this.n = { tempo: 0, metri: 0, invasa: 0, bordo: 0, mura: 0, sosta: 0, marcia: 0, moto: 0, guard: 0 }; this.rot = { n: 0, inv: 0, sx: 0, prima: 0, sxTot: 0, lordo: 0, sl: 0 }; this.usc = { n: 0, inv: 0 }; this.svolta = { n: 0, inv: 0, inut: 0 }; this.dritto = { n: 0, inv: 0, gira: 0 }; this.den = { s: 0, n: 0, largo: 0, lungo: 0 }; this.toc = new Map(); this.f = 0;
   }
   // un punto dei peggiori: tipo di difetto, posto (celle di 8 m) e quanto pesa
   segna(k, x, z, q, c) { const g = k + ' ' + Math.round(x / 8) + ',' + Math.round(z / 8); let p = this.posti.get(g); if (!p) this.posti.set(g, p = { k, x: Math.round(x), z: Math.round(z), q: 0, n: new Set(), dove: this.dove(c) }); p.q += q; p.n.add(c.id); }
   dove(c) { const A = c.turn ? c.turn.A : c.route[0], n = this.nomi[A.name] || 'r' + A.rank; return (c.turn ? (c.turn.B.f & RB ? (A.f & RB ? 'in rotonda' : 'entrata in rotonda') : A.f & RB ? 'uscita di rotonda' : c.turn.n.junc ? 'svolta' : 'giunto') + ' ' + A.id + '>' + c.turn.B.id : A.f & RB ? 'anello ' + A.id : 'tratto ' + A.id) + ' ' + n; }
   // dopo ogni passo del traffico
   passo(dt) {
-    const T = this.T, I = this.I, N = this.n, o = this.o; this.f++;
+    const T = this.T, I = this.I, N = this.n, o = this.o; if (this.f++ % 3 === 0) this.dentro(dt * 3);
     for (const c of T.cars) {
       const V = this.V[c.k].P, b = c.L / 2 - V.ra, wb = c.L - V.fa - V.ra, sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); let q = c._mv;
       if (c.dead || c.free || c.fly || c.man || c.park || c.back > 0 || c.v < -0.01) { c._mv = null; continue; }
@@ -42,6 +42,15 @@ export class Movimento {
       }
       if (this.W && (this.f + c.id) % 6 === 0) this.tocca(c, t * 6);
       q.x = c.x; q.z = c.z; q.yaw = c.yaw; q.v = c.v; q.a = a; q.t = 0; if (this.tr) this.scia(c);
+    }
+  }
+  // un'auto dentro un'altra (sagome vere, più di 15 cm; non quelle urtate, che ci pensa la fisica): secondi ed episodi
+  dentro(dt) {
+    const L = this.T.cars, D = this.den; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], b = L[j]; if (a.fly || b.fly || a.free || b.free || Math.abs(a.x - b.x) + Math.abs(a.z - b.z) > 16 || Math.abs(a.y - b.y) > 1.8) continue;
+      const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), gx = Math.sin(b.yaw), gz = Math.cos(b.yaw), dx = b.x - a.x, dz = b.z - a.z, co = Math.abs(fx * gx + fz * gz), si = Math.abs(fx * gz - fz * gx), al = a.L / 2, aw = a.W / 2, bl = b.L / 2, bw = b.W / 2;
+      const p = -Math.max(Math.abs(dx * fx + dz * fz) - al - bl * co - bw * si, Math.abs(dz * fx - dx * fz) - aw - bl * si - bw * co, Math.abs(dx * gx + dz * gz) - bl - al * co - aw * si, Math.abs(dz * gx - dx * gz) - bw - al * si - aw * co); if (p < 0.15) continue;
+      const k = a.id + '_' + b.id; let e = this.toc.get(k); if (!e) { this.toc.set(k, e = { d: 0, p: 0 }); D.n++; } D.s += dt; if (e.d <= 1 && e.d + dt > 1) D.lungo++; e.d += dt; if (p > 0.5 && e.p <= 0.5) D.largo++; e.p = Math.max(e.p, p); this.segna('dentro', a.x, a.z, dt, a);
     }
   }
   // distanza a destra della mezzeria di A, dal pezzo di spezzata più vicino
@@ -75,7 +84,7 @@ export class Movimento {
     if (su) { this.n.marcia += t; this.segna('marciapiede', c.x, c.z, t, c); }
   }
   scia(c) { let L = this.tr.get(c.id); if (!L) this.tr.set(c.id, L = { k: c.k, L: c.L, W: c.W, p: [] }); L.p.push([+(this.T.t).toFixed(2), +c.x.toFixed(2), +c.z.toFixed(2), +c.yaw.toFixed(3), +c.v.toFixed(2), +(c.st || 0).toFixed(3)]); }
-  unisci(o) { for (const k in this.I) this.I[k].unisci(o.I[k]); for (const g of ['n', 'rot', 'usc', 'svolta', 'dritto']) for (const k in this[g]) this[g][k] += o[g][k]; for (const [k, p] of o.posti) { const q = this.posti.get(k); if (!q) this.posti.set(k, p); else { q.q += p.q; for (const i of p.n) q.n.add(i); } } return this; }
+  unisci(o) { for (const k in this.I) this.I[k].unisci(o.I[k]); for (const g of ['n', 'rot', 'usc', 'svolta', 'dritto', 'den']) for (const k in this[g]) this[g][k] += o[g][k]; for (const [k, p] of o.posti) { const q = this.posti.get(k); if (!q) this.posti.set(k, p); else { q.q += p.q; for (const i of p.n) q.n.add(i); } } return this; }
   righe(top = 0) {
     const I = this.I, N = this.n, g = (v) => (v * 180 / PI).toFixed(1), p = (v) => (100 * v).toFixed(2) + '%', R = [];
     R.push(`ore-auto ${(N.tempo / 3600).toFixed(2)}, km ${(N.metri / 1000).toFixed(1)}`);
@@ -88,6 +97,7 @@ export class Movimento {
     const d = (a, n) => (a / Math.max(1, n)).toFixed(2);
     R.push(`entrate in rotonda ${this.rot.n}: inversioni di sterzo ${d(this.rot.inv, this.rot.n)}, prima a sinistra ${(100 * this.rot.sx / Math.max(1, this.rot.n)).toFixed(0)}% (in media ${g(this.rot.sxTot / Math.max(1, this.rot.n))}°), contando anche le curve della strada ${(100 * this.rot.sl / Math.max(1, this.rot.n)).toFixed(0)}% (${g(this.rot.lordo / Math.max(1, this.rot.n))}°); uscite ${this.usc.n}: ${d(this.usc.inv, this.usc.n)}`);
     R.push(`svolte ${this.svolta.n}: inversioni ${d(this.svolta.inv, this.svolta.n)}, sterzate inutili ${g(this.svolta.inut / Math.max(1, this.svolta.n))}°; incroci passati dritti ${this.dritto.n}: inversioni ${d(this.dritto.inv, this.dritto.n)}, sterzate inutili ${g(this.dritto.gira / Math.max(1, this.dritto.n))}°`);
+    R.push(`auto dentro altre auto (oltre 15 cm): ${this.den.s.toFixed(1)} s in ${this.den.n} episodi, ${(3600 * this.den.s / Math.max(1, N.tempo)).toFixed(1)} s per ora-auto; oltre 50 cm ${this.den.largo}, oltre 1 s ${this.den.lungo}`);
     if (top) { const K = {}; for (const q of this.posti.values()) (K[q.k] || (K[q.k] = [])).push(q); for (const k in K) R.push(k + ': ' + K[k].sort((a, b) => b.q - a.q).slice(0, top).map((q) => `${q.x},${q.z} ${q.dove} (${q.q.toFixed(1)}, ${q.n.size} auto)`).join(' | ')); }
     return R;
   }
