@@ -224,6 +224,8 @@ def export_net(g, path=None):
     nodes = [nodes[n_] for n_ in used]
     for e in edges: e[0] = remap[e[0]]; e[1] = remap[e[1]]
     nsnap = snap_ends(nodes, edges)
+    import limiti
+    limiti.limiti(dict(nodes=nodes, edges=edges))   # limiti coerenti lungo la stessa via (gt72)
     out = dict(v=1, flags=FLAG, nflags=NFLAG, names=names, nodes=nodes, edges=edges)
     if g.get('TOLL'):   # caselli: in che corsia passa il traffico di ogni tratto vicino alla barriera
         import caselli
