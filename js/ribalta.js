@@ -8,7 +8,7 @@
 // Corpo: baricentro p, velocità v, giro w (rad/s, nel mondo), assetto q. Assi del modello: x a sinistra, y in alto, z avanti.
 import * as THREE from 'three';
 
-const PASSO = 1 / 120, G = 9.81, MAX = 10, NC = 56, NP = 24;
+const PASSO = 1 / 120, G = 9.81, MAX = 24, MOSSI = 10, NC = 56, NP = 24;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), segno = (v) => (v < 0 ? -1 : 1), liscia = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
 // ---------------------------------------------------------------- la sagoma di un veicolo: spigoli, baricentro, inerzie, quanto è facile rovesciarlo
@@ -69,8 +69,9 @@ const massa = (R, rx, ry, rz, nx, ny, nz) => { const cx = ry * nz - rz * ny, cy 
 
 // nasce il corpo di o (Car, traffico o lasciato) con la posa e la velocità che ha. tipo: 'car' per Car. perche: solo per le prove e le statistiche
 export function nasce(o, perche, F = formaDi(o)) {
-  if (!RIB.acceso || !F || o.rib || o.dead) return null; let R = LIBERI.pop();
-  if (!R) { if (RIB.attivi.length >= MAX) { let i = RIB.attivi.findIndex((q) => q.fermo && q.o.S === undefined && !q.rovesciata); if (i < 0) return null; muore(RIB.attivi[i]); R = LIBERI.pop(); } else R = new Corpo(); }
+  if (!RIB.acceso || !F || o.rib || o.dead) return null; if (o.S === undefined) { let n = 0; for (const q of RIB.attivi) if (!q.fermo) n++; if (n >= MOSSI) return null; }   // la mia si ribalta sempre
+  let R = LIBERI.pop();
+  if (!R) { if (RIB.attivi.length >= MAX) return null; else R = new Corpo(); }
   const auto = o.S !== undefined && o.step !== undefined, S = auto ? o.S : null, m = auto ? S.m : o.m || F.m;
   R.F = F; R.o = o; R.auto = auto; R.m = m; R.im = 1 / m; if (Math.abs(m - F.m) > 1) { const k = F.m / m; R.F = F = { ...F, m, ix: F.ix * k, iy: F.iy * k, iz: F.iz * k }; }
   const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), pit = auto ? o.pitch + o.bodyPitch : o.pitch !== undefined ? o.pitch : (o.pit || 0) + (o.bp || 0), rol = auto ? -clamp(-o.roll, -0.3, 0.3) + o.bodyRoll : o.roll !== undefined ? -(o.roll || 0) : (o.rol || 0) + (o.br || 0);
@@ -85,7 +86,7 @@ export function nasce(o, perche, F = formaDi(o)) {
 }
 // il corpo se ne va (rimessa sulle ruote, tolta, rimessa in strada)
 export function muore(R) {
-  const i = RIB.attivi.indexOf(R); if (i < 0) return; RIB.attivi.splice(i, 1); const o = R.o; if (o && o.rib === R) o.rib = null; if (o && !R.auto && R.W0) o.W = R.W0; R.o = null; R.altri.length = R.near.length = 0; if (LIBERI.length < MAX) LIBERI.push(R);
+  const i = RIB.attivi.indexOf(R); if (i < 0) return; RIB.attivi.splice(i, 1); const o = R.o; if (o && o.rib === R) o.rib = null; if (o && !R.auto && R.W0) o.W = R.W0; R.o = R.dmg = null; R.altri.length = R.near.length = 0; if (LIBERI.length < MAX) LIBERI.push(R);
 }
 export function togli(o) { if (o.rib) muore(o.rib); }
 // passa da un padrone all'altro (scendo e l'auto resta lì rovesciata; ci risalgo)
@@ -320,7 +321,7 @@ export function inciampo(o, vl, vf, hs, molle) {
 }
 // due ruote su per una rampa, un muretto o una scarpata: inclinazione ang (rad, > 0 fianco sinistro in su) che cresce a wr rad/s
 export function alzata(o, ang, wr, v) {
-  if (v < 12.5 || Math.abs(ang) < 0.3 || wr * ang <= 0) return null; const F = formaDi(o); if (!F) return null; const a0 = Math.atan2(F.t, F.h), a = Math.abs(ang), su = F.r * Math.cos(a0 - Math.min(a, a0)) - F.h, w = Math.min(Math.abs(wr), 4);
+  if (v < 11.5 || Math.abs(ang) < 0.3 || wr * ang <= 0) return null; const F = formaDi(o); if (!F || v < 11.5 * clamp(F.ssf, 1, 1.7)) return null; const a0 = Math.atan2(F.t, F.h), a = Math.abs(ang), su = F.r * Math.cos(a0 - Math.min(a, a0)) - F.h, w = Math.min(Math.abs(wr), 4);
   if (0.5 * F.io * w * w + G * su < 1.05 * G * (F.r - F.h)) return null; const R = nasce(o, 'rampa'); if (!R) return null; const M = R.R, q = segno(ang) * w; R.w[0] += M[6] * q; R.w[1] += M[7] * q; R.w[2] += M[8] * q; R.v[1] += clamp(w * F.t, 0, 3.5); return R;
 }
 // atterraggio: vy di caduta (> 0), vl velocità di traverso, storto: rollio dell'auto meno quello del terreno (rad, > 0 fianco destro più basso del dovuto)
@@ -329,7 +330,9 @@ export function atterra(o, vy, vl, storto) {
   if (a > 0.42) return avvia(o, 'atterraggio', storto > 0 ? -1 : 1, clamp(0.35 + a * 0.8 + vy * 0.03, 0.5, 1.4), Math.min(2, vy * 0.12)); return k > 0.8 ? avvia(o, 'atterraggio', segno(vl), clamp(0.55 + (k - 0.8) * 1.2, 0.55, 1.4), Math.min(2, vy * 0.12)) : null;
 }
 // il suolo sparisce sotto (il ciglio di una scarpata, il bordo di un muro o di un solaio): si cade col peso dalla parte del vuoto
-export function ciglio(o, salto, dBeccheggio, dRollio) { if (salto < 1.1) return null; const R = nasce(o, 'ciglio'); if (!R) return null; const M = R.R, a = -clamp(dBeccheggio, -1.4, 1.4), b = -clamp(dRollio, -1.8, 1.8); for (let i = 0; i < 3; i++) R.w[i] += M[i] * a + M[6 + i] * b; return R; }
+export function ciglio(o, salto, dBeccheggio, dRollio) {
+  if (salto < 1.1) return null; if (Math.abs(o.x - (o.ciX ?? 1e9)) + Math.abs(o.z - o.ciZ) < 0.7) { o.ciX = undefined; return null; }   // appena rimessa sulle ruote nello stesso punto: non si ricomincia da capo
+  const R = nasce(o, 'ciglio'); if (!R) return null; o.ciX = o.x; o.ciZ = o.z; const M = R.R, a = -clamp(dBeccheggio, -1.4, 1.4), b = -clamp(dRollio, -1.8, 1.8); for (let i = 0; i < 3; i++) R.w[i] += M[i] * a + M[6 + i] * b; return R; }
 // scoppio vicino: (vx, vy, vz) la spinta, giro quanto rotola
 export function scoppio(o, vx, vy, vz, giro) {
   const R = o.rib || nasce(o, 'scoppio'); if (!R) return null; const h = Math.hypot(vx, vz) || 1, g = giro * 0.55 * (0.7 + Math.random() * 0.6), r = () => (Math.random() * 2 - 1) * giro * 0.22; strappo(R, vx, vy, vz, vz / h * g + r(), r() * 1.4, -vx / h * g + r()); return R;

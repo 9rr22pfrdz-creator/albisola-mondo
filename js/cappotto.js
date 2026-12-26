@@ -53,7 +53,7 @@ export class Cappotto {
     if (R) { if (guida && ST.cam === 2) { this.cam0 = 2; ST.cam = 0; } this.tr = (this.tr || 0) + dt; this.suolo = 0; }
     else { this.tr = 0; if (this.cam0 >= 0 && (this.suolo = (this.suolo || 0) + dt) > 0.7) { if (ST.cam === 0) ST.cam = this.cam0; this.cam0 = -1; } }
     if (!RIB.attivi.length && !this.sp) return;
-    for (const r of RIB.attivi) if (r.posata && r.rovesciata && !r.fumo) { r.fumo = true; const M = this.modello(r.o), D = M && !M.dead && !(M === this.now() && this.ferro()) && (M.dmg || (r.o.npc ? null : this.dmgOf(M))); if (D && r.su < -0.3) D.hp = Math.min(D.hp, this.HP.SMOKE - 15); }   // sul tetto: un filo di fumo
+    for (const r of RIB.attivi) if (r.posata && r.rovesciata && !r.fumo) { r.fumo = true; const M = this.modello(r.o), D = M && !M.dead && !(M === this.now() && this.ferro()) && (M.dmg || (r.o.npc ? null : this.dmgOf(M))); if (D && r.su < -0.3) { D.capo = r; r.dmg = D; } }   // sul tetto: un filo di fumo finché ci resta, senza togliere salute (js/main.js, updateDamage)
     if (R && guida && R.posata && R.rovesciata && !R.F.grosso) this.tip('cappotto', this.touch ? 'Ti sei ribaltato: sterza a destra e a sinistra, a ritmo, per dondolare e rimetterti sulle ruote. Oppure tocca SCENDI: da fuori la raddrizzi spingendola.' : 'Ti sei ribaltato: sterza a destra e a sinistra, a ritmo, per dondolare e rimetterti sulle ruote (A e D). Oppure scendi con F: da fuori la raddrizzi spingendola.', 9);
     this.spinta1(dt);
   }

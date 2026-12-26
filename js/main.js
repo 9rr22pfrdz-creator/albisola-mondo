@@ -536,7 +536,7 @@ function updateDamage(dt) {
     D.em = (D.em || 0) + dt;
     // stadi del fumo: un filo grigio chiaro, poi grigio più scuro e fitto, poi nero denso; sotto la soglia del fuoco le fiamme
     const st = D.hp < HP.DARK ? 1 : D.hp < HP.GREY ? 0.5 : 0;
-    const rate = D.dead ? (D.smolder < 40 ? 5 : D.smolder < 90 ? 2 : 0) : D.fireT >= 0 ? 26 : D.hp < HP.DARK ? 16 : D.hp < HP.GREY ? 10 : D.hp < HP.SMOKE ? 6 : 0;
+    const rate = D.dead ? (D.smolder < 40 ? 5 : D.smolder < 90 ? 2 : 0) : D.fireT >= 0 ? 26 : D.hp < HP.DARK ? 16 : D.hp < HP.GREY ? 10 : D.hp < HP.SMOKE ? 6 : D.capo ? (D.capo.dmg === D ? 5 : (D.capo = null, 0)) : 0;
     if (!rate) continue;
     const vx = b.me ? Math.sin(car.yaw) * car.u : 0, vz = b.me ? Math.cos(car.yaw) * car.u : 0;
     while (D.em > 1 / rate) {
@@ -2931,7 +2931,7 @@ function updateGame(dt) {
   G.t += dt;
   if (ST.mode === 'car') {
     const sea = isSea(NOW.veh) || isTerra(NOW.veh);   // in mare e in volo si contano a parte (updateSea, js/velivoli.js)
-    if (car.speed > 0.3 && !sea) G.st.car += car.speed * dt; if (car.kmh > G.st.vmax && !sea) G.st.vmax = car.kmh;
+    if (car.speed > 0.3 && !sea) G.st.car += car.speed * dt; if (car.kmh > G.st.vmax && !sea && !car.rib) G.st.vmax = car.kmh;
     if (car.air && !sea) { airT += dt; if (airT > G.st.air) G.st.air = airT; } else airT = 0;
   } else if (hero.speed > 0.2) { if (hero.swim) G.st.swim += hero.speed * dt; else G.st.foot += hero.speed * dt; }
   if (footSnap > 0) { footSnap -= dt; if (ST.mode === 'foot' && hero.ground && !INT.st) hero.y = world.surfaceAt(hero.x, hero.z, hero.y + 1.5); }   // dopo aver ripreso la partita il terreno arriva un attimo dopo
