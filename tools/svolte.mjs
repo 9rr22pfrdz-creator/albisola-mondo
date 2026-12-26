@@ -27,7 +27,7 @@ for (const r of giri.slice(0, TOP)) console.log(`   ${r.k} ${r.x},${r.z} ${r.n}:
 
 // --- chi aspetta alla linea sta sulla strada di chi svolta nella sua via?
 const toc = []; if (net.linea) for (const A of net.arcs) {
-  if (A.rank < 5 || !A.rev || A.f & 1) continue; const n = N[A.b]; if (!n.junc) continue; const ln = net.linea(A), s = A.L - A.c1 - ln - 2.65; if (s < A.c0) continue; net.corsia(A, s, 0, o); const W = auto(o.x, o.z, Math.atan2(o.tx, o.tz));
+  if (A.rank < 5 || !A.rev || A.f & 1) continue; const n = N[A.b]; if (!n.junc) continue; const ln = net.linea(A), s = A.L - A.c1 - ln - 2.65; if (s < A.c0) continue; net.corsia(A, s, A.ld || 0, o); const W = auto(o.x, o.z, Math.atan2(o.tx, o.tz));
   for (const X of n.inn) { if (X === A || X.rank < 5 || net.scomoda && net.scomoda(null, X, A.rev) && uscite(X, null) > 0) continue; const P = net.orma(net.turn(X, A.rev)); let p = 0; for (let i = 0; i < P.length; i += 4) { const K = contact(W, auto(P[i], P[i + 1], Math.atan2(P[i + 2], P[i + 3]))); if (K && K.pen > p) p = K.pen; } if (p > 0.05) toc.push({ k: X.id + '>' + A.rev.id + ' contro ' + A.id, x: Math.round(n.x), z: Math.round(n.z), n: nome(A), hw: A.hw, p, ln }); }
 }
 toc.sort((a, b) => b.p - a.p); const t30 = toc.filter((q) => q.p > 0.3).length; console.log(`svolte che toccano chi aspetta alla linea: ${toc.length}, oltre 30 cm ${t30}, oltre 80 cm ${toc.filter((q) => q.p > 0.8).length}`);
