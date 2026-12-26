@@ -4,16 +4,16 @@
 // sterrato ammorbidiscono. Chi con questi conti verrebbe diverso da com'è ha nella voce del catalogo il campo mo, che moltiplica k.
 // Da k viene tutto il resto: più rigida vuol dire meno ampiezza, molla più pronta, meno rimbalzo dopo e corsa verticale più corta
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const PISTA = 0.075;   // k di una tavoletta da pista: ci arriva qualunque auto elaborata al massimo
+export const PISTA = 0.075, SERIE = 0.24;   // k di una tavoletta da pista: ci arriva qualunque auto elaborata al massimo; e fondo di serie: anche la più piantata, appena comprata, un filo si muove e lascia qualcosa da fare all'officina
 
 // { k, h, max }: morbidezza e altezza del baricentro di serie, da tenere nella scheda (js/vehicles.js specOf). v voce del catalogo, S scheda
 export function morbida(v, S) {
   const P = v.P || {}, alt = v.H / v.W, cv = v.ev ? v.ev.P * 1.36 : 282 * S.tq * S.redline / 7200, pp = cv / S.m * 1000;   // pp: cavalli per tonnellata
   const presa = clamp((S.mu - 0.9) / 0.7, 0, 1.1), forza = clamp(Math.log(pp / 75) / 1.72, 0, 1.1), sport = 0.6 * presa + 0.4 * forza;
   let a = -0.3 - 1.25 * sport + 0.35 * clamp((alt - 0.82) / 0.3, -0.7, 1.2) + 0.5 * clamp(S.h - 0.5, 0, 0.35);
-  if (v.old) a += 0.15; if (v.ev) a -= 0.1; if (v.gen === 'super') a -= 0.3;
+  if (v.old) a += 0.15; if (v.ev) a -= 0.1;
   if (P.van || P.bed || P.cargo) a += 0.08; if (S.awd && !v.ev) a += 0.22 * clamp((130 - pp) / 40, 0, 1) * (P.clad || P.box || alt > 0.95 ? 1 : 0.4);   // quattro ruote motrici e pochi cavalli: molle lunghe, da sterrato
-  const k = Math.max(0.12, Math.exp(a) * (v.mo || 1)), max = 0.93 * clamp(Math.sqrt(S.h / 0.5), 0.9, 1.35);   // max: mai più molle di com'erano fino alla gt70
+  const k = Math.cbrt((Math.exp(a) * (v.mo || 1)) ** 3 + SERIE ** 3), max = 0.93 * clamp(Math.sqrt(S.h / 0.5), 0.9, 1.35);   // max: mai più molle di com'erano fino alla gt70
   return { k: Math.min(max, k / (1 + (k / 1.45) ** 4) ** 0.25), h: S.h, max };
 }
 

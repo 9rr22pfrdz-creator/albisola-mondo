@@ -157,7 +157,7 @@ export class Car {
   // delle quattro ruote; la sua velocità verticale entra già filtrata, così una salita costante non lascia indietro la scocca e
   // il cambio di pendenza fra due triangoli del terreno non arriva più come una botta. In aria la scocca va con l'auto
   molla(dt, y0, z, pitch, roll) {
-    const M = this.mo, yS = y0 + this.dS, e = yS - this.y; if (e > 0.6 || e < -0.6 || e !== e) { this.sosta(); return; }
+    const M = this.mo, yS = y0 + this.dS, e = y0 + this.dC - this.y; if (e > 0.6 || e < -0.6 || e !== e) { this.sosta(); return; }   // decide la molla media, uguale per tutte: sosta() tocca anche gomme e urti
     const zr = this.air ? this.y : this.y + clamp(z, -0.1, 0.1), v0 = this.zr === undefined || Math.abs(zr - this.zr) > 0.6 ? 0 : clamp((zr - this.zr) / dt, -12, 12); this.zr = zr;
     this.vR += (v0 - this.vR) * Math.min(1, dt * (this.air ? 60 : 22));
     // (gt72) la scocca sta sulle molle del suo mezzo (js/molle.js); la camera su quelle medie di sempre, così un'auto rigida non la fa tremare
@@ -543,8 +543,8 @@ export class Car {
   // la botta arriva alla scocca (gt63): muso giù davanti, si corica di lato, sobbalza. Se è forte per un attimo le gomme strisciano e basta
   // (this.botta, in step): l'auto gira e scivola col suo peso invece di tornare subito sui binari
   scuoti(dx, dz) {
-    const d = Math.hypot(dx, dz); if (d < 0.8) return; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), k = 0.3 * clamp(1500 / this.S.m, 0.45, 1.2);
-    this.pV = clamp(this.pV + (dx * fx + dz * fz) * k, -3.4, 3.4); if (!this.S.two) this.rV = clamp(this.rV - (dx * fz - dz * fx) * k * 1.2, -3.6, 3.6); this.vS = clamp(this.vS + Math.min(1, d * 0.07), -1.2, 1.2);
+    const d = Math.hypot(dx, dz); if (d < 0.8) return; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), q = this.mo ? this.mo.uk : 1, k = 0.3 * clamp(1500 / this.S.m, 0.45, 1.2) * q, su = Math.min(1, d * 0.07);   // q: le rigide sussultano meno (gt72)
+    this.pV = clamp(this.pV + (dx * fx + dz * fz) * k, -3.4 * q, 3.4 * q); if (!this.S.two) this.rV = clamp(this.rV - (dx * fz - dz * fx) * k * 1.2, -3.6 * q, 3.6 * q); this.vS = clamp(this.vS + su, -1.2, 1.2); this.vC = clamp(this.vC + su, -1.2, 1.2);
     if (d > 4 && !this.S.two) this.botta = Math.max(this.botta, Math.min(0.9, d * 0.07));
   }
   // urti: auto = 3 cerchi lungo l'asse
