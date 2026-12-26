@@ -329,7 +329,7 @@ export class Mappone {
   // ---------------- mouse e dito
   ascolta() {
     const el = this.el, $ = this.$, cv = $.c, T = this.ptrs, di = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, tipoP = (e) => { const m = e.pointerType === 'touch' ? 2 : 0; if (this.H.CMD().pad) { if (e.type === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return 1; this.H.padVia(m); } if (this.m !== m) this.modo(m); return m; };   // chi prende in mano il mouse, o tocca, lascia il controller
-    addEventListener('keyup', (e) => { this.K[e.code] = false; if (/^Arrow/.test(e.code)) this.fr = ''; }); addEventListener('blur', () => { this.K = {}; this.fr = ''; }); addEventListener('resize', () => { if (this.open) { this.misura(); this.menu(); this.posa(); this.sig = ''; this.sch = null; } });
+    addEventListener('keyup', (e) => { this.K[e.code] = false; if (/^Arrow/.test(e.code)) this.fr = ''; }); addEventListener('blur', () => { this.K = {}; this.fr = ''; }); document.addEventListener('visibilitychange', () => { if (this.open) this.dV = true; }); addEventListener('resize', () => { if (this.open) { this.misura(); this.menu(); this.posa(); this.sig = ''; this.sch = null; } });
     let due = null, mosso = 0, ult = [0, 0, 0], carta = false; const prendi = (id) => { try { cv.setPointerCapture(id); } catch (x) { /* dito già alzato */ } };
     const giu = (e) => {
       const su = e.currentTarget !== cv; if (e.button > 0 || (su && e.pointerType !== 'touch')) return; const m = tipoP(e), p = di(e); T.set(e.pointerId, p); if (!su) prendi(e.pointerId); if (T.size === 1) carta = su;   // un dito sulla scheda: il tocco resta al pulsante, il trascinamento e il pizzico sono della mappa
