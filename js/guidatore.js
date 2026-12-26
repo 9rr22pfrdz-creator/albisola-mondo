@@ -7,11 +7,16 @@ import { VEHICLES } from './vehicles.js?v=gt70';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), o = {}, w = {};
 export const VOLANTE = { giro: 0.76, grande: 0.78, due: 0.76, svelto: 1.6 };   // angolo massimo delle ruote davanti (rad), auto, mezzi lunghi, due ruote; rapidità massima (rad/s)
 
+// spazio fra la sagoma di c messa in x, z, y e quella di b (negativo: di quanto si toccano)
+function stacca(c, x, z, y, b) {
+  const fx = Math.sin(y), fz = Math.cos(y), gx = b.hx, gz = b.hz, dx = b.x - x, dz = b.z - z, co = Math.abs(fx * gx + fz * gz), si = Math.abs(fx * gz - fz * gx), cl = c.L / 2, cw = c.W / 2, bl = b.L / 2, bw = b.W / 2;
+  return Math.max(Math.abs(dx * fx + dz * fz) - cl - bl * co - bw * si, Math.abs(dz * fx - dx * fz) - cw - bl * si - bw * co, Math.abs(dx * gx + dz * gz) - bl - cl * co - cw * si, Math.abs(dz * gx - dx * gz) - bw - cl * si - cw * co);
+}
 export const GUIDATORE = {
   // misure che servono per guidare questo mezzo: passo, dal centro all'asse dietro, sterzo massimo, metri in cui si corregge un errore
   assetta(c) {
     const P = VEHICLES[c.k].P; c.wb = Math.max(0.8, c.L - P.fa - P.ra); c.bd = c.L / 2 - P.ra; c.gm = c.two || c.bici ? VOLANTE.due : c.L > 6.5 ? VOLANTE.grande : VOLANTE.giro; c.lm = c.two || c.bici ? 2.2 : 1.7 + c.wb * 0.42;
-    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.rientro = false; c.cede = false; c.posto = 0;
+    c.gs = 0; c.latP = 0; c.ptx = c.hx; c.ptz = c.hz; c.pk = 0; c.kr = 0; c.tp = null; c.tre = null; c.ku = 0; c.vicini = []; c.urta = null; c.urtaT = -9; c.rientro = false; c.cede = false; c.posto = 0;
     c.mio = (Math.random() - 0.5) * 0.2; c.mia = 0.03 + Math.random() * 0.05; c.mif = Math.random() * 6.28;   // dove tiene la macchina nella corsia, e quanto oscilla senza accorgersene
   },
   // ---- punto del percorso a distanza d dall'auto (off: scarto di lato imposto, altrimenti quello che sta facendo)
@@ -47,6 +52,16 @@ export const GUIDATORE = {
     for (let k = 0; k < n; k++) { this.ahead(c, 0, o, 0); const al = clamp((c.x - o.x) * o.tx + (c.z - o.z) * o.tz, -3, 3); if (c.turn) c.u = Math.max(c.u + al, -c.ku - 11); else c.s = Math.max(c.s + al, c.tre !== null ? c.tre.M.c0 - c.ku - 11 : c.tp !== null ? c.route[0].c0 - c.tp.len - 11 : 0); }   // mai più indietro di dove comincia il pezzo di strada che si sta seguendo
     this.ahead(c, 0, o, 0); c.lat = (c.z - o.z) * o.tx - (c.x - o.x) * o.tz; c.ptx = o.tx; c.ptz = o.tz; c.pk = o.k; return o;
   },
+  // metri che c può ancora fare lungo la sua strada prima di toccare b, con le sagome vere (m: palmo di margine). Se si toccano già, si può muovere solo
+  // se così se ne stacca. 1e9: ci passa
+  filo(c, b, m, fino = 9) {
+    this.ahead(c, 0, w); const x0 = w.x, z0 = w.z, h0 = Math.atan2(w.tx, w.tz); let p = stacca(c, c.x, c.z, c.yaw, b);
+    for (let d = 0.35; d < fino; d += 0.35) {
+      this.ahead(c, d, w); const q = stacca(c, c.x + w.x - x0, c.z + w.z - z0, c.yaw + Math.atan2(w.tx, w.tz) - h0, b);
+      if (q < m && q < p - 0.004) return d - 0.35; p = q; if (q > 7) break;
+    }
+    return 1e9;
+  },
   // rimessa sulla strada dopo una manovra, una botta, un salto: si riparte da come si è messi
   riprende(c) { c.tp = null; c.tre = null; c.ku = 0; this.aggancia(c, 2); c.kr = c.pk; c.latP = c.lat; c.latV = 0; c.latT = 0; c.gs = clamp(-(c.st || 0), -c.gm, c.gm); c.rientro = Math.abs(c.lat) > 0.8; c.hx = Math.sin(c.yaw); c.hz = Math.cos(c.yaw); },
   // la riga da tenere va verso latT: di lato si accelera e si rallenta piano (am, m/s²), e mai più in fretta di quanto l'auto avanza (pend)
@@ -54,9 +69,20 @@ export const GUIDATORE = {
     const e = latT - c.latP, v = Math.abs(c.v), vm = Math.min(pend * v, 2.6), a = Math.abs(e); if (a < 0.002 && Math.abs(c.latV) < 0.01) { c.latV = 0; return; }
     const vd = Math.min(vm, Math.sqrt(1.4 * am * a), a * 3) * (e < 0 ? -1 : 1), da = am * dt; c.latV = clamp(c.latV + clamp(vd - c.latV, -da * 1.6, da * 1.6), -vm, vm); c.latP += c.latV * dt;
   },
+  // nessuno passa attraverso nessuno (gt72): se il prossimo passo porta la mia sagoma dentro quella di un'altra auto si frena, e a passo d'uomo ci si
+  // ferma. Si può sempre andare dove ci si stacca. false: fermo qui
+  scansa(c, dt) {
+    const V = c.vicini, k = c.v < 0 ? -1 : 1, d = Math.max(0.12, Math.abs(c.v) * 0.12) * k, y = c.yaw - d * Math.tan(c.gs) / c.wb, x = c.x + Math.sin((c.yaw + y) / 2) * d, z = c.z + Math.cos((c.yaw + y) / 2) * d;
+    for (const b of V) {
+      if (b.dead || b.fly) continue; const s = stacca(c, x, z, y, b); if (s > 0.03 || s > stacca(c, c.x, c.z, c.yaw, b) - 0.002) continue;
+      if (Math.abs(c.v) > 1.6) { c.v -= k * 9 * dt; continue; }   // non ci si pianta di colpo
+      c.v = 0; c.ap = 0; if (k > 0) { c.urta = b; c.urtaT = this.t; } else c.back = 0; return false;
+    }
+    return true;
+  },
   // ---- un passo: sterza, avanza, e guarda dove è arrivato
   muovi(c, dt) {
-    const v = c.v, ds = v * dt, dir = v < 0 ? -1 : 1, av = v < 0 ? -v : v; let fx = c.hx, fz = c.hz;
+    const vic = c.vicini.length > 0 && !this.scansa(c, dt), v = vic ? 0 : c.v, ds = v * dt, dir = v < 0 ? -1 : 1, av = v < 0 ? -v : v; let fx = c.hx, fz = c.hz;
     if (av > 0.02) {
       const si = fz * c.ptx - fx * c.ptz, co = fx * c.ptx + fz * c.ptz, th = Math.atan2(si, co);   // quanto è girato a destra della strada
       this.ahead(c, dir > 0 ? av * 0.1 : 0, w, 0); const kq = w.k / clamp(1 - w.k * c.lat, 0.5, 1.6); c.kr = dir > 0 ? c.kr + (kq - c.kr) * Math.min(1, ds / c.bd) : kq;   // a sterzare è l'asse dietro, che ci arriva dopo il centro dell'auto: se no si taglia in dentro
