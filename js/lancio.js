@@ -12,6 +12,10 @@ const P = {
   giu: { S: [0.42, -1, -0.46, 0.60, -1, -0.24, 0.13, -1, -0.04, 0.09, -1, -0.24, 1.0], sc: 0.12, te: 0.42 },
   largo: { S: [1, 0.30, 0.06, 0.72, 0.85, 0.34, 0.56, -1, 0.10, 0.34, -1, -0.30, 0.5], sc: 0.12, te: 0.55 },
   stacco: { S: [0.95, 0.42, 0.26, 0.62, 0.72, 0.62, 0.24, -0.86, 0.62, 0.12, -1, -0.42, 0.4], D: [1, 0.18, 0.05, 0.75, 0.55, 0.7, 0.26, -1, -0.10, 0.14, -0.86, -0.70, 0.7], sc: 0.05, te: 0.12 },
+  // (gt71) tuta alare: braccia aperte e tese, gambe larghe, punte dei piedi; in picchiata le ali si stringono, tirando si scava il petto e le mani vanno avanti e giù
+  ala: { S: [1, -0.20, -0.05, 1, -0.33, 0.03, 0.44, -1, -0.05, 0.40, -1, -0.10, 1.15], sc: 0.16, te: 0.62 },
+  alaGiu: { S: [0.80, -0.86, -0.12, 0.74, -1, -0.03, 0.27, -1, -0.03, 0.25, -1, -0.10, 1.25], sc: 0.05, te: 0.50 },
+  alaSu: { S: [1, 0.02, 0.10, 1, -0.10, 0.34, 0.50, -1, 0.14, 0.44, -1, 0.02, 0.95], sc: 0.02, te: 0.72 },
   apre: { S: [0.72, 0.95, 0.05, 0.12, 1, 0.30, 0.34, -1, -0.12, 0.18, -0.9, -0.55, 0.8], D: [0.62, -0.62, -0.62, 0.05, -0.92, 0.12, 0.34, -1, -0.12, 0.18, -0.9, -0.55, 0.8], sc: 0.34, te: 0.2 },   // la destra alla maniglia sul fianco, l'altra davanti alla testa a fare pari
   seduto: { S: [0.7, -0.5, 0.2, 0.3, 0.4, 0.8, 0.17, -0.88, 0.50, 0.10, -1, -0.20, 0.42], D: [0.7, -0.5, 0.2, 0.3, 0.4, 0.8, 0.15, -0.94, 0.40, 0.12, -1, -0.30, 0.5], sc: 0, te: -0.10 },
   piedi: { S: [0.8, -0.55, 0.3, 0.55, -0.1, 0.9, 0.14, -1, 0.30, 0.06, -1, -0.20, 0.06], D: [0.8, -0.55, 0.3, 0.55, -0.1, 0.9, 0.12, -1, 0.14, 0.07, -1, -0.34, 0.16], sc: 0, te: -0.15 },
@@ -37,6 +41,7 @@ export class Corpo {
     // ---- che posa: pesi continui
     const S0 = P.stacco; for (let i = 0; i < 13; i++) { o.S[i] = S0.S[i]; o.D[i] = S0.D[i]; } o.sc = S0.sc; o.te = S0.te;
     const arco = Math.min(sst(4, 17, v), sst(0.12, 0.95, V.t)); mesci(o, P.arco, arco); mesci(o, P.giu, sst(0.05, 1, -br) * arco); mesci(o, P.largo, sst(0.05, 1, br) * arco * (V.fase ? 1 - e : 1));
+    const T7 = V.ali && V.ali.vis > 0 && V.stato === 'vola' ? V.ali : null, al = T7 ? sst(0, 1, T7.vis) : 0; if (al > 0) { mesci(o, P.ala, al); mesci(o, P.alaGiu, al * sst(0.05, 1, -T7.tira)); mesci(o, P.alaSu, al * sst(0.05, 1, T7.tira)); }   // (gt71)
     const pr = V.fase ? 1 : 0, mano = V.fase ? sst(0, 0.26, V.ta) * (1 - sst(0.36, 0.8, V.ta)) : 0; mesci(o, P.apre, mano); if (mano > 0) o.D[5] += 1.3 * Math.sin(Math.PI * mano) * (1 - 0.4 * mano);   // la mano ci arriva passando davanti al petto: il gomito non si ribalta mai
     const sed = pr * sst(0.42, 1.25, V.ta); mesci(o, P.seduto, sed);
     // vicino a terra, piano: gambe sotto. Coi piedi pronti anche chi salta da pochi metri senza aprire
@@ -44,20 +49,25 @@ export class Corpo {
     if (V.stato === 'molle') mesci(o, P.molle, sst(0, 0.35, V.ts)); const st = V.stato === 'schianto', aq = V.stato === 'acqua'; let bal = 0; if (st || aq) { this.ts += dt; const u = this.ts; bal = st ? Math.max(0, Math.sin(clamp(u / 0.52, 0, 1) * Math.PI)) * clamp((V.urto - 14) / 60, 0, 0.55) : 0; mesci(o, P.molle, 0.6 * sst(0.04, 0.2, u) * (1 - sst(0.3, 0.55, u))); mesci(o, P.terra, Math.max(1 - sst(0.05, 0.2, u), sst(0.36, 0.6, u)) * sst(0, 0.05, u)); }
     const su = st ? V.su : 0, s1 = sst(0, 0.38, su), s2 = sst(0.36, 0.72, su), s3 = sst(0.70, 1, su); if (su > 0) { mesci(o, P.carponi, s1); mesci(o, P.ginocchio, s2); mesci(o, P.ritto, s3); }
     // virata: il braccio e il ginocchio di dentro scendono nel vento, quelli di fuori si alzano; l'aria fa tremare le estremità, e le tiene vive un dondolio lento
-    const g = arco * (1 - sed) * (st || aq ? 0 : 1), kv = clamp(k, -1, 1) * g, tr = aria * (1 - 0.6 * e) * 0.030, len = 0.055 * g;
+    const g = arco * (1 - sed) * (st || aq ? 0 : 1) * (1 - 0.88 * al), kv = clamp(k, -1, 1) * g, tr = aria * (1 - 0.6 * e) * 0.030, len = 0.055 * g;
     for (const [q, s] of [[o.S, 1], [o.D, -1]]) {
       const f = kv * s, a = T * (s > 0 ? 1 : 1.07) + (s > 0 ? 0 : 2.1); q[1] += 0.10 * f; q[2] -= 0.30 * f; q[5] -= 0.34 * f; q[8] -= 0.16 * f; q[11] -= 0.22 * f; q[6] += 0.05 * Math.abs(f);
       q[2] += tr * 0.5 * Math.sin(a * 61) + len * Math.sin(a * 2.3); q[5] += tr * Math.sin(a * 83 + 1) + len * Math.sin(a * 1.9 + 1); q[3] += tr * Math.sin(a * 71) + len * 0.8 * Math.sin(a * 1.3 + 2); q[8] += tr * 0.4 * Math.sin(a * 57 + 3) + len * 0.7 * Math.sin(a * 1.6 + 4); q[11] += tr * 1.3 * Math.sin(a * 78 + 2) + len * Math.sin(a * 2.1 + 5); q[9] += tr * Math.sin(a * 67 + 4) + len * 0.6 * Math.sin(a * 1.1);
+    }
+    if (al > 0) {   // ali aperte: la mano di dentro scende e quella di fuori sale, le punte tremano; in stallo braccia e gambe cedono a scatti
+      const f = clamp(T7.phi, -1.2, 1.2) * al, m = T7.st * al, S = o.S, D = o.D, n = Math.sin(T * 13.1) * 0.5 + Math.sin(T * 7.7 + 1) * 0.5; S[2] -= 0.13 * f; D[2] += 0.13 * f; S[5] -= 0.20 * f; D[5] += 0.20 * f; S[1] += 0.10 * f; D[1] -= 0.10 * f; S[8] += 0.07 * f; D[8] -= 0.07 * f;
+      S[2] += m * (0.20 * n + 0.10); D[2] += m * (0.10 - 0.24 * n); S[5] += m * 0.34 * n; D[5] -= m * 0.30 * n; S[8] += m * 0.16 * n; D[8] -= m * 0.18 * n; const l = 0.022 * al * Math.sin(T * 1.7); S[2] += l; D[2] += l * 0.7; S[4] += 0.02 * al * Math.sin(T * 2.3 + 1); D[4] += 0.02 * al * Math.sin(T * 2.1);
     }
     // ---- assetto del corpo: la pancia va incontro all'aria. Appena fuori da un aereo il vento viene da davanti (si sta quasi dritti), poi da sotto;
     // in picchiata si scende di testa. Aperta la vela le spalle si fermano e le gambe tirano avanti e indietro come un pendolo, fino a calmarsi
     let tp, w, z; if (V.stato === 'molle') { this.gv += (1.5 * sst(3, 14, v) - this.gv) * Math.min(1, dt); this.pt += this.gv * dt; this.vt = 0; tp = this.pt; w = 0; z = 1; }
     else if (st || aq) { tp = Math.PI / 2 + (st ? V.pend : 0); if (su > 0) { tp += (1.40 - tp) * s1; tp += (0.42 - tp) * s2; tp += (0.10 - tp) * s3; } w = 26; z = 1; }
     else if (V.fase && V.ta > 0.4) { tp = V.pit * 0.55 - 0.10 * this.pz; w = 4.6 + 2 * e; z = 0.3 + 0.35 * sst(1.6, 4, V.ta); }
-    else { const f = Math.atan2(giu, Math.max(0.01, av)), c = 1.5 + 0.92 * Math.max(0, -br) - 0.16 * Math.max(0, br); tp = 0.16 + (clamp(f, -0.2, 1.7) - 0.16) * sst(3, 13, v); tp += (c - tp) * sst(10, 34, giu); tp += (0.12 - tp) * this.pz; w = 4.4; z = 0.85; }
+    else { const f = Math.atan2(giu, Math.max(0.01, av)), c = 1.5 + 0.92 * Math.max(0, -br) - 0.16 * Math.max(0, br); tp = 0.16 + (clamp(f, -0.2, 1.7) - 0.16) * sst(3, 13, v); tp += (c - tp) * sst(10, 34, giu); tp += (0.12 - tp) * this.pz; w = 4.4; z = 0.85;
+      if (al > 0) { const q = 1.571 + clamp(T7.gam - 0.20 - 0.24 * T7.tira + 0.30 * T7.st, -0.7, 1.25); tp += (1.5 + (q - 1.5) * sst(5, 24, Math.hypot(V.vx, V.vz)) - tp) * al; w = 4.4 + 2.2 * al; } }   // (gt71) il muso va dove va la traiettoria, con l'incidenza delle ali: tirando si alza prima lui
     const G = Math.PI * 2; if (st || aq || V.fase) { while (this.pt - tp > Math.PI) this.pt -= G; while (this.pt - tp < -Math.PI) this.pt += G; }
     if (w) { const n = Math.max(1, Math.ceil(dt / 0.017)), h = dt / n; for (let i = 0; i < n; i++) { this.vt += (w * w * (tp - this.pt) - 2 * z * w * this.vt) * h; this.pt += this.vt * h; } if (!st && !aq && V.fase) { this.pt = clamp(this.pt, -1.1, 2.4); } }
-    const tw = st || aq ? 0 : kv * 0.55 * (1 - e) + (V.stato === 'molle' ? 0.5 * Math.sin(V.ts * 1.7) : 0.05 * g * Math.sin(T * 1.7)); this.tw += (tw - this.tw) * Math.min(1, dt * 6); this.rz += (V.roll * (st || aq ? 0 : 1) - this.rz) * Math.min(1, dt * 5);
+    const tw = st || aq ? 0 : kv * 0.55 * (1 - e) + (V.stato === 'molle' ? 0.5 * Math.sin(V.ts * 1.7) : 0.05 * g * Math.sin(T * 1.7)); this.tw += (tw - this.tw) * Math.min(1, dt * 6); this.rz += (V.roll * (st || aq ? 0 : 1) + (al > 0 ? (T7.phi + 0.16 * T7.st * Math.sin(T * 5.3)) * al : 0) - this.rz) * Math.min(1, dt * (5 + 9 * al));
     const H = W[BI.hips]; qmul(Q1, qax(0, 0, 1, this.rz), qax(1, 0, 0, this.pt)); qmul(H, Q1, qax(0, 1, 0, this.tw));
     // ---- schiena e testa: la testa guarda dove guarda il giocatore, fin dove arriva il collo
     const sc = o.sc, lib = (st && !su) || aq || V.stato === 'molle' ? 0 : 1, my = clamp(V.guarda, -1.15, 1.15) * 0.75 * lib + (st ? 1.0 * (1 - s1) : 0), mp = clamp(-V.alzo * 0.35, -0.3, 0.3) * lib; this.sy += (my - this.sy) * Math.min(1, dt * 5); this.sp += (mp - this.sp) * Math.min(1, dt * 5);
