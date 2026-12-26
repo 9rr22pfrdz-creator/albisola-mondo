@@ -1,6 +1,6 @@
 // Il peso negli urti (gt63): la scocca che balla sulle molle dopo una botta (la mia auto, quelle spinte, il traffico) e la spinta
 // della camera, che va dove andava l'auto e torna con un paio di oscillazioni. Sotto i 4 m/s di colpo la camera non si muove.
-import { urtato } from './ribalta.js?v=gt70';
+import { urtato } from './ribalta.js?v=gt72';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // veicolo libero (js/bodies.js): cambio di velocità (dx, dz) nel mondo → beccheggio b.bp e rollio b.br (rad) che si smorzano da soli
 export function sussulta(b, dx, dz, peso = 1) {   // peso: quanto conta per ribaltarsi (gt72)
