@@ -122,7 +122,8 @@ export const CORSIE = {
     const X = new Float32Array(n), Z = new Float32Array(n), S = new Float32Array(n), TX = new Float32Array(n), TZ = new Float32Array(n), len = C.W - C.p0 - C.p1;
     this.corsia(A, e, 0, _a); this.corsia(B, B.c0, 0, _b); const ax = _a.tx, az = _a.tz, bx = _b.tx, bz = _b.tz, cr = bz * ax - bx * az;   // cr > 0: B piega a destra
     let km = 0; for (let i = 0; i < C.n; i++) km = Math.max(km, Math.abs(C.K[i])); andature(C, C.h, 2.9);
-    T = { id: this.nT++, A, B, n: this.nodes[A.b], C, p0: C.p0, p1: C.p1, X, Z, S, TX, TZ, len, ya: 0, y0: _a.y, y1: _b.y, yb: 0, v: clamp(Math.sqrt(2.9 / Math.max(km, 0.003)), 2.4, 99), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0 };
+    T = { id: this.nT++, A, B, n: this.nodes[A.b], C, p0: C.p0, p1: C.p1, X, Z, S, TX, TZ, len, ya: 0, y0: _a.y, y1: _b.y, yb: 0, v: clamp(Math.sqrt(2.9 / Math.max(km, 0.003)), 2.4, 99), dir: cr > 0.35 ? 1 : cr < -0.35 ? -1 : 0, vm: 11 };
+    let t = 0; for (let u = -1; u <= 9; u++) t += 0.1 / Math.min(11, this.tcap(T, len * u / 10)); T.vm = Math.min(11, 1.1 / t);   // velocità media con cui la si fa
     T.ya = C.p0 ? this.corsia(A, e - C.p0, 0, _p).y : T.y0; T.yb = C.p1 ? this.corsia(B, B.c0 + C.p1, 0, _p).y : T.y1;
     for (let i = 0; i < n; i++) { this.tpos(T, len * i / 8, 0, _p); X[i] = _p.x; Z[i] = _p.z; TX[i] = _p.tx; TZ[i] = _p.tz; S[i] = len * i / 8; }   // nove punti, per chi vuole sapere solo dove passa
     this.turns.set(key, T); return T;
