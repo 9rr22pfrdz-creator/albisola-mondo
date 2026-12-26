@@ -84,10 +84,11 @@ void main() {
   vec3 c = cT[0]; float ve = T(B.r), bo = T(B.g), ca = T(B.b) * (1.0 - bo); c = mix(c, cT[1], T(pz)); vec3 v = mix(cT[2], cT[4], ca); v = mix(v, cT[3], bo);
   c = mix(c, v, max(ve, bo)); c = mix(c, cT[5], T(A.b));
   // rilievo: luce calda da nord-ovest, ombra fredda; in piano resta una sfumatura appena
-  float su = max(l, 0.0), gi = max(-l, 0.0); c = mix(c, c * vec3(1.0, 1.02, 1.0) + 0.06, su * 1.5); c *= 1.0 - gi * vec3(1.02, 0.86, 0.72);
+  float su = max(l, 0.0), gi = max(-l, 0.0); c = mix(c, c * vec3(1.0, 1.02, 1.0) + 0.06, su * 1.5); c *= 1.0 - gi * vec3(0.88, 0.74, 0.62);
   c += (ve * 0.045) * (smoothstep(30.0, 420.0, vY) - 0.35);
   // acqua: due fasce di bassifondi col bordo morbido, poi il largo
-  float f = C.b; vec3 w = mix(cT[7], cT[6], clamp(1.0 - f * 1.5, 0.0, 1.0)); float mb = max(0.012, vM * 0.0012); w = mix(w, cT[8], smoothstep(0.5 - mb, 0.5 + mb, f) * 0.62); w = mix(w, cT[8] * 1.05, smoothstep(0.78 - mb, 0.78 + mb, f) * 0.34);
+  float f = C.b; vec3 w = mix(cT[7], cT[6], clamp(1.0 - f * 1.5, 0.0, 1.0)); w = mix(w, cT[8], smoothstep(0.35, 1.0, sin(vP.x * 0.0021 - vP.y * 0.0034 + 1.3 * sin(vP.x * 0.0009 + vP.y * 0.0013))) * 0.10);   // larghe strisce appena più chiare: il largo non è una tinta sola
+  float mb = max(0.045, vM * 0.0012); w = mix(w, cT[8], smoothstep(0.5 - mb, 0.5 + mb, f) * 0.62); w = mix(w, cT[8] * 1.05, smoothstep(0.78 - mb, 0.78 + mb, f) * 0.34);
   float ma = T(A.r), fi = T(A.g) * (1.0 - ma);
   float riva = (1.0 - smoothstep(0.7 * m, 0.7 * m + max(1.0, vM), abs(A.r))) * (1.0 - T(A.b + 6.0)); 
   c = mix(c, cT[9], fi); c = mix(c, w, ma); c = mix(c, c * 0.86, riva * 0.8 * clamp(1.6 - vM * 0.25, 0.0, 1.0));
@@ -154,10 +155,10 @@ const DISCO_F = `precision highp float; in vec2 vU; out vec4 col; uniform sample
 
 const rgb = (h) => new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255);
 export const COLORI = {
-  suolo: { terra: 0xb9bfc8, piazza: 0xc6cad2, prato: 0xa3c9a8, bosco: 0x84b597, campi: 0xbccaa0, sabbia: 0xe4d6a6, largo: 0x409eba, sotto: 0x4aa7c2, basso: 0x80c8da, fiume: 0x54abc5 },
+  suolo: { terra: 0xc0c4cc, piazza: 0xcccfd6, prato: 0xa3c9a8, bosco: 0x84b597, campi: 0xbccaa0, sabbia: 0xe4d6a6, largo: 0x44a1bd, sotto: 0x4faac5, basso: 0x80c8da, fiume: 0x54abc5 },
   vie: { comune: 0xe4e4eb, minore: 0xd8d9e1, sterrata: 0xd5cfc0, chiara: 0xebead9, gialla: 0xe6d6a0, orlo: 0x7d869c },
   // parete e tetto: normale, dove si entra, acceso, scelto, molo, pilone
-  palazzi: [0xa3b4cd, 0xb7c7dd, 0x7a90b5, 0x90a6c8, 0x5f7fd0, 0x7f9ee6, 0xe8eefc, 0xffffff, 0xa9adb8, 0xc3c6cf, 0xb3b6c2, 0xc9ccd6],
+  palazzi: [0xa6b6cd, 0xbac9dd, 0x7a90b4, 0x90a6c7, 0x5f7fd0, 0x7f9ee6, 0xe8eefc, 0xffffff, 0xa9adb8, 0xc3c6cf, 0xb3b6c2, 0xc9ccd6],
   percorso: 0x8a3ffc,
 };
 
