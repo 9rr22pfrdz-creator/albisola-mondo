@@ -14,7 +14,7 @@ import { fmtDist } from './nav.js?v=gt72';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), euro = (v) => Math.round(v).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 const testo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const tempo = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1).replace('.', ','); };
-const SMAX = 6, KZ = 0.62;   // ingrandimento massimo; di quanto si accorciano le distanze in profondità quando è inclinata
+const SMAX = 6, KZ = 0.52;   // ingrandimento massimo; di quanto si accorciano le distanze in profondità quando è inclinata
 
 // ---------------- categorie, nell'ordine della colonna. Missioni e Obiettivi non hanno ancora posti: una categoria vuota non si mostra
 const CAT = [
@@ -330,12 +330,12 @@ export class Mappone {
   ascolta() {
     const el = this.el, $ = this.$, cv = $.c, T = this.ptrs, di = (e) => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }, tipoP = (e) => { const m = e.pointerType === 'touch' ? 2 : 0; if (this.H.CMD().pad) { if (e.type === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return 1; this.H.padVia(m); } if (this.m !== m) this.modo(m); return m; };   // chi prende in mano il mouse, o tocca, lascia il controller
     addEventListener('keyup', (e) => { this.K[e.code] = false; if (/^Arrow/.test(e.code)) this.fr = ''; }); addEventListener('blur', () => { this.K = {}; this.fr = ''; }); addEventListener('resize', () => { if (this.open) { this.misura(); this.menu(); this.posa(); this.sig = ''; this.sch = null; } });
-    let due = null, mosso = 0, ult = [0, 0, 0];
-    cv.addEventListener('pointerdown', (e) => {
-      if (e.button > 0) return; const m = tipoP(e), p = di(e); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* dito già alzato */ } T.set(e.pointerId, p); this.va = this.ine = this.zm = null; if (T.size === 1) { mosso = 0; ult = [0, 0, e.timeStamp]; } if (m === 0) this.muovi(...p);
-      if (T.size === 2) { const [a, b] = [...T.values()]; due = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: a.slice(), b: b.slice(), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, modo: '' }; mosso = 99; }
-    });
-    cv.addEventListener('pointermove', (e) => {
+    let due = null, mosso = 0, ult = [0, 0, 0], carta = false; const prendi = (id) => { try { cv.setPointerCapture(id); } catch (x) { /* dito già alzato */ } };
+    const giu = (e) => {
+      const su = e.currentTarget !== cv; if (e.button > 0 || (su && e.pointerType !== 'touch')) return; const m = tipoP(e), p = di(e); T.set(e.pointerId, p); if (!su) prendi(e.pointerId); if (T.size === 1) carta = su;   // un dito sulla scheda: il tocco resta al pulsante, il trascinamento e il pizzico sono della mappa
+      this.va = this.ine = this.zm = null; if (T.size === 1) { mosso = 0; ult = [0, 0, e.timeStamp]; } if (m === 0) this.muovi(...p);
+      if (T.size === 2) { const [a, b] = [...T.values()]; due = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: a.slice(), b: b.slice(), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, modo: '' }; mosso = 99; for (const id of T.keys()) prendi(id); }
+    }, sposta = (e) => {
       const p = di(e), o = T.get(e.pointerId); if (!o) { if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) { tipoP(e); if (this.m === 0) this.muovi(...p); } return; } T.set(e.pointerId, p); const dx = p[0] - o[0], dy = p[1] - o[1];
       if (T.size === 2 && due) {
         const [a, b] = [...T.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, ya = a[1] - due.a[1], yb = b[1] - due.b[1];
@@ -344,14 +344,14 @@ export class Mappone {
         this.M3.zoom(this, this.W, this.Ht, clamp(this.s * d / due.d, this.smin, SMAX) / this.s, x, y); this.sposta(x - due.x, y - due.y); due.d = d; due.x = x; due.y = y; return;
       }
       if (T.size > 1) return; mosso += Math.abs(dx) + Math.abs(dy); if (mosso < (this.m === 2 ? 9 : 4)) { this.scarto = [(this.scarto ? this.scarto[0] : 0) + dx, (this.scarto ? this.scarto[1] : 0) + dy]; return; }
-      const s = this.scarto || [0, 0]; this.scarto = null; if (this.m === 2 && this.P.ap && this.W < 1000) this.chiudiMenu(); this.M3.trascina(this, this.W, this.Ht, o[0] - s[0], o[1] - s[1], p[0], p[1]); this.dV = true; if (this.m === 0) { this.cx = p[0]; this.cy = p[1]; this.foc = null; }
+      if (carta) { carta = false; prendi(e.pointerId); } const s = this.scarto || [0, 0]; this.scarto = null; if (this.m === 2 && this.P.ap && this.W < 1000) this.chiudiMenu(); this.M3.trascina(this, this.W, this.Ht, o[0] - s[0], o[1] - s[1], p[0], p[1]); this.dV = true; if (this.m === 0) { this.cx = p[0]; this.cy = p[1]; this.foc = null; }
       const dt = Math.max(1, e.timeStamp - ult[2]) / 1000, k = Math.min(1, dt / 0.05); ult = [ult[0] + (dx / dt - ult[0]) * k, ult[1] + (dy / dt - ult[1]) * k, e.timeStamp];
-    });
+    };
     const via = (e) => {
       if (!T.has(e.pointerId)) return; T.delete(e.pointerId); this.scarto = null; if (T.size) { due = null; ult = [0, 0, e.timeStamp]; return; } due = null; if (e.type === 'pointercancel') return;
-      const p = di(e); if (mosso < (this.m === 2 ? 9 : 4)) { this.tocco(...p); return; } if (mosso !== 99 && e.timeStamp - ult[2] < 70 && Math.hypot(ult[0], ult[1]) > 120) { const k = Math.min(1, 2600 / Math.hypot(ult[0], ult[1])); this.ine = { vx: ult[0] * k, vy: ult[1] * k }; }
+      const p = di(e); if (mosso < (this.m === 2 ? 9 : 4)) { if (!carta) this.tocco(...p); return; } if (mosso !== 99 && e.timeStamp - ult[2] < 70 && Math.hypot(ult[0], ult[1]) > 120) { const k = Math.min(1, 2600 / Math.hypot(ult[0], ult[1])); this.ine = { vx: ult[0] * k, vy: ult[1] * k }; }
     };
-    cv.addEventListener('pointerup', via); cv.addEventListener('pointercancel', via); cv.addEventListener('contextmenu', (e) => e.preventDefault());
+    for (const b of [cv, $.sch]) { b.addEventListener('pointerdown', giu); b.addEventListener('pointermove', sposta); } el.addEventListener('pointerup', via); el.addEventListener('pointercancel', via); cv.addEventListener('contextmenu', (e) => e.preventDefault());
     el.addEventListener('wheel', (e) => { if (e.target.closest('#mapVoci')) return; e.preventDefault(); tipoP(e); const p = di(e); this.foc = null; this.zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.009 : 0.0022)), ...p); }, { passive: false });
     // il mouse sopra un pannello non sta sulla mappa
     cv.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') { this.su = false; this.dP = true; if (this.m === 0 && !this.foc) [this.cx, this.cy] = di(e); } }); cv.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { this.su = true; this.dP = true; } });
