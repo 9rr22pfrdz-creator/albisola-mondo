@@ -417,6 +417,7 @@ export class Traffic {
       const ind = call ? 0.9 : Math.random(), vf = (0.96 + 0.15 * ind) * (V.old ? 0.94 : 1) * (V.big ? 0.9 : 1);   // ind: indole, da prudente (0) a svelto (1), senza esagerare
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
+        bici: false, lento: false, vtop: 0, dest: null, park: false, zitta: false, beacon: false, evita: null, keep: false, keepT: 0, lost: false, nodo: 0, lasc: 0, dleft: 0, fer: false, gp: 0, vlp: 0, ovQ: 0, rv: 0, rt: 0, rvt: 0, tp: null, larga: 0,   // (gt72) tutti i campi fin dalla nascita: le auto hanno la stessa forma e il codice resta veloce
         res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, ovG: false, ovW: false, ovI: false, ovD: 0, ovA: 1, strB: null, strR: null, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
@@ -957,7 +958,9 @@ export class Traffic {
     // --- chi ho davanti
     const look = clamp(c.v * 1.6 + c.v * c.v / 5 + 9, 12, 140);   // tanto lontano quanto serve per fermarsi con calma (gt72)
     if (c.skip && (c.skipT -= dt) <= 0) c.skip = null;
-    this.lead(c, look);
+    // se chi ho davanti è lontano si guarda un fotogramma sì e uno no, e in mezzo si tiene il conto della distanza (gt72)
+    if ((this.nf + c.id) & 1 && c.gp > 14 + c.v * 1.3) { this._gap = c.gp - (c.v - c.vlp) * dt; this._vl = c.vlp; this._who = c.who; } else this.lead(c, look);
+    c.gp = this._gap; c.vlp = this._vl;
     // stallo: due auto (o un giro di auto) che si aspettano a vicenda. Passa per prima quella col numero più basso
     if (this._who && this._who.npc && this._gap < 4) {
       let q = this._who, low = c.id, loop = false;
