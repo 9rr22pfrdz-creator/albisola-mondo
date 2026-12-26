@@ -136,8 +136,8 @@ export class Campi {
     const r = [...B.xz(a0, c0), ...B.xz(a1, c0), ...B.xz(a1, c1), ...B.xz(a0, c1)], bb = [Math.min(r[0], r[2], r[4], r[6]), Math.min(r[1], r[3], r[5], r[7]), Math.max(r[0], r[2], r[4], r[6]), Math.max(r[1], r[3], r[5], r[7])];
     this.urto({ r, bb, y0, y1 }, ...bb);
   }
-  piano(k, r, top) {   // piano che si calpesta, nella stessa tabella dei moli
-    const W = this.world, X = r.filter((_, i) => i % 2 === 0), Z = r.filter((_, i) => i % 2), pr = { r, top, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }; if (!W.pierK) W.pierK = new Map();
+  piano(k, r, top) {   // piano che si calpesta, nella stessa tabella dei moli; finto: il tetto attorno alla piazzola, tutto alla stessa quota per chi va a piedi, che chi vola non conta (gt71)
+    const W = this.world, X = r.filter((_, i) => i % 2 === 0), Z = r.filter((_, i) => i % 2), pr = { r, top, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z), finto: k === 'tetto' }; if (!W.pierK) W.pierK = new Map();
     for (let i = Math.floor((pr.x0 - W.x0) / W.TILE); i <= Math.floor((pr.x1 - W.x0) / W.TILE); i++) for (let j = Math.floor((pr.z0 - W.z0) / W.TILE); j <= Math.floor((pr.z1 - W.z0) / W.TILE); j++) { const q = i + '_' + j; if (!W.pierK.has(q)) W.pierK.set(q, new Map()); W.pierK.get(q).set(k + pr.x0 + ',' + pr.z0, pr); }
   }
   ingombri(c) {

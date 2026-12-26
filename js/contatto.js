@@ -36,7 +36,14 @@ function avanti(s, max) {   // al più max triangoli, da dove si era rimasti
   }
   s.fatti = fin; return s;
 }
-function diGeo(g, max = 1e9) { let s = INDICI.get(g); const p = g.attributes.position; if (!s) { if (!p || !p.array) return null; s = indice(p.array, g.index ? g.index.array : null, g.index ? g.index.count : p.count, max); s.g = g; INDICI.set(g, s); } else if (s.fatti < s.nb) avanti(s, max); return s; }
+// g: una geometria già al suo posto nel mondo, o una mesh di un gruppo spostato (le officine): se ne fa una copia dov'è disegnata
+function diGeo(g, max = 1e9) { let s = INDICI.get(g); const o = g; if (g.isMesh) g = g.geometry; const p = g.attributes.position; if (!s) { if (!p || !p.array) return null; s = indice(o === g ? p.array : spostati(p, o.matrixWorld.elements), g.index ? g.index.array : null, g.index ? g.index.count : p.count, max); s.g = g; INDICI.set(o, s); } else if (s.fatti < s.nb) avanti(s, max); return s; }
+
+function spostati(p, m) { const P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); P[i * 3] = m[0] * x + m[4] * y + m[8] * z + m[12]; P[i * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; P[i * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; } return P; }
+const FERMA = (m) => { for (let i = 0; i < 16; i++) if (Math.abs(m[i] - (i % 5 ? 0 : 1)) > 1e-6) return false; return true; };
+// i triangoli sciolti di un modello disegnato a istanze (barche, ombrelloni, semafori): una volta per modello
+const SCIOLTI = new WeakMap();
+function sciolti(g) { let s = SCIOLTI.get(g); if (s) return s; const p = g.attributes.position, I = g.index, n = I ? I.count : p.count, P = new Float32Array(n * 3); let r = 0; for (let i = 0; i < n; i++) { const v = I ? I.getX(i) : i, o = i * 3; P[o] = p.getX(v); P[o + 1] = p.getY(v); P[o + 2] = p.getZ(v); r = Math.max(r, Math.hypot(P[o], P[o + 1], P[o + 2])); } SCIOLTI.set(g, s = { P, n: n / 3, r }); return s; }
 
 // ---- cosa è solido in un riquadro, per regola: tutto quello che si disegna in volume. Non lo sono il terreno (c'è la sua quota), quello che ci sta
 // steso sopra (segni, marciapiedi, pavimenti, acqua) e le luci; alberi, auto e arredo vanno oggetto per oggetto
@@ -47,7 +54,7 @@ function eSolido(o, t, w) {
 }
 // si guarda mentre si vola basso, una mesh per volta (prepara), così chi arriva sul centro non trova tutto da fare in un colpo
 function solidi(t, w) {
-  if (t.solidi) return t.solidi; const L = []; L.fusi = []; t.solidi = L; const giu = (o) => { if (o.name === 'arredo') { if (o.userData.fuso) L.fusi.push(o.userData.fuso); return; } if (eSolido(o, t, w)) L.push(o.geometry); for (const c of o.children) giu(c); }; giu(t.group); return L;
+  if (t.solidi) return t.solidi; const L = []; L.fusi = []; t.solidi = L; const giu = (o) => { if (o.name === 'arredo') { if (o.userData.fuso) L.fusi.push(o.userData.fuso); return; } if (eSolido(o, t, w)) { o.updateWorldMatrix(true, false); L.push(FERMA(o.matrixWorld.elements) ? o.geometry : o); } for (const c of o.children) giu(c); }; giu(t.group); return L;
 }
 const fili = (f) => f._fili || (f._fili = indice(f.P, null, f.tesi || 0));   // i cavi tesi stanno in testa alla mesh dell'arredo
 
@@ -88,13 +95,20 @@ function raccogli(w, Z, R, x, y, z, vx, vy, vz) {
   if (w.fac && w.fac.posti) for (const [r, s] of w.fac.posti) if (s[1] && r.g) mesh(Z, r.g._ind || (r.g._ind = indice(r.g.p, r.g.i, r.g.i.length)), 0);   // balconi veri, quelli montati attorno alla camera
   if (w.solidiVari) for (const g of w.solidiVari()) mesh(Z, diGeo(g), 0);   // hangar, torri, piazzole
   // alberi e auto in sosta, dagli ingombri
+  if (w.corpi) for (const q of w.corpi) q.corpi(Z.x0, Z.z0, Z.x1, Z.z1, (c, im, i) => istanza(Z, c, im, i));   // barche e semafori
   NEAR.length = 0; w.nearColliders(x + fx / 2, z + fz / 2, Math.max(Z.x1 - Z.x0, Z.z1 - Z.z0) / 2, NEAR);
   for (const c of NEAR) {
     const b = c.b; if (!b || b.dead || c.veh) continue;
     if (b.car) { if (b.item && b.item._c1 === c && b.item._y !== undefined && w.formaVeicolo) {   // senza quota: il suo riquadro si sta ancora montando, si rifà tutto appena è pronto
       const it = b.item, L = w.formaVeicolo(it._v); if (L) { const o = oggetto(Z, 3, it[0], it._y, it._y + 4, it[1], L.r); o.c = b; o.a = L; o.y = it._y; o.yaw = it[2]; o.p = it._p || 0; o.ro = it._r || 0; } } continue; }
-    const p = b.parts && b.parts[0]; if (p && p[0].isInstancedMesh && p[0].name === 'alberi' && w.formaAlbero) { const s = p[0].instanceColor.array[p[1] * 3], A = w.formaAlbero(s), M = p[0].instanceMatrix.array, q = p[1] * 16, sx = Math.hypot(M[q], M[q + 1], M[q + 2]), sy = Math.hypot(M[q + 4], M[q + 5], M[q + 6]), sz = Math.hypot(M[q + 8], M[q + 9], M[q + 10]); const o = oggetto(Z, 1, M[q + 12], M[q + 13] - 0.3, M[q + 13] + A.y1 * sy + 0.4, M[q + 14], A.r * Math.max(sx, sz) + 0.4); o.a = p[0]; o.k = p[1]; o.c = b; o.A = A; o.col = c; }
+    const p = b.parts && b.parts[0]; if (p && p[0].isInstancedMesh && p[0].name !== 'alberi') { for (const q of b.parts) istanza(Z, b, q[0], q[1]); continue; }   // ombrelloni e lettini
+    if (p && p[0].isInstancedMesh && p[0].name === 'alberi' && w.formaAlbero) { const s = p[0].instanceColor.array[p[1] * 3], A = w.formaAlbero(s), M = p[0].instanceMatrix.array, q = p[1] * 16, sx = Math.hypot(M[q], M[q + 1], M[q + 2]), sy = Math.hypot(M[q + 4], M[q + 5], M[q + 6]), sz = Math.hypot(M[q + 8], M[q + 9], M[q + 10]); const o = oggetto(Z, 1, M[q + 12], M[q + 13] - 0.3, M[q + 13] + A.y1 * sy + 0.4, M[q + 14], A.r * Math.max(sx, sz) + 0.4); o.a = p[0]; o.k = p[1]; o.c = b; o.A = A; o.col = c; }
   }
+}
+// un modello disegnato a istanze: im, i dov'è, o niente se si muove (barche: lo dice c a ogni passo)
+function istanza(Z, c, im = null, i = 0) {
+  let x = 0, y = 0, z = 0, r = 1e9; if (im) { const M = im.instanceMatrix.array, q = i * 16; x = M[q + 12]; y = M[q + 13]; z = M[q + 14]; r = sciolti(im.geometry).r * Math.max(Math.hypot(M[q], M[q + 1], M[q + 2]), Math.hypot(M[q + 4], M[q + 5], M[q + 6]), Math.hypot(M[q + 8], M[q + 9], M[q + 10])); if (x - r > Z.x1 || x + r < Z.x0 || z - r > Z.z1 || z + r < Z.z0) return; }
+  const o = oggetto(Z, 4, x, y - r, y + r, z, r); o.c = c; o.a = im; o.k = i;
 }
 // un po' alla volta, volando basso: gli indici dei riquadri attorno e delle mesh lontane. Al più max triangoli per volta, anche a metà di una mesh:
 // false se ne resta da fare
@@ -211,10 +225,14 @@ export function tocca(car, A, k, dt, terra = false, mio = null) {
     for (let q = Z.Q[b] * BL * 3, e = Math.min(S.nt * 3, q + BL * 3); q < e; q += 3) { const a = I ? I[q] : q, n = Z.nc; cand(Z, P, a * 3, (I ? I[q + 1] : q + 1) * 3, (I ? I[q + 2] : q + 2) * 3, ox, oy, oz, b, a); if (f > 1 && Z.nc > n && pronto(w, S.g, f, a)) Z.nc = n; }
   }
   for (let q = 0; q < Z.no; q++) {
-    const o = Z.O[q]; if ((o.c && (o.c.dead || (terra && o.t !== 3))) || o.x - o.r > x1 || o.x + o.r < x0 || o.z - o.r > z1 || o.z + o.r < z0 || o.y0 > y1 || o.y1 < y0) continue;
+    const o = Z.O[q]; if ((o.c && (o.c.dead || (terra && o.t !== 3 && (o.t !== 4 || o.c.parts)))) || o.x - o.r > x1 || o.x + o.r < x0 || o.z - o.r > z1 || o.z + o.r < z0 || o.y0 > y1 || o.y1 < y0) continue;
     if (o.t === 2) { const e = o.a.it[o.k], I = e[0].i, v = e[1] * 3, P = o.a.P; for (let i = 0; i < I.length; i += 3) cand(Z, P, v + I[i] * 3, v + I[i + 1] * 3, v + I[i + 2] * 3, ox, oy, oz, OGG - q, 0); }
     else if (o.t === 1) { const M = o.a.instanceMatrix.array, i = o.k * 16, D = M16; D[0] = M[i]; D[1] = M[i + 1]; D[2] = M[i + 2]; D[3] = M[i + 4]; D[4] = M[i + 5]; D[5] = M[i + 6]; D[6] = M[i + 8]; D[7] = M[i + 9]; D[8] = M[i + 10]; D[9] = M[i + 12]; D[10] = M[i + 13]; D[11] = M[i + 14]; inPosa(o.A.P, o.A.n, ox, oy, oz, Z, OGG - q, 0, o.A.K); }
-    else if (!terra) { matrice(o.x, o.y, o.z, o.yaw, o.p, o.ro); inPosa(o.a.P, o.a.n, ox, oy, oz, Z, OGG - q); }
+    else if (o.t === 4) {
+      let im = o.a, i = o.k, e = null; if (im) e = im.instanceMatrix.array; else { const c = o.c; if (c.gone) continue; if (c.g) { c.g.updateMatrix(); im = c.g; e = im.matrix.elements; i = 0; } else { im = c.im; i = c.i; if (!im || i < 0) continue; e = im.instanceMatrix.array; } }
+      const j = i * 16, D = M16, F = sciolti(im.geometry); if (!o.a && (Math.abs(e[j + 12] - ox) > R + F.r + 5 || Math.abs(e[j + 14] - oz) > R + F.r + 5 || Math.abs(e[j + 13] - oy) > R + F.r + 5)) continue;
+      D[0] = e[j]; D[1] = e[j + 1]; D[2] = e[j + 2]; D[3] = e[j + 4]; D[4] = e[j + 5]; D[5] = e[j + 6]; D[6] = e[j + 8]; D[7] = e[j + 9]; D[8] = e[j + 10]; D[9] = e[j + 12]; D[10] = e[j + 13]; D[11] = e[j + 14]; inPosa(F.P, F.n, ox, oy, oz, Z, OGG - q);
+    } else if (!terra) { matrice(o.x, o.y, o.z, o.yaw, o.p, o.ro); inPosa(o.a.P, o.a.n, ox, oy, oz, Z, OGG - q); }
   }
   if (!terra) { for (const b of w.dyn) veicolo(Z, w, b, R, ox, oy, oz, car); for (const b of w.dynT) veicolo(Z, w, b, R, ox, oy, oz, car); }
   if (Z.nc) prova(Z, s, A, p0, ox, oy, oz, dt, terra);
@@ -272,7 +290,7 @@ export function cheCosa(w, Z, t) {
     return CHE;
   }
   if (t.S <= VEI) { CHE.t = 'auto'; CHE.c = Z.X[VEI - t.S]; return CHE; }
-  const o = Z.O[OGG - t.S]; CHE.c = o.c; CHE.t = o.t === 3 ? 'auto' : o.t === 1 ? (t.v ? 'chioma' : 'albero') : o.c ? 'palo' : 'muro'; return CHE;
+  const o = Z.O[OGG - t.S]; CHE.c = o.c; CHE.t = o.t === 3 || (o.t === 4 && !o.a) ? 'auto' : o.t === 1 ? (t.v ? 'chioma' : 'albero') : o.c ? 'palo' : 'muro'; return CHE;
 }
 // la faccia quasi in piano più alta sotto (x, z), fra y0 e y1: il tetto su cui ci si posa davvero. -1e9 se non c'è
 export function piano(Z, x, z, y0, y1) {

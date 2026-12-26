@@ -542,7 +542,7 @@ export class World {
     return d + (c - d) * (1 - fi) + (b - d) * (1 - fj);
   }
   // superficie guidabile: terreno o impalcato di un ponte (il più alto sotto y+tolleranza)
-  surfaceAt(x, z, y = 1e9, su = 1.6) {   // su: di quanto si sale su un impalcato (l'auto poco: il ciglio della via di sopra non la solleva, gt60)
+  surfaceAt(x, z, y = 1e9, su = 1.6, veri = 0) {   // veri: senza i piani di comodo che non si vedono, 1 le terrazze finte, 2 anche i tetti su cui si è atterrati (chi vola tocca le facce disegnate, gt71). su: di quanto si sale su un impalcato (l'auto poco: il ciglio della via di sopra non la solleva, gt60)
     let g = this.groundAt(x, z);
     const ti = Math.floor((x - this.x0) / this.TILE), tj = Math.floor((z - this.z0) / this.TILE);
     const k = ti + '_' + tj, t = this.tiles.get(k);
@@ -558,7 +558,7 @@ export class World {
     }
     // moli, dighe e pennelli (gt50): il piano di sopra si calpesta (a piedi e in auto) se ci si arriva da sopra o di lato
     const pk = this.pierK && this.pierK.get(k);
-    if (pk) for (const p of pk.values()) if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + 1.6 && inRing(x, z, p.r)) g = p.top;
+    if (pk) for (const p of pk.values()) if (!(veri && p.finto) && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1 && p.top > g && p.top < y + 1.6 && inRing(x, z, p.r)) g = p.top;
     if (t && t.piani) g = solaioAt(t.piani, x, z, y, g);   // (gt60) piazze pensili, parcheggi sopra e sotto (js/complesso.js)
     const rp = this.ramps && this.ramps.get(k);
     if (rp) for (const r of rp) {   // rampe dei salti (js/stunts.js): cuneo pieno che sale lungo la sua direzione
@@ -567,7 +567,7 @@ export class World {
       const top = r.y + r.H * a / r.L; if (top > g && top < y + 1.6) g = top;
     }
     // (gt59) tetti piani su cui si è atterrati (js/para.js, js/velivoli.js): si calpestano; pochi e solo quando ci sono
-    if (this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
+    if (veri < 2 && this.tetti && this.tetti.length) for (const p of this.tetti) if (p.top > g && p.top < y + 1.6 && x > p.bb[0] && x < p.bb[2] && z > p.bb[1] && z < p.bb[3] && inRing(x, z, p.r)) g = p.top;
     return g;
   }
   // dove sta chi va a piedi in (x, z) senza sapere altro (gt60): la superficie più alta, ma mai sui binari né in autostrada: sotto quei

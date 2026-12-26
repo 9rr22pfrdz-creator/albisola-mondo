@@ -285,6 +285,7 @@ if (G.vd && G.vd.hp > HP.FIRE) { NOW.group.position.set(car.x, car.y, car.z); NO
 const LEFT = [];   // {M, x, y, z, yaw, L, W, coll, mine} + corpo rigido (m, I, vx, vz, w): si possono spingere
 // ---------------- mare (gt50, js/boats.js): barche ormeggiate e in secca, barche al largo con la scia, l'idrovolante al suo posto
 const MARINA = new Marina(scene, SEAD), WAKES = new Wakes(scene, MARE), SEA = new SeaTraffic(scene, SEAD, WAKES);
+world.corpi = [MARINA, SEA];   // quello che chi vola urta oltre ai riquadri (gt71, js/contatto.js); i semafori si aggiungono da sé (js/traffic.js)
 const CAMPI = new Campi(scene, world, PISTE);   // (gt59 campo) hangar, torre, manica, luci di pista, piazzole
 if (!isSea(NOW.veh)) car.place(car.x, car.z, car.yaw, G.car && Math.hypot(G.car[0] - car.x, G.car[1] - car.z) < 0.2 ? G.car[3] : undefined);   // le piazzole su tetti e moli ci sono solo da qui in poi: chi ha salvato lì sopra ripartiva dentro il palazzo o sul fondo (gt59)
 const PLANE = { home: SEAD && SEAD.plane, M: null, t: 0 };
