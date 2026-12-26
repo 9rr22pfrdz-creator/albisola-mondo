@@ -111,9 +111,9 @@ export function stepVolo(car, dt, inp) {
   if (Math.abs(car.x - A.nx) + Math.abs(car.z - A.nz) > 5 || Math.abs(car.y - A.ny) > 12 || A.t - (A.nt || 0) > 0.5) {
     A.nx = car.x; A.nz = car.z; A.ny = car.y; A.nt = A.t; A.near.length = 0; const g = w.groundAt(car.x, car.z);
     if (car.y - g < 120) w.nearColliders(car.x, car.z, Math.max(P.len, P.span, (P.ro || 0) * 2) / 2 + 8, A.near);
-    A.prep = car.y - g < 260;
+    A.prep = 1; A.basso = car.y - g < 260;
   }
-  if (A.prep) A.prep = !prepara(w, car.x, car.z);   // gli indici dei muri attorno, un po' per volta prima che servano (gt71)
+  if (A.prep) A.prep = !prepara(w, car.x, car.z, A.basso);   // gli indici di quello che si può urtare, un po' per volta prima che servano (gt71)
   if (P.heli) heliStep(car, A, P, dt, thr, brk, pw);
   else wingStep(car, A, P, dt, thr, brk, pw, inp);
   if (car.sink) { car.sink += dt; const g = w.groundAt(car.x, car.z); car.y = Math.max(-car.sink * 0.45, g - 0.4); car.pitch += (-0.16 - car.pitch) * Math.min(1, dt * 0.5); car.u *= 1 - Math.min(1, dt); }

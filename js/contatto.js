@@ -78,7 +78,8 @@ function mesh(Z, s, f) {
   for (let b = 0, o = 0; b < s.nb; b++, o += 6) if (B[o] <= Z.x1 && B[o + 3] >= Z.x0 && B[o + 2] <= Z.z1 && B[o + 5] >= Z.z0 && B[o + 1] <= Z.y1 && B[o + 4] >= Z.y0) blocco(Z, s, b, f);
 }
 function oggetto(Z, t, x, y0, y1, z, r) { const o = Z.O[Z.no] || (Z.O[Z.no] = { t: 0, x: 0, y0: 0, y1: 0, z: 0, r: 0, a: null, k: 0, c: null }); Z.no++; o.t = t; o.x = x; o.y0 = y0; o.y1 = y1; o.z = z; o.r = r; o.c = null; o.a = null; return o; }
-const NEAR = [];
+const NEAR = [], fino = (v, a, b) => (v < a ? a - v : v > b ? v - b : 0);
+const vicina = (Z, s) => Math.hypot(fino(s.center.x, Z.x0, Z.x1), fino(s.center.y, Z.y0, Z.y1), fino(s.center.z, Z.z0, Z.z1)) <= s.radius;   // senza toccare l'indice, che la prima volta costa
 function raccogli(w, Z, R, x, y, z, vx, vy, vz) {
   const v = Math.hypot(vx, vy, vz), m = 7 + Math.min(40, v * 0.12), a = Math.min(75, v * 0.3), fx = v > 1 ? vx / v * a : 0, fy = v > 1 ? vy / v * a : 0, fz = v > 1 ? vz / v * a : 0;
   Z.x0 = x - R - m + Math.min(0, fx); Z.x1 = x + R + m + Math.max(0, fx); Z.y0 = y - R - m + Math.min(0, fy); Z.y1 = y + R + m + Math.max(0, fy); Z.z0 = z - R - m + Math.min(0, fz); Z.z1 = z + R + m + Math.max(0, fz);
@@ -91,7 +92,7 @@ function raccogli(w, Z, R, x, y, z, vx, vy, vz) {
     for (const f of L.fusi) { if (f.tesi) mesh(Z, fili(f), 1); for (let q = 0; q < f.it.length; q++) { const e = f.it[q], r = f.raggio(q); if (e[3] - r > Z.x1 || e[3] + r < Z.x0 || e[4] - r > Z.z1 || e[4] + r < Z.z0 || e[5] > Z.y1 || e[5] + e[0].alto < Z.y0) continue; const o = oggetto(Z, 2, e[3], e[5] + Math.min(0, e[0].basso), e[5] + e[0].alto, e[4], r); o.a = f; o.k = q; o.c = e[2]; } }
   }
   // dove un riquadro non è pronto si vede il mondo lontano: si urta quello
-  if (manca && w.lon && w.lon.volumi) for (const q of w.lon.volumi) mesh(Z, diGeo(q.g), q.f);
+  if (manca && w.lon && w.lon.volumi) for (const q of w.lon.volumi) if (vicina(Z, q.g.boundingSphere)) mesh(Z, diGeo(q.g), q.f);
   if (w.fac && w.fac.posti) for (const [r, s] of w.fac.posti) if (s[1] && r.g) mesh(Z, r.g._ind || (r.g._ind = indice(r.g.p, r.g.i, r.g.i.length)), 0);   // balconi veri, quelli montati attorno alla camera
   if (w.solidiVari) for (const g of w.solidiVari()) mesh(Z, diGeo(g), 0);   // hangar, torri, piazzole
   // alberi e auto in sosta, dagli ingombri
@@ -110,16 +111,20 @@ function istanza(Z, c, im = null, i = 0) {
   let x = 0, y = 0, z = 0, r = 1e9; if (im) { const M = im.instanceMatrix.array, q = i * 16; x = M[q + 12]; y = M[q + 13]; z = M[q + 14]; r = sciolti(im.geometry).r * Math.max(Math.hypot(M[q], M[q + 1], M[q + 2]), Math.hypot(M[q + 4], M[q + 5], M[q + 6]), Math.hypot(M[q + 8], M[q + 9], M[q + 10])); if (x - r > Z.x1 || x + r < Z.x0 || z - r > Z.z1 || z + r < Z.z0) return; }
   const o = oggetto(Z, 4, x, y - r, y + r, z, r); o.c = c; o.a = im; o.k = i;
 }
-// un po' alla volta, volando basso: gli indici dei riquadri attorno e delle mesh lontane. Al più max triangoli per volta, anche a metà di una mesh:
-// false se ne resta da fare
-export function prepara(w, x, z, max = 3000) {
+// un po' alla volta: gli indici del mondo lontano appena c'è un velivolo in moto (tutto: chi si lancia lo lascia andare dove vuole), volando basso anche quelli
+// dei riquadri attorno. Al più max triangoli per volta, anche a metà di una mesh: false se ne resta da fare
+export function prepara(w, x, z, basso = true, max = 3000) {
+  const uno = (g) => { const o = INDICI.get(g); if (o && o.fatti === o.nb) return true; const p = o ? o.fatti : 0, s = diGeo(g, max); if (s) max -= (s.fatti - p) * BL; return max > 0; };
+  if (basso) {
   const T = w.TILE, i = Math.floor((x - w.x0) / T), j = Math.floor((z - w.z0) / T);
   for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
     const t = w.tiles.get(a + '_' + b); if (!t || !t.ready || t.indici) continue; const L = solidi(t, w);
-    for (let q = 0; q < L.length; q++) { const o = INDICI.get(L[q]); if (o && o.fatti === o.nb) continue; const p = o ? o.fatti : 0, s = diGeo(L[q], max); if (!s) continue; max -= (s.fatti - p) * BL; if (max <= 0) return false; }
+    for (let q = 0; q < L.length; q++) if (!uno(L[q])) return false;
     for (let q = 0; q < L.fusi.length; q++) if (L.fusi[q].tesi) fili(L.fusi[q]); t.indici = true;
   }
-  if (w.lon && w.lon.volumi) for (const q of w.lon.volumi) if (Math.abs(q.x - x) < 1800 && Math.abs(q.z - z) < 1800) { const o = INDICI.get(q.g); if (o && o.fatti === o.nb) continue; const p = o ? o.fatti : 0, s = diGeo(q.g, max); max -= (s.fatti - p) * BL; if (max <= 0) return false; }
+  }
+  if (w.solidiVari) for (const g of w.solidiVari()) if (!uno(g)) return false;
+  if (w.lon && w.lon.volumi && !w.lon.indici) { for (const vicino of [true, false]) for (const q of w.lon.volumi) if ((Math.abs(q.x - x) < 1800 && Math.abs(q.z - z) < 1800) === vicino && !uno(q.g)) return false; w.lon.indici = true; }
   return true;
 }
 
