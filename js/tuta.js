@@ -12,14 +12,15 @@ export const ALI = { v0: 42, cd0: 0.145, cdi: 0.170, picchia: 0.15, max: 1.95, p
 const L = [], bordo = (x, z, r) => { let b = 1e9; for (let i = 0, n = r.length, j = n - 2; i < n; j = i, i += 2) { const ax = r[j], az = r[j + 1], dx = r[i] - ax, dz = r[i + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), px = ax + dx * t - x, pz = az + dz * t - z, d = px * px + pz * pz; if (d < b) b = d; } return Math.sqrt(b); };   // distanza da una pianta
 export class Tuta {
   static ramo = 'tuta'; static base = { ha: 0, tinta: 0, lung: 0, raso: 0, vel: 0 }; static pronta = true;   // lung, raso: metri della planata più lunga e di quella più lunga rasente; vel: km/h
-  constructor(H) { this.H = H; this.aperte = false; this.volo = false; this.azzera(); this.stoffa = H.scene && H.HERO ? new Stoffa(H, this) : null; }   // volo: in questo lancio le ali si sono aperte almeno una volta
-  azzera() { this.ap = this.vis = 0; this.v = 0; this.phi = 0; this.tira = 0; this.st = 0; this.gam = 1.5; this.car = 1; this.vic = 0; this.lato = 0; this.met = this.ras = this.rasM = this.vmax = 0; this.tv = 0; this.ria = 0; }
+  constructor(H) { this.H = H; this.aperte = false; this.volo = false; this.detto = false; this.azzera(); this.stoffa = H.scene && H.HERO ? new Stoffa(H, this) : null; }   // volo: in questo lancio le ali si sono aperte almeno una volta
+  azzera() { this.ap = this.vis = 0; this.v = 0; this.phi = 0; this.tira = 0; this.st = 0; this.gam = 1.5; this.car = 1; this.vic = 0; this.lato = 0; this.met = this.ras = this.rasM = this.vmax = 0; this.tv = 0; }
   get ha() { return !!(this.pronta && this.R && this.R.ha); }
-  via() { this.aperte = false; this.volo = false; this.azzera(); }   // un lancio nuovo, o finito male
+  via() { this.aperte = this.volo = this.detto = false; this.azzera(); }   // un lancio nuovo, o finito male
   tasto() {   // E, il tasto del controller o ALI: torna true se è cambiato qualcosa
     const P = this.H.VOL && this.H.VOL.para; if (!this.ha || !P || !P.on || P.fase) return false;
     this.aperte = !this.aperte; this.tv = 0; if (this.aperte) { this.volo = true; this.tira = 0; this.phi = 0; } const a = this.H.audio; if (a && a.whoosh) a.whoosh(this.aperte ? 0.8 : 0.4); return true;
   }
+  fronde(l) { this.st = Math.min(1, this.st + 0.45); this.phi += l > 0 ? -0.5 : 0.5; }   // un ramo preso con un'ala: si perde l'assetto per un momento
   passo(P, dt, ix, iy, h, w) {   // aggiorna P.vx, P.vy, P.vz (m/s) e P.ha (rotta): spostamento e urti li fa para.js
     this.tv += dt; this.phi += (ix * ALI.phi - this.phi) * Math.min(1, dt * 4.4); this.tira += (-iy - this.tira) * Math.min(1, dt * (iy > 0 ? 3.6 : 4.2)); this.ap = Math.min(1, this.ap + dt / ALI.apre);
     const n = Math.max(1, Math.ceil(dt * 120)), d = dt / n, ap = this.ap * this.ap * (3 - 2 * this.ap), T = this.tira, cb = Math.cos(this.phi), sb = Math.sin(this.phi), giu = Math.max(0, -T), su = Math.max(0, T);
@@ -39,11 +40,11 @@ export class Tuta {
     }
     P.vx = vx; P.vy = vy; P.vz = vz; P.ha = ha; this.car += (car - this.car) * Math.min(1, dt * 5); this.gam = Math.atan2(-vy, Math.hypot(vx, vz));
   }
-  // vic: 0 lontani da tutto, 1 a due metri (suolo, tetti, pareti di fianco); i palazzi attorno si guardano dodici volte al secondo. Intanto si contano i metri
+  // vic: 0 lontani da tutto, 1 a due metri (suolo, tetti, pareti di fianco, chiome); palazzi e alberi attorno si guardano dodici volte al secondo. Intanto si contano i metri
   vicino(dt, P) {
     const h = this.H.hero; let t = 0;
     if (this.aperte && P.on && !P.fase) {
-      if ((this.lt = (this.lt || 0) - dt) <= 0) { this.lt = 0.08; this.lato = 99; if (P.suolo < 110) { L.length = 0; for (const c of this.H.world.nearColliders(h.x, h.z, 14, L)) if (c.r && c.y1 !== undefined && c.y1 > h.y - 2 && !(c.y0 > h.y + 3)) this.lato = Math.min(this.lato, bordo(h.x, h.z, c.r)); } }
+      if ((this.lt = (this.lt || 0) - dt) <= 0) { this.lt = 0.08; this.lato = 99; if (P.suolo < 110) { L.length = 0; for (const c of this.H.world.nearColliders(h.x, h.z, 14, L)) if (c.r && c.y1 !== undefined && c.y1 > h.y - 2 && !(c.y0 > h.y + 3)) this.lato = Math.min(this.lato, bordo(h.x, h.z, c.r)); else if (c.c && c.b && c.b.mode === 'topple' && c.b.len > 3.5 && c.y0 !== undefined) this.lato = Math.min(this.lato, Math.hypot(Math.max(0, h.y - c.y0 - c.b.len), Math.max(0, Math.hypot(h.x - c.c[0], h.z - c.c[1]) - c.b.len * 0.24))); } }
       const m = Math.min(P.suolo, this.lato), d = Math.hypot(P.vx, P.vz) * dt; t = 1 - sst(2, 26, m); this.met += d; if (this.tv > 1.5) this.vmax = Math.max(this.vmax, this.v); if (m < 10) this.rasM = Math.max(this.rasM, this.ras += d); else if (m > 16) this.ras = 0;
     }
     this.vic += (t - this.vic) * Math.min(1, dt * (t > this.vic ? 9 : 3));
@@ -68,7 +69,7 @@ export class Tuta {
     }
     if (!s.mesh.visible) { s.tinta(this.R.tinta | 0); s.veste(); this.H.HM.helmet(true); s.mesh.visible = true; }
     const a = this.aperte && on && !P.fase ? this.ap : 0; this.vis += clamp(a - this.vis, -dt / ALI.chiude, dt / (ALI.apre * 0.6)); this.v = Math.hypot(P.vx, P.vy, P.vz); s.t += dt; s.sporco = true;
-    if (on && !P.fase && P.t > 0.7) this.H.help.tip('tuta', this.H.isTouch ? 'Tuta alare: ALI apre e chiude le ali. La levetta di lato inclina e vira, avanti è picchiata, indietro tira su; a tirare troppo si stalla. APRI apre il paracadute.' : 'Tuta alare: E apre e chiude le ali. A e D inclinano e virano, W picchiata, S tira su; a tirare troppo si stalla. F o Spazio aprono il paracadute.', 10, { first: true, ok: () => P.on && !P.fase });
+    if (on && !P.fase && P.t > 0.7 && !this.detto) { this.detto = true; this.H.help.tip('tuta', this.H.isTouch ? 'Tuta alare: ALI apre e chiude le ali. La levetta di lato inclina e vira, avanti è picchiata, indietro tira su; a tirare troppo si stalla. APRI apre il paracadute.' : 'Tuta alare: E apre e chiude le ali. A e D inclinano e virano, W picchiata, S tira su; a tirare troppo si stalla. F o Spazio aprono il paracadute.', 10, { first: true, ok: () => P.on && !P.fase }); }
     this.vicino(dt, P);
     if (!this.aperte) { const q = Math.min(1, dt * 5); this.phi -= this.phi * q; this.tira -= this.tira * q; this.st -= this.st * q; }
   }
