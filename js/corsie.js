@@ -54,8 +54,8 @@ export const CORSIE = {
     }
     // anelli piccoli: si gira larghi, verso il bordo esterno, o il raggio sarebbe più stretto di quanto un'auto può sterzare
     for (const A of this.arcs) { if (!(A.f & RB) || A.giro !== undefined) continue; const L = []; let P = 0, X = A; while (X && X.f & RB && L.length < 40) { L.push(X); P += X.L; X = X.dopo; if (X === A) break; } const r = X === A ? P / 6.283 : 12; for (const Y of L) Y.giro = clamp(7.5 - r, 0, Math.max(0, Y.hw - 1.0)); }
-    // scarto della corsia al nodo: due doppi sensi s'incontrano a metà; un senso unico che nasce da un doppio senso (o ci finisce) parte dalla sua corsia
-    for (const A of this.arcs) { const B = A.dopo, d = !B ? A.lane : A.ow === B.ow ? (A.lane + B.lane) / 2 : A.ow ? B.lane : A.lane; A.d1 = d; if (B) B.d0 = d; if (!A.prima) A.d0 = A.lane;
+    // scarto della corsia al nodo: fra due doppi sensi vale il più stretto; un senso unico che nasce da un doppio senso (o ci finisce) parte dalla sua corsia
+    for (const A of this.arcs) { const B = A.dopo, d = !B ? A.lane : Math.min(A.ow === B.ow ? Math.min(A.lane, B.lane) : A.ow ? B.lane : A.lane, Math.max(0, Math.min(A.hw, B.hw) - 1)); A.d1 = d; if (B) B.d0 = d; if (!A.prima) A.d0 = A.lane;
       if (B) {   // la corsia è spostata di lato: al nodo i due pezzi si incontrano sulla bisettrice, senza buchi né passi indietro
         const i = A.n - 1; let ax = A.X[i] - A.X[i - 1], az = A.Z[i] - A.Z[i - 1], bx = B.X[1] - B.X[0], bz = B.Z[1] - B.Z[0], l = Math.hypot(ax, az) || 1; ax /= l; az /= l; l = Math.hypot(bx, bz) || 1; bx /= l; bz /= l;
         let tx = ax + bx, tz = az + bz; l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; const m = 1 / Math.max(0.62, tx * bx + tz * bz); A.NX[i] = B.NX[0] = -tz * m; A.NZ[i] = B.NZ[0] = tx * m;
@@ -78,15 +78,15 @@ export const CORSIE = {
       let s = (i - n0) * h, B = A; if (s < 0) { let j = 0; while (s < 0 && j < k0.length) { B = k0[j++]; s += B.L; } if (s < 0) s = 0; } else if (s > A.L + 1e-6) { let j = 0; s -= A.L; B = k1[0]; while (s > B.L && j + 1 < k1.length) { s -= B.L; B = k1[++j]; } }
       this.pos(B, s, this.scarto(B, s), _p); QX[i] = _p.x; QZ[i] = _p.z; TXq[i] = _p.tx; TZq[i] = _p.tz; WW[i] = 1;
       // di quanto ci si può scostare: poco nelle strade strette, di più dove si è soli; quasi niente fra le isole di un casello
-const l = B.toll && this.tollW(B, _p.x, _p.z) > 0 ? 0.12 : 0, bo = Math.max(0.1, B.hw - this.scarto(B, s) - 0.95);   // bo: posto fino al bordo destro
-      LI[i] = l || Math.min(0.55, bo * 0.8); LS[i] = l || (B.ow ? LI[i] : clamp((B.hw - 1.6) * 0.3, 0.12, 0.5)); LM[i] = l || bo; LN[i] = l || (B.ow ? Math.max(0.1, B.hw + this.scarto(B, s) - 0.95) : 1.7);
+      const l = B.toll && this.tollW(B, _p.x, _p.z) > 0 ? 0.12 : 0, bo = Math.max(0.1, B.hw - this.scarto(B, s) - 0.95);   // bo: posto fino al bordo destro
+      LI[i] = l || Math.min(0.5, bo * 0.65); LS[i] = l || (B.ow ? LI[i] : clamp((B.hw - 1.6) * 0.22, 0.1, 0.4)); LM[i] = l || bo; LN[i] = l || (B.ow ? Math.max(0.1, B.hw + this.scarto(B, s) - 0.95) : 1.7);
     }
     const lu = A.f & RB ? 4 : A.rank >= 9 && !(A.f & 32) ? 15 : A.rank >= 8 ? 8 : 6, g = (lu / h) ** 4;
     for (let v = 0; v < 9; v++) {
       asta(n, g); if (v === 8) break; let ch = false;
       for (let i = 0; i < n; i++) { const d = (RZ[i] - QZ[i]) * TXq[i] - (RX[i] - QX[i]) * TZq[i], l = d > 0 ? LI[i] : LS[i], a = Math.abs(d); if (a > l) { WW[i] = Math.min(4000, WW[i] * (a / l) ** 2 * 1.4); ch = true; } }
       // spigolo vivo: con quei margini il raggio sarebbe da carretto; lì ci si allarga verso il mezzo della strada
-      for (let i = 2; i < n - 2; i++) { const ax = RX[i] - RX[i - 2], az = RZ[i] - RZ[i - 2], bx = RX[i + 2] - RX[i], bz = RZ[i + 2] - RZ[i], k = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) * 2 / (Math.hypot(ax, az) + Math.hypot(bx, bz) || 1); if (k > 1 / RAGGIO) { const w = Math.ceil(3 / h); for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) { LI[j] = Math.min(Math.max(LI[j], LM[j]), LI[j] * 1.06); LS[j] = Math.min(Math.max(LS[j], LN[j]), LS[j] * 1.1); WW[j] = Math.max(0.05, WW[j] * 0.8); } ch = true; } }
+      for (let i = 2; i < n - 2; i++) { const ax = RX[i] - RX[i - 2], az = RZ[i] - RZ[i - 2], bx = RX[i + 2] - RX[i], bz = RZ[i + 2] - RZ[i], k = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) * 2 / (Math.hypot(ax, az) + Math.hypot(bx, bz) || 1); if (k > 1 / RAGGIO) { const w = Math.ceil(3 / h); for (let j = Math.max(0, i - w); j <= Math.min(n - 1, i + w); j++) { LI[j] = Math.min(Math.max(LI[j], LM[j]), LI[j] * 1.08); LS[j] = Math.min(Math.max(LS[j], LN[j]), LS[j] * 1.14); WW[j] = Math.max(0.04, WW[j] * 0.75); } ch = true; } }
       if (!ch) break;
     }
     const C = fila(n); C.X.set(RX.subarray(0, n)); C.Z.set(RZ.subarray(0, n)); piega(C);
@@ -147,7 +147,7 @@ const l = B.toll && this.tollW(B, _p.x, _p.z) > 0 ? 0.12 : 0, bo = Math.max(0.1,
       const x = PX[i] - n.x, z = PZ[i] - n.z, da = z * ex - x * ez, db = z * sx - x * sz; if (!chiuso) d = Math.max(d, Math.min(da - ea, db - eb)); else if (x * ex + z * ez < 0) d = Math.max(d, da - ea); else d = Math.max(d, db - eb);
       if (x * ex + z * ez < za) s = Math.max(s, -da - la); if (x * sx + z * sz > zb) s = Math.max(s, -db - lb);
     }
-    return Math.max(0, d - 0.35) + Math.max(0, s);
+    return 1.5 * Math.max(0, d - 0.1) + Math.max(0, s);
   },
   // quinto grado da a a b (posizione, direzione, curvatura), maniglie lunghe H: M + 1 punti in PX, PZ; restituisce la curvatura più forte
   quinto(a, b, H, M) {
