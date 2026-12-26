@@ -33,6 +33,8 @@ function piega(C) {
   for (let i = 1; i < n - 1; i++) { const ax = X[i] - X[i - 1], az = Z[i] - Z[i - 1], bx = X[i + 1] - X[i], bz = Z[i + 1] - Z[i]; K[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) * 2 / (Math.hypot(ax, az) + Math.hypot(bx, bz) || 1); }
   K[0] = K[1] || 0; K[n - 1] = K[n - 2] || 0;
 }
+// quanto si gira a sinistra nei primi due terzi della curva in PX, PZ (radianti): entrando in rotonda si piega subito a destra
+function sbanda(M) { let t = 0; for (let i = 1; i < M * 0.66; i++) { const ax = PX[i] - PX[i - 1], az = PZ[i] - PZ[i - 1], bx = PX[i + 1] - PX[i], bz = PZ[i + 1] - PZ[i], a = Math.atan2(ax * bz - az * bx, ax * bx + az * bz); if (a < 0) t -= a; } return t; }
 const fila = (n) => ({ n, X: new Float32Array(n), Z: new Float32Array(n), TX: new Float32Array(n), TZ: new Float32Array(n), K: new Float32Array(n) });
 // velocità con cui si può fare una fila di punti a passo h: accelerazione di lato al, con la frenata prima della curva già dentro
 function andature(C, h, al) {
@@ -54,6 +56,8 @@ export const CORSIE = {
     }
     // anelli piccoli: si gira larghi, verso il bordo esterno, o il raggio sarebbe più stretto di quanto un'auto può sterzare
     for (const A of this.arcs) { if (!(A.f & RB) || A.giro !== undefined) continue; const L = []; let P = 0, X = A; while (X && X.f & RB && L.length < 40) { L.push(X); P += X.L; X = X.dopo; if (X === A) break; } const r = X === A ? P / 6.283 : 12; for (const Y of L) Y.giro = clamp(7.5 - r, 0, Math.max(0, Y.hw - 1.0)); }
+    // quanto manca alla rotonda in cui un tratto finisce (o da quanto se n'è usciti): lì la strada piega attorno alle isole, e chi guida taglia dritto quanto può
+    for (const A of this.arcs) { A.ra = A.rb = 99; A.stretta = false; } for (const n of this.nodes) { const an = n.junc && n.out.find((B) => B.f & RB); if (!an) continue; const pg = an.giro > 0.4; for (let X of n.inn) for (let d = 0, k = 0; X && !(X.f & RB) && d < 40 && k < 9; k++, X = X.prima) { X.rb = Math.min(X.rb, d); X.stretta = X.stretta || pg; d += X.L; } for (let X of n.out) for (let d = 0, k = 0; X && !(X.f & RB) && d < 40 && k < 9; k++, X = X.dopo) { X.ra = Math.min(X.ra, d); X.stretta = X.stretta || pg; d += X.L; } }
     // scarto della corsia al nodo: fra due doppi sensi vale il più stretto; un senso unico che nasce da un doppio senso (o ci finisce) parte dalla sua corsia
     for (const A of this.arcs) { const B = A.dopo, d = !B ? A.lane : Math.min(A.ow === B.ow ? Math.min(A.lane, B.lane) : A.ow ? B.lane : A.lane, Math.max(0, Math.min(A.hw, B.hw) - 1)); A.d1 = d; if (B) B.d0 = d; if (!A.prima) A.d0 = A.lane;
       if (B) {   // la corsia è spostata di lato: al nodo i due pezzi si incontrano sulla bisettrice, senza buchi né passi indietro
@@ -71,17 +75,20 @@ export const CORSIE = {
   corsiaDi(A) {
     if (A.via) return A.via; const m = Math.max(3, Math.ceil(A.L / (A.rank >= 9 ? 2.5 : 1.5)) + 1), h = A.L / (m - 1), k0 = [], k1 = [];
     // strada attorno: quella che si percorre davvero proseguendo
-    let l = 0, X = A; while (l < FUORI && X.prima && k0.length < 24) { X = X.prima; k0.push(X); l += X.L; } const pre = Math.min(l, FUORI);
-    l = 0; X = A; while (l < FUORI && X.dopo && k1.length < 24) { X = X.dopo; k1.push(X); l += X.L; } const post = Math.min(l, FUORI);
-    const n0 = Math.floor(pre / h), n1 = Math.floor(post / h), n = n0 + m + n1; spazio(n);
+    const av = (Y, dopo) => (dopo ? Y.dopo : Y.prima) || (Y.f & RB ? null : (dopo ? this.nodes[Y.b].out : this.nodes[Y.a].inn).find((B) => B.f & RB) || null);   // entrando e uscendo da una rotonda la strada continua sull'anello
+    let l = 0, X = A, Y; while (l < FUORI && k0.length < 24 && (Y = av(X, false))) { X = Y; k0.push(X); l += X.L; } const pre = Math.min(l, FUORI);
+    l = 0; X = A; while (l < FUORI && k1.length < 24 && (Y = av(X, true))) { X = Y; k1.push(X); l += X.L; } const post = Math.min(l, FUORI);
+    const n0 = Math.floor(pre / h), n1 = Math.floor(post / h), n = n0 + m + n1; let vicino = 0; spazio(n);
     for (let i = 0; i < n; i++) {
       let s = (i - n0) * h, B = A; if (s < 0) { let j = 0; while (s < 0 && j < k0.length) { B = k0[j++]; s += B.L; } if (s < 0) s = 0; } else if (s > A.L + 1e-6) { let j = 0; s -= A.L; B = k1[0]; while (s > B.L && j + 1 < k1.length) { s -= B.L; B = k1[++j]; } }
       this.pos(B, s, this.scarto(B, s), _p); QX[i] = _p.x; QZ[i] = _p.z; TXq[i] = _p.tx; TZq[i] = _p.tz; WW[i] = 1;
       // di quanto ci si può scostare: poco nelle strade strette, di più dove si è soli; quasi niente fra le isole di un casello
       const l = B.toll && this.tollW(B, _p.x, _p.z) > 0 ? 0.12 : 0, bo = Math.max(0.1, B.hw - this.scarto(B, s) - 0.95);   // bo: posto fino al bordo destro
-      LI[i] = l || Math.min(0.5, bo * 0.65); LS[i] = l || (B.ow ? LI[i] : clamp((B.hw - 1.6) * 0.22, 0.1, 0.4)); LM[i] = l || bo; LN[i] = l || (B.ow ? Math.max(0.1, B.hw + this.scarto(B, s) - 0.95) : 1.7);
+      const ro = Math.min(B.rb + B.L - s, B.ra + s) < 38 ? 1 : 0; vicino += ro;
+      LI[i] = l || (ro ? Math.min(1.3, bo) : Math.min(0.5, bo * 0.65)); LS[i] = l || (B.ow ? ro ? Math.max(0.1, Math.min(1.3, B.hw + this.scarto(B, s) - 1.1)) : LI[i] : clamp((B.hw - 1.6) * 0.22, 0.1, 0.4)); LM[i] = l || bo; if (!l && A.stretta && (B.f & RB ? B !== A && !(A.f & RB) && (s < 5 && k1.includes(B) || s > B.L - 5 && k0.includes(B)) : B.rb + B.L - s < 6.5 || B.ra + s < 6.5)) { WW[i] = 0.06; LI[i] = LS[i] = 2.2; }   // all'imbocco di una rotonda piccola la spezzata fa uno spigolo: si raccorda liberi
+      LN[i] = l || (B.ow ? Math.max(0.1, B.hw + this.scarto(B, s) - 0.95) : 1.7);
     }
-    const lu = A.f & RB ? 4 : A.rank >= 9 && !(A.f & 32) ? 15 : A.rank >= 8 ? 8 : 6, g = (lu / h) ** 4;
+    const lu = A.f & RB ? 4 : A.rank >= 9 && !(A.f & 32) ? 15 : A.rank >= 8 ? 8 : vicino > n / 4 ? 9 : 6, g = (lu / h) ** 4;
     for (let v = 0; v < 9; v++) {
       asta(n, g); if (v === 8) break; let ch = false;
       for (let i = 0; i < n; i++) { const d = (RZ[i] - QZ[i]) * TXq[i] - (RX[i] - QX[i]) * TZq[i], l = d > 0 ? LI[i] : LS[i], a = Math.abs(d); if (a > l) { WW[i] = Math.min(4000, WW[i] * (a / l) ** 2 * 1.4); ch = true; } }
@@ -130,7 +137,7 @@ export const CORSIE = {
     for (const q0 of PEZZI) { const p0 = Math.min(q0, fa); if (q0 > p0 + 1.5) break; this.corsia(A, e - p0, 0, _a);
       for (const q1 of PEZZI) { const p1 = Math.min(q1, fb); if (q1 > p1 + 1.5) break; this.corsia(B, B.c0 + p1, 0, _b);
         const ch = Math.hypot(_b.x - _a.x, _b.z - _a.z), gi = _a.tx * _b.tx + _a.tz * _b.tz, c0 = gi < -0.3 ? Math.max(ch, 9) : ch; for (const m of MANICI) {   // tornanti: maniglie lunghe anche se i capi sono vicini
-          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M); if (c < bc) { bc = c; best = [p0, p1, H]; }
+          const H = c0 * m, km = this.quinto(_a, _b, H, M), c = 9 * Math.max(0, km - (anello ? 0.115 : 0.135)) + 0.6 * km + 0.011 * (p0 + p1) + 0.02 * Math.abs(m - 1.15) + 0.004 * H + 1.4 * this.fuori(A, B, M) + (B.f & RB && !(A.f & RB) ? 2.5 * sbanda(M) : 0); if (c < bc) { bc = c; best = [p0, p1, H]; }
         }
       }
     }
