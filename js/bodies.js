@@ -6,6 +6,7 @@
 import { polyPush } from './car.js?v=gt70';
 import { parete, scivolo, speciale } from './pareti.js?v=gt70';
 import { sussulta } from './urti.js?v=gt70';
+import { scavalca } from './ribalta.js?v=gt70';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const inertia = (m, L, W) => m * (L * L + W * W) / 12;
@@ -24,6 +25,7 @@ const half = (o, ax, az) => o.hl * Math.abs(o.fx * ax + o.fz * az) + o.hw * Math
 // Restituisce { nx, nz (da A verso B), pen, px, pz } o null
 const _A = {}, _B = {}, _PA = {}, _PB = {};
 export function contact(A, B, prevA, prevB) {
+  if ((A.rib || B.rib) && scavalca(A, B)) return null;   // (gt72) uno dei due sta passando sopra l'altro
   const a = box(A, A.x, A.z, A.yaw, _A), b = box(B, B.x, B.z, B.yaw, _B);
   const dx = b.x - a.x, dz = b.z - a.z;
   const axes = [[a.fx, a.fz, 0], [a.sx, a.sz, 0], [b.fx, b.fz, 1], [b.sx, b.sz, 1]];
@@ -143,7 +145,7 @@ export function pushOut(b, world, onHit, onParked) {
       b.x += nx * pen; b.z += nz * pen; cx += nx * pen; cz += nz * pen;
       const vn = b.vx * nx + b.vz * nz;
       if (vn < 0) {
-        b.vx -= 1.08 * vn * nx; b.vz -= 1.08 * vn * nz; b.vx *= 0.9; b.vz *= 0.9; sussulta(b, -vn * nx, -vn * nz);
+        b.vx -= 1.08 * vn * nx; b.vz -= 1.08 * vn * nz; b.vx *= 0.9; b.vz *= 0.9; sussulta(b, -vn * nx, -vn * nz, 0.5);
         b.w = clamp(b.w + o * (nx * fz - nz * fx) * -vn * 0.6 * b.m / b.I, -3, 3);
         if (-vn > hit) hit = -vn;
       }
@@ -164,7 +166,7 @@ export function pushOut(b, world, onHit, onParked) {
 // l'auto del giocatore come corpo rigido (velocità nel mondo dalle sue componenti u avanti, v a sinistra)
 export function carBody(car, B = {}) {
   const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw), S = car.S;
-  B.x = car.x; B.z = car.z; B.y = car.y; B.yaw = car.yaw; B.L = S.L || 4.45; B.W = S.W || 1.86; B.m = S.m; B.I = S.Iz * 1.25;
+  B.x = car.x; B.z = car.z; B.y = car.y; B.yaw = car.yaw; B.L = S.L || 4.45; B.W = car.rib ? car.rib.W : S.W || 1.86; B.rib = car.rib; B.m = S.m; B.I = S.Iz * 1.25;
   B.vx = fx * car.u + fz * car.v; B.vz = fz * car.u - fx * car.v; B.w = car.r;
   B.balla = false; B.bpv = B.brv = 0;
   B.vx0 = B.vx; B.vz0 = B.vz; B.w0 = B.w; B.x0 = B.x; B.z0 = B.z; B.inf = false;
