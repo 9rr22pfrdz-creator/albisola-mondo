@@ -1724,8 +1724,12 @@ function mapFit(ax, az, bx, bz) {
   MAP.s = clamp(Math.min((W - 2 * side) / (x1 - x0 + 1), (H - top - bot) / (z1 - z0 + 1)), 0.06, 1.6);
   MAP.x = (x0 + x1) / 2; MAP.z = (z0 + z1) / 2 + (bot - top) / 2 / MAP.s;
 }
+const legendaSi = (k) => k === 'auto' || k === 'dest' || SFIDE.passa({ k });   // (gt71) nella legenda e sulla mappa quello che il filtro lascia
+function mapFiltro() { SFIDE.filtro = FILTRI[(FILTRI.findIndex((q) => q[0] === SFIDE.filtro) + 1) % FILTRI.length][0]; POIM.t = -1e9; mapSel(null); mapBar(); mapDraw(); }
 function mapBar() {
-  $('#mapFil').textContent = FILTRI.find((q) => q[0] === SFIDE.filtro)[1]; $('#mapFil').classList.toggle('on', !!SFIDE.filtro);
+  { const t = CMD.pad ? (JOY.scritta('filtro', 'mappa') || {}).testo : isTouch ? '' : 'F'; $('#mapFil').textContent = FILTRI.find((q) => q[0] === SFIDE.filtro)[1] + (t ? ` [${t}]` : ''); }
+  for (const e of $('#mapLeg').children) e.hidden = !legendaSi(e.dataset.k);
+  $('#mapFil').classList.toggle('on', !!SFIDE.filtro);
   const p = !!MAP.pin; $('#mapNav').disabled = !p; $('#mapGo').disabled = !p; $('#mapDest').classList.toggle('on', !$('#mapList').classList.contains('hide')); $('#mapUn').classList.toggle('hide', !NAV.dest);
   $('#mapHint').textContent = MAP.sel ? MAP.sel.n : p ? 'Punto scelto' : NAV.dest ? 'Verso ' + NAV.dest.n : 'Tocca un punto della mappa';
 }
@@ -1815,7 +1819,7 @@ function mapDraw() {
   // punti d'interesse, col nome da vicino; ognuno si può toccare per la sua scheda (MAP.hits)
   const ik = s > 0.5 ? 1 : 0.8, hits = MAP.hits = [];
   const put = (q, x, y, sc) => { poiIcon(c, q.k, x, y, sc); hits.push([x, y, q]); };
-  if (s >= 0.12) for (const o of PICK.spots.values()) {   // raccolte (dove il mondo è caricato, come sulla minimappa)
+  if (s >= 0.12 && SFIDE.filtro !== 'sfide') for (const o of PICK.spots.values()) {   // raccolte (dove il mondo è caricato, come sulla minimappa)
     if (!PICK.live(o)) continue; const [x, y] = scr(o.x, o.z); if (out(x, y)) continue;
     const k = pickIcon(o.kind); put({ k, x: o.x, z: o.z, w: k === 'arma' ? o.kind : '', n: k === 'arma' ? ARMS[o.kind].n : k === 'cuore' ? 'Cuore' : 'Giubbotto antiproiettile' }, x, y, ik * 0.8);
   }
@@ -1960,14 +1964,14 @@ function mapSel(q) {
   $('#mapNav').addEventListener('click', () => { if (MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto'); });
   $('#mapInfoX').addEventListener('click', () => { mapSel(null); MAP.pin = null; mapBar(); mapDraw(); });
   $('#mapUn').addEventListener('click', () => { navClear(); mapBar(); mapDraw(); });
-  $('#mapFil').addEventListener('click', () => { SFIDE.filtro = FILTRI[(FILTRI.findIndex((q) => q[0] === SFIDE.filtro) + 1) % FILTRI.length][0]; POIM.t = -1e9; mapSel(null); mapBar(); mapDraw(); });
+  $('#mapFil').addEventListener('click', mapFiltro);
   $('#mapGo').addEventListener('click', () => {
     if (!MAP.pin || !OPT.dev) return; const [x, z] = MAP.pin; MAP.dalMenu = false; mapClose(); SVI.vai({ x, z, n: 'Teletrasporto…' }, ST.mode === 'foot' ? 'piedi' : 'auto');
   });
   addEventListener('resize', () => { if (MAP.open) mapDraw(); });
   // legenda: le stesse icone della mappa
   for (const [k, t] of [...Object.entries(POIV).filter(([k]) => !(k in { velox: 1, anelli: 1, lanci: 1 }) || SFIDE_PRONTE.has(k)).map(([k, v]) => [k, v.n]), ['cuore', 'Cuore'], ['giubbotto', 'Giubbotto'], ['arma', 'Arma'], ['auto', 'La tua auto'], ['dest', 'Destinazione']]) {
-    const sp = document.createElement('span'), ic = document.createElement('canvas'); ic.width = ic.height = 48; const cx = ic.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 12, 12, 0.8);
+    const sp = document.createElement('span'), ic = document.createElement('canvas'); sp.dataset.k = k; ic.width = ic.height = 48; const cx = ic.getContext('2d'); cx.scale(2, 2); poiIcon(cx, k, 12, 12, 0.8);
     sp.append(ic, document.createTextNode(t)); $('#mapLeg').appendChild(sp);
   }
 }
@@ -1989,6 +1993,7 @@ function mapKey(e) {
   else if (c === 'Enter' && !MAP.pin) mapCentro();
   else if ((c === 'Enter' || c === 'KeyN') && MAP.pin) navTo(MAP.pin[0], MAP.pin[1], MAP.sel ? MAP.sel.n : 'Punto scelto');
   else if (c === 'Backspace' || c === 'Delete') { navClear(); mapBar(); mapDraw(); }
+  else if (c === 'KeyF') mapFiltro();
   else if (c === 'KeyC') { const [px, pz] = navPos(); MAP.x = px; MAP.z = pz; mapDraw(); }
 }
 // ---------------- navigatore (js/nav.js): percorso sulla rete stradale verso la destinazione, indicazioni in alto
@@ -2000,11 +2005,11 @@ const navMode = () => (ST.mode === 'car' ? 'car' : 'foot');
 function navRoute() {
   NAV.reT = 2.5; if (!NAV.router || !NAV.dest) return false;
   const [x, z, ax, az] = navPos(), m = navMode();
-  NAV.R = NAV.router.route(x, z, NAV.dest.x, NAV.dest.z, m, ax, az); NAV.pos = 0; NAV.off = 0; NAV.mode = m; NAV.m = null;
+  NAV.R = NAV.router.route(x, z, NAV.dest.x, NAV.dest.z, m, ax, az, NAV.dest.gara && m === 'car'); NAV.pos = 0; NAV.off = 0; NAV.mode = m; NAV.m = null;
   return !!NAV.R;
 }
-function navSet(x, z, n) {
-  NAV.dest = { x, z, n: n || 'Punto scelto' }; G.nav = [Math.round(x), Math.round(z), NAV.dest.n];
+function navSet(x, z, n, gara) {   // gara (gt71): si corre anche contromano (js/nav.js)
+  NAV.dest = { x, z, n: n || 'Punto scelto', gara }; G.nav = [Math.round(x), Math.round(z), NAV.dest.n];
   if (!NAV.router) return true;   // il percorso arriva con la rete stradale
   if (!navRoute()) { flash('Nessuna strada per arrivarci'); navClear(); return false; }
   help.tip('nav', 'Segui la striscia blu sulla strada e le frecce sospese sopra le svolte: in alto la prossima svolta e quanto manca. Se sbagli strada il percorso si ricalcola; lo togli dalla mappa.', 9);
@@ -2363,7 +2368,7 @@ function drawMini(x, z, a) {
     if (dx * dx + dz * dz > far * far) continue; const [bx, by, edge] = blip(dx, dz, R - 13); if (edge && !v.edge) continue;
     poiIcon(c, q.k, bx, by, edge ? 0.85 : v.sm ? 0.75 : 1.1);
   }
-  for (const o of PICK.spots.values()) {   // raccolte entro 150 m: cuore, giubbotto, arma
+  if (SFIDE.filtro !== 'sfide') for (const o of PICK.spots.values()) {   // raccolte entro 150 m: cuore, giubbotto, arma
     const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue;
     const [bx, by] = blip(dx, dz, R); poiIcon(c, pickIcon(o.kind), bx, by, 0.72);
   }
@@ -2908,7 +2913,7 @@ const actState = () => { const [x, z] = herePos(); const car_ = ST.mode === 'car
   return { mode: ST.mode, x, z, y: car_ ? car.y : hero.y, yaw: car_ ? car.yaw : hero.a, speed: car_ ? car.speed : hero.speed, veh: vehState(), dead: LIFE.dead, hitT: ST.hitT ?? 9, aria: car_ ? (car.fly && car.S.volo ? 'volo' : '') : VOL.para.on ? (VOL.para.fase ? 'vela' : 'caduta') : '', ali: SFIDE.tuta.aperte, salto: false,   // (gt71) aria, ali, salto: js/sfide.js
     can: ST.started && !LIFE.dead && !INT.st && !MENU.open && !SV.st && !MAP.open && !BOARD.on && !HIRE.p }; };
 const ACTH = { G, help, audio, flash: (t) => flash(t), banner: (a, b, s) => banner.show(a, b, s), money: (v, why) => addMoney(v, why), isTouch, tasto: () => (CMD.pad ? ' (' + JOY.scritta('accetta', 'auto').testo + ')' : isTouch ? '' : ' (G)'),
-  state: actState, navGet: () => NAV.dest ? { ...NAV.dest } : null, navSet: (x, z, n) => navSet(x, z, n), navClear: () => navClear(),
+  state: actState, navGet: () => NAV.dest ? { ...NAV.dest } : null, navSet: (x, z, n, gara) => navSet(x, z, n, gara), navClear: () => navClear(),
   placeCar: (x, z, a) => { car.place(x, z, a); car.u = car.v = car.r = 0; const fx = Math.sin(a), fz = Math.cos(a); if (Math.hypot(camPos.x - x, camPos.z - z) > 12) camPos.set(x - fx * 5.3, car.y + 1.85, z - fz * 5.3); },
   orderable: () => VEHICLES.map((v, idx) => ({ ...v, idx })).filter((v) => !v.hero && !v.bici && (v.w || 0) + (v.tw || 0) >= 0.8 && v.val >= 1000).map((v) => ({ idx: v.idx, n: v.n, d: v.d, val: v.val, w: Math.sqrt((v.w || 0) + (v.tw || 0)) })),
   takeAway: () => takeAway() };

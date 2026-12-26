@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 const GRANDE = 1.35, TESTA0 = 2.2, TESTA = TESTA0 * GRANDE;   // quanto è più grande del vero (si deve vedere da lontano), a che altezza stanno gli occhi
 const PREMI = [100, 250, 500], TROVATE = 1500, TUTTE = 5000;   // ogni stella; tutte trovate; tutte a tre stelle
-const VEDI = 420, LEGGE = 10, MINIMA = 20, POOL = 3, LAMPO = 0.16;   // metri da cui si disegna; metri in cui misura; km/h sotto cui non scatta; quante se ne disegnano insieme; secondi
+const VEDI = 420, LEGGE = 13, LARGO = 12.5, MINIMA = 20, POOL = 3, LAMPO = 0.16;   // metri da cui si disegna; metri in cui misura, e di quanto si può passare larghi (il ciglio opposto sì, l'altra carreggiata dell'autostrada no); km/h sotto cui non scatta; quante se ne disegnano insieme; secondi
 const euro = (v) => String(v).replace(/\B(?=(\d{3})+$)/g, '.') + ' €', stelle = (n) => (n === 1 ? '1 stella' : n + ' stelle'), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(), SU = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), VIA = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // ---- il disegno: pezzi con un colore per vertice, uniti
@@ -65,7 +65,7 @@ export class Velox {
     let mosse = false; const car = this.H.car, guida = S.mode === 'car' && !S.dead && !S.veh.dead && !S.veh.sea && !S.veh.volo && !S.salto;
     for (const o of V) {
       const dx = o.q.x - S.x, dz = o.q.z - S.z, d = o.d = Math.hypot(dx, dz), pari = Math.abs(S.y - o.y) < 3;
-      if (guida && pari && o.via && d < LEGGE + S.speed * 0.12 && car.kmh > MINIMA && dx * Math.sin(S.yaw) + dz * Math.cos(S.yaw) > 0) { o.via = false; o.conta = true; this.scatta(o); }   // il lampo un attimo prima, che chi corre lo veda
+      if (guida && pari && o.via && d < LEGGE + S.speed * 0.12 && car.kmh > MINIMA && dx * Math.sin(S.yaw) + dz * Math.cos(S.yaw) > 0 && Math.abs(dx * Math.cos(S.yaw) - dz * Math.sin(S.yaw)) < LARGO) { o.via = false; o.conta = true; this.scatta(o); }   // il lampo un attimo prima, che chi corre lo veda
       if (guida && pari && d < LEGGE) { const v = car.kmh; if (o.conta && v > MINIMA && v > o.max) o.max = v; }
       else { if (o.max >= 0) { if (guida) this.passato(o, Math.floor(o.max)); o.max = -1; o.conta = false; } if (d > 30) { o.via = true; o.conta = false; } }
       if (d < 4 && pari) this.tocca(o, S, dx, dz, dt);

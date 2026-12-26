@@ -188,7 +188,7 @@ export class Activities {
     $('#actRes').classList.add('hide'); $('#actBox').classList.add('hide');
     if (!retry) this.navWas = this.H.navGet();
     this.dillo('inizio', r);
-    this.H.placeCar(r.x, r.z, r.a); this.H.navSet(r.cp[0][0], r.cp[0][1], 'Checkpoint 1');
+    this.H.placeCar(r.x, r.z, r.a); this.H.navSet(r.cp[0][0], r.cp[0][1], 'Checkpoint 1', true);
     this.H.help.tip('gara', 'Gara: passa dentro le colonne gialle una dopo l\'altra (il navigatore ti porta alla prossima) prima che il tempo finisca. Scendere dal veicolo o distruggerlo la fa fallire; la crocetta accanto al tempo per ritirarti.', 9);
   }
   count(dt, S) {
@@ -211,7 +211,7 @@ export class Activities {
     if (S.mode === 'car' && Math.hypot(c[0] - S.x, c[1] - S.z) < CP_R) {
       this.i++; this.H.audio.beep(0.5, 1.5); this.dillo('passaggio', this.i - 1, this.t);
       if (this.i >= r.cp.length) return this.win();
-      const n = r.cp[this.i]; this.H.navSet(n[0], n[1], this.i === r.cp.length - 1 ? 'Traguardo' : 'Checkpoint ' + (this.i + 1));
+      const n = r.cp[this.i]; this.H.navSet(n[0], n[1], this.i === r.cp.length - 1 ? 'Traguardo' : 'Checkpoint ' + (this.i + 1), true);
       this.H.flash(this.i === r.cp.length - 1 ? 'Ultimo tratto: il traguardo!' : `Checkpoint ${this.i} su ${r.cp.length - 1} · ${fmtT(this.t)}`);
     }
     this.showCp();

@@ -83,6 +83,9 @@ export default async (M, prima) => {
   // la sosta fa muro: una fila di furgoni davanti alla colonnina e non la si vede più
   let fila = []; const sosta = (X, Z, Y) => fila.some((c) => hyp(c.x - X, c.z - Z) < 1.2 && c.y > Y);
   const vista = (x, z, y, O, i0, passo) => { let m = 0; for (let k = 5; k < 90; k++) { const q = O[i0 + k * passo]; if (!q) break; const d = hyp(q[0] - x, q[1] - z), n = Math.ceil(d / 2); for (let i = 1; i < n; i++) { const f = i / n, X = q[0] + (x - q[0]) * f, Z = q[1] + (z - q[1]) * f, Y = q[2] + 1.3 + (y + 2.9 - q[2] - 1.3) * f; if (W.surfaceAt(X, Z, Y + 5) > Y || sosta(X, Z, Y)) return m; if (i < n - 1) for (const c of W.nearColliders(X, Z, 0.1)) { if (c.b) continue; if (c.r && (c.y1 === undefined || c.y1 > Y) && !(c.y0 > Y) && distR(X, Z, c.r) < 0.05) return m; if (c.seg && c.y < Y && c.y + (c.h || 1) > Y && distS(X, Z, c.seg) < 1.1) return m; } } m = d; } return m; };
+  // barriere antirumore e reti dietro il guardrail: non fermano l'auto (t.pie, js/autostrada.js) ma coprono la colonnina a chi arriva
+  const coperta = (x, z, y, O, i0, passo) => { let n = 0, k = 0; for (let j = 6; j < 40; j += 2) { const q = O[i0 + j * passo]; if (!q) break; n++; const dx = x - q[0], dz = z - q[1];
+    for (const c of W.nearColliders((x + q[0]) / 2, (z + q[1]) / 2, hyp(dx, dz) / 2 + 1, [], true)) { if (!c.pie) continue; const [a, b, e, f] = c.seg, ex = e - a, ez = f - b, D = dx * ez - dz * ex; if (Math.abs(D) < 1e-6) continue; const t = ((a - q[0]) * ez - (b - q[1]) * ex) / D, u = ((a - q[0]) * dz - (b - q[1]) * dx) / D; if (t > 0 && t < 1 && u >= 0 && u <= 1 && c.y + c.h > q[2] + 1.3 + (y + 2.6 - q[2] - 1.3) * t) { k++; break; } } } return n && k / n > 0.2; };
   function posto(e, s, verso) {
     const [px, pz, py, tx, tz] = inPunto(e, s); M.attorno(px, pz, 1); const { O, qui } = pista(e, s, 1, 200, 200); const y0 = W.surfaceAt(px, pz, py + 1.5); if (Math.abs(y0 - py) > 1.2) return { no: 'quota strada' };
     fila = []; W.parkedIn(px, pz, 110, (c) => fila.push({ x: c[0], z: c[1], y: W.surfaceAt(c[0], c[1], y0 + 6) + VEHICLES[c._v].P.hr }));
@@ -93,7 +96,7 @@ export default async (M, prima) => {
       let sosta = false; W.parkedIn(x, z, 4.2, () => { sosta = true; }); if (sosta) { no = 'auto in sosta'; continue; }   // dietro un'auto parcheggiata non si vede, e chi la sposta la urta
       let hi = -1e9, lo = 1e9; for (let k = 0; k < 8; k++) { const h = W.surfaceAt(x + Math.sin(k) * 0.35, z + Math.cos(k) * 0.35, y0 + 1); hi = Math.max(hi, h); lo = Math.min(lo, h); } if (hi - lo > 0.5) { no = 'pendio'; continue; }
       const mar = alto(x, z, y0); if (mar) { let w = 0; for (let k = 0.2; k < 4 && alto(x - tz * lato * k, z + tx * lato * k, y0) && libero(x - tz * lato * k, z + tx * lato * k, y, 0.1); k += 0.1) w = k; if (w < 1.2) { no = 'marciapiede stretto'; continue; } }
-      const va = vista(x, z, y, O, qui, -1), vb = e.uno ? va : vista(x, z, y, O, qui, 1); if (Math.max(va, vb) < 70 || Math.min(va, vb) < 40) { no = `nascosta ${va | 0} ${vb | 0}`; continue; }
+      const va = vista(x, z, y, O, qui, -1), vb = e.uno ? va : vista(x, z, y, O, qui, 1); if (Math.max(va, vb) < 70 || Math.min(va, vb) < 40) { no = `nascosta ${va | 0} ${vb | 0}`; continue; } if (coperta(x, z, y, O, qui, -1) || !e.uno && coperta(x, z, y, O, qui, 1)) { no = 'dietro una barriera'; continue; }
       return { x: R1(x), z: R1(z), y: Math.round(y * 100) / 100, a: +Math.atan2(tx, tz).toFixed(3), d: +d.toFixed(2), mar, va: va | 0, vb: vb | 0, sx: R1(px), sz: R1(pz) };
     }
     return { no };
@@ -111,7 +114,7 @@ export default async (M, prima) => {
   // ---------- scelta: a giro, un tipo per volta, la più veloce per il suo tipo e lontana dalle altre; le zone già prese valgono meno
   const presi = [], zN = new Map(), ZT = {};
   const vecchi = (prima || []).map((q) => { let b = null, bd = 1e9; for (const c of C) { const d = hyp(c.x - q.x, c.z - q.z); if (d < bd) { bd = d; b = c; } } return { q, c: b, d: bd }; });
-  for (const { q, c } of vecchi) { M.attorno(q.x, q.z, 1); const y = W.surfaceAt(q.x, q.z, q.y + 1); if (!c || !libero(q.x, q.z, y, 0.5) || Math.abs(y - q.y) > 0.6) { urla.push('non va più: ' + q.id + ' ' + q.n); continue; } presi.push({ ...c, vecchia: q, p: { x: q.x, z: q.z, y: Math.round(y * 100) / 100, a: q.a } }); ZT[c.tipo] = (ZT[c.tipo] || 0) + 1; zN.set(c.zona, (zN.get(c.zona) || 0) + 1); }
+  for (const { q, c } of vecchi) { M.attorno(q.x, q.z, 1); const y = W.surfaceAt(q.x, q.z, q.y + 1); const { O, qui } = c ? pista(c.e, c.s, 1, 200, 200) : {}; if (!c || !libero(q.x, q.z, y, 0.5) || Math.abs(y - q.y) > 0.6 || coperta(q.x, q.z, y, O, qui, -1) || !c.e.uno && coperta(q.x, q.z, y, O, qui, 1)) { urla.push('non va più: ' + q.id + ' ' + q.n); continue; } presi.push({ ...c, vecchia: q, p: { x: q.x, z: q.z, y: Math.round(y * 100) / 100, a: q.a } }); ZT[c.tipo] = (ZT[c.tipo] || 0) + 1; zN.set(c.zona, (zN.get(c.zona) || 0) + 1); }
   const voto = (c) => { const dm = Math.min(...presi.map((q) => hyp(q.x - c.x, q.z - c.z)), 4000); if (dm < LONTANE || c.uscita < 80) return -9; return (c.v / TIPI[c.tipo][1] - 1) + Math.min(1, dm / 3500) * 0.9 - (zN.get(c.zona) || 0) * 0.45 - (presi.some((q) => q.e.n && q.e.n === c.e.n) ? 0.5 : 0); };
   const buoni = new Map(); for (const t in TIPI) buoni.set(t, C.filter((c) => c.tipo === t && c.v > TIPI[t][1]));
   let giro = 0; while (presi.length < QUANTE && giro++ < 60) for (const t in TIPI) {

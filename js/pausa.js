@@ -124,6 +124,7 @@ const COM = [
     ['Ingrandisci', '+ −|Rotella', '=zoomPiu zoomMeno', 'Due dita'],
     ['Portami lì', 'Clic, poi Invio', '=conferma', 'Tocca un punto, poi Portami qui'],
     ['Centra su di te', 'C', '=centra', '@mira'],
+    ['Mappa: tutto, solo sfide, senza sfide', 'F', '=filtro', 'Il pulsante in alto'],
     ['Modalità foto', 'P', '=auto:foto', '@menu tieni premuto', 'foto'],
     ['Accetta una proposta, riprova', 'G', '=auto:accetta', 'Il pulsante giallo'],
     ['Rifiuta una proposta, chiudi l\'esito', '', '=auto:rifiuta', ''],

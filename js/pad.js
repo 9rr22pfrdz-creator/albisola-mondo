@@ -24,7 +24,7 @@ const SCHERMATE = {
   menu: { conferma: 'a', indietro: 'b', prec: 'lb', succ: 'rb', chiudi: 'start', scorri: 'R' },
   negozio: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
   officina: { conferma: 'a', indietro: 'b|start', prec: 'lb', succ: 'rb' },
-  mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb|rt', zoomMeno: 'lb|lt', centra: 'y', togli: 'x', chiudi: 'vista' },
+  mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb|rt', zoomMeno: 'lb|lt', centra: 'y', togli: 'x', filtro: 'l3', chiudi: 'vista' },
   foto: { muovi: 'L', guarda: 'R', scatta: 'a', indietro: 'b', nascondi: 'y', rimetti: 'x', zoomPiu: 'rt', zoomMeno: 'lt', alza: 'rb', abbassa: 'lb', vocePrec: 'su', voceSucc: 'giu', meno: 'sx', piu: 'dx', dritta: 'r3', chiudi: 'vista|start' },   // (gt71) modalità foto (js/foto.js)
   camera: { muovi: 'L', guarda: 'R', alza: 'rt', abbassa: 'lt', succ: 'rb', prec: 'lb', vieni: 'a', fine: 'b', mappa: 'vista', menu: 'start' },
 };
@@ -50,7 +50,7 @@ const PRIMA = {
   piedi: P_PIEDI, mira: { ...P_PIEDI, armaSucc: 'dx', armaBers: 'lb' }, auto: P_AUTO, moto: { ...P_AUTO, impenna: 'lt+rt' }, bici: { ...togli(P_AUTO, 'nos', 'radioPrec', 'radioSucc'), impenna: 'lt+rt' },
   barca: togli(P_AUTO, 'mano', 'marciaSu', 'marciaGiu'), aereo: P_VOLO, elicottero: P_VOLO,
   caduta: { muovi: 'L', guarda: 'R', apri: 'a|y', dietro: 'b', ali: 'x', accetta: 'su', camera: 'vista', mappa: 'su', menu: 'start' }, ...SCHERMATE,
-  mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb', zoomMeno: 'lb', centra: 'y' }, camera: { ...SCHERMATE.camera, mappa: 'su' },
+  mappa: { muovi: 'L', conferma: 'a', indietro: 'b|start', zoomPiu: 'rb', zoomMeno: 'lb', centra: 'y', filtro: 'l3' }, camera: { ...SCHERMATE.camera, mappa: 'su' },
 };
 export const SCHEMI = {
   predefinito: PREDEFINITO,
@@ -69,7 +69,7 @@ const PAROLE = {
   armaSucc: 'Arma dopo', armaPrec: 'Arma prima', armaBers: 'Bersaglio dopo', timoneSx: 'Timone a sinistra', timoneDx: 'Timone a destra', apri: 'Apri il paracadute', frenoSx: 'Freno della vela, a sinistra', frenoDx: 'Freno della vela, a destra',
   ali: 'Tuta alare: apri e chiudi le ali', foto: 'Modalità foto',
   'foto.muovi': 'Sposta la camera', 'foto.guarda': 'Gira la camera', 'foto.scatta': 'Scatta', 'foto.indietro': 'Esci', 'foto.nascondi': 'Nascondi i comandi', 'foto.rimetti': 'Come prima', 'foto.zoomPiu': 'Avvicina', 'foto.zoomMeno': 'Allarga', 'foto.alza': 'Su', 'foto.abbassa': 'Giù', 'foto.vocePrec': 'Regolazione prima', 'foto.voceSucc': 'Regolazione dopo', 'foto.meno': 'Meno', 'foto.piu': 'Più', 'foto.dritta': 'Raddrizza',
-  conferma: 'Conferma', indietro: 'Indietro', prec: 'Sezione prima', succ: 'Sezione dopo', chiudi: 'Chiudi', scorri: 'Scorri il testo', zoomPiu: 'Ingrandisci', zoomMeno: 'Rimpicciolisci', centra: 'Centra su di te', togli: 'Togli il percorso',
+  conferma: 'Conferma', indietro: 'Indietro', prec: 'Sezione prima', succ: 'Sezione dopo', chiudi: 'Chiudi', scorri: 'Scorri il testo', zoomPiu: 'Ingrandisci', zoomMeno: 'Rimpicciolisci', centra: 'Centra su di te', togli: 'Togli il percorso', filtro: 'Che cosa si vede: tutto, sfide, senza sfide',
   'piedi.muovi': 'Muoviti', 'mira.muovi': 'Muoviti', 'piedi.sali': 'Sali, ruba un veicolo', 'piedi.menu': 'Menu', 'mira.guarda': 'Sposta la mira', 'moto.muovi': 'Sterzo e piega', 'bici.gas': 'Pedala', 'bici.mano': 'Derapa', 'bici.clacson': 'Campanello', 'moto.clacson': 'Clacson',
   'barca.gas': 'Avanti', 'barca.freno': 'Indietro', 'barca.muovi': 'Timone', 'barca.clacson': 'Clacson', 'barca.strada': 'Torna al largo', 'barca.sali': 'Scendi, o tuffati', 'aereo.gas': 'Più manetta', 'aereo.freno': 'Meno manetta, freno', 'aereo.muovi': 'Cloche', 'aereo.sali': 'Lanciati; a terra scendi', 'aereo.strada': 'Riporta al campo',
   'elicottero.gas': 'Sali', 'elicottero.freno': 'Scendi di quota', 'elicottero.muovi': 'Avanti, indietro, gira', 'elicottero.sali': 'Lanciati; a terra scendi', 'elicottero.strada': 'Riporta all\'eliporto', 'elicottero.timoneSx': 'Di lato, a sinistra', 'elicottero.timoneDx': 'Di lato, a destra', 'caduta.muovi': 'Vira, picchiata, frena', 'mappa.muovi': 'Sposta la mappa', 'mappa.conferma': 'Scegli, e poi portami lì',

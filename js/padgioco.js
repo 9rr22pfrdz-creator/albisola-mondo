@@ -54,7 +54,7 @@ export class Controller {
     if (Math.hypot(x, y) > 0.05) { M.x += x * dt * 620 / M.s; M.z += y * dt * 620 / M.s; H.mapVia(); H.mapDraw(); }
     const z = J.tenuto('zoomPiu') ? 1 : J.tenuto('zoomMeno') ? -1 : 0; this.zT = z ? this.zT + dt : 0; if (z && this.zT > 0.35) H.mapZoom(1 + z * dt * 1.8);   // tenuto, continua
     const r = J.r, q = J.q; for (const [k, c] of [['su', 'ArrowUp'], ['giu', 'ArrowDown'], ['sx', 'ArrowLeft'], ['dx', 'ArrowRight']]) if (r[k] && !q[k]) tasto(c);
-    for (const [a, c] of [['zoomPiu', 'Equal'], ['zoomMeno', 'Minus'], ['centra', 'KeyC'], ['togli', 'Delete'], ['conferma', 'Enter'], ['indietro', 'Escape']]) if (J.premuto(a)) { tasto(c); if (!M.open) return; }
+    for (const [a, c] of [['zoomPiu', 'Equal'], ['zoomMeno', 'Minus'], ['centra', 'KeyC'], ['togli', 'Delete'], ['filtro', 'KeyF'], ['conferma', 'Enter'], ['indietro', 'Escape']]) if (J.premuto(a)) { tasto(c); if (!M.open) return; }
     if (J.premuto('chiudi')) H.mapClose();
   }
   negozio(dt, ctx) {

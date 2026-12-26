@@ -118,10 +118,12 @@ export class Router {
     }
     return out;
   }
+  // gara (gt71): da un passaggio all'altro si corre anche contromano, un po' più caro, dove la strada regolare fa un giro lungo; mai in autostrada, sulle
+  // rampe e in rotonda. Senza, in Via Lagorio il navigatore mandava a fare un chilometro e mezzo per cento metri
   // percorso da (x, z) verso (tx, tz); (ax, az): direzione di marcia (per non partire contromano).
   // Si parte e si arriva da più tratti vicini insieme (ognuno con un sovrapprezzo per quanto è più lontano del primo):
   // un tratto chiuso (privato, senso unico che entra dal bordo, pezzo staccato) non blocca il percorso.
-  route(fx, fz, tx, tz, mode = 'car', ax = 0, az = 0) {
+  route(fx, fz, tx, tz, mode = 'car', ax = 0, az = 0, gara = false) {
     const As = this.cands(fx, fz, mode, ax, az, false, 5), Bs = this.cands(tx, tz, mode, 0, 0, true, 6);
     if (!As.length || !Bs.length) return null;
     // secondi per metro in più: alla partenza poco (ci si immette dove conviene), all'arrivo molto (si arriva davanti al posto)
@@ -131,13 +133,13 @@ export class Router {
     for (const q of Bs) q.pen = (q.d - Bs[0].d) * 5;
     // se non c'è (sull'autostrada verso il bordo del mondo, in un pezzo staccato) si riprova permettendo,
     // carissimi, i tratti di solito esclusi e il contromano: meglio un'indicazione che nessuna
-    return this.route1(As, Bs, fx, fz, tx, tz, mode, ax, az, false) || this.route1(As, Bs, fx, fz, tx, tz, mode, ax, az, true);
+    return this.route1(As, Bs, fx, fz, tx, tz, mode, ax, az, false, gara) || this.route1(As, Bs, fx, fz, tx, tz, mode, ax, az, true);
   }
-  route1(As, Bs, fx, fz, tx, tz, mode, ax, az, loose) {
+  route1(As, Bs, fx, fz, tx, tz, mode, ax, az, loose, gara = false) {
     const car = mode === 'car';
-    const okFwd = () => true, okBack = (E) => !car || !E.ow || loose;
+    const okFwd = () => true, contro = (E) => gara && E.rank < 9 && !(E.f & (RB | LINK)), okBack = (E) => !car || !E.ow || loose || contro(E);
     const pass = (E) => this.usable(E, mode) || (loose && (!car || E.rank >= 2));
-    const ec = (E, d, back) => { let c = this.cost(E, d, mode); if (loose) { if (!this.usable(E, mode)) c = c * 4 + 30; if (car && back && E.ow) c = c * 4 + 60; } return c; };
+    const ec = (E, d, back) => { let c = this.cost(E, d, mode); if (gara && back && E.ow) c = c * 1.5 + 2; if (loose) { if (!this.usable(E, mode)) c = c * 4 + 30; if (car && back && E.ow) c = c * 4 + 60; } return c; };
     const N = this.N, g = new Float64Array(N).fill(Infinity), prevE = new Int32Array(N).fill(-1), prevN = new Int32Array(N).fill(-1), from = new Int8Array(N).fill(-1);
     const H = new Heap(), vmax = car ? 30 : 1.4;
     let rB = 0; for (const B of Bs) rB = Math.max(rB, Math.hypot(B.x - tx, B.z - tz));

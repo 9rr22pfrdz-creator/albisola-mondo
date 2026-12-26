@@ -48,5 +48,13 @@ const la = lost.filter((s) => AUTO.has(s.k)); if (la.length) bad.push('spariti: 
 if (lost.length > was.length * 0.01) bad.push(`troppi negozi spariti: ${lost.length}`);
 try { execFileSync('python3', ['tools/lontano.py', '--prova'], { cwd: root }); } catch (e) { bad.push('mondo lontano di un\'altra generazione rispetto ai riquadri (gt60): python3 tools/lontano.py'); }
 try { execFileSync('node', ['tools/nomi.mjs', '--prova'], { cwd: root }); } catch (e) { bad.push('nomi da cambiare o senza nome inventato: node tools/nomi.mjs\n' + String(e.stdout || e.message)); }
+// (gt71) nelle gare il navigatore porta da un passaggio all'altro per la strada della gara, non per un giro lungo
+const { Router } = await import(pathToFileURL(path.join(root, 'js/nav.js')).href), R = new Router(JSON.parse(fs.readFileSync(path.join(root, 'data/net.json'))));
+for (const g of JSON.parse(fs.readFileSync(path.join(root, 'data/attivita.json'))).races) {
+  let [x, z] = [g.x, g.z], ax = Math.sin(g.a), az = Math.cos(g.a), tot = 0; g.cp.forEach((c, i) => {
+    const r = R.route(x, z, c[0], c[1], 'car', ax, az, true); if (!r) { bad.push(`gara ${g.id}: nessuna strada fino al passaggio ${i + 1}`); [x, z] = c; return; }
+    const P = r.P, n = P.length; let j = n - 4; while (j > 0 && Math.hypot(P[n - 2] - P[j], P[n - 1] - P[j + 1]) < 8) j -= 2; if (j >= 0) { ax = P[n - 2] - P[j]; az = P[n - 1] - P[j + 1]; const l = Math.hypot(ax, az) || 1; ax /= l; az /= l; } tot += r.len; [x, z] = c;
+  }); if (tot > g.len * 1.08 + 40) bad.push(`gara ${g.id}: il navigatore fa ${Math.round(tot)} m, la gara è di ${g.len}`);
+}
 for (const b of bad) console.log('ERRORE', b);
 if (!bad.length) console.log('tutto a posto'); process.exit(bad.length ? 1 : 0);
