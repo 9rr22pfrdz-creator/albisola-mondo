@@ -47,6 +47,8 @@ if (conc.length) bad.push('concessionari senza porta: ' + conc.map(js).join('; '
 const la = lost.filter((s) => AUTO.has(s.k)); if (la.length) bad.push('spariti: ' + la.map(js).join('; '));
 if (lost.length > was.length * 0.01) bad.push(`troppi negozi spariti: ${lost.length}`);
 try { execFileSync('python3', ['tools/lontano.py', '--prova'], { cwd: root }); } catch (e) { bad.push('mondo lontano di un\'altra generazione rispetto ai riquadri (gt60): python3 tools/lontano.py'); }
+try { execFileSync('python3', ['tools/mappa3d.py', '--prova'], { cwd: root }); } catch (e) { bad.push('mappa 3D di un\'altra generazione rispetto ai riquadri (gt73): python3 tools/mappa3d.py'); }
+try { execFileSync('node', ['tools/mappa3d_luoghi.mjs', '--prova'], { cwd: root }); } catch (e) { bad.push('luoghi della mappa 3D da rifare (gt73): node tools/mappa3d_luoghi.mjs\n' + String(e.stdout || e.message)); }
 try { execFileSync('node', ['tools/nomi.mjs', '--prova'], { cwd: root }); } catch (e) { bad.push('nomi da cambiare o senza nome inventato: node tools/nomi.mjs\n' + String(e.stdout || e.message)); }
 // (gt71) nelle gare il navigatore porta da un passaggio all'altro per la strada della gara, non per un giro lungo
 const { Router } = await import(pathToFileURL(path.join(root, 'js/nav.js')).href), R = new Router(JSON.parse(fs.readFileSync(path.join(root, 'data/net.json'))));

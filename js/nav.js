@@ -125,6 +125,9 @@ export class Router {
   // un tratto chiuso (privato, senso unico che entra dal bordo, pezzo staccato) non blocca il percorso.
   route(fx, fz, tx, tz, mode = 'car', ax = 0, az = 0, gara = false) {
     const As = this.cands(fx, fz, mode, ax, az, false, 5), Bs = this.cands(tx, tz, mode, 0, 0, true, 6);
+    // lontano da ogni strada (in volo, in mare, su un crinale) vale quella più vicina, dovunque sia (gt73)
+    if (!As.length) { const v = this.vicina(fx, fz); if (v) As.push(...this.cands(v.x, v.z, mode, ax, az, false, 3)); }
+    if (!Bs.length) { const v = this.vicina(tx, tz); if (v) Bs.push(...this.cands(v.x, v.z, mode, 0, 0, true, 3)); }
     if (!As.length || !Bs.length) return null;
     // secondi per metro in più: alla partenza poco (ci si immette dove conviene), all'arrivo molto (si arriva davanti al posto)
     // (in autostrada o su una sua rampa no: dall'altra parte del guardrail non si passa, si resta sulla carreggiata in cui si è)

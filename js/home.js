@@ -8,6 +8,7 @@
 // tutto si specchia a caso (group.scale.x = -1) per avere case diverse con gli stessi pezzi.
 import * as THREE from 'three';
 import { DN } from './daynight.js?v=gt73';
+import { euro } from './hud.js?v=gt73';
 import { Geo } from './workshop.js?v=gt73';
 import { Room, Person, pick, shade, plant, table, chair, vest, sleeves, WT } from './rooms.js?v=gt73';
 
@@ -18,17 +19,8 @@ const DOORW = 1.0, DOORH = 2.15;
 const GLASS = new THREE.MeshLambertMaterial({ color: '#dfeef4', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide });
 const LITM = new THREE.MeshBasicMaterial({ vertexColors: true });
 
-// ---- prezzi e righe (una sola fonte: menu, schede della mappa)
+// ---- prezzi (una sola fonte: menu, schede della mappa)
 export const sellPrice = (d) => Math.round(d.p * 0.7 / 500) * 500;
-export function homeLines(d, own) {
-  const L = [`${SIZEN[d.sz]} al ${d.fo} piano, ${d.st}.`];
-  if (d.sea) L.push('Vista mare.'); if (d.cen) L.push('In centro.');
-  if (d.free) L.push('Il tuo rifugio: dormi per salvare.');
-  else if (own) L.push('È tua: dormi per salvare. La rivendi a ' + sellPrice(d).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €.');
-  else L.push('In vendita a ' + d.p.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €.');
-  L.push('Posto auto davanti al portone.');
-  return L;
-}
 
 // ---- la stanza: muri coi buchi (porte e finestre), dati come "pareti": ax l'asse costante, c la quota, s il verso verso fuori;
 // u corre lungo la parete, v da 0 (faccia di dentro) verso fuori
@@ -339,7 +331,7 @@ export function homeMenu(C, d) {
     items() {
       if (!own()) {
         const short = C.G.money < d.p;
-        return [{ id: 'buy', t: 'Compra la casa', p: d.p, sub: short ? 'Ti mancano ' + (d.p - C.G.money).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' : '', off: short }, { id: 'exit', t: 'Esci', p: 0, sub: '' }];
+        return [{ id: 'buy', t: 'Compra la casa', p: d.p, sub: short ? 'Ti mancano ' + euro(d.p - C.G.money) : '', off: short }, { id: 'exit', t: 'Esci', p: 0, sub: '' }];
       }
       const L = [{ id: 'sleep', t: 'Dormi', p: 0, sub: DNsleepSub(C) }, { id: 'save', t: 'Salva la partita', p: 0, sub: '' }];
       if (!d.free) L.push({ id: 'sell', t: 'Vendi la casa', p: sellPrice(d), plus: true, sub: '' });

@@ -107,10 +107,6 @@ export class Velox {
   conta() { let trovate = 0, st = 0, piene = 0; for (const { q } of this.D) { if (this.R.rec[q.id] !== undefined) trovate++; const k = this.R.stelle[q.id] || 0; st += k; if (k > 2) piene++; } return { trovate, st, piene }; }
   // ---- mappa e menu
   poi() { return this.D.filter((o) => this.R.rec[o.q.id] !== undefined).map(({ q }) => ({ k: 'velox', x: q.x, z: q.z, n: q.n, t: 'Autovelox al contrario', id: q.id })); }
-  info(p) {
-    const q = this.D.find((o) => o.q.id === p.id).q, r = this.R.rec[q.id], k = this.R.stelle[q.id] || 0;
-    return ['Passaci davanti più forte che puoi.', `Record ${r} km/h, ${k ? stelle(k) + ' su 3' : 'nessuna stella'}.`, `Stelle a ${q.s[0]}, ${q.s[1]} e ${q.s[2]} km/h.${k < 3 ? ` La prossima vale ${euro(PREMI[k])}.` : ''}`];
-  }
   pagina() {
     const q = this.conta(), tot = this.D.length, righe = [], nuove = []; for (const { q: o } of this.D) { const r = this.R.rec[o.id], k = this.R.stelle[o.id] || 0; if (r === undefined) nuove.push(o.w); else righe.push([o.n, `${r} km/h · ${k} su 3`, k > 2]); }
     return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: nuove.length ? righe.concat([['Da trovare in zona: ' + [...new Set(nuove)].join(', ') + '.', '', false]]) : righe };

@@ -3,7 +3,7 @@
 // lascia scadere mentre ci si muove, i dati salvati, i punti sulla mappa, la pagina «Sfide» del menu. Dati: data/sfide.json (tools/sfide.mjs).
 //
 // Un modulo: static ramo (nome in G.sfide e in data/sfide.json), static base (valori di partenza salvati), static pronta (finché è false
-// non si vede da nessuna parte), constructor(H, D); se li ha: update(dt, S), poi(), info(q), blips(), pagina(), obiettivo(), atterrato(f, S),
+// non si vede da nessuna parte), constructor(H, D); se li ha: update(dt, S), poi(), blips(), pagina(), obiettivo(), atterrato(f, S),
 // smetti(perché). Il suo ramo salvato è this.R. I segni luminosi si creano nel costruttore (js/segni.js).
 import { Velox } from './velox.js?v=gt73';
 import { Fantasma } from './fantasma.js?v=gt73';
@@ -50,7 +50,6 @@ export class Sfide {
   atterrato(f, S) { this.S = S; for (const m of this.L) if (m.atterrato) m.atterrato(f, S); }
   // ---------- mappe: i posti delle sfide
   poi() { const L = []; for (const m of this.L) if (m.poi) for (const q of m.poi()) { q.m = m; L.push(q); } return L; }
-  info(q) { return q.m && q.m.info ? q.m.info(q) : []; }
   blips() { return this.attiva && this.attiva.blips ? this.attiva.blips() : []; }
   // ---------- menu
   pronta(n) { return !n || !!(this[n] && this[n].pronta); }

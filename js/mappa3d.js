@@ -11,6 +11,7 @@ const Q = 0.2, QY = 0.02, Y0 = 20;                    // passo delle coordinate 
 const KT = 0.62;                                      // rilievo: le colline al 62% del vero, sennò inclinando coprono le valli
 const FOV = 26 * Math.PI / 180, INC = 50 * Math.PI / 180;
 const CP = 800, TP = 20;                              // lato di un pezzo (strade e palazzi, m); celle da 40 m per pezzo di terreno
+const AZ = 0.42, SOMMA = new Uint16Array(64);           // nomi delle vie: ventaglio delle direzioni da cui si guarda (rad); conti parziali
 const NOTTE = [0.066, 0.094, 0.205];
 const GRID = 50;                                      // indice dei palazzi, per il cursore
 const crcT = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[i] = c; } return t; })();
@@ -154,12 +155,13 @@ const DISCO_V = `precision highp float; in vec2 c; out vec2 vU; uniform vec4 uR;
 const DISCO_F = `precision highp float; in vec2 vU; out vec4 col; uniform sampler2D tM; uniform float uTondo, uLuce; void main() { float a = 1.0; if (uTondo > 0.0) { float d = length(vU), w = fwidth(d); a = 1.0 - smoothstep(1.0 - w * 1.5, 1.0, d); } col = vec4(texture(tM, vU * 0.5 + 0.5).rgb * uLuce, a); }`;
 
 const rgb = (h) => new THREE.Vector3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255);
+const PERC = ['percSB', 'percS', 'percB', 'perc'];
 export const COLORI = {
   suolo: { terra: 0xc0c4cc, piazza: 0xcccfd6, prato: 0xa3c9a8, bosco: 0x84b597, campi: 0xbccaa0, sabbia: 0xe4d6a6, largo: 0x44a1bd, sotto: 0x4faac5, basso: 0x80c8da, fiume: 0x54abc5 },
   vie: { comune: 0xe4e4eb, minore: 0xd8d9e1, sterrata: 0xd5cfc0, chiara: 0xebead9, gialla: 0xe6d6a0, orlo: 0x7d869c },
   // parete e tetto: normale, dove si entra, acceso, scelto, molo, pilone
   palazzi: [0xa6b6cd, 0xbac9dd, 0x7a90b4, 0x90a6c7, 0x5f7fd0, 0x7f9ee6, 0xe8eefc, 0xffffff, 0xa9adb8, 0xc3c6cf, 0xb3b6c2, 0xc9ccd6],
-  percorso: 0x8a3ffc,
+  percorso: 0x1590ff, percorsoB: 0x08244f, dietro: 0x4aa6f7, dietroB: 0x3c5f92,   // azzurro acceso, come la striscia a terra (js/navfx.js); più pallido dove passa dietro a qualcosa
 };
 
 // ---------------------------------------------------------------- mappa
@@ -171,15 +173,15 @@ export class Mappa3D {
     const u = this.u = { uVP: { value: new THREE.Matrix4() }, uE: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector4(this.x0, this.z0, this.WW, this.HH) }, uK: { value: new THREE.Vector3() }, uPx: { value: 1 }, uSp: { value: 1 } };
     const S = COLORI.suolo, W = COLORI.vie, mat = (n, v, f, x = {}, o = {}) => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: { ...u, ...x }, transparent: true, toneMapped: false, side: THREE.DoubleSide, ...o }); m.name = 'mappa ' + n; return m; };
     const pieno = { blending: THREE.NoBlending }, vel = { depthWrite: false }, vie = { value: [W.comune, W.minore, W.sterrata, W.chiara, W.gialla, W.orlo].map(rgb) }, v4 = (h, a) => { const c = rgb(h); return new THREE.Vector4(c.x, c.y, c.z, a); }, minimi = this.minimi = { value: new THREE.Vector4(0.45, 0.62, 0.95, 1.15) };
-    const via = (n, modo, q, c, a, o = vel) => mat(n, VIA_V, VIA_F, { uModo: { value: modo }, uQ: { value: new THREE.Vector4(...q) }, cA: { value: v4(c, a) }, cV: vie, uMin: minimi, uDa: { value: 0 } }, o);
+    const sopra = { depthWrite: false, depthTest: false }, via = (n, modo, q, c, a, o = vel) => mat(n, VIA_V, VIA_F, { uModo: { value: modo }, uQ: { value: new THREE.Vector4(...q) }, cA: { value: v4(c, a) }, cV: vie, uMin: minimi, uDa: { value: 0 } }, o);
     this.tr = { tA: { value: null }, tB: { value: null }, tC: { value: null }, uMis: { value: new THREE.Vector4() }, cT: { value: [S.terra, S.piazza, S.prato, S.bosco, S.campi, S.sabbia, S.largo, S.sotto, S.basso, S.fiume, 0, 0].map(rgb) } }; const cP = { value: [...COLORI.palazzi, 0, 0].map(rgb) };
     const M = this.mat = {
       suolo: mat('suolo', SUOLO_V, SUOLO_F, this.tr, pieno), binari: via('binari', 2, [0, 0, 0, 30], 0x8d95a8, 0.8), orlo: via('orlo vie', 0, [1.1, 0, 0, 30], W.orlo, 0.34), minori: via('vie', 1, [0, 0, 0, 30], 0, 1), maggiori: via('vie grandi', 1, [0, 0, 0, 30], 0, 1),
       ombraP: via('ombra ponti', 0.2, [0, 0, 1, 26], 0x1c2f52, 0.24), fianchi: via('fianchi ponti', 0.2, [0.3, 2.2, 0, 4], 0x8f97ab, 1), ponti: via('ponti', 1, [0, 0, 0, 5], 0, 1), orloP: via('orlo ponti', 0.2, [0.9, 0, 0, 4.5], W.orlo, 0.5),
-      percB: via('bordo percorso', 3, [2.2, 0, 0, 32], 0x2b1466, 1), perc: via('percorso', 3, [0, 0, 0, 33], COLORI.percorso, 1), percS: via('percorso dietro', 3, [0, 0, 0, 0], COLORI.percorso, 0.5, { depthWrite: false, depthTest: false }),
+      percSB: via('bordo percorso dietro', 3, [2.2, 0, 0, 0], COLORI.dietroB, 1, sopra), percS: via('percorso dietro', 3, [0, 0, 0, 0], COLORI.dietro, 1, sopra), percB: via('bordo percorso', 3, [2.2, 0, 0, 9], COLORI.percorsoB, 1), perc: via('percorso', 3, [0, 0, 0, 9.5], COLORI.percorso, 1),
       ombre: mat('ombre', ORLO_V, ORLO_F, { uOmbra: { value: 0.62 }, cA: { value: v4(0x2a3658, 0.17) } }, vel), muri: mat('muri', MURO_V, MURO_F, { cP }, pieno), tetti: mat('tetti', TETTO_V, TETTO_F, { cP }, pieno), orli: mat('orli', ORLO_V, ORLO_F, { uOmbra: { value: 0 }, cA: { value: v4(0x4d5f8c, 0.5) } }, vel), luoghi: mat('luoghi', LUOGO_V, LUOGO_F, {}, pieno),
     };
-    for (const k of ['percB', 'perc', 'percS']) M[k].uniforms.uMin = { value: new THREE.Vector4(2.6, 2.6, 2.6, 2.6) };
+    for (const k of PERC) M[k].uniforms.uMin = { value: new THREE.Vector4(2.6, 2.6, 2.6, 2.6) };
     this.disco = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('c', this.quad).setIndex(this.quadI), new THREE.RawShaderMaterial({ name: 'mappa disco', glslVersion: THREE.GLSL3, vertexShader: DISCO_V, fragmentShader: DISCO_F, uniforms: { tM: { value: null }, uR: { value: new THREE.Vector4() }, uTondo: { value: 1 }, uLuce: { value: 1 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     this.disco.frustumCulled = false; this.scD = new THREE.Scene(); this.scD.matrixWorldAutoUpdate = false; this.scD.add(this.disco); this.stato = { rt: null, big: null, da: 0 }; this.si = {}; this.costo = { calls: 0, tri: 0 };   // costo: disegni e triangoli dell'ultima mappa
     this._c = new THREE.Color(); this._vp = new THREE.Vector4(); this._o = [0, 0, 0];
@@ -321,8 +323,8 @@ export class Mappa3D {
   }
   // ---- percorso del navigatore: si riscrive solo quando cambia; quanto se n'è già fatto è un numero dello shader
   percorso(P, da = 0, a = null) {
-    const N = this.leggera ? 2500 : 5000; if (!this.pr) { const U = new Uint16Array(N * 8), K = new Float32Array(N * 2), ib = new THREE.InstancedInterleavedBuffer(U, 8, 1), ik = new THREE.InstancedInterleavedBuffer(K, 2, 1); ib.setUsage(THREE.DynamicDrawUsage); ik.setUsage(THREE.DynamicDrawUsage); this.pr = { U, K, ib, ik, P: null, S: [['percB', 7], ['perc', 8], ['percS', 20]].map(([n, o]) => this.strato(n, o, this.mat[n], { a: [ib, 4, 0], b: [ib, 4, 4], k: [ik, 2, 0] }, null, [[0, 1]], true)) }; for (const s of this.pr.S) { s.tutto.geometry.instanceCount = 0; s.fisso = true; } }
-    const R = this.pr; this.mat.perc.uniforms.uDa.value = this.mat.percB.uniforms.uDa.value = this.mat.percS.uniforms.uDa.value = da; if (P === R.P && (a ? a.x : null) === R.ax) return; R.P = P; R.ax = a ? a.x : null; let n = 0;
+    const N = this.leggera ? 2500 : 5000; if (!this.pr) { const U = new Uint16Array(N * 8), K = new Float32Array(N * 2), ib = new THREE.InstancedInterleavedBuffer(U, 8, 1), ik = new THREE.InstancedInterleavedBuffer(K, 2, 1); ib.setUsage(THREE.DynamicDrawUsage); ik.setUsage(THREE.DynamicDrawUsage); this.pr = { U, K, ib, ik, P: null, S: PERC.map((n, o) => this.strato(n, 18 + o, this.mat[n], { a: [ib, 4, 0], b: [ib, 4, 4], k: [ik, 2, 0] }, null, [[0, 1]], true)) }; for (const s of this.pr.S) { s.tutto.geometry.instanceCount = 0; s.fisso = true; } }
+    const R = this.pr; for (const k of PERC) this.mat[k].uniforms.uDa.value = da; if (P === R.P && (a ? a.x : null) === R.ax) return; R.P = P; R.ax = a ? a.x : null; let n = 0;
     if (P && P.length >= 4) { let L = 0, y0 = this.quotaVia(P[0], P[1]); const metti = (x0, z0, x1, z1, y1, hw) => { const d = Math.hypot(x1 - x0, z1 - z0), c = n * 8, U = R.U; U[c] = cx16((x0 - this.x0) / Q); U[c + 1] = cx16((z0 - this.z0) / Q); U[c + 2] = cx16((x1 - this.x0) / Q); U[c + 3] = cx16((z1 - this.z0) / Q); U[c + 4] = (y0 + Y0) / QY; U[c + 5] = (y1 + Y0) / QY; U[c + 6] = hw * 20; U[c + 7] = 7; R.K[n * 2] = L; L += d; R.K[n * 2 + 1] = L; y0 = y1; n++; };
       const m = P.length / 2, salto = Math.max(1, Math.ceil(m / (N - 40))); for (let i = salto; i < m + salto - 1 && n < N - 40; i += salto) { const j = Math.min(i, m - 1), k = i - salto; if (Math.hypot(P[j * 2] - P[k * 2], P[j * 2 + 1] - P[k * 2 + 1]) > 0.05) metti(P[k * 2], P[k * 2 + 1], P[j * 2], P[j * 2 + 1], this.quotaVia(P[j * 2], P[j * 2 + 1]), 2.2); }
       if (a) { let x = P[P.length - 2], z = P[P.length - 1]; const D = Math.hypot(a.x - x, a.z - z), q = Math.min(30, Math.floor(D / 9)); for (let i = 0; i < q; i++) { const t0 = (i + 0.3) / q, t1 = (i + 0.7) / q, x0 = x + (a.x - x) * t0, z0 = z + (a.z - z) * t0, x1 = x + (a.x - x) * t1, z1 = z + (a.z - z) * t1; y0 = this.quota(x0, z0); metti(x0, z0, x1, z1, this.quota(x1, z1), 1); } } }
@@ -337,9 +339,9 @@ export class Mappa3D {
   }
   prepVista(v, pxh, mini) {
     v.aggiorna(this); this.scegliPezzi(v, mini); const u = this.u; u.uVP.value.copy(v.VP); u.uE.value.set(v.e[0], v.e[1], v.e[2]); u.uK.value.set(v.uQ, v.uH, 1); u.uPx.value = 2 * Math.tan(FOV / 2) / pxh; u.uSp.value = Math.min(1, Math.max(0, (v.s - 0.35) * 2.5));
-    const d = pxh / v.h, m = this.minimi.value, z = Math.min(1, Math.max(0, (v.s - 0.05) * 4)); if (mini) m.set(0.9, 2.1, 2.9, 3.3).multiplyScalar(d); else m.set(0.35 + 0.25 * z, 0.45 + 0.35 * z, 0.75 + 0.5 * z, 0.9 + 0.6 * z).multiplyScalar(d); for (const k of ['percB', 'perc', 'percS']) this.mat[k].uniforms.uMin.value.setScalar((mini ? 2.6 : 2.4) * d); this.mat.percB.uniforms.uQ.value.x = 1.5 * d;
+    const d = pxh / v.h, m = this.minimi.value, z = Math.min(1, Math.max(0, (v.s - 0.05) * 4)); if (mini) m.set(0.9, 2.1, 2.9, 3.3).multiplyScalar(d); else m.set(0.35 + 0.25 * z, 0.45 + 0.35 * z, 0.75 + 0.5 * z, 0.9 + 0.6 * z).multiplyScalar(d); for (const k of PERC) this.mat[k].uniforms.uMin.value.setScalar((mini ? 2.6 : 2.4) * d); this.mat.percB.uniforms.uQ.value.x = this.mat.percSB.uniforms.uQ.value.x = 1.6 * d;
     this.mat.orlo.uniforms.uQ.value.x = (mini ? 1 : 0.9) * d; this.mat.orlo.uniforms.cA.value.w = mini ? 0.62 : 0.34;  const pi = v.inc < 0.02 ? 1 : 0; this.mat.orli.uniforms.cA.value.w = 0.5 * Math.min(1, Math.max(pi * 0.8, (v.s - 0.3) * 2)); this.mat.ombre.uniforms.cA.value.w = 0.17 * Math.min(1, Math.max(pi, (v.s - 0.28) * 4));
-    { const S = this.pr.S, su = v.inc < 0.3; S[0].tutto.renderOrder = su ? 18 : 7; S[1].tutto.renderOrder = su ? 19 : 8; if (su) S[2].tutto.visible = false; }   // dall'alto il percorso sta sopra a tutto; inclinando passa dietro ai palazzi e lì si vede velato
+    if (v.inc < 0.3) this.pr.S[0].tutto.visible = this.pr.S[1].tutto.visible = false;   // il percorso sta sopra a tutto; inclinando, dove passa dietro a palazzi e colline si vede lo stesso, intero ma più pallido
   }
   rendi(sc, dove, x, y, w, h, pulisci) {   // disegna senza lasciare tracce nello stato del renderer
     const R = this.R, ac = R.autoClear, c = this._c, sh = R.shadowMap.autoUpdate; R.getClearColor(c); const a = R.getClearAlpha(), rt = R.getRenderTarget(); R.shadowMap.autoUpdate = false; R.autoClear = false; R.setRenderTarget(dove);
@@ -369,19 +371,43 @@ export class Mappa3D {
   }
   libera() { if (this.stato.big) { this.stato.big.dispose(); this.stato.big = null; } }
   memoria() { let t = 0, v = 0; const vis = new Set(); for (const k of ['tA', 'tB', 'tC']) { const i = this.tr[k].value && this.tr[k].value.image; if (i) t += i.width * i.height * 4 * 1.33; } for (const s of [this.stato.rt, this.stato.big]) if (s) t += s.width * s.height * (4 + 4 * 8); this.scena.traverse((o) => { if (!o.geometry) return; for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) { if (!a) continue; const b = a.data || a; if (!vis.has(b)) { vis.add(b); v += b.array.byteLength; } } }); return { trame: Math.round(t), vettori: v }; }
-  // ---- nomi delle vie, sul contesto 2D della mappa: seguono la strada, non si coprono, si ripetono solo lontano
+  // ---- nomi delle vie, sul contesto 2D della mappa: seguono la strada, non si coprono, si ripetono solo lontano. Inclinando si scrivono dove la strada
+  // è scoperta, non sui tetti. Torna vero se per qualche via i conti non sono ancora fatti (due millesimi di secondo per volta): va richiamata
   scritte(c, v, { occupato = [] } = {}) {
-    if (!this.VR || v.s < 0.5) return; const [x0, z0, x1, z1] = v.bb, st = this.vst || (this.vst = new Uint32Array(this.VR.length)), n = this.vn = (this.vn || 0) + 1, L = [], s = v.s, min = s < 0.8 ? 7 : s < 1.2 ? 6 : 3;
+    if (!this.VR || v.s < 0.5) return false; const [x0, z0, x1, z1] = v.bb, st = this.vst || (this.vst = new Uint32Array(this.VR.length)), n = this.vn = (this.vn || 0) + 1, L = [], s = v.s, min = s < 0.8 ? 7 : s < 1.2 ? 6 : 3, coperta = v.uH > 0.02, T0 = performance.now(); let manca = false;
     for (let gi = Math.floor(x0 / 400); gi <= Math.floor(x1 / 400); gi++) for (let gj = Math.floor(z0 / 400); gj <= Math.floor(z1 / 400); gj++) for (const i of this.VG.get(gi * 4096 + gj) || []) if (st[i] !== n) { st[i] = n; const r = this.VR[i]; if (r.n && r.r >= min && !r.tun && r.L * s > 60) L.push(r); }
     L.sort((a, b) => b.r - a.r || b.L - a.L); c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; const posti = occupato.map((r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, (r[2] - r[0]) / 2, (r[3] - r[1]) / 2]), visti = new Map(), A = [0, 0, 0], B = [0, 0, 0], tw = this.tw || (this.tw = new Map());
     for (const r of L) {
-      let t = r.t; if (!t) { let bl = 0, i = 0; t = r.t = [0, 1]; const X = r.X, Z = r.Z; while (i < X.length - 1) { const a0 = Math.atan2(Z[i + 1] - Z[i], X[i + 1] - X[i]); let j = i + 1, l = 0; for (; j < X.length; j++) { const da = Math.abs(Math.atan2(Math.sin(Math.atan2(Z[j] - Z[j - 1], X[j] - X[j - 1]) - a0), Math.cos(Math.atan2(Z[j] - Z[j - 1], X[j] - X[j - 1]) - a0))); if (da > 0.3) break; l += Math.hypot(X[j] - X[j - 1], Z[j] - Z[j - 1]); } if (l > bl) { bl = l; t[0] = i; t[1] = j - 1; } i = Math.max(i + 1, j - 1); } }
-      const g = r.r > 6 ? 13 : 12; v.aSchermo(r.X[t[0]], r.Z[t[0]], A); v.aSchermo(r.X[t[1]], r.Z[t[1]], B); const l = Math.hypot(B[0] - A[0], B[1] - A[1]); let w = tw.get(r.n + g); if (!w) { c.font = `600 ${g}px "GT Cifre",system-ui,sans-serif`; w = c.measureText(r.n).width; tw.set(r.n + g, w); } if (l < w + 14) continue;
-      const x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2; if (x < 20 || y < 20 || x > v.w - 20 || y > v.h - 20) continue; const p = visti.get(r.n); if (p && p.some((q) => Math.hypot(q[0] - x, q[1] - y) < 420)) continue;
+      const D = r.D || (r.D = this.dritto(r)), N = D.n - 1, g = r.r > 6 ? 13 : 12; v.aSchermo(D.X[0], D.Z[0], A); v.aSchermo(D.X[N], D.Z[N], B); if (Math.max(A[0], B[0]) < 0 || Math.min(A[0], B[0]) > v.w || Math.max(A[1], B[1]) < 0 || Math.min(A[1], B[1]) > v.h) continue;
+      const l = Math.hypot(B[0] - A[0], B[1] - A[1]); let w = tw.get(r.n + g); if (!w) { c.font = `600 ${g}px "GT Cifre",system-ui,sans-serif`; w = c.measureText(r.n).width; tw.set(r.n + g, w); } if (l < w + 14) continue;
+      let k = 0.5; const m = (w + 8) / l / 2; if (coperta) { if (!D.H) { if (performance.now() - T0 > 2) { manca = true; continue; } this.orizzonte(D); } k = this.scoperto(D, v, m); if (k < 0) continue; }   // m: mezza scritta, in parti del tratto
+      this.lungo(D, k - m, v, A); this.lungo(D, k + m, v, B); const x = (A[0] + B[0]) / 2, y = (A[1] + B[1]) / 2; if (x < 20 || y < 20 || x > v.w - 20 || y > v.h - 20) continue; const p = visti.get(r.n); if (p && p.some((q) => Math.hypot(q[0] - x, q[1] - y) < 420)) continue;
       let a = Math.atan2(B[1] - A[1], B[0] - A[0]); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI; const ex = Math.abs(Math.cos(a)) * w / 2 + 8, ey = Math.abs(Math.sin(a)) * w / 2 + 8; if (posti.some((q) => Math.abs(q[0] - x) < q[2] + ex && Math.abs(q[1] - y) < q[3] + ey)) continue; posti.push([x, y, ex, ey]); if (p) p.push([x, y]); else visti.set(r.n, [[x, y]]);
       c.save(); c.translate(x, y); c.rotate(a); c.font = `600 ${g}px "GT Cifre",system-ui,sans-serif`; c.lineWidth = 3; c.strokeStyle = 'rgba(244,246,251,.9)'; c.strokeText(r.n, 0, 0.5); c.fillStyle = '#4a5672'; c.fillText(r.n, 0, 0.5); c.restore();
     }
-    c.restore();
+    c.restore(); return manca;
+  }
+  // il tratto più lungo quasi dritto di una via, a passi uguali: { n, X, Z, H, k }
+  dritto(r) {
+    const X = r.X, Z = r.Z, vai = (j) => Math.atan2(Z[j] - Z[j - 1], X[j] - X[j - 1]); let bl = 0, a = 0, b = 1, i = 0;
+    while (i < X.length - 1) { const a0 = vai(i + 1); let j = i + 1, l = 0; for (; j < X.length; j++) { const q = vai(j) - a0; if (Math.abs(Math.atan2(Math.sin(q), Math.cos(q))) > 0.3) break; l += Math.hypot(X[j] - X[j - 1], Z[j] - Z[j - 1]); } if (l > bl) { bl = l; a = i; b = j - 1; } i = Math.max(i + 1, j - 1); }
+    const n = Math.max(3, Math.min(48, Math.ceil(bl / 6) + 1)), D = { n, X: new Float32Array(n), Z: new Float32Array(n), H: null, k: -1 }; let q = a + 1, s0 = 0;
+    for (let e = 0; e < n; e++) { const s = bl * e / (n - 1); let d = Math.hypot(X[q] - X[q - 1], Z[q] - Z[q - 1]); while (q < b && s0 + d < s) { s0 += d; q++; d = Math.hypot(X[q] - X[q - 1], Z[q] - Z[q - 1]); } const t = Math.min(1, (s - s0) / (d || 1)); D.X[e] = X[q - 1] + (X[q] - X[q - 1]) * t; D.Z[e] = Z[q - 1] + (Z[q] - Z[q - 1]) * t; }
+    return D;
+  }
+  lungo(D, k, v, o) { const e = Math.max(0, Math.min(1, k)) * (D.n - 1), i = Math.min(D.n - 2, e | 0), f = e - i; return v.aSchermo(D.X[i] + (D.X[i + 1] - D.X[i]) * f, D.Z[i] + (D.Z[i + 1] - D.Z[i]) * f, o); }
+  // quanto sono alti i palazzi visti da ogni punto della via guardando verso chi osserva (che sta sempre a sud): la pendenza più ripida, in tre direzioni.
+  // Non dipende da dove si è né dall'ingrandimento: si calcola una volta sola per via, e trascinando la mappa le scritte non ballano
+  orizzonte(D) {
+    const B = this.B, H = D.H = new Float32Array(D.n * 3);
+    for (let e = 0; e < D.n; e++) { const x = D.X[e], z = D.Z[e], y = this.quota(x, z); for (let q = 0; q < 3; q++) { const dx = Math.sin((q - 1) * AZ), dz = Math.cos((q - 1) * AZ); let h = 0; for (let d = 2.5; d < 110 && h * d < 80; d += 3.5) { const i = this.dentro(x + dx * d, z + dz * d); if (i >= 0) { const p = (KT * (B.g[i] - y) + B.h[i]) / d; if (p > h) h = p; } } H[e * 3 + q] = h; } }
+  }
+  // dove scrivere il nome (0…1 lungo il tratto): il punto più scoperto, a parità quello più in mezzo; -1 se la strada è tutta dietro ai palazzi.
+  // Chi ha già un posto ci resta finché si legge
+  scoperto(D, v, m) {
+    const n = D.n, i = n >> 1, dx = v.e[0] - D.X[i], dz = v.e[2] - D.Z[i], p = (v.e[1] - v.uQ * this.quota(D.X[i], D.Z[i])) / Math.max(1, Math.hypot(dx, dz)) / v.uH, a = Math.max(-1, Math.min(1, Math.atan2(dx, dz) / AZ)), q = a < 0 ? 0 : 1, f = a < 0 ? a + 1 : a, H = D.H;
+    const S = SOMMA; S[0] = 0; for (let e = 0; e < n; e++) S[e + 1] = S[e] + (H[e * 3 + q] * (1 - f) + H[e * 3 + q + 1] * f > p ? 1 : 0); const parte = (k) => { const a = Math.max(0, Math.round((k - m) * (n - 1))), b = Math.min(n - 1, Math.round((k + m) * (n - 1))); return (S[b + 1] - S[a]) / (b - a + 1); };
+    if (D.k >= m && D.k <= 1 - m && parte(D.k) <= 0.3) return D.k; let best = -1, bc = 0.2; for (let e = 0; e <= 10; e++) { const k = 0.5 + (e & 1 ? 1 : -1) * Math.ceil(e / 2) / 5 * (0.5 - m), c = parte(k); if (c < bc - 0.01 || (best < 0 && c <= bc)) { bc = c; best = k; } } return (D.k = best);
   }
 }
 function segm(x, z, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * t, z - az - dz * t); }

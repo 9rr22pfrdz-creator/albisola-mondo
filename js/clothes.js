@@ -11,6 +11,7 @@ import { GENTE } from './gente.js?v=gt73';
 import { Figura, lookWear } from './figura.js?v=gt73';
 import { Mirror } from './mirror.js?v=gt73';
 import { LAMPS } from './daynight.js?v=gt73';
+import { euro } from './hud.js?v=gt73';
 import { ALI } from './tuta.js?v=gt73';
 import { TINTE, tutaLook } from './ali.js?v=gt73';
 import { SHOES, SLOTS, item, normLook, withItem, withColor, colorName, randomLook } from './look.js?v=gt73';
@@ -103,7 +104,7 @@ export function modaMenu(C, shop) {
         return out;
       }
       if (page === 'tuta') {
-        const ha = TA.ha, out = []; if (!ha) out.push({ id: 'ali', t: 'Compra', p: ALI.prezzo, sub: money < ALI.prezzo ? 'Ti mancano ' + (ALI.prezzo - money).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' : 'Ce l\'hai a ogni lancio', off: money < ALI.prezzo });
+        const ha = TA.ha, out = []; if (!ha) out.push({ id: 'ali', t: 'Compra', p: ALI.prezzo, sub: money < ALI.prezzo ? 'Ti mancano ' + euro(ALI.prezzo - money) : 'Ce l\'hai a ogni lancio', off: money < ALI.prezzo });
         else out.push({ id: 'tinta', t: tc === (TA.R.tinta | 0) ? 'È la tua' : 'Prendi questo colore', p: 0, sub: tc === (TA.R.tinta | 0) ? 'Scegli un altro colore' : 'Gratis', off: tc === (TA.R.tinta | 0) });
         out.push({ id: 'back', t: 'Indietro', p: 0, sub: '' }); return out;
       }
@@ -112,7 +113,7 @@ export function modaMenu(C, shop) {
         if ((slot === 'hat' || slot === 'glasses') && L[slot] !== 'nessuno') out.push(off(slot));
         for (const id of ids) {
           const I = item(slot, id), p = price(shop, slot, id), on = L[slot] === id, own = W().some((e) => e.s === slot && e.id === id);
-          out.push({ id: 'it:' + id, t: I.n, p, sub: on ? 'Addosso · ' + I.c.length + ' colori' : own ? 'Già tuo · ' + I.c.length + ' colori' : money < p ? 'Ti mancano ' + (p - money) + ' €' : I.c.length > 1 ? I.c.length + ' colori' : '' });
+          out.push({ id: 'it:' + id, t: I.n, p, sub: on ? 'Addosso · ' + I.c.length + ' colori' : own ? 'Già tuo · ' + I.c.length + ' colori' : money < p ? 'Ti mancano ' + euro(p - money) : I.c.length > 1 ? I.c.length + ' colori' : '' });
         }
         out.push({ id: 'back', t: 'Indietro', p: 0, sub: '' });
         return out;
@@ -121,7 +122,7 @@ export function modaMenu(C, shop) {
         const I = item(V.s, V.id), e = vEntry(), p = price(shop, V.s, V.id), out = [];
         if (worn(L, e)) out.push({ id: 'none', t: 'Ce l\'hai addosso', p: 0, sub: 'Scegli un altro colore', off: true });
         else if (W().some((f) => sameEntry(f, e))) out.push({ id: 'wear', t: 'Indossa', p: 0, sub: 'Già tuo' });
-        else out.push({ id: 'buy', t: 'Compra', p, sub: money < p ? 'Ti mancano ' + (p - money) + ' €' : '', off: money < p });
+        else out.push({ id: 'buy', t: 'Compra', p, sub: money < p ? 'Ti mancano ' + euro(p - money) : '', off: money < p });
         if (I.c2) out.push({ id: 'c2', t: (V.id === 'elegante' ? 'Camicia · ' : 'Maglietta sotto · ') + I.c2[V.c2i][1], p: 0, sub: 'Cambia colore' });
         if (I.c3) out.push({ id: 'c3', t: 'Cravatta · ' + I.c3[V.c3i][1], p: 0, sub: 'Cambia colore' });
         out.push({ id: 'back', t: 'Indietro', p: 0, sub: '' });
@@ -159,7 +160,7 @@ export function modaMenu(C, shop) {
       if (op === 'cat') { page = 'cat'; slot = k; M.sel = 0; return; }
       if (it.id === 'tuta') { page = 'tuta'; tc = TA.R.tinta | 0; M.sel = 0; return; }
       if (it.id === 'ali') {   // (gt71)
-        if (TA.ha || G.money < ALI.prezzo) { C.flash('Ti mancano ' + (ALI.prezzo - G.money) + ' €'); return; } TA.R.ha = 1; TA.R.tinta = tc; C.addMoney(-ALI.prezzo, 'tuta alare'); C.audio.cash(); G.st.clothes = (G.st.clothes || 0) + 1; C.talk(1.6); C.writeSave(); M.sel = 0;
+        if (TA.ha || G.money < ALI.prezzo) { C.flash('Ti mancano ' + euro(ALI.prezzo - G.money)); return; } TA.R.ha = 1; TA.R.tinta = tc; C.addMoney(-ALI.prezzo, 'tuta alare'); C.audio.cash(); G.st.clothes = (G.st.clothes || 0) + 1; C.talk(1.6); C.writeSave(); M.sel = 0;
         C.help.tip('tuta0', C.touch ? 'Tuta alare: lanciati da un velivolo e tocca ALI.' : 'Tuta alare: lanciati da un velivolo e premi E.', 9); return;
       }
       if (it.id === 'tinta') { TA.R.tinta = tc; C.audio.pickup('arm'); C.talk(0.8); C.writeSave(); return; }
@@ -172,7 +173,7 @@ export function modaMenu(C, shop) {
       if (op === 'w') { const e = G.wardrobe[+k]; if (!e) return; C.wear(wearEntry(G.look, e)); C.audio.pickup('arm'); C.flash('Ti sei cambiato: ' + entryName(e).toLowerCase()); C.talk(1); return; }
       if (it.id === 'wear') { C.wear(vLook()); C.audio.pickup('arm'); C.flash('Ti sei cambiato: ' + item(V.s, V.id).n.toLowerCase()); C.talk(1); return; }
       if (it.id === 'buy') {
-        const p = price(shop, V.s, V.id); if (G.money < p) { C.flash('Ti mancano ' + (p - G.money) + ' €'); return; }
+        const p = price(shop, V.s, V.id); if (G.money < p) { C.flash('Ti mancano ' + euro(p - G.money)); return; }
         const L = vLook(), e = entryOf(L, V.s);
         C.addMoney(-p, item(V.s, V.id).n.toLowerCase()); C.audio.cash(); G.wardrobe = normWardrobe([...W(), e], G.look); C.wear(L);
         G.st.clothes = (G.st.clothes || 0) + 1; C.talk(1.6); C.writeSave();
@@ -182,15 +183,6 @@ export function modaMenu(C, shop) {
     onClose() { C.preview(null); if (TA) TA.prova(-1); },
   };
   function vLookOf(v) { const keep = V; V = v; const L = vLook(); V = keep; return L; }
-}
-
-// scheda della mappa: cosa vende e a quanto (dagli stessi dati del menu)
-export function modaInfo(def) {
-  const L = ['Provi prima di comprare.'];
-  for (const { s, ids } of stock(def)) L.push(CATN[s] + ': ' + ids.map((id) => item(s, id).n.toLowerCase() + ' ' + price(def, s, id) + ' €').join(', ') + '.');
-  if (CON_TUTA.has(def.k)) L.push(`Tuta alare: ${ALI.prezzo.toLocaleString('it-IT', { useGrouping: 'always' })} €.`);
-  L.push('I capi comprati li rimetti gratis in ogni negozio.');
-  return { ty: modaType(def), L };
 }
 
 // ---------------------------------------------------------------- pezzi di geometria dei negozi

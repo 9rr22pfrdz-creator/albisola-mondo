@@ -8,6 +8,7 @@
 // (o rasoio, o pennello), un attimo di nero, phon, si paga e l'aspetto nuovo è salvato. Uscendo prima si torna com'eri.
 // Agganci con js/interior.js (tutti facoltativi, li usa solo chi li dà): update, menuOpen, menuClosed, view, pose.
 import * as THREE from 'three';
+import { euro } from './hud.js?v=gt73';
 import { Geo } from './workshop.js?v=gt73';
 import { Room, Person, rng, pick, span, shade, plant, board, apron, vest } from './rooms.js?v=gt73';
 import { HAIR, HAIRC, BEARD, item, normLook, randomLook, withItem, withColor } from './look.js?v=gt73';
@@ -44,15 +45,6 @@ export function salonOffer(d) {
   if (kind !== 'estetica') o.beard = BEARD.map((b) => ({ id: b.id, n: b.n, p: pr(b.p, kind === 'barbiere' ? 1.25 : 1) }));
   if (kind === 'estetica') o.care = CARE.map(([id, n, p, h]) => ({ id, n, p: pr(p), h }));
   return o;
-}
-// righe della scheda sulla mappa
-export function salonInfo(d) {
-  const O = salonOffer(d), r = (L) => Math.min(...L.map((q) => q.p)) + '-' + Math.max(...L.map((q) => q.p)) + ' €', L = ['Siediti sulla poltrona libera: paghi solo se confermi.'];
-  if (O.cut.length) L.push(`Taglio: ${O.cut.length} tagli, ${r(O.cut)}` + (O.kind === 'barbiere' ? ' (solo corti).' : '.'));
-  if (O.color.length) L.push(`Colore: ${O.color.length} tinte, ${r(O.color)}.`);
-  if (O.beard.length) L.push(`Barba: ${r(O.beard)}.`);
-  for (const q of O.care) L.push(`${q.n}: ${q.p} €, +${q.h} salute.`);
-  return L;
 }
 
 // ---------------------------------------------------------------- geometria: pezzi d'arredo in coordinate loro, poi timbrati nella stanza
@@ -730,7 +722,7 @@ export function cureMenu(C, shop) {
         if (O.color.length) row('color', 'Colore', n0.hair === 'calvo' ? 'niente capelli' : (HAIRC.find((q) => q.id === n0.hairC) || { n: 'il tuo' }).n);
         if (O.beard.length) row('beard', 'Barba', item('beard', n0.beard).n);
         if (O.care.length) L.push({ id: 'p:care', t: 'Trattamenti', p: care ? care.p : 0, sub: care ? care.n + ' · scelto' : 'Viso, massaggi, relax' });
-        L.push({ id: 'ok', t: 'Conferma', p: tot, sub: !tot ? 'Niente di scelto' : money < tot ? 'Ti mancano ' + (tot - money) + ' €' : P.map((q) => q[1]).join(', '), off: !tot || money < tot });
+        L.push({ id: 'ok', t: 'Conferma', p: tot, sub: !tot ? 'Niente di scelto' : money < tot ? 'Ti mancano ' + euro(tot - money) : P.map((q) => q[1]).join(', '), off: !tot || money < tot });
         if (tot) L.push({ id: 'undo', t: 'Annulla le scelte', p: 0, sub: '' });
         L.push({ id: 'exit', t: 'Esci', p: 0, sub: tot ? 'Senza pagare, torni com\'eri' : '' });
         return L;

@@ -9,7 +9,7 @@ export const AIUTI = {
   foot: (h) => '{piedi_muovi} cammini, {piedi_scatto} scatti, {piedi_salta} salti, ' + colpo(h) + ' colpisci, {piedi_guarda} guardi.',
   botte: (h) => 'Ti picchiano: rispondi con ' + colpo(h) + ' o scappa.',
   foot3: () => 'Vicino a un veicolo premi {piedi_sali}. La Maestrale GT arriva anche dal menu.',
-  far: () => 'Pallino blu: la tua auto. {piedi_mappa} apre la mappa.',
+  far: () => 'Quadratino verde: la tua auto. {piedi_mappa} apre la mappa.',
   armi: (h) => 'Arma: {piedi_mira} mira e aggancia, {piedi_spara} spara, {piedi_ricarica} ricarica, ' + (h('piedi', 'ruota') ? 'tieni {piedi_ruota} per cambiarla.' : '{piedi_armaPrec} e {piedi_armaSucc} la cambiano.'),
   mira: (h) => 'Il triangolo segna chi è agganciato. ' + (h('mira', 'bersDx') ? '{mira_bersSx} e {mira_bersDx} cambiano bersaglio.' : '{mira_armaBers} passa al prossimo.'),
   nos: (h) => 'NOS: ' + nos(h), spunto: (h) => 'Spunto: ' + nos(h),

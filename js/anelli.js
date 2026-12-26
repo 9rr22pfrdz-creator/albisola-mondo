@@ -8,7 +8,7 @@ import { VEHICLES } from './vehicles.js?v=gt73';
 import { startAir } from './volo.js?v=gt73';
 import { rilancia } from './lanci.js?v=gt73';
 const VEDI = 900, DECIDI = 8, MANCA = 5, CENTRO = 0.5, VUOTO = 40, FUORI = 90;   // metri da cui si vede il primo; secondi per decidere; penalità e sconto; secondi senza anelli; metri oltre cui tagliare il piano non conta
-const PREMI = [400, 800, 1500], POI_ = 100, REC = 300, MED = ['', 'BRONZO', 'ARGENTO', 'ORO'], ADATTI = { aereo: 'da fare con un aereo', elicottero: 'da fare con un elicottero', tuta: 'da fare con la tuta alare aperta' };
+const PREMI = [400, 800, 1500], POI_ = 100, REC = 300, MED = ['', 'BRONZO', 'ARGENTO', 'ORO'];
 const ORO = '#ffc21c', ALI = '#62d8ff', ORA = '#ff8a1f', POI = '#ffd98a', FINE = '#46ff9c', ROSSO = '#ff3b30', FORZE = [1, 0.75, 0.45];
 const fmtT = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60 + 1e-6), r = Math.max(0, s - m * 60); return m + ':' + (r < 9.95 ? '0' : '') + r.toFixed(1).replace('.', ','); }, euro = (v) => v.toLocaleString('it-IT', { useGrouping: 'always' }) + ' €';
 
@@ -105,10 +105,6 @@ export class Anelli {
   conta() { let n = 0; for (const d of this.D) if (this.R.med[d.id]) n++; return n; }
   si(d) { return d.cl !== 'tuta' || !!(this.S.tuta && this.S.tuta.pronta); }
   poi() { return this.D.filter((d) => this.si(d)).map((d) => ({ k: 'anelli', x: d.x, z: d.z, n: d.n, t: 'Anelli in volo', id: d.id })); }
-  info(q) {
-    const d = this.D.find((e) => e.id === q.id), r = this.R.rec[d.id], m = this.R.med[d.id] || 0;
-    return [`${d.a.length} anelli, ${(d.len / 1000).toFixed(1).replace('.', ',')} km, ${ADATTI[d.cl]}. ${d.dove}.`, `Si parte in volo dall'anello dorato, a ${Math.round(d.a[0][1])} m.`, `Bronzo ${fmtT(d.m[0])}, argento ${fmtT(d.m[1])}, oro ${fmtT(d.m[2])}.`, r ? `Record ${fmtT(r)}${m ? ', ' + MED[m].toLowerCase() : ''}.` : 'Ancora nessun record.'];
-  }
   blips() { const A = this.d && this.d.a, o = []; if (A) for (let k = this.i; k < Math.min(A.length, this.i + 2); k++) o.push({ x: A[k][0], z: A[k][2], n: k + 1, next: k === this.i, last: k === A.length - 1 }); return o; }
   obiettivo() { return this.gara ? { t: 'Anelli in volo', s: this.d.n, d: `Anello ${Math.min(this.i + 1, this.d.a.length)} di ${this.d.a.length}` } : null; }
   pagina() {

@@ -36,7 +36,7 @@ const I = {
   maglia: '<path d="M8.500 3.500L2.500 6.500l2 5.500 3-1V20.500h9V11l3 1 2-5.500-6-3a3.500 3.500 0 01-7 0z"/>', scarpa: '<path d="M2.500 7.500V16h19c0-3-2-4.300-5.500-5L11 6.500 8 9C6 9.500 4 9 2.500 7.500zM2.500 16v3h19v-3"/>', forbici: '<circle cx="6.500" cy="18" r="3"/><circle cx="17.500" cy="18" r="3"/><path d="M8 15.500L17 2.500M16 15.500L7 2.500"/>',
   specchio: '<circle cx="12" cy="8.500" r="6.200"/><path d="M12 14.700V22M8.800 8a3.300 3.300 0 013-2.900"/>', pistola: '<path class="p" d="M2.500 5.500H21.500v5.500H12.500c0 2-1 3.200-3 3.200h-.700L7.500 20H3l2-9H2.500z"/>',
   bandiera: '<path d="M5 21.500V3.500h14.500v10H5"/><path class="p" d="M5 3.500h4.800v5H5zM14.600 3.500h4.900v5h-4.900zM9.800 8.500h4.800v5H9.800z"/>', traguardo: '<path d="M6 21.500V3"/><path class="p" d="M6 3l14 5-14 5z"/>', monumento: '<path d="M3 21h18M5.500 21v-9M18.500 21v-9M10 21v-9M14 21v-9M3 9.500h18L12 3z"/>', spilla: '<path class="p" d="M12 22s8-7 8-12.500a8 8 0 10-16 0C4 15 12 22 12 22zm0-9a3.500 3.500 0 110-7 3.500 3.500 0 010 7z"/>',
-  viaPercorso: '<path d="M4.500 21.500V3.500l11 4-11 4M14 14.500l6.500 6.500M20.500 14.500L14 21"/>', dallAlto: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>', inclinata: '<path d="M7 6h10l5 12H2zM4.700 12h14.600M12 6v12"/>',
+  rampa: '<path class="p" d="M2 19.500h20V6z"/>', viaPercorso: '<path d="M4.500 21.500V3.500l11 4-11 4M14 14.500l6.500 6.500M20.500 14.500L14 21"/>', dallAlto: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>', inclinata: '<path d="M7 6h10l5 12H2zM4.700 12h14.600M12 6v12"/>',
 };
 export const NOMI = Object.keys(I);
 // (gt73) lo stesso segno per una tela: i pezzi già pronti, [tracciato, pieno], in un quadrato di 24. Si legge una volta sola

@@ -334,10 +334,6 @@ export class Campi {
   lampade(x, z, add) { if (this.O) for (const o of this.O.values()) if (o.near) for (const l of o.lamp) { const d = Math.hypot(l[0] - x, l[2] - z); if (d < 70) add(l[0], l[1], l[2], l[3], l[4], d); } }
   // punti per le mappe: k = 'pista' (campo con pista) o 'eliporto'
   poi() { return this.L.map((c) => { const I = c.ingresso || c.eliporti[0]; return { k: c.pista.length ? 'pista' : 'eliporto', x: I.x, z: I.z, n: c.nome, t: c.pista.length ? 'Campo di volo' : 'Eliporto', campo: c }; }); }
-  scheda(q) {   // testo breve della scheda sulla mappa
-    const c = q.campo, L = [c.testo || c.nome], p = c.pista[0]; if (p) L.push(`Pista ${p.nomi.join('/')} in ${p.tipo}, ${Math.round(Math.hypot(p.bx - p.ax, p.bz - p.az) / 10) * 10} m, illuminata.`, 'Lampade a sinistra: due bianche e due rosse, scendi giusto; tutte rosse, sei basso.');
-    const n = c.posti.length, e = c.eliporti.length; if (n) L.push(`${n} aerei, ${e} ${e === 1 ? 'piazzola' : 'piazzole'} per elicotteri.`); return L;
-  }
   // il campo la cui area contiene (x, z), o null
   dentro(x, z) {
     for (const c of this.L) { const r = c.area; if (!r) continue; let d = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) d = !d; if (d) return c; }

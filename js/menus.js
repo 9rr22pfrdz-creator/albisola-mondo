@@ -1,6 +1,7 @@
 // Menu dei negozi (gt46): cosa si vende e cosa succede comprando, per categoria. Una funzione per categoria dà la definizione
 // per js/shopmenu.js; C è il contesto del gioco (G, hero, ARM, addMoney, audio, flash, help, writeSave, talk, eat). Gli stessi
-// dati servono alle schede della mappa (main.js poiInfo): una sola fonte.
+// dati servono alle schede della mappa (js/mappone.js): una sola fonte.
+import { euro } from './hud.js?v=gt73';
 import { ARMS, ORDER } from './weapons.js?v=gt73';
 import { dealerMenu } from './dealer.js?v=gt73';
 import { modaMenu } from './clothes.js?v=gt73';
@@ -55,7 +56,7 @@ function gunMenu(C, shop) {
         ARM.inv[k] = 0; if (k in ARM.clip) ARM.clip[k] = 0; if (ARM.cur === k) { ARM.cur = 'fist'; ARM.lock = null; ARM.rl = 0; }
         C.addMoney(it.p, 'vendita'); C.audio.cash(); G.st.sold = (G.st.sold || 0) + 1;
       } else {
-        if (G.money < it.p) { C.flash('Ti mancano ' + (it.p - G.money) + ' €'); return; }
+        if (G.money < it.p) { C.flash('Ti mancano ' + euro(it.p - G.money)); return; }
         if (op === 'vest') { hero.armor = 100; C.audio.pickup('armor'); }
         else { ARM.give(k); C.audio.pickup('arm'); if (op === 'buy') C.help.tip('armi', C.tipArmi(), 12); }
         C.addMoney(-it.p, op === 'ammo' ? 'colpi' : op === 'vest' ? 'giubbotto' : ARMS[k].n.toLowerCase()); G.st.bought = (G.st.bought || 0) + 1;
@@ -89,7 +90,7 @@ function foodMenu(C, shop) {
     hint: () => '↑↓ scegli · Invio ordina · Esc esci',
     items() {
       const full = hero.hp >= 100;
-      const L = foodList(shop.k).map(([t, p, h], i) => ({ id: 'food:' + i, t, p, h, sub: !full && G.money < p ? `Ti mancano ${p - G.money} €` : h >= 100 ? 'Salute piena' : `+${h} salute`, off: full || G.money < p }));
+      const L = foodList(shop.k).map(([t, p, h], i) => ({ id: 'food:' + i, t, p, h, sub: !full && G.money < p ? `Ti mancano ${euro(p - G.money)}` : h >= 100 ? 'Salute piena' : `+${h} salute`, off: full || G.money < p }));
       L.push({ id: 'exit', t: 'Esci', p: 0, sub: full ? 'Sei già in forma' : '' });
       return L;
     },

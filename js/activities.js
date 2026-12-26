@@ -88,23 +88,6 @@ export class Activities {
     if (this.D.fence) L.push({ k: 'ricettatore', x: this.D.fence.x, z: this.D.fence.z, n: this.D.fence.n, t: 'Auto su commissione' });
     return L;
   }
-  info(q) {
-    if (q.k === 'gara') {
-      const r = q.race, b = this.A.best[r.id], w = this.A.wins[r.id] || 0;
-      return ['Tutti i checkpoint prima che scada il tempo.',
-        `Serve ${NEED[r.kind]}. Si parte dalla colonna con la bandiera.`,
-        `${(r.len / 1000).toFixed(1).replace('.', ',')} km, ${r.cp.length} checkpoint, entro ${fmtT(r.time)}.`,
-        `Premio ${euro(r.prize)}, poi ${euro(this.again(r))}.`,
-        b ? `Record ${fmtT(b)}, vinta ${w} ${w === 1 ? 'volta' : 'volte'}.` : 'Mai vinta.'];
-    }
-    if (q.k === 'ricettatore') {
-      const o = this.A.ord;
-      return ['Ti dice che modello cerca: trovalo e portaglielo.',
-        'Paga il valore del veicolo, meno i danni.', o ? `Ordine in corso: ${o.n} (${o.d}), ${euro(o.pay)}.` : 'Nessun ordine in corso.',
-        `Consegne: ${this.A.nOrd}.`];
-    }
-    return [];
-  }
   again(r) { return Math.round(r.prize / 4 / 10) * 10; }
   blips() {   // checkpoint per la minimappa: il prossimo e quello dopo
     if (this.st !== 'run' && this.st !== 'count') return [];

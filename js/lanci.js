@@ -97,10 +97,6 @@ export class Lanci {
   // ---------- mappa e menu
   meglio(q) { return Math.max(this.R.rec[q.id] || 0, this.R.ali[q.id] || 0); }
   poi() { return this.D.map((q) => ({ k: 'lanci', x: q.s[0], z: q.s[2], n: q.n, t: 'Lancio di precisione', id: q.id })); }
-  info(p) {
-    const q = this.D.find((e) => e.id === p.id), r = this.R.rec[q.id], a = this.R.ali[q.id], L = [`${q.dove}. Passa in volo nella sfera, a ${Math.round(q.s[1])} m, e accetta.`, `${q.zat ? 'Zattera in mare' : 'Bersaglio a terra'}, ${Math.round(q.s[1] - q.y)} m più giù. Centro 100 punti, tocco 25, apertura bassa 25.`];
-    L.push(r || a ? `Record ${r ? r + ' punti' : ''}${r && a ? ', ' : ''}${a ? a + ' con la tuta' : ''}.` : 'Ancora nessun record.'); return L;
-  }
   blips() { return this.stato === 'giu' && this.q ? [{ x: this.q.x, z: this.q.z, n: 1, next: true, last: true }] : []; }
   obiettivo() { return this.stato === 'giu' && this.q ? { t: 'Lancio di precisione', s: this.q.n, d: 'Più vicino che puoi al centro' } : null; }
   pagina() {

@@ -99,16 +99,8 @@ export function usedPrice(i, s, reg, t) {
   const k = clamp(0.3 + 0.7 * hp - dents * 0.012 - parts * 0.04, 0.15, 1), x = (v.val * (reg ? 0.55 : 0.25) + (t ? tuneValue(t, v) * (reg ? 0.34 : 0.17) : 0)) * k;
   return Math.max(20, x < 1000 ? Math.round(x / 10) * 10 : x < 10000 ? Math.round(x / 50) * 50 : Math.round(x / 100) * 100);
 }
-// dati in breve per il menu e la scheda: «utilitaria · 140 km/h · 4 posti»
+// dati in breve per il menu: «utilitaria · 140 km/h · 4 posti»
 export const specLine = (i) => `${VEHICLES[i].d} · ${topSpeed(i)} km/h · ${seats(i)} posti`;
-// scheda della mappa (main.js poiInfo): righe con il listino vero
-export function dealerCard(d) {
-  const S = stock(d);
-  return ['Si compra e si vende alla scrivania.',
-    S.n + ': ' + S.list.map((q) => nomeCasa(VEHICLES[q.i]) + ' ' + euro(q.p)).join(', ') + '.',
-    'Consegna davanti alla porta, già registrato (garage fino a 6).',
-    `Ritira ${S.moto ? 'scooter e moto' : 'l\'usato'}: metà del valore, un quarto senza documenti, meno i danni.`];
-}
 
 // ---- pezzi disegnati una volta: ombra morbida sotto i veicoli, riflesso delle plafoniere sul pavimento lucido
 let SOFT = null, GLINT = null;
