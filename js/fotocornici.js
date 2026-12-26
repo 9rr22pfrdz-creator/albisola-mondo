@@ -32,9 +32,9 @@ function istantanea(g, P, F, I) {
 }
 function cartolina(g, P, F, I) {
   foglio(g, P, F, '#f6efdc', P.w * 0.004); ruga(g, P, F, 500, '#7d6a45', 1);
-  if (!I.scritta) return; const s = F.w * 0.052; g.save(); g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip(); g.translate(F.x + F.w * 0.045, F.y + F.h * 0.93); g.rotate(-0.055); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+  if (!I.scritta) return; const s = F.w * 0.042; g.save(); g.beginPath(); g.rect(F.x, F.y, F.w, F.h); g.clip(); g.translate(F.x + F.w * 0.045, F.y + F.h * 0.93); g.rotate(-0.055); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
   const due = (t, f, px, x, y, max) => { riga(g, t, max, f, px); const q = parseFloat(g.font.match(/([\d.]+)px/)[1]) * 0.052; g.strokeStyle = g.fillStyle = 'rgba(150,26,20,1)'; g.lineWidth = q * 1.5; g.fillText(t, x + q, y + q); g.strokeText(t, x + q, y + q); g.fillStyle = '#fff6df'; g.fillText(t, x, y); return q; };
-  due('Saluti da', "400 #px Lobster, Pacifico, cursive", s, F.w * 0.004, -F.w * 0.118, F.w * 0.4); due(I.luogo, "400 #px Lobster, Pacifico, cursive", s * 2.25, 0, 0, F.w * 0.84); g.restore();
+  due('Saluti da', "400 #px Lobster, Pacifico, cursive", s, F.w * 0.004, -F.w * 0.096, F.w * 0.4); due(I.luogo, "400 #px Lobster, Pacifico, cursive", s * 2.25, 0, 0, F.w * 0.7); g.restore();
 }
 function pellicola(g, P, F, I) {
   foglio(g, P, F, '#14100d'); const h = (P.h - F.h) / 2, n = 12, p = P.w / n, a = h * 0.4, b = p * 0.42; g.fillStyle = '#efe9dc'; g.globalAlpha = 0.93;
