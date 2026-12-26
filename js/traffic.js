@@ -433,7 +433,7 @@ export class Traffic {
       const c = { npc: true, two: !!V.two, id: this.nid++, k, slot: sh.free.pop(), L: sh.L, W: sh.W, r: sh.W / 2, offs: sh.offs, m: V.m, big: !!V.big,
         ind, acc: (V.big ? 1.1 : V.old ? 1.45 : V.tq > 1.3 ? 2.4 : 1.9) * (0.85 + 0.3 * ind), vf: call ? 1.4 : vf, cf: call ? 1.2 : V.big ? 0.85 : 0.92 + 0.13 * ind, s0: 2.3 - 0.8 * ind, th: 1.35 - 0.45 * ind, paz: 12 + Math.random() * 16, call,
         bici: false, lento: false, vtop: 0, dest: null, park: false, zitta: false, beacon: false, evita: null, keep: false, keepT: 0, lost: false, nodo: 0, lasc: 0, dleft: 0, fer: false, gp: 0, vlp: 0, ovQ: 0, rv: 0, rt: 0, rvt: 0, tp: null, tre: null, ku: 0, larga: 0,   // (gt72) tutti i campi fin dalla nascita: le auto hanno la stessa forma e il codice resta veloce
-        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, vuoiD: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
+        res: [], man: null, back: 0, fear: null, storta: 0, fuori: 0, sba: 0, ostr: 0, vuoi: 0, vuoiD: 0, giri: 0, fy: 0, ap: 0, tuf: 0, rit: 0, volte: 0,
         route: [A], s, turn: null, u: 0, v: 0, x: p.x, z: p.z, y: 0, yaw: Math.atan2(p.tx, p.tz), hx: p.tx, hz: p.tz, pitch: 0,
         lat: 0, latT: 0, latV: 0, ovB: null, ovLat: 0, ovT: 0, ovS: 0, ovG: false, ovW: false, ovI: false, ovD: 0, ovA: 1, strB: null, strR: null, rp: 0, lc: 0, threat: 0, pull: 0, pullS: false, dodge: 0, dodgeLat: 0, dodgeCD: 0,
         who: null, skip: null, skipT: 0, stun: 0, wait: 0, idle: 0, jam: 0, ghost: 0, block: 0, stopDone: -1, stopT: 0, commit: -1, cm2: -1, honk: 0, brk: 0, bt: 0, bump: 0, fly: null, dead: false, hp: 1000,
