@@ -70,6 +70,6 @@ export class Ceramics {
     const n = this.got.size, T = this.P.length;
     if (n >= T) this.H.banner('COLLEZIONE COMPLETA', `Tutte le ${T} ceramiche nascoste!`, 6);
     else this.H.banner('Ceramica nascosta', `${n} su ${T} · ${KN[this.P[i][3]] || ''}`, 4);
-    this.H.help.tip('ceramiche', `Hai trovato una delle ${T} ceramiche nascoste in giro: spiagge, scogli, moli, carruggi, colline… Non sono sulla mappa: il conto è nelle statistiche.`, 8);
+    this.H.help.tip('ceramiche', `Ceramiche nascoste: ${T} in giro, e non sono sulla mappa.`, 8);
   }
 }

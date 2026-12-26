@@ -52,7 +52,7 @@ export class Lanci {
   }
   cerca(S) {
     this.zattere(S); let a = null, b = null, da = VEDI, db = VEDI; if (S.aria === 'volo' && !S.dead && !this.S.attiva && !this.stato) for (const q of this.D) { const d = Math.hypot(q.s[0] - S.x, q.s[2] - S.z); if (d >= db || !this.S.libera('lanci-' + q.id)) continue; if (d < da) { b = a; db = da; a = q; da = d; } else { b = q; db = d; } }
-    if (a) this.H.help.tip('lanci', 'La sfera rosa è un lancio di precisione: passaci dentro e, se accetti, ti butti giù verso il bersaglio.', 8, { ok: () => !!this.vic[0] || this.stato === 'chiede' }); this.sfera(0, a); this.sfera(1, b);
+    if (a) this.H.help.tip('lanci', 'Sfera rosa: passaci dentro, accetta e centra il bersaglio.', 8, { ok: () => !!this.vic[0] || this.stato === 'chiede' }); this.sfera(0, a); this.sfera(1, b);
     if (this.B.visibile && this.q && this.st < 4) { const w = this.H.world, q = this.q; if (w.tileAt(q.x, q.z) && w.tileAt(q.x + 35, q.z + 35) && w.tileAt(q.x - 35, q.z - 35)) { this.st++; this.B.stendi(); } }   // il terreno è arrivato: i cerchi ci si appoggiano
   }
   sfera(i, q) { if (this.vic[i] === q) return; this.vic[i] = q; if (q) this.sf[i].metti(q.s[0], q.s[1], q.s[2]); else this.sf[i].via(); }
@@ -98,13 +98,13 @@ export class Lanci {
   meglio(q) { return Math.max(this.R.rec[q.id] || 0, this.R.ali[q.id] || 0); }
   poi() { return this.D.map((q) => ({ k: 'lanci', x: q.s[0], z: q.s[2], n: q.n, t: 'Lancio di precisione', id: q.id })); }
   info(p) {
-    const q = this.D.find((e) => e.id === p.id), r = this.R.rec[q.id], a = this.R.ali[q.id], L = [`${q.dove}. La sfera è a ${Math.round(q.s[1])} m: raggiungila in volo, passaci dentro e accetta il lancio.`, `Il bersaglio è ${q.zat ? 'una zattera in mare' : 'a terra'}, ${Math.round(q.s[1] - q.y)} m più giù. Fino a 100 punti per il centro, 25 per il tocco, 25 se apri basso.`];
-    L.push(r || a ? `Il tuo record: ${r ? r + ' punti' : ''}${r && a ? ', ' : ''}${a ? a + ' con la tuta' : ''}.` : 'Non l\'hai ancora fatto.'); return L;
+    const q = this.D.find((e) => e.id === p.id), r = this.R.rec[q.id], a = this.R.ali[q.id], L = [`${q.dove}. Passa in volo nella sfera, a ${Math.round(q.s[1])} m, e accetta.`, `${q.zat ? 'Zattera in mare' : 'Bersaglio a terra'}, ${Math.round(q.s[1] - q.y)} m più giù. Centro 100 punti, tocco 25, apertura bassa 25.`];
+    L.push(r || a ? `Record ${r ? r + ' punti' : ''}${r && a ? ', ' : ''}${a ? a + ' con la tuta' : ''}.` : 'Ancora nessun record.'); return L;
   }
   blips() { return this.stato === 'giu' && this.q ? [{ x: this.q.x, z: this.q.z, n: 1, next: true, last: true }] : []; }
-  obiettivo() { return this.stato === 'giu' && this.q ? { t: 'Lancio di precisione', s: this.q.n, d: 'Atterra più vicino che puoi al centro' } : null; }
+  obiettivo() { return this.stato === 'giu' && this.q ? { t: 'Lancio di precisione', s: this.q.n, d: 'Più vicino che puoi al centro' } : null; }
   pagina() {
-    return { t: 'Lanci di precisione', ico: 'bersaglio', n: this.D.filter((q) => this.meglio(q) >= BUONO).length, tot: this.D.length, cosa: `Da ${BUONO} punti`, d: 'Le sfere rosa in quota: passaci dentro in volo, accetta e centra il bersaglio.',
+    return { t: 'Lanci di precisione', ico: 'bersaglio', n: this.D.filter((q) => this.meglio(q) >= BUONO).length, tot: this.D.length, cosa: `Da ${BUONO} punti`, d: 'Passa in volo nelle sfere rosa e centra il bersaglio.',
       righe: this.D.map((q) => { const r = this.R.rec[q.id], a = this.R.ali[q.id]; return [q.n, [r ? r + ' punti' : '', a ? a + ' con la tuta' : ''].filter(Boolean).join(' · '), this.meglio(q) >= BUONO]; }) };
   }
 }

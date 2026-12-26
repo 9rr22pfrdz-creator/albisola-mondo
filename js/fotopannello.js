@@ -68,7 +68,7 @@ export class Pannello {
     if ((this.t += dt) > 0.12) { this.t = 0; if (!this.spoglio && this.viaT <= 0) this.valori(); if (this.oraS !== F.ora) { this.oraS = F.ora; if (CORNICI[F.T.cornice].testo) this.incornicia(); F.miniature = false; } } if (this.stT > 0 && (this.stT -= dt) <= 0) this.st.classList.remove('on'); if (this.notT > 0 && (this.notT -= dt) <= 0) this.not.classList.remove('on');
   }
   mostrati() { if (this.spoglio) this.nudo(false); }
-  nudo(on) { this.spoglio = on; if (on) this.nota(this.mezzo === 'dita' ? 'Tocca per rivedere i comandi' : this.mezzo === 'pad' ? this.F.H.JOY.corta('nascondi', 'foto') + ' per rivedere i comandi' : '<i class="tasto">H</i> per rivedere i comandi', 1.6); }
+  nudo(on) { this.spoglio = on; if (on) this.nota(this.mezzo === 'dita' ? 'Tocca per i comandi' : this.mezzo === 'pad' ? this.F.H.JOY.corta('nascondi', 'foto') + ' per i comandi' : '<i class="tasto">H</i> per rivedere i comandi', 1.6); }
   nota(t, s = 3.5) { this.not.innerHTML = t; this.not.classList.add('on'); this.notT = s; }
   progresso(v) { this.sc.classList.toggle('lavora', v > 0); this.sc.querySelector('.q').style.strokeDashoffset = 100 - v * 100; }
   lampo() { const l = this.lam; l.classList.remove('on'); void l.offsetWidth; l.classList.add('on'); }

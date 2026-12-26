@@ -47,7 +47,7 @@ export class Anelli {
     if (!cl || S.dead || this.S.attiva) { if (this.d) { this.segna(-1); this.d = null; } return; }
     if ((this.cT -= dt) <= 0) {
       this.cT = 0.5; if (this.subT > 0 && (this.subT -= 0.5) <= 0) this.subito = ''; let b = null, bd = VEDI; for (const d of this.D) { if (d.cl !== cl || d.id !== this.subito && !this.S.libera('anelli-' + d.id)) continue; const a = d.a[0], q = Math.hypot(a[0] - S.x, a[2] - S.z, (a[1] - S.y) * 0.5); if (q < bd) { bd = q; b = d; } }
-      if (b !== this.d) { this.segnaI = -2; this.d = b; this.segna(b ? 0 : -1); if (b) this.H.help.tip('anelli', 'L\'anello dorato è l\'inizio di un percorso: se ci passi dentro parte il tempo, e decidi volando se farlo.', 8, { ok: () => !!this.d }); } this.vicino = bd < 260;
+      if (b !== this.d) { this.segnaI = -2; this.d = b; this.segna(b ? 0 : -1); if (b) this.H.help.tip('anelli', 'Anello dorato: passaci dentro e parte il tempo.', 8, { ok: () => !!this.d }); } this.vicino = bd < 260;
     }
     if (!this.d) return; this.pulsa += dt * 3.2; this.L[0].forza(0.78 + 0.22 * Math.sin(this.pulsa));
     if (!this.vicino || !this.pv || S.salto) return; const q = this.taglia(this.d.a[0], S); if (q < 0 || q > this.d.r) return; this.passaPrimo(dt, S, q);
@@ -56,7 +56,7 @@ export class Anelli {
   mostraAli(S, cl) {
     let b = null, bd = VEDI; const tu = this.S.tuta; if (!this.gara && !this.chiede && !this.S.attiva && !S.dead && tu && tu.ha && cl !== 'tuta' && (cl || S.aria === 'caduta')) for (const d of this.D) { if (d.cl !== 'tuta') continue; const a = d.a[0], q = Math.hypot(a[0] - S.x, a[2] - S.z, (a[1] - S.y) * 0.5); if (q < bd) { bd = q; b = d; } }
     if (b === this.pa) return; this.pa = b; const s = this.perAli; if (!b) { s.via(); return; } const a = b.a[0]; s.g.scale.setScalar(b.r); s.metti(a[0], a[1], a[2], a[3], a[4]).tinta(ALI).forza(0.8);
-    this.H.help.tip('anelliali', 'L\'anello celeste è l\'inizio di un percorso per la tuta alare: lanciati, apri le ali e passaci dentro.', 8, { ok: () => !!this.pa });
+    this.H.help.tip('anelliali', 'Anello celeste: passaci con la tuta alare aperta.', 8, { ok: () => !!this.pa });
   }
   passaPrimo(dt, S, q) {
     const d = this.d, sub = this.subito === d.id, via = () => { this.t = (1 - this.f) * dt; this.i = 1; this.mancati = this.fila = this.centri = this.serie = 0; this.vuoto = 0; this.tagli.length = 0; this.tagli.push(0); this.risuona(d.a[0], true); this.segna(1); this.H.audio.anello(0, false); };
@@ -76,7 +76,7 @@ export class Anelli {
       for (let z = 0; z < k; z++) this.perso(this.i + z); this.vuoto = 0; this.fila = 0; const cen = q < d.r / 3; if (cen) { this.centri++; this.t -= CENTRO; } this.serie++; this.i = j + 1; this.risuona(A[j], true); H.audio.anello(this.serie, cen);
       const tj = this.t - (1 - this.f) * dt; this.tagli[j] = +tj.toFixed(1); if (this.gara) { const p = this.R.parz[d.id]; if (p && p[j] !== undefined && p[j] !== null) H.ACT().distacco(tj - p[j]); } this.segna(this.i); if (this.i === A.length) return this.arriva(dt); break;
     }
-    if (this.vuoto > VUOTO) return this.chiude('Quaranta secondi senza un anello'); this.mostra();
+    if (this.vuoto > VUOTO) return this.chiude('40 secondi senza un anello'); this.mostra();
   }
   perso(j) { this.mancati++; this.fila++; this.serie = 0; this.t += MANCA; this.tagli[j] = null; this.risuona(this.d.a[j], false); this.H.audio.mancato(); if (this.gara) this.H.ACT().distacco(MANCA); }
   mostra(subito) {
@@ -85,7 +85,7 @@ export class Anelli {
   }
   // finito, bene o male: medaglia, record, premio
   arriva(dt) {
-    if (!this.gara) { this.S.ritira('anelli-' + this.d.id); return this.spegni(); } if (this.fila > 2) return this.chiude('Tre anelli mancati di fila');
+    if (!this.gara) { this.S.ritira('anelli-' + this.d.id); return this.spegni(); } if (this.fila > 2) return this.chiude('3 anelli mancati di fila');
     const d = this.d, R = this.R, H = this.H, t = +(this.t - (1 - this.f) * dt).toFixed(2), med = d.m.filter((q) => t <= q).length, gia = R.med[d.id] || 0, pr = R.rec[d.id], rec = !pr || t < pr; let soldi = 0; const s = [];
     for (let i = gia; i < med; i++) soldi += PREMI[i]; if (!soldi) soldi = pr && rec ? REC : POI_; if (med > gia) R.med[d.id] = med; if (rec) { R.rec[d.id] = t; R.parz[d.id] = this.tagli.slice(0, d.a.length); for (let i = 0; i < d.a.length; i++) if (R.parz[d.id][i] === undefined) R.parz[d.id][i] = null; }
     s.push(`Tempo ${fmtT(t)}${this.mancati ? `, ${this.mancati === 1 ? 'un anello mancato' : this.mancati + ' anelli mancati'}` : ', tutti gli anelli'}`); if (this.centri) s.push(`${this.centri === 1 ? 'Uno preso' : this.centri + ' presi'} nel mezzo: −${(this.centri * CENTRO).toFixed(1).replace('.', ',')} s`);
@@ -98,7 +98,7 @@ export class Anelli {
   riprova(d) {
     const H = this.H, S = H.state(), [x, z, y] = d.i, a = d.a[0], yaw = Math.atan2(a[0] - x, a[2] - z); if (S.dead || !S.can) return;
     if (d.cl === 'tuta') { if (S.mode !== 'foot' && !S.aria) return H.flash('Prima scendi'); if (!rilancia(H, x, y + 12, z, yaw, 45)) return; this.attendi = 0.6; }
-    else { if (this.bordo(S) !== d.cl) return H.flash('Per riprovare devi stare su un ' + d.cl); const P = H.car.S.volo; startAir(H.car, x, y - 1, z, yaw, P.heli ? 26 : Math.max(P.vs * 1.7, 44)); H.VOL.cam.reset(); }
+    else { if (this.bordo(S) !== d.cl) return H.flash('Per riprovare serve un ' + d.cl); const P = H.car.S.volo; startAir(H.car, x, y - 1, z, yaw, P.heli ? 26 : Math.max(P.vs * 1.7, 44)); H.VOL.cam.reset(); }
     this.subito = d.id; this.subT = 30; this.cT = 0; this.pv = false;
   }
   // ---------- mappa e menu
@@ -107,12 +107,12 @@ export class Anelli {
   poi() { return this.D.filter((d) => this.si(d)).map((d) => ({ k: 'anelli', x: d.x, z: d.z, n: d.n, t: 'Anelli in volo', id: d.id })); }
   info(q) {
     const d = this.D.find((e) => e.id === q.id), r = this.R.rec[d.id], m = this.R.med[d.id] || 0;
-    return [`Percorso ${ADATTI[d.cl]}: ${d.a.length} anelli, ${(d.len / 1000).toFixed(1).replace('.', ',')} km. ${d.dove}.`, `Il primo anello è dorato, a ${Math.round(d.a[0][1])} m sul mare: passaci dentro già in volo e decidi se continuare.`, `Bronzo ${fmtT(d.m[0])}, argento ${fmtT(d.m[1])}, oro ${fmtT(d.m[2])}.`, r ? `Il tuo record: ${fmtT(r)}${m ? ', ' + MED[m].toLowerCase() : ''}.` : 'Non l\'hai ancora fatto.'];
+    return [`${d.a.length} anelli, ${(d.len / 1000).toFixed(1).replace('.', ',')} km, ${ADATTI[d.cl]}. ${d.dove}.`, `Si parte in volo dall'anello dorato, a ${Math.round(d.a[0][1])} m.`, `Bronzo ${fmtT(d.m[0])}, argento ${fmtT(d.m[1])}, oro ${fmtT(d.m[2])}.`, r ? `Record ${fmtT(r)}${m ? ', ' + MED[m].toLowerCase() : ''}.` : 'Ancora nessun record.'];
   }
   blips() { const A = this.d && this.d.a, o = []; if (A) for (let k = this.i; k < Math.min(A.length, this.i + 2); k++) o.push({ x: A[k][0], z: A[k][2], n: k + 1, next: k === this.i, last: k === A.length - 1 }); return o; }
   obiettivo() { return this.gara ? { t: 'Anelli in volo', s: this.d.n, d: `Anello ${Math.min(this.i + 1, this.d.a.length)} di ${this.d.a.length}` } : null; }
   pagina() {
     const L = this.D.filter((d) => this.si(d));
-    return { t: 'Anelli in volo', ico: 'anelli', n: L.filter((d) => this.R.med[d.id]).length, tot: L.length, cosa: 'Con medaglia', d: 'Passa in volo nell\'anello dorato: il tempo parte da lì, e decidi volando se continuare.', righe: L.map((d) => { const r = this.R.rec[d.id], m = this.R.med[d.id] || 0; return [`${d.n} (${d.cl === 'tuta' ? 'tuta alare' : d.cl})`, r ? `${fmtT(r)}${m ? ' · ' + MED[m].toLowerCase() : ''}` : '', m > 0]; }) };
+    return { t: 'Anelli in volo', ico: 'anelli', n: L.filter((d) => this.R.med[d.id]).length, tot: L.length, cosa: 'Con medaglia', d: 'Passa in volo nell\'anello dorato: parte il tempo.', righe: L.map((d) => { const r = this.R.rec[d.id], m = this.R.med[d.id] || 0; return [`${d.n} (${d.cl === 'tuta' ? 'tuta alare' : d.cl})`, r ? `${fmtT(r)}${m ? ' · ' + MED[m].toLowerCase() : ''}` : '', m > 0]; }) };
   }
 }

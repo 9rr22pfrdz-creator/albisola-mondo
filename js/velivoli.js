@@ -159,7 +159,7 @@ export class Velivoli {
     // in volo: quota, durata, consigli
     if (here && car.fly) {
       const A = car.A, d = Math.hypot(...A.V) * dt; this.voloT += dt; if (A.flying > 1) { G.st.flyKm = (G.st.flyKm || 0) + d / 1000; G.st.flyT = (G.st.flyT || 0) + dt; G.st.flyH = Math.max(G.st.flyH || 0, car.y); G.st.flyV = Math.max(G.st.flyV || 0, car.kmh); }
-      if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > 150) S.help.tip('lancio', S.isTouch ? 'Ti puoi buttare quando vuoi: LANCIO. Si cade liberi, e il paracadute lo apri tu con APRI.' : 'Ti puoi buttare quando vuoi: F. Si cade liberi, e il paracadute lo apri tu, di nuovo con F o con Spazio.', 9, { ok: () => this.vola() && car.fly });
+      if (this.voloT > 4) this.dritte(v, A); if (this.voloT > 22 && car.y - world.groundAt(car.x, car.z) > 150) S.help.tip('lancio', S.isTouch ? 'LANCIO ti butta giù; il paracadute lo apri tu con APRI.' : 'F ti butta giù; il paracadute lo apri tu, ancora con F.', 9, { ok: () => this.vola() && car.fly });
     } else if (!car.fly) this.voloT = 0;
     // affonda: dopo un attimo si è fuori a nuotare, e il velivolo sparisce sul fondo
     if (N.dead && !N.gone && v && v.float && !car.fly && !car.sink && car.y < 1 && world.groundAt(car.x, car.z) < -0.35) car.sink = 0.01;   // l'idrovolante scoppiato in volo e caduto in mare
@@ -174,17 +174,17 @@ export class Velivoli {
   spegni(M) { if (M.spento) return; M.spento = true; const L = M.rig; if (L.fl) L.fl.visible = false; if (L.al) L.al.visible = false; for (const q of Object.values(L.M)) if (q.userData.disc) { q.userData.disc.visible = false; q.visible = true; } }
   dritte(v, A) {   // consigli la prima volta, uno per volta
     const { help, isTouch, OPT } = this.C, q = { ok: () => this.vola() && this.C.car.fly };
-    const dove = v.float ? 'il mare aperto' : 'una pista, una strada o un prato abbastanza lungo';
-    if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: vai troppo piano e le ali non reggono. Abbassa il muso e dai manetta, poi richiama piano.', 8, { ...q, first: true });
-    if (v.jet) help.tip('volo3', 'Caccia: a manetta tutta avanti si accende il postbruciatore. Per atterrare togli manetta per tempo, il carrello esce da solo sotto i 400 all\'ora; toccata terra, ' + (isTouch ? 'FRENO' : 'Spazio') + ' apre il paracadute freno.', 10, q);
-    else if (v.heli) help.tip('volo2', isTouch ? 'Lascia SU e GIÙ e l\'elicottero resta alla sua quota. Avanti con la levetta corre' + (OPT.volo === 'libero' ? '' : ', di lato gira') + '; si posa quasi ovunque, anche sui tetti piani.' : 'Lascia Maiusc e Spazio e l\'elicottero resta alla sua quota. W corre avanti, ' + (OPT.volo === 'libero' ? 'A e D spostano di lato, Q ed E girano' : 'A e D girano, Q ed E spostano di lato') + '; si posa quasi ovunque, anche sui tetti piani.', 10, q);
-    else help.tip('volo1', isTouch ? 'Per atterrare: togli manetta col FRENO, punta ' + dove + ' e scendi piano. Poco prima di toccare lascia la levetta o tirala appena; con le ruote a terra tieni FRENO.' : 'Per atterrare: togli manetta con Spazio, punta ' + dove + ' e scendi piano. Poco prima di toccare lascia i tasti o tira appena il muso; con le ruote a terra tieni Spazio per frenare.', 10, q);
+    const dove = v.float ? 'sul mare aperto' : 'su una pista o un prato lungo';
+    if (A.stall > 0.6 && !v.heli) help.tip('stallo', 'Stallo: muso giù e manetta, poi richiama piano.', 8, { ...q, first: true });
+    if (v.jet) help.tip('volo3', 'Per atterrare togli manetta per tempo; a terra ' + (isTouch ? 'FRENO' : 'Spazio') + ' apre il paracadute freno.', 10, q);
+    else if (v.heli) help.tip('volo2', (isTouch ? 'Lascia SU e GIÙ' : 'Lascia Maiusc e Spazio') + ': resta alla sua quota. Si posa quasi ovunque, anche sui tetti.', 10, q);
+    else help.tip('volo1', 'Per atterrare togli manetta con ' + (isTouch ? 'FRENO' : 'Spazio') + ' e scendi piano ' + dove + '. A terra tienilo premuto: frena.', 10, q);
   }
   benvenuto(veh) {   // appena saliti
     const v = VEHICLES[veh], { help, isTouch, car, OPT } = this.C; azzeraVolo(); if (this.C.tilt) this.C.tilt(true); const subito = { first: true, ok: () => this.vola() && !!car.S.volo.heli === !!v.heli };   // prima degli altri consigli in coda, e solo finché si è a bordo
     if (car.A) car.A.solo = false;   // uno lasciato in volo e atterrato da sé: di nuovo ai comandi
-    if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni SU, il rotore va a regime e si sale; GIÙ scende. La levetta sinistra lo porta avanti e indietro' + (OPT.volo === 'libero' ? ' e di lato; i due pulsanti TIMONE lo girano.' : ' e lo gira; i due pulsanti DI LATO lo spostano di fianco.') : 'Elicottero: tieni Maiusc (o W), il rotore va a regime e si sale; Spazio scende. W e S avanti e indietro, ' + (OPT.volo === 'libero' ? 'A e D di lato, Q ed E girano.' : 'A e D girano, Q ed E di lato.'), 11, subito);
-    else help.tip(v.air ? 'aereo2' : 'idro2', isTouch ? (v.air ? 'Aereo' : 'Idrovolante') + ': GAS alza la manetta e resta dov\'è, FRENO la abbassa. Levetta sinistra: di lato inclina, ' + (OPT.volY === 'inv' ? 'spinta in su' : 'tirata giù') + ' alza il muso. Tutta manetta su una pista, una strada o un prato lungo' + (v.air ? '' : ' (o in mare aperto)') + ' e, presa velocità, alza il muso.' : (v.air ? 'Aereo' : 'Idrovolante') + ': Maiusc (o W a terra) alza la manetta, Spazio la abbassa. ' + (OPT.volY === 'inv' ? 'Freccia su (W) alza il muso, giù (S) lo abbassa,' : 'Freccia giù (S) alza il muso, su (W) lo abbassa,') + ' A e D inclinano, Q ed E timone. Tutta manetta' + (v.air ? ' su una pista, una strada o un prato lungo' : ' in mare aperto') + ' e, presa velocità, alza il muso.', 12, subito);
+    if (v.heli) help.tip('eli', isTouch ? 'Elicottero: tieni SU per salire, GIÙ per scendere. La levetta lo muove.' : 'Elicottero: Maiusc sale, Spazio scende, W e S avanti e indietro, ' + (OPT.volo === 'libero' ? 'Q ed E girano.' : 'A e D girano.'), 11, subito);
+    else help.tip(v.air ? 'aereo2' : 'idro2', 'Per decollare' + (v.air ? '' : ' in mare aperto') + (isTouch ? ' tutto GAS, poi levetta ' + (OPT.volY === 'inv' ? 'in su' : 'in giù') + ' per alzare il muso. FRENO toglie manetta.' : ' tieni Maiusc, poi ' + (OPT.volY === 'inv' ? 'W' : 'S') + ' per alzare il muso. A e D virano, Spazio toglie manetta.'), 12, subito);
   }
   // ---------- eventi del volo (car.events): true se è tutto fatto qui
   evento(e, g) {   // g: un vagante, se non è il velivolo del giocatore
@@ -194,7 +194,7 @@ export class Velivoli {
     if (e.t === 'splashdown') { if (mio) { flash('Ammarato'); G.st.lands = (G.st.lands || 0) + 1; } if (sente) audio.thud(1.6 * sente); return true; }
     if (e.t === 'land') { if (sente) audio.thud(Math.min(2.5, 0.5 + e.v * 0.5) * sente); if (mio && !e.soft && this.voloT > 3) { G.st.lands = (G.st.lands || 0) + 1; flash(e.v < 0.9 ? 'Atterraggio perfetto' : e.v < 2.2 ? 'Buon atterraggio' : 'Atterrato'); } return true; }
     if (e.t === 'duro') { if (sente) audio.thud(3 * sente); if (!N.dead) S.dmgOf(N).hp -= 45 * Math.max(0.5, e.v - 3) ** 1.35; if (mio && this.t - this.avv > 2) { this.avv = this.t; flash('Atterraggio duro'); } return true; }
-    if (e.t === 'bordo') { if (mio) flash('Confine della zona: si torna indietro'); return true; }
+    if (e.t === 'bordo') { if (mio) flash('Fine della zona: si torna indietro'); return true; }
     if (e.t === 'paracadute') { if (mio) flash('Paracadute freno'); audio.whoosh && audio.whoosh(0.8); return true; }
     if (e.t === 'sgancio') return true;
     if (e.t === 'crash') {
@@ -231,14 +231,14 @@ export class Velivoli {
   lancio(scendi) {   // scendi(): main mette il personaggio fuori, a piedi
     const S = this.C, { car, flash, hero, G, help, isTouch, ST } = S, A = car.A, V = A.V.slice(), v = car.S.volo, h = this.sopra(), vel = Math.hypot(...V), sx = A.F[2], sz = -A.F[0], lato = v.heli ? 2 : v.jet ? 0 : 1.5, su = v.heli ? 0.1 : v.jet ? 2.4 : 0.7;
     // a pochi metri non c'è spazio per lanciarsi: da un elicottero fermo si salta giù, chi rulla o sfiora la pista resta a bordo
-    if (h < PARA.minH) { if (vel > (v.heli ? 4.5 : 2.5)) { flash('Troppo in basso e veloce: rallenta per scendere'); return; } scendi(); hero.x = car.x + sx * 2; hero.z = car.z + sz * 2; hero.y = car.y + 0.1; hero.ground = false; hero.swim = false; hero.vy = 0.6; hero.vx = sx * 1.5; hero.vz = sz * 1.5; hero.airT = 0; abbandona(car); return; }
+    if (h < PARA.minH) { if (vel > (v.heli ? 4.5 : 2.5)) { flash('Troppo veloce: rallenta per scendere'); return; } scendi(); hero.x = car.x + sx * 2; hero.z = car.z + sz * 2; hero.y = car.y + 0.1; hero.ground = false; hero.swim = false; hero.vy = 0.6; hero.vx = sx * 1.5; hero.vz = sz * 1.5; hero.airT = 0; abbandona(car); return; }
     const a0 = car.yaw; scendi(); hero.x = car.x - A.F[0] * (v.heli ? 0 : 0.8) + sx * lato; hero.y = car.y + su; hero.z = car.z - A.F[2] * (v.heli ? 0 : 0.8) + sz * lato; hero.a = a0; const sp = v.jet ? 0 : 2.2;
     this.para.lancia(hero, V[0] + sx * sp, V[1] + (v.jet ? 13 : 1.2), V[2] + sz * sp); this.camK = null; ST.lookT = 0; abbandona(car); G.st.paraN = (G.st.paraN || 0) + 1; S.audio.whoosh && S.audio.whoosh(1); this.tuono = false;
-    help.tip('caduta', isTouch ? 'Caduta libera: la levetta di lato vira, avanti è picchiata, indietro frena; con un dito sullo schermo ti guardi intorno. APRI apre il paracadute: da solo non si apre!' : 'Caduta libera: A e D virano, W picchiata, S frena; col mouse ti guardi intorno. F o Spazio aprono il paracadute: da solo non si apre!', 9, { first: true, ok: () => this.para.on && !this.para.fase && !(this.para.ali && this.para.ali.aperte) });
+    help.tip('caduta', isTouch ? 'Levetta: vira, picchiata, frena. APRI apre il paracadute: da solo non si apre!' : 'A e D virano, W picchiata, S frena. F apre il paracadute: da solo non si apre!', 9, { first: true, ok: () => this.para.on && !this.para.fase && !(this.para.ali && this.para.ali.aperte) });
   }
   apri() {
     const S = this.C, P = this.para; if (!P.apri()) return false; S.audio.whoosh && S.audio.whoosh(0.7); this.tuono = true;
-    S.help.tip('para', S.isTouch ? 'Paracadute: di lato giri, avanti scendi più in fretta, indietro freni. Tira indietro poco prima di toccare.' : 'Paracadute: A e D girano, W scende più in fretta, S frena. Tieni S poco prima di toccare.', 8, { first: true, ok: () => P.on }); return true;
+    S.help.tip('para', S.isTouch ? 'Di lato giri, avanti scendi, indietro freni: fallo prima di toccare.' : 'A e D girano, W scende, S frena: tienilo prima di toccare.', 8, { first: true, ok: () => P.on }); return true;
   }
   // altimetro, avviso «APRI» e vento
   strumenti(dt) {

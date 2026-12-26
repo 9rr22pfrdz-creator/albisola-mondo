@@ -78,7 +78,7 @@ export class Help {
   constructor(el, game) { this.el = el; this.g = game; this.q = []; this.t = 0; this.cur = null; this.hold = null; this.max = null; }
   tip(id, text, secs = 7, o = null) {
     if (id) { if (this.g.tips.includes(id) || this.q.some(m => m.id === id) || (this.cur && this.cur.id === id)) return false; }
-    const m = { id, text, secs, ok: o && o.ok };
+    const m = { id, text, secs: Math.min(secs, Math.max(4.5, text.length / PER_SEC + 3)), ok: o && o.ok };   // (gt73) i testi corti restano meno
     if (o && o.first) { if (this.cur) { const c = this.cur; this.unseen(c); this.q.unshift(c); this.cur = null; this.t = 0; } this.q.unshift(m); }   // subito: quello sullo schermo torna in coda
     else this.q.push(m);
     return true;

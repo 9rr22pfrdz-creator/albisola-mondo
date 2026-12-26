@@ -106,7 +106,7 @@ export class Sviluppo {
     const G = this.G, L = this.luoghi(), lista = (t, f, ico) => ({ t, ico, val: String(f().length), pag: () => ({ t, voci: () => this.vicini(f()).map((q) => this.voce(q)) }) }), posti = leggi(POSTIK, []);
     const com = new Map(); for (const p of G.meta.places) { const c = this.comune(p.x, p.z) || 'Altri'; if (!com.has(c)) com.set(c, []); com.get(c).push({ n: p.n.replace(/^(Savona|Celle Ligure) – /, ''), x: p.x, z: p.z, a: p.a }); }
     return { t: 'Teletrasporto', voci: () => [
-      { t: 'Arrivi', opt: { l: [['auto', 'Col veicolo'], ['piedi', 'A piedi']], get: () => this.arrivo, set: (v) => { this.arrivo = v; } }, d: 'Col veicolo ti ritrovi sulla strada più vicina al punto. A piedi arrivi proprio lì, davanti alla porta.' },
+      { t: 'Arrivi', opt: { l: [['auto', 'Col veicolo'], ['piedi', 'A piedi']], get: () => this.arrivo, set: (v) => { this.arrivo = v; } }, d: 'Col veicolo: sulla strada più vicina. A piedi: proprio lì.' },
       { t: 'Cerca un posto o una via', ico: 'mira', pag: () => this.pagCerca() }, { t: 'Coordinate', ico: 'strada', pag: () => this.pagCoord() },
       this.ult ? { t: 'Torna dov\'eri prima', ico: 'indietro', sub: this.dove(this.ult.x, this.ult.z), act: () => { const u = this.ult; this.vai(u, u.come); } } : null,
       { t: 'I tuoi posti', ico: 'cuore', val: String(leggi(POSTIK, posti).length), pag: () => this.pagPosti() },
@@ -119,16 +119,16 @@ export class Sviluppo {
   }
   pagCerca() {
     const T = () => { const L = this.luoghi(); return [...this.G.meta.places.map((p) => ({ ...p, s: 'Luogo' })), ...Object.values(L).flat(), ...this.vie()]; };
-    return { t: 'Cerca', campo: { ph: 'Nome di una via, di un negozio, di un luogo', ico: 'mira', get: () => this.cerca, set: (v) => { this.cerca = v; } }, vuoto: 'Scrivi almeno due lettere: cerca fra luoghi, negozi, officine, case, gare, porti e tutte le vie.',
+    return { t: 'Cerca', campo: { ph: 'Via, negozio o luogo', ico: 'mira', get: () => this.cerca, set: (v) => { this.cerca = v; } }, vuoto: 'Scrivi almeno due lettere.',
       voci: () => { const q = liscio(this.cerca.trim()).split(/\s+/).filter(Boolean); if (q.join('').length < 2) return []; const R = T().filter((p) => { const s = liscio(p.n + ' ' + (p.s || '')); return q.every((w) => s.includes(w)); }); const n = (p) => (liscio(p.n).startsWith(q[0]) ? 0 : 1); return this.vicini(R).sort((a, b) => n(a) - n(b)).slice(0, 60).map((p) => this.voce(p)); } };
   }
   pagCoord() {
-    return { t: 'Coordinate', campo: { ph: '44.3318, 8.5017 oppure x, z', ico: 'strada', get: () => this.coord, set: (v) => { this.coord = v; } }, vuoto: 'Incolla latitudine e longitudine, oppure x e z del gioco (quelli che si leggono nelle segnalazioni).', voci: () => { const q = this.leggiCoord(this.coord); return q ? [this.voce(q, 'segnale')] : []; } };
+    return { t: 'Coordinate', campo: { ph: '44.3318, 8.5017 oppure x, z', ico: 'strada', get: () => this.coord, set: (v) => { this.coord = v; } }, vuoto: 'Latitudine e longitudine, oppure x e z del gioco.', voci: () => { const q = this.leggiCoord(this.coord); return q ? [this.voce(q, 'segnale')] : []; } };
   }
   pagPosti() {
     const G = this.G;
     return { t: 'I tuoi posti', voci: () => { const P = leggi(POSTIK, []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.z)); return [
-      { t: 'Salva questo posto', ico: 'piu', d: 'Salva dove sei adesso, con la via e la direzione. Resta su questo telefono.', act: (M) => { const [x, z, a] = this.cam ? [this.cam.x, this.cam.z, this.cam.yaw] : G.qui(), r = G.world.nearestRoad(x, z, 40, true), base = (r && r.name) || this.dove(x, z).split(',')[0] || 'Posto'; let n = base, i = 2; while (P.some((p) => p.n === n)) n = base + ' ' + i++; P.unshift({ n, x: +x.toFixed(1), z: +z.toFixed(1), a: +a.toFixed(2), come: G.ST.mode === 'foot' ? 'piedi' : 'auto' }); scrivi(POSTIK, P.slice(0, 60)); M.disegna(); M.nota('Salvato: ' + n); } },
+      { t: 'Salva questo posto', ico: 'piu', d: 'Resta su questo dispositivo.', act: (M) => { const [x, z, a] = this.cam ? [this.cam.x, this.cam.z, this.cam.yaw] : G.qui(), r = G.world.nearestRoad(x, z, 40, true), base = (r && r.name) || this.dove(x, z).split(',')[0] || 'Posto'; let n = base, i = 2; while (P.some((p) => p.n === n)) n = base + ' ' + i++; P.unshift({ n, x: +x.toFixed(1), z: +z.toFixed(1), a: +a.toFixed(2), come: G.ST.mode === 'foot' ? 'piedi' : 'auto' }); scrivi(POSTIK, P.slice(0, 60)); M.disegna(); M.nota('Salvato: ' + n); } },
       ...P.map((p) => this.voce({ ...p, az: [{ t: 'Togli', k: 'b2', act: (M) => { scrivi(POSTIK, leggi(POSTIK, []).filter((o) => o.n !== p.n)); M.disegna(); M.nota('Tolto dai tuoi posti'); } }] }, 'cuore')),
     ]; } };
   }
@@ -154,9 +154,9 @@ export class Sviluppo {
   pagSegnala() {
     const G = this.G, tutte = () => 'Segnalazioni Albisola GT:\n' + this.segnalazioni().map((r, i) => `${i + 1}. ${riga(r)}`).join('\n');
     return { t: 'Segnalazioni', voci: () => { const a = this.segnalazioni(), F = leggi(FOTOK, {}); return [
-      { t: 'Segnala qui', ico: 'segnale', d: 'Scrivi cosa non va nel punto in cui sei. In gioco si apre subito col pulsante del segnaposto.', act: () => G.repOpen() },
-      a.length ? { t: 'Copia tutte', ico: 'copia', val: String(a.length), d: 'Copia l\'elenco come testo, da incollare in chat. Le foto restano sul telefono.', act: async (M) => M.nota(await copia(tutte()) ? 'Copiate: incollale in chat' : 'Copia non riuscita') } : null,
-      a.length ? { t: 'Svuota', ico: 'cestino', ko: 1, conf: { t: 'Cancellare tutte le segnalazioni?', d: 'Copiale prima, se ti servono ancora.', si: 'Cancella' }, act: (M) => { scrivi(REPK, []); localStorage.removeItem(FOTOK); M.disegna(); M.nota('Segnalazioni cancellate'); } } : null,
+      { t: 'Segnala qui', ico: 'segnale', d: 'In gioco c\'è anche il pulsante del segnaposto.', act: () => G.repOpen() },
+      a.length ? { t: 'Copia tutte', ico: 'copia', val: String(a.length), d: 'Solo il testo: le foto restano sul telefono.', act: async (M) => M.nota(await copia(tutte()) ? 'Copiate: incollale in chat' : 'Copia non riuscita') } : null,
+      a.length ? { t: 'Svuota', ico: 'cestino', ko: 1, conf: { t: 'Cancellare tutte le segnalazioni?', d: 'Copiale prima, se ti servono.', si: 'Cancella' }, act: (M) => { scrivi(REPK, []); localStorage.removeItem(FOTOK); M.disegna(); M.nota('Segnalazioni cancellate'); } } : null,
       { tit: a.length ? 'Dalla più recente' : 'Nessuna segnalazione' },
       ...a.map((r, i) => ({ t: r.t, sub: [r.cat, r.via || this.dove(r.x, r.z)].filter(Boolean).join(' · '), det: (D) => { D.append(el('h3', '', r.via || 'Punto')); if (r.id && F[r.id]) { const im = el('img', 'pzF'); im.src = F[r.id]; im.alt = ''; D.append(im); } const p = el('p', 'sel', r.t); D.append(p, el('p', '', [r.d && r.d.replace('T', ' '), `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}`, r.dir && 'Guardavi a ' + r.dir, r.veh && r.veh + (r.kmh ? ' a ' + r.kmh + ' km/h' : ''), r.v].filter(Boolean).join('\n'))); },
         az: [{ t: 'Vai lì', act: () => this.vai({ ...r, n: r.via || 'Segnalazione' }, 'piedi') }, { t: 'Col veicolo', k: 'b2', act: () => this.vai({ ...r, n: r.via || 'Segnalazione' }, 'auto') }, { t: 'Copia', k: 'b2', act: async (M) => M.nota(await copia(riga(r)) ? 'Copiata' : 'Copia non riuscita') }, { t: 'Cancella', k: 'b2', act: (M) => { const b = this.segnalazioni(); b.splice(i, 1); scrivi(REPK, b); if (r.id) { const f = leggi(FOTOK, {}); delete f[r.id]; scrivi(FOTOK, f); } M.disegna(); M.nota('Cancellata'); } }] })).reverse(),
@@ -169,26 +169,26 @@ export class Sviluppo {
     const G = this.G, tune = () => window.__game && window.__game.setTune, dillo = (M, r) => M.nota(r);
     return { t: 'Veicoli', voci: () => [
       { t: 'Fai comparire', ico: 'auto', val: String(G.VEHICLES.length), pag: () => this.pagCatalogo() },
-      { t: 'Ripara', ico: 'chiave', d: 'Il veicolo che guidi torna nuovo: carrozzeria, vetri, motore.', act: (M) => dillo(M, G.ripara()) },
-      { t: 'Raddrizza', ico: 'raddrizza', d: 'Rimette dritto e fermo il veicolo, dov\'è.', act: (M) => dillo(M, G.raddrizza()) },
-      tune() ? { t: 'Elabora al massimo', ico: 'turbina', d: 'Tutte le elaborazioni al livello più alto sul veicolo che guidi, NOS compreso.', act: (M) => dillo(M, G.elabora(true)) } : null,
-      tune() ? { t: 'Riporta di serie', ico: 'motore', d: 'Toglie tutte le elaborazioni dal veicolo che guidi.', act: (M) => dillo(M, G.elabora(false)) } : null,
-      this.si('NOS sempre pieno', 'nos', 'La bombola non si svuota. Vale sui veicoli che hanno il NOS montato.'), this.si('Indistruttibile', 'ferro', 'Il veicolo che guidi non si ammacca, non fuma e non prende fuoco.'),
+      { t: 'Ripara', ico: 'chiave', act: (M) => dillo(M, G.ripara()) },
+      { t: 'Raddrizza', ico: 'raddrizza', d: 'Dritto e fermo, dov\'è.', act: (M) => dillo(M, G.raddrizza()) },
+      tune() ? { t: 'Elabora al massimo', ico: 'turbina', d: 'Tutto al livello più alto, NOS compreso.', act: (M) => dillo(M, G.elabora(true)) } : null,
+      tune() ? { t: 'Riporta di serie', ico: 'motore', act: (M) => dillo(M, G.elabora(false)) } : null,
+      this.si('NOS sempre pieno', 'nos', 'Solo dove è montato.'), this.si('Indistruttibile', 'ferro', 'Il veicolo che guidi non prende danni.'),
     ] };
   }
   pagCatalogo() {
     const G = this.G, gr = [['Auto', (v) => !v.two && !v.boat && !v.plane && !v.big && !v.siren], ['Furgoni, camion e autobus', (v) => v.big && !v.siren && !v.plane], ['Emergenza', (v) => v.siren], ['Moto e scooter', (v) => v.two && !v.bici], ['Biciclette', (v) => v.bici], ['Barche e idrovolante', (v) => v.boat || (v.plane && !v.air)], ['Aerei', (v) => v.air && !v.heli], ['Elicotteri', (v) => v.heli]];
     return { t: 'Fai comparire', voci: () => { const L = [
-      { t: 'Colore', opt: { l: [[-1, 'Di serie'], ...COLN.map((n, i) => [i, n])], get: () => this.colore, set: (v) => { this.colore = v; } }, d: 'Il colore del prossimo veicolo.' }, { t: 'Come arriva', opt: { l: [[false, 'Davanti a te'], [true, 'Ci sali subito']], get: () => this.sali, set: (v) => { this.sali = v; } }, d: 'Le barche e l\'idrovolante compaiono in acqua, nel mare libero più vicino.' }];
+      { t: 'Colore', opt: { l: [[-1, 'Di serie'], ...COLN.map((n, i) => [i, n])], get: () => this.colore, set: (v) => { this.colore = v; } }, d: '' }, { t: 'Come arriva', opt: { l: [[false, 'Davanti a te'], [true, 'Ci sali subito']], get: () => this.sali, set: (v) => { this.sali = v; } }, d: 'Barche e idrovolante compaiono nel mare più vicino.' }];
       for (const [t, f] of gr) { const V = G.VEHICLES.map((v, i) => [v, i]).filter(([v]) => f(v)); if (!V.length) continue; L.push({ tit: t }); for (const [v, i] of V) L.push({ t: v.n, sub: v.d, act: (M) => { const no = G.veicolo(i, this.colore < 0 ? null : G.PAINT[this.colore], this.sali); if (no) M.nota(no); else { M.chiudi(); G.flash(v.n + (this.sali ? '' : ' è qui')); } } }); }
       return L; } };
   }
   pagPersona() {
     const G = this.G;
     return { t: 'Personaggio', voci: () => [
-      { t: 'Salute e giubbotto pieni', ico: 'cuore', act: (M) => { G.hero.hp = 100; G.hero.armor = 100; M.nota('Salute e giubbotto pieni'); } }, this.si('Invincibile', 'inv', 'Colpi, cadute, fuoco e scoppi non tolgono salute.'), this.si('Fiato infinito', 'fiato', 'Scatti e nuoti senza stancarti.'),
-      { tit: 'Armi' }, { t: 'Tutte le armi', ico: 'mira', act: (M) => { for (const k of G.ORDER) { if (k === 'fist') continue; const A = G.ARMS[k]; G.ARM.inv[k] = A.max || 1; if (A.clip) G.ARM.clip[k] = A.clip; } M.nota('Hai tutte le armi, coi colpi al massimo'); } }, this.si('Colpi infiniti', 'colpi', 'L\'arma in mano ha sempre il caricatore pieno.'),
-      { tit: 'Soldi: ' + Math.round(G.partita().money).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' }, ...[1000, 10000].map((v) => ({ t: '+ ' + (v / 1000 + '.000') + ' €', ico: 'soldi', act: (M) => { G.soldi(v); M.testa(); M.disegna(); } })), { t: 'Azzera i soldi', ico: 'cestino', ko: 1, conf: { t: 'Azzerare i soldi?', d: 'Restano garage, case e armi.', si: 'Azzera' }, act: (M) => { G.partita().money = 0; M.testa(); M.disegna(); } },
+      { t: 'Salute e giubbotto pieni', ico: 'cuore', act: (M) => { G.hero.hp = 100; G.hero.armor = 100; M.nota('Salute e giubbotto pieni'); } }, this.si('Invincibile', 'inv', ''), this.si('Fiato infinito', 'fiato', 'In corsa e a nuoto.'),
+      { tit: 'Armi' }, { t: 'Tutte le armi', ico: 'mira', act: (M) => { for (const k of G.ORDER) { if (k === 'fist') continue; const A = G.ARMS[k]; G.ARM.inv[k] = A.max || 1; if (A.clip) G.ARM.clip[k] = A.clip; } M.nota('Tutte le armi, colpi al massimo'); } }, this.si('Colpi infiniti', 'colpi', 'Caricatore sempre pieno.'),
+      { tit: 'Soldi: ' + Math.round(G.partita().money).toLocaleString('it-IT', { useGrouping: 'always' }) + ' €' }, ...[1000, 10000].map((v) => ({ t: '+ ' + (v / 1000 + '.000') + ' €', ico: 'soldi', act: (M) => { G.soldi(v); M.testa(); M.disegna(); } })), { t: 'Azzera i soldi', ico: 'cestino', ko: 1, conf: { t: 'Azzerare i soldi?', d: 'Garage, case e armi restano.', si: 'Azzera' }, act: (M) => { G.partita().money = 0; M.testa(); M.disegna(); } },
     ] };
   }
   setTempo(v) { const D = this.G.DN; this.tempo = v; D.speed = v === 'fermo' ? 0 : v === 'veloce' ? 0.5 : 1 / 60; }
@@ -197,13 +197,13 @@ export class Sviluppo {
   pagMondo() {
     const G = this.G, D = G.DN, hm = (h) => String(Math.floor(h) % 24).padStart(2, '0') + ':' + String(Math.floor(h % 1 * 60 + 0.01)).padStart(2, '0'), quanto = (L) => L.map((v) => [v, v === 1 ? 'Normale' : v ? v * 100 + '%' : 'Niente']);
     return { t: 'Mondo', voci: () => [
-      { t: 'Ora del giorno', bar: { a: 0, b: 23.75, p: 0.25, get: () => D.hour, set: (v) => { D.hour = v; if (!this.tempo) this.setTempo('normale'); G.ST.ridisegna = true; }, f: hm }, d: 'Vale subito, anche col gioco fermo.' },
-      { t: 'Scorrere del tempo', opt: { l: [['fermo', 'Fermo'], ['normale', 'Normale'], ['veloce', 'Veloce']], get: () => this.tempo || 'normale', set: (v) => this.setTempo(v) }, d: 'Normale: un\'ora al minuto. Veloce: un\'ora ogni due secondi.' },
-      { t: 'Rallentatore', opt: { l: [[1, 'No'], [0.5, 'Metà'], [0.25, 'Un quarto']], get: () => this.lento, set: (v) => { this.lento = v; } }, d: 'Tutto il gioco va più piano: utile per guardare urti e animazioni.' },
-      { t: 'Traffico', opt: { l: quanto([0, 0.5, 1, 1.5, 2]), get: () => this.trafK, set: (v) => this.setTraffico(v) }, d: 'Quante auto in giro: al 200% circa il doppio, mai più di 60.' }, { t: 'Pedoni', opt: { l: quanto([0, 0.25, 0.5, 1]), get: () => this.pedK, set: (v) => this.setPedoni(v) } },
-      { t: 'Togli i veicoli vicini', ico: 'cestino', d: 'Traffico, auto in sosta e veicoli abbandonati nel giro di 60 metri. Quelli tuoi restano.', act: (M) => M.nota(G.vuotaVeicoli(60) + ' veicoli tolti') },
-      { t: 'Fai arrivare l\'ambulanza', ico: 'sirena', d: 'Mette a terra un passante qui vicino e chiama i soccorsi. Serve il traffico acceso.', act: (M) => { const no = G.ambulanza(); if (no) M.nota(no); else { M.chiudi(); G.flash('L\'ambulanza sta arrivando'); } } },
-      { t: 'Rifai vedere i consigli', ico: 'copia', d: 'I consigli già letti tornano a comparire quando servono.', act: (M) => { G.partita().tips.length = 0; M.nota('I consigli torneranno a comparire'); } },
+      { t: 'Ora del giorno', bar: { a: 0, b: 23.75, p: 0.25, get: () => D.hour, set: (v) => { D.hour = v; if (!this.tempo) this.setTempo('normale'); G.ST.ridisegna = true; }, f: hm }, d: 'Vale subito, anche in pausa.' },
+      { t: 'Scorrere del tempo', opt: { l: [['fermo', 'Fermo'], ['normale', 'Normale'], ['veloce', 'Veloce']], get: () => this.tempo || 'normale', set: (v) => this.setTempo(v) }, d: 'Normale: un\'ora al minuto. Veloce: ogni due secondi.' },
+      { t: 'Rallentatore', opt: { l: [[1, 'No'], [0.5, 'Metà'], [0.25, 'Un quarto']], get: () => this.lento, set: (v) => { this.lento = v; } }, d: 'Per guardare urti e animazioni.' },
+      { t: 'Traffico', opt: { l: quanto([0, 0.5, 1, 1.5, 2]), get: () => this.trafK, set: (v) => this.setTraffico(v) }, d: 'Mai più di 60 auto.' }, { t: 'Pedoni', opt: { l: quanto([0, 0.25, 0.5, 1]), get: () => this.pedK, set: (v) => this.setPedoni(v) } },
+      { t: 'Togli i veicoli vicini', ico: 'cestino', d: 'Entro 60 metri. I tuoi restano.', act: (M) => M.nota(G.vuotaVeicoli(60) + ' veicoli tolti') },
+      { t: 'Fai arrivare l\'ambulanza', ico: 'sirena', d: 'Serve il traffico acceso.', act: (M) => { const no = G.ambulanza(); if (no) M.nota(no); else { M.chiudi(); G.flash('L\'ambulanza sta arrivando'); } } },
+      { t: 'Rifai vedere i consigli', ico: 'copia', act: (M) => { G.partita().tips.length = 0; M.nota('I consigli ricompariranno'); } },
     ] };
   }
 
@@ -286,14 +286,14 @@ export class Sviluppo {
   pagDiag() {
     const G = this.G, area = (D, v, ro) => { const t = el('textarea'); t.value = v; t.readOnly = !!ro; t.rows = 4; t.style.cssText = 'width:100%;resize:none;border:0;border-radius:5px;padding:8px;font:12px/1.4 var(--cifre);background:var(--smalto);color:var(--notte);user-select:text;-webkit-user-select:text'; t.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); t.blur(); } }); D.append(t); return t; };
     return { t: 'Dati e prove', voci: () => [
-      { t: 'Dati sullo schermo', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.diag, set: (v) => this.setDiag(v) }, d: 'Un riquadro a sinistra con fotogrammi, triangoli, riquadri di mondo, posizione, via, direzione e velocità.' }, { t: 'Linee d\'urto', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.linee, set: (v) => this.setLinee(v) }, d: 'Disegna dove si sbatte, nel giro di 45 metri: giallo i palazzi, azzurro pali, alberi e veicoli, rosso muretti e parapetti.' },
-      { t: 'Registratore di scatti', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.reg, set: (v) => { scrivi(SCATTIK, !!v); this.setReg(v); } }, d: 'Accendilo e gioca: per cinque minuti segna ogni fotogramma in ritardo e che cosa succedeva (un urto, un pezzo di città, la scheda grafica). Poi torna qui e copia il resoconto. Resta acceso anche alla prossima partita.' },
-      { t: 'Copia il resoconto degli scatti', ico: 'copia', d: 'Il testo da incollare in chat: computer, fluidità, cause e scatti peggiori. Niente di personale.', act: async (M) => { const R = this.reg || this.regV; if (!R) { M.nota('Prima accendi il registratore e gioca un po\''); return; } M.nota(await copia(R.testo()) ? 'Resoconto copiato' : 'Copia non riuscita'); }, det: (D) => { const R = this.reg || this.regV; D.append(el('h3', '', 'Resoconto degli scatti'), el('p', '', R ? '' : 'Il registratore è spento.')); if (R) area(D, R.testo(), true).rows = 14; } },
-      { t: 'Copia posizione', ico: 'copia', d: 'Coordinate, via e direzione, da incollare in chat.', act: async (M) => { const p = this.testoPos(); M.nota(await copia(`${p.la.toFixed(6)}, ${p.ln.toFixed(6)} (x ${p.x.toFixed(1)}, z ${p.z.toFixed(1)}, quota ${p.y.toFixed(1)} m${p.via ? ', ' + p.via : ''}, guardo a ${p.dir}, ${G.V})`) ? 'Posizione copiata' : 'Copia non riuscita'); } },
-      { t: 'Ricarica questo riquadro', ico: 'raddrizza', d: 'Toglie e ricostruisce il pezzo di città sotto di te.', act: (M) => { const [x, z] = this.cam ? [this.cam.x, this.cam.z] : G.qui(), t = G.world.tileAt(x, z); if (!t) { M.nota('Qui non c\'è nessun riquadro caricato'); return; } G.world.unload(t.k); if (!this.cam) this.attesa = { x, z, t: 0, fn: () => G.rientra() }; M.chiudi(); G.flash('Riquadro ' + t.k.replace('_', ', ') + ' ricaricato'); } },
+      { t: 'Dati sullo schermo', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.diag, set: (v) => this.setDiag(v) }, d: 'Fotogrammi, triangoli, posizione, velocità.' }, { t: 'Linee d\'urto', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.linee, set: (v) => this.setLinee(v) }, d: 'Entro 45 metri. Giallo: palazzi. Azzurro: pali, alberi, veicoli. Rosso: muretti.' },
+      { t: 'Registratore di scatti', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.reg, set: (v) => { scrivi(SCATTIK, !!v); this.setReg(v); } }, d: 'Segna i fotogrammi in ritardo degli ultimi cinque minuti, e perché. Poi copia il resoconto.' },
+      { t: 'Copia il resoconto degli scatti', ico: 'copia', d: 'Computer, fluidità, cause. Niente di personale.', act: async (M) => { const R = this.reg || this.regV; if (!R) { M.nota('Prima accendi il registratore e gioca'); return; } M.nota(await copia(R.testo()) ? 'Resoconto copiato' : 'Copia non riuscita'); }, det: (D) => { const R = this.reg || this.regV; D.append(el('h3', '', 'Resoconto degli scatti'), el('p', '', R ? '' : 'Il registratore è spento.')); if (R) area(D, R.testo(), true).rows = 14; } },
+      { t: 'Copia posizione', ico: 'copia', d: 'Coordinate, via e direzione.', act: async (M) => { const p = this.testoPos(); M.nota(await copia(`${p.la.toFixed(6)}, ${p.ln.toFixed(6)} (x ${p.x.toFixed(1)}, z ${p.z.toFixed(1)}, quota ${p.y.toFixed(1)} m${p.via ? ', ' + p.via : ''}, guardo a ${p.dir}, ${G.V})`) ? 'Posizione copiata' : 'Copia non riuscita'); } },
+      { t: 'Ricarica questo riquadro', ico: 'raddrizza', d: 'Ricostruisce il pezzo di città dove sei.', act: (M) => { const [x, z] = this.cam ? [this.cam.x, this.cam.z] : G.qui(), t = G.world.tileAt(x, z); if (!t) { M.nota('Nessun riquadro caricato qui'); return; } G.world.unload(t.k); if (!this.cam) this.attesa = { x, z, t: 0, fn: () => G.rientra() }; M.chiudi(); G.flash('Riquadro ' + t.k.replace('_', ', ') + ' ricaricato'); } },
       { t: 'Svuota la cache e ricarica', ico: 'cestino', conf: { t: 'Riscaricare il gioco?', d: 'Partita, opzioni e segnalazioni restano. Serve la rete.', si: 'Riscarica', k: '' }, act: (M) => this.svuotaCache(M) },
-      { tit: 'Salvataggio' }, { t: 'Esporta', ico: 'avanti', det: (D) => { G.salva(); D.append(el('h3', '', 'Esporta'), el('p', '', 'Partita, opzioni, segnalazioni e posti, in un testo da conservare.')); area(D, this.esporta(), true); }, az: [{ t: 'Copia il testo', act: async (M) => M.nota(await copia(this.esporta()) ? 'Salvataggio copiato' : 'Copia non riuscita') }] },
-      { t: 'Importa', ico: 'indietro', det: (D) => { D.append(el('h3', '', 'Importa'), el('p', '', 'Incolla un salvataggio esportato: prende il posto della partita di adesso.')); this.ta = area(D, ''); this.ta.placeholder = 'Incolla qui'; }, az: [{ t: 'Importa e ricarica', act: (M) => { const no = this.importa(this.ta.value.trim()); if (no) M.nota(no); } }] },
+      { tit: 'Salvataggio' }, { t: 'Esporta', ico: 'avanti', det: (D) => { G.salva(); D.append(el('h3', '', 'Esporta'), el('p', '', 'Partita, opzioni, segnalazioni e posti.')); area(D, this.esporta(), true); }, az: [{ t: 'Copia il testo', act: async (M) => M.nota(await copia(this.esporta()) ? 'Salvataggio copiato' : 'Copia non riuscita') }] },
+      { t: 'Importa', ico: 'indietro', det: (D) => { D.append(el('h3', '', 'Importa'), el('p', '', 'Prende il posto della partita di adesso.')); this.ta = area(D, ''); this.ta.placeholder = 'Incolla qui'; }, az: [{ t: 'Importa e ricarica', act: (M) => { const no = this.importa(this.ta.value.trim()); if (no) M.nota(no); } }] },
     ] };
   }
 
@@ -301,11 +301,11 @@ export class Sviluppo {
   pagina(M) {
     this.M = M; const G = this.G;
     return { t: 'Sviluppatore', voci: () => [
-      { t: 'Teletrasporto', ico: 'mappa', d: 'Luoghi, porti, officine, negozi, case, gare, rampe, caselli e ogni via. Sulla mappa grande c\'è anche «Teletrasporto» (T).', pag: () => this.pagTele() }, { t: 'Segnalazioni', ico: 'segnale', val: String(this.segnalazioni().length), d: 'Segna un errore nel punto in cui sei, rivedi l\'elenco e copialo in chat.', pag: () => this.pagSegnala() },
-      { t: 'Veicoli', ico: 'auto', d: 'Fai comparire un veicolo, riparalo, rendilo indistruttibile.', pag: () => this.pagVeicoli() }, { t: 'Personaggio', ico: 'cuore', d: 'Salute, armi, fiato, soldi.', pag: () => this.pagPersona() }, { t: 'Mondo', ico: 'orologio', d: 'Ora, tempo, rallentatore, traffico, pedoni, ambulanza, consigli.', pag: () => this.pagMondo() },
-      { t: this.cam ? 'Torna al gioco dalla camera' : 'Camera libera', ico: 'camera', d: 'Vola in giro senza veicolo. «Vieni qui» porta il personaggio dov\'è la camera.', act: () => { if (this.cam) this.camFine(); else this.camInizio(); M.chiudi(); } },
-      { t: 'Nascondi l\'interfaccia', ico: 'dietro', d: 'Solo la scena, per le schermate. Un tocco o un tasto la rimette.', act: () => { M.chiudi(); this.nudo(true); } },
-      { t: 'Dati e prove', ico: 'statistiche', d: 'Fotogrammi e posizione sullo schermo, registratore di scatti, linee degli ingombri, cache, esporta e importa il salvataggio.', pag: () => this.pagDiag() },
-    ], fondo: () => ({ t: 'Esci dalla modalità sviluppatore', ico: 'chiudi', d: 'Spegne tutti gli strumenti accesi. Segnalazioni e posti salvati restano.', act: () => { G.dev(false); M.rifai('partita'); M.nota('Modalità sviluppatore spenta'); } }) };
+      { t: 'Teletrasporto', ico: 'mappa', d: 'Luoghi, negozi, case, gare e ogni via. Anche dalla mappa grande (T).', pag: () => this.pagTele() }, { t: 'Segnalazioni', ico: 'segnale', val: String(this.segnalazioni().length), d: 'Segna un errore dove sei e copia l\'elenco.', pag: () => this.pagSegnala() },
+      { t: 'Veicoli', ico: 'auto', d: 'Fai comparire, ripara, rendi indistruttibile.', pag: () => this.pagVeicoli() }, { t: 'Personaggio', ico: 'cuore', d: 'Salute, armi, fiato, soldi.', pag: () => this.pagPersona() }, { t: 'Mondo', ico: 'orologio', d: 'Ora, rallentatore, traffico, pedoni.', pag: () => this.pagMondo() },
+      { t: this.cam ? 'Torna al gioco dalla camera' : 'Camera libera', ico: 'camera', d: '«Vieni qui» porta il personaggio dov\'è la camera.', act: () => { if (this.cam) this.camFine(); else this.camInizio(); M.chiudi(); } },
+      { t: 'Nascondi l\'interfaccia', ico: 'dietro', d: 'Un tocco o un tasto la rimette.', act: () => { M.chiudi(); this.nudo(true); } },
+      { t: 'Dati e prove', ico: 'statistiche', d: 'Fotogrammi, scatti, linee d\'urto, cache, salvataggio.', pag: () => this.pagDiag() },
+    ], fondo: () => ({ t: 'Esci dalla modalità sviluppatore', ico: 'chiudi', d: 'Segnalazioni e posti salvati restano.', act: () => { G.dev(false); M.rifai('partita'); M.nota('Modalità sviluppatore spenta'); } }) };
   }
 }
