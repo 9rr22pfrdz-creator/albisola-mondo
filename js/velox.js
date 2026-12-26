@@ -6,7 +6,7 @@ import * as THREE from 'three';
 const GRANDE = 1.35, TESTA0 = 2.2, TESTA = TESTA0 * GRANDE;   // quanto è più grande del vero (si deve vedere da lontano), a che altezza stanno gli occhi
 const PREMI = [100, 250, 500], TROVATE = 1500, TUTTE = 5000;   // ogni stella; tutte trovate; tutte a tre stelle
 const VEDI = 420, LEGGE = 10, MINIMA = 20, POOL = 3, LAMPO = 0.16;   // metri da cui si disegna; metri in cui misura; km/h sotto cui non scatta; quante se ne disegnano insieme; secondi
-const euro = (v) => v.toLocaleString('it-IT') + ' €', stelle = (n) => (n === 1 ? '1 stella' : n + ' stelle'), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(), SU = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), VIA = new THREE.Matrix4().makeScale(0, 0, 0);
+const euro = (v) => String(v).replace(/\B(?=(\d{3})+$)/g, '.') + ' €', stelle = (n) => (n === 1 ? '1 stella' : n + ' stelle'), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(), SU = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), VIA = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // ---- il disegno: pezzi con un colore per vertice, uniti
 function unisci(L) {
@@ -112,7 +112,7 @@ export class Velox {
     return ['Passaci davanti più forte che puoi, da una parte o dall\'altra: conta la velocità accanto alla colonnina.', `Il tuo record: ${r} km/h, ${k ? stelle(k) + ' su 3' : 'ancora senza stelle'}.`, `Stelle a ${q.s[0]}, ${q.s[1]} e ${q.s[2]} km/h.${k < 3 ? ` La prossima vale ${euro(PREMI[k])}.` : ''}`];
   }
   pagina() {
-    const q = this.conta(), tot = this.D.length, righe = [], nuove = []; for (const { q: o } of this.D) { const r = this.R.rec[o.id], k = this.R.stelle[o.id] || 0; if (r === undefined) nuove.push(['Da trovare: ' + o.w, '', false]); else righe.push([o.n, `${r} km/h · ${k} su 3`, k > 2]); }
-    return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni a bordo strada: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: righe.concat(nuove) };
+    const q = this.conta(), tot = this.D.length, righe = [], nuove = []; for (const { q: o } of this.D) { const r = this.R.rec[o.id], k = this.R.stelle[o.id] || 0; if (r === undefined) nuove.push(o.w); else righe.push([o.n, `${r} km/h · ${k} su 3`, k > 2]); }
+    return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni a bordo strada: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: nuove.length ? righe.concat([['Da trovare in zona: ' + [...new Set(nuove)].join(', ') + '.', '', false]]) : righe };
   }
 }
