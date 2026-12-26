@@ -211,7 +211,7 @@ export class Velivoli {
   }
   // altimetro, avviso «APRI» e vento
   strumenti(dt) {
-    const P = this.para, S = this.C, on = P.on, v = on ? Math.hypot(P.vx, P.vy, P.vz) : 0, s = on && !P.fase ? P.serve() : 0, al = P.ali && P.ali.aperte, g = al ? Math.max(3, -P.vy) : v, a = !s || P.t < 0.4 ? 0 : al ? (P.suolo > 0.6 * s && P.suolo < s + g * 1.5 ? 1 : 0) : P.suolo < s + g * 0.45 ? 2 : P.suolo < s + g * 1.7 + 8 ? 1 : 0;   // (gt71) in planata conta quanto si scende; troppo bassi per aprire l'avviso tace: chi rade i tetti lo sa
+    const P = this.para, S = this.C, on = P.on, v = on ? Math.hypot(P.vx, P.vy, P.vz) : 0, s = on && !P.fase ? P.serve() : 0, al = P.ali && P.ali.aperte, g = al ? Math.max(3, -P.vy) : v, a = !s || P.t < 0.4 ? 0 : al ? (P.suolo > 0.85 * s && P.suolo < s + g * 1.5 ? 1 : 0) : P.suolo < s + g * 0.45 ? 2 : P.suolo < s + g * 1.7 + 8 ? 1 : 0;   // (gt71) in planata conta quanto si scende; troppo bassi per aprire l'avviso tace: chi rade i tetti lo sa
     this.alt.mostra(dt, on && !S.ST.paused, P.suolo, v, a, on && S.CMD ? S.CMD().tasto('apri') : ''); this.avviso = a; this.son.cade = v; this.son.ali = P.ali ? P.ali.vis : 0; this.son.vicino = P.ali ? P.ali.vic : 0; this.son.vela = P.fase ? P.e : 0; this.son.sbatte = P.fase ? Math.max(0, 1 - P.u) * (P.ta > 0.2 ? 1 : 0) : 0;
   }
   // ogni fotogramma mentre si scende, al posto di updateFoot. ix, iy levetta (iy + avanti). Torna null, o com'è andata quando si tocca
