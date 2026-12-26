@@ -35,8 +35,10 @@ class Bersaglio extends Segno {
       const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(p, 3)); G.setIndex(ix); G.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R + 8);
       const m = new THREE.Mesh(G, this.mat(i ? 0.85 : 0.95, i % 2 ? altro : col, i % 2)); this.g.add(m); this.f.push([G, a, R]);
     });
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r[0] * 0.5, r[0] * 0.5, h, 20, 1, true), this.mat(0.2)); c.position.y = h / 2; this.g.add(c); this.r = r;
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r[0] * 0.5, r[0] * 0.5, h, 20, 1, true), this.mat(0.2)); c.position.y = h / 2; this.g.add(c); this.r = r; this.luce = this.L[this.L.length - 1];
   }
+  // (gt71 aria) la colonna sola, da 0 a 1: chi ci arriva dentro deve vedere il centro
+  colonna(k) { this.luce[0].opacity = this.luce[1] * k; }
   metti(x, y, z) { super.metti(x, y, z); this.stendi(); return this; }
   // si ristende quando il terreno sotto è arrivato (di lontano i riquadri non ci sono ancora): poche volte, non a ogni fotogramma
   stendi() {
@@ -49,9 +51,10 @@ class Bersaglio extends Segno {
 
 export class Segni {
   constructor(scene, world) { this.scene = scene; this.world = world; }
-  // anello da attraversare: un tubo sottile e un velo appena visibile
-  anello({ col = '#ffd23a', r = 13, spesso = 0.045, velo = 0.07 } = {}) {
-    const S = new Segno(this.scene, col); S.r = r; S.tubo = new THREE.Mesh(new THREE.TorusGeometry(r, r * spesso, 8, 56), S.mat(0.9)); S.velo = new THREE.Mesh(new THREE.CircleGeometry(r * (1 - spesso), 40), S.mat(velo)); S.g.add(S.velo, S.tubo); return S;
+  // anello da attraversare: un tubo sottile e un velo appena visibile. alone (gt71 aria): fin dove arriva il chiarore attorno al tubo, in raggi (0 niente)
+  anello({ col = '#ffd23a', r = 13, spesso = 0.045, velo = 0.07, alone = 0 } = {}) {
+    const S = new Segno(this.scene, col); S.r = r; S.tubo = new THREE.Mesh(new THREE.TorusGeometry(r, r * spesso, 8, 56), S.mat(0.9)); S.velo = new THREE.Mesh(new THREE.CircleGeometry(r * (1 - spesso), 40), S.mat(velo)); S.g.add(S.velo, S.tubo);
+    if (alone) { S.g.add(new THREE.Mesh(new THREE.RingGeometry(r * (1 - alone), r * (1 + alone), 56), S.mat(0.3)), new THREE.Mesh(new THREE.TorusGeometry(r, r * spesso * 0.4, 6, 56), S.mat(0.95, '#fff6d8', true))); } return S;
   }
   // sfera luminosa da prendere in volo: un nocciolo e un alone
   sfera({ col = '#59d2ff', r = 9 } = {}) {

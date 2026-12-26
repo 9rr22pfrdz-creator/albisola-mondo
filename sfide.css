@@ -15,3 +15,5 @@ body.touch #azP #bAli{--x:126;--y:10;width:calc(78*var(--p));height:calc(78*var(
 #mapFil{pointer-events:auto;flex:none;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--lastra);color:var(--smalto);font:600 15px/1 var(--titoli);cursor:pointer;white-space:nowrap}
 #mapFil.on{background:var(--smalto);color:var(--notte)}
 @media (hover:hover){#mapFil:hover{background:var(--cobalto);color:var(--smalto)}}
+/* anelli e lanci (gt71 aria): dopo un lancio si riprova anche stando a piedi */
+body.foot #actRes.piedi #actRetry:not(.hide){display:inline-block}

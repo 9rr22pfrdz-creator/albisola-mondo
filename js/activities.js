@@ -242,7 +242,7 @@ export class Activities {
   mostra(res) {
     const S = this.H.state(); this.resT = 0; this.resX = S.x; this.resZ = S.z;
     this.st = 'res'; this.res = res; this.cpA.visible = this.cpB.visible = this.cpF.visible = false;
-    const el = $('#actRes'); el.classList.remove('hide'); el.classList.toggle('ok', res.ok);
+    const el = $('#actRes'); el.classList.remove('hide'); el.classList.toggle('ok', res.ok); el.classList.toggle('piedi', !!res.piedi);   // (gt71 aria) piedi: si può riprovare anche da terra
     $('#actResT').textContent = res.t; $('#actResS').innerHTML = ''; for (const s of res.s) { const d = document.createElement('div'); d.textContent = s; $('#actResS').appendChild(d); }
     $('#actRetry').classList.toggle('hide', !this.canRetry()); $('#actRetry').textContent = 'Riprova' + this.H.tasto();
   }
