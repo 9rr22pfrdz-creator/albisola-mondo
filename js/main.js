@@ -74,6 +74,7 @@ import { Foto } from './foto.js?v=gt73';
 import { leggiLontano } from './lontano.js?v=gt73';
 import { keepPrograms } from './progs.js?v=gt73';
 import { filtroTrame } from './filtro.js?v=gt73';
+import { risparmi } from './risparmi.js?v=gt73';
 import { updateCaselli } from './caselli.js?v=gt73';
 import { icona, metti } from './icone.js?v=gt73';
 import { Strumenti, letture } from './strumenti.js?v=gt73';
@@ -143,6 +144,7 @@ const far = await leggiLontano('data/lontano.bin?v=' + V);   // mondo lontano (j
 
 // ---------------- renderer e scena
 const renderer = new THREE.WebGLRenderer({ antialias: OPT.q !== 'low', powerPreference: 'high-performance' });
+risparmi();   // js/risparmi.js (gt74)
 keepPrograms(renderer);   // shader che non si ricompilano dopo un teletrasporto o un urto (gt52)
 const FILTRO = filtroTrame(renderer);   // il massimo del filtro di tutte le trame: FILTRO.fissa(n, scene)
 renderer.debug.checkShaderErrors = /[?&]shader\b/.test(location.search);   // leggere il log di ogni shader ferma il browser finché non è compilato: solo con ?shader (gt52)

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { lin, carMaterial, freeCarMat } from './models.js?v=gt73';
 import { seaWave } from './car.js?v=gt73';
+import { manda } from './risparmi.js?v=gt73';
 export { seaWave };
 
 const WHITE = '#f1f0ea', DARK = '#17181a', GREY = '#4a4d52', METAL = '#b3b7bc', GLASS = '#26323a', TEAK = '#a8784a', WOOD = '#8a5a30', ANTI = '#6e2019', CUSH = '#e6e0d0';
@@ -254,7 +255,7 @@ export class Marina {
     for (const k of Object.keys(BOAT_SHAPES)) {
       if (k === 'idrovolante') continue;
       const mat = carMaterial(), im = new THREE.InstancedMesh(boatGeo(k, true), mat, 160); mat.side = THREE.DoubleSide; mat.needsUpdate = true; mat.userData.u.uShell.value = 0;
-      im.count = 0; im.castShadow = true; im.frustumCulled = im.matrixAutoUpdate = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
+      im.count = 0; im.visible = false; im.castShadow = true; im.frustumCulled = im.matrixAutoUpdate = false; im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(160 * 3), 3); scene.add(im); this.inst.set(k, im);
     }
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._s = new THREE.Vector3(1, 1, 1); this._p = new THREE.Vector3(); this._c = new THREE.Color();
   }
@@ -268,8 +269,8 @@ export class Marina {
     for (const it of this.items) if (it.gone && this.t - it.goneT > 120 && Math.hypot(it.x - cam.x, it.z - cam.z) > VIS + 150 && !busy(it.x, it.z)) it.gone = false;
   }
   update(dt, cam, world) {
-    this.t += dt;
-    if ((this.scanT -= dt) <= 0) {
+    this.t += dt; const nuove = (this.scanT -= dt) <= 0;   // i colori cambiano solo quando si rifà l'elenco
+    if (nuove) {
       this.scanT = 0.6; for (const it of this.near) it.i = -1; this.near.length = 0;
       this.each(cam.x, cam.z, VIS, (it) => { if (!it.gone && Math.hypot(it.x - cam.x, it.z - cam.z) < VIS) this.near.push(it); });
       this.near.sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z));
@@ -282,9 +283,9 @@ export class Marina {
       if (it.beach) { if (it.y === null) continue; y = it.y; roll = 0.06; }
       else { const w = seaWave(it.x, it.z, this.t); y = w[0]; const fx = Math.sin(it.yaw), fz = Math.cos(it.yaw); pitch = (w[1] * fx + w[2] * fz) * 0.5; roll = (w[1] * -fz + w[2] * fx) * 0.5; }
       this._e.set(-pitch, it.yaw, roll, 'YXZ'); this._q.setFromEuler(this._e); this._p.set(it.x, y, it.z); this._m.compose(this._p, this._q, this._s);
-      it.im = im; it.i = i; im.setMatrixAt(i, this._m); im.setColorAt(i, this._c.setHex(boatColor(it.k, it.c))); n.set(it.k, i + 1);
+      it.im = im; it.i = i; im.setMatrixAt(i, this._m); if (nuove) im.setColorAt(i, this._c.setHex(boatColor(it.k, it.c))); n.set(it.k, i + 1);
     }
-    for (const [k, im] of this.inst) { im.count = n.get(k); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+    for (const [k, im] of this.inst) { const c = im.count = n.get(k); im.visible = c > 0; if (c) { manda(im.instanceMatrix, c); if (nuove) manda(im.instanceColor, c); } }
   }
   poi() { return []; }
   // quello che chi vola urta (gt71, js/contatto.js): le barche disegnate, ognuna dov'è adesso (im, i)

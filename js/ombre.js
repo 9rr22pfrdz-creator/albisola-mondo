@@ -6,6 +6,7 @@
 // La luce sotto la scocca (js/tunelook.js) si disegna dopo, sommata: dove è accesa l'ombra si fa più leggera e non la spegne.
 import * as THREE from 'three';
 import { VEHICLES } from './vehicles.js?v=gt73';
+import { manda } from './risparmi.js?v=gt73';
 
 const MAX = 110, RP = 50, RT = 75;            // quante insieme; fin dove quelle in sosta e quelle in marcia
 const EX = 1.46, EZ = 1.2;                     // la macchia è un po' più grande della pianta
@@ -70,6 +71,6 @@ export class Ombre {
       for (const t of W.tiles.values()) { if (!t.cars || cx < t.ox - RP || cz < t.oz - RP || cx > t.ox + T + RP || cz > t.oz + T + RP) continue; for (const S of t.cars) for (const q of S.items) if (Math.hypot(q[0] - cx, q[1] - cz) < RP) this.near.push(q); }
     }
     for (const q of this.near) if (!q._gone && !(q._b && q._b.dead) && q._y !== undefined) { const d = Math.hypot(q[0] - cx, q[1] - cz); this.put(q._v, q[0], q._y, q[1], q[2], q._p || 0, q._r || 0, 0, 1 - sm(RP - 12, RP, d)); }
-    this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) { this.m.instanceMatrix.needsUpdate = true; this.k.needsUpdate = true; }
+    this.m.count = this.n; this.m.visible = this.n > 0; if (this.n) { manda(this.m.instanceMatrix, this.n); manda(this.k, this.n); }
   }
 }
