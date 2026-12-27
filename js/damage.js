@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { VEHICLES, driveGeo } from './vehicles.js?v=gt73';
 import { autoDi, quandoAuto, cieloAuto } from './auto.js?v=gt73';
 import { LENTE_ROTTA } from './models.js?v=gt73';
+import { Corpo } from './corpo.js?v=gt73';
 
 export const HP = { MAX: 1000, SMOKE: 720, GREY: 540, DARK: 380, FIRE: 250 };   // fumo grigio chiaro, grigio scuro, nero, fuoco
 // resistenza: un colpo ammacca e stacca pezzi in base alla sua forza, ma toglie TOUGH volte meno salute.
@@ -138,6 +139,7 @@ function* splitGeo(geo, L) {
       const A = geo.attributes[name], z = A.itemSize, dst = new A.array.constructor(V.length * z); for (let k = 0; k < V.length; k += 12000) { pesca(A.array, V, dst, z, k, Math.min(V.length, k + 12000)); if (V.length > 6000) yield; }
       ng.setAttribute(name, new THREE.BufferAttribute(dst, z));
     }
+    if (I) ng.userData.v = geo.attributes.position.count > 65535 ? V : Uint16Array.from(V);   // (gt74) di che vertice era: chi riunisce i pezzi (js/corpo.js) non li ripete
     out.push([id, ng]);
   }
   return out;
@@ -248,6 +250,7 @@ const I4 = new THREE.Matrix4(), MAX = 0.32;
 // urtata copia solo quelli che il colpo cambia (mio), e la scheda grafica riceve solo loro
 const SPLIT = new WeakMap(), COMUNI = new WeakSet();
 const uguale = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a.elements[i] - b.elements[i]) > 1e-6) return false; return true; };   // inversa(G) × G non è quasi mai l'identità esatta: balla l'ultima cifra
+export const comune = (a) => { COMUNI.add(a); };   // un vettore che viaGeo non deve buttare
 const daParte = (n) => { const e = n; for (const k in e.attributes) COMUNI.add(e.attributes[k]); return e; };
 // la geometria di un pezzo coi vettori di tutti
 function copia(pg) { const g = new THREE.BufferGeometry(); for (const k in pg.attributes) g.setAttribute(k, pg.attributes[k]); for (const q of pg.groups) g.addGroup(q.start, q.count, q.materialIndex); g.userData = pg.userData; g.boundingSphere = pg.boundingSphere.clone(); g.boundingBox = pg.boundingBox.clone(); return g; }
@@ -354,7 +357,7 @@ function pezziDi(geo0, rel, L, dis, ms = Infinity) {
 }
 // i pezzi piccoli (fari, targhe, alettoni di serie): sciolti in triangoli una volta per geometria
 const SCIOLTI = new WeakMap();
-function sciolto(g0) { let g = SCIOLTI.get(g0); if (!g) { g = g0.index ? g0.toNonIndexed() : g0.clone(); g.computeBoundingBox(); const b = g.boundingBox; g.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + MAX + 0.01); SCIOLTI.set(g0, daParte(g)); } return g; }
+function sciolto(g0) { let g = SCIOLTI.get(g0); if (!g) { g = g0.index ? g0.toNonIndexed() : g0.clone(); if (g0.index) g.userData.v = g0.index.array; g.computeBoundingBox(); const b = g.boundingBox; g.boundingSphere = new THREE.Sphere(b.getCenter(new THREE.Vector3()), b.getSize(new THREE.Vector3()).length() / 2 + MAX + 0.01); SCIOLTI.set(g0, daParte(g)); } return g; }
 const scocca = (m) => (m.userData.scocca || m.geometry.attributes.position.count > 600) && m.userData.pezzo === undefined;   // scocca: lo dice chi ha fatto il modello (js/vehicles.js), anche quando è la lontana, che ha pochi vertici
 // prepara i danni di un veicolo prima che servano, ms per volta: vero quando è pronto. Il modello M della Maestrale, o di un altro solo il numero
 export function preparaDanni(veh, ms, M = null) {
@@ -437,6 +440,7 @@ export class Dmg {
         m.parent.remove(m);
       } else this.small(m, rel, inv, pivot);   // dettaglio (fari, specchietti, targhe della Maestrale): va col pezzo su cui sta
     }
+    if (!G.corpo && !this.v.hero && !this.v.boat && !this.v.plane && !this.v.volo) new Corpo(G, this.M.mat);   // (gt74) auto del traffico col modello suo
     for (const p of this.parts) { const bb = new THREE.Box3().setFromObject(p.piv), inv2 = new THREE.Matrix4().copy(G.matrixWorld).invert(); p.c = bb.getCenter(new THREE.Vector3()).applyMatrix4(inv2); }
   }
   small(m, rel, inv, pivot) {

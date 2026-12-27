@@ -528,6 +528,8 @@ export function freeCarMat(m) {
 }
 // traffico: le ruote girano nello shader (js/ruote.js). iLamp per istanza: luci, angolo delle ruote, sterzo; prima il giro sul perno (x), poi, davanti, lo sterzo
 const GIRA_RUOTA = 'vec3 giraRuota( vec3 v ) {\n\tfloat c = cos( iLamp.y ), s = sin( iLamp.y ); v.yz = vec2( c * v.y - s * v.z, s * v.y + c * v.z );\n\tif ( ruota.z > 0.0 ) { c = cos( iLamp.z ); s = sin( iLamp.z ); v.xz = vec2( c * v.x + s * v.z, c * v.z - s * v.x ); }\n\treturn v;\n}\n';
+// (gt74) un pezzo unito al corpo dell'auto (js/corpo.js) porta con sé dov'era: posizione in 3200esimi di metro, e in w 3000 + mille volte la normale verso l'alto. Chi non ce l'ha vale 0 0 0 1
+const SUO = '#if ! defined( USE_INSTANCING ) && ! defined( USE_BATCHING )\nattribute vec4 suo;\n#endif\n';
 export function carMaterial(ilamp = false) {
   if (!ilamp && CAR_POOL.length) return CAR_POOL.pop();
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 0.5, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.BackSide });
@@ -537,10 +539,10 @@ export function carMaterial(ilamp = false) {
   const fin = new THREE.Vector3(), u = m.userData.u = { uPaint: { value: new Tinta((f, pol, tetto) => fin.set(f, pol, tetto)) }, uFin: { value: fin }, uAmb: { value: AMB }, uLamp: { value: new THREE.Vector3(0, 0, 0) }, uShell: { value: 1 } };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPaint = u.uPaint; sh.uniforms.uLamp = u.uLamp; sh.uniforms.uShell = u.uShell; sh.uniforms.uIn = uIn; sh.uniforms.uFin = u.uFin; sh.uniforms.uAmb = u.uAmb;
-    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nuniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute vec3 iLamp;\nattribute vec4 ruota;\nvarying float vIL;\n' + GIRA_RUOTA + '#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
-      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp.x, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ), tinta = instanceColor.xyz - 2.0 * iA; vFin = iA * vec3( 1.0, 0.025, 0.02 );\n#else\n\tvec3 tinta = uPaint; vFin = uFin;\n#endif\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), tinta, isP );')
+    sh.vertexShader = 'attribute float pm;\nattribute float buio;\n' + SUO + 'uniform vec3 uPaint;\nuniform vec3 uFin;\nvarying vec3 vFin;\nvarying vec3 vLoc;\nvarying float vBuio;\nvarying float vLamp;\nvarying float vPm;\nvarying float vUp;\n#ifdef USE_ILAMP\nattribute vec3 iLamp;\nattribute vec4 ruota;\nvarying float vIL;\n' + GIRA_RUOTA + '#endif\n' + sh.vertexShader.replace('#include <color_vertex>',
+      '#include <color_vertex>\n\tfloat isP = 1.0 - step( 0.5, abs( pm - 1.0 ) );\n\tvLamp = pm < 5.5 ? pm : 0.0; vPm = pm; vUp = normal.y; vLoc = position; vBuio = buio;\n#ifndef USE_INSTANCING\n\tif ( suo.w > 1.5 ) { vLoc = suo.xyz * 0.0003125; vUp = suo.w * 0.001 - 3.0; }\n#endif\n#ifdef USE_ILAMP\n\tvIL = mod( iLamp.x, 4.0 );\n#endif\n#ifdef USE_INSTANCING_COLOR\n\tvec3 iA = floor( instanceColor.xyz * 0.5 ), tinta = instanceColor.xyz - 2.0 * iA; vFin = iA * vec3( 1.0, 0.025, 0.02 );\n#else\n\tvec3 tinta = uPaint; vFin = uFin;\n#endif\n\tvColor.xyz = color.xyz * mix( vec3( 1.0 ), tinta, isP );')
       // fughe fra i pannelli (0.25): da dove una linea è più sottile di un pixel si avvicina alla vernice attorno, se no si spezza in puntini neri. Da vicino è intera
-      .replace('#include <project_vertex>', '#include <project_vertex>\n\tif ( pm > 0.2 && pm < 0.3 && ( vFin.z < 0.5 || position.y < vFin.z ) ) vColor.xyz = mix( tinta, vColor.xyz, clamp( 3.6 * projectionMatrix[ 1 ][ 1 ] / max( - mvPosition.z, 0.1 ), 0.45, 1.0 ) );')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n\tif ( pm > 0.2 && pm < 0.3 && ( vFin.z < 0.5 || vLoc.y < vFin.z ) ) vColor.xyz = mix( tinta, vColor.xyz, clamp( 3.6 * projectionMatrix[ 1 ][ 1 ] / max( - mvPosition.z, 0.1 ), 0.45, 1.0 ) );')
       // traffico: vicino il vetro opaco si ritira in un punto (al suo posto quello trasparente), lontano si ritira l'abitacolo
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_ILAMP\n\tif ( pm > 5.5 && ( pm < 7.0 ) == ( iLamp.x > 3.5 ) ) transformed = vec3( 0.0 );\n\tif ( ruota.w > 0.5 ) { vec3 rC = ruota.xyz * 0.001; transformed = rC + giraRuota( transformed - rC ); }\n#endif')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_ILAMP\n\tif ( ruota.w > 0.5 ) objectNormal = giraRuota( objectNormal );\n#endif');
@@ -559,12 +561,12 @@ export const CAR_MAT = carMaterial();   // condiviso da tutte le auto in sosta
 // (gt64) Si guarda sempre attraverso due lastre: prima si disegna il rovescio di quelle di là (three.js lo fa da sé con i trasparenti a due
 // facce), che scurisce il mondo dietro ma non chi è seduto, poi il diritto di quelle di qua
 // lente: 1 il vetro d'un faro, quasi invisibile se non per i riflessi; 2 lo stesso, scheggiato
-function glassMaterial(batched, dark = 0, lente = 0, una = lente > 0) {   // dark: pellicola scura in più (gt58, elaborazioni): stesso shader, cambia solo uTint. una: solo la faccia davanti
+function glassMaterial(batched, dark = 0, lente = 0, lato = lente > 0 ? THREE.FrontSide : THREE.DoubleSide) {   // dark: pellicola scura in più (gt58, elaborazioni): stesso shader, cambia solo uTint
   const uTint = { value: dark };
   const m = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0, roughness: 0.06, envMapIntensity: 1.1, transparent: true, depthWrite: false,
-    side: una ? THREE.FrontSide : THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
+    side: lato, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = 'attribute float pm;\nattribute float buio;\nattribute vec4 colpo;\nvarying float vPm;\nvarying float vBuio;\nvarying vec3 vLoc;\nvarying vec4 vColpo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vBuio = buio; vLoc = position; vColpo = colpo;');
+    sh.vertexShader = 'attribute float pm;\nattribute float buio;\n' + SUO + 'attribute vec4 colpo;\nvarying float vPm;\nvarying float vBuio;\nvarying vec3 vLoc;\nvarying vec4 vColpo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPm = pm; vBuio = buio; vLoc = position; vColpo = colpo;\n#ifndef USE_BATCHING\n\tif ( suo.w > 1.5 ) vLoc = suo.xyz * 0.0003125;\n#endif');
     sh.uniforms.uTint = uTint; sh.uniforms.uIn = uIn; sh.uniforms.uAmb = { value: AMB };   // di notte (uIn.y) più chiari: chi è dentro si intravede anche lontano dai lampioni
     sh.fragmentShader = GLSL_CAR + `uniform vec2 uIn;
 uniform float uTint;
@@ -605,9 +607,11 @@ float gRagno( vec2 q ) {
   m.customProgramCacheKey = () => (lente ? 'lente' + lente : batched ? 'glass7b' : 'glass7');
   m.index0AttributeName = 'position'; CAR_MATS.push(m); return m;   // buio può mancare
 }
-export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true), GLASS_AEREI = glassMaterial(false, 0, 0, true);   // aerei: dal posto di guida si guarda dal rovescio della cappottina, che non si disegna
-export const LENTE = glassMaterial(false, 0, 1), LENTE_ROTTA = glassMaterial(false, 0, 2);   // vetri dei fari della guidata (tools/auto.py)
-export const GLASS_T = [0.35, 0.65, 0.92].map((k) => glassMaterial(false, k));   // vetri scurati in officina: leggeri, scuri, neri
+export const GLASS = glassMaterial(false), GLASS_B = glassMaterial(true), GLASS_AEREI = glassMaterial(false, 0, 0, THREE.FrontSide);   // aerei: dal posto di guida si guarda dal rovescio della cappottina, che non si disegna
+export const LENTE = glassMaterial(false, 0, 1), LENTE_ROTTA = glassMaterial(false, 0, 2); LENTE.userData.lente = LENTE_ROTTA.userData.lente = true;   // vetri dei fari della guidata (tools/auto.py)
+const SCURI = [0.35, 0.65, 0.92]; export const GLASS_T = SCURI.map((k) => glassMaterial(false, k));   // vetri scurati in officina: leggeri, scuri, neri
+// (gt74) lo stesso vetro in due materiali, rovescio e diritto: è quello che three.js fa da sé a ogni disegno, ma ogni volta rimettendo a posto il materiale (js/corpo.js)
+export const FACCE = new Map([GLASS, ...GLASS_T].map((m, i) => [m, [THREE.BackSide, THREE.FrontSide].map((l) => glassMaterial(false, i && SCURI[i - 1], 0, l))]));
 // quanta luce riflettono le carrozzerie (di notte il cielo riflesso è buio)
 let CAR_K = 1;
 const _g = { top: new THREE.Color('#3f7fc4'), hor: new THREE.Color('#c9dbe8'), hs: new THREE.Color('#dfeeff'), hg: new THREE.Color('#8a7f6a') };   // il mezzogiorno di js/daynight.js, a cui è dipinto l'ambiente

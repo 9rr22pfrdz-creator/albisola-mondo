@@ -6,9 +6,10 @@ import { buildScale } from './scale.js?v=gt73';
 import * as THREE from 'three';
 import { solidaA } from './solida.js?v=gt73';
 import { gemella, viaGemella } from './uniti.js?v=gt73';
+import { Sosta } from './sosta.js?v=gt73';
 import { propGeos, umbrellaGeos } from './models.js?v=gt73';
 import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.js?v=gt73';
-import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt73';
+import { VEHICLES, RARE, vehHi, vicinaPronta, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt73';
 import { autoDi } from './auto.js?v=gt73';
 import { tintaIstanza } from './tinte.js?v=gt73';
 import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt73';
@@ -552,7 +553,7 @@ export class World {
     this.tolls = [];   // caselli nei riquadri presenti (js/caselli.js)
     this.x0 = meta.x0; this.z0 = meta.z0; this.ntx = meta.ntx; this.ntz = meta.ntz;
     this.exists = new Set(meta.tiles.map(t => t[0] + '_' + t[1]));
-    this.tiles = new Map(); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.vetrine = opts.vetrine || []; this.dyn = []; this.dynT = [];
+    this.tiles = new Map(); this.sosta = new Sosta(scene, this.tiles); this.loading = new Map(); this.fails = new Map(); this.buildQueue = []; this.debris = []; this.taken = new Set(); this.vetrine = opts.vetrine || []; this.dyn = []; this.dynT = [];
     this.spC = new Map(); this.spR = new Map(); this._q = 0;   // ingombri e stanze sconfinati nei riquadri vicini (spillOut)
     this.nearR = opts.nearR || 420;
     // porte dei negozi in cui si entra (data/negozi.json, js/interior.js), per riquadro del file e palazzo: la facciata le lascia libere
@@ -843,41 +844,39 @@ export class World {
     const f = this.fails.get(k) || { n: 0, at: 0 }; f.n++; f.at = performance.now() + Math.min(30000, 1500 * 2 ** (f.n - 1)); this.fails.set(k, f);
     console.warn('tile', k, 'tentativo', f.n, why); if (f.n >= 8) this.exists.delete(k);
   }
-  // riempie le istanze vicine (complete) e lontane (semplici) di ogni modello; le auto abbattute restano dove sono
+  // riempie le istanze vicine (complete) di ogni modello e dice chi è lontano (semplici: js/sosta.js); le auto abbattute restano dove sono
   carLod(t, px, pz) {
     const d = this._lodD || (this._lodD = new THREE.Object3D()), col = this._lodC || (this._lodC = new THREE.Color());
     for (const S of t.cars) {
       const cur = new Map();
       for (const c of S.items) if (c._b && c._b.dead && c._b.parts.length) { const [m, i] = c._b.parts[0]; const mm = new THREE.Matrix4(); m.getMatrixAt(i, mm); cur.set(c, mm); }
-      const nh = new Map(); let nl = 0;
+      const nh = new Map(); S.lontane.length = 0;
       for (const c of S.items) {
         if (c._gone) continue;
         const dd = Math.hypot(c[0] - px, c[1] - pz), dis = autoDi(VEHICLES[c._v].P), near = c._near = vicinaPronta(c._v) && dd < (dis ? (c._near ? 41 : 35) : c._near ? 62 : 52) - (this.opts.bassa ? 18 : 0);   // (gt62) qualità bassa: le auto in sosta sono di più, modello intero fino a 34 m. (gt64) le auto disegnate da 35 m reggono il modello semplice, e la vicina ha più triangoli. (gt67) Finché la vicina non è pronta resta la lontana
-        let set, slot;
-        if (near) {
-          set = S.hi.get(c._v);
-          if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
-            const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
-            set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(gemella(part.geo), part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
-              if (S.lo[0]) m.boundingSphere = S.lo[0].boundingSphere.clone(); m.matrixAutoUpdate = false; S.group.add(m); return m; });
-            S.hi.set(c._v, set);
-          }
-          slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
-        } else { set = S.lo; slot = nl++; }
+        if (!near) { const mm = cur.get(c); if (mm) S.f.setMatrixAt(c, mm); S.lontane.push(c); c._b.parts = [[S.f, c]]; continue; }
+        let set = S.hi.get(c._v);
+        if (!set) {   // primo veicolo di questo tipo vicino: creo il suo modello completo
+          const n = S.items.reduce((q, o) => q + (o._v === c._v ? 1 : 0), 0);
+          set = vehHi(c._v).map((part) => { const m = new THREE.InstancedMesh(gemella(part.geo), part.mat, n); m.castShadow = true; m.receiveShadow = true; m.count = 0;
+            m.boundingSphere = S.sfera; m.matrixAutoUpdate = false; S.group.add(m); return m; });
+          S.hi.set(c._v, set);
+        }
+        const slot = nh.get(c._v) || 0; nh.set(c._v, slot + 1);
         let mm = cur.get(c); if (!mm) { d.position.set(c[0], c._y, c[1]); d.rotation.set(-c._p, c[2], -c._r, 'YXZ'); d.scale.set(1, 1, 1); d.updateMatrix(); mm = d.matrix; }
         for (const m of set) { m.setMatrixAt(slot, mm); tintaIstanza(col, c[3], VEHICLES[c._v]); m.setColorAt(slot, col); }
-        if (c._b) c._b.parts = set.map((m) => [m, slot]);
+        c._b.parts = set.map((m) => [m, slot]);
       }
       const fin = (L, n) => { for (const m of L) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } };
       for (const [v, L] of S.hi) fin(L, nh.get(v) || 0);
-      fin(S.lo, nl);
     }
+    this.sosta.vecchia = true;
   }
   // fin dove le auto in sosta disegnate hanno il modello vicino (carLod): chi le chiede guarda un po' più in là
   get vicino() { return this.opts.bassa ? 23 : 41; }
   // (gt64) le forme disegnate sono arrivate a riquadri già fatti: stesse istanze, geometria nuova
   // k: è pronta solo la vicina di quel veicolo
-  rifaiAuto(k) { this._lodP = null; for (const t of this.tiles.values()) for (const S of t.cars || []) { if (k === undefined) vehLo(S.items[0]._v).forEach((p, i) => { cambia(S.lo[i], p.geo); }); for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); } }
+  rifaiAuto(k) { this._lodP = null; if (k === undefined) this.sosta.rifai(); for (const t of this.tiles.values()) for (const S of t.cars || []) for (const [v, L] of S.hi) if (k === undefined || k === v) vehHi(v).forEach((p, i) => { cambia(L[i], p.geo); }); }
   // f(auto) per ogni auto in sosta entro r da un punto
   parkedIn(x, z, r, f) { let dd;   // f(auto, distanza)
     for (const t of this.tiles.values()) {
@@ -898,11 +897,12 @@ export class World {
   takeParked(c) {
     const t = c._t; c._gone = true; this.taken.add(c._k);
     if (c._b) { c._b.dead = true; c._b.parts = []; }
+    if (!t.cars) return;   // (gt74) il riquadro si sta ancora facendo: ci sono già gli ingombri ma non le auto, e chi non c'è più non la si mette
     const P = this._lodP; this.carLod(t, t.carNear && P ? P[0] : 1e9, t.carNear && P ? P[1] : 1e9);   // appena caricato un riquadro il punto non c'è: lo rifà il prossimo giro
   }
   unload(k) {
     const t = this.tiles.get(k); if (!t) return;
-    t.dead = true; this.cambi++; this.aloni.vecchi = true; this.scene.remove(t.group);
+    t.dead = true; this.sosta.vecchia = true; this.cambi++; this.aloni.vecchi = true; this.scene.remove(t.group);
     t.group.traverse((o) => { if (o.isInstancedMesh) { o.dispose(); viaGemella(o.geometry); } else if (o.geometry) o.geometry.dispose(); });   // (gt62) alberi, auto e ombrelloni hanno il modello in comune con gli altri riquadri: buttarlo voleva dire rimandarlo tutto alla scheda grafica al fotogramma dopo; si liberano solo le matrici
     if (t.splat) t.splat.dispose(); if (t.tmat) t.tmat.dispose();
     for (const r of t.own || []) r.dispose();
@@ -1005,7 +1005,7 @@ export class World {
     }
     if (viste.length) { yield 1; posate(); if (t.dead) return; }
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const v = this.tiles.get((i + a) + '_' + (j + b)); if (v) this.posa(v); }
-    t.ready = true; this.cambi++; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
+    t.ready = true; this.sosta.vecchia = true; this.cambi++; this.aloni.vecchi = true; this.orlo(i, j); { const q = this._qui || [d.ox, d.oz], T = this.TILE; this.setMask(i, j, true, Math.hypot(Math.max(0, d.ox - q[0], q[0] - d.ox - T), Math.max(0, d.oz - q[1], q[1] - d.oz - T)) < 110); }   // sotto i piedi (teletrasporto) niente sfumatura
   }
   // Autostrade e gallerie sgombre (regola generale sui dati del riquadro, prima di costruirlo): sulla carreggiata delle
   // (gt56) niente auto in sosta davanti a una porta in cui si entra: il punto d'ingresso (1,5 m davanti alla soglia) deve
@@ -1454,12 +1454,12 @@ export class World {
     const cars = [];
     for (const items of byLo.values()) {
       yield;
-      const pl = (c, o) => { const y = c._y = this.surfaceAt(c[0], c[1], c[5] !== undefined ? c[5] + 0.3 : c._n ? this.groundAt(c[0], c[1]) + 0.3 : 1e9); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
-        o.position.set(c[0], y, c[1]); o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); o.scale.set(1, 1, 1); };
-      const cf = (c, cc) => { tintaIstanza(cc, c[3], VEHICLES[c._v]); };
-      cars.push({ hi: new Map(), lo: inst(vehLo(items[0]._v), items, pl, false, cf), items, group });
+      for (const c of items) { const y = c._y = this.surfaceAt(c[0], c[1], c[5] !== undefined ? c[5] + 0.3 : c._n ? this.groundAt(c[0], c[1]) + 0.3 : 1e9); c._c1.y0 = c._c2.y0 = y; const V = VEHICLES[c._v]; pendenza(this, c[0], c[1], y, c[2], V.L, V.W, _pr); c._p = _pr[0]; c._r = V.two ? 0 : _pr[1];   // (gt60) in sosta si sta sulla pendenza della strada
+        const b = c._b; b.p0 = new THREE.Vector3(c[0], y, c[1]); b.q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-c._p, c[2], -c._r, 'YXZ')); b.s0 = new THREE.Vector3(1, 1, 1); }
+      const sfera = new THREE.Sphere().setFromPoints(items.map((c) => c._b.p0)); sfera.radius += 34;   // le auto abbattute possono volare fuori
+      cars.push({ f: this.sosta.forma(items[0]._v), hi: new Map(), items, lontane: [], sfera, group });
     }
-    t.cars = cars; for (const S of cars) vehLo(S.items[0]._v).forEach((p, i) => { if (S.lo[i].geometry.attributes.position !== p.geo.attributes.position) cambia(S.lo[i], p.geo); });   // (gt67) le forme disegnate possono essere arrivate mentre questo riquadro si faceva: rifaiAuto non lo vedeva
+    t.cars = cars; for (const S of cars) S.f = this.sosta.forma(S.items[0]._v);   // (gt67) le forme disegnate possono essere arrivate mentre questo riquadro si faceva: rifaiAuto non lo vedeva
     this.carLod(t, 1e9, 1e9); t.carNear = false; this._lodP = null; yield;
     // arredo: un oggetto solo per tutto il riquadro (gt62, js/arredo.js), coi cavi tesi e le loro lampade
     const luci = [], tesi = cavi(d.ca, luci, (x, z) => this.surfaceAt(x, z));

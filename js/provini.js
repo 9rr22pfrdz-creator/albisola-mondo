@@ -16,8 +16,8 @@ function geoFinta(g) {
   }
   if (g.index) r.setIndex([0, 1, 2]); else r.setDrawRange(0, 3); return r;
 }
-// un oggetto finto con gli attributi scritti in breve ('color:u3n position:f3': tipo f u b h, quanti, n = normalizzato; tre byte vanno a passo di quattro, come in js/solida.js); ombra: 'r' la riceve, 'c' la fa
-const TIPI = { f: Float32Array, u: Uint8Array, b: Int8Array, h: Uint16Array };
+// un oggetto finto con gli attributi scritti in breve ('color:u3n position:f3': tipo f u b h s, quanti, n = normalizzato; tre byte vanno a passo di quattro, come in js/solida.js); ombra: 'r' la riceve, 'c' la fa
+const TIPI = { f: Float32Array, u: Uint8Array, b: Int8Array, h: Uint16Array, s: Int16Array };
 const vetri = (g, m) => { const b = new THREE.BatchedMesh(1, VUOTO, 0, m), q = g.clone(); q.setIndex(null); q.setDrawRange(0, Infinity); b.addInstance(b.addGeometry(q)); q.dispose(); b.perObjectFrustumCulled = b.sortObjects = false; return b; };
 export function campione(m, attr, ombra = '', ist = 0) {
   const g = new THREE.BufferGeometry(); for (const x of attr.split(' ')) { const [n, t] = x.split(':'), k = +t[1]; if (t === 'b3n' || t === 'u3n') { g.setAttribute(n, new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new TIPI[t[0]](4 * VUOTO), 4), 3, 0, true)); continue; } g.setAttribute(n, new THREE.BufferAttribute(new TIPI[t[0]](k * VUOTO), k, t[2] === 'n')); }
