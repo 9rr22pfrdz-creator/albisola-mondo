@@ -45,12 +45,13 @@ export class Mappe3D {
     const le = this.lenta > 0 && v.inc > 0; if (le !== v.lieve) { v.lieve = le; v.alt = le ? 0.1 : 0.4; u.x = 1e9; } v.aggiorna(this.M); this.M.percorso(P, pos, NAV.dest);
     if (this.M.sporco || Math.abs(x - u.x) + Math.abs(z - u.z) > 0.1 || Math.abs(rot - u.rot) > 0.002 || Math.abs(v.s - u.s) > u.s * 0.001 || v.inc !== u.inc || pos !== u.pos) { this.fresca = true; this.M.sporco = false; u.x = x; u.z = z; u.rot = rot; u.s = v.s; u.inc = v.inc; u.pos = pos; }   // da fermi non si ridisegna
   }
-  // Dispositivo che non ce la fa: se per tre secondi il gioco sta sotto i 37 fotogrammi al secondo, la minimappa inclinata diventa leggera (palazzi a terra senza
+  // Dispositivo che non ce la fa: se per tre secondi il gioco sta sotto i 37 fotogrammi al secondo (o un quarto sotto il ritmo scelto o dato dal browser, se è più lento: a 30 fissi
+  // non è fatica), la minimappa inclinata diventa leggera (palazzi a terra senza
   // pareti né bordi, telina più piccola, 13 volte al secondo). Torna piena dopo 20 s sopra i 53; se ricade, l'attesa raddoppia. La scelta nelle opzioni non cambia
   sforzo(raw) {
-    if (raw > 250) return; const dt = raw / 1000; this.media += (raw - this.media) * Math.min(1, dt / 1.5);
-    if (!this.lenta) { this.via = this.media > 27 ? this.via + dt : 0; if (this.via > 3) { this.lenta = 1; this.via = 0; } }
-    else { this.via = this.media < 19 ? this.via + dt : 0; if (this.via > this.aspetta) { this.lenta = 0; this.via = 0; this.aspetta *= 2; } }
+    if (raw > 250) return; const dt = raw / 1000, P = this.opz.atteso(); this.media += (raw - this.media) * Math.min(1, dt / 1.5);
+    if (!this.lenta) { this.via = this.media > Math.max(27, P * 1.33) ? this.via + dt : 0; if (this.via > 3) { this.lenta = 1; this.via = 0; } }
+    else { this.via = this.media < Math.max(19, P * 1.12) ? this.via + dt : 0; if (this.via > this.aspetta) { this.lenta = 0; this.via = 0; this.aspetta *= 2; } }
   }
   mostra(gioco = true, buio = 0) {
     if (gioco) this.sforzo(this.LAV.TEMPO.raw); const r = this.r, cl = document.body.className, t = performance.now(); if (cl !== r.cl || t - r.t > 1500) { r.cl = cl; r.t = t; const b = this.el.getBoundingClientRect(), q = this.el.clientLeft; r.x = b.left + q; r.y = b.top + q; r.d = b.width - 2 * q; if (r.d > 20 && getComputedStyle(this.el).visibility === 'hidden') r.d = 0; }

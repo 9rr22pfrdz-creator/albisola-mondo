@@ -94,7 +94,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------- impostazioni (salvate)
-const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt63', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
+const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt63', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', fps: isTouch ? 60 : 0, mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
 if (OPT.guidaV !== 63) { if (OPT.drive === 'gt51') OPT.drive = 'gt63'; OPT.guidaV = 63; }   // (gt63) gt51 era la guida predefinita, non una scelta: chi l'ha salvata passa alla nuova una volta sola; chi ha la classica la tiene
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
@@ -1700,7 +1700,7 @@ const OPTF = {
   scosse: () => {}, gear: (v) => { car.auto = v === 'auto'; $('#gears').classList.toggle('hide', car.auto); }, assist: (v) => { car.assist = v === 'on'; }, hero: () => heroBody(),
   volo: () => {}, volY: () => {}, drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt63; car.der = car.bo = car.ws = car.skF = car.skR = 0; car.boOn = false; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
   padS: () => PAUSA.open && PAUSA.tasti(), padG: () => PAUSA.open && PAUSA.tasti(), padVP: () => {}, padVA: () => {}, padVM: () => {}, padY: () => {}, padZ: () => {}, padV: () => {},   // controller (js/padgioco.js)
-  q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
+  fps: () => {}, q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
 };
 const optGet = (k, d) => () => OPT[k] ?? d, optSet = (k) => (v) => { OPT[k] = v; saveOpt(); OPTF[k](v); };
 const opzioni = () => [
@@ -1718,6 +1718,7 @@ const opzioni = () => [
   { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei. Vale anche per W e S.' },
   ...PAD.opzioni(optGet, optSet),
   { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa: più fluida. Alta: ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
+  { g: 'Grafica', t: 'Fotogrammi', opt: { l: [[30, '30'], [60, '60'], [0, 'Massimo']], get: () => +OPT.fps || 0, set: optSet('fps') }, d: 'Al secondo. Meno sono, meno si scalda.' },
   { g: 'Audio', t: 'Volume', bar: { a: 0, b: 1, p: 0.05, get: () => +OPT.vol, set: optSet('vol'), f: (v) => Math.round(v * 100) + '%' }, d: 'Motori, colpi, città.' },
   { g: 'Audio', t: 'Radio', bar: { a: 0, b: 1, p: 0.05, get: () => OPT.radioV ?? 0.7, set: (v) => { radioVol(v); $('#rVol').value = v; }, f: (v) => Math.round(v * 100) + '%' }, d: 'Il volume della radio in auto.' },
 ].filter(Boolean);
@@ -2072,7 +2073,7 @@ $('#go').addEventListener('click', startGame); $('#go').addEventListener('touche
 const mini = $('#mini').getContext('2d'), MINIC = { W: 300, k: 1 };   // W: lato in unità del disegno (segni grandi uguali su ogni schermo), k: pixel veri per unità
 { const cv = $('#mini'), mis = () => { const w = cv.clientWidth; if (!w) return; const d = Math.min(3, devicePixelRatio || 1), px = Math.min(480, Math.round(w * d)); MINIC.W = clamp(w * 2, 215, 320); MINIC.k = px / MINIC.W; if (cv.width !== px) cv.width = cv.height = px; };
   if (window.ResizeObserver) new ResizeObserver(mis).observe(cv); mis(); }
-const M3 = new Mappe3D({ renderer, meta, V, LAV, leggera: isTouch || OPT.q === 'low', mini: $('#mini'), opz: { inclinata: () => OPT.mappa3d !== 'alto', mini3d: () => OPT.mini3d !== 'piatta' },   // (gt73) le mappe in 3D (js/mappe3d.js)
+const M3 = new Mappe3D({ renderer, meta, V, LAV, leggera: isTouch || OPT.q === 'low', mini: $('#mini'), opz: { inclinata: () => OPT.mappa3d !== 'alto', mini3d: () => OPT.mini3d !== 'piatta', atteso: () => RITMO.atteso },   // (gt73) le mappe in 3D (js/mappe3d.js)
   entrabili: { id: DOORS.map((d) => d.b).filter(Boolean), punti: GARS } });
 const MAPV = new MapView(V);
 // segni sulle porte dei negozi e delle case (js/interior.js). I simboli delle mappe stanno in js/simboli.js
@@ -3147,7 +3148,7 @@ const inArrivo = () => LAV.daFare() || world.pending() > 0 || world.buildQueue.l
 function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
-  if (!RITMO.vai(now, 0)) return;
+  if (!RITMO.vai(now, FOTO.on ? 0 : ST.started ? +OPT.fps || 0 : inArrivo() ? 0 : 30)) return;   // (gt74) prima di tutto il resto: chi viene dopo vede solo i fotogrammi fatti. La foto si somma a strati: più in fretta li fa, prima si ferma
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   if (SVI.reg) SVI.reg.inizio(now - last);   // registratore di scatti (js/scatti.js)
   LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; if (!FOTO.on) ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(0.8, LAV.quota(0.17, 1, 6))));
