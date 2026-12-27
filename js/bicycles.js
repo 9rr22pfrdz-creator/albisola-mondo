@@ -91,7 +91,7 @@ export class BikeRacks {
     const g = [new THREE.CylinderGeometry(0.018, 0.018, 1, 6).rotateX(Math.PI / 2).translate(0, 0.36, 0)];
     for (const z of [-0.5, 0.5]) g.push(new THREE.CylinderGeometry(0.018, 0.018, 0.36, 6).translate(0, 0.18, z), new THREE.BoxGeometry(0.06, 0.01, 0.06).translate(0, 0.005, z));
     const geo = mergeGeos(g); g.forEach((q) => q.dispose());
-    this.rack = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#7d8287' }), 16); this.rack.count = 0; this.rack.castShadow = true; this.rack.frustumCulled = false; scene.add(this.rack);
+    this.rack = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: '#7d8287' }), 16); this.rack.count = 0; this.rack.castShadow = true; this.rack.matrixAutoUpdate = false; scene.add(this.rack);
   }
   // posti di un riquadro (una volta per riquadro caricato)
   spots(t) {
@@ -133,14 +133,14 @@ export class BikeRacks {
     const n = new Map(); let nr = 0; const racks = new Set();
     for (const b of vis) {
       let M = this.mesh.get(b.veh);
-      if (!M) { const part = vehHi(b.veh)[0]; M = new THREE.InstancedMesh(part.geo, part.mat, CAP); M.castShadow = true; M.receiveShadow = true; M.count = 0; M.frustumCulled = M.matrixAutoUpdate = false; this.scene.add(M); this.mesh.set(b.veh, M); }
+      if (!M) { const part = vehHi(b.veh)[0]; M = new THREE.InstancedMesh(part.geo, part.mat, CAP); M.castShadow = true; M.receiveShadow = true; M.count = 0; M.matrixAutoUpdate = false; this.scene.add(M); this.mesh.set(b.veh, M); }
       const i = n.get(b.veh) || 0; if (i >= CAP) continue; n.set(b.veh, i + 1);
       _e.set(0, b.yaw, b.lean); _q.setFromEuler(_e); M.setMatrixAt(i, _m.compose(_p.set(b.x, b.y + 0.01, b.z), _q, _s.set(1, 1, 1)));
       _c.setHex(b.col); M.setColorAt(i, _c);
       if (b.rack && !racks.has(b.rack) && nr < 16) { racks.add(b.rack); const r = b.rack; _e.set(0, r.yaw, 0); _q.setFromEuler(_e); this.rack.setMatrixAt(nr++, _m.compose(_p.set(r.x, r.y, r.z), _q, _s.set(1, 1, r.len))); }
     }
-    for (const [v, M] of this.mesh) { M.count = n.get(v) || 0; M.visible = M.count > 0; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; }
-    this.rack.count = nr; this.rack.visible = nr > 0; this.rack.instanceMatrix.needsUpdate = true;
+    for (const [v, M] of this.mesh) { M.count = n.get(v) || 0; M.visible = M.count > 0; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; if (M.visible) M.computeBoundingSphere(); }   // la sfera di quelle che ci sono: fuori vista non si disegnano (gt74)
+    this.rack.count = nr; this.rack.visible = nr > 0; this.rack.instanceMatrix.needsUpdate = true; if (nr) this.rack.computeBoundingSphere();
     _s.set(1, 1, 1);
   }
   // la bici in sosta più vicina entro r (per salirci), o null

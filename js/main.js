@@ -75,6 +75,7 @@ import { leggiLontano } from './lontano.js?v=gt73';
 import { keepPrograms } from './progs.js?v=gt73';
 import { filtroTrame } from './filtro.js?v=gt73';
 import { risparmi } from './risparmi.js?v=gt73';
+import { Vista } from './vista.js?v=gt73';
 import { updateCaselli } from './caselli.js?v=gt73';
 import { icona, metti } from './icone.js?v=gt73';
 import { Strumenti, letture } from './strumenti.js?v=gt73';
@@ -3254,10 +3255,11 @@ function frame(now) {
   if (mm) M3.prima(!ST.paused);   // (gt74) nella sua telina, prima della città: cambiando tela a metà un telefono dovrebbe mettere via e riprendere tutto lo schermo
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); passoCorpi(); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
+  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) VISTA.disegna(!FOTO.on); }
   if (mm) M3.mostra(DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }
 }
+const VISTA = new Vista(renderer, scene, camera, world, sun); VISTA.traffico = traffic;   // si disegna solo quello che si può vedere (gt74)
 requestAnimationFrame(frame);

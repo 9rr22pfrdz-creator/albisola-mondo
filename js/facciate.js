@@ -250,6 +250,7 @@ function* costruisci(w, R) {
   return G.fine();
 }
 
+const TUTTI = [{ start: 0, count: Infinity, materialIndex: 0 }], BUCHI = [], scatola = (p) => { const b = Float32Array.of(1e9, 1e9, 1e9, -1e9, -1e9, -1e9); for (let i = 0; i < p.length; i++) { const k = i % 3; if (p[i] < b[k]) b[k] = p[i]; if (p[i] > b[k + 3]) b[k + 3] = p[i]; } return b; };
 export class Facciate {
   constructor(world, q) {
     this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.cap = 0; this.posti = new Map(); this.liberi = []; this.giro = 0;
@@ -285,17 +286,27 @@ export class Facciate {
   // Una mesh sola, tutta di rettangoli (4 vertici, 6 indici): ogni palazzo ha il suo posto e alla scheda grafica vanno solo i pezzi cambiati
   // (rifarla intera ogni 14 m voleva dire 20 MB al secondo guidando). Al massimo 5000 rettangoli a fotogramma; torna fin dove è completa
   monta(V, fino, subito) {
-    const g0 = ++this.giro, P = this.posti; let fatti = 0, fin = fino;
+    const g0 = ++this.giro, P = this.posti; let fatti = 0, fin = fino, cambia = !this.fila;
     for (const [, R] of V) { const s = P.get(R); if (s) s[2] = g0; }
-    for (const [R, s] of P) if (s[2] !== g0) { P.delete(R); this.libera(s[0], s[1]); }   // usciti dal raggio, o di un riquadro lasciato
+    for (const [R, s] of P) if (s[2] !== g0) { P.delete(R); this.libera(s[0], s[1]); cambia = true; }   // usciti dal raggio, o di un riquadro lasciato
     for (const [d, R] of V) {
       if (!R.g || d > fino) break; if (P.has(R)) continue; const n = R.g.nv / 4; if (!n) { P.set(R, [0, 0, g0]); continue; }
       if (fatti && fatti + n > 5000 && !subito) { fin = d - 0.01; break; } fatti += n;
-      let a = this.posto(n); if (a < 0) { this.allarga(n); a = this.posto(n); } P.set(R, [a, n, g0]); this.scrivi(R.g, a);
+      let a = this.posto(n); if (a < 0) { this.allarga(n); a = this.posto(n); } P.set(R, [a, n, g0]); this.scrivi(R.g, a); cambia = true;
     }
-    if (this.mesh) { const L = this.liberi, u = L[L.length - 1]; this.n = u && u[0] + u[1] === this.cap ? u[0] : this.cap; this.mesh.geometry.setDrawRange(0, this.n * 6); }
+    if (this.mesh) { const L = this.liberi, u = L[L.length - 1]; this.n = u && u[0] + u[1] === this.cap ? u[0] : this.cap; this.mesh.geometry.setDrawRange(0, this.n * 6); if (cambia) this.fila = [...P].filter(([, s]) => s[1]).map(([R, s]) => ({ a: s[0], n: s[1], b: R.g.bb || (R.g.bb = scatola(R.g.p)) })).sort((a, b) => a.a - b.a); }
     return fin;
   }
+  // (gt74) la mesh è una, ma i palazzi stanno attorno alla camera: se ne disegnano al più quattro tratti, saltando le file più lunghe di palazzi che non si
+  // vedono (V, js/vista.js) o che non possono fare ombra. three.js legge i tratti quando chiede se la mesh è in vista, prima per il disegno e poi per l'ombra
+  scegli(V, ombra) {
+    const T = this.tratti || (this.tratti = [0, 1].map(() => [0, 1, 2, 3].map(() => ({ start: 0, count: 0, materialIndex: 0 })))), G = T[+ombra], B = BUCHI; let n = 0, a = -1, z = 0; B.length = 0;
+    for (const e of this.fila || BUCHI) { if (!(ombra ? V.faOmbra(e.b) : V.inVista(e.b))) continue; if (a < 0) a = e.a; else if (e.a - z > 150) B.push(z, e.a); z = e.a + e.n; }
+    if (a < 0) return false; while (B.length > 6) { let m = 0; for (let i = 2; i < B.length; i += 2) if (B[i + 1] - B[i] < B[m + 1] - B[m]) m = i; B.splice(m, 2); }
+    const L = this.mesh.geometry.groups = ombra ? this.gO || (this.gO = []) : this.gV || (this.gV = []); L.length = 0;
+    for (let i = 0; i <= B.length; i += 2) { const q = G[n++]; q.start = a * 6; q.count = ((i < B.length ? B[i] : z) - a) * 6; a = B[i + 1]; L.push(q); } return true;
+  }
+  tutti() { if (this.mesh) this.mesh.geometry.groups = TUTTI; }
   posto(n) { const L = this.liberi; for (let k = 0; k < L.length; k++) if (L[k][1] >= n) { const a = L[k][0]; L[k][0] += n; if (!(L[k][1] -= n)) L.splice(k, 1); return a; } return -1; }
   libera(a, n) {
     if (!n) return; const L = this.liberi, I = this.mesh.geometry.index; I.array.fill(0, a * 6, (a + n) * 6); I.addUpdateRange(a * 6, n * 6); I.needsUpdate = true;   // triangoli nulli
@@ -312,8 +323,8 @@ export class Facciate {
     let tot = n; for (const s of this.posti.values()) tot += s[1]; const cap = this.cap = Math.max({ low: 8000, mid: 24000 }[this.q] || 60000, Math.ceil(tot * 1.4)), g = new THREE.BufferGeometry();
     for (const [k, Z, s, nz] of [['position', Float32Array, 3], ['normal', Int8Array, 4, true], ['uv', Float32Array, 2], ['color', Uint16Array, 4, true]]) { const a = new THREE.BufferAttribute(new Z(cap * 4 * s), s, nz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(cap * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-    if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; }
-    else { this.mat = materiale(this.q !== 'low'); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.name = 'balconi'; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.w.scene.add(this.mesh); }
+    g.groups = TUTTI; if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; }
+    else { this.mat = materiale(this.q !== 'low'); this.mesh = new THREE.Mesh(g, [this.mat]); this.mesh.scegli = (V, ombra) => this.scegli(V, ombra); this.mesh.name = 'balconi'; this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.w.scene.add(this.mesh); }
     this.liberi = [[0, cap]]; for (const [R, s] of this.posti) if (s[1]) { s[0] = this.posto(s[1]); this.scrivi(R.g, s[0]); }
     for (const a of [...Object.values(g.attributes), g.index]) a.clearUpdateRanges();   // la prima volta va comunque su intera
   }
