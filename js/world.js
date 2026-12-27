@@ -11,7 +11,7 @@ import { materialiAlberi, piantaAlberi, piantaVerde, alberiLod } from './alberi.
 import { VEHICLES, RARE, vehHi, vicinaPronta, vehLo, loKey, vehicleFor, vehicleColor, chiusa } from './vehicles.js?v=gt73';
 import { autoDi } from './auto.js?v=gt73';
 import { tintaIstanza } from './tinte.js?v=gt73';
-import { planEdge, makeStyle, ShopBuilder } from './signs.js?v=gt73';
+import { planEdge, makeStyle, ShopBuilder, matInsegna } from './signs.js?v=gt73';
 import { PorticoBuilder, porticoMaterials } from './portici.js?v=gt73';
 import { findGarages, garLocal, WT as GWT, DOORH } from './garages.js?v=gt73';
 import { garageRoom } from './workshop.js?v=gt73';
@@ -493,6 +493,8 @@ const sopra = (a, A, b, B, m = 0.25) => {
 const SPICCHIO = [[1 / 3, 1 / 3], [0.5, 0.5], [0, 0.5], [0.5, 0]];   // dove si prova il suolo sotto uno spicchio delle macchie di luce: il centro e i mezzi dei lati
 const cambia = (m, g) => { const v = m.geometry; m.geometry = gemella(g); viaGemella(v); };   // forma nuova a una mesh a istanze
 const FERMO = function (forza) { if (forza) THREE.Object3D.prototype.updateMatrixWorld.call(this, true); };
+// cartelli stradali e dei caselli, illuminati di sera
+const matCartello = (map) => glow(new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, emissive: 0x222222 }), 0.75);
 export class World {
   constructor(scene, meta, far, M, opts) {
     this.scene = scene; this.meta = meta; this.M = M; this.opts = opts; this.aloni = new Aloni(scene);
@@ -961,6 +963,8 @@ export class World {
     for (const f of steps) { yield; if (t.dead) return; const g = f(); if (g && g.next) for (const _ of g) { yield; if (t.dead) return; } }
     for (const o of group.children) if (o.isMesh && !o.isInstancedMesh && !o.renderOrder && o.name !== 'arredo' && !o.material.transparent) o.renderOrder = SUOLO;   // (gt66) prima il mondo fermo, poi le macchie di luce, poi quello che ci sta sopra
     for (const _ of this.invia(t, [splat, ...(t.own || []).filter((x) => x.isTexture && x.image)])) { yield 1; if (t.dead) return; }
+    // (gt74) un materiale che i campioni non conoscono si compila prima che il riquadro si veda, senza fermare il gioco (con le immagini già mandate: il provino le usa)
+    const pr = this.prova && !this.corsa && this.prova(group); if (pr) for (const a = performance.now(); !pr.pronto && !this.corsa && performance.now() - a < 2000;) { yield 1; if (t.dead) return; }
     const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry;
       if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
     group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; }); group.updateMatrixWorld = FERMO;   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola, e chi le rifà a ogni fotogramma non ci passa nemmeno
@@ -1591,7 +1595,8 @@ export class World {
   campioni() {
     const M = this.M, G = new THREE.Group(), L = (o) => new THREE.MeshLambertMaterial(o), P = 'position:f3', N = P + ' normal:f3', B = P + ' normal:b3n', U = ' uv:f2', K = ' color:u3n', C = ' color:f3', T = M.deckAsph.map, D = THREE.DoubleSide; porticoMaterials(M);
     for (const [m, a, o, i] of [[this.matTunnel(), N + C, 'rc'], [this.matLampada(), P], [M.porWall, B + C, 'rc'], [M.porWall, B + K, 'rc'], ...M.porFloor.map((m) => [m, B + U, 'r']), [M.river, N, 'r'], [M.pool, N], [M.water, N], [M.deckAsph, N + U, 'r'], [M.shopSolid, B + K, 'rc'], [M.vcolDS, B + K, 'rc'], [M.vcolDS, B + K + ' trama:f1', 'rc'],
-      [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [M.lampLight || (M.lampLight = lightMaterial('#ffffff', 1)), P + C + U], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N],
+      [M.roof, B + K + U, 'rc'], [M.decal, B + K + U, 'r'], [M.lampLight || (M.lampLight = lightMaterial('#ffffff', 1)), P + C + U], [L({ map: T }), B + U, 'r'], [L({ map: T }), N + U, 'r'], [L({ map: T, alphaTest: 0.5 }), N + U, 'r'], [L({ map: T, side: D }), B + U, 'r'], [L({ map: T, side: D }), N + U], [L({ side: D }), N, 'rc'], [L({ side: D }), N], [matCartello(T), P + U + ' normal:f3', 'r'], [matCartello(T), P + U + ' normal:f3'],
+      [matInsegna(T), B + U, 'r'], [M.facade, B + ' fuv:f2 finfo:f4 cwall:u3n cgf:u3n csh:u3n csign:u3n', 'rc'], [M.marciapiede, B + ' aM:f3', 'r'], [this.matLampada(), B, 'r'], [M.decal, B + K, 'r'], [M.vcolDS, N + C],
       [L({ vertexColors: true, side: D }), N + C, 'rc'], [L({ vertexColors: true, side: D }), N + C, 'rc', 2], [M.inst, N + C, 'rc', 1], [L({ vertexColors: true }), N + C, 'rc'], [new THREE.MeshBasicMaterial({ color: '#ffffff' }), N + C]]) G.add(campione(m, a, o, i));
     return G;
   }
@@ -1906,7 +1911,7 @@ export class World {
     g.fillStyle = hex(c2); g.font = `bold ${H * 0.62}px Inter, Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(txt, w / 2, H * 0.54);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const r = { mat: glow(new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide, emissive: 0x222222 }), 0.75), asp: w / H };
+    const r = { mat: matCartello(tex), asp: w / H };
     this._signs.set(key, r); if (this._signs.size > 400) { const k0 = this._signs.keys().next().value; const o = this._signs.get(k0); o.mat.map.dispose(); o.mat.dispose(); this._signs.delete(k0); }
     return r;
   }

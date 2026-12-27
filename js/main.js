@@ -18,7 +18,7 @@ import { Traffic } from './traffic.js?v=gt73';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt73';
 import { ballo, Spinta } from './urti.js?v=gt73'; import { molle } from './molle.js?v=gt73';   // quanto è rigida la scocca (gt72)
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti } from './damage.js?v=gt73';
-import { Provini, campione } from './provini.js?v=gt73';
+import { Provini, provaGruppo, campione } from './provini.js?v=gt73';
 import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt73'; import { Cappotto } from './cappotto.js?v=gt73';
 import { Mappe3D } from './mappe3d.js?v=gt73'; import { Mappone } from './mappone.js?v=gt73';
 import { tipo, bollo, LATO, Posa } from './simboli.js?v=gt73'; import { Scalda } from './scalda.js?v=gt73'; import * as LAV from './lavori.js?v=gt73';
@@ -1999,6 +1999,7 @@ function autoProva() {
   freeCarMat(cm); return W;   // la vernice va in riserva: il suo shader resta vivo
 }
 const PROV = new Provini(scene), provaTutto = () => LAV.metti(() => PROV.giro(renderer, camera), ST.started ? 2 : 0, 'provini2'), prova = (G, al) => PROV.prepara(renderer, camera, PROV.raccogli(G, al));
+world.prova = (G) => provaGruppo(PROV, renderer, camera, G);   // (gt74) i riquadri che arrivano giocando
 LAV.metti(function* () {
   world.fac.prepara(); yield; yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
   const W = autoProva();
