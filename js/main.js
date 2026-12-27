@@ -187,7 +187,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 16), new THREE.Sha
 #include <colorspace_fragment>
 }`,
 }));
-sky.renderOrder = -10; scene.add(sky);
+sky.renderOrder = 50; scene.add(sky);   // (gt74) dopo tutto il mondo pieno e prima delle cose trasparenti: sta alla profondità massima, quindi si calcola solo dove non c'è niente davanti
 // mare (js/mare.js, gt59)
 const MARE = new Mare(scene, { q: OPT.q, far: QUAL.far + 2000 }), MARE_READY = MARE.load('?v=' + V);
 // colline sullo sfondo oltre i bordi della mappa (nord, est, ovest)
