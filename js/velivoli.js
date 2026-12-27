@@ -2,19 +2,19 @@
 // main.js passa quello che serve (C) e chiama pochi agganci; il volo è in js/volo.js, i modelli in js/aerei.js, la camera in
 // js/volocam.js, i suoni in js/voloaudio.js, il paracadute in js/para.js, il mondo dall'alto in js/quota.js.
 import * as THREE from 'three';
-import { VEHICLES, VEH, AIR_VEH, vehLo } from './vehicles.js?v=gt73';
-import { formaAlbero } from './alberi.js?v=gt73';
-import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt73';
-import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt73';
-import { Car } from './car.js?v=gt73';
-import { VOLO, abbandona, startAir } from './volo.js?v=gt73';
-import { CameraVolo } from './volocam.js?v=gt73';
-import { VoloAudio } from './voloaudio.js?v=gt73';
-import { Paracadute, PARA, tetto, posaSuTetto, viaTetti } from './para.js?v=gt73';
-import { Altimetro } from './lancio.js?v=gt73';
-import { Quota } from './quota.js?v=gt73';
-import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt73';
-import { dannoCaduta } from './rotola.js?v=gt73';
+import { VEHICLES, VEH, AIR_VEH, vehLo } from './vehicles.js?v=gt74';
+import { formaAlbero } from './alberi.js?v=gt74';
+import { airGeo, airDiscMats, aloni, POSTI } from './aerei.js?v=gt74';
+import { carMaterial, freeCarMat, GLASS_AEREI as GLASS } from './models.js?v=gt74';
+import { Car } from './car.js?v=gt74';
+import { VOLO, abbandona, startAir } from './volo.js?v=gt74';
+import { CameraVolo } from './volocam.js?v=gt74';
+import { VoloAudio } from './voloaudio.js?v=gt74';
+import { Paracadute, PARA, tetto, posaSuTetto, viaTetti } from './para.js?v=gt74';
+import { Altimetro } from './lancio.js?v=gt74';
+import { Quota } from './quota.js?v=gt74';
+import { comandiVolo, azzeraVolo } from './volocmd.js?v=gt74';
+import { dannoCaduta } from './rotola.js?v=gt74';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), PI = Math.PI;
 export const isAir = (veh) => !!VEHICLES[veh].volo;            // vola (con l'idrovolante)
 export const isTerra = (veh) => !!VEHICLES[veh].air;           // vola e sta a terra, su ruote o pattini
