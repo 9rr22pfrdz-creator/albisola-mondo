@@ -102,13 +102,14 @@ export class Velox {
     const su = s[Math.max(k, gia)]; if (su && !soldi) t += ` · ${Math.max(k, gia) + 1}ª stella a ${su}`; if (nuova) t = `${n}: ${t}`;
     const q = this.conta(); if (q.trovate === this.D.length && !(R.tutte & 1)) { R.tutte |= 1; soldi += TROVATE; t = `Autovelox trovati tutti! + ${euro(TROVATE)}`; } if (q.piene === this.D.length && !(R.tutte & 2)) { R.tutte |= 2; soldi += TUTTE; t = `Tre stelle a tutti gli autovelox! + ${euro(TUTTE)}`; }
     if (soldi) { H.money(soldi); H.audio.cash(); } H.flash(t); if (k > gia) this.disegna();
-    if (nuova) H.help.tip('velox', `Più forte ci passi, più stelle e soldi. In giro ce ne sono ${this.D.length}.`, 10);
+    if (nuova) { const t0 = performance.now(); H.help.tip('velox', `Autovelox: più forte ci passi, più stelle e soldi. In giro ce ne sono ${this.D.length}.`, 10, { ok: () => performance.now() - t0 < 25000 }); }
   }
   conta() { let trovate = 0, st = 0, piene = 0; for (const { q } of this.D) { if (this.R.rec[q.id] !== undefined) trovate++; const k = this.R.stelle[q.id] || 0; st += k; if (k > 2) piene++; } return { trovate, st, piene }; }
   // ---- mappa e menu
   poi() { return this.D.filter((o) => this.R.rec[o.q.id] !== undefined).map(({ q }) => ({ k: 'velox', x: q.x, z: q.z, n: q.n, t: 'Autovelox al contrario', id: q.id })); }
   pagina() {
-    const q = this.conta(), tot = this.D.length, righe = [], nuove = []; for (const { q: o } of this.D) { const r = this.R.rec[o.id], k = this.R.stelle[o.id] || 0; if (r === undefined) nuove.push(o.w); else righe.push([o.n, `${r} km/h · ${k} su 3`, k > 2]); }
-    return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: nuove.length ? righe.concat([['Da trovare in zona: ' + [...new Set(nuove)].join(', ') + '.', '', false]]) : righe };
+    const q = this.conta(), tot = this.D.length, righe = [], nuove = [], io = this.H.state(), VIC = [...this.D].sort((a, b) => Math.hypot(a.q.x - io.x, a.q.z - io.z) - Math.hypot(b.q.x - io.x, b.q.z - io.z)); for (const { q: o } of this.D) { const r = this.R.rec[o.id], k = this.R.stelle[o.id] || 0; if (r === undefined) continue; righe.push([o.n, `${r} km/h · ${k} su 3`, k > 2]); }
+    for (const { q: o } of VIC) if (this.R.rec[o.id] === undefined && !nuove.includes(o.w) && nuove.length < 3) nuove.push(o.w);   // le tre zone più vicine
+    return { t: 'Autovelox', ico: 'velox', n: q.trovate, tot, cosa: 'Trovati', d: `Colonnine arancioni: passaci davanti più forte che puoi. Stelle: ${q.st} su ${tot * 3}.`, righe: nuove.length ? righe.concat([['Da trovare qui vicino: ' + nuove.join(', ') + '.', '', false]]) : righe };
   }
 }

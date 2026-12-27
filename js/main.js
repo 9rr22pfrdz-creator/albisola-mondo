@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt73';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt73';
 import { CarAudio } from './audio.js?v=gt73';
-import { playerCar, setCarLevel, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE } from './models.js?v=gt73';
+import { playerCar, setCarLevel, rifaiRiflessi, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE } from './models.js?v=gt73';
 import { Glass } from './glass.js?v=gt73';
 import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks, warmTraffico } from './vehicles.js?v=gt73';
 import { Sgommate } from './sgommate.js?v=gt73';   // segni e fumo delle gomme (gt63)
@@ -57,9 +57,9 @@ import { MENUS, KINDN } from './menus.js?v=gt73';
 import { dealDesk, saloni, saloniLusso } from './dealer.js?v=gt73';
 import { normWardrobe, modaType } from './clothes.js?v=gt73';
 import { SALONN, salonKind } from './salon.js?v=gt73';
-import { sellPrice, SIZEN, wakeHour } from './home.js?v=gt73';
+import { sellPrice, SIZEN, wakeHour, orario } from './home.js?v=gt73';
 import { MapView } from './mapview.js?v=gt73';
-import { Router, progress, say, fmtDist, drawArrow } from './nav.js?v=gt73';
+import { Router, progress, say, fmtDist, drawArrow, diritta } from './nav.js?v=gt73';
 import { NavFX } from './navfx.js?v=gt73';
 import { Rescue } from './rescue.js?v=gt73';
 import { Ombre, pendenza } from './ombre.js?v=gt73';
@@ -1018,7 +1018,7 @@ function homeSell(d) {
 function homeSleep() {
   INT.nap('Buonanotte…', () => {
     const w = wakeHour(DN.hour); DN.hour = w; hero.hp = 100; G.st.sleeps = (G.st.sleeps || 0) + 1; writeSave();
-    flash(DN.mode === 'auto' ? `Sveglia alle ${String(w).padStart(2, '0')}:00 · partita salvata` : 'Hai dormito · partita salvata');
+    flash(DN.mode === 'auto' ? `Sveglia alle ${orario(w)} · partita salvata` : 'Hai dormito · partita salvata');
   });
 }
 // la vista dalle finestre: il mondo disegnato in sei facce (cubo) da 0.8 m fuori dalla facciata, all'altezza degli occhi al
@@ -1725,11 +1725,13 @@ let QSCELTA = OPT.q;
 const MAP = new Mappone($('#map'), { isTouch, OPT, JOY, meta, ZONES, places: meta.places, M3: () => M3, NAV: () => NAV, ACT: () => ACT, CMD: () => CMD, poi: () => poiAll(), pos: () => navPos(), zona: (x, z) => zoneAt(ZONES, x, z), dev: () => !!OPT.dev, gara: () => ACT.busy(), passaggi: () => ACT.blips().concat(SFIDE.blips()),
   veicoli: () => { const L = LEFT.filter((o) => o.call > performance.now() && !VEHICLES[o.M.veh].hero).map((o) => ({ x: o.x, z: o.z, n: VEHICLES[o.M.veh].n, call: true })), m = myCar(); if (m) L.unshift(m); return L; },
   raccolte: () => { const L = []; for (const o of PICK.spots.values()) if (o.kind !== 'health' && PICK.live(o)) { const k = pickIcon(o.kind); L.push({ k, x: o.x, z: o.z, n: k === 'arma' ? ARMS[o.kind].n : 'Giubbotto antiproiettile' }); } return L; },   // armi e giubbotti, dove il mondo è caricato
-  alto: () => OPT.mappa3d === 'alto', inclina: () => optSet('mappa3d')(OPT.mappa3d === 'alto' ? 'inclinata' : 'alto'), navTo: (x, z, n) => navSet(x, z, n), navClear: () => navClear(), flash: (t) => flash(t), chiudi: () => mapClose(), padVia: (m) => PAD.via(m),
+  strade: (c, v) => MAPV.draw(c, { ...v, route: NAV.R, from: NAV.pos }), alto: () => OPT.mappa3d === 'alto' || !M3.pronta, inclina: () => optSet('mappa3d')(OPT.mappa3d === 'alto' ? 'inclinata' : 'alto'), navTo: (x, z, n) => navSet(x, z, n), navClear: () => navClear(), flash: (t) => flash(t), chiudi: () => mapClose(), padVia: (m) => PAD.via(m),
   tele: (x, z) => { MAP.dalMenu = false; mapClose(); SVI.vai({ x, z, n: 'Teletrasporto…' }, ST.mode === 'foot' ? 'piedi' : 'auto'); },
   chiusa: (dalMenu) => { ST.paused = false; if (dalMenu) { PAUSA.tieni = true; toggleMenu(true); } } });   // aperta dal menu: si torna lì, sulla stessa sezione
-function mapOpen(cat) { ST.paused = true; MAP.apri(typeof cat === 'string' ? cat : ''); }
+const mapSi = () => ST.started && !LIFE.dead && !MAP.open && !MENU.open && !SV.st;   // da morti, al bancone e in officina la mappa non si apre, da qualunque parte la si chieda
+function mapOpen(cat) { if (!mapSi()) return; ST.paused = true; MAP.apri(typeof cat === 'string' ? cat : ''); }
 function mapClose() { MAP.chiudi(); }
+renderer.domElement.addEventListener('webglcontextrestored', () => { rifaiRiflessi(renderer); M3.rifatta(); MAP.dV = true; miniT = 0; });   // le mappe si ridisegnano anche da fermi
 $('#mini').addEventListener('click', (e) => { e.stopPropagation(); mapOpen(); });
 $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); mapOpen(); });
 // punti d'interesse: i negozi in cui si entra (data/negozi.json; bar e ristoranti per primi, così le altre icone ci stanno sopra),
@@ -1738,7 +1740,7 @@ $('#mini').addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropa
 const SHOPP = DOORS.filter((d) => d.c !== 'armi' && d.c !== 'casa').sort((a, b) => (b.c === 'bar' || b.c === 'cibo') - (a.c === 'bar' || a.c === 'cibo')).map((d) => {
   const k = d.c === 'auto' ? (d.k === 'motorcycle' ? 'concm' : 'conc') : d.c;
   const t = d.c === 'bar' || d.c === 'cibo' ? KINDN[d.k] || (d.c === 'bar' ? 'Bar' : 'Ristorante') : d.c === 'moda' ? modaType(d) : d.c === 'cura' ? SALONN[salonKind(d)] : d.k === 'motorcycle' ? 'Concessionario di moto' : 'Concessionario di auto';
-  return { k, x: d.x, z: d.z, n: d.n || t, t, d, food: d.k };
+  return { k, x: d.x, z: d.z, n: (d.n || t).replace(/^./u, (c) => c.toUpperCase()), t, d, food: d.k };
 });
 // per tipo: near la voce nel menu di pausa; minimappa: entro che distanza (far; 0: quanto la minimappa), se fuori resta al bordo (edge), quando si
 // vede (gt73): sempre; fermo, solo a piedi o quasi fermi, i più vicini; mezzi, a piedi, fermi, in barca e in volo
@@ -1774,10 +1776,10 @@ function poiMini(x, z) {
   if (t - POIM.t < 500 && q === POIM.fermo) return POIM.L; POIM.t = t; const L = [], F = [], bv = ST.mode === 'car' && !!(car.S.boat || car.S.volo), mz = POIM.fermo || bv, B = {};
   for (const p of poiAll()) {
     const V = POIV[p.k], d = Math.hypot(p.x - x, p.z - z), f = V.fermo && !(p.k === 'ricettatore' && G.act.ord); if ((f && !POIM.fermo) || (V.mezzi && !mz) || d > (V.far || MINI.span * 0.7) + 60) continue;
-    const T = tipo(p), k = p.k + p.x + '/' + p.z; (f ? F : L).push({ k, x: p.x, z: p.z, d, far: V.far, t: p.k, edge: V.edge && (!V.mezzi || bv), p: T[3], s: T[3] > 5 ? 0.92 : 1.06, b: miniBollo(T[2], T[0] === 'tuoi' ? 'mio' : 'chiaro'), si: MINI.si.has(k) });
+    const T = tipo(p), k = p.k + p.x + '/' + p.z; (f ? F : L).push({ k, x: p.x, z: p.z, d, far: V.far, t: p.k, edge: V.edge && (!V.mezzi || bv), p: p.k === 'ps' ? -1 : T[3], s: T[3] > 5 ? 0.92 : 1.06, b: miniBollo(T[2], T[0] === 'tuoi' ? 'mio' : 'chiaro'), si: MINI.si.has(k) });
   }
   F.sort((a, b) => a.d - b.d); F.length = Math.min(F.length, 9); L.push(...F); L.sort((a, b) => a.p - b.p || a.d - b.d);
-  for (const q of L) if (q.edge && q.t !== 'casa') { if (B[q.t]) q.edge = 0; B[q.t] = 1; } return (POIM.L = L);   // al bordo solo il più vicino di ogni tipo; le case tue tutte
+  for (const q of L) if (q.edge) { if (B[q.t]) q.edge = 0; B[q.t] = 1; } return (POIM.L = L);   // al bordo solo il più vicino di ogni tipo, case tue comprese; l'ospedale prima di tutti
 }
 function poiAll() {
   const L = SHOPP.slice();
@@ -1805,11 +1807,11 @@ const NAV = { router: null, R: null, dest: null, pos: 0, off: 0, reT: 0, t: 0, m
 const navCtx = $('#navA').getContext('2d');
 const NFX = new NavFX(scene, world);   // striscia blu sulla strada e frecce sospese sopra le svolte (js/navfx.js)
 function navPos() { const [x, z, a] = herePos(); return [x, z, Math.sin(a), Math.cos(a)]; }
-const navMode = () => (ST.mode === 'car' ? 'car' : 'foot');
+const navMode = () => (ST.mode !== 'car' ? 'foot' : car.S.boat || car.S.plane || car.S.volo ? 'aria' : 'car');   // aria (gt73): in barca e in volo si va dritti, le strade non contano
 function navRoute() {
-  NAV.reT = 2.5; if (!NAV.router || !NAV.dest) return false;
+  if (!NAV.router || !NAV.dest) return false;
   const [x, z, ax, az] = navPos(), m = navMode();
-  NAV.R = NAV.router.route(x, z, NAV.dest.x, NAV.dest.z, m, ax, az, NAV.dest.gara && m === 'car'); NAV.pos = 0; NAV.off = 0; NAV.mode = m; NAV.m = null;
+  NAV.reT = m === 'aria' ? 1 : 2.5; NAV.R = m === 'aria' ? diritta(x, z, NAV.dest.x, NAV.dest.z) : NAV.router.route(x, z, NAV.dest.x, NAV.dest.z, m, ax, az, NAV.dest.gara && m === 'car'); NAV.pos = 0; NAV.off = 0; NAV.mode = m; NAV.m = null;
   if (NAV.R) { const P = NAV.R.P; NAV.oltre = Math.hypot(P[P.length - 2] - NAV.dest.x, P[P.length - 1] - NAV.dest.z); }   // quanto manca da dove finisce la strada (posti in volo, in mare)
   return !!NAV.R;
 }
@@ -1818,7 +1820,7 @@ function navSet(x, z, n, gara) {   // gara (gt71): si corre anche contromano (js
   if (!NAV.router) return true;   // il percorso arriva con la rete stradale
   if (!navRoute()) { flash('Nessuna strada per arrivarci'); navClear(); return false; }
   if (NAV.oltre > 120) flash(`La strada arriva a ${fmtDist(NAV.oltre)} da lì`);
-  help.tip('nav', 'Segui la striscia azzurra. Il percorso si toglie dalla mappa.', 9);
+  if (!gara && !NAV.R.diritta) help.tip('nav', 'Segui la striscia azzurra. Il percorso si toglie dalla mappa.', 9, { ok: () => !!NAV.dest && !NAV.dest.gara });
   return true;
 }
 function navClear() { NAV.dest = null; NAV.R = null; G.nav = null; $('#nav').classList.add('hide'); }
@@ -1866,11 +1868,11 @@ function updateNav(dt) {
   const R = NAV.R; if (!R) { $('#nav').classList.add('hide'); return; }
   const [x, z] = navPos(), dd = Math.hypot(x - NAV.dest.x, z - NAV.dest.z);
   const [s, d] = progress(R, x, z, NAV.pos - 40, NAV.pos + 260);
-  if (d < (m === 'car' ? 28 : 18)) { NAV.pos = s; NAV.off = 0; } else NAV.off += 0.2;
-  if (dd < (m === 'car' ? 20 : 9) || (R.len - NAV.pos < 15 && (dd < 120 || NAV.oltre > 100))) { flash(dd < 120 ? 'Sei arrivato: ' + NAV.dest.n : `Fine della strada: mancano ${fmtDist(dd)}`); audio.pickup('health'); navClear(); return; }
+  if (d < (m === 'foot' ? 18 : 28)) { NAV.pos = s; NAV.off = 0; } else NAV.off += 0.2;
+  if (dd < (m === 'car' ? 20 : m === 'aria' ? (car.fly ? 120 : 50) : 9) || (R.len - NAV.pos < 15 && (dd < 120 || NAV.oltre > 100))) { flash(dd < 120 ? 'Sei arrivato: ' + NAV.dest.n : `Fine della strada: mancano ${fmtDist(dd)}`); audio.pickup('health'); navClear(); return; }
   if (NAV.off > 1.2 && NAV.reT <= 0) { navRoute(); NAV.t = 0; return; }   // nuovo percorso: indicazioni al prossimo fotogramma
   const nm = R.man.find((q) => q.s > NAV.pos + 2) || R.man[R.man.length - 1];
-  if (nm !== NAV.m) { NAV.m = nm; drawArrow(navCtx, nm, 96); $('#navT').textContent = nm.type === 'arrive' ? 'Arrivo: ' + NAV.dest.n : say(nm); }
+  if (nm !== NAV.m) { NAV.m = nm; drawArrow(navCtx, nm, 96); $('#navT').textContent = R.diritta ? 'Sempre dritto' : nm.type === 'arrive' ? 'Arrivo: ' + NAV.dest.n : say(nm); }
   $('#navD').textContent = fmtDist(nm.s - NAV.pos); $('#navR').textContent = fmtDist(R.len - NAV.pos) + ' · ' + NAV.dest.n;
   $('#nav').classList.remove('hide');
 }
@@ -2141,7 +2143,7 @@ function drawMini(x, z, a) {
   }
   for (const o of STUNT.blips(x, z, 260)) { const [bx, by, edge] = blip(o.x - x, o.z - z, R - 12); if (!edge && P.libera(bx, by, 9)) segno(miniBollo('rampa', o.done ? 'spento' : 'chiaro'), bx, by, 0.85); }   // rampe dei salti unici vicine
   if (POIM.fermo) for (const o of PICK.spots.values()) {   // raccolte entro 150 m: cuore, giubbotto, arma
-    const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue; const [bx, by, edge] = blip(dx, dz, R - 12); if (!edge && P.libera(bx, by, 8)) segno(miniBollo(o.kind === 'health' ? 'cuore' : o.kind === 'armor' ? 'scudo' : 'pistola', o.kind === 'health' ? 'cuore' : 'chiaro'), bx, by, 0.8);
+    const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > 150 * 150 || !PICK.live(o)) continue; const [bx, by, edge] = blip(dx, dz, R - 12); if (!edge && P.libera(bx, by, 8)) segno(miniBollo(o.kind === 'health' ? 'cuore' : o.kind === 'armor' ? 'scudo' : 'pistola', o.kind === 'health' ? 'cuore' : 'terra'), bx, by, 0.8);
   }
   const FAN = SFIDE.fantasma.punto(); if (FAN) { const [bx, by, edge] = blip(FAN.x - x, FAN.z - z, R - 14); tondo(bx, by, edge ? 5 : 7, '#f4ecff', '#1c2430', 2); }   // (gt71 tempo) il fantasma della gara
   for (const o of RESCUE.blips()) { const dx = o.x - x, dz = o.z - z; if (dx * dx + dz * dz > span * span * 0.5) continue; const [bx, by] = blip(dx, dz, R - 12); tondo(bx, by, 7, (tnow / 260 | 0) % 2 ? '#ff3b30' : '#2f7bff', '#fff', 2.5); }   // l'ambulanza in servizio
@@ -2740,7 +2742,7 @@ function updateGame(dt) {
   if (zoneT <= 0) {
     zoneT = 1; const zn = zoneAt(ZONES, px, pz), stessa = zn && (zn.name === zonePre || !zoneNow); zonePre = zn ? zn.name : '';   // (gt63) vale dopo due controlli uguali: chi corre lungo un confine non vede i nomi alternarsi
     if (stessa && zn.name !== zoneNow) { zoneNow = zn.name; luogo.show(zn.name, zn.town !== zn.name ? zn.town : ''); if (!G.zones.includes(zn.name)) G.zones.push(zn.name); }
-    if (ST.mode === 'foot' && !NOW.gone && Math.hypot(px - car.x, pz - car.z) > 60) help.tip('far', isTouch ? 'Quadratino verde: la tua auto. Tocca la minimappa per aprire la mappa.' : 'Quadratino verde: la tua auto. M apre la mappa.', 7);
+    if (ST.mode === 'foot' && !NOW.gone && Math.hypot(px - car.x, pz - car.z) > 60) help.tip('far', isTouch ? 'Quadratino verde con l\'auto: la tua. Tocca la minimappa per aprire la mappa.' : 'Quadratino verde con l\'auto: la tua. M apre la mappa.', 7);
   }
   CMD.passa(dt);
   if (G.money !== moneyShown) { if (moneyShown !== null) CMD.soldi(G.money - moneyShown); moneyShown = G.money; $('#money').textContent = fmtMoney(G.money); }
@@ -2830,14 +2832,14 @@ const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bic
   pronta: (k) => (k === 'foto' ? FOTO.pronta : SFIDE.pronta(k)), fotoNo: () => fotoNo(), foto: () => { toggleMenu(false); if (!fotoVai()) flash('Qui la foto non si può fare'); },   // (gt71)
   sfide: () => ({ pagine: SFIDE.pagine() }),
   posti: GAR_MAX, garage: garageVoci, porta: (id) => recallVeh(id), togli: (id) => { G.garage = G.garage.filter((q) => q.id !== id); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === id) M.reg = 0; writeSave(); },
-  mappa: (cat) => { PAUSA.ricorda(); toggleMenu(false); mapOpen(cat); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
+  mappa: (cat) => { if (!mapSi()) { PAUSA.nota('Adesso no'); return; } PAUSA.ricorda(); toggleMenu(false); mapOpen(cat); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
   disegnaMappa: (cv, W, H) => { const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.36, o = [0, 0, 0]; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); let v = null; if (M3.pronta) v = M3.veduta(c, x, z, W, H, d, NAV); else MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() });
     const P = new Posa(), D = NAV.dest, L = poiAll(), m = myCar(), qui = (q) => { if (v) v.aSchermo(q.x, q.z, o); else { o[0] = W / 2 + (q.x - x) * s; o[1] = H / 2 + (q.z - z) * s; } }; P.prende(W / 2, H / 2, 13); if (m) L.push({ k: 'auto', ...m });
     for (const q of L) { q.T = tipo(q); q.dd = Math.hypot(q.x - x, q.z - z); } L.sort((a, b) => a.T[3] - b.T[3] || a.dd - b.dd); if (D) L.unshift({ ...D, T: ['', '', 'traguardo', -1, 0], dest: true });   // gli stessi simboli della mappa grande a questo ingrandimento, senza coprirsi
     for (const q of L) { if (q.T[4] > (v ? v.s : s)) continue; qui(q); if (o[0] < -9 || o[1] < -9 || o[0] > W + 9 || o[1] > H + 9 || (!q.dest && !P.libera(o[0], o[1], 11))) continue; P.prende(o[0], o[1], 11); const l = LATO * (q.dest ? 1 : 0.86); c.drawImage(bollo(q.T[2], q.dest ? 'dest' : q.T[0] === 'tuoi' ? 'mio' : 'chiaro', d), o[0] - l / 2, o[1] - l / 2, l, l); }
     c.save(); c.translate(W / 2, H / 2); c.scale(0.85, 0.85); miniFreccia(c, 0, 0, 1, Math.PI - (ST.mode === 'car' ? car.yaw : hero.a)); c.restore(); },   // (gt73) la stessa mappa 3D, inclinata o dall'alto come quella grande
   icona: (cv, q) => { const T = tipo(q), b = bollo(T[2], T[0] === 'tuoi' ? 'mio' : 'chiaro', cv.width / 27); cv.getContext('2d').drawImage(b, (cv.width - b.width) / 2, (cv.height - b.height) / 2); }, destinazione: () => (NAV.dest ? NAV.dest.n : ''), togliPercorso: () => navClear(), portami: (q) => navSet(q.x, q.z, q.n),
-  vicini: () => { const [x, z] = herePos(), d = (q) => Math.hypot(q.x - x, q.z - z), L = poiAll(), m = myCar(), R = m ? [{ k: 'auto', t: 'La tua auto', n: m.n, x: m.x, z: m.z, s: fmtDist(d(m)) + ' · ' + m.n }] : []; for (const [k, v] of Object.entries(POIV)) { let b = null; for (const q of L) if (q.k === k && (!b || d(q) < d(b))) b = q; if (b) R.push({ ...b, t: v.near, ty: b.t, n: b.n, x: b.x, z: b.z, s: fmtDist(d(b)) + (b.n && !v.near.toLowerCase().includes(b.n.toLowerCase()) ? ' · ' + b.n : '') }); } return R; },
+  vicini: () => { const [x, z] = herePos(), d = (q) => Math.hypot(q.x - x, q.z - z), L = poiAll(), m = myCar(), R = m ? [{ k: 'auto', t: 'La tua auto', n: m.n, x: m.x, z: m.z, dist: fmtDist(d(m)), s: fmtDist(d(m)) + ' · ' + m.n }] : []; for (const [k, v] of Object.entries(POIV)) { let b = null; for (const q of L) if (q.k === k && (!b || d(q) < d(b))) b = q; if (b) R.push({ ...b, t: v.near, ty: b.t, n: b.n, x: b.x, z: b.z, dist: fmtDist(d(b)), s: fmtDist(d(b)) + (b.n && !v.near.toLowerCase().includes(b.n.toLowerCase()) ? ' · ' + b.n : '') }); } return R; },
   dev: { on: () => !!OPT.dev, visto: () => !!OPT.devVisto, entra: () => devModo(true), pagina: (M) => SVI.pagina(M) },
   crediti: [['Città e strade', 'Edifici e altezze © Regione Liguria (CTR 1:5000 3D, DTM 5 m). Strade, alberi e negozi © OpenStreetMap contributors, licenza ODbL. Colori delle vie da foto private.'], ['Persone', 'Corpi, vestiti e capelli: MakeHuman (CC0), rielaborati con Blender. Movimenti: Universal Animation Library 1 e 2 di Quaternius (CC0).'], ['Radio', 'Stazioni: radio-browser.info.'], ['Motore e caratteri', 'three.js (MIT). Caratteri Oswald e Roboto Condensed (SIL Open Font License).'], ['Progetto', `Personale, non commerciale. Versione ${V}.`]],
 });
@@ -3054,7 +3056,7 @@ const PC = { hero: null, x: 0, z: 0, want: (k) => (k === 'health' ? hero.hp < 10
 function updatePickups(dt) {
   const foot = ST.mode === 'foot'; PC.hero = foot && !LIFE.dead && ST.started ? hero : null; PC.x = foot ? hero.x : car.x; PC.z = foot ? hero.z : car.z;
   PICK.update(dt, PC);
-  if (foot && (PC.seeT = (PC.seeT || 0) - dt) <= 0) { PC.seeT = 1; const w = PICK.nearest('weapon', hero.x, hero.z); if (w && Math.hypot(w.x - hero.x, w.z - hero.z) < 35) help.tip('armaVicina', 'Punto giallo: un\'arma. Passaci sopra a piedi per prenderla.', 9); }
+  if (foot && (PC.seeT = (PC.seeT || 0) - dt) <= 0) { PC.seeT = 1; const w = PICK.nearest('weapon', hero.x, hero.z); if (w && Math.hypot(w.x - hero.x, w.z - hero.z) < 35) help.tip('armaVicina', 'Alone giallo a terra: un\'arma. Passaci sopra a piedi.', 9); }
   for (const e of PICK.events) {
     audio.pickup(e.kind);
     if (e.kind === 'health') { hero.hp = Math.max(hero.hp, 100); flash('Salute al massimo'); }

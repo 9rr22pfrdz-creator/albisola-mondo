@@ -45,6 +45,8 @@ const COM = [
     ['NOS, se è montato', 'N', '=nos', '@nos tieni premuto'],
     ['Freno a mano', 'Spazio', '=mano', '@freno'],
     ['Scendi, anche in corsa', 'F|Invio', '=sali', '@scendi oltre i 15 km/h ti butti'],
+    ['Rimetti in strada', 'R', '=strada', '@raddrizza'],
+    ['Accetta una gara o un ordine', 'G', '=accetta', 'Il pulsante del riquadro'],
     ['Clacson o campanello', 'H', '=clacson', '@clacson'],
     ['Guarda dietro', 'V|B', '=dietro', '@dietro tieni premuto'],
     ['Cambia camera', 'C', '=camera', '@camera'],
@@ -346,7 +348,7 @@ export class Pausa {
       const D = X.destinazione(); return [
         { t: 'Apri la mappa', ico: 'mappa', act: () => X.mappa(), det: (d) => this.anteprima(d) },
         D && { t: 'Togli il percorso', ico: 'chiudi', sub: 'Verso ' + D, act: () => { X.togliPercorso(); this.disegna(); this.nota('Percorso tolto'); }, det: (d) => this.anteprima(d) },
-        { tit: 'Navigatore' }, ...X.vicini().map((q) => ({ t: q.t, sub: q.s, act: () => { if (X.portami(q)) this.chiudi(); }, det: (d) => { const c = el('canvas', 'pzI'); c.width = c.height = 88; X.icona(c, q); d.append(c, el('h3', '', q.n), el('p', '', q.s)); }, az: [{ t: 'Portami qui', act: () => { if (X.portami(q)) this.chiudi(); } }] })),
+        { tit: 'Navigatore' }, ...X.vicini().map((q) => ({ t: q.t, sub: q.s, act: () => { if (X.portami(q)) this.chiudi(); }, det: (d) => { const c = el('canvas', 'pzI'); c.width = c.height = 88; X.icona(c, q); d.append(c, el('h3', '', q.n), el('p', '', q.dist)); }, az: [{ t: 'Portami qui', act: () => { if (X.portami(q)) this.chiudi(); } }] })),
       ];
     } };
   }

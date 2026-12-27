@@ -270,6 +270,12 @@ export class Router {
   }
 }
 
+// in linea d'aria (gt73): in barca e in volo le strade non contano. Un punto ogni 40 m: sulla mappa segue il rilievo
+export function diritta(x, z, tx, tz) {
+  const len = Math.hypot(tx - x, tz - z), n = Math.max(1, Math.ceil(len / 40)), P = [], C = []; for (let i = 0; i <= n; i++) { P.push(x + (tx - x) * i / n, z + (tz - z) * i / n); C.push(len * i / n); }
+  return { P, C, Y: null, len, man: [{ type: 'arrive', s: len, i: n }], diritta: true };
+}
+
 // il punto del percorso più vicino a (x, z) fra le distanze s0 e s1: [distanza progressiva, distanza dal percorso]
 export function progress(R, x, z, s0, s1) {
   const P = R.P, C = R.C; let best = Infinity, bs = s0;
@@ -298,7 +304,7 @@ export function say(m) {
 }
 
 export function fmtDist(d) {
-  if (d >= 1000) return (Math.round(d / 100) / 10).toLocaleString('it-IT') + ' km';
+  if (d >= 995) return (Math.round(d / 100) / 10).toLocaleString('it-IT') + ' km';
   if (d >= 100) return Math.round(d / 10) * 10 + ' m';
   return Math.max(0, Math.round(d / 5) * 5) + ' m';
 }

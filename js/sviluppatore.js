@@ -301,7 +301,7 @@ export class Sviluppo {
   pagina(M) {
     this.M = M; const G = this.G;
     return { t: 'Sviluppatore', voci: () => [
-      { t: 'Teletrasporto', ico: 'mappa', d: 'Luoghi, negozi, case, gare e ogni via. Anche dalla mappa grande (T).', pag: () => this.pagTele() }, { t: 'Segnalazioni', ico: 'segnale', val: String(this.segnalazioni().length), d: 'Segna un errore dove sei e copia l\'elenco.', pag: () => this.pagSegnala() },
+      { t: 'Teletrasporto', ico: 'mappa', d: 'Luoghi, negozi, case, gare e ogni via. Anche dalla mappa grande' + (M.mezzo ? '.' : ' (T).'), pag: () => this.pagTele() }, { t: 'Segnalazioni', ico: 'segnale', val: String(this.segnalazioni().length), d: 'Segna un errore dove sei e copia l\'elenco.', pag: () => this.pagSegnala() },
       { t: 'Veicoli', ico: 'auto', d: 'Fai comparire, ripara, rendi indistruttibile.', pag: () => this.pagVeicoli() }, { t: 'Personaggio', ico: 'cuore', d: 'Salute, armi, fiato, soldi.', pag: () => this.pagPersona() }, { t: 'Mondo', ico: 'orologio', d: 'Ora, rallentatore, traffico, pedoni.', pag: () => this.pagMondo() },
       { t: this.cam ? 'Torna al gioco dalla camera' : 'Camera libera', ico: 'camera', d: '«Vieni qui» porta il personaggio dov\'è la camera.', act: () => { if (this.cam) this.camFine(); else this.camInizio(); M.chiudi(); } },
       { t: 'Nascondi l\'interfaccia', ico: 'dietro', d: 'Un tocco o un tasto la rimette.', act: () => { M.chiudi(); this.nudo(true); } },

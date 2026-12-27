@@ -105,7 +105,7 @@ export class Fantasma {
   inizio(r) {
     this.r = r; this.n = 0; this.pass.length = 0; this.veh.length = 0; this.tb = this.ta = -1; this.quale = -1; this.giro = 0; this.coda = 0; if (!this.P) this.P = new Int32Array(MAX * CAN);
     this.T = null; if (this.modo !== 1) { const s = LS.get(CH + r.id); if (s) try { this.T = leggi(s, firma(r)); } catch (e) { this.T = null; } }
-    this.G.visible = false; if (this.T && !this.modo) { this.vesti(0); this.H.help.tip('fantasma', 'Fantasma: la tua prova migliore. Verde sei avanti, rosso indietro.', 9); }
+    this.G.visible = false; if (this.T && !this.modo) { this.vesti(0); this.H.help.tip('fantasma', 'Fantasma: la tua prova migliore. Verde sei avanti, rosso indietro.', 9, { ok: () => !!this.H.ACT().busy() }); }
   }
   via() { this.campiona(0); this.registra(0); if (this.T && !this.modo) this.mostra(0); }
   passo(dt, S, t) { this.campiona(t - dt); if (this.tb > this.ta && this.n * (1 / HZ) <= this.tb) this.registra(this.tb); if (this.T && !this.modo) this.mostra(t, dt); }

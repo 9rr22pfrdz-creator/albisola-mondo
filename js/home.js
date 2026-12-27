@@ -347,5 +347,6 @@ export function homeMenu(C, d) {
   };
 }
 // fino a quando si dorme (lo stesso calcolo di main.js wakeHour)
+export const orario = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
 export function wakeHour(h) { return h >= 19 || h < 5 ? 8 : (h + 6) % 24; }
-function DNsleepSub(C) { const h = C.hour(), w = wakeHour(h); return `Fino alle ${String(Math.floor(w)).padStart(2, '0')}:00 · salute piena · salva`; }
+function DNsleepSub(C) { const h = C.hour(), w = wakeHour(h); return `Fino alle ${orario(w)} · salute piena · salva`; }

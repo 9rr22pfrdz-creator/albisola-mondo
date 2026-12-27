@@ -619,6 +619,7 @@ export function setCarLevel(k) {
   AMB[3].set(DN.sunDir.x, Math.max(0.04, DN.sunDir.y), DN.sunDir.z).normalize(); AMB[4].set(DN.light.r, DN.light.g, DN.light.b).multiplyScalar(q * 1.5 * tr * DN.sunGlow);
 }
 const _v = new THREE.Vector3();
+export const rifaiRiflessi = (renderer) => { if (CAR_ENV) setCarEnv(carEnv(renderer)); };   // dopo la perdita del contesto grafico i riflessi delle carrozzerie erano neri: si ridisegnano
 export function setCarEnv(env) { CAR_ENV = env; for (const m of CAR_MATS) { m.envMap = env; m.needsUpdate = true; } }
 // una vernice che non segue più il cielo di fuori (veicoli esposti negli interni): la si regola e la si libera da sé
 export function carMatOwn(m) { const i = CAR_MATS.indexOf(m); if (i >= 0) CAR_MATS.splice(i, 1); if (m.userData.u) m.userData.u.uAmb.value = AMB_DENTRO; return m; }

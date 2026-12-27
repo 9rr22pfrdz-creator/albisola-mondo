@@ -3,23 +3,27 @@
 // quando si ridisegna, dov'è sullo schermo. MAP (js/main.js) resta il padrone di centro e scala: x, z, s.
 import { Mappa3D, Vista } from './mappa3d.js?v=gt73';
 
+const TETTO = 2.2e6;   // pixel al massimo della mappa grande su telefoni, tablet e in qualità bassa, se il gioco non ne usa già di più: una tela smussata pesa 36 byte a pixel
 const MINC = 0.78;   // minimappa inclinata: un po' meno della mappa grande (39°), la strada davanti non si schiaccia
 
 export class Mappe3D {
   // LAV: la coda dei lavori; mini: l'elemento della minimappa; opz: { inclinata() per la mappa grande, mini3d() per la minimappa }
   constructor({ renderer, meta, V, LAV, leggera, entrabili, mini, opz }) {
-    this.M = new Mappa3D({ renderer, meta, V, leggera, entrabili }); this.LAV = LAV; this.opz = opz; this.v = new Vista(); this.vm = new Vista(); this.v.M = this.vm.M = this.M; this.v.inc = opz.inclinata() ? 1 : 0; this.vm.inc = opz.mini3d() ? MINC : 0; this.vm.alt = 0.4;   // sulla minimappa i palazzi sono più bassi: la strada davanti deve restare scoperta
+    this.M = new Mappa3D({ renderer, meta, V, leggera, entrabili }); this.LAV = LAV; this.opz = opz; this.leggera = leggera; this.v = new Vista(); this.vm = new Vista(); this.v.M = this.vm.M = this.M; this.v.inc = opz.inclinata() ? 1 : 0; this.vm.inc = opz.mini3d() ? MINC : 0; this.vm.alt = 0.4;   // sulla minimappa i palazzi sono più bassi: la strada davanti deve restare scoperta
    
     this.ult = { x: 1e9, z: 0, rot: 0, s: 0, inc: 0, P: null, pos: 0 }; this.lenta = 0; this.media = 16; this.via = 0; this.aspetta = 20;
     this.el = mini; this.r = { x: 0, y: 0, d: 0, t: -1e9, cl: '' }; this.fresca = false; this.chiusa = true; this.n = -1; this.dopo = false; const mis = () => { this.r.t = -1e9; }; addEventListener('resize', mis); if (window.ResizeObserver) new ResizeObserver(mis).observe(mini);
     LAV.metti(() => this.M.compila(), 2, 'mappa3d programmi');
   }
   get pronta() { return this.M.pronta; }
-  prepara(far, net, fatto) { this.M.onpronta = fatto; this.LAV.metti(() => this.M.prepara(far, net), 2, 'mappa3d'); }
-  // a mappa aperta la tela prende i pixel veri dello schermo (fino a 2 per punto), anche se la qualità del gioco ne usa meno; alla chiusura torna com'era
-  apri(on) { const R = this.M.R, d = Math.min(2, window.devicePixelRatio || 1); if (on && !this.pr && R.getPixelRatio() < d) { this.pr = R.getPixelRatio(); R.setPixelRatio(d); } else if (!on && this.pr) { R.setPixelRatio(this.pr); this.pr = 0; } }
+  prepara(far, net, fatto) { const M = this.M; M.onpronta = fatto; M.lavoro = () => this.LAV.metti(() => M.finisci(), 2, 'mappa3d file'); M.scarica(); this.LAV.metti(() => M.prepara(far, net), 2, 'mappa3d'); }
+  riprova() { if (!this.pronta) this.M.riprova(); }
+  // la scheda grafica è stata tolta e ridata (sul telefono, tornando da un'altra app): le teline sono vuote, si ridisegna anche da fermi
+  rifatta() { this.M.sporco = this.fresca = this.dopo = true; }
+  // a mappa aperta la tela prende i pixel veri dello schermo (fino a 2 per punto, entro TETTO), anche se la qualità del gioco ne usa meno; alla chiusura torna com'era
+  apri(on) { const R = this.M.R; let d = Math.min(2, window.devicePixelRatio || 1); if (this.leggera) d = Math.min(d, Math.sqrt(TETTO / (innerWidth * innerHeight))); if (on && !this.pr && R.getPixelRatio() < d) { this.pr = R.getPixelRatio(); R.setPixelRatio(d); } else if (!on && this.pr) { R.setPixelRatio(this.pr); this.pr = 0; } }
   // ---- mappa grande. vai: MAP -> vista; torna: vista -> MAP
-  vai(MAP, W, H) { const v = this.v; v.w = W; v.h = H; v.cx = MAP.x; v.cz = MAP.z; v.s = MAP.s; return v.aggiorna(this.M); }
+  vai(MAP, W, H) { const v = this.v; if (!this.pronta) v.inc = 0; v.w = W; v.h = H; v.cx = MAP.x; v.cz = MAP.z; v.s = MAP.s; return v.aggiorna(this.M); }
   torna(MAP) { const v = this.v, M = this.M; MAP.x = Math.min(M.x0 + M.WW, Math.max(M.x0, v.cx)); MAP.z = Math.min(M.z0 + M.HH, Math.max(M.z0, v.cz)); MAP.s = v.s; }
   zoom(MAP, W, H, f, mx, my) { this.vai(MAP, W, H).zoom(f, mx, my); this.torna(MAP); }
   trascina(MAP, W, H, x0, y0, x1, y1) { this.vai(MAP, W, H).trascina(x0, y0, x1, y1); this.torna(MAP); }

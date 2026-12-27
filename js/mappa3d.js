@@ -168,7 +168,7 @@ export const COLORI = {
 export class Mappa3D {
   constructor({ renderer, meta, V, leggera = false, entrabili = null }) {
     this.R = renderer; this.x0 = meta.x0; this.z0 = meta.z0; this.WW = meta.ntx * meta.tile; this.HH = meta.ntz * meta.tile; this.V = V; this.leggera = leggera; this.entr = entrabili || { id: [], punti: [] };
-    this.pronta = false; this.onpronta = null; this.scena = new THREE.Scene(); this.scena.matrixAutoUpdate = this.scena.matrixWorldAutoUpdate = false; this.cam = new THREE.Camera(); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false;
+    this.pronta = this.fatta = false; this.onpronta = this.lavoro = this.dati = this.attese = null; this.scena = new THREE.Scene(); this.scena.matrixAutoUpdate = this.scena.matrixWorldAutoUpdate = false; this.cam = new THREE.Camera(); this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false;
     this.ncx = Math.ceil(this.WW / CP); this.ncz = Math.ceil(this.HH / CP); this.strati = []; this.quad = new THREE.BufferAttribute(new Int8Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2); this.quadI = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
     const u = this.u = { uVP: { value: new THREE.Matrix4() }, uE: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector4(this.x0, this.z0, this.WW, this.HH) }, uK: { value: new THREE.Vector3() }, uPx: { value: 1 }, uSp: { value: 1 } };
     const S = COLORI.suolo, W = COLORI.vie, mat = (n, v, f, x = {}, o = {}) => { const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: v, fragmentShader: f, uniforms: { ...u, ...x }, transparent: true, toneMapped: false, side: THREE.DoubleSide, ...o }); m.name = 'mappa ' + n; return m; };
@@ -191,21 +191,29 @@ export class Mappa3D {
   liscia(x, z) { const q = this.ql; if (!q) return 0; const n = this.lnx; let i = (x - this.x0) / 200, j = (z - this.z0) / 200; i = i < 0 ? 0 : i > n - 1.001 ? n - 1.001 : i; j = j < 0 ? 0 : j > this.lnz - 1.001 ? this.lnz - 1.001 : j; const a = i | 0, b = j | 0; let f = i - a, g = j - b; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); const k = b * n + a; return (q[k] * (1 - f) + q[k + 1] * f) * (1 - g) + (q[k + n] * (1 - f) + q[k + n + 1] * f) * g; }
   compila() { const s = new THREE.Scene(), g = new THREE.BufferGeometry(), v = new Set(); s.matrixWorldAutoUpdate = false; for (const k in this.mat) { const m = this.mat[k], c = m.vertexShader + m.fragmentShader; if (!v.has(c)) { v.add(c); s.add(new THREE.Mesh(g, m)); } } this.R.compile(s, this.cam); this.R.compile(this.scD, this.cam); }   // i programmi prima dei dati: nessuno nasce giocando
   // ---- costruzione a tappe
-  * prepara(F, net) {
-    const T0 = performance.now(), W = Promise.all([fetch(`data/mappa3d_luoghi.json?v=${this.V}`).then((r) => r.json()), fetch(`data/mappa3d_luoghi.bin?v=${this.V}`).then((r) => r.arrayBuffer())]).catch(() => null), J = fetch(`data/mappa3d.json?v=${this.V}`).then((r) => r.json()), img = 'abc'.split('').map((k) => this.trama(k)); let dati = null; Promise.all([J, ...img, W]).then((r) => { dati = r; }, (e) => { console.warn('mappa 3D', e); dati = 0; });
-    this.far = F; yield* this.terreno(F); yield; yield* this.palazzi(F); yield* this.vie(net);
-    while (dati === null) yield; if (!dati) return;
-    const [j, A, B, C, lu] = dati; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); yield* this.binari(j.bin); yield; if (lu) yield* this.simboli(lu[0], lu[1]); else this.metti([{ x: 0, z: 0, P: [], C: [], I: [] }]); yield;
+  // Due lavori: prima quello che nasce dai dati del gioco (prepara), poi, quando i file della mappa sono arrivati, il resto (finisci). Nessuno dei due sta in coda
+  // ad aspettare la rete. pronti() chiama lavoro, una volta sola, quando ci sono tutti e due
+  * prepara(F, net) { const T0 = performance.now(); this.far = F; yield* this.terreno(F); yield; yield* this.palazzi(F); yield* this.vie(net); this.ms = performance.now() - T0; this.fatta = true; this.pronti(); }
+  pronti() { const f = this.lavoro; if (f && this.fatta && this.dati) { this.lavoro = null; f(); } }
+  // un file che non arriva si richiede da capo dopo 2, 5, 15 e poi ogni 30 secondi, e subito quando si apre la mappa (riprova)
+  scarica() {
+    this.attese = new Set();
+    const prendi = async (f, leggi) => { for (let n = 0; ; n++) try { const r = await fetch(`data/${f}?v=${this.V}`); if (!r.ok) throw new Error(r.status); return await leggi(r); } catch (e) { if (!n) console.warn('mappa 3D', f, e && e.message); await new Promise((ok) => { this.attese.add(ok); setTimeout(ok, [2, 5, 15, 30][Math.min(n, 3)] * 1000); }); } };
+    Promise.all([prendi('mappa3d.json', (r) => r.json()), ...'abc'.split('').map((k) => prendi(`mappa3d_${k}.webp`, (r) => this.trama(k, r))), prendi('mappa3d_luoghi.json', (r) => r.json()), prendi('mappa3d_luoghi.bin', (r) => r.arrayBuffer())]).then((d) => { this.dati = d; this.pronti(); });
+  }
+  riprova() { if (this.attese) { for (const f of this.attese) f(); this.attese.clear(); } }
+  * finisci() {
+    const T0 = performance.now(), [j, A, B, C, lj, lb] = this.dati; this.dati = null; this.tr.tA.value = A; this.tr.tB.value = B; this.tr.tC.value = C; this.tr.uMis.value.set(A.image.width, A.image.height, B.image.width, B.image.height); yield* this.binari(j.bin); yield; yield* this.simboli(lj, lb); yield;
     this.percorso(null); this.compila(); yield; for (const t of [A, B, C]) { this.R.initTexture(t); yield; }
     // un colpo a vuoto per strato: i vettori vanno alla scheda grafica adesso, uno alla volta, non alla prima apertura
     // Si disegna in una telina come quella della minimappa (stessi campioni) e in un pixel d'angolo della tela del gioco, che al prossimo fotogramma si ridisegna: la scheda
     // prepara così anche la combinazione di programma e tela, che se no nascerebbe alla prima minimappa e alla prima apertura
     { const t = this.tela(8, 8), v = new Vista(), aa = this.R.getContext().getContextAttributes().antialias, P = this.pr.S.map((S) => S.tutto); v.cx = this.x0 + this.WW / 2; v.cz = this.z0 + this.HH / 2; v.s = 0.01; const O = [...this.scena.children].filter((o) => o === this.mL || P.includes(o) || this.strati.some((S) => S.tutto === o)); for (const m of P) m.geometry.instanceCount = 1;
       this.prepVista(v, 8, false); for (const m of O) for (const k of aa ? [0, 1] : [0]) { for (const o of this.scena.children) o.visible = false; m.visible = true; this.rendi(this.scena, k ? null : t, 0, 0, 1, 1, true); yield; } for (const m of P) m.geometry.instanceCount = 0; this.riporta(t, 0, 0, 1, 1, 1); t.dispose(); }
-    this.pronta = true; this.ms = performance.now() - T0; if (this.onpronta) this.onpronta();
+    this.pronta = true; this.ms += performance.now() - T0; if (this.onpronta) this.onpronta();
   }
-  async trama(k) {
-    const r = await fetch(`data/mappa3d_${k}.webp?v=${this.V}`), b = await r.blob(); let im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  async trama(k, r) {
+    const b = await r.blob(); let im = await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     if (this.leggera) { const c = document.createElement('canvas'), f = k === 'a' ? 0.625 : 0.75; c.width = Math.round(im.width * f); c.height = Math.round(im.height * f); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im.close(); im = c; }
     const t = new THREE.Texture(im); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t;
   }
@@ -318,7 +326,7 @@ export class Mappa3D {
   }
   * simboli(j, buf) {   // file del tool -> modelli
     const V = new Uint16Array(buf, 0, j.nv * 4), I = new Uint16Array(buf, j.nv * 8, j.ni), [qx, qh, h0] = j.q, L = []; this.simb = [];
-    for (const l of j.luoghi) { let cima = 0; l.parti.forEach(([x, z, v0, nv, i0, ni, vere], k) => { const P = new Float32Array(nv * 3), C = new Array(nv); for (let q = 0; q < nv; q++) { const c = (v0 + q) * 4; P[q * 3] = this.x0 + V[c] * qx; P[q * 3 + 1] = V[c + 2] * qh - h0; P[q * 3 + 2] = this.z0 + V[c + 1] * qx; C[q] = j.colori[V[c + 3]]; if (!vere) cima = Math.max(cima, P[q * 3 + 1]); } L.push({ x, z, P, C, I: I.subarray(i0, i0 + ni), vere, ids: k ? [] : l.ids }); }); yield; this.simb.push({ n: l.n, x: l.x, z: l.z, h: cima }); }
+    for (const l of j.luoghi) { let cima = 0; l.parti.forEach(([x, z, v0, nv, i0, ni, vere], k) => { const P = new Float32Array(nv * 3), C = new Array(nv); for (let q = 0; q < nv; q++) { const c = (v0 + q) * 4; P[q * 3] = this.x0 + V[c] * qx; P[q * 3 + 1] = V[c + 2] * qh - h0; P[q * 3 + 2] = this.z0 + V[c + 1] * qx; C[q] = j.colori[V[c + 3]]; if (!vere) cima = Math.max(cima, P[q * 3 + 1]); } L.push({ x, z, P, C, I: I.subarray(i0, i0 + ni), vere, ids: k ? [] : l.ids }); }); yield; this.simb.push({ n: l.n, t: l.t, x: l.x, z: l.z, h: cima }); }
     yield; this.metti(L);
   }
   // ---- percorso del navigatore: si riscrive solo quando cambia; quanto se n'è già fatto è un numero dello shader

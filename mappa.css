@@ -1,12 +1,12 @@
 /* Mappa a tutto schermo (gt73, js/mappone.js). La mappa 3D sta sulla tela del gioco, sotto; qui cursore, scheda, menu a sinistra, comandi a destra.
    Stessi colori del menu di pausa: notte per i pannelli, giallo per la scelta. --t: lato di un'icona della colonnina */
-#map{position:fixed;inset:0;z-index:20;touch-action:none;color:var(--smalto);font-family:var(--testo);overflow:hidden;-webkit-user-select:none;user-select:none;--t:46px}
+#map{position:fixed;inset:0;z-index:20;touch-action:none;color:var(--smalto);font-family:var(--testo);overflow:hidden;-webkit-user-select:none;user-select:none;--t:46px;--lastra:rgba(8,18,38,.96)}
 #map button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 #map button:disabled{opacity:.4;cursor:default}
 body.mappa #hud,body.mappa #info,body.mappa #topbtns,body.mappa #touch,body.mappa #radio,body.mappa #actBox,body.mappa #actRes,body.mappa #xhair,body.mappa #vign,body.mappa #dead{visibility:hidden}
 #mapC{position:absolute;inset:0;width:100%;height:100%;cursor:none;touch-action:none}
 #mapSic{position:absolute;top:calc(var(--sT) + 8px);right:calc(var(--sR) + 8px);bottom:calc(var(--sB) + 8px);left:calc(var(--sL) + 8px);pointer-events:none;visibility:hidden}
-#mapAttesa{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin-top:-70px;font:600 20px/1 var(--titoli);background:var(--notte);border-radius:6px;padding:14px 20px;pointer-events:none}
+#mapAttesa{display:none;position:absolute;left:50%;bottom:calc(var(--sB) + 14px);transform:translateX(-50%);font:600 16px/1 var(--titoli);background:var(--notte);border-radius:6px;padding:11px 16px;pointer-events:none}
 #map.attesa{background:#1f5d86}#map.attesa #mapAttesa{display:block}
 
 /* avvisi: lo schermo di gioco, coi suoi, a mappa aperta è nascosto. Il centro è quello della parte libera (posti, js/mappone.js) */
@@ -43,7 +43,8 @@ body.mappa #hud,body.mappa #info,body.mappa #topbtns,body.mappa #touch,body.mapp
 #map #mapVoci button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;text-align:left;padding:5px 14px 5px 16px;font:500 16px/1.2 var(--titoli)}
 #mapVoci button>.ico{font-size:21px}#mapVoci button>em~.ico{font-size:15px;opacity:.5;margin:0 -4px 0 -5px}#mapVoci span{flex:1;min-width:0}#mapVoci small{display:block;font:600 14px/1.25 var(--cifre);color:var(--giallo)}
 #map #mapVoci button.on{background:var(--giallo);color:var(--notte)}#mapVoci button.on em,#mapVoci button.on small{color:var(--notte)}
-#map #mapPill{flex:none;display:flex;align-items:center;gap:10px;min-height:var(--t);border-radius:6px;padding:0 14px 0 16px;background:var(--smalto);color:var(--notte);font:600 16px/1 var(--titoli);white-space:nowrap}#map #mapPill.hide{display:none}#mapPill .ico{font-size:17px;pointer-events:auto}
+#map #mapPill{flex:none;display:flex;align-items:center;gap:10px;min-height:var(--t);border-radius:6px;padding:0 14px 0 16px;background:var(--smalto);color:var(--notte);font:600 16px/1 var(--titoli);white-space:nowrap}#map #mapPill.hide{display:none}#mapPill .ico{font-size:17px;pointer-events:auto}#mapPill em{font:600 14px/1 var(--cifre);font-style:normal;opacity:.65;margin-left:8px}
+#map #mapPrec,#map #mapSucc{flex:none;width:var(--t);height:var(--t);border-radius:6px;background:var(--lastra);font-size:21px;display:flex;align-items:center;justify-content:center}#map #mapPrec.hide,#map #mapSucc.hide{display:none}
 
 /* scala, comandi in uso, pulsanti per il dito */
 #mapScala{position:absolute;left:0;bottom:calc(var(--sB) + 12px);display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none;font:700 14px/1 var(--cifre);text-shadow:0 0 3px var(--notte),0 1px 2px var(--notte)}

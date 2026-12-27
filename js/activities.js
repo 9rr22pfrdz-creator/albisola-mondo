@@ -160,7 +160,7 @@ export class Activities {
     const o = this.offer; if (!o || !o.btn || this.st) return;
     if (o === this.ext) { this.ritira(); if (o.si) o.si(); return; }
     if (o.m.k === 'gara') this.start(o.m.o);
-    else if (o.q) { this.A.ord = o.q; this.H.flash('Ordine accettato: ' + o.q.n); this.H.help.tip('ordine', 'Trova il modello scritto in alto e portaglielo. Intero vale di più.', 9); this.H.audio.cash(); }
+    else if (o.q) { this.A.ord = o.q; this.H.flash('Ordine accettato: ' + o.q.n); this.H.help.tip('ordine', 'Trova il modello scritto in alto e portaglielo. Intero vale di più.', 9, { ok: () => !!this.A.ord }); this.H.audio.cash(); }
     else if (o.cancel) { this.A.ord = null; this.A.ordT = 60; this.H.flash('Ordine annullato'); }
     else if (o.btn === 'Consegna il veicolo') this.deliver();
     this.cd = 0.6;
@@ -172,7 +172,7 @@ export class Activities {
     if (!retry) this.navWas = this.H.navGet();
     this.dillo('inizio', r);
     this.H.placeCar(r.x, r.z, r.a); this.H.navSet(r.cp[0][0], r.cp[0][1], 'Checkpoint 1', true);
-    this.H.help.tip('gara', 'Passa nelle colonne gialle in tempo, senza scendere dal veicolo.', 9);
+    this.H.help.tip('gara', 'Passa nelle colonne gialle in tempo, senza scendere dal veicolo.', 9, { first: true, ok: () => !!this.R && (this.st === 'count' || this.st === 'run') });
   }
   count(dt, S) {
     const r = this.R;

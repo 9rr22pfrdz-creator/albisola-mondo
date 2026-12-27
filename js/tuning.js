@@ -42,7 +42,7 @@ export const TUNE = [
 
   { id: 'cmb', cat: 'tra', n: 'Cambio rapido', d: 'Meno tempo senza spinta.', st: ['Innesti corti', 'Cambio da gara'], k: [0.07, 0.15], due: true, ok: (v) => !v.cvt },
   { id: 'rap', cat: 'tra', n: 'Rapporti', d: 'Corti: più scatto. Lunghi: più punta.', set: [[-1, 'Corti'], [0, 'Di serie'], [1, 'Lunghi']], def: -1, k: [0.08, 0.08], due: true, ora: 2 },   // ora (gt65): quelli rifatti, che si montano oggi; 1 sono quelli di prima, e su chi li ha restano com'erano
-  { id: 'lsd', cat: 'tra', n: 'Differenziale autobloccante', d: 'Non pattina in uscita di curva.', st: ['Montato'], k: [0.1] },
+  { id: 'lsd', cat: 'tra', n: 'Differenziale autobloccante', d: 'Non pattina in uscita di curva.', st: ['Autobloccante'], k: [0.1] },
   { id: 'awd', cat: 'tra', n: 'Trazione integrale', d: 'Parte forte, tiene anche nell\'acqua bassa.', st: ['Montata'], k: [0.28], ok: (v) => !v.big },
 
   { id: 'alt', cat: 'ass', n: 'Altezza', d: 'Basso tiene di più, alto salta e guada.', set: [[-2, 'Rasoterra'], [-1, 'Ribassato'], [0, 'Di serie'], [1, 'Rialzato']], def: -1, k: [0.07], ok: (v) => !v.big },
@@ -66,7 +66,7 @@ export const TUNE = [
   { id: 'raf', cat: 'mot', n: 'Raffreddamento', d: 'Tiene la potenza anche in alto.', st: ['Radiatore grande', 'Circuito da gara'], k: [0.05, 0.1], ok: el },
   { id: 'bat', cat: 'mot', n: 'Pacco batteria', d: 'Più corrente tutta insieme.', st: ['Celle sportive', 'Celle da gara'], k: [0.14, 0.26], ok: el },
   { id: 'mel', cat: 'mot', n: 'Motore più grande', d: 'Più coppia da fermo.', st: ['Maggiorato', 'Da gara'], k: [0.16, 0.3], ok: el },
-  { id: 'mo2', cat: 'mot', n: 'Secondo motore', d: 'Uno per asse: quattro ruote motrici.', st: ['Montato'], k: [0.3], ok: el },
+  { id: 'mo2', cat: 'mot', n: 'Secondo motore', d: 'Uno per asse: quattro ruote motrici.', st: ['Due motori'], k: [0.3], ok: el },
   { id: 'spu', cat: 'nos', n: 'Spunto', d: 'Scatto a comando, si ricarica guidando.', st: ['Corto, 3 secondi', 'Medio, 4,5 secondi', 'Lungo, 6 secondi'], k: [0.08, 0.15, 0.24], ok: el },
   { id: 'rec', cat: 'tra', n: 'Recupero', d: 'Quanto frena quando alzi il piede.', set: [[-1, 'Leggero'], [0, 'Di serie'], [1, 'Forte']], def: 1, k: [0.03], ok: el },
   { id: 'suo', cat: 'mot', n: 'Suono di marcia', d: 'La voce dell\'auto.', set: [[0, 'Di serie'], [1, 'Silenzioso'], [2, 'Profondo'], [3, 'Stellare']], def: 0, k: [0.02], ok: el },

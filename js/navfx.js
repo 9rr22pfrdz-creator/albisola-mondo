@@ -98,8 +98,9 @@ export class NavFX {
     const R = NAV && NAV.R; if (!R || !NAV.dest || R.P.length < 4) { if (this.strip.visible || this.built.R) this.hide(); return; }
     const B = this.built, mode = foot ? 'foot' : 'car';
     B.t -= dt;
-    if (B.R !== R || B.mode !== mode || Math.abs(NAV.pos - B.s) > 3 || B.t <= 0) { this.build(R, NAV.pos - 2, foot); B.R = R; B.s = NAV.pos; B.t = 1.2; B.mode = mode; }
-    this.strip.visible = true; this.tex.offset.y = -this.t * 0.35;
+    if (R.diritta) B.R = null; else if (B.R !== R || B.mode !== mode || Math.abs(NAV.pos - B.s) > 3 || B.t <= 0) { this.build(R, NAV.pos - 2, foot); B.R = R; B.s = NAV.pos; B.t = 1.2; B.mode = mode; }
+    this.strip.visible = !R.diritta;   // in barca e in volo niente striscia: solo la freccia sull'arrivo
+    this.tex.offset.y = -this.t * 0.35;
     // ---- frecce sulle prossime svolte (fino a tre) e sulla destinazione
     const range = foot ? 160 : 380, want = [];
     for (const m of R.man) {
@@ -130,7 +131,7 @@ export class NavFX {
     let dx = P[i * 2] - P[j * 2], dz = P[i * 2 + 1] - P[j * 2 + 1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     const dest = m.type === 'arrive', off = dest ? 0 : foot ? 2.5 : 6;
     const x = P[i * 2] + dx * off, z = P[i * 2 + 1] + dz * off, hy = R.Y ? R.Y[Math.min(i, n - 1)] : NaN;
-    A.base = this.yAt(x, z, hy) + (dest ? (foot ? 3.4 : 7) : foot ? 3 : 6.2);
+    A.base = Math.max(0, this.yAt(x, z, hy)) + (dest ? (foot ? 3.4 : 7) : foot ? 3 : 6.2);
     A.x = x; A.z = z; A.size = foot ? 0.7 : 1.8; A.dest = dest;
     const g = A.grp; g.position.set(x, A.base, z); g.rotation.set(0, Math.atan2(dx, dz) + Math.PI, 0);   // +x locale = destra di chi arriva
     if (dest) g.rotation.z = -Math.PI / 2;   // destinazione: freccia che punta in basso
