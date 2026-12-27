@@ -255,8 +255,8 @@ export class Facciate {
     this.w = world; this.R = { low: 45, mid: 95, high: 125 }[q] || 95; this.mat = null; this.q = q; this.mesh = null; this.C = null; this.cap = 0; this.posti = new Map(); this.liberi = []; this.giro = 0;
   }
   raggio() { return U.uBalR.value; }
-  // (gt67) il posto per i balconi si prende tutto sulla schermata d'inizio, quanti ne servono in centro a Savona: allargarlo in partita rimandava alla
-  // scheda dieci megabyte in un fotogramma
+  // (gt67) il posto per i balconi si prende tutto sulla schermata d'inizio, quanti ne servono nel punto più fitto di Savona (gt74: 44, 70 e 83
+  // mila, contati su tutta la mappa): allargarlo in partita rimandava alla scheda dieci megabyte in un fotogramma
   prepara() { if (!this.mesh) { this.allarga(0); this.n = 0; this.mesh.visible = false; } }
   // chiamata da buildBuildings per ogni palazzo coi lati da rivestire
   registra(t, R) { if (!R.lati.length) return; (t.fac || (t.fac = [])).push(R); }
@@ -309,7 +309,7 @@ export class Facciate {
   }
   // non ci sta: geometria più grande, coi palazzi già montati rimessi in fila
   allarga(n) {
-    let tot = n; for (const s of this.posti.values()) tot += s[1]; const cap = this.cap = Math.max({ low: 8000, mid: 24000 }[this.q] || 60000, Math.ceil(tot * 1.4)), g = new THREE.BufferGeometry();
+    let tot = n; for (const s of this.posti.values()) tot += s[1]; const cap = this.cap = Math.max({ low: 50000, mid: 78000, high: 90000 }[this.q] || 78000, Math.ceil(tot * 1.4)), g = new THREE.BufferGeometry();
     for (const [k, Z, s, nz] of [['position', Float32Array, 3], ['normal', Int8Array, 4, true], ['uv', Float32Array, 2], ['color', Uint16Array, 4, true]]) { const a = new THREE.BufferAttribute(new Z(cap * 4 * s), s, nz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(cap * 6), 1).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
     if (this.mesh) { this.mesh.geometry.dispose(); this.mesh.geometry = g; }
