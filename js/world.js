@@ -711,21 +711,15 @@ export class World {
   }
 
   // ---------- streaming
-  update(px, pz, budgetMs = 6) {
-    const R = this.nearR, T = this.TILE, tieni = this.keepR || R + 160;   // (gt59) keepR: in volo si tengono i riquadri più a lungo di quanto se ne chiedano (js/quota.js)
-    // (gt60) prima i riquadri dalla parte verso cui si va: a parità di distanza quelli davanti valgono fino a 200 m di meno
-    const ora = performance.now(), q0 = this._qui, dt = (ora - (this._quiT || ora)) / 1000, vm = this._vm || (this._vm = [0, 0]); if (!q0) this.salto = true; if (dt > 0 && q0) { let vx = (px - q0[0]) / dt, vz = (pz - q0[1]) / dt; if (Math.hypot(px - q0[0], pz - q0[1]) > 60) { this.salto = true; vx = vz = vm[0] = vm[1] = 0; } const f = Math.min(1, dt * 2); vm[0] += (vx - vm[0]) * f; vm[1] += (vz - vm[1]) * f; } this._quiT = ora;
-    const va = Math.hypot(vm[0], vm[1]), vk = 200 * Math.min(1, va / 14), verso = (x, z) => (va < 1 ? 0 : vk * ((x - px) * vm[0] + (z - pz) * vm[1]) / (va * (Math.hypot(x - px, z - pz) + 80)));
-    this._qui = [px, pz]; const i0 = Math.floor((px - R - this.x0) / T), i1 = Math.floor((px + R - this.x0) / T);
-    const j0 = Math.floor((pz - R - this.z0) / T), j1 = Math.floor((pz + R - this.z0) / T);
-    const want = [];
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const k = i + '_' + j; if (!this.exists.has(k)) continue;
-      const cx = this.x0 + (i + 0.5) * T, cz = this.z0 + (j + 0.5) * T, d = Math.hypot(cx - px, cz - pz);
-      if (d < R) want.push([d - verso(cx, cz), i, j, k]);
-    }
-    want.sort((a, b) => a[0] - b[0]);
-    const now = performance.now(); this.lon.passo(px, pz, now); this.aloni.passo(this.tiles);
+  // distanza che conta per l'ordine: (gt60) prima i riquadri dalla parte verso cui si va, che valgono fino a 200 m di meno
+  distanza(cx, cz, px, pz) {
+    const vm = this._vm, va = Math.hypot(vm[0], vm[1]), d = Math.hypot(cx - px, cz - pz);
+    return va < 1 ? d : d - 200 * Math.min(1, va / 14) * ((cx - px) * vm[0] + (cz - pz) * vm[1]) / (va * (d + 80));
+  }
+  // quali riquadri tenere, lasciare e chiedere
+  cerca(px, pz, R, tieni, now) {
+    const T = this.TILE, want = [], i0 = Math.floor((px - R - this.x0) / T), i1 = Math.floor((px + R - this.x0) / T), j0 = Math.floor((pz - R - this.z0) / T), j1 = Math.floor((pz + R - this.z0) / T);
+    for (const [k, t] of this.tiles) if (Math.hypot(t.ox + T / 2 - px, t.oz + T / 2 - pz) > tieni) this.unload(k);
     // un caricamento che non serve più (riquadro lasciato indietro) o che resta appeso (rete che cambia) libera il posto agli altri
     for (const ctl of this.loading.values()) {
       const far = Math.hypot(this.x0 + (ctl.i + 0.5) * T - px, this.z0 + (ctl.j + 0.5) * T - pz) > tieni;
@@ -733,7 +727,23 @@ export class World {
       if (far) this.cancel(ctl);
       else if (now - ctl.t0 > ctl.tmax) { this.cancel(ctl); this.failed(ctl.k, 'tempo scaduto'); }
     }
-    for (const [d, i, j, k] of want) { if (this.tiles.has(k) || this.loading.has(k) || this.loading.size >= 4) continue; const f = this.fails.get(k); if (f && now < f.at) continue; this.load(i, j, k); }
+    if (this.loading.size >= 4) return;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = i + '_' + j; if (!this.exists.has(k) || this.tiles.has(k) || this.loading.has(k)) continue; const f = this.fails.get(k); if (f && now < f.at) continue;
+      const cx = this.x0 + (i + 0.5) * T, cz = this.z0 + (j + 0.5) * T, q = Math.hypot(cx - px, cz - pz); if (q < R) want.push([this.distanza(cx, cz, px, pz), i, j, k]);
+    }
+    want.sort((a, b) => a[0] - b[0]); for (const [, i, j, k] of want) { if (this.loading.size >= 4) break; this.load(i, j, k); }
+  }
+  update(px, pz, budgetMs = 6) {
+    const R = this.nearR, T = this.TILE, tieni = this.keepR || R + 160;   // (gt59) keepR: in volo si tengono i riquadri più a lungo di quanto se ne chiedano (js/quota.js)
+    const now = performance.now(), Q = this._qui, dt = Q ? (now - this._quiT) / 1000 : 0, vm = this._vm || (this._vm = [0, 0]); this._quiT = now;
+    if (!Q) { this._qui = [px, pz]; this.salto = true; }
+    else {
+      const dx = px - Q[0], dz = pz - Q[1], f = Math.min(1, dt * 2); Q[0] = px; Q[1] = pz;
+      if (Math.hypot(dx, dz) > 60) { this.salto = true; vm[0] = vm[1] = 0; } else if (dt > 0) { vm[0] += (dx / dt - vm[0]) * f; vm[1] += (dz / dt - vm[1]) * f; }
+    }
+    if (this.salto || budgetMs >= 40 || !(now < this._cerca)) { this._cerca = now + 90; this.cerca(px, pz, R, tieni, now); }   // (gt74) dieci volte al secondo bastano: a ogni fotogramma erano un centinaio di oggetti da buttare
+    this.lon.passo(px, pz, now); this.aloni.passo(this.tiles);
     alberiLod(this, px, pz);
     // auto parcheggiate: modello completo entro ~55 m, semplificato oltre (si ricalcola ogni 3 m percorsi)
     if (!this._lodP || Math.hypot(px - this._lodP[0], pz - this._lodP[1]) > 3) {
@@ -744,10 +754,6 @@ export class World {
         if (near || t.carNear) { this.carLod(t, near ? px : 1e9, near ? pz : 1e9); t.carNear = near; }
       }
     }
-    for (const [k, t] of this.tiles) {
-      const cx = t.ox + T / 2, cz = t.oz + T / 2;
-      if (Math.hypot(cx - px, cz - pz) > tieni) this.unload(k);
-    }
     const t0 = performance.now(); let lim = 0, fatto = false; this.speso = 0;
     // di filato solo dopo un salto (avvio, teletrasporto) e finché sotto non c'è il terreno. (gt74) Prima bastava che mancasse il riquadro in px, pz: chi guida lo chiede fino a
     // 110 m davanti a sé, sul lungomare quel punto è in mare, dove un riquadro non c'è mai, e tutto quello che arrivava si costruiva in fotogrammi da 40-70 ms
@@ -755,7 +761,7 @@ export class World {
     this.corsa = budgetMs >= 40; lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
       let J = this._job;
       if (!J) {
-        const di = (a) => Math.hypot(a.ox + T / 2 - px, a.oz + T / 2 - pz) - verso(a.ox + T / 2, a.oz + T / 2); this.buildQueue.sort((a, b) => di(a) - di(b));
+        const di = (a) => this.distanza(a.ox + T / 2, a.oz + T / 2, px, pz); this.buildQueue.sort((a, b) => di(a) - di(b));
         const job = this.buildQueue.shift();
         if (this.loading.get(job.k) !== job.ctl) continue;
         J = this._job = { job, it: this.buildSteps(job) };
