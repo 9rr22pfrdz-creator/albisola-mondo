@@ -3,6 +3,8 @@
 // trasparenze da ordinare). La forma leggera è lo stesso ingombro con pochi triangoli, senza ritagli: alberi lontani e ombre.
 // Costo: tutte le specie hanno lo stesso numero di triangoli e i vertici stanno in una piccola texture, così gli alberi di un quarto di
 // riquadro sono una sola InstancedMesh (una chiamata; prima una per specie). Cambia solo il tratto di vertici disegnato (alberiLod).
+// Per la stessa ragione gli indici sono uguali per tutte le specie (gt74): i triangoli vanno a coppie col lato in comune, quattro vertici
+// invece di sei, e di ogni gruppo si disegna solo fin dove arriva la specie che ne ha di più.
 // Nei riquadri: trees = [x, z, specie, scala, (1 o 2: vedi tools/alberate.py)]. Raggi e altezze qui sotto valgono a scala 1 e sono gli
 // stessi di tools/alberate.py (SP) e tools/lontano.py (CHIOMA): se cambiano qui, cambiano anche là.
 import * as THREE from 'three';
@@ -120,17 +122,38 @@ const FARE = [
   (v) => { const f = new Forma(35, 1.1), c = '#485c30', V = blocco(f, c, v ? 4 : 2, v ? 3 : 1, v ? 3 : 1); if (v) f.velo(() => { const s = f.r(), a = f.r() - 0.5, y = 0.06 + f.r() * 0.92; const q = s < 0.36 ? V(a, y, 0.5, [0, 0, 1]) : s < 0.72 ? V(a, y, -0.5, [0, 0, -1]) : V(a, 1, f.r() - 0.5, [0, 1, 0]); return { p: q.p, no: q.no, c: q.c }; }, 0.13, { ripido: 0.8 }); return f; },
 ];
 
+// i triangoli a coppie: due che hanno un lato in comune (vertici uguali in tutto, colore e foglie comprese) diventano un quadrilatero
+// [v0, v1, v2, v3], cioè v0 v1 v2 e v2 v1 v3. Prima chi ha un vicino libero solo; chi resta spaiato ripete l'ultimo vertice
+const _f = new Float32Array(12), _i = new Int32Array(_f.buffer);
+function coppie(T) {
+  const ID = new Map(), VV = [], n = T.length, V = T.map((t) => [0, 1, 2].map((q) => {
+    const P = t.P[q], N = t.N[q], C = t.C[q]; _f[0] = P[0]; _f[1] = P[1]; _f[2] = P[2]; _f[3] = t.k.length ? t.k[q] : t.k; _f[4] = N[0]; _f[5] = N[1]; _f[6] = N[2]; _f[7] = t.U[q][0]; _f[8] = C[0]; _f[9] = C[1]; _f[10] = C[2]; _f[11] = t.U[q][1];
+    let a = 7, b = 11; for (let i = 0; i < 12; i++) { a = Math.imul(a ^ _i[i], 0x01000193); a ^= a >>> 15; b = Math.imul(b + _i[i], 0x5bd1e995); b ^= b >>> 13; }   // impronta di 53 bit: due vertici diversi non ce l'hanno uguale
+    const k = (a >>> 0) * 2097152 + (b >>> 11); let r = ID.get(k); if (r === undefined) { ID.set(k, r = VV.length); VV.push(_f.slice()); } return r; }));
+  const L = new Map(), lato = (a, b) => a * 65536 + b, vic = V.map(() => []), libero = new Uint8Array(n).fill(1), Q = [], F = [];
+  V.forEach((t, i) => { for (let q = 0; q < 3; q++) { const a = t[q], b = t[(q + 1) % 3]; for (const [j, g] of L.get(lato(b, a)) || []) { vic[i].push([j, q]); vic[j].push([i, g]); } const k = lato(a, b), l = L.get(k); if (l) l.push([i, q]); else L.set(k, [[i, q]]); } });
+  const g = vic.map((l) => l.length), via = (i) => { libero[i] = 0; for (const [j] of vic[i]) if (--g[j] === 1 && libero[j]) F.push(j); }; g.forEach((q, i) => { if (q === 1) F.push(i); });
+  for (let k = 0; k < n;) {
+    const i = F.length ? F.pop() : k++; if (!libero[i]) continue; let c = null; for (const w of vic[i]) if (libero[w[0]] && w[0] !== i && (!c || g[w[0]] < g[c[0]])) c = w; const t = V[i]; via(i);
+    if (!c) { Q.push([i, t[0], t[1], t[2], t[2]]); continue; } const [j, q] = c, a = t[q], b = t[(q + 1) % 3]; via(j); Q.push([Math.min(i, j), t[(q + 2) % 3], a, b, V[j].find((v) => v !== a && v !== b)]);
+  }
+  return Q.sort((a, b) => a[0] - b[0]).map((q) => q.slice(1).map((r) => VV[r]));
+}
+
 // ---------------------------------------------------------------- texture dei vertici e delle foglie
+// v: quadrilateri della forma ricca (quanti al massimo), l: di quella leggera; n: quanti ne ha ogni specie, [ricca, leggera]
 let _D = null;
 function dati() {
-  if (_D) return _D; const righe = Math.ceil(NS * (NV + NL) * 9 / RIGA), A = new Float32Array(RIGA * righe * 4), F = [], conta = [];
-  for (let s = 0; s < NS; s++) for (const v of [1, 0]) {
+  if (_D) return _D; const S = [], F = [], conta = [];
+  for (let s = 0; s < NS; s++) { S.push([]); for (const v of [1, 0]) {
     const f = FARE[s](!!v); if (!v && s !== PALMA && s !== NANA && s !== CEDRO && s !== SIEPE) { let y0 = 1e9, y1 = -1e9; for (const t of f.T) if (t.k) for (const p of t.P) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } const cy = (y0 + y1) / 2; for (const t of f.T) if (t.k) t.P = t.P.map((p) => [p[0] * 1.15, cy + (p[1] - cy) * 1.07, p[2] * 1.15]); }   // la forma leggera non ha i rametti che sporgono: un po' più larga, per riempire lo stesso cielo
     const n = v ? NV : NL, T = f.T.slice(0, n); conta.push(f.T.length); if (f.T.length > n) console.warn('alberi: troppi triangoli', SPECIE[s][0], v, f.T.length); for (const t of f.T) if (t.k) for (const c of t.C) { const l = (c[0] * 0.35 + c[1] * 0.6 + c[2] * 0.05) * 0.92; for (let i = 0; i < 3; i++) c[i] = mix(l, c[i] * 0.92, 0.84); }   // verdi veri: un po' spenti
     if (!v) F.push(f.T);
-    T.forEach((t, i) => { for (let q = 0; q < 3; q++) { const o = ((s * (NV + NL) + (v ? 0 : NV) + i) * 3 + q) * 12; A.set([...t.P[q], t.k.length ? t.k[q] : t.k], o); A.set([...t.N[q], t.U[q][0]], o + 4); A.set([...t.C[q], t.U[q][1]], o + 8); } });
-  }
-  const t = new THREE.DataTexture(A, RIGA, righe, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return (_D = { t, F, conta });
+    S[s].push(coppie(T));
+  } }
+  const n = S.map((q) => q.map((l) => l.length)), v = Math.max(...n.map((q) => q[0])), l = Math.max(...n.map((q) => q[1])), righe = Math.ceil(NS * (v + l) * 12 / RIGA), A = new Float32Array(RIGA * righe * 4);
+  S.forEach((q, s) => q.forEach((L, g) => L.forEach((V, i) => V.forEach((w, k) => A.set(w, ((s * (v + l) + (g ? v : 0) + i) * 4 + k) * 12)))));
+  const t = new THREE.DataTexture(A, RIGA, righe, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return (_D = { t, F, conta, n, v, l });
 }
 // foglie a ellissi sovrapposte, che si ripete: R chiaro/scuro, G altezza (uniforme: una soglia taglia proprio quella parte), B corteccia
 function foglie() {
@@ -145,9 +168,9 @@ function foglie() {
   const t = new THREE.DataTexture(D, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
 }
 // (x, y, z del vertice vanno presi dalla texture: position.x è solo il suo numero; instanceColor = specie, chiaro/scuro, caldo/freddo)
-const LEGGI = `uniform sampler2D tForma; vec4 foTx(int k) { int i = (int(instanceColor.x + 0.5) * ${(NV + NL) * 3} + int(position.x + 0.5)) * 3 + k; return texelFetch(tForma, ivec2(i % ${RIGA}, i / ${RIGA}), 0); }\n`;
+const leggi = ({ v, l }) => `uniform sampler2D tForma; vec4 foTx(int k) { int i = (int(instanceColor.x + 0.5) * ${(v + l) * 4} + int(position.x + 0.5)) * 3 + k; return texelFetch(tForma, ivec2(i % ${RIGA}, i / ${RIGA}), 0); }\n`;
 export function materialiAlberi(M) {
-  const u = { tForma: { value: dati().t }, tFoglie: { value: foglie() }, uLevel: DN.u.uLevel }, cy = SPECIE.map((s, i) => (chiomaDi(i).cy).toFixed(2));
+  const LEGGI = leggi(dati()), u = { tForma: { value: dati().t }, tFoglie: { value: foglie() }, uLevel: DN.u.uLevel }, cy = SPECIE.map((s, i) => (chiomaDi(i).cy).toFixed(2));
   const fai = (vicino) => {
     const m = new THREE.MeshLambertMaterial(vicino ? { side: THREE.DoubleSide } : {}); if (vicino) m.defines = { SFRANGIA: 1 };
     m.onBeforeCompile = (sh) => {
@@ -187,8 +210,8 @@ export function materialiAlberi(M) {
 }
 let _g = null;
 function geometria() {
-  if (_g) return _g; const n = (NV + NL) * 3, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p[i * 3] = i;
-  _g = new THREE.BufferGeometry(); _g.setAttribute('position', new THREE.BufferAttribute(p, 3)); _g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); _g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 7, 0), 8); _g.boundingBox = new THREE.Box3(new THREE.Vector3(-4.5, 0, -4.5), new THREE.Vector3(4.5, 14.5, 4.5)); return _g;
+  if (_g) return _g; const q = dati().v + dati().l, n = q * 4, p = new Float32Array(n * 3), I = new Uint16Array(q * 6); for (let i = 0; i < n; i++) p[i * 3] = i; for (let i = 0; i < q; i++) I.set([0, 1, 2, 2, 1, 3].map((k) => i * 4 + k), i * 6);
+  _g = new THREE.BufferGeometry(); _g.setIndex(new THREE.BufferAttribute(I, 1)); _g.setAttribute('position', new THREE.BufferAttribute(p, 3)); _g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); _g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 7, 0), 8); _g.boundingBox = new THREE.Box3(new THREE.Vector3(-4.5, 0, -4.5), new THREE.Vector3(4.5, 14.5, 4.5)); return _g;
 }
 
 // ---------------------------------------------------------------- nel riquadro
@@ -198,6 +221,11 @@ export const chiaro = (x, z) => 0.86 + 0.28 * quota(x * 3.7 + z * 1.3), caldo = 
 export function forma(o, x, z, ty, s) {
   const a = 0.93 + 0.14 * quota(x * 5.1 + z * 2.9), b = 0.93 + 0.14 * quota(z * 4.3 - x * 1.9), h = ty === PERO && s > 1.15 ? 1.15 + (s - 1.15) * 0.3 : s, k = SPECIE[ty] && SPECIE[ty][3] && ty !== CIPRESSO ? 0.05 : 0;
   o.scale.set(s * a, h * alto(x), s * b); o.rotation.set((quota(x * 9.7 + z) - 0.5) * k, (x * 13.1 + z) % 6.28, (quota(z * 8.3 - x) - 0.5) * k);
+}
+// che tratto di indici si disegna: la forma del momento, e la leggera nell'ombra, fin dove arriva la specie più ricca del gruppo (C: i colori, con le specie)
+function tratti(m, C) {
+  const D = dati(), u = m.userData; let a = 0, b = 0; for (let i = 0; i < C.length; i += 3) { a = Math.max(a, D.n[C[i]][0]); b = Math.max(b, D.n[C[i]][1]); }
+  m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(D.v * 6, b * 6); m.onBeforeRender = (r, s, c, g) => u.vicino ? g.setDrawRange(0, a * 6) : g.setDrawRange(D.v * 6, b * 6);
 }
 // una mesh per quarto di riquadro (o per tutto, se gli alberi sono pochi); urti col tronco e abbattimento come sempre (brk di js/world.js)
 export function piantaAlberi(W, t, d, group, brk) {
@@ -211,8 +239,7 @@ export function piantaAlberi(W, t, d, group, brk) {
       if (S[3]) { const b = tr._b = brk(t, 'topple', S[4], 0, S[1] * 0.72 * s); t.coll.push(tr._c = { c: [x, z, S[3] * s], b, y0: g }); b.parts.push([m, k]); b.p0 = o.position.clone(); b.q0 = o.quaternion.clone(); b.s0 = o.scale.clone(); }
     });
     m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.boundingSphere.radius += 15;   // gli alberi abbattuti possono scivolare fuori
-    m.onBeforeRender = (r, s, c, g) => g.setDrawRange(u.vicino ? 0 : NV * 3, (u.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3);
-    group.add(m); t.alb.push(m);
+    tratti(m, C); group.add(m); t.alb.push(m);
   }
 }
 // cespugli e siepi dei luoghi simbolo (js/luoghi.js, S.pianta): stessi modelli e stessa mesh degli alberi, una sola per riquadro
@@ -221,7 +248,7 @@ export function piantaVerde(W, t, V, group) {
   if (!V || !V.length) return; const o = new THREE.Object3D(), m = new THREE.InstancedMesh(gemella(geometria()), W.M.tree, V.length), C = new Float32Array(V.length * 3), u = m.userData, R = u.r = [1e9, 1e9, -1e9, -1e9]; m.name = 'alberi'; u.vicino = false;
   V.forEach(([ty, x, z, y, sx, sy, sz, a = (x * 13.1 + z) % 6.28, l = chiaro(x, z)], k) => { R[0] = Math.min(R[0], x); R[1] = Math.min(R[1], z); R[2] = Math.max(R[2], x); R[3] = Math.max(R[3], z); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, a, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); C[k * 3] = ty; C[k * 3 + 1] = l; C[k * 3 + 2] = caldo(x, z); });
   m.instanceColor = new THREE.InstancedBufferAttribute(C, 3); m.customDepthMaterial = W.M.treeO; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere();
-  m.onBeforeRender = (r, s, c, g) => g.setDrawRange(u.vicino ? 0 : NV * 3, (u.vicino ? NV : NL) * 3); m.onBeforeShadow = (r, ob, c, sc, g) => g.setDrawRange(NV * 3, NL * 3); group.add(m); (t.alb || (t.alb = [])).push(m);
+  tratti(m, C); group.add(m); (t.alb || (t.alb = [])).push(m);
 }
 // forma ricca nei gruppi entro R metri dalla camera, leggera negli altri
 export function alberiLod(W, x, z) {
@@ -241,8 +268,8 @@ export function chiomaDi(s) {
 // (gt71) l'albero ricco com'è disegnato da vicino, a triangoli sciolti: ci si urta davvero (js/contatto.js). K: 0 legno, 1 foglie
 const _T = [];
 export function formaAlbero(s) {
-  if (_T[s]) return _T[s]; const A = dati().t.image.data, P = [], K = []; let r = 0, y1 = 0;
-  for (let i = 0; i < NV; i++) { const o = (s * (NV + NL) + i) * 36, q = [0, 12, 24].map((e) => [A[o + e], A[o + e + 1], A[o + e + 2]]); if (q[0].join() === q[1].join()) continue; P.push(...q.flat()); K.push(A[o + 3] > 0.5 ? 1 : 0); for (const v of q) { r = Math.max(r, Math.hypot(v[0], v[2])); y1 = Math.max(y1, v[1]); } }
+  if (_T[s]) return _T[s]; const D = dati(), A = D.t.image.data, P = [], K = []; let r = 0, y1 = 0;
+  for (let i = 0; i < D.n[s][0] * 2; i++) { const o = (s * (D.v + D.l) + (i >> 1)) * 48, q = (i % 2 ? [24, 12, 36] : [0, 12, 24]).map((e) => [A[o + e], A[o + e + 1], A[o + e + 2]]); if (q[0].join() === q[2].join()) continue; P.push(...q.flat()); K.push(A[o + 3] > 0.5 ? 1 : 0); for (const v of q) { r = Math.max(r, Math.hypot(v[0], v[2])); y1 = Math.max(y1, v[1]); } }
   return (_T[s] = { P: new Float32Array(P), K: new Uint8Array(K), n: K.length, r, y1 });
 }
 export const contaTriangoli = () => dati().conta;
