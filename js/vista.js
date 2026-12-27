@@ -14,7 +14,7 @@ export class Vista {
   constructor(renderer, scene, camera, world, sun) {
     Object.assign(this, { r: renderer, s: scene, c: camera, w: world, sun }); this.on = false; this.F = new THREE.Frustum(); this.FS = sun.shadow.getFrustum(); this.O = new Float32Array(COL * NG); this.via = { vista: 0, ombre: 0, ms: 0 };
     this.px = new Float32Array(COL * 6);   // per colonna, i due mezzi pezzi di muro in attesa dell'altra metà: chi finisce qui e chi comincia qui (punto, inverso della distanza, pendenza)
-    this.X = new Float32Array(256); this.Z = new Float32Array(256); this.fermo = []; this.qui = [1e9, 0]; this.suolo = 0; this.orizz = true;
+    this.X = new Float32Array(256); this.Z = new Float32Array(256); this.fermo = []; this.qui = [1e9, 0]; this.suolo = 0; this.orizz = true; this.giro = 0;
     world.sosta.vista = this; const io = this; THREE.Frustum.prototype.intersectsObject = function (o) { return intero.call(this, o) && (!io.on || (this === io.FS ? io.ombra(o) : io.vede(o))); };
   }
   // al posto di renderer.render(scene, camera); si: false per disegnare tutto (foto)
@@ -28,7 +28,7 @@ export class Vista {
     const c = this.c, v = this.via, t0 = performance.now(); v.vista = v.ombre = 0; this.resta = BASTA; c.updateMatrixWorld(); this.F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     if (this.ombre) { const q = this.sun.target.position, S0 = this.sun.position; Lu.copy(q).sub(S0).normalize(); if (Math.hypot(q.x - this.qui[0], q.z - this.qui[1]) > 30) this.basso(q); }
     const E = c.matrixWorld.elements, P = c.projectionMatrix.elements, f = this.fermo; let uguale = f.cambi === this.w.cambi && !this.manca; for (let i = 0; i < 16; i++) { if (f[i] !== E[i] || f[i + 16] !== P[i]) uguale = false; f[i] = E[i]; f[i + 16] = P[i]; } f.cambi = this.w.cambi;
-    if (!uguale) this.orizzonte(); if (this.traffico) this.traffico.semafori(this, this.ombre ? this.sun.target.position : null); v.ms = performance.now() - t0;
+    if (!uguale) { this.giro++; this.orizzonte(); } if (this.traffico) this.traffico.semafori(this, this.ombre ? this.sun.target.position : null); v.ms = performance.now() - t0;
   }
   // il terreno più basso dove possono cadere le ombre: la loro mappa arriva a 200 m dal centro lungo la luce (js/main.js)
   basso(q) { this.qui = [q.x, q.z]; let m = Math.min(q.y, this.c.position.y) - 8; for (let x = -230; x <= 230; x += 23) for (let z = -230; z <= 230; z += 23) { const y = this.w.groundAt(q.x + x, q.z + z); if (y < m) m = y; } this.suolo = m - 6; }

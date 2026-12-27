@@ -13,7 +13,7 @@ const _p = new THREE.Vector3(), _d = new THREE.Quaternion(), _f = new THREE.Frus
 class Forma {
   constructor(sosta, v) { this.sosta = sosta; this.v = v; this.k = loKey(v); this.L = []; this.W = []; this.nv = this.u = 0; this.m = null; this.instanceMatrix = {}; }
   getMatrixAt(c, m) { m.copy(c._m); }
-  setMatrixAt(c, m) { if (!c._m) c._m = new THREE.Matrix4(); c._m.copy(m); c._volata = true; const i = c._i; if (this.W[i] === c) { this.m.setMatrixAt(i, c._m); this.manda(this.m.instanceMatrix, i, i); } }   // abbattuta: vola via
+  setMatrixAt(c, m) { if (!c._m) c._m = new THREE.Matrix4(); c._m.copy(m); c._volata = true; this.sosta.giro = -1; const i = c._i; if (this.W[i] === c) { this.m.setMatrixAt(i, c._m); this.manda(this.m.instanceMatrix, i, i); } }   // abbattuta: vola via
   manda(q, a, b) { q.addUpdateRange(a * q.itemSize, (b - a + 1) * q.itemSize); q.needsUpdate = true; }
   via() { if (this.m) { this.sosta.scene.remove(this.m); viaGemella(this.m.geometry); this.m.dispose(); this.m = null; } this.W.length = 0; }
   scrivi() {
@@ -25,12 +25,12 @@ class Forma {
 }
 export class Sosta {
   constructor(scene, tiles) {
-    this.scene = scene; this.tiles = tiles; this.F = new Map(); this.vecchia = true; this.n = 0; this.q = new THREE.Vector3(1e9, 0, 0); this.dq = new THREE.Quaternion(); this.e = new Float64Array(16);
-    scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => this.conta(false);   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
+    this.scene = scene; this.tiles = tiles; this.F = new Map(); this.vecchia = true; this.tutte = false; this.giro = -1; this.n = 0; this.q = new THREE.Vector3(1e9, 0, 0); this.dq = new THREE.Quaternion(); this.e = new Float64Array(16);
+    scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => { if (this.tutte) { this.giro = -1; this.conta(false); } };   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
   }
   forma(v) { const k = loKey(v); let f = this.F.get(k); if (!f) this.F.set(k, f = new Forma(this, v)); return f; }
-  conta(tutte) { const V = !tutte && this.vista && this.vista.on ? this.vista : null; for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : f.nv; f.m.count = n; f.m.visible = n > 0 && (!V || this.siVede(f, n, V)); } }
-  // il margine di scegli non sa dei palazzi (js/vista.js, l'orizzonte): se coprono tutte le auto di una forma non la si disegna. Si comincia da quella che si vedeva l'ultima volta
+  conta(tutte) { const V = !tutte && this.vista && this.vista.on ? this.vista : null, g = V ? V.giro : -1; if (V && g === this.giro) return; this.giro = g; this.tutte = tutte; for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : f.nv; f.m.count = n; f.m.visible = n > 0 && (!V || this.siVede(f, n, V)); } }
+  // il margine di scegli non sa dei palazzi (js/vista.js, l'orizzonte): se coprono tutte le auto di una forma non la si disegna. Si comincia da quella che si vedeva l'ultima volta; finché l'orizzonte non cambia vale il conto di prima (giro)
   siVede(f, n, V) {
     const vede = (c) => { if (c._volata) return true; const x = c[0], y = c._y, z = c[1], r = VEHICLES[c._v].L / 2 + 0.7; return V.inVista(c._bx || (c._bx = Float32Array.of(x - r, y - 1.5, z - r, x + r, y + 4, z + r))); };
     if (f.u < n && vede(f.L[f.u])) return true; for (let i = 0; i < n; i++) if (vede(f.L[i])) { f.u = i; return true; } return false;
@@ -46,11 +46,12 @@ export class Sosta {
   }
   // chi c'è: i posti di prima restano dove sono, chi se n'è andato lascia il suo all'ultimo
   elenco() {
-    this.vecchia = false; this.q.x = 1e9; const n = ++this.n; for (const f of this.F.values()) f.N = [];
+    this.vecchia = false; this.giro = -1; this.q.x = 1e9; const n = ++this.n; for (const f of this.F.values()) f.N = [];
     for (const t of this.tiles.values()) if (t.ready && t.cars) for (const S of t.cars) for (const c of S.lontane) { c._n0 = n; if (!c._m) { _o.position.set(c[0], c._y, c[1]); _o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); _o.updateMatrix(); c._m = _o.matrix.clone(); } S.f.N.push(c); }
     for (const f of this.F.values()) { const L = f.L; for (let i = 0; i < L.length; i++) if (L[i]._n0 !== n) { const u = L.pop(); if (i < L.length) L[i--] = u; } const gia = new Set(L); for (const c of f.N) if (!gia.has(c)) L.push(c); f.N = null; }
   }
   scegli(cam) {
+    this.giro = -1;
     const P = _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes, q = this.q;
     for (const f of this.F.values()) {
       const L = f.L; if (!L.length) { f.nv = 0; f.scrivi(); continue; } const g = vehLo(f.v)[0].geo; if (!g.boundingSphere) g.computeBoundingSphere(); const r = g.boundingSphere.radius, alto = r < 2.7;   // quelle piccole da molto in alto non si vedono (js/quota.js)
