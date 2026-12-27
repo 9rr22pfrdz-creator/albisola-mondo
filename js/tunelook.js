@@ -135,6 +135,7 @@ export const LOOK_MATS = [FINE, PIPE];
 export function applyLook(M, t0, H = null) {
   const v = VEHICLES[M.veh], G = M.group, t = cleanTune(t0, v), K = G.userData.look || (G.userData.look = {}), P = v.hero ? HERO : v.P;
   M.rideY = 0; if (v.bici || v.boat || v.plane) return;
+  if (G.corpo) G.corpo.via();   // (gt74) i pezzi tornano ognuno per conto suo: si riuniscono da soli (js/corpo.js)
   // altezza (e ruote un filo più in fuori quando è bassa)
   const dis = !v.hero && !v.two && autoDi(P), at = dis ? attDi(v) : null;   // forma disegnata: ha i suoi punti di attacco
   let dy = t.alt ? assettoDi(v, t.altS) : 0; if (dy < 0 && !dis && !v.two && !v.hero) dy = Math.min(0, Math.max(dy, 0.06 - P.y0));   // almeno sei centimetri da terra (quelle disegnate ci pensano da sé)

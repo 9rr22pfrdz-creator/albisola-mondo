@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { World, makeTextures, makeMaterials } from './world.js?v=gt73';
 import { Car, DRIVE, polyPush as polyPushLocal } from './car.js?v=gt73';
 import { CarAudio } from './audio.js?v=gt73';
-import { playerCar, setCarLevel, rifaiRiflessi, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE } from './models.js?v=gt73';
+import { playerCar, setCarLevel, rifaiRiflessi, freeCarMat, carMaterial, GLASS, GLASS_AEREI, GLASS_B, LENTE, FACCE } from './models.js?v=gt73';
 import { Glass } from './glass.js?v=gt73';
 import { VEHICLES, VEH, specOf, driveModel, driveGeo, driveGeoA, haDrive, vicinaA, vehTraffic, vehicleColor, BOAT_VEH, warmTasks, warmTraffico } from './vehicles.js?v=gt73';
 import { Sgommate } from './sgommate.js?v=gt73';   // segni e fumo delle gomme (gt63)
@@ -17,11 +17,12 @@ import { Mare } from './mare.js?v=gt73';
 import { Traffic } from './traffic.js?v=gt73';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt73';
 import { ballo, Spinta } from './urti.js?v=gt73'; import { molle } from './molle.js?v=gt73';   // quanto è rigida la scocca (gt72)
-import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti } from './damage.js?v=gt73';
+import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti, comune } from './damage.js?v=gt73';
 import { Provini, campione } from './provini.js?v=gt73';
 import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt73'; import { Cappotto } from './cappotto.js?v=gt73';
 import { Mappe3D } from './mappe3d.js?v=gt73'; import { Mappone } from './mappone.js?v=gt73';
 import { tipo, bollo, LATO, Posa } from './simboli.js?v=gt73'; import { Scalda } from './scalda.js?v=gt73'; import * as LAV from './lavori.js?v=gt73';
+import { Corpo, passoCorpi, CARICA } from './corpo.js?v=gt73';
 import { passoUniti } from './uniti.js?v=gt73';   // il tempo del fotogramma e i lavori a tappe (gt67)
 import { FX, Flames } from './fx.js?v=gt73';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, euro, fmtTime, Help, Banner } from './hud.js?v=gt73';
@@ -283,6 +284,7 @@ function vehBase(veh, color, D0) {
     night: (k) => { HEROCAR.lights.on = k; HEROCAR.lights.head.color.setScalar(0.55 + 2.2 * k); } };
   const D = D0 || driveModel(veh, color);
   if (v.volo) return Velivoli.vesti({ group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg }, D);   // (gt59 velivoli)
+  if (!v.boat && !v.plane && !(D.group.corpo && D.group.corpo.vernice === D.mat)) new Corpo(D.group, D.mat);   // (gt74) i pezzi fermi si disegnano insieme
   return { group: D.group, wheels: D.wheels, veh, color, mat: D.mat, dmg: D.dmg, ala: D.ala, dis: D.dis, bozza: D.bozza, two: !!v.two, crank: D.crank, eye: v.boat || v.plane ? [HELM[v.P.k].z + 0.2, HELM[v.P.k].seat + 0.72] : v.bici ? [seatOf(veh).z + 0.2, 1.62] : v.two ? [-0.12, (v.P.k === 'enduro' ? 1.0 : 0.9) + 0.75] : [v.L / 2 - v.P.dA - 0.04, Math.max(v.P.hb, v.P.hh) + 0.2], lamps: (brk) => { D.u.uLamp.value.y = brk ? 2.6 : 0.3 + 0.8 * D.u.uLamp.value.x / 2.4; }, night: (k) => { D.u.uLamp.value.x = 2.4 * k; }, siren: (ph) => { D.u.uLamp.value.z = ph; } };
 }
 const REG0 = G.veh && G.veh[2] ? G.garage.find((e) => e.id === G.veh[2] && e.k === G.veh[0]) : null;
@@ -941,6 +943,7 @@ const diForma = (mod) => VEHICLES.filter((v) => v.P.mod === mod && autoDi(v.P));
 quandoGuidata((mod) => { for (const v of diForma(mod)) if (haGuidata(v.P)) LAV.metti(() => driveGeoA(v.i), 1, 'g' + v.i); });
 // (gt67) pronta al primo urto: il modello di chi sta vicino si monta una volta a vuoto e la sua scocca si taglia nei pezzi dei danni, a tappe.
 // Farlo al momento del botto erano 60-90 ms tutti in un fotogramma
+CARICA.f = (k, a) => { comune(a); SCALDA.metti({ attributes: { [k]: a } }, true); };
 const SCALDA = new Scalda(scene), PRONTE = new Set(), montata = (k) => PRONTE.has(k) && haDrive(k) && danniPronti(k);
 function* monta(k) {
   yield* driveGeoA(k); yield;
@@ -1994,6 +1997,7 @@ const postoProva = () => campione(new THREE.MeshLambertMaterial({ map: world.M.d
 function autoProva() {
   const cm = carMaterial(), W = new THREE.Group(), V = 'position:f3 normal:f3 pm:f1'; for (const m of [GLASS, GLASS_AEREI, LENTE, DMG_MATS[5]]) W.add(campione(m, V, 'r')); W.add(campione(cm, V + ' color:f3', 'rc')); W.add(campione(GLASS_B, V, 'r', 3));   // 3: la mesh comune dei vetri vicini (js/glass.js), che finché non passa un'auto è vuota (gt72)
   for (const o of ['', 'c']) W.add(campione(cm, V + ' color:f3 buio:f1', o)); for (const m of [LENTE, DMG_MATS[5]]) W.add(campione(m, V + ' color:f3 buio:f1'));
+  for (const o of ['', ' colpo:f4']) { const U = V + ' color:f3 buio:f1 suo:s4' + o; W.add(campione(cm, U, 'c')); for (const m of [...FACCE.get(GLASS), LENTE, ...DMG_MATS.slice(1)]) W.add(campione(m, U)); }   // (gt74) i pezzi riuniti (js/corpo.js)
   for (const m of [DMG_MATS[2], DMG_MATS[3], DMG_MATS[4]]) W.add(campione(m, 'position:f3 normal:f3'));   // quello che si vede sotto un pezzo staccato
   for (const m of [new THREE.MeshLambertMaterial(), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })]) for (const o of ['', 'c', 'rc']) W.add(campione(m, 'position:f3 normal:f3 uv:f2', o));   // scatole e cilindri: armi, casse, soldi
   freeCarMat(cm); return W;   // la vernice va in riserva: il suo shader resta vivo
@@ -3233,8 +3237,8 @@ function frame(now) {
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
-  else if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
+  else if (INT.shown) { lampUpdate(camera, INT.lamps); passoCorpi(); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
+  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
   if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra(!ST.paused, DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
