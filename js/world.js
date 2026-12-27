@@ -108,7 +108,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       #else
       ${GSUOLI}${GLSL_MAPPA}
       #endif`)
-      .replace('#include <color_fragment>', `
+      .replace('#include <color_fragment>', `${/[?&]terreno=vecchio\b/.test(location.search) ? '\n      #define TERRENO_VECCHIO' : ''}
       #ifdef LONTANO   // 2,5 m per pixel invece di 0,4: bordi più morbidi
       #define SOGLIA 0.2
       #else
@@ -119,6 +119,7 @@ export function makeMaterials(T, atlas, atlasTint) {
       #ifdef LONTANO   // (gt60) il mondo lontano (js/lontano.js) passa di qui con gli stessi colori: il fondo viene da un'immagine
       vec3 vColor = texture2D(tBase, vSuv).rgb;
       #endif
+      #ifdef TERRENO_VECCHIO   // tutti gli strati in ogni punto, come fino alla gt73: solo con ?terreno=vecchio nell'indirizzo, per confrontare i tempi
       vec3 base = vColor * (0.82 + 0.36 * texture2D(tGround, w * 0.11).r) * (0.9 + 0.2 * texture2D(tGround, w * 0.013).g);
       base *= 1.0 - 0.34 * (1.0 - smoothstep(0.1, 0.42, vWp.y)) * smoothstep(-1.6, -0.2, vWp.y);   // bagnasciuga: sabbia bagnata a pelo d'acqua (gt59)
       // asfalto e pavimentazione: distanza con segno dal bordo (0.5 = bordo, 1.2 m per parte). La soglia larga un
@@ -156,6 +157,57 @@ export function makeMaterials(T, atlas, atlasTint) {
       // lastricato: sotto asfalto e pavimentazione il canale B a zero vuol dire cubetti di porfido
       float st = di * max(a, p);
       if (st > 0.01) c = mix(c, texture2D(tSett, w * 0.390625).rgb * (1.0 - edge * 0.12), st);
+      #else
+      // asfalto e pavimentazione: distanza con segno dal bordo (0.5 = bordo, 1.2 m per parte). La soglia larga un
+      // pixel dello schermo dà un bordo netto da vicino e pulito da lontano.
+      float fa = clamp(fwidth(sp.r) * 0.75, SOGLIA, 0.5), fp = clamp(fwidth(sp.g) * 0.75, SOGLIA, 0.5);
+      float a = smoothstep(0.5 - fa, 0.5 + fa, sp.r);
+      float p = smoothstep(0.5 - fp, 0.5 + fp, sp.g);
+      float gr = smoothstep(0.81, 0.925, sp.b);         // B: 0.5 niente, verso 1 prato, verso 0 sterrato
+      float di = 1.0 - smoothstep(0.06, 0.27, sp.b);
+      float edge = a * (1.0 - smoothstep(0.5, 0.62 + fa, sp.r));   // sporco lungo il bordo dell'asfalto, 30 cm verso l'interno
+      #ifdef LONTANO
+      gr = smoothstep(0.6, 0.9, sp.b) * (1.0 - smoothstep(0.2, 0.5, sp.g)); di = 1.0 - smoothstep(0.1, 0.4, sp.b); edge = 0.0;
+      #endif
+      float st = di * max(a, p);   // lastricato: sotto asfalto e pavimentazione il canale B a zero vuol dire cubetti di porfido
+      // (gt74) ogni strato si legge solo dove si vede. Dentro un ramo la scheda non sa più quanto è fitta la trama: glielo dicono i gradienti di w, calcolati una
+      // volta sola qui. Su certe schede quelle letture costano di più, quindi l'asfalto, che è quasi sempre il più esteso, si legge prima dei rami: gliene resta una
+      vec2 wdx = dFdx(w), wdy = dFdy(w); vec3 c = vec3(0.0);
+      #define TRAMA(t, k) textureGrad(t, w * k, wdx * k, wdy * k)
+      #ifndef LONTANO
+      vec3 asph = texture2D(tAsph, w * 0.17).rgb * 0.92;
+      #endif
+      if (a < 1.0 && st < 1.0) {
+        if (p < 1.0) {
+          if (gr < 1.0 && di < 1.0) {
+            c = vColor * (0.82 + 0.36 * TRAMA(tGround, 0.11).r) * (0.9 + 0.2 * TRAMA(tGround, 0.013).g);
+            c *= 1.0 - 0.34 * (1.0 - smoothstep(0.1, 0.42, vWp.y)) * smoothstep(-1.6, -0.2, vWp.y);   // bagnasciuga: sabbia bagnata a pelo d'acqua (gt59)
+          }
+          if (di > 0.0) c = mix(c, vec3(0.56, 0.48, 0.36) * (0.8 + 0.4 * TRAMA(tGround, 0.21).r), di);
+          if (gr > 0.0) c = mix(c, vec3(0.2, 0.285, 0.105) * (0.75 + 0.5 * TRAMA(tGrass, 0.3).r), gr);   // (gt62) verde prato: prima era un menta chiaro che faceva chiazze stagliate sui campi
+        }
+        if (p > 0.0) {
+          #ifdef LONTANO
+          // (gt62) sotto la pavimentazione B dice la tinta media dei materiali (tools/lontano.py, LIVM): ardesia, asfalto, pietra grigia, arancioni, rossi
+          const vec3 PAVL[5] = vec3[5](vec3(0.14, 0.156, 0.176), vec3(0.235, 0.236, 0.245), vec3(0.362, 0.358, 0.325), vec3(0.295, 0.145, 0.1), vec3(0.212, 0.106, 0.083));
+          float lp = clamp((sp.b - 0.5) * 8.0, 0.0, 3.999); int il = int(lp); vec3 pave = mix(PAVL[il], PAVL[il + 1], fract(lp)) * TRAMA(tPave, 0.42).g * 2.63;
+          #else   // (gt62) il materiale di quel pezzo di marciapiede o di piazza
+          vec2 mt = matAt(vSuv); vec3 pave = lastrico(w, wdx, wdy, mt.x, mt.y, sp.g > 0.998 ? 9.0 : (sp.g - 0.5) * 2.4);
+          #endif
+          c = mix(c, pave, p); c = mix(c, pave * 1.15, p * (1.0 - smoothstep(0.56, 0.56 + 2.0 * fp, sp.g)) * (1.0 - a) * 0.6);   // cordolo: 15 cm chiari lungo il bordo
+        }
+      }
+      if (a > 0.0 && st < 1.0) {
+        #ifdef LONTANO
+        vec3 asph = TRAMA(tAsph, 0.17).rgb * 0.92;
+        #else   // rappezzi e crepe larghi, a zone, che da lontano spariscono
+        vec4 q14 = trama4(w, wdx, wdy, 14); vec2 on = sin(w * vec2(0.041, 0.037) + 1.7 * sin(w.yx * vec2(0.029, 0.023)));
+        asph *= (0.42 + 1.16 * q14.r) * (1.0 + 0.035 * on.x * on.y + 0.03 * sin(w.x * 0.21 + 2.0 * sin(w.y * 0.17))) * mix(1.0, 0.42 + 1.16 * q14.g, smoothstep(0.0, 0.25, on.x)) * (1.0 - 0.5 * q14.a * smoothstep(-0.1, 0.5, on.y));
+        #endif
+        c = mix(c, asph, a) * (1.0 - edge * 0.16);
+      }
+      if (st > 0.01) c = mix(c, texture2D(tSett, w * 0.390625).rgb * (1.0 - edge * 0.12), st);
+      #endif
       diffuseColor.rgb *= c;`);
   };
   M.terrainBase.customProgramCacheKey = () => 'terrain4b';
