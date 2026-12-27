@@ -132,6 +132,40 @@ export const LAMPS = { n: 0, P: null, Q: null };
 // (gt67) una luce spenta (gli scoppi quasi sempre, i fari di giorno) non si calcola: colore nero, conto saltato per ogni punto dello schermo. Il risultato
 // è lo stesso, erano fra il 12 e il 18% delle operazioni. Toglierla dalla scena costerebbe di più: tutti gli shader si rifarebbero
 { const C = THREE.ShaderChunk; for (const [k, l] of [['getPointLightInfo', 'pointLight'], ['getSpotLightInfo', 'spotLight']]) { const a = C.lights_fragment_begin; C.lights_fragment_begin = a.replace(new RegExp(k + '\\([\\s\\S]*?RE_Direct\\([^;]*;'), (t) => `if ( ${l}.color != vec3( 0.0 ) ) {\n\t\t${t}\n\t\t}`); if (a === C.lights_fragment_begin) console.error('luci spente: three.js è cambiato'); } }
+// (gt74) Ombra del sole. Il confronto e la sfumatura li fa la scheda grafica (sampler2DShadow, filtro lineare): quattro letture al posto delle sedici di
+// PCFSoftShadowMap, con gli stessi pesi per ogni punto. E una faccia girata dall'altra parte non prende sole: né ombra né luce diretta da calcolare
+const SOLE = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType); SOLE.compareFunction = THREE.LessEqualCompare; SOLE.minFilter = SOLE.magFilter = THREE.LinearFilter;
+{
+  const C = THREE.ShaderChunk, cambia = (k, a, b) => { const t = C[k].replace(a, b); if (t === C[k]) console.error('ombra del sole: three.js è cambiato', k); C[k] = t; };
+  for (const k of ['lambert', 'phong', 'standard', 'physical', 'toon']) THREE.ShaderLib[k].uniforms.uSole = { value: [SOLE] };   // in un elenco: ogni materiale copia l'elenco, la trama resta una
+  for (const k of ['lights_fragment_begin', 'shadowmask_pars_fragment']) cambia(k, 'getShadow( directionalShadowMap[ i ], ', 'ombraSole( ');
+  cambia('lights_fragment_begin', /(getDirectionalLightInfo\([^;]*;)([\s\S]*?RE_Direct\([^;]*;)/, `$1
+		float versoSole = dot( geometryNormal, directLight.direction );
+		#ifdef USE_CLEARCOAT
+		versoSole = max( versoSole, dot( geometryClearcoatNormal, directLight.direction ) );
+		#endif
+		if ( versoSole > 0.0 ) {$2
+		}`);
+  // l'ombra arriva a 70 m: negli ultimi 10 si spegne piano invece di finire su una riga netta che corre davanti all'auto
+  cambia('shadowmap_pars_fragment', 'vec2 cubeToUV(', `#if NUM_DIR_LIGHT_SHADOWS > 0
+	uniform highp sampler2DShadow uSole[ 1 ];
+	float ombraSole( vec2 lato, float forza, float scarto, float raggio, vec4 q ) {
+		vec3 c = q.xyz / q.w; c.z += scarto; vec2 orlo = min( c.xy, 1.0 - c.xy ); float o = min( orlo.x, orlo.y );
+		if ( o < 0.0 || c.z > 1.0 ) return 1.0;
+		vec2 k = c.xy * lato + 0.5, f = fract( k ), w0 = 2.0 - f, w1 = 1.0 + f, b0 = ( floor( k ) - 1.5 + 1.0 / w0 ) / lato, b1 = ( floor( k ) + 0.5 + f / w1 ) / lato;
+		float luce = ( texture( uSole[ 0 ], vec3( b0, c.z ) ) * w0.x * w0.y + texture( uSole[ 0 ], vec3( b1.x, b0.y, c.z ) ) * w1.x * w0.y
+			+ texture( uSole[ 0 ], vec3( b0.x, b1.y, c.z ) ) * w0.x * w1.y + texture( uSole[ 0 ], vec3( b1, c.z ) ) * w1.x * w1.y ) / 9.0;
+		return mix( 1.0, luce, forza * smoothstep( 0.0, 0.14, o ) );
+	}
+	#endif
+	vec2 cubeToUV(`);
+}
+// la tela dell'ombra, n quadretti per lato (si può richiamare per cambiarla). Il colore non lo legge nessuno: un canale solo, un quarto dei dati da scrivere
+export function telaOmbra(sun, n) {
+  const s = sun.shadow; if (s.map) { SOLE.dispose(); s.map.dispose(); }
+  s.mapSize.set(n, n); SOLE.image.width = SOLE.image.height = n; s.camera.updateProjectionMatrix(); s.needsUpdate = true;
+  s.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: SOLE });
+}
 export function lampSetup(n) {
   if (LAMPS.n || !(n > 0)) return;
   LAMPS.n = n; LAMPS.P = new Float32Array(n * 4); LAMPS.Q = new Float32Array(n * 4);

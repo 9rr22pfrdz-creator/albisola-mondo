@@ -46,7 +46,7 @@ import { Arms, ARMS, ICON, ORDER } from './weapons.js?v=gt73';
 import { Explosives } from './explosives.js?v=gt73';
 import { loadSignFonts } from './signs.js?v=gt73';
 import { Campi } from './campo.js?v=gt73';   // (gt59 campo)
-import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS } from './daynight.js?v=gt73';
+import { DN, dnUpdate, dnClock, dnMaterials, lightMaterial, MACCHIE, lampSetup, lampUpdate, LAMPS, telaOmbra } from './daynight.js?v=gt73';
 import { Mechanic, serviceView, roomPlan, roomToWorld } from './workshop.js?v=gt73';
 import { garLocal, WT as GWT } from './garages.js?v=gt73';
 import { Interior } from './interior.js?v=gt73';
@@ -160,8 +160,9 @@ const sun = new THREE.DirectionalLight('#fff1dc', 2.6);
 const SUN_DIR = new THREE.Vector3(-0.55, 0.62, 0.56).normalize();
 sun.castShadow = renderer.shadowMap.enabled;
 if (sun.castShadow) {
-  sun.shadow.mapSize.set(QUAL.shadow, QUAL.shadow); const S = 70;
+  const S = 70;
   Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 400 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06;   // (gt60) prima l'ombra partiva a 30 cm dalle ruote: l'auto sembrava sospesa
+  telaOmbra(sun, QUAL.shadow);
 }
 scene.add(sun, sun.target);
 // fari dell'auto del giocatore: un fascio vero (illumina strada, muri, auto); con la qualità bassa solo la macchia a terra
