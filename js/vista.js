@@ -18,7 +18,7 @@ export class Vista {
     const o = this.sun.shadow; if (!si) return this.r.render(this.s, this.c);
     // in quota la mappa delle ombre resta com'è (js/quota.js): l'ultima si fa intera, che poi la camera gira
     this.ombre = this.sun.castShadow && o.autoUpdate; if (!this.ombre && this.primaO) o.needsUpdate = true; this.primaO = this.ombre;
-    this.on = true; try { this.prepara(); this.r.render(this.s, this.c); } finally { this.on = false; if (this.traffico) this.traffico.semafori(null); }
+    this.on = true; try { this.prepara(); this.r.render(this.s, this.c); } finally { this.on = false; if (this.traffico) this.traffico.semafori(null); this.w.fac.tutti(); }
   }
   prepara() {
     const c = this.c, v = this.via, t0 = performance.now(); v.vista = v.ombre = 0; this.resta = BASTA; c.updateMatrixWorld(); this.F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
@@ -57,14 +57,15 @@ export class Vista {
     const P = this.F.planes, t = Math.min(400, Math.max(0, b[4] - this.suolo) / Math.max(1e-3, -Lu.y)), x = Lu.x * t, y = Lu.y * t, z = Lu.z * t;
     for (let i = 0; i < 6; i++) if (Vista.fuori(P[i], b) && Vista.fuori(P[i], b, x, y, z)) return false; return true;
   }
+  // chi ha pezzi suoi da scegliere (balconi, js/facciate.js) lo fa da sé
   vede(o) {
-    const b = this.scatola(o); if (!b) return true; if (!this.inVista(b)) { this.via.vista++; return false; } const P = this.F.planes;
+    if (o.scegli) return o.scegli(this, false); const b = this.scatola(o); if (!b) return true; if (!this.inVista(b)) { this.via.vista++; return false; } const P = this.F.planes;
     const I = o._vis.i; if (!I) return true;   // poche cose sparse in un riquadro (auto in sosta, panchine, traffico): basta che se ne veda una
     for (let k = 0; k < I.length; k += 4) { const x = I[k], y = I[k + 1], z = I[k + 2], r = I[k + 3]; let i = 0; while (i < 6 && P[i].normal.x * x + P[i].normal.y * y + P[i].normal.z * z + P[i].constant > -r) i++; if (i === 6) return true; }
     this.via.vista++; return false;
   }
   ombra(o) {
-    if (!this.ombre) return true; const b = this.scatola(o); if (!b) return true; if (!this.faOmbra(b)) { this.via.ombre++; return false; } const P = this.F.planes;
+    if (!this.ombre) return true; if (o.scegli) return o.scegli(this, true); const b = this.scatola(o); if (!b) return true; if (!this.faOmbra(b)) { this.via.ombre++; return false; } const P = this.F.planes;
     const I = o._vis.i; if (!I) return true;
     for (let k = 0; k < I.length; k += 4) { const r = I[k + 3], t = Math.min(400, Math.max(0, I[k + 1] + r - this.suolo) / Math.max(1e-3, -Lu.y)); let i = 0; for (; i < 6; i++) { const n = P[i].normal, d = n.x * I[k] + n.y * I[k + 1] + n.z * I[k + 2] + P[i].constant; if (d <= -r && d + t * (n.x * Lu.x + n.y * Lu.y + n.z * Lu.z) <= -r) break; } if (i === 6) return true; }
     this.via.ombre++; return false;
