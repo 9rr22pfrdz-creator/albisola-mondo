@@ -32,3 +32,6 @@ function matrici() {
 }
 
 export function risparmi() { ombre(); matrici(); }
+
+// alla scheda grafica solo i primi n, quelli usati
+export function manda(a, n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }

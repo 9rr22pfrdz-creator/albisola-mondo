@@ -14,6 +14,7 @@ import { quota, speso } from './lavori.js?v=gt73';
 import { makeHero } from './foot.js?v=gt73';
 import { polyPush } from './car.js?v=gt73';
 import { GENTE, genteReady, Folla, Anima, lookPed, lookOutfit, placeScale } from './gente.js?v=gt73';
+import { manda } from './risparmi.js?v=gt73';
 import { Passi, PAV, BORDO, STR, ASF, CARR, TERRA, PRATO, SAB, VIET, CHIUSO, MURO, STRETTO } from './passi.js?v=gt73';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -122,7 +123,7 @@ export class Crowd {
     this.cashM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.26, 0.06, 0.15), new THREE.MeshLambertMaterial({ color: '#43a047', emissive: '#1b5e20' }), 24);
     this.bloodM = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2),
       new THREE.MeshLambertMaterial({ color: '#4a0707', transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 32);
-    for (const m of [this.cashM, this.bloodM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = m.matrixAutoUpdate = false; m.count = 0; scene.add(m); }
+    for (const m of [this.cashM, this.bloodM]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = m.matrixAutoUpdate = m.visible = false; m.count = 0; scene.add(m); }
     this.bloodM.renderOrder = 1; this.cashM.castShadow = true;
     this.fo = null; this.salti = this.nudi = 0; genteReady(() => this.modern());
   }
@@ -1009,7 +1010,7 @@ export class Crowd {
       const o = B[k]; let r = o.rm * (1 - Math.exp(-o.t / o.g)); if (o.t > o.life) r *= Math.max(0, 1 - (o.t - o.life) / 4);
       M.setMatrixAt(k, _m.compose(_p.set(o.x, o.y, o.z), o.q, _s.set(r * o.sx, 1, r / o.sx)));
     }
-    M.count = B.length; M.instanceMatrix.needsUpdate = true;
+    M.count = B.length; M.visible = B.length > 0; if (M.visible) manda(M.instanceMatrix, B.length);
   }
   // ---- soldi a terra: girano a mezz'aria finché qualcuno non ci passa sopra (a piedi o col veicolo)
   dropCash(x, y, z, v) { if (this.cash.length >= 24) this.cash.shift(); this.cash.push({ x, y: this.world.surfaceAt(x, z, y + 0.5), z, v, t: 0, a: Math.random() * 6.28 }); }
@@ -1027,7 +1028,7 @@ export class Crowd {
       const o = L[k]; _q.setFromAxisAngle(UP, o.a + o.t * 2.4);
       M.setMatrixAt(k, _m.compose(_p.set(o.x, o.y + 0.3 + 0.06 * Math.sin(o.t * 3), o.z), _q, _s.set(1, 1, 1)));
     }
-    M.count = L.length; M.instanceMatrix.needsUpdate = true;
+    M.count = L.length; M.visible = L.length > 0; if (M.visible) manda(M.instanceMatrix, L.length);
   }
 
   // ---- disegno: posa di ogni corpo e matrici dei pezzi
