@@ -308,7 +308,7 @@ function collNear(c, x, z, r) {
 // della mappa dal triangolo (stesso piano), la normale da quella dei due vertici più vicini (k: a, b, peso).
 // (gt60) Le celle non segnate in cui il terreno passa fra la carreggiata e la volta (un telo verde di traverso nella bocca) finiscono in
 // "velo": si toglie solo la parte dentro il tubo, quel che sta sopra la volta resta
-function tunnelFill(d, hole, velo, C, n, pos, col, suv) {
+function* tunnelFill(d, hole, velo, C, n, pos, col, suv) {
   const Q = [], GS = pos[3] - pos[0];
   for (const tu of d.tu) {
     const p = tu.p, np = p.length / 3, hw = tu.w / 2 + 1.0, sn = [];
@@ -349,7 +349,8 @@ function tunnelFill(d, hole, velo, C, n, pos, col, suv) {
   };
   const sub = (poly, q, v) => { const res = []; let rest = poly; for (let e = 0; e < 4 && rest.length >= 3; e++) { const piece = clip(rest, q.H[e], 1); if (piece.length >= 3) res.push(piece); rest = clip(rest, q.H[e], -1); }
     if (v && rest.length >= 3) for (const pc of [taglia(rest, q.T, 1), taglia(rest, q.F, -1)]) if (pc.length >= 3) res.push(pc); return res; };
-  for (const S of [hole || [], velo]) for (const cell of S) {
+  let fatte = 0; for (const S of [hole || [], velo]) for (const cell of S) {
+    if (++fatte % 120 === 0) yield;   // (gt74) dove le gallerie sono tante, 15 ms tutti insieme
     const jj = Math.floor(cell / C), ii = cell - jj * C, a = jj * n + ii, b = a + 1, c = a + n, e = c + 1;
     const cx0 = pos[a * 3], cz0 = pos[a * 3 + 2], cx1 = pos[e * 3], cz1 = pos[e * 3 + 2];
     for (const tri of [[a, c, b], [b, c, e]]) {
@@ -892,7 +893,7 @@ export class World {
     const h = new Float32Array(n * n); for (let q = 0; q < n * n; q++) h[q] = d.h[q] / 20;
     const t = { k, i, j, ox: d.ox, oz: d.oz, h, group, bridges: d.br, tunnels: d.tu || [], coll: [], roads: d.rd, b: d.b, im, zeb: d.zeb || [], umb: d.umb || [], lc: d.lc, props: d.props || [], ho: d.ho ? new Set(d.ho) : null, gs: GS, cpt: C };   // lc e props: js/passi.js (sabbia, fermate, panchine)
     if (d.cx) t.piani = solai(t, d.cx);   // (gt60) solai dei complessi su più livelli
-    this.tiles.set(k, t); this.impalca(t);
+    this.tiles.set(k, t); this.impalca(t); yield; if (t.dead) return;
     this.clearWays(d);
     // terreno (gt67: anche lui a tappe)
     yield; if (t.dead) return; const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), suv = new Float32Array(n * n * 2);
@@ -908,7 +909,7 @@ export class World {
       col[q * 3] = srgb2lin(r); col[q * 3 + 1] = srgb2lin(g); col[q * 3 + 2] = srgb2lin(b);
     } }
     yield; if (t.dead) return; const idx = [];
-    const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
+    const hole = t.ho, velo = new Set(), fill = d.tu && d.tu.length ? yield* tunnelFill(d, hole, velo, C, n, pos, col, suv) : null;   // imbocchi delle gallerie: lì il terreno si apre
     if (fill) { yield; if (t.dead) return; }
     for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) { if ((hole && hole.has(jj * C + ii)) || velo.has(jj * C + ii)) continue; const a = jj * n + ii, b = a + 1, c = a + n, e = c + 1; idx.push(a, c, b, b, c, e); }
     // le celle aperte per le gallerie si richiudono fuori dal tubo: resta aperta solo la parte sopra la carreggiata e i
@@ -1321,7 +1322,7 @@ export class World {
   *buildPorticoes(t, group) {
     if (!t.porB && !t.towB) return;
     const pb = new PorticoBuilder((x, z) => this.groundAt(x, z), { x0: this.x0, z0: this.z0, gs: this.GS });
-    for (const b of t.porB || []) { pb.add(b); yield; }
+    for (const b of t.porB || []) { yield* pb.add(b); yield; }
     for (const b of t.towB || []) { pb.addTower(b); yield; }
     yield* pb.finish(group, this.M);
     for (const c of pb.coll) t.coll.push(c);
@@ -1705,6 +1706,7 @@ export class World {
       if (w[0] === 9 || w[0] === 10) {   // guardrail (paletti + nastro a doppia onda) e New Jersey in cemento, alla quota della strada (x, z, y): bloccano
         const k = w[0], p3 = w[2], n3 = p3.length / 3; let acc = 0;
         for (let q = 0; q + 1 < n3; q++) {
+          if (P.length - fatti > 12000) { fatti = P.length; yield; }
           const ax = p3[q * 3], az = p3[q * 3 + 1], ga = p3[q * 3 + 2], bx = p3[q * 3 + 3], bz = p3[q * 3 + 4], gb = p3[q * 3 + 5], L = Math.hypot(bx - ax, bz - az);
           if (L < 0.05) continue;
           if (k === 9) {
@@ -1729,6 +1731,7 @@ export class World {
       const stucco = shade(STUCCO[Math.floor(hv * 5) % 5], v), cap = shade(stucco, 1.1), hedge = shade(HEDGE, 0.85 + hv * 0.3), htop = shade(hedge, 1.15);
       let acc = 0;
       for (let q = 0; q + 1 < n; q++) {
+        if (P.length - fatti > 12000) { fatti = P.length; yield; }
         const sx = pts[q * 2], sz = pts[q * 2 + 1], ex = pts[q * 2 + 2], ez = pts[q * 2 + 3];
         const SL = Math.hypot(ex - sx, ez - sz); if (SL < 0.05) continue;
         // a pezzi di ~2.5 m: ognuno si sfascia da solo quando l'auto ci passa attraverso
