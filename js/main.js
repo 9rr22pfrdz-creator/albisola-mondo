@@ -216,7 +216,7 @@ const M = makeMaterials(T, atlas, atlasTint);
 MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q,
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q, renderer,
   vetrine: [...((SEAD && SEAD.ports) || []), ...PASSEGGIATE, ...saloniLusso(DOORS)].map((q) => [q.x, q.z]) });   // (gt66) dove stanno in sosta le auto rare
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2], y: G.hero[3] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2], y: G.car[3] } : { ...meta.spawn, y: undefined };   // y: la quota, da gt60
 status('Costruisco i quartieri vicini…', 0.35);

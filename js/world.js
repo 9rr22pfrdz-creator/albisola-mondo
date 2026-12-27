@@ -772,6 +772,23 @@ export class World {
     const V = this.inArrivo; for (const o of V) o.frustumCulled = true; V.length = 0; if (!this.arrivi.length) return;
     let w = 0; while (this.arrivi.length && w < max) { const [o, t, p] = this.arrivi.shift(); if (t.dead || !o.parent) continue; o.frustumCulled = false; V.push(o); w += p; }
   }
+  // (gt74) le immagini di un riquadro vanno alla scheda grafica prima degli oggetti che le portano, al più 700 KB a fotogramma: l'atlante delle insegne del centro ne fa 6 MB e tutto
+  // insieme fermava il gioco. Il quadro si riserva vuoto e si riempie a strisce; mipmap alla fine. dataReady torna vero: se il contesto grafico si perde, three.js la rimanda intera
+  *invia(t, L) {
+    const R = this.opts.renderer; if (!R) return; let w = 0;
+    for (const x of L) {
+      const I = x.image, K = I.width * I.height * 4; if (w && w + Math.min(K, 7e5) > 7e5) { w = 0; yield 1; if (t.dead) return; }
+      if (K < 1.2e6 || !x.isCanvasTexture) { R.initTexture(x); w += K; continue; }
+      const h = Math.max(8, Math.floor(7e5 / 4 / I.width)), cv = document.createElement('canvas'), g = (cv.width = I.width, cv.height = h, cv.getContext('2d')), q = new THREE.Texture(cv), M = x.generateMipmaps;
+      x.source.dataReady = false; R.initTexture(x); x.generateMipmaps = false; const T0 = R.properties.get(x).__webglTexture;
+      for (let y = 0; y < I.height; y += h) {
+        const n = Math.min(h, I.height - y); if (n < h) cv.height = n; else g.clearRect(0, 0, I.width, h); g.drawImage(I, 0, -y);
+        if (y + n >= I.height) { x.generateMipmaps = M; x.source.dataReady = true; }
+        R.copyTextureToTexture(q, x, null, { x: 0, y: I.height - y - n }); yield 1; if (t.dead) return;
+      }
+      w = 0; if (R.properties.get(x).__webglTexture !== T0) x.needsUpdate = true;   // contesto perso a metà: si rimanda tutta
+    }
+  }
   inFila(o, t = o) { const g = o.geometry; let p = g.index ? g.index.array.byteLength : 0; for (const k in g.attributes) p += g.attributes[k].array.byteLength; this.arrivi.push([o, t, p]); }   // anche le case e i terreni lontani
   pending() { return this.loading.size + (this._job ? 1 : 0); }
   load(i, j, k) {
@@ -943,7 +960,8 @@ export class World {
     // fotogramma: è lì che la scheda grafica riceve geometrie e trame, e tutte insieme facevano uno scatto. Intanto si vede quello lontano
     for (const f of steps) { yield; if (t.dead) return; const g = f(); if (g && g.next) for (const _ of g) { yield; if (t.dead) return; } }
     for (const o of group.children) if (o.isMesh && !o.isInstancedMesh && !o.renderOrder && o.name !== 'arredo' && !o.material.transparent) o.renderOrder = SUOLO;   // (gt66) prima il mondo fermo, poi le macchie di luce, poi quello che ci sta sopra
-    const L = [...group.children], sue = new Set(t.own), peso = (o) => { let n = 60000; const g = o.geometry, F = o.material && sue.has(o.material) && o.material.map && o.material.map.image; if (o === tm) n += 1.4e6; if (F) n += F.width * F.height * 5.3;   // (gt67) anche le immagini sue
+    for (const _ of this.invia(t, [splat, ...(t.own || []).filter((x) => x.isTexture && x.image)])) { yield 1; if (t.dead) return; }
+    const L = [...group.children], peso = (o) => { let n = 60000; const g = o.geometry;
       if (g) { for (const k in g.attributes) n += g.attributes[k].array.byteLength; if (g.index) n += g.index.array.byteLength; } return n; };
     group.updateMatrixWorld(true); group.traverse((o) => { o.matrixAutoUpdate = false; }); group.updateMatrixWorld = FERMO;   // (gt67) niente in un riquadro si sposta: le matrici si fanno una volta sola, e chi le rifà a ogni fotogramma non ci passa nemmeno
     // (gt67) nel fotogramma in cui entra un pezzo si disegna anche se è alle spalle: se no la scheda grafica lo riceveva quando ci si girava, e a ogni
