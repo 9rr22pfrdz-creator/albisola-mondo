@@ -15,7 +15,7 @@ export class Vista {
     Object.assign(this, { r: renderer, s: scene, c: camera, w: world, sun }); this.on = false; this.F = new THREE.Frustum(); this.FS = sun.shadow.getFrustum(); this.O = new Float32Array(COL * NG); this.via = { vista: 0, ombre: 0, ms: 0 };
     this.px = new Float32Array(COL * 6);   // per colonna, i due mezzi pezzi di muro in attesa dell'altra metà: chi finisce qui e chi comincia qui (punto, inverso della distanza, pendenza)
     this.X = new Float32Array(256); this.Z = new Float32Array(256); this.fermo = []; this.qui = [1e9, 0]; this.suolo = 0; this.orizz = true;
-    const io = this; THREE.Frustum.prototype.intersectsObject = function (o) { return intero.call(this, o) && (!io.on || (this === io.FS ? io.ombra(o) : io.vede(o))); };
+    world.sosta.vista = this; const io = this; THREE.Frustum.prototype.intersectsObject = function (o) { return intero.call(this, o) && (!io.on || (this === io.FS ? io.ombra(o) : io.vede(o))); };
   }
   // al posto di renderer.render(scene, camera); si: false per disegnare tutto (foto)
   disegna(si = true) {

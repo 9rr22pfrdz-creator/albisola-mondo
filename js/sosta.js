@@ -11,7 +11,7 @@ const PASSO = 3, GIRO = 0.07;   // metri e radianti prima di rifare il conto
 const _p = new THREE.Vector3(), _d = new THREE.Quaternion(), _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _c = new THREE.Color(), _o = new THREE.Object3D();
 // una forma: L le auto (prima le nv in vista), W quelle già scritte nella mesh, posto per posto. Per i riquadri è come una mesh a istanze (c._b.parts), e il posto è l'auto
 class Forma {
-  constructor(sosta, v) { this.sosta = sosta; this.v = v; this.k = loKey(v); this.L = []; this.W = []; this.nv = 0; this.m = null; this.instanceMatrix = {}; }
+  constructor(sosta, v) { this.sosta = sosta; this.v = v; this.k = loKey(v); this.L = []; this.W = []; this.nv = this.u = 0; this.m = null; this.instanceMatrix = {}; }
   getMatrixAt(c, m) { m.copy(c._m); }
   setMatrixAt(c, m) { if (!c._m) c._m = new THREE.Matrix4(); c._m.copy(m); c._volata = true; const i = c._i; if (this.W[i] === c) { this.m.setMatrixAt(i, c._m); this.manda(this.m.instanceMatrix, i, i); } }   // abbattuta: vola via
   manda(q, a, b) { q.addUpdateRange(a * q.itemSize, (b - a + 1) * q.itemSize); q.needsUpdate = true; }
@@ -29,7 +29,12 @@ export class Sosta {
     scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => this.conta(false);   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
   }
   forma(v) { const k = loKey(v); let f = this.F.get(k); if (!f) this.F.set(k, f = new Forma(this, v)); return f; }
-  conta(tutte) { for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : f.nv; f.m.count = n; f.m.visible = n > 0; } }
+  conta(tutte) { const V = !tutte && this.vista && this.vista.on ? this.vista : null; for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : f.nv; f.m.count = n; f.m.visible = n > 0 && (!V || this.siVede(f, n, V)); } }
+  // il margine di scegli non sa dei palazzi (js/vista.js, l'orizzonte): se coprono tutte le auto di una forma non la si disegna. Si comincia da quella che si vedeva l'ultima volta
+  siVede(f, n, V) {
+    const vede = (c) => { if (c._volata) return true; const x = c[0], y = c._y, z = c[1], r = VEHICLES[c._v].L / 2 + 0.7; return V.inVista(c._bx || (c._bx = Float32Array.of(x - r, y - 1.5, z - r, x + r, y + 4, z + r))); };
+    if (f.u < n && vede(f.L[f.u])) return true; for (let i = 0; i < n; i++) if (vede(f.L[i])) { f.u = i; return true; } return false;
+  }
   // schermo: è la camera del gioco, che vede solo il suo; le altre vedono tutto
   guarda(cam, schermo) {
     if (this.vecchia) this.elenco();

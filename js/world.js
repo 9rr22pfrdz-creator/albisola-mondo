@@ -2108,7 +2108,7 @@ export class World {
       S.set(sc, p.leaf ? sc * 0.35 : sc * 0.8, sc); M.compose(p.p, p.q, S); C.m.setMatrixAt(p.id, M);
       return p.t < life;
     });
-    C.m.instanceMatrix.needsUpdate = true;
+    C.m.visible = C.live.length > 0; C.m.instanceMatrix.needsUpdate = true;   // finiti i pezzi restavano trecento cubi grandi zero, ombra compresa (gt74)
   }
   updateDebris(dt) {
     this.updateChunks(dt);
