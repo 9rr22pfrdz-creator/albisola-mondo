@@ -1,0 +1,59 @@
+// Auto in sosta lontane (gt74): una mesh a istanze per forma, comune a tutti i riquadri. Prima ogni riquadro aveva le sue, una per forma, e in un
+// parcheggio erano duecento disegni per trecento auto. I riquadri dicono soltanto chi è lontano (js/world.js, carLod). In testa a ogni mesh stanno
+// le auto che la camera può vedere, e solo quelle si disegnano; le altre seguono, per chi guarda da un altro posto (specchi, finestre di casa).
+// Chi è in vista si ricalcola quando la camera si è spostata o girata un po': le auto entrano con un margine largo quanto quel poco
+import * as THREE from 'three';
+import { VEHICLES, vehLo, loKey } from './vehicles.js?v=gt73';
+import { tintaIstanza } from './tinte.js?v=gt73';
+import { gemella, viaGemella } from './uniti.js?v=gt73';
+
+const PASSO = 3, GIRO = 0.07;   // metri e radianti prima di rifare il conto
+const _p = new THREE.Vector3(), _d = new THREE.Quaternion(), _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _c = new THREE.Color(), _o = new THREE.Object3D();
+// una forma: L le auto (prima le nv in vista), W quelle già scritte nella mesh, posto per posto. Per i riquadri è come una mesh a istanze (c._b.parts), e il posto è l'auto
+class Forma {
+  constructor(sosta, v) { this.sosta = sosta; this.v = v; this.k = loKey(v); this.L = []; this.W = []; this.nv = 0; this.m = null; this.instanceMatrix = {}; }
+  getMatrixAt(c, m) { m.copy(c._m); }
+  setMatrixAt(c, m) { if (!c._m) c._m = new THREE.Matrix4(); c._m.copy(m); c._volata = true; const i = c._i; if (this.W[i] === c) { this.m.setMatrixAt(i, c._m); this.manda(this.m.instanceMatrix, i, i); } }   // abbattuta: vola via
+  manda(q, a, b) { q.addUpdateRange(a * q.itemSize, (b - a + 1) * q.itemSize); q.needsUpdate = true; }
+  via() { if (this.m) { this.sosta.scene.remove(this.m); viaGemella(this.m.geometry); this.m.dispose(); this.m = null; } this.W.length = 0; }
+  scrivi() {
+    const { L, W } = this, n = L.length; if (!n) { W.length = 0; return; }
+    if (!this.m || this.m.instanceMatrix.count < n) { this.via(); const p = vehLo(this.v)[0], m = this.m = new THREE.InstancedMesh(gemella(p.geo), p.mat, Math.ceil(n * 1.5) + 4); m.name = 'sosta'; m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.setColorAt(0, _c); this.sosta.scene.add(m); }
+    const m = this.m; let a = n, b = -1; for (let i = 0; i < n; i++) { const c = L[i]; if (W[i] === c) continue; W[i] = c; c._i = i; if (i < a) a = i; b = i; m.setMatrixAt(i, c._m); m.setColorAt(i, tintaIstanza(_c, c[3], VEHICLES[c._v])); }
+    W.length = n; if (b >= 0) { this.manda(m.instanceMatrix, a, b); this.manda(m.instanceColor, a, b); }
+  }
+}
+export class Sosta {
+  constructor(scene, tiles) {
+    this.scene = scene; this.tiles = tiles; this.F = new Map(); this.vecchia = true; this.n = 0; this.q = new THREE.Vector3(1e9, 0, 0); this.dq = new THREE.Quaternion(); this.e = new Float64Array(16);
+    scene.onBeforeRender = (r, s, cam, tela) => this.guarda(cam, !tela); scene.onAfterRender = () => this.conta(false);   // un disegno dentro un altro (specchi) lascia i conti come li ha trovati
+  }
+  forma(v) { const k = loKey(v); let f = this.F.get(k); if (!f) this.F.set(k, f = new Forma(this, v)); return f; }
+  conta(tutte) { for (const f of this.F.values()) if (f.m) { const n = tutte ? f.L.length : f.nv; f.m.count = n; f.m.visible = n > 0; } }
+  // schermo: è la camera del gioco, che vede solo il suo; le altre vedono tutto
+  guarda(cam, schermo) {
+    if (this.vecchia) this.elenco();
+    if (schermo) {
+      const e = cam.projectionMatrix.elements; _p.setFromMatrixPosition(cam.matrixWorld); cam.getWorldQuaternion(_d); let k = _p.distanceTo(this.q) > PASSO || _d.angleTo(this.dq) > GIRO; for (let i = 0; i < 16 && !k; i++) k = Math.abs(e[i] - this.e[i]) > (i === 0 || i === 5 ? 0.015 * e[i] : 0);   // andando più forte il campo si allarga di un niente a ogni fotogramma: fino all'1,5% basta il margine
+      if (k) { this.q.copy(_p); this.dq.copy(_d); this.e.set(e); this.scegli(cam); }
+    } else if (this.q.x === 1e9) for (const f of this.F.values()) f.scrivi();
+    this.conta(!schermo);
+  }
+  // chi c'è: i posti di prima restano dove sono, chi se n'è andato lascia il suo all'ultimo
+  elenco() {
+    this.vecchia = false; this.q.x = 1e9; const n = ++this.n; for (const f of this.F.values()) f.N = [];
+    for (const t of this.tiles.values()) if (t.ready && t.cars) for (const S of t.cars) for (const c of S.lontane) { c._n0 = n; if (!c._m) { _o.position.set(c[0], c._y, c[1]); _o.rotation.set(-c._p, c[2], -c._r, 'YXZ'); _o.updateMatrix(); c._m = _o.matrix.clone(); } S.f.N.push(c); }
+    for (const f of this.F.values()) { const L = f.L; for (let i = 0; i < L.length; i++) if (L[i]._n0 !== n) { const u = L.pop(); if (i < L.length) L[i--] = u; } const gia = new Set(L); for (const c of f.N) if (!gia.has(c)) L.push(c); f.N = null; }
+  }
+  scegli(cam) {
+    const P = _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)).planes, q = this.q;
+    for (const f of this.F.values()) {
+      const L = f.L; if (!L.length) { f.nv = 0; f.scrivi(); continue; } const g = vehLo(f.v)[0].geo; if (!g.boundingSphere) g.computeBoundingSphere(); const r = g.boundingSphere.radius, alto = r < 2.7;   // quelle piccole da molto in alto non si vedono (js/quota.js)
+      const vede = (c) => { if (alto && c._t.finiOff) return false; if (c._volata) return true; const x = c[0], y = c._y + 0.7, z = c[1], m = r + 0.7 + PASSO + 1.5 * GIRO * Math.hypot(x - q.x, y - q.y, z - q.z); for (let i = 0; i < 6; i++) { const n = P[i].normal; if (n.x * x + n.y * y + n.z * z + P[i].constant < -m) return false; } return true; };
+      let i = 0, j = L.length - 1; for (;;) { while (i <= j && vede(L[i])) i++; while (i < j && !vede(L[j])) j--; if (i >= j) break; const c = L[i]; L[i++] = L[j]; L[j--] = c; } f.nv = i; f.scrivi();
+    }
+  }
+  // sono arrivate le forme disegnate: geometrie nuove, e forse altri raggruppamenti
+  rifai() { for (const f of this.F.values()) f.via(); this.F.clear(); for (const t of this.tiles.values()) for (const S of t.cars || []) this.del(S); this.vecchia = true; }
+  del(S) { S.f = this.forma(S.items[0]._v); for (const c of S.lontane) c._b.parts = [[S.f, c]]; }
+}
