@@ -688,6 +688,7 @@ export class World {
   }
   paveAt(x, z) { return this._wq(x, z, 'G'); }
   roadAt(x, z) { return this._wq(x, z, 'R'); }
+  esiste(x, z) { return this.exists.has(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE)); }
   tileAt(x, z) { return this.tiles.get(Math.floor((x - this.x0) / this.TILE) + '_' + Math.floor((z - this.z0) / this.TILE)) || null; }
   // che zona è (per i tipi di pedoni): 'mare' vicino alla riva, 'centro' dove ci sono tanti negozi, 'periferia' tra le case, 'collina' altrove
   zoneAt(x, z) {
@@ -710,7 +711,7 @@ export class World {
   update(px, pz, budgetMs = 6) {
     const R = this.nearR, T = this.TILE, tieni = this.keepR || R + 160;   // (gt59) keepR: in volo si tengono i riquadri più a lungo di quanto se ne chiedano (js/quota.js)
     // (gt60) prima i riquadri dalla parte verso cui si va: a parità di distanza quelli davanti valgono fino a 200 m di meno
-    const ora = performance.now(), q0 = this._qui, dt = (ora - (this._quiT || ora)) / 1000, vm = this._vm || (this._vm = [0, 0]); if (dt > 0 && q0) { let vx = (px - q0[0]) / dt, vz = (pz - q0[1]) / dt; if (Math.hypot(px - q0[0], pz - q0[1]) > 60) vx = vz = vm[0] = vm[1] = 0; const f = Math.min(1, dt * 2); vm[0] += (vx - vm[0]) * f; vm[1] += (vz - vm[1]) * f; } this._quiT = ora;
+    const ora = performance.now(), q0 = this._qui, dt = (ora - (this._quiT || ora)) / 1000, vm = this._vm || (this._vm = [0, 0]); if (!q0) this.salto = true; if (dt > 0 && q0) { let vx = (px - q0[0]) / dt, vz = (pz - q0[1]) / dt; if (Math.hypot(px - q0[0], pz - q0[1]) > 60) { this.salto = true; vx = vz = vm[0] = vm[1] = 0; } const f = Math.min(1, dt * 2); vm[0] += (vx - vm[0]) * f; vm[1] += (vz - vm[1]) * f; } this._quiT = ora;
     const va = Math.hypot(vm[0], vm[1]), vk = 200 * Math.min(1, va / 14), verso = (x, z) => (va < 1 ? 0 : vk * ((x - px) * vm[0] + (z - pz) * vm[1]) / (va * (Math.hypot(x - px, z - pz) + 80)));
     this._qui = [px, pz]; const i0 = Math.floor((px - R - this.x0) / T), i1 = Math.floor((px + R - this.x0) / T);
     const j0 = Math.floor((pz - R - this.z0) / T), j1 = Math.floor((pz + R - this.z0) / T);
@@ -745,7 +746,9 @@ export class World {
       if (Math.hypot(cx - px, cz - pz) > tieni) this.unload(k);
     }
     const t0 = performance.now(); let lim = 0, fatto = false; this.speso = 0;
-    { const h = this.tileAt(px, pz); if ((!h || !h.ready) && !this.keepR) budgetMs = Math.max(budgetMs, 40); }   // senza terreno sotto (teletrasporto): si costruisce di più
+    // di filato solo dopo un salto (avvio, teletrasporto) e finché sotto non c'è il terreno. (gt74) Prima bastava che mancasse il riquadro in px, pz: chi guida lo chiede fino a
+    // 110 m davanti a sé, sul lungomare quel punto è in mare, dove un riquadro non c'è mai, e tutto quello che arrivava si costruiva in fotogrammi da 40-70 ms
+    if (this.salto) { const h = this.tileAt(px, pz); if ((h && h.ready) || this.keepR || !this.esiste(px, pz)) this.salto = false; else budgetMs = Math.max(budgetMs, 40); }
     this.corsa = budgetMs >= 40; lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
       let J = this._job;
       if (!J) {
