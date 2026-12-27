@@ -4,15 +4,15 @@
 //   simboli    ognuno ha un ingrandimento da cui si vede, calcolato una volta sola (posa): ingrandendo ne compaiono e basta, senza coprirsi e senza sfarfallio
 //   avviso(t)  una riga sopra la mappa: lo schermo di gioco, coi suoi avvisi, qui è nascosto
 //   passo(dt)  a ogni fotogramma a mappa aperta: sposta, scivola, ingrandisce; ridisegna solo se qualcosa è cambiato
-import { euro } from './hud.js?v=gt74';
-import { icona } from './icone.js?v=gt74';
-import { tipo, ORDINE, bollo, stile } from './simboli.js?v=gt74';
-import { foodList } from './menus.js?v=gt74';
-import { stock as salone } from './dealer.js?v=gt74';
-import { stock as capi, price } from './clothes.js?v=gt74';
-import { salonOffer } from './salon.js?v=gt74';
-import { SIZEN } from './home.js?v=gt74';
-import { fmtDist } from './nav.js?v=gt74';
+import { euro } from './hud.js?v=gt74b';
+import { icona } from './icone.js?v=gt74b';
+import { tipo, ORDINE, bollo, stile } from './simboli.js?v=gt74b';
+import { foodList } from './menus.js?v=gt74b';
+import { stock as salone } from './dealer.js?v=gt74b';
+import { stock as capi, price } from './clothes.js?v=gt74b';
+import { salonOffer } from './salon.js?v=gt74b';
+import { SIZEN } from './home.js?v=gt74b';
+import { fmtDist } from './nav.js?v=gt74b';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const testo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

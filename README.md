@@ -233,5 +233,5 @@ python tools/auto.py             # auto disegnate (data/auto.bin e data/auto/, u
 node tools/pad.cjs               # controller finto: ogni tasto di ogni schema in ogni contesto (computer o telefono; PARTE=schemi|menu|gioco); serve Playwright
 node tools/provini.mjs           # shader che nascerebbero guidando, su tutta la mappa (un numero N: un riquadro ogni N)
 node tools/auto.mjs              # controllo delle auto disegnate: misure, pezzi, triangoli, posto guida, attacchi delle elaborazioni, peso all'avvio, file chiesti quando servono, che mancano o arrivano tardi
-tools/version.sh gt74   # nuova versione per svuotare la cache dei browser
+tools/version.sh gt74b   # nuova versione per svuotare la cache dei browser
 ```

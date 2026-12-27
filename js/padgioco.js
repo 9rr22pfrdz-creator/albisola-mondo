@@ -2,8 +2,8 @@
 // camera, mappa, radio, fari, armi…) e porta i tasti nei menu. Quello che si tiene premuto (gas, mira, spari, levette) lo leggono da
 // main.js readInput, updateFoot, updatePara e js/volocmd.js, sempre per nome dell'azione. Qui stanno anche collegare e scollegare,
 // il telefono coi pulsanti a schermo che spariscono, le vibrazioni e le opzioni. H: quello che serve del gioco (js/main.js).
-import { NOMI_SCHEMI } from './pad.js?v=gt74';
-import { icona } from './icone.js?v=gt74';
+import { NOMI_SCHEMI } from './pad.js?v=gt74b';
+import { icona } from './icone.js?v=gt74b';
 
 const $ = (s) => document.querySelector(s);
 const vista = (s) => !$(s).classList.contains('hide');
