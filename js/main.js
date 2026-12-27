@@ -2825,7 +2825,7 @@ function garageVoci() {
   return [una('mae', VEHICLES[VEH.maestrale], G.heroC, null, G.heroT, (M) => VEHICLES[M.veh].hero), ...G.garage.filter((e) => VEHICLES[VEH[e.k]]).map((e) => una(e.id, VEHICLES[VEH[e.k]], e.c, e.vd, e.t, (M) => M.reg === e.id))];
 }
 const actStat = () => ({ races: (ACTD && ACTD.races) || [], jumps: STUNT.R.length, cer: CER.total });
-const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bici, padVoci: () => PAD.opzioni(optGet, optSet), padCtx: () => { const v = VEHICLES[NOW.veh]; return VOL.para.on ? 'caduta' : ST.mode === 'foot' ? 'piedi' : v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boat ? 'barca' : v.bici ? 'bici' : v.two ? 'moto' : 'auto'; }, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k]); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.heli ? 5 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
+const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bici, padVoci: () => PAD.opzioni(optGet, optSet), padCtx: () => { const v = VEHICLES[NOW.veh]; return VOL.para.on ? 'caduta' : ST.mode === 'foot' ? 'piedi' : v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boat ? 'barca' : v.bici ? 'bici' : v.two ? 'moto' : 'auto'; }, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k], audio.menu); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.heli ? 5 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
  
   volo: () => ({ libero: OPT.volo === 'libero', inverti: OPT.volY === 'inv' }), campo: () => ST.mode === 'car' && isTerra(NOW.veh),
   stato: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z), r = world.nearestRoad(x, z, 40, true), v = VEHICLES[NOW.veh], foot = ST.mode === 'foot', mio = foot ? (NOW.gone || NOW.dead ? '' : v.n) : v.n; return { zona: q ? q.name + (q.town ? ', ' + q.town : '') : '', via: r ? r.name : '', ora: dnClock(), soldi: fmtMoney(G.money), piedi: foot, auto: mio, autoD: !mio ? '' : foot ? fmtDist(Math.hypot(car.x - x, car.z - z)) + ' da te' : v.d, tempo: fmtTime(G.t) }; },
@@ -3153,7 +3153,7 @@ function frame(now) {
   if (SVI.reg) SVI.reg.inizio(now - last);   // registratore di scatti (js/scatti.js)
   LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; if (!FOTO.on) ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(0.8, LAV.quota(0.17, 1, 6))));
   padTick(dt); RUOTA.passo(dt);
-  radioAir(dt);
+  radioAir(dt); audio.pausa(ST.paused);
   if (RITMO.ferma(now, !ST.paused || FOTO.on || MAP.open || !!SVI.cam || flashT > 0 || inArrivo(), camera)) {   // (gt74) in pausa resta l'ultima immagine
     LAV.fila(8); if (SVI.on) { RI.calls = RI.tri = 0; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); } return;
   }
