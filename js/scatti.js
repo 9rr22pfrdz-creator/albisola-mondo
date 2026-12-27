@@ -24,20 +24,21 @@ export class Scatti {
     try { const O = this.oss = new PerformanceObserver((L) => { for (const e of L.getEntries()) if (e.name.startsWith(location.origin)) { const n = decodeURI(e.name.slice(location.origin.length)).replace(/\?.*$/, '').replace(/^.*\/data\//, ''); this.arrivi.push([n, e.decodedBodySize || e.transferSize || 0]); } }); O.observe({ type: 'resource' }); this.giu.push(() => O.disconnect()); } catch (e) { /* si fa senza */ }
     // la pulizia della memoria non si dichiara: un oggetto buttato via avvisa quando sparisce
     try { const fr = this.fr = new FinalizationRegistry(() => { if (R.fr !== fr) return; R.F.gc = 1; fr.register({}, 0); }); fr.register({}, 0); this.giu.push(() => { R.fr = null; }); } catch (e) { /* si fa senza */ }
+    this.noti = new WeakSet(r.info.programs);   // gli shader che c'erano già
     // quanto lavora la scheda grafica, dove il browser lo dice
     this.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.domande = []; this.libere = []; this.aperta = null;
   }
   avvolgi(o, k, f) { const era = o[k], sua = Object.prototype.hasOwnProperty.call(o, k); o[k] = function (...a) { return f(era, this, a); }; this.giu.push(() => { if (sua) o[k] = era; else delete o[k]; }); }
   spegni() { for (const f of this.giu.reverse()) f(); this.giu = []; if (this.aperta) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.aperta = null; } for (const d of [...this.domande, ...this.libere]) this.gl.deleteQuery(d.q || d); this.domande = []; this.libere = []; this.fine0 = performance.now(); }
   vuoto() { this.F = { passi: {}, urti: 0, forza: 0, byte: 0, invii: 0, lavori: [], gc: 0, js: 0, riq: null, riqMs: 0, prog: 0, geo: 0, tra: 0, mem: 0, gpu: null, t: 0 }; }
-  fetta(t) { const k = Math.floor((t - this.t0) / 1000 / FETTA); let f = this.fette[this.fette.length - 1]; if (!f || f.k !== k) { this.fette.push(f = { k, n: 0, ms: 0, js: new Uint32Array(CASE), gpu: new Uint32Array(CASE), raw: new Uint32Array(CASE), passi: {}, byte: 0 }); while (this.fette[0].k < k - DURATA / FETTA) this.fette.shift(); } return f; }
+  fetta(t) { const k = Math.floor((t - this.t0) / 1000 / FETTA); let f = this.fette[this.fette.length - 1]; if (!f || f.k !== k) { this.fette.push(f = { k, n: 0, ms: 0, js: new Uint32Array(CASE), gpu: new Uint32Array(CASE), raw: new Uint32Array(CASE), passi: {}, byte: 0, lav: 0, radio: 0 }); while (this.fette[0].k < k - DURATA / FETTA) this.fette.shift(); } return f; }
   // all'inizio di un fotogramma: quanto è durato quello di prima, e se troppo perché
   inizio(raw) {
     const t = performance.now(), F = this.F, G = this.G, ST = G.ST; this.gira();
     if (ST.paused || !ST.started || ST.bg || raw > 3000 || !F.t) this.salta = 3;
     if (this.salta > 0) this.salta--;
     else {
-      const f = this.fetta(t), P = G.LAV.TEMPO.periodo; f.n++; f.ms += raw; f.byte += F.byte; segna(f.js, F.js); segna(f.raw, raw); for (const k in F.passi) f.passi[k] = (f.passi[k] || 0) + F.passi[k];
+      const f = this.fetta(t), P = G.LAV.TEMPO.periodo; f.n++; f.ms += raw; f.byte += F.byte; f.lav += F.js; if (G.radio()) f.radio++; segna(f.js, F.js); segna(f.raw, raw); for (const k in F.passi) f.passi[k] = (f.passi[k] || 0) + F.passi[k];
       if (raw > P * 1.7 && raw > P + 5) { F.raw = raw; F.quando = (t - this.t0) / 1000; F.arrivi = this.arrivi.splice(0); this.dove(F); this.lunghi.push(F); if (this.lunghi.length > MAX) { this.lunghi.shift(); this.tolti++; } }
     }
     this.arrivi.length = 0; this.vuoto(); const I = G.renderer.info, N = this.F; N.t = t; N.job = G.world._job && G.world._job.job.k; this.p0 = I.programs.length; this.g0 = I.memory.geometries; this.x0 = I.memory.textures; this.pronti = 0; for (const q of G.world.tiles.values()) if (q.ready) this.pronti++;
@@ -49,6 +50,13 @@ export class Scatti {
     const F = this.F, G = this.G; if (!F.t) return; if (this.aperta) { this.gl.endQuery(this.ext.TIME_ELAPSED_EXT); this.aperta = null; }
     const I = G.renderer.info, W = G.world; F.prog = I.programs.length - this.p0; F.geo = I.memory.geometries - this.g0; F.tra = I.memory.textures - this.x0; const J = F.job || (W._job && W._job.job.k); if (J && W.speso > 0.05) { F.riq = J; F.riqMs = W.speso; }
     this.mPrima = performance.memory ? performance.memory.usedJSHeapSize : 0; F.mem = Math.min(0, this.mPrima - this.m0); F.js = performance.now() - F.t;
+    if (F.prog > 0) { F.shader = []; for (const p of I.programs) if (!this.noti.has(p)) { this.noti.add(p); if (F.shader.length < 3) F.shader.push(this.nomeShader(p)); } }
+  }
+  // uno shader non ha nome: si dice che materiale è e chi lo usa, quanto basta per ritrovarlo e metterlo fra i provini (js/provini.js)
+  nomeShader(p) {
+    const P = this.G.renderer.properties; let s = ''; this.G.scene.traverse((o) => { if (s || !o.material) return; for (const m of [].concat(o.material, o.customDepthMaterial || [])) { const q = P.get(m).programs; if (!q || ![...q.values()].includes(p)) continue;
+      const k = m.customProgramCacheKey ? m.customProgramCacheKey() : ''; let n = o; while (n && !n.name) n = n.parent; s = [k.length < 40 && k, m.map && 'immagine', m.alphaTest && 'ritagli', m.transparent && 'trasparente', o.receiveShadow && 'ombra', o.isBatchedMesh ? 'gruppo' : o.isInstancedMesh ? 'istanze' : o.isPoints ? 'punti' : '', n && n.name, Object.keys(o.geometry ? o.geometry.attributes : {}).join('+')].filter(Boolean).join(', '); break; } });
+    return (p.name || p.type || '?').replace(/^Mesh(.*)Material$/, '$1') + (s ? ` (${s})` : '');
   }
   // le risposte della scheda grafica arrivano qualche fotogramma dopo
   gira() {
@@ -68,7 +76,7 @@ export class Scatti {
   frase(F) {
     const L = [], [k, v] = this.caro(F); if (F.urti) L.push(F.urti > 1 ? `urto (${F.urti} colpi, danni ${n1(F.passi.danni || 0)} ms)` : `urto (danni ${n1(F.passi.danni || 0)} ms)`); if (F.riq) L.push(`costruiva il riquadro ${F.riq} (${n1(F.riqMs)} ms)`);
     const M = new Map(); for (const [c, ms] of F.lavori) { const n = this.lavoro(c); M.set(n, (M.get(n) || 0) + ms); } for (const [n, ms] of [...M].sort((a, b) => b[1] - a[1]).slice(0, 2)) if (ms > 0.3) L.push(`${n} (${n1(ms)} ms)`);
-    if (F.prog > 0) L.push(quanti(F.prog, 'shader nuovo', 'shader nuovi')); if (F.byte > 3e5) L.push(peso(F.byte) + ' alla scheda'); if (F.geo > 0) L.push(quanti(F.geo, 'forma nuova', 'forme nuove')); if (F.tra > 0) L.push(quanti(F.tra, 'immagine nuova', 'immagini nuove'));
+    if (F.prog > 0) L.push(quanti(F.prog, 'shader nuovo', 'shader nuovi') + (F.shader && F.shader.length ? ': ' + F.shader.join('; ') : '')); if (F.byte > 3e5) L.push(peso(F.byte) + ' alla scheda'); if (F.geo > 0) L.push(quanti(F.geo, 'forma nuova', 'forme nuove')); if (F.tra > 0) L.push(quanti(F.tra, 'immagine nuova', 'immagini nuove'));
     if (F.arrivi && F.arrivi.length) { const b = F.arrivi.reduce((a, q) => a + q[1], 0); L.push('arrivati ' + F.arrivi.slice(0, 2).map((q) => q[0]).join(', ') + (F.arrivi.length > 2 ? ` e altri ${F.arrivi.length - 2}` : '') + (b ? ` (${peso(b)})` : '')); }
     if (F.gc || F.mem < -4e6) L.push('memoria ripulita' + (F.mem < -4e6 ? ' di ' + peso(-F.mem) : '')); if (k && v > 1) L.push(`più caro: ${k} ${n1(v)} ms`); return L.join(' · ') || 'niente di particolare';
   }
@@ -77,19 +85,27 @@ export class Scatti {
     return c + ' su ' + (/iPhone|iPad/.test(u) ? 'iOS' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'macOS' : /Windows/.test(u) ? 'Windows' : 'Linux');
   }
   scheda() { const gl = this.gl, e = gl.getExtension('WEBGL_debug_renderer_info'); let s = ''; try { s = gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''; } catch (x) { /* niente */ } return String(s).replace(/^ANGLE \((.*)\)$/, '$1').slice(0, 90) || '?'; }
-  // il testo da mandare: chi, come va, le cause, gli scatti peggiori e gli ultimi
-  testo() {
-    const G = this.G, ora = ((this.fine0 || performance.now()) - this.t0) / 1000, da = ora - DURATA, L = this.lunghi.filter((F) => F.quando > da), c = G.renderer.domElement, S = (k) => { const H = new Uint32Array(CASE); for (const f of this.fette) for (let i = 0; i < CASE; i++) H[i] += f[k][i]; return H; };
-    let n = 0, ms = 0; const P = {}; for (const f of this.fette) { n += f.n; ms += f.ms; for (const k in f.passi) P[k] = (P[k] || 0) + f.passi[k]; } const hj = S('js'), hg = S('gpu'), hr = S('raw'), T = G.LAV.TEMPO, I = G.contati(), con = G.OPT(), g50 = quanto(hg, 0.5);
-    const O = [`Scatti in Albisola (${G.V}), ultimi ${min(Math.min(ora, DURATA))} minuti`, `Schermo ${screen.width}×${screen.height}, densità ${n1(devicePixelRatio || 1)}, disegno ${c.width}×${c.height}, ${T.certo ? Math.round(1000 / T.periodo) + ' Hz' : 'frequenza non riconosciuta'}, qualità ${{ low: 'bassa', mid: 'media', high: 'alta' }[con.q] || con.q}, traffico ${con.traffic}, pedoni ${con.peds}`,
+  somma(k) { const H = new Uint32Array(CASE); for (const f of this.fette) for (let i = 0; i < CASE; i++) H[i] += f[k][i]; return H; }
+  // le due righe su chi e come: schermo, ritmo dato dal browser e scelto, qualità, radio (che da sola tiene accesi rete e decodifica)
+  testa() {
+    const G = this.G, c = G.renderer.domElement, con = G.OPT(), R = G.ritmo, n = this.fette.reduce((a, f) => a + f.n, 0), rad = this.fette.reduce((a, f) => a + f.radio, 0) / (n || 1);
+    return [`Schermo ${screen.width}×${screen.height}, densità ${n1(devicePixelRatio || 1)}, disegno ${c.width}×${c.height}, ${R.certo ? Math.round(1000 / R.P) + ' Hz' : 'frequenza non riconosciuta'}, tetto ${R.max || 'nessuno'}${R.n > 1 ? ` (uno ogni ${R.n})` : ''}, qualità ${{ low: 'bassa', mid: 'media', high: 'alta' }[con.q] || con.q}, traffico ${con.traffic}, pedoni ${con.peds}, radio ${rad > 0.95 ? 'accesa' : rad > 0 ? `accesa ${Math.round(rad * 100)}% del tempo` : 'spenta'}`,
       `${this.chi()}, ${navigator.hardwareConcurrency || '?'} processori, scheda grafica: ${this.scheda()}`];
+  }
+  // i numeri in breve (js/consumo.js); lavoro: ms di gioco ogni secondo, cioè quanto scalda il processore
+  conti() { let n = 0, ms = 0, lav = 0; for (const f of this.fette) { n += f.n; ms += f.ms; lav += f.lav; } const h = this.somma('js'); return { al: n * 1000 / (ms || 1), js: quanto(h, 0.5), js99: quanto(h, 0.99), gpu: quanto(this.somma('gpu'), 0.5), lavoro: lav / (ms || 1) * 1000, tardi: this.lunghi.length / (n || 1) * 100 }; }
+  // il testo da mandare: chi, come va, le cause, gli scatti peggiori e gli ultimi. corto: senza chi, e solo i quattro peggiori
+  testo(corto = false) {
+    const G = this.G, ora = ((this.fine0 || performance.now()) - this.t0) / 1000, da = ora - DURATA, L = this.lunghi.filter((F) => F.quando > da), S = (k) => this.somma(k);
+    let n = 0, ms = 0, lav = 0; const P = {}; for (const f of this.fette) { n += f.n; ms += f.ms; lav += f.lav; for (const k in f.passi) P[k] = (P[k] || 0) + f.passi[k]; } const hj = S('js'), hg = S('gpu'), hr = S('raw'), I = G.contati(), g50 = quanto(hg, 0.5);
+    const O = [corto ? `Ultimi ${min(Math.min(ora, DURATA))} minuti` : `Scatti in Albisola (${G.V}), ultimi ${min(Math.min(ora, DURATA))} minuti`, ...(corto ? [] : this.testa())];
     if (!n) return O.concat('Ancora nessun fotogramma: si registra mentre si gioca, non nei menu.').join('\n');
     O.push(`Fotogrammi ${n0(n)}, media ${n1(n * 1000 / ms)} al secondo, in ritardo ${L.length} (${n1(L.length / n * 100)}%), oltre 33 ms ${L.filter((F) => F.raw > 33).length}, oltre 100 ms ${L.filter((F) => F.raw > 100).length}`,
-      `Durata: la metà entro ${detto(hr, 0.5)} ms, 99 su cento entro ${detto(hr, 0.99)}. Lavoro del gioco: ${detto(hj, 0.5)} ms, 99 su cento entro ${detto(hj, 0.99)}. Scheda grafica: ${g50 ? n1(g50) + ' ms, 99 su cento entro ' + detto(hg, 0.99) : 'il browser non lo dice'}`,
+      `Durata: la metà entro ${detto(hr, 0.5)} ms, 99 su cento entro ${detto(hr, 0.99)}. Lavoro del gioco: ${detto(hj, 0.5)} ms, 99 su cento entro ${detto(hj, 0.99)}, ${n0(lav / ms * 1000)} ms ogni secondo. Scheda grafica: ${g50 ? n1(g50) + ' ms, 99 su cento entro ' + detto(hg, 0.99) : 'il browser non lo dice'}`,
       'In media a fotogramma: ' + Object.entries(P).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${n1(v / n)}`).join(', ') + ` ms; ${n0(I.calls)} disegni, ${n0(I.tri / 1000)} mila triangoli` + (performance.memory ? `; memoria ${peso(performance.memory.usedJSHeapSize)}` : ''));
     if (!L.length) return O.concat('Nessuno scatto.').join('\n');
     const C = new Map(); for (const F of L) { const k = this.causa(F), q = C.get(k) || C.set(k, [0, 0]).get(k); q[0]++; q[1] = Math.max(q[1], F.raw); } O.push('Cause: ' + [...C].sort((a, b) => b[1][0] - a[1][0]).map(([k, [q, m]]) => `${k} ${q} (max ${Math.round(m)} ms)`).join(', '));
-    const riga = (F) => `${min(F.quando)}  ${Math.round(F.raw)} ms (gioco ${n1(F.js)}${F.gpu ? ', scheda ' + n1(F.gpu) : ''})  ${F.dove}: ${this.frase(F)}`, peggio = [...L].sort((a, b) => b.raw - a.raw).slice(0, 12), ult = L.slice(-6).filter((F) => !peggio.includes(F));
+    const riga = (F) => `${min(F.quando)}  ${Math.round(F.raw)} ms (gioco ${n1(F.js)}${F.gpu ? ', scheda ' + n1(F.gpu) : ''})  ${F.dove}: ${this.frase(F)}`, peggio = [...L].sort((a, b) => b.raw - a.raw).slice(0, corto ? 4 : 12), ult = corto ? [] : L.slice(-6).filter((F) => !peggio.includes(F));
     O.push('I peggiori:', ...peggio.map(riga)); if (ult.length) O.push('Gli ultimi:', ...ult.map(riga)); if (this.tolti) O.push(`(altri ${this.tolti} più vecchi non tenuti)`); return O.join('\n');
   }
 }
