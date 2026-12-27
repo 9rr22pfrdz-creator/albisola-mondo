@@ -445,6 +445,8 @@ function drawCard(g, x, y, w, h, it) {   // cartello nella vetrina chiusa
 }
 
 // ---------------------------------------------------------------- costruzione nel mondo (un atlante di insegne e due mesh per riquadro)
+// insegne illuminate di sera; una faccia sola (gt62): da dentro o da dietro non si leggono a rovescio
+export const matInsegna = (map) => glow(new THREE.MeshLambertMaterial({ map, alphaTest: .45, emissive: 0x1c1c1c }), 0.85);
 export class ShopBuilder {
   constructor() { this.tex = []; this.P = []; this.N = []; this.U = []; this.Q = []; this.SP = []; this.SN = []; this.SC = []; this.memo = new Map(); }
   // rettangolo nell'atlante del riquadro; key = stessa immagine riusata
@@ -569,7 +571,7 @@ export class ShopBuilder {
     let px = 0; for (const r of order) { if (r.y + r.h > Hh) continue; if ((px += r.w * r.h) > 9e4) { px = r.w * r.h; yield; } g2.save(); g2.beginPath(); g2.rect(r.x, r.y, r.w, r.h); g2.clip(); r.draw(g2, r.x, r.y, r.w, r.h); g2.restore(); }
     for (const r of this.Q) { const u0 = r.x / W, u1 = (r.x + r.w) / W, v0 = 1 - (r.y + r.h) / Hh, v1 = 1 - r.y / Hh; this.U.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); }
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = glow(new THREE.MeshLambertMaterial({ map: tex, alphaTest: .45, emissive: 0x1c1c1c }), 0.85);   // insegne illuminate di sera; una faccia sola (gt62): da dentro o da dietro non si leggono a rovescio
+    const mat = matInsegna(tex);
     const g = solida({ position: [this.P, 3], normal: [this.N, 3], uv: [this.U, 2] });
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = 'insegne'; m.userData.canvas = cv; group.add(m);
     own.push(tex, mat); return own;

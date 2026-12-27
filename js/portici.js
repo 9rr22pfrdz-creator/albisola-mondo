@@ -150,7 +150,7 @@ export class PorticoBuilder {
       const dx = xb - xa, dz = zb - za, t = Math.max(0, Math.min(1, ((x - xa) * dx + (z - za) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - xa - dx * t, z - za - dz * t) < 0.7; });
   }
   // ------------------------------------------------------------ un corpo sospeso sopra un portico
-  add(b) {
+  *add(b) {   // (gt74) a tappe, poche campate per volta
     const r = b.r, n = r.length / 2, [sty, g0, ecl, , depth, va = []] = b.pz, S = STYLE[sty] || STYLE[1], yTop = b.y0, ground = this.ground;
     const pts = []; for (let q = 0; q < n; q++) pts.push([r[q * 2], r[q * 2 + 1]]);
     let area = 0; for (let q = 0; q < n; q++) { const a = pts[q], c = pts[(q + 1) % n]; area += a[0] * c[1] - c[0] * a[1]; }
@@ -181,6 +181,7 @@ export class PorticoBuilder {
     const open = edges.filter(e => e.cls === 1 || e.cls === 3).sort((a, c) => c.L - a.L);
     for (const e of edges) if (e.cls === 0) this.coll.push({ seg: [e.xa, e.za, e.xb, e.zb], y: Math.min(ground(e.xa, e.za), ground(e.xb, e.zb)) });
     for (const e of open) {
+      yield;
       const { xa, za, L, ux, uz, ox, oz } = e, U = [ux, 0, uz], T = [-ox, 0, -oz];
       const F = (s, t, y) => [xa + ux * s - ox * t, y, za + uz * s - oz * t];
       const gAt = (s, t) => ground(xa + ux * s - ox * t, za + uz * s - oz * t);
@@ -192,7 +193,7 @@ export class PorticoBuilder {
       let gmax = -1e9; for (let k = 0; k <= nb; k++) gmax = Math.max(gmax, gAt(cen[k], pd / 2));
       // pilastri
       for (let k = 0; k <= nb; k++) {
-        const c = cen[k], s0 = c - S.w / 2, s1 = c + S.w / 2, [cx, , cz] = F(c, pd / 2, 0);
+        if (k % 8 === 7) yield; const c = cen[k], s0 = c - S.w / 2, s1 = c + S.w / 2, [cx, , cz] = F(c, pd / 2, 0);
         if (this.coll.some((o) => o.pil && Math.hypot(o.c[0] - cx, o.c[1] - cz) > .02 && Math.hypot(o.c[0] - cx, o.c[1] - cz) < S.w + .75)) continue;   // due portici che si toccano: un pilastro solo nell'angolo, non un gruppo (gt60)
         const yg = Math.min(gAt(s0, 0), gAt(s1, 0), gAt(s0, pd), gAt(s1, pd)) - .25;
         this.box(F, U, T, s0, s1, 0, pd, yg, yTop, con, 'fblr');
@@ -204,7 +205,7 @@ export class PorticoBuilder {
       // aperture: arco o trave
       const crown = yTop - S.top;
       for (let k = 0; k < nb; k++) {
-        const s0 = cen[k] + S.w / 2, s1 = cen[k + 1] - S.w / 2, ow = s1 - s0; if (ow < .3) continue;
+        if (k % 8 === 0) yield; const s0 = cen[k] + S.w / 2, s1 = cen[k + 1] - S.w / 2, ow = s1 - s0; if (ow < .3) continue;
         if (S.arch === 0) { this.box(F, U, T, s0, s1, 0, pd, crown, yTop, mason, 'fb'); this.box(F, U, T, s0, s1, 0, pd, crown, yTop, und(mason), 'd'); continue; }
         const rise = S.arch === 2 ? Math.max(.3, Math.min(ow / 2, crown - (gmax + 2.1))) : Math.max(.25, Math.min(ow / 2, ow * .3, crown - (gmax + 2.0)));
         const ySpr = crown - rise, m = S.arch === 2 ? 12 : 8, nOut = [ox, 0, oz], nIn = [-ox, 0, -oz];
@@ -226,7 +227,7 @@ export class PorticoBuilder {
       const depthAt = (s) => { const [px, , pz] = F(s, 0.05, 0); return rayDepth(px, pz, -ox, -oz, pts); };
       if (sty === 0) {
         for (let k = 0; k < nb; k++) {
-          const a = k === 0 ? 0 : cen[k], c = k === nb - 1 ? L : cen[k + 1], D = Math.min(depthAt(a + .15), depthAt((a + c) / 2), depthAt(c - .15)) + .05;
+          if (k % 4 === 0) yield; const a = k === 0 ? 0 : cen[k], c = k === nb - 1 ? L : cen[k + 1], D = Math.min(depthAt(a + .15), depthAt((a + c) / 2), depthAt(c - .15)) + .05;
           if (!(D < 9.5) || D - pd < 1.3) continue;
           const probe = [[.5, .5], [.2, .2], [.8, .2], [.2, .8], [.8, .8]].map(([u, v]) => F(a + (c - a) * u, pd + (D - pd) * v, 0));
           if (!inRing(probe[0][0], probe[0][2], pts)) continue;

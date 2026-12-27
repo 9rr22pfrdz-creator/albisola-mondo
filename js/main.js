@@ -18,7 +18,7 @@ import { Traffic } from './traffic.js?v=gt73';
 import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt73';
 import { ballo, Spinta } from './urti.js?v=gt73'; import { molle } from './molle.js?v=gt73';   // quanto è rigida la scocca (gt72)
 import { Dmg, Parts, HP, robust, TOUGH, DMG_MATS, rayCar, preparaDanni, danniPronti, geoDanni, passoUrti, comune } from './damage.js?v=gt73';
-import { Provini, campione } from './provini.js?v=gt73';
+import { Provini, provaGruppo, campione } from './provini.js?v=gt73';
 import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt73'; import { Cappotto } from './cappotto.js?v=gt73';
 import { Mappe3D } from './mappe3d.js?v=gt73'; import { Mappone } from './mappone.js?v=gt73';
 import { tipo, bollo, LATO, Posa } from './simboli.js?v=gt73'; import { Scalda } from './scalda.js?v=gt73'; import * as LAV from './lavori.js?v=gt73';
@@ -224,7 +224,7 @@ const M = makeMaterials(T, atlas, atlasTint);
 MARE.wet(M.river, 3.3, 0.42, 1); MARE.wet(M.water); MARE.wet(M.pool, 4.2);   // torrenti, laghetti e piscine: stesse increspature e riflessi del mare (gt59)
 // caratteri delle insegne: si aspettano prima di costruire i riquadri (al massimo 4 secondi)
 await Promise.race([loadSignFonts(), new Promise(r => setTimeout(r, 4000))]);
-const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q,
+const world = new World(scene, meta, far, M, { nearR: QUAL.near, doors: DOORS, scale: SCALE, gars: GARS, bassa: OPT.q === 'low', q: OPT.q, renderer,
   vetrine: [...((SEAD && SEAD.ports) || []), ...PASSEGGIATE, ...saloniLusso(DOORS)].map((q) => [q.x, q.z]) });   // (gt66) dove stanno in sosta le auto rare
 const sp = G.hero ? { x: G.hero[0], z: G.hero[1], a: G.hero[2], y: G.hero[3] } : G.car ? { x: G.car[0], z: G.car[1], a: G.car[2], y: G.car[3] } : { ...meta.spawn, y: undefined };   // y: la quota, da gt60
 status('Costruisco i quartieri vicini…', 0.35);
@@ -2012,6 +2012,7 @@ function autoProva() {
   freeCarMat(cm); return W;   // la vernice va in riserva: il suo shader resta vivo
 }
 const PROV = new Provini(scene), provaTutto = () => LAV.metti(() => PROV.giro(renderer, camera), ST.started ? 2 : 0, 'provini2'), prova = (G, al) => PROV.prepara(renderer, camera, PROV.raccogli(G, al));
+world.prova = (G) => provaGruppo(PROV, renderer, camera, G);   // (gt74) i riquadri che arrivano giocando
 LAV.metti(function* () {
   world.fac.prepara(); yield; yield* PROV.giro(renderer, camera); prova(world.campioni()); yield;
   const W = autoProva();

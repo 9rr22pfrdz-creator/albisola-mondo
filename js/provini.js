@@ -63,3 +63,8 @@ export class Provini {
     while (n-- > 0 && this.attesa.length) { const p = this.attesa.shift(); this.scene.add(p); this.fuori.push(p); this.n++; }
   }
 }
+// (gt74) un gruppo che sta per entrare in scena: se ha combinazioni mai viste si compilano subito in parallelo e intanto chi chiama aspetta `pronto`; se no torna null
+export function provaGruppo(P, renderer, camera, G) {
+  const n = P.raccogli(G); if (!n.length) return null; const W = new THREE.Scene(), s = { pronto: false, n: n.length }, via = () => { for (const p of n) { W.remove(p); P.attesa.push(p); } s.pronto = true; };
+  W.add(...n); renderer.compileAsync(W, camera, P.scene).then(via, via); return s;
+}
