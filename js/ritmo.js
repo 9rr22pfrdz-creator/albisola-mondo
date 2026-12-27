@@ -13,11 +13,11 @@ export class Ritmo {
   // qualcosa è cambiato: il prossimo giro si fa, e in pausa la scena si ridisegna per un po'
   sveglia() { this.presto = this.desta = true; }
   // a ogni chiamata del browser: questo giro si fa? max: fotogrammi al secondo, 0 quanti ne dà lo schermo. Se ne tiene uno ogni n, sempre lo stesso n: alternare passi corti
-  // e lunghi per fare 60 giusti su uno schermo a 90 si vedrebbe a scatti. Si decide a tempo, non contando: un giro perso dal browser non ne fa perdere un altro
+  // e lunghi per fare 60 giusti su uno schermo a 90 si vedrebbe a scatti. Il tetto non fa mai scendere sotto: a 90 col tetto a 60 si resta a 90, non a 45. Si decide a tempo, non contando: un giro perso dal browser non ne fa perdere un altro
   vai(now, max) {
     const r = now - this.prima; this.prima = now; this.max = max;
     if (r > 2 && r < 60) { this.D[this.i++ % 48] = r; if (this.i % 24 === 0) { const b = [...this.D].sort((p, q) => p - q)[16]; let s = 0, m = 0; for (const v of this.D) if (Math.abs(v - b) < 1.6) { s += v; m++; } this.P = s / m; this.certo = m >= 28; this.regolare = m > 42; } }
-    this.n = max && this.P ? Math.max(1, Math.ceil(1000 / this.P / max - 0.45)) : 1; const m = this.mani(), T = this.tela;
+    this.n = max && this.P ? Math.max(1, Math.floor(1000 / this.P / max + 0.2)) : 1; const m = this.mani(), T = this.tela;
     if (m !== this.m) { this.m = m; this.presto = true; } if (T.width !== this.w || T.height !== this.h) { this.w = T.width; this.h = T.height; this.presto = true; }   // tela nuova: è vuota
     if (this.n > 1 && !this.presto && now - this.ult < (this.n - 0.5) * this.P) return false;
     this.presto = false; this.ult = now; return true;

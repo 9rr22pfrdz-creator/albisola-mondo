@@ -808,9 +808,9 @@ export class World {
       }
     }
     const t0 = performance.now(); let lim = 0, fatto = false; this.speso = 0;
-    // di filato solo dopo un salto (avvio, teletrasporto) e finché sotto non c'è il terreno. (gt74) Prima bastava che mancasse il riquadro in px, pz: chi guida lo chiede fino a
-    // 110 m davanti a sé, sul lungomare quel punto è in mare, dove un riquadro non c'è mai, e tutto quello che arrivava si costruiva in fotogrammi da 40-70 ms
-    if (this.salto) { const h = this.tileAt(px, pz); if ((h && h.ready) || this.keepR || !this.esiste(px, pz)) this.salto = false; else budgetMs = Math.max(budgetMs, 40); }
+    // di filato finché manca il riquadro nel punto chiesto, che per chi guida è fino a 110 m più avanti: è la rete di sicurezza dei telefoni lenti, senza la quale andando forte ci si
+    // arriva sopra prima che sia costruito. (gt74) Non quando lì un riquadro non c'è mai, come in mare: sul lungomare tutto si costruiva in fotogrammi da 40-70 ms
+    this.salto = false; if (!this.keepR && this.esiste(px, pz)) { const h = this.tileAt(px, pz); if (!h || !h.ready) { this.salto = true; budgetMs = Math.max(budgetMs, 40); } }
     this.corsa = budgetMs >= 40; lim = budgetMs; while ((this._job || this.buildQueue.length) && performance.now() - t0 < lim) {
       let J = this._job;
       if (!J) {

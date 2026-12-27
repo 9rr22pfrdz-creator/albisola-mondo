@@ -23,7 +23,7 @@ export class Consumo {
   via() {
     const G = this.G, W = window.__game, T = this.T = W.touch; G.salva(); const no = G.vai({ ...CENTRO, n: 'Prova di consumo' }, 'auto'); if (no) return no; G.nonSalvare();
     W.ride('maestrale'); W.teleport({ ...CENTRO, n: 'Prova di consumo' });   // la solita auto, di serie, e ci si è sopra anche partendo a piedi
-    this.S.fx.ferro = true; this.S.setReg(false); W.PAD.passo = () => {}; W.lasciaTutto(); 
+    this.S.fx.ferro = true; this.S.setReg(false); W.PAD.passo = () => {}; W.lasciaTutto();
     const q = this.velo = el('div', PIENO + 'display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(var(--sB, 0px) + 12px)'), s = el('button', TASTO); this.scritta = s; q.append(s); s.addEventListener('click', () => this.fine(true)); for (const e of ['touchstart', 'pointerdown', 'mousedown', 'wheel']) q.addEventListener(e, (x) => x.stopPropagation(), { passive: true });
     this.tasti = (e) => { e.stopImmediatePropagation(); if (e.code === 'Escape' && !this.finita) this.fine(true); }; for (const e of ['keydown', 'keyup']) addEventListener(e, this.tasti, true); document.body.append(q);
     try { navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* si spegnerà */ }   // nessuno tocca lo schermo per tre minuti
@@ -31,7 +31,7 @@ export class Consumo {
   }
   prossima() {
     const G = this.G, t = TAPPE[++this.i]; if (!t) { this.fine(false); return; } this.t = t; Object.assign(this.T, { gas: 0, brake: 0, slide: 0, tilt: 0, hand: 1 });   // fermi col freno a mano: il pedale, da fermi, fa retromarcia
-   
+
     let a = 7; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let q = Math.imul(a ^ (a >>> 15), 1 | a); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };   // stesso traffico, stessa gente
     if (t.da) { if (this.i) G.vai({ ...t.da, n: t.n }, 'auto'); this.S.setTempo('fermo'); G.DN.hour = t.ora; } if (t.meta) G.renderer.setPixelRatio(G.renderer.getPixelRatio() / 2);
     this.st = 'attesa'; this.tt = 0; this.bene = 0;

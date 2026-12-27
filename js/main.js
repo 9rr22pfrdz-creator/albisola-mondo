@@ -3155,7 +3155,7 @@ function doorTips(dt) {
   }
 }
 // c'è altro da costruire o da provare? finché ce n'è, niente tetto sulla schermata d'inizio e niente scena ferma in pausa (gt74)
-const inArrivo = () => LAV.daFare() || world.pending() > 0 || world.buildQueue.length > 0 || world.arrivi.length > 0 || PROV.attesa.length > 0 || SCALDA.fila.length > 0;
+const inArrivo = () => LAV.daFare() || SCALDA.fila.length > 0 || (!INT.shown && (world.pending() > 0 || world.buildQueue.length > 0 || world.arrivi.length > 0 || PROV.attesa.length > 0));   // dentro un negozio la città aspetta
 function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
@@ -3255,7 +3255,7 @@ function frame(now) {
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (mm) M3.prima(!ST.paused);   // (gt74) nella sua telina, prima della città: cambiando tela a metà un telefono dovrebbe mettere via e riprendere tutto lo schermo
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
-  else if (INT.shown) { lampUpdate(camera, INT.lamps); passoCorpi(); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
+  else if (INT.shown) { lampUpdate(camera, INT.lamps); SCALDA.passo(); passoCorpi(); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
   else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); passoCorpi(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) VISTA.disegna(!FOTO.on); }
   if (mm) M3.mostra(DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
