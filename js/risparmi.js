@@ -14,4 +14,21 @@ function ombre() {
   });
 }
 
-export function risparmi() { ombre(); }
+// Matrici: due nodi su tre sono dentro gruppi nascosti (armi, porte, pezzi di riserva). Di un gruppo nascosto si aggiorna solo la sua, che
+// qualcuno legge; quelle dei figli quando torna in vista o quando le si chiede (updateWorldMatrix, updateMatrixWorld). Chi ha un
+// aggiornamento suo (la posa del protagonista, i riquadri) lo fa sempre
+function matrici() {
+  const base = THREE.Object3D.prototype.updateMatrixWorld;
+  const giu = (o, forza) => {
+    if (o.matrixAutoUpdate) o.updateMatrix();
+    if (o.matrixWorldNeedsUpdate || forza) {
+      if (o.matrixWorldAutoUpdate) { if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); }
+      o.matrixWorldNeedsUpdate = false; forza = true;
+    }
+    if (!o.visible) { o.matrixWorldNeedsUpdate = true; return; }   // tornando in vista rifà i figli
+    const C = o.children; for (let i = 0, n = C.length; i < n; i++) { const c = C[i]; if (c.updateMatrixWorld === base) giu(c, forza); else c.updateMatrixWorld(forza); }
+  };
+  THREE.Scene.prototype.updateMatrixWorld = function (forza) { giu(this, forza); };
+}
+
+export function risparmi() { ombre(); matrici(); }
