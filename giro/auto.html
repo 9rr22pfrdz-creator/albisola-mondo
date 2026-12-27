@@ -29,10 +29,10 @@ ol{margin:0;padding-left:26px}li{margin:0 0 8px}
 <section id="via" class="foglio"><div>
 <h1>Strade in auto</h1><p>Il telefono ti porta su tutte le strade da riprendere e si segna dove sei a ogni secondo. La camera scatta da sola. Poi le due cose si uniscono con l'ora.</p>
 <h2>Zona</h2><div class="sce" id="zo"></div>
-<h2>La camera scatta ogni</h2><div class="sce" id="int"><button data-v="1">1 secondo<small>fino a 45 km/h</small></button><button data-v="2">2 secondi<small>fino a 25 km/h</small></button></div>
+<h2>La camera scatta ogni</h2><div class="sce" id="int"><button data-v="1">1 secondo<small>fino a 50 km/h</small></button><button data-v="2">2 secondi<small>fino a 40 km/h</small></button></div>
 <button id="go" class="pri">Avvia</button>
 <div id="vec" hidden style="display:grid;gap:12px"><p id="vet"></p><button id="manda">Manda il percorso registrato</button></div>
-<h2>Prima di partire</h2><ol><li>Camera sul tetto, al centro, con le due lenti verso i lati della strada.</li><li>Modo Time-lapse, 8K, con lo stesso intervallo scelto qui sopra.</li><li>Telefono in carica sul supporto, con questa pagina aperta: se lo schermo si spegne il percorso si interrompe.</li><li>Tocca lo schermo solo da fermo. Segnali, divieti e zone a traffico limitato valgono più delle indicazioni: se una strada non si può fare, tira dritto.</li></ol>
+<h2>Prima di partire</h2><ol><li>Camera sul tetto, al centro, con le due lenti verso i lati della strada.</li><li>Modo Time-lapse, 8K, con lo stesso intervallo scelto qui sopra. Nelle vie strette coi palazzi vai piano.</li><li>Ogni 20 minuti circa fermati e riparti: se qualcosa va storto si perde solo quel pezzo.</li><li>Telefono in carica sul supporto, con questa pagina aperta: se lo schermo si spegne il percorso si interrompe.</li><li>Tocca lo schermo solo da fermo. Segnali, divieti e zone a traffico limitato valgono più delle indicazioni: se una strada non si può fare, tira dritto.</li></ol>
 <p class="pic">Il percorso resta su questo telefono finché non lo mandi tu. Mappa: dati © OpenStreetMap contributors e Regione Liguria.</p></div></section>
 <section id="oro" hidden><p id="ot"></p><div id="ora"></div><button id="oke" disabled></button></section>
 <script type="module">
@@ -89,7 +89,7 @@ const FRE = { dritto: 'M32 56V12M16 28L32 10l16 18', destra: 'M16 56V34q0-10 10-
 const metri = (d) => d < 1000 ? Math.max(0, Math.round(d / 10) * 10) + ' m' : (d / 1000).toFixed(1).replace('.', ',') + ' km', avviso = (a, b) => { $('#su').hidden = false; $('#su').className = 'avviso'; $('#fre').setAttribute('d', FRE.stop); $('#sm').textContent = a; $('#sv').textContent = b; };
 function vista() {
   if (io) { V.x = io.x; V.z = io.z; if (corre && io.dir !== null) V.g += (((io.dir - V.g + 540) % 360) - 180) * 0.6; V.k = corre ? (io.v > 12 ? 1 : 1.5) : V.k; } disegna(); if (!corre) return;
-  const km = io ? Math.round(io.v * 3.6) : 0, mx = ogni === 1 ? 45 : 25, forte = km > mx + 3; $('#nv b').textContent = km; $('#nv').className = forte ? 'male' : ''; $('#nf').textContent = foto; const [f, t] = r.conto(zona); $('#np').textContent = pc(f, t); $('#nz').textContent = r.zone[zona];
+  const km = io ? Math.round(io.v * 3.6) : 0, mx = ogni === 1 ? 50 : 40, forte = km > mx + 3; $('#nv b').textContent = km; $('#nv').className = forte ? 'male' : ''; $('#nf').textContent = foto; const [f, t] = r.conto(zona); $('#np').textContent = pc(f, t); $('#nz').textContent = r.zone[zona];
   if (forte && Date.now() - lento > 25000) { lento = Date.now(); dici('Più piano, ' + mx + ' all\'ora.'); }
   if (!io) { avviso('Cerco il GPS', 'Esci all\'aperto un momento'); return; } if (Date.now() - visto > 6000) { avviso('GPS perso', 'Fermati appena puoi'); if (zitto !== 'gps') { zitto = 'gps'; dici('Ho perso il GPS.'); } return; }
   if (io.acc > 35) { avviso('GPS impreciso', `Errore di ${Math.round(io.acc)} m: aspetta un momento`); return; }
@@ -106,7 +106,7 @@ let orod = 0; function orologio(testo, tasto, poi) {
   b.onclick = () => { orod++; $('#oro').hidden = true; poi(); };
 }
 $('#go').onclick = async () => { dici(' '); sveglio(); await pronto; if (!r) return; giro = Date.now(); foto = 0; navigator.storage?.persist?.().catch(() => { }); gps(); $('#via').hidden = true;
-  orologio('Fai partire il Time-lapse, poi tieni questo schermo a 30 centimetri da una lente.', 'Fatto, si parte', () => { corre = true; evento('via'); $('#giu').hidden = false; vista(); dici('Si parte. Segui la linea.'); }); };
+  orologio('Fai partire il Time-lapse e guarda che sulla camera il tempo scorra. Poi tieni questo schermo a 30 centimetri da una lente.', 'La camera riprende: si parte', () => { corre = true; evento('via'); $('#giu').hidden = false; vista(); dici('Si parte. Segui la linea.'); }); };
 $('#ferma').onclick = () => { corre = false; evento('stop'); $('#giu').hidden = $('#su').hidden = true; orologio('Prima di fermare la camera, falle rivedere l\'ora.', 'Fatto, ferma la camera', async () => { evento('fine'); await scrivi(); if (guarda !== null) navigator.geolocation.clearWatch(guarda); guarda = null; $('#via').hidden = false; scelte(); vecchi(); }); };
 $('#salta').onclick = () => { const q = r.piano, t = q && q.T.slice(q.i).find((u) => r.manca(r.E[u >> 1])); if (t === undefined) return; const e = r.E[t >> 1]; r.saltato.add(e.i); r.piano = null; r.fuori = 0; if (io) r.segui(io.x, io.z, io.dir, Date.now()); evento('salta ' + e.i); dici('Saltata' + (e.n ? ' ' + e.n : '')); vista(); };
 
