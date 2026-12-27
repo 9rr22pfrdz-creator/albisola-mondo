@@ -3241,5 +3241,5 @@ function frame(now) {
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }
 }
-const VISTA = new Vista(renderer, scene, camera, world, sun);   // si disegna solo quello che si può vedere (gt74)
+const VISTA = new Vista(renderer, scene, camera, world, sun); VISTA.traffico = traffic;   // si disegna solo quello che si può vedere (gt74)
 requestAnimationFrame(frame);

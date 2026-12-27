@@ -18,12 +18,12 @@ export class Vista {
     const o = this.sun.shadow; if (!si) return this.r.render(this.s, this.c);
     // in quota la mappa delle ombre resta com'è (js/quota.js): l'ultima si fa intera, che poi la camera gira
     this.ombre = this.sun.castShadow && o.autoUpdate; if (!this.ombre && this.primaO) o.needsUpdate = true; this.primaO = this.ombre;
-    this.on = true; try { this.prepara(); this.r.render(this.s, this.c); } finally { this.on = false; }
+    this.on = true; try { this.prepara(); this.r.render(this.s, this.c); } finally { this.on = false; if (this.traffico) this.traffico.semafori(null); }
   }
   prepara() {
     const c = this.c, v = this.via, t0 = performance.now(); v.vista = v.ombre = 0; this.resta = BASTA; c.updateMatrixWorld(); this.F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
     if (this.ombre) { const q = this.sun.target.position, S0 = this.sun.position; Lu.copy(q).sub(S0).normalize(); if (Math.hypot(q.x - this.qui[0], q.z - this.qui[1]) > 30) this.basso(q); }
-    v.ms = performance.now() - t0;
+    if (this.traffico) this.traffico.semafori(this, this.ombre ? this.sun.target.position : null); v.ms = performance.now() - t0;
   }
   // il terreno più basso dove possono cadere le ombre: la loro mappa arriva a 200 m dal centro lungo la luce (js/main.js)
   basso(q) { this.qui = [q.x, q.z]; let m = Math.min(q.y, this.c.position.y) - 8; for (let x = -230; x <= 230; x += 23) for (let z = -230; z <= 230; z += 23) { const y = this.w.groundAt(q.x + x, q.z + z); if (y < m) m = y; } this.suolo = m - 6; }

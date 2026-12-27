@@ -321,7 +321,18 @@ export class Traffic {
       e.set(0, Math.atan2(g.bx, g.bz), 0); q.setFromEuler(e); body.setMatrixAt(ib++, m.compose(p.set(g.x + g.bx * g.b / 2, g.y + 5.86, g.z + g.bz * g.b / 2), q, sc.set(0.08, 0.08, g.b)));
       e.set(-0.85, Math.atan2(g.bx, g.bz), 0); q.setFromEuler(e); body.setMatrixAt(ib++, m.compose(p.set(g.x + g.bx * 0.35, g.y + 5.46, g.z + g.bz * 0.35), q, sc.set(0.06, 0.06, 1.05)));   // saetta del braccio
     }
-    this.scene.add(body, lamp); const W = this.world; (W.corpi || (W.corpi = [])).push(this); W.semaforo = (g, vx, vz) => this.giu(g, vx, vz); W.cambi++;
+    // (gt74) sigBody e sigLamp tengono tutti i semafori del mondo; si disegnano questi due, con davanti quelli in vista (semafori)
+    this.sigV = [body, lamp].map((m) => { const v = new THREE.InstancedMesh(m.geometry, m.material, m.count); v.instanceMatrix.array.set(m.instanceMatrix.array); v.castShadow = m.castShadow; v.frustumCulled = v.matrixAutoUpdate = false; if (m.instanceColor) v.instanceColor = m.instanceColor.clone(); this.scene.add(v); return v; });
+    const W = this.world; (W.corpi || (W.corpi = [])).push(this); W.semaforo = (g, vx, vz) => this.giu(g, vx, vz); W.cambi++;
+  }
+  // (gt74) quanti se ne disegnano: in testa quelli che si vedono (V, js/vista.js) e quelli attorno a S, che possono farci ombra; senza V tutti
+  semafori(V, S) {
+    if (!this.sigV) return; const [vb, vl] = this.sigV, D = this._sd || (this._sd = { L: [...this.sigs], n: -1, v: '' }), L = D.L, A = this.sigBody, B = this.sigLamp, b = this._sb || (this._sb = new Float32Array(6)); let n = 0, nb = 0, nl = 0, k = D.n < 0;
+    if (V) for (let i = 0; i < L.length; i++) { const g = L[i]; const r = 7 + g.b; b[0] = g.x - r; b[1] = g.y - 4; b[2] = g.z - r; b[3] = g.x + r; b[4] = g.y + 7; b[5] = g.z + r; if (!V.inVista(b) && !(S && Math.hypot(g.x - S.x, g.z - S.z) < 120)) continue; if (i > n) { L[i] = L[n]; L[n] = g; k = true; } n++; nb += g.nb; nl += g.t * 3; }
+    const cb = k || D.a !== A.instanceMatrix.version || D.b !== B.instanceMatrix.version, cc = k || D.c !== B.instanceColor.version; D.n = n; D.a = A.instanceMatrix.version; D.b = B.instanceMatrix.version; D.c = B.instanceColor.version;
+    if (cb || cc) { let i = 0, j = 0; const copia = (a, b, da, q, m) => { for (let e = 0; e < m; e++) a.array[q + e] = b.array[da + e]; a.needsUpdate = true; };
+      for (const g of L) { if (cb) { copia(vb.instanceMatrix, A.instanceMatrix, g.ib * 16, i * 16, g.nb * 16); copia(vl.instanceMatrix, B.instanceMatrix, g.i * 16, j * 16, g.t * 48); } if (cc) copia(vl.instanceColor, B.instanceColor, g.i * 3, j * 3, g.t * 9); i += g.nb; j += g.t * 3; } }
+    vb.count = V ? nb : A.count; vl.count = V ? nl : B.count; vb.visible = vl.visible = !V || n > 0;
   }
   // (gt71) un velivolo che lo prende lo butta giù nel verso dell'urto, tutto intero; si rialza da sé quando non lo guarda più nessuno
   corpi(x0, z0, x1, z1, f) { for (const g of this.sigs || []) if (g.x > x0 - 9 && g.x < x1 + 9 && g.z > z0 - 9 && g.z < z1 + 9) for (let i = 0; i < g.nb; i++) f(g, this.sigBody, g.ib + i); }
