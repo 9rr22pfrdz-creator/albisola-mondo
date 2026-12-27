@@ -22,6 +22,7 @@ import { Provini, campione } from './provini.js?v=gt73';
 import { RIB, togli, eredita, causa, scoppio, passo as rovescia } from './ribalta.js?v=gt73'; import { Cappotto } from './cappotto.js?v=gt73';
 import { Mappe3D } from './mappe3d.js?v=gt73'; import { Mappone } from './mappone.js?v=gt73';
 import { tipo, bollo, LATO, Posa } from './simboli.js?v=gt73'; import { Scalda } from './scalda.js?v=gt73'; import * as LAV from './lavori.js?v=gt73';
+import { Ritmo } from './ritmo.js?v=gt73';   // tetto dei fotogrammi e scena ferma in pausa (gt74)
 import { passoUniti } from './uniti.js?v=gt73';   // il tempo del fotogramma e i lavori a tappe (gt67)
 import { FX, Flames } from './fx.js?v=gt73';
 import { loadGame, saveGame, clearGame, newGame, zoneAt, statRows, fmtMoney, euro, fmtTime, Help, Banner } from './hud.js?v=gt73';
@@ -93,7 +94,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ---------------- impostazioni (salvate)
-const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt63', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
+const OPT = Object.assign({ steer: 'slider', gear: 'auto', assist: 'on', drive: 'gt63', hero: 'new', vol: 0.8, q: isTouch ? 'mid' : 'high', fps: isTouch ? 60 : 0, mini: true }, JSON.parse(localStorage.getItem('albgt.opt') || '{}'));
 if (Q.get('q')) OPT.q = Q.get('q');
 if (OPT.guidaV !== 63) { if (OPT.drive === 'gt51') OPT.drive = 'gt63'; OPT.guidaV = 63; }   // (gt63) gt51 era la guida predefinita, non una scelta: chi l'ha salvata passa alla nuova una volta sola; chi ha la classica la tiene
 const saveOpt = () => localStorage.setItem('albgt.opt', JSON.stringify(OPT));
@@ -1536,6 +1537,7 @@ async function enableTilt() {
 // controller (gt66): js/pad.js legge i tasti e tiene gli schemi, js/padgioco.js fa partire le azioni; qui si legge quello che si tiene
 // premuto, sempre per nome dell'azione: readPad() è null finché il controller non sta comandando il gioco (menu aperti, nessuno collegato)
 const JOY = new Joy(() => OPT), RUOTA = new Ruota({ arm: ARM, scatto: () => PAD.evento('scatto') });
+const RITMO = new Ritmo(renderer.domElement, () => (JOY.r ? JOY.firma() : 0));   // (gt74)
 const PAD = new Controller(JOY, { isTouch, ST, SV, VOL, LIFE, INT, ARM, ORDER, BOARD, get RADIO() { return RADIO; }, RUOTA, audio, car, svKey, flash: (t) => flash(t), CMD: () => CMD, PAUSA: () => PAUSA, MAP: () => MAP, MENU: () => MENU, SVI: () => SVI, ACT: () => ACT, FOTO: () => FOTO, fotoVai: () => fotoTasto(), NOW: () => NOW, veicolo: () => VEHICLES[NOW.veh],
   toggleMenu, toggleFoot, cycleCam, resetCar, hornSet, mapOpen, radioApri: (on) => radioMostra(on), radioRiprova: () => { if (!RADIO.on && !OPT.radioOff) radioAutostart(); }, repClose: () => repClose(), miraVia: () => { if (TAIM.on) aimOff(); }, fari: () => fariGira(),
   mezzo: () => { MENU.tasti(); OFF.tasti(); },   // è cambiato chi comanda: i tasti scritti al banco e in officina
@@ -1698,7 +1700,7 @@ const OPTF = {
   scosse: () => {}, gear: (v) => { car.auto = v === 'auto'; $('#gears').classList.toggle('hide', car.auto); }, assist: (v) => { car.assist = v === 'on'; }, hero: () => heroBody(),
   volo: () => {}, volY: () => {}, drive: (v) => { car.drive = DRIVE[v] || DRIVE.gt63; car.der = car.bo = car.ws = car.skF = car.skR = 0; car.boOn = false; }, vol: (v) => audio.setVolume(v), mini: (v) => { $('#mini').classList.toggle('hide', !v); },
   padS: () => PAUSA.open && PAUSA.tasti(), padG: () => PAUSA.open && PAUSA.tasti(), padVP: () => {}, padVA: () => {}, padVM: () => {}, padY: () => {}, padZ: () => {}, padV: () => {},   // controller (js/padgioco.js)
-  q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
+  fps: () => {}, q: () => { flash('Ricarico…'); writeSave(); setTimeout(() => location.reload(), 400); },
 };
 const optGet = (k, d) => () => OPT[k] ?? d, optSet = (k) => (v) => { OPT[k] = v; saveOpt(); OPTF[k](v); };
 const opzioni = () => [
@@ -1716,6 +1718,7 @@ const opzioni = () => [
   { g: 'Volo', t: 'Levetta su e giù', opt: { l: [['dir', 'Tira e sale'], ['inv', 'Spingi e sale']], get: () => (OPT.volY === 'inv' ? 'inv' : 'dir'), set: optSet('volY') }, d: 'Come si alza il muso degli aerei. Vale anche per W e S.' },
   ...PAD.opzioni(optGet, optSet),
   { g: 'Grafica', t: 'Qualità', opt: { l: [['low', 'Bassa'], ['mid', 'Media'], ['high', 'Alta']], get: () => QSCELTA, set: (v) => { QSCELTA = v; } }, d: 'Bassa: più fluida. Alta: ombre e luci migliori.', az: () => (QSCELTA === OPT.q ? [] : [{ t: 'Applica e ricarica', act: () => optSet('q')(QSCELTA) }]) },
+  { g: 'Grafica', t: 'Fotogrammi', opt: { l: [[30, '30'], [60, '60'], [0, 'Massimo']], get: () => +OPT.fps || 0, set: optSet('fps') }, d: 'Al secondo. Meno sono, meno si scalda.' },
   { g: 'Audio', t: 'Volume', bar: { a: 0, b: 1, p: 0.05, get: () => +OPT.vol, set: optSet('vol'), f: (v) => Math.round(v * 100) + '%' }, d: 'Motori, colpi, città.' },
   { g: 'Audio', t: 'Radio', bar: { a: 0, b: 1, p: 0.05, get: () => OPT.radioV ?? 0.7, set: (v) => { radioVol(v); $('#rVol').value = v; }, f: (v) => Math.round(v * 100) + '%' }, d: 'Il volume della radio in auto.' },
 ].filter(Boolean);
@@ -2070,7 +2073,7 @@ $('#go').addEventListener('click', startGame); $('#go').addEventListener('touche
 const mini = $('#mini').getContext('2d'), MINIC = { W: 300, k: 1 };   // W: lato in unità del disegno (segni grandi uguali su ogni schermo), k: pixel veri per unità
 { const cv = $('#mini'), mis = () => { const w = cv.clientWidth; if (!w) return; const d = Math.min(3, devicePixelRatio || 1), px = Math.min(480, Math.round(w * d)); MINIC.W = clamp(w * 2, 215, 320); MINIC.k = px / MINIC.W; if (cv.width !== px) cv.width = cv.height = px; };
   if (window.ResizeObserver) new ResizeObserver(mis).observe(cv); mis(); }
-const M3 = new Mappe3D({ renderer, meta, V, LAV, leggera: isTouch || OPT.q === 'low', mini: $('#mini'), opz: { inclinata: () => OPT.mappa3d !== 'alto', mini3d: () => OPT.mini3d !== 'piatta' },   // (gt73) le mappe in 3D (js/mappe3d.js)
+const M3 = new Mappe3D({ renderer, meta, V, LAV, leggera: isTouch || OPT.q === 'low', mini: $('#mini'), opz: { inclinata: () => OPT.mappa3d !== 'alto', mini3d: () => OPT.mini3d !== 'piatta', atteso: () => RITMO.atteso },   // (gt73) le mappe in 3D (js/mappe3d.js)
   entrabili: { id: DOORS.map((d) => d.b).filter(Boolean), punti: GARS } });
 const MAPV = new MapView(V);
 // segni sulle porte dei negozi e delle case (js/interior.js). I simboli delle mappe stanno in js/simboli.js
@@ -2802,10 +2805,10 @@ function devAmbulanza() {
   const p = crowd.add(q[0], q[1], 'casual', Math.random() < 0.5 ? 'm' : 'f'); if (!p) return 'Troppa gente: riprova fra poco'; p.told = true; crowd.hurt(p, 1e4, 'player'); crowd.knock(p, Math.sin(p.a), Math.cos(p.a), 0.7, 0, 2); return RESCUE.dead({ p, killer: 'player' }, { inside: false, traffic: true, subito: true }) ? '' : 'Qui l\'ambulanza non arriva';
 }
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
-function devFoto(cv) { const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
+function devFoto(cv) { RITMO.sveglia(); const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 const SVI = new Sviluppo({ LAV, Dmg, OPT: () => ({ q: OPT.q, traffic: OPT.traffic === 'off' ? 'spento' : 'acceso', peds: OPT.peds === 'off' ? 'spenti' : 'accesi' }),
-  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
-  $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, PISTE, ora: () => dnClock(),
+  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'prima', 'mappa'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
+  $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, ritmo: RITMO, radio: () => RADIO.on && !RADIO.held, PISTE, ora: () => dnClock(),
   zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
   sosta: () => { BOARD.abort(); INT.leave(); car.u = car.v = car.r = 0; hero.vx = hero.vz = 0; }, ripara: () => { if (NOW.gone) return 'Non hai un veicolo'; rebuildNow(NOW.color, false); return 'Come nuovo'; }, raddrizza: () => { if (car.fly) return 'In volo non si può'; NOW.fallen = 0; const y = car.y; car.place(car.x, car.z, car.yaw); if (!isSea(NOW.veh)) car.y = world.surfaceAt(car.x, car.z, y + 1); return 'Raddrizzato'; },
@@ -2822,7 +2825,7 @@ function garageVoci() {
   return [una('mae', VEHICLES[VEH.maestrale], G.heroC, null, G.heroT, (M) => VEHICLES[M.veh].hero), ...G.garage.filter((e) => VEHICLES[VEH[e.k]]).map((e) => una(e.id, VEHICLES[VEH[e.k]], e.c, e.vd, e.t, (M) => M.reg === e.id))];
 }
 const actStat = () => ({ races: (ACTD && ACTD.races) || [], jumps: STUNT.R.length, cer: CER.total });
-const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bici, padVoci: () => PAD.opzioni(optGet, optSet), padCtx: () => { const v = VEHICLES[NOW.veh]; return VOL.para.on ? 'caduta' : ST.mode === 'foot' ? 'piedi' : v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boat ? 'barca' : v.bici ? 'bici' : v.two ? 'moto' : 'auto'; }, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k]); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.heli ? 5 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
+const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bici, padVoci: () => PAD.opzioni(optGet, optSet), padCtx: () => { const v = VEHICLES[NOW.veh]; return VOL.para.on ? 'caduta' : ST.mode === 'foot' ? 'piedi' : v.heli ? 'elicottero' : v.plane ? 'aereo' : v.boat ? 'barca' : v.bici ? 'bici' : v.two ? 'moto' : 'auto'; }, suono: (k) => { if (OPT.vol > 0) audio.click([0.16, 0.3, 0.3][k], [2600, 1700, 700][k], audio.menu); }, chiudi: () => toggleMenu(false), piedi: () => ST.mode === 'foot', opzioni, modo: () => { const v = VEHICLES[NOW.veh]; return ST.mode === 'foot' ? 2 : v.heli ? 5 : v.plane ? 4 : v.boat ? 3 : v.two ? 1 : 0; },   // quale tabella dei comandi serve adesso
  
   volo: () => ({ libero: OPT.volo === 'libero', inverti: OPT.volY === 'inv' }), campo: () => ST.mode === 'car' && isTerra(NOW.veh),
   stato: () => { const [x, z] = herePos(), q = zoneAt(ZONES, x, z), r = world.nearestRoad(x, z, 40, true), v = VEHICLES[NOW.veh], foot = ST.mode === 'foot', mio = foot ? (NOW.gone || NOW.dead ? '' : v.n) : v.n; return { zona: q ? q.name + (q.town ? ', ' + q.town : '') : '', via: r ? r.name : '', ora: dnClock(), soldi: fmtMoney(G.money), piedi: foot, auto: mio, autoD: !mio ? '' : foot ? fmtDist(Math.hypot(car.x - x, car.z - z)) + ' da te' : v.d, tempo: fmtTime(G.t) }; },
@@ -2833,7 +2836,7 @@ const PAUSA = new Pausa({ isTouch, joy: JOY, bici: () => !!VEHICLES[NOW.veh].bic
   sfide: () => ({ pagine: SFIDE.pagine() }),
   posti: GAR_MAX, garage: garageVoci, porta: (id) => recallVeh(id), togli: (id) => { G.garage = G.garage.filter((q) => q.id !== id); for (const M of [NOW, ...LEFT.map((o) => o.M)]) if (M.reg === id) M.reg = 0; writeSave(); },
   mappa: (cat) => { if (!mapSi()) { PAUSA.nota('Adesso no'); return; } PAUSA.ricorda(); toggleMenu(false); mapOpen(cat); MAP.dalMenu = true; }, rimetti: () => { toggleMenu(false); resetCar(); }, salva: () => writeSave(), nuova: nuovaPartita,
-  disegnaMappa: (cv, W, H) => { const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.36, o = [0, 0, 0]; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); let v = null; if (M3.pronta) v = M3.veduta(c, x, z, W, H, d, NAV); else MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() });
+  disegnaMappa: (cv, W, H) => { RITMO.sveglia(); const d = Math.min(2, devicePixelRatio || 1), c = cv.getContext('2d'), [x, z] = herePos(), s = 0.36, o = [0, 0, 0]; cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); let v = null; if (M3.pronta) v = M3.veduta(c, x, z, W, H, d, NAV); else MAPV.draw(c, { cx: x, cz: z, s, w: W, h: H, route: NAV.R, from: NAV.pos, me: navPos() });
     const P = new Posa(), D = NAV.dest, L = poiAll(), m = myCar(), qui = (q) => { if (v) v.aSchermo(q.x, q.z, o); else { o[0] = W / 2 + (q.x - x) * s; o[1] = H / 2 + (q.z - z) * s; } }; P.prende(W / 2, H / 2, 13); if (m) L.push({ k: 'auto', ...m });
     for (const q of L) { q.T = tipo(q); q.dd = Math.hypot(q.x - x, q.z - z); } L.sort((a, b) => a.T[3] - b.T[3] || a.dd - b.dd); if (D) L.unshift({ ...D, T: ['', '', 'traguardo', -1, 0], dest: true });   // gli stessi simboli della mappa grande a questo ingrandimento, senza coprirsi
     for (const q of L) { if (q.T[4] > (v ? v.s : s)) continue; qui(q); if (o[0] < -9 || o[1] < -9 || o[0] > W + 9 || o[1] > H + 9 || (!q.dest && !P.libera(o[0], o[1], 11))) continue; P.prende(o[0], o[1], 11); const l = LATO * (q.dest ? 1 : 0.86); c.drawImage(bollo(q.T[2], q.dest ? 'dest' : q.T[0] === 'tuoi' ? 'mio' : 'chiaro', d), o[0] - l / 2, o[1] - l / 2, l, l); }
@@ -2856,7 +2859,7 @@ const CAPO = new Cappotto({ car, now: () => NOW, traffic, LEFT, hero, ST, LIFE, 
   sosta: looseParked, molle: (x, z, y) => { const k = crowd.passi.classe(x, z); return k >= 6 && k <= 8 && !(y - world.groundAt(x, z) > 0.8); }, promuovi: (c) => traffic.promote(c, true), ferro: () => !!SVI.fx.ferro, posto: (o, W, L) => exitSpot(o, W, L), bloccato: (o, df, ds) => { if (df > 0 && ds > 0 || muroFra(o.x, o.z, hero.x, hero.z, hero.y)) return true; vehBoxes(hero.boxes); const [x, z] = hero.pushOut(hero.x, hero.z); return Math.hypot(x - hero.x, z - hero.z) > 0.25; },
   tip: (k, t, s) => help.tip(k, t, s), pad: (dv) => { if (JOY.inUso) PAD.evento('urto', 4 + dv); } });
 const OMBRE = new Ombre(scene, world, !renderer.shadowMap.enabled), OC = { car, veh: 0, via: false, yaw: 0, neon: 0, left: LEFT, traffic: null, cam: null };
-window.__game = { M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
+window.__game = { RITMO, OPT, optSet, audio, M3, MAP, NAV, navTo: navSet, LAV, RIB, CAPO, statoGuidate, luogo, OMBRE, SGOMME, DRIVE, mkModel: vehModel, GLASSES, CABS, SEATED, HIRE, ride: (k, col = 0xc41616, tune) => { const x = car.x, z = car.z, a = car.yaw, y = car.y; leaveBehind(); NOW = vehModel(VEH[k], col, null, tune); scene.add(NOW.group); car.setSpec(specFor(NOW)); car.place(x + Math.sin(a) * 6, z + Math.cos(a) * 6, a); car.y = y; }, fallOff, bikeDown, specOf, VEH, FX3, PARTS, explodeAt, explodeVehicle, hurtMe, hurtTraffic, dmgOf, burnables, DN, car, world, ST, camera, scene, renderer, inp, touch, K, teleport, meta, mapOpen, MAP, RADIO, traffic, hero, toggleFoot, HERO, G, help, banner, addMoney, writeSave, ZONES, VEHICLES, LEFT, FLEE, crowd, sim: (n, dt = 0.05) => { for (let i = 0; i < n; i++) { car.update(dt, ST.mode === 'car' ? inp : CORSA.guida(dt)); if (ST.mode === 'foot') updateFoot(dt); carEvents(); updateLeft(dt); if (OPT.traffic !== 'off') updateTraffic(dt); car.events.length = 0; updateExplosives(dt); updateDamage(dt); updateCrowd(dt); updateHire(dt); updatePickups(dt); updateLife(dt); passoUrti(1e9); } }, HIRE, LIFE, HOSP, PICK, ARM, ARMS, EX, setAblaze, hurtHero, die, meleeTarget, freeSpot, shotBoxes, LAMPS, now: () => NOW, vehicleNearHero, boardVehicle, recallHero, recallVeh, SV, svPick, svPaint, svKey, repairPrice, GARS, MECH, hornSet, NAV, NFX, updateNav, audio, CITY, navSet, navClear, MAPV, mapClose, GUNS, INT, MENU, DOORS, MENUS, EAT, SHOPC, HEIST, RESCUE, footStep: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) updateFoot(dt); }, BOARD, OCC, riderTargets: (L, h) => OCC.riderTargets(L, h), PEDAL, RACKS, looseBike, carNow, looseParked, updateTraffic, updateCrowd, flee, vehicleShot, CORSA, TGT, ARMC, MS, TAIM, AIMD, nextArm, updateCamera };
 Object.assign(window.__game, { setLook: wearLook, previewLook, getLook: () => ({ ...G.look }), warmLook: (list) => HM.warmLook(list), HM });   // aspetto dell'eroe
 Object.assign(window.__game, { TUNE, genDi, tuneSummary, applyTune, cleanTune, tuneValue, perfTune, resale, setTune: (M, t) => setTune(M || NOW, t), OFF, FLAMES: () => FLAMES, exhaustOf });   // elaborazioni (gt58)
 Object.assign(window.__game, { SHOPC, poiAll, drawMini, mapOpen });
@@ -3140,14 +3143,20 @@ function doorTips(dt) {
     else if (d.c === 'bar' || d.c === 'cibo') help.tip('negozi', 'Per entrare nei negozi cammina contro la porta.', 7, o);
   }
 }
+// c'è altro da costruire o da provare? finché ce n'è, niente tetto sulla schermata d'inizio e niente scena ferma in pausa (gt74)
+const inArrivo = () => LAV.daFare() || world.pending() > 0 || world.buildQueue.length > 0 || world.arrivi.length > 0 || PROV.attesa.length > 0 || SCALDA.fila.length > 0;
 function frame(now) {
   requestAnimationFrame(frame);
   if (ST.bg) { last = now; return; }
+  if (!RITMO.vai(now, FOTO.on ? 0 : ST.started ? +OPT.fps || 0 : inArrivo() ? 0 : 30)) return;   // (gt74) prima di tutto il resto: chi viene dopo vede solo i fotogrammi fatti. La foto si somma a strati: più in fretta li fa, prima si ferma
   if (!(now > last)) { last = Math.min(last, now); return; }   // il primo fotogramma può avere un orario di poco prima di last: un passo all'indietro lascerebbe il gas su da solo
   if (SVI.reg) SVI.reg.inizio(now - last);   // registratore di scatti (js/scatti.js)
   LAV.inizia(now - last); let dt = Math.min(0.05, LAV.passoLiscio(now - last) / 1000); last = now; if (!FOTO.on) ST.t += dt; LAV.scaduti(); LAV.speso(passoUrti(Math.max(0.8, LAV.quota(0.17, 1, 6))));
   padTick(dt); RUOTA.passo(dt);
-  radioAir(dt);
+  radioAir(dt); audio.pausa(ST.paused);
+  if (RITMO.ferma(now, !ST.paused || FOTO.on || MAP.open || !!SVI.cam || flashT > 0 || inArrivo(), camera)) {   // (gt74) in pausa resta l'ultima immagine
+    LAV.fila(8); if (SVI.on) { RI.calls = RI.tri = 0; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); } return;
+  }
   if (!ST.paused) {
     const rdt = dt; if (LIFE.ph === 'down') dt *= 0.4;   // morte: il mondo al rallentatore
     dt *= STUNT.timeK() * RUOTA.tempo;   // salto unico: rallentatore in volo; ruota delle armi aperta: quasi fermo (gt66)
@@ -3226,16 +3235,18 @@ function frame(now) {
   // HUD
   if (ST.started) updateCmd(dt);
   streetT -= dt; if (streetT <= 0 && !INT.shown) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); const nv = tn || (r ? r.name : ''); if (nv !== $('#street').textContent) $('#street').textContent = nv; }
-  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown && M3.ora(-miniT)) { miniT = M3.passoMini; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
+  const mm = M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open;   // la minimappa si vede
+  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown && !MAP.open && !FOTO.on && M3.ora(-miniT)) { miniT = M3.passoMini; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge();
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
   if (car.inWater > 2.5 && !SVI.fermo && ST.mode === 'car') { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
+  if (mm) M3.prima(!ST.paused);   // (gt74) nella sua telina, prima della città: cambiando tela a metà un telefono dovrebbe mettere via e riprendere tutto lo schermo
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
   else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
-  if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra(!ST.paused, DN.lamps);
+  if (mm) M3.mostra(DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }

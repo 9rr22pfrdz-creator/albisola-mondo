@@ -150,6 +150,8 @@ export class Joy {
     for (const [k, m] of this.mem) if (m.visto) m.visto = false; else this.mem.delete(k);
     return best || primo;
   }
+  // un numero che cambia quando si preme o si lascia qualcosa, 0 se è tutto fermo: per i giri del browser che il tetto dei fotogrammi salta (js/ritmo.js)
+  firma() { let n = 0; for (const g of navigator.getGamepads()) if (g) { g.buttons.forEach((b, i) => { if (b.pressed) n += 2 ** i; }); g.axes.slice(0, 4).forEach((v, i) => { if (Math.abs(v) > 0.5) n += 2 ** (20 + i * 2 + (v > 0)); }); } return n; }
   // ogni fotogramma: legge e dice quali azioni del contesto partono. Torna false se non c'è nessun controller
   passo(dt, ctx) {
     const c = this.scegli(); this.perso = !!this.id && !this.mem.has(this.id);   // è sparito quello che si usava, anche se ce n'è un altro

@@ -359,7 +359,7 @@ export class Mappa3D {
     if (!dove) { R.setScissorTest(false); R.setViewport(this._vp); } R.setRenderTarget(rt); R.setClearColor(c, a); R.autoClear = ac; R.shadowMap.autoUpdate = sh;
   }
   pulita(n) { const g = this.R.getContext(), s = this.R.state.buffers; s.color.setMask(true); s.depth.setMask(true); s.color.setClear(n[0], n[1], n[2], 1, false); s.depth.setClear(1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); }
-  tela(w, h, vecchia) { if (vecchia && vecchia.width === w && vecchia.height === h) return vecchia; if (vecchia) vecchia.dispose(); return new THREE.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); }
+  tela(w, h, vecchia) { if (vecchia && vecchia.width === w && vecchia.height === h) return vecchia; if (vecchia) vecchia.dispose(); return new THREE.WebGLRenderTarget(w, h, { samples: 4, depthBuffer: true, resolveDepthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); }
   // mappa grande sulla tela del gioco, nel rettangolo (x, y, v.w, v.h) in pixel CSS dall'alto a sinistra
   disegna(v, x = 0, y = 0) {
     const R = this.R, pr = R.getPixelRatio(), H = R.domElement.height / pr; this.prepVista(v, v.h * pr, false);
@@ -372,10 +372,10 @@ export class Mappa3D {
   veduta(v, c, d) {
     const R = this.R, E = R.domElement, pr = R.getPixelRatio(), W = Math.min(E.width, Math.round(v.w * d)), H = Math.min(E.height, Math.round(v.h * d)), t = this.tela(W, H), sp = this.sporco; this.prepVista(v, H, false); this.rendi(this.scena, t, 0, 0, 0, 0, true); this.riporta(t, 0, 0, W / pr, H / pr, 0); c.drawImage(E, 0, 0, W, H, 0, 0, v.w, v.h); t.dispose(); this.sporco = sp;
   }
-  // minimappa tonda: si ridisegna nella sua telina quando serve, a ogni fotogramma si riporta
-  mini(v, x, y, d, ridisegna = true, luce = 1) {
+  // minimappa tonda: nella sua telina, solo quando serve; sullo schermo la porta riporta()
+  mini(v, d, ridisegna = true) {
     const px = Math.min(v.lieve ? 240 : this.leggera ? 320 : 480, Math.round(d * Math.min(2, window.devicePixelRatio || 1))), S = this.stato; if (!S.rt || S.rt.width !== px) { S.rt = this.tela(px, px, S.rt); ridisegna = true; }
-    if (ridisegna) { v.w = v.h = d; this.prepVista(v, px, true); this.rendi(this.scena, S.rt, 0, 0, 0, 0, true); } this.riporta(S.rt, x, y, d, d, 1, luce);
+    if (ridisegna) { v.w = v.h = d; this.prepVista(v, px, true); this.rendi(this.scena, S.rt, 0, 0, 0, 0, true); }
   }
   libera() { if (this.stato.big) { this.stato.big.dispose(); this.stato.big = null; } }
   memoria() { let t = 0, v = 0; const vis = new Set(); for (const k of ['tA', 'tB', 'tC']) { const i = this.tr[k].value && this.tr[k].value.image; if (i) t += i.width * i.height * 4 * 1.33; } for (const s of [this.stato.rt, this.stato.big]) if (s) t += s.width * s.height * (4 + 4 * 8); this.scena.traverse((o) => { if (!o.geometry) return; for (const a of [...Object.values(o.geometry.attributes), o.geometry.index]) { if (!a) continue; const b = a.data || a; if (!vis.has(b)) { vis.add(b); v += b.array.byteLength; } } }); return { trame: Math.round(t), vettori: v }; }

@@ -35,6 +35,7 @@ export function metti(f, pr = 1, chiave = null) {
   CODE[pr].push({ f, chiave, pr });
 }
 export const inCoda = () => CODE[0].length + CODE[1].length + CODE[2].length + CODE[3].length + (ora ? 1 : 0);
+export const daFare = () => CODE[0].length + CODE[1].length + CODE[2].length + (ora && ora.pr < 3 ? 1 : 0) > 0;   // senza contare quelli da gioco fermo
 export const stato = () => CODE.map((q) => q.length).join('/') + (ora ? ' ' + (ora.chiave || '·') : '');   // per le prove e il registratore degli scatti
 export const SPIA = { f: null };   // chi vuole sapere che cosa si è fatto e in quanti ms (js/scatti.js, solo a registratore acceso)
 // una tappa; falso se non c'è niente da fare

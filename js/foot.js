@@ -157,8 +157,8 @@ export class Walker {
     if (this.ground) this.salta = 0;
     if (inp.jump && this.ground && !this.swim && this.jumpCD <= 0 && this.y > -0.7) { this.jumpCD = 0.35; if (Math.hypot(this.vx, this.vz) < 1.2) this.carica = CARICA; else this.stacca(); }
     else if (this.carica > 0) { this.carica -= dt; if (!this.ground || this.swim || this.stun > 0) this.carica = 0; else if (this.carica <= 0) { this.carica = 0; this.stacca(); } }
-    // spostamento a piccoli passi (mai più di 20 cm per volta: niente muri attraversati)
-    const dist = Math.hypot(this.vx, this.vz) * dt, ns = Math.max(1, Math.ceil(dist / 0.2)), h = dt / ns, x0 = this.x, z0 = this.z;
+    // spostamento a piccoli passi (mai più di 20 cm per volta: niente muri attraversati; in aria mai più di un sessantesimo di secondo: il salto è alto uguale anche a 30 fotogrammi, gt74)
+    const dist = Math.hypot(this.vx, this.vz) * dt, ns = Math.max(1, Math.ceil(dist / 0.2), this.ground ? 0 : Math.ceil(dt * 60 - 0.1)), h = dt / ns, x0 = this.x, z0 = this.z;
     for (let k = 0; k < ns; k++) this.step(h);
     if (this.pk) for (const e of this.events) if (e.t === 'land') { this.pk.atterra(e.v, inp); break; }
     const real = Math.hypot(this.x - x0, this.z - z0) / dt;

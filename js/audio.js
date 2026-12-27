@@ -32,6 +32,7 @@ export class CarAudio {
     const c = this.ctx = new AC(); this.on = true;
     const master = this.master = c.createGain(); master.gain.value = this.vol * this.fxMul;
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; master.connect(comp);
+    this.uscita = comp; const menu = this.menu = c.createGain(); menu.gain.value = master.gain.value; menu.connect(comp);   // menu: i suoni che si sentono anche a gioco fermo (gt74)
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1; comp.connect(lim); lim.connect(c.destination);
     // rumore bianco riutilizzabile
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -104,7 +105,7 @@ export class CarAudio {
       this.pasNG.gain.setTargetAtTime(near * sp * 0.16, t, 0.08);
     } else { this.pasG.gain.setTargetAtTime(0, t, 0.3); this.pasNG.gain.setTargetAtTime(0, t, 0.3); }
   }
-  setVolume(v) { this.vol = v; if (this.master && !this.zitta) this.master.gain.value = v * this.fxMul; }
+  setVolume(v) { this.vol = v; if (this.menu) this.menu.gain.value = v * this.fxMul; if (this.master && !this.zitta) this.master.gain.value = v * this.fxMul; }
   // bilanciamento con la radio: se la radio non si può abbassare (iPhone, flusso senza CORS) si alzano gli effetti
   setFxMul(m) { this.fxMul = m; this.setVolume(this.vol); }
   stop() { if (this.ctx) this.ctx.suspend(); }
@@ -115,7 +116,15 @@ export class CarAudio {
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.12);
   }
   // (gt71 foto) modalità foto: il mondo fermo tace, e torna al volume di prima. L'otturatore passa da un'uscita sua: due scatti secchi, lo specchio che si alza e la tendina
-  foto(on) { if (!this.ctx || !this.master) return; const g = this.master.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0 : this.vol * this.fxMul, t + (on ? 0.12 : 0.3)); this.zitta = on; }
+  foto(on) { this.inFoto = on; this.tace(); }
+  // (gt74) gioco in pausa: motore, vento, città e tutto quello che suona di continuo sfuma in un decimo di secondo, poi si stacca dal mixer: staccato non si calcola più. Non si ferma
+  // l'intero contesto: ci passano anche la radio e i clic del menu
+  pausa(on) { if (on !== this.inPausa) { this.inPausa = on; this.tace(); } }
+  tace() {
+    const via = !!(this.inPausa || this.inFoto); if (!this.master || via === !!this.zitta) return; this.zitta = via; const g = this.master.gain, t = this.ctx.currentTime; clearTimeout(this.staccoT);
+    if (via) this.staccoT = setTimeout(() => { this.master.disconnect(); this.staccato = true; }, 250); else if (this.staccato) { this.master.connect(this.uscita); this.staccato = false; }
+    g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(via ? 0 : this.vol * this.fxMul, t + (via ? 0.12 : 0.3));
+  }
   scatto() {
     const c = this.ctx; if (!c) return; const t0 = c.currentTime + 0.005, out = c.createGain(); out.gain.value = Math.min(1, this.vol) * 0.5; out.connect(c.destination);
     for (const [dt, hz, q, v, d] of [[0, 1500, 1.1, 0.5, 0.03], [0.004, 4200, 2.2, 0.28, 0.018], [0.075, 2300, 1.4, 0.42, 0.026], [0.082, 620, 1.2, 0.35, 0.05]]) {
@@ -289,10 +298,10 @@ export class CarAudio {
     const g3 = c.createGain(); g3.gain.setValueAtTime(0.0001, t + 0.05); g3.gain.exponentialRampToValueAtTime(0.12 * P.g * vol, t + 0.09); g3.gain.exponentialRampToValueAtTime(0.0001, t + 0.09 + P.d * 1.6);
     s2.connect(f2); f2.connect(g3); g3.connect(this.master); s2.start(t + 0.05, Math.random()); s2.stop(t + 0.1 + P.d * 1.6);
   }
-  click(vol = 1, hz = 2400) {   // meccanica: grilletto a vuoto, caricatore
+  click(vol = 1, hz = 2400, dove = this.master) {   // meccanica: grilletto a vuoto, caricatore
     const c = this.ctx; if (!c || vol < 0.01) return; const t = c.currentTime;
     const s = c.createBufferSource(); s.buffer = this.noiseBuf; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = 3;
-    const g = c.createGain(); g.gain.setValueAtTime(0.45 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + 0.05);
+    const g = c.createGain(); g.gain.setValueAtTime(0.45 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); s.connect(f); f.connect(g); g.connect(dove); s.start(t, Math.random()); s.stop(t + 0.05);
   }
   reload(k) { this.click(0.7, 1500); setTimeout(() => this.click(0.8, 2100), k === 'shotgun' ? 700 : 420); if (k === 'shotgun') setTimeout(() => this.click(0.8, 1800), 1400); }
   pump() { this.click(0.9, 1300); setTimeout(() => this.click(1, 1900), 130); }
