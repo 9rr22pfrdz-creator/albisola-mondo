@@ -846,6 +846,7 @@ export class World {
   takeParked(c) {
     const t = c._t; c._gone = true; this.taken.add(c._k);
     if (c._b) { c._b.dead = true; c._b.parts = []; }
+    if (!t.cars) return;   // (gt74) il riquadro si sta ancora facendo: ci sono già gli ingombri ma non le auto, e chi non c'è più non la si mette
     const P = this._lodP; this.carLod(t, t.carNear && P ? P[0] : 1e9, t.carNear && P ? P[1] : 1e9);   // appena caricato un riquadro il punto non c'è: lo rifà il prossimo giro
   }
   unload(k) {
