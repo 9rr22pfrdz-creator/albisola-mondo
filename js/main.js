@@ -2807,7 +2807,7 @@ function devAmbulanza() {
 // col gioco in pausa la scena resta quella: la si disegna e la si rimpicciolisce per la segnalazione
 function devFoto(cv) { RITMO.sveglia(); const c = cv.getContext('2d'), s = renderer.domElement, k = Math.min(s.width / cv.width, s.height / cv.height), w = cv.width * k, h = cv.height * k; renderer.render(INT.shown ? INT.scene : scene, camera); c.drawImage(s, (s.width - w) / 2, (s.height - h) / 2, w, h, 0, 0, cv.width, cv.height); }
 const SVI = new Sviluppo({ LAV, Dmg, OPT: () => ({ q: OPT.q, traffic: OPT.traffic === 'off' ? 'spento' : 'acceso', peds: OPT.peds === 'off' ? 'spenti' : 'accesi' }),
-  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
+  spie: () => [[world, 'update', 'città'], [traffic, 'update', 'traffico'], [crowd, 'update', 'gente'], [car, 'update', 'guida'], [renderer, 'render', 'disegno'], [renderer.shadowMap, 'render', 'ombre'], [world.fac, 'passo', 'balconi'], [Dmg.prototype, 'hit', 'danni'], [M3, 'prima', 'mappa'], [M3, 'mostra', 'mappa'], [audio, 'update', 'suoni'], [PICK, 'update', 'oggetti a terra'], [GLASSES, 'update', 'vetri'], [MARE, 'update', 'mare']],   // passi cronometrati a registratore acceso
   $, meta, world, traffic, crowd, hero, car, scene, renderer, camera, DN, V, isTouch, VEHICLES, PAINT, DOORS, HOMES, GARS, GUNS, SEAD, HOSP, ACTD, CER, MAPV, ARM, ARMS, ORDER, ST, HP, LL: repLL, flash, qui: () => herePos(), NOW: () => NOW, partita: () => G, fps: () => fps, contati: () => RI, PISTE, ora: () => dnClock(),
   zona: (x, z) => zoneAt(ZONES, x, z), guarda: () => { camera.getWorldDirection(_tv); return Math.atan2(_tv.x, _tv.z); }, caselli: () => (NAV.caselli || []).filter((t, i, L) => !L.slice(0, i).some((q) => Math.hypot(q[0] - t[0], q[1] - t[1]) < 80)), pad: () => readPad(),
   vai: devVai, rientra: devRientra, veicolo: devVeicolo, vuotaVeicoli: devVuota, vuotaTraffico: trafficoVia, ambulanza: devAmbulanza, fotografa: devFoto, repOpen: () => repOpen(), soldi: (v) => addMoney(v), salva: () => writeSave(), nonSalvare: () => { noSave = true; },
@@ -3235,16 +3235,18 @@ function frame(now) {
   // HUD
   if (ST.started) updateCmd(dt);
   streetT -= dt; if (streetT <= 0 && !INT.shown) { streetT = 0.4; const tn = ST.mode === 'car' && world.tunnelAt ? world.tunnelAt(px, pz, car.y) : null; const r = tn ? null : world.nearestRoad(px, pz, 25, true); const nv = tn || (r ? r.name : ''); if (nv !== $('#street').textContent) $('#street').textContent = nv; }
-  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown && M3.ora(-miniT)) { miniT = M3.passoMini; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
+  const mm = M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open;   // la minimappa si vede
+  miniT -= dt; if (miniT <= 0 && OPT.mini && !INT.shown && !MAP.open && !FOTO.on && M3.ora(-miniT)) { miniT = M3.passoMini; drawMini(px, pz, ST.mode === 'car' ? car.yaw : hero.a); }
   if (ST.mode === 'car') drawGauge();
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('#flash').classList.remove('show'); }
   if (car.inWater > 2.5 && !SVI.fermo && ST.mode === 'car') { resetCar(); flash('Splash! Ti rimetto in strada'); G.st.splash++; }
   if (ST.started && !ST.paused) updateGame(dt);
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
+  if (mm) M3.prima(!ST.paused);   // (gt74) nella sua telina, prima della città: cambiando tela a metà un telefono dovrebbe mettere via e riprendere tutto lo schermo
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
   else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
-  if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra(!ST.paused, DN.lamps);
+  if (mm) M3.mostra(DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }
