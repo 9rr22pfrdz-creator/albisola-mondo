@@ -71,6 +71,7 @@ import { Segni } from './segni.js?v=gt73';
 import { Foto } from './foto.js?v=gt73';
 import { leggiLontano } from './lontano.js?v=gt73';
 import { keepPrograms } from './progs.js?v=gt73';
+import { Vista } from './vista.js?v=gt73';
 import { updateCaselli } from './caselli.js?v=gt73';
 import { icona, metti } from './icone.js?v=gt73';
 import { Strumenti, letture } from './strumenti.js?v=gt73';
@@ -3234,10 +3235,11 @@ function frame(now) {
   fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; if (showStats) statsEl.textContent = `${fps.toFixed(0)} fps  tiles ${world.tiles.size}  draw ${renderer.info.render.calls}  tri ${(renderer.info.render.triangles / 1000).toFixed(0)}k\n${car.x.toFixed(0)},${car.z.toFixed(0)} rpm ${car.rpm.toFixed(0)} g${car.gear}`; }
   if (MAP.open) MAP.passo(dt);   // (gt73) a mappa aperta si disegna solo lei, e solo quando cambia
   else if (INT.shown) { lampUpdate(camera, INT.lamps); renderer.render(INT.scene, camera); }   // dentro: solo le luci della stanza
-  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) renderer.render(scene, camera); }
+  else { cityLights(); world.arriva(ST.started ? 6e5 : 3e6); SCALDA.passo(); PROV.passo(ST.started ? 1 : 8); passoUniti(); GLASSES.update(traffic, world, camera.position); if (!FOTO.ferma) VISTA.disegna(!FOTO.on); }
   if (M3.pronta && OPT.mini && ST.started && !INT.shown && !FOTO.on && !MAP.open) M3.mostra(!ST.paused, DN.lamps);
   if (FOTO.on) FOTO.dopo();   // (gt71)
   if (!ST.started || (ST.paused && !FOTO.on)) LAV.fila(ST.started ? 8 : 45); else LAV.passo();   // a gioco fermo si va di filato
   if (SVI.on) { RI.calls = renderer.info.render.calls; RI.tri = renderer.info.render.triangles; SVI.fine(dt); if (SVI.reg) SVI.reg.fine(); }
 }
+const VISTA = new Vista(renderer, scene, camera, world, sun);   // si disegna solo quello che si può vedere (gt74)
 requestAnimationFrame(frame);
