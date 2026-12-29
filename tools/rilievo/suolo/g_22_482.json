@@ -1,15 +1,1 @@
-{"x0":22,"z0":482,"w":36,"h":30,"o":[
-["N",[[0,0],[1092,0],[1118,90],[1172,250],[1205,330],[1261,437],[1306,511],[1359,599],[1440,700],[1536,800],[1536,1280],[118,1280],[60,1035],[0,790]]],
-["N",[[1235,0],[1262,85],[1313,218],[1440,232],[1505,350],[1372,338],[1425,442],[1475,520],[1536,595],[1536,0]]],
-["F",16,[[1313,218],[1440,232],[1505,350],[1372,338]]],
-["F",9,[[1475,520],[1536,595],[1536,648],[1442,548]]],
-["E",[[1092,0],[1118,90],[1172,250]]],
-["E",[[1235,0],[1262,85],[1313,218]]],
-["E",[[1372,338],[1425,442],[1475,520],[1536,595]]],
-["C","muretto",2.5,[[1359,599],[1440,700],[1536,800]]],
-["C","muretto+ringhiera",2,[[0,790],[60,1035],[118,1280]]],
-["P","linea",[[55,1000],[104,1220],[24,1240],[-25,1020]],1],
-["O","chiusino",[1223,70],null,{}]
-],
-"dubbi":["piede est: lo scatto in alto a destra (1265-1430, 0-250) sta 60-110 px piu a est dell'altro; seguito quello che combacia con la casa rosa, angolo a (1313,218)", "rientranza lastricata davanti a un cancello verde (1313,218)-(1505,350): posizione incerta di 2 m", "piede ovest da (1205,330) a (1536,800): coperto dalle facciate sdraiate, continuato lungo la pianta della casa e verso il riquadro a destra"],
-"nota":"vicolo d'asfalto senza marciapiedi. La rientranza e a blocchetti di pietra grigia rettangolari (messo 16). Lungo la casa gialla fascia di cemento a filo. In basso a sinistra solo un pezzo di un'altra via, con auto in sosta contro una recinzione verde."}
+{"x0":22,"z0":482,"w":36,"h":30,"o":[["N",[[20,14],[1129,0],[1150,91],[1168,266],[1225,335],[1276,445],[1317,521],[1389,603],[1441,716],[1558,811],[1539,1291],[159,1337],[99,1092],[1,804]]],["N",[[1247,20],[1268,107],[1311,243],[1465,249],[1524,370],[1412,343],[1439,458],[1508,529],[1566,606],[1572,22]]],["F",16,[[1311,243],[1465,249],[1524,370],[1412,343]]],["F",9,[[1508,529],[1566,606],[1540,669],[1474,556]]],["E",[[1129,0],[1150,91],[1168,266]]],["E",[[1247,20],[1268,107],[1311,243]]],["E",[[1412,343],[1439,458],[1508,529],[1566,606]]],["C","muretto",2.5,[[1389,603],[1441,716],[1558,811]]],["C","muretto+ringhiera",2,[[1,804],[99,1092],[159,1337]]],["P","linea",[[94,1057],[145,1277],[65,1298],[14,1078]],1],["O","chiusino",[1256,76],null,{}]],"dubbi":["piede est: lo scatto in alto a destra (1265-1430, 0-250) sta 60-110 px piu a est dell'altro; seguito quello che combacia con la casa rosa, angolo a (1313,218)","rientranza lastricata davanti a un cancello verde (1313,218)-(1505,350): posizione incerta di 2 m","piede ovest da (1205,330) a (1536,800): coperto dalle facciate sdraiate, continuato lungo la pianta della casa e verso il riquadro a destra"],"nota":"vicolo d'asfalto senza marciapiedi. La rientranza e a blocchetti di pietra grigia rettangolari (messo 16). Lungo la casa gialla fascia di cemento a filo. In basso a sinistra solo un pezzo di un'altra via, con auto in sosta contro una recinzione verde."}
