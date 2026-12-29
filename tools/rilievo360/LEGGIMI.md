@@ -10,6 +10,7 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 4. Giri successivi, ognuno dalle posizioni di prima: `sfm1b/1c.py` punti a terra, `sfm2b/2c/2d.py` coppie, `sfm5/7/8.py` calcolo.
 5. `sfm9.py prova` (scrive il grafo), `sfm2e.py` (rifà gli agganci in disaccordo), `sfm9.py`, `sfm2f.py`, `sfm10.py` → `sfm/esito10.pkl`.
 6. Controllo, **sempre prima delle viste**: `diag2.py esito10` (scarto dal GPS, salti), `diag3.py esito10 esito7 coppie_f` (agganci in disaccordo), `affida.py esito10 coppie_f esito7` (voto di ogni scatto).
+   Poi il suolo: `suolo1.py esito10 suolo10` misura quanto combacia fra scatti vicini, `suolo2.py esito10 suolo10 esito11` corregge posto e direzione (`suolo2.py finta` lo prova su dati finti), `suolo1.py esito11 suolo11` rimisura.
 7. `tutti36.py` riquadri dall'alto 36 x 30 m (`uno36.py` per provarne uno), `affianca2.py` accanto all'ortofoto, `schede3.py` facciate raddrizzate.
 8. Ricalco con `../rilievo/GUIDA_SUOLO.md` e `GUIDA_FACCIATE.md`; `sovrapponi.py --scarica COMMIT` disegna i ricalchi sopra le viste per il controllo.
 
