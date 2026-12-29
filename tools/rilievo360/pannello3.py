@@ -2,7 +2,7 @@
 import sys, time, pickle
 import viste
 from viste import *
-E = pickle.load(open('sfm/esito10.pkl', 'rb')); IK = {k: i for i, k in enumerate(E['K'])}; BASE = json.load(open('sfm/corr_base.json')); RAG = 11.; TI = json.load(open('tinta.json'))
+ESITO = os.environ.get('ESITO', 'esito12'); E = pickle.load(open('sfm/%s.pkl' % ESITO, 'rb')); IK = {k: i for i, k in enumerate(E['K'])}; BASE = json.load(open('sfm/corr_base.json')); RAG = 11.; TI = json.load(open('tinta.json'))
 BU = np.bincount(E['cam'], E['vivo'], len(E['K'])) >= 25; XV = E['X'][np.unique(E['tr'][E['vivo'] & E['terra']])]; F0 = {}
 def fondo(i):   # piano della strada attorno allo scatto: altezza e pendenze dai punti ritrovati a terra
     if i not in F0:
@@ -21,16 +21,16 @@ def altezze():   # altezza della camera per ogni video: dove si addensano i punt
 HV = {}; HV = altezze() if __name__ == '__main__' or True else {}
 def colori(i, X, Y, Z):   # colori delle direzioni (X,Y,Z) nel mondo viste dallo scatto i, con la rotazione ritrovata
     k = E['K'][i]; viste.CORR = BASE; V = np.stack([X, Y, Z], -1) @ E['R'][i]; return colora(*k, V)
-AF = pickle.load(open('sfm/affida.pkl', 'rb'))
+AF = pickle.load(open('sfm/affida_%s.pkl' % ESITO, 'rb'))
 def mosaico(x0, z0, w, h, ppm, quanti=9):
     x, z = np.meshgrid(np.arange(x0, x0 + w, 1 / ppm), np.arange(z0, z0 + h, 1 / ppm)); L = [i for i in range(len(E['K'])) if (BU[i] or AF.get(E['K'][i], 12) >= 12) and x0 - RAG < E['Q'][i, 0] < x0 + w + RAG and z0 - RAG < E['Q'][i, 2] < z0 + h + RAG]
     if not L: return None, None, 0, 0
-    st, co, du = [], [], []
+    global ULT; st, co, du, ch = [], [], [], []
     for i in L:
         q = E['Q'][i]; X, Z = x - q[0], z - q[2]; p = fondo(i); c = POSE[E['K'][i]][3] + BASE.get('%s_%d' % E['K'][i], (0, 0, 0))[2]; F = E['R'][i] @ np.array([np.sin(c), 0, -np.cos(c)]); c = np.arctan2(F[0], -F[2]); f = X * np.sin(c) - Z * np.cos(c); s = X * np.cos(c) + Z * np.sin(c); r = np.hypot(X, Z)
         ok = (r < RAG) & ~((s > -.7) & (s < 3.9) & (f > -4.6) & (f < 4.4))
         if ok.mean() < .004: continue
-        o = np.zeros(x.shape + (3,), np.uint8); jj, ii = np.where(ok); a, b, d, e = jj.min(), jj.max() + 1, ii.min(), ii.max() + 1; m = ok[a:b, d:e]; X, Z = X[a:b, d:e], Z[a:b, d:e]; C = colori(i, X, p[0] + p[1] * X + p[2] * Z, Z); t = TI['%s_%d' % E['K'][i]]; du.append(AF.get(E['K'][i], 12) >= 12); o[a:b, d:e][m] = np.clip(C[m] * np.array(t[:3]), 0, 255); st.append(o); co.append(np.where(ok, r + np.abs(f) * .3 + (t[3] - 1.05) * 8 + AF.get(E['K'][i], 12), 1e9).astype(np.float32))
+        o = np.zeros(x.shape + (3,), np.uint8); jj, ii = np.where(ok); a, b, d, e = jj.min(), jj.max() + 1, ii.min(), ii.max() + 1; m = ok[a:b, d:e]; X, Z = X[a:b, d:e], Z[a:b, d:e]; C = colori(i, X, p[0] + p[1] * X + p[2] * Z, Z); t = TI['%s_%d' % E['K'][i]]; du.append(AF.get(E['K'][i], 12) >= 12); ch.append(i); o[a:b, d:e][m] = np.clip(C[m] * np.array(t[:3]), 0, 255); st.append(o); co.append(np.where(ok, r + np.abs(f) * .3 + (t[3] - 1.05) * 8 + AF.get(E['K'][i], 12), 1e9).astype(np.float32))
     if not st: return None, None, 0, 0
     co = np.stack(co); st = np.stack(st); n = min(quanti, len(st)); od = np.argsort(co, 0)[:n]; dub = np.array(du)[od]; co = np.take_along_axis(co, od, 0); st = np.take_along_axis(st, od[..., None], 0); val = co < 1e8
     # scelta a zone: su un'immagine quattro volte piu' piccola si misura quanto ogni scatto e' diverso dagli altri; vince il piu' vicino, salvo dove e' un ostacolo
@@ -41,7 +41,8 @@ def mosaico(x0, z0, w, h, ppm, quanti=9):
     for _ in range(14): lab = (U + 9 * np.stack([1 - cv2.filter2D((lab == i).astype(np.float32), -1, K5) for i in range(n)])).argmin(0)
     pesi = np.stack([cv2.GaussianBlur(cv2.resize((lab == i).astype(np.float32), (x.shape[1], x.shape[0]), interpolation=cv2.INTER_LINEAR), (0, 0), 2.5) for i in range(n)]) * val; cnt = val.sum(0); tot = pesi.sum(0); out = np.zeros(x.shape + (3,), np.float32)
     for i in range(n): out += st[i] * (pesi[i] / np.maximum(tot, 1e-6))[..., None]
-    out = out.clip(0, 255).astype(np.uint8); prv = val.argmax(0); buco = tot < 1e-3; out[buco] = np.take_along_axis(st, prv[None, ..., None], 0)[0][buco]; sc = cv2.resize(lab.astype(np.uint8), (x.shape[1], x.shape[0]), interpolation=cv2.INTER_NEAREST); zd = (np.take_along_axis(dub & val, sc[None].astype(int), 0)[0]).astype(np.uint8); zd = cv2.morphologyEx(zd, cv2.MORPH_OPEN, np.ones((25, 25), np.uint8)); cv2.drawContours(out, cv2.findContours(zd, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0], -1, (0, 140, 255), 3)   # arancione: scatti dalla posizione dubbia
+    out = out.clip(0, 255).astype(np.uint8); prv = val.argmax(0); buco = tot < 1e-3; out[buco] = np.take_along_axis(st, prv[None, ..., None], 0)[0][buco]; sc = cv2.resize(lab.astype(np.uint8), (x.shape[1], x.shape[0]), interpolation=cv2.INTER_NEAREST); ULT = np.where(cnt > 0, np.array(ch)[np.take_along_axis(od, sc[None].astype(int), 0)[0]], -1)   # da quale scatto viene ogni punto
+    zd = (np.take_along_axis(dub & val, sc[None].astype(int), 0)[0]).astype(np.uint8); zd = cv2.morphologyEx(zd, cv2.MORPH_OPEN, np.ones((25, 25), np.uint8)); cv2.drawContours(out, cv2.findContours(zd, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0], -1, (0, 140, 255), 3)   # arancione: scatti dalla posizione dubbia
     out[cnt == 0] = 235; primo = st[0].copy(); primo[~val[0]] = 235
     return out, primo, float((cnt > 0).mean()), float(np.median(cnt[cnt > 0]))
 if __name__ == '__main__':
