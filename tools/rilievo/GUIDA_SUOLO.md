@@ -6,7 +6,8 @@ Un pannello è un pezzo di strada visto dall'alto, 36 x 30 m, 1536 x 1280 pixel,
 Linee rosse = piante dei palazzi nel gioco (possono sbagliare di qualche decimetro). Numeri blu = metri del mondo. Grigio chiaro = non visto.
 **I muri dei palazzi appaiono sdraiati** oltre il loro piede: una fascia colorata lungo la casa con stipiti, serrande o insegne accanto è la facciata, non un marciapiede dipinto.
 Le cose alte (auto, pali, persone, muri) appaiono sdraiate, allungate via dalla camera: **conta il piede**, dove toccano terra.
-Fra uno scatto e l'altro ci sono giunte con salti di 10-30 cm: la linea vera è una sola, continua e liscia; si segue la media, mai lo scalino.
+Gli scatti combaciano entro 5-20 cm; ai bordi del visto (oltre 8 m dalla strada percorsa) anche 30-50. La linea vera è una sola, continua e liscia: si segue la media, mai lo scalino.
+Dove si incrociano due passaggi la stessa cosa può comparire due volte, spostata: è una sola; vale la copia più nitida e più vicina al centro della strada percorsa, e si annota nei dubbi.
 
 ## Che cosa si scrive
 `suolo/g_X_Z.json`: `{"x0":X,"z0":Z,"w":36,"h":30,"o":[ ...oggetti... ]}`, coordinate in **pixel dell'immagine** (interi), un oggetto per riga.
@@ -51,7 +52,9 @@ Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → 
 
 8. Le file di sosta e gli oggetti a cavallo di due pannelli si disegnano una volta sola, nel pannello dove sta il loro centro; le coordinate possono uscire dal pannello. Le superfici invece si tagliano al bordo.
 9. Fasce bianche larghe di traverso alla corsia (rallentamento): zebratura H con le bande parallele alla strada o di traverso, come si vedono. Cemento grezzo: 19 se a quadrotti, 9 se liscio.
-10. Se due scatti non combaciano per più di mezzo metro **non si media e non si ricostruisce**: si scrive nei dubbi e ci si ferma su quel pannello.
+10. Se in mezzo alla strada due scatti non combaciano per più di mezzo metro **non si media**: si sceglie il più nitido, si ricalca quello e si scrive nei dubbi dove e di quanto.
+11. Il piede dei muri (E) serve a correggere le piante dei palazzi: dove si vede, si segna sempre, con precisione, anche se la linea rossa è altrove. È lo spigolo fra marciapiede e muro, non il bordo di una tenda, di un gradino o di un'insegna.
+12. Una strada ha due lati: se da una parte il marciapiede manca davvero (muro o aiuola a filo dell'asfalto) lo si dice in nota, così non sembra una dimenticanza.
 
 ## Lavoro
 Per ogni pannello: guardare le due immagini; `python3 tools/rilievo/ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei
