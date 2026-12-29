@@ -9,6 +9,8 @@ Le cose alte (auto, pali, persone, muri) appaiono sdraiate, allungate via dalla 
 Gli scatti combaciano entro 5-20 cm; ai bordi del visto (oltre 8 m dalla strada percorsa) anche 30-50. La linea vera è una sola, continua e liscia: si segue la media, mai lo scalino.
 Dove si incrociano due passaggi la stessa cosa può comparire due volte, spostata: è una sola; vale la copia più nitida e più vicina al centro della strada percorsa, e si annota nei dubbi.
 
+**Contorno arancione** = pezzo preso da scatti dalla posizione dubbia (anche 1-2 m fuori): di lì si prende che cosa c'è (materiali, tipo di sosta, larghezze), ma la posizione si aggancia ai pezzi fuori dall'arancione e ai muri; se non combacia, le linee si fanno continuare da quelle sicure.
+
 ## Che cosa si scrive
 `suolo/g_X_Z.json`: `{"x0":X,"z0":Z,"w":36,"h":30,"o":[ ...oggetti... ]}`, coordinate in **pixel dell'immagine** (interi), un oggetto per riga.
 
@@ -55,9 +57,13 @@ Altezza del cordolo: 12-14 cm di norma; 3-6 se si vede quasi a filo; a filo → 
 9. Fasce bianche larghe di traverso alla corsia (rallentamento): zebratura H con le bande parallele alla strada o di traverso, come si vedono. Cemento grezzo: 19 se a quadrotti, 9 se liscio.
 10. Se in mezzo alla strada due scatti non combaciano per più di mezzo metro **non si media**: si sceglie il più nitido, si ricalca quello e si scrive nei dubbi dove e di quanto.
 11. Il piede dei muri (E) serve a correggere le piante dei palazzi: dove si vede, si segna sempre, con precisione, anche se la linea rossa è altrove. È lo spigolo fra marciapiede e muro, non il bordo di una tenda, di un gradino o di un'insegna.
+13. Stessa strada, stesse regole: righe, larghezza e materiale del marciapiede di una via continuano uguali da un riquadro all'altro; se cambiano, è perché si vede.
+14. Strisce e zebrature: sotto a un'auto o in un buco non visto si completano se si vedono i due capi.
 12. Una strada ha due lati: se da una parte il marciapiede manca davvero (muro o aiuola a filo dell'asfalto) lo si dice in nota, così non sembra una dimenticanza.
 
 ## Lavoro
-Per ogni pannello: guardare le due immagini; `python3 tools/rilievo/ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei
-pannelli già fatti; scrivere il file `CARTELLA/g_X_Z.json`; rilanciare `ricalco.py`, che controlla il formato e ridisegna il ricalco su bianco con la stessa griglia e le stesse
-piante rosse: **guardarlo accanto alla vista e correggere** finché ogni bordo passa dagli stessi punti della griglia, entro 4-6 px (10-14 cm).
+Per ogni pannello: `ricalco.py X_Z CARTELLA USCITA.jpg` dice prima di tutto da quali punti ripartire sui bordi dei pannelli già fatti; guardare la vista `_0` (la `_1` solo dove
+la `_0` non si capisce); scrivere `CARTELLA/g_X_Z.json`; rilanciare `ricalco.py`, che controlla il formato e ridisegna il ricalco su bianco con la stessa griglia: guardarlo una volta
+accanto alla vista e correggere finché ogni bordo passa dagli stessi punti della griglia, entro 4-6 px (10-14 cm).
+Il controllore lavora invece su `ov/X_Z.jpg`, il ricalco disegnato **sopra** la vista: giallo M, azzurro R, verde A, viola I e D, arancio F, grigio N, nero E, rosso righe e strisce, ciano H, blu P, verde scuro C,
+magenta gli oggetti; il numero accanto è la posizione nell'elenco `o` (da 0).
