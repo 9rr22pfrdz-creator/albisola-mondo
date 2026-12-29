@@ -3,7 +3,7 @@
 // del mondo lontano, che sono quelli disegnati. Si urta quando si tocca, mai prima, e niente si attraversa: fra un passo e l'altro si
 // prova tutto il volume spazzato, quindi non ci sono buchi né lungo l'ala né nel tempo, anche a 1200 all'ora.
 // Solo numeri, senza three.js. Quello che è fuori portata costa un confronto; nei passi non nasce nessun oggetto.
-import { SAGOME } from './sagome.js?v=gt76';
+import { SAGOME } from './sagome.js?v=gt77';
 
 const BL = 32, TOC = 0.004;   // triangoli per blocco dell'indice; distanza (m) sotto cui due facce si toccano
 // ---- sagome pronte: vertici in metri [a sinistra, su, avanti], dove comincia ogni pezzo, che parte è
@@ -49,7 +49,7 @@ function sciolti(g) { let s = SCIOLTI.get(g); if (s) return s; const p = g.attri
 // steso sopra (segni, marciapiedi, pavimenti, acqua) e le luci; alberi, auto e arredo vanno oggetto per oggetto
 const PIATTI = new Set(['luci', 'pavimento', 'balza', 'alberi', 'arredo', 'dettagli']);
 function eSolido(o, t, w) {
-  const g = o.geometry, m = Array.isArray(o.material) ? o.material[0] : o.material; if (!o.isMesh || !g || !g.attributes || !g.attributes.position || o.isInstancedMesh || !m) return false;
+  const g = o.geometry, m0 = Array.isArray(o.material) ? o.material[0] : o.material, m = (m0 && m0.vero) || m0; if (!o.isMesh || !g || !g.attributes || !g.attributes.position || o.isInstancedMesh || !m) return false;
   return m !== t.tmat && !m.polygonOffset && !m.transparent && !m.isMeshBasicMaterial && !PIATTI.has(o.name) && m !== w.M.marciapiede && m !== w.M.pool && m !== w.M.water && m !== w.M.river;
 }
 // si guarda mentre si vola basso, una mesh per volta (prepara), così chi arriva sul centro non trova tutto da fare in un colpo

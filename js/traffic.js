@@ -3,19 +3,19 @@
 // (contromano, urti imminenti, clacson, sirena, veicoli lasciati in mezzo alla strada).
 // Regole generali, nessun caso particolare: valgono per qualunque rete esportata da tools/net_export.py.
 import * as THREE from 'three';
-import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt76';
-import { carMaterial, freeCarMat } from './models.js?v=gt76';
-import { tintaIstanza } from './tinte.js?v=gt76';
-import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt76';
-import { MANOVRE } from './manovre.js?v=gt76';
-import { GUIDATORE } from './guidatore.js?v=gt76';
-import { CORSIE } from './corsie.js?v=gt76';
-import { COLONNA } from './colonna.js?v=gt76';
-import { pendenza } from './ombre.js?v=gt76';
-import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt76';
-import { ballo } from './urti.js?v=gt76';
-import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt76';
-import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt76';
+import { VEHICLES, vehTraffic, trafficVehicle, vehicleColor, driveModel, molleDi } from './vehicles.js?v=gt77';
+import { carMaterial, freeCarMat } from './models.js?v=gt77';
+import { tintaIstanza } from './tinte.js?v=gt77';
+import { DN, lightMaterial, MACCHIE } from './daynight.js?v=gt77';
+import { MANOVRE } from './manovre.js?v=gt77';
+import { GUIDATORE } from './guidatore.js?v=gt77';
+import { CORSIE } from './corsie.js?v=gt77';
+import { COLONNA } from './colonna.js?v=gt77';
+import { pendenza } from './ombre.js?v=gt77';
+import { contact, impulse, separate, slide, pushOut, inertia, carBody, carWrite } from './bodies.js?v=gt77';
+import { ballo } from './urti.js?v=gt77';
+import { passo as rovescia, causa, togli, scoppio } from './ribalta.js?v=gt77';
+import { rotola, posaRuote, vestiRuote, perTraffico } from './ruote.js?v=gt77';
 
 // le ruote di una geometria del traffico: di chi è ogni vertice, e il colore che le fa vedere girare. Restituisce il passo più lungo (js/ruote.js)
 const girevole = (g, geo) => { const Q = perTraffico(geo); g.setAttribute('ruota', Q.ruota); g.setAttribute('color', Q.color); return Q.passo; };

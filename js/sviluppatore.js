@@ -3,16 +3,17 @@
 // funzioni che toccano il suo stato. Regole: a modalità spenta nessuno di questi pezzi lavora (main.js guarda solo «on» e «cam»);
 // uscendo ogni effetto si spegne; soldi, armi e veicoli presi da qui restano nella partita.
 import * as THREE from 'three';
-import { icona, metti } from './icone.js?v=gt76';
-import { Scatti } from './scatti.js?v=gt76';
-import { Consumo } from './consumo.js?v=gt76';
+import { icona, metti } from './icone.js?v=gt77';
+import { Scatti } from './scatti.js?v=gt77';
+import { Consumo } from './consumo.js?v=gt77';
+import { Rilievo } from './rilievo.js?v=gt77';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const leggi = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
 const scrivi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const liscio = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const REPK = 'albisola-segnalazioni', FOTOK = 'albisola-segnalazioni-foto', POSTIK = 'albisola-posti', SCATTIK = 'albisola-scatti', PROVAK = 'albisola-prova';
+const REPK = 'albisola-segnalazioni', FOTOK = 'albisola-segnalazioni-foto', POSTIK = 'albisola-posti', SCATTIK = 'albisola-scatti', PROVAK = 'albisola-prova', MATK = 'albisola-materiali';
 export const CATEG = ['Geometria', 'Strada', 'Palazzo', 'Negozio', 'Veicolo', 'Grafica', 'Altro'];
 const ROSA = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'];
 export const verso = (a) => { const d = ((180 - a * 180 / Math.PI) % 360 + 360) % 360; return ROSA[Math.round(d / 45) % 8] + ' ' + Math.round(d) + '°'; };   // a = 0 guarda verso +z, cioè a sud
@@ -35,17 +36,18 @@ export class Sviluppo {
     this.fx = { inv: false, ferro: false, colpi: false, fiato: false, nos: false }; this.diag = false; this.linee = null; this.kd = {}; this.lt = this.dt = 0;
     this.segna = null;   // la segnalazione che si sta scrivendo
     this.reg = this.regV = null;   // (gt67) il registratore di scatti acceso, e l'ultimo spento (il resoconto resta)
+    this.ril = new Rilievo(G);   // (gt77) materiali veri, in prova su piazza Dante
     this.modulo();
   }
-  accendi() { this.on = true; document.body.classList.add('dev'); if (leggi(SCATTIK, false)) this.setReg(true); }
+  accendi() { this.on = true; document.body.classList.add('dev'); if (leggi(SCATTIK, false)) this.setReg(true); if (leggi(MATK, false)) this.ril.accendi(); }
   // tutto quello che è acceso si spegne e il gioco torna com'era
   spegni() {
-    this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.fn = this.ft = this.fr = 0; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false); this.setReg(false);
+    this.on = false; document.body.classList.remove('dev'); for (const k in this.fx) this.fx[k] = false; this.lento = 1; this.fn = this.ft = this.fr = 0; this.setTempo(null); this.setTraffico(1); this.setPedoni(1); if (this.cam) this.camFine(); this.setDiag(false); this.setLinee(false); this.nudo(false); this.setReg(false); this.ril.spegni();
   }
 
   // ---------------- a ogni fotogramma col gioco in moto: gli effetti accesi, l'arrivo di un teletrasporto; rende il passo di tempo
   passo(dt) {
-    const G = this.G, F = this.fx, h = G.hero;
+    const G = this.G, F = this.fx, h = G.hero; this.ril.passo(dt);
     if (this.prova) this.prova.passo(); if (F.inv) { h.hp = 100; h.armor = Math.max(h.armor, 0); } if (F.fiato) { h.stamina = 1; h.tired = false; }
     if (F.colpi) { const A = G.ARM, k = A.cur, Q = G.ARMS[k]; if (Q && Q.max) { A.inv[k] = Q.max; if (Q.clip) A.clip[k] = Q.clip; } }
     if (F.nos && G.car.S && G.car.S.nos) G.car.nosK = 1;
@@ -284,13 +286,19 @@ export class Sviluppo {
     M.nota('Riscarico il gioco…'); this.G.salva(); try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); } catch (e) { /* non ci sono */ }
     const L = [location.pathname, ...new Set(performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin) && !/\/data\/t\//.test(u)))]; for (let i = 0; i < L.length; i += 8) await Promise.all(L.slice(i, i + 8).map((u) => fetch(u, { cache: 'reload' }).catch(() => {}))); location.reload();
   }
+  async setMateriali(v) {
+    if (!v) { scrivi(MATK, false); this.ril.spegni(); return; } if (!this.ril.puo()) { this.G.flash('Serve la qualità Alta'); return; }
+    const ok = await this.ril.accendi(); scrivi(MATK, ok); if (!ok) this.G.flash('Materiali non scaricati'); this.G.ST.ridisegna = true;
+  }
   pagDiag() {
     const G = this.G, area = (D, v, ro) => { const t = el('textarea'); t.value = v; t.readOnly = !!ro; t.rows = 4; t.style.cssText = 'width:100%;resize:none;border:0;border-radius:5px;padding:8px;font:12px/1.4 var(--cifre);background:var(--smalto);color:var(--notte);user-select:text;-webkit-user-select:text'; t.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); t.blur(); } }); D.append(t); return t; };
     return { t: 'Dati e prove', voci: () => [
       { t: 'Dati sullo schermo', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.diag, set: (v) => this.setDiag(v) }, d: 'Fotogrammi, triangoli, posizione, velocità.' }, { t: 'Linee d\'urto', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.linee, set: (v) => this.setLinee(v) }, d: 'Entro 45 metri. Giallo: palazzi. Azzurro: pali, alberi, veicoli. Rosso: muretti.' },
       { t: 'Registratore di scatti', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => !!this.reg, set: (v) => { scrivi(SCATTIK, !!v); this.setReg(v); } }, d: 'Segna i fotogrammi in ritardo degli ultimi cinque minuti, e perché. Poi copia il resoconto.' },
       { t: 'Copia il resoconto degli scatti', ico: 'copia', d: 'Computer, fluidità, cause. Niente di personale.', act: async (M) => { const R = this.reg || this.regV; if (!R) { M.nota('Prima accendi il registratore e gioca'); return; } M.nota(await copia(R.testo()) ? 'Resoconto copiato' : 'Copia non riuscita'); }, det: (D) => { const R = this.reg || this.regV; D.append(el('h3', '', 'Resoconto degli scatti'), el('p', '', R ? '' : 'Il registratore è spento.')); if (R) area(D, R.testo(), true).rows = 14; } },
-      { t: 'Prova di consumo', ico: 'orologio', d: 'Tre minuti da sola: città, lungomare, parcheggio pieno. Poi copi il resoconto.', conf: { t: 'Iniziare la prova?', d: 'Tre minuti senza toccare lo schermo, staccato dal caricatore. La partita resta com\'è.', si: 'Inizia', k: '' }, act: (M) => { const P = new Consumo(this, copia, (t) => scrivi(PROVAK, t)), no = P.via(); if (no) M.nota(no); else this.prova = P; } },
+      { t: 'Materiali veri', opt: { l: [[false, 'No'], [true, 'Sì']], get: () => this.ril.on, set: (v) => this.setMateriali(v) }, d: this.ril.puo() ? 'In prova su piazza Dante: asfalto, mattoncini, muri.' : 'Solo con la qualità Alta.' },
+      { t: 'Vai a piazza Dante', ico: 'mappa', act: () => this.vai({ x: -14, z: 800, a: Math.atan2(-12, -20), n: 'Piazza Dante' }, 'piedi') },
+      { t: 'Prova di consumo', ico: 'orologio', d: 'Quattro minuti da sola: città, lungomare, ora di punta, piazza Dante. Poi copi il resoconto.', conf: { t: 'Iniziare la prova?', d: 'Quattro minuti senza toccare lo schermo, staccato dal caricatore. La partita resta com\'è.', si: 'Inizia', k: '' }, act: (M) => { const P = new Consumo(this, copia, (t) => scrivi(PROVAK, t)), no = P.via(); if (no) M.nota(no); else this.prova = P; } },
       ...(leggi(PROVAK, '') ? [{ t: 'Copia l\'ultima prova', ico: 'copia', act: async (M) => M.nota(await copia(leggi(PROVAK, '')) ? 'Resoconto copiato' : 'Copia non riuscita'), det: (D) => { area(D, leggi(PROVAK, ''), true).rows = 14; } }] : []),
       { t: 'Copia posizione', ico: 'copia', d: 'Coordinate, via e direzione.', act: async (M) => { const p = this.testoPos(); M.nota(await copia(`${p.la.toFixed(6)}, ${p.ln.toFixed(6)} (x ${p.x.toFixed(1)}, z ${p.z.toFixed(1)}, quota ${p.y.toFixed(1)} m${p.via ? ', ' + p.via : ''}, guardo a ${p.dir}, ${G.V})`) ? 'Posizione copiata' : 'Copia non riuscita'); } },
       { t: 'Ricarica questo riquadro', ico: 'raddrizza', d: 'Ricostruisce il pezzo di città dove sei.', act: (M) => { const [x, z] = this.cam ? [this.cam.x, this.cam.z] : G.qui(), t = G.world.tileAt(x, z); if (!t) { M.nota('Nessun riquadro caricato qui'); return; } G.world.unload(t.k); if (!this.cam) this.attesa = { x, z, t: 0, fn: () => G.rientra() }; M.chiudi(); G.flash('Riquadro ' + t.k.replace('_', ', ') + ' ricaricato'); } },
