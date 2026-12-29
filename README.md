@@ -203,6 +203,7 @@ python3 tools/complessi.py      # centri commerciali su più livelli (subito dop
 python3 tools/spianate.py       # campi di volo: spiana, sgombra e scrive data/piste.json (dopo build_world.py; rifà far.json, net.json e meta.json)
 python3 tools/build_zones.py    # località coi confini veri (tools/zone.json); node tools/zone.mjs le controlla
 python3 tools/piani.py          # gt62, in quest'ordine: piazze e sagrati in piano (tools/piani.json)
+python3 tools/piante.py         # gt81: piante dei palazzi al posto trovato dai rilievi (linee E); --controlla elenca gli scarti, --togli rimette com'era. Su riquadri già finiti: poi muri, pianta, mappa3d, lontano, mappa3d_luoghi
 python3 tools/suoli.py          # marciapiedi, pavimentazioni, segni a terra, posti auto (tools/suoli.json; circa 5 minuti)
 python3 tools/alberate.py       # specie e posto degli alberi (tools/alberate.json)
 python3 tools/facciate.py       # tipo e tinte dei palazzi (tools/facciate.json)

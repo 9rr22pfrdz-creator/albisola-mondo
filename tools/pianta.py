@@ -12,11 +12,15 @@ Legge i pannelli di tools/rilievo/suolo/*.json: {x0, z0 (angolo nel mondo, metri
   G simbolo punto cima [alto m]   freccia, pedone, posto riservato
   P linea|pettine|spina|moto [a b c d] [p q]   sosta: a-b lungo il marciapiede, c-d verso la strada   C tipo metri punti   muretto, ringhiera, siepe
   O tipo punto [verso] {..}  oggetto                          X ...              solo un appunto, non si disegna
+Le linee E (piede delle facciate) non si disegnano: da loro tools/rilievo/campo.py ricava lo scarto comune del rilievo, che qui si somma a tutte le coordinate
+ricalcate e al contorno dei pannelli; quello che resta è della pianta del palazzo e lo corregge tools/piante.py, da lanciare prima di questo.
 Ripetibile: tutto quello che cambia sta nella chiave pv del riquadro (js/pianta.js) e nel blocco pvOr del png; ogni lancio riparte da prima.
 Chiave pv: a [[mat, gradi, quota cm o elenco, punti cm]], k cordoli [[largo cm, quota cm o elenco, punti cm]], dec, sg, z strisce [x, z, verso, larga, [4 punti]],
 no {sw dec zeb sg wl: indici, trees props cars: [x, z]} da non disegnare, tr, pr, cars, wl alberi [x, z, specie, scala], arredi, auto ferme e recinzioni in più.
 """
 import glob, hashlib, json, lzma, math, os, struct, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rilievo'))
+import campo as rilievo
 import cv2, numpy as np, shapely
 from PIL import Image, PngImagePlugin
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
@@ -68,16 +72,17 @@ def scrivi(k, a, su, new):
 # ---------------------------------------------------------------- i pannelli, in metri del mondo
 class Zona: pass
 def carica():
-    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri = [], [], [], [], [], [], [], []
-    for f in sorted(glob.glob(os.path.join(ROOT, 'tools', 'rilievo', 'suolo', '*.json'))):
-        d = json.load(open(f)); s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: (d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = box(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
+    Q = Zona(); Q.p = {}; Q.righe, Q.zeb, Q.sg, Q.og, Q.rett, Q.no, Q.auto, Q.muri = [], [], [], [], [], [], [], []; C = rilievo.di()
+    for f in sorted(glob.glob(os.path.join(rilievo.cartella(), '*.json'))):
+        d = json.load(open(f)); s = d.get('ppm') or 1536 / d.get('w', 36); w = lambda c: C.punto(d['x0'] + c[0] / s, d['z0'] + c[1] / s); W = lambda L: [w(c) for c in L]; R = C.contorno(d['x0'], d['z0'], d['x0'] + d.get('w', 36), d['z0'] + d.get('h', 30)); Q.rett.append(R)
+        fitti = lambda L: W(C.fitti(L, 6 * s))   # i lati lunghi seguono il campo come il contorno: niente fessure fra pannelli accanto
         for e in d['o']:
             t = e[0]
             if t in 'MRAIFN':
-                pts = e[-1] if t in 'RFN' or isinstance(e[-1][0], list) else e[-2]; g = Polygon(W(pts)).buffer(0).intersection(R)
+                pts = e[-1] if t in 'RFN' or isinstance(e[-1][0], list) else e[-2]; g = Polygon(fitti(pts)).buffer(0).intersection(R)
                 if t == 'N': Q.no.append(g); continue
                 mat = FONDI.get(e[1], e[1]) if t == 'A' else e[1]; h = 0 if t in 'RF' else e[2]; Q.p.setdefault((t, mat, h), []).append(g)
-            elif t == 'S': Q.righe.append((COL[e[1]], e[2] / 100, e[3], LineString(W(e[4]))))
+            elif t == 'S': Q.righe.append((COL[e[1]], e[2] / 100, e[3], LineString(fitti(e[4]))))
             elif t == 'Z': Q.zeb.append(W(e[1]))
             elif t == 'T':
                 a, b = np.array(w(e[1])), np.array(w(e[2])); u = (a - b) / np.hypot(*(a - b)); n = np.array([-u[1], u[0]]) * e[3] / s / 2; q = [a, b + n, b - n, a]; Q.righe.append((0, .13, 0, LineString(q)))
