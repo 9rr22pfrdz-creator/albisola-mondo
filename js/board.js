@@ -14,10 +14,10 @@
 // Col veicolo che va (js/incorsa.js decide lato e modo): 'passo', si scende al volo e si corre due passi con la sua velocità; 'lancio',
 // si spalanca la portiera e ci si butta di lato (balzo: senza portiera, da moto, bici, corriera, barca), poi si cade e si rotola.
 import * as THREE from 'three';
-import { VEHICLES, headRoom } from './vehicles.js?v=gt77';
-import { seatOf, ridePose, legTo, roofOver } from './occupants.js?v=gt77';
-import { drivePose, ridePassenger, slumpPose } from './drivers.js?v=gt77';
-import { manopole, biciDims } from './bikes.js?v=gt77';
+import { VEHICLES, headRoom } from './vehicles.js?v=gt78';
+import { seatOf, ridePose, legTo, roofOver } from './occupants.js?v=gt78';
+import { drivePose, ridePassenger, slumpPose } from './drivers.js?v=gt78';
+import { manopole, biciDims } from './bikes.js?v=gt78';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, k) => a + (b - a) * k;

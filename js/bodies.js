@@ -3,10 +3,10 @@
 // direzione dell'urto e gira se il colpo non passa dal baricentro; poi gli pneumatici lo fermano.
 // Corpo: { x, z, y, yaw, L, W, m, I, vx, vz, w } (w = velocità di imbardata, come car.r: yaw += w·dt).
 // Regole generali, valgono per qualunque veicolo del catalogo.
-import { polyPush } from './car.js?v=gt77';
-import { parete, scivolo, speciale } from './pareti.js?v=gt77';
-import { sussulta } from './urti.js?v=gt77';
-import { scavalca } from './ribalta.js?v=gt77';
+import { polyPush } from './car.js?v=gt78';
+import { parete, scivolo, speciale } from './pareti.js?v=gt78';
+import { sussulta } from './urti.js?v=gt78';
+import { scavalca } from './ribalta.js?v=gt78';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const inertia = (m, L, W) => m * (L * L + W * W) / 12;

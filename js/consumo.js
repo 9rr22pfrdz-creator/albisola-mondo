@@ -1,15 +1,15 @@
-// Prova di consumo (gt74, percorso rifatto con la gt77, modalità sviluppatore): quattro minuti da soli, sempre lo stesso percorso alle stesse ore, per
+// Prova di consumo (gt74, percorso rifatto con la gt77, modalità sviluppatore): circa cinque minuti da soli, sempre lo stesso percorso alle stesse ore, per
 // confrontare due telefoni, due versioni o due scelte di grafica senza che c'entri come si gioca. Il guidatore automatico segue il navigatore coi comandi
 // veri, tiene la destra e rallenta prima delle curve; se resta fermo riparte più avanti sul percorso. Ogni tappa ha un registratore suo (js/scatti.js).
 // La prima e la penultima tappa sono uguali: se la seconda volta va peggio, il telefono si è scaldato e si è frenato. L'ultima dice chi è il collo: con metà
 // risoluzione la scheda grafica ha un quarto del lavoro, il gioco lo stesso. In Alta c'è piazza Dante senza e con i materiali veri (js/rilievo.js), alternata
 // tre volte: così il caldo pesa uguale di qua e di là. La partita non ci rimette: da qui in poi non si salva più, e alla fine si ricarica.
-import { Scatti } from './scatti.js?v=gt77';
+import { Scatti } from './scatti.js?v=gt78';
 
 const CENTRO = { x: -2690, z: 3318, a: Math.atan2(-2477 + 2690, 3149 - 3318) }, MARE = { x: -86.6, z: 547.6, a: Math.atan2(-79.1 + 86.6, 566.1 - 547.6) }, PARCO = { x: -473, z: 373, a: 0 };
 const DANTE = { x: -13.5, z: 803, a: Math.atan2(-26.1 + 13.5, 779.8 - 803) };
 const TAPPE = [   // da: dove si comincia (se manca si prosegue da lì), ora, a: dove porta il navigatore, km: velocità, folla: quanto traffico, mat: piazza senza (0) o con (1) i materiali
-  { n: 'Fermo in centro a Savona', s: 12, da: CENTRO, ora: 12 },
+  { n: 'Fermo in centro a Savona', s: 20, da: CENTRO, ora: 12 },
   { n: 'In auto da Savona ad Albissola', s: 60, a: [-600, 1500], km: 95 },
   { n: 'Lungomare di sera', s: 32, da: MARE, ora: 21.5, a: [828, 568], km: 60 },
   { n: 'Centro nell\'ora di punta', s: 30, da: CENTRO, ora: 18, a: [-2057, 2409], km: 35, folla: 2 },
@@ -31,8 +31,13 @@ export class Consumo {
     this.S.fx.ferro = true; this.S.setReg(false); W.PAD.passo = () => {}; W.lasciaTutto();
     const q = this.velo = el('div', PIENO + 'display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(var(--sB, 0px) + 12px)'), s = el('button', TASTO); this.scritta = s; q.append(s); s.addEventListener('click', () => this.fine(true)); for (const e of ['touchstart', 'pointerdown', 'mousedown', 'wheel']) q.addEventListener(e, (x) => x.stopPropagation(), { passive: true });
     this.tasti = (e) => { e.stopImmediatePropagation(); if (e.code === 'Escape' && !this.finita) this.fine(true); }; for (const e of ['keydown', 'keyup']) addEventListener(e, this.tasti, true); document.body.append(q);
-    try { navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* si spegnerà */ }   // nessuno tocca lo schermo per quattro minuti
+    try { navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* si spegnerà */ }   // nessuno tocca lo schermo per cinque minuti
     this.prossima(); return '';
+  }
+  // quanto manca, contando anche il tempo di caricare fra una tappa e l'altra (di solito tre secondi, sei quando si cambia posto)
+  manca() {
+    let s = this.st === 'corsa' ? this.t.s - this.tt : this.t.s + Math.max(1, (this.t.da ? 6 : 3) - this.tt), n = 0, i = 0; TAPPE.forEach((t, k) => { if (t.mat !== undefined && !this.S.ril.puo()) return; n++; if (k <= this.i) i++; else s += t.s + (t.da ? 6 : 3); });
+    return `Tappa ${i} di ${n}, ancora ${min(Math.ceil(s / 5) * 5)} · Interrompi`;
   }
   prossima() {
     const G = this.G, Z = this.S; let t = TAPPE[++this.i]; while (t && t.mat !== undefined && !Z.ril.puo()) t = TAPPE[++this.i]; if (!t) { this.fine(false); return; } this.t = t; this.salti = 0; Object.assign(this.T, { gas: 0, brake: 0, slide: 0, tilt: 0, hand: 1 });   // fermi col freno a mano: il pedale, da fermi, fa retromarcia
@@ -45,16 +50,16 @@ export class Consumo {
   }
   // a ogni fotogramma di gioco
   passo() {
-    if (this.finita) return; const G = this.G, Z = this.S, L = G.LAV, dt = Math.min(0.25, L.TEMPO.raw / 1000), t = this.t; this.tot += dt; this.tt += dt; const s = `Prova di consumo ${min(this.tot)} · Interrompi`; if (this.scritta.textContent !== s) this.scritta.textContent = s;
+    if (this.finita) return; const G = this.G, Z = this.S, L = G.LAV, dt = Math.min(0.25, L.TEMPO.raw / 1000), t = this.t; this.tot += dt; this.tt += dt; const s = this.manca(); if (this.scritta.textContent !== s) this.scritta.textContent = s;
     if (this.st === 'attesa') {   // si parte a mondo costruito, sempre dallo stesso stato
       this.bene = Z.attesa || G.world.pending() || G.world.buildQueue.length || L.daFare() || (t.mat && Z.ril.on && !Z.ril.posati()) ? 0 : this.bene + dt; if (this.bene < 1.5 && this.tt < 20) return;
-      this.st = 'corsa'; this.T.hand = t.a || t.urta ? 0 : 1; this.tt = this.fermoT = this.calls = this.tri = this.n = 0; if (t.a) this.parte(t.a); if (t.urta) this.bersagli(); this.reg = Z.reg = new Scatti(G); return;
+      this.st = 'corsa'; this.T.hand = t.a || t.urta ? 0 : 1; this.tt = this.fermoT = this.calls = this.tri = this.n = 0; this.sec = []; if (t.a) this.parte(t.a); if (t.urta) this.bersagli(); this.reg = Z.reg = new Scatti(G); return;
     }
-    const I = G.contati(); this.n++; this.calls += I.calls; this.tri += I.tri; if (t.a) this.segui(t.km); else if (t.urta) this.urta(dt); if (this.tt >= t.s) { this.chiudi(); this.prossima(); }
+    const I = G.contati(), q = Math.floor(this.tt); this.n++; this.sec[q] = (this.sec[q] || 0) + 1; this.calls += I.calls; this.tri += I.tri; if (t.a) this.segui(t.km); else if (t.urta) this.urta(dt); if (this.tt >= t.s) { this.chiudi(); this.prossima(); }
   }
   chiudi() {
     const r = this.reg; if (!r) return; r.spegni(); this.S.reg = this.reg = null; const c = r.conti(), n = Math.max(1, this.n), v = (x) => (Math.round(x * 10) / 10).toLocaleString('it-IT');
-    this.testa = this.testa || r.testa(); this.R.push([`${this.t.n}: ${v(c.al)} al secondo, in ritardo ${v(c.tardi)}%; gioco ${v(c.js)} ms, 99 su cento entro ${v(c.js99)}, ${Math.round(c.lavoro)} ms ogni secondo${c.gpu ? `; scheda ${v(c.gpu)} ms` : ''}; ${Math.round(this.calls / n)} disegni, ${Math.round(this.tri / n / 1000)} mila triangoli${this.salti ? `; ripartito ${this.salti} volte` : ''}`, r.testo(true), this.t.n]);
+    this.testa = this.testa || r.testa(); this.R.push([`${this.t.n}: ${v(c.al)} al secondo, in ritardo ${v(c.tardi)}%; gioco ${v(c.js)} ms, 99 su cento entro ${v(c.js99)}, ${Math.round(c.lavoro)} ms ogni secondo${c.gpu ? `; scheda ${v(c.gpu)} ms` : ''}; ${Math.round(this.calls / n)} disegni, ${Math.round(this.tri / n / 1000)} mila triangoli${this.salti ? `; ripartito ${this.salti} volte` : ''}`, `Fotogrammi secondo per secondo: ${this.sec.slice(0, this.t.s).map((q) => q || 0).join(' ')}\n` + r.testo(true), this.t.n]);
     if (this.t.mat && !this.S.ril.posati()) this.R[this.R.length - 1][0] += ' (materiali non caricati)'; else if (this.t.mat !== undefined) (this.M = this.M || [[], []])[this.t.mat].push(c.al);
   }
   // quanto costano i materiali: il confronto in millisecondi per fotogramma, che si sommano (i fotogrammi al secondo no)
