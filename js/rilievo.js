@@ -96,7 +96,7 @@ const RILEVATI = `
   vec3 mMacchie(vec3 c, float k, float sporco, float alto){ if (sporco * k <= 0.0) return c; vec2 p = vRm.xy; const float S = 0.1429; float m = textureGrad(tRil, vec3(p * S + 0.37, 3.0), dFdx(p) * S, dFdy(p) * S).a; return c * mix(vec3(1.0), vec3(0.62, 0.59, 0.54), k * sporco * (0.12 * m + 0.75 * alto * smoothstep(0.52, 0.86, m))); }
   vec3 mVero(vec3 c, float mat, vec2 P, float px, float k, float sporco, float alto, float verso){
     if (mat < 0.5) return rilMuro(c, k, sporco, alto);
-    if (mat > 7.5) { c = rilMuro(c, k, sporco, alto); rilOnda(rilLum(mMuro(vec3(1.0), 8.0, P, px)) * 0.028, k); return c; }   // graffiato: i solchi che si vedono
+    if (mat > 7.5) { c = rilMuro(c, k, sporco, alto); rilOnda(rilLum(mMuro(vec3(1.0), 8.0, P, px, 0.215)) * 0.028, k); return c; }   // graffiato: i solchi che si vedono
     if (mat < 1.5) { c = rilPezzo(c, k, 2, 0.6, 0.7, 0.4, -0.35, 0.7, 0.7); vec2 p = P; p.x += 0.3 * mod(floor(P.y / 0.4), 2.0); mGiunti(p, vec2(0.6, 0.4), 0.004, px, 0.55, 0.02, k, verso); }   // travertino levigato
     else if (mat < 2.5) { rilLiscio(k, 0.14, 1.0, 1.7); mGiunti(P, vec2(0.72, 1.02), 0.004, px, 0.5, 0.02, k, verso); }
     else if (mat < 3.5) { c = rilPezzo(c, k, 2, 1.1, 1.0, 0.5, 0.0, 0.0, 0.0); vec2 p = P; p.x += 0.13 * mod(floor(P.y / 0.075), 2.0); mGiunti(p, vec2(0.26, 0.075), 0.012, px, 1.25, 0.16, k, verso); }
@@ -151,16 +151,16 @@ const TIPI = {
       diffuseColor.rgb = col;`]]); varia(sh); },
   muro: (sh, u) => { comune(sh, u, MURO + RILEVATI); cambia(sh, [
     ['/*R0*/', `\n  ${RK} float kv = rk * rilVia(30.0, 45.0);`],
-    ['/*R1*/', ' if (kv > 0.0) { rilPiu(mDir(vec2(0.0, mPend(9.0, u, dx * e, dy * e, t.g)), verso), 0.42, kv * c); rilL += 0.5 * kv * c; rilS += 0.35 * kv * c; }'],
+    ['/*R1*/', ' if (kv > 0.0) { rilPiu(mDir(vec2(0.0, mPend(9.0, u, dx * e, dy * e, t.g)), verso), 0.5, kv * c); rilL += 0.15 * kv * c; rilS += 0.3 * kv * c; }'],
     ['/*R2*/', `if (kv > 0.0 && tipo < 10.5 && casella > -0.5) {   // quel che non è vetro: portoni di legno, lamiera verniciata, telai
             float kp = kv * cop * fondo * (1.0 - m.g); bool legno = (casella == 12.0 || casella == 13.0) && vC.x < 15.5 && !alto, ferro = !alto && casella > 13.5 && casella < 22.5;
             if (casella < 31.5 && kp > 0.0) rilPiu(vec3(0.0, mPend(casella, u, gx, gy, m.r > 0.5 ? (el.g / max(tin.g, 0.02) - 0.03) / 1.6 : el.g), 0.0), ferro ? 0.32 : 0.42, kp); else rilPiu(vec3(0.0), 0.4, kp);
-            if (legno) el = rilPezzo(el, kp, 5, 0.9, 1.1, 0.7, 0.0, 0.6, 0.4); else { rilL += (ferro ? 1.0 : 0.55) * kp; rilS += (ferro ? 0.9 : 0.4) * kp; } }`],
-    ['/*R3*/', ` if (kv > 0.0) { float r = 1.0 - dentro; rilD *= r; rilR *= r; rilF *= r; rilL *= r; rilS *= r; rilPiu(vec3(0.0, mix(0.5, -0.8, f) * vic, 0.0), 0.42, kv * dentro * cop); rilL += 0.55 * kv * dentro * cop; rilS += 0.4 * kv * dentro * cop; }`],
+            if (legno) el = rilPezzo(el, kp, 5, 0.9, 1.1, 0.7, 0.0, 0.6, 0.4); else { rilL += (ferro ? 0.6 : 0.15) * kp; rilS += (ferro ? 0.9 : 0.4) * kp; } }`],
+    ['/*R3*/', ` if (kv > 0.0) { float r = 1.0 - dentro; rilD *= r; rilR *= r; rilF *= r; rilL *= r; rilS *= r; rilPiu(vec3(0.0, mix(0.5, -0.8, f) * vic, 0.0), 0.5, kv * dentro * cop); rilL += 0.18 * kv * dentro * cop; rilS += 0.4 * kv * dentro * cop; }`],
     ['/*R4*/', `
     if (rk > 0.0) {
       if (mMu > 0.0) col = mVero(col, mat, P, px, rk * mMu, spo < 0.5 ? 0.0 : spo < 1.5 ? 0.18 : spo < 2.5 ? 0.5 : 1.0, alto ? smoothstep(cima - 0.9, cima - 0.1, P.y) : 0.0, verso);
-      if (mVe * kv > 0.0) { vec2 pz = vec2(floor(P.x * 1.7), floor(P.y * 0.6)); float g = mVe * kv; rilPiu(0.05 * (vec3(h21(pz * 0.31 + seme * 0.01), h21(pz.yx * 0.37 + 1.7), h21(pz * 0.29 + 3.3)) - 0.5), 0.1, g); rilL += g; rilS += 1.7 * g; } }`]]); varia(sh); },
+      if (mVe * kv > 0.0) { vec2 pz = vec2(floor(P.x * 1.7), floor(P.y * 0.6)); float g = mVe * kv; rilPiu(0.05 * (vec3(h21(pz * 0.31 + seme * 0.01), h21(pz.yx * 0.37 + 1.7), h21(pz * 0.29 + 3.3)) - 0.5), 0.1, g); rilL += 0.3 * g; rilS += 1.7 * g; } }`]]); varia(sh); },
   muri: (sh, u) => { comune(sh, u, MURO); cambia(sh, [['if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);', `vec3 c0 = diffuseColor.rgb; if (vTr > 0.5) diffuseColor.rgb = trama(diffuseColor.rgb, trL);
   { ${RK} float k = floor(vTr + 0.004); if (rk > 0.0) { vec3 c = diffuseColor.rgb; float l0 = rilLum(c0);
       if (k < 0.5) {   // senza etichetta: le tinte molto scure sono ferro verniciato, il resto intonaco; in piano cemento

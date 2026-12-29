@@ -71,6 +71,7 @@ Savona, Albisola Superiore, Albissola Marina e Celle Ligure da guidare nel brows
 - **Suolo dei boschi uniforme (gt61, `tools/bosco.py`):** il colore del terreno sotto gli alberi viene da quanto è fitta la chioma, sfumata su più riquadri, e vale lo stesso dove c'è l'ortofoto recente e dove non c'è: dall'alto non si vedono più quadrati chiari e scuri.
 - **Luoghi rifatti dal vero (gt62, `js/luoghi_capo.js`, `js/luoghi_superiore.js`, `tools/piani.py`):** Albissola Capo e Albisola Superiore confrontate da 44 posti a piedi: stazione, San Pietro, area romana, sottopasso, chiesa con la cupola, corso Mazzini, piazza Dante, piazzale Dante, via Colombo, San Nicolò col sagrato e il campanile, Comune, piazza della Libertà, borgo. Le foto servono solo a leggere forme, misure e colori: nel gioco e nel deposito non ce n'è nessuna.
 - **Facciate (gt62, `js/facciate.js`, `tools/facciate.py`, `tools/atlas.py`):** ogni palazzo ha un tipo (condominio, villa, storico) con balconi veri vicino alla camera e disegnati da lontano, attico, cornici, tapparelle o persiane, tinte del posto. Al piano terra la vetrina cambia col mestiere; dove non c'è un negozio ci sono portoni, inferriate, garage e serrande.
+- **Muri rilevati (gt81, `js/muri.js`, `tools/muri.py`, `tools/atlas_muri.py`):** facciate vere, palazzo per palazzo. Una scheda per lato in `tools/rilievo/facciate.json` dice dove stanno colonne di finestre, balconi, portoni, vetrine, lesene, tende e pluviali, in metri letti sulla fotografia (il formato è in cima a `tools/muri.py`); il compilatore le scrive nei riquadri (`b.fa`) e genera con la stessa mano i lati che nessuno ha visto. In gioco è una mesh in più per riquadro, solo dove serve: le finestre rientrano nel muro senza un triangolo in più, i balconi veri nascono vicino alla camera. `tools/rilievo/prova.json` ha nove schede inventate o quasi che usano tutte le lettere, le ringhiere e i materiali: servono a provare, non si pubblicano.
 - **Suoli (gt62, `js/suoli.js`, `tools/suoli.py`):** venti pavimentazioni disegnate in codice (lastre, porfido, autobloccanti, ardesia, ciottoli, asfalto da marciapiede…) scelte per via e per comune; cordoli con scivoli, aiuole, posti auto e moto segnati, asfalto con toppe, crepe e vernice consumata. Le auto in sosta stanno nei posti disegnati, mai sulle corsie. Un posto più corto del mezzo che gli è toccato ne prende uno più corto, o resta vuoto (gt69): due auto non si compenetrano.
 - **Alberi (gt62, `js/alberi.js`, `tools/alberate.py`):** sedici specie con fronde vere vicino e forma leggera lontano; filari per via, uliveti, giardini, macchia; mai in carreggiata, contro i muri o in mezzo a un marciapiede stretto.
 - **Arredo (gt62, `js/arredo.js`, `tools/arredo.py`):** lampade sospese ai cavi, lanterne, cartelli col retro giusto, transenne, archetti, fioriere, cassonetti, parchimetri; una regola unica toglie doppioni e pali davanti agli occhi (`--conta` controlla tutta la mappa).
@@ -196,6 +197,7 @@ python3 tools/fetch_dbt.py      # DB Topografico della Regione (strade 3D, ponti
 python3 tools/fetch_orto.py     # ortofoto 2022 (solo per l'elaborazione, mai pubblicata)
 python3 tools/orto_dati.py      # ne ricava chiome, prati e mappa della vernice a terra
 python3 tools/atlas.py
+python3 tools/atlas_muri.py     # atlante delle facciate rilevate (js/muri.js)
 python3 tools/build_world.py
 python3 tools/complessi.py      # centri commerciali su più livelli (subito dopo build_world.py; non si ripete su riquadri già stesi)
 python3 tools/spianate.py       # campi di volo: spiana, sgombra e scrive data/piste.json (dopo build_world.py; rifà far.json, net.json e meta.json)
@@ -204,6 +206,7 @@ python3 tools/piani.py          # gt62, in quest'ordine: piazze e sagrati in pia
 python3 tools/suoli.py          # marciapiedi, pavimentazioni, segni a terra, posti auto (tools/suoli.json; circa 5 minuti)
 python3 tools/alberate.py       # specie e posto degli alberi (tools/alberate.json)
 python3 tools/facciate.py       # tipo e tinte dei palazzi (tools/facciate.json)
+python3 tools/muri.py           # facciate rilevate dal vero (tools/rilievo/facciate.json); --togli le leva, --controlla dà solo gli avvisi
 python3 tools/arredo.py         # lampioni, cartelli, transenne, vasi (tools/arredo.json); --conta controlla
 python3 tools/mappa.py          # farmacie e distributori per le mappe (data/map/map.json) dai riquadri
 python3 tools/mappa3d.py        # superfici della mappa 3D (data/mappa3d*.webp e .json) dai riquadri; --prova dice se sono della stessa generazione

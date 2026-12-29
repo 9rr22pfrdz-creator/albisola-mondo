@@ -42,13 +42,13 @@ const PARS = `
   vec2 mUv(float n, vec2 u) { return vec2((mod(n, 4.0) + clamp(u.x, 0.0, 1.0) * 0.984 + 0.008) * 0.25, 1.0 - (floor(n * 0.25) + 0.992 - clamp(u.y, 0.0, 1.0) * 0.984) * 0.125); }
   vec3 mCasella(float n, vec2 u, vec2 dx, vec2 dy, out vec3 m) { vec2 uv = mUv(n, u), k = vec2(0.25, 0.125); m = textureGrad(tMm, uv, dx * k, dy * k).rgb; return textureGrad(tMu, uv, dx * k, dy * k).rgb; }
   // il muro nudo: intonaco, lastre (js/facciate.js), piastrelle, cemento, graffiato; p in metri, px metri per pixel
-  vec3 mMuro(vec3 c, float mat, vec2 p, float px) {
-    float n = texture2D(tNoise, p * vec2(0.11, 0.17)).r - 0.215, v = 1.0 - smoothstep(0.004, 0.03, px), g = texture2D(tNoise, p * 0.9 + n).r - 0.215;
+  vec3 mMuro(vec3 c, float mat, vec2 p, float px, float n) {   // n: la trama larga, già letta
+    float v = 1.0 - smoothstep(0.004, 0.03, px); n -= 0.215;
     if (mat > 0.5 && mat < 1.5) {   // travertino: lastre di 60 x 40 sfalsate, giunto di tre millimetri, venature leggere distese
-      vec2 l = vec2(0.6, 0.4), q = p / l; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 id = floor(q), f = fract(q), e = min(f, 1.0 - f) * l; float w = px / 0.4, k = 1.0 - smoothstep(0.25, 0.8, w), t = h21(id * 0.37 + 0.11), z = texture2D(tNoise, vec2(p.x * 0.14 + t * 7.0, p.y * 1.35 + t)).r - 0.215, u = texture2D(tNoise, vec2(p.x * 0.5 + t, p.y * 4.0 + 3.0 * t)).r - 0.215;
+      vec2 l = vec2(0.6, 0.4), q = p / l; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 id = floor(q), f = fract(q), e = min(f, 1.0 - f) * l; float w = px / 0.4, k = 1.0 - smoothstep(0.25, 0.8, w), t = h21(id * 0.37 + 0.11), z = texture2D(tNoise, vec2(p.x * 0.14 + t * 7.0, p.y * 1.35 + t)).r - 0.215, u = v > 0.0 ? texture2D(tNoise, vec2(p.x * 0.5 + t, p.y * 4.0 + 3.0 * t)).r - 0.215 : 0.0;
       return c * (1.0 + k * (0.09 * (t - 0.5) + 0.42 * z + 0.3 * u * v) + 0.3 * n) * (1.0 - 0.3 * k * (1.0 - smoothstep(0.0015, 0.0025 + px, min(e.x, e.y))) * min(1.0, 0.006 / px + 0.35)); }
     if (mat > 0.5 && mat < 5.5) return facLastre(c, mat, p / vec2(3.3, 3.2), tNoise) * (1.0 + 0.3 * n);
-    c *= 1.0 + 0.45 * n + 0.5 * g * v; if (mat < 0.5) return c;
+    c *= 1.0 + 0.45 * n; if (v > 0.0) c *= 1.0 + 0.5 * v * (texture2D(tNoise, p * 0.9 + n).r - 0.215); if (mat < 0.5) return c;
     if (mat < 6.5) { vec2 l = vec2(0.2, 0.1), q = p / l; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = fract(q), w = fwidth(p) / l, e = min(f, 1.0 - f) * l; float k = 1.0 - smoothstep(0.3, 0.9, max(w.x, w.y)); return c * mix(1.0, (0.9 + 0.2 * h21(floor(q) * 0.31 + 0.7)) * (1.0 - 0.38 * (1.0 - smoothstep(0.003, 0.005 + px, min(e.x, e.y)))), k); }
     if (mat < 7.5) { vec2 q = p / vec2(2.4, 1.2), f = fract(q), e = min(f, 1.0 - f) * vec2(2.4, 1.2); float k = 1.0 - smoothstep(0.3, 0.8, px / 0.4), t = texture2D(tNoise, p * vec2(0.23, 0.31) + 0.5).r - 0.215; return c * (1.0 + 0.5 * t + 0.07 * k * (h21(floor(q) * 0.17 + 0.3) - 0.5)) * (1.0 - 0.2 * k * (1.0 - smoothstep(0.004, 0.006 + px, min(e.x, e.y))) * min(1.0, 0.01 / px + 0.3)); }
     float r = texture2D(tNoise, p * vec2(1.7, 0.23)).r - 0.215, t = texture2D(tNoise, p * vec2(3.1, 0.6) + 0.37).r - 0.215; return c * (1.0 + (1.1 * r + 0.9 * t) * (1.0 - smoothstep(0.008, 0.05, px)));
@@ -68,7 +68,7 @@ const CORPO = `
     vec3 muro = alto ? vCw : vCg; float nz = texture2D(tNoise, P * vec2(0.13, 0.19)).r;
     float zW = floor(vD.w + 0.5); if (zW > 0.5 && zW < 1.5) { col = vCw * (0.93 + 0.32 * nz); mat = 0.0; }   // lesene e marcapiani
     else {
-      muro = col = mMuro(muro, mat, P, px);
+      muro = col = mMuro(muro, mat, P, px, nz);
       col *= mix(0.8, 1.0, smoothstep(-0.4, 1.6, P.y - piede)) * mix(1.0, 0.8, smoothstep(cima - 0.9, cima, P.y));
       float fl = 0.0, y = P.y, tipo = 0.0, casella = -1.0, dep = 0.0, forma = 0.0, st = h21(vec2(floor(vA.z * 7.0 + 0.5) * 0.37 + seme * 0.013, seme * 0.029 + 1.3)), cod = 0.0, k = fh / 3.05, hb = 0.0;
       vec2 a = vec2(-w * 0.5, 0.0), b = vec2(w * 0.5, 0.0); bool vuoto = true, ante = true;
@@ -89,7 +89,7 @@ const CORPO = `
         if (zW > 1.5 && davanzale && alto && abs(p.x) < b.x + aa.x && y < a.y) { vec3 t = vec3(mod(zW - 2.0, 32.0), mod(floor((zW - 2.0) / 32.0), 32.0), floor((zW - 2.0) / 1024.0)) / 31.0; float c = mBox(p, vec2(-b.x, 0.13), vec2(b.x, a.y), aa); col = mix(col, t * t * (0.9 + 0.45 * nz) * mix(0.9, 1.0, smoothstep(-0.01, 0.02 + px, min(b.x - abs(p.x), p.y - 0.13))), c); }   // sotto la finestra, una tinta sua
         // ---- attorno al vano: colature, cornice, ombre portate, davanzale, ante aperte sul muro
         if (D > -px) {
-          if (spo > 0.5 && a.y > 0.6) { float r = texture2D(tNoise, vec2(P.x * 1.9, P.y * 0.07 + seme * 0.1)).r; col *= 1.0 - 0.13 * spo * smoothstep(0.21, 0.36, r) * smoothstep(b.x + 0.16, b.x - 0.02, abs(p.x)) * smoothstep(a.y - 1.1, a.y - 0.1, p.y) * step(p.y, a.y); }
+          if (spo > 0.5 && a.y > 0.6 && p.y < a.y && p.y > a.y - 1.1 && abs(p.x) < b.x + 0.16) { float r = texture2D(tNoise, vec2(P.x * 1.9, P.y * 0.07 + seme * 0.1)).r; col *= 1.0 - 0.13 * spo * smoothstep(0.21, 0.36, r) * smoothstep(b.x + 0.16, b.x - 0.02, abs(p.x)) * smoothstep(a.y - 1.1, a.y - 0.1, p.y) * step(p.y, a.y); }
           if (corn) { float c = 1.0 - smoothstep(0.12 - aa.x, 0.12 + aa.x, D); c *= step(a.y - 0.001, p.y); col *= 1.0 - 0.35 * sole * (1.0 - c) * step(mVano(p + ps * 0.03, a, b, forma), 0.12) * step(a.y, p.y); col = mix(col, chiaro * (0.95 + 0.2 * nz) * (D > 0.1 ? 0.9 : 1.0), c); mMu *= 1.0 - c; }
           if (davanzale) { float s = b.x + (corn ? 0.17 : 0.08); vec2 A = vec2(-s, a.y - 0.055), B = vec2(s, a.y), q = p + pv * 0.05;
             float d = clamp((A.y - p.y) / max(ps.y, 0.05), 0.0, 0.06); col *= 1.0 - 0.42 * max(sole * mBox(vec2(p.x + ps.x * d, p.y), vec2(A.x, A.y - 0.06 * max(ps.y, 0.0)), B, vec2(0.012)), 0.6 * mBox(p, vec2(-s, a.y - 0.13), vec2(s, a.y - 0.03), vec2(0.03))); float c = mBox(q, A, B, aa); col = mix(col, chiaro * (0.9 + 0.35 * nz) * (q.y > a.y - 0.012 ? 1.12 : 0.86), c); mMu *= 1.0 - c; }
@@ -138,10 +138,10 @@ const CORPO = `
       // ---- gronda, parapetto, zoccolo
       if (alto) {
         if (P.y > cima - 0.26) { float c = smoothstep(cima - 0.26 - aa.y, cima - 0.26 + aa.y, P.y); col = mix(col, mix(muro, corn ? vCn : vec3(0.85, 0.79, 0.68), P.y > cima ? 0.25 : 0.7), c); nGlow *= 1.0 - c; }
-        if (spo > 0.5) { float r = texture2D(tNoise, vec2(P.x * 1.3 + seme, P.y * 0.05)).r; col *= 1.0 - mMu * 0.11 * spo * smoothstep(0.2, 0.36, r) * smoothstep(cima - 2.6, cima - 0.2, P.y); }
+        if (spo > 0.5 && P.y > cima - 2.6) { float r = texture2D(tNoise, vec2(P.x * 1.3 + seme, P.y * 0.05)).r; col *= 1.0 - mMu * 0.11 * spo * smoothstep(0.2, 0.36, r) * smoothstep(cima - 2.6, cima - 0.2, P.y); }
       } else {
         float h = P.y - piede; if (mat < 0.5) col = mix(col, (muro * 0.55 + vec3(0.10, 0.095, 0.085)) * (h > 0.4 ? 1.15 : 1.0), mMu * (1.0 - smoothstep(0.42 - aa.y, 0.42 + aa.y, h)));
-        if (spo > 0.5) { float r = texture2D(tNoise, vec2(P.x * 0.6 + seme, 0.4)).r; col *= 1.0 - mMu * 0.12 * spo * smoothstep(0.5 + 2.0 * r, 0.0, h); }
+        if (spo > 0.5 && h < 1.6) { float r = texture2D(tNoise, vec2(P.x * 0.6 + seme, 0.4)).r; col *= 1.0 - mMu * 0.12 * spo * smoothstep(0.5 + 2.0 * r, 0.0, h); }
       }
       // ---- balconi: ombra della soletta di sopra, e da lontano soletta e ringhiera disegnate
       if (alto) {
