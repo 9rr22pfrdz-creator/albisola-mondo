@@ -25,7 +25,7 @@ export class Vista {
   constructor() { this.cx = 0; this.cz = 0; this.s = 1; this.inc = 0; this.rot = 0; this.w = 100; this.h = 100; this.oy = 0; this.alt = 1; this.M = null; this.V = new THREE.Matrix4(); this.P = new THREE.Matrix4(); this.VP = new THREE.Matrix4(); this.o = [0, 0, 0]; this.e = [0, 0, 0]; this.uQ = 0; this.uH = 0; this.bb = [0, 0, 0, 0]; this._t = [0, 0, 0]; this.b = [0, 0, 0]; this.u = [0, 0, 0]; this.r = [1, 0]; this.lieve = false; }
   aggiorna(M) {
     if (M) this.M = M; const m = this.M, { cx, cz, s, w, h, rot } = this, i = this.inc * INC, ci = Math.cos(i), si = Math.sin(i), cr = Math.cos(rot), sr = Math.sin(rot);
-    const k = this.inc * (2 - this.inc); this.uQ = KT * k; this.uH = k * this.alt;   // inclinando, quote e palazzi crescono insieme
+    const q = Math.min(1, this.inc), k = q * (2 - q); this.uQ = KT * k; this.uH = k * this.alt;   // inclinando, quote e palazzi crescono insieme
     const D = h / 2 / (Math.tan(FOV / 2) * s), ty = m ? m.liscia(cx, cz) * this.uQ : 0; this.D = D;
     const b = this.b, u = this.u, e = this.e; b[0] = sr * si; b[1] = ci; b[2] = cr * si; u[0] = -sr * ci; u[1] = si; u[2] = -cr * ci; this.r[0] = cr; this.r[1] = -sr; e[0] = cx + b[0] * D; e[1] = ty + b[1] * D; e[2] = cz + b[2] * D;
     this.V.set(cr, 0, -sr, -(cr * e[0] - sr * e[2]), u[0], u[1], u[2], -(u[0] * e[0] + u[1] * e[1] + u[2] * e[2]), b[0], b[1], b[2], -(b[0] * e[0] + b[1] * e[1] + b[2] * e[2]), 0, 0, 0, 1);
@@ -349,8 +349,8 @@ export class Mappa3D {
   prepVista(v, pxh, mini) {
     v.aggiorna(this); this.scegliPezzi(v, mini); const u = this.u; u.uVP.value.copy(v.VP); u.uE.value.set(v.e[0], v.e[1], v.e[2]); u.uK.value.set(v.uQ, v.uH, 1); u.uPx.value = 2 * Math.tan(FOV / 2) / pxh; u.uSp.value = Math.min(1, Math.max(0, (v.s - 0.35) * 2.5));
     const d = pxh / v.h, m = this.minimi.value, z = Math.min(1, Math.max(0, (v.s - 0.05) * 4)); if (mini) m.set(0.9, 2.1, 2.9, 3.3).multiplyScalar(d); else m.set(0.35 + 0.25 * z, 0.45 + 0.35 * z, 0.75 + 0.5 * z, 0.9 + 0.6 * z).multiplyScalar(d); for (const k of PERC) this.mat[k].uniforms.uMin.value.setScalar((mini ? 2.6 : 2.4) * d); this.mat.percB.uniforms.uQ.value.x = this.mat.percSB.uniforms.uQ.value.x = 1.6 * d;
-    this.mat.orlo.uniforms.uQ.value.x = (mini ? 1 : 0.9) * d; this.mat.orlo.uniforms.cA.value.w = mini ? 0.62 : 0.34;  const pi = v.inc < 0.02 ? 1 : 0; this.mat.orli.uniforms.cA.value.w = 0.5 * Math.min(1, Math.max(pi * 0.8, (v.s - 0.3) * 2)); this.mat.ombre.uniforms.cA.value.w = 0.17 * Math.min(1, Math.max(pi, (v.s - 0.28) * 4));
-    if (v.inc < 0.3) this.pr.S[0].tutto.visible = this.pr.S[1].tutto.visible = false;   // il percorso sta sopra a tutto; inclinando, dove passa dietro a palazzi e colline si vede lo stesso, intero ma più pallido
+    this.mat.orlo.uniforms.uQ.value.x = (mini ? 1 : 0.9) * d; this.mat.orlo.uniforms.cA.value.w = mini ? 0.62 : 0.34;  const pi = Math.max(0, 1 - v.inc * 5); this.mat.orli.uniforms.cA.value.w = 0.5 * Math.min(1, Math.max(pi * 0.8, (v.s - 0.3) * 2)); this.mat.ombre.uniforms.cA.value.w = 0.17 * Math.min(1, Math.max(pi, (v.s - 0.28) * 4));
+    if (v.inc < 0.12) this.pr.S[0].tutto.visible = this.pr.S[1].tutto.visible = false;   // il percorso sta sopra a tutto; inclinando, dove passa dietro a palazzi e colline si vede lo stesso, intero ma più pallido
   }
   rendi(sc, dove, x, y, w, h, pulisci) {   // disegna senza lasciare tracce nello stato del renderer
     const R = this.R, ac = R.autoClear, c = this._c, sh = R.shadowMap.autoUpdate; R.getClearColor(c); const a = R.getClearAlpha(), rt = R.getRenderTarget(); R.shadowMap.autoUpdate = false; R.autoClear = false; R.setRenderTarget(dove);

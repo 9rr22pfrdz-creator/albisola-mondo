@@ -1,15 +1,15 @@
 // Le due mappe del gioco sul disegno 3D di js/mappa3d.js (gt73): la grande sulla tela del gioco (a mappa aperta la città non si disegna)
 // e la minimappa tonda sotto la sua tela 2D, che resta trasparente e porta solo i segni. Qui sta solo il raccordo: quando si prepara,
 // quando si ridisegna, dov'è sullo schermo. MAP (js/main.js) resta il padrone di centro e scala: x, z, s.
-import { Mappa3D, Vista } from './mappa3d.js?v=gt75';
+import { Mappa3D, Vista } from './mappa3d.js?v=gt76';
 
 const TETTO = 2.2e6;   // pixel al massimo della mappa grande su telefoni, tablet e in qualità bassa, se il gioco non ne usa già di più: una tela smussata pesa 36 byte a pixel
 const MINC = 0.78;   // minimappa inclinata: un po' meno della mappa grande (39°), la strada davanti non si schiaccia
 
 export class Mappe3D {
-  // LAV: la coda dei lavori; mini: l'elemento della minimappa; opz: { inclinata() per la mappa grande, mini3d() per la minimappa }
+  // LAV: la coda dei lavori; mini: l'elemento della minimappa; opz: { inclinata() quanto pende la mappa grande (0 dall'alto, 1 cinquanta gradi), mini3d() per la minimappa }
   constructor({ renderer, meta, V, LAV, leggera, entrabili, mini, opz }) {
-    this.M = new Mappa3D({ renderer, meta, V, leggera, entrabili }); this.LAV = LAV; this.opz = opz; this.leggera = leggera; this.v = new Vista(); this.vm = new Vista(); this.v.M = this.vm.M = this.M; this.v.inc = opz.inclinata() ? 1 : 0; this.vm.inc = opz.mini3d() ? MINC : 0; this.vm.alt = 0.4;   // sulla minimappa i palazzi sono più bassi: la strada davanti deve restare scoperta
+    this.M = new Mappa3D({ renderer, meta, V, leggera, entrabili }); this.LAV = LAV; this.opz = opz; this.leggera = leggera; this.v = new Vista(); this.vm = new Vista(); this.v.M = this.vm.M = this.M; this.v.inc = opz.inclinata(); this.vm.inc = opz.mini3d() ? MINC : 0; this.vm.alt = 0.4;   // sulla minimappa i palazzi sono più bassi: la strada davanti deve restare scoperta
    
     this.ult = { x: 1e9, z: 0, rot: 0, s: 0, inc: 0, P: null, pos: 0 }; this.lenta = 0; this.media = 16; this.via = 0; this.aspetta = 20;
     this.el = mini; this.r = { x: 0, y: 0, d: 0, t: -1e9, cl: '' }; this.fresca = false; this.chiusa = true; this.n = -1; this.dopo = false; const mis = () => { this.r.t = -1e9; }; addEventListener('resize', mis); if (window.ResizeObserver) new ResizeObserver(mis).observe(mini);
@@ -22,20 +22,24 @@ export class Mappe3D {
   rifatta() { this.M.sporco = this.fresca = this.dopo = true; }
   // a mappa aperta la tela prende i pixel veri dello schermo (fino a 2 per punto, entro TETTO), anche se la qualità del gioco ne usa meno; alla chiusura torna com'era
   apri(on) { const R = this.M.R; let d = Math.min(2, window.devicePixelRatio || 1); if (this.leggera) d = Math.min(d, Math.sqrt(TETTO / (innerWidth * innerHeight))); if (on && !this.pr && R.getPixelRatio() < d) { this.pr = R.getPixelRatio(); R.setPixelRatio(d); } else if (!on && this.pr) { R.setPixelRatio(this.pr); this.pr = 0; } }
+  // pendenza massima: 62 gradi da vicino; da lontano cinquanta, se no oltre i monti si vede il bordo del mondo
+  limite(s) { return 1 + 0.24 * Math.max(0, Math.min(1, Math.log(s / 0.3))); }
   // ---- mappa grande. vai: MAP -> vista; torna: vista -> MAP
-  vai(MAP, W, H) { const v = this.v; v.rot = MAP.rot; if (!this.pronta) v.inc = v.rot = 0; v.w = W; v.h = H; v.cx = MAP.x; v.cz = MAP.z; v.s = MAP.s; return v.aggiorna(this.M); }
+  vai(MAP, W, H) { const v = this.v; v.rot = MAP.rot; if (!this.pronta) v.inc = v.rot = 0; v.w = W; v.h = H; v.cx = MAP.x; v.cz = MAP.z; v.s = MAP.s; v.inc = Math.min(v.inc, this.limite(v.s)); return v.aggiorna(this.M); }
   torna(MAP) { const v = this.v, M = this.M; MAP.x = Math.min(M.x0 + M.WW, Math.max(M.x0, v.cx)); MAP.z = Math.min(M.z0 + M.HH, Math.max(M.z0, v.cz)); MAP.s = v.s; }
   zoom(MAP, W, H, f, mx, my) { this.vai(MAP, W, H).zoom(f, mx, my); this.torna(MAP); }
   trascina(MAP, W, H, x0, y0, x1, y1) { this.vai(MAP, W, H).trascina(x0, y0, x1, y1); this.torna(MAP); }
   // gira fino a rot attorno al pixel (mx, my); sposta: di tanti pixel in piano, alla stessa velocità su colline e valli (levetta)
   gira(MAP, W, H, rot, mx, my) { this.vai(MAP, W, H).zoom(1, mx, my, rot); MAP.rot = rot; this.torna(MAP); }
   sposta(MAP, W, H, dx, dy) { this.vai(MAP, W, H).sposta(dx, dy); this.torna(MAP); }
+  // la pendenza scelta a mano vale subito, senza l'animazione di passo
+  pende(k) { this.v.inc = this.vo = k; this.k = 0; this.da = null; }
   inquadra(MAP, W, H, P, m) { this.vai(MAP, W, H).inquadra(P, m); this.torna(MAP); }
   // una sola volta per fotogramma: chi chiede di ridisegnare di nuovo aspetta il prossimo
   tocca() { const n = this.LAV.TEMPO.n; if (this.n === n) { this.dopo = true; return false; } this.n = n; this.dopo = false; return true; }
   grande() { this.M.disegna(this.v, 0, 0); }
   // a mappa aperta, ogni fotogramma: porta avanti l'inclinazione; vero se c'è da ridisegnare
-  passo(dt) { const v = this.v, a = this.opz.inclinata() ? 1 : 0; let si = this.dopo || this.M.sporco || this.chiusa; if (v.inc !== a) { const k = this.k = Math.min(1, (this.k || 0) + dt / 0.45); if (k >= 1) { v.inc = a; this.k = 0; } else { if (this.da === undefined || this.da === null) this.da = v.inc; v.inc = this.da + (a - this.da) * k * k * (3 - 2 * k); } if (v.inc === a) this.da = null; si = true; } this.chiusa = false; return si; }
+  passo(dt) { const v = this.v, vo = this.opz.inclinata(), a = Math.min(vo, this.limite(v.s)); let si = this.dopo || this.M.sporco || this.chiusa; if (v.inc !== a && vo === this.vo && !this.k) { v.inc = a; si = true; } else if (v.inc !== a) { const k = this.k = Math.min(1, (this.k || 0) + dt / 0.45); if (k >= 1) { v.inc = a; this.k = 0; } else { if (this.da === undefined || this.da === null) this.da = v.inc; v.inc = this.da + (a - this.da) * k * k * (3 - 2 * k); } if (v.inc === a) this.da = null; si = true; } this.vo = vo; this.chiusa = false; return si; }
   chiudi() { this.chiusa = true; this.apri(false); this.M.libera(); this.M.scegli(-1); }
   // ---- miniatura del menu di pausa, centrata su (x, z): disegna nel contesto 2D (già in pixel CSS, d pixel veri per punto) e torna la vista per i segni
   veduta(c, x, z, W, H, d, NAV) { const v = this.vf || (this.vf = new Vista()); v.w = W; v.h = H; v.inc = this.opz.inclinata() ? 1 : 0; v.s = v.inc ? 0.5 : 0.36; v.M = this.M; v.mira(x, z); this.M.percorso(NAV.R ? NAV.R.P : null, NAV.R ? NAV.pos : 0, NAV.dest); this.M.veduta(v, c, d); return v; }

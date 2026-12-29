@@ -6,8 +6,8 @@
 //   { t, bar: { a, b, p, get, set, f } }  barra { t, az: [{ t, act }] }  le azioni stanno nel dettaglio
 //   { tit }              titoletto (non si sceglie)
 // e può avere: ico, col (campione di colore), sub, val (testo a destra), d (spiegazione), det(el), off, ko (in rosso).
-import { icona, metti } from './icone.js?v=gt75';
-import { paginaPad } from './padpagina.js?v=gt75';
+import { icona, metti } from './icone.js?v=gt76';
+import { paginaPad } from './padpagina.js?v=gt76';
 
 const el = (tag, cls = '', txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -125,10 +125,11 @@ const COM = [
     ['Mappa: cursore', 'Mouse|W A S D', '=muovi', 'Trascina con un dito'],
     ['Mappa: zoom', 'Rotella|+ −', '=zoomMeno zoomPiu', 'Due dita'],
     ['Mappa: ruota, da vicino', 'Q E|Tasto destro', '=mappa:guarda', 'Due dita, girandole'],
+    ['Mappa: inclina', 'R F|Tasto destro', '=mappa:guarda', 'Due dita su o giù'],
     ['Portami qui, togli percorso', 'X|Invio', '=conferma', 'Tocca un posto, poi Portami qui'],
     ['Segnaposto', 'Clic', '=segna', 'Tocca un punto vuoto'],
     ['Categorie', '← ↑ ↓ →', '=categorie', 'Le icone a sinistra'],
-    ['Dall\'alto o inclinata', 'V', '=vista3d', 'Due dita su o giù'],
+    ['Dall\'alto o inclinata', 'V', '=vista3d', '@dallAlto'],
     ['Torna su di te', 'C', '=centra', '@mira'],
     ['Modalità foto', 'P', '=auto:foto', '@menu tieni premuto', 'foto'],
     ['Accetta una proposta, riprova', 'G', '=auto:accetta', 'Il pulsante giallo'],

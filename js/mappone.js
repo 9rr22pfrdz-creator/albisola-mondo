@@ -5,15 +5,15 @@
 //   avviso(t)  una riga sopra la mappa: lo schermo di gioco, coi suoi avvisi, qui è nascosto
 //   rot        rotazione (gt75), in radianti: da lontano niente, più in là di metà ingrandimento un po', da vicino tutta (giro); allontanandosi si raddrizza da sola
 //   passo(dt)  a ogni fotogramma a mappa aperta: sposta, scivola, ingrandisce; ridisegna solo se qualcosa è cambiato
-import { euro } from './hud.js?v=gt75';
-import { icona } from './icone.js?v=gt75';
-import { tipo, ORDINE, bollo, stile } from './simboli.js?v=gt75';
-import { foodList } from './menus.js?v=gt75';
-import { stock as salone } from './dealer.js?v=gt75';
-import { stock as capi, price } from './clothes.js?v=gt75';
-import { salonOffer } from './salon.js?v=gt75';
-import { SIZEN } from './home.js?v=gt75';
-import { fmtDist } from './nav.js?v=gt75';
+import { euro } from './hud.js?v=gt76';
+import { icona } from './icone.js?v=gt76';
+import { tipo, ORDINE, bollo, stile } from './simboli.js?v=gt76';
+import { foodList } from './menus.js?v=gt76';
+import { stock as salone } from './dealer.js?v=gt76';
+import { stock as capi, price } from './clothes.js?v=gt76';
+import { salonOffer } from './salon.js?v=gt76';
+import { SIZEN } from './home.js?v=gt76';
+import { fmtDist } from './nav.js?v=gt76';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const testo = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -75,7 +75,7 @@ export class Mappone {
     this.pin = null; this.sel = null; this.foc = null; this.hov = null;   // segnaposto; scheda fissata; posto indicato dal menu; sotto il cursore
     this.ten = this.gua = null; this.hovT = 0; this.ost = []; this.rs = null;   // mouse sui comandi: il posto che si stava guardando; l'ultimo guardato davvero { q, t }; da quando si guarda hov
     this.cx = this.cy = 0; this.rx = this.ry = 0; this.va = null; this.zm = null; this.ine = null; this.K = {}; this.ptrs = new Map(); this.dV = this.dS = true; this.lib = 0; this.o = [0, 0, 0];
-    this.gr = 0; this.drit = false; this.piz = this.gir = null; this.vx = this.vy = this.vr = this.corsa = 0;   // giro ancora da fare e raddrizzata chiesta; dita e mouse che girano; levette: velocità
+    this.gr = 0; this.drit = false; this.piz = this.gir = null; this.vx = this.vy = this.vr = this.vp = this.corsa = 0; this.pm = false;   // giro ancora da fare e raddrizzata chiesta; dita e mouse che girano; levette: velocità
     this.ascolta();
   }
   get M3() { return this.H.M3(); }
@@ -83,13 +83,13 @@ export class Mappone {
   // ---------------- aprire e chiudere. cat: si apre su quella categoria (pagina Sfide del menu)
   apri(cat) {
     const H = this.H, [px, pz] = H.pos(); this.open = true; this.el.classList.remove('hide'); document.body.classList.add('mappa'); this.m = H.CMD().pad ? 1 : H.isTouch ? 2 : 0; this.sig = ''; this.sch = null;
-    this.x = px; this.z = pz; this.s = 0.62; this.rot = this.gr = this.vx = this.vy = this.vr = this.corsa = 0; this.drit = false; this.piz = this.gir = null; this.ultQ = this.pin = this.sel = this.foc = this.hov = this.fis = this.va = this.zm = this.ine = this.ten = this.gua = null; this.hovT = this.ntT = this.nomiT = this.cer = 0; this.$.nota.classList.remove('si'); this.K = {}; this.ptrs.clear(); this.fr = ''; Object.assign(this.P, { ap: false, hov: false, fermo: false, liv: 0, c: 0, t: -1, q: -1 });
+    this.x = px; this.z = pz; this.s = 0.62; this.rot = this.gr = this.vx = this.vy = this.vr = this.vp = this.corsa = 0; this.drit = false; this.piz = this.gir = null; this.ultQ = this.pin = this.sel = this.foc = this.hov = this.fis = this.va = this.zm = this.ine = this.ten = this.gua = null; this.hovT = this.ntT = this.nomiT = this.cer = 0; this.$.nota.classList.remove('si'); this.K = {}; this.ptrs.clear(); this.fr = ''; Object.assign(this.P, { ap: false, hov: false, fermo: false, liv: 0, c: 0, t: -1, q: -1 });
     if (this.M3.pronta) this.M3.apri(true); else this.M3.riprova(); this.misura(); this.cx = this.rx = this.W / 2; this.cy = this.ry = this.Ht / 2; this.su = this.m === 0; this.rifai(true); this.menu();
     const D = H.NAV().dest, R = H.NAV().R; if (D) this.M3.inquadra(this, this.W, this.Ht, R ? [px, pz, D.x, D.z, ...R.P] : [px, pz, D.x, D.z], [40, 70, 60, 90]);
     if (cat) { const i = this.C.findIndex((c) => c.id === cat); if (i >= 0) { this.apriMenu(i); this.fis = { c: i, t: -1 }; this.accendi(); this.va = null; const L = this.C[i].L, P = [px, pz]; for (const q of L) P.push(q.x, q.z); this.M3.inquadra(this, this.W, this.Ht, P, [40, 60, 50, this.lib + 30]); } }
     this.dV = this.ora = true;
   }
-  chiudi() { if (!this.open) return; this.open = false; this.M3.M.accendi(null); this.M3.chiudi(); this.el.classList.add('hide'); document.body.classList.remove('mappa'); this.K = {}; this.fr = ''; this.P.ap = this.P.hov = this.P.fermo = false; this.ptrs.clear(); this.$.c.width = this.$.c.height = 1; this.W = 0; this.L = this.A = this.C = []; this.visti.length = 0;   // chiusa non tiene memoria
+  chiudi() { if (!this.open) return; this.posata(); this.open = false; this.M3.M.accendi(null); this.M3.chiudi(); this.el.classList.add('hide'); document.body.classList.remove('mappa'); this.K = {}; this.fr = ''; this.P.ap = this.P.hov = this.P.fermo = false; this.ptrs.clear(); this.$.c.width = this.$.c.height = 1; this.W = 0; this.L = this.A = this.C = []; this.visti.length = 0;   // chiusa non tiene memoria
     this.H.chiusa(this.dalMenu); this.dalMenu = false; }
   // qualcosa è cambiato da fuori (la mappa 3D è pronta, il percorso, il veicolo): si rifà al prossimo fotogramma
   tocca() { if (!this.open) return; if (this.M3.pronta) this.M3.apri(true); this.dV = this.dR = true; }
@@ -148,12 +148,15 @@ export class Mappone {
   ruota(r, x, y) { if (x === undefined) [x, y] = this.perno(); this.M3.gira(this, this.W, this.Ht, r, x, y); this.dV = true; }
   // attorno a che cosa si gira: le dita, il cursore, o il centro della parte libera
   perno() { return this.piz || (this.va || this.foc || this.m === 2 || (this.m === 0 && this.su) ? this.centro() : [this.cx, this.cy]); }
+  // più o meno inclinata, di d (1 sono 50 gradi): tutte le vie di mezzo, da dall'alto fin dove si può a quell'ingrandimento. Posata, se è quasi piatta diventa piatta
+  pende(d) { if (!this.M3.pronta || !d) return; const a = this.M3.v.inc, k = clamp(a + d, 0, this.M3.limite(this.s)); this.pm = true; if (k !== a) { this.H.pende(k); this.dV = this.dP = true; } }
+  posata() { if (!this.pm) return; this.pm = false; if (this.H.pendenza() < 0.07) this.H.pende(0); this.H.salva(); this.sig = ''; this.dV = true; }
   // allontanandosi si raddrizza da sola, con calma: mai più di 180 gradi al secondo
   raddrizza(dt) {
     if (this.gr) { const d = Math.abs(this.gr) < 0.004 ? this.gr : this.gr * (1 - Math.exp(-dt * 11)), g = this.gr - d; this.gira(d); this.gr = g; }
     const L = this.drit ? 0 : giro(this.s), a = Math.abs(this.rot); if (a <= L) { if (!a) this.drit = false; return; } const e = a - L, p = Math.min(e, Math.min(e * 8, 3.2) * dt); this.ruota(e - p < 0.003 ? Math.sign(this.rot) * L : Math.sign(this.rot) * (a - p)); if (!this.rot) this.drit = false;
   }
-  // girata, due simboli che erano uno accanto all'altro finiscono uno dietro l'altro, più vicini: chi conta meno si toglie finché non c'è posto.
+  // girata o molto inclinata, due simboli che erano uno accanto all'altro finiscono uno dietro l'altro, più vicini: chi conta meno si toglie finché non c'è posto.
   // Per tornare gliene serve un po' di più, così girando non va e viene
   fitti() {
     const { W, Ht: H, s, o } = this, v = this.M3.v, P = [], io = (a) => a.p <= 0 || a.si && a.q === this.foc || a.q && (a.q === this.hov || a.q === this.sel);
@@ -165,7 +168,7 @@ export class Mappone {
   // (chi compare o sparisce lo fa in un attimo: v va da 0 a 1 col tempo, non con l'ingrandimento, così niente resta a metà)
   segni(dt) {
     this.sfuma = false;
-    const c = this.$.c.getContext('2d'), { W, Ht: H, dpr, s, o } = this, v = this.M3.v, V = this.visti; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); V.length = 0; if (!this.M3.pronta) this.H.strade(c, { cx: this.x, cz: this.z, s, w: W, h: H }); const S = [], N = [], occ = [], sc = this.rs, gt = Math.abs(this.rot) > 0.01; if (gt) this.fitti();
+    const c = this.$.c.getContext('2d'), { W, Ht: H, dpr, s, o } = this, v = this.M3.v, V = this.visti; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); V.length = 0; if (!this.M3.pronta) this.H.strade(c, { cx: this.x, cz: this.z, s, w: W, h: H }); const S = [], N = [], occ = [], sc = this.rs, gt = Math.abs(this.rot) > 0.01 || v.inc > 1.02; if (gt) this.fitti();
     for (const a of this.A) {
       const e = a.n || a.q, su = s >= a.s * (e.v > 0 ? 0.97 : 1) && s < a.b * (e.v > 0 ? 1 : 0.97) && !(gt && e.cop); let al = e.v || 0; if (su ? al < 1 : al > 0) { al = e.v = this.ora ? +su : clamp(al + (su ? dt : -dt) / 0.16, 0, 1); if (al > 0 && al < 1) this.sfuma = true; } if (al <= 0 && !a.si) continue; v.aSchermo(a.x, a.z, o); const x = o[0], y = o[1] + (a.o || 0); if (x < -a.w || y < -20 || x > W + a.w || y > H + 24) continue;
       if (a.n) { if (sc && x - a.w / 2 < sc[2] + 6 && x + a.w / 2 > sc[0] - 6 && y + a.h / 2 > sc[1] - 6 && y - a.h / 2 < sc[3]) continue; N.push([a.n, x, y, al]); if (al > 0.3) occ.push([x - a.w / 2, y - a.h / 2, x + a.w / 2, y + a.h / 2]); } else { if (sc && !a.q.dest && x + 16 > sc[0] && x - 16 < sc[2] && y + 16 > sc[1] && y - 16 < sc[3]) continue; a.q.X = x; a.q.Y = y; a.q.al = al; a.q.si = a.si; S.push(a.q); if (al > 0.5) occ.push([x - 15, y - 15, x + 15, y + 15]); if (al > 0.5 || a.si) V.push(a.q); }
@@ -225,6 +228,7 @@ export class Mappone {
     const K = this.K, x = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), y = (K.KeyS ? 1 : 0) - (K.KeyW ? 1 : 0); this.vw = x || y ? Math.min(1, (this.vw || 0.35) + dt * 2.5) : 0;
     if (x || y) { const v = 720 * this.vw * dt / Math.hypot(x, y) * (this.hov ? 0.6 : 1), b = 54, l = this.lib + 30; let nx = this.cx + x * v, ny = this.cy + y * v, sx = 0, sy = 0; if (nx < l) { sx = l - nx; nx = l; } else if (nx > this.W - b) { sx = this.W - b - nx; nx = this.W - b; } if (ny < b) { sy = b - ny; ny = b; } else if (ny > this.Ht - b) { sy = this.Ht - b - ny; ny = this.Ht - b; } const c = this.rc; if (c && nx > c[0] - 34 && ny > c[1] - 34) { if (this.cx <= c[0] - 33) { sx += c[0] - 34 - nx; nx = c[0] - 34; } else { sy += c[1] - 34 - ny; ny = c[1] - 34; } } this.muovi(nx, ny); if (sx || sy) this.sposta(sx * 1.2, sy * 1.2); }
     const z = (K.Equal || K.NumpadAdd || K.BracketRight ? 1 : 0) - (K.Minus || K.NumpadSubtract || K.Slash ? 1 : 0); this.zt = z ? (this.zt || 0) + dt : 0; if (this.zt > 0.3) this.zoom(Math.exp(z * dt * 2.2));   // tenuto, continua
+    const p = (K.KeyR ? 1 : 0) - (K.KeyF ? 1 : 0); if (p) this.pende(p * 0.9 * dt); else if (this.m === 0 && !this.gir) this.posata();
     const g = (K.KeyQ ? 1 : 0) - (K.KeyE ? 1 : 0); this.vg = g ? Math.min(1, (this.vg || 0.3) + dt * 3) : 0; if (g) this.gira(g * this.vg * 1.9 * dt);
     if (this.fr && (this.frT -= dt) <= 0) { this.frT = 0.085; this.passoMenu(this.fr); }
   }
@@ -286,7 +290,7 @@ export class Mappone {
   modo(m) { this.m = m; this.sig = ''; this.sel = m === 2 ? this.hov : null; if (m !== 2) { this.cx = clamp(this.cx, 40, this.W - 40); this.cy = clamp(this.cy, 40, this.Ht - 40); } this.dP = this.dS = true; this.posa(); this.menu(); }
   tasti() {
     const H = this.H, h = this.hov, alto = H.alto(), D = H.NAV().dest, g = H.gara(), su = h ? (h.dest ? 2 : h === this.pin ? 3 : 1) : 0, niente = !h && this.m === 0 && this.su, k = [niente, this.m, alto, !!D, g, su, H.dev(), this.P.ap, giro(this.s) > 0, this.m === 1 && H.JOY.simboli + H.OPT.padS].join('|'); if (k === this.sig) return; this.sig = k; const pad = this.m === 1, t = (a, s) => (pad ? H.JOY.corta(a, 'mappa') : `<i class="tasto">${s}</i>`), r = (a, n, s, off, cl = '') => `<button data-a="${a}" class="${cl}"${off ? ' disabled' : ''}><span>${n}</span>${s}</button>`;
-    this.$.com.innerHTML = this.m === 2 ? '' : [r('cat', 'Categorie', pad ? H.JOY.disegno('su') + H.JOY.disegno('giu') : '<i class="tasto">↑</i><i class="tasto">↓</i>'), r('piu', 'Zoom', pad ? t('zoomMeno') + t('zoomPiu') : '<i class="tasto" data-a="meno">−</i><i class="tasto" data-a="piu">+</i>', 0, 'zoom'), r('gira', 'Ruota', pad ? t('guarda') : '<i class="tasto" data-a="girS">Q</i><i class="tasto" data-a="girD">E</i>', !giro(this.s), 'zoom'), r('me', 'Torna su di te', t('centra', 'C')), r('vista', alto ? 'Inclinata' : 'Dall\'alto', t('vista3d', 'V')),
+    this.$.com.innerHTML = this.m === 2 ? '' : [r('cat', 'Categorie', pad ? H.JOY.disegno('su') + H.JOY.disegno('giu') : '<i class="tasto">↑</i><i class="tasto">↓</i>'), r('piu', 'Zoom', pad ? t('zoomMeno') + t('zoomPiu') : '<i class="tasto" data-a="meno">−</i><i class="tasto" data-a="piu">+</i>', 0, 'zoom'), pad ? r('gira', giro(this.s) ? 'Ruota e inclina' : 'Inclina', t('guarda')) : r('gira', 'Ruota', '<i class="tasto" data-a="girS">Q</i><i class="tasto" data-a="girD">E</i>', !giro(this.s), 'zoom'), r('me', 'Torna su di te', t('centra', 'C')), r('vista', alto ? 'Inclinata' : 'Dall\'alto', t('vista3d', 'V')),
       r('segna', su === 3 ? 'Togli segnaposto' : 'Segnaposto', t('segna', 'Clic'), niente || (su && su !== 3), pad ? '' : 'solo'), H.dev() ? r('tele', 'Teletrasporto', t('teletrasporto', 'T'), niente, 'dev') : '', D && su !== 2 && !pad ? r('togli', 'Togli percorso', t('', 'Canc'), g) : '', r('vai', su === 2 ? 'Togli percorso' : 'Portami qui', t('conferma', 'X'), g || niente), r('chiudi', this.P.ap ? 'Chiudi il menu' : 'Chiudi', t('indietro', 'Esc'))].join('');
     this.$.tasti.innerHTML = this.m === 2 ? [['esci', 'chiudi', 'Chiudi'], ['vista', alto ? 'inclinata' : 'dallAlto', alto ? 'Inclinata' : 'Dall\'alto'], ['me', 'mira', 'Torna su di te'], ['piu', 'piu', 'Ingrandisci'], ['meno', 'meno', 'Rimpicciolisci'], ...(D && !g ? [['togli', 'viaPercorso', 'Togli percorso']] : [])].map(([a, i, n]) => `<button data-a="${a}" title="${n}" aria-label="${n}">${icona(i)}</button>`).join('') : ''; this.posti(); this.dS = true;
   }
@@ -339,7 +343,9 @@ export class Mappone {
     if (si) { if (this.foc) this.lascia(); this.va = this.ine = null; this.cal = 0.14; }
     if (this.va) this.vx = this.vy = 0; else if (Math.hypot(this.vx, this.vy) > 6) { this.M3.sposta(this, this.W, this.Ht, -this.vx * dt, -this.vy * dt); this.dV = this.dP = true; } else this.vx = this.vy = 0;
     if (!si && this.cal > 0 && (this.cal -= dt) <= 0 && this.hov && !this.foc && !this.va) this.vai(this.hov.x, this.hov.z);   // lasciata la levetta sopra un simbolo, ci si centra
-    { const x = J.vx, g = Math.abs(x) > 0.05 ? -Math.sign(x) * Math.abs(x) ** 1.6 * 2.1 : 0; this.vr += (g - this.vr) * (1 - Math.exp(-dt * 14)); if (Math.abs(this.vr) > 0.01) this.gira(this.vr * dt); else this.vr = 0; }   // l'altra gira, nel verso in cui gira lo sguardo quando si gioca
+    // l'altra gira e inclina, nel verso in cui va lo sguardo quando si gioca: in su verso l'orizzonte, in giù dall'alto. Chi spinge soprattutto da una parte non muove anche l'altra
+    { const X = J.vx, Y = J.vy, puro = (a, b) => { const v = Math.max(0, Math.abs(a) - 0.35 * Math.abs(b)); return v > 0.05 ? Math.sign(a) * v ** 1.6 : 0; }, f = 1 - Math.exp(-dt * 14); this.vr += (-puro(X, Y) * 2.1 - this.vr) * f; this.vp += (puro(Y, X) * (this.H.OPT.padY ? 1 : -1) * 1.05 - this.vp) * f;
+      if (Math.abs(this.vr) > 0.01) this.gira(this.vr * dt); else this.vr = 0; if (Math.abs(this.vp) > 0.01) this.pende(this.vp * dt); else { this.vp = 0; this.posata(); } }
     const z = J.forza('zoomPiu') - J.forza('zoomMeno'); if (Math.abs(z) > 0.08) { this.va = null; this.zm = null; this.M3.zoom(this, this.W, this.Ht, clamp(this.s * Math.exp(z * dt * 1.9), this.smin, SMAX) / this.s, this.cx, this.cy); this.dV = true; }
     let d = ''; for (const k of ['su', 'giu', 'sx', 'dx']) if (r[k]) { d = k; if (!q[k]) { this.fr = k; this.frT = 0.36; this.passoMenu(k); } } if (!d && this.fr) this.fr = ''; else if (d && this.fr && !r[this.fr]) this.fr = '';
     for (const [a, f] of [['conferma', 'portami'], ['segna', 'segna'], ['vista3d', 'inclina'], ['centra', 'me'], ['teletrasporto', 'tele'], ['indietro', 'indietro']]) if (J.premuto(a)) { this[f](); if (!this.open) return; } if (J.premuto('chiudi')) this.H.chiudi();
@@ -358,16 +364,16 @@ export class Mappone {
     let due = null, mosso = 0, ult = [0, 0, 0], carta = false; const prendi = (id) => { try { cv.setPointerCapture(id); } catch (x) { /* dito già alzato */ } };
     const giu = (e) => {
       this.gua = null;
-      const su = e.currentTarget !== cv; if (e.button === 2 && !su && e.pointerType === 'mouse' && !tipoP(e)) { const p = di(e); this.ine = null; this.gir = p; if (!this.foc) this.muovi(...p); prendi(e.pointerId); return; }   // tasto destro: si gira trascinando
+      const su = e.currentTarget !== cv; if (e.button === 2 && !su && e.pointerType === 'mouse' && !tipoP(e)) { const p = di(e); this.ine = null; this.gir = p; this.git = [0, 0]; if (!this.foc) this.muovi(...p); prendi(e.pointerId); return; }   // tasto destro: si gira e si inclina trascinando
       if (e.button > 0 || (su && e.pointerType !== 'touch')) return; const m = tipoP(e), p = di(e); T.set(e.pointerId, p); if (!su) prendi(e.pointerId); if (T.size === 1) carta = su;   // un dito sulla scheda: il tocco resta al pulsante, il trascinamento e il pizzico sono della mappa
       this.va = this.ine = this.zm = null; if (T.size === 1) { mosso = 0; ult = [0, 0, e.timeStamp]; } if (m === 0) this.muovi(...p);
       if (T.size === 2) { const [a, b] = [...T.values()]; due = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), a: a.slice(), b: b.slice(), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, g: Math.atan2(b[1] - a[1], b[0] - a[0]), acc: 0, modo: '' }; mosso = 99; for (const id of T.keys()) prendi(id); }
     }, sposta = (e) => {
-      const p = di(e), o = T.get(e.pointerId); if (this.gir) { this.gira((this.gir[0] - p[0]) * 0.007); this.gir = p; return; } if (!o) { if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) { tipoP(e); if (this.m === 0) this.muovi(...p); } return; } T.set(e.pointerId, p); const dx = p[0] - o[0], dy = p[1] - o[1];
+      const p = di(e), o = T.get(e.pointerId); if (this.gir) { const x = p[0] - this.gir[0], y = p[1] - this.gir[1], t = this.git; t[0] += Math.abs(x); t[1] += Math.abs(y); if (x && t[0] > t[1] * 0.35) this.gira(-x * 0.007); if (y && t[1] > t[0] * 0.35) this.pende(-y / 260); this.gir = p; return; } if (!o) { if (e.pointerType !== 'touch' && (e.movementX || e.movementY)) { tipoP(e); if (this.m === 0) this.muovi(...p); } return; } T.set(e.pointerId, p); const dx = p[0] - o[0], dy = p[1] - o[1];
       if (T.size === 2 && due) {
         const [a, b] = [...T.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, ya = a[1] - due.a[1], yb = b[1] - due.b[1], g = Math.atan2(b[1] - a[1], b[0] - a[0]), dg = mezzo(g - due.g); due.g = g; if (!due.gira) { due.acc += dg; if (Math.abs(due.acc) > 0.15 && giro(this.s)) due.gira = true; }
-        if (!due.modo) { if (ya * yb > 0 && Math.min(Math.abs(ya), Math.abs(yb)) > 22 && Math.abs(d - due.d) < 16 && Math.abs(x - due.x) < 24) due.modo = 'inclina'; else if (due.gira || Math.abs(d - due.d) > 16 || Math.abs(x - due.x) > 24) { due.modo = 'zoom'; due.d = d; due.x = x; due.y = y; } else return; }
-        if (due.modo === 'inclina') { if (!due.fatto && Math.abs((ya + yb) / 2) > 40) { due.fatto = true; if (this.H.alto() === ya < 0) this.inclina(); } return; }
+        if (!due.modo) { if (ya * yb > 0 && Math.min(Math.abs(ya), Math.abs(yb)) > 22 && Math.abs(d - due.d) < 16 && Math.abs(x - due.x) < 24) { due.modo = 'inclina'; due.y = y; } else if (due.gira || Math.abs(d - due.d) > 16 || Math.abs(x - due.x) > 24) { due.modo = 'zoom'; due.d = d; due.x = x; due.y = y; } else return; }
+        if (due.modo === 'inclina') { this.pende((due.y - y) / 170); due.y = y; return; }
         this.M3.zoom(this, this.W, this.Ht, clamp(this.s * d / due.d, this.smin, SMAX) / this.s, x, y); this.sposta(x - due.x, y - due.y); this.piz = [x, y]; if (due.gira) this.gira(dg, x, y); due.d = d; due.x = x; due.y = y; return;
       }
       if (T.size > 1) return; mosso += Math.abs(dx) + Math.abs(dy); if (mosso < (this.m === 2 ? 9 : 4)) { this.scarto = [(this.scarto ? this.scarto[0] : 0) + dx, (this.scarto ? this.scarto[1] : 0) + dy]; return; }
@@ -375,7 +381,7 @@ export class Mappone {
       const dt = Math.max(1, e.timeStamp - ult[2]) / 1000, k = Math.min(1, dt / 0.05); ult = [ult[0] + (dx / dt - ult[0]) * k, ult[1] + (dy / dt - ult[1]) * k, e.timeStamp];
     };
     const via = (e) => {
-      if (this.gir) { this.gir = null; return; } this.piz = null;
+      if (this.gir) { this.gir = null; this.posata(); return; } this.piz = null; this.posata();
       if (!T.has(e.pointerId)) return; T.delete(e.pointerId); this.scarto = null; if (T.size) { due = null; ult = [0, 0, e.timeStamp]; return; } due = null; if (e.type === 'pointercancel') return;
       const p = di(e); if (mosso < (this.m === 2 ? 9 : 4)) { if (!carta) this.tocco(...p); return; } if (mosso !== 99 && e.timeStamp - ult[2] < 70 && Math.hypot(ult[0], ult[1]) > 120) { const k = Math.min(1, 2600 / Math.hypot(ult[0], ult[1])); this.ine = { vx: ult[0] * k, vy: ult[1] * k }; }
     };
