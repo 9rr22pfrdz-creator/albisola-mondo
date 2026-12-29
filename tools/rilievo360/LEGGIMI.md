@@ -23,3 +23,16 @@ Video, scatti e viste **non si pubblicano e non entrano nel gioco**: servono sol
 - Ogni punto dallo scatto più vicino, cambiandolo solo dove è un ostacolo. La media o la mediana dei punti danno un'immagine illeggibile.
 - Un numero di errore piccolo non basta: guardare sempre qualche incrocio.
 - La stabilità fra due calcoli (8 cm) **non** è la precisione: ricalcando si sono visti scatti vicini sfalsati di 0,5-2 m, a volte 3-5, anche fuori dall'arancione. Prima del ricalco va misurato quanto combacia il suolo fra scatti vicini.
+
+## Problemi incontrati e soluzioni
+| Problema | Soluzione |
+|---|---|
+| Il suolo di scatti vicini non combacia (0,4 m tipici, 1,7 nei casi peggiori) | `suolo1.py` + `suolo2.py`, due giri (`esito10` → `esito12`); il terzo non migliora |
+| Numeri d'errore piccoli ma posizioni sbagliate | nascondere un aggancio su sei e vedere se torna; poi guardare 3-4 incroci |
+| Agganci buoni che si spengono a catena | tolleranza finale non sotto i 30 cm; provare prima con `suolo2.py finta` |
+| Circa 110 scatti su 813 senza conferme a terra | restano dubbi: si usano solo dove non c'è altro, bordati di arancione |
+| Ricalco lanciato prima di controllare le posizioni | ordine fisso: posizioni, suolo, occhio, ricalco |
+| Sul Mac manca scipy | solo numpy e opencv |
+| Il Mac va in stop e si scollega | tenere acceso; i programmi salvano i risultati a ogni passo e ripartono |
+| Luogo già disegnato a mano (rotonda) che si vede doppio | si aggancia al centro rilevato (`pv.ro`) |
+| Mezzeria sopra le strisce pedonali | `pianta.py` ferma le righe prima delle strisce |
